@@ -1564,12 +1564,26 @@ export class KeralaTile {
     const tex = new THREE.CanvasTexture(this.visCanvas);
     tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
     const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, metalness: 0 });
+    // relief: the detail texture again as a bump every 3.5 m, so the sun rakes across grass and earth
+    if (M.terrainBump) { mat.bumpMap = M.terrainBump; mat.bumpScale = 2.6; }
     if (M.terrainDetail) {
       mat.onBeforeCompile = (sh) => {
         sh.uniforms.uDet = { value: M.terrainDetail };
         sh.uniforms.uCanal = { value: this.canalMask || NO_CANAL };
         sh.vertexShader = 'varying vec3 vWp;\nvarying float vUp;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vWp = (modelMatrix * vec4(transformed, 1.0)).xyz; vUp = normalize(mat3(modelMatrix) * objectNormal).y;');
-        sh.fragmentShader = 'varying vec3 vWp;\nvarying float vUp;\nuniform sampler2D uDet;\nuniform sampler2D uCanal;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n if (texture2D(uCanal, vMapUv).r > 0.5) discard;   // (a canal: cut out of the ground)\n { float g1 = texture2D(uDet, vWp.xz / 7.0).g, g2 = texture2D(uDet, vWp.xz / 41.0).g; diffuseColor.rgb *= (0.7 + 0.6 * g1) * (0.88 + 0.24 * g2);'
+        sh.fragmentShader = 'varying vec3 vWp;\nvarying float vUp;\nuniform sampler2D uDet;\nuniform sampler2D uCanal;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n if (texture2D(uCanal, vMapUv).r > 0.5) discard;   // (a canal: cut out of the ground)\n { vec3 dA = texture2D(uDet, vWp.xz / 2.4).rgb, dB = texture2D(uDet, vWp.zx / 11.0 + 0.31).rgb, dC = texture2D(uDet, vWp.xz / 71.0 + 0.17).rgb;'
+          // (uDet: r blades, g clumps, b patches - Textures.groundDetail)
+          + ' float g1 = dB.g, green = clamp((diffuseColor.g - max(diffuseColor.r, diffuseColor.b)) * 9.0, 0.0, 1.0);'
+          // blades and tufts up close (growing things: strongly; earth and sand: a grain), clumps a few metres across
+          + ' diffuseColor.rgb *= mix(1.0, 0.42 + 0.92 * dA.r, mix(0.4, 1.0, green)) * (0.74 + 0.4 * dB.g);'
+          // (real grass is a duller green than paint: a little of its colour taken out)
+          + ' diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15))), 0.16 * green);'
+          // patches tens of metres across: drier and yellower here, lusher and darker there
+          + ' float pt = dC.b * 0.6 + dB.b * 0.4;'
+          + ' diffuseColor.rgb *= mix(vec3(1.16, 1.06, 0.8), vec3(0.8, 0.95, 0.88), smoothstep(0.3, 0.7, pt));'
+          // and where the grass has worn through, the laterite earth under it
+          + ' float bare = smoothstep(0.56, 0.74, dC.g * 0.55 + dB.r * 0.45) * green;'
+          + ' diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.115, 0.07) * (0.7 + 0.6 * dA.r), bare * 0.6);'
           // tea (texture alpha): rounded hedges in rows along the contours, a dark path between, fading to their
           // average colour where the rows get finer than a pixel; on near-level ground no rows show
           + ' float tea = clamp((1.0 - sampledDiffuseColor.a) * 2.2 - 0.05, 0.0, 1.0); diffuseColor.a = 1.0;'

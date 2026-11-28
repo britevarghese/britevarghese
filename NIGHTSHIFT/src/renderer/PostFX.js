@@ -7,6 +7,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
+import { AOPass } from './AOPass.js';
 
 const SpeedShader = {
   uniforms: {
@@ -84,6 +85,9 @@ const SpeedShader = {
 
 const _v2 = new THREE.Vector2();
 
+// ambient occlusion by quality level (preset.ao): taps a pixel, and the fraction of the resolution it's worked out at
+const AO_LEVELS = { low: { taps: 8, scale: 0.5, strength: 0.8 }, high: { taps: 12, scale: 0.5, strength: 0.85 }, ultra: { taps: 16, scale: 0.75, strength: 0.85 } };
+
 // 512x512 tileable droplet normal map: rg = surface normal (0.5 = flat), b = coverage
 function dropTexture() {
   const n = 512, c = document.createElement('canvas'); c.width = c.height = n;
@@ -118,11 +122,19 @@ export class PostFX {
     this.renderer = renderer;
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
     const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: preset.antialias === 'msaa' ? 4 : 0 });
+    // ambient occlusion reads the scene's depth: kept as a texture beside the colour
+    const ao = AO_LEVELS[preset.ao];
+    if (ao) { rt.depthTexture = new THREE.DepthTexture(size.x, size.y); rt.depthTexture.minFilter = rt.depthTexture.magFilter = THREE.NearestFilter; }
     this.composer = new EffectComposer(renderer, rt);
     this.composer.addPass(new RenderPass(scene, camera));
     this.camera = camera;
+    if (ao) { this.ao = new AOPass(camera, ao); this.composer.addPass(this.ao); }
     const bloomRes = new THREE.Vector2(size.x, size.y).multiplyScalar(preset.post === 'high' ? 0.5 : 0.35);
     this.bloom = new UnrealBloomPass(bloomRes, preset.post === 'high' ? 0.6 : 0.45, 0.5, 0.9);
+    // what glows is light, not what a headlamp happens to fall on: a white pole in the beams is several times brighter
+    // in the frame than a street lamp's own head, and bloomed into a glowing column. A pixel feeds the bloom as no
+    // more than a lamp's brightness.
+    { const m = this.bloom.materialHighPassFilter; m.fragmentShader = m.fragmentShader.replace('float v = luminance( texel.xyz );', 'texel.rgb *= min(1.0, 1.0 / max(max(texel.r, texel.g), max(texel.b, 1e-4)));\n\t\t\tfloat v = luminance( texel.xyz );'); m.needsUpdate = true; }
     this.composer.addPass(this.bloom);
     this.speed = new ShaderPass(SpeedShader);
     this.composer.addPass(this.speed);
@@ -175,7 +187,8 @@ export class PostFX {
     u.uRain.value = fx.lensRain || 0;
     u.uRainSpeed.value = Math.min(1, fx.lensWind || 0);
     const ph = fx.photo;
-    u.uSat.value = ph ? ph.sat : 1; u.uContrast.value = ph ? ph.contrast : 1; u.uLift.value = ph ? ph.lift : 0;
+    // (the everyday grade: a little more contrast and colour than the flat render; a photo filter sets its own)
+    u.uSat.value = ph ? ph.sat : 1.08; u.uContrast.value = ph ? ph.contrast : 1.06; u.uLift.value = ph ? ph.lift : 0;
     u.uTint.value.fromArray(ph ? ph.tint : [1, 1, 1]);
     u.uVignette.value = ph ? ph.vignette : 0.35;
     u.uGrain.value = 0.012 + (ph ? ph.grain : 0);
@@ -185,5 +198,5 @@ export class PostFX {
     this.bloom.strength = (this.preset.post === 'high' ? 0.6 : 0.45) * (fx.bloomScale ?? 1);
     this.composer.render(dt);
   }
-  dispose() { this.composer.dispose(); }
+  dispose() { this.composer.dispose(); this.ao?.dispose(); }
 }

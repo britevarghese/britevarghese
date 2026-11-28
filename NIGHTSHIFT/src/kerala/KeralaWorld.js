@@ -9,7 +9,7 @@ import { CollisionWorld } from '../physics/Collision.js';
 import { KeralaTile, TILE, C, ROAD_HALF, decodeBinary, ledgeGeometry } from './KeralaTile.js';
 import * as TX from '../renderer/Textures.js';
 import { KERALA_FACADE, KERALA_SHOP } from '../renderer/Textures.js';
-import { keralaRoadMaterial } from '../renderer/Materials.js';
+import { keralaRoadMaterial, addSurfaceGrain } from '../renderer/Materials.js';
 import { KeralaLaneGraph } from './KeralaLanes.js';
 import { KeralaRouter } from './KeralaRouter.js';
 import { KeralaTrees } from './KeralaTrees.js';
@@ -127,10 +127,11 @@ export class KeralaWorld {
     // materials the tiles share
     M.klRoad = keralaRoadMaterial(M.road);
     for (const f of M.facades || []) if (f.userData.gradeUv) f.userData.gradeUv.value = 1; // weathering from the base up
-    M.terrainDetail = TX.grass().map;
+    M.terrainDetail = TX.groundDetail().map;
+    if ((preset?.textureSize || 0) > 256) { const t = M.terrainDetail.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(TILE / 2.4, TILE / 2.4); M.terrainBump = t; }
     M.klRoofTile = new THREE.MeshStandardMaterial({ name: 'klRoofTile', color: 0xffffff, map: mangaloreTiles(), roughness: 0.85 });
     M.klPole = new THREE.MeshLambertMaterial({ name: 'klPole', color: 0x9a968c });
-    M.klWire = new THREE.LineBasicMaterial({ name: 'klWire', color: 0x1a1a1a, transparent: true, opacity: 0.75 });
+    M.klWire = new THREE.LineBasicMaterial({ name: 'klWire', color: 0x1a1a1a, transparent: true, opacity: 0.75, depthWrite: false });   // (not in the depth the ambient occlusion reads: a hair-line has no surface)
     this.poleGeo = poleGeometry();
     Object.assign(this, lampGeometries());
     // sodium / LED streetlamps: the head glows and throws a pool of light on the road after dark
@@ -147,6 +148,7 @@ export class KeralaWorld {
     M.klLineWhite = new THREE.MeshStandardMaterial({ name: 'klLineW', color: 0xe8e8e0, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     M.klLineYellow = new THREE.MeshStandardMaterial({ name: 'klLineY', color: 0xe0b020, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     M.klKerb = new THREE.MeshStandardMaterial({ name: 'klKerb', vertexColors: true, roughness: 0.92, side: THREE.DoubleSide });
+    if ((preset?.textureSize || 0) > 256) addSurfaceGrain(M.klKerb);   // (compound walls, kerbs: plaster blotches, monsoon streaks, a little relief)
     M.klManhole = new THREE.MeshStandardMaterial({ name: 'klManhole', color: 0x34302c, roughness: 0.5, metalness: 0.55, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
     this.manholeGeo = manholeGeometry();
     Object.assign(this, detailGeometries());

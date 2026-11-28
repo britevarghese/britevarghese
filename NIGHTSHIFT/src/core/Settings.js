@@ -14,6 +14,7 @@ export const DEFAULT_SETTINGS = {
     shadows: 'auto',          // auto | off | low | high
     reflections: 'auto',      // auto | off | on
     postProcessing: 'auto',   // auto | off | low | high
+    ambientOcclusion: 'auto', // auto | off | low | high | ultra (needs post processing)
     antialias: 'auto',        // auto | off | fxaa | msaa
     viewDistance: 'auto',     // auto | low | medium | high | ultra
     trafficDensity: 'auto',   // auto | low | medium | high

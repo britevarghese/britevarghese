@@ -707,6 +707,29 @@ export function grass() {
     return { map: tex(c) };
   });
 }
+// The ground's detail, as data (not a colour): r = blades and tufts (fine, contrasty: the grass's own shadows), g =
+// clumps a few metres across, b = broad patches. The terrain shader lays each over the ground at its own scale, and
+// the blades again as relief.
+export function groundDetail() {
+  return cached('groundDetail', () => {
+    const n = Math.min(SIZE, 1024);
+    const R = rng(91);
+    // blades: short strokes, light and dark, leaning a little, over fine noise (drawn wrapped, so it tiles)
+    const bl = noiseCanvas(n, 51, 4, 96, 70, 170), bc = bl.getContext('2d');
+    bc.lineCap = 'round';
+    for (let i = 0; i < n * 26; i++) {
+      const x = R() * n, y = R() * n, len = 3 + R() * R() * 11, lean = (R() - 0.5) * 5, v = R() < 0.42 ? 25 + R() * 60 : 150 + R() * 105;
+      bc.strokeStyle = `rgba(${v},${v},${v},${0.35 + R() * 0.45})`; bc.lineWidth = 0.8 + R() * 1.1;
+      for (const [ox, oy] of [[0, 0], [x < 12 ? n : x > n - 12 ? -n : 0, 0], [0, y < 14 ? n : 0]]) { if ((ox || oy) === 0 && (ox !== 0 || oy !== 0)) continue; bc.beginPath(); bc.moveTo(x + ox, y + oy); bc.lineTo(x + ox + lean, y + oy - len); bc.stroke(); }
+    }
+    const clump = noiseCanvas(n, 52, 5, 10), patchC = noiseCanvas(n, 53, 4, 4);
+    const out = canvas(n), oc = out.getContext('2d'), img = oc.createImageData(n, n);
+    const a = bc.getImageData(0, 0, n, n).data, b = clump.getContext('2d').getImageData(0, 0, n, n).data, c = patchC.getContext('2d').getImageData(0, 0, n, n).data;
+    for (let i = 0; i < n * n * 4; i += 4) { img.data[i] = a[i]; img.data[i + 1] = b[i]; img.data[i + 2] = c[i]; img.data[i + 3] = 255; }
+    oc.putImageData(img, 0, 0);
+    return { map: tex(out, { srgb: false }) };
+  });
+}
 export function dirt() {
   return cached('dirt', () => {
     const n = Math.min(SIZE, 1024);

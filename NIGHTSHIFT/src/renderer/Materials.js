@@ -75,6 +75,43 @@ function addFacadeGrade(mat) {
   return mat;
 }
 
+// Plain painted masonry (Kerala's compound walls, kerbs: vertex colours, no texture): in world space, plaster blotches
+// and fine grain, the dark streaks the monsoon leaves running down a wall (algae from the coping), and the same grain
+// as relief under the light.
+export function addSurfaceGrain(mat, { stain = 0.5, bump = 0.55 } = {}) {
+  const uniforms = { uStain: { value: stain }, uGrainBump: { value: bump } };
+  mat.userData.grain = uniforms;
+  mat.customProgramCacheKey = () => 'grain';
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, uniforms);
+    sh.vertexShader = 'varying vec3 vWPos;\nvarying vec3 vWN;\n' + sh.vertexShader
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n  vWN = normalize(mat3(modelMatrix) * objectNormal);')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = 'uniform float uStain, uGrainBump;\nvarying vec3 vWN;\n' + MACRO_GLSL.replace('uniform float uMacro, uWet, uPuddles;', '') + sh.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+  float grainH = 0.0;
+  {
+    float wall = 1.0 - abs(vWN.y);
+    vec2 q = vec2(abs(vWN.x) > abs(vWN.z) ? vWPos.z : vWPos.x, vWPos.y);
+    if (wall < 0.5) q = vWPos.xz;
+    float g1 = mFbm(q * 1.7), g2 = mNoise(q * 11.0);
+    diffuseColor.rgb *= (0.84 + 0.28 * g1) * (0.93 + 0.14 * g2);
+    float streak = smoothstep(0.5, 0.86, mNoise(vec2(q.x * 2.7, q.y * 0.33 + 3.0))) * (0.5 + 0.5 * mNoise(q * vec2(6.0, 1.3) + 9.0));
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.36, 0.4, 0.34), streak * uStain * step(0.5, wall));
+    grainH = g1 * 0.55 + g2 * 0.45;
+  }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  {
+    vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
+    vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
+    float det = dot(sx, r1) * faceDirection;
+    vec3 grad = sign(det) * (dFdx(grainH) * r1 + dFdy(grainH) * r2) * uGrainBump;
+    normal = normalize(abs(det) * normal - grad);
+  }`);
+  };
+  return mat;
+}
+
 // Kerala's roads: the ribbon's uv runs across the road (u 0..1) and along it (v * 7 m). On top of the shared
 // asphalt: polished, oil-darkened tyre tracks in each lane, repair patches, hairline cracks, the odd pothole
 // (full of water in the rain), ragged edges where the tarmac crumbles into the laterite verge, puddles in the

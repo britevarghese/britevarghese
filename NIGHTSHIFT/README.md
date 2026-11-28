@@ -247,6 +247,12 @@ tools/                    model generator, installer build scripts
   light pools, halos and particles are all InstancedMeshes, so draw calls stay low.
 - **Lighting:** street lighting is faked with additive light pools and wet-road reflection
   streaks. Only the player headlights and a few police lights are real lights.
+- **Shading (Medium and up):** screen-space ambient occlusion (`src/renderer/AOPass.js`) darkens
+  where things meet: wall bases, under eaves and cars, in drains, between leaves. It is worked out
+  from the depth buffer alone (no second scene render) at half resolution and blurred along depth
+  edges. *Settings → Ambient occlusion* turns it off. Sun shadows have a soft edge and reach 110 m
+  on Ultra. Kerala's ground carries blade, clump and patch detail with relief under the sun, and
+  compound walls have plaster grain and monsoon streaks.
 
 ### Multiplayer
 

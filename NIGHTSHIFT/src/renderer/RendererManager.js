@@ -90,12 +90,12 @@ export class RendererManager {
   }
 
   applyPreset(preset) {
-    const oldPost = this.preset?.post;
+    const oldPost = this.preset?.post, oldAo = this.preset?.ao, oldAA = this.preset?.antialias;
     this.preset = preset;
     const r = this.renderer;
     r.shadowMap.enabled = preset.shadows !== 'off';
     this.resize();
-    if (this.scene && oldPost !== preset.post) this.setupPost(this.scene, this.camera);
+    if (this.scene && (oldPost !== preset.post || oldAo !== preset.ao || oldAA !== preset.antialias)) this.setupPost(this.scene, this.camera);   // (the chain is built for these)
     else this.post?.applyPreset?.(preset);
   }
 
