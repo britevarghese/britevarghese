@@ -14,6 +14,7 @@ import { KeralaLaneGraph } from './KeralaLanes.js';
 import { KeralaRouter } from './KeralaRouter.js';
 import { KeralaTrees } from './KeralaTrees.js';
 import { KeralaTea } from './KeralaTea.js';
+import { GrassField } from './GrassField.js';
 const hyp = (a, b) => Math.sqrt(a * a + b * b);   // (Math.hypot returned a fresh boxed number each call: garbage every frame)
 
 const BASE = '/assets/world/kerala/';
@@ -164,10 +165,11 @@ export class KeralaWorld {
     this.trees = new KeralaTrees(scene, preset);
     this.trees.warm = (list) => this._warmList(list);
     this.teaBushes = new KeralaTea(scene);
+    this.grassField = new GrassField(this, scene, preset);
     this.queue = [];
   }
 
-  setPreset(p) { this.preset = p; this.trees?.setPreset(p); if (this.lights.dyn.length !== (p.streetLights || 0)) this.lights.setDynamicCount(p.streetLights || 0); }
+  setPreset(p) { this.preset = p; this.trees?.setPreset(p); this.grassField?.setPreset(p); if (this.lights.dyn.length !== (p.streetLights || 0)) this.lights.setDynamicCount(p.streetLights || 0); }
 
   _opts() {
     const p = this.preset || {};
@@ -883,6 +885,7 @@ export class KeralaWorld {
     }
     this.trees?.update(camera, this.tiles);
     this.teaBushes?.update(dt, camera, this);
+    this.grassField?.update(dt, this.focus || p);
     this._treeColliders(this.focus || p);
     // the Kerala road follows the shared road's wet / dry look
     const R = this.M?.klRoad, B = this.M?.road;

@@ -1,0 +1,160 @@
+// Grass you can see the blades of: a few thousand small tufts in a square round the player that moves with them, so
+// the ground close by is rough growing grass and not a painted plane. (The trees' own tufts, KeralaTrees, are the tall
+// clumps scattered per tile; this is the lawn between them.)
+//
+// The square is a grid of 3 m cells addressed round a torus: as the player moves, only the cells that came into it are
+// filled again, a budget of them a frame. A cell's tufts are the same every time (hashed from the cell), stand only on
+// ground that grows things - never a road or its verge, water, a building's footprint - on the terrain's height, and
+// shrink to nothing toward the square's edge so none pops in. They take the ground's light (normals straight up),
+// lean with a slow wind, and are one draw call.
+import * as THREE from 'three';
+import { C } from './KeralaTile.js';
+
+const CELL = 3;
+// how thickly each kind of ground is grown over (0: bare)
+const GROW = { [C.grass]: 1, [C.land]: 0.85, [C.scrub]: 0.9, [C.grove]: 0.7, [C.forest]: 0.6, [C.wetland]: 0.9, [C.religious]: 0.5, [C.town]: 0.3 };
+const hash = (i, j, k) => { let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263) ^ Math.imul(k + 1, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+
+// blades fanning up from a root, dark at the foot and light at the tip, in greys (the tuft's own colour tints it)
+function bladeTex() {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+  const g = cv.getContext('2d');
+  let s = 977;
+  const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 46; i++) {
+    const x0 = 64 + (rnd() - 0.5) * 78, lean = (rnd() - 0.5) * 50, h = 50 + rnd() * 76, w = 1.8 + rnd() * 2.6;
+    const tip = [x0 + lean, 128 - h], mid = [x0 + lean * 0.35, 128 - h * 0.55];
+    const gr = g.createLinearGradient(0, 128, 0, 128 - h), l = 150 + rnd() * 90;
+    gr.addColorStop(0, `rgb(${l * 0.42},${l * 0.46},${l * 0.4})`); gr.addColorStop(1, `rgb(${l},${l},${l * 0.92})`);
+    g.fillStyle = gr;
+    g.beginPath(); g.moveTo(x0 - w, 128); g.quadraticCurveTo(mid[0] - w * 0.6, mid[1], tip[0], tip[1]); g.quadraticCurveTo(mid[0] + w * 0.6, mid[1], x0 + w, 128); g.fill();
+  }
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
+
+// two crossed cards, the root at the origin, every normal straight up
+function tuftGeometry() {
+  const pos = [], uv = [], nor = [], idx = [];
+  for (let k = 0; k < 2; k++) {
+    const a = (k / 2) * Math.PI, cx = Math.cos(a) * 0.3, cz = Math.sin(a) * 0.3, o = k * 4;
+    pos.push(-cx, 0, -cz, cx, 0, cz, cx, 0.24, cz, -cx, 0.24, -cz);
+    uv.push(0, 0, 1, 0, 1, 1, 0, 1);
+    for (let i = 0; i < 4; i++) nor.push(0, 1, 0);
+    idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setIndex(idx);
+  return g;
+}
+
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _c = new THREE.Color();
+const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+
+export class GrassField {
+  constructor(world, scene, preset) {
+    this.world = world; this.scene = scene;
+    this.U = { uCam: { value: new THREE.Vector3() }, uR: { value: 30 }, uT: { value: 0 } };
+    this.setPreset(preset);
+  }
+
+  // preset.grass: { r: the square's half-width in metres, k: tufts a cell } (absent: none)
+  setPreset(p) {
+    const cfg = p?.grass || null, key = cfg ? `${cfg.r}:${cfg.k}` : '';
+    if (key === this.key) return;
+    this.key = key;
+    this.dispose();
+    if (cfg) this._build(cfg.r, cfg.k);
+  }
+
+  _build(r, k) {
+    const N = this.N = Math.max(4, Math.round((2 * r) / CELL)); this.K = k;
+    this.U.uR.value = (N * CELL) / 2 - CELL;
+    const U = this.U;
+    const mat = this.mat = new THREE.MeshLambertMaterial({ map: (this.tex = bladeTex()), alphaTest: 0.45, side: THREE.DoubleSide });
+    mat.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, U);
+      sh.vertexShader = 'uniform vec3 uCam; uniform float uR, uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        { vec3 ip = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+          // gone toward the square's edge; and the tips leaning with the wind, each tuft in its own time
+          transformed *= 1.0 - smoothstep(uR * 0.7, uR, distance(ip.xz, uCam.xz));
+          float w = sin(uT * 1.6 + ip.x * 0.61 + ip.z * 0.83) + 0.5 * sin(uT * 2.9 + ip.x * 1.7 - ip.z * 1.3);
+          transformed.xz += vec2(0.035, 0.022) * w * uv.y; }`);
+      // (lit as the ground is, from both sides of a card: the back face's normal isn't turned to face down)
+      sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal *= faceDirection;');
+    };
+    mat.customProgramCacheKey = () => 'klGrassField';
+    const mesh = this.mesh = new THREE.InstancedMesh((this.geo = tuftGeometry()), mat, N * N * k);
+    mesh.name = 'grassField'; mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.castShadow = false;
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.setColorAt(0, _c.setRGB(1, 1, 1)); mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    for (let i = 0; i < N * N * k; i++) mesh.setMatrixAt(i, ZERO);
+    this.held = new Int32Array(N * N * 2).fill(0x7fffffff);   // the world cell each slot holds (none yet)
+    this.origin = null;
+    this.scene.add(mesh);
+  }
+
+  // slot (a, b)'s tufts for world cell (i, j); false if its ground isn't built yet (to be tried again)
+  _fill(a, b, i, j) {
+    const W = this.world, mesh = this.mesh, K = this.K, base = (b * this.N + a) * K, O = this.origin;
+    const x0 = i * CELL, z0 = j * CELL, tile = W.tileAt(x0 + CELL / 2, z0 + CELL / 2);
+    // (and the tiles beside it, where it's by an edge: whether a road runs there isn't known until they are)
+    if (!tile?.ready || !W.groundKnown(x0 + CELL / 2, z0 + CELL / 2, 18)) { for (let t = 0; t < K; t++) mesh.setMatrixAt(base + t, ZERO); return false; }
+    for (let t = 0; t < K; t++) {
+      const x = x0 + hash(i, j, t * 5) * CELL, z = z0 + hash(i, j, t * 5 + 1) * CELL;
+      const T = W.tileAt(x, z);
+      const grow = T?.ready ? GROW[T.classAt(-x - T.E0, z - T.N0)] || 0 : 0;
+      // (2.4 m clear of the carriageway: its verge, kerb and drain are earth and stone)
+      if (hash(i, j, t * 5 + 2) >= grow || !W.offCarriageway(x, z, 2.4)) { mesh.setMatrixAt(base + t, ZERO); continue; }
+      const h = hash(i, j, t * 5 + 3), sc = 0.7 + h * 0.75;
+      _p.set(x - O.x, W.groundHeight(x, z) - 0.02, z - O.z);
+      _q.setFromAxisAngle(_up, hash(i, j, t * 5 + 4) * Math.PI);
+      _m.compose(_p, _q, _s.set(sc, sc * (0.8 + hash(j, i, t) * 0.7), sc));
+      mesh.setMatrixAt(base + t, _m);
+      // a plant's own green, drier here and lusher there in drifts some metres across
+      const dr = 0.5 + 0.5 * Math.sin(x * 0.043 + Math.sin(z * 0.031) * 2.1) * Math.cos(z * 0.037 + 1.3), v = 0.8 + h * 0.35;
+      mesh.setColorAt(base + t, _c.setRGB((0.2 + 0.15 * dr) * v, (0.34 + 0.08 * dr) * v, (0.095 + 0.035 * dr) * v));
+    }
+    return true;
+  }
+
+  update(dt, focus) {
+    const mesh = this.mesh;
+    if (!mesh) return;
+    this.U.uT.value = (this.U.uT.value + dt) % 1000;
+    this.U.uCam.value.set(focus.x, 0, focus.z);
+    // positions are kept near an origin of their own (world coordinates here run to 1e5 m: a float's 8 mm)
+    if (!this.origin || Math.abs(focus.x - this.origin.x) > 1500 || Math.abs(focus.z - this.origin.z) > 1500) {
+      this.origin = { x: Math.round(focus.x), z: Math.round(focus.z) };
+      mesh.position.set(this.origin.x, 0, this.origin.z); mesh.updateMatrixWorld();
+      this.held.fill(0x7fffffff);
+    }
+    const N = this.N, ci = Math.floor(focus.x / CELL) - (N >> 1), cj = Math.floor(focus.z / CELL) - (N >> 1);
+    if (ci === this.ci && cj === this.cj && !this.pending && (this.retry = (this.retry || 0) - dt) > 0) return;
+    this.ci = ci; this.cj = cj; this.retry = 0.5;
+    let budget = 70, changed = false, pending = false;
+    const H = this.held;
+    for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) {
+      // the world cell this slot stands for now: the one in [ci, ci + N) that is a (mod N)
+      const i = ci + ((((a - ci) % N) + N) % N), j = cj + ((((b - cj) % N) + N) % N), s = (b * N + a) * 2;
+      if (H[s] === i && H[s + 1] === j) continue;
+      if (budget <= 0) { pending = true; continue; }
+      budget--;
+      if (this._fill(a, b, i, j)) { H[s] = i; H[s + 1] = j; } else { H[s] = 0x7fffffff; pending = true; }
+      changed = true;
+    }
+    this.pending = pending;
+    if (changed) { mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true; }
+  }
+
+  dispose() {
+    if (!this.mesh) return;
+    this.mesh.removeFromParent();
+    this.geo.dispose(); this.mat.dispose(); this.tex.dispose(); this.mesh.dispose?.();
+    this.mesh = null;
+  }
+}

@@ -253,6 +253,11 @@ tools/                    model generator, installer build scripts
   edges. *Settings → Ambient occlusion* turns it off. Sun shadows have a soft edge and reach 110 m
   on Ultra. Kerala's ground carries blade, clump and patch detail with relief under the sun, and
   compound walls have plaster grain and monsoon streaks.
+- **Grass (Medium and up):** a few thousand small tufts in a square round the player
+  (`src/kerala/GrassField.js`, up to 39 m on Ultra), one draw call: only on ground that grows things,
+  never a road, its verge, water or a building; lit as the ground is, leaning with the wind, and
+  shrinking away at the square's edge. The picture goes through a film-like tone curve (AgX) with a
+  grade to match.
 
 ### Multiplayer
 
