@@ -8,7 +8,7 @@
 // shrink to nothing toward the square's edge so none pops in. They take the ground's light (normals straight up),
 // lean with a slow wind, and are one draw call.
 import * as THREE from 'three';
-import { C } from './KeralaTile.js';
+import { C, TILE } from './KeralaTile.js';
 
 const CELL = 3;
 // how thickly each kind of ground is grown over (0: bare)
@@ -94,16 +94,26 @@ export class GrassField {
     mesh.setColorAt(0, _c.setRGB(1, 1, 1)); mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
     for (let i = 0; i < N * N * k; i++) mesh.setMatrixAt(i, ZERO);
     this.held = new Int32Array(N * N * 2).fill(0x7fffffff);   // the world cell each slot holds (none yet)
+    this.bare = new Uint8Array(N * N).fill(1);                // the slot's tufts all put away
     this.origin = null;
     this.scene.add(mesh);
   }
 
-  // slot (a, b)'s tufts for world cell (i, j); false if its ground isn't built yet (to be tried again)
+  // slot (a, b)'s tufts put away
+  _clear(a, b) {
+    const base = (b * this.N + a) * this.K;
+    for (let t = 0; t < this.K; t++) this.mesh.setMatrixAt(base + t, ZERO);
+  }
+
+  // slot (a, b)'s tufts for world cell (i, j); false (and nothing written) if its ground isn't built yet: to be tried
+  // again
   _fill(a, b, i, j) {
     const W = this.world, mesh = this.mesh, K = this.K, base = (b * this.N + a) * K, O = this.origin;
-    const x0 = i * CELL, z0 = j * CELL, tile = W.tileAt(x0 + CELL / 2, z0 + CELL / 2);
+    const x0 = i * CELL, z0 = j * CELL, cx = x0 + CELL / 2, cz = z0 + CELL / 2, tile = W.tileAt(cx, cz);
+    // (where the map has no tile - the open sea, past its edge - there never will be any: bare, and done with)
+    if (!tile && W.tileSet && !W.tileSet.has(W.key(Math.floor(-cx / TILE), Math.floor(cz / TILE)))) { this._clear(a, b); return true; }
     // (and the tiles beside it, where it's by an edge: whether a road runs there isn't known until they are)
-    if (!tile?.ready || !W.groundKnown(x0 + CELL / 2, z0 + CELL / 2, 18)) { for (let t = 0; t < K; t++) mesh.setMatrixAt(base + t, ZERO); return false; }
+    if (!tile?.ready || !W.groundKnown(cx, cz, 18)) return false;
     for (let t = 0; t < K; t++) {
       const x = x0 + hash(i, j, t * 5) * CELL, z = z0 + hash(i, j, t * 5 + 1) * CELL;
       const T = W.tileAt(x, z);
@@ -131,24 +141,28 @@ export class GrassField {
     if (!this.origin || Math.abs(focus.x - this.origin.x) > 1500 || Math.abs(focus.z - this.origin.z) > 1500) {
       this.origin = { x: Math.round(focus.x), z: Math.round(focus.z) };
       mesh.position.set(this.origin.x, 0, this.origin.z); mesh.updateMatrixWorld();
-      this.held.fill(0x7fffffff);
+      this.held.fill(0x7fffffff); this.wait = 0;
     }
     const N = this.N, ci = Math.floor(focus.x / CELL) - (N >> 1), cj = Math.floor(focus.z / CELL) - (N >> 1);
-    if (ci === this.ci && cj === this.cj && !this.pending && (this.retry = (this.retry || 0) - dt) > 0) return;
-    this.ci = ci; this.cj = cj; this.retry = 0.5;
-    let budget = 70, changed = false, pending = false;
-    const H = this.held;
+    // (nothing to do while the player stays in the same cell with the square full; and where some of it waits on
+    // ground still being built, a look every quarter of a second, not every frame)
+    if (ci === this.ci && cj === this.cj && (this.wait = (this.wait || 0) - dt) > 0) return;
+    this.ci = ci; this.cj = cj;
+    let budget = 70, filled = false, changed = false, pending = false;
+    const H = this.held, B = this.bare;
     for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) {
       // the world cell this slot stands for now: the one in [ci, ci + N) that is a (mod N)
-      const i = ci + ((((a - ci) % N) + N) % N), j = cj + ((((b - cj) % N) + N) % N), s = (b * N + a) * 2;
+      const i = ci + ((((a - ci) % N) + N) % N), j = cj + ((((b - cj) % N) + N) % N), k = b * N + a, s = k * 2;
       if (H[s] === i && H[s + 1] === j) continue;
       if (budget <= 0) { pending = true; continue; }
-      budget--;
-      if (this._fill(a, b, i, j)) { H[s] = i; H[s + 1] = j; } else { H[s] = 0x7fffffff; pending = true; }
-      changed = true;
+      if (this._fill(a, b, i, j)) { H[s] = i; H[s + 1] = j; B[k] = 0; budget--; filled = changed = true; continue; }
+      // not yet: the cell it held before is out of the square, so those tufts are put away (once)
+      pending = true; H[s] = 0x7fffffff;
+      if (!B[k]) { this._clear(a, b); B[k] = 1; changed = true; }
     }
     this.pending = pending;
-    if (changed) { mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true; }
+    this.wait = !pending ? 0.5 : filled ? 0 : 0.25;
+    if (changed) { mesh.instanceMatrix.needsUpdate = true; if (filled) mesh.instanceColor.needsUpdate = true; }
   }
 
   dispose() {
