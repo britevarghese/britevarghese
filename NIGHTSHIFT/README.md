@@ -258,6 +258,12 @@ tools/                    model generator, installer build scripts
   never a road, its verge, water or a building; lit as the ground is, leaning with the wind, and
   shrinking away at the square's edge. The picture goes through a film-like tone curve (AgX) with a
   grade to match.
+- **Sky:** the clouds are a layer 1.4 km up drawn by a shader on a dome at the far plane
+  (`Environment._cloudDome`): shapes, broken edges and banks from tiling noise, as much of them as
+  the weather has (scattered cumulus on a clear day, a grey lid in the rain), drifting, lit by the sun
+  or the moon - bright edges, grey bodies, orange against indigo at dusk - and fading into the haze
+  at the horizon. Stars show in the gaps, and come out as the dusk goes. (The WebGPU renderer keeps
+  the older flat cloud plane.)
 
 ### Multiplayer
 

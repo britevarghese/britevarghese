@@ -864,6 +864,20 @@ export function cloudTex() {
   });
 }
 
+// Noise for the sky's cloud layer (Environment), tiling, linear: r = the clouds' shapes, g = their broken edges,
+// b = the slow change from clear stretches to banks of cloud.
+export function cloudNoise() {
+  return cached('cloudNoise', () => {
+    const n = 512;
+    const shape = fbm(n, 211, 5, 6), edge = fbm(n, 223, 5, 8), bank = fbm(n, 229, 4, 3);
+    const c = canvas(n), ctx = c.getContext('2d');
+    const img = ctx.createImageData(n, n);
+    for (let i = 0; i < n * n; i++) { img.data[i * 4] = shape[i] * 255; img.data[i * 4 + 1] = edge[i] * 255; img.data[i * 4 + 2] = bank[i] * 255; img.data[i * 4 + 3] = 255; }
+    ctx.putImageData(img, 0, 0);
+    return tex(c, { srgb: false, aniso: false });
+  });
+}
+
 // Vinyl livery patterns drawn over the base paint color (u = length, v = around the body).
 export const VINYLS = ['None', 'Racing Stripes', 'Side Flames', 'Split Two-Tone', 'Circuit Lines', 'Shards'];
 export function vinylTexture(index, base, accent) {
