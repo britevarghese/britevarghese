@@ -358,7 +358,7 @@ export class Environment {
     // so fog no longer has to hide the view distance; rain and night still close it in
     this.scene.fog.density = 0.00024 * (1 + this.rain * 2.6 + this.cloud * 0.3) * (night > 0.5 ? 1.3 : 1) * (vd < 500 ? 2.2 : 1) * (this.haze || 1) * (this.fogK ?? 1);
     // (the film curve holds the dark end down more than the neutral one: a little more exposure after dark with it)
-    this.renderer.toneMappingExposure = lerp(a.exp, b.exp, t) * (this.renderer.toneMapping === THREE.AgXToneMapping ? 1 + 0.14 * night : 1);
+    this.renderer.toneMappingExposure = lerp(a.exp, b.exp, t) * (this.renderer.toneMapping === THREE.AgXToneMapping ? 1 + 0.3 * night : 1);
     this.sky.position.copy(focus); this.stars.position.copy(focus);
     this.starMat.opacity = clamp(night * 1.2 - 0.2, 0, 1) * (1 - this.cloud * 0.9);
     this.moon.position.copy(focus).addScaledVector(moonDir, 15000);
