@@ -77,10 +77,15 @@ export class RendererManager {
     this.post?.dispose?.();
     this.post = null;
     const preset = this.preset;
+    // without the post chain there's no grade to go with the film curve: the neutral one, which keeps its colour
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
     if (preset.post === 'off') return;
     if (this.backend === 'webgl2') {
       return import('./PostFX.js').then(({ PostFX }) => {
         this.post = new PostFX(this.renderer, scene, camera, preset);
+        // a film-like response (AgX): highlights roll off and lose colour as they do through a lens - a white pole in
+        // the headlamps is bright, not a glowing bar - with the contrast and colour it takes out put back by the grade
+        this.renderer.toneMapping = THREE.AgXToneMapping;
         this.resize();
       }).catch((e) => { console.warn('[Renderer] post-processing unavailable', e); this.post = null; });
     }

@@ -84,6 +84,7 @@ const SpeedShader = {
 };
 
 const _v2 = new THREE.Vector2();
+const GRADE = { sat: 1.22, contrast: 1.16 };
 
 // ambient occlusion by quality level (preset.ao): taps a pixel, and the fraction of the resolution it's worked out at
 const AO_LEVELS = { low: { taps: 8, scale: 0.5, strength: 0.8 }, high: { taps: 12, scale: 0.5, strength: 0.85 }, ultra: { taps: 16, scale: 0.75, strength: 0.85 } };
@@ -187,8 +188,8 @@ export class PostFX {
     u.uRain.value = fx.lensRain || 0;
     u.uRainSpeed.value = Math.min(1, fx.lensWind || 0);
     const ph = fx.photo;
-    // (the everyday grade: a little more contrast and colour than the flat render; a photo filter sets its own)
-    u.uSat.value = ph ? ph.sat : 1.08; u.uContrast.value = ph ? ph.contrast : 1.06; u.uLift.value = ph ? ph.lift : 0;
+    // (the everyday grade: the contrast and colour the film curve takes out, put back; a photo filter works on top)
+    u.uSat.value = GRADE.sat * (ph ? ph.sat : 1); u.uContrast.value = GRADE.contrast * (ph ? ph.contrast : 1); u.uLift.value = ph ? ph.lift : 0;
     u.uTint.value.fromArray(ph ? ph.tint : [1, 1, 1]);
     u.uVignette.value = ph ? ph.vignette : 0.35;
     u.uGrain.value = 0.012 + (ph ? ph.grain : 0);
