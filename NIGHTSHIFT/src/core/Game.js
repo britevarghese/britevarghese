@@ -752,17 +752,19 @@ export class Game {
   // a level shows it here, and which switch buys the most back.
   async measureEffects(frames = 16) {
     const R = this.rm.renderer, gl = this.rm.backend === 'webgl2' ? R.getContext() : null, px = new Uint8Array(4);
+    // (the median of the frames after the first few; and no more than a second and a half of them at each setting:
+    // with no graphics card at all - a software renderer - one frame can take seconds)
     const time = async () => {
-      const t = [];
-      for (let i = 0; i < frames; i++) {
+      const t = [], start = performance.now();
+      for (let i = 0; i < frames && (i < 2 || performance.now() - start < 1500); i++) {
         const t0 = performance.now();
         this.rm.render(this.scene, this.camera, 1 / 60);
         if (gl) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
         else await (R.backend?.device?.queue?.onSubmittedWorkDone?.() ?? new Promise((r) => requestAnimationFrame(r)));
-        if (i > 3) t.push(performance.now() - t0);
+        t.push(performance.now() - t0);
       }
-      t.sort((a, b) => a - b);
-      return t[t.length >> 1];
+      const kept = t.slice(Math.min(4, t.length - 1)).sort((a, b) => a - b);
+      return kept[kept.length >> 1];
     };
     const grass = this.world.grassField?.mesh, clouds = this.env.clouds, ao = this.rm.post?.ao;
     const out = { frame: await time() };
