@@ -11,12 +11,17 @@ import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 
 const VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 
+// (texelAt: the depth texel a uv falls in, by its centre. A half-resolution pixel's centre lies on the line between
+// four depth texels: read as it stands, which of the four it gets flips from row to row with the rounding, and the
+// position worked out for it is half a texel off the depth it was given - flat ground near the camera came out in
+// terraces, and the occlusion drew them as bands across the road)
 const COMMON = `
-  uniform sampler2D tDepth; uniform mat4 uProjInv; uniform vec2 uTexel;
+  uniform sampler2D tDepth; uniform mat4 uProjInv; uniform vec2 uTexel, uFull;
   varying vec2 vUv;
+  vec2 texelAt(vec2 uv) { return (floor(uv * uFull + 0.25) + 0.5) / uFull; }
   float rawDepth(vec2 uv) { return texture2D(tDepth, uv).x; }
   vec3 viewPos(vec2 uv, float d) { vec4 v = uProjInv * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); return v.xyz / v.w; }
-  vec3 viewPosAt(vec2 uv) { return viewPos(uv, rawDepth(uv)); }
+  vec3 viewPosAt(vec2 uv) { vec2 c = texelAt(uv); return viewPos(c, rawDepth(c)); }
 `;
 
 const AO_FRAG = `
@@ -24,9 +29,10 @@ const AO_FRAG = `
   ${COMMON}
   uniform float uRadius, uProjScale, uIntensity, uFadeStart, uFadeEnd;
   void main() {
-    float d = rawDepth(vUv);
+    vec2 c = texelAt(vUv);
+    float d = rawDepth(c);
     if (d >= 0.99999) { gl_FragColor = vec4(1.0); return; }            // the sky
-    vec3 p = viewPos(vUv, d);
+    vec3 p = viewPos(c, d);
     float dist = -p.z;
     // (not on what's right at the lens - a cockpit round the driver's eye is all within the radius, and went dark)
     float fade = (1.0 - smoothstep(uFadeStart, uFadeEnd, dist)) * smoothstep(0.5, 2.2, dist);
@@ -64,9 +70,10 @@ const BLUR_FRAG = `
   ${COMMON}
   uniform sampler2D tAO; uniform vec2 uDir;
   void main() {
-    float d = rawDepth(vUv);
+    vec2 c = texelAt(vUv);
+    float d = rawDepth(c);
     if (d >= 0.99999) { gl_FragColor = vec4(1.0); return; }
-    float z = -viewPos(vUv, d).z, sum = 0.0, wsum = 0.0;
+    float z = -viewPos(c, d).z, sum = 0.0, wsum = 0.0;
     for (int i = -4; i <= 4; i++) {
       vec2 uv = vUv + uDir * float(i);
       float zi = -viewPosAt(uv).z;
@@ -95,10 +102,10 @@ export class AOPass extends Pass {
     this.strength = strength;
     const rt = () => new THREE.WebGLRenderTarget(4, 4, { type: THREE.UnsignedByteType, format: THREE.RedFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
     this.rtA = rt(); this.rtB = rt();
-    const proj = { tDepth: { value: null }, uProjInv: { value: new THREE.Matrix4() }, uTexel: { value: new THREE.Vector2() } };
+    const proj = { tDepth: { value: null }, uProjInv: { value: new THREE.Matrix4() }, uTexel: { value: new THREE.Vector2() }, uFull: { value: new THREE.Vector2(1, 1) } };
     const mk = (frag, uniforms) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: frag, uniforms, depthTest: false, depthWrite: false, toneMapped: false });
     this.aoMat = mk(AO_FRAG.replace('%TAPS%', String(taps)), { ...proj, uRadius: { value: radius }, uProjScale: { value: 500 }, uIntensity: { value: intensity }, uFadeStart: { value: 70 }, uFadeEnd: { value: 190 } });
-    this.blurMat = mk(BLUR_FRAG, { tDepth: proj.tDepth, uProjInv: proj.uProjInv, uTexel: proj.uTexel, tAO: { value: null }, uDir: { value: new THREE.Vector2() } });
+    this.blurMat = mk(BLUR_FRAG, { tDepth: proj.tDepth, uProjInv: proj.uProjInv, uTexel: proj.uTexel, uFull: proj.uFull, tAO: { value: null }, uDir: { value: new THREE.Vector2() } });
     this.composeMat = mk(COMPOSE_FRAG, { tDiffuse: { value: null }, tAO: { value: null }, uStrength: { value: strength }, uTint: { value: new THREE.Vector3(0.03, 0.04, 0.07) } });
     this.quad = new FullScreenQuad(this.aoMat);
     this.needsSwap = true;
@@ -115,6 +122,7 @@ export class AOPass extends Pass {
     const depth = readBuffer.depthTexture, cam = this.camera, U = this.aoMat.uniforms;
     if (!depth) { this._copy(renderer, writeBuffer, readBuffer, 0); return; }
     U.tDepth.value = depth;
+    U.uFull.value.set(depth.image.width, depth.image.height);
     U.uProjInv.value.copy(cam.projectionMatrixInverse);
     // pixels of the AO target a metre covers at a metre's distance
     U.uProjScale.value = (this.ah || 2) / (2 * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2));

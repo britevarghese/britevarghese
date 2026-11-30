@@ -4,6 +4,22 @@ import * as THREE from 'three';
 import * as VP from '../core/Viewport.js';
 import { bus } from '../core/EventBus.js';
 
+// The everyday grade that goes with the film curve (AgX): the colour and contrast the curve takes out, put back.
+export const FILM_GRADE = { sat: 1.22, contrast: 1.16 };
+// The film look where there is no post chain to carry it (Low, Very Low): the same grade and curve as the renderer's
+// "custom" tone mapping, worked out in each material's own shader - no extra pass, no extra target. (The sums are
+// PostFX's: split tone, saturation, contrast round mid-grey, then AgX. No vignette or grain: those need the frame.)
+THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace(
+  'vec3 CustomToneMapping( vec3 color ) { return color; }',
+  `vec3 CustomToneMapping( vec3 color ) {
+	float filmL = dot( color, vec3( 0.2126, 0.7152, 0.0722 ) );
+	color *= mix( vec3( 0.93, 0.98, 1.08 ), vec3( 1.04, 1.0, 0.95 ), smoothstep( 0.02, 0.5, filmL ) );
+	float filmG = dot( color, vec3( 0.299, 0.587, 0.114 ) );
+	color = max( mix( vec3( filmG ), color, ${FILM_GRADE.sat.toFixed(3)} ), 0.0 );
+	color = pow( color / 0.18, vec3( ${FILM_GRADE.contrast.toFixed(3)} ) ) * 0.18;
+	return AgXToneMapping( color );
+}`);
+
 export class RendererManager {
   constructor(container, settings) {
     this.container = container;
@@ -27,6 +43,8 @@ export class RendererManager {
         const r = new WGPU.WebGPURenderer({ antialias: preset.antialias === 'msaa', powerPreference: 'high-performance' });
         await r.init();
         if (!r.backend?.isWebGPUBackend) throw new Error('WebGPU backend unavailable (fell back to WebGL inside WebGPURenderer)');
+        // (its share of the look: what the WebGL materials are extended with in shader text, as node graphs)
+        this.look = await import('./NodeLook.js');
         this.renderer = r; this.backend = 'webgpu'; this.WGPU = WGPU;
         r.onDeviceLost = () => this.failWebGPU('device lost');
       } catch (e) {
@@ -77,20 +95,24 @@ export class RendererManager {
     this.post?.dispose?.();
     this.post = null;
     const preset = this.preset;
-    // without the post chain there's no grade to go with the film curve: the neutral one, which keeps its colour
-    this.renderer.toneMapping = THREE.NeutralToneMapping;
-    if (preset.post === 'off') return;
+    // A film-like response (AgX): highlights roll off and lose colour as they do through a lens - a white pole in the
+    // headlamps is bright, not a glowing bar - with the contrast and colour it takes out put back by a grade.
+    // Without the post chain, curve and grade are in the materials' own shaders (see CustomToneMapping above).
+    this.film = this.backend === 'webgl2';
+    this.renderer.toneMapping = this.film ? THREE.CustomToneMapping : THREE.NeutralToneMapping;
+    // (ambient occlusion asked for where there is no chain: it gets a short one of its own)
+    if (preset.post === 'off' && !(this.film && preset.ao && preset.ao !== 'off')) return;
     if (this.backend === 'webgl2') {
       return import('./PostFX.js').then(({ PostFX }) => {
         this.post = new PostFX(this.renderer, scene, camera, preset);
-        // a film-like response (AgX): highlights roll off and lose colour as they do through a lens - a white pole in
-        // the headlamps is bright, not a glowing bar - with the contrast and colour it takes out put back by the grade
-        this.renderer.toneMapping = THREE.AgXToneMapping;
+        // (the full chain grades in a pass of its own, where a photo filter can work on it: the plain curve after it)
+        if (preset.post !== 'off') this.renderer.toneMapping = THREE.AgXToneMapping;
         this.resize();
       }).catch((e) => { console.warn('[Renderer] post-processing unavailable', e); this.post = null; });
     }
     return import('./PostFXGPU.js').then(({ PostFXGPU }) => {
       this.post = new PostFXGPU(this.renderer, scene, camera, preset, this.WGPU);
+      this.renderer.toneMapping = THREE.AgXToneMapping;   // (the film curve; the chain's last nodes are its grade)
     }).catch((e) => { console.warn('[Renderer] WebGPU post-processing unavailable', e); this.post = null; });
   }
 

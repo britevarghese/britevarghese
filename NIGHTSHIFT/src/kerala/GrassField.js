@@ -56,8 +56,9 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vect
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 
 export class GrassField {
-  constructor(world, scene, preset) {
-    this.world = world; this.scene = scene;
+  // look: the WebGPU renderer's node materials (NodeLook.js), when the game runs on it
+  constructor(world, scene, preset, look = null) {
+    this.world = world; this.scene = scene; this.look = look;
     this.U = { uCam: { value: new THREE.Vector3() }, uR: { value: 30 }, uT: { value: 0 } };
     this.setPreset(preset);
   }
@@ -73,10 +74,13 @@ export class GrassField {
 
   _build(r, k) {
     const N = this.N = Math.max(4, Math.round((2 * r) / CELL)); this.K = k;
+    const gpu = this.look ? this.look.grassMaterial((this.tex = bladeTex())) : null;
+    if (gpu) this.U = gpu.U;
     this.U.uR.value = (N * CELL) / 2 - CELL;
     const U = this.U;
-    const mat = this.mat = new THREE.MeshLambertMaterial({ map: (this.tex = bladeTex()), alphaTest: 0.45, side: THREE.DoubleSide });
-    mat.onBeforeCompile = (sh) => {
+    const mat = this.mat = gpu ? gpu.mat : new THREE.MeshLambertMaterial({ map: (this.tex = bladeTex()), alphaTest: 0.45, side: THREE.DoubleSide });
+    // (the node material has these written in already)
+    if (!gpu) mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, U);
       sh.vertexShader = 'uniform vec3 uCam; uniform float uR, uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         { vec3 ip = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
@@ -87,11 +91,14 @@ export class GrassField {
       // (lit as the ground is, from both sides of a card: the back face's normal isn't turned to face down)
       sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal *= faceDirection;');
     };
-    mat.customProgramCacheKey = () => 'klGrassField';
+    if (!gpu) mat.customProgramCacheKey = () => 'klGrassField';
     const mesh = this.mesh = new THREE.InstancedMesh((this.geo = tuftGeometry()), mat, N * N * k);
     mesh.name = 'grassField'; mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.castShadow = false;
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.setColorAt(0, _c.setRGB(1, 1, 1)); mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    // (the node material's: each tuft's root, see NodeLook.grassMaterial)
+    this.root = gpu ? new THREE.InstancedBufferAttribute(new Float32Array(N * N * k * 3), 3).setUsage(THREE.DynamicDrawUsage) : null;
+    if (this.root) this.geo.setAttribute('aRoot', this.root);
     for (let i = 0; i < N * N * k; i++) mesh.setMatrixAt(i, ZERO);
     this.held = new Int32Array(N * N * 2).fill(0x7fffffff);   // the world cell each slot holds (none yet)
     this.bare = new Uint8Array(N * N).fill(1);                // the slot's tufts all put away
@@ -125,6 +132,7 @@ export class GrassField {
       _q.setFromAxisAngle(_up, hash(i, j, t * 5 + 4) * Math.PI);
       _m.compose(_p, _q, _s.set(sc, sc * (0.8 + hash(j, i, t) * 0.7), sc));
       mesh.setMatrixAt(base + t, _m);
+      this.root?.setXYZ(base + t, _p.x, _p.y, _p.z);
       // a plant's own green, drier here and lusher there in drifts some metres across
       const dr = 0.5 + 0.5 * Math.sin(x * 0.043 + Math.sin(z * 0.031) * 2.1) * Math.cos(z * 0.037 + 1.3), v = 0.8 + h * 0.35;
       mesh.setColorAt(base + t, _c.setRGB((0.2 + 0.15 * dr) * v, (0.34 + 0.08 * dr) * v, (0.095 + 0.035 * dr) * v));
@@ -162,7 +170,7 @@ export class GrassField {
     }
     this.pending = pending;
     this.wait = !pending ? 0.5 : filled ? 0 : 0.25;
-    if (changed) { mesh.instanceMatrix.needsUpdate = true; if (filled) mesh.instanceColor.needsUpdate = true; }
+    if (changed) { mesh.instanceMatrix.needsUpdate = true; if (filled) { mesh.instanceColor.needsUpdate = true; if (this.root) this.root.needsUpdate = true; } }
   }
 
   dispose() {

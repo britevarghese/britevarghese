@@ -31,9 +31,11 @@ export const WEATHER = {
 };
 
 export class Environment {
-  constructor(scene, renderer, preset) {
+  // look: the WebGPU renderer's node materials (NodeLook.js), when the game runs on it
+  constructor(scene, renderer, preset, look = null) {
     this.scene = scene;
     this.renderer = renderer;
+    this.look = look;
     this.preset = preset;
     this.hour = TIME_PRESETS.night;
     this.mode = 'night';
@@ -125,9 +127,8 @@ export class Environment {
     this.sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialGlow('rgba(255,250,235,1)', 'rgba(255,200,140,0.35)'), fog: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending }));
     this.sunSprite.scale.setScalar(2800); this.sunSprite.renderOrder = -8;
     this.scene.add(this.moon, this.sunSprite);
-    if (this.renderer.isWebGLRenderer) { this._cloudDome(); return; }
-    // cloud layer (big textured plane high above, follows camera): the WebGPU renderer's, which the dome's shader
-    // isn't written for
+    if (this.renderer.isWebGLRenderer || this.look) { this._cloudDome(); return; }
+    // cloud layer (big textured plane high above, follows camera): whatever renderer the dome isn't written for
     const ct = cloudTex();
     ct.repeat.set(9, 9);
     this.cloudMat = new THREE.MeshBasicMaterial({ map: ct, transparent: true, opacity: 0.4, fog: false, depthWrite: false, color: 0x303848 });
@@ -144,6 +145,16 @@ export class Environment {
   // cumulus on a clear day, a grey lid in the rain). Lit by the sun or the moon: thin edges and the side toward the
   // light bright, the thick middles grey beneath, a glow through them round the sun; far ones fade into the haze.
   _cloudDome() {
+    // (WebGPU: the same dome as a node material)
+    if (this.look) {
+      const { mat, U } = this.look.cloudDome(cloudNoise());
+      this.cloudMat = mat; this.cloudU = U;
+      this.clouds = new THREE.Mesh(new THREE.SphereGeometry(3800, 32, 12, 0, Math.PI * 2, 0, Math.PI * 0.52), mat);
+      this.clouds.renderOrder = -7; this.clouds.frustumCulled = false;
+      this.cloudDrift = [0, 0];
+      this.scene.add(this.clouds);
+      return;
+    }
     const U = this.cloudU = {
       uNoise: { value: cloudNoise() }, uOff: { value: new THREE.Vector2() }, uCover: { value: 0.15 },
       uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uLit: { value: new THREE.Color() }, uShade: { value: new THREE.Color() },
@@ -436,7 +447,7 @@ export class Environment {
     // so fog no longer has to hide the view distance; rain and night still close it in
     this.scene.fog.density = 0.00024 * (1 + this.rain * 2.6 + this.cloud * 0.3) * (night > 0.5 ? 1.3 : 1) * (vd < 500 ? 2.2 : 1) * (this.haze || 1) * (this.fogK ?? 1);
     // (the film curve holds the dark end down more than the neutral one: a little more exposure after dark with it)
-    this.renderer.toneMappingExposure = lerp(a.exp, b.exp, t) * (this.renderer.toneMapping === THREE.AgXToneMapping ? 1 + 0.3 * night : 1);
+    this.renderer.toneMappingExposure = lerp(a.exp, b.exp, t) * (this.renderer.toneMapping === THREE.AgXToneMapping || this.renderer.toneMapping === THREE.CustomToneMapping ? 1 + 0.3 * night : 1);
     this.sky.position.copy(focus); this.stars.position.copy(focus);
     // (the stars come out as the dusk goes, not with the sun still colouring the horizon)
     this.starMat.opacity = clamp(night * 2.2 - 1.1, 0, 1) * (1 - this.cloud * 0.9);

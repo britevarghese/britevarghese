@@ -98,7 +98,7 @@ export class Game {
     this.materials = new Materials(preset);
     progress(0.2, 'Building environment...');
     await tick();
-    this.env = new Environment(this.scene, r, preset);
+    this.env = new Environment(this.scene, r, preset, this.rm.look || null);
     this.env.onThunder = (delay) => setTimeout(() => this.audio?.playEvent('thunder', { volume: 0.9 }), delay * 1000);
     if (KERALA) this.env.haze = 2.2; // humid tropical air
     this.env.onChange((st) => this.materials.applyEnvironment(st));
@@ -110,7 +110,7 @@ export class Game {
       this.world = new KeralaWorld();
       await this.world.loadIndex();
     } else this.world = new WorldManager();
-    this.world.initVisuals(this.scene, this.materials, preset, { webgpu: this.rm.backend === 'webgpu' });
+    this.world.initVisuals(this.scene, this.materials, preset, { webgpu: this.rm.backend === 'webgpu', look: this.rm.look || null });
     this.world.warm = (o) => this.warm(o);
     this.mapRenderer = this.world.kerala ? new KeralaMap(this.world) : new MapRenderer(this.world.layout, this.world.planner, this.world.landscape);
     if (this.world.kerala) this.keralaOverview = new KeralaOverview(this.world.index);
@@ -746,6 +746,34 @@ export class Game {
     return times[Math.floor(times.length / 2)] || 16;
   }
 
+  // What the picture costs on this card, in milliseconds of work a frame, and how much of that each of the newer
+  // parts of it is: a few frames drawn with it and a few without, timed as the benchmark is (a readback waits for
+  // the card to finish, so the display's refresh rate doesn't cap it). For Settings > Graphics: a card too slow for
+  // a level shows it here, and which switch buys the most back.
+  async measureEffects(frames = 16) {
+    const R = this.rm.renderer, gl = this.rm.backend === 'webgl2' ? R.getContext() : null, px = new Uint8Array(4);
+    const time = async () => {
+      const t = [];
+      for (let i = 0; i < frames; i++) {
+        const t0 = performance.now();
+        this.rm.render(this.scene, this.camera, 1 / 60);
+        if (gl) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        else await (R.backend?.device?.queue?.onSubmittedWorkDone?.() ?? new Promise((r) => requestAnimationFrame(r)));
+        if (i > 3) t.push(performance.now() - t0);
+      }
+      t.sort((a, b) => a - b);
+      return t[t.length >> 1];
+    };
+    const grass = this.world.grassField?.mesh, clouds = this.env.clouds, ao = this.rm.post?.ao;
+    const out = { frame: await time() };
+    const without = async (o, key) => { const was = o[key]; o[key] = false; let t; try { t = await time(); } finally { o[key] = was; } return Math.max(0, out.frame - t); };
+    if (ao && 'enabled' in ao) out.ao = await without(ao, 'enabled');
+    if (grass) out.grass = await without(grass, 'visible');
+    if (clouds) out.clouds = await without(clouds, 'visible');
+    this.rm.render(this.scene, this.camera, 1 / 60);
+    return out;
+  }
+
   // Auto-quality governor (graphics quality = AUTO only). Watches real frame times while driving: when
   // most frames miss ~40 fps it first lowers the render resolution, then drops a preset level for this session;
   // resolution comes back once there is headroom again.
@@ -1053,6 +1081,7 @@ export class Game {
     const covered = this.interiors.active || this.world.layout.inTunnel?.(this.camera.position.x, this.camera.position.z);
     this.fx2.lensRain = damp(this.fx2.lensRain || 0, this.env.state.rain > 0.2 && !covered ? Math.min(1, this.env.state.rain) : 0, 0.6, dt);
     this.fx2.lensWind = clamp((speed - 15) / 45, 0, 1);
+    this.fx2.daylight = 1 - (this.env.state.night ?? 1);   // (what blooms by day: see PostFX)
     // the car's body is posed before the camera: attached views (first person, hood, bumper) read its
     // matrix, and last frame's pose left the eye ~v*dt behind the seat at speed
     const syncedEarly = !!simulate;

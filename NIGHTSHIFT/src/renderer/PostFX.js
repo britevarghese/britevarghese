@@ -1,5 +1,7 @@
-// WebGL2 post-processing chain: HDR render -> bloom -> speed FX (radial blur, chromatic
-// aberration, vignette, grain) -> FXAA -> tone mapping/output. Each stage scales with quality.
+// WebGL2 post-processing chain: HDR render -> ambient occlusion -> bloom -> speed FX (radial blur, chromatic
+// aberration, vignette, grain) -> tone mapping/output -> FXAA. Each stage scales with quality.
+// On a preset with no post processing (Low, Very Low) with ambient occlusion asked for by name, a short chain: HDR
+// render -> ambient occlusion -> output (the film grade and curve, as the renderer's custom tone mapping) -> FXAA.
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -8,6 +10,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import { AOPass } from './AOPass.js';
+import { FILM_GRADE as GRADE } from './RendererManager.js';
 
 const SpeedShader = {
   uniforms: {
@@ -84,7 +87,6 @@ const SpeedShader = {
 };
 
 const _v2 = new THREE.Vector2();
-const GRADE = { sat: 1.22, contrast: 1.16 };
 
 // ambient occlusion by quality level (preset.ao): taps a pixel, and the fraction of the resolution it's worked out at
 const AO_LEVELS = { low: { taps: 8, scale: 0.5, strength: 0.8 }, high: { taps: 12, scale: 0.5, strength: 0.85 }, ultra: { taps: 16, scale: 0.75, strength: 0.85 } };
@@ -130,22 +132,27 @@ export class PostFX {
     this.composer.addPass(new RenderPass(scene, camera));
     this.camera = camera;
     if (ao) { this.ao = new AOPass(camera, ao); this.composer.addPass(this.ao); }
+    this.preset = preset;
+    this.time = 0;
+    this.short = preset.post === 'off';
+    if (this.short) { this.composer.addPass(new OutputPass()); this._fxaa(preset); return; }
     const bloomRes = new THREE.Vector2(size.x, size.y).multiplyScalar(preset.post === 'high' ? 0.5 : 0.35);
     this.bloom = new UnrealBloomPass(bloomRes, preset.post === 'high' ? 0.6 : 0.45, 0.5, 0.9);
     // what glows is light, not what a headlamp happens to fall on: a white pole in the beams is several times brighter
     // in the frame than a street lamp's own head, and bloomed into a glowing column. A pixel feeds the bloom as no
-    // more than a lamp's brightness.
-    { const m = this.bloom.materialHighPassFilter; m.fragmentShader = m.fragmentShader.replace('float v = luminance( texel.xyz );', 'texel.rgb *= min(1.0, 1.0 / max(max(texel.r, texel.g), max(texel.b, 1e-4)));\n\t\t\tfloat v = luminance( texel.xyz );'); m.needsUpdate = true; }
+    // more than a lamp's brightness. (Whether it blooms at all goes by how bright it really is: see the threshold.)
+    { const m = this.bloom.materialHighPassFilter; m.fragmentShader = m.fragmentShader.replace('float v = luminance( texel.xyz );', 'float v = luminance( texel.xyz );\n\t\t\ttexel.rgb *= min(1.0, 1.0 / max(max(texel.r, texel.g), max(texel.b, 1e-4)));'); m.needsUpdate = true; }
     this.composer.addPass(this.bloom);
     this.speed = new ShaderPass(SpeedShader);
     this.composer.addPass(this.speed);
     this.composer.addPass(new OutputPass());
+    this._fxaa(preset);
+    this.speed.uniforms.tDrops.value = dropTexture();
+  }
+  _fxaa(preset) {
     this.fxaa = new ShaderPass(FXAAShader);
     this.fxaa.enabled = preset.antialias === 'fxaa';
     this.composer.addPass(this.fxaa);
-    this.speed.uniforms.tDrops.value = dropTexture();
-    this.preset = preset;
-    this.time = 0;
   }
   applyPreset(p) { this.preset = p; this.fxaa.enabled = p.antialias === 'fxaa'; }
   setSize(w, h, pr) {
@@ -156,6 +163,7 @@ export class PostFX {
   }
   render(dt, fx) {
     this.time += dt;
+    if (this.short) { this.composer.render(dt); return; }
     const u = this.speed.uniforms;
     const blur = this.preset.motionBlur ? fx.speed : 0;
     u.uBlur.value = blur;
@@ -197,6 +205,9 @@ export class PostFX {
     u.uAspect.value = sz.x / Math.max(1, sz.y);
     this.speed.enabled = blur > 0.01 || fx.nitro > 0.01 || fx.damageFlash > 0.01 || fx.busted > 0.01 || true;
     this.bloom.strength = (this.preset.post === 'high' ? 0.6 : 0.45) * (fx.bloomScale ?? 1);
+    // by day only what is brighter than white paint in the sun blooms (the sun on chrome, a lamp left on): with the
+    // sun as strong as it is, a threshold under 1 had every white wall and road line glowing. After dark, as it was.
+    this.bloom.threshold = 0.9 + 0.35 * (fx.daylight ?? 0);
     this.composer.render(dt);
   }
   dispose() { this.composer.dispose(); this.ao?.dispose(); }

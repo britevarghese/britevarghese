@@ -237,8 +237,12 @@ tools/                    model generator, installer build scripts
 
 - **Quality levels:** Very Low, Low, Medium, High and Ultra.
   - On first launch the game picks one automatically from a GPU heuristic plus a short
-    benchmark. It never auto-selects Ultra.
+    benchmark of real frames at that level (run again when the picture changes what a level
+    draws). While driving on Auto, a card that keeps missing 40 fps first gets a lower render
+    resolution, then a lower level for the session.
   - Every setting can be overridden in Settings.
+  - *Settings → Graphics → Measure* times a frame of the picture as it is set, on the card it
+    is running on, and how much of that the ambient occlusion, the grass and the clouds are.
 - **Streaming:** the city streams in 160 m chunks.
   - Near chunks get markings, storefronts, signs and roof detail.
   - Far chunks use cheaper facade materials.
@@ -247,23 +251,29 @@ tools/                    model generator, installer build scripts
   light pools, halos and particles are all InstancedMeshes, so draw calls stay low.
 - **Lighting:** street lighting is faked with additive light pools and wet-road reflection
   streaks. Only the player headlights and a few police lights are real lights.
-- **Shading (Medium and up):** screen-space ambient occlusion (`src/renderer/AOPass.js`) darkens
+- **Shading:** screen-space ambient occlusion (`src/renderer/AOPass.js`) darkens
   where things meet: wall bases, under eaves and cars, in drains, between leaves. It is worked out
   from the depth buffer alone (no second scene render) at half resolution and blurred along depth
-  edges. *Settings → Ambient occlusion* turns it off. Sun shadows have a soft edge and reach 110 m
+  edges. On from Medium up; *Settings → Ambient occlusion* turns it off, or on for Low and Very Low
+  (which have no post chain: it then gets a short one of its own). Sun shadows have a soft edge and reach 110 m
   on Ultra. Kerala's ground carries blade, clump and patch detail with relief under the sun, and
   compound walls have plaster grain and monsoon streaks.
-- **Grass (Medium and up):** a few thousand small tufts in a square round the player
-  (`src/kerala/GrassField.js`, up to 39 m on Ultra), one draw call: only on ground that grows things,
-  never a road, its verge, water or a building; lit as the ground is, leaning with the wind, and
-  shrinking away at the square's edge. The picture goes through a film-like tone curve (AgX) with a
-  grade to match.
+- **Grass:** small tufts in a square round the player (`src/kerala/GrassField.js`: 12 m and a
+  couple of hundred of them on Very Low, 39 m and several thousand on Ultra), one draw call: only on
+  ground that grows things, never a road, its verge, water or a building; lit as the ground is,
+  leaning with the wind, and shrinking away at the square's edge.
+- **Colour:** the picture goes through a film-like tone curve (AgX) with a grade to match, on every
+  preset: in the post chain's last passes where there is one, and in the materials' own shaders
+  (the renderer's custom tone mapping, `RendererManager.js`) on Low and Very Low, at no extra pass.
 - **Sky:** the clouds are a layer 1.4 km up drawn by a shader on a dome at the far plane
   (`Environment._cloudDome`): shapes, broken edges and banks from tiling noise, as much of them as
   the weather has (scattered cumulus on a clear day, a grey lid in the rain), drifting, lit by the sun
   or the moon - bright edges, grey bodies, orange against indigo at dusk - and fading into the haze
-  at the horizon. Stars show in the gaps, and come out as the dusk goes. (The WebGPU renderer keeps
-  the older flat cloud plane.)
+  at the horizon. Stars show in the gaps, and come out as the dusk goes.
+- **On the WebGPU renderer** the same look is node graphs (`src/renderer/NodeLook.js`: the cloud
+  dome, the grass field's material, ambient occlusion; `PostFXGPU.js`: the grade, with AgX as the
+  renderer's tone mapping), since the shader text the WebGL materials are extended with never
+  reaches it. The sums are the WebGL ones: change one, change the other.
 
 ### Multiplayer
 

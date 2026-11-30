@@ -2,19 +2,32 @@
 // person, on foot, the garage and photo mode, switches the quality level and the ambient occlusion at run time, and
 // goes through evening, night and rain - reporting any shader / WebGL error or warning, what the post chain holds at
 // each step, and (--out) a screenshot of each.
-//   node tools/dev/gfxcheck.mjs --port 3000 [--quality ultra] [--out DIR/name]
-import { launch } from './pw.mjs';
+//   node tools/dev/gfxcheck.mjs --port 3000 [--quality ultra] [--out DIR/name] [--backend webgpu] [--steps chase,night]
+// (--backend webgpu: on the WebGPU renderer, with a software adapter and its frames kept off the screen - see pw.mjs.
+// Slow: minutes a step. --steps: only these.)
+import { launch, OFFSCREEN_GPU, gpuShot } from './pw.mjs';
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, arr) => { if (a.startsWith('--')) acc.push([a.slice(2), arr[i + 1]]); return acc; }, []));
-const port = args.port || 3000, quality = args.quality || 'ultra', out = args.out || '';
-const b = await launch(); const p = await b.newPage({ viewport: { width: 960, height: 540 } });
+const port = args.port || 3000, quality = args.quality || 'ultra', out = args.out || '', backend = args.backend || 'webgl2', gpu = backend === 'webgpu';
+const only = args.steps ? new Set(args.steps.split(',')) : null;
+const b = await launch({ webgpu: gpu }); const p = await b.newPage({ viewport: { width: 960, height: 540 } });
 const msgs = [];
 p.on('pageerror', (e) => msgs.push('[pageerror] ' + e.message));
-p.on('console', (m) => { const t = m.text(); if ((m.type() === 'error' || m.type() === 'warning') && !/No available adapters|KHR_parallel_shader_compile|GPU stall|willReadFrequently/.test(t)) msgs.push(`[${m.type()}] ${t.slice(0, 400)}`); });
-await p.addInitScript(`localStorage.clear(); localStorage.setItem('nightshift.settings', JSON.stringify({graphics:{quality:'${quality}',detectedQuality:'${quality}',backend:'webgl2',timeOfDay:'day',weather:'clear'},gameplay:{phoneTold:true}}))`);
-await p.goto(`http://localhost:${port}/`);
+p.on('console', (m) => { const t = m.text(); if ((m.type() === 'error' || m.type() === 'warning') && !/No available adapters|KHR_parallel_shader_compile|GPU stall|willReadFrequently|toNonIndexed|Vertex attribute "uv\d?" not found/.test(t)) msgs.push(`[${m.type()}] ${t.slice(0, 400)}`); });
+if (gpu) await p.addInitScript(OFFSCREEN_GPU);
+// (once: the game reloads itself on WebGL2 if its WebGPU device fails, and that must keep the settings to be seen)
+await p.addInitScript(`if (!sessionStorage.getItem('gfxcheck')) { sessionStorage.setItem('gfxcheck', '1'); localStorage.clear(); localStorage.setItem('nightshift.settings', JSON.stringify({graphics:{quality:'${quality}',detectedQuality:'${quality}',backend:'${backend}',timeOfDay:'day',weather:'clear'},gameplay:{phoneTold:true}})); }`);
+await p.goto(`http://localhost:${port}/${args.world ? '?world=' + args.world : ''}`);
 await p.waitForFunction(() => window.NIGHTSHIFT && window.NIGHTSHIFT.state.mode === 'menu', null, { timeout: 300000 });
+// (WebGPU, never presented: nothing holds the game back to what the software adapter can draw, and its queue grows
+// without end - a frame is drawn only when the last one is done)
+if (gpu) await p.evaluate(() => {
+  const G = window.NIGHTSHIFT, R = G.rm.renderer, real = G.rm.render.bind(G.rm); let busy = false;
+  G.rm.render = (s, c, dt) => { if (busy) return; busy = true; real(s, c, dt); R.backend.device.queue.onSubmittedWorkDone().then(() => { busy = false; }, () => { busy = false; }); };
+});
 await p.evaluate(() => { const G = window.NIGHTSHIFT; G.save.data.story.prologueOffered = true; G.play(); });
-await p.waitForFunction(() => window.NIGHTSHIFT.state.mode === 'drive', null, { timeout: 180000 });
+await p.waitForFunction(() => window.NIGHTSHIFT && window.NIGHTSHIFT.state.mode === 'drive', null, { timeout: gpu ? 900000 : 180000 });
+const on = await p.evaluate(() => window.NIGHTSHIFT.rm.backend);
+if (on !== backend) { console.log(`asked for ${backend}, the game is on ${on}: ${msgs.slice(0, 4).join(' | ').slice(0, 600)}`); await b.close(); process.exit(1); }
 await p.evaluate(async () => {
   const G = window.NIGHTSHIFT; G.rm.renderer.setAnimationLoop(null);
   window.__real = G.rm.render.bind(G.rm); G.rm.render = () => {};
@@ -22,7 +35,7 @@ await p.evaluate(async () => {
   G.input.update = () => Object.assign(G.input.controls, { throttle: 0, brake: 0, steer: 0, handbrake: 1, lookX: 0, lookY: 0, lookBack: false });
   G.police.enabled = false;
   for (let i = 0; i < 40; i++) { __step(8); await new Promise((r) => setTimeout(r, 60)); }
-  window.__shot = () => { G.ui.toasts.innerHTML = ''; __real(G.scene, G.camera, 1 / 30); __real(G.scene, G.camera, 1 / 30); const P = G.rm.post; return { post: P ? P.composer.passes.filter((q) => q.enabled).map((q) => q.constructor.name).join('>') : 'none', glErr: G.rm.renderer.getContext().getError() }; };
+  window.__shot = async () => { G.ui.toasts.innerHTML = ''; const R = G.rm.renderer, done = () => (R.isWebGLRenderer ? null : R.backend.device.queue.onSubmittedWorkDone()); __real(G.scene, G.camera, 1 / 30); await done(); __real(G.scene, G.camera, 1 / 30); await done(); const P = G.rm.post; return { post: !P ? 'none' : P.composer ? P.composer.passes.filter((q) => q.enabled).map((q) => q.constructor.name).join('>') : P.constructor.name + (P.ao ? '+ao' : ''), glErr: R.isWebGLRenderer ? R.getContext().getError() : 0, on: G.rm.backend }; };
 });
 const steps = [
   ['chase', 'G.camCtl.mode = 1; G.camCtl.snap(G.player); __step(3);'],
@@ -38,6 +51,9 @@ const steps = [
   ['ao-auto', 'G.settings.graphics.ambientOcclusion = "auto"; G.applyGraphicsSettings(); await new Promise((r) => setTimeout(r, 300)); __step(5);'],
   ['medium', 'G.settings.graphics.quality = "medium"; G.applyGraphicsSettings(); await new Promise((r) => setTimeout(r, 400)); __step(5);'],
   ['low', 'G.settings.graphics.quality = "low"; G.applyGraphicsSettings(); await new Promise((r) => setTimeout(r, 400)); __step(5);'],
+  ['low-ao', 'G.settings.graphics.ambientOcclusion = "high"; G.applyGraphicsSettings(); await new Promise((r) => setTimeout(r, 400)); __step(5);'],
+  ['verylow-ao', 'G.settings.graphics.quality = "veryLow"; G.applyGraphicsSettings(); await new Promise((r) => setTimeout(r, 400)); __step(5);'],
+  ['verylow', 'G.settings.graphics.ambientOcclusion = "auto"; G.applyGraphicsSettings(); await new Promise((r) => setTimeout(r, 400)); __step(5);'],
   ['high', 'G.settings.graphics.quality = "high"; G.applyGraphicsSettings(); await new Promise((r) => setTimeout(r, 400)); __step(5);'],
   ['ultra', 'G.settings.graphics.quality = "ultra"; G.applyGraphicsSettings(); await new Promise((r) => setTimeout(r, 400)); __step(5);'],
   ['evening', 'G.env.setTimeMode("evening"); G.env.setWeather("cloudy"); __step(30);'],
@@ -45,10 +61,12 @@ const steps = [
   ['rain', 'G.env.setTimeMode("day"); G.env.setWeather("heavy"); G.env.update(0, G.camera.position, true); __step(60);'],
 ];
 for (const [name, js] of steps) {
+  if (only && !only.has(name)) continue;
   const n0 = msgs.length;
   let r;
-  try { r = await p.evaluate(async (js) => { const G = window.NIGHTSHIFT; await (0, eval)(`(async () => { const G = window.NIGHTSHIFT; ${js} })()`); return { ...window.__shot(), mode: G.state.mode }; }, js); }
+  try { r = await p.evaluate(async (js) => { const G = window.NIGHTSHIFT; await (0, eval)(`(async () => { const G = window.NIGHTSHIFT; ${js} })()`); return { ...(await window.__shot()), mode: G.state.mode }; }, js); }
   catch (e) { r = { threw: e.message.split('\n')[0].slice(0, 200) }; }
+  if (gpu) r.picture = await gpuShot(p).catch((e) => ({ err: e.message.slice(0, 120) }));
   if (out) await p.screenshot({ path: `${out}-${name}.png`, timeout: 120000 }).catch((e) => msgs.push('[screenshot] ' + e.message.slice(0, 80)));
   console.log(`${name.padEnd(13)} ${JSON.stringify(r)}${msgs.length > n0 ? '  !! ' + msgs.slice(n0).join(' | ').slice(0, 500) : ''}`);
 }

@@ -12,13 +12,13 @@ export const QUALITY_LABELS = { veryLow: 'VERY LOW', low: 'LOW', medium: 'MEDIUM
 export const PRESETS = {
   veryLow: {
     resolutionScale: 0.7, pixelRatioCap: 1, textureSize: 256, shadows: 'off', shadowMapSize: 0,
-    ao: 'off', post: 'off', antialias: 'off', viewDistance: 420, detailDistance: 170, traffic: 10, pedestrians: 0, people: 0,
+    grass: { r: 12, k: 3 }, ao: 'off', post: 'off', antialias: 'off', viewDistance: 420, detailDistance: 170, traffic: 10, pedestrians: 0, people: 0,
     particles: 0.3, rainDrops: 1200, headlightSpots: 1, policeLights: 0, anisotropy: 1, roofDetail: false,
     wetReflections: false, lightPools: true, streetLights: 2, envMapSize: 64, trees: 0.4, lodBias: 0.6, props: 0.5, carLod1Distance: 18, carLod0Max: 2, carLod0Tris: 200000,
   },
   low: {
     resolutionScale: 0.85, pixelRatioCap: 1, textureSize: 512, shadows: 'off', shadowMapSize: 0,
-    ao: 'off', post: 'off', antialias: 'fxaa', viewDistance: 600, detailDistance: 220, traffic: 20, pedestrians: 16, people: 4,
+    grass: { r: 15, k: 5 }, ao: 'off', post: 'off', antialias: 'fxaa', viewDistance: 600, detailDistance: 220, traffic: 20, pedestrians: 16, people: 4,
     particles: 0.5, rainDrops: 2500, headlightSpots: 1, policeLights: 1, anisotropy: 2, roofDetail: false,
     wetReflections: true, lightPools: true, streetLights: 3, envMapSize: 128, trees: 0.7, lodBias: 0.8, props: 0.75, carLod1Distance: 28, carLod0Max: 3, carLod0Tris: 350000,
   },
@@ -226,8 +226,10 @@ export class QualityManager {
 
   // identity of the GPU the detection was made on: a new GPU / browser re-runs the benchmark
   // (v4: the benchmark used to time the world being built and the shaders compiling, and the governor saved every
-  // drop it made: a gaming laptop ended up on VERY LOW. Earlier detections are measured again)
-  get gpuKey() { return `v4|${this.gpu.vendor}|${this.gpu.renderer}`; }
+  // drop it made: a gaming laptop ended up on VERY LOW. Earlier detections are measured again.
+  // v5: the picture does more at every level - ambient occlusion, the grass field, the cloud layer, relief on the
+  // ground - so a level picked by timing the old one is timed again with what it draws now)
+  get gpuKey() { return `v5|${this.gpu.vendor}|${this.gpu.renderer}`; }
 
   resolveLevel() {
     const g = this.settings.graphics;
@@ -249,8 +251,11 @@ export class QualityManager {
     if (g.shadows !== 'auto') { p.shadows = g.shadows; p.shadowMapSize = SHADOW[g.shadows]; }
     if (g.reflections !== 'auto') p.wetReflections = g.reflections === 'on';
     if (g.postProcessing !== 'auto') p.post = g.postProcessing;
-    if (g.ambientOcclusion && g.ambientOcclusion !== 'auto') p.ao = g.ambientOcclusion;
-    if (p.post === 'off') p.ao = 'off';   // (it's a pass of the post chain)
+    // (it is a pass of the post chain: where there is none, only when it was asked for by name - it then gets a short
+    // chain of its own)
+    const aoAsked = g.ambientOcclusion && g.ambientOcclusion !== 'auto';
+    if (aoAsked) p.ao = g.ambientOcclusion;
+    else if (p.post === 'off') p.ao = 'off';
     if (g.antialias !== 'auto') p.antialias = g.antialias;
     if (g.viewDistance !== 'auto') p.viewDistance = VIEW_DIST[g.viewDistance];
     if (g.trafficDensity !== 'auto') p.traffic = TRAFFIC[g.trafficDensity];

@@ -120,7 +120,7 @@ export class KeralaWorld {
   }
 
   // -------------------------------------------------------------------------------------- visuals
-  initVisuals(scene, M, preset) {
+  initVisuals(scene, M, preset, opts = {}) {
     this.scene = scene; this.M = M; this.preset = preset;
     this.lights = new KeralaLights(scene, this);
     this.lights.setDynamicCount(preset?.streetLights || 0);
@@ -166,7 +166,7 @@ export class KeralaWorld {
     this.trees = new KeralaTrees(scene, preset);
     this.trees.warm = (list) => this._warmList(list);
     this.teaBushes = new KeralaTea(scene);
-    this.grassField = new GrassField(this, scene, preset);
+    this.grassField = new GrassField(this, scene, preset, opts.look || null);
     this.queue = [];
   }
 

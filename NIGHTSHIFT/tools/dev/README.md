@@ -3,6 +3,13 @@
 All tools assume the NIGHTSHIFT server is running from the same checkout (`node server.js --port N`).
 Headless Chromium uses software rendering (SwiftShader): FPS numbers are NOT representative, visuals are.
 
+The WebGPU renderer can be run headless too: `launch({ webgpu: true })` (`pw.mjs`) starts the browser with a software
+WebGPU adapter. That adapter draws, but loses its device the moment a frame is presented to a canvas (a bare triangle
+does it), which the game takes for a failed GPU and reloads on WebGL2. So a page is given `OFFSCREEN_GPU` first
+(`page.addInitScript(OFFSCREEN_GPU)`): every canvas's WebGPU context is handed an ordinary texture in place of its
+swap chain, the page renders exactly as it does on a screen, and `gpuShot(page)` reads the picture back and lays it
+over the page for `page.screenshot`.
+
 | Tool | Purpose |
 |---|---|
 | `node tools/dev/scenes.mjs --port N --out DIR --prefix before [--only a,b] [--quality medium]` | Port Halvern (?world=halvern): standard screenshot scenes (night/day/rain/aerial/car close-ups/garage) + draw-call report |
@@ -16,7 +23,8 @@ Headless Chromium uses software rendering (SwiftShader): FPS numbers are NOT rep
 | `node tools/dev/indoors.mjs --port N [--at x,z\|all] [--n 12] [--seconds 15]` | Into a town's houses and shops on foot: the door found at a wall, in (inside its walls, on its floor, clear of the furniture), about inside (through a wall or furniture, out through its walls, off the floor), out (on the ground, clear of anything solid) |
 | `node tools/dev/roadscan.mjs --port N [--at x,z\|all] [--radius 700]` | Every lane and junction turn round a town: the surface a wheel touches every 0.5 m, kinks and steps over 6/12/20 cm and the worst |
 | `node tools/dev/klshots.mjs --port N [--at x,z\|all] [--looks day,evening,night,rain] [--out DIR]` | Kerala screenshots from the chase camera on a town's street at different times and weather |
-| `node tools/dev/gfxcheck.mjs --port N [--quality ultra] [--out DIR/name]` | The render pipeline under its settings and views: chase, first person, on foot, garage, photo mode, the quality level and ambient occlusion switched at run time, evening / night / rain; any shader or WebGL error, the post chain at each step, a screenshot of each |
+| `node tools/dev/gfxcheck.mjs --port N [--quality ultra] [--out DIR/name] [--backend webgpu] [--world halvern] [--steps chase,night]` | The render pipeline under its settings and views: chase, first person, on foot, garage, photo mode, the quality level and ambient occlusion switched at run time (on Low and Very Low too, where it gets a short chain of its own), evening / night / rain; any shader, WebGL or WebGPU error, the post chain at each step, a screenshot of each. `--backend webgpu` runs the game on the WebGPU renderer (slow: pick a few `--steps`) |
+| `node tools/dev/nodelook.mjs --port N [--out DIR/name] [--quality high] [--parts shadow,env,grass,post,ao]` | The WebGPU renderer's share of the look (the cloud dome, the grass field's material, ambient occlusion, the grade) run for real on a WebGPURenderer, on a small scene of its own with the game's Environment, GrassField and PostFXGPU: any WebGPU validation or shader error, which materials are in use, a picture of day (with and without occlusion), overcast, dusk and night |
 | `node tools/dev/grassfield.mjs --port N [--quality ultra]` | The grass field: tufts standing inland and none left outside the square, no buffer sent to the GPU while nothing moves, the square filled again behind a drive, and at the map's sea edge (no ground beyond, ever) nothing tried again or sent |
 | `node tools/dev/prologue.mjs --port N [--skip 1] [--side passenger]` | The prologue (The Kayal Job) played through: each phase's time, a phase that never ends, the crew in the bank, the manager and cashier on their way to the keys, Leena into the car, errors |
 | `node tools/dev/missions.mjs --port N [--only id,id] [--limit 600] [--trace 1]` | The 12 Kerala story missions from their givers, the driving stood in for (put on the lane by each place, into the car to steal, driven behind the car you tail, a ram's hits counted, a race won late): pass/fail and why, each step's time, how the mission's AI car drove (off the road, longest stop, resets; --trace: why it stood or went slow) |
