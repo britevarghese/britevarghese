@@ -83,6 +83,7 @@ export class KeralaWorld {
     const router = this.router = new KeralaRouter(this.lanes);
     this.layout = {
       get nodes() { return router.nodes; },
+      refresh: () => router.refresh(),
       nearestNode: (x, z) => router.nearestNode(x, z),
       deadEnd: (id) => router.deadEnd(id),
       route: (a, b, after, opts) => router.route(a, b, after, opts),

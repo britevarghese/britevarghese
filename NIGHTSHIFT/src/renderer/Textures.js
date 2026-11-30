@@ -68,6 +68,9 @@ function fbm(n, seed, octaves = 5, base = 4) {
 }
 
 // height (grayscale canvas) -> tangent-space normal map canvas
+// (the whole map set flat first, then only the pixels on a slope worked out, a row's neighbours found once: a car's
+// panel grooves - a megapixel, nearly all of it flat - took 40 ms the old way, a pixel at a time through a wrapping
+// lookup and Math.hypot, and that was most of the frame a street racer of a new model appeared in)
 function normalFromHeight(hc, strength = 2) {
   const w = hc.width, h = hc.height;
   const src = hc.getContext('2d').getImageData(0, 0, w, h).data;
@@ -75,13 +78,15 @@ function normalFromHeight(hc, strength = 2) {
   const ctx = out.getContext('2d');
   const img = ctx.createImageData(w, h);
   const d = img.data;
-  const H = (x, y) => src[(((y + h) % h) * w + ((x + w) % w)) * 4] / 255;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const dx = (H(x + 1, y) - H(x - 1, y)) * strength;
-    const dy = (H(x, y + 1) - H(x, y - 1)) * strength;
-    const l = Math.hypot(dx, dy, 1);
-    const i = (y * w + x) * 4;
-    d[i] = (-dx / l * 0.5 + 0.5) * 255; d[i + 1] = (dy / l * 0.5 + 0.5) * 255; d[i + 2] = (1 / l * 0.5 + 0.5) * 255; d[i + 3] = 255;
+  new Uint32Array(d.buffer).fill(0xffff8080);   // (128, 128, 255, 255): straight up
+  for (let y = 0; y < h; y++) {
+    const r = y * w * 4, ru = (y === 0 ? h - 1 : y - 1) * w * 4, rd = (y === h - 1 ? 0 : y + 1) * w * 4;
+    for (let x = 0, c = 0; x < w; x++, c += 4) {
+      const ex = src[r + (x === w - 1 ? 0 : c + 4)] - src[r + (x === 0 ? (w - 1) * 4 : c - 4)], ey = src[rd + c] - src[ru + c];
+      if (ex === 0 && ey === 0) continue;
+      const dx = (ex / 255) * strength, dy = (ey / 255) * strength, l = Math.sqrt(dx * dx + dy * dy + 1), i = r + c;
+      d[i] = (-dx / l * 0.5 + 0.5) * 255; d[i + 1] = (dy / l * 0.5 + 0.5) * 255; d[i + 2] = (1 / l * 0.5 + 0.5) * 255;
+    }
   }
   ctx.putImageData(img, 0, 0);
   return out;

@@ -73,12 +73,16 @@ export class StreetRivals {
 
   _drop(r) {
     r.v.dispose();
-    r.tag.material.map.dispose(); r.tag.material.dispose();
-    r.glow.geometry.dispose(); r.glow.material.dispose();
+    // (one still being made may not have these yet)
+    if (r.tag) { r.tag.material.map.dispose(); r.tag.material.dispose(); }
+    if (r.glow) { r.glow.geometry.dispose(); r.glow.material.dispose(); }
   }
   clear() {
     for (const r of this.rivals) this._drop(r);
     this.rivals.length = 0;
+    // (and the one being made)
+    if (this.half) { this._drop(this.half); this.half = null; }
+    this.making = null;
   }
 
   // ------------------------------------------------------------------ spawning
@@ -89,7 +93,17 @@ export class StreetRivals {
     return pool.filter((id) => g.lib.has(id) && id !== g.save.data.currentCar);
   }
 
-  _spawn() {
+  // A rival made over a few frames, not in one: where it goes (and the road graph brought up to date with the map
+  // tiles that have come in since, a slice a frame), the car, its paint, then its tag and route. All at once it was a
+  // frame of 60 ms and more the first time (a new model's paint), 25-45 ms after that, on every drive.
+  _spawn() { this.making = this._spawnSteps(); this._make(); }
+  _make() {
+    let step;
+    try { step = this.making.next(); } catch (e) { this.making = null; if (this.half) { this._drop(this.half); this.half = null; } throw e; }
+    if (step.done) this.making = null;
+  }
+
+  *_spawnSteps() {
     const g = this.game, s = g.player.state;
     const pool = this._pool();
     if (!pool.length) return;
@@ -106,14 +120,19 @@ export class StreetRivals {
       if (dc > 130 && !this.rivals.some((q) => Math.hypot(q.v.state.x - c.x, q.v.state.z - c.z) < 60)) spot = c;
     }
     if (!spot) return;
+    for (let k = 0; k < 30 && g.world.layout.refresh?.(); k++) yield;   // (a slice a frame; tiles still streaming in after 30: it is built whole below)
     const beaten = g.save.data.rivalsBeaten[crew.name] || 0;
     const carId = pool[Math.floor(Math.random() * pool.length)];
     const car = CARS[carId];
     const params = tunedParams(carId, { engine: Math.min(3, 1 + beaten), tires: Math.min(3, 1 + (beaten >> 1)), transmission: 1 });
     const v = new Vehicle({ carId, params, world: g.world, lib: g.lib, role: 'racer', carType: car.carType, renderOpts: { headlights: 0, shadow: false, lodDistance: g.preset.carLod1Distance, sharedPaint: true } });
+    // (its next leg not asked for in the frame it arrives: cruiseT. Not among the rivals yet)
+    const r = this.half = { v, crew, carId, beaten, cruiseT: 2 };
+    yield;
     if (car.real) v.renderer.applyCustom({ paint: 'factory', finish: 'metallic', tint: 0.6, ...car.look });
     else v.renderer.applyCustom({ paint: crew.color, paint2: '#111', vinyl: 1 + (crew.name.length % 5), finish: 'metallic', wheel: crew.name.length % 4, spoiler: 2, tint: 0.7, wheelColor: '#1a1a1c' });
     v.place(spot.x, spot.z, spot.yaw);
+    yield;
     // underglow + name tag
     const glow = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({
       map: radialGlow(), color: crew.color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, opacity: 0.85,
@@ -123,17 +142,22 @@ export class StreetRivals {
     const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: nameTag(crew.name, `${car.name}${beaten ? ` · BEATEN ${beaten}x` : ''}`, crew.color), depthTest: false, transparent: true, toneMapped: false }));
     tag.scale.set(4, 1, 1); tag.position.y = 2.6; tag.renderOrder = 10;
     v.renderer.group.add(tag);
+    r.ai = new AIDriver(v, { skill: 0.8, maxSpeed: 17 + Math.random() * 4 });
+    r.glow = glow; r.tag = tag;
+    this.half = null;
+    // (the making was held up meanwhile - the game paused, the player taken somewhere else: not this one)
+    if (Math.hypot(spot.x - s.x, spot.z - s.z) > 400 || Math.hypot(spot.x - g.camera.position.x, spot.z - g.camera.position.z) < 100) { this._drop(r); return; }
+    if (!this._newCruise(r)) { this._drop(r); return; } // (nowhere to cruise to yet: not this time)
     g.scene.add(v.renderer.group);
-    const ai = new AIDriver(v, { skill: 0.8, maxSpeed: 17 + Math.random() * 4 });
-    const r = { v, ai, crew, carId, glow, tag, beaten };
     this.rivals.push(r);
-    if (!this._newCruise(r)) { this._drop(r); this.rivals.pop(); } // (nowhere to cruise to yet: not this time)
   }
 
   // the next leg of a rival's cruise: on from the end of the one it's on (`on`), the way it came in, before it gets
   // there (a new route handed over at the end turned the car at speed, into whatever stood beside the junction)
   _newCruise(r, on = false) {
     const L = this.game.world.layout, s = r.v.state, end = on ? r.ai.route[r.ai.route.length - 1] : [s.x, s.z];
+    // (the road graph out of date - new map tiles since: brought up to date now, the route next time round)
+    if (on && L.refresh?.()) { r.cruiseT = 0; return true; }
     const cands = L.nodes.filter((n) => { const d = Math.hypot(n.x - end[0], n.z - end[1]); return d > 500 && d < 1100 && n.type !== 'ring' && n.type !== 'wp' && !L.deadEnd?.(n.id); });
     const dest = cands[Math.floor(Math.random() * cands.length)] || L.nearestNode(end[0] + 600, end[1]);
     if (!dest) return false;   // (no road graph here yet)
@@ -195,9 +219,10 @@ export class StreetRivals {
     const g = this.game;
     if (!active || g.races.active) return;
     const s = g.player.state;
-    if (g.police.inPursuit) { if (this.rivals.length) this.clear(); return; }
+    if (g.police.inPursuit) { if (this.rivals.length || this.making) this.clear(); return; }
     this.spawnT -= dt;
-    if (this.spawnT <= 0 && this.rivals.length < MAX_RIVALS) { this.spawnT = 12 + Math.random() * 10; this._spawn(); }
+    if (this.making) this._make();
+    else if (this.spawnT <= 0 && this.rivals.length < MAX_RIVALS) { this.spawnT = 12 + Math.random() * 10; this._spawn(); }
     const obstacles = g.traffic ? g.traffic.cars : [];
     const t = performance.now() / 1000;
     for (let i = this.rivals.length - 1; i >= 0; i--) {

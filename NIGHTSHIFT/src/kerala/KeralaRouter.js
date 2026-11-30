@@ -53,10 +53,27 @@ export class KeralaRouter {
 
   get nodes() { this._sync(); return this.list; }
 
+  // Up to date with the lanes? If not, a slice of the rebuild is done (true: not there yet - ask again next frame).
+  // For a caller that can wait a few frames (a street racer's next leg): the rebuild whole is 7-16 ms round a town,
+  // every time a map tile has come in or gone. Whatever needs the graph at once still gets it whole (_sync).
+  refresh() {
+    const L = this.lanes;
+    if (L.version === this.version) { this._job = null; return false; }
+    if (!this._job || this._jobV !== L.version) { this._jobV = L.version; this._job = this._build(L.version, 2500); }
+    if (this._job.next().done) this._job = null;
+    return L.version !== this.version;
+  }
+
   _sync() {
     const L = this.lanes;
     if (L.version === this.version) return;
-    this.version = L.version;
+    const it = this._build(L.version); while (!it.next().done);
+  }
+
+  // the graph of the lanes as they are (at `version`), put in place when whole; a pause every n lanes, and given up
+  // if the lanes have changed meanwhile
+  *_build(version, n = Infinity) {
+    const L = this.lanes;
     const ids = new Map(), list = [], adj = [], grid = new Map();
     const id = (k) => {
       let i = ids.get(k);
@@ -69,7 +86,12 @@ export class KeralaRouter {
       }
       return i;
     };
-    for (const l of L.lanes) adj[id(l.from)].push({ to: id(l.to), lane: l });
+    let k = 0;
+    for (const l of L.lanes) {
+      adj[id(l.from)].push({ to: id(l.to), lane: l });
+      if (++k % n === 0) { yield; if (L.version !== version) return; }
+    }
+    this.version = version;
     this.list = list; this.nj = list.length; this.adj = adj; this.grid = grid; this.ids = ids;
   }
 
