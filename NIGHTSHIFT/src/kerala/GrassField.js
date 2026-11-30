@@ -151,7 +151,12 @@ export class GrassField {
       mesh.position.set(this.origin.x, 0, this.origin.z); mesh.updateMatrixWorld();
       this.held.fill(0x7fffffff); this.wait = 0;
     }
-    const N = this.N, ci = Math.floor(focus.x / CELL) - (N >> 1), cj = Math.floor(focus.z / CELL) - (N >> 1);
+    // the cell the square is centred on: moved on only once the player is a little way into the next (stood on the
+    // line between two, the least sway sent a row of cells out and brought it back, a buffer to the GPU each time)
+    const fx = focus.x / CELL, fz = focus.z / CELL;
+    if (this.gi === undefined || fx < this.gi - 0.15 || fx >= this.gi + 1.15) this.gi = Math.floor(fx);
+    if (this.gj === undefined || fz < this.gj - 0.15 || fz >= this.gj + 1.15) this.gj = Math.floor(fz);
+    const N = this.N, ci = this.gi - (N >> 1), cj = this.gj - (N >> 1);
     // (nothing to do while the player stays in the same cell with the square full; and where some of it waits on
     // ground still being built, a look every quarter of a second, not every frame)
     if (ci === this.ci && cj === this.cj && (this.wait = (this.wait || 0) - dt) > 0) return;

@@ -27,8 +27,10 @@ const res = await p.evaluate(async () => {
   const live = () => { let n = 0, out = 0; const M = GF.mesh.instanceMatrix.array, O = GF.origin, f = W.focus || s, R = GF.N * 1.5 + 3; for (let k = 0; k < GF.mesh.count; k++) { if (M[k * 16] === 0 && M[k * 16 + 5] === 0) continue; n++; if (Math.abs(M[k * 16 + 12] + O.x - f.x) > R || Math.abs(M[k * 16 + 14] + O.z - f.z) > R) out++; } return { tufts: n, outside: out }; };
   const ver = () => GF.mesh.instanceMatrix.version;
   const out = { square: `${GF.N * 3} m, ${GF.K} a cell` };
-  let v = ver(); for (let i = 0; i < 120; i++) step();
-  out.standing = { ...live(), pending: GF.pending, uploads: ver() - v };
+  // (the car may be nudged while it stands - traffic squeezing past: a buffer goes out for each cell it is moved into)
+  const f0 = W.focus || s; let v = ver(), moved = 0, lc = [Math.floor(f0.x / 3), Math.floor(f0.z / 3)];
+  for (let i = 0; i < 120; i++) { step(); const f = W.focus || s, c = [Math.floor(f.x / 3), Math.floor(f.z / 3)]; if (c[0] !== lc[0] || c[1] !== lc[1]) { moved++; lc = c; } }
+  out.standing = { ...live(), pending: GF.pending, uploads: ver() - v, cellsCrossed: moved };
   const p0 = [s.x, s.z]; v = ver(); ctl = { throttle: 0.7, brake: 0, steer: 0, handbrake: 0 };
   let run = 0, longest = 0; for (let i = 0; i < 400; i++) { step(); if (GF.pending) longest = Math.max(longest, ++run); else run = 0; }
   const up = ver() - v; ctl = { throttle: 0, brake: 1, steer: 0, handbrake: 1 }; for (let i = 0; i < 120; i++) step();
@@ -51,7 +53,7 @@ const bad = [];
 if (res.err) bad.push(res.err);
 else {
   if (!res.standing.tufts) bad.push('no tufts standing inland');
-  if (res.standing.outside || res.standing.pending || res.standing.uploads) bad.push('standing: tufts outside the square, cells waiting or buffers sent');
+  if (res.standing.outside || res.standing.pending || res.standing.uploads > res.standing.cellsCrossed) bad.push('standing: tufts outside the square, cells waiting or buffers sent with nothing moved');
   if (res.drove.outside || res.drove.pending || res.drove.framesWaiting > 20) bad.push('after the drive: tufts outside the square or cells left waiting');
   if (res.seaEdge?.fillsAFrame > 0 || res.seaEdge?.uploadsIn600 > 0 || res.seaEdge?.pending) bad.push('at the sea edge: cells tried again and again');
 }
