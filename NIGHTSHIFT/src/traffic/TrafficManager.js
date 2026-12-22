@@ -39,7 +39,7 @@ export const TYPE_SPECS = {
   pvtbus2: { bus: true, w: 2.5, l: 10.6, mass: 10500, weight: 0, kl: true, bigRoads: true, colors: [0x1f6fd0, 0xc81e1e, 0x1a9a4a, 0xf0f0f0, 0xe07a10, 0x7a2ab0, 0xe8c020] },   // (its model's front end is broken: kept out of the traffic)
 };
 export const TRAFFIC_COLORS = [0x9aa0a8, 0x2a2d33, 0xe8e8e6, 0x5a1a1a, 0x1c2e4a, 0x3a3f36, 0xb8b0a0, 0x6a6e74, 0x0e0f11, 0x8a2a1a, 0x2a4a6a, 0xd8d0c0];
-const _dir = new THREE.Vector3(), _pa = { x: 0, z: 0 }, _pb = { x: 0, z: 0 };
+const _dir = new THREE.Vector3(), _pa = { x: 0, z: 0 }, _pb = { x: 0, z: 0 }, _ghost = { x: 0, z: 0, yaw: 0, spec: null };
 const BUS_COLORS = [0xd8b020, 0x2a6ab0, 0xe0e0e0];
 
 const tmp = {}, _ax = {}, EMPTY = [], byS = (a, b) => a.s - b.s;
@@ -65,7 +65,7 @@ class TrafficCar {
     this.blockT = 0; this.heldT = 0; this.wedgeT = 0; this.backT = 0; this.closeT = 0; this.yieldT = 0; this.squeezeT = 0; this.filterT = 0; this.gapNow = 0; this.acc = 0; this.dist = 0;
     this.lod = 0; this.wheelR = 0; this.drawn = 0; this.fall = 0; this.slope = 0; this.kinT = 0; this.offT = 0; this.steer = 0;
     this.pulled = false; this.parked = false; this.riderOff = false; this.footDown = false; this.arriving = false;
-    this.ckWait = false; this.ckHold = false; this.jamGo = false; this.jamHold = false; this.placed = false;
+    this.ckWait = false; this.ckHold = false; this.jamGo = false; this.jamHold = false; this.jamWait = 0; this.placed = false;
     this.phys = null; this.dest = null; this.incident = null; this.lastStop = null; this.pullPath = null; this.why = null; this.whyCar = null;
     // proxy for impulse resolution with VehiclePhysics.resolvePair
     this.s2 = { x: 0, z: 0, vx: 0, vz: 0, yawRate: 0, damage: 0, yaw: 0 };
@@ -542,6 +542,23 @@ export class TrafficManager {
     return false;
   }
 
+  // an officer clearing a jam waves c on past o, which he's holding: is o's body in c's next few metres? Then it backs
+  // off, if it's got room, and c waits for that - and after 5 s goes by regardless, so that a jam always clears.
+  // (Waved on, a car took no notice of the held ones at all, and drove through them on Mattannur's narrow street)
+  _inWay(c, o, dt, dynamic) {
+    const reach = (c.spec.l + o.spec.l) / 2 + 3.5;
+    if (Math.abs(c.x - o.x) > reach || Math.abs(c.z - o.z) > reach || (c.jamWait || 0) > 5) return false;
+    const P = this._pointAhead(c, 3.2, _pb), dx = P.x - c.x, dz = P.z - c.z, G = _ghost;
+    G.spec = c.spec; G.yaw = hyp(dx, dz) > 0.5 ? Math.atan2(dx, dz) : c.yaw;
+    let hit = false;
+    for (let k = 1; k <= 3 && !hit; k++) { G.x = c.x + dx * k / 3; G.z = c.z + dz * k / 3; hit = this._overlap(G, o); }
+    // (o behind its middle already: it's past)
+    if (!hit || (o.x - c.x) * Math.sin(c.yaw) + (o.z - c.z) * Math.cos(c.yaw) < 0) return false;
+    if (c.v < 0.5) c.jamWait = (c.jamWait || 0) + dt;
+    if (!(o.backT > 0) && !o.spec.bike && this._clearBehind(o, 3.2, dynamic)) o.backT = 2.4;
+    return true;
+  }
+
   _overlap(a, b) {
     const box = (c) => ({ w: (c.spec.w || 1.8) / 2, l: (c.spec.l || 4.5) / 2, cs: Math.cos(c.yaw), sn: Math.sin(c.yaw) });
     const A = box(a), B = box(b), dx = b.x - a.x, dz = b.z - a.z;
@@ -749,7 +766,7 @@ export class TrafficManager {
     }
     for (let _i1 = 0; _i1 < cars.length; _i1++) { const o = cars[_i1];
       if (o === c || o.s <= c.s || o.s - c.s >= gap) continue;
-      if (c.jamGo && o.jamHold) continue;   // (an officer clearing a jam: this one goes, that one waits for it)
+      if (c.jamGo && o.jamHold && !this._inWay(c, o, dt, dynamic)) continue;   // (an officer clearing a jam: this one goes, that one waits for it)
       // a bike filtering out (or riding by the kerb) slips past cars that leave it room
       if (bike && !o.spec.bike && o.state === 'drive') {
         const g0 = o.s - c.s - (o.spec.l + c.spec.l) / 2;
@@ -764,7 +781,11 @@ export class TrafficManager {
         const g0 = o.s - c.s - (o.spec.l + c.spec.l) / 2;
         const need = o.spec.w / 2 + c.spec.w / 2 + 0.3 + (o.lat ?? 0);
         // (out round it only when nothing is coming the other way: else wait behind it, as drivers do)
-        if (need < 2.4 && g0 < (bike ? 32 : 25) && (bike || c.passT > 0 || this._oncomingClear(c, g0 + o.spec.l + 30))) { c.passT = 2; c.passLat = Math.max(c.passLat || 0, need); continue; }
+        if (need < 2.4 && g0 < (bike ? 32 : 25) && (bike || c.passT > 0 || this._oncomingClear(c, g0 + o.spec.l + 30))) {
+          // (aimed a little further out than it needs where there's room, as in _goRound: a car settles a few inches
+          // short of its line, and one crept along the side of an auto at the kerb in Payyanur, the two in each other)
+          c.passT = 2; c.passLat = Math.max(c.passLat || 0, need, Math.min(need + 0.3, passRoom(path, c))); continue;
+        }
       }
       // cars ease out round a bike riding by the kerb instead of queueing behind it
       if (!bike && o.spec.bike && (o.lat ?? 0) < -0.5 && o.state === 'drive') {
@@ -853,15 +874,22 @@ export class TrafficManager {
     const reach = 4 + c.v * 1.4 + c.spec.l / 2;
     for (let _i6 = 0; _i6 < this.cars.length; _i6++) { const o = this.cars[_i6];
       if (o === c || o.state !== 'drive' || o.path === path || o.path === c.next) continue;
-      if (c.jamGo && o.jamHold) continue;
+      if (c.jamGo && o.jamHold && !this._inWay(c, o, dt, dynamic)) continue;
       const dx = o.x - c.x, dz = o.z - c.z;
       if (Math.abs(dx) > reach + 6 || Math.abs(dz) > reach + 6) continue;
-      const ahead = dx * fx + dz * fz;
-      if (ahead < 0 || ahead > reach + o.spec.l / 2) continue;
-      // how far across our line its body reaches (its own width and length, turned however it faces)
       const ofx = Math.sin(o.yaw), ofz = Math.cos(o.yaw), cosA = Math.abs(ofx * fx + ofz * fz);
-      const half = (o.spec.w * cosA + o.spec.l * Math.sqrt(Math.max(0, 1 - cosA * cosA))) / 2;
-      if (Math.abs(-dx * fz + dz * fx) > half + c.spec.w / 2 + 0.35) continue;
+      // (a bus or a lorry in three pieces: its middle once by, its tail still alongside was taken for gone, and cars drove
+      // into the last few metres of a bus turning at a junction in Thalassery)
+      const n3 = o.spec.l >= 7.5 ? 3 : 1, sl = o.spec.l / n3;
+      // how far across our line its body reaches (its own width and length, turned however it faces)
+      const sinA = Math.sqrt(Math.max(0, 1 - cosA * cosA)), half = (o.spec.w * cosA + sl * sinA) / 2, halfL = (sl * cosA + o.spec.w * sinA) / 2;
+      let ahead = Infinity;
+      for (let q = 0; q < n3; q++) {
+        const off = (q - (n3 - 1) / 2) * sl, px = dx + ofx * off, pz = dz + ofz * off, al = px * fx + pz * fz;
+        if (al < 0 || al > reach + sl / 2 || al >= ahead || Math.abs(-px * fz + pz * fx) > half + c.spec.w / 2 + 0.35) continue;
+        ahead = al;
+      }
+      if (ahead === Infinity) continue;
       // oncoming traffic in its own lane (not one turning at a junction, or this one turning: held at a junction's mouth
       // on its turn, nosed into the other road, a car was driven through by an auto coming the other way)
       // (not one on another road's lane that runs across this one's: two roads leaving a junction in Iritty 54 degrees
@@ -872,7 +900,7 @@ export class TrafficManager {
       // does it see us in front of it too? then the one further from the conflict (or the later id) waits
       const bAhead = -dx * ofx - dz * ofz;
       if (bAhead > 0 && bAhead < 4 + o.v * 1.4 + o.spec.l / 2 && Math.abs(dx * ofz - dz * ofx) < c.spec.w / 2 + o.spec.w / 2 + 1.5 && (bAhead > ahead || (Math.abs(bAhead - ahead) < 1 && c.id < o.id))) continue;
-      const g = ahead - (c.spec.l / 2 + half);
+      const g = ahead - (c.spec.l / 2 + Math.max(half, halfL));   // (its length too, if it's facing along our way)
       if (g < gap) { gap = Math.max(0.1, g); leadV = o.v * Math.max(0, ofx * fx + ofz * fz); c.why = 'cross'; c.whyCar = o; }
     }
     for (let _i7 = 0; _i7 < this.cars.length; _i7++) { const o = this.cars[_i7];
@@ -985,6 +1013,7 @@ export class TrafficManager {
       }
     }
     // (told to wait by an officer clearing a jam)
+    if (!c.jamGo) c.jamWait = 0;
     if (c.jamHold) { gap = Math.min(gap, 0.4); leadV = 0; c.why = 'officer'; c.whyCar = null; }
     // --- IDM ---
     let v0 = path.speed * c.speedFactor;

@@ -105,6 +105,7 @@ export class Incidents {
     // smoke from the front car's bonnet for a while
     if (inc.t < 50 && Math.random() < dt * 6) { const c = inc.cars[0]; g.fx?.smoke?.emit(c.x + Math.sin(c.yaw) * c.spec.l * 0.35, c.y + 1, c.z + Math.cos(c.yaw) * c.spec.l * 0.35, 0.3, 1.2, 0.2, 1.2, 2.5, 3, 0.7); }
     if (!inc.called && inc.t > inc.callAt) { inc.called = true; this._dispatch(inc); bus.emit('incident:reported', { x: inc.x, z: inc.z }); }
+    if (inc.todo?.length) this._send(inc);
     for (const r of inc.responders) this._drive(r, inc, dt);
     // the police on scene: an officer out in the road waving the traffic past the wrecks
     const pol = inc.responders.find((r) => r.kind === 'police' && r.arrived);
@@ -177,31 +178,36 @@ export class Incidents {
     if (!R) return;
     const goal = L.nearestNode(inc.x, inc.z);
     if (!goal) return;
-    for (const def of RESPONDERS) {
-      const TV = TRAFFIC_VEHICLES[def.carId];
-      if (!TV || !g.lib.has(def.carId)) continue;
-      // a start node 250-450 m away with a route in
-      let route = null;
-      const ring = L.nodes.slice(0, R.nj).filter((n) => { const dd = Math.hypot(n.x - inc.x, n.z - inc.z); return dd > 250 && dd < 450; });
-      for (let k = 0; k < 12 && !route && ring.length; k++) {
-        const n = ring[Math.floor(Math.random() * ring.length)];
-        const ids = L.route(n, goal);
-        if (ids.length > 3) route = ids.map((id) => [L.nodes[id].x, L.nodes[id].z]);
-      }
-      if (!route) continue;
-      const v = new Vehicle({ carId: def.carId, params: { ...TV.params, enginePower: TV.params.enginePower * 1.3 }, world: g.world, lib: g.lib, role: 'police', carType: TV.carType, renderOpts: { police: def.kind !== 'crane', headlights: 0, shadow: false, lodDistance: g.preset.carLod1Distance, sharedPaint: false } });
-      v.renderer.applyCustom({ paint: def.paint, finish: 'gloss', wheel: 0, tint: 0.3 });
-      if (def.kind === 'crane') this._jib(v);
-      const [x0, z0] = route[0], [x1, z1] = route[Math.min(2, route.length - 1)];
-      v.place(x0, z0, Math.atan2(x1 - x0, z1 - z0));
-      g.scene.add(v.renderer.group);
-      const ai = new AIDriver(v, { skill: 0.85, maxSpeed: def.speed || 17 });
-      // stop short of the wrecks, on the kerb side
-      route.push([inc.x, inc.z]);
-      ai.setRoute(route.slice(1), false, 0); // (it starts on the first point)
-      v.renderer.sirenOn = def.kind !== 'crane';
-      inc.responders.push({ v, ai, kind: def.kind, arrived: false, id: 'resp' + Math.random().toString(36).slice(2, 8) });
+    // (start nodes 250-450 m away)
+    const ring = L.nodes.slice(0, R.nj).filter((n) => { const dd = Math.hypot(n.x - inc.x, n.z - inc.z); return dd > 250 && dd < 450; });
+    inc.todo = RESPONDERS.filter((def) => TRAFFIC_VEHICLES[def.carId] && g.lib.has(def.carId)).map((def) => ({ def, ring, goal, tries: 0, route: null }));
+  }
+
+  // the next of them, a piece a frame - one try at a way in, or the vehicle made: all three at once, a frame of 65 ms
+  _send(inc) {
+    const g = this.game, L = g.world.layout, job = inc.todo[0], { def, ring, goal } = job, TV = TRAFFIC_VEHICLES[def.carId];
+    if (!job.route) {
+      // (a map tile came in or went since: the junctions have new numbers)
+      if (L.nodes[goal.id] !== goal) { const left = inc.todo.map((j) => j.def); inc.todo = []; this._dispatch(inc); inc.todo = inc.todo.filter((j) => left.includes(j.def)); return; }
+      if (!ring.length || job.tries++ >= 12) { inc.todo.shift(); return; }
+      const ids = L.route(ring[Math.floor(Math.random() * ring.length)], goal);
+      if (ids.length > 3) job.route = ids.map((id) => [L.nodes[id].x, L.nodes[id].z]);
+      return;
     }
+    inc.todo.shift();
+    const route = job.route;
+    const v = new Vehicle({ carId: def.carId, params: { ...TV.params, enginePower: TV.params.enginePower * 1.3 }, world: g.world, lib: g.lib, role: 'police', carType: TV.carType, renderOpts: { police: def.kind !== 'crane', headlights: 0, shadow: false, lodDistance: g.preset.carLod1Distance, sharedPaint: false } });
+    v.renderer.applyCustom({ paint: def.paint, finish: 'gloss', wheel: 0, tint: 0.3 });
+    if (def.kind === 'crane') this._jib(v);
+    const [x0, z0] = route[0], [x1, z1] = route[Math.min(2, route.length - 1)];
+    v.place(x0, z0, Math.atan2(x1 - x0, z1 - z0));
+    g.scene.add(v.renderer.group);
+    const ai = new AIDriver(v, { skill: 0.85, maxSpeed: def.speed || 17 });
+    // stop short of the wrecks, on the kerb side
+    route.push([inc.x, inc.z]);
+    ai.setRoute(route.slice(1), false, 0); // (it starts on the first point)
+    v.renderer.sirenOn = def.kind !== 'crane';
+    inc.responders.push({ v, ai, kind: def.kind, arrived: false, id: 'resp' + Math.random().toString(36).slice(2, 8) });
   }
 
   _drive(r, inc, dt) {

@@ -1,11 +1,12 @@
-// Frame hitches on a Kerala drive: an AI drives the player's car along random routes from a place, traffic, people and
-// the tiles' builds all running (rendering off), each frame's step timed: how many over 16 / 33 / 50 / 100 ms, and for
-// each one over 33 ms the subsystems that took the most of it and the tile-build step under way.
-//   node tools/dev/drive-hitch.mjs --port N [--at x,z] [--minutes 3] [--seed 1] [--car id]
+// Frame hitches on a Kerala drive: an AI drives the player's car along random routes from a place, people and the
+// tiles' builds running (rendering off; no traffic, so that what the car hits is the road's fault: --traffic 1 for it),
+// each frame's step timed: how many over 16 / 33 / 50 / 100 ms, and for each one over 33 ms the subsystems that took the
+// most of it and the tile-build step under way.
+//   node tools/dev/drive-hitch.mjs --port N [--at x,z] [--minutes 3] [--seed 1] [--car id] [--traffic 1]
 // (a frame over ~100 ms with nothing standing out is usually the garbage collector: trace it with CDP to be sure)
 import { launch } from './pw.mjs';
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, arr) => { if (a.startsWith('--')) acc.push([a.slice(2), arr[i + 1]]); return acc; }, []));
-const port = args.port || 3311, minutes = +(args.minutes || 3), seed = +(args.seed || 1), car = args.car || '', steal = args.steal || '', start = (args.at || '98200,211600').split(',').map(Number);
+const port = args.port || 3311, minutes = +(args.minutes || 3), seed = +(args.seed || 1), car = args.car || '', steal = args.steal || '', cars = args.traffic === '1', start = (args.at || '98200,211600').split(',').map(Number);
 const b = await launch(); const p = await b.newPage({ viewport: { width: 320, height: 180 } });
 const errs = []; p.on('pageerror', (e) => errs.push('[pageerror] ' + e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 300)); });
 await p.addInitScript(`localStorage.clear(); localStorage.setItem('nightshift.settings', JSON.stringify({graphics:{quality:'medium',detectedQuality:'medium',backend:'webgl2'}}))`);
@@ -13,7 +14,7 @@ await p.goto(`http://localhost:${port}/`);
 await p.waitForFunction(() => window.NIGHTSHIFT && window.NIGHTSHIFT.state.mode === 'menu', null, { timeout: 300000 });
 await p.evaluate((car) => { const G = window.NIGHTSHIFT; G.save.data.story.prologueOffered = true; if (car) G.save.data.currentCar = car; G.play(); }, car);
 await p.waitForFunction(() => window.NIGHTSHIFT.state.mode === 'drive', null, { timeout: 180000 });
-const res = await p.evaluate(async ([minutes, seed, start, steal, car]) => {
+const res = await p.evaluate(async ([minutes, seed, start, steal, car, cars]) => {
   const G = window.NIGHTSHIFT, W = G.world; G.rm.renderer.setAnimationLoop(null); G.rm.render = () => {};
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // (the car is made at boot, before the menu: another one spawned in its place, its model loaded first)
@@ -27,6 +28,7 @@ const res = await p.evaluate(async ([minutes, seed, start, steal, car]) => {
   let placed = false;
   for (let i = 0; i < 600 && !placed; i++) { for (let k = 0; k < 5; k++) step(); await sleep(100); if (i < 40 || i % 10) continue; const n = G.traffic.graph.nearest(start[0], start[1], (l) => l.edge?.cls <= 7); if (n && n.dist < 250) { G.player.place(n.x, n.z, Math.atan2(n.dx, n.dz)); placed = true; } }
   if (!placed) return { km: 0, routes: 0, ev: [{ kind: 'NO LANE NEAR THE START', val: 0, at: start.join(','), kmh: 0, extra: '' }] };
+  if (cars) G.traffic.enabled = true;
   for (let i = 0; i < 30; i++) step();
   if (steal) {
     // taken from the traffic as the player would: out of the car, onto it (the game's own way of making it drivable)
@@ -98,7 +100,7 @@ const res = await p.evaluate(async ([minutes, seed, start, steal, car]) => {
     if (i % 300 === 0) await sleep(5);
   }
   return { km: +(dist / 1000).toFixed(1), routes, car: v.carId, ev, steps, avg: +(tsum / steps).toFixed(2), hist, slow: slow.slice(0, 40), nslow: slow.length, heap: (performance.memory.usedJSHeapSize / 1e6) | 0 };
-}, [minutes, seed, start, steal, car]);
+}, [minutes, seed, start, steal, car, cars]);
 const by = {};
 for (const e of res.ev) (by[e.kind] ||= []).push(e);
 console.log(`ride from ${start.join(',')}: car ${res.car}, ${res.km} km, ${res.routes} routes; steps ${res.steps} avg ${res.avg} ms; >16 ${res.hist[0]} >33 ${res.hist[1]} >50 ${res.hist[2]} >100 ${res.hist[3]}; heap ${res.heap} MB`); for (const l of res.slow) console.log('  ' + l);

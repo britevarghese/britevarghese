@@ -27,6 +27,7 @@ const SpeedShader = {
     uniform float uSat, uContrast, uLift; uniform vec3 uTint;
     varying vec2 vUv;
     float rand(vec2 co){ return fract(sin(dot(co, vec2(12.9898,78.233))) * 43758.5453); }
+    float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
     // rain on the lens: droplet normal map (rg = normal, b = mask). Beads fade in/out per cell, some run
     // down the glass, and airflow at speed sweeps them outward.
     vec3 drops(vec2 uv) {
@@ -73,7 +74,9 @@ const SpeedShader = {
       col.rgb += dm * max(0.0, dot(normalize(dr.xy + 1e-4), vec2(-0.6, 0.8))) * 0.08;
       float v = smoothstep(0.95, 0.25, dist * (1.0 + uVignette));
       col.rgb *= mix(1.0, v, uVignette * 1.4);
-      col.rgb += (rand(vUv * 1000.0 + uTime) - 0.5) * uGrain;
+      // grain as a camera's: more of it the more light there is (by its root), little in the dark. The same everywhere,
+      // it was a crawling weave over every night sky
+      col.rgb += (hash(gl_FragCoord.xy + fract(uTime) * vec2(613.0, 397.0)) - 0.5) * uGrain * clamp(sqrt(dot(max(col.rgb, 0.0), vec3(0.2126, 0.7152, 0.0722)) * 5.0), 0.1, 1.6);
       col.rgb = mix(col.rgb, vec3(1.0, 0.1, 0.05) * dot(col.rgb, vec3(0.3,0.5,0.2)) * 1.6, uFlash * smoothstep(0.2, 0.8, dist));
       // subtle split-tone grade (linear HDR): cool shadows, warm highlights
       float lum = dot(col.rgb, vec3(0.2126, 0.7152, 0.0722));

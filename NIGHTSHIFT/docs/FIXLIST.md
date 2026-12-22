@@ -585,11 +585,20 @@ the game. Newly found problems go at the end of their section.
   Frames over 16 ms on a 3-minute drive: 142-206 -> 91-127; over 50 ms: 3-12 -> 2-3. What's left over 100 ms is the
   garbage collector (a major collection, 100-150 ms here, once a minute or so: the builds' short-lived lists, kept
   across frames, are promoted and collected late)
-  - [ ] ...the garbage, traced (a sampling heap profile through a load round Kannur, collected objects included):
+  - [x] ...the garbage, traced (a sampling heap profile through a load round Kannur, collected objects included):
     ~38 GB allocated for 25 tiles. The biggest single source, onRoad (5.3 GB, ~135 bytes a call), allocates only
     as the game has compiled it: a fresh copy of the same code, or the same function once its type feedback is
     cleared and warmed again, allocates nothing - nor does a fresh copy fed the game's own recorded calls. Left as is
     (grid keys as whole numbers, the grids as Float64Arrays, the loop as a module function: none of it changed it)
+    Then cut at the source: 1395 -> 539 MB allocated a tile (the three tiles round Kannur, the same profile), a tile built
+    in ~60 % of the time. Kerbs, walls, shadow skirts and sunshades are written straight into typed arrays (class Floats,
+    stripTo, quadTo) instead of through a list a corner; the hot loops (smoothing a road's heights, laying it into the
+    ground, a house, a crossing) are plain functions, not the body of the build's generator, which seldom runs as the
+    browser's fast code; and a 5 m grid of how far each place is from any road (roadGaps) answers most onRoad / nearRoad
+    questions at once. The tiles are the same: every mesh, solid thing and height of five of them compared with the old
+    code's, none different (that comparison caught the grid saying "not on a road" to every question asked with a
+    margin inside its edge: houses would have stayed standing in the road). The same 2-minute drive, old and new: frames
+    over 50 ms 4 -> 0, the worst 131 -> 39 ms
 - [x] Garbage every frame of an ordinary drive (a sampling heap profile over 20 s, nothing being built): 58 MB a second.
   The ground and road look-ups - every wheel of every car, every frame - made it: a closure in each call, Math.hypot
   (a fresh boxed number each time, ~10 MB a second on its own), the grid keys, and a new list of a pond's rings.

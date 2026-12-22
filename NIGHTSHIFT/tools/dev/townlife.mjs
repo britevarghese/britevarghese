@@ -57,16 +57,20 @@ for (const [name, [x0, z0]] of list) {
       for (let i = 0; i < D.length; i++) for (let j = i + 1; j < D.length; j++) {
         const a = D[i], q = D[j]; if (a.spec.bike || q.spec.bike) continue;
         const dx = q.x - a.x, dz = q.z - a.z, rr = (a.spec.l + q.spec.l) / 2; if (Math.abs(dx) > rr || Math.abs(dz) > rr) continue;
-        const fx = Math.sin(a.yaw), fz = Math.cos(a.yaw), lx = Math.abs(dx * fz - dz * fx), lz = Math.abs(dx * fx + dz * fz);
-        const c2 = Math.abs(Math.sin(q.yaw) * fx + Math.cos(q.yaw) * fz), s2 = Math.sqrt(Math.max(0, 1 - c2 * c2));
-        const ql = (q.spec.l * c2 + q.spec.w * s2) / 2, qw = (q.spec.w * c2 + q.spec.l * s2) / 2;
-        if (lz < a.spec.l / 2 + ql - 0.3 && lx < a.spec.w / 2 + qw - 0.3) {
+        // (how deep, along whichever way is the shortest out: boxed in the other's frame, two at an angle counted with a
+        // hand's breadth of air between them)
+        const fa = [Math.sin(a.yaw), Math.cos(a.yaw)], fq = [Math.sin(q.yaw), Math.cos(q.yaw)]; let deep = 9;
+        for (const [ux, uz] of [fa, [fa[1], -fa[0]], fq, [fq[1], -fq[0]]]) {
+          const r = (c, f) => c.spec.l / 2 * Math.abs(f[0] * ux + f[1] * uz) + c.spec.w / 2 * Math.abs(f[1] * ux - f[0] * uz);
+          deep = Math.min(deep, r(a, fa) + r(q, fq) - Math.abs(dx * ux + dz * uz));
+        }
+        if (deep > 0.3) {
           inc(out.over, key(a.x, a.z), `${a.type}+${q.type}`);
           const pk = a.id + '-' + q.id;
           if (detail && !out.pairs.has(pk) && out.pairs.size < 8) {
             const pth = (r) => r ? (r.kind === 'connector' ? `con ${r.turn} len ${r.length.toFixed(1)}` : `${r.from}->${r.to} len ${r.length.toFixed(0)} cls ${r.edge?.cls} hw ${r.edge?.hw} lanes ${r.lanes}`) : '-';
             const d = (c) => `${c.type} ${c.x.toFixed(1)},${c.z.toFixed(1)} yaw ${c.yaw.toFixed(2)} v ${c.v.toFixed(1)} s ${c.s.toFixed(1)} lat ${(c.lat || 0).toFixed(2)}->${(c.latT || 0).toFixed(2)} ${c.phys ? 'PHYS ' : ''}${pth(c.path)}${c.pulled ? ' pulled' : ''}${c.pullAt ? ' pullAt ' + c.pullAt.toFixed(1) : ''}${c.passT > 0 ? ' passing ' + (c.passLat || 0).toFixed(2) : ''}${c.blockT > 0 ? ' held' : ''}${c.jamHold ? ' jamHold' : ''}${c.jamGo ? ' jamGo' : ''}${c.yieldT > 0 ? ' yielding' : ''}`;
-            out.pairs.set(pk, `${sec}s: ${d(a)}  ||  ${d(q)}`);
+            out.pairs.set(pk, `${sec}s ${deep.toFixed(1)} m deep: ${d(a)}  ||  ${d(q)}`);
           }
         }
       }
