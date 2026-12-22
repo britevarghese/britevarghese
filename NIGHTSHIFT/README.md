@@ -250,7 +250,22 @@ tools/                    model generator, installer build scripts
 - **Instancing:** street furniture, traffic cars (per type and material), wheels, pedestrians,
   light pools, halos and particles are all InstancedMeshes, so draw calls stay low.
 - **Lighting:** street lighting is faked with additive light pools and wet-road reflection
-  streaks. Only the player headlights and a few police lights are real lights.
+  streaks. Only the player headlights and a few police lights are real lights. The headlights are a dipped
+  beam (`Textures.dippedBeam`: a flat cut-off kicking up to the left, as in India), thrown by spotlights as a
+  picture; rough ground catches a skimming light a little more than the books say (`RendererManager.js`), so
+  the road shows and a pale wall across it isn't white-hot.
+- **Cars:** every real car model's materials are put right as it loads (`src/vehicles/CarMaterials.js`):
+  a table says what each part of each car is (paint, glass, lens, chrome, rubber, trim...), its factory
+  colour and finish (solid, metallic with flakes, pearl), and the look of each. `tools/dev/carmats.mjs`
+  lists what a model's materials cover; run it when a car is added.
+- **Reflections:** the street round the player is drawn into a small cube, a face or two a frame
+  (`src/renderer/ReflectionProbe.js`), and shows in every car's paint and glass and in Kerala's windows.
+  On from Medium up; *Settings → Car reflections* turns it off or up.
+- **Trees:** Kerala's tree models are drawn within 16-66 m; past that each is its own picture
+  (`src/kerala/TreeImpostors.js`), taken from eight sides as the game loads and lit by the sun of the
+  moment: two triangles a tree, out to the haze.
+- **Windows:** in Kerala's walls they are set back behind the plaster, with curtains, shutters or a room
+  behind the grill (`Materials.js`, `DEEP`): a few shader sums, no geometry.
 - **Shading:** screen-space ambient occlusion (`src/renderer/AOPass.js`) darkens
   where things meet: wall bases, under eaves and cars, in drains, between leaves. It is worked out
   from the depth buffer alone (no second scene render) at half resolution and blurred along depth
@@ -271,9 +286,11 @@ tools/                    model generator, installer build scripts
   or the moon - bright edges, grey bodies, orange against indigo at dusk - and fading into the haze
   at the horizon. Stars show in the gaps, and come out as the dusk goes.
 - **On the WebGPU renderer** the same look is node graphs (`src/renderer/NodeLook.js`: the cloud
-  dome, the grass field's material, ambient occlusion; `PostFXGPU.js`: the grade, with AgX as the
+  dome, the grass field's material, Kerala's ground, water and tree distances, ambient occlusion; `PostFXGPU.js`: the grade, with AgX as the
   renderer's tone mapping), since the shader text the WebGL materials are extended with never
-  reaches it. The sums are the WebGL ones: change one, change the other.
+  reaches it. The sums are the WebGL ones: change one, change the other. Not there yet: the tree
+  pictures (the generated plants stand further off), the recessed windows, the road's fine cracks and the
+  paint's flakes. *Auto* uses WebGL.
 
 ### Multiplayer
 

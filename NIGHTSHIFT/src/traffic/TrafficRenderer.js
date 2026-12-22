@@ -594,13 +594,14 @@ TrafficRenderer.prototype._placeImported = function (T, lod, n, carM, c, lightsO
 
 // the vertex-coloured parts' material: metalness and roughness from the corners too (aMR), so tyres, trim, chrome and
 // alloys drawn together are each themselves (an average of them all made every one of them the same dull grey metal).
-// (Where the shader can't be added to - WebGPU - the average stands)
+// (On WebGPU: NodeLook.plainLook)
 function plainMaterial(m) {
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = 'attribute vec2 aMR;\nvarying vec2 vMR;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vMR = aMR;');
     sh.fragmentShader = 'varying vec2 vMR;\n' + sh.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vMR.y;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vMR.x;');
   };
   m.customProgramCacheKey = () => 'carPlain';
+  carEnv.look?.plainLook(m);
   return carEnv.use(m);
 }
 

@@ -86,8 +86,13 @@ export class Mirrors {
     const on = active && this.v === v && !!this.items?.length;
     for (const it of this.items || []) it.mesh.visible = on;
     if (!on) return;
+    // (they read the main view's shadow map: not made yet - the first frame, or the settings just changed - and they
+    // wait for it: drawn without, every shadowed material was an error)
+    if (!this.rm.shadowsReady()) return;
     const R = this.rm.renderer, rt0 = R.getRenderTarget?.(), auto = R.shadowMap?.autoUpdate;
     if (R.shadowMap) R.shadowMap.autoUpdate = false;  // reuse this frame's shadows
+    // (the sky's dome is far past where these little views end: behind everything, its colour over the horizon - it was black)
+    const bg = scene.background; if (this.sky) scene.background = (this._bg ||= new THREE.Color()).copy(this.sky.skyHor).lerp(this.sky.skyTop, 0.3);
     this.frame++;
     // the mirror glass can't see itself
     for (const it of this.items) it.mesh.visible = false;
@@ -103,6 +108,7 @@ export class Mirrors {
       R.render(scene, it.cam);
       for (const o of hide) o.visible = true;
     }
+    scene.background = bg;
     R.setRenderTarget(rt0 ?? null);
     if (R.shadowMap) R.shadowMap.autoUpdate = auto;
     for (const it of this.items) it.mesh.visible = true;

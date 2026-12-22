@@ -322,6 +322,7 @@ export class KeralaTile {
       path(K, R); K.fillStyle = KC(k); K.fill('evenodd');
     }
     for (const [k, rr] of d.w || []) {
+      if (this._due()) { fl(); yield 'raster:landuse+'; this._ys = performance.now(); }
       const R = rings(rr), code = k === 9 ? C.sea : C.water;
       path(V, R); V.fillStyle = '#2a4e52'; V.fill('evenodd');
       path(K, R); K.fillStyle = KC(code); K.fill('evenodd');
@@ -338,7 +339,7 @@ export class KeralaTile {
     let s = (this.tx * 73856093 ^ this.tz * 19349663) >>> 0;
     const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
     const MOTTLE = ['#2f4a20', '#3c5a26', '#6b5a3a', '#8a5a3c', '#7a7048'];
-    for (let i = 0; i < 2600; i++) { V.fillStyle = MOTTLE[Math.floor(rnd() * MOTTLE.length)]; const r = 0.8 + rnd() * rnd() * 7; V.beginPath(); V.ellipse(rnd() * RASTER, rnd() * RASTER, r, r * (0.5 + rnd() * 0.5), rnd() * 3, 0, 6.283); V.fill(); }
+    for (let i = 0; i < 2600; i++) { if ((i & 127) === 127 && this._due()) { fl(); yield 'raster:mottle+'; this._ys = performance.now(); } V.fillStyle = MOTTLE[Math.floor(rnd() * MOTTLE.length)]; const r = 0.8 + rnd() * rnd() * 7; V.beginPath(); V.ellipse(rnd() * RASTER, rnd() * RASTER, r, r * (0.5 + rnd() * 0.5), rnd() * 3, 0, 6.283); V.fill(); }
     V.globalAlpha = 1;
     fl(); yield 'raster:infill';
     // the houses and shops the map hasn't got (see _infill), before anything is drawn from the building list
@@ -348,13 +349,14 @@ export class KeralaTile {
     V.lineWidth = Math.max(1, 7 * PX);
     fl(); yield 'raster:yards';
     for (let i = 0; i < (d.b || []).length; i++) {
-      if ((i & 63) === 63) if (this._due()) { fl(); yield 'raster:yards+'; this._ys = performance.now(); }
+      if ((i & 15) === 15) if (this._due()) { fl(); yield 'raster:yards+'; this._ys = performance.now(); }
       path(V, [decodeLine(d.b[i], 2)]); V.fill(); V.stroke();
     }
     // red laterite earth along the road edges (Kerala's verges)
     V.lineCap = 'round'; V.lineJoin = 'round'; V.globalAlpha = 0.55; V.strokeStyle = '#8a563a';
     for (const r of this.roads) {
       if (r.cls > 7) continue;
+      if (this._due()) { fl(); yield 'raster:verges+'; this._ys = performance.now(); }
       V.lineWidth = Math.max(1.5, (ROAD_HALF[r.cls] * 2 + 3.5) * PX);
       V.beginPath(); r.pts.forEach(([e, n], i) => { const x = e * PX, y = (TILE - n) * PX; if (i) V.lineTo(x, y); else V.moveTo(x, y); }); V.stroke();
     }
@@ -477,9 +479,9 @@ export class KeralaTile {
       const flush = () => { if (cur.length > 1) out.push({ kind: w[0], hw, run: cur }); cur = []; };
       for (let i = 0; i < pts.length; i++) {
         // (a pause along a long one too: a river's whole line, looked over every 3 m for roads, took up to 70 ms)
-        if ((i & 7) === 7 && this._due()) { yield 'tile:canals+'; this._ys = performance.now(); }
         const [ae, an] = pts[Math.max(0, i - 1)], [be, bn] = pts[i], k = i ? Math.max(1, Math.ceil(hyp(be - ae, bn - an) / 3)) : 1;
         for (let s2 = i ? 1 : 0; s2 <= k; s2++) {
+          if (this._due()) { yield 'tile:canals+'; this._ys = performance.now(); }
           const q = i ? [ae + (be - ae) * s2 / k, an + (bn - an) * s2 / k] : pts[0];
           // over a road: where it crosses (a culvert), a break; where it runs along it (the map's line lies on the road),
           // beside it, as Kerala's canals run
@@ -509,6 +511,7 @@ export class KeralaTile {
     const polys = this._wpolys = [];
     for (const [k, rr] of this.data.w || []) {
       if (k === 9) continue;
+      if (this._due()) { yield 'tile:canals+'; this._ys = performance.now(); }
       const ring = decodeLine(rr[0], 0); if (ring.length < 3) continue;
       let area = 0, per = 0;
       for (let i = 0; i < ring.length; i++) { const a = ring[i], b = ring[(i + 1) % ring.length]; area += a[0] * b[1] - b[0] * a[1]; per += hyp(b[0] - a[0], b[1] - a[1]); }
@@ -860,6 +863,7 @@ export class KeralaTile {
         if (this._due()) { yield 'grade:cross+'; this._ys = performance.now(); }
         const x = E[xi];
         for (let i = 1; i < x.P.length; i++) {
+          if ((i & 15) === 0 && this._due()) { yield 'grade:cross+'; this._ys = performance.now(); }
           const a = x.P[i - 1], b = x.P[i], ge = Math.floor(b[0] / 40), gn = Math.floor(b[1] / 40);
           for (let A = -1; A <= 1; A++) for (let B = -1; B <= 1; B++) {
             const L = SG.get((ge + A) * 100000 + gn + B); if (!L) continue;
@@ -880,8 +884,10 @@ export class KeralaTile {
       // a road ending on another's carriageway without a shared point (a T in the map's pieces, the shared point
       // dropped from the other's line or its end just short of it): a junction too. Its end kept a level of its own: a
       // culvert's deck ended 0.27 m over the main road it joins
-      E.forEach((x, xi) => {
-        if (x.over || x.r.flags & 2) return;
+      for (let xi = 0; xi < E.length; xi++) {
+        const x = E[xi];
+        if ((xi & 15) === 15 && this._due()) { yield 'grade:cross+'; this._ys = performance.now(); }
+        if (x.over || x.r.flags & 2) continue;
         for (const i of [0, x.P.length - 1]) {
           const [e0, n0] = x.P[i], ge = Math.floor(e0 / 40), gn = Math.floor(n0 / 40);
           let best = null;
@@ -906,7 +912,7 @@ export class KeralaTile {
           const t = { i, y: best.y, j: best.j, u: best.u, x };
           (x.tj ||= []).push(t); (best.y.tjOn ||= []).push(t);
         }
-      });
+      }
     }
     // a dual carriageway's other half: a bridge piece beside a flyover (within 30 m) is a flyover too (the check for
     // a road beneath can miss one half)
@@ -1596,6 +1602,7 @@ export class KeralaTile {
           + '   diffuseColor.rgb = mix(diffuseColor.rgb, teaC, tea); } }');
       };
       mat.customProgramCacheKey = () => 'klTerrain';
+      M.look?.terrainLook(mat, M.terrainDetail, this.canalMask);
     }
     const m = new THREE.Mesh(g, mat);
     m.receiveShadow = true;
@@ -1953,7 +1960,7 @@ export class KeralaTile {
         let A = prof(0);
         for (let i = 1; i < P.length; i++) {
           // (a pause every few points when it's time: one long road's two sides in one go took up to a sixth of a second)
-          if ((i & 15) === 0 && this._due()) { yield 'tile:street+'; this._ys = performance.now(); }
+          if ((i & 3) === 0 && this._due()) { yield 'tile:street+'; this._ys = performance.now(); }
           const B = prof(i);
           const mid = [(P[i][0] + P[i - 1][0]) / 2, (P[i][1] + P[i - 1][1]) / 2];
           if ((runLeft -= 3) < 0) { cover = !cover; runLeft = cover ? 12 + rnd() * 30 : 3 + rnd() * 8; }   // (mostly slabbed over in town)
@@ -1993,7 +2000,7 @@ export class KeralaTile {
             edge(hw + 0.28, 0.62, hw + 0.28, -0.1, white, grime);                               // outer face
             if (A.wet || B.wet || !bridge) edge(hw + 0.28, -0.1, hw + 0.42, -2.6, stone, [0.08, 0.09, 0.07]); // side wall down to the water
             const a = A.at(hw + 0.14), b = B.at(hw + 0.14), de = b[0] - a[0], dn = b[1] - a[1], L = hyp(de, dn) || 1, ang = Math.atan2(-de / L, dn / L);
-            this.colliders.push({ cx: -(this.E0 + (a[0] + b[0]) / 2), cz: this.N0 + (a[1] + b[1]) / 2, hx: 0.16, hz: Math.max(0.2, L / 2 - 0.05), cos: Math.cos(ang), sin: Math.sin(ang), angle: ang, h: Math.max(A.y0, B.y0) + 0.62, kind: 'barrier' });
+            this.colliders.push({ cx: -(this.E0 + (a[0] + b[0]) / 2), cz: this.N0 + (a[1] + b[1]) / 2, hx: 0.16, hz: Math.max(0.2, L / 2 - 0.05), cos: Math.cos(ang), sin: Math.sin(ang), angle: ang, h: Math.max(A.y0, B.y0) + 0.62, kind: 'barrier', minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 });
           } else if (!A.med && !B.med && !A.town && !B.town && !A.water && !B.water && !bridge && r.cls <= 7 && inTile(mid) && !nj(mid[0], mid[1])
             && !this.onRoad(...A.at(hw + 0.5), 0.2, ri) && !this.onRoad(...B.at(hw + 0.5), 0.2, ri)) {
             // country road: a dusty earth shoulder along the edge, easing down into a grassy verge (broken where
@@ -2022,6 +2029,7 @@ export class KeralaTile {
       // --- zebra crossings just short of the busy junctions (main roads in town)
       if (r.cls <= 4) for (const J of this._junctions || []) {
         if (J.c < 3) continue;
+        if (this._due()) { yield 'tile:street+'; this._ys = performance.now(); }
         const i = r.pts.findIndex(([e, n]) => Math.abs(e - J.e) < 1 && Math.abs(n - J.n) < 1);
         if (i < 0) continue;
         for (const dir of [-1, 1]) {
@@ -2046,6 +2054,7 @@ export class KeralaTile {
       for (let i = 1; i < r.pts.length; i++) {
         const [ae, an] = r.pts[i - 1], [be, bn] = r.pts[i], L = hyp(be - ae, bn - an);
         if (L < 0.01) continue;
+        if (this._due()) { yield 'tile:street+'; this._ys = performance.now(); }
         const ue = (be - ae) / L, un = (bn - an) / L;
         for (; accM < L; accM += 50 + rnd() * 90) {
           const o = (rnd() < 0.5 ? -1 : 1) * hw * (0.25 + rnd() * 0.3), e = ae + ue * accM - un * o, n = an + un * accM + ue * o;
@@ -2171,7 +2180,7 @@ export class KeralaTile {
           box(1.6, 1.6, top, top + 0.6, [0.45, 0.43, 0.4]); box(1.0, 0.85, top + 0.6, top + 7, cream); box(1.05, 1.05, top + 7, top + 8.4, face); box(1.15, 0.05, top + 8.4, top + 9.6, roof);
         } else box(0.5, 0.35, top, top + 2.2, [0.68, 0.64, 0.55]);
         // solid: an octagon of two crossed boxes inside the kerb
-        for (const ang of [0, Math.PI / 4]) this.colliders.push({ cx: -(this.E0 + ce), cz: this.N0 + cn, hx: rin * 0.86, hz: rin * 0.86, cos: Math.cos(ang), sin: Math.sin(ang), angle: ang, h: top, kind: 'barrier' });
+        for (const ang of [0, Math.PI / 4]) this.colliders.push({ cx: -(this.E0 + ce), cz: this.N0 + cn, hx: rin * 0.86, hz: rin * 0.86, cos: Math.cos(ang), sin: Math.sin(ang), angle: ang, h: top, kind: 'barrier', minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 });
         (this.roundabouts ||= []).push({ x: -(this.E0 + ce), z: this.N0 + cn, r: rin });
       }
     }
@@ -2292,9 +2301,9 @@ export class KeralaTile {
           else if (rnd() < (town ? 0.25 : 0.05) && r.cls <= 6 && !this.onRoad(e + ue * 2.2, n + un * 2.2, 0.4)) {
             trafos.push([mats[mats.length - 1][0], ch]);
             const de = ue * 2.2, dn = un * 2.2; // the second pole stands 2.2 m along the road
-            this.colliders.push({ cx: -(this.E0 + e + de), cz: this.N0 + n + dn, hx: 0.18, hz: 0.18, cos: 1, sin: 0, angle: 0, h: y + 9, kind: 'pole' });
+            this.colliders.push({ cx: -(this.E0 + e + de), cz: this.N0 + n + dn, hx: 0.18, hz: 0.18, cos: 1, sin: 0, angle: 0, h: y + 9, kind: 'pole', minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 });
           }
-          this.colliders.push({ cx: -(this.E0 + e), cz: this.N0 + n, hx: 0.18, hz: 0.18, cos: 1, sin: 0, angle: 0, h: y + 9, kind: 'pole' });
+          this.colliders.push({ cx: -(this.E0 + e), cz: this.N0 + n, hx: 0.18, hz: 0.18, cos: 1, sin: 0, angle: 0, h: y + 9, kind: 'pole', minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 });
           const tops = [[-0.7, 8.05], [0.7, 8.05], [0, 8.75]].map(([dx, dy]) => [-e + Math.cos(th) * dx, y + dy, n - Math.sin(th) * dx]);
           if (prev && hyp(tops[0][0] - prev[0][0], tops[0][2] - prev[0][2]) < SP * 1.6) {
             for (let k = 0; k < 3; k++) {
@@ -3101,9 +3110,10 @@ export class KeralaTile {
           if (L < 0.3) continue;
           const ue = (e2 - e1) / L, un = (n2 - n1) / L, me = (e1 + e2) / 2 - un * 0.3, mn = (n1 + n2) / 2 + ue * 0.3; // 0.3 m inside
           const ang = Math.atan2(-ue, un);
-          this.colliders.push({ cx: -(this.E0 + me), cz: this.N0 + mn, hx: 0.3, hz: L / 2 + 0.15, cos: Math.cos(ang), sin: Math.sin(ang), angle: ang, h: top, kind: 'building' });
+          this.colliders.push({ cx: -(this.E0 + me), cz: this.N0 + mn, hx: 0.3, hz: L / 2 + 0.15, cos: Math.cos(ang), sin: Math.sin(ang), angle: ang, h: top, kind: 'building', minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 });
         }
       }
+      if (this._due()) { yield 'tile:buildings+main'; this._ys = performance.now(); }
       if (opts.details ?? opts.ledges) this._details(D, { ring, n, base, g0, top, wallTop, H, area, house, tiled, shop, kind, ce, cn, floorH, floors, bays }, rnd);
       // festival lights: strings of bulbs along the eaves (and a second row lower down on the bigger ones) of every
       // church (warm white), temple (orange and yellow chains) and mosque (green and white), lit after dark
@@ -3276,7 +3286,7 @@ export class KeralaTile {
       for (const o of [1, -1]) q(V(a, o, ya), V(b, o, yb), V(b, o, yb + HW), V(a, o, ya + HW), low, top0);
       q(V(a, 1, ya + HW), V(b, 1, yb + HW), V(b, -1, yb + HW), V(a, -1, ya + HW), top0, top0);
       const ang = Math.atan2(-de / L, dn / L);
-      this.colliders.push({ cx: -(this.E0 + (a[0] + b[0]) / 2), cz: this.N0 + (a[1] + b[1]) / 2, hx: 0.15, hz: L / 2, cos: Math.cos(ang), sin: Math.sin(ang), angle: ang, h: Math.max(ya, yb) + HW, kind: 'barrier' });
+      this.colliders.push({ cx: -(this.E0 + (a[0] + b[0]) / 2), cz: this.N0 + (a[1] + b[1]) / 2, hx: 0.15, hz: L / 2, cos: Math.cos(ang), sin: Math.sin(ang), angle: ang, h: Math.max(ya, yb) + HW, kind: 'barrier', minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 });
     };
     const blocked = (e, nn) => e < 0.5 || nn < 0.5 || e > TILE - 0.5 || nn > TILE - 0.5 || this.classAt(e, nn) === C.building || this.classAt(e, nn) === C.water || this.classAt(e, nn) === C.sea;
     for (let i = 0; i < 4; i++) {
@@ -3311,7 +3321,7 @@ export class KeralaTile {
           m4.makeBasis(X, Y, Z).setPosition(-g[0], this.heightAt(...g) - 0.05, g[1]);
           D.props.gate.push([m4.clone(), C0]);
           const ang = Math.atan2(-ue, un);  // collider local z runs along the wall
-          this.colliders.push({ cx: -(this.E0 + g[0]), cz: this.N0 + g[1], hx: 0.12, hz: 1.5, cos: Math.cos(ang), sin: Math.sin(ang), angle: ang, h: this.heightAt(...g) + 1.6, kind: 'barrier' });
+          this.colliders.push({ cx: -(this.E0 + g[0]), cz: this.N0 + g[1], hx: 0.12, hz: 1.5, cos: Math.cos(ang), sin: Math.sin(ang), angle: ang, h: this.heightAt(...g) + 1.6, kind: 'barrier', minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 });
         }
       }
     }
@@ -3373,7 +3383,7 @@ export class KeralaTile {
     const gx = -(this.E0 + cE), gz = this.N0 + cN;
     const ax = -ux, az = uy;            // game-space direction of the 'a' axis
     const ang = Math.atan2(ax, az);     // collider frame: local z along 'a'
-    return { cx: gx, cz: gz, hx: Math.max(0.5, (b1 - b0) / 2 * 0.96), hz: Math.max(0.5, (a1 - a0) / 2 * 0.96), cos: Math.cos(ang), sin: Math.sin(ang), angle: ang, h: top, kind: 'building' };
+    return { cx: gx, cz: gz, hx: Math.max(0.5, (b1 - b0) / 2 * 0.96), hz: Math.max(0.5, (a1 - a0) / 2 * 0.96), cos: Math.cos(ang), sin: Math.sin(ang), angle: ang, h: top, kind: 'building', minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 };
   }
 
   // ------------------------------------------------------------------------------------------ coconut palms

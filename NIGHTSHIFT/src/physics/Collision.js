@@ -10,6 +10,8 @@ export class CollisionWorld {
     this._stamp = 0;
   }
 
+  // (a collider is made with minX.._q already on it: a town's hundred thousand walls and trunks each growing five more
+  // properties here kept a second list of them apiece, 25 MB for the garbage collector to go through)
   add(c) {
     // world-space AABB of the oriented box
     const ex = Math.abs(c.cos) * c.hx + Math.abs(c.sin) * c.hz;
@@ -29,7 +31,7 @@ export class CollisionWorld {
 
   // take a collider out again (streamed worlds unload them with their tile)
   remove(c) {
-    if (c.minX === undefined) return;
+    if (!(c.minX < Infinity)) return;   // (never put in)
     for (let x = Math.floor(c.minX / CELL); x <= Math.floor(c.maxX / CELL); x++) {
       for (let z = Math.floor(c.minZ / CELL); z <= Math.floor(c.maxZ / CELL); z++) {
         const k = x * 73856093 ^ z * 19349663;

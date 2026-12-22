@@ -75,7 +75,9 @@ export class Environment {
     s.camera.near = 1; s.camera.far = 400;
     s.bias = -0.0004; s.normalBias = 0.04;
     s.camera.updateProjectionMatrix();
-    s.map?.dispose(); s.map = null;
+    // (made again at its new size. On WebGPU the renderer's shadow node keeps hold of it and sizes it by mapSize itself:
+    // let go here, the next frame was drawn with a destroyed texture, and was black)
+    if (this.renderer.isWebGLRenderer) { s.map?.dispose(); s.map = null; }
   }
 
   applyPreset(p) {

@@ -619,7 +619,7 @@ export class VehicleRenderer {
   }
 
   // how dark the windows are, all of them (a model may have several materials for its glass)
-  setGlass(op) { for (const m of Object.values(this.mats)) if (m.userData.kind === 'glass') m.opacity = op; }
+  setGlass(op) { if (this._seen && op > 0.1) { this._glassOut = op; return; } for (const m of Object.values(this.mats)) if (m.userData.kind === 'glass') m.opacity = op; }
 
   _paintColor(p) { return p === 'factory' ? CARS[this.carId]?.factoryColor || '#b3121f' : p; }
 
@@ -912,6 +912,8 @@ export class VehicleRenderer {
     if (on && this._arms && this.lib.rider && (this._arms.tube || (this.lib.hands && !this._arms.driver?.arms))) { this._arms.g.removeFromParent(); this._arms = undefined; }
     if (on && this._arms === undefined) this._arms = this._buildArms();
     if (this._arms) this._arms.g.visible = on;
+    // (from the driver's seat the glass is looked through close to, not at: nearly clear, whatever tint it wears outside)
+    if (this.imported && !!on !== !!this._seen) { this._seen = !!on; if (on) { this._glassOut = this.mats.glass?.opacity; this.setGlass(0.09); } else if (this._glassOut != null) this.setGlass(this._glassOut); }
   }
 
   _poseArms(steer) {

@@ -41,27 +41,11 @@ export class Garage {
     const s = this.scene;
     s.background = new THREE.Color(0x07080b);
     s.fog = new THREE.Fog(0x07080b, 18, 45);
-    // studio env map: dark with bright softbox strips (gives the paint nice reflections)
-    const faces = [];
-    for (let f = 0; f < 6; f++) {
-      const c = document.createElement('canvas'); c.width = c.height = 256;
-      const g = c.getContext('2d');
-      g.fillStyle = f === 3 ? '#060606' : '#0d0f14'; g.fillRect(0, 0, 256, 256);
-      if (f === 2) { g.fillStyle = '#ffffff'; g.fillRect(40, 100, 176, 20); g.fillRect(40, 140, 176, 20); }
-      else if (f !== 3) {
-        const grd = g.createLinearGradient(0, 0, 0, 256); grd.addColorStop(0, '#1a1e28'); grd.addColorStop(0.5, '#2a3040'); grd.addColorStop(1, '#08090c');
-        g.fillStyle = grd; g.fillRect(0, 0, 256, 256);
-        g.fillStyle = 'rgba(255,255,255,0.9)'; g.fillRect(20 + f * 20, 60, 30, 110);
-        g.fillStyle = f % 2 ? 'rgba(255,61,90,0.6)' : 'rgba(55,226,255,0.6)'; g.fillRect(0, 150, 256, 6);
-      }
-      faces.push(c);
-    }
-    const env = new THREE.CubeTexture(faces); env.colorSpace = THREE.SRGBColorSpace; env.needsUpdate = true;
-    s.environment = this.env = env;
-    s.add(new THREE.HemisphereLight(0x8090b0, 0x101010, 0.6));
-    const key = new THREE.SpotLight(0xffffff, 55, 40, 0.6, 0.8, 1.5); key.position.set(4, 9, 5); s.add(key, key.target);
-    const rim = new THREE.SpotLight(0x9fd8ff, 40, 40, 0.7, 0.8, 1.5); rim.position.set(-6, 6, -6); s.add(rim, rim.target);
-    const fill = new THREE.PointLight(0xff4060, 20, 20); fill.position.set(-5, 1.5, 4); s.add(fill);
+    // (what the paint mirrors - the lamps over the car - is lit up in _studioLights, once there is a renderer to do it)
+    s.add(new THREE.HemisphereLight(0x9aa4b8, 0x14151a, 0.5));
+    const key = new THREE.SpotLight(0xfff4e6, 70, 40, 0.6, 0.8, 1.5); key.position.set(4, 9, 5); s.add(key, key.target);
+    const rim = new THREE.SpotLight(0xbfe0ff, 45, 40, 0.7, 0.8, 1.5); rim.position.set(-6, 6, -6); s.add(rim, rim.target);
+    const fill = new THREE.PointLight(0xffd8c8, 9, 20); fill.position.set(-5, 1.5, 4); s.add(fill);
     // floor
     const floor = new THREE.Mesh(new THREE.CircleGeometry(40, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x0b0c0f, roughness: 0.25, metalness: 0.6 }));
     s.add(floor);
@@ -80,6 +64,26 @@ export class Garage {
     this.turn = new THREE.Group(); this.turn.position.y = 0.12; s.add(this.turn);
   }
 
+  // The studio's lamps as a car sees them: rows of long soft panels overhead, a tall one either side, a cool and a red
+  // strip low down behind - a room of its own, never shown, drawn once into the cube the paint, the glass and the floor
+  // mirror. (It was a picture with white bars in it, no brighter than paper, and every car in here looked like clay.)
+  _studioLights() {
+    const R = this.game.rm?.renderer; if (this.env || !R) return;
+    const room = new THREE.Scene(), box = (w, h, d, x, y, z, c, k) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide, toneMapped: false })); m.position.set(x, y, z); room.add(m); };
+    box(30, 9, 30, 0, 4.4, 0, 0x2a2e36, 0.3);
+    box(29, 0.02, 29, 0, 0.02, 0, 0x1c1e22, 0.5);
+    for (let i = -2; i <= 2; i++) box(0.55, 0.05, 9, i * 1.9, 5.2, 0, 0xfff6ea, 9);
+    box(0.05, 2.6, 7, 9, 2.4, 1, 0xffffff, 5); box(0.05, 2.6, 7, -9, 2.4, -1, 0xe6f0ff, 4);
+    box(8, 1.6, 0.05, 0, 3, 11, 0xfff2e0, 4);
+    box(16, 0.12, 0.05, 0, 0.9, -11, 0x37e2ff, 3); box(16, 0.1, 0.05, 0, 0.5, 10.5, 0xff3d5a, 2);
+    const W = this.game.rm.WGPU, o = { type: THREE.HalfFloatType, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
+    const rt = W?.CubeRenderTarget ? new W.CubeRenderTarget(256, o) : new THREE.WebGLCubeRenderTarget(256, o), cam = new THREE.CubeCamera(0.1, 60, rt);
+    cam.position.set(0, 1, 0); cam.update(R, room);
+    room.traverse((m) => { m.geometry?.dispose(); m.material?.dispose(); });
+    rt.texture.userData.shared = true;
+    this.scene.environment = this.env = rt.texture;
+  }
+
   get save() { return this.game.save; }
   get owned() { return this.save.owns(this.viewId); }
   get custom() { return this.save.data.cars[this.viewId]?.custom || { ...DEFAULT_CUSTOM, ...(CARS[this.viewId]?.real ? { paint: 'factory', ...CARS[this.viewId].look } : {}) }; }
@@ -87,6 +91,7 @@ export class Garage {
 
   async show() {
     this.open = true;
+    this._studioLights();
     this.viewId = this.save.data.currentCar;
     await this._loadCar();
     this.render();

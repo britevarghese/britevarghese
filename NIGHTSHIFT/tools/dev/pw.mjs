@@ -65,3 +65,26 @@ export async function gpuShot(page) {
     return { width: w, height: h, format: cfg.format, mean: +(sum / (w * h) / 255).toFixed(4) };
   });
 }
+
+// GPU_TRACE, added to a page before its scripts (after OFFSCREEN_GPU): who frees what a frame still needs. Every
+// buffer and texture remembers where it was made and where it was destroyed; every command buffer, what it uses; and
+// a submit of one that uses something destroyed is written to the console with both places.
+export const GPU_TRACE = `(() => {
+  if (!self.GPUDevice) return;
+  const at = () => new Error().stack.split('\\n').slice(3, 13).map((l) => l.trim().replace(/^at /, '').replace(/https?:\\/\\/[^/]+/, '')).join(' < ');
+  const wrap = (P, n, f) => { const o = P[n]; if (o) P[n] = function (...a) { return f.call(this, o, a); }; };
+  for (const [n, k] of [['createBuffer', 'buffer'], ['createTexture', 'texture']]) wrap(GPUDevice.prototype, n, function (o, a) { const r = o.apply(this, a); r.__t = { k, label: a[0].label || '', size: a[0].size, made: at() }; return r; });
+  for (const P of [GPUBuffer.prototype, GPUTexture.prototype]) wrap(P, 'destroy', function (o, a) { if (this.__t && !this.__t.gone) this.__t.gone = at(); return o.apply(this, a); });
+  wrap(GPUTexture.prototype, 'createView', function (o, a) { const v = o.apply(this, a); v.__r = this; return v; });
+  wrap(GPUDevice.prototype, 'createBindGroup', function (o, a) { const g = o.apply(this, a); g.__r = []; for (const e of a[0].entries) { const q = e.resource; const t = q?.buffer || q?.__r || q; if (t?.__t) g.__r.push(t); } return g; });
+  const uses = (enc, t) => { if (t?.__t) (enc.__use ||= new Set()).add(t); };
+  wrap(GPUCommandEncoder.prototype, 'beginRenderPass', function (o, a) { const p = o.apply(this, a); p.__use = this.__use ||= new Set(); for (const c of [...(a[0].colorAttachments || []), a[0].depthStencilAttachment]) if (c) { uses(this, c.view?.__r); uses(this, c.resolveTarget?.__r); } return p; });
+  for (const P of [GPURenderPassEncoder.prototype, self.GPURenderBundleEncoder?.prototype].filter(Boolean)) {
+    wrap(P, 'setVertexBuffer', function (o, a) { uses(this, a[1]); return o.apply(this, a); });
+    wrap(P, 'setIndexBuffer', function (o, a) { uses(this, a[0]); return o.apply(this, a); });
+    wrap(P, 'setBindGroup', function (o, a) { for (const t of a[1]?.__r || []) uses(this, t); return o.apply(this, a); });
+  }
+  wrap(GPUCommandEncoder.prototype, 'finish', function (o, a) { const c = o.apply(this, a); c.__use = this.__use; return c; });
+  const seen = new Set();
+  wrap(GPUQueue.prototype, 'submit', function (o, a) { for (const c of a[0]) for (const t of c.__use || []) if (t.__t.gone) { const k = t.__t.gone; if (!seen.has(k)) { seen.add(k); console.warn('[GPU_TRACE] submitted a destroyed ' + t.__t.k + ' "' + t.__t.label + '" size ' + JSON.stringify(t.__t.size) + '\\n   destroyed: ' + k + '\\n   made: ' + t.__t.made); } } return o.apply(this, a); });
+})();`;

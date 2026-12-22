@@ -38,7 +38,7 @@ for (const [name, [x0, z0]] of list) {
     if (!F.active) return { err: 'never got out of the car' };
     const s = F.state, fmt = (x, z) => `${x.toFixed(1)},${z.toFixed(1)}`;
     let rnd = seed * 7919 + 13; const R = () => ((rnd = (rnd * 9301 + 49297) % 233280) / 233280);
-    const out = { through: [], inside: [], sunk: [], high: [], stuckAt: [], stuck: 0, dist: 0, legs: 0, walls: 0, climbs: 0 }, tmp = [];
+    const out = { through: [], inside: [], sunk: [], high: [], stuckAt: [], trapped: [], stuck: 0, dist: 0, legs: 0, walls: 0, climbs: 0 }, tmp = [];
     // the step from (ax, az) to (bx, bz) through a box's inside (not just touching it): its line in the box's frame
     // against the box shrunk 2 cm
     const crosses = (c, ax, az, bx, bz) => {
@@ -53,9 +53,12 @@ for (const [name, [x0, z0]] of list) {
       return true;
     };
     const inBox = (c, x, z, m) => { const lx = (x - c.cx) * c.cos - (z - c.cz) * c.sin, lz = (x - c.cx) * c.sin + (z - c.cz) * c.cos; return Math.abs(lx) < c.hx - m && Math.abs(lz) < c.hz - m; };
+    let tx = s.x, tz = s.z, tries = 0;
     let heading = R() * Math.PI * 2, legT = 0, run = false, stillT = 0, px = s.x, pz = s.z;
     for (let f = 0; f < secs * 30; f++) {
       if ((legT -= 1 / 30) <= 0 || stillT > 2.5) {
+        // trapped: five directions tried one after another and not two metres got (one wall walked into is only a wall)
+        { const d = Math.hypot(s.x - tx, s.z - tz); if (stillT <= 2.5 || d > 2) { tx = s.x; tz = s.z; tries = 0; } else if (++tries === 5 && out.trapped.length < 8) out.trapped.push(`${(f / 30).toFixed(0)}s at ${fmt(s.x, s.z)}`); }
         if (stillT > 2.5) {
           out.stuck++;
           // what it's up against: the solid things within a metre ahead, and cars
@@ -91,11 +94,11 @@ for (const [name, [x0, z0]] of list) {
       }
       if (f % 150 === 0) await sleep(5);
     }
-    return { start: fmt(px, pz), metres: Math.round(out.dist), legs: out.legs, climbs: out.climbs, stuck: out.stuck, stuckAt: out.stuckAt, through: out.through, inside: out.inside, sunk: out.sunk, high: out.high };
+    return { start: fmt(px, pz), metres: Math.round(out.dist), legs: out.legs, climbs: out.climbs, stuck: out.stuck, stuckAt: out.stuckAt, trapped: out.trapped, through: out.through, inside: out.inside, sunk: out.sunk, high: out.high };
   }, [x0, z0, secs, seed]);
   if (res.err) { console.log(`== ${name}: ${res.err}`); await p.close(); continue; }
-  console.log(`== ${name}: ${res.metres} m on foot, ${res.legs} legs, climbed over ${res.climbs}, stuck ${res.stuck} · through things ${res.through.length} · inside ${res.inside.length} · under the ground ${res.sunk.length} · over it ${res.high.length} · errors ${errs.length}`);
-  for (const k of ['through', 'inside', 'sunk', 'high', 'stuckAt']) if (res[k].length) console.log(`   ${k}: ${res[k].join(' | ')}`);
+  console.log(`== ${name}: ${res.metres} m on foot, ${res.legs} legs, climbed over ${res.climbs}, stopped at something ${res.stuck}, trapped ${res.trapped.length} · through things ${res.through.length} · inside ${res.inside.length} · under the ground ${res.sunk.length} · over it ${res.high.length} · errors ${errs.length}`);
+  for (const k of ['through', 'inside', 'sunk', 'high', 'trapped', 'stuckAt']) if (res[k].length) console.log(`   ${k}: ${res[k].join(' | ')}`);
   if (errs.length) console.log('   errors: ' + errs.slice(0, 4).join(' | '));
   await p.close();
 }

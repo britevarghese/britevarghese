@@ -442,7 +442,10 @@ export class KeralaTrees {
   // load the real tree models (call once the asset manager exists), and from them make the shrubs, the rubber trees and
   // the pictures of all of them. renderer: a WebGL one (the pictures are drawn with it); without, the generated plants
   // stay beyond the models' reach
-  loadModels(assets, renderer = null) {
+  // look: the WebGPU renderer's node materials (NodeLook.js), when the game runs on it
+  loadModels(assets, renderer = null, look = null) {
+    this.look = look;
+    if (look) for (const [m, mode] of [[this.hiMat, 'near'], [this.grassMat, 'near'], [this.midMat, 'mid'], [this.loMat, 'far']]) look.treeSwap(m, this.U, mode);
     const jobs = [];
     for (const [k, M] of Object.entries(MODELS)) {
       const [file, wide = 1] = [].concat(M);
@@ -500,6 +503,7 @@ export class KeralaTrees {
     const { crown } = measure(src);
     this.models[k] = src.map((p) => {
       const material = modelMaterial(this.U, p.material, crown);
+      this.look?.treeSwap(material, this.U, 'model', material.alphaTest > 0 ? crown : null);
       return { geometry: p.geometry, raw: p.material, material, depth: depthMaterial(this.U, 'model', material.alphaTest > 0 ? material.map : null, material.alphaTest) };
     });
   }

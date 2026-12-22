@@ -189,6 +189,7 @@ export function cloneCarMaterial(m) { const c = m.clone(); c.userData = { ...m.u
 // ---------------------------------------------------------------------------------------------- the surroundings
 export const carEnv = {
   tex: null, intensity: 1, all: new Set(),
+  look: null,   // (the WebGPU renderer's node materials, when the game runs on it)
   use(m) { this.all.add(m); m.envMap = this.tex; m.envMapIntensity = this.intensity; return m; },
   release(m) { this.all.delete(m); },
   // (null: back to the scene's own painted one)

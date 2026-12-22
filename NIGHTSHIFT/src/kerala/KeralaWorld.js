@@ -121,7 +121,7 @@ export class KeralaWorld {
 
   // -------------------------------------------------------------------------------------- visuals
   initVisuals(scene, M, preset, opts = {}) {
-    this.scene = scene; this.M = M; this.preset = preset;
+    this.scene = scene; this.M = M; this.preset = preset; M.look = opts.look || null;   // (look: the WebGPU renderer's node materials)
     this.lights = new KeralaLights(scene, this);
     this.lights.setDynamicCount(preset?.streetLights || 0);
     this.root = new THREE.Group(); this.root.name = 'kerala';
@@ -159,7 +159,7 @@ export class KeralaWorld {
     M.klShoulder = new THREE.MeshStandardMaterial({ name: 'klShoulder', color: 0xffffff, vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
     if ((preset?.textureSize || 0) > 256) addSurfaceGrain(M.klShoulder, { stain: 0, bump: 0.7 });   // (trodden earth and gravel, not a painted strip)
     M.klDirtRoad = new THREE.MeshStandardMaterial({ name: 'klDirt', color: 0x7a5c46, roughness: 1 });
-    M.klWater = waterMaterial();
+    M.klWater = waterMaterial(); opts.look?.waterLook(M.klWater, M.klWater.userData.u, WAVES);
     this.palmGeo = palmGeometry();
     M.klTank = new THREE.MeshStandardMaterial({ name: 'klTank', color: 0x1a1c1e, roughness: 0.6 });
     this.tankGeo = (() => { const g = new THREE.CylinderGeometry(0.62, 0.62, 1.25, 10).translate(0, 0.62 + 0.25, 0); g.deleteAttribute('uv'); return g.toNonIndexed(); })();
@@ -250,7 +250,7 @@ export class KeralaWorld {
     const grid = new Map(), x0 = -(t.E0 + TILE) - 60, x1 = -t.E0 + 60, z0 = t.N0 - 60, z1 = t.N0 + TILE + 60;
     let n = 0;
     for (const l of this.lanes.lanesNear(-(t.E0 + TILE / 2), t.N0 + TILE / 2, 0, TILE)) {
-      if ((++n & 63) === 0 && due()) yield 'world:clear+grid';
+      if ((++n & 15) === 0 && due()) yield 'world:clear+grid';
       if (l.edge.cls > 6) continue;
       for (let i = 1; i < l.pts.length; i++) {
         const [ax, az] = l.pts[i - 1], [bx, bz] = l.pts[i], L = hyp(bx - ax, bz - az);
@@ -406,7 +406,7 @@ export class KeralaWorld {
       im.name = 'teaShops'; t.teaMeshes = [im, sg];
       for (const b of t.teaShops) {
         // the kiosk is solid; the bench in front is not
-        const c = { cx: b.x - Math.sin(b.yaw) * 0.6, cz: b.z - Math.cos(b.yaw) * 0.6, hx: 1.3, hz: 0.95, cos: Math.cos(b.yaw), sin: Math.sin(b.yaw), angle: b.yaw, h: 99, kind: 'building' };
+        const c = { cx: b.x - Math.sin(b.yaw) * 0.6, cz: b.z - Math.cos(b.yaw) * 0.6, hx: 1.3, hz: 0.95, cos: Math.cos(b.yaw), sin: Math.sin(b.yaw), angle: b.yaw, h: 99, kind: 'building', minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 };
         t.colliders.push(c); this.collision.add(c);
       }
     }
@@ -416,7 +416,7 @@ export class KeralaWorld {
       t.busStops.forEach((b, i) => { im.setMatrixAt(i, m4.compose(v.set(b.x, this.groundHeight(b.x, b.z), b.z), q.setFromAxisAngle(up, b.yaw), one)); });
       im.computeBoundingSphere(); im.name = 'busStops'; im.castShadow = true;
       this.root.add(im); t.stopMesh = im;
-      for (const b of t.busStops) { const c = { cx: b.x, cz: b.z, hx: 1.8, hz: 0.6, cos: Math.cos(b.yaw), sin: Math.sin(b.yaw), angle: b.yaw, h: 99, kind: 'building' }; t.colliders.push(c); this.collision.add(c); }
+      for (const b of t.busStops) { const c = { cx: b.x, cz: b.z, hx: 1.8, hz: 0.6, cos: Math.cos(b.yaw), sin: Math.sin(b.yaw), angle: b.yaw, h: 99, kind: 'building', minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 }; t.colliders.push(c); this.collision.add(c); }
     }
     // nothing solid in a lane, across tile borders too (a road on the next tile can run past this tile's walls):
     // this tile's colliders against every loaded road, and the neighbours' border colliders against this tile's roads
@@ -428,7 +428,7 @@ export class KeralaWorld {
     const due = () => { if (!t._due()) return false; t._ys = performance.now(); return true; };
     const clear = function* (o, list) {
       if (!grids.has(o)) { if (due()) yield 'world:clear+'; const g = yield* this._laneGridSteps(o, 20, due); grids.set(o, g); yield 'world:clear+'; }
-      for (let i = 0; i < list.length; i += 10) { this._clearLanes(o, list.slice(i, i + 10), grids); if (t._due()) yield 'world:clear+'; }
+      for (let i = 0; i < list.length; i += 5) { this._clearLanes(o, list.slice(i, i + 5), grids); if (t._due()) yield 'world:clear+'; }
     }.bind(this);
     yield* clear(t, own);
     for (const o of this.tiles.values()) {
@@ -715,7 +715,7 @@ export class KeralaWorld {
             const spots = this.trees.trunksOf?.(d, i) || [[x, z, rad * Math.max(0.7, d.P[i * 7 + 4])]];
             for (const [tx, tz, hr0] of spots) {
               const hr = Math.max(0.12, hr0);
-              const col = { cx: tx, cz: tz, hx: hr, hz: hr, cos: 1, sin: 0, angle: 0, h: d.P[i * 7 + 2] + 6, kind: 'tree' };
+              const col = { cx: tx, cz: tz, hx: hr, hz: hr, cos: 1, sin: 0, angle: 0, h: d.P[i * 7 + 2] + 6, kind: 'tree', minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 };
               this.collision.add(col); this._tc.push(col);
             }
           }

@@ -40,7 +40,7 @@ export class ReflectionProbe {
 
   // a frame's worth of it, after the main view is drawn
   tick(scene) {
-    if (!this.target || scene !== this.scene || this.off) return;
+    if (!this.target || scene !== this.scene || this.off || !this.rm.shadowsReady()) return;
     // the first time, and after being taken somewhere else: all of it at once
     const jump = !this.placed || this.want.distanceToSquared(this.at) > 60 * 60;
     if (jump) { this.face = 0; this.due = 6; this.placed = true; } else this.due = Math.min(3, this.due + this.rate);

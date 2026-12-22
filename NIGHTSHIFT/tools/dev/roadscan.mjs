@@ -4,6 +4,10 @@
 // how much of the edges between built tiles has the two tiles' ground apart (a seam: a cliff in the ground).
 // Waits for the tiles round the town to be built first. Rendering off.
 //   node tools/dev/roadscan.mjs --port N [--at x,z | --at all] [--radius 700]
+// --tiles N: instead, N map tiles picked over the whole state (every kind of country: --seed, --busy 1 the ones with
+// the most in them), each built on its own and every lane in it scanned the same way: the worst of each. Roads nobody
+// has driven yet.
+//   node tools/dev/roadscan.mjs --port N --tiles 12 [--seed 1] [--busy 1]
 import { launch } from './pw.mjs';
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, arr) => { if (a.startsWith('--')) acc.push([a.slice(2), arr[i + 1]]); return acc; }, []));
 const port = args.port || 3311, radius = +(args.radius || 700);
@@ -11,6 +15,57 @@ const TOWNS = { kannur: [98200, 211600], thalassery: [85603, 195435], mattannur:
 const list = !args.at || args.at === 'all' ? Object.entries(TOWNS) : [[args.at, args.at.split(',').map(Number)]];
 
 const b = await launch();
+if (args.tiles) {
+  const p = await b.newPage({ viewport: { width: 320, height: 180 } });
+  p.on('pageerror', (e) => console.log('[pageerror]', e.message));
+  await p.addInitScript(`localStorage.clear(); localStorage.setItem('nightshift.settings', JSON.stringify({graphics:{quality:'low',detectedQuality:'low',backend:'webgl2'}}))`);
+  await p.goto(`http://localhost:${port}/`);
+  await p.waitForFunction(() => window.NIGHTSHIFT && window.NIGHTSHIFT.state.mode === 'menu', null, { timeout: 300000 });
+  const list = await p.evaluate(([n, seed, busy]) => {
+    const G = window.NIGHTSHIFT, W = G.world; G.rm.renderer.setAnimationLoop(null); W.warm = null;
+    let s = seed * 7919 + 13; const R = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
+    let T = [...W.tileSet.keys()].map((k) => k.split(',').map(Number)); const size = (t) => { const q = W.tileSet.get(W.key(t[0], t[1])) || []; return (q[4] || 0) + (q[5] || 0); };
+    if (busy) T = T.sort((a, b) => size(b) - size(a)).slice(0, Math.max(n * 6, 200));
+    return Array.from({ length: n }, () => T[Math.floor(R() * T.length)]);
+  }, [+args.tiles, +(args.seed || 1), !!args.busy]);
+  let sum = { km: 0, n6: 0, n12: 0, n20: 0 }; const all = [];
+  for (const [tx, tz] of list) {
+    const r = await p.evaluate(async ([tx, tz]) => {
+      const W = window.NIGHTSHIFT.world; for (const [k, t] of [...W.tiles]) W._unloadTile(k, t);
+      W.job = null; await W.fetchTile(tx, tz); const t = W.tiles.get(W.key(tx, tz)); if (!t) return null;
+      const it = W._buildSteps(t); for (let c = 0; ; c++) { t._ys = performance.now(); if (it.next().done) break; if (c % 60 === 0) await new Promise((q) => setTimeout(q, 0)); }
+      const tmp = {}, flags = []; let km = 0, n6 = 0, n12 = 0, n20 = 0, hit = 0; const hits = [], q = [];
+      const flat = (x, z, y) => W.groundHeight(x, z, y) - (t._bg ? t.bumpAt(x, z) : 0);
+      const scan = (path, what, deck) => {
+        const ys = [], at = [];
+        for (let s = 0; s <= path.length; s += 0.5) {
+          path.sample(s, tmp); const e = -tmp.x - t.E0, n = tmp.z - t.N0;
+          if (e < 1 || n < 1 || e > 1999 || n > 1999) { ys.push(NaN); at.push([tmp.x, tmp.z]); continue; }
+          const yp = ys.length ? ys[ys.length - 1] : NaN, y0 = yp === yp ? yp + 0.15 : deck ? 1e4 : flat(tmp.x, tmp.z, -1e4) + 0.15, y = flat(tmp.x, tmp.z, y0);
+          ys.push(y); at.push([tmp.x, tmp.z]);
+          // something solid standing on the lane's line (0.8 m either side of it), at a car's height
+          if (path.kind !== 'connector' && hits.length < 6) for (const c of W.collision.query(tmp.x - 1, tmp.z - 1, tmp.x + 1, tmp.z + 1, q)) {
+            if (c.off || c.h < y + 0.5) continue; const lx = (tmp.x - c.cx) * c.cos - (tmp.z - c.cz) * c.sin, lz = (tmp.x - c.cx) * c.sin + (tmp.z - c.cz) * c.cos;
+            if (Math.abs(lx) < c.hx + 0.8 && Math.abs(lz) < c.hz + 0.8) { hit++; hits.push(`${c.kind} at ${tmp.x.toFixed(0)},${tmp.z.toFixed(0)} on a lane cls ${path.edge?.cls}`); break; }
+          }
+        }
+        km += path.length / 1000; let worst = 0, wi = -1;
+        for (let i = 1; i < ys.length - 1; i++) { const d2 = ys[i + 1] - 2 * ys[i] + ys[i - 1]; if (Math.abs(d2) > Math.abs(worst)) { worst = d2; wi = i; } }
+        const w = Math.abs(worst); if (w > 0.06) n6++; if (w > 0.12) n12++; if (w > 0.2) { n20++; flags.push({ w: +worst.toFixed(2), at: `${at[wi][0].toFixed(1)},${at[wi][1].toFixed(1)}`, what }); }
+      };
+      const L = W.lanes.lanesNear(-(t.E0 + 1000), t.N0 + 1000, 0, 1500).filter((l) => l.edge?.cls <= 8);
+      for (const l of L) scan(l, `lane cls ${l.edge?.cls}`, l.deck);
+      for (const l of L) for (const c of l.next || []) if (c.kind === 'connector' && !c.dead && c.turn !== 'uturn') scan(c, `turn ${c.turn}`, l.deck);
+      flags.sort((a, c) => Math.abs(c.w) - Math.abs(a.w));
+      return { lanes: L.length, km, n6, n12, n20, worst: flags.slice(0, 4).map((f) => `${f.w}@${f.at} (${f.what})`), hits };
+    }, [tx, tz]);
+    if (!r) continue;
+    for (const k in sum) sum[k] += r[k];
+    console.log(`tile ${tx},${tz} (${-(tx * 2000 + 1000)},${tz * 2000 + 1000}): ${r.lanes} lanes, ${r.km.toFixed(1)} km · over 6/12/20 cm ${r.n6}/${r.n12}/${r.n20}${r.worst.length ? ' · ' + r.worst.join(' | ') : ''}${r.hits.length ? ' · ON A LANE: ' + r.hits.join(' | ') : ''}`);
+  }
+  console.log(`in all ${sum.km.toFixed(0)} km: over 6/12/20 cm ${sum.n6}/${sum.n12}/${sum.n20}`);
+  await b.close(); process.exit(0);
+}
 for (const [name, [x0, z0]] of list) {
   const p = await b.newPage({ viewport: { width: 320, height: 180 } });
   const errs = [];

@@ -100,7 +100,9 @@ export class Game {
     this.materials = new Materials(preset);
     progress(0.2, 'Building environment...');
     await tick();
+    carEnv.look = this.rm.look || null;
     this.env = new Environment(this.scene, r, preset, this.rm.look || null);
+    this.rm.sun = this.env.sun;
     this.rm.probe = new ReflectionProbe(this.rm, this.scene); this.rm.probe.setPreset(preset);
     this.env.onThunder = (delay) => setTimeout(() => this.audio?.playEvent('thunder', { volume: 0.9 }), delay * 1000);
     if (KERALA) this.env.haze = 2.2; // humid tropical air
@@ -185,7 +187,7 @@ export class Game {
     this.net.connect().catch(() => {});
     this._wireEvents();
     this._wireAudioUnlock();
-    if (this.world.kerala) { this.world.trees?.loadModels(this.assets, this.rm.renderer); this.boats = new KeralaBoats(this.world, this.scene, this.assets); this.boatRide = new BoatRide(this); document.documentElement.classList.add('has-phone'); this.klGarages = new KeralaGarages(this.world, this.scene); this.klPolice = new KeralaPolice(this); this.safehouses = this.klGarages.list; this.empire.blips = () => []; }
+    if (this.world.kerala) { this.world.trees?.loadModels(this.assets, this.rm.renderer, this.rm.look); this.boats = new KeralaBoats(this.world, this.scene, this.assets); this.boatRide = new BoatRide(this); document.documentElement.classList.add('has-phone'); this.klGarages = new KeralaGarages(this.world, this.scene); this.klPolice = new KeralaPolice(this); this.safehouses = this.klGarages.list; this.empire.blips = () => []; }
     await this.rm.setupPost(this.scene, this.camera);
     this.camCtl.snap(this.player);
     progress(1, 'Ready');
@@ -637,6 +639,7 @@ export class Game {
     this.state.mode = 'garage';
     document.getElementById('hud').classList.add('hidden');
     this.audio.setPaused(true);
+    this.garage._studioLights();
     if (carEnv.tex) carEnv.set(this.garage.env);   // (the studio's lights in the paint, not the street's)
     await this.garage.show();
   }
@@ -901,7 +904,8 @@ export class Game {
     if (mode === 'garage') {
       this.ui.navigate(input);
       this.garage.update(dt);
-      this.rm.renderer.render(this.garage.scene, this.garage.camera);
+      // (straight to the screen, no post chain: the film curve with its grade in it, at the studio's own exposure)
+      { const R = this.rm.renderer, tm = R.toneMapping, ex = R.toneMappingExposure; if (this.rm.film) R.toneMapping = THREE.CustomToneMapping; R.toneMappingExposure = 0.95; R.render(this.garage.scene, this.garage.camera); R.toneMapping = tm; R.toneMappingExposure = ex; }
       this.audio?.update(dt);
       return;
     }
@@ -1149,6 +1153,7 @@ export class Game {
     // first person at the wheel: the rear-view and door mirrors show what is behind
     const fpv = mode === 'drive' && !this.onFoot.active && CAMERA_MODES[this.camCtl.mode]?.marker === 'eye_cockpit' && !this.input.controls.lookBack && !this.camCtl.cinematic;
     this.mirrors.hideAlso = [this.onFoot.body?.group, this.player.renderer?._arms?.g].filter(Boolean);
+    this.mirrors.sky = this.env._colors;
     this.mirrors.update(this.scene, this.player, fpv && this.settings.graphics.mirrors !== false);
     // a camera that has left the car (photo mode, a replay, the pause screen) sees the driver at the wheel, not the
     // first-person arms (the driving camera, which switches them, isn't running then)

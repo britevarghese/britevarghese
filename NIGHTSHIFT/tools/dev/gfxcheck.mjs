@@ -2,18 +2,19 @@
 // person, on foot, the garage and photo mode, switches the quality level and the ambient occlusion at run time, and
 // goes through evening, night and rain - reporting any shader / WebGL error or warning, what the post chain holds at
 // each step, and (--out) a screenshot of each.
-//   node tools/dev/gfxcheck.mjs --port 3000 [--quality ultra] [--out DIR/name] [--backend webgpu] [--steps chase,night]
+//   node tools/dev/gfxcheck.mjs --port 3000 [--quality ultra] [--out DIR/name] [--backend webgpu [--trace 1]] [--steps chase,night]
 // (--backend webgpu: on the WebGPU renderer, with a software adapter and its frames kept off the screen - see pw.mjs.
 // Slow: minutes a step. --steps: only these.)
-import { launch, OFFSCREEN_GPU, gpuShot } from './pw.mjs';
+import { launch, OFFSCREEN_GPU, GPU_TRACE, gpuShot } from './pw.mjs';
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, arr) => { if (a.startsWith('--')) acc.push([a.slice(2), arr[i + 1]]); return acc; }, []));
 const port = args.port || 3000, quality = args.quality || 'ultra', out = args.out || '', backend = args.backend || 'webgl2', gpu = backend === 'webgpu';
 const only = args.steps ? new Set(args.steps.split(',')) : null;
-const b = await launch({ webgpu: gpu }); const p = await b.newPage({ viewport: { width: 960, height: 540 } });
+const b = await launch({ webgpu: gpu }); const p = await b.newPage({ viewport: { width: +(args.w || 960), height: +(args.h || 540) } });
 const msgs = [];
 p.on('pageerror', (e) => msgs.push('[pageerror] ' + e.message));
-p.on('console', (m) => { const t = m.text(); if ((m.type() === 'error' || m.type() === 'warning') && !/No available adapters|KHR_parallel_shader_compile|GPU stall|willReadFrequently|toNonIndexed|Vertex attribute "uv\d?" not found/.test(t)) msgs.push(`[${m.type()}] ${t.slice(0, 400)}`); });
+p.on('console', (m) => { const t = m.text(); if ((m.type() === 'error' || m.type() === 'warning') && !/No available adapters|KHR_parallel_shader_compile|GPU stall|willReadFrequently|toNonIndexed|Vertex attribute "uv\d?" not found/.test(t)) msgs.push(`[${m.type()}] ${t.slice(0, args.trace ? 2600 : 400)}`); });
 if (gpu) await p.addInitScript(OFFSCREEN_GPU);
+if (gpu && args.trace) await p.addInitScript(GPU_TRACE);
 // (once: the game reloads itself on WebGL2 if its WebGPU device fails, and that must keep the settings to be seen)
 await p.addInitScript(`if (!sessionStorage.getItem('gfxcheck')) { sessionStorage.setItem('gfxcheck', '1'); localStorage.clear(); localStorage.setItem('nightshift.settings', JSON.stringify({graphics:{quality:'${quality}',detectedQuality:'${quality}',backend:'${backend}',timeOfDay:'day',weather:'clear'},gameplay:{phoneTold:true}})); }`);
 await p.goto(`http://localhost:${port}/${args.world ? '?world=' + args.world : ''}`);

@@ -61,6 +61,15 @@ export class RendererManager {
         if (!r.backend?.isWebGPUBackend) throw new Error('WebGPU backend unavailable (fell back to WebGL inside WebGPURenderer)');
         // (its share of the look: what the WebGL materials are extended with in shader text, as node graphs)
         this.look = await import('./NodeLook.js');
+        // (three r186: freeing an interleaved attribute - every instanced mesh's matrices are, and they go with its
+        // geometry - destroys the buffer but keeps its record, filed under the shared buffer: the mesh's next frame was
+        // given the destroyed one, and was refused whole. The record goes too now; asked twice for one buffer, once)
+        {
+          const B = r.backend, free = B.destroyAttribute.bind(B);
+          B.destroyAttribute = (a) => { const d = a.isInterleavedBufferAttribute ? a.data : a; if (!B.has(d) || !B.get(d).buffer) return; free(a); B.delete(d); };
+          const up = B.updateAttribute.bind(B);   // (and another view of it still in use: made again, not written to nothing)
+          B.updateAttribute = (a) => { if (a.isInterleavedBufferAttribute && !B.get(a.data).buffer) B.createAttribute(a); else up(a); };
+        }
         this.renderer = r; this.backend = 'webgpu'; this.WGPU = WGPU;
         r.onDeviceLost = () => this.failWebGPU('device lost');
       } catch (e) {
@@ -141,6 +150,10 @@ export class RendererManager {
     if (this.scene && (oldPost !== preset.post || oldAo !== preset.ao || oldAA !== preset.antialias)) this.setupPost(this.scene, this.camera);   // (the chain is built for these)
     else this.post?.applyPreset?.(preset);
   }
+
+  // the sun's shadow map drawn (or no shadows at all): a view that doesn't draw its own can go by it. (sun: the light,
+  // given by the game)
+  shadowsReady() { return !this.renderer.shadowMap.enabled || !this.sun?.castShadow || !!this.sun.shadow.map; }
 
   resize() {
     if (!this.renderer) return;

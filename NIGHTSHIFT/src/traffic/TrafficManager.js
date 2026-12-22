@@ -473,6 +473,14 @@ export class TrafficManager {
     return out >= need - 0.55 ? 'by' : 'out';
   }
 
+  // room to back off d metres: nobody behind it that close, on foot or on wheels
+  _clearBehind(c, d, dynamic) {
+    const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
+    const near = (x, z, half) => { const dx = x - c.x, dz = z - c.z, al = dx * fx + dz * fz; return al < 0 && al > -(c.spec.l / 2 + half + d) && Math.abs(-dx * fz + dz * fx) < c.spec.w / 2 + 1; };
+    if (this.cars.some((o) => o !== c && o.path && near(o.x, o.z, (o.spec.l || 4) / 2))) return false;
+    return !dynamic.some((v) => near(v.physics.s.x, v.physics.s.z, 2.2)) && !(this.crossing || EMPTY).some((q) => near(q.x, q.z, 0.3));
+  }
+
   // (one standing still further on than dStill only if it's alongside: a car stopped in its own lane beyond the
   // stretch needed to get by is no danger - waiting for one that was itself waiting at the junction behind, held up
   // by the queue there, the street locked solid)
@@ -547,7 +555,7 @@ export class TrafficManager {
     // progress along the lane: the forward part of the real velocity
     c.path.sample(c.s, tmp);
     const along = s.vx * tmp.dx + s.vz * tmp.dz;
-    this._advance(c, Math.max(0, along) * dt, false);
+    if (c.backT > 0) c.s = Math.max(0, c.s + Math.min(0, along) * dt); else this._advance(c, Math.max(0, along) * dt, false);
     // steer at a point ahead (further at speed), like a driver looking down the road
     const sp = hyp(s.vx, s.vz), T = this._pointAhead(c, 3.2 + sp * 0.55, _pa);
     let diff = Math.atan2(T.x - s.x, T.z - s.z) - s.yaw;
@@ -560,6 +568,7 @@ export class TrafficManager {
     if (c.gapNow < 0.6) { k.throttle = 0; k.brake = 1; }
     k.handbrake = 0;
     if (vDes < 0.3 && sp < 0.8 && acc <= 0.05) { k.throttle = 0; k.brake = 0; k.handbrake = 1; }  // held at a stop (braking there would reverse)
+    if (c.backT > 0) { c.backT -= dt; k.throttle = 0; k.handbrake = 0; k.steer = 0; k.brake = along > -1.1 ? 0.45 : 0; }   // (backing off, see _drive)
     c.pacc = Math.min(c.pacc + dt, 0.1);
     while (c.pacc >= 1 / 60) { P.step(1 / 60, k); c.pacc -= 1 / 60; }
     P.events.length = 0;
@@ -583,6 +592,9 @@ export class TrafficManager {
   _bikeDrive(c, dt) {
     if (!c.bk) { this._place(c); c.bk = { x: c.x, z: c.z, yaw: c.yaw, yr: 0 }; }
     const B = c.bk, v = c.v;
+    if (c.backT > 0) {   // (walked back a couple of metres, see _drive)
+      c.backT -= dt; c.v = 0; const d = 0.8 * dt; B.x -= Math.sin(B.yaw) * d; B.z -= Math.cos(B.yaw) * d; c.s = Math.max(0, c.s - d);
+    }
     const Ld = 2.2 + v * 0.45, T = this._pointAhead(c, Ld, _pa);
     let diff = Math.atan2(T.x - B.x, T.z - B.z) - B.yaw;
     while (diff > Math.PI) diff -= Math.PI * 2; while (diff < -Math.PI) diff += Math.PI * 2;
@@ -759,6 +771,15 @@ export class TrafficManager {
       const P = v.physics.p || {}, cosA = Math.abs(Math.sin(s.yaw) * fx + Math.cos(s.yaw) * fz);
       const half = ((P.width || 1.8) * cosA + (P.length || 4.4) * Math.sqrt(Math.max(0, 1 - cosA * cosA))) / 2;
       if (lat - half - c.spec.w / 2 > 0.45) continue;
+      // (and not if it's clear of the lane itself where it stands: on a bend, seen along this one's own nose, a car
+      // parked in the other lane swings across this one and looks broadside. Cars coming the other way stopped for the
+      // player's car at Mattannur, and the ones behind it, waiting for them to pass, never got out round it)
+      if (path && c.s + ahead < path.length) {
+        path.sample(c.s + ahead, tmp);
+        const cosL = Math.abs(Math.sin(s.yaw) * tmp.dx + Math.cos(s.yaw) * tmp.dz), hL = ((P.width || 1.8) * cosL + (P.length || 4.4) * Math.sqrt(Math.max(0, 1 - cosL * cosL))) / 2;
+        const off = (s.x - tmp.x) * -tmp.dz + (s.z - tmp.z) * tmp.dx;
+        if (Math.min(Math.abs(off), Math.abs(off - (c.lat || 0))) - hL - c.spec.w / 2 > 0.45) continue;
+      }
       // (one coming the other way, standing or slow, in its own lane: squeezed past at a walking pace with a quarter of
       // a metre to spare, not waited for. Each waiting for the other, a bus and a mission's car stood nose to nose on a
       // narrow street in Chala for good)
@@ -771,7 +792,14 @@ export class TrafficManager {
       let g = g0 - (stopT > 1 ? 2.5 : 0);
       const round = stopT > 3 && this._goRound(c, path, s.x, s.z, half, ahead, g);
       if (round === 'by') continue;
-      if (round === 'out') g = g0 + 1.7;   // (up to half a metre off its back, steering out as it comes)
+      if (round === 'out') {
+        g = g0 + 1.7;   // (up to half a metre off its back, steering out as it comes)
+        // (already right up against it and not out: nothing left to steer in. It backs off a couple of metres and tries
+        // again, as a driver does - a scooter's rider walks it back. One had stopped 0.7 m off the player's bumper at
+        // Mattannur, and the whole street behind it, and the officer sent to clear them, waited on it for good)
+        c.closeT = g0 < 0.7 && c.v < 0.4 ? (c.closeT || 0) + dt : 0;
+        if (c.closeT > 3 && !(c.backT > 0) && this._clearBehind(c, 3.2, dynamic)) { c.backT = 2.4; c.closeT = 0; }
+      }
       if (g < gap) { gap = g; leadV = Math.max(0, s.vx * fx + s.vz * fz); c.why = 'vehicle'; c.whyCar = null; }
       if (g < 8 && c.honk <= 0 && vsp < 3) { c.honk = 6; bus.emit('traffic:honk', { x: c.x, z: c.z }); }
     }

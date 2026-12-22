@@ -7,7 +7,7 @@ import { MeshBasicNodeMaterial, MeshLambertNodeMaterial } from 'three/webgpu';
 import {
   Fn, Loop, select, uv, vec2, vec3, vec4, float, int, uniform, texture, rtt, getViewPosition, screenCoordinate, floor,
   positionWorld, positionLocal, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, modelViewMatrix, modelWorldMatrix,
-  attribute, normalize, cross, dot, abs, max, min, mix, clamp, smoothstep, exp, pow, sqrt, sin, cos, fract, length, distance,
+  attribute, materialColor, positionGeometry, normalize, cross, dot, abs, max, min, mix, clamp, smoothstep, exp, pow, sqrt, sin, cos, fract, length, distance,
 } from 'three/tsl';
 
 // ---------------------------------------------------------------------------------------------- the cloud dome
@@ -56,6 +56,56 @@ export function grassMaterial(map) {
   mat.normalNode = cameraViewMatrix.mul(vec4(0, 1, 0, 0)).xyz;   // (straight up, whichever face of a card is seen)
   return { mat, U };
 }
+
+// ---------------------------------------------------------------------------------------------- Kerala's trees
+// Which of a tree's versions is drawn where (KeralaTrees: the real model within uM of the camera, the generated plant
+// to uR, the distant copy to uFar): cut by the pixel's own distance, at the same rings as the WebGL shaders' (they cut
+// a whole tree at a time by its root). Without it every version was drawn, one inside the other. Put on the material as
+// it is: the renderer takes the nodes over when it makes its own of it. crown: a real model's leaves, darker inside it.
+export function treeSwap(m, U, mode, crown = null) {
+  const R = (k) => uniform(0).onFrameUpdate(() => U[k].value), dd = distance(positionWorld.xz, uniform(U.uCam.value).xz);
+  const inside = (k) => dd.lessThan(R(k)), out = (k) => dd.greaterThanEqual(R(k));
+  m.maskNode = mode === 'model' ? inside('uM') : mode === 'mid' ? out('uM').and(inside('uR')) : mode === 'near' ? inside('uR') : out('uR').and(inside('uFar'));
+  if (crown) {
+    const c = vec3(crown.c.x, crown.c.y, crown.c.z), e = vec3(crown.e.x, crown.e.y, crown.e.z), q = positionGeometry.sub(c).div(e);
+    m.colorNode = materialColor.mul(mix(float(0.42), float(1), smoothstep(0.25, 0.95, length(q))).mul(mix(float(0.78), float(1), smoothstep(-0.9, 0.5, q.y))));
+  }
+  m.needsUpdate = true;
+  return m;
+}
+
+// ---------------------------------------------------------------------------------------------- Kerala's ground and water
+// The ground (KeralaTile._terrain): the canals cut out of it, blades and clumps up close, patches further off, the earth
+// where the grass has worn through; tea at its average colour (the hedges' rows are the WebGL shader's only).
+export function terrainLook(m, detail, canal) {
+  const wp = positionWorld, D = (q) => texture(detail, q).rgb;
+  const dA = D(wp.xz.div(2.4)), dB = D(wp.zx.div(11).add(0.31)), dC = D(wp.xz.div(71).add(0.17)), base = texture(m.map, uv());
+  if (canal) m.maskNode = texture(canal, uv()).r.lessThanEqual(0.5);
+  const green = clamp(base.g.sub(max(base.r, base.b)).mul(9), 0, 1);
+  let c = base.rgb.mul(mix(float(1), dA.r.mul(0.92).add(0.42), mix(float(0.4), float(1), green))).mul(dB.g.mul(0.4).add(0.74));
+  c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))), green.mul(0.16));
+  c = c.mul(mix(vec3(1.16, 1.06, 0.8), vec3(0.8, 0.95, 0.88), smoothstep(0.3, 0.7, dC.b.mul(0.6).add(dB.b.mul(0.4)))));
+  c = mix(c, vec3(0.2, 0.115, 0.07).mul(dA.r.mul(0.6).add(0.7)), smoothstep(0.56, 0.74, dC.g.mul(0.55).add(dB.r.mul(0.45))).mul(green).mul(0.6));
+  m.colorNode = mix(c, vec3(0.075, 0.13, 0.027), clamp(base.a.oneMinus().mul(2.2).sub(0.05), 0, 1));
+  return m;
+}
+
+// The live water (KeralaWorld.waterMaterial): the same trains of waves, their height, slope and colour. u: its uniforms;
+// W: the waves [dir x, dir z, k, speed, height]
+export function waterLook(m, u, W) {
+  const lp = positionWorld.xz.sub(uniform(u.uOrigin.value)), ph = W.map((_, i) => uniform(0).onFrameUpdate(() => u.uPh.value[i]));
+  const at = (w, i, q) => dot(vec2(w[0], w[1]), q).mul(w[2]).add(ph[i]);
+  const H = (q) => W.reduce((s, w, i) => s.add(sin(at(w, i, q)).mul(w[4])), float(0));
+  const S = W.reduce((s, w, i) => s.add(vec2(w[0], w[1]).mul(cos(at(w, i, lp)).mul(w[4] * w[2]))), vec2(0)).mul(2.6);
+  const q0 = modelWorldMatrix.mul(vec4(positionLocal, 1)).xz.sub(uniform(u.uOrigin.value));
+  m.positionNode = positionLocal.add(vec3(0, 1, 0).mul(H(q0).mul(0.6)));
+  m.normalNode = normalize(cameraViewMatrix.mul(vec4(normalize(vec3(S.x.negate(), 1, S.y.negate())), 0)).xyz);
+  m.colorNode = mix(materialColor.rgb, vec3(0.16, 0.42, 0.4), clamp(H(lp).mul(5).add(0.3), 0, 1).mul(0.45));
+  return m;
+}
+
+// traffic's plain parts (TrafficRenderer.plainMaterial): metalness and roughness from the corners
+export function plainLook(m) { const a = attribute('aMR', 'vec2'); m.metalnessNode = a.x; m.roughnessNode = a.y; return m; }
 
 // ---------------------------------------------------------------------------------------------- ambient occlusion
 // Depth only, as AOPass: the obscurance over a spiral of taps at a fraction of the resolution, a depth-aware blur each
