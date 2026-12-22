@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { C, TILE } from './KeralaTile.js';
 
 const CELL = 3;
+const POOL = 7;   // how far a street lamp's pool of light reaches (KeralaWorld.lampGeometries)
 // how thickly each kind of ground is grown over (0: bare)
 const GROW = { [C.grass]: 1, [C.land]: 0.85, [C.scrub]: 0.9, [C.grove]: 0.7, [C.forest]: 0.6, [C.wetland]: 0.9, [C.religious]: 0.6, [C.town]: 0.7 };
 const hash = (i, j, k) => { let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263) ^ Math.imul(k + 1, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -64,7 +65,7 @@ export class GrassField {
   // look: the WebGPU renderer's node materials (NodeLook.js), when the game runs on it
   constructor(world, scene, preset, look = null) {
     this.world = world; this.scene = scene; this.look = look;
-    this.U = { uCam: { value: new THREE.Vector3() }, uR: { value: 30 }, uT: { value: 0 } };
+    this.U = { uCam: { value: new THREE.Vector3() }, uR: { value: 30 }, uT: { value: 0 }, uLamp: { value: 0 } };
     this.setPreset(preset);
   }
 
@@ -87,23 +88,26 @@ export class GrassField {
     // (the node material has these written in already)
     if (!gpu) mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, U);
-      sh.vertexShader = 'uniform vec3 uCam; uniform float uR, uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      sh.vertexShader = 'uniform vec3 uCam; uniform float uR, uT; attribute float aLamp; varying float vLamp;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        vLamp = aLamp * (0.45 + 0.55 * uv.y);
         { vec3 ip = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
           // gone toward the square's edge; and the tips leaning with the wind, each tuft in its own time
           transformed *= 1.0 - smoothstep(uR * 0.7, uR, distance(ip.xz, uCam.xz));
           float w = sin(uT * 1.6 + ip.x * 0.61 + ip.z * 0.83) + 0.5 * sin(uT * 2.9 + ip.x * 1.7 - ip.z * 1.3);
           transformed.xz += vec2(0.035, 0.022) * w * uv.y; }`);
       // (lit as the ground is, from both sides of a card: the back face's normal isn't turned to face down)
-      sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal *= faceDirection;');
+      sh.fragmentShader = 'uniform float uLamp; varying float vLamp;\n' + sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal *= faceDirection;')
+        // (a street lamp's light: its pool is a layer laid on the ground, and the tufts stood up through it black)
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * vec3(2.6, 1.45, 0.55) * vLamp * uLamp;');
     };
     if (!gpu) mat.customProgramCacheKey = () => 'klGrassField';
     const mesh = this.mesh = new THREE.InstancedMesh((this.geo = tuftGeometry()), mat, N * N * k);
     mesh.name = 'grassField'; mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.castShadow = false;
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.setColorAt(0, _c.setRGB(1, 1, 1)); mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
-    // (the node material's: each tuft's root, see NodeLook.grassMaterial)
-    this.root = gpu ? new THREE.InstancedBufferAttribute(new Float32Array(N * N * k * 3), 3).setUsage(THREE.DynamicDrawUsage) : null;
-    if (this.root) this.geo.setAttribute('aRoot', this.root);
+    // what each tuft gets of the street lamps' light; with its root before it for the node material (NodeLook.grassMaterial)
+    this.root = new THREE.InstancedBufferAttribute(new Float32Array(N * N * k * (gpu ? 4 : 1)), gpu ? 4 : 1).setUsage(THREE.DynamicDrawUsage);
+    this.geo.setAttribute(gpu ? 'aRoot' : 'aLamp', this.root);
     for (let i = 0; i < N * N * k; i++) mesh.setMatrixAt(i, ZERO);
     this.held = new Int32Array(N * N * 2).fill(0x7fffffff);   // the world cell each slot holds (none yet)
     this.bare = new Uint8Array(N * N).fill(1);                // the slot's tufts all put away
@@ -117,6 +121,19 @@ export class GrassField {
     for (let t = 0; t < this.K; t++) this.mesh.setMatrixAt(base + t, ZERO);
   }
 
+  // the street lamps whose pool of light reaches the cell round x, z: [x, z, x, z...] (a pool lies a metre further out
+  // over the road than its lamp's head)
+  _lampsBy(x, z) {
+    const W = this.world, out = this._lamps ||= [], T = this._lampT ||= [], far = POOL + CELL; out.length = T.length = 0;
+    for (let q = 0; q < 4; q++) {
+      const t = W.tileAt(x + (q & 1 ? far : -far), z + (q & 2 ? far : -far)), L = t?.lampHeads;
+      if (!L || T.includes(t)) continue;
+      T.push(t);
+      for (let k = 0; k < L.length; k += 3) if (Math.abs(L[k] - x) < far && Math.abs(L[k + 2] - z) < far) out.push(L[k], L[k + 2]);
+    }
+    return out;
+  }
+
   // slot (a, b)'s tufts for world cell (i, j); false (and nothing written) if its ground isn't built yet: to be tried
   // again
   _fill(a, b, i, j) {
@@ -126,6 +143,7 @@ export class GrassField {
     if (!tile && W.tileSet && !W.tileSet.has(W.key(Math.floor(-cx / TILE), Math.floor(cz / TILE)))) { this._clear(a, b); return true; }
     // (and the tiles beside it, where it's by an edge: whether a road runs there isn't known until they are)
     if (!tile?.ready || !W.groundKnown(cx, cz, 18)) return false;
+    const near = this._lampsBy(cx, cz), R = this.root, wide = R.itemSize === 4;
     for (let t = 0; t < K; t++) {
       const x = x0 + hash(i, j, t * 5) * CELL, z = z0 + hash(i, j, t * 5 + 1) * CELL;
       const T = W.tileAt(x, z);
@@ -137,7 +155,9 @@ export class GrassField {
       _q.setFromAxisAngle(_up, hash(i, j, t * 5 + 4) * Math.PI * 2);
       _m.compose(_p, _q, _s.set(sc, sc * (0.8 + hash(j, i, t) * 0.7), sc));
       mesh.setMatrixAt(base + t, _m);
-      this.root?.setXYZ(base + t, _p.x, _p.y, _p.z);
+      let lit = 0;
+      for (let q = 0; q < near.length; q += 2) lit += Math.max(0, 1 - Math.hypot(near[q] - x, near[q + 1] - z) / POOL) ** 1.3;
+      if (wide) R.setXYZW(base + t, _p.x, _p.y, _p.z, lit); else R.setX(base + t, lit);
       // a plant's own green, drier here and lusher there in drifts some metres across
       const dr = 0.5 + 0.5 * Math.sin(x * 0.043 + Math.sin(z * 0.031) * 2.1) * Math.cos(z * 0.037 + 1.3), v = 0.8 + h * 0.35;
       // (and one in nine gone to straw)
@@ -152,6 +172,7 @@ export class GrassField {
     if (!mesh) return;
     this.U.uT.value = (this.U.uT.value + dt) % 1000;
     this.U.uCam.value.set(focus.x, 0, focus.z);
+    this.U.uLamp.value = this.world.M?.klLampPool?.opacity || 0;
     // positions are kept near an origin of their own (world coordinates here run to 1e5 m: a float's 8 mm)
     if (!this.origin || Math.abs(focus.x - this.origin.x) > 1500 || Math.abs(focus.z - this.origin.z) > 1500) {
       this.origin = { x: Math.round(focus.x), z: Math.round(focus.z) };
@@ -190,7 +211,7 @@ export class GrassField {
       for (let q = 0; q < at.length;) { let e = q + 1; while (e < at.length && at[e] === at[e - 1] + 1) e++; A.addUpdateRange(at[q] * n, (e - q) * n); q = e; }
       A.needsUpdate = true;
     };
-    send(mesh.instanceMatrix); if (filled) { send(mesh.instanceColor); if (this.root) send(this.root); }
+    send(mesh.instanceMatrix); if (filled) { send(mesh.instanceColor); send(this.root); }
   }
 
   dispose() {

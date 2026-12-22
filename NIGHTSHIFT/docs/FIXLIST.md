@@ -157,6 +157,16 @@ the game. Newly found problems go at the end of their section.
   road, where Thalassery's was at 9 m - and it fell 13 m once the roads came in. The map round a saved game is built
   first now, and any car put down where the map isn't built yet is held where it is until it is, then set on the road.
   And the prologue opened on a camera 46 m up, coming down out of the sky onto the bank: it starts at the rooftops now
+- [x] The door mirrors showed plain grey: the working ones were hung beside the door by a guess at the car's width, behind
+  the model's own housings. The housing is found in each model's shape now and the working glass laid on it, its size and
+  its slant (tools/dev/mirrors.mjs: all 20 cars, and every traffic vehicle that has mirrors). The game's own built cars
+  had a ball on a stub for a mirror: a proper housing on a foot, with glass
+- [x] Brake and handbrake held together at a standstill, the car crept off backwards against its own handbrake: the brake
+  chose reverse whatever the handbrake said. Not with the handbrake on now (the grass check found it: the parked car
+  wandered 11 cells)
+- [x] Eight car models had been changed without their fingerprints in the model list: a browser that had the old ones went
+  on showing them. Stamped again; and the model builder keeps the whole list (it dropped the people, the props and the
+  driver's hands from it)
 
 ## Police and traffic
 - [x] Police start a chase when their own car hits you (fault check: whoever drove into whom)
@@ -944,6 +954,12 @@ the game. Newly found problems go at the end of their section.
     the two lanes' lines met short of that end and the corner wasn't treated as one: rounded within the 2 m hook,
     the turn was near square and the car ran on into a pole. Kannur 31, Mattannur 30 of 31, Thalassery 35 of 35
     clean; the Lorry War lorry never stops now. Payyanur scanned: worst step 7 cm
+- [x] Night: the ground far down the headlights' beam was peppered with black pixels. The light meets it at a degree or two
+  out there, and half the bumps of its surface lean away from the lamp: lit, or black, pixel by pixel. Whether the light
+  reaches the ground is for the ground's own slope to say now; its bumps only make it lighter or darker. The same on
+  WebGPU, which had no allowance for skimming light at all
+- [x] Grass under a street lamp stood black in the pool of light: the pool is a layer laid on the ground. Each tuft has its
+  share of the lamps' light now
 
 ## Story
 - [x] The prologue (The Kayal Job), played through for the first time by a tool (tools/dev/prologue.mjs: the cold

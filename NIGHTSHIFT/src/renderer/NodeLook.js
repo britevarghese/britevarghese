@@ -7,7 +7,7 @@ import { MeshBasicNodeMaterial, MeshLambertNodeMaterial } from 'three/webgpu';
 import {
   Fn, Loop, select, uv, vec2, vec3, vec4, float, int, uniform, texture, rtt, getViewPosition, screenCoordinate, floor,
   positionWorld, positionLocal, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, modelViewMatrix, modelWorldMatrix,
-  attribute, materialColor, positionGeometry, normalize, cross, dot, abs, max, min, mix, clamp, smoothstep, exp, pow, sqrt, sin, cos, fract, length, distance, mod, varying,
+  normalView, normalViewGeometry, attribute, diffuseColor, materialColor, positionGeometry, normalize, cross, dot, abs, max, min, mix, clamp, smoothstep, exp, pow, sqrt, sin, cos, fract, length, distance, mod, varying,
 } from 'three/tsl';
 
 // ---------------------------------------------------------------------------------------------- the cloud dome
@@ -46,15 +46,31 @@ export function cloudDome(noise) {
 // aRoot (an instanced attribute GrassField fills): each tuft's root in the mesh's space - a node material is handed
 // the vertex with the instance's matrix already applied, so what the tuft shrinks toward has to be told.
 export function grassMaterial(map) {
-  const U = { uCam: uniform(new THREE.Vector3()), uR: uniform(30), uT: uniform(0) };
+  const U = { uCam: uniform(new THREE.Vector3()), uR: uniform(30), uT: uniform(0), uLamp: uniform(0) };
   const mat = new MeshLambertNodeMaterial({ map, alphaTest: 0.45, side: THREE.DoubleSide });
-  const root = attribute('aRoot', 'vec3');
+  const own = attribute('aRoot', 'vec4'), root = own.xyz;   // (its root, and its share of the street lamps' light)
   const rw = modelWorldMatrix.mul(vec4(root, 1)).xyz;
   const fade = smoothstep(U.uR.mul(0.7), U.uR, distance(rw.xz, U.uCam.xz)).oneMinus();
   const w = sin(U.uT.mul(1.6).add(rw.x.mul(0.61)).add(rw.z.mul(0.83))).add(sin(U.uT.mul(2.9).add(rw.x.mul(1.7)).sub(rw.z.mul(1.3))).mul(0.5));
   mat.positionNode = root.add(positionLocal.sub(root).add(vec3(0.035, 0, 0.022).mul(w).mul(uv().y)).mul(fade));
   mat.normalNode = cameraViewMatrix.mul(vec4(0, 1, 0, 0)).xyz;   // (straight up, whichever face of a card is seen)
+  mat.emissiveNode = diffuseColor.rgb.mul(vec3(2.6, 1.45, 0.55)).mul(varying(own.w.mul(uv().y.mul(0.55).add(0.45)))).mul(U.uLamp);
   return { mat, U };
+}
+
+// ---------------------------------------------------------------------------------------------- headlights on the ground
+// A spotlight that skims a surface: lit a little more than a matt one by the book, its bumps only making it lighter or
+// darker, never black (RendererManager's lights_fragment_begin has the same sums and the why). Cls: three's SpotLightNode.
+export function skimmingSpots(Cls) {
+  const P = Cls?.prototype; if (!P?.setupDirect || P._skims) return;
+  const own = P.setupDirect; P._skims = true;
+  P.setupDirect = function (builder) {
+    const r = own.call(this, builder); if (!r?.lightDirection) return r;
+    const L = r.lightDirection, N = normalView, g = normalViewGeometry, n0 = g.mul(select(dot(g, N).lessThan(0), float(-1), float(1)));
+    const s0 = dot(n0, L), bent = normalize(L.add(n0.mul(smoothstep(0, 0.5, s0).oneMinus().mul(0.25))));
+    const k = max(dot(N, L).add(0.2), 0).div(1.2).mul(smoothstep(-0.06, 0.03, s0)).div(max(dot(N, bent), 0.02));
+    return { ...r, lightColor: r.lightColor.mul(k), lightDirection: bent };
+  };
 }
 
 // ---------------------------------------------------------------------------------------------- Kerala's trees

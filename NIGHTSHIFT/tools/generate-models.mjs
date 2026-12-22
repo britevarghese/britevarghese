@@ -68,7 +68,7 @@ for (const [id, spec] of Object.entries(CAR_SPECS)) {
 try {
   const prev = JSON.parse(fs.readFileSync(path.join(outDir, 'manifest.json'), 'utf8'));
   for (const [id, c] of Object.entries(prev.cars || {})) if (c.imported) manifest.cars[id] = c;
-  for (const k of ['rider', 'humans']) if (prev[k]) manifest[k] = prev[k]; // tools/import-rider.mjs, tools/import-humans.mjs
+  for (const k of Object.keys(prev)) manifest[k] ??= prev[k]; // whatever the other importers put there: riders, people, props, the driver's hands
 } catch { /* first run */ }
 fs.writeFileSync(path.join(outDir, 'manifest.json'), JSON.stringify(manifest, null, 2));
 stampModels(root); // cache-busting fingerprints for the game

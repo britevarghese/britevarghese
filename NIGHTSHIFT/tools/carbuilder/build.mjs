@@ -175,15 +175,34 @@ export function buildCar(spec, mats, lod = 0) {
       const tm = firstFull < 0.5 ? lastFull + 0.02 : lastFull;
       const sec = S.section(tm);
       const base = S.point(tm, 7);
-      const mirror = [];
+      // a housing with a flat back (rounded corners, drawn in and rounded off towards the front), on a foot at the
+      // door's corner; its glass a hair inside the rim, leaning a little in towards the driver
+      const mirror = [], glasses = [], foot = [];
+      const W = 0.17, H = 0.105, L = 0.085, K = lod === 0 ? 20 : 10, ring = (k, z) => {
+        const out = [];
+        for (let i = 0; i < K; i++) {
+          const a = (i / K) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), e = 0.42;   // (a squarish oval)
+          out.push(Math.sign(c) * Math.abs(c) ** e * W / 2 * k, Math.sign(s) * Math.abs(s) ** e * H / 2 * k, z);
+        }
+        return out;
+      };
+      const skin = (rings, cap) => {
+        const pos = rings.flat(), index = [], R = rings.length;
+        for (let r = 0; r + 1 < R; r++) for (let i = 0; i < K; i++) { const a = r * K + i, b = r * K + (i + 1) % K; index.push(a, b, a + K, b, b + K, a + K); }
+        if (cap) { const z = rings[R - 1][2], c = pos.length / 3; pos.push(0, 0, z + 0.004); for (let i = 0; i < K; i++) index.push((R - 1) * K + i, (R - 1) * K + (i + 1) % K, c); }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(index); g.computeVertexNormals();
+        g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2));
+        return g;
+      };
       for (const side of [1, -1]) {
-        const g = new THREE.SphereGeometry(1, 12, 8);
-        g.scale(0.085, 0.05, 0.035);
-        g.translate(side * (base.x + 0.14), base.y + 0.06, base.z);
-        mirror.push(g);
-        const arm = new THREE.BoxGeometry(0.12, 0.02, 0.05).translate(side * (base.x + 0.05), base.y + 0.04, base.z);
-        mirror.push(arm);
+        const put = (g) => g.rotateY(side * 0.12).translate(side * (base.x + 0.125), base.y + 0.075, base.z);
+        mirror.push(put(skin([ring(0.9, 0.006), ring(0.95, 0), ring(1, 0.008), ring(1, L * 0.45), ring(0.9, L * 0.75), ring(0.66, L * 0.95), ring(0.3, L * 1.05)], true)));
+        const back = new THREE.CircleGeometry(1, K).rotateY(Math.PI), q = back.attributes.position, flat = ring(0.9, 0);
+        for (let i = 1; i < q.count; i++) { const k = (K - ((i - 1) % K) + K / 2) % K; q.setXYZ(i, flat[k * 3], flat[k * 3 + 1], 0); }
+        glasses.push(put(back.translate(0, 0, 0.004)));
+        foot.push(new THREE.BoxGeometry(0.075, 0.026, 0.05).rotateZ(side * 0.32).translate(side * (base.x + 0.025), base.y + 0.03, base.z + 0.03));
       }
+      { const g = new THREE.Mesh(mergeGeometries(glasses), mats.chrome); g.name = 'mirror_glass'; root.add(g); const f = new THREE.Mesh(mergeGeometries(foot), mats.trim); f.name = 'mirror_feet'; root.add(f); }
       const m = new THREE.Mesh(mergeGeometries(mirror), mats.paint); m.name = 'mirrors'; root.add(m);
       void sec;
     }

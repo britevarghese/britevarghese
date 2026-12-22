@@ -31,9 +31,18 @@ THREE.ShaderChunk.bumpmap_pars_fragment = THREE.ShaderChunk.bumpmap_pars_fragmen
 // Headlights on a road: tarmac, earth and grass are rough enough to throw a skimming light back at whoever holds it
 // (it is why a road shows in the lamps at all); a matt surface by the book, lit at a degree or two, gives back next to
 // nothing. So a spotlight that skims a surface lights it as if a little less at a slant. Square on, nothing changes.
+// Whether the light reaches it is for the surface itself to say, not its bumps, which only make it lighter or darker:
+// at a degree or two half the bumps lean away, and those pixels were left black among lit ones (the ground far down the
+// beam was peppered with them). The same rule for the WebGPU renderer: NodeLook.skimmingSpots.
 {
   const c = THREE.ShaderChunk.lights_fragment_begin, i = c.indexOf('NUM_SPOT_LIGHTS; i ++'), j = c.indexOf('RE_Direct(', i);
-  if (i > 0 && j > 0) THREE.ShaderChunk.lights_fragment_begin = c.slice(0, j) + '{ float sN = dot( geometryNormal, directLight.direction ); if ( sN > 0.001 ) directLight.color *= ( sN + 0.2 ) / ( 1.2 * max( sN, 0.012 ) ); }\n\t\t' + c.slice(j);
+  if (i > 0 && j > 0) THREE.ShaderChunk.lights_fragment_begin = c.slice(0, j) + `{
+			vec3 skN = dot( nonPerturbedNormal, geometryNormal ) < 0.0 ? - nonPerturbedNormal : nonPerturbedNormal;
+			float sk0 = dot( skN, directLight.direction ), skB = dot( geometryNormal, directLight.direction );
+			directLight.direction = normalize( directLight.direction + skN * ( 0.25 - 0.25 * smoothstep( 0.0, 0.5, sk0 ) ) );
+			directLight.color *= max( skB + 0.2, 0.0 ) / 1.2 * smoothstep( - 0.06, 0.03, sk0 ) / max( dot( geometryNormal, directLight.direction ), 0.02 );
+		}
+		` + c.slice(j);
 }
 
 export class RendererManager {
@@ -61,6 +70,7 @@ export class RendererManager {
         if (!r.backend?.isWebGPUBackend) throw new Error('WebGPU backend unavailable (fell back to WebGL inside WebGPURenderer)');
         // (its share of the look: what the WebGL materials are extended with in shader text, as node graphs)
         this.look = await import('./NodeLook.js');
+        this.look.skimmingSpots(WGPU.SpotLightNode);
         // (three r186: freeing an interleaved attribute - every instanced mesh's matrices are, and they go with its
         // geometry - destroys the buffer but keeps its record, filed under the shared buffer: the mesh's next frame was
         // given the destroyed one, and was refused whole. The record goes too now; asked twice for one buffer, once)

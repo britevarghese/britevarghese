@@ -101,8 +101,11 @@ export class VehiclePhysics {
 
     // ---------------------------------------------------------------- inputs
     let throttle = c.throttle, brake = c.brake;
-    if (!this.reverse && brake > 0.1 && vx < 0.8 && throttle < 0.1) this.reverse = true;
-    if (this.reverse && (throttle > 0.1 || vx > 1.5)) this.reverse = false;
+    // (not with the handbrake on: brake and handbrake held together at a standstill, the car crept off backwards
+    // against its own handbrake. Backing already, the handbrake swings it round as before)
+    const parked = c.handbrake > 0 && Math.abs(vx) < 0.8;
+    if (!this.reverse && brake > 0.1 && vx < 0.8 && throttle < 0.1 && !parked) this.reverse = true;
+    if (this.reverse && (throttle > 0.1 || vx > 1.5 || parked)) this.reverse = false;
     let driveIn = throttle, brakeIn = brake;
     if (this.reverse) { driveIn = -brake; brakeIn = throttle; }
     if (vx < -0.5 && throttle > 0.1) { brakeIn = throttle; driveIn = 0; }
