@@ -62,6 +62,23 @@ function clean(g) {
 
 const _m4 = new THREE.Matrix4(), _q4 = new THREE.Quaternion(), _e4 = new THREE.Euler(), _s4 = new THREE.Vector3(1, 1, 1), _p4 = new THREE.Vector3();
 
+/** The shadow a model body's own parts cast, joined (shadowProxy), by which parts they are. */
+const SHADOW_BODIES = new Map();
+const IDENTITY = new THREE.Matrix4();
+/**
+ * A shape's points alone, with an index whether it had one or not, to be joined with others. (One without counted 0, 1,
+ * 2... into a typed array: spread into a list and converted, as many numbers as the part has points, it was most of the
+ * time a truck's model took to build, each load on or off.)
+ */
+function shadowShape(g) {
+  const q = new THREE.BufferGeometry(), n = g.attributes.position.count;
+  q.setAttribute('position', g.attributes.position.clone());
+  let ix = g.index?.clone();
+  if (!ix) { const a = n > 65535 ? new Uint32Array(n) : new Uint16Array(n); for (let i = 0; i < n; i++) a[i] = i; ix = new THREE.BufferAttribute(a, 1); }
+  q.setIndex(ix);
+  return q;
+}
+
 class PartList {
   constructor() { this.byMat = new Map(); }
   /** geometry g placed at p = [x, y, z] with rotation rot = [rx, ry, rz]; mirror: also at -x (rotation mirrored). */
@@ -915,7 +932,8 @@ function muleBody(P, M, paint, top, spec) {
 const BUILDERS = { ranger: rangerBody, hauler: haulerBody, mule: muleBody, gecko: geckoBody, trekker: trekkerBody, shepherd: shepherdBody, drover: droverBody, bruiser: bruiserBody, rhino: rhinoBody, thar: rangerBody, roxx: rangerBody, wrangler: muleBody, bronco: droverBody, hummer: droverBody, hummerev: haulerBody, cybertruck: haulerBody, u8: u8Body };
 
 /**
- * A body from a real model (render/TruckAssets.js): its meshes in the body group (own copies: they dent), the game's
+ * A body from a real model (render/TruckAssets.js): its meshes in the body group (the model's own shapes, shared by every
+ * truck of the kind and on the graphics card once; a panel gets its own copy when it is dented, applyDents), the game's
  * paint, glass and lamps on those parts. Returns the layout the rest of the truck is built around: the converter's
  * measurements and the model config's entries (tools/cars/<id>.json).
  */
@@ -955,8 +973,7 @@ function modelBody(model, asset, M, P) {
     return lit.get(key);
   };
   for (const part of asset.parts) {
-    const g = part.geometry.clone();
-    g.userData = {};
+    const g = part.geometry;
     const mat = part.role === 'head' ? headMat(part.material, part.side) : mats[part.role] ? (part.doubleSided ? both(mats[part.role]) : mats[part.role]) : part.material;
     const m = new THREE.Mesh(g, mat);
     m.userData.role = part.role;
@@ -1528,7 +1545,9 @@ export class TruckModel {
    * each part's own: some forty draws into each of the sun's two shadow maps a frame, for every truck. Drawn only into
    * them (the sun's shadow cameras are the only orthographic ones that see the world; in the view and the mirrors it
    * isn't drawn at all), and writing nothing were it ever drawn elsewhere. The parts that move (wheels, axles, the
-   * steering wheel, the driver), glass and anything see-through or cut out still cast their own.
+   * steering wheel, the driver), glass and anything see-through or cut out still cast their own. A model body's own parts
+   * are one shape of their own, joined once for all the trucks of its kind (they were a third of the time a truck took
+   * to build, each time its parts, paint or load changed).
    */
   shadowProxy() {
     this.root.updateMatrixWorld(true);
@@ -1536,30 +1555,26 @@ export class TruckModel {
     const skip = new Set();
     for (const o of [this.driver?.group, this.steeringWheel]) o?.traverse((x) => skip.add(x));
     const shown = (o) => { for (let x = o; x && x !== this.body; x = x.parent) if (!x.visible) return false; return true; };
-    const bySide = new Map();
+    const bySide = new Map(), fixed = new Map();
     this.body.traverse((o) => {
       if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !o.castShadow || skip.has(o) || !shown(o) || o.customDepthMaterial) return;
       const mat = o.material, g = o.geometry;
       if (Array.isArray(mat) || mat.transparent || mat.alphaTest > 0 || mat.alphaMap || mat.shadowSide != null || o.userData.role === 'glass' || !g?.attributes.position) return;
+      // (a model body's own part, where the model has it: with the others of its body)
+      if (g.userData.cached && o.parent === this.body && o.userData.role && o.matrix.equals(IDENTITY)) {
+        if (!fixed.has(mat.side)) fixed.set(mat.side, []);
+        fixed.get(mat.side).push({ o, g });
+        return;
+      }
       // (its points into the body's frame, with an index whether it had one or not, to be joined with the others)
-      const q = new THREE.BufferGeometry();
-      q.setAttribute('position', g.attributes.position.clone());
-      // (a part without one counted 0, 1, 2... into a typed array: spread into a list and converted, as many numbers as
-      // the part has points, it was most of the time a truck's model took to build, each load on or off)
-      let ix = g.index?.clone();
-      if (!ix) { const n = g.attributes.position.count, a = n > 65535 ? new Uint32Array(n) : new Uint16Array(n); for (let i = 0; i < n; i++) a[i] = i; ix = new THREE.BufferAttribute(a, 1); }
-      q.setIndex(ix);
+      const q = shadowShape(g);
       q.applyMatrix4(m.multiplyMatrices(inv, o.matrixWorld));
       if (!bySide.has(mat.side)) bySide.set(mat.side, []);
       bySide.get(mat.side).push({ o, q });
     });
     const ortho = (f) => f.planes[0].normal.dot(f.planes[1].normal) < -0.999 && f.planes[2].normal.dot(f.planes[3].normal) < -0.999;
     this.shadowCasters = [];
-    for (const [side, list] of bySide) {
-      if (list.length < 2) continue;
-      const merged = mergeGeometries(list.map((p) => p.q));
-      list.forEach((p) => p.q.dispose());
-      if (!merged) continue;
+    const cast = (side, merged, list) => {
       const proxy = new THREE.Mesh(merged, new THREE.MeshBasicMaterial({ side, colorWrite: false, depthWrite: false }));
       proxy.name = 'shadow';
       proxy.castShadow = true; proxy.receiveShadow = false;
@@ -1567,6 +1582,22 @@ export class TruckModel {
       this.body.add(proxy);
       this.shadowCasters.push(proxy);
       for (const p of list) p.o.castShadow = false;
+    };
+    for (const [side, list] of bySide) {
+      const merged = list.length > 1 ? mergeGeometries(list.map((p) => p.q)) : null;
+      list.forEach((p) => p.q.dispose());
+      if (merged) cast(side, merged, list);
+    }
+    for (const [side, list] of fixed) {
+      if (list.length < 2) continue;
+      const key = list.map((p) => p.g.uuid).join();
+      if (!SHADOW_BODIES.has(key)) {
+        const parts = list.map((p) => shadowShape(p.g)), merged = mergeGeometries(parts);
+        parts.forEach((q) => q.dispose());
+        if (merged) merged.userData.cached = true;
+        SHADOW_BODIES.set(key, merged);
+      }
+      if (SHADOW_BODIES.get(key)) cast(side, SHADOW_BODIES.get(key), list);
     }
   }
 
@@ -1589,14 +1620,16 @@ export class TruckModel {
       const px = dent.p[0] - o.x, py = dent.p[1] - o.y, pz = dent.p[2] - o.z;
       const [dx, dy, dz] = dent.d, R = dent.r, depth = dent.depth;
       for (const m of this.dentMeshes) {
-        const g = m.geometry, bs = g.boundingSphere || (g.computeBoundingSphere(), g.boundingSphere);
+        let g = m.geometry;
+        const bs = g.boundingSphere || (g.computeBoundingSphere(), g.boundingSphere);
         if (Math.hypot(bs.center.x - px, bs.center.y - py, bs.center.z - pz) > bs.radius + R) continue;
-        const pos = g.attributes.position, nor = g.attributes.normal;
-        let moved = false;
+        let pos = g.attributes.position, nor = g.attributes.normal, moved = false;
         for (let i = 0; i < pos.count; i++) {
           const x = pos.getX(i) - px, y = pos.getY(i) - py, z = pos.getZ(i) - pz;
           const d2 = x * x + y * y + z * z;
           if (d2 >= R * R) continue;
+          // (a shape shared with the other trucks of this kind: from here on this one's own)
+          if (g.userData.cached) { g = m.geometry = g.clone(); g.userData = {}; pos = g.attributes.position; nor = g.attributes.normal; }
           const rho = Math.sqrt(d2) / R, f = (1 - rho * rho) ** 2;
           const h = Math.sin(i * 12.9898) * 43758.5453, crumple = 0.75 + 0.5 * (h - Math.floor(h));
           const k = depth * f * crumple;

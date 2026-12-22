@@ -242,6 +242,9 @@ ${leaf ? `{
   vec3 sunV = normalize((viewMatrix * vec4(uSunDirW, 0.0)).xyz);
   float back = pow(max(0.0, dot(normalize(vViewPosition), sunV)), 3.0);
   reflectedLight.indirectDiffuse += diffuseColor.rgb * uSunColor * back * 0.55 * vAO;
+  // (a leaf mirrors the sky no more than its waxy face does, and most are turned other ways: with a smooth card's sheen
+  // the crowns came out silvery)
+  reflectedLight.indirectSpecular *= 0.3 * vAO; reflectedLight.directSpecular *= 0.5;
 }` : ''}`);
   };
   return mat;
@@ -604,6 +607,7 @@ vec3 nonPerturbedNormal = normal;`)
   vec3 sunV = normalize((viewMatrix * vec4(uSunDirW, 0.0)).xyz);
   float back = pow(max(0.0, dot(normalize(vViewPosition), sunV)), 3.0);
   reflectedLight.indirectDiffuse += diffuseColor.rgb * uSunColor * back * 0.45;
+  reflectedLight.indirectSpecular *= 0.2; reflectedLight.directSpecular *= 0.35;
 }`);
       // a modelMatrix-free world position: the cards are placed in world space
       // (a card wholly given way to its model, or past the far range, is put out of view, not drawn and discarded)

@@ -8,6 +8,7 @@
 // sun glinting in it. Ripples drift with the current (two phases of a flowing normal map, so they never stretch),
 // and the river froths a little over its shallow riffles.
 import * as THREE from 'three';
+import { SKY_GAIN } from './Sky.js';
 import { SURFACE } from '../physics/Surfaces.js';
 
 /** A tileable picture of ripples: the normal's x and y, and the height (made once, every map's water shares it). */
@@ -78,6 +79,7 @@ vDepth = aDepth; vFlow = aFlow; vMud = aMud; vFall = aFall;`);
 uniform float uTime;
 uniform sampler2D uRipple;
 uniform vec4 uSilt;
+uniform float uSkyGain;
 varying float vDepth;
 varying vec2 vFlow;
 varying float vMud;
@@ -135,7 +137,7 @@ normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz);`)
   // alone (the scene's environment map): low down, toward the horizon, it would mirror the hills and the trees, so
   // there less of it (a pool seen across the ground was a pale sheet of the bright horizon)
   vec3 wR = reflect(normalize(vWPos - cameraPosition), wN);
-  reflectedLight.indirectSpecular *= mix(0.25, 1.0, smoothstep(0.0, 0.35, wR.y));
+  reflectedLight.indirectSpecular *= mix(0.25, 1.0, smoothstep(0.0, 0.35, wR.y)) * uSkyGain;
   // (and in a canyon, a map with silt, what it mirrors low down is its red walls more than the sky, and even overhead
   // the walls round it take much of the sky: a pool in their shade stays red-brown, not a grey sheet of the sky)
   reflectedLight.indirectSpecular *= mix(vec3(1.0), uSilt.rgb / max(uSilt.r, 0.01) * 0.8, uSilt.w * (1.0 - 0.5 * smoothstep(0.05, 0.6, wR.y)));
@@ -194,7 +196,7 @@ export class Water {
 
   *build(world, scene) {
     const silt = world.map.water?.silt;
-    this.uniforms = { uTime: { value: 0 }, uRipple: { value: rippleTexture() }, uSilt: { value: new THREE.Vector4(...(silt || [0, 0, 0]), silt ? 1 : 0) } };
+    this.uniforms = { uTime: { value: 0 }, uRipple: { value: rippleTexture() }, uSkyGain: SKY_GAIN, uSilt: { value: new THREE.Vector4(...(silt || [0, 0, 0]), silt ? 1 : 0) } };
     const d = world.data, N = d.waterN, res = d.waterRes, O = d.origin, W = d.water;
     // (a map whose sea is drawn as a sheet of its own: the sea's cells left out of the water grid's mesh)
     const SL = world.map.sea?.sheet ? world.map.sea.level : null;

@@ -34,7 +34,7 @@ MAPS = {
     'kerala': [
         ('grass', 'ambientcg', 'Grass004', 2.4, 0.95),
         ('forest', 'polyhaven', 'brown_mud_leaves_01', 2.4, 0.9),
-        ('dirt', 'polyhaven', 'red_laterite_soil_stones', 2.0, 0.88),
+        ('dirt', 'polyhaven', 'red_laterite_soil_stones', 2.0, 0.88, {'gain': [1.75, 1.75, 1.35]}),
         ('gravel', 'polyhaven', 'river_small_rocks', 2.9, 0.85),
         ('rock', 'polyhaven', 'rock_surface', 4.0, 0.78),
         # (wet: darker than the dry scan)
@@ -49,7 +49,7 @@ MAPS = {
     'coast': [
         ('grass', 'ambientcg', 'Grass004', 2.4, 0.95),
         ('forest', 'polyhaven', 'brown_mud_leaves_01', 2.4, 0.9),
-        ('dirt', 'polyhaven', 'red_laterite_soil_stones', 2.0, 0.88),
+        ('dirt', 'polyhaven', 'red_laterite_soil_stones', 2.0, 0.88, {'gain': [1.75, 1.75, 1.35]}),
         ('gravel', 'polyhaven', 'river_small_rocks', 2.9, 0.85),
         ('rock', 'polyhaven', 'rock_surface', 4.0, 0.78),
         ('mud', 'polyhaven', 'red_dirt_mud_01', 1.5, 0.45, {'gain': [0.55, 0.5, 0.5]}),

@@ -137,6 +137,7 @@ export class Game {
     this.stamps = new Map();
     this._v = new THREE.Vector3(); this._q = new THREE.Quaternion(); this._v2 = new THREE.Vector3();
     this.attachLights();
+    this.barDrawn = !!this.barLight;                    // (whether the scene is drawn with a light bar's lamp: fitBarLight)
     this.rope.mat.color.set(this.spec.winch.synthetic ? 0xd0571e : 0x2b2b28);
     // getting unstuck: the last places the truck drove on firm, dry ground; the stuck panel; calling friends
     this.drySpots = [];
@@ -158,7 +159,7 @@ export class Game {
     this.wetSet = this.pondSet = -1;
     this.rainFx = new Rain(this.scene);
     this.spawn(true);
-    this.applySettings();
+    this.applySettings(true);
     // events: the start lines, runs and races (game/EventPlay.js), their banners and gates on the ground
     this.events = new EventPlay(this);
     this.cargo = null;                                 // the load on the truck, and the job it's for (game/Delivery.js)
@@ -484,6 +485,25 @@ export class Game {
   }
 
   /**
+   * A light bar fitted or taken off is a lamp more or fewer in the scene, and every lit material's shader is another one
+   * for it. So the scene keeps the lamps it had (the new one out, or a dark one in the old one's place) until those for
+   * its new count are compiled, a part of the scene at a time in the background: at most the bar lights up a moment late.
+   */
+  fitBarLight() {
+    const has = !!this.barLight;
+    if (this.barDrawn === has) return;
+    const m = this.model, lamp = this.barLight || new THREE.SpotLight(0, 0);
+    if (!has) m.root.add(lamp);
+    lamp.visible = !has;
+    this.renderer.warm(this.scene, undefined, () => idle(6), () => { lamp.visible = has; return () => { lamp.visible = !has; }; }).catch(() => {}).then(() => {
+      if (this.model !== m) return;                   // (another truck or build since: it sees to its own)
+      lamp.visible = has;
+      if (!has) m.root.remove(lamp);
+      this.barDrawn = has;
+    });
+  }
+
+  /**
    * Fit a build (a 14-character code): a new truck in the same place, or at the station garage; with the load it
    * carries (this.cargo: game/Delivery.js). keep: the same truck rebuilt where it stands for a load going on or coming
    * off, its damage and its tyres' air as they were.
@@ -508,14 +528,11 @@ export class Game {
     this.model.setDirt(this.dirt); this.model.setDust(this.dust);
     this.scene.add(this.model.root);
     this.renderer.subject = this.model;
-    const bar = !!this.barLight;
     this.attachLights();
     // (the new model takes up its shaders before the old one lets go of its own: let go first, the ones both draw with
-    // (all of them, for the same truck with a load on) were thrown away and compiled again, the next frame waiting.
-    // A light bar fitted or taken off is a lamp more or fewer in the scene, and every lit material's shader is another
-    // one for it: all handed to the graphics card together, which compiles them side by side, not one at a time as
-    // the next frame comes to each)
-    this.renderer.warm(bar !== !!this.barLight ? this.scene : this.model.root).catch(() => {});
+    // (all of them, for the same truck with a load on) were thrown away and compiled again, the next frame waiting)
+    this.fitBarLight();
+    this.renderer.warm(this.model.root).catch(() => {});
     was.dispose();
     this.rope.mat.color.set(this.spec.winch.synthetic ? 0xd0571e : 0x2b2b28);
     if (toGarage) this.placeAtGarage(); else v.place(this.world, pose.x, pose.z, pose.yaw);
@@ -549,6 +566,13 @@ export class Game {
 
   /** The garage's 3D view made ahead, with this truck in it (ui/Garage.js prewarm: on the loading screen). */
   prewarmGarage() { this.garage?.prewarm?.({ truckId: this.truckId, code: this.build, paint: this.myColor }); }
+
+  /** The dealer's likewise (ui/Showroom.js prewarm). */
+  prewarmDealer() {
+    if (!this.career) return Promise.resolve();
+    return showroomFor(document.getElementById('showroom')).prewarm(this.truckId, this.settings.builds?.[this.truckId] || '', this.myColor)
+      .catch((e) => console.warn('dealer view', e));
+  }
 
   async openGarage() {
     if (!this.garage || this.garage.isOpen) return;
@@ -815,14 +839,18 @@ export class Game {
     if ($('st-station').innerHTML !== home) $('st-station').innerHTML = home;
   }
 
-  applySettings() {
+  applySettings(now = false) {
     const s = this.settings;
     this.renderer.setTime(s.hour);
-    this.renderer.setShadows(s.shadows);
-    this.terrain.shadows = s.shadows;
-    this.vegetation.setShadows(s.shadows);
-    this.tea?.setShadows(s.shadows);
-    this.rocks.setShadows(s.shadows);
+    const cast = () => {
+      this.terrain.shadows = s.shadows;
+      this.vegetation.setShadows(s.shadows);
+      this.tea?.setShadows(s.shadows);
+      this.rocks.setShadows(s.shadows);
+    };
+    // (at once as the game is made; later once their shaders are ready: Renderer.switchShadows)
+    if (now) { this.renderer.setShadows(s.shadows); cast(); }
+    else this.renderer.switchShadows(s.shadows, () => idle(6)).then((done) => { if (done) cast(); }).catch(() => {});
     this.audio.setEnabled(s.sound);
     this.applyQuality();
   }

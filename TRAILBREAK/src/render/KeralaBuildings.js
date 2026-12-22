@@ -2,40 +2,23 @@
 // block walls, corrugated sheet sheds, a hill estate's tea factory with its rows of windows, roof vents and chimney.
 // Each builder takes a landmark { x, y, z, yaw, ... } and a Builder (render/Landmarks.js) and returns the group.
 import * as THREE from 'three';
-import { HASH21 } from './ShaderHash.js';
+import { weathered } from './Weathering.js';
 
 const std = (color, roughness = 0.85, metalness = 0, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra });
 
-/** Clay tiles: courses of tiles down the slope (world-space stripes, darker in the gaps) on a weathered red. */
-function tileMaterial(color) {
-  const m = std(color, 0.82, 0, { side: THREE.DoubleSide });
-  m.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vTileW;')
-      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvTileW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>
-varying vec3 vTileW;
-${HASH21}
-float kh(vec2 p) { return hash21(p); }`)
-      .replace('#include <color_fragment>', `#include <color_fragment>
-{
-  float course = fract(vTileW.y / 0.13);
-  float along = fract((vTileW.x + vTileW.z) / 0.24 + floor(vTileW.y / 0.13) * 0.5);
-  float gap = smoothstep(0.0, 0.12, course) * (0.75 + 0.25 * smoothstep(0.0, 0.08, along) * smoothstep(1.0, 0.92, along));
-  float age = kh(floor(vec2(vTileW.x + vTileW.z, vTileW.y) / vec2(0.24, 0.13)));
-  diffuseColor.rgb *= (0.55 + 0.45 * gap) * (0.82 + 0.3 * age);
-}`);
-  };
-  return m;
-}
-
+const W = (kind, color, worn, foot, roughness, metalness, extra) => weathered(std(color, roughness, metalness, extra), kind, worn, foot);
 export const KMAT = {
-  wash: std(0xe9e3d3, 0.9), cream: std(0xe2d1a2, 0.88), sky: std(0xb9d3d6, 0.88), pink: std(0xdcb2a4, 0.88), lemon: std(0xe4d48a, 0.88),
-  plinth: std(0x6e6660, 0.95), floor: std(0x9a3a26, 0.6), tile: tileMaterial(0xa5452a), tileOld: tileMaterial(0x8a3e2c),
-  laterite: std(0x9c4a2e, 0.95), wood: std(0x5a3a22, 0.8), green: std(0x2f6a42, 0.6), blue: std(0x2f5f8a, 0.6),
-  glass: std(0x1c2a30, 0.15, 0.3), dark: std(0x161412, 1), steel: std(0x6b6d6e, 0.55, 0.5), sheet: std(0x7e8a8c, 0.5, 0.55),
-  rust: std(0x7a4a34, 0.75, 0.35), brick: std(0x8d3f2b, 0.9), concrete: std(0xa8a49a, 0.95), white: std(0xf2efe6, 0.7),
+  // painted plaster: limewash and the pastels, a year or two of monsoon on them
+  wash: W('plaster', 0xe4ddca, 0.6, 0.8, 0.92), cream: W('plaster', 0xdcc894, 0.6, 0.8, 0.9), sky: W('plaster', 0xa9c4c6, 0.6, 0.8, 0.9),
+  pink: W('plaster', 0xd2a593, 0.6, 0.8, 0.9), lemon: W('plaster', 0xdac77e, 0.6, 0.8, 0.9), white: W('plaster', 0xe9e4d6, 0.4, 0.5, 0.8),
+  plinth: W('concrete', 0x6e665c, 0.8, 1, 0.95), concrete: W('concrete', 0xa09b8e, 0.9, 0.8, 0.95),
+  floor: std(0x7e3220, 0.5),
+  tile: W('tiles', 0xa04c30, 0.6, 0, 0.85, 0, { side: THREE.DoubleSide }), tileOld: W('tiles', 0x83402c, 1, 0, 0.9, 0, { side: THREE.DoubleSide }),
+  laterite: W('block', 0x9a5235, 0.6, 0.6, 0.96), brick: W('brick', 0x8a4230, 0.6, 0.5, 0.92),
+  wood: W('boards', 0x5a3d27, 0.6, 0.3, 0.82), green: std(0x2f5f40, 0.6), blue: std(0x35597c, 0.65),
+  glass: std(0x1c2a30, 0.15, 0.3), dark: std(0x161412, 1), steel: std(0x6b6d6e, 0.55, 0.5),
+  sheet: W('sheet', 0x8b9496, 0.7, 0, 0.5, 0.5), sheetGreen: W('sheet', 0x3a6148, 0.6, 0, 0.6, 0.2), sheetBlue: W('sheet', 0x4b6b84, 0.8, 0.5, 0.6, 0.2),
+  rust: W('sheet', 0x8a7a70, 1, 0, 0.7, 0.35),
   sign: std(0x1f5a36, 0.6), banana: std(0x6e8a2a, 0.8), yellow: std(0xd9a62a, 0.7),
   // a window with a light on inside: the glass by day, a warm glow after dusk (windowGlow)
   lit: std(0x1c2a30, 0.15, 0.3, { emissive: 0xffa24a, emissiveIntensity: 0 }),
@@ -70,21 +53,40 @@ function sheetRoof(B, w, d, y, rise, m, over = 0.4) {
   B.box(m, w + over * 2, 0.06, slope, 0, y + rise / 2, half / 2, 0, ang);
 }
 
-/** Walls of a w x d room, h tall, with a door on the front (+z) and windows: plain boxes. */
+/**
+ * A window w x h in a wall, its glass set back in a white frame with a mullion and a transom, over a sill that throws the
+ * rain clear. (x, y, z): its middle on the wall's face; side: on a wall that faces along x (its sign), else +-z (dz).
+ */
+function windowIn(B, w, h, x, y, z, glass, { side = 0, dz = 1 } = {}) {
+  const put = (m, a, b, c, u, v, out) => (side ? B.box(m, c, b, a, x + side * out, y + v, z + u) : B.box(m, a, b, c, x + u, y + v, z + dz * out));
+  put(glass, w, h, 0.03, 0, 0, 0.012);
+  for (const s of [-1, 1]) { put(KMAT.white, 0.07, h + 0.14, 0.09, s * (w / 2 + 0.035), 0, 0.03); put(KMAT.white, w, 0.07, 0.09, 0, s * (h / 2 + 0.035), 0.03); }
+  put(KMAT.white, 0.045, h, 0.05, 0, 0, 0.03); put(KMAT.white, w, 0.045, 0.05, 0, h * 0.18, 0.03);
+  put(KMAT.concrete, w + 0.3, 0.07, 0.2, 0, -h / 2 - 0.1, 0.09);
+}
+
+/** Walls of a w x d room, h tall, with a door on the front (+z) and windows. */
 function room(B, w, d, h, wall, { door = true, windows = 2, sideWindows = 1, shutter = KMAT.green, glass = KMAT.glass } = {}) {
   B.box(wall, w, h, 0.22, 0, h / 2, -d / 2 + 0.11);
   B.box(wall, w, h, 0.22, 0, h / 2, d / 2 - 0.11);
   B.box(wall, 0.22, h, d, -w / 2 + 0.11, h / 2, 0);
   B.box(wall, 0.22, h, d, w / 2 - 0.11, h / 2, 0);
-  if (door) B.box(KMAT.wood, 1.0, 2.1, 0.06, 0, 1.05, d / 2 + 0.01);
+  if (door) {
+    B.box(KMAT.wood, 1.0, 2.1, 0.06, 0, 1.05, d / 2 + 0.01);
+    for (const s of [-1, 1]) B.box(KMAT.white, 0.09, 2.2, 0.1, s * 0.545, 1.1, d / 2 + 0.03);
+    B.box(KMAT.white, 1.18, 0.09, 0.1, 0, 2.15, d / 2 + 0.03);
+  }
   for (let i = 0; i < windows; i++) {
     const x = (i - (windows - 1) / 2) * (w / (windows + 1)) * 1.6 + (windows === 1 ? w / 4 : 0);
     if (door && Math.abs(x) < 1) continue;
-    B.box(glass, 0.9, 1.0, 0.05, x, 1.55, d / 2 + 0.01);
-    B.box(shutter, 0.42, 1.04, 0.04, x - 0.66, 1.55, d / 2 + 0.03);
-    B.box(shutter, 0.42, 1.04, 0.04, x + 0.66, 1.55, d / 2 + 0.03);
+    windowIn(B, 0.9, 1.0, x, 1.55, d / 2, glass);
+    // (its shutters folded back on the wall: each a frame with slats across it)
+    for (const s of [-1, 1]) {
+      B.box(shutter, 0.42, 1.04, 0.03, x + s * 0.75, 1.55, d / 2 + 0.02);
+      for (let k = 0; k < 7; k++) B.box(shutter, 0.34, 0.05, 0.035, x + s * 0.75, 1.13 + k * 0.14, d / 2 + 0.045, 0, 0.5);
+    }
   }
-  for (let i = 0; i < sideWindows; i++) for (const s of [-1, 1]) B.box(glass, 0.05, 1.0, 0.9, s * (w / 2 + 0.01), 1.55, (i - (sideWindows - 1) / 2) * 2.2);
+  for (let i = 0; i < sideWindows; i++) for (const s of [-1, 1]) windowIn(B, 0.9, 1.0, s * (w / 2), 1.55, (i - (sideWindows - 1) / 2) * 2.2, glass, { side: s });
 }
 
 /** A verandah along the front: a raised floor, pillars, and the roof carried over it. */
@@ -103,6 +105,8 @@ function signTexture(text, bg = '#1f5a36', fg = '#f4efe2', w = 1024, h = 160) {
   x.fillStyle = bg; x.fillRect(0, 0, w, h);
   x.strokeStyle = fg; x.lineWidth = 8; x.strokeRect(10, 10, w - 20, h - 20);
   x.fillStyle = fg; x.font = 'bold 62px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  const fit = Math.min(1, (w - 70) / x.measureText(text).width);         // (a long name drawn smaller, inside the frame)
+  x.font = `bold ${Math.floor(62 * fit)}px sans-serif`;
   x.fillText(text, w / 2, h / 2 + 3);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
@@ -136,9 +140,14 @@ export const KERALA_BUILD = {
     B.box(KMAT.laterite, 0.3, 3.6, 6.2, -3.55, 1.8, 0); B.box(KMAT.laterite, 0.3, 3.6, 6.2, 3.55, 1.8, 0);
     B.box(KMAT.laterite, 1.2, 3.6, 0.3, -3.0, 1.8, 3.1); B.box(KMAT.laterite, 1.2, 3.6, 0.3, 3.0, 1.8, 3.1);
     B.box(KMAT.laterite, 7.4, 0.6, 0.3, 0, 3.3, 3.1);
-    for (let y = 0.4; y < 3.6; y += 0.42) B.box(KMAT.plinth, 7.42, 0.03, 0.32, 0, y, -3.1);
     sheetRoof(B, 7.4, 6.6, 3.6, 1.0, KMAT.rust);
-    B.box(KMAT.dark, 4.6, 2.9, 0.05, 0, 1.45, 2.95);
+    // (its doors shut: two leaves of blue sheet on a steel frame, hung on a rail)
+    for (const s of [-1, 1]) {
+      B.box(KMAT.sheetBlue, 2.36, 2.95, 0.04, s * 1.19, 1.52, 3.0);
+      for (const y of [0.15, 1.5, 2.85]) B.box(KMAT.steel, 2.36, 0.07, 0.05, s * 1.19, y, 3.04);
+      B.box(KMAT.steel, 0.06, 0.3, 0.07, s * 0.14, 1.35, 3.07);
+    }
+    B.box(KMAT.steel, 4.9, 0.08, 0.1, 0, 3.02, 3.06);
     const g = B.build(L);
     sign(g, 'WORKSHOP', 3.2, 0.5, 0, 3.25, 3.27, 0, '#d9a62a', '#1b1b1b');
     return g;
@@ -150,15 +159,14 @@ export const KERALA_BUILD = {
     room(B, w, d, h, KMAT.cream, { door: false, windows: 0, sideWindows: 0 });
     for (let f = 0; f < 3; f++) for (let i = 0; i < 11; i++) for (const s of [-1, 1]) {
       const x = (i - 5) * 2.3, y = 1.8 + f * 3.3;
-      B.box(KMAT.glass, 1.3, 1.5, 0.05, x, y, s * (d / 2 + 0.01));
-      B.box(KMAT.white, 1.45, 0.1, 0.12, x, y - 0.8, s * (d / 2 + 0.04));
+      windowIn(B, 1.3, 1.5, x, y, s * (d / 2), KMAT.glass, { dz: s });
     }
     for (let f = 0; f < 3; f++) B.box(KMAT.green, w + 0.1, 0.18, d + 0.1, 0, 3.3 * (f + 1) - 0.1, 0);
-    sheetRoof(B, w, d, h, 3.2, KMAT.green, 0.6);
-    for (let i = 0; i < 6; i++) { B.box(KMAT.green, 1.6, 1.0, 1.6, (i - 2.5) * 4, h + 3.6, 0); B.box(KMAT.sheet, 2.0, 0.08, 2.0, (i - 2.5) * 4, h + 4.15, 0); }
+    sheetRoof(B, w, d, h, 3.2, KMAT.sheetGreen, 0.6);
+    for (let i = 0; i < 6; i++) { B.box(KMAT.sheetGreen, 1.6, 1.0, 1.6, (i - 2.5) * 4, h + 3.6, 0); B.box(KMAT.sheet, 2.0, 0.08, 2.0, (i - 2.5) * 4, h + 4.15, 0); }
     // the loading bay: a platform and a canopy
     B.box(KMAT.concrete, 9, 1.1, 3, -6, 0.55, d / 2 + 1.5);
-    B.box(KMAT.dark, 3.2, 2.8, 0.06, -6, 2.5, d / 2 + 0.02);
+    B.box(KMAT.sheetBlue, 3.2, 2.8, 0.06, -6, 2.5, d / 2 + 0.02);
     B.box(KMAT.sheet, 10, 0.08, 3.6, -6, 4.6, d / 2 + 1.7, 0, 0.12);
     for (const x of [-10.6, -1.4]) B.cyl(KMAT.steel, 0.06, 0.06, 3.6, x, 2.8, d / 2 + 3.3, 6);
     // the chimney

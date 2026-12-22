@@ -80,6 +80,21 @@ export class Showroom {
     this.look(o.current, true);
   }
 
+  /**
+   * The 3D view made ahead with a car in it and its first picture drawn (on the loading screen), as the garage's is
+   * (ui/Garage.js prewarm): made at the dealer's first opening, it held the game for a fifth of a second. The screen is
+   * laid out unseen for a moment meanwhile, so the view has its size.
+   */
+  async prewarm(id, code, paint) {
+    const el = this.el;
+    if (!el.classList.contains('hidden')) return;
+    await this.view.show(id, code, paint);
+    this.view.stop();
+    if (!this.view.preview || !el.classList.contains('hidden')) return;
+    el.style.visibility = 'hidden'; el.classList.remove('hidden');
+    try { this.view.preview.resize(); this.view.preview.prime(); } finally { el.classList.add('hidden'); el.style.visibility = ''; }
+  }
+
   close() {
     if (this.el.classList.contains('hidden')) return;
     this.el.classList.add('hidden');

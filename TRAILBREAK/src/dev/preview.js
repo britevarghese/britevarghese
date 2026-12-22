@@ -31,9 +31,16 @@ for (const m of mods) {
   const mod = await import(`../render/${m}.js`);
   if (mod.preview) window.extra.push(await mod.preview(world, r));
 }
-terrain.update(r.camera.position);
-r.updateSun(new THREE.Vector3(lx, ly, lz));
-for (const e of window.extra) e?.update?.(r.camera, 0.016);
-r.render();
+/** Another picture without loading again (tools): the camera, what it looks at, the hour. */
+window.shoot = (cam, look, hour) => {
+  if (hour != null) r.setTime(hour);
+  r.camera.position.set(...cam); r.camera.lookAt(...look);
+  for (let i = 0; i < 3; i++) terrain.update(r.camera.position);
+  r.updateSun(new THREE.Vector3(...look));
+  for (const e of window.extra) e?.update?.(r.camera, 0.016);
+  r.render();
+};
+window.view = r;
+window.shoot([cx, cy, cz], [lx, ly, lz]);
 info.textContent = `gen ${data.genMs} ms, total ${(performance.now() - t0).toFixed(0)} ms, patches ${terrain.visibleCount}, tris ${r.renderer.info.render.triangles}, calls ${r.renderer.info.render.calls}`;
 window.__ready = true;

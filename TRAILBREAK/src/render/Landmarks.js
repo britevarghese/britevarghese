@@ -5,23 +5,24 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { KERALA_BUILD } from './KeralaBuildings.js';
 import { FORT, fortPlan } from '../world/Fort.js';
+import { weathered, footed } from './Weathering.js';
 
 const mat = {
-  log: new THREE.MeshStandardMaterial({ color: 0x7a5636, roughness: 0.9 }),
-  logDark: new THREE.MeshStandardMaterial({ color: 0x4f3826, roughness: 0.9 }),
-  roof: new THREE.MeshStandardMaterial({ color: 0x3d5a45, roughness: 0.6, metalness: 0.3 }),
-  tin: new THREE.MeshStandardMaterial({ color: 0x8e9396, roughness: 0.5, metalness: 0.6 }),
+  log: weathered(new THREE.MeshStandardMaterial({ color: 0x7a5a3e, roughness: 0.92 }), 'bark', 0.5, 0.4),
+  logDark: weathered(new THREE.MeshStandardMaterial({ color: 0x57412e, roughness: 0.92 }), 'bark', 0.5, 0.4),
+  roof: weathered(new THREE.MeshStandardMaterial({ color: 0x435c4a, roughness: 0.65, metalness: 0.2 }), 'sheet', 0.5, 0),
+  tin: weathered(new THREE.MeshStandardMaterial({ color: 0x8e9396, roughness: 0.5, metalness: 0.5 }), 'sheet', 0.8, 0),
   stone: new THREE.MeshStandardMaterial({ color: 0x8a857c, roughness: 0.95, flatShading: true }),
   glass: new THREE.MeshStandardMaterial({ color: 0x223038, roughness: 0.1, metalness: 0.3 }),
   dark: new THREE.MeshStandardMaterial({ color: 0x141312, roughness: 1 }),
-  white: new THREE.MeshStandardMaterial({ color: 0xe9e4d8, roughness: 0.7 }),
+  white: weathered(new THREE.MeshStandardMaterial({ color: 0xe4dfd2, roughness: 0.8 }), 'plaster', 0.4, 0.4),
   red: new THREE.MeshStandardMaterial({ color: 0xa8321e, roughness: 0.6 }),
   steel: new THREE.MeshStandardMaterial({ color: 0x6b6d6e, roughness: 0.6, metalness: 0.5 }),
   // the fort's dark basalt and laterite, weathered; a turbine's white glass-fibre and steel
-  fort: new THREE.MeshStandardMaterial({ color: 0x8c7f6d, roughness: 0.97 }),
-  fortTop: new THREE.MeshStandardMaterial({ color: 0x766b5d, roughness: 0.97 }),
+  fort: weathered(new THREE.MeshStandardMaterial({ color: 0x8c7f6d, roughness: 0.97 }), 'block', 1, 0.5),
+  fortTop: weathered(new THREE.MeshStandardMaterial({ color: 0x766b5d, roughness: 0.97 }), 'concrete', 1, 0),
   turbine: new THREE.MeshStandardMaterial({ color: 0xe8ebe9, roughness: 0.45, metalness: 0.1 }),
-  concrete: new THREE.MeshStandardMaterial({ color: 0xa29e94, roughness: 0.95 }),
+  concrete: weathered(new THREE.MeshStandardMaterial({ color: 0xa29e94, roughness: 0.95 }), 'concrete', 0.8, 0.7),
 };
 // (the way the monsoon wind blows onto Chalkewadi, from the west-south-west: every turbine's rotor faces into it)
 const WIND_YAW = 1.95;
@@ -33,7 +34,7 @@ class Builder {
     const n = g.index ? g.toNonIndexed() : g;
     for (const k of Object.keys(n.attributes)) if (k !== 'position' && k !== 'normal') n.deleteAttribute(k);
     if (!this.parts.has(m)) this.parts.set(m, []);
-    this.parts.get(m).push(n);
+    this.parts.get(m).push(footed(n));
   }
   box(m, w, h, d, x, y, z, ry = 0, rx = 0, rz = 0) { this.put(m, new THREE.BoxGeometry(w, h, d), x, y, z, ry, rx, rz); }
   cyl(m, r0, r1, h, x, y, z, seg = 8, rx = 0, rz = 0, ry = 0) { this.put(m, new THREE.CylinderGeometry(r0, r1, h, seg), x, y, z, ry, rx, rz); }
@@ -84,6 +85,9 @@ function signTexture(text, w = 1024, h = 192) {
   x.fillStyle = '#4b3423'; x.fillRect(0, 0, w, h);
   x.strokeStyle = '#d9c9a3'; x.lineWidth = 10; x.strokeRect(12, 12, w - 24, h - 24);
   x.fillStyle = '#efe2c2'; x.font = 'bold 74px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  // (a long name drawn smaller, inside the frame: Ashwood Ranger Station lost a letter at each end)
+  const fit = Math.min(1, (w - 90) / x.measureText(text).width);
+  x.font = `bold ${Math.floor(74 * fit)}px Georgia, serif`;
   x.fillText(text, w / 2, h / 2 + 4);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
@@ -94,12 +98,23 @@ const BUILD = {
     const B = new Builder();
     const top = logWalls(B, 10, 8, 3.2);
     gableRoof(B, 10, 8, top, 2.2);
-    B.box(mat.logDark, 10.6, 0.15, 3, 0, 0.35, 5.4);                       // porch deck
+    B.box(mat.logDark, 10.6, 0.15, 3, 0, 0.35, 5.4);                       // porch deck, boarded in under its edge
+    B.box(mat.log, 10.4, 0.9, 2.8, 0, -0.16, 5.4);
     for (const x of [-4.8, -1.6, 1.6, 4.8]) B.cyl(mat.log, 0.12, 0.12, 2.8, x, 1.75, 6.7, 6);
     B.box(mat.roof, 11, 0.1, 3.4, 0, 3.2, 5.5, 0, 0.12);
-    B.box(mat.dark, 1.1, 2.1, 0.1, 0, 1.2, 4.06);
-    for (const x of [-3, 3]) { B.box(mat.glass, 1.3, 1.0, 0.1, x, 1.8, 4.07); B.box(mat.white, 1.45, 0.1, 0.14, x, 1.25, 4.1); }
-    for (const z of [-2, 2]) B.box(mat.glass, 0.1, 1.0, 1.3, 5.07, 1.8, z);
+    // (the door and the windows stand a little proud of the round of the logs, each in a white frame: flush with the
+    // logs' middle, the logs ran across them)
+    B.box(mat.logDark, 1.1, 2.1, 0.36, 0, 1.45, 4.04);
+    for (const s of [-1, 1]) B.box(mat.white, 0.1, 2.2, 0.42, s * 0.6, 1.5, 4.04);
+    B.box(mat.white, 1.3, 0.1, 0.42, 0, 2.55, 4.04);
+    const pane = (x, z, side) => {
+      const put = (m, a, b, c, u, v) => (side ? B.box(m, c, b, a, x, 1.8 + v, z + u) : B.box(m, a, b, c, x + u, 1.8 + v, z));
+      put(mat.glass, 1.3, 1.0, 0.36, 0, 0);
+      for (const s of [-1, 1]) { put(mat.white, 0.08, 1.16, 0.42, s * 0.69, 0); put(mat.white, 1.3, 0.08, 0.42, 0, s * 0.54); }
+      put(mat.white, 0.05, 1.0, 0.39, 0, 0); put(mat.white, 1.3, 0.05, 0.39, 0, 0.12);
+    };
+    for (const x of [-3, 3]) pane(x, 4.04, false);
+    for (const z of [-2, 2]) pane(5.04, z, true);
     B.box(mat.stone, 1.0, 6.6, 1.0, -4.0, 3.3, -2.0);
     const g = B.build(L);
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 0.98), new THREE.MeshStandardMaterial({ map: signTexture((L.sign || 'Ashwood Ranger Station').toUpperCase()), roughness: 0.8 }));
@@ -464,8 +479,9 @@ void main() {
       for (const o of b.children) {
         const g = o.geometry;
         if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || keep.has(o) || !g || g.index || Array.isArray(o.material)) continue;
-        const names = Object.keys(g.attributes);
+        const names = Object.keys(g.attributes).filter((n) => n !== 'aH');
         if (names.length !== 2 || !g.attributes.position || !g.attributes.normal || g.morphAttributes.position) continue;
+        if (!g.attributes.aH) g.setAttribute('aH', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));
         if (!by.has(o.material)) by.set(o.material, []);
         by.get(o.material).push({ o, b });
       }

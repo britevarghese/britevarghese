@@ -25,6 +25,7 @@ import { vnoise } from '../world/Noise.js';
 import { TEA_ROW, TEA_RANGE } from './Tea.js';
 import { TRACK_UNIFORMS } from './TrackMap.js';
 import { WEATHER_UNIFORMS } from './Weather.js';
+import { LIGHT_DIR, SKY_GAIN } from './Sky.js';
 import { idle } from '../core/Idle.js';
 
 const GRID = 32;
@@ -175,10 +176,17 @@ export class TerrainRenderer {
       splat.unpackAlignment = 1;
       splat.needsUpdate = true;
       this.splatTex = splat;
+      // the shade the trees throw past the shadow maps' reach (a tree out there is a picture, which casts none)
+      const C = this.crowns, shade = new THREE.DataTexture(C.data, C.n, C.n, THREE.RedFormat, THREE.UnsignedByteType);
+      shade.magFilter = shade.minFilter = THREE.LinearFilter;
+      shade.unpackAlignment = 1;
+      shade.needsUpdate = true;
+      this.shadeTex = shade; this.crowns = null;
       Object.assign(uniforms, {
         uGC: { value: G.color }, uGN: { value: G.normal }, uSplat: { value: splat },
         uLay: { value: this.layers.map((l) => new THREE.Vector4(1 / l.size, l.rough, l.heightW, 0)) },
         uGain: { value: this.layers.map((l) => new THREE.Vector3(...l.gain)) },
+        uShade: { value: shade }, uShadeK: { value: new THREE.Vector2(1 / (2 * this.res), 1 / C.n) }, uLightD: LIGHT_DIR, uSkyGain: SKY_GAIN,
         uSplatO: { value: new THREE.Vector2(w.origin, w.origin) }, uSplatN: { value: w.N }, uSplatRes: { value: w.res }, uMapHalf: { value: this.half },
         uCentre: { value: new THREE.Vector2(...this.centre) },
         uTexFar: { value: 320 }, uIds: { value: new THREE.Vector3(this.layerIndex.grass, this.layerIndex.rock, this.layerIndex.snow ?? this.layerIndex.rock) },
@@ -272,6 +280,10 @@ uniform highp sampler2DArray uGC;
 uniform highp sampler2DArray uGN;
 uniform highp sampler2D uSplat;
 uniform vec4 uLay[NLAYERS];
+uniform sampler2D uShade;
+uniform vec2 uShadeK;
+uniform vec3 uLightD;
+uniform float uSkyGain;
 uniform vec3 uGain[NLAYERS];
 ${this.blend ? `#define SEAM
 uniform highp sampler2DArray uGC2;
@@ -483,6 +495,8 @@ ${G ? `
     vec2 lpw = vWPos.xz - uCentre, qw = vWPos.xz / (2.3 * uSplatRes);
     vec2 warp = (vec2(tn(qw), tn(qw.yx + 17.3)) - 0.5) * 1.2;
     if (dist < 80.0) { vec2 q2 = vWPos.xz / uSplatRes; warp += (vec2(tn(q2 + 5.1), tn(q2.yx + 9.7)) - 0.5) * 0.7 * (1.0 - smoothstep(35.0, 80.0, dist)); }
+    // (and a finer one yet, a hand or two across: grass thins out into earth in tufts and bare spots, not at a line)
+    if (dist < 45.0) { vec2 q3 = vWPos.xz * 2.3; warp += (vec2(tn(q3 + 2.7), tn(q3.yx + 6.1)) - 0.5) * 0.55 * (1.0 - smoothstep(20.0, 45.0, dist)); }
     vec2 g = (vWPos.xz - uCentre - uSplatO) / uSplatRes + warp * smoothstep(0.0, 4.0 * uSplatRes, uMapHalf - max(abs(lpw.x), abs(lpw.y)));
     vec2 gi = floor(g), f = g - gi;
     ivec2 c = ivec2(gi);
@@ -533,6 +547,12 @@ ${G ? `
     // (how much of it is bare earth or mud: where the rain stands in puddles)
     for (int j = 0; j < 4; j++) { if (j >= gn) break; if (gL[j] == uIds2.x || gL[j] == uIds2.y) gBare += max(0.0, hs[j] - top + 0.16); }
     gBare /= sum;
+    // bare earth isn't one colour from verge to verge: paler where it has dried to dust and been worn, darker and redder
+    // where it holds the damp, in patches some metres across and a few times that
+    if (gBare > 0.0) {
+      float e1 = tn(vWPos.xz * 0.19 + 13.0), e2 = tn(vWPos.xz * 0.61 + 29.0), e = smoothstep(0.2, 0.8, e1 * 0.62 + e2 * 0.38);
+      alb *= mix(vec3(1.0), mix(vec3(0.74, 0.68, 0.64), vec3(1.2, 1.24, 1.3), e), gBare * (1.0 - 0.6 * uWet));
+    }
     // a meadow: tufts and clumps of grass in it, lighter and darker (render/Grass.js stands its blades on the near
     // part), so it isn't a flat green out past the blades; a pattern finer than a pixel evens out to its mean
     float mw = 0.0;
@@ -543,6 +563,9 @@ ${G ? `
       float t1 = tn(vWPos.xz * 1.6 + 3.1), t2 = tn(vWPos.xz * 0.42 + 7.7);
       float m = mix(0.5, t1, 1.0 - smoothstep(0.2, 0.5, px * 1.6)) * 0.55 + mix(0.5, t2, 1.0 - smoothstep(0.2, 0.5, px * 0.42)) * 0.45;
       alb *= 1.0 + (m - 0.5) * 0.55 * mw;
+      // (and here and there gone to straw, or grazed thin)
+      float dry = smoothstep(0.5, 0.85, tn(vWPos.xz * 0.085 + 41.0) * 0.6 + t2 * 0.4);
+      alb *= mix(vec3(1.0), vec3(1.42, 1.12, 1.15), dry * mw * 0.8);
     }
     // a worn track (world/Worn.js; vTrk: m off its wheel line's middle, m along it, its ruts' depth, m off the line its
     // bare earth reaches): its two ruts pressed hard and dark, the tread marks in them, water standing in them in the
@@ -850,13 +873,27 @@ normal = normalize((viewMatrix * vec4(gNW, 0.0)).xyz);`)
         // 0.02, not 0.04); it mirrors the sky, but low down it would mirror the hills and the trees, not the bright
         // sky the light comes from; and the water in the ruts is murky
         .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+// (dry earth, turf and stone are rough to their own depth, their grains shading each other: at a low look they give
+// back little of the sky's glare a smooth sheet as rough would. With it red earth looked washed in pale blue, wine red)
+reflectedLight.indirectSpecular *= mix(0.3, 1.0, max(smoothstep(0.75, 0.4, gRough), gWet));
+${G ? `// the woods' shade out where the shadow maps end: each crown's, thrown away from the sun by its height off the ground
+{
+  float sk = smoothstep(50.0, 76.0, distance(vWPos, cameraPosition));
+  vec2 lp = vWPos.xz - uCentre;
+  if (sk > 0.0 && max(abs(lp.x), abs(lp.y)) < uMapHalf) {
+    vec2 k = uLightD.xz / max(uLightD.y, 0.2);
+    float s1 = texture2D(uShade, ((lp + k * 6.0 + uMapHalf) * uShadeK.x + 0.5) * uShadeK.y).r, s0 = texture2D(uShade, ((lp + uMapHalf) * uShadeK.x + 0.5) * uShadeK.y).r;
+    reflectedLight.directDiffuse *= 1.0 - 0.8 * s1 * sk;
+    reflectedLight.indirectDiffuse *= 1.0 - 0.35 * s0 * sk;
+  }
+}` : ''}
 if (gWet > 0.0) {
   vec3 gR = reflect(normalize(vWPos - cameraPosition), gNW);
   // (but standing water, flat and smooth, gives back the hazy horizon brightly at a glancing look, as wet mud's skin of
   // water does on a map of deep mud, uDeepMud: dull there, they read as dry dark earth)
   float gLow = mix(mix(0.15, 0.4, uDeepMud), 0.6, gPool);
   float gSky = mix(gLow, 1.0, smoothstep(0.0, 0.4, gR.y));
-  reflectedLight.indirectSpecular *= mix(1.0, gSky, gWet) * (1.0 - 0.25 * gPool);
+  reflectedLight.indirectSpecular *= mix(1.0, gSky${G ? ' * uSkyGain' : ''}, gWet) * (1.0 - 0.25 * gPool);
   reflectedLight.directSpecular *= 1.0 - 0.5 * gWet;
 }`);
     };
@@ -879,7 +916,7 @@ if (gWet > 0.0) {
    */
   canopy() {
     const HALF = this.half, CS = 2 * this.res;
-    const T = this.world.trees, n = Math.ceil(HALF * 2 / CS) + 1, g = new Float32Array(n * n);
+    const T = this.world.trees, n = Math.ceil(HALF * 2 / CS) + 1, g = new Float32Array(n * n), crown = new Uint8Array(n * n);
     for (let t = 0; t < (T.base ?? T.count); t++) {                 // (the map's own trees: not the young ones)
       // conifers carpet the ground with needles; birches (type 2) and dead trees much less
       const litter = this.litter ? this.litter[T.type[t]] ?? 1 : T.type[t] === 2 ? 0.35 : T.type[t] === 3 ? 0.5 : 1;
@@ -887,11 +924,14 @@ if (gWet > 0.0) {
       for (let k = Math.max(0, Math.floor(cz - r)); k <= Math.min(n - 1, Math.ceil(cz + r)); k++) {
         for (let i = Math.max(0, Math.floor(cx - r)); i <= Math.min(n - 1, Math.ceil(cx + r)); i++) {
           const d = Math.hypot(i - cx, k - cz) / r;
-          if (d < 1) g[k * n + i] += Math.min(1, 1.6 * (1 - d)) * litter;
+          if (d >= 1) continue;
+          g[k * n + i] += Math.min(1, 1.6 * (1 - d)) * litter;
+          // (and its crown alone, about two thirds as far out: the shade it throws, uShade; a dead tree's next to none)
+          if (T.type[t] !== 3 || this.litter) crown[k * n + i] = Math.min(255, crown[k * n + i] + 255 * Math.min(1, Math.max(0, 1.9 - 2.7 * d)));
         }
       }
     }
-    return { n, g, at: (x, z) => {
+    return { n, g, crown, at: (x, z) => {
       const fx = Math.min(n - 1.001, Math.max(0, (x + HALF) / CS)), fz = Math.min(n - 1.001, Math.max(0, (z + HALF) / CS));
       const i = Math.floor(fx), k = Math.floor(fz), tx = fx - i, tz = fz - k;
       return (g[k * n + i] * (1 - tx) + g[k * n + i + 1] * tx) * (1 - tz) + (g[(k + 1) * n + i] * (1 - tx) + g[(k + 1) * n + i + 1] * tx) * tz;
@@ -956,7 +996,8 @@ if (gWet > 0.0) {
     const w = this.world, N = w.N, O = w.origin, RES = this.res, CS = 2, CN = Math.floor((N - 1) / CS) + 1;
     const col = new Uint8Array(CN * CN * 3), splat = new Uint8Array(N * N);
     const H = w.H, S = w.S, avg = this.layers.map((l) => l.avg), t3 = [0, 0, 0];
-    const can = this.can = this.canopy().at;
+    const woods = this.canopy(), can = this.can = woods.at;
+    this.crowns = { n: woods.n, data: woods.crown };
     for (let k = 0; k < N; k++) {
       const z = O + k * RES;
       for (let i = 0; i < N; i++) {

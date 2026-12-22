@@ -1253,12 +1253,39 @@ Everything that makes off-roading off-roading is simulated, not faked:
   the 1/45 s it was, which smeared the roadside and even the start banners at 110 km/h), and the whole picture
   smears as the camera swings round; your own truck stays sharp, and so does the cab from the driver's seat. The
   brightest light (the sun, its glints on paint, chrome and water, lamps at night) blooms into what is round it. A
-  filmic tone curve, a little more contrast and colour, cool shadows and warm highlights and a soft vignette finish
+  filmic tone curve, a little more contrast, faintly cooler shadows and warmer highlights and a soft vignette finish
   it. The haze thickens with distance and thins with height (valleys are hazier than the hilltops) and glows toward
   the sun. On High your truck's paint, glass and chrome reflect the world round it, the road, the trees and the sky
   going by (a small cube map drawn a face a frame, render/Probe.js), not the sky alone. The sun's shadows come in two
   cascades: a wide map 140 m across, and on High and Medium a near one 40 m across round your truck with texels under
   a third the size, so its shadow and the dappled leaves' round it are sharp (render/Renderer.js).
+- **Light that sits things on the ground** (render/Post.js, render/Renderer.js, render/Sky.js):
+  - *Ambient occlusion:* how much of the open sky each point sees, worked out from the shapes round it in the picture's
+    depth (14 points round each pixel up to 1.8 m off, 8 on Medium, at half the size, smoothed). Under a truck, where its
+    tyres meet the ground, in the wheel arches, under eaves, at the foot of walls and inside the cab the sky's light
+    doesn't get in and it is darker. Without it a truck stood on the ground like a picture stuck on it.
+  - *Daylight in proportion:* the land in the sun is far brighter than the sky behind it; it was drawn the other way
+    round, the woods and hills murky under a bright sky. By day the picture is now exposed for the land (1.6 times as
+    wide), the sky held where it was, and what mirrors the sky (water, wet ground) by the same.
+  - *An exposure that follows,* as an eye does: a little wider in a dark wood or a moonlit night, narrower on open sand
+    or with a wall in the headlights, over a second or so, metered mostly on the land.
+  - *Evenings:* a low sun is orange over ground still lit blue from the sky overhead, the picture exposed for it (a red
+    sun with no blue to it had turned the coast's laterite blood red and its grass black), and little colour is seen in
+    what is nearly dark.
+  - Colours are less heavy than they were (the saturation of the picture 0.95, from 1.1), and dry earth, turf and leaves
+    give back a third of the sky's sheen a smooth sheet as rough would: with all of it red earth was washed wine red and
+    the far trees came out silvery.
+- **Buildings that have stood through some monsoons** (render/Weathering.js): their walls were flat single colours. One
+  shader now draws what each is made of: blotched plaster and old repairs, laterite blocks full of holes in their mortar,
+  brick, corrugated sheet rusting from its laps, boards, bark, clay tiles in courses with moss between them; the rain's
+  dark runs down the walls, and the ground's own earth splashed up their foot. All of them share one compiled shader and
+  no pictures are loaded for it. The windows of the houses, the station and the tea factory are set in white frames with
+  bars and a sill, their shutters slatted, and the workshop has a pair of blue sheet doors where it had a black hole.
+- **Truer ground:** the coast's and Kerala's laterite is the rust orange it is, not maroon (public/assets/ground: the
+  scan's gain), paler where it has dried to dust and darker where it holds the damp; meadows go to straw in patches; and
+  grass thins out into earth in tufts and bare spots a hand or two across, not at a line. Trees past the shadow maps'
+  reach throw their shade too: the ground there is darkened by the crowns standing toward the sun (render/Terrain.js
+  uShade).
 - **Far trees:** on High every tree within 160 m is its full model (85 m before; 60 m on Medium, 38 on Low), and
   beyond that a picture of its model on a card, taken when the game starts. The pictures carry the shade the model has
   where it stands: its inner crown and low branches, and its trunk under the crown in the crown's shadow (without it
@@ -1337,8 +1364,10 @@ Everything that makes off-roading off-roading is simulated, not faked:
   again). And the mask that keeps the truck sharp in the motion blur is drawn with the scene's lights on its layer:
   with none, three.js drew the next frame's shadows with shaders made for a scene of no lights, a second set of them
   compiled the first time the truck moved. A light bar fitted or taken off and shadows switched on or off still
-  change every shader: those are handed to the card together. In the same test a change of level now compiles none
-  as a frame waits, nor do the headlamps, the other views, the rain or the night. (A shader's shadow sampler with no
+  change every shader: those are compiled the same way, in the background a part of the scene at a time, the scene
+  keeping the lamps and the shadows it had until they are ready (`Game.fitBarLight`, `Renderer.switchShadows`: 62
+  shaders each, the page held for 58 ms at most as a bar goes on and 82 as the shadows go off). In the same test a
+  change of level now compiles none as a frame waits, nor do the headlamps, the other views, the rain or the night. (A shader's shadow sampler with no
   map to read fails the draw without an error in the page, the land gone from the picture and the truck driving on
   over it: the installed game's test now reads WebGL's error flag after its drive.)
 - **Menus that open without a freeze**: a script plays the open world through what a player does once it is in (fast
@@ -1360,9 +1389,18 @@ Everything that makes off-roading off-roading is simulated, not faked:
   - **The first tyre marks on soft ground: 0.85 s, now none.** The tracks are drawn into a picture of their own
     (`src/render/TrackMap.js`), and its shader was compiled at the first print. It is compiled, and drawn once with
     a strip of no size, on the loading screen.
-  - A truck's model is built a little quicker (each load on or off, each part fitted): a part without an index had
-    one counted into a list and converted, its share of the time.
-  Fast travel holds the page no longer than 50 ms, the rest of the list under a fifth of a second.
+  - **The dealer, the first opening: 0.2 s:** its 3D view too is made on the loading screen now, with your truck in it
+    (`Showroom.prewarm`).
+  - **A truck's model** (each load on or off, each part fitted, each change of truck) is built in a fraction of the time:
+    the Defender again in 7 to 12 ms where it took 48 to 52 (its scripts, on the build machine). A model body's shapes
+    were copied for every truck built, and joined again into the one shape that casts its shadow; now they are shared by
+    all the trucks of the kind, on the graphics card once, a panel copied only when it is dented (`applyDents`;
+    `test/dents.test.mjs`), and the shadow's shape is joined once for each kind. (And a part without an index had one
+    counted into a list and converted.)
+  Fast travel holds the page no longer than 50 ms, the map's opening 32, a load on or off 50 to 60, the rest of the
+  list under a fifth of a second, but for a truck driven for the first time, its model just read (0.16 to 0.27 s), and
+  the garage opened with another truck than it was made for in a browser that can't compile shaders in the background
+  (no KHR_parallel_shader_compile, the software renderer's case: it waits for them, 2.5 s).
 - **The lobby's truck no longer turns on behind the game** (`src/ui/TruckView.js`): the lobby's turning truck waits
   for its model to come down before it is drawn. Pressed Drive before it was in, the lobby let the view go, then the
   model came and the view made itself again (a WebGL context of its own) and turned on, hidden, drawn every frame
@@ -1967,7 +2005,7 @@ src/render/               Renderer, Sky, Terrain (LOD patches), WorldView (the o
                           far land), Vegetation, Tea (the estates' rows of bushes), Rocks,
                           Water (and the coast's sea), RoadMarkings and RoadWear (the coast's lane lines; the wear,
                           cracks and mud on its tarmac), Landmarks and
-                          KeralaBuildings, TruckModel (chassis, axles, wheels, parts), Person and Hands (the driver,
+                          KeralaBuildings, Weathering (the buildings' surfaces), TruckModel (chassis, axles, wheels, parts), Person and Hands (the driver,
                           his hands on the wheel; DriverAssets loads him, Driver draws one while he loads), TruckAssets
                           (each truck's real model) and TruckBodies (built-in bodies that stand in while a model loads),
                           Effects (particles, winch line), TrackMap (the tyres' tracks in the ground),

@@ -1,5 +1,9 @@
 // Post-processing (graphics 'high' and 'medium'): the scene is drawn into a high-dynamic-range target (multisampled,
 // for smooth edges) with its depth, then
+//   ambient occlusion: how much of the open sky each point sees, from the shapes round it in the depth: under a truck and
+//     where its tyres meet the ground, in the wheel arches, under eaves and at the foot of walls, down in the grass and
+//     among the leaves it is darker, as the sky's light doesn't get in. (Without it a truck stood on the ground like a
+//     picture stuck on it.) At half the size, smoothed, and laid on by depth so no edge shows a halo
 //   motion blur: at speed, what the camera rushes past streaks along its path on the screen, the nearer the longer
 //     (the verge and the road's edge at the bottom and sides, hardly the hills), and the whole picture smears as the
 //     camera swings round; the player's own truck, which moves with the camera, stays sharp (and so does the cab
@@ -8,8 +12,10 @@
 //     streak as the rest of the world does
 //   bloom: the brightest light (the sun, its glints on paint, chrome and water, lamps at night) glows into what is
 //     around it
-//   grade: a filmic tone curve (ACES), a little more contrast and colour, cool shadows and warm highlights, a soft
-//     vignette, and a trace of noise so the sky's gradients don't band
+//   exposure: as an eye or a camera does, a little wider in a dark wood and narrower on open sand, over a second or so,
+//     metered mostly on the land, not the sky
+//   grade: a filmic tone curve (ACES), a little more contrast, a trace cooler in the shadows and warmer in the
+//     highlights, a soft vignette, and a trace of noise so the sky's gradients don't band
 import * as THREE from 'three';
 import { compilePart } from './Warm.js';
 
@@ -133,8 +139,96 @@ void main() {
   gl_FragColor = vec4(s / 16.0 * uWeight, 1.0);
 }`;
 
+// ambient occlusion: points round each pixel on a spiral, up to AO_R metres off it in the world; those that stand above
+// its surface shut out some of its sky, the nearer to straight up the more. Out: the light left (r) and the distance (g)
+const AO_R = 1.8;
+const AO = /* glsl */`
+uniform sampler2D tDepth;
+uniform float uLogFar;
+uniform vec2 uInvP;        // half the view's width and height at a distance of 1 m
+uniform vec2 uTexel;       // the depth's own
+varying vec2 vUv;
+${IGN}
+// (always at the middle of one of the depth's own pixels: this pass's pixels, twice as wide, have their middles on the
+// line between two, where which of them is read turns on the last bit of a float, and flat ground came out in bands)
+vec3 at(vec2 uv) {
+  uv = (floor(uv / uTexel) + 0.5) * uTexel;
+  float z = exp2(texture2D(tDepth, uv).r * uLogFar) - 1.0;
+  return vec3((uv * 2.0 - 1.0) * uInvP * z, -z);
+}
+void main() {
+  vec2 c = (floor(gl_FragCoord.xy) * 2.0 + 0.5) * uTexel;
+  vec3 p = at(c);
+  float z = -p.z, near = 1.0 - smoothstep(70.0, 150.0, z);
+  if (near <= 0.0) { gl_FragColor = vec4(1.0, z, 0.0, 1.0); return; }
+  // the surface's facing, from the depth beside it: each way the nearer of the two sides, so an edge doesn't bend it
+  vec3 r = at(c + vec2(uTexel.x, 0.0)) - p, l = p - at(c - vec2(uTexel.x, 0.0));
+  vec3 u = at(c + vec2(0.0, uTexel.y)) - p, d = p - at(c - vec2(0.0, uTexel.y));
+  vec3 n = normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(u.z) < abs(d.z) ? u : d));
+  float R = ${AO_R.toFixed(2)}, reach = min(R / (z * uInvP.y * 2.0), 0.16);        // (of the screen's height)
+  float a0 = ign(gl_FragCoord.xy) * 6.2832, sum = 0.0, aspect = uInvP.y / uInvP.x, bias = 0.015 + 0.0016 * z;
+  for (int i = 0; i < AO_SAMPLES; i++) {
+    float t = (float(i) + 0.5) / float(AO_SAMPLES), a = a0 + float(i) * 2.3999632;
+    vec2 q = c + vec2(cos(a) * aspect, sin(a)) * reach * t * sqrt(t);
+    vec3 v = at(q) - p;
+    float vv = dot(v, v), f = max(1.0 - vv / (R * R), 0.0);
+    sum += f * f * clamp((dot(v, n) - bias) / sqrt(vv + 1e-4), 0.0, 1.0);
+  }
+  // something thin (a blade of grass, a twig, a wire: what is a few centimetres to either side of it lies further off)
+  // is lit round its edges and through it, and its shader has its own shade: as a wall, with the ground before it
+  // shutting out half its sky, the grass on bare earth came out black
+  float w = clamp(0.05 / (2.0 * uInvP.x * z * uTexel.x), 2.0, 9.0) * uTexel.x;
+  float behind = min(-at(c - vec2(w, 0.0)).z, -at(c + vec2(w, 0.0)).z) - z;
+  float ao = max(1.0 - sum * 3.6 / float(AO_SAMPLES), 0.25);
+  ao = mix(ao, 1.0, 0.85 * smoothstep(0.02 + 0.002 * z, 0.1 + 0.006 * z, behind));
+  gl_FragColor = vec4(mix(1.0, ao, near), z, 0.0, 1.0);
+}`;
+const AO_BLUR = /* glsl */`
+uniform sampler2D tSrc;
+uniform vec2 uStep;
+varying vec2 vUv;
+void main() {
+  vec2 c = texture2D(tSrc, vUv).rg;
+  float s = c.r, w = 1.0;
+  for (int i = -3; i <= 3; i++) {
+    if (i == 0) continue;
+    vec2 q = texture2D(tSrc, vUv + uStep * float(i)).rg;
+    float k = exp(-0.12 * float(i * i)) * max(0.0, 1.0 - abs(q.g - c.g) / (0.05 + 0.03 * c.g));
+    s += q.r * k; w += k;
+  }
+  gl_FragColor = vec4(s / w, c.g, 0.0, 1.0);
+}`;
+
+// how bright the picture is: the mean of its log brightness, on a grid moved a little each frame, eased from the last
+const ADAPT = /* glsl */`
+uniform sampler2D tSrc;
+uniform sampler2D tPrev;
+uniform float uK;
+uniform vec2 uJit;
+void main() {
+  float s = 0.0, w = 0.0;
+  for (int j = 0; j < 9; j++) for (int i = 0; i < 14; i++) {
+    vec2 uv = (vec2(float(i), float(j)) + uJit) / vec2(14.0, 9.0);
+    float k = mix(1.0, 0.25, smoothstep(0.5, 0.85, uv.y));                  // (the sky, up there, counts the less)
+    s += k * log(clamp(dot(texture2D(tSrc, uv).rgb, vec3(0.2126, 0.7152, 0.0722)), 0.0005, 8.0)); w += k;
+  }
+  // (a pixel that is no number would stay in it for good, each frame's eased from the last)
+  float now = s / w, was = texture2D(tPrev, vec2(0.5)).r;
+  if (!(now > -20.0 && now < 20.0)) now = -2.2;
+  if (!(was > -20.0 && was < 20.0)) was = now;
+  gl_FragColor = vec4(mix(was, now, uK), 0.0, 0.0, 1.0);
+}`;
+
 const GRADE = /* glsl */`
 uniform sampler2D tColor;
+uniform sampler2D tAO;
+uniform sampler2D tDepth;
+uniform sampler2D tAdapt;
+uniform float uAO;
+uniform vec2 uAOTexel;
+uniform float uLogFar;
+uniform float uKey;        // the brightness (mean log) a picture is exposed for as it is
+uniform float uAdapt;      // how far the exposure follows a darker or brighter one (0: not at all)
 uniform sampler2D tBloom;
 uniform float uBloom;
 uniform float uExposure;
@@ -154,15 +248,35 @@ vec3 aces(vec3 c) {
   return clamp(OUT * rrtOdt(IN * (c / 0.6)), 0.0, 1.0);
 }
 vec3 srgb(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
+// the occlusion at this pixel: the four half-size ones round it, by how near and by how alike in distance
+float occlusion() {
+  float z = exp2(texture2D(tDepth, vUv).r * uLogFar) - 1.0;
+  vec2 g = vUv / uAOTexel - 0.5, b = floor(g), f = g - b;
+  float s = 0.0, w = 1e-4;
+  for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) {
+    vec2 o = vec2(float(i), float(j)), q = texture2D(tAO, (b + o + 0.5) * uAOTexel).rg;
+    vec2 k2 = mix(1.0 - f, f, o);
+    float k = (k2.x * k2.y + 0.02) / (0.02 + abs(q.g - z) / (0.1 + 0.02 * z));
+    s += q.r * k; w += k;
+  }
+  return s / w;
+}
 void main() {
-  vec3 c = texture2D(tColor, vUv).rgb + texture2D(tBloom, vUv).rgb * uBloom;
-  c = max(c * uExposure, 0.0);
+  vec3 c = texture2D(tColor, vUv).rgb;
+  float gain = uExposure * clamp(exp((uKey - texture2D(tAdapt, vec2(0.5)).r) * uAdapt), 0.75, 1.6);
+  if (uAO > 0.0) {
+    // (it is the sky's light that is shut out: what the sun shines on, brighter, keeps half of what it would lose)
+    float bright = dot(c, vec3(0.2126, 0.7152, 0.0722)) * gain;
+    c *= mix(1.0, occlusion(), uAO * (1.0 - 0.5 * smoothstep(0.12, 0.7, bright)));
+  }
+  c += texture2D(tBloom, vUv).rgb * uBloom;
+  c = max(c * gain, 0.0);
   // contrast about mid grey (before the curve, so the highlights still roll off), the tints by brightness, colour
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
   c *= pow(max(l, 1e-5) / 0.18, uContrast - 1.0);
   l = dot(c, vec3(0.2126, 0.7152, 0.0722));
   c *= mix(uShadows, uHighs, smoothstep(0.03, 0.7, l));
-  c = max(mix(vec3(l), c, uSat), 0.0);
+  c = max(mix(vec3(l), c, uSat * mix(0.72, 1.0, smoothstep(0.0, 0.07, l))), 0.0);        // (little colour is seen in the dark)
   c = aces(c);
   vec2 q = vUv - 0.5;
   c *= 1.0 - uVignette * smoothstep(0.18, 0.75, dot(q, q) * 2.0);
@@ -170,6 +284,8 @@ void main() {
 }`;
 
 const LEVELS = 5;
+/** The colour in the picture (a map's air takes some of it: Renderer.setAir). */
+export const SATURATION = 0.95;
 const _v = new THREE.Vector3(), _t = new THREE.Vector3(), _d = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
 const _size = new THREE.Vector2(), _clear = new THREE.Color();
 const CORNERS = Array.from({ length: 8 }, () => new THREE.Vector3());
@@ -188,6 +304,11 @@ export class Post {
       minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     this.maskMat = new THREE.ShaderMaterial({ vertexShader: MASK_VERT, fragmentShader: MASK_FRAG, side: THREE.DoubleSide });
     this.mips = Array.from({ length: LEVELS }, rt);
+    // the occlusion, at half the size (and a second for its smoothing), and the exposure's one pixel (and last frame's)
+    const small = (format, w, h) => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, format, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+    this.aoRT = [small(THREE.RGFormat, 1, 1), small(THREE.RGFormat, 1, 1)];
+    this.adaptRT = [small(THREE.RedFormat, 1, 1), small(THREE.RedFormat, 1, 1)];
+    this.adaptOn = false;                    // (whether last frame's is one to ease from)
     const quad = (frag, uniforms, defines = {}, extra = {}) => {
       const m = new THREE.Mesh(TRI, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: frag, uniforms, defines, depthTest: false, depthWrite: false, ...extra }));
       m.frustumCulled = false;
@@ -201,10 +322,15 @@ export class Post {
     this.down = quad(DOWN, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uFirst: { value: 0 }, uKnee: { value: new THREE.Vector2(1.3, 0.6) } });
     this.up = quad(UP, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uWeight: { value: 0.6 } },
       {}, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation });
+    this.ao = quad(AO, { tDepth: { value: this.depth }, uLogFar: { value: 1 }, uInvP: { value: new THREE.Vector2() }, uTexel: { value: new THREE.Vector2() } }, { AO_SAMPLES: 14 });
+    this.aoBlur = quad(AO_BLUR, { tSrc: { value: null }, uStep: { value: new THREE.Vector2() } });
+    this.adapt = quad(ADAPT, { tSrc: { value: null }, tPrev: { value: null }, uK: { value: 1 }, uJit: { value: new THREE.Vector2(0.5, 0.5) } });
     this.grade = quad(GRADE, {
+      tAO: { value: this.aoRT[0].texture }, tDepth: { value: this.depth }, tAdapt: { value: null }, uAO: { value: 1 }, uAOTexel: { value: new THREE.Vector2(1, 1) },
+      uLogFar: { value: 1 }, uKey: { value: -2.2 }, uAdapt: { value: 0.45 },
       tColor: { value: null }, tBloom: { value: this.mips[0].texture }, uBloom: { value: 0.08 }, uExposure: { value: 1 },
-      uContrast: { value: 1.08 }, uSat: { value: 1.1 }, uShadows: { value: new THREE.Vector3(0.96, 0.99, 1.06) },
-      uHighs: { value: new THREE.Vector3(1.03, 1.0, 0.96) }, uVignette: { value: 0.32 }, uTime: { value: 0 },
+      uContrast: { value: 1.05 }, uSat: { value: SATURATION }, uShadows: { value: new THREE.Vector3(0.985, 0.995, 1.02) },
+      uHighs: { value: new THREE.Vector3(1.015, 1.0, 0.98) }, uVignette: { value: 0.26 }, uTime: { value: 0 },
     });
     this.size = new THREE.Vector2(1, 1);
     this.vel = new THREE.Vector3();
@@ -222,10 +348,12 @@ export class Post {
     this.setBlur(q);
   }
 
-  /** The blur's length (how many samples its shader takes: compiled in) for a graphics level. */
+  /** The blur's length and the occlusion's points (how many samples their shaders take: compiled in) for a graphics level. */
   setBlur(q) {
     const n = q === 'high' ? 12 : 8, m = this.blur.material;
     if (m.defines.SAMPLES !== n) { m.defines.SAMPLES = n; m.needsUpdate = true; }
+    const a = q === 'high' ? 14 : 8, o = this.ao.material;
+    if (o.defines.AO_SAMPLES !== a) { o.defines.AO_SAMPLES = a; o.needsUpdate = true; }
   }
 
   setSize(w, h) {
@@ -235,6 +363,7 @@ export class Post {
     this.sceneRT.setSize(w, h);
     this.blurRT.setSize(w, h);
     this.maskRT.setSize(w, h);
+    for (const t of this.aoRT) t.setSize(Math.max(1, w >> 1), Math.max(1, h >> 1));
     let mw = w, mh = h;
     for (const m of this.mips) { mw = Math.max(1, mw >> 1); mh = Math.max(1, mh >> 1); m.setSize(mw, mh); }
   }
@@ -254,6 +383,7 @@ export class Post {
       if (cut) this.vel.set(0, 0, 0);
       else this.vel.x += (dx / dt - this.vel.x) * k, this.vel.y += (dy / dt - this.vel.y) * k, this.vel.z += (dz / dt - this.vel.z) * k;
     }
+    this.wasCut = cut;
     (this.prevPos ||= new THREE.Vector3()).copy(p);
     // into the camera's frame, over the shutter
     _q.copy(camera.quaternion).invert();
@@ -307,6 +437,8 @@ export class Post {
     const shadowAuto = gl.shadowMap.autoUpdate, autoClear = gl.autoClear;
     gl.shadowMap.autoUpdate = false;
     gl.autoClear = false;
+    this.occlude(camera);
+    this.meter(dt);
     let src = this.sceneRT.texture;
     if (moving) {
       this.drawMask(scene, camera, subject);
@@ -331,12 +463,43 @@ export class Post {
     }
     const G = this.grade.material.uniforms;
     G.tColor.value = src;
+    G.uLogFar.value = u.uLogFar.value;
     G.uTime.value = (G.uTime.value + 0.618) % 1;
     gl.setRenderTarget(null);
     gl.render(this.grade, ORTHO);
     gl.shadowMap.autoUpdate = shadowAuto;
     gl.autoClear = autoClear;
     gl.info.autoReset = true;
+  }
+
+  /** The ambient occlusion of the picture just drawn, from its depth: worked out, then smoothed across and down. */
+  occlude(camera) {
+    const gl = this.gl, A = this.ao.material.uniforms, B = this.aoBlur.material.uniforms, P = camera.projectionMatrix.elements, [a, b] = this.aoRT;
+    A.uLogFar.value = Math.log2(camera.far + 1);
+    A.uInvP.value.set(1 / P[0], 1 / P[5]);
+    A.uTexel.value.set(1 / this.size.x, 1 / this.size.y);
+    gl.setRenderTarget(a);
+    gl.render(this.ao, ORTHO);
+    B.tSrc.value = a.texture; B.uStep.value.set(1 / a.width, 0);
+    gl.setRenderTarget(b);
+    gl.render(this.aoBlur, ORTHO);
+    B.tSrc.value = b.texture; B.uStep.value.set(0, 1 / a.height);
+    gl.setRenderTarget(a);
+    gl.render(this.aoBlur, ORTHO);
+    this.grade.material.uniforms.uAOTexel.value.set(1 / a.width, 1 / a.height);
+  }
+
+  /** How bright the picture is, eased over about a second (at once after a cut to another view or the first time). */
+  meter(dt) {
+    const gl = this.gl, M = this.adapt.material.uniforms, [now, last] = this.adaptRT;
+    M.tSrc.value = this.sceneRT.texture; M.tPrev.value = last.texture;
+    M.uK.value = this.adaptOn && !this.wasCut ? 1 - Math.exp(-Math.min(dt || 0, 0.1) * 1.4) : 1;
+    M.uJit.value.set((M.uJit.value.x + 0.618) % 1, (M.uJit.value.y + 0.755) % 1);
+    this.adaptOn = true;
+    gl.setRenderTarget(now);
+    gl.render(this.adapt, ORTHO);
+    this.grade.material.uniforms.tAdapt.value = now.texture;
+    this.adaptRT = [last, now];
   }
 
   /**
@@ -347,7 +510,7 @@ export class Post {
   warm(scene, camera, subject, q = this.quality) {
     const gl = this.gl, was = gl.getRenderTarget();
     this.setBlur(q);                                       // (the level's own blur: back to the one drawn, below)
-    for (const [mesh, rt] of [[this.blur, this.blurRT], [this.down, this.mips[0]], [this.up, this.mips[0]], [this.grade, null]]) {
+    for (const [mesh, rt] of [[this.blur, this.blurRT], [this.down, this.mips[0]], [this.up, this.mips[0]], [this.grade, null], [this.ao, this.aoRT[0]], [this.aoBlur, this.aoRT[0]], [this.adapt, this.adaptRT[0]]]) {
       gl.setRenderTarget(rt);
       gl.compile(mesh, ORTHO);
     }
@@ -402,10 +565,10 @@ export class Post {
   }
 
   dispose() {
-    for (const t of [this.sceneRT, this.blurRT, this.maskRT, ...this.mips]) t.dispose();
+    for (const t of [this.sceneRT, this.blurRT, this.maskRT, ...this.mips, ...this.aoRT, ...this.adaptRT]) t.dispose();
     this.maskMat.dispose();
     this.depth.dispose();
-    for (const q of [this.blur, this.down, this.up, this.grade]) q.material.dispose();
+    for (const q of [this.blur, this.down, this.up, this.grade, this.ao, this.aoBlur, this.adapt]) q.material.dispose();
   }
 }
 

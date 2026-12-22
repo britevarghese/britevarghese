@@ -37,7 +37,12 @@
     0.05,
     0.02813
    ],
-   "source": "polyhaven:red_laterite_soil_stones"
+   "source": "polyhaven:red_laterite_soil_stones",
+   "gain": [
+    1.75,
+    1.75,
+    1.35
+   ]
   },
   {
    "name": "gravel",

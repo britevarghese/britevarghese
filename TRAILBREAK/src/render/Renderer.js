@@ -1,8 +1,8 @@
 // WebGL renderer, scene, camera, sun and sky light, fog and shadows that follow the player; on 'high' and 'medium'
 // graphics the frame goes through post-processing (render/Post.js: motion blur, bloom, a filmic grade).
 import * as THREE from 'three';
-import { Sky } from './Sky.js';
-import { Post } from './Post.js';
+import { Sky, LIGHT_DIR } from './Sky.js';
+import { Post, SATURATION } from './Post.js';
 import { Probe } from './Probe.js';
 import { drawnWith } from '../game/Quality.js';
 import { compilePart } from './Warm.js';
@@ -105,6 +105,9 @@ function watchContext(canvas) {
   canvas.addEventListener('webglcontextrestored', () => { if (!document.getElementById('gl-reset')?.textContent.startsWith('The graphics card keeps')) reload(); });
 }
 
+/** How much wider the picture is exposed by day than at night. */
+const EXPOSURE = 1.6;
+
 export class Renderer {
   constructor(container) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', logarithmicDepthBuffer: true });
@@ -187,7 +190,7 @@ export class Renderer {
     this.fog.density = a.fog * 0.45;
     if (Math.abs(this.sky.uniforms.uCover.value - a.cover) > 0.015) { this.sky.uniforms.uCover.value = a.cover; this.sky.envDirty = true; }
     this.applyAir();
-    if (this.post) this.post.grade.material.uniforms.uSat.value = 1.1 * a.sat;
+    if (this.post) this.post.grade.material.uniforms.uSat.value = SATURATION * a.sat;
   }
 
   /** The air's share of the light, over what the time of day gives (setTime keeps it as the base). */
@@ -217,8 +220,17 @@ export class Renderer {
     this.hemi.groundColor.copy(s.hemiGround);
     // the sky's environment map gives most of the sky light; the hemisphere light keeps the shadows from going black
     this.hemi.intensity = s.hemiI * (this.envOn ? 0.45 : 1);
-    this.fog.color.copy(s.fog);
-    this.renderer.setClearColor(s.fog);
+    // by day the picture is exposed for the land in the sun, which is far brighter than the sky behind it: a white wall
+    // some three times the haze at the horizon. (It was half as bright again at most, the sky too bright for it, and in
+    // broad daylight the ground, the woods and the hills were murky under a bright sky.) From sunset on it goes over to
+    // the night's, which is as it was
+    const day = Math.min(1, Math.max(0, (s.el + 8) / 16)), skyGain = 1 / (1 + (EXPOSURE - 1) * day);
+    this.exposure = 1 / skyGain;
+    this.renderer.toneMappingExposure = this.exposure;                 // ('low': no post-processing)
+    if (this.post) { const g = this.post.grade.material.uniforms; g.uExposure.value = this.exposure; g.uAdapt.value = 0.45 * Math.max(day, 0.3); }        // (and at night a little, as eyes grow used to the dark)
+    this.sky.uniforms.uGain.value = skyGain;
+    this.fog.color.copy(s.fog).multiplyScalar(this.sky.uniforms.uGain.value);
+    this.renderer.setClearColor(this.fog.color);
     this.night = s.el < 2;
     this.dark = Math.min(1, Math.max(0, (3 - s.el) / 6));      // (0 by day, 1 when the sun is 3 degrees down)
     this.lightBase = { sun: this.sun.intensity, hemi: this.hemi.intensity, fog: this.fog.color.clone() };
@@ -269,23 +281,30 @@ export class Renderer {
    *
    * tick: for the whole scene while the game is playing, a pause between its parts (their shaders' text is put
    * together here, a millisecond or so each).
+   *
+   * as: for a scene about to change its lights or its shadows (each of which makes every lit material's shader another
+   * one): puts the scene as it will be and gives back what puts it back as it is. Called about each part's compiling,
+   * so the frames drawn between are drawn as before, with the shaders they have.
    */
-  async warm(obj = this.scene, q = this.warming || this.quality, tick = null) {
+  async warm(obj = this.scene, q = this.warming || this.quality, tick = null, as = null) {
     const gl = this.renderer, before = new Set(gl.info.programs);
     const { post } = drawnWith(q, { post: !!this.post });
     const parts = tick && obj === this.scene ? [...obj.children] : [obj];
     for (const part of parts) {
       if (part !== obj && part.parent !== obj) continue;              // (gone while this waited its turn)
-      const target = gl.getRenderTarget();
+      const target = gl.getRenderTarget(), undo = as?.();
       try {
         gl.setRenderTarget(post ? this.post.sceneRT : null);
         compilePart(gl, part, this.camera, this.scene);          // (its lights counted once: render/Warm.js)
       } catch (e) { console.warn('shaders', e); }
       gl.setRenderTarget(target);
+      undo?.();
       if (tick) await tick();
     }
     if (post && obj === this.scene) {
+      const undo = as?.();
       try { this.post.warm(this.scene, this.camera, this.subject?.root, q); } catch (e) { console.warn('shaders', e); }
+      undo?.();
     }
     const fresh = gl.info.programs.filter((p) => !before.has(p));
     // (ready: the card says so without being waited on; a browser that can't ask says yes at once, and waits at the
@@ -302,10 +321,31 @@ export class Renderer {
   }
 
   setShadows(on) {
+    this.shadowsWanted = on;
+    if (this.renderer.shadowMap.enabled === on && this.sun.castShadow === on) return;
+    this.castShadows(on);
+    this.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
+  }
+
+  castShadows(on) {
     this.renderer.shadowMap.enabled = on;
     this.sun.castShadow = on;
     this.sunNear.castShadow = on && CASCADES;
-    this.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
+  }
+
+  /**
+   * The shadows switched on or off while the game plays: every lit material's shader is another one with them and
+   * without, so the new ones are compiled first, a part of the scene at a time (tick: warm), the picture as it was
+   * meanwhile. Resolves true once switched; false if they were switched back before that.
+   */
+  async switchShadows(on, tick) {
+    this.shadowsWanted = on;
+    const was = this.renderer.shadowMap.enabled;
+    if (was === on) return true;
+    await this.warm(this.scene, undefined, tick, () => { this.castShadows(on); return () => this.castShadows(was); });
+    if (this.shadowsWanted !== on) return false;
+    this.setShadows(on);
+    return true;
   }
 
   resize() {
@@ -318,6 +358,7 @@ export class Renderer {
   /** Keep the sun's shadow box centred on what we look at (snapped to texels so shadows don't shimmer). */
   updateSun(focus) {
     const d = this.moon ? this._moonDir || (this._moonDir = { x: -0.45, y: 0.75, z: 0.5 }) : this.sky.sunDir;
+    LIGHT_DIR.value.set(d.x, d.y, d.z);
     const texel = 140 / this.sun.shadow.mapSize.x;
     const fx = Math.round(focus.x / texel) * texel, fy = Math.round(focus.y / texel) * texel, fz = Math.round(focus.z / texel) * texel;
     this.sun.target.position.set(fx, fy, fz);

@@ -353,6 +353,7 @@ async function start() {
   setLoad(0.96, 'Warming up the shaders');
   await renderer.warm().catch((e) => console.warn('shaders', e));
   game.prewarmGarage();                              // (the garage's own view, while a wait costs nothing: ui/Garage.js)
+  await game.prewarmDealer();                        // (and the dealer's)
   game.frame(0.016);
   tea?.prime(renderer.camera);
   terrain.budget = 6;
@@ -450,8 +451,7 @@ function wireMenus(game, net) {
   game.onWeather = (w) => { $('opt-weather').value = w; };
   $('opt-weather').onchange = () => { s.weather = $('opt-weather').value; game.setWeather(s.weather); save(); };
   $('opt-shadows').checked = s.shadows;
-  // (with or without shadows, every lit material's shader is another one: handed to the graphics card together)
-  $('opt-shadows').onchange = () => { s.shadows = $('opt-shadows').checked; game.applySettings(); game.renderer.warm().catch(() => {}); save(); };
+  $('opt-shadows').onchange = () => { s.shadows = $('opt-shadows').checked; game.applySettings(); save(); };
   $('opt-sound').checked = s.sound;
   $('opt-sound').onchange = () => { s.sound = $('opt-sound').checked; game.audio.setEnabled(s.sound); save(); };
   $('opt-quality').value = s.quality || 'high';

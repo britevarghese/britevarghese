@@ -9,6 +9,11 @@
 // every material picks up, and what the paint, glass and water reflect.
 import * as THREE from 'three';
 
+/** How bright the dome is drawn against the light it gives (Renderer.setTime): what mirrors the sky, water, by the same. */
+export const SKY_GAIN = { value: 1 };
+/** The way to the sun, or to the moon after dusk, for the shaders of the land (Renderer.updateSun). */
+export const LIGHT_DIR = { value: new THREE.Vector3(0, 1, 0) };
+
 const vert = /* glsl */`
 varying vec3 vDir;
 void main() {
@@ -32,6 +37,7 @@ uniform vec3 uCloudLit;
 uniform vec3 uCloudShade;
 uniform float uStars;
 uniform float uLandOn;
+uniform float uGain;       // the dome's own brightness against the light it gives (Renderer.setTime)
 uniform vec3 uLand;
 varying vec3 vDir;
 
@@ -81,7 +87,7 @@ void main() {
     vec3 lc = mix(uLand, uHorizon * 0.7, smoothstep(0.0, ridge, h) * 0.25);
     col = mix(col, lc, land);
   }
-  gl_FragColor = vec4(col, 1.0);
+  gl_FragColor = vec4(col * uGain, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -92,7 +98,9 @@ const C = (hex) => new THREE.Color(hex);
 // key frames by sun elevation (deg): sky zenith, horizon, sun colour, sun intensity, hemisphere sky / ground, clouds
 const KEYS = [
   { el: -8, zenith: C(0x0d1626), horizon: C(0x2a2f3c), sun: C(0xff6a3a), sunI: 0.0, hemiSky: C(0x4f5f86), hemiGround: C(0x23251f), hemiI: 0.62, cloudLit: C(0x3a4256), cloudShade: C(0x1c2130) },
-  { el: 2, zenith: C(0x35507e), horizon: C(0xe4936a), sun: C(0xff7b3d), sunI: 1.1, hemiSky: C(0x8f8fa6), hemiGround: C(0x3a3027), hemiI: 0.5, cloudLit: C(0xffb07a), cloudShade: C(0x6a5a6e) },
+  // (a low sun is orange, not red, and what it doesn't reach is lit by a sky still blue overhead: with a red sun and
+  // no blue the coast's laterite went blood red in the evening, and the grass black)
+  { el: 2, zenith: C(0x3f5f94), horizon: C(0xe6a582), sun: C(0xffab70), sunI: 1.4, hemiSky: C(0x97a6cc), hemiGround: C(0x3d3831), hemiI: 0.75, cloudLit: C(0xf4b996), cloudShade: C(0x6d6880) },
   { el: 12, zenith: C(0x4a74b4), horizon: C(0xf0c38f), sun: C(0xffc58a), sunI: 2.4, hemiSky: C(0xb7c4d9), hemiGround: C(0x4a4232), hemiI: 0.7, cloudLit: C(0xfff0dc), cloudShade: C(0x8b8f9f) },
   { el: 30, zenith: C(0x3f78c4), horizon: C(0xc9daea), sun: C(0xfff0d6), sunI: 3.0, hemiSky: C(0xc5d6ee), hemiGround: C(0x52503a), hemiI: 0.8, cloudLit: C(0xffffff), cloudShade: C(0x9aa3b2) },
   { el: 70, zenith: C(0x3672c4), horizon: C(0xbfd5ec), sun: C(0xffffff), sunI: 3.2, hemiSky: C(0xcfe0f5), hemiGround: C(0x585640), hemiI: 0.85, cloudLit: C(0xffffff), cloudShade: C(0xa2abba) },
@@ -138,7 +146,7 @@ export class Sky {
       uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunColor: { value: new THREE.Color() }, uSunSize: { value: 900 },
       uDisc: { value: 1 }, uNoise: { value: noiseTexture() }, uTime: { value: 0 }, uCover: { value: 0.47 },
       uCloudLit: { value: new THREE.Color() }, uCloudShade: { value: new THREE.Color() }, uStars: { value: 0 },
-      uLandOn: { value: 0 }, uLand: { value: new THREE.Color() },
+      uGain: SKY_GAIN, uLandOn: { value: 0 }, uLand: { value: new THREE.Color() },
     };
     const mat = new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: frag, uniforms: this.uniforms, side: THREE.BackSide, depthWrite: false, depthTest: false });
     this.mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), mat);
@@ -202,8 +210,9 @@ export class Sky {
       this.cubeCam = new THREE.CubeCamera(0.1, 1000, this.cubeRT);
       this.pmrem = new THREE.PMREMGenerator(gl);
     }
-    const u = this.uniforms, ground = u.uGround.value.clone();
+    const u = this.uniforms, ground = u.uGround.value.clone(), gain = u.uGain.value;
     u.uDisc.value = 0;
+    u.uGain.value = 1;
     u.uLandOn.value = 1;
     // the far hills: dark forest green seen through the haze, lit like the rest of the land
     u.uLand.value.setRGB(0.035, 0.048, 0.03).multiplyScalar(Math.max(0.05, this.state.sunI / 3)).lerp(this.state.fog, 0.12);
@@ -213,6 +222,7 @@ export class Sky {
     this.cubeCam.update(gl, this.envScene);
     gl.toneMapping = tone;
     u.uDisc.value = 1;
+    u.uGain.value = gain;
     u.uLandOn.value = 0;
     u.uGround.value.copy(ground);
     this.envRT?.dispose();
