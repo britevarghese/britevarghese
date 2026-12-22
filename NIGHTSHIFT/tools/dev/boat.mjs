@@ -66,12 +66,12 @@ const res = await p.evaluate(async ([at, run, sea]) => {
     G.hud.message = m0;
   }
   // head for the bank we left from and go ashore
-  for (let i = 0; i < 30 * 40 && !G.boatRide._shore(); i++) {
+  for (let i = 0; i < 30 * 40 && !(Math.abs(B.v) < 1.2 && G.boatRide._shore()); i++) {
     const want = Math.atan2(bank.x - B.x, bank.z - B.z); let d = want - B.yaw; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
     step(1, { throttle: Math.abs(d) < 0.6 ? 0.6 : 0.25, steer: clampS(-d * 2) }); if (!W.inWater(B.x, B.z)) dry++; maxV = Math.max(maxV, Math.abs(B.v));
   }
   function clampS(v) { return Math.max(-1, Math.min(1, v)); }
-  drive(60, { brake: 1 }, 'at the bank');
+  drive(10, {}, 'at the bank');   // (let run out: on the brake it backed off again, out of reach of the shore)
   R.shore = !!G.boatRide._shore();
   G.rm.render = window._r; for (let i = 0; i < 3; i++) G._update(1 / 30);
   return { ...R, log, dry, maxV: +maxV.toFixed(1), dist: Math.round(dist) };

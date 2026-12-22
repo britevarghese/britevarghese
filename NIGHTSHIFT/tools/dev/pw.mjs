@@ -10,7 +10,17 @@ if (!found) throw new Error('playwright-core not found: run `npm install` in NIG
 export const PW = await import(found);
 // webgpu: with a software WebGPU adapter too (SwiftShader's Vulkan), for the game's WebGPU renderer (settings:
 // graphics.backend 'webgpu'). Slow, but it runs the real WebGPU path.
+// (an option the tool that's running doesn't know: stop, don't run without it. shot.mjs once took --backend webgpu, drew
+// everything on WebGL and said nothing. Known: written in the tool's own source, as --name or args.name)
+function knownOptions() {
+  const file = process.argv[1] || ''; if (!/[\\/]tools[\\/]dev[\\/]/.test(file)) return;
+  const src = fs.readFileSync(file, 'utf8');
+  const bad = process.argv.slice(2).filter((a) => /^--[a-z]/i.test(a)).map((a) => a.slice(2).split('=')[0]).filter((n) => !new RegExp(`(--|args\\.|args\\[['"])${n}(?![\\w-])`).test(src));
+  if (bad.length) { console.error(`${file.split(/[\\/]/).pop()}: no such option: ${bad.map((n) => '--' + n).join(', ')}`); process.exit(2); }
+}
+
 export function launch({ webgpu = false } = {}) {
+  knownOptions();
   return PW.chromium.launch({
     executablePath: fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined,
     args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required',

@@ -36,12 +36,12 @@ if (args.tiles) {
       const it = W._buildSteps(t); for (let c = 0; ; c++) { t._ys = performance.now(); if (it.next().done) break; if (c % 60 === 0) await new Promise((q) => setTimeout(q, 0)); }
       const tmp = {}, flags = []; let km = 0, n6 = 0, n12 = 0, n20 = 0, hit = 0; const hits = [], q = [];
       const flat = (x, z, y) => W.groundHeight(x, z, y) - (t._bg ? t.bumpAt(x, z) : 0);
-      const scan = (path, what, deck) => {
+      const scan = (path, what, deck, from) => {   // (from: the height to start at - a turn's, its lane's end)
         const ys = [], at = [];
         for (let s = 0; s <= path.length; s += 0.5) {
           path.sample(s, tmp); const e = -tmp.x - t.E0, n = tmp.z - t.N0;
           if (e < 1 || n < 1 || e > 1999 || n > 1999) { ys.push(NaN); at.push([tmp.x, tmp.z]); continue; }
-          const yp = ys.length ? ys[ys.length - 1] : NaN, y0 = yp === yp ? yp + 0.15 : deck ? 1e4 : flat(tmp.x, tmp.z, -1e4) + 0.15, y = flat(tmp.x, tmp.z, y0);
+          const yp = ys.length ? ys[ys.length - 1] : NaN, y0 = path.kind !== 'connector' && !deck ? -1e4 : yp === yp ? yp + 0.02 : from ?? 1e4, y = flat(tmp.x, tmp.z, y0);
           ys.push(y); at.push([tmp.x, tmp.z]);
           // something solid standing on the lane's line (0.8 m either side of it), at a car's height
           if (path.kind !== 'connector' && hits.length < 6 && (!hits.length || path !== q.last || s > q.s + 15)) for (const c of W.collision.query(tmp.x - 1, tmp.z - 1, tmp.x + 1, tmp.z + 1, q)) {
@@ -55,10 +55,11 @@ if (args.tiles) {
         km += path.length / 1000; let worst = 0, wi = -1;
         for (let i = 1; i < ys.length - 1; i++) { const d2 = ys[i + 1] - 2 * ys[i] + ys[i - 1]; if (Math.abs(d2) > Math.abs(worst)) { worst = d2; wi = i; } }
         const w = Math.abs(worst); if (w > 0.06) n6++; if (w > 0.12) n12++; if (w > 0.2) { n20++; flags.push({ w: +worst.toFixed(2), at: `${at[wi][0].toFixed(1)},${at[wi][1].toFixed(1)}`, what }); }
+        const ye = ys[ys.length - 1]; return ye === ye ? ye + 0.02 : undefined;
       };
       const L = W.lanes.lanesNear(-(t.E0 + 1000), t.N0 + 1000, 0, 1500).filter((l) => l.edge?.cls <= 8);
-      for (const l of L) scan(l, `lane cls ${l.edge?.cls}`, l.deck);
-      for (const l of L) for (const c of l.next || []) if (c.kind === 'connector' && !c.dead && c.turn !== 'uturn') scan(c, `turn ${c.turn}`, l.deck);
+      const END = new Map(); for (const l of L) END.set(l, scan(l, `lane cls ${l.edge?.cls}`, l.deck));
+      for (const l of L) for (const c of l.next || []) if (c.kind === 'connector' && !c.dead && c.turn !== 'uturn') scan(c, `turn ${c.turn}`, l.deck, END.get(l));
       flags.sort((a, c) => Math.abs(c.w) - Math.abs(a.w));
       return { lanes: L.length, km, n6, n12, n20, worst: flags.slice(0, 4).map((f) => `${f.w}@${f.at} (${f.what})`), hits };
     }, [tx, tz]);
@@ -93,9 +94,10 @@ for (const [name, [x0, z0]] of list) {
     for (let i = 0, last = -1, same = 0; i < 200 && same < 4; i++) { for (let k = 0; k < 60; k++) step(); await sleep(2); const n = G.traffic.graph.lanes.filter(near).length; same = n === last ? same + 1 : 0; last = n; }
     const tmp = {}, flags = [];
     let n6 = 0, n12 = 0, n20 = 0, metres = 0;
-    const scan = (path, what, deck) => {
-      // (asked from just over the last height, as a wheel does: from high above, a lane under a bridge read the deck.
-      // A lane on a bridge or its ramp starts on its deck, any other on the ground)
+    const scan = (path, what, deck, from) => {   // (from: the height to start at - a turn's, its lane's end)
+      // (asked as traffic asks: a lane on the ground, the lowest surface there; one on a bridge or its ramp, and a turn,
+      // from the last height. From 0.15 m over it, a lane beside the foot of a ramp read the ramp; from high above, one
+      // under a bridge read the deck)
       const ys = [], at = [];
       // (not counting the speed breakers: 10 cm humps a metre wide, a bend of 20 cm sampled every half metre)
       const flat = (x, z, y) => { const t = W.tileAt(x, z); return W.groundHeight(x, z, y) - (t?._bg ? t.bumpAt(x, z) : 0); };
@@ -103,7 +105,7 @@ for (const [name, [x0, z0]] of list) {
       for (let s = 0; s <= path.length; s += 0.5) {
         path.sample(s, tmp);
         if (!W.tileAt(tmp.x, tmp.z)?.ready) { ys.push(NaN); at.push([tmp.x, tmp.z]); continue; }
-        const yp = ys.length ? ys[ys.length - 1] : NaN, y0 = yp === yp ? yp + 0.15 : deck ? 1e4 : flat(tmp.x, tmp.z, -1e4) + 0.15;
+        const yp = ys.length ? ys[ys.length - 1] : NaN, y0 = path.kind !== 'connector' && !deck ? -1e4 : yp === yp ? yp + 0.02 : from ?? 1e4;
         ys.push(flat(tmp.x, tmp.z, y0)); at.push([tmp.x, tmp.z]);
       }
       metres += path.length;
@@ -112,12 +114,13 @@ for (const [name, [x0, z0]] of list) {
       const w = Math.abs(worst);
       if (w > 0.06) n6++; if (w > 0.12) n12++; if (w > 0.2) n20++;
       if (w > 0.06) flags.push({ w: +worst.toFixed(2), at: `${at[wi][0].toFixed(1)},${at[wi][1].toFixed(1)}`, what });
+      const ye = ys[ys.length - 1]; return ye === ye ? ye + 0.02 : undefined;
     };
     const lanes = G.traffic.graph.lanes.filter(near);
-    for (const l of lanes) scan(l, `lane cls ${l.edge?.cls}`, l.deck);
+    const END = new Map(); for (const l of lanes) END.set(l, scan(l, `lane cls ${l.edge?.cls}`, l.deck));
     let nc = 0;
     // (not a dead end's turn round: it swings out over the verge as it must)
-    for (const l of lanes) for (const c of l.next || []) { if (c.kind === 'connector' && !c.dead && c.turn !== 'uturn') { scan(c, `turn ${c.turn}`, l.deck); nc++; } }
+    for (const l of lanes) for (const c of l.next || []) { if (c.kind === 'connector' && !c.dead && c.turn !== 'uturn') { scan(c, `turn ${c.turn}`, l.deck, END.get(l)); nc++; } }
     flags.sort((a, b) => Math.abs(b.w) - Math.abs(a.w));
     // the ground along every edge two built tiles share: each tile's own height at the line, every 2 m
     let seamM = 0, seamW = 0, seamAt = '';
