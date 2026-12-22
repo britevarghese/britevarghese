@@ -982,6 +982,12 @@ the game. Newly found problems go at the end of their section.
   and looks like a dipped beam, fanning out from the lamps, not a round spot 18 m ahead. The street lamps' pools were
   flat discs, cut off the same way on every hill: laid on the road, the verge and the kerbs now, and fading out as a
   lamp 7 m up does, not at a rim
+- [x] Night: the street lights near you pulsed, all night long, between half and full about once a second. The lamps by
+  the camera are gathered every 0.4 s, and each was a new entry each time: a real light didn't know its own lamp again,
+  went out, and came on over the same one. Entries are kept now (tools/dev/lamps.mjs: 122-212 -> a steady 240)
+- [x] Asphalt under a street lamp looked like sand: lit by the real light and by the layer of light laid on it. The layer is
+  turned down where a real light is on, and its strength elsewhere brought to what a real one gives: cracks, stains and
+  the kerb show under the lamps
 - [x] The picture tool drew on WebGL whatever --backend said, so two sets of "WebGPU" night pictures weren't: it does
   WebGPU for real now and says on each line which renderer drew it, and every tool in tools/dev stops at an option it
   doesn't know. The headlights on the ground, the grass under the lamps and heavy rain looked at again on WebGPU: right

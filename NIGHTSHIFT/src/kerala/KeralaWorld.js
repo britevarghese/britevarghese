@@ -140,7 +140,7 @@ export class KeralaWorld {
     M.klLamp = new THREE.MeshStandardMaterial({ name: 'klLamp', color: 0x9a9a90, emissive: 0xffd9a0, emissiveIntensity: 0, roughness: 0.4 });
     // festival bulbs on temples, churches and mosques: glowing points, faded in after dark (KeralaLights.update)
     M.klFestive = new THREE.PointsMaterial({ name: 'klFestive', size: 0.32, sizeAttenuation: true, vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-    M.klLampPool = new THREE.MeshBasicMaterial({ name: 'klLampPool', color: 0xffc070, map: TX.lampPool(), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+    M.klLampPool = new THREE.MeshBasicMaterial({ name: 'klLampPool', color: 0xffc070, map: TX.lampPool(), vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
     this.stopGeo = busStopGeometry();
     [this.teaGeo, this.teaSignGeo] = teaStallGeometry();
     M.klTeaSign = new THREE.MeshLambertMaterial({ name: 'klTeaSign', map: teaSignTexture() });
@@ -377,7 +377,7 @@ export class KeralaWorld {
     // vertices in the page's own memory are dropped (iOS closes a page that holds too much). Instanced meshes
     // (trees, props) keep theirs: they are rewritten as you move
     if (IS_MOBILE) g.traverse((o) => {
-      if (!o.isMesh || o.isInstancedMesh || !o.geometry) return;
+      if (!o.isMesh || o.isInstancedMesh || !o.geometry || o.name === 'lampPools') return;   // (the lamps' pools are turned down and up)
       const G = o.geometry; G.computeBoundingSphere(); G.computeBoundingBox();
       for (const a of [...Object.values(G.attributes), G.index]) if (a) a.onUpload(dropArray);
     });
@@ -899,7 +899,7 @@ export class KeralaWorld {
     const R = this.M?.klRoad, B = this.M?.road;
     if (R && B) { R.userData.u.uWet.value = this.wet || 0; R.roughness = B.roughness; R.color.copy(B.color); R.envMapIntensity = B.envMapIntensity; if (R.roughnessMap !== B.roughnessMap) { R.roughnessMap = B.roughnessMap; R.needsUpdate = true; } }
     // streetlights come on at dusk
-    if (this.M?.klLamp) { const nt = this.night || 0, on = Math.max(0, Math.min(1, (nt - 0.3) / 0.4)); this.M.klLamp.emissiveIntensity = on * 3.2; this.M.klLampPool.opacity = on * 0.85; this.M.klLampPool.visible = on > 0.01; }
+    if (this.M?.klLamp) { const nt = this.night || 0, on = Math.max(0, Math.min(1, (nt - 0.3) / 0.4)); this.M.klLamp.emissiveIntensity = on * 3.2; this.M.klLampPool.opacity = on * 0.5; this.M.klLampPool.visible = on > 0.01; }
     if (this.M?.klKerb) this.M.klKerb.roughness = 0.92 - 0.55 * (this.wet || 0);
     // road markings only on the tiles near the camera (sub-pixel further out)
     if (!this._mkT || (this._mkT += dt) > 0.5) {
@@ -1199,7 +1199,7 @@ class KeralaLights {
   addReflection() {}
   flushReflections() {}
   setDynamicCount(n) {
-    for (const d of this.dyn) { this.scene.remove(d.light, d.light.target); d.light.dispose(); }
+    for (const d of this.dyn) { if (d.lamp) this._poolTo(d.lamp, 1); this.scene.remove(d.light, d.light.target); d.light.dispose(); }
     this.dyn = [];
     for (let i = 0; i < n; i++) {
       // sodium-warm, a wide cone straight down: a pool on the road under each lamp, dark gaps between
@@ -1209,6 +1209,13 @@ class KeralaLights {
       this.dyn.push({ light, lamp: null, k: 0 });
     }
   }
+  // a lamp's pool of light turned down to k: where a real light does the lighting, the layer on top only paled the road
+  // under it, till asphalt looked like sand
+  _poolTo(h, k) {
+    if (!h.pool || Math.abs((h.k ?? 1) - k) < (k === 1 || k === 1 - POOL_LIT ? 1e-6 : 0.04)) return;
+    const [mesh, first, n] = h.pool, C = mesh.geometry.attributes.color; h.k = k;
+    C.array.fill(k, first * 3, (first + n) * 3); C.needsUpdate = true;
+  }
   update(camera, env, dt) {
     const night = env.night || 0, on = night > 0.32, p = camera.position;
     // lamp heads near the camera (gathered a few times a second)
@@ -1216,8 +1223,10 @@ class KeralaLights {
       this._t = 0.4; this.heads.length = 0;
       if (on) for (const t of this.world.tiles.values()) {
         if (!t.ready || !t.lampHeads) continue;
-        const L = t.lampHeads;
-        for (let i = 0; i < L.length; i += 3) { const dx = L[i] - p.x, dz = L[i + 2] - p.z; if (dx * dx + dz * dz < 300 * 300) this.heads.push([L[i], L[i + 1], L[i + 2]]); }
+        // (a lamp's entry is made once and kept: made anew at every gathering, the real lights below didn't know their
+        // own lamps again, and each went out and came back on, all night long)
+        if (!t.lampList) { const L = t.lampHeads; t.lampList = []; for (let i = 0; i < L.length; i += 3) { const h = [L[i], L[i + 1], L[i + 2]]; h.pool = t.lampPoolOf?.[i / 3]; t.lampList.push(h); } }
+        for (const h of t.lampList) { const dx = h[0] - p.x, dz = h[2] - p.z; if (dx * dx + dz * dz < 300 * 300) this.heads.push(h); }
       }
     }
     // halos, facing the camera
@@ -1238,11 +1247,13 @@ class KeralaLights {
     for (const d of this.dyn) {
       if (free.includes(d)) {
         d.k = Math.max(0, d.k - dt * 3);
-        if (d.k === 0) { d.lamp = rest.shift() || null; if (d.lamp) { d.light.position.set(d.lamp[0], d.lamp[1] - 0.15, d.lamp[2]); d.light.target.position.set(d.lamp[0], d.lamp[1] - 8, d.lamp[2]); } }
+        if (d.k === 0) { if (d.lamp) this._poolTo(d.lamp, 1); d.lamp = rest.shift() || null; if (d.lamp) { d.light.position.set(d.lamp[0], d.lamp[1] - 0.15, d.lamp[2]); d.light.target.position.set(d.lamp[0], d.lamp[1] - 8, d.lamp[2]); } }
       } else d.k = Math.min(1, d.k + dt * 2.5);
       // (always in the scene: changing the light count would recompile every shader)
       d.light.intensity = d.lamp && on ? d.k * 48 * Math.min(1, (night - 0.3) * 2) : 0;
+      if (d.lamp) this._poolTo(d.lamp, on ? 1 - d.k * POOL_LIT : 1);
     }
   }
 }
+const POOL_LIT = 0.7;   // how much of a lamp's pool goes where a real light is on it
 const _hm = new THREE.Matrix4(), _hp = new THREE.Vector3(), _hs = new THREE.Vector3();

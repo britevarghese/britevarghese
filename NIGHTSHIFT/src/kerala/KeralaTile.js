@@ -324,6 +324,7 @@ function _resample(H, N) {
   return F;
 }
 
+const LAMP_POOL_PTS = 1 + 4 * 12;   // (points of a street lamp's pool: the middle and four rings of twelve)
 export class KeralaTile {
   constructor(tx, tz, data) {
     this.tx = tx; this.tz = tz;
@@ -2568,6 +2569,8 @@ export class KeralaTile {
       const lit = lamps.filter((m) => m[1] === c);
       if (lit.length && M.klLampPool) {
         const im = new THREE.Mesh(yield* this._lampPools(lit), M.klLampPool);
+        // (whose pool is where in it: a lamp given a real light has its pool turned down - KeralaLights)
+        lamps.forEach((m, i) => { if (m[1] === c) (this.lampPoolOf ||= [])[i] = [im, lit.indexOf(m) * LAMP_POOL_PTS, LAMP_POOL_PTS]; });
         im.name = 'lampPools'; im.userData.cc = cc; im.renderOrder = 2; im.userData.night = true; out.push(im);
       }
       if (wire[c]) {
@@ -2582,7 +2585,7 @@ export class KeralaTile {
   // lamp over the road, laid on the road and the ground there. Flat discs were cut off in a hard line wherever the road
   // climbed past the lamp, and hung in the air where it fell
   *_lampPools(list) {
-    const RINGS = [2.5, 5, 8, 12], SEG = 12, nv = 1 + RINGS.length * SEG, P = new Float32Array(list.length * nv * 3), U = new Float32Array(list.length * nv * 2), ix = [];
+    const RINGS = [2.5, 5, 8, 12], SEG = 12, nv = LAMP_POOL_PTS, P = new Float32Array(list.length * nv * 3), U = new Float32Array(list.length * nv * 2), ix = [];
     const v = new THREE.Vector3(), Y = new Float64Array(nv);
     for (let l = 0; l < list.length; l++) {
       if ((l & 3) === 3 && this._due()) { yield 'tile:poles+'; this._ys = performance.now(); }
@@ -2614,6 +2617,7 @@ export class KeralaTile {
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); g.setIndex(ix);
+    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(P.length).fill(1), 3));
     g.computeBoundingSphere();
     return g;
   }
