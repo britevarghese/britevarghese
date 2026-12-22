@@ -1221,7 +1221,9 @@ if (gWet > 0.0) {
     const f = woods ? this.farCover(x, z, h, slope) : 0;
     const rock = Math.min(1, Math.max(0, (slope - 1.15) * 2.5));
     const snow = Math.min(1, Math.max(0, (h - this.snowLine - 30 - 40 * n) / 40));
-    for (let c = 0; c < 3; c++) out[c] = this.farGrass[c] + (this.farForest[c] - this.farGrass[c]) * f;
+    for (let c = 0; c < 3; c++) out[c] = this.farGrass[c];
+    w.farLand?.(x, z, out);
+    for (let c = 0; c < 3; c++) out[c] += (this.farForest[c] - out[c]) * f;
     for (let c = 0; c < 3; c++) out[c] += (this.farRock[c] - out[c]) * rock;
     for (let c = 0; c < 3; c++) out[c] += (this.farSnow[c] - out[c]) * snow;
     return out;

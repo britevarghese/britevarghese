@@ -1,8 +1,10 @@
-// Where each car starts in the open world (world/maps/world.js): a home suited to it, so cars of different kinds
-// start in different places. The off-road trucks start at the bases in the woods, the hills and the canyon, the
+// Where each car starts in a world (world/maps/world.js): a home suited to it, so cars of different kinds start in
+// different places. In the Wilds the trucks start at its four camps, most at Mudwater, and the sports cars out on the
+// one flat, hard piece of ground it has, the Pan. In the road world: The off-road trucks start at the bases in the woods, the hills and the canyon, the
 // sports cars on the North Coast Highway, and the U8 on the beach (it swims). Drivers who share a home park side by
 // side (core/Game.js spawnPoint). (Kept out of the world's build: world/WorldLoader.js rebuilds the maps when a
 // module the generator imports changes.)
+import { REDLEDGES } from './maps/redledges.js';
 import { regionById } from './maps/world.js';
 import { TRUCKS } from '../physics/trucks.js';
 
@@ -20,6 +22,12 @@ export const HOMES = {
   ghat: { region: 'ghat' },
   bhimashankar: { region: 'forest' },
   shivapur: { region: 'deccan' },
+  // (the Wilds')
+  mudwater: { region: 'mudwater' },
+  timberfall: { region: 'timberfall' },
+  highfell: { region: 'highfell' },
+  redledges: { region: 'redledges' },
+  pan: { region: 'redledges', spot: { ...REDLEDGES.modes.arena, yaw: Math.PI / 2 }, name: 'the Pan' },
 };
 
 // the trucks' homes (a sports car's is the highway; any other the Kashid station)
@@ -35,12 +43,16 @@ const BY_CAR = {
   hummerev: 'shivapur', cybertruck: 'shivapur',
 };
 
-/** The home of a car: its key in HOMES. */
-export const homeKey = (truckId) => BY_CAR[truckId] || (TRUCKS[truckId]?.road ? 'highway' : 'kashid');
+// in the Wilds: the timber trucks among the timber, the crawlers on the rock, the mountain trucks at the hut
+const IN_WILDS = { rhino: 'timberfall', hauler: 'timberfall', wrangler: 'redledges', bronco: 'redledges', trekker: 'redledges', gclass: 'highfell', gecko: 'highfell' };
+
+/** The home of a car in a world: its key in HOMES. */
+export const homeKey = (truckId, worldId = 'world') => (worldId === 'wilds'
+  ? IN_WILDS[truckId] || (TRUCKS[truckId]?.road ? 'pan' : 'mudwater') : BY_CAR[truckId] || (TRUCKS[truckId]?.road ? 'highway' : 'kashid'));
 
 /** Where a car starts, in the world's frame: { region (its map's id), x, z, yaw, name }. */
-export function homeOf(truckId) {
-  const H = HOMES[homeKey(truckId)], R = regionById(H.region), M = R.map;
+export function homeOf(truckId, worldId = 'world') {
+  const H = HOMES[homeKey(truckId, worldId)], R = regionById(H.region), M = R.map;
   const S = H.spot || M.spawn;
   return { region: H.region, x: S.x + R.at[0], z: S.z + R.at[1], yaw: S.yaw, name: H.name || M.station.name };
 }

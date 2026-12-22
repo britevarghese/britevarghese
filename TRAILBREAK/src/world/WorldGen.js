@@ -509,16 +509,26 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
     // (by at most 3 m either way: a climb steeper than that on average stays steep rather than becoming a cutting or
     // an embankment)
     // (a highway's cuttings and embankments go deeper: tr.cut metres)
-    const cut = limitGrade(hs, step, Math.min), fill = limitGrade(hs, step, Math.max), cm = tr.cut ?? 3;
+    // (a hill climb, tr.natural, isn't graded at all: it goes straight up the land as it is)
+    const cut = limitGrade(hs, step, Math.min), fill = limitGrade(hs, step, Math.max), cm = tr.natural ? 0 : tr.cut ?? 3;
     hs = hs.map((h, c) => clamp((cut[c] + fill[c]) / 2, h - cm, h + cm));
     // where it fords the river it dips to the bed, and the banks are cut down to it in ramps (a bridge doesn't)
+    const laid = G.track ? hs.slice() : null, wet = new Float32Array(laid ? hs.length : 0).fill(1e9);
     for (let p = 0; p < pts.length && !tr.bridge; p++) {
       const ci = Math.round((pts[p][0] - GRID_ORIGIN) / RES), ck = Math.round((pts[p][1] - GRID_ORIGIN) / RES);
       if (ci < 0 || ck < 0 || ci >= N || ck >= N) continue;
       const idx = ck * N + ci;
-      if (riverD(idx) < riverHalf(idx) + 3) hs[p] = Math.min(hs[p], riverLvl(idx) - (tr.ford ?? 0.38));
+      if (riverD(idx) < riverHalf(idx) + 3) { hs[p] = Math.min(hs[p], riverLvl(idx) - (tr.ford ?? 0.38)); if (laid) wet[p] = 0; }
     }
-    hs = limitGrade(hs, step, Math.min);
+    // (an unmade track's ramps gentler than its climbs: a truck comes out onto them with wet tyres and no run)
+    if (!tr.natural) hs = limitGrade(hs, laid ? step.map((v) => v * 0.6) : step, Math.min);
+    // (an unmade track, G.track, is ramped down so only to its fords: anywhere else a steep pitch stays one, however
+    // far it goes on, rather than being dug out until it isn't)
+    if (laid) {
+      for (let c = 1; c < hs.length; c++) wet[c] = Math.min(wet[c], wet[c - 1] + RES);
+      for (let c = hs.length - 2; c >= 0; c--) wet[c] = Math.min(wet[c], wet[c + 1] + RES);
+      hs = hs.map((h, c) => Math.max(h, laid[c] - Math.max(0, 60 - wet[c]) * gmax * 0.6));
+    }
     // its ends stay where they are: on the ground, or on the trail they join (eased in over a ramp)
     for (const e of [0, pts.length - 1]) {
       let target = hAt(pts[e][0], pts[e][1]), bd = 4;
@@ -534,13 +544,19 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
     // within the other's, and only then on its own way: laid at its own height from the start, the other's bed was cut
     // through half its width, a drop of a metre down its middle)
     for (const e of worn ? [0, pts.length - 1] : []) {
-      const dir = e ? -1 : 1;
+      const dir = e ? -1 : 1, own = G.track ? hs.slice() : null;
       let last = -1;
       for (let c = e, arc = 0; arc < 90 && c >= 0 && c < pts.length; c += dir, arc += RES) {
         let bd = Infinity, bq = -1;
         for (let q = 0; q < tpX.length; q++) { const d = hyp(tpX[q] - pts[c][0], tpZ[q] - pts[c][1]); if (d < bd) { bd = d; bq = q; } }
         if (bq < 0 || (bd > 9 && arc > 14)) break;
         if (bd < tpW[bq] + tr.width + 1.5) { hs[c] = tpH[bq]; last = c; }
+      }
+      // (an unmade one eases off the other's height onto the lie of its own land, however steep that is)
+      if (own && last >= 0) {
+        const off = hs[last] - own[last], D = Math.max(15, Math.abs(off) / 0.1);
+        for (let c = last + dir, s = RES; s < D && c >= 0 && c < pts.length; c += dir, s += RES) hs[c] = own[c] + off * (1 - s / D);
+        continue;
       }
       for (let c = last + dir; last >= 0 && c >= 0 && c < pts.length; c += dir) {
         const from = hs[c - dir], d = hs[c] - from, most = RES * Math.min(gmax, 0.2);
@@ -591,8 +607,9 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
     const byRoad = tr.kind === 'road';
     // (a trail can have its own share of mud, tr.mud: a rough one through the woods less of it, for its roots)
     const muddy = tr.kind === 'trail' ? tr.mud ?? 1 : byRoad && !tr.level && (tr.surface ?? M.roadSurface ?? SURFACE.GRAVEL) !== SURFACE.ROAD ? 0.6 : 0;
-    if (M.mudTracks && muddy) {
-      const want = M.mudTracks * muddy * fp.length * RES;
+    const share = tr.mudTracks ?? M.mudTracks;
+    if (share && muddy) {
+      const want = share * muddy * fp.length * RES;
       for (let t = 0, got = 0; t < 40 && got < want; t++) {
         const len = Math.round((40 + 80 * RT()) / RES), p0 = Math.floor(RT() * Math.max(1, fp.length - len)), p1 = Math.min(fp.length - 1, p0 + len);
         let ok = p1 > p0 && Math.abs(fh[p1] - fh[p0]) / ((p1 - p0) * RES) < 0.055;
@@ -640,12 +657,20 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
           const f = { x: pts[p][0] - (b[1] - a[1]) / l * side, z: pts[p][1] + (b[0] - a[0]) / l * side, r, seed: seed + Math.floor(rnd() * 1000) };
           const span = Math.round(20 / RES), grade = Math.abs(hs[Math.min(pts.length - 1, p + span)] - hs[Math.max(0, p - span)]) / (2 * span * RES);
           if (grade > steep || hyp(f.x - STATION.x, f.z - STATION.z) < r + 45 || Math.abs(f.x) > HALF - r - 20 || Math.abs(f.z) > HALF - r - 20) continue;
-          if (!onCourse(f.x, f.z, r * 1.15 + 8)) tries.push(f);
+          if (!onCourse(f.x, f.z, r * 1.15 + 8) && !G.noField?.(f.x, f.z, r, ctx)) tries.push(f);
         }
         if (tries.length) out.push(tries);
       }
     };
-    tryFields(M.mudFields, RF, mudTries, 26, 60, 0.1, S + 320);
+    // (the bogs a map puts on this track itself, M.deepBogs { on: its name, near: [x, z], r }: on it there, whatever the
+    // ground, before any field the draws choose)
+    for (const b of M.deepBogs || []) {
+      if (b.on !== tr.name) continue;
+      let p = 0;
+      for (let q = 1; q < pts.length; q++) if (hyp(pts[q][0] - b.near[0], pts[q][1] - b.near[1]) < hyp(pts[p][0] - b.near[0], pts[p][1] - b.near[1])) p = q;
+      mudTries.unshift([{ x: pts[p][0], z: pts[p][1], r: b.r ?? 34, seed: S + 320 + p, bog: b }]);
+    }
+    tryFields(tr.mudFields ?? M.mudFields, RF, mudTries, 26, 60, 0.1, S + 320);
     tryFields(M.rockFields, RK, rockTries, 18, 40, 0.3, S + 340);
     // a paved road's verges (tr.verge.puddles: so many a km): rain standing in the dips just off the tarmac, the
     // ground round it trodden to mud (kept off the road itself, another road's and the courses)
@@ -692,6 +717,7 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
   // quarter of its size), clear of the others; each a shallow lumpy dish, deeper off the track, and pools in it
   for (const tries of mudTries) {
     const f = tries.find((q) => {
+      if (q.bog) return true;
       let lo = Infinity, hi = -Infinity;
       for (let a = 0; a < 16; a++) { const h = hAt(q.x + Math.cos(a * Math.PI / 8) * q.r, q.z + Math.sin(a * Math.PI / 8) * q.r); lo = Math.min(lo, h); hi = Math.max(hi, h); }
       return hi - lo < q.r * 0.25 && fieldClear(q) && !mudFields.some((g) => hyp(g.x - q.x, g.z - q.z) < g.r + q.r + 20);
@@ -719,7 +745,7 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
     const near = [...mudFields].sort((a, b) => hyp(a.x - STATION.x, a.z - STATION.z) - hyp(b.x - STATION.x, b.z - STATION.z));
     const RB = rng(S + 391);
     M.deepBogs.forEach((b, j) => {
-      const f = near[j];
+      const f = b.on ? mudFields.find((q) => q.bog === b) : near[j];
       if (!f) return;
       deepBogs.push([f.x, f.z, f.r, b.soft ?? b]);
       const ci = Math.round((f.x - GRID_ORIGIN) / RES), ck = Math.round((f.z - GRID_ORIGIN) / RES), Rr = Math.ceil(f.r * 1.2 / RES);
@@ -868,10 +894,13 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
       // (up in the snow a trail is the lookout's gravel track, ploughed, with the snow banked either side)
       // (a trail laid with its own surface, tr.surface: a logging road's gravel over whatever it crosses)
       // (and over bare rock where the map has it on bedrock, G.bedrock: worn into it no further)
-      if (td < tw * 0.95) s = trailK(idx) === 2 || tpSf[tI[idx]] ? tpR[tI[idx]] : s === SURFACE.SNOW ? SURFACE.GRAVEL : (s === SURFACE.MUD ? SURFACE.MUD : s === SURFACE.ROCK && (sl > 0.5 || G.bedrock?.(x, z)) ? SURFACE.ROCK : SURFACE.DIRT);
+      // (or on whatever ground it crosses, where the map leaves its tracks unmade: G.track(surface, slope) gives it, or nothing)
+      const kept = td < tw * 0.95 && trailK(idx) === 1 && !tpSf[tI[idx]] ? G.track?.(s, sl) : undefined;
+      if (kept !== undefined) s = kept;
+      else if (td < tw * 0.95) s = trailK(idx) === 2 || tpSf[tI[idx]] ? tpR[tI[idx]] : s === SURFACE.SNOW ? SURFACE.GRAVEL : (s === SURFACE.MUD ? SURFACE.MUD : s === SURFACE.ROCK && (sl > 0.5 || G.bedrock?.(x, z)) ? SURFACE.ROCK : SURFACE.DIRT);
       else if (td < tw + 1.6 && (s === SURFACE.GRASS || s === M.vergeOf) && vnoise(x / 3, z / 3, S + 78) > 0.4) s = SURFACE.DIRT;
       // (a muddy stretch: a track and its verges mud, a road's verges)
-      if (td < tw + 3 && tpM[tI[idx]] && s !== SURFACE.RIVERBED && s !== SURFACE.SNOW && s !== SURFACE.ROAD) {
+      if (td < tw + 3 && tpM[tI[idx]] && s !== SURFACE.RIVERBED && s !== SURFACE.SNOW && s !== SURFACE.ICE && s !== SURFACE.ROAD) {
         if (trailK(idx) === 1 ? td < tw + 2.5 && !tpSf[tI[idx]] : td >= tw * 0.95) s = SURFACE.MUD;
       }
       // under water (a track's crossing of a pool: stones on its floor, driven there till the mud was gone)
@@ -961,6 +990,8 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
         seen.set(key, g);
         if (!worn.pointAt(L, s, p)) return g;
         const { x, z, dx, dz } = p, lx = -dz, lz = dx, idx = cellOf(x, z), sf = surf[idx], h = hAt(x, z);
+        // (G.plain: where a map's own ground, its dunes or its pits, is obstacle enough)
+        if (G.plain?.(x, z)) return g;
         if (HALF - Math.max(Math.abs(x), Math.abs(z)) < 60 || sf === SURFACE.ROAD || sf === SURFACE.RIVERBED || sf === SURFACE.ICE || riverD(idx) < riverHalf(idx) + 9) return g;
         if (meets(x, z, ti, 13) || hyp(x - STATION.x, z - STATION.z) < 45 || straights.some((l) => lineOff(l, x, z) < 14) || BEACONS.some((b) => hyp(x - b.x, z - b.z) < 7)) return g;
         if (landmarks.some((q) => q.type !== 'sign' && hyp(x - q.x, z - q.z) < 17)) return g;

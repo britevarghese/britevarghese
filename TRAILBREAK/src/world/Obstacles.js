@@ -139,6 +139,8 @@ export function plan(L, at) {
 
 function weights(g, steep, D) {
   const W = {};
+  // (a pitch this steep is the obstacle: a stock truck has no grip left over for another on it)
+  if (steep > (g.ground === 'snow' ? 0.16 : 0.26) && D < 5) return W;
   if (g.ground === 'snow') return { twist: 1, whoops: 0.6 };
   if (g.ground === 'sand') return steep < 0.1 ? { whoops: 1.4, twist: 0.7, washout: 0.5 } : { twist: 1, washout: 0.6 };
   const rock = g.ground === 'rock' || g.rocky;
@@ -151,7 +153,7 @@ function weights(g, steep, D) {
   if (!rock && steep < 0.08 && D < 5) W.whoops = 0.6;
   if (g.woods && !rock) { W.log = 1.1; if (steep < 0.05) W.corduroy = g.ground === 'mud' ? 2 : 0.4; }
   // (humps in mud only hang a truck up on its belly)
-  if (g.ground === 'mud') { W.ledges = 0; W.camber = 0; W.rocks = 0.3; W.washout = 0; W.twist = 0; }
+  if (g.ground === 'mud') { W.ledges = 0; W.camber = 0; W.rocks = 0.3; W.washout = 0; W.twist = 0; W.whoops = 0; }
   return W;
 }
 

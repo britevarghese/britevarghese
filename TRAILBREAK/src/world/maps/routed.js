@@ -9,6 +9,10 @@ import { TAIGA, TAIGA_ROUTES, taigaGround, TAIGA_RIVER_PTS, TAIGA_FORDS } from '
 import { CANYON_HALF, CANYON_ROUTES, canyonGround, CANYON_RIVER_PTS, CANYON_FORDS, CANYON_SHALLOWS, POOLS } from './canyon.js';
 import { GHAT_SPURS, PASS_SPURS, ghatGround, passGround, ASHWOOD_ROUTES, KERALA_ROUTES, ashwoodGround, keralaGround } from './world.js';
 import { lineD } from './country.js';
+import { MUDWATER_ROUTES, mudwaterGround, MUDWATER_RIVER, MUDWATER_FORDS, LAKE } from './mudwater.js';
+import { TIMBERFALL_ROUTES, timberfallGround, CREEK, CREEK_FORDS } from './timberfall.js';
+import { HIGHFELL_ROUTES, highfellGround } from './highfell.js';
+import { REDLEDGES_ROUTES, redledgesGround } from './redledges.js';
 
 // (a road keeps a few tens of metres in from an open edge of the world)
 const edge = (half, sides) => (x, z) => {
@@ -37,7 +41,16 @@ const quarry = (x, z) => (Math.hypot(x - QUARRY.x, z - QUARRY.z) < QUARRY.r + 30
 // (the Deccan's own routes but its town's streets, which are laid straight)
 const deccanRoutes = Object.fromEntries(Object.entries(DECCAN_ROUTES).filter(([, r]) => !r.points));
 
+// (the Wilds' rivers crossed only at their fords, but by a track that is laid up one, its waypoints along it)
+const ford = (pts, fords, w, runs = []) => (x, z) => (lineD(pts, x, z) < w && !fords.some(([fx, fz]) => Math.hypot(x - fx, z - fz) < 26) && !runs.some(([rx, rz, r]) => Math.hypot(x - rx, z - rz) < r) ? 25 : 0);
+const wildLake = lakeCost(LAKE, 1.35), mudRiver = ford(MUDWATER_RIVER, MUDWATER_FORDS, 20, [[190, -315, 150], [0, -190, 90]]), creek = ford(CREEK, CREEK_FORDS, 13, [[-110, 310, 170], [-110, 470, 140]]);
+const laid = (routes) => Object.fromEntries(Object.entries(routes).filter(([, r]) => !r.points));
+
 export const ROUTED = [
+  { id: 'mudwater', half: 1024, ground: mudwaterGround, routes: laid(MUDWATER_ROUTES), avoid: (x, z) => mudRiver(x, z) + wildLake(x, z) },
+  { id: 'timberfall', half: 1024, ground: timberfallGround, routes: laid(TIMBERFALL_ROUTES), avoid: creek },
+  { id: 'highfell', half: 1024, ground: highfellGround, routes: laid(HIGHFELL_ROUTES) },
+  { id: 'redledges', half: 1024, ground: redledgesGround, routes: laid(REDLEDGES_ROUTES) },
   { id: 'korlai', half: KORLAI.half, ground: korlaiGround, routes: KORLAI_ROUTES, load: () => COAST.load(), avoid: (x, z, h) => (h < 0.8 ? 40 : 0) + northEdge(x, z) },
   { id: 'borli', half: BORLI.half, ground: borliGround, routes: BORLI_ROUTES, load: () => COAST.load(), avoid: (x, z) => borliLake(x, z) + northEdge(x, z) },
   { id: 'tableland', half: TABLELAND.half, ground: tableGround, routes: TABLE_ROUTES, load: () => COAST.load(), avoid: northEdge },

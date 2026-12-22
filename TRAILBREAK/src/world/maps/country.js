@@ -13,8 +13,10 @@ import { ROADS } from './countryRoads.js';
  * left out. routes: name -> { via (waypoints the router goes through), grade, ...the trail's own fields }.
  */
 export const trailsOf = (id, routes) => Object.entries(routes).filter(([name, r]) => r.points || ROADS[id]?.[name]).map(([name, r]) => {
-  const { via, routeGrade, ...rest } = r;                                       // eslint-disable-line no-unused-vars
-  return { name, points: r.points || ROADS[id][name], ...rest };
+  const { via, routeGrade, wander, points, ...rest } = r;                                       // eslint-disable-line no-unused-vars
+  // (a point that names another of them is on it, at its nearest to there)
+  const on = (p) => (p[2] ? ROADS[id][p[2]].reduce((a, q) => (hyp(q[0] - p[0], q[1] - p[1]) < hyp(a[0] - p[0], a[1] - p[1]) ? q : a)) : p);
+  return { name, points: points ? points.map(on) : ROADS[id][name], ...rest };
 });
 
 export const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -79,9 +81,9 @@ export function fields({ rot = 0, w = 70, d = 110, crops, seed = 0 }) {
 
 /**
  * The trees of a stretch: a candidate every `step` m (jittered), kept off the bare ground, the trails and the water,
- * the clearings and the courses; `rule(x, z, s, h, R)` says what grows there: [kind, height, trunk radius], or null.
+ * the clearings and the courses (near: m from a track's edge to the closest trunk); `rule(x, z, s, h, R)` says what grows there: [kind, height, trunk radius], or null.
  */
-export function plant(ctx, step, rule) {
+export function plant(ctx, step, rule, near = 5) {
   const { surf, R, trees: T, clear, cellOf, trailD, trailW, waterAt, hAt, onCourse, H, half } = ctx;
   const add = (x, z, type, ht, r) => { T.x.push(x); T.y.push(hAt(x, z)); T.z.push(z); T.h.push(ht); T.r.push(r); T.type.push(type); };
   // (the clearings by 64 m cell, each in every cell it reaches)
@@ -99,7 +101,7 @@ export function plant(ctx, step, rule) {
       const idx = cellOf(px, pz), s = surf[idx];
       if (s === SURFACE.MUD || s === SURFACE.SAND || s === SURFACE.RIVERBED || s === SURFACE.ROAD || s === SURFACE.SNOW) continue;
       if (s === SURFACE.ROCK && ctx.rockField?.(px, pz)) continue;            // (a field of rock: world/WorldGen.js)
-      if (trailD(idx) < trailW(idx) + 5) continue;
+      if (trailD(idx) < trailW(idx) + near) continue;
       const wl = waterAt(px, pz);
       if (wl > -1e8 && H[idx] < wl + 0.4) continue;
       let blocked = false;

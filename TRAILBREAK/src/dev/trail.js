@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { OpenWorld } from '../world/OpenWorld.js';
 import { generateRegionWith, seamsFor, needs } from '../world/BigWorldGen.js';
 import { landform } from '../world/WorldGen.js';
-import { regionById } from '../world/maps/world.js';
+import { regionById, worldOf, useWorld, WORLD_DEFS } from '../world/maps/world.js';
 import { Renderer } from '../render/Renderer.js';
 import { WorldView } from '../render/WorldView.js';
 import { TruckModel } from '../render/TruckModel.js';
@@ -18,6 +18,7 @@ import { TrackMap } from '../render/TrackMap.js';
 import { MUD_TINT } from '../render/TruckModel.js';
 
 const q = new URLSearchParams(location.search), id = q.get('map') || 'canyon', quality = q.get('quality') || 'high';
+useWorld(worldOf(id));
 const done = new Map();
 async function build(rid) {
   if (done.has(rid)) return;
@@ -27,7 +28,7 @@ async function build(rid) {
   done.set(rid, await generateRegionWith(rid, seamsFor(rid, done)));
 }
 await build(id);
-const world = new OpenWorld();
+const world = new OpenWorld(WORLD_DEFS[worldOf(id)]);
 const region = world.add(id, done.get(id));
 await region.map.load?.();
 const r = new Renderer(document.getElementById('app'));

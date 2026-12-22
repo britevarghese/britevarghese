@@ -25,6 +25,7 @@ import { DECCAN, DECCAN_AT } from './deccan.js';
 import { TAIGA, TAIGA_AT } from './taiga.js';
 import { CANYON, CANYON_AT } from './canyon.js';
 import { trailsOf } from './country.js';
+import { WILD_REGIONS, WILDS } from './wilds.js';
 
 export { seamPairs };
 
@@ -406,7 +407,7 @@ const DECCAN_W = { ...DECCAN, get river() { return DECCAN.riverWith(ghatRiverOut
 
 // ---------------------------------------------------------------- the world
 /** The maps of the world, west to east then north: id, definition, centre, the maps along each of its edges. */
-export const REGIONS = [
+const ROAD_REGIONS = [
   { id: 'coast', map: COAST_W, at: CENTRES.coast },
   { id: 'ghat', map: GHAT, at: CENTRES.ghat, seams: { west: 'coast', east: 'kerala' } },
   { id: 'kerala', map: KERALA_W, at: CENTRES.kerala },
@@ -428,8 +429,19 @@ export const REGIONS = [
   { id: 'canyon', map: CANYON, at: CANYON_AT, seams: { south: ['windfarm', 'tableland'], east: 'taiga' } },
 ];
 // (each one's trails with how hard they are, world/maps/grades.js: their obstacles)
-for (const R of REGIONS) R.map = rated(R.id, R.map);
-export const regionById = (id) => REGIONS.find((r) => r.id === id);
+for (const R of ROAD_REGIONS) R.map = rated(R.id, R.map);
+for (const R of WILD_REGIONS) R.map = rated(R.id, R.map);
+/**
+ * The game's worlds, each its maps: the Wilds (world/maps/wilds.js), all off-road, where everyone starts; and the road
+ * world here, from the coast to the snow. One is driven at a time, picked in the lobby (useWorld): REGIONS is its maps.
+ */
+const WORLDS = { wilds: WILD_REGIONS, world: ROAD_REGIONS };
+export let REGIONS = ROAD_REGIONS;
+/** Take up a world (its id): REGIONS and all that is worked out from it are that world's from here on. */
+export function useWorld(id) { if (WORLDS[id]) REGIONS = WORLDS[id]; return REGIONS; }
+/** The world a map belongs to (its id), whichever world is driven. */
+export const worldOf = (id) => Object.keys(WORLDS).find((w) => WORLDS[w].some((r) => r.id === id));
+export const regionById = (id) => WORLDS[worldOf(id)]?.find((r) => r.id === id);
 
 /** The open world, as the lobby and the rooms know it. */
 // the world's own race, across its maps: through each map's roads in turn (world coordinates; the satnav's routes
@@ -449,7 +461,7 @@ const NORTH_COAST = [atR('korlai', [508, 880]), atR('korlai', [380, 250]), atR('
   atR('windfarm', [0, -440]), atR('glen', [-700, -620]), atR('glen', [-90, 540])];
 
 export const WORLD = {
-  id: 'world', name: 'Open World', short: 'World',
+  id: 'world', name: 'Coast to Snow', short: 'Coast to Snow',
   races: [
     { id: 'coasttosnow', kind: 'rally', name: 'Coast to Snow', desc: 'Kashid to Ashwood: up the Kashid ghat, over the Konkan Ghat into Kerala, through the town and the tea, over the Ashwood Pass and down to the ranger station.',
       via: COAST_TO_SNOW, cps: 16, r: 14, par: { gold: 1575, silver: 1889, bronze: 2330 }, prize: 4 },
@@ -460,3 +472,6 @@ export const WORLD = {
   tagline: 'Old trucks, real physics, good friends. One world from the sea to the snow: drive it together.',
   start: 'coast', dealer: COAST.dealer, atmosphere: COAST.atmosphere,
 };
+
+/** The worlds to drive, by id, the first the one everyone starts in. */
+export const WORLD_DEFS = { wilds: WILDS, world: WORLD };

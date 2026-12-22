@@ -35,6 +35,12 @@ function pieceKinds() {
     g.strokeStyle = '#6a5030'; g.lineWidth = 12; g.strokeRect(6, 6, w - 12, h - 12);
     g.beginPath(); g.moveTo(10, 10); g.lineTo(w - 10, h - 10); g.stroke();
   });
+  // (a depth post, 2.1 m: white to 0.55 m, what a stock truck wades; yellow to 0.9, what a raised one does; red over it)
+  const gaugeTex = canvasTex(64, 672, (g, w, h) => {
+    const y = (m) => h * (1 - m / 2.1);
+    for (const [a, b, c] of [[0, 0.55, '#f1f1ea'], [0.55, 0.9, '#f0b52a'], [0.9, 2.1, '#c8321f']]) { g.fillStyle = c; g.fillRect(0, y(b), w, y(a) - y(b)); }
+    for (let d = 1; d < 21; d++) { g.fillStyle = d > 9 ? '#f6e9e2' : '#1b1b1b'; g.fillRect(0, y(d / 10) - 2, d % 5 ? w * 0.4 : w, d % 5 ? 4 : 7); }
+  });
   const drum = cyl(18, false), rib = (y) => new THREE.TorusGeometry(1.01, 0.025, 4, 18).rotateX(Math.PI / 2).translate(0, y, 0);
   const steelDrum = mergeGeometries([drum, rib(0.33), rib(0.66)].map((g) => { const n = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(n.attributes)) if (k !== 'position' && k !== 'normal') n.deleteAttribute(k); return n; }));
   const box01 = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
@@ -46,6 +52,7 @@ function pieceKinds() {
     band: { geo: cyl(7, false), mat: std(0xe8642a, 0.6), lo: [-1, 0, -1], hi: [1, 1, 1], shadow: false },
     steel: { geo: steelDrum, mat: std(0xffffff, 0.5, 0.45), lo: [-1, 0, -1], hi: [1, 1, 1], shadow: true },
     plastic: { geo: cyl(18, false), mat: std(0x2f63b0, 0.55), lo: [-1, 0, -1], hi: [1, 1, 1], shadow: true },
+    gauge: { geo: box01, mat: std(0xffffff, 0.6, 0, { map: gaugeTex }), lo: [-0.5, 0, -0.5], hi: [0.5, 1, 0.5], shadow: true },
     crate: { geo: box01, mat: std(0xffffff, 0.85, 0, { map: crateTex }), lo: [-0.5, 0, -0.5], hi: [0.5, 1, 0.5], shadow: true },
     plank: { geo: new THREE.BoxGeometry(1, 1, 1), mat: std(0xa58556, 0.9), lo: [-0.5, -0.5, -0.5], hi: [0.5, 0.5, 0.5], shadow: true },
     log: { geo: cyl(8, true), mat: std(0xffffff, 0.92), lo: [-1, -1, -0.5], hi: [1, 1, 0.5], shadow: true },
@@ -73,6 +80,7 @@ function piecesOf(it, seed) {
       out.push({ kind: 'post', p: [0, -0.3, 0], s: [0.06, 1.6, 0.06], color: wood(1), mass: 6, ground: true });
       out.push({ kind: 'band', p: [0, 1.12, 0], s: [0.064, 0.16, 0.064], color: [1, 1, 1], mass: 0.5 });
       break;
+    case 'gauge': out.push({ kind: 'gauge', p: [0, 0, 0], s: [0.05, 2.1, 0.2], color: [1, 1, 1], mass: 7 }); break;
     case 'sign':
       for (const z of [-0.6, 0.6]) out.push({ kind: 'post', p: [0, -0.3, z], s: [0.065, 2.3, 0.065], color: wood(z), mass: 10, ground: true });
       out.push({ kind: 'board', p: [0, 1.55, 0], s: [0.05, 0.46, 1.36], mass: 8 });

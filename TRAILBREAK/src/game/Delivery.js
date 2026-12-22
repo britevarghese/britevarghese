@@ -3,7 +3,7 @@
 // empty), sits lower, pulls slower and sinks deeper. Drive it to the drop and stop: it comes off, for the job's pay
 // less what the load lost on the way. What it loses: hard jolts in the bed (a landing, a hole taken fast), a crash, and
 // for cement and tea, water over the bed floor. A roll-over spills it, and the job is lost.
-import { JOBS, CARGO, placeOf, loadOf, payOf, loadText } from './Jobs.js';
+import { jobsIn, CARGO, placeOf, loadOf, payOf, loadText } from './Jobs.js';
 import { money } from './Career.js';
 import { escapeHtml } from '../ui/HUD.js';
 
@@ -18,8 +18,8 @@ const fmtDist = (m) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(
 export class Delivery {
   constructor(game) {
     this.g = game;
-    this.jobs = JOBS;
-    this.byId = new Map(JOBS.map((j) => [j.id, j]));
+    this.jobs = jobsIn(game?.world?.def?.id || 'world');
+    this.byId = new Map(this.jobs.map((j) => [j.id, j]));
     this.active = null;
   }
 

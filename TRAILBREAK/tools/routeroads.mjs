@@ -5,8 +5,9 @@
 //
 //   node tools/routeroads.mjs [region ...] [--new]      (all of them without; --new: only the roads not routed yet)
 import fs from 'node:fs';
+import { fbm } from '../src/world/Noise.js';
 import { ROUTED } from '../src/world/maps/routed.js';
-import { REGIONS } from '../src/world/maps/world.js';
+import { REGIONS, useWorld, worldOf } from '../src/world/maps/world.js';
 
 const out = new URL('../src/world/maps/countryRoads.js', import.meta.url);
 const fresh = process.argv.includes('--new'), only = process.argv.slice(2).filter((a) => a !== '--new');
@@ -111,6 +112,30 @@ function chaikin(p, times) {
   return p;
 }
 
+/** The point of a road nearest p. */
+const onRoad = (road, p) => road.reduce((a, q) => (Math.hypot(q[0] - p[0], q[1] - p[1]) < Math.hypot(a[0] - p[0], a[1] - p[1]) ? q : a)).slice();
+
+/**
+ * A track nobody surveyed: worn by trucks going round this tree and that wet spot, it winds from side to side of the way
+ * a road would go by up to w m or so, in bends 25 to 70 m long; straight at its ends, where it joins others.
+ */
+function wander(p, w, seed) {
+  const cum = [0];
+  for (let i = 1; i < p.length; i++) cum.push(cum[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
+  const len = cum[cum.length - 1], out = [p[0]], n = Math.round(len / 5);
+  let j = 1;
+  for (let k = 1; k < n; k++) {
+    const s = len * k / n;
+    while (cum[j] < s) j++;
+    const [ax, az] = p[j - 1], [bx, bz] = p[j], l = cum[j] - cum[j - 1] || 1, t = (s - cum[j - 1]) / l, dx = (bx - ax) / l, dz = (bz - az) / l;
+    const e = Math.min(1, Math.min(s, len - s) / 40), k0 = e * e * (3 - 2 * e);
+    const o = k0 * w * (1.5 * fbm(s / 42, 0.5, 2, seed) + 0.6 * fbm(s / 17, 3.5, 2, seed + 9));
+    out.push([ax + (bx - ax) * t - dz * o, az + (bz - az) * t + dx * o]);
+  }
+  out.push(p[p.length - 1]);
+  return chaikin(out, 1);
+}
+
 // Where a road meets the edge of its region it carries straight on across it into the next region's road: the way the
 // next one's goes there where that one is laid by hand (the old maps' spurs), else square across the edge (both sides
 // routed, both square). (dx, dz) the way into the region, from its end on the edge.
@@ -142,6 +167,7 @@ const nearestDir = ([dx, dz]) => { const a0 = Math.atan2(dz, dx); return ANG.red
 
 for (const R of ROUTED) {
   if (only.length && !only.includes(R.id)) continue;
+  useWorld(worldOf(R.id));
   await R.load?.();
   const step = R.step ?? 5, half = R.half, n = Math.round(2 * half / step) + 1;
   const H = new Float32Array(n * n), cost = new Float32Array(n * n);
@@ -156,7 +182,8 @@ for (const R of ROUTED) {
     if (fresh && roads[R.id][name]) continue;
     const t0 = Date.now();
     // its ends on the region's edges carried straight on across them (a waypoint APPROACH m in, the way across)
-    const via = r.via.map((p) => p.slice()), n0 = via.length;
+    // (a waypoint that names another of the region's roads is on it, at its nearest to there: laid before this one)
+    const via = r.via.map((p) => (p[2] ? onRoad(roads[R.id][p[2]], p) : p.slice())), n0 = via.length;
     const inA = intoRegion(R, via[0]), inB = intoRegion(R, via[n0 - 1]);
     if (inA) via.splice(1, 0, [via[0][0] + inA[0] * APPROACH, via[0][1] + inA[1] * APPROACH]);
     if (inB) via.splice(via.length - 1, 0, [via[via.length - 1][0] + inB[0] * APPROACH, via[via.length - 1][1] + inB[1] * APPROACH]);
@@ -176,6 +203,7 @@ for (const R of ROUTED) {
       dir = leg.dir;
     }
     pts = chaikin(simplify(pts, step * 0.6), 3);
+    if (r.wander) pts = wander(pts, r.wander, name.length * 37 + R.id.length);
     pts = simplify(pts, 0.35).map(([x, z]) => [Math.round(x * 10) / 10, Math.round(z * 10) / 10]);
     // its grade over 20 m, as laid on the region's ground (before it is graded)
     let worst = 0, at = null;
@@ -204,7 +232,7 @@ const lines = ['// The new country\'s roads (world/maps/north.js, east.js, decca
   '// region\'s ground or a road\'s waypoints.', 'export const ROADS = {'];
 for (const [id, rs] of Object.entries(roads)) {
   lines.push(`  ${id}: {`);
-  for (const [name, pts] of Object.entries(rs)) lines.push(`    '${name}': [${pts.map(([x, z]) => `[${x}, ${z}]`).join(', ')}],`);
+  for (const [name, pts] of Object.entries(rs)) lines.push(`    ${name.includes("'") ? JSON.stringify(name) : `'${name}'`}: [${pts.map(([x, z]) => `[${x}, ${z}]`).join(', ')}],`);
   lines.push('  },');
 }
 lines.push('};', '');

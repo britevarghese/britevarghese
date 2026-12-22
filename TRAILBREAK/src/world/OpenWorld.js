@@ -13,7 +13,7 @@
 import { SURFACES, SURFACE } from '../physics/Surfaces.js';
 import { World } from './World.js';
 import { WINCH_CAP } from './Breakables.js';
-import { REGIONS, WORLD } from './maps/world.js';
+import { REGIONS, WORLD, useWorld } from './maps/world.js';
 import { gridOf } from './maps/index.js';
 import { eventsFor } from '../game/Events.js';
 import { racesFor } from '../game/Races.js';
@@ -63,6 +63,7 @@ export class OpenWorld {
   /** home: where this driver's truck starts ({ x, z, yaw, name }: world/homes.js), else the start map's own spawn. */
   constructor(def = WORLD, home = null) {
     this.def = def;
+    useWorld(def.id);
     this.regions = [];
     this.byId = new Map();
     this.last = null;
@@ -281,6 +282,21 @@ export class OpenWorld {
       a.fog += (m.fog - a.fog) * k; a.cover += (m.cover - a.cover) * k; a.sun += (m.sun - a.sun) * k; a.sat += (m.sat - a.sat) * k;
     }
     return a;
+  }
+
+  /**
+   * The colour of the open land past the maps at (x, z), into out: the green it was given there, turned towards the
+   * colour of the maps nearest it that say what their country is (map.farLand: [r, g, b], linear).
+   */
+  farLand(x, z, out) {
+    let sum = 0, a = 0, b = 0, c = 0, k = 0;
+    for (const r of this.regions) {
+      const L = r.world.map.farLand, ex = Math.max(0, Math.abs(x - r.cx) - r.half), ez = Math.max(0, Math.abs(z - r.cz) - r.half), w = 1 / (4e4 + ex * ex + ez * ez);
+      sum += w;
+      if (L) { a += L[0] * w; b += L[1] * w; c += L[2] * w; k += w; }
+    }
+    if (k > 0) { out[0] += (a / k - out[0]) * k / sum; out[1] += (b / k - out[1]) * k / sum; out[2] += (c / k - out[2]) * k / sum; }
+    return out;
   }
 
   /** How wooded the far land is at (x, z) (0 to 1): the nearest maps' (their farWoods), weighted as farHeight. */

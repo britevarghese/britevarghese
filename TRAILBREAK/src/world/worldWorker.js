@@ -3,7 +3,7 @@
 // there, with its progress on the way.
 import { generateRegionWith } from './BigWorldGen.js';
 import { World } from './World.js';
-import { regionById } from './maps/world.js';
+import { regionById, useWorld, worldOf } from './maps/world.js';
 import { landform } from './WorldGen.js';
 
 const DB = 'trailbreak-world', STORE = 'maps';
@@ -24,6 +24,7 @@ function buffers(d) {
 
 self.onmessage = async ({ data: { id, seams, key } }) => {
   try {
+    useWorld(worldOf(id));
     const db = key ? await openDb() : null;
     let d = db ? await req(db.transaction(STORE, 'readonly').objectStore(STORE).get(key)).catch(() => null) : null;
     const stored = !!d;

@@ -2,7 +2,7 @@
 import { generateWorld } from './world/WorldGen.js';
 import { mapById } from './world/maps/index.js';
 import { World } from './world/World.js';
-import { WORLD } from './world/maps/world.js';
+import { WORLD_DEFS } from './world/maps/world.js';
 import { OpenWorld } from './world/OpenWorld.js';
 import { WorldLoader } from './world/WorldLoader.js';
 import { homeOf } from './world/homes.js';
@@ -41,8 +41,9 @@ import { idle, setPlaying } from './core/Idle.js';
 import { startLevel, ownLevel, rememberLevel, cardAdvice } from './game/Quality.js';
 
 const $ = (id) => document.getElementById(id);
-// the map: the one world, every map joined into it (the maps once driven alone are all in it, where they always were)
-const MAPS = { [WORLD.id]: WORLD }, MAP_IDS = Object.keys(MAPS), DEFAULT_MAP = WORLD.id;
+// the worlds to drive (world/maps/world.js), each its maps joined into one: the Wilds first, all off-road, and the road
+// world from the coast to the snow
+const MAPS = WORLD_DEFS, MAP_IDS = Object.keys(MAPS), DEFAULT_MAP = MAP_IDS[0];
 const PAINTS = ['#b5532c', '#3d6b8c', '#6b7d3e', '#c9a227', '#8c2f2f', '#e6e1d3', '#2f4f3a', '#4a4a4a'];
 const STORE = 'trailbreak.settings';
 
@@ -52,6 +53,8 @@ const settings = Object.assign({ name: '', map: DEFAULT_MAP, truck: 'thar', pain
 if (!settings.builds || typeof settings.builds !== 'object') settings.builds = {};
 // the Mahindra Thar is the truck to start in: everyone who had another picked gets it once (and can pick theirs again)
 if (!settings.tharDefault) { settings.truck = 'thar'; settings.tharDefault = 1; }
+// the game is the Wilds now, off-road from the first metre: everyone starts there once (the road world is one click away)
+if (!settings.wildsDefault) { settings.map = DEFAULT_MAP; settings.wildsDefault = 1; }
 // crashes only dent and break glass now: everyone gets that once (the menu still has forgiving and realistic)
 if (!settings.lookDamage) { settings.damage = 'cosmetic'; settings.lookDamage = 1; }
 // the graphics stepped down for a slow spell used to be kept: everyone who never picked them gets high back once (the
@@ -216,7 +219,7 @@ async function start() {
     url.searchParams.set('map', mapId);
     history.replaceState(null, '', url);
   }
-  const open = mapId === WORLD.id, M = open ? WORLD : mapById(mapId);
+  const open = !!MAPS[mapId], M = MAPS[mapId] || mapById(mapId);
   document.querySelector('#loading h2').textContent = M.name;
 
   $('lobby').classList.add('hidden');
@@ -240,12 +243,12 @@ async function start() {
   if (open) {
     // the open world: its maps built in workers (or taken from storage), the map of the truck's home first (after the
     // ones it is laid onto); the game starts on it and the others join as they come in, with no loading screen for them
-    const home = homeOf(settings.truck), start = home.region;
-    world = new OpenWorld(WORLD, home);
+    const home = homeOf(settings.truck, mapId), start = home.region;
+    world = new OpenWorld(M, home);
     renderer = new Renderer($('app'));
     startAt();
     effects = new Effects(renderer.scene);
-    const S = world.regionDef(WORLD.start).map;
+    const S = world.regionDef(M.start).map;
     renderer.setAtmosphere(S.atmosphere);
     effects.setPalette(S.dust);
     if (S.mudTint) MUD_TINT.setRGB(...S.mudTint);

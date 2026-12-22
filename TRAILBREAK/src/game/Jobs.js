@@ -1,4 +1,4 @@
-// Deliveries: a load to haul from one place in the open world to another, for pay (game/Delivery.js plays them).
+// Deliveries: a load to haul from one place in a world to another, for pay (game/Delivery.js plays them).
 //
 // The loads are what these places really move, in the units they move in:
 //   cement in 50 kg bags, the Indian standard bag (IS 11652:2017 is the standard for the woven sacks of 50 kg cement);
@@ -14,7 +14,7 @@
 // lighthouse, fort, tea factory, fire tower, mine), in the world from the maps' own definitions, so a job is known
 // before its maps are built. km: the way by road and trail (the satnav's, measured over the whole world; where it found
 // no road, 1.3 times the straight line). The pay: $150, $120 a km and $0.25 a kg-km, to the nearest $10.
-import { REGIONS } from '../world/maps/world.js';
+import { regionById, worldOf } from '../world/maps/world.js';
 
 export const CARGO = {
   cement: { name: 'cement', unit: 'bag', units: 'bags', each: 50, jolt: 1, wet: true, icon: 'box' },
@@ -27,9 +27,25 @@ export const CARGO = {
 /** The places' names where a map's landmark has none of its own. */
 const LANDMARK_NAME = { lighthouse: 'Korlai Lighthouse', fort: 'Korlai Fort', teafactory: 'Ponmala Tea Factory', firetower: 'Ashwood Fire Tower', mine: 'Ashwood Old Mine', sawmill: 'Bearwood Sawmill' };
 /** How close to a place a truck must stop to load or unload (a fort's walls and a lighthouse's rocks keep it off the middle). */
-const RADIUS = { station: 30, lighthouse: 45, fort: 70, teafactory: 40, firetower: 35, mine: 40, sawmill: 45 };
+const RADIUS = { station: 30, lighthouse: 45, fort: 70, teafactory: 40, firetower: 35, mine: 40, sawmill: 45, mast: 40, lookout: 35 };
 
 export const JOBS = [
+  // the Wilds'
+  { id: 'hut-gas', title: 'Gas for Fell Hut', from: { station: 'mudwater' }, to: { station: 'highfell' }, cargo: 'gas', count: 8, km: 2.9,
+    desc: 'Eight cylinders for the hut\'s stoves: through the ford, up the timber road past the bogs and onto the fell.' },
+  { id: 'camp-beams', title: 'Beams for Timberfall Camp', from: { region: 'mudwater', type: 'sawmill' }, to: { station: 'timberfall' }, cargo: 'timber', count: 12, km: 1.8,
+    desc: 'Twelve beams from the Old Mill through the drowned wood and up into the hills. They hang out past the tailgate: mind the tail in the water.' },
+  { id: 'knoll-diesel', title: 'Diesel for Tower Knoll', from: { station: 'mudwater' }, to: { region: 'mudwater', type: 'firetower' }, cargo: 'diesel', count: 1, km: 1.0,
+    desc: 'One drum up the knoll to the lookout\'s generator: straight up its face, or round by its back.' },
+  { id: 'baldy-beams', title: 'Beams for Baldy Lookout', from: { region: 'timberfall', type: 'sawmill' }, to: { region: 'timberfall', type: 'lookout' }, cargo: 'timber', count: 8, km: 1.5,
+    desc: 'Eight beams to mend the lookout on Baldy. Over the creek and up Skidder Hill, tail heavy.' },
+  { id: 'ledges-cement', title: 'Cement for Red Ledges', from: { station: 'timberfall' }, to: { station: 'redledges' }, cargo: 'cement', count: 8, km: 3.2,
+    desc: 'Eight bags over the high landing to the camp in the red rock. Paper bags, a creek and a lot of ledges: go gently.' },
+  { id: 'shelf-diesel', title: 'Diesel for the High Shelf', from: { station: 'redledges' }, to: { region: 'redledges', type: 'mast' }, cargo: 'diesel', count: 2, km: 2.6,
+    desc: 'Two drums for the radio mast on the high shelf: through the Narrows, or the long way by the west.' },
+  { id: 'summit-diesel', title: 'Diesel for the summit mast', from: { station: 'highfell' }, to: { region: 'highfell', type: 'mast' }, cargo: 'diesel', count: 1, km: 1.9,
+    desc: 'One drum to the mast on the top of High Fell: the shelf road and the snow, or over the ice.' },
+  // the road world's
   { id: 'fort-cement', title: 'Cement for Korlai Fort', from: { station: 'coast' }, to: { region: 'korlai', type: 'fort' }, cargo: 'cement', count: 8, km: 6.0,
     desc: 'The fort\'s walls are being repointed. Eight bags from the Kashid yard up the coast to the fort: keep them dry in the fords.' },
   { id: 'lighthouse-diesel', title: 'Diesel for the lighthouse', from: { station: 'korlai' }, to: { region: 'korlai', type: 'lighthouse' }, cargo: 'diesel', count: 2, km: 1.7,
@@ -58,18 +74,19 @@ export const JOBS = [
     desc: 'Beams to shore up the hut on the pass before the snow gets deeper. A long climb.' },
 ];
 
-const REGION = Object.fromEntries(REGIONS.map((r) => [r.id, r]));
+/** The jobs there are in a world (its id). */
+export const jobsIn = (worldId) => JOBS.filter((j) => worldOf(j.from.station || j.from.region) === worldId);
 
 /** A job's place, in the world: { x, z, name, r (how close to stop), region }. */
 export function placeOf(p) {
-  const R = REGION[p.station || p.region];
+  const R = regionById(p.station || p.region);
   if (!R) return null;
   if (p.station) {
     const s = R.map.station;
     return s ? { x: s.x + R.at[0], z: s.z + R.at[1], name: s.name, r: RADIUS.station, region: R.id } : null;
   }
   const L = (R.map.landmarks || []).find((q) => q.type === p.type);
-  return L ? { x: L.x + R.at[0], z: L.z + R.at[1], name: LANDMARK_NAME[p.type] || `${R.map.name} ${p.type}`, r: RADIUS[p.type] || 35, region: R.id } : null;
+  return L ? { x: L.x + R.at[0], z: L.z + R.at[1], name: L.name || LANDMARK_NAME[p.type] || `${R.map.name} ${p.type}`, r: RADIUS[p.type] || 35, region: R.id } : null;
 }
 
 /** A job's load: { m (kg), kind, count, cargo }. */

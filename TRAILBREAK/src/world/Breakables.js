@@ -40,6 +40,7 @@ export const ROADSIDE = {
   bamboo: { name: 'bamboo fence', len: 2.6 },          // bamboo poles lashed to two posts
   marker: { name: 'trail marker post' },
   sign: { name: 'trail sign', len: 1.3 },
+  gauge: { name: 'depth post' },                       // how deep the water on a track is, beside it: white, yellow, red
   barrel: { name: 'barrel' },
   drum: { name: 'water drum' },
   crate: { name: 'crate' },
@@ -59,6 +60,7 @@ export function obstaclesOf(item) {
     }
     case 'marker': return [{ u: 0, r: 0.06, top: 1.25, cap: 2200 }];
     case 'sign': return [-0.6, -0.2, 0.2, 0.6].map((u, k) => ({ u, r: k % 3 ? 0.05 : 0.07, top: 2.0, cap: 2800 }));
+    case 'gauge': return [{ u: 0, r: 0.05, top: 2.1, cap: 2000 }];
     case 'barrel': return [{ u: 0, r: 0.3, top: 0.9, cap: 150 }];
     case 'drum': return [{ u: 0, r: 0.3, top: 0.9, cap: 100 }];
     case 'crate': return [{ u: 0, r: 0.42, top: 0.8, cap: 900 }];
@@ -304,6 +306,38 @@ export function placeRoadside(data, world) {
         }
       });
     }
+  }
+  // depth posts where a track goes through water (S.gauges): one by the deepest of each crossing, its foot at the
+  // track's own bed, and through a long one a line of them, side to side, every 26 m: read from the bank, before the
+  // truck is in it (render/BreakView.js: white showing over the water, a stock truck wades it)
+  if (S.gauges) for (const tr of trails) {
+    if (tr.kind === 'road') continue;
+    let run = [], side = 1;
+    const done = () => {
+      if (run.length >= 3) {
+        const long = run.length * 2 > 40, at = [];
+        if (long) for (let q = 5; q < run.length - 2; q += 13) at.push(run[q]);
+        else at.push(run.reduce((a, b) => (b.deep > a.deep ? b : a)));
+        for (const p of at) {
+          for (const sd of [side, -side]) {
+            const o = tr.w + 0.75, x = p.x - p.uz * o * sd, z = p.z + p.ux * o * sd;
+            if (edge(x, z) < 0.5 || Math.max(Math.abs(x), Math.abs(z)) > world.half - 20 || items.some((it) => it.kind === 'gauge' && Math.hypot(it.x - x, it.z - z) < 9)) continue;
+            let free = true;
+            near(x, z, 1.5, (i, d) => { if (d < T.r[i] + 0.3) free = false; });
+            if (!free) continue;
+            items.push({ kind: 'gauge', x, z, y: p.y, yaw: Math.atan2(p.ux, p.uz) + Math.PI / 2, len: 0 });
+            side = -sd;
+            break;
+          }
+        }
+      }
+      run = [];
+    };
+    along(tr, 4, lengthOf(tr) - 4, 2, (x, z, ux, uz) => {
+      const y = world.terrain(x, z), deep = world.water(x, z) - y;
+      if (deep > 0.22) run.push({ x, z, ux, uz, y, deep }); else done();
+    });
+    done();
   }
   // by the buildings: barrels, crates, woodpiles (in each building's own frame, a ring outside its walls)
   for (const L of data.landmarks || []) {
