@@ -24,19 +24,19 @@ export const PRESETS = {
   },
   medium: {
     resolutionScale: 1, pixelRatioCap: 1, textureSize: 1024, shadows: 'low', shadowMapSize: 1024,
-    grass: { r: 21, k: 6 }, ao: 'low', post: 'low', antialias: 'fxaa', viewDistance: 850, detailDistance: 280, traffic: 34, pedestrians: 36, people: 8,
+    grass: { r: 21, k: 9 }, ao: 'low', post: 'low', antialias: 'fxaa', viewDistance: 850, detailDistance: 280, traffic: 34, pedestrians: 36, people: 8,
     particles: 0.75, rainDrops: 5000, headlightSpots: 2, policeLights: 2, anisotropy: 4, roofDetail: true,
     wetReflections: true, lightPools: true, streetLights: 4, reflect: { size: 128, faces: 0.5 }, envMapSize: 128, trees: 1, lodBias: 1, props: 1, carLod1Distance: 45, carLod0Max: 5, carLod0Tris: 600000,
   },
   high: {
     resolutionScale: 1, pixelRatioCap: 1.5, textureSize: 2048, shadows: 'high', shadowMapSize: 2048,
-    grass: { r: 30, k: 9 }, ao: 'high', post: 'high', antialias: 'msaa', viewDistance: 1200, detailDistance: 360, traffic: 48, pedestrians: 60, people: 12,
+    grass: { r: 30, k: 16 }, ao: 'high', post: 'high', antialias: 'msaa', viewDistance: 1200, detailDistance: 360, traffic: 48, pedestrians: 60, people: 12,
     particles: 1, rainDrops: 8000, headlightSpots: 2, policeLights: 3, anisotropy: 8, roofDetail: true,
     wetReflections: true, lightPools: true, streetLights: 8, reflect: { size: 256, faces: 1 }, envMapSize: 256, trees: 1, lodBias: 1.25, props: 1, carLod1Distance: 70, carLod0Max: 8, carLod0Tris: 1000000,
   },
   ultra: {
     resolutionScale: 1, pixelRatioCap: 2, textureSize: 2048, shadows: 'high', shadowMapSize: 4096,
-    grass: { r: 39, k: 12 }, ao: 'ultra', post: 'high', antialias: 'msaa', viewDistance: 1700, detailDistance: 460, traffic: 64, pedestrians: 90, people: 16,
+    grass: { r: 39, k: 20 }, ao: 'ultra', post: 'high', antialias: 'msaa', viewDistance: 1700, detailDistance: 460, traffic: 64, pedestrians: 90, people: 16,
     particles: 1.3, rainDrops: 12000, headlightSpots: 2, policeLights: 4, anisotropy: 16, roofDetail: true,
     wetReflections: true, lightPools: true, streetLights: 12, reflect: { size: 256, faces: 2 }, envMapSize: 256, trees: 1, lodBias: 1.6, props: 1, carLod1Distance: 110, carLod0Max: 12, carLod0Tris: 1600000,
   },

@@ -106,6 +106,7 @@ export class Game {
     this.rm.probe = new ReflectionProbe(this.rm, this.scene); this.rm.probe.setPreset(preset);
     this.env.onThunder = (delay) => setTimeout(() => this.audio?.playEvent('thunder', { volume: 0.9 }), delay * 1000);
     if (KERALA) this.env.haze = 2.2; // humid tropical air
+    if (KERALA) this.env.setSunPath(-1, -0.38);   // (the world's x runs west there: up over the hills, down into the sea)
     this.env.onChange((st) => this.materials.applyEnvironment(st));
     this.applyTime(); this.applyWeather(true);
     this.materials.applyEnvironment(this.env.state);
@@ -435,7 +436,11 @@ export class Game {
     });
     bus.on('prop:restore', (cs) => this.debris.restore(cs.map((c) => c.prop).filter(Boolean)));
     bus.on('traffic:nearMiss', () => { this.player.state.nitro = Math.min(1, this.player.state.nitro + 0.1); });
-    bus.on('traffic:honk', (e) => this.audio.playEvent('horn', { position: { x: e.x, y: 0.5, z: e.z } }));
+    // (each kind its own: a bus or a lorry's long low air horn, a scooter's or an auto's beep)
+    bus.on('traffic:honk', (e) => {
+      const big = /bus|ksrtc|lorry|truck/.test(e.type || ''), small = /auto|scooter|commuter|bike|bullet/.test(e.type || ''), r = Math.random();
+      this.audio.playEvent('horn', { position: { x: e.x, y: 0.5, z: e.z }, pitch: (big ? 0.68 : small ? 1.32 : 1) * (0.95 + r * 0.1), duration: big ? 0.5 + r * 0.7 : small ? 0.12 + r * 0.15 : 0.2 + r * 0.3 });
+    });
     bus.on('police:pursuit', (e) => { this.hud.message('PURSUIT', `${e.reason?.toUpperCase?.() || ''} · HEAT ${e.heat}`, 2.2, true); this.audio.playEvent('heatUp'); });
     bus.on('police:heat', (e) => { this.hud.message(`HEAT ${e.heat}`, '', 2, true); this.audio.playEvent('heatUp'); });
     bus.on('police:roadblock', () => this.ui.toast('ROADBLOCK REPORTED AHEAD', 'err', 3));

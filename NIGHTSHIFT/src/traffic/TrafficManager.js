@@ -81,7 +81,7 @@ function kerbRoom(path) {
   const e = path.edge, per = path.lanes || e?.type?.lanes || 1;
   if (!e?.hw) return 0.6;
   const off = e.one ? Math.abs((path.laneIndex || 0) - (per - 1) / 2) * 3.2 : (per - (path.laneIndex || 0) - 0.5) * 3.2;
-  return Math.max(0, e.hw - off - 1.0);
+  return Math.min(path.tight ? 0.4 : 9, Math.max(0, e.hw - off - 1.0));
 }
 
 // how far a vehicle on this lane can move over to the right (out round something stopped in the lane) and keep its
@@ -129,7 +129,7 @@ export class TrafficManager {
 
   spawnNear(px, pz, rMin, rMax, forward) {
     const R = this.R;
-    const lanes = this.graph.lanesNear(px, pz, rMin, rMax);
+    const lanes = this.graph.lanesNear(px, pz, rMin, rMax).filter((l) => !l.quiet);
     if (!lanes.length) return null;
     for (let attempt = 0; attempt < 6; attempt++) {
       const lane = lanes[Math.floor(R() * lanes.length)];
@@ -157,7 +157,7 @@ export class TrafficManager {
     // (on the district roads: a village street is too narrow, one parked car there blocks the way)
     // (and 15 m clear of either end: one parked 6 m into a side road, just round the corner, had the traffic turning in
     // wait to get round it, the queue coming out wait for them, and the junction locked solid - the van you tail in it)
-    const lanes = this.graph.lanesNear(focus.x, focus.z, 60, 220).filter((l) => l.kind === 'lane' && l.laneIndex === 0 && (l.edge.cls ?? 0) >= 4 && (l.edge.cls ?? 0) <= 5 && l.length > 36);
+    const lanes = this.graph.lanesNear(focus.x, focus.z, 60, 220).filter((l) => l.kind === 'lane' && !l.quiet && l.laneIndex === 0 && (l.edge.cls ?? 0) >= 4 && (l.edge.cls ?? 0) <= 5 && l.length > 36);
     if (!lanes.length) return;
     const lane = lanes[Math.floor(R() * lanes.length)], s = 15 + R() * (lane.length - 30);
     if (lane.cars.some((o) => Math.abs(o.s - s) < 10)) return;
@@ -657,6 +657,7 @@ export class TrafficManager {
     const w = opts.map((o) => {
       let x = o.turn === 'straight' ? 3 : o.turn === 'uturn' ? 0.05 : 1;
       if (anyFits && !fits(o)) x *= 0.001;
+      if ((o.to || o).quiet) x *= 0.02;   // (drawn along a bigger road's own carriageway, see KeralaLanes)
       if (D && o.turn !== 'uturn') { const [ex, ez] = endOf(o), gain = d0 - hyp(ex - D.x, ez - D.z); x *= Math.exp(Math.max(-3, Math.min(3, gain / 25))); }
       total += x; return x;
     });
@@ -706,6 +707,8 @@ export class TrafficManager {
       return;
     }
     if (!c.next && path.kind === 'lane' && path.length - c.s < 40) c.next = this._chooseNext(path, c);
+    // indicating: from 35 m before the turn until it's made (1 left, -1 right, 0 straight on; a U-turn is to the right)
+    { const t = path.kind === 'connector' ? path.turn : path.length - c.s < 35 && c.next?.kind === 'connector' ? c.next.turn : null; c.ind = t === 'left' ? 1 : t === 'right' || t === 'uturn' ? -1 : 0; }
     // --- leader search ---
     let gap = 1e9, leadV = 0;
     c.why = null; c.whyCar = null;   // (what holds it up, for the tests: a word, and the car if it's one)
@@ -801,7 +804,7 @@ export class TrafficManager {
         if (c.closeT > 3 && !(c.backT > 0) && this._clearBehind(c, 3.2, dynamic)) { c.backT = 2.4; c.closeT = 0; }
       }
       if (g < gap) { gap = g; leadV = Math.max(0, s.vx * fx + s.vz * fz); c.why = 'vehicle'; c.whyCar = null; }
-      if (g < 8 && c.honk <= 0 && vsp < 3) { c.honk = 6; bus.emit('traffic:honk', { x: c.x, z: c.z }); }
+      if (g < 8 && c.honk <= 0 && vsp < 3) { c.honk = 6; bus.emit('traffic:honk', { x: c.x, z: c.z, type: c.type }); }
     }
     // a police car (an ambulance) with its siren going, coming up behind on this road or at this one head on in its
     // lane: over to the kerb and down to a crawl till it's by, as Kerala's traffic does
@@ -903,7 +906,7 @@ export class TrafficManager {
       if (Math.abs(-dx * fz + dz * fx) > 2.6) continue;
       const g2 = ahead - c.spec.l / 2 - 2.2;
       if (g2 < gap) { gap = g2; leadV = 0; c.why = 'person'; c.whyCar = null; }
-      if (g2 < 10 && c.honk <= 0 && this.R() < 0.3) { c.honk = 8; bus.emit('traffic:honk', { x: c.x, z: c.z }); }
+      if (g2 < 10 && c.honk <= 0 && this.R() < 0.3) { c.honk = 8; bus.emit('traffic:honk', { x: c.x, z: c.z, type: c.type }); }
     }
     // --- a junction with no signal: in only when no one's on a turn that crosses ours (or comes into the same street).
     // Of two that saw each other the further from it went on - but on a village junction 5 m across the one that gave

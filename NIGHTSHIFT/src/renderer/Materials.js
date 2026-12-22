@@ -103,28 +103,41 @@ function addFacadeGrade(mat, def = null) {
 // Plain painted masonry (Kerala's compound walls, kerbs: vertex colours, no texture): in world space, plaster blotches
 // and fine grain, the dark streaks the monsoon leaves running down a wall (algae from the coping), and the same grain
 // as relief under the light.
-export function addSurfaceGrain(mat, { stain = 0.5, bump = 0.55 } = {}) {
+export function addSurfaceGrain(mat, { stain = 0.5, bump = 1 } = {}) {
   const uniforms = { uStain: { value: stain }, uGrainBump: { value: bump } };
   mat.userData.grain = uniforms;
   mat.customProgramCacheKey = () => 'grain';
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
-    sh.vertexShader = 'varying vec3 vWPos;\nvarying vec3 vWN;\n' + sh.vertexShader
+    // (vFine: see keralaRoadMaterial. Relief worked out from places a centimetre and a half apart came out in facets)
+    sh.vertexShader = 'varying vec3 vWPos;\nvarying vec2 vFine;\nvarying vec3 vWN;\n' + sh.vertexShader
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n  vWN = normalize(mat3(modelMatrix) * objectNormal);')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = 'uniform float uStain, uGrainBump;\nvarying vec3 vWN;\n' + MACRO_GLSL.replace('uniform float uMacro, uWet, uPuddles;', '') + sh.fragmentShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vFine = transformed.xz + mod(modelMatrix[3].xz, 8000.0);');
+    sh.fragmentShader = 'uniform float uStain, uGrainBump;\nvarying vec2 vFine;\nvarying vec3 vWN;\n' + MACRO_GLSL.replace('uniform float uMacro, uWet, uPuddles;', '') + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
-  float grainH = 0.0;
+  float grainH = 0.0;   // (metres)
   {
     float wall = 1.0 - abs(vWN.y);
-    vec2 q = vec2(abs(vWN.x) > abs(vWN.z) ? vWPos.z : vWPos.x, vWPos.y);
-    if (wall < 0.5) q = vWPos.xz;
+    // along the wall and up it; flat on the ground
+    vec2 wt = normalize(vec2(vWN.z, -vWN.x) + vec2(1e-5, 0.0)), q = wall < 0.5 ? vFine : vec2(dot(vFine, wt), vWPos.y);
     float g1 = mFbm(q * 1.7), g2 = mNoise(q * 11.0), gd = 1.0 - smoothstep(5.0, 24.0, distance(cameraPosition, vWPos));
-    diffuseColor.rgb *= 1.0 + (mNoise(q * 58.0) - 0.5) * (wall < 0.5 ? 0.5 : 0.22) * gd;   // (grit)
+    float grit = mNoise(mod(q, 64.0) * 58.0);
+    grainH = g1 * 0.012 + g2 * 0.005;
+    // a bare laterite wall (red earth's colour): cut blocks, 40 cm by 20, laid in courses, each its own shade, the rough
+    // stone pitted all over, dark in the joints
+    float red = step(0.5, wall) * smoothstep(1.7, 2.1, diffuseColor.r / max(diffuseColor.g, 0.004));
+    if (red > 0.0) {
+      vec2 bq = q / vec2(0.4, 0.2); bq.x += 0.5 * mod(floor(bq.y), 2.0) + 0.12 * mHash(vec2(floor(bq.y), 3.0));
+      vec2 bi = mod(floor(bq), 512.0), bf = fract(bq), be = min(bf, 1.0 - bf) * vec2(0.4, 0.2);
+      float fw = max(fwidth(q.x), fwidth(q.y)), jt = (1.0 - smoothstep(0.004, 0.012 + fw, min(be.x, be.y) + (g2 - 0.5) * 0.006)) * (0.012 / (0.012 + fw));
+      float pit = smoothstep(0.62, 0.85, mNoise(mod(q, 64.0) * 34.0)) * gd;
+      diffuseColor.rgb *= mix(1.0, (0.74 + 0.5 * mHash(bi + 5.0)) * (1.0 - 0.45 * pit) * (1.0 - 0.6 * jt), red);
+      grainH += red * (0.01 * (1.0 - jt) - 0.004 * pit);
+    }
+    diffuseColor.rgb *= 1.0 + (grit - 0.5) * (wall < 0.5 ? 0.5 : 0.22) * gd;   // (grit)
     diffuseColor.rgb *= (0.84 + 0.28 * g1) * (0.93 + 0.14 * g2);
     float streak = smoothstep(0.5, 0.86, mNoise(vec2(q.x * 2.7, q.y * 0.33 + 3.0))) * (0.5 + 0.5 * mNoise(q * vec2(6.0, 1.3) + 9.0));
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.36, 0.4, 0.34), streak * uStain * step(0.5, wall));
-    grainH = g1 * 0.55 + g2 * 0.45;
   }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   {
@@ -149,8 +162,11 @@ export function keralaRoadMaterial(base) {
   m.customProgramCacheKey = () => 'klRoad';
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
-    sh.vertexShader = 'attribute float junc;\nvarying float vJunc;\nvarying vec3 vWPos;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vJunc = junc;');
-    sh.fragmentShader = 'varying float vJunc;\n' + MACRO_GLSL + sh.fragmentShader
+    // (vFine: where on the ground, exactly. A hundred and more kilometres from the origin a float holds a place only to a
+    // centimetre and a half, and the stone and the cracks, finer than that, came out as a faint square grid half a metre
+    // across over the whole road. From the tile's own corner, and the tile's place among four, it's a tenth of a millimetre)
+    sh.vertexShader = 'attribute float junc;\nvarying float vJunc;\nvarying vec3 vWPos;\nvarying vec2 vFine;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vJunc = junc; vFine = transformed.xz + mod(modelMatrix[3].xz, 8000.0);');
+    sh.fragmentShader = 'varying float vJunc;\nvarying vec2 vFine;\n' + MACRO_GLSL + sh.fragmentShader
       .replace('#include <map_fragment>', `
   float mN1 = mFbm(vWPos.xz * 0.06), mN2 = mFbm(vWPos.xz * 0.012 + 11.0);
   float ru = vMapUv.x, along = vMapUv.y * 7.0;
@@ -167,14 +183,14 @@ export function keralaRoadMaterial(base) {
   float oil = (exp(-mSq((ru - 0.25) / 0.035)) + exp(-mSq((ru - 0.75) / 0.035))) * smoothstep(0.35, 0.75, mFbm(vec2(along * 0.35, ru * 2.0) + 9.0));
   diffuseColor.rgb *= 1.0 - 0.09 * tr - 0.16 * oil;
   // repair patches: squarish, fresher (darker) or old and greyed
-  vec2 cell = floor(vWPos.xz / 4.0), fc = fract(vWPos.xz / 4.0);
+  vec2 cell = floor(vFine / 4.0), fc = fract(vFine / 4.0);
   float pr = mHash(cell + 7.3);
   float inPatch = step(0.83, pr) * step(0.12, fc.x) * step(fc.x, 0.88 - 0.4 * mHash(cell + 1.7)) * step(0.15, fc.y) * step(fc.y, 0.9 - 0.4 * mHash(cell + 4.1));
   diffuseColor.rgb *= mix(1.0, pr > 0.92 ? 0.72 : 1.14, inPatch);
   // hairline cracks (and crazing at the edges)
-  vec2 cw = vWPos.xz + 0.35 * vec2(mFbm(vWPos.xz * 1.7), mFbm(vWPos.xz * 1.7 + 40.0));
+  vec2 cw = vFine + 0.35 * vec2(mFbm(vFine * 1.7), mFbm(vFine * 1.7 + 40.0));
   float ck = abs(mFbm(cw * 0.42 + 21.0) - 0.5), cr = mFbm(vWPos.xz * 0.05 + 2.0) + (0.1 - min(edge, 0.1)) * 3.0;
-  float crack = (1.0 - smoothstep(0.0, 0.0045 + fwidth(ck), ck)) * smoothstep(0.5, 0.68, cr) * (0.35 + 0.65 * mNoise(vWPos.xz * 2.3));
+  float crack = (1.0 - smoothstep(0.0, 0.0045 + fwidth(ck), ck)) * smoothstep(0.5, 0.68, cr) * (0.35 + 0.65 * mNoise(vFine * 2.3));
   // where the surface has given way (the worn edges, a tired patch): the crazed plates of old tarmac
   float cz = smoothstep(0.62, 0.8, cr);
   if (cz > 0.01) {
@@ -184,13 +200,13 @@ export function keralaRoadMaterial(base) {
   }
   diffuseColor.rgb *= 1.0 - 0.3 * crack;
   // the stone in it: chippings a centimetre or so across, seen close to
-  { float cd = 1.0 - smoothstep(6.0, 26.0, distance(cameraPosition, vWPos)); if (cd > 0.01) { float st = mNoise(vWPos.xz * 74.0) * 0.6 + mNoise(vWPos.xz * 31.0 + 5.0) * 0.4; diffuseColor.rgb *= 1.0 + (st - 0.5) * 0.55 * cd * (1.0 - 0.6 * uWet); } }
+  { float cd = 1.0 - smoothstep(6.0, 26.0, distance(cameraPosition, vWPos)); if (cd > 0.01) { vec2 gp = mod(vFine, 64.0); float st = mNoise(gp * 74.0) * 0.6 + mNoise(gp * 31.0 + 5.0) * 0.4; diffuseColor.rgb *= 1.0 + (st - 0.5) * 0.55 * cd * (1.0 - 0.6 * uWet); } }
   // (tarmac is a warm grey: the sky's light alone made it blue)
   diffuseColor.rgb *= vec3(1.06, 1.0, 0.92);
   // dust blown on near the verge
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.26, 0.19, 0.13), (1.0 - smoothstep(0.0, 0.07, edge)) * 0.5 * (1.0 - uWet));
   // potholes: rare dark bowls
-  float ph = smoothstep(0.8, 0.86, mFbm(vWPos.xz * 0.55 + 31.0)) * step(0.72, mHash(floor(vWPos.xz / 9.0) + 2.0));
+  float ph = smoothstep(0.8, 0.86, mFbm(vFine * 0.55 + 31.0)) * step(0.72, mHash(floor(vFine / 9.0) + 2.0));
   diffuseColor.rgb *= 1.0 - 0.5 * ph;
   float kPot = ph, kTrack = tr;`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>

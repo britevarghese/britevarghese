@@ -19,7 +19,7 @@ const KEYS = [
 ];
 export const TIME_PRESETS = { morning: 7.2, day: 13, evening: 18.7, night: 23.3 };
 
-const c1 = new THREE.Color(), c2 = new THREE.Color(), _envTop = new THREE.Color();
+const _anti = new THREE.Color(), c1 = new THREE.Color(), c2 = new THREE.Color(), _envTop = new THREE.Color();
 function lerpColor(a, b, t, out) { c1.set(a); c2.set(b); return out.copy(c1).lerp(c2, t); }
 
 // weather states (rain 0..1, cloud cover 0..1, fog multiplier); storms add lightning and thunder
@@ -94,6 +94,18 @@ export class Environment {
     this.envCanvasKey = '';
   }
   setWeather(w) { this.targetWeather = w; }
+
+  // which way is east (1: +x, -1: -x), and how far to the north (+) or south (-) of overhead the sun passes
+  setSunPath(east, across) { this._east = east; this._across = across; this.envCanvasKey = ''; this.update(0, this.sun.target.position.clone(), true); }
+
+  // the horizon's colour some way round from the sun (az: 1 toward it, -1 opposite). With the sun low the glow is on
+  // its own side: opposite, the horizon is the earth's shadow coming up, a dull blue-mauve
+  _horAt(C, az, low, out) {
+    out.copy(C.skyHor);
+    const k = low * 0.82 * smoothstep(0.55, -0.6, az);
+    if (k > 0) { const l = out.r * 0.3 + out.g * 0.59 + out.b * 0.11; out.lerp(_anti.setRGB(l * 0.74, l * 0.72, l * 0.98), k); }
+    return out;
+  }
 
   // ------------------------------------------------------------------ sky
   _buildSky() {
@@ -205,11 +217,11 @@ export class Environment {
     const geo = this.sky.geometry;
     const pos = geo.attributes.position, col = geo.attributes.color;
     const v = new THREE.Vector3(), c = new THREE.Color();
-    const cloudDim = 1 - this.cloud * 0.45;
+    const cloudDim = 1 - this.cloud * 0.45, low = 1 - smoothstep(0.1, 0.45, Math.abs(sunDir.y)), sl = Math.hypot(sunDir.x, sunDir.z) || 1;
     for (let i = 0; i < pos.count; i++) {
       v.fromBufferAttribute(pos, i).normalize();
       const e = Math.max(0, v.y);
-      c.copy(C.skyHor).lerp(C.skyTop, Math.pow(smoothstep(0, 0.55, e), 0.8));
+      this._horAt(C, (v.x * sunDir.x + v.z * sunDir.z) / (sl * (Math.hypot(v.x, v.z) || 1)), low, c).lerp(C.skyTop, Math.pow(smoothstep(0, 0.55 - 0.13 * low, e), 0.8));
       // horizon glow towards the sun + city light pollution (warm) all around at night
       const toward = Math.max(0, v.dot(sunDir));
       const g = Math.pow(toward, 6) * smoothstep(0.5, 0, e) * (1 - this.state.night * 0.6);
@@ -237,7 +249,7 @@ export class Environment {
     U.uSunDir.value.copy(lightDir);
     const day = smoothstep(0.3, 2.8, sunI), oc = smoothstep(0.5, 1, cover);
     // the horizon the far ones fade into: the painted sky's (see _paintSky)
-    const hor = U.uHor.value.copy(C.skyHor), dim = 1 - cover * 0.45;
+    const hor = this._horAt(C, 0, 1 - smoothstep(0.1, 0.45, Math.abs(sunDir.y)), U.uHor.value), dim = 1 - cover * 0.45;
     if (oc > 0) { const l = (hor.r * 0.3 + hor.g * 0.59 + hor.b * 0.11) * 1.05; hor.lerp(_grey.setRGB(l, l * 1.01, l * 1.04), oc * 0.85); }
     hor.multiplyScalar(dim + (1 - dim) * 0.3);
     // sunlit: the sun's own colour (white at noon, orange at dusk, the moon's blue-grey at night); under a full lid
@@ -252,7 +264,7 @@ export class Environment {
   }
 
   // ------------------------------------------------------------------ reflection cubemap
-  _paintEnvMap(C) {
+  _paintEnvMap(C, sunDir) {
     const n = this.preset.envMapSize;
     const night = this.state.night;
     const key = `${n}:${Math.round(night * 10)}:${Math.round(this.hour)}:${Math.round(this.cloud * 4)}`;
@@ -262,7 +274,8 @@ export class Environment {
     const faces = [];
     // the cubemap also drives diffuse ambient: a pure zenith blue turns every road navy, so the
     // upper sky here is the average radiance of the dome (zenith blended toward the horizon)
-    const top = '#' + _envTop.copy(C.skyTop).lerp(C.skyHor, night > 0.5 ? 0.15 : 0.55).getHexString();
+    const low = 1 - smoothstep(0.1, 0.45, Math.abs(sunDir.y)), hor = new THREE.Color();
+    const top = '#' + _envTop.copy(C.skyTop).lerp(this._horAt(C, 0, low, hor), night > 0.5 ? 0.15 : 0.55 - 0.2 * low).getHexString();
     for (let f = 0; f < 6; f++) {
       const cv = document.createElement('canvas'); cv.width = cv.height = n;
       const ctx = cv.getContext('2d');
@@ -278,7 +291,7 @@ export class Environment {
       } else {
         const g = ctx.createLinearGradient(0, 0, 0, n);
         g.addColorStop(0, top);
-        g.addColorStop(0.46, '#' + C.skyHor.getHexString());
+        g.addColorStop(0.46, '#' + this._horAt(C, [sunDir.x, -sunDir.x, 0, 0, sunDir.z, -sunDir.z][f] / (Math.hypot(sunDir.x, sunDir.z) || 1), low, hor).getHexString());
         g.addColorStop(0.5, night > 0.5 ? '#1a1410' : '#6a6a68');
         g.addColorStop(1, night > 0.5 ? '#050506' : '#303032');
         ctx.fillStyle = g; ctx.fillRect(0, 0, n, n);
@@ -427,10 +440,10 @@ export class Environment {
     this.state.night = night;
     this.state.hour = this.hour;
 
-    // sun direction: rises east (+x), sets west
+    // sun direction: rises east (+x; -x in Kerala: see setSunPath), sets west
     const sunAng = ((this.hour - 6) / 12) * Math.PI;
     // mid-latitude path: the sun peaks ~57° up (not overhead), so buildings throw shadows across streets
-    const sunDir = new THREE.Vector3(Math.cos(sunAng), Math.sin(sunAng) * 0.78, 0.5).normalize();
+    const sunDir = new THREE.Vector3(Math.cos(sunAng) * (this._east ?? 1), Math.sin(sunAng) * 0.78, this._across ?? 0.5).normalize();
     const moonDir = new THREE.Vector3(-0.4, 0.55, -0.7).normalize();
     const lightDir = night > 0.6 ? moonDir : sunDir.y > 0.05 ? sunDir : moonDir;
     const cloudDim = 1 - this.cloud * 0.55;
@@ -468,7 +481,7 @@ export class Environment {
 
     if (changed) {
       this._paintSky(C, sunDir);
-      this._paintEnvMap(C);
+      this._paintEnvMap(C, sunDir);
       for (const fn of this.listeners) fn(this.state, this);
     }
 

@@ -68,14 +68,50 @@ function joinDeadEnds(driven) {
     d.P = out;
   });
 }
-function leftOffset(pts, off) {
+function leftOffset(pts, off) {   // (off: metres to the left, or one for each point)
   const out = [];
   for (let i = 0; i < pts.length; i++) {
     const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
     const dx = b[0] - a[0], dz = b[1] - a[1], l = hyp(dx, dz) || 1;
-    out.push([pts[i][0] + dz / l * off, pts[i][1] - dx / l * off]); // left of travel = (dz, -dx)
+    const o = typeof off === 'number' ? off : off[i];
+    out.push([pts[i][0] + dz / l * o, pts[i][1] - dx / l * o]); // left of travel = (dz, -dx)
   }
   return out;
+}
+// The two carriageways of a divided road close to one another (where it divides, they meet at a point on the map):
+// drawn round each one's own middle, their lanes crossed over there, and an auto waiting at the end of one stood in the
+// way of every bus setting out on the other (at Iritty, by the bridge). As they close up, their lanes move over to
+// where they'd be on one road with both ways on it: each to its left. P: a one-way piece; T: the others going the
+// other way near it. Gives [points (every 5 m), how far each has moved over 0..1], or null if none is near
+function twinned(P, near, T) {
+  const segs = [];
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const [x, z] of P) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+  for (const Q of T) for (let i = 1; i < Q.length; i++) {
+    const [ax, az] = Q[i - 1], [bx, bz] = Q[i];
+    if (Math.max(ax, bx) < x0 - near || Math.min(ax, bx) > x1 + near || Math.max(az, bz) < z0 - near || Math.min(az, bz) > z1 + near) continue;
+    const L = hyp(bx - ax, bz - az); if (L > 0.01) segs.push([ax, az, (bx - ax) / L, (bz - az) / L, L]);
+  }
+  if (!segs.length) return null;
+  const out = [], u = [];
+  let any = false;
+  for (let i = 0; i < P.length; i++) {
+    const a = P[i], b = P[Math.min(i + 1, P.length - 1)], L = hyp(b[0] - a[0], b[1] - a[1]), n = i === P.length - 1 ? 1 : Math.max(1, Math.ceil(L / 5));
+    const c = i === P.length - 1 ? P[i - 1] : a, d = norm(b[0] - c[0], b[1] - c[1]);
+    for (let k = 0; k < n; k++) {
+      const x = a[0] + (b[0] - a[0]) * k / n, z = a[1] + (b[1] - a[1]) * k / n;
+      let best = near;
+      for (const [ax, az, ux, uz, l] of segs) {
+        if (ux * d[0] + uz * d[1] > -0.6) continue;   // (only one going back the way this one comes)
+        const t = Math.max(0, Math.min(l, (x - ax) * ux + (z - az) * uz)), qx = ax + ux * t - x, qz = az + uz * t - z, dd = hyp(qx, qz);
+        // (on its right, as they are here; one drawn on the left is something else)
+        if (dd < best && (dd < 0.6 || (qx * -d[1] + qz * d[0]) / dd > 0.3)) best = dd;
+      }
+      out.push([x, z]); u.push(1 - best / near);
+      if (best < near) any = true;
+    }
+  }
+  return any ? [out, u] : null;
 }
 function bezier(a, c, b, n = 8) {
   const out = [];
@@ -220,7 +256,7 @@ export class KeralaLaneGraph {
         // short of the crossing road's carriageway (never out in the junction or in a lane)
         if (l.laneIndex === 0) {
           const ux = dx / L, uz = dz / L, lx = dz / L, lz = -dx / L, per = l.edge.type.lanes;
-          const off0 = l.edge.one ? -(per - 1) / 2 * (l.edge.lw ?? LANE_W) : (per - 0.5) * (l.edge.lw ?? LANE_W);
+          const off0 = l.edge.one ? (per - 1) / 2 * (l.edge.lw ?? LANE_W) : (per - 0.5) * (l.edge.lw ?? LANE_W);
           const nx = b[0] + ux * (2.5 + (l.cutEnd || 0)) - lx * off0, nz = b[1] + uz * (2.5 + (l.cutEnd || 0)) - lz * off0;   // the junction, on this road's centre line
           const cross = Math.max(4, ...E.filter((e) => e !== l.edge).map((e) => e.hw || 4)), side = (l.edge.hw || 4) + 0.9;
           // (the first spot off every carriageway: a twin carriageway, a slip road or a lane may run right beside)
@@ -274,6 +310,32 @@ export class KeralaLaneGraph {
       let a = 0;
       for (let i = 1; i < P.length; i++) if (i === P.length - 1 || uses.get(nodeKey(...P[i])) > 1) { pieces.push({ r, P: P.slice(a, i + 1) }); a = i; }
     }
+    const oneWay = pieces.filter((q) => q.r.flags & 1);
+    // a little road the map draws along a bigger one, on its very carriageway (a frontage lane, a mapper's second
+    // line): in this world the two are one strip of tarmac, and each one's cars met the other's head on in it. Its
+    // lanes stay, for the way they join up, but traffic keeps off them (quiet) where there's another way
+    const G = 40, big = new Map();
+    for (const { r, P } of pieces) if (r.cls <= 5) for (let i = 1; i < P.length; i++) {
+      const [ax, az] = P[i - 1], [bx, bz] = P[i];
+      for (let cx = Math.floor((Math.min(ax, bx) - 11) / G); cx <= Math.floor((Math.max(ax, bx) + 11) / G); cx++) for (let cz = Math.floor((Math.min(az, bz) - 11) / G); cz <= Math.floor((Math.max(az, bz) + 11) / G); cz++) {
+        const k = cx * 100003 + cz; let L = big.get(k); if (!L) big.set(k, L = []); L.push([ax, az, bx - ax, bz - az, r]);
+      }
+    }
+    const along = (r, P) => {
+      let n = 0, on = 0;
+      for (let i = 1; i < P.length; i++) {
+        const [ax, az] = P[i - 1], dx = P[i][0] - ax, dz = P[i][1] - az, L = hyp(dx, dz), m = Math.max(1, Math.round(L / 8));
+        for (let k = 0; k < m; k++) {
+          const x = ax + dx * (k + 0.5) / m, z = az + dz * (k + 0.5) / m; n++;
+          for (const [qx, qz, ux, uz, R] of big.get(Math.floor(x / G) * 100003 + Math.floor(z / G)) || []) {
+            if (R === r || R.cls >= r.cls || !!R.deck !== !!r.deck) continue;
+            const l2 = ux * ux + uz * uz || 1, t = Math.max(0, Math.min(1, ((x - qx) * ux + (z - qz) * uz) / l2));
+            if (hyp(qx + ux * t - x, qz + uz * t - z) < (R.cls <= 2 && R.lanes ? Math.max(ROAD_HALF[R.cls], R.lanes * 1.75) : ROAD_HALF[R.cls]) + 0.85 * ROAD_HALF[r.cls] && Math.abs(ux * dx + uz * dz) > 0.9 * Math.sqrt(l2) * L) { on++; break; }
+          }
+        }
+      }
+      return on > n * 0.6;
+    };
     for (const { r, P } of pieces) {
       if (due()) yield 'world:lanes+';
       let len = 0; for (let i = 1; i < P.length; i++) len += hyp(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
@@ -284,19 +346,25 @@ export class KeralaLaneGraph {
       const edge = { id: EDGE_ID++, type: { lanes: per }, cls: r.cls, name: r.name, one, hw: r.cls <= 2 && r.lanes ? Math.max(ROAD_HALF[r.cls], r.lanes * 1.75) : ROAD_HALF[r.cls] };
       // (lanes as wide as the road allows: on a narrow village road both ways share it, a car keeps off the edge)
       edge.lw = Math.min(LANE_W, one ? 2 * edge.hw / per : edge.hw / per);
+      const quiet = r.cls >= 4 && along(r, P);
       const a = nodeKey(...P[0]), b = nodeKey(...P[P.length - 1]), yA = yAt(r, P[0]), yB = yAt(r, P[P.length - 1]);
+      const twin = one && oneWay.length > 1 ? twinned(P, per * edge.lw, oneWay.filter((q) => q.P !== P).map((q) => q.P)) : null, lw2 = Math.min(LANE_W, edge.hw / per);
       for (const dir of one ? [1] : [1, -1]) {
-        const C = dir > 0 ? P : [...P].reverse();
+        const C = twin ? twin[0] : dir > 0 ? P : [...P].reverse();
         const from = dir > 0 ? a : b, to = dir > 0 ? b : a;
         for (let li = 0; li < per; li++) {
           // keep left: lane 0 is the outer (kerb) lane, further lanes towards the centre
-          const off = one ? (li - (per - 1) / 2) * edge.lw : (per - li - 0.5) * edge.lw;
-          let pts = leftOffset(C, off);
+          // (one way: about its own middle. It had them the wrong way round, lane 0 on the right: on every divided highway
+          // buses and autos pulled over from the outer lane across the other one, and left turns were made from it)
+          const off = one ? ((per - 1) / 2 - li) * edge.lw : (per - li - 0.5) * edge.lw;
+          let pts = leftOffset(C, twin ? twin[1].map((u) => off + ((per - li - 0.5) * lw2 - off) * u) : off);
           pts = trimLane(pts, 2.5, 2.5);
           if (pts.length < 2) continue;
           const lane = new Path(pts, { kind: 'lane', edge, dir, speed: SPEED[r.cls], laneIndex: li, lanes: per, from, to, signal: false, axis: 'x', tile: k, siblings: [], deck: !!r.deck });
           lane.yFrom = dir > 0 ? yA : yB; lane.yTo = dir > 0 ? yB : yA;
           lane.next = [];
+          if (quiet) lane.quiet = true;
+          if (twin) lane.tight = true;   // (moved over: no room to its left beyond its lane)
           mine.push(lane);
         }
       }

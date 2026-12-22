@@ -2,6 +2,7 @@
 // Rendering is decoupled: the physics state (VehicleState) can be replicated over the network.
 import { VehiclePhysics } from '../physics/VehiclePhysics.js';
 import { VehicleRenderer } from './VehicleRenderer.js';
+import { plateFor } from './Plates.js';
 
 let NEXT_ID = 1;
 export const FIXED_DT = 1 / 120;
@@ -14,6 +15,8 @@ export class Vehicle {
     this.carType = carType;
     this.physics = new VehiclePhysics({ ...params }, world);
     this.controls = { throttle: 0, brake: 0, steer: 0, handbrake: 0, nitro: false };
+    // (your own car keeps its number; every other one has its own)
+    if (role !== 'player') renderOpts = { plate: plateFor(carId, this.id * 13), ...renderOpts };
     this.renderer = render ? new VehicleRenderer(lib, carId, renderOpts) : null;
     this.acc = 0;
     this.fixedDt = role === 'player' ? FIXED_DT : 1 / 60;

@@ -157,7 +157,7 @@ export class KeralaWorld {
     M.klAO = new THREE.MeshBasicMaterial({ name: 'klAO', vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
     M.klBridge = new THREE.MeshStandardMaterial({ name: 'klBridge', color: 0x8f8c84, roughness: 0.92, side: THREE.DoubleSide });
     M.klShoulder = new THREE.MeshStandardMaterial({ name: 'klShoulder', color: 0xffffff, vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
-    if ((preset?.textureSize || 0) > 256) addSurfaceGrain(M.klShoulder, { stain: 0, bump: 0.7 });   // (trodden earth and gravel, not a painted strip)
+    if ((preset?.textureSize || 0) > 256) addSurfaceGrain(M.klShoulder, { stain: 0, bump: 2 });   // (trodden earth and gravel, not a painted strip)
     M.klDirtRoad = new THREE.MeshStandardMaterial({ name: 'klDirt', color: 0x7a5c46, roughness: 1 });
     M.klWater = waterMaterial(); opts.look?.waterLook(M.klWater, M.klWater.userData.u, WAVES);
     this.palmGeo = palmGeometry();

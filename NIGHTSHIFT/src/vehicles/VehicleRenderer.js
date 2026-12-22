@@ -9,6 +9,7 @@ import { Rider, SkinnedRider } from './Rider.js';
 import { FPDriver } from './Driver.js';
 import { fitSteeringWheel, detachSteeringWheel } from './SteeringWheel.js';
 import { prepareCar, dressCarMaterial, cloneCarMaterial, carEnv } from './CarMaterials.js';
+import { plateMesh, plateFor, plateLamp } from './Plates.js';
 
 const glowRed = () => radialGlow('rgba(255,60,50,1)', 'rgba(255,20,20,0.3)');
 const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _pv = new THREE.Vector3(), _pp = new THREE.Vector3(), _ax = new THREE.Vector3(1, 0, 0), _az = new THREE.Vector3(0, 0, 1);
@@ -113,6 +114,9 @@ function policeWordTexture() {
   return _policeWord;
 }
 
+// (a garage car's own number, from its name)
+const plateSeed = (id) => { let h = 7; for (const ch of String(id)) h = (Math.imul(h, 31) + ch.charCodeAt(0)) | 0; return h; };
+
 export class VehicleRenderer {
   // opts: {lod: 'full'|'auto', headlights: 0..2 spotlights, police: bool, shadow: bool}
   constructor(lib, carId, opts = {}) {
@@ -159,6 +163,7 @@ export class VehicleRenderer {
     // marker positions in body space (stand-ins are scaled, so store scaled copies)
     lod0.traverse((o) => { if (!o.isMesh && o.name && !this.markers[o.name]) this.markers[o.name] = this.standIn ? { name: o.name, position: o.position.clone().multiply(this.scaleV) } : o; });
     this._lod0 = lod0;
+    { const m = plateMesh(this.modelId, opts.plate ?? plateFor(carId, plateSeed(carId))); if (m) { if (this.standIn) m.scale.copy(this.scaleV); this.plates = m; this.body.add(m); } }
     // hinged front doors (imported cars): door_L / door_R pivot on their front edge
     this.doors = {};
     for (const [side, k] of [[1, 'L'], [-1, 'R']]) {
@@ -509,7 +514,7 @@ export class VehicleRenderer {
   // greys and blacks (glass, tyres, trim, grille) are left alone
   _policeWhite() {
     this.body.traverse((o) => {
-      if (!o.isMesh || !o.material || Array.isArray(o.material) || o.material.userData?.policeWhite || /^(glass|lens|taillens|headlight|taillight)/.test(o.material.userData?.kind || '')) return;
+      if (!o.isMesh || !o.material || Array.isArray(o.material) || o.material.userData?.policeWhite || /^(glass|lens|taillens|headlight|taillight|plate)/.test(o.material.userData?.kind || '')) return;
       const m = carEnv.use(o.material.clone()); m.userData = { ...m.userData, policeWhite: true };
       m.onBeforeCompile = (sh) => {
         sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
@@ -975,6 +980,7 @@ export class VehicleRenderer {
     // lights
     const night = env?.night ?? 1;
     this.night = night;
+    if (this.plates) plateLamp(night > 0.35 ? 1 : 0);
     const hOn = night > 0.35 || (env?.rain > 0.5);
     const braking = s.brake > 0.1 && Math.abs(s.speed) > 0.5;
     this.brake = lerp(this.brake, braking ? 1 : 0, 0.4);

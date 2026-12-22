@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 import { mergeFast as mergeGeometries } from '../core/MergeFast.js';   // (three's, with a fast path: see there)
 import { TILE, C, ROAD_HALF } from './KeralaTile.js';
-import { TreeImpostors, measure, CROWN_AO, DITHER } from './TreeImpostors.js';
+import { TreeImpostors, measure, CROWN_AO, LEAF_SHEEN, LEAF_LIGHT, DITHER } from './TreeImpostors.js';
 // (not Math.hypot: a new boxed number every call)
 const hyp = (a, b) => Math.sqrt(a * a + b * b);
 
@@ -24,7 +24,7 @@ const WHITE = new THREE.Color(1, 1, 1);
 const MODELS = { [KIND.palm]: 'props/tree_coconut.glb', [KIND.broad]: 'props/tree_broad.glb', [KIND.banana]: 'props/tree_banana.glb', [KIND.areca]: ['props/tree_coconut.glb', 0.5] };
 
 // the models' leaves are paler than leaves are in this light: deeper and greener
-const LEAF = { all: new THREE.Color(0.72, 0.86, 0.5), [KIND.palm]: new THREE.Color(0.86, 0.95, 0.62), [KIND.areca]: new THREE.Color(0.86, 0.95, 0.62), [KIND.banana]: new THREE.Color(0.8, 0.95, 0.6) };
+const LEAF = { all: new THREE.Color(0.5, 0.55, 0.3), [KIND.palm]: new THREE.Color(0.86, 0.95, 0.62), [KIND.areca]: new THREE.Color(0.86, 0.95, 0.62), [KIND.banana]: new THREE.Color(0.8, 0.95, 0.6) };
 
 // atlas regions (u0, v0, u1, v1), v up
 const AW = 512, AH = 256;
@@ -366,7 +366,8 @@ function modelMaterial(U, src, crown) {
       .replace('#include <map_fragment>', 'if (uSwap > 0.5 && vSwap > ign(gl_FragCoord.xy)) discard;\n#include <map_fragment>');
     if (leaf) f = f.replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\n diffuseColor.rgb *= crownAO(vPl, uCC, uCE);')
       .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
-        normal *= faceDirection; normal = normalize(mix(normal, normalize((viewMatrix * vec4(normalize((vPl - uCC) / uCE + vec3(0.0, 0.3, 0.0)), 0.0)).xyz), 0.6));`);
+        normal *= faceDirection; normal = normalize(mix(normal, normalize((viewMatrix * vec4(normalize((vPl - uCC) / uCE + vec3(0.0, 0.3, 0.0)), 0.0)).xyz), 0.6));`)
+      .replace('#include <lights_physical_fragment>', LEAF_SHEEN).replace('#include <lights_fragment_end>', 'const float lf = 1.0;\n' + LEAF_LIGHT);
     sh.fragmentShader = f;
   };
   m.customProgramCacheKey = () => 'klTreeModel' + (leaf ? 'A' : '');

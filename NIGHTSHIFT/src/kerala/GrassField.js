@@ -12,7 +12,7 @@ import { C, TILE } from './KeralaTile.js';
 
 const CELL = 3;
 // how thickly each kind of ground is grown over (0: bare)
-const GROW = { [C.grass]: 1, [C.land]: 0.85, [C.scrub]: 0.9, [C.grove]: 0.7, [C.forest]: 0.6, [C.wetland]: 0.9, [C.religious]: 0.5, [C.town]: 0.3 };
+const GROW = { [C.grass]: 1, [C.land]: 0.85, [C.scrub]: 0.9, [C.grove]: 0.7, [C.forest]: 0.6, [C.wetland]: 0.9, [C.religious]: 0.6, [C.town]: 0.7 };
 const hash = (i, j, k) => { let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263) ^ Math.imul(k + 1, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
 // blades fanning up from a root, dark at the foot and light at the tip, in greys (the tuft's own colour tints it)
@@ -21,11 +21,12 @@ function bladeTex() {
   const g = cv.getContext('2d');
   let s = 977;
   const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < 46; i++) {
-    const x0 = 64 + (rnd() - 0.5) * 78, lean = (rnd() - 0.5) * 50, h = 50 + rnd() * 76, w = 1.8 + rnd() * 2.6;
+  for (let i = 0; i < 26; i++) {
+    // (thinning and shorter toward the sides, so neighbouring tufts run into each other and none reads as a card)
+    const u = (rnd() + rnd()) / 2 - 0.5, x0 = 64 + u * 112, lean = (rnd() - 0.5) * 44 + u * 26, h = (40 + rnd() * 86) * (1 - Math.abs(u) * 0.8), w = 2 + rnd() * 3.2;
     const tip = [x0 + lean, 128 - h], mid = [x0 + lean * 0.35, 128 - h * 0.55];
     const gr = g.createLinearGradient(0, 128, 0, 128 - h), l = 150 + rnd() * 90;
-    gr.addColorStop(0, `rgb(${l * 0.42},${l * 0.46},${l * 0.4})`); gr.addColorStop(1, `rgb(${l},${l},${l * 0.92})`);
+    gr.addColorStop(0, `rgb(${l * 0.6},${l * 0.62},${l * 0.52})`); gr.addColorStop(1, `rgb(${l},${l},${l * 0.92})`);
     g.fillStyle = gr;
     g.beginPath(); g.moveTo(x0 - w, 128); g.quadraticCurveTo(mid[0] - w * 0.6, mid[1], tip[0], tip[1]); g.quadraticCurveTo(mid[0] + w * 0.6, mid[1], x0 + w, 128); g.fill();
   }
@@ -34,13 +35,17 @@ function bladeTex() {
   return t;
 }
 
-// two crossed cards, the root at the origin, every normal straight up
+// a patch of sward 1.4 m across: two dozen small cards of blades standing about in it every way, taller in the middle, the
+// root at the origin, every normal straight up
 function tuftGeometry() {
   const pos = [], uv = [], nor = [], idx = [];
-  for (let k = 0; k < 2; k++) {
-    const a = (k / 2) * Math.PI, cx = Math.cos(a) * 0.3, cz = Math.sin(a) * 0.3, o = k * 4;
-    pos.push(-cx, 0, -cz, cx, 0, cz, cx, 0.24, cz, -cx, 0.24, -cz);
-    uv.push(0, 0, 1, 0, 1, 1, 0, 1);
+  let s = 4211; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  for (let k = 0; k < 24; k++) {
+    // (spread by the golden angle: no gaps, no rows)
+    const r = Math.sqrt((k + 0.3) / 24) * 0.72, t = k * 2.39996 + rnd() * 0.5, x = Math.cos(t) * r, z = Math.sin(t) * r, a = t * 1.7 + rnd(), w = 0.09 + rnd() * 0.07, h = (0.19 - r * 0.1) * (0.6 + rnd() * 0.75);
+    const cx = Math.cos(a) * w, cz = Math.sin(a) * w, o = k * 4, lx = (rnd() - 0.5) * 0.1, lz = (rnd() - 0.5) * 0.1, m = rnd() < 0.5;
+    pos.push(x - cx, 0, z - cz, x + cx, 0, z + cz, x + cx + lx, h, z + cz + lz, x - cx + lx, h, z - cz + lz);
+    uv.push(m ? 1 : 0, 0, m ? 0 : 1, 0, m ? 0 : 1, 1, m ? 1 : 0, 1);
     for (let i = 0; i < 4; i++) nor.push(0, 1, 0);
     idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
   }
@@ -127,15 +132,17 @@ export class GrassField {
       const grow = T?.ready ? GROW[T.classAt(-x - T.E0, z - T.N0)] || 0 : 0;
       // (2.4 m clear of the carriageway: its verge, kerb and drain are earth and stone)
       if (hash(i, j, t * 5 + 2) >= grow || !W.offCarriageway(x, z, 2.4)) { mesh.setMatrixAt(base + t, ZERO); continue; }
-      const h = hash(i, j, t * 5 + 3), sc = 0.7 + h * 0.75;
+      const h = hash(i, j, t * 5 + 3), sc = 0.7 + h * 0.6;
       _p.set(x - O.x, W.groundHeight(x, z) - 0.02, z - O.z);
-      _q.setFromAxisAngle(_up, hash(i, j, t * 5 + 4) * Math.PI);
+      _q.setFromAxisAngle(_up, hash(i, j, t * 5 + 4) * Math.PI * 2);
       _m.compose(_p, _q, _s.set(sc, sc * (0.8 + hash(j, i, t) * 0.7), sc));
       mesh.setMatrixAt(base + t, _m);
       this.root?.setXYZ(base + t, _p.x, _p.y, _p.z);
       // a plant's own green, drier here and lusher there in drifts some metres across
       const dr = 0.5 + 0.5 * Math.sin(x * 0.043 + Math.sin(z * 0.031) * 2.1) * Math.cos(z * 0.037 + 1.3), v = 0.8 + h * 0.35;
-      mesh.setColorAt(base + t, _c.setRGB((0.2 + 0.15 * dr) * v, (0.34 + 0.08 * dr) * v, (0.095 + 0.035 * dr) * v));
+      // (and one in nine gone to straw)
+      if (hash(j, t, i) < 0.11) mesh.setColorAt(base + t, _c.setRGB(0.42 * v, 0.36 * v, 0.17 * v));
+      else mesh.setColorAt(base + t, _c.setRGB((0.17 + 0.16 * dr) * v, (0.27 + 0.09 * dr) * v, (0.065 + 0.035 * dr) * v));
     }
     return true;
   }
@@ -161,21 +168,29 @@ export class GrassField {
     // ground still being built, a look every quarter of a second, not every frame)
     if (ci === this.ci && cj === this.cj && (this.wait = (this.wait || 0) - dt) > 0) return;
     this.ci = ci; this.cj = cj;
-    let budget = 70, filled = false, changed = false, pending = false;
+    let budget = Math.max(12, Math.round(420 / this.K)), filled = false, changed = false, pending = false;   // (tufts a frame, whatever their number a cell)
+    const at = this.touched ||= []; at.length = 0;   // (the slots written this time)
     const H = this.held, B = this.bare;
     for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) {
       // the world cell this slot stands for now: the one in [ci, ci + N) that is a (mod N)
       const i = ci + ((((a - ci) % N) + N) % N), j = cj + ((((b - cj) % N) + N) % N), k = b * N + a, s = k * 2;
       if (H[s] === i && H[s + 1] === j) continue;
       if (budget <= 0) { pending = true; continue; }
-      if (this._fill(a, b, i, j)) { H[s] = i; H[s + 1] = j; B[k] = 0; budget--; filled = changed = true; continue; }
+      if (this._fill(a, b, i, j)) { H[s] = i; H[s + 1] = j; B[k] = 0; budget--; filled = changed = true; at.push(k); continue; }
       // not yet: the cell it held before is out of the square, so those tufts are put away (once)
       pending = true; H[s] = 0x7fffffff;
-      if (!B[k]) { this._clear(a, b); B[k] = 1; changed = true; }
+      if (!B[k]) { this._clear(a, b); B[k] = 1; changed = true; at.push(k); }
     }
     this.pending = pending;
     this.wait = !pending ? 0.5 : filled ? 0 : 0.25;
-    if (changed) { mesh.instanceMatrix.needsUpdate = true; if (filled) { mesh.instanceColor.needsUpdate = true; if (this.root) this.root.needsUpdate = true; } }
+    if (!changed) return;
+    // (only the slots written go to the GPU, neighbours together: the whole square is over half a megabyte)
+    const send = (A) => {
+      const n = this.K * A.itemSize;
+      for (let q = 0; q < at.length;) { let e = q + 1; while (e < at.length && at[e] === at[e - 1] + 1) e++; A.addUpdateRange(at[q] * n, (e - q) * n); q = e; }
+      A.needsUpdate = true;
+    };
+    send(mesh.instanceMatrix); if (filled) { send(mesh.instanceColor); if (this.root) send(this.root); }
   }
 
   dispose() {

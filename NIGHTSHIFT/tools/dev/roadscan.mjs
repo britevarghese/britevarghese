@@ -7,7 +7,7 @@
 // --tiles N: instead, N map tiles picked over the whole state (every kind of country: --seed, --busy 1 the ones with
 // the most in them), each built on its own and every lane in it scanned the same way: the worst of each. Roads nobody
 // has driven yet.
-//   node tools/dev/roadscan.mjs --port N --tiles 12 [--seed 1] [--busy 1]
+//   node tools/dev/roadscan.mjs --port N --tiles 12 [--seed 1] [--busy 1] [--list 'tx,tz;tx,tz': these tiles]
 import { launch } from './pw.mjs';
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, arr) => { if (a.startsWith('--')) acc.push([a.slice(2), arr[i + 1]]); return acc; }, []));
 const port = args.port || 3311, radius = +(args.radius || 700);
@@ -21,7 +21,7 @@ if (args.tiles) {
   await p.addInitScript(`localStorage.clear(); localStorage.setItem('nightshift.settings', JSON.stringify({graphics:{quality:'low',detectedQuality:'low',backend:'webgl2'}}))`);
   await p.goto(`http://localhost:${port}/`);
   await p.waitForFunction(() => window.NIGHTSHIFT && window.NIGHTSHIFT.state.mode === 'menu', null, { timeout: 300000 });
-  const list = await p.evaluate(([n, seed, busy]) => {
+  const list = args.list ? await p.evaluate(() => { const G = window.NIGHTSHIFT; G.rm.renderer.setAnimationLoop(null); G.world.warm = null; }).then(() => args.list.split(';').map((v) => v.split(',').map(Number))) : await p.evaluate(([n, seed, busy]) => {
     const G = window.NIGHTSHIFT, W = G.world; G.rm.renderer.setAnimationLoop(null); W.warm = null;
     let s = seed * 7919 + 13; const R = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
     let T = [...W.tileSet.keys()].map((k) => k.split(',').map(Number)); const size = (t) => { const q = W.tileSet.get(W.key(t[0], t[1])) || []; return (q[4] || 0) + (q[5] || 0); };
@@ -44,9 +44,12 @@ if (args.tiles) {
           const yp = ys.length ? ys[ys.length - 1] : NaN, y0 = yp === yp ? yp + 0.15 : deck ? 1e4 : flat(tmp.x, tmp.z, -1e4) + 0.15, y = flat(tmp.x, tmp.z, y0);
           ys.push(y); at.push([tmp.x, tmp.z]);
           // something solid standing on the lane's line (0.8 m either side of it), at a car's height
-          if (path.kind !== 'connector' && hits.length < 6) for (const c of W.collision.query(tmp.x - 1, tmp.z - 1, tmp.x + 1, tmp.z + 1, q)) {
+          if (path.kind !== 'connector' && hits.length < 6 && (!hits.length || path !== q.last || s > q.s + 15)) for (const c of W.collision.query(tmp.x - 1, tmp.z - 1, tmp.x + 1, tmp.z + 1, q)) {
             if (c.off || c.h < y + 0.5) continue; const lx = (tmp.x - c.cx) * c.cos - (tmp.z - c.cz) * c.sin, lz = (tmp.x - c.cx) * c.sin + (tmp.z - c.cz) * c.cos;
-            if (Math.abs(lx) < c.hx + 0.8 && Math.abs(lz) < c.hz + 0.8) { hit++; hits.push(`${c.kind} at ${tmp.x.toFixed(0)},${tmp.z.toFixed(0)} on a lane cls ${path.edge?.cls}`); break; }
+            if (Math.abs(lx) < c.hx + 0.8 && Math.abs(lz) < c.hz + 0.8) {
+              hit++; q.last = path; q.s = s; const e = -tmp.x - t.E0, n = tmp.z - t.N0; let rd = 1e9, rh = 0; for (const r of t.roads) for (let i = 1; i < r.pts.length; i++) { const [ae, an] = r.pts[i - 1], [be, bn] = r.pts[i], dx = be - ae, dy = bn - an, l2 = dx * dx + dy * dy || 1, k = Math.max(0, Math.min(1, ((e - ae) * dx + (n - an) * dy) / l2)), dd = Math.hypot(ae + dx * k - e, an + dy * k - n); if (r.cls === path.edge?.cls && dd < rd) { rd = dd; rh = path.edge.hw; } }
+              hits.push(`${c.kind} (${c.hx.toFixed(2)} x ${c.hz.toFixed(1)}, ${(c.h - y).toFixed(1)} m high) ${Math.max(0, Math.abs(lx) - c.hx).toFixed(2)},${Math.max(0, Math.abs(lz) - c.hz).toFixed(2)} m off the lane's line at ${tmp.x.toFixed(1)},${tmp.z.toFixed(1)}, cls ${path.edge?.cls} s ${s.toFixed(0)}/${path.length.toFixed(0)}, ${rd.toFixed(1)} m from the road's middle (half ${rh})`); break;
+            }
           }
         }
         km += path.length / 1000; let worst = 0, wi = -1;

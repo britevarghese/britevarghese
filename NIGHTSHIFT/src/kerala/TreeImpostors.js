@@ -12,6 +12,16 @@ export const DITHER = `float ign(vec2 p) { return fract(52.9829189 * fract(dot(p
 
 // the crown's own shade: leaves deep inside it see little of the sky. (centre, and half its size; 0 at the middle)
 export const CROWN_AO = `float crownAO(vec3 p, vec3 c, vec3 e) { float d = length((p - c) / e); return mix(0.42, 1.0, smoothstep(0.25, 0.95, d)) * mix(0.78, 1.0, smoothstep(-0.9, 0.5, (p.y - c.y) / e.y)); }`;
+// How leaves take the light: thin and waxy, they shine less than a wall does (the sun's sheen on a palm's fronds came
+// out chalk white), and the sun behind one comes through it yellow-green (the fronds away from the sun were black).
+// Put after three's own sums; lf: 0 (bark) to 1 (leaf)
+export const LEAF_SHEEN = '#include <lights_physical_fragment>\n material.specularColor *= 0.3; material.specularColorBlended *= 0.3; material.specularF90 = 0.35;';
+export const LEAF_LIGHT = `#include <lights_fragment_end>
+  #if NUM_DIR_LIGHTS > 0
+    { float thru = max(0.0, dot(-normal, directLight.direction)), graze = 1.0 - abs(dot(normal, directLight.direction));
+      reflectedLight.directDiffuse += lf * directLight.color * RECIPROCAL_PI * (0.62 * thru + 0.16 * graze) * diffuseColor.rgb * vec3(1.25, 1.35, 0.5); }
+  #endif
+  reflectedLight.indirectDiffuse *= 1.0 + 0.35 * lf;`;
 
 const bakeMat = (mode, src, crown) => new THREE.ShaderMaterial({
   side: THREE.DoubleSide, toneMapped: false,
@@ -157,7 +167,9 @@ export class TreeImpostors {
           vec3 nm = textureGrad(tNor, gCell, dFdx(vI) / vec2(${VIEWS}.0, uRows), dFdy(vI) / vec2(${VIEWS}.0, uRows)).xyz * 2.0 - 1.0;
           vec3 nw = vec3(nm.x * vYaw.x + nm.z * vYaw.y, nm.y, -nm.x * vYaw.y + nm.z * vYaw.x);
           vec3 normal = normalize((viewMatrix * vec4(nw + vec3(0.0, 1e-4, 0.0), 0.0)).xyz); vec3 nonPerturbedNormal = normal; float faceDirection = 1.0;`)
-        .replace('#include <alphatest_fragment>', '');
+        .replace('#include <alphatest_fragment>', '')
+        .replace('#include <lights_physical_fragment>', LEAF_SHEEN)
+        .replace('#include <lights_fragment_end>', 'float lf = smoothstep(-0.01, 0.02, diffuseColor.g - diffuseColor.r);\n' + LEAF_LIGHT);
     };
     m.customProgramCacheKey = () => 'klImpostor' + mode;
     return m;

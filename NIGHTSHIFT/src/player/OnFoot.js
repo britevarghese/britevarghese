@@ -3,6 +3,7 @@
 // throws the driver out and turns the car into a drivable vehicle; your previous car stays parked
 // where you left it (and returns to your garage if you wander far away). The police can chase and arrest you on foot.
 import { Pistol } from './Pistol.js';
+import { plateFor } from '../vehicles/Plates.js';
 import * as THREE from 'three';
 import { clamp, damp } from '../core/util.js';
 import { Vehicle, FIXED_DT } from '../vehicles/Vehicle.js';
@@ -453,7 +454,7 @@ export class OnFoot {
   _jack(c) {
     const g = this.game, def = TRAFFIC_VEHICLES[c.type];
     if (!def || !g.lib.has(c.type)) return null;
-    const v = new Vehicle({ carId: c.type, params: { ...def.params }, world: g.world, lib: g.lib, role: 'player', carType: def.carType, renderOpts: { headlights: g.preset.headlightSpots, shadow: g.preset.shadows !== 'off', lodDistance: 1e9 } });
+    const v = new Vehicle({ carId: c.type, params: { ...def.params }, world: g.world, lib: g.lib, role: 'player', carType: def.carType, renderOpts: { headlights: g.preset.headlightSpots, shadow: g.preset.shadows !== 'off', lodDistance: 1e9, plate: c.plate ?? plateFor(c.type, c.id) } });
     // (a vehicle in its own painted livery, an auto, a bus, keeps it: its traffic 'colour' is only an untinted white)
     const col = c.spec?.livery || def.livery ? 'factory' : '#' + new THREE.Color(c.color ?? 0x888888).getHexString();
     v.renderer.applyCustom({ paint: col, finish: 'gloss', wheel: 0, tint: 0.2 });

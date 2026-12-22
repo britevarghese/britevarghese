@@ -7,7 +7,7 @@ import { MeshBasicNodeMaterial, MeshLambertNodeMaterial } from 'three/webgpu';
 import {
   Fn, Loop, select, uv, vec2, vec3, vec4, float, int, uniform, texture, rtt, getViewPosition, screenCoordinate, floor,
   positionWorld, positionLocal, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, modelViewMatrix, modelWorldMatrix,
-  attribute, materialColor, positionGeometry, normalize, cross, dot, abs, max, min, mix, clamp, smoothstep, exp, pow, sqrt, sin, cos, fract, length, distance,
+  attribute, materialColor, positionGeometry, normalize, cross, dot, abs, max, min, mix, clamp, smoothstep, exp, pow, sqrt, sin, cos, fract, length, distance, mod, varying,
 } from 'three/tsl';
 
 // ---------------------------------------------------------------------------------------------- the cloud dome
@@ -79,11 +79,17 @@ export function treeSwap(m, U, mode, crown = null) {
 // where the grass has worn through; tea at its average colour (the hedges' rows are the WebGL shader's only).
 export function terrainLook(m, detail, canal) {
   const wp = positionWorld, D = (q) => texture(detail, q).rgb;
-  const dA = D(wp.xz.div(2.4)), dB = D(wp.zx.div(11).add(0.31)), dC = D(wp.xz.div(71).add(0.17)), base = texture(m.map, uv());
+  // (the fine patterns by the tile's own coordinates: see Materials.keralaRoadMaterial's vFine)
+  const fine = varying(positionLocal.xz.add(mod(modelWorldMatrix.element(3).xz, 8000)));
+  const dA = D(fine.div(2.4)), dB = D(wp.zx.div(11).add(0.31)), dC = D(wp.xz.div(71).add(0.17)), base = texture(m.map, uv());
   if (canal) m.maskNode = texture(canal, uv()).r.lessThanEqual(0.5);
   const green = clamp(base.g.sub(max(base.r, base.b)).mul(9), 0, 1);
   let c = base.rgb.mul(mix(float(1), dA.r.mul(0.92).add(0.42), mix(float(0.4), float(1), green))).mul(dB.g.mul(0.4).add(0.74));
   c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))), green.mul(0.16));
+  const nk = smoothstep(9, 48, distance(wp, cameraPosition)).oneMinus(), dN = D(fine.yx.div(6.1).add(0.53));
+  const cl = smoothstep(0.37, 0.63, D(fine.div(2.3).add(0.21)).g.mul(0.6).add(dN.g.mul(0.4))), bl = clamp(dN.r.sub(0.5).mul(1.5).add(0.5), 0, 1);
+  const sw = mix(vec3(0.42, 0.4, 0.17), vec3(0.96, 0.9, 0.48), cl).mul(bl.mul(1.1).add(0.35));
+  c = c.mul(mix(vec3(1), mix(vec3(bl.mul(0.5).add(0.72)), sw, green), nk)).mul(mix(vec3(1), vec3(0.86, 0.84, 0.6), green));
   c = c.mul(mix(vec3(1.16, 1.06, 0.8), vec3(0.8, 0.95, 0.88), smoothstep(0.3, 0.7, dC.b.mul(0.6).add(dB.b.mul(0.4)))));
   c = mix(c, vec3(0.2, 0.115, 0.07).mul(dA.r.mul(0.6).add(0.7)), smoothstep(0.56, 0.74, dC.g.mul(0.55).add(dB.r.mul(0.45))).mul(green).mul(0.6));
   m.colorNode = mix(c, vec3(0.075, 0.13, 0.027), clamp(base.a.oneMinus().mul(2.2).sub(0.05), 0, 1));
@@ -101,6 +107,13 @@ export function waterLook(m, u, W) {
   m.positionNode = positionLocal.add(vec3(0, 1, 0).mul(H(q0).mul(0.6)));
   m.normalNode = normalize(cameraViewMatrix.mul(vec4(normalize(vec3(S.x.negate(), 1, S.y.negate())), 0)).xyz);
   m.colorNode = mix(materialColor.rgb, vec3(0.16, 0.42, 0.4), clamp(H(lp).mul(5).add(0.3), 0, 1).mul(0.45));
+  return m;
+}
+
+// traffic's number plates (Plates.js): each instance its own part of the texture
+export function plateLook(m) {
+  const a = attribute('aPlate', 'vec4'), t = texture(m.map, uv().mul(a.zw).add(a.xy));
+  m.colorNode = t; m.emissiveNode = t.rgb.mul(uniform(0).onRenderUpdate(() => m.emissiveIntensity));
   return m;
 }
 

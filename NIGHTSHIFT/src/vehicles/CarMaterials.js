@@ -104,6 +104,28 @@ const LOOK = {
 // the names the renderers look for; a kind not here keeps its material's own name (made one of a kind)
 const NAMED = { paint: 'paint', skin: 'paint', glass: 'glass', glassdark: 'glassdark', lens: 'glass_lens', taillens: 'glass_tail', headlight: 'headlight', taillight: 'taillight', caliper: 'caliper' };
 
+// Triangles laid the wrong way round for their own normals (parts mirrored by the model's maker: the left wheels, a
+// door, half a bonnet). Drawn from both sides, a triangle seen from behind has its normal turned about, so those parts
+// were lit from the wrong side: pale tyres in the shade, a panel dark in the sun. Turned round here. (A few triangles of
+// each part are tried first; only a part with some of them wrong is gone through)
+function wound(g) {
+  const P = g.attributes.position, N = g.attributes.normal, ix = g.index;
+  if (!P || !N || !ix) return;
+  const p = P.array ?? P.data.array, n = N.array ?? N.data.array, ps = P.isInterleavedBufferAttribute ? P.data.stride : P.itemSize, po = P.offset || 0, ns = N.isInterleavedBufferAttribute ? N.data.stride : N.itemSize, no = N.offset || 0;
+  const wrong = (I, i) => {
+    const A = I[i], B = I[i + 1], C = I[i + 2], a = A * ps + po, b = B * ps + po, c = C * ps + po, e = A * ns + no, f = B * ns + no, h = C * ns + no;
+    const ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2];
+    return (uy * vz - uz * vy) * (n[e] + n[f] + n[h]) + (uz * vx - ux * vz) * (n[e + 1] + n[f + 1] + n[h + 1]) + (ux * vy - uy * vx) * (n[e + 2] + n[f + 2] + n[h + 2]) < 0;
+  };
+  const T = Math.floor(ix.count / 3), st = Math.max(1, Math.floor(T / 60));
+  let k = 0, bad = 0;
+  for (let t = 0; t < T; t += st) { k++; if (wrong(ix.array, t * 3)) bad++; }
+  if (bad / k < 0.08) return;
+  const I = ix.array.slice();   // (its own: another part may share the list)
+  for (let i = 0; i + 2 < I.length; i += 3) if (wrong(I, i)) { const q = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = q; }
+  g.setIndex(new THREE.BufferAttribute(I, 1));
+}
+
 // A model's materials put right (once: its clones share them). key: the model's id; lite: a plain paint, without the
 // lacquer's second reflection (the low presets, a phone).
 export function prepareCar(key, scene, lite = false) {
@@ -129,7 +151,12 @@ export function prepareCar(key, scene, lite = false) {
     return out;
   };
   const conv = (m) => { if (!done.has(m)) done.set(m, make(m)); return done.get(m); };
-  scene.traverse((o) => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(conv) : conv(o.material); });
+  const seen = new Set();
+  scene.traverse((o) => {
+    if (!o.isMesh) return;
+    o.material = Array.isArray(o.material) ? o.material.map(conv) : conv(o.material);
+    if (!seen.has(o.geometry)) { seen.add(o.geometry); if ([].concat(o.material).every((m) => m.side === THREE.DoubleSide)) wound(o.geometry); }
+  });
 }
 
 function paintOf(key, m, lite) {
