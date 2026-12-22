@@ -1,10 +1,11 @@
 # Vehicle model credits
 
-The 31 vehicle models in this folder come from [Sketchfab](https://sketchfab.com). Every one of them is licensed
+The 31 TRAILBREAK models in this folder (and 29 of NIGHTSHIFT's in `nightshift/`, further down) come from [Sketchfab](https://sketchfab.com). Every one of them is licensed
 **CC BY 4.0** ([Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/)): you may
 use, change and share them, commercially too, as long as you credit the author, link the source and the licence, and say
-that they were changed. Each author and licence below was checked against Sketchfab on 2026-11-26; where an author has
-renamed their account since the model was downloaded, the old name is given too.
+that they were changed. Each author and licence below was checked against Sketchfab on 2026-11-26, and each model's page
+read again on 2026-12-22: none says it came from a game. Where an author has renamed their account since the model was
+downloaded, the old name is given too.
 
 They were converted for the TRAILBREAK game (`TRAILBREAK/tools/cars.py` on the `claude/sweet-volta-hxo6tl` branch of
 this repository), so none of them is the author's original file. **Changed in every model:** turned to face +Z, scaled
@@ -101,8 +102,85 @@ Besides the changes made to all of them (above):
 - `sti.glb` (Subaru Impreza WRX STi, GC8): Stretched 1.5% wide and 3.5% tall to the GC8's real size, the game draws its seats and dash.
 - `supra.glb` (Toyota Supra Turbo A80): Its brake calipers removed.
 
+## NIGHTSHIFT's vehicles (`nightshift/`)
+
+29 cars, bikes, buses and lorries from the NIGHTSHIFT game (`NIGHTSHIFT/public/assets/models/cars` on the
+`claude/sweet-volta-hxo6tl` branch), each `<id>.glb` as the game has it. All are from Sketchfab, licensed **CC BY 4.0**;
+each author and licence was checked against Sketchfab, and each model's page read, on 2026-12-22.
+
+Unlike the models above, these keep their wheels: each wheel is a node of its own (`wheel_FL`, `wheel_FR`, `wheel_RL`,
+`wheel_RR`; a bike's `wheel_F` and `wheel_R`), to be turned and steered. **Changed in every one:** scaled to the real
+vehicle's size, the wheels separated, simplified, the textures re-encoded as WebP and embedded, and the meshes
+compressed with `EXT_meshopt_compression` (three.js reads it with its `MeshoptDecoder`; Blender and some other tools need
+the file decompressed first, for example with `gltf-transform copy`).
+
+| File | Vehicle | Original model | Author | Source | Licence |
+|---|---|---|---|---|---|
+| `nightshift/bmw_m3_e30.glb` | BMW M3 (E30) | [FREE] BMW M3 E30 | [Martin Trafas](https://sketchfab.com/TinoD2) | [sketchfab.com/3d-models/…ac3c7013](https://sketchfab.com/3d-models/free-bmw-m3-e30-ac3c7013434e403e8faff87948caf422) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `nightshift/mazda_rx7_fd.glb` | Mazda RX-7 (FD) | Mazda RX-7 FD | [Lexyc16](https://sketchfab.com/Lexyc16) | [sketchfab.com/3d-models/…d35ff630](https://sketchfab.com/3d-models/mazda-rx-7-fd-d35ff630df614771b82e7b2f59035b1e) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `nightshift/porsche_930_turbo.glb` | Porsche 911 Turbo (930) | FREE 1975 Porsche 911 (930) Turbo | [Lionsharp Studios](https://sketchfab.com/lionsharp) | [sketchfab.com/3d-models/…8568d9d1](https://sketchfab.com/3d-models/free-1975-porsche-911-930-turbo-8568d9d14a994b9cae59499f0dbed21e) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `nightshift/nissan_skyline_r34.glb` | Nissan Skyline GT-R (R34) | Nissan Skyline R34 GT-R | [Lexyc16](https://sketchfab.com/Lexyc16) | [sketchfab.com/3d-models/…ff8fb225](https://sketchfab.com/3d-models/nissan-skyline-r34-gt-r-ff8fb2251dfa4bb9979e7022c5a6666c) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `nightshift/toyota_supra_mk4.glb` | Toyota Supra Turbo (A80) | Toyota Supra MK IV (1994) | [Martin Trafas](https://sketchfab.com/TinoD2) | [sketchfab.com/3d-models/…eb9bb1eb](https://sketchfab.com/3d-models/toyota-supra-mk-iv-1994-eb9bb1eb41db431cb078088ae1ce45f8) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `nightshift/honda_nsx_na1.glb` | Honda NSX (NA1) | Honda NSX 1990 | [Lexyc16](https://sketchfab.com/Lexyc16) | [sketchfab.com/3d-models/…1cc15628](https://sketchfab.com/3d-models/honda-nsx-1990-1cc15628a00a4739a6b6c01128927c8d) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `nightshift/porsche_911_gt3.glb` | Porsche 911 GT3 | Porsche 911 GT3 | [ChevroletSS](https://sketchfab.com/ChevroletSS) | [sketchfab.com/3d-models/…78d5c47a](https://sketchfab.com/3d-models/porsche-911-gt3-78d5c47ab2554c2592b7e499179a0792) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `nightshift/lamborghini_centenario.glb` | Lamborghini Centenario LP 770-4 | Lamborghini Centenario LP-770 Interior SDC | [SDC PERFORMANCE™️](https://sketchfab.com/Lambo_SC04) | [sketchfab.com/3d-models/…d679af35](https://sketchfab.com/3d-models/lamborghini-centenario-lp-770-interior-sdc-d679af35b5694301a185c7454a700c73) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `nightshift/harley_iron_883.glb` | Harley-Davidson Iron 883 | Harley Davidson Iron 883 2018 | [e-restrepo1114](https://sketchfab.com/EmanuelRestrepoVelez) | [sketchfab.com/3d-models/…94c9d48a](https://sketchfab.com/3d-models/harley-davidson-iron-883-2018-94c9d48a23a1407190e973001da63e50) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `nightshift/kawasaki_zx6r.glb` | Kawasaki Ninja ZX-6R | Kawasaki ninja ZX-6R | [valvetin](https://sketchfab.com/valvetin) | [sketchfab.com/3d-models/…4af2b684](https://sketchfab.com/3d-models/kawasaki-ninja-zx-6r-4af2b6840b8045a5af5e8df8a85f04fa) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `nightshift/yamaha_r1.glb` | Yamaha YZF-R1 | Yamaha R1 | [ejsnowy](https://sketchfab.com/ejsnowy) | [sketchfab.com/3d-models/…7b3343ad](https://sketchfab.com/3d-models/yamaha-r1-7b3343ad0c0f4cbe94238c734e1b731a) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `nightshift/suzuki_hayabusa.glb` | Suzuki Hayabusa (GSX1300R) | Suzuki Hayabusa | [JUSTGAME](https://sketchfab.com/JUSTGAME) | [sketchfab.com/3d-models/…121f40c2](https://sketchfab.com/3d-models/suzuki-hayabusa-121f40c2c0974fb08823f3bd93c578fe) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `nightshift/ducati_panigale_v4r.glb` | Ducati Panigale V4 R | DucatiV4R | [IrfanMuaz](https://sketchfab.com/IrfanMuaz) | [sketchfab.com/3d-models/…3f1067a8](https://sketchfab.com/3d-models/ducativ4r-3f1067a86c4c4c3bbfddf61ec0232446) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `nightshift/kawasaki_ninja_h2.glb` | Kawasaki Ninja H2 | Kawasaki ninja h2 2020 | [DR1KING100K](https://sketchfab.com/DR1KING100K) | [sketchfab.com/3d-models/…0ed1b0cc](https://sketchfab.com/3d-models/kawasaki-ninja-h2-2020-0ed1b0cc65de4225a7eac76f02d6bc30) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `nightshift/traffic_sedan.glb` | Toyota Camry | Toyota Camry 2020 | [ItsDiyor](https://sketchfab.com/ItsDiyor) | [sketchfab.com/3d-models/…236a5a6e](https://sketchfab.com/3d-models/toyota-camry-2020-236a5a6e2fa6420fbdf641f4800cd544) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `nightshift/traffic_suv.glb` | Mercedes-Benz G-Class | Mercedes Benz G-class W263 | [Lexyc16](https://sketchfab.com/Lexyc16) | [sketchfab.com/3d-models/…1a2a52b1](https://sketchfab.com/3d-models/mercedes-benz-g-class-w263-1a2a52b16cad4e618af347461817895c) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `nightshift/traffic_van.glb` | Mercedes-Benz Sprinter | Mercedes Benz Sprinter 2006 | [Max](https://sketchfab.com/Max-7215) | [sketchfab.com/3d-models/…f69de131](https://sketchfab.com/3d-models/mercedes-benz-sprinter-2006-f69de1315bb049c8946d57f6006acd73) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `nightshift/traffic_truck.glb` | Mitsubishi Fuso box truck | 2006 Mitsubishi Fuso | [tonielpro520](https://sketchfab.com/tonielpro520) | [sketchfab.com/3d-models/…34ade13d](https://sketchfab.com/3d-models/2006-mitsubishi-fuso-34ade13df9c543d3b5709b2f2f971b2e) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `nightshift/traffic_bus.glb` | City bus | Generic Town Bus | [own.guest](https://sketchfab.com/own.guest) | [sketchfab.com/3d-models/…14fe03d7](https://sketchfab.com/3d-models/generic-town-bus-14fe03d792914d51b6c6250b393c44fd) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `nightshift/kl_auto.glb` | Bajaj autorickshaw | Tuk Tuk Rikshaw | [alnmathew](https://sketchfab.com/alnmathew) | [sketchfab.com/3d-models/…0bdfdf97](https://sketchfab.com/3d-models/tuk-tuk-rikshaw-0bdfdf97a0f248008806840f7188367c) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `nightshift/kl_pvtbus2.glb` | Kerala private bus | KERALA BUS 3D MODEL | [rmxdesignz](https://sketchfab.com/rmxdesignz) | [sketchfab.com/3d-models/…a1f06445](https://sketchfab.com/3d-models/kerala-bus-3d-model-a1f06445141d4e68b500440570a72dbf) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `nightshift/kl_thar.glb` | Mahindra Thar | Mahendra Thar 3 Door | [Deepak Raj](https://sketchfab.com/doraemondt200) | [sketchfab.com/3d-models/…b044bb5c](https://sketchfab.com/3d-models/mahendra-thar-3-door-b044bb5c930b4924ad0f752080fedeb9) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `nightshift/kl_bolero.glb` | Mahindra Bolero | Bolero | [Waseem Kadri](https://sketchfab.com/Waseem_Kadri) | [sketchfab.com/3d-models/…9f1e594c](https://sketchfab.com/3d-models/bolero-9f1e594c45e24012b50992bbfeeecda0) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `nightshift/kl_lorry.glb` | Tata lorry | Indian Truck | [AFJAL ANSARI](https://sketchfab.com/afjalymail78692) | [sketchfab.com/3d-models/…8c7650b9](https://sketchfab.com/3d-models/indian-truck-8c7650b96d6846de8cc54391ab16cf20) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `nightshift/kl_scooter.glb` | Scooter | Scooter Motorcycle | [NORBERTO-3D](https://sketchfab.com/norberto3d) | [sketchfab.com/3d-models/…53474287](https://sketchfab.com/3d-models/scooter-motorcycle-53474287ff1045e49f82819f50b8736f) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `nightshift/kl_commuter.glb` | Commuter motorcycle | Bajaj pulsar 150 | [@ShreyanshChaurasia_12](https://sketchfab.com/shreyanshchaurasia13) | [sketchfab.com/3d-models/…06fac75c](https://sketchfab.com/3d-models/bajaj-pulsar-150-06fac75c72ed4780a19034447c81e72c) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `nightshift/kl_streetbike.glb` | Street motorcycle | pulsar 135 ls | [e-restrepo1114](https://sketchfab.com/EmanuelRestrepoVelez) | [sketchfab.com/3d-models/…36d04d99](https://sketchfab.com/3d-models/pulsar-135-ls-36d04d99171e4d59b540c25d8650dbd5) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `nightshift/kl_bullet.glb` | Classic motorcycle | Royal enfield classic 350 | [Mansoor](https://sketchfab.com/mansoorman) | [sketchfab.com/3d-models/…f6495bfb](https://sketchfab.com/3d-models/royal-enfield-classic-350-f6495bfbffe443e89c499a2ba8766c88) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `nightshift/kl_minitruck.glb` | Tata Ace | Mini-Truck | [ROY](https://sketchfab.com/roy.3dartist) | [sketchfab.com/3d-models/…71e49921](https://sketchfab.com/3d-models/mini-truck-71e499219de548a7a1be74c237b6a2fb) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+
+Two to know about:
+
+- `nightshift/traffic_van.glb`: The author writes on its page: "This model is not free of rights. You must inform me of your usage" (Discord: max7215).
+- `nightshift/kl_thar.glb`: Made with an AI tool (Meshy), as its page says.
+
+### Left out
+
+NIGHTSHIFT has 17 more vehicles, not copied here. A model on Sketchfab is labelled with a licence by whoever uploads it,
+and 16 of these were uploaded by someone who did not make them (ten of them say so on their page), so the label is not
+theirs to give and the model is not safe to pass on; the 17th is no longer on Sketchfab to check. They are listed so the
+choice can be checked; NIGHTSHIFT itself still uses them.
+
+| NIGHTSHIFT file | Vehicle | Sketchfab model | Why it is left out |
+|---|---|---|---|
+| `chevrolet_corvette_c8.glb` | Chevrolet Corvette Stingray (C8) | "2019 Chevrolet Corvette C8 Stingray" by Haris3D | its page says "Model Author: Creators of Forza Horizon 4, Textures: Forza Horizon 4 and Project CARS 3": taken from those games |
+| `traffic_hatch.glb` | Volkswagen Polo | "2016 Volkswagen Polo" by BHP3D | its page says it was "exported from a GTA SA mod", the model made by others (TURN10, the Forza studio, among them) |
+| `kl_scorpio.glb` | Mahindra Scorpio-N | "2022 Mahindra Scorpio-N" by BHP3D | "exported from a GTA SA mod", the model by Modding Beast |
+| `kl_m800.glb` | Maruti 800 | "Maruti 800 AC" by BHP3D | "Exported from a GTA SA Mod", the model by REVOLZ MODDING |
+| `kl_dzire.glb` | Maruti Swift Dzire | "2022 Maruti Suzuki Swift Dzire" by BHP3D | "exported from a GTA SA mod", the model by Modding Beast |
+| `kl_brezza.glb` | Maruti Vitara Brezza | "2022 Maruti Suzuki Vitara Brezza" by BHP3D | "exported from a GTA SA mod", the model by REVOLZ MODDING |
+| `kl_ertiga.glb` | Maruti Ertiga | "2022 Suzuki Ertiga" by BHP3D | "exported from a GTA SA mod", the model by Modding Beast |
+| `kl_pvtbus.glb` | Private bus | "bus14 (Indian Bus) - Bus Simulator Original" by vj32621 | named and tagged for the game Bus Simulator Original and its maker, Ovilex: taken from the game |
+| `kl_ksrtc.glb` | KSRTC bus | "KSRTC Bus kerala" by playmode280513 | posted by an account named "Car Simulator 2-Preview" (a mobile game), with no description: likely the game's |
+| `nissan_gtr_r35.glb` | Nissan GT-R (R35) | "Nissan Skyline GTR r35" by Black Snow | found to be a game rip when TRAILBREAK took its sports cars (it uses another author's R35) |
+| `mclaren_senna.glb` | McLaren Senna | "McLaren Senna Free" by Black Snow | found to be a game rip when TRAILBREAK took its sports cars |
+| `lamborghini_huracan_tt.glb` | Lamborghini Huracán Twin Turbo | "Lamborghini Huracan Twin Turbo [LOST]" by Black Snow | found to be a game rip when TRAILBREAK took its sports cars |
+| `ferrari_f40.glb` | Ferrari F40 | "Ferrari f40" by Black Snow | the same uploader as the three above, with no description: not sure |
+| `audi_r8_v10.glb` | Audi R8 V10 performance | "2021 Audi R8 V10 Performance Quattro (Type 4S)" by DisneyCars (supercarmodels) | found to be a game rip when TRAILBREAK took its sports cars |
+| `bmw_m4_f82.glb` | BMW M4 (F82) | "BMW M4 F82 Razor 2014" by vecarz | found to be a game rip when TRAILBREAK took its sports cars |
+| `subaru_wrx_sti_gc8.glb` | Subaru Impreza WRX STi (GC8) | "Subaru Impreza WRX STi Version VI (GC8)" by Car2022 | found to be a game rip when TRAILBREAK took its sports cars |
+| `bmw_s1000rr.glb` | BMW S 1000 RR | "BMW s1000rr" by Hassan Visuals 3D | no longer on Sketchfab: its author and licence can't be checked |
+
 ## Crediting them
 
 A credit for a model, wherever it is shown, can read: *"<Original model>" by <Author>
-(<Source>), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); changed: converted for TRAILBREAK.*
+(<Source>), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); changed: converted for TRAILBREAK*
+(or NIGHTSHIFT).
 Vehicle names and makes belong to their makers; the models are fan-made and not endorsed by them.
