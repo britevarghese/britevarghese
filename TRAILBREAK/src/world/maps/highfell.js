@@ -63,7 +63,7 @@ const tint = (x, z, layer, h, c) => {
   // (the tarn's ice: blue-grey under its dusting of snow)
   if (layer === 'snow' && inTarn(x, z) < 1.02) { const k = 0.42 + 0.3 * vnoise(x / 15, z / 15, SEED + 31); c[0] *= k * 0.82; c[1] *= k * 0.98; c[2] *= k * 1.12; return; }
   const heather = layer === 'grass' ? smoothstep(0.45, 0.7, vnoise(x / 32, z / 32, SEED + 32)) * moor : 0;
-  const k = layer === 'grass' ? [lerp(1.06, 0.98, heather), lerp(0.92, 0.62, heather), lerp(0.62, 0.72, heather)] : layer === 'mud' ? [0.56, 0.5, 0.46] : layer === 'dirt' ? [0.8, 0.74, 0.7] : layer === 'snow' ? [1, 1, 1] : [0.86, 0.88, 0.92];
+  const k = layer === 'grass' ? [lerp(1.04, 0.98, heather), lerp(0.84, 0.62, heather), lerp(0.52, 0.7, heather)] : layer === 'mud' ? [0.56, 0.5, 0.46] : layer === 'dirt' ? [0.8, 0.74, 0.7] : layer === 'snow' ? [1, 1, 1] : [0.86, 0.88, 0.92];
   for (let i = 0; i < 3; i++) c[i] *= k[i] * (layer === 'snow' || layer === 'mud' ? 1 : v);
 };
 
@@ -71,7 +71,7 @@ export const HIGHFELL = stretch({
   ...WILD, id: 'highfell', name: 'High Fell', short: 'High Fell', seed: SEED, trailWoods: false, farWoods: 0.1, farLand: [0.16, 0.15, 0.075],
   blurb: 'Above the trees: peat hags, scree shelves, a frozen tarn and a summit in the snow.',
   station: { x: HUT.x, z: HUT.z, name: 'Fell Hut' }, spawn: { x: HUT.x + 4, z: HUT.z + 32, yaw: Math.PI / 2 }, dealer: 'Fell Hut',
-  baseHeight: highfellGround, roughOf: (h) => clamp((h - 90) / 190, 0.35, 1), tint, tintRange: 2, snowLine: 292, snowLineAt: snowAt,
+  baseHeight: highfellGround, roughOf: (h) => clamp((h - 90) / 190, 0.35, 1), tint, vergeTint: [1.27, 1.13, 0.75], tintRange: 2, snowLine: 292, snowLineAt: snowAt,
   puddles: 12, mudFields: 1.6, rockFields: 3, mudTracks: 0.45, deepMud: 1.2, tors: 7, looseRocks: 8, talus: 1.6,
   deepBogs: [
     { soft: 2.5, name: 'Black Hag', on: 'Peat Hags', near: [-520, 500], r: 36 }, { soft: 2.9, name: 'The Sponge', on: 'Peat Hags', near: [-560, 240], r: 46 }, { soft: 2.3, name: 'Gate Moss', on: 'Fell Road', near: [570, 207], r: 30 },

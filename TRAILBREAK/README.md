@@ -559,6 +559,12 @@ banner carries both names, one above the other (two banners in the one place sho
 over the text); J there starts the one picked last in the Events list or on the map. Beat the par times for a medal: each medal level pays once (bronze, then silver, then gold come to the
 gold prize), and every finish pays a little.
 
+The Wilds:
+
+| Event | What it asks for | Par (gold / silver / bronze) |
+|---|---|---|
+| Pan Drag | 250 m flat out across Red Ledges' dry lake (a stock Thar takes 14.6 s, a G 63 10.5) | 13 / 15 / 18 s |
+
 Ashwood Valley:
 
 | Event | What it asks for | Par (gold / silver / bronze) |
@@ -2106,7 +2112,10 @@ src/world/                WorldGen (a map's world, from its definition), World (
                           (ruts), Noise; the open world: BigWorldGen (its maps, the stretches laid onto their
                           neighbours), OpenWorld (one ground of them all), WorldLoader and worldWorker (built in
                           workers, kept in the browser's storage)
-src/world/maps/           the maps: index (the list, and each map's grids: its size and cell), ashwood, kerala,
+src/world/maps/           the maps. The Wilds: wilds (the world: where its four maps stand, its long race), wildland (what they
+                          share), mudwater, timberfall, redledges, highfell, countryRoads (their routed tracks), grades (every
+                          track's grade, both worlds). Coast to Snow: index (the list, and each map's grids: its size and
+                          cell), ashwood, kerala,
                           coast (each one's land, river, trails, beacons, buildings, events and its own generator
                           hooks: Kerala's tea, paddies and quarry; the coast's real ground, sea, villages and forest),
                           coastRoads (the coast's routed roads), world (the open world: where each map stands, its

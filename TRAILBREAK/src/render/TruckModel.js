@@ -507,7 +507,8 @@ if (uMud > 0.001) {
   vec3 q = vRimP * uRimS;
   float n = mudNoise(q * 9.0) * 0.6 + mudNoise(q * 25.0) * 0.4;
   float out_ = smoothstep(0.35, 0.95, length(q.yz));
-  gRimMud = smoothstep(0.32, 0.62, uMud * (0.45 + 0.7 * n) * (0.5 + 0.65 * out_));
+  // (thickest at the lip; but a wheel that has been under to its hub comes up with its spokes caked too, a glint left)
+  gRimMud = smoothstep(0.26, 0.5, uMud * (0.45 + 0.75 * n) * (0.68 + 0.5 * out_));
   diffuseColor.rgb = mix(diffuseColor.rgb, uMudTint * (0.42 + 0.3 * n), gRimMud);
 }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.85, gRimMud);')
@@ -1315,6 +1316,9 @@ export class TruckModel {
         if (x.spare.mount === 'under' || x.spare.mount === 'bed') sg.rotation.z = Math.PI / 2; else sg.rotation.y = Math.PI / 2;      // (face out the back)
         sg.position.set(...pos);
         this.spareRim = sg;
+        // (it gets what the bodywork gets, thrown up behind the truck)
+        this.spareMats = [];
+        sg.traverse((o) => { if (o.isMesh) { o.material = rimMaterial(o.material, { uMud: this.uniforms.uDirt, uMudTint: { value: MUD_TINT } }, 1); this.spareMats.push(o.material); } });
         rg.dispose();
       } else if (alloy) { const [ab, ad] = alloyGeometry(rimR, Wt); const b2 = ab.clone(), d2 = ad.clone(); for (const g of [b2, d2]) g.rotateY(Math.PI / 2); P.add(M.alloy, b2, pos); P.add(M.alloyDark, d2, pos); rg.dispose(); } else P.add(t.beadlock ? M.bead : M.steel, rg, pos);
     }
@@ -1947,7 +1951,7 @@ export class TruckModel {
     this.root.traverse((o) => { if (o.geometry && !o.geometry.userData.cached) o.geometry.dispose(); });
     for (const m of [this.paint, this.top, ...this.lampMats, ...this.headMats.flat(), this.barMat, this.brakeMat, this.revMat, this.screen, ...this.glassMats]) m?.dispose();
     for (const ax of this.axles || []) for (const wm of ax.wheels) wm.tire.material.dispose();
-    for (const m of this.rimMats) m.dispose();
+    for (const m of [...this.rimMats, ...(this.spareMats || [])]) m.dispose();
     for (const p of this.shadowCasters || []) p.material.dispose();
   }
 }

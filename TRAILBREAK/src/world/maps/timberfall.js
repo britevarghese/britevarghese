@@ -56,7 +56,7 @@ export const TIMBERFALL_ROUTES = {
 const inCut = (x, z) => hyp(x - CUT.x, z - CUT.z) / (CUT.r * (0.9 + 0.2 * vnoise(x / 60, z / 60, SEED + 26)));
 const tint = (x, z, layer, h, c) => {
   const v = 0.9 + 0.16 * vnoise(x / 21, z / 21, SEED + 30);
-  const k = layer === 'grass' ? [0.9, 0.92, 0.62] : layer === 'mud' ? [1.02, 0.84, 0.66] : layer === 'dirt' ? [0.66, 0.5, 0.37] : layer === 'forest' ? [0.86, 0.84, 0.76] : [0.94, 0.9, 0.84];
+  const k = layer === 'grass' ? [0.86, 0.77, 0.5] : layer === 'mud' ? [1.02, 0.84, 0.66] : layer === 'dirt' ? [0.66, 0.5, 0.37] : layer === 'forest' ? [0.86, 0.84, 0.76] : [0.94, 0.9, 0.84];
   for (let i = 0; i < 3; i++) c[i] *= k[i] * v;
 };
 
@@ -64,7 +64,7 @@ export const TIMBERFALL = stretch({
   ...WILD, id: 'timberfall', name: 'Timberfall', short: 'Timberfall', seed: SEED,
   blurb: 'Steep logging hills: creek beds, roots, trunks and hill climbs.',
   station: { x: CAMP.x, z: CAMP.z, name: 'Timberfall Camp' }, spawn: { x: CAMP.x + 6, z: CAMP.z + 30, yaw: Math.PI / 2 }, dealer: 'Timberfall Camp',
-  baseHeight: timberfallGround, roughOf: (h) => clamp((h - 50) / 150, 0.35, 0.95), tint, tintRange: 2,
+  baseHeight: timberfallGround, roughOf: (h) => clamp((h - 50) / 150, 0.35, 0.95), tint, vergeTint: [1.2, 1.35, 1.2], tintRange: 2,
   puddles: 14, mudFields: 2.6, rockFields: 2, mudTracks: 0.6, deepMud: 1.1, tors: 5, looseRocks: 6,
   deepBogs: [
     { soft: 2.3, name: 'Skidder Sump', on: 'Timber Road', near: [-250, 90], r: 30 }, { soft: 2.7, name: 'The Cutover', on: 'Cutover Loop', near: [-700, -480], r: 46 }, { soft: 2.4, name: 'Slash Pit', on: 'Cutover Loop', near: [-440, -330], r: 34 },

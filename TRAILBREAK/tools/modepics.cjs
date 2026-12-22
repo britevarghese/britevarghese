@@ -90,8 +90,12 @@ const SETTLE_MS = 6000, SETTLE_FRAMES = 12, BUDGET = 400;
       return [Math.round(v.pos.x), Math.round(v.pos.z), water > ground ? `in ${(water - ground).toFixed(1)} m of water` : 'dry'];
     }, [c.id, BUDGET]);
     if (!where) { console.log(c.name, 'no such event'); continue; }
+    // (the ground, the grass and the woods come in without being drawn, which is the slow part here; then three frames that are)
+    await page.evaluate(() => { window.game.noRender = true; });
     await page.waitForTimeout(SETTLE_MS);
-    await page.waitForFunction((n) => window.__frames - window.__f0 >= n && !window.game.pendingTravel, SETTLE_FRAMES, { timeout: 30 * 60000, polling: 1000 });
+    await page.waitForFunction((n) => window.__frames - window.__f0 >= n && !window.game.pendingTravel, SETTLE_FRAMES, { timeout: 30 * 60000, polling: 500 });
+    await page.evaluate(() => { window.game.noRender = false; window.__f0 = window.__frames; });
+    await page.waitForFunction(() => window.__frames - window.__f0 >= 3, null, { timeout: 30 * 60000, polling: 500 });
     const url = await page.evaluate(() => new Promise((done) => { window.__grab = done; }));
     // (and how far it rolled while the place settled: it should stand where it was put)
     const moved = await page.evaluate(() => Math.hypot(window.game.vehicle.pos.x - window.__at[0], window.game.vehicle.pos.z - window.__at[1]).toFixed(1));

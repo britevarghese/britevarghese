@@ -234,8 +234,10 @@ export class Water {
         pos.push(x, level, z);
         depth.push(level - world.terrain(x, z));
         // downstream: down the slope of the water's surface, faster where it falls faster
-        const lx = has(i + 1, k) && has(i - 1, k) ? (lvl(k * N + i + 1) - lvl(k * N + i - 1)) / (2 * res) : 0;
-        const lz = has(i, k + 1) && has(i, k - 1) ? (lvl((k + 1) * N + i) - lvl((k - 1) * N + i)) / (2 * res) : 0;
+        // (at the bank, from the water's side of it alone)
+        const xb = has(i + 1, k) ? 1 : 0, xa = has(i - 1, k) ? 1 : 0, zb = has(i, k + 1) ? 1 : 0, za = has(i, k - 1) ? 1 : 0;
+        const lx = xa + xb ? (lvl(k * N + i + xb) - lvl(k * N + i - xa)) / ((xa + xb) * res) : 0;
+        const lz = za + zb ? (lvl((k + zb) * N + i) - lvl((k - za) * N + i)) / ((za + zb) * res) : 0;
         const g = Math.hypot(lx, lz), sp = g > 1e-4 ? Math.min(2.4, 0.5 + g * 220) / g : 0;
         flow.push(-lx * sp, -lz * sp);
         fall.push(Math.min(1, Math.max(0, (g - 0.06) / 0.18)));            // a steep fall: white water
@@ -243,6 +245,24 @@ export class Water {
         if (BOG) { const bx = x - BOG.x, bz = z - BOG.z, bu = (bx * cb - bz * sb) / BOG.rx, bv = (bx * sb + bz * cb) / BOG.rz; muddy ||= bu * bu + bv * bv < 0.7; }
         if (mudUnder && !muddy) muddy = world.surfaceId(x, z) === SURFACE.MUD;
         mud.push(muddy ? 1 : 0);
+      }
+    }
+    // (the current evened out over a few metres: it carries the ripples along, and where it changed from one grid point to
+    // the next, fast in midstream and still at the bank, they smeared into hard streaks and corners along the cells)
+    for (let pass = 0; pass < 3; pass++) {
+      const was = Float32Array.from(flow);
+      for (let k = 0; k < N; k++) {
+        if (k % 64 === 0) yield;
+        for (let i = 0; i < N; i++) {
+          const a = index[k * N + i];
+          if (a < 0) continue;
+          let fx = was[a * 2] * 2, fz = was[a * 2 + 1] * 2, n = 2;
+          for (let q = Math.max(0, k - 1); q <= Math.min(N - 1, k + 1); q++) for (let o = Math.max(0, i - 1); o <= Math.min(N - 1, i + 1); o++) {
+            const b = index[q * N + o];
+            if (b >= 0 && b !== a) { fx += was[b * 2]; fz += was[b * 2 + 1]; n++; }
+          }
+          flow[a * 2] = fx / n; flow[a * 2 + 1] = fz / n;
+        }
       }
     }
     for (let k = 0; k < N - 1; k++) {

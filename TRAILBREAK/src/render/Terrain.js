@@ -659,7 +659,8 @@ ${G ? `
         // world/Worn.js rainWater: where the rut is 1 - 0.65 of the fill as deep as at its middle)
         float fk = uPond * smoothstep(0.48, 0.6, tn(vec2(s * 0.32, 7.1 + sign(u) * 5.0))), pe = 1.0 - 0.65 * fk;
         gTrkPool = max(gTrkPool, smoothstep(pe - 0.12, pe + 0.04, floorK) * smoothstep(0.0, 0.15, fk) * (wd + wm) * fade);
-        gTrkWet = inRut * fade * (wm * 0.75 + wd * (0.12 + 0.3 * damp));
+        // (up a climb it has drained away: with it the ruts of a hill climb shone white against a low sun)
+        gTrkWet = inRut * fade * (wm * 0.75 + wd * (0.12 + 0.3 * damp)) * smoothstep(0.94, 0.985, normalize(vWNormal).y);
       }
     }
     // tyre tracks (render/TrackMap.js): the ground the tyres have just rolled over, pressed darker (grass crushed browner,
@@ -755,7 +756,7 @@ ${G ? `
       for (int j = 0; j < 4; j++) { if (j >= gn) break; if (gL[j] == uIds2.y) mudW += max(0.0, hs[j] - top + 0.16); }
       mudW /= sum;
       // (from a way off its lumps hide each other's shine: the earth's own brown, not a film of sky over all of it)
-      { float off = mudW * smoothstep(12.0, 55.0, dist); rough = mix(rough, 1.0, 0.85 * off); alb = mix(alb, uMudAvg * vec3(1.12, 0.96, 0.74), 0.5 * off); gMudOff = off * tex; }
+      { float off = mudW * smoothstep(7.0, 30.0, dist); rough = mix(rough, 1.0, 0.85 * off); alb = mix(alb, uMudAvg * vec3(1.12, 0.95, 0.7), 0.6 * off); gMudOff = off * tex; }
       float worked = smoothstep(0.03, 0.2, vWet.w);
       float sl = mudW * max(smoothstep(0.1, 0.75, vWet.z), worked) * (1.0 - smoothstep(45.0, 110.0, dist));
       if (sl > 0.01) {

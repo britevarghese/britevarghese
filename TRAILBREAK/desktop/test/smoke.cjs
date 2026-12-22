@@ -62,9 +62,9 @@ const shoot = (win, name) => win.screenshot({ path: path.join(shots, name), time
 
     // the lobby (low graphics: it draws in software here), then a drive in a room, played as a friend's game is: the page
     // names the server to play on (?server=, here the app's own), as Join a friend's game does
-    await win.evaluate(() => localStorage.setItem('trailbreak.settings', JSON.stringify({ name: 'Smoke test', map: 'world', truck: 'thar', hour: 15, weather: 'clear', fullscreen: false, quality: 'low', autoQuality: false, sound: false })));
+    await win.evaluate(() => localStorage.setItem('trailbreak.settings', JSON.stringify({ name: 'Smoke test', map: 'wilds', truck: 'thar', hour: 15, weather: 'clear', fullscreen: false, quality: 'low', autoQuality: false, sound: false })));
     const own = new URL(win.url());
-    await win.goto(`${own.origin}/?room=SMKTST&map=world&server=${encodeURIComponent(`ws://127.0.0.1:${own.port}`)}`);
+    await win.goto(`${own.origin}/?room=SMKTST&map=wilds&server=${encodeURIComponent(`ws://127.0.0.1:${own.port}`)}`);
     await win.waitForSelector('#joining', { state: 'visible', timeout: 180000 });
     log('lobby up');
     const joining = await win.evaluate(() => document.getElementById('joining').textContent.replace(/\s+/g, ' ').trim());
