@@ -44,9 +44,9 @@ export class PostFXGPU {
     const ph = fx.photo;
     this.uSat.value = GRADE.sat * (ph ? ph.sat : 1); this.uContrast.value = GRADE.contrast * (ph ? ph.contrast : 1); this.uLift.value = ph ? ph.lift : 0;
     this.uTint.value.fromArray(ph ? ph.tint : [1, 1, 1]);
-    this.uVig.value = ph ? ph.vignette : 0.35;
+    this.uVig.value = ph ? ph.vignette : 0.2;
     this.bloomNode.strength.value = (this.preset.post === 'high' ? 0.7 : 0.55) * (fx.bloomScale ?? 1);
-    this.bloomNode.threshold.value = 0.82 + 0.43 * (fx.daylight ?? 0);   // (by day, only what outshines white paint in the sun: see PostFX)
+    this.bloomNode.threshold.value = 0.82 + 1.98 * (fx.daylight ?? 0);   // (by day, only what outshines white paint in the sun: see PostFX)
     this.ao?.update(this.renderer);
     this.pipeline.render();
   }

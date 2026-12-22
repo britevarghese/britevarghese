@@ -6,10 +6,13 @@
 // The detailed plants are leaf cards on a generated atlas (leaf clusters, pinnate palm fronds, banana leaves,
 // bark), lit with normals pointing out of the crown so the foliage reads as a soft volume.
 // Closest of all (within uM), the coconut and areca palms, broadleaf trees and banana plants are real models
-// (public/assets/models/props/tree_*.glb, tools/import-props.mjs), on the same instance matrices.
+// (public/assets/models/props/tree_*.glb, tools/import-props.mjs), on the same instance matrices; shrubs and rubber
+// trees are made from the broadleaf's own leaves. Once those are in, pictures of them (TreeImpostors) stand for them
+// everywhere further off, in place of the generated plants and the distant lumps.
 import * as THREE from 'three';
 import { mergeFast as mergeGeometries } from '../core/MergeFast.js';   // (three's, with a fast path: see there)
 import { TILE, C, ROAD_HALF } from './KeralaTile.js';
+import { TreeImpostors, measure, CROWN_AO, DITHER } from './TreeImpostors.js';
 // (not Math.hypot: a new boxed number every call)
 const hyp = (a, b) => Math.sqrt(a * a + b * b);
 
@@ -19,6 +22,9 @@ const WHITE = new THREE.Color(1, 1, 1);
 // the real models, by kind (loaded once the asset manager is up; the generated plants stand in until then)
 // (an areca palm is the coconut palm's shape on a slimmer scale: the same model, half as wide)
 const MODELS = { [KIND.palm]: 'props/tree_coconut.glb', [KIND.broad]: 'props/tree_broad.glb', [KIND.banana]: 'props/tree_banana.glb', [KIND.areca]: ['props/tree_coconut.glb', 0.5] };
+
+// the models' leaves are paler than leaves are in this light: deeper and greener
+const LEAF = { all: new THREE.Color(0.72, 0.86, 0.5), [KIND.palm]: new THREE.Color(0.86, 0.95, 0.62), [KIND.areca]: new THREE.Color(0.86, 0.95, 0.62), [KIND.banana]: new THREE.Color(0.8, 0.95, 0.6) };
 
 // atlas regions (u0, v0, u1, v1), v up
 const AW = 512, AH = 256;
@@ -341,24 +347,54 @@ function depthMaterial(U, mode, map, alphaTest) {
   return m;
 }
 
-// a real model's own material (its textures, normal maps, alpha-cut leaves), drawn only within uM of the camera
-function modelMaterial(U, src) {
+// a real model's own material (its textures, normal maps, alpha-cut leaves), drawn only within uM of the camera,
+// dissolving into its picture there; the leaves inside the crown shaded by the ones round them, and lit through from
+// behind a little, as leaves are
+function modelMaterial(U, src, crown) {
   const m = src.clone();
   if (m.alphaTest > 0 || m.transparent) { m.transparent = false; m.alphaTest = Math.max(0.35, m.alphaTest || 0.5); m.side = THREE.DoubleSide; }
-  if (m.metalness !== undefined) { m.metalness = 0; m.roughness = Math.max(0.75, m.roughness ?? 1); }
+  if (m.metalness !== undefined) { m.metalness = 0; m.metalnessMap = m.roughnessMap = null; m.roughness = m.alphaTest > 0 ? 0.9 : 1; }
   if (m.emissive) { m.emissive.setScalar(0); m.emissiveMap = null; }
+  const leaf = m.alphaTest > 0;
+  const cc = { value: crown?.c || new THREE.Vector3() }, ce = { value: crown?.e || new THREE.Vector3(1, 1, 1) };
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uCam = U.uCam; sh.uniforms.uM = U.uM;
-    sh.vertexShader = 'uniform vec3 uCam; uniform float uM;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      { vec3 ip = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; if (distance(ip.xz, uCam.xz) > uM) transformed *= 0.0; }`);
+    sh.uniforms.uCam = U.uCam; sh.uniforms.uM = U.uM; sh.uniforms.uSwap = U.uSwap; sh.uniforms.uCC = cc; sh.uniforms.uCE = ce;
+    sh.vertexShader = 'uniform vec3 uCam; uniform float uM; varying float vSwap; varying vec3 vPl;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vPl = position;
+      { vec3 ip = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; float dd = distance(ip.xz, uCam.xz); vSwap = (dd - uM) / 9.0 + 0.5; if (dd > uM + 5.0) transformed *= 0.0; }`);
+    let f = `uniform float uSwap; uniform vec3 uCC, uCE; varying float vSwap; varying vec3 vPl;\n${DITHER}\n${CROWN_AO}\n` + sh.fragmentShader
+      .replace('#include <map_fragment>', 'if (uSwap > 0.5 && vSwap > ign(gl_FragCoord.xy)) discard;\n#include <map_fragment>');
+    if (leaf) f = f.replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\n diffuseColor.rgb *= crownAO(vPl, uCC, uCE);')
+      .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+        normal *= faceDirection; normal = normalize(mix(normal, normalize((viewMatrix * vec4(normalize((vPl - uCC) / uCE + vec3(0.0, 0.3, 0.0)), 0.0)).xyz), 0.6));`);
+    sh.fragmentShader = f;
   };
-  m.customProgramCacheKey = () => 'klTreeModel' + (m.alphaTest > 0 ? 'A' : '');
+  m.customProgramCacheKey = () => 'klTreeModel' + (leaf ? 'A' : '');
   return m;
+}
+
+// Some of a crown's leaf sprays (every nth of its separate pieces), each a little bigger to fill the gaps
+function thin(geo, every, grow) {
+  const P = geo.attributes.position, n = P.count, I = geo.index ? geo.index.array : Uint32Array.from({ length: n }, (_, i) => i);
+  const up = new Int32Array(n).map((_, i) => i), find = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+  for (let t = 0; t < I.length; t += 3) { const a = find(I[t]), b = find(I[t + 1]), c = find(I[t + 2]); up[b] = a; up[c] = a; }
+  const tris = new Map(); for (let t = 0; t < I.length; t += 3) { const r = find(I[t]); if (!tris.has(r)) tris.set(r, []); tris.get(r).push(I[t], I[t + 1], I[t + 2]); }
+  const keep = []; let q = 0; for (const L of tris.values()) if (q++ % every === 0) keep.push(L);
+  const out = new THREE.BufferGeometry(), total = keep.reduce((s, L) => s + L.length, 0);
+  for (const [k, A] of Object.entries(geo.attributes)) {
+    const sz = A.itemSize, F = new Float32Array(total * sz); let o = 0;
+    for (const L of keep) {
+      const c = [0, 0, 0]; if (k === 'position') { for (const i of L) for (let j = 0; j < 3; j++) c[j] += A.array[i * 3 + j] / L.length; }
+      for (const i of L) for (let j = 0; j < sz; j++) { const v = A.array[i * sz + j]; F[o++] = k === 'position' ? c[j] + (v - c[j]) * grow : v; }
+    }
+    out.setAttribute(k, new THREE.BufferAttribute(F, sz));
+  }
+  return out;
 }
 
 export class KeralaTrees {
   constructor(scene, preset) {
-    this.U = { uCam: { value: new THREE.Vector3() }, uR: { value: 260 }, uFar: { value: 2200 }, uM: { value: 0 } };
+    this.U = { uCam: { value: new THREE.Vector3() }, uR: { value: 260 }, uFar: { value: 2200 }, uM: { value: 0 }, uSwap: { value: 0 } };   // (uSwap: 1 once the pictures take over from the models)
     this.models = {};   // kind -> [{ geometry, material }] (the real models' parts, in the plant's own frame)
     this.trunks = {};   // kind -> [[x, z, radius]]: where a real model's trunks stand, in its own frame
     this.hiGeo = [palmHi(), broadHi(), bananaHi(), bushHi(), arecaHi(), rubberHi(), bambooHi(), grassHi()];
@@ -377,7 +413,7 @@ export class KeralaTrees {
     this.density = p.trees ?? 1;
     this.U.uR.value = 140 + 160 * Math.min(1, this.density);
     this.U.uFar.value = 1100 + 1300 * Math.min(1, this.density);
-    this.modelR = this.density >= 0.7 ? 45 + 45 * Math.min(1, this.density) : 0;   // (low settings and phones: no real models)
+    this._reach();
     this.shadows = !!(p.shadows && p.shadows !== 'off');
     const cap = Math.round(2500 + 7000 * this.density);
     if (this.cap === cap) return;
@@ -396,11 +432,21 @@ export class KeralaTrees {
     this._at = null; this._filled = false;   // (the new meshes filled at once: see update)
   }
 
-  // load the real tree models (call once the asset manager exists)
-  loadModels(assets) {
+  // How far the real models go: with the pictures to take over from them they need only be there where a picture would
+  // show for one (and the low settings get them too, close by); without, further
+  _reach() {
+    const D = Math.min(1, this.density);
+    this.modelR = this.imp?.ready ? 16 + 50 * D : this.density >= 0.7 ? 45 + 45 * D : 0;
+  }
+
+  // load the real tree models (call once the asset manager exists), and from them make the shrubs, the rubber trees and
+  // the pictures of all of them. renderer: a WebGL one (the pictures are drawn with it); without, the generated plants
+  // stay beyond the models' reach
+  loadModels(assets, renderer = null) {
+    const jobs = [];
     for (const [k, M] of Object.entries(MODELS)) {
       const [file, wide = 1] = [].concat(M);
-      assets.loadGLTF('/assets/models/' + file, 5).then((g) => {
+      jobs.push(assets.loadGLTF('/assets/models/' + file, 5).then((g) => {
         const parts = new Map();
         g.scene.updateMatrixWorld(true);
         g.scene.traverse((o) => {
@@ -436,16 +482,63 @@ export class KeralaTrees {
             this.trunks[k] = cl.map((c) => { let r = 0.12; for (const q of base) { const d = hyp(q[0] - c[0], q[1] - c[1]); if (d < 0.35) r = Math.max(r, d); } return [c[0], c[1], Math.min(0.3, r)]; });
           }
         }
-        this.models[k] = [...parts].map(([mat, geos]) => {
-          const material = modelMaterial(this.U, mat);
-          return { geometry: geos.length > 1 ? mergeGeometries(geos) : geos[0], material, depth: depthMaterial(this.U, 'model', material.alphaTest > 0 ? material.map : null, material.alphaTest) };
-        });
+        const list = [...parts].map(([mat, geos]) => ({ geometry: geos.length > 1 ? mergeGeometries(geos) : geos[0], material: mat }));
+        this._addModel(+k, list);
         // (their shaders compiled first, on stand-ins: a tree model's first frame compiled them, a stall on a PC)
         const go = () => { this._buildModels(); this._at = null; this._filled = false; };
-        const tmp = this.models[k].map((p) => { const m = new THREE.InstancedMesh(p.geometry, p.material, 1); m.receiveShadow = true; m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3), 3); return m; });
-        (this.warm ? this.warm(tmp) : Promise.resolve()).then(go, go);
-      }).catch((e) => console.warn('[KeralaTrees] tree model failed', file, e));
+        (this.warm ? this.warm(this._standIns(this.models[k])) : Promise.resolve()).then(go, go);
+      }).catch((e) => console.warn('[KeralaTrees] tree model failed', file, e)));
     }
+    if (renderer?.isWebGLRenderer) Promise.all(jobs).then(() => this._picture(renderer)).catch((e) => console.warn('[KeralaTrees] tree pictures failed', e));
+  }
+
+  _standIns(parts) { return parts.map((p) => { const m = new THREE.InstancedMesh(p.geometry, p.material, 1); m.receiveShadow = true; m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3), 3); return m; }); }
+
+  // a kind's real model: its parts, in the plant's own frame
+  _addModel(k, list) {
+    const src = list.map((p) => { const c = p.material.clone(); if (c.alphaTest > 0 || c.transparent) { c.alphaTest = Math.max(0.35, c.alphaTest || 0.5); c.color.multiply(LEAF[k] || LEAF.all); } return { geometry: p.geometry, material: c }; });
+    const { crown } = measure(src);
+    this.models[k] = src.map((p) => {
+      const material = modelMaterial(this.U, p.material, crown);
+      return { geometry: p.geometry, raw: p.material, material, depth: depthMaterial(this.U, 'model', material.alphaTest > 0 ? material.map : null, material.alphaTest) };
+    });
+  }
+
+  // the plants there is no model for, out of the broadleaf's leaves; then everyone's picture, and the pictures in use
+  _picture(renderer) {
+    const broad = this.models[KIND.broad]; if (!broad || !this.models[KIND.palm]) return;
+    const leaf = broad.find((p) => p.raw.alphaTest > 0), wood = broad.find((p) => !(p.raw.alphaTest > 0));
+    if (leaf) {
+      const { c, e } = measure([{ geometry: leaf.geometry, material: leaf.raw }]).crown;
+      const shrub = thin(leaf.geometry, 4, 1.35); shrub.translate(-c.x, -c.y + e.y * 0.82, -c.z); { const k = 0.95 / Math.max(e.x, e.z); shrub.scale(k, k * 0.95, k); }
+      const bare = leaf.raw.clone(); bare.color.set(1, 1, 1);   // (its leaves are given their colour as a kind of their own)
+      this._addModel(KIND.bush, [{ geometry: shrub, material: bare }]);
+      const crown = thin(leaf.geometry, 6, 1.75); crown.translate(-c.x, -c.y, -c.z); { const k = 2.1 / Math.max(e.x, e.z); crown.scale(k, 2.3 / e.y, k); } crown.translate(0, 8.4, 0);
+      const trunk = new THREE.CylinderGeometry(0.09, 0.19, 8.2, 7, 1).toNonIndexed().translate(0, 4.05, 0);
+      this._addModel(KIND.rubber, [{ geometry: crown, material: bare }, { geometry: trunk, material: (wood || leaf).raw }]);
+    }
+    const imp = this.imp = new TreeImpostors(this.U, this.density < 0.7 ? 128 : 256);
+    const rows = [KIND.palm, KIND.broad, KIND.banana, KIND.areca, KIND.bush, KIND.rubber].filter((k) => this.models[k]);
+    imp.bake(renderer, rows.map((k) => ({ key: k, parts: this.models[k].map((p) => ({ geometry: p.geometry, material: p.raw })) })));
+    const far = imp.material('far'), mid = imp.material('mid'), warm = [];
+    for (const [m, k] of [[mid, KIND.palm], [far, KIND.broad]]) { const t = new THREE.InstancedMesh(imp.geometry(k), m, 1); t.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3), 3); warm.push(t); }
+    for (const k of [KIND.bush, KIND.rubber]) if (this.models[k]) warm.push(...this._standIns(this.models[k]));
+    const go = () => {
+      this.loGeo = [imp.geometry(KIND.palm), imp.geometry(KIND.broad)]; this.loMat = far;
+      for (const m of this.farMeshes || []) { m.geometry = this.loGeo[m.name === 'palmsFar' ? 0 : 1]; m.material = far; }
+      this.farMeshes = null;
+      this.U.uSwap.value = 1;
+      this._reach(); this._buildModels(); this._at = null; this._filled = false;
+    };
+    (this.warm ? this.warm(warm) : Promise.resolve()).then(go, go);
+  }
+
+  // The reflections' own view of the trees (ReflectionProbe draws the street six times over): pictures all the way in
+  forProbe(on) {
+    if (!this.imp?.ready || !this.U.uSwap.value) return;
+    if (on) { this._uM = this.U.uM.value; this.U.uM.value = 0; } else this.U.uM.value = this._uM;
+    for (const m of this.modelMeshes || []) m.visible = !on;
+    if (this.hi) this.hi[KIND.grass].visible = !on;
   }
 
   // one instanced mesh per part of each loaded model, as many instances as the kind's detailed mesh
@@ -466,9 +559,14 @@ export class KeralaTrees {
         this.group.add(m); this.modelMeshes.push(m);
         return m;
       });
-      this.hi[k].material = this.midMat; this.hi[k].customDepthMaterial = this.midDepth ||= depthMaterial(this.U, 'mid', this.atlas, 0.42);
+      if (!this.imp?.ready) { this.hi[k].material = this.midMat; this.hi[k].customDepthMaterial = this.midDepth ||= depthMaterial(this.U, 'mid', this.atlas, 0.42); }
     }
-    for (let k = 0; k < (this.hi?.length || 0); k++) if (!this.hiModel[k]) { this.hi[k].material = k === KIND.grass ? this.grassMat : this.hiMat; this.hi[k].customDepthMaterial = undefined; }
+    // (the pictures, for every kind that has one: no shadow of their own - the sun's shadows end about where they begin)
+    if (this.imp?.ready) for (let k = 0; k < (this.hi?.length || 0); k++) {
+      const g = this.imp.geometry(k); if (!g) continue;
+      const m = this.hi[k]; m.geometry = g; m.material = this.imp.material('mid'); m.castShadow = false; m.receiveShadow = false;
+    }
+    for (let k = 0; k < (this.hi?.length || 0); k++) if (!this.hiModel[k] && !this.imp?.geometry?.(k)) { this.hi[k].material = k === KIND.grass ? this.grassMat : this.hiMat; this.hi[k].customDepthMaterial = undefined; }
   }
 
   // scatter a tile's plants: returns { mesh group (distant copies), data for the near set }
@@ -603,6 +701,7 @@ export class KeralaTrees {
       if (!c) return null;
       const m = new THREE.InstancedMesh(this.loGeo[j], this.loMat, c);
       m.name = j ? 'treesFar' : 'palmsFar'; m.receiveShadow = false; m.castShadow = false;
+      if (!this.U.uSwap.value) (this.farMeshes ||= new Set()).add(m);   // (to be given their pictures: see _picture)
       g.add(m); return m;
     });
     const m4 = new THREE.Matrix4(), col = new THREE.Color(), at = [0, 0];
@@ -663,7 +762,7 @@ export class KeralaTrees {
     // every couple of seconds at speed). The first fill, with nothing shown yet, at once.
     if (this._job && (this._job.hi !== this.hi || this._job.models !== this.hiModel)) this._job = null;   // (remade meanwhile)
     if (!this._job) {
-      if (this._at && hyp(p.x - this._at.x, p.z - this._at.z) < 45 && this._ver === ver) return;
+      if (this._at && hyp(p.x - this._at.x, p.z - this._at.z) < (this.imp?.ready ? 28 : 45) && this._ver === ver) return;
       this._at = { x: p.x, z: p.z }; this._ver = ver;
       this._job = { hi: this.hi, models: this.hiModel, it: this._refillSteps(p.x, p.z, tiles), all: !this._filled };
     }
@@ -675,7 +774,7 @@ export class KeralaTrees {
 
   *_refillSteps(px, pz, tiles) {
     const R = this.U.uR.value + 70, m4 = new THREE.Matrix4(), col = new THREE.Color(), n = new Array(KINDS).fill(0), nm = new Array(KINDS).fill(0);
-    const RM = this.modelR + 60;   // (the real models: everything they might show before the next refill)
+    const RM = this.modelR + (this.imp?.ready ? 40 : 60);   // (the real models: everything they might show before the next refill)
     // (the arrays filled, one set per mesh list: made again when the meshes are)
     if (this._stage?.hi !== this.hi || this._stage?.models !== this.hiModel) {
       this._stage = {

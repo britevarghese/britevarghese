@@ -67,6 +67,7 @@ const SpeedShader = {
         col.b += texture2D(tDiffuse, uv - off).b;
       }
       col.rgb /= float(N); col.a = 1.0;
+      if (!(dot(col.rgb, vec3(1.0)) < 1e6)) col.rgb = vec3(0.0);
       // drops: slightly darker rims, a specular glint on the upper-left edge
       col.rgb *= 1.0 - dm * 0.12;
       col.rgb += dm * max(0.0, dot(normalize(dr.xy + 1e-4), vec2(-0.6, 0.8))) * 0.08;
@@ -141,7 +142,7 @@ export class PostFX {
     // what glows is light, not what a headlamp happens to fall on: a white pole in the beams is several times brighter
     // in the frame than a street lamp's own head, and bloomed into a glowing column. A pixel feeds the bloom as no
     // more than a lamp's brightness. (Whether it blooms at all goes by how bright it really is: see the threshold.)
-    { const m = this.bloom.materialHighPassFilter; m.fragmentShader = m.fragmentShader.replace('float v = luminance( texel.xyz );', 'float v = luminance( texel.xyz );\n\t\t\ttexel.rgb *= min(1.0, 1.0 / max(max(texel.r, texel.g), max(texel.b, 1e-4)));'); m.needsUpdate = true; }
+    { const m = this.bloom.materialHighPassFilter; m.fragmentShader = m.fragmentShader.replace('float v = luminance( texel.xyz );', 'if (!(dot(texel.rgb, vec3(1.0)) < 1e6)) texel = vec4(0.0);   // (a pixel that isn\'t a number would black out the whole picture)\n\t\t\tfloat v = luminance( texel.xyz );\n\t\t\ttexel.rgb *= min(1.0, 1.0 / max(max(texel.r, texel.g), max(texel.b, 1e-4)));'); m.needsUpdate = true; }
     this.composer.addPass(this.bloom);
     this.speed = new ShaderPass(SpeedShader);
     this.composer.addPass(this.speed);
@@ -199,7 +200,7 @@ export class PostFX {
     // (the everyday grade: the contrast and colour the film curve takes out, put back; a photo filter works on top)
     u.uSat.value = GRADE.sat * (ph ? ph.sat : 1); u.uContrast.value = GRADE.contrast * (ph ? ph.contrast : 1); u.uLift.value = ph ? ph.lift : 0;
     u.uTint.value.fromArray(ph ? ph.tint : [1, 1, 1]);
-    u.uVignette.value = ph ? ph.vignette : 0.35;
+    u.uVignette.value = ph ? ph.vignette : 0.2;
     u.uGrain.value = 0.012 + (ph ? ph.grain : 0);
     const sz = this.renderer.getSize(_v2);
     u.uAspect.value = sz.x / Math.max(1, sz.y);
@@ -207,7 +208,7 @@ export class PostFX {
     this.bloom.strength = (this.preset.post === 'high' ? 0.6 : 0.45) * (fx.bloomScale ?? 1);
     // by day only what is brighter than white paint in the sun blooms (the sun on chrome, a lamp left on): with the
     // sun as strong as it is, a threshold under 1 had every white wall and road line glowing. After dark, as it was.
-    this.bloom.threshold = 0.9 + 0.35 * (fx.daylight ?? 0);
+    this.bloom.threshold = 0.9 + 1.9 * (fx.daylight ?? 0);
     this.composer.render(dt);
   }
   dispose() { this.composer.dispose(); this.ao?.dispose(); }

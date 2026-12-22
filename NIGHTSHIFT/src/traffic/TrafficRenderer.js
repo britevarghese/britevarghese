@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { radialGlow, lightPool, carPaintTexture, headlightTextures, taillightTextures } from '../renderer/Textures.js';
 import { clamp } from '../core/util.js';
+import { dressCarMaterial, cloneCarMaterial, carEnv } from '../vehicles/CarMaterials.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _c = new THREE.Color();
@@ -39,6 +40,7 @@ export class TrafficRenderer {
       head: new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, map: headlightTextures().emissiveMap }),
       tail: new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, map: taillightTextures().emissiveMap }),
     };
+    for (const m of [rimMat, this.shared.paint, this.shared.glass, this.shared.dark, this.shared.chrome]) carEnv.use(m);
     this.lib = lib; this.maxPerType = maxPerType;
     // (the types' models are made ready a few milliseconds at a time, between frames: all seventeen at once froze the
     // game for seconds when the models finished loading mid-drive, and one big model alone for up to a second.
@@ -130,7 +132,7 @@ export class TrafficRenderer {
       });
       const meshes = {};
       if (!entry.paintMat) {
-        entry.paintMat = this.shared.paint.clone();
+        entry.paintMat = carEnv.use(this.shared.paint.clone());
         const t = carPaintTexture(0, '#ffffff', '#111111', lib.manifest?.cars?.[type]?.panels);
         entry.paintMat.map = t.map; entry.paintMat.normalMap = t.normalMap; entry.paintMat.normalScale = new THREE.Vector2(0.35, 0.35);
       }
@@ -444,13 +446,20 @@ TrafficRenderer.prototype._importSteps = function* (scene, src, man, max) {
     }
     return out;
   };
-  const kindOf = (mat) => {
-    const n = (mat.name || '').toLowerCase();
-    if (n === 'paint') return 'paint';
-    if (/glass|window|windshield/.test(n) || (mat.transparent && mat.opacity < 0.9)) return 'glass';
-    if (/headlight|head_light|lamp.*front/.test(n)) return 'head';
-    if (/taillight|tail_light|brake|rearlight/.test(n)) return 'tail';
-    return mat.map ? 'tex' : 'plain';
+  // (CarMaterials has said what each material is)
+  const KIND = { paint: 'paint', skin: 'paint', glass: 'glass', lens: 'lens', taillens: 'taillens', headlight: 'head', taillight: 'tail' };
+  const kindOf = (mat, far) => {
+    const k = KIND[mat.userData?.kind];
+    if (far && k === 'lens') return null;             // (a clear lamp cover: nothing at that distance)
+    if (far && k === 'taillens') return 'plain';
+    if (k) return k;
+    return mat.map ? 'tex' : mat.transparent && mat.opacity < 0.9 ? 'glass' : 'plain';
+  };
+  // one draw for every plain material: each part's colour, and how metal and how rough it is, on its corners
+  const plainOn = (g, mat, k = 1) => {
+    const n = g.attributes.position.count, ca = new Float32Array(n * 3), mr = new Float32Array(n * 2), c = mat.color || _c.setRGB(0.5, 0.5, 0.5), me = mat.metalness ?? 0.2, ro = mat.roughness ?? 0.6;
+    for (let i = 0; i < n; i++) { ca[i * 3] = c.r * k; ca[i * 3 + 1] = c.g * k; ca[i * 3 + 2] = c.b * k; mr[i * 2] = me; mr[i * 2 + 1] = ro; }
+    g.setAttribute('color', new THREE.BufferAttribute(ca, 3)); g.setAttribute('aMR', new THREE.BufferAttribute(mr, 2));
   };
   for (const lodName of ['lod0', 'lod1']) {
     const root = src.getObjectByName(lodName) || root0;
@@ -474,6 +483,7 @@ TrafficRenderer.prototype._importSteps = function* (scene, src, man, max) {
       const parts = geo0.groups?.length && mats.length > 1 ? geo0.groups.map((gr) => ({ mat: mats[gr.materialIndex], geo: sub(geo0, gr) })) : [{ mat: mats[0], geo: geo0 }];
       for (const { mat, geo } of parts) {
         yield;
+        if (mat.visible === false) continue;
         if (hub && spin) {
           // one geometry per material, taken from the front-left wheel only (all four are the same wheel)
           if (hub.name.slice(6, 8) !== srcHub) continue;
@@ -484,14 +494,12 @@ TrafficRenderer.prototype._importSteps = function* (scene, src, man, max) {
           continue;
         }
         const g = norm(geo, new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
-        const kind = kindOf(mat);
-        const key = kind === 'tex' ? 'tex|' + mat.uuid : kind;
+        const kind = kindOf(mat, lodName === 'lod1');
+        if (!kind) continue;
+        const key = kind === 'tex' ? 'tex|' + mat.uuid : kind === 'paint' ? 'paint|' + mat.uuid : kind;
         if (!groups.has(key)) groups.set(key, { kind, mat, geos: [] });
         if (kind === 'plain') {
-          const col = new THREE.Color().copy(mat.color || new THREE.Color(1, 1, 1));
-          const n = g.attributes.position.count, ca = new Float32Array(n * 3);
-          for (let i = 0; i < n; i++) { ca[i * 3] = col.r; ca[i * 3 + 1] = col.g; ca[i * 3 + 2] = col.b; }
-          g.setAttribute('color', new THREE.BufferAttribute(ca, 3));
+          plainOn(g, mat);
           const G = groups.get(key); G.metal = (G.metal || 0) + (mat.metalness ?? 0.2); G.rough = (G.rough || 0) + (mat.roughness ?? 0.6); G.n = (G.n || 0) + 1;
           if (mat.side === THREE.DoubleSide) G.double = true;
         }
@@ -502,16 +510,11 @@ TrafficRenderer.prototype._importSteps = function* (scene, src, man, max) {
     // keep the biggest textured materials (four; up to sixteen on a vehicle in its own painted livery, a bus or a
     // hand-painted lorry, which is mostly texture); the rest join the vertex-coloured group
     const texd = [...groups.entries()].filter(([, G]) => G.kind === 'tex').sort((a, b) => tri(b[1]) - tri(a[1]));
-    for (const [key, G] of texd.slice(groups.has('paint') ? 4 : 16)) {
+    for (const [key, G] of texd.slice([...groups.values()].some((q) => q.kind === 'paint') ? 4 : 16)) {
       groups.delete(key);
       if (!groups.has('plain')) groups.set('plain', { kind: 'plain', mat: G.mat, geos: [], metal: 0, rough: 0, n: 0 });
-      const P = groups.get('plain'), col = new THREE.Color().copy(G.mat.color || new THREE.Color(0.5, 0.5, 0.5)).multiplyScalar(0.6);
-      for (const g of G.geos) {
-        const n = g.attributes.position.count, ca = new Float32Array(n * 3);
-        for (let i = 0; i < n; i++) { ca[i * 3] = col.r; ca[i * 3 + 1] = col.g; ca[i * 3 + 2] = col.b; }
-        g.setAttribute('color', new THREE.BufferAttribute(ca, 3));
-        P.geos.push(g);
-      }
+      const P = groups.get('plain');
+      for (const g of G.geos) { plainOn(g, G.mat, 0.6); P.geos.push(g); }
       P.metal = (P.metal || 0) + (G.mat.metalness ?? 0.2); P.rough = (P.rough || 0) + (G.mat.roughness ?? 0.6); P.n = (P.n || 0) + 1;
       if (G.mat.side === THREE.DoubleSide) P.double = true;
     }
@@ -520,7 +523,7 @@ TrafficRenderer.prototype._importSteps = function* (scene, src, man, max) {
       const cap = max * (opts.wheel ? 4 : 1);
       const mesh = new THREE.InstancedMesh(geo, mat, cap);
       mesh.count = 0; mesh.visible = false; mesh.frustumCulled = false;
-      mesh.castShadow = lodName === 'lod0' && !opts.wheel && opts.kind !== 'glass'; mesh.receiveShadow = false;
+      mesh.castShadow = lodName === 'lod0' && !opts.wheel && !/glass|lens/.test(opts.kind); mesh.receiveShadow = false;
       if (opts.color) mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
       scene.add(mesh);
       parts.push({ mesh, ...opts });
@@ -528,15 +531,15 @@ TrafficRenderer.prototype._importSteps = function* (scene, src, man, max) {
     for (const G of groups.values()) {
       const geo = merge(G.geos);
       let mat;
-      if (G.kind === 'paint') { mat = G.mat.clone(); mat.color = new THREE.Color(1, 1, 1); }
+      if (G.kind === 'paint') { mat = cloneCarMaterial(G.mat); mat.color = new THREE.Color(1, 1, 1); }
       // (double-sided where the model's own materials were: some models' panels are single faces wound either way)
-      else if (G.kind === 'plain') mat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: G.metal / G.n, roughness: G.rough / G.n, side: G.double ? THREE.DoubleSide : THREE.FrontSide });
-      else mat = G.mat;
+      else if (G.kind === 'plain') mat = plainMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: G.metal / G.n, roughness: G.rough / G.n, side: G.double ? THREE.DoubleSide : THREE.FrontSide }));
+      else mat = dressCarMaterial(G.mat);
       add(geo, mat, { kind: G.kind, color: G.kind === 'paint' || G.kind === 'head' || G.kind === 'tail' });
       yield;
     }
     for (const W of wheelGroups.values()) {
-      add(merge(W.geos), W.mat, { kind: 'wheel', wheel: true });
+      add(merge(W.geos), dressCarMaterial(W.mat), { kind: 'wheel', wheel: true });
       yield;
     }
     entry.lods.push(parts);
@@ -588,6 +591,18 @@ TrafficRenderer.prototype._placeImported = function (T, lod, n, carM, c, lightsO
     else if (pt.kind === 'tail') pt.mesh.setColorAt(n, _hc.setRGB(lightsOn || c.brake ? 1 + c.brake * 2 : 0.6, lightsOn || c.brake ? 0.35 : 0.6, lightsOn || c.brake ? 0.3 : 0.6));
   }
 };
+
+// the vertex-coloured parts' material: metalness and roughness from the corners too (aMR), so tyres, trim, chrome and
+// alloys drawn together are each themselves (an average of them all made every one of them the same dull grey metal).
+// (Where the shader can't be added to - WebGPU - the average stands)
+function plainMaterial(m) {
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = 'attribute vec2 aMR;\nvarying vec2 vMR;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vMR = aMR;');
+    sh.fragmentShader = 'varying vec2 vMR;\n' + sh.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vMR.y;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vMR.x;');
+  };
+  m.customProgramCacheKey = () => 'carPlain';
+  return carEnv.use(m);
+}
 
 const tri = (G) => G.geos.reduce((a, g) => a + g.attributes.position.count / 3, 0);
 

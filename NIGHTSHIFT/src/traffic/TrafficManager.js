@@ -19,14 +19,15 @@ export const TYPE_SPECS = {
   bus: { w: 2.55, l: 11.5, mass: 11000, weight: 7, bigRoads: true },
   // Kerala (kl): autorickshaws everywhere, Marutis, SUVs, Tata Aces, lorries, KSRTC and private buses
   auto: { w: 1.3, l: 2.64, mass: 450, weight: 30, kl: true, livery: true },
-  m800: { w: 1.44, l: 3.34, mass: 700, weight: 9, kl: true },
-  dzire: { w: 1.735, l: 3.995, mass: 1000, weight: 16, kl: true },
-  brezza: { w: 1.79, l: 3.995, mass: 1250, weight: 10, kl: true },
-  ertiga: { w: 1.735, l: 4.395, mass: 1200, weight: 8, kl: true },
-  scorpio: { w: 1.92, l: 4.66, mass: 1900, weight: 7, kl: true },
+  // (colours as they are on the road there: getting on for half white, then silver and greys, the odd red or blue)
+  m800: { w: 1.44, l: 3.34, mass: 700, weight: 9, kl: true, colors: [0xe6e6e2, 0xe6e6e2, 0xa9adb0, 0x8f1410, 0x1b3f86, 0x5f6a72, 0x7a6a4a, 0x21402c] },
+  dzire: { w: 1.735, l: 3.995, mass: 1000, weight: 16, kl: true, colors: [0xeeeeea, 0xeeeeea, 0xeeeeea, 0xeeeeea, 0xb2b6ba, 0xb2b6ba, 0x5a5e63, 0x8e1512, 0x0d2f63, 0x3c2a20] },
+  brezza: { w: 1.79, l: 3.995, mass: 1250, weight: 10, kl: true, colors: [0xeeeeea, 0xeeeeea, 0xeeeeea, 0xb2b6ba, 0x55595e, 0x9a1614, 0x123a78, 0x4a3022] },
+  ertiga: { w: 1.735, l: 4.395, mass: 1200, weight: 8, kl: true, colors: [0xeeeeea, 0xeeeeea, 0xeeeeea, 0xb2b6ba, 0x54585e, 0x5a1420, 0x12305e, 0x1a1b1d] },
+  scorpio: { w: 1.92, l: 4.66, mass: 1900, weight: 7, kl: true, colors: [0xeeeeea, 0xeeeeea, 0x141517, 0x141517, 0x8d9195, 0x6a1518, 0x1f3a26] },
   thar: { w: 1.82, l: 3.985, mass: 1700, weight: 4, kl: true },
-  minitruck: { w: 1.5, l: 3.8, mass: 1100, weight: 7, kl: true },
-  bolero: { w: 1.745, l: 3.995, mass: 1615, weight: 7, kl: true },
+  minitruck: { w: 1.5, l: 3.8, mass: 1100, weight: 7, kl: true, colors: [0xe8e8e4, 0xe8e8e4, 0xe8e8e4, 0x1c4f9a, 0xc9a21a] },
+  bolero: { w: 1.745, l: 3.995, mass: 1615, weight: 7, kl: true, colors: [0xffffff, 0xffffff, 0xd8dade, 0xc8c0ae] },
   // two-wheelers: ride by the kerb, filter past slow traffic, lean into the bends
   scooter: { w: 0.75, l: 1.85, mass: 190, weight: 24, kl: true, bike: true, livery: true },
   commuter: { w: 0.78, l: 2.04, mass: 210, weight: 20, kl: true, bike: true, colors: [0x1a1a1a, 0xb01818, 0x1a3a8a, 0x6a6a6a, 0xe8e8e8] },

@@ -64,6 +64,7 @@ async function boot() {
   if (rm.backend === 'webgl2') assets.initKTX2(rm.renderer);
   bus.on('asset:error', (e) => bus.emit('toast', { text: `ASSET LOAD ERROR: ${e.file}`, type: 'err', time: 6 }));
   const lib = new ModelLibrary(assets);
+  lib.lite = level === 'veryLow' || level === 'low';
 
   // 1) player vehicle first
   setProgress(0.08, 'Loading vehicle...');

@@ -147,8 +147,8 @@ export class KeralaWorld {
     M.klStop = new THREE.MeshLambertMaterial({ name: 'klStop', vertexColors: true });
     M.klLedge = new THREE.MeshStandardMaterial({ name: 'klLedge', color: 0xd6d0c4, roughness: 0.95, side: THREE.DoubleSide });
     M.klRoofFlat = new THREE.MeshStandardMaterial({ name: 'klRoofFlat', color: 0x8d8a82, roughness: 0.95 });
-    M.klLineWhite = new THREE.MeshStandardMaterial({ name: 'klLineW', color: 0xe8e8e0, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    M.klLineYellow = new THREE.MeshStandardMaterial({ name: 'klLineY', color: 0xe0b020, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    M.klLineWhite = new THREE.MeshStandardMaterial({ name: 'klLineW', color: 0xc6c4ba, roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    M.klLineYellow = new THREE.MeshStandardMaterial({ name: 'klLineY', color: 0xc89a1c, roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     M.klKerb = new THREE.MeshStandardMaterial({ name: 'klKerb', vertexColors: true, roughness: 0.92, side: THREE.DoubleSide });
     if ((preset?.textureSize || 0) > 256) addSurfaceGrain(M.klKerb);   // (compound walls, kerbs: plaster blotches, monsoon streaks, a little relief)
     M.klManhole = new THREE.MeshStandardMaterial({ name: 'klManhole', color: 0x34302c, roughness: 0.5, metalness: 0.55, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
@@ -157,6 +157,7 @@ export class KeralaWorld {
     M.klAO = new THREE.MeshBasicMaterial({ name: 'klAO', vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
     M.klBridge = new THREE.MeshStandardMaterial({ name: 'klBridge', color: 0x8f8c84, roughness: 0.92, side: THREE.DoubleSide });
     M.klShoulder = new THREE.MeshStandardMaterial({ name: 'klShoulder', color: 0xffffff, vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+    if ((preset?.textureSize || 0) > 256) addSurfaceGrain(M.klShoulder, { stain: 0, bump: 0.7 });   // (trodden earth and gravel, not a painted strip)
     M.klDirtRoad = new THREE.MeshStandardMaterial({ name: 'klDirt', color: 0x7a5c46, roughness: 1 });
     M.klWater = waterMaterial();
     this.palmGeo = palmGeometry();

@@ -255,10 +255,31 @@ function houseWindow(cc, ec, hc, def, R, x, y, ww, wh, cw, rh) {
 }
 
 // Kerala window: dark wooden frame, vertical iron grill bars, a concrete sunshade (chajja) above casting a shadow
-function keralaWindow(cc, ec, hc, def, R, x, y, ww, wh, cw, rh) {
+function keralaWindow(cc, ec, hc, oc, def, R, x, y, ww, wh, cw, rh) {
   const t = cw * 0.03;
   cc.fillStyle = def.frame; hc.fillStyle = 'rgb(210,210,210)';
   for (const [a, b, w, h] of [[x - t, y - t, ww + t * 2, t], [x - t, y + wh, ww + t * 2, t], [x - t, y, t, wh], [x + ww, y, t, wh], [x + ww / 2 - t / 2, y, t, wh]]) { cc.fillRect(a, b, w, h); hc.fillRect(a, b, w, h); }
+  // what is in it: a curtain drawn across or half across, wooden shutters pulled to, or the dark of the room with a
+  // little of its far wall in it (every window black was a street of holes)
+  const kind = R();
+  if (kind < 0.34) {
+    const col = R.pick(['#d8d0bc', '#c9b79a', '#8fa6b8', '#a9b89a', '#c79a8a', '#b9a6c0', '#e6dfcf']), part = R() < 0.45 ? 1 : 0.35 + R() * 0.4, left = R() < 0.5, cwid = ww * part, cx = left ? x : x + ww - cwid;
+    cc.fillStyle = col; cc.globalAlpha = 0.62; cc.fillRect(cx, y, cwid, wh); cc.globalAlpha = 1;
+    for (let q = 0; q < cwid; q += cw * 0.022) { cc.fillStyle = `rgba(0,0,0,${0.08 + R() * 0.2})`; cc.fillRect(cx + q, y, cw * 0.009, wh); }
+    const sg = cc.createLinearGradient(0, y, 0, y + wh); sg.addColorStop(0, 'rgba(0,0,0,0.5)'); sg.addColorStop(0.35, 'rgba(0,0,0,0.12)'); sg.addColorStop(1, 'rgba(0,0,0,0.2)'); cc.fillStyle = sg; cc.fillRect(cx, y, cwid, wh);
+  } else if (kind < 0.52) {
+    const wood = R.pick(['#6b4226', '#7d5433', '#55371f', '#3f5a4a', '#5a6a78']);
+    ec.fillStyle = '#000'; ec.fillRect(x, y, ww, wh);
+    for (const sx of [x, x + ww / 2]) {
+      cc.fillStyle = wood; cc.fillRect(sx + 1, y, ww / 2 - 2, wh); hc.fillStyle = 'rgb(125,125,125)'; hc.fillRect(sx + 1, y, ww / 2 - 2, wh);
+      for (const [py, ph] of [[0.06, 0.4], [0.54, 0.4]]) { cc.fillStyle = 'rgba(0,0,0,0.22)'; cc.fillRect(sx + ww * 0.08, y + wh * py, ww * 0.34, wh * ph); cc.fillStyle = 'rgba(255,255,255,0.08)'; cc.fillRect(sx + ww * 0.1, y + wh * (py + 0.02), ww * 0.32, wh * (ph - 0.03)); hc.fillStyle = 'rgb(108,108,108)'; hc.fillRect(sx + ww * 0.08, y + wh * py, ww * 0.34, wh * ph); }
+    }
+    oc.fillStyle = 'rgb(0,175,0)'; oc.fillRect(x, y, ww, wh);
+  } else {
+    const rg = cc.createLinearGradient(0, y, 0, y + wh); rg.addColorStop(0, 'rgba(8,9,10,0.75)'); rg.addColorStop(0.55, 'rgba(70,62,50,0.35)'); rg.addColorStop(1, 'rgba(110,96,74,0.35)'); cc.fillStyle = rg; cc.fillRect(x, y, ww, wh);
+    if (R() < 0.5) { cc.fillStyle = 'rgba(20,18,16,0.6)'; cc.fillRect(x + ww * R() * 0.6, y + wh * (0.5 + R() * 0.2), ww * (0.2 + R() * 0.25), wh * 0.5); }
+  }
+  cc.fillStyle = def.frame; for (const [a, b, w, h] of [[x + ww / 2 - t / 2, y, t, wh], [x, y + wh * 0.3, ww, t * 0.7]]) cc.fillRect(a, b, w, h);
   // grill
   cc.fillStyle = 'rgba(20,20,22,0.85)'; ec.fillStyle = '#000';
   for (let k = 1; k < 7; k++) { const gx = x + (ww * k) / 7; cc.fillRect(gx - 0.6, y, 1.2, wh); ec.fillRect(gx - 0.6, y, 1.2, wh); }
@@ -423,7 +444,7 @@ export function facade(style) {
         if (ww > cw * 0.5) cc.fillRect(x + ww / 2 - cw * 0.01, y, cw * 0.02, wh);
         ec.fillStyle = '#000'; if (ww > cw * 0.5) ec.fillRect(x + ww / 2 - cw * 0.01, y, cw * 0.02, wh);
         if (def.siding) houseWindow(cc, ec, hc, def, R, x, y, ww, wh, cw, rh);
-        if (def.plaster) keralaWindow(cc, ec, hc, def, R, x, y, ww, wh, cw, rh);
+        if (def.plaster) keralaWindow(cc, ec, hc, oc, def, R, x, y, ww, wh, cw, rh);
       }
       // floor slab line
       cc.fillStyle = 'rgba(0,0,0,0.25)'; cc.fillRect(0, r * rh, n, Math.max(1, rh * 0.04));
@@ -866,6 +887,30 @@ export function cloudTex() {
     for (let i = 0; i < n * n; i++) { const v = Math.max(0, (f[i] - 0.45) * 3); img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = 255; img.data[i * 4 + 3] = Math.min(255, v * 255); }
     ctx.putImageData(img, 0, 0);
     return tex(c, { aniso: false });
+  });
+}
+
+// A dipped headlamp's beam, as it falls on a wall straight ahead (what a SpotLight throws: SpotLight.map), over a square
+// `half` radians either side of dead ahead: bright in a flat band just under the horizon, thinning downward to the
+// bumper and out to the sides; a sharp edge along the top, level across the oncoming side and rising 15 degrees on
+// the near side (India keeps left: the verge, its walkers and its signs are on the left); and a few parts in a
+// hundred spilled over it. Walls close ahead are lit to the lamp's height and no further, as they are.
+export function dippedBeam(half) {
+  return cached('dipped' + half.toFixed(3), () => {
+    const n = 512, c = canvas(n), x = c.getContext('2d'), im = x.createImageData(n, n), T = Math.tan(half), D = 180 / Math.PI;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const a = Math.atan(((i + 0.5) / n * 2 - 1) * T) * D, e = Math.atan((1 - (j + 0.5) / n * 2) * T) * D;   // degrees right, degrees up
+      const cut = -0.6 + (a < 0 ? Math.min(3.2, -a * Math.tan(15 / D)) : 0);
+      const under = 1 / (1 + Math.exp((e - cut) / 0.16)), down = cut - e;
+      const band = 0.42 * Math.exp(-(((down - 0.9) / 2.2) ** 2)) + 0.4 * Math.exp(-Math.max(0, down) / 9) + 0.16 * Math.exp(-Math.max(0, down) / 24);
+      const side = 0.6 * Math.exp(-((a / 14) ** 2)) + 0.42 * Math.exp(-((a / 28) ** 2));
+      const rim = Math.max(0, 1 - (Math.hypot(a, e) / (half * D)) ** 6);
+      const v = (under * band * side + 0.022 * Math.exp(-((a / 20) ** 2) - ((e / 14) ** 2))) * rim;
+      const q = Math.round(255 * Math.pow(Math.min(1, v), 1 / 2.2)), o = (j * n + i) * 4;
+      im.data[o] = q; im.data[o + 1] = q; im.data[o + 2] = q; im.data[o + 3] = 255;
+    }
+    x.putImageData(im, 0, 0);
+    const t = tex(c, { repeat: false, aniso: false }); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
   });
 }
 

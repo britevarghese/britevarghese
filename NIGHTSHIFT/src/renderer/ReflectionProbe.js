@@ -1,0 +1,77 @@
+// What the cars reflect: the street they are in. The world round the player's car (without the car) drawn into a small
+// cube of six pictures, a face or two a frame, which every car's paint, glass and chrome then mirrors - the sky, the
+// trees going over, the wall you park by, the shop lights at night. (They used to mirror one picture painted once: a
+// made-up city skyline, the same on every road.)
+//
+// The six faces are drawn in turn from where the car was when the round began, so they join up, and only a whole round
+// is handed on. The shadow maps are the main view's, nothing's place is worked out again, and what is only detail (the
+// grass tufts, whatever `hide` lists) is left out. preset.reflect: { size, faces } - pixels along a face, faces a frame
+// (under 1: one every few frames); none: off, and the cars go by the painted sky (Environment).
+import * as THREE from 'three';
+import { carEnv } from '../vehicles/CarMaterials.js';
+
+const UP = 1.15;   // m over the ground: a car's waistline
+
+export class ReflectionProbe {
+  constructor(rm, scene) {
+    this.rm = rm; this.scene = scene;
+    this.at = new THREE.Vector3(); this.want = new THREE.Vector3(); this.placed = false;
+    this.hide = [];          // what isn't drawn into it: the player's own car first of all
+    this.face = 0; this.due = 0; this.rounds = 0;
+  }
+
+  setPreset(p) {
+    const R = p?.reflect || null, key = R ? `${R.size}` : '';
+    this.rate = R?.faces || 0;
+    if (key === this.key) return;
+    this.key = key;
+    this.dispose();
+    if (!R) return;
+    const W = this.rm.WGPU, opts = { type: THREE.HalfFloatType, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
+    this.target = W?.CubeRenderTarget ? new W.CubeRenderTarget(R.size, opts) : new THREE.WebGLCubeRenderTarget(R.size, opts);
+    this.target.texture.userData.shared = true;   // (every car's: no car takes it with it)
+    this.target.texture.name = 'reflections';
+    this.cube = new THREE.CubeCamera(0.4, 17000, this.target);
+    this.face = 0; this.rounds = 0; this.placed = false;
+  }
+
+  // where the cars are, and what not to draw: once a frame
+  place(x, y, z, hide) { this.want.set(x, y + UP, z); this.hide = hide; }
+
+  // a frame's worth of it, after the main view is drawn
+  tick(scene) {
+    if (!this.target || scene !== this.scene || this.off) return;
+    // the first time, and after being taken somewhere else: all of it at once
+    const jump = !this.placed || this.want.distanceToSquared(this.at) > 60 * 60;
+    if (jump) { this.face = 0; this.due = 6; this.placed = true; } else this.due = Math.min(3, this.due + this.rate);
+    let n = Math.floor(this.due); if (n < 1) return;
+    this.due -= n;
+    const R = this.rm.renderer, cube = this.cube;
+    if (cube.coordinateSystem !== R.coordinateSystem) { cube.coordinateSystem = R.coordinateSystem; cube.updateCoordinateSystem(); }
+    const target = R.getRenderTarget(), af = R.getActiveCubeFace?.() || 0, am = R.getActiveMipmapLevel?.() || 0;
+    const sm = R.shadowMap, auto = sm.autoUpdate, need = sm.needsUpdate, mw = scene.matrixWorldAutoUpdate;
+    const shown = []; for (const o of this.hide) if (o?.visible) { o.visible = false; shown.push(o); }
+    sm.autoUpdate = false; sm.needsUpdate = false; scene.matrixWorldAutoUpdate = false;
+    this.around?.(true);     // (the trees: pictures, not models)
+    try {
+      while (n-- > 0) {
+        if (this.face === 0) { this.at.copy(this.want); cube.position.copy(this.at); cube.updateMatrixWorld(true); }
+        R.setRenderTarget(this.target, this.face);
+        R.render(scene, cube.children[this.face]);
+        if (++this.face === 6) { this.face = 0; this.rounds++; this.target.texture.needsPMREMUpdate = true; }
+      }
+    } finally {
+      R.setRenderTarget(target, af, am);
+      sm.autoUpdate = auto; sm.needsUpdate = need; scene.matrixWorldAutoUpdate = mw;
+      for (const o of shown) o.visible = true;
+      this.around?.(false);
+    }
+    if (this.rounds && carEnv.tex !== this.target.texture) carEnv.set(this.target.texture);
+  }
+
+  dispose() {
+    if (!this.target) return;
+    carEnv.set(null);
+    this.target.dispose(); this.target = null; this.cube = null;
+  }
+}

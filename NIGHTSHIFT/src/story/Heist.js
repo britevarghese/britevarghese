@@ -50,7 +50,7 @@ export class Heist {
   head(m, dy = 0) { return (k, out) => { const H = m.human?.B?.Head; if (H) { H.getWorldPosition(out); out.y += dy; } else out.set(m.state.x, m.state.y + 1.6 + dy, m.state.z); return out; }; }
   playerHead(dy = 0) { return (k, out) => { const H = this.of.human?.B?.Head; if (H) { H.getWorldPosition(out); out.y += dy; } else { const s = this.of.state; out.set(s.x, s.y + 1.6 + dy, s.z); } return out; }; }
   // the windows clearer while the camera looks in through them (dark glass hides the faces), and back
-  seeIn(on) { const m = this.car?.renderer?.mats?.glass; if (m) m.opacity = on ? 0.28 : 0.22 + TINT * 0.6; }
+  seeIn(on) { this.car?.renderer?.setGlass?.(on ? 0.16 : 0.22 + TINT * 0.42); }
   // ... and as a gaze, for someone's eyes to follow (a crew member's look, the player's seated gaze)
   headOf(m) { const f = m === 'you' ? this.playerHead(0.06) : this.head(m, 0.06); return (out) => f(0, out); }
 

@@ -410,13 +410,13 @@ export class UIManager {
         advRow.appendChild(h('div', 'desc gpu-raw', String(Q.gpu.renderer || '').replace(/[<>&]/g, '')));
         body.appendChild(advRow);
         // what the picture costs on this card: measured here, on demand (see Game.measureEffects)
-        const costRow = h('div', 'row'), costTxt = h('div', '', '<label>What it costs on this card</label><div class="desc">Times a frame of the picture as it is set now, and how much of it the ambient occlusion, the grass and the clouds are.</div>');
+        const costRow = h('div', 'row'), costTxt = h('div', '', '<label>What it costs on this card</label><div class="desc">Times a frame of the picture as it is set now, and how much of it the ambient occlusion, the car reflections, the grass and the clouds are.</div>');
         const measure = h('button', 'btn', 'MEASURE');
         measure.onclick = async () => {
           measure.disabled = true; measure.textContent = 'MEASURING...';
           try {
             const m = await g.measureEffects(), ms = (v) => `${v.toFixed(v < 10 ? 1 : 0)} ms`;
-            const parts = [['ao', 'ambient occlusion'], ['grass', 'grass'], ['clouds', 'clouds']].filter(([k]) => m[k] != null).map(([k, n]) => `${n} ${ms(m[k])}`);
+            const parts = [['ao', 'ambient occlusion'], ['reflections', 'car reflections'], ['grass', 'grass'], ['clouds', 'clouds']].filter(([k]) => m[k] != null).map(([k, n]) => `${n} ${ms(m[k])}`);
             costTxt.querySelector('.desc').innerHTML = `<b>${ms(m.frame)}</b> a frame of drawing (room for ${Math.round(1000 / Math.max(0.5, m.frame))} fps)${parts.length ? ' · of which ' + parts.join(', ') : ''}. 60 fps needs under 16 ms with the rest of the game in it.`;
           } catch (e) { costTxt.querySelector('.desc').textContent = 'Could not be measured here.'; }
           measure.disabled = false; measure.textContent = 'MEASURE';
@@ -430,6 +430,7 @@ export class UIManager {
         opt('Reflections', 'Wet-road and paint reflections', 'graphics', 'reflections', ['auto', 'off', 'on'], null, apply);
         opt('Post processing', 'Bloom, speed blur, vignette', 'graphics', 'postProcessing', ['auto', 'off', 'low', 'high'], null, apply);
         opt('Ambient occlusion', 'Soft contact shading where things meet', 'graphics', 'ambientOcclusion', ['auto', 'off', 'low', 'high', 'ultra'], null, apply);
+        opt('Car reflections', 'The street round you, live, in the paint and glass of every car', 'graphics', 'carReflections', ['auto', 'off', 'low', 'high'], null, apply);
         opt('Anti aliasing', 'MSAA applies after reload', 'graphics', 'antialias', ['auto', 'off', 'fxaa', 'msaa'], null, apply);
         opt('View distance', '', 'graphics', 'viewDistance', ['auto', 'low', 'medium', 'high', 'ultra'], null, apply);
         opt('Traffic density', '', 'graphics', 'trafficDensity', ['auto', 'low', 'medium', 'high'], null, apply);

@@ -2,6 +2,7 @@
 // (keeps draw calls & shader programs low). Night/wetness state updates these in place.
 import * as THREE from 'three';
 import * as TX from './Textures.js';
+import { carEnv } from '../vehicles/CarMaterials.js';
 import { lerp } from '../core/util.js';
 
 // World-space surface breakup for big tiled ground materials (road, sidewalk): a second rotated sample of
@@ -15,7 +16,8 @@ const MACRO_GLSL = `
     vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(mHash(i), mHash(i + vec2(1, 0)), f.x), mix(mHash(i + vec2(0, 1)), mHash(i + vec2(1, 1)), f.x), f.y);
   }
-  float mFbm(vec2 p) { return mNoise(p) * 0.55 + mNoise(p * 2.13 + 3.1) * 0.3 + mNoise(p * 4.37 + 7.7) * 0.15; }
+  float mSq(float x) { return x * x; }   // (pow() of a negative number isn't one, on some cards)
+float mFbm(vec2 p) { return mNoise(p) * 0.55 + mNoise(p * 2.13 + 3.1) * 0.3 + mNoise(p * 4.37 + 7.7) * 0.15; }
 `;
 function addMacro(mat, { macro = 0.12, puddles = 0 } = {}) {
   const uniforms = { uMacro: { value: macro }, uWet: { value: 0 }, uPuddles: { value: puddles } };
@@ -48,16 +50,35 @@ function addMacro(mat, { macro = 0.12, puddles = 0 } = {}) {
 // Facades: every building of a style shares one texture, so vary it in world space: per-block tone and
 // hue shifts, darker weathering near the street (splash-back grime + ambient occlusion where the wall meets
 // the pavement) and a faint roof-line fade. Emissive windows are untouched.
-function addFacadeGrade(mat) {
+// Kerala's painted walls (def.plaster): the windows drawn on them are set back into the wall. Where a pixel falls in a
+// window (they are on a known grid: 8 to the texture's width and height) the eye's line is carried on to the glass,
+// 16 cm in, and what is there is drawn; where it meets the side of the opening first, that is plaster in shade.
+const DEEP = (def) => { const x0 = (1 - def.winW) / 2, y0 = 0.55 * (1 - def.winH), f = (v) => v.toFixed(4); return `
+  vec2 fUv = vMapUv, fDx = dFdx(vMapUv), fDy = dFdy(vMapUv); float fReveal = 0.0, fTop = 1.0;
+  {
+    vec3 Nw = normalize(vWNf + vec3(1e-6)), Vw = normalize(cameraPosition - vWPos); float vn = dot(Vw, Nw);
+    vec2 g = vMapUv * 8.0, c = floor(g), f = g - c; float dist = distance(cameraPosition, vWPos), near = 1.0 - smoothstep(35.0, 70.0, dist);
+    if (abs(Nw.y) < 0.3 && vn > 0.06 && near > 0.01 && f.x > ${f(x0)} && f.x < ${f(1 - x0)} && f.y > ${f(y0)} && f.y < ${f(y0 + def.winH)}${def.shop ? ' && mod(c.y, 8.0) > 0.5' : ''}) {
+      vec2 off = vec2(dot(Vw, vec3(Nw.z, 0.0, -Nw.x)) / ${f(def.colW)}, Vw.y / ${f(def.floorH)}) / vn * 0.16 * near, h = f - off;
+      if (h.x < ${f(x0)} || h.x > ${f(1 - x0)} || h.y < ${f(y0)} || h.y > ${f(y0 + def.winH)}) { fReveal = near; fUv = (c + vec2(0.5, 0.93)) / 8.0; }
+      else { fUv = (c + h) / 8.0; fTop = mix(1.0, 0.45 + 0.55 * smoothstep(0.0, 0.16, ${f(y0 + def.winH)} - h.y), near); }
+    }
+  }`; };
+const deepTex = (chunk) => THREE.ShaderChunk[chunk].replace(/texture2D\( (\w+), v\w+Uv \)/g, 'textureGrad( $1, fUv, fDx, fDy )');
+
+function addFacadeGrade(mat, def = null) {
+  const deep = !!def?.plaster;
   // Kerala's buildings stand on terrain: their height above the base comes from the facade uv (v = height /
   // 8 floors of the texture), not from world y
   const gradeUv = { value: 0 }, floorsH = { value: 24.8 };
   mat.userData.gradeUv = gradeUv; mat.userData.floorsH = floorsH;
-  mat.customProgramCacheKey = () => 'facadeGrade';
+  mat.customProgramCacheKey = () => 'facadeGrade' + (deep ? (def.shop ? 'DS' : 'D') : '');
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uGradeUv = gradeUv; sh.uniforms.uFloorsH = floorsH;
     sh.vertexShader = 'varying vec3 vWPos;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = 'uniform float uGradeUv, uFloorsH;\n' + MACRO_GLSL.replace('uniform float uMacro, uWet, uPuddles;', '') + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    const std = mat.isMeshStandardMaterial;
+    if (deep && std) sh.vertexShader = 'varying vec3 vWNf;\n' + sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n  vWNf = mat3(modelMatrix) * objectNormal;');
+    sh.fragmentShader = 'uniform float uGradeUv, uFloorsH;\n' + MACRO_GLSL.replace('uniform float uMacro, uWet, uPuddles;', '') + sh.fragmentShader.replace('#include <map_fragment>', `${deep && std ? DEEP(def) + '\n' + deepTex('map_fragment') + '\n  diffuseColor.rgb *= mix(1.0, 0.5, fReveal) * fTop;' : '#include <map_fragment>'}
   {
     float blk = mNoise(vWPos.xz * 0.018 + 3.0), blk2 = mNoise(vWPos.xz * 0.018 + 41.0);
     diffuseColor.rgb *= 0.86 + 0.26 * blk;
@@ -71,6 +92,10 @@ function addFacadeGrade(mat) {
     diffuseColor.rgb *= 1.0 - 0.28 * grime;
     diffuseColor.rgb *= mix(0.62, 1.0, smoothstep(0.0, 1.4, h));
   }`);
+    if (deep && std) {
+      sh.fragmentShader = 'varying vec3 vWNf;\n' + sh.fragmentShader;
+      for (const c of ['roughnessmap_fragment', 'metalnessmap_fragment', 'emissivemap_fragment', 'normal_fragment_maps']) sh.fragmentShader = sh.fragmentShader.replace(`#include <${c}>`, deepTex(c));
+    }
   };
   return mat;
 }
@@ -94,7 +119,8 @@ export function addSurfaceGrain(mat, { stain = 0.5, bump = 0.55 } = {}) {
     float wall = 1.0 - abs(vWN.y);
     vec2 q = vec2(abs(vWN.x) > abs(vWN.z) ? vWPos.z : vWPos.x, vWPos.y);
     if (wall < 0.5) q = vWPos.xz;
-    float g1 = mFbm(q * 1.7), g2 = mNoise(q * 11.0);
+    float g1 = mFbm(q * 1.7), g2 = mNoise(q * 11.0), gd = 1.0 - smoothstep(5.0, 24.0, distance(cameraPosition, vWPos));
+    diffuseColor.rgb *= 1.0 + (mNoise(q * 58.0) - 0.5) * (wall < 0.5 ? 0.5 : 0.22) * gd;   // (grit)
     diffuseColor.rgb *= (0.84 + 0.28 * g1) * (0.93 + 0.14 * g2);
     float streak = smoothstep(0.5, 0.86, mNoise(vec2(q.x * 2.7, q.y * 0.33 + 3.0))) * (0.5 + 0.5 * mNoise(q * vec2(6.0, 1.3) + 9.0));
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.36, 0.4, 0.34), streak * uStain * step(0.5, wall));
@@ -106,7 +132,7 @@ export function addSurfaceGrain(mat, { stain = 0.5, bump = 0.55 } = {}) {
     vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
     float det = dot(sx, r1) * faceDirection;
     vec3 grad = sign(det) * (dFdx(grainH) * r1 + dFdy(grainH) * r2) * uGrainBump;
-    normal = normalize(abs(det) * normal - grad);
+    normal = normalize(abs(det) * normal - grad + normal * 1e-10);   // (never of nothing: that isn't a number, and one such pixel blacked out the frame)
   }`);
   };
   return mat;
@@ -137,8 +163,8 @@ export function keralaRoadMaterial(base) {
   diffuseColor.rgb *= (1.0 - uMacro) + uMacro * 1.6 * mN2 + (mN1 - 0.5) * uMacro * 0.5;
   // tyre tracks (two per lane) polished darker; an oily drip line between them
   float tr = 0.0;
-  tr += exp(-pow((ru - 0.16) / 0.05, 2.0)) + exp(-pow((ru - 0.34) / 0.05, 2.0)) + exp(-pow((ru - 0.66) / 0.05, 2.0)) + exp(-pow((ru - 0.84) / 0.05, 2.0));
-  float oil = (exp(-pow((ru - 0.25) / 0.035, 2.0)) + exp(-pow((ru - 0.75) / 0.035, 2.0))) * smoothstep(0.35, 0.75, mFbm(vec2(along * 0.35, ru * 2.0) + 9.0));
+  tr += exp(-mSq((ru - 0.16) / 0.05)) + exp(-mSq((ru - 0.34) / 0.05)) + exp(-mSq((ru - 0.66) / 0.05)) + exp(-mSq((ru - 0.84) / 0.05));
+  float oil = (exp(-mSq((ru - 0.25) / 0.035)) + exp(-mSq((ru - 0.75) / 0.035))) * smoothstep(0.35, 0.75, mFbm(vec2(along * 0.35, ru * 2.0) + 9.0));
   diffuseColor.rgb *= 1.0 - 0.09 * tr - 0.16 * oil;
   // repair patches: squarish, fresher (darker) or old and greyed
   vec2 cell = floor(vWPos.xz / 4.0), fc = fract(vWPos.xz / 4.0);
@@ -146,11 +172,23 @@ export function keralaRoadMaterial(base) {
   float inPatch = step(0.83, pr) * step(0.12, fc.x) * step(fc.x, 0.88 - 0.4 * mHash(cell + 1.7)) * step(0.15, fc.y) * step(fc.y, 0.9 - 0.4 * mHash(cell + 4.1));
   diffuseColor.rgb *= mix(1.0, pr > 0.92 ? 0.72 : 1.14, inPatch);
   // hairline cracks (and crazing at the edges)
-  float ck = abs(mFbm(vWPos.xz * 0.42 + 21.0) - 0.5);
-  float crack = (1.0 - smoothstep(0.0, 0.012, ck)) * smoothstep(0.45, 0.62, mFbm(vWPos.xz * 0.05 + 2.0) + (0.1 - min(edge, 0.1)) * 3.0);
-  diffuseColor.rgb *= 1.0 - 0.45 * crack;
+  vec2 cw = vWPos.xz + 0.35 * vec2(mFbm(vWPos.xz * 1.7), mFbm(vWPos.xz * 1.7 + 40.0));
+  float ck = abs(mFbm(cw * 0.42 + 21.0) - 0.5), cr = mFbm(vWPos.xz * 0.05 + 2.0) + (0.1 - min(edge, 0.1)) * 3.0;
+  float crack = (1.0 - smoothstep(0.0, 0.0045 + fwidth(ck), ck)) * smoothstep(0.5, 0.68, cr) * (0.35 + 0.65 * mNoise(vWPos.xz * 2.3));
+  // where the surface has given way (the worn edges, a tired patch): the crazed plates of old tarmac
+  float cz = smoothstep(0.62, 0.8, cr);
+  if (cz > 0.01) {
+    vec2 gv = cw * 3.4, gi = floor(gv), gf = fract(gv); float d1 = 8.0, d2 = 8.0;
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 o = vec2(float(i), float(j)), r = o + vec2(mHash(gi + o), mHash(gi + o + 17.0)) - gf; float dd = dot(r, r); if (dd < d1) { d2 = d1; d1 = dd; } else d2 = min(d2, dd); }
+    float gap = sqrt(d2) - sqrt(d1); crack = max(crack, (1.0 - smoothstep(0.02, 0.05 + fwidth(gap), gap)) * cz * 0.8);
+  }
+  diffuseColor.rgb *= 1.0 - 0.3 * crack;
+  // the stone in it: chippings a centimetre or so across, seen close to
+  { float cd = 1.0 - smoothstep(6.0, 26.0, distance(cameraPosition, vWPos)); if (cd > 0.01) { float st = mNoise(vWPos.xz * 74.0) * 0.6 + mNoise(vWPos.xz * 31.0 + 5.0) * 0.4; diffuseColor.rgb *= 1.0 + (st - 0.5) * 0.55 * cd * (1.0 - 0.6 * uWet); } }
+  // (tarmac is a warm grey: the sky's light alone made it blue)
+  diffuseColor.rgb *= vec3(1.06, 1.0, 0.92);
   // dust blown on near the verge
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.33, 0.25), (1.0 - smoothstep(0.0, 0.07, edge)) * 0.45 * (1.0 - uWet));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.26, 0.19, 0.13), (1.0 - smoothstep(0.0, 0.07, edge)) * 0.5 * (1.0 - uWet));
   // potholes: rare dark bowls
   float ph = smoothstep(0.8, 0.86, mFbm(vWPos.xz * 0.55 + 31.0)) * step(0.72, mHash(floor(vWPos.xz / 9.0) + 2.0));
   diffuseColor.rgb *= 1.0 - 0.5 * ph;
@@ -193,13 +231,14 @@ export class Materials {
         color: def.tint || 0xffffff,
       });
     });
-    if (!lowEnd) this.facades.forEach(addFacadeGrade);
+    if (!lowEnd) this.facades.forEach((m, i) => addFacadeGrade(m, TX.FACADE_DEF[i]));
+    for (const m of this.facades) carEnv.use(m);   // (the windows mirror the street they face, as the cars do)
     // far/LOD version: no normal/roughness maps (cheaper)
     this.facadesFar = TX.FACADE_DEF.map((def, i) => {
       const F = TX.facade(i);
       return new THREE.MeshLambertMaterial({ name: 'facadeFar_' + def.name, map: F.map, emissiveMap: F.emissiveMap, emissive: 0xffffff, emissiveIntensity: 1, color: def.tint || 0xffffff });
     });
-    if (!lowEnd) this.facadesFar.forEach(addFacadeGrade);
+    if (!lowEnd) this.facadesFar.forEach((m) => addFacadeGrade(m));
     const SF = TX.storefront();
     this.storefront = new THREE.MeshStandardMaterial({ name: 'storefront', map: SF.map, emissiveMap: SF.emissiveMap, emissive: 0xffffff, emissiveIntensity: 1.3, roughness: 0.35, metalness: 0.2 });
     const N = TX.neonAtlas();

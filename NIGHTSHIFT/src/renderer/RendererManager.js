@@ -20,6 +20,22 @@ THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars
 	return AgXToneMapping( color );
 }`);
 
+// three's bump mapping takes the length out of how the surface runs from one pixel to the next: where that is nothing (a
+// rare pixel at a triangle's edge) it divides by zero, and one pixel that isn't a number, spread by the bloom, is a
+// black frame.
+THREE.ShaderChunk.bumpmap_pars_fragment = THREE.ShaderChunk.bumpmap_pars_fragment
+  .replace('normalize( dFdx( surf_pos.xyz ) )', 'dFdx( surf_pos.xyz ); vSigmaX /= max( length( vSigmaX ), 1e-9 )')
+  .replace('normalize( dFdy( surf_pos.xyz ) )', 'dFdy( surf_pos.xyz ); vSigmaY /= max( length( vSigmaY ), 1e-9 )')
+  .replace('normalize( abs( fDet ) * surf_norm - vGrad )', 'normalize( abs( fDet ) * surf_norm - vGrad + surf_norm * 1e-9 )');
+
+// Headlights on a road: tarmac, earth and grass are rough enough to throw a skimming light back at whoever holds it
+// (it is why a road shows in the lamps at all); a matt surface by the book, lit at a degree or two, gives back next to
+// nothing. So a spotlight that skims a surface lights it as if a little less at a slant. Square on, nothing changes.
+{
+  const c = THREE.ShaderChunk.lights_fragment_begin, i = c.indexOf('NUM_SPOT_LIGHTS; i ++'), j = c.indexOf('RE_Direct(', i);
+  if (i > 0 && j > 0) THREE.ShaderChunk.lights_fragment_begin = c.slice(0, j) + '{ float sN = dot( geometryNormal, directLight.direction ); if ( sN > 0.001 ) directLight.color *= ( sN + 0.2 ) / ( 1.2 * max( sN, 0.012 ) ); }\n\t\t' + c.slice(j);
+}
+
 export class RendererManager {
   constructor(container, settings) {
     this.container = container;
@@ -145,6 +161,8 @@ export class RendererManager {
     if (info) { info.autoReset = false; info.reset?.(); }
     if (this.post) this.post.render(dt, this.fx);
     else this.renderer.render(scene, camera);
+    // (what the cars reflect, for the next frame; after the main view, which has just made the shadow maps it reads)
+    this.probe?.tick(scene);
   }
 
   info() {

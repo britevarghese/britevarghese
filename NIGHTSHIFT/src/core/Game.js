@@ -12,6 +12,8 @@ import { clamp, lerp, damp, formatMoney } from './util.js';
 import { driveMargin, terrain } from '../world/Terrain.js';
 import { Materials } from '../renderer/Materials.js';
 import { Environment } from '../renderer/Environment.js';
+import { ReflectionProbe } from '../renderer/ReflectionProbe.js';
+import { carEnv } from '../vehicles/CarMaterials.js';
 import { Effects } from '../renderer/Effects.js';
 import { WorldManager } from '../world/WorldManager.js';
 import { KeralaWorld, START } from '../kerala/KeralaWorld.js';
@@ -99,6 +101,7 @@ export class Game {
     progress(0.2, 'Building environment...');
     await tick();
     this.env = new Environment(this.scene, r, preset, this.rm.look || null);
+    this.rm.probe = new ReflectionProbe(this.rm, this.scene); this.rm.probe.setPreset(preset);
     this.env.onThunder = (delay) => setTimeout(() => this.audio?.playEvent('thunder', { volume: 0.9 }), delay * 1000);
     if (KERALA) this.env.haze = 2.2; // humid tropical air
     this.env.onChange((st) => this.materials.applyEnvironment(st));
@@ -182,7 +185,7 @@ export class Game {
     this.net.connect().catch(() => {});
     this._wireEvents();
     this._wireAudioUnlock();
-    if (this.world.kerala) { this.world.trees?.loadModels(this.assets); this.boats = new KeralaBoats(this.world, this.scene, this.assets); this.boatRide = new BoatRide(this); document.documentElement.classList.add('has-phone'); this.klGarages = new KeralaGarages(this.world, this.scene); this.klPolice = new KeralaPolice(this); this.safehouses = this.klGarages.list; this.empire.blips = () => []; }
+    if (this.world.kerala) { this.world.trees?.loadModels(this.assets, this.rm.renderer); this.boats = new KeralaBoats(this.world, this.scene, this.assets); this.boatRide = new BoatRide(this); document.documentElement.classList.add('has-phone'); this.klGarages = new KeralaGarages(this.world, this.scene); this.klPolice = new KeralaPolice(this); this.safehouses = this.klGarages.list; this.empire.blips = () => []; }
     await this.rm.setupPost(this.scene, this.camera);
     this.camCtl.snap(this.player);
     progress(1, 'Ready');
@@ -366,6 +369,7 @@ export class Game {
   applyPreset(p, silent = false) {
     this.preset = p;
     this.rm.applyPreset(p);
+    this.rm.probe?.setPreset(p);
     this.env.applyPreset(p);
     this.world.setPreset(p);
     this.traffic.preset = p;
@@ -633,10 +637,12 @@ export class Game {
     this.state.mode = 'garage';
     document.getElementById('hud').classList.add('hidden');
     this.audio.setPaused(true);
+    if (carEnv.tex) carEnv.set(this.garage.env);   // (the studio's lights in the paint, not the street's)
     await this.garage.show();
   }
   closeGarage() {
     this.garage.hide();
+    if (carEnv.tex) carEnv.set(this.rm.probe?.rounds ? this.rm.probe.target.texture : null);
     const prevCar = this.player.carId;
     // apply car / customization / upgrades to the driven car
     if (prevCar !== this.save.data.currentCar) {
@@ -772,6 +778,7 @@ export class Game {
     if (ao && 'enabled' in ao) out.ao = await without(ao, 'enabled');
     if (grass) out.grass = await without(grass, 'visible');
     if (clouds) out.clouds = await without(clouds, 'visible');
+    if (this.rm.probe?.target) out.reflections = Math.max(0, out.frame - await (async () => { const P = this.rm.probe, was = P.rate; P.rate = 0; try { return await time(); } finally { P.rate = was; } })());
     this.rm.render(this.scene, this.camera, 1 / 60);
     return out;
   }
@@ -1152,6 +1159,11 @@ export class Game {
       pr.setCockpitArms(false);
       if (this.onFoot?.inter?.seated === this.player && !this.player.p.bike) this.onFoot.body.group.visible = true;
     }
+    // what the cars reflect is drawn from the car you're in (it isn't in the picture, nor its driver), or from where you stand
+    { const f = this.focusState, H = (this._probeHide ||= []); H.length = 0; H.push(pr?.group, this.onFoot?.body?.group, this.world.grassField?.mesh, this.env.rainGroup);
+      if (this.onFoot?.active) H[0] = null;
+      this.rm.probe.around ||= (on) => this.world.trees?.forProbe?.(on);
+      this.rm.probe.off = !!this.env.indoors; this.rm.probe.place(f.x, f.y ?? 0, f.z, H); }
     this.rm.render(this.scene, this.camera, dt); this._drawn = true;
     if (mode === 'photo') this.photo.afterRender();
     // UI

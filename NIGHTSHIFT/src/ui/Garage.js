@@ -57,7 +57,7 @@ export class Garage {
       faces.push(c);
     }
     const env = new THREE.CubeTexture(faces); env.colorSpace = THREE.SRGBColorSpace; env.needsUpdate = true;
-    s.environment = env;
+    s.environment = this.env = env;
     s.add(new THREE.HemisphereLight(0x8090b0, 0x101010, 0.6));
     const key = new THREE.SpotLight(0xffffff, 55, 40, 0.6, 0.8, 1.5); key.position.set(4, 9, 5); s.add(key, key.target);
     const rim = new THREE.SpotLight(0x9fd8ff, 40, 40, 0.7, 0.8, 1.5); rim.position.set(-6, 6, -6); s.add(rim, rim.target);

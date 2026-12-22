@@ -2,12 +2,13 @@
 // drives head/tail/brake lights, nitro flames, police light bars, customization and damage.
 import * as THREE from 'three';
 import { AssetManager, modelUrl } from '../assets/AssetManager.js';
-import { radialGlow, lightPool, carPaintTexture, headlightTextures, taillightTextures, tireTread } from '../renderer/Textures.js';
+import { radialGlow, lightPool, carPaintTexture, headlightTextures, taillightTextures, tireTread, dippedBeam } from '../renderer/Textures.js';
 import { clamp, lerp } from '../core/util.js';
 import { CARS, TRAFFIC_MODELS, TRAFFIC_VEHICLES, NO_STEERING_WHEEL } from './VehicleCatalog.js';
 import { Rider, SkinnedRider } from './Rider.js';
 import { FPDriver } from './Driver.js';
 import { fitSteeringWheel, detachSteeringWheel } from './SteeringWheel.js';
+import { prepareCar, dressCarMaterial, cloneCarMaterial, carEnv } from './CarMaterials.js';
 
 const glowRed = () => radialGlow('rgba(255,60,50,1)', 'rgba(255,20,20,0.3)');
 const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _pv = new THREE.Vector3(), _pp = new THREE.Vector3(), _ax = new THREE.Vector3(1, 0, 0), _az = new THREE.Vector3(0, 0, 1);
@@ -58,37 +59,9 @@ const SEAT_EYE = { ksrtc: 2.4, pvtbus: 2.4, pvtbus2: 2.4, bus: 2.4, lorry: 2.55,
 const FRONT_CAB = { ksrtc: 1.05, pvtbus: 1.05, pvtbus2: 1.05, bus: 1.05, lorry: 0.9, truck: 0.9 };
 const glowWhite = () => radialGlow('rgba(255,250,235,1)', 'rgba(220,230,255,0.35)');
 
-// Imported models whose material names came out of the importer wrong, renamed by what each one is before either
-// renderer sees them (both pick paint, glass and lamps by name, and share materials of one name). The Scorpio-N's
-// source gives ten different materials the name 'taillight' - its windows and its black plastic among them, so the
-// windows were drawn opaque and the whole trim glowed red with the brake lights - calls its body colour 'primary'
-// (the 'paint' it was given is a panel inside) and its 'glass' is the high stop lamp's red lens. Keys: a name, or
-// name#colour for one of several alike; 'trim' gives each its own name.
-const MAT_FIX = {
-  kl_scorpio: { primary: 'paint', paint: 'interior_panel', glass: 'taillight', 'taillight#bbbbbb': 'glass', 'taillight#ff0000': 'taillight', taillight: 'trim', 'headlight#73838b': 'trim' },
-};
-function fixMaterials(key, scene) {
-  const F = MAT_FIX[key];
-  if (!F || scene.userData.matFixed) return;
-  scene.userData.matFixed = true;
-  const seen = new Set();
-  let n = 0;
-  scene.traverse((o) => {
-    if (!o.isMesh) return;
-    for (const m of [].concat(o.material)) {
-      if (seen.has(m)) continue;
-      seen.add(m);
-      const to = F[`${m.name}#${m.color?.getHexString?.()}`] ?? F[m.name];
-      if (!to) continue;
-      // (the importer's look for windows: dark, a third opaque)
-      if (to === 'glass') { m.color.multiplyScalar(0.15); m.opacity = 0.32; m.transparent = true; m.roughness = 0.04; m.metalness = 0.1; m.depthWrite = false; }
-      m.name = to === 'trim' ? `trim_${n++}` : to;
-    }
-  });
-}
-
 export class ModelLibrary {
-  constructor(assets) { this.assets = assets; this.cars = {}; this.wheels = null; this.manifest = null; this.modelOf = {}; }
+  // lite: plain paint, no lacquer (set before anything loads: the low presets, a phone)
+  constructor(assets) { this.assets = assets; this.cars = {}; this.wheels = null; this.manifest = null; this.modelOf = {}; this.lite = false; }
   // Which model backs a car: its imported real model (tools/import-cars.mjs), else — for a real car not
   // imported yet — its stand-in original model scaled to the real dimensions, else the car's own GLB.
   resolve(id) {
@@ -115,7 +88,7 @@ export class ModelLibrary {
       if (this.cars[id]) continue;
       const r = this.resolve(id);
       this.modelOf[id] = r;
-      jobs.push(this.assets.loadGLTF(modelUrl(this.manifest, r.file), priority).then((g) => { fixMaterials(r.key, g.scene); this.cars[id] = g.scene; }).catch(() => {}));
+      jobs.push(this.assets.loadGLTF(modelUrl(this.manifest, r.file), priority).then((g) => { if (r.imported) prepareCar(r.key, g.scene, this.lite); this.cars[id] = g.scene; }).catch(() => {}));
     }
     await Promise.all(jobs);
   }
@@ -168,10 +141,7 @@ export class VehicleRenderer {
     // per-vehicle materials (so paint/lights can differ)
     this.mats = {};
     const cloneMat = (m) => {
-      if (!this.mats[m.name]) {
-        const c = m.clone();
-        this.mats[m.name] = c;
-      }
+      if (!this.mats[m.name]) this.mats[m.name] = res.imported ? cloneCarMaterial(m) : carEnv.use(m.clone());
       return this.mats[m.name];
     };
     for (const root of [lod0, lod1]) {
@@ -208,37 +178,37 @@ export class VehicleRenderer {
     this.dentable = false;
   }
 
-  _swapMaterial(from, to) {
-    for (const root of [this.lod0, this.lod1]) root?.traverse((o) => { if (o.isMesh && o.material === from) o.material = to; });
-    for (const [k, v] of Object.entries(this.mats)) if (v === from) this.mats[k] = to;
-  }
-
   _tuneImported() {
     const m = this.mats;
-    // paint gets a clearcoat (needs MeshPhysicalMaterial); remember the factory look for 'factory' paint
-    if (m.paint && !m.paint.isMeshPhysicalMaterial) {
-      const pm = new THREE.MeshPhysicalMaterial();
-      THREE.MeshStandardMaterial.prototype.copy.call(pm, m.paint);
-      pm.clearcoat = 0.9; pm.clearcoatRoughness = 0.05;
-      this._swapMaterial(m.paint, pm);
+    // (each part's look is the model's own by now: see CarMaterials. Remembered here for 'factory' paint)
+    if (m.paint) this.factory = { color: m.paint.color.clone(), map: m.paint.map, metalness: m.paint.metalness, roughness: m.paint.roughness, clearcoat: m.paint.clearcoat || 0, flake: m.paint.userData.flake || 0 };
+    if (m.glass) this.factoryGlass = m.glass.opacity;
+    // the lamps: what is bright in them (the reflector, the bulbs, an LED strip's picture) lights up, their black
+    // housings don't
+    const lum = (c) => c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
+    for (const [k, all] of [['headlight', this.headMats], ['taillight', this.tailMats]]) {
+      const list = Object.values(m).filter((q) => q.userData.kind === k), lit = list.filter((q) => q.map || q.emissiveMap || lum(q.color) > 0.2 || (q.emissive && q.emissive.getHex()));
+      for (const q of lit.length ? lit : k === 'taillight' ? list : []) {
+        q.emissive.setHex(k === 'headlight' ? 0xfff2dc : 0xff1a0a);
+        if (!q.emissiveMap && q.map) { q.emissiveMap = q.map; q.needsUpdate = true; }
+        all.push(q);
+      }
     }
-    if (m.paint) { m.paint.envMapIntensity = 1.2; this.factory = { color: m.paint.color.clone(), map: m.paint.map, metalness: m.paint.metalness, roughness: m.paint.roughness }; }
-    if (m.glass) { m.glass.envMapIntensity = 1.2; m.glass.roughness = Math.max(m.glass.roughness ?? 0, 0.12); m.glass.depthWrite = false; this.factoryGlass = m.glass.opacity; }
-    for (const k of ['headlight', 'taillight']) {
-      const mm = m[k];
-      if (mm && mm.emissive && mm.emissive.getHex() === 0) mm.emissive.setHex(k === 'headlight' ? 0xfff2dc : 0xff1a0a);
-    }
+    this.lampDay = 0.06;
     // any other glowing material in a source model (reverse lamps, side markers baked "on") stays dark:
     // the game drives the lights itself
-    for (const [k, mm] of Object.entries(m)) {
-      if (k === 'headlight' || k === 'taillight' || !mm.emissive) continue;
+    for (const mm of Object.values(m)) {
+      if (!mm.emissive || this.headMats.includes(mm) || this.tailMats.includes(mm)) continue;
       if (mm.emissiveMap || mm.emissive.getHex() !== 0) { mm.emissive.setHex(0x000000); mm.emissiveMap = null; }
     }
   }
 
   _tuneMaterials() {
+    this.headMats = []; this.tailMats = []; this.lampDay = 0.4;
     if (this.imported) { this._tuneImported(); return; }
     const m = this.mats;
+    if (m.headlight) this.headMats.push(m.headlight);
+    if (m.taillight) this.tailMats.push(m.taillight);
     if (m.paint) { m.paint.envMapIntensity = 1.25; m.paint.clearcoat = 1; m.paint.clearcoatRoughness = 0.04; }
     // (smoother glass than this and the sun's highlight blooms into a white blob on the screen)
     if (m.glass) { m.glass.envMapIntensity = 1.3; m.glass.roughness = 0.12; m.glass.metalness = 0.45; m.glass.depthWrite = false; }
@@ -253,6 +223,7 @@ export class VehicleRenderer {
       m.taillight.map = t.map; m.taillight.emissiveMap = t.emissiveMap; m.taillight.color.set(0xffffff);
       m.taillight.emissiveIntensity = 1.2; m.taillight.roughness = 0.1; m.taillight.envMapIntensity = 1.4;
     }
+    if (m.paint) { m.paint.userData.kind = 'paint'; dressCarMaterial(m.paint); }
     if (m.lightbar_red) m.lightbar_red.emissiveIntensity = 0.2;
     if (m.lightbar_blue) m.lightbar_blue.emissiveIntensity = 0.2;
   }
@@ -478,12 +449,14 @@ export class VehicleRenderer {
     if (n > 0 && hl) {
       const positions = n >= 2 ? [hl.clone(), hl.clone().setX(-hl.x)] : [hl.clone().setX(0)];
       for (const p of positions) {
-        // physically based intensity (candela). Mounted a little higher with a narrow cone aimed down
-        // the road, so it lights 5-45 m ahead without flooding the ground right at the bumper.
-        // (a broad low beam: the road and its verges lit 3-50 m ahead, brightest in the middle distance)
-        const s = new THREE.SpotLight(0xfff0dc, n >= 2 ? 520 : 850, 90, 0.62, 0.55, 1.4);
-        s.position.set(p.x * 0.8, p.y + 0.35, p.z - 0.3);
-        s.target.position.set(p.x * 1.6, -1.2, p.z + 24);
+        // The beam's shape is a picture it throws (dippedBeam): flat, bright just under the horizon, cut off sharp
+        // above it. (A plain cone lit whatever stood close as hard as the road far off: a pale wall or a gate pillar at
+        // 5 m was white fire.) It falls off with distance slower than light does, which stands for the eye's own
+        // adjusting: what is near isn't blinding, and the road still shows at 40 m.
+        const A = 0.62, s = new THREE.SpotLight(0xfff0dc, n >= 2 ? 68 : 118, 95, A, 0.2, 0.55);
+        s.map = dippedBeam(A); s.shadow.camera.near = 0.3;
+        s.position.set(p.x * 0.85, p.y + 0.12, p.z + 0.05);
+        s.target.position.set(p.x * 0.85, p.y + 0.12, p.z + 24);
         s.castShadow = false;
         this.body.add(s, s.target);
         this.spots.push(s);
@@ -536,8 +509,8 @@ export class VehicleRenderer {
   // greys and blacks (glass, tyres, trim, grille) are left alone
   _policeWhite() {
     this.body.traverse((o) => {
-      if (!o.isMesh || !o.material || o.material.userData?.policeWhite) return;
-      const m = o.material.clone(); m.userData = { ...m.userData, policeWhite: true };
+      if (!o.isMesh || !o.material || Array.isArray(o.material) || o.material.userData?.policeWhite || /^(glass|lens|taillens|headlight|taillight)/.test(o.material.userData?.kind || '')) return;
+      const m = carEnv.use(o.material.clone()); m.userData = { ...m.userData, policeWhite: true };
       m.onBeforeCompile = (sh) => {
         sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
           { vec3 c = diffuseColor.rgb; float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), sat = (mx - mn) / max(mx, 1e-3);
@@ -599,9 +572,10 @@ export class VehicleRenderer {
     const m = this.mats;
     if (c.paint && m.paint) {
       const finish = c.finish || 'metallic';
-      m.paint.metalness = { metallic: 0.6, gloss: 0.1, matte: 0.25, pearl: 0.45 }[finish];
-      m.paint.roughness = { metallic: 0.3, gloss: 0.18, matte: 0.62, pearl: 0.25 }[finish];
-      m.paint.clearcoat = finish === 'matte' ? 0 : 1;
+      m.paint.metalness = { metallic: 0.72, gloss: 0, matte: 0.2, pearl: 0.4 }[finish];
+      m.paint.roughness = { metallic: 0.42, gloss: 0.5, matte: 0.62, pearl: 0.42 }[finish];
+      if (m.paint.isMeshPhysicalMaterial) m.paint.clearcoat = finish === 'matte' ? 0 : 1;
+      let flake = { metallic: 0.55, gloss: 0, matte: 0, pearl: 0.3 }[finish] || 0;
       m.paint.sheen = finish === 'pearl' ? 1 : 0;
       if (finish === 'pearl') m.paint.sheenColor = new THREE.Color(c.paint2 || '#ffffff');
       // paint map = vinyl livery + panel shut lines/handles/window trim; grooves in the normal map
@@ -610,7 +584,7 @@ export class VehicleRenderer {
       if (this.imported) {
         // real models keep their own detail maps; 'factory' restores the original colour/finish
         const f = this.factory;
-        if (c.paint === 'factory' && f) { m.paint.color.copy(f.color); m.paint.map = f.map; m.paint.metalness = f.metalness; m.paint.roughness = f.roughness; }
+        if (c.paint === 'factory' && f) { m.paint.color.copy(f.color); m.paint.map = f.map; m.paint.metalness = f.metalness; m.paint.roughness = f.roughness; if (m.paint.isMeshPhysicalMaterial) m.paint.clearcoat = finish === 'matte' ? 0 : f.clearcoat; flake = f.flake; }
         else { m.paint.map = null; m.paint.color.set(c.paint); }
         m.paint.needsUpdate = true;
       } else if (key !== this._paintKey) {
@@ -621,10 +595,11 @@ export class VehicleRenderer {
         m.paint.map = t.map; m.paint.normalMap = t.normalMap;
         m.paint.normalScale = new THREE.Vector2(0.35, 0.35);
       }
+      if (m.paint.userData.flakeU) m.paint.userData.flakeU.value = flake;
       if (!this.imported) { m.paint.color.set(c.vinyl ? 0xffffff : this._paintColor(c.paint)); m.paint.needsUpdate = true; }
     }
     if (c.tint !== undefined && m.glass) {
-      if (this.imported) m.glass.opacity = 0.22 + c.tint * 0.6; // see-through glass shows the real interior
+      if (this.imported) this.setGlass(0.22 + c.tint * 0.42); // see-through glass shows the real interior
       else { m.glass.opacity = 0.9 + c.tint * 0.09; m.glass.color.setScalar(0.035 * (1 - c.tint * 0.7)); }
     }
     if (c.wheel !== undefined && this.wheels && !this.imported) {
@@ -642,6 +617,9 @@ export class VehicleRenderer {
     }
     this.custom = { ...(this.custom || {}), ...c };
   }
+
+  // how dark the windows are, all of them (a model may have several materials for its glass)
+  setGlass(op) { for (const m of Object.values(this.mats)) if (m.userData.kind === 'glass') m.opacity = op; }
 
   _paintColor(p) { return p === 'factory' ? CARS[this.carId]?.factoryColor || '#b3121f' : p; }
 
@@ -1000,8 +978,8 @@ export class VehicleRenderer {
     this.brake = lerp(this.brake, braking ? 1 : 0, 0.4);
     const m = this.mats;
     // other drivers' lamp lenses glow less than the player's own (oncoming glare)
-    if (m.headlight) m.headlight.emissiveIntensity = hOn ? (this.opts.headlights ? 3.2 : 1.8) : 0.4;
-    if (m.taillight) m.taillight.emissiveIntensity = (hOn ? 1.4 : 0.04) + this.brake * (hOn ? 4 : 1.6);
+    for (let i = 0; i < this.headMats.length; i++) this.headMats[i].emissiveIntensity = hOn ? (this.opts.headlights ? 3.2 : 1.8) : this.lampDay;
+    for (let i = 0; i < this.tailMats.length; i++) this.tailMats[i].emissiveIntensity = (hOn ? 1.4 : 0.04) + this.brake * (hOn ? 4 : 1.6);
     // lamp flares: only when the lamp faces the viewer, sized by distance (no giant blobs up close)
     let facing = 1, dist = 20;
     if (camPos) {
@@ -1025,7 +1003,7 @@ export class VehicleRenderer {
       f.scale.setScalar(fsize * (0.55 + this.brake * 0.4) * (hOn ? 1 : 0.6));
     }
     this.beam.visible = hOn && !(this.lightsBroken[0] && this.lightsBroken[1]);
-    this.beam.material.opacity = (this.spots.length ? 0.07 : 0.65) * Math.min(1, night * 1.2) * (this.lightsBroken[0] || this.lightsBroken[1] ? 0.5 : 1);
+    this.beam.material.opacity = (this.spots.length ? 0.04 : 0.65) * Math.min(1, night * 1.2) * (this.lightsBroken[0] || this.lightsBroken[1] ? 0.5 : 1);
     // seen from in front, the beams' specular glare off the asphalt blows the image out (real low beams
     // are cut off to protect oncoming drivers): dim the spotlights as the camera moves ahead of the car
     const glare = 1 - 0.7 * clamp((facing - 0.2) / 0.6, 0, 1);
@@ -1098,18 +1076,15 @@ export class VehicleRenderer {
   dispose() {
     this.rider?.dispose();
     this.group.removeFromParent();
-    for (const m of Object.values(this.mats)) {
-      if (m.map && !m.map.userData.shared) m.map.dispose();
-      if (m === this.mats.paint && m.normalMap && !m.normalMap.userData.shared) m.normalMap.dispose(); // per-instance paint grooves
-      m.dispose();
-    }
     for (const part of this.bodyParts || []) part.mesh.geometry.dispose();
     // and the rest of its own: the headlight beam, exhaust flames, shadow blob (its canvas too), tyre shadows, light
     // bar, the rims' and tyres' paints - left on the GPU for every police car, responder, rival or story car gone.
     // Not what's shared: the library model's shapes, paints and pictures, and the module's own
     const keep = new Set([_policeWord, ...Object.values(_barGeo || {})]);
     this.lib?.cars?.[this.carId]?.traverse((o) => { if (o.geometry) keep.add(o.geometry); for (const m of [].concat(o.material || [])) { keep.add(m); for (const v of Object.values(m)) if (v?.isTexture) keep.add(v); } });
-    const geos = new Set(), mats = new Set(), texs = new Set();
+    if (carEnv.tex) keep.add(carEnv.tex);   // (the surroundings every car reflects)
+    const geos = new Set(), mats = new Set(Object.values(this.mats)), texs = new Set();
+    for (const m of mats) { if (keep.has(m)) continue; for (const v of Object.values(m)) if (v?.isTexture && !keep.has(v) && !v.userData?.shared) texs.add(v); }
     for (const root of [this.group, this.lod0, this.lod1]) root?.traverse((o) => {
       if (o.geometry && !keep.has(o.geometry) && !o.geometry.userData?.shared) geos.add(o.geometry);
       for (const m of [].concat(o.material || [])) {
@@ -1119,7 +1094,7 @@ export class VehicleRenderer {
       }
     });
     for (const g of geos) g.dispose();
-    for (const m of mats) m.dispose();
+    for (const m of mats) { carEnv.release(m); m.dispose(); }
     for (const t of texs) t.dispose();
   }
 }
