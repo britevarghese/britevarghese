@@ -1014,7 +1014,8 @@ export class VehicleRenderer {
     this.beam.material.opacity = (this.spots.length ? 0.04 : 0.65) * Math.min(1, night * 1.2) * (this.lightsBroken[0] || this.lightsBroken[1] ? 0.5 : 1);
     // seen from in front, the beams' specular glare off the asphalt blows the image out (real low beams
     // are cut off to protect oncoming drivers): dim the spotlights as the camera moves ahead of the car
-    const glare = 1 - 0.7 * clamp((facing - 0.2) / 0.6, 0, 1);
+    // (and at dusk, with the sky still bright and the eye not yet used to the dark, they show far less than at night)
+    const glare = (1 - 0.7 * clamp((facing - 0.2) / 0.6, 0, 1)) * (0.4 + 0.6 * clamp((night - 0.4) / 0.45, 0, 1));
     for (let i = 0; i < this.spots.length; i++) {
       const sp = this.spots[i];
       // on/off by intensity, never by visibility (a changing light count recompiles every shader)

@@ -6,14 +6,16 @@ import { clamp, lerp, smoothstep, damp, rng } from '../core/util.js';
 import { moonTex, cloudTex, cloudNoise, radialGlow } from './Textures.js';
 
 // keyframes by hour
+// (colours as the screen shows them: a sun of '#ff8a50' is, in light, four parts red to one green - deeper than a setting
+// sun ever is on the ground; the roads went purple under it, and the roofs blood red)
 const KEYS = [
   { h: 0, skyTop: '#02040b', skyHor: '#1e1c28', glow: '#4a2c1a', sun: '#8fa8e0', sunI: 0.42, hemiS: '#26334d', hemiG: '#3a2a1a', hemiI: 1.25, fog: '#0a0e16', exp: 1.31, night: 1 },
   { h: 5.2, skyTop: '#060a18', skyHor: '#2a2436', glow: '#5a3020', sun: '#8fa8e0', sunI: 0.25, hemiS: '#23304a', hemiG: '#0a0a0e', hemiI: 0.9, fog: '#141824', exp: 1.25, night: 0.9 },
-  { h: 6.5, skyTop: '#3a5a8a', skyHor: '#e8a070', glow: '#ff9a50', sun: '#ffb070', sunI: 2.6, hemiS: '#8aa0c0', hemiG: '#3a3028', hemiI: 0.74, fog: '#9a8a88', exp: 1.18, night: 0.35 },
+  { h: 6.5, skyTop: '#3a5a8a', skyHor: '#e8a070', glow: '#ff9a50', sun: '#ffbf8c', sunI: 2.6, hemiS: '#8aa0c0', hemiG: '#3a3028', hemiI: 0.74, fog: '#9a8a88', exp: 1.18, night: 0.35 },
   { h: 9, skyTop: '#3a6ab0', skyHor: '#b8cce0', glow: '#fff0d0', sun: '#ffedcf', sunI: 5.2, hemiS: '#bccbe0', hemiG: '#7a6a56', hemiI: 0.88, fog: '#a8b8c8', exp: 1.3, night: 0 },
   { h: 13, skyTop: '#2e62b0', skyHor: '#c0d4e8', glow: '#ffffff', sun: '#fff3e0', sunI: 6.3, hemiS: '#c2d0e2', hemiG: '#806e58', hemiI: 0.84, fog: '#b0c0d0', exp: 1.33, night: 0 },
   { h: 17, skyTop: '#3a5c98', skyHor: '#e0c0a0', glow: '#ffc080', sun: '#ffd0a0', sunI: 4.4, hemiS: '#b0b8d0', hemiG: '#6a5440', hemiI: 0.84, fog: '#b0a8a0', exp: 1.22, night: 0.05 },
-  { h: 18.6, skyTop: '#2a2c58', skyHor: '#f07848', glow: '#ff6a30', sun: '#ff8a50', sunI: 1.7, hemiS: '#6a6090', hemiG: '#2a2020', hemiI: 0.72, fog: '#6a5058', exp: 1.19, night: 0.5 },
+  { h: 18.6, skyTop: '#2a2c58', skyHor: '#ee8458', glow: '#ff7a3c', sun: '#ffb680', sunI: 1.6, hemiS: '#7583a8', hemiG: '#352d28', hemiI: 0.78, fog: '#6a5c62', exp: 1.19, night: 0.5 },
   { h: 19.8, skyTop: '#0a0e24', skyHor: '#3a2a40', glow: '#a04830', sun: '#9ab0e0', sunI: 0.35, hemiS: '#2a3450', hemiG: '#0a0a10', hemiI: 0.9, fog: '#161826', exp: 1.25, night: 0.9 },
   { h: 24, skyTop: '#02040b', skyHor: '#1e1c28', glow: '#4a2c1a', sun: '#8fa8e0', sunI: 0.42, hemiS: '#26334d', hemiG: '#3a2a1a', hemiI: 1.25, fog: '#0a0e16', exp: 1.31, night: 1 },
 ];
