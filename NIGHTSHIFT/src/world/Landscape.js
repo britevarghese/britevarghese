@@ -333,7 +333,7 @@ export class Landscape {
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     const DET = this.preset.textureSize >= 1024 ? 1 : 0; // low presets: 20-face foliage clumps instead of 80
     const clump = (r, x, y, z, hex, sy = 0.85, det = DET) => {
-      const g = new THREE.IcosahedronGeometry(r, det).toNonIndexed();
+      const g = new THREE.IcosahedronGeometry(r, det);
       const p = g.attributes.position, c = new THREE.Color(hex), a = new Float32Array(p.count * 3);
       const jit = new Map();
       for (let i = 0; i < p.count; i++) {

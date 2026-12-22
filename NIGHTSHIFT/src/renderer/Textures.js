@@ -681,7 +681,10 @@ export function radialGlow(inner = 'rgba(255,255,255,1)', mid = 'rgba(255,255,25
   return cached('glow' + inner + mid, () => {
     const n = 128, c = canvas(n), ctx = c.getContext('2d');
     const g = ctx.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
-    g.addColorStop(0, inner); g.addColorStop(0.25, mid); g.addColorStop(1, 'rgba(255,255,255,0)');
+    // (dying away as glare does, fast and then slowly to nothing: faded in a straight line it had an edge - on the
+    // screen a twentieth of the light is a quarter as bright - and every lamp at night was a ball)
+    const [r, gr, b, a] = mid.match(/[\d.]+/g).map(Number), at = (k) => `rgba(${r},${gr},${b},${(a * k).toFixed(4)})`;
+    g.addColorStop(0, inner); g.addColorStop(0.07, inner); g.addColorStop(0.22, at(1)); g.addColorStop(0.36, at(0.42)); g.addColorStop(0.52, at(0.16)); g.addColorStop(0.7, at(0.05)); g.addColorStop(0.86, at(0.012)); g.addColorStop(1, at(0));
     ctx.fillStyle = g; ctx.fillRect(0, 0, n, n);
     return tex(c, { repeat: false, aniso: false });
   });

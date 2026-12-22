@@ -32,7 +32,7 @@ for (const [name, [x0, z0]] of list) {
     for (let i = 0; i < 900 && !placed; i++) { for (let k = 0; k < 3; k++) step(); await sleep(30); if (i < 60 || i % 15) continue; const n = G.traffic.graph.nearest(x0, z0, (l) => l.edge?.cls <= 7); if (n && n.dist < 300 && W.tileAt(n.x, n.z)?.ready) { G.player.place(n.x, n.z, Math.atan2(n.dx, n.dz)); placed = true; } }
     for (let i = 0; i < 300; i++) { step(); if (i % 10 === 0) await sleep(5); }
     const out = { pairs: new Map(), over: new Map(), offRoad: new Map(), crash: new Map(), staged: new Map(), pedRoad: new Map(), maxCars: 0, carSamples: 0, stopSamples: 0, pedSamples: 0, offDump: [] };
-    const stopT = new Map(), seenCrash = new Set();
+    const stopT = new Map(), hist = new Map(), seenCrash = new Set();
     const key = (x, z) => `${Math.round(x / 5) * 5},${Math.round(z / 5) * 5}`;
     const inc = (m, k, extra) => { const e = m.get(k) || { n: 0, extra }; e.n++; m.set(k, e); };
     for (let sec = 0; sec < minutes * 60; sec++) {
@@ -43,7 +43,9 @@ for (const [name, [x0, z0]] of list) {
       const D = C.filter((c) => c.state === 'drive' && !c.parked);
       for (const c of D) {
         out.carSamples++;
-        if (c.v < 0.3) { out.stopSamples++; stopT.set(c, (stopT.get(c) || 0) + 1); } else stopT.set(c, 0);
+        if (c.v < 0.3) { out.stopSamples++; stopT.set(c, (stopT.get(c) || 0) + 1); } else { stopT.set(c, 0); hist.delete(c); }
+        // (what has held it since it stopped, one after another)
+        if (detail && c.v < 0.3) { const h = hist.get(c) || hist.set(c, []).get(c), y = `${c.jamHold ? 'officer' : c.blockT > 0 ? 'apart' : c.dwell > 0 ? 'kerb' : c.why || '-'}${c.whyCar ? ':' + c.whyCar.type + c.whyCar.id : ''}`; if (h[h.length - 1]?.y !== y && h.length < 9) h.push({ y, t: `${sec}s ${y} gap ${(c.gapNow || 0).toFixed(1)}` }); }
         // off the carriageway: its middle half a metre past the edge (not a two-wheeler: they ride the edge)
         if (!c.spec.bike && !W.onCarriageway(c.x, c.z, 0.5)) {
           inc(out.offRoad, key(c.x, c.z), `${c.type} v ${c.v.toFixed(1)}`);
@@ -86,7 +88,7 @@ for (const [name, [x0, z0]] of list) {
       // (and what the traffic itself says holds it: the car in front, a junction's turn, a signal...; and, if a car, what holds that)
       const why = (q) => q.blockT > 0 ? 'held apart' : q.dwell > 0 ? 'stopped at the kerb' : q.why || '-';
       const w = c.whyCar, w2 = w?.whyCar;
-      stuck.push(`${c.type} @${c.x.toFixed(0)},${c.z.toFixed(0)} ${t}s, s ${c.s.toFixed(1)}/${(c.path?.length || 0).toFixed(0)}${c.path?.kind === 'connector' ? ' (a turn)' : ''}, ahead ${ahead ? `${ahead.o.type} ${ahead.a.toFixed(1)} m` : 'nothing'}, held by ${why(c)}${w ? ` ${w.type} (${w.state}, held by ${why(w)}${w2 ? ` ${w2 === c ? 'this one' : w2.type}` : ''})` : ''}`);
+      stuck.push(`${c.type} @${c.x.toFixed(0)},${c.z.toFixed(0)} ${t}s, s ${c.s.toFixed(1)}/${(c.path?.length || 0).toFixed(0)}${c.path?.kind === 'connector' ? ' (a turn)' : ''}, ahead ${ahead ? `${ahead.o.type} ${ahead.a.toFixed(1)} m` : 'nothing'}, held by ${why(c)}${w ? ` ${w.type} (${w.state}, held by ${why(w)}${w2 ? ` ${w2 === c ? 'this one' : w2.type}` : ''})` : ''}${detail && hist.get(c) ? ` {${c.type}${c.id}: ${hist.get(c).map((h) => h.t).join(' > ')}}` : ''}`);
     }
     const sum = (m) => [...m.values()].reduce((s, e) => s + e.n, 0);
     const top = (m) => [...m.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, 6).map(([k, e]) => `${k} x${e.n} (${e.extra})`);

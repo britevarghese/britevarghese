@@ -32,6 +32,7 @@ export const WEATHER = {
   storm: { rain: 1, cloud: 1, fog: 1.6, storm: true },
 };
 
+const _bounce = new THREE.Color('#e8d2b0');
 export class Environment {
   // look: the WebGPU renderer's node materials (NodeLook.js), when the game runs on it
   constructor(scene, renderer, preset, look = null) {
@@ -121,19 +122,21 @@ export class Environment {
     this.scene.add(this.sky);
     // stars
     const R = rng(3);
-    const N = 1800;
+    // (as they are: a few bright ones, many faint, most of them only just there. All of one brightness and two pixels
+    // square, they were confetti)
+    const N = 2600;
     const sp = new Float32Array(N * 3), sc = new Float32Array(N * 3);
     for (let i = 0; i < N; i++) {
       const a = R() * Math.PI * 2, e = Math.asin(0.08 + R() * 0.92);
       const r = 15500; // beyond the farthest mountains, so peaks hide the stars behind them
       sp[i * 3] = Math.cos(a) * Math.cos(e) * r; sp[i * 3 + 1] = Math.sin(e) * r; sp[i * 3 + 2] = Math.sin(a) * Math.cos(e) * r;
-      const b = 0.4 + R() * 0.6; const t = R();
+      const b = Math.min(1, 0.09 / (R() ** 0.62 + 0.03)) * Math.min(1, 0.35 + Math.sin(e) * 1.6), t = R();   // (dimmer low down, through the haze)
       sc[i * 3] = b * (t < 0.2 ? 1 : 0.85); sc[i * 3 + 1] = b * 0.9; sc[i * 3 + 2] = b * (t > 0.8 ? 1 : 0.95);
     }
     const sg = new THREE.BufferGeometry();
     sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
     sg.setAttribute('color', new THREE.BufferAttribute(sc, 3));
-    this.starMat = new THREE.PointsMaterial({ size: 2.2, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 1, fog: false, depthWrite: false });
+    this.starMat = new THREE.PointsMaterial({ size: 1.5, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 1, fog: false, depthWrite: false });
     this.stars = new THREE.Points(sg, this.starMat);
     this.stars.frustumCulled = false; this.stars.renderOrder = -9;
     this.scene.add(this.stars);
@@ -455,6 +458,9 @@ export class Environment {
     this.sun.target.position.copy(focus);
     this.hemi.color.copy(C.hemiS); this.hemi.groundColor.copy(C.hemiG);
     this.hemi.intensity = lerp(a.hemiI, b.hemiI, t) * (0.75 + 0.25 * cloudDim) + (this.flash || 0) * 2.5;
+    // (between tall buildings most of the light in the shade has come off the sunlit walls across the street, not
+    // straight from the sky: lit by the sky alone, Port Halvern's streets were navy blue at noon)
+    if (this.haze === undefined || this.haze <= 1) { const k = (1 - night) * (1 - this.rain * 0.7); this.hemi.color.lerp(_bounce, 0.6 * k); this.hemi.intensity *= 1 + 0.75 * k; }
     const fogC = C.fog.clone().lerp(new THREE.Color(0x3a4048), this.rain * (1 - night) * 0.5);
     // tropical humidity (Kerala): a pale haze by day
     if (this.haze > 1) fogC.lerp(new THREE.Color(0xc2ccd0), Math.min(0.45, (this.haze - 1) * 0.3) * (1 - night));

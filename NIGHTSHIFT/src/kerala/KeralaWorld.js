@@ -1187,7 +1187,9 @@ class KeralaLights {
     this.scene = scene; this.world = world; this.dyn = []; this.heads = []; this._t = 0;
     const c = document.createElement('canvas'); c.width = c.height = 64;
     const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-    g.addColorStop(0, 'rgba(255,240,210,1)'); g.addColorStop(0.2, 'rgba(255,214,150,0.65)'); g.addColorStop(1, 'rgba(255,170,80,0)');
+    // (glare: a bright point, dying away fast and then slowly to nothing. In a straight line it had an edge, and each
+    // lamp hung there like a paper lantern)
+    for (const [r, a] of [[0, 1], [0.04, 0.85], [0.09, 0.42], [0.15, 0.2], [0.25, 0.085], [0.4, 0.03], [0.6, 0.009], [0.8, 0.002], [1, 0]]) g.addColorStop(r, `rgba(255,${Math.round(240 - 60 * Math.min(1, r * 3))},${Math.round(210 - 110 * Math.min(1, r * 3))},${a})`);
     x.fillStyle = g; x.fillRect(0, 0, 64, 64);
     this.haloMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: true, color: 0xffd9a8 });
     this.halos = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), this.haloMat, 700);
@@ -1220,9 +1222,9 @@ class KeralaLights {
       }
     }
     // halos, facing the camera
-    const H = this.halos, q = camera.quaternion, m = _hm, s = _hs.set(2.8, 2.8, 2.8);
+    const H = this.halos, q = camera.quaternion, m = _hm, s = _hs;   // (in the eye, not on the lamp: it grows a little with distance)
     let n = 0;
-    if (on) for (const h of this.heads) { if (n >= H.instanceMatrix.count) break; H.setMatrixAt(n++, m.compose(_hp.set(h[0], h[1], h[2]), q, s)); }
+    if (on) for (const h of this.heads) { if (n >= H.instanceMatrix.count) break; s.setScalar(3 + hyp(h[0] - p.x, h[2] - p.z) * 0.03); H.setMatrixAt(n++, m.compose(_hp.set(h[0], h[1], h[2]), q, s)); }
     H.count = n; H.instanceMatrix.needsUpdate = true;
     this.haloMat.opacity = Math.min(1, Math.max(0, night - 0.3) * 2.2);
     const F = this.world.M?.klFestive;

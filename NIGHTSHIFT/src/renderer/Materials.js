@@ -122,7 +122,10 @@ export function addSurfaceGrain(mat, { stain = 0.5, bump = 1 } = {}) {
     vec2 wt = normalize(vec2(vWN.z, -vWN.x) + vec2(1e-5, 0.0)), q = wall < 0.5 ? vFine : vec2(dot(vFine, wt), vWPos.y);
     float g1 = mFbm(q * 1.7), g2 = mNoise(q * 11.0), gd = 1.0 - smoothstep(5.0, 24.0, distance(cameraPosition, vWPos));
     float grit = mNoise(mod(q, 64.0) * 58.0);
-    grainH = g1 * 0.012 + g2 * 0.005;
+    // (only as fine as a pixel can show: low headlights on the ground 15 m off lit one pixel's slope and not the next's,
+    // and the verge was peppered with black)
+    float fp = max(length(dFdx(q)), length(dFdy(q)));
+    grainH = g1 * 0.012 * (1.0 - smoothstep(0.08, 0.3, fp)) + g2 * 0.005 * (1.0 - smoothstep(0.015, 0.05, fp));
     // a bare laterite wall (red earth's colour): cut blocks, 40 cm by 20, laid in courses, each its own shade, the rough
     // stone pitted all over, dark in the joints
     float red = step(0.5, wall) * smoothstep(1.7, 2.1, diffuseColor.r / max(diffuseColor.g, 0.004));
@@ -221,6 +224,7 @@ export function keralaRoadMaterial(base) {
   return m;
 }
 
+const _tmpC = new THREE.Color();
 export class Materials {
   constructor(preset) {
     this.preset = preset;
@@ -340,6 +344,9 @@ export class Materials {
     this.road.roughness = lerp(1, 0.5, w);
     this.road.color.setScalar(lerp(1, 0.48, w)); // soaked asphalt is roughly half as bright
     this.road.envMapIntensity = lerp(0.35, wetOK ? 1.6 : 0.8, w);
+    // (Port Halvern's: grey, worn asphalt, the sky's shine in it cut by the buildings round it. As dark as fresh tar under
+    // an open sky, all there was of it to see was the sky's blue)
+    if (!this.klRoad) { const d = 1 - w; this.road.color.multiply(_tmpC.setRGB(1 + 0.62 * d, 1 + 0.5 * d, 1 + 0.36 * d)); this.road.envMapIntensity *= 1 - 0.5 * d; }
     this.road.needsUpdate = true;
     if (this.road.userData.macro) this.road.userData.macro.uWet.value = w;
     this.sidewalk.roughness = lerp(0.92, 0.5, w); this.sidewalk.color.setHex(0xb8b4ac).multiplyScalar(lerp(1, 0.7, w));

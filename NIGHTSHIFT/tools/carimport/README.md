@@ -45,6 +45,16 @@ Downloads are cached in `.cache/cars/<id>/`; a per-car log is written to `.cache
 If a model comes out backwards or on its side, add `import: { flip: true }` or `import: { up: 'z' }` to the
 car in `VehicleCatalog.js` (the log says which heuristics it used). Check the result in the garage.
 
+## Putting a finished model right
+
+| Tool | What it does |
+| --- | --- |
+| `node tools/carimport/renormal.mjs [--check 1] id [id...]` | Panel normals made again with real creases, for a model whose doors shine like cushions (its normals were smoothed over the panels' edges); inside-out triangles turned round. In place. `--check 1` only measures: under about 20 degrees off by area is fine. Done so far: kl_ertiga, kl_m800, kl_dzire, kl_scorpio, kl_pvtbus2, traffic_sedan, traffic_hatch, traffic_truck |
+| `node tools/carimport/tailgate.mjs` | The Maruti 800's tailgate, which the model came without. Once after a fresh import of kl_m800, before `renormal.mjs` |
+| `node tools/dev/platefit.mjs` | Where the number plates go on every model (writes `src/vehicles/PlateFits.js`): run it after adding or re-importing one |
+
+These work on the files in `public/assets/models/cars`: re-importing a car undoes them.
+
 ## Licensing
 
 The models are CC BY 4.0: attribution is shown in the garage and written to
