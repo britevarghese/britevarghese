@@ -14,12 +14,15 @@ export class RouteGraph {
    * a trail `trail`, across country `offroad`; trails within `join` m of each other meet. hubs: [{ x, z, r }], yards
    * the trails run into without touching (a town square): the ends of the trails within r of one are joined across it.
    */
-  constructor(trails, { trail = 1.3, offroad = 2.8, join = 9, hubs = [] } = {}) {
-    this.offroad = offroad;
+  constructor(trails, { trail = 1.3, offroad, join = 9, hubs = [] } = {}) {
+    // (where there is no road at all, the Wilds: across country is woods, bog and broken rock, so it keeps to the tracks
+    // for much longer; and the harder a track the slower, so the way it gives is the one most trucks get along)
+    const wild = trails?.length > 1 && !trails.some((t) => t.kind === 'road');
+    this.offroad = offroad ?? (wild ? 6 : 2.8);
     const X = [], Z = [], adj = [];
     const link = (a, b, w) => { adj[a].push(b, w); adj[b].push(a, w); };
     for (const t of trails || []) {
-      const k = t.kind === 'road' ? 1 : trail;
+      const k = t.kind === 'road' ? 1 : trail * (wild ? [1, 1, 1.1, 1.35, 2.2, 8][t.hard || 0] : 1);
       let prev = -1;
       for (const [x, z] of t.points) {
         const i = X.length;

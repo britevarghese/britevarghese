@@ -89,9 +89,9 @@ export const TIMBERFALL = stretch({
     { id: 'creekbed', kind: 'rally', name: 'Creekbed Crawl', desc: 'Up the bed of the creek, boulder to boulder. A crawl: each hard knock costs fifteen seconds.',
       trail: 'Creekbed Crawl', cps: 5, r: 9, touch: 'hard', touchPenalty: 15, par: { gold: 280, silver: 340, bronze: 420 }, prize: 2.4 },
     { id: 'skidderhill', kind: 'rally', name: 'Skidder Hill', desc: 'Straight up from the creek to the top of Baldy, the way the timber came down.',
-      trail: 'Skidder Hill', cps: 4, r: 9, par: { gold: 70, silver: 85, bronze: 108 }, prize: 1.6 },
+      trail: 'Skidder Hill', cps: 4, r: 9, par: { gold: 75, silver: 90, bronze: 115 }, prize: 1.6 },
   ],
-  modes: { arena: { x: CAMP.x + 30, z: CAMP.z + 50, yaw: 0 }, hill: { x: BALDY.x - 2, z: BALDY.z + 2, r: 16, name: 'Baldy' } },
+  modes: { arena: { x: -559, z: 246, yaw: 0 }, hill: { x: BALDY.x - 2, z: BALDY.z + 2, r: 16, name: 'Baldy' }, hillStart: [247, 62] },
   gen: graded([], {
     track: unmade,
     surface(x, z, h, sl, s) {

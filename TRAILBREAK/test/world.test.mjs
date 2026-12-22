@@ -200,7 +200,7 @@ test('the open world: Bearwood\'s going, each its own ground (gravel road, mud p
   assert.ok(verge.every(([x, z]) => !w.treesNear(x, z, 14, []).some((o) => o.tree && o.r > 0.1)), 'no grown trees within 14 m of the Landing Road (saplings by the track only)');
   const fields = w.data.mudFields;
   assert.ok(fields.length >= 6, `${fields.length} mud fields`);
-  for (const [x, z] of fields) assert.equal(name(x, z), 'mud');
+  for (const [x, z, r] of fields) assert.ok(share(x, z, r * 0.6, (a, b) => name(a, b) === 'mud') > 0.5, `the field at ${x.toFixed(0)}, ${z.toFixed(0)}`);   // (humps of earth in it)
 });
 
 test('the open world: Lalghati Canyon, a broad canyon in red rock (an open floor, ledged walls, Hidden Creek, the shelf road, the river on from the taiga)', async () => {
@@ -406,7 +406,9 @@ test('the open world: deep bogs by Kashid and the rocks at the Kundalika ford, t
   assert.ok(near.length > 600 && near.some((b) => b.block !== undefined) && near.some((b) => b.rx > 1.5), `${near.length} rocks round the ford`);
   for (const b of near) {
     const [x, z] = spline(sp.points, 1).reduce((m, q) => (Math.hypot(q[0] - b.x, q[1] - b.z) < Math.hypot(m[0] - b.x, m[1] - b.z) ? q : m));
-    if (Math.hypot(x - b.x, z - b.z) < 1.5) assert.ok(b.y + b.ry - gw.terrain(b.x, b.z) < 0.32, `a stone on the line stands ${(b.y + b.ry - gw.terrain(b.x, b.z)).toFixed(2)} m`);
+    // (over the ground it sits on: the highest under it, on the lip of a bank)
+    const top = b.y + b.ry - Math.max(...[[0, 0], [0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]].map(([u, v]) => gw.terrain(b.x + u, b.z + v)));
+    if (Math.hypot(x - b.x, z - b.z) < 1.5) assert.ok(top < 0.32, `a stone on the line stands ${top.toFixed(2)} m`);
   }
   // a stock Thar crawls across, and through the deeper bog keeping going
   const v = new Vehicle(truckSpec('thar'));

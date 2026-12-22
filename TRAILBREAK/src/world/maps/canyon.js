@@ -262,6 +262,11 @@ export function alcoveSites() {
   return (ALCOVES = out);
 }
 const inAlcove = (x, z, reach = 1) => alcoveAt(alcoveSites(), x, z, reach);
+/** The way in to one, straight out from it across the canyon's floor, a truck and a half wide. */
+const wayIn = (x, z) => alcoveSites().some((A) => {
+  const dx = x - A.x, dz = z - A.z, v = dx * A.nx + dz * A.nz;
+  return v > 0 && v < 28 && Math.abs(dx * A.tx + dz * A.tz) < 3.2;
+});
 
 export const CANYON = stretch({
   id: 'canyon', name: 'Lalghati Canyon', short: 'Lalghati', seed: SEED, half: CANYON_HALF,
@@ -414,7 +419,7 @@ export const CANYON = stretch({
     trees(ctx) {
       const { K, hAt } = ctx;
       plant(ctx, 7, (x, z, s, h, R, roll) => {
-        if (hyp(x - BASE.x, z - BASE.z) < 75 || hyp(x - LOOKOUT.x, z - LOOKOUT.z) < 20 || ctx.hoodoos?.some(([hx, hz]) => hyp(x - hx, z - hz) < 8) || inAlcove(x, z, 1.7)) return null;
+        if (hyp(x - BASE.x, z - BASE.z) < 75 || hyp(x - LOOKOUT.x, z - LOOKOUT.z) < 20 || ctx.hoodoos?.some(([hx, hz]) => hyp(x - hx, z - hz) < 8) || inAlcove(x, z, 1.7) || wayIn(x, z)) return null;
         // (nothing on the faces of the walls: a tree there stands out from the cliff like a blot; the ledges keep theirs)
         if (Math.max(Math.abs(hAt(x + 2, z) - hAt(x - 2, z)), Math.abs(hAt(x, z + 2) - hAt(x, z - 2))) > 2) return null;
         const w = wallness(K, x, z);

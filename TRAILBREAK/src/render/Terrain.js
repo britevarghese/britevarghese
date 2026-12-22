@@ -462,6 +462,7 @@ float gPool = 0.0;
 float gWet = 0.0;
 float gTrkPool = 0.0;
 float gTrkWet = 0.0;
+float gMudOff = 0.0;             // how much of this is mud seen from a way off
 float gBare = 0.0;
 {
   float dist = length(vWPos - cameraPosition);
@@ -753,6 +754,8 @@ ${G ? `
       float mudW = 0.0;
       for (int j = 0; j < 4; j++) { if (j >= gn) break; if (gL[j] == uIds2.y) mudW += max(0.0, hs[j] - top + 0.16); }
       mudW /= sum;
+      // (from a way off its lumps hide each other's shine: the earth's own brown, not a film of sky over all of it)
+      { float off = mudW * smoothstep(12.0, 55.0, dist); rough = mix(rough, 1.0, 0.85 * off); alb = mix(alb, uMudAvg * vec3(1.12, 0.96, 0.74), 0.5 * off); gMudOff = off * tex; }
       float worked = smoothstep(0.03, 0.2, vWet.w);
       float sl = mudW * max(smoothstep(0.1, 0.75, vWet.z), worked) * (1.0 - smoothstep(45.0, 110.0, dist));
       if (sl > 0.01) {
@@ -877,7 +880,7 @@ ${G ? `
     float pool = max(clamp((max(vWet.y, rl) * 1.3 - gH) * 6.0, 0.0, 1.0), gTrkPool);
     // (the water lies in the hollows of the ground's relief; its bumps stand a little drier: wet mud is wet all over,
     // not dry lumps with water in the gaps between them, a network of dark cracks)
-    float wv = max(max(clamp(max(vWet.x, rw) * (1.3 - 0.7 * gH), 0.0, 1.0), pool), gTrkWet);
+    float wv = max(max(clamp(max(vWet.x, rw) * (1.3 - 0.7 * gH), 0.0, 1.0) * (1.0 - 0.8 * gMudOff), pool), gTrkWet);
     diffuseColor.rgb *= 1.0 - 0.45 * wv;
     gRough = mix(gRough < 0.0 ? 0.95 : gRough, 0.34, wv * 0.8);
     diffuseColor.rgb = mix(diffuseColor.rgb, uPuddle, pool * 0.85);

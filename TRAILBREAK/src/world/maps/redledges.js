@@ -137,11 +137,11 @@ export const REDLEDGES = stretch({
   ],
   races: [
     { id: 'narrows', kind: 'rally', name: 'The Narrows', desc: 'Through the slot from the wash to the foot of the high shelf. A crawl: each hard knock costs fifteen seconds.',
-      trail: 'The Narrows', cps: 6, r: 8, touch: 'hard', touchPenalty: 15, par: { gold: 260, silver: 320, bronze: 400 }, prize: 2.2 },
-    { id: 'finride', kind: 'rally', name: 'Fin Ride', desc: 'Up and over the fins on the grip of bare rock.', trail: 'Fin Ride', cps: 7, r: 10, par: { gold: 190, silver: 230, bronze: 285 }, prize: 1.9 },
-    { id: 'dunerun', kind: 'rally', name: 'Dune Run', desc: 'Soft sand and slip faces: let the tyres down and keep it moving.', trail: 'Dune Run', cps: 7, r: 12, par: { gold: 170, silver: 205, bronze: 255 }, prize: 1.6 },
+      trail: 'The Narrows', cps: 6, r: 8, touch: 'hard', touchPenalty: 15, par: { gold: 175, silver: 215, bronze: 270 }, prize: 2.2 },
+    { id: 'finride', kind: 'rally', name: 'Fin Ride', desc: 'Up and over the fins on the grip of bare rock.', trail: 'Fin Ride', cps: 7, r: 10, par: { gold: 230, silver: 280, bronze: 350 }, prize: 1.9 },
+    { id: 'dunerun', kind: 'rally', name: 'Dune Run', desc: 'Soft sand and slip faces: let the tyres down and keep it moving.', trail: 'Dune Run', cps: 7, r: 12, par: { gold: 235, silver: 285, bronze: 360 }, prize: 1.6 },
   ],
-  modes: { arena: { x: PAN.x, z: PAN.z, yaw: 0 }, hill: { x: HIGH.x + 4, z: HIGH.z + 4, r: 16, name: 'High Shelf' } },
+  modes: { arena: { x: PAN.x, z: PAN.z, yaw: 0 }, hill: { x: HIGH.x + 4, z: HIGH.z + 4, r: 16, name: 'High Shelf' }, hillStart: [-148, -380] },
   events: [{ id: 'pandrag', kind: 'line', name: 'Pan Drag', desc: 'Two hundred and fifty metres flat out across the dry lake.', line: [[-760, 505], [-510, 470]], at: [0.5, 1], r: 14, par: { gold: 13, silver: 15, bronze: 18 }, prize: 0.8 }],
   gen: graded([], {
     track: unmade,

@@ -1859,7 +1859,7 @@ export class Game {
     // (a custom race's own arches show while it is run: the builder's markers step aside)
     this.builder.view.setMarkersVisible(!(this.events.run?.event.custom && this.events.run.phase !== 'finished'));
     const camPos = this.renderer.camera.position;
-    beginTerrainFrame(4);                                          // (the ground built a few ms a frame: render/Terrain.js)
+    beginTerrainFrame(this.terrain.budget > 100 ? 1e6 : 4);       // (the ground built a few ms a frame, render/Terrain.js; all there is round the start before the game shows, main.js)
     this.terrain.update(camPos, this.renderer.camera.getWorldDirection(this._viewDir || (this._viewDir = new THREE.Vector3())));
     seeThrough(camPos, this.cam.look, !this.building && this.cam.orbit ? 1 : 0);
     this.vegetation.update(this.renderer.camera, dt);

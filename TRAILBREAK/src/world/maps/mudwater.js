@@ -66,12 +66,13 @@ export const MUDWATER_ROUTES = {
 };
 
 const wetness = (x, z, h) => {
-  const river = smoothstep(75, 15, nearRiver(x, z).d), low = smoothstep(43, 34, h);
-  return Math.max(river * 0.75, low * 0.95) + 0.5 * (fbm(x / 48, z / 48, 2, SEED + 20) - 0.05);
+  // (wet hollows a truck or three across between wooded hummocks, closer together the lower the land: not a plain of mud)
+  const river = smoothstep(60, 12, nearRiver(x, z).d), low = smoothstep(43, 31, h);
+  return Math.max(river * 0.7, low * 0.62) + 0.95 * (fbm(x / 38, z / 38, 2, SEED + 20) - 0.06);
 };
 const tint = (x, z, layer, h, c) => {
   const v = 0.92 + 0.14 * vnoise(x / 23, z / 23, SEED + 30);
-  const k = layer === 'grass' ? [0.74, 0.8, 0.56] : layer === 'mud' ? [0.8, 0.7, 0.6] : layer === 'dirt' ? [0.5, 0.41, 0.33]
+  const k = layer === 'grass' ? [0.82, 0.74, 0.52] : layer === 'mud' ? [0.8, 0.66, 0.5] : layer === 'dirt' ? [0.5, 0.41, 0.33]
     : layer === 'forest' ? [0.72, 0.8, 0.86] : layer === 'sand' ? [0.66, 0.64, 0.62] : [0.88, 0.88, 0.86];
   for (let i = 0; i < 3; i++) c[i] *= k[i] * (layer === 'mud' ? 1 : v);
 };
@@ -114,9 +115,9 @@ export const MUDWATER = stretch({
     { id: 'drownedroad', kind: 'rally', name: 'The Drowned Road', desc: 'East through the flooded wood: keep a steady bow wave and find the bed by its dead trees.',
       trail: 'Drowned Road', from: [400, 400], to: [930, 140], cps: 5, r: 10, par: { gold: 120, silver: 145, bronze: 180 }, prize: 1.5 },
     { id: 'swallowloop', kind: 'rally', name: 'Swallow Loop', desc: 'Round the deepest bogs in Mudwater. Bring a winch.',
-      trail: 'Swallow Loop', cps: 6, r: 10, par: { gold: 260, silver: 320, bronze: 400 }, prize: 2.4 },
+      trail: 'Swallow Loop', cps: 6, r: 10, par: { gold: 150, silver: 185, bronze: 235 }, prize: 2.4 },
   ],
-  modes: { arena: { x: 255, z: 540, yaw: 0 }, hill: { x: KNOLL.x - 6, z: KNOLL.z - 6, r: 16, name: 'Tower Knoll' } },
+  modes: { arena: { x: 94, z: 639, yaw: 0 }, hill: { x: KNOLL.x - 6, z: KNOLL.z - 6, r: 16, name: 'Tower Knoll' }, hillStart: [564, 475] },
   gen: graded([], {
     track: unmade,
     plain: (x, z) => inPits(x, z) < 1.2 || inFlood(x, z) < 1.3,
@@ -157,16 +158,17 @@ export const MUDWATER = stretch({
       if (inPits(x, z) < 1) return vnoise(x / 9, z / 9, SEED + 26) > 0.42 ? SURFACE.DIRT : SURFACE.MUD;
       if (inFlood(x, z) < 1.15) return SURFACE.MUD;
       if (s === SURFACE.ROCK || s === SURFACE.RIVERBED || s === SURFACE.SAND || s === SURFACE.GRAVEL) return s;
-      if (hyp(x - CAMP.x, z - CAMP.z) < 58 || hyp(x - MILL.x, z - MILL.z) < 45) return vnoise(x / 9, z / 9, SEED + 21) > 0.62 ? SURFACE.DIRT : SURFACE.MUD;
+      if (hyp(x - CAMP.x, z - CAMP.z) < 30 + 9 * fbm(x / 13, z / 13, 2, SEED + 28) || hyp(x - MILL.x, z - MILL.z) < 34 + 9 * fbm(x / 13, z / 13, 2, SEED + 28)) return vnoise(x / 9, z / 9, SEED + 21) > 0.62 ? SURFACE.DIRT : SURFACE.MUD;
       if (nearEsker(x, z).d < 15 && h > 41) return vnoise(x / 6, z / 6, SEED + 22) > 0.55 ? SURFACE.GRAVEL : SURFACE.GRASS;
       return sl < 0.35 && wetness(x, z, h) > 0.5 ? SURFACE.MUD : s === SURFACE.DIRT && vnoise(x / 9, z / 9, SEED + 23) > 0.5 ? SURFACE.GRASS : s;
     },
     trees(ctx) {
       woods(ctx, {
         density(x, z, s, h) {
-          if (hyp(x - CAMP.x, z - CAMP.z) < 46 || inPits(x, z) < 0.95 || inFlood(x, z) < 1.1) return 0;
+          const camp = hyp(x - CAMP.x, z - CAMP.z);
+          if (camp < 36 || inPits(x, z) < 0.95 || inFlood(x, z) < 1.1) return 0;
           const wet = wetness(x, z, h), stand = smoothstep(-0.12, 0.22, fbm(x / 210, z / 210, 2, SEED + 24));
-          return wet > 0.45 ? 0.1 + 0.16 * stand : 0.13 + 0.36 * stand;
+          return Math.max(wet > 0.45 ? 0.1 + 0.16 * stand : 0.13 + 0.36 * stand, 0.5 * smoothstep(150, 90, camp));
         },
         kind(pick, x, z, h) {
           if (wetness(x, z, h) > 0.4) return pick < 0.45 ? ALPINE.birch : pick < 0.8 ? ALPINE.snag : ALPINE.spruce;

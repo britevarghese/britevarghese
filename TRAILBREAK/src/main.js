@@ -356,7 +356,7 @@ async function start() {
   // for most of its time on a slow graphics chip)
   terrain.budget = 400;
   game.noRender = true;
-  game.frame(0.016);
+  for (let i = 0; i < 6; i++) { game.frame(0.016); await new Promise((r) => setTimeout(r)); }   // (each pass builds the next finer ground)
   game.noRender = false;
   setLoad(0.96, 'Warming up the shaders');
   await renderer.warm().catch((e) => console.warn('shaders', e));

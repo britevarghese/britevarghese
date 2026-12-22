@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { Vehicle, PHYS_DT } from '../src/physics/Vehicle.js';
 import { truckSpec } from '../src/physics/trucks.js';
 import { SURFACES, SURFACE } from '../src/physics/Surfaces.js';
-import { JOBS, CARGO, placeOf, loadOf, payOf } from '../src/game/Jobs.js';
+import { JOBS, CARGO, jobsIn, placeOf, loadOf, payOf } from '../src/game/Jobs.js';
 import { Delivery } from '../src/game/Delivery.js';
 import { soft } from './grounds.mjs';
 
@@ -80,7 +80,7 @@ const run = (D, G, s) => { for (let t = 0; t < s; t += 1 / 60) D.update(1 / 60);
 const at = (G, p) => { G.vehicle.pos.x = p.x; G.vehicle.pos.z = p.z; };
 
 test('a delivery: stop at the pickup and it loads, stop at the drop and it pays', () => {
-  const G = fakeGame(), D = new Delivery(G), job = JOBS.find((j) => j.id === 'fort-cement');
+  const G = fakeGame(), D = new Delivery(G), job = jobsIn('world').find((j) => j.id === 'fort-cement');
   D.take(job.id);
   assert.equal(G.route.target.name, 'Kashid Motor Station');
   at(G, placeOf(job.from));
@@ -104,7 +104,7 @@ test('a delivery: stop at the pickup and it loads, stop at the drop and it pays'
 
 test('a delivery: jolts cost paper sacks more than drums; water ruins cement; a roll-over spills the load', () => {
   const bump = (cargo) => {
-    const G = fakeGame(), D = new Delivery(G), job = JOBS.find((j) => j.cargo === cargo);
+    const G = fakeGame(), D = new Delivery(G), job = jobsIn('world').find((j) => j.cargo === cargo);
     D.take(job.id); at(G, placeOf(job.from)); run(D, G, 3);
     at(G, { x: 1e5, z: 1e5 });
     // a landing off a metre's drop: 4.4 m/s down taken out in 0.12 s of suspension travel, about 4.8 g through the
@@ -119,7 +119,7 @@ test('a delivery: jolts cost paper sacks more than drums; water ruins cement; a 
   const tea = bump('tea'), diesel = bump('diesel');
   assert.ok(tea < 0.9 && diesel > tea, `after five hard landings: tea ${(tea * 100).toFixed(0)}%, diesel ${(diesel * 100).toFixed(0)}%`);
 
-  const G = fakeGame(), D = new Delivery(G), job = JOBS.find((j) => j.cargo === 'cement');
+  const G = fakeGame(), D = new Delivery(G), job = jobsIn('world').find((j) => j.cargo === 'cement');
   D.take(job.id); at(G, placeOf(job.from)); run(D, G, 3);
   at(G, { x: 1e5, z: 1e5 });
   G.vehicle.waterDepth = 0.5;                       // under the bed floor (0.85 m): dry
@@ -130,7 +130,7 @@ test('a delivery: jolts cost paper sacks more than drums; water ruins cement; a 
   assert.equal(D.active, null, 'soaked');
   assert.ok(G.toasts.some((t) => /ruined/.test(t)));
 
-  const H = fakeGame(), E = new Delivery(H), j2 = JOBS.find((j) => j.cargo === 'gas');
+  const H = fakeGame(), E = new Delivery(H), j2 = jobsIn('world').find((j) => j.cargo === 'gas');
   E.take(j2.id); at(H, placeOf(j2.from)); run(E, H, 3);
   at(H, { x: 1e5, z: 1e5 });
   H.vehicle.up.y = -0.9;

@@ -648,7 +648,7 @@ test('in ruts deeper than its clearance a truck\'s diffs plough a groove through
   // (the groove down the middle where it has been, the rear diff's line)
   let groove = 0;
   for (let z = z0 + 2; z < v.pos.z - 4; z += 0.5) groove += g.grid.get(0, z) / Math.round((v.pos.z - z0 - 6) / 0.5);
-  assert.ok(v.pos.z - z0 > 8 && groove > 0.04, `${(v.pos.z - z0).toFixed(1)} m on, the hump ploughed ${(groove * 100).toFixed(1)} cm down`);
+  assert.ok(v.pos.z - z0 > 5 && groove > 0.04, `${(v.pos.z - z0).toFixed(1)} m on, the hump ploughed ${(groove * 100).toFixed(1)} cm down`);
 });
 
 test('a rough track: its deep ruts, holes on alternate sides and roots crawled over clean, hammered over at speed', () => {

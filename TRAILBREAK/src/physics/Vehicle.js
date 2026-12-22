@@ -737,7 +737,7 @@ export class Vehicle {
       if (w.cxDamp * Math.abs(sx) > rx) w.cxDamp = Math.max(0, rx) / Math.abs(sx);
       if (w.cyDamp * Math.abs(vy) > ry) w.cyDamp = Math.max(0, ry) / Math.abs(vy);
       // rolling resistance (more in soft ground and in water; mud tyres and soft tyres roll harder on firm ground)
-      const crr = surf.rr * (surf.sink > 0 ? tyre.rrMul || 1 : tyre.rrFirm || 1) + surf.drag * w.sink * (surf.id === SURFACE.MUD ? 1 + w.sink / 0.3 : 1) + (surf.visc || 0) * avx + (w.water > 0.15 ? 0.04 : 0) + (flat ? 0.09 : 0);
+      const crr = surf.rr * (surf.sink > 0 ? tyre.rrMul || 1 : tyre.rrFirm || 1) + surf.drag * w.sink * (surf.id === SURFACE.MUD ? (1 + w.sink / 0.3) / tyre.footL : 1) + (surf.visc || 0) * avx + (w.water > 0.15 ? 0.04 : 0) + (flat ? 0.09 : 0);
       w.rr = crr * N;
       w.torque = -rw * w.Fshape + rw * w.cxDamp * vx - crr * N * rw * Math.tanh(w.omega * 2) - 0.6 * Math.tanh(w.omega);
       w.damp = w.cxDamp * rw * rw;
@@ -915,7 +915,7 @@ export class Vehicle {
       // the ground is left alone the rest of the time
       const ks = Math.min(1, dt / SOIL_TAU);
       w.nSoil += (w.N - w.nSoil) * ks; w.penSoil += (w.pen - w.penSoil) * ks;
-      const dig = surf.dig * Math.max(0, slipV - 0.6) * dt;
+      const dig = surf.dig * (tyre.digMul ?? 1) * Math.max(0, slipV - 0.6) * dt;
       if (surf.sink > 0 && ground.deform) {
         const contactLen = Math.max(0.22, 2 * Math.sqrt(Math.max(0, 2 * r * Math.min(w.penSoil, r * 0.5)))) * tyre.footL;
         const pKPa = w.nSoil / (tyre.footW * contactLen) / 1000;
@@ -1257,6 +1257,7 @@ export class Vehicle {
     t.kappaPeak = s.kappaPeak * (1 + 0.25 * d);
     t.footW = s.width * (1 + 0.25 * d);                        // footprint: wider and longer
     t.footL = 1 + 0.6 * d;
+    t.digMul = 1 / ((1 + 0.25 * d) * (1 + 0.6 * d)) ** 1.5;    // and so digs in the slower: less weight on each cm2 of soil sheared
     t.rrFirm = (s.rrMul || 1) * (1 + 0.9 * d);                 // flexing carcass: drags on firm ground
     const grip = s.grip || SURFACES.map(() => 1);
     t.grip = grip.map((g, id) => g * (id === SURFACE.ROCK ? 1 + 0.16 * d : SURFACES[id].C <= 1.0001 ? 1 + 0.1 * d : 1));

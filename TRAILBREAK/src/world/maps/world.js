@@ -435,7 +435,7 @@ for (const R of WILD_REGIONS) R.map = rated(R.id, R.map);
  * The game's worlds, each its maps: the Wilds (world/maps/wilds.js), all off-road, where everyone starts; and the road
  * world here, from the coast to the snow. One is driven at a time, picked in the lobby (useWorld): REGIONS is its maps.
  */
-const WORLDS = { wilds: WILD_REGIONS, world: ROAD_REGIONS };
+export const WORLDS = { wilds: WILD_REGIONS, world: ROAD_REGIONS };
 export let REGIONS = ROAD_REGIONS;
 /** Take up a world (its id): REGIONS and all that is worked out from it are that world's from here on. */
 export function useWorld(id) { if (WORLDS[id]) REGIONS = WORLDS[id]; return REGIONS; }

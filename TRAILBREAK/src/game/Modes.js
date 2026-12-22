@@ -83,7 +83,7 @@ export function modesFor(world) {
       par: { gold: ZONE_TIME, silver: ZONE_TIME - 45, bronze: ZONE_TIME - 100 }, prize: 1.6 });
   }
   if (m.hill) {
-    const H = m.hill, S = m.hillStart;
+    const H = m.hill, S = m.hillStart || [M.spawn.x, M.spawn.z];
     out.push({ id: 'kingofhill', kind: 'hill', mode: true, name: 'King of the Hill',
       desc: `Get to ${H.name} first and hold it: ${HOLD} s inside its ring with nobody else in it wins. Push them out!`,
       start: { x: S[0], z: S[1], yaw: yawTo(S, [H.x, H.z]) }, hill: { x: H.x, z: H.z, r: H.r ?? 16, y: world.terrain(H.x, H.z), name: H.name }, gates: [],

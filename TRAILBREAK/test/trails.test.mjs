@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import { plan, liftOf, obstacleAt, stonesOf, KINDS, GRADES, REACH_OUT } from '../src/world/Obstacles.js';
 import { TrailLog, trailPay, trailKey, gradeOf, GRADE_NOTES } from '../src/game/TrailLog.js';
 import { TRAIL_HARD } from '../src/world/maps/grades.js';
-import { REGIONS } from '../src/world/maps/world.js';
+import { WORLDS } from '../src/world/maps/world.js';
+
+const REGIONS = Object.values(WORLDS).flat();
 
 const line = (hard, seed = 4021, len = 1500) => ({ hard, seed, len, width: 2.4 });
 const ground = (o = {}) => () => ({ ok: true, ground: 'earth', grade: 0.04, fall: 0, woods: true, rocky: false, ...o });

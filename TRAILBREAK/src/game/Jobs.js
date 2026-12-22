@@ -31,19 +31,19 @@ const RADIUS = { station: 30, lighthouse: 45, fort: 70, teafactory: 40, firetowe
 
 export const JOBS = [
   // the Wilds'
-  { id: 'hut-gas', title: 'Gas for Fell Hut', from: { station: 'mudwater' }, to: { station: 'highfell' }, cargo: 'gas', count: 8, km: 2.9,
+  { id: 'hut-gas', title: 'Gas for Fell Hut', from: { station: 'mudwater' }, to: { station: 'highfell' }, cargo: 'gas', count: 8, km: 2.5,
     desc: 'Eight cylinders for the hut\'s stoves: through the ford, up the timber road past the bogs and onto the fell.' },
-  { id: 'camp-beams', title: 'Beams for Timberfall Camp', from: { region: 'mudwater', type: 'sawmill' }, to: { station: 'timberfall' }, cargo: 'timber', count: 12, km: 1.8,
+  { id: 'camp-beams', title: 'Beams for Timberfall Camp', from: { region: 'mudwater', type: 'sawmill' }, to: { station: 'timberfall' }, cargo: 'timber', count: 12, km: 2.0,
     desc: 'Twelve beams from the Old Mill through the drowned wood and up into the hills. They hang out past the tailgate: mind the tail in the water.' },
-  { id: 'knoll-diesel', title: 'Diesel for Tower Knoll', from: { station: 'mudwater' }, to: { region: 'mudwater', type: 'firetower' }, cargo: 'diesel', count: 1, km: 1.0,
-    desc: 'One drum up the knoll to the lookout\'s generator: straight up its face, or round by its back.' },
-  { id: 'baldy-beams', title: 'Beams for Baldy Lookout', from: { region: 'timberfall', type: 'sawmill' }, to: { region: 'timberfall', type: 'lookout' }, cargo: 'timber', count: 8, km: 1.5,
+  { id: 'knoll-diesel', title: 'Diesel for Tower Knoll', from: { region: 'mudwater', type: 'sawmill' }, to: { region: 'mudwater', type: 'firetower' }, cargo: 'diesel', count: 1, km: 1.1,
+    desc: 'One drum from the Old Mill over the ford and up the knoll to the lookout\'s generator: straight up its face, or round by its back.' },
+  { id: 'baldy-beams', title: 'Beams for Baldy Lookout', from: { region: 'timberfall', type: 'sawmill' }, to: { region: 'timberfall', type: 'lookout' }, cargo: 'timber', count: 8, km: 1.3,
     desc: 'Eight beams to mend the lookout on Baldy. Over the creek and up Skidder Hill, tail heavy.' },
-  { id: 'ledges-cement', title: 'Cement for Red Ledges', from: { station: 'timberfall' }, to: { station: 'redledges' }, cargo: 'cement', count: 8, km: 3.2,
+  { id: 'ledges-cement', title: 'Cement for Red Ledges', from: { station: 'timberfall' }, to: { station: 'redledges' }, cargo: 'cement', count: 8, km: 2.1,
     desc: 'Eight bags over the high landing to the camp in the red rock. Paper bags, a creek and a lot of ledges: go gently.' },
-  { id: 'shelf-diesel', title: 'Diesel for the High Shelf', from: { station: 'redledges' }, to: { region: 'redledges', type: 'mast' }, cargo: 'diesel', count: 2, km: 2.6,
+  { id: 'shelf-diesel', title: 'Diesel for the High Shelf', from: { station: 'redledges' }, to: { region: 'redledges', type: 'mast' }, cargo: 'diesel', count: 2, km: 2.0,
     desc: 'Two drums for the radio mast on the high shelf: through the Narrows, or the long way by the west.' },
-  { id: 'summit-diesel', title: 'Diesel for the summit mast', from: { station: 'highfell' }, to: { region: 'highfell', type: 'mast' }, cargo: 'diesel', count: 1, km: 1.9,
+  { id: 'summit-diesel', title: 'Diesel for the summit mast', from: { station: 'highfell' }, to: { region: 'highfell', type: 'mast' }, cargo: 'diesel', count: 1, km: 2.2,
     desc: 'One drum to the mast on the top of High Fell: the shelf road and the snow, or over the ice.' },
   // the road world's
   { id: 'fort-cement', title: 'Cement for Korlai Fort', from: { station: 'coast' }, to: { region: 'korlai', type: 'fort' }, cargo: 'cement', count: 8, km: 6.0,
