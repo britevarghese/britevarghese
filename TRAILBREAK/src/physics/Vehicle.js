@@ -444,6 +444,10 @@ export class Vehicle {
     // truck spun)
     const slide = Math.atan2(this.vel.dot(left), Math.max(1, Math.abs(speed)));
     this.frontFree = drifting || (!!this.frontFree && this.driftT > 0 && Math.abs(slide) > 0.17);
+    // the maker's governor (spec.vmax, km/h): the engine cut back over the last few km/h before it, as its engine
+    // computer does. The Power Wagon, the Defender, the G 63, the Bronco and the H1 are held to their makers' top
+    // speeds by one, not by their drag: free of it they ran on to 200 km/h and more
+    if (spec.vmax && dtr.gear > 0) throttle *= clamp((spec.vmax - speed * 3.6) / 4, 0, 1);
     this.pedalThrottle = throttle; this.pedalBrake = brake;
     // how far each axle's tyres are into their grip sideways (1: at the slip angle that grips best on this ground), for
     // the traction and stability control

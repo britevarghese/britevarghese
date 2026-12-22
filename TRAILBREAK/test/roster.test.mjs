@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { Vehicle, PHYS_DT } from '../src/physics/Vehicle.js';
 import { TRUCK_IDS, OFFROAD_IDS, truckSpec, truckBase } from '../src/physics/trucks.js';
 import { SURFACE } from '../src/physics/Surfaces.js';
-import { PRESETS, presetsFor, presetBuild, stockBuild, buildStats, maxTyre, LIFTS, TYRE_SIZES } from '../src/physics/Upgrades.js';
+import { PRESETS, presetsFor, presetBuild, stockBuild, buildStats, maxTyre, LIFTS, TYRE_SIZES, TREADS } from '../src/physics/Upgrades.js';
 import { TRUCK_PRICES, DEALER_ORDER } from '../src/game/Career.js';
 import { flat, slope } from './grounds.mjs';
 
@@ -58,7 +58,9 @@ for (const id of OFFROAD_IDS) {
     v.vel.set(0, 0, 50 / 3.6);
     for (const w of v.wheels) w.omega = 50 / 3.6 / v.spec.tyre.radius;
     run(v, road, 8, { ...IDLE, brake: 1 }, (v) => v.vel.dot(v.fwd) < 0.15);
-    assert.ok(v.pos.z > 10 && v.pos.z < 16, `${id}: stopped in ${v.pos.z.toFixed(1)} m`);
+    // (on road tyres, H/T, a quarter of the 37-39 m a G 63 takes from 100: about 9.5 m)
+    const low = TREADS[v.spec.tyre.tread].short === 'H/T' ? 8.5 : 10;
+    assert.ok(v.pos.z > low && v.pos.z < 16, `${id}: stopped in ${v.pos.z.toFixed(1)} m`);
     // 25 degrees of dirt from a standstill
     const hill = slope(25, SURFACE.DIRT);
     v = new Vehicle(truckSpec(id));

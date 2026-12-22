@@ -71,6 +71,14 @@ export const TREADS = [
     grip: { road: 1.45, rock: 1.02, dirt: 0.76, gravel: 0.72, grass: 0.78, mud: 0.45, sand: 0.58, snow: 0.34, ice: 0.6, riverbed: 0.64, tea: 0.7 }, rr: 0.9, noise: 0.15, road: true, clog: 0.35, clean: 7,
     tyre: { alphaPeak: 0.13, relaxY: 0.34, relaxX: 0.16 },
   },
+  // a road SUV's own (`H/T`): the fine, siped tread most luxury four-wheel drives leave the factory on. It grips tarmac
+  // nearly as a car's tyre does (the G 63 on its 275/50 R20s stops from 100 km/h in 37-38 m in tests; on all-terrains,
+  // 45-ish) and little else: it fills with mud at once, slides on wet grass, and a sharp rock cuts its thin sidewall
+  {
+    name: 'Highway (road SUV)', short: 'H/T', desc: 'The quiet road tread a luxury four-wheel drive leaves the factory on: stops and corners on tarmac nearly like a car, but packs with mud, slides on wet grass and cuts on sharp rock.',
+    grip: { road: 1.22, rock: 0.97, dirt: 0.94, gravel: 0.92, grass: 0.84, mud: 0.7, sand: 0.86, snow: 0.8, ice: 0.86, riverbed: 0.84, tea: 0.88 }, rr: 0.9, noise: 0.12,
+    clog: 0.32, clean: 5,
+  },
 ];
 
 export const LIFTS = [
@@ -499,7 +507,7 @@ export const tyreFor = (base, d) => (d === base.stock.tyre && base.stockTyre ? {
 export const PRICES = {
   lift: [0, 900, 2200, 5800],
   tyre: { 24: 1100, 25: 1400, 26: 1800, 27: 520, 28: 600, 29: 720, 30: 850, 31: 950, 33: 1300, 35: 1750, 37: 2400, 40: 3300, 42: 4500, 44: 5900, 46: 7400 },
-  tread: [0, 400, 350, 900, 1500],
+  tread: [0, 400, 350, 900, 1500, 250],
   wheels: [0, 650, 2100, 0],
   gears: 1600,                       // any ratio but the factory one: both axles re-geared
   tcase: [0, 1900],
@@ -765,6 +773,8 @@ export function buildSpec(base, buildIn, cargo = null) {
   spec.drag = { cd: base.drag.cd + (b.rack ? 0.04 : 0) + (b.lights ? 0.02 : 0), area: base.drag.area + 1.6 * raise + (b.rack ? 0.25 : 0) };
   spec.raise = raise;
   spec.dR = dR;
+  // (the maker's top-speed governor, km/h, where the truck has one: its engine is cut back as it reaches it, Vehicle)
+  spec.vmax = base.vmax || 0;
   spec.lightBar = b.lights === 1;
 
   // ---- drivetrain
@@ -824,11 +834,21 @@ export function buildStats(spec) {
   const crawl = tr.gears[0] * tr.low * tr.axle;
   let peakT = 0, peakP = 0;
   for (let rpm = 600; rpm <= e.redline; rpm += 50) { const tq = torqueAt(e.torque, rpm); peakT = Math.max(peakT, tq); peakP = Math.max(peakP, tq * rpm * Math.PI / 30); }
-  const vGear = (e.redline * Math.PI / 30) / top * rStatic;
-  // power-limited top speed: drag + rolling resistance = power at the wheels
-  const crr = 0.015 * t.rrMul, P = peakP * 0.83;
-  let v = 10;
-  for (let i = 0; i < 40; i++) v = Math.cbrt(Math.max(1, (P - crr * spec.mass * G * v) / (0.5 * 1.2 * spec.drag.cd * spec.drag.area)));
+  const vGear = ((e.limiter || e.redline) * Math.PI / 30) / top * rStatic;
+  // top speed: the fastest speed in any gear at which the engine's power at that speed's revs (not its peak: a tall top
+  // gear holds it below the revs of its peak power), at the wheels, still meets the drag and the rolling resistance,
+  // no faster than the redline in that gear. (Power at its peak, the figure ran on past what the truck reached: the
+  // Wrangler's 193 km/h, which tops out at 182)
+  const crr = 0.015 * t.rrMul, cdA = 0.5 * 1.2 * spec.drag.cd * spec.drag.area;
+  let v = 0;
+  for (const g of tr.gears) {
+    const k = g * tr.axle * 30 / Math.PI / rStatic;              // (rpm per m/s)
+    for (let s = 1; s * k <= (e.limiter || e.redline); s += 0.25) {       // (an engine revs on to its limiter)
+      const rpm = s * k, P = torqueAt(e.torque, Math.max(rpm, e.idleRpm || 0)) * rpm * Math.PI / 30 * ((tr.efficiency ?? 0.86) - 0.03);
+      if (P < crr * spec.mass * G * s + cdA * s * s * s) break;
+      v = Math.max(v, s);
+    }
+  }
   const tip = Math.atan2(Math.min(...spec.axles.map((a) => a.track)) / 2, spec.cgHeight) * 180 / Math.PI;
   return {
     mass: spec.mass,
@@ -839,7 +859,7 @@ export function buildStats(spec) {
     wading: spec.intake[1] - 0.08,
     crawl,
     idleCrawl: (e.idleRpm * Math.PI / 30) / crawl * rStatic * 3.6,                     // km/h in first, low range, at idle
-    topSpeed: Math.min(vGear, v) * 3.6,
+    topSpeed: Math.min(vGear * 3.6, v * 3.6, spec.vmax || Infinity),
     peakTorque: peakT,
     powerKw: peakP / 1000,
     tip,

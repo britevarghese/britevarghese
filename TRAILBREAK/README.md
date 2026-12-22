@@ -464,8 +464,8 @@ in its build and paint (drag to turn it).
 Kerala, Konkan Motors on the Konkan Coast)
 is where a car is chosen. The car stands on a turntable ringed with light in a dark showroom, its reflection in the
 polished floor (drag to turn it, the mouse wheel or a pinch to come closer); beside it its maker and model, how rare
-it is, its price, and its figures: power and torque, and for a sports car the maker's 0-100 km/h and top speed, for a
-4x4 how high it clears and how deep it wades; then the button that takes it (select it, drive it, or buy it). Under
+it is, its price, and its figures: power and torque, and for a sports car (and the 4x4s whose figures the physics is
+held to) the maker's 0-100 km/h and top speed, for a 4x4 how high it clears and how deep it wades; then the button that takes it (select it, drive it, or buy it). Under
 them every car is on a rail of cards (all of them, the sports cars or the 4x4s; the arrow keys step through them).
 Rarity goes by price: **common** under $20,000, **rare** under $60,000, **epic** under $130,000, **legendary** above. The
 cards' pictures are drawn by `tools/thumbs.cjs` (the cars in the showroom, from the front three-quarters, each in a
@@ -833,6 +833,27 @@ the McLaren Senna, the Subaru Impreza WRX STi and the Toyota Supra (A80). The lo
 
 (The weights are with fuel and a driver; the game's times are from a standstill on a flat road, a little slower than
 the makers', who launch on warm, rubbered-in surfaces. Every car's top speed in the game is within 6% of its maker's.)
+
+**The 4x4s held to their real numbers** (`test/trucks-real.test.mjs`): each 4x4 was driven on a flat road against what
+its maker says, or a magazine measured, and where they parted the truck was put right, not the figure:
+
+| Truck | Real: 0-100 km/h, top speed | In the game (was) | What was wrong |
+|---|---|---|---|
+| Ram 2500 Power Wagon | 7.9 s (0-60 mph in 7.2-7.7 s), 166 km/h | 8.6 s, 163 km/h (199) | its 103 mph governor was missing: a 3.3 t brick ran on to 199 |
+| Land Rover Defender 110 D350 | 6.4 s, 191 km/h | 6.5 s, 188 km/h (212) | its 119 mph governor |
+| Mercedes-AMG G 63 (W463) | 5.4 s, 210 km/h; 100-0 in 37-39 m | 5.0 s, 207 km/h, 39.9 m (235 km/h, 48.7 m) | its governor, and it left the factory on road tyres, not all-terrains |
+| Hummer H1 Alpha | 12 s (0-60 mph in 11.1 s tested), 145 km/h | 12.2 s, 142 km/h (160) | its 90 mph top speed |
+| Ford Bronco 2.7, Sasquatch | 6.6 s (0-60 mph in 6.2 s tested), 161 km/h | 7.1 s, 158 km/h (196) | held to 100 mph on 35-inch all-terrains |
+| Jeep Wrangler JK 3.6 | 8.2 s, 178 km/h (110-112 mph) | 8.1 s, 182 km/h | (right already) |
+| UAZ Hunter Expedition | 130 km/h | 131 km/h (140) | the bull bar and roof rack's drag |
+
+A **governor** (a truck's `vmax`) is its engine computer's: the engine is cut back over the last few km/h before it,
+whatever the gearing and the tyres. The **highway (H/T) tread** is a road SUV's own, the one the G 63 comes on: it stops
+and corners on tarmac nearly like a car's (the G 63 from 100 km/h in 39.9 m; tests measure 37-39), but has 70% of an
+all-terrain's grip in mud, slides on wet grass and cuts on sharp rock half as often again; any 4x4 can fit it in the
+garage, and the G 63 can fit all-terrains. The garage's **top speed** is now worked out gear by gear, from the engine's
+power at the revs each speed takes (a tall top gear holds an engine below its peak power), up to its limiter: within
+5% of what every car and truck reaches flat out, where it said 193 km/h for a Wrangler that tops out at 182.
 
 They drive as they are built:
 

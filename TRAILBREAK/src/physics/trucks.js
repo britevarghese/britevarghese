@@ -76,7 +76,7 @@ export const TRUCKS = {
     // driver's eyes, the bonnet camera; hip: how far forward his hips are (z, m), in the model's own seat (its back's
     // face at hip height, measured, and 12 cm on: where it is the game's, they are 28 cm ahead of his eyes, as it is built)
     eye: [0.4, 1.62, -0.2], hip: -0.15, hoodEye: [0, 1.48, 1.2],
-    drag: { cd: 0.6, area: 3.1 },
+    drag: { cd: 0.66, area: 3.3 },                 // (a box with a bull bar and a roof rack: 130 km/h flat out, UAZ's figure)
     buoyancy: 0.3,
     shafts: [6500, 7500], parts: 0.9,
     style: 'ranger', look: { coils: true },
@@ -202,7 +202,7 @@ export const TRUCKS = {
     // 1,996 mm wide, an aluminium monocoque with independent suspension at all four corners (double wishbones in front,
     // integral links behind) on air springs, a two-speed transfer box and an active centre diff, 218 mm under it at
     // its normal height (Land Rover's technical data; a real model: render/TruckAssets.js)
-    id: 'shepherd', name: 'Land Rover Defender 110',
+    id: 'shepherd', name: 'Land Rover Defender 110', real: { t100: 6.4, vmax: 191 },  // (Land Rover's D350 110 figures)
     blurb: 'Land Rover Defender 110 (2026): 119" wheelbase, the D350 3.0 straight-six turbo-diesel with a mild hybrid, a ZF eight-speed automatic and a two-speed transfer box, air suspension and independent at all four corners, Terrain Response, traction control and a rear limited-slip diff. Quick, quiet and very capable.',
     mass: 2430, cgHeight: 0.78, cgZ: 0.02, inertiaBox: [1.85, 1.35, 4.5],
     axles: [
@@ -223,6 +223,8 @@ export const TRUCKS = {
     winch: { fairlead: [0, 0.55, 2.3] },
     eye: [0.41, 1.6, -0.17], hip: -0.04, hoodEye: [0, 1.42, 1.4],
     drag: { cd: 0.41, area: 3.4 },
+    // (governed at 119 mph, 191 km/h: Land Rover's figure for the D350 110; 0-100 km/h in 6.4 s)
+    vmax: 191,
     buoyancy: 0.3,
     shafts: [8000, 9000], tyreLoad: 5600, parts: 1.4, tc: true,
     style: 'shepherd', look: { coils: true },
@@ -259,7 +261,7 @@ export const TRUCKS = {
     // the Ram 2500 Power Wagon crew cab (2019-2022): 3,795 mm wheelbase, 6,070 mm long, 2,010 mm wide, three and a
     // quarter tons, coil springs on beam axles at both ends, e-lockers front and rear, a front sway bar that
     // disconnects (a real model: render/TruckAssets.js)
-    id: 'bruiser', name: 'Ram 2500 Power Wagon',
+    id: 'bruiser', name: 'Ram 2500 Power Wagon', real: { t100: 7.9, vmax: 166 },  // (0-60 mph in 7.2-7.7 s in tests)
     blurb: 'Ram 2500 Power Wagon crew cab: 149" wheelbase, the 6.4 HEMI V8, a six-speed automatic and a 2.64 low range, lockers at both ends, a front sway bar that disconnects, coils all round, 35s. Three and a quarter tons that climb like a jeep.',
     mass: 3280, cgHeight: 0.94, cgZ: 0.27, inertiaBox: [1.95, 1.5, 5.6],
     axles: [
@@ -280,6 +282,8 @@ export const TRUCKS = {
     winch: { fairlead: [0, 0.75, 2.88] },
     eye: [0.46, 1.74, 0.5], hip: 0.53, hoodEye: [0, 1.6, 1.6],
     drag: { cd: 0.6, area: 3.7 },
+    // (governed at 103 mph by Ram: Car and Driver's Hemi 2500 test; 0-60 mph in 7.2-7.7 s)
+    vmax: 166,
     buoyancy: 0.27,
     shafts: [14000, 15000], tyreK: 1.5, tyreLoad: 8000, parts: 1.3, tc: true,
     style: 'bruiser', look: { bed: true, coils: true },
@@ -374,7 +378,7 @@ export const TRUCKS = {
   },
   wrangler: {
     // the Jeep Wrangler JK Rubicon two-door (2012-2018): 4,223 mm long with its spare, 1,873 mm wide, 259 mm under the diffs
-    id: 'wrangler', name: 'Jeep Wrangler',
+    id: 'wrangler', name: 'Jeep Wrangler', real: { t100: 8.2, vmax: 178 },  // (0-60 mph in 7.8 s for a two-door 3.6; 110-112 mph flat out)
     blurb: 'Wrangler Rubicon two-door: 95" wheelbase, 3.6 V6, five-speed automatic, a 4:1 Rock-Trac low range, lockers both ends, a front sway bar that disconnects. Built for the rocks.',
     mass: 2000, cgHeight: 0.72, cgZ: 0.05, inertiaBox: [1.65, 1.3, 3.8],      // (static stability 1.11: NHTSA's figure)
     axles: [
@@ -401,7 +405,7 @@ export const TRUCKS = {
   bronco: {
     // the Ford Bronco Badlands four-door with the Sasquatch package (2021-): 4,811 mm long, 1,928 mm wide, 295 mm under
     // the rear diff
-    id: 'bronco', name: 'Ford Bronco',
+    id: 'bronco', name: 'Ford Bronco', real: { t100: 6.6, vmax: 161 },  // (0-60 mph in 6.2 s in Car and Driver's Sasquatch four-door)
     blurb: 'Bronco Badlands four-door with the Sasquatch package: 116" wheelbase, 2.7 EcoBoost twin-turbo V6, ten-speed automatic, 35s, lockers both ends, independent front on long-travel coil-overs, a five-link rear axle.',
     mass: 2380, cgHeight: 0.77, cgZ: 0.03, inertiaBox: [1.75, 1.35, 4.3],      // (static stability 1.12)
     axles: [
@@ -422,6 +426,8 @@ export const TRUCKS = {
     winch: { fairlead: [0, 0.62, 2.22] },
     eye: [0.38, 1.56, -0.08], hip: -0.01, hoodEye: [0, 1.45, 1.15],
     drag: { cd: 0.56, area: 3.3 },
+    // (held to 100 mph, 161 km/h, on its 35-inch all-terrains)
+    vmax: 161,
     buoyancy: 0.3,
     shafts: [6500, 8000], parts: 1.15, tc: true,
     style: 'bronco', look: { top: 'paint', coils: true, alloy: true },
@@ -429,7 +435,7 @@ export const TRUCKS = {
   hummer: {
     // the AM General Hummer H1 Alpha hard top (2006): 3,302 mm wheelbase, 2,197 mm wide, 406 mm under the diffs (geared
     // hubs carry the axles up above the wheel centres), tyre inflation from the cab
-    id: 'hummer', name: 'Hummer H1',
+    id: 'hummer', name: 'Hummer H1', real: { t100: 12, vmax: 145 },  // (0-60 mph in 11.1 s in Car and Driver's test, 13.5 s by GM)
     blurb: 'Hummer H1 Alpha: the civilian Humvee. 130" wheelbase, 6.6 Duramax turbo-diesel V8, Allison five-speed, independent suspension at both ends on geared hubs, 16" under the diffs, 37s with tyre inflation from the cab. Three and a half tons, as wide as a lane.',
     mass: 3650, cgHeight: 0.86, cgZ: 0.1, inertiaBox: [2.0, 1.4, 4.4],
     axles: [
@@ -450,6 +456,8 @@ export const TRUCKS = {
     winch: { fairlead: [0, 0.95, 2.4] },
     eye: [0.63, 1.7, -0.1], hoodEye: [0, 1.6, 1.4],
     drag: { cd: 0.68, area: 4.0 },
+    // (90 mph, 145 km/h, the H1 Alpha's top speed in GM's figures; 0-60 mph in 13.5 s)
+    vmax: 145,
     buoyancy: 0.28,
     shafts: [9000, 11000], tyreK: 1.4, tyreLoad: 9000, parts: 1.5, tc: true,
     style: 'hummer', look: { top: 'paint', coils: true },
@@ -568,7 +576,7 @@ export const TRUCKS = {
     // the Mercedes-AMG G 63 (W463, 2015-2018): 2,850 mm wheelbase, 4,763 mm long with its spare, 1,855 mm wide, a ladder
     // frame and beam axles on coil springs at both ends, permanent four-wheel drive with three diff locks (centre, front,
     // rear) and a 2.16 low range, 210 mm under the diffs (a real model: render/TruckAssets.js)
-    id: 'gclass', name: 'Mercedes-AMG G 63',
+    id: 'gclass', name: 'Mercedes-AMG G 63', real: { t100: 5.4, vmax: 210 },  // (the W463 G 63's factory figures)
     blurb: 'Mercedes-AMG G 63: the G-Wagen with a 5.5 twin-turbo V8 (571 PS), a seven-speed automatic, permanent four-wheel drive with a low range and three diff locks, beam axles on coils. Absurdly fast for a box, and a real off-roader underneath.',
     mass: 2625, cgHeight: 0.85, cgZ: 0.09, inertiaBox: [1.75, 1.45, 4.2],
     axles: [
@@ -577,9 +585,9 @@ export const TRUCKS = {
     ],
     // (the centre diff open, 40:60, until it is locked: the 4WD key)
     trans: { tcK: 8.6, drive: 'awd', split: 0.4, centre: [0, 0], centreLock: true },
-    stock: { tyre: 31, axle: 4.0, trans: transIndex('7G'), fit: 33, low: 2.16, diffs: 3, psi: 36 },
+    stock: { tyre: 31, tread: 5, axle: 4.0, trans: transIndex('7G'), fit: 33, low: 2.16, diffs: 3, psi: 36 },
     axleRatios: [3.7, 4.0, 4.38, 4.88, 5.13],
-    stockTyre: { label: '275/50 R20', radius: 0.3915, width: 0.275, rim: 20, desc: 'The G 63\'s 275/50 R20s on 20-inch AMG wheels.' },
+    stockTyre: { label: '275/50 R20', radius: 0.3915, width: 0.275, rim: 20, desc: 'The G 63\'s 275/50 R20 road tyres on 20-inch AMG wheels: built for the autobahn, not the trail.' },
     hull: [
       { c: [0, 0.88, -0.02], h: [0.93, 0.4, 2.23], pts: 'bottom' },         // body: bumpers 0.49 m up, the beltline 1.28
       { c: [0, 0.33, 0], h: [0.45, 0.09, 1.2], pts: 'bottom' },             // belly: the floor tray 0.24 m up
@@ -590,8 +598,11 @@ export const TRUCKS = {
     winch: { fairlead: [0, 0.55, 2.2] },
     eye: [0.38, 1.66, -0.36], hoodEye: [0, 1.58, 1.3],
     drag: { cd: 0.54, area: 3.2 },
+    // (governed at 210 km/h, as the W463 G 63 left the factory; 0-100 km/h in 5.4 s)
+    vmax: 210,
     buoyancy: 0.3,
-    shafts: [8000, 9000], tyreLoad: 6000, parts: 1.6, tc: true,
+    // (tyreLoad: its 275/50 R20 113W XL road tyres' rated load, 1,150 kg)
+    shafts: [8000, 9000], tyreLoad: 11300, parts: 1.6, tc: true,
     style: 'gclass', look: { top: 'paint', coils: true },
   },
   // ---------------------------------------------------------------- road cars (`road`: see roadCar below): sports cars

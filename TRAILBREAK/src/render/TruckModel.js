@@ -551,7 +551,7 @@ function cached(key, make) {
 function tireGeometry(r, w, tread = 0, bead = r) {
   return cached(`t${r.toFixed(3)}:${w.toFixed(3)}:${tread}:${bead.toFixed(3)}`, () => {
     // (its beads tucked in under the rim's lip, bead: no gap round the rim to see the ground through)
-    const hw = w / 2, rim = Math.min(r * 0.58, bead - 0.015), depth = [0.011, 0.02, 0.032, 0.008, 0.005][tread] ?? 0.011;
+    const hw = w / 2, rim = Math.min(r * 0.58, bead - 0.015), depth = [0.011, 0.02, 0.032, 0.008, 0.005, 0.009][tread] ?? 0.011;
     const rc = r - depth;                                    // carcass under the lugs
     const prof = [[rim, -hw * 0.9], [rc * 0.9, -hw], [rc * 0.985, -hw * 0.85], [rc, -hw * 0.55], [rc, hw * 0.55], [rc * 0.985, hw * 0.85], [rc * 0.9, hw], [rim, hw * 0.9]]
       .map(([a, b]) => new THREE.Vector2(a, b));
@@ -597,6 +597,19 @@ function tireGeometry(r, w, tread = 0, bead = r) {
           lug(a, -hw * 0.75, C / n * 0.84, w * 0.23, 0.3);
           lug(a + Math.PI / n, hw * 0.82, C / n * 0.84, w * 0.16, -0.3);
         }
+      }
+    } else if (tread === 5) {
+      // a highway tread's: four ribs round the tyre between straight grooves, cut across by fine sipes, and small
+      // shoulder blocks
+      for (const [y0, y1] of [[-0.86, -0.5], [-0.4, -0.06], [0.06, 0.4], [0.5, 0.86]]) {
+        const ring = [[rc, y0 * hw], [r, y0 * hw + 0.002], [r, y1 * hw - 0.002], [rc, y1 * hw]];
+        parts.push(clean(new THREE.LatheGeometry(ring.map(([a, b]) => new THREE.Vector2(a, b)), 72)));
+      }
+      const n = Math.round(C / 0.04);
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2;
+        lug(a, -hw * 0.94, C / n * 0.8, w * 0.1, 0.15);
+        lug(a + Math.PI / n, hw * 0.94, C / n * 0.8, w * 0.1, -0.15);
       }
     } else if (tread === 1) {
       // a mud-terrain's: big blocks either side of the middle, staggered and slanted, open voids between them; the

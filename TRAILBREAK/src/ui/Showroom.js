@@ -117,7 +117,8 @@ export class Showroom {
     // clears and how deep it wades (the game's own measures of the stock truck)
     const st = buildStats(truckSpec(id)), hp = Math.round(st.powerKw * 1.341);
     const rows = [['engine', 'Horsepower', `${hp} HP`], ['bolt', 'Torque', `${Math.round(st.peakTorque)} Nm`]];
-    if (t.road && t.real) rows.push(['timer', '0 – 100 km/h', `${t.real.t100} s`], ['target', 'Top speed', `${t.real.vmax} km/h`]);
+    // (the maker's figures, or tested ones: every road car, and the trucks the physics is held to them for)
+    if (t.real) rows.push(['timer', '0 – 100 km/h', `${t.real.t100} s`], ['target', 'Top speed', `${t.real.vmax} km/h`]);
     else rows.push(['ground', 'Ground clearance', `${Math.round(st.clearance * 100)} cm`], t.float ? ['water', 'Deep water', `Floats, ${Math.round(t.float.speed * 3.6)} km/h`] : ['water', 'Wading depth', `${Math.round(st.wading * 100)} cm`]);
     rows.push(['axle', 'Drivetrain', (t.trans?.drive || '4wd').toUpperCase()]);
     this.$('.sr-stats').innerHTML = rows.map(([i, k, v]) => `<div>${icon(i)}<dt>${k}</dt><dd>${v}</dd></div>`).join('');
