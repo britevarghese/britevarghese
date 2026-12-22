@@ -7,7 +7,7 @@ import { GLEN, GLEN_ROUTES, glenGround, FOREST, FOREST_ROUTES, forestGround, QUA
 import { DECCAN, DECCAN_ROUTES, deccanGround } from './deccan.js';
 import { TAIGA, TAIGA_ROUTES, taigaGround, TAIGA_RIVER_PTS, TAIGA_FORDS } from './taiga.js';
 import { CANYON_HALF, CANYON_ROUTES, canyonGround, CANYON_RIVER_PTS, CANYON_FORDS, CANYON_SHALLOWS, POOLS } from './canyon.js';
-import { GHAT_SPURS, PASS_SPURS, ghatGround, passGround } from './world.js';
+import { GHAT_SPURS, PASS_SPURS, ghatGround, passGround, ASHWOOD_ROUTES, KERALA_ROUTES, ashwoodGround, keralaGround } from './world.js';
 import { lineD } from './country.js';
 
 // (a road keeps a few tens of metres in from an open edge of the world)
@@ -52,5 +52,8 @@ export const ROUTED = [
   { id: 'deccan', half: DECCAN.half, step: 8, ground: deccanGround, routes: deccanRoutes, load: () => COAST.load(),
     avoid: (x, z) => shivsagar(x, z) + (lineD(deccanRiver, x, z) < 40 ? 25 : 0) + edge(2048, ['east', 'south'])(x, z) },
   { id: 'ghat', half: 1024, ground: ghatGround, routes: GHAT_SPURS, load: () => COAST.load() },
+  // (Ashwood's and Kerala's own trails are laid by hand; these through the country between them)
+  { id: 'ashwood', half: 1024, ground: ashwoodGround, routes: ASHWOOD_ROUTES },
+  { id: 'kerala', half: 1024, ground: keralaGround, routes: KERALA_ROUTES },
   { id: 'pass', half: 1024, ground: passGround, routes: PASS_SPURS },
 ];

@@ -28,6 +28,7 @@ import { SURFACES, SURFACE, WET_MUD, WET_SURFACES, RIVER_ROCK, wetSurfaces } fro
 import { DeformGrid } from './Deform.js';
 import { WornTracks, wearOf, rippleOf } from './Worn.js';
 import { rockLift } from './Bedrock.js';
+import { hash2 } from './Noise.js';
 import { NO_WATER } from './WorldGen.js';
 import { MAP_HALF, mapById } from './maps/index.js';
 import { rockTop, shapeOf } from './RockShapes.js';
@@ -55,6 +56,9 @@ export function currentSpeed(depth, slope) {
   return Math.min(3.5, Math.pow(depth, 2 / 3 + 0.16) * Math.pow(S, 0.5 - 0.38) / (0.39 * Math.pow(3.281, -0.16)));
 }
 
+/** How much softer than its kind the mud in a graded trail's mud hole is; the squares deep mud is found by (m). */
+const HOLE_SOFT = 1.7, TRACK_SOFT = 1.45, SOFT_CELL = 64;
+
 export class World {
   constructor(data) {
     this.data = data;
@@ -67,10 +71,11 @@ export class World {
     this.W = data.water; this.WN = data.waterN; this.WR = data.waterRes;
     this.deformGrid = new DeformGrid();
     // (a map whose tracks are worn: their ruts, hump and potholes, finer than the grid; world/Worn.js)
-    this.worn = this.map.wornTracks ? new WornTracks(this.map, this.half) : null;
-    this.rough = !!this.worn?.lines.some((l) => l.rough);
-    // (its deep bogs, world/WorldGen.js: [x, z, r, how many times softer than mud], deepAt)
+    this.worn = this.map.wornTracks ? new WornTracks(this.map, this.half).setObstacles(data.obstacles) : null;
+    this.rough = !!this.worn?.lines.some((l) => l.rough || l.obs?.some((o) => o.k === 'hole'));
+    // (its deep mud, deepAt: [x, z, r, how many times softer than mud, how much of r is as soft as its heart])
     this.deepBogs = data.deepBogs?.length ? data.deepBogs : null;
+    this.softSpots(data);
     // (the recovery boards a truck has laid on it, game/Boards.js: firm, gripping ground over the mud, setBoards)
     this.boards = [];
     // (the grounds as they are now: dry, or wet with the rain, setWet; and the rain standing in the ruts)
@@ -407,30 +412,61 @@ export class World {
   }
 
   /**
+   * Where the map's mud is deep, for deepAt, by 64 m squares: its deep bogs (world/WorldGen.js); its open mud fields,
+   * each half as soft again to nearly three times (a field's own, by where it is); and the mud holes on its graded
+   * trails (world/Obstacles.js), which every truck that went through has churned.
+   */
+  softSpots(data) {
+    const all = [...(data.deepBogs || [])], bog = new Set(all.map((b) => `${b[0]},${b[1]}`));
+    for (const [x, z, r] of data.mudFields || []) if (!bog.has(`${x},${z}`)) all.push([x, z, r, 1.6 + 1.1 * hash2(Math.round(x), Math.round(z), 97)]);
+    const P = {};
+    for (const L of this.worn?.lines || []) for (const o of L.obs || []) {
+      if (o.k === 'hole' && this.worn.pointAt(L, (o.a + o.b) / 2, P)) all.push([P.x, P.z, (o.b - o.a) / 2 + 0.8, HOLE_SOFT, 0.8]);
+    }
+    this.soft = all.length ? new Map() : null;
+    for (const b of all) {
+      const R = b[2] * 1.1, S = SOFT_CELL;
+      for (let i = Math.floor((b[0] - R) / S); i <= Math.floor((b[0] + R) / S); i++) for (let k = Math.floor((b[1] - R) / S); k <= Math.floor((b[1] + R) / S); k++) {
+        const key = i * 65536 + k;
+        if (this.soft.has(key)) this.soft.get(key).push(b); else this.soft.set(key, [b]);
+      }
+    }
+  }
+
+  /**
    * How much softer the ground is at (x, z) than its kind's own (1): a map's deep mud (map.deepMud: a mud-and-timber
    * map's logging tracks and bogs, where a truck sinks to its axles), on its mud alone; and any mud in the rain.
    */
   softness(x, z) {
     if (this.surfaceId(x, z) !== SURFACE.MUD) return 1;
-    return (this.map.deepMud || this.deepBogs ? this.deepAt(x, z) : 1) * (1 + (WET_MUD - 1) * this.wet);
+    return this.deepAt(x, z) * (1 + (WET_MUD - 1) * this.wet);
   }
 
   /**
-   * How much softer a map's mud is at (x, z) (map.deepMud), or a deep bog's (deepBogs: in its middle all of it, easing
-   * off to its kind's own at its edge): all of it on the level and in the hollows, where the water stands; a bank
+   * How much softer a map's mud is at (x, z) (map.deepMud), or a deep bog's, a mud field's or a mud hole's (softSpots: in
+   * its middle all of it, easing off to its kind's own at its edge): all of it on the level and in the hollows, where the water stands; a bank
    * drains, its mud a slick skin over firmer ground (from a grade of 6% to 16%, none of it).
    */
   deepAt(x, z) {
-    let d = this.map.deepMud || 1;
-    if (this.deepBogs) {
-      for (const [bx, bz, br, bk] of this.deepBogs) {
+    let d = this.map.deepMud || 1, hole = false;
+    const spots = this.soft?.get(Math.floor(x / SOFT_CELL) * 65536 + Math.floor(z / SOFT_CELL));
+    if (spots) {
+      for (const [bx, bz, br, bk, core = 0.6] of spots) {
         const dx = x - bx, dz = z - bz;
         if (dx * dx + dz * dz > br * br * 1.21) continue;
-        const t = Math.min(1, Math.max(0, (Math.sqrt(dx * dx + dz * dz) / br - 0.6) / 0.5));
+        const t = Math.min(1, Math.max(0, (Math.sqrt(dx * dx + dz * dz) / br - core) / (1.1 - core)));
         d = Math.max(d, 1 + (bk - 1) * (1 - t * t * (3 - 2 * t)));
+        if (core !== 0.6) hole = true;
       }
     }
     if (d === 1) return 1;
+    // (a track through it, driven for years, has trodden a firmer bottom down its line: a truck in its ruts sinks to
+    // its axles, one that leaves them to its belly)
+    const cap = hole ? HOLE_SOFT : TRACK_SOFT;
+    if (d > cap) {
+      const h = this.worn?.nearest(x, z);
+      if (h && h.d < 3.4) { const t = Math.max(0, h.d - 1.8) / 1.6; d = cap + (d - cap) * t * t * (3 - 2 * t); }
+    }
     const fx = (x - this.origin) / this.res, fz = (z - this.origin) / this.res, N = this.N, H = this.H;
     const i = Math.min(N - 2, Math.max(0, Math.floor(fx))), k = Math.min(N - 2, Math.max(0, Math.floor(fz))), o = k * N + i;
     const gx = (H[o + 1] - H[o] + H[o + N + 1] - H[o + N]) / (2 * this.res), gz = (H[o + N] - H[o] + H[o + N + 1] - H[o + 1]) / (2 * this.res);
@@ -442,6 +478,20 @@ export class World {
     // (a tyre spinning on firm ground, pressing none of it: as deep as the loose layer on top, or a rut there)
     if (press > 0) return this.deformGrid.stamp(x, z, fx, fz, hw, hl, press, dig, this._sinkAt ||= (px, pz) => this.maxSinkAt(px, pz));
     return this.deformGrid.stamp(x, z, fx, fz, hw, hl, 0, dig, this._digAt ||= (px, pz) => Math.max(this.maxSinkAt(px, pz), this.maxSinkAt(px, pz, 'loose')));
+  }
+
+  /** A tyre r in radius, its hub over (x, z), sunk `deep` in soft mud, shoving it aside ahead (world/Deform.js shove). */
+  shove(x, z, fx, fz, hw, r, deep, k) { this.deformGrid.shove(x, z, fx, fz, hw, r, deep, k, this._sinkAt ||= (px, pz) => this.maxSinkAt(px, pz)); }
+
+  fill(x, z, r, up) { this.deformGrid.fill(x, z, r, up); }
+
+  /**
+   * Soft mud closing over the ruts pressed in it, over dt seconds: call it a frame, with the trucks near by (keep:
+   * [{ x, z }], left as they are round each: it holds a truck standing in it). The softer it is the more it runs, for a
+   * while after it was last pressed (world/Deform.js settle); firm mud, sand and snow keep their ruts.
+   */
+  settle(dt, keep = []) {
+    return this.deformGrid.settle(dt, keep, this._slumpAt ||= (x, z) => (this.surfaceId(x, z) === SURFACE.MUD ? Math.min(1, Math.max(0, (this.softness(x, z) - 1.3) / 1.2)) : 0));
   }
 
   /**

@@ -6,6 +6,9 @@
 const CELL = 0.25;          // m
 const N = 64;               // cells per chunk side (16 m)
 const SPAN = CELL * N;
+const RUN = 16;             // s: how long soupy mud goes on running back into a rut (settle)
+const STEP = 0.4;          // s between its steps
+const KEEP = 2.8;           // m about a truck its ruts are left as they are
 const REACH = 4;            // cells: how far a change shows in the terrain drawn round it (see markNear)
 
 export class DeformGrid {
@@ -18,6 +21,8 @@ export class DeformGrid {
     this.lastChunk = undefined; // chunks stay as many as they were then
     this.lastSize = -1;
     this.version = 0;
+    this.fresh = new Map();     // chunk -> how long since a tyre last pressed it (s), while its mud may still run (settle)
+    this.waits = new Map();        // and how long each has waited for its turn to settle (s)
   }
 
   static key(cx, cz) { return cx * 65536 + cz; }
@@ -79,11 +84,98 @@ export class DeformGrid {
           c[i] = next;
           this.dirty.add(cxk * 65536 + czk);
           this.markNear(cxk, czk, ix - cxk * N, iz - czk * N);
+          this.fresh.set(cxk * 65536 + czk, 0);
           this.version++;
         }
       }
     }
     return this.get(x, z);
+  }
+
+  /**
+   * A tyre sunk in soft mud shoves it aside ahead of it: the ground pressed to the tyre's own round shape, its hub
+   * over (x, z), its radius r, rolling along (fx, fz), half width hw, its bottom z deep; k: how much of the way (firm
+   * mud holds a wall ahead of the tyre, which it has to climb; soup none). Half a cell ahead of the round (lead), so that
+   * the ground drawn straight from one cell to the next stands nowhere proud of it. Nothing goes below maxSink(x, z).
+   */
+  shove(x, z, fx, fz, hw, r, deep, k, maxSink) {
+    const lead = CELL / 2, reach = Math.sqrt(Math.max(0, 2 * r * deep - deep * deep)) + lead, ext = reach + hw + CELL, edge = 0.08;
+    const i0 = Math.floor((x - ext) / CELL), i1 = Math.floor((x + ext) / CELL), k0 = Math.floor((z - ext) / CELL), k1 = Math.floor((z + ext) / CELL);
+    for (let ix = i0; ix <= i1; ix++) for (let iz = k0; iz <= k1; iz++) {
+      const px = (ix + 0.5) * CELL - x, pz = (iz + 0.5) * CELL - z, along = Math.max(0, Math.abs(px * fx + pz * fz) - lead), across = Math.abs(-px * fz + pz * fx);
+      if (along >= reach - lead || across > hw + edge) continue;
+      const want = (deep - r + Math.sqrt(r * r - along * along)) * k * (across <= hw ? 1 : 1 - (across - hw) / edge);
+      const cx = Math.floor(ix / N), cz = Math.floor(iz / N), li = ix - cx * N, lk = iz - cz * N, i = lk * N + li, c = this.chunk(cx, cz, false);
+      if (want <= (c ? c[i] : 0) + 1e-3) continue;
+      const lim = maxSink((ix + 0.5) * CELL, (iz + 0.5) * CELL), next = Math.min(lim, want), g = c || this.chunk(cx, cz, true);
+      if (next <= g[i] + 1e-3) continue;
+      g[i] = next;
+      this.dirty.add(cx * 65536 + cz); this.fresh.set(cx * 65536 + cz, 0);
+      this.markNear(cx, cz, li, lk);
+      this.version++;
+    }
+  }
+
+  /** Soup running in under a tyre hanging in the hole it dug: the ground within r of (x, z) comes up by `up` m, to no higher than it lay. */
+  fill(x, z, r, up) {
+    for (let ix = Math.floor((x - r) / CELL); ix <= Math.floor((x + r) / CELL); ix++) for (let iz = Math.floor((z - r) / CELL); iz <= Math.floor((z + r) / CELL); iz++) {
+      const cx = Math.floor(ix / N), cz = Math.floor(iz / N), c = this.chunk(cx, cz, false), li = ix - cx * N, lk = iz - cz * N, i = lk * N + li;
+      if (!c || c[i] <= 0) continue;
+      c[i] = Math.max(0, c[i] - up);
+      this.dirty.add(cx * 65536 + cz); this.fresh.set(cx * 65536 + cz, 0);
+      this.markNear(cx, cz, li, lk);
+      this.version++;
+    }
+  }
+
+  /**
+   * Soupy mud runs back into the ruts pressed in it: their walls slump and their floors fill, by about half in RUN
+   * seconds in the softest, then they keep (the water drained out of them, the mud has set). slump(x, z): how readily
+   * it runs there (0: not at all, to 1); keep: the trucks near by ([{ x, z }]), whose ruts under them stay. A chunk every
+   * STEP seconds a turn, so a frame settles one or none. Returns how many cells moved.
+   */
+  settle(dt, keep, slump) {
+    if (!this.fresh.size) return 0;
+    // (the chunk that has waited longest for its turn)
+    let key = 0, most = -1;
+    for (const [k, t] of this.fresh) {
+      if (t + dt > RUN) { this.fresh.delete(k); this.waits.delete(k); continue; }
+      this.fresh.set(k, t + dt);
+      const w = (this.waits.get(k) || 0) + dt;
+      this.waits.set(k, w);
+      if (w > most) { most = w; key = k; }
+    }
+    if (most < STEP) return 0;
+    const h = Math.min(1, most); this.waits.set(key, 0);
+    let moved = 0;
+    {
+      const cx = Math.round(key / 65536), cz = key - cx * 65536, c = this.chunks.get(key);
+      if (!c) { this.fresh.delete(key); this.waits.delete(key); return 0; }
+      // (whether any of it is soft enough, by its corners and middle: a firm chunk costs nothing)
+      let soft = false;
+      for (let j = 0; j < 25 && !soft; j++) soft = slump((cx + (j % 5) / 4) * SPAN, (cz + Math.floor(j / 5) / 4) * SPAN) > 0;
+      if (!soft) { this.fresh.delete(key); this.waits.delete(key); return 0; }
+      let any = false;
+      const old = (this._old ||= new Float32Array(N * N)); old.set(c);
+      for (let lz = 0; lz < N; lz++) for (let lx = 0; lx < N; lx++) {
+        const i = lz * N + lx, d = old[i];
+        const l = lx > 0 ? old[i - 1] : d, r = lx < N - 1 ? old[i + 1] : d, u = lz > 0 ? old[i - N] : d, b = lz < N - 1 ? old[i + N] : d;
+        if (d + l + r + u + b < 0.02) continue;
+        const x = (cx * N + lx + 0.5) * CELL, z = (cz * N + lz + 0.5) * CELL;
+        let near = false;
+        for (const p of keep) if ((p.x - x) ** 2 + (p.z - z) ** 2 < KEEP * KEEP) { near = true; break; }
+        if (near) continue;
+        const s = slump(x, z);
+        if (s <= 0) continue;
+        // (the walls run down into the floor; and the floor rises, the mud round it pushing in)
+        const n = Math.max(0, d + ((l + r + u + b) / 4 - d) * Math.min(0.5, 0.22 * s * h) - d * 0.045 * s * h);
+        if (Math.abs(n - d) < 2e-5) continue;
+        c[i] = n; any = true; moved++;
+        this.markNear(cx, cz, lx, lz);
+      }
+      if (any) { this.dirty.add(key); this.version++; }
+    }
+    return moved;
   }
 
   /**

@@ -12,7 +12,7 @@ import { HASH21 } from './ShaderHash.js';
 import { SURFACE } from '../physics/Surfaces.js';
 
 const MAX = 4000;
-export const KIND = { PUFF: 0, CHUNK: 1, DROP: 2, MIST: 3, RING: 4, FOAM: 5, SHARD: 6, SPRAY: 7, FLAME: 8 };
+export const KIND = { PUFF: 0, CHUNK: 1, DROP: 2, MIST: 3, RING: 4, FOAM: 5, SHARD: 6, SPRAY: 7, FLAME: 8, GLOB: 9, SHEET: 10 };
 
 const vert = /* glsl */`
 attribute vec2 corner;
@@ -26,12 +26,14 @@ varying vec4 vCol;
 varying float vKind;
 varying float vSeed;
 varying vec3 vWorld;
+attribute float iAge;
+varying float vAge;
 #include <common>
 #include <fog_pars_vertex>
 #include <logdepthbuf_pars_vertex>
 void main() {
   float size = iMisc.x, kind = iMisc.y, rot = iMisc.z;
-  vUv = corner; vCol = iCol; vKind = kind; vSeed = iMisc.w;
+  vUv = corner; vCol = iCol; vKind = kind; vSeed = iMisc.w; vAge = iAge;
   vec3 camRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
   vec3 camUp = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
   vec3 camFwd = -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
@@ -46,7 +48,8 @@ void main() {
     float sp = length(v);
     vec3 dir = sp > 0.05 ? v / sp : camUp;
     vec3 side = normalize(cross(camFwd, dir));
-    float st = kind > 6.5 ? uStretch * 0.5 : uStretch;
+    // (a gob of mud pulls out a little; a sheet of it, thrown out broad, hardly)
+    float st = kind > 9.5 ? uStretch * 0.4 : kind > 8.5 ? uStretch * 0.75 : kind > 6.5 ? uStretch * 0.5 : uStretch;
     wp = iPos + side * corner.x * size + dir * corner.y * size * (1.0 + sp * st);
   } else {
     float c = cos(rot), s = sin(rot);
@@ -70,6 +73,7 @@ varying vec4 vCol;
 varying float vKind;
 varying float vSeed;
 varying vec3 vWorld;
+varying float vAge;
 #include <common>
 #include <fog_pars_fragment>
 #include <logdepthbuf_pars_fragment>
@@ -79,6 +83,13 @@ float vnoise(vec2 p) {
   vec2 i = floor(p), f = fract(p);
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+// how thick a gob or a sheet of wet mud is at q (-1 to 1 over its picture, y along the way it flies): a lump thinning to
+// its edge, its tail drawn out; for a sheet, strings of it along its way with holes that open as it goes (vAge)
+float mudTh(vec2 q, float sheet) {
+  float k = mix(1.0, 1.45, sheet), n1 = vnoise(vec2(q.x * 4.2, q.y * 1.9) * k + vSeed * 9.0), n2 = sheet > 0.5 ? vnoise(vec2(q.x * 13.0, q.y * 7.5) + vSeed * 23.0) : 0.5;
+  float body = 1.0 - smoothstep(0.35, 0.98, length(vec2(q.x * (1.0 + 0.45 * smoothstep(0.0, -1.0, q.y)), q.y)));
+  return mix(body * (0.75 + 0.5 * n1), body * 0.6 + (n1 * 0.5 + n2 * 0.5) * 0.98 - 0.5 - 0.42 * vAge, sheet);
 }
 void main() {
   #include <logdepthbuf_fragment>
@@ -105,13 +116,36 @@ void main() {
     col *= 0.78 + 0.44 * vnoise(p * 4.0 + vSeed * 7.0);
     col = col * (amb * 0.6 + uSunCol * dif * 0.6) + uSunCol * spec * 0.35;
     a *= smoothstep(edge, edge - 0.1, r);
+  } else if (vKind > 8.5) {
+    // wet mud in the air: a gob of it, lopsided and pulled out along its way with a tail behind it (GLOB), or a sheet
+    // thrown up by a wheel or the nose, torn into strings and holes that open as it flies (SHEET, vAge from 0 to 1).
+    // Thick, dark and shining: lit by its own relief, the sky in its wet side
+    float sheet = step(9.5, vKind);
+    vec2 q = p + (vec2(vnoise(p * 1.7 + vSeed * 31.0), vnoise(p * 1.7 + vSeed * 17.0 + 5.0)) - 0.5) * mix(0.5, 0.9, sheet);
+    float th = mudTh(q, sheet);
+    float cut = mix(0.24, 0.16, sheet);
+    if (th < cut) discard;
+    float e = 0.07;
+    // (its relief: the thickness's slope across the picture, in the camera's frame as the sun is)
+    vec2 g = vec2(mudTh(q + vec2(0.06, 0.0), sheet), mudTh(q + vec2(0.0, 0.06), sheet)) - th;
+    g /= 0.06;
+    vec3 n = normalize(vec3(-g * 0.4, 0.85));
+    float dif = max(0.0, dot(n, sunV)), rim = 1.0 - smoothstep(cut, cut + 0.35, th);
+    float spec = pow(max(0.0, dot(reflect(-sunV, n), vec3(0.0, 0.0, 1.0))), 28.0);
+    vec3 up = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+    float sky = 0.5 + 0.5 * dot(n, up);
+    // (thin, the sun comes through it, brown)
+    col = col * (mix(uGround, uSky, sky) * 0.62 + uSunCol * (dif * 0.42 + 0.08 + 0.3 * rim * behind)) + uSunCol * spec * 0.14 + uSky * 0.025 * smoothstep(0.55, 1.0, sky);
+    a *= smoothstep(cut, cut + e, th);
   } else if (vKind > 1.5 && vKind < 2.5) {
     // a drop: soft across, rounded at the ends, a glint down its middle
     float across = abs(p.x), along = abs(p.y);
-    float m = (1.0 - smoothstep(0.35, 1.0, across)) * (1.0 - smoothstep(0.5, 1.0, along));
+    float m = (1.0 - smoothstep(0.35, 1.0, across / sqrt(max(0.02, 1.0 - along * along)))) * (1.0 - smoothstep(0.6, 1.0, along));
     if (m < 0.02) discard;
     float g = (1.0 - across) * (1.0 - across);
-    col = col * (amb * 0.8 + uSunCol * 0.42) + uSunCol * (0.2 * g + 0.25 * pow(behind, 6.0));
+    // (a dark one is mud, wet, not water: it glints, but the light doesn't come through it)
+    float clear = smoothstep(0.06, 0.4, dot(col, vec3(0.333)));
+    col = col * (amb * 0.8 + uSunCol * 0.42) + uSunCol * mix(0.05, 1.0, clear) * (0.2 * g + 0.25 * pow(behind, 6.0));
     a *= m;
   } else if (vKind < 0.5 || (vKind > 2.5 && vKind < 3.5)) {
     // dust, steam, smoke and spray mist: a soft volume, lit by the sky, the sun through it when it is behind
@@ -138,7 +172,7 @@ void main() {
     if (m < 0.02) discard;
     col = col * (amb * 0.9 + uSunCol * 0.5);
     a *= m;
-  } else if (vKind > 7.5) {
+  } else if (vKind > 7.5 && vKind < 8.5) {
     // a flash of flame from the exhaust: alight by itself, white-hot at the core, orange out to a ragged edge
     if (r > 1.0) discard;
     float m = 1.0 - smoothstep(0.25 + 0.35 * vnoise(p * 3.0 + vSeed * 13.0), 1.0, r);
@@ -175,8 +209,11 @@ const COLORS = {
 };
 // what a spinning tread throws, per ground: clods a second per m/s of wheelspin (and per m/s of tread a rolling
 // tyre sheds), the share that goes as wet drops, clod sizes (m) and the odd big one, a spray of grains, a haze
+// (wet through, mud in the air is darker and greyer than the ground it came from dries to)
+const _wet = [0, 0, 0];
+const wetMud = (c) => { const g = (c[0] + c[1] + c[2]) / 3; for (let i = 0; i < 3; i++) _wet[i] = lerp(c[i], g, 0.3) * 0.72; return _wet; };
 const LOOSE = {
-  [SURFACE.MUD]: { clod: 55, roll: 5, drop: 0.35, size: [0.035, 0.09], big: 0.14, grain: 0, haze: 0, spray: 0.2 },
+  [SURFACE.MUD]: { clod: 85, roll: 7, drop: 0.34, size: [0.014, 0.05], big: 0.09, grain: 0, haze: 0, sheet: 0.13, wet: true },
   [SURFACE.RIVERBED]: { clod: 18, roll: 0.6, drop: 0.35, size: [0.018, 0.04], big: 0, grain: 0, haze: 0 },
   [SURFACE.DIRT]: { clod: 18, roll: 0, drop: 0, size: [0.022, 0.05], big: 0.05, grain: 10, haze: 2.4 },
   [SURFACE.GRASS]: { clod: 14, roll: 0, drop: 0, size: [0.022, 0.05], big: 0.05, grain: 0, haze: 0 },
@@ -208,6 +245,7 @@ export class Effects {
     this.vel = new Float32Array(MAX * 3);
     this.col = new Float32Array(MAX * 4);
     this.misc = new Float32Array(MAX * 4);           // size, kind, rotation, seed
+    this.age = new Float32Array(MAX);
     this.life = new Float32Array(MAX);
     this.maxLife = new Float32Array(MAX);
     this.grow = new Float32Array(MAX);
@@ -220,6 +258,7 @@ export class Effects {
       iVel: new THREE.InstancedBufferAttribute(this.vel, 3).setUsage(THREE.DynamicDrawUsage),
       iCol: new THREE.InstancedBufferAttribute(this.col, 4).setUsage(THREE.DynamicDrawUsage),
       iMisc: new THREE.InstancedBufferAttribute(this.misc, 4).setUsage(THREE.DynamicDrawUsage),
+      iAge: new THREE.InstancedBufferAttribute(this.age, 1).setUsage(THREE.DynamicDrawUsage),
     };
     for (const [k, a] of Object.entries(this.attr)) g.setAttribute(k, a);
     g.instanceCount = MAX;
@@ -244,6 +283,7 @@ export class Effects {
     this.live = 0;
     this.acc = new Map();
     this.hulls = new Map();
+    this.muds = new Map();
     this.colors = { ...COLORS };
     this.dustiness = 1;            // how much dust the map's dry ground raises (a wet map's little)
     this.wet = 0;                  // how wet the ground is with rain (core/Game.js wetK): the spray off the tyres
@@ -270,7 +310,7 @@ export class Effects {
     this.vel[i * 3] = vx; this.vel[i * 3 + 1] = vy; this.vel[i * 3 + 2] = vz;
     this.col[i * 4] = color[0]; this.col[i * 4 + 1] = color[1]; this.col[i * 4 + 2] = color[2]; this.col[i * 4 + 3] = alpha;
     this.misc[i * 4] = size; this.misc[i * 4 + 1] = kind; this.misc[i * 4 + 2] = Math.random() * 6.283; this.misc[i * 4 + 3] = Math.random();
-    this.life[i] = life; this.maxLife[i] = life; this.grow[i] = grow; this.drag[i] = drag; this.grav[i] = grav;
+    this.life[i] = life; this.maxLife[i] = life; this.age[i] = 0; this.grow[i] = grow; this.drag[i] = drag; this.grav[i] = grav;
     this.spin[i] = kind === KIND.CHUNK || kind === KIND.SHARD ? rnd(9) : kind === KIND.PUFF || kind === KIND.MIST ? rnd(0.6) : 0;
     this.a0[i] = alpha;
     return i;
@@ -308,6 +348,58 @@ export class Effects {
     return this.spawn(x, y, z, vx, vy, vz, size * (0.7 + Math.random() * 0.6), 0.6 + Math.random() * 0.5, muddy ? [0.45, 0.38, 0.3] : [0.88, 0.92, 0.95], muddy ? 0.28 : 0.22, 1.6, 1.5, 0.4, KIND.MIST);
   }
 
+  /** A sheet of wet mud thrown up at (x, y, z): torn to strings as it flies. col: the ground's (as `colors`). */
+  mudSheet(x, y, z, vx, vy, vz, size, col) {
+    const k = 0.46 + Math.random() * 0.2;
+    return this.spawn(x, y, z, vx, vy, vz, size * 0.72, 0.5 + Math.random() * 0.4, [col[0] * k, col[1] * k, col[2] * k], 1, size * 1.3, 0.6, 9.81, KIND.SHEET);
+  }
+
+  /**
+   * Mud slapped up in a crown all round (x, y, z) by something driven into it, carried on by its way (vx, vz): k how
+   * hard (0 to 1), col the mud's colour, r how wide across (m).
+   */
+  mudCrown(x, y, z, vx, vz, k, col, r) {
+    const sp = Math.hypot(vx, vz), up = 1.6 + 3.2 * k, n = Math.round(10 + 26 * k);
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, out = (0.8 + 0.25 * sp) * (0.5 + Math.random() * 0.8), cx = Math.cos(a), cz = Math.sin(a);
+      const ux = vx * 0.45 + cx * out, uz = vz * 0.45 + cz * out, uy = up * (0.35 + Math.random() * 0.75), px = x + cx * r * Math.random(), pz = z + cz * r * Math.random();
+      if (i % 3 === 0) this.mudSheet(px, y, pz, ux, uy * 0.9, uz, (0.14 + 0.2 * k) * (0.7 + Math.random() * 0.7), col);
+      else {
+        const c = 0.48 + Math.random() * 0.25;
+        this.spawn(px, y, pz, ux, uy, uz, 0.022 + Math.random() ** 2 * 0.08, 0.9 + Math.random() * 0.8, [col[0] * c, col[1] * c, col[2] * c], 1, 0, 0.3, 9.81, i % 3 === 1 ? KIND.GLOB : KIND.DROP);
+      }
+    }
+  }
+
+  /**
+   * Emit for a truck's body in deep mud this frame (v: its physics, physics/Vehicle.js belly): the mud its nose and floor
+   * push ahead of them rolls up and spills to both sides, the more the faster it ploughs in; and a slap of it all along
+   * the front where it noses down into a hole at speed.
+   */
+  mud(key, dt, v, ground) {
+    let st = this.muds.get(key);
+    if (!st) { st = { belly: 0, bow: 0, t: 0 }; this.muds.set(key, st); }
+    const b = v.belly || 0, sp = Math.hypot(v.vel.x, v.vel.z), dir = (v.vel.x * v.fwd.x + v.vel.z * v.fwd.z) >= 0 ? 1 : -1;
+    st.t = Math.max(0, st.t - dt);
+    if (b > 0.03 && sp > 0.6) {
+      const hb = v.spec.hull[0], half = hb.h[0], nose = (hb.c[2] + hb.h[2] - (v.spec.cgZ || 0)) * dir * 0.8, sx = v.fwd.z, sz = -v.fwd.x;
+      const x = v.pos.x + v.fwd.x * nose, z = v.pos.z + v.fwd.z * nose;
+      if (ground.surfaceAt(x, z)?.id === SURFACE.MUD) {
+        const col = wetMud(this.colors[SURFACE.MUD]), y = ground.height(x, z) + 0.05, k = b * Math.min(1, sp / 6);
+        if (b - st.belly > 0.25 && sp > 2.5 && st.t <= 0) { st.t = 0.5; for (const s of [-0.7, 0, 0.7]) this.mudCrown(x + sx * half * s, y, z + sz * half * s, v.vel.x, v.vel.z, Math.min(1, 0.3 + k), col, 0.4); }
+        st.bow += dt * 70 * k;
+        while (st.bow > 1) {
+          st.bow -= 1;
+          const s = rnd(1), out = Math.sign(s) * sp * (0.2 + Math.random() * 0.45), px = x + sx * half * s, pz = z + sz * half * s;
+          const vx = v.vel.x * 0.75 + sx * out + rnd(0.3), vz = v.vel.z * 0.75 + sz * out + rnd(0.3), vy = 0.6 + sp * (0.15 + Math.random() * 0.35);
+          if (Math.random() < 0.4) this.mudSheet(px, y, pz, vx, vy, vz, 0.16 + 0.2 * Math.random() * k, col);
+          else { const c = 0.6 + Math.random() * 0.25; this.spawn(px, y, pz, vx, vy, vz, 0.03 + Math.random() * 0.07, 0.9 + Math.random() * 0.6, [col[0] * c, col[1] * c, col[2] * c], 1, 0, 0.3, 9.81, KIND.GLOB); }
+        }
+      }
+    }
+    st.belly = b;
+  }
+
   /**
    * Emit for one wheel of a truck this frame. w: physics wheel (or a remote's estimate): contact, surf, slipSpeed,
    * omega, water (depth over the tyre's bottom). speed: the truck's speed along its heading (headX, headZ). r: tyre
@@ -315,10 +407,10 @@ export class Effects {
    */
   wheel(key, w, dt, speed, hubX, hubY, hubZ, headX, headZ, r = 0.4) {
     let st = this.acc.get(key);
-    if (!st) { st = { clod: 0, grain: 0, dust: 0, tail: 0, sheet: 0, wet: 0, plough: 0, mist: 0, fling: 0 }; this.acc.set(key, st); }
+    if (!st) { st = { clod: 0, grain: 0, dust: 0, tail: 0, sheet: 0, wet: 0, plough: 0, mist: 0, fling: 0, sink: 0, slap: 0 }; this.acc.set(key, st); }
     if (!w.contact) { st.wet = 0; return; }
     const s = w.surf?.id ?? SURFACE.GRASS;
-    const col = this.colors[s] || this.colors[SURFACE.DIRT];
+    const col = LOOSE[s]?.wet ? wetMud(this.colors[s]) : this.colors[s] || this.colors[SURFACE.DIRT];
     const slip = w.slipSpeed || 0;
     const tread = Math.abs((w.omega || 0) * r);                        // the tread's speed round the hub
     const dir = Math.sign(w.omega || speed || 1);
@@ -330,7 +422,7 @@ export class Effects {
     // the hub on top of the truck's own. In water the tread throws water instead (below)
     if (L && water < 0.08) {
       const rate = slip > 0.5 ? slip * L.clod : 0;
-      st.clod += dt * Math.min(240, rate + Math.max(0, tread - 2.5) * L.roll);
+      st.clod += dt * Math.min(L.wet ? 420 : 240, rate + Math.max(0, tread - 2.5) * L.roll);
       while (st.clod > 1) {
         st.clod -= 1;
         const th = (slip > 0.5 ? 0.2 : 0.6) + Math.random() * 0.95;        // where it leaves: up the back of the tyre
@@ -338,12 +430,11 @@ export class Effects {
         const bx = hubX - headX * r * Math.sin(th) * dir + rnd(0.1), by = hubY - r * Math.cos(th), bz = hubZ - headZ * r * Math.sin(th) * dir + rnd(0.1);
         const ux = -headX * Math.cos(th) * dir, uy = Math.sin(th) * 0.9 + 0.2, uz = -headZ * Math.cos(th) * dir;
         const out = rnd(0.22) * v;
-        if (L.spray && slip > 1.5 && Math.random() < L.spray) {
+        if (L.sheet && slip > 1.5 && Math.random() < L.sheet) {
           // wet mud flung off in a sheet
-          this.spawn(bx, by, bz, fx + ux * v + sideX * out, uy * v, fz + uz * v + sideZ * out, 0.07 + Math.random() * 0.08, 0.6 + Math.random() * 0.4,
-            [col[0] * 1.2, col[1] * 1.15, col[2] * 1.1], 0.6, 0.12, 1.2, 8.5, KIND.SPRAY);
+          this.mudSheet(bx, by, bz, fx + ux * v + sideX * out, uy * v, fz + uz * v + sideZ * out, 0.1 + Math.random() * 0.12, col);
         } else if (Math.random() < L.drop) {
-          const c = [col[0] * 0.75, col[1] * 0.72, col[2] * 0.7];
+          const c = [col[0] * 0.62, col[1] * 0.6, col[2] * 0.58];
           this.spawn(bx, by, bz, fx + ux * v * 1.08 + sideX * out, uy * v * 1.08, fz + uz * v * 1.08 + sideZ * out,
             0.018 + Math.random() * 0.022, 0.8 + Math.random() * 0.5, c, 0.95, 0, 0.3, 9.81, KIND.DROP);
         } else {
@@ -355,7 +446,7 @@ export class Effects {
           const b = !turf ? col : Math.random() < 0.3 ? [lerp(soil[0], col[0], 0.35) * 0.6, lerp(soil[1], col[1], 0.35) * 0.6, lerp(soil[2], col[2], 0.35) * 0.6] : [soil[0] * 0.7, soil[1] * 0.68, soil[2] * 0.66];
           const k = 0.85 + Math.random() * 0.3, c = [b[0] * k, b[1] * k, b[2] * k];
           this.spawn(bx, by, bz, fx + ux * v * (big ? 0.8 : 1) + sideX * out, uy * v * (big ? 0.8 : 1), fz + uz * v * (big ? 0.8 : 1) + sideZ * out,
-            sz, 1 + Math.random() * 0.8, c, 1, 0, 0.25, 9.81, KIND.CHUNK);
+            sz, 1 + Math.random() * 0.8, L.wet ? [c[0] * 0.62, c[1] * 0.6, c[2] * 0.58] : c, 1, 0, 0.25, 9.81, L.wet ? KIND.GLOB : KIND.CHUNK);
         }
       }
       // sand, dry dirt, gravel and snow: a spray of grains with the clods, and a haze where the tyre digs
@@ -376,31 +467,37 @@ export class Effects {
           0.3 + Math.random() * 0.35, 1.5 + Math.random(), c, s === SURFACE.SNOW ? 0.3 : 0.18, 1, 1.1, -0.2, KIND.PUFF);
       }
     }
-    // a tyre sunk deep in mud: the mud it ploughs into shoved out ahead of it and to the sides in lumps, and the muddy
-    // water standing in its rut (render/Terrain.js wetAt: in any rut deeper than 5 cm) splashed out sideways and ahead
+    // a tyre sunk in mud: what it ploughs into shoved out ahead of it and to both sides, in gobs and in sheets the higher
+    // and broader the faster it goes and the deeper it is, and the muddy water standing in the rut with it
     const sink = w.sink || 0;
-    if (s === SURFACE.MUD && !inWater && sink > 0.06 && sp > 1) {
-      const deep = Math.min(1, (sink - 0.05) / 0.15), gy = hubY - r + sink * 0.6;
-      st.plough += dt * Math.min(60, sp * deep * 14);
+    if (s === SURFACE.MUD && !inWater && sink > 0.05 && sp > 0.8) {
+      const deep = Math.min(1, (sink - 0.04) / 0.2), gy = hubY - r + sink * 0.8, going = Math.min(1, sp / 7);
+      const front = (w.index ?? 0) < 2 ? 1 : 0.55;                          // (the back tyres run in the front ones' ruts)
+      const at = (out) => [hubX + headX * r * 0.55 * dir + sideX * out * 0.16 + rnd(0.07), hubZ + headZ * r * 0.55 * dir + sideZ * out * 0.16 + rnd(0.07)];
+      st.plough += dt * Math.min(90, sp * (0.3 + deep) * 13) * front;
       while (st.plough > 1) {
         st.plough -= 1;
-        const out = Math.random() < 0.5 ? -1 : 1, v = sp * (0.25 + Math.random() * 0.3);
-        const k = 0.85 + Math.random() * 0.3, c = [col[0] * k, col[1] * k, col[2] * k];
-        this.spawn(hubX + headX * r * 0.7 * dir + sideX * out * 0.12 + rnd(0.06), gy, hubZ + headZ * r * 0.7 * dir + sideZ * out * 0.12 + rnd(0.06),
-          fx * 0.55 + sideX * out * v * 0.6 + rnd(0.3), 0.6 + Math.random() * 1.2 * deep, fz * 0.55 + sideZ * out * v * 0.6 + rnd(0.3),
-          lerp(L.size[0], L.size[1], Math.random()) * 1.2, 0.8 + Math.random() * 0.6, c, 1, 0, 0.3, 9.81, KIND.CHUNK);
+        const out = Math.random() < 0.5 ? -1 : 1, v = sp * (0.3 + Math.random() * 0.5), [x, z] = at(out);
+        const k = 0.5 + Math.random() * 0.25, c = [col[0] * k, col[1] * k, col[2] * k];
+        this.spawn(x, gy, z, fx * 0.5 + sideX * out * v * 0.75 + rnd(0.3), 0.7 + (0.5 + 1.3 * Math.random()) * (1 + 2.2 * going) * (0.4 + 0.6 * deep), fz * 0.5 + sideZ * out * v * 0.75 + rnd(0.3),
+          lerp(L.size[0], L.size[1], Math.random()) * (1 + 0.4 * deep), 0.9 + Math.random() * 0.7, c, 1, 0, 0.3, 9.81, KIND.GLOB);
       }
-      st.sheet += dt * Math.min(80, sp * sp * deep * 2.2);
+      st.sheet += dt * Math.min(110, sp * sp * deep * 2.6) * front;
       while (st.sheet > 1) {
         st.sheet -= 1;
-        const out = Math.random() < 0.5 ? -1 : 1, v = Math.min(8, sp * 0.6) * (0.4 + Math.random() * 0.6);
-        const x = hubX + sideX * out * 0.15 + headX * r * 0.5 * dir + rnd(0.08), z = hubZ + sideZ * out * 0.15 + headZ * r * 0.5 * dir + rnd(0.08);
-        const vx = fx * 0.6 + sideX * out * v + rnd(0.4), vy = v * (0.45 + Math.random() * 0.6), vz = fz * 0.6 + sideZ * out * v + rnd(0.4);
-        // (the colour of this mud's water, the map's: the taiga's dark peat, the coast's red; brown, not lit to grey)
-        if (Math.random() < 0.15) this.spawn(x, gy, z, vx, vy * 0.9, vz, (0.1 + deep * 0.12) * (0.7 + Math.random() * 0.6), 0.7 + Math.random() * 0.5, [col[0] * 1.3, col[1] * 1.2, col[2] * 1.1], 0.5, 0.1, 1.1, 7.5, KIND.SPRAY);
-        else this.spawn(x, gy, z, vx, vy, vz, 0.022 + Math.random() * 0.03, 0.8 + Math.random() * 0.6, [col[0] * 1.5, col[1] * 1.5, col[2] * 1.5], 0.92, 0, 0.35, 9.81, KIND.DROP);
+        const out = Math.random() < 0.5 ? -1 : 1, v = Math.min(9, sp * 0.85) * (0.4 + Math.random() * 0.65), [x, z] = at(out);
+        const vx = fx * 0.55 + sideX * out * v * 0.85 + rnd(0.4), vy = v * (0.55 + Math.random() * 0.8), vz = fz * 0.55 + sideZ * out * v + rnd(0.4);
+        if (Math.random() < 0.45) this.mudSheet(x, gy, z, vx * 0.9, vy, vz * 0.9, (0.13 + 0.2 * going) * (0.6 + 0.6 * deep) * (0.7 + Math.random() * 0.6), col);
+        else for (let j = 0; j < 3; j++) this.spawn(x, gy, z, vx * (0.8 + Math.random() * 0.4), vy * (0.8 + Math.random() * 0.5), vz * (0.8 + Math.random() * 0.4), 0.016 + Math.random() * 0.026, 0.8 + Math.random() * 0.6, [col[0] * 0.8, col[1] * 0.78, col[2] * 0.76], 0.95, 0, 0.35, 9.81, KIND.DROP);
       }
     }
+    // dropping into deep mud, or running into it at speed: it slaps up round the tyre in a crown
+    if (s === SURFACE.MUD && !inWater) {
+      const rate = dt > 0 ? (sink - st.sink) / dt : 0, hit = Math.min(1, sink / 0.12) * Math.min(1, Math.max(0, rate - 0.5) / 2) * Math.min(1, (sp + slip * 0.3) / 6);
+      st.slap = Math.max(0, st.slap - dt);
+      if (hit > 0.12 && st.slap <= 0) { st.slap = 0.22; this.mudCrown(hubX + headX * r * 0.3 * dir, hubY - r + sink, hubZ + headZ * r * 0.3 * dir, fx, fz, hit, col, 0.3); }
+      st.sink = sink;
+    } else st.sink = 0;
     // dust rolling up behind on dry ground at speed: a plume that thickens the faster the truck goes, billowing up
     // and hanging in the air behind it for seconds (most from the rear wheels, which drive through the front's; a wet
     // map's earth, the taiga's, raises little: dustiness). It used to be a few faint puffs, gone at a glance.
@@ -609,6 +706,7 @@ export class Effects {
       M[i * 4] += this.grow[i] * dt;
       M[i * 4 + 2] += this.spin[i] * dt;
       const t = Math.max(0, this.life[i] / this.maxLife[i]);
+      this.age[i] = 1 - t;
       // flat things fade as they spread; the rest fade out at the end of their life (and in at the start, softly)
       C[i * 4 + 3] = this.a0[i] * (kind === KIND.RING || kind === KIND.FOAM ? t * Math.min(1, (1 - t) * 12) : Math.min(1, t * 2.5));
       // what falls stops on the ground or in the water (checked every other frame, by halves of the pool)
@@ -623,11 +721,13 @@ export class Effects {
         }
         const h = ground.height(x, z);
         if (y < h) {
-          if (kind === KIND.CHUNK) {
+          if (kind === KIND.CHUNK || kind === KIND.GLOB) {
             // a clod lands and stays a moment, squashed flat; a big one leaves a splat of mud on the ground (onLand:
             // render/TrackMap.js), which stays when it is gone
             if (Vv[i * 3 + 1] < -0.5) {
               if (this.onLand && M[i * 4] > 0.04 && C[i * 4] + C[i * 4 + 1] < 0.5) this.onLand(x, z, M[i * 4]);
+              // (a gob of wet mud bursts where it lands: it is the splat it leaves that stays)
+              if (kind === KIND.GLOB) { this.life[i] = 0; C[i * 4 + 3] = 0; continue; }
               this.life[i] = Math.min(this.life[i], 0.8); this.maxLife[i] = Math.max(this.life[i], 0.01); this.grow[i] = 0; this.spin[i] = 0;
             }
             P[i * 3 + 1] = h + 0.015; Vv[i * 3] = Vv[i * 3 + 1] = Vv[i * 3 + 2] = 0; this.grav[i] = 0;

@@ -108,6 +108,8 @@ export const DECCAN_ROUTES = {
     // than wandering kilometres round every rise)
     routeGrade: 0.14 },
   'Farm Track East': { via: [[1000, -1250], [1050, -1550], [1500, -1600], [1800, -1550]], kind: 'trail', width: 2.4 },
+  // (up the dry stream beds of the hills south of Shivapur, boulders and all, over their crests and down to Tamhini Road)
+  'Boulder Nala': { via: [[62.4, -600], [40, -380], [130, -160], [60, 120], [240, 340], [470, 420], [640, 640], [787.2, 725.4]], kind: 'trail', width: 2.4, routeGrade: 0.32 },
   'Farm Track West': { via: [[-150, -1080], [-200, -850], [-150, -600], [200, -480], [620, -620]], kind: 'trail', width: 2.4 },
   ...Object.fromEntries(STREETS.map(([name, pts]) => [name, { points: pts, kind: 'road', width: 3.4, grade: 0.06, shoulder: 3 }])),
 };
@@ -121,7 +123,7 @@ function deccanRiver(level0) {
 }
 
 export const DECCAN = stretch({
-  id: 'deccan', name: 'The Deccan', short: 'Deccan', seed: SEED, half: HALF, res: 2, coarse: 8, waterRes: 4, mudFields: 4, rockFields: 2.5, mudTracks: 0.5, wornTracks: true, rockRelief: true, looseRocks: 5,
+  id: 'deccan', deepBogs: [{ soft: 2.6, name: 'Black Cotton Flat' }], name: 'The Deccan', short: 'Deccan', seed: SEED, half: HALF, res: 2, coarse: 8, waterRes: 4, mudFields: 4, rockFields: 2.5, mudTracks: 0.5, wornTracks: true, rockRelief: true, looseRocks: 5,
   station: { x: 480, z: -1040, name: 'Shivapur Motors' }, spawn: { x: 470, z: -1020, yaw: Math.PI / 2 }, dealer: 'Shivapur Motors',
   load: () => COAST.load(), baseHeight: deccanGround, roughOf: (h) => clamp((h - 40) / 220, 0.1, 0.8),
   ...TROPICAL, farWoods: 0.55, tint: deccanTint, tintRange: 4, lake: LAKE,

@@ -1,0 +1,145 @@
+// Developer preview of the open world's tracks: one of its maps, drawn as the game draws it, with a truck standing on
+// any of its tracks and the camera behind it, for pictures while building (a map's data from window.mapData(id) if the
+// page is given one, else built here).
+//   trail.html?map=canyon&truck=wrangler&quality=high     then window.stand({ trail, at, view, hour })
+import * as THREE from 'three';
+import { OpenWorld } from '../world/OpenWorld.js';
+import { generateRegionWith, seamsFor, needs } from '../world/BigWorldGen.js';
+import { landform } from '../world/WorldGen.js';
+import { regionById } from '../world/maps/world.js';
+import { Renderer } from '../render/Renderer.js';
+import { WorldView } from '../render/WorldView.js';
+import { TruckModel } from '../render/TruckModel.js';
+import { loadTruckAsset } from '../render/TruckAssets.js';
+import { truckSpec } from '../physics/trucks.js';
+import { Vehicle, PHYS_DT } from '../physics/Vehicle.js';
+import { Effects } from '../render/Effects.js';
+import { TrackMap } from '../render/TrackMap.js';
+import { MUD_TINT } from '../render/TruckModel.js';
+
+const q = new URLSearchParams(location.search), id = q.get('map') || 'canyon', quality = q.get('quality') || 'high';
+const done = new Map();
+async function build(rid) {
+  if (done.has(rid)) return;
+  const given = await window.mapData?.(rid);
+  if (given) { const R = regionById(rid); await R.map.load?.(); done.set(rid, { ...given, map: R.map, farHeight: landform(R.map).farHeight }); return; }
+  for (const n of needs(rid)) await build(n);
+  done.set(rid, await generateRegionWith(rid, seamsFor(rid, done)));
+}
+await build(id);
+const world = new OpenWorld();
+const region = world.add(id, done.get(id));
+await region.map.load?.();
+const r = new Renderer(document.getElementById('app'));
+r.setQuality(quality);
+const view = await WorldView.create(world, r, { quality });
+view.vegetation.setDetailRange(quality === 'ultra' ? 440 : quality === 'high' ? 340 : 240);
+await view.add(region, { slice: Infinity });
+view.terrain.setQuality(quality);
+view.terrain.budget = 4000;
+view.terrain.split = quality === 'ultra' ? 2.5 : 2.1;
+
+const truck = q.get('truck') || 'thar';
+await loadTruckAsset(truck);
+const spec = truckSpec(truck), car = new Vehicle(spec), model = new TruckModel(spec, q.get('paint') || '#b5532c');
+r.scene.add(model.root);
+const at = new THREE.Vector3(), fwd = new THREE.Vector3(), cam = r.camera;
+
+/** The tracks of the map: their names. */
+window.tracks = () => world.data.trails.filter((t) => t.region === id).map((t) => t.name);
+/**
+ * The truck set down on a track (at: 0 to 1 along it) or at { x, z, yaw }, and a picture of it from behind (view: 'chase'),
+ * ahead ('front'), the side ('side'), low by a wheel ('low'), or above ('top').
+ */
+window.stand = ({ trail, at: k = 0.5, s: along, kind, nth = 0, short = 6, x, z, yaw = 0, view: from = 'chase', hour = 15, back = 7.4, up = 2.6, frames = 2 }) => {
+  const G = region.world.worn, L = trail && G?.lines.find((l) => l.name === trail), q = {};
+  if (kind) {
+    // (short of the nth obstacle of a kind)
+    const o = (L.obs || []).filter((b) => b.k === kind)[nth] || L.obs[0];
+    along = o.a - short + (kind === 'ledges' ? 2 : 0);
+  }
+  if (along != null && G.pointAt(L, along, q)) { x = q.x + region.cx; z = q.z + region.cz; const e = {}; G.pointAt(L, along + 3, e); yaw = Math.atan2(e.x - q.x, e.z - q.z); }
+  else if (trail) {
+    const P = world.data.trails.find((t) => t.region === id && t.name === trail).points, n = P.length, i = Math.min(n - 2, Math.floor(k * (n - 1)));
+    const p = (j) => { const a = P[Math.max(0, Math.min(n - 1, j))]; return [a.x ?? a[0], a.z ?? a[1]]; };
+    const [ax, az] = p(i), [bx, bz] = p(i + 2);
+    x = ax; z = az; yaw = Math.atan2(bx - ax, bz - az);
+  }
+  r.setTime(hour);
+  car.place(world, x, z, yaw);
+  for (let s = 0; s < 480; s++) car.step({ throttle: 0, brake: 0, steer: 0, handbrake: 1 }, world);
+  model.root.position.set(car.pos.x, car.pos.y, car.pos.z);
+  model.root.quaternion.set(car.quat.x, car.quat.y, car.quat.z, car.quat.w);
+  model.updateWheels(car.wheels.map((_, w) => car.wheelState(w)));
+  if (frames < 1) return null;
+  return window.look({ yaw, view: from, back, up, frames });
+};
+/** The camera set by the truck where it is, and the picture drawn. */
+window.look = ({ yaw = 0, view: from = 'chase', back = 7.4, up = 2.6, frames = 2, settle = 6 }) => {
+  at.copy(model.root.position);
+  fwd.set(Math.sin(yaw), 0, Math.cos(yaw));
+  const side = new THREE.Vector3(fwd.z, 0, -fwd.x), look = at.clone();
+  if (from === 'chase') { cam.position.copy(at).addScaledVector(fwd, -back); look.addScaledVector(fwd, 6); }
+  else if (from === 'front') cam.position.copy(at).addScaledVector(fwd, back).addScaledVector(side, 2.5);
+  else if (from === 'side') cam.position.copy(at).addScaledVector(side, back);
+  else if (from === 'low') { cam.position.copy(at).addScaledVector(fwd, -4.5).addScaledVector(side, 2.2); look.addScaledVector(fwd, 5); up = 0.7; }
+  else { cam.position.copy(at).addScaledVector(fwd, -10); up = 26; }
+  cam.position.y = Math.max(world.terrain(cam.position.x, cam.position.z) + (from === 'low' ? 0.6 : 0.9), at.y + up);
+  cam.lookAt(look);
+  cam.updateMatrixWorld(true);
+  const dir = cam.getWorldDirection(new THREE.Vector3());
+  // (the ground's patches brought in first, then the frames drawn: the last one with the light settled)
+  for (let f = 0; f < settle; f++) view.terrain.update(cam.position, dir);
+  view.vegetation.update(cam, 0.016); view.water?.update?.(cam, 0.016); view.rocks?.update?.(cam); view.tea?.update?.(cam);
+  view.grass.update(cam, 0.016, []);
+  r.updateSun(at);
+  for (let f = 0; f < frames; f++) r.render();
+  return { grass: view.grass.meshes.map((m) => m.geometry.instanceCount).join(), x: +at.x.toFixed(1), z: +at.z.toFixed(1), y: +at.y.toFixed(1), tris: r.renderer.info.render.triangles, up: +model.root.quaternion.y.toFixed(2) };
+};
+/**
+ * The truck driven from { x, z, yaw } (or a track's place, as stand) for `secs`, ruts pressed and mud thrown as in the
+ * game, and a picture as it goes: v0 (m/s to start at), throttle, steer, low (low range and lockers), dirt (on the paint).
+ */
+let fx = null, tracks = null;
+window.drive = (o) => {
+  const { secs = 3, throttle = 1, steer = 0, v0 = 0, low = false, dirt = 0.5, frames = 2 } = o;
+  if (!fx) {
+    fx = new Effects(r.scene); fx.setPalette(region.map.dust); if (region.map.mudTint) MUD_TINT.setRGB(...region.map.mudTint);
+    tracks = new TrackMap(512); tracks.warm(r.renderer); fx.onLand = (x, z, s) => tracks.splat(x, z, s);
+  }
+  window.stand({ ...o, ...(o.local ? { x: o.x + region.cx, z: o.z + region.cz } : {}), frames: 0 });
+  const v = car, dt = 1 / 60;
+  if (low) { const d = v.dt; d.low = d.t.low > 1; d.lockRear = d.diffs.rear === 'locker'; d.lockFront = d.diffs.front === 'locker'; }
+  v.dt.fourWD = v.dt.drive === '4wd' || v.dt.fourWD;
+  v.vel.set(v.fwd.x * v0, 0, v.fwd.z * v0);
+  for (const w of v.wheels) w.omega = v0 / v.spec.tyre.radius;
+  let deep = 0;
+  for (let f = 0; f < secs * 60; f++) {
+    for (let s = 0; s < Math.round(dt / PHYS_DT); s++) v.step({ throttle, brake: 0, steer, handbrake: 0 }, world);
+    for (const w of v.wheels) { deep = Math.max(deep, w.sink); fx.wheel(`me-${w.index}`, w, dt, v.speed, w.hub.x, w.hub.y, w.hub.z, w.headX, w.headZ, v.spec.tyre.radius); }
+    fx.mud?.('me', dt, v, world);
+    world.settle(dt, [v.pos]);
+    model.updateWheels(v.wheels.map((_, w) => v.wheelState(w)), dt);
+    tracks.follow(v.pos.x, v.pos.z);
+    for (const w of v.wheels) tracks.wheel(`me-${w.index}`, w.cx, w.cz, w.headX, w.headZ, v.tyre.footW, w.contact ? w.surf : null, w.slipSpeed, w.sink, 0);
+    const hb = v.spec.hull[0];
+    fx.hull('me', dt, v.pos.x, v.pos.y, v.pos.z, v.vel.x, v.vel.z, v.fwd.x, v.fwd.z, hb.h[0], hb.c[2] + hb.h[2] - (v.spec.cgZ || 0), v.waterDepth, world.water(v.pos.x, v.pos.z), 0, 0);
+    fx.update(dt, world, cam);
+    if (f % 12 === 0) tracks.draw(r.renderer);
+  }
+  tracks.draw(r.renderer);
+  model.root.position.set(v.pos.x, v.pos.y, v.pos.z);
+  model.root.quaternion.set(v.quat.x, v.quat.y, v.quat.z, v.quat.w);
+  model.updateWheels(v.wheels.map((_, w) => v.wheelState(w)), dt);
+  model.flexTyres?.(v.wheels, dt);
+  model.setDirt(dirt, 1);
+  window.look({ ...o, yaw: Math.atan2(v.fwd.x, v.fwd.z), frames: 0 });
+const d = world.deformGrid.takeDirty();
+  if (d) { view.terrain.markDirty(d); view.grass.markDirty(d); }
+  const Rn = r;
+  fx.setLight(Rn.sky.sunDir, Rn.sun.color, Rn.sun.intensity, Rn.hemi.color, Rn.hemi.groundColor, Rn.hemi.intensity / (Rn.envOn ? 0.45 : 1));
+  window.look({ ...o, yaw: Math.atan2(v.fwd.x, v.fwd.z), frames, settle: 60 });
+  return { deepest: +deep.toFixed(2), sink: v.wheels.map((w) => +w.sink.toFixed(2)).join('/'), kmh: +(v.speed * 3.6).toFixed(1), live: fx.live, x: +v.pos.x.toFixed(1), z: +v.pos.z.toFixed(1), tris: r.renderer.info.render.triangles };
+};
+window.view = r; window.world = world; window.views = view;
+window.__ready = true;

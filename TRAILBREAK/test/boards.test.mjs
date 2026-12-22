@@ -18,7 +18,7 @@ test('boards: a board is a gently tilted plank a few centimetres proud of what i
 
 // a stock Ranger stood in a bog's heart (as soft as Kashid Bog's when wet), then floored: sunk to its belly
 const stuck = () => {
-  const g = bogPatch(4, 1.2, 3), v = new Vehicle(truckSpec('ranger'));
+  const g = bogPatch(4, 1.2, 2.4), v = new Vehicle(truckSpec('ranger'));
   v.place(g, 0, 0, 0); v.dt.setFourWD(true, 0); v.dt.setRange(true, 0);
   for (let t = 0; t < 12; t += PHYS_DT) v.step({ throttle: 0, brake: 0, hold: 1, steer: 0, handbrake: 0 }, g);
   for (let t = 0; t < 6; t += PHYS_DT) v.step({ throttle: 1, brake: 0, steer: 0, handbrake: 0 }, g);

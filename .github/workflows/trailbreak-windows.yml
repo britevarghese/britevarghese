@@ -77,12 +77,46 @@ jobs:
       - name: Build the installer
         run: npx electron-builder --win nsis --x64 --publish never
 
+      - name: Install it with no administrator rights (as a standard user of this PC)
+        shell: pwsh
+        run: |
+          $setup = (Get-Item "dist/TRAILBREAK-Setup-${{ steps.v.outputs.version }}.exe").FullName
+          # the installer's own manifest: run as whoever opens it, never asking for more
+          $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($setup))
+          $m = [regex]::Match($text, 'requestedExecutionLevel\s+level="(\w+)"')
+          if ($m.Groups[1].Value -ne 'asInvoker') { throw "the installer asks to run as '$($m.Groups[1].Value)', not asInvoker" }
+          # and in fact: a new user, in Users alone (not Administrators), installs it and takes it off again
+          $plain = [Guid]::NewGuid().ToString('N') + 'aA1!'
+          $pass = ConvertTo-SecureString $plain -AsPlainText -Force
+          New-LocalUser -Name player -Password $pass | Out-Null
+          Add-LocalGroupMember -Group Users -Member player -ErrorAction SilentlyContinue
+          if (Get-LocalGroupMember Administrators | Where-Object Name -like '*\player') { throw 'player is an administrator' }
+          $dir = 'C:\Users\Public\trailbreak-setup'
+          New-Item -ItemType Directory $dir -Force | Out-Null
+          Copy-Item $setup "$dir\setup.exe"
+          $cred = [PSCredential]::new("$env:COMPUTERNAME\player", $pass)
+          $p = Start-Process -FilePath "$dir\setup.exe" -ArgumentList '/S' -Credential $cred -LoadUserProfile -WorkingDirectory $dir -PassThru
+          $home2 = 'C:\Users\player\AppData\Local\Programs'
+          for ($i = 0; $i -lt 240 -and -not $p.HasExited; $i++) { Start-Sleep 1 }
+          $exe = Get-ChildItem $home2 -Recurse -Filter TRAILBREAK.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $exe) { throw "a standard user could not install it (the installer ended with $($p.ExitCode))" }
+          Write-Host "a standard user installed it: $($exe.FullName)"
+          $un = Join-Path $exe.DirectoryName 'Uninstall TRAILBREAK.exe'
+          Start-Process -FilePath $un -ArgumentList '/S' -Credential $cred -LoadUserProfile -WorkingDirectory $dir -Wait
+          for ($i = 0; $i -lt 60 -and (Test-Path $exe.FullName); $i++) { Start-Sleep 1 }
+          if (Test-Path $exe.FullName) { throw 'and could not uninstall it' }
+          Write-Host 'and uninstalled it'
+
       - name: Install it, as a player would
         id: install
         shell: pwsh
         run: |
           $setup = (Get-Item "dist/TRAILBREAK-Setup-${{ steps.v.outputs.version }}.exe").FullName
+          $shared = @('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall', $env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:ProgramData)
+          $before = $shared | ForEach-Object { Get-ChildItem $_ -ErrorAction SilentlyContinue | ForEach-Object PSPath }
           Start-Process -FilePath $setup -ArgumentList '/S' -Wait
+          $new = $shared | ForEach-Object { Get-ChildItem $_ -ErrorAction SilentlyContinue | ForEach-Object PSPath } | Where-Object { $_ -notin $before }
+          if ($new | Where-Object { $_ -match 'trailbreak' }) { throw "it put something where only an administrator may: $new" }
           $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter TRAILBREAK.exe -ErrorAction SilentlyContinue | Select-Object -First 1
           if (-not $exe) { throw 'TRAILBREAK.exe was not installed under %LOCALAPPDATA%\Programs' }
           Write-Host "installed: $($exe.FullName)"
@@ -91,6 +125,8 @@ jobs:
           $desk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'TRAILBREAK.lnk'
           if (-not (Test-Path $start)) { throw "no Start-menu shortcut ($start)" }
           if (-not (Test-Path $desk)) { throw "no desktop shortcut ($desk)" }
+          $gpu = (Get-ItemProperty 'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences' -ErrorAction SilentlyContinue).($exe.FullName)
+          if ($gpu -ne 'GpuPreference=2;') { throw "Windows is not told to run it on the faster graphics card ('$gpu')" }
           "exe=$($exe.FullName -replace '\\', '/')" >> $env:GITHUB_OUTPUT
 
       - name: Play it (the installed game, started and driven)
@@ -107,6 +143,8 @@ jobs:
           for ($i = 0; $i -lt 60 -and (Test-Path (Join-Path $dir 'TRAILBREAK.exe')); $i++) { Start-Sleep 1 }
           if (Test-Path (Join-Path $dir 'TRAILBREAK.exe')) { throw "still installed in $dir" }
           if (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\TRAILBREAK.lnk") { throw 'the Start-menu shortcut was left behind' }
+          $gpu = (Get-Item 'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences' -ErrorAction SilentlyContinue).Property | Where-Object { $_ -match 'TRAILBREAK' }
+          if ($gpu) { throw "its graphics-card setting was left behind ($gpu)" }
           Write-Host 'uninstalled'
 
       - uses: actions/upload-artifact@v5
@@ -137,7 +175,7 @@ jobs:
           body: |
             The installable TRAILBREAK for Windows 10 and 11 (64-bit). Download **TRAILBREAK-Setup-${{ steps.v.outputs.version }}.exe** below and run it.
 
-            Windows SmartScreen may say it doesn't recognise the app (it isn't code-signed): choose **More info**, then **Run anyway**. The installer asks where to install (your user folder by default, no administrator needed) and adds Start-menu and desktop shortcuts. Uninstall from Settings > Apps.
+            Windows SmartScreen may say it doesn't recognise the app (it isn't code-signed): choose **More info**, then **Run anyway**. It never asks for an administrator: it installs for you alone, in your own user folder (or another of your own you choose), with Start-menu and desktop shortcuts, and tells Windows to run the game on your faster graphics card. Uninstall from Settings > Apps.
 
             Installed, the game keeps itself up to date: it downloads a newer release in the background and installs it when you close the game. (latest.yml and the .blockmap are for that: you don't need them.)
 

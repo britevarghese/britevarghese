@@ -26,6 +26,7 @@ import { TEA_ROW, TEA_RANGE } from './Tea.js';
 import { TRACK_UNIFORMS } from './TrackMap.js';
 import { WEATHER_UNIFORMS } from './Weather.js';
 import { LIGHT_DIR, SKY_GAIN } from './Sky.js';
+import { atLeast } from '../game/Quality.js';
 import { idle } from '../core/Idle.js';
 
 const GRID = 32;
@@ -78,6 +79,7 @@ const TRACK_LOOK = {
 // the mud a rut pushes up beside it (drawn only, on the finest patches: the tyres ride the pressed ground): how high,
 // for how much deeper the ruts round it (35 to 50 cm away) are
 const BERM = 1.1;
+const RUT_FULL = 0.6;           // m: a rut so deep is all of vWet.w
 // how wet each ground is (0 to 1): mud always, the riverbed's silt a little
 const WET = { [SURFACE.MUD]: 0.5, [SURFACE.RIVERBED]: 0.3 };
 // (the open world: how far into a stretch its land's colour comes round to its neighbour's at their seam)
@@ -193,10 +195,11 @@ export class TerrainRenderer {
         uSnowLine: { value: this.snowLine + 40 }, uRelief: { value: 1 }, uTileVar: { value: 1 },
         uTea: { value: this.layerIndex.tea ?? -1 }, uTeaNear: { value: TEA_RANGE.high },
         // (a worn track's: the layers that wear, earth and mud, and the colour of the grass over its hump and verges)
-        uIds2: { value: new THREE.Vector2(this.layerIndex.dirt ?? -1, this.layerIndex.mud ?? -1) }, uVerge: { value: new THREE.Vector3(...(w.map.vergeTint || [1.04, 1.03, 0.98])) },
+        uIds2: { value: new THREE.Vector2(this.layerIndex.dirt ?? -1, this.layerIndex.mud ?? -1) }, uGrassy: { value: w.map.bareTracks ? 0 : 1 }, uVerge: { value: new THREE.Vector3(...(w.map.vergeTint || [1.04, 1.03, 0.98])) },
         // how strongly its steep rock stands out in beds (the map's rockBeds: Kerala's granite hardly)
         uRockBeds: { value: w.map.rockBeds ?? 1 },
         // a map of deep mud (world/World.js softness): water standing along most of its tracks' ruts, not stretches
+        uMudAvg: { value: new THREE.Vector3(...(this.layers[this.layerIndex.mud]?.avg || [0.1, 0.07, 0.05])) },
         uDeepMud: { value: w.map.deepMud ? 1 : 0 },
         // and how dark the desert varnish streaked down its rock faces is (the map's varnish)
         uVarnish: { value: w.map.varnish ?? 0 },
@@ -237,7 +240,7 @@ export class TerrainRenderer {
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', `#include <common>
 attribute vec3 tint;
-attribute vec2 wet;
+attribute vec4 wet;
 attribute float cover;
 attribute vec4 trk;
 attribute float baseY;
@@ -245,7 +248,7 @@ uniform float uTintK;
 varying vec3 vWPos;
 varying vec3 vWNormal;
 varying vec3 vTint;
-varying vec2 vWet;
+varying vec4 vWet;     // (how wet, the water standing in its rut, how soft its mud, how deep the rut: 1 at RUT_FULL)
 varying float vCover;
 varying vec4 vTrk;
 varying float vBaseY;`)
@@ -262,7 +265,7 @@ vBaseY = baseY;`);
 varying vec3 vWPos;
 varying vec3 vWNormal;
 varying vec3 vTint;
-varying vec2 vWet;
+varying vec4 vWet;     // (how wet, the water standing in its rut, how soft its mud, how deep the rut: 1 at RUT_FULL)
 varying float vCover;
 varying vec4 vTrk;
 varying float vBaseY;
@@ -274,6 +277,11 @@ ${HASH21}
 float th(vec2 p) { return hash21(p); }
 float tn(vec2 p) { vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
   return mix(mix(th(i), th(i + vec2(1, 0)), u.x), mix(th(i + vec2(0, 1)), th(i + vec2(1, 1)), u.x), u.y); }
+// churned mud's relief (m): rounded lumps with creases between them, a stride across and a hand's (f1), fingers' (f2)
+float gLump(vec2 q, float f1, float f2) {
+  float a = 2.0 * tn(q * 1.55) - 1.0, b = 2.0 * tn(q * 4.3 + 7.3) - 1.0;
+  return (0.07 * (1.0 - a * a) + 0.022 * (1.0 - b * b)) * f1 + 0.008 * tn(q * 12.0) * f2;
+}
 ${G ? `
 #define NLAYERS ${this.layers.length}
 uniform highp sampler2DArray uGC;
@@ -312,7 +320,9 @@ uniform float uTileVar;
 uniform float uTea;
 uniform float uTeaNear;
 uniform vec2 uIds2;
+uniform vec3 uMudAvg;
 uniform vec3 uVerge;
+uniform float uGrassy;
 uniform highp sampler2D uTrkMap;
 uniform vec4 uTrkWin;
 uniform float uTrkSpan;
@@ -583,6 +593,8 @@ ${G ? `
       // one on the track u runs back through the ruts' place, a false pair of ruts along the edge of the track's reach,
       // stepped as the vertices are; no rut is 40 cm deep, so the depth there gives it away)
       float fade = (1.0 - smoothstep(70.0, 130.0, dist)) * (1.0 - smoothstep(0.4, 0.9, vTrk.z)), soft = wd + wm;
+      // (soupy mud has closed over most of what was worn in it: a trace along stretches, not a pair of straight ditches)
+      fade *= 1.0 - max(0.7, smoothstep(0.15, 0.7, vWet.z)) * wm * (0.55 + 0.45 * smoothstep(0.35, 0.6, tn(vWPos.xz * 0.37 + 23.0)));
       if (fade * soft > 0.0) {
         float u = vTrk.x, au = abs(u), s = vTrk.y, dep = vTrk.z;
         float px = max(length(fwidth(vWPos.xz)), 1e-3), aa = px * 0.5;
@@ -632,7 +644,7 @@ ${G ? `
         // ground's own, which on bare earth stopped short where the vertices stop carrying the track, in steps; the
         // grass's twin, render/Grass.js VERGE_OUT)
         verge *= 1.0 - smoothstep(${(VERGE_OUT - 0.1).toFixed(2)} - aa, ${(VERGE_OUT + 0.1).toFixed(2)} + aa, au + (tn(vec2(s * 0.45, 2.9 + au * 0.7)) - 0.5) * 0.9 + (tn(vec2(s * 1.9, 7.7 + au * 2.3)) - 0.5) * 0.4);
-        float over = max(hump * 0.92, verge) * wd * fade;
+        float over = max(hump * 0.92, verge) * wd * fade * uGrassy;
         if (over > 0.0) {
           vec3 ga = gColor(uIds.x, uLay[int(uIds.x)].x).rgb * uGain[int(uIds.x)] * uVerge;
           alb = mix(alb, ga * (0.85 + 0.3 * clump), over);
@@ -732,6 +744,30 @@ ${G ? `
         rough = mix(rough, rough * 0.75, inAll * cf);
         gTrkWet = max(gTrkWet, inAll * cf * 0.45);
         gTrkPool = max(gTrkPool, poolC * cf * mix(0.6, 1.0, uDeepMud));
+      }
+    }
+    // deep mud, and mud worked by tyres: a thick wet paste, not the crust the ground's picture was taken of. Its colours
+    // run together, its grain is smoothed over, and it lies in soft lumps and folds a hand to a stride across, shining on
+    // their backs, water in the hollows between them where it is softest
+    {
+      float mudW = 0.0;
+      for (int j = 0; j < 4; j++) { if (j >= gn) break; if (gL[j] == uIds2.y) mudW += max(0.0, hs[j] - top + 0.16); }
+      mudW /= sum;
+      float worked = smoothstep(0.03, 0.2, vWet.w);
+      float sl = mudW * max(smoothstep(0.1, 0.75, vWet.z), worked) * (1.0 - smoothstep(45.0, 110.0, dist));
+      if (sl > 0.01) {
+        vec2 q = vWPos.xz + (vec2(tn(vWPos.xz * 1.3 + 3.1), tn(vWPos.xz * 1.3 + 17.7)) - 0.5) * 0.7;
+        float e = max(0.025, tpx), f1 = 1.0 - smoothstep(0.12, 0.4, tpx), f2 = 1.0 - smoothstep(0.04, 0.13, tpx);
+        float h0 = gLump(q, f1, f2);
+        vec2 dh = vec2(gLump(q + vec2(e, 0.0), f1, f2), gLump(q + vec2(0.0, e), f1, f2)) - h0;
+        // (pressed flat in a tyre's own print, st; heaped beside it)
+        churnTilt = mix(churnTilt, -vec3(dh.x, 0.0, dh.y) / e * (0.75 + 0.35 * worked), sl);
+        tilt *= 1.0 - 0.72 * sl;
+        float up = smoothstep(0.02, 0.085, h0);
+        alb = mix(alb, uMudAvg * (0.72 + 0.5 * up), 0.62 * sl);
+        rough = mix(rough, 0.5 - 0.14 * up, sl);
+        gTrkWet = max(gTrkWet, sl * (0.62 + 0.3 * (1.0 - up)));
+        gTrkPool = max(gTrkPool, (1.0 - smoothstep(0.018, 0.034, h0)) * smoothstep(0.55, 0.95, vWet.z) * smoothstep(0.5, 0.75, tn(vWPos.xz * 0.21 + 41.0)) * mudW * f1);
       }
     }
     diffuseColor.rgb = mix(diffuseColor.rgb, alb * vTint, tex);
@@ -903,9 +939,9 @@ if (gWet > 0.0) {
   /** Graphics level: how far out the ground is textured, and whether close up its relief is lit. */
   setQuality(q) {
     if (!this.uniforms.uTexFar) return;
-    this.uniforms.uTexFar.value = q === 'high' ? 320 : q === 'medium' ? 240 : 150;
+    this.uniforms.uTexFar.value = q === 'ultra' ? 420 : q === 'high' ? 320 : q === 'medium' ? 240 : 150;
     this.uniforms.uRelief.value = q === 'low' ? 0 : 1;
-    this.uniforms.uTileVar.value = q === 'high' ? 1 : 0;
+    this.uniforms.uTileVar.value = atLeast(q, 'high') ? 1 : 0;
     this.fine = q !== 'low';
     this.uniforms.uTeaNear.value = TEA_RANGE[q] || TEA_RANGE.high;
   }
@@ -1207,7 +1243,8 @@ if (gWet > 0.0) {
    * How wet the ground is at a vertex (0 to 1, into out[o]) and how deep the water stands in its rut (out[o + 1]):
    * mud is wet, more in places, its ruts wetter the deeper they are, and the deep ones hold water; the ground at the
    * water's edge is wet too, and the earth round mud, damp at its edge rather than dry up to it (on every patch alike:
-   * only on the near ones, it ended in a straight line where they met the coarser ones). d: the rut's depth (m).
+   * only on the near ones, it ended in a straight line where they met the coarser ones). d: the rut's depth (m), which
+   * goes in out[o + 3], and how soft its mud is in out[o + 2].
    */
   wetAt(x, z, h, d, out, o) {
     const w = this.world, s = w.surfaceId(x, z);
@@ -1219,15 +1256,19 @@ if (gWet > 0.0) {
         if (j < 8) break;
       }
     }
-    // (a map's deep mud or a deep bog, world/World.js softness, the wetter: water stands in it)
-    const base = WET[s] && s === SURFACE.MUD && (w.map.deepMud || w.deepBogs) && w.deepAt(x, z) > 1.3 ? WET[s] * 1.5 : WET[s];
+    // (deep mud, world/World.js softness, the wetter: water stands in it; and how soft it is, for the look of it)
+    const soft = s === SURFACE.MUD ? w.deepAt(x, z) : 1, base = soft > 1.3 ? WET[s] * 1.5 : WET[s];
+    out[o + 2] = Math.round(Math.min(1, Math.max(0, (soft - 1) / 1.3)) * 255);
+    out[o + 3] = Math.round(Math.min(1, Math.max(0, d) / RUT_FULL) * 255);
     if (base) {
       wv = Math.max(wv, base * (0.6 + 0.8 * vnoise(x / 13, z / 13, 911)));
       if (d > 0.004) {
         wv = Math.max(wv, Math.min(0.8, 0.3 + d * 4));
         // (the water lies in the rut's floor, more of it in the deeper ones)
-        const t = Math.min(1, Math.max(0, (d - 0.05) / 0.11));
-        pv = t * t * (3 - 2 * t) * (0.55 + 0.45 * vnoise(x / 3, z / 3, 912));
+        // (in the deep ones, seeping in; along stretches, more of them the softer the mud: a rut just cut is wet mud, not
+        // a ditch of water from end to end)
+        const t = Math.min(1, Math.max(0, (d - 0.09) / 0.16));
+        pv = t * t * (3 - 2 * t) * Math.min(1, Math.max(0, vnoise(x / 2.6, z / 2.6, 912) * 1.7 - 0.62 + 0.2 * Math.min(2, soft - 1)));
       }
     }
     // (and wet up the bank from the water's edge: the water's level there, or a few metres off at the shore)
@@ -1282,7 +1323,7 @@ if (gWet > 0.0) {
   arrays(nV) {
     const a = this.pool?.pop();
     if (a) { a.wet.fill(0); a.cover.fill(0); return a; }
-    return { pos: new Float32Array(nV * 3), nor: new Int8Array(nV * 3), col: new Uint8Array(nV * 3), tint: new Uint8Array(nV * 3), wet: new Uint8Array(nV * 2), cover: new Uint8Array(nV), baseY: new Float32Array(nV), colF: new Float32Array(nV * 3) };
+    return { pos: new Float32Array(nV * 3), nor: new Int8Array(nV * 3), col: new Uint8Array(nV * 3), tint: new Uint8Array(nV * 3), wet: new Uint8Array(nV * 4), cover: new Uint8Array(nV), baseY: new Float32Array(nV), colF: new Float32Array(nV * 3) };
   }
 
   /** A patch's geometry let go, its arrays kept for the next patch. */
@@ -1347,9 +1388,12 @@ if (gWet > 0.0) {
         const q = worn.shape(hit, x, z, w.wear(x, z));
         // (a root's bump, pot < 0, left out: render/Roots.js draws it, the root itself)
         const pot = Math.max(0, q.pot);
-        T[e] -= pot; R[e] = WornTracks.profile(q.u, q.depth);
+        // (and what its obstacles raise it, world/Obstacles.js; a mud hole's basin stands full of water, as those holes)
+        const lift = worn.obstacles ? worn.lift(hit, x, z, false) : 0;
+        T[e] += lift - pot; R[e] = WornTracks.profile(q.u, q.depth);
         Q[e * 5] = q.u; Q[e * 5 + 1] = q.s; Q[e * 5 + 2] = q.depth; Q[e * 5 + 3] = q.W; Q[e * 5 + 4] = pot;
         if (worn.lines[hit.t].rough) P[e] = pot;
+        if (lift < -0.02 && worn.holeAt(hit)) P[e] = -lift;
       }
       // (a vertex past the track's reach beside one within it carries the track on, as that one has it a step further
       // out: between it and one off the track altogether u would run back through the ruts' place, and the verge's
@@ -1385,11 +1429,17 @@ if (gWet > 0.0) {
         E[(k + B) * EB + i + B] = Math.abs(x) < this.half && Math.abs(z) < this.half ? w.deformGrid.get(x, z) : 0;
       }
       for (let k = -1; k <= V; k++) for (let i = -1; i <= V; i++) {
-        const e = (k + B) * EB + i + B, d = E[e];
+        const e = (k + B) * EB + i + B;
+        let d = E[e];
+        // (close up, its walls drawn through the cells either side: a rut slanting across the grid is a smooth trench,
+        // not steps down its edge)
+        if (fine && d + E[e - 1] + E[e + 1] + E[e - EB] + E[e + EB] > 0.004) d = 0.4 * d + 0.11 * (E[e - 1] + E[e + 1] + E[e - EB] + E[e + EB]) + 0.04 * (E[e - EB - 1] + E[e - EB + 1] + E[e + EB - 1] + E[e + EB + 1]);
         let dh = d;
         if (fine) {
           const ring = E[e - 2] + E[e + 2] + E[e - 2 * EB] + E[e + 2 * EB] + E[e - EB - 1] + E[e - EB + 1] + E[e + EB - 1] + E[e + EB + 1];
-          dh -= Math.max(0, ring / 8 - d) * BERM;
+          // (heaved up in lumps, not a smooth bank)
+          const up = Math.max(0, ring / 8 - d);
+          if (up > 0.002) dh -= up * BERM * (0.45 + 1.1 * vnoise((x0 + i * sp) / 0.7, (z0 + k * sp) / 0.7, 917));
         }
         T[(k + 1) * VB + i + 1] -= dh;
         if (i >= 0 && k >= 0 && i < V && k < V) D[k * V + i] = d;
@@ -1439,14 +1489,14 @@ if (gWet > 0.0) {
         pot = Q[e + 4];
       }
       // (the water in a pothole as in a rut)
-      if (inMap(x, z)) this.wetAt(x, z, h, d + pot, wet, v * 2);
+      if (inMap(x, z)) this.wetAt(x, z, h, d + pot, wet, v * 4);
       // (and in a rough track's holes on any ground, world/Worn.js holeWater: most of them hold the rain, brown with
       // the earth stirred up in it, its banks wet; the odd one drained)
       const hole = worn ? P[(k + 1) * VB + (i + 1)] : 0;
       if (hole > 0.02) {
-        const full = WornTracks.holds(x, z), t = Math.min(1, Math.max(0, (hole - 0.06) / 0.1));
-        wet[v * 2] = Math.max(wet[v * 2], Math.round(Math.min(0.85, 0.35 + hole * 2.5) * 255));
-        wet[v * 2 + 1] = Math.max(wet[v * 2 + 1], Math.round(full * t * t * (3 - 2 * t) * (0.7 + 0.3 * vnoise(x / 2, z / 2, 916)) * 255));
+        const full = P[(k + 1) * VB + (i + 1)] > 0 && worn.nearest(x, z) && worn.holeAt(worn.hit) ? 1 : WornTracks.holds(x, z), t = Math.min(1, Math.max(0, (hole - 0.06) / 0.1));
+        wet[v * 4] = Math.max(wet[v * 4], Math.round(Math.min(0.85, 0.35 + hole * 2.5) * 255));
+        wet[v * 4 + 1] = Math.max(wet[v * 4 + 1], Math.round(full * t * t * (3 - 2 * t) * (0.7 + 0.3 * vnoise(x / 2, z / 2, 916)) * 255));
       }
       col[v * 3] = Math.round(Math.sqrt(c3[0]) * 255); col[v * 3 + 1] = Math.round(Math.sqrt(c3[1]) * 255); col[v * 3 + 2] = Math.round(Math.sqrt(c3[2]) * 255);
       for (let c = 0; c < 3; c++) tint[v * 3 + c] = Math.min(255, Math.round(t3[c] * 255 / this.tintK));
@@ -1460,7 +1510,7 @@ if (gWet > 0.0) {
       const src = edgeIdx[e](t), dst = V * V + e * V + t;
       pos[dst * 3] = pos[src * 3]; pos[dst * 3 + 1] = pos[src * 3 + 1] - drop; pos[dst * 3 + 2] = pos[src * 3 + 2];
       for (let c = 0; c < 3; c++) { nor[dst * 3 + c] = nor[src * 3 + c]; col[dst * 3 + c] = col[src * 3 + c]; tint[dst * 3 + c] = tint[src * 3 + c]; }
-      wet[dst * 2] = wet[src * 2]; wet[dst * 2 + 1] = wet[src * 2 + 1]; cover[dst] = cover[src];
+      for (let c = 0; c < 4; c++) wet[dst * 4 + c] = wet[src * 4 + c]; cover[dst] = cover[src];
       if (trk) for (let c = 0; c < 4; c++) trk[dst * 4 + c] = trk[src * 4 + c];
       baseY[dst] = baseY[src];
     }
@@ -1472,7 +1522,7 @@ if (gWet > 0.0) {
     g.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true));
     g.setAttribute('color', new THREE.BufferAttribute(colF, 3));
     g.setAttribute('tint', new THREE.BufferAttribute(tint, 3, true));
-    g.setAttribute('wet', new THREE.BufferAttribute(wet, 2, true));
+    g.setAttribute('wet', new THREE.BufferAttribute(wet, 4, true));
     g.setAttribute('cover', new THREE.BufferAttribute(cover, 1, true));
     g.setAttribute('trk', trk ? new THREE.BufferAttribute(trk, 4) : this.noTrk);
     g.setAttribute('baseY', new THREE.BufferAttribute(baseY, 1));

@@ -8,7 +8,42 @@
 // and steps up if it runs smoothly, so the start is smooth either way. A player who picks a level themselves gets it,
 // always.
 
-export const LEVELS = ['low', 'medium', 'high'];
+export const LEVELS = ['low', 'medium', 'high', 'ultra'];
+/** Whether a level draws all that `least` does. */
+export const atLeast = (level, least) => LEVELS.indexOf(level) >= LEVELS.indexOf(least);
+
+/** A graphics card's own name, out of what WebGL calls it: 'ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x2504) Direct3D11 vs_5_0 ps_5_0, D3D11)' is NVIDIA GeForce RTX 3060. */
+export function cardName(gpu = '') {
+  const g = String(gpu), m = /^ANGLE \(([^,]+), (.*), [^,]*\)$/.exec(g);
+  const name = (m ? m[2] : g).replace(/^ANGLE Metal Renderer: /, '').replace(/\s*\(0x[0-9a-f]+\)/gi, '').replace(/\((TM|R)\)/gi, '').replace(/\s+(Direct3D|OpenGL|vs_).*$/i, '').replace(/^Vulkan [\d.]+ \((.*?)\)*$/i, '$1');
+  return name.replace(/\s+/g, ' ').trim();
+}
+
+const SOFTWARE = /swiftshader|llvmpipe|software|basic render|softpipe/i;
+/** Graphics built into the processor (Arc cards, though Intel's, are cards of their own). */
+const BUILT_IN = /intel(?!.*\barc\b)|radeon(\s*\(tm\))?\s+(graphics|vega \d+ graphics|\d{3}m)\b|vega \d+ graphics/i;
+
+/** A card strong enough for 'ultra' where the player has not picked a level: the middle of the last few years' ranges and up. */
+export function strongCard(gpu = '') {
+  const g = String(gpu);
+  return /\bRTX\s?(20[78]0|[345]0[6-9]0|A[4-6]000)\b/i.test(g) || /\bRX\s?(6[7-9]\d\d|7[6-9]\d\d|9\d\d\d)\b/i.test(g) || /apple m\d+ (max|ultra)/i.test(g);
+}
+
+const NVIDIA = 0x10de, AMD = 0x1002, INTEL = 0x8086;
+/**
+ * What draws the game, and what to do when it isn't the PC's best: gpu, WebGL's name for the card; cards, the PC's own
+ * ([{ vendor, active }], the Windows app's: none in a browser). { gpu, name, kind: 'software' | 'built-in' | 'card', advice:
+ * a line for the player, or '' }.
+ */
+export function cardAdvice(gpu = '', cards = []) {
+  const name = cardName(gpu), g = String(gpu);
+  if (SOFTWARE.test(g)) return { gpu: g, name, kind: 'software', advice: 'The processor is drawing the game, not a graphics card: it will be slow. Install your graphics card\'s newest driver, and turn on hardware acceleration in the browser if you play in one.' };
+  if (!BUILT_IN.test(g)) return { gpu: g, name, kind: 'card', advice: '' };
+  // (a second maker's chip beside the built-in one is the faster of the two)
+  const other = cards.find((c) => c.vendor === NVIDIA || (c.vendor === AMD && cards.some((q) => q.vendor === INTEL)));
+  const makes = other?.vendor === NVIDIA ? 'an NVIDIA' : 'an AMD';
+  return { gpu: g, name, kind: 'built-in', advice: other ? `This PC also has ${makes} graphics card, which is faster. In Windows' graphics settings set TRAILBREAK to High performance, then start it again.` : '' };
+}
 
 /**
  * The level to start at the first time, from the graphics card's name (WebGL's unmasked renderer) and whether it is a
@@ -27,6 +62,9 @@ export function guessLevel(gpu = '', touch = false) {
   if (/radeon|amd|ati /i.test(g)) return /\bRX\s?\d|radeon pro|firepro|\bW\d{4}/i.test(g) ? 'high' : 'medium';
   return 'medium';
 }
+
+/** The level a session is played at where the player has not picked one: 'ultra' on a strong card (the game steps down if it doesn't hold there), else 'high'. */
+export const ownLevel = (gpu = '', touch = false) => (!touch && strongCard(gpu) ? 'ultra' : 'high');
 
 /**
  * Where this session starts: null for the chosen level itself (the player picked one, or the machine holds it), else the
@@ -55,8 +93,8 @@ export function rememberLevel(settings, level, stuck = false) {
 /**
  * What a graphics level draws with that a material's shader is compiled for (three.js keeps a program for each state a
  * material is drawn in): post, the frame drawn into post-processing's target and not onto the screen (the tone curve
- * is then the last pass's, not each material's own). 'medium' and 'high' draw so, 'low' doesn't: between 'low' and the
- * others every shader is another one, and between 'medium' and 'high' none is. has: whether the browser can draw into
+ * is then the last pass's, not each material's own). 'medium', 'high' and 'ultra' draw so, 'low' doesn't: between 'low'
+ * and the others every shader is another one, and among the others none is. has: whether the browser can draw into
  * post-processing's targets at all (where it can't, every level draws onto the screen).
  */
 export function drawnWith(level, { post = true } = {}) {

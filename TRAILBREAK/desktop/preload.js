@@ -13,6 +13,9 @@ contextBridge.exposeInMainWorld('trailbreakDesktop', {
   // host this game for friends on the same network, or stop (resolves with the new state); open the "Join a game" window
   setHosting: (on) => ipcRenderer.invoke('set-hosting', !!on),
   join: () => ipcRenderer.send('join-game'),
+  // the PC's graphics cards ([{ vendor, device, active }]), and Windows' own settings page for them
+  graphicsCards: () => ipcRenderer.invoke('graphics-cards'),
+  graphicsSettings: () => ipcRenderer.send('graphics-settings'),
   onUpdate: (cb) => { ipcRenderer.on('update-ready', (_e, version) => cb(String(version))); },
   answerJoin: (where) => ipcRenderer.send('join-answer', typeof where === 'string' ? where.slice(0, 500) : null),
 });

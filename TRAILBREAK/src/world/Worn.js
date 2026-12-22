@@ -16,9 +16,14 @@
 // own sinking makes them), holes one after another down it, on alternate sides so the truck rocks from one corner to
 // the other with a wheel in the air (an axle twister), now and then a hole right across, and on its firm ground roots
 // across it that a truck at speed hammers over.
+//
+// And a graded trail's obstacles (its `hard`, world/Obstacles.js: ledges, axle twisters, washouts, mud holes, logs),
+// planned as the map is made and kept with its data (setObstacles), are part of its shape: `lift`, how far they raise
+// the ground.
 import { spline } from './WorldGen.js';
 import { vnoise, hash2 } from './Noise.js';
 import { tn } from './Bedrock.js';
+import { REACH_OUT, liftOf, obstacleAt } from './Obstacles.js';
 
 const STEP = 2;                 // m between the points of a track's line
 const CELL = 16;                // m: the buckets of segments
@@ -71,7 +76,7 @@ export class WornTracks {
         if (p) s += Math.hypot(pts[p][0] - pts[p - 1][0], pts[p][1] - pts[p - 1][1]);
         xs.push(pts[p][0]); zs.push(pts[p][1]); ss.push(s); ts.push(t);
       }
-      lines.push({ start, end: xs.length - 1, len: s, seed, open0, open1, rough: tr.rough || 0 });
+      lines.push({ start, end: xs.length - 1, len: s, seed, open0, open1, rough: tr.rough || 0, name: tr.name, hard: tr.hard || 0, width: tr.width, reach: tr.hard > 1 ? REACH_OUT : REACH, obs: null });
     }
     this.x = Float64Array.from(xs); this.z = Float64Array.from(zs); this.s = Float64Array.from(ss); this.t = Int32Array.from(ts);
     this.lines = lines;
@@ -82,8 +87,8 @@ export class WornTracks {
     const each = (fn) => {
       for (const L of lines) {
         for (let p = L.start; p < L.end; p++) {
-          const x0 = Math.min(this.x[p], this.x[p + 1]) - REACH, x1 = Math.max(this.x[p], this.x[p + 1]) + REACH;
-          const z0 = Math.min(this.z[p], this.z[p + 1]) - REACH, z1 = Math.max(this.z[p], this.z[p + 1]) + REACH;
+          const x0 = Math.min(this.x[p], this.x[p + 1]) - L.reach, x1 = Math.max(this.x[p], this.x[p + 1]) + L.reach;
+          const z0 = Math.min(this.z[p], this.z[p + 1]) - L.reach, z1 = Math.max(this.z[p], this.z[p + 1]) + L.reach;
           for (let k = Math.max(0, Math.floor((z0 - o) / CELL)); k <= Math.min(n - 1, Math.floor((z1 - o) / CELL)); k++) {
             for (let i = Math.max(0, Math.floor((x0 - o) / CELL)); i <= Math.min(n - 1, Math.floor((x1 - o) / CELL)); i++) fn(k * n + i, p);
           }
@@ -112,7 +117,7 @@ export class WornTracks {
   }
 
   /**
-   * The nearest track's line to (x, z), within REACH: into this.hit { u (m to the left of it, signed), s (m along it),
+   * The nearest track's line to (x, z), within its reach (REACH; a graded trail's further, for its obstacles): into this.hit { u (m to the left of it, signed), s (m along it),
    * t (which track), d (|u|), ax, az (the way across it, to the left) }; null if none.
    */
   nearest(x, z) {
@@ -121,13 +126,13 @@ export class WornTracks {
     const b = k * n + i, j0 = this.first[b], j1 = this.first[b + 1];
     if (j0 === j1) return null;
     const X = this.x, Z = this.z, items = this.items;
-    let best = REACH * REACH, bp = -1, bt = 0;
+    let best = REACH_OUT * REACH_OUT, bp = -1, bt = 0;
     for (let j = j0; j < j1; j++) {
       const p = items[j], dx = X[p + 1] - X[p], dz = Z[p + 1] - Z[p], ex = x - X[p], ez = z - Z[p];
       let t = (ex * dx + ez * dz) / (dx * dx + dz * dz || 1);
       t = t < 0 ? 0 : t > 1 ? 1 : t;
       const qx = ex - dx * t, qz = ez - dz * t, d2 = qx * qx + qz * qz;
-      if (d2 < best) { best = d2; bp = p; bt = t; }
+      if (d2 < best) { const r = this.lines[this.t[p]].reach; if (d2 < r * r) { best = d2; bp = p; bt = t; } }
     }
     if (bp < 0) return null;
     const dx = X[bp + 1] - X[bp], dz = Z[bp + 1] - Z[bp], l = Math.sqrt(dx * dx + dz * dz) || 1, h = this.hit;
@@ -138,6 +143,24 @@ export class WornTracks {
     h.t = this.t[bp]; h.d = Math.sqrt(best);
     return h;
   }
+
+  /** The obstacles planned for the tracks (world/Obstacles.js plan): { track's name: [obstacles, in order along it] }. */
+  setObstacles(by) {
+    for (const L of this.lines) L.obs = by?.[L.name]?.length ? by[L.name] : null;
+    this.obstacles = this.lines.some((L) => L.obs);
+    return this;
+  }
+
+  /** How far (m, up) the obstacles of track hit h (this.hit) raise the ground there (logs: false, without its logs, which render/Roots.js draws). */
+  lift(h, x, z, logs = true) {
+    const L = this.lines[h.t];
+    if (!L.obs) return 0;
+    const o = obstacleAt(L.obs, h.s);
+    return o && (logs || (o.k !== 'log' && o.k !== 'corduroy')) ? liftOf(o, h.s, h.u - WornTracks.wander(L, h.s) * this.free(x, z)) : 0;
+  }
+
+  /** Is track hit h (this.hit) in a mud hole? */
+  holeAt(h) { const L = this.lines[h.t]; return !!L.obs && obstacleAt(L.obs, h.s)?.k === 'hole'; }
 
   /** How freely the ruts wander and vary at (x, z): 0 at the map's edge, 1 from EDGE m in. */
   free(x, z) { return sstep(0, EDGE, this.half - Math.max(Math.abs(x), Math.abs(z))); }
@@ -284,16 +307,18 @@ export class WornTracks {
 
   /**
    * The wear's depth at (x, z) (m, > 0 down): of the nearest track, its ground's wear blended across the cells (wearAt);
-   * and its washboard (ripple), where the ground takes it as much as rippleAt says (not on a rough track: nothing drives
-   * it fast enough to beat it into ripples).
+   * less what its obstacles raise it (lift); and its washboard (ripple), where the ground takes it as much as rippleAt
+   * says (not on a rough track: nothing drives it fast enough to beat it into ripples).
    */
   depth(x, z, wearAt, rippleAt = null) {
     const h = this.nearest(x, z);
-    if (!h || h.d > OUT) return 0;
+    if (!h) return 0;
+    const up = this.obstacles ? this.lift(h, x, z) : 0;
+    if (h.d > OUT) return -up;
     const wear = wearAt(x, z);
-    if (wear <= 0) return 0;
+    if (wear <= 0) return -up;
     const q = this.shape(h, x, z, wear);
-    const d = WornTracks.profile(q.u, q.depth) + q.pot;
+    const d = WornTracks.profile(q.u, q.depth) + q.pot - up;
     if (!rippleAt || this.lines[h.t].rough) return d;
     const r = rippleAt(x, z);
     return r > 0 ? d + r * q.end * WornTracks.ripple(q.s, q.u, q.W) : d;
@@ -316,7 +341,11 @@ export class WornTracks {
    */
   holeWater(x, z, wearAt) {
     const h = this.nearest(x, z);
-    if (!h || h.d > OUT || !this.lines[h.t].rough) return 0;
+    if (!h) return 0;
+    // (a mud hole's: full to HOLE_RIM below its rim, always)
+    const L = this.lines[h.t], o = L.obs && obstacleAt(L.obs, h.s);
+    if (o?.k === 'hole') return Math.max(0, -this.lift(h, x, z) - HOLE_RIM);
+    if (h.d > OUT || !L.rough) return 0;
     const wear = wearAt(x, z);
     if (wear <= 0) return 0;
     const pot = this.shape(h, x, z, wear).pot;

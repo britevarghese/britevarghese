@@ -73,11 +73,18 @@ server, so it plays offline and keeps its saves between launches.
 1. Open this repository's [latest release](https://github.com/britevarghese/britevarghese/releases/latest) and
    download **TRAILBREAK-Setup-0.1.N.exe** (the only .exe there; each build is a new version).
 2. Run it. The installer isn't code-signed, so Windows SmartScreen may say it doesn't recognise it: choose **More
-   info**, then **Run anyway**. It installs into your user folder by default (no administrator needed; you can pick
-   another folder) and adds TRAILBREAK to the Start menu and the desktop.
-3. Start **TRAILBREAK**. It opens maximised on the lobby. **F11** toggles full screen. On a laptop with two graphics
-   chips it asks Windows for the faster one (if it still runs slowly, set TRAILBREAK to *High performance* in
-   Windows' **Settings > System > Display > Graphics**).
+   info**, then **Run anyway**. **It never asks for an administrator:** it installs for you alone, into your own user
+   folder, and adds TRAILBREAK to your Start menu and desktop. You can pick another folder of your own; Next stays
+   greyed out while the one chosen is Windows' or Program Files, which only an administrator can write to.
+3. Start **TRAILBREAK**. It opens maximised on the lobby. **F11** toggles full screen.
+
+**Your graphics card:** on a PC with two graphics chips (most gaming laptops) the game runs on the faster one: the
+installer tells Windows so for you alone, the same setting as **Settings > System > Display > Graphics > High
+performance** (yours is left as it is if you have set one), and the app asks for it again as it starts. The pause menu
+names the card the game is drawing with, and says so, with a button to Windows' setting, if it is the slower one or no
+card at all (Windows' own software drawing, which is very slow: a missing graphics driver). The first time, the
+drawing quality is chosen by what your card is and then steps up or down as it keeps up; **Ultra** draws everything,
+for a fast one.
 
 **Updates:** the game keeps itself up to date. When it starts, and every four hours while it runs, it looks for a
 newer release here, downloads it in the background (only what changed: the 0.1.2 release would have been about 1 MB
@@ -113,7 +120,7 @@ Uninstall from **Settings > Apps** (your saves stay unless you delete `%APPDATA%
 **How the installer is built:** `desktop/` is the app ([Electron](https://www.electronjs.org/) running `server.js` in
 a utility process) and its installer ([electron-builder](https://www.electron.build/), NSIS). The [TRAILBREAK for
 Windows](../.github/workflows/trailbreak-windows.yml) workflow runs the game's tests, builds the installer on a
-Windows runner and publishes it as a new release whenever the game or the app changes on the development branch
+Windows runner, has a new user of that PC who is no administrator install it and take it off again, and publishes it as a new release whenever the game or the app changes on the development branch
 (`claude/sweet-volta-hxo6tl`): version 0.1.*N* for the workflow's run *N*, with the `latest.yml` and installer
 blockmap that [electron-updater](https://www.electron.build/auto-update) in the installed games reads (from this
 repository's latest release: `build.publish` in `desktop/package.json`). Before publishing, it installs the new build
@@ -1053,6 +1060,19 @@ Everything that makes off-roading off-roading is simulated, not faked:
   Only a beam axle: an independent one's diff is bolted to the body, which takes both twists at once, and they cancel
   (the sports cars used to turn slowly off their line flat out, the Senna by 50 degrees over ten launches; now they run
   straight).
+- **Mud:** deep, and it lets a truck down into it. Ordinary mud takes a stock truck's tyres 10 to 15 cm down; the soft
+  mud in the middle of a mud field 25 to 40 cm, and a named bog's heart to the belly, which then rests on the mud,
+  spreads the truck's weight and drags. A sunk tyre has a wall of mud ahead of it: in soupy mud it shoves that aside as
+  it rolls and wades on, in firmer mud it has to climb it. Spin the tyres and they dig, fast: in two-wheel drive a
+  stock Ranger floored in soft mud spins one rear wheel up, is 40 cm down on it in two seconds and sits on its belly
+  going nowhere; in low range on all four it wades 20 m on in ten. Held fast, a driver revs up and drops the clutch to
+  break the tyres loose (the automatic clutch used to sit slipping at 1,200 rpm for ever). Soupy mud runs back into the
+  ruts behind you over a quarter of a minute; firm mud keeps them. A track through it has a firmer bottom, trodden down
+  by years of tyres, so the ruts hold a truck that the mud beside them would swallow, and a track that climbs has
+  drained to bare earth. Bow waves come off the nose, sheets and clods off the tyres, and a crown of it where a wheel
+  drops into a hole (`src/physics/Vehicle.js`, `src/world/Deform.js` shove, settle; `src/render/Effects.js`).
+  **Where to find it:** every region but the dry canyon has a named bog near its station (Kashid Bog, Bearwood Quagmire,
+  Cattail Mire, Korlai Mudflat, Black Cotton Flat...): all on the map to be driven to or set down at.
 - **Ground:** 11 surfaces (grass, dirt, gravel, rock, mud, sand, snow, road, riverbed, ice, and Kerala's tea), each
   with its own grip and force curve. Firm ground peaks then falls off. Loose ground keeps pulling at high slip, and in
   it the tyre sinks to the depth its contact pressure can hold up (pressure-sinkage). A spinning tyre digs itself
@@ -1087,8 +1107,8 @@ Everything that makes off-roading off-roading is simulated, not faked:
   Driven through mud at a steady pace a tread stays about a third packed; crawled through it, it packs full, so a
   truck crawled into a bog has less to pull it out with when it is floored (keep the wheels turning). The tyre is
   drawn so: its tread filled level with mud in a smooth band, the lugs showing again as it clears
-  (`src/physics/Vehicle.js` clog). A map's mud can be deeper than its kind (`deepMud`, Bearwood Taiga's 2.2 times as
-  soft, as a logging track in the thaw): the tyres go down about twice as far, to 0.53 m at most, and a truck wallows
+  (`src/physics/Vehicle.js` clog). A map's mud can be deeper than its kind (`deepMud`, Bearwood Taiga's 1.7 times as
+  soft, as a logging track in the thaw): the tyres go down half as far again, to 0.52 m at most, and a truck wallows
   through at half the speed, flat out in low range (at part throttle in high a UAZ sits in its own holes). It is that
   deep on the level and in the hollows, where the water stands; a bank drains, its mud a slick skin over firmer
   ground, so from a grade of 6% to 16% it thins to its kind's (`src/world/World.js` softness, deepAt). Water stands
@@ -1619,6 +1639,35 @@ years of trucks wear a jeep track, as the tracks in MudRunner or Expeditions are
   hold the rain 10 cm below their rim (`holeWater`, on firm ground as in the mud; the odd one is drained): brown
   water with wet banks, and a tyre that drops into one is in it, so it splashes, sounds and washes off mud as water
   does anywhere.
+
+**How hard a trail is.** The open world's trails are graded 1 to 5, as an off-road club's are, and each has obstacles on
+it to suit, planned as its map is made (`src/world/Obstacles.js`, `src/world/maps/grades.js`), with easy going between
+them to read the next one in:
+
+| Grade | What is on it | What it asks for |
+|---|---|---|
+| 1 Easy | a two-track, no obstacles | any car with some clearance |
+| 2 Moderate | ledges to 17 cm, rollers, shallow washouts, one every 40 to 70 m | four-wheel drive |
+| 3 Hard | ledges to 26 cm, rocks and logs to climb, axles crossed up, mud holes, one every 20 to 35 m | low range |
+| 4 Severe | ledges to 37 cm, gullies half a metre deep, one every 10 to 20 m | low range, lockers, a line picked through each |
+| 5 Extreme | ledges and rocks to 47 cm, one every 7 to 15 m | lockers and big tyres, or the winch |
+
+- **What is on them:** beds of rock standing across the track in steps, lower on one side (that side is the line); humps
+  left and right by turns that stand a truck on two opposite wheels; the bed tilted towards the drop; rollers;
+  gullies cut across at a slant; holes of brown water and mud; fallen trunks to climb and logs laid side by side over
+  soft ground; and stretches strewn with bedded stones, some to straddle and some to put a tyre on. Each is on ground
+  that would have it: ledges on rock, washouts where it climbs, trunks in the woods, holes on the level.
+- **Sizes** follow how real trails are rated (onX Offroad's
+  [technical trail ratings](https://www.onxmaps.com/offroad/blog/a-guide-to-off-road-technical-trail-ratings),
+  [Trails Offroad's](https://trailsoffroad.com/technical-ratings)), where a ledge of a foot or so makes a trail hard and
+  two feet an extreme one.
+- **Six new trails** were laid for it: the **Slickrock Loop** (canyon, 5), the **Boulder Nala** up a dry stream bed (Deccan,
+  5), the **Crag Staircase** (Ashwood, 5), the **Windfall Trail** through storm-felled woods (Ashwood, 4), the **Monsoon
+  Nala** (Kerala, 4) and the **Old Skid Road** (taiga, 4).
+- **The trail log** (`src/game/TrailLog.js`): driving onto a graded trail names it, says how hard it is and what it asks
+  for. Drive it end to end, either way, in any truck and as many goes as it takes, and it is in the log for good and
+  pays once by its length and grade. No clock. Each trail's start is on the map (M) in its grade's colour with how much
+  of it you have driven, and on a sign where it begins.
 
 The ruts are too fine for the ground's grid, so they are reckoned at each point from the track's line, the same for the
 physics (the wheels drop into them) and the drawn ground. The terrain's shader draws the track a pixel at a time

@@ -103,6 +103,8 @@ export class Drivetrain {
     for (let rpm = 500; rpm < this.e.redline; rpm += 100) peak = Math.max(peak, torqueAt(this.e.torque, rpm));
     this.clutchCap = 2.2 * peak;     // Nm, clutch fully in
     this.clutch = 0;                 // clutch engagement 0..1 (manual)
+    this.dump = false;               // (the clutch dropped to break the tyres loose, held fast: see the clutch)
+    this.stuck = 0;                  // how long the ground has held it as it tries to pull away (0 to 1: a manual)
     this.running = true;
     this.crankT = 0;                 // starter motor running (s left)
     this.powerMul = 1;               // share of its torque a damaged engine still makes
@@ -390,8 +392,16 @@ export class Drivetrain {
           target = 1;
         } else if (input.throttle > 0.02) {
           const launch = e.idleRpm + 400 + 1600 * input.throttle;
-          target = smoothstep(e.idleRpm + 50, launch, rpm);
-          if (this.clutch > 0.98 && Math.abs(inRpm) > e.idleRpm * 0.85) target = 1;
+          // (and held there by the ground, stuck in mud or against a ledge, the driver gives it revs: the clutch let slip up
+          // where the engine pulls, not dragging it down to where it doesn't, until the wheels turn, or spin)
+          this.stuck = clamp(this.stuck + (Math.abs(inRpm) < e.idleRpm * 0.6 && input.throttle > 0.3 && this.clutch > 0.05 ? dt / 0.7 : -dt / 0.5), 0, 1);
+          target = smoothstep(e.idleRpm + 50 + 0.55 * this.stuck * (launch - e.idleRpm - 50), launch, rpm);
+          // (still held, the revs up, and floored: he drops the clutch, the engine's spin breaking the tyres loose, to
+          // spin and dig, or rock it out; caught again before it stalls, revved up and dropped again)
+          if (this.stuck >= 1 && input.throttle > 0.6 && rpm > launch * 0.8) this.dump = true;
+          if (this.dump && (rpm < e.idleRpm * 0.85 || input.throttle < 0.5)) { this.dump = false; this.stuck = 0.3; }
+          if (this.dump) target = 1;
+          if (this.clutch > 0.98 && Math.abs(inRpm) > e.idleRpm * 0.85) { target = 1; this.dump = false; }
           if (this.t.road && Math.abs(inRpm) >= this.launchRpm(input.throttle) - 200) target = 1;
         } else if (Math.abs(inRpm) > e.idleRpm * 0.8 && rpm > e.idleRpm * 0.6) target = 1;
       }
@@ -400,7 +410,7 @@ export class Drivetrain {
       const moving = Math.abs(inRpm) > e.idleRpm * 1.5;
       if (!moving || g <= 0 || (this.shiftT === 0 && this.clutch >= 0.999)) this.rebite = false;
       const changed = this.rebite && moving;
-      const rate = target > this.clutch ? ((this.t.dct || changed) && moving ? 10 : 3) : 12;
+      const rate = target > this.clutch ? (((this.t.dct || changed) && moving) || this.dump ? 10 : 3) : 12;
       this.clutch += clamp(target - this.clutch, -rate * dt, rate * dt);
       // (and the throttle fed back in as it bites: all at once, the engine flared up while the clutch slipped)
       if (changed && this.shiftT === 0 && this.clutch < 1 && this.running) {

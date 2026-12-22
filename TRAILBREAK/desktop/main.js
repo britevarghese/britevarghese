@@ -31,6 +31,10 @@ let win = null, server = null, port = PORT, hosting = false, joined = null, quit
 
 // a laptop with two graphics chips runs the game on the faster one (Chromium otherwise takes the one that saves power)
 app.commandLine.appendSwitch('force_high_performance_gpu');
+// and the graphics card draws even where Chromium's list of troubled drivers would leave it out: an older driver on it
+// put the whole game on the processor, a few frames a second (the installer sets Windows' own preference: installer.nsh)
+app.commandLine.appendSwitch('ignore-gpu-blocklist');
+app.commandLine.appendSwitch('enable-gpu-rasterization');
 // the same id as the installer's shortcuts (package.json build.appId), so a pinned TRAILBREAK is the window's own icon
 if (process.platform === 'win32') app.setAppUserModelId('app.trailbreak.game');
 
@@ -249,6 +253,12 @@ ipcMain.handle('set-hosting', async (e, on) => {
   return networkState();
 });
 ipcMain.on('join-game', (e) => { if (fromOwnGame(e)) joinGame(); });
+// the graphics cards in this PC (their makers' ids, and which one is drawing), for the game to say when the faster one
+// isn't (src/game/Quality.js cardAdvice); and Windows' page where a player changes that
+ipcMain.handle('graphics-cards', async () => {
+  try { return ((await app.getGPUInfo('basic')).gpuDevice || []).map((d) => ({ vendor: d.vendorId, device: d.deviceId, active: !!d.active })); } catch { return []; }
+});
+ipcMain.on('graphics-settings', (e) => { if (fromOwnGame(e) && process.platform === 'win32') shell.openExternal('ms-settings:display-advancedgraphics'); });
 
 // ---------------------------------------------------------------- updates
 let updater = null, updateReady = null;

@@ -187,7 +187,7 @@ float dn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   // (from the driver's seat: none on the cab's own panels round him, painted as the body is)
   m *= 1.0 - uSeat * (1.0 - smoothstep(1.0, 1.25, length(vViewPosition)));
   // fresh mud is wet, dark and shining; as it dries it goes pale and dull, paler in patches and where it is thin
-  vec3 mudC = mix(uMudTint * (1.3 + 0.35 * splash - 0.3 * smoothstep(0.1, 0.5, raw)), uMudTint * (0.5 + 0.12 * splash), uDirtWet);
+  vec3 mudC = mix(uMudTint * (1.3 + 0.35 * splash - 0.3 * smoothstep(0.1, 0.5, raw)), uMudTint * (0.72 + 0.2 * splash), uDirtWet);
   // dust, under the mud: a film of what the tyres raise on dry ground settled over the paint, the paint showing
   // through it; thicker low down, round the wheel arches and on the back (the wake sucks it in behind the truck), in
   // drifts and streaks, and paler than the earth it rose from
@@ -323,7 +323,7 @@ float gBlade = 0.0;
     gBead = smoothstep(1.0 - 0.28 * uRain, 1.04 - 0.28 * uRain, bn) * fine;
   }
 #endif
-  vec3 mudC = mix(uMudTint * (1.25 + 0.3 * splash), uMudTint * 0.55, uDirtWet), dustC = mix(uDustTint * 1.3, vec3(dot(uDustTint, vec3(0.3, 0.55, 0.15))) * 1.7, 0.35);
+  vec3 mudC = mix(uMudTint * (1.25 + 0.3 * splash), uMudTint * 0.75, uDirtWet), dustC = mix(uDustTint * 1.3, vec3(dot(uDustTint, vec3(0.3, 0.55, 0.15))) * 1.7, 0.35);
   if (!gl_FrontFacing) { mudC *= 0.45; dustC *= 0.6; diffuseColor.a *= 0.4; }
   gd = clamp(gd, 0.0, 0.8);
   diffuseColor.rgb = mix(diffuseColor.rgb, dustC, gd * 0.85);

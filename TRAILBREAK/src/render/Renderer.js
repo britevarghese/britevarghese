@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Sky, LIGHT_DIR } from './Sky.js';
 import { Post, SATURATION } from './Post.js';
 import { Probe } from './Probe.js';
-import { drawnWith } from '../game/Quality.js';
+import { drawnWith, atLeast } from '../game/Quality.js';
 import { compilePart } from './Warm.js';
 
 // The haze (every material's fog, replacing three.js's): the air between the camera and what it sees scatters light
@@ -238,14 +238,15 @@ export class Renderer {
     return s;
   }
 
-  /** Graphics level: 'high' | 'medium' | 'low' (resolution and shadow detail). */
+  /** Graphics level: 'ultra' | 'high' | 'medium' | 'low' (resolution and shadow detail). */
   setQuality(q) {
     this.quality = q;
     const dpr = window.devicePixelRatio || 1;
-    this.renderer.setPixelRatio(q === 'high' ? Math.min(dpr, 1.75) : q === 'medium' ? Math.min(dpr, 1.25) : Math.min(dpr, 1) * 0.85);
+    // ('ultra' draws a quarter finer than the screen and shows it scaled down, where the screen isn't that fine itself)
+    this.renderer.setPixelRatio(q === 'ultra' ? Math.min(dpr < 1.5 ? dpr * 1.25 : dpr, 2) : q === 'high' ? Math.min(dpr, 1.75) : q === 'medium' ? Math.min(dpr, 1.25) : Math.min(dpr, 1) * 0.85);
     // (three.js makes a shadow map over at its new size itself; let go here, it was missing for whatever drew before
     // the next frame's shadows: a mirror's picture, a frame with no land in it)
-    const size = q === 'low' ? 1024 : 2048;
+    const size = q === 'low' ? 1024 : q === 'ultra' ? 4096 : 2048;
     this.sun.shadow.mapSize.set(size, size);
     // the near cascade on 'high' and 'medium': on 'low', the one wide map. Its sun casts at every level (the shaders
     // are the same ones: above); on 'low' its shadow has no strength and its map isn't drawn. A map it must have all
@@ -256,11 +257,11 @@ export class Renderer {
     const near = this.sunNear.shadow;
     near.intensity = this.cascades ? 1 : 0;
     near.autoUpdate = this.cascades;
-    near.mapSize.setScalar(this.cascades ? 2048 : 16);
+    near.mapSize.setScalar(this.cascades ? size : 16);
     if (!this.cascades) near.needsUpdate = true;
     this.postOn = drawnWith(q, { post: !!this.post }).post;
     if (this.postOn) this.post.setQuality(q);
-    this.probeOn = !!this.post && q === 'high';
+    this.probeOn = !!this.post && atLeast(q, 'high');
     if (!this.probeOn) this.probe?.detach();
     this.resize();
   }

@@ -124,7 +124,7 @@ function treeGrid(T, n, cell = 8) {
 /** The map's trails with their half-widths (the map's definitions, matched by name). */
 function trailsOf(data) {
   const M = data.map, defs = new Map((M.trails || []).map((t) => [t.name, t]));
-  return (data.trails || []).map((t) => ({ name: t.name, kind: t.kind, points: t.points, w: defs.get(t.name)?.width ?? 2.2 }));
+  return (data.trails || []).map((t) => ({ name: t.name, kind: t.kind, points: t.points, w: defs.get(t.name)?.width ?? 2.2, hard: t.hard }));
 }
 
 /** Places nothing may go: the buildings, beacons, the station and where you start. */
@@ -300,7 +300,7 @@ export function placeRoadside(data, world) {
       along(tr, at, at + 0.1, 1, (x, z, ux, uz) => {
         const o = tr.w + 2.4;
         for (const side of [1, -1]) {
-          if (put('sign', x - uz * o * side, z + ux * o * side, Math.atan2(ux, uz) + Math.PI / 2, { text: tr.name, edge: 1.2 })) break;   // (across the way: read coming up it)
+          if (put('sign', x - uz * o * side, z + ux * o * side, Math.atan2(ux, uz) + Math.PI / 2, { text: tr.name, hard: tr.hard, edge: 1.2 })) break;   // (across the way: read coming up it)
         }
       });
     }

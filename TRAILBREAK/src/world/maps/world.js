@@ -11,6 +11,7 @@
 // and trees fall where they do on the map alone). The two stretches between the maps are maps of their own: their
 // ground, made to carry on from the maps either side, is laid onto those maps' own edges at the end (their heights
 // and slopes, so nothing steps or kinks where they meet), with their roads meeting the spurs there.
+import { rated } from './grades.js';
 import { fbm, ridged, vnoise, rng } from '../Noise.js';
 import { SURFACE } from '../../physics/Surfaces.js';
 import { landform, spline, limitGrade } from '../WorldGen.js';
@@ -58,23 +59,23 @@ const keralaWall = (x, z) => {
   return e > 850 ? smoothstep(850, 1180, e) * (210 + 130 * ridged(x / 240, z / 240, 4, KERALA_SEED + 20)) : 0;
 };
 const keralaPasses = passCut(keralaWall, [{ along: 'z', at: 40, side: -1 }, { along: 'x', at: 30, side: -1 }, { along: 'x', at: 200, side: 1 }]);
-const keralaGround = (x, z) => keralaBase(x, z) - keralaPasses(x, z);
+export const keralaGround = (x, z) => keralaBase(x, z) - keralaPasses(x, z);
 // Ashwood: the walls of its valley (WorldGen's own landform), and its pass south, where the old valley road leaves it
 const ashwoodWall = (x, z) => {
   const e = Math.max(Math.abs(x), Math.abs(z));
   return e > 850 ? smoothstep(850, 1180, e) * (230 + 140 * ridged(x / 240, z / 240, 4, ASHWOOD_SEED + 20)) : 0;
 };
 const ashwoodPasses = passCut(ashwoodWall, [{ along: 'x', at: 20, side: 1 }, { along: 'z', at: -64, side: -1 }]);
-const ashwoodGround = (x, z) => landform(ASHWOOD).baseHeight(x, z) - ashwoodPasses(x, z);
+export const ashwoodGround = (x, z) => landform(ASHWOOD).baseHeight(x, z) - ashwoodPasses(x, z);
 
 /** The coast as it stands in the world: the Kashid ghat road carried on to its east edge. */
 export const COAST_W = {
   ...COAST, id: 'coast@world',
   // (in the world: fields of mud and of rock by its roads and tracks, boulders about its open ground)
   mudFields: 5, rockFields: 3, mudTracks: 0.4, wornTracks: true, rockRelief: true, looseRocks: 4, boulderMax: 16000,
-  // (the two mud fields nearest Kashid deep bogs, in their hearts 3.4 and 2.4 times as soft as its mud: a truck that
+  // (the two mud fields nearest Kashid deep bogs, in their hearts 2.8 and 2.1 times as soft as its mud: a truck that
   // keeps going gets through, one that stops sinks to its axles)
-  deepBogs: [{ soft: 3.4, name: 'Kashid Bog' }, { soft: 2.4, name: 'Coast Road Bog' }],
+  deepBogs: [{ soft: 2.8, name: 'Kashid Bog' }, { soft: 2.1, name: 'Coast Road Bog' }],
   trails: [...COAST.trails,
     { name: 'Kashid Ghat East', kind: 'road', width: 3.6, lanes: 2, grade: 0.11, smooth: 24, cut: 7, shoulder: 8, level: true, extend: [0, 8], points: [[3960, -700], [3980, -685.5], [3999.9, -671.1]] },
     // (the coast road on north from its end round the headland, and the ridge track from its end by the edge: into
@@ -87,11 +88,24 @@ export const COAST_W = {
 };
 
 /** Kerala as it stands in the world: passes west and north, and the roads out through them. */
+/** The hard trails through Kerala's and Ashwood's empty country (world/maps/grades.js), routed over it (tools/routeroads.mjs). */
+export const KERALA_ROUTES = {
+  // (off the back of the bald rock the Anapara Track climbs, down the gullies the monsoon cuts, to the reservoir track)
+  'Monsoon Nala': { via: [[600, 135], [690, 230], [600, 340], [650, 480], [500, 520], [380, 470], [300, 600], [190, 680]], kind: 'trail', width: 2.3, routeGrade: 0.34 },
+};
+export const ASHWOOD_ROUTES = {
+  // (down the steps of the crag at the valley's east side, from the top of the Rock Garden Trail back to the foot of
+  // it: up it from there, the hardest climb in the valley)
+  'Crag Staircase': { via: [[770, -265], [815, -150], [830, -20], [790, 90], [640, 120], [463.6, 50.3]], kind: 'trail', width: 2.2, routeGrade: 0.36 },
+  // (through the old woods across the valley's middle, the storm's fallen trunks across it)
+  'Windfall Trail': { via: [[-239.1, -118.1], [-60, -230], [120, -190], [220, -60], [330, -150], [470, -130], [516.8, -37.7]], kind: 'trail', width: 2.2, routeGrade: 0.3 },
+};
+
 export const KERALA_W = {
-  ...KERALA, id: 'kerala@world', baseHeight: keralaGround, mudFields: 4, rockFields: 2.5, mudTracks: 0.4, wornTracks: true, rockRelief: true, looseRocks: 4,
+  ...KERALA, id: 'kerala@world', deepBogs: [{ soft: 2.4, name: 'Paddy Bottom' }], baseHeight: keralaGround, mudFields: 4, rockFields: 2.5, mudTracks: 0.4, wornTracks: true, rockRelief: true, looseRocks: 4,
   // (the house beside the Anapara Track set back off it: its corner stood on the track's bed, its yard a terrace below)
   landmarks: KERALA.landmarks.map((L) => (L.type === 'house' && L.x === 150 && L.z === 96 ? { ...L, x: 148, z: 99.4 } : L)),
-  trails: [...KERALA.trails,
+  trails: [...KERALA.trails, ...trailsOf('kerala', KERALA_ROUTES),
     // (off the paddy and rubber track below Rubber Estate Hill, west along the spur and through the pass to the coast:
     // the Konkan Ghat Road's two lanes and their lines carried on to the track)
     { name: 'Konkan Road', kind: 'road', width: 3.6, lanes: 2, shoulder: 8, level: true, grade: 0.12, cut: 6, extend: [0, 8], points: [[-558, 47], [-610, 44], [-690, 42], [-770, 40], [-860, 40], [-950, 40], [-1024, 40]] },
@@ -109,8 +123,10 @@ export const KERALA_W = {
 
 /** Ashwood as it stands in the world: a pass south, and the old valley road on through it. */
 export const ASHWOOD_W = {
-  ...ASHWOOD, id: 'ashwood@world', baseHeight: ashwoodGround, mudFields: 3, rockFields: 2.5, mudTracks: 0.4, wornTracks: true, rockRelief: true, looseRocks: 5,
-  trails: [...ASHWOOD.trails, { name: 'Pass Road', kind: 'road', width: 3.4, extend: [0, 8], points: [[10, 890], [14, 950], [18, 1000], [20, 1024]] },
+  ...ASHWOOD, id: 'ashwood@world', deepBogs: [{ soft: 2.6, name: 'Cattail Mire' }], baseHeight: ashwoodGround, mudFields: 3, rockFields: 2.5, mudTracks: 0.4, wornTracks: true, rockRelief: true, looseRocks: 5,
+  // (the Gorge Track to the pool at the head of the gorge: it ran on up the falls under metres of water)
+  beacons: ASHWOOD.beacons.map((b) => (b.id === 14 ? { ...b, name: 'Gorge Head', x: -866, z: -566 } : b)),
+  trails: [...ASHWOOD.trails.map((t) => (t.name === 'Gorge Track' ? { ...t, points: [...t.points.slice(0, 4), [-872, -574]] } : t)), ...trailsOf('ashwood', ASHWOOD_ROUTES), { name: 'Pass Road', kind: 'road', width: 3.4, extend: [0, 8], points: [[10, 890], [14, 950], [18, 1000], [20, 1024]] },
     // (the Pinecrest trail on west through a gap in the valley's wall, down to Koyna Glen)
     { name: 'Pinecrest West', kind: 'trail', width: 2.1, extend: [0, 8], points: [[-760, -45], [-850, -52], [-940, -58], [-1024, -64]] }],
 };
@@ -320,7 +336,7 @@ export const GHAT = {
     { id: 'kundalika', kind: 'rally', name: 'Kundalika Descent', desc: 'Off the ghat road and down the river track to the bank of the river out of Kerala.',
       trail: 'Kundalika River Track', from: [340, 60], to: [770, 885], cps: 4, r: 10, par: GHAT_PAR.kundalika, prize: 1.1 },
   ],
-  roadSurface: SURFACE.ROAD, puddles: 8, mudFields: 4, rockFields: 2.5, mudTracks: 0.5, wornTracks: true, rockRelief: true, looseRocks: 5,
+  roadSurface: SURFACE.ROAD, puddles: 8, mudFields: 4, deepBogs: [{ soft: 2.5, name: 'Kundalika Mire' }], rockFields: 2.5, mudTracks: 0.5, wornTracks: true, rockRelief: true, looseRocks: 5,
   // (the ghat's steep ground grown over as Kerala's is, all the way to the coast: its escarpment up to Kerala's ridges
   // green, bare rock only on its sheerest faces)
   keralaRock: 4096,
@@ -355,7 +371,7 @@ export const PASS = {
   seed: PASS_SEED, station: { x: 110, z: -60, name: 'Pass Hut' }, spawn: { x: 50, z: -56, yaw: 2.91 }, dealer: 'Ashwood 4x4 Sales',
   half: 1024, res: 1, coarse: 4, waterRes: 2, farWoods: 0.6,
   // (its woods thinner than Ashwood's, open alpine meadow between them; fields of mud on its trail)
-  woods: 0.55, mudFields: 4, rockFields: 3, mudTracks: 0.5, wornTracks: true, rockRelief: true, looseRocks: 5,
+  woods: 0.55, mudFields: 4, deepBogs: [{ soft: 2.3, name: 'Pass Hut Slough' }], rockFields: 3, mudTracks: 0.5, wornTracks: true, rockRelief: true, looseRocks: 5,
   baseHeight: passGround, roughOf: (h) => clamp((h - 80) / 220, 0.25, 1),
   river: null, peaks: [], snowLine: 390,
   // (the snow comes down to 390 m on the Ashwood side; towards Kerala, whose ridges are laid onto the south of the pass
@@ -411,6 +427,8 @@ export const REGIONS = [
   // and west of it, north of Chalkewadi and the Table Land: Lalghati Canyon, the Bearwood's gorge in red rock
   { id: 'canyon', map: CANYON, at: CANYON_AT, seams: { south: ['windfarm', 'tableland'], east: 'taiga' } },
 ];
+// (each one's trails with how hard they are, world/maps/grades.js: their obstacles)
+for (const R of REGIONS) R.map = rated(R.id, R.map);
 export const regionById = (id) => REGIONS.find((r) => r.id === id);
 
 /** The open world, as the lobby and the rooms know it. */

@@ -25,7 +25,12 @@ import { modesFor } from '../game/Modes.js';
  * the world is built from, and a change to it has every player's world built again. test/world.test.mjs checks they
  * agree with what is built.
  */
-export const BOG_SPOTS = { coast: [[-1819.9, -692.7, 56.5], [-1753.6, -537, 36]] };
+export const BOG_SPOTS = {
+  coast: [[-1819.9, -692.7, 56.5], [-1753.6, -537, 36]], ashwood: [[-193.2, 474.8, 26.8]], borli: [[-144.3, -255.1, 33.7]],
+  deccan: [[213.2, -1350.6, 40.1]], forest: [[-237.1, 479.8, 52.4]], ghat: [[-239.8, 112.8, 55.7]], glen: [[-52, 519.7, 33.6]],
+  kerala: [[-3.5, 284.9, 47.9]], korlai: [[308.2, -430.8, 41.3]], pass: [[79.3, 568.1, 47]], tableland: [[86.5, -557.6, 48.3]],
+  taiga: [[210.5, 226.7, 56.9]], windfarm: [[147.1, -470.5, 41.7]],
+};
 
 export const OB_STRIDE = 1 << 24;
 export const BEACON_STRIDE = 100;
@@ -212,6 +217,14 @@ export class OpenWorld {
   maxSinkAt(x, z) { const r = this.regionAt(x, z); return r ? r.world.maxSinkAt(x - r.cx, z - r.cz) : 0; }
   softness(x, z) { const r = this.regionAt(x, z); return r ? r.world.softness(x - r.cx, z - r.cz) : 1; }
   deform(x, z, fx, fz, hw, hl, press, dig) { const r = this.regionAt(x, z); return r ? r.world.deform(x - r.cx, z - r.cz, fx, fz, hw, hl, press, dig) : 0; }
+  fill(x, z, r, up) { const rg = this.regionAt(x, z); rg?.world.fill(x - rg.cx, z - rg.cz, r, up); }
+  shove(x, z, fx, fz, hw, r, deep, k) { const rg = this.regionAt(x, z); rg?.world.shove(x - rg.cx, z - rg.cz, fx, fz, hw, r, deep, k); }
+  /** Soft mud closing over its ruts on every map (World.js settle), over dt s; keep: the trucks near by ([{ x, z }]). */
+  settle(dt, keep = []) {
+    let n = 0;
+    for (const r of this.regions) if (r.world.deformGrid.fresh.size) n += r.world.settle(dt, keep.map((p) => ({ x: p.x - r.cx, z: p.z - r.cz })));
+    return n;
+  }
   rutsAcross(x, z, ax, az, n, step, out) { const r = this.regionAt(x, z); return r ? r.world.rutsAcross(x - r.cx, z - r.cz, ax, az, n, step, out) : out.fill(0); }
 
   /**

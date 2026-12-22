@@ -144,6 +144,9 @@ export const CANYON_ROUTES = {
   'Hidden Creek Track': { via: [[404, 224], [394, 262], [400, 330], [388, 400], [420, 436]], kind: 'trail', width: 2.8 },
   // (across the river at the ford and up the box canyon beside its creek to the Red Pool)
   'Red Pool Track': { via: [[47, 29], [62, -8], [68, -150], [106, -280], [82, -376]], kind: 'trail', width: 2.8, routeGrade: 0.3 },
+  // (out over the bare rock of the plateau south of the rim: up its ledges and off them again, along the top of the
+  // escarpment and back to the Chimneys Road: the hardest there is)
+  'Slickrock Loop': { via: [[-440, 160], [-560, 270], [-690, 330], [-740, 440], [-620, 510], [-480, 480], [-380, 420], [-270, 455], [-122.6, 403.7]], kind: 'trail', width: 2.4, routeGrade: 0.34 },
 };
 
 // ---------------------------------------------------------------- what's where
@@ -173,14 +176,14 @@ const canyonTint = (x, z, layer, h, c) => {
     const i = Math.floor(b), f = b - i, A = STRATA[((i % 7) + 7) % 7], B = STRATA[(((i + 1) % 7) + 7) % 7], k = smoothstep(0.8, 1, f);
     const v = 0.9 + 0.18 * vnoise(x / 13, z / 13, SEED + 21), varnish = 1 - 0.28 * smoothstep(0.55, 0.8, vnoise(x / 9, h / 3, SEED + 22));
     for (let j = 0; j < 3; j++) c[j] *= lerp(A[j], B[j], k) * v * varnish;
-  } else if (layer === 'dirt') { c[0] *= 1.25; c[1] *= 0.92; c[2] *= 0.8; }
+  } else if (layer === 'dirt') { c[0] *= 2.05; c[1] *= 1.6; c[2] *= 1.5; }
   else if (layer === 'sand') { c[0] *= 1.2; c[1] *= 1.0; c[2] *= 0.86; }
   else if (layer === 'grass') {
     // (dry, straw-coloured; green by the water, and the reeds there)
     const wet = smoothstep(40, 10, Math.min(creekD(x, z), lineNear(CANYON_RIVER_PTS, x, z).d - 12));
     c[0] *= lerp(1.8, 1.05, wet); c[1] *= lerp(1.0, 1.05, wet); c[2] *= lerp(1.2, 0.85, wet);
   }
-  else if (layer === 'mud') { c[0] *= 1.2; c[1] *= 0.95; c[2] *= 0.78; }           // (red mud)
+  else if (layer === 'mud') { c[0] *= 1.6; c[1] *= 1.25; c[2] *= 1.05; }           // (red mud)
   else if (layer === 'gravel' || layer === 'pebbles') { c[0] *= 1.42; c[1] *= 0.96; c[2] *= 0.76; }   // (the red rock's)
 };
 
@@ -266,8 +269,10 @@ export const CANYON = stretch({
   station: { x: BASE.x, z: BASE.z, name: 'Lalghati Base' }, spawn: { x: BASE.x - 12, z: BASE.z + 30, yaw: -Math.PI / 2 }, dealer: 'Lalghati Base',
   load: () => COAST.load(), baseHeight: canyonGround, roughOf: (h) => clamp((h - 60) / 220, 0.15, 0.5),
   ...TROPICAL, ground: 'canyon', trees: 'canyon', farWoods: 0.12, tint: canyonTint, tintRange: 2.5,
-  // (the grass on the tracks' humps and verges dry too)
-  vergeTint: [1.6, 1.0, 1.2],
+  // (its tracks bare red earth: no grass on their humps and verges)
+  bareTracks: true,
+  // (and dry bushes scattered over its open earth and sand, render/Grass.js)
+  scrub: 0.05,
   // (its boulders and blocks in the colours of its beds, render/Rocks.js)
   rockTint: true,
   // (each kind of tree: an acacia drops a little litter, a thor none, a dead tree its twigs; a thor's soft stems give
@@ -309,7 +314,7 @@ export const CANYON = stretch({
   alcoves: alcoveSites, alcoveWall: wallAt,
   atmosphere: { fog: 0.0004, cover: 0.62 }, air: { fog: 0.0004, cover: 0.62, sun: 1, sat: 1.1, fade: 200 },
   dust: { ...COAST.dust, [SURFACE.SAND]: [0.5, 0.26, 0.15], [SURFACE.DIRT]: [0.45, 0.22, 0.12] },
-  puddles: 5, mudFields: 2.5, rockFields: 2.5, mudTracks: 0.35, wornTracks: true, rockRelief: true, looseRocks: 4,
+  puddles: 5, mudFields: 2.5, rockFields: 2.5, mudTracks: 0.12, wornTracks: true, rockRelief: true, looseRocks: 4,
   river: { points: CANYON_RIVER_PTS, widthStart: 16, widthEnd: 22, depthStart: 1.8, depthEnd: 2.2, fords: CANYON_FORDS, shallows: [CANYON_SHALLOWS],
     levelAt: canyonLevel, valleyAt: () => [60, 26], cliffs: true },
   trails: trailsOf('canyon', CANYON_ROUTES),

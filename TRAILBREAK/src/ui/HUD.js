@@ -2,6 +2,7 @@
 // players, a rotating minimap and the full map, toasts, hints and chat.
 import { micIcon } from './VoicePanel.js';
 import { idle } from '../core/Idle.js';
+import { gradeOf } from '../game/TrailLog.js';
 import { heightGrid, splatTree, SLICE, SLICE_MS } from './MapPaint.js';
 
 const $ = (id) => document.getElementById(id);
@@ -421,7 +422,7 @@ export class HUD {
     if (net) set('p-count-n', `${players}/${net.maxPlayers || players}`);
   }
 
-  drawObjective(here, route, job = null) {
+  drawObjective(here, route, job = null, trail = null) {
     let best = null, bd = Infinity;
     for (const b of this.world.beacons) {
       if (this.found.has(b.id)) continue;
@@ -432,7 +433,7 @@ export class HUD {
     const n = this.found.size, total = this.world.beacons.length;
     const dist = (m) => (m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(1) + ' km');
     // (a delivery under way: game/Delivery.js says where to and how the load is)
-    const text = job || (route ? `<span class="route">➤</span> Route to <b>${escapeHtml(route.target.name)}</b> ${dist(route.left)}`
+    const text = job || (trail && !route ? `<i style="color:${gradeOf(trail.hard).color};font-style:normal">${'◆'.repeat(trail.hard)}</i> <b>${escapeHtml(trail.name)}</b> ${Math.floor(trail.progress * 100)}% driven` : route ? `<span class="route">➤</span> Route to <b>${escapeHtml(route.target.name)}</b> ${dist(route.left)}`
       : best ? `Beacons <b>${n}/${total}</b> · nearest: <b>${best.name}</b> ${dist(bd)}` : `All <b>${total}</b> beacons surveyed. The valley is mapped!`);
     if (el.innerHTML !== text) el.innerHTML = text;
   }
@@ -621,6 +622,17 @@ export class HUD {
     this.toastsEl.appendChild(d);
     while (this.toastsEl.children.length > 4) this.toastsEl.firstChild.remove();
     setTimeout(() => { d.style.transition = 'opacity .4s'; d.style.opacity = '0'; setTimeout(() => d.remove(), 450); }, time * 1000);
+  }
+
+  /** Onto a graded trail (game/TrailLog.js): its name, its grade and what it asks for; done: driven end to end. */
+  trail({ name, hard, len, done = false, pay = 0, driven = false }) {
+    const G = gradeOf(hard), d = document.createElement('div');
+    d.className = 'toast trail';
+    d.style.setProperty('--grade', G.color);
+    d.innerHTML = `<b>${escapeHtml(name)}</b><div><i>${'◆'.repeat(hard)}</i> ${G.name} · ${(len / 1000).toFixed(1)} km${driven ? ' · in your trail log' : ''}</div><p>${done ? `Trail driven end to end${pay ? `: $${pay.toLocaleString('en-US')}` : ''}` : G.note}</p>`;
+    this.toastsEl.appendChild(d);
+    while (this.toastsEl.children.length > 4) this.toastsEl.firstChild.remove();
+    setTimeout(() => { d.style.transition = 'opacity .4s'; d.style.opacity = '0'; setTimeout(() => d.remove(), 450); }, done ? 7000 : 5500);
   }
 
   hint(text, time = 2.5) {

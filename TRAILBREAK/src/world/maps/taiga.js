@@ -84,6 +84,9 @@ export const TAIGA_ROUTES = {
   // ruts deep, holes one after another on alternate sides, roots across it, half of it mud; the trees close in on it.
   // A truck crawls it: world/Worn.js rough)
   'Muskeg Trail': { via: [[-60, -560], [-250, -520], [-480, -470], [-640, -380], [-760, -110]], kind: 'trail', width: 2.4, rough: 1, mud: 0.5, routeGrade: 0.3 },
+  // (where the timber was dragged down to the ford track from the lookout's woods: the trunks left lying, the wet laid
+  // with corduroy, holes the skidders dug)
+  'Old Skid Road': { via: [[LOOKOUT.x, LOOKOUT.z], [560, -760], [420, -820], [250, -760], [110, -860], [CUTTING.x, CUTTING.z]], kind: 'trail', width: 2.4, routeGrade: 0.3 },
 };
 // (the trees' clearance either side of a track: the logging tracks' verges cleared back, a rough trail's overgrown)
 const CLEAR = { 'Muskeg Trail': 3.5 };
@@ -115,9 +118,9 @@ export const TAIGA = stretch({
   ...HIGHLAND, ground: 'ashwood', farWoods: 0.7, tint: taigaTint, tintRange: 2,
   // the deep mud on its tracks: three quarters of their level stretches churned to mud (mudTracks), a mud hole every
   // hundred metres or so of each, and open fields of mud the tracks run through (world/WorldGen.js), nearly two a km
-  puddles: 22, mudFields: 3, rockFields: 1.5, mudTracks: 0.75, wornTracks: true, rockRelief: true, looseRocks: 5,
+  puddles: 22, mudFields: 3, deepBogs: [{ soft: 2.8, name: 'Bearwood Quagmire' }], rockFields: 1.5, mudTracks: 0.75, wornTracks: true, rockRelief: true, looseRocks: 5,
   // its mud deep, as on a logging track in the thaw: a truck sinks to its axles in it (world/World.js softness)
-  deepMud: 2.2,
+  deepMud: 1.7,
   // its own air: fog closing in to a few hundred metres, the sky overcast, the light flat and the colours muted
   atmosphere: { fog: 0.0021, cover: 0.12 }, air: { fog: 0.0021, cover: 0.12, sun: 0.5, sat: 0.78, fade: 260 },
   mudTint: [0.24, 0.19, 0.14],

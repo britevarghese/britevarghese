@@ -7,6 +7,8 @@
 // one tap each.
 import { escapeHtml } from './HUD.js';
 import { kindOf } from '../game/EventPlay.js';
+import { GRADES } from '../world/Obstacles.js';
+import { gradeOf } from '../game/TrailLog.js';
 
 const $ = (id) => document.getElementById(id);
 const TAU = Math.PI * 2;
@@ -42,14 +44,14 @@ export class WorldMap {
     this.el = $('map'); this.cv = $('map-canvas'); this.g = this.cv.getContext('2d');
     this.card = $('map-card');
     this.view = { x: 0, z: 0, zoom: 0.6 };
-    this.layers = { events: true, beacons: true, places: true, names: true, friends: true };
+    this.layers = { events: true, beacons: true, places: true, trails: true, names: true, friends: true };
     this.sel = null;
     this.hits = [];
     this.isOpen = false;
     this.ptrs = new Map();
     this.refresh();
     this.bindInput();
-    for (const [id, key] of [['map-f-events', 'events'], ['map-f-beacons', 'beacons'], ['map-f-places', 'places'], ['map-f-names', 'names'], ['map-f-friends', 'friends']]) {
+    for (const [id, key] of [['map-f-events', 'events'], ['map-f-beacons', 'beacons'], ['map-f-places', 'places'], ['map-f-trails', 'trails'], ['map-f-names', 'names'], ['map-f-friends', 'friends']]) {
       const b = $(id);
       if (!b) continue;
       b.classList.toggle('on', this.layers[key]);
@@ -216,7 +218,12 @@ export class WorldMap {
       body = `${escapeHtml(e.desc || '')}<div class="mc-par"><span class="g">Gold ${fmtT(e.par.gold)}</span><span class="s">Silver ${fmtT(e.par.silver)}</span><span class="b">Bronze ${fmtT(e.par.bronze)}</span></div>${best ? `<div class="mc-best">Your best: ${fmtT(best)}</div>` : ''}<div class="mc-dim">Drive to the start line and press J (EVENT) to start.</div>`;
     } else if (item.kind === 'place') { sub = 'Place'; body = escapeHtml(item.desc || ''); }
     else if (item.kind === 'beacon') { sub = 'Survey beacon'; body = item.found ? 'Surveyed.' : 'Not found yet: drive into its orange light beam.'; }
-    else if (item.kind === 'friend') { sub = 'Friend'; body = item.help ? `${escapeHtml(item.name)} needs a tow!` : 'Driving here.'; }
+    else if (item.kind === 'trail') {
+      const G = gradeOf(item.hard);
+      sub = `Trail · ${fmtD(item.len)}`;
+      body = `<div class="mc-grade"><i style="color:${G.color}">${'◆'.repeat(item.hard)}</i> <b>${G.name}</b></div>${G.note}
+        <div class="mc-par"><span>${item.done ? 'In your trail log' : item.progress > 0.01 ? `${Math.round(item.progress * 100)}% driven` : `Drive all of it: $${item.pay.toLocaleString('en-US')}`}</span></div>`;
+    } else if (item.kind === 'friend') { sub = 'Friend'; body = item.help ? `${escapeHtml(item.name)} needs a tow!` : 'Driving here.'; }
     else { title = 'Waypoint'; sub = `${Math.round(item.x)}, ${Math.round(item.z)}`; body = 'A spot of your own to drive to.'; }
     const why = this.travelWhy(item, s);
     C.innerHTML = `<div class="mc-head"><b>${escapeHtml(title)}</b><span>${escapeHtml(sub)} · ${fmtD(d)} away</span><button class="mc-x" aria-label="Close">✕</button></div>
@@ -281,7 +288,7 @@ export class WorldMap {
 
   /** '' when it can be fast-travelled to, else why not (null: never). */
   travelWhy(item, s) {
-    const can = item.kind === 'event' || (item.kind === 'place' && item.travel) || (item.kind === 'beacon' && item.found) || item.kind === 'friend';
+    const can = item.kind === 'event' || item.kind === 'trail' || (item.kind === 'place' && item.travel) || (item.kind === 'beacon' && item.found) || item.kind === 'friend';
     if (!can) return item.kind === 'beacon' ? 'Find it to fast travel here' : null;
     if (s.racing) return 'No fast travel in the middle of a run';
     return '';
@@ -305,7 +312,8 @@ export class WorldMap {
         g.beginPath();
         t.points.forEach(([x, z], k) => { const [sx, sy] = this.toScreen(x, z); if (k) g.lineTo(sx, sy); else g.moveTo(sx, sy); });
         if (pass === 0) { g.strokeStyle = 'rgba(20,16,12,0.55)'; g.lineWidth = (road ? 4.6 : 3.4) * lw; g.setLineDash([]); }
-        else { g.strokeStyle = road ? '#efe4c6' : '#c99a62'; g.lineWidth = (road ? 2.6 : 1.7) * lw; g.setLineDash(road ? [] : [6 * lw, 4 * lw]); }
+        // (a graded trail in its grade's colour: world/maps/grades.js)
+        else { g.strokeStyle = road ? '#efe4c6' : GRADES[t.hard]?.color || '#c99a62'; g.lineWidth = (road ? 2.6 : 1.7) * lw; g.setLineDash(road ? [] : [6 * lw, 4 * lw]); }
         g.lineJoin = 'round'; g.lineCap = 'round';
         g.stroke();
       }
@@ -343,6 +351,7 @@ export class WorldMap {
     const showNames = Z > 0.75;
     if (this.layers.places) for (const P of this.places) this.badge(g, P, P.icon, P.always ? '#e8893a' : '#3b4a40', P.always || showNames ? P.name : null, F);
     if (this.layers.events) for (const e of s.events) this.badge(g, e, 'flag', '#f3ead7', e.name, F, '#1c241f');
+    if (this.layers.trails && Z > 0.16) for (const t of s.trails || []) this.badge(g, t, t.done ? 'tick' : 'trail', GRADES[t.hard].color, showNames ? t.name : null, F);
     if (this.layers.beacons) for (const b of s.beacons) this.badge(g, b, 'diamond', b.found ? '#7cc36a' : '#e8893a', showNames ? b.name : null, F);
     if (this.layers.friends) for (const m of s.mates) this.badge(g, m, 'truck', m.color, m.help ? `${m.name}: needs a tow` : m.name, F, null, m.help);
     // the waypoint pin
@@ -429,7 +438,7 @@ export class WorldMap {
 
 /** A stable identity for a map item, to tell whether the route goes to it. */
 export function keyOf(item) {
-  return item.kind === 'event' ? item.event.id : item.kind === 'beacon' ? item.id : item.kind === 'friend' ? item.id : item.kind === 'place' ? `${item.type}@${Math.round(item.x)},${Math.round(item.z)}` : `${Math.round(item.x)},${Math.round(item.z)}`;
+  return item.kind === 'event' ? item.event.id : item.kind === 'beacon' ? item.id : item.kind === 'trail' ? item.key : item.kind === 'friend' ? item.id : item.kind === 'place' ? `${item.type}@${Math.round(item.x)},${Math.round(item.z)}` : `${Math.round(item.x)},${Math.round(item.z)}`;
 }
 
 /** The waypoint pin. */
@@ -464,6 +473,9 @@ function glyph(g, icon, x, y, ink) {
     case 'rocks': g.beginPath(); g.ellipse(-2.5, -1, 3.6, 2.8, 0, 0, TAU); g.fill(); g.beginPath(); g.ellipse(3.6, 0.2, 2.4, 1.8, 0, 0, TAU); g.fill();
       P([-7, 5], [-4.5, 3.5], [-2, 5], [0.5, 3.5], [3, 5], [5.5, 3.5], [7, 5]); g.stroke(); break;
     case 'bus': g.strokeRect(-5, -5, 10, 9); P([-5, 0], [5, 0]); g.stroke(); g.beginPath(); g.arc(-3, 5.5, 1.3, 0, TAU); g.arc(3, 5.5, 1.3, 0, TAU); g.fill(); break;
+    // (a trail: a track winding up; driven: a tick)
+    case 'trail': P([-5, 6], [-1, 3], [-4, 0], [2, -2], [-1, -6]); g.lineWidth = 2; g.stroke(); break;
+    case 'tick': P([-5, 0], [-1.5, 4], [5, -4]); g.lineWidth = 2.4; g.stroke(); break;
     case 'flag': {
       P([-4, 7], [-4, -7]); g.stroke();
       for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { g.fillStyle = (i + j) % 2 ? ink : 'rgba(0,0,0,0)'; g.fillRect(-4 + i * 3, -7 + j * 3, 3, 3); }

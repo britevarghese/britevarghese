@@ -38,7 +38,7 @@ import { VoicePanel } from './ui/VoicePanel.js';
 import { HUD } from './ui/HUD.js';
 import { TouchControls, isTouchDevice } from './ui/Touch.js';
 import { idle, setPlaying } from './core/Idle.js';
-import { startLevel, rememberLevel } from './game/Quality.js';
+import { startLevel, ownLevel, rememberLevel, cardAdvice } from './game/Quality.js';
 
 const $ = (id) => document.getElementById(id);
 // the map: the one world, every map joined into it (the maps once driven alone are all in it, where they always were)
@@ -227,11 +227,13 @@ async function start() {
   // the graphics level this session starts at: where the last one settled on this machine, or by its graphics card the
   // first time (game/Quality.js). Told to the renderer as soon as there is one: the shaders compiled while the world
   // is put together are compiled for the level it will be drawn at (render/Renderer.js warm)
-  let autoQuality = null;
+  let autoQuality = null, card = cardAdvice();
   const startAt = () => {
     const gl = renderer.renderer.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info');
     const gpu = String((dbg && gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) || gl.getParameter(gl.RENDERER) || '');
+    if (settings.autoQuality !== false) settings.quality = ownLevel(gpu, isTouchDevice());
     autoQuality = startLevel(settings, gpu, isTouchDevice());
+    card = cardAdvice(gpu);
     renderer.setShadows(settings.shadows !== false);
     renderer.setQuality(autoQuality || settings.quality || 'high');
   };
@@ -317,6 +319,9 @@ async function start() {
   game.onAutoQuality = (level, stuck) => { rememberLevel(settings, level, stuck); save(); };
   $('m-dmg').onclick = () => game.fitSpare();          // (a tap on phones)
   window.game = game;                              // (handy in the console)
+  game.card = card;
+  const deskCards = window.trailbreakDesktop?.graphicsCards;
+  if (deskCards) deskCards().then((cards) => { game.card = cardAdvice(game.card.gpu, cards); game.onCard?.(); }).catch(() => {});
   // (the open world's maps still to come: the one the truck is nearest and looking toward next)
   if (loader) loader.score = (id) => game.regionScore(id);
   await audio.setLocalEngine(game.spec).catch(() => {});
@@ -456,6 +461,18 @@ function wireMenus(game, net) {
   $('opt-sound').onchange = () => { s.sound = $('opt-sound').checked; game.audio.setEnabled(s.sound); save(); };
   $('opt-quality').value = s.quality || 'high';
   $('opt-quality').onchange = () => { s.quality = $('opt-quality').value; s.autoQuality = false; game.changeQuality(s.quality, () => { game.autoQuality = null; }); save(); };
+  // the graphics card that draws the game, and what to do when it isn't the PC's best (game/Quality.js cardAdvice; the
+  // Windows app knows of the PC's other cards, and opens Windows' settings for them)
+  const desk = window.trailbreakDesktop;
+  const showCard = () => {
+    $('gpu-name').textContent = game.card.name || 'Unknown';
+    $('gpu-advice').textContent = game.card.advice;
+    $('gpu-advice').classList.toggle('hidden', !game.card.advice);
+    $('gpu-fix').classList.toggle('hidden', !game.card.advice || !desk?.graphicsSettings);
+  };
+  $('gpu-fix').onclick = () => desk.graphicsSettings();
+  showCard();
+  game.onCard = showCard;
   $('opt-assist').checked = s.assist;
   $('opt-assist').onchange = () => { s.assist = $('opt-assist').checked; save(); };
   $('opt-damage').value = ['realistic', 'forgiving'].includes(s.damage) ? s.damage : 'cosmetic';

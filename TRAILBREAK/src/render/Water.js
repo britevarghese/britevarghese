@@ -207,7 +207,10 @@ export class Water {
     for (const p of puddles) {
       const R = p.r + 1.5 * res, i0 = Math.ceil((p.x - R - O) / res), i1 = Math.floor((p.x + R - O) / res), k0 = Math.ceil((p.z - R - O) / res), k1 = Math.floor((p.z + R - O) / res);
       for (let k = Math.max(0, k0); k <= Math.min(N - 1, k1); k++) for (let i = Math.max(0, i0); i <= Math.min(N - 1, i1); i++) {
-        if (W[k * N + i] <= -1e8 && Math.hypot(O + i * res - p.x, O + k * res - p.z) <= R) out.set(k * N + i, p.level);
+        // (and where the ground past the rim falls away again, as in a bog's dish, down under it: level, it stood out over
+        // the lower ground as a flat sheet with straight sides)
+        const x = O + i * res, z = O + k * res;
+        if (W[k * N + i] <= -1e8 && Math.hypot(x - p.x, z - p.z) <= R) out.set(k * N + i, Math.min(p.level, world.terrain(x, z) - 0.12));
       }
     }
     // (every grid point's level, the puddles' drawn out past their rims among them: looked up in a map at every point of

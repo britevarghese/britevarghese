@@ -19,7 +19,7 @@ const SPACING = 0.6;                     // tuft grid (m)
 const VARIANTS = 4;                      // pictures of blades side by side in the texture
 
 /** Range (m) of the grass by graphics level. */
-const RANGE = { high: 44, medium: 30, low: 19 };
+const RANGE = { ultra: 58, high: 44, medium: 30, low: 19 };
 
 const hash = (x, z, s) => { const h = Math.sin(x * 127.1 + z * 311.7 + s * 74.7) * 43758.5453; return h - Math.floor(h); };
 
@@ -98,7 +98,7 @@ export class Grass {
     this.ground = ground;
     this.range = RANGE.high;
     this.chunks = new Map();
-    this.cap = Math.ceil(Math.PI * (RANGE.high + CHUNK * 1.5) ** 2 / (SPACING * SPACING));
+    this.cap = Math.ceil(Math.PI * (RANGE.ultra + CHUNK * 1.5) ** 2 / (SPACING * SPACING));
     const g = this.geometry = tuftGeometry();
     this.aPos = new THREE.InstancedBufferAttribute(new Float32Array(this.cap * 4), 4).setUsage(THREE.DynamicDrawUsage);   // x, y, z, turn
     this.aSize = new THREE.InstancedBufferAttribute(new Float32Array(this.cap * 4), 4).setUsage(THREE.DynamicDrawUsage);  // height, width, hash, -
@@ -204,6 +204,8 @@ for (int i = 0; i < 6; i++) {
     transformed.y = mix(transformed.y, aPos.y + aT * 0.03, f * 0.85);
   }
 }
+// (all of it so far in the map's own frame: out to where the map stands in the open world)
+transformed.xz += uCentre;
 vT = aT;
 #ifdef USE_MAP
 vMapUv = vec2((floor(aSize.z * ${VARIANTS}.0) + uv.x) / ${VARIANTS}.0, uv.y);
@@ -243,7 +245,7 @@ normal = normalize(vNormal);`)
     let c = this.chunks.get(key);
     if (c) return c;
     const T = this.terrain, w = this.world, out = [], tint = [0, 0, 0];
-    const grassL = T.layerIndex.grass, forestL = T.layerIndex.forest, dirtL = T.layerIndex.dirt, N = w.N;
+    const grassL = T.layerIndex.grass, forestL = T.layerIndex.forest, dirtL = T.layerIndex.dirt, sandL = T.layerIndex.sand, N = w.N;
     // (a map's reeds, map.reeds(x, z, world): the height of a reed tuft there, standing at its waters' edges and out into
     // the shallows, or 0)
     const reedsAt = w.map?.reeds;
@@ -266,19 +268,27 @@ normal = normalize(vNormal);`)
         if (hit) {
           const q = w.worn.shape(hit, x, z, 1), au = Math.abs(q.u);
           if (Math.abs(au - GAUGE) < RUT + 0.06) continue;
-          if (L === dirtL) {
+          if (L === dirtL && !w.map?.bareTracks) {
             hump = au < GAUGE - RUT - 0.1 && vnoise(q.s / 1.7, q.u, 41) > 0.42;
             edge = hump || (au + (vnoise(q.s / 1.25, au * 1.6, 42) - 0.5) * 0.7 > q.W + 0.1 && au + (tn(q.s * 0.45, 2.9 + au * 0.7) - 0.5) * 0.9 + (tn(q.s * 1.9, 7.7 + au * 2.3) - 0.5) * 0.4 < VERGE_OUT);
           }
         }
         const reed = reedsAt ? reedsAt(x, z, w) : 0;
-        if (L !== grassL && !(L === forestL && r < 0.12) && !edge && !reed) continue;
+        // (a desert map's scrub, map.scrub: the share of its open earth and sand with a dry bush on it, off its tracks)
+        const bush = w.map?.scrub && (L === dirtL || L === sandL) && hash(x, z, 8) < w.map.scrub * 2 * vnoise(x / 14, z / 14, 43) && !(hit && Math.abs(hit.u) < 2.6);
+        if (L !== grassL && !(L === forestL && r < 0.12) && !edge && !reed && !bush) continue;
         if (w.deformGrid.get(x, z) > 0.03) continue;                    // flattened into the ruts
         if (reed) {
           // (tall, narrow and green, the grass's colour)
           const y = w.terrain(x, z);
           T.tintAt(grassL, x, z, y, 0, tint);
           out.push(x, y - 0.05, z, hash(x, z, 5) * 6.283, reed * (0.85 + 0.3 * hash(x, z, 4)), 0.45 + 0.3 * hash(x, z, 6), r, tint[0] * 0.95, tint[1] * 1.08, tint[2] * 0.8);
+          continue;
+        }
+        if (bush) {
+          // (low, round, grey-green to straw; several tufts of it at a spot)
+          const y = w.terrain(x, z), g = hash(x, z, 9), n = 3 + Math.floor(g * 3), h = 0.28 + 0.4 * hash(x, z, 4);
+          for (let j = 0; j < n; j++) out.push(x + (hash(x, z, 10 + j) - 0.5) * 0.5, y - 0.05, z + (hash(x, z, 20 + j) - 0.5) * 0.5, hash(x, z, 30 + j) * 6.283, h * (0.8 + 0.4 * hash(x, z, 40 + j)), 0.5 + 0.35 * h, r * 0.5, 1.5 + 0.7 * g, 1.05 + 0.1 * g, 1.9);
           continue;
         }
         const y = w.terrain(x, z);

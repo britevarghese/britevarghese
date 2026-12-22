@@ -57,7 +57,7 @@ export class PerfMeter {
     if (this.on) { this.stats = new FrameStats(); this.gl.info.reset(); this.el.textContent = ''; }
   }
 
-  /** At the start of each frame. more: { level (drawn), chosen, maps: [in, of] or null }. */
+  /** At the start of each frame. more: { level (drawn), chosen, card (the graphics card's name), maps: [in, of] or null }. */
   frame(more) {
     if (!this.on) return;
     const now = performance.now(), info = this.gl.info.render;
@@ -70,10 +70,11 @@ export class PerfMeter {
     const s = this.stats.read(), fps = Math.round(s.fps);
     const tone = fps >= 55 ? 'ok' : fps >= 40 ? 'mid' : 'bad', wt = s.worst > 100 ? 'bad' : s.worst > 50 ? 'mid' : 'ok';
     const level = more.level + (more.chosen && more.chosen !== more.level ? ` (set: ${more.chosen})` : '');
-    // (four short lines: it shares the top of the screen with the messages)
+    // (four or five short lines: it shares the top of the screen with the messages)
     this.el.innerHTML = `<b class="${tone}">${fps} fps</b> ${s.ms < 1000 ? s.ms.toFixed(1) : Math.round(s.ms)} ms`
       + `<br>worst <b class="${wt}">${Math.round(s.worst)} ms</b> · ${s.late} late in 10 s`
       + `<br>${level} · ${big(this.draws)} draws · ${big(this.tris)} tris`
+      + (more.card ? `<br>${more.card.replace(/[<>&]/g, '')}` : '')
       + (more.maps ? `<br>maps ${more.maps[0]}/${more.maps[1]} loading` : '');
   }
 }

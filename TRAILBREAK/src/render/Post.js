@@ -18,6 +18,7 @@
 //     highlights, a soft vignette, and a trace of noise so the sky's gradients don't band
 import * as THREE from 'three';
 import { compilePart } from './Warm.js';
+import { atLeast } from '../game/Quality.js';
 
 const TRI = new THREE.BufferGeometry();                // (one triangle over the whole screen)
 TRI.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
@@ -343,16 +344,16 @@ export class Post {
   /** 'high': 4x multisampling and a long blur; 'medium': 2x and a shorter one. */
   setQuality(q) {
     this.quality = q;
-    const samples = q === 'high' ? 4 : 2;
+    const samples = atLeast(q, 'high') ? 4 : 2;
     if (this.sceneRT.samples !== samples) { this.sceneRT.samples = samples; this.sceneRT.dispose(); }
     this.setBlur(q);
   }
 
   /** The blur's length and the occlusion's points (how many samples their shaders take: compiled in) for a graphics level. */
   setBlur(q) {
-    const n = q === 'high' ? 12 : 8, m = this.blur.material;
+    const n = atLeast(q, 'high') ? 12 : 8, m = this.blur.material;
     if (m.defines.SAMPLES !== n) { m.defines.SAMPLES = n; m.needsUpdate = true; }
-    const a = q === 'high' ? 14 : 8, o = this.ao.material;
+    const a = atLeast(q, 'high') ? 14 : 8, o = this.ao.material;
     if (o.defines.AO_SAMPLES !== a) { o.defines.AO_SAMPLES = a; o.needsUpdate = true; }
   }
 

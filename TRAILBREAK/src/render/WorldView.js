@@ -7,6 +7,7 @@ import { TerrainRenderer } from './Terrain.js';
 import { loadGround } from './Ground.js';
 import { Vegetation } from './Vegetation.js';
 import { Grass } from './Grass.js';
+import { Stones } from './Stones.js';
 import { Tea } from './Tea.js';
 import { Rocks } from './Rocks.js';
 import { Roots } from './Roots.js';
@@ -138,7 +139,7 @@ export class RegionView {
     v.rocks = new Rocks(W, v.group, ground);
     await tick();
     // (a rough track's roots across it: render/Roots.js)
-    v.roots = W.worn?.lines.some((l) => l.rough) ? new Roots(W, v.group) : null;
+    v.roots = W.worn?.lines.some((l) => l.rough || l.obs?.some((o) => o.k === 'log' || o.k === 'corduroy')) ? new Roots(W, v.group) : null;
     await tick();
     v.ledges = M.ledges ? new Ledges(W, v.group, ground) : null;
     await tick();
@@ -171,6 +172,7 @@ export class RegionView {
     v.vegetation = await Vegetation.create(region.world, v.host);
     await tick();
     v.grass = new Grass(region.world, v.terrain, v.group, ground, v.vegetation.uniforms, { centre: [region.cx, region.cz] });
+    v.stones = new Stones(region.world, v.terrain, v.group);
     await tick();
     v.vegetation.setOrigin(region.cx, region.cz);
     v.breakView = new BreakView(v.group, region.world, v.vegetation, v.localEffects, audio);
@@ -271,12 +273,16 @@ export class WorldView {
     };
     this.grass = {
       update: (camera, dt, push = []) => each((v) => {
-        if (!near(v, camera, NEAR.grass)) { v.grass.mesh.visible = false; return; }
+        if (!near(v, camera, NEAR.grass)) { v.grass.mesh.visible = false; v.stones.mesh.visible = false; return; }
         v.grass.mesh.visible = true;
-        v.grass.update(cam(v, camera), dt, push.map((w) => ({ ...w, x: w.x - v.region.cx, z: w.z - v.region.cz })));
+        // (and the loose stones about the tracks: render/Stones.js)
+        v.stones.mesh.visible = v.stones.range > 0;
+        const c = cam(v, camera);
+        v.stones.update(c);
+        v.grass.update(c, dt, push.map((w) => ({ ...w, x: w.x - v.region.cx, z: w.z - v.region.cz })));
       }),
       markDirty: (perMap) => { for (const [id, keys] of perMap) self.viewOf(id)?.grass.markDirty(keys); },
-      setQuality: (q) => each((v) => v.grass.setQuality(q)),
+      setQuality: (q) => each((v) => { v.grass.setQuality(q); v.stones.setQuality(q); }),
       get meshes() { return V.map((v) => v.grass.mesh); },
       get mesh() { return null; },
     };
@@ -337,7 +343,7 @@ export class WorldView {
     const beyond = (x, z) => this.world.terrain(x + region.cx, z + region.cz);
     const v = await RegionView.create(region, this.renderer, { quality: this.quality, audio: this.audio, effects: this.effects, beyond, views: this.views, ...opts });
     const s = this.settings;
-    v.terrain.setQuality(s.quality); v.grass.setQuality(s.quality); v.tea?.setQuality(s.quality);
+    v.terrain.setQuality(s.quality); v.grass.setQuality(s.quality); v.stones.setQuality(s.quality); v.tea?.setQuality(s.quality);
     v.terrain.split = this.far.split; v.terrain.shadows = this.far.shadows ?? true;
     if (s.detail != null) v.vegetation.setDetailRange(s.detail);
     v.vegetation.setShadows(s.shadows); v.rocks.setShadows(s.shadows); v.roots?.setShadows(s.shadows); v.tea?.setShadows(s.shadows);

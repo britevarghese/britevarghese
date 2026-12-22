@@ -13,6 +13,7 @@ import { BEACON_RADIUS, MAP_HALF } from '../world/maps/index.js';
 import { park } from '../world/homes.js';
 import { EventPlay } from '../game/EventPlay.js';
 import { Delivery } from '../game/Delivery.js';
+import { TrailLog, trailPay } from '../game/TrailLog.js';
 import { cargoOf } from '../game/Jobs.js';
 import { EventCourse } from '../render/EventCourse.js';
 import { BoardsView } from '../render/BoardsView.js';
@@ -32,7 +33,7 @@ import { retroLights } from '../render/RoadMarkings.js';
 import { beginTerrainFrame } from '../render/Terrain.js';
 import { setHurry, idle } from './Idle.js';
 import { PerfMeter } from '../ui/PerfMeter.js';
-import { LevelSwitch } from '../game/Quality.js';
+import { LevelSwitch, LEVELS, atLeast } from '../game/Quality.js';
 import { TrackMap } from '../render/TrackMap.js';
 import { Rain } from '../render/Rain.js';
 import { WEATHER_UNIFORMS } from '../render/Weather.js';
@@ -202,6 +203,9 @@ export class Game {
     if (mini) mini.onclick = () => { if (!this.mapOpen && !this.paused) this.toggleMap(); };
     // (the open world's maps in it already: those that come in later, regionIn)
     this.knownRegions = new Set((this.world.regions || []).map((r) => r.id));
+    // the trails driven end to end (game/TrailLog.js), kept with the career
+    this.trailLog = this.world.regions ? new TrailLog(this.career ? this.career.d.trails ||= [] : []) : null;
+    for (const r of this.world.regions || []) this.trailLog.add(r.id, r.world.worn, r.half);
     for (const r of this.world.regions || []) this.hud.drawRegion(r);
   }
 
@@ -212,6 +216,7 @@ export class Game {
   regionIn(region) {
     if (!this.knownRegions.has(region.id)) {
       this.knownRegions.add(region.id);
+      this.trailLog?.add(region.id, region.world.worn, region.half);
       const ev = this.world.eventsOf(region);
       this.events.add(ev);
       this.course.addStarts(ev.filter((e) => this.events.byId.get(e.id) === e));
@@ -266,10 +271,42 @@ export class Game {
       mates: [...this.remotes.values()].filter((r) => r.state).map((r) => ({ kind: 'friend', id: r.id, name: r.name, color: r.color, help: !!r.help, x: r.model.root.position.x, z: r.model.root.position.z })),
       events: this.events.events.map((e) => ({ kind: 'event', event: e, name: e.name, x: e.start.x, z: e.start.z, best: this.career?.best(e.id)?.time })),
       beacons: this.world.beacons.map((b) => ({ kind: 'beacon', id: b.id, name: b.name, x: b.x, z: b.z, found: this.found.has(b.id) })),
+      trails: this.trailHeads(),
       route: this.route,
       racing: this.events.racing,
       mode: this.modeMarks(),
     };
+  }
+
+  /** The graded trails (game/TrailLog.js) on the map, each at its start: how hard, how long, how much of it is driven. */
+  trailHeads() {
+    const L = this.trailLog;
+    return L ? [...L.trails.values()].filter((t) => t.first).map((t) => {
+      const r = this.world.byId.get(t.region);
+      return { kind: 'trail', key: t.key, name: t.name, x: t.first.x + r.cx, z: t.first.z + r.cz, hard: t.hard, len: t.len, done: L.isDone(t.key), progress: L.progress(t), pay: trailPay(t.len, t.hard) };
+    }) : [];
+  }
+
+  /** The trail under the truck, while there is some of it to drive yet (for the objective's line). */
+  trailOn() {
+    const L = this.trailLog, t = L?.on;
+    return t && L.onT > 0.8 && !L.isDone(t.key) ? { name: t.name, hard: t.hard, progress: L.progress(t) } : null;
+  }
+
+  /** Where the truck is on the graded trails: onto one, its name and grade; driven to its end, the log's (and its pay). */
+  checkTrail(dt) {
+    const L = this.trailLog, p = this.vehicle.pos, r = L && this.world.regionAt(p.x, p.z);
+    if (!r) return;
+    const w = r.world.worn, ev = L.step(dt, r.id, w, w?.nearest(p.x - r.cx, p.z - r.cz));
+    if (ev?.enter && !this.events.racing) this.hud.trail({ ...ev.enter, driven: L.isDone(ev.enter.key) });
+    if (ev?.finish) {
+      this.hud.trail({ ...ev.finish, done: true, pay: ev.pay });
+      this.audio.chirp?.();
+      this.career?.add(ev.pay, `Trail driven: ${ev.finish.name}`);
+      this.career?.save();
+      const n = L.tally;
+      if (n.n === n.total && this.world.complete) this.hud.toast(`All ${n.total} trails driven, end to end. Nothing left to prove!`, true, 8);
+    }
   }
 
   /** Set the satnav's waypoint to a thing on the map (a friend: their truck, wherever it goes). */
@@ -1602,7 +1639,7 @@ export class Game {
   // ---------------------------------------------------------------- frame
   frame(dt) {
     const I = this.input, v = this.vehicle, W = v.winch;
-    if (this.meter?.on) this.meter.frame({ level: this.renderer.quality || this.quality(), chosen: this.settings.quality || 'high', maps: this.world.total && !this.world.complete ? [this.world.view?.views.length ?? this.world.regions.length, this.world.total] : null });
+    if (this.meter?.on) this.meter.frame({ level: this.renderer.quality || this.quality(), chosen: this.settings.quality || 'high', card: this.card?.name, maps: this.world.total && !this.world.complete ? [this.world.view?.views.length ?? this.world.regions.length, this.world.total] : null });
     // (a fast travel waiting on a map, or the truck within a kilometre of one not in yet: the maps' building not left
     // to the idle time between frames, core/Idle.js)
     if ((this.hurryT = (this.hurryT || 0) - dt) <= 0) {
@@ -1719,7 +1756,11 @@ export class Game {
       this.safe = { x: v.pos.x, z: v.pos.z, yaw: Math.atan2(v.fwd.x, v.fwd.z) };
     }
 
-    // ruts -> terrain
+    // ruts -> terrain (and soupy mud running back into them: not under a truck, ours or a friend's)
+    const keep = this.settleKeep ||= [];
+    keep.length = 0; keep.push(v.pos);
+    for (const r of this.remotes.values()) if (r.state) keep.push(r.model.root.position);
+    this.world.settle(dt, keep);
     const dirty = this.world.deformGrid.takeDirty();
     if (dirty) { this.terrain.markDirty(dirty); this.grass.markDirty(dirty); this.tea?.markDirty(dirty); }
 
@@ -1782,6 +1823,7 @@ export class Game {
     const speed = v.speed;
     const R = v.spec.tyre.radius;
     for (const w of v.wheels) this.effects.wheel(`me-${w.index}`, w, dt, speed, w.hub.x, w.hub.y, w.hub.z, w.headX, w.headZ, R);
+    this.effects.mud('me', dt, v, this.world);                       // (and the body ploughing through deep mud)
     // and the tracks they leave in the ground (render/TrackMap.js)
     if (!this.tracks) {
       this.tracks = new TrackMap(this.quality() === 'low' ? 256 : 512);
@@ -1862,6 +1904,7 @@ export class Game {
     if (this.world.airAt) this.renderer.setAir(this.rainAir(this.world.airAt(camPos.x, camPos.z)));
 
     this.checkBeacons();
+    this.checkTrail(dt);
 
     // sound
     const remotes = [...this.remotes.values()].filter((r) => r.state).map((r) => ({ id: r.id, spec: r.spec, pos: r.model.root.position, rpm: r.state.rpm, thr: r.state.thr }));
@@ -1902,7 +1945,7 @@ export class Game {
       if (this.chat.available !== !!this.net?.connected) this.chat.setAvailable(!!this.net?.connected);
       const run = this.events.run, courseLine = run && run.phase !== 'finished' && run.event.line;
       this.hud.drawMinimap(v.pos, heading, mates, courseLine ? { points: courseLine } : this.route, this.modeMarks());
-      this.hud.drawObjective(v.pos, this.route, this.delivery.objective(this.route));
+      this.hud.drawObjective(v.pos, this.route, this.delivery.objective(this.route), this.trailOn());
       const vp = this.voicePanel;
       const list = [{ name: this.name, color: this.myColor, me: true, help: this.helpOn, tag: this.events.tagFor(this.net?.id), voice: vp?.stateOf(null) },
         ...mates.map((r) => ({ name: r.name, color: r.color, help: r.help, tag: this.events.tagFor(r.id), voice: vp?.stateOf(this.voice.peers.get(r.id)) }))];
@@ -1919,7 +1962,7 @@ export class Game {
     if (m.mirrors && !this.noRender) {
       // (and the trees as their cards: their models, every near tree whichever way a mirror looks, cost a mirror's
       // picture over a million triangles a frame on high graphics)
-      m.mirrors.update(this.renderer.renderer, this.scene, this.renderer.camera, q === 'high' ? 1 : q === 'medium' ? 2 : 0, [...(this.grass.meshes || [this.grass.mesh]), this.tea?.mesh].filter(Boolean),
+      m.mirrors.update(this.renderer.renderer, this.scene, this.renderer.camera, atLeast(q, 'high') ? 1 : q === 'medium' ? 2 : 0, [...(this.grass.meshes || [this.grass.mesh]), this.tea?.mesh].filter(Boolean),
         (on) => this.vegetation.cardsOnly?.(on));
     }
     // (the tyres' tracks drawn into their picture before the frame that shows them)
@@ -1970,7 +2013,7 @@ export class Game {
     p.t = 0; p.n = 0; p.sum = 0;
     if (p.grace > 0) { p.grace -= 4; return; }
     if (this.settings.autoQuality === false || this.noRender || p.stepping) return;
-    const LEVELS = ['low', 'medium', 'high'], now = LEVELS.indexOf(this.quality()), chosen = LEVELS.indexOf(this.settings.quality || 'high');
+    const now = LEVELS.indexOf(this.quality()), chosen = LEVELS.indexOf(this.settings.quality || 'high');
     p.slow = p.fps < 52 ? p.slow + 1 : 0;
     p.fast = p.fps >= 58 ? p.fast + 1 : 0;
     let to = now;
@@ -2028,8 +2071,8 @@ export class Game {
   applyQuality() {
     const q = this.quality();
     this.renderer.setQuality(q);
-    this.vegetation.setDetailRange(q === 'high' ? 340 : q === 'medium' ? 240 : 150);
-    this.terrain.split = q === 'high' ? 2.1 : q === 'medium' ? 1.8 : 1.5;
+    this.vegetation.setDetailRange(q === 'ultra' ? 440 : q === 'high' ? 340 : q === 'medium' ? 240 : 150);
+    this.terrain.split = q === 'ultra' ? 2.5 : q === 'high' ? 2.1 : q === 'medium' ? 1.8 : 1.5;
     this.terrain.setQuality(q);
     this.grass.setQuality(q);
     this.tea?.setQuality(q);

@@ -36,6 +36,8 @@ export function soft(surface = SURFACE.MUD, h = 0, softness = 1, wet = false) {
     surfaceAt: () => s,
     softness: () => softness,
     deform: (x, z, fx, fz, hw, hl, press, dig) => grid.stamp(x, z, fx, fz, hw, hl, press, dig, () => Math.max(s.maxSink * Math.sqrt(softness), s.loose || 0)),
+    shove: (x, z, fx, fz, hw, r, deep, part) => grid.shove(x, z, fx, fz, hw, r, deep, part, () => Math.max(s.maxSink * Math.sqrt(softness), s.loose || 0)),
+    fill: (x, z, r, up) => grid.fill(x, z, r, up),
     rutsAcross: across(grid),
   };
 }
@@ -49,6 +51,7 @@ export function softSlope(deg, surface = SURFACE.SAND) {
     height: (x, z) => z * t - grid.get(x, z),
     surfaceAt: () => s,
     deform: (x, z, fx, fz, hw, hl, press, dig) => grid.stamp(x, z, fx, fz, hw, hl, press, dig, () => Math.max(s.maxSink, s.loose || 0)),
+    shove: (x, z, fx, fz, hw, r, deep, part) => grid.shove(x, z, fx, fz, hw, r, deep, part, () => Math.max(s.maxSink, s.loose || 0)),
     rutsAcross: across(grid),
   };
 }
@@ -139,6 +142,7 @@ export function bogPatch(soft = 4, out = 1.2, half = 3) {
     surfaceAt: (x, z) => (boardsTop(g.boards, x, z) > -Infinity ? SURFACES[SURFACE.ROAD] : s),
     softness: k,
     deform: (x, z, fx, fz, hw, hl, press, dig) => grid.stamp(x, z, fx, fz, hw, hl, press, dig, (px, pz) => Math.max(s.maxSink * Math.sqrt(k(px, pz)), s.loose || 0)),
+    shove: (x, z, fx, fz, hw, r, deep, part) => grid.shove(x, z, fx, fz, hw, r, deep, part, (px, pz) => Math.max(s.maxSink * Math.sqrt(k(px, pz)), s.loose || 0)),
     rutsAcross: across(grid),
   };
   return g;

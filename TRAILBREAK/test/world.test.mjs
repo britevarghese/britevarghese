@@ -322,7 +322,8 @@ test('the open world: the ruts across a tyre (rutsAcross, for the ruts\' walls) 
       const s = A.world.surfaceId(cx, cz);
       if (s === SURFACE.MUD || s === SURFACE.RIVERBED) { mud++; assert.ok(out.every((d) => d === 0)); continue; }
       for (let k = -4; k <= 4; k++) {
-        const e = G.depth(cx + ax * k * 0.125, cz + az * k * 0.125, A.world.wearAt), d = Math.abs(e - out[k + 4]);
+        // (the ruts alone: a trail's ledges, rocks and holes, world/Obstacles.js, are no walls to steer against)
+        const px = cx + ax * k * 0.125, pz = cz + az * k * 0.125, hit = G.nearest(px, pz), e = G.depth(px, pz, A.world.wearAt) + (hit ? G.lift(hit, px, pz) : 0), d = Math.abs(e - out[k + 4]);
         n++; sum += d; worst = Math.max(worst, d); deep = Math.max(deep, e);
       }
     }
@@ -433,16 +434,19 @@ test('the open world: deep bogs by Kashid and the rocks at the Kundalika ford, t
   }
   // both listed to go to (ui/WorldMap.js), the rocks whether the ghat is in yet or not
   const O = W.offroad();
-  assert.deepEqual(O.map((q) => q.type).sort(), ['bog', 'bog', 'rocks']);
+  const named = REGIONS.flatMap((R) => (R.map.deepBogs || []).map((b) => b.name)).sort();
+  assert.ok(named.length >= 14 && new Set(named).size === named.length, 'a named bog in every region but the canyon');
+  assert.deepEqual(O.filter((q) => q.type === 'bog').map((q) => q.name).sort(), named);
+  assert.equal(O.filter((q) => q.type === 'rocks').length, 1);
   assert.ok(O.every((q) => W.regionDefAt(q.x, q.z)?.id === q.region && q.from), 'each where it says, and where to come to it from');
   // listed whether the coast is in yet or not: where its definition says the generator puts them, which it does
-  regionById('coast').map.deepBogs.forEach((b, i) => {
-    const [x, z, r] = bogs[i], at = BOG_SPOTS.coast[i];
+  for (const R of REGIONS) (R.map.deepBogs || []).forEach((b, i) => {
+    const [x, z, r] = W.byId.get(R.id).world.data.deepBogs[i], at = BOG_SPOTS[R.id][i];
     assert.ok(Math.hypot(at[0] - x, at[1] - z) < 1 && Math.abs(at[2] - r) < 1, `${b.name} where BOG_SPOTS says (${at.join(', ')}), made at ${x.toFixed(1)}, ${z.toFixed(1)}, r ${r.toFixed(1)}`);
   });
   const none = new OpenWorld().offroad(), byName = (L, n) => L.find((q) => q.name === n);
-  assert.deepEqual(none.map((q) => q.type).sort(), ['bog', 'bog', 'rocks'], 'with no map in yet');
-  for (const n of ['Kashid Bog', 'Coast Road Bog']) assert.ok(Math.hypot(byName(none, n).x - byName(O, n).x, byName(none, n).z - byName(O, n).z) < 1, `${n} in the same place before the coast is in`);
+  assert.deepEqual(none.map((q) => q.name).sort(), O.map((q) => q.name).sort(), 'with no map in yet');
+  for (const n of named) assert.ok(Math.hypot(byName(none, n).x - byName(O, n).x, byName(none, n).z - byName(O, n).z) < 1, `${n} in the same place before the coast is in`);
 });
 
 test('the open world: no building\'s yard cuts a step into a track (a house\'s yard below the Anapara Track did)', async () => {

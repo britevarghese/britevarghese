@@ -4,9 +4,13 @@
 // render/Terrain.js: the tube is the bump the tyres climb, its top the bump's top and as wide at half its height).
 // Only on firm ground, as the physics has them (in mud they are buried). One static mesh for a map's roots: a few
 // hundred, made once.
+//
+// And the trunks a graded trail has across it (world/Obstacles.js log, corduroy): each a log lying where the physics
+// climbs it, as far out of the ground, its ends sawn or broken off, its bark rubbed through where the wheels go over.
 import * as THREE from 'three';
 import { WornTracks, GAUGE } from '../world/Worn.js';
-import { vnoise } from '../world/Noise.js';
+import { LOG_HALF, LOG_GAP, logR } from '../world/Obstacles.js';
+import { vnoise, hash2 } from '../world/Noise.js';
 
 const ACROSS = 2.2;        // m either side of the wheel line a root is followed out to (it thins to nothing by then)
 const STEP = 0.14;         // m between a root's rings
@@ -57,6 +61,12 @@ export class Roots {
         }
       }
     }
+    for (const L of G.lines) {
+      for (const o of L.obs || []) {
+        if (o.k === 'log') log(world, G, L, (o.a + o.b) / 2, o.skew, o.h, o.seed, pos, col, idx);
+        else if (o.k === 'corduroy') for (let j = 0; j < o.n; j++) log(world, G, L, o.a + 0.6 + j * LOG_GAP, 0, o.h, o.seed + j * 7, pos, col, idx);
+      }
+    }
     this.mesh = null;
     if (!idx.length) return;
     const geo = new THREE.BufferGeometry();
@@ -74,6 +84,42 @@ export class Roots {
   setShadows(on) { if (this.mesh) this.mesh.castShadow = on; }
 
   dispose() { if (this.mesh) { this.mesh.geometry.dispose(); this.mesh.material.dispose(); } }
+}
+
+/**
+ * A log across track L at s along it (at a slant, skew), its top h over the ground: a round trunk, straight, a little
+ * thicker at one end, its cut ends pale; the bark furrowed, gone to pale wood under the wheels, mossy towards its ends.
+ */
+const LOG_SIDES = 12;
+function log(world, G, L, s0, skew, h, seed, pos, col, idx) {
+  const p = {}, r = logR(h), R = (k) => hash2(k, seed, 811), l0 = -LOG_HALF - 0.5 * R(1), l1 = LOG_HALF + 0.5 * R(2), N = 22, base = pos.length / 3, taper = (R(3) - 0.5) * 0.12, tone = 0.8 + 0.4 * R(4), end = [];
+  for (let k = 0; k <= N; k++) {
+    const u = l0 + (l1 - l0) * k / N, s = s0 + skew * u;
+    if (!G.pointAt(L, Math.max(0, Math.min(L.len, s)), p)) return;
+    const off = WornTracks.wander(L, s) * G.free(p.x, p.z) + u, x = p.x - p.dz * off, z = p.z + p.dx * off;
+    const g = world.terrainBase(x, z), rr = r * (1 + taper * u / LOG_HALF), y = g + h - r;
+    if (k === 0 || k === N) end.push([x, y, z, rr]);
+    // (across it: along the track, turned by its slant)
+    const cl = Math.hypot(1, skew), ax = (p.dx + p.dz * skew) / cl, az = (p.dz - p.dx * skew) / cl;
+    const worn = 1 - sstep(0.18, 0.42, Math.abs(Math.abs(u) - GAUGE)), moss = sstep(1.3, 2.3, Math.abs(u)) * R(5);
+    for (let j = 0; j < LOG_SIDES; j++) {
+      const t = j / LOG_SIDES * Math.PI * 2, cs = Math.cos(t), sn = Math.sin(t), ridge = vnoise(j * 1.3 + seed, k * 0.5, 812), q = rr * (1 - 0.07 * ridge * (1 - worn));
+      pos.push(x + ax * cs * q, y + sn * q, z + az * cs * q);
+      const up = Math.max(0, sn), t1 = tone * (0.6 + 0.4 * up) * (1.15 - 0.6 * ridge), rub = worn * sstep(0.35, 0.9, sn) * 0.9, green = moss * sstep(0.1, 0.8, sn) * 0.7;
+      for (let c = 0; c < 3; c++) col.push((BARK[c] * t1 * (1 - rub) + WOOD[c] * tone * rub) * (1 - green) + MOSS[c] * green);
+    }
+  }
+  for (let k = 0; k < N; k++) for (let j = 0; j < LOG_SIDES; j++) {
+    const a = base + k * LOG_SIDES + j, b = base + k * LOG_SIDES + (j + 1) % LOG_SIDES, c = a + LOG_SIDES, d = b + LOG_SIDES;
+    idx.push(a, b, c, b, d, c);
+  }
+  // (its ends: the sawn wood, corners of its own so its edge is sharp)
+  for (const e of [0, 1]) {
+    const from = base + (e ? N * LOG_SIDES : 0), at = pos.length / 3, [x, y, z] = end[e];
+    pos.push(x, y, z); for (let c = 0; c < 3; c++) col.push(WOOD[c] * 0.8 * tone);
+    for (let j = 0; j < LOG_SIDES; j++) { for (let c = 0; c < 3; c++) pos.push(pos[(from + j) * 3 + c]); for (let c = 0; c < 3; c++) col.push(WOOD[c] * tone * (0.9 + 0.2 * hash2(j, seed, 813))); }
+    for (let j = 0; j < LOG_SIDES; j++) { const a = at + 1 + j, b = at + 1 + (j + 1) % LOG_SIDES; if (e) idx.push(at, a, b); else idx.push(at, b, a); }
+  }
 }
 
 /**

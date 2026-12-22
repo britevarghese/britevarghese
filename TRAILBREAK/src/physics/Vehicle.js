@@ -56,6 +56,8 @@ const SOIL_GIVE = 0.12, CREEP_T0 = 3;
 const RUT_WALL = 0.6, RUT_DEEP = 0.12, RUT_PLAY = 0.12, RUT_TOP = 0.3;
 const RUT_AHEAD = 0.45, RUT_STEP = 0.125, RUT_N = 4;
 const RUT_ROLL = 1.5;    // m/s: a tyre rolling slower is drawn into the rut ahead less (spinning on the spot, not at all)
+const SEEP = 0.12;                  // m/s: how fast soupy mud runs in under a tyre hanging in its hole
+const BELLY_AREA = 0.16;  // m2 of the floor or skid plate about each of the hull's points that does
 const UNDER_AREA = 0.03;  // m2 of a diff housing's or spring plate's underside that bears on soft ground
 // a tread in sticky mud (clog): its voids pack as it rolls through (CLOG_IN per metre of tread through it), and the
 // tyre goes over to a slick that grips the less (the tread's clogLoss, physics/Upgrades.js TREADS); turned faster than
@@ -268,6 +270,7 @@ export class Vehicle {
     this.airSupply = false;        // at the station's air line (the game sets it)
     this.setPressure(this.psiTarget);
     this.hullContact = 0;          // strongest hull impact this frame (for sounds)
+    this.belly = 0;                // how much of it rests on its belly in soft ground (0 to 1: 1.5 t and more)
     this.hullPeak = 0;             // the hardest since the game last read it (and zeroed it)
     this.knock = 0;                // how fast the body or an axle struck the ground this step (closing speed, m/s)
     this.knockPeak = 0;            // the hardest since the game last read it (and zeroed it)
@@ -728,8 +731,13 @@ export class Vehicle {
       const mq = this.mass / 4;
       w.cxDamp = 2 * 0.55 * Math.sqrt(slipStiffness(N, surf, tyre) / tyre.relaxX * mq) * adh * low;
       w.cyDamp = 2 * 0.6 * Math.sqrt(corneringStiffness(N, surf, tyre) / tyre.relaxY * mq) * adh * low;
+      // (it is the tread's own grip, and no more than the ground gives: past that, over soft ground whose grip comes on
+      // slowly, it held a tyre that should have been spinning to twice what mud can)
+      const sx = w.omega * rw - vx, most = w.mu * N, rx = most - Math.sign(sx) * w.Fshape, ry = most + Math.sign(vy) * w.FyShape;
+      if (w.cxDamp * Math.abs(sx) > rx) w.cxDamp = Math.max(0, rx) / Math.abs(sx);
+      if (w.cyDamp * Math.abs(vy) > ry) w.cyDamp = Math.max(0, ry) / Math.abs(vy);
       // rolling resistance (more in soft ground and in water; mud tyres and soft tyres roll harder on firm ground)
-      const crr = surf.rr * (surf.sink > 0 ? tyre.rrMul || 1 : tyre.rrFirm || 1) + surf.drag * w.sink + (surf.visc || 0) * avx + (w.water > 0.15 ? 0.04 : 0) + (flat ? 0.09 : 0);
+      const crr = surf.rr * (surf.sink > 0 ? tyre.rrMul || 1 : tyre.rrFirm || 1) + surf.drag * w.sink * (surf.id === SURFACE.MUD ? 1 + w.sink / 0.3 : 1) + (surf.visc || 0) * avx + (w.water > 0.15 ? 0.04 : 0) + (flat ? 0.09 : 0);
       w.rr = crr * N;
       w.torque = -rw * w.Fshape + rw * w.cxDamp * vx - crr * N * rw * Math.tanh(w.omega * 2) - 0.6 * Math.tanh(w.omega);
       w.damp = w.cxDamp * rw * rw;
@@ -922,7 +930,16 @@ export class Vehicle {
         const give = 1 - (surf.rate || 0) * Math.exp(-w.dwell / SOIL_GIVE)
           + (surf.creep || 0) * Math.min(1, Math.max(0, (soft - 0.5) / 1.7)) * Math.log1p(w.dwell / CREEP_T0);
         const zEq = Math.min(surf.maxSink * Math.sqrt(soft), Math.pow(pKPa * soft / surf.sink, 1 / surf.n) * give);
-        w.sink = ground.deform(w.cx, w.cz, w.fX, w.fZ, tyre.footW * 0.5, contactLen * 0.5, zEq, dig);
+        // (and worked by the tyre rolling through, it goes softer: Surfaces.js knead; a spinning one digs the faster the
+        // softer it is)
+        const roll = Math.min(1, Math.abs(w.vHub.x * w.fX + w.vHub.z * w.fZ) * dt / contactLen);
+        w.sink = ground.deform(w.cx, w.cz, w.fX, w.fZ, tyre.footW * 0.5, contactLen * 0.5, zEq, dig * Math.sqrt(soft) + (surf.knead || 0) * zEq * roll);
+        // (soft mud gives way ahead of the tyre, which ploughs through it: only firm mud leaves it a wall to climb)
+        const soup = surf.id === SURFACE.MUD ? Math.min(1, 0.92 + 0.3 * (soft - 1)) : 0;
+        if (soup > 0 && w.sink > 0.05 && ground.shove) {
+          const l = Math.hypot(w.headX, w.headZ) || 1, a = (w.cx - w.hub.x) * w.headX / l + (w.cz - w.hub.z) * w.headZ / l;
+          ground.shove(w.hub.x, w.hub.z, w.headX / l, w.headZ / l, tyre.footW * 0.5, r, Math.min(r, w.sink + r - Math.sqrt(Math.max(0, r * r - a * a))), soup);
+        }
       } else if (dig > 0 && ground.deform) {
         // (dug a tenth of a millimetre at a time: a step's own is too little for the ground to keep)
         w.dug += dig;
@@ -983,7 +1000,16 @@ export class Vehicle {
     }
 
     // ---------------------------------------------------------------- hull, trees, others, winch, water, air
-    this.hullContacts(ground);
+    this.belly = 0;
+    this.hullContacts(ground, dt);
+    // down on its belly in soup, a tyre hanging in the hole it dug: the soup runs in under it until it stirs it again
+    if (this.belly > 0.02 && ground.fill) {
+      for (const w of this.wheels) {
+        if (w.contact || Math.abs(w.omega) < 3) continue;
+        const surf = ground.surfaceAt(w.hub.x, w.hub.z);
+        if (surf.id === SURFACE.MUD && (ground.softness ? ground.softness(w.hub.x, w.hub.z) : 1) > 1.3) ground.fill(w.hub.x, w.hub.z, 0.3, SEEP * dt);
+      }
+    }
     if (ground.treesNear) this.treeContacts(ground);
     if (this.others.length) this.otherContacts();
     if (this.hullContact > this.hullPeak) this.hullPeak = this.hullContact;   // (the frame's hardest, for the game)
@@ -1111,17 +1137,30 @@ export class Vehicle {
     return Fn;
   }
 
-  hullContacts(ground) {
-    const kh = 4.5e5, ch = 2.4e4;
+  /**
+   * The body against the ground. Soft ground (mud, sand, snow) gives under it as under a tyre, by its pressure-sinkage
+   * law on the floor's far bigger footprint: a truck sunk to its belly settles into the mud and rests on it, its weight
+   * off the wheels, and one ploughing through pushes a trough with its nose, rather than standing on it as on a rock.
+   */
+  hullContacts(ground, dt) {
+    const kh = 4.5e5, ch = 2.4e4, ks = Math.min(1, dt / SOIL_TAU);
     for (let k = 0; k < this.hullPoints.length; k++) {
       const hp = this.hullPoints[k];
       this.toWorld(hp, _p);
       const h = ground.height(_p.x, _p.z);
-      if (_p.y >= h) continue;
+      if (_p.y >= h) { if (hp.nSoil) hp.nSoil *= 1 - ks; continue; }
       groundNormal(ground, _p.x, _p.z, _n);
       const pen = (h - _p.y) * _n.y;
       const surf = ground.surfaceAt(_p.x, _p.z);
-      const Fn = this.penalty(_p, _n, pen, kh, ch, surf.hull * this.hullFriction);
+      const give = surf.sink > 0 && ground.deform;
+      const Fn = this.penalty(_p, _n, pen, give ? kh * 0.4 : kh, ch, surf.hull * this.hullFriction);
+      if (give) {
+        hp.nSoil = (hp.nSoil || 0) + (Fn - (hp.nSoil || 0)) * ks;
+        const soft = ground.softness ? ground.softness(_p.x, _p.z) : 1;
+        const zEq = Math.min(surf.maxSink * Math.sqrt(soft), Math.pow(hp.nSoil / BELLY_AREA / 1000 * soft / surf.sink, 1 / surf.n));
+        ground.deform(_p.x, _p.z, this.fwd.x, this.fwd.z, 0.22, 0.3, zEq, 0);
+        this.belly = Math.min(1, this.belly + Fn / 1.5e4);
+      }
       this.hullContact = Math.max(this.hullContact, Fn / 2e4);
       if (Fn > 0 && this.lastClose > this.knock) this.knock = this.lastClose;
       // soft ground (mud, sand, snow) gives under the body: it takes a far harder landing to dent or break anything

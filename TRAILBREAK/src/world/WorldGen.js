@@ -12,6 +12,8 @@ import { SURFACE } from '../physics/Surfaces.js';
 import { gridOf, mapById } from './maps/index.js';
 import { courseLines, slalomLine } from '../game/Events.js';
 import { FORT, fortPlan } from './Fort.js';
+import { WornTracks } from './Worn.js';
+import { plan as planObstacles, stonesOf } from './Obstacles.js';
 
 export const NO_WATER = -1e9;
 
@@ -479,7 +481,7 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
   for (const [ti, tr] of M.trails.entries()) {
     const pts = trailPts[ti];
     // (a road with lanes: its width and lanes go to the renderer, for the markings)
-    trailLines.push({ name: tr.name, kind: tr.kind, points: spline(tr.points, 6), ...(tr.lanes !== undefined ? { lanes: tr.lanes, width: tr.width, ...(tr.runway ? { runway: true } : {}) } : {}), ...(tr.extend ? { extend: tr.extend } : {}) });
+    trailLines.push({ name: tr.name, kind: tr.kind, points: spline(tr.points, 6), ...(tr.lanes !== undefined ? { lanes: tr.lanes, width: tr.width, ...(tr.runway ? { runway: true } : {}) } : {}), ...(tr.extend ? { extend: tr.extend } : {}), ...(tr.hard > 1 ? { hard: tr.hard } : {}) });
     // the trail's own grade: the ground along it, smoothed (a road more than a trail; a highway over a longer stretch,
     // tr.smooth points). A bridge's deck stands clear of the river under it.
     let hs = pts.map(([x, z]) => {
@@ -526,6 +528,24 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
         hs[c] += off * (1 - s / D);
         const n = c + (e ? -1 : 1);
         if (n >= 0 && n < pts.length) s += hyp(pts[n][0] - pts[c][0], pts[n][1] - pts[c][1]);
+      }
+    }
+    // (a worn track where it leaves another road or track: at that one's height for as long as it runs beside it, its bed
+    // within the other's, and only then on its own way: laid at its own height from the start, the other's bed was cut
+    // through half its width, a drop of a metre down its middle)
+    for (const e of worn ? [0, pts.length - 1] : []) {
+      const dir = e ? -1 : 1;
+      let last = -1;
+      for (let c = e, arc = 0; arc < 90 && c >= 0 && c < pts.length; c += dir, arc += RES) {
+        let bd = Infinity, bq = -1;
+        for (let q = 0; q < tpX.length; q++) { const d = hyp(tpX[q] - pts[c][0], tpZ[q] - pts[c][1]); if (d < bd) { bd = d; bq = q; } }
+        if (bq < 0 || (bd > 9 && arc > 14)) break;
+        if (bd < tpW[bq] + tr.width + 1.5) { hs[c] = tpH[bq]; last = c; }
+      }
+      for (let c = last + dir; last >= 0 && c >= 0 && c < pts.length; c += dir) {
+        const from = hs[c - dir], d = hs[c] - from, most = RES * Math.min(gmax, 0.2);
+        if (Math.abs(d) <= most) break;
+        hs[c] = from + Math.sign(d) * most;
       }
     }
     // (a road that runs on into the next map of the open world, crossing the edge at a slant: its bed carried straight
@@ -575,10 +595,13 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
       const want = M.mudTracks * muddy * fp.length * RES;
       for (let t = 0, got = 0; t < 40 && got < want; t++) {
         const len = Math.round((40 + 80 * RT()) / RES), p0 = Math.floor(RT() * Math.max(1, fp.length - len)), p1 = Math.min(fp.length - 1, p0 + len);
-        let ok = p1 > p0 && Math.abs(fh[p1] - fh[p0]) / ((p1 - p0) * RES) < 0.08;
+        let ok = p1 > p0 && Math.abs(fh[p1] - fh[p0]) / ((p1 - p0) * RES) < 0.055;
         for (let p = p0; p <= p1 && ok; p += 4) {
           const [x, z] = fp[p];
           const c = cellOf(x, z);
+          // (nor where a worn track climbs: no truck gets up a hill of mud)
+          const q = Math.round(6 / RES), a = Math.max(0, p - q), b = Math.min(fp.length - 1, p + q);
+          if (worn && Math.abs(fh[b] - fh[a]) / ((b - a) * RES) > 0.065) ok = false;
           if (tpM[base + p] || onCourse(x, z, tr.width + 6) || hyp(x - STATION.x, z - STATION.z) < 60 || riverD(c) < riverHalf(c) + 15) ok = false;
         }
         if (!ok) continue;
@@ -737,6 +760,8 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
     // (none in the river, where a track fords it shallow; nor a verge's on any road's tarmac)
     const pc = cellOf(pd.x, pd.z);
     if ((pd.verge && trailD(pc) < trailW(pc) + pd.r + 1) || riverD(pc) < riverHalf(pc) + pd.r + (pd.verge ? 3 : 1)) { pd.skip = true; continue; }
+    // (nor into the side of another: its rim gone, that one's water would stand over this one's)
+    if (puddles.some((q) => q !== pd && q.level !== undefined && !q.skip && hyp(q.x - pd.x, q.z - pd.z) < q.r + pd.r + 1.5)) { pd.skip = true; continue; }
     let rim = Infinity, rimTop = -Infinity;
     for (let k = ck - Rr; k <= ck + Rr; k++) for (let i = ci - Rr; i <= ci + Rr; i++) {
       if (i < 0 || k < 0 || i >= N || k >= N) continue;
@@ -849,9 +874,9 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
       if (td < tw + 3 && tpM[tI[idx]] && s !== SURFACE.RIVERBED && s !== SURFACE.SNOW && s !== SURFACE.ROAD) {
         if (trailK(idx) === 1 ? td < tw + 2.5 && !tpSf[tI[idx]] : td >= tw * 0.95) s = SURFACE.MUD;
       }
-      // under water
+      // under water (a track's crossing of a pool: stones on its floor, driven there till the mud was gone)
       const wl = waterAt(x, z);
-      if (wl > NO_WATER && h < wl - 0.05 && !(M.roadSurface !== undefined && s === M.roadSurface)) s = rd < rh + 1 ? SURFACE.RIVERBED : s === SURFACE.MUD ? SURFACE.MUD : s === SURFACE.SAND && M.sandBed ? SURFACE.SAND : SURFACE.RIVERBED;
+      if (wl > NO_WATER && h < wl - 0.05 && !(M.roadSurface !== undefined && s === M.roadSurface)) s = rd < rh + 1 || (h < wl - 0.35 && td < tw + 1.5) ? SURFACE.RIVERBED : s === SURFACE.MUD ? SURFACE.MUD : s === SURFACE.SAND && M.sandBed ? SURFACE.SAND : SURFACE.RIVERBED;
       surf[idx] = s;
     }
     if (k % yieldEvery === 0) await tick(0.7 + 0.12 * k / N, 'Laying the ground');
@@ -884,6 +909,95 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
     for (let k = ck - Rr; k <= ck + Rr; k++) for (let i = ci - Rr; i <= ci + Rr; i++) {
       if (i < 0 || k < 0 || i >= N || k >= N) continue;
       if (hyp(GRID_ORIGIN + i * RES - pd.x, GRID_ORIGIN + k * RES - pd.z) < pd.r + 1.2 && surf[k * N + i] !== SURFACE.SNOW) surf[k * N + i] = SURFACE.MUD;
+    }
+  }
+
+  // (a track that climbs drains: its mud washed off to the firm earth under it, on any grade a truck could not pull up in
+  // it, with a ragged edge; and where it crosses a pool deeper than the hubs, a floor of stones, the mud long driven off)
+  const wt = M.wornTracks ? new WornTracks(M, HALF) : null;
+  for (const L of wt?.lines || []) {
+    const a = {}, b = {}, q = {};
+    for (let s = 0; s <= L.len; s += RES / 2) {
+      if (!wt.pointAt(L, Math.max(0, s - 5), a) || !wt.pointAt(L, Math.min(L.len, s + 5), b) || !wt.pointAt(L, s, q)) continue;
+      const steep = Math.abs(hAt(b.x, b.z) - hAt(a.x, a.z)) / 10;
+      const deep = waterAt(q.x, q.z) - hAt(q.x, q.z) > 0.4;
+      if (!deep && steep < 0.06 + 0.03 * vnoise(s / 7, L.seed % 1000, S + 402)) continue;
+      const w = (L.width || 2.3) + 0.4 + 1.2 * vnoise(s / 3, L.seed % 1000, S + 403);
+      for (let u = -w; u <= w; u += RES / 2) {
+        const idx = cellOf(q.x - q.dz * u, q.z + q.dx * u);
+        if (surf[idx] === SURFACE.MUD) surf[idx] = deep ? SURFACE.RIVERBED : SURFACE.DIRT;
+      }
+    }
+  }
+
+  // ---- the graded trails' obstacles (world/Obstacles.js), planned over the ground as it lies, and their own ground
+  // laid under them: a ledge's bedrock, a gully's shingle, a hole's mud (their stones with the boulders, below)
+  const obstacles = {}, stones = [];
+  if (M.wornTracks && M.trails.some((t) => t.hard > 1)) {
+    const worn = new WornTracks(M, HALF), p = {}, near = new Map(), CELL = 16;
+    M.trails.forEach((t, i) => { for (const [x, z] of trailPts[i]) { const k = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`; if (!near.has(k)) near.set(k, []); near.get(k).push(x, z, i); } });
+    const straights = (M.events || []).filter((e) => e.kind !== 'trail').map((e) => (e.kind === 'line' ? e.line : [e.start, ...e.gates]));
+    const lineOff = (l, x, z) => {
+      let d = Infinity;
+      for (let q = 1; q < l.length; q++) {
+        const [ax, az] = l[q - 1], bx = l[q][0] - ax, bz = l[q][1] - az, t = clamp(((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz || 1), 0, 1);
+        d = Math.min(d, hyp(x - ax - bx * t, z - az - bz * t));
+      }
+      return d;
+    };
+    const meets = (x, z, i, r) => {
+      const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
+      for (let c = cz - 1; c <= cz + 1; c++) for (let a = cx - 1; a <= cx + 1; a++) { const l = near.get(`${a},${c}`); if (l) for (let q = 0; q < l.length; q += 3) if (l[q + 2] !== i && hyp(l[q] - x, l[q + 1] - z) < r) return true; }
+      return false;
+    };
+    for (const L of worn.lines) {
+      const ti = M.trails.findIndex((t) => t.name === L.name);
+      if (L.hard < 2 || M.trails.filter((t) => t.name === L.name).length > 1) continue;
+      const seen = new Map();
+      const at = (s) => {
+        const key = Math.round(s);
+        if (seen.has(key)) return seen.get(key);
+        const g = { ok: false, ground: 'earth', grade: 0, fall: 0, woods: !!M.trailWoods, rocky: false };
+        seen.set(key, g);
+        if (!worn.pointAt(L, s, p)) return g;
+        const { x, z, dx, dz } = p, lx = -dz, lz = dx, idx = cellOf(x, z), sf = surf[idx], h = hAt(x, z);
+        if (HALF - Math.max(Math.abs(x), Math.abs(z)) < 60 || sf === SURFACE.ROAD || sf === SURFACE.RIVERBED || sf === SURFACE.ICE || riverD(idx) < riverHalf(idx) + 9) return g;
+        if (meets(x, z, ti, 13) || hyp(x - STATION.x, z - STATION.z) < 45 || straights.some((l) => lineOff(l, x, z) < 14) || BEACONS.some((b) => hyp(x - b.x, z - b.z) < 7)) return g;
+        if (landmarks.some((q) => q.type !== 'sign' && hyp(x - q.x, z - q.z) < 17)) return g;
+        for (const [a, b] of [[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]]) if (waterAt(x + a, z + b) > hAt(x + a, z + b) - 0.1) return g;
+        g.ok = true;
+        g.ground = sf === SURFACE.ROCK ? 'rock' : sf === SURFACE.MUD ? 'mud' : sf === SURFACE.SAND ? 'sand' : sf === SURFACE.SNOW ? 'snow' : 'earth';
+        let rk = 0;
+        for (let a = 0; a < 8; a++) if (surf[cellOf(x + 9 * Math.cos(a * 0.785), z + 9 * Math.sin(a * 0.785))] === SURFACE.ROCK) rk++;
+        g.rocky = rk > 2;
+        g.grade = (hAt(x + dx * 6, z + dz * 6) - hAt(x - dx * 6, z - dz * 6)) / 12;
+        const l = hAt(x + lx * 9, z + lz * 9) - h, r = hAt(x - lx * 9, z - lz * 9) - h;
+        g.fall = Math.min(l, r) < -2 ? (l < r ? 1 : -1) : 0;
+        return g;
+      };
+      const list = planObstacles(L, at);
+      if (!list.length) continue;
+      obstacles[L.name] = list;
+      for (const o of list) {
+        const rocky = at((o.a + o.b) / 2).rocky || at((o.a + o.b) / 2).ground === 'rock';
+        const lay = o.k === 'ledges' ? SURFACE.ROCK : o.k === 'rocks' ? (rocky ? SURFACE.ROCK : SURFACE.GRAVEL) : o.k === 'washout' ? SURFACE.GRAVEL : o.k === 'hole' ? SURFACE.MUD : -1;
+        for (let s = o.a + 1; lay >= 0 && s <= o.b - 1; s += RES / 2) {
+          if (!worn.pointAt(L, s, p)) continue;
+          const w = o.w + (vnoise(s / 2.3, o.seed, S + 401) - 0.35) * 2;
+          for (let u = -w; u <= w; u += RES / 2) {
+            const idx = cellOf(p.x - p.dz * u, p.z + p.dx * u), q = surf[idx];
+            if (q !== SURFACE.SNOW && q !== SURFACE.ROAD && q !== SURFACE.RIVERBED) surf[idx] = lay;
+          }
+        }
+        // (its blocks beside the track kept off any other way through there, and off this one's next bend)
+        if (o.k === 'rocks') for (const q of stonesOf(o)) {
+          if (!worn.pointAt(L, q.s, p)) continue;
+          const x = p.x - p.dz * q.u, z = p.z + p.dx * q.u, h = worn.nearest(x, z);
+          if (h && Math.abs(h.s - q.s) > 6) continue;
+          if (M.trails.some((t, i) => t.name !== L.name && trailPts[i].some((c) => hyp(c[0] - x, c[1] - z) < (t.width || 2.2) + q.size + 1))) continue;
+          stones.push({ ...q, x, z });
+        }
+      }
     }
   }
 
@@ -929,6 +1043,8 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
     if (onCourse(x, z, 9)) boulders.pop();                            // (after its draws: the rest stays as it was)
   }
   G.boulders?.(ctx, addBoulder, boulders);
+  // (a trail's rock gardens': bedded down, standing out as far as they were planned to)
+  for (const q of stones) { const ry = q.top / 0.62; boulders.push({ x: q.x, y: hAt(q.x, q.z) - ry * 0.38, z: q.z, rx: q.size, ry, rz: q.size * 0.85, yaw: q.yaw, shade: q.shade }); }
   // the trials line: the big boulders on it rolled aside, the small ones bedded down to rocks a truck can crawl over or
   // straddle
   const tl = slalomLine(M);
@@ -1097,7 +1213,7 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
     water: W, waterN: WATER_N, waterRes: WATER_RES,
     lake, bogFloor, puddles, mudFields: mudFields.map((f) => [f.x, f.z, f.r]), deepBogs, rockFields: rockFields.map((f) => [f.x, f.z, f.r]), tors: torSites.map((t) => [t.x, t.z, t.r]),
     trees: { x: Float32Array.from(trees.x), y: Float32Array.from(trees.y), z: Float32Array.from(trees.z), r: Float32Array.from(trees.r), h: Float32Array.from(trees.h), type: Uint8Array.from(trees.type), count: trees.x.length },
-    boulders, beacons, landmarks, posts,
+    boulders, beacons, landmarks, posts, obstacles,
     trails: trailLines,
     river: { points: RIVER ? spline(RVR.points, 6).map(([x, z]) => { const n = riverNear(x, z); return [x, z, n.level, lerp(RVR.widthStart, RVR.widthEnd, n.s) / 2]; }) : [] },
     extra: K.out || {},

@@ -2,7 +2,7 @@
 // session settled; the player's own pick always.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { guessLevel, startLevel, rememberLevel, HOLD_SESSIONS, drawnWith, LevelSwitch } from '../src/game/Quality.js';
+import { LEVELS, atLeast, cardName, strongCard, cardAdvice, ownLevel, guessLevel, startLevel, rememberLevel, HOLD_SESSIONS, drawnWith, LevelSwitch } from '../src/game/Quality.js';
 
 test('the first start, by the graphics card: cards made for games high, integrated graphics medium, software low', () => {
   const high = [
@@ -128,4 +128,48 @@ test('the last change asked for is the one made: one still compiling when anothe
   assert.equal(await c, false);
   assert.deepEqual(made, ['high', 'high again']);
   assert.equal(sw.to, null);
+});
+
+const ang = (maker, name) => `ANGLE (${maker}, ${name} Direct3D11 vs_5_0 ps_5_0, D3D11)`;
+
+test('the graphics card by its own name, out of all the browser calls it', () => {
+  assert.equal(cardName('ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002504) Direct3D11 vs_5_0 ps_5_0, D3D11)'), 'NVIDIA GeForce RTX 3060');
+  assert.equal(cardName('ANGLE (Intel, Intel(R) UHD Graphics 620 (0x00005917) Direct3D11 vs_5_0 ps_5_0, D3D11)'), 'Intel UHD Graphics 620');
+  assert.equal(cardName('ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)'), 'Apple M2');
+  assert.equal(cardName('Adreno (TM) 740'), 'Adreno 740');
+  assert.equal(cardName(''), '');
+});
+
+test('ultra: above high, what a strong card plays at until the player picks, never forced on another', () => {
+  assert.deepEqual(LEVELS, ['low', 'medium', 'high', 'ultra']);
+  assert.ok(atLeast('ultra', 'high') && atLeast('high', 'high') && !atLeast('medium', 'high'));
+  for (const n of ['NVIDIA GeForce RTX 3060', 'NVIDIA GeForce RTX 4070 Laptop GPU', 'NVIDIA GeForce RTX 5080']) assert.ok(strongCard(ang('NVIDIA', n)), n);
+  for (const n of ['AMD Radeon RX 6800 XT', 'AMD Radeon RX 7900 XTX', 'AMD Radeon RX 9070']) assert.ok(strongCard(ang('AMD', n)), n);
+  for (const n of ['NVIDIA GeForce GTX 1650', 'NVIDIA GeForce RTX 3050', 'NVIDIA GeForce RTX 2060', 'AMD Radeon RX 580', 'AMD Radeon RX 6600', 'AMD Radeon(TM) Graphics', 'Intel(R) UHD Graphics 620', '']) assert.ok(!strongCard(ang('x', n)), n);
+  assert.equal(ownLevel(ang('NVIDIA', 'NVIDIA GeForce RTX 4070')), 'ultra');
+  assert.equal(ownLevel(ang('NVIDIA', 'NVIDIA GeForce GTX 1650')), 'high');
+  assert.equal(ownLevel('Apple M2 Max', true), 'high', 'a tablet');
+  // a strong card starts there; one that settled lower last time starts where it settled
+  const rtx = ang('NVIDIA', 'NVIDIA GeForce RTX 4070');
+  assert.equal(startLevel({ quality: 'ultra', autoStart: '' }, rtx), null);
+  assert.equal(startLevel({ quality: 'ultra', autoStart: 'high' }, rtx), 'high');
+  assert.equal(startLevel({ quality: 'ultra', autoQuality: false }, 'llvmpipe'), null, 'the player picked it');
+});
+
+test('which card draws the game, and what to do when it is not the PC\'s best', () => {
+  const N = { vendor: 0x10de }, A = { vendor: 0x1002 }, I = { vendor: 0x8086 };
+  const uhd = ang('Intel', 'Intel(R) UHD Graphics 620');
+  const sw = cardAdvice('ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)');
+  assert.equal(sw.kind, 'software');
+  assert.match(sw.advice, /driver/);
+  // the faster card on the job: nothing to say
+  assert.deepEqual([cardAdvice(ang('NVIDIA', 'NVIDIA GeForce RTX 3060'), [I, N])].map((c) => [c.kind, c.advice]), [['card', '']]);
+  // built-in graphics with a card beside them: say so; alone (or in a browser, which can't tell): nothing to change
+  assert.match(cardAdvice(uhd, [I, N]).advice, /an NVIDIA graphics card/);
+  assert.match(cardAdvice(uhd, [I, A]).advice, /an AMD graphics card/);
+  assert.match(cardAdvice(ang('AMD', 'AMD Radeon(TM) Graphics'), [A, N]).advice, /an NVIDIA graphics card/);
+  assert.equal(cardAdvice(ang('AMD', 'AMD Radeon(TM) Graphics'), [A]).advice, '');
+  assert.equal(cardAdvice(uhd, [I]).advice, '');
+  assert.equal(cardAdvice(uhd).advice, '');
+  assert.equal(cardAdvice(ang('Intel', 'Intel(R) Arc(TM) A750 Graphics')).kind, 'card');
 });

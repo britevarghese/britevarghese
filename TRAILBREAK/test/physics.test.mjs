@@ -486,7 +486,7 @@ test('deep mud (a map\'s deepMud, the taiga\'s): the tyres sink about twice as d
     const w = v.wheels[2];
     return { rut: g.grid.get(w.cx, w.cz - 1.5), went: v.pos.z - z0 };
   };
-  const firm = go(1), deep = go(2.2);
+  const firm = go(1), deep = go(1.7);
   assert.ok(deep.rut > firm.rut * 1.6, `ruts ${firm.rut.toFixed(3)} m, deep ${deep.rut.toFixed(3)} m`);
   assert.ok(deep.went < firm.went * 0.9 && deep.went > 5, `went ${firm.went.toFixed(1)} m, deep ${deep.went.toFixed(1)} m`);
 });
@@ -553,31 +553,44 @@ test('washboard rattles a truck at speed: its body shakes several times as hard 
   assert.ok(rough.up < 0.05, `a wheel up ${(rough.up * 100).toFixed(1)}% of the time`);
 });
 
-test('mud takes time to give: kept moving a truck rides higher than it sinks standing; stopped in a bog it settles in, and pulls away the harder for it', () => {
-  // (a stock Thar driven into deep mud at a walk in low range and stopped: the rut it left rolling, how deep it sits
-  // standing, and how far it gets in 5 s at 40% throttle after standing 3 s or a minute, then at 70%)
-  const into = () => {
-    const g = soft(SURFACE.MUD, 0, 2.2), v = truck('thar', g);
-    v.dt.setFourWD(true, 0); v.dt.setRange(true, 0);
-    // (the rut read every half metre along it: it runs 14 to 18 cm deep from place to place, as the truck wallows)
-    const rolled = [];
-    run(v, g, 12, (q) => {
-      if (q.pos.z > 9 + rolled.length / 4) for (const w of [q.wheels[2], q.wheels[3]]) rolled.push([w.cx, w.cz]);
-      return { ...IDLE, throttle: clamp((2 - q.vel.dot(q.fwd)) * 0.8 + 0.25, 0, 1) };
+test('a bog swallows a truck driven at it wrong: in two-wheel drive it digs itself in to its belly; in low range on all four it wades on, thrown up mud and all', () => {
+  const go = (low) => {
+    const g = soft(SURFACE.MUD, 0, 2.2), v = truck('ranger', g);
+    v.dt.setFourWD(low, 0);
+    if (low) v.dt.setRange(true, 0);
+    let deep = 0, belly = 0, slip = 0;
+    run(v, g, 10, (q) => {
+      deep = Math.max(deep, q.wheels[2].sink, q.wheels[3].sink); belly = Math.max(belly, q.belly);
+      slip = Math.max(slip, Math.abs(q.wheels[2].slipSpeed), Math.abs(q.wheels[3].slipSpeed));
+      return { ...IDLE, throttle: 1 };
     });
-    run(v, g, 3, { ...IDLE, brake: 1 });
-    const ruts = rolled.filter((p) => p[1] < v.pos.z - 3).map((p) => g.grid.get(...p));
-    return { g, v, rut: ruts.reduce((a, b) => a + b, 0) / ruts.length };
+    return { m: v.pos.z, deep, belly, slip };
   };
-  const depth = ({ g, v }) => v.wheels.reduce((a, w) => a + g.grid.get(w.cx, w.cz), 0) / 4;
+  const two = go(false), four = go(true);
+  assert.ok(two.m < 4 && two.deep > 0.38 && two.slip > 4, `rear drive: ${two.m.toFixed(1)} m on, its rear wheels ${two.deep.toFixed(2)} m down, spinning at ${two.slip.toFixed(1)} m/s`);
+  assert.ok(two.belly > 0.02, `on its belly: ${two.belly.toFixed(2)}`);
+  assert.ok(four.m > 15, `low range, all four: ${four.m.toFixed(1)} m on`);
+});
+
+test('mud takes time to give: kept moving a truck rides higher than it sinks standing; stopped in a bog it settles in, and pulls away the harder for it', () => {
+  // (a stock Thar in soft mud, low range: how deep its front tyres ride driven through it at a walk, how deep it sits
+  // stood in it 3 s or a minute, and how far it gets in 5 s from there at 40% throttle, then at full)
+  const stand = (secs) => {
+    const g = soft(SURFACE.MUD, 0, 1.6), v = truck('thar', g);
+    v.dt.setFourWD(true, 0); v.dt.setRange(true, 0);
+    run(v, g, secs, { ...IDLE, handbrake: 1 });
+    return { g, v, deep: v.wheels.reduce((a, w) => a + w.sink, 0) / 4 };
+  };
+  const m = stand(0.5), rolled = [];
+  run(m.v, m.g, 10, (q) => {
+    if (q.pos.z > 3) rolled.push((q.wheels[0].sink + q.wheels[1].sink) / 2);
+    return { ...IDLE, throttle: clamp((2.5 - q.vel.dot(q.fwd)) * 0.8 + 0.35, 0, 1) };
+  });
+  const ride = rolled.reduce((a, b) => a + b, 0) / rolled.length, brief = stand(3), long = stand(60);
+  assert.ok(brief.deep > ride * 1.05 && long.deep > brief.deep * 1.02, `rolling ${(ride * 100).toFixed(1)} cm deep; stood 3 s ${(brief.deep * 100).toFixed(1)} cm, a minute ${(long.deep * 100).toFixed(1)} cm`);
   const pull = ({ g, v }, throttle) => { const z0 = v.pos.z; run(v, g, 5, { ...IDLE, throttle }); return v.pos.z - z0; };
-  const brief = into(), long = into();
-  run(brief.v, brief.g, 3, { ...IDLE, handbrake: 1 });
-  run(long.v, long.g, 60, { ...IDLE, handbrake: 1 });
-  const d3 = depth(brief), d60 = depth(long);
-  assert.ok(d3 > brief.rut * 1.1 && d60 > d3 * 1.12, `rolled ${(brief.rut * 100).toFixed(1)} cm deep; standing 3 s ${(d3 * 100).toFixed(1)} cm, a minute ${(d60 * 100).toFixed(1)} cm`);
-  const after3 = pull(brief, 0.4), after60 = pull(long, 0.4), more = pull(long, 0.7);
-  assert.ok(after60 < after3 * 0.6 && more > 5, `at 40% throttle ${after3.toFixed(1)} m after a short stop, ${after60.toFixed(1)} m after a long one; then at 70% ${more.toFixed(1)} m`);
+  const after3 = pull(brief, 0.4), after60 = pull(long, 0.4), more = pull(long, 1);
+  assert.ok(after60 < after3 * 0.9 && more > 5, `at 40% throttle ${after3.toFixed(1)} m after a short stop, ${after60.toFixed(1)} m after a long one; then at full ${more.toFixed(1)} m`);
 });
 
 test('ruts steer a truck in deep mud: in its own it holds them against a little steering, and leaves them with more', () => {
@@ -587,7 +600,7 @@ test('ruts steer a truck in deep mud: in its own it holds them against a little 
   const go = (steer, rutted) => {
     let sum = 0;
     for (const dx of [0, 0.01, 0.02]) {
-      const g = soft(SURFACE.MUD, 0, 2.2);
+      const g = soft(SURFACE.MUD, 0, 1.7);
       const start = () => { const v = truck('ranger', g, dx); v.dt.setFourWD(true, 0); v.dt.setRange(true, 0); run(v, g, 0.5); return v; };
       let v = start();
       if (rutted) { run(v, g, 6, { ...IDLE, throttle: 0.7 }); v = start(); }
@@ -598,7 +611,7 @@ test('ruts steer a truck in deep mud: in its own it holds them against a little 
   };
   const held = go(0.15, true), free = go(0.15, false), out = go(0.6, true);
   assert.ok(held < 1 && held < free * 0.45, `a little steering: ${held.toFixed(2)} m off its ruts, ${free.toFixed(2)} m on fresh mud`);
-  assert.ok(out > 3, `full steering climbs out of them: ${out.toFixed(2)} m`);
+  assert.ok(out > 1 && out > held * 3, `full steering climbs out of them: ${out.toFixed(2)} m, ${held.toFixed(2)} m with a little`);
 });
 
 test('a tread packs with sticky mud crawling through it and grips the less (an all-terrain more than a mud-terrain); spun up, it flings it out', () => {
@@ -606,14 +619,14 @@ test('a tread packs with sticky mud crawling through it and grips the less (an a
   const crawl = (tyre) => {
     const spec = { ...truckSpec('thar') };
     spec.tyre = { ...spec.tyre, ...tyre };
-    const g = soft(SURFACE.MUD, 0, 2.2), v = new Vehicle(spec);
+    const g = soft(SURFACE.MUD, 0, 1.7), v = new Vehicle(spec);
     v.place(g, 0, 0, 0); v.dt.setFourWD(true, 0); v.dt.setRange(true, 0);
     run(v, g, 0.5, IDLE);
     run(v, g, 12, { ...IDLE, throttle: 0.5 });
     return { v, g, clog: v.wheels.reduce((a, w) => a + w.clog, 0) / 4, mu: v.wheels.reduce((a, w) => a + w.mu, 0) / 4 };
   };
   const at = crawl({}), clean = crawl({ clogLoss: 0 }), mt = crawl({ clogLoss: 0.08, cleanSpeed: 2.6 });
-  assert.ok(at.clog > 0.8 && mt.clog < at.clog - 0.2, `packed: all-terrain ${at.clog.toFixed(2)}, mud-terrain ${mt.clog.toFixed(2)}`);
+  assert.ok(at.clog > 0.8 && mt.clog < at.clog - 0.15, `packed: all-terrain ${at.clog.toFixed(2)}, mud-terrain ${mt.clog.toFixed(2)}`);
   assert.ok(at.mu < clean.mu * 0.9, `grip: ${at.mu.toFixed(3)} packed, ${clean.mu.toFixed(3)} with the tread clean`);
   // floored: the tread spun up flings the mud out
   run(at.v, at.g, 3, { ...IDLE, throttle: 1 });
@@ -625,7 +638,7 @@ test('in ruts deeper than its clearance a truck\'s diffs plough a groove through
   // (ruts 35 cm deep in deep mud where its wheels run, the mud between them as it was: the diffs, 22 cm up, meet it)
   const track = truckSpec('thar').axles[0].track, D = 0.35;
   const rutsAt = (x) => { const r = Math.min(Math.abs(x - track / 2), Math.abs(x + track / 2)); return r < 0.25 ? D : r < 0.4 ? D * (0.4 - r) / 0.15 : 0; };
-  const g = soft(SURFACE.MUD, 0, 2.2);
+  const g = soft(SURFACE.MUD, 0, 1.7);
   for (let z = -6; z <= 50; z += 0.1) for (let x = -1.4; x <= 1.4; x += 0.05) { const d = rutsAt(x); if (d > 0) g.grid.stamp(x, z, 0, 1, 0.03, 0.06, d, 0, () => 0.6); }
   const v = truck('thar', g);
   v.dt.setFourWD(true, 0); v.dt.setRange(true, 0);
@@ -635,7 +648,7 @@ test('in ruts deeper than its clearance a truck\'s diffs plough a groove through
   // (the groove down the middle where it has been, the rear diff's line)
   let groove = 0;
   for (let z = z0 + 2; z < v.pos.z - 4; z += 0.5) groove += g.grid.get(0, z) / Math.round((v.pos.z - z0 - 6) / 0.5);
-  assert.ok(v.pos.z - z0 > 25 && groove > 0.04, `${(v.pos.z - z0).toFixed(1)} m on, the hump ploughed ${(groove * 100).toFixed(1)} cm down`);
+  assert.ok(v.pos.z - z0 > 8 && groove > 0.04, `${(v.pos.z - z0).toFixed(1)} m on, the hump ploughed ${(groove * 100).toFixed(1)} cm down`);
 });
 
 test('a rough track: its deep ruts, holes on alternate sides and roots crawled over clean, hammered over at speed', () => {

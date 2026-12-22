@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { KIND } from './Effects.js';
+import { GRADES } from '../world/Obstacles.js';
 
 const G = 9.81;
 const POOL = 140;                  // thrown pieces kept per kind of piece (the oldest at rest go first)
@@ -97,8 +98,8 @@ function piecesOf(it, seed) {
   return out;
 }
 
-/** A sign's board: the trail's name both sides (Ashwood's routed brown wood, Kerala's green). */
-function boardMaterials(text, style) {
+/** A sign's board: the trail's name both sides (Ashwood's routed brown wood, Kerala's green), and how hard it is under it (world/maps/grades.js). */
+function boardMaterials(text, style, hard = 0) {
   const green = style === 'kerala';
   const tex = canvasTex(512, 172, (g, w, h) => {
     g.fillStyle = green ? '#1d5a33' : '#5a3b22'; g.fillRect(0, 0, w, h);
@@ -108,7 +109,19 @@ function boardMaterials(text, style) {
     let size = 64;
     g.font = `700 ${size}px Barlow Condensed, Arial Narrow, sans-serif`;
     while (g.measureText(text).width > w - 60 && size > 26) { size -= 4; g.font = `700 ${size}px Barlow Condensed, Arial Narrow, sans-serif`; }
-    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text.toUpperCase(), w / 2, h / 2 + 3);
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text.toUpperCase(), w / 2, h * (hard > 1 ? 0.4 : 0.5) + 3);
+    if (hard > 1) {
+      // (a diamond for each step of its grade, in the grade's colour, and its name)
+      const G = GRADES[hard], y = h * 0.74, name = G.name.toUpperCase();
+      g.font = '700 34px Barlow Condensed, Arial Narrow, sans-serif';
+      const tw = g.measureText(name).width, x0 = w / 2 - (hard * 30 + 8 + tw) / 2;
+      for (let i = 0; i < hard; i++) {
+        const x = x0 + i * 30 + 13;
+        g.fillStyle = G.color; g.strokeStyle = '#f6f0dd'; g.lineWidth = 2.5;
+        g.beginPath(); g.moveTo(x, y - 15); g.lineTo(x + 12, y); g.lineTo(x, y + 15); g.lineTo(x - 12, y); g.closePath(); g.fill(); g.stroke();
+      }
+      g.fillStyle = green ? '#f6f6f0' : '#efe3c4'; g.textAlign = 'left'; g.fillText(name, x0 + hard * 30 + 8, y + 2);
+    }
   });
   const face = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 });
   const edge = new THREE.MeshStandardMaterial({ color: green ? 0x174a29 : 0x4a301c, roughness: 0.9 });
@@ -167,7 +180,7 @@ export class BreakView {
       for (const p of x.pieces) {
         this.pieceMatrix(it, p, _m);
         if (p.kind === 'board') {
-          const b = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), boardMaterials(it.text || '', style));
+          const b = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), boardMaterials(it.text || '', style, it.hard));
           b.matrixAutoUpdate = false; b.matrix.copy(_m); b.castShadow = true; b.receiveShadow = true;
           this.group.add(b);
           x.boards.push(b);

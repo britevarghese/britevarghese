@@ -3,13 +3,13 @@
 // two the cheapest way over a grid of the region's ground, as a road builder would lay it: the length, more for every
 // percent of grade (a lot more past the road's own grade), for turning, for water. Then smoothed.
 //
-//   node tools/routeroads.mjs [region ...]      (all of them without)
+//   node tools/routeroads.mjs [region ...] [--new]      (all of them without; --new: only the roads not routed yet)
 import fs from 'node:fs';
 import { ROUTED } from '../src/world/maps/routed.js';
 import { REGIONS } from '../src/world/maps/world.js';
 
 const out = new URL('../src/world/maps/countryRoads.js', import.meta.url);
-const only = process.argv.slice(2);
+const fresh = process.argv.includes('--new'), only = process.argv.slice(2).filter((a) => a !== '--new');
 const { ROADS } = await import('../src/world/maps/countryRoads.js');
 const roads = structuredClone(ROADS);
 
@@ -153,6 +153,7 @@ for (const R of ROUTED) {
   const G = { n, step, half, H, cost };
   roads[R.id] = roads[R.id] || {};
   for (const [name, r] of Object.entries(R.routes)) {
+    if (fresh && roads[R.id][name]) continue;
     const t0 = Date.now();
     // its ends on the region's edges carried straight on across them (a waypoint APPROACH m in, the way across)
     const via = r.via.map((p) => p.slice()), n0 = via.length;
