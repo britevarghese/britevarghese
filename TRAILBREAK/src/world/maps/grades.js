@@ -7,7 +7,7 @@
 //   5 extreme    ledges to half a metre and boulders: lockers and big tyres, or the winch
 export const TRAIL_HARD = {
   // (the Wilds, world/maps/wilds.js: no easy ones)
-  mudwater: { 'Mudwater Road': 2, 'Esker Track': 2, 'Drowned Road': 3, 'Blackwater Traverse': 4, 'Widow Ford Track': 3, "Sawyer's Track": 3, 'Riverbed Run': 3, 'Swallow Loop': 4, 'Pits Track': 3, 'Knoll Climb': 3, 'Knoll Back Track': 2, 'Alder Track': 3, 'North Woods Track': 2, 'Heron Track': 4 },
+  mudwater: { 'Mudwater Road': 2, 'Esker Track': 2, 'Drowned Road': 3, 'Blackwater Traverse': 4, 'Widow Ford Track': 4, "Sawyer's Track": 3, 'Riverbed Run': 4, 'Swallow Loop': 4, 'Pits Track': 3, 'Knoll Climb': 3, 'Knoll Back Track': 2, 'Alder Track': 3, 'North Woods Track': 2, 'Heron Track': 4 },
   timberfall: { 'Timber Road': 2, 'Creekbed Crawl': 5, 'Skidder Hill': 4, "Devil's Steps": 5, 'The Widowmaker': 4, 'Sidehill Track': 3, 'South Fork Track': 2, 'Cutover Loop': 3, 'Backwoods Track': 3, 'North Ridge Track': 3, 'East Ridge Track': 3 },
   highfell: { 'Fell Road': 2, 'Peat Hags': 4, 'Shelf Road': 3, 'Summit Push': 4, 'Tarn Track': 3, 'East Top Track': 3, 'Col Track': 4, 'Scree Shoot': 5, 'Low Fell Track': 2, 'West Gill Track': 3 },
   redledges: { 'Ledge Road': 2, 'The Narrows': 4, 'Fin Ride': 3, 'Broken Stairs': 5, 'High Shelf Track': 3, 'Dune Run': 3, 'Bowl Track': 3, 'Pan Track': 2, 'North Rim Track': 3, 'Domes Track': 3, 'Red Flats Track': 3 },

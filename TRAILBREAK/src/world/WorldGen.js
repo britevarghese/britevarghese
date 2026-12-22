@@ -944,13 +944,16 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
   // (a track that climbs drains: its mud washed off to the firm earth under it, on any grade a truck could not pull up in
   // it, with a ragged edge; and where it crosses a pool deeper than the hubs, a floor of stones, the mud long driven off)
   const wt = M.wornTracks ? new WornTracks(M, HALF) : null;
+  const bogs = mudFields.filter((f) => f.bog);
   for (const L of wt?.lines || []) {
     const a = {}, b = {}, q = {};
     for (let s = 0; s <= L.len; s += RES / 2) {
       if (!wt.pointAt(L, Math.max(0, s - 5), a) || !wt.pointAt(L, Math.min(L.len, s + 5), b) || !wt.pointAt(L, s, q)) continue;
       const steep = Math.abs(hAt(b.x, b.z) - hAt(a.x, a.z)) / 10;
       const deep = waterAt(q.x, q.z) - hAt(q.x, q.z) > 0.4;
-      if (!deep && steep < 0.06 + 0.03 * vnoise(s / 7, L.seed % 1000, S + 402)) continue;
+      // (a bog a map put on it is one: nothing drains there but a real bank)
+      const bog = bogs.some((f) => hyp(f.x - q.x, f.z - q.z) < f.r * 0.8);
+      if (!deep && steep < (bog ? 0.13 : 0.06) + 0.03 * vnoise(s / 7, L.seed % 1000, S + 402)) continue;
       const w = (L.width || 2.3) + 0.4 + 1.2 * vnoise(s / 3, L.seed % 1000, S + 403);
       for (let u = -w; u <= w; u += RES / 2) {
         const idx = cellOf(q.x - q.dz * u, q.z + q.dx * u);
@@ -990,8 +993,8 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
         seen.set(key, g);
         if (!worn.pointAt(L, s, p)) return g;
         const { x, z, dx, dz } = p, lx = -dz, lz = dx, idx = cellOf(x, z), sf = surf[idx], h = hAt(x, z);
-        // (G.plain: where a map's own ground, its dunes or its pits, is obstacle enough)
-        if (G.plain?.(x, z)) return g;
+        // (G.plain: where a map's own ground, its dunes or its pits, is obstacle enough; so is a bog)
+        if (G.plain?.(x, z) || bogs.some((f) => hyp(f.x - x, f.z - z) < f.r + 6)) return g;
         if (HALF - Math.max(Math.abs(x), Math.abs(z)) < 60 || sf === SURFACE.ROAD || sf === SURFACE.RIVERBED || sf === SURFACE.ICE || riverD(idx) < riverHalf(idx) + 9) return g;
         if (meets(x, z, ti, 13) || hyp(x - STATION.x, z - STATION.z) < 45 || straights.some((l) => lineOff(l, x, z) < 14) || BEACONS.some((b) => hyp(x - b.x, z - b.z) < 7)) return g;
         if (landmarks.some((q) => q.type !== 'sign' && hyp(x - q.x, z - q.z) < 17)) return g;

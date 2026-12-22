@@ -74,7 +74,7 @@ export const HIGHFELL = stretch({
   baseHeight: highfellGround, roughOf: (h) => clamp((h - 90) / 190, 0.35, 1), tint, tintRange: 2, snowLine: 292, snowLineAt: snowAt,
   puddles: 12, mudFields: 1.6, rockFields: 3, mudTracks: 0.45, deepMud: 1.2, tors: 7, looseRocks: 8, talus: 1.6,
   deepBogs: [
-    { soft: 2.5, name: 'Black Hag', on: 'Peat Hags', near: [-520, 500], r: 36 }, { soft: 2.9, name: 'The Sponge', on: 'Peat Hags', near: [-560, 240], r: 46 }, { soft: 2.3, name: 'Gate Moss', on: 'Fell Road', near: [-175, 820], r: 30 },
+    { soft: 2.5, name: 'Black Hag', on: 'Peat Hags', near: [-520, 500], r: 36 }, { soft: 2.9, name: 'The Sponge', on: 'Peat Hags', near: [-560, 240], r: 46 }, { soft: 2.3, name: 'Gate Moss', on: 'Fell Road', near: [570, 207], r: 30 },
   ],
   mudTint: [0.15, 0.12, 0.095],
   dust: { ...WILD.dust, [SURFACE.MUD]: [0.085, 0.07, 0.055] }, dustiness: 0.35,

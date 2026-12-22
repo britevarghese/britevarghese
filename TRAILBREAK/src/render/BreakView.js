@@ -80,7 +80,10 @@ function piecesOf(it, seed) {
       out.push({ kind: 'post', p: [0, -0.3, 0], s: [0.06, 1.6, 0.06], color: wood(1), mass: 6, ground: true });
       out.push({ kind: 'band', p: [0, 1.12, 0], s: [0.064, 0.16, 0.064], color: [1, 1, 1], mass: 0.5 });
       break;
-    case 'gauge': out.push({ kind: 'gauge', p: [0, 0, 0], s: [0.05, 2.1, 0.2], color: [1, 1, 1], mass: 7 }); break;
+    case 'gauge':
+      // (on a stake: its foot is at the track's bed, the ground beside it can lie lower)
+      out.push({ kind: 'post', p: [0, -1.3, 0], s: [0.04, 1.4, 0.04], color: wood(1), mass: 3 });
+      out.push({ kind: 'gauge', p: [0, 0, 0], s: [0.05, 2.1, 0.2], color: [1, 1, 1], mass: 7 }); break;
     case 'sign':
       for (const z of [-0.6, 0.6]) out.push({ kind: 'post', p: [0, -0.3, z], s: [0.065, 2.3, 0.065], color: wood(z), mass: 10, ground: true });
       out.push({ kind: 'board', p: [0, 1.55, 0], s: [0.05, 0.46, 1.36], mass: 8 });

@@ -1,7 +1,11 @@
 # TRAILBREAK: Offroad Legends
 
 **Offroad Legends** (the TRAILBREAK project) is a co-op off-road driving game that runs in the browser. You and up to three friends take old 4x4s into
-one big **Open World**, 12 km across and filled edge to edge like a Forza map, driven from the sea to the snow with no
+**the Wilds** ([more](#the-wilds)): four off-road maps joined into one, 57 km of tracks and not a metre of tarmac: the
+bogs, fords and drowned forest of **Mudwater**, the logging hills of **Timberfall**, the slickrock, slot canyon and dunes
+of **Red Ledges**, and **High Fell**'s moor, scree, frozen tarn and snow. Everyone starts there.
+
+The other world, **Coast to Snow**, is a big road-and-trail **Open World**, 12 km across and filled edge to edge like a Forza map, driven from the sea to the snow with no
 loading screen on the way (see [The open world](#the-open-world)). Every map the game had is in it, each where it
 stands: **Ashwood Valley** (mountain trails, a river with fords, a mud bog, a rock garden, snow on the peaks), the
 **Kerala Ghats** (tea estates on misty hills, a waterfall, flooded paddy fields, red laterite tracks through rubber and
@@ -33,7 +37,7 @@ Chrome, Edge or Firefox.
 
 Dark glass panels over the game, an orange accent and condensed italic type (Barlow and Barlow Condensed).
 
-- **Lobby:** the map, your name, a room code, the truck (turning in 3D above the list), its paint and the garage; Drive
+- **Lobby:** the world (the Wilds or Coast to Snow), your name, a room code, the truck (turning in 3D above the list), its paint and the garage; Drive
   (a room for your friends), Quick match or Drive alone.
 - **Driving:** a compass along the top with the degrees, the survey beacons, your friends (each with how far off,
   held at its edge when they are to the side or behind you) and the next gate on it;
@@ -495,6 +499,13 @@ load is still whole.
 
 | Job | From | To | Load | Road | Pays |
 |---|---|---|---|---|---|
+| Gas for Fell Hut | Mudwater Camp | Fell Hut | 8 cylinders, 238 kg | 2.5 km | $600 |
+| Beams for Timberfall Camp | The Old Mill | Timberfall Camp | 12 beams of sawn timber, 300 kg | 2.0 km | $540 |
+| Diesel for Tower Knoll | The Old Mill | Tower Knoll | 1 drum of diesel, 189 kg | 1.1 km | $330 |
+| Beams for Baldy Lookout | Timberfall Mill | Baldy Lookout | 8 beams of sawn timber, 200 kg | 1.3 km | $370 |
+| Cement for Red Ledges | Timberfall Camp | Red Ledges Camp | 8 bags, 400 kg | 2.1 km | $610 |
+| Diesel for the High Shelf | Red Ledges Camp | The High Shelf mast | 2 drums of diesel, 378 kg | 2.0 km | $580 |
+| Diesel for the summit mast | Fell Hut | The summit mast | 1 drum of diesel, 189 kg | 2.2 km | $520 |
 | Cement for Korlai Fort | Kashid Motor Station | Korlai Fort | 8 bags of cement, 400 kg | 6.0 km | $1,470 |
 | Diesel for the lighthouse | Korlai Bazaar | Korlai Lighthouse | 2 drums of diesel, 378 kg | 1.7 km | $510 |
 | Gas for Ghat Dhaba | Kashid Motor Station | Ghat Dhaba | 12 cooking-gas cylinders, 356 kg | 11.5 km | $2,550 |
@@ -582,6 +593,19 @@ puts you back at the last checkpoint passed, facing the next, while the clock ru
 
 | Race | Map | What it is | Par (gold / silver / bronze) |
 |---|---|---|---|
+| Four Camps | the Wilds | 9.4 km: The great circle: Mudwater Camp to Timberfall, over the red rock and across High Fell, and back down through the bogs to where you began | 25:00 / 30:50 / 39:10 |
+| Mudwater Run | Mudwater | 1.5 km: From the camp through the ford and north up the timber road to the edge of the fells: three deep bogs, no dry line | 4:00 / 4:50 / 6:00 |
+| The Drowned Road | Mudwater | 0.7 km: East through the flooded wood: keep a steady bow wave and find the bed by its dead trees | 2:00 / 2:25 / 3:00 |
+| Swallow Loop | Mudwater | 1.1 km: Round the deepest bogs in Mudwater. Bring a winch | 2:30 / 3:05 / 3:55 |
+| Timber Haul | Timberfall | 2.3 km: The length of the haul road: up from the flood plain, through the creek and over the high landing | 4:20 / 5:12 / 6:25 |
+| Creekbed Crawl | Timberfall | 0.6 km: Up the bed of the creek, boulder to boulder. A crawl: each hard knock costs fifteen seconds | 4:40 / 5:40 / 7:00 |
+| Skidder Hill | Timberfall | 0.5 km: Straight up from the creek to the top of Baldy, the way the timber came down | 75 s / 1:30 / 1:55 |
+| Peat Hags | High Fell | 1.4 km: Across the moor, in and out of its black trenches. The heather holds; the peat does not | 3:25 / 4:10 / 5:15 |
+| Shelf Road | High Fell | 2.0 km: Up across the scree on a ledge a truck wide | 5:40 / 6:55 / 8:40 |
+| Over the Ice | High Fell | 1.7 km: Across the frozen tarn and up the back of the cirque to the snow line | 5:10 / 6:20 / 7:55 |
+| The Narrows | Red Ledges | 1.2 km: Through the slot from the wash to the foot of the high shelf. A crawl: each hard knock costs fifteen seconds | 2:55 / 3:35 / 4:30 |
+| Fin Ride | Red Ledges | 1.8 km: Up and over the fins on the grip of bare rock | 3:50 / 4:40 / 5:50 |
+| Dune Run | Red Ledges | 1.6 km: Soft sand and slip faces: let the tyres down and keep it moving | 3:55 / 4:45 / 6:00 |
 | Bog Loop Circuit | Ashwood | two laps round the edge of the Cattail Bog, four checkpoints a lap | 4:30 / 5:25 / 6:40 |
 | East Ford Rally | Ashwood | from the station round the bog, through the East Ford and up to the Rock Garden | 1:52 / 2:14 / 2:45 |
 | Pinecrest Forest Sprint | Ashwood | under the old pines to the fire tower | 45 / 54 / 66 s |
@@ -1084,9 +1108,9 @@ Everything that makes off-roading off-roading is simulated, not faked:
   under each jolt of it, so a fast truck doesn't hammer itself into its own ruts; wet mud also drags harder the faster
   you plough through it. And wet mud takes time to give: the longer a tyre presses a patch, the deeper it goes. Rolled
   over at a walk or faster, the mud has no time to squeeze out from under the tread, and the truck rides higher than
-  it would sink standing (in the taiga's deep mud a Thar at 2 m/s leaves 16 cm ruts where it sank 21 before); stopped,
-  it settles into its own footprints, and a bog's peat goes on creeping under it as its water drains (19 cm in 3 s,
-  22 cm in a minute). So keep moving through a bog: a Thar stopped there a minute crawls out at 40% throttle less
+  it would sink standing (in deep mud a Thar crawling through leaves ruts about 30 cm deep, and stands 38 cm down when it
+  stops); stopped, it settles into its own footprints, and a bog's peat goes on creeping under it as its water drains.
+  So keep moving through a bog: a Thar stopped there a minute crawls out at 40% throttle less
   than half as far as after a short stop, and needs more to break free (`src/physics/Surfaces.js` rate, creep;
   sinkage that grows with the time under load, as a soil bin study found compaction does, and as saturated soils
   settle while their water drains and peat creeps). Ruts stay in the ground for the next truck (where soft ground meets firm, a rut runs out up a
@@ -1551,16 +1575,60 @@ others on 1 m): in Node it builds in about 13 s; in a test here, headless Chromi
 to load it (Kerala 14 s) and about 345 MB of JavaScript memory. Every map's shaders are compiled together before the
 first frame (in parallel where the browser can), not one by one as each is first drawn.
 
+## The Wilds
+
+The world the game starts in (`src/world/maps/wilds.js`): four maps of 2 x 2 km, joined, all off-road.
+
+```
+High Fell | Red Ledges
+----------+-----------
+Mudwater  | Timberfall
+```
+
+It is laid out by what off-road games, on phones and off them, have in common, and by how real trail systems are graded.
+None of their maps, trails or names are in it.
+
+| What they do | Where it comes from | What the Wilds do |
+|---|---|---|
+| Dense maps of 1 to 2 km a side, each its own country | SnowRunner's maps ([sizes](https://www.jetpunk.com/user-quizzes/1730044/snowrunner-unique-map-features/stats)); the regions of [Expeditions](https://www.gamepressure.com/expeditions-a-mudrunner-game/what-are-the-differences-between-regions/z8112bb) | four 2 km maps: bog, forest hills, rock and sand, moor and snow, each asking for another way of driving |
+| The ground is the opponent, not the clock | [Epic on SnowRunner](https://store.epicgames.com/news/snowrunner-is-a-trucking-game-where-your-only-enemy-is-earth) | mud over its own depth, ruts that stay, 17 named bogs, slopes at the edge of what a tyre holds |
+| You choose the way: short and bad, or long and dry | [MudRunner Mobile](https://apps.apple.com/us/app/mudrunner-mobile/id1465720386) | the esker beside the bog road, the back track round the knoll, the shelf road or the ice |
+| Players complain when they can't tell how deep water is | the same game's reviews | depth posts at the fords: white showing over the water, a stock truck wades it; yellow, a raised one; only red, go round |
+| And when a map is big and empty | reviews of [Mudness](https://apps.apple.com/us/app/mudness-offroad-car-simulator/id1608170490) | something every few dozen metres: an obstacle, a ford, a hole, a view |
+| Real trails: named obstacles close together, with a way round | the [Rubicon Trail](https://en.wikipedia.org/wiki/Rubicon_Trail); [onX's](https://www.onxmaps.com/offroad/blog/a-guide-to-off-road-technical-trail-ratings) and [Trails Offroad's](https://trailsoffroad.com/technical-ratings) ratings | every track graded 2 to 5, on its sign and the map |
+
+| Map | The ground | Its tracks |
+|---|---|---|
+| **Mudwater** (you start here) | a flood plain: wet hollows between wooded hummocks, a river, a drowned wood, black bog, clay pits, an esker, a knoll with a fire tower | Mudwater Road, Esker Track, Drowned Road, Blackwater Traverse, Widow Ford Track, Sawyer's Track, Riverbed Run, Swallow Loop, Pits Track, Knoll Climb, Knoll Back Track, Alder Track, North Woods Track, Heron Track |
+| **Timberfall** | steep wooded hills, a creek full of boulders, a clear-cut, a bald top with a lookout | Timber Road, Creekbed Crawl, Skidder Hill, The Widowmaker, Devil's Steps, Sidehill Track, Backwoods Track, North and East Ridge Tracks, South Fork Track, Cutover Loop |
+| **Red Ledges** | domes of bare rock, fins, a slot canyon a truck and a half wide, dunes, a dry lake to go flat out on | Ledge Road, The Narrows, Fin Ride, Broken Stairs, Dune Run, High Shelf Track, North Rim Track, Bowl Track, Pan Track, Red Flats Track, Domes Track |
+| **High Fell** | heather and black peat hags, scree, a cirque with a frozen tarn, two tops in the snow | Fell Road, Peat Hags, Shelf Road, Summit Push, Scree Shoot (down only), Tarn Track, East Top Track, Col Track, Low Fell Track, West Gill Track |
+
+**Tracks, not roads.** A track here is one truck wide, wanders as trucks have made it, and is never graded: it keeps the
+dips, rises and sidelong lie of the land, and is only dug down to a ford. It wears whatever it crosses: ruts in earth
+and mud, bare rock on the domes, sand, ice on the tarn, stones where the snow has blown off a steep. A hill climb goes
+straight up the fall line. Each was driven end to end by the test driver: grades 2 and 3 in a stock Thar, 4 and 5 in a
+Wrangler with its lockers in; the Scree Shoot can only be driven down.
+
+**The satnav** has no road to follow here, so it keeps to the tracks for longer before it cuts across country, and
+prefers the easier ones (`src/game/Route.js`).
+
+Trucks start where they belong: the Unimog and the K20 at Timberfall Camp, the rock crawlers at Red Ledges, the G 63
+and the Niva at Fell Hut, the rest at Mudwater Camp, and the sports cars on the Pan, the one place in it for them.
+
+`src/world/maps/wildland.js` has what the four share (gradient-noise land shapes, tracks, climbs, woods, standing water);
+`tools/routeroads.mjs <map>` lays their tracks; `test/wilds.test.mjs` checks the whole.
+
 ## The open world
 
-The game's one map (the lobby offers no other): the Konkan Coast, the Kerala Ghats and Ashwood Valley in one world
+Coast to Snow, the other world in the lobby: the Konkan Coast, the Kerala Ghats and Ashwood Valley in one world
 12 km across (`src/world/maps/world.js`), with eleven stretches of new country filling it round them, so it is land
 from edge to edge, as a Forza map is: drive from Kashid beach up the ghat, across the upland, into Kerala's tea hills
 and over the pass to Ashwood's snow, or north along the coast highway past Korlai's fort to the wind farm and Koyna's
 lake, or south down the Deccan escarpment to the fields and the town, all without a loading screen. The satnav plots
 a way between any two places in it by road and track (from the coast's station to Ashwood's: 18.6 km).
 
-**Where you start** depends on what you drive (`src/world/homes.js`): each kind of car has a home suited to it, and its
+**Where you start** in it depends on what you drive (`src/world/homes.js`): each kind of car has a home suited to it, and its
 map is built first (after the maps it is laid onto), so the game starts there. The heavy trucks (the Unimog, the UAZ
 Hunter, the K20) start at the Bearwood Timber Camp in the taiga; the rock crawlers (the Wrangler, the Bronco, the
 Ranger Raptor) at Lalghati Base in the canyon; the Defender and the Willys at the Ashwood Ranger Station; the G 63 and

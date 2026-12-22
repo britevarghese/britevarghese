@@ -84,7 +84,7 @@ export const MUDWATER = stretch({
   baseHeight: mudwaterGround, roughOf: (h) => clamp((h - 25) / 130, 0.3, 0.8), tint, tintRange: 2,
   puddles: 26, mudFields: 3, rockFields: 0.5, mudTracks: 0.85, deepMud: 1.25,
   deepBogs: [
-    { soft: 2.1, name: 'Camp Wallow', on: 'Mudwater Road', near: [150, 480], r: 27 }, { soft: 2.4, name: 'The Pudding', on: 'Mudwater Road', near: [-95, 200], r: 32 },
+    { soft: 2.1, name: 'Camp Wallow', on: 'Mudwater Road', near: [150, 480], r: 27 }, { soft: 2.4, name: 'The Pudding', on: 'Mudwater Road', near: [-74, 230], r: 32 },
     { soft: 2.6, name: 'Axle Eater', on: 'Mudwater Road', near: [-150, -280], r: 36 }, { soft: 2.3, name: 'Long Sink', on: 'Mudwater Road', near: [-150, -540], r: 44 },
     { soft: 2.9, name: 'Blackwater', on: 'Blackwater Traverse', near: [-440, -240], r: 62 }, { soft: 2.5, name: 'First Swallow', on: 'Swallow Loop', near: [-350, -580], r: 34 },
     { soft: 2.8, name: 'Second Swallow', on: 'Swallow Loop', near: [-620, -640], r: 42 }, { soft: 3.1, name: 'Old Hungry', on: 'Swallow Loop', near: [-790, -430], r: 48 },

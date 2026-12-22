@@ -321,7 +321,7 @@ export function placeRoadside(data, world) {
         for (const p of at) {
           for (const sd of [side, -side]) {
             const o = tr.w + 0.75, x = p.x - p.uz * o * sd, z = p.z + p.ux * o * sd;
-            if (edge(x, z) < 0.5 || Math.max(Math.abs(x), Math.abs(z)) > world.half - 20 || items.some((it) => it.kind === 'gauge' && Math.hypot(it.x - x, it.z - z) < 9)) continue;
+            if (world.water(x, z) < p.y + 0.15 || edge(x, z) < 0.5 || Math.max(Math.abs(x), Math.abs(z)) > world.half - 20 || items.some((it) => it.kind === 'gauge' && Math.hypot(it.x - x, it.z - z) < 9)) continue;
             let free = true;
             near(x, z, 1.5, (i, d) => { if (d < T.r[i] + 0.3) free = false; });
             if (!free) continue;

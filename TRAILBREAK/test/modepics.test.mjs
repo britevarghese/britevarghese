@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { modePic } from '../src/game/ModePics.js';
+import { WORLDS, WORLD_DEFS } from '../src/world/maps/world.js';
 
 test('a map played alone: its own pictures', () => {
   assert.equal(modePic('ashwood', 'free'), 'ashwood-free');
@@ -32,4 +33,12 @@ test('the pictures there are: every one named for a map and an event, 600 by 250
     assert.equal(b.toString('latin1', 8, 12), 'WEBP', f);
     assert.ok(b.length > 2000 && b.length < 120000, `${f}: ${b.length} bytes`);
   }
+});
+
+test('every card of the Wilds has its picture', () => {
+  const dir = new URL('../public/assets/ui/modes/', import.meta.url);
+  const names = ['wilds-free', ...WORLD_DEFS.wilds.races.map((r) => modePic('wilds', { id: r.id, region: null }))];
+  for (const { id, map } of WORLDS.wilds) for (const e of [...map.races, { id: 'elimination' }, { id: 'kingofhill' }]) names.push(modePic('wilds', { id: e.id, region: id }));
+  assert.ok(names.length > 20, `${names.length} cards`);
+  assert.deepEqual(names.filter((n) => !fs.existsSync(new URL(`${n}.webp`, dir))), []);
 });

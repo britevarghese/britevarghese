@@ -821,10 +821,18 @@ ${G ? `
     // a couple of metres; out where a streak is under a pixel or two, a shade darker where they run (gone as the benches go)
     float vw = uVarnish * rk0 * smoothstep(0.78, 0.45, n0.y) * (1.0 - smoothstep(0.7, 2.4, fw));
     if (vw > 0.0) {
-      float wx = n0.x * n0.x / max(n0.x * n0.x + n0.z * n0.z, 1e-5), acr = mix(vWPos.x, vWPos.z, wx);
-      float st = tn(vec2(acr / 1.6, vWPos.y / 16.0)) * 0.7 + tn(vec2(acr / 0.55, vWPos.y / 6.0) + 3.1) * 0.3;
-      float run = smoothstep(0.32, 0.62, tn(vec2(acr / 9.0, vWPos.y / 30.0) + 7.7));
-      float v = mix(0.32, smoothstep(0.5, 0.74, st), 1.0 - smoothstep(0.25, 1.2, fw)) * run;
+      // (across the face: z on one facing x, x on one facing z, each reckoned by itself and the two blended by which way
+      // it faces. One coordinate mixed of the two by the slope was noise a couple of kilometres from the origin, where a
+      // hundredth of a degree of the slope moved it a metre: black specks and wiry lines all over a canyon's walls)
+      float wx = smoothstep(0.35, 0.65, n0.x * n0.x / max(n0.x * n0.x + n0.z * n0.z, 1e-5)), y = vWPos.y;
+      vec2 a = vec2(vWPos.z, vWPos.x + 57.0), st = vec2(0.0), run = vec2(0.0);
+      for (int j = 0; j < 2; j++) {
+        if ((j == 0 ? wx : 1.0 - wx) <= 0.0) continue;
+        st[j] = tn(vec2(a[j] / 1.6, y / 16.0)) * 0.7 + tn(vec2(a[j] / 0.55, y / 6.0) + 3.1) * 0.3;
+        run[j] = smoothstep(0.32, 0.62, tn(vec2(a[j] / 9.0, y / 30.0) + 7.7));
+      }
+      vec2 wv = vec2(wx, 1.0 - wx);
+      float v = dot(mix(vec2(0.32), smoothstep(0.5, 0.74, st), 1.0 - smoothstep(0.25, 1.2, fw)) * run, wv);
       diffuseColor.rgb *= mix(vec3(1.0), vec3(0.5, 0.42, 0.4), v * vw);
     }
   }` : ''}

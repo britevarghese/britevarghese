@@ -129,6 +129,8 @@ export function plan(L, at) {
     // (all of it on ground fit for it)
     let fit = o.b < L.len - 12;
     for (let q = o.a; fit && q <= o.b + 2; q += 2) fit = at(q).ok;
+    // (a mud hole with a way out of it that climbs is a trap for a stock truck: its tyres are full of mud by then)
+    if (fit && o.k === 'hole' && D < 4) fit = Math.abs(at(Math.max(0, o.a - 7)).grade) < 0.09 && Math.abs(at(o.b + 7).grade) < 0.09;
     if (!fit) { s += 6; continue; }
     out.push(o);
     before = last; last = o.k;

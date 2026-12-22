@@ -1,8 +1,8 @@
 // The Modes & races cards' pictures (src/game/ModePics.js): a truck just past each event's start banner, seen from the
 // front, and at home for free roam; taken in the game, in the open world, on high graphics. Needs playwright (or
 // playwright-core and a Chromium) and the game served (node server.js):
-//   node tools/modepics.cjs <baseUrl> [chromium] [name...]     -> public/assets/ui/modes/<map>-<event>.webp
-// With no names: the open world's cards that have no picture yet. A name is a picture's (coast-konkanloop, world-free).
+//   node tools/modepics.cjs <baseUrl> [--map=wilds] [chromium] [name...]     -> public/assets/ui/modes/<map>-<event>.webp
+// With no names: the world's cards (--map: wilds, the default, or world) that have no picture yet. A name is a picture's (coast-konkanloop, world-free).
 const fs = require('fs'), path = require('path');
 let chromium;
 try { ({ chromium } = require('playwright-core')); } catch { ({ chromium } = require('playwright')); }
@@ -13,7 +13,8 @@ const W = 600, H = 250, PAINT = '#b5532c';
 const SETTLE_MS = 6000, SETTLE_FRAMES = 12, BUDGET = 400;
 
 (async () => {
-  const [base = 'http://127.0.0.1:3000/', a2, ...rest] = process.argv.slice(2);
+  const argv = process.argv.slice(2), map = (argv.find((a) => a.startsWith('--map=')) || '--map=wilds').slice(6);
+  const [base = 'http://127.0.0.1:3000/', a2, ...rest] = argv.filter((a) => !a.startsWith('--map='));
   const exe = a2 && fs.existsSync(a2) ? a2 : undefined, only = (exe ? rest : [a2, ...rest]).filter(Boolean);
   const out = path.join(__dirname, '..', 'public', 'assets', 'ui', 'modes');
   const have = new Set(fs.readdirSync(out).filter((f) => f.endsWith('.webp')).map((f) => f.slice(0, -5)));
@@ -21,9 +22,9 @@ const SETTLE_MS = 6000, SETTLE_FRAMES = 12, BUDGET = 400;
   const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
   page.on('pageerror', (e) => console.log('[pageerror]', e.message));
   await page.goto(base);
-  await page.evaluate((paint) => localStorage.setItem('trailbreak.settings', JSON.stringify({
-    name: 'Pictures', map: 'world', truck: 'thar', paint, hour: 16.5, weather: 'clear', fullscreen: false, quality: 'high', autoQuality: false, sound: false,
-  })), PAINT);
+  await page.evaluate(([paint, map]) => localStorage.setItem('trailbreak.settings', JSON.stringify({
+    name: 'Pictures', map, truck: 'thar', paint, hour: 16.5, weather: 'clear', fullscreen: false, quality: 'high', autoQuality: false, sound: false,
+  })), [PAINT, map]);
   await page.reload();
   await page.waitForSelector('#solo', { state: 'visible', timeout: 180000 });
   await page.evaluate(() => document.getElementById('solo').click());
@@ -40,7 +41,10 @@ const SETTLE_MS = 6000, SETTLE_FRAMES = 12, BUDGET = 400;
   } else {
     console.log('the game is up; waiting for every map');
     // (every map in and drawn: the world's own races join the list with the last of them)
+    // (nothing drawn meanwhile: on a machine with no graphics card a frame takes seconds, and the maps come in between them)
+    await page.evaluate(() => { window.game.noRender = true; });
     await page.waitForFunction(() => { const g = window.game; return g.world.complete && (g.world.view?.views.length ?? 0) >= (g.world.total || 0); }, null, { timeout: 60 * 60000, polling: 2000 });
+    await page.evaluate(() => { window.game.noRender = false; });
     await page.waitForTimeout(3000);
   }
   const cards = await page.evaluate(async () => {
