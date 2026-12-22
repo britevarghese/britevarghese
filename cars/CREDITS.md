@@ -154,7 +154,7 @@ Two to know about:
 ### Left out
 
 NIGHTSHIFT has 17 more vehicles, not copied here. A model on Sketchfab is labelled with a licence by whoever uploads it,
-and 16 of these were uploaded by someone who did not make them (ten of them say so on their page), so the label is not
+and 16 of these were uploaded by someone who did not make them (nine show it on their page), so the label is not
 theirs to give and the model is not safe to pass on; the 17th is no longer on Sketchfab to check. They are listed so the
 choice can be checked; NIGHTSHIFT itself still uses them.
 
