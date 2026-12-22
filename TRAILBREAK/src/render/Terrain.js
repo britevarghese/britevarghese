@@ -462,6 +462,7 @@ float gPool = 0.0;
 float gWet = 0.0;
 float gTrkPool = 0.0;
 float gTrkWet = 0.0;
+float gSilt = 0.0;   // how much of the ground here is mud
 float gMudOff = 0.0;             // how much of this is mud seen from a way off
 float gBare = 0.0;
 {
@@ -758,7 +759,7 @@ ${G ? `
       for (int j = 0; j < 4; j++) { if (j >= gn) break; if (gL[j] == uIds2.y) mudW += max(0.0, hs[j] - top + 0.16); }
       mudW /= sum;
       // (from a way off its lumps hide each other's shine: the earth's own brown, not a film of sky over all of it)
-      { float off = mudW * smoothstep(7.0, 30.0, dist); rough = mix(rough, 1.0, 0.85 * off); alb = mix(alb, uMudAvg * vec3(1.12, 0.95, 0.7), 0.6 * off); gMudOff = off * tex; }
+      { float off = mudW * smoothstep(7.0, 30.0, dist); rough = mix(rough, 1.0, 0.85 * off); alb = mix(alb, uMudAvg * vec3(1.08, 0.98, 0.7), 0.6 * off); gMudOff = off * tex; gSilt = mudW * tex; }
       float worked = smoothstep(0.03, 0.2, vWet.w);
       float sl = mudW * max(smoothstep(0.1, 0.75, vWet.z), worked) * (1.0 - smoothstep(45.0, 110.0, dist));
       if (sl > 0.01) {
@@ -945,6 +946,9 @@ if (gWet > 0.0) {
   float gSky = mix(gLow, 1.0, smoothstep(0.0, 0.4, gR.y));
   reflectedLight.indirectSpecular *= mix(1.0, gSky${G ? ' * uSkyGain' : ''}, gWet) * (1.0 - 0.25 * gPool);
   reflectedLight.directSpecular *= 1.0 - 0.5 * gWet;
+  // (the film of water on mud is full of its silt: it gives the sky back browner than it is. Clear, the blue of it over
+  // the mud's red brown came out purple)
+  reflectedLight.indirectSpecular *= mix(vec3(1.0), vec3(1.0, 0.94, 0.78), gSilt * (1.0 - 0.6 * gPool));
 }`);
     };
     return mat;

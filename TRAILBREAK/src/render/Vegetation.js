@@ -15,6 +15,8 @@ export const TREE_SETS = {
   // Ashwood: pine, fir and spruce (the tall firs), birch by the water, and dead trees (the spruce without its needles)
   ashwood: {
     kinds: ['pine', 'fir', 'spruce', 'birch', 'snag'],
+    // how much of the sky shows through each one's leaves a way off (its picture's: makeCards), of 0.5 at most
+    open: { pine: 0.42, birch: 0.45, fir: 0.26, spruce: 0.26 },
     kindOf: (t, h, r) => (t === 0 ? 0 : t === 1 ? (h > 17 || r < 0.45 ? 2 : 1) : t === 2 ? 3 : 4),
     derived: { snag: (a) => ({ name: 'snag', radius: a.spruce.radius * 0.8, groups: a.spruce.groups.filter((g) => g.kind === 'bark') }) },
   },
@@ -242,6 +244,9 @@ ${leaf ? `{
   vec3 sunV = normalize((viewMatrix * vec4(uSunDirW, 0.0)).xyz);
   float back = pow(max(0.0, dot(normalize(vViewPosition), sunV)), 3.0);
   reflectedLight.indirectDiffuse += diffuseColor.rgb * uSunColor * back * 0.55 * vAO;
+  // (and some of it comes through whichever way they're seen, passed on from leaf to leaf: without it the shaded side
+  // of a crown was black against the sky)
+  reflectedLight.indirectDiffuse += diffuseColor.rgb * uSunColor * vec3(0.1, 0.11, 0.06) * vAO;
   // (a leaf mirrors the sky no more than its waxy face does, and most are turned other ways: with a smooth card's sheen
   // the crowns came out silvery)
   reflectedLight.indirectSpecular *= 0.3 * vAO; reflectedLight.directSpecular *= 0.5;
@@ -252,8 +257,8 @@ ${leaf ? `{
 
 /**
  * Colours for the impostor pictures: the model's own shade baked in, as the card can't cast it on itself: its inner crown
- * and low branches (vAO, as treeMaterial), and the trunk under the crown in the crown's shadow (a model there has it
- * from the shadow map; a picture without it showed every trunk pale against the dark of the woods).
+ * and low branches (vAO, as treeMaterial), and a little of the crown's shade on the trunk under it (the most of that is
+ * kept off the sun alone, where the card is lit: all of it here took the sky's light too, and the trunks came out black).
  */
 function bakeColorMaterial(group, asset) {
   const leaf = group.kind === 'leaf';
@@ -269,7 +274,7 @@ uniform float uCrownB;
 varying float vAO;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 vAO = ${leaf ? 'clamp(0.5 + 0.75 * length(position.xz) / uRadius, 0.5, 1.0) * mix(0.78, 1.0, clamp(position.y * 1.4 - 0.2, 0.0, 1.0))'
-    : 'mix(0.7, 1.0, clamp(position.y * 3.0, 0.0, 1.0)) * mix(0.5, 1.0, smoothstep(uCrownB - 0.12, uCrownB + 0.06, position.y))'};`);
+    : 'mix(0.85, 1.0, clamp(position.y * 3.0, 0.0, 1.0)) * mix(0.82, 1.0, smoothstep(uCrownB - 0.12, uCrownB + 0.06, position.y))'};`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vAO;')
       .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= vAO;');
@@ -322,8 +327,11 @@ function farGeometry(group) {
   return f;
 }
 
-/** Normals for the impostor pictures: the same soft crown normals, in the bake camera's view space. */
-function bakeNormalMaterial(group) {
+/**
+ * Normals for the impostor pictures: the same soft crown normals, in the bake camera's view space; and in the alpha,
+ * what is leaf (1 - how open the species' leaves are: TREE_SETS open) and what is bark (1).
+ */
+function bakeNormalMaterial(group, open = 0.15) {
   const leaf = group.kind === 'leaf';
   return new THREE.ShaderMaterial({
     uniforms: { map: { value: group.map }, cutoff: { value: leaf ? Math.max(0.3, group.alphaCutoff) : 0 } },
@@ -344,7 +352,7 @@ function bakeNormalMaterial(group) {
         if (cutoff > 0.0 && texture2D(map, vUv).a < cutoff) discard;
         vec3 n = normalize(vN);
         ${leaf ? '' : 'if (!gl_FrontFacing) n = -n;'}
-        gl_FragColor = vec4(n * 0.5 + 0.5, 1.0);
+        gl_FragColor = vec4(n * 0.5 + 0.5, ${leaf ? (1 - open).toFixed(3) : '1.0'});
       }`,
   });
 }
@@ -361,7 +369,7 @@ export class Vegetation {
     const gl = renderer.renderer;
     if (!BAKED.has(gl)) BAKED.set(gl, new Map());
     const B = BAKED.get(gl);
-    if (!B.has(set)) B.set(set, Vegetation.bake(gl, set.kinds, trees).catch((e) => { B.delete(set); throw e; }));
+    if (!B.has(set)) B.set(set, Vegetation.bake(gl, set.kinds, trees, set.open).catch((e) => { B.delete(set); throw e; }));
     const baked = await B.get(set);
     return new Vegetation(world, renderer, trees, set, baked);
   }
@@ -443,7 +451,7 @@ export class Vegetation {
    * species' own disposed after it, the shaders were compiled again for every species, at its first draw, the game
    * waiting on each: seconds held up as a map with another set of trees came in.
    */
-  static async bake(gl, kinds, assets) {
+  static async bake(gl, kinds, assets, open = {}) {
     // (a picture 192 x 384 where the graphics card takes a texture tall enough for all the bearings, else 128 x 256)
     const TW = gl.capabilities.maxTextureSize >= 384 * VIEWS ? 192 : 128, TH = TW * 2;
     const N = kinds.length, W = TW * N, H = TH * VIEWS;
@@ -451,7 +459,7 @@ export class Vegetation {
     const normalRT = new THREE.WebGLRenderTarget(W, H, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
     const passes = [
       { rt: colorRT, clear: [0.11, 0.14, 0.08], mat: (gr, a) => bakeColorMaterial(gr, a) },
-      { rt: normalRT, clear: [0.5, 0.5, 1], mat: (gr) => bakeNormalMaterial(gr) },
+      { rt: normalRT, clear: [0.5, 0.5, 1], mat: (gr, a) => bakeNormalMaterial(gr, open[a.name]) },
     ];
     // each pass's materials for each species' parts, and the scene of them all
     const mats = passes.map((pass) => kinds.map((name) => assets[name].groups.map((gr) => pass.mat(gr, assets[name]))));
@@ -557,6 +565,7 @@ varying vec3 vRightW;
 varying vec3 vToCamW;
 varying float vView;
 varying vec3 vTint;
+varying vec4 vLeafP;
 ${TREE_COLOR_GLSL}`)
         .replace('#include <uv_vertex>', `#include <uv_vertex>
 #ifdef USE_MAP
@@ -571,6 +580,8 @@ vRightW = rightW; vToCamW = toCam; vTint = treeColor(aYaw / 6.283, (aTile.z - 0.
 // the camera's bearing on the tree in the model's own turn, in pictures (0 .. VIEWS)
 vView = fract((atan(toCam.x, toCam.z) - aYaw) / 6.2831853) * ${VIEWS.toFixed(1)};
 float dCam = length(aOffset.xz - uLod);
+// (where on the tree, in metres, each with an offset of its own; and across its crown and up it, -1 to 1)
+vLeafP = vec4(position.x * aSize.x + aYaw * 31.0, position.y * aSize.y, position.x, position.y * 2.0 - 1.0);
 vFade = aNear > 0.0 ? smoothstep(aNear * ${(1 - BAND).toFixed(3)}, aNear, dCam) : 1.0;
 vec3 transformed = aOffset + uOrigin + rightW * position.x * aSize.x + vec3(0.0, position.y * aSize.y, 0.0);`);
       sh.fragmentShader = sh.fragmentShader
@@ -583,7 +594,10 @@ ${IGN}
 varying vec3 vRightW;
 varying vec3 vToCamW;
 varying float vView;
-varying vec3 vTint;`)
+varying vec3 vTint;
+varying vec4 vLeafP;
+float lh(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float ln(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(lh(i), lh(i + vec2(1.0, 0.0)), f.x), mix(lh(i + vec2(0.0, 1.0)), lh(i + vec2(1.0, 1.0)), f.x), f.y); }`)
         .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
 if (ign(gl_FragCoord.xy) < 1.0 - vFade) discard;
 // the pictures from the two bearings either side of the camera's, blended as it turns, each by its cover (a leaf in one
@@ -595,9 +609,27 @@ vec2 uvA = vec2(vMapUv.x, (vLow + vMapUv.y) / ${VIEWS.toFixed(1)}), uvB = vec2(v
 float wA = tA.a * (1.0 - vW), wB = tB.a * vW;
 diffuseColor *= vec4((tA.rgb * wA + tB.rgb * wB) / max(wA + wB, 1e-4), wA + wB);`)
         .replace('#include <color_fragment>', `#include <color_fragment>
-diffuseColor.rgb *= vTint;`)
+diffuseColor.rgb *= vTint;
+// the crown leaf by leaf, as the model's is: the picture's needles run together into solid pads as it shrinks, so the
+// sky is let through them again (open: how much of it), in gaps a leaf or two across but no finer than the screen can
+// show, each size giving way to the next as the tree recedes; and the leaves between them lighter and darker
+vec4 nA = texture2D(uNormalAtlas, uvA), nB = texture2D(uNormalAtlas, uvB);
+float cover = max(wA + wB, 1e-4), open = clamp(1.0 - (nA.a * (1.0 - vW) + nB.a * vW) / cover, 0.0, 0.5), leaf = smoothstep(0.04, 0.14, open);
+float leafN = 0.5;
+if (leaf > 0.0) {
+  float px = max(length(fwidth(vLeafP.xy)), 1e-4), lod = max(0.0, log2(px * 1.5 / 0.14)), l0 = floor(lod);
+  vec2 q0 = vLeafP.xy / (0.14 * exp2(l0));
+  leafN = mix(ln(q0), ln(q0 * 0.5 + 17.3), lod - l0);
+  // (far off, where a gap would be half a metre and more: thinned evenly)
+  float even = smoothstep(0.25, 0.8, px), cut = 0.5 + (0.5 - open) * 0.62;
+  diffuseColor.a *= mix(1.0, mix(1.0 - smoothstep(cut - 0.08, cut + 0.08, leafN), 1.0 - open * 0.8, even), leaf);
+  diffuseColor.rgb *= mix(1.0, mix(0.45 + 0.95 * ln(q0 + 41.7), 0.9, 0.6 * even), leaf);
+}`)
+        // (as much of the pixel as the leaves cover, not all or none of it)
+        .replace('#include <alphatest_fragment>', `diffuseColor.a = smoothstep(0.18, 0.72, diffuseColor.a);
+if (diffuseColor.a < 0.12) discard;`)
         .replace('#include <normal_fragment_begin>', `
-vec3 nT = normalize((texture2D(uNormalAtlas, uvA).xyz * 2.0 - 1.0) * wA + (texture2D(uNormalAtlas, uvB).xyz * 2.0 - 1.0) * wB + vec3(0.0, 0.0, 1e-4));
+vec3 nT = normalize((nA.xyz * 2.0 - 1.0) * wA + (nB.xyz * 2.0 - 1.0) * wB + vec3(0.0, 0.0, 1e-4));
 vec3 nW = normalize(vRightW * nT.x + vec3(0.0, 1.0, 0.0) * nT.y + vToCamW * nT.z);
 vec3 normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz);
 vec3 nonPerturbedNormal = normal;`)
@@ -606,8 +638,18 @@ vec3 nonPerturbedNormal = normal;`)
 {
   vec3 sunV = normalize((viewMatrix * vec4(uSunDirW, 0.0)).xyz);
   float back = pow(max(0.0, dot(normalize(vViewPosition), sunV)), 3.0);
-  reflectedLight.indirectDiffuse += diffuseColor.rgb * uSunColor * back * 0.45;
-  reflectedLight.indirectSpecular *= 0.2; reflectedLight.directSpecular *= 0.35;
+  // (a crown shades itself, which a card can't: the sun on the side of it that faces the sun, little in its midst and
+  // behind, broken from bough to bough)
+  float lit = dot(vLeafP.zw * vec2(1.0, 0.8), vec2(dot(uSunDirW, vRightW), uSunDirW.y)) + 0.45 * dot(uSunDirW, vToCamW);
+  reflectedLight.directDiffuse *= mix(1.0, mix(0.16, 0.85, smoothstep(-0.25, 0.8, lit + (leafN - 0.5) * 0.7)), leaf);
+  // (and its trunk stands in the crown's shadow, as a model's does from the shadow map: without it every trunk showed
+  // pale against the dark of the woods)
+  reflectedLight.directDiffuse *= mix(0.55, 1.0, leaf);
+  // (and a little of the sun whichever way it stands: through the leaves, as the model's; and round a trunk's edge and
+  // up from the ground at its foot, which its picture is too small to show. Lit from behind, trunks were black)
+  reflectedLight.indirectDiffuse += diffuseColor.rgb * uSunColor * (back * 0.3 + mix(vec3(0.1, 0.09, 0.075), vec3(0.1, 0.11, 0.06), leaf));
+  // (bark gives back the sky as its model does; a crown's leaves, turned every way, little of it)
+  reflectedLight.indirectSpecular *= mix(0.9, 0.2, leaf); reflectedLight.directSpecular *= 0.35;
 }`);
       // a modelMatrix-free world position: the cards are placed in world space
       // (a card wholly given way to its model, or past the far range, is put out of view, not drawn and discarded)

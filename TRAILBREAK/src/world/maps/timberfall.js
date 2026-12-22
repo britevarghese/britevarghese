@@ -56,7 +56,7 @@ export const TIMBERFALL_ROUTES = {
 const inCut = (x, z) => hyp(x - CUT.x, z - CUT.z) / (CUT.r * (0.9 + 0.2 * vnoise(x / 60, z / 60, SEED + 26)));
 const tint = (x, z, layer, h, c) => {
   const v = 0.9 + 0.16 * vnoise(x / 21, z / 21, SEED + 30);
-  const k = layer === 'grass' ? [0.86, 0.77, 0.5] : layer === 'mud' ? [1.02, 0.84, 0.66] : layer === 'dirt' ? [0.66, 0.5, 0.37] : layer === 'forest' ? [0.86, 0.84, 0.76] : [0.94, 0.9, 0.84];
+  const k = layer === 'grass' ? [0.86, 0.77, 0.5] : layer === 'mud' ? [1.02, 0.9, 0.64] : layer === 'dirt' ? [0.66, 0.5, 0.37] : layer === 'forest' ? [0.86, 0.84, 0.76] : [0.94, 0.9, 0.84];
   for (let i = 0; i < 3; i++) c[i] *= k[i] * v;
 };
 

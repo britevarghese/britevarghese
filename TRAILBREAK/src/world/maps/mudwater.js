@@ -72,7 +72,7 @@ const wetness = (x, z, h) => {
 };
 const tint = (x, z, layer, h, c) => {
   const v = 0.92 + 0.14 * vnoise(x / 23, z / 23, SEED + 30);
-  const k = layer === 'grass' ? [0.82, 0.74, 0.52] : layer === 'mud' ? [0.8, 0.66, 0.5] : layer === 'dirt' ? [0.5, 0.41, 0.33]
+  const k = layer === 'grass' ? [0.82, 0.74, 0.52] : layer === 'mud' ? [0.8, 0.72, 0.5] : layer === 'dirt' ? [0.5, 0.41, 0.33]
     : layer === 'forest' ? [0.72, 0.8, 0.86] : layer === 'sand' ? [0.66, 0.64, 0.62] : [0.88, 0.88, 0.86];
   for (let i = 0; i < 3; i++) c[i] *= k[i] * (layer === 'mud' ? 1 : v);
 };

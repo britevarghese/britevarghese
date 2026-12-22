@@ -1233,7 +1233,10 @@ Everything that makes off-roading off-roading is simulated, not faked:
   grains; a tyre spun on grass tears up turf, lumps of the soil under it, some with the grass on top (green lumps, they
   were, shaped like clover leaves). Each clod is a lump with a rough, uneven outline, grainy, as earth is. On dry ground the dust rolls up behind in a plume that thickens with the speed, billows up and drifts out
   over the verges, hanging in the air for seconds (most of it from the rear wheels; a damp map's earth, the taiga's,
-  raises little: its `dustiness`). It used to be a few faint puffs, hardly there at 80 km/h. The mud and dust are the
+  raises little: its `dustiness`). It used to be a few faint puffs, hardly there at 80 km/h.
+  A sheet of wet mud is a thick, smooth, ragged splash that comes apart into gobs and drops as it flies (it was torn
+  into thin strings, and up close a wheel's worth of them read as curled ribbons).
+  The mud and dust are the
   colour of the ground of the map you are in, as are the mud caked on the tyres and on the paint (the taiga's dark
   peat, the coast's red laterite; in the open world they change as you drive from one map into the next: they were the
   start map's everywhere, so the taiga's trucks threw red clods). The tyres throw it up the bodywork in a fan round
@@ -1277,7 +1280,8 @@ Everything that makes off-roading off-roading is simulated, not faked:
   as is the earth round a patch of mud a metre or three out (it used to be dry right up to the mud, a dark stain
   painted on the ground). It is wet all over, its lumps glistening and the film of water smoothing its fine relief
   (the gaps between its lumps were drawn darker and wetter than the lumps themselves, and deep mud read as dry clods
-  in a network of dark cracks). A tyre spun or slid on grass tears up the turf: its blades go and the map's bare soil
+  in a network of dark cracks). The film on it is full of silt, so it gives the sky back brown (clear, the sky's blue
+  over red-brown mud came out purple). A tyre spun or slid on grass tears up the turf: its blades go and the map's bare soil
   shows (`src/render/Terrain.js`, `src/render/Grass.js`). A mud hole or field has been driven through before: old ruts
   cross it, a pair for each
   truck that went through, wandering, of uneven width and worn out in places, their floors dark and damp, water
@@ -1347,6 +1351,11 @@ Everything that makes off-roading off-roading is simulated, not faked:
   Measured with the models out to 160 m instead of 85: on the coast road 4.6 M triangles a frame instead of 3.0 M, in
   Kerala's forest 10.3 M instead of 6.1 M, the shadows as they were (the 470 trees past 85 m there are 2.8 M triangles,
   4.0 M with their twigs). No kind of tree runs out of models anywhere tried.
+  The card lets the sky through a crown as its needles do (a picture shrinks into solid pads of green): gaps a leaf or
+  two across, never finer than a pixel, as many as the species' own (`open` in TREE_SETS), its leaves lighter and
+  darker between them; the crown shades itself, and a trunk keeps its colour with the sun behind it. The same trees on
+  Mudwater Road as models and as cards: mean colour (83, 97, 73) and (90, 103, 74), where they were (77, 90, 71) and
+  (97, 111, 81).
 - **Cameras round the truck:** the chase camera sits 7.4 m behind it, looking a little down on it (lower than it
   was, so the truck stands in the picture rather than the ground ahead); the far one at 13 m; the front view looks
   back at the truck from 7.2 m ahead of it and the side view from 6.6 m off its flank, each following it round as the
@@ -1457,6 +1466,10 @@ Everything that makes off-roading off-roading is simulated, not faked:
   beside the game for the whole session; the dealer's did the same when it was closed with a car still loading. A
   view stopped or let go now drops what it was waiting for: in the test, 0 frames of it once the game is up, where
   there were 162 on the loading screen alone and more every second after.
+- **Names on the map that don't collide** (`src/ui/mapNames.js`): a camp has half a dozen badges in a knot, and their
+  names were written over each other. The names that matter most go first (friends, camps, events, then trails, beacons
+  and the rest), each under its badge, over it or beside it, clear of every other name and badge; one with no room is
+  left off until you zoom in. A trail named along its line isn't named again at its badge.
 - **The maps' picture painted in short turns** (`src/ui/HUD.js`, `src/ui/MapPaint.js`): each map is drawn onto the
   open world's map (M, and the minimap) as it comes in, in the idle time between frames. Its woods were discs drawn
   on the canvas, one for every tree; a canvas keeps what it is asked and draws it later, all at once, in a turn no

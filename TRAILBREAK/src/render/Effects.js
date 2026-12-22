@@ -85,11 +85,19 @@ float vnoise(vec2 p) {
   return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 // how thick a gob or a sheet of wet mud is at q (-1 to 1 over its picture, y along the way it flies): a lump thinning to
-// its edge, its tail drawn out; for a sheet, strings of it along its way with holes that open as it goes (vAge)
+// its edge, its tail drawn out; for a sheet, a ragged splash, thick in its middle, coming apart into gobs and drops
+// round it as it goes (vAge)
 float mudTh(vec2 q, float sheet) {
-  float k = mix(1.0, 1.45, sheet), n1 = vnoise(vec2(q.x * 4.2, q.y * 1.9) * k + vSeed * 9.0), n2 = sheet > 0.5 ? vnoise(vec2(q.x * 13.0, q.y * 7.5) + vSeed * 23.0) : 0.5;
+  float n1 = vnoise(vec2(q.x * 3.4, q.y * 2.0) + vSeed * 9.0);
   float body = 1.0 - smoothstep(0.35, 0.98, length(vec2(q.x * (1.0 + 0.45 * smoothstep(0.0, -1.0, q.y)), q.y)));
-  return mix(body * (0.75 + 0.5 * n1), body * 0.6 + (n1 * 0.5 + n2 * 0.5) * 0.98 - 0.5 - 0.42 * vAge, sheet);
+  if (sheet < 0.5) return body * (0.75 + 0.5 * n1);
+  // (smooth and drawn out along its way, as something wet is: a finer grain in it, and it read as a lump of gravel)
+  float n2 = vnoise(vec2(q.x * 6.4, q.y * 2.7) + vSeed * 23.0);
+  float core = body * 1.0 + (n1 * 0.56 + n2 * 0.44) * 0.95 - 0.74 - 0.5 * vAge;
+  // (drops: one in a cell here and there, round, none of them out at the picture's edge)
+  vec2 g = q * 4.6 + vSeed * 19.0, c = floor(g), j = vec2(h21(c + 3.1), h21(c + 8.7));
+  float rd = 0.1 + 0.3 * h21(c + 5.9) * h21(c + 1.3), here = step(h21(c + 12.4), 0.62) * (1.0 - smoothstep(0.62, 0.9, length(q)));
+  return max(core, (1.0 - length(fract(g) - 0.3 - 0.4 * j) / rd) * 0.6 * here);
 }
 void main() {
   #include <logdepthbuf_fragment>
@@ -121,7 +129,7 @@ void main() {
     // thrown up by a wheel or the nose, torn into strings and holes that open as it flies (SHEET, vAge from 0 to 1).
     // Thick, dark and shining: lit by its own relief, the sky in its wet side
     float sheet = step(9.5, vKind);
-    vec2 q = p + (vec2(vnoise(p * 1.7 + vSeed * 31.0), vnoise(p * 1.7 + vSeed * 17.0 + 5.0)) - 0.5) * mix(0.5, 0.9, sheet);
+    vec2 q = p + (vec2(vnoise(p * 1.7 + vSeed * 31.0), vnoise(p * 1.7 + vSeed * 17.0 + 5.0)) - 0.5) * mix(0.42, 0.22, sheet);
     float th = mudTh(q, sheet);
     float cut = mix(0.24, 0.16, sheet);
     if (th < cut) discard;
@@ -129,13 +137,14 @@ void main() {
     // (its relief: the thickness's slope across the picture, in the camera's frame as the sun is)
     vec2 g = vec2(mudTh(q + vec2(0.06, 0.0), sheet), mudTh(q + vec2(0.0, 0.06), sheet)) - th;
     g /= 0.06;
-    vec3 n = normalize(vec3(-g * 0.4, 0.85));
+    // (a sheet's many small lumps shallower than a gob's one: as steep, they read as a tangle of ribbons)
+    vec3 n = normalize(vec3(-g * mix(0.4, 0.26, sheet), 0.85));
     float dif = max(0.0, dot(n, sunV)), rim = 1.0 - smoothstep(cut, cut + 0.35, th);
     float spec = pow(max(0.0, dot(reflect(-sunV, n), vec3(0.0, 0.0, 1.0))), 28.0);
     vec3 up = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
     float sky = 0.5 + 0.5 * dot(n, up);
     // (thin, the sun comes through it, brown)
-    col = col * (mix(uGround, uSky, sky) * 0.62 + uSunCol * (dif * 0.42 + 0.08 + 0.3 * rim * behind)) + uSunCol * spec * 0.14 + uSky * 0.025 * smoothstep(0.55, 1.0, sky);
+    col = col * (mix(uGround, uSky, sky) * 0.62 + uSunCol * (dif * 0.42 + 0.08 + 0.3 * rim * behind)) + uSunCol * spec * mix(0.14, 0.22, sheet) + uSky * 0.025 * smoothstep(0.55, 1.0, sky);
     a *= smoothstep(cut, cut + e, th);
   } else if (vKind > 1.5 && vKind < 2.5) {
     // a drop: soft across, rounded at the ends, a glint down its middle

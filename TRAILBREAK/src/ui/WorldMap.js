@@ -5,6 +5,7 @@
 // on the ground ahead. The station, the garage, the event start lines, the beacons you have found and your friends
 // can be fast-travelled to (not in the middle of a run); the fast travel list (T) has your friends and every base,
 // one tap each.
+import { placeNames } from './mapNames.js';
 import { escapeHtml } from './HUD.js';
 import { kindOf } from '../game/EventPlay.js';
 import { GRADES } from '../world/Obstacles.js';
@@ -320,6 +321,7 @@ export class WorldMap {
     }
     g.setLineDash([]);
     // their names, along them
+    this.tags = []; this.taken = []; this.along = new Set();
     if (this.layers.names && Z > 0.55) {
       g.font = `600 ${Math.round(11 + Math.min(3, Z))}px ${getComputedStyle(document.body).fontFamily}`;
       g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -349,11 +351,12 @@ export class WorldMap {
     // houses: dots
     if (this.layers.places && Z > 0.8) for (const H of this.houses) { const [x, y] = this.toScreen(H.x, H.z); g.fillStyle = '#6b4a35'; g.fillRect(x - 2.5, y - 2.5, 5, 5); }
     const showNames = Z > 0.75;
-    if (this.layers.places) for (const P of this.places) this.badge(g, P, P.icon, P.always ? '#e8893a' : '#3b4a40', P.always || showNames ? P.name : null, F);
-    if (this.layers.events) for (const e of s.events) this.badge(g, e, 'flag', '#f3ead7', e.name, F, '#1c241f');
-    if (this.layers.trails && Z > 0.16) for (const t of s.trails || []) this.badge(g, t, t.done ? 'tick' : 'trail', GRADES[t.hard].color, showNames ? t.name : null, F);
-    if (this.layers.beacons) for (const b of s.beacons) this.badge(g, b, 'diamond', b.found ? '#7cc36a' : '#e8893a', showNames ? b.name : null, F);
-    if (this.layers.friends) for (const m of s.mates) this.badge(g, m, 'truck', m.color, m.help ? `${m.name}: needs a tow` : m.name, F, null, m.help);
+    if (this.layers.places) for (const P of this.places) this.badge(g, P, P.icon, P.always ? '#e8893a' : '#3b4a40', P.always || showNames ? P.name : null, P.always ? 1 : 5);
+    if (this.layers.events) for (const e of s.events) this.badge(g, e, 'flag', '#f3ead7', e.name, 2, '#1c241f');
+    if (this.layers.trails && Z > 0.16) for (const t of s.trails || []) this.badge(g, t, t.done ? 'tick' : 'trail', GRADES[t.hard].color, showNames && !this.along.has(t.name) ? t.name : null, 3);
+    if (this.layers.beacons) for (const b of s.beacons) this.badge(g, b, 'diamond', b.found ? '#7cc36a' : '#e8893a', showNames ? b.name : null, 4);
+    if (this.layers.friends) for (const m of s.mates) this.badge(g, m, 'truck', m.color, m.help ? `${m.name}: needs a tow` : m.name, 0, null, m.help);
+    this.setNames(g, F);
     // the waypoint pin
     if (s.route) {
       const [x, y] = this.toScreen(s.route.target.x, s.route.target.z);
@@ -392,10 +395,24 @@ export class WorldMap {
     g.lineWidth = 3.5; g.strokeStyle = 'rgba(20,25,22,0.85)'; g.strokeText(t.name, 0, -9);
     g.fillStyle = t.kind === 'road' ? '#fff6dd' : '#f0d2a8'; g.fillText(t.name, 0, -9);
     g.restore();
+    // (no badge's name over it, nor the trail's name a second time by its badge)
+    const w = g.measureText(t.name).width / 2, c = Math.abs(Math.cos(ang)), d = Math.abs(Math.sin(ang)), hx = w * c + 7 * d, hy = w * d + 7 * c;
+    const nx = (ax + bx) / 2 + 9 * Math.sin(ang), ny = (ay + by) / 2 - 9 * Math.cos(ang);
+    this.taken.push({ x0: nx - hx, y0: ny - hy, x1: nx + hx, y1: ny + hy }); this.along.add(t.name);
   }
 
-  /** An icon in a round badge at a thing's place, with its name under it; remembered for taps. */
-  badge(g, item, icon, color, name, F, ink = '#fff', pulse = false) {
+  /** The badges' names, those there is room for (ui/mapNames.js). */
+  setNames(g, F) {
+    g.font = `600 12px ${F}`; g.textAlign = 'left'; g.textBaseline = 'top';
+    for (const n of this.tags) { n.w = g.measureText(n.name).width; n.h = 12; }
+    for (const n of placeNames(this.tags, this.hits, this.taken)) {
+      g.lineWidth = 3; g.strokeStyle = 'rgba(20,25,22,0.85)'; g.strokeText(n.name, n.left, n.top);
+      g.fillStyle = '#f3ead7'; g.fillText(n.name, n.left, n.top);
+    }
+  }
+
+  /** An icon in a round badge at a thing's place, its name to be set by it (setNames; the lowest rank first); remembered for taps. */
+  badge(g, item, icon, color, name, rank, ink = '#fff', pulse = false) {
     const [x, y] = this.toScreen(item.x, item.z);
     if (x < -40 || y < -40 || x > this.w + 40 || y > this.h + 40) return;
     const r = icon === 'diamond' ? 8 : 11;
@@ -409,11 +426,7 @@ export class WorldMap {
       g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineWidth = 1.5; g.stroke();
       glyph(g, icon, x, y, ink || '#fff');
     }
-    if (name) {
-      g.font = `600 12px ${F}`; g.textAlign = 'center'; g.textBaseline = 'top';
-      g.lineWidth = 3; g.strokeStyle = 'rgba(20,25,22,0.85)'; g.strokeText(name, x, y + r + 3);
-      g.fillStyle = '#f3ead7'; g.fillText(name, x, y + r + 3);
-    }
+    if (name) this.tags.push({ name, x, y, r, rank });
     this.hits.push({ x, y, r, item });
   }
 

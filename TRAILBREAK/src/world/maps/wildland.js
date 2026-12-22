@@ -108,7 +108,7 @@ export const WILD = {
   ...HIGHLAND, pads: { ...HIGHLAND.pads, logs: 6, sawmill: 13, wreck: 3 }, ground: 'ashwood', trees: 'ashwood', farWoods: 0.7,
   roadside: { ...HIGHLAND.roadside, markers: 130, gauges: true },
   roadSurface: SURFACE.GRAVEL, wornTracks: true, rockRelief: true, looseRocks: 5, res: 1, trailWoods: true,
-  mudTint: [0.27, 0.2, 0.135],
+  mudTint: [0.27, 0.19, 0.105],
   dust: { [SURFACE.MUD]: [0.16, 0.115, 0.075], [SURFACE.DIRT]: [0.3, 0.215, 0.14], [SURFACE.SAND]: [0.42, 0.34, 0.24], [SURFACE.ROAD]: [0.3, 0.29, 0.27] },
 };
 
