@@ -248,16 +248,22 @@ export class KeralaWorld {
   // (in steps, a pause when due() says so: a tile's lanes and its neighbours', a point every 1.5 m, took up to 16 ms)
   *_laneGridSteps(t, G, due) {
     const grid = new Map(), x0 = -(t.E0 + TILE) - 60, x1 = -t.E0 + 60, z0 = t.N0 - 60, z1 = t.N0 + TILE + 60;
+    // (a lane at a time in a plain function: see _buildings)
+    const lay = (pts) => {
+      for (let i = 1; i < pts.length; i++) {
+        const ax = pts[i - 1][0], az = pts[i - 1][1], bx = pts[i][0], bz = pts[i][1], L = hyp(bx - ax, bz - az);
+        // (the tiles round it have their lanes in too: only the ones by this tile's colliders)
+        if (Math.max(ax, bx) < x0 || Math.min(ax, bx) > x1 || Math.max(az, bz) < z0 || Math.min(az, bz) > z1) continue;
+        for (let d = 0; d <= L; d += 1.5) {
+          const x = ax + (bx - ax) * Math.min(1, d / L), z = az + (bz - az) * Math.min(1, d / L), k = Math.floor(x / G) * 100003 + Math.floor(z / G), g = grid.get(k);
+          if (g) g.push(x, z); else grid.set(k, [x, z]);
+        }
+      }
+    };
     let n = 0;
     for (const l of this.lanes.lanesNear(-(t.E0 + TILE / 2), t.N0 + TILE / 2, 0, TILE)) {
       if ((++n & 15) === 0 && due()) yield 'world:clear+grid';
-      if (l.edge.cls > 6) continue;
-      for (let i = 1; i < l.pts.length; i++) {
-        const [ax, az] = l.pts[i - 1], [bx, bz] = l.pts[i], L = hyp(bx - ax, bz - az);
-        // (the tiles round it have their lanes in too: only the ones by this tile's colliders)
-        if (Math.max(ax, bx) < x0 || Math.min(ax, bx) > x1 || Math.max(az, bz) < z0 || Math.min(az, bz) > z1) continue;
-        for (let d = 0; d <= L; d += 1.5) { const x = ax + (bx - ax) * Math.min(1, d / L), z = az + (bz - az) * Math.min(1, d / L), k = Math.floor(x / G) * 100003 + Math.floor(z / G); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(x, z); }
-      }
+      if (l.edge.cls <= 6) lay(l.pts);
     }
     return grid;
   }

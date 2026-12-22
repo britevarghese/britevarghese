@@ -19,6 +19,116 @@ const PX = RASTER / TILE;
 
 // road classes (build_tiles.py ROAD_CLS): half widths (m) and draw order
 export const ROAD_HALF = [7, 6, 4.6, 4, 3.5, 2.8, 2.6, 2.2, 1.9, 1.6, 2];
+
+// (The two busiest loops of laying the roads, in functions of their own: inside the build's generator, which stops and
+// starts again hundreds of times a tile, they never got to run as the browser's fast code for long, and every sum in
+// them was a new number on the heap - a quarter of a gigabyte a tile)
+// a road's heights smoothed along it, four times over: F is how far along each point is, wt the road each stands for
+function smoothProfile(raw, F0, wt0) {
+  const n = raw.length, F = Float64Array.from(F0), wt = Float64Array.from(wt0);
+  let sm = Float64Array.from(raw), o = new Float64Array(n);
+  for (let pass = 0; pass < 4; pass++) {
+    let lo = 0, hi = 0;
+    for (let i = 0; i < n; i++) {
+      // (32 m either way, each point counting for the road it stands for: a bend's points are a metre apart, and
+      // eight of them either way took in no more than the bend itself - every hairpin kept the bumps of its ground,
+      // a 60 % ramp and a 0.4 m kink in the ghat roads)
+      while (F[i] - F[lo] > 32.5) lo++;
+      while (hi + 1 < n && F[hi + 1] - F[i] <= 32.5) hi++;
+      let s2 = 0, sx = 0, sxx = 0, sxy = 0, c = 0;
+      for (let k = lo; k <= hi; k++) { const x2 = F[k] - F[i], w = wt[k]; s2 += w * sm[k]; sx += w * x2; sxx += w * x2 * x2; sxy += w * x2 * sm[k]; c += w; }
+      const det = c * sxx - sx * sx;
+      // (the middle of the road: its mean. By an end, where the window is cut short: the line through what it holds)
+      o[i] = (F[i] > 31 && F[n - 1] - F[i] > 31) || det < 1e-6 * c * c ? s2 / c : (sxx * s2 - sx * sxy) / det;
+    }
+    const t = sm; sm = o; o = t;
+  }
+  return sm;
+}
+// the ground round one length of road (a to b, at ya to yb) brought toward its level, each point by how near it is
+function stampRoad(G, a, b, ya, yb, hw, inner, nCap) {
+  const { N, S, pre, Ws, Ys, Am, capD, capY, capK } = G, ae = a[0], an = a[1], de = b[0] - ae, dn = b[1] - an, l2 = de * de + dn * dn || 1, R = inner + 40;
+  const i0 = Math.max(0, Math.ceil((Math.min(ae, b[0]) - R) / S)), i1 = Math.min(N - 1, Math.floor((Math.max(ae, b[0]) + R) / S));
+  const j0 = Math.max(0, Math.ceil((Math.min(an, b[1]) - R) / S)), j1 = Math.min(N - 1, Math.floor((Math.max(an, b[1]) + R) / S));
+  for (let j = j0; j <= j1; j++) for (let ii = i0; ii <= i1; ii++) {
+    const e = ii * S, n = j * S, u = Math.max(0, Math.min(1, ((e - ae) * de + (n - an) * dn) / l2));
+    const d = hyp(ae + de * u - e, an + dn * u - n), y = ya + (yb - ya) * u, k = j * N + ii;
+    const B = Math.min(40, Math.max(8, Math.abs(y - pre[k]) * 1.6));
+    if (d >= inner + B) continue;
+    const w = d <= inner ? 1 : _smooth(1 - (d - inner) / B), q = w / ((0.5 + d) * (0.5 + d));
+    Ws[k] += q; Ys[k] += q * y; if (w > Am[k]) Am[k] = w;
+    // under and beside the road the ground stays below its surface (a neighbour's grading or a hillside can't
+    // push up through it), rising gently away from the edge
+    // (from the nearest point of the road: from any point within reach, a road climbing at 15 % held the ground
+    // under it at its level 13 m further down the hill, 2 to 3 m below its surface)
+    if (d <= inner && d < capD[k]) { if (capD[k] === Infinity) capK[nCap++] = k; capD[k] = d; capY[k] = y - 0.05 + Math.max(0, d - hw) * 0.03; }
+  }
+  return nCap;
+}
+
+// Numbers for a mesh as they're made, straight into a typed array that doubles when it's full. (Each corner of each kerb
+// stone and wall as a little list, spread into a longer one, was half the garbage of a tile's build - over 700 MB of it
+// in a town - and the garbage collector's stops were the longest frames of a drive)
+const NONE = new Float32Array(0);
+class Floats {
+  constructor() { this.a = NONE; this.n = 0; }
+  get length() { return this.n; }
+  // room for k more: the array to write them to, from this.n on
+  room(k) {
+    if (this.n + k > this.a.length) { const b = new Float32Array(Math.max(this.a.length * 2, this.n + k, 768)); b.set(this.a.subarray(0, this.n)); this.a = b; }
+    return this.a;
+  }
+  push3(x, y, z) { const a = this.room(3), i = this.n; a[i] = x; a[i + 1] = y; a[i + 2] = z; this.n = i + 3; }
+  done() { const a = this.a.slice(0, this.n); this.a = null; return a; }
+}
+// two triangles, a b c and a c d, into K (p: places, c: colours): a and d in colour c1, b and c in c2
+function quadTo(K, a, b, c, d, c1, c2) {
+  const P = K.p.room(18), C = K.c.room(18); let i = K.p.n, j = K.c.n;
+  for (let k = 0; k < 6; k++) {
+    const v = k === 0 || k === 3 ? a : k === 1 ? b : k === 5 ? d : c, col = k === 0 || k === 3 || k === 5 ? c1 : c2;
+    P[i++] = v[0]; P[i++] = v[1]; P[i++] = v[2]; C[j++] = col[0]; C[j++] = col[1]; C[j++] = col[2];
+  }
+  K.p.n = i; K.c.n = j;
+}
+// a strip of kerb, drain or shoulder from one row across the road (A) to the next (B): from o0 metres out at height h0
+// to o1 at h1
+function stripTo(K, A, B, o0, h0, o1, h1, c1, c2) {
+  const P = K.p.room(18), C = K.c.room(18); let i = K.p.n, j = K.c.n;
+  for (let k = 0; k < 6; k++) {
+    const Q = k < 2 || k === 3 ? A : B, inner = k === 0 || k === 3 || k === 5, o = inner ? o0 : o1, col = inner ? c1 : c2;
+    P[i++] = -(Q.e + Q.ne * o); P[i++] = Q.y0 + (inner ? h0 : h1); P[i++] = Q.n + Q.nn * o;
+    C[j++] = col[0]; C[j++] = col[1]; C[j++] = col[2];
+  }
+  K.p.n = i; K.c.n = j;
+}
+
+// How far every place in a tile is, at the least, from the nearest road's edge: quarter metres, up to 16 m, a number
+// for each 5 m square (from 50 m outside the tile). Planting, walls, houses and stalls ask whether they're on or by a
+// road well over a million times a tile, nearly always nowhere near one, and each asking walked the roads round it
+// and left garbage behind (5 GB of it round Kannur); this answers at once and makes none
+const GAP_N = 420, GAP_MAX = 16;
+function roadGaps(roads) {
+  const D = new Uint8Array(GAP_N * GAP_N).fill(GAP_MAX * 4);
+  for (const r of roads) {
+    const hw = r.cls <= 2 && r.lanes ? Math.max(ROAD_HALF[r.cls], r.lanes * 1.75) : ROAD_HALF[r.cls] ?? 2, R = hw + GAP_MAX + 3.6;
+    for (let i = 1; i < r.pts.length; i++) {
+      const ax = r.pts[i - 1][0], az = r.pts[i - 1][1], dx = r.pts[i][0] - ax, dz = r.pts[i][1] - az, l2 = dx * dx + dz * dz || 1;
+      const x0 = Math.max(0, Math.floor((Math.min(ax, ax + dx) - R + 50) / 5)), x1 = Math.min(GAP_N - 1, Math.floor((Math.max(ax, ax + dx) + R + 50) / 5));
+      const z0 = Math.max(0, Math.floor((Math.min(az, az + dz) - R + 50) / 5)), z1 = Math.min(GAP_N - 1, Math.floor((Math.max(az, az + dz) + R + 50) / 5));
+      for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) {
+        const e = x * 5 - 47.5, n = z * 5 - 47.5, t = Math.max(0, Math.min(1, ((e - ax) * dx + (n - az) * dz) / l2)), ue = ax + dx * t - e, un = az + dz * t - n;
+        // (less the half diagonal of the square: no place in it is nearer than this)
+        const q = Math.floor((Math.sqrt(ue * ue + un * un) - 3.54 - hw) * 4), k = x * GAP_N + z;
+        if (q < D[k]) D[k] = q > 0 ? q : 0;
+      }
+    }
+  }
+  return D;
+}
+function roadGap4(D, e, n) {
+  const x = Math.floor((e + 50) / 5), z = Math.floor((n + 50) / 5);
+  return x >= 0 && z >= 0 && x < GAP_N && z < GAP_N ? D[x * GAP_N + z] : 0;
+}
 // (the length of (a, b): Math.hypot, called from the per-frame ground and road look-ups - every wheel of every car -
 // returned a fresh boxed number each time, ~10 MB of garbage a second of driving)
 const hyp = (a, b) => Math.sqrt(a * a + b * b);
@@ -617,6 +727,7 @@ export class KeralaTile {
   _roadNear(e, n, margin) {
     if (!this._rg) this.nearRoad(e, n, 1);
     let best = null;
+    if (roadGap4(this._rd, e, n) > Math.max(0, margin * 4)) return best;
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
       const L = this._rg.get(((Math.floor(e / 25) + a) * 1000 + Math.floor(n / 25) + b) | 0); if (!L) continue;
       for (let j = 0; j < L.length; j += 6) {
@@ -921,11 +1032,8 @@ export class KeralaTile {
       const SG = new Map(), gk = (e, n) => Math.floor(e / 40) * 100000 + Math.floor(n / 40);
       E.forEach((x, xi) => { for (let i = 1; i < x.P.length; i++) { const k = gk(...x.P[i]); if (!SG.has(k)) SG.set(k, []); SG.get(k).push(xi, i); } });
       const o = (p, q, s2) => (q[0] - p[0]) * (s2[1] - p[1]) - (q[1] - p[1]) * (s2[0] - p[0]), seen = new Set();
-      for (let xi = 0; xi < E.length; xi++) {
-        if (this._due()) { yield 'grade:cross+'; this._ys = performance.now(); }
-        const x = E[xi];
-        for (let i = 1; i < x.P.length; i++) {
-          if ((i & 15) === 0 && this._due()) { yield 'grade:cross+'; this._ys = performance.now(); }
+      const crossings = (x, xi, i0, i1) => {
+        for (let i = i0; i < i1; i++) {
           const a = x.P[i - 1], b = x.P[i], ge = Math.floor(b[0] / 40), gn = Math.floor(b[1] / 40);
           for (let A = -1; A <= 1; A++) for (let B = -1; B <= 1; B++) {
             const L = SG.get((ge + A) * 100000 + gn + B); if (!L) continue;
@@ -942,6 +1050,10 @@ export class KeralaTile {
             }
           }
         }
+      };
+      for (let xi = 0; xi < E.length; xi++) for (let i = 1, x = E[xi]; i < x.P.length; i += 16) {
+        if (this._due()) { yield 'grade:cross+'; this._ys = performance.now(); }
+        crossings(x, xi, i, Math.min(i + 16, x.P.length));
       }
       // a road ending on another's carriageway without a shared point (a T in the map's pieces, the shared point
       // dropped from the other's line or its end just short of it): a junction too. Its end kept a level of its own: a
@@ -1080,23 +1192,7 @@ export class KeralaTile {
         F.push(F[i - 1] + (D[i] - D[i - 1]) * Math.max(0.25, 1 / (1 + (turn * 13) ** 2)));
       }
       const wt = F.map((d, i) => Math.max(0.05, ((i + 1 < F.length ? F[i + 1] : d) - (i ? F[i - 1] : d)) / 2));
-      let sm = raw;
-      for (let pass = 0; pass < 4; pass++) {
-        const o = new Array(sm.length); let lo = 0, hi = 0;
-        for (let i = 0; i < sm.length; i++) {
-          // (32 m either way, each point counting for the road it stands for: a bend's points are a metre apart, and
-          // eight of them either way took in no more than the bend itself - every hairpin kept the bumps of its ground,
-          // a 60 % ramp and a 0.4 m kink in the ghat roads)
-          while (F[i] - F[lo] > 32.5) lo++;
-          while (hi + 1 < sm.length && F[hi + 1] - F[i] <= 32.5) hi++;
-          let s2 = 0, sx = 0, sxx = 0, sxy = 0, c = 0;
-          for (let k = lo; k <= hi; k++) { const x2 = F[k] - F[i], w = wt[k]; s2 += w * sm[k]; sx += w * x2; sxx += w * x2 * x2; sxy += w * x2 * sm[k]; c += w; }
-          const det = c * sxx - sx * sx;
-          // (the middle of the road: its mean. By an end, where the window is cut short: the line through what it holds)
-          o[i] = (F[i] > 31 && F[F.length - 1] - F[i] > 31) || det < 1e-6 * c * c ? s2 / c : (sxx * s2 - sx * sxy) / det;
-        }
-        sm = o;
-      }
+      const sm = smoothProfile(raw, F, wt);
       // (but not far off the ground: round a hairpin the average would cut metres into the hill or float over it)
       const prof = P.map(([e, n], i) => raw[i] + 5 * Math.tanh((sm[i] - raw[i]) / 5) * _smooth(Math.min(1, Math.max(0, Math.min(e, n, TILE - e, TILE - n) / 80))));
       // (a roundabout's ring level; a road carrying straight on from it, in the same chain, eases off it over 30 m)
@@ -1280,16 +1376,22 @@ export class KeralaTile {
     {
       const G = new Map(), gk = (e, n) => Math.floor(e / 16) * 100000 + Math.floor(n / 16);
       roads.forEach((R, ri) => R.P.forEach(([e, n], i) => { if (R.up[i] || R.wet[i]) return; const k = gk(e, n); if (!G.has(k)) G.set(k, []); G.get(k).push(ri, i); }));
-      const dir = (R, i) => { const a = R.P[Math.max(0, i - 1)], b = R.P[Math.min(R.P.length - 1, i + 1)], de = b[0] - a[0], dn = b[1] - a[1], l = hyp(de, dn) || 1; return [de / l, dn / l]; };
+      // (each road's direction at each of its points, once)
+      const dirs = new Map(roads.map((R) => {
+        const n = R.P.length, V = new Float64Array(n * 2);
+        for (let i = 0; i < n; i++) { const a = R.P[Math.max(0, i - 1)], b = R.P[Math.min(n - 1, i + 1)], de = b[0] - a[0], dn = b[1] - a[1], l = hyp(de, dn) || 1; V[i * 2] = de / l; V[i * 2 + 1] = dn / l; }
+        return [R, V];
+      }));
+      const bR = [], bW = new Float64Array(64), bY = new Float64Array(64);
       for (let pass = 0; pass < 2; pass++) {
         const shift = (R) => {
-          const dl = new Float32Array(R.P.length);
-          R.P.forEach(([e, n], i) => {
-            if (R.up[i] || R.wet[i]) return;
-            const [ux, uy] = dir(R, i);
+          const dl = new Float32Array(R.P.length), DR = dirs.get(R);
+          for (let i = 0; i < R.P.length; i++) {
+            if (R.up[i] || R.wet[i]) continue;
+            const e = R.P[i][0], n = R.P[i][1], ux = DR[i * 2], uy = DR[i * 2 + 1];
             // (each neighbouring road counts once, by its closest point; roads more than ~3 m apart in height are
             // terraced one above the other, not side by side)
-            const best = new Map();
+            let nb = 0;
             const ge = Math.floor(e / 16), gn = Math.floor(n / 16);
             for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) {
               const L = G.get((ge + a) * 100000 + gn + b); if (!L) continue;
@@ -1298,20 +1400,22 @@ export class KeralaTile {
                 // (a highway's two carriageways: one road, level with each other. Tied as loosely as the rest, two
                 // 11 m apart stayed 0.95 m apart, and the link across the median between them a 16 % ramp)
                 const dual = R.cls <= 3 && o.cls === R.cls && (R.src.r.flags & o.src.r.flags & 1);
-                const j = L[q + 1], [oe, on] = o.P[j], d = hyp(oe - e, on - n), gap = R.hw + o.hw + (dual ? 14 : 6);
+                const j = L[q + 1], d = hyp(o.P[j][0] - e, o.P[j][1] - n), gap = R.hw + o.hw + (dual ? 14 : 6);
                 if (d > gap || Math.abs(o.prof[j] - R.prof[i]) > 3) continue;
-                const [vx, vy] = dir(o, j); if (Math.abs(ux * vx + uy * vy) < 0.8) continue;
+                const DO = dirs.get(o); if (Math.abs(ux * DO[j * 2] + uy * DO[j * 2 + 1]) < 0.8) continue;
                 // (and two whose strips overlap - a lane along a main road, 5 m between their middles - are one stretch
                 // of tarmac: as level as a highway's two halves. Tied loosely they stayed 0.27 m apart, and the lesser
                 // road's lane, running on the main road's edge, dropped that much in one where they parted)
                 const one = dual || d < R.hw + o.hw + 0.5;
-                const w = one ? 1 - (d / gap) ** 2 : (1 - d / gap) * 0.5, c = best.get(L[q]); if (!c || w > c[0]) best.set(L[q], [w, o.prof[j]]);
+                const w = one ? 1 - (d / gap) ** 2 : (1 - d / gap) * 0.5; let c = 0; while (c < nb && bR[c] !== L[q]) c++;
+                if (c === nb) { if (nb === 64) continue; bR[nb++] = L[q]; bW[c] = -Infinity; }
+                if (w > bW[c]) { bW[c] = w; bY[c] = o.prof[j]; }
               }
             }
             let sw = 1, sy = R.prof[i];
-            for (const [w, y] of best.values()) { sw += w; sy += y * w; }
+            for (let c = 0; c < nb; c++) { sw += bW[c]; sy += bY[c] * bW[c]; }
             dl[i] = (sy / sw - R.prof[i]) * _smooth(Math.min(1, Math.max(0, Math.min(e, n, TILE - e, TILE - n) / 80)));
-          });
+          }
           // (smoothed along the road: no kink where the neighbour starts or ends)
           const Dd = [0]; for (let i = 1; i < R.P.length; i++) Dd.push(Dd[i - 1] + hyp(R.P[i][0] - R.P[i - 1][0], R.P[i][1] - R.P[i - 1][1]));
           // (and still nothing at the tile's edge: the average reached it from the road's last 16 m)
@@ -1517,32 +1621,18 @@ export class KeralaTile {
       for (const [R, at] of parts) for (let i = 0; i < at.length; i++) R.prof[i] = prof[at[i]];
     }
     yield 'grade:stamp';
+    // (capD, capY: how near the road the ground's point k is, and how high it may stand there; capK: the points a road reached)
+    const G = { N, S, pre, Ws, Ys, Am, capD: new Float64Array(N * N).fill(Infinity), capY: new Float64Array(N * N), capK: new Int32Array(N * N) };
     for (const { hw, P, prof, wet } of roads) {
       if (this._due()) { yield 'grade:stamp+'; this._ys = performance.now(); }
       const inner = hw + S * 0.75;          // every terrain triangle the road crosses is levelled to it
-      const capAt = new Map();
+      let nCap = 0;
       for (let i = 1; i < P.length; i++) {
         if ((i & 15) === 15 && this._due()) { yield 'grade:stamp+'; this._ys = performance.now(); }   // (a long road's whole length: up to 40 ms)
         if (wet[i - 1] || wet[i]) continue;  // a bridge span: the water stays under it
-        const [ae, an] = P[i - 1], [be, bn] = P[i], ya = prof[i - 1], yb = prof[i];
-        const de = be - ae, dn = bn - an, l2 = de * de + dn * dn || 1, R = inner + 40;
-        const i0 = Math.max(0, Math.ceil((Math.min(ae, be) - R) / S)), i1 = Math.min(N - 1, Math.floor((Math.max(ae, be) + R) / S));
-        const j0 = Math.max(0, Math.ceil((Math.min(an, bn) - R) / S)), j1 = Math.min(N - 1, Math.floor((Math.max(an, bn) + R) / S));
-        for (let j = j0; j <= j1; j++) for (let ii = i0; ii <= i1; ii++) {
-          const e = ii * S, n = j * S, u = Math.max(0, Math.min(1, ((e - ae) * de + (n - an) * dn) / l2));
-          const d = hyp(ae + de * u - e, an + dn * u - n), y = ya + (yb - ya) * u, k = j * N + ii;
-          const B = Math.min(40, Math.max(8, Math.abs(y - pre[k]) * 1.6));
-          if (d >= inner + B) continue;
-          const w = d <= inner ? 1 : _smooth(1 - (d - inner) / B), q = w / ((0.5 + d) * (0.5 + d));
-          Ws[k] += q; Ys[k] += q * y; if (w > Am[k]) Am[k] = w;
-          // under and beside the road the ground stays below its surface (a neighbour's grading or a hillside can't
-          // push up through it), rising gently away from the edge
-          // (from the nearest point of the road: from any point within reach, a road climbing at 15 % held the ground
-          // under it at its level 13 m further down the hill, 2 to 3 m below its surface)
-          if (d <= inner) { const c = y - 0.05 + Math.max(0, d - hw) * 0.03, o = capAt.get(k); if (!o || d < o[0]) capAt.set(k, [d, c]); }
-        }
+        nCap = stampRoad(G, P[i - 1], P[i], prof[i - 1], prof[i], hw, inner, nCap);
       }
-      for (const [k, [, c]] of capAt) if (c < Cap[k]) Cap[k] = c;
+      for (let q = 0; q < nCap; q++) { const k = G.capK[q]; if (G.capY[k] < Cap[k]) Cap[k] = G.capY[k]; G.capD[k] = Infinity; }
     }
     yield 'grade:ground';
     for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) {
@@ -1581,16 +1671,15 @@ export class KeralaTile {
     // the carriageway (every 2 m, five points across) the surface of the ground's triangle is kept under the road,
     // the corners holding it up lowered by just enough, the highest the most (not the near ones, beside the road)
     yield 'grade:cells';
-    for (const { hw, P, prof, wet } of roads) {
-      if (this._due()) { yield 'grade:cells+'; this._ys = performance.now(); }
+    const under = ({ hw, P, prof, wet }) => {
       for (let i = 1; i < P.length; i++) {
         if (wet[i - 1] || wet[i]) continue;
         const [ae, an] = P[i - 1], [be, bn] = P[i], ya = prof[i - 1], yb = prof[i];
         const L = hyp(be - ae, bn - an) || 1, ne = -(bn - an) / L, nn = (be - ae) / L, steps = Math.max(1, Math.ceil(L / 2));
         for (let s2 = 0; s2 <= steps; s2++) {
           const u = s2 / steps, ce = ae + (be - ae) * u, cn = an + (bn - an) * u, y = ya + (yb - ya) * u - 0.05;
-          for (const o of [-hw, -hw / 2, 0, hw / 2, hw]) {
-            const gx = (ce + ne * o) / S, gz = (cn + nn * o) / S;
+          for (let q5 = -2; q5 <= 2; q5++) {
+            const o = q5 * hw / 2, gx = (ce + ne * o) / S, gz = (cn + nn * o) / S;
             if (gx < 1 || gz < 1 || gx >= N - 2 || gz >= N - 2) continue;   // (not cells on the edge rows: the neighbour's too)
             const i0 = Math.floor(gx), j0 = Math.floor(gz), fx = gx - i0, fz = gz - j0, A = j0 * N + i0, B = A + 1, Cc = A + N, D = Cc + 1;
             // (the triangle the point is in, as gridAt and the mesh split the cell)
@@ -1604,7 +1693,8 @@ export class KeralaTile {
           }
         }
       }
-    }
+    };
+    for (const R of roads) { if (this._due()) { yield 'grade:cells+'; this._ys = performance.now(); } under(R); }
   }
 
   _terrain(M) { const it = this._terrainSteps(M); let r; while (!(r = it.next()).done); return r.value; }
@@ -2032,11 +2122,10 @@ export class KeralaTile {
     const chunkOf = (e, n) => Math.min(7, Math.max(0, Math.floor(e / 250))) + 8 * Math.min(7, Math.max(0, Math.floor(n / 250)));
     const inTileM = ([e, n]) => e > 0 && n > 0 && e < TILE && n < TILE;
     const kerb = [], zebra = [], bumps = [], holes = [];
-    for (let c = 0; c < 64; c++) kerb.push({ p: [], c: [] });
+    for (let c = 0; c < 64; c++) kerb.push({ p: new Floats(), c: new Floats() });
     const quad = (K, a, b, c2, d, col, col2 = col) => {
       // a-b at the start of the segment, d-c at the end (a/d inner, b/c outer)
-      K.p.push(...a, ...b, ...c2, ...a, ...c2, ...d);
-      K.c.push(...col, ...col2, ...col2, ...col, ...col2, ...col);
+      quadTo(K, a, b, c2, d, col, col2);
     };
     this.bumps = [];
     for (const [ri, r] of this.roads.entries()) {
@@ -2059,21 +2148,25 @@ export class KeralaTile {
       for (const side of [1, -1]) {
         let cover = rnd() < 0.7, runLeft = 6 + rnd() * 20;
         const prof = (i) => {
-          const [e, n] = P[i], [ne, nn] = N[i];
-          const at = (o) => [e + ne * o * side, n + nn * o * side];
-          const c0 = this.classAt(...at(hw + 1.3));
+          const e = P[i][0], n = P[i][1], ne = N[i][0] * side, nn = N[i][1] * side, te = N[i][2], tn = N[i][3];   // (ne, nn: out from the road, this side)
+          const c0 = this.classAt(e + ne * (hw + 1.3), n + nn * (hw + 1.3)), onWater = c0 === C.water || c0 === C.sea;
           // built-up: tagged town land, or buildings close beside the road (most of Kerala's streets are untagged)
-          const town = c0 !== C.water && c0 !== C.sea && (TOWN.has(c0) || [3, 8, 14, 20].some((o) => [-5, 5].some((t) => this.classAt(at(hw + o)[0] + N[i][2] * t, at(hw + o)[1] + N[i][3] * t) === C.building)));
-          const shop = town && (this.classAt(...at(hw + 2.6)) === C.building || this.classAt(...at(hw + 1.3)) === C.commercial);
+          let town = !onWater && TOWN.has(c0);
+          if (!onWater) for (let q = 0; q < 4 && !town; q++) { const o = hw + (q === 0 ? 3 : q === 1 ? 8 : q === 2 ? 14 : 20), x = e + ne * o, z = n + nn * o; town = this.classAt(x - te * 5, z - tn * 5) === C.building || this.classAt(x + te * 5, z + tn * 5) === C.building; }
+          const shop = town && (this.classAt(e + ne * (hw + 2.6), n + nn * (hw + 2.6)) === C.building || c0 === C.commercial);
           // beside a canal, backwater or river (or on a bridge): a side wall with a parapet instead
-          const wet = [2.5, 5, 8].some((o) => { const c = this.classAt(...at(hw + o)); return c === C.water || c === C.sea; }), water = bridge || wet;
+          let wet = false;
+          for (let o = 2.5; o < 9 && !wet; o += o < 5 ? 2.5 : 3) { const c = this.classAt(e + ne * (hw + o), n + nn * (hw + o)); wet = c === C.water || c === C.sea; }
+          const water = bridge || wet;
           const sf = this._surfAt(r, e, n);   // (the road's own surface where it has one: the kerb sits on its edge)
-          let y0 = (sf > -1e9 ? sf : Math.max(this.heightAt(...at(hw)), this.heightAt(...at(hw + 0.9)))) + lift;
-          if (water) y0 = Math.max(this.roadSurface(...at(hw - 0.3)), bridge ? -Infinity : y0);
+          let y0 = (sf > -1e9 ? sf : Math.max(this.heightAt(e + ne * hw, n + nn * hw), this.heightAt(e + ne * (hw + 0.9), n + nn * (hw + 0.9)))) + lift;
+          if (water) y0 = Math.max(this.roadSurface(e + ne * (hw - 0.3), n + nn * (hw - 0.3)), bridge ? -Infinity : y0);
           // (the median side of a dual carriageway: the median is drawn there instead)
-          if (this._medianAt(...at(hw + 0.6)) > -1e9) return { at, y0, town: false, shop: false, water: false, wet: false, med: true };
-          return { at, y0, town: town && !water && r.cls <= 6, shop: shop && r.cls <= 5, water, wet };
+          const med = this._medianAt(e + ne * (hw + 0.6), n + nn * (hw + 0.6)) > -1e9;
+          return { e, n, ne, nn, y0, town: !med && town && !water && r.cls <= 6, shop: !med && shop && r.cls <= 5, water: !med && water, wet: !med && wet, med };
         };
+        // (o metres out from a row's middle)
+        const xo = (Q, o) => Q.e + Q.ne * o, zo = (Q, o) => Q.n + Q.nn * o;
         let A = prof(0);
         for (let i = 1; i < P.length; i++) {
           // (a pause every few points when it's time: one long road's two sides in one go took up to a sixth of a second)
@@ -2082,14 +2175,13 @@ export class KeralaTile {
           const mid = [(P[i][0] + P[i - 1][0]) / 2, (P[i][1] + P[i - 1][1]) / 2];
           if ((runLeft -= 3) < 0) { cover = !cover; runLeft = cover ? 12 + rnd() * 30 : 3 + rnd() * 8; }   // (mostly slabbed over in town)
           if (deckOnly && !(A.water && B.water)) { A = B; continue; }
-          if (A.town && B.town && inTile(mid) && !nj(mid[0], mid[1]) && !nj(...A.at(hw + 0.5)) && !nj(...B.at(hw + 0.5))
-            && !this.onRoad(...A.at(hw + 0.4), 0.2, ri) && !this.onRoad(...B.at(hw + 0.4), 0.2, ri)) {
-            const K = kerb[chunkOf(...mid)];
-            const v = (Q, o, h) => { const [e, n] = Q.at(o - 0.25); return [-e, Q.y0 + h, n]; };
+          if (A.town && B.town && inTile(mid) && !nj(mid[0], mid[1]) && !nj(xo(A, hw + 0.5), zo(A, hw + 0.5)) && !nj(xo(B, hw + 0.5), zo(B, hw + 0.5))
+            && !this.onRoad(xo(A, hw + 0.4), zo(A, hw + 0.4), 0.2, ri) && !this.onRoad(xo(B, hw + 0.4), zo(B, hw + 0.4), 0.2, ri)) {
+            const K = kerb[chunkOf(mid[0], mid[1])];
             const j = 0.9 + rnd() * 0.12, seg = (i & 1) === 0;
             const conc = [0.3 * j, 0.29 * j, 0.26 * j], grime = [0.16 * j, 0.16 * j, 0.13 * j];
             const face = striped && B.shop ? (seg ? [0.62, 0.62, 0.58] : [0.025, 0.025, 0.025]) : conc;
-            const edge = (o0, h0, o1, h1, c0, c1) => quad(K, v(A, o0, h0), v(A, o1, h1), v(B, o1, h1), v(B, o0, h0), c0, c1 || c0);
+            const edge = (o0, h0, o1, h1, c0, c1) => stripTo(K, A, B, o0 - 0.25, h0, o1 - 0.25, h1, c0, c1 || c0);
             edge(hw - 0.02, -0.06, hw - 0.02, 0.16, grime, face);               // kerb face
             edge(hw - 0.02, 0.16, hw + 0.2, 0.16, conc);                        // kerb top
             if (cover) edge(hw + 0.2, 0.16, hw + 0.75, 0.17, [0.24 * j, 0.235 * j, 0.21 * j]); // slabs over the drain
@@ -2102,35 +2194,33 @@ export class KeralaTile {
               edge(hw + 0.75, 0.17, hw + 2.2, 0.2, [0.26 * j, 0.25 * j, 0.22 * j]); // footpath slabs
               edge(hw + 2.2, 0.2, hw + 2.2, -0.35, conc, grime);
             } else edge(hw + 0.75, 0.17, hw + 0.95, -0.35, conc, grime);
-          } else if (A.water && B.water && inTile(mid) && ![mid, A.at(hw), B.at(hw)].some((q) => nj(q[0], q[1], 4.5)) && Number.isFinite(A.y0) && Number.isFinite(B.y0)
-            && [A.at(hw), B.at(hw), [(A.at(hw)[0] + B.at(hw)[0]) / 2, (A.at(hw)[1] + B.at(hw)[1]) / 2]].every((q) => !this.onRoad(q[0], q[1], 0.6, ri))) {
+          } else if (A.water && B.water && inTile(mid) && !nj(mid[0], mid[1], 4.5) && !nj(xo(A, hw), zo(A, hw), 4.5) && !nj(xo(B, hw), zo(B, hw), 4.5) && Number.isFinite(A.y0) && Number.isFinite(B.y0)
+            && !this.onRoad(xo(A, hw), zo(A, hw), 0.6, ri) && !this.onRoad(xo(B, hw), zo(B, hw), 0.6, ri) && !this.onRoad((xo(A, hw) + xo(B, hw)) / 2, (zo(A, hw) + zo(B, hw)) / 2, 0.6, ri)) {
             // canal side / bridge: a whitewashed parapet on a granite side wall going down to the water; solid (it stops
             // short of a junction's corner: room for a car to turn)
             const K = kerb[chunkOf(...mid)];
-            const v = (Q, o, h) => { const [e, n] = Q.at(o); return [-e, Q.y0 + h, n]; };
             const j = 0.9 + rnd() * 0.12, band = bridge && (i & 1) === 0;
             const white = [0.5 * j, 0.5 * j, 0.47 * j], grime = [0.2 * j, 0.21 * j, 0.18 * j], stone = [0.17 * j, 0.15 * j, 0.12 * j];
-            const edge = (o0, h0, o1, h1, c0, c1) => quad(K, v(A, o0, h0), v(A, o1, h1), v(B, o1, h1), v(B, o0, h0), c0, c1 || c0);
+            const edge = (o0, h0, o1, h1, c0, c1) => stripTo(K, A, B, o0, h0, o1, h1, c0, c1 || c0);
             // (standing just off the carriageway's edge: its road face on the edge, not on the road)
             edge(hw, -0.08, hw, 0.62, grime, band ? [0.03, 0.03, 0.03] : white);                 // parapet, road face
             edge(hw, 0.62, hw + 0.28, 0.62, white);                                             // coping
             edge(hw + 0.28, 0.62, hw + 0.28, -0.1, white, grime);                               // outer face
             if (A.wet || B.wet || !bridge) edge(hw + 0.28, -0.1, hw + 0.42, -2.6, stone, [0.08, 0.09, 0.07]); // side wall down to the water
-            const a = A.at(hw + 0.14), b = B.at(hw + 0.14), de = b[0] - a[0], dn = b[1] - a[1], L = hyp(de, dn) || 1, ang = Math.atan2(-de / L, dn / L);
+            const a = [xo(A, hw + 0.14), zo(A, hw + 0.14)], b = [xo(B, hw + 0.14), zo(B, hw + 0.14)], de = b[0] - a[0], dn = b[1] - a[1], L = hyp(de, dn) || 1, ang = Math.atan2(-de / L, dn / L);
             this.colliders.push({ cx: -(this.E0 + (a[0] + b[0]) / 2), cz: this.N0 + (a[1] + b[1]) / 2, hx: 0.16, hz: Math.max(0.2, L / 2 - 0.05), cos: Math.cos(ang), sin: Math.sin(ang), angle: ang, h: Math.max(A.y0, B.y0) + 0.62, kind: 'barrier', minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 });
           } else if (!A.med && !B.med && !A.town && !B.town && !A.water && !B.water && !bridge && r.cls <= 7 && inTile(mid) && !nj(mid[0], mid[1])
-            && !this.onRoad(...A.at(hw + 0.5), 0.2, ri) && !this.onRoad(...B.at(hw + 0.5), 0.2, ri)) {
+            && !this.onRoad(xo(A, hw + 0.5), zo(A, hw + 0.5), 0.2, ri) && !this.onRoad(xo(B, hw + 0.5), zo(B, hw + 0.5), 0.2, ri)) {
             // country road: a dusty earth shoulder along the edge, easing down into a grassy verge (broken where
             // gates and lanes cross)
             const K = kerb[chunkOf(...mid)];
-            const v = (Q, o, h) => { const [e, n] = Q.at(o); return [-e, Q.y0 + h, n]; };
             const j = 0.9 + rnd() * 0.12, grav = [0.17 * j, 0.125 * j, 0.085 * j], gravD = [0.14 * j, 0.11 * j, 0.08 * j], grass = [0.11 * j, 0.15 * j, 0.06 * j];   // (dusty laterite, as the tar's edge breaks into the verge)
-            const edge = (o0, h0, o1, h1, c0, c1) => quad(K, v(A, o0, h0), v(A, o1, h1), v(B, o1, h1), v(B, o0, h0), c0, c1 || c0);
+            const edge = (o0, h0, o1, h1, c0, c1) => stripTo(K, A, B, o0, h0, o1, h1, c0, c1 || c0);
             edge(hw - 0.06, -0.02, hw + 0.7, -0.05, gravD, grav);                // earth shoulder
             edge(hw + 0.7, -0.05, hw + 1.25, -0.22, grav, grass);                // down into the grass verge
             // up in the hills, above a drop: a guard post every ~6 m, banded black and white
-            if ((i & 1) === 0 && A.y0 > 150 && this.heightAt(...A.at(hw + 3.5)) < A.y0 - 1.6) {
-              const [pe, pn] = A.at(hw + 0.95), y = A.y0 - 0.1, w = 0.08, bands = [[0, 0.2, 1], [0.2, 0.4, 0], [0.4, 0.6, 1], [0.6, 0.8, 0]];
+            if ((i & 1) === 0 && A.y0 > 150 && this.heightAt(xo(A, hw + 3.5), zo(A, hw + 3.5)) < A.y0 - 1.6) {
+              const pe = xo(A, hw + 0.95), pn = zo(A, hw + 0.95), y = A.y0 - 0.1, w = 0.08, bands = [[0, 0.2, 1], [0.2, 0.4, 0], [0.4, 0.6, 1], [0.6, 0.8, 0]];
               for (const [h0, h1, wh] of bands) {
                 const c = wh ? [0.62, 0.62, 0.6] : [0.03, 0.03, 0.03];
                 for (const [a, b] of [[[-w, -w], [w, -w]], [[w, -w], [w, w]], [[w, w], [-w, w]], [[-w, w], [-w, -w]]])
@@ -2248,7 +2338,7 @@ export class KeralaTile {
       const all = [P.ring, ...P.holes].flat(), c0 = [(P.box[0] + P.box[2]) / 2, (P.box[1] + P.box[3]) / 2];
       if (!inTileM(c0)) continue;
       const K = kerb[chunkOf(...c0)];
-      for (const [i0, i1, i2] of tris) { for (const ii of [i0, i2, i1, i0, i1, i2]) { K.p.push(...V(all[ii], P.y - 0.9)); K.c.push(...mud); } }
+      for (const [i0, i1, i2] of tris) { for (const ii of [i0, i2, i1, i0, i1, i2]) { K.p.push3(-all[ii][0], P.y - 0.9, all[ii][1]); K.c.push3(...mud); } }
     }
     // --- dual carriageway medians: a kerb painted in black and yellow bands each side, soil on top
     for (const m of this._medians()) {
@@ -2314,8 +2404,8 @@ export class KeralaTile {
       if (!K.p.length) continue;
       if (this._due()) { yield 'street:mesh+'; this._ys = performance.now(); }
       const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(K.p, 3));
-      g.setAttribute('color', byteColors(K.c, 3));
+      g.setAttribute('position', new THREE.BufferAttribute(K.p.done(), 3));
+      g.setAttribute('color', byteColors(K.c.done(), 3));
       // (its normals as bytes: as floats, a seventh of a gigabyte over the tiles round the player)
       byteNormals(g);
       const m = new THREE.Mesh(g, M.klKerb); m.name = 'kerbs'; m.receiveShadow = true;
@@ -2616,7 +2706,9 @@ export class KeralaTile {
       } });
       // (each cell's pieces as a Float64Array: every wheel, wall and stall asks this grid - one kind of list, packed)
       for (const [k, v] of RG) RG.set(k, Float64Array.from(v));
+      this._rd = roadGaps(this.roads);
     }
+    if (roadGap4(this._rd, e, n) >= Math.max(1, dist * 4)) return false;
     const G = 25, R = Math.ceil(dist / G);
     for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) {
       const L = this._rg.get(((Math.floor(e / G) + a) * 1000 + Math.floor(n / G) + b) | 0); if (!L) continue;
@@ -2877,7 +2969,7 @@ export class KeralaTile {
     // - 90 a frame, every wheel - made it again: 300 bytes a call of garbage, with the closure below)
     const on = this._rsOn || (this._rsOn = new Float64Array(64));
     let nOn = 0;
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+    for (let a = roadGap4(this._rd, e, n) >= 8 ? 2 : -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {   // (2 m or more from every road's edge: nothing to look at)
       const L = this._rg.get(((Math.floor(e / G) + a) * 1000 + Math.floor(n / G) + b) | 0); if (!L) continue;
       for (let j = 0; j < L.length; j += 6) {
         // (the class and road as integers: they're read from the grid's doubles, and used as indexes and passed on)
@@ -2952,6 +3044,7 @@ export class KeralaTile {
   // the widest other road (not `skip`) whose strip, plus margin, holds (e, n): its half-width, or 0
   _roadHwAt(e, n, skip = -1, margin = 0.5, maxCls = 8) {
     if (!this._rg) this.nearRoad(e, n, 1);
+    if (roadGap4(this._rd, e, n) >= Math.max(1, margin * 4)) return 0;
     const G = 25;
     let best = 0;
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
@@ -2989,6 +3082,7 @@ export class KeralaTile {
   // on a drawn road's surface (its own half-width plus margin), optionally ignoring one road (by index)
   onRoad(e, n, margin = 0, skip = -1, maxCls = 8) {
     if (!this._rg) this.nearRoad(e, n, 1);
+    if (roadGap4(this._rd, e, n) >= Math.max(1, margin * 4)) return false;   // (0 there: on a road or beside it, or a margin inside its edge asked for)
     const G = 25;
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
       const L = this._rg.get(((Math.floor(e / G) + a) * 1000 + Math.floor(n / G) + b) | 0); if (!L) continue;
@@ -3009,9 +3103,9 @@ export class KeralaTile {
   *_buildings(M, d, opts) {
     const byMat = new Map(), roofsTile = [], roofsFlat = [], tanks = [], bulbs = { p: [], c: [] };
     // (the sunshades: 7 numbers each, in 250 m chunks - their meshes are made when the camera comes near: see ledgeGeometry)
-    const ledges = Array.from({ length: 64 }, () => []);
+    const ledges = Array.from({ length: 64 }, () => new Floats());
     const D = { props: { ac: [], pipe: [], balc: [], gate: [], awning: [], sign: [], crate: [], chair: [], scooter: [] }, tint: { awning: [], scooter: [], sign: [] }, walls: [], ao: [] };
-    for (let c = 0; c < 16; c++) { D.walls.push({ p: [], c: [] }); D.ao.push({ p: [], c: [] }); }
+    for (let c = 0; c < 16; c++) { D.walls.push({ p: new Floats(), c: new Floats() }); D.ao.push({ p: new Floats(), c: new Floats() }); }
     const push = (key, g) => { let l = byMat.get(key); if (!l) byMat.set(key, (l = [])); l.push(g); };
     let s = (this.tx * 2654435761 ^ this.tz * 40503) >>> 0;
     const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
@@ -3030,10 +3124,11 @@ export class KeralaTile {
     }
     const inside = (R, e, n) => { let c = false; for (let i = 0, j = R.length - 1; i < R.length; j = i++) { const [xi, yi] = R[i], [xj, yj] = R[j]; if ((yi > n) !== (yj > n) && e < ((xj - xi) * (n - yi)) / (yj - yi) + xi) c = !c; } return c; };
     const BG = new Map(), hidden = new Uint8Array(N);
-    for (const bi of [...pre.keys()].sort((a, b) => pre[b].area - pre[a].area)) {
-      if (this._due()) { yield 'tile:buildings+hide'; this._ys = performance.now(); }
+    // (a house at a time in a plain function: the build's generator, which stops and starts again hundreds of times a
+    // tile, seldom gets to run as the browser's fast code, and every sum in it is a new number on the heap)
+    const sift = (bi) => {
       const P = pre[bi];
-      if (P.ring.length < 3) { hidden[bi] = 1; continue; }
+      if (P.ring.length < 3) { hidden[bi] = 1; return; }
       let e0 = Infinity, e1 = -Infinity, n0 = Infinity, n1 = -Infinity;
       for (const [e, n] of P.ring) { e0 = Math.min(e0, e); e1 = Math.max(e1, e); n0 = Math.min(n0, n); n1 = Math.max(n1, n); }
       // the bigger buildings near it; this one goes if its middle or most of its corners (pulled in a little) are inside them
@@ -3041,14 +3136,21 @@ export class KeralaTile {
       for (let x = Math.floor(e0 / 40); x <= Math.floor(e1 / 40); x++) for (let z = Math.floor(n0 / 40); z <= Math.floor(n1 / 40); z++) for (const o of BG.get(x * 100 + z) || []) near.add(o);
       // OSM building outlines and our road widths don't always agree: a house standing on the carriageway goes
       {
-        const pts = [[P.ce, P.cn], ...P.ring.map(([e, n]) => [e + (P.ce - e) * 0.15, n + (P.cn - n) * 0.15])];
-        const onRd = pts.filter(([e, n]) => this.onRoad(e, n, -0.4, -1, 7)).length;
-        // (any corner more than ~1 m into a carriageway with traffic on it also goes: it would stand in a lane)
-        // (and a long building lying across a road: points every ~3 m along its walls, pulled in a little)
-        const along = [];
-        for (let i = 0; i < P.ring.length; i++) { const [e1, n1] = P.ring[i], [e2, n2] = P.ring[(i + 1) % P.ring.length], k = Math.floor(hyp(e2 - e1, n2 - n1) / 3); for (let j = 1; j < k; j++) { const e = e1 + (e2 - e1) * j / k, n = n1 + (n2 - n1) * j / k; along.push([e + (P.ce - e) * 0.1, n + (P.cn - n) * 0.1]); } }
-        if (this.onRoad(P.ce, P.cn, -0.4, -1, 7) || onRd >= pts.length * 0.34 || P.ring.some(([e, n]) => this.onRoad(e, n, -1.0, -1, 7)) || along.some(([e, n]) => this.onRoad(e, n, -1.0, -1, 7))
-          || P.ring.some(([e, n]) => this._nearJunction?.(e, n, -0.5, 3))) { hidden[bi] = 1; continue; }   // (nor a corner in a junction's mouth)
+        const R = P.ring, m = R.length;
+        let out = this.onRoad(P.ce, P.cn, -0.4, -1, 7), onRd = 0;
+        for (let i = 0; i < m && !out; i++) {
+          const e1 = R[i][0], n1 = R[i][1], e2 = R[(i + 1) % m][0], n2 = R[(i + 1) % m][1];
+          if (this.onRoad(e1 + (P.ce - e1) * 0.15, n1 + (P.cn - n1) * 0.15, -0.4, -1, 7)) onRd++;
+          // (any corner more than ~1 m into a carriageway with traffic on it also goes: it would stand in a lane; nor a
+          // corner in a junction's mouth)
+          out = this.onRoad(e1, n1, -1.0, -1, 7) || !!this._nearJunction?.(e1, n1, -0.5, 3);
+          // (and a long building lying across a road: points every ~3 m along its walls, pulled in a little)
+          for (let j = 1, k = Math.floor(hyp(e2 - e1, n2 - n1) / 3); j < k && !out; j++) {
+            const e = e1 + (e2 - e1) * j / k, n = n1 + (n2 - n1) * j / k;
+            out = this.onRoad(e + (P.ce - e) * 0.1, n + (P.cn - n) * 0.1, -1.0, -1, 7);
+          }
+        }
+        if (out || onRd >= (m + 1) * 0.34) { hidden[bi] = 1; return; }
       }
       // (and one only a little into a carriageway moved back off it, up to 2 m, to stand 0.3 m clear: a car keeping its
       // lane on a narrow road ran into the corner of a house standing 0.3 m into the road. One it can't clear - on a
@@ -3076,24 +3178,27 @@ export class KeralaTile {
             if (deep < 0.02) break;
             se += pe; sn += pn;
           }
-          if (deep > 0.3 || hyp(se, sn) > 2) { hidden[bi] = 1; continue; }
+          if (deep > 0.3 || hyp(se, sn) > 2) { hidden[bi] = 1; return; }
           if (se || sn) { P.ring = R.map(([e, n]) => [e + se, n + sn]); P.ce += se; P.cn += sn; e0 += se; e1 += se; n0 += sn; n1 += sn; }
         }
       }
       if (near.size) {
         const pts = [[P.ce, P.cn], ...P.ring.map(([e, n]) => [e + (P.ce - e) * 0.15, n + (P.cn - n) * 0.15])];
         const inAny = ([e, n]) => { for (const o of near) if (inside(pre[o].ring, e, n)) return true; return false; };
-        if (inAny(pts[0]) || pts.filter(inAny).length >= pts.length * 0.5) { hidden[bi] = 1; continue; }
+        if (inAny(pts[0]) || pts.filter(inAny).length >= pts.length * 0.5) { hidden[bi] = 1; return; }
       }
       for (let x = Math.floor(e0 / 40); x <= Math.floor(e1 / 40); x++) for (let z = Math.floor(n0 / 40); z <= Math.floor(n1 / 40); z++) { const k = x * 100 + z; if (!BG.has(k)) BG.set(k, []); BG.get(k).push(bi); }
+    };
+    for (const bi of [...pre.keys()].sort((a, b) => pre[b].area - pre[a].area)) {
+      if (this._due()) { yield 'tile:buildings+hide'; this._ys = performance.now(); }
+      sift(bi);
     }
-    for (let bi = 0; bi < N; bi++) {
-      if (this._due()) { yield 'tile:buildings+main'; this._ys = performance.now(); }
-      if (hidden[bi]) continue;
+    // a house's walls, sunshades, roof and solid box (what the rest of it needs handed on), and then its details
+    const shell = (bi) => {
       const b = list[bi];
       const kind = b[0], H = b[1] / 10;
       const ring = pre[bi].ring;
-      if (ring.length < 3) continue;
+      if (ring.length < 3) return null;
       const area = pre[bi].area;
       let base = Infinity;
       for (const [e, n] of ring) base = Math.min(base, this.heightAt(e, n));
@@ -3166,7 +3271,8 @@ export class KeralaTile {
             const y = g0 + f * floorH + 2.69;
             for (let j = 0; j < nb; j++) {
               const c = (j + 0.5) * bw;
-              LC.push(e1 + ue * (c - hw), n1 + un * (c - hw), e1 + ue * (c + hw), n1 + un * (c + hw), oe, on, y);
+              const A = LC.room(7), q = LC.n; LC.n = q + 7;
+              A[q] = e1 + ue * (c - hw); A[q + 1] = n1 + un * (c - hw); A[q + 2] = e1 + ue * (c + hw); A[q + 3] = n1 + un * (c + hw); A[q + 4] = oe; A[q + 5] = on; A[q + 6] = y;
             }
           }
         }
@@ -3230,8 +3336,11 @@ export class KeralaTile {
           this.colliders.push({ cx: -(this.E0 + me), cz: this.N0 + mn, hx: 0.3, hz: L / 2 + 0.15, cos: Math.cos(ang), sin: Math.sin(ang), angle: ang, h: top, kind: 'building', minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 });
         }
       }
-      if (this._due()) { yield 'tile:buildings+main'; this._ys = performance.now(); }
-      if (opts.details ?? opts.ledges) this._details(D, { ring, n, base, g0, top, wallTop, H, area, house, tiled, shop, kind, ce, cn, floorH, floors, bays }, rnd);
+      return { ring, n, base, g0, top, wallTop, H, area, house, tiled, shop, kind, ce, cn, floorH, floors, bays };
+    };
+    const finish = (B) => {
+      const { ring, n, g0, wallTop, kind } = B;
+      if (opts.details ?? opts.ledges) this._details(D, B, rnd);
       // festival lights: strings of bulbs along the eaves (and a second row lower down on the bigger ones) of every
       // church (warm white), temple (orange and yellow chains) and mosque (green and white), lit after dark
       if (kind >= 6 && kind <= 8 && opts.festive !== false) {
@@ -3248,6 +3357,13 @@ export class KeralaTile {
           }
         }
       }
+    };
+    for (let bi = 0; bi < N; bi++) {
+      if (this._due()) { yield 'tile:buildings+main'; this._ys = performance.now(); }
+      const B = hidden[bi] ? null : shell(bi);
+      if (!B) continue;
+      if (this._due()) { yield 'tile:buildings+main'; this._ys = performance.now(); }
+      finish(B);
     }
     yield 'tile:bmerge';
     const out = [];
@@ -3265,7 +3381,7 @@ export class KeralaTile {
       const L = ledges[c];
       if (!L.length) continue;
       const m = new THREE.Mesh(new THREE.BufferGeometry(), M.klLedge || M.klRoofFlat); m.name = 'ledges'; m.castShadow = !!opts.shadows; m.receiveShadow = true;
-      m.userData.cc = [(c % 8) * 250 + 125, Math.floor(c / 8) * 250 + 125]; m.userData.ledge = new Float32Array(L); m.visible = false;
+      m.userData.cc = [(c % 8) * 250 + 125, Math.floor(c / 8) * 250 + 125]; m.userData.ledge = L.done(); m.visible = false;
       out.push(m); ledges[c] = null;
     }
     // (the flat roofs and the tanks merged in steps too: a town's, at once, took up to 50 ms)
@@ -3328,9 +3444,10 @@ export class KeralaTile {
         if (L < 0.3) continue;
         const oe = (n2 - n1) / L * 1.2, on = -(e2 - e1) / L * 1.2;
         const y1 = this.heightAt(e1, n1) + 0.05, y2 = this.heightAt(e2, n2) + 0.05, y3 = this.heightAt(e2 + oe, n2 + on) + 0.05, y4 = this.heightAt(e1 + oe, n1 + on) + 0.05;
-        const a = [-e1, y1, n1], b = [-e2, y2, n2], c = [-(e2 + oe), y3, n2 + on], d = [-(e1 + oe), y4, n1 + on];
-        A.p.push(...a, ...c, ...b, ...a, ...d, ...c);
-        A.c.push(0, 0, 0, 0.42, 0, 0, 0, 0, 0, 0, 0, 0.42, 0, 0, 0, 0.42, 0, 0, 0, 0, 0, 0, 0, 0);
+        // (the wall's foot a b, dark; c d out from it, clear: a c b, a d c)
+        const xc = -(e2 + oe), zc = n2 + on, xd = -(e1 + oe), zd = n1 + on;
+        A.p.push3(-e1, y1, n1); A.p.push3(xc, y3, zc); A.p.push3(-e2, y2, n2); A.p.push3(-e1, y1, n1); A.p.push3(xd, y4, zd); A.p.push3(xc, y3, zc);
+        const T = A.c.room(24), o = A.c.n; T.fill(0, o, o + 24); T[o + 3] = T[o + 11] = T[o + 15] = 0.42; A.c.n = o + 24;
       }
     }
     // shopfronts on the sides facing a road: a sloping awning per bay, a projecting sign, and the clutter out
@@ -3397,34 +3514,34 @@ export class KeralaTile {
     const piece = (a, b) => {
       const de = b[0] - a[0], dn = b[1] - a[1], L = hyp(de, dn);
       if (L < 0.5) return;
-      const ne = -dn / L * T, nn = de / L * T, ya = this.heightAt(...a) - 0.1, yb = this.heightAt(...b) - 0.1;
-      const V = (p, o, y) => [-(p[0] + ne * o), y, p[1] + nn * o];
-      const q = (p1, p2, p3, p4, c1, c2) => { W.p.push(...p1, ...p2, ...p3, ...p1, ...p3, ...p4); W.c.push(...c1, ...c1, ...c2, ...c1, ...c2, ...c2); };
-      for (const o of [1, -1]) q(V(a, o, ya), V(b, o, yb), V(b, o, yb + HW), V(a, o, ya + HW), low, top0);
-      q(V(a, 1, ya + HW), V(b, 1, yb + HW), V(b, -1, yb + HW), V(a, -1, ya + HW), top0, top0);
+      const ne = -dn / L * T, nn = de / L * T, ya = this.heightAt(a[0], a[1]) - 0.1, yb = this.heightAt(b[0], b[1]) - 0.1;
+      // (each face p1 p2 p3 p4, two triangles; the first two corners in c1, the others in c2)
+      const at = (p, o, y, col) => { W.p.push3(-(p[0] + ne * o), y, p[1] + nn * o); W.c.push3(col[0], col[1], col[2]); };
+      for (let o = 1; o >= -1; o -= 2) { at(a, o, ya, low); at(b, o, yb, low); at(b, o, yb + HW, top0); at(a, o, ya, low); at(b, o, yb + HW, top0); at(a, o, ya + HW, top0); }
+      at(a, 1, ya + HW, top0); at(b, 1, yb + HW, top0); at(b, -1, yb + HW, top0); at(a, 1, ya + HW, top0); at(b, -1, yb + HW, top0); at(a, -1, ya + HW, top0);
       const ang = Math.atan2(-de / L, dn / L);
       this.colliders.push({ cx: -(this.E0 + (a[0] + b[0]) / 2), cz: this.N0 + (a[1] + b[1]) / 2, hx: 0.15, hz: L / 2, cos: Math.cos(ang), sin: Math.sin(ang), angle: ang, h: Math.max(ya, yb) + HW, kind: 'barrier', minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 });
     };
-    const blocked = (e, nn) => e < 0.5 || nn < 0.5 || e > TILE - 0.5 || nn > TILE - 0.5 || this.classAt(e, nn) === C.building || this.classAt(e, nn) === C.water || this.classAt(e, nn) === C.sea;
+    const blocked = (e, nn) => { if (e < 0.5 || nn < 0.5 || e > TILE - 0.5 || nn > TILE - 0.5) return true; const c = this.classAt(e, nn); return c === C.building || c === C.water || c === C.sea; };
     for (let i = 0; i < 4; i++) {
       const [pa, pb] = corners[i], [qa, qb] = corners[(i + 1) % 4], L = hyp(qa - pa, qb - pb), isFront = sideOf[i] === front;
       const gate = isFront && L > 5 ? L / 2 : -1;
       let run = null, last = null, kRun = 0;
       for (let d = 0; d <= L + 1e-6; d += 1) {
         const t = Math.min(1, d / L);
-        let a = pa + (qa - pa) * t, b = pb + (qb - pb) * t, p = W2(a, b), k = 0;
+        let a = pa + (qa - pa) * t, b = pb + (qb - pb) * t, pe = ce + ux * a - uy * b, pn = cn + uy * a + ux * b, k = 0;
         // onto a road: step back toward the house until it is off the carriageway (the wall runs along the road edge)
-        for (; k < 16 && this.onRoad(p[0], p[1], 0.7, -1, 9); k++) { a *= 0.93; b *= 0.93; p = W2(a, b); }
+        for (; k < 16 && this.onRoad(pe, pn, 0.7, -1, 9); k++) { a *= 0.93; b *= 0.93; pe = ce + ux * a - uy * b; pn = cn + uy * a + ux * b; }
         // (a piece is drawn straight from its first point to its last: where the step back changes, the points are
         // no longer in line, so the piece ends there; a straight run would cut across the road)
         if (run && k !== kRun) { if (last !== run) piece(run, last); run = null; }
         kRun = k;
         const inHouse = a > a0 - 0.6 && a < a1 + 0.6 && b > b0 - 0.6 && b < b1 + 0.6;
-        const shared = D.wallCells.has(cell(...p));
+        const shared = D.wallCells.has(cell(pe, pn));
         // (and clear of a junction's corners: the corner plot's wall is set back there, so a car turning into the
         // side road has room to swing round)
-        const ok = !inHouse && !shared && !blocked(...p) && !this.onRoad(p[0], p[1], 0.7, -1, 9) && !(gate >= 0 && Math.abs(d - gate) < 1.6) && !this._nearJunction?.(p[0], p[1], 3, 3);
-        if (ok) { D.wallCells.add(cell(...p)); if (!run) run = p; last = p; }
+        const ok = !inHouse && !shared && !blocked(pe, pn) && !this.onRoad(pe, pn, 0.7, -1, 9) && !(gate >= 0 && Math.abs(d - gate) < 1.6) && !this._nearJunction?.(pe, pn, 3, 3);
+        if (ok) { D.wallCells.add(cell(pe, pn)); last = [pe, pn]; if (!run) run = last; }
         else { if (run && last !== run) piece(run, last); run = null; }
       }
       if (run && last !== run) piece(run, last);
@@ -3472,8 +3589,8 @@ export class KeralaTile {
     const mk = (A, mat, name, far, cols = 3, normals = false) => {
       if (!A.p.length) return null;
       const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(A.p, 3));
-      g.setAttribute('color', byteColors(A.c, cols));
+      g.setAttribute('position', new THREE.BufferAttribute(A.p.done(), 3));
+      g.setAttribute('color', byteColors(A.c.done(), cols));
       if (normals) byteNormals(g);
       const m = new THREE.Mesh(g, mat); m.name = name; m.userData.far = far; return m;
     };
@@ -3547,6 +3664,6 @@ export class KeralaTile {
     this.group?.removeFromParent();
     // (the canals' mask too: a 1024 x 1024 texture a tile with any waterway, left on the GPU for every tile let go)
     this.canalMask?.dispose(); this.canalMask = null;
-    this.cls = null; this.visCanvas = null; this.trees = null; this._rg = null; this._overC = null; this._bg = null; this.bumps = [];
+    this.cls = null; this.visCanvas = null; this.trees = null; this._rg = null; this._rd = null; this._overC = null; this._bg = null; this.bumps = [];
   }
 }
