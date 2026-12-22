@@ -119,6 +119,32 @@ function policeWordTexture() {
 // (a garage car's own number, from its name)
 const plateSeed = (id) => { let h = 7; for (const ch of String(id)) h = (Math.imul(h, 31) + ch.charCodeAt(0)) | 0; return h; };
 
+// the outermost surface on each side of a car at one height and place along it: [least x, greatest x] in `body`'s own
+// terms, null for a side with none. (Two rays through a dense model took 40 ms, a stutter each time an ambulance set
+// out: every triangle here is looked at once, and only from the side)
+const _side = new THREE.Matrix4(), _inv = new THREE.Matrix4(), _doors = new Map();   // (_doors: kept for each model)
+function sidesAt(body, meshes, y, z) {
+  let lo = null, hi = null; _inv.copy(body.matrixWorld).invert();
+  for (const m of meshes) {
+    const P = m.geometry.attributes.position, I = m.geometry.index; if (!P) continue;
+    const e = _side.multiplyMatrices(_inv, m.matrixWorld).elements, n = P.count, X = new Float32Array(n), Y = new Float32Array(n), Z = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const a = P.getX(i), b = P.getY(i), c = P.getZ(i);
+      X[i] = e[0] * a + e[4] * b + e[8] * c + e[12]; Y[i] = e[1] * a + e[5] * b + e[9] * c + e[13] - y; Z[i] = e[2] * a + e[6] * b + e[10] * c + e[14] - z;
+    }
+    const J = I?.array, N = J ? I.count : n;
+    for (let i = 0; i + 2 < N; i += 3) {
+      const a = J ? J[i] : i, b = J ? J[i + 1] : i + 1, c = J ? J[i + 2] : i + 2, ya = Y[a], yb = Y[b], yc = Y[c];
+      if ((ya > 0 && yb > 0 && yc > 0) || (ya < 0 && yb < 0 && yc < 0)) continue;
+      const wa = yb * Z[c] - yc * Z[b], wb = yc * Z[a] - ya * Z[c], wc = ya * Z[b] - yb * Z[a], w = wa + wb + wc;
+      if (!w || wa * w < 0 || wb * w < 0 || wc * w < 0) continue;
+      const x = (wa * X[a] + wb * X[b] + wc * X[c]) / w;
+      if (x < 0) { if (lo === null || x < lo) lo = x; } else if (hi === null || x > hi) hi = x;
+    }
+  }
+  return [lo, hi];
+}
+
 export class VehicleRenderer {
   // opts: {lod: 'full'|'auto', headlights: 0..2 spotlights, police: bool, shadow: bool}
   constructor(lib, carId, opts = {}) {
@@ -552,15 +578,14 @@ export class VehicleRenderer {
       bar.position.copy(lb.position).add(new THREE.Vector3(0, -0.02, 0));
       this.body.add(bar);
       // a Kerala Police jeep: its body paint (whatever colour the model came in) turned police white, the
-      // windows, tyres and trim kept; 'KERALA POLICE' on the doors, flat against the side found by a ray
+      // windows, tyres and trim kept; 'KERALA POLICE' on the doors, flat against the side there
       this._policeWhite();
       const word = new THREE.MeshBasicMaterial({ map: policeWordTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
       const meshes = []; this.body.traverse((o) => { if (o.isMesh && o.visible !== false) meshes.push(o); });
-      const rc = new THREE.Raycaster(), y = box.min.y + (box.max.y - box.min.y) * 0.45;
+      const y = box.min.y + (box.max.y - box.min.y) * 0.45, key = `${this.modelId}|${y.toFixed(2)}|${c.z.toFixed(2)}`;
+      let door = _doors.get(key); if (!door) _doors.set(key, door = sidesAt(this.body, meshes, y, c.z - 0.1));
       for (const sd of [1, -1]) {
-        const o = new THREE.Vector3(sd * (box.max.x + 1), y, c.z - 0.1).applyMatrix4(this.body.matrixWorld), d = new THREE.Vector3(-sd, 0, 0).transformDirection(this.body.matrixWorld);
-        rc.set(o, d); rc.far = 3; const h = rc.intersectObjects(meshes, false)[0];
-        const x = h ? sd * (box.max.x + 1 - h.distance + 0.012) : sd * ((box.max.x - box.min.x) / 2 * 0.9);
+        const h = door[sd > 0 ? 1 : 0], x = h === null ? sd * ((box.max.x - box.min.x) / 2 * 0.9) : h + sd * 0.012;
         const t = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.19), word); t.rotation.y = sd * Math.PI / 2; t.position.set(x, y, c.z - 0.1); this.body.add(t);
       }
     }

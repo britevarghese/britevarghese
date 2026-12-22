@@ -988,6 +988,25 @@ the game. Newly found problems go at the end of their section.
 - [x] Asphalt under a street lamp looked like sand: lit by the real light and by the layer of light laid on it. The layer is
   turned down where a real light is on, and its strength elsewhere brought to what a real one gives: cracks, stains and
   the kerb show under the lamps
+- [x] Standoffs at a parked car: a mission's car half way out round one, a bus coming the other way, each stopped for the
+  other for good (the Infopark van, 85 s, till the reset). What's coming stops short of the parked car and leaves room to
+  come back in, or backs off if it's too far on; and a car half way out keeps going. Staged 36 ways
+  (tools/dev/standoff.mjs), and again with a car close behind the bus: all clear
+- [x] Traffic turning across you: it gave way to other traffic, never to the car you, a patrol or a racer drives - a
+  scooter turned right across a racer's bow at 33 km/h. Now it waits at the junction's mouth till there's room (8 s at
+  most). Staged at 12 junctions in Kannur, you going straight on at 45 km/h and it timed to meet you
+  (tools/dev/turnacross.mjs): 32 of 120 hit you before, none now; Thalassery 1 of 120, by Infopark none
+- [x] Patrol cars and street racers driving into traffic: into the side of cars crossing at a junction (they judged them by
+  their width, not their length), into the back of a queue round a bend, nose or tail into cars beside them while turning
+  round in the road. And traffic could appear right in front of a moving one, or of another player: no longer within
+  14 m and 2.5 s of it. Before, 1 to 5 knocks in six minutes, many at 25-45 km/h; in the last four runs of six
+  minutes (49 km) five in all, at 8-18 km/h. They still nudge someone now and then in a tight street
+- [x] A car turning into a street stopping in the junction's mouth for a truck parked 20 m in, the traffic coming out
+  held by it and it by them, a minute and a half (the van you tail, by Infopark): the distance was taken along its
+  nose, not round the corner. And one with no room to move without touching (boxed in between two parked cars, corner
+  to corner with an auto) eases its way out after 4 s: standoff.mjs --boxed 1
+- [x] A stutter each time an ambulance set out for an accident (40 ms, the only frames over 33 ms in a two-minute drive):
+  finding where the lettering goes on its doors, now 14 ms the first time and 2.5 after
 - [x] The picture tool drew on WebGL whatever --backend said, so two sets of "WebGPU" night pictures weren't: it does
   WebGPU for real now and says on each line which renderer drew it, and every tool in tools/dev stops at an option it
   doesn't know. The headlights on the ground, the grass under the lamps and heavy rain looked at again on WebGPU: right

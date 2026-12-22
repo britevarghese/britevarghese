@@ -62,7 +62,7 @@ class TrafficCar {
     // one that had held nothing yet boxed a new number every time - the cars' driving made the most garbage of any part
     // of a frame's work)
     this.latT = 0; this.passT = 0; this.passLat = 0; this.passSlow = 0; this.dwell = 0; this.pullAt = 0; this.stuckT = 0;
-    this.blockT = 0; this.heldT = 0; this.wedgeT = 0; this.backT = 0; this.closeT = 0; this.yieldT = 0; this.squeezeT = 0; this.filterT = 0; this.gapNow = 0; this.acc = 0; this.dist = 0;
+    this.blockT = 0; this.heldT = 0; this.wedgeT = 0; this.backT = 0; this.closeT = 0; this.meetT = 0; this.giveT = 0; this.yieldT = 0; this.squeezeT = 0; this.filterT = 0; this.gapNow = 0; this.acc = 0; this.dist = 0;
     this.lod = 0; this.wheelR = 0; this.drawn = 0; this.fall = 0; this.slope = 0; this.kinT = 0; this.offT = 0; this.steer = 0;
     this.pulled = false; this.parked = false; this.riderOff = false; this.footDown = false; this.arriving = false;
     this.ckWait = false; this.ckHold = false; this.jamGo = false; this.jamHold = false; this.jamWait = 0; this.placed = false;
@@ -127,7 +127,7 @@ export class TrafficManager {
     return this.world.kerala ? 'auto' : 'sedan';
   }
 
-  spawnNear(px, pz, rMin, rMax, forward) {
+  spawnNear(px, pz, rMin, rMax, forward, dynamic = EMPTY) {
     const R = this.R;
     const lanes = this.graph.lanesNear(px, pz, rMin, rMax).filter((l) => !l.quiet);
     if (!lanes.length) return null;
@@ -140,6 +140,10 @@ export class TrafficManager {
       // avoid spawning right in front of the camera view if close
       if (forward && d < rMin + 40) { const dot = ((tmp.x - px) * forward.x + (tmp.z - pz) * forward.z) / d; if (dot > 0.5) continue; }
       if (lane.cars.some((c) => Math.abs(c.s - s) < 14)) continue;
+      // (nor near a patrol car, a racer, another player's car, further off the faster it's going: made right in front of
+      // one, a car was run into at 40-60 km/h before the driver behind could even brake. Nor onto a car on another lane)
+      if (dynamic.some((v) => { const q = v.physics.s; return hyp(q.x - tmp.x, q.z - tmp.z) < 14 + 2.5 * hyp(q.vx, q.vz); })) continue;
+      if (this.cars.some((c) => Math.abs(c.x - tmp.x) < 2.5 && Math.abs(c.z - tmp.z) < 2.5)) continue;
       const type = this.pickType(lane);
       const sp = TYPE_SPECS[type], color = sp.livery ? 0xffffff : sp.colors ? sp.colors[Math.floor(R() * sp.colors.length)] : type === 'bus' ? BUS_COLORS[Math.floor(R() * 3)] : TRAFFIC_COLORS[Math.floor(R() * TRAFFIC_COLORS.length)];
       const car = new TrafficCar(this.nextId++, type, color);
@@ -304,7 +308,7 @@ export class TrafficManager {
     const max = this.maxCars, foci = this.foci;
     for (let k = 0; k < 3 && this.cars.length < max; k++) {
       const f = foci.length && (this.frame + k) % (foci.length + 1) ? foci[(this.frame + k) % (foci.length + 1) - 1] : focus;
-      this.spawnNear(f.x, f.z, this.cars.length < max * 0.5 ? 45 : 80, 240, f === focus ? forward : null);
+      this.spawnNear(f.x, f.z, this.cars.length < max * 0.5 ? 45 : 80, 240, f === focus ? forward : null, dynamic);
     }
     // how long each of the player's, the police's, the racers' vehicles has stood still (traffic goes round one
     // stopped a while)
@@ -476,6 +480,25 @@ export class TrafficManager {
     // crept up to, a car only moving out as it goes. (Told to go round at 7 m/s, a scooter rode on into the back of
     // the player's car before it had leant out of line)
     return out >= need - 0.55 ? 'by' : 'out';
+  }
+
+  // what one coming the other way (s, `ahead` on along c's lane) is out round, at its own kerb - parked, pulled in, a
+  // wreck: how far past its middle that reaches (-Infinity: nothing there), till it's 6 m clear of it, the room it
+  // takes to come back in. Placed by how far off c's own lane the two stand: the parked one further off it, same side
+  _outRound(c, path, s, ahead, len) {
+    const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw);
+    const off = (x, z, d) => { path.sample(Math.max(0, Math.min(path.length, c.s + d)), tmp); return (x - tmp.x) * -tmp.dz + (z - tmp.z) * tmp.dx; };
+    let far = -Infinity, offV;
+    for (const o of this.cars) {
+      if (o === c || (o.state === 'drive' && !o.pulled)) continue;
+      const dx = o.x - s.x, dz = o.z - s.z, a = dx * fx + dz * fz;
+      if (a < -(len + o.spec.l) / 2 - 6 || a > 15 || Math.abs(-dx * fz + dz * fx) > 4) continue;
+      offV ??= off(s.x, s.z, ahead);
+      const offO = off(o.x, o.z, ahead - a);
+      if (Math.abs(offO) < Math.abs(offV) + 0.4 || offO * offV < 0 && Math.sin(o.yaw) * fx + Math.cos(o.yaw) * fz < 0.3) continue;
+      far = Math.max(far, a + o.spec.l / 2);
+    }
+    return far;
   }
 
   // room to back off d metres: nobody behind it that close, on foot or on wheels
@@ -738,6 +761,28 @@ export class TrafficManager {
     return r < clear;
   }
 
+  // would this car, going into its turn from `toEnd` m short of it, be in the way of that one (going straight on as it is)?
+  // `most`: only of one going less than this much the same way (cosine)
+  _turnsAcross(c, turn, toEnd, fx, fz, v, most) {
+    const q = v.physics.s, sp = hyp(q.vx, q.vz);
+    if (sp < 3 || Math.abs(q.x - c.x) > 90 || Math.abs(q.z - c.z) > 90) return false;
+    const ux = q.vx / sp, uz = q.vz / sp, dot = ux * fx + uz * fz;
+    if (dot > most || (dot < -0.5 && turn.turn === 'straight')) return false;
+    const P = v.physics.p || {}, half = ((P.width || 1.8) + c.spec.w) / 2 + 0.4, l = P.length || 4.4;
+    let e1 = -1, e2 = -1, a1 = 0, a2 = 0;   // (how far into the turn it gets in the other's way and out of it, and where)
+    for (let e = 0; e <= turn.length; e += 0.75) {
+      turn.sample(e, tmp);
+      const dx = tmp.x - q.x, dz = tmp.z - q.z, al = dx * ux + dz * uz;
+      if (al > 0 && Math.abs(-dx * uz + dz * ux) < half) { if (e1 < 0) { e1 = e; a1 = a2 = al; } e2 = e; a1 = Math.min(a1, al); a2 = Math.max(a2, al); } else if (e1 >= 0) break;
+    }
+    if (e1 < 0) return false;
+    // (there at the soonest pulling away at 2 m/s2; out of it at the latest slowed to the 4.5 m/s it takes the turn at.
+    // Taken as pulling away for both, one was across 1.5 s longer than it counted on)
+    const d1 = Math.max(0, toEnd + e1 - c.spec.l / 2), d2 = toEnd + e2 + c.spec.l / 2, v1 = Math.min(c.v, 4.5), up = (4.5 * 4.5 - v1 * v1) / 3;
+    const tIn = (Math.sqrt(c.v * c.v + 4 * d1) - c.v) / 2, tOut = d2 < up ? (Math.sqrt(v1 * v1 + 3 * d2) - v1) / 1.5 : (4.5 - v1) / 1.5 + (d2 - up) / 4.5;
+    return (a1 - l / 2) / sp < Math.min(6, tOut + 0.8) && (a2 + l / 2) / sp > tIn - 0.5;
+  }
+
   _drive(c, dt, dynamic) {
     const path = c.path;
     // stopped at the kerb (a bus at its stop, an auto dropping someone off): wait, then pull out
@@ -809,13 +854,25 @@ export class TrafficManager {
       }
     }
     // dynamic obstacles (player/police/racers) in front
-    const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
+    const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw); let meet = false;
     for (let _i4 = 0; _i4 < dynamic.length; _i4++) { const v = dynamic[_i4];
       const s = v.physics.s;
       const dx = s.x - c.x, dz = s.z - c.z;
       const ahead = dx * fx + dz * fz;
       if (ahead < 0 || ahead > 35) continue;
       const latS = -dx * fz + dz * fx, lat = Math.abs(latS);   // (+: to the right)
+      // (one in its lane further round a bend, the same way as it's going, standing or slower: off to the side of its
+      // nose till the last moment. Traffic in Thalassery ran into the back of cars waiting there at 30-40 km/h)
+      if (ahead > 4 && c.v > 1.5) {
+        const A0 = this._pointAhead(c, ahead - 0.75, _pa), ax = A0.x, az = A0.z, A1 = this._pointAhead(c, ahead + 0.75, _pb);
+        const L = hyp(A1.x - ax, A1.z - az);
+        if (L > 0.5) {
+          const ux = (A1.x - ax) / L, uz = (A1.z - az) / L, same = Math.sin(s.yaw) * ux + Math.cos(s.yaw) * uz, P2 = v.physics.p || {};
+          const h2 = ((P2.width || 1.8) * Math.abs(same) + (P2.length || 4.4) * Math.sqrt(Math.max(0, 1 - same * same))) / 2;
+          const g2 = ahead - (c.spec.l / 2 + 2.4), v2 = Math.max(0, s.vx * ux + s.vz * uz);
+          if (same > 0.6 && v2 < c.v && Math.abs(-(s.x - ax) * uz + (s.z - az) * ux) - h2 - c.spec.w / 2 < 0 && lat - h2 - c.spec.w / 2 > 0.45 && g2 < gap) { gap = g2; leadV = v2; c.why = 'vehicle'; c.whyCar = null; continue; }
+        }
+      }
       if (lat > 5) continue;
       // (in the way only if its body reaches within half a metre of this one's: within 2.6 m of its line, a car coming the
       // other way on a narrow street stopped for the player's car parked in the other lane, 2 m across, for good)
@@ -851,9 +908,21 @@ export class TrafficManager {
         c.closeT = g0 < 0.7 && c.v < 0.4 ? (c.closeT || 0) + dt : 0;
         if (c.closeT > 3 && !(c.backT > 0) && this._clearBehind(c, 3.2, dynamic)) { c.backT = 2.4; c.closeT = 0; }
       }
+      // (one coming the other way, out in this one's lane round a car at its own kerb: stopped for short of that car, with
+      // room for it to come back in. Stopped for at its nose, beside the parked car, a bus stood there and the van you
+      // tail, half way out, stood facing it: neither had anywhere to go, 85 s at Chala and for good but for the reset.
+      // Too far on already when it came out: back a couple of metres at a time till it's got that room. Not for one that's
+      // stood there 15 s: it's stopped for good, the player's car left there, and got round if it can be)
+      const past = round !== 'out' && stopT < 15 && Math.sin(s.yaw) * fx + Math.cos(s.yaw) * fz < -0.5 ? this._outRound(c, path, s, ahead, P.length || 4.4) : -Infinity;
+      if (past > -Infinity) {
+        g -= Math.max(3, past + 1.5); meet = true;
+        c.meetT = g < 1 && c.v < 0.4 && vsp < 0.5 ? (c.meetT || 0) + dt : 0;
+        if (c.meetT > 1.5 && !(c.backT > 0) && this._clearBehind(c, 3.2, dynamic)) { c.backT = 2.4; c.meetT = 0; }
+      }
       if (g < gap) { gap = g; leadV = Math.max(0, s.vx * fx + s.vz * fz); c.why = 'vehicle'; c.whyCar = null; }
       if (g < 8 && c.honk <= 0 && vsp < 3) { c.honk = 6; bus.emit('traffic:honk', { x: c.x, z: c.z, type: c.type }); }
     }
+    if (!meet) c.meetT = 0;
     // a police car (an ambulance) with its siren going, coming up behind on this road or at this one head on in its
     // lane: over to the kerb and down to a crawl till it's by, as Kerala's traffic does
     for (let _i5 = 0; _i5 < dynamic.length; _i5++) { const v = dynamic[_i5];
@@ -986,6 +1055,19 @@ export class TrafficManager {
         }
       }
     }
+    // --- and into any junction only when it won't be turning across, or out in front of, a car you, a patrol or a racer
+    // drives (one coming the other way at a signal, from any side without one). Not for more than 8 s ---
+    // (traffic gave way to traffic, never to them: a scooter turned right across a racer's bow at 33 km/h, and across
+    // the player's as readily)
+    let give = false;
+    if (path.kind === 'lane' && c.next?.kind === 'connector' && dynamic.length && c.giveT < 8) {
+      const toEnd = path.length - c.s - Math.max(c.spec.l / 2, 2.2) + 1.2;
+      if (toEnd > -0.5 && toEnd < 4 + c.v * c.v / 6 && c.v * c.v / 10 < toEnd + 1.5) for (let _i12 = 0; _i12 < dynamic.length && !give; _i12++) {
+        give = this._turnsAcross(c, c.next, toEnd, fx, fz, dynamic[_i12], path.signal ? -0.5 : 0.5);
+      }
+      if (give && toEnd < gap) { gap = Math.max(0.1, toEnd); leadV = 0; c.why = 'giveway'; c.whyCar = null; }
+    }
+    c.giveT = give ? c.giveT + (c.v < 0.5 ? dt : 0) : Math.max(0, c.giveT - dt);
     // (and short of a corner a bus or a lorry is swinging round, as everyone does: it needs the mouth of the street)
     if (path.kind === 'lane' && !path.signal && !bike && c.spec.l < 7 && c.next?.kind === 'connector') {
       const toMouth = path.length - c.s - c.spec.l / 2 - 5;

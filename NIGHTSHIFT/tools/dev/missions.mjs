@@ -176,7 +176,7 @@ for (const id of list) {
               for (const o of G.traffic.cars) {
                 const dx = o.x - q.x, dz = o.z - q.z, a = dx * fx + dz * fz, l = -dx * fz + dz * fx;
                 if (Math.hypot(dx, dz) > 30) continue;
-                out.push(`  car ${o.id} ${o.type} ahead ${a.toFixed(1)} lat ${l.toFixed(1)} v ${o.v.toFixed(1)} yaw ${o.yaw.toFixed(2)} ${o.state}${o.parked ? ' parked' : ''}${o.pulled ? ' pulled' : ''}${o.blockT > 0 ? ' held ' + o.blockT.toFixed(1) : ''}${o.jamHold ? ' jamHold' : ''}${o.yieldT > 0 ? ' yield' : ''} path ${o.path ? (o.path.kind === 'connector' ? 'con ' + o.path.turn : o.path.from + '->' + o.path.to) + ' s ' + o.s.toFixed(1) + '/' + o.path.length.toFixed(0) : '-'}`);
+                out.push(`  car ${o.id} ${o.type} ahead ${a.toFixed(1)} lat ${l.toFixed(1)} v ${o.v.toFixed(1)} yaw ${o.yaw.toFixed(2)} ${o.state}${o.parked ? ' parked' : ''}${o.pulled ? ' pulled' : ''}${o.blockT > 0 ? ' held ' + o.blockT.toFixed(1) : ''}${o.jamHold ? ' jamHold' : ''}${o.yieldT > 0 ? ' yield' : ''}${o.why ? ' why ' + o.why + (o.whyCar ? ' ' + o.whyCar.id : '') : ''} lane lat ${(o.lat ?? 0).toFixed(1)} path ${o.path ? (o.path.kind === 'connector' ? 'con ' + o.path.turn : o.path.from + '->' + o.path.to) + ' s ' + o.s.toFixed(1) + '/' + o.path.length.toFixed(0) : '-'}`);
               }
               { const P = G.player.state, dx = P.x - q.x, dz = P.z - q.z; out.push(`  player ahead ${(dx * fx + dz * fz).toFixed(1)} lat ${(-dx * fz + dz * fx).toFixed(1)}`); }
               log.push(...out);
