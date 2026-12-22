@@ -1520,10 +1520,11 @@ export class KeralaTile {
           // (a short link between two carriageways isn't all plateau and cliff)
           let dd = Math.min(fork ? f.L : w, D[D.length - 1] / 4);
           // (any other junction: room left to climb to the next at 15 %. A lane with two bigger roads ending on it 6 m
-          // apart, one a metre higher, was level across the mouth of each, and a step of 0.8 m between)
+          // apart, one a metre higher, was level across the mouth of each, and a step of 0.8 m between. A quarter of the
+          // way level at the least: a link of 16 m climbing 3.7 m had none, and stood 1 m over the main road's edge)
           for (let q = 0; q < nj; q++) {
             const g = (J[q][0] - d0) * sg; if (g < 0.5) continue;
-            const dy = Math.abs(atD(J[q][0]) + J[q][1] - yJ), k = dy / g + 0.02; dd = Math.min(dd, (g - dy / (lim ? k : Math.max(0.15, k))) / 2);
+            const dy = Math.abs(atD(J[q][0]) + J[q][1] - yJ), k = dy / g + 0.02; dd = Math.min(dd, lim ? (g - dy / k) / 2 : Math.max(g / 4, (g - dy / Math.max(0.15, k)) / 2));
           }
           const d = d0 + sg * dd; if (dd < 0.5 || d <= 0.5 || d >= D[D.length - 1] - 0.5) continue;
           // (the other road's slope there, from the junction's level: its own correction to that level is the same
@@ -2555,15 +2556,19 @@ export class KeralaTile {
         im.computeBoundingSphere(); im.name = 'poles'; im.castShadow = !!opts.shadows; im.userData.cc = cc;
         out.push(im);
       }
-      for (const [list, geo, mat, name] of [[lamps, opts.lampGeo, M.klPole, 'lampArms'], [lamps, opts.lampHeadGeo, M.klLamp, 'lampHeads'], [lamps, opts.lampPoolGeo, M.klLampPool, 'lampPools'], [trafos, opts.trafoGeo, M.klStop, 'transformers']]) {
+      for (const [list, geo, mat, name] of [[lamps, opts.lampGeo, M.klPole, 'lampArms'], [lamps, opts.lampHeadGeo, M.klLamp, 'lampHeads'], [trafos, opts.trafoGeo, M.klStop, 'transformers']]) {
         if (!geo || !mat) continue;
         const L2 = list.filter((m) => m[1] === c);
         if (!L2.length) continue;
         const im = new THREE.InstancedMesh(geo, mat, L2.length);
         L2.forEach(([m], i) => im.setMatrixAt(i, m));
         im.computeBoundingSphere(); im.name = name; im.userData.cc = cc; im.castShadow = name === 'transformers' && !!opts.shadows;
-        if (name === 'lampPools') { im.renderOrder = 2; im.userData.night = true; }
         out.push(im);
+      }
+      const lit = lamps.filter((m) => m[1] === c);
+      if (lit.length && M.klLampPool) {
+        const im = new THREE.Mesh(yield* this._lampPools(lit), M.klLampPool);
+        im.name = 'lampPools'; im.userData.cc = cc; im.renderOrder = 2; im.userData.night = true; out.push(im);
       }
       if (wire[c]) {
         const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wire[c], 3));
@@ -2571,6 +2576,46 @@ export class KeralaTile {
       }
     }
     return out;
+  }
+
+  // the pools of light under some lamps ([pole's matrix, ...] each), as one shape: discs 12 m round, a little in from the
+  // lamp over the road, laid on the road and the ground there. Flat discs were cut off in a hard line wherever the road
+  // climbed past the lamp, and hung in the air where it fell
+  *_lampPools(list) {
+    const RINGS = [2.5, 5, 8, 12], SEG = 12, nv = 1 + RINGS.length * SEG, P = new Float32Array(list.length * nv * 3), U = new Float32Array(list.length * nv * 2), ix = [];
+    const v = new THREE.Vector3(), Y = new Float64Array(nv);
+    for (let l = 0; l < list.length; l++) {
+      if ((l & 3) === 3 && this._due()) { yield 'tile:poles+'; this._ys = performance.now(); }
+      let y0 = 0;
+      for (let k = 0; k < nv; k++) {
+        const ring = k ? (k - 1) / SEG | 0 : -1, r = k ? RINGS[ring] : 0, a = (k - 1) / SEG * Math.PI * 2, o = (l * nv + k) * 3;
+        v.set(-3.2 + Math.cos(a) * r, 0, Math.sin(a) * r).applyMatrix4(list[l][0]);
+        // (dark on a wall's top, a bridge over it or a river's bed: no more than it slopes there)
+        const y = Math.max(this.heightAt(-v.x, v.z), this.roadSurface(-v.x, v.z, (k ? y0 : v.y) + 1));
+        if (!k) y0 = y;
+        P[o] = v.x; Y[k] = Math.max(y0 - r * 0.35, Math.min(y0 + r * 0.35, y)); P[o + 2] = v.z;
+        U[(l * nv + k) * 2] = 0.5 + Math.cos(a) * r / 24; U[(l * nv + k) * 2 + 1] = 0.5 + Math.sin(a) * r / 24;
+        if (!k) continue;
+        const b = l * nv + k, n = l * nv + 1 + ring * SEG + k % SEG;   // (the next one round)
+        if (!ring) ix.push(l * nv, n, b); else ix.push(b - SEG, n, b, b - SEG, n - SEG, n);
+      }
+      // (a point in a drain beside the road took the light round it down under the carriageway: no lower than the points
+      // either side of it, round and across, have the ground there)
+      for (let k = 0; k < nv; k++) {
+        let y = Y[k];
+        if (k) {
+          const ring = (k - 1) / SEG | 0, f = 1 + ring * SEG, j = (k - 1) % SEG, y0 = Y[0];
+          const round = y0 + ((Y[f + (j + 1) % SEG] + Y[f + (j + SEG - 1) % SEG]) / 2 - y0) / Math.cos(Math.PI * 2 / SEG);
+          const ri = ring ? RINGS[ring - 1] : 0, yi = ring ? Y[k - SEG] : y0, across = ring < RINGS.length - 1 ? yi + (Y[k + SEG] - yi) * (RINGS[ring] - ri) / (RINGS[ring + 1] - ri) : -Infinity;
+          y = Math.max(y, Math.min(y + 1.2, Math.max(round, across)));
+        }
+        P[(l * nv + k) * 3 + 1] = y + 0.28;   // (over the kerbs, and the drains' slabs)
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); g.setIndex(ix);
+    g.computeBoundingSphere();
+    return g;
   }
 
   // a line offset sideways from the centre: solid (dash = 0) or dashed (dash m on, gap m off)

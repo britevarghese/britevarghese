@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { C, TILE } from './KeralaTile.js';
 
 const CELL = 3;
-const POOL = 7;   // how far a street lamp's pool of light reaches (KeralaWorld.lampGeometries)
+const POOL = 7;   // how far a street lamp's pool of light reaches (KeralaTile._lampPools)
 // how thickly each kind of ground is grown over (0: bare)
 const GROW = { [C.grass]: 1, [C.land]: 0.85, [C.scrub]: 0.9, [C.grove]: 0.7, [C.forest]: 0.6, [C.wetland]: 0.9, [C.religious]: 0.6, [C.town]: 0.7 };
 const hash = (i, j, k) => { let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263) ^ Math.imul(k + 1, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };

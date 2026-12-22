@@ -238,6 +238,7 @@ export class NetworkClient {
     }
     const r = new VehicleRenderer(lib, car, { headlights: 0, shadow: false, lodDistance: this.game.preset?.carLod1Distance || 60, sharedPaint: true });
     r.applyCustom({ paint: paint || '#888888', finish: 'metallic', tint: 0.4, ...(CARS[car]?.real ? CARS[car].look : {}) });
+    const W = this.game.world; r.ground = (x, z, y) => W.layout.groundHeight(x, z, y);
     this.game.scene.add(r.group);
     return r;
   }

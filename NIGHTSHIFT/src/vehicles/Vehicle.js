@@ -18,6 +18,7 @@ export class Vehicle {
     // (your own car keeps its number; every other one has its own)
     if (role !== 'player') renderOpts = { plate: plateFor(carId, this.id * 13), ...renderOpts };
     this.renderer = render ? new VehicleRenderer(lib, carId, renderOpts) : null;
+    if (this.renderer && world?.layout) this.renderer.ground = (x, z, y) => world.layout.groundHeight(x, z, y);
     this.acc = 0;
     this.fixedDt = role === 'player' ? FIXED_DT : 1 / 60;
     this.alive = true;

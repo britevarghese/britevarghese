@@ -961,8 +961,9 @@ the game. Newly found problems go at the end of their section.
 - [x] Grass under a street lamp stood black in the pool of light: the pool is a layer laid on the ground. Each tuft has its
   share of the lamps' light now
 - [x] Roads away from the six towns, scanned for the first time in numbers: 60 of the map's 11,386 tiles picked at random
-  among those with plenty of roads (5,095 km of lanes; roadscan.mjs --tiles 60 --busy 1 --seed 7). Steps over 20 cm 107
-  -> 80, the worst 5.6 m -> 0.85 m:
+  among those with plenty of roads (5,095 km of lanes; roadscan.mjs --tiles 60 --busy 1 --seed 7). The game before and
+  after, by the same scan, in the 57 different tiles: steps over 20 cm 121 -> 83, over 12 cm 385 -> 293, the worst
+  4.2 m -> 0.85 m. In the six towns over 20 cm 4 -> 2, over 12 cm 22 -> 20:
   - a lane ended under the Pullooppi bridge's edge, 4 m down (a bridge joining a higher one over the same water climbs to
     it now); a car going up a steep approach fell through the deck, 4 m (its height was asked of the worked-out curve, not
     of the strip as drawn); a gap half a metre wide between two decks' ends had the river's bed in it
@@ -975,6 +976,12 @@ the game. Newly found problems go at the end of their section.
     meet at the level they're laid at (Iritty, 0.29 -> 0.12 m)
   - Left: junction mouths on steep hillsides, 0.2-0.85 m over a couple of metres, about one in 64 km of lane; a dozen
     places where a house's corner reaches 0.3-0.5 m over a small lane's edge. And 11,326 tiles nobody has looked at
+- [x] Night: traffic, rivals and other players going uphill lit nothing ahead of them, and going down their light hung in
+  the air: it was a flat sheet, 15 to 34 m long, under the road where the road rose, ending in a hard straight line where
+  it went in. It lies on the road's own heights now (src/renderer/GroundBeam.js: one height looked up per car a frame),
+  and looks like a dipped beam, fanning out from the lamps, not a round spot 18 m ahead. The street lamps' pools were
+  flat discs, cut off the same way on every hill: laid on the road, the verge and the kerbs now, and fading out as a
+  lamp 7 m up does, not at a rim
 - [x] The picture tool drew on WebGL whatever --backend said, so two sets of "WebGPU" night pictures weren't: it does
   WebGPU for real now and says on each line which renderer drew it, and every tool in tools/dev stops at an option it
   doesn't know. The headlights on the ground, the grass under the lamps and heavy rain looked at again on WebGPU: right

@@ -698,6 +698,32 @@ export function lightPool() {
     return tex(c, { repeat: false, aniso: false });
   });
 }
+// light as brightness, not as cover: stored sRGB, a dark road at night shows no steps in it (as 8-bit alpha it did,
+// ring by ring). f(x, y), 0-1 each way -> 0-1. For layers that add their light
+const lightMap = (w, h, f) => {
+  const c = canvas(w, h), ctx = c.getContext('2d'), I = ctx.createImageData(w, h), D = I.data;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const v = Math.max(0, Math.min(1, f((x + 0.5) / w, (y + 0.5) / h))), o = (y * w + x) * 4;
+    D[o] = D[o + 1] = D[o + 2] = Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055)); D[o + 3] = 255;
+  }
+  ctx.putImageData(I, 0, 0);
+  return tex(c, { repeat: false, aniso: false });
+};
+// a street lamp's light on the ground: as a lamp 7 m up lights it, brightest underneath, thinning out to nothing at 12 m
+export const lampPool = () => cached('lampPool', () => lightMap(128, 128, (x, y) => {
+  const r = Math.hypot(x - 0.5, y - 0.5) * 24, k = Math.max(0, 1 - (r / 12) ** 2);
+  return 0.9 * k * k / (1 + (r / 5.5) ** 2) ** 2;
+}));
+// what a car's dipped headlights throw on the road, seen from above: from its lamps (the picture's top edge) out ahead,
+// a fan opening from the car's width, strongest a few metres on and thinning out, in two beams where they leave it
+export const roadBeam = () => cached('roadBeam', () => {
+  const ss = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, g = (q, s) => Math.exp(-(q * q) / (s * s) * 2);
+  return lightMap(96, 192, (x, t) => {
+    const u = x * 2 - 1, wide = 0.2 + 0.62 * t ** 0.75, two = 1 - ss(0.04, 0.3, t);
+    const side = g(u, wide) * (1 - two) + (g(u - 0.13, wide * 0.5) + g(u + 0.13, wide * 0.5)) * 0.75 * two;
+    return 0.92 * side * ss(0, 0.16, t) * (1 - ss(0.12, 1, t)) ** 1.2 * (1 - ss(0.75, 1, Math.abs(u)));
+  });
+});
 // vertical streak used for wet-road light reflections
 export function streak() {
   return cached('streak', () => {

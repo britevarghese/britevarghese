@@ -3,11 +3,13 @@
 // instanced light glows / headlight ground beams. Never hundreds of individual car objects.
 import * as THREE from 'three';
 import { TrafficPlates } from '../vehicles/Plates.js';
-import { radialGlow, lightPool, carPaintTexture, headlightTextures, taillightTextures } from '../renderer/Textures.js';
+import { beamRows } from '../renderer/GroundBeam.js';
+import { radialGlow, roadBeam, carPaintTexture, headlightTextures, taillightTextures } from '../renderer/Textures.js';
 import { clamp } from '../core/util.js';
 import { dressCarMaterial, cloneCarMaterial, carEnv } from '../vehicles/CarMaterials.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
+const BEAMS = 96, BEAM_ROWS = 5, BEAM_DZ = 5;   // the headlights' light on the road: 20 m of it from the lamps on, 7 m wide
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _c = new THREE.Color();
 const _w = new THREE.Matrix4(), _wq = new THREE.Quaternion(), _wsp = new THREE.Quaternion(), _wq2 = new THREE.Quaternion(), _X1 = new THREE.Vector3(1, 0, 0);
 const SX_BIKE = [0], SX_CAR = [1, -1], POSES = ['stop', 'ride'];
@@ -60,10 +62,21 @@ export class TrafficRenderer {
     this.indGlow = new THREE.InstancedMesh(quad, new THREE.MeshBasicMaterial({ map: radialGlow('rgba(255,190,70,1)', 'rgba(255,120,0,0.4)'), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), 128);
     this.tailGlow.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(gcap * 3), 3);
     this.headGlow.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(gcap * 3), 3);
-    const beamGeo = new THREE.PlaneGeometry(6, 15).rotateX(-Math.PI / 2).translate(0, 0.07, 10);
-    this.beams = new THREE.InstancedMesh(beamGeo, new THREE.MeshBasicMaterial({ map: lightPool(), color: 0xfff0d8, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -6 }), maxPerType * types.length);
+    // the light on the road ahead of each (see GroundBeam): all of them one mesh, laid on the road afresh every frame,
+    // by the camera (this far from the map's corner a 32-bit position is good to a centimetre and a half)
+    const bg = new THREE.BufferGeometry(), nv = BEAM_ROWS * 2, uv = new Float32Array(BEAMS * nv * 2), ix = [];
+    for (let b = 0; b < BEAMS; b++) for (let k = 0; k < BEAM_ROWS; k++) {
+      const v = b * nv + k * 2;
+      uv.set([0, 1 - k / (BEAM_ROWS - 1), 1, 1 - k / (BEAM_ROWS - 1)], v * 2);
+      if (k) ix.push(v - 2, v, v - 1, v - 1, v, v + 1);
+    }
+    bg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(BEAMS * nv * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    bg.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); bg.setIndex(ix); bg.setDrawRange(0, 0);
+    this.ground = null;   // (x, z, y) -> the road's height there: the game's to give
+    this.beams = new THREE.Mesh(bg, new THREE.MeshBasicMaterial({ map: roadBeam(), color: 0xfff0d8, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -6 }));
+    this.beams.frustumCulled = false; this.beams.renderOrder = 5; this.beams.visible = false; scene.add(this.beams);
     this.plates = new TrafficPlates(scene, 96);
-    for (const m of [this.headGlow, this.tailGlow, this.indGlow, this.beams]) { m.count = 0; m.frustumCulled = false; m.renderOrder = 5; scene.add(m); }
+    for (const m of [this.headGlow, this.tailGlow, this.indGlow]) { m.count = 0; m.frustumCulled = false; m.renderOrder = 5; scene.add(m); }
   }
 
   queueType(type) {
@@ -294,7 +307,8 @@ export class TrafficRenderer {
     this.plates.begin();
     this.tick = (this.tick || 0) + 1;     // (each car drawn is marked with it: the seated drivers go only in those)
     const lightsOnAll = night > 0.35;
-    const cq = camera.quaternion;
+    const cq = camera.quaternion, bo = this.beams.position, BP = this.beams.geometry.attributes.position.array;
+    const bx = bo.x = Math.round(camera.position.x), by = bo.y = Math.round(camera.position.y), bz = bo.z = Math.round(camera.position.z);
     for (const c of cars) {
       const T = this.types[c.type];
       if (!T) continue;
@@ -371,7 +385,13 @@ export class TrafficRenderer {
           this.tailGlow.setMatrixAt(ti, _w.compose(_p, cq, _s.set(ts, ts, ts)));
           this.tailGlow.setColorAt(ti++, _c.setScalar((lightsOn ? 0.55 + c.brake * 0.4 : c.brake * 0.6) * tailK));
         }
-        if (lightsOn && c.dist < 140) { _m.compose(_p.set(c.x, c.y, c.z), _wq.setFromEuler(_e.set(0, c.yaw, 0)), _s.set(1, 1, 1)); this.beams.setMatrixAt(bi++, _m); }
+        if (lightsOn && c.dist < 140 && bi < BEAMS) {
+          const sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), z0 = T.head.z, h = beamRows(c._beam ||= {}, BEAM_ROWS, z0, BEAM_DZ, c.x, c.y, c.z, sn, cs, this.ground);
+          for (let k = 0, q = bi++ * BEAM_ROWS * 6; k < BEAM_ROWS; k++) {
+            const d = z0 + k * BEAM_DZ, x = c.x + sn * d - bx, y = c.y + h[k] + 0.07 - by, z = c.z + cs * d - bz;
+            BP[q++] = x - cs * 3.5; BP[q++] = y; BP[q++] = z + sn * 3.5; BP[q++] = x + cs * 3.5; BP[q++] = y; BP[q++] = z - sn * 3.5;
+          }
+        }
       }
     }
     for (let ti2 = 0; ti2 < TA.length; ti2++) {
@@ -397,9 +417,10 @@ export class TrafficRenderer {
     this.plates.end(night);
     this.tires.count = wi; this.rims.count = wi;
     this.tires.instanceMatrix.needsUpdate = true; this.rims.instanceMatrix.needsUpdate = true;
-    this.headGlow.count = gi; this.tailGlow.count = ti; this.beams.count = bi;
+    this.headGlow.count = gi; this.tailGlow.count = ti;
+    if ((this.beams.visible = bi > 0)) { this.beams.geometry.setDrawRange(0, bi * (BEAM_ROWS - 1) * 6); this.beams.geometry.attributes.position.needsUpdate = true; }
     this.indGlow.count = ii; this.indGlow.visible = ii > 0; if (ii) this.indGlow.instanceMatrix.needsUpdate = true;
-    this.headGlow.instanceMatrix.needsUpdate = true; this.tailGlow.instanceMatrix.needsUpdate = true; this.beams.instanceMatrix.needsUpdate = true;
+    this.headGlow.instanceMatrix.needsUpdate = true; this.tailGlow.instanceMatrix.needsUpdate = true;
     if (this.tailGlow.instanceColor) this.tailGlow.instanceColor.needsUpdate = true;
     if (this.headGlow.instanceColor) this.headGlow.instanceColor.needsUpdate = true;
   }

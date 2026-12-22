@@ -2,7 +2,8 @@
 // drives head/tail/brake lights, nitro flames, police light bars, customization and damage.
 import * as THREE from 'three';
 import { AssetManager, modelUrl } from '../assets/AssetManager.js';
-import { radialGlow, lightPool, carPaintTexture, headlightTextures, taillightTextures, tireTread, dippedBeam } from '../renderer/Textures.js';
+import { beamRows } from '../renderer/GroundBeam.js';
+import { radialGlow, roadBeam, carPaintTexture, headlightTextures, taillightTextures, tireTread, dippedBeam } from '../renderer/Textures.js';
 import { clamp, lerp } from '../core/util.js';
 import { CARS, TRAFFIC_MODELS, TRAFFIC_VEHICLES, NO_STEERING_WHEEL } from './VehicleCatalog.js';
 import { Rider, SkinnedRider } from './Rider.js';
@@ -14,6 +15,7 @@ import { plateMesh, plateFor, plateLamp } from './Plates.js';
 const glowRed = () => radialGlow('rgba(255,60,50,1)', 'rgba(255,20,20,0.3)');
 const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _pv = new THREE.Vector3(), _pp = new THREE.Vector3(), _ax = new THREE.Vector3(1, 0, 0), _az = new THREE.Vector3(0, 0, 1);
 const _eu = new THREE.Euler();
+const BEAM_ROWS = 8;   // (of the headlights' light on the road, 34 m of it from the lamps on: see GroundBeam)
 const WHEEL_IDX = { FL: 0, FR: 1, RL: 2, RR: 3, F: 0, R: 2 };
 // an autorickshaw's handlebar in body space, from its box (the Bajaj model has none; its dash shelf is ~0.95 m up,
 // 0.35-0.65 m in from the front): the column raked back through the dash, the bar ~10 cm over the shelf, swept back
@@ -443,8 +445,8 @@ export class VehicleRenderer {
     for (const f of this.tailFlares) f.position.z -= 0.05;
     for (const f of this.headFlares) f.position.z += 0.05;
     // fake headlight beam on the ground (cheap, works on every quality level)
-    const beamMat = new THREE.MeshBasicMaterial({ map: lightPool(), color: 0xfff0d8, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, opacity: 0.5, polygonOffset: true, polygonOffsetFactor: -6 });
-    this.beam = new THREE.Mesh(new THREE.PlaneGeometry(12, 34).rotateX(-Math.PI / 2).translate(0, 0.06, 18), beamMat);
+    const beamMat = new THREE.MeshBasicMaterial({ map: roadBeam(), color: 0xfff0d8, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, opacity: 0.5, polygonOffset: true, polygonOffsetFactor: -6 });
+    this.beam = new THREE.Mesh(new THREE.PlaneGeometry(12, 34, 1, BEAM_ROWS - 1).rotateX(-Math.PI / 2).translate(0, 0.06, 18.8), beamMat);
     this.beam.renderOrder = 5;
     this.group.add(this.beam);
     // real spotlights (player only; count limited by quality)
@@ -1012,6 +1014,12 @@ export class VehicleRenderer {
     }
     this.beam.visible = hOn && !(this.lightsBroken[0] && this.lightsBroken[1]);
     this.beam.material.opacity = (this.spots.length ? 0.04 : 0.65) * Math.min(1, night * 1.2) * (this.lightsBroken[0] || this.lightsBroken[1] ? 0.5 : 1);
+    // (with no real lamps it's all their light there is: laid on the road ahead, not flat through a rise in it)
+    if (this.beam.visible && !this.spots.length && this.ground) {
+      const P = this.beam.geometry.attributes.position, h = beamRows(this._beamH ||= {}, BEAM_ROWS, 1.8, 34 / (BEAM_ROWS - 1), s.x, s.y, s.z, Math.sin(s.yaw), Math.cos(s.yaw), this.ground);
+      for (let k = 0; k < BEAM_ROWS; k++) P.array[k * 6 + 1] = P.array[k * 6 + 4] = h[k] + 0.06;
+      P.needsUpdate = true;
+    }
     // seen from in front, the beams' specular glare off the asphalt blows the image out (real low beams
     // are cut off to protect oncoming drivers): dim the spotlights as the camera moves ahead of the car
     // (and at dusk, with the sky still bright and the eye not yet used to the dark, they show far less than at night)

@@ -200,6 +200,7 @@ export class Game {
       const types = Object.keys(TYPE_SPECS).filter((t) => !!TYPE_SPECS[t].kl === !!this.world.kerala && this.lib.has(t));
       if (!types.length) return;
       this.trafficRenderer = new TrafficRenderer(this.scene, this.lib, types, Math.max(12, Math.ceil(this.preset.traffic * 0.8)) + 24, (o) => this.warm(o));
+      this.trafficRenderer.ground = (x, z, y) => this.world.layout.groundHeight(x, z, y);
       this.traffic.setRenderer(this.trafficRenderer);
       this.traffic.enabled = true;
     };
