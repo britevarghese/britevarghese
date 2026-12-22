@@ -1234,6 +1234,34 @@ export class Game {
     fx[key] = steam > 1 ? 0.035 : steam ? 0.09 : 0.12;
   }
 
+  /**
+   * The brakes hot (physics/Vehicle.js brakeHeat): the discs glow, pads cooked past where they fade smoke at the wheels,
+   * and the driver is told once a descent, when they have lost a tenth of their grip, what a driver does about it.
+   */
+  hotBrakes(dt, m) {
+    const v = this.vehicle;
+    let fade = 1;
+    this.brakeSmokeT = (this.brakeSmokeT || 0) - dt;
+    const puff = this.brakeSmokeT <= 0;
+    if (puff) this.brakeSmokeT = 0.07;
+    for (let i = 0; i < 4; i++) {
+      const w = v.wheels[i], b = v.brakes[i >> 1], over = w.brakeT - b.pads.from;
+      if (!b.drum) m.setBrakeHeat(i, w.brakeT);
+      if (over <= 0) continue;
+      fade = Math.min(fade, v.brakeFade(i));
+      // (the hotter, the more of it: a wisp as they start to go, a stream off pads half gone)
+      if (puff && over > 40 && Math.random() < over / 250) {
+        const r = () => (Math.random() - 0.5) * 0.3;
+        this.effects.spawn(w.hub.x + r(), w.hub.y + 0.1, w.hub.z + r(), v.vel.x * 0.4 + r(), 0.5 + Math.random() * 0.4, v.vel.z * 0.4 + r(), 0.2, 1.6, [0.62, 0.63, 0.66], Math.min(0.3, 0.08 + over / 1200), 1.5, 1.2, -0.35);
+      }
+    }
+    if (fade < 0.9 && !this.hotBrakesHinted) {
+      this.hotBrakesHinted = true;
+      this.hud.hint(v.dt.electric ? 'Hot brakes: they are fading. Ease off early and let the motors slow you, and give them air to cool'
+        : 'Hot brakes: they are fading. Change down a gear or two and let the engine hold you back, and give them air to cool', 6);
+    } else if (fade > 0.99) this.hotBrakesHinted = false;
+  }
+
   /** The side and back windows go: a shower of little cubes of toughened glass. */
   shatter(root, spec) {
     const p = new THREE.Vector3(0, (spec.raise || 0) - spec.cgHeight + spec.roofY - 0.35, spec.cabZ - (spec.cgZ || 0) - 0.4).applyQuaternion(root.quaternion).add(root.position);
@@ -1681,6 +1709,7 @@ export class Game {
     const lights = this.lightsOn || night;
     m.setLights(lights);
     m.setBrake(v.pedalBrake > 0.1);
+    this.hotBrakes(dt, m);
     m.setReverse(v.dt.gear < 0);
     this.heads.forEach((h, i) => { h.intensity = lights && v.damage.lights[i] ? 60 : 0; });
     this.farBeam.intensity = lights ? 90 * ((v.damage.lights[0] ? 1 : 0) + (v.damage.lights[1] ? 1 : 0)) : 0;

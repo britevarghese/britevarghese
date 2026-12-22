@@ -73,6 +73,22 @@ const TC_KP = 1, TC_KI = 10;          // electric traction control: power taken 
 // the heat the brake makes (e to the minus its energy over WET_DRY: four such stops leave a front brake a few per cent
 // wet), and slowly as the wheel turns, flinging it off and airing it (to a third wet every WET_FLING metres driven).
 const WET_AT = 0.4, WET_GRIP = 0.4, WET_DRY = 60000, WET_FLING = 1500;
+// Hot brakes: all a brake takes from the truck goes into its disc (or drum) as heat, and leaves it to the air, faster
+// the faster the wheel turns, and by glowing. BRAKE_KG: a front and a rear disc's mass per kg of truck (a 2 t Wrangler's
+// fronts 10 kg each, a 3.3 t Ram's 17), BRAKE_C its iron's heat (J/kg K, hot), BRAKE_AREA what the air reaches of it on
+// a 2 t truck (m^2, the vanes too). Past `from` degrees the pads fade, down to `floor` of their grip by `to`: a 4x4's
+// pads fade in the 400s and are half gone at 600 (discs reach 540 to 650 C on long mountain descents); drums, which
+// hold their heat in and grow away from their shoes, sooner; a sports car's pads later; a track car's later still
+const BRAKE_KG = [0.005, 0.0033], BRAKE_C = 560, BRAKE_AREA = [0.24, 0.17], AIR_C = 25;
+const PADS = {
+  disc: { from: 380, to: 680, floor: 0.4 }, drum: { from: 270, to: 500, floor: 0.35 },
+  road: { from: 500, to: 800, floor: 0.55 }, track: { from: 650, to: 950, floor: 0.65 },
+};
+// A film of water on a hard road (rain): a tyre has to press it out from under its tread, with less time to the faster it
+// rolls. Up to about 50 km/h it grips as it does wet at a walk; from there on the film lifts more and more of it, as it
+// nears the speed it would plane at (Horne's: 10.35 mph times the root of its pressure in psi, 94 km/h at 32 psi, a
+// smooth tyre's; its grooves carry the water off to well past that). The share lost at most is its tread's (film)
+const PLANE = 10.35 * 0.44704, FILM_FROM = 0.5, FILM_TO = 1.6, FILM = 0.35;
 const BLD_A = 1.5, BLD_K = 1500;      // brake locking: spin (rad/s) between an axle's wheels before it brakes, Nm per rad/s past that
 const ESC_K = 1, ESC_OFF = 8, ESC_ON = 2;  // stability control: power off per unit of slide, how fast it comes off and back (1/s)
 const ESC_YAW = 6000;                 // ... and the brake (N m) on the outer front wheel per rad/s it swings round faster than asked
@@ -197,12 +213,21 @@ export class Vehicle {
         contact: false, N: 0, pen: 0, slip: 0, slipSpeed: 0, spin: 0, surf: surfaceById(0), sink: 0, water: 0, nSoil: 0, penSoil: 0, dwell: 0,
         cx: 0, cy: 0, cz: 0, nx: 0, ny: 1, nz: 0, wall: 0, rutDir: 1,   // contact point and normal (world); rut walls push
         clog: 0,                                                    // how full of mud its tread is (0 clean .. 1 a slick)
+        brakeT: AIR_C,                                             // its brake's temperature (C)
         brakeWet: 0,                                                // how wet its brake is (0 dry .. 1 just out of the water)
         dug: 0,                                                     // dug into firm earth, not yet in the ground (m)
         hub: new V3(), vHub: new V3(), fx: 0, fy: 0, kappa: 0, tanA: 0, vx: 0, vy: 0,
         cxDamp: 0, cyDamp: 0, Fshape: 0, FyShape: 0, rr: 0,
       });
     }
+    // each axle's brakes as they take heat (brakeHeat): a disc's or a drum's J per degree, its face to the air, its pads
+    this.brakes = this.axles.map((_, i) => {
+      const drum = spec.drums === 'both' || (spec.drums === 'rear' && i > 0), size = Math.pow(this.mass / 2000, 2 / 3);
+      return {
+        heat: BRAKE_KG[Math.min(1, i)] * this.mass * BRAKE_C * (drum ? 1.4 : 1), area: BRAKE_AREA[Math.min(1, i)] * size * (drum ? 0.6 : 1),
+        drum, pads: drum ? PADS.drum : spec.pads === 'track' ? PADS.track : spec.road ? PADS.road : PADS.disc,
+      };
+    });
     this.dt = new Drivetrain(spec.engine, spec.trans, spec.diffs);
     this.drivetrain = this.dt;
 
@@ -306,7 +331,7 @@ export class Vehicle {
     this.vel.set(0, 0, 0); this.angVel.set(0, 0, 0);
     this.acc.set(0, 0, 0); this.angAcc.set(0, 0, 0);
     for (const ax of this.axles) { ax.zL = ax.zR = ax.spec.sag; ax.vL = ax.vR = 0; }
-    for (const w of this.wheels) { w.omega = 0; w.dx = 0; w.dy = 0; }
+    for (const w of this.wheels) { w.omega = 0; w.dx = 0; w.dy = 0; w.brakeT = AIR_C; }
     this.dt.wOut = 0;
     if (!this.dt.running && !this.damage?.seized) { this.dt.running = true; this.dt.crankT = 0; this.dt.wEngine = this.dt.electric ? 0 : this.dt.e.idleRpm * Math.PI / 30; }
     this.flooded = false; this.intakeWet = false;
@@ -608,7 +633,10 @@ export class Vehicle {
       const wl = Math.max(ground.water ? ground.water(w.hub.x, w.hub.z) : -Infinity, ground.holeWater ? ground.holeWater(w.hub.x, w.hub.z) : -Infinity,
         ground.rainWater ? ground.rainWater(w.hub.x, w.hub.z) : -Infinity);
       w.water = Math.max(0, wl - (w.hub.y - r));
-      if (w.water > WET_AT * r) w.brakeWet = Math.min(1, w.brakeWet + dt / 1.5);
+      if (w.water > WET_AT * r) {
+        w.brakeWet = Math.min(1, w.brakeWet + dt / 1.5);
+        if (w.brakeT > AIR_C) w.brakeT -= (w.brakeT - AIR_C) * dt / 2;                        // (quenched, hissing)
+      }
       else if (w.brakeWet > 0) {
         const heat = (this._bt ? this._bt[w.index] : 0) * Math.abs(w.omega) * dt;
         w.brakeWet *= Math.exp(-heat / WET_DRY - Math.abs(w.omega) * r * dt / WET_FLING);
@@ -679,6 +707,12 @@ export class Vehicle {
       tyreForce(_tmpTyre, N, kappa, tanA, surf, tyre);
       w.Fshape = _tmpTyre.fx; w.FyShape = _tmpTyre.fy; w.slip = _tmpTyre.s; w.mu = _tmpTyre.mu;
       if (flat) { w.Fshape *= 0.55; w.FyShape *= 0.55; w.mu *= 0.55; }
+      // the film of water on a hard wet road lifting the tyre at speed (the wetter the road, the thicker)
+      const film = surf.id === SURFACE.ROAD && avx > 8 ? ground.wet || 0 : 0;
+      if (film > 0) {
+        const g = 1 - film * (tyre.film ?? FILM) * smoothstep(FILM_FROM, FILM_TO, avx / (PLANE * Math.sqrt(this.psi)));
+        w.Fshape *= g; w.FyShape *= g; w.mu *= g;
+      }
       // the tread packing with sticky mud (clog): the more it is, the less it grips; spun fast it flings it out, and
       // on firm ground it scrubs out as it rolls
       const tread = Math.abs(w.omega * rw);
@@ -754,8 +788,12 @@ export class Vehicle {
         if (w.contact) bt[w.index] += Math.min(0.85 * (w.mu || 0.8) * (w.N || 0) * r, over * ESC_YAW);
       }
     }
-    // (wet brakes, all their uses: the driver's foot, the handbrake, brake locking and the stability control)
-    for (let i = 0; i < 4; i++) if (this.wheels[i].brakeWet > 0) bt[i] *= 1 - (1 - WET_GRIP) * this.wheels[i].brakeWet;
+    // (wet and hot brakes, all their uses: the driver's foot, the handbrake, brake locking and the stability control)
+    for (let i = 0; i < 4; i++) {
+      const w = this.wheels[i];
+      if (w.brakeWet > 0) bt[i] *= 1 - (1 - WET_GRIP) * w.brakeWet;
+      if (w.brakeT > this.brakes[i >> 1].pads.from) bt[i] *= this.brakeFade(i);
+    }
     this._dtIn = this._dtIn || { throttle: 0, brakeTorque: bt };
     this._dtIn.throttle = throttle;
     this._dtIn.pedal = this.pedalThrottle;                             // (the shift schedule follows the driver's foot)
@@ -778,7 +816,18 @@ export class Vehicle {
     dtr.powerMul = D.power * (this.intakeWet && (D.k.runs || dtr.electric) ? 0.35 : 1);
     dtr.seized = D.seized;
     dtr.broken = D.shafts;
+    let h0 = 0, h1 = 0;
+    for (const w of this.wheels) h0 += w.omega;
     dtr.step(dt, this._dtIn, this.wheels);
+    for (const w of this.wheels) h1 += w.omega;
+    this.brakeHeat(bt, dt);
+    // the turning wheels' own spin: what the drive or the brakes take it up or down by, the body takes the other way.
+    // On the ground the tyres' push outweighs it; in the air it is all there is, and a jump is levelled by it: the
+    // throttle spins the wheels up and lifts the nose, the brakes stop them and drop it. And, as any spinning wheel
+    // does, they lean the body as it swings round (their spin is about the axles, across the body)
+    const Iw = tyre.inertia, dh = Iw * (h1 - h0) / dt, hs = Iw * h1;
+    _a.crossVectors(this.angVel, left);
+    T.x -= left.x * dh + _a.x * hs; T.y -= left.y * dh + _a.y * hs; T.z -= left.z * dh + _a.z * hs;
     if (this.afloat) this.paddles(ctrl, dt);
     for (let i = 0; i < 4; i++) {
       const w = this.wheels[i];
@@ -791,9 +840,10 @@ export class Vehicle {
     // torque twist: a propshaft's torque rolls its axle housing against the chassis, lifting the right-hand wheel
     // under power (the classic one-wheel peel with an open diff), and the engine's reaction rolls the body the other
     // way (left side up). Engine rotation clockwise seen from the front. (An electric truck has neither: its motors sit
-    // across the truck, turning the half-shafts)
+    // across the truck, turning the half-shafts. Nor has an independent axle: its diff is bolted to the body, which takes
+    // the propshaft's twist there and the engine's reaction together, and the two cancel)
     if (!dtr.electric) {
-      const [axF, axR] = this.axles, tr = dtr.propRear, tf = dtr.propFront;
+      const [axF, axR] = this.axles, tr = axR.ifs ? 0 : dtr.propRear, tf = axF.ifs ? 0 : dtr.propFront;
       axR.QL -= tr / axR.T; axR.QR += tr / axR.T;
       axF.QL -= tf / axF.T; axF.QR += tf / axF.T;
       T.x += fwd.x * (tr + tf); T.y += fwd.y * (tr + tf); T.z += fwd.z * (tr + tf);
@@ -1131,6 +1181,24 @@ export class Vehicle {
         this.applyForce(_a, _q);
         this.hullContact = Math.max(this.hullContact, Fn / 2e4);
       }
+    }
+  }
+
+  // ---------------------------------------------------------------- brake heat
+  /** The share of its grip wheel i's brake has left as hot as it is (1: none lost). */
+  brakeFade(i) {
+    const p = this.brakes[i >> 1].pads;
+    return 1 - (1 - p.floor) * smoothstep(p.from, p.to, this.wheels[i].brakeT);
+  }
+
+  /** The brakes' heat over dt: in, what they take from the turning wheels (bt, N m each); out, to the air and by glow. */
+  brakeHeat(bt, dt) {
+    for (let i = 0; i < 4; i++) {
+      const w = this.wheels[i], b = this.brakes[i >> 1], T = w.brakeT;
+      if (bt[i] <= 0 && T < AIR_C + 0.5) continue;
+      const K = T + 273, A = AIR_C + 273, v = Math.abs(w.omega) * this.spec.tyre.radius;
+      const out = b.area * ((10 + 2.6 * v) * (T - AIR_C) + 3.4e-8 * (K * K * K * K - A * A * A * A));
+      w.brakeT = Math.max(AIR_C, T + (bt[i] * Math.abs(w.omega) - out) * dt / b.heat);
     }
   }
 

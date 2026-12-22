@@ -1466,7 +1466,7 @@ export class TruckModel {
         rim.traverse((o) => { if (o.isMesh) { o.material = rimMaterial(o.material, tire.material.flex, rimModel ? 1 : 1 / rimR); this.rimMats.push(o.material); } });
         tire.castShadow = true; rim.castShadow = true;
         spin.add(tire, rim, rotor);
-        return { knuckle, spin, tire, tireGeo: tire.geometry, flex: tire.material.flex };
+        return { knuckle, spin, tire, rotor, tireGeo: tire.geometry, flex: tire.material.flex };
       });
       return { group, wheels, yDroop, half, spec: a, ifs: !!a.ifs };
     });
@@ -1654,6 +1654,19 @@ export class TruckModel {
       }
     }));
   }
+  /**
+   * A brake's disc glowing: T its temperature (C), wheel i (0, 1 front left and right; 2, 3 rear). Iron shows a dull red
+   * from about 500 C, cherry red in the 700s, orange above; seen between the spokes, most at dusk. (Its material its
+   * own once it has glowed: the same shader, a colour of its own.)
+   */
+  setBrakeHeat(i, T) {
+    const wm = this.axles[i >> 1]?.wheels[i & 1], hot = Math.max(0, (T - 480) / 320);
+    if (!wm?.rotor || (!hot && !wm.glow)) return;
+    if (!wm.glow) wm.rotor.material = wm.glow = wm.rotor.material.clone();
+    wm.glow.emissive.setRGB(1, 0.03 + 0.2 * Math.min(1, hot * hot), 0.01);
+    wm.glow.emissiveIntensity = Math.min(3, 2.2 * hot * hot);
+  }
+
   setBrake(on) { this.braking = !!on; this.brakeMat.emissiveIntensity = on ? 2.4 : this.lightsOn ? 0.7 : 0.05; }
   setReverse(on) { this.revMat.emissiveIntensity = on ? 1.6 : 0; }
 

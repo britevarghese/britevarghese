@@ -1050,6 +1050,9 @@ Everything that makes off-roading off-roading is simulated, not faked:
 - **Torque twist:** the propshaft's torque rolls the axle housing against the frame. Under power the right rear tyre
   goes light (with an open diff it is the one that spins: the classic one-wheel peel) and the engine rolls the body
   the other way.
+  Only a beam axle: an independent one's diff is bolted to the body, which takes both twists at once, and they cancel
+  (the sports cars used to turn slowly off their line flat out, the Senna by 50 degrees over ten launches; now they run
+  straight).
 - **Ground:** 11 surfaces (grass, dirt, gravel, rock, mud, sand, snow, road, riverbed, ice, and Kerala's tea), each
   with its own grip and force curve. Firm ground peaks then falls off. Loose ground keeps pulling at high slip, and in
   it the tyre sinks to the depth its contact pressure can hold up (pressure-sinkage). A spinning tyre digs itself
@@ -1110,6 +1113,24 @@ Everything that makes off-roading off-roading is simulated, not faked:
   is out again). The water lifts the hull in the middle of its part under water, so a truck deep enough to float sits
   level: heeled over, its low side, deeper in, is lifted back. Drag meets the area the flow does (the front going
   ahead, the side going sideways), so a truck driven into a pond pushes a bow wave and slows hard, nose down.
+- **Hot brakes:** all a brake takes from the truck goes into its disc or drum as heat (each sized for the truck: a
+  Wrangler's front discs 10 kg, a Ram's 17), and leaves it to the air, faster the faster the wheel turns, and by
+  glowing. A hard stop from 100 km/h warms the front discs by 45 to 60 degrees. Past their limit the pads fade: a 4x4's
+  from 380 C, down to four tenths of their grip by 680; drums (the Willys all round, the UAZ, the Suburban, the Niva
+  and the Thar at the back) from 270; a sports car's from 500, the M4 CSL's and the Senna's from 650. So ten hard stops
+  one after another leave a G 63 taking longer to stop, and a truck held on its brakes down a long ghat loses them,
+  where a low gear lets the engine hold it with the brakes cold. Hot discs glow a dull red behind the spokes from about
+  500 C, cooked pads smoke at the wheels, and the game tells you, once a descent, to change down. A ford puts them out
+  (`src/physics/Vehicle.js` brakeHeat, `src/core/Game.js` hotBrakes; `test/brakes.test.mjs`).
+- **A wet road at speed:** a tyre has to press the rain's film out from under its tread, with less time to the faster it
+  rolls. Up to about 50 km/h it grips as wet tarmac does at a walk; from there the film lifts more and more of it, as it
+  nears the speed it would plane at, which goes with the root of its pressure (Horne's equation: 94 km/h at 32 psi for a
+  smooth tyre; its grooves carry the water off to well past that). A Thar from 100 km/h stops in 64 m where it took 46
+  dry; from 140 on semi-slicks an M4 CSL takes 116 m against 59, a G 63 on its road tyres 111 against 81. Aired down for
+  the dirt, a tyre planes sooner.
+- **In the air** the wheels' own spin is all a driver has: the throttle spins them up and lifts the nose, the brakes stop
+  them and drop it, so a jump can be levelled (what the wheels take, the body gives the other way; and they lean it as
+  it swings round, as any spinning wheel does).
 - **Wet brakes:** water deep enough to reach a brake (40% of the tyre's radius up, with what the tyre throws up inside
   the wheel) wets it, and a wet brake gives two fifths of its dry torque until it dries. The US standard's
   water-recovery test ([FMVSS 105, S5.1.5](https://www.law.cornell.edu/cfr/text/49/571.105): 2 minutes at 5 mph

@@ -29,7 +29,8 @@ export class Mirror {
     for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i));
     this.pic = this.rt ? new THREE.MeshBasicMaterial({ color: 0xd2d4d6, map: this.rt.texture }) : null;
     this.mesh = new THREE.Mesh(g, glass());
-    this.mesh.userData.mirror = this;
+    // (no way back to this from the mesh, in its userData say: three.js copies that as JSON when a model is cloned, as
+    // the showroom's floor does for the car's reflection, and a way round back to the mesh stopped it there)
     this.at = -1;                        // (when its picture was last drawn, in Mirrors' frames; -1 while it shows none)
   }
 

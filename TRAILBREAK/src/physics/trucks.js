@@ -42,6 +42,8 @@
 //   roofY, cabZ, noseZ, rackZ, intakePos, snorkelPos   where the accessories go
 //   shafts               axle shaft strength, front and rear (N m); tyreK, tyreLoad: tyre stiffness factor and the
 //                        load its grip is rated at (heavy trucks); parts: price factor for its parts
+//   drums                'rear' or 'both': drum brakes there (discs otherwise), which fade sooner as they heat
+//   pads                 'track': pads that stand a track's heat (a road car's fade later than a 4x4's: road)
 //   tc                   brake traction control on both axles (a modern truck's): the brakes hold back a wheel that
 //                        spins away from the other, with the diffs open
 //   look                 for the model: top ('hard', 'canvas', 'paint'), bed (a pickup), coils, portal, leaf (half
@@ -78,7 +80,7 @@ export const TRUCKS = {
     eye: [0.4, 1.62, -0.2], hip: -0.15, hoodEye: [0, 1.48, 1.2],
     drag: { cd: 0.66, area: 3.3 },                 // (a box with a bull bar and a roof rack: 130 km/h flat out, UAZ's figure)
     buoyancy: 0.3,
-    shafts: [6500, 7500], parts: 0.9,
+    shafts: [6500, 7500], drums: 'rear', parts: 0.9,
     style: 'ranger', look: { coils: true },
   },
   hauler: {
@@ -105,7 +107,7 @@ export const TRUCKS = {
     eye: [0.47, 1.6, 0.25], hip: 0.17, hoodEye: [0, 1.45, 1.5],          // driver's eyes, the bonnet camera
     drag: { cd: 0.62, area: 3.6 },
     buoyancy: 0.3,
-    shafts: [11000, 12000], parts: 1.15,
+    shafts: [11000, 12000], drums: 'rear', parts: 1.15,
     style: 'hauler', look: { leaf: 0.72 },
   },
   mule: {
@@ -133,7 +135,7 @@ export const TRUCKS = {
     eye: [0.31, 1.36, -0.25], hip: -0.36, hoodEye: [0, 1.22, 0.95],          // driver's eyes, the bonnet camera
     drag: { cd: 0.72, area: 2.0 },
     buoyancy: 0.33,
-    shafts: [4000, 5500], parts: 0.85,
+    shafts: [4000, 5500], drums: 'both', parts: 0.85,
     style: 'mule', look: { bed: true, leaf: 0.48 },
     // a load in the tub: its floor about 0.48 m under the rails (the model's bedRail), loaded from the front of it
     cargoY: 0.78, cargoZ: -0.93,
@@ -164,7 +166,7 @@ export const TRUCKS = {
     eye: [0.41, 1.38, -0.15], hip: -0.17, hoodEye: [0, 1.25, 0.8],
     drag: { cd: 0.5, area: 2.3 },
     buoyancy: 0.34,
-    shafts: [3500, 4500], tyreK: 0.8, tyreLoad: 2800, parts: 0.7,
+    shafts: [3500, 4500], drums: 'rear', tyreK: 0.8, tyreLoad: 2800, parts: 0.7,
     style: 'gecko', look: { coils: true },
   },
   trekker: {
@@ -343,7 +345,7 @@ export const TRUCKS = {
     eye: [-0.38, 1.5, -0.22], hip: -0.28, hoodEye: [0, 1.38, 1.0],                   // (right-hand drive)
     drag: { cd: 0.55, area: 2.8 },
     buoyancy: 0.3,
-    shafts: [5000, 6500], parts: 1.0,
+    shafts: [5000, 6500], drums: 'rear', parts: 1.0,
     style: 'thar', look: { top: 'black', coils: true, alloy: true },
   },
   roxx: {
@@ -816,7 +818,7 @@ function roadCar(c) {
     intakePos: [-0.3, floor + 0.42, zF - 0.3], snorkelPos: [-0.3, floor + 0.42, zF - 0.3],
     winch: { fairlead: [0, floor + 0.17, zF] },                            // (the tow eye in the front bumper)
     eye: c.eye, hip: c.hip, hoodEye: c.hoodEye,
-    drag: { cd: c.cd, area: c.area }, aero: c.aero,
+    drag: { cd: c.cd, area: c.area }, aero: c.aero, pads: c.tread === 4 ? 'track' : undefined,
     buoyancy: 0.3, shafts: [3500, 4500], tyreK: 1.3, tyreLoad: 5000, parts: c.parts ?? 2, tc: true,
     style: c.id, look: { coils: true },
   };

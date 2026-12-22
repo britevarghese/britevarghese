@@ -559,13 +559,15 @@ test('mud takes time to give: kept moving a truck rides higher than it sinks sta
   const into = () => {
     const g = soft(SURFACE.MUD, 0, 2.2), v = truck('thar', g);
     v.dt.setFourWD(true, 0); v.dt.setRange(true, 0);
-    let rolled = null;
+    // (the rut read every half metre along it: it runs 14 to 18 cm deep from place to place, as the truck wallows)
+    const rolled = [];
     run(v, g, 12, (q) => {
-      if (!rolled && q.pos.z > 12) rolled = { x: q.wheels[2].cx, z: q.wheels[2].cz };
+      if (q.pos.z > 9 + rolled.length / 4) for (const w of [q.wheels[2], q.wheels[3]]) rolled.push([w.cx, w.cz]);
       return { ...IDLE, throttle: clamp((2 - q.vel.dot(q.fwd)) * 0.8 + 0.25, 0, 1) };
     });
     run(v, g, 3, { ...IDLE, brake: 1 });
-    return { g, v, rut: g.grid.get(rolled.x, rolled.z) };
+    const ruts = rolled.filter((p) => p[1] < v.pos.z - 3).map((p) => g.grid.get(...p));
+    return { g, v, rut: ruts.reduce((a, b) => a + b, 0) / ruts.length };
   };
   const depth = ({ g, v }) => v.wheels.reduce((a, w) => a + g.grid.get(w.cx, w.cz), 0) / 4;
   const pull = ({ g, v }, throttle) => { const z0 = v.pos.z; run(v, g, 5, { ...IDLE, throttle }); return v.pos.z - z0; };
