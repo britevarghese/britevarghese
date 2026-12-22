@@ -635,7 +635,10 @@ ${G ? `
         float bare = (1.0 - verge0) * wd * fade;
         alb *= mix(vec3(1.0), vec3(0.8, 0.72, 0.6) * (1.0 - 0.18 * damp), bare);
         alb *= mix(vec3(1.0), vec3(0.74, 0.71, 0.68) * (1.0 - 0.14 * tread * treadA * floorK), inRut * soft * fade);
-        rough = mix(rough, 0.72, inRut * soft * fade);
+        // (up a climb they have drained, from one in ten on and all the way by one in four and a half: dry packed earth,
+        // matt. Damp and polished, the ruts of a hill climb shone white against a low sun)
+        float drained = 1.0 - smoothstep(0.976, 0.995, normalize(vWNormal).y);
+        rough = mix(rough, mix(0.72, 0.95, drained), inRut * soft * fade);
         // the hump's grass in clumps; the verge's to a ragged edge
         float clump = tn(vec2(s * 0.6, u * 0.9) + 4.7) * 0.6 + tn(vWPos.xz * 3.3) * 0.4;
         float hump = (1.0 - smoothstep(${(GAUGE - RUT - 0.12).toFixed(3)} - aa, ${(GAUGE - RUT).toFixed(3)} + aa, au)) * smoothstep(0.32, 0.55, clump);
@@ -659,8 +662,7 @@ ${G ? `
         // world/Worn.js rainWater: where the rut is 1 - 0.65 of the fill as deep as at its middle)
         float fk = uPond * smoothstep(0.48, 0.6, tn(vec2(s * 0.32, 7.1 + sign(u) * 5.0))), pe = 1.0 - 0.65 * fk;
         gTrkPool = max(gTrkPool, smoothstep(pe - 0.12, pe + 0.04, floorK) * smoothstep(0.0, 0.15, fk) * (wd + wm) * fade);
-        // (up a climb it has drained away: with it the ruts of a hill climb shone white against a low sun)
-        gTrkWet = inRut * fade * (wm * 0.75 + wd * (0.12 + 0.3 * damp)) * smoothstep(0.94, 0.985, normalize(vWNormal).y);
+        gTrkWet = inRut * fade * (wm * 0.75 + wd * (0.12 + 0.3 * damp)) * (1.0 - drained);
       }
     }
     // tyre tracks (render/TrackMap.js): the ground the tyres have just rolled over, pressed darker (grass crushed browner,
@@ -802,7 +804,7 @@ ${G ? `
         float ha = brOut(p + ta * e, ax, slab, w).x, hb = brOut(p + tb * e, ax, slab, w).x;
         vec3 slope = (ta * (ha - r0.x) + tb * (hb - r0.x)) / e * (0.35 + 0.65 * (1.0 - slab));
         gNW = normalize(gNW - slope * min(1.0, 0.9 / max(length(slope), 1e-4)) * rw);
-        diffuseColor.rgb *= mix(1.0, r0.y * (0.88 + 0.4 * clamp(r0.x, 0.0, 0.4)), rw);
+        diffuseColor.rgb *= mix(1.0, r0.y * (0.88 + 0.4 * clamp(r0.x, 0.0, 0.4)), rw);   // (rw to 1.5: a map of strong beds)
       }
       if (rf > 0.0) {
         // (the benches lit from their slope over a pixel or more, lighter on their lips and darker in the recesses

@@ -1769,7 +1769,8 @@ joints and its steps by its bedding (Migoń and others, on the tors of central E
   they wander, crowd together in places and leave long unbroken stretches in others (from half their spacing to six
   times it), rather than ruling the rock into a grid. A face shows the set running across it; one lying askew to both
   shows each faintly, rather than the two crossing in diamonds. On a slab, each block stands a little proud of or sunk
-  below the next, and the cracks between them are open.
+  below the next, and the cracks between them are open: about a hand's width with their weathered edges, coming and
+  going along their length (drawn as a share of the block, up to 70 cm wide, they lay over a canyon as a dark web).
 - **Where it is real:** the relief is in the ground itself. The wheels climb its steps, and the drawn ground's
   vertices are moved by it out to about 70 m. The terrain's shader lights every pixel of the rock from the same
   function: its noise is copied bit for bit in JavaScript and checked against the GPU's to under a fifth of a

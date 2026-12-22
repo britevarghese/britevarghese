@@ -43,11 +43,16 @@ export const jointUnit = (bed) => Math.floor((bed + 0.5) / 3);
 
 /**
  * A joint set's crack across `along` in joint unit `unit` (jointUnit): 1 in the crack, 0 in the block (w: how much
- * wider it is drawn).
+ * wider it is drawn, and so fainter). A hand's width across with its weathered edges, whatever the blocks' size: drawn
+ * as a share of the block it was up to 70 cm wide, and a canyon's floor and walls lay under a dark web.
  */
 export function joint(along, unit, w = 0) {
-  return sstep(0.42 - w * 0.2, 0.5, Math.abs(fract(along / (2 + hash21(unit, 7) * 2.5) + hash21(unit, 3)) - 0.5));
+  const P = 2 + hash21(unit, 7) * 2.5, d = (0.5 - Math.abs(fract(along / P + hash21(unit, 3)) - 0.5)) * P;
+  return (1 - sstep(0.01, 0.075 + w * 0.4, d)) * (1 - 1.3 * w);
 }
+
+/** How open a crack is at a point along it (t) and up it (y): it comes and goes, shut tight for metres at a time. */
+export const openAt = (t, y, unit) => 0.12 + 0.88 * sstep(0.4, 0.66, tn(t / 3.1 + unit * 1.7, y / 2.3 + 4.9));
 
 /** A bench (every four beds, about five metres): how far it stands out at bed coordinate s (as bedAt's), on a face. */
 export function bench(s) {
@@ -73,7 +78,7 @@ export function rockOut(x, y, z, ax, az, slab = 0, w = 0) {
   const ju = jointUnit(bed);
   const wx = x + (tn(z / 4.3 + ju, 1.7) - 0.5) * 2.4 + (tn(x / 5.3 + ju * 0.7, 4.1) - 0.5) * 3;
   const wz = z + (tn(x / 4.3 + ju, 6.1) - 0.5) * 2.4 + (tn(z / 5.3 + ju * 0.7, 8.7) - 0.5) * 3;
-  const jx = joint(wx, ju, w), jz = joint(wz, ju, w);
+  const jx = joint(wx, ju, w) * openAt(z, y, ju), jz = joint(wz, ju, w) * openAt(x, y, ju + 5);
   // (on a face, the set running across it: on one lying askew to both, each shows faintly rather than crossing in
   // diamonds)
   const jt = (jx * ax + jz * az) * (0.35 + 0.65 * Math.abs(ax - az));
@@ -81,7 +86,7 @@ export function rockOut(x, y, z, ax, az, slab = 0, w = 0) {
   const cut = Math.max(jx, jz) * slab + jt * (1 - slab);
   const px = 2 + hash21(ju, 7) * 2.5, block = hash21(Math.floor(wx / px + hash21(ju, 3)) + bed * 7, Math.floor(wz / px + hash21(ju, 3)) + 13);
   const out = ledge * 0.5 + tn(x * 1.7 + y, z * 1.7 + y) * 0.06 + slab * (block - 0.5) * 0.16 - cut * 0.09 + bench(s) * (1 - slab);
-  const shade = (1 - 0.4 * Math.min(1, k) * (1 - sstep(0, 0.2 + w, f)) * (1 - 0.7 * slab)) * (1 - 0.25 * jt) * (1 - 0.3 * cut * slab);
+  const shade = (1 - 0.4 * Math.min(1, k) * (1 - sstep(0, 0.2 + w, f)) * (1 - 0.7 * slab)) * (1 - 0.25 * jt) * (1 - 0.16 * cut * slab);
   return { out, shade };
 }
 
@@ -134,8 +139,10 @@ export const BEDROCK_GLSL = `
 ${HASH21}
 float brBed(vec3 p) { return p.y / 1.3 + tn(vec2(p.y / 3.7, 5.0)) * 1.2 + tn(vec2(p.y / 1.9, 9.0)) * 0.3 + tn(p.xz / 9.0) * 1.6 + tn(p.xz / 3.1) * 0.35; }
 float brJoint(float along, float unit, float w) {
-  return smoothstep(0.42 - w * 0.2, 0.5, abs(fract(along / (2.0 + hash21(vec2(unit, 7.0)) * 2.5) + hash21(vec2(unit, 3.0))) - 0.5));
+  float P = 2.0 + hash21(vec2(unit, 7.0)) * 2.5, d = (0.5 - abs(fract(along / P + hash21(vec2(unit, 3.0))) - 0.5)) * P;
+  return (1.0 - smoothstep(0.01, 0.075 + w * 0.4, d)) * (1.0 - 1.3 * w);
 }
+float brOpen(float t, float y, float unit) { return 0.12 + 0.88 * smoothstep(0.4, 0.66, tn(vec2(t / 3.1 + unit * 1.7, y / 2.3 + 4.9))); }
 float brBench(float s) {
   float sb = s / 4.0 + 0.37, f = fract(sb);
   return smoothstep(0.0, 0.45, f) * (1.0 - 0.5 * f) * (1.0 - smoothstep(0.55, 1.0, f)) * (0.5 + 0.8 * hash21(vec2(floor(sb), 17.0))) * 0.5;
@@ -146,13 +153,13 @@ vec2 brOut(vec3 p, vec2 ax, float slab, float w) {
   float ju = floor((bed + 0.5) / 3.0);
   float wx = p.x + (tn(vec2(p.z / 4.3 + ju, 1.7)) - 0.5) * 2.4 + (tn(vec2(p.x / 5.3 + ju * 0.7, 4.1)) - 0.5) * 3.0;
   float wz = p.z + (tn(vec2(p.x / 4.3 + ju, 6.1)) - 0.5) * 2.4 + (tn(vec2(p.z / 5.3 + ju * 0.7, 8.7)) - 0.5) * 3.0;
-  float jx = brJoint(wx, ju, w), jz = brJoint(wz, ju, w);
+  float jx = brJoint(wx, ju, w) * brOpen(p.z, p.y, ju), jz = brJoint(wz, ju, w) * brOpen(p.x, p.y, ju + 5.0);
   float jt = (jx * ax.x + jz * ax.y) * (0.35 + 0.65 * abs(ax.x - ax.y));
   float cut = max(jx, jz) * slab + jt * (1.0 - slab);
   float px = 2.0 + hash21(vec2(ju, 7.0)) * 2.5, o = hash21(vec2(ju, 3.0));
   float block = hash21(vec2(floor(wx / px + o) + bed * 7.0, floor(wz / px + o) + 13.0));
   float out_ = ledge * 0.5 + tn(p.xz * 1.7 + p.y) * 0.06 + slab * (block - 0.5) * 0.16 - cut * 0.09 + brBench(s) * (1.0 - slab);
-  float shade = (1.0 - 0.4 * min(1.0, k) * (1.0 - smoothstep(0.0, 0.2 + w, f)) * (1.0 - 0.7 * slab)) * (1.0 - 0.25 * jt) * (1.0 - 0.3 * cut * slab);
+  float shade = (1.0 - 0.4 * min(1.0, k) * (1.0 - smoothstep(0.0, 0.2 + w, f)) * (1.0 - 0.7 * slab)) * (1.0 - 0.25 * jt) * (1.0 - 0.16 * cut * slab);
   return vec2(out_, shade);
 }
 `;
