@@ -960,6 +960,24 @@ the game. Newly found problems go at the end of their section.
   WebGPU, which had no allowance for skimming light at all
 - [x] Grass under a street lamp stood black in the pool of light: the pool is a layer laid on the ground. Each tuft has its
   share of the lamps' light now
+- [x] Roads away from the six towns, scanned for the first time in numbers: 60 of the map's 11,386 tiles picked at random
+  among those with plenty of roads (5,095 km of lanes; roadscan.mjs --tiles 60 --busy 1 --seed 7). Steps over 20 cm 107
+  -> 80, the worst 5.6 m -> 0.85 m:
+  - a lane ended under the Pullooppi bridge's edge, 4 m down (a bridge joining a higher one over the same water climbs to
+    it now); a car going up a steep approach fell through the deck, 4 m (its height was asked of the worked-out curve, not
+    of the strip as drawn); a gap half a metre wide between two decks' ends had the river's bed in it
+  - a road curving back from a map tile's edge stood on a slab 2 m high, 150 m down it: the slope it carries on over the
+    edge with was given to every point on that side of the line. Within a few metres of the end only now
+  - a flyover brought down to the street right beside its span: a cliff of 6 m. It passes over that lane too
+  - two lanes ending at one point on a main road stood 1.5 m over it: each found only the other there. Pieces mapped as
+    bridges but lying on the ground join the road they end on; two junctions 6 m apart on a slope leave room to climb
+    between them; a footpath drawn over a bridge's road lies under its top; two roads alike side by side by a highway
+    meet at the level they're laid at (Iritty, 0.29 -> 0.12 m)
+  - Left: junction mouths on steep hillsides, 0.2-0.85 m over a couple of metres, about one in 64 km of lane; a dozen
+    places where a house's corner reaches 0.3-0.5 m over a small lane's edge. And 11,326 tiles nobody has looked at
+- [x] The picture tool drew on WebGL whatever --backend said, so two sets of "WebGPU" night pictures weren't: it does
+  WebGPU for real now and says on each line which renderer drew it, and every tool in tools/dev stops at an option it
+  doesn't know. The headlights on the ground, the grass under the lamps and heavy rain looked at again on WebGPU: right
 
 ## Story
 - [x] The prologue (The Kayal Job), played through for the first time by a tool (tools/dev/prologue.mjs: the cold
