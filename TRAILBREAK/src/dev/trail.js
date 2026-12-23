@@ -91,6 +91,7 @@ window.look = ({ yaw = 0, view: from = 'chase', back = 7.4, up = 2.6, frames = 2
   const dir = cam.getWorldDirection(new THREE.Vector3());
   // (the ground's patches brought in first, then the frames drawn: the last one with the light settled)
   for (let f = 0; f < settle; f++) view.terrain.update(cam.position, dir);
+  r.updateSun(at);
   view.vegetation.update(cam, 0.016); view.water?.update?.(cam, 0.016); view.rocks?.update?.(cam); view.tea?.update?.(cam);
   // (the undergrowth is made a few chunks a frame: all of it here)
   for (let f = 0; f < 40; f++) view.grass.update(cam, 0.016, []);

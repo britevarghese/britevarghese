@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { plantsIn, CHUNK, PER, KINDS } from '../world/Plants.js';
 import { TRACK_UNIFORMS } from './TrackMap.js';
+import { lookOver } from './View.js';
 
 /** How far out (m) they are drawn, by graphics level, and what share of them. */
 const RANGE = { ultra: 110, high: 80, medium: 52, low: 32 }, SHARE = { ultra: 1, high: 1, medium: 0.8, low: 0.55 };
@@ -274,10 +275,10 @@ gl_Position = projectionMatrix * mvPosition;`)
     return a;
   }
 
-  /** Gather those round the camera (in the map's frame), as it crosses into another chunk. */
+  /** Gather those round the camera (in the map's frame) that it may see, as it crosses into another chunk or turns. */
   update(camera) {
     if (!this.under) return;
-    const c = camera.position, cx = Math.floor(c.x / CHUNK), cz = Math.floor(c.z / CHUNK), at = `${cx},${cz},${this.range}`;
+    const c = camera.position, cx = Math.floor(c.x / CHUNK), cz = Math.floor(c.z / CHUNK), look = lookOver(camera, camera.getWorldDirection ? camera.getWorldDirection(this._dir ||= new THREE.Vector3()) : null), at = `${cx},${cz},${this.range},${look.sector}`;
     if (at === this.at) return;
     const n = Math.ceil(this.range / CHUNK), counts = [0, 0, 0, 0], M = KINDS.map((k) => this.meshes[k]);
     // (nearest first: past the most there can be, the far ones go; and only so long spent a frame on making them)
@@ -287,6 +288,7 @@ gl_Position = projectionMatrix * mvPosition;`)
     const cast = [-1, -1, -1, -1];
     for (const [d, i, k] of this.ring) {
       if (d * CHUNK > CASTS && cast[0] < 0) for (let q = 0; q < 4; q++) cast[q] = counts[q];
+      if (d > 3 && look.hides((cx + i + 0.5) * CHUNK - c.x, (cz + k + 0.5) * CHUNK - c.z)) continue;
       const key = (cx + i) * 65536 + cz + k;
       if (!this.chunks.has(key)) { if (!first && (late ||= performance.now() - t0 > BUILD)) { all = false; continue; } }
       const a = this.chunk(cx + i, cz + k);

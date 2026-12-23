@@ -15,6 +15,7 @@ import { vnoise } from '../world/Noise.js';
 import { tn } from '../world/Bedrock.js';
 import { TRACK_UNIFORMS } from './TrackMap.js';
 import { Undergrowth } from './Undergrowth.js';
+import { lookOver } from './View.js';
 
 const CHUNK = 8;
 const SPACING = 0.6;                     // tuft grid (m)
@@ -342,8 +343,7 @@ normal = normalize(vNormal);`)
     // (and the way it looks, in sixteenths of a turn: the tufts behind it, past a few metres, aren't put out, and come
     // as it turns)
     const d = camera.getWorldDirection ? camera.getWorldDirection(this._dir || (this._dir = new THREE.Vector3())) : null;
-    const hl = d ? Math.hypot(d.x, d.z) : 0, hx = hl > 0.2 ? d.x / hl : 0, hz = hl > 0.2 ? d.z / hl : 0;
-    const sector = hl > 0.2 ? Math.round(Math.atan2(hx, hz) / (Math.PI / 8)) : 99;
+    const look = lookOver(camera, d), sector = look.sector;
     const at = `${cx},${cz},${this.range},${sector}`;
     if (at === this.at) return;
     this.at = at;
@@ -355,10 +355,8 @@ normal = normalize(vNormal);`)
         const x0 = (cx + i) * CHUNK, z0 = (cz + k) * CHUNK;
         const dx = Math.max(0, Math.abs(cam.x - (x0 + CHUNK / 2)) - CHUNK / 2), dz = Math.max(0, Math.abs(cam.z - (z0 + CHUNK / 2)) - CHUNK / 2);
         if (dx * dx + dz * dz > R * R) continue;
-        if (sector !== 99) {
-          const rx = x0 + CHUNK / 2 - cam.x, rz = z0 + CHUNK / 2 - cam.z, rl = Math.hypot(rx, rz);
-          if (rl > 16 + CHUNK && (rx * hx + rz * hz) / rl < -0.5) continue;
-        }
+        const rx = x0 + CHUNK / 2 - cam.x, rz = z0 + CHUNK / 2 - cam.z;
+        if (rx * rx + rz * rz > 24 * 24 && look.hides(rx, rz)) continue;
         const c = this.chunk(cx + i, cz + k);
         // the shader thins the far tufts; leave out the ones it would drop even a chunk closer
         const near = Math.max(0, Math.hypot(dx, dz) - CHUNK * 1.5), t = Math.min(1, Math.max(0, (near - 12) / (this.range - 12)));

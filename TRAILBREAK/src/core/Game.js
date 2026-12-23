@@ -1965,7 +1965,7 @@ export class Game {
       // (and the trees as their cards: their models, every near tree whichever way a mirror looks, cost a mirror's
       // picture over a million triangles a frame on high graphics)
       m.mirrors.update(this.renderer.renderer, this.scene, this.renderer.camera, atLeast(q, 'high') ? 1 : q === 'medium' ? 2 : 0, [...(this.grass.meshes || [this.grass.mesh]), this.tea?.mesh].filter(Boolean),
-        (on) => this.vegetation.cardsOnly?.(on));
+        (on) => { this.vegetation.cardsOnly?.(on); if (on) this.vegetation.mirrored?.(); });
     }
     // (the tyres' tracks drawn into their picture before the frame that shows them)
     this.tracks?.draw(this.renderer.renderer);

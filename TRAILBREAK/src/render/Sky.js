@@ -19,7 +19,10 @@ varying vec3 vDir;
 void main() {
   vDir = position;
   vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  gl_Position = p.xyww;
+  gl_Position = p.xyww;                                        // (as far as there is)
+#ifdef USE_REVERSED_DEPTH_BUFFER
+  gl_Position.z = 0.0;
+#endif
 }`;
 
 const frag = /* glsl */`

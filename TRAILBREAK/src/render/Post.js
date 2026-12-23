@@ -19,6 +19,7 @@
 import * as THREE from 'three';
 import { compilePart } from './Warm.js';
 import { atLeast } from '../game/Quality.js';
+import { DEPTH_GLSL, depthTerms } from './Depth.js';
 import { keepPicture, dropPicture, MIRROR_STEPS } from './Reflect.js';
 
 const TRI = new THREE.BufferGeometry();                // (one triangle over the whole screen)
@@ -39,12 +40,13 @@ uniform vec2 uLat;         // ... and sideways and up, times the projection's sc
 uniform vec2 uPan;         // how far the picture slides (uv) as the camera turns while the shutter is open
 uniform sampler2D tMask;   // the player's truck: 1 / its distance (m) where it is on the screen, 0 elsewhere
 uniform float uNear;       // nearer than this (m): the truck the camera rides on (the cab, the bonnet)
-uniform float uLogFar;     // log2(far + 1): the logarithmic depth buffer's scale
+uniform vec3 uDepth;       // what the depth buffer's numbers mean (render/Depth.js)
+${DEPTH_GLSL}
 uniform float uAspect;
 uniform float uMax;        // the longest streak (a share of the screen's height)
 varying vec2 vUv;
 ${IGN}
-float viewZ(vec2 uv) { return exp2(texture2D(tDepth, uv).r * uLogFar) - 1.0; }
+float viewZ(vec2 uv) { return depthAt(texture2D(tDepth, uv).r, uDepth); }
 float spared(vec2 uv, float z) {
   float m = texture2D(tMask, uv).r, tz = 1.0 / max(m, 1e-6);
   // the truck itself where the picture shows it (or its cab, seen through its glass): not grass or dust in front
@@ -146,7 +148,8 @@ void main() {
 const AO_R = 1.8;
 const AO = /* glsl */`
 uniform sampler2D tDepth;
-uniform float uLogFar;
+uniform vec3 uDepth;
+${DEPTH_GLSL}
 uniform vec2 uInvP;        // half the view's width and height at a distance of 1 m
 uniform vec2 uTexel;       // the depth's own
 varying vec2 vUv;
@@ -155,7 +158,7 @@ ${IGN}
 // line between two, where which of them is read turns on the last bit of a float, and flat ground came out in bands)
 vec3 at(vec2 uv) {
   uv = (floor(uv / uTexel) + 0.5) * uTexel;
-  float z = exp2(texture2D(tDepth, uv).r * uLogFar) - 1.0;
+  float z = depthAt(texture2D(tDepth, uv).r, uDepth);
   return vec3((uv * 2.0 - 1.0) * uInvP * z, -z);
 }
 void main() {
@@ -228,7 +231,8 @@ uniform sampler2D tDepth;
 uniform sampler2D tAdapt;
 uniform float uAO;
 uniform vec2 uAOTexel;
-uniform float uLogFar;
+uniform vec3 uDepth;
+${DEPTH_GLSL}
 uniform float uKey;        // the brightness (mean log) a picture is exposed for as it is
 uniform float uAdapt;      // how far the exposure follows a darker or brighter one (0: not at all)
 uniform sampler2D tBloom;
@@ -252,7 +256,7 @@ vec3 aces(vec3 c) {
 vec3 srgb(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
 // the occlusion at this pixel: the four half-size ones round it, by how near and by how alike in distance
 float occlusion() {
-  float z = exp2(texture2D(tDepth, vUv).r * uLogFar) - 1.0;
+  float z = depthAt(texture2D(tDepth, vUv).r, uDepth);
   vec2 g = vUv / uAOTexel - 0.5, b = floor(g), f = g - b;
   float s = 0.0, w = 1e-4;
   for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) {
@@ -319,17 +323,17 @@ export class Post {
     this.blur = quad(BLUR, {
       tColor: { value: this.sceneRT.texture }, tDepth: { value: this.depth }, uFwd: { value: 0 }, uLat: { value: new THREE.Vector2() },
       uPan: { value: new THREE.Vector2() }, tMask: { value: this.maskRT.texture }, uNear: { value: 0 },
-      uLogFar: { value: 1 }, uAspect: { value: 1 }, uMax: { value: 0.045 },
+      uDepth: { value: new THREE.Vector3(1, 0, 0) }, uAspect: { value: 1 }, uMax: { value: 0.045 },
     }, { SAMPLES: 12 });
     this.down = quad(DOWN, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uFirst: { value: 0 }, uKnee: { value: new THREE.Vector2(1.3, 0.6) } });
     this.up = quad(UP, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uWeight: { value: 0.6 } },
       {}, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation });
-    this.ao = quad(AO, { tDepth: { value: this.depth }, uLogFar: { value: 1 }, uInvP: { value: new THREE.Vector2() }, uTexel: { value: new THREE.Vector2() } }, { AO_SAMPLES: 14 });
+    this.ao = quad(AO, { tDepth: { value: this.depth }, uDepth: { value: new THREE.Vector3(1, 0, 0) }, uInvP: { value: new THREE.Vector2() }, uTexel: { value: new THREE.Vector2() } }, { AO_SAMPLES: 14 });
     this.aoBlur = quad(AO_BLUR, { tSrc: { value: null }, uStep: { value: new THREE.Vector2() } });
     this.adapt = quad(ADAPT, { tSrc: { value: null }, tPrev: { value: null }, uK: { value: 1 }, uJit: { value: new THREE.Vector2(0.5, 0.5) } });
     this.grade = quad(GRADE, {
       tAO: { value: this.aoRT[0].texture }, tDepth: { value: this.depth }, tAdapt: { value: null }, uAO: { value: 1 }, uAOTexel: { value: new THREE.Vector2(1, 1) },
-      uLogFar: { value: 1 }, uKey: { value: -2.2 }, uAdapt: { value: 0.45 },
+      uDepth: { value: new THREE.Vector3(1, 0, 0) }, uKey: { value: -2.2 }, uAdapt: { value: 0.45 },
       tColor: { value: null }, tBloom: { value: this.mips[0].texture }, uBloom: { value: 0.08 }, uExposure: { value: 1 },
       uContrast: { value: 1.05 }, uSat: { value: SATURATION }, uShadows: { value: new THREE.Vector3(0.985, 0.995, 1.02) },
       uHighs: { value: new THREE.Vector3(1.015, 1.0, 0.98) }, uVignette: { value: 0.26 }, uTime: { value: 0 },
@@ -434,12 +438,12 @@ export class Post {
     gl.info.reset();
     const moving = this.motion(camera, dt, subject);
     const u = this.blur.material.uniforms;
-    u.uLogFar.value = Math.log2(camera.far + 1);
+    depthTerms(gl, camera, u.uDepth.value);
     u.uAspect.value = this.size.x / this.size.y;
     gl.setRenderTarget(this.sceneRT);
     gl.render(scene, camera);
     // (and it is what the water mirrors in the next: render/Reflect.js)
-    keepPicture(this.sceneRT, camera, this.mirrors ? MIRROR_STEPS[this.quality] : 0);
+    keepPicture(gl, this.sceneRT, camera, this.mirrors ? MIRROR_STEPS[this.quality] : 0);
     // (the passes below cover the screen: nothing to clear first (the bloom adds into its targets), no shadows)
     const shadowAuto = gl.shadowMap.autoUpdate, autoClear = gl.autoClear;
     gl.shadowMap.autoUpdate = false;
@@ -470,7 +474,7 @@ export class Post {
     }
     const G = this.grade.material.uniforms;
     G.tColor.value = src;
-    G.uLogFar.value = u.uLogFar.value;
+    G.uDepth.value.copy(u.uDepth.value);
     G.uTime.value = (G.uTime.value + 0.618) % 1;
     gl.setRenderTarget(null);
     gl.render(this.grade, ORTHO);
@@ -482,7 +486,7 @@ export class Post {
   /** The ambient occlusion of the picture just drawn, from its depth: worked out, then smoothed across and down. */
   occlude(camera) {
     const gl = this.gl, A = this.ao.material.uniforms, B = this.aoBlur.material.uniforms, P = camera.projectionMatrix.elements, [a, b] = this.aoRT;
-    A.uLogFar.value = Math.log2(camera.far + 1);
+    depthTerms(gl, camera, A.uDepth.value);
     A.uInvP.value.set(1 / P[0], 1 / P[5]);
     A.uTexel.value.set(1 / this.size.x, 1 / this.size.y);
     gl.setRenderTarget(a);

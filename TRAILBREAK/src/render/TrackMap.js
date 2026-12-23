@@ -76,7 +76,7 @@ export class TrackMap {
     this.mesh.frustumCulled = false;
     this.scene = new THREE.Scene();
     this.scene.add(this.mesh);
-    this.cam = new THREE.Camera();
+    this.cam = new THREE.OrthographicCamera();       // (its shader places the prints itself: any camera the renderer can turn to its depth, render/Depth.js)
     this.n = 0;
     this.last = new Map();      // wheel key -> where it was last stamped, and whether it is printing { x, z, on }
     this.tx = NaN; this.tz = NaN; // the middle tile

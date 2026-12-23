@@ -5,6 +5,7 @@ import { Sky, LIGHT_DIR } from './Sky.js';
 import { Post, SATURATION } from './Post.js';
 import { Probe } from './Probe.js';
 import { dropPicture } from './Reflect.js';
+import { deepRenderer } from './Depth.js';
 import { drawnWith, atLeast } from '../game/Quality.js';
 import { compilePart } from './Warm.js';
 
@@ -111,7 +112,7 @@ const EXPOSURE = 1.6;
 
 export class Renderer {
   constructor(container) {
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', logarithmicDepthBuffer: true });
+    this.renderer = deepRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;

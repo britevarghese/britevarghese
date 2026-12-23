@@ -1372,8 +1372,7 @@ Everything that makes off-roading off-roading is simulated, not faked:
   where it stands: its inner crown and low branches, and its trunk under the crown in the crown's shadow (without it
   every trunk out there was pale against the dark of the woods, and a row of the coast's evergreen giants read as
   cut-outs, pale cones under flat discs). Only the models within 85 m of the camera cast shadows, as all of them did
-  before they went out to 160 m (each is drawn twice more for its shadow, once into each shadow map), and the ones
-  further out leave out their twigs: the smallest of their bark's triangles, a tenth of its area and as much as half
+  before they went out to 160 m, and the ones further out than 45 m leave out their twigs: the smallest of their bark's triangles, a tenth of its area and as much as half
   their number, under a pixel out there (side by side with the whole models at 100 to 200 m, no different to see).
   Measured with the models out to 160 m instead of 85: on the coast road 4.6 M triangles a frame instead of 3.0 M, in
   Kerala's forest 10.3 M instead of 6.1 M, the shadows as they were (the 470 trees past 85 m there are 2.8 M triangles,
@@ -2055,6 +2054,25 @@ dips as deep as that takes, its ends held to the roads they meet, and the land l
 (no stretch of the roads between the maps is steeper than 16%, measured over 10 m). In Node the whole world builds in
 about 25 s, and a test (`test/world.test.mjs`) checks the seams, the grades across them, the river at the Kerala seam,
 the satnav's route from the coast to Ashwood, and a truck driving over each join on the real physics.
+
+**Half the work a frame in the woods.** In thick woods on High a frame was 11.3 million triangles, 9.1 of them trees. The
+models round the camera were all drawn whichever way it looked, and every one within 85 m twice more, whole, for the two
+shadow maps. Now (`src/render/Vegetation.js` choose) only the trees in the picture are drawn into it, whole within 45 m
+and past that without their twigs; and into each shadow map only the trees whose shadow falls in that map and in the
+picture (all round, while a mirror shows what is behind), the wide map's, 7 cm a pixel, with fewer twigs yet. They are
+chosen again as the camera moves a metre or turns a degree, 0.1 ms a frame. Grass and undergrowth behind the camera
+aren't put out either (`src/render/View.js`): 3.9 million triangles. (In Kerala's rainforest 21.1 million, now 6.6.)
+
+And a leaf behind another is thrown away before its colour is worked out (`src/render/Depth.js`). The depth buffer has to
+tell apart a hand's breadth and nine kilometres, and did it with a logarithm that every pixel's shader worked out and
+wrote, so the graphics card couldn't know a leaf was hidden until it had shaded it. It is now a floating-point buffer
+with near at 1 and far at 0, as exact, and worked out by the card itself (`EXT_clip_control`; a browser without it has
+the logarithm still). Three.js's soft shadows didn't allow for it: put right there.
+
+Together, drawn in software (no graphics card here, so only the ratios say much): the woods on High 5.6 s a frame, now
+2.8; a forest road 6.2, now 2.7; the river 5.4, now 2.8; the swamp 3.7, now 2.2; the woods on Medium 3.8, now 2.2, and on
+Low 2.1, now 1.0. The pictures are the same: beside the old ones, at most 0.14% of the pixels differ enough to see, along
+the edges of leaves.
 
 **Fewer draws a frame.** Every draw the browser asks of the graphics card costs it time of its own, however small
 the thing drawn, so a frame is drawn in as few as it can be. A map's buildings, each a mesh for each of its materials,

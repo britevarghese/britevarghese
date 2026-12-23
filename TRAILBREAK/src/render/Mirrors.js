@@ -87,7 +87,7 @@ export class Mirror {
     cam.position.copy(pe);
     cam.quaternion.setFromRotationMatrix(_m.makeBasis(vr, vu, vn));
     cam.updateMatrixWorld(true);
-    cam.projectionMatrix.makePerspective(vr.dot(va) * k, vr.dot(vb) * k, vu.dot(vc) * k, vu.dot(va) * k, near, far);
+    cam.projectionMatrix.makePerspective(vr.dot(va) * k, vr.dot(vb) * k, vu.dot(vc) * k, vu.dot(va) * k, near, far, cam.coordinateSystem, cam._reversedDepth = renderer.capabilities.reversedDepthBuffer);
     cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
     const target = renderer.getRenderTarget(), shadows = renderer.shadowMap.autoUpdate;
     renderer.shadowMap.autoUpdate = false;

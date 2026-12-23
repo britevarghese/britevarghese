@@ -4,18 +4,19 @@
 // where this frame's is; and nothing is drawn or copied for it. Where the ray leaves the picture, or meets only sky, the
 // sky's own light does (render/Water.js). Only where the picture is kept (Medium graphics and up).
 import * as THREE from 'three';
+import { DEPTH_GLSL, depthTerms } from './Depth.js';
 
 /** Shared by every water surface. uMirror: how many steps a ray takes (0: no picture to look in). */
 export const MIRROR = {
-  tMirror: { value: null }, tMirrorZ: { value: null }, uMirrorVP: { value: new THREE.Matrix4() }, uMirrorFar: { value: 1 }, uMirror: { value: 0 },
+  tMirror: { value: null }, tMirrorZ: { value: null }, uMirrorVP: { value: new THREE.Matrix4() }, uMirrorDepth: { value: new THREE.Vector3(1, 0, 0) }, uMirror: { value: 0 },
 };
 export const MIRROR_STEPS = { low: 0, medium: 10, high: 16, ultra: 22 };
 
 /** The picture just drawn is the next frame's to look in. */
-export function keepPicture(rt, camera, steps) {
+export function keepPicture(gl, rt, camera, steps) {
   MIRROR.tMirror.value = rt.texture; MIRROR.tMirrorZ.value = rt.depthTexture;
   MIRROR.uMirrorVP.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-  MIRROR.uMirrorFar.value = Math.log2(camera.far + 1);
+  depthTerms(gl, camera, MIRROR.uMirrorDepth.value);
   MIRROR.uMirror.value = steps;
 }
 /** None to look in: the first frame, a new size, no post-processing. */
@@ -29,10 +30,11 @@ export const MIRROR_GLSL = /* glsl */`
 uniform sampler2D tMirror;
 uniform sampler2D tMirrorZ;
 uniform mat4 uMirrorVP;
-uniform float uMirrorFar;
+uniform vec3 uMirrorDepth;
 uniform float uMirror;
+${DEPTH_GLSL}
 vec3 mirrorAt(vec3 q) { vec4 c = uMirrorVP * vec4(q, 1.0); return vec3(c.xy / max(c.w, 0.01) * 0.5 + 0.5, c.w); }
-float mirrorZ(vec2 uv) { return exp2(texture2D(tMirrorZ, uv).r * uMirrorFar) - 1.0; }
+float mirrorZ(vec2 uv) { return depthAt(texture2D(tMirrorZ, uv).r, uMirrorDepth); }
 // a few of its pixels together, more up and down than across, as ripples too small to draw smear it: one alone was a leaf
 // or the sky between two, and the water sparkled with them
 vec3 mirrorTap(vec2 uv, float t) {

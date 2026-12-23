@@ -272,6 +272,7 @@ export class WorldView {
       setDetailRange: (m) => { self.settings.detail = m; each((v) => v.vegetation.setDetailRange(m)); },
       setShadows: (on) => { self.settings.shadows = on; each((v) => v.vegetation.setShadows(on)); },
       cardsOnly: (on) => each((v) => v.vegetation.cardsOnly(on)),
+      mirrored: () => each((v) => v.vegetation.mirrored()),
     };
     this.grass = {
       update: (camera, dt, push = []) => each((v) => {
