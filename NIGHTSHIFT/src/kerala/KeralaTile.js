@@ -423,6 +423,40 @@ export class KeralaTile {
       for (let a = Math.floor(e0 / G); a <= Math.floor(e1 / G); a++) for (let b = Math.floor(n0 / G); b <= Math.floor(n1 / G); b++) for (const ri of cells.get(key(a, b)) || []) { let L = hits.get(ri); if (!L) hits.set(ri, L = new Set()); L.add(R); }
     }
     const inside = (R, e, n) => { let c = false; for (let i = 0, j = R.length - 1; i < R.length; j = i++) { const [xi, yi] = R[i], [xj, yj] = R[j]; if ((yi > n) !== (yj > n) && e < ((xj - xi) * (n - yi)) / (yj - yi) + xi) c = !c; } return c; };
+    // and one along a wall, the map's line less than half its width from it (or on it): moved over, clear of the wall, by
+    // 2.2 m at the most, easing out and back; its ends stay where they are unless they were cut free (f0, f1)
+    const NEED = ROAD_HALF[8] + 0.15, clear = (P, L, f0, f1) => {
+      const S = [], D = [];
+      for (let i = 0; i < P.length; i++) {
+        if (i) { const [ae, an] = P[i - 1], [be, bn] = P[i], l = hyp(be - ae, bn - an), k = Math.max(1, Math.ceil(l / 2)), d0 = D[D.length - 1]; for (let q = 1; q < k; q++) { S.push([ae + (be - ae) * q / k, an + (bn - an) * q / k, 0]); D.push(d0 + l * q / k); } D.push(d0 + l); } else D.push(0);
+        S.push([P[i][0], P[i][1], 1]);
+      }
+      const m = S.length, off = new Float64Array(m); let any = false;
+      for (let i = 0; i < m; i++) {
+        const a = S[Math.max(0, i - 1)], b = S[Math.min(m - 1, i + 1)], l = hyp(b[0] - a[0], b[1] - a[1]) || 1, ne = -(b[1] - a[1]) / l, nn = (b[0] - a[0]) / l; S[i].push(ne, nn);
+        let lo = 0, hi = 0;   // (how far to the left, and to the right, it has to go)
+        for (const R of L) for (let q = 0, j = R.length - 1; q < R.length; j = q++) {
+          const [xe, xn] = R[j], de = R[q][0] - xe, dn = R[q][1] - xn;
+          if (Math.max(xe, xe + de) < S[i][0] - NEED || Math.min(xe, xe + de) > S[i][0] + NEED || Math.max(xn, xn + dn) < S[i][1] - NEED || Math.min(xn, xn + dn) > S[i][1] + NEED) continue;
+          const u = Math.max(0, Math.min(1, ((S[i][0] - xe) * de + (S[i][1] - xn) * dn) / (de * de + dn * dn || 1))), we = xe + de * u - S[i][0], wn = xn + dn * u - S[i][1], d = hyp(we, wn);
+          if (d >= NEED) continue;
+          // (the side the building is on: its middle's, for a wall right under the line)
+          // (not one ahead of it, that it stops at)
+          let c = we * ne + wn * nn; if (Math.abs(we * nn - wn * ne) > Math.max(0.3, Math.abs(c))) continue;
+          if (Math.abs(c) < 0.25) { let me = 0, mn = 0; for (const [e, n] of R) { me += e; mn += n; } c = (me / R.length - S[i][0]) * ne + (mn / R.length - S[i][1]) * nn; }
+          if (c > 0) hi = Math.max(hi, NEED - d); else lo = Math.max(lo, NEED - d);
+        }
+        // (walls on both sides: between the two)
+        off[i] = Math.max(-2.2, Math.min(2.2, lo && hi ? (lo - hi) / 2 : lo - hi)); if (off[i]) any = true;
+      }
+      if (!any) return P;
+      const o2 = off.slice();
+      for (let i = 0; i < m; i++) if (off[i]) for (const s of [1, -1]) for (let j = i + s; j >= 0 && j < m; j += s) { const w = Math.abs(off[i]) - Math.abs(D[j] - D[i]) * 0.25; if (w <= 0) break; if (!off[j] && w > Math.abs(o2[j])) o2[j] = Math.sign(off[i]) * w; }
+      return S.flatMap(([e, n, own, ne, nn], i) => {
+        const cap = Math.min(f0 ? 9 : D[i] * 0.35, f1 ? 9 : (D[m - 1] - D[i]) * 0.35), o = Math.max(-cap, Math.min(cap, o2[i]));
+        return Math.abs(o) > 0.05 ? [[e + ne * o, n + nn * o]] : own || (o2[i - 1] || o2[i + 1]) ? [[e, n]] : [];
+      });
+    };
     for (const [ri, L] of hits) {
       if (this._due()) { yield 'tile:service+'; this._ys = performance.now(); }
       // walked every half metre: the stretches in the open, each ending a metre from the wall
@@ -439,14 +473,14 @@ export class KeralaTile {
         const [ae, an] = P[i - 1], [be, bn] = P[i], l = hyp(be - ae, bn - an), k = Math.max(1, Math.ceil(l / 0.5)), D0 = D;
         for (let q = 1; q <= k; q++) { D = D0 + l * q / k; at(ae + (be - ae) * q / k, an + (bn - an) * q / k, q === k); }
       }
-      if (!cut) continue;
+      if (!cut) { r.pts = clear(P, [...L], false, false); continue; }
       if (cur) runs.push([cur, Infinity]);
       const parts = [];
       for (const [C, end] of runs) {
         // (back to a metre short of the wall)
         const Q = C.filter((q) => q[2] < end - 0.3), last = Q[Q.length - 1], t = C.tail; if (!last) continue;
         if (end < Infinity && t && t[2] > last[2] + 0.3) { const k = Math.min(1, (end - last[2]) / (t[2] - last[2])); Q.push([last[0] + (t[0] - last[0]) * k, last[1] + (t[1] - last[1]) * k, last[2] + (t[2] - last[2]) * k]); }
-        if (Q.length > 1 && Q[Q.length - 1][2] - Q[0][2] >= 5) parts.push(Q.map(([e, n]) => [e, n]));
+        if (Q.length > 1 && Q[Q.length - 1][2] - Q[0][2] >= 5) parts.push(clear(Q.map(([e, n]) => [e, n]), [...L], Q[0][2] > 0.01, end < Infinity));
       }
       // (nothing of it left in the open: a way inside a building, not drawn - as a tunnel isn't)
       if (!parts.length) { r.flags |= 4; continue; }
@@ -555,6 +589,7 @@ export class KeralaTile {
     this.h0r = null;
     yield 'tile:carve';
     yield* this._carveSteps();
+    this._sinkPonds();
     yield 'tile:grade';
     g.add(yield* this._terrainSteps(M));
     yield 'tile:water';
@@ -804,7 +839,7 @@ export class KeralaTile {
       let lo = Infinity; for (const [e, n] of ring) lo = Math.min(lo, this._h0At(e, n));
       const y = lo >= INLAND ? lo - 0.4 : this.waterLevel;   // (as _water lays it)
       let e0 = Infinity, n0 = Infinity, e1 = -Infinity, n1 = -Infinity; for (const [e, n] of ring) { e0 = Math.min(e0, e); n0 = Math.min(n0, n); e1 = Math.max(e1, e); n1 = Math.max(n1, n); }
-      polys.push({ ring, holes, y, box: [e0, n0, e1, n1] });
+      polys.push({ ring, holes, y, box: [e0, n0, e1, n1], src: rr, hill: lo >= INLAND });
     }
     // the mask (1024 px, rows from the south, as the terrain's uv runs)
     if ((out.length || polys.length) && typeof document !== 'undefined') {
@@ -880,6 +915,36 @@ export class KeralaTile {
   _wwY(e, n, kind) {
     const g = this._hPre ? gridAt(this._hPre, this.gn, this.gs, e, n) : this.heightAt(e, n);
     return Math.min(this._waterY(e, n), g - (kind === 2 ? 0.4 : 0.7));
+  }
+
+  // a hill pond beside a road: 0.4 m below that road at the most. Level with the survey's lowest shore as it was, one
+  // stood 1.5 m over the road graded down past it, its bed a wall across the lane
+  // (a wide lake too, but no further than its bed allows, 1.5 m, and not one that runs on into the next tile)
+  _sinkPonds() {
+    const boxes = new Map(), all = (this._wpolys || []).filter((W) => W.hill), done = new Set(all.map((W) => W.src));
+    this._pondY = new Map();
+    for (const [k, rr] of this.data.w || []) {
+      if (k === 9 || done.has(rr)) continue;
+      const ring = decodeLine(rr[0], 0); if (ring.length < 3) continue;
+      let lo = Infinity, e0 = Infinity, n0 = Infinity, e1 = -Infinity, n1 = -Infinity;
+      for (const [e, n] of ring) { lo = Math.min(lo, this._h0At(e, n)); e0 = Math.min(e0, e); n0 = Math.min(n0, n); e1 = Math.max(e1, e); n1 = Math.max(n1, n); }
+      if (lo >= INLAND && Math.min(e0, n0, TILE - e1, TILE - n1) > 2) all.push({ ring, y: lo - 0.4, box: [e0, n0, e1, n1], src: rr, wide: true });
+    }
+    for (const W of all) {
+      const [e0, n0, e1, n1] = W.box; let y = W.y;
+      for (const r of this.roads) {
+        const S = r.surf; if (!S || r.deck || r.cls > 8) continue;
+        let B = boxes.get(r); if (!B) { B = [Infinity, Infinity, -Infinity, -Infinity]; for (const [e, n] of S.P) { B[0] = Math.min(B[0], e); B[1] = Math.min(B[1], n); B[2] = Math.max(B[2], e); B[3] = Math.max(B[3], n); } boxes.set(r, B); }
+        const m = S.hw + 2.5; if (B[0] - m > e1 || B[2] + m < e0 || B[1] - m > n1 || B[3] + m < n0) continue;
+        S.P.forEach(([e, n], i) => {
+          if (S.y[i] - 0.4 >= y || e < e0 - m || e > e1 + m || n < n0 - m || n > n1 + m) return;
+          let hit = false; const R = W.ring;
+          for (let a = 0, b = R.length - 1; a < R.length && !hit; b = a++) { const de = R[a][0] - R[b][0], dn = R[a][1] - R[b][1], u = Math.max(0, Math.min(1, ((e - R[b][0]) * de + (n - R[b][1]) * dn) / (de * de + dn * dn || 1))); hit = hyp(R[b][0] + de * u - e, R[b][1] + dn * u - n) < m; }
+          if (hit) y = S.y[i] - 0.4;
+        });
+      }
+      this._pondY.set(W.src, W.y = W.wide ? Math.max(y, W.y - 1.5) : y);
+    }
   }
 
   // the water surface at (e, n): sea level on the lowland, otherwise just under the ground it runs through
@@ -1335,7 +1400,9 @@ export class KeralaTile {
       // the edge both tiles hold it clear at the edge (the shared ground there plus a flyover's height) and ramp
       // down from it: the two halves meet in the air. Every other raised piece is back on the ground at the edge.
       const edge = P.map(([e, n]) => Math.min(e, n, TILE - e, TILE - n)), atEdge = [];
-      for (const i of [0, P.length - 1]) if (edge[i] < 1.5 && brg[i] && !water[i]) { over[i] = true; atEdge.push(i); }
+      // (over water or not: one tile saw the river at the edge and the other, its pixel there a bank, didn't, and the
+      // bridge's halves stood 5 m apart. What both know is that it is a bridge, its class and the shared ground)
+      for (const i of [0, P.length - 1]) if (edge[i] < 1.5 && brg[i]) { over[i] = true; atEdge.push(i); }
       // (the water under a road comes and goes where the road's own strip is painted over it: a river crossing
       // read as a string of little culverts. Gaps under 40 m between wet stretches are the same water, where the
       // whole is a river's width (80 m or more): drains and ditches near each other stay culverts)
@@ -1364,7 +1431,7 @@ export class KeralaTile {
       const wet = water.map((w, i) => w || over[i]);
       const cls = Math.min(...ch.map(([ei]) => E[ei].r.cls)), raised = new Uint8Array(P.length);
       if (wet.some(Boolean)) {
-        const want = new Array(P.length).fill(-Infinity), river = new Uint8Array(P.length);
+        const want = new Array(P.length).fill(-Infinity);
         let bigSpan = false;
         for (let i = 0; i < P.length;) {
           if (!wet[i]) { i++; continue; }
@@ -1372,7 +1439,7 @@ export class KeralaTile {
           const span = D[j] - D[i] + 4, bank = Math.max(i > 0 ? prof[i - 1] : -Infinity, j + 1 < P.length ? prof[j + 1] : -Infinity);
           // a drain or ditch (a culvert under the road) changes nothing; a canal bridge rises a little; rivers and
           // backwaters get a deck
-          if (span < 14 && !over[i]) {
+          if (span < 14 && !over.slice(i, j + 1).some(Boolean)) {
             // (straight across from bank to bank: under it the ground is the sunk water bed)
             // (a drain running off the tile's edge: to the level both tiles agree on there. Held at the bank's level
             // to the edge, the road met its other half 0.8 m lower: the neighbour may not see the drain at all)
@@ -1393,22 +1460,22 @@ export class KeralaTile {
           // climb a lorry's height at a grade a car can drive, 15 %. A short service bridge was lifted 5 m on ramps of
           // 27 % between two junctions 18 m off: it crosses at the ground instead. A ramp cut by the tile's edge runs
           // on in the neighbour. (Over a road, not mostly water: a drain beside the street is no river)
-          if (over.slice(i, j + 1).some(Boolean) && water.slice(i, j + 1).filter(Boolean).length * 2 < j - i + 1) {
+          // (nor one the tile's edge cuts: the other half can't know there is no room on this side)
+          if (over.slice(i, j + 1).some(Boolean) && !atEdge.some((a) => a >= i && a <= j) && water.slice(i, j + 1).filter(Boolean).length * 2 < j - i + 1) {
             const need = cls <= 3 ? 6.5 : 5.2, room = (k, end) => (edge[end] < 1.5 ? Infinity : Math.abs(D[k] - D[end]));
             if (Math.min(room(i, 0), room(j, P.length - 1)) * 0.15 < need) { for (let k = i; k <= j; k++) { wet[k] = false; over[k] = false; } i = j + 1; continue; }
           }
           // (a main road's bridge over a river clears the water by a boat's height)
           const lift = span < 32 ? 0.3 : cls <= 3 ? 2.5 : cls <= 5 ? 2 : 1.5, clear = span < 32 ? 0.6 : span >= 80 && cls <= 3 ? 6 : 2;
           if (span >= 32 || over[i]) bigSpan = true;
-          if (span >= 32) for (let k = i; k <= j; k++) river[k] = 1;
           // (a hill stream or pond lies below its banks: the coarse survey can put its level well above them)
           // (but a river 60 m and more across is drawn at its surveyed level: the bridge clears that)
           const wy = (k) => { const y = this._waterY(P[k][0], P[k][1]); return Number.isFinite(bank) && span < 60 && this._h0At(P[k][0], P[k][1]) >= INLAND ? Math.min(y, bank - 0.3) : y; };
           // (from bank to bank: a long bridge between banks at different heights slopes between them)
           const b0 = i > 0 ? prof[i - 1] : bank, b1 = j + 1 < P.length ? prof[j + 1] : bank;
           const bankAt = (k) => (span < 60 || !Number.isFinite(b0) || !Number.isFinite(b1) ? bank : b0 + (b1 - b0) * (D[k] - D[i]) / ((D[j] - D[i]) || 1));
-          for (let k = i; k <= j; k++) want[k] = water[k] ? Math.max(Number.isFinite(bank) ? bankAt(k) + lift : -Infinity, wy(k) + clear)
-            : raw[k] + ((atEdge.includes(k) ? brg[k] : cls) <= 3 ? 6.5 : 5.2);   // a flyover: clear of the road (and traffic) beneath
+          for (let k = i; k <= j; k++) want[k] = atEdge.includes(k) ? raw[k] + (brg[k] <= 3 ? 6.5 : brg[k] <= 5 ? 5.2 : 3.6) : water[k] ? Math.max(Number.isFinite(bank) ? bankAt(k) + lift : -Infinity, wy(k) + clear)
+            : raw[k] + (cls <= 3 ? 6.5 : 5.2);   // a flyover: clear of the road (and traffic) beneath
           i = j + 1;
         }
         // ramps: 7 % up and down (4 % for a little canal bridge), running on along the chain into the approaches
@@ -1426,9 +1493,9 @@ export class KeralaTile {
         const ex = want.map((w, i) => w - prof[i]), rk = bigSpan ? 0.07 : 0.04;
         for (let i = 1; i < P.length; i++) ex[i] = Math.max(ex[i], ex[i - 1] - (D[i] - D[i - 1]) * rk);
         for (let i = P.length - 2; i >= 0; i--) ex[i] = Math.max(ex[i], ex[i + 1] - (D[i + 1] - D[i]) * rk);
-        // (a bridge over a river running off the edge: the neighbour sees the water too. Not a canal's: a stream along
-        // the edge one tile saw and the other didn't, the road met its other half 0.72 m lower there)
-        const held = [...atEdge, ...[0, P.length - 1].filter((i) => edge[i] < 1.5 && water[i] && river[i])];
+        // (a road over water at the edge that isn't mapped as a bridge: down to the shared ground there. The other tile may
+        // see no water, and the two met 0.72 m apart, and 2.3 m)
+        const held = atEdge;
         for (let i = 0; i < P.length; i++) if (!held.some((a) => Math.abs(D[a] - D[i]) < 200)) ex[i] = Math.min(ex[i], edge[i] * rk);
         // a ramp is back on the ground where it crosses another road's carriageway (held up, it was a slab across the
         // street from nowhere); from there it may climb more steeply (12 %) to the span. The span itself as it is
@@ -1466,6 +1533,8 @@ export class KeralaTile {
             for (let i = P.length - 2; i >= 0; i--) if (!wet[i]) ex[i] = Math.min(ex[i], ex[i + 1] + (D[i + 1] - D[i]) * 0.12);
           }
         }
+        // (a bridge at the tile's edge: exactly the level both halves know, whatever is higher further on coming down to it)
+        for (const a of atEdge) { ex[a] = want[a] - prof[a]; for (let i = 0; i < P.length; i++) ex[i] = Math.min(ex[i], ex[a] + Math.abs(D[i] - D[a]) * 0.1); }
         for (let i = 0; i < P.length; i++) if (ex[i] > 0) { if (ex[i] > 0.3) raised[i] = 1; prof[i] += ex[i]; }
       }
       // back to the pieces
@@ -1495,7 +1564,9 @@ export class KeralaTile {
           const o = node.get(k), c = x.r.flags & 8 ? -1 : x.r.cls + (x.r.flags & 16 ? 0.5 : 0);
           if (!o || c < o[2]) node.set(k, [yy[i], 1, c, (o?.[3] || 0) + 1, raised[map[i]]]); else if (c === o[2]) { o[0] += yy[i]; o[1]++; o[3]++; o[4] |= raised[map[i]]; } else o[3]++;
         }
-        roads.push((x.R = { hw: x.hw, P: x.P, prof: yy, joins, wet: ww, cls: x.r.cls, up: map.map((ci) => raised[ci]), tj: x.tj, tjOn: x.tjOn, src: x }));
+        // (the level both tiles know at the edge: kept for the end, see _settle)
+        const rim = []; for (const i of [0, x.P.length - 1]) if (Math.min(x.P[i][0], x.P[i][1], TILE - x.P[i][0], TILE - x.P[i][1]) < 0.01) rim.push([i, yy[i]]);
+        roads.push((x.R = { rim, hw: x.hw, P: x.P, prof: yy, joins, wet: ww, cls: x.r.cls, up: map.map((ci) => raised[ci]), tj: x.tj, tjOn: x.tjOn, src: x }));
         x.r.surf = { P: x.P, y: yy, hw: x.hw, at: x.at };   // the road's own surface (drawn and driven on): see _surfAt
       }
     }
@@ -1847,6 +1918,11 @@ export class KeralaTile {
   // runs: the roads, chained (see _gradeRoads): C[i] = [road, its sample]; RI: each road's index
   *_settle(runs, RI) {
     yield 'grade:settle';
+    // (at the tile's edge the level both tiles agree on, before any junction moved it: one 17 m from the edge had lifted
+    // a road's end there by a metre. Where roads meet right on the edge, the greatest one's)
+    { const rim = new Map(), rk = ([e, n]) => Math.round(e) * 10000 + Math.round(n);
+      for (const q of runs) for (const [R] of q.parts) for (const [i, y] of R.rim) { const k = rk(R.P[i]), o = rim.get(k); if (!o || R.cls < o[1]) rim.set(k, [y, R.cls]); }
+      for (const q of runs) for (const [R] of q.parts) for (const [i] of R.rim) R.prof[i] = rim.get(rk(R.P[i]))[0]; }
     // every chain's points in one row: where, how high, how far to the next
     let M = 0; for (const q of runs) { q.o = M; M += q.C.length; }
     const E = new Float64Array(M), Nn = new Float64Array(M), Y = new Float64Array(M), D = new Float64Array(M), Rn = new Int32Array(M), Hw = new Float32Array(M), Cl = new Float32Array(M), Up = new Uint8Array(M), Fix = new Uint8Array(M), Run = new Int32Array(M);
@@ -1862,7 +1938,9 @@ export class KeralaTile {
     // (A, V: the piece of the lesser it is on and how far along; B, U: the greater's; W: how much it counts)
     const A = [], V = [], B = [], U = [], W = [], SG = new Map(), gk = (e, n) => Math.floor(e / 16) * 100000 + Math.floor(n / 16);
     for (let g = 0; g < M; g++) if (!last(g)) { const k = gk((E[g] + E[g + 1]) / 2, (Nn[g] + Nn[g + 1]) / 2); let L = SG.get(k); if (!L) SG.set(k, L = []); L.push(g); }
-    const near = new Map(), cand = [];
+    // (ties: two greater roads a lesser one runs from one to the other of, over a few metres of open ground - the link
+    // between a highway's two carriageways. 0.6 m apart in height, all of it was climbed in the 2 m between their edges)
+    const near = new Map(), cand = [], ties0 = []; let was = null;
     for (let g = 0; g < M; g++) {
       if ((g & 63) === 63 && this._due()) { yield 'grade:settle+'; this._ys = performance.now(); }
       if (last(g)) continue;
@@ -1892,8 +1970,19 @@ export class KeralaTile {
             const q = Run[j] * 3 + s + 1, o = near.get(q); if (!o || d < o[2]) near.set(q, [j, u, d, s]);
           }
         }
+        let top = null; for (const q of near.values()) if (!q[3] && Run[q[0]] !== Run[g] && !(top && Cl[top[0]] <= Cl[q[0]])) top = q;
+        if (top) {
+          const at = D[g] + len * v;
+          if (was && was[0] === Run[g] && Run[was[1]] !== Run[top[0]] && at - was[3] < 6) ties0.push([was[1], was[2], top[0], top[1]]);
+          was = [Run[g], top[0], top[1], at];
+        }
         for (const [j, u, d, s] of near.values()) { A.push(g); V.push(v); B.push(j); U.push(u); W.push(tip && !s ? 1 : _smooth(Math.min(1, ((s ? Hw[j] : Hw[j] + 0.7) - d) / 0.8 + 0.05))); }
       }
+    }
+    for (const [a, ua, b, ub] of ties0) {
+      if (Up[a] || Up[a + 1] || Up[b] || Up[b + 1] || Math.abs(Y[a] + (Y[a + 1] - Y[a]) * ua - Y[b] - (Y[b + 1] - Y[b]) * ub) > 1.5) continue;
+      const sw = Cl[a] < Cl[b] || (Cl[a] === Cl[b] && Rn[a] < Rn[b]);
+      A.push(sw ? b : a); V.push(sw ? ub : ua); B.push(sw ? a : b); U.push(sw ? ua : ub); W.push(0.5);
     }
     // the steepest and the sharpest a road is let be (a highway less than a lane)
     const steep = (g) => (Cl[g] <= 3 ? 0.13 : Cl[g] <= 5 ? 0.18 : 0.22), bendMax = BEND_MAX;
@@ -2054,7 +2143,7 @@ export class KeralaTile {
       const all = [contour, ...holes].flat();
       // a hill pond or reservoir: level with its lowest shore
       let y = k === 9 ? 0 : this.waterLevel;
-      if (k !== 9) { let lo = Infinity; for (const q of contour) { const h = this._h0At(-q.x, q.y); if (h < lo) lo = h; } if (lo >= INLAND) y = lo - 0.4; }
+      if (k !== 9) { let lo = Infinity; for (const q of contour) { const h = this._h0At(-q.x, q.y); if (h < lo) lo = h; } if (lo >= INLAND) y = lo - 0.4; y = this._pondY?.get(rr) ?? y; }   // (by a road: see _sinkPonds)
       const pos = new Float32Array(all.length * 3);
       all.forEach((p, i) => { pos[i * 3] = p.x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = p.y; });
       const g = new THREE.BufferGeometry();
@@ -2145,7 +2234,7 @@ export class KeralaTile {
       const j = L[0] === r ? 2 : 0, o = L[j], so = L[j + 1];
       if (o === r || !so || Math.abs(hwOf(o) - hwOf(r)) > 0.6 || !!o.dirt !== !!r.dirt) return null;
       const m = way(r, s), w = way(o, so), c = -(m[0] * w[0] + m[1] * w[1]);   // (c: 1 straight on, 0 a square corner)
-      if (c < -0.3 || c > 0.9998) return null;
+      if (c < -0.55 || c > 0.9998) return null;
       return s > 0 ? [-w[0], -w[1]] : w;
     };
     return [at(r.pts[0], 1), at(r.pts[r.pts.length - 1], -1)];
@@ -2329,7 +2418,7 @@ export class KeralaTile {
         Q.push(b);
       }
       const rows = [];
-      const g = yield* this._ribbonSteps(Q, hw, ys(0), 7, rows, P === r.pts ? this._joinDirs(r) : null);
+      const g = yield* this._ribbonSteps(Q, hw, ys(0), 7, rows, this._joinDirs(r)?.map((q, i) => (P === r.pts || P[i ? P.length - 1 : 0] === r.pts[i ? r.pts.length - 1 : 0] ? q : null)) || null);   // (an end run on past the tile's edge has none)
       if (!g) continue;
       // (what the wheels drive on: see _drawnAt. And where it runs on past the edge, which way: the next tile's own strip
       // rules there, where it has one - see roadSurface)
@@ -2652,7 +2741,7 @@ export class KeralaTile {
           box(1.6, 1.6, top, top + 0.6, [0.45, 0.43, 0.4]); box(1.0, 0.85, top + 0.6, top + 7, cream); box(1.05, 1.05, top + 7, top + 8.4, face); box(1.15, 0.05, top + 8.4, top + 9.6, roof);
         } else box(0.5, 0.35, top, top + 2.2, [0.68, 0.64, 0.55]);
         // solid: an octagon of two crossed boxes inside the kerb
-        for (const ang of [0, Math.PI / 4]) this.colliders.push({ cx: -(this.E0 + ce), cz: this.N0 + cn, hx: rin * 0.86, hz: rin * 0.86, cos: Math.cos(ang), sin: Math.sin(ang), angle: ang, h: top, kind: 'barrier', minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 });
+        for (const ang of [0, Math.PI / 4]) this.colliders.push({ cx: -(this.E0 + ce), cz: this.N0 + cn, hx: rin * 0.75, hz: rin * 0.75, cos: Math.cos(ang), sin: Math.sin(ang), angle: ang, h: top, kind: 'barrier', minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 });
         (this.roundabouts ||= []).push({ x: -(this.E0 + ce), z: this.N0 + cn, r: rin });
       }
     }

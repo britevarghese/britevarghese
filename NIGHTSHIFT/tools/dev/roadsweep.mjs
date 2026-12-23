@@ -67,7 +67,7 @@ const setup = async () => {
     try { const it = W._buildSteps(t); while (!it.next().done); } catch (e) { W._unloadTile(R.t, t); return { ...R, err: (e.stack || e.message).split('\n').slice(0, 3).join(' < ') }; }
     // the water's surface as drawn: lakes, rivers and the sea by their outlines, canals and streams by their lines
     const polys = [];
-    for (const [k, rr] of t.data.w || []) { const D = rr.map((l) => dec(l)); if (D[0].length < 3) continue; let y = k === 9 ? 0 : t.waterLevel, lo = Infinity, b = [1e9, -1e9, 1e9, -1e9]; for (const [e, n] of D[0]) { lo = Math.min(lo, t._h0At(e, n)); b = [Math.min(b[0], e), Math.max(b[1], e), Math.min(b[2], n), Math.max(b[3], n)]; } if (k !== 9 && lo >= 4) y = lo - 0.4; polys.push({ D, y, b }); }
+    for (const [k, rr] of t.data.w || []) { const D = rr.map((l) => dec(l)); if (D[0].length < 3) continue; let y = k === 9 ? 0 : t.waterLevel, lo = Infinity, b = [1e9, -1e9, 1e9, -1e9]; for (const [e, n] of D[0]) { lo = Math.min(lo, t._h0At(e, n)); b = [Math.min(b[0], e), Math.max(b[1], e), Math.min(b[2], n), Math.max(b[3], n)]; } if (k !== 9 && lo >= 4) y = lo - 0.4; y = t._pondY?.get(rr) ?? y; polys.push({ D, y, b }); }
     const water = (e, n) => {
       let y = -Infinity;
       for (const P of polys) { if (P.y <= y || e < P.b[0] || e > P.b[1] || n < P.b[2] || n > P.b[3]) continue; let c = false; for (const R of P.D) for (let i = 0, j = R.length - 1; i < R.length; j = i++) if ((R[i][1] > n) !== (R[j][1] > n) && e < ((R[j][0] - R[i][0]) * (n - R[i][1])) / (R[j][1] - R[i][1]) + R[i][0]) c = !c; if (c) y = P.y; }

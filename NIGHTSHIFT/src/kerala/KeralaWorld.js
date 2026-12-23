@@ -212,7 +212,7 @@ export class KeralaWorld {
 
   _setBack(spots, hx, hz) {
     if (!spots?.length) return spots;
-    const onRd = (x, z) => { const o = this.tileAt(x, z); return !!o?.ready && o.onRoad(-x - o.E0, z - o.N0, 0.4, -1, 7); };
+    const onRd = (x, z) => { const o = this.tileAt(x, z); return !!o?.ready && o.onRoad(-x - o.E0, z - o.N0, 0.4, -1, 8); };   // (a service road too: a bus shelter stood across one's mouth)
     let lanes = [];
     const nearLane = (x, z) => {
       // (each piece of each lane first by its box, 2.2 m round it, and its points read by index: by its x alone, within
@@ -249,14 +249,15 @@ export class KeralaWorld {
   *_laneGridSteps(t, G, due) {
     const grid = new Map(), x0 = -(t.E0 + TILE) - 60, x1 = -t.E0 + 60, z0 = t.N0 - 60, z1 = t.N0 + TILE + 60;
     // (a lane at a time in a plain function: see _buildings)
-    const lay = (pts) => {
+    // (sv 1: a service road's middle. A wall reaching over it is only drawn in, never taken away: see _clearLanes)
+    const lay = (pts, sv = 0) => {
       for (let i = 1; i < pts.length; i++) {
         const ax = pts[i - 1][0], az = pts[i - 1][1], bx = pts[i][0], bz = pts[i][1], L = hyp(bx - ax, bz - az);
         // (the tiles round it have their lanes in too: only the ones by this tile's colliders)
         if (Math.max(ax, bx) < x0 || Math.min(ax, bx) > x1 || Math.max(az, bz) < z0 || Math.min(az, bz) > z1) continue;
         for (let d = 0; d <= L; d += 1.5) {
           const x = ax + (bx - ax) * Math.min(1, d / L), z = az + (bz - az) * Math.min(1, d / L), k = Math.floor(x / G) * 100003 + Math.floor(z / G), g = grid.get(k);
-          if (g) g.push(x, z); else grid.set(k, [x, z]);
+          if (g) g.push(x, z, sv); else grid.set(k, [x, z, sv]);
         }
       }
     };
@@ -265,6 +266,7 @@ export class KeralaWorld {
       if ((++n & 15) === 0 && due()) yield 'world:clear+grid';
       if (l.edge.cls <= 7) lay(l.pts);
     }
+    for (const r of t.roads) if (r.cls === 8 && !(r.flags & 6)) { if ((++n & 15) === 0 && due()) yield 'world:clear+grid'; lay(r.pts.map(([e, nn]) => [-(t.E0 + e), t.N0 + nn]), 1); }
     return grid;
   }
 
@@ -289,18 +291,19 @@ export class KeralaWorld {
       const r = hyp(c.hx, c.hz) + 1;
       // (a building's corner a little way into one: its solid box is drawn in on that side. Gone altogether, for a corner
       // 0.1 m in, a car drove in through the walls of the whole house)
-      let hit = false, x0 = 0, x1 = 0, z0 = 0, z1 = 0;
-      const body = c.kind === 'building' && c.hx > 2 && c.hz > 2;
+      let hit = false, x0 = 0, x1 = 0, z0 = 0, z1 = 0, sv0 = true;   // (sv0: only service roads so far)
+      const body = c.kind === 'building' && c.hx > 2 && c.hz > 2, m = body ? 1.05 : 0.85;   // (the lane's points are 1.5 m apart: a corner between two)
       for (let gx = Math.floor((c.cx - r) / G); gx <= Math.floor((c.cx + r) / G) && !hit; gx++) for (let gz = Math.floor((c.cz - r) / G); gz <= Math.floor((c.cz + r) / G) && !hit; gz++) {
         const P = grid.get(gx * 100003 + gz); if (!P) continue;
-        for (let j = 0; j < P.length && !hit; j += 2) { const dx = P[j] - c.cx, dz = P[j + 1] - c.cz, lx = dx * c.cos - dz * c.sin, lz = dx * c.sin + dz * c.cos, ix = c.hx + 0.85 - Math.abs(lx), iz = c.hz + 0.85 - Math.abs(lz);
+        for (let j = 0; j < P.length && !hit; j += 3) { const dx = P[j] - c.cx, dz = P[j + 1] - c.cz, lx = dx * c.cos - dz * c.sin, lz = dx * c.sin + dz * c.cos, ix = c.hx + m - Math.abs(lx), iz = c.hz + m - Math.abs(lz);
           if (ix <= 0 || iz <= 0) continue;
-          if (!body || Math.min(ix, iz) > 1.6) { hit = true; continue; }
+          if (!body || Math.min(ix, iz) > 1.6) { hit = !P[j + 2]; continue; }
+          if (!P[j + 2]) sv0 = false;
           if (ix < iz) { if (lx > 0) x1 = Math.max(x1, ix); else x0 = Math.max(x0, ix); } else if (lz > 0) z1 = Math.max(z1, iz); else z0 = Math.max(z0, iz);
         }
       }
       if (!hit && (x0 || x1 || z0 || z1)) {
-        if (x0 + x1 > c.hx || z0 + z1 > c.hz) hit = true;
+        if (x0 + x1 > c.hx || z0 + z1 > c.hz) hit = !sv0;
         else { this.collision.remove(c); const mx = (x0 - x1) / 2, mz = (z0 - z1) / 2; c.cx += mx * c.cos + mz * c.sin; c.cz += -mx * c.sin + mz * c.cos; c.hx -= (x0 + x1) / 2; c.hz -= (z0 + z1) / 2; this.collision.add(c); }
       }
       if (hit) { this.collision.remove(c); t.colliders.splice(t.colliders.indexOf(c), 1); }

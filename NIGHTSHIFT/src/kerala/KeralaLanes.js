@@ -49,7 +49,10 @@ function joinDeadEnds(driven) {
         const R = driven[rj].P, a = R[i], b = R[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1;
         const t = Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dz) / l2));
         const px = a[0] + dx * t, pz = a[1] + dz * t, d = hyp(px - q[0], pz - q[1]);
-        if (d < bd) { bd = d; best = { rj, i, t, p: [px, pz] }; }
+        // (on its carriageway or just at its edge. Further off, the tile has run the road on to it where it was going that
+        // way (KeralaTile._joinGaps); where it hasn't, there is no road between the two: two lanes ending side by side on a
+        // hillside 5 m apart were joined over the bare slope, a drop of 1.2 m)
+        if (d < bd && d < ROAD_HALF[driven[rj].r.cls] + 0.6) { bd = d; best = { rj, i, t, p: [px, pz] }; }
       }
       if (!best) continue;
       const R = driven[best.rj].P;
