@@ -17,7 +17,7 @@ import { DRIVER_IDS } from '../game/Drivers.js';
 import { idle } from '../core/Idle.js';
 
 const LOAD = 190, GONE = 320, SHOW = 130, SHADOW = 45;  // m: loaded from, let go of beyond, drawn within, casting a shadow within
-const MOST = { low: 3, medium: 5, high: 8, ultra: 12 };  // the nearest so many at once, by the graphics level
+const MOST = { low: 5, medium: 7, high: 9, ultra: 12 };  // the nearest so many at once, by the graphics level
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x), smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
 const V = () => new THREE.Vector3(), _a = V(), _b = V(), _c = V(), _t = V(), _h = V(), _q = new THREE.Quaternion();
@@ -226,7 +226,8 @@ export class People {
     this.world = world; this.renderer = renderer; this.keep = keep;
     this.all = []; this.known = new Set(); this.using = new Map();
     this.here = [];                                         // (those drawn just now, on their feet)
-    this.busy = false; this.next = 0; this.own = null;       // (own: our driver)
+    this.busy = false; this.next = 0; this.own = new Set();  // (own: the drivers of everyone here)
+    this.shared = null;                                     // (game/Shared.js: whose game each camp of them lives in)
     this.group = new THREE.Group(); this.group.name = 'people'; renderer.scene.add(this.group);
     this.free = (x, z) => footing(world, x, z);
     this.company = null; this.now = { hour: 12, rain: false }; this.talk = true;
@@ -265,26 +266,40 @@ export class People {
     for (const r of this.world.regions) {
       if (this.known.has(r.id)) continue;
       this.known.add(r.id);
-      const marks = (r.map.landmarks || []).map((l) => ({ type: l.type, x: l.x + r.cx, z: l.z + r.cz }));
+      const those = [], marks = (r.map.landmarks || []).map((l) => ({ type: l.type, x: l.x + r.cx, z: l.z + r.cz }));
       for (const p of folkOf(r.world, r.map.landmarks || [], this.keep(r))) {
         const beacons = (r.map.beacons || []).map((b) => ({ name: b.name, x: b.x + r.cx, z: b.z + r.cz })), porch = p.porch && { ...p.porch, x: p.porch.x + r.cx, z: p.porch.z + r.cz };
         this.all.push({ who: new Bystander({ ...p, x: p.x + r.cx, z: p.z + r.cz, porch, seats: p.seats.map(([x, z, h, yaw]) => [x + r.cx, z + r.cz, h, yaw]), region: r.id, beacons, marks }), fig: null, skip: 0, dt: 0, y: null });
+        those.push(this.all.at(-1).who);
       }
+      this.shared?.add(r.id, those);
     }
   }
 
-  /** dt s on: eye (the camera's place), trucks as Bystander.update has them (kind, dirty, dented too: Company.moment); now: { hour, rain }. */
-  update(dt, eye, trucks, now = this.now) {
-    const here = this.here; here.length = 0;
+  /** What they are called, and whose model they are: someone else where one of us would stand twice. */
+  nameOf(w) {
+    if (!w.name) { let k = DRIVER_IDS.indexOf(w.id); for (let n = 0; n < DRIVER_IDS.length && this.own.has(DRIVER_IDS[k]); n++) k = (k + 7) % DRIVER_IDS.length; w.name = DRIVER_IDS[k]; }
+    return w.name;
+  }
+
+  /**
+   * dt s on: eyes (the camera's place, and where our friends are), trucks as Bystander.update has them (kind, dirty,
+   * dented too: Company.moment); now: { hour, rain }. Those near a friend live on too, seen from here or not.
+   */
+  update(dt, eyes, trucks, now = this.now) {
+    const here = this.here, E = [eyes].flat(), eye = E[0], among = E.length > 1; here.length = 0;
     if ((this.next -= dt) <= 0) { this.next = 0.5; if (this.known.size !== this.world.regions.length) this.join(); this.fetch(eye); }
     for (const p of this.all) {
-      if (!p.fig) continue;
+      const lives = among && p.who.camp?.any < LOAD;
+      if (!p.fig && !lives) continue;
       // (at the wheel of their truck: core/Game.js draws them there)
-      if (p.who.riding) { p.fig.group.visible = false; p.fig.hush(); p.dt = 0; continue; }
+      if (p.who.riding) { if (p.fig) { p.fig.group.visible = false; p.fig.hush(); } p.dt = 0; continue; }
       const w = p.who, d = Math.hypot(w.x - eye.x, w.z - eye.z), near = trucks.filter((T) => Math.abs(T.x - w.x) < 60 && Math.abs(T.z - w.z) < 60);
-      const o = w.update(Math.min(dt, 0.1), near, this.free), g = p.fig.group;
-      p.dt += dt;
-      if (p.ready) here.push(w);
+      this.nameOf(w);
+      const o = w.update(Math.min(dt, 0.1), near, this.free);
+      if (p.ready || lives) here.push(w);
+      if (!p.fig) continue;
+      const g = p.fig.group; p.dt += dt;
       g.visible = d < SHOW && p.ready;
       if (!g.visible) continue;
       // (up and down a porch's edge, and onto a seat, in a moment, not at once)
@@ -299,7 +314,8 @@ export class People {
       p.fig.pose(o, w.gait, w.speed, w.stance, w.t, (w.gaze.turn - o.turn) * 0.25, p.dt); p.dt = 0;
       g.position.copy(at); g.rotation.y = turned; parent?.add(g);
     }
-    if (this.company) { this.company.talk = this.talk; this.company.update(dt, here, eye, now); }
+    // (those whose camp lives here think here; with friends about, what they say is for them as well)
+    if (this.company) { this.company.talk = this.talk || among; this.company.update(dt, here.filter((w) => w.camp?.mine !== false), E, now); }
   }
 
   /** What they are saying, over their head: as big as can be read from here. */
@@ -327,7 +343,8 @@ export class People {
     let best = null, bd = LOAD, last = null, ld = 0, n = 0;
     for (const p of this.all) {
       const d = Math.hypot(p.who.x - eye.x, p.who.z - eye.z);
-      if (p.fig && d > GONE && !p.who.riding) this.leave(p);
+      // (someone else after all, as their keeper tells it: brought anew)
+      if (p.fig && p.ready && !p.who.riding && (d > GONE || p.as !== p.who.name)) this.leave(p);
       else if (!p.fig && d < bd) { bd = d; best = p; }
       if (p.fig) { n++; if (d > ld && !p.who.riding) { ld = d; last = p; } }
     }
@@ -338,8 +355,7 @@ export class People {
   }
 
   async bring(p) {
-    // (someone else where our own driver would stand)
-    p.as = p.who.id === this.own ? DRIVER_IDS[(DRIVER_IDS.indexOf(p.who.id) + 7) % DRIVER_IDS.length] : p.who.id;
+    p.as = this.nameOf(p.who);
     const A = await loadDriverAssets(p.as);
     if (!A) { this.all.splice(this.all.indexOf(p), 1); return; }
     await idle(8);
@@ -348,7 +364,7 @@ export class People {
     f.group.visible = false;
     await idle(8);
     this.group.add(f.group);
-    p.fig = f; p.ready = false; p.who.name = p.as;
+    p.fig = f; p.ready = false;
     for (const g of Object.values(f.props)) g.visible = true;       // (their shaders with the rest)
     this.using.set(p.as, (this.using.get(p.as) || 0) + 1);
     f.shadow(true);

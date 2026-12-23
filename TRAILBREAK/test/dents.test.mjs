@@ -18,7 +18,7 @@ register('data:text/javascript,' + encodeURIComponent(`
 const THREE = await import('three');
 const { TruckModel } = await import('../src/render/TruckModel.js');
 
-const truck = (geometry) => ({ bodyOffset: { x: 0, y: 0, z: 0 }, dentMeshes: [new THREE.Mesh(geometry)] });
+const truck = (geometry) => ({ detail() {}, bodyOffset: { x: 0, y: 0, z: 0 }, dentMeshes: [new THREE.Mesh(geometry)] });
 const dent = [{ p: [0, 0, 0.5], d: [0, 0, -1], depth: 0.1, r: 0.4 }];
 const press = (t, d = dent) => TruckModel.prototype.applyDents.call(t, d);
 

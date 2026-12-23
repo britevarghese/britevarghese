@@ -196,6 +196,8 @@ export class Bystander {
       const k = Math.min(1, this.speed * dt / dist);
       this.x += (go.x - this.x) * k; this.z += (go.z - this.z) * k;
     }
+    // (told where they are by whoever's game they live in: put right as they go, game/Shared.js)
+    if (this.drift) { const k = Math.min(1, dt * 1.5), D = this.drift; this.x += D.x * k; this.z += D.z * k; D.x *= 1 - k; D.z *= 1 - k; if (Math.hypot(D.x, D.z) < 0.03) this.drift = null; }
     this.gait += this.speed * dt * (this.speed > 2.2 ? 3.1 : 4.3);
     this.clear(trucks);
     // the head: a truck near them, who they are with, what they are at, or here and there
@@ -339,14 +341,14 @@ export class Company {
     this.asking = 0; this.talk = true; this.thoughts = 0; this.sayT = 0;
   }
 
-  /** dt s on: folk (those drawn), eye ({ x, z }: who hears them), now: { hour, rain }. After their own update. */
-  update(dt, folk, eye, now) {
-    this.sayT -= dt;
+  /** dt s on: folk (those about), eyes (who hears them: { x, z }, or a list of them), now: { hour, rain }. After their own update. */
+  update(dt, folk, eyes, now) {
+    this.sayT -= dt; const E = [eyes].flat(), hears = (p) => E.reduce((d, e) => Math.min(d, Math.hypot(p.x - e.x, p.z - e.z)), Infinity);
     let best = null, least = Infinity;
     for (const p of folk) {
       p.minded = true;
       if (p.ride?.state === 'boarding') continue;            // (off to their truck: nothing else till they are in it)
-      const d = Math.hypot(p.x - eye.x, p.z - eye.z);
+      const d = hears(p);
       if (d > THINK) { if (p.idle) p.left = 5; continue; }
       // (what a truck does by them comes before what they were at)
       if (p.news && p.fleeing <= 0 && p.speed < 2 && (p.at > 1.2 || p.act === 'stand') && !(p.line && p.line.left > 0.6)) { p.news = false; p.left = 0; p.post = { x: p.x, z: p.z, yaw: p.yaw }; }
@@ -355,7 +357,7 @@ export class Company {
       const w = d - (p.heard ? 30 : 0) - (p.truck === 'none' ? 0 : 15);
       if (w < least) { least = w; best = p; }
     }
-    if (best && this.asking < 1) this.wonder(best, folk, Math.hypot(best.x - eye.x, best.z - eye.z), now);
+    if (best && this.asking < 1) this.wonder(best, folk, hears(best), now);
   }
 
   /** Their moment, as the model was taught them (tools/mind/corpus.py). */

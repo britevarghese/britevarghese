@@ -30,6 +30,14 @@
  *   client -> server  {t:'damage', d}          -> room {t:'damage', id, d}   (what is broken on that truck: glass, lamps,
  *                       flat tyres, steam, smoke, toe and the latest dents; kept for whoever joins later)
  *   client -> server  {t:'ping', time}         -> client {t:'pong', time, echo}
+ *   the people of the world and their trucks (src/game/Shared.js): each camp of them is lived out on one player's
+ *   machine, who tells the others; the server only says whose (welcome's folk: [[camp, id, free]...]; its presence
+ *   says that this server does so):
+ *   client -> server  {t:'folk', k:'take', c}  -> room {t:'folk', k:'own', c, id, free}   (one nobody has, or whose keeper
+ *                       has gone too far off, or has not been heard from in a while; else its keeper's, to them alone)
+ *   client -> server  {t:'folk', k:'drop', c}  -> room {t:'folk', k:'own', c, id, free:1} (still theirs till another takes it)
+ *   client -> server  {t:'folk', k:'s', l:[[camp, people, rides, all]...]} -> everyone else driving {t:'folk', k:'s', by, l}
+ *                       (their keeper's word: as it is but for its size and its strings)
  *   races (one at a time in a room; the clock is the server's, ms):
  *   client -> server  {t:'ev', k:'open', id}   -> room {t:'ev', k:'open', id, by, name, at, racers:[{id, name}]}
  *                       (at: when the countdown ends, RACE_LEAD from now; friends can join until then)
@@ -73,6 +81,9 @@ const EVENT_RX = /^[a-z]{2,16}$/;
 const LAYOUT_RX = /^[A-Za-z0-9_-]{0,24000}$/;   // a layout's share code (base64url)
 const MAP_RX = /^[a-z]{2,16}$/;
 const DEFAULT_MAP = 'ashwood';
+const CAMP_RX = /^[a-z]{2,16}:\d{1,2}$/;       // a camp of people: its map, and which of that map's
+const MAX_CAMPS = 200, MAX_FOLK = 24000;       // camps a room keeps the keepers of; characters of a keeper's word
+const FOLK_QUIET = 6000;       // ms: a keeper not heard from for so long can lose a camp to another
 
 function isNum(n) { return typeof n === 'number' && Number.isFinite(n); }
 function vec(a, n) { return Array.isArray(a) && a.length === n && a.every(isNum); }
@@ -83,6 +94,13 @@ function cleanStr(s, max, fallback) {
 }
 function round(n, k = 1000) { return Math.round(n * k) / k; }
 function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
+
+/** What a keeper says of a camp, tidied: numbers, short strings and lists of them, so deep and no deeper; the rest null. */
+function tidy(x, deep = 5) {
+  if (isNum(x)) return Math.abs(x) < 1e14 ? x : 0;
+  if (typeof x === 'string') return cleanStr(x, 140, '');
+  return Array.isArray(x) && deep > 0 ? x.slice(0, 64).map((y) => tidy(y, deep - 1)) : null;
+}
 
 /** A sanitized damage summary (src/physics/Damage.js summary()), or null. */
 function cleanDamage(d) {
@@ -120,6 +138,7 @@ class Room {
     this.race = null;              // { id, at, racers: Map(player id -> { name, time: undefined | null | s }) }
     this.layout = null;            // the map builder's props here (a share code), for whoever joins
     this.weather = null;           // 'clear' or 'rain', as the last player to change it left it
+    this.camps = new Map();        // the people's camps: which -> { id: who lives them out (0: nobody), free, at: last heard }
     this.broken = new Set();       // what has been knocked down here (World keys), for whoever joins
     this.nextId = 1;
     this.emptySince = Date.now();
@@ -136,6 +155,7 @@ class Room {
       players: [...this.players.values()].filter((p) => p !== player).map((p) => ({ id: p.id, name: p.name, ...(p.dmg ? { dmg: p.dmg } : {}), ...(p.voice ? { voice: 1, mic: p.mic ? 1 : 0, mute: p.mute ? 1 : 0 } : {}) })),
       beacons: [...this.beacons.keys()],
       race: this.race ? { id: this.race.id, at: this.race.at, racers: this.racerList() } : null,
+      folk: [...this.camps].filter(([, C]) => C.id).map(([c, C]) => [c, C.id, C.free ? 1 : 0]),
       ...(this.layout ? { layout: this.layout } : {}),
       ...(this.weather ? { weather: this.weather } : {}),
       ...(this.broken.size ? { broken: [...this.broken] } : {}),
@@ -149,6 +169,7 @@ class Room {
     this.players.delete(player.id);
     if (this.size === 0) this.emptySince = Date.now();
     this.broadcast({ t: 'leave', id: player.id, name: player.name });
+    for (const [c, C] of this.camps) if (C.id === player.id) { this.camps.delete(c); this.broadcast({ t: 'folk', k: 'own', c, id: 0, free: 1 }); }
     const me = this.race?.racers.get(player.id);
     if (me && me.time === undefined) { me.time = null; this.checkRace(); }
     this.log(`[room ${this.code}] ${player.name} (#${player.id}) left, ${this.size}/${this.maxPlayers}`);
@@ -228,10 +249,37 @@ class Room {
         this.send(to, { t: 'rtc', from: player.id, d: msg.d });
         return;
       }
+      case 'folk':
+        this.folk(player, msg);
+        return;
       case 'ev':
         this.event(player, msg);
         return;
       default:
+    }
+  }
+
+  // ---- the people of the world: who lives out which camp of them
+  folk(player, msg, now = Date.now()) {
+    if (msg.k === 's') {
+      // (only of camps that are theirs)
+      const l = Array.isArray(msg.l) ? msg.l.slice(0, 16).filter((x) => Array.isArray(x) && this.camps.get(x[0])?.id === player.id) : [];
+      if (!l.length || JSON.stringify(l).length > MAX_FOLK) return;
+      for (const x of l) this.camps.get(x[0]).at = now;
+      const data = JSON.stringify({ t: 'folk', k: 's', by: player.id, l: l.map((x) => tidy(x)) });
+      for (const p of this.players.values()) if (p !== player && p.driving) p.ws.send(data);
+      return;
+    }
+    const c = msg.c, C = this.camps.get(c);
+    if (typeof c !== 'string' || !CAMP_RX.test(c)) return;
+    if (msg.k === 'take') {
+      if (C && C.id !== player.id && !C.free && now - C.at < FOLK_QUIET) { this.send(player, { t: 'folk', k: 'own', c, id: C.id, free: 0 }); return; }
+      if (!C && this.camps.size >= MAX_CAMPS) return;
+      this.camps.set(c, { id: player.id, free: false, at: now });
+      this.broadcast({ t: 'folk', k: 'own', c, id: player.id, free: 0 });
+    } else if (msg.k === 'drop' && C?.id === player.id) {
+      C.free = true;
+      this.broadcast({ t: 'folk', k: 'own', c, id: player.id, free: 1 });
     }
   }
 

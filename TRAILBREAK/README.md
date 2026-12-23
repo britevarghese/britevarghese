@@ -2278,8 +2278,8 @@ just said to them. It answers with what they do and what they say:
 - **Who they are:** Walter's knee foretells rain, Kenji photographs herons, Zoe is bored, Ravi is always hungry.
 
 It runs on your own computer, in a thread of its own (`src/game/mindWorker.js`): about a hundredth of a second to a thought,
-one thought at a time, no graphics card, no network, and nothing you do leaves the machine. Each player's people think for
-themselves, so friends in a room may see the same person at different things. **People's talk** in the pause menu turns the
+one thought at a time, no graphics card, no network, and nothing you do leaves the machine (but to your friends in your room,
+see below). **People's talk** in the pause menu turns the
 words off (they go on with their day). It only knows this world: it cannot hold a conversation with you.
 
 It was taught here from nothing (`tools/mind`): `corpus.py` holds everything it has ever heard, some 730 lines written by
@@ -2299,11 +2299,31 @@ alone, never moved along by hand while you are near (`src/game/Pilot.js`, `src/g
   they came and try another line, and at the last winch themselves to a tree. These come first whatever the mind says.
 
 They only set off for places that have been proven, in the dry: `tools/drives.mjs` drives every truck they might have there and back on
-each map, by the same driver, and only the drives all of them came home from are in `src/game/drives.js`. Within 150 m of you
-their truck is all physics (you can bump it, and it leaves ruts); beyond 200 m it goes along its way as a picture of itself; parked,
-it sleeps till something touches it. One truck at a time on low and medium graphics, two on high, three on ultra. Nobody sets
-off while you are in a race. As with their talk, each player's people drive for that player alone: a friend does not see them
-in the same place.
+each map, by the same driver, and only the drives all of them came home from are in `src/game/drives.js`. Within 110 m of a
+player their truck is all physics (you can bump it, and it leaves ruts); beyond 140 m it goes along its way as a picture of itself;
+parked, it sleeps till something touches it. Nobody sets off while you are in a race.
+
+Up to four trucks to a camp, on every graphics setting. Most of what a truck's physics cost was the ground: its fine relief
+worked out some forty times a step, 480 steps a second, at nearly the same places. For their trucks it is worked out once at
+points 10 cm apart and remembered (`src/world/Memo.js`; ruts, logs, rocks and water stay the world's own, as they are at that
+moment): a truck takes about a third of the time it did, and drives the same. On a computer that falls under 52 frames a
+second only the nearest of them are all physics.
+
+What they gave the graphics card was more yet: a model made to stand beside is up to six hundred thousand triangles, and its
+shadow four hundred thousand again. Beyond 24 m a truck, a friend's too, is drawn from a lighter copy of itself, and beyond 60 m
+from a lighter one yet (`src/render/Lighter.js`: the points in each cube as big as a pixel is from there made one): a quarter
+and a tenth of the triangles, and nothing to see of it. The shape that casts a truck's shadow, yours as well, is lighter for good.
+
+**The same for everyone in a room** (`src/game/Shared.js`). People who stand near each other are a camp, and each camp is lived
+out on one player's machine: its people think there and its trucks drive there, and that game tells the others what each is
+at, ten times a second. Everyone sees the same person say the same thing, and the same truck in the same place, a quarter of a
+second late, as with a friend's. The server says whose a camp is: the first to come near it. If they drive far off, leave, or
+their window is hidden for some seconds, a friend who is there takes it over, and the truck drives on from where it is. On a
+server older than this, each player has their own people, as before.
+
+**How it runs on your computer.** The pause menu's **Copy performance report** gives the last seconds of driving as text to paste:
+frames a second, the longest wait, the graphics card's time over a frame (where the browser tells it), and what your truck, theirs, the people and
+the drawing took. It holds nothing about who you are or who you play with.
 
 ## Project layout
 
@@ -2345,7 +2365,7 @@ src/render/               Renderer, Sky, Terrain (LOD patches), WorldView (the o
                           cabins), Posture (how the driver sits and moves), Splats and Lens (mud and water on the
                           camera's glass), ModeView and RouteLine (the party modes' circles, the way to go), People (those at the camps and villages)
 src/core/                 Game (the loop), Input, CameraRig
-src/game/                 Drivers (who can be at the wheel), Folk (the people about the place), Mind and mindWorker (the small language model they think with), Pilot, Rides and drives (how they drive, their trucks, and where to), Career (money, trucks, parts, best times), Events (the courses, runs, medals, races),
+src/game/                 Drivers (who can be at the wheel), Folk (the people about the place), Mind and mindWorker (the small language model they think with), Pilot, Rides and drives (how they drive, their trucks, and where to), Shared (the same people and trucks for a whole room), Career (money, trucks, parts, best times), Events (the courses, runs, medals, races),
                           EventPlay (events in the game: start lines, countdown, clock, prizes, races with friends),
                           Jobs and Delivery (the deliveries: the jobs and their loads; taking, loading, hauling, pay)
 src/audio/, src/net/, src/ui/   sound, multiplayer client, HUD and maps, the garage (Garage, GaragePreview)

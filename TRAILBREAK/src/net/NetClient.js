@@ -45,6 +45,7 @@ export class NetClient {
     this.offset = null;                // server clock - local clock (ms)
     this.sendT = 0;
     this.connected = false;
+    this.folk = null;                  // the people's camps, and who lives them out: [[camp, id, free]...] (null: a server that knows of none)
     this.warp = 0;
     this.ping = 0;
   }
@@ -77,7 +78,7 @@ export class NetClient {
         try { m = JSON.parse(e.data); } catch { return; }
         if (m.t === 'welcome') {
           clearTimeout(timer);
-          this.id = m.id; this.room = m.room; this.tickRate = m.tickRate; this.maxPlayers = m.maxPlayers; this.map = m.map || null; this.public = !!m.public;
+          this.id = m.id; this.room = m.room; this.tickRate = m.tickRate; this.maxPlayers = m.maxPlayers; this.map = m.map || null; this.public = !!m.public; this.folk = Array.isArray(m.folk) ? m.folk : null;
           if (Number.isFinite(m.time)) this.offset = m.time - clock();      // (the snapshots refine it: none come while the map loads)
           this.connected = true;
           for (const p of m.players) { const r = this.remote(p.id, p.name); if (p.dmg) r.dmg = p.dmg; r.voice = p.voice; r.mic = p.mic; r.mute = p.mute; }
@@ -114,15 +115,7 @@ export class NetClient {
           if (p.id === this.id) continue;
           live.add(p.id);
           const r = this.remote(p.id, p.name);
-          const last = r.snaps[r.snaps.length - 1], t = (Number.isFinite(p.s.ts) ? p.s.ts : m.time) / 1000;
-          if (last && p.s.warp !== last.s.warp) r.snaps.length = 0;             // a respawn: don't slide across the map
-          else if (last && t <= last.t) continue;                             // (the one we have, sent again)
-          r.snaps.push({ t, s: p.s });
-          if (r.snaps.length > 30) r.snaps.shift();
-          // how late their states come: the latest of late, easing back down a few ms a state
-          const lag = (now + this.offset) / 1000 - t;
-          r.lagHi = Math.max(lag, (r.lagHi ?? lag) - 0.003);
-          r.delayTarget = Math.min(MAX_DELAY, Math.max(MIN_DELAY, r.lagHi + 0.03));
+          this.take(r, p.s, m.time);
         }
         break;
       }
@@ -131,9 +124,32 @@ export class NetClient {
       case 'leave': this.remotes.delete(m.id); this.onEvent(m); break;
       case 'pong': this.ping = performance.now() - m.echo; break;
       case 'correction': this.onEvent(m); break;
+      case 'folk':
+        // (whose each camp is, kept from the start: the game may still be loading its map)
+        if (m.k === 'own' && this.folk) { this.folk = this.folk.filter(([c]) => c !== m.c); if (m.id) this.folk.push([m.c, m.id, m.free ? 1 : 0]); }
+        this.onEvent(m); break;
       default: this.onEvent(m);
     }
   }
+
+  /**
+   * A state of a truck's (r: { snaps }) into its buffer. apart: how long (s) between its states, where they come further
+   * apart than the server's ticks (the people's trucks, game/Shared.js): drawn that much further behind.
+   */
+  take(r, s, time = this.time, apart = 0) {
+    const last = r.snaps[r.snaps.length - 1], t = (Number.isFinite(s.ts) ? s.ts : time) / 1000;
+    if (last && s.warp !== last.s.warp) r.snaps.length = 0;             // a respawn: don't slide across the map
+    else if (last && t <= last.t) return;                             // (the one we have, sent again)
+    r.snaps.push({ t, s });
+    if (r.snaps.length > 30) r.snaps.shift();
+    // how late their states come: the latest of late, easing back down a few ms a state
+    const lag = this.time / 1000 - t;
+    r.lagHi = Math.max(lag, (r.lagHi ?? lag) - 0.003);
+    r.delayTarget = Math.min(MAX_DELAY, Math.max(MIN_DELAY, r.lagHi + 0.03 + apart));
+  }
+
+  /** Now, on the server's clock (ms). */
+  get time() { return clock() + (this.offset ?? 0); }
 
   send(o) { if (this.connected && this.ws.readyState === 1) this.ws.send(JSON.stringify(o)); }
   /** A voice frame, dropped when the connection is backed up (late speech is worse than a gap). */

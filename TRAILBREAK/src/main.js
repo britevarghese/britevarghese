@@ -501,6 +501,11 @@ function wireMenus(game, net) {
   $('opt-perf').onchange = () => game.showPerf($('opt-perf').checked);
   game.onPerf = (on) => { s.perf = on; $('opt-perf').checked = on; save(); };
   if (s.perf) game.showPerf(true);
+  $('perf-copy').onclick = async () => {
+    const text = game.perfReport(), b = $('perf-copy'), was = 'Copy performance report';
+    try { await navigator.clipboard.writeText(text); b.textContent = 'Copied: paste it where you like'; } catch { window.prompt('The report (Ctrl+C to copy it)', text); }
+    setTimeout(() => { b.textContent = was; }, 4000);
+  };
   $('opt-folk').checked = s.folkTalk !== false;
   $('opt-folk').onchange = () => { s.folkTalk = $('opt-folk').checked; if (game.people) game.people.talk = s.folkTalk; save(); };
   $('opt-lens').checked = s.lensMud !== false;

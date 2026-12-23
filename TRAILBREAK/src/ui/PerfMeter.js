@@ -35,6 +35,42 @@ export class FrameStats {
   }
 }
 
+/**
+ * What a frame's time goes on, over the last seconds of driving: kept all the while (it costs next to nothing), to be
+ * copied from the pause menu and sent to whoever looks into it (text: the machine and the game's own numbers, nothing of who plays or with whom).
+ */
+export class FrameReport {
+  /** gl: the WebGL context, for the graphics card's own time (where the browser tells it). */
+  constructor(gl = null) {
+    this.stats = new FrameStats(); this.parts = new Map(); this.last = 0; this.n = 0;
+    this.gl = gl; this.ext = gl?.getExtension?.('EXT_disjoint_timer_query_webgl2') || null; this.query = null; this.asked = false;
+  }
+
+  /** At the start of a frame; pause: none is being driven (the wait till the next is not one). */
+  frame(now = performance.now()) { if (this.last) this.stats.add(now - this.last); this.last = now; this.n++; }
+  pause() { this.last = 0; }
+
+  /** A part of the frame took `ms`: its average of late, and its worst (forgotten slowly). */
+  part(name, ms) { const p = this.parts.get(name); if (!p) this.parts.set(name, { ms, worst: ms }); else { p.ms += (ms - p.ms) * 0.02; p.worst = Math.max(ms, p.worst * 0.998); } }
+
+  /** Round the drawing: every so often the card is asked how long it took over it, and answers some frames later. */
+  gpuStart() {
+    const { gl, ext } = this; if (!ext) return;
+    if (this.query && !this.asked) {
+      if (gl.getParameter(ext.GPU_DISJOINT_EXT)) { gl.deleteQuery(this.query); this.query = null; } else if (gl.getQueryParameter(this.query, gl.QUERY_RESULT_AVAILABLE)) { this.part('graphics card', gl.getQueryParameter(this.query, gl.QUERY_RESULT) / 1e6); gl.deleteQuery(this.query); this.query = null; }
+    }
+    if (!this.query && this.n % 10 === 0) { this.query = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, this.query); this.asked = true; }
+  }
+  gpuEnd() { if (this.asked) { this.gl.endQuery(this.ext.TIME_ELAPSED_EXT); this.asked = false; } }
+
+  /** The report. about: lines of [what, how it is]. */
+  text(about) {
+    const s = this.stats.read(), L = [['frames', `${s.fps.toFixed(0)} a second (${s.ms.toFixed(1)} ms each), the longest wait ${s.worst.toFixed(0)} ms, ${s.late} late in 10 s`], ...about];
+    for (const [k, p] of this.parts) L.push([`time, ${k}`, `${p.ms.toFixed(2)} ms a frame, ${p.worst.toFixed(1)} at worst`]);
+    return `TRAILBREAK performance report\n${L.filter(([, v]) => v !== '' && v !== null && v !== undefined).map(([k, v]) => `${k}: ${v}`).join('\n')}\n`;
+  }
+}
+
 const big = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${Math.round(n / 1e3)}k` : String(Math.round(n)));
 
 /** The readout: el (its box in the HUD), gl (the three.js renderer, for what it drew). */

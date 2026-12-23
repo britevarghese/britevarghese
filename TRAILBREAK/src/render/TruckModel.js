@@ -10,6 +10,8 @@
 import * as THREE from 'three';
 import { lampLens } from './Lamps.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { lighterSlowly, triangles } from './Lighter.js';
+import { idle } from '../core/Idle.js';
 import { geckoBody, trekkerBody, shepherdBody, droverBody, bruiserBody, rhinoBody, coupeBody, u8Body, cabin } from './TruckBodies.js';
 import { truckAsset } from './TruckAssets.js';
 import { Driver } from './Driver.js';
@@ -67,6 +69,8 @@ const _m4 = new THREE.Matrix4(), _q4 = new THREE.Quaternion(), _e4 = new THREE.E
 
 /** The shadow a model body's own parts cast, joined (shadowProxy), by which parts they are. */
 const SHADOW_BODIES = new Map();
+// (lighter copies of a shape, for those seen from a way off: the shape -> { mid, far }; detail)
+const LIGHT = new WeakMap(), MID = 0.025, FAR = 0.07, SHADE = 0.03;     // m: a pixel's width some 25 m and 70 m off, and the finest a shadow shows
 const IDENTITY = new THREE.Matrix4();
 /**
  * A shape's points alone, with an index whether it had one or not, to be joined with others. (One without counted 0, 1,
@@ -1598,6 +1602,7 @@ export class TruckModel {
     this._v = new THREE.Vector3(); this._w = new THREE.Vector3(); this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._s = new THREE.Vector3();
     this.dirt = 0;
     this.updateWheels(spec.axles.flatMap((a) => [[a.sag, 0, 0], [a.sag, 0, 0]]));
+    this.level = 0;
     this.shadowProxy();
   }
 
@@ -1662,6 +1667,48 @@ export class TruckModel {
     }
   }
 
+  /**
+   * Its shapes made lighter for when it is seen from a way off (Lighter.js; detail), and the one that casts its shadow for
+   * good: in the page's idle time, once for all the trucks of its kind where they share them.
+   */
+  async lighten() {
+    if (this.light) return;
+    this.light = []; this.small = [];
+    const turn = () => idle(6), skip = new Set(this.shadowCasters), list = [], out = [];
+    this.driver?.group.traverse((x) => skip.add(x));
+    this.root.traverse((o) => {
+      if (!o.isMesh || skip.has(o) || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || !o.geometry.attributes.position) return;
+      const e = o.material.emissive, b = o.geometry.boundingSphere || (o.geometry.computeBoundingSphere(), o.geometry.boundingSphere);
+      if (b.radius < 0.09 && !(e && e.r + e.g + e.b > 0)) this.small.push(o);
+      if (triangles(o.geometry) > 600) list.push(o);
+    });
+    const made = async (g, k, cell, of) => { let L = LIGHT.get(g); if (!L) LIGHT.set(g, (L = {})); if (L[k] === undefined) { L[k] = await lighterSlowly(of || g, cell, turn); if (L[k] && g.userData.cached) L[k].userData.cached = true; } return L[k]; };
+    for (const P of this.shadowCasters || []) {
+      const g = P.geometry, q = triangles(g) > 6000 ? await made(g, 'shade', SHADE) : null; if (this.gone) return;
+      if (!q) continue;
+      for (const [key, was] of SHADOW_BODIES) if (was === g) SHADOW_BODIES.set(key, q);
+      P.geometry = q; g.dispose();
+    }
+    for (const o of list) {
+      const g = o.geometry; await turn(); if (this.gone) return;
+      const mid = await made(g, 'mid', MID), far = await made(g, 'far', FAR, mid); if (this.gone) return;
+      if (mid || far) out.push({ o, base: g, near: g, mid: mid || g, far: far || mid || g });
+    }
+    this.light = out; const at = this.level; this.level = 0; this.detail(at);
+  }
+
+  /** As fine as it is seen: from how far off (m) it is. */
+  detailAt(d) { const k = this.level, m = d * (k ? 1.1 : 1); this.detail(m > (k === 2 ? 66 : 60) ? 2 : m > 24 ? 1 : 0); }
+
+  /** 0: as it was made; 1 and 2: lighter (lighten), once there are such shapes. One bent or flattened keeps its own, but from far off. */
+  detail(level) {
+    if (level === this.level) return;
+    for (const L of this.light || []) { if (this.level === 0) L.near = L.o.geometry; L.o.geometry = level === 0 || (level === 1 && L.near !== L.base) ? L.near : level === 1 ? L.mid : L.far; }
+    // (and its smallest parts not at all, from far off)
+    for (const o of this.small || []) o.layers.mask = level === 2 ? 0 : 1;
+    this.level = level;
+  }
+
   setPaint(hex) { this.paint.color.set(hex); }
   setLights(on) {
     this.lampMats.forEach((m, i) => { m.emissiveIntensity = this.broken?.[i] ? 0 : on ? 3.5 : 0.15; });
@@ -1676,6 +1723,7 @@ export class TruckModel {
    * catches the light.
    */
   applyDents(dents) {
+    this.detail(0);
     const o = this.bodyOffset;
     for (const dent of dents) {
       const px = dent.p[0] - o.x, py = dent.p[1] - o.y, pz = dent.p[2] - o.z;
@@ -1716,6 +1764,7 @@ export class TruckModel {
    * tyres [4], the tie rod's toe (rad: the steering wheel stays where the driver holds it).
    */
   setDamage(glass, lights, flat, toe) {
+    this.detail(0);
     this.toe = toe || 0;
     if (this.screen) {
       const crack = glass >= 0.35;
@@ -2041,6 +2090,8 @@ export class TruckModel {
   }
 
   dispose() {
+    this.detail(0); this.gone = true;
+    for (const L of this.light || []) for (const g of [L.mid, L.far]) if (g !== L.base && !g.userData.cached) g.dispose();
     this.mirrors?.dispose();
     this.driver?.dispose?.();
     this.root.traverse((o) => { if (o.geometry && !o.geometry.userData.cached) o.geometry.dispose(); });

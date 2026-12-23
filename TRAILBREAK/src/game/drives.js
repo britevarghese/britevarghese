@@ -14,16 +14,15 @@ export const DRIVES = {
   },
   coast: {
     'station -1824,-819': ['Kashid Village', 'Kashid Beach', 'Rocky Point', 'First Hairpin'],
-    'garage -1808,-777': ['Kashid Village', 'Kashid Beach', 'Rocky Point', 'First Hairpin'],
+    'garage -1808,-777': ['Kashid Village', 'Kashid Beach', 'First Hairpin', 'Rocky Point'],
   },
   highfell: {
     'station -90,470': ['Fell Gate'],
-    'cabin 360,-100': ['East Top'],
   },
   kerala: {
     'station 52,40': ['Paddy Fields', 'Chai Kada', 'Thoovanam Pool', 'Kadavu Ford'],
-    'garage 12,46': ['Paddy Fields', 'Chai Kada', 'Thoovanam Pool', 'Kadavu Ford'],
-    'teafactory 64,-666': ['Thoovanam Top', 'Shola Forest'],
+    'garage 12,46': ['Paddy Fields', 'Chai Kada', 'Kadavu Ford', 'Thoovanam Pool'],
+    'teafactory 64,-666': ['Vadakku Peak', 'Thoovanam Top', 'Shola Forest'],
   },
   mudwater: {
     'station 255,580': ['Camp Ford', 'Tower Knoll', 'The Drowned Wood', 'The Pits'],
