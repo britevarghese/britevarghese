@@ -303,6 +303,14 @@ Object.assign(TRAFFIC_VEHICLES, {
   lorry: { name: 'Lorry', carType: 'muscle', params: TP({ mass: 10500, enginePower: 270, maxSpeed: 26, grip: 0.82, brakingForce: 52000, wheelBase: 3.93, trackWidth: 2.36, cgHeight: 1.4, gears: [6.6, 4.4, 2.8, 1.8, 1.25, 1.0], finalDrive: 5.1, redline: 2600, idle: 600, length: 7.8, width: 2.4, wheelRadius: 0.442 }) },
 });
 for (const id of ['ksrtc', 'pvtbus', 'pvtbus2']) TRAFFIC_VEHICLES[id] = { name: id === 'ksrtc' ? 'KSRTC bus' : 'Private bus', carType: 'muscle', params: TP({ mass: 10500, enginePower: 310, maxSpeed: 28, grip: 0.84, brakingForce: 52000, wheelBase: { ksrtc: 5.37, pvtbus: 5.04, pvtbus2: 5.78 }[id], trackWidth: { ksrtc: 2.03, pvtbus: 1.73, pvtbus2: 1.96 }[id], cgHeight: 1.35, gears: [6.0, 3.6, 2.2, 1.4, 1.0], finalDrive: 5.0, redline: 2600, idle: 600, length: 10.7, width: 2.5, wheelRadius: 0.5 }) };
+// where the two-wheelers' handlebar grips are, measured off the models: [the middle of the left one, which way it runs
+// outward], [the right one's] (the commuter's bars stand turned a little in its model)
+export const GRIPS = {
+  scooter: [[[0.315, 1.005, 0.215], [0.1, -0.02, -0.075]], [[-0.315, 1.005, 0.215], [-0.1, -0.02, -0.075]]],
+  commuter: [[[0.305, 0.945, 0.21], [0.11, -0.03, -0.07]], [[-0.33, 1.015, 0.372], [-0.11, -0.01, -0.025]]],
+  streetbike: [[[0.345, 1.01, 0.315], [0.12, 0.002, -0.05]], [[-0.345, 1.01, 0.315], [-0.12, 0.002, -0.05]]],
+  bullet: [[[0.27, 1.02, 0.242], [0.07, 0, -0.08]], [[-0.27, 1.02, 0.23], [-0.07, 0, -0.08]]],
+};
 // and the two-wheelers - half of Kerala's traffic, and what you'd grab first: a scooter, a commuter bike, a street bike
 // and the classic thumper, on the same single-track physics as the garage's bikes (real mass, wheelbase, wheels and
 // top speed; a little more go than the real thing, for a game's pace, as with the auto)
@@ -313,6 +321,7 @@ Object.assign(TRAFFIC_VEHICLES, {
   streetbike: { name: 'Street motorcycle', carType: 'tuner', bike: true, seat: 0.79, style: 'standard', params: KB('streetbike', 'sport', { kw: 11.5, kg: 132, vmax: 115, len: 2.0, wid: 0.76, wb: 1.33, wr: 0.29, fw: 0.46, redline: 10000, gears: [3.0, 1.9, 1.42, 1.15, 0.96], fd: 3.4, grip: 1.0 }) },
   bullet: { name: 'Classic motorcycle', carType: 'muscle', bike: true, seat: 0.8, style: 'cruiser', params: KB('bullet', 'cruiser', { kw: 16, kg: 195, vmax: 118, len: 2.15, wid: 0.8, wb: 1.39, wr: 0.32, fw: 0.45, redline: 6100, gears: [2.8, 1.8, 1.35, 1.05, 0.88], fd: 3.0, grip: 0.98 }) },
 });
+for (const [t, g] of Object.entries(GRIPS)) TRAFFIC_VEHICLES[t].rider = { grips: g };
 
 export const UPGRADE_KEYS = ['engine', 'transmission', 'tires', 'brakes', 'suspension', 'nitrous'];
 export const UPGRADE_NAMES = { engine: 'Engine', transmission: 'Transmission', tires: 'Tires', brakes: 'Brakes', suspension: 'Suspension', nitrous: 'Nitrous' };

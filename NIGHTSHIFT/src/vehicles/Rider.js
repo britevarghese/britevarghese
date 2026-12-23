@@ -34,7 +34,8 @@ export function poseTargets(c, bk, tuck, foot = null) {
   const out = { hip, sh, ang, side: {} };
   for (const side of [1, -1]) {
     out.side[side] = {
-      grip: new THREE.Vector3(side * c.barsW, bk.seat + c.barsY, bk.zF - c.barsBack),
+      grip: c.grips ? new THREE.Vector3(...c.grips[side > 0 ? 0 : 1][0]) : new THREE.Vector3(side * c.barsW, bk.seat + c.barsY, bk.zF - c.barsBack),
+      bar: (c.grips ? new THREE.Vector3(...c.grips[side > 0 ? 0 : 1][1]) : new THREE.Vector3(side, -0.05, -0.3)).normalize(),   // (the way it runs, outward)
       elbowHint: new THREE.Vector3(side * 0.7, -0.7, -0.2),
       peg: new THREE.Vector3(side * c.pegW, c.pegY, hip.z - c.pegBack),
       kneeHint: new THREE.Vector3(side * 0.35, 0.3, 1),
@@ -213,6 +214,20 @@ export class SkinnedRider {
   }
   _len(a, b) { return bodyPos(a, _p).distanceTo(bodyPos(b, _c)); }
 
+  // a hand closed round a grip that runs along `bar` (outward), up and fwd square to it: the knuckles in line with it, the
+  // fingers over the top and down round the front, the thumb under. (They were laid flat, pointing at the road ahead: open
+  // hands beside the bars)
+  _hold(S, bar, up, fwd) {
+    const B = this.bones, H = B[S + 'Hand'], I = B[S + 'HandIndex1'], P = B[S + 'HandPinky1'], M = B[S + 'HandMiddle1']; if (!H || !I || !P || !M) return;
+    // (turned about its own length till the little finger is the outer one)
+    const w = bodyPos(H, new THREE.Vector3()), along = bodyPos(M, new THREE.Vector3()).sub(w).normalize(), k = bodyPos(P, new THREE.Vector3()).sub(bodyPos(I, _c)); k.addScaledVector(along, -k.dot(along)).normalize();
+    const want = bar.clone().addScaledVector(along, -bar.dot(along)).normalize(), a = Math.atan2(along.dot(new THREE.Vector3().crossVectors(k, want)), k.dot(want));
+    H.getWorldQuaternion(_q).premultiply(_qd.setFromAxisAngle(along, a)); H.parent.getWorldQuaternion(_qp).invert(); H.quaternion.copy(_qp.multiply(_q)); H.updateWorldMatrix(false, true);
+    const to = (bone, tip, f, u, o) => { if (bone && tip) this._aim(bone, tip, bodyPos(bone, new THREE.Vector3()).addScaledVector(fwd, f).addScaledVector(up, u).addScaledVector(bar, o)); };
+    for (const F of ['Index', 'Middle', 'Ring', 'Pinky']) { const b = (i) => B[S + 'Hand' + F + i]; to(b(1), b(2), 0.6, -0.8, 0); to(b(2), b(3), -0.64, -0.77, 0); to(b(3), b(4), -0.97, -0.2, 0); }
+    const b = (i) => B[S + 'HandThumb' + i]; to(b(1), b(2), 0.55, -0.6, -0.55); to(b(2), b(3), 0.6, -0.75, 0.05); to(b(3), b(4), 0.95, -0.2, 0.2);
+  }
+
   // hang: signed lean of the bike (rad). The rider hangs into the corner: hips slide to the inside of the seat
   // and the upper body and head lean further in than the bike, hands and feet stay on the bars and pegs.
   pose(tuck, foot = null, hang = 0) {
@@ -236,13 +251,17 @@ export class SkinnedRider {
     this._aim(B.Neck, B.HeadTop_End, neckP.add(new THREE.Vector3(-Math.sin(hk) * 0.55, 1, 0.35 + (1 - Math.sin(T.ang)) * 0.4))); // head into the turn, eyes level-ish
     for (const side of [1, -1]) {
       const S = side > 0 ? 'Left' : 'Right', t = T.side[side];
-      // arms: wrists just behind the grips, elbows out and down
-      const wrist = t.grip.clone().add(new THREE.Vector3(0, 0.01, -0.07));
+      // arms: wrists just behind the grips, elbows out and down. (With the grips' own places known the palm is on top of
+      // it and the fingers go round; else as it was)
+      const held = !!this.cfg.grips, up = new THREE.Vector3(0, 1, 0).addScaledVector(t.bar, -t.bar.y).normalize(), fwd = new THREE.Vector3().crossVectors(t.bar, up).multiplyScalar(side);
+      const round = (f, u, o = 0) => t.grip.clone().addScaledVector(fwd, f).addScaledVector(up, u).addScaledVector(t.bar, o);
+      const wrist = held ? round(-0.078, 0.034) : t.grip.clone().add(new THREE.Vector3(0, 0.01, -0.07));
       const a = bodyPos(B[S + 'Arm'], new THREE.Vector3());
       const elbow = Rider.ik(a, wrist, this._len(B[S + 'Arm'], B[S + 'ForeArm']), this._len(B[S + 'ForeArm'], B[S + 'Hand']), t.elbowHint, new THREE.Vector3());
       this._aim(B[S + 'Arm'], B[S + 'ForeArm'], elbow);
       this._aim(B[S + 'ForeArm'], B[S + 'Hand'], wrist);
-      if (B[S + 'HandMiddle1']) this._aim(B[S + 'Hand'], B[S + 'HandMiddle1'], wrist.clone().add(new THREE.Vector3(0, -0.03, 0.1)));
+      if (B[S + 'HandMiddle1']) this._aim(B[S + 'Hand'], B[S + 'HandMiddle1'], held ? round(0.012, 0.036) : wrist.clone().add(new THREE.Vector3(0, -0.03, 0.1)));
+      this._hold(S, t.bar, up, fwd);
       // legs: ankle over the peg, knees forward and out against the tank
       const ankle = t.peg.clone().add(new THREE.Vector3(0, 0.07, -0.07));
       const h = bodyPos(B[S + 'UpLeg'], new THREE.Vector3());

@@ -1,13 +1,74 @@
 // Drivers in the traffic: the nearest cars, autos, lorries and buses get a seated person at the wheel (the 'drive'
 // clip), hips on the driver's seat: right-hand drive for Kerala's vehicles, in the middle for an autorickshaw.
-// Seat positions come from each model's driver's-eye marker. Two-wheelers have their own riders.
+// Seats, eyes and steering wheels as measured in each model (CABS); a model not measured goes by its driver's-eye
+// marker. Two-wheelers have their own riders.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TRAFFIC_MODELS } from '../vehicles/VehicleCatalog.js';
+import { BodyIK } from '../vehicles/Interaction.js';
 
-const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _one = new THREE.Vector3(1, 1, 1);
+const _m = new THREE.Matrix4(), _inv = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _one = new THREE.Vector3(1, 1, 1);
 const _seat = new THREE.Vector3(), _hip = new THREE.Vector3();
 // the driver's seat (hips) along the body, metres from its middle toward the front, for the models without a marker
 const CAB_Z = { minitruck: 1.0, lorry: 3.15, ksrtc: 4.55, pvtbus2: 4.45, bolero: 0.1 };
+// each cab as the player's own car of that type has it (VehicleRenderer.steeringGeom, which finds the wheel in the model;
+// too slow to do in traffic): the eyes, the wheel's middle, the way it faces, its radius; own: the model has none, one is
+// drawn; shut: its windows are painted on, nobody to be seen. (By the markers a Scorpio's driver sat in the third row,
+// a Dzire's under the dash, and nobody's hands were on the wheel)
+const CABS = {
+  auto: { eye: [0, 1.4, 0.15], bars: { pivot: [0, 1.283, 0.684], axis: [0, 0.906, -0.423], c: [0, 1.31, 0.672], bend: 0.18, end: [0.36, -0.03, -0.085], grip: [0.306, 1.289, 0.612] } },
+  m800: { eye: [-0.291, 1.154, -0.176], hub: [-0.291, 0.795, 0.531], axis: [0, 0.608, -0.794], R: 0.17 },
+  dzire: { eye: [-0.329, 1.272, -0.202], hub: [-0.329, 0.964, 0.349], axis: [-0.006, 0.425, -0.905], R: 0.152 },
+  brezza: { eye: [-0.332, 1.4, -0.272], hub: [-0.332, 1.084, 0.325], axis: [-0.018, 0.405, -0.914], R: 0.13 },
+  ertiga: { eye: [-0.324, 1.31, 0.046], hub: [-0.324, 1.012, 0.634], axis: [0.006, 0.505, -0.863], R: 0.15 },
+  scorpio: { eye: [-0.372, 1.552, 0.083], hub: [-0.372, 1.147, 0.68], axis: [-0.002, 0.424, -0.906], R: 0.138 },
+  thar: { eye: [-0.312, 1.596, -0.265], hub: [-0.312, 1.223, 0.277], axis: [0.163, 0.432, -0.887], R: 0.217 },
+  minitruck: { eye: [-0.391, 1.48, 0.795], hub: [-0.391, 1.03, 1.215], axis: [0, 0.751, -0.661], R: 0.19, own: true },
+  bolero: { shut: true }, ksrtc: { shut: true },
+  lorry: { eye: [-0.62, 2.597, 2.913], hub: [-0.62, 2.147, 3.333], axis: [0, 0.751, -0.661], R: 0.23, own: true },
+  pvtbus: { eye: [-0.593, 1.9, 3.56], hub: [-0.593, 1.38, 4.08], axis: [-0.001, 0.949, -0.316], R: 0.187 },
+  pvtbus2: { eye: [-0.62, 2.414, 3.551], hub: [-0.62, 1.964, 3.971], axis: [0, 0.751, -0.661], R: 0.23, own: true },
+  sedan: { eye: [0.371, 1.213, -0.018], hub: [0.371, 0.876, 0.458], axis: [-0.017, 0.356, -0.934], R: 0.233 },
+  hatch: { eye: [0.301, 1.231, -0.28], hub: [0.301, 0.882, 0.542], axis: [-0.023, 0.265, -0.964], R: 0.137 },
+  suv: { eye: [0.42, 1.763, 0.206], hub: [0.42, 1.509, 0.595], axis: [0, 0.387, -0.922], R: 0.175, own: true },
+  van: { eye: [0.407, 1.987, 0.906], hub: [0.407, 1.687, 1.406], axis: [0, 0.387, -0.922], R: 0.175, own: true },
+  truck: { eye: [-0.62, 2.194, 1.609], hub: [-0.62, 1.969, 1.831], axis: [0, 0.751, -0.661], R: 0.23, own: true },
+  bus: { eye: [-0.62, 1.905, 4.464], hub: [-0.62, 1.455, 4.884], axis: [0, 0.751, -0.661], R: 0.23, own: true },
+};
+for (const C of Object.values(CABS)) {
+  if (C.shut) continue;
+  const v = (a) => new THREE.Vector3(...a);
+  C.eye = v(C.eye);
+  if (C.bars) { const B = C.bars; for (const k of ['pivot', 'axis', 'c', 'end', 'grip']) B[k] = v(B[k]); B.axis.normalize(); continue; }
+  C.hub = v(C.hub); C.axis = v(C.axis).normalize();
+  C.up = new THREE.Vector3(0, 1, 0).projectOnPlane(C.axis).normalize(); C.right = new THREE.Vector3().crossVectors(C.up, C.axis).normalize();
+}
+const _t = new THREE.Vector3(), _h = new THREE.Vector3(), _k = new THREE.Vector3(), _qt = new THREE.Quaternion();
+
+// what the hands are on where the model has nothing there, about its own pivot in one piece: a wheel with three spokes,
+// or an autorickshaw's handlebar
+let _wheelMat = null;
+function drawn(C) {
+  const parts = [], put = (g, col, m = null) => {
+    g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); if (m) g.applyMatrix4(m);
+    const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set(col, i * 3);
+    g.setAttribute('color', new THREE.BufferAttribute(a, 3)); parts.push(g);
+  };
+  const DARK = [0.012, 0.012, 0.014], GREY = [0.06, 0.065, 0.07], Y = new THREE.Vector3(0, 1, 0);
+  if (C.bars) {
+    const B = C.bars, at = (p, s) => p.clone().setX(s * p.x).add(B.c).sub(B.pivot), bend = new THREE.Vector3(B.bend, 0, 0), out = B.end.clone().sub(bend).normalize();
+    put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([at(B.end, -1), at(bend, -1), at(bend, 1), at(B.end, 1)], false, 'catmullrom', 0.1), 16, 0.011, 6, false), [0.4, 0.41, 0.43]);
+    for (const s of [-1, 1]) put(new THREE.CylinderGeometry(0.018, 0.018, 0.12, 10), DARK, new THREE.Matrix4().compose(B.grip.clone().setX(s * B.grip.x).sub(B.pivot), new THREE.Quaternion().setFromUnitVectors(Y, out.clone().setX(s * out.x)), new THREE.Vector3(1, 1, 1)));
+    put(new THREE.CylinderGeometry(0.02, 0.024, 0.3, 8), GREY, new THREE.Matrix4().compose(B.axis.clone().multiplyScalar(-0.12), new THREE.Quaternion().setFromUnitVectors(Y, B.axis), new THREE.Vector3(1, 1, 1)));
+  } else {
+    const base = new THREE.Matrix4().makeBasis(C.right.clone().negate(), C.up, C.axis.clone().negate());
+    put(new THREE.TorusGeometry(C.R, 0.016, 8, 32), DARK, base);
+    for (const a of [Math.PI / 2, -Math.PI / 2, Math.PI]) put(new THREE.BoxGeometry(0.03, C.R, 0.012).rotateZ(-a).translate(Math.sin(a) * C.R / 2, Math.cos(a) * C.R / 2, 0.012), GREY, base);
+    put(new THREE.CylinderGeometry(0.05, 0.055, 0.04, 14).rotateX(Math.PI / 2).translate(0, 0, 0.02), DARK, base);
+    put(new THREE.CylinderGeometry(0.03, 0.035, 0.3, 8).rotateX(Math.PI / 2).translate(0, 0, 0.18), DARK, base);
+  }
+  return mergeGeometries(parts);
+}
 
 // (an autorickshaw's driver and a state bus's wear khaki)
 const KHAKI = { top: 0xb8a070, bottom: 0x8a7650 };
@@ -17,6 +78,9 @@ export class TrafficDrivers {
 
   _seatOf(type) {
     if (this.seats[type] !== undefined) return this.seats[type];
+    const C = CABS[type];
+    // (the hips under the eyes and a little ahead of them: the seat back is reclined)
+    if (C) return (this.seats[type] = C.shut ? null : new THREE.Vector3(C.eye.x, C.eye.y - (/bus|lorry|truck/.test(type) ? 0.7 : 0.66), C.eye.z + (/bus|lorry|truck|auto/.test(type) ? 0 : 0.08)));
     const root = this.game.lib.cars?.[type], tm = TRAFFIC_MODELS[type];
     let s = null;
     const eye = root?.getObjectByName('eye_cockpit');
@@ -52,10 +116,24 @@ export class TrafficDrivers {
     const i = this.pool.findIndex((h) => h.person.rig === P.rig);
     let h = i >= 0 ? this.pool.splice(i, 1)[0] : null;
     if (h) h.wear(P); else h = H.create(P, { shadow: false });
-    if (h) h.play('drive', { hold: true, fade: 0 });
+    if (h) { h.play('drive', { hold: true, fade: 0 }); h._ik = new BodyIK(h); }
     return h;
   }
-  _put(h) { h.group.removeFromParent(); h.strip(); if (this.pool.length < 4) this.pool.push(h); else h.dispose(); }
+  // the hands on the wheel at ten to two, or on the bars; the wheel that's drawn turns, and they with it (_m: the car)
+  _hands(c, h, C) {
+    const st = c.steer || 0, ik = h._ik;
+    for (const s of [1, -1]) {
+      if (C.bars) _t.copy(C.bars.grip).setX(s * C.bars.grip.x).sub(C.bars.pivot).applyQuaternion(_qt.setFromAxisAngle(C.bars.axis, st)).add(C.bars.pivot).add(_k.set(0, 0.03, -0.07));
+      else { const a = s * 1.05 - (C.own ? st * 2.6 : 0); _t.copy(C.hub).addScaledVector(C.up, Math.cos(a) * C.R).addScaledVector(C.right, -Math.sin(a) * C.R).addScaledVector(C.axis, 0.035).addScaledVector(C.up, -0.05); }
+      ik.arm(s, _t.applyMatrix4(_m), _h.set(s * 0.6, -0.8, -0.2).applyQuaternion(_q), 1);
+    }
+  }
+  _put(h) { h._wheel?.removeFromParent(); h._wheel = null; h.group.removeFromParent(); h.strip(); if (this.pool.length < 4) this.pool.push(h); else h.dispose(); }
+
+  _wheel(type, C) {
+    const m = new THREE.Mesh(C.geo ??= drawn(C), (_wheelMat ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.35 })));
+    m.name = 'traffic_wheel'; this.game.scene.add(m); return m;
+  }
 
   // cars: the traffic just drawn (called right after the traffic renderer, every frame, whatever the game is doing). A
   // driver sits only in a car the renderer drew this frame: run apart from the drawing (it froze with the game while
@@ -84,13 +162,24 @@ export class TrafficDrivers {
       h.group.quaternion.copy(_q);
       // (posed every third frame, with the time since - at once when it's just sat down: sitting still at the wheel,
       // each driver's every clip ran every frame, a third of all the animating the game did)
-      if (h._acc < 0) { h.animate(0, dt); h._acc = 0; }
-      else if ((h._acc += dt), (this._fr + (h._ph ??= (Math.random() * 3) | 0)) % 3 === 0) { h.animate(0, h._acc); h._acc = 0; }
+      let posed = false;
+      if (h._acc < 0) { h.animate(0, dt); h._acc = 0; posed = true; }
+      else if ((h._acc += dt), (this._fr + (h._ph ??= (Math.random() * 3) | 0)) % 3 === 0) { h.animate(0, h._acc); h._acc = 0; posed = true; }
       // move the body so its hips sit on the seat
       h.group.updateMatrixWorld(true);
       h.B.Hips.getWorldPosition(_hip);
       h.group.position.add(_seat.sub(_hip));
       h.group.updateMatrixWorld(true);
+      const C = CABS[c.type]; if (!C) continue;
+      // (a tall one sits lower: the eyes no higher than the cab has them)
+      if (posed && h.B.Head) h._low = Math.max(0, h.B.Head.getWorldPosition(_hip).applyMatrix4(_inv.copy(_m).invert()).y - (C.eye.y - 0.06));
+      if (h._low) { h.group.position.y -= h._low; h.group.updateMatrixWorld(true); }
+      if (posed) this._hands(c, h, C);
+      if (C.own || C.bars) {
+        const w = h._wheel ??= this._wheel(c.type, C);
+        w.position.copy(C.bars ? C.bars.pivot : C.hub).applyMatrix4(_m);
+        w.quaternion.copy(_q).multiply(_qt.setFromAxisAngle(C.bars ? C.bars.axis : C.axis, C.bars ? c.steer || 0 : (c.steer || 0) * -2.6));
+      }
     }
   }
 }
