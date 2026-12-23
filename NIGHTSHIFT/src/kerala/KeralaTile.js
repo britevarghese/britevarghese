@@ -933,7 +933,7 @@ export class KeralaTile {
     for (const W of all) {
       const [e0, n0, e1, n1] = W.box; let y = W.y;
       for (const r of this.roads) {
-        const S = r.surf; if (!S || r.deck || r.cls > 8) continue;
+        const S = r.surf; if (!S || r.cls > 8) continue;   // (a bridge too: a low one lay under the lake it crosses)
         let B = boxes.get(r); if (!B) { B = [Infinity, Infinity, -Infinity, -Infinity]; for (const [e, n] of S.P) { B[0] = Math.min(B[0], e); B[1] = Math.min(B[1], n); B[2] = Math.max(B[2], e); B[3] = Math.max(B[3], n); } boxes.set(r, B); }
         const m = S.hw + 2.5; if (B[0] - m > e1 || B[2] + m < e0 || B[1] - m > n1 || B[3] + m < n0) continue;
         S.P.forEach(([e, n], i) => {
@@ -1161,6 +1161,24 @@ export class KeralaTile {
       const k = `${re},${rn}`, g = re * 100000 + rn; if (!reg.has(g)) reg.set(g, []); reg.get(g).push([e, n, k]); return k;
     };
     const roads = [], node = new Map(), nodeW = new Map();
+    // the hill lakes and their levels (see _waterSteps): a road over one lies above it. The survey dips behind a dam, and
+    // the road along the dam's top ran 9 m under the reservoir
+    const lakes = [];
+    for (const [k, rr] of this.data.w || []) {
+      if (k === 9) continue;
+      const R = decodeLine(rr[0], 0); let lo = Infinity, e0 = Infinity, n0 = Infinity, e1 = -Infinity, n1 = -Infinity;
+      for (const [e, n] of R) { lo = Math.min(lo, this._h0At(e, n)); e0 = Math.min(e0, e); n0 = Math.min(n0, n); e1 = Math.max(e1, e); n1 = Math.max(n1, n); }
+      if (R.length > 2 && lo >= INLAND) lakes.push([R, lo + 0.3, e0, n0, e1, n1]);
+    }
+    const lakeAt = (e, n) => {
+      let y = -Infinity;
+      for (const [R, top, e0, n0, e1, n1] of lakes) {
+        if (top <= y || e < e0 || e > e1 || n < n0 || n > n1) continue;
+        let c = false; for (let i = 0, j = R.length - 1; i < R.length; j = i++) if ((R[i][1] > n) !== (R[j][1] > n) && e < ((R[j][0] - R[i][0]) * (n - R[i][1])) / (R[j][1] - R[i][1]) + R[i][0]) c = !c;
+        if (c) y = top;
+      }
+      return y;
+    };
     const isW = (e, n) => { const c = this.classAt(e, n); return c === C.water || c === C.sea; };
     // 1. each road sampled every ~4 m: points, ground under them, water under them
     // (every 2 m over the last 10 m to a road it ends on: a lane climbing at 20 % off a highway's edge, 6 m from the
@@ -1204,7 +1222,7 @@ export class KeralaTile {
       // survey's points 62.5 m apart made a sharp crest every 62.5 m on a road along the edge, 15 % up onto the flat)
       const rawAt = (e, n) => {
         const g = gridAt(pre, N, S, e, n), h0 = this._h0At(e, n), he = h0r ? gridAt(h0r, N, S, e, n) : h0;
-        const y = Math.max(g, he - 0.5, h0 < 25 ? h0 - 0.5 : g), dE = Math.min(e, n, TILE - e, TILE - n);
+        const y = Math.max(g, he - 0.5, h0 < 25 ? h0 - 0.5 : g, lakes.length ? lakeAt(e, n) : g), dE = Math.min(e, n, TILE - e, TILE - n);
         // (and never lower than half a metre over the sea: the land behind the bunds, and the survey over water, lie up to
         // 5 m below it, and roads there ran under the lagoon's surface. A real one is on a bank)
         return Math.max(ROAD_FLOOR, dE < 20 ? he + (y - he) * _smooth(dE / 20) : y);
@@ -1924,7 +1942,7 @@ export class KeralaTile {
     const G = 16, near = new Map(), gk = (e, n) => Math.floor(e / G) * 100000 + Math.floor(n / G);
     for (const R of roads) for (let i = 0; i < R.P.length; i++) if (R.up[i]) { const k = gk(...R.P[i]); let L = near.get(k); if (!L) near.set(k, L = []); L.push(R, i); }
     if (!near.size) return false;
-    const pk = ([e, n]) => Math.round(e * 4) * 100000 + Math.round(n * 4), moved = new Map();
+    const pk = ([e, n]) => Math.round(e * 4) * 100000 + Math.round(n * 4), moved = new Map(); let any = false;
     for (const R of roads) {
       const P = R.P, m = P.length, r = R.src.r; if (r.flags & 10) continue;   // (not a bridge itself, not a roundabout)
       let off = null; const by = new Set();
@@ -1959,11 +1977,11 @@ export class KeralaTile {
         if (Math.abs(o) < 0.05) { if (own || o2[i - 1] || o2[i + 1]) pts.push(P[i]); continue; }
         const a = P[Math.max(0, i - 1)], b = P[Math.min(m - 1, i + 1)], l = hyp(b[0] - a[0], b[1] - a[1]) || 1, q = [P[i][0] - (b[1] - a[1]) / l * o, P[i][1] + (b[0] - a[0]) / l * o];
         if (own) moved.set(pk(P[i]), [q, r]);
-        pts.push(q);
+        pts.push(q); any = true;
       }
       r.pts = pts;
     }
-    if (!moved.size) return false;
+    if (!any) return false;
     for (const r of this.roads) for (let i = 0; i < r.pts.length; i++) { const q = moved.get(pk(r.pts[i])); if (q && q[1] !== r) r.pts[i] = q[0]; }
     this._rg = null; this._overC = null; this._deckC = null;
     return true;
@@ -2052,7 +2070,7 @@ export class KeralaTile {
       }
     }
     for (const [a, ua, b, ub] of ties0) {
-      if (Up[a] || Up[a + 1] || Up[b] || Up[b + 1] || Math.abs(Y[a] + (Y[a + 1] - Y[a]) * ua - Y[b] - (Y[b + 1] - Y[b]) * ub) > 1.5) continue;
+      if (Up[a] || Up[a + 1] || Up[b] || Up[b + 1] || Math.abs(Y[a] + (Y[a + 1] - Y[a]) * ua - Y[b] - (Y[b + 1] - Y[b]) * ub) > 2.2) continue;
       const sw = Cl[a] < Cl[b] || (Cl[a] === Cl[b] && Rn[a] < Rn[b]);
       A.push(sw ? b : a); V.push(sw ? ub : ua); B.push(sw ? a : b); U.push(sw ? ua : ub); W.push(0.5);
     }
