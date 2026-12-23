@@ -225,6 +225,7 @@ export class OpenWorld {
   softness(x, z) { const r = this.regionAt(x, z); return r ? r.world.softness(x - r.cx, z - r.cz) : 1; }
   deform(x, z, fx, fz, hw, hl, press, dig) { const r = this.regionAt(x, z); return r ? r.world.deform(x - r.cx, z - r.cz, fx, fz, hw, hl, press, dig) : 0; }
   fill(x, z, r, up) { const rg = this.regionAt(x, z); rg?.world.fill(x - rg.cx, z - rg.cz, r, up); }
+  give(x, z) { const r = this.regionAt(x, z); return r ? r.world.give(x - r.cx, z - r.cz) : 0; }
   shove(x, z, fx, fz, hw, r, deep, k) { const rg = this.regionAt(x, z); rg?.world.shove(x - rg.cx, z - rg.cz, fx, fz, hw, r, deep, k); }
   /** Soft mud closing over its ruts on every map (World.js settle), over dt s; keep: the trucks near by ([{ x, z }]). */
   settle(dt, keep = []) {

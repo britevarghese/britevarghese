@@ -15,6 +15,8 @@ import { truckSpec } from '../physics/trucks.js';
 import { Vehicle, PHYS_DT } from '../physics/Vehicle.js';
 import { Effects } from '../render/Effects.js';
 import { TrackMap } from '../render/TrackMap.js';
+import { Lens } from '../render/Lens.js';
+import { CameraRig } from '../core/CameraRig.js';
 import { MUD_TINT } from '../render/TruckModel.js';
 
 const q = new URLSearchParams(location.search), id = q.get('map') || 'canyon', quality = q.get('quality') || 'high';
@@ -85,8 +87,14 @@ window.look = ({ yaw = 0, view: from = 'chase', back = 7.4, up = 2.6, frames = 2
   else if (from === 'side') cam.position.copy(at).addScaledVector(side, back);
   else if (from === 'low') { cam.position.copy(at).addScaledVector(fwd, -4.5).addScaledVector(side, 2.2); look.addScaledVector(fwd, 5); up = 0.7; }
   else { cam.position.copy(at).addScaledVector(fwd, -10); up = 26; }
+  cam.fov = 62; cam.near = 0.2; cam.updateProjectionMatrix();
+  if (['wheel', 'bumper', 'mirror', 'cab', 'hood'].includes(from)) {
+    // (the game's own: core/CameraRig.js)
+    const rig = new CameraRig(cam, world); rig.mode = from; rig.update(0.016, { root: model.root, spec: car.spec, speed: 0 }, null);
+  } else {
   cam.position.y = Math.max(world.terrain(cam.position.x, cam.position.z) + (from === 'low' ? 0.6 : 0.9), at.y + up);
   cam.lookAt(look);
+  }
   cam.updateMatrixWorld(true);
   const dir = cam.getWorldDirection(new THREE.Vector3());
   // (the ground's patches brought in first, then the frames drawn: the last one with the light settled)
@@ -108,6 +116,7 @@ window.drive = (o) => {
   const { secs = 3, throttle = 1, steer = 0, v0 = 0, low = false, dirt = 0.5, frames = 2 } = o;
   if (!fx) {
     fx = new Effects(r.scene); fx.setPalette(region.map.dust); if (region.map.mudTint) MUD_TINT.setRGB(...region.map.mudTint);
+    r.lens = new Lens(); r.lensOn = true; r.dayOn = new THREE.Color(0.8, 0.8, 0.8);
     tracks = new TrackMap(512); tracks.warm(r.renderer); fx.onLand = (x, z, s) => tracks.splat(x, z, s);
   }
   window.stand({ ...o, ...(o.local ? { x: o.x + region.cx, z: o.z + region.cz } : {}), frames: 0 });
@@ -127,7 +136,11 @@ window.drive = (o) => {
     for (const w of v.wheels) tracks.wheel(`me-${w.index}`, w.cx, w.cz, w.headX, w.headZ, v.tyre.footW, w.contact ? w.surf : null, w.slipSpeed, w.sink, 0);
     const hb = v.spec.hull[0];
     fx.hull('me', dt, v.pos.x, v.pos.y, v.pos.z, v.vel.x, v.vel.z, v.fwd.x, v.fwd.z, hb.h[0], hb.c[2] + hb.h[2] - (v.spec.cgZ || 0), v.waterDepth, world.water(v.pos.x, v.pos.z), 0, 0);
+    // (the camera behind it, as the game's follows)
+    cam.position.set(v.pos.x - v.fwd.x * 7, v.pos.y + 2.4, v.pos.z - v.fwd.z * 7); cam.lookAt(v.pos.x, v.pos.y + 0.8, v.pos.z); cam.updateMatrixWorld(true);
+    fx.onGlass ||= (x, y, s, c, water) => { if (water) r.lens.wet(x, y, Math.min(0.026, s)); else r.lens.hit(x, y, s, c); };
     fx.update(dt, world, cam);
+    { let k = 0, c = null; for (const w of v.wheels) if (w.contact && w.surf.name === 'mud') { c = fx.colors[w.surf.id]; k += Math.max(0, Math.abs(w.spin) - 2) * 0.03 + (w.sink || 0) * Math.max(0, Math.abs(v.speed) - 2) * 0.12; } r.lens.update(dt, Math.min(1, k), c ? [c[0] * 0.85, c[1] * 0.83, c[2] * 0.8] : undefined, 0, c ? 0 : Math.min(1, Math.max(0, Math.abs(v.speed) - 2.5) * Math.min(1, 2 * Math.max(v.waterDepth, v.wheels.reduce((s, w) => s + (w.water || 0), 0) / 4 * 0.75)) * 0.13)); }
     if (f % 12 === 0) tracks.draw(r.renderer);
   }
   tracks.draw(r.renderer);

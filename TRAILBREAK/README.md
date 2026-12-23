@@ -654,7 +654,9 @@ against the clock:
 
 - **Elimination:** everyone starts in a wide circle round the station (on the coast, the airfield's apron) that holds,
   then shrinks, again and again, to nothing, behind a glowing wall (on the minimap and the map too, the next circle
-  dashed). Outside it your truck loses a tenth of its health a second; at none you're out. The last truck in wins;
+  dashed). The way to the next circle is shown all the time: a line on the ground, red when you are outside, a mark on the
+  compass and the minimap with how far it is, a beam of light at its middle and a ribbon round its edge. Outside the
+  wall your truck loses a tenth of its health a second; at none you're out. The last truck in wins;
   alone, last as long as you can (3:37, the whole way, for gold). Every truck in the room works out the same circles
   from the match's start time.
 - **King of the Hill:** race to the rise (Meadow Rise on Ashwood, Reservoir Rise in Kerala, the Ghat Viewpoint on the coast:
@@ -919,20 +921,26 @@ bar: they are a truck's. The ready-made builds are **Track day** (semi-slicks, a
 **Safari** (raised 2" on all-terrain tyres, a roof rack) and **Flat out** (the strongest engine, semi-slicks and the
 limited-slip diff).
 
-Every car has its cabin and the driver at the wheel, and the steering wheel turns. The Huracán, the GT-R (R35) and
-the Senna keep the cockpits their models came with. The other eleven (and the G 63) came with cockpits unfinished,
-half-built or empty, so their own is taken out (`layout.interior.cut` in their `tools/cars/<id>.json`: the regions
-inside the doors and behind the windscreen, as it curves back at its sides) and the game builds one, fitted to what was
-measured of each car (the foot and top of its windscreen, its windows' sill, how far in its doors are) and to where the
-driver sits (`src/render/Cockpit.js`): a dashboard under the windscreen, with the instruments where the driver sees them
-through the top of the wheel (on the dash face under a brow, or in a pod on the dash where the wheel stands higher)
-and live (the revs, the speed, the gear: analog dials, the big centre rev counter of the RX-7, the Supra and the 930,
-or a screen in the modern cars), the centre stack (a screen, or a radio and its dials), vents, the console with its
-gear lever (a stick, or a selector), door cards, bucket seats (and a bench behind them in the 2+2s and saloons), the
-roof lined, the pillars trimmed, sun visors and a leather sports wheel (with paddles where the car has them), each in
-the colours of the real car's (the 930's tan leather, the STi's blue cloth, the M3's grey with the M stripes, the M4
-CSL's red stripes). From the driver's seat the body's inside is trim, not paint, and the side glass is clear (it caught
-the sky white).
+Every car has its cabin and the driver at the wheel, and the steering wheel turns. The Huracán, the GT-R (R35), the
+Senna, the Bronco, the Defender, the Ram, the Hummer EV, the U8, the Niva, the Suburban, the Unimog, the Willys and the
+UAZ keep the ones their models came with. The other nineteen came with a cabin unfinished, half-built or empty: it is taken
+out (`layout.interior.cut` and `hollow` in their `tools/cars/<id>.json`) and the game builds one, fitted to what was
+measured of the car (the foot and top of its windscreen, its windows' sill, how far in its doors are) and to where the
+driver sits (`src/render/Cockpit.js`), laid out as the real car's is (`src/render/CabinLooks.js`): the Thar's round vents,
+grab rail and two levers; the Roxx's ivory leatherette and wide screens; the Ranger Raptor's blue seams, suede and red
+mark on the wheel; the Pajero's wood and beige; the G 63's quilting, upright dash and three lock switches; the H1's great
+tunnel between the seats; the Cybertruck's bare shelf and one screen; the C8's squared wheel and red bolsters; the M3's
+checked cloth; the M4 CSL's carbon buckets; the 930's five dials and tan hide; the R34's meters on top of the dash; the
+STi's blue suede; the cockpits of the RX-7 and the Supra, wrapped round the driver. The dash is one moulded skin with a
+brow over live instruments (`src/render/Dials.js`), its stack of vents, screens and switches, a console, stitched and
+bolstered seats with their belts, door cards, carpet and a lined roof. All of it is one mesh in one material
+(`src/render/Trim.js`), which draws leather's grain, perforation, cloth, suede, carbon, wood and brushed metal. The
+paint that faces into any cabin is lined, seen through the windows as from the seats.
+
+**The driver** sits as a person does (`src/render/Posture.js`, `src/render/Person.js`): his back curved into the seat, his
+shoulders easy, his elbows and knees bent. He leans and steadies his head against the bends, nods under the brakes,
+bobs over the rough, looks into the corner before the car turns and over his shoulder reversing, takes a hand off the
+wheel for the gear lever and to rest, works the pedals and breathes.
 
 **The mirrors** work in every view: the rear-view mirror and both door mirrors show what is behind, each a picture
 drawn from where the eye looking at it (the camera's) is reflected behind its glass (through the glass's own
@@ -1036,7 +1044,9 @@ Everything that makes off-roading off-roading is simulated, not faked:
   belly can get high-centred on a rock, the roof lands on the ground when it goes over.
 - **Beam axles:** each axle is a heavy unsprung body with its own heave and roll. When one wheel climbs a rock the
   other is pushed down (articulation), and the wheels stay square to the axle. Leaf springs sit inboard of the
-  wheels, dampers are stiffer in rebound than in bump, limit straps stop the droop, bump stops are progressive, and
+  wheels, dampers are stiffer in rebound than in bump and digressive (past 0.25 m/s, a wheel thrown up a log and not
+  the body leaning, their force rises at half the rate, as modern valving lets a sharp bump through), limit straps stop the droop, bump stops are progressive (5 cm of
+  rubber, less where there is little travel), and
   there are anti-roll bars at both ends (most 4x4s have one at the back too: 60% of the front's where a truck's spec
   gives none). The front one can be disconnected for more articulation at the cost of more lean.
 - **Suspension geometry:** the links that locate the axles (radius arms, four-links, leaves; wishbones) are angled
@@ -1047,15 +1057,27 @@ Everything that makes off-roading off-roading is simulated, not faked:
 
   | | Trucks (off-road) | Sports cars | Real |
   | --- | --- | --- | --- |
-  | Bounce (ride frequency) | 1.4 to 1.8 Hz | 2.1 to 2.3 Hz | 1 to 1.5 Hz SUVs, 1.5 to 2.5 Hz sports cars |
-  | Damping (share of critical) | 0.2 to 0.5 | 0.3 to 0.4 | 0.2 to 0.4 |
-  | Body roll in a turn | 6.6 to 8.5 degrees per g | 1.7 to 4.3 | 5 to 8 SUVs, 1.5 to 4 sports cars |
+  | Bounce (ride frequency) | 1.2 to 1.7 Hz (the Unimog 2.0) | 1.2 (M3 E30) to 2.4 Hz (Senna) | 1 to 1.5 Hz SUVs, 1.2 to 2.5 Hz sports cars |
+  | Damping (share of critical) | 0.2 to 0.3 | 0.24 to 0.29 | 0.2 to 0.4 |
+  | Body roll in a turn | 6.9 to 8.9 degrees per g | 1.8 to 4.5 | 5 to 8 SUVs, 1.5 to 4 sports cars |
   | Nose dive braking at 0.8 g | 1.8 to 2.9 degrees | 1.2 at 1.3 g | 2 to 4 degrees |
   | Squat launching flat out | 1.4 to 1.7 degrees | 0.7 | 1 to 2 degrees |
 
   Each truck's anti-roll bars were set by driving it round a steady turn: 7.5 degrees of lean per g for the modern
   4x4s and pickups, 7 for the wide, low Hummer H1, 8.5 for the old, tall or narrow ones (the Unimog, the UAZ, the
   Willys, the Niva). They had been leaning 8 to 10.6.
+- **Each on its own suspension** (`src/physics/trucks.js`). Published figures where there are any: the Bronco's 222 and
+  259 mm of travel (Ford), the Hummer EV's 13 inches (GMC), the H1's 3.5 up and 4.5 down (AM General), and the factory
+  springs of the M3 E30, the R34 V-spec, the R35, the Supra and the C8 Z51 as owners and tuners list them, at the wheel.
+  The rest are set by how such a car rides. All fourteen sports cars had the same 13 cm of travel and were on their bump
+  stops after 1.5 cm of it: now 12 (the Senna) to 19.5 cm (the STi). Over an 8 cm ridge at 30 km/h an M3's body is hit
+  with half a g where it was hit with a whole one.
+- **Logs** (`layLogs`, `src/world/World.js`): the trunks across a graded trail and the logs of its corduroy roads are
+  rigid and straight, lying as the ground under them lets them, and the tyres stand on the very trunks drawn
+  (`src/render/Roots.js`), on wood: slick in the rain. (They were bumps in the ground's height: over mud a tyre pressed
+  the log down as it does mud, and stood hub-deep in the one drawn, which hung over the hollows like a rope.)
+- **The width of a tyre:** on firm ground the inner and outer edges of its tread feel it too, and a step beside it
+  presses its sidewall and pushes it off. Soft mud closes round its shoulders.
 - **Under the truck:** the diff housings and spring plates hang below the axles and touch the ground (a rock between
   the wheels stops the truck on its diff), the belly and the bumpers ride on the body. Soft ground gives way under a
   diff by the same pressure-sinkage law as under a tyre: sunk in ruts deeper than its clearance, a truck ploughs a
@@ -1250,7 +1272,7 @@ Everything that makes off-roading off-roading is simulated, not faked:
   bonnet out of mud or water driven into fast, lands on the windscreen, thickest low down and up its sides, with drops
   and runs above. Once it lands in their arcs the wipers come on and sweep while it keeps coming, each sweep clearing
   two arcs but for a smear the washers rinse off in a few seconds. The mud they push piles up at the ends of their
-  sweep, and outside their arcs it stays until deep water washes it off. From the cab the mud on the glass is dark
+  sweep, and outside their arcs it stays until water washes it off. From the cab the mud on the glass is dark
   against the light and the wipers' blades sweep across. On dry ground (earth, gravel, sand: hardly on grass or
   tarmac) dust settles over the paint and the glass the faster you drive, a film the paint shows through, paler than
   the earth it rose from (the map's own, the coast's red laterite), thickest low down, round the wheel arches and on
@@ -1259,9 +1281,18 @@ Everything that makes off-roading off-roading is simulated, not faked:
   and dusty too, reckoned on your machine from the ground under them (it isn't sent; they used to stay clean). All of
   it is lit by the whole of the sky's light (the ground gets most of its sky light from the sky's environment map,
   which the particles don't have; given only what was left to the hemisphere light beside it, a clod flew off nearly
-  black). In water each tyre splashes as it drives in, throws a rooster tail off the tread and sheets out to the
-  sides, the nose pushes up a bow wave, and foam and ripple rings spread behind on the surface as it is drawn. All of
+  black). In water each tyre raises a crown of it as it drives in, throws a rooster tail off the tread and a curtain out
+  to either side, the nose throws one off each corner, thin sheets that tear into strings and then to fine drops and
+  mist as they fly (they were a cloud of white pills, each drop as big as an egg), and a lace of foam and ripple rings spread behind on the surface as it is drawn. All of
   it is lit by the sun and the sky (render/Effects.js), and you see it round your friends' trucks too.
+- **Water washes:** driven through a ford, the mud comes off the paint, the tyres and the glass, the harder the deeper
+  the water and the faster you go, and as high as it is thrown: a slow wade leaves it on the doors. A river's bed is not
+  mud to pick up (it was: a truck came out of a river muddier than it went in).
+- **On the camera's glass** (Settings, *Mud and water on the screen*; `src/render/Splats.js`, `src/render/Lens.js`): the
+  mud the wheels fling spatters the edges of the picture, runs, dries and crumbles off; water leaves drops, each a little
+  lens with the picture upside down in it, that run down and dry, and now and then a slosh streams down the sides. The
+  middle, where you are looking, stays clear, and water washes the mud off. From the driver's seat it is on the
+  windscreen instead.
 - **Where grounds meet:** the edge between grass and bare earth, earth and mud, or meadow and forest floor wanders
   as it does on the ground. Each map's grounds are laid out on its grid (1 m on the small maps, 2 m on the big world),
   and each pixel was drawn from the four cells round it, so every edge stepped along the grid in straight runs and
@@ -2202,7 +2233,9 @@ src/render/               Renderer, Sky, Terrain (LOD patches), WorldView (the o
                           Effects (particles, winch line), TrackMap (the tyres' tracks in the ground),
                           EventCourse (start banners, gates), Post (motion blur,
                           bloom and the grade), Probe (the reflections on the player's truck),
-                          Reflect (what the water mirrors), Undergrowth (bushes, ferns, heather, reeds)
+                          Reflect (what the water mirrors), Undergrowth (bushes, ferns, heather, reeds), Cockpit, CabinLooks, Dials and Trim (the
+                          cabins), Posture (how the driver sits and moves), Splats and Lens (mud and water on the
+                          camera's glass), ModeView and RouteLine (the party modes' circles, the way to go)
 src/core/                 Game (the loop), Input, CameraRig
 src/game/                 Career (money, trucks, parts, best times), Events (the courses, runs, medals, races),
                           EventPlay (events in the game: start lines, countdown, clock, prizes, races with friends),

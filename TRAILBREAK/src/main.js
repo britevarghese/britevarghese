@@ -484,6 +484,8 @@ function wireMenus(game, net) {
   $('opt-perf').onchange = () => game.showPerf($('opt-perf').checked);
   game.onPerf = (on) => { s.perf = on; $('opt-perf').checked = on; save(); };
   if (s.perf) game.showPerf(true);
+  $('opt-lens').checked = s.lensMud !== false;
+  $('opt-lens').onchange = () => { s.lensMud = $('opt-lens').checked; save(); };
   $('opt-rumble').checked = s.rumble;
   $('opt-rumble').onchange = () => { s.rumble = $('opt-rumble').checked; save(); };
   // a steering wheel's gear paddles (the browser shows a wheel once a button on it is pressed): click, pull the paddle

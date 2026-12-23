@@ -47,10 +47,17 @@ const WEAR = [1, 1, 0.45, 0.15, 0.8, 0.6, 0.7, 0, 0.3, 0, 0.6];
 export const RIPPLE = 0.72, RIPPLE_H = 0.011;
 const RIPPLE_ON = [0, 1, 1, 0, 0, 0.7, 0, 0, 0, 0, 0];
 
-// one rut, r off its middle: its floor, and the spoil pushed out of it a little proud of the ground either side
-function rut(r, depth) {
+// how firm each ground is, for the shape of a rut in it: earth, turf and gravel hold a rut's steep sides; mud, sand,
+// snow and a river's bed run down into it
+const FIRM = [1, 1, 1, 1, 0, 0, 0, 1, 0, 1, 1];
+
+// one rut, r off its middle: its floor, and the spoil pushed out of it a little proud of the ground either side; in
+// firm ground (firm 1) or in loose (0)
+function rut(r, depth, firm) {
   r = Math.abs(r);
-  if (r < RUT) { const k = Math.cos(r / RUT * Math.PI / 2); return depth * k * k; }
+  // (firm: its floor flat, as wide as the tread that wore it, its sides steep; a round one, and a tyre stood on its two
+  // edges. Loose: rounded, as it lies; steep sides in sand would steer a tyre and stop it)
+  if (r < RUT) { const x2 = (r / RUT) ** 2, a = 1 - x2 * x2, b = 1 - x2; return depth * (firm * a * a + (1 - firm) * b * b); }
   return r < RUT + 0.4 ? -depth * 0.18 * Math.sin((r - RUT) / 0.4 * Math.PI) : 0;
 }
 const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -151,12 +158,12 @@ export class WornTracks {
     return this;
   }
 
-  /** How far (m, up) the obstacles of track hit h (this.hit) raise the ground there (logs: false, without its logs, which render/Roots.js draws). */
-  lift(h, x, z, logs = true) {
+  /** How far (m, up) the obstacles of track hit h (this.hit) raise the ground there (its logs are not ground: world/World.js layLogs). */
+  lift(h, x, z) {
     const L = this.lines[h.t];
     if (!L.obs) return 0;
     const o = obstacleAt(L.obs, h.s);
-    return o && (logs || (o.k !== 'log' && o.k !== 'corduroy')) ? liftOf(o, h.s, h.u - WornTracks.wander(L, h.s) * this.free(x, z)) : 0;
+    return o && o.k !== 'log' && o.k !== 'corduroy' ? liftOf(o, h.s, h.u - WornTracks.wander(L, h.s) * this.free(x, z)) : 0;
   }
 
   /** Is track hit h (this.hit) in a mud hole? */
@@ -180,6 +187,11 @@ export class WornTracks {
     q.u = h.u - wander; q.s = s; q.t = h.t; q.end = end * f;
     // (a rough track's ruts the deeper on firm ground, 13 to 29 cm; in mud a truck's own sinking makes them)
     q.depth = (0.1 * (1 - f) + f * (0.05 + 0.1 * vary + L.rough * (0.08 + 0.06 * vary) * sstep(0.82, 0.95, wear))) * wear * end;
+    // (none where logs are laid side by side: the ruts were filled to bed them)
+    if (L.obs) {
+      const o = obstacleAt(L.obs, s);
+      if (o?.k === 'corduroy') q.depth *= 1 - sstep(o.a, o.a + 0.5, s) * (1 - sstep(o.b - 0.7, o.b, s));
+    }
     q.W = GAUGE + RUT + 0.35 + f * (vnoise(s / 6, 0.5, L.seed + 3) - 0.3) * 0.7;
     q.pot = f > 0 ? this.potDepth(this.potsAt(L, s), s, q.u, wear * f) : 0;
     // (and its roots, raised, where there is no hole)
@@ -279,8 +291,11 @@ export class WornTracks {
     return out;
   }
 
-  /** The ruts' and their spoil's depth (m, > 0 down) at u off the wheel line, for ruts `depth` deep. */
-  static profile(u, depth) { return rut(u + GAUGE, depth) + rut(u - GAUGE, depth); }
+  /** The ruts' and their spoil's depth (m, > 0 down) at u off the wheel line, for ruts `depth` deep in ground as firm as `firm` (1 firm, 0 loose). */
+  static profile(u, depth, firm = 1) { return rut(u + GAUGE, depth, firm) + rut(u - GAUGE, depth, firm); }
+
+  /** How firm the ground is at (x, z) under a rut there (firmAt: World.js sets it, by its cells; firm if nothing does). */
+  firm(x, z) { return this.firmAt ? this.firmAt(x, z) : 1; }
 
   /**
    * The wear's depth (as depth gives it) added into out[0 .. 2n] at the 2n + 1 points step apart along (ax, az)
@@ -300,7 +315,7 @@ export class WornTracks {
       const wear = wearAt(x + ax * k * step, z + az * k * step);
       if (wear <= 0) continue;
       const uw = q.u + k * du, pot = np ? this.potDepth(np, q.s + k * ds, uw, wear * f) : 0;
-      out[k + n] += WornTracks.profile(uw, q.depth * wear) + (pot > 0 ? pot : nr ? -this.rootHeight(nr, q.s + k * ds, uw, wear * f) : 0);
+      out[k + n] += WornTracks.profile(uw, q.depth * wear, this.firm(x + ax * k * step, z + az * k * step)) + (pot > 0 ? pot : nr ? -this.rootHeight(nr, q.s + k * ds, uw, wear * f) : 0);
     }
     return out;
   }
@@ -318,7 +333,7 @@ export class WornTracks {
     const wear = wearAt(x, z);
     if (wear <= 0) return -up;
     const q = this.shape(h, x, z, wear);
-    const d = WornTracks.profile(q.u, q.depth) + q.pot - up;
+    const d = WornTracks.profile(q.u, q.depth, Math.abs(Math.abs(q.u) - GAUGE) < RUT ? this.firm(x, z) : 1) + q.pot - up;
     if (!rippleAt || this.lines[h.t].rough) return d;
     const r = rippleAt(x, z);
     return r > 0 ? d + r * q.end * WornTracks.ripple(q.s, q.u, q.W) : d;
@@ -367,7 +382,7 @@ export class WornTracks {
     if (q.depth < 0.02 || Math.abs(Math.abs(q.u) - GAUGE) >= RUT) return 0;
     const fill = pond * sstep(0.48, 0.6, tn(q.s * 0.32, 7.1 + Math.sign(q.u) * 5));
     if (fill <= 0) return 0;
-    return WornTracks.profile(q.u, q.depth) + Math.max(0, q.pot) - q.depth * (1 - RAIN_FILL * fill);
+    return WornTracks.profile(q.u, q.depth, this.firm(x, z)) + Math.max(0, q.pot) - q.depth * (1 - RAIN_FILL * fill);
   }
 
   /** How full the rain keeps a rough track's holes about (x, z): 1 full (most of them) to 0 drained. */
@@ -376,5 +391,7 @@ export class WornTracks {
 
 /** A ground's wear (how deep a track's ruts are worn in it, relative): by surface id. */
 export const wearOf = (s) => WEAR[s] ?? 1;
+/** How firm a ground is under a rut (1: it holds the rut's sides; 0: they run in): by surface id. */
+export const firmOf = (s) => FIRM[s] ?? 1;
 /** How much washboard a ground takes (0 to 1): by surface id. */
 export const rippleOf = (s) => RIPPLE_ON[s] ?? 0;

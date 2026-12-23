@@ -1,5 +1,6 @@
 // The party modes in the world: the elimination zone's wall (a glowing curtain round the circle, brightest at its
-// foot, its bands drifting up; red when you are outside it) and the king of the hill's ring (a band of light on the
+// foot, its bands drifting up; red when you are outside it), the circle it is closing to (a ribbon of light round it on
+// the ground, and a tall beam from its middle to find it by) and the king of the hill's ring (a band of light on the
 // ground round the rise, and a beam up from it to find it by: gold free, green while you hold it, red contested).
 import * as THREE from 'three';
 
@@ -36,11 +37,15 @@ void main() {
   float low = exp(-max(0.0, up) / 30.0);
   float hb = 0.5 + 0.5 * sin(up * 0.5 - uTime * 2.5);
   float lines = smoothstep(0.9, 1.0, fract(vUv.x * 420.0));
-  float a = uAlpha * (0.42 + 0.3 * hb + 0.35 * lines) * (0.6 + 0.4 * low) * (1.0 - smoothstep(0.7, 1.0, vUv.y));
-  gl_FragColor = vec4(uColor * (1.15 + 0.6 * low + 0.4 * lines), a);
+  float a = uAlpha * (0.5 + 0.3 * hb + 0.35 * lines) * (0.8 + 0.2 * low) * (1.0 - smoothstep(0.55, 1.0, vUv.y));
+  // (its colour kept, however bright the day: no part of it burnt out to white)
+  gl_FragColor = vec4(uColor * (0.62 + 0.2 * low + 0.22 * lines), a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
+  // (it shines through the haze and the rain that hide the hills behind it: you have to see it to stay inside it)
+  vec4 clear = gl_FragColor;
   #include <fog_fragment>
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, clear.rgb, 0.8);
 }`;
 
 export class ModeView {
@@ -66,6 +71,11 @@ export class ModeView {
     this.beam.renderOrder = 4;
     this.beam.visible = false;
     scene.add(this.beam);
+    // the next circle: its beam, and its ribbon (rebuilt round the ground each time it moves)
+    this.nextBeam = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 150, 24, 1, true), mat(0xbfe6ff, 0.5));
+    this.nextRing = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0x5fb4ea, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+    for (const m of [this.nextBeam, this.nextRing]) { m.frustumCulled = false; m.renderOrder = 4; m.visible = false; scene.add(m); }
+    this.nextFor = null;
     this.ringMat = new THREE.MeshBasicMaterial({ color: 0xffc04a, transparent: true, opacity: 0.85, depthWrite: false });
     this.ring = null;
     this.scene = scene;
@@ -86,6 +96,14 @@ export class ModeView {
       u.uColor.value.set(run.outside ? 0xff4a2a : 0x2a9dff);
       u.uAlpha.value = run.outside ? 0.8 : 0.6;
     }
+    const next = zone && zone.next.r < zone.r - 0.5 && zone.next;
+    this.nextBeam.visible = !!next; this.nextRing.visible = !!next && next.r > 1;
+    if (next) {
+      const u = this.nextBeam.material.uniforms, y = this.world.terrain(next.x, next.z), key = `${next.x},${next.z},${next.r}`;
+      this.nextBeam.position.set(next.x, y + 70, next.z); this.nextBeam.scale.set(2.6, 1, 2.6);
+      u.uTime.value = this.t; u.uFoot.value = y - 2; u.uColor.value.set(run.outside ? 0xff8a6a : 0xbfe6ff);
+      if (this.nextFor !== key) { this.nextFor = key; if (next.r > 1) this.buildRibbon(next); }
+    }
     this.beam.visible = !!hill;
     if (this.ring) this.ring.visible = !!hill;
     if (hill) {
@@ -98,6 +116,18 @@ export class ModeView {
       this.beam.scale.set(hill.r, 1, hill.r);
       u.uTime.value = this.t; u.uFoot.value = hill.y - 2; u.uColor.value.set(color);
     }
+  }
+
+  /** The next circle's ribbon: a low curtain of light standing on the ground round it, gone at its top. */
+  buildRibbon({ x, z, r }) {
+    const n = Math.max(48, Math.min(320, Math.round(r * 2 * Math.PI / 3))), pos = new Float32Array((n + 1) * 6), col = new Float32Array((n + 1) * 8), idx = [], tall = Math.min(5, 1.5 + r * 0.03);
+    for (let i = 0; i <= n; i++) {
+      const a = i / n * Math.PI * 2, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r, y = this.world.height(px, pz);
+      pos.set([px, y - 0.3, pz, px, y + tall, pz], i * 6); col.set([0.7, 0.7, 0.7, 0.75, 0.7, 0.7, 0.7, 0], i * 8);
+      if (i < n) idx.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3);
+    }
+    const g = this.nextRing.geometry; this.nextRing.geometry = new THREE.BufferGeometry(); g.dispose();
+    this.nextRing.geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3)); this.nextRing.geometry.setAttribute('color', new THREE.BufferAttribute(col, 4)); this.nextRing.geometry.setIndex(idx);
   }
 
   /** The hill's ring: a tube round it on the ground. */

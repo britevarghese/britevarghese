@@ -109,6 +109,14 @@ function cutWheel(g, dish) {
   return [g, w];
 }
 
+/** The inside of a cabin (I: layout.interior), as cutRegions' boxes: its floor to its sills, and over them the seats' room. */
+function hollow(I) {
+  const x = Math.min(I.belt[1] + 0.02, I.doorX - 0.05) - 0.03, back = I.rear != null ? I.rear - 0.4 : I.sideZ[0] - 0.05, h = I.hollow === true ? {} : I.hollow;
+  // (ahead of the windscreen's pillars the body draws in to the bonnet: a narrower room there, only as high as the dash's foot)
+  const y0 = I.floorY - (h.down ?? 0.02), z1 = Math.min(I.cowl[1] - 0.06, I.sideZ[1] - 0.06), n = x - (h.in ?? 0.2);
+  return [{ box: [-x, y0, h.back ?? back, x, I.belt[0] - 0.05, z1] }, { box: [-n, y0, z1 - 0.01, n, I.cowl[0] - (h.top ?? 0.4), I.cowl[1] + (h.ahead ?? 0.2)] }, { box: [-x + 0.1, I.belt[0] - 0.06, h.back ?? back, x - 0.1, I.top[0] - 0.22, I.sideZ[1] - 0.1] }];
+}
+
 /**
  * A geometry with the triangles whose middles lie in any of the regions taken out: each { box: [x0, y0, z0, x1, y1, z1],
  * plane, plane2: [nx, ny, nz, d, q] (optional: only where n.p + q x^2 < d as well: behind a sloping windscreen that
@@ -200,6 +208,9 @@ function build(id, gltf, layout) {
       if (wheel && !cockpit) parts.push({ role, side, geometry: wheel, material: OWN.has(role) ? null : o.material, steer: true, doubleSided: o.material.side === THREE.DoubleSide });
     }
     if (cockpit?.cut && !OWN.has(role) && role !== 'head') { g = cutRegions(g, cockpit.cut); if (!g) return; }
+    // (hollow: a model whose cabin is empty but for its own shell, a bulkhead, a floor, a tunnel: all that stands inside
+    // the cabin the game builds, from behind its seats to the bulkhead, under the windows; and over the dash nothing)
+    if (cockpit?.hollow && role !== 'head' && role !== 'glass') { g = cutRegions(g, hollow(cockpit)); if (!g) return; }
     if (cockpit && role === 'paint') {
       // (behind a two-seater's seats as far as its rear pillars: the skins round the window behind the driver)
       const I = cockpit, back = I.rear != null ? I.rear - 0.45 : I.sideZ[0] - 0.3;
@@ -220,7 +231,11 @@ function build(id, gltf, layout) {
       own.get(key).push(plain);
       return;
     }
-    parts.push({ role, side, geometry: g, material: o.material });
+    // (a piece of its own trim left round the cabin the game builds, that came white or like a mirror: as its plastic is)
+    let material = o.material;
+    const tint = cockpit?.tint?.[(material.name || '').split(':')[1]];
+    if (tint) { material = material.clone(); material.color.set(tint); material.roughness = 0.85; material.metalness = 0; }
+    parts.push({ role, side, geometry: g, material });
   });
   // (where the doors' skins are, for the cockpit built in: its door cards stand inside them)
   if (cockpit?.belt && cockpit.sideZ) cockpit.skinX = doorSkin([...(own.get('paint') || []), ...(own.get('paint|both') || [])], cockpit);

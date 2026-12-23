@@ -51,9 +51,7 @@
  ],
  "quantize": true,
  "layout": {
-  "interior": {"replace": false, "mirrors": [{"c": [0.927, 1.322, 0.33], "w": 0.14, "h": 0.165}], "rearView": {"c": [0, 1.62, 0.36], "w": 0.24, "h": 0.065, "arm": [0, 1.7, 0.4]}},
   "interior": {
-   "replace": false,
    "mirrors": [
     {
      "c": [
@@ -65,20 +63,33 @@
      "h": 0.165
     }
    ],
-   "rearView": {
-    "c": [
-     0,
-     1.62,
-     0.36
-    ],
-    "w": 0.24,
-    "h": 0.065,
-    "arm": [
-     0,
-     1.7,
-     0.4
-    ]
-   }
+   "replace": true,
+   "cowl": [
+    1.257,
+    0.606
+   ],
+   "top": [
+    1.705,
+    0.426
+   ],
+   "wsHalf": 0.789,
+   "belt": [
+    1.227,
+    0.78
+   ],
+   "sideZ": [
+    -0.45,
+    0.471
+   ],
+   "rearDoor": [
+    -1.2,
+    -0.5
+   ],
+   "doorX": 0.868,
+   "floorY": 0.6,
+   "rear": -1.0,
+   "curve": 0.1,
+   "hollow": true
   },
   "bumperF": {
    "z": 2.04,

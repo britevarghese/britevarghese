@@ -169,3 +169,32 @@ test('every truck has a place of its own to start from in it, on ground it can s
   }
   assert.equal(typeof park, 'function');
 });
+
+test('logs across a track are trunks, not bumps in the mud: straight, solid, drawn where the tyres have them', async () => {
+  const W = await opened, r = W.byId.get('mudwater'), w = r.world, up = [];
+  assert.ok(w.logs.length > 200, `${w.logs.length} logs`);
+  for (const o of w.logs) for (const u of [-0.8, 0.8]) { const t = u - o.u0; up.push(o.y + o.dy * t + (o.r0 + o.r1) / 2 - w.terrain(o.x + o.dx * t, o.z + o.dz * t)); }
+  up.sort((a, b) => a - b);
+  assert.ok(up[Math.floor(up.length * 0.05)] > 0.04 && up[Math.floor(up.length * 0.95)] < 0.36, 'out of the ground where the wheels go, none of them a wall');
+  // a truck set down on a road of them: on top, however soft the mud under them, and it stays there
+  const G = w.worn, P = {}; let n = 0;
+  for (const L of G.lines) for (const o of L.obs || []) {
+    if (o.k !== 'corduroy' || n >= 4 || !G.pointAt(L, (o.a + o.b) / 2, P)) continue;
+    const x = P.x, z = P.z, v = new Vehicle(truckSpec('hummerev')); v.place(w, x, z, Math.atan2(P.dx, P.dz));
+    // (long enough a road for both its axles: a log under or just ahead of every wheel, and just behind it)
+    const by = (q, k) => [0.06, 0.12, 0.18].some((d) => w.logTop(q.hub.x + q.headX * d * k, q.hub.z + q.headZ * d * k) > -Infinity);
+    v.step({ throttle: 0, brake: 1, steer: 0, handbrake: 1 }, w);
+    if (!v.wheels.every((q) => by(q, 1) && by(q, -1))) continue;
+    n++;
+    for (let i = 0; i < 4 / PHYS_DT; i++) v.step({ throttle: 0, brake: 1, steer: 0, handbrake: 1 }, w);
+    const R = v.spec.tyre.radius;
+    for (const q of v.wheels) {
+      assert.equal(q.surf.sink, 0, 'standing on wood');
+      for (let a = -0.8; a <= 0.8; a += 0.1) {
+        const top = w.logTop(q.hub.x + q.headX * Math.sin(a) * R, q.hub.z + q.headZ * Math.sin(a) * R), low = q.hub.y - Math.cos(a) * R;
+        assert.ok(top - low < q.pen + 0.05, `a log ${((top - low - q.pen) * 100).toFixed(1)} cm inside the tyre`);
+      }
+    }
+  }
+  assert.ok(n >= 2, `${n} log roads stood on`);
+});

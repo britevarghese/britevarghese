@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { Vehicle, PHYS_DT } from '../src/physics/Vehicle.js';
-import { TRUCK_IDS, OFFROAD_IDS, truckSpec, truckBase } from '../src/physics/trucks.js';
+import { TRUCK_IDS, OFFROAD_IDS, truckSpec, truckBase, HIP_AHEAD } from '../src/physics/trucks.js';
 import { SURFACE } from '../src/physics/Surfaces.js';
 import { PRESETS, presetsFor, presetBuild, stockBuild, buildStats, maxTyre, LIFTS, TYRE_SIZES, TREADS } from '../src/physics/Upgrades.js';
 import { TRUCK_PRICES, DEALER_ORDER } from '../src/game/Career.js';
@@ -72,12 +72,17 @@ for (const id of OFFROAD_IDS) {
 }
 
 test('a driver sits in his seat: every car with its model\'s own seats has where his hips go in it', () => {
-  // (the game's own seats are built round the driver: 28 cm ahead of his eyes; a model's own were measured, spec.hip)
+  // (the game's own seats are built round the driver: HIP_AHEAD of his eyes; a model's own were measured, spec.hip)
   for (const id of TRUCK_IDS) {
     const f = new URL(`../public/assets/trucks/${id}.json`, import.meta.url);
     if (!fs.existsSync(f)) continue;
     const L = JSON.parse(fs.readFileSync(f, 'utf8')), s = truckSpec(id);
-    if (L.interior?.replace) { assert.equal(s.hip, undefined, `${id}: the game builds its seats`); continue; }
+    if (L.interior?.replace) {
+      // (and there is room for him between the seat and the wheel)
+      const hip = s.hip ?? s.eye[2] + HIP_AHEAD;
+      assert.ok(Math.abs(hip - s.eye[2]) < 0.15 && L.steering.z - hip > 0.22 && L.steering.z - hip < 0.6, `${id}: hip ${hip.toFixed(2)}, eye ${s.eye[2]}, wheel ${L.steering.z}`);
+      continue;
+    }
     assert.ok(Number.isFinite(s.hip), `${id}: no hip for its own seats`);
     // (in front of where his eyes are by no more than his lap, behind them by no more than a reclined back)
     assert.ok(s.hip - s.eye[2] > -0.45 && s.hip - s.eye[2] < 0.45, `${id}: hip ${s.hip} against eye ${s.eye[2]}`);

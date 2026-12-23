@@ -75,18 +75,12 @@ export function liftOf(o, s, u) {
       const mid = (o.a + o.b) / 2, half = (o.b - o.a) / 2, e = Math.hypot((s - mid) / half, u / (o.w + 0.3)) + 0.22 * (vnoise(s * 0.7, u * 0.7, o.seed) - 0.5);
       return -o.h * (1 - sstep(0.5, 1, e));
     }
-    case 'log': return au > LOG_HALF ? 0 : logBump(s - (o.a + o.b) / 2 - o.skew * u, o.h);
-    case 'corduroy': {
-      if (au > LOG_HALF) return 0;
-      const t = s - o.a - 0.6, n = Math.round(t / LOG_GAP);
-      return n < 0 || n >= o.n ? 0 : Math.max(0, logBump(t - n * LOG_GAP, o.h));
-    }
+    // (its logs lie on the ground, no part of it: world/World.js layLogs)
     default: return 0;
   }
 }
-/** A half-sunk log's top, t m across its middle, standing h out of the ground: round, h * 1.25 to either side. */
+/** The radius of a log that stands h out of the ground: a little more than half of it above. */
 export const logR = (h) => 1.28 * h;
-function logBump(t, h) { const r = logR(h); return Math.abs(t) >= r ? 0 : h * Math.sqrt(1 - (t / r) ** 2); }
 
 /** The obstacle of a line's list (in order along it, none overlapping) that s falls in, or null. */
 export function obstacleAt(list, s) {

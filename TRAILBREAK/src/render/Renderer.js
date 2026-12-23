@@ -390,6 +390,8 @@ export class Renderer {
     this.sky.follow(this.camera);
     if (this.postOn) this.post.render(this.scene, this.camera, this.frameDt ?? 1 / 60, this.subject?.root);
     else { dropPicture(); this.renderer.render(this.scene, this.camera); }
+    // mud on the camera's glass, over it all (render/Lens.js: the game says when there is any to see)
+    if (this.lensOn && this.lens) this.lens.draw(this.renderer, this.dayOn ||= new THREE.Color());
     // a face of the world round the player's truck, for its reflections (after the frame: its shadows are drawn)
     if (this.probeOn && this.subject) {
       this.probe ||= new Probe();

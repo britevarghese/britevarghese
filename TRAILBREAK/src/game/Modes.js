@@ -162,3 +162,26 @@ export class HillRun {
 
   countdown(now) { return Math.max(0, this.startAt - now); }
 }
+
+/**
+ * Where a run wants its truck to go next, for the line on the ground, the compass and the minimap to show the way:
+ * { x, z, r (how near is there), name, dist (m to it), there (in it already), urgent (outside the zone: get in) }; null
+ * when there is nowhere to go. An elimination's is the circle the zone is closing to, a hill's the hill, any other
+ * run's its next gate.
+ */
+export function guideOf(run, pos) {
+  if (!run || (run.phase !== 'countdown' && run.phase !== 'running')) return null;
+  const to = (x, z, r, name, urgent = false) => { const dist = Math.hypot(x - pos.x, z - pos.z); return { x, z, r, name, dist, there: dist < r, urgent }; };
+  const e = run.event;
+  if (e.kind === 'zone') return to(run.zone.next.x, run.zone.next.z, Math.max(run.zone.next.r, 6), 'Next circle', run.outside);
+  if (e.kind === 'hill') return to(e.hill.x, e.hill.z, e.hill.r, e.hill.name);
+  const g = e.gates?.[run.gate];
+  return g ? to(g.x, g.z, g.r, run.gate === e.gates.length - 1 ? 'Finish' : 'Checkpoint') : null;
+}
+
+const ARROWS = ['\u2191', '\u2197', '\u2192', '\u2198', '\u2193', '\u2199', '\u2190', '\u2196'];
+/** The arrow toward (x, z) for a truck at pos heading `heading` (radians clockwise from north, -z). */
+export function arrowTo(pos, heading, x, z) {
+  const a = Math.atan2(x - pos.x, -(z - pos.z)) - heading;
+  return ARROWS[((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8];
+}

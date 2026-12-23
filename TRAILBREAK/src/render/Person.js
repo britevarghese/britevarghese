@@ -7,6 +7,8 @@
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { Hands } from './Hands.js';
+import { Posture } from './Posture.js';
+import { HIP_AHEAD } from '../physics/trucks.js';
 
 const HEIGHT = 1.76;                       // m: the man standing
 const ARM_REACH = 0.56;                    // m: the gloved arms, shoulder to wrist
@@ -42,6 +44,23 @@ function rimHold(W, at, sd, lift) {
   const thumb = W.right0.clone().multiplyScalar(Math.sin(at)).addScaledVector(W.up0, Math.cos(at)).multiplyScalar(sd)
     .addScaledVector(radial, -0.35).addScaledVector(W.axis, 0.25);
   return { radial, grip, tang, wrist, knuck, thumb };
+}
+
+/**
+ * A hand resting on the gear lever's knob (or his knee) at `at`: over it, palm down, the fingers curling round its far
+ * side, the thumb on his side. sd as rimHold.
+ */
+function knobHold(at, sd) {
+  const grip = at.clone(), fwd = new THREE.Vector3(-0.25 * sd, -0.12, 1).normalize(), up = new THREE.Vector3(0, 1, 0);
+  const knuck = grip.clone().addScaledVector(up, 0.035).addScaledVector(fwd, 0.015);
+  const wrist = knuck.clone().addScaledVector(fwd, -0.09).addScaledVector(up, 0.02);
+  return { radial: up, grip, tang: new THREE.Vector3(1, 0, 0), wrist, knuck, thumb: new THREE.Vector3(-sd, -0.3, 0.4) };
+}
+/** Between two holds, k of the way (0: a's), lifted clear on the way. */
+function between(a, b, k) {
+  if (k <= 0) return a;
+  const up = Math.sin(Math.PI * k) * 0.06, mix = (n, l = 0) => a[n].clone().lerp(b[n], k).add(new THREE.Vector3(0, l, -l * 0.4));
+  return { grip: mix('grip', up), knuck: mix('knuck', up), wrist: mix('wrist', up), radial: mix('radial').normalize(), tang: mix('tang').normalize(), thumb: mix('thumb') };
 }
 
 /** Turning bones in world space (here: the truck body's frame), and a hand round the rim. */
@@ -82,15 +101,18 @@ class Poser {
   }
 
   // roll `bone` about its own axis (toward `tip`) so that `ref` points as near `dir` as it can
-  _twist(bone, tip, ref, dir) {
+  _twist(bone, tip, ref, dir, share = 1) {
     bone.updateWorldMatrix(true, false);
     const o = pos(bone, new THREE.Vector3()), ax = pos(tip, new THREE.Vector3()).sub(o).normalize();
     const r = pos(ref, new THREE.Vector3()).sub(o);
     r.addScaledVector(ax, -r.dot(ax)).normalize();
     const w = dir.clone().addScaledVector(ax, -dir.dot(ax)).normalize();
     const ang = Math.atan2(ax.dot(_d.crossVectors(r, w)), r.dot(w));
-    this._rotW(bone, _qd.setFromAxisAngle(ax, ang));
+    this._rotW(bone, _qd.setFromAxisAngle(ax, ang * share));
   }
+
+  // turn `bone` by `a` (rad) about a world axis
+  _turn(bone, axis, a) { if (bone && a) this._rotW(bone, _qd.setFromAxisAngle(axis, a)); }
 
   // a hand on the rim (rimHold): palm on it, thumb along it, fingers over and round behind it. B: bones by the usual
   // names ('Left' / 'Right' + Hand, HandMiddle1, HandIndex1..4, HandThumb1..4)
@@ -124,11 +146,13 @@ class Poser {
   }
 }
 
+const STILL = { lean: 0, nod: 0, bob: 0, twist: 0, turn: 0, look: 0, tilt: 0, brace: 0, breath: 0, gas: 0, brake: 0 };
 /** The man in the seat (a Mixamo-named rig: Hips, Spine, ..., LeftHandIndex1..3). */
 class Man extends Poser {
   constructor(template) {
     super();
     this.curlAng = [0.9, 1.05, 0.7]; this.thumbAng = 0.5;
+    this.X = new THREE.Vector3(1, 0, 0); this.Y = new THREE.Vector3(0, 1, 0); this.Z = new THREE.Vector3(0, 0, 1);
     this.model = SkeletonUtils.clone(template);
     const B = (this.B = {});
     this.model.traverse((o) => {
@@ -151,43 +175,83 @@ class Man extends Poser {
     this.model.scale.multiplyScalar(HEIGHT / (box.max.y - box.min.y));
   }
 
-  /** Seated with his eyes at `eye`; holds: [left, right] (rimHold); seat: the cab view (head and arms folded away). */
-  pose(eye, holds, seat, hipZ) {
-    const B = this.B, m = this.model;
+  /**
+   * Seated with his eyes at `eye`, his hips hipZ forward; holds: [left, right] (rimHold); seat: the cab view (head and
+   * arms folded away). P: how he sits just now (render/Posture.js out); feet: how far below his hips and ahead of them
+   * his heels are (m).
+   */
+  pose(eye, holds, seat, hipZ, P, feet) {
+    const B = this.B, m = this.model, X = this.X, Y = this.Y, Z = this.Z;
     for (const b of this.bones) { b.quaternion.copy(b.userData.rest); b.scale.copy(b.userData.restS); }
     m.position.set(0, 0, 0);
     m.updateMatrixWorld(true);
-    // seated, leaning back against the seat: the hips down and ahead of the eyes (+z is forward), as far as the seat has
-    // them (hipZ)
+    // the back against the seat: the pelvis rolled back in it, the small of the back along it, the chest and the neck
+    // coming forward off it (a spine straight from hips to head is a mannequin's)
     const head = eye.clone().add(new THREE.Vector3(0, -0.06, -0.12));
-    const hip = new THREE.Vector3(eye.x, eye.y - 0.66, hipZ);
-    m.position.add(hip).sub(pos(B.Hips, _p));
+    // (sat up to the wheel as far as it takes to hold it with his elbows bent: fit, m, found below the first time)
+    // (in the cab view the camera is where his eyes are: sat back, and still, out of its way)
+    const near = seat ? 0 : this.fit || 0;
+    if (seat) P = STILL;
+    m.position.add(new THREE.Vector3(eye.x, eye.y - 0.66, hipZ)).sub(pos(B.Hips, _p));
     m.updateMatrixWorld(true);
+    this._turn(B.Spine1, X, 0.13); this._turn(B.Spine2, X, 0.17); this._turn(B.Neck, X, 0.12);
     this._aim(B.Spine, B.Head, head);
     m.position.add(head).sub(pos(B.Head, _p));                   // (the eyes where the cab view's camera is)
+    m.position.z += near * 0.3;
     m.updateMatrixWorld(true);
-    this._aim(B.Neck, B.HeadTop_End, pos(B.Head, new THREE.Vector3()).add(new THREE.Vector3(0, 1, 0.2)));
+    this._turn(B.Spine, X, near * 0.95); this._turn(B.Spine1, X, near * 0.6);
+    // thrown about by the truck, from the hips up; breathing
+    this._turn(B.Spine, Z, P.lean * -0.45); this._turn(B.Spine1, Z, P.lean * -0.35); this._turn(B.Spine2, Z, P.lean * -0.2);
+    this._turn(B.Spine, X, P.nod * 0.6); this._turn(B.Spine1, X, P.nod * 0.4 - P.breath * 0.006);
+    this._turn(B.Spine1, Y, P.twist * 0.45); this._turn(B.Spine2, Y, P.twist * 0.55);
+    m.position.y += P.bob;
+    m.updateMatrixWorld(true);
+    // the head held up and turned by the neck and the head between them
+    this._aim(B.Neck, B.HeadTop_End, pos(B.Neck, new THREE.Vector3()).add(new THREE.Vector3(0, 1, 0.36)));
+    this._aim(B.Head, B.HeadTop_End, pos(B.Head, new THREE.Vector3()).add(new THREE.Vector3(0, 1, 0.17)));
+    for (const [b, k] of [[B.Neck, 0.4], [B.Head, 0.6]]) { this._turn(b, Z, -P.tilt * k); this._turn(b, X, P.look * k); this._turn(b, Y, P.turn * k); }
     for (const [i, sd] of [[0, 1], [1, -1]]) {
       const S = sd > 0 ? 'Left' : 'Right', h = holds[i];
       // in the cab view his arms fold away at the shoulder (the gloved ones hold the wheel)
       if (seat) { B[S + 'Arm'].scale.setScalar(0.001); B[S + 'Arm'].updateWorldMatrix(false, true); continue; }
+      // the shoulder hangs, and goes forward with the reach and up with a hand held high; up too where he braces
+      const sh = B[S + 'Shoulder'], a0 = pos(B[S + 'Arm'], new THREE.Vector3());
+      if (sh) {
+        const high = clamp((h.wrist.y - a0.y) * 0.9 + 0.1, 0, 0.3), far = clamp((h.wrist.distanceTo(a0) - 0.36) * 1.2, 0.02, 0.3);
+        this._turn(sh, Z, sd * (high * 0.6 + P.brace * 0.07 + P.breath * 0.008 - 0.13)); this._turn(sh, Y, -sd * (0.1 + far));
+      }
       const a = pos(B[S + 'Arm'], new THREE.Vector3());
       const l1 = a.distanceTo(pos(B[S + 'ForeArm'], _c)), l2 = pos(B[S + 'ForeArm'], _p).distanceTo(pos(B[S + 'Hand'], _c));
-      const elbow = ik(a, h.wrist, l1, l2, new THREE.Vector3(sd * 0.55, -0.85, -0.1), new THREE.Vector3());
+      // (the elbows heavy, hanging by his sides; out a little where he holds on hard)
+      const elbow = ik(a, h.wrist, l1, l2, new THREE.Vector3(sd * (0.3 + 0.35 * P.brace), -1, -0.22), new THREE.Vector3());
       this._aim(B[S + 'Arm'], B[S + 'ForeArm'], elbow);
       this._aim(B[S + 'ForeArm'], B[S + 'Hand'], h.wrist);
+      // (half the hand's roll is the forearm's: all of it at the wrist wrung the sleeve's cuff)
+      this._aim(B[S + 'Hand'], B[S + 'HandMiddle1'], h.knuck);
+      this._twist(B[S + 'ForeArm'], B[S + 'Hand'], B[S + 'HandThumb1'], h.thumb, 0.5);
       this._gripRim(B, S, h);
     }
-    // legs down to the pedals
+    if (this.fit === undefined && !seat) {
+      // (how much too far the further hand was: three quarters of the arm's length is a comfortable reach)
+      let far = 0;
+      for (const [i, S] of [[0, 'Left'], [1, 'Right']]) { const a = pos(B[S + 'Arm'], new THREE.Vector3()); far = Math.max(far, a.distanceTo(holds[i].wrist) - ARM_REACH * 0.84); }
+      this.fit = clamp(far * 1.25, 0, 0.3);
+      if (this.fit > 0.01) { this.curl.clear(); return this.pose(eye, holds, seat, hipZ, P, feet); }
+    }
+    // the legs: knees bent and fallen a little apart; the right foot on a pedal, its heel on the floor, the left one flat
+    // on the footrest further out
     for (const sd of [1, -1]) {
-      const S = sd > 0 ? 'Left' : 'Right';
+      const S = sd > 0 ? 'Left' : 'Right', right = sd < 0;
       if (!B[S + 'UpLeg']) continue;
       const hp = pos(B[S + 'UpLeg'], new THREE.Vector3());
-      const ankle = new THREE.Vector3(hp.x + sd * 0.04, hp.y - 0.26, hp.z + 0.86);
+      // (the pedals to the right of the middle of his seat, the brake left of the throttle)
+      const press = Math.max(P.gas, P.brake), over = right ? -0.03 + 0.09 * Math.min(1, P.brake * 3) : 0.09;
+      const ankle = new THREE.Vector3(hp.x + over, hp.y - feet[0] + (right ? 0.015 : 0), hp.z + feet[1] + (right ? press * 0.02 : -0.05));
       const l1 = hp.distanceTo(pos(B[S + 'Leg'], _c)), l2 = pos(B[S + 'Leg'], _p).distanceTo(pos(B[S + 'Foot'], _c));
-      const knee = ik(hp, ankle, l1, l2, new THREE.Vector3(sd * 0.2, 1, 0.2), new THREE.Vector3());
+      const knee = ik(hp, ankle, l1, l2, new THREE.Vector3(sd * (right ? 0.16 : 0.34), 1, 0.2), new THREE.Vector3());
       this._aim(B[S + 'UpLeg'], B[S + 'Leg'], knee);
       this._aim(B[S + 'Leg'], B[S + 'Foot'], ankle);
+      if (B[S + 'ToeBase']) this._aim(B[S + 'Foot'], B[S + 'ToeBase'], pos(B[S + 'Foot'], new THREE.Vector3()).add(new THREE.Vector3(sd * (right ? 0.1 : 0.25), right ? 0.32 - 0.5 * press : 0.12, 1)));
     }
     if (seat) { B.Head.scale.setScalar(0.001); B.Head.updateWorldMatrix(false, true); }
   }
@@ -327,18 +391,26 @@ class Arms extends Poser {
 /**
  * The driver for a truck: assets (render/DriverAssets.js), the steering wheel's group (in the body: its position and
  * rotation, the column's), the rim's radius (m), the driver's eye [x, y, z] (the design frame), how far forward his
- * hips are (z: 28 cm ahead of his eyes in the seats the game builds; spec.hip in a model's own). The same calls as
+ * hips are (z: HIP_AHEAD of his eyes in the seats the game builds; spec.hip in a model's own). The same calls as
  * render/Driver.js (drawn instead while the models load): group, update(wheel, dt), setSeatView(on).
  */
 export class Person {
-  constructor(assets, wheel, rimR, eye, hipZ = eye[2] + 0.28) {
+  /** o: { low: a sports car's seat (his legs out ahead of him); lever: its gear lever's knob [x, y, z], if it has one }. */
+  constructor(assets, wheel, rimR, eye, hipZ = eye[2] + HIP_AHEAD, o = {}) {
     const q = new THREE.Quaternion().setFromEuler(wheel.rotation);
     this.W = {
       hub: wheel.position.clone(), R: rimR,
       axis: new THREE.Vector3(0, 0, -1).applyQuaternion(q), up0: new THREE.Vector3(0, 1, 0).applyQuaternion(q), right0: new THREE.Vector3(-1, 0, 0).applyQuaternion(q),
     };
     this.eye = new THREE.Vector3(...eye); this.hipZ = hipZ;
+    this.side = Math.sign(eye[0]) || 1;
     this.hands = new Hands();
+    this.posture = new Posture(this.side, (Math.abs(Math.sin(eye[0] * 91.7 + eye[1] * 37.3 + hipZ * 17.1)) * 7.13) % 1);
+    this.feet = o.low ? [0.12, 0.8] : [0.3, 0.68];
+    // the hand by the middle of the car goes to the lever, or down on his thigh
+    this.near = this.side > 0 ? 1 : 0;
+    const thigh = [eye[0] - this.side * 0.12, eye[1] - 0.6 + (o.low ? 0.09 : 0.06), hipZ + 0.24];
+    this.knob = knobHold(new THREE.Vector3(...(o.lever || thigh)), this.near ? -1 : 1);
     this.group = new THREE.Group();
     this.man = new Man(assets.man);
     this.arms = new Arms(assets.arms);
@@ -357,19 +429,24 @@ export class Person {
     this.key = '';
   }
 
-  /** The steering wheel turned to `wheel` (rad about its column), dt s on: posed again when anything moved. */
-  update(wheel, dt) {
+  /**
+   * The steering wheel turned to `wheel` (rad about its column), dt s on; feel: the truck as he feels it (Posture.update).
+   * Posed again when anything moved enough to see.
+   */
+  update(wheel, dt, feel) {
     this.hands.update(wheel, dt);
-    const H = this.hands.hands;
-    const key = `${this.seat}|${H[0].at.toFixed(3)},${H[0].lift.toFixed(2)}|${H[1].at.toFixed(3)},${H[1].lift.toFixed(2)}`;
+    const P = this.posture.update(dt || 0, feel ? { ...feel, steer: wheel } : { steer: wheel }), away = this.hands.ask(P.rest ? this.near : null, dt || 0);
+    const H = this.hands.hands, n = (x, k = 300) => Math.round(x * k);
+    // (in the cab view his body and head aren't seen: his hands alone)
+    const key = `${this.seat}|${n(H[0].at, 700)},${n(H[0].lift, 90)}|${n(H[1].at, 700)},${n(H[1].lift, 90)}|${n(away, 200)}` + (this.seat ? '' : `|${n(P.lean)},${n(P.nod)},${n(P.twist)},${n(P.bob, 900)}|${n(P.turn, 200)},${n(P.look, 200)},${n(P.tilt, 200)}|${n(P.brace, 30)},${n(P.breath, 6)},${n(P.gas, 20)},${n(P.brake, 20)}`);
     if (key === this.key) return;
     this.key = key;
-    const holds = H.map((h, i) => rimHold(this.W, h.at, i ? -1 : 1, h.lift));
+    const holds = H.map((h, i) => { const g = rimHold(this.W, h.at, i ? -1 : 1, h.lift); return away > 0 && i === this.hands.off ? between(g, this.knob, away) : g; });
     // posed in the body's frame: out of it meanwhile, its world the body's
     const parent = this.group.parent;
     parent?.remove(this.group);
     this.group.updateMatrixWorld(true);
-    this.man.pose(this.eye, holds, this.seat, this.hipZ);
+    this.man.pose(this.eye, holds, this.seat, this.hipZ, P, this.feet);
     if (this.seat) this.arms.pose(this.eye, holds);
     parent?.add(this.group);
   }

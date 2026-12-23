@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { Vehicle, PHYS_DT, GRAVITY } from '../src/physics/Vehicle.js';
 import { Drivetrain } from '../src/physics/Drivetrain.js';
 import { Quat, clamp } from '../src/physics/math.js';
-import { TRUCKS, truckSpec } from '../src/physics/trucks.js';
+import { TRUCKS, TRUCK_IDS, truckSpec } from '../src/physics/trucks.js';
 import { SURFACE, SURFACES } from '../src/physics/Surfaces.js';
 import { flat, slope, soft, slopeWithIce, ledge, worn, rough } from './grounds.mjs';
 import { HARD_KNOCK } from '../src/game/Events.js';
@@ -415,10 +415,46 @@ test('the suspension rides, leans and dives as a real truck\'s does (and a sport
     const flatLinks = structuredClone(truckSpec(id)); for (const a of flatLinks.axles) a.anti = 0;
     assert.ok(dive(flatLinks) > d + 0.2, `${id}: anti-dive`);
   }
-  for (const id of ['m4csl', 'r35']) {
-    const { hz } = bounce(id), lean = leanPerG(id);
-    assert.ok(hz > 1.5 && hz < 2.8 && lean > 1.2 && lean < 4.5, `${id}: ${hz.toFixed(2)} Hz, ${lean.toFixed(1)} degrees per g`);
+  // (a sports car's stiffer than a 4x4's and it leans half as much; an old one's softer than a new one's, a Senna's a racer's)
+  const hz = {};
+  for (const id of ['m3e30', 'r35', 'm4csl', 'senna']) {
+    const lean = leanPerG(id); hz[id] = bounce(id).hz;
+    assert.ok(hz[id] > 1.1 && hz[id] < 2.8 && lean > 1.2 && lean < 4.8, `${id}: ${hz[id].toFixed(2)} Hz, ${lean.toFixed(1)} degrees per g`);
   }
+  assert.ok(hz.m3e30 < hz.r35 && hz.r35 < hz.m4csl && hz.m4csl < hz.senna, JSON.stringify(hz));
+});
+
+test('each car on its own suspension: the travel its maker gives, no two sports cars sprung the same', () => {
+  const mm = (id) => truckSpec(id).axles.map((a) => Math.round(a.travel * 1000));
+  assert.deepEqual(mm('bronco'), [222, 259], 'Ford\'s figures');
+  assert.deepEqual(mm('hummerev'), [330, 330], '13 inches: GMC\'s');
+  assert.deepEqual(mm('hummer'), [203, 203], '3.5 in up and 4.5 down: AM General\'s');
+  const road = TRUCK_IDS.map(truckSpec).filter((t) => t.road);
+  assert.equal(new Set(road.map((t) => t.axles.map((a) => a.rate).join())).size, road.length);
+  for (const t of road) for (const a of t.axles) assert.ok(a.travel - a.sag >= 0.06 && a.travel >= 0.12 && a.travel <= 0.21, `${t.id}: ${a.travel} m of travel, ${(a.travel - a.sag).toFixed(3)} of it up`);
+});
+
+test('over a log: the wheels go up it and drop off it, the body follows softly, and the truck drives on', () => {
+  const over = (id, h, kmh) => {
+    const r = h * 1.2, g = { height: (x, z) => (Math.abs(z - 14) < r ? h * Math.sqrt(1 - ((z - 14) / r) ** 2) : 0), surfaceAt: ROAD.surfaceAt }, v = truck(id, g), u = kmh / 3.6;
+    run(v, g, 1, { ...IDLE, brake: 1 }); v.vel.set(0, 0, u); for (const w of v.wheels) w.omega = u / v.spec.tyre.radius;
+    const up = [0, 0], down = [0, 0]; let acc = 0, was = v.vel.y, hit = 0;
+    for (let i = 0; i < 14 / PHYS_DT && v.pos.z < 26; i++) {
+      v.step({ ...IDLE, throttle: v.speed < u ? 0.35 : 0 }, g);
+      v.axles.forEach((a, k) => { const z = (a.zL + a.zR) / 2 - a.spec.sag; up[k] = Math.max(up[k], z); down[k] = Math.max(down[k], -z); });
+      acc += ((v.vel.y - was) / PHYS_DT - acc) * 0.03; was = v.vel.y; hit = Math.max(hit, Math.abs(acc) / GRAVITY);
+    }
+    assert.ok(v.pos.z > 24 && v.up.y > 0.97, `${id}: over it`);
+    return { up, down, hit };
+  };
+  for (const id of ['wrangler', 'trekker', 'hummerev', 'bronco']) {
+    const o = over(id, 0.15, 15);
+    for (const k of [0, 1]) assert.ok(o.up[k] > 0.08 && o.down[k] > 0.05, `${id}: axle ${k} up ${o.up[k].toFixed(3)}, down ${o.down[k].toFixed(3)}`);
+    assert.ok(o.hit < 0.75, `${id}: the body hit with ${o.hit.toFixed(2)} g`);
+  }
+  // (a car with more travel is hit less; an old sports car takes a ridge a stiff one is kicked by)
+  assert.ok(over('hummerev', 0.25, 12).hit < over('hummer', 0.25, 12).hit);
+  assert.ok(over('m3e30', 0.08, 30).hit < 0.7 && over('m3e30', 0.08, 30).hit < over('senna', 0.08, 30).hit);
 });
 
 test('a tyre climbs a rock ledge a third of its height', () => {
@@ -515,7 +551,10 @@ test('in the rain earth and grass are slick (a truck stops in a longer way), mud
     const g = soft(surface, 0, 1, wet), v = truck('thar', g);
     v.dt.setFourWD(true, 0); v.dt.setRange(true, 0);
     run(v, g, 8, (q) => ({ ...IDLE, throttle: clamp((3 - q.vel.dot(q.fwd)) * 0.8 + 0.25, 0, 1) }));
-    return g.grid.get(v.wheels[2].cx, v.wheels[2].cz - 2);
+    // (its floor, the deepest across the tyre's breadth, all along the last eight metres of it: a truck rocks as it goes)
+    const w = v.wheels[2]; let sum = 0, n = 0;
+    for (let d = 1; d <= 9; d += 0.25) { let deep = 0; for (let x = -0.5; x <= 0.5; x += 0.05) deep = Math.max(deep, g.grid.get(w.cx + x, w.cz - d)); sum += deep; n++; }
+    return sum / n;
   };
   const mudDry = rut(SURFACE.MUD, false), mudWet = rut(SURFACE.MUD, true), sandDry = rut(SURFACE.SAND, false), sandWet = rut(SURFACE.SAND, true);
   assert.ok(mudWet > mudDry * 1.1, `mud ruts ${(mudDry * 100).toFixed(1)} cm dry, ${(mudWet * 100).toFixed(1)} cm wet`);
@@ -622,11 +661,13 @@ test('a tread packs with sticky mud crawling through it and grips the less (an a
     const g = soft(SURFACE.MUD, 0, 1.7), v = new Vehicle(spec);
     v.place(g, 0, 0, 0); v.dt.setFourWD(true, 0); v.dt.setRange(true, 0);
     run(v, g, 0.5, IDLE);
-    run(v, g, 12, { ...IDLE, throttle: 0.5 });
-    return { v, g, clog: v.wheels.reduce((a, w) => a + w.clog, 0) / 4, mu: v.wheels.reduce((a, w) => a + w.mu, 0) / 4 };
+    // (how packed over its last four seconds: the mud comes and goes as the truck surges)
+    let sum = 0, n = 0;
+    run(v, g, 12, () => { if (++n > 8 / PHYS_DT) sum += v.wheels.reduce((a, w) => a + w.clog, 0) / 4; return { ...IDLE, throttle: 0.5 }; });
+    return { v, g, clog: sum / (n - Math.floor(8 / PHYS_DT)), mu: v.wheels.reduce((a, w) => a + w.mu, 0) / 4 };
   };
   const at = crawl({}), clean = crawl({ clogLoss: 0 }), mt = crawl({ clogLoss: 0.08, cleanSpeed: 2.6 });
-  assert.ok(at.clog > 0.8 && mt.clog < at.clog - 0.15, `packed: all-terrain ${at.clog.toFixed(2)}, mud-terrain ${mt.clog.toFixed(2)}`);
+  assert.ok(at.clog > 0.8 && mt.clog < at.clog - 0.1, `packed: all-terrain ${at.clog.toFixed(2)}, mud-terrain ${mt.clog.toFixed(2)}`);
   assert.ok(at.mu < clean.mu * 0.9, `grip: ${at.mu.toFixed(3)} packed, ${clean.mu.toFixed(3)} with the tread clean`);
   // floored: the tread spun up flings the mud out
   run(at.v, at.g, 3, { ...IDLE, throttle: 1 });

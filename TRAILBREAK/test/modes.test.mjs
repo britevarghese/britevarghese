@@ -1,7 +1,7 @@
 // Party modes (game/Modes.js): the elimination zone's circles, health outside it; king of the hill's hold.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { zoneSchedule, zoneAt, ZoneRun, HillRun, modesFor, ZONE_TIME, HOLD, DRAIN } from '../src/game/Modes.js';
+import { zoneSchedule, zoneAt, ZoneRun, HillRun, modesFor, guideOf, arrowTo, ZONE_TIME, HOLD, DRAIN } from '../src/game/Modes.js';
 import { medalFor, standings } from '../src/game/Events.js';
 import { generateWorld } from '../src/world/WorldGen.js';
 import { World } from '../src/world/World.js';
@@ -71,4 +71,27 @@ test('each map has an elimination arena and a hill to hold', async () => {
     const S = zoneSchedule(world.data.trails, modes[0].center, 42);
     assert.ok(S.every((s) => s.r1 === 0 || pts.some(([x, z]) => x === s.x1 && z === s.z1)), `${map}: each next centre on a trail`);
   }
+});
+
+test('every run says where to go next: an elimination its next circle, a hill the hill, a slalom its gate', () => {
+  const e = { kind: 'zone', center: { x: 0, z: 0 }, higher: true, par: { gold: ZONE_TIME, silver: 1, bronze: 1 } }, run = new ZoneRun(e, 0, trails, 7);
+  assert.equal(guideOf(null, { x: 0, z: 0 }), null);
+  let was = null, moved = 0;
+  for (let t = 0; t < ZONE_TIME - 1; t += 1) {
+    const at = { x: run.zone.x, y: 0, z: run.zone.z }; run.update(t, at);
+    const g = guideOf(run, { x: 500, y: 0, z: 0 });
+    assert.ok(g && Number.isFinite(g.dist) && !g.there, `at ${t} s there is a way to go`);
+    assert.ok(Math.hypot(g.x - run.zone.x, g.z - run.zone.z) <= run.zone.r + 1e-6, 'inside the zone');
+    if (was && (was.x !== g.x || was.z !== g.z)) moved++;
+    was = g;
+  }
+  assert.ok(moved >= 3, 'on to the next circle as each closes');
+  run.update(ZONE_TIME - 0.5, { x: 900, y: 0, z: 0 }); assert.ok(guideOf(run, { x: 900, y: 0, z: 0 }).urgent, 'outside: get in');
+  const h = new HillRun({ kind: 'hill', hill: { x: 100, z: 0, r: 16, y: 0, name: 'Knoll' }, par: {} }, 0); h.update(0.1, { x: 0, y: 0, z: 0 });
+  assert.equal(guideOf(h, { x: 0, z: 0 }).name, 'Knoll'); assert.ok(guideOf(h, { x: 95, z: 0 }).there);
+  const s = { phase: 'running', gate: 1, event: { kind: 'slalom', gates: [{ x: 0, z: 9, r: 5 }, { x: 40, z: 0, r: 5 }] } };
+  assert.deepEqual([guideOf(s, { x: 0, z: 0 }).x, guideOf(s, { x: 0, z: 0 }).name], [40, 'Finish']);
+  // (the arrow by the way the truck is heading: 0 north, -z; pi / 2 east)
+  assert.equal(arrowTo({ x: 0, z: 0 }, 0, 0, -50), '\u2191'); assert.equal(arrowTo({ x: 0, z: 0 }, 0, 50, 0), '\u2192');
+  assert.equal(arrowTo({ x: 0, z: 0 }, Math.PI / 2, 50, 0), '\u2191'); assert.equal(arrowTo({ x: 0, z: 0 }, Math.PI, 0, -50), '\u2193');
 });

@@ -12,7 +12,7 @@ import { HASH21 } from './ShaderHash.js';
 import { SURFACE } from '../physics/Surfaces.js';
 
 const MAX = 4000;
-export const KIND = { PUFF: 0, CHUNK: 1, DROP: 2, MIST: 3, RING: 4, FOAM: 5, SHARD: 6, SPRAY: 7, FLAME: 8, GLOB: 9, SHEET: 10 };
+export const KIND = { PUFF: 0, CHUNK: 1, DROP: 2, MIST: 3, RING: 4, FOAM: 5, SHARD: 6, FLAME: 8, GLOB: 9, SHEET: 10, SPLASH: 11 };
 
 const vert = /* glsl */`
 attribute vec2 corner;
@@ -21,6 +21,7 @@ attribute vec3 iVel;
 attribute vec4 iCol;
 attribute vec4 iMisc;
 uniform float uStretch;
+uniform vec3 uCam;         // how fast the camera goes: what flies is blurred along its way past it
 varying vec2 vUv;
 varying vec4 vCol;
 varying float vKind;
@@ -43,19 +44,22 @@ void main() {
     float c = cos(rot), s = sin(rot);
     wp = iPos + (vec3(c, 0.0, s) * corner.x + vec3(s, 0.0, -c) * corner.y) * size;
   } else if ((kind > 1.5 && kind < 2.5) || kind > 6.5) {
-    // a drop (or a clump of spray) streaks along its motion, as the camera sees it
-    vec3 v = iVel - dot(iVel, camFwd) * camFwd;
+    // a drop (or a piece of a sheet) streaks along its motion, as the camera sees it
+    vec3 v = iVel - uCam;
+    v -= dot(v, camFwd) * camFwd;
     float sp = length(v);
     vec3 dir = sp > 0.05 ? v / sp : camUp;
     vec3 side = normalize(cross(camFwd, dir));
     // (a gob of mud pulls out a little; a sheet of it, thrown out broad, hardly)
-    float st = kind > 9.5 ? uStretch * 0.4 : kind > 8.5 ? uStretch * 0.75 : kind > 6.5 ? uStretch * 0.5 : uStretch;
+    float st = kind > 10.5 ? uStretch * 0.55 : kind > 9.5 ? uStretch * 0.4 : kind > 8.5 ? uStretch * 0.75 : uStretch;
     wp = iPos + side * corner.x * size + dir * corner.y * size * (1.0 + sp * st);
   } else {
     float c = cos(rot), s = sin(rot);
     vec2 q = vec2(c * corner.x - s * corner.y, s * corner.x + c * corner.y);
     wp = iPos + (camRight * q.x + camUp * q.y) * size;
   }
+  // (what comes within a stride of the camera is gone: it hits the glass, render/Lens.js, or passes by, a blur)
+  vCol.a *= smoothstep(0.35, 1.1, distance(wp, cameraPosition));
   vWorld = wp;
   vec4 mvPosition = viewMatrix * vec4(wp, 1.0);
   gl_Position = projectionMatrix * mvPosition;
@@ -91,13 +95,32 @@ float mudTh(vec2 q, float sheet) {
   float n1 = vnoise(vec2(q.x * 3.4, q.y * 2.0) + vSeed * 9.0);
   float body = 1.0 - smoothstep(0.35, 0.98, length(vec2(q.x * (1.0 + 0.45 * smoothstep(0.0, -1.0, q.y)), q.y)));
   if (sheet < 0.5) return body * (0.75 + 0.5 * n1);
-  // (smooth and drawn out along its way, as something wet is: a finer grain in it, and it read as a lump of gravel)
-  float n2 = vnoise(vec2(q.x * 6.4, q.y * 2.7) + vSeed * 23.0);
-  float core = body * 1.0 + (n1 * 0.56 + n2 * 0.44) * 0.95 - 0.74 - 0.5 * vAge;
-  // (drops: one in a cell here and there, round, none of them out at the picture's edge)
-  vec2 g = q * 4.6 + vSeed * 19.0, c = floor(g), j = vec2(h21(c + 3.1), h21(c + 8.7));
-  float rd = 0.1 + 0.3 * h21(c + 5.9) * h21(c + 1.3), here = step(h21(c + 12.4), 0.62) * (1.0 - smoothstep(0.62, 0.9, length(q)));
-  return max(core, (1.0 - length(fract(g) - 0.3 - 0.4 * j) / rd) * 0.6 * here);
+  // (strings drawn out along its way, that come apart almost at once: a sheet that held together flew as a big wet stone)
+  float n2 = vnoise(vec2(q.x * 9.0, q.y * 2.4) + vSeed * 23.0);
+  float core = body * 0.9 + (n1 * 0.4 + n2 * 0.6) * 1.1 - 0.92 - 2.6 * vAge;
+  // (what they come apart into: drops of two sizes, one in a cell here and there, thinning out toward its edge)
+  float m = core, thin = length(q);
+  for (int i = 0; i < 2; i++) {
+    float f = i == 0 ? 5.2 : 10.5;
+    vec2 g = q * vec2(f, f * 0.72) + vSeed * 19.0 + float(i) * 7.7, c = floor(g), j = vec2(h21(c + 3.1), h21(c + 8.7));
+    float rd = 0.12 + 0.26 * h21(c + 5.9), here = step(h21(c + 12.4) + 0.5 * thin * thin, 0.72) * (1.0 - smoothstep(0.7, 0.95, thin));
+    m = max(m, (1.0 - length((fract(g) - 0.3 - 0.4 * j) * vec2(1.0, 0.7)) / rd) * 0.6 * here);
+  }
+  return m;
+}
+// how thick water thrown up is at q, as mudTh: a sheet of it, thin as glass, that tears into strings along its way and
+// then to drops of three sizes, the most of them the finest
+float waterTh(vec2 q, out float beads) {
+  float n1 = vnoise(vec2(q.x * 2.6, q.y * 1.3) + vSeed * 9.0), n2 = vnoise(vec2(q.x * 7.5, q.y * 2.2) + vSeed * 23.0), n3 = vnoise(vec2(q.x * 19.0, q.y * 5.0) + vSeed * 37.0);
+  float r = length(q), web = (1.0 - smoothstep(0.15, 1.0, r)) * 0.95 + n1 * 0.4 + n2 * 0.5 + n3 * 0.4 - 1.04 - 2.1 * vAge;
+  beads = 0.0;
+  for (int i = 0; i < 3; i++) {
+    float f = i == 0 ? 6.0 : i == 1 ? 11.0 : 19.0;
+    vec2 g = q * vec2(f, f * 0.55) + vSeed * 19.0 + float(i) * 7.7, c = floor(g), j = vec2(h21(c + 3.1), h21(c + 8.7));
+    float rd = (0.07 + 0.2 * h21(c + 5.9) * h21(c + 1.3)) * (1.0 - 0.45 * vAge), here = step(h21(c + 12.4) + 0.62 * r * r, 0.62 + 0.12 * float(i)) * (1.0 - smoothstep(0.72, 1.0, r));
+    beads = max(beads, (1.0 - smoothstep(0.35, 1.0, length((fract(g) - 0.25 - 0.5 * j) * vec2(1.0, 0.75)) / rd)) * here);
+  }
+  return web;
 }
 void main() {
   #include <logdepthbuf_fragment>
@@ -124,6 +147,16 @@ void main() {
     col *= 0.78 + 0.44 * vnoise(p * 4.0 + vSeed * 7.0);
     col = col * (amb * 0.6 + uSunCol * dif * 0.6) + uSunCol * spec * 0.35;
     a *= smoothstep(edge, edge - 0.1, r);
+  } else if (vKind > 10.5) {
+    // water thrown up: clear where it is a whole thin sheet, white where it is torn and full of air, its drops each
+    // a point of the sky's light; the sun through it when it is behind
+    vec2 q = p + (vec2(vnoise(p * 1.6 + vSeed * 31.0), vnoise(p * 1.6 + vSeed * 17.0 + 5.0)) - 0.5) * 0.4;
+    float beads, web = waterTh(q, beads);
+    float torn = smoothstep(0.0, 0.16, web) * (1.0 - 0.55 * smoothstep(0.2, 0.6, web)), m = max(torn * 0.55, beads * (0.55 + 0.45 * vAge));
+    if (m < 0.03) discard;
+    float edge = smoothstep(0.0, 0.1, web) * (1.0 - smoothstep(0.1, 0.3, web)), lum = 0.7 + 0.45 * max(edge, beads);
+    col = col * (amb * 0.95 + uSunCol * 0.38) * lum + uSunCol * (pow(behind, 4.0) * 0.55 * m + 0.35 * beads * step(0.8, vnoise(p * 13.0 + vSeed * 3.0)) * smoothstep(0.06, 0.4, dot(col, vec3(0.333))));
+    a *= m;
   } else if (vKind > 8.5) {
     // wet mud in the air: a gob of it, lopsided and pulled out along its way with a tail behind it (GLOB), or a sheet
     // thrown up by a wheel or the nose, torn into strings and holes that open as it flies (SHEET, vAge from 0 to 1).
@@ -144,7 +177,9 @@ void main() {
     vec3 up = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
     float sky = 0.5 + 0.5 * dot(n, up);
     // (thin, the sun comes through it, brown)
-    col = col * (mix(uGround, uSky, sky) * 0.62 + uSunCol * (dif * 0.42 + 0.08 + 0.3 * rim * behind)) + uSunCol * spec * mix(0.14, 0.22, sheet) + uSky * 0.025 * smoothstep(0.55, 1.0, sky);
+    col = col * (mix(uGround, uSky, sky) * 0.62 + uSunCol * (dif * 0.42 + 0.08 + 0.3 * rim * behind)) + uSunCol * spec * mix(0.06, 0.05, sheet) + uSky * 0.018 * smoothstep(0.55, 1.0, sky);
+    // (gritty: soil in it, not oil)
+    col *= 0.76 + 0.48 * vnoise(p * 9.0 + vSeed * 41.0);
     a *= smoothstep(cut, cut + e, th);
   } else if (vKind > 1.5 && vKind < 2.5) {
     // a drop: soft across, rounded at the ends, a glint down its middle
@@ -176,10 +211,12 @@ void main() {
   } else if (vKind > 4.5 && vKind < 5.5) {
     // foam: white, broken up into patches and bubbles, thinning at its edge
     if (r > 1.0) discard;
-    float n = vnoise(p * 3.1 + vSeed * 7.0) * 0.6 + vnoise(p * 8.3 + vSeed * 3.0) * 0.4;
-    float m = smoothstep(0.5, 0.7, n + (0.3 - r * 0.45)) * (1.0 - smoothstep(0.6, 1.0, r));
+    // (a lace of bubbles, opening into holes as it spreads and they burst; not one white patch)
+    float n = vnoise(p * 2.7 + vSeed * 7.0) * 0.42 + vnoise(p * 7.1 + vSeed * 3.0) * 0.33 + vnoise(p * 19.0 - vSeed * 5.0) * 0.25;
+    float cell = abs(vnoise(p * 5.3 + vSeed * 13.0) - 0.5) + 0.7 * abs(vnoise(p * 12.0 + vSeed * 17.0) - 0.5);
+    float m = smoothstep(0.42, 0.66, n + 0.32 - r * 0.5 - 0.28 * vAge) * (1.0 - smoothstep(0.55, 1.0, r)) * mix(1.0, 1.0 - smoothstep(0.06, 0.3, cell), 0.35 + 0.6 * vAge);
     if (m < 0.02) discard;
-    col = col * (amb * 0.9 + uSunCol * 0.5);
+    col = col * (amb * 0.9 + uSunCol * 0.45);
     a *= m;
   } else if (vKind > 7.5 && vKind < 8.5) {
     // a flash of flame from the exhaust: alight by itself, white-hot at the core, orange out to a ragged edge
@@ -188,14 +225,6 @@ void main() {
     if (m < 0.02) discard;
     col = mix(col, vec3(1.0, 0.92, 0.75), 0.8 * (1.0 - smoothstep(0.0, 0.45, r))) * 2.4;
     a *= m;
-  } else if (vKind > 6.5) {
-    // a clump of spray: a dense core breaking up at its edge, bright where the sun catches it
-    if (r > 1.0) discard;
-    float n = vnoise(p * 2.7 + vSeed * 11.0);
-    float m = (1.0 - smoothstep(0.2 + 0.4 * n, 1.0, r)) * (0.8 + 0.4 * vnoise(p * 6.0 - vSeed * 5.0));
-    if (m < 0.02) discard;
-    col = col * (amb * 0.9 + uSunCol * 0.55) + uSunCol * pow(behind, 4.0) * 0.4;
-    a *= min(1.0, m);
   } else {
     // broken glass: little cubes that catch the light
     float m = 1.0 - smoothstep(0.35, 0.9, max(abs(p.x), abs(p.y)));
@@ -222,7 +251,7 @@ const COLORS = {
 const _wet = [0, 0, 0];
 const wetMud = (c) => { const g = (c[0] + c[1] + c[2]) / 3; for (let i = 0; i < 3; i++) _wet[i] = lerp(c[i], g, 0.3) * 0.72; return _wet; };
 const LOOSE = {
-  [SURFACE.MUD]: { clod: 85, roll: 7, drop: 0.34, size: [0.014, 0.05], big: 0.09, grain: 0, haze: 0, sheet: 0.13, wet: true },
+  [SURFACE.MUD]: { clod: 110, roll: 8, drop: 0.5, size: [0.01, 0.034], big: 0.05, grain: 0, haze: 0, sheet: 0.13, wet: true },
   [SURFACE.RIVERBED]: { clod: 18, roll: 0.6, drop: 0.35, size: [0.018, 0.04], big: 0, grain: 0, haze: 0 },
   [SURFACE.DIRT]: { clod: 18, roll: 0, drop: 0, size: [0.022, 0.05], big: 0.05, grain: 10, haze: 2.4 },
   [SURFACE.GRASS]: { clod: 14, roll: 0, drop: 0, size: [0.022, 0.05], big: 0.05, grain: 0, haze: 0 },
@@ -237,13 +266,14 @@ const SPRAYS = {
   [SURFACE.ROAD]: 1, [SURFACE.ROCK]: 0.6, [SURFACE.GRAVEL]: 0.5, [SURFACE.DIRT]: 0.55, [SURFACE.RIVERBED]: 0.5,
   [SURFACE.ICE]: 0.5, [SURFACE.GRASS]: 0.3, [SURFACE.TEA]: 0.3,
 };
-const WATER = [0.8, 0.86, 0.9], MUDDY_WATER = [0.3, 0.23, 0.15];
-const SPRAY = [0.86, 0.9, 0.93], MUDDY_SPRAY = [0.4, 0.33, 0.24];
-const FOAM = [0.95, 0.96, 0.97], MUDDY_FOAM = [0.6, 0.52, 0.41];
+const WATER = [0.8, 0.86, 0.9], MUDDY_WATER = [0.19, 0.143, 0.095];
+const SPRAY = [0.86, 0.9, 0.93], MUDDY_SPRAY = [0.2, 0.152, 0.1];
+const FOAM = [0.95, 0.96, 0.97], MUDDY_FOAM = [0.4, 0.33, 0.25];
 const rnd = (a = 1) => (Math.random() * 2 - 1) * a;
 const FLAME = [1.0, 0.48, 0.1], EXHAUST_SMOKE = [0.3, 0.3, 0.31];
 const lerp = (a, b, t) => a + (b - a) * t;
 
+const _hit = new THREE.Vector3();
 export class Effects {
   constructor(scene) {
     const g = new THREE.InstancedBufferGeometry();
@@ -273,7 +303,7 @@ export class Effects {
     g.instanceCount = MAX;
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
     this.uniforms = {
-      uStretch: { value: 0.09 },
+      uStretch: { value: 0.09 }, uCam: { value: new THREE.Vector3() },
       uSunDir: { value: new THREE.Vector3(0.3, 0.8, 0.2).normalize() },
       uSunCol: { value: new THREE.Color(1, 1, 1) },
       uSky: { value: new THREE.Color(0.75, 0.82, 0.92) },
@@ -342,25 +372,40 @@ export class Effects {
     return this.spawn(x, wy + 0.02, z, 0, 0, 0, size, life, color, alpha, grow, 0, 0, foam ? KIND.FOAM : KIND.RING);
   }
 
-  /** A drop of water (or of muddy water), streaking as it flies. */
+  /** A drop of water (or of muddy water), streaking as it flies: from a few millimetres to a centimetre or so across. */
   drop(x, y, z, vx, vy, vz, muddy, big = 1) {
-    return this.spawn(x, y, z, vx, vy, vz, (0.022 + Math.random() * 0.03) * big, 0.8 + Math.random() * 0.6, muddy ? MUDDY_WATER : WATER, muddy ? 0.92 : 0.78, 0, 0.35, 9.81, KIND.DROP);
+    return this.spawn(x, y, z, vx, vy, vz, (0.005 + 0.012 * Math.random() ** 2) * big, 0.7 + Math.random() * 0.6, muddy ? MUDDY_WATER : WATER, muddy ? 0.85 : 0.6, 0, 0.45, 9.81, KIND.DROP);
   }
 
-  /** A clump of spray: the body of a splash, falling back with the drops. */
-  spray(x, y, z, vx, vy, vz, muddy, size = 0.16) {
-    return this.spawn(x, y, z, vx, vy, vz, size * (0.7 + Math.random() * 0.6), 0.7 + Math.random() * 0.5, muddy ? MUDDY_SPRAY : SPRAY, muddy ? 0.5 : 0.34, size * 0.8, 1.1, 7.5, KIND.SPRAY);
+  /** Water thrown up: a piece of a sheet of it `size` across, spreading and tearing to drops as it flies. */
+  splash(x, y, z, vx, vy, vz, muddy, size = 0.25, life = 0.75) {
+    return this.spawn(x, y, z, vx, vy, vz, size * (0.7 + Math.random() * 0.6), life * (0.7 + Math.random() * 0.6), muddy ? MUDDY_SPRAY : SPRAY, muddy ? 0.9 : 0.78, size * 1.5, 0.7, 9.4, KIND.SPLASH);
+  }
+
+  /**
+   * A curtain of water a tyre or the nose throws out to its side `out` (sideways (sx, sz), forward (fx, fz)), n pieces
+   * of it, from (x, y, z), v the water's speed out: low and fast ahead, higher and slower behind, all of it together,
+   * so that it stands up as one sheet, in surges.
+   */
+  curtain(st, n, x, y, z, sx, sz, out, cvx, cvz, v, muddy, size) {
+    const surge = 0.8 + 0.2 * Math.sin((st.beat = (st.beat || 0) + 0.7) * 0.9) + 0.12 * Math.sin(st.beat * 2.3);
+    for (let k = 0; k < n; k++) {
+      const u = Math.random(), s = v * surge * (0.55 + 0.55 * u), up = 0.4 + 0.45 * u * Math.random() + 0.16 * u;
+      this.splash(x + rnd(0.08), y, z + rnd(0.08), cvx + sx * out * s + rnd(0.35), s * up + 0.4, cvz + sz * out * s + rnd(0.35), muddy, size * (0.6 + 0.8 * u), 0.6 + 0.35 * u);
+    }
   }
 
   /** Fine spray hanging in the air after a splash. */
   mist(x, y, z, vx, vy, vz, muddy, size = 0.4) {
-    return this.spawn(x, y, z, vx, vy, vz, size * (0.7 + Math.random() * 0.6), 0.6 + Math.random() * 0.5, muddy ? [0.45, 0.38, 0.3] : [0.88, 0.92, 0.95], muddy ? 0.28 : 0.22, 1.6, 1.5, 0.4, KIND.MIST);
+    return this.spawn(x, y, z, vx, vy, vz, size * (0.7 + Math.random() * 0.6), 0.6 + Math.random() * 0.5, muddy ? [0.24, 0.19, 0.135] : [0.88, 0.92, 0.95], muddy ? 0.2 : 0.1, 1.3, 1.8, 0.5, KIND.MIST);
   }
 
   /** A sheet of wet mud thrown up at (x, y, z): torn to strings as it flies. col: the ground's (as `colors`). */
   mudSheet(x, y, z, vx, vy, vz, size, col) {
     const k = 0.46 + Math.random() * 0.2;
-    return this.spawn(x, y, z, vx, vy, vz, size * 0.72, 0.5 + Math.random() * 0.4, [col[0] * k, col[1] * k, col[2] * k], 1, size * 1.3, 0.6, 9.81, KIND.SHEET);
+    // (and fine drops with it)
+    for (let j = 0; j < 2; j++) this.spawn(x, y, z, vx * (0.75 + Math.random() * 0.6), vy * (0.75 + Math.random() * 0.6), vz * (0.75 + Math.random() * 0.6), 0.008 + Math.random() * 0.014, 0.7 + Math.random() * 0.5, [col[0] * k, col[1] * k, col[2] * k], 0.95, 0, 0.45, 9.81, KIND.DROP);
+    return this.spawn(x, y, z, vx, vy, vz, size * 0.6, 0.45 + Math.random() * 0.35, [col[0] * k, col[1] * k, col[2] * k], 1, size * 1.2, 0.7, 9.81, KIND.SHEET);
   }
 
   /**
@@ -375,7 +420,7 @@ export class Effects {
       if (i % 3 === 0) this.mudSheet(px, y, pz, ux, uy * 0.9, uz, (0.14 + 0.2 * k) * (0.7 + Math.random() * 0.7), col);
       else {
         const c = 0.48 + Math.random() * 0.25;
-        this.spawn(px, y, pz, ux, uy, uz, 0.022 + Math.random() ** 2 * 0.08, 0.9 + Math.random() * 0.8, [col[0] * c, col[1] * c, col[2] * c], 1, 0, 0.3, 9.81, i % 3 === 1 ? KIND.GLOB : KIND.DROP);
+        this.spawn(px, y, pz, ux, uy, uz, 0.014 + Math.random() ** 3 * 0.05, 0.9 + Math.random() * 0.8, [col[0] * c, col[1] * c, col[2] * c], 1, 0, 0.3, 9.81, i % 3 === 1 ? KIND.GLOB : KIND.DROP);
       }
     }
   }
@@ -402,7 +447,7 @@ export class Effects {
           const s = rnd(1), out = Math.sign(s) * sp * (0.2 + Math.random() * 0.45), px = x + sx * half * s, pz = z + sz * half * s;
           const vx = v.vel.x * 0.75 + sx * out + rnd(0.3), vz = v.vel.z * 0.75 + sz * out + rnd(0.3), vy = 0.6 + sp * (0.15 + Math.random() * 0.35);
           if (Math.random() < 0.4) this.mudSheet(px, y, pz, vx, vy, vz, 0.16 + 0.2 * Math.random() * k, col);
-          else { const c = 0.6 + Math.random() * 0.25; this.spawn(px, y, pz, vx, vy, vz, 0.03 + Math.random() * 0.07, 0.9 + Math.random() * 0.6, [col[0] * c, col[1] * c, col[2] * c], 1, 0, 0.3, 9.81, KIND.GLOB); }
+          else { const c = 0.6 + Math.random() * 0.25; this.spawn(px, y, pz, vx, vy, vz, 0.016 + Math.random() ** 2 * 0.05, 0.9 + Math.random() * 0.6, [col[0] * c, col[1] * c, col[2] * c], 1, 0, 0.3, 9.81, KIND.GLOB); }
         }
       }
     }
@@ -539,7 +584,7 @@ export class Effects {
         const c = Math.random() * 0.25 + 0.6;
         this.spawn(hubX - headX * r * dir + rnd(0.15), hubY - r * (0.35 + Math.random() * 0.15), hubZ - headZ * r * dir + rnd(0.15),
           fx * c + sideX * rnd(0.6), 0.5 + Math.random() * 0.5, fz * c + sideZ * rnd(0.6), 0.12 + Math.random() * 0.1, 0.4 + Math.random() * 0.35,
-          muddy ? [0.45, 0.38, 0.3] : [0.88, 0.92, 0.95], muddy ? 0.09 : 0.07, 1, 2, -0.2, KIND.MIST);
+          muddy ? [0.24, 0.19, 0.135] : [0.88, 0.92, 0.95], muddy ? 0.09 : 0.07, 1, 2, -0.2, KIND.MIST);
       }
       // (the drops leave the tread low at the back of the contact patch, most of them caught by the wheel arch)
       st.fling += dt * Math.min(12, Math.max(0, tread - 3) * k);
@@ -557,42 +602,43 @@ export class Effects {
       const pool = !(this.ground?.water?.(hubX, hubZ) > -1e8) ? 0.3 : 1;
       const depth = Math.min(water, r * 1.2);
       const wy = hubY - r + water;                                         // the water's surface here
-      // driving into the water: the tyre splashes it up round itself
+      // driving into the water: the tyre splashes it up round itself, a crown of it
       if (st.wet < 0.05 && sp > 1.8) {
-        const n = Math.min(90, Math.round(sp * sp * (0.8 + depth * 4)));
+        const n = Math.min(26, Math.round(3 + sp * (1 + depth * 3)));
         for (let k = 0; k < n; k++) {
-          const a = Math.random() * Math.PI * 2, out = sp * (0.2 + Math.random() * 0.45);
-          this.drop(hubX + rnd(0.25), wy, hubZ + rnd(0.25), fx * 0.5 + Math.cos(a) * out, sp * (0.35 + Math.random() * 0.7), fz * 0.5 + Math.sin(a) * out, muddy, 1.2);
+          const a = Math.random() * Math.PI * 2, out = sp * (0.18 + Math.random() * 0.3);
+          this.splash(hubX + Math.cos(a) * 0.2, wy, hubZ + Math.sin(a) * 0.2, fx * 0.55 + Math.cos(a) * out, Math.min(6, sp * (0.25 + Math.random() * 0.35)), fz * 0.55 + Math.sin(a) * out, muddy, 0.12 + depth * 0.25);
+          for (let q = 0; q < 3; q++) this.drop(hubX + rnd(0.25), wy, hubZ + rnd(0.25), fx * 0.5 + Math.cos(a) * out * 1.3, Math.min(6.5, sp * (0.3 + Math.random() * 0.45)), fz * 0.5 + Math.sin(a) * out * 1.3, muddy, 1.2);
         }
-        for (let k = 0; k < n / 6; k++) this.spray(hubX + rnd(0.3), wy + 0.05, hubZ + rnd(0.3), fx * 0.5 + rnd(sp * 0.3), sp * (0.3 + Math.random() * 0.5), fz * 0.5 + rnd(sp * 0.3), muddy, 0.18);
         this.ring(hubX, hubZ, 0.3 * pool, 1.8 * pool, 1.4 * pool, 0.45, false);
       }
-      // rooster tail: off the back of the tread where it comes up out of the water
+      const lead = (w.index ?? 0) < 2 ? 1 : 0.4;
+      // rooster tail: off the back of the tread where it comes up out of the water (most of it caught in the arch: it
+      // comes away low)
       if (water < r * 1.8 && tread > 1.2) {
-        st.tail += dt * Math.min(170, tread * (8 + 36 * depth) + slip * 12);
+        st.tail += dt * Math.min(75, tread * (3 + 12 * depth) + slip * 6);
         const th0 = Math.acos(Math.max(-1, Math.min(1, (r - water) / r)));
         while (st.tail > 1) {
           st.tail -= 1;
-          const th = Math.max(0.2, th0) + Math.random() * 0.5;
-          const v = Math.min(16, tread) * (0.55 + Math.random() * 0.5);
+          const th = Math.max(0.2, th0) + Math.random() * 0.4;
+          const v = Math.min(9 + slip * 0.4, tread) * (0.45 + Math.random() * 0.45);
           const x = hubX - headX * r * Math.sin(th) * dir + rnd(0.1), z = hubZ - headZ * r * Math.sin(th) * dir + rnd(0.1), y = Math.max(wy, hubY - r * Math.cos(th));
-          const vx = fx - headX * Math.cos(th) * dir * v + sideX * rnd(0.3) * v, vy = (Math.sin(th) * 0.8 + 0.3) * v, vz = fz - headZ * Math.cos(th) * dir * v + sideZ * rnd(0.3) * v;
-          if (Math.random() < 0.14) this.spray(x, y, z, vx * 0.9, vy * 0.9, vz * 0.9, muddy, 0.1 + depth * 0.15);
-          else this.drop(x, y, z, vx, vy, vz, muddy);
+          const vx = fx - headX * Math.cos(th) * dir * v + sideX * rnd(0.3) * v, vy = Math.min(5.5, (Math.sin(th) * 0.7 + 0.2) * v), vz = fz - headZ * Math.cos(th) * dir * v + sideZ * rnd(0.3) * v;
+          if (Math.random() < 0.45) this.splash(x, y, z, vx * 0.92, vy * 0.9, vz * 0.92, muddy, 0.07 + depth * 0.18, 0.6);
+          else this.drop(x, y, z, vx, vy, vz, muddy, 1.1);
         }
       }
-      // sheets thrown out sideways (and ahead) from where the tyre ploughs through
+      // sheets thrown out sideways from where the tyre ploughs through (the back ones run in the front ones' wake)
       if (sp > 1) {
-        st.sheet += dt * Math.min(170, sp * sp * depth * 12);
+        st.sheet += dt * Math.min(95, sp * (0.8 + sp * 0.6) * depth * 11) * lead;
+        const v = Math.min(10.5, 0.6 + sp * 0.68);
         while (st.sheet > 1) {
           st.sheet -= 1;
-          const out = Math.random() < 0.5 ? -1 : 1, v = Math.min(10, sp * 0.7) * (0.5 + Math.random() * 0.6);
-          const x = hubX + sideX * out * 0.15 + headX * r * 0.6 + rnd(0.1), z = hubZ + sideZ * out * 0.15 + headZ * r * 0.6 + rnd(0.1);
-          const vx = fx * 0.7 + sideX * out * v + rnd(0.5), vy = v * (0.5 + Math.random() * 0.6), vz = fz * 0.7 + sideZ * out * v + rnd(0.5);
-          if (Math.random() < 0.18) this.spray(x, wy, z, vx, vy * 0.9, vz, muddy, 0.12 + depth * 0.2);
-          else this.drop(x, wy, z, vx, vy, vz, muddy);
+          const out = Math.random() < 0.5 ? -1 : 1, x = hubX + sideX * out * 0.16 + headX * r * 0.6 * dir, z = hubZ + sideZ * out * 0.16 + headZ * r * 0.6 * dir;
+          this.curtain(st, 1, x, wy, z, sideX, sideZ, out, fx * 0.62, fz * 0.62, v, muddy, 0.1 + Math.min(0.5, depth) * 0.5);
+          if (Math.random() < 0.7) { const q = v * (0.7 + 0.6 * Math.random()); this.drop(x, wy, z, fx * 0.62 + sideX * out * q + rnd(0.8), q * (0.4 + 0.5 * Math.random()), fz * 0.62 + sideZ * out * q + rnd(0.8), muddy, 1.2); }
         }
-        if (Math.random() < dt * sp * 0.8) this.mist(hubX, wy + 0.15, hubZ, fx * 0.5 + rnd(0.6), 0.6 + Math.random() * 0.6, fz * 0.5 + rnd(0.6), muddy, 0.3 + depth * 0.4);
+        if (Math.random() < dt * sp * 0.5 * lead) this.mist(hubX, wy + 0.2, hubZ, fx * 0.5 + rnd(0.8), 0.6 + Math.random() * 0.8, fz * 0.5 + rnd(0.8), muddy, 0.35 + depth * 0.5);
       }
       // foam where the tyre stirs the surface
       if ((sp > 0.3 || tread > 0.8) && Math.random() < dt * (1 + sp * 0.9 + tread * 0.3)) {
@@ -626,36 +672,34 @@ export class Effects {
       const reach = endOn ? nose * (lead > 0 ? 1 : 0.95) : halfW, spread = endOn ? halfW : nose * 0.85;
       // driving in fast: the water bursts up round the front
       if (st.depth < 0.06 && sp > 2.5) {
-        const n = Math.min(320, Math.round(sp * sp * (0.6 + d) * 7));
+        // (thrown out to both sides and ahead, highest off the middle of the nose: one big sheet that opens as it flies)
+        const n = Math.min(80, Math.round(6 + sp * sp * (0.4 + d) * 0.9)), up = Math.min(1, 0.45 + d);
         for (let k = 0; k < n; k++) {
-          const a = Math.random() * Math.PI * 2, out = sp * (0.25 + Math.random() * 0.5);
-          this.drop(x + bx * reach * 0.7 + rnd(halfW), wy, z + bz * reach * 0.7 + rnd(halfW),
-            vx * 0.5 + Math.cos(a) * out, sp * (0.4 + Math.random() * 0.9) * Math.min(1, 0.4 + d), vz * 0.5 + Math.sin(a) * out, muddy, 1.3);
+          const a = rnd(1.5), c = Math.cos(a), q = Math.sin(a), out = sp * (0.3 + Math.random() * 0.4), px = x + bx * reach * 0.9 + sx * q * spread, pz = z + bz * reach * 0.9 + sz * q * spread;
+          const ovx = vx * 0.45 + (bx * c * 0.6 + sx * q) * out, ovy = Math.min(8, sp * (0.22 + Math.random() * 0.42) * up), ovz = vz * 0.45 + (bz * c * 0.6 + sz * q) * out;
+          this.splash(px, wy + 0.05, pz, ovx, ovy, ovz, muddy, 0.24 + d * 0.3, 0.95);
+          for (let m = 0; m < 3; m++) this.drop(px + rnd(0.2), wy + 0.1, pz + rnd(0.2), ovx * 1.15 + rnd(1), ovy * (0.8 + 0.5 * Math.random()), ovz * 1.15 + rnd(1), muddy, 1.4);
         }
-        for (let k = 0; k < Math.min(70, n / 4); k++) {
-          const a = Math.random() * Math.PI * 2, out = sp * (0.15 + Math.random() * 0.4);
-          this.spray(x + bx * reach * 0.6 + rnd(halfW * 1.1), wy + 0.1, z + bz * reach * 0.6 + rnd(halfW * 1.1),
-            vx * 0.4 + Math.cos(a) * out, sp * (0.3 + Math.random() * 0.7) * Math.min(1, 0.4 + d), vz * 0.4 + Math.sin(a) * out, muddy, 0.22 + d * 0.15);
-        }
-        for (let k = 0; k < Math.min(24, n / 10); k++) this.mist(x + bx * reach * 0.5 + rnd(halfW * 1.2), wy + 0.3, z + bz * reach * 0.5 + rnd(halfW * 1.2), vx * 0.3 + rnd(2), 1 + Math.random() * 2, vz * 0.3 + rnd(2), muddy, 0.6);
+        for (let k = 0; k < Math.min(9, n / 7); k++) this.mist(x + bx * reach * 0.5 + rnd(halfW * 1.2), wy + 0.3, z + bz * reach * 0.5 + rnd(halfW * 1.2), vx * 0.3 + rnd(2), 1 + Math.random() * 2, vz * 0.3 + rnd(2), muddy, 0.7);
         for (let k = 0; k < 8; k++) this.ring(x + rnd(halfW * 1.5), z + rnd(halfW * 1.5), k % 3 === 0 ? 0.4 : 0.6, k % 3 === 0 ? 1.2 : 2.6, 1.8, 0.45, k % 3 === 0, muddy ? MUDDY_FOAM : FOAM);
       }
       if (rs > 0.5) {
         // the bow wave: water heaped up at the front, thrown up and out to both sides
-        st.bow += dt * Math.min(300, rs * rs * d * 22);
-        st.spray += dt * Math.min(80, rs * rs * d * 5);
-        const up = Math.min(1, d * 1.6 + 0.3);
-        while (st.bow > 1 || st.spray > 1) {
-          const isSpray = st.spray > 1 && (st.bow <= 1 || Math.random() < 0.25);
-          if (isSpray) st.spray -= 1; else st.bow -= 1;
-          const out = Math.random() < 0.5 ? -1 : 1, along = Math.random() ** 0.7;
-          const v = rs * (0.3 + Math.random() * 0.5);
-          const px = x + bx * reach + sx * out * spread * along, pz = z + bz * reach + sz * out * spread * along;
-          const ovx = cx + rvx * 0.8 + sx * out * v * (0.3 + along) + rnd(0.3), ovy = v * (0.6 + Math.random() * 0.7) * up, ovz = cz + rvz * 0.8 + sz * out * v * (0.3 + along) + rnd(0.3);
-          if (isSpray) this.spray(px, wy + 0.04, pz, ovx, ovy, ovz, muddy, 0.14 + d * 0.16);
-          else this.drop(px, wy + 0.02, pz, ovx, ovy, ovz, muddy);
+        // (a curtain off either corner, and lower along the face between them; torn drops with it)
+        st.bow += dt * Math.min(130, rs * (1 + rs * 0.7) * d * 10);
+        st.spray += dt * Math.min(140, rs * rs * d * 6);
+        const v = Math.min(11, 0.5 + rs * 0.68);
+        while (st.bow > 1) {
+          st.bow -= 1;
+          const out = Math.random() < 0.5 ? -1 : 1, along = 1 - 0.75 * Math.random() ** 2.2;
+          this.curtain(st, 1, x + bx * reach + sx * out * spread * along, wy + 0.03, z + bz * reach + sz * out * spread * along, sx, sz, out, cx + rvx * 0.72, cz + rvz * 0.72, v * (0.35 + 0.65 * along), muddy, 0.13 + d * 0.3);
         }
-        if (Math.random() < dt * rs * d * 4) this.mist(x + bx * reach + rnd(spread), wy + 0.2, z + bz * reach + rnd(spread), cx + rvx * 0.6 + rnd(1), 0.5 + Math.random(), cz + rvz * 0.6 + rnd(1), muddy, 0.45);
+        while (st.spray > 1) {
+          st.spray -= 1;
+          const out = Math.random() < 0.5 ? -1 : 1, along = Math.random() ** 0.5, q = v * (0.5 + 0.8 * Math.random()) * (0.4 + 0.6 * along);
+          this.drop(x + bx * reach + sx * out * spread * along, wy + 0.05, z + bz * reach + sz * out * spread * along, cx + rvx * 0.75 + sx * out * q + rnd(0.6), q * (0.35 + 0.5 * Math.random()) + 0.3, cz + rvz * 0.75 + sz * out * q + rnd(0.6), muddy, 1.2);
+        }
+        if (Math.random() < dt * rs * d * 2) this.mist(x + bx * reach + rnd(spread), wy + 0.2, z + bz * reach + rnd(spread), cx + rvx * 0.6 + rnd(1), 0.5 + Math.random(), cz + rvz * 0.6 + rnd(1), muddy, 0.55);
         // the wake: foam peeling off both sides of the bow and down the flanks, rings spreading out behind
         st.wake -= dt;
         if (st.wake <= 0) {
@@ -664,7 +708,7 @@ export class Effects {
           for (const out of [-1, 1]) {
             this.ring(x + bx * reach * 0.8 + sx * out * spread * 1.05, z + bz * reach * 0.8 + sz * out * spread * 1.05, 0.26, 0.35 + rs * 0.15, 1.6 + d, 0.55, true, fc);
             if (Math.random() < 0.5) this.ring(x - bx * reach * 0.3 + sx * out * spread * 1.15, z - bz * reach * 0.3 + sz * out * spread * 1.15, 0.26, 0.3 + rs * 0.18, 2 + d, 0.42, true, fc);
-            this.ring(x - bx * reach * 0.5 + sx * out * spread * 1.1, z - bz * reach * 0.5 + sz * out * spread * 1.1, 0.4, 0.6 + rs * 0.35, 2.6, 0.4, false);
+            this.ring(x - bx * reach * 0.5 + sx * out * spread * 1.1, z - bz * reach * 0.5 + sz * out * spread * 1.1, 0.4, 0.6 + rs * 0.2, 2.2, 0.22, false);
           }
           if (Math.random() < 0.5) this.ring(x - bx * reach + rnd(spread * 0.7), z - bz * reach + rnd(spread * 0.7), 0.3, 0.3 + rs * 0.12, 2.2, 0.45, true, fc);
         }
@@ -702,7 +746,13 @@ export class Effects {
   update(dt, ground, camera) {
     this.ground = ground;
     const P = this.pos, Vv = this.vel, M = this.misc, C = this.col;
-    const hasWater = !!ground?.water;
+    const hasWater = !!ground?.water, cx = camera?.position.x, cy = camera?.position.y, cz = camera?.position.z, glass = this.onGlass;
+    // (how fast the camera goes, a jump from one view to another left out)
+    if (camera && dt > 0) {
+      const u = this.uniforms.uCam.value, L = this._cam ||= camera.position.clone(), k = Math.min(1, dt * 12), dx = (cx - L.x) / dt, dy = (cy - L.y) / dt, dz = (cz - L.z) / dt;
+      if (dx * dx + dy * dy + dz * dz < 6400) { u.x += (dx - u.x) * k; u.y += (dy - u.y) * k; u.z += (dz - u.z) * k; }
+      L.copy(camera.position);
+    }
     let live = 0;
     for (let i = 0; i < MAX; i++) {
       if (this.life[i] <= 0) { C[i * 4 + 3] = 0; continue; }
@@ -718,6 +768,15 @@ export class Effects {
       this.age[i] = 1 - t;
       // flat things fade as they spread; the rest fade out at the end of their life (and in at the start, softly)
       C[i * 4 + 3] = this.a0[i] * (kind === KIND.RING || kind === KIND.FOAM ? t * Math.min(1, (1 - t) * 12) : Math.min(1, t * 2.5));
+      // what flies into the camera hits its glass (onGlass(x, y, how big, its colour, is it clean water): render/Lens.js), and is gone
+      if (glass && (kind === KIND.GLOB || kind === KIND.SHEET || kind === KIND.DROP || kind === KIND.SPLASH)) {
+        const ex = P[i * 3] - cx, ey = P[i * 3 + 1] - cy, ez = P[i * 3 + 2] - cz;
+        if (ex * ex + ey * ey + ez * ez < 0.8) {
+          _hit.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]).project(camera);
+          if (_hit.z < 1 && _hit.z > -1 && Math.abs(_hit.x) < 1.4 && Math.abs(_hit.y) < 1.4) glass(_hit.x, _hit.y, Math.min(0.07, 0.008 + M[i * 4] * (kind === KIND.SHEET || kind === KIND.SPLASH ? 0.3 : 0.7)), [C[i * 4], C[i * 4 + 1], C[i * 4 + 2]], C[i * 4] > 0.35);
+          this.life[i] = 0; C[i * 4 + 3] = 0; continue;
+        }
+      }
       // what falls stops on the ground or in the water (checked every other frame, by halves of the pool)
       if (this.grav[i] > 1 && ground && ((i + this._tick) & 1) === 0) {
         const x = P[i * 3], z = P[i * 3 + 2], y = P[i * 3 + 1];
@@ -725,7 +784,7 @@ export class Effects {
         if (wl > -1e8 && y < wl && Vv[i * 3 + 1] < 0) {
           // back into the water: a little ring where a drop lands, a patch of foam where spray does
           if (kind === KIND.DROP && Math.random() < 0.1) this.ring(x, z, 0.06 + Math.random() * 0.05, 0.55, 0.7, 0.4, false);
-          else if (kind === KIND.SPRAY && Math.random() < 0.12) this.ring(x, z, M[i * 4] * 0.7, 0.3, 1, 0.4, true, C[i * 4] < 0.5 ? MUDDY_FOAM : FOAM);
+          else if (kind === KIND.SPLASH && Math.random() < 0.14) this.ring(x, z, M[i * 4] * 0.7, 0.3, 1, 0.4, true, C[i * 4] < 0.5 ? MUDDY_FOAM : FOAM);
           this.life[i] = 0; C[i * 4 + 3] = 0; continue;
         }
         const h = ground.height(x, z);

@@ -196,5 +196,6 @@
    "- - - - - - - - - - - - - - - - - - - - -"
   ]
  },
- "glb": "ranger.glb?v=d78e3532c2"
+ "glb": "ranger.glb?v=d78e3532c2",
+ "bareInside": true
 }

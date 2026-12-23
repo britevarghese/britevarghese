@@ -629,8 +629,7 @@ ${G ? `
         // the nearer rut: how far off its middle, its floor, and the slope of the ground across the track there
         float r = abs(au - ${GAUGE.toFixed(3)});
         float inRut = 1.0 - smoothstep(${RUT.toFixed(3)} - 0.07 - aa, ${RUT.toFixed(3)} + aa, r);
-        float a = ${(Math.PI / 2 / RUT).toFixed(4)};
-        float dHdr = r < ${RUT.toFixed(3)} ? dep * a * sin(2.0 * a * r) : r < ${(RUT + 0.4).toFixed(3)} ? dep * 0.18 * ${(Math.PI / 0.4).toFixed(4)} * cos((r - ${RUT.toFixed(3)}) / 0.4 * 3.14159) : 0.0;
+        float rx = r / ${RUT.toFixed(3)}, dHdr = r < ${RUT.toFixed(3)} ? dep * mix(8.0 * rx * rx * rx * (1.0 - rx * rx * rx * rx), 4.0 * rx * (1.0 - rx * rx), wm / soft) / ${RUT.toFixed(3)} : r < ${(RUT + 0.4).toFixed(3)} ? dep * 0.18 * ${(Math.PI / 0.4).toFixed(4)} * cos((r - ${RUT.toFixed(3)}) / 0.4 * 3.14159) : 0.0;
         float dHdu = dHdr * sign(au - ${GAUGE.toFixed(3)}) * sign(u);
         // (the way across the track, from how u changes over the pixel)
         vec2 dpx = dFdx(vWPos.xz), dpy = dFdy(vWPos.xz);
@@ -1435,8 +1434,8 @@ if (gWet > 0.0) {
         // (a root's bump, pot < 0, left out: render/Roots.js draws it, the root itself)
         const pot = Math.max(0, q.pot);
         // (and what its obstacles raise it, world/Obstacles.js; a mud hole's basin stands full of water, as those holes)
-        const lift = worn.obstacles ? worn.lift(hit, x, z, false) : 0;
-        T[e] += lift - pot; R[e] = WornTracks.profile(q.u, q.depth);
+        const lift = worn.obstacles ? worn.lift(hit, x, z) : 0;
+        T[e] += lift - pot; R[e] = WornTracks.profile(q.u, q.depth, worn.firm(x, z));
         Q[e * 5] = q.u; Q[e * 5 + 1] = q.s; Q[e * 5 + 2] = q.depth; Q[e * 5 + 3] = q.W; Q[e * 5 + 4] = pot;
         if (worn.lines[hit.t].rough) P[e] = pot;
         if (lift < -0.02 && worn.holeAt(hit)) P[e] = -lift;

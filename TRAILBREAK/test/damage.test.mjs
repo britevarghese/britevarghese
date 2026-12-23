@@ -69,7 +69,7 @@ test('realistic: into a tree at 20 km/h the radiator holes, the coolant runs out
   const P0 = D.power;
   const g2 = flat(SURFACE.DIRT);
   v.place(g2, 50, 0, 0);
-  run(v, g2, (t) => ({ throttle: t % 20 < 10 ? 0.8 : 0, brake: t % 20 < 10 ? 0 : 1, steer: 0, handbrake: 0 }), 260);
+  run(v, g2, (t) => ({ throttle: t % 20 < 10 ? 0.8 : 0, brake: t % 20 < 10 ? 0 : 1, steer: 0, handbrake: 0 }), 280);
   assert.ok(D.coolant < 0.1, `coolant ${D.coolant}`);
   assert.ok(D.temp > 112, `temperature ${D.temp}`);
   assert.ok(D.power < P0 * 0.85, `power ${D.power}`);

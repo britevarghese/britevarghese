@@ -185,5 +185,6 @@
     "one": true
    }
   ]
- }
+ },
+ "bareInside": true
 }

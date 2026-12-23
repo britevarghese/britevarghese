@@ -9,7 +9,6 @@
 // climbs it, as far out of the ground, its ends sawn or broken off, its bark rubbed through where the wheels go over.
 import * as THREE from 'three';
 import { WornTracks, GAUGE } from '../world/Worn.js';
-import { LOG_HALF, LOG_GAP, logR } from '../world/Obstacles.js';
 import { vnoise, hash2 } from '../world/Noise.js';
 
 const ACROSS = 2.2;        // m either side of the wheel line a root is followed out to (it thins to nothing by then)
@@ -61,12 +60,7 @@ export class Roots {
         }
       }
     }
-    for (const L of G.lines) {
-      for (const o of L.obs || []) {
-        if (o.k === 'log') log(world, G, L, (o.a + o.b) / 2, o.skew, o.h, o.seed, pos, col, idx);
-        else if (o.k === 'corduroy') for (let j = 0; j < o.n; j++) log(world, G, L, o.a + 0.6 + j * LOG_GAP, 0, o.h, o.seed + j * 7, pos, col, idx);
-      }
-    }
+    for (const o of world.logs || []) log(o, pos, col, idx);
     this.mesh = null;
     if (!idx.length) return;
     const geo = new THREE.BufferGeometry();
@@ -87,23 +81,20 @@ export class Roots {
 }
 
 /**
- * A log across track L at s along it (at a slant, skew), its top h over the ground: a round trunk, straight, a little
- * thicker at one end, its cut ends pale; the bark furrowed, gone to pale wood under the wheels, mossy towards its ends.
+ * A log of the world's (world/World.js layLogs), as the tyres have it: a round trunk, straight, a little thicker at one
+ * end, its cut ends pale; the bark furrowed, gone to pale wood under the wheels, mossy towards its ends.
  */
-const LOG_SIDES = 12;
-function log(world, G, L, s0, skew, h, seed, pos, col, idx) {
-  const p = {}, r = logR(h), R = (k) => hash2(k, seed, 811), l0 = -LOG_HALF - 0.5 * R(1), l1 = LOG_HALF + 0.5 * R(2), N = 22, base = pos.length / 3, taper = (R(3) - 0.5) * 0.12, tone = 0.8 + 0.4 * R(4), end = [];
+const LOG_SIDES = 16;
+function log(o, pos, col, idx) {
+  const R = (k) => hash2(k, o.seed, 811), N = 22, base = pos.length / 3, tone = 0.8 + 0.4 * R(4), end = [], seed = o.seed;
   for (let k = 0; k <= N; k++) {
-    const u = l0 + (l1 - l0) * k / N, s = s0 + skew * u;
-    if (!G.pointAt(L, Math.max(0, Math.min(L.len, s)), p)) return;
-    const off = WornTracks.wander(L, s) * G.free(p.x, p.z) + u, x = p.x - p.dz * off, z = p.z + p.dx * off;
-    const g = world.terrainBase(x, z), rr = r * (1 + taper * u / LOG_HALF), y = g + h - r;
+    const t = o.len * k / N, u = o.u0 + t, x = o.x + o.dx * t, z = o.z + o.dz * t, y = o.y + o.dy * t, rr = o.r0 + (o.r1 - o.r0) * k / N;
     if (k === 0 || k === N) end.push([x, y, z, rr]);
-    // (across it: along the track, turned by its slant)
-    const cl = Math.hypot(1, skew), ax = (p.dx + p.dz * skew) / cl, az = (p.dz - p.dx * skew) / cl;
+    // (across it: along the track)
+    const ax = o.dz, az = -o.dx;
     const worn = 1 - sstep(0.18, 0.42, Math.abs(Math.abs(u) - GAUGE)), moss = sstep(1.3, 2.3, Math.abs(u)) * R(5);
     for (let j = 0; j < LOG_SIDES; j++) {
-      const t = j / LOG_SIDES * Math.PI * 2, cs = Math.cos(t), sn = Math.sin(t), ridge = vnoise(j * 1.3 + seed, k * 0.5, 812), q = rr * (1 - 0.07 * ridge * (1 - worn));
+      const a = j / LOG_SIDES * Math.PI * 2, cs = Math.cos(a), sn = Math.sin(a), ridge = vnoise(j + seed, k * 0.5, 812), q = rr * (1 - 0.07 * ridge * (1 - worn));
       pos.push(x + ax * cs * q, y + sn * q, z + az * cs * q);
       const up = Math.max(0, sn), t1 = tone * (0.6 + 0.4 * up) * (1.15 - 0.6 * ridge), rub = worn * sstep(0.35, 0.9, sn) * 0.9, green = moss * sstep(0.1, 0.8, sn) * 0.7;
       for (let c = 0; c < 3; c++) col.push((BARK[c] * t1 * (1 - rub) + WOOD[c] * tone * rub) * (1 - green) + MOSS[c] * green);

@@ -60,7 +60,26 @@ export class Hands {
     this.hands = REST.map((r) => ({ grip: r, on: true, t: 1, from: r, at: r, lift: 0 }));
     this.wheel = 0;
     this.still = 0;
+    /** The hand off the wheel (0 the left, 1 the right, null neither), and how far it is on its way there (0 to 1). */
+    this.off = null;
+    this.away = 0;
   }
+
+  /**
+   * A hand asked off the wheel (which: 0 the left, 1 the right; null: both back on it), where the driver rests it or on
+   * the gear lever: it goes once the other one holds, and is back before the wheel has turned far.
+   */
+  ask(which, dt) {
+    const h = which === null ? null : this.hands[which], free = h && this.hands[1 - which].on && Math.abs(this.dev(1 - which)) < 0.5;
+    if (free && this.off === null && h.on) this.off = which;
+    const out = this.off !== null && this.off === which && Math.abs(this.dev(1 - this.off)) < REACH;
+    this.away = clamp(this.away + (out ? dt / 0.34 : -dt / 0.26), 0, 1);
+    if (this.off !== null && this.away <= 0 && !out) this.off = null;
+    return ease(this.away);
+  }
+
+  /** How far (rad) hand i is round from its rest. */
+  dev(i) { return wrap(this.hands[i].grip + this.wheel - REST[i]); }
 
   /** The wheel turned to `wheel` (rad about its column), `dt` s since the last call (none: posed there at once). */
   update(wheel, dt) {
@@ -82,6 +101,8 @@ export class Hands {
     });
     this.hands.forEach((h, i) => {
       const other = this.hands[1 - i], s = st[i], o = st[1 - i];
+      // (off the wheel: it comes back to its rest on it, however the wheel has turned)
+      if (this.off === i) { h.grip = REST[i] - wheel; h.at = REST[i]; h.on = true; h.t = 1; h.lift = 0; return; }
       if (h.on) {
         h.at = h.grip + wheel;
         h.lift = 0;

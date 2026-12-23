@@ -396,7 +396,7 @@ export class HUD {
   }
 
   // ---------------------------------------------------------------- compass, objective, players
-  drawCompass(heading, here, mates, route) {
+  drawCompass(heading, here, mates, route, guide = null) {
     // heading: radians, 0 = north (-z), clockwise
     const strip = this.strip, width = strip.parentElement.clientWidth, pxPerRad = width / 2.2;
     if (!width) return;
@@ -427,18 +427,19 @@ export class HUD {
       const far = Math.hypot(m.x - here.x, m.z - here.z), d = far < 1000 ? `${Math.round(far / 10) * 10} m` : `${(far / 1000).toFixed(1)} km`;
       marks.push({ a: Math.atan2(m.x - here.x, -(m.z - here.z)), text: `${m.help ? '!' : '●'} ${d}`, cls: m.help ? 'mate help' : 'mate', color: m.help ? null : m.color, pin: true });
     }
-    const next = this.eventMarks?.next;
-    if (next) marks.push({ a: Math.atan2(next.x - here.x, -(next.z - here.z)), text: '▼', cls: 'gate' });
-    if (route) marks.push({ a: Math.atan2(route.target.x - here.x, -(route.target.z - here.z)), text: '⬤', cls: 'route' });
+    // (where the run wants us next: always on it, with how far)
+    if (guide) marks.push({ a: Math.atan2(guide.x - here.x, -(guide.z - here.z)), text: `▼ ${Math.round(guide.dist)} m`, cls: guide.urgent ? 'gate urgent' : 'gate', pin: true });
+    else if (route) marks.push({ a: Math.atan2(route.target.x - here.x, -(route.target.z - here.z)), text: '⬤', cls: 'route' });
     let html = '';
     for (const m of marks) {
       let d = m.a - heading;
       while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU;
       let text = m.text;
-      if (Math.abs(d) > 1.15) {
+      if (Math.abs(d) > (m.pin ? 0.78 : 1.15)) {
         if (!m.pin) continue;
+        // (short of the strip's ends, where it fades out and the badges are)
         text = d > 0 ? `${text} ▶` : `◀ ${text}`;
-        d = Math.sign(d) * 0.9;
+        d = Math.sign(d) * 0.74;
       }
       const x = width / 2 + d * pxPerRad;
       html += `<span class="${m.cls}" style="left:${x.toFixed(1)}px${m.color ? `;color:${m.color}` : ''}">${text}</span>`;
@@ -511,8 +512,11 @@ export class HUD {
   }
 
   // ---------------------------------------------------------------- maps
-  drawMinimap(here, heading, mates, route, mode) {
-    const g = this.mini, S = 220, scale = 1.25;                 // px per metre
+  drawMinimap(here, heading, mates, route, mode, guide = null) {
+    // (px per metre; in an elimination further out, so that the circle it is closing to is on it)
+    const want = mode?.zone && guide ? Math.min(1.25, Math.max(0.34, 98 / (guide.dist + Math.max(20, mode.zone.next.r)))) : 1.25;
+    this.miniZoom = this.miniZoom ? this.miniZoom + (want - this.miniZoom) * 0.12 : want;
+    const g = this.mini, S = 220, scale = Math.abs(this.miniZoom - 1.25) < 0.01 ? 1.25 : this.miniZoom;
     const img = this.mapImage, B = this.world.mapBox, k = img.width / B.size;
     g.save();
     g.clearRect(0, 0, S, S);
@@ -571,8 +575,7 @@ export class HUD {
     if (mode?.hill) put(mode.hill.x, mode.hill.z, (px, py, edge) => { g.strokeStyle = '#ffc04a'; g.lineWidth = 3; g.beginPath(); g.arc(px, py, edge ? 6 : Math.max(5, mode.hill.r * scale), 0, TAU); g.stroke(); });
     // event start lines (flags), and the next gate of a run
     for (const e of this.eventMarks?.starts || []) put(e.x, e.z, (px, py, edge) => { if (!edge) flag(g, px, py, 1); });
-    const next = this.eventMarks?.next;
-    if (next) put(next.x, next.z, (px, py) => { g.strokeStyle = '#ffb340'; g.lineWidth = 3; g.beginPath(); g.arc(px, py, 7, 0, TAU); g.stroke(); });
+    if (guide) put(guide.x, guide.z, (px, py) => { g.strokeStyle = guide.urgent ? '#ff5a3a' : '#ffb340'; g.lineWidth = 3; g.beginPath(); g.arc(px, py, 7, 0, TAU); g.stroke(); g.fillStyle = g.strokeStyle; g.beginPath(); g.arc(px, py, 2.4, 0, TAU); g.fill(); });
     for (const m of mates) put(m.x, m.z, (px, py) => {
       if (m.help) { g.strokeStyle = '#e0563b'; g.lineWidth = 2.5; g.beginPath(); g.arc(px, py, 8 + 3 * Math.sin(performance.now() / 160), 0, TAU); g.stroke(); }
       g.fillStyle = m.color; g.beginPath(); g.arc(px, py, 4.5, 0, TAU); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1; g.stroke();

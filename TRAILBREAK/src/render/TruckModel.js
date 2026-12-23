@@ -15,7 +15,8 @@ import { Driver } from './Driver.js';
 import { HandTurn, WHEEL_LOCK } from './Hands.js';
 import { Person } from './Person.js';
 import { driverAssets } from './DriverAssets.js';
-import { buildCockpit, sportsWheel, sportsColumn } from './Cockpit.js';
+import { buildCockpit, cabinWheel, cabinColumn } from './Cockpit.js';
+import { HIP_AHEAD } from '../physics/trucks.js';
 import { Mirror, Mirrors } from './Mirrors.js';
 import { WEATHER_UNIFORMS } from './Weather.js';
 
@@ -139,6 +140,7 @@ function paintMaterial(hex, uniforms) {
     sh.uniforms.uMudTint = { value: MUD_TINT };
     sh.uniforms.uArch = uniforms.uArch;
     sh.uniforms.uSeat = uniforms.uSeat;
+    sh.uniforms.uCabin = uniforms.uCabin; sh.uniforms.uCabinTo = uniforms.uCabinTo;
     sh.uniforms.uDust = uniforms.uDust;
     sh.uniforms.uDustTint = { value: DUST_TINT };
     sh.vertexShader = sh.vertexShader
@@ -152,11 +154,14 @@ uniform float uDirtWet;
 uniform vec3 uMudTint;
 uniform vec4 uArch[6];
 uniform float uSeat;
+uniform vec4 uCabin;       // the cabin: how far out its sides are (0: none known), its floor, its back and front
+uniform vec3 uCabinTo;     // (its middle, at the driver's eyes)
 varying vec3 vLocalN;
 uniform float uDust;
 uniform vec3 uDustTint;
 float gMud = 0.0;
 float gDust = 0.0;
+float gLined = 0.0;
 float dh(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 float dn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(dh(i), dh(i + vec3(1,0,0)), f.x), mix(dh(i + vec3(0,1,0)), dh(i + vec3(1,1,0)), f.x), f.y),
@@ -198,12 +203,22 @@ float dn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   dustC = mix(dustC, vec3(dot(dustC, vec3(0.3, 0.55, 0.15))) * 1.3, 0.35);
   diffuseColor.rgb = mix(diffuseColor.rgb, dustC, gDust * 0.75);
   diffuseColor.rgb = mix(diffuseColor.rgb, mudC, m * 0.95);
+  // a panel that faces into the cabin (a pillar's inside, the roof's, a window's frame) is lined, not painted: seen
+  // through the windows and from the seats, a car's inside was the colour of its outside
+  if (uCabin.x > 0.0 && abs(vLocal.x) < uCabin.x && vLocal.y > uCabin.y && vLocal.z > uCabin.z && vLocal.z < uCabin.w) {
+    // (which way it faces from its own surface, toward whoever sees it: some models' inner skins carry their outer's normals)
+    vec3 to = (vec3(0.0, uCabinTo.y, uCabinTo.z) - vLocal) * vec3(1.0, 1.0, 0.6), nl = cross(dFdx(vLocal), dFdy(vLocal));
+    gLined = smoothstep(0.02, 0.22, dot(normalize(nl), normalize(to)));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.036, 0.037, 0.04), gLined); m = max(m, gLined); gDust *= 1.0 - gLined;
+  }
   gMud = m;
 }`)
       // mud and dust dull the shine (wet mud shines a little itself)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
 material.clearcoat *= (1.0 - gMud * (1.0 - 0.35 * uDirtWet)) * (1.0 - 0.85 * gDust);
-material.roughness = mix(mix(material.roughness, 0.8, gDust), mix(0.95, 0.42, uDirtWet), gMud);`);
+material.roughness = mix(mix(material.roughness, 0.8, gDust), mix(0.95, 0.42, uDirtWet), gMud);
+// (lined inside: cloth and soft plastic, no lacquer on it)
+material.clearcoat *= 1.0 - gLined; material.roughness = mix(material.roughness, 0.9, gLined);`);
   };
   return mat;
 }
@@ -945,10 +960,18 @@ function modelBody(model, asset, M, P) {
   let cockpit = null;
   if (L.interior?.replace && L.steering) {
     const extra = [];
-    cockpit = buildCockpit(P, L.interior, L.steering, model.spec.eye, L.roofMap ? (x, z) => roofAt(L.roofMap, x, z) : null, extra, model.spec);
+    cockpit = buildCockpit(L.interior, L.steering, model.spec.eye, L.roofMap ? (x, z) => roofAt(L.roofMap, x, z) : null, extra, model.spec);
     for (const m of extra) model.body.add(m);
     model.gauges = cockpit.gauges;
-    model.cockpitMirror = cockpit.mirror;
+    model.cockpitMirror = cockpit.mirror; model.cockpitLever = cockpit.lever;
+  }
+  // (where its cabin is, for the paint that faces into it: a built one's, or round the driver's eyes; not a truck whose own
+  // inside is bare painted steel, as the Willys', the UAZ's and the Unimog's are)
+  const eye = model.spec.eye, I = L.interior || {};
+  if (eye && !L.bareInside) {
+    const x = Math.max(cockpit ? I.doorX + 0.1 : 0.6, (L.half || 0.9) + 0.02), top = [eye[1] - 0.12, eye[2]];
+    model.uniforms.uCabin.value.set(x, cockpit ? I.floorY - 0.1 : eye[1] - 1, cockpit ? (I.rear != null ? I.rear - 0.9 : I.sideZ[0] - 0.5) : eye[2] - (model.spec.road ? 0.7 : 1.7), cockpit ? I.cowl[1] + 0.12 : eye[2] + 0.85);
+    model.uniforms.uCabinTo.value.set(0, ...top);
   }
   const mats = { paint: model.paint, glass: M.glass, screen: M.screen, head_l: model.lampMats[0], head_r: model.lampMats[1], tail: model.brakeMat, reverse: model.revMat, amber: M.amber };
   // a part the model draws double-sided gets the game's material drawn from both sides too (this truck's own paint
@@ -984,7 +1007,7 @@ function modelBody(model, asset, M, P) {
   return {
     heads: L.heads, tails: [], reverse: [], ownLamps: true, ownBumpers: true, ownChassis: !!L.ownChassis,
     bumperF: L.bumperF, bumperR: L.bumperR, spare: L.spare || null, wheel: L.steering || null, frame: L.frame,
-    wheelParts: cockpit ? [sportsWheel(L.steering.r || 0.18, L.interior.style)] : wheel, wheelColumn: cockpit ? sportsColumn(L.interior.style) : null,
+    wheelParts: cockpit ? [cabinWheel(L.steering.r || 0.185, cockpit.look.wheel)] : wheel, wheelColumn: cockpit ? cabinColumn(cockpit.look) : null,
     flaps: !!L.flaps, sill: L.sill, half: L.half, roofY: L.roofY ?? L.bbox[1][1], coilY: L.coilY, bedZ: L.bedZ, ownSnorkel: !!L.ownSnorkel,
     roofMap: L.roofMap || null, bedRail: L.bedRail || null,
     // (the roof, for the rack and the light bar: if a layout leaves it out, from the tail to a metre short of the front
@@ -1227,6 +1250,7 @@ export class TruckModel {
     this.uniforms = {
       uDirt: { value: 0 }, uDirtWet: { value: 1 }, uScr: { value: new THREE.Vector4() }, uWipe: { value: new THREE.Vector3() }, uPane: { value: new THREE.Vector2(1, 1) },
       uArch: { value: Array.from({ length: 6 }, () => new THREE.Vector4(-100, 0, 0.1, 0)) },     // (each wheel: its hub's height and way along, radius)
+      uCabin: { value: new THREE.Vector4(0, 0, 0, 0) }, uCabinTo: { value: new THREE.Vector3() },   // (where its cabin is: lined inside)
       uSeat: { value: 0 },                                                                          // (seen from the driver's seat)
       uDust: { value: 0 },
     };
@@ -1404,9 +1428,9 @@ export class TruckModel {
       // the driver, hands on it: a real person once the models are here (render/Person.js), drawn until then
       if (spec.eye && opts.driver !== false) {
         const A = driverAssets();
-        // (his hips where the seat has them: a model's own, measured, spec.hip; the game's, 28 cm ahead of his eyes)
-        const hip = spec.hip ?? spec.eye[2] + 0.28;
-        this.driver = A ? new Person(A, g, w.r || 0.19, spec.eye, hip) : new Driver(g, w.r || 0.19, spec.eye, hip);
+        // (his hips where the seat has them: a model's own, measured, spec.hip; the game's, a hand's breadth ahead of his eyes)
+        const hip = spec.hip ?? spec.eye[2] + HIP_AHEAD;
+        this.driver = A ? new Person(A, g, w.r || 0.19, spec.eye, hip, { low: !!spec.road, lever: this.cockpitLever || asset?.layout.interior?.lever }) : new Driver(g, w.r || 0.19, spec.eye, hip);
         this.body.add(this.driver.group);
       }
     }
@@ -1784,6 +1808,30 @@ export class TruckModel {
     this.glassAll.forEach((m, i) => { m.material = on ? this.glassIn[i] : this.glassOut[i]; });
   }
 
+  /**
+   * The truck as the man at its wheel feels it (render/Posture.js), from how its body moved since the last frame, any
+   * player's alike: speed, what throws him about, how fast it turns, how it leans. pedals ({ gas, brake, gear }): the
+   * player's own; another's are told by whether his truck gains or loses speed.
+   */
+  feelOf(dt) {
+    if (!(dt > 0)) return null;
+    const F = this._feel || (this._feel = { p: new THREE.Vector3().copy(this.root.position), v: new THREE.Vector3(), q: new THREE.Quaternion(), fwd: new THREE.Vector3(), up: new THREE.Vector3(), yawAt: null, o: { speed: 0, ax: 0, ay: 0, az: 0, yaw: 0, roll: 0, pitch: 0, gas: 0, brake: 0, gear: null } });
+    const o = F.o, v = this._v, p = this.root.position, k = Math.min(1, dt * 12);
+    v.copy(p).sub(F.p).divideScalar(dt); F.p.copy(p);
+    // (put somewhere else: no motion)
+    if (v.lengthSq() > 90 * 90) { F.v.set(0, 0, 0); F.yawAt = null; return o; }
+    const w = this._w.copy(v).sub(F.v).multiplyScalar(k / dt * 0.6); F.v.lerp(v, k * 0.6);
+    F.q.copy(this.root.quaternion).invert(); w.applyQuaternion(F.q);
+    F.fwd.set(0, 0, 1).applyQuaternion(this.root.quaternion); F.up.set(1, 0, 0).applyQuaternion(this.root.quaternion);
+    const s = Math.min(1, dt * 8), yaw = Math.atan2(F.fwd.x, F.fwd.z), turn = F.yawAt === null ? 0 : Math.atan2(Math.sin(yaw - F.yawAt), Math.cos(yaw - F.yawAt)) / dt;
+    F.yawAt = yaw;
+    o.speed = F.v.dot(F.fwd); o.ax += (w.x - o.ax) * s; o.ay += (w.y - o.ay) * Math.min(1, dt * 20); o.az += (w.z - o.az) * s; o.yaw += (turn - o.yaw) * s;
+    o.pitch = Math.asin(Math.max(-1, Math.min(1, F.fwd.y))); o.roll = Math.asin(Math.max(-1, Math.min(1, F.up.y)));
+    const P = this.pedals, ahead = o.speed < -0.3 ? -o.az : o.az;
+    o.gas = P ? P.gas : ahead > 0.4 ? Math.min(1, ahead / 3) : Math.abs(o.speed) > 2 ? 0.2 : 0; o.brake = P ? P.brake : ahead < -1.2 ? Math.min(1, -ahead / 6) : 0; o.gear = P ? P.gear : null;
+    return o;
+  }
+
   /** wheels: [4] of [travel (from full droop), spin angle, steer angle] for FL, FR, RL, RR; dt: s since the last. */
   /** Each wheel's [travel, spin angle, steer] (Vehicle.wheelState), dt s on (none: a pose, the steering wheel there at once). */
   updateWheels(wheels, dt) {
@@ -1816,7 +1864,7 @@ export class TruckModel {
       if (this.handWheel != null) Object.assign(this.wheelTurn, { a: this.handWheel, v: 0, set: true });
       this.steeringWheel.rotation.z = this.handWheel ?? this.wheelTurn.to(to, dt);
     }
-    if (this.driver?.group.visible) this.driver.update(this.steeringWheel.rotation.z, dt);
+    if (this.driver?.group.visible) this.driver.update(this.steeringWheel.rotation.z, dt, this.feelOf(dt));
     // leaf springs: hanger -> seat on the axle -> shackle; shocks: frame mount -> axle mount
     const v = this._v, w = this._w;
     let li = 0, si = 0;
@@ -1885,14 +1933,14 @@ export class TruckModel {
   /**
    * Mud on the windscreen (dt s; rate: how much is being flung onto it a second; wash: water deep enough to wash it,
    * m): it builds up over the glass, outside the wipers' arcs for good (but what the water washes off); the wipers come
-   * on once it lands in their arcs and run while it keeps coming, each sweep clearing them but for a smear that the
+   * on once it lands in their arcs (or clean water comes over the bonnet: water) and run while it keeps coming, each sweep clearing them but for a smear that the
    * washers rinse away in a few seconds.
    */
-  screenMud(dt, rate, wash = 0, rain = 0) {
+  screenMud(dt, rate, wash = 0, rain = 0, water = 0) {
     const S = this.scr ||= { out: 0, fresh: 0, since: 0, smear: 0, t: -1 }, add = rate * dt;
     // (rain rinses the mud off, slowly, and keeps the wipers going)
     wash += rain * 0.4;
-    const wipeRain = rain > 0.15;
+    const wipeRain = rain > 0.15 || water > 0.12;
     S.out = Math.max(0, Math.min(1, S.out + add * 0.7 - wash * dt * 0.3));
     S.fresh = Math.max(0, Math.min(1, S.fresh + add - wash * dt * 0.3));
     S.since = Math.min(1, S.since + add);
@@ -1936,8 +1984,10 @@ export class TruckModel {
         }
         const soft = w.contact && w.surf && (w.surf.name === 'mud' || w.surf.name === 'riverbed' || w.surf.name === 'snow' || w.surf.name === 'sand');
         let m = u.uMud.value;
-        if (soft) m += dt * (w.surf.name === 'mud' ? 0.5 : 0.18) * (0.4 + Math.min(2, Math.abs(w.slipSpeed || 0)) * 0.5);
-        if ((w.water || 0) > 0.25) m -= dt * 0.25 * Math.min(2, w.water);
+        if (soft && !((w.water || 0) > 0.1 && w.surf.name !== 'mud')) m += dt * (w.surf.name === 'mud' ? 0.5 : 0.18) * (0.4 + Math.min(2, Math.abs(w.slipSpeed || 0)) * 0.5);
+        // (rolling through clean water a tyre is rinsed in a turn or two of it)
+        if ((w.water || 0) > 0.1 && w.surf?.name !== 'mud') m -= dt * (0.25 + Math.min(1.2, Math.abs(w.omega || 0) * 0.06));
+        else if ((w.water || 0) > 0.25) m -= dt * 0.25 * Math.min(2, w.water);
         // (on firm ground it is shed as the tyre rolls, flung off faster as it spins faster: gone in a few hundred metres)
         else if (!soft) m -= dt * Math.abs(w.omega || 0) * (0.0016 + (Math.abs(w.omega || 0) > 25 ? 0.0012 : 0));
         u.uMud.value = Math.min(1, Math.max(0, m));

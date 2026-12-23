@@ -4,7 +4,7 @@
 // and are lined up beside you, everyone's clock starts together, and the server collects the times (server/rooms.js).
 import { eventsFor, EventRun, medalFor, clock, runPrize, standings, gridFor, timeLimit, COUNTDOWN, touchPenalty } from './Events.js';
 import { racesFor } from './Races.js';
-import { modesFor, ZoneRun, HillRun, HOLD } from './Modes.js';
+import { modesFor, ZoneRun, HillRun, HOLD, guideOf, arrowTo } from './Modes.js';
 import { customRace } from './Props.js';
 import { money } from './Career.js';
 import { escapeHtml } from '../ui/HUD.js';
@@ -323,8 +323,12 @@ export class EventPlay {
       const alive = this.inRace ? this.race.racers.filter((r) => !this.race.times.has(r.id)).length : 1;
       set(P.lapLbl, 'IN'); set(P.lap, this.inRace ? `${alive}/${this.race.racers.length}` : '1');
       const z = run.zone;
-      if (run.phase === 'countdown') set(P.info, 'Stay inside the circle: it shrinks, again and again. Outside it, your truck takes damage');
-      else set(P.info, run.outside ? 'OUTSIDE THE ZONE! Get back in' : z.r <= 0 ? 'The zone has closed' : z.shrinking ? `The zone is closing: ${Math.ceil(z.left)} s` : `The zone shrinks in ${Math.ceil(z.left)} s`);
+      if (run.phase === 'countdown') set(P.info, 'Stay inside the wall of light: it closes in, again and again. The blue line leads to where it is closing to');
+      else {
+        const v = this.g.vehicle, g = guideOf(run, v.pos), way = g && `${arrowTo(v.pos, Math.atan2(v.fwd.x, -v.fwd.z), g.x, g.z)} ${Math.round(g.dist)} m`;
+        set(P.info, run.outside ? `OUTSIDE THE ZONE! Follow the line back in: ${way}` : z.r <= 0 ? 'The zone has closed'
+          : `${z.shrinking ? `Closing now: ${Math.ceil(z.left)} s` : `Closes in ${Math.ceil(z.left)} s`} · ${g.there && z.next.r > 6 ? 'you are in the next circle' : `next circle ${way}`}`);
+      }
     } else {
       const H = run.event.hill, p = this.g.vehicle.pos, d = Math.hypot(p.x - H.x, p.z - H.z);
       set(P.cp, `${Math.floor(run.held)}/${HOLD} s`);

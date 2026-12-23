@@ -24,9 +24,10 @@
 // (a tree, or a whole fence panel, sign or barrel) by key ('t' + tree, 'o' + roadside thing). Breaks queue in
 // `breaks` for the game to draw, sound and share with the room ({ key, x, y, z, dx, dz, v, local, quiet }).
 
-import { SURFACES, SURFACE, WET_MUD, WET_SURFACES, RIVER_ROCK, wetSurfaces } from '../physics/Surfaces.js';
+import { SURFACES, SURFACE, WET_MUD, WET_SURFACES, RIVER_ROCK, LOG_WOOD, LOG_WET, wetSurfaces } from '../physics/Surfaces.js';
 import { DeformGrid } from './Deform.js';
-import { WornTracks, wearOf, rippleOf } from './Worn.js';
+import { WornTracks, wearOf, rippleOf, firmOf } from './Worn.js';
+import { LOG_HALF, LOG_GAP, logR } from './Obstacles.js';
 import { rockLift } from './Bedrock.js';
 import { hash2 } from './Noise.js';
 import { NO_WATER } from './WorldGen.js';
@@ -38,6 +39,9 @@ import { growYoung, placeRoadside, placedObstacles, trunkCap, WINCH_CAP } from '
 
 const OB_CELL = 16;          // obstacle (tree, post) grid cell (m)
 const BO_CELL = 8;           // boulder grid cell (m)
+const LOG_CELL = 4;          // log grid cell (m)
+// where a log across a trail rests on the ground (m off the wheel line), and how much each place counts (layLogs)
+const LOG_BED = [[-2.3, 1], [-0.8, 4], [0, 1], [0.8, 4], [2.3, 1]];
 // (the water's edge: offsets to look for its level from a point on dry ground, as render/Terrain.js draws it wet)
 const SHORE = [2.5, 0, -2.5, 0, 0, 2.5, 0, -2.5, 5, 0, -5, 0, 0, 5, 0, -5];
 
@@ -81,6 +85,7 @@ export class World {
     // (the grounds as they are now: dry, or wet with the rain, setWet; and the rain standing in the ruts)
     this.wet = 0; this.pond = 0; this.surfaces = SURFACES;
     this.wearAt = (x, z) => this.wear(x, z);
+    if (this.worn) this.worn.firmAt = (x, z) => this.wear(x, z, firmOf);
     // (and how much washboard its ground takes, world/Worn.js ripple)
     this.rippleAt = (x, z) => this.wear(x, z, rippleOf);
     // (a map whose bare rock stands in relief: its beds' ledges and its joints' blocks, finer than the grid, as strong
@@ -142,6 +147,7 @@ export class World {
         list.push(i);
       }
     });
+    this.layLogs();
   }
 
   /**
@@ -253,9 +259,65 @@ export class World {
     return top;
   }
 
+  /**
+   * The logs across its graded trails (world/Obstacles.js log, corduroy), each a rigid, straight trunk lying as the
+   * ground under it lets it, above all where the wheels go: into this.logs { x, z (one end), dx, dz (the way it lies),
+   * len, y, dy (its middle line's height at that end, and its rise a metre), r0, r1 (its radius at either end), u0 (how
+   * far that end is off the wheel line), h, seed }. The tyres stand on them (logTop) and render/Roots.js draws the same.
+   * They are no part of the ground: as a bump in it, a tyre pressed a log into the mud as it does mud, and stood
+   * hub-deep in the one drawn.
+   */
+  layLogs() {
+    this.logs = []; this.logCells = null;
+    const G = this.worn, p = {};
+    if (!G?.obstacles) return;
+    const lay = (L, s0, skew, h, seed) => {
+      const R = (k) => hash2(k, seed, 811), l0 = -LOG_HALF - 0.5 * R(1), l1 = LOG_HALF + 0.5 * R(2), r = logR(h), taper = (R(3) - 0.5) * 0.12;
+      const at = (u) => {
+        const s = Math.max(0, Math.min(L.len, s0 + skew * u));
+        if (!G.pointAt(L, s, p)) return null;
+        const off = WornTracks.wander(L, s) * G.free(p.x, p.z) + u;
+        return [p.x - p.dz * off, p.z + p.dx * off];
+      };
+      const a = at(l0), b = at(l1);
+      if (!a || !b) return;
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / len, dz = (b[1] - a[1]) / len;
+      // (the straight line that best fits the ground along it, the wheels' places counting the most)
+      let W = 0, U = 0, Y = 0, UU = 0, UY = 0;
+      for (const [u, w] of LOG_BED) { const t = u - l0, y = this.terrain(a[0] + dx * t, a[1] + dz * t); W += w; U += w * t; Y += w * y; UU += w * t * t; UY += w * t * y; }
+      const dy = (W * UY - U * Y) / (W * UU - U * U), y = (Y - dy * U) / W + h - r;
+      const o = { x: a[0], z: a[1], dx, dz, len, y, dy, r0: r * (1 - taper), r1: r * (1 + taper), u0: l0, h, seed }, i = this.logs.push(o) - 1;
+      for (let t = 0; t <= len + 1; t += 1) for (const c of [-r, r]) {
+        const q = Math.min(t, len), key = Math.floor((a[0] + dx * q - dz * c) / LOG_CELL) * 65536 + Math.floor((a[1] + dz * q + dx * c) / LOG_CELL);
+        const list = this.logCells.get(key);
+        if (!list) this.logCells.set(key, [i]); else if (list.at(-1) !== i && !list.includes(i)) list.push(i);
+      }
+    };
+    this.logCells = new Map();
+    for (const L of G.lines) for (const o of L.obs || []) {
+      if (o.k === 'log') lay(L, (o.a + o.b) / 2, o.skew, o.h, o.seed);
+      else if (o.k === 'corduroy') for (let j = 0; j < o.n; j++) lay(L, o.a + 0.6 + j * LOG_GAP, 0, o.h, o.seed + j * 7);
+    }
+    if (!this.logs.length) this.logCells = null;
+  }
+
+  /** The top of the log lying at (x, z), or -Infinity. */
+  logTop(x, z) {
+    const list = this.logCells?.get(Math.floor(x / LOG_CELL) * 65536 + Math.floor(z / LOG_CELL));
+    let top = -Infinity;
+    if (list) for (let n = 0; n < list.length; n++) {
+      const o = this.logs[list[n]], ex = x - o.x, ez = z - o.z, t = ex * o.dx + ez * o.dz;
+      if (t < 0 || t > o.len) continue;
+      const d = ex * o.dz - ez * o.dx, r = o.r0 + (o.r1 - o.r0) * t / o.len, q = r * r - d * d;
+      if (q > 0) top = Math.max(top, o.y + o.dy * t + Math.sqrt(q));
+    }
+    return top;
+  }
+
   height(x, z) {
     let h = this.terrain(x, z);
     if (this.deformGrid.chunks.size) h -= this.deformGrid.get(x, z);
+    if (this.logCells) { const t = this.logTop(x, z); if (t > h) h = t; }
     const b = this.boulderTop(x, z);
     if (b > h) h = b;
     if (this.props.length) { const q = this.propAt(x, z); if (q && q.top > h) h = q.top; }
@@ -280,6 +342,8 @@ export class World {
     if (this.boards.length && boardsTop(this.boards, x, z) >= this.height(x, z) - 0.005) return SURFACES[SURFACE.ROAD];
     if (this.props.length) { const q = this.propAt(x, z); if (q && q.top > this.terrain(x, z) - 0.02) return S[PROP_TYPES[q.p.type].surface]; }
     const t = this.terrain(x, z), top = this.boulderTop(x, z);
+    // (a log across the trail, where it stands out of the ground, or a rut dug down to it)
+    if (this.logCells) { const l = this.logTop(x, z); if (l > top && l > t - this.deformGrid.get(x, z) - 0.02) return this.wet > 0.3 || this.shoreLevel(x, z) > l - 0.3 ? LOG_WET : LOG_WOOD; }
     if (top > t - 0.02) return this.stone(x, z, top);
     const id = this.surfaceId(x, z);
     return id === SURFACE.ROCK ? this.stone(x, z, t) : id === SURFACE.SAND ? this.sand(x, z, t) : S[id];
@@ -403,6 +467,8 @@ export class World {
    */
   maxSinkAt(x, z, key = 'maxSink') {
     const S = this.surfaces;
+    // (under a log the ground is carried by it: nothing presses it)
+    if (this.logCells && this.logTop(x, z) > -Infinity) return 0;
     for (let n = 0; n < this.paints.length; n++) if (paintAt(this.paints[n], x, z)) return S[PROP_TYPES[this.paints[n].type].surface][key] || 0;
     const fx = (x - this.origin) / this.res, fz = (z - this.origin) / this.res, i = Math.floor(fx), k = Math.floor(fz), tx = fx - i, tz = fz - k;
     // (a map's deep mud, softness: its ruts the deeper, as the square root of how much softer it is; and in the rain)
@@ -479,6 +545,9 @@ export class World {
     if (press > 0) return this.deformGrid.stamp(x, z, fx, fz, hw, hl, press, dig, this._sinkAt ||= (px, pz) => this.maxSinkAt(px, pz));
     return this.deformGrid.stamp(x, z, fx, fz, hw, hl, 0, dig, this._digAt ||= (px, pz) => Math.max(this.maxSinkAt(px, pz), this.maxSinkAt(px, pz, 'loose')));
   }
+
+  /** How much further (m) the ground at (x, z) can be pressed down. */
+  give(x, z) { return Math.max(0, this.maxSinkAt(x, z) - this.deformGrid.get(x, z)); }
 
   /** A tyre r in radius, its hub over (x, z), sunk `deep` in soft mud, shoving it aside ahead (world/Deform.js shove). */
   shove(x, z, fx, fz, hw, r, deep, k) { this.deformGrid.shove(x, z, fx, fz, hw, r, deep, k, this._sinkAt ||= (px, pz) => this.maxSinkAt(px, pz)); }

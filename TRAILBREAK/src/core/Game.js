@@ -22,7 +22,9 @@ import { AnchorView } from '../render/AnchorView.js';
 import { pickAnchor } from '../game/Anchor.js';
 import { BreakView } from '../render/BreakView.js';
 import { KIND } from '../render/Effects.js';
+import { Lens } from '../render/Lens.js';
 import { RouteGraph, along } from '../game/Route.js';
+import { guideOf } from '../game/Modes.js';
 import { RouteLine } from '../render/RouteLine.js';
 import { WorldMap, keyOf } from '../ui/WorldMap.js';
 import { Chat, bubbleCanvas } from '../ui/Chat.js';
@@ -80,20 +82,27 @@ const MUDDY = new Set(['mud', 'riverbed', 'snow']);
 /**
  * The mud and dust on a truck (o: its dirt, dirtWet and dust, for render/TruckModel.js setDirt and setDust) over dt s:
  * mud picked up in mud and wet ground at a rate (mud), washed off in water; wet fresh, it dries in a couple of minutes
- * out of the mud and the water. Dust settles on it driving dry ground the faster it goes (raise: the ground's, the
+ * out of the mud and the water. The water (deep: how deep over the truck's underside, m) washes it the harder the deeper
+ * and the faster it is driven through (washing), as high as it is thrown: a slow wade through a shallow ford leaves the
+ * mud on the doors. Dust settles on it driving dry ground the faster it goes (raise: the ground's, the
  * mean of its tyres'; dustiness: the map's), thickening over a kilometre or so of dusty track; washed off in water,
  * caked over in mud. In the rain (rain, 0 to 1) the mud stays wet, and the rain rinses the dust off and, slowly, the
  * mud.
  */
 function soil(o, dt, mud, raise, speed, water, dustiness, rain = 0) {
-  o.dirt = clamp(o.dirt + mud * dt * 0.25 - (water > 0.2 ? water * dt * 0.25 : 0) - rain * dt * 0.002, 0, 1);
-  o.dirtWet = mud > 0.02 || water > 0.2 || rain > 0.3 ? Math.min(1, (o.dirtWet ?? 1) + dt * 0.5) : Math.max(0, (o.dirtWet ?? 1) - dt / 150);
+  const wash = washing(water, speed) * (mud > 0.02 ? 0.3 : 1), left = 0.5 * clamp(1 - (water + 0.07 * Math.abs(speed)) / 0.9, 0, 1);
+  o.dirt = clamp(o.dirt + mud * dt * 0.25 - rain * dt * 0.002, 0, 1);
+  if (wash > 0 && o.dirt > left) o.dirt = Math.max(left, o.dirt - wash * dt * 0.55);
+  o.dirtWet = mud > 0.02 || water > 0.1 || rain > 0.3 ? Math.min(1, (o.dirtWet ?? 1) + dt * 0.5) : Math.max(0, (o.dirtWet ?? 1) - dt / 150);
   const raised = raise * Math.min(1, Math.max(0, Math.abs(speed) - 2) / 12) * dustiness * dt * 0.008;
-  o.dust = clamp(o.dust + raised - (water > 0.2 ? water * dt * 0.4 : 0) - mud * dt * 0.05 - rain * dt * 0.02, 0, 1);
+  o.dust = clamp(o.dust + raised - wash * dt * 0.8 - mud * dt * 0.05 - rain * dt * 0.02, 0, 1);
 }
+/** How hard water `deep` m deep washes a truck driven through it at `speed` m/s (0: not at all, to 1.6). */
+const washing = (deep, speed) => (deep > 0.08 ? Math.min(1.6, deep * (0.5 + 0.22 * Math.abs(speed))) : 0);
 /** Where the beacons found driving alone on a map are kept (Ashwood keeps its original key). */
 export const soloBeaconsKey = (M) => (M.id === 'ashwood' ? 'trailbreak.solo.beacons' : `trailbreak.solo.beacons.${M.id}`);
 
+const _day = new THREE.Color();
 export class Game {
   constructor(o) {
     Object.assign(this, o);          // world, renderer, terrain, vegetation, grass, tea, rocks, water, landmarks, effects, rope, audio, net, hud, input, settings, garage, career, build
@@ -357,6 +366,25 @@ export class Game {
     }
     // off the route (or the friend moved on): plot it again, not too often
     if ((a.off > 28 || R.stale) && R.t > 2) this.replan();
+  }
+
+  /**
+   * The way to where the run in progress wants us (game/Modes.js guideOf: an elimination's next circle, the hill, a
+   * slalom's next gate): plotted by the satnav, and again as the place moves or we leave it. this.guide { x, z, r, name,
+   * dist, there, urgent, points (null close by it) }, or null out of a run.
+   */
+  followGuide(dt) {
+    const p = this.vehicle.pos, g = guideOf(this.events.run, p), G = this.guide;
+    if (!g) { this.guide = null; return; }
+    const same = G && Math.hypot(G.x - g.x, G.z - g.z) < 3;
+    g.t = same ? G.t + dt : 0; g.points = same ? G.points : null; g.hint = same ? G.hint : 0;
+    if (this.events.run.event.line || g.dist < Math.min(18, g.r * 0.6)) { g.points = null; g.t = 9; }
+    else {
+      let off = Infinity;
+      if (g.points) { const a = along(g.points, p.x, p.z, g.hint); g.hint = a.seg; off = a.off; }
+      if (!g.points || (off > 14 && g.t > 1) || (off > 40 && g.t > 0.2)) { g.points = this.satnav.route(p.x, p.z, g.x, g.z).points; g.hint = 0; g.t = 0; }
+    }
+    this.guide = g;
   }
 
   /** Fast travel to a thing on the map; null when done, else why not. */
@@ -1555,7 +1583,7 @@ export class Game {
   remoteSoil(rv, s, dt) {
     const p = rv.model.root.position, surf = this.world.surfaceAt(p.x, p.z), speed = Math.hypot(s.vel[0], s.vel[2]);
     const wl = this.world.water(p.x, p.z), water = wl > -1e8 ? Math.max(0, wl - (p.y - rv.spec.cgHeight)) : 0;
-    const mud = MUDDY.has(surf.name) ? 4 * (speed * 0.02 + (s.thr > 0.6 && speed < 3 ? 0.12 : 0)) : 0;
+    const mud = MUDDY.has(surf.name) && !(water > 0.12 && surf.name !== 'mud') ? 4 * (speed * 0.02 + (s.thr > 0.6 && speed < 3 ? 0.12 : 0)) : 0;
     rv.dirt ??= 0; rv.dust ??= 0;
     soil(rv, dt, mud, DUST_RAISE[surf.id] || 0, speed, water, this.world.regionDefAt?.(p.x, p.z)?.map.dustiness ?? 1);
     rv.model.setDirt(rv.dirt, rv.dirtWet); rv.model.setDust(rv.dust);
@@ -1773,6 +1801,8 @@ export class Game {
     m.setSeatView(this.cam.mode === 'cab');
     if (m.gauges && this.cam.mode === 'cab') m.updateGauges(v.dt.rpm, Math.abs(v.speed) * 3.6, v.dt.gear < 0 ? 'R' : v.dt.gear === 0 ? 'N' : String(v.dt.gear));
     m.handWheel = this.input.enabled ? ctrl.wheelTurn ?? null : null;
+    // (what the man at the wheel does with his feet and the lever: an automatic's stays in D)
+    { const g = v.dt.gear, back = g < 0; m.pedals = Object.assign(m.pedals || {}, { gas: back ? ctrl.brake || 0 : ctrl.throttle || 0, brake: back ? ctrl.throttle || 0 : ctrl.brake || 0, gear: v.dt.manual ? g : Math.sign(g) }); }
     m.updateWheels([0, 1, 2, 3].map((i) => v.wheelState(i)), dt);
     m.flexTyres(v.wheels, dt);
     const night = this.renderer.night;
@@ -1805,20 +1835,25 @@ export class Game {
     let mud = 0, raise = 0;
     for (const w of v.wheels) {
       if (!w.contact) continue;
-      if (MUDDY.has(w.surf.name)) mud += Math.abs(v.speed) * 0.02 + w.slipSpeed * 0.03;
+      // (a river's bed under its water is stones and silt the water carries off, not mud to pick up)
+      if (MUDDY.has(w.surf.name) && !((w.water || 0) > 0.12 && w.surf.name !== 'mud')) mud += Math.abs(v.speed) * 0.02 + w.slipSpeed * 0.03;
       raise += (DUST_RAISE[w.surf.id] || 0) / 4;
     }
-    soil(this, dt, mud, raise, v.speed, v.waterDepth, this.effects.dustiness ?? 1, this.rainK);
+    soil(this, dt, mud, raise, v.speed, Math.max(v.waterDepth, (v.wheels[0].water || 0) * 0.6), this.effects.dustiness ?? 1, this.rainK);
     m.setDirt(this.dirt, this.dirtWet); m.setDust(this.dust);
     // mud on the windscreen: flung off the front tyres spinning in mud, and over the bonnet out of mud or water driven
     // into fast (render/TruckModel.js screenMud: the wipers keep two arcs of it clear)
     let fling = 0;
     for (let i = 0; i < 2; i++) {
       const w = v.wheels[i];
-      if (w.contact && (w.surf.name === 'mud' || w.surf.name === 'riverbed')) fling += Math.max(0, Math.abs(w.spin) - 3) * 0.012 + (w.sink || 0) * Math.max(0, Math.abs(v.speed) - 4) * 0.08;
+      if (w.contact && (w.surf.name === 'mud' || (w.surf.name === 'riverbed' && !((w.water || 0) > 0.12)))) fling += Math.max(0, Math.abs(w.spin) - 3) * 0.012 + (w.sink || 0) * Math.max(0, Math.abs(v.speed) - 4) * 0.08;
     }
-    if (v.waterDepth > 0.15) fling += Math.max(0, Math.abs(v.speed) - 3) * Math.min(1, v.waterDepth) * 0.1;
-    m.screenMud(dt, fling, v.waterDepth > 0.7 ? v.waterDepth : 0, this.rainK);
+    // (water driven into fast comes over the bonnet: muddy over a bog's bottom, clean in a river, washing the glass)
+    const deep = Math.max(v.waterDepth, v.wheels.reduce((s, w) => s + (w.water || 0), 0) / 4 * 0.75), boggy = v.wheels.some((w) => w.contact && w.surf.name === 'mud');
+    const over = deep > 0.1 ? Math.max(0, Math.abs(v.speed) - 2.5) * Math.min(1, deep * 2) * 0.13 : 0;
+    if (boggy) fling += over * 0.7;
+    m.screenMud(dt, fling, Math.max(v.waterDepth > 0.7 ? v.waterDepth : 0, boggy ? 0 : over * 2.4), this.rainK, boggy ? 0 : over);
+    this.lensMud(dt, v, fling, boggy ? 0 : over);
     this.damageFrame(dt);
 
     // effects from our tyres
@@ -1844,17 +1879,13 @@ export class Game {
     if (v.hullContact > 0.8) this.cam.shake = Math.max(this.cam.shake, Math.min(0.12, v.hullContact * 0.04));
     if (v.impact > 0.5) this.cam.shake = Math.max(this.cam.shake, Math.min(0.2, v.impact * 0.05));
     this.feelGround(dt);
-    // king of the hill: the satnav finds the way to the hill
-    const mrun = this.events.run;
-    if (mrun?.event.kind === 'hill' && mrun.phase !== 'finished' && !this.route) {
-      const H = mrun.event.hill;
-      if (Math.hypot(H.x - v.pos.x, H.z - v.pos.z) > 30) this.setRoute({ kind: 'point', name: H.name, x: H.x, z: H.z }, true);
-    }
     this.updateRoute(dt);
+    this.followGuide(dt);
     this.delivery.update(dt);
     // the line on the ground: a run's course while it is on, else the satnav's route
     const runLine = this.events.run && this.events.run.phase !== 'finished' ? this.events.run.event.line : null;
-    this.routeLine.update(runLine || this.route?.points, v.pos, this.world, dt);
+    this.routeLine.color(this.guide?.urgent ? 0xff5a3a : 0x3fb6ff);
+    this.routeLine.update(runLine || (this.guide ? this.guide.points : this.route?.points), v.pos, this.world, dt);
 
     // camera and world
     if (this.building) this.builder.update(dt); else this.cam.update(dt, m, ctrl);
@@ -1940,13 +1971,13 @@ export class Game {
       if (this.nearGarage(14) && Math.abs(v.speed) < 1 && this.garageHintT > 8) { this.garageHintT = 0; this.hud.hint('Station garage: press U to fit parts', 4); }
       this.hud.drawWinch(v, this.hookName);
       this.updateStuckPanel();
-      this.hud.drawCompass(heading, v.pos, mates, this.route);
+      this.hud.drawCompass(heading, v.pos, mates, this.route, this.guide);
     }
     if (this.miniT > 1 / 12) {
       this.miniT = 0;
       if (this.chat.available !== !!this.net?.connected) this.chat.setAvailable(!!this.net?.connected);
       const run = this.events.run, courseLine = run && run.phase !== 'finished' && run.event.line;
-      this.hud.drawMinimap(v.pos, heading, mates, courseLine ? { points: courseLine } : this.route, this.modeMarks());
+      this.hud.drawMinimap(v.pos, heading, mates, courseLine ? { points: courseLine } : this.guide ? this.guide : this.route, this.modeMarks(), this.guide);
       this.hud.drawObjective(v.pos, this.route, this.delivery.objective(this.route), this.trailOn());
       const vp = this.voicePanel;
       const list = [{ name: this.name, color: this.myColor, me: true, help: this.helpOn, tag: this.events.tagFor(this.net?.id), voice: vp?.stateOf(null) },
@@ -2068,6 +2099,32 @@ export class Game {
   }
 
   /** The graphics level drawn now: the player's choice, or lower for the while the frame rate needs it (perf). */
+  /**
+   * Mud on the camera's glass (render/Lens.js) in every view from outside the cab: what the tyres fling, the more the
+   * nearer the camera is to them. (From the driver's seat it is on the windscreen.) A cut to another camera: a clean one.
+   */
+  lensMud(dt, v, fling, over = 0) {
+    const on = this.settings.lensMud !== false && this.cam.mode !== 'cab' && !this.building, Rn = this.renderer;
+    Rn.lensOn = on;
+    this.effects.onGlass = on ? (this._onGlass ||= (x, y, s, c, water) => { if (water) this.renderer.lens.wet(x, y, Math.min(0.026, s)); else if (Math.random() < 0.6) this.renderer.lens.hit(x, y, s, c); }) : null;
+    if (!on) { Rn.lens?.clean(); return; }
+    Rn.lens ||= new Lens();
+    if (this.lensFor !== this.cam.mode) { this.lensFor = this.cam.mode; Rn.lens.clean(); }
+    // (the back tyres throw it up behind them, at a camera following)
+    let k = fling, col = null;
+    for (let i = 0; i < 4; i++) {
+      const w = v.wheels[i];
+      if (!w.contact || w.surf.name !== 'mud') continue;
+      col ||= this.effects.colors[w.surf.id];
+      if (i > 1) k += Math.max(0, Math.abs(w.spin) - 2) * 0.03 + (w.sink || 0) * Math.max(0, Math.abs(v.speed) - 2) * 0.12;
+    }
+    const near = { chase: 1, far: 0.45, side: 0.8, front: 0.8 }[this.cam.mode] ?? 1.35, c = col || [0.15, 0.11, 0.075], L = this.effects.uniforms;
+    (Rn.dayOn ||= new THREE.Color()).copy(L.uSky.value).multiplyScalar(0.62).add(_day.copy(L.uSunCol.value).multiplyScalar(0.3));
+    Rn.lens.update(dt, col ? Math.min(1, k * near) : 0, [c[0] * 0.85, c[1] * 0.83, c[2] * 0.8], Math.min(1, this.rainK * 0.5 + (v.waterDepth > 0.9 && Math.abs(v.speed) > 3 ? 0.6 : 0)),
+      // (the water thrown up, and the odd drop of the rain)
+      Math.min(1, over * near + this.rainK * 0.13));
+  }
+
   quality() { return this.autoQuality || this.settings.quality || 'high'; }
 
   applyQuality() {

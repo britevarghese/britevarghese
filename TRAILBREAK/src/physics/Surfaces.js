@@ -74,6 +74,11 @@ export const WET_SURFACES = SURFACES.map((s) => {
  * half the grip of the gravel bed round them. (Rock at the water's edge, splashed, grips as wet rock: WET_SURFACES.)
  */
 export const RIVER_ROCK = { ...SURFACES[3], mu: 0.3 };
+/**
+ * A log laid across a trail (World.js logTop): firm, its bark gripping about as packed earth does; wet it is slick, the
+ * reason nobody turns or brakes on a corduroy road in the rain.
+ */
+export const LOG_WOOD = { ...SURFACES[3], mu: 0.7, rr: 0.02, hull: 0.4 }, LOG_WET = { ...LOG_WOOD, mu: 0.42, hull: 0.3 };
 
 /** How much softer mud is in the rain (World.js softness). */
 export const WET_MUD = 1.25;

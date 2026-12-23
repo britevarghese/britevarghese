@@ -3,6 +3,7 @@
 // ahead and out at its far end.
 import * as THREE from 'three';
 import { along } from '../game/Route.js';
+import { SURFACE } from '../physics/Surfaces.js';
 
 const STEP = 1.5, AHEAD = 170, MAXN = Math.ceil(AHEAD / STEP) + 2, WIDTH = 1.25;
 
@@ -75,6 +76,9 @@ export class RouteLine {
     this.last = null;
   }
 
+  /** The line's colour (hex). */
+  color(hex) { this.uniforms.uColor.value.set(hex); }
+
   /** Lay the next stretch of `points` from `here` (or hide it with no route). */
   update(points, here, world, dt) {
     this.uniforms.uTime.value += dt;
@@ -87,16 +91,19 @@ export class RouteLine {
     // walk the route from the nearest point on it
     let k = a.seg, t = a.t, n = 0, dist = 0;
     const P = this.pos, D = this.d;
+    // (knee-high over grass, that would hide it lying on the ground; down on the earth and the rock)
+    let lift = -1; const over = (x, z) => (world.surfaceId?.(x, z) === SURFACE.GRASS ? 0.42 : 0.09);
     let [ax, az] = points[k], [bx, bz] = points[Math.min(points.length - 1, k + 1)];
     let segLen = Math.hypot(bx - ax, bz - az), u = t * segLen;
     while (n < MAXN) {
       const x = ax + (bx - ax) * (segLen > 0 ? u / segLen : 0), z = az + (bz - az) * (segLen > 0 ? u / segLen : 0);
       const dx = segLen > 0 ? (bx - ax) / segLen : 1, dz = segLen > 0 ? (bz - az) / segLen : 0;
       const sx = dz * WIDTH * 0.5, sz = -dx * WIDTH * 0.5;
+      const want = over(x, z); lift = lift < 0 ? want : lift + (want - lift) * 0.35;
       for (const [o, side] of [[0, -1], [1, 1]]) {
         const px = x + sx * side, pz = z + sz * side;
         const ws = world.waterSurface ? world.waterSurface(px, pz) : -Infinity;
-        P[(n * 2 + o) * 3] = px; P[(n * 2 + o) * 3 + 1] = Math.max(world.height(px, pz) + 0.09, ws > -1e8 ? ws + 0.05 : -Infinity); P[(n * 2 + o) * 3 + 2] = pz;
+        P[(n * 2 + o) * 3] = px; P[(n * 2 + o) * 3 + 1] = Math.max(world.height(px, pz) + lift, ws > -1e8 ? ws + 0.05 : -Infinity); P[(n * 2 + o) * 3 + 2] = pz;
         D[n * 2 + o] = dist;
       }
       n++;

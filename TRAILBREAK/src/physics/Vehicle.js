@@ -17,7 +17,10 @@
 //
 // Tyres: the wheel is a disc. Rays from the hub at several angles around the bottom of the tyre find where the
 // ground (terrain, ruts and boulders) cuts into the tread, so a tyre meets a ledge on its front face and rolls up
-// it. The tyre is a radial spring-damper; its friction comes from Tire.js (bristle relaxation + combined slip),
+// it. And it has its width: on ground that doesn't give, the inner and outer edges of its tread feel it too, and carry
+// the truck where a rock or a bank stands higher under one of them than under its middle; and a stone or a ledge beside
+// it is stopped by its sidewall and shoves it over, until it is far enough under the tread to be climbed. The tyre is a
+// radial spring-damper; its friction comes from Tire.js (bristle relaxation + combined slip),
 // and the wheel's spin from Drivetrain.js. Lateral tyre force goes to the chassis at the hub height of a beam axle
 // (its roll centre); the rest of its moment acts on the axle and shifts load between the tyres.
 //
@@ -42,6 +45,13 @@ const RHO_AIR = 1.2;
 const RHO_WATER = 1000;
 const RAY_ANGLES = [-1.4, -1.05, -0.7, -0.35, 0, 0.35, 0.7, 1.05, 1.4];   // rad around the bottom of the tyre (+ = forward)
 const RAY_STEP = 0.35;
+// the edges of the tread: how far out they are felt (EDGE_AT of half its width; EDGE_CROWN m less in radius: its
+// shoulders are round), at which angles, and every how many substeps (the rest go by the last: a hand's breadth at most).
+// What stands EDGE_STEP higher there than under the tyre's middle is a step beside it: it presses the sidewall in, which
+// pushes back (SIDE_K, N/m, and SIDE_C, N s/m), and goes under the tread as it reaches in past a third of its width,
+// lifting it no more than EDGE_LIFT of tyre squash
+const EDGE_AT = 0.86, EDGE_CROWN = 0.012, EDGE_ANGLES = [-1.1, -0.7, -0.35, 0, 0.35, 0.7, 1.1], EDGE_EVERY = 4, EDGE_STEP = 0.07, EDGE_LIFT = 0.09;
+const SIDE_K = 1.6e5, SIDE_C = 4000, SIDE_MOST = 0.55;       // (at most this share of the truck's weight)
 // how long the soil takes to give way under a tyre's load (s): it sinks under the load the tyre carries, not under each
 // jolt of it
 const SOIL_TAU = 0.1;
@@ -117,6 +127,10 @@ const TEXTURE = [0.25, 0.3, 0.65, 0.9, 0.2, 0.2, 0.12, 0.08, 0.55, 0.05];
 const _hn = new V3(), _hl = new V3(), _at = new V3();
 const _rut = new Float64Array(2 * RUT_N + 1);
 
+// a damper's force past DAMP_KNEE m/s, a body's own movement, rises at only this share of what it does below it: the
+// digressive valving every modern damper has, so that a sharp bump is let through to the spring and not to the body
+const DAMP_KNEE = 0.25, FAST_BUMP = 0.45, FAST_REBOUND = 0.6;
+
 export class Vehicle {
   constructor(spec) {
     this.spec = spec;
@@ -159,6 +173,8 @@ export class Vehicle {
         // spring deflection = ka * zNear + kb * zFar (a beam: the far wheel's travel tilts it; independent: its own)
         ka: ifs ? 1 : 0.5 + s / (2 * T), kb: ifs ? 0 : 0.5 - s / (2 * T),
         zL: a.sag, zR: a.sag, vL: 0, vR: 0,
+        // (the rubber it comes up against at the top: its last 5 cm, less of a short travel)
+        stop: Math.min(0.05, 0.45 * (a.travel - a.sag)),
         pre: 0, mountY: yDroop + a.travel + 0.12,
         // mass matrix of the beam (heave + roll), and its inverse
         M11: 0, M12: 0, iM11: 0, iM12: 0, iM22: 0,
@@ -212,7 +228,7 @@ export class Vehicle {
         index: i, axle: ax, side: i % 2 === 0 ? 1 : -1,            // +1 left, -1 right
         omega: 0, angle: 0, steer: 0, dx: 0, dy: 0,
         inertia: tyre.inertia, torque: 0, damp: 0,
-        contact: false, N: 0, pen: 0, slip: 0, slipSpeed: 0, spin: 0, surf: surfaceById(0), sink: 0, water: 0, nSoil: 0, penSoil: 0, dwell: 0,
+        contact: false, N: 0, pen: 0, edgeMore: 0, edgeAt: 0, edgeTh: 0, shoved: 0, slip: 0, slipSpeed: 0, spin: 0, surf: surfaceById(0), sink: 0, water: 0, nSoil: 0, penSoil: 0, dwell: 0,
         cx: 0, cy: 0, cz: 0, nx: 0, ny: 1, nz: 0, wall: 0, rutDir: 1,   // contact point and normal (world); rut walls push
         clog: 0,                                                    // how full of mud its tread is (0 clean .. 1 a slick)
         brakeT: AIR_C,                                             // its brake's temperature (C)
@@ -393,7 +409,8 @@ export class Vehicle {
       pens[k] = pen;
       if (pen > bestPen) { bestPen = pen; best = k; }
     }
-    if (bestPen <= 0) { w.contact = false; return false; }
+    if ((this.edgeTick + w.index) % EDGE_EVERY === 0) this.edges(w, ground, heading, u, r, bestPen);
+    if (bestPen <= 0 && w.edgeMore <= 0) { w.contact = false; return false; }
     // refine the angle with a parabola through the best ray and its neighbours
     let th = RAY_ANGLES[best], pen = bestPen;
     if (best > 0 && best < RAY_ANGLES.length - 1) {
@@ -405,16 +422,63 @@ export class Vehicle {
         pen = p1 - 0.25 * (p0 - p2) * off;
       }
     }
+    // (and what the tread's edges stand on, over that: the contact out where it is)
+    let out = 0;
+    if (w.edgeMore > 0) {
+      const k = Math.min(1, w.edgeMore / 0.03);
+      pen = Math.max(0, pen) + w.edgeMore; th += (w.edgeTh - th) * k; out = w.edgeAt * k;
+    }
     pen = Math.min(pen, r * 0.6);
     const sn = Math.sin(th), cs = Math.cos(th);
     _d.set(heading.x * sn - u.x * cs, heading.y * sn - u.y * cs, heading.z * sn - u.z * cs);   // radial out
     w.nx = -_d.x; w.ny = -_d.y; w.nz = -_d.z;
     const t = r - pen;
-    w.cx = C.x + _d.x * t; w.cy = C.y + _d.y * t; w.cz = C.z + _d.z * t;
+    // (left of the tyre: its up across its heading)
+    const lx = u.y * heading.z - u.z * heading.y, ly = u.z * heading.x - u.x * heading.z, lz = u.x * heading.y - u.y * heading.x;
+    w.cx = C.x + _d.x * t + lx * out; w.cy = C.y + _d.y * t + ly * out; w.cz = C.z + _d.z * t + lz * out;
     w.pen = pen;
     w.contact = true;
     w.surf = ground.surfaceAt(w.cx, w.cz);
     return true;
+  }
+
+  /**
+   * What the edges of a tyre's tread touch (mid: how far its middle is in the ground, less than 0 clear of it), into w:
+   * edgeMore, how much further the ground reaches in at one of them (m; 0: nowhere), edgeAt, how far left of its middle
+   * that is, and edgeTh, at what angle round it; shoved, how far a step beside it presses its sidewall in (m, + from the
+   * left). Only ground that doesn't give: soft ground
+   * closes round its shoulders.
+   */
+  edges(w, ground, heading, u, r, mid) {
+    const C = w.hub, half = this.spec.tyre.width * 0.5, at = half * EDGE_AT, R = r - EDGE_CROWN, base = Math.max(0, mid);
+    const lx = u.y * heading.z - u.z * heading.y, ly = u.z * heading.x - u.x * heading.z, lz = u.x * heading.y - u.y * heading.x;
+    w.edgeMore = 0; w.edgeAt = 0; w.shoved = 0;
+    for (let j = 1; j >= -1; j -= 2) {
+      let most = -Infinity, th = 0, px = 0, pz = 0, ax = 0, ay = 0, az = 0, cut = 1;
+      for (let k = 0; k < EDGE_ANGLES.length; k++) {
+        const a = EDGE_ANGLES[k], sn = Math.sin(a), cs = Math.cos(a);
+        const dx = heading.x * sn - u.x * cs, dy = heading.y * sn - u.y * cs, dz = heading.z * sn - u.z * cs;
+        const x = C.x + dx * R + lx * j * at, z = C.z + dz * R + lz * j * at, c = Math.max(0.25, -dy);
+        const e = (ground.height(x, z) - (C.y + dy * R + ly * j * at)) * c;
+        // (soft ground there gives way, and closes round the tyre's shoulders; pressed as far as it goes, it is firm)
+        if (e > most && e - base > 0.004 && ground.surfaceAt(x, z).sink > 0 && (ground.give ? ground.give(x, z) > 0.01 : true)) continue;
+        if (e > most) { most = e; th = a; px = x; pz = z; ax = C.x + dx * R; ay = C.y + dy * R; az = C.z + dz * R; cut = c; }
+      }
+      let more = most - base;
+      if (!(more > 0.004)) continue;
+      if (more > EDGE_STEP) {
+        // a step: where across the tread its face is
+        let lo = 0, hi = at;
+        for (let it = 0; it < 4; it++) {
+          const l = (lo + hi) * 0.5;
+          if ((ground.height(ax + lx * j * l, az + lz * j * l) - (ay + ly * j * l)) * cut - base > EDGE_STEP) hi = l; else lo = l;
+        }
+        const over = half - hi, under = smoothstep(0.35, 0.85, over / half);
+        w.shoved += j * over * (1 - under);
+        more = Math.min(more, EDGE_LIFT) * under;
+      }
+      if (more > w.edgeMore) { w.edgeMore = more; w.edgeAt = j * at; w.edgeTh = th; }
+    }
   }
 
   /**
@@ -425,6 +489,7 @@ export class Vehicle {
   step(ctrl = NO_CONTROLS, ground) {
     const dt = PHYS_DT, spec = this.spec, tyre = this.tyre, r = tyre.radius;
     this.time += dt;
+    this.edgeTick = ((this.edgeTick || 0) + 1) % EDGE_EVERY;
     if (this.psi !== this.psiTarget) this.airStep(dt);
     this.updateBasis();
     const F = this.force.set(0, -this.sprung * GRAVITY, 0), T = this.torque.set(0, 0, 0);
@@ -696,6 +761,11 @@ export class Vehicle {
           if (t > 0 && t < 1) w.wall = Math.sign(c) * N * RUT_WALL * Math.min(1, (hi - lo) / RUT_DEEP) * Math.sin(Math.PI * t) * Math.min(1, Math.abs(vx) / RUT_ROLL);
         }
       }
+      // a stone or a ledge beside the tyre, its sidewall pressed in: shoved away from it (edges)
+      if (w.shoved !== 0) {
+        const j = Math.sign(w.shoved);
+        w.wall -= j * Math.min(this.mass * GRAVITY * SIDE_MOST, SIDE_K * Math.abs(w.shoved) + SIDE_C * Math.max(0, j * vy));
+      }
       // bristle deflections (implicit relaxation, stable at any speed)
       const avx = Math.abs(vx);
       w.dx = (w.dx + (w.omega * rw - vx) * dt) / (1 + avx * dt / tyre.relaxX);
@@ -964,7 +1034,9 @@ export class Vehicle {
         // a broken main leaf carries about half, a blown damper damps a quarter
         const corner = ai * 2 + side, leaf = 1 - 0.5 * this.damage.springs[corner], damp = 1 - 0.75 * this.damage.shocks[corner];
         let Fs = Math.max(0, a.rate * leaf * (x + ax.pre));
-        Fs += (xv > 0 ? a.bump * xv : a.rebound * xv) * damp;
+        // (its damper stiff as the body heaves and leans, its valves blowing open as a wheel is thrown up a rock or a log)
+        const vv = Math.abs(xv), eased = vv < DAMP_KNEE ? xv : Math.sign(xv) * (DAMP_KNEE + (vv - DAMP_KNEE) * (xv > 0 ? FAST_BUMP : FAST_REBOUND));
+        Fs += (xv > 0 ? a.bump : a.rebound) * eased * damp;
         // generalized forces on the wheel travels, reaction on the chassis at the spring seat
         if (side === 0) { ax.QL -= ax.ka * Fs; ax.QR -= ax.kb * Fs; } else { ax.QR -= ax.ka * Fs; ax.QL -= ax.kb * Fs; }
         const sx = (side === 0 ? 1 : -1) * a.springTrack / 2;
@@ -976,7 +1048,7 @@ export class Vehicle {
         const z = near, zv = vNear;
         let Fl = 0;
         if (z < 0) Fl = 3e5 * -z - 6000 * Math.min(0, zv);
-        const bsStart = (a.bumpTravel ?? a.travel) - 0.05;
+        const bsStart = (a.bumpTravel ?? a.travel) - ax.stop;
         if (z > bsStart) { const e = z - bsStart; Fl = -(4e5 * e + 2.5e7 * e * e * e) - 9000 * Math.max(0, zv); }
         this.damage.suspension(corner, Fs + Math.max(0, -Fl));
         if (Fl !== 0) {

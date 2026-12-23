@@ -12,6 +12,10 @@ const LABELS = { chase: 'chase', far: 'far', front: 'front', side: 'side', hood:
 const ORBIT = { chase: [7.4, 1.0, 0], far: [13, 2.0, 0], front: [7.2, 0.9, Math.PI], side: [6.6, 0.85, Math.PI / 2] };
 // (looking a little down on it: lower than it was, the truck more in the picture than the ground ahead)
 const PITCH = 0.11;
+// a camera on the truck: how far clear of the ground it stays (m: low down its picture starts
+// NEAR_LOW in front of it, or it looked in under the ground beside it), and where
+// about it the ground is felt (m ahead, m to its left)
+const CLEAR = 0.13, NEAR = 0.2, NEAR_LOW = 0.04, ROUND = [[0, 0], [0.3, 0], [0.6, 0], [0.25, 0.25], [0.25, -0.25], [-0.2, 0]];
 
 export class CameraRig {
   constructor(camera, world) {
@@ -56,6 +60,17 @@ export class CameraRig {
     this.yaw = 0;
     this.camera.userData.cut = true;       // (a cut to another view: the motion blur takes it for no motion)
     return LABELS[this.mode];
+  }
+
+  /**
+   * How high a camera on the truck at (x, z) has to be to stand clear of the ground and the water: over what is under it
+   * and round it, and just ahead the way it looks (turn from the truck's nose, fwd): CLEAR over the highest.
+   */
+  clear(x, z, fwd, turn) {
+    const w = this.world, c = Math.cos(turn), s = Math.sin(turn), l = Math.hypot(fwd.x, fwd.z) || 1, fx = (fwd.x * c + fwd.z * s) / l, fz = (fwd.z * c - fwd.x * s) / l;
+    let top = -Infinity;
+    for (const [a, b] of ROUND) top = Math.max(top, w.height(x + fx * a + fz * b, z + fz * a - fx * b));
+    return Math.max(top, w.water?.(x, z) ?? -Infinity) + CLEAR;
   }
 
   /** Where a body-mounted camera sits, in the truck's frame (m: x left, height above the ground at rest, z forward),
@@ -123,15 +138,25 @@ export class CameraRig {
       const [x, h, z, look, fov] = this.mount(spec);
       const eye = this._v.set(x, h - spec.cgHeight, z - (spec.cgZ || 0));
       eye.applyQuaternion(q).add(p);
+      // (kept out of the ground: beside a wheel down in a rut the bank stands higher than the camera, and it looked out
+      // from under the map; and out of the water. Up at once, down gently)
+      if (this.mode !== 'cab') {
+        const need = this.clear(eye.x, eye.z, fwd, look + this.yaw) - eye.y;
+        this.lift = need > (this.lift || 0) ? need : Math.max(0, need, (this.lift || 0) * Math.exp(-dt * 3));
+        eye.y += Math.max(0, this.lift);
+      } else this.lift = 0;
       cam.position.copy(eye);
       this._q.setFromAxisAngle(this._v.set(0, 1, 0), Math.PI + look + this.yaw);
       cam.quaternion.copy(q).multiply(this._q);
       // a little pitch from looking
       this._q.setFromAxisAngle(this._v.set(1, 0, 0), -(this.pitch - PITCH) * 0.8);
       cam.quaternion.multiply(this._q);
+      // (raised off a bank beside the wheel it looks on, it still looks at it)
+      if (this.mode === 'wheel' && this.lift > 0) { this._q.setFromAxisAngle(this._v.set(1, 0, 0), -Math.atan2(this.lift, 1.1)); cam.quaternion.multiply(this._q); }
       cam.fov = fov;
       this.pos.copy(cam.position);
     }
+    cam.near = this.mode === 'wheel' || this.mode === 'bumper' ? NEAR_LOW : NEAR;
     if (this.jitter > 0) {
       // the ground's tremble: a few fast incommensurate wobbles
       const t = performance.now() / 1000, j = this.jitter;
