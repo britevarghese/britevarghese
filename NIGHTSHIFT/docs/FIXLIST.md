@@ -731,7 +731,7 @@ the game. Newly found problems go at the end of their section.
 - [x] Sea, rivers and backwaters: live water, waves running across it in several trains, the surface heaving with
   them, lighter crests, the sky reflected at low angles (it was a flat sheet); worked about the camera so the waves
   stay smooth 200 km from the map's origin
-- [ ] Ride every road and fix what is found
+- [x] Ride every road and fix what is found
   - [x] Test drives (a careful driver following the lanes, Kannur, Valapattanam, Thalassery, Mattannur, Iritty) found:
     lanes 3.2 m wide on narrow two-way streets (cars drove with a wheel on the verge, scraping the edge walls);
     compound walls cut across the street where they stepped back from it; corner walls and canal parapets
@@ -790,6 +790,27 @@ the game. Newly found problems go at the end of their section.
     it up lowered by just enough (the high ones, not those beside the road). And where a side road climbing away from
     a junction overlapped the main road's lane higher up (a 0.36 m step on the main road), the main road's own surface
     rules on its carriageway. The same drive: no jolts; that stretch's grade smooth (6-7 %, no 20-35 % kicks)
+  - [x] Every road of the whole map, ridden by the tool: all 11,386 tiles, 289,709 km of lanes and turns (roadsweep.mjs: every
+    lane and every turn at a junction, each half metre: steps, walls and poles in the way, water, headroom, whether the
+    two halves meet at a tile's edge). The same 4,704 tiles (142,904 km) before this work and now:
+    steps over 12 cm 16,221 -> 1,643, over 20 cm 4,454 -> 255, over 30 cm 2,033 -> 60, over 50 cm 948 -> 10, the worst 6.98 m -> 1.21 m;
+    something solid on the road 974 -> 12; under water 178 -> 0; bridges too low 252 -> 19; very steep places 18,605 -> 9,415
+    - all overlapping roads are levelled together as one surface; a road from one main road to another a few metres off
+      has to stay fit to drive, and no 4 m of a road climbs far more than the 24 m around it
+    - the two halves of a road meet at a tile's edge, at its corners too (62 bridges that end right at an edge are marked
+      in the map data, edge_bridges.mjs, so both tiles know); ponds and hill lakes lie under the roads by them, and a road
+      along a dam runs on top of it (it ran 9 m under the reservoir)
+    - roads beside a flyover's low ramp are moved clear of it (6 m at most), medians kept off the carriageway, service
+      roads stop at the building they run into, lanes drawn in past walls
+    - 1 km of road mapped as part of a roundabout was levelled with it (100 m of it in a trench 8 m deep): only the pieces
+      that go round it are
+    - on foot, two garden walls meeting at a narrow angle squeezed you out through one of them (Payyanur): there you stop
+    - a tile takes as long to build as before (0.5 s here), and a drive stutters no more than it did
+  - Left as it is, over the whole map: 150 steps over 30 cm, 27 of them over 50 cm (the worst 1.21 m): most by a
+    junction (two of them a few metres apart at different heights, a lane ending at a flyover's ramp), half on steep ground; 35 places with something solid on the edge
+    of a lane; 4 under water; 33 low bridges; 32 of 89,327 edges where the halves are more than 5 cm apart. And 24,762
+    very steep places, nearly all of them mountain roads as steep in the survey itself (one, at tile 53,-76, drops
+    240 m in 150 m). To flatten those the mountain would have to be cut away
 - [x] Realistic trees: real coconut palm, banana and broadleaf models (Sketchfab, CC BY) within ~90 m of the camera, with leaf-cut shadows; the generated plants beyond. (Junction-height priority was tried for the remaining road humps: more humps, reverted)
 - [x] Houses standing a little into a narrow road (OSM's outlines and our road widths don't quite agree; one more than
   a metre in was already left out): a car keeping its lane ran into a house's corner. Moved back off the road, up to
