@@ -32,6 +32,8 @@ const PAINT = {
       await loadTruckAsset(id);
       const p = window.__thumb;
       p.show(truckSpec(id), paint); p.fit();
+      // (it draws nothing till its shaders are ready)
+      while (p.warming) await new Promise((r) => setTimeout(r, 50));
       p.spin = false; p.yaw = 0.72; p.pitch = 0.12; p.dirty = true;
       p.frame(0);
       return p.canvas.toDataURL('image/webp', 0.86);

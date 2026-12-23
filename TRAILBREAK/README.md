@@ -834,6 +834,12 @@ lift raises the model, the tyres grow in its arches). `tools/racks.py` measures 
 rack's towers and the light bar's brackets stand on the roof where it is, a bed rack's legs clamp onto the pickup's
 rails.
 
+The Hummer EV's maker drew every surface twice, one skin facing out and one in, lying in each other. Simplified apart,
+the two came through each other in patches, each in the other's shadow, so the side toward the sun looked camouflaged,
+and the paint was torn behind the front wheels and along the bed. `tools/unskin.py` takes the second skin out of every
+part and mends the paint from an earlier conversion that was whole there: 212,000 triangles where it had 361,000, and
+5 MB where it had 8.4.
+
 The Thar's front is independent: each front wheel rides its own wishbones, and the springs carry each wheel alone. Its
 rear auto-locker locks the rear axle by itself when a wheel spins below about 30 km/h (the HUD shows MLD LOCKED), and in
 4WD the brakes hold back a spinning front wheel. The mHawk diesel pulls its 300 Nm from 1,600 to 2,800 rpm; the garage
