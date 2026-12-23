@@ -47,7 +47,7 @@ const shoot = (win, name) => win.screenshot({ path: path.join(shots, name), time
     const help = info.menu.find(([label]) => label === 'Help');
     check(help && help[1].some(([label, on]) => label === 'Check for updates' && on), 'the updater is loaded (Help > Check for updates)');
     const bridge = await win.evaluate(() => window.trailbreakDesktop && Object.keys(window.trailbreakDesktop));
-    check(bridge && ['inviteBase', 'onUpdate', 'answerJoin', 'network', 'setHosting', 'join', 'graphicsCards', 'graphicsSettings', 'displayHz'].every((k) => bridge.includes(k)), `the page's desktop bridge (${bridge})`);
+    check(bridge && ['inviteBase', 'onUpdate', 'answerJoin', 'network', 'setHosting', 'join', 'graphicsCards', 'graphicsSettings', 'displayHz', 'fullScreen', 'onFullScreen'].every((k) => bridge.includes(k)), `the page's desktop bridge (${bridge})`);
     const lan = await win.evaluate(() => window.trailbreakDesktop.network());
     check(lan && lan.hosting === false && lan.joined === null, `on this PC alone to start with (${JSON.stringify(lan)})`);
 
@@ -90,6 +90,21 @@ const shoot = (win, name) => win.screenshot({ path: path.join(shots, name), time
     const to = await at();
     log(`drew ${to.frame - from.frame} frames while driving`);
     check(moving, `the truck drives (${Math.hypot(to.x - from.x, to.z - from.z).toFixed(1)} m, ${to.kmh.toFixed(0)} km/h)`);
+    // full screen, Esc is the pause menu's key and leaves full screen alone (in the browser's kind it left it, and the game
+    // never heard of the key); pressed as the window's own input, and undrawn meanwhile: only the menu is asked about
+    const full = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isFullScreen());
+    const until = async (f, secs) => { for (let i = 0; i < secs * 2; i++) { if (await f()) return true; await new Promise((r) => setTimeout(r, 500)); } return false; };
+    const press = (key) => app.evaluate(({ BrowserWindow }, keyCode) => { const w = BrowserWindow.getAllWindows()[0].webContents; for (const type of ['keyDown', 'keyUp']) w.sendInputEvent({ type, keyCode }); }, key);
+    const menu = () => win.evaluate(() => !document.getElementById('menu').classList.contains('hidden'));
+    await win.evaluate(() => { window.game.noRender = true; window.trailbreakDesktop.fullScreen(true); });
+    check(await until(full, 30), 'full screen, as the page asks for it');
+    await press('Escape');
+    check(await until(menu, 120), 'Esc opens the pause menu');
+    check(await full(), 'and it is still full screen');
+    await press('Escape');
+    check(await until(async () => !(await menu()), 120) && await full(), 'Esc again closes the menu, full screen all the while');
+    await win.evaluate(() => { window.trailbreakDesktop.fullScreen(false); window.game.noRender = false; });
+    check(await until(async () => !(await full()), 30), 'and out of it again when asked');
     // all of the game is on this PC: its maps read from the disk, none built here, and nothing fetched from elsewhere
     const maps = await win.evaluate(() => ({ from: window.game.maps.from, files: Object.keys(window.game.maps.files).length }));
     check(maps.files === 18, `the maps came with the installer (${maps.files})`);

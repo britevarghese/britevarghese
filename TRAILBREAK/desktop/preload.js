@@ -13,6 +13,10 @@ contextBridge.exposeInMainWorld('trailbreakDesktop', {
   // host this game for friends on the same network, or stop (resolves with the new state); open the "Join a game" window
   setHosting: (on) => ipcRenderer.invoke('set-hosting', !!on),
   join: () => ipcRenderer.send('join-game'),
+  // the window over the whole screen, or not (Esc stays the game's own key in it); whether it is; and when that changes (F11)
+  fullScreen: (on) => ipcRenderer.send('full-screen', !!on),
+  isFullScreen: () => ipcRenderer.sendSync('is-full-screen'),
+  onFullScreen: (cb) => { ipcRenderer.on('full-screen', (_e, on) => cb(!!on)); },
   // how many frames a second the screen the window is on shows
   displayHz: () => ipcRenderer.invoke('display-hz'),
   // the PC's graphics cards ([{ vendor, device, active }]), and Windows' own settings page for them

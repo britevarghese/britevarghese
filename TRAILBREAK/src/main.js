@@ -194,12 +194,28 @@ function lobby() {
 /**
  * The game full screen (a browser allows it only from a click or a key press: the lobby's buttons), and a phone held
  * landscape where it lets a page ask. Unless the settings turn it off.
+ *
+ * Esc is the pause menu's key. In the Windows app the window itself goes full screen, and Esc is the game's as ever. In a
+ * browser Esc leaves full screen, and the page isn't told of the key: Chrome and Edge give it to a page that asks (then
+ * Esc held down leaves); in the others, full screen left with it opens the menu all the same, and Resume goes back to it.
  */
 function fullscreen() {
-  if (settings.fullscreen === false || document.fullscreenElement || document.webkitFullscreenElement) return;
+  if (settings.fullscreen === false) return;
+  const own = window.trailbreakDesktop?.fullScreen;
+  if (own) { own(true); return; }
+  if (document.fullscreenElement || document.webkitFullscreenElement) return;
   const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
   if (!req) return;
-  Promise.resolve(req.call(el, { navigationUI: 'hide' })).then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
+  Promise.resolve(req.call(el, { navigationUI: 'hide' })).then(() => { navigator.keyboard?.lock?.(['Escape'])?.catch(() => {}); return screen.orientation?.lock?.('landscape'); }).catch(() => {});
+}
+
+/** Out of full screen again. */
+let leaving = false;
+function windowed() {
+  const own = window.trailbreakDesktop?.fullScreen;
+  if (own) { own(false); return; }
+  if (!document.fullscreenElement) return;
+  leaving = true; document.exitFullscreen().catch(() => { leaving = false; });
 }
 
 function setLoad(f, label) {
@@ -578,9 +594,17 @@ function wireMenus(game, net) {
   $('opt-full').checked = s.fullscreen !== false;
   $('opt-full').onchange = () => {
     s.fullscreen = $('opt-full').checked; save();
-    if (s.fullscreen) fullscreen(); else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    if (s.fullscreen) fullscreen(); else windowed();
   };
-  $('resume').onclick = () => game.togglePause(false);
+  // (F11 in the Windows app: kept for the next drive, as the box is)
+  desk?.onFullScreen?.((on) => { if (s.fullscreen !== on) { s.fullscreen = on; $('opt-full').checked = on; save(); } });
+  // (a browser's full screen left by its own key: the menu, which is what that key is for)
+  document.addEventListener('fullscreenchange', () => {
+    if (document.fullscreenElement) return;
+    const asked = leaving; leaving = false;
+    if (!asked && !game.paused && !game.mapOpen && !game.chatOpen && !game.garageOpen && !game.building) game.togglePause(true);
+  });
+  $('resume').onclick = () => { game.togglePause(false); fullscreen(); };
   $('hud-menu').onclick = (e) => { e.currentTarget.blur(); if (!game.mapOpen) game.togglePause(true); };
   $('respawn').onclick = () => { game.togglePause(false); game.towHome(); };
   $('menu-garage').onclick = () => game.openGarage();

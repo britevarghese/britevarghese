@@ -80,7 +80,10 @@ server, so it plays offline and keeps its saves between launches.
    info**, then **Run anyway**. **It never asks for an administrator:** it installs for you alone, into your own user
    folder, and adds TRAILBREAK to your Start menu and desktop. You can pick another folder of your own; Next stays
    greyed out while the one chosen is Windows' or Program Files, which only an administrator can write to.
-3. Start **TRAILBREAK**. It opens maximised on the lobby. **F11** toggles full screen.
+3. Start **TRAILBREAK**. It opens maximised on the lobby and goes full screen when you drive (the pause menu's
+   **Full screen**, or **F11**, turns that off and on). **Esc** is always the pause menu and leaves full screen alone. In a
+   browser, Chrome and Edge do the same (hold Esc to leave full screen); in others Esc leaves it and opens the menu, and
+   Resume goes back.
 
 **All of it is on your PC.** The installer holds the whole game: every truck, sound and picture, the people's minds, and all
 18 maps ready built (`tools/maps.mjs` builds them where the installer is made; some 430 MB on your disk). Before 0.1.41 the maps

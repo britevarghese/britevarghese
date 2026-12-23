@@ -121,6 +121,9 @@ function createWindow() {
     if (input.type !== 'keyDown') return;
     if (input.key === 'F11') { win.setFullScreen(!win.isFullScreen()); e.preventDefault(); }
   });
+  // (full screen is the window's own, asked for by the page, 'full-screen': in the browser's kind Esc leaves full screen, and
+  // the game's menu, which is on Esc, never heard of it)
+  for (const [e, on] of [['enter-full-screen', true], ['leave-full-screen', false]]) win.on(e, () => { if (!quitting && win && !win.isDestroyed()) win.webContents.send('full-screen', on); });
   win.on('page-title-updated', (e) => e.preventDefault());
   // (the game's own way back from a friend's game: a page without ?server= is this PC's game again)
   win.webContents.on('did-navigate', (_e, address) => {
@@ -258,6 +261,8 @@ ipcMain.on('join-game', (e) => { if (fromOwnGame(e)) joinGame(); });
 ipcMain.handle('graphics-cards', async () => {
   try { return ((await app.getGPUInfo('basic')).gpuDevice || []).map((d) => ({ vendor: d.vendorId, device: d.deviceId, active: !!d.active })); } catch { return []; }
 });
+ipcMain.on('full-screen', (e, on) => { if (fromOwnGame(e) && win && win.isFullScreen() !== !!on) win.setFullScreen(!!on); });
+ipcMain.on('is-full-screen', (e) => { e.returnValue = !!win?.isFullScreen(); });
 ipcMain.handle('display-hz', () => { try { return (win ? screen.getDisplayMatching(win.getBounds()) : screen.getPrimaryDisplay()).displayFrequency || 60; } catch { return 60; } });
 ipcMain.on('graphics-settings', (e) => { if (fromOwnGame(e) && process.platform === 'win32') shell.openExternal('ms-settings:display-advancedgraphics'); });
 
