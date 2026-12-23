@@ -167,6 +167,23 @@ the game. Newly found problems go at the end of their section.
 - [x] Eight car models had been changed without their fingerprints in the model list: a browser that had the old ones went
   on showing them. Stamped again; and the model builder keeps the whole list (it dropped the people, the props and the
   driver's hands from it)
+- [x] Suspension and tyres, every vehicle. The body stood on one spring and the wheels were drawn where the model had them:
+  a bike hung 15 cm over a hill road, a bus's rear wheels up to 50 cm off it. Now each wheel has a spring and a damper of
+  its own (VehiclePhysics.js): the body pitches, leans and heaves on them, a wheel drops into a dip or is pushed up by a
+  kerb, a tyre with less weight on it holds less, a hill pulls, a hard landing is felt. Speed, braking and cornering on
+  the flat are what they were. Every tyre measured against the road on the flat, a 19 % hill, a cross slope and a bump:
+  within 10 mm for all 26. The traffic near you runs on the same springs; farther off its wheels follow the
+  ground under its own axles (5-9 mm off on average; a long bus over a crest up to 16 cm)
+  - [x] the wheels in the model files themselves (tools/carimport/wheelcheck.mjs finds, wheels.mjs repairs): off the
+    ground, not level with each other, a lorry's five axles and twin tyres drawn as four wheels, an autorickshaw without
+    its front wheel turning
+- [x] The traffic's doors and panels looked dented, with ragged black gaps, and trembled. The models were fine: at Kannur's
+  map coordinates (211 km from the map's corner) the graphics card's numbers come in 16 mm steps, and every corner of a
+  copy went to the nearest. All that is drawn as many copies is placed from an origin near by now (src/core/Near.js):
+  traffic, riders, number plates, distant walkers, near trees, stops, stalls, signals, tyre marks
+- [x] Cars 30 m off were crumpled, a bonnet hanging loose: their far versions had been cut to a triangle count piece by
+  piece. Made again from the near ones, within 12 mm, what can't be seen from outside left out (tools/carimport/lod1.mjs)
+- [x] No tyre smoke, dust, spray, sparks or rain splashes in Kerala: they were drawn at sea level, under the ground
 
 ## Police and traffic
 - [x] Police start a chase when their own car hits you (fault check: whoever drove into whom)
@@ -536,6 +553,9 @@ the game. Newly found problems go at the end of their section.
   of over 3 m (a bridge's railing). Where another garden's wall meets it, so the spot straight across is on that
   wall, you go over a little along it. The on-foot test jumps at what stops it: stuck against something 28 times in
   the six towns before, 8 now (between two houses, into a house's wall), no step through anything, never inside it
+- [x] The same few people over and over. Everybody is somebody now: walkers, drivers, riders, police, a bank's staff and
+  customers, taxi fares are each made from a number of their own - face, build, height, age, hair, clothes, name, manner
+  (src/player/People.js). A census keeps who is about, and nobody there looks like, or is named as, anyone else there
 
 ## Roads and world
 - [x] The game hung for a moment every so often while driving: building each new 2 km piece of the map ran some
@@ -805,12 +825,18 @@ the game. Newly found problems go at the end of their section.
     - 1 km of road mapped as part of a roundabout was levelled with it (100 m of it in a trench 8 m deep): only the pieces
       that go round it are
     - on foot, two garden walls meeting at a narrow angle squeezed you out through one of them (Payyanur): there you stop
-    - a tile takes as long to build as before (0.5 s here), and a drive stutters no more than it did
-  - Left as it is, over the whole map: 150 steps over 30 cm, 27 of them over 50 cm (the worst 1.21 m): most by a
-    junction (two of them a few metres apart at different heights, a lane ending at a flyover's ramp), half on steep ground; 35 places with something solid on the edge
-    of a lane; 4 under water; 33 low bridges; 32 of 89,327 edges where the halves are more than 5 cm apart. And 24,762
-    very steep places, nearly all of them mountain roads as steep in the survey itself (one, at tile 53,-76, drops
-    240 m in 150 m). To flatten those the mountain would have to be cut away
+    - a tile takes about 5 % longer to build than before (0.5 s here), and a drive stutters no more than it did
+  - [x] The bumps and low bridges left after that. A second whole-map run (the same 11,386 tiles, 289,709 km), before and
+    after: steps over 12 cm 4,013 -> 2,410, over 20 cm 660 -> 266, over 30 cm 150 -> 28, over 50 cm 27 -> 2; bridges too
+    low for a bus 33 -> 4; very steep places 24,762 -> 24,111
+    - a raised road gives way where its ramp comes down, strips follow every bend in the grade, a tight bend is eased on
+      its inside, gaps at a junction are filled at the level of the piece nearest them
+    - a low deck is lifted by no more than it lacks for a bus; two decks side by side stay as they are
+  - Left as it is, over the whole map: 28 steps over 30 cm (the worst 1.03 m, a 6 m stub of a lane at the edge of tile
+    25,-67; 1,280 places are 8 cm or more worse than before and 3,821 better); 35 places with something solid on the
+    edge of a lane; 4 under water; 4 low bridges; 31 of 89,197 edges where the halves are more than 5 cm apart (24
+    before: seven came with these fixes, the worst 0.67 m at tile 49,-4). And the very steep places, nearly all of them
+    mountain roads as steep in the survey itself. To flatten those the mountain would have to be cut away
 - [x] Realistic trees: real coconut palm, banana and broadleaf models (Sketchfab, CC BY) within ~90 m of the camera, with leaf-cut shadows; the generated plants beyond. (Junction-height priority was tried for the remaining road humps: more humps, reverted)
 - [x] Houses standing a little into a narrow road (OSM's outlines and our road widths don't quite agree; one more than
   a metre in was already left out): a car keeping its lane ran into a house's corner. Moved back off the road, up to

@@ -51,6 +51,9 @@ car in `VehicleCatalog.js` (the log says which heuristics it used). Check the re
 | --- | --- |
 | `node tools/carimport/renormal.mjs [--check 1] id [id...]` | Panel normals made again with real creases, for a model whose doors shine like cushions (its normals were smoothed over the panels' edges); inside-out triangles turned round. In place. `--check 1` only measures: under about 20 degrees off by area is fine. Done so far: kl_ertiga, kl_m800, kl_dzire, kl_scorpio, kl_pvtbus2, traffic_sedan, traffic_hatch, traffic_truck |
 | `node tools/carimport/tailgate.mjs` | The Maruti 800's tailgate, which the model came without. Once after a fresh import of kl_m800, before `renormal.mjs` |
+| `node tools/carimport/wheelcheck.mjs [id...]` | Says which models' wheels are off the ground, not round, not across from each other, or have tyres left in the body |
+| `node tools/carimport/wheels.mjs` | Puts those right, once per file (each repaired model is marked), and lists every wheel's place in `manifest.json`, which the physics and the traffic use. A new model with an oddity of its own gets a line in its `FIX` table |
+| `node tools/carimport/lod1.mjs [--error 0.012] [--max 17000] [--uv 0.5] id [id...]` | The far version of the body made again from the near one: what's seen from outside, within 12 mm. `--uv 0` for kl_m800 |
 | `node tools/dev/platefit.mjs` | Where the number plates go on every model (writes `src/vehicles/PlateFits.js`): run it after adding or re-importing one |
 
 These work on the files in `public/assets/models/cars`: re-importing a car undoes them.
