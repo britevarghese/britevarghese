@@ -480,6 +480,8 @@ the game. Newly found problems go at the end of their section.
   back to the kerb, into it. A private bus did the same onto a Scorpio parked there. A bus doesn't pull in at a stop
   something's already standing at now; it goes round it and on. Thalassery, 3 runs of 3 minutes: that stop 11 samples
   -> 1; six towns, 2 minutes: no overlaps anywhere
+- [x] An auto turned right across the player at Kannur's middle where the player's street bends before the junction: whether
+  they'd meet was judged straight ahead of the player's bonnet, which missed the turn. Judged along the street now
 
 ## People
 - [x] Clothing: men in plain shirts over dark trousers, khaki or a white mundu, black hair; women in sarees; no kurtas or western dress in crowds, drivers or riders
@@ -556,6 +558,19 @@ the game. Newly found problems go at the end of their section.
 - [x] The same few people over and over. Everybody is somebody now: walkers, drivers, riders, police, a bank's staff and
   customers, taxi fares are each made from a number of their own - face, build, height, age, hair, clothes, name, manner
   (src/player/People.js). A census keeps who is about, and nobody there looks like, or is named as, anyone else there
+- [x] People took no notice of each other, or of you. Now (src/world/Manners.js, StreetTalk.js, Human.js's gestures):
+  - those at a tea stall or watching an accident talk in turns, eyes on whoever speaks, a glass of tea in the hand; two
+    who know each other stop in the street for a word. What they say is shown when you're near enough to hear it
+  - they give way to each other on the footpath, keep to their own line on it, and wait their turn behind a slow one
+  - waiting alone, they look at the phone, take a call, look up the road for the bus
+  - on foot you can talk to anyone (the event key): who they are, what they do, what they think of the place. A shop's
+    keeper greets you as you come in. Walk into someone and they say so
+  - a gun pointed at them: hands up, then away. The horn: a look, a step aside - never one into the road - and after the
+    fourth time a wave of the arm. A near miss, a crash: heads turn, hands go to heads
+  - someone knocked down has people come to them: one kneels, one calls for help
+- [x] Tea stalls had half their customers standing in the counter, and nobody serving. The customers are at the counter, at
+  the ends of the bench and beyond it, never in the road; the stall's owner is behind it, talks with them, and stays when
+  the rest run. (The stall's box stopped short of the counter: one could walk into it)
 
 ## Roads and world
 - [x] The game hung for a moment every so often while driving: building each new 2 km piece of the map ran some
@@ -1062,6 +1077,13 @@ the game. Newly found problems go at the end of their section.
 - [x] The picture tool drew on WebGL whatever --backend said, so two sets of "WebGPU" night pictures weren't: it does
   WebGPU for real now and says on each line which renderer drew it, and every tool in tools/dev stops at an option it
   doesn't know. The headlights on the ground, the grass under the lamps and heavy rain looked at again on WebGPU: right
+- [x] Every shop's name and front, the same few painted over and over. Now (src/kerala/ShopSigns.js) 192 signboards, each its
+  own name and trade, and under it the front that trade has (24: groceries on shelves, saris, medicines, a tailor's
+  machine, tyres, fish on ice... or the shutter down), between pillars, with a step along the foot
+- [x] Shopfronts on all four sides of a building, on to the neighbours' gardens: they're on the sides a street sees, the
+  others have windows
+- [x] Awnings hung over the shops' names: under the boards now, and none where the street is higher than the shop's floor
+- [x] Rows of houses in the same eight paints: each its own shade, fresh or faded, and its own roof tiles' colour
 
 ## Story
 - [x] The prologue (The Kayal Job), played through for the first time by a tool (tools/dev/prologue.mjs: the cold

@@ -2,6 +2,7 @@
 // elevation (tools/kerala/build_tiles.py -> public/assets/world/kerala). Implements the parts of the
 // WorldManager interface the game relies on (layout.groundHeight, collision, districtAt, update, ...).
 // Coordinates: x = -east, z = north (metres) from Marine Drive, Kochi.
+import { shopTextures } from './ShopSigns.js';
 import { nearTo } from '../core/Near.js';
 import * as THREE from 'three';
 import { IS_MOBILE } from '../core/QualityManager.js';
@@ -132,7 +133,10 @@ export class KeralaWorld {
     for (const f of M.facades || []) if (f.userData.gradeUv) f.userData.gradeUv.value = 1; // weathering from the base up
     M.terrainDetail = TX.groundDetail().map;
     if ((preset?.textureSize || 0) > 256) { const t = M.terrainDetail.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(TILE / 2.4, TILE / 2.4); M.terrainBump = t; }
-    M.klRoofTile = new THREE.MeshStandardMaterial({ name: 'klRoofTile', color: 0xffffff, map: mangaloreTiles(), roughness: 0.85 });
+    M.klRoofTile = new THREE.MeshStandardMaterial({ name: 'klRoofTile', color: 0xffffff, map: mangaloreTiles(), roughness: 0.85, vertexColors: true });
+    // (Kerala's walls carry each building's own shade of its paint: KeralaTile._buildings)
+    for (let i = KERALA_FACADE; i < (M.facades?.length || 0); i++) M.facades[i].vertexColors = true;
+    { const t = shopTextures((preset?.textureSize || 0) <= 256); M.klBoards = new THREE.MeshStandardMaterial({ name: 'klBoards', map: t.map, emissiveMap: t.glow, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.55, envMapIntensity: 0.4 }); }
     M.klPole = new THREE.MeshLambertMaterial({ name: 'klPole', color: 0x9a968c });
     M.klWire = new THREE.LineBasicMaterial({ name: 'klWire', color: 0x1a1a1a, transparent: true, opacity: 0.75, depthWrite: false });   // (not in the depth the ambient occlusion reads: a hair-line has no surface)
     this.poleGeo = poleGeometry();
@@ -428,8 +432,9 @@ export class KeralaWorld {
       for (const m of [im, sg]) { m.computeBoundingSphere(); m.castShadow = m === im; this.root.add(m); }
       im.name = 'teaShops'; t.teaMeshes = [im, sg];
       for (const b of t.teaShops) {
-        // the kiosk is solid; the bench in front is not
-        const c = { cx: b.x - Math.sin(b.yaw) * 0.6, cz: b.z - Math.cos(b.yaw) * 0.6, hx: 1.3, hz: 0.95, cos: Math.cos(b.yaw), sin: Math.sin(b.yaw), angle: b.yaw, h: 99, kind: 'building', minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 };
+        // the kiosk is solid, back wall to counter (its box ended behind the counter, and one could stand in that); the
+        // bench in front is not
+        const c = { cx: b.x + Math.sin(b.yaw) * 0.075, cz: b.z + Math.cos(b.yaw) * 0.075, hx: 1.3, hz: 1.125, cos: Math.cos(b.yaw), sin: Math.sin(b.yaw), angle: b.yaw, h: 99, kind: 'building', minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 };
         t.colliders.push(c); this.collision.add(c);
       }
     }
@@ -1177,7 +1182,7 @@ function teaStallGeometry() {
   add(new THREE.BoxGeometry(2.6, 1.0, 0.12).translate(0, 0.5, 0.95), 0x2a6a6a);              // counter front
   add(new THREE.BoxGeometry(2.7, 0.06, 0.5).translate(0, 1.03, 0.95), 0x8a6a4a);             // counter top
   add(new THREE.BoxGeometry(3.2, 0.05, 3.0).rotateX(0.12).translate(0, 2.42, 0.3), 0x8a8e94); // tin roof
-  for (let i = 0; i < 4; i++) add(new THREE.CylinderGeometry(0.1, 0.1, 0.24, 8).translate(-0.8 + i * 0.5, 1.18, 0.95), [0xd8c060, 0xc87a3a, 0xe8d8a0, 0xa0603a][i]); // jars
+  for (let i = 0; i < 4; i++) add(new THREE.CylinderGeometry(0.095, 0.095, 0.22, 16).translate(-0.8 + i * 0.5, 1.17, 0.95), [0xd8c060, 0xc87a3a, 0xe8d8a0, 0xa0603a][i]); // jars
   add(new THREE.BoxGeometry(1.2, 0.5, 0.6).translate(0, 1.6, -0.7), 0xb8b0a0);               // shelf with the urn
   add(new THREE.CylinderGeometry(0.18, 0.2, 0.45, 10).translate(0.7, 1.28, 0.6), 0xc0c4c8);   // tea urn
   add(new THREE.BoxGeometry(2.0, 0.07, 0.38).translate(0, 0.45, 2.1), 0x6a4a30);             // bench outside

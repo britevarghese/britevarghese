@@ -329,6 +329,7 @@ export class Materials {
     // interior lights are nearly invisible in daylight, glow at night
     const lit = Math.max(0, night);
     for (const m of this.facades) m.emissiveIntensity = 0.012 + lit * 0.8;
+    if (this.klBoards) this.klBoards.emissiveIntensity = lit * 0.5;
     for (const m of this.facadesFar) m.emissiveIntensity = 0.012 + lit * 0.8;
     this.storefront.emissiveIntensity = 0.03 + lit * 0.6;
     this.neon.color.setScalar(0.35 + night * 1.6);

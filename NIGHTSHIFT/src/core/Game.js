@@ -1,5 +1,6 @@
 // Game: orchestrates every system. Gameplay state (GameState / VehicleState / WorldState) is
 // kept separate from rendering so a server-authoritative multiplayer mode can be added later.
+import { ASKS, fullName } from '../world/StreetTalk.js';
 import { Storage } from './Storage.js';
 import * as VP from './Viewport.js';
 import { KeralaHighways } from '../kerala/KeralaHighways.js';
@@ -383,6 +384,23 @@ export class Game {
     this.materials.applyEnvironment(this.env.state);
     if (this.peds) { this.peds.max = Math.min(p.pedestrians, this.peds.meshTorso.instanceMatrix.count); this.peds.people = p.people ?? 8; }
     void silent;
+  }
+
+  // the people about: what they need to know of you, and talking to one of them (Manners.js)
+  _people(dt, driving, input) {
+    const M = this.peds?.manners; if (!M) return;
+    const of = this.onFoot, on = of.active && !of.dead, s = on ? of.state : this.player.state, Y = (M.you ||= {});
+    Y.x = s.x; Y.y = s.y; Y.z = s.z; Y.yaw = s.yaw; Y.onFoot = on; Y.v = Math.hypot(s.vx || 0, s.vz || 0);
+    Y.armed = on && of.pistol.armed; Y.aim = Y.armed ? of.pistol.aim : 0;
+    Y.heat = this.police.state !== 'idle'; Y.hour = this.env.hour ?? 12; Y.night = this.env.state.night || 0;
+    if ((this._plT = (this._plT || 0) - dt) <= 0) { this._plT = 2; Y.place = (this.world.districtAt?.(s.x, s.z)?.name || '').split(',')[0]; }
+    const I = this.interiors?.active; Y.indoor = I ? (I.type === 'house' || I.type === 'home' ? 'home' : I.type || 'shop') : null;
+    M.onSay ||= (name, text, t, how) => this.hud.say(name, text, t, how);
+    // (not where something else is already asking for the same key)
+    const p = driving && on && !of.seq && !this.story.cs && !/class="key">E</.test(this.hud.prompt.classList.contains('hidden') ? '' : this.hud.prompt.innerHTML) ? M.someone() : null;
+    this.hud.setTalk(p ? `${ASKS[Math.min(3, p.said || 0)]}${p.said > 1 || p.who.met ? ` · <b>${fullName(p.who)}</b>` : ''}` : null);
+    if (p && input.consume('event')) { M.speak(p); if (of.human && !of.human.busy && s.speed < 0.3) of.human.gesture(p.said > 1 ? null : 'wave', 1.2); of.human?.lookAt(p.x, M._headY(p), p.z); this._lookT = 4; this._lookP = p; }
+    if (this._lookT > 0 && of.human) { this._lookT -= dt; const q = this._lookP; if (this._lookT <= 0 || !on || Math.hypot(q.x - s.x, q.z - s.z) > 5) { this._lookT = 0; of.human.lookAt(null); } else of.human.lookAt(q.x, M._headY(q), q.z); }
   }
 
   // ------------------------------------------------------------------ events
@@ -941,7 +959,7 @@ export class Game {
         this.ui.toast(`View: ${name} · V to change`, '', 1.2);
       }
       if (input.consume('reset') && !onFoot) this.resetPlayer();
-      if (input.consume('horn')) this.audio.playEvent('horn', { position: { x: this.player.state.x, y: 0.5, z: this.player.state.z } });
+      if (input.consume('horn')) { const s = this.player.state; this.audio.playEvent('horn', { position: { x: s.x, y: 0.5, z: s.z } }); if (!onFoot) this.peds?.manners.horn(s.x, s.z, s.yaw); }
     } else if (mode === 'paused' || mode === 'map' || mode === 'brief' || mode === 'results' || mode === 'menu') {
       if (mode === 'map' && (input.consume('map') || input.consume('pause'))) this.closeMap();
       else if ((mode === 'paused' || mode === 'brief' || mode === 'results') && input.consume('pause')) this.resume();
@@ -1051,6 +1069,7 @@ export class Game {
         else if ((this.gps.t += dt) > 5) this.setGPS(this.gps.x, this.gps.z);
       }
       if (driving) { if (!this.world.kerala) this.empire.late(); this.story.late(); this.biz?.late(); this.streetEvents?.late(); }
+      this._people(dt, driving, input);
       if (driving) this.replay.record(dt);
       this.net.update(dt);
     }

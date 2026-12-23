@@ -757,6 +757,27 @@ export class TrafficManager {
     return r < clear;
   }
 
+  // the way a car you, a patrol or a racer drives will go through junction `node`, straight on along the street it's on:
+  // [the piece of the lanes in the junction, how far off its start is], or null (looked up again every 3 m it goes)
+  _wayTo(v, node) {
+    const q = v.physics.s, F = (v._way ||= { x: Infinity, z: 0, lane: null, s: 0 });
+    if (Math.abs(q.x - F.x) + Math.abs(q.z - F.z) > 3) {
+      const sp = hyp(q.vx, q.vz) || 1, ux = q.vx / sp, uz = q.vz / sp; let bd = 4;
+      F.x = q.x; F.z = q.z; F.lane = null;
+      for (const l of this.graph.lanesNear(q.x, q.z, 0, 60)) for (let i = 1; i < l.pts.length; i++) {
+        const a = l.pts[i - 1], b = l.pts[i], dx = b[0] - a[0], dz = b[1] - a[1], L = hyp(dx, dz) || 1; if ((dx * ux + dz * uz) / L < 0.7) continue;
+        const t = clamp(((q.x - a[0]) * dx + (q.z - a[1]) * dz) / (L * L), 0, 1), d = hyp(a[0] + dx * t - q.x, a[1] + dz * t - q.z);
+        if (d < bd) { bd = d; F.lane = l; F.s = l.cum[i - 1] + L * t; }
+      }
+    }
+    let l = F.lane, base = -F.s - hyp(q.x - F.x, q.z - F.z);
+    for (let k = 0; l && k < 6 && base < 90; k++) {
+      if (l.kind === 'connector' && l.node === node) return [l, base];
+      base += l.length;
+      l = l.kind === 'connector' ? l.next?.[0] : l.next?.find((n) => n.kind === 'connector' && n.turn === 'straight') || l.next?.[0];
+    }
+    return null;
+  }
   // would this car, going into its turn from `toEnd` m short of it, be in the way of that one (going straight on as it is)?
   // `most`: only of one going less than this much the same way (cosine)
   _turnsAcross(c, turn, toEnd, fx, fz, v, most) {
@@ -771,7 +792,18 @@ export class TrafficManager {
       const dx = tmp.x - q.x, dz = tmp.z - q.z, al = dx * ux + dz * uz;
       if (al > 0 && Math.abs(-dx * uz + dz * ux) < half) { if (e1 < 0) { e1 = e; a1 = a2 = al; } e2 = e; a1 = Math.min(a1, al); a2 = Math.max(a2, al); } else if (e1 >= 0) break;
     }
-    if (e1 < 0) return false;
+    // (its street bends on the way: straight ahead of its bonnet it missed the turn, and an auto turned right across the
+    // player's bow at Kannur's middle. Along the street it's on, then, and on through the junction)
+    if (e1 < 0) {
+      const way = this._wayTo(v, turn.node); if (!way) return false;
+      const [g, base] = way, pt = (this._wp ||= {});
+      for (let e = 0; e <= turn.length; e += 0.75) {
+        turn.sample(e, tmp); let bd = half, al = -1;
+        for (let u = 0; u <= g.length; u += 0.75) { g.sample(u, pt); const d = hyp(pt.x - tmp.x, pt.z - tmp.z); if (d < bd) { bd = d; al = base + u; } }
+        if (al > 0) { if (e1 < 0) { e1 = e; a1 = a2 = al; } e2 = e; a1 = Math.min(a1, al); a2 = Math.max(a2, al); } else if (e1 >= 0) break;
+      }
+      if (e1 < 0) return false;
+    }
     // (there at the soonest pulling away at 2 m/s2; out of it at the latest slowed to the 4.5 m/s it takes the turn at.
     // Taken as pulling away for both, one was across 1.5 s longer than it counted on)
     const d1 = Math.max(0, toEnd + e1 - c.spec.l / 2), d2 = toEnd + e2 + c.spec.l / 2, v1 = Math.min(c.v, 4.5), up = (4.5 * 4.5 - v1 * v1) / 3;

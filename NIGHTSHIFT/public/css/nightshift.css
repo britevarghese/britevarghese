@@ -147,6 +147,14 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 
 .prompt { position: absolute; bottom: 22%; left: 50%; transform: translateX(-50%); background: var(--panel); padding: 0.8rem 1.4rem; border-left: 0.2rem solid var(--gold); letter-spacing: 0.1em; text-align: center; }
 .prompt b { color: var(--gold); }
+.talk-prompt { position: absolute; bottom: calc(22% + 3.9rem); left: 50%; transform: translateX(-50%); background: var(--panel); padding: 0.45rem 1rem; font-size: 0.92rem; letter-spacing: 0.06em; white-space: nowrap; }
+.talk-prompt b { color: var(--gold); }
+.heard { position: absolute; left: 50%; bottom: 13vh; transform: translateX(-50%); width: min(760px, calc(100vw - 32px)); text-align: center; font-size: 1.1rem; line-height: 1.4; color: #f2f2f2; text-shadow: 0 2px 4px #000, 0 0 12px #000; opacity: 0; transition: opacity 0.18s; }
+.heard.on { opacity: 1; }
+.heard.soft { font-size: 0.95rem; }
+.heard.soft.on { opacity: 0.78; }
+.heard b { color: #ffd27a; margin-right: 0.35em; }
+.heard.soft b { color: #d8dde4; }
 .key { display: inline-block; border: 1px solid rgba(255,255,255,0.4); padding: 0 0.4rem; border-radius: 0.2rem; font-size: 0.85em; margin: 0 0.15rem; }
 
 .race-board { position: absolute; top: 6.5rem; right: 1.8rem; width: 14rem; font-size: 0.85rem; }
@@ -387,6 +395,7 @@ html.touch .top-right { top: calc(14vmin + env(safe-area-inset-top)); right: cal
 html.touch .top-center { top: calc(0.6rem + env(safe-area-inset-top)); left: 42%; gap: 1.2rem; }
 html.touch .race-board { top: calc(22vmin + env(safe-area-inset-top)); }
 html.touch .prompt { bottom: 34%; }
+html.touch .talk-prompt { bottom: calc(34% + 3.6rem); }
 html.touch .pursuit { bottom: 27vmin; width: 40vw; }
 html.touch .center-msg { font-size: 3rem; }
 html.touch .key { display: none; }

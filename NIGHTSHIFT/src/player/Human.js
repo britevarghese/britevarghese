@@ -13,6 +13,21 @@ const _p = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3
 const _q = new THREE.Quaternion(), _qp = new THREE.Quaternion(), _qd = new THREE.Quaternion();
 const _t = new THREE.Vector3(), _h = new THREE.Vector3(), _e = new THREE.Vector3();
 const wpos = (o, out) => out.setFromMatrixPosition(o.matrixWorld);
+const _v0 = new THREE.Vector3(), _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3();
+const _qa0 = new THREE.Quaternion(), _qa1 = new THREE.Quaternion(), _qa2 = new THREE.Quaternion();
+const LOOK = [['Neck', 0.4], ['Head', 0.6]];   // (how much of a look each takes)
+// things in people's hands: shapes and materials shared by everyone
+let _pg = null;
+const pgeo = () => (_pg ||= {
+  phone: new THREE.BoxGeometry(0.074, 0.152, 0.009), screen: new THREE.PlaneGeometry(0.068, 0.142).translate(0, 0, 0.0052).rotateY(Math.PI),
+  glass: new THREE.CylinderGeometry(0.034, 0.026, 0.095, 12, 1, true), tea: new THREE.CylinderGeometry(0.032, 0.026, 0.074, 12).translate(0, -0.009, 0),
+  black: new THREE.MeshStandardMaterial({ color: 0x14161a, roughness: 0.35 }), lit: new THREE.MeshBasicMaterial({ color: 0x8fa6c0 }),
+  clear: new THREE.MeshStandardMaterial({ color: 0xe8f0f0, roughness: 0.08, transparent: true, opacity: 0.35 }), brew: new THREE.MeshStandardMaterial({ color: 0x9a5f34, roughness: 0.35 }),
+});
+const PROPS = {
+  phone() { const g = pgeo(), m = new THREE.Mesh(g.phone, g.black); m.add(new THREE.Mesh(g.screen, g.lit)); m.castShadow = true; return m; },
+  tea() { const g = pgeo(), m = new THREE.Mesh(g.tea, g.brew); m.add(new THREE.Mesh(g.glass, g.clear)); return m; },
+};
 
 // joint position for a two-bone chain root a -> target t, lengths l1 / l2, bending toward `hint`
 function ik(a, t, l1, l2, hint, out) {
@@ -213,6 +228,7 @@ export class Human {
     for (const m of ['hipH', 'standH', 'thigh', 'shin', 'upper', 'fore', 'ankleH', 'hipW']) this[m] *= k;
     this.person = who; this.worn = this.wardrobe.dress(who, this.skeleton, this.shadow); this.root.add(...this.worn.meshes);
     this.speedS = 0; this.lean = 0;
+    this.eyes = this.gest = null; this.lookA = this.lookP = 0; if (this.prop) this.prop.visible = false;
     return true;
   }
   // (what they wore, and its pictures on the graphics card, let go)
@@ -259,7 +275,104 @@ export class Human {
     const r = this.mixer ? this._animateClips(speed, dt, airborne) : this._animateIK(speed, dt);
     const S = (this._bq ||= L.map(() => new THREE.Quaternion()));
     for (let i = 0; i < L.length; i++) S[i].copy(L[i].quaternion);
+    if (this.eyes || this.gest || this.lookA || this.lookP) this._manner(dt);
     return r;
+  }
+
+  // Where they look: a point in the world, or nothing (null). The neck and head turn to it, as far as a neck goes
+  lookAt(x, y, z) { if (x === null) { this.eyes = null; return; } const e = (this.eyes ||= [0, 0, 0]); e[0] = x; e[1] = y; e[2] = z; }
+  // A movement of the hands over whatever the body is doing, for `t` seconds (Infinity: until gesture(null)):
+  //   wave, namaste, handsup, shock (hands to the head), annoyed (an arm thrown out), point (at `at`: a world point),
+  //   phone (reading it), call (at the ear), tea (a glass in the hand, a sip now and then)
+  gesture(name, t = 1.6, at = null) {
+    if (!name) { if (this.gest) { this.gest.t = Math.min(this.gest.t, this.gest.a + 0.3); this.gest.keep = false; } return; }
+    if (this.gest?.name === name) { this.gest.t = Math.max(this.gest.t, this.gest.a + t); return; }
+    // (a glass of tea in one hand: they wave with the other, and drink on)
+    const keep = (name === 'wave' || name === 'namaste') && !!this.gest && (this.gest.name === 'tea' || !!this.gest.keep) && this.gest.t > this.gest.a + 0.4;
+    if (this.prop && !keep && this.prop.userData.kind !== (name === 'call' ? 'phone' : name)) this.prop.visible = false;
+    this.gest = { name: keep ? 'wave' : name, t, a: 0, at, sip: 2 + Math.random() * 6, keep };
+  }
+  _manner(dt) {
+    const E = this.group.matrixWorld.elements, fx = E[8], fz = E[10], e = this.eyes, G = this.gest, B = this.B;
+    if (!B.Head || !B.Neck) return;
+    const H = this.person?.height || 1.72;
+    let a = 0, p = 0;
+    if (e) {
+      const dx = e[0] - E[12], dz = e[2] - E[14], f = dx * fx + dz * fz, l = dx * fz - dz * fx, d = Math.hypot(dx, dz);
+      a = Math.atan2(l, f);
+      // (behind them: they don't twist right round, they leave it)
+      if (Math.abs(a) > 2.2 || d < 0.15) a = 0; else { a = clamp(a, -1.2, 1.2); p = clamp(Math.atan2(e[1] - (E[13] + H * 0.93), d), -0.6, 0.45); }
+    }
+    let k = 0;
+    if (G) {
+      G.a += dt; k = Math.min(1, G.a / 0.35, (G.t - G.a) / 0.3);
+      if (G.a >= G.t) { this.gest = G.keep ? { name: 'tea', t: Infinity, a: 0.35, sip: 4 + Math.random() * 5 } : null; if (this.prop && !G.keep) this.prop.visible = false; k = 0; } else k = k * k * (3 - 2 * k);
+      if (G.name === 'phone') { p = -0.5 * k + p * (1 - k); a *= 1 - k; } else if (G.name === 'namaste') p -= 0.22 * k;
+    }
+    const q = 1 - Math.exp(-dt * 7);
+    this.lookA = (this.lookA || 0) + (a - (this.lookA || 0)) * q; this.lookP = (this.lookP || 0) + (p - (this.lookP || 0)) * q;
+    if (!e && !G && Math.abs(this.lookA) + Math.abs(this.lookP) < 0.01) { this.lookA = this.lookP = 0; return; }
+    for (const [b, w] of LOOK) {
+      const o = B[b]; if (!o) continue;
+      // (up and down about the axis through the ears as the head is turned)
+      const y = this.lookA * w, th = Math.atan2(fx, fz) + this.lookA;
+      _qd.setFromAxisAngle(_d.set(-Math.cos(th), 0, Math.sin(th)), this.lookP * w).multiply(_q.setFromAxisAngle(_k.set(0, 1, 0), y));
+      o.getWorldQuaternion(_q).premultiply(_qd);
+      o.parent.getWorldQuaternion(_qp).invert();
+      o.quaternion.copy(_qp.multiply(_q)); o.updateWorldMatrix(false, true);
+    }
+    if (k > 0 || G?.keep) this._hands(G, k, dt, H / 1.75);
+  }
+  // both hands or one put where the gesture has them (character space: x left, y up, z ahead, for someone 1.75 m tall)
+  _hands(G, k, dt, S) {
+    const t = G.a;
+    switch (G.name) {
+      case 'wave': if (G.keep) { this._hand('Right', -0.17, 1.12, 0.27, S, 1, 0.4); this._prop('tea', 1); this._hand('Left', 0.34 + Math.sin(t * 13) * 0.09, 1.72, 0.2, S, k, 1); break; } this._hand('Right', -0.34 - Math.sin(t * 13) * 0.09, 1.72, 0.2, S, k, 1); break;
+      case 'namaste': this._hand('Right', -0.035, 1.27, 0.27, S, k, 1); this._hand('Left', 0.035, 1.27, 0.27, S, k, 1); break;
+      case 'handsup': this._hand('Right', -0.34, 1.74, 0.14, S, k, 1); this._hand('Left', 0.34, 1.74, 0.14, S, k, 1); break;
+      case 'shock': this._hand('Right', -0.13, 1.66, 0.09, S, k, 1); this._hand('Left', 0.13, 1.66, 0.09, S, k, 1); break;
+      case 'annoyed': this._hand('Right', -0.42, 1.24 + Math.abs(Math.sin(t * 5)) * 0.2, 0.38, S, k, 0); break;
+      case 'call': this._hand('Right', -0.13, 1.58, 0.07, S, k, 1); this._prop('phone', k, true); break;
+      case 'phone': this._hand('Right', -0.05, 1.22, 0.3, S, k, 0.5); this._prop('phone', k); break;
+      case 'tea': {
+        // the glass at the chest, up to the mouth for a second and a half now and then
+        if (t > G.sip + 1.8) G.sip = t + 5 + Math.random() * 8;
+        const u = clamp(Math.min((t - G.sip) / 0.5, (G.sip + 1.8 - t) / 0.5), 0, 1), v = u * u * (3 - 2 * u);
+        this._hand('Right', -0.17 + v * 0.11, 1.12 + v * 0.36, 0.27 - v * 0.05, S, k, 0.4); this._prop('tea', k); break;
+      }
+      case 'point': if (G.at) {
+        this.B.RightArm.updateWorldMatrix(true, false); wpos(this.B.RightArm, _t);
+        _h.set(G.at[0] - _t.x, G.at[1] - _t.y, G.at[2] - _t.z).normalize().multiplyScalar(0.62 * S).add(_t);
+        const g = this.group.worldToLocal(_h); this._hand('Right', g.x / S, g.y / S, g.z / S, S, k, 0);
+      } break;
+      default:
+    }
+  }
+  // one hand to a place in character space; `up`: how far the fingers turn upwards; blended k over what the arm was doing
+  _hand(side, x, y, z, S, k, up) {
+    const B = this.B, A = B[side + 'Arm'], F = B[side + 'ForeArm'], W = B[side + 'Hand']; if (!A || !F || !W) return;
+    const s = side === 'Left' ? 1 : -1;
+    _qa0.copy(A.quaternion); _qa1.copy(F.quaternion); _qa2.copy(W.quaternion);
+    A.updateWorldMatrix(true, true);
+    const a = wpos(A, _v0), f = wpos(F, _v1), w = wpos(W, _v2), l1 = a.distanceTo(f), l2 = f.distanceTo(w);
+    const T = this.group.localToWorld(_v3.set(x * S, y * S, z * S));
+    const E = this.group.matrixWorld.elements;
+    // (the elbow out to the side and down)
+    _h.set(E[0] * s * 0.6 - E[8] * 0.25, -0.9, E[2] * s * 0.6 - E[10] * 0.25);
+    this._aim(A, F, ik(a, T, l1, l2, _h, _v1)); this._aim(F, W, T);
+    const M = B[side + 'HandMiddle1'];
+    if (M && up) { wpos(M, _v0); wpos(W, _v1); const L = _v0.distanceTo(_v1); _v2.subVectors(_v0, _v1).normalize().multiplyScalar(1 - up); _v2.y += up; this._aim(W, M, _v2.normalize().multiplyScalar(L).add(_v1)); }
+    if (k < 1) { A.quaternion.slerpQuaternions(_qa0, A.quaternion, k); F.quaternion.slerpQuaternions(_qa1, F.quaternion, k); W.quaternion.slerpQuaternions(_qa2, W.quaternion, k); A.updateWorldMatrix(false, true); }
+  }
+  // what's in the right hand: a phone, a glass of tea (its own mesh, made the first time)
+  _prop(kind, k, ear = false) {
+    if (this.prop?.userData.kind !== kind) { if (this.prop) this.group.remove(this.prop); this.prop = PROPS[kind](); this.prop.userData.kind = kind; this.group.add(this.prop); this.prop.traverse((o) => o.layers.mask = this.group.children[0].layers.mask); }
+    const P = this.prop, W = this.B.RightHand, M = this.B.RightHandMiddle1; P.visible = k > 0.4; if (!P.visible) return;
+    wpos(W, _v0); if (M) _v0.lerp(wpos(M, _v1), 0.8);
+    this.group.worldToLocal(_v0);
+    P.position.copy(_v0); P.rotation.set(0, 0, 0);
+    if (kind === 'tea') { P.position.z += 0.03; P.position.y += 0.01; } else if (ear) { P.position.x += 0.03; P.rotation.set(0.25, 1.3, 0); } else { P.position.z += 0.025; P.position.y += 0.045; P.rotation.set(-0.75, 0, 0); }
+    P.updateMatrixWorld(true);
   }
 
   // locomotion blend: idle -> walk -> jog -> sprint by speed, playback rate matched to the ground speed

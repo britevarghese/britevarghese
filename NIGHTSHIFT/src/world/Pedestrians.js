@@ -5,6 +5,7 @@
 // with a handful of InstancedMeshes (torso/head, legs, arms). Distance LOD: limbs only near the camera.
 import { Near } from '../core/Near.js';
 import { Ragdoll } from './Ragdoll.js';
+import { Manners } from './Manners.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, clamp } from '../core/util.js';
@@ -13,6 +14,8 @@ import { bus } from '../core/EventBus.js';
 import { person } from '../player/People.js';
 import { mixHex } from '../player/PeoplePaint.js';
 const hyp = (a, b) => Math.sqrt(a * a + b * b);   // (Math.hypot returned a fresh boxed number each call: garbage every frame)
+// turned towards `a`, at a person's pace (at once if they had no way of facing before)
+const turn = (p, a, dt) => { if (p.yawT === undefined || !(dt > 0)) return (p.yawT = a); let d = a - p.yawT; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; const m = 5.5 * dt; p.off = Math.abs(d); return (p.yawT += Math.abs(d) < m ? d : Math.sign(d) * m); };
 const put3 = (o, x, z, y) => { o[0] = x; o[1] = z; o[2] = y; return o; };
 
 const _u0 = new THREE.Vector3(), _u1 = new THREE.Vector3(), _u2 = new THREE.Vector3(), _u3 = new THREE.Vector3();
@@ -69,6 +72,7 @@ export class Pedestrians {
     this.meshUmb.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3);
     this.meshUmb.count = 0; this.meshUmb.frustumCulled = false; this.meshUmb.castShadow = true; scene.add(this.meshUmb);
     this.rain = 0;
+    this.manners = new Manners(this);
   }
 
   // somebody new (or `who`, somebody there already: a driver, a rider), as someone on foot
@@ -99,7 +103,7 @@ export class Pedestrians {
         if (d < 95 && dx * this._fx + dz * this._fz > d * 0.55) return;
       }
       const q = this._somebody(who);
-      this.peds.push({ seg: g, segL: L, per: L * 2, t, dir: R() < 0.5 ? 1 : -1, speed: (1 + R() * 0.35) * q.who.gait.pace, ...q });
+      this.peds.push({ seg: g, segL: L, per: L * 2, t, dir: R() < 0.5 ? 1 : -1, speed: (1 + R() * 0.35) * q.who.gait.pace, lane: this._lane(g, L), ...q });
       return;
     }
     // pick a random dense-ish block near the focus and a point on its sidewalk ring
@@ -115,6 +119,16 @@ export class Pedestrians {
     this.peds.push({ b, x0, x1, z0, z1, per, t: R() * per, dir: R() < 0.5 ? 1 : -1, speed: (1.15 + R() * 0.4) * q.who.gait.pace, ...q });
   }
 
+  // how far off the road's edge someone walks along g: up to half a metre, where nothing's in the way of it
+  _lane(g, L) {
+    const c = g.cross; if (!c) return 0;
+    for (let k = this.R() * 0.5, i = 0; i < 2; i++, k /= 2) {
+      let ok = true;
+      for (let u = 0; ok && u <= 1; u += Math.min(0.25, 3 / L)) ok = this.manners._room(g.ax + (g.bx - g.ax) * u - c.nx * k, g.az + (g.bz - g.az) * u - c.nz * k, 0.25);
+      if (ok) return k;
+    }
+    return 0;
+  }
   // people standing about: chatting at tea stalls, waiting at bus stops (Kerala's roadside life)
   // (true: there were more to form, left for the next frame)
   _spawnGroups(focus) {
@@ -147,10 +161,27 @@ export class Pedestrians {
         const u = (R() - 0.5) * 3, w = (R() - 0.5) * 1.2;
         let x = sp.kind === 'tea' ? cx + Math.cos(a) * r : cx + fz * u + fx * w, z = sp.kind === 'tea' ? cz + Math.sin(a) * r : cz - fx * u + fz * w;
         if (onRd) for (let k = 0; k < 14 && onRd(x, z, 0.2); k++) { x -= fx * 0.3; z -= fz * 0.3; }
+        // (an arm's length from the others there: two at a bus stop could stand in each other)
+        for (let k = 1; k < 9 && members.some((o) => hyp(o.x - x, o.z - z) < 0.62); k++) { const s = (k % 2 ? 1 : -1) * k * 0.35; x += fz * s; z -= fx * s; }
+        // (at a tea stall outside it: a ring round a point 1.3 m in front had half its people in the counter. One leaning at
+        // the counter, one at each end of the bench and one beyond it where there's room before the road)
+        if (sp.kind === 'tea') {
+          const [l, f] = [[R() < 0.5 ? -0.75 : 0.75, 1.52], [-1.5, 1.95], [1.5, 1.95], [0.3, 2.75]][i + (n < 3 && i ? Math.floor(R() * 2) : 0)], j = (R() - 0.5) * 0.2, ff = Math.min(f, Math.max(1.5, edge - 0.45));
+          const s = f > 2.5 && ff < 2.65 ? -1.7 : l; x = sp.x + fz * (s + j) + fx * ff; z = sp.z - fx * (s + j) + fz * ff;
+        }
         p.seg = null; p.cross = null;
         p.stand = { x, z, yaw: sp.kind === 'tea' ? Math.atan2(cx - x, cz - z) : sp.yaw, talk: sp.kind === 'tea' || R() < 0.3, spot: sp.key, kind: sp.kind };
         p.x = x; p.z = z; p.yaw = p.stand.yaw;
         members.push(p);
+      }
+      // the one whose stall it is, behind the counter: talks with the customers, and stays when others run
+      if (sp.kind === 'tea') {
+        this._spawnLook(null, { age: 27 + Math.round(R() * 38) });
+        const p = this.peds[this.peds.length - 1];
+        if (p && !members.includes(p)) {
+          p.umb = 0; p.seg = p.cross = null; p.keeps = p.stand = { x: sp.x + fz * 0.15 + fx * 0.35, z: sp.z - fx * 0.15 + fz * 0.35, yaw: sp.yaw, talk: true, spot: sp.key, kind: 'vendor' };
+          p.x = p.stand.x; p.z = p.stand.z; p.yaw = sp.yaw; members.push(p);
+        }
       }
       this.groups.set(sp.key, { members, x: sp.x, z: sp.z });
     }
@@ -213,13 +244,13 @@ export class Pedestrians {
     this._spawnLook();
     const p = this.peds[this.peds.length - 1];
     p.x = x; p.z = z; p.yaw = yaw; p.fy = y; p.umb = 0; p.seg = null;
-    p.home = p.stand = { x, z, yaw, talk: false, kind: 'indoor' };
+    p.home = p.stand = { x, z, yaw, talk: false, kind: 'indoor' }; p.d = 3;
     return p;
   }
 
   remove(p) { const i = this.peds.indexOf(p); if (i >= 0) this._gone(p, i); }
   // out of the world: their character handed back, and nobody has to look unlike them any more
-  _gone(p, i) { this._release(p); this.humans?.census.gone(p.who); this.peds.splice(i, 1); }
+  _gone(p, i) { if (p.ring) this.manners.free(p); this._release(p); this.humans?.census.gone(p.who); this.peds.splice(i, 1); }
 
   // (into one array kept for it: a fresh one per person per frame was garbage)
   _pos(p) {
@@ -228,7 +259,8 @@ export class Pedestrians {
     if (p.seg) { // there and back along a stretch of road edge
       const g = p.seg, L = p.segL, out = t < L, u = out ? t : 2 * L - t;
       const fwd = out === (p.dir > 0);
-      return put3(o, g.ax + (g.bx - g.ax) * u / L, g.az + (g.bz - g.az) * u / L, Math.atan2(g.bx - g.ax, g.bz - g.az) + (fwd ? 0 : Math.PI));
+      const c = p.lane && g.cross, k = c ? p.lane : 0;   // (each keeps a line of their own, a little further from the road)
+      return put3(o, g.ax + (g.bx - g.ax) * u / L - (c ? c.nx * k : 0), g.az + (g.bz - g.az) * u / L - (c ? c.nz * k : 0), Math.atan2(g.bx - g.ax, g.bz - g.az) + (fwd ? 0 : Math.PI));
     }
     const w = p.x1 - p.x0, d = p.z1 - p.z0;
     if (t < w) return put3(o, p.x0 + t, p.z0, p.dir > 0 ? Math.PI / 2 : -Math.PI / 2);
@@ -264,6 +296,7 @@ export class Pedestrians {
       if (this.groups) for (const [k, g] of this.groups) if (hyp(g.x - focus.x, g.z - focus.z) > 200) this.groups.delete(k);
       this._grpT = this._spawnGroups(focus) ? 0 : 1.5;
     }
+    this.manners.update(dt);
     let nu = 0;
     let n = 0, nl = 0, nw = 0;
     for (let i = this.peds.length - 1; i >= 0; i--) {
@@ -286,23 +319,27 @@ export class Pedestrians {
         if (dd < 3 + sp * 0.35 && sp > 3 && s.y > 0.08 && !p.dodge) { // car mounted the sidewalk
           const k = 1 / (dd || 1);
           p.dodge = 0.9; p.dx = dx * k * 3.6; p.dz = dz * k * 3.6;
+          if (v === vehicles[0] && dd < 5 && sp > 7) this.manners.close(p);
         }
       }
       if (struck) { n = this._drawDown(p, n, dt); continue; }
       let moving = true;
       if (p.dodge > 0) { p.dodge -= dt; p.ox = (p.ox || 0) + p.dx * dt; p.oz = (p.oz || 0) + p.dz * dt; }
       else {
-        p.ox = (p.ox || 0) * (1 - dt); p.oz = (p.oz || 0) * (1 - dt);
-        if (p.wait > 0) { p.wait -= dt; moving = false; } else {
-          p.t += p.dir * p.speed * dt;
+        // (back to their way, or the step aside from it they've been given: Manners.js)
+        const wx = p.wx || 0, wz = p.wz || 0, k = Math.min(1, dt * (wx || wz ? 2.6 : 1)), o0 = p.ox || 0, o1 = p.oz || 0;
+        p.ox = o0 + (wx - o0) * k; p.oz = o1 + (wz - o1) * k; p.slide = p.hold && dt > 0 ? hyp(p.ox - o0, p.oz - o1) / dt : 0;
+        if (p.hold) moving = false; else if (p.off > 1.1 && !p.stand && p.wait <= 0) { moving = false; } else if (p.wait > 0) { p.wait -= dt; moving = false; } else {
+          p.t += p.dir * p.speed * (p.slow || 1) * dt;
           if (this.R() < dt * 0.02) p.wait = 2 + this.R() * 4;
         }
       }
       // standing about (chatting, waiting for the bus) or walking over to board a bus
       if (p.stand && !p.fight && !p.flee && !p.down) {
-        p.x = p.stand.x + (p.ox || 0); p.z = p.stand.z + (p.oz || 0); p.yaw = p.stand.yaw; p.d = d;
+        p.x = p.stand.x + (p.ox || 0); p.z = p.stand.z + (p.oz || 0); p.yaw = turn(p, p.face ?? p.stand.yaw, dt); p.d = d;
         if (p.human) {
-          if (p.stand.talk && !p.human.shot && p.human.acts?.talk) p.human.play('talk', { hold: true, fade: 0.4 });
+          this._speaks(p, p.talking ?? p.stand.talk);
+          if (p.stand.kneel && !p.human.shot) p.human.play('crouchIdle', { hold: true, fade: 0.5 });
           const hg = p.human.group; hg.position.set(p.x, this._py(p), p.z); hg.rotation.set(0, p.yaw, 0); hg.updateMatrixWorld(true); p.human.animate(0, dt);
           continue;
         }
@@ -315,11 +352,12 @@ export class Pedestrians {
           if (p.board.then) { p.stand = p.board.then; p.board = null; p.ox = p.oz = 0; continue; }
           this._gone(p, i); continue;
         }
-        p.x += dx / l * 1.6 * dt; p.z += dz / l * 1.6 * dt; p.yaw = Math.atan2(dx, dz); p.d = d;
-        if (p.human) { p.human.clearAction(0.2); const hg = p.human.group; hg.position.set(p.x, this._py(p), p.z); hg.rotation.set(0, p.yaw, 0); hg.updateMatrixWorld(true); p.human.animate(1.6, dt); continue; }
+        const go = p.hurry ? 3.4 : 1.6;
+        p.x += dx / l * go * dt; p.z += dz / l * go * dt; p.yaw = turn(p, Math.atan2(dx, dz), dt); p.d = d;
+        if (p.human) { p.human.clearAction(0.2); const hg = p.human.group; hg.position.set(p.x, this._py(p), p.z); hg.rotation.set(0, p.yaw, 0); hg.updateMatrixWorld(true); p.human.animate(go, dt); continue; }
       }
       // crossing the road: wait for a gap, walk straight over, carry on along the far side
-      if (!p.fight && !p.flee && !p.crossing && p.seg?.cross && !p.stagger && this.R() < dt * 0.0025) {
+      if (!p.fight && !p.flee && !p.crossing && !p.hold && p.seg?.cross && !p.stagger && this.R() < dt * 0.0025) {
         const X = p.seg.cross, near = (this.traffic || []).some((c) => c.state === 'drive' && c.v > 2 && hyp(c.x - p.x, c.z - p.z) < 14 + c.v * 1.5);
         // (and only to a walk on the far side: the near side's walk moved across the road, a road joining over there
         // or a one-way street's other edge had people walking along the carriageway)
@@ -330,7 +368,7 @@ export class Pedestrians {
       if (p.crossing) {
         const C = p.crossing, sp = 1.7; // people hurry across
         C.t += sp * dt;
-        p.x = C.x + C.nx * C.t; p.z = C.z + C.nz * C.t; p.yaw = yaw = Math.atan2(C.nx, C.nz); moving = true;
+        p.x = C.x + C.nx * C.t; p.z = C.z + C.nz * C.t; p.yaw = yaw = turn(p, Math.atan2(C.nx, C.nz), dt); moving = true;
         if (C.t >= C.len) {
           // the walk now runs along the far side, heading back the other way
           const g = p.seg, ox = C.nx * C.len, oz = C.nz * C.len;
@@ -341,17 +379,22 @@ export class Pedestrians {
         // squaring up to the player: close in, circle a little, throw punches
         const r = this._fight(p, dt);
         if (r === 'gone') { this._gone(p, i); continue; }
-        yaw = p.yaw; moving = r === 'move';
+        yaw = p.yawT = p.yaw; moving = r === 'move';
       } else if (p.flee) {
         const f = p.flee;
-        f.t -= dt; if (f.t <= 0) { this._gone(p, i); continue; }
+        // (out of breath: on at a walk till they're out of your sight. They vanished in front of you)
+        if ((f.t -= dt) <= 0) {
+          if (d > 90 || (d > 18 && (p.x - focus.x) * this._fx + (p.z - focus.z) * this._fz < 0) || f.n > 12) { this._gone(p, i); continue; }
+          const v = hyp(f.vx, f.vz) || 1, w = Math.max(1.5, v * 0.75); f.vx *= w / v; f.vz *= w / v; p.speed = w; f.t = 3; f.n = (f.n || 0) + 1;
+        }
+        this._runRound(f, dt);
         f.x += f.vx * dt; f.z += f.vz * dt;
-        p.x = f.x; p.z = f.z; p.yaw = yaw = Math.atan2(f.vx, f.vz); moving = true;
+        p.x = f.x; p.z = f.z; p.yaw = yaw = turn(p, Math.atan2(f.vx, f.vz), dt); moving = true;
       } else if (p.stand || p.board) {
         yaw = p.yaw; moving = !!p.board;
       } else {
         const P = this._pos(p);   // (read by index: unpacked, an iterator a person a frame)
-        yaw = P[2]; p.x = P[0] + (p.ox || 0); p.z = P[1] + (p.oz || 0); p.yaw = yaw;
+        yaw = turn(p, p.face ?? P[2], dt); p.x = P[0] + (p.ox || 0); p.z = P[1] + (p.oz || 0); p.yaw = yaw;
       }
       p.d = d;
       // caught in a downpour without an umbrella: hurry off indoors
@@ -374,7 +417,8 @@ export class Pedestrians {
         p.animDt = (p.animDt || 0) + dt;
         const every = d > 60 ? 4 : d > 30 ? 2 : 1;
         if (every === 1 || p.fight || (p.umb && this.rain > 0.2) || ((this._fr + (p.ph ??= (Math.random() * 4) | 0)) % every) === 0) {
-          p.human.animate(p.fight ? (moving ? p.fight.sp : 0) : p.dodge > 0 ? 3.6 : moving ? p.speed : 0, p.animDt);
+          if (!p.fight && !p.flee && !p.board) this._speaks(p, !!p.talking);
+          p.human.animate(p.fight ? (moving ? p.fight.sp : 0) : p.dodge > 0 ? 3.6 : moving ? p.speed * (p.crossing || p.flee ? 1 : p.slow || 1) : p.slide > 0.25 ? p.slide : 0, p.animDt);
           p.animDt = 0;
         }
         // in the rain: the right arm comes up and the hand holds the umbrella's handle
@@ -434,6 +478,29 @@ export class Pedestrians {
     for (const m of [this.meshTorso, this.meshHead, this.meshHair]) { m.count = n; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
     for (const m of this.limbMeshes) { m.count = nl; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
     void clamp;
+  }
+  // talking with their hands while it's their turn, else listening
+  _speaks(p, on) {
+    const h = p.human, a = h.acts?.talk; if (!a) return;
+    if (on && !h.shot) { h.play('talk', { hold: true, fade: 0.35, rate: 0.85 + (p.who.temper || 0) * 0.3 }); a.time = Math.random() * a.getClip().duration; } else if (!on && h.shot === a) h.clearAction(0.4);
+  }
+  // running away: round what stands in the way (they ran straight through walls and houses)
+  _runRound(f, dt) {
+    if (!this.collision || (f.look = (f.look || 0) - dt) > 0) return;
+    f.look = 0.2;
+    const v = hyp(f.vx, f.vz) || 1, a0 = Math.atan2(f.vx, f.vz);
+    const clear = (a) => {
+      for (const s of [0.7, 1.6, 2.6]) {
+        const x = f.x + Math.sin(a) * s, z = f.z + Math.cos(a) * s;
+        for (const c of this.collision.query(x - 0.3, z - 0.3, x + 0.3, z + 0.3, this._rq2 || (this._rq2 = []))) {
+          if ((c.h ?? 99) < 0.4 || c.off) continue;
+          const dx = x - c.cx, dz = z - c.cz; if (Math.abs(dx * c.cos - dz * c.sin) < c.hx + 0.28 && Math.abs(dx * c.sin + dz * c.cos) < c.hz + 0.28) return false;
+        }
+      }
+      return true;
+    };
+    const s = f.side || (f.side = this.R() < 0.5 ? 1 : -1);
+    for (const o of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3]) { const a = a0 + o * s; if (!clear(a)) continue; if (o) { f.vx = Math.sin(a) * v; f.vz = Math.cos(a) * v; if (o < 0) f.side = -s; } return; }
   }
   // the nearest pedestrians become realistic characters; ones that walk off hand theirs back
   _assignPeople() {
@@ -714,6 +781,7 @@ export class Pedestrians {
 
   _flee(p, fromX, fromZ, speed = 4.6, t = 7) {
     if (p.fy !== undefined) { p.fight = null; p.stand = p.home; return; }   // indoors: nowhere to run, cowers
+    if (p.keeps) { p.fight = null; p.stand = p.keeps; if (p.human) p.human.gesture('handsup', 3 + this.R() * 3); return; }   // behind their counter
     const dx = p.x - fromX, dz = p.z - fromZ, l = hyp(dx, dz) || 1;
     p.flee = { x: p.x, z: p.z, vx: dx / l * speed, vz: dz / l * speed, t };
     p.fight = null; p.speed = speed;

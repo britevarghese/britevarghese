@@ -5,6 +5,7 @@
 // Frames: tile data is in metres east (e) / north (n) of the tile's south-west corner. The game's +X is west,
 // so a tile's group sits at (x = -E0, z = N0) and its local vertices are (x = -e, z = n). Every mesh stays in
 // local coordinates (small floats) wherever the tile is in the state.
+import { addShops, ONE, TWO } from './ShopSigns.js';
 import * as THREE from 'three';
 import { mergeFast as mergeGeometries } from '../core/MergeFast.js';   // (three's, with a fast path: see there)
 
@@ -125,6 +126,7 @@ class Floats {
     return this.a;
   }
   push3(x, y, z) { const a = this.room(3), i = this.n; a[i] = x; a[i + 1] = y; a[i + 2] = z; this.n = i + 3; }
+  push2(x, y) { const a = this.room(2), i = this.n; a[i] = x; a[i + 1] = y; this.n = i + 2; }
   done() { const a = this.a.slice(0, this.n); this.a = null; return a; }
 }
 // two triangles, a b c and a c d, into K (p: places, c: colours): a and d in colour c1, b and c in c2
@@ -3759,6 +3761,7 @@ export class KeralaTile {
     // (the sunshades: 7 numbers each, in 250 m chunks - their meshes are made when the camera comes near: see ledgeGeometry)
     const ledges = Array.from({ length: 64 }, () => new Floats());
     const D = { props: { ac: [], pipe: [], balc: [], gate: [], awning: [], sign: [], crate: [], chair: [], scooter: [] }, tint: { awning: [], scooter: [], sign: [] }, walls: [], ao: [] };
+    D.boards = Array.from({ length: 16 }, () => ({ p: new Floats(), n: new Floats(), u: new Floats() })); D.nb = [Math.abs(this.tx * 41 + this.tz * 67), Math.abs(this.tx * 23 + this.tz * 31)];
     for (let c = 0; c < 16; c++) { D.walls.push({ p: new Floats(), c: new Floats() }); D.ao.push({ p: new Floats(), c: new Floats() }); }
     const push = (key, g) => { let l = byMat.get(key); if (!l) byMat.set(key, (l = [])); l.push(g); };
     let s = (this.tx * 2654435761 ^ this.tz * 40503) >>> 0;
@@ -3907,6 +3910,23 @@ export class KeralaTile {
       const shop = opts.keralaShop !== undefined && H >= 5 && (kind === 4 || kind === 0 || kind === 3) && (kind === 4 || rnd() < 0.8)
         && this.nearRoad(ce, cn, Math.sqrt(area) * 0.6 + 8, kind === 4 ? 8 : 5);
       const fac = kind === 5 ? 3 : kind === 6 || kind === 7 || kind === 8 ? KF + 6 : shop ? opts.keralaShop + (rnd() < 0.5 ? 0 : 1) : kind === 4 && H > 12 ? (rnd() < 0.5 ? 6 : 1) : KF + 1 + Math.floor(rnd() * 8);
+      // each building its own shade of its paint: fresh or faded, a little to one side or the other of the colour, now
+      // and then a strong one (eight paints between them all, whole rows of houses were the same)
+      const hr = ((h) => () => ((h = (Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) + 0x9e3779b9) >>> 0) / 4294967296))((Math.imul(bi + 1, 0x9e3779b1) ^ Math.imul(this.tx, 0x85ebca6b) ^ Math.imul(this.tz, 0xc2b2ae35)) >>> 0); hr();
+      const paint = fac >= KF && kind !== 6 && kind !== 7 && kind !== 8 ? hr() : -1, v0 = 0.74 + 0.26 * Math.sqrt(hr()), bold = paint > 0.82 ? 0.3 : 0.12, tone = [0, 0, 0].map(() => (paint < 0 ? 255 : Math.round(255 * v0 * (1 - bold * hr()))));
+      const shade = (g, col) => { const k = g.attributes.position.count, a = new Uint8Array(k * 3); for (let i = 0; i < k * 3; i++) a[i] = col[i % 3]; g.setAttribute('color', new THREE.BufferAttribute(a, 3, true)); };
+      if (fac >= KF) shade(wg, tone);
+      // the shops are on the sides a street sees (across an empty plot too); on the others the ground floor is as the
+      // floors above it, windows in a plain wall (all four sides were shopfronts, on to the neighbours' back gardens)
+      let street = null;
+      if (shop) {
+        street = ring.map(([e1, n1], i) => {
+          const [e2, n2] = ring[(i + 1) % n], L = hyp(e2 - e1, n2 - n1) || 1, ue = (e2 - e1) / L, un = (n2 - n1) / L, me = (e1 + e2) / 2, mn = (n1 + n2) / 2;
+          return [6, 13, 21].some((d) => this.nearRoad(me + un * d, mn - ue * d, 8, 9));
+        });
+        if (floors > 6 || !street.some((f, i) => f && bays[i])) street.fill(true);
+        for (let i = 0; i < n; i++) if (!street[i]) for (let k = 0; k < 4; k++) uv[(i * 4 + k) * 2 + 1] += 1 / 8;
+      }
       push(fac, wg);
       if (!tiled) {
         // the parapet's inner face, in plain wall from the texture
@@ -3922,7 +3942,7 @@ export class KeralaTile {
         const pg = new THREE.BufferGeometry();
         pg.setAttribute('position', new THREE.Float32BufferAttribute(ip, 3));
         pg.setAttribute('uv', new THREE.Float32BufferAttribute(iu, 2));
-        pg.setIndex(ii); fastNormals(pg);
+        pg.setIndex(ii); fastNormals(pg); if (fac >= KF) shade(pg, tone);
         push(fac, pg);
       }
       // a concrete sunshade (chajja) over every window, exactly where the texture paints it: 2.58-2.69 m above
@@ -3934,7 +3954,7 @@ export class KeralaTile {
           const [e1, n1] = ring[i], [e2, n2] = ring[(i + 1) % n], L = hyp(e2 - e1, n2 - n1);
           const ue = (e2 - e1) / L, un = (n2 - n1) / L, oe = un * 0.55, on = -ue * 0.55; // outward (ring is CCW in e/n)
           const bw = L / nb, hw = 0.3 * bw, LC = ledges[Math.min(7, Math.max(0, Math.floor(e1 / 250))) + 8 * Math.min(7, Math.max(0, Math.floor(n1 / 250)))];
-          for (let f = shop ? 1 : 0; f < Math.min(floors, 8); f++) {
+          for (let f = shop && street[i] ? 1 : 0; f < Math.min(floors, 8); f++) {
             const y = g0 + f * floorH + 2.69;
             for (let j = 0; j < nb; j++) {
               const c = (j + 0.5) * bw;
@@ -3967,6 +3987,9 @@ export class KeralaTile {
         rg.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3));
         rg.setAttribute('uv', new THREE.Float32BufferAttribute(ru, 2));
         rg.setIndex(ri); faceUp(rg); fastNormals(rg);
+        // (new red tiles, sun-bleached ones, old ones gone dark, some mossy)
+        const a = hr(), w = 0.72 + hr() * 0.28, T = a < 0.3 ? [1, 0.93, 0.88] : a < 0.6 ? [0.94, 0.95, 0.94] : a < 0.85 ? [0.74, 0.7, 0.7] : [0.68, 0.78, 0.6];
+        shade(rg, T.map((q) => Math.round(255 * q * w)));
         roofsTile.push(rg);
       } else {
         // flat concrete terrace; most homes keep a black water tank up there
@@ -4003,7 +4026,7 @@ export class KeralaTile {
           this.colliders.push({ cx: -(this.E0 + me), cz: this.N0 + mn, hx: 0.3, hz: L / 2 + 0.15, cos: Math.cos(ang), sin: Math.sin(ang), angle: ang, h: top, kind: 'building', minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 });
         }
       }
-      return { ring, n, base, g0, top, wallTop, H, area, house, tiled, shop, kind, ce, cn, floorH, floors, bays };
+      return { ring, n, base, g0, top, wallTop, H, area, house, tiled, shop, street, kind, ce, cn, floorH, floors, bays };
     };
     const finish = (B) => {
       const { ring, n, g0, wallTop, kind } = B;
@@ -4069,7 +4092,7 @@ export class KeralaTile {
   // terraces, balconies on two-storey houses, the compound wall round a house plot with its gate toward the road
   // (walls are solid), and a soft dark skirt where every wall meets the ground.
   _details(D, B, rnd) {
-    const { ring, n, base, g0, top, wallTop, area, house, tiled, shop, ce, cn, floorH, floors, bays } = B;
+    const { ring, n, base, g0, top, wallTop, area, house, tiled, shop, street, ce, cn, floorH, floors, bays } = B;
     const ch = (e, nn) => Math.min(3, Math.max(0, Math.floor(e / 500))) + 4 * Math.min(3, Math.max(0, Math.floor(nn / 500)));
     const C0 = ch(ce, cn);
     const m4 = new THREE.Matrix4(), X = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3();
@@ -4117,6 +4140,14 @@ export class KeralaTile {
         const T = A.c.room(24), o = A.c.n; T.fill(0, o, o + 24); T[o + 3] = T[o + 11] = T[o + 15] = 0.42; A.c.n = o + 24;
       }
     }
+    // each shop's own front and board, over the facade's painted ones, on the sides toward a road
+    if (shop) {
+      let h = Math.imul(Math.round(ce * 7) ^ Math.round(cn * 13), 0x9e3779b1) >>> 0; const R = () => ((h = (Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) + 0x9e3779b9) >>> 0) / 4294967296);
+      const next = (two) => (two ? (D.nb[1] = (D.nb[1] + 27) % TWO) : (D.nb[0] = (D.nb[0] + 45) % ONE));
+      for (const [i, L] of edges) {
+        if (L > 2.2 && bays[i] && street[i]) addShops(D.boards[C0], ...ring[i], ...ring[(i + 1) % n], bays[i], g0, floorH, next, R);
+      }
+    }
     // shopfronts on the sides facing a road: a sloping awning per bay, a projecting sign, and the clutter out
     // front (crates of produce, plastic chairs, a scooter or two parked on the footpath)
     if (shop) for (const [i, L] of edges) {
@@ -4126,14 +4157,14 @@ export class KeralaTile {
       const nbays = bays[i] || 1, bw = L / nbays, yb = g0;
       for (let b = 0; b < nbays; b++) {
         const t = (b + 0.5) / nbays;
-        // the texture paints the signboard from 2.36 m up: the awning hangs just under it
+        // the shop's board is from 2.34 m up: the awning hangs just under it, never over its name
         // (not out over the carriageway, where it would hang at a car's roof; and clear of the ground in front, a street
         // higher than the shop floor included)
         if (rnd() < 0.7) {
           const ae = e1 + (e2 - e1) * t + un * 1.4, an = n1 + (n2 - n1) * t - ue * 1.4;
           if (!this.onRoad(ae, an, 0.3, -1, 9)) {
             const front = Math.max(this.heightAt(ae, an), this.roadSurface?.(ae, an, yb + 3) ?? -Infinity);
-            place(D.props.awning, i, t, Math.max(yb, front) + 2.3, 0, bw * 0.96); D.tint.awning.push(rnd());
+            const tr = rnd(); if (front < yb + 0.15) { place(D.props.awning, i, t, yb + 2.2, 0, bw * 0.96); D.tint.awning.push(tr); }
           }
         }
         if (b > 0 && floors >= 2 && rnd() < 0.3) { place(D.props.sign, i, b / nbays, yb + 3.5, 0); D.tint.sign.push(rnd()); }
@@ -4264,6 +4295,13 @@ export class KeralaTile {
     for (const [c, A] of D.walls.entries()) {
       if (this._due()) { yield 'tile:bdetail+'; this._ys = performance.now(); }
       const m = mk(A, M.klKerb, 'compound', 400, 3, true); if (m) { m.userData.cc = cc(c); m.castShadow = !!opts.shadows; m.receiveShadow = true; out.push(m); }
+    }
+    if (M.klBoards) for (const [c, A] of D.boards.entries()) {
+      if (!A.p.length) continue;
+      if (this._due()) { yield 'tile:bdetail+'; this._ys = performance.now(); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(A.p.done(), 3)); g.setAttribute('uv', new THREE.BufferAttribute(A.u.done(), 2));
+      g.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(A.n.done()), 3, true));
+      const m = new THREE.Mesh(g, M.klBoards); m.name = 'boards'; m.userData.far = 400; m.userData.cc = cc(c); m.receiveShadow = true; out.push(m);
     }
     if (M.klAO) for (const [c, A] of D.ao.entries()) {
       if (this._due()) { yield 'tile:bdetail+'; this._ys = performance.now(); }
