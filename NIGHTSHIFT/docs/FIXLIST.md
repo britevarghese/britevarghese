@@ -604,6 +604,8 @@ the game. Newly found problems go at the end of their section.
 - [x] Dzires, Brezzas, Scorpios and KSRTC buses showed two number plates: their model's own blank one and the lettered one
   above or below it; one private bus had its maker's name on its own. The lettered plate goes right over it now, and Port
   Halvern's vans, trucks, buses and jeeps carry theirs on the bumper, two motorbikes on the mudguard (`tools/dev/platefit.mjs`, `OWN`)
+- [x] About one shop in seven had no counter and nobody in it: tables, benches and beds were put in first and took its
+  place. The counter goes in first now (70 shops entered, 70 keepers)
 - [x] On hillside roads people walked along the foot of the bank beside the road, or under a pavement built out over it, only
   their heads level with the road (in Iritty 7 in 10 of them). They walk up on the shoulder now: each stretch's line is as
   near the road as the level ground needs, two together go one behind the other where there's no room for both, and nobody

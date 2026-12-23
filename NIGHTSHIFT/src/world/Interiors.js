@@ -548,12 +548,13 @@ export class Interiors {
         case 'dining': place(r, I.table(true), 'centre'); place(r, I.basin()); place(r, I.fridge()); place(r, I.showcase()); break;
         case 'bath': place(r, I.toilet()); place(r, I.bucket()); place(r, I.basin()); break;
         case 'shop': {
+          // the counter: across the room a step in from the door - before anything else: after the
+          // tables or the beds there was no room for it in some shops, and nobody to keep them
+          const mx = (r.x0 + r.x1) / 2, mz = (r.z0 + r.z1) / 2;
+          const ct = place({ x0: mx - 1.6, x1: mx + 1.6, z0: mz - 1.6, z1: mz + 1.6 }, I.shopCounter(), 'centre', Math.atan2(-sideNorm[0], -sideNorm[1]));
           // (by what the board over the door says)
           const fit = trade ? shopFit(trade.front, trade.type, { rnd, pick, hex, wood, ...I }) : Array.from({ length: 8 }, () => [() => I.shelf(true), 'wall']);
           for (const [it, where] of fit) place(r, it(), where);
-          // the counter: across the room a step in from the door
-          const mx = (r.x0 + r.x1) / 2, mz = (r.z0 + r.z1) / 2;
-          const ct = place({ x0: mx - 1.6, x1: mx + 1.6, z0: mz - 1.6, z1: mz + 1.6 }, I.shopCounter(), 'centre', Math.atan2(-sideNorm[0], -sideNorm[1]));
           // the shopkeeper behind it, facing the door
           if (ct) { const vx = ct.x - dpos[0], vz = ct.z - dpos[1], l = Math.hypot(vx, vz) || 1; keeper = [ct.x + vx / l * 0.75, ct.z + vz / l * 0.75, Math.atan2(-vx, -vz)]; }
           place(r, I.chair(plastic()));
