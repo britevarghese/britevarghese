@@ -30,6 +30,7 @@ export class Walk {
     // (never sideways into a wall or the road, whatever they'd decided)
     if (p.vl && !p.clearL && p.vl > 0) p.vl = 0; else if (p.vl && !p.clearR && p.vl < 0) p.vl = 0;
     if (p.shut && p.vf > 0) p.vf = 0;
+    if (p.lost) p.vl = clamp(-side * 1.5, -0.9, 0.9);
     side += p.vl * dt; p.t += p.dir * p.vf * dt; p.ox = lx * side + fx * left; p.oz = lz * side + fz * left;
     p.turnA = Math.atan2(p.vl, Math.max(Math.abs(p.vf), 0.5)) * 0.7;
     // no way on for a while (you in the way, a parked lorry on the verge): a word to you, then back the way they came
@@ -40,7 +41,10 @@ export class Walk {
     const P = this.P, M = P.manners, me = this.me, F = this.free, O = this.ot, w = p.who; this.stats.steps++;
     for (let k = 0; k < 20; k++) { const [a, b] = FEEL[k]; F[k] = M._room(p.x + fx * a + lx * b, p.z + fz * a + lz * b, 0.24) ? 1 : 0; }
     p.clearL = M._room(p.x + lx * 0.22, p.z + lz * 0.22, 0.2); p.clearR = M._room(p.x - lx * 0.22, p.z - lz * 0.22, 0.2);
-    p.shut = !M._room(p.x + fx * 0.3, p.z + fz * 0.3, 0.14) && M._room(p.x, p.z, 0.14);
+    // (in the road, their own line being beside it: back to that. Round a corner some came off it into the road, and with
+    // road on either hand nothing they might do was allowed)
+    { const C = P.layout; p.lost = Math.abs(side) > 0.2 && !!C.onCarriageway && C.onCarriageway(p.x, p.z, 0.15) && !C.onCarriageway(p.x - lx * side, p.z - lz * side, 0.15); }
+    p.shut = !p.lost && !M._room(p.x + fx * 0.3, p.z + fz * 0.3, 0.14) && M._room(p.x, p.z, 0.14);
     // (a street corner: nothing but road two steps on, and their stretch about to end there. Round it, if one can)
     if (!(p.cornT > this.P.manners.t) && !F[10] && !F[11] && !F[12] && !F[13] && !F[14] && p.vf > 0) { p.cornT = M.t + 1.5; if (P._onward(p, true)) { p.stuck = 0; p.af = 0; p.al = 0; return; } }
     me.age = w.age; me.sex = w.sex === 'f' ? 1 : 0; me.z = zOf(w); me.hurry = p.hurryK || 0; me.want = walkSpeed(w); if (me.hurry) me.want += (runSpeed(w) - me.want) * me.hurry; me.vf = p.vf; me.vl = p.vl; me.side = -side; me.mf = me.ml = 0;

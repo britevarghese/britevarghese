@@ -326,6 +326,7 @@ export class TrafficManager {
     this.frame++;
     if (!this.enabled) { this.renderList.length = 0; this.renderer?.update([], this.camera, 0); return; }
     if (this.remote) { this._follow(focus); return; }
+    this.clock = (this.clock || 0) + dt;
     const R = this.R;
     // spawn / despawn (around us and around the other players whose traffic we run)
     const max = this.maxCars, foci = this.foci;
@@ -837,7 +838,7 @@ export class TrafficManager {
     const d1 = Math.max(0, toEnd + e1 - c.spec.l / 2), d2 = toEnd + e2 + c.spec.l / 2, v1 = Math.min(c.v, 4.5), pull = Math.min(1.5, c.kind[0] * 0.85), up = (4.5 * 4.5 - v1 * v1) / (2 * pull);
     const tIn = (Math.sqrt(c.v * c.v + 4 * d1) - c.v) / 2, tOut = d2 < up ? (Math.sqrt(v1 * v1 + 2 * pull * d2) - v1) / pull : (4.5 - v1) / pull + (d2 - up) / 4.5;
     // (and how much longer than that they'd want is their own affair: the older, and the more careful, the longer)
-    if (Brain.ready && performance.now() > c.turnT) { c.turnT = performance.now() + 500; c.turnM = clamp(gapWanted(c.drv, c.giveT, clamp(tOut, 3.4, 6.2), this.rain || 0) - clamp(tOut, 3.4, 6.2), 0.8, 2.6); }
+    if (Brain.ready && this.clock > c.turnT) { c.turnT = this.clock + 0.5; c.turnM = clamp(gapWanted(c.drv, c.giveT, clamp(tOut, 3.4, 6.2), this.rain || 0) - clamp(tOut, 3.4, 6.2), 0.8, 2.6); }
     return (a1 - l / 2) / sp < Math.min(8, tOut + c.turnM) && (a2 + l / 2) / sp > tIn - 0.5;
   }
 
