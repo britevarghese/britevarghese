@@ -1,10 +1,12 @@
 // Boulders: fractured blocks of rock (world/RockShapes.js, the same shapes the physics drives on), instanced, in
 // three levels of detail by distance. They wear the scanned rock of the ground textures (render/Ground.js), mapped
 // from the three axes in world space so no face stretches, with its relief in the lighting, moss and lichen on the
-// faces that look up, and darker undersides where they sit in the ground.
+// faces that look up, and darker undersides where they sit in the ground; or, standing in snow, a cap of it on their
+// tops and a drift against their feet.
 import * as THREE from 'three';
 import { HASH21 } from './ShaderHash.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { SURFACE } from '../physics/Surfaces.js';
 import { rockShape, shapeOf, ROCK_SHAPES, BLOCK_SHAPES } from '../world/RockShapes.js';
 
 const LODS = [4, 2, 1];                  // icosphere subdivisions: near, middle, far
@@ -57,11 +59,12 @@ export function rockMaterial(ground, { ledge = false } = {}) {
   if (!ground) return mat;
   // (the two kinds compiled apart: their shaders differ, the function that makes them doesn't)
   mat.customProgramCacheKey = () => (ledge ? 'rock ledge' : 'rock');
-  const L = ground.index.rock, grass = ground.index.grass ?? L, lay = ground.layers[L];
+  const L = ground.index.rock, grass = ground.index.grass ?? L, lay = ground.layers[L], snow = ground.index.snow;
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, {
       uGC: { value: ground.color }, uGN: { value: ground.normal },
       uRock: { value: L }, uMossL: { value: grass }, uScale: { value: 1 / (lay.size * 0.6) }, uGain: { value: new THREE.Vector3(...lay.gain) },
+      uSnowL: { value: snow ?? L }, uSnowG: { value: new THREE.Vector4(...(ground.layers[snow ?? L].gain), 1 / ground.layers[snow ?? L].size) },
     });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
@@ -90,6 +93,8 @@ uniform float uRock;
 uniform float uMossL;
 uniform float uScale;
 uniform vec3 uGain;
+uniform float uSnowL;
+uniform vec4 uSnowG;
 varying vec3 vRPos;
 varying vec3 vRNor;
 varying float vRY;
@@ -129,7 +134,17 @@ ${ledge ? `  // in the shadow of the recess under the lip; and desert varnish, i
   float dw = vWater - vRPos.y, under = smoothstep(-0.03, 0.03, dw), splash = smoothstep(-0.3, -0.03, dw) * (1.0 - under);
   c = mix(c, c * vec3(0.4, 0.43, 0.3) + vec3(0.025, 0.03, 0.012), under);
   c *= 1.0 - 0.32 * splash;
-  gWet = max(under, splash * 0.8);`}
+  gWet = max(under, splash * 0.8);
+  // standing in snow (aWater under -1.5e4 says so, and how much of it: Rocks): it lies on whatever looks up, deep and
+  // smooth on the flat tops, broken along their edges, and has drifted up against the foot
+  if (vWater < -1.5e4) {
+    float much = clamp(-vWater * 1e-4 - 2.0, 0.0, 1.0), brk = rn(vRPos.xz * 2.3 + vRPos.y) * 0.6 + rn(vRPos.xz * 9.0) * 0.4 - 0.5;
+    float lies = smoothstep(0.0, 0.16, n.y + 0.25 * (gRockN.y - n.y) + brk * 0.45 - mix(0.95, 0.52, much));
+    lies = max(lies, much * smoothstep(-0.06, -0.22, vRY + brk * 0.16));
+    vec3 sn = texture(uGC, vec3(vec2(vRPos.x, -vRPos.z) * uSnowG.w, uSnowL)).rgb * uSnowG.rgb;
+    c = mix(c, sn, lies);
+    gRockN = normalize(mix(gRockN, normalize(n + vec3(0.0, 0.7, 0.0)), lies));
+  }`}
   diffuseColor.rgb *= c;
 }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
@@ -189,6 +204,13 @@ export class Rocks {
       let wl = world.water ? world.water(b.x, b.z) : -Infinity;
       for (let j = 0; j < SHORE.length && !(wl > -1e8); j += 2) wl = Math.max(wl, world.water(b.x + SHORE[j] * b.rx, b.z + SHORE[j + 1] * b.rz));
       return wl > -1e8 ? wl : -1e4;
+    });
+    // (or how much snow lies round it: -20000 less 10000 times the share of the ground about it that is snow)
+    if (ground?.index.snow !== undefined) B.forEach((b, i) => {
+      if (this.waters[i] > -9e3) return;
+      let n = 0;
+      for (let j = 0; j < 8; j += 2) if (world.surfaceId(b.x + SHORE[j] * b.rx, b.z + SHORE[j + 1] * b.rz) === SURFACE.SNOW) n++;
+      if (n) this.waters[i] = -2e4 - 2500 * n;
     });
     this.half = world.half ?? Infinity;
     this.last = new THREE.Vector3(1e9, 0, 1e9);

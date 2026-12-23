@@ -148,10 +148,10 @@ export function desert(kind, R) {
 /** What a tropical stretch shares with the Konkan Coast (its trees, roadside, dust and mud), and an alpine one with Ashwood. */
 export const TROPICAL = {
   litter: COAST.litter, treeStrength: COAST.treeStrength, young: COAST.young, roadside: COAST.roadside, dust: COAST.dust,
-  mudTint: COAST.mudTint, ground: 'coast', trees: 'kerala', pads: COAST.pads, roadSurface: SURFACE.ROAD, puddles: 3,
+  mudTint: COAST.mudTint, ground: 'coast', trees: 'kerala', pads: COAST.pads, roadSurface: SURFACE.ROAD, puddles: 3, under: COAST.under,
 };
 export const HIGHLAND = {
-  ...TROPICAL, trees: 'ashwood', treeStrength: ASHWOOD.treeStrength, young: ASHWOOD.young, litter: ASHWOOD.litter,
+  ...TROPICAL, under: { bush: 0.4, fern: 0.55, reed: 0.5 }, trees: 'ashwood', treeStrength: ASHWOOD.treeStrength, young: ASHWOOD.young, litter: ASHWOOD.litter,
 };
 
 /** A stretch's map, with what every map has (none of it, where it has none of its own). */

@@ -19,6 +19,7 @@
 import * as THREE from 'three';
 import { compilePart } from './Warm.js';
 import { atLeast } from '../game/Quality.js';
+import { keepPicture, dropPicture, MIRROR_STEPS } from './Reflect.js';
 
 const TRI = new THREE.BufferGeometry();                // (one triangle over the whole screen)
 TRI.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
@@ -333,6 +334,8 @@ export class Post {
       uContrast: { value: 1.05 }, uSat: { value: SATURATION }, uShadows: { value: new THREE.Vector3(0.985, 0.995, 1.02) },
       uHighs: { value: new THREE.Vector3(1.015, 1.0, 0.98) }, uVignette: { value: 0.26 }, uTime: { value: 0 },
     });
+    // (looked in while the next is drawn: not where the driver draws straight into the very textures, a headset's)
+    this.mirrors = !gl.extensions.has('WEBGL_multisampled_render_to_texture');
     this.size = new THREE.Vector2(1, 1);
     this.vel = new THREE.Vector3();
     this.prevPos = null;
@@ -345,7 +348,7 @@ export class Post {
   setQuality(q) {
     this.quality = q;
     const samples = atLeast(q, 'high') ? 4 : 2;
-    if (this.sceneRT.samples !== samples) { this.sceneRT.samples = samples; this.sceneRT.dispose(); }
+    if (this.sceneRT.samples !== samples) { this.sceneRT.samples = samples; this.sceneRT.dispose(); dropPicture(); }
     this.setBlur(q);
   }
 
@@ -361,6 +364,7 @@ export class Post {
     w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h));
     if (this.size.x === w && this.size.y === h) return;
     this.size.set(w, h);
+    dropPicture();
     this.sceneRT.setSize(w, h);
     this.blurRT.setSize(w, h);
     this.maskRT.setSize(w, h);
@@ -434,6 +438,8 @@ export class Post {
     u.uAspect.value = this.size.x / this.size.y;
     gl.setRenderTarget(this.sceneRT);
     gl.render(scene, camera);
+    // (and it is what the water mirrors in the next: render/Reflect.js)
+    keepPicture(this.sceneRT, camera, this.mirrors ? MIRROR_STEPS[this.quality] : 0);
     // (the passes below cover the screen: nothing to clear first (the bloom adds into its targets), no shadows)
     const shadowAuto = gl.shadowMap.autoUpdate, autoClear = gl.autoClear;
     gl.shadowMap.autoUpdate = false;

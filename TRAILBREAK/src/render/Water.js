@@ -4,11 +4,14 @@
 //
 // Light goes into water and is absorbed, red first: shallow water is clear and shows the stones of its bed, deep
 // water is dark green-blue, a pool of mud is opaque a few centimetres down, and the edge fades to nothing at the
-// shore. The surface reflects the sky (the scene's environment map) as glass does, more at grazing angles, with the
-// sun glinting in it. Ripples drift with the current (two phases of a flowing normal map, so they never stretch),
-// and the river froths a little over its shallow riffles.
+// shore. The surface mirrors what stands round it (the banks, the trees, the truck: the last picture of them, looked
+// through by a ray, render/Reflect.js) and past that the sky (the scene's environment map), as glass does, more at
+// grazing angles, with the sun glinting in it. Ripples of three sizes drift with the current (two phases of a flowing
+// normal map, so they never stretch), stronger here and nearly still there, and the river froths a little over its
+// shallow riffles.
 import * as THREE from 'three';
 import { SKY_GAIN } from './Sky.js';
+import { MIRROR, MIRROR_GLSL } from './Reflect.js';
 import { SURFACE } from '../physics/Surfaces.js';
 
 /** A tileable picture of ripples: the normal's x and y, and the height (made once, every map's water shares it). */
@@ -80,14 +83,23 @@ uniform float uTime;
 uniform sampler2D uRipple;
 uniform vec4 uSilt;
 uniform float uSkyGain;
+uniform float uPeat;
 varying float vDepth;
 varying vec2 vFlow;
 varying float vMud;
 varying float vFall;
 varying vec3 vWPos;
+${MIRROR_GLSL}
 float wA;
 vec3 wN;
-vec2 ripple(vec2 uv) { return texture2D(uRipple, uv).rg * 2.0 - 1.0; }`)
+vec2 ripple(vec2 uv) { return texture2D(uRipple, uv).rg * 2.0 - 1.0; }
+// (three sizes, metres to a hand across, each turned from the last so no two repeat together; the small ones even out
+// with distance, or every pixel out there would mirror something else)
+vec2 ripples(vec2 p, vec2 drift, float dist) {
+  const mat2 A = mat2(0.80, 0.60, -0.60, 0.80), B = mat2(0.45, -0.89, 0.89, 0.45);
+  vec2 q = A * p, s = B * p;
+  return ripple(p * 0.083 + drift) * 0.5 + (ripple(q * 0.27 - drift * 1.9) * A) * (0.85 - 0.45 * smoothstep(25.0, 120.0, dist)) + (ripple(s * 0.81 + drift * 3.1) * B) * 0.8 * (1.0 - smoothstep(8.0, 45.0, dist));
+}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 {
   float depth = max(vDepth, 0.0);
@@ -98,20 +110,22 @@ vec2 ripple(vec2 uv) { return texture2D(uRipple, uv).rg * 2.0 - 1.0; }`)
   float wb = abs(ph0 - 0.5) * 2.0;
   vec2 drift = vec2(t * 0.012, t * 0.007);
   vec2 p0 = vWPos.xz - vFlow * ph0 * 3.0, p1 = vWPos.xz - vFlow * ph1 * 3.0 + vec2(3.7, 1.9);
-  vec2 r0 = ripple(p0 * 0.11 + drift) + ripple(p0 * 0.37 - drift * 1.7) * 0.6;
-  vec2 r1 = ripple(p1 * 0.11 + drift) + ripple(p1 * 0.37 - drift * 1.7) * 0.6;
-  vec2 r = mix(r0, r1, wb);
-  float calm = mix(0.35, 1.0, clamp(length(vFlow) * 0.7, 0.0, 1.0));
+  vec2 r = mix(ripples(p0, drift, dist), ripples(p1, drift, dist), wb);
+  // (rougher where the current runs, and in gusts and eddies: glassy lanes between them)
+  float lane = smoothstep(0.3, 0.7, texture2D(uRipple, vWPos.xz * 0.013 - vFlow * 0.05 + drift * 0.3).b);
+  float calm = mix(0.35, 1.0, clamp(length(vFlow) * 0.7, 0.0, 1.0)) * mix(0.35, 1.0, lane);
   float k = calm * clamp(1.0 - dist / 700.0, 0.2, 1.0) * (vMud > 0.5 ? 0.35 : 1.0) * mix(1.0, 0.45, uSilt.w);
-  wN = normalize(vec3(-r.x * k * 0.55, 1.0, -r.y * k * 0.55));
+  wN = normalize(vec3(-r.x * k * 0.3, 1.0, -r.y * k * 0.3));
   // light absorbed on the way down and back: clear in the shallows, dark green-blue deep, mud opaque
   vec3 absorb = mix(vec3(0.5, 0.14, 0.11), vec3(9.0, 11.0, 13.0), vMud);
   // (a map's silt, water.silt: a river through red rock carries its sand, its water a red-brown that hides the bed a
   // hand's depth down)
   absorb = mix(absorb, vec3(5.5, 6.2, 7.0), uSilt.w * (1.0 - vMud));
+  // (and a forest river's peat, water.peat: brown as tea, its bed amber through it and gone a metre down)
+  absorb = mix(absorb, vec3(0.55, 1.05, 2.1), uPeat * (1.0 - vMud));
   vec3 T = exp(-absorb * depth * 1.8);
   wA = clamp(1.0 - dot(T, vec3(0.3333)), 0.0, 1.0) * smoothstep(0.0, 0.06, depth);
-  diffuseColor.rgb = mix(mix(vec3(0.012, 0.05, 0.05), uSilt.rgb, uSilt.w), vec3(0.11, 0.08, 0.05), vMud);
+  diffuseColor.rgb = mix(mix(mix(vec3(0.012, 0.05, 0.05), vec3(0.034, 0.024, 0.012), uPeat), uSilt.rgb, uSilt.w), vec3(0.11, 0.08, 0.05), vMud);
   // froth over the shallow riffles of the river
   float speed = length(vFlow);
   float froth = smoothstep(0.32, 0.08, depth) * smoothstep(0.6, 1.6, speed) * smoothstep(0.55, 0.85, texture2D(uRipple, p0 * 0.5).b * 0.6 + texture2D(uRipple, p1 * 1.3).b * 0.4) * (1.0 - vMud);
@@ -135,15 +149,18 @@ normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz);`)
 {
   // what is behind shows through what the water lets past; the reflection adds on top. The sky it mirrors is the sky
   // alone (the scene's environment map): low down, toward the horizon, it would mirror the hills and the trees, so
-  // there less of it (a pool seen across the ground was a pale sheet of the bright horizon)
+  // there it is their dark green (a pool seen across the ground was a pale sheet of the bright horizon)
   vec3 wR = reflect(normalize(vWPos - cameraPosition), wN);
-  reflectedLight.indirectSpecular *= mix(0.25, 1.0, smoothstep(0.0, 0.35, wR.y)) * uSkyGain;
+  wR.y = max(wR.y, 0.015);
+  reflectedLight.indirectSpecular *= mix(vec3(0.24, 0.29, 0.2), vec3(1.0), smoothstep(0.03, 0.35, wR.y)) * uSkyGain;
   // (and in a canyon, a map with silt, what it mirrors low down is its red walls more than the sky, and even overhead
   // the walls round it take much of the sky: a pool in their shade stays red-brown, not a grey sheet of the sky)
   reflectedLight.indirectSpecular *= mix(vec3(1.0), uSilt.rgb / max(uSilt.r, 0.01) * 0.8, uSilt.w * (1.0 - 0.5 * smoothstep(0.05, 0.6, wR.y)));
   reflectedLight.indirectSpecular *= 1.0 - 0.45 * uSilt.w;
   vec3 V = normalize(vViewPosition);
   float R = 0.02 + 0.98 * pow(1.0 - clamp(dot(normal, V), 0.0, 1.0), 5.0);
+  // (and what stands round it, where the last picture shows it)
+  if (uMirror > 0.0 && R > 0.03) { vec4 m = mirrored(vWPos, normalize(wR), length(vWPos - cameraPosition)); reflectedLight.indirectSpecular = mix(reflectedLight.indirectSpecular, m.rgb * R, m.a); }
   vec3 diff = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
   vec3 spec = reflectedLight.directSpecular + reflectedLight.indirectSpecular;
   float a = 1.0 - (1.0 - wA) * (1.0 - R);
@@ -196,7 +213,7 @@ export class Water {
 
   *build(world, scene) {
     const silt = world.map.water?.silt;
-    this.uniforms = { uTime: { value: 0 }, uRipple: { value: rippleTexture() }, uSkyGain: SKY_GAIN, uSilt: { value: new THREE.Vector4(...(silt || [0, 0, 0]), silt ? 1 : 0) } };
+    this.uniforms = { uTime: { value: 0 }, uRipple: { value: rippleTexture() }, uSkyGain: SKY_GAIN, uSilt: { value: new THREE.Vector4(...(silt || [0, 0, 0]), silt ? 1 : 0) }, uPeat: { value: world.map.water?.peat ?? 0 }, ...MIRROR };
     const d = world.data, N = d.waterN, res = d.waterRes, O = d.origin, W = d.water;
     // (a map whose sea is drawn as a sheet of its own: the sea's cells left out of the water grid's mesh)
     const SL = world.map.sea?.sheet ? world.map.sea.level : null;

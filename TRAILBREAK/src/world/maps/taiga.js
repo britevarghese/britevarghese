@@ -111,7 +111,7 @@ const taigaTint = (x, z, layer, h, c) => {
 };
 
 export const TAIGA = stretch({
-  id: 'taiga', name: 'Bearwood Taiga', short: 'Taiga', seed: SEED, half: HALF,
+  id: 'taiga', water: { peat: 0.7 }, name: 'Bearwood Taiga', short: 'Taiga', seed: SEED, half: HALF,
   blurb: 'Logging country in the far north: dark spruce forest, the Bearwood river, Blackwater Bog and mud tracks churned deep, under a grey sky.',
   station: { x: 150, z: 410, name: 'Bearwood Timber Camp' }, spawn: { x: 150, z: 445, yaw: Math.PI }, dealer: 'Bearwood Timber Camp',
   load: () => COAST.load(), baseHeight: taigaGround, roughOf: (h) => clamp((h - 80) / 200, 0.25, 0.85),

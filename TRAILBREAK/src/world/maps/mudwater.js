@@ -78,7 +78,7 @@ const tint = (x, z, layer, h, c) => {
 };
 
 export const MUDWATER = stretch({
-  ...WILD, id: 'mudwater', name: 'Mudwater', short: 'Mudwater', seed: SEED,
+  ...WILD, id: 'mudwater', water: { peat: 0.85 }, name: 'Mudwater', short: 'Mudwater', seed: SEED,
   blurb: 'A drowned forest on a flood plain: bogs, fords, a road under water.',
   station: { x: CAMP.x, z: CAMP.z, name: 'Mudwater Camp' }, spawn: { x: CAMP.x - 14, z: CAMP.z - 24, yaw: Math.PI }, dealer: 'Mudwater Camp',
   baseHeight: mudwaterGround, roughOf: (h) => clamp((h - 25) / 130, 0.3, 0.8), tint, tintRange: 2,

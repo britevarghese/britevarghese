@@ -68,7 +68,7 @@ const tint = (x, z, layer, h, c) => {
 };
 
 export const HIGHFELL = stretch({
-  ...WILD, id: 'highfell', name: 'High Fell', short: 'High Fell', seed: SEED, trailWoods: false, farWoods: 0.1, farLand: [0.16, 0.15, 0.075],
+  ...WILD, id: 'highfell', water: { peat: 0.6 }, under: { heather: 0.5, bush: 0.1, fern: 0.3, reed: 0.5 }, name: 'High Fell', short: 'High Fell', seed: SEED, trailWoods: false, farWoods: 0.1, farLand: [0.16, 0.15, 0.075],
   blurb: 'Above the trees: peat hags, scree shelves, a frozen tarn and a summit in the snow.',
   station: { x: HUT.x, z: HUT.z, name: 'Fell Hut' }, spawn: { x: HUT.x + 4, z: HUT.z + 32, yaw: Math.PI / 2 }, dealer: 'Fell Hut',
   baseHeight: highfellGround, roughOf: (h) => clamp((h - 90) / 190, 0.35, 1), tint, vergeTint: [1.27, 1.13, 0.75], tintRange: 2, snowLine: 292, snowLineAt: snowAt,

@@ -1346,6 +1346,27 @@ Everything that makes off-roading off-roading is simulated, not faked:
   the grass on (`src/render/Terrain.js` gBlades): the look down into the blades is followed from their tips to the
   ground, to the first tuft it meets, light at the tips and dark between them, so it stands up as grass does and keeps
   the tufts' size and colour. It costs no frame time that could be measured, on Low or High (drawn in software).
+- **Undergrowth** (`src/world/Plants.js`, `src/render/Undergrowth.js`): bushes and ferns between the trunks and along
+  the tracks' verges, heather on High Fell's moor, and reeds with their brown heads at the edges of still water and out
+  into its shallows: without it the woods were a lawn with trunks on it. Four small models made and painted in the game,
+  placed 8 m of ground at a time by how thick the trees stand there, how far the nearest track is and how deep the
+  water, in clumps and drifts; none within 2.5 m of a track's middle. A map says how thick each grows (`under`: none in
+  the red deserts, no reeds in the paddies or the sea). Out to 80 m on High (110 on Ultra, 52 on Medium, 32 on Low),
+  each to a distance of its own. They sway in the wind, lean away from the wheels going by and stay pressed flat where
+  a tyre has been. Making them as you drive takes 0.1 ms a frame on average, 1.5 ms at most is spent starting new ones,
+  and only those within 40 m are drawn into the shadow maps.
+- **Water that mirrors what stands round it** (`src/render/Water.js`, `src/render/Reflect.js`): the banks, the dead
+  trees and the reeds, the truck wading in, the bright sky between them. The last frame's picture and its depth are
+  kept anyway, so a ray from the water is followed through them until it passes behind something they show (16 steps on
+  High, 22 on Ultra, 10 on Medium; Low has the sky alone); nothing is drawn twice for it. Its ripples come in three
+  sizes, turned from each other so none repeats, the small ones evening out with distance, and lie in gusts with glassy
+  lanes between (they were one steep pattern, and a river was black and white stripes); and a forest river is brown
+  with peat, clear in the shallows and gone a metre down (a map's `water.peat`).
+- **Snow on the boulders:** a boulder standing in snow has it lying on its top, broken at the edges, and drifted against
+  its foot, and above the snow line it lies on the trees (`src/render/Rocks.js`, `Vegetation.js`): they were bare and
+  dark on a white hill.
+- **No frost on the grass:** against a low sun the grass and bushes shone white, each blade a smooth card giving back
+  the sky. Turned every way as real blades are, they give back little of it.
 - **Far trees:** on High every tree within 160 m is its full model (85 m before; 60 m on Medium, 38 on Low), and
   beyond that a picture of its model on a card, taken when the game starts. The pictures carry the shade the model has
   where it stands: its inner crown and low branches, and its trunk under the crown in the crown's shadow (without it
@@ -2162,7 +2183,8 @@ src/render/               Renderer, Sky, Terrain (LOD patches), WorldView (the o
                           (each truck's real model) and TruckBodies (built-in bodies that stand in while a model loads),
                           Effects (particles, winch line), TrackMap (the tyres' tracks in the ground),
                           EventCourse (start banners, gates), Post (motion blur,
-                          bloom and the grade), Probe (the reflections on the player's truck)
+                          bloom and the grade), Probe (the reflections on the player's truck),
+                          Reflect (what the water mirrors), Undergrowth (bushes, ferns, heather, reeds)
 src/core/                 Game (the loop), Input, CameraRig
 src/game/                 Career (money, trucks, parts, best times), Events (the courses, runs, medals, races),
                           EventPlay (events in the game: start lines, countdown, clock, prizes, races with friends),

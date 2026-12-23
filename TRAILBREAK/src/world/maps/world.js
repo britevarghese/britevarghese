@@ -346,7 +346,7 @@ export const GHAT = {
     ...graded([{ road: 'Konkan Ghat Road', grade: 0.09, ends: ['ground', 'ground'] }, { road: 'Kundalika River Track', grade: 0.2, ends: [{ road: 'Konkan Ghat Road' }, 'ground'] },
       { road: 'Bhimashankar Road', grade: 0.08, ends: [{ road: 'Konkan Ghat Road' }, 'ground'] }], ghatRocks) },
   litter: COAST.litter, treeStrength: COAST.treeStrength, young: COAST.young, roadside: COAST.roadside,
-  dust: COAST.dust, mudTint: COAST.mudTint, ground: 'coast', trees: 'kerala', atmosphere: COAST.atmosphere,
+  dust: COAST.dust, mudTint: COAST.mudTint, ground: 'coast', trees: 'kerala', under: COAST.under, atmosphere: COAST.atmosphere,
   tint: ghatTint, rockTint: true,
 };
 
@@ -399,7 +399,7 @@ export const PASS = {
   gen: graded([{ road: 'Ashwood Pass Road', grade: 0.12, ends: ['ground', 'ground'] },
     { road: 'Cairn Ridge Trail', grade: 0.22, ends: [{ road: 'Ashwood Pass Road' }, { road: 'Ashwood Pass Road' }] }]),
   treeStrength: ASHWOOD.treeStrength, young: ASHWOOD.young, roadside: ASHWOOD.roadside,
-  ground: 'ashwood', trees: 'ashwood',
+  ground: 'ashwood', trees: 'ashwood', under: ASHWOOD.under,
 };
 
 /** The Deccan as it stands in the world: its river the Konkan Ghat's, at the level it leaves the ghat. */

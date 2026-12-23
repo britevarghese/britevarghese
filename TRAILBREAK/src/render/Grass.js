@@ -14,6 +14,7 @@ import { GAUGE, RUT, VERGE_OUT } from '../world/Worn.js';
 import { vnoise } from '../world/Noise.js';
 import { tn } from '../world/Bedrock.js';
 import { TRACK_UNIFORMS } from './TrackMap.js';
+import { Undergrowth } from './Undergrowth.js';
 
 const CHUNK = 8;
 const SPACING = 0.6;                     // tuft grid (m)
@@ -124,6 +125,8 @@ export class Grass {
     this.mesh.castShadow = false;
     this.mesh.receiveShadow = true;
     scene.add(this.mesh);
+    // (the bushes, ferns and reeds that stand in it: hidden and shown with it)
+    this.under = new Undergrowth(world, terrain, this.mesh, this);
     this.at = null;
   }
 
@@ -239,6 +242,9 @@ normal = normalize(vNormal);`)
   vec3 sunV = normalize((viewMatrix * vec4(uSunDirW, 0.0)).xyz);
   float back = pow(max(0.0, dot(normalize(vViewPosition), sunV)), 3.0);
   reflectedLight.indirectDiffuse += diffuseColor.rgb * uSunColor * back * 0.8 * vT;
+  // (blades turned every way give back little of the sky: with a smooth card's sheen a meadow was frosted white
+  // against a low sun)
+  reflectedLight.indirectSpecular *= 0.35; reflectedLight.directSpecular *= 0.3;
 }`);
     };
     return mat;
@@ -330,6 +336,7 @@ normal = normalize(vNormal);`)
       const q = U.uPush.value[i], w = wheels[i];
       if (w) q.set(w.x, w.z, w.r, 1); else q.set(0, 0, 0, 0);
     }
+    this.under.update(camera);
     const cam = camera.position;
     const cx = Math.floor(cam.x / CHUNK), cz = Math.floor(cam.z / CHUNK);
     // (and the way it looks, in sixteenths of a turn: the tufts behind it, past a few metres, aren't put out, and come
@@ -370,5 +377,5 @@ normal = normalize(vNormal);`)
     this.aPos.needsUpdate = true; this.aSize.needsUpdate = true; this.aTint.needsUpdate = true;
   }
 
-  setQuality(q) { this.range = RANGE[q] || RANGE.high; this.uniforms.uRange.value = BLADES.uBlades.value = this.range; this.mesh.visible = true; }
+  setQuality(q) { this.range = RANGE[q] || RANGE.high; this.uniforms.uRange.value = BLADES.uBlades.value = this.range; this.mesh.visible = true; this.under.setQuality(q); }
 }

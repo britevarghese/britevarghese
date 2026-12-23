@@ -273,7 +273,7 @@ export const CANYON = stretch({
   blurb: 'Red rock country: a broad canyon cut a hundred metres into a sandstone plateau, its floor wide open, red mud flats by the river, a side canyon with a creek in it, waterholes in the reeds, and buttes under the escarpment.',
   station: { x: BASE.x, z: BASE.z, name: 'Lalghati Base' }, spawn: { x: BASE.x - 12, z: BASE.z + 30, yaw: -Math.PI / 2 }, dealer: 'Lalghati Base',
   load: () => COAST.load(), baseHeight: canyonGround, roughOf: (h) => clamp((h - 60) / 220, 0.15, 0.5),
-  ...TROPICAL, ground: 'canyon', trees: 'canyon', farWoods: 0.12, tint: canyonTint, tintRange: 2.5,
+  ...TROPICAL, ground: 'canyon', trees: 'canyon', under: null, farWoods: 0.12, tint: canyonTint, tintRange: 2.5,
   // (its tracks bare red earth: no grass on their humps and verges)
   bareTracks: true,
   // (and dry bushes scattered over its open earth and sand, render/Grass.js)

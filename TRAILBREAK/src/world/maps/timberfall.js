@@ -61,7 +61,7 @@ const tint = (x, z, layer, h, c) => {
 };
 
 export const TIMBERFALL = stretch({
-  ...WILD, id: 'timberfall', name: 'Timberfall', short: 'Timberfall', seed: SEED,
+  ...WILD, id: 'timberfall', water: { peat: 0.6 }, name: 'Timberfall', short: 'Timberfall', seed: SEED,
   blurb: 'Steep logging hills: creek beds, roots, trunks and hill climbs.',
   station: { x: CAMP.x, z: CAMP.z, name: 'Timberfall Camp' }, spawn: { x: CAMP.x + 6, z: CAMP.z + 30, yaw: Math.PI / 2 }, dealer: 'Timberfall Camp',
   baseHeight: timberfallGround, roughOf: (h) => clamp((h - 50) / 150, 0.35, 0.95), tint, vergeTint: [1.2, 1.35, 1.2], tintRange: 2,

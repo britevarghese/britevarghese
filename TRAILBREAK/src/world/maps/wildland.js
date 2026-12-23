@@ -106,6 +106,7 @@ export const unmade = (s, sl) => (s === SURFACE.SNOW && sl > 0.17 ? SURFACE.GRAV
 /** What each map starts from: the forest's look, ground worn by trucks, no road anywhere. */
 export const WILD = {
   ...HIGHLAND, pads: { ...HIGHLAND.pads, logs: 6, sawmill: 13, wreck: 3 }, ground: 'ashwood', trees: 'ashwood', farWoods: 0.7,
+  under: { bush: 0.55, fern: 0.62, reed: 0.75 },
   roadside: { ...HIGHLAND.roadside, markers: 130, gauges: true },
   roadSurface: SURFACE.GRAVEL, wornTracks: true, rockRelief: true, looseRocks: 5, res: 1, trailWoods: true,
   mudTint: [0.27, 0.19, 0.105],

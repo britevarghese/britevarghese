@@ -62,6 +62,7 @@ const TREE_COLOR_GLSL = `vec3 treeColor(float r1, float r2) {
   return t * vec3(0.93 + 0.14 * w, 1.0, 1.04 - 0.16 * w);
 }`;
 const FAR = 2400;
+const NO_SNOW = { value: 1e6 };
 // each species is pictured from VIEWS bearings round it, and a far tree's card shows the picture from the bearing the
 // camera has on it, turned as its model is (so the card is the model as it stands, not one side of it for every tree)
 const VIEWS = 8;
@@ -170,6 +171,7 @@ function treeMaterial(group, uniforms, radius, impostorBake = false, crownY = 0.
     sh.uniforms.uRadius = { value: radius };
     sh.uniforms.uCrownY = { value: crownY };
     sh.uniforms.uLod = uniforms.uLod;
+    sh.uniforms.uSnowY = uniforms.uSnowY || NO_SNOW;
     if (fade) sh.uniforms.uFade = fade;
     if (!impostorBake) Object.assign(sh.uniforms, SEE);
     sh.vertexShader = sh.vertexShader
@@ -221,6 +223,7 @@ uniform vec3 uSunColor;
 varying float vAO;
 varying float vFade;
 varying vec3 vSeeW;
+uniform float uSnowY;
 ${impostorBake ? '' : 'uniform vec3 uSeeA;\nuniform vec3 uSeeB;\nuniform float uSeeR;'}
 ${IGN}`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
@@ -238,6 +241,12 @@ diffuseColor.rgb *= vAO;`)
       // both sides of a leaf card face out of the crown (don't flip the normal on back faces)
       .replace('#include <normal_fragment_begin>', leaf ? `#include <normal_fragment_begin>
 normal = normalize(vNormal);` : '#include <normal_fragment_begin>')
+      .replace('#include <lights_physical_fragment>', `{
+  // above the snow line, snow lies on what looks up
+  float hi = smoothstep(uSnowY - 12.0, uSnowY + 22.0, vSeeW.y);
+  if (hi > 0.0) { vec3 wn = inverseTransformDirection(normal, viewMatrix); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.74, 0.78, 0.84), hi * smoothstep(0.35, 0.8, wn.y)); }
+}
+#include <lights_physical_fragment>`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 ${leaf ? `{
   // sunlight through the leaves when looking toward the sun
@@ -386,7 +395,7 @@ export class Vegetation {
     this.renderer = renderer;
     this.trees = world.trees;
     this.assets = assets;
-    this.uniforms = { uTime: { value: 0 }, uSunDirW: { value: new THREE.Vector3(0, 1, 0) }, uSunColor: { value: new THREE.Color(1, 1, 1) }, uLod: { value: new THREE.Vector2() } };
+    this.uniforms = { uTime: { value: 0 }, uSunDirW: { value: new THREE.Vector3(0, 1, 0) }, uSunColor: { value: new THREE.Color(1, 1, 1) }, uLod: { value: new THREE.Vector2() }, uSnowY: { value: world.map.snowLine ?? 1e6 } };
     // (where the map stands in the open world, render/WorldView.js: the cards are placed in the world themselves)
     this.origin = { value: new THREE.Vector3() };
     this.lodAhead = new THREE.Vector2();             // (the near range's middle, from the camera: see AHEAD)
@@ -549,6 +558,7 @@ export class Vegetation {
       sh.uniforms.uNormalAtlas = { value: normalRT.texture };
       sh.uniforms.uLod = this.uniforms.uLod;
       sh.uniforms.uOrigin = this.origin;
+      sh.uniforms.uSnowY = this.uniforms.uSnowY;
       sh.uniforms.uSunDirW = this.uniforms.uSunDirW;
       sh.uniforms.uSunColor = this.uniforms.uSunColor;
       sh.vertexShader = sh.vertexShader
@@ -566,6 +576,7 @@ varying vec3 vToCamW;
 varying float vView;
 varying vec3 vTint;
 varying vec4 vLeafP;
+varying float vHigh;
 ${TREE_COLOR_GLSL}`)
         .replace('#include <uv_vertex>', `#include <uv_vertex>
 #ifdef USE_MAP
@@ -583,6 +594,7 @@ float dCam = length(aOffset.xz - uLod);
 // (where on the tree, in metres, each with an offset of its own; and across its crown and up it, -1 to 1)
 vLeafP = vec4(position.x * aSize.x + aYaw * 31.0, position.y * aSize.y, position.x, position.y * 2.0 - 1.0);
 vFade = aNear > 0.0 ? smoothstep(aNear * ${(1 - BAND).toFixed(3)}, aNear, dCam) : 1.0;
+vHigh = aOffset.y + uOrigin.y + position.y * aSize.y;
 vec3 transformed = aOffset + uOrigin + rightW * position.x * aSize.x + vec3(0.0, position.y * aSize.y, 0.0);`);
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', `#include <common>
@@ -596,6 +608,8 @@ varying vec3 vToCamW;
 varying float vView;
 varying vec3 vTint;
 varying vec4 vLeafP;
+varying float vHigh;
+uniform float uSnowY;
 float lh(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float ln(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(lh(i), lh(i + vec2(1.0, 0.0)), f.x), mix(lh(i + vec2(0.0, 1.0)), lh(i + vec2(1.0, 1.0)), f.x), f.y); }`)
         .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
@@ -634,6 +648,12 @@ vec3 nW = normalize(vRightW * nT.x + vec3(0.0, 1.0, 0.0) * nT.y + vToCamW * nT.z
 vec3 normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz);
 vec3 nonPerturbedNormal = normal;`)
         .replace('#include <normal_fragment_maps>', '')
+        .replace('#include <lights_physical_fragment>', `{
+  // above the snow line, snow lies on what looks up
+  float hi = smoothstep(uSnowY - 12.0, uSnowY + 22.0, vHigh);
+  if (hi > 0.0) { vec3 wn = inverseTransformDirection(normal, viewMatrix); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.74, 0.78, 0.84), hi * smoothstep(0.25, 0.75, wn.y)); }
+}
+#include <lights_physical_fragment>`)
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 {
   vec3 sunV = normalize((viewMatrix * vec4(uSunDirW, 0.0)).xyz);

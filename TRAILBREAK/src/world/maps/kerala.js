@@ -724,7 +724,7 @@ export const KERALA = {
   // red laterite: the dust and the mud the tyres throw (and the mud on the trucks)
   dust: { [SURFACE.DIRT]: [0.42, 0.17, 0.08], [SURFACE.MUD]: [0.24, 0.09, 0.04], [SURFACE.ROAD]: [0.32, 0.22, 0.16] },
   mudTint: [0.13, 0.045, 0.022],
-  ground: 'kerala', trees: 'kerala', tea: true,
+  ground: 'kerala', trees: 'kerala', tea: true, under: { bush: 0.5, fern: 0.6, tall: 1.15 },
   // humid air: the hills fade into haze sooner, and more of the sky is cloud
   atmosphere: { fog: 0.00062, cover: 0.4 },
 };

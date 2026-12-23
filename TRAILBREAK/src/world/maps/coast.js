@@ -538,7 +538,7 @@ export const COAST = {
   },
   dust: { [SURFACE.DIRT]: [0.42, 0.17, 0.08], [SURFACE.MUD]: [0.24, 0.09, 0.04], [SURFACE.ROAD]: [0.36, 0.33, 0.3], [SURFACE.SAND]: [0.62, 0.55, 0.42] },
   mudTint: [0.13, 0.045, 0.022],
-  ground: 'coast', trees: 'kerala',
+  ground: 'coast', trees: 'kerala', under: { bush: 0.45, fern: 0.3 },
   // sea air: clear enough to see the coast from the plateau, fair-weather cloud
   atmosphere: { fog: 0.00028, cover: 0.3 },
 };

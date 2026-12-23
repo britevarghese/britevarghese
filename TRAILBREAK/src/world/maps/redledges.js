@@ -112,7 +112,7 @@ export const REDLEDGES = stretch({
   ...WILD, ...TROPICAL, roadside: WILD.roadside, id: 'redledges', name: 'Red Ledges', short: 'Red Ledges', seed: SEED, res: 1, trailWoods: false,
   blurb: 'Bare red sandstone: a slot canyon, fins, ledges, dunes and a dry lake.',
   station: { x: CAMP.x, z: CAMP.z, name: 'Red Ledges Camp' }, spawn: { x: CAMP.x - 6, z: CAMP.z + 32, yaw: -Math.PI / 2 }, dealer: 'Red Ledges Camp',
-  baseHeight: redledgesGround, roughOf: () => 0.2, ground: 'canyon', trees: 'canyon', farWoods: 0.05, farLand: [0.4, 0.17, 0.085], tint, tintRange: 2.5, bareTracks: true, scrub: 0.06, rockTint: true, rockBeds: 1.5, varnish: 1,
+  baseHeight: redledgesGround, roughOf: () => 0.2, ground: 'canyon', trees: 'canyon', farWoods: 0.05, under: null, farLand: [0.4, 0.17, 0.085], tint, tintRange: 2.5, bareTracks: true, scrub: 0.06, rockTint: true, rockBeds: 1.5, varnish: 1,
   litter: [0.35, 0, 0.15], treeStrength: [0.9, 0.12, 0.35],
   young: { from: [0, 1, 0], alone: 0, h: { default: [1.6, 3.6], 1: [0.9, 2.2] }, r: { 0: (h) => 0.04 + 0.01 * h, 1: () => 0.12 }, edge: 0.16, wood: 0.12, open: 0.35, on: [SURFACE.GRASS, SURFACE.DIRT] },
   ledges: {

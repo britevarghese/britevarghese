@@ -192,7 +192,7 @@ export const ASHWOOD = {
   seed: WORLD_SEED, station: STATION, spawn: SPAWN, dealer: 'Ashwood 4x4 Sales',
   river: RIVER, lake: LAKE, peaks: PEAKS, bog: BOG, rockGarden: ROCK_GARDEN, sandWash: SAND_WASH, sandStrip: SAND_STRIP,
   snowLine: SNOW_LINE, trails: TRAILS, beacons: BEACONS, landmarks: LANDMARKS, events: EVENTS, races: RACES, modes: MODES,
-  ground: 'ashwood', trees: 'ashwood',
+  ground: 'ashwood', trees: 'ashwood', under: { bush: 0.4, fern: 0.6, reed: 0.6 },
   farWoods: 0.7,                    // how wooded the land past the map is (render/Terrain.js farCover)
   // what each kind of tree takes when a truck hits it, as a share of a sound green trunk's (world/Breakables.js):
   // pine, fir and spruce, birch, the dead snags (dry and rotten: brittle)

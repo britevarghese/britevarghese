@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Sky, LIGHT_DIR } from './Sky.js';
 import { Post, SATURATION } from './Post.js';
 import { Probe } from './Probe.js';
+import { dropPicture } from './Reflect.js';
 import { drawnWith, atLeast } from '../game/Quality.js';
 import { compilePart } from './Warm.js';
 
@@ -387,7 +388,7 @@ export class Renderer {
     }
     this.sky.follow(this.camera);
     if (this.postOn) this.post.render(this.scene, this.camera, this.frameDt ?? 1 / 60, this.subject?.root);
-    else this.renderer.render(this.scene, this.camera);
+    else { dropPicture(); this.renderer.render(this.scene, this.camera); }
     // a face of the world round the player's truck, for its reflections (after the frame: its shadows are drawn)
     if (this.probeOn && this.subject) {
       this.probe ||= new Probe();
