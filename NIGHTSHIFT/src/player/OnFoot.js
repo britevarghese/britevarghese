@@ -648,11 +648,13 @@ export class OnFoot {
     const statics = () => { for (const c of tmp) if (c.h > s.y + 0.4) push(c.cx, c.cz, c.cos, c.sin, c.hx, c.hz, true); };
     statics();
     const car = (x, z, yaw, w, l) => push(x, z, Math.cos(yaw), Math.sin(yaw), w / 2, l / 2);
-    for (const v of [g.player, ...this.parked, ...(g.police?.vehicles() || []), ...(g.races?.vehicles() || []), ...(g.rivals?.vehicles() || []), ...(g.net?.proxies() || [])]) {
+    // (not indoors: what goes by in the street knocked one down through the wall of the house)
+    const inside = !!g.interiors?.active;
+    for (const v of inside ? [] : [g.player, ...this.parked, ...(g.police?.vehicles() || []), ...(g.races?.vehicles() || []), ...(g.rivals?.vehicles() || []), ...(g.net?.proxies() || [])]) {
       if (!v || v.gone) continue; const vs = v.state; if (Math.abs(vs.x - s.x) > 8 || Math.abs(vs.z - s.z) > 8) continue;
       car(vs.x, vs.z, vs.yaw, v.p.width || 1.9, v.p.length || 4.5);
     }
-    for (const c of g.traffic?.cars || []) {
+    for (const c of (!inside && g.traffic?.cars) || []) {
       if (Math.abs(c.x - s.x) > 10 || Math.abs(c.z - s.z) > 10) continue;
       const w = c.spec?.w || 1.9, l = c.spec?.l || 4.6;
       // moving traffic knocks you aside

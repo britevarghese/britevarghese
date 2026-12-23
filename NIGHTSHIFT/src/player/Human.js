@@ -50,7 +50,7 @@ export class HumanLibrary {
     this.assets = assets; this.manifest = manifest; this.kerala = kerala;
     const base = manifest?.humans || [];
     const avatars = base.filter((h) => ['pmariano', 'alex', 'arnold', 'jake', 'kenzie', 'emilius', 'songbird', 'lucy'].includes(h.id));
-    this.list = kerala && manifest?.humansKL?.length ? [base[0], ...avatars, ...manifest.humansKL.filter((h) => !/_(yellow|rose)$/.test(h.id))].filter(Boolean) : base;
+    this.list = kerala && manifest?.humansKL?.length ? [base[0], ...avatars, ...manifest.humansKL.filter((h) => !/_(yellow|rose)$/.test(h.id))].filter(Boolean) : [...base, ...(manifest?.humansKL || []).filter((h) => h.id === 'kl_elder')];   // (his arms are what comes out of every short sleeve)
     this.models = []; this.ready = false;
     this.census = new Census();
     // (what the people of this place are like: in Port Halvern there are no sarees, whose models aren't loaded there)

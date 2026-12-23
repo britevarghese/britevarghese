@@ -253,7 +253,7 @@ const jitter = (R, h, a) => { const c = new THREE.Color(h), q = {}; c.getHSL(q);
 
 // someone, from a number: the same number is always the same person.
 //   sex 'm' | 'f' (else either); role: 'driver', 'police', 'staff'...; outfit { top, bottom }: a uniform in those colours
-//   (west: Port Halvern's people: no mundus or churidars, all sorts of skin and hair; plain: no patterns, for a rider)
+//   (west: Port Halvern's people: no mundus, kurtas or churidars, all sorts of skin and hair; plain: no patterns, for a rider)
 export function person(seed, { sex, outfit = null, age, rigs = null, west = false } = {}) {
   const R = rng(Math.imul((seed | 0) ^ 0x5bd1e995, 0x2545f491) >>> 0); for (let i = 0; i < 3; i++) R();
   const g = R() < 0.6 ? 'm' : 'f', s = sex || g, P = { seed, sex: s };
@@ -294,12 +294,12 @@ export function person(seed, { sex, outfit = null, age, rigs = null, west = fals
   P.broad = n();
   // the clothes
   if (outfit) { P.uniform = true; P.top = { kind: s === 'm' ? 'shirt' : 'kurta', c: outfit.top, pat: 'plain' }; P.low = { c: outfit.bottom, pat: 'plain', kind: s === 'm' ? 'trousers' : 'leggings' }; P.foot = 'shoes'; } else if (s === 'm') {
-    const c = jitter(R, pick(R, SHIRTS), 0.35), kind = weigh(R, ['shirt', 'half', 'plain', 'tee'], [2.4 - old, 4.5, 2 + old * 3, a < 45 ? 2 : 0.4]);
+    const c = jitter(R, pick(R, SHIRTS), 0.35), kind = weigh(R, ['shirt', 'half', 'plain', 'tee'], [2.4 - old, 4.5, west ? 0 : 2 + old * 3, a < 45 ? 2 : 0.4]);
     P.top = { kind, c, c2: jitter(R, pick(R, SHIRTS), 0.3), pat: kind === 'tee' ? weigh(R, ['plain', 'stripe', 'bigcheck'], [6, 1.5, 0]) : weigh(R, ['plain', 'stripe', 'check', 'bigcheck', 'print', 'fine'], [4.2, 1.4, 1.8, 1.1, 1.2, 1.2]), k: R() };
     const w = R(), wrapped = west ? 0 : 0.24 + 0.5 * smooth(32, 62, a);
     if (w < wrapped * 0.68) P.low = { kind: 'mundu', c: pick(R, [0xf4f1e8, 0xf7f6f0, 0xefe8d6]), c2: pick(R, [0xb08a30, 0x8a1f2c, 0x1f5a3a, 0x23407a, 0x1a1a1c, 0xc85a1e, 0x6a2f7a]), pat: 'mundu', k: R(), fold: R() < 0.38 };
     else if (w < wrapped) P.low = { kind: 'lungi', c: pick(R, [0x2a4a8a, 0x1f5a4a, 0x6a2a3a, 0x3a2a5a, 0x2a2f3a, 0x7a5a2a, 0x2a6a8a, 0xb8b4a8]), c2: pick(R, [0xe8e4d8, 0x101218, 0xc8a040, 0xa03040]), pat: 'lungi', k: R(), fold: R() < 0.55 };
-    else P.low = { kind: weigh(R, ['trousers', 'slacks', 'loose'], [3, 2.4, 1.2]), c: jitter(R, pick(R, TROUSERS), 0.4), pat: 'plain' };
+    else P.low = { kind: weigh(R, ['trousers', 'slacks', 'loose'], [3, 2.4, west ? 0 : 1.2]), c: jitter(R, pick(R, TROUSERS), 0.4), pat: 'plain' };
     // (over a kurta to the knees the cloth is let down: folded up to the knee too, it came out through the kurta)
     if (kind === 'plain') P.low.fold = false;
     P.untucked = P.top.kind !== 'tee' && (P.low.kind === 'mundu' || P.low.kind === 'lungi' || R() < 0.45);

@@ -590,6 +590,14 @@ the game. Newly found problems go at the end of their section.
   there's food, barber's chairs and mirrors, tyres, sacks of rice and spices, bolts of cloth, books, gold under glass).
   The counter faces the door, with a till, jars and a bill book on it, and its keeper says something that fits the trade
   (src/world/ShopRooms.js; `_shop` in Interiors.js)
+- [x] Port Halvern: two men in three had no forearms under their short sleeves, and some no shirt, trousers, shoes or head:
+  one of the models people are put together from (kl_elder) was only loaded for Kerala. Loaded there too; of 600 people
+  made up for either town, nobody lacks anything. No kurtas on its men any more
+- [x] Port Halvern's drivers: the van's had their head in the roof and a second wheel over the car's own, the lorry's and the
+  bus's sat on the wrong side of a left-hand-drive cab. Seats and wheels measured from the models cut open; their hands
+  are on the wheels
+- [x] Indoors, what went by in the street still reached one through the wall: a lorry passing close threw one up to 3.8 m
+  across one's own room
 - [x] On hillside roads people walked along the foot of the bank beside the road, or under a pavement built out over it, only
   their heads level with the road (in Iritty 7 in 10 of them). They walk up on the shoulder now: each stretch's line is as
   near the road as the level ground needs, two together go one behind the other where there's no room for both, and nobody
