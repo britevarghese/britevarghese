@@ -1062,6 +1062,12 @@ the game. Newly found problems go at the end of their section.
     meet at the level they're laid at (Iritty, 0.29 -> 0.12 m)
   - Left: junction mouths on steep hillsides, 0.2-0.85 m over a couple of metres, about one in 64 km of lane; a dozen
     places where a house's corner reaches 0.3-0.5 m over a small lane's edge. And 11,326 tiles nobody has looked at
+- [x] Every shop was the same inside, whatever its board said: shelves of coloured boxes in a hall as big as the whole
+  building. One goes in to the shop whose front it is now, a room as wide as that front, under its own name; what's in it
+  goes by its trade, 32 of them (the tailor's machines, the medical shop's walls of small boxes, tables and benches where
+  there's food, barber's chairs and mirrors, tyres, sacks of rice and spices, bolts of cloth, books, gold under glass).
+  The counter faces the door, with a till, jars and a bill book on it, and its keeper says something that fits the trade
+  (src/world/ShopRooms.js; `_shop` in Interiors.js)
 - [x] Night: traffic, rivals and other players going uphill lit nothing ahead of them, and going down their light hung in
   the air: it was a flat sheet, 15 to 34 m long, under the road where the road rose, ending in a hard straight line where
   it went in. It lies on the road's own heights now (src/renderer/GroundBeam.js: one height looked up per car a frame),

@@ -4210,8 +4210,9 @@ export class KeralaTile {
     if (shop) {
       let h = Math.imul(Math.round(ce * 7) ^ Math.round(cn * 13), 0x9e3779b1) >>> 0; const R = () => ((h = (Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) + 0x9e3779b9) >>> 0) / 4294967296);
       const next = (two) => (two ? (D.nb[1] = (D.nb[1] + 27) % TWO) : (D.nb[0] = (D.nb[0] + 45) % ONE));
+      const list = B.box?.bld ? (B.box.bld.shops = []) : null;
       for (const [i, L] of edges) {
-        if (L > 2.2 && bays[i] && street[i]) addShops(D.boards[C0], ...ring[i], ...ring[(i + 1) % n], bays[i], g0, floorH, next, R, Math.min(hs[i], hs[(i + 1) % n]) - 0.15);
+        if (L > 2.2 && bays[i] && street[i]) addShops(D.boards[C0], ...ring[i], ...ring[(i + 1) % n], bays[i], g0, floorH, next, R, Math.min(hs[i], hs[(i + 1) % n]) - 0.15, list);
       }
     }
     // shopfronts on the sides facing a road: a sloping awning per bay, a projecting sign, and the clutter out

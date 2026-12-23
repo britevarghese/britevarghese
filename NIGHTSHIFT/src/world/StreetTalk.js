@@ -1,6 +1,7 @@
 // What people in the street say: to each other (short exchanges, one line each in turn), and to you.
 // In Kerala it's the trained model's (ai/Brain.js), written word by word as they're about to speak, for who the two are:
 // their ages, work, temper, the hour, the rain. What's written out below is Port Halvern's, and what they fall back on.
+import { SHOP_SAYS } from './ShopRooms.js';
 import { rng } from '../core/util.js';
 import { Brain, Writer, sentence, band } from '../ai/Brain.js';
 
@@ -144,7 +145,7 @@ export class Talk {
       if (S.heat) return any(['The police are looking for you. Don\'t stand near me!', 'I don\'t want any trouble. Please go.'], R);
       if (rude) return any(west ? ['What?', 'Do I know you?'] : ['What is it?', 'I am in a hurry.', 'Yes? Say it quickly.'], R);
       const hi = west ? any(['Hi.', 'Hey there.', 'Hello.'], R) : any(['Namaskaram!', 'Namaskaram.', 'Hello!'], R);
-      if (S.kind === 'shop') return `${hi} Come in, come in. Look around.`;
+      if (S.kind === 'shop') return SHOP_SAYS[S.trade] && !west ? `${hi} ${any(SHOP_SAYS[S.trade], R)}` : `${hi} Come in, come in. Look around.`;
       if (S.kind === 'home') return `${hi} Er... who are you? This is my house.`;
       if (S.rain > 0.3) return `${hi} What weather to be out in!`;
       if (S.kind === 'vendor') return any([`${hi} Tea? Strong, or light?`, `${hi} One tea? Sit on the bench, it's coming.`, `${hi} The banana fritters are hot, just out of the oil.`], R);

@@ -6,6 +6,8 @@
 // door, a store room behind), offices and sheds.
 // The lighting is baked into the vertices (tube light falloff, ambient occlusion, daylight from the windows) and
 // mixed in the shader by the time of day, so going in adds no lights and recompiles nothing.
+import { shopFit } from './ShopRooms.js';
+import { shopOf } from '../kerala/ShopSigns.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -109,7 +111,7 @@ export class Interiors {
     const cu = !builder && this.custom?.get(door.c);
     if (cu) { builder = cu.builder; door = { ...door, side: cu.side, t: cu.t }; }
     const c = door.c, B = c.bld;
-    const g = builder ? builder(this, c, door) : this._build(c, door);
+    const g = builder ? builder(this, c, door) : this._build(...(B.shop ? this._shop(c, door) : [c, door]));
     this.game.scene.add(g.group);
     g.group.traverse((o) => o.layers.set(INDOOR));
     this.game.onFoot.body.group.traverse((o) => o.layers.enable(INDOOR));
@@ -118,11 +120,11 @@ export class Interiors {
     this.game.camera.layers.set(INDOOR);
     c.off = true;                                  // its outer box no longer pushes the player out
     const P = this.game.peds;
-    if (g.keeper && P?.spawnIndoor) { const k = this._toWorld(c, g.keeper[0], g.keeper[1]); g.person = P.spawnIndoor(k[0], B.floor, k[1], g.keeper[2] + c.angle); }
+    if (g.keeper && P?.spawnIndoor) { const k = this._toWorld(g.c, g.keeper[0], g.keeper[1]); g.person = P.spawnIndoor(k[0], B.floor, k[1], g.keeper[2] + c.angle); if (g.person?.stand) g.person.stand.trade = g.trade?.type; }
     if (P) P.indoorColliders = g.colliders;
     this.active = g;
     this.colliders = g.colliders;
-    const p = this._toWorld(c, ...g.spawn);
+    const p = this._toWorld(g.c, ...g.spawn);
     const f = this.game.onFoot, s = f.state;
     s.x = p[0]; s.z = p[1]; s.y = B.floor; s.vx = s.vz = 0; f.vy = 0;
     s.yaw = g.spawnYaw + c.angle; f.camYaw = s.yaw; f.camPitch = 0.12;
@@ -145,7 +147,7 @@ export class Interiors {
   dispose() {
     const A = this.active;
     if (!A) return;
-    A.c.off = false;
+    (A.c.of || A.c).off = false;
     this._show(null);
     if (A.person) this.game.peds?.remove(A.person);
     if (this.game.peds) this.game.peds.indoorColliders = null;
@@ -212,12 +214,32 @@ export class Interiors {
   // ------------------------------------------------------------------ geometry helpers
   _toWorld(c, lx, lz) { return [c.cx + lx * c.cos + lz * c.sin, c.cz - lx * c.sin + lz * c.cos]; }
 
+  // The one shop of a building that one goes in to: a room behind its own front, as wide as that is, the others' to its
+  // sides: a box within the building's (party: the walls that aren't the building's own), and the door along it
+  _shop(c, door) {
+    const B = c.bld, x = door.side[0] === 'x', s = door.side[1] === '+' ? 1 : -1, half = x ? c.hz : c.hx, deep = x ? c.hx : c.hz;
+    let trade = null, m = door.t, w = 6, k = Math.round(door.t);
+    if (B.shops?.length) {
+      const q = x ? [s * c.hx, door.t] : [door.t, s * c.hz], p = this._toWorld(c, q[0], q[1]), T = this.game.world.tileAt?.(p[0], p[1]); let bd = 36;
+      if (T) for (const [e, n, i, wide] of B.shops) {
+        const dx = -(T.E0 + e) - p[0], dz = T.N0 + n - p[1], d = dx * dx + dz * dz;
+        if (d < bd) { bd = d; trade = shopOf(i); k = i; w = wide; m = door.t + (x ? dx * c.sin + dz * c.cos : dx * c.cos - dz * c.sin); }
+      }
+    }
+    const hw = Math.min(half, Math.max(w, 5) / 2 + WALL), hd = Math.min(deep, 4.6 + (k % 5) * 0.3); m = Math.max(hw - half, Math.min(half - hw, m));
+    if (half - hw < 0.6 && deep - hd < 0.6) return [{ ...c, trade }, door];
+    const lx = x ? s * (c.hx - hd) : m, lz = x ? m : s * (c.hz - hd), p = this._toWorld(c, lx, lz), a = x ? 'z' : 'x', on = 0.05;
+    return [{ ...c, of: c, cx: p[0], cz: p[1], hx: x ? hd : hw, hz: x ? hw : hd, trade, bld: { ...B, seed: ((B.seed || 1) ^ Math.imul(k + 7, 2654435761)) >>> 0 },
+      party: { [a + '+']: half - (m + hw) > on, [a + '-']: half + (m - hw) > on, [door.side[0] + (s > 0 ? '-' : '+')]: deep - hd > on } }, { ...door, t: Math.max(0.85 - hw, Math.min(hw - 0.85, door.t - m)) }];
+  }
+
   _build(c, door) {
     const B = c.bld;
     let s = B.seed || 1;
     const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
     const pick = (a) => a[Math.floor(rnd() * a.length) % a.length];
     const W = c.hx - WALL, D = c.hz - WALL, H = B.ceil - B.floor;
+    const trade = c.trade || null, party = c.party || {};
     const type = B.shop ? 'shop' : B.kind === 2 ? 'shed' : B.kind === 4 ? 'office' : 'house';
     // ---- the entry door on the inside of the wall they walked up to
     const side = door.side, t = door.t;
@@ -316,6 +338,8 @@ export class Interiors {
       list.push(g);
       return g;
     };
+    // ... a round one, w across
+    const can = (x, y, z, w, h, color) => { const g = new THREE.CylinderGeometry(w / 2, w / 2, h, 14); g.translate(x, y + h / 2, z); bake(g, hex(color)); geos.push(g); };
     const solid = (x, z, hx, hz, h) => {
       const p = this._toWorld(c, x, z);
       colliders.push({ cx: p[0], cz: p[1], hx, hz, cos: c.cos, sin: c.sin, angle: c.angle, h: B.floor + h, kind: 'interior' });
@@ -340,7 +364,7 @@ export class Interiors {
       // openings along this wall: the door and the windows (a window every ~3.2 m, clear of partitions)
       const ops = [];
       if (sd === side) ops.push({ c: t, w: DOOR_W + 0.1, y0: 0, y1: DOOR_H + 0.05, door: true });
-      const L = a1 - a0, nwin = type === 'shed' ? 0 : Math.floor(L / 3.2);
+      const L = a1 - a0, nwin = type === 'shed' || party[sd] ? 0 : Math.floor(L / 3.2);
       for (let k = 0; k < nwin; k++) {
         const cc = a0 + (k + 0.5) * (L / nwin), w = type === 'shop' ? 1.5 : 1.2;
         if (ops.some((o) => Math.abs(o.c - cc) < (o.w + w) / 2 + 0.4)) continue;
@@ -427,12 +451,12 @@ export class Interiors {
     const free = (b, decor) => b[0] >= -W - 0.01 && b[1] <= W + 0.01 && b[2] >= -D - 0.01 && b[3] <= D + 0.01 && !hit(taken, b) && !hit(decor ? wallTaken : floorTaken, b);
     // an item is a list of parts in item space: x across, z out from its back (0..d), y up; placed with its back
     // to a wall of the room (or in the middle), turned to face into the room
-    const place = (r, item, where = 'wall') => {
+    const place = (r, item, where = 'wall', turned = null) => {
       const { w, d, h, parts: P, solidH = h, decor = false } = item;
       const tries = [];
       if (where === 'centre') {
         const mx = (r.x0 + r.x1) / 2, mz = (r.z0 + r.z1) / 2;
-        for (const rot of rnd() < 0.5 ? [0, Math.PI / 2] : [Math.PI / 2, 0]) tries.push({ x: mx, z: mz, rot, c: true });
+        for (const rot of turned !== null ? [turned] : rnd() < 0.5 ? [0, Math.PI / 2] : [Math.PI / 2, 0]) tries.push({ x: mx, z: mz, rot, c: true });
       } else {
         const sides = [['z', r.z0, 0], ['z', r.z1, Math.PI], ['x', r.x0, Math.PI / 2], ['x', r.x1, -Math.PI / 2]].sort(() => rnd() - 0.5);
         for (const [ax, at, rot] of sides) {
@@ -459,9 +483,9 @@ export class Interiors {
         if (decor) wallTaken.push(bb); else { floorTaken.push(bb); if (h > 1.5) wallTaken.push([bb[0], bb[1], bb[2], bb[3]]); }
         const oz = T.c ? -d / 2 : 0;
         for (const q of P) {
-          const px = q[0], pz = q[2] + oz;
+          const round = q[8]; const px = q[0], pz = q[2] + oz;
           const lx = T.x + px * cs + pz * sn, lz = T.z - px * sn + pz * cs;
-          box(lx, q[1], lz, q[3], q[4], q[5], q[6], T.rot, q[7] || geos);
+          if (round) can(lx, q[1], lz, q[3], q[4], q[6]); else box(lx, q[1], lz, q[3], q[4], q[5], q[6], T.rot, q[7] || geos);
         }
         if (solidH > 0.35) solid(cx, cz, ex, ez, solidH);
         return { x: cx, z: cz, rot: T.rot };
@@ -500,7 +524,9 @@ export class Interiors {
         }
         return { w: 1.6, d: 0.45, h: 2.0, parts };
       },
-      shopCounter: () => ({ w: 2.0, d: 0.65, h: 1.0, parts: [[0, 0, 0.32, 2.0, 0.92, 0.62, '#7a5a3a'], [0, 0.92, 0.32, 2.06, 0.04, 0.68, '#3a3a40'], [0, 0.2, 0.64, 1.8, 0.55, 0.02, '#c8dce4'], [0.6, 0.96, 0.32, 0.36, 0.22, 0.3, '#1a1a1a'], [-0.5, 0.96, 0.3, 0.3, 0.32, 0.3, '#c8dce4'], [-0.5, 0.97, 0.3, 0.26, 0.15, 0.26, '#e8a030']] }),
+      shopCounter: () => ({ w: 2.0, d: 0.65, h: 1.16, solidH: 1.0, parts: [[0, 0, 0.32, 2.0, 0.92, 0.62, '#7a5a3a'], [0, 0.92, 0.32, 2.06, 0.04, 0.68, '#3a3a40'], [0, 0.2, 0.64, 1.8, 0.55, 0.02, '#c8dce4'], // (the till, its keys and its little screen; jars of sweets with their lids; the bill book and a pen)
+        [0.6, 0.96, 0.3, 0.36, 0.09, 0.34, '#2a2c30'], [0.6, 1.05, 0.2, 0.3, 0.012, 0.16, '#c8ccd0'], [0.6, 1.05, 0.36, 0.3, 0.1, 0.05, '#1c1d20'], [0.6, 1.08, 0.388, 0.2, 0.05, 0.004, '#8ad0a0'],
+        ...[-0.82, -0.62, -0.42].flatMap((x) => { const q = pick(['#d8a040', '#c83a3a', '#e8d090', '#8a4a20', '#5a9a4a', '#e88aa0']); return [[x, 0.96, 0.42, 0.14, 0.17, 0.14, q, undefined, true], [x, 1.13, 0.42, 0.13, 0.03, 0.13, '#b02828', undefined, true]]; }), [0.05, 0.96, 0.24, 0.16, 0.02, 0.22, '#e8e4d4'], [0.05, 0.98, 0.24, 0.15, 0.004, 0.03, '#2a4a8a'], [0.18, 0.96, 0.24, 0.012, 0.01, 0.14, '#1a3a9a']] }),
       crates: () => { const parts = []; for (let k = 0; k < 4; k++) parts.push([-0.5 + (k % 2) * 0.55, Math.floor(k / 2) * 0.4, 0.3, 0.5, 0.4, 0.5, pick(['#8a6a40', '#a07a4a', '#6a5034'])]); return { w: 1.1, d: 0.6, h: 0.8, parts }; },
       sacks: () => ({ w: 1.2, d: 0.7, h: 0.7, parts: [[-0.3, 0, 0.35, 0.55, 0.35, 0.65, '#d8ccb0'], [0.3, 0, 0.35, 0.55, 0.35, 0.65, '#d0c4a4'], [0, 0.35, 0.35, 0.6, 0.33, 0.62, '#e0d4b8']] }),
       cylinder: () => ({ w: 0.36, d: 0.36, h: 0.62, solidH: 0, parts: [[0, 0, 0.18, 0.32, 0.55, 0.32, '#b02020'], [0, 0.55, 0.18, 0.12, 0.08, 0.12, '#999']] }),
@@ -522,10 +548,12 @@ export class Interiors {
         case 'dining': place(r, I.table(true), 'centre'); place(r, I.basin()); place(r, I.fridge()); place(r, I.showcase()); break;
         case 'bath': place(r, I.toilet()); place(r, I.bucket()); place(r, I.basin()); break;
         case 'shop': {
-          for (let k = 0; k < 8; k++) place(r, I.shelf(true));
+          // (by what the board over the door says)
+          const fit = trade ? shopFit(trade.front, trade.type, { rnd, pick, hex, wood, ...I }) : Array.from({ length: 8 }, () => [() => I.shelf(true), 'wall']);
+          for (const [it, where] of fit) place(r, it(), where);
           // the counter: across the room a step in from the door
           const mx = (r.x0 + r.x1) / 2, mz = (r.z0 + r.z1) / 2;
-          const ct = place({ x0: mx - 1.6, x1: mx + 1.6, z0: mz - 1.6, z1: mz + 1.6 }, I.shopCounter(), 'centre');
+          const ct = place({ x0: mx - 1.6, x1: mx + 1.6, z0: mz - 1.6, z1: mz + 1.6 }, I.shopCounter(), 'centre', Math.atan2(-sideNorm[0], -sideNorm[1]));
           // the shopkeeper behind it, facing the door
           if (ct) { const vx = ct.x - dpos[0], vz = ct.z - dpos[1], l = Math.hypot(vx, vz) || 1; keeper = [ct.x + vx / l * 0.75, ct.z + vz / l * 0.75, Math.atan2(-vx, -vz)]; }
           place(r, I.chair(plastic()));
@@ -575,6 +603,6 @@ export class Interiors {
     const exit = [dpos[0] + sideNorm[0] * 0.4, dpos[1] + sideNorm[1] * 0.4];
     const outLocal = side === 'x+' ? [c.hx + 0.85, t] : side === 'x-' ? [-c.hx - 0.85, t] : side === 'z+' ? [t, c.hz + 0.85] : [t, -c.hz - 0.85];
     const spawnYaw = Math.atan2(sideNorm[0], sideNorm[1]), outYaw = Math.atan2(-sideNorm[0], -sideNorm[1]);
-    return { c, group, colliders, floor: B.floor, ceil: B.ceil, type, rooms, spawn, spawnYaw, exit, outside: outLocal, outYaw, keeper };
+    return { c, group, colliders, floor: B.floor, ceil: B.ceil, type, rooms, spawn, spawnYaw, exit, outside: outLocal, outYaw, keeper, trade, title: trade ? `${trade.name} ${trade.type}` : undefined };
   }
 }

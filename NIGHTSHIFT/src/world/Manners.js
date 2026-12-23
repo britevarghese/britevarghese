@@ -299,7 +299,7 @@ export class Manners {
   // which of the questions comes next, and how it's put on the screen
   _nth(p) { return Math.min(this.talk.asks.length - 1, p.said || 0); }
   asks(p) { return this.talk.asks[this._nth(p)]; }
-  _scene(p) { const y = this.you || { hour: 12, night: 0 }; return { hour: y.hour, rain: this.P.rain, night: y.night, heat: y.heat, place: y.place, kind: p.stand?.kind === 'indoor' ? y.indoor : p.stand?.kind }; }
+  _scene(p) { const y = this.you || { hour: 12, night: 0 }; return { hour: y.hour, rain: this.P.rain, night: y.night, heat: y.heat, place: y.place, kind: p.stand?.kind === 'indoor' ? y.indoor : p.stand?.kind, trade: p.stand?.trade }; }
   // you speak to them: they stop, turn to you and answer (each time something else, in the end goodbye)
   speak(p) {
     const you = this.you, end = this.talk.asks.length - 1, n = this._nth(p), A = this.talk.answer(p, n, this._scene(p), true), text = A?.text ?? this.talk.toYou(p, n === end ? 3 : Math.min(n, 2), this._scene(p)); p.ans = null;
