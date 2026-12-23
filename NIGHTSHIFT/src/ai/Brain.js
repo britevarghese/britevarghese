@@ -126,11 +126,13 @@ function mayCall(s, o) {
 }
 const notCall = (s, o) => { const y = mayCall(s, o); return CALL.filter((w) => !y.includes(w)).map((w) => ID.get(w)).filter((i) => i !== undefined); };
 const notWed = (s) => (s.sex === 'f' ? ['wife', "wife's"] : ['husband', "husband's"]).map((w) => ID.get(w)).filter((i) => i !== undefined);   // ("my wife", "my husband")
+const SPARE = [];
 export class Writer {
   // head: the words that say who and where; R: a random number maker
   constructor(head, R) {
     this.R = R; this.n = 0; this.out = []; this.todo = head.map((w) => ID.get(w)); this.bad = this.todo.some((i) => i === undefined); this.done = this.bad; this.lines = [];
-    this.K = []; this.V = []; for (let l = 0; l < M.layers; l++) { this.K.push(new Float32Array(M.ctx * M.d)); this.V.push(new Float32Array(M.ctx * M.d)); }
+    // (what it has read so far, half a megabyte: a finished conversation's is used again for the next)
+    const B = SPARE.pop() || [0, 1].map(() => Array.from({ length: M.layers }, () => new Float32Array(M.ctx * M.d))); this.K = B[0]; this.V = B[1];
     this.ban = null; this.stop = '<end>'; this.cur = null;
   }
   // between a and b, kind meet|tea|bus|watch; ban: topics lately heard
@@ -153,6 +155,7 @@ export class Writer {
       this.last = W[t]; const h = this._run(t, need); if (need) this.next = this._pick(h);
       if (need && this.one && (W[this.next][0] === '<')) { this._line(); this.done = this.wait = true; }
     }
+    if (this.done && !this.one && this.K) { if (SPARE.length < 4) SPARE.push([this.K, this.V]); this.K = this.V = null; }
     return this.done;
   }
   _line() { if (this.cur && this.cur.w.length) this.lines.push(this.cur); else if (this.cur) this.bad = true; this.cur = null; }
@@ -180,11 +183,13 @@ export class Writer {
   }
   // one of the likelier words; never one far less likely than the best
   _pick(L) {
-    const n = W.length, T = 0.75; let mx = -1e9;
+    const n = W.length, T = 0.75; let mx = -1e9, call = -1e9;
     if (this.ban && !this.topic) for (const t of this.ban) { const i = ID.get(t); if (i !== undefined) L[i] = -1e9; }
-    if (this.no && this.last === ',' && this.cur) for (const i of this.no[this.cur.who]) L[i] = -1e9;
+    if (this.no && this.last === ',' && this.cur) for (const i of this.no[this.cur.who]) { if (L[i] > call) call = L[i]; L[i] = -1e9; }
     if (this.wed && this.last === 'my' && this.cur) for (const i of this.wed[this.cur.who]) L[i] = -1e9;
     for (let i = 0; i < n; i++) if (L[i] > mx) mx = L[i];
+    // (it wanted to call them something it may not, and has nothing else to say there: the sentence ends)
+    if (call > mx + 1.5) return ['.', '!', '?'].map((w) => ID.get(w)).reduce((a, b) => (L[b] > L[a] ? b : a));
     let sum = 0; for (let i = 0; i < n; i++) { const p = exp((L[i] - mx) / T); sum += L[i] = p < 0.02 ? 0 : p; }
     let r = this.R() * sum; for (let i = 0; i < n; i++) if ((r -= L[i]) < 0 && L[i] > 0) return i;
     return ID.get('<end>');
@@ -199,7 +204,7 @@ export function sentence(w, fill) {
   let s = '', start = true, hands = null;
   for (let i = 0; i < w.length; i++) {
     let q = w[i]; if (q[0] === '*') { hands = q.slice(1, -1); continue; }
-    if (q === '.' || q === ',' || q === '!' || q === '?') { s += q; if (q !== ',') start = true; continue; }
+    if (q === '.' || q === ',' || q === '!' || q === '?') { if (q !== ',') { start = true; if (s.endsWith(',')) s = s.slice(0, -1); } s += q; continue; }
     if (q[0] === '@') q = fill(q.slice(1), w[i - 1]);
     s += (s ? ' ' : '') + (start ? q[0].toUpperCase() + q.slice(1) : q); start = false;
   }
