@@ -154,6 +154,7 @@ export class Game {
     this.world.lights.rebuild(this.world.chunks.nearKeys, this.world.chunks.nearPos);
     progress(0.92, 'Starting systems...');
     this.fx = new Effects(this.scene, preset);
+    this.fx.setGround((x, z, y) => this.world.layout.groundHeight(x, z, y));
     // ~1 in 7 manholes vents steam (deterministic by position)
     this.fx.setSteamSources(this.world.planner.props.filter((q) => q.type === 'manhole' && ((Math.floor(q.x * 7.31 + q.z * 3.17) % 7) + 7) % 7 === 0));
     this.debris = new Debris(this.scene, this.world.props.defs, (x, z) => this.world.layout.groundHeight(x, z), 40);

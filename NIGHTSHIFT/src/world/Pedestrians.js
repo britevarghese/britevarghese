@@ -3,6 +3,7 @@
 // ones nearest the camera (preset.people: 4-16) are realistic rigged characters (player/Human.js, dressed as that person
 // and undressed when they walk away); the rest are low-poly figures in the same colours, rendered
 // with a handful of InstancedMeshes (torso/head, legs, arms). Distance LOD: limbs only near the camera.
+import { Near } from '../core/Near.js';
 import { Ragdoll } from './Ragdoll.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -53,7 +54,8 @@ export class Pedestrians {
     const wrap = clean(new THREE.CylinderGeometry(0.17, 0.215, 1, 10, 1, true).translate(0, -0.5, 0));
     const shoe = clean(new THREE.BoxGeometry(0.1, 0.07, 0.24).translate(0, -0.85, 0.04));
     const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 });
-    const mk = (geo) => { const m = new THREE.InstancedMesh(geo, mat, max); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3); m.count = 0; m.frustumCulled = false; m.castShadow = true; scene.add(m); return m; };
+    this.near = new Near();   // (each placed anew every frame, from an origin near the camera)
+    const mk = (geo) => { const m = this.near.add(new THREE.InstancedMesh(geo, mat, max)); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3); m.count = 0; m.frustumCulled = false; m.castShadow = true; scene.add(m); return m; };
     this.meshTorso = mk(torso); this.meshHead = mk(mergeGeometries([head, neck]));
     this.meshLegL = mk(leg); this.meshLegR = mk(leg); this.meshArmL = mk(arm); this.meshArmR = mk(arm);
     this.meshHair = mk(hair); this.meshWrap = mk(wrap); this.meshWrap.material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, side: THREE.DoubleSide });
@@ -63,7 +65,7 @@ export class Pedestrians {
     const canopy = new THREE.ConeGeometry(0.56, 0.26, 8, 1, true).translate(0, 0.13, 0);
     const pole = new THREE.CylinderGeometry(0.012, 0.012, 0.75, 4).translate(0, -0.3, 0);
     const umb = mergeGeometries([clean(canopy), clean(pole)]);
-    this.meshUmb = new THREE.InstancedMesh(umb, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, side: THREE.DoubleSide }), max);
+    this.meshUmb = this.near.add(new THREE.InstancedMesh(umb, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, side: THREE.DoubleSide }), max));
     this.meshUmb.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3);
     this.meshUmb.count = 0; this.meshUmb.frustumCulled = false; this.meshUmb.castShadow = true; scene.add(this.meshUmb);
     this.rain = 0;
@@ -252,7 +254,7 @@ export class Pedestrians {
     // (which way the camera looks; just arrived somewhere - the start, a lift, a mission - the street fills at once)
     const E = camera.matrixWorld.elements, fl = hyp(E[8], E[10]) || 1; this._fx = -E[8] / fl; this._fz = -E[10] / fl;
     if (this._lx === undefined || hyp(focus.x - this._lx, focus.z - this._lz) > 60) this._freshT = 6; else if (this._freshT > 0) this._freshT -= dt;
-    this._lx = focus.x; this._lz = focus.z;
+    this._lx = focus.x; this._lz = focus.z; this.near.at(focus.x, focus.z);
     const want = this.max * (1 - this.rain * 0.5) * (this.timeK ?? 1);
     if (this.peds.length < want && this.R() < 0.6 * (1 - this.rain * 0.6)) this._spawn(focus);
     if (this.layout.standSpots && (this._grpT = (this._grpT || 0) - dt) <= 0) {

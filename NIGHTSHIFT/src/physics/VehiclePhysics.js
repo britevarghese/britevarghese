@@ -1,6 +1,6 @@
 // VehiclePhysics: arcade-realistic single-track (bicycle) tire model with weight transfer,
-// friction circle, handbrake drifting with assists, automatic gearbox, nitrous, a 3-DOF
-// sprung body (heave/pitch/roll) for visible suspension, airborne flight and collisions.
+// friction circle, handbrake drifting with assists, automatic gearbox, nitrous, a body standing on a spring and a
+// damper at every wheel (heave/pitch/roll; droop, bump stops, wheels that leave the road), flight and collisions.
 //
 // Frame: yaw θ, forward f = (sinθ, 0, cosθ), left l = (cosθ, 0, -sinθ).
 // Positive steer input = right; positive δ (wheel angle) = left (ISO convention).
@@ -8,6 +8,7 @@ import { clamp, lerp, sign, approach } from '../core/util.js';
 import { obbOverlap, contactPoint } from './Collision.js';
 
 const G = 9.81;
+const DROOP = 0.12, BUMP = 0.085, CRUSH = 0.17; // the springs' travel down and up from rest, and the very end of it, m
 const NO_CONTROL = Object.freeze({ throttle: 0, brake: 0, steer: 0, handbrake: 0, nitro: false });
 const TMP = [];
 
@@ -29,7 +30,7 @@ export class VehicleState {
     this.steer = 0; this.throttle = 0; this.brake = 0; this.handbrake = 0;
     this.nitro = 1; this.nitroActive = false;
     this.damage = 0; this.onGround = true; this.drifting = false; this.slip = 0;
-    this.wheelAngle = [0, 0, 0, 0]; this.wheelComp = [0, 0, 0, 0]; this.wheelOff = [0, 0, 0, 0]; this.wheelSpin = 0; this.groundY = 0;
+    this.wheelAngle = [0, 0, 0, 0]; this.wheelComp = [0, 0, 0, 0]; this.wheelOff = [0, 0, 0, 0]; this.wheelSpin = 0; this.wheelSpinF = 0; this.groundY = 0;
   }
   toJSON() { return { p: [this.x, this.y, this.z], yaw: this.yaw, v: [this.vx, this.vy, this.vz], r: this.yawRate, rpm: this.rpm, g: this.gear, s: this.steer, n: this.nitroActive, d: this.damage }; }
 }
@@ -41,13 +42,32 @@ export class VehiclePhysics {
     this.s = new VehicleState();
     this.derive();
     // internal
-    this.vUp = 0; this.pitchDyn = 0; this.pitchVel = 0; this.rollDyn = 0; this.rollVel = 0;
+    this.vUp = 0; this.pitchA = 0; this.pitchVel = 0; this.rollA = 0; this.rollVel = 0;   // the body's rise, nose-up and lean
+    this.swayP = 0; this.swayPV = 0; this.swayR = 0; this.swayRV = 0;
+    this.load = 1; this.grade = 0; this.bank = 0; // weight on the tyres (1 = its own), the road's slope along and across
     this.axPrev = 0; this.ayPrev = 0; this.delta = 0; this.shiftTimer = 0; this.airTime = 0;
-    this.rearGripMul = 1; this.reverse = false; this.wheelspin = 0; this.airPitch = 0;
-    this.groundPrev = 0; this.events = [];
+    this.rearGripMul = 1; this.reverse = false; this.wheelspin = 0;
+    this.events = [];
     this.lastImpact = 0;
-    this.corners = [[0, 0], [0, 0], [0, 0], [0, 0]];
-    this.groundH = [0, 0, 0, 0];
+    this.setHubs(null);
+  }
+
+  // Where the wheels are: [{ f (metres ahead of the middle), l (to the left) }, ...], front left, front right, rear left,
+  // rear right, then any more (a lorry's other axles); two for a motorcycle, front and rear. The model's own, or without
+  // one the axles of the catalog. Each carries its share of the weight on a spring as stiff as that share, so that the
+  // car stands level on level ground whatever the wheels
+  setHubs(hubs) {
+    const p = this.p, hw = p.trackWidth / 2;
+    this.hubs = (hubs?.length >= 2 ? hubs : p.bike ? [{ f: p.a, l: 0 }, { f: -p.b, l: 0 }] : [{ f: p.a, l: hw }, { f: p.a, l: -hw }, { f: -p.b, l: hw }, { f: -p.b, l: -hw }]).map((h) => ({ f: h.f, l: h.l, share: 0 }));
+    const H = this.hubs, n = H.length;
+    let S1 = 0, S2 = 0; for (const h of H) { S1 += h.f; S2 += h.f * h.f; }
+    const det = n * S2 - S1 * S1;
+    let sum = 0; for (const h of H) { h.share = det > 1e-6 ? Math.max(0.03, (S2 - S1 * h.f) / det) : 1 / n; sum += h.share; }
+    let ff = 0, ll = 0; this.fMean = S1 / n; let vf = 0;
+    for (const h of H) { h.share /= sum; ff += h.share * h.f * h.f; ll += h.share * h.l * h.l; vf += (h.f - this.fMean) ** 2; }
+    this.ff = ff; this.ll = ll; this.varF = vf; this.varL = H.reduce((a, h) => a + h.l * h.l, 0);
+    this.corners = H.map(() => [0, 0]); this.groundH = H.map(() => 0); this.tyreH = null;
+    const s = this.s; s.wheelComp = H.map(() => 0); s.wheelOff = H.map(() => 0);
   }
 
   derive() {
@@ -69,9 +89,9 @@ export class VehiclePhysics {
     s.x = x; s.z = z; s.yaw = yaw;
     s.y = y ?? (this.world ? this.world.layout.groundHeight(x, z) : 0);
     s.vx = s.vy = s.vz = 0; s.yawRate = 0; this.vUp = 0; s.speed = 0; s.gear = 1;
-    this.pitchDyn = this.rollDyn = this.pitchVel = this.rollVel = 0;
+    this.pitchVel = this.rollVel = this.swayP = this.swayPV = this.swayR = this.swayRV = 0; this.load = 1; this.tyreH = null; // (stood on its wheels at the next step)
     s.onGround = true; this.airTime = 0;
-    this.down = null; this.lean = 0; this.leanVel = 0; this.attP = this.attR = undefined;
+    this.down = null; this.lean = 0; this.leanVel = 0;
     // (put down where the map isn't built yet - a saved game far off, a teleport - it stood on whatever was there, the
     // bare hillside or nothing, and dropped onto the road when the road came in: held where it is until it's built)
     this.held = !!this.world?.kerala && y === undefined && !this.world.tileAt?.(x, z)?.ready;
@@ -86,7 +106,7 @@ export class VehiclePhysics {
     const p = this.p, s = this.s;
     if (this.held) {
       if (!this.world.tileAt?.(s.x, s.z)?.ready) { s.vx = s.vz = s.vy = 0; s.yawRate = 0; s.speed = 0; this.vUp = 0; return; }
-      this.held = false; s.y = this.world.layout.groundHeight(s.x, s.z); s.onGround = true;
+      this.held = false; s.y = this.world.layout.groundHeight(s.x, s.z); s.onGround = true; this.tyreH = null;
     }
     if (this.down) { this.down.t += dt; c = NO_CONTROL; }
     s.down = !!this.down;
@@ -142,6 +162,8 @@ export class VehiclePhysics {
     let Fzf = m * G * p.frontWeight - transfer + down * 0.45;
     let Fzr = m * G * (1 - p.frontWeight) + transfer + down * 0.55;
     Fzf = Math.max(Fzf, 200); Fzr = Math.max(Fzr, 200);
+    // light over a crest, heavy in a dip: the tyres hold as much as the springs press on them
+    const ld = clamp(this.load, 0.25, 1.3); Fzf *= ld; Fzr *= ld;
     if (!s.onGround) { Fzf = 0; Fzr = 0; }
 
     // ---------------------------------------------------------------- engine & gearbox
@@ -170,7 +192,8 @@ export class VehiclePhysics {
     let power = p.powerW * curve * (1 - dmg * 0.35) * (wantNitro ? 1 + p.nitroPower : 1);
     let Fdrive = 0;
     if (s.onGround) {
-      if (driveIn > 0) Fdrive = driveIn * power / Math.max(Math.abs(vx), 9);
+      // (uphill in a lower gear: more pull at a crawl, or a loaded bus stood still on a steep road)
+      if (driveIn > 0) Fdrive = driveIn * power / Math.max(Math.abs(vx), 9 - 6 * clamp((this.grade - 0.02) / 0.1, 0, 1));
       else if (driveIn < 0 && p.bike) Fdrive = driveIn * m * 1.2 * clamp((vx + 1.3) / 0.5, 0, 1); // no reverse gear: the rider paddles it back at walking pace
       else if (driveIn < 0) Fdrive = driveIn * power * 0.45 / Math.max(Math.abs(vx), 6) * clamp((vx + 10.5) / 2, 0, 1); // reverse tops out ~36 km/h
       if (this.shiftTimer > 0) Fdrive *= p.shiftFill ?? 0.25;
@@ -224,6 +247,13 @@ export class VehiclePhysics {
     const cosD = Math.cos(delta), sinD = Math.sin(delta);
     let ax = (Fxf * cosD - Fyf * sinD + Fxr + Fresist) / m;
     let ay = (Fxf * sinD + Fyf * cosD + Fyr) / m;
+    // the pull of a hill, along the road and across it (stopped, or nearly, with nothing pressed it is held: nobody
+    // leaves a car to roll away)
+    if (s.onGround && !(this.down)) {
+      const still = driveIn === 0 && Math.abs(vx) < 0.5;
+      if (!still) ax -= G * Math.sin(this.grade);
+      ay -= G * Math.sin(this.bank) * clamp((Math.abs(vx) - 1.5) / 4, 0, 1);
+    }
     let rdot = (p.a * (Fyf * cosD + Fxf * sinD) - p.b * Fyr) / p.inertia;
 
     // --- stability control (grip mode): never rotate faster than the tires can carry the car,
@@ -340,8 +370,10 @@ export class VehiclePhysics {
     this._vertical(dt, sn, cs);
 
     // ---------------------------------------------------------------- wheels (visual)
+    // (the front wheels roll with the road; the driven back ones spin up under power, and the handbrake holds them)
     const wheelSpeed = vx / R + (this.wheelspin * 25 + (hb ? -vx / R * 0.9 : 0)) * (s.onGround ? 1 : 0);
     s.wheelSpin += (s.onGround ? wheelSpeed : lerp(0, wheelSpeed, 0.98)) * dt;
+    s.wheelSpinF = (s.wheelSpinF ?? s.wheelSpin) + (vx / R + (p.drive === 'FWD' || awd ? this.wheelspin * 25 * (s.onGround ? 1 : 0) : 0)) * dt;
     s.wheelSteer = delta;
     this.lastWheelspin = this.wheelspin;
 
@@ -349,103 +381,92 @@ export class VehiclePhysics {
     if (this.world) this._collide(dt);
   }
 
+  // The body on its wheels. Each tyre follows the ground under it; between tyre and body a spring (as stiff as the weight
+  // it carries, `suspOmega` the body's own rate of bounce), a damper, a stop at each end of its travel. A wheel whose
+  // spring has run out carries nothing and hangs; with all of them hanging the car flies. The body's rise, its nose-up and
+  // its lean are what those forces, and braking, power and cornering, make of it
   _vertical(dt, sn, cs) {
-    const p = this.p, s = this.s;
-    const hw = p.trackWidth / 2, a = p.a, b = p.b;
-    // wheel ground heights: FL, FR, RL, RR (left = +l)
-    const pts = [[a, hw], [a, -hw], [-b, hw], [-b, -hw]];
-    const layout = this.world?.layout;
-    let hs = 0;
-    for (let i = 0; i < 4; i++) {
-      const [f, l] = pts[i];
-      const wx = s.x + sn * f + cs * l, wz = s.z + cs * f - sn * l;
-      this.corners[i][0] = wx; this.corners[i][1] = wz;
-      const h = layout ? layout.groundHeight(wx, wz, s.y) : 0;
-      this.groundH[i] = h; hs += h;
+    const p = this.p, s = this.s, H = this.hubs, n = H.length, gh = this.groundH, layout = this.world?.layout;
+    let mean = 0, pf = 0, rl = 0;
+    for (let i = 0; i < n; i++) {
+      const h = H[i], c = this.corners[i];
+      c[0] = s.x + sn * h.f + cs * h.l; c[1] = s.z + cs * h.f - sn * h.l;
+      const g = gh[i] = layout ? layout.groundHeight(c[0], c[1], s.y) : 0;
+      mean += g / n; pf += g * (h.f - this.fMean); rl += g * h.l;
     }
-    const gh = this.groundH;
-    // (the body rests at about the average of its wheels and leans with the ground: one side on a verge lower than the
-    // road leaves the car tilted, not held at road height with two wheels in the air; only a step too high for a tyre
-    // to sink into, more than 0.3 m, lifts it)
-    let hg = Math.max(hs / 4, Math.max(gh[0], gh[1], gh[2], gh[3]) - 0.3);
-    const terrainPitch = Math.atan2((gh[0] + gh[1]) / 2 - (gh[2] + gh[3]) / 2, a + b);
-    // bumper clearance: only the four wheels touch the ground, so on a crest or where a slope steepens the nose or tail
-    // would dig into the hill. Sample the ground under both ends and lift the body enough to clear it (never more than 0.45 m)
-    if (layout && !p.bike) {
-      const ends = [p.length / 2 - 0.1, -(p.length / 2 - 0.1)];
-      const tp = Math.tan(clamp(terrainPitch, -0.6, 0.6));
-      let need = hg;
-      for (const f of ends) {
-        const gE = layout.groundHeight(s.x + sn * f, s.z + cs * f, s.y);
-        need = Math.max(need, gE - f * tp - 0.16);
+    // the ground the wheels stand on, as a plane: its slope along and across, its height under the middle
+    const tp = clamp(pf / this.varF, -0.7, 0.7), tr = this.varL > 1e-4 ? clamp(rl / this.varL, -0.6, 0.6) : 0, hg = mean - tp * this.fMean;
+    const w = p.suspOmega, w2 = w * w, stiff = (p.suspensionStrength || 2.2) / 2.2;
+    if (!this.tyreH) { // just put down: standing on its wheels, at rest
+      this.tyreH = gh.slice(); s.y = Math.abs(s.y - hg) < 1.5 ? hg : s.y; this.pitchA = Math.atan(tp); this.rollA = Math.atan(tr); this.vUp = this.pitchVel = this.rollVel = 0; this.load = 1;
+    }
+    this.grade += (Math.atan(tp) - this.grade) * Math.min(1, dt * 10); this.bank += (Math.atan(tr) - this.bank) * Math.min(1, dt * 10);
+    // softer, GTA-like body: visible roll into corners (up to ~7 deg), dive and squat, a slight sway; stiffer
+    // suspension (car setup / upgrades) = less of it, quicker and better damped
+    const kp = 85 * stiff, cp = 2 * 0.46 * Math.sqrt(kp), z = 2 * p.suspensionDamping * w;
+    const sP = Math.sin(this.pitchA), cP = Math.cos(this.pitchA), sR = Math.sin(this.rollA), cR = Math.cos(this.rollA), TH = this.tyreH;
+    const smooth = 1 - Math.exp(-dt * 55), wasGround = s.onGround;
+    let F = 0, Tp = 0, Tr = 0, touching = 0, deep = 0, vg = 0;
+    for (let i = 0; i < n; i++) {
+      const h = H[i];
+      // (a tyre rolls over a sharp edge, it is not thrown up it in an instant)
+      const was = TH[i], d = gh[i] - was; TH[i] = Math.abs(d) > 1 ? gh[i] : was + d * smooth;
+      const up = clamp((TH[i] - was) / dt, -7, 7), body = s.y + h.f * sP + h.l * sR, x = TH[i] - body;
+      s.wheelComp[i] = x; vg += up * h.share;
+      if (gh[i] - body > deep) deep = gh[i] - body;
+      if (x < -DROOP) continue;                                  // (hanging: the road is further down than it reaches)
+      touching++;
+      const v = up - (this.vUp + h.f * cP * this.pitchVel + h.l * cR * this.rollVel);
+      let a = G + w2 * x + z * (v > 0 ? v / (1 + v * 0.45) : v);  // (a damper gives on a sharp blow, or a kerb would throw the car)
+      if (x > BUMP) a += (x - BUMP) * w2 * 5;                    // on the bump stop
+      if (a <= 0) continue;                                      // (a tyre can't pull the car down)
+      a *= h.share; F += a; Tp += a * h.f; Tr += a * h.l;
+    }
+    // the bumpers: over a crest, or where a slope steepens, the nose or tail would dig into the road. They scrape and ride over
+    if (layout && !p.bike) for (let k = 0; k < 2; k++) {
+      const f = (k ? -1 : 1) * (p.length / 2 - 0.1), x = layout.groundHeight(s.x + sn * f, s.z + cs * f, s.y) - 0.16 - (s.y + f * sP);
+      if (x > 0 && x < 1) {
+        const a = Math.max(0, w2 * 4 * x - z * 0.6 * (this.vUp + f * this.pitchVel));
+        F += a; Tp += a * f * 0.6; touching++;   // (resting on it, its wheels still have some hold: it can get itself off)
       }
-      hg = Math.min(need, hg + 0.45);
     }
-    const terrainRoll = Math.atan2((gh[0] + gh[2]) / 2 - (gh[1] + gh[3]) / 2, hw * 2);
-    const vg = (hg - this.groundPrev) / dt;
-    this.groundPrev = hg;
-    const gap = s.y - hg;
-    const wasGround = s.onGround;
-    if (gap > 0.2 || (!wasGround && gap > 0.0)) {
-      // airborne
-      s.onGround = false;
-      this.vUp -= G * dt;
-      this.airTime += dt;
-      // nose follows trajectory a little
-      const vh = Math.hypot(s.vx, s.vz);
-      this.airPitch = lerp(this.airPitch, clamp(Math.atan2(this.vUp, Math.max(vh, 5)) * 0.6, -0.4, 0.4), dt * 2);
-    } else {
-      if (!wasGround) {
-        const impact = -this.vUp;
-        if (impact > 2.5) this.events.push({ type: 'landing', intensity: clamp(impact / 12, 0, 1) });
-        this.pitchVel += clamp(-impact * 0.25, -1.5, 1.5) * (this.airPitch > 0 ? -1 : 1); // a thump, not a somersault
-        this.airTime = 0;
-      }
-      s.onGround = true;
-      const w = p.suspOmega;
-      const acc = w * w * (hg - s.y) - 2 * p.suspensionDamping * w * (this.vUp - clamp(vg, -6, 6));
-      this.vUp += acc * dt;
-      this.airPitch = lerp(this.airPitch, 0, dt * 8);
-      if (s.y < hg - 0.25) { s.y = hg - 0.25; this.vUp = Math.max(this.vUp, 0); }
-    }
+    s.onGround = touching > 0;
+    this.load += ((s.onGround ? F / G : 0) - this.load) * (1 - Math.exp(-dt * 14));
+    if (s.onGround && !wasGround) {
+      const impact = vg - this.vUp;
+      if (impact > 2.5) this.events.push({ type: 'landing', intensity: clamp(impact / 12, 0, 1) });
+      this.airTime = 0;
+    } else if (!s.onGround) this.airTime += dt;
+    this.vUp += (F - G) * dt;
     s.y += this.vUp * dt;
-    // sprung body dynamics (squat/dive/roll) — second-order springs
-    // stiffer suspension (car setup / upgrades) = less roll and dive, quicker and better damped
-    const stiff = (p.suspensionStrength || 2.2) / 2.2;
-    // softer, GTA-like body: visible roll into corners (up to ~7 deg), dive and squat, a slight sway
-    const kp = 85 * stiff, cp = 2 * 0.46 * Math.sqrt(kp);
-    const pitchT = clamp(this.axPrev * 0.0058 / stiff, -0.075, 0.06);
-    const rollT = clamp(this.ayPrev * 0.0078 / stiff, -0.12, 0.12);
-    this.pitchVel += (kp * (pitchT - this.pitchDyn) - cp * this.pitchVel) * dt;
-    this.pitchDyn += this.pitchVel * dt;
-    this.rollVel += (kp * (rollT - this.rollDyn) - cp * this.rollVel) * dt;
-    this.rollDyn += this.rollVel * dt;
-    if (p.bike) this._bikeAttitude(dt, terrainPitch);
+    // (the last of the travel is metal: the body never goes down onto its wheels further than this)
+    if (deep > CRUSH) { s.y += deep - CRUSH; if (this.vUp < Math.min(vg, 1)) this.vUp = Math.min(vg, 1); }
+    // nose up and lean: the springs' own turning force (their arm chosen so the body rocks at the rate the car was tuned to)
+    const Ip = w2 * this.ff / kp, Ir = this.ll > 1e-4 ? w2 * this.ll / kp : 0, own = z * kp / w2;   // (own: the dampers' share of the damping)
+    let aP = Tp / Ip, aR = Ir ? Tr / Ir : 0;
+    if (s.onGround) { aP -= Math.max(0, cp - own) * this.pitchVel; aR -= Math.max(0, cp - own) * this.rollVel; }
     else {
-      // the body follows the ground through a smoothing filter (raw 4-wheel angles jump on steep facets at speed and
-      // flung the car about); in the air it keeps its attitude, eases toward the flight path and levels out slowly
-      const tp = clamp(s.onGround ? terrainPitch : this.airPitch, -0.55, 0.55), tr = clamp(s.onGround ? terrainRoll : 0, -0.4, 0.4);
-      this.pitchDyn = clamp(this.pitchDyn, -0.25, 0.25); this.rollDyn = clamp(this.rollDyn, -0.25, 0.25);
-      const kAtt = 1 - Math.exp(-dt * (s.onGround ? 16 : 2.5));
-      this.attP = (this.attP ?? tp) + (tp - (this.attP ?? tp)) * kAtt;
-      this.attR = (this.attR ?? tr) + (tr - (this.attR ?? tr)) * (1 - Math.exp(-dt * (s.onGround ? 16 : 1.2)));
-      s.pitch = this.attP + this.pitchDyn;
-      s.roll = this.attR + this.rollDyn;
+      // in the air it keeps its attitude, the nose eased a little toward the way it flies
+      const want = clamp(Math.atan2(this.vUp, Math.max(Math.hypot(s.vx, s.vz), 5)) * 0.6, -0.4, 0.4);
+      aP = (want - this.pitchA) * 5 - this.pitchVel * 2.5; aR = -this.rollVel * 1.2;
     }
-    // per-wheel suspension compression (visual) : positive = compressed
-    for (let i = 0; i < 4; i++) {
-      const [f, l] = pts[i];
-      const bodyY = s.y + f * Math.sin(s.pitch) + l * Math.sin(s.roll) * (1);
-      const comp = gh[i] - bodyY - (i < 2 ? -this.pitchDyn * 0 : 0);
-      s.wheelComp[i] = clamp(s.onGround ? comp : -0.12, -0.13, 0.12);
-      s.wheelOff[i] = s.onGround ? clamp(gh[i] - s.y, -0.16, 0.7) : Math.max(-0.14, s.wheelOff[i] - 0.02);
-    }
+    this.pitchVel = clamp(this.pitchVel + aP * dt, -4, 4); this.rollVel = clamp(this.rollVel + aR * dt, -4, 4);
+    this.pitchA = clamp(this.pitchA + this.pitchVel * dt, -0.75, 0.75); this.rollA = clamp(this.rollA + this.rollVel * dt, -0.6, 0.6);
+    // and on top of it the sway the driver makes: squat and dive with the pedals, roll in the corners
+    const pitchT = s.onGround ? clamp(this.axPrev * 0.0058 / stiff, -0.075, 0.06) : 0, rollT = s.onGround ? clamp(this.ayPrev * 0.0078 / stiff, -0.12, 0.12) : 0;
+    this.swayPV += (kp * (pitchT - this.swayP) - cp * this.swayPV) * dt; this.swayP = clamp(this.swayP + this.swayPV * dt, -0.25, 0.25);
+    this.swayRV += (kp * (rollT - this.swayR) - cp * this.swayRV) * dt; this.swayR = clamp(this.swayR + this.swayRV * dt, -0.25, 0.25);
+    if (p.bike) this._bikeAttitude(dt); else { s.pitch = this.pitchA + this.swayP; s.roll = this.rollA + this.swayR; }
+    // where each wheel is drawn, above or below its place in a car standing level at s.y: on the ground under it, or
+    // hanging at the end of its spring
+    const qP = Math.sin(p.bike ? this.pitchA + this.swayP * 0.5 : s.pitch), qR = p.bike ? 0 : Math.sin(s.roll);
+    for (let i = 0; i < n; i++) s.wheelOff[i] = Math.max(gh[i], s.y + H[i].f * qP + H[i].l * qR - DROOP) - s.y;
     s.groundY = hg;
   }
 
   // Motorcycles: lean into the turn (tan(lean) = lateral g) instead of rolling out, wheelie when the
   // drive force would lift the front (a > g * rear-lever / cg height), stoppie under very hard braking.
-  _bikeAttitude(dt, terrainPitch) {
+  _bikeAttitude(dt) {
     const p = this.p, s = this.s;
     // lean = lateral g, plus the rider tipping it in on the steering input (counter-steer) so the bike
     // leans the moment you steer and then carves, like GTA; nearly upright at walking pace
@@ -466,7 +487,7 @@ export class VehiclePhysics {
     const wheelieG = G * p.wheelBase * (1 - p.frontWeight) / p.cgHeight * 0.62;
     const lift = s.onGround ? (this.axPrev > wheelieG ? clamp((this.axPrev - wheelieG) * 0.12, 0, 0.42) : this.axPrev < -G * 0.95 ? clamp((this.axPrev + G * 0.95) * 0.05, -0.16, 0) : 0) : 0;
     this.wheelie = approach(this.wheelie || 0, lift, dt * (lift > (this.wheelie || 0) ? 0.9 : 1.6));
-    s.pitch = (s.onGround ? terrainPitch : this.airPitch) + this.pitchDyn * 0.5 + this.wheelie;
+    s.pitch = this.pitchA + this.swayP * 0.5 + this.wheelie;
     s.roll = this.lean;
     s.wheelie = this.wheelie;
   }

@@ -3,6 +3,8 @@
 // instanced light glows / headlight ground beams. Never hundreds of individual car objects.
 import * as THREE from 'three';
 import { TrafficPlates } from '../vehicles/Plates.js';
+import { WHEEL_IDS } from '../vehicles/Axles.js';
+import { Near } from '../core/Near.js';
 import { beamRows } from '../renderer/GroundBeam.js';
 import { radialGlow, roadBeam, carPaintTexture, headlightTextures, taillightTextures } from '../renderer/Textures.js';
 import { clamp } from '../core/util.js';
@@ -53,15 +55,17 @@ export class TrafficRenderer {
     this._queue = []; this._job = null;
     for (const type of types) this.queueType(type);
     const cap = maxPerType * types.length * 4;
-    this.tires = new THREE.InstancedMesh(tireGeo, tireMat, cap);
-    this.rims = new THREE.InstancedMesh(rimGeo, rimMat, cap);
+    this.near = new Near();   // (every copy drawn here is placed anew each frame, from an origin near the camera)
+    this.tires = this.near.add(new THREE.InstancedMesh(tireGeo, tireMat, cap));
+    this.rims = this.near.add(new THREE.InstancedMesh(rimGeo, rimMat, cap));
     for (const m of [this.tires, this.rims]) { m.count = 0; m.frustumCulled = false; scene.add(m); }
     const gcap = maxPerType * types.length * 2;
     const quad = new THREE.PlaneGeometry(1, 1);
-    this.headGlow = new THREE.InstancedMesh(quad, new THREE.MeshBasicMaterial({ map: radialGlow('rgba(255,250,235,1)', 'rgba(220,230,255,0.3)'), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), gcap);
-    this.tailGlow = new THREE.InstancedMesh(quad, new THREE.MeshBasicMaterial({ map: radialGlow('rgba(255,60,50,1)', 'rgba(255,20,20,0.3)'), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), gcap);
+    this.headGlow = this.near.add(new THREE.InstancedMesh(quad, new THREE.MeshBasicMaterial({ map: radialGlow('rgba(255,250,235,1)', 'rgba(220,230,255,0.3)'), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), gcap));
+    this.tailGlow = this.near.add(new THREE.InstancedMesh(quad, new THREE.MeshBasicMaterial({ map: radialGlow('rgba(255,60,50,1)', 'rgba(255,20,20,0.3)'), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), gcap));
     // indicators: an amber lamp at each corner of the side a car is turning to, flashing
-    this.indGlow = new THREE.InstancedMesh(quad, new THREE.MeshBasicMaterial({ map: radialGlow('rgba(255,190,70,1)', 'rgba(255,120,0,0.4)'), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), 128);
+    // indicators: an amber lamp at each corner of the side a car is turning to, flashing
+    this.indGlow = this.near.add(new THREE.InstancedMesh(quad, new THREE.MeshBasicMaterial({ map: radialGlow('rgba(255,190,70,1)', 'rgba(255,120,0,0.4)'), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), 128));
     this.tailGlow.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(gcap * 3), 3);
     this.headGlow.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(gcap * 3), 3);
     // the light on the road ahead of each (see GroundBeam): all of them one mesh, laid on the road afresh every frame,
@@ -77,7 +81,7 @@ export class TrafficRenderer {
     this.ground = null;   // (x, z, y) -> the road's height there: the game's to give
     this.beams = new THREE.Mesh(bg, new THREE.MeshBasicMaterial({ map: roadBeam(), color: 0xfff0d8, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -6 }));
     this.beams.frustumCulled = false; this.beams.renderOrder = 5; this.beams.visible = false; scene.add(this.beams);
-    this.plates = new TrafficPlates(scene, 96);
+    this.plates = new TrafficPlates(scene, 96, this.near);
     for (const m of [this.headGlow, this.tailGlow, this.indGlow]) { m.count = 0; m.frustumCulled = false; m.renderOrder = 5; scene.add(m); }
   }
 
@@ -158,7 +162,7 @@ export class TrafficRenderer {
       for (const [k, list] of Object.entries(parts)) {
         if (!list.length) continue;
         const geo = list.length === 1 ? list[0] : mergeIndexed(list);
-        const mesh = new THREE.InstancedMesh(geo, k === 'paint' ? entry.paintMat : this.shared[k], maxPerType);
+        const mesh = this.near.add(new THREE.InstancedMesh(geo, k === 'paint' ? entry.paintMat : this.shared[k], maxPerType));
         mesh.count = 0; mesh.frustumCulled = false;
         mesh.castShadow = k === 'paint' && lodName === 'lod0'; mesh.receiveShadow = false;
         if (k === 'paint' || k === 'head' || k === 'tail') mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(maxPerType * 3), 3);
@@ -294,16 +298,16 @@ export class TrafficRenderer {
       const how = tint.get(m0), m = m0.clone(); if (how) m.color.setHex(0xffffff);
       const g = geos.length === 1 ? geos[0] : mergeGeometries(geos.map((x) => { if (!x.attributes.uv) x.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(x.attributes.position.count * 2), 2)); return x; }), false);
       if (!g) continue;
-      const mesh = new THREE.InstancedMesh(g, m, this.maxPerType);
+      const mesh = this.near.add(new THREE.InstancedMesh(g, m, this.maxPerType));
       mesh.count = 0; mesh.frustumCulled = false; mesh.castShadow = false;
       if (how) { mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(this.maxPerType * 3), 3); mesh.userData.tint = how; }
       this.scene.add(mesh); parts.push(mesh);
     }
     const H = this._helmet(r);
-    const hm = new THREE.InstancedMesh(H.shell, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, metalness: 0.05 }), this.maxPerType);
+    const hm = this.near.add(new THREE.InstancedMesh(H.shell, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, metalness: 0.05 }), this.maxPerType));
     hm.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(this.maxPerType * 3), 3);
     hm.count = 0; hm.frustumCulled = false; this.scene.add(hm); parts.push(hm); hm.userData.tint = 'helmet';
-    const vm = new THREE.InstancedMesh(H.visor, new THREE.MeshStandardMaterial({ color: 0x15181c, roughness: 0.15, metalness: 0.3 }), this.maxPerType);
+    const vm = this.near.add(new THREE.InstancedMesh(H.visor, new THREE.MeshStandardMaterial({ color: 0x15181c, roughness: 0.15, metalness: 0.3 }), this.maxPerType));
     vm.count = 0; vm.frustumCulled = false; this.scene.add(vm); parts.push(vm);
     return parts;
   }
@@ -324,6 +328,7 @@ export class TrafficRenderer {
   // cars: [{type, x, y, z, yaw, pitch, roll, color(THREE.Color), brake, spin, lod}]
   update(cars, camera, night, refl = null) {
     if (this._queue.length || this._job) this._pump(3);
+    this.near.at(camera.position.x, camera.position.z);
     // (the counts kept on the types themselves, the lists of them made once as they come in: a new object of string
     // keys, Object.entries and a forEach for each type every frame - and three new objects a wheel - made the traffic's
     // drawing a good part of a frame's garbage)
@@ -429,7 +434,7 @@ export class TrafficRenderer {
         const n = T._cnt[lod] || 0;
         if (T.imported) {
           const parts = T.lods[lod];
-          for (let pi = 0; pi < parts.length; pi++) { const pt = parts[pi]; pt.mesh.count = n * (pt.wheel ? 4 : 1); pt.mesh.visible = n > 0; pt.mesh.instanceMatrix.needsUpdate = true; if (pt.mesh.instanceColor) pt.mesh.instanceColor.needsUpdate = true; }
+          for (let pi = 0; pi < parts.length; pi++) { const pt = parts[pi]; pt.mesh.count = n * (pt.wheel ? T.kinds[pt.kd || 0].hubs.length : 1); pt.mesh.visible = n > 0; pt.mesh.instanceMatrix.needsUpdate = true; if (pt.mesh.instanceColor) pt.mesh.instanceColor.needsUpdate = true; }
           continue;
         }
         const V = T._lodV[lod];
@@ -467,6 +472,7 @@ TrafficRenderer.prototype._importSteps = function* (scene, src, man, max) {
   const root0 = src.getObjectByName('lod0');
   root0.updateMatrixWorld(true);
   const inv = new THREE.Matrix4();
+  let nHubs = 0; root0.traverse((o) => { if (/^wheel_[FR]\d?[LR]?$/.test(o.name)) nHubs++; });
   // the vertices a draw uses, each corner its own, as plain floats so parts can be merged: a model's attributes are
   // often packed (interleaved, quantized to normalized integers). Read through three's accessors a value at a time
   // (and made non-indexed first, the same again), this took seconds for the vehicle types
@@ -536,17 +542,20 @@ TrafficRenderer.prototype._importSteps = function* (scene, src, man, max) {
     inv.copy(root.matrixWorld).invert();
     const groups = new Map(); // key -> {kind, mat, geos}
     const wheelGroups = new Map();
-    // the wheel drawn at every hub: the front-left one, or the first wheel the model has (an autorickshaw has only
-    // the rear pair as separate wheels)
+    // the wheel drawn at a hub: the left front one, or the first there is; where the back ones are another size, or
+    // twins, the left rear one for those
     const hubName = (id) => { let f = null; root.traverse((o) => { if (!f && new RegExp(`^wheel_${id}(_\\d+)?$`).test(o.name)) f = o; }); return f; };
-    const srcHub = ['FL', 'RL', 'FR', 'RR'].find((id) => hubName(id)) || 'FL';
-    entry.wheelSide = srcHub[1] === 'R' ? -1 : 1;
+    const first = (ids) => ids.find((id) => hubName(id)), wOf = (id) => man?.wheels?.find((w) => w.id === id);
+    const srcF = first(['FL', 'F', 'RL', 'FR', 'RR', 'R']) || 'FL', srcR = first(['RL', 'R', 'RR']), wf = wOf(srcF), wr = wOf(srcR);
+    const two = srcR && srcR !== srcF && (srcF === 'F' && srcR === 'R' || (wf && wr && (Math.abs(wr.r / wf.r - 1) > 0.04 || Math.abs(wr.w / wf.w - 1) > 0.2)));
+    const srcs = two ? [srcF, srcR] : [srcF];
+    entry.kinds = srcs.map((id) => ({ side: /R$/.test(id) && id.length > 1 ? -1 : 1, hubs: [] }));
     const meshes = []; root.traverse((o) => { if (o.isMesh) meshes.push(o); });
     for (const o of meshes) {
       // which wheel (if any) this mesh spins with
       let w = o, hub = null, spin = false;
       // (the loader renames repeated node names, so the far LOD's are 'spin_1', 'wheel_RL_1', ...)
-      while (w && w !== root) { if (/^spin(_\d+)?$/.test(w.name)) spin = true; if (/^wheel_(FL|FR|RL|RR)(_\d+)?$/.test(w.name)) { hub = w; break; } w = w.parent; }
+      while (w && w !== root) { if (/^spin(_\d+)?$/.test(w.name)) spin = true; if (/^wheel_[FR]\d?[LR]?(_\d+)?$/.test(w.name)) { hub = w; break; } w = w.parent; }
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       const geo0 = o.geometry;
       const parts = geo0.groups?.length && mats.length > 1 ? geo0.groups.map((gr) => ({ mat: mats[gr.materialIndex], geo: sub(geo0, gr) })) : [{ mat: mats[0], geo: geo0 }];
@@ -554,12 +563,14 @@ TrafficRenderer.prototype._importSteps = function* (scene, src, man, max) {
         yield;
         if (mat.visible === false) continue;
         if (hub && spin) {
-          // one geometry per material, taken from the front-left wheel only (all four are the same wheel)
-          if (hub.name.slice(6, 8) !== srcHub) continue;
+          // one geometry per material and kind of wheel
+          const kd = srcs.indexOf(hub.name.replace(/^wheel_/, '').replace(/_\d+$/, ''));
+          if (kd < 0) continue;
           // relative to the hub (the instance matrix puts it on each wheel)
           const g = norm(geo, new THREE.Matrix4().copy(hub.matrixWorld).invert().multiply(o.matrixWorld));
-          if (!wheelGroups.has(mat.uuid)) wheelGroups.set(mat.uuid, { mat, geos: [] });
-          wheelGroups.get(mat.uuid).geos.push(g);
+          const wk = kd + mat.uuid;
+          if (!wheelGroups.has(wk)) wheelGroups.set(wk, { mat, kd, geos: [] });
+          wheelGroups.get(wk).geos.push(g);
           continue;
         }
         const g = norm(geo, new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
@@ -589,8 +600,8 @@ TrafficRenderer.prototype._importSteps = function* (scene, src, man, max) {
     }
     const parts = [];
     const add = (geo, mat, opts = {}) => {
-      const cap = max * (opts.wheel ? 4 : 1);
-      const mesh = new THREE.InstancedMesh(geo, mat, cap);
+      const cap = max * (opts.wheel ? Math.max(4, nHubs) : 1);
+      const mesh = this.near.add(new THREE.InstancedMesh(geo, mat, cap));
       mesh.count = 0; mesh.visible = false; mesh.frustumCulled = false;
       mesh.castShadow = lodName === 'lod0' && !opts.wheel && !/glass|lens/.test(opts.kind); mesh.receiveShadow = false;
       if (opts.color) mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
@@ -608,17 +619,21 @@ TrafficRenderer.prototype._importSteps = function* (scene, src, man, max) {
       yield;
     }
     for (const W of wheelGroups.values()) {
-      add(merge(W.geos), dressCarMaterial(W.mat), { kind: 'wheel', wheel: true });
+      add(merge(W.geos), dressCarMaterial(W.mat), { kind: 'wheel', wheel: true, kd: W.kd });
       yield;
     }
     entry.lods.push(parts);
   }
-  for (const id of ['FL', 'FR', 'RL', 'RR', 'F', 'R']) {  // (bikes: F / R on the centre line)
+  for (const id of WHEEL_IDS) {  // (in the order the traffic's springs have them)
     const h = root0.getObjectByName('wheel_' + id);
-    if (h) entry.hubs.push({ id, pos: h.position.clone(), front: id[0] === 'F', side: id[1] === 'R' ? -1 : 1 });
+    if (!h) continue;
+    const kd = entry.kinds.length > 1 && id[0] === 'R' ? 1 : 0;
+    entry.kinds[kd].hubs.push(entry.hubs.length);
+    entry.hubs.push({ id, pos: h.position.clone(), front: id[0] === 'F', side: id.length > 1 && id.endsWith('R') ? -1 : 1 });
   }
+  { const m = (c) => { const L = entry.hubs.filter((h) => h.front === c); return L.reduce((a, h) => a + h.pos.z, 0) / (L.length || 1); }; entry.zr = m(false); entry.wb = m(true) - entry.zr; }
   const hl = root0.getObjectByName('light_head_L')?.position, tl = root0.getObjectByName('light_tail_L')?.position;
-  entry.bike = entry.hubs.some((h) => h.id === 'F' || h.id === 'R');
+  entry.bike = entry.hubs.length === 2 && entry.hubs.some((h) => h.id === 'R');
   entry.head = hl ? hl.clone() : new THREE.Vector3(0.7, 0.7, (man?.length || 4.6) / 2 - 0.1);
   entry.tail = tl ? tl.clone() : new THREE.Vector3(0.7, 0.8, -(man?.length || 4.6) / 2 + 0.1);
   if (entry.bike) { entry.head.set(0, 0.95, (man?.length || 2) / 2 - 0.1); entry.tail.set(0, 0.8, -(man?.length || 2) / 2 + 0.08); }
@@ -626,7 +641,7 @@ TrafficRenderer.prototype._importSteps = function* (scene, src, man, max) {
   return entry;
 };
 
-const _hq = new THREE.Quaternion(), _hs = new THREE.Quaternion(), _hm = new THREE.Matrix4(), _hp = new THREE.Vector3(), _one = new THREE.Vector3(1, 1, 1), _X = new THREE.Vector3(1, 0, 0), _Y = new THREE.Vector3(0, 1, 0), _hc = new THREE.Color();
+const _hq = new THREE.Quaternion(), _hs = new THREE.Quaternion(), _hm = new THREE.Matrix4(), _hl = new THREE.Matrix4(), _hp = new THREE.Vector3(), _one = new THREE.Vector3(1, 1, 1), _X = new THREE.Vector3(1, 0, 0), _Y = new THREE.Vector3(0, 1, 0), _hc = new THREE.Color();
 // the lists of types, their parts and their riders the drawing goes through each frame: made again as types come in
 TrafficRenderer.prototype._lists = function () {
   this._typesV = this._typesN;
@@ -645,12 +660,17 @@ TrafficRenderer.prototype._placeImported = function (T, lod, n, carM, c, lightsO
     const pt = parts[pi];
     if (pt.wheel) {
       // (a plain loop: a closure for each wheel part of each car, every frame, before)
-      for (let k = 0; k < T.hubs.length; k++) {
-        const h = T.hubs[k];
-        _hq.setFromAxisAngle(_Y, h.front ? (c.steer || 0) : 0).multiply(_hs.setFromAxisAngle(_X, c.spin || 0));
-        if (h.side !== (T.wheelSide || 1)) _hq.multiply(_hs.setFromAxisAngle(_Y, Math.PI)); // the other side's wheels are that one turned round
-        _hm.compose(h.pos, _hq, _one).premultiply(carM);
-        pt.mesh.setMatrixAt(n * 4 + k, _hm);
+      // on the ground under it where the car has springs (c.wy: each wheel's height, the car standing level), or as part
+      // of a car further off; the front ones steered, the inner more than the outer; each rolling at its own size
+      const K = T.kinds[pt.kd || 0], wy = c.wy?.length === T.hubs.length ? c.wy : null, t = Math.tan(c.steer || 0), Rc = Math.abs(t) > 1e-3 ? T.wb / t : 0;
+      if (wy) _hl.makeRotationY(c.yaw).setPosition(c.x, c.y, c.z);
+      for (let j = 0; j < K.hubs.length; j++) {
+        const k = K.hubs[j], h = T.hubs[k];
+        _hq.setFromAxisAngle(_Y, !h.front ? 0 : Rc && !T.bike ? Math.atan2((h.pos.z - T.zr) * Math.sign(Rc), (Rc - h.pos.x) * Math.sign(Rc)) : c.steer || 0).multiply(_hs.setFromAxisAngle(_X, (c.spin || 0) * (T.hubs[0].pos.y / h.pos.y)));
+        if (h.side !== K.side) _hq.multiply(_hs.setFromAxisAngle(_Y, Math.PI)); // the other side's wheels are that one turned round
+        if (wy) _hm.compose(_hp.set(h.pos.x, h.pos.y + wy[k], h.pos.z), _hq, _one).premultiply(_hl);
+        else _hm.compose(h.pos, _hq, _one).premultiply(carM);
+        pt.mesh.setMatrixAt(n * K.hubs.length + j, _hm);
       }
       continue;
     }

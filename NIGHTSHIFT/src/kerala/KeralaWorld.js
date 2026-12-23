@@ -2,6 +2,7 @@
 // elevation (tools/kerala/build_tiles.py -> public/assets/world/kerala). Implements the parts of the
 // WorldManager interface the game relies on (layout.groundHeight, collision, districtAt, update, ...).
 // Coordinates: x = -east, z = north (metres) from Marine Drive, Kochi.
+import { nearTo } from '../core/Near.js';
 import * as THREE from 'three';
 import { IS_MOBILE } from '../core/QualityManager.js';
 import { mergeFast as mergeGeometries } from '../core/MergeFast.js';   // (three's, with a fast path: see there)
@@ -421,7 +422,7 @@ export class KeralaWorld {
     t.busStops = yield* this._setBackSteps(t, t.busStops, 1.9, 0.9);
     // tea stalls
     if (t.teaShops?.length && this.teaGeo) {
-      const im = new THREE.InstancedMesh(this.teaGeo, this.M.klStop, t.teaShops.length), sg = new THREE.InstancedMesh(this.teaSignGeo, this.M.klTeaSign, t.teaShops.length);
+      const im = new THREE.InstancedMesh(this.teaGeo, this.M.klStop, t.teaShops.length), sg = new THREE.InstancedMesh(this.teaSignGeo, this.M.klTeaSign, t.teaShops.length); for (const m of [im, sg]) nearTo(m, t.teaShops[0].x, t.teaShops[0].z);
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
       t.teaShops.forEach((b, i) => { m4.compose(v.set(b.x, this.groundHeight(b.x, b.z), b.z), q.setFromAxisAngle(up, b.yaw), one); im.setMatrixAt(i, m4); sg.setMatrixAt(i, m4); });
       for (const m of [im, sg]) { m.computeBoundingSphere(); m.castShadow = m === im; this.root.add(m); }
@@ -434,7 +435,7 @@ export class KeralaWorld {
     }
     // bus shelters at the stops the lane graph placed
     if (t.busStops?.length && this.stopGeo) {
-      const im = new THREE.InstancedMesh(this.stopGeo, this.M.klStop, t.busStops.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
+      const im = nearTo(new THREE.InstancedMesh(this.stopGeo, this.M.klStop, t.busStops.length), t.busStops[0].x, t.busStops[0].z), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
       t.busStops.forEach((b, i) => { im.setMatrixAt(i, m4.compose(v.set(b.x, this.groundHeight(b.x, b.z), b.z), q.setFromAxisAngle(up, b.yaw), one)); });
       im.computeBoundingSphere(); im.name = 'busStops'; im.castShadow = true;
       this.root.add(im); t.stopMesh = im;
@@ -805,6 +806,7 @@ export class KeralaWorld {
     const M = this.sigMeshes, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3(), c = new THREE.Color();
     const ON = [0xff2a1a, 0xffb020, 0x30ff70], OFF = [0x2a0806, 0x2a1c06, 0x062a10];
     let n = 0;
+    for (const m of [M.pole, M.head, ...M.lamps, M.stop]) nearTo(m, p.x, p.z);
     for (const [node, S] of this.lanes.signals) {
       if (Math.abs(S.x - p.x) > 500 || Math.abs(S.z - p.z) > 500) continue;
       for (const H of S.heads) {

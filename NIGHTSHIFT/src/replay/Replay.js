@@ -7,7 +7,7 @@ import { clamp, lerp } from '../core/util.js';
 
 const RATE = 1 / 30;
 const LENGTH = 15;
-const KEYS = ['x', 'y', 'z', 'yaw', 'pitch', 'roll', 'vx', 'vz', 'speed', 'brake', 'wheelSpin', 'wheelSteer', 'yawRate'];
+const KEYS = ['x', 'y', 'z', 'yaw', 'pitch', 'roll', 'vx', 'vz', 'speed', 'brake', 'wheelSpin', 'wheelSpinF', 'wheelSteer', 'yawRate', 'wheelie'];
 const ANGLES = new Set(['yaw', 'pitch', 'roll']);
 export const REPLAY_CAMS = ['AUTO', 'CHASE', 'TRACKSIDE', 'HELICOPTER', 'BUMPER', 'WHEEL'];
 const SPEEDS = [0.1, 0.25, 0.5, 1];
@@ -30,10 +30,10 @@ function snapInto(o, s) {
 }
 function mix(a, b, t, out) {
   for (const k of KEYS) out[k] = ANGLES.has(k) ? lerpAngle(a[k], b[k], t) : lerp(a[k], b[k], t);
-  if (a.wheelOff && out.wheelOff) for (let i = 0; i < 4; i++) out.wheelOff[i] = lerp(a.wheelOff[i], b.wheelOff[i], t);
+  if (a.wheelOff && out.wheelOff) for (let i = 0; i < a.wheelOff.length; i++) out.wheelOff[i] = lerp(a.wheelOff[i], b.wheelOff[i] ?? a.wheelOff[i], t);
   out.nitroActive = t < 0.5 ? a.nitroActive : b.nitroActive; out.drifting = a.drifting; out.onGround = a.onGround;
 }
-const TRAFFIC_KEYS = ['x', 'y', 'z', 'yaw', 'pitch', 'roll', 'spin', 'brake', 'dist'];
+const TRAFFIC_KEYS = ['x', 'y', 'z', 'yaw', 'pitch', 'roll', 'spin', 'steer', 'brake', 'dist'];
 
 const _v = new THREE.Vector3(), _t = new THREE.Vector3();
 
@@ -75,6 +75,7 @@ export class Replay {
       // and every frame of the replay threw an error)
       o.id = c.id; o.parked = c.parked; o.riderOff = c.riderOff; o.footDown = c.footDown; o.state = c.state; o.pulled = c.pulled;
       for (let k = 0; k < TRAFFIC_KEYS.length; k++) o[TRAFFIC_KEYS[k]] = c[TRAFFIC_KEYS[k]];
+      if (c.wy) { const w = o._wy ||= []; w.length = c.wy.length; for (let k = 0; k < w.length; k++) w[k] = c.wy[k]; o.wy = w; } else o.wy = null;
     }
     fr.traffic.length = R.length;
     this.frames.push(fr);
@@ -145,6 +146,7 @@ export class Replay {
       const cb = bt.get(ca.ref) || ca;
       const o = { type: ca.type, color: ca.color, lod: ca.lod, spec: ca.spec, id: ca.id, parked: ca.parked, riderOff: ca.riderOff, footDown: ca.footDown, state: ca.state, pulled: ca.pulled };
       for (const key of TRAFFIC_KEYS) o[key] = key === 'yaw' ? lerpAngle(ca.yaw, cb.yaw, k) : lerp(ca[key], cb[key], k);
+      o.wy = k < 0.5 ? ca.wy : cb.wy;
       list.push(o);
     }
   }

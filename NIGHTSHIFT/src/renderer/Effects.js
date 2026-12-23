@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { smokePuff, radialGlow, skidTex } from './Textures.js';
 import { clamp } from '../core/util.js';
+import { Near } from '../core/Near.js';
 
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
 
@@ -23,7 +24,7 @@ class SmokePool {
       const mesh = new THREE.InstancedMesh(geo, mat, max);
       mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3);
       mesh.frustumCulled = false; mesh.count = 0; mesh.renderOrder = 6;
-      scene.add(mesh);
+      scene.add((this.near ||= new Near()).add(mesh));
       this.buckets.push(mesh);
     }
   }
@@ -33,6 +34,7 @@ class SmokePool {
   }
   update(dt, camera) {
     const counts = [0, 0, 0, 0];
+    this.near.at(camera.position.x, camera.position.z);
     const q = camera.quaternion;
     for (let i = this.parts.length - 1; i >= 0; i--) {
       const p = this.parts[i];
@@ -66,20 +68,21 @@ class SparkPool {
     this.mesh = new THREE.InstancedMesh(geo, mat, max);
     this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3);
     this.mesh.frustumCulled = false; this.mesh.count = 0; this.mesh.renderOrder = 7;
-    scene.add(this.mesh);
+    this.near = new Near(); scene.add(this.near.add(this.mesh));
   }
   emit(x, y, z, vx, vy, vz, life = 0.5, size = 0.12, color = 0xffc070) {
     if (this.parts.length >= this.max) this.parts.shift();
-    this.parts.push({ x, y, z, vx, vy, vz, life, age: 0, size, color });
+    this.parts.push({ x, y, z, vx, vy, vz, life, age: 0, size, color, floor: this.ground ? this.ground(x, z, y) + 0.05 : 0.05 });
   }
   update(dt, camera) {
     let n = 0;
+    this.near.at(camera.position.x, camera.position.z);
     for (let i = this.parts.length - 1; i >= 0; i--) {
       const p = this.parts[i];
       p.age += dt;
       if (p.age >= p.life) { this.parts.splice(i, 1); continue; }
       p.vy -= 9.8 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
-      if (p.y < 0.05) { p.y = 0.05; p.vy *= -0.4; p.vx *= 0.7; p.vz *= 0.7; }
+      if (p.y < p.floor) { p.y = p.floor; p.vy *= -0.4; p.vx *= 0.7; p.vz *= 0.7; }
       const k = 1 - p.age / p.life;
       _m.compose(_p.set(p.x, p.y, p.z), camera.quaternion, _s.set(p.size * (0.6 + k), p.size * (0.6 + k), 1));
       this.mesh.setMatrixAt(n, _m);
@@ -128,7 +131,13 @@ class SkidMarks {
       if (Math.hypot(prev.cx - x, prev.cz - z) < 0.35) return;
       const i = this.next;
       const pos = this.mesh.geometry.attributes.position, col = this.mesh.geometry.attributes.color;
-      pos.array.set([...prev.l, ...prev.r, ...l, ...r], i * 12);
+      // (from an origin near by, the marks already there moved with it: see core/Near.js)
+      const O = this.mesh.position;
+      if (Math.abs(x - O.x) > 1500 || Math.abs(z - O.z) > 1500) {
+        const ox = Math.round(x), oz = Math.round(z), a = pos.array; for (let k = 0; k < a.length; k += 3) { a[k] += O.x - ox; a[k + 2] += O.z - oz; }
+        O.set(ox, 0, oz);
+      }
+      let o = i * 12; for (const c of [prev.l, prev.r, l, r]) { pos.array[o++] = c[0] - O.x; pos.array[o++] = c[1]; pos.array[o++] = c[2] - O.z; }
       const a0 = prev.a, a1 = clamp(intensity, 0, 1) * 0.92;
       col.array.set([1, 1, 1, a0, 1, 1, 1, a0, 1, 1, 1, a1, 1, 1, 1, a1], i * 16);
       pos.needsUpdate = true; col.needsUpdate = true;
@@ -155,6 +164,9 @@ export class Effects {
     this.scale = k;
   }
 
+  // the height of the ground, for whatever rises from it, falls on it or bounces off it
+  setGround(f) { this.ground = this.sparks.ground = this.splash.ground = f; }
+
   // manholes that vent steam (city atmosphere); picked once from the planner's props
   setSteamSources(list) { this.steamSources = list; this._steamT = 0; }
 
@@ -166,7 +178,7 @@ export class Effects {
       if (d > 120) continue;
       if (Math.random() < dt * 6 * rate) {
         const r = () => Math.random() - 0.5;
-        this.steam.emit(v.x + r() * 0.5, 0.15, v.z + r() * 0.5, r() * 0.4, 0.9 + Math.random() * 0.8, r() * 0.4, 0.7 + Math.random() * 0.4, 3.5 + Math.random() * 1.5, 3.2, 1);
+        this.steam.emit(v.x + r() * 0.5, (v.y || 0) + 0.15, v.z + r() * 0.5, r() * 0.4, 0.9 + Math.random() * 0.8, r() * 0.4, 0.7 + Math.random() * 0.4, 3.5 + Math.random() * 1.5, 3.2, 1);
       }
     }
   }
@@ -179,23 +191,30 @@ export class Effects {
     const sn = Math.sin(s.yaw), cs = Math.cos(s.yaw);
     const wet = env?.wetness || 0;
     const speed = Math.hypot(s.vx, s.vz);
-    for (let i = 0; i < 4; i++) {
+    // (where the wheels are, and at the road's height there: at sea level, as it was, all the smoke, dust and spray of a
+    // drive in Kerala was under the ground)
+    const P = v.physics, H = P.hubs, soft = !!P.world?.layout?.offRoad?.(s.x, s.z);
+    for (let i = 0; i < H.length; i++) {
       const key = v.id + ':' + i;
-      const [wx, wz] = v.physics.corners[i];
-      const front = i < 2;
+      const [wx, wz] = P.corners[i], wy = P.groundH[i] || 0;
+      const front = H[i].f > 0;
       // fronts only scrub visibly when the car is well sideways
       const marks = front ? s.drifting && s.slip > 0.3 && speed > 6 : slide && speed > 3;
       if (marks && s.onGround) {
-        const onRoad = s.y < 0.1;
-        this.skids.add(key, wx, (v.physics.groundH[i] || 0) + 0.02, wz, sn, cs, 0.26, intensity * (front ? 0.45 : 1) * (1 - wet * 0.6));
+        const onRoad = !soft;
+        this.skids.add(key, wx, wy + 0.02, wz, sn, cs, 0.26, intensity * (front ? 0.45 : 1) * (1 - wet * 0.6));
         if (!front && Math.random() < dt * 30 * this.scale) {
           const pool = onRoad ? this.smoke : this.dust;
-          pool.emit(wx + (Math.random() - 0.5) * 0.3, 0.3, wz + (Math.random() - 0.5) * 0.3, -s.vx * 0.12 + (Math.random() - 0.5), 0.5 + Math.random() * 0.5, -s.vz * 0.12 + (Math.random() - 0.5), 0.7 + intensity * 0.6, 1.3 + intensity * 1.0, 2.3, wet > 0.5 ? 0.8 : 1);
+          pool.emit(wx + (Math.random() - 0.5) * 0.3, wy + 0.3, wz + (Math.random() - 0.5) * 0.3, -s.vx * 0.12 + (Math.random() - 0.5), 0.5 + Math.random() * 0.5, -s.vz * 0.12 + (Math.random() - 0.5), 0.7 + intensity * 0.6, 1.3 + intensity * 1.0, 2.3, wet > 0.5 ? 0.8 : 1);
         }
       } else this.skids.lift(key);
+      // dust off a dry verge or a dirt road
+      if (!front && soft && wet < 0.3 && speed > 5 && s.onGround && Math.random() < dt * (4 + speed) * this.scale) {
+        this.dust.emit(wx + (Math.random() - 0.5) * 0.3, wy + 0.15, wz + (Math.random() - 0.5) * 0.3, -s.vx * 0.05 + (Math.random() - 0.5), 0.5 + Math.random() * 0.7, -s.vz * 0.05 + (Math.random() - 0.5), 0.5 + speed * 0.03, 1.1, 2.6, 0.9 + Math.random() * 0.2);
+      }
       // rain spray behind tires
       if (!front && wet > 0.4 && speed > 12 && s.onGround && Math.random() < dt * 30 * this.scale) {
-        this.smoke.emit(wx, 0.3, wz, -s.vx * 0.2, 0.8, -s.vz * 0.2, 0.6, 0.6, 3, 0.9);
+        this.smoke.emit(wx, wy + 0.3, wz, -s.vx * 0.2, 0.8, -s.vz * 0.2, 0.6, 0.6, 3, 0.9);
       }
     }
     // damaged engine smoke
@@ -204,7 +223,9 @@ export class Effects {
     }
   }
 
+  // (y: above the ground there)
   impact(x, y, z, nx, nz, strength, vx = 0, vz = 0) {
+    if (this.ground) y += this.ground(x, z);
     const n = Math.floor((6 + strength * 30) * this.scale) + 2;
     for (let i = 0; i < n; i++) {
       const sp = 3 + Math.random() * 8 * strength;
@@ -222,7 +243,7 @@ export class Effects {
     const n = Math.floor(dt * 160 * rain * this.scale);
     for (let i = 0; i < n; i++) {
       const x = camPos.x + (Math.random() - 0.5) * 30, z = camPos.z + (Math.random() - 0.5) * 30;
-      this.splash.emit(x, 0.05, z, (Math.random() - 0.5) * 0.6, 0.8 + Math.random(), (Math.random() - 0.5) * 0.6, 0.18, 0.05, 0x8090a0);
+      this.splash.emit(x, (this.ground ? this.ground(x, z, camPos.y) : 0) + 0.05, z, (Math.random() - 0.5) * 0.6, 0.8 + Math.random(), (Math.random() - 0.5) * 0.6, 0.18, 0.05, 0x8090a0);
     }
   }
 

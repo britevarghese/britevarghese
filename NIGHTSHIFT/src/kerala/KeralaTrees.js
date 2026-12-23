@@ -779,6 +779,7 @@ export class KeralaTrees {
 
   *_refillSteps(px, pz, tiles) {
     const R = this.U.uR.value + 70, m4 = new THREE.Matrix4(), col = new THREE.Color(), n = new Array(KINDS).fill(0), nm = new Array(KINDS).fill(0);
+    const ox = Math.round(px), oz = Math.round(pz);   // (placed from here, not from the map's corner: see core/Near.js)
     const RM = this.modelR + (this.imp?.ready ? 40 : 60);   // (the real models: everything they might show before the next refill)
     // (the arrays filled, one set per mesh list: made again when the meshes are)
     if (this._stage?.hi !== this.hi || this._stage?.models !== this.hiModel) {
@@ -804,7 +805,7 @@ export class KeralaTrees {
           if ((x - px) ** 2 + (z - pz) ** 2 > R * R) continue;
           const k = d.P[i * 7 + 3], mesh = this.hi[k];
           if (n[k] >= mesh.instanceMatrix.count) continue;
-          this._matrix(m4, d.P, i, x, z).toArray(S.m[k], n[k] * 16);
+          this._matrix(m4, d.P, i, x - ox, z - oz).toArray(S.m[k], n[k] * 16);
           this._tint(col, k, d.P[i * 7 + 6]).toArray(S.c[k], n[k] * 3); n[k]++;
           const mm = this.hiModel[k];
           if (mm && nm[k] < mm[0].instanceMatrix.count && (x - px) ** 2 + (z - pz) ** 2 < RM * RM) {
@@ -816,7 +817,7 @@ export class KeralaTrees {
       }
     }
     // in, all at once
-    this.hi.forEach((m, k) => { m.instanceMatrix.array.set(S.m[k].subarray(0, n[k] * 16)); m.instanceColor.array.set(S.c[k].subarray(0, n[k] * 3)); m.count = n[k]; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; });
-    this.hiModel.forEach((mm, k) => { for (const m of mm || []) { m.instanceMatrix.array.set(S.mm[k].subarray(0, nm[k] * 16)); m.instanceColor.array.set(S.mc[k].subarray(0, nm[k] * 3)); m.count = nm[k]; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } });
+    this.hi.forEach((m, k) => { m.position.set(ox, 0, oz); m.instanceMatrix.array.set(S.m[k].subarray(0, n[k] * 16)); m.instanceColor.array.set(S.c[k].subarray(0, n[k] * 3)); m.count = n[k]; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; });
+    this.hiModel.forEach((mm, k) => { for (const m of mm || []) { m.position.set(ox, 0, oz); m.instanceMatrix.array.set(S.mm[k].subarray(0, nm[k] * 16)); m.instanceColor.array.set(S.mc[k].subarray(0, nm[k] * 3)); m.count = nm[k]; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } });
   }
 }

@@ -8,6 +8,7 @@ import { VehiclePhysics } from '../physics/VehiclePhysics.js';
 import { obbOverlap } from '../physics/Collision.js';
 import { bus } from '../core/EventBus.js';
 import { TRAFFIC_VEHICLES } from '../vehicles/VehicleCatalog.js';
+import { axlesOf } from '../vehicles/Axles.js';
 const hyp = (a, b) => Math.sqrt(a * a + b * b);   // (Math.hypot returned a fresh boxed number each call: garbage every frame)
 
 export const TYPE_SPECS = {
@@ -66,7 +67,7 @@ class TrafficCar {
     this.lod = 0; this.wheelR = 0; this.drawn = 0; this.fall = 0; this.slope = 0; this.kinT = 0; this.offT = 0; this.steer = 0;
     this.pulled = false; this.parked = false; this.riderOff = false; this.footDown = false; this.arriving = false;
     this.ckWait = false; this.ckHold = false; this.jamGo = false; this.jamHold = false; this.jamWait = 0; this.placed = false;
-    this.phys = null; this.dest = null; this.incident = null; this.lastStop = null; this.pullPath = null; this.why = null; this.whyCar = null;
+    this.phys = null; this.wy = null; this.dest = null; this.incident = null; this.lastStop = null; this.pullPath = null; this.why = null; this.whyCar = null;
     // proxy for impulse resolution with VehiclePhysics.resolvePair
     this.s2 = { x: 0, z: 0, vx: 0, vz: 0, yawRate: 0, damage: 0, yaw: 0 };
     this.p = { mass: sp.mass, inertia: sp.mass * (sp.l * sp.l + sp.w * sp.w) / 12, hx: sp.w / 2, hz: sp.l / 2 };
@@ -188,7 +189,7 @@ export class TrafficManager {
       if (lat > inMost) break;
       car.lat = lat; car.placed = false; this._place(car); car.yaw += twist;
       const w = this._wheelGround(car), b = this._wheelGround(car, 1.25);   // (and no corner of the body over a drop)
-      if (Math.max(...w) - Math.min(...w) < 0.3 && Math.max(...b) - Math.min(...b) < 0.4 && !this._footprintBlocked(car)) { ok = true; this._settle(car, w); break; }
+      if (Math.max(...w) - Math.min(...w) < 0.3 && Math.max(...b) - Math.min(...b) < 0.4 && !this._footprintBlocked(car)) { ok = true; this._settle(car); break; }
     }
     if (!ok) return;
     lane.cars.push(car);
@@ -214,32 +215,27 @@ export class TrafficManager {
     if (this.world.kerala) {
       // the streamed terrain has hills: ride on it, nose up / down with the slope (a lane on a road with no bridge
       // never climbs onto a flyover above it, even a car just spawned under one)
-      const L = car.spec.l * 0.45, fx = Math.sin(car.yaw), fz = Math.cos(car.yaw), y0 = car.path.deck === false ? -Infinity : car.placed ? car.y : undefined, gh = (x, z) => this.world.layout.groundHeight(x, z, y0);
-      let hf, hr;
-      if (car.spec.bike) { hf = gh(car.x + fx * L, car.z + fz * L); hr = gh(car.x - fx * L, car.z - fz * L); car.y = (hf + hr) / 2 + 0.01; }
-      else if (car.type === 'auto') {
-        // an autorickshaw stands on three wheels: one at the front in the middle, two at the back
-        const H = (car.spec.w || 1.3) * 0.4, wf = gh(car.x + fx * L, car.z + fz * L);
-        const wl = gh(car.x - fx * L + fz * H, car.z - fz * L - fx * H), wr = gh(car.x - fx * L - fz * H, car.z - fz * L + fx * H);
-        hf = wf; hr = (wl + wr) / 2;
-        // (three wheels always stand on the ground: the body on the plane through them, halfway between the front
-        // wheel and the rear axle. Held up at most 0.45 m below the highest, a ditch beside a kerb; it was 0.25 m,
-        // and a wheel over a drain at the road's edge hung in the air)
-        car.y = Math.max((hf + hr) / 2, Math.max(wf, wl, wr) - 0.45) + 0.01;
-        car.roll = Math.atan2(wl - wr, 2 * H);
-      }
-      else {
-        // four wheels (a car swung out round a parked one has two of them on the verge): it rests on them, leaning
-        // with the ground, never hanging in the air over a lower verge or sunk into a higher one
-        const H = (car.spec.w || 1.7) * 0.42, w0 = gh(car.x + fx * L + fz * H, car.z + fz * L - fx * H), w1 = gh(car.x + fx * L - fz * H, car.z + fz * L + fx * H);
-        const w2 = gh(car.x - fx * L + fz * H, car.z - fz * L - fx * H), w3 = gh(car.x - fx * L - fz * H, car.z - fz * L + fx * H);
-        hf = (w0 + w1) / 2; hr = (w2 + w3) / 2;
-        car.y = Math.max((w0 + w1 + w2 + w3) / 4, Math.max(w0, w1, w2, w3) - 0.3) + 0.01;   // (ground height includes the road surface)
-        car.roll = Math.atan2((w0 + w2) - (w1 + w3), 4 * H);
-      }
-      car.slope = Math.atan2(hf - hr, 2 * L);
+      const y0 = car.path.deck === false ? -Infinity : car.placed ? car.y : undefined;
+      this._stand(car, y0);
       car.placed = true;
     } else car.y = 0; // Port Halvern: traffic stays on the flat road surface
+  }
+
+  // stood on its wheels - where this model's are: height, nose up or down, lean to the side, of the plane through the
+  // ground under its front and its rear axle (an autorickshaw's front one is a single wheel, a two-wheeler's both)
+  _stand(c, y0 = c.y) {
+    const A = axlesOf(c.type), zf = A?.zf ?? c.spec.l * 0.32, zr = A?.zr ?? -c.spec.l * 0.32, H = c.spec.bike ? 0 : A?.h ?? (c.spec.w || 1.7) * 0.42;
+    const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw), y = this.world.layout, X = c.x, Z = c.z;
+    const at = (f, l) => y.groundHeight(X + fx * f + fz * l, Z + fz * f - fx * l, y0);
+    let hf, hr, dr = 0;
+    if (!H) { hf = at(zf, 0); hr = at(zr, 0); }
+    else {
+      const r0 = at(zr, H), r1 = at(zr, -H); hr = (r0 + r1) / 2; dr = r0 - r1;
+      if (c.type === 'auto') hf = at(zf, 0); else { const f0 = at(zf, H), f1 = at(zf, -H); hf = (f0 + f1) / 2; dr = (dr + f0 - f1) / 2; }
+    }
+    const k = (hf - hr) / (zf - zr);
+    c.y = hr - zr * k; c.slope = Math.atan(k);
+    if (!c.spec.bike) c.roll = Math.atan2(dr, 2 * H);
   }
 
   // the ground under a car's four wheels: front left, front right, rear left, rear right
@@ -264,12 +260,11 @@ export class TrafficManager {
     return false;
   }
 
-  // a standing car settled on its four wheels: height, nose up/down, lean to the side
-  _settle(c, w = this._wheelGround(c)) {
-    const L = c.spec.l * 0.4, H = (c.spec.w || 1.7) * 0.42;
-    c.y = (w[0] + w[1] + w[2] + w[3]) / 4 + 0.01;
-    c.slope = c.pitch = Math.atan2((w[0] + w[1]) - (w[2] + w[3]), 4 * L);
-    c.roll = c.spec.bike ? c.roll : Math.atan2((w[0] + w[2]) - (w[1] + w[3]), 4 * H);
+  // a standing car settled on its wheels, each of them down on the ground under it
+  _settle(c) {
+    this._stand(c); c.pitch = c.slope;
+    const A = c.spec.bike ? null : axlesOf(c.type), fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
+    c.wy = A ? A.hubs.map((h) => clamp(this.world.layout.groundHeight(c.x + fx * h.f + fz * h.l, c.z + fz * h.f - fx * h.l, c.y) - c.y, h.f * Math.sin(c.pitch) + h.l * Math.sin(c.roll) - 0.12, h.f * Math.sin(c.pitch) + h.l * Math.sin(c.roll) + 0.1)) : null;
   }
 
   _inView(c) {
@@ -383,7 +378,7 @@ export class TrafficManager {
     list.length = 0;
     for (let _u10 = 0; _u10 < this.cars.length; _u10++) { const c = this.cars[_u10];
       // (rolling at its own wheel size: an auto's little wheels turn fast, a bus's big ones slowly)
-      c.spin += (c.state === 'drive' ? c.v : hyp(c.s2.vx, c.s2.vz)) * dt / (c.wheelR ||= TRAFFIC_VEHICLES[c.type]?.params?.wheelRadius || (c.spec.bike ? 0.3 : 0.34));
+      c.spin += (c.state === 'drive' ? c.v : hyp(c.s2.vx, c.s2.vz)) * dt / (c.wheelR ||= axlesOf(c.type)?.hubs[0].r || TRAFFIC_VEHICLES[c.type]?.params?.wheelRadius || (c.spec.bike ? 0.3 : 0.34));
       c.lod = c.dist < this.preset.carLod1Distance ? 0 : 1;
       list.push(c);
     }
@@ -614,6 +609,7 @@ export class TrafficManager {
     const TV = TRAFFIC_VEHICLES[c.type];
     if (!c.phys) {
       const P = new VehiclePhysics({ ...TV.params }, this.world);
+      const A = axlesOf(c.type); if (A) P.setHubs(A.hubs);
       P.place(c.x, c.z, c.yaw, c.y);
       P.s.vx = Math.sin(c.yaw) * c.v; P.s.vz = Math.cos(c.yaw) * c.v;
       c.phys = P; c.ctl = { throttle: 0, brake: 0, steer: 0, handbrake: 0, nitro: false }; c.pacc = 0;
@@ -639,7 +635,7 @@ export class TrafficManager {
     c.pacc = Math.min(c.pacc + dt, 0.1);
     while (c.pacc >= 1 / 60) { P.step(1 / 60, k); c.pacc -= 1 / 60; }
     P.events.length = 0;
-    c.x = s.x; c.z = s.z; c.y = s.y; c.yaw = s.yaw; c.pitch = s.pitch; c.roll = s.roll;
+    c.x = s.x; c.z = s.z; c.y = s.y; c.yaw = s.yaw; c.pitch = s.pitch; c.roll = s.roll; c.wy = s.wheelOff;   // (its wheels where its springs have them)
     c.steer = s.wheelSteer ?? k.steer * 0.5;
     c.brake = k.brake > 0.1 || k.handbrake ? 1 : 0;
     c.v = sp;
@@ -650,7 +646,7 @@ export class TrafficManager {
     // (put back on its lane there and then, and kept to the traffic model a moment: within the physics' range the next
     // frame made it a new body where it stood, so a car run wide into a wall stayed against it for good, its place
     // on its lane running on ahead at 8 m/s)
-    if (hyp(tmp.x - tmp.dz * c.lat - s.x, tmp.z + tmp.dx * c.lat - s.z) > 3 || c.offT > 1.5) { c.phys = null; c.offT = 0; c.kinT = 2; this._place(c); }
+    if (hyp(tmp.x - tmp.dz * c.lat - s.x, tmp.z + tmp.dx * c.lat - s.z) > 3 || c.offT > 1.5) { c.phys = c.wy = null; c.offT = 0; c.kinT = 2; this._place(c); }
   }
 
   // A two-wheeler near the player rides like one: it steers (pure pursuit) at a point ahead on its line, its turn
@@ -681,8 +677,8 @@ export class TrafficManager {
     this._place(c);
     if (hyp(c.x - B.x, c.z - B.z) > 4.5) { B.x = c.x; B.z = c.z; B.yaw = c.yaw; B.yr = 0; }
     c.x = B.x; c.z = B.z; c.yaw = B.yaw;
-    if (this.world.kerala) c.y = this.world.layout.groundHeight(c.x, c.z, c.y) + 0.01;
-    c.pitch = lerp(c.pitch, c.slope || 0, 0.15);
+    if (this.world.kerala) this._stand(c);
+    c.pitch = lerp(c.pitch, c.slope || 0, 1 - Math.exp(-dt * 14));
     const lean = v < 0.6 ? -0.12 : -Math.atan(clamp(v * B.yr / 9.81, -0.9, 0.9));   // stopped: leaning onto the left foot
     c.roll = lerp(c.roll || 0, lean, 1 - Math.exp(-dt * (v < 0.6 ? 3 : 6)));
     c.footDown = v < 0.6;
@@ -1173,7 +1169,7 @@ export class TrafficManager {
     c.lat = lerp(c.lat, c.latT || 0, 1 - Math.exp(-dt * (c.spec.bike ? 3 : 1.3)));
     if (c.kinT > 0) c.kinT -= dt;
     if (this.world.kerala && !c.spec.bike && c.dist < 70 && !(c.kinT > 0) && TRAFFIC_VEHICLES[c.type]?.params) { this._physDrive(c, dt, c.v); c.prevYaw = c.yaw; return; }
-    if (c.phys) { c.phys = null; }            // left the player's surroundings: back on the lane
+    if (c.phys) { c.phys = c.wy = null; }            // left the player's surroundings: back on the lane
     if (c.spec.bike && c.dist < 160) { this._bikeDrive(c, dt); c.prevYaw = c.yaw; return; }
     c.bk = null;
     if (c.backT > 0) { c.backT -= dt; c.v = 0; c.s = Math.max(0, c.s - 0.9 * dt); }   // (backing off, see _separate)
@@ -1196,7 +1192,7 @@ export class TrafficManager {
       const res = VehiclePhysics.resolvePair(A, c.phys);
       if (!res || !res.impact) return null;
       const s = c.phys.s; c.x = s.x; c.z = s.z; c.yaw = s.yaw;
-      if (res.impact > 3) { c.s2.vx = s.vx; c.s2.vz = s.vz; c.s2.yawRate = s.yawRate; this.knock(c, s.vx, s.vz, s.yawRate); c.phys = null; }
+      if (res.impact > 3) { c.s2.vx = s.vx; c.s2.vz = s.vz; c.s2.yawRate = s.yawRate; this.knock(c, s.vx, s.vz, s.yawRate); c.phys = c.wy = null; }
       return res;
     }
     // sync proxy state from traffic car
@@ -1248,9 +1244,10 @@ export class TrafficManager {
     s.vx *= f; s.vz *= f; s.yawRate *= Math.exp(-dt * 2);
     // a shunted car settles back onto the road (the impact could leave it mid-bounce) and levels out
     if (!c.spec.bike && this.world.kerala) {
-      const gy = this.world.layout.groundHeight(c.x, c.z, c.y);
-      c.y = c.y > gy ? Math.max(gy, c.y - 9.81 * dt * Math.min(3, c.knockT + 0.3)) : gy;
-      c.pitch = lerp(c.pitch || 0, c.slope || 0, 1 - Math.exp(-dt * 5)); c.roll = lerp(c.roll || 0, 0, 1 - Math.exp(-dt * 5));
+      const y = c.y, roll = c.roll || 0; c.wy = null;
+      this._stand(c);
+      if (y > c.y) c.y = Math.max(c.y, y - 9.81 * dt * Math.min(3, c.knockT + 0.3));
+      c.pitch = lerp(c.pitch || 0, c.slope || 0, 1 - Math.exp(-dt * 8)); c.roll = lerp(roll, c.roll, 1 - Math.exp(-dt * 8));
     }
     if (c.riderOff) {
       c.roll = lerp(c.roll || 0, c.fall * 1.38, 1 - Math.exp(-dt * 5));

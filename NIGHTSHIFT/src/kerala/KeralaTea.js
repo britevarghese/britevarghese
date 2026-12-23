@@ -2,6 +2,7 @@
 // ground texture's alpha); near the camera the rows are real rounded bushes, set along the same contour lines the
 // shader draws (row centres where y / 0.4 + wobble is a half-integer), so the painted rows carry on beyond them.
 import * as THREE from 'three';
+import { nearTo } from '../core/Near.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TILE } from './KeralaTile.js';
 
@@ -45,7 +46,7 @@ export class KeralaTea {
       F[j * N + i] = t?.ready ? t.heightAt(-x - t.E0, z - t.N0) / ROW + wob(x, z) - 0.5 : NaN;
     }
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
-    const taken = new Set();
+    const taken = new Set(); nearTo(this.mesh, p.x, p.z);
     let n = 0;
     const put = (x, z) => {
       if (n >= MAX || (x - p.x) ** 2 + (z - p.z) ** 2 > R * R) return;

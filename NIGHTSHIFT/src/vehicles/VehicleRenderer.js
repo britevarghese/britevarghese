@@ -5,6 +5,7 @@ import { AssetManager, modelUrl } from '../assets/AssetManager.js';
 import { beamRows } from '../renderer/GroundBeam.js';
 import { radialGlow, roadBeam, carPaintTexture, headlightTextures, taillightTextures, tireTread, dippedBeam } from '../renderer/Textures.js';
 import { clamp, lerp } from '../core/util.js';
+import { WHEEL_IDS, setWheels } from './Axles.js';
 import { CARS, TRAFFIC_MODELS, TRAFFIC_VEHICLES, NO_STEERING_WHEEL } from './VehicleCatalog.js';
 import { Rider, SkinnedRider } from './Rider.js';
 import { FPDriver } from './Driver.js';
@@ -13,10 +14,9 @@ import { prepareCar, dressCarMaterial, cloneCarMaterial, carEnv } from './CarMat
 import { plateMesh, plateFor, plateLamp } from './Plates.js';
 
 const glowRed = () => radialGlow('rgba(255,60,50,1)', 'rgba(255,20,20,0.3)');
-const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _pv = new THREE.Vector3(), _pp = new THREE.Vector3(), _ax = new THREE.Vector3(1, 0, 0), _az = new THREE.Vector3(0, 0, 1);
+const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _qc = new THREE.Quaternion(), _pv = new THREE.Vector3(), _pp = new THREE.Vector3(), _ax = new THREE.Vector3(1, 0, 0), _az = new THREE.Vector3(0, 0, 1);
 const _eu = new THREE.Euler();
 const BEAM_ROWS = 8;   // (of the headlights' light on the road, 34 m of it from the lamps on: see GroundBeam)
-const WHEEL_IDX = { FL: 0, FR: 1, RL: 2, RR: 3, F: 0, R: 2 };
 // an autorickshaw's handlebar in body space, from its box (the Bajaj model has none; its dash shelf is ~0.95 m up,
 // 0.35-0.65 m in from the front): the column raked back through the dash, the bar ~10 cm over the shelf, swept back
 // to rubber grips ~0.6 m apart. pivot / axis: the column (up, towards the driver), about which the bar turns as the
@@ -78,7 +78,7 @@ export class ModelLibrary {
     return { key: id, file: `${id}.glb` };
   }
   async load(ids, priority) {
-    if (!this.manifest) this.manifest = await this.assets.loadJSON('/assets/models/manifest.json', 1);
+    if (!this.manifest) { this.manifest = await this.assets.loadJSON('/assets/models/manifest.json', 1); setWheels(this.manifest, (id) => { const r = this.resolve(id); return r.imported ? r.key : ''; }); }
     const jobs = [];
     if (!this.wheels) jobs.push(this.assets.loadGLTF(modelUrl(this.manifest, 'wheels.glb'), priority).then((g) => { this.wheels = g.scene; }));
     // bikes need the rigged rider (tools/import-rider.mjs); without it they get the built-in figure
@@ -287,7 +287,7 @@ export class VehicleRenderer {
     this.caliperMat = this.mats.caliper || null;
     const man = this.lib.manifest?.cars?.[this.carId];
     const move = (src, dst) => { if (src) for (const c of [...src.children]) dst.add(c); };
-    for (const id of this.bike ? ['F', 'R'] : ['FL', 'FR', 'RL', 'RR']) {
+    for (const id of WHEEL_IDS) {
       const n0 = this.lod0.getObjectByName('wheel_' + id);
       if (!n0) continue;
       const n1 = this.lod1?.children.find((c) => c.name === 'wheel_' + id || c.name.startsWith(`wheel_${id}_`));
@@ -307,6 +307,27 @@ export class VehicleRenderer {
       (this.bike ? this.body : this.body.parent).add(pivot); // bike wheels lean and wheelie with the bike
       const r = man?.wheels?.find((w) => w.id === id)?.r || n0.position.y;
       this.wheels.push({ id, pivot, spin, rim: null, restY: n0.position.y, front: id[0] === 'F', r, lods: [[s0, f0], [s1, f1]] });
+    }
+  }
+
+  // where the wheels are, for the physics: metres ahead of the middle and to the left
+  hubs() { return this.wheels.map((w) => ({ f: w.pivot.position.z, l: this.bike ? 0 : w.pivot.position.x })); }
+
+  // the wheels as the physics has them: each on the ground under it (or hanging from its spring in the air), the front
+  // ones steered - the inner more than the outer, all of them about one point on the back axle's line - and every one
+  // turning as fast as its own size rolls
+  _syncWheels(s) {
+    const W = this.wheels, st = s.wheelSteer || 0;
+    let zf = 0, nf = 0, zr = 0, nr = 0;
+    for (const w of W) if (w.front) { zf += w.pivot.position.z; nf++; } else { zr += w.pivot.position.z; nr++; }
+    zf /= nf || 1; zr /= nr || 1;
+    const t = Math.tan(st), Rc = Math.abs(t) > 1e-3 ? (zf - zr) / t : 0;
+    for (let i = 0; i < W.length; i++) {
+      const w = W[i];
+      if (this.bike) w.pivot.position.y = w.restY + clamp(((s.wheelOff?.[i] || 0) - w.pivot.position.z * Math.sin((s.pitch || 0) - (s.wheelie || 0))) || 0, -0.06, 0.09);
+      else w.pivot.position.y = w.restY + (s.wheelOff?.[i] || 0);
+      w.pivot.rotation.y = !w.front ? 0 : this.bike ? st * 0.6 : Rc ? Math.atan2((w.pivot.position.z - zr) * Math.sign(Rc), (Rc - w.pivot.position.x) * Math.sign(Rc)) : st;
+      w.spin.rotation.x = ((w.front ? s.wheelSpinF : s.wheelSpin) ?? s.wheelSpin) * (this.rollR ? this.rollR / w.r : 1);
     }
   }
 
@@ -963,14 +984,7 @@ export class VehicleRenderer {
       this.body.rotation.set(-s.pitch, 0, s.roll, 'YXZ');
       this.body.position.y = 0;
     }
-    // wheels
-    for (let i = 0; i < this.wheels.length; i++) {
-      const w = this.wheels[i];
-      // wheel follows the ground under it (suspension travel), body pitches/rolls above it
-      if (!this.bike) w.pivot.position.y = w.restY + (s.wheelOff[WHEEL_IDX[w.id]] || 0);
-      w.pivot.rotation.y = w.front ? (s.wheelSteer || 0) * (this.bike ? 0.6 : 1) : 0;
-      w.spin.rotation.x = s.wheelSpin;
-    }
+    this._syncWheels(s);
     // distance LOD
     if (this.lod1 && camPos) {
       const d = Math.hypot(camPos.x - s.x, camPos.z - s.z);
@@ -1050,7 +1064,7 @@ export class VehicleRenderer {
     for (let i = 0; i < this.contacts.length; i++) {
       const c = this.contacts[i], w = this.wheels[i];
       c.visible = s.onGround !== false && !(this.bike && i === 0 && (s.wheelie || 0) > 0.05);
-      c.position.y = 0.02 + (this.bike ? -(s.y - (s.groundY ?? s.y)) : (s.wheelOff?.[WHEEL_IDX[w.id]] || 0));
+      c.position.y = 0.02 + (this.bike ? -(s.y - (s.groundY ?? s.y)) : (s.wheelOff?.[i] || 0));
     }
     // police light bar
     if (this.police) {
@@ -1083,12 +1097,15 @@ export class VehicleRenderer {
     const footDown = this.riderOn && Math.abs(s.speed || 0) < 1.1 ? 1 : 0;
     this.footLean = lerp(this.footLean || 0, footDown, 0.08);
     const roll = lerp(s.roll - this.footLean * 0.09, -0.2, this.stand);
-    const pitch = s.pitch;
-    const pz = pitch >= 0 ? (this.wheels.find((w) => w.id === 'R')?.pivot.position.z ?? -0.7) : (this.wheels.find((w) => w.id === 'F')?.pivot.position.z ?? 0.7);
+    // the bike lies along the road (the two wheels' ground, about its middle), with the dive or squat of its springs; a
+    // wheelie turns it about the back tyre's foot, a stoppie about the front one's. (It was all one angle about a wheel's
+    // foot at the middle's height: on a slope the whole bike hung as much as 15 cm above the road)
+    const wh = s.wheelie || 0, base = s.pitch - wh;
+    const pz = this.wheels.find((w) => w.id === (wh >= 0 ? 'R' : 'F'))?.pivot.position.z ?? (wh >= 0 ? -0.7 : 0.7);
     _qa.setFromAxisAngle(_az, roll);
-    _qb.setFromAxisAngle(_ax, -pitch);
-    // position = Rz * (P - Rx * P), P = pitch pivot on the ground
-    _pv.set(0, 0, pz).applyQuaternion(_qb).multiplyScalar(-1).add(_pp.set(0, 0, pz)).applyQuaternion(_qa);
+    _qb.setFromAxisAngle(_ax, -wh);
+    _pv.set(0, 0, pz).applyQuaternion(_qb).multiplyScalar(-1).add(_pp.set(0, 0, pz));
+    _qb.premultiply(_qc.setFromAxisAngle(_ax, -base)); _pv.applyQuaternion(_qc).applyQuaternion(_qa);
     this.body.position.copy(_pv);
     // lying on its side: rest on the bars, pegs and bodywork, not sunk through the ground
     if (Math.abs(roll) > 0.9) this.body.position.y += Math.min(1, (Math.abs(roll) - 0.9) / 0.52) * 0.22;

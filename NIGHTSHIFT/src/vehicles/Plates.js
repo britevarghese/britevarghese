@@ -111,13 +111,13 @@ export function plateLamp(k) { if (_mat) _mat.emissiveIntensity = k * 0.22; }
 const _w = new THREE.Matrix4();
 // the traffic's: every plate near enough to be read or noticed, whichever end of the car is toward the camera
 export class TrafficPlates {
-  constructor(scene, cap) {
+  constructor(scene, cap, near) {
     const g = new THREE.PlaneGeometry(1, 1);
     this.rects = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); this.rects.setUsage(THREE.DynamicDrawUsage);
     g.setAttribute('aPlate', this.rects);
     this.mesh = new THREE.InstancedMesh(g, material(true), cap);
     this.mesh.name = 'plates'; this.mesh.count = 0; this.mesh.frustumCulled = false; this.mesh.receiveShadow = false;
-    scene.add(this.mesh);
+    near.add(this.mesh); scene.add(this.mesh);
     this.cap = cap; this.n = 0; this.fits = new Map(); this._r = [];
   }
   begin() { this.n = 0; }
