@@ -584,6 +584,12 @@ the game. Newly found problems go at the end of their section.
   - it learned from streets copied out of the game, published figures by age, some figures set by hand, and conversations
     written for it: not from recordings of real people (tools/brain/README.md says which is which)
 - [x] Walkers went up and down one piece of a road for ever. They go on into the next one, round corners and over junctions
+- [x] Every shop was the same inside, whatever its board said: shelves of coloured boxes in a hall as big as the whole
+  building. One goes in to the shop whose front it is now, a room as wide as that front, under its own name; what's in it
+  goes by its trade, 32 of them (the tailor's machines, the medical shop's walls of small boxes, tables and benches where
+  there's food, barber's chairs and mirrors, tyres, sacks of rice and spices, bolts of cloth, books, gold under glass).
+  The counter faces the door, with a till, jars and a bill book on it, and its keeper says something that fits the trade
+  (src/world/ShopRooms.js; `_shop` in Interiors.js)
 - [x] On hillside roads people walked along the foot of the bank beside the road, or under a pavement built out over it, only
   their heads level with the road (in Iritty 7 in 10 of them). They walk up on the shoulder now: each stretch's line is as
   near the road as the level ground needs, two together go one behind the other where there's no room for both, and nobody
@@ -1062,12 +1068,6 @@ the game. Newly found problems go at the end of their section.
     meet at the level they're laid at (Iritty, 0.29 -> 0.12 m)
   - Left: junction mouths on steep hillsides, 0.2-0.85 m over a couple of metres, about one in 64 km of lane; a dozen
     places where a house's corner reaches 0.3-0.5 m over a small lane's edge. And 11,326 tiles nobody has looked at
-- [x] Every shop was the same inside, whatever its board said: shelves of coloured boxes in a hall as big as the whole
-  building. One goes in to the shop whose front it is now, a room as wide as that front, under its own name; what's in it
-  goes by its trade, 32 of them (the tailor's machines, the medical shop's walls of small boxes, tables and benches where
-  there's food, barber's chairs and mirrors, tyres, sacks of rice and spices, bolts of cloth, books, gold under glass).
-  The counter faces the door, with a till, jars and a bill book on it, and its keeper says something that fits the trade
-  (src/world/ShopRooms.js; `_shop` in Interiors.js)
 - [x] Night: traffic, rivals and other players going uphill lit nothing ahead of them, and going down their light hung in
   the air: it was a flat sheet, 15 to 34 m long, under the road where the road rose, ending in a hard straight line where
   it went in. It lies on the road's own heights now (src/renderer/GroundBeam.js: one height looked up per car a frame),
