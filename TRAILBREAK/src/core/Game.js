@@ -1625,7 +1625,8 @@ export class Game {
       // what they say at the wheel
       if (r.line && rv.saying !== r.line && d < 45) { rv.saying = r.line; this.showBubble(rv, r.line.text); }
       if (rv.bubble) {
-        const k = Math.max(0.55, d / 26), B = rv.bubble.userData, left = r.line ? r.line.left : 0;
+        // (as big to read near as far: nearer than 4 m no bigger)
+        const k = Math.max(0.2, d / 20), B = rv.bubble.userData, left = r.line ? r.line.left : 0;
         rv.bubble.scale.set(B.w * k, B.h * k, 1); rv.bubble.position.set(0, r.spec.roofY + r.spec.raise - r.spec.cgHeight + 0.35 + B.h * 0.5 * k, 0); rv.bubble.material.opacity = clamp(left / 0.4, 0, 1);
         if (left <= 0) this.dropBubble(rv);
       }
