@@ -6,6 +6,8 @@ import { TrafficPlates } from '../vehicles/Plates.js';
 import { beamRows } from '../renderer/GroundBeam.js';
 import { radialGlow, roadBeam, carPaintTexture, headlightTextures, taillightTextures } from '../renderer/Textures.js';
 import { clamp } from '../core/util.js';
+import { person } from '../player/People.js';
+import { REF, lin } from '../player/PeoplePaint.js';
 import { dressCarMaterial, cloneCarMaterial, carEnv } from '../vehicles/CarMaterials.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -194,16 +196,20 @@ export class TrafficRenderer {
     const S = this._riderSrc;
     if (!S || type in this.riders || this._rw?.has(type)) return;
     const { humans, SkinnedRider, bikes } = S;
-    const HELMETS = [0x1a1a1a, 0xe8e8e8, 0xb01818, 0x1a3a8a, 0xd8b020, 0x2a6a3a];   // (each rider's helmet is shaped to its own head: _helmet)
+    const HELMETS = [0x1a1a1a, 0x24262a, 0xe8e8e8, 0xb01818, 0x1a3a8a, 0xd8b020, 0x2a6a3a, 0x6a6e74, 0x7a1f2b, 0x3a88b0, 0xd87030];   // (each rider's helmet is shaped to its own head: _helmet)
     {
       const cfg = bikes[type], T = this.types[type];
       if (!cfg || !T || !T.hubs) return;
       const zF = T.hubs.find((h) => h.id === 'F')?.pos.z ?? 0.65, zR = T.hubs.find((h) => h.id === 'R')?.pos.z ?? -0.65;
       const variants = [];
-      for (let v = 0; v < 3; v++) {
-        // (scooters: anyone; the motorcycles: men, in shirts)
-        const h = type === 'scooter' ? humans.create(v * 2 + (type.length % 2), { shadow: false }) : humans.createMan(v * 3 + type.length, { shadow: false });
+      // Four bodies a type (faces, builds and cuts of clothes; on scooters two of them women), all in white: the skin,
+      // the shirt, the trousers and the helmet of whoever rides each bike are coloured as it's drawn (see riderOf)
+      for (let v = 0; v < 4; v++) {
+        const P = person(type.length * 1000 + v * 77 + 5, { ...humans.place, sex: type === 'scooter' && v % 2 ? 'f' : 'm', rigs: { woman: 'girl' } });
+        P.top.c = 0xffffff; P.top.pat = 'plain'; P.low = { kind: P.sex === 'm' ? 'trousers' : 'leggings', c: 0xffffff, pat: 'plain' }; P.untucked = false; P.bare = true; P.glasses = false; P.mark = null;
+        const h = humans.create(P, { shadow: false });
         if (!h) break;
+        h.sex = P.sex;
         // the character's bones under the rider IK (same Mixamo-style names as the rider model)
         const r = new SkinnedRider({ zF, zR, seat: cfg.seat, style: 'sport', rider: cfg.pose }, false, h.root);
         // two poses: riding (feet on the pegs) and stopped (the left foot down on the road)
@@ -213,15 +219,32 @@ export class TrafficRenderer {
           r.model.updateMatrixWorld(true);
           both[pose] = this._bakeRider(r);
         }
-        const parts = both;
+        const parts = both; parts.sex = h.sex;
         variants.push(parts);
         h.dispose?.();
       }
       // (drawn once their shaders are compiled: see _ready)
       // (the table holds only riders ready to draw: update() walks every entry)
-      if (variants.length) { (this._rw ||= new Set()).add(type); this._warmAll(variants.flatMap((v) => Object.values(v).flat()).filter((m) => m?.isMesh)).then(() => { this._rw.delete(type); this.riders[type] = { variants, HELMETS }; this._typesN++; }); }
+      if (variants.length) { (this._rw ||= new Set()).add(type); this._warmAll(variants.flatMap((v) => [v.ride, v.stop].flat()).filter((m) => m?.isMesh)).then(() => { this._rw.delete(type); this.riders[type] = { variants, HELMETS }; this._typesN++; }); }
     }
   }
+
+  // who rides this bike: somebody of their own, the same one as long as it's about ({ who, the colours, the body }). By
+  // the bike's number, not the car itself: a replay's are new ones every frame
+  _rider(c, RD) {
+    const M = (this._who ||= new Map());
+    let r = M.get(c.id);
+    if (!r) {
+      const H = this._riderSrc.humans, sex = c.type === 'scooter' && Math.random() < 0.4 ? 'f' : 'm', who = H.someone({ sex }), t = who.tone, L = (i) => lin(t[i]);
+      const V = RD.variants.map((v, i) => i).filter((i) => RD.variants[i].sex === sex), col = (h) => new THREE.Color(h);
+      r = { who, body: V.length ? V[who.skinR % V.length] : 0, face: new THREE.Color(L(0) / lin(REF[0]), L(1) / lin(REF[1]), L(2) / lin(REF[2])), skin: new THREE.Color(L(0) * 0.92, L(1) * 0.9, L(2) * 0.88), top: col(who.top.c), low: col(who.low.kind === 'mundu' || who.low.kind === 'saree' ? 0x2a2e38 : who.low.c), helmet: col(RD.HELMETS[(who.skinR >> 4) % RD.HELMETS.length]) };
+      M.set(c.id, r);
+    }
+    r.seen = this.tick;
+    return r;
+  }
+  // (the rider's thrown off, or pulled off by a thief: on foot from now on, whoever they are)
+  riderOf(c) { const r = this._who?.get(c?.id); if (!r) return null; this._who.delete(c.id); return r.who; }
 
   // An open-face helmet shaped to the rider's head: the shell over the top and down the back (the face open), a peak
   // over the brow and a smoked visor strip, turned with the head (the Head -> HeadTop bone gives its size and tilt)
@@ -263,17 +286,23 @@ export class TrafficRenderer {
       byMat.get(m).push(g);
     });
     const parts = [];
-    for (const [m, geos] of byMat) {
+    // what each piece is coloured by, for the rider on it
+    const TINT = { Skin: 'face', Body: 'skin', Legs: 'skin', Top: 'top', Bottom: 'low' }, tint = new Map();
+    r.model.traverse((o) => { if (o.isMesh && TINT[o.name]) tint.set(o.material, TINT[o.name]); });
+    for (const [m0, geos] of byMat) {
+      // (a copy of the material: the character's own goes with it)
+      const how = tint.get(m0), m = m0.clone(); if (how) m.color.setHex(0xffffff);
       const g = geos.length === 1 ? geos[0] : mergeGeometries(geos.map((x) => { if (!x.attributes.uv) x.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(x.attributes.position.count * 2), 2)); return x; }), false);
       if (!g) continue;
       const mesh = new THREE.InstancedMesh(g, m, this.maxPerType);
       mesh.count = 0; mesh.frustumCulled = false; mesh.castShadow = false;
+      if (how) { mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(this.maxPerType * 3), 3); mesh.userData.tint = how; }
       this.scene.add(mesh); parts.push(mesh);
     }
     const H = this._helmet(r);
     const hm = new THREE.InstancedMesh(H.shell, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, metalness: 0.05 }), this.maxPerType);
     hm.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(this.maxPerType * 3), 3);
-    hm.count = 0; hm.frustumCulled = false; this.scene.add(hm); parts.push(hm); hm.userData.helmet = true;
+    hm.count = 0; hm.frustumCulled = false; this.scene.add(hm); parts.push(hm); hm.userData.tint = 'helmet';
     const vm = new THREE.InstancedMesh(H.visor, new THREE.MeshStandardMaterial({ color: 0x15181c, roughness: 0.15, metalness: 0.3 }), this.maxPerType);
     vm.count = 0; vm.frustumCulled = false; this.scene.add(vm); parts.push(vm);
     return parts;
@@ -325,11 +354,11 @@ export class TrafficRenderer {
       if (c.dist < 60) this.plates.add(c, T.key, _m, (camera.position.x - c.x) * Math.sin(c.yaw) + (camera.position.z - c.z) * Math.cos(c.yaw));
       const RD = this.riders?.[c.type];
       if (RD && !c.parked && !c.riderOff && c.dist < 220) {
-        const vi = c.id % RD.variants.length, pi = c.footDown ? 0 : 1, parts = RD.variants[vi][POSES[pi]], k = RD._rc[vi][pi]++;
+        const who = this._rider(c, RD), vi = who.body, pi = c.footDown ? 0 : 1, parts = RD.variants[vi][POSES[pi]], k = RD._rc[vi][pi]++;
         if (parts) for (let mi = 0; mi < parts.length; mi++) { const mesh = parts[mi];
           if (k >= mesh.instanceMatrix.count) continue;
           mesh.setMatrixAt(k, _m);
-          if (mesh.userData.helmet) mesh.setColorAt(k, _c.setHex(RD.HELMETS[c.id % RD.HELMETS.length]));
+          const how = mesh.userData.tint; if (how) mesh.setColorAt(k, who[how]);
         }
       }
       const E = T.imported ? null : T._lodE[lod];
@@ -411,9 +440,11 @@ export class TrafficRenderer {
       const RD = RA[ri];
       for (let vi = 0; vi < RD.variants.length; vi++) for (let pi = 0; pi < 2; pi++) {
         const parts = RD.variants[vi][POSES[pi]], n = RD._rc[vi][pi];
-        if (parts) for (let mi = 0; mi < parts.length; mi++) { const mesh = parts[mi]; mesh.count = Math.min(n, mesh.instanceMatrix.count); mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; }
+        if (parts) for (let mi = 0; mi < parts.length; mi++) { const mesh = parts[mi]; mesh.count = Math.min(n, mesh.instanceMatrix.count); mesh.visible = n > 0; if (!n) continue; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; }
       }
     }
+    // (riders of bikes long gone)
+    if (this._who && this.tick % 300 === 0) for (const [id, r] of this._who) if (this.tick - r.seen > 1200) { this._who.delete(id); this._riderSrc.humans.census.gone(r.who); }
     this.plates.end(night);
     this.tires.count = wi; this.rims.count = wi;
     this.tires.instanceMatrix.needsUpdate = true; this.rims.instanceMatrix.needsUpdate = true;

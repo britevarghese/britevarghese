@@ -1234,7 +1234,7 @@ export class TrafficManager {
     const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw), own = c.v || 0;
     const lat = (vx - fx * own) * fz - (vz - fz * own) * fx;      // the blow across the bike (+: toward its right)
     c.fall = lat >= 0 ? 1 : -1;
-    if (!c.parked) bus.emit('traffic:riderThrown', { x: c.x, y: c.y, z: c.z, vx: fx * own * 0.8 + vx * 0.6, vz: fz * own * 0.8 + vz * 0.6, yaw: c.yaw });
+    if (!c.parked) bus.emit('traffic:riderThrown', { car: c, x: c.x, y: c.y, z: c.z, vx: fx * own * 0.8 + vx * 0.6, vz: fz * own * 0.8 + vz * 0.6, yaw: c.yaw });
   }
 
   _knocked(c, dt) {

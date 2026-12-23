@@ -4,6 +4,7 @@ import { Storage } from './Storage.js';
 import * as VP from './Viewport.js';
 import { KeralaHighways } from '../kerala/KeralaHighways.js';
 import { TrafficDrivers } from '../traffic/TrafficDrivers.js';
+import { person } from '../player/People.js';
 import { Mirrors } from '../vehicles/Mirrors.js';
 import * as THREE from 'three';
 import { bus } from './EventBus.js';
@@ -400,7 +401,7 @@ export class Game {
       }
     });
     // pedestrians struck by a vehicle (Pedestrians._hit): body thud, a jolt, and the police care
-    bus.on('traffic:riderThrown', (e) => this.peds?.throwRider(e));
+    bus.on('traffic:riderThrown', (e) => this.peds?.throwRider({ ...e, who: this.trafficRenderer?.riderOf(e.car) }));
     bus.on('ped:hit', (e) => {
       const k = clamp(e.speed / 22, 0.15, 1);
       this.audio.playEvent('collision', { intensity: k * 0.7, type: 'light', position: { x: e.x, y: 0.8, z: e.z } });
@@ -576,17 +577,18 @@ export class Game {
   // one of each person, made and their shaders compiled in the background, a few at a time, then let go (the first
   // pedestrians drawn compiled theirs mid-drive)
   _warmPeople() {
-    const H = this.humans, n = (H?.crowd || H?.models || []).length + (H?.models?.length || 0);
+    const H = this.humans;
     if (!H?.ready || this._warmedPeople) return;
     this._warmedPeople = true;
-    const made = [];
+    // (somebody of each kind - a mundu, trousers, glasses, a churidar, a saree - and the story's own characters)
+    const list = [...[['m', 1], ['m', 8], ['f', 3], ['f', 14], ['f', 41]].map(([sex, n]) => person(n, { ...H.place, sex, age: n === 41 ? 52 : undefined })), ...H.models.map((m) => m.id)], made = [];
     let i = 0;
-    const step = () => {
-      for (let k = 0; k < 1 && i < n; k++, i++) {   // (one at a time: a person is a copy of a skinned model)
-        const h = i < (H.crowd || H.models).length ? H.create(i, { shadow: true }) : H.create(H.models[i - (H.crowd || H.models).length].id, { shadow: true });
-        if (h) made.push(h);
+    const step = async () => {
+      if (i < list.length) {   // (one at a time: a person is a copy of a skinned model)
+        const q = list[i++]; if (typeof q === 'object') await H.wardrobe.ready(q);
+        const h = H.create(q, { shadow: true }); if (h) made.push(h);
+        return void setTimeout(step, 50);
       }
-      if (i < n) return void setTimeout(step, 50);
       this.warm({ traverse: (cb) => { for (const h of made) h.group.traverse(cb); }, traverseVisible() {} }).finally(() => { for (const h of made) h.dispose?.(); });
     };
     setTimeout(step, 0);

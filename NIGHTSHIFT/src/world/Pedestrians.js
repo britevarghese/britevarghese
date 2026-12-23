@@ -1,6 +1,7 @@
 // Pedestrians: sidewalk life walking loops around blocks, waiting at corners and dodging cars.
-// The ones nearest the camera (preset.people: 4-16) are realistic rigged characters (player/Human.js,
-// drawn from a pool and handed back when they walk away); the rest are low-poly figures rendered
+// Everyone is somebody of their own (player/People.js: p.who), from the moment they're about until they're gone. The
+// ones nearest the camera (preset.people: 4-16) are realistic rigged characters (player/Human.js, dressed as that person
+// and undressed when they walk away); the rest are low-poly figures in the same colours, rendered
 // with a handful of InstancedMeshes (torso/head, legs, arms). Distance LOD: limbs only near the camera.
 import { Ragdoll } from './Ragdoll.js';
 import * as THREE from 'three';
@@ -8,6 +9,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, clamp } from '../core/util.js';
 import { CURB_H } from './CityLayout.js';
 import { bus } from '../core/EventBus.js';
+import { person } from '../player/People.js';
+import { mixHex } from '../player/PeoplePaint.js';
 const hyp = (a, b) => Math.sqrt(a * a + b * b);   // (Math.hypot returned a fresh boxed number each call: garbage every frame)
 const put3 = (o, x, z, y) => { o[0] = x; o[1] = z; o[2] = y; return o; };
 
@@ -16,14 +19,8 @@ const G = 9.81;
 const _qa = new THREE.Quaternion(), _qy = new THREE.Quaternion(), _ax = new THREE.Vector3(), _Y = new THREE.Vector3(0, 1, 0), _off = new THREE.Vector3();
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _e = new THREE.Euler(), _c = new THREE.Color();
-const SHIRTS = [0x2a3a5a, 0x5a2a2a, 0x2a4a3a, 0x6a6a6a, 0x1a1a1a, 0x8a6a3a, 0x3a2a4a, 0xa0a0a0, 0x7a2a4a];
-const PANTS = [0x1a1c22, 0x2a2e3a, 0x3a3228, 0x101010, 0x4a4a52];
-const SKIN = [0xe0b090, 0xc08a60, 0x8a5a3a, 0x5a3a28, 0xf0c8a8];
-const KL_TOPS = [0xf4f2ec, 0xd8e4f0, 0xf0e0b0, 0x8ab0d8, 0xe8b0c0, 0xa0c8a0, 0xd04a5a, 0x2a6a9a, 0xe0a040, 0x6a3a8a];
-const KL_LOWER = [0x1a1c22, 0x2a2e3a, 0xb0304a, 0x2a5a8a, 0xd8a030, 0x3a6a3a];
-const KL_SKIN = [0xb07a50, 0x9a6a42, 0x8a5a3a, 0x6a4430, 0xc08a60];
-const HAIR = [0x1a1410, 0x2a1c12, 0x3a2616, 0x0e0e10, 0x6a4a2a, 0x8a7a5a, 0x9a9a9a, 0x2a1c12];
-const SHOES = [0x111111, 0x1a1a1a, 0xe8e8e8, 0x4a3020, 0x2a2a35];
+const UMBS = [0x1a3a8a, 0xb01818, 0x2a6a3a, 0x7a2a6a, 0xd8b020];
+const POOL = 10;   // idle characters kept for the next ones to come near
 
 function clean(g) { const n = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(n.attributes)) if (k !== 'position' && k !== 'normal') n.deleteAttribute(k); return n; }
 
@@ -33,7 +30,7 @@ export class Pedestrians {
     this.scene = scene;
     this.max = max;
     this.people = 8;       // realistic characters near the camera (set from the quality preset)
-    this.pool = new Map(); // model index -> idle Human instances
+    this.pool = new Map(); // skeleton -> idle Human instances, undressed
     this.humans = null;
     this.peds = [];
     this.R = rng(31337);
@@ -52,12 +49,14 @@ export class Pedestrians {
     const arm = clean(new THREE.CylinderGeometry(0.05, 0.045, 0.62, 6).translate(0, -0.31, 0));
     // hands and shoes follow the limb transforms (same pivots), in skin / shoe colours
     const hand = clean(new THREE.SphereGeometry(0.052, 7, 5).scale(0.8, 1.15, 0.7).translate(0, -0.66, 0));
+    // a mundu, a saree, the skirt of a kurta: from the waist down
+    const wrap = clean(new THREE.CylinderGeometry(0.17, 0.215, 1, 10, 1, true).translate(0, -0.5, 0));
     const shoe = clean(new THREE.BoxGeometry(0.1, 0.07, 0.24).translate(0, -0.85, 0.04));
     const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 });
     const mk = (geo) => { const m = new THREE.InstancedMesh(geo, mat, max); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3); m.count = 0; m.frustumCulled = false; m.castShadow = true; scene.add(m); return m; };
     this.meshTorso = mk(torso); this.meshHead = mk(mergeGeometries([head, neck]));
     this.meshLegL = mk(leg); this.meshLegR = mk(leg); this.meshArmL = mk(arm); this.meshArmR = mk(arm);
-    this.meshHair = mk(hair);
+    this.meshHair = mk(hair); this.meshWrap = mk(wrap); this.meshWrap.material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, side: THREE.DoubleSide });
     this.meshHandL = mk(hand); this.meshHandR = mk(hand); this.meshShoeL = mk(shoe); this.meshShoeR = mk(shoe);
     this.limbMeshes = [this.meshLegL, this.meshLegR, this.meshArmL, this.meshArmR, this.meshHandL, this.meshHandR, this.meshShoeL, this.meshShoeR];
     // umbrellas for the monsoon: a ribbed canopy on a pole (most are black in Kerala)
@@ -70,7 +69,20 @@ export class Pedestrians {
     this.rain = 0;
   }
 
-  _spawn(focus) {
+  // somebody new (or `who`, somebody there already: a driver, a rider), as someone on foot
+  _somebody(who = null, opts = {}) {
+    const R = this.R, H = this.humans;
+    who = who ? (H?.census.add(who), who) : H ? H.someone(opts) : person(Math.floor(R() * 1e9), opts);
+    const hex = (t) => (t[0] << 16) | (t[1] << 8) | t[2], k = who.low.kind;
+    return {
+      who, shirt: who.top.c, pants: who.low.c, skin: hex(who.tone), hair: who.hair === 'bald' ? -1 : mixHex(who.hairCol, 0xbdbbb8, who.grey * 0.92), shoes: who.shoes,
+      // (how far down the cloth round the legs comes)
+      wrap: k === 'saree' ? 0.86 : k === 'mundu' || k === 'lungi' ? (who.low.fold ? 0.44 : 0.84) : who.rig === 'girl' && !who.bare ? 0.46 : 0, wrapC: k === 'leggings' ? who.top.c : who.low.c,
+      build: 1 + who.girth * 0.12 + who.belly * 0.08, scale: who.height / 1.78, brave: who.brave,
+      umb: R() < 0.7 ? (R() < 0.7 ? 0x141414 : UMBS[Math.floor(R() * 5)]) : 0, wait: 0, dodge: 0, dx: 0, dz: 0, x: 0, z: 0, yaw: 0, phase: R() * 6,
+    };
+  }
+  _spawn(focus, who = null) {
     const R = this.R;
     // streamed worlds (Kerala) hand out stretches of road edge instead of city blocks
     if (this.layout.pedSegment) {
@@ -78,17 +90,14 @@ export class Pedestrians {
       if (!g) return;
       const L = hyp(g.bx - g.ax, g.bz - g.az);
       if (L < 6) return;
-      const kl = !!g.kerala;
-      this.peds.push({
-        seg: g, segL: L, per: L * 2, t: R() * L * 2, dir: R() < 0.5 ? 1 : -1, speed: 0.95 + R() * 0.5, phase: R() * 6,
-        // Kerala: light cotton shirts, white mundus and coloured sarees / churidars
-        shirt: kl ? KL_TOPS[Math.floor(R() * KL_TOPS.length)] : SHIRTS[Math.floor(R() * SHIRTS.length)],
-        pants: kl ? (R() < 0.45 ? 0xf2efe6 : KL_LOWER[Math.floor(R() * KL_LOWER.length)]) : PANTS[Math.floor(R() * PANTS.length)],
-        skin: kl ? KL_SKIN[Math.floor(R() * KL_SKIN.length)] : SKIN[Math.floor(R() * SKIN.length)],
-        hair: kl ? 0x0e0c0a : R() < 0.12 ? -1 : HAIR[Math.floor(R() * HAIR.length)],
-        shoes: SHOES[Math.floor(R() * SHOES.length)], model: Math.floor(R() * 1000),
-        build: 0.88 + R() * 0.3, scale: 0.9 + R() * 0.14, brave: R() * 0.8, umb: R() < 0.7 ? (R() < 0.7 ? 0x141414 : [0x1a3a8a, 0xb01818, 0x2a6a3a, 0x7a2a6a, 0xd8b020][Math.floor(R() * 5)]) : 0, wait: 0, dodge: 0, dx: 0, dz: 0, x: 0, z: 0, yaw: 0,
-      });
+      const t = R() * L * 2;
+      // (nobody appears out of nothing on an empty pavement ahead of you: behind you, or well up the road)
+      if (!who && !(this._freshT > 0) && this._fx !== undefined) {
+        const u = t < L ? t / L : 2 - t / L, dx = g.ax + (g.bx - g.ax) * u - focus.x, dz = g.az + (g.bz - g.az) * u - focus.z, d = hyp(dx, dz);
+        if (d < 95 && dx * this._fx + dz * this._fz > d * 0.55) return;
+      }
+      const q = this._somebody(who);
+      this.peds.push({ seg: g, segL: L, per: L * 2, t, dir: R() < 0.5 ? 1 : -1, speed: (1 + R() * 0.35) * q.who.gait.pace, ...q });
       return;
     }
     // pick a random dense-ish block near the focus and a point on its sidewalk ring
@@ -100,14 +109,8 @@ export class Pedestrians {
     const per = 2 * (x1 - x0) + 2 * (z1 - z0);
     const weight = { downtown: 1, commercial: 1, suburban: 0.4, industrial: 0.25, warehouse: 0.15 }[b.district] ?? 0.3;
     if (R() > weight) return;
-    this.peds.push({
-      b, x0, x1, z0, z1, per, t: R() * per, dir: R() < 0.5 ? 1 : -1, speed: 1.1 + R() * 0.5, phase: R() * 6,
-      shirt: SHIRTS[Math.floor(R() * SHIRTS.length)], pants: PANTS[Math.floor(R() * PANTS.length)], skin: SKIN[Math.floor(R() * SKIN.length)],
-      hair: R() < 0.12 ? -1 : HAIR[Math.floor(R() * HAIR.length)],
-      shoes: SHOES[Math.floor(R() * SHOES.length)], model: Math.floor(R() * 1000),
-      build: 0.88 + R() * 0.3, // girth: slim .. heavy
-      scale: 0.92 + R() * 0.16, brave: R() * 0.8, umb: R() < 0.7 ? (R() < 0.7 ? 0x141414 : [0x1a3a8a, 0xb01818, 0x2a6a3a, 0x7a2a6a, 0xd8b020][Math.floor(R() * 5)]) : 0, wait: 0, dodge: 0, dx: 0, dz: 0, x: 0, z: 0, yaw: 0,
-    });
+    const q = this._somebody(who);
+    this.peds.push({ b, x0, x1, z0, z1, per, t: R() * per, dir: R() < 0.5 ? 1 : -1, speed: (1.15 + R() * 0.4) * q.who.gait.pace, ...q });
   }
 
   // people standing about: chatting at tea stalls, waiting at bus stops (Kerala's roadside life)
@@ -134,9 +137,7 @@ export class Pedestrians {
       const front = sp.kind === 'tea' ? Math.min(3.6, Math.max(1.3, edge - 1.6)) : Math.min(1.1, Math.max(0.6, edge - 0.5));
       const cx = sp.x + fx * front, cz = sp.z + fz * front;
       for (let i = 0; i < n; i++) {
-        const n0 = this.peds.length;
-        this._spawn(focus);
-        if (this.peds.length === n0) { this._spawnLook(); }
+        this._spawnLook();
         const p = this.peds[this.peds.length - 1];
         if (!p || members.includes(p)) continue;
         const a = (i / n) * Math.PI * 2 + R(), r = sp.kind === 'tea' ? 0.9 + R() * 0.4 : 0.5 + R() * 1.6;
@@ -154,9 +155,9 @@ export class Pedestrians {
     return false;
   }
   // a pedestrian look without a walking route (for standing groups)
-  _spawnLook() {
-    const R = this.R;
-    this.peds.push({ t: 0, per: 1, dir: 1, speed: 1.1, phase: R() * 6, shirt: KL_TOPS[Math.floor(R() * KL_TOPS.length)], pants: R() < 0.45 ? 0xf2efe6 : KL_LOWER[Math.floor(R() * KL_LOWER.length)], skin: KL_SKIN[Math.floor(R() * KL_SKIN.length)], hair: 0x0e0c0a, shoes: SHOES[Math.floor(R() * SHOES.length)], model: Math.floor(R() * 1000), build: 0.88 + R() * 0.3, scale: 0.9 + R() * 0.14, brave: R() * 0.8, umb: R() < 0.7 ? 0x141414 : 0, wait: 0, dodge: 0, dx: 0, dz: 0, x: 0, z: 0, yaw: 0 });
+  _spawnLook(who = null, opts) {
+    const q = this._somebody(who, opts);
+    this.peds.push({ t: 0, per: 1, dir: 1, speed: 1.1 * q.who.gait.pace, ...q });
   }
 
   // a bus has stopped at (x, z): the people waiting there get on - at its door, on the kerb side by the front (walking
@@ -168,14 +169,15 @@ export class Pedestrians {
   }
 
   // a rider knocked off a two-wheeler: a person thrown from the seat with the bike's speed, tumbling to the road
-  throwRider({ x, y, z, vx, vz, yaw }) {
+  // (who: the rider)
+  throwRider({ x, y, z, vx, vz, yaw, who = null }) {
     const n0 = this.peds.length;
-    for (let k = 0; k < 12 && this.peds.length === n0; k++) this._spawn({ x: x + 60, z });   // borrow a random look
+    for (let k = 0; k < 12 && this.peds.length === n0; k++) this._spawn({ x: x + 60, z }, who);
     // (no stretch of roadside free: one at the crash itself, so the rider never just vanishes)
     if (this.peds.length === n0 && this.layout.pedSegment) {
       const ps = this.layout.pedSegment, fx = Math.sin(yaw || 0), fz = Math.cos(yaw || 0);
       this.layout.pedSegment = () => ({ ax: x - fx * 4, az: z - fz * 4, bx: x + fx * 4, bz: z + fz * 4, kerala: true });
-      try { this._spawn({ x, z }); } finally { this.layout.pedSegment = ps; }
+      try { this._spawn({ x, z }, who); } finally { this.layout.pedSegment = ps; }
     }
     if (this.peds.length === n0) return;
     const p = this.peds[this.peds.length - 1], sp = hyp(vx, vz);
@@ -188,9 +190,9 @@ export class Pedestrians {
   }
 
   // a driver thrown out of their car: sprints away from the player for a few seconds, then leaves
-  spawnFleeing(x, z, fromX, fromZ) {
+  spawnFleeing(x, z, fromX, fromZ, who = null) {
     const n0 = this.peds.length;
-    for (let k = 0; k < 12 && this.peds.length === n0; k++) this._spawn({ x: x + 60, z }); // borrow a random look
+    for (let k = 0; k < 12 && this.peds.length === n0; k++) this._spawn({ x: x + 60, z }, who);
     if (this.peds.length === n0) return;
     const p = this.peds[this.peds.length - 1];
     const dx = x - fromX, dz = z - fromZ, l = hyp(dx, dz) || 1;
@@ -213,7 +215,9 @@ export class Pedestrians {
     return p;
   }
 
-  remove(p) { const i = this.peds.indexOf(p); if (i < 0) return; this._release(p); this.peds.splice(i, 1); }
+  remove(p) { const i = this.peds.indexOf(p); if (i >= 0) this._gone(p, i); }
+  // out of the world: their character handed back, and nobody has to look unlike them any more
+  _gone(p, i) { this._release(p); this.humans?.census.gone(p.who); this.peds.splice(i, 1); }
 
   // (into one array kept for it: a fresh one per person per frame was garbage)
   _pos(p) {
@@ -244,7 +248,11 @@ export class Pedestrians {
   update(dt, camera, vehicles, enabled = true) {
     const focus = camera.position;
     this._fr = (this._fr || 0) + 1;
-    if (!enabled || this.max === 0) { for (const p of this.peds) this._release(p); for (const m of [this.meshTorso, this.meshHead, this.meshHair, this.meshUmb, ...this.limbMeshes]) m.count = 0; return; }
+    if (!enabled || this.max === 0) { for (const p of this.peds) this._release(p); for (const m of [this.meshTorso, this.meshHead, this.meshHair, this.meshUmb, this.meshWrap, ...this.limbMeshes]) m.count = 0; return; }
+    // (which way the camera looks; just arrived somewhere - the start, a lift, a mission - the street fills at once)
+    const E = camera.matrixWorld.elements, fl = hyp(E[8], E[10]) || 1; this._fx = -E[8] / fl; this._fz = -E[10] / fl;
+    if (this._lx === undefined || hyp(focus.x - this._lx, focus.z - this._lz) > 60) this._freshT = 6; else if (this._freshT > 0) this._freshT -= dt;
+    this._lx = focus.x; this._lz = focus.z;
     const want = this.max * (1 - this.rain * 0.5) * (this.timeK ?? 1);
     if (this.peds.length < want && this.R() < 0.6 * (1 - this.rain * 0.6)) this._spawn(focus);
     if (this.layout.standSpots && (this._grpT = (this._grpT || 0) - dt) <= 0) {
@@ -255,11 +263,11 @@ export class Pedestrians {
       this._grpT = this._spawnGroups(focus) ? 0 : 1.5;
     }
     let nu = 0;
-    let n = 0, nl = 0;
+    let n = 0, nl = 0, nw = 0;
     for (let i = this.peds.length - 1; i >= 0; i--) {
       const p = this.peds[i];
       const d = hyp(p.x - focus.x, p.z - focus.z);
-      if (d > 260 && p.x !== 0) { this._release(p); this.peds.splice(i, 1); continue; }
+      if (d > 260 && p.x !== 0) { this._gone(p, i); continue; }
       if (p.down) { if (this._fallen(p, dt, d, i)) continue; n = this._drawDown(p, n, dt); continue; }
       // vehicles: struck (thrown, tumbling, down on the road) or, with a moment's warning, a quick
       // step / run out of the way at human speed
@@ -303,7 +311,7 @@ export class Pedestrians {
         // walking over to something: get on the bus (gone), or stand there (an onlooker)
         if (l < (p.board.door ? 0.5 : 1.2)) {
           if (p.board.then) { p.stand = p.board.then; p.board = null; p.ox = p.oz = 0; continue; }
-          this._release(p); this.peds.splice(i, 1); continue;
+          this._gone(p, i); continue;
         }
         p.x += dx / l * 1.6 * dt; p.z += dz / l * 1.6 * dt; p.yaw = Math.atan2(dx, dz); p.d = d;
         if (p.human) { p.human.clearAction(0.2); const hg = p.human.group; hg.position.set(p.x, this._py(p), p.z); hg.rotation.set(0, p.yaw, 0); hg.updateMatrixWorld(true); p.human.animate(1.6, dt); continue; }
@@ -330,11 +338,11 @@ export class Pedestrians {
       } else if (p.fight) {
         // squaring up to the player: close in, circle a little, throw punches
         const r = this._fight(p, dt);
-        if (r === 'gone') { this._release(p); this.peds.splice(i, 1); continue; }
+        if (r === 'gone') { this._gone(p, i); continue; }
         yaw = p.yaw; moving = r === 'move';
       } else if (p.flee) {
         const f = p.flee;
-        f.t -= dt; if (f.t <= 0) { this._release(p); this.peds.splice(i, 1); continue; }
+        f.t -= dt; if (f.t <= 0) { this._gone(p, i); continue; }
         f.x += f.vx * dt; f.z += f.vz * dt;
         p.x = f.x; p.z = f.z; p.yaw = yaw = Math.atan2(f.vx, f.vz); moving = true;
       } else if (p.stand || p.board) {
@@ -347,7 +355,7 @@ export class Pedestrians {
       // caught in a downpour without an umbrella: hurry off indoors
       if (this.rain > 0.5 && !p.umb && !p.stand && !p.fight && !p.flee && !p.crossing && this.R() < dt * 0.3) { p.flee = { x: p.x, z: p.z, vx: Math.sin(p.yaw) * 3.4, vz: Math.cos(p.yaw) * 3.4, t: 5 }; p.speed = 3.4; }
       // (an umbrella over a simple figure only where those figures are drawn; real characters hold theirs, below)
-      if (p.umb && this.rain > 0.2 && !p.human && !(this.layout.pedSegment && d < 85 && this.humans?.ready) && d <= 150 && nu < this.meshUmb.instanceMatrix.count) {
+      if (p.umb && this.rain > 0.2 && !p.human && !(this.layout.pedSegment && d < 42 && this.humans?.ready) && d <= 150 && nu < this.meshUmb.instanceMatrix.count) {
         const gy = this._py(p), c = Math.cos(p.yaw), sn = Math.sin(p.yaw);
         _e.set(0.12, p.yaw, 0.08); _q.setFromEuler(_e);
         _m.compose(_p.set(p.x + c * 0.12, gy + 1.98 * p.scale, p.z - sn * 0.12), _q, _s.setScalar(p.scale));
@@ -386,8 +394,9 @@ export class Pedestrians {
         continue;
       }
       if (d > 150) continue;
-      // in Kerala everyone near enough to make out is a real character: the simple figures only stand in far off
-      if (this.layout.pedSegment && d < 85 && this.humans?.ready) continue;
+      // everyone near enough to make out is a real character: the simple figures (dressed alike) only stand in further off
+      // (all of those within 85 m left out, in Kerala, whoever was past the twentieth nearest wasn't there to be seen)
+      if (this.layout.pedSegment && d < 42 && this.humans?.ready) continue;
       p.phase += dt * (moving ? p.speed * 5.2 : 0);
       const swing = moving ? Math.sin(p.phase) * 0.5 : 0;
       const bob = moving ? Math.abs(Math.cos(p.phase)) * 0.04 : 0;
@@ -401,11 +410,16 @@ export class Pedestrians {
       this.meshHead.setMatrixAt(n, _m); this.meshHead.setColorAt(n, _c.setHex(p.skin));
       if (p.hair < 0) _m.makeScale(0, 0, 0);
       this.meshHair.setMatrixAt(n, _m); this.meshHair.setColorAt(n, _c.setHex(p.hair < 0 ? 0 : p.hair));
+      if (p.wrap) {
+        const w = p.scale * p.build * (1 + Math.abs(swing) * 0.35);
+        _m.compose(_p.set(p.x, y + 0.95 * p.scale, p.z), _q, _s.set(p.scale * p.build, p.wrap * p.scale, w));
+        this.meshWrap.setMatrixAt(nw, _m); this.meshWrap.setColorAt(nw++, _c.setHex(p.wrapC));
+      }
       if (d < 110) {
         // (no closure or lists made per person per frame: garbage)
         const sh = 0.24 * p.build;
-        this._limb(this.meshLegL, this.meshShoeL, 0.09, 0.88, swing, p.pants, p.shoes, p, y, yaw, nl);
-        this._limb(this.meshLegR, this.meshShoeR, -0.09, 0.88, -swing, p.pants, p.shoes, p, y, yaw, nl);
+        this._limb(this.meshLegL, this.meshShoeL, 0.09, 0.88, swing, p.legs ??= p.wrap && p.who.low.kind !== 'leggings' ? p.skin : p.pants, p.shoes, p, y, yaw, nl);
+        this._limb(this.meshLegR, this.meshShoeR, -0.09, 0.88, -swing, p.legs, p.shoes, p, y, yaw, nl);
         this._limb(this.meshArmL, this.meshHandL, sh, 1.5, -swing * 0.8, p.shirt, p.skin, p, y, yaw, nl);
         this._limb(this.meshArmR, this.meshHandR, -sh, 1.5, swing * 0.8, p.shirt, p.skin, p, y, yaw, nl);
         nl++;
@@ -414,30 +428,35 @@ export class Pedestrians {
     }
     this._assignPeople();
     this.meshUmb.count = nu; this.meshUmb.instanceMatrix.needsUpdate = true; if (this.meshUmb.instanceColor) this.meshUmb.instanceColor.needsUpdate = true;
+    this.meshWrap.count = nw; this.meshWrap.instanceMatrix.needsUpdate = true; this.meshWrap.instanceColor.needsUpdate = true;
     for (const m of [this.meshTorso, this.meshHead, this.meshHair]) { m.count = n; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
     for (const m of this.limbMeshes) { m.count = nl; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
     void clamp;
   }
   // the nearest pedestrians become realistic characters; ones that walk off hand theirs back
   _assignPeople() {
-    const kl = !!this.layout.pedSegment, R = kl ? 90 : 45;
-    const K = this.humans?.ready ? (kl ? Math.max(this.people, 20) : this.people) : 0;
-    const near = this.peds.filter((p) => p.d !== undefined && p.d < R).sort((a, b) => a.d - b.d).slice(0, K);
-    const keep = new Set(near);
-    for (const p of this.peds) if (p.human && (!keep.has(p) || p.d > R + 5)) this._release(p);
-    // the first model is the player's own look: the crowd is the rest (in Kerala: mundus, kurtas, sarees)
-    const M = this.humans?.models?.length || 1, skip = M > 2 ? 1 : 0;
-    // (new characters made a few milliseconds' worth a frame, the nearest first; one from the pool whenever there is:
-    // a standing group or two forming at once wanted a score of them made in the one frame, ~1.2 ms each)
+    const kl = !!this.layout.pedSegment, R = kl ? 90 : 45, H = this.humans, W = H?.wardrobe;
+    const K = H?.ready ? (kl ? Math.max(this.people, 20) : this.people) : 0;
+    if (!K) { for (const p of this.peds) this._release(p); return; }
+    const near = this.peds.filter((p) => p.d !== undefined && p.d < R + 25).sort((a, b) => a.d - b.d).slice(0, K + 5);
+    // (someone who has a character keeps it a little further down the list: two people about as far off as each other at
+    // the end of it had it taken off and put back on, over and over)
+    near.forEach((p, i) => { p.keepH = p.d < R + 5 && i < K + 3 ? this._fr : 0; });
+    for (const p of this.peds) if (p.human && p.keepH !== this._fr) this._release(p);
+    // Their face and clothes are painted beforehand (in the worker), the nearest first, a few at a time; then the
+    // character is made, one a frame: usually an idle one's skeleton dressed as them
+    let painting = 0;
+    for (const p of near) if (p.who.making) painting++;
     const t0 = performance.now();
-    for (const p of near) {
+    for (let i = 0; i < near.length; i++) {
+      const p = near[i];
       if (p.human) continue;
-      if (p.model % M < skip) p.model += 1;
-      const list = this.pool.get(p.model % this.humans.models.length);
-      if (!list?.length && performance.now() - t0 > 3) continue;
-      const h = list?.pop() || this.humans.create(p.model, { shadow: true });
+      if (!p.who.made) { if (!p.who.making && painting < 4) { painting++; W.ready(p.who); } continue; }
+      if (i >= K || p.d >= R || performance.now() - t0 > 1.5) continue;
+      let h = this.pool.get(p.who.rig)?.pop();
+      if (h) h.wear(p.who); else h = H.create(p.who, { shadow: true });
       if (!h) continue;
-      p.human = h;
+      p.human = h; p.animDt = 0;
       h.group.visible = true;
       if (!h.group.parent) this.scene.add(h.group);
     }
@@ -447,13 +466,11 @@ export class Pedestrians {
     if (!h) return;
     p.human = null;
     h.clearAction?.(0);
-    h.group.visible = false;
-    const k = p.model % this.humans.models.length;
-    if (!this.pool.has(k)) this.pool.set(k, []);
-    // (a few of each look kept for the next one; past that let go: one pool per look, seventeen of them, filled up
-    // over a long drive - a hundred-odd idle characters in the scene, each with its skeleton on the GPU)
+    h.group.visible = false; h.strip();
+    // (a few kept for the next one; past that let go: each has its skeleton on the GPU)
+    const k = p.who.rig; if (!this.pool.has(k)) this.pool.set(k, []);
     let n = 0; for (const l of this.pool.values()) n += l.length;
-    if (n >= 24 || this.pool.get(k).length >= 4) { h.dispose?.(); return; }
+    if (n >= POOL || this.pool.get(k).length >= 5) { h.dispose?.(); return; }
     this.pool.get(k).push(h);
   }
 
@@ -501,7 +518,7 @@ export class Pedestrians {
       if (!D.thud && R.landed) { D.thud = true; bus.emit('ped:land', { x: D.x, z: D.z, speed: hyp(D.vx, D.vz) }); }
       if (R.still) D.rest += dt;
       p.x = D.x; p.z = D.z; p.d = d;
-      if ((D.rest > 25 && d > 40) || d > 200) { this._release(p); this.peds.splice(i, 1); return true; }
+      if ((D.rest > 25 && d > 40) || d > 200) { this._gone(p, i); return true; }
       return false;
     }
     if (!D.landed) {
@@ -528,7 +545,7 @@ export class Pedestrians {
     if (D.pending && D.t > 0.3 && p.human) { p.human.play(D.pending, { hold: true, rate: 1.3, fade: 0.15 }); D.pending = null; }
     p.x = D.x; p.z = D.z; p.d = d;
     // injured / out cold: lie there; gone once the player has moved on
-    if ((D.rest > 25 && d > 40) || d > 200) { this._release(p); this.peds.splice(i, 1); return true; }
+    if ((D.rest > 25 && d > 40) || d > 200) { this._gone(p, i); return true; }
     return false;
   }
 

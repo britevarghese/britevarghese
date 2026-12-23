@@ -14,7 +14,6 @@ import { TILE } from '../kerala/KeralaTile.js';
 import { CrewMember } from '../story/Crew.js';
 import { passengerProfile } from '../vehicles/Interaction.js';
 
-const NAMES = ['Anil', 'Suresh chettan', 'Fathima', 'Joseph', 'Lakshmi amma', 'Rahul', 'Shabana', 'Babu', 'Thomas', 'Divya', 'Unni', 'Ammini', 'Ashraf', 'Reshma', 'Gopalan', 'Neethu', 'Shaji', 'Mariam'];
 const ASKS = [
   (p) => `${p}, fast please, I'm late for a wedding!`,
   (p) => `${p}. My bus broke down at the junction.`,
@@ -108,11 +107,13 @@ export class KeralaJobs {
     const kind = this.kind;
     const job = this.job = { kind, stage: 'pickup', pick: at, place, t: 0, color: COLOR[kind], marks: [] };
     if (kind === 'taxi') {
-      job.who = rnd(NAMES);
+      // (somebody of their own, with the name that's theirs)
+      const who = g.humans?.someone(); job.who = who?.name || 'your fare';
       // a real passenger where the people models are in (walks to the door, gets in, rides beside you, gets out);
       // the simple figure until then
       let rider = null;
-      if (g.humans?.ready) { try { rider = new CrewMember(g, { id: 'fare', name: job.who, model: Math.floor(Math.random() * 12) }); } catch { rider = null; } if (rider && !rider.ok) { rider.dispose(); rider = null; } }
+      if (g.humans?.ready) { try { rider = new CrewMember(g, { id: 'fare', name: job.who, model: who }); } catch { rider = null; } if (rider && !rider.ok) { rider.dispose(); rider = null; } }
+      if (rider) rider.human.own = true; else g.humans?.census.gone(who);   // (leaves the census with their character)
       if (rider) { rider.place(at.x, at.z, at.face); rider.stand(at.face); job.rider = rider; }
       else {
         const body = buildCharacter({ jacket: new THREE.Color().setHSL(Math.random(), 0.45, 0.4).getHex(), jeans: rnd([0x2b3547, 0x3a3a3a, 0xe8e2d0, 0x5a4632]), skin: rnd([0x8a5e40, 0xb58868, 0x6a4530, 0x9a6a48]) });

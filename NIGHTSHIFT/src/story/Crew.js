@@ -21,6 +21,7 @@ const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q0 = new THREE.Quater
 const _up = new THREE.Vector3(0, 1, 0), _o = new THREE.Vector3(), _lk = new THREE.Vector3();
 
 export class CrewMember {
+  // (model: one of the cast's models, or somebody from People.js)
   constructor(game, { id, name, model, outfit = null, slot = [1.1, -0.9] }) {
     this.game = game; this.id = id; this.name = name;
     const h = game.humans.create(model, { shadow: game.preset.shadows !== 'off', outfit });

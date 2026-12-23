@@ -289,7 +289,7 @@ export class NetworkClient {
         // a realistic character once the people models are in (each player keeps one look), else the simple figure
         if (r.char && !r.char.human && g.humans?.ready) { g.scene.remove(r.char.group); r.char = null; }
         if (!r.char) {
-          const human = g.humans?.create(r.id + 1, { shadow: false });
+          const human = g.humans?.create(r.id + 1, { same: true, shadow: false });
           r.char = human ? { human, group: human.group } : buildCharacter({ jacket: 0x3a1f5c });
           g.scene.add(r.char.group);
         }

@@ -548,7 +548,7 @@ export class BankPeople {
     const H = game.humans, m = layout.marks, sh = { shadow: false };
     const add = (role, which, mark, opts = {}) => {
       if (!mark) return null;
-      const h = H.create(which, { ...sh, outfit: opts.outfit, idle: opts.talk ? 'talk' : 'idle' });
+      const h = H.create(which, { ...sh, sex: opts.sex, age: opts.age, outfit: opts.outfit, idle: opts.talk ? 'talk' : 'idle' });
       if (!h) return null;
       h.group.traverse((o) => o.layers.enable(INDOOR));
       game.scene.add(h.group);
@@ -560,18 +560,16 @@ export class BankPeople {
     };
     // the staff: two cashiers (a woman in office wear, a man in a white shirt), a clerk, the manager (blue shirt)
     this.cashier = add('cashier', 'kl_office', m.cashiers[0], { sit: true });
-    add('cashier2', 'alex', m.cashiers[1], { sit: true, outfit: { top: 0xf2f0ea, bottom: 0x23262c } });
-    add('clerk', 'pmariano', m.clerk, { sit: true, outfit: { top: 0xa9c8e8, bottom: 0x2e2e30 } });
-    this.manager = add('manager', 'arnold', m.manager, { sit: true, outfit: { top: 0x8fb0d8, bottom: 0x1f2430 } });
-    add('help', 'kl_saree_pink', m.helpStaff, { sit: false });
+    add('cashier2', 0, m.cashiers[1], { sit: true, sex: 'm', age: 34, outfit: { top: 0xf2f0ea, bottom: 0x23262c } });
+    add('clerk', 0, m.clerk, { sit: true, sex: 'm', age: 45, outfit: { top: 0xa9c8e8, bottom: 0x2e2e30 } });
+    this.manager = add('manager', 0, m.manager, { sit: true, sex: 'm', age: 54, outfit: { top: 0x8fb0d8, bottom: 0x1f2430 } });
+    add('help', 0, m.helpStaff, { sex: 'f', age: 47 });
     // the guard: an ex-serviceman in khaki
-    this.guard = add('guard', 'emilius', m.guard, { outfit: { top: 0xb8a070, bottom: 0x8a7650 } });
+    this.guard = add('guard', 0, m.guard, { sex: 'm', age: 58, outfit: { top: 0xb8a070, bottom: 0x8a7650 } });
     // customers: in the queue, on the chairs, at the enquiry window
-    const people = ['kl_saree', 'kl_elder', 'jake', 'kl_saree_yellow', 'kl_kurta_dhoti', 'kl_saree_rose'];
-    let k = 0;
-    for (const q of m.queue) add('customer', people[k++ % people.length], q, { outfit: k === 3 ? { top: 0xe6dcc0, bottom: 0xf2efe6 } : undefined });
-    for (const s of m.seats.slice(0, 2)) add('customer', people[k++ % people.length], s, { sit: true });
-    add('customer', 'songbird', m.help, { talk: true, outfit: { top: 0x7a1f2b, bottom: 0xf2efe6 } });
+    for (const q of m.queue) add('customer', 0, q);
+    for (const q of m.seats.slice(0, 2)) add('customer', 0, q, { sit: true, age: 40 + Math.floor(Math.random() * 32) });
+    add('customer', 0, m.help, { talk: true });
   }
 
   // everyone onto the floor (cowering) a moment apart; the ones behind the counter put their hands up first

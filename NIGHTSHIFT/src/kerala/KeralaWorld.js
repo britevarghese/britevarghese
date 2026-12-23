@@ -649,8 +649,11 @@ export class KeralaWorld {
     const lanes = C && C.v === this.lanes.version && hyp(C.x - focus.x, C.z - focus.z) < 15 ? C.lanes
       : (this._psC = { x: focus.x, z: focus.z, v: this.lanes.version, lanes: this.lanes.lanesNear(focus.x, focus.z, 30, 200).filter((l) => l.edge.cls >= 3 && l.edge.cls <= 7 && l.laneIndex === 0 && l.pts.length >= 2) }).lanes;
     if (!lanes.length) return null;
+    // (half of them along the streets close by: spread evenly over all the roads within 200 m, a street in the middle of
+    // a town had one or two people in sight)
+    const near = (this._psC.near ||= lanes.filter((l) => l.pts.some((p) => hyp(p[0] - focus.x, p[1] - focus.z) < 85)));
     for (let tries = 0; tries < 6; tries++) {
-      const g = this._pedSeg(lanes[Math.floor(R() * lanes.length)], R);
+      const from = near.length && R() < 0.5 ? near : lanes, g = this._pedSeg(from[Math.floor(R() * from.length)], R);
       // the walk must stay off every carriageway (near junctions the verge of one road runs across another), looked
       // at every 2 m (at five points along a long stretch, a side road's mouth between two of them was walked across)
       if (g && this.pedWalkClear(g)) return g;

@@ -9,8 +9,11 @@ const _seat = new THREE.Vector3(), _hip = new THREE.Vector3();
 // the driver's seat (hips) along the body, metres from its middle toward the front, for the models without a marker
 const CAB_Z = { minitruck: 1.0, lorry: 3.15, ksrtc: 4.55, pvtbus2: 4.45, bolero: 0.1 };
 
+// (an autorickshaw's driver and a state bus's wear khaki)
+const KHAKI = { top: 0xb8a070, bottom: 0x8a7650 };
+
 export class TrafficDrivers {
-  constructor(game) { this.game = game; this.on = new Map(); this.pool = []; this.seats = {}; }
+  constructor(game) { this.game = game; this.on = new Map(); this.pool = []; this.seats = {}; this.who = new Map(); }
 
   _seatOf(type) {
     if (this.seats[type] !== undefined) return this.seats[type];
@@ -29,14 +32,30 @@ export class TrafficDrivers {
     return (this.seats[type] = s);
   }
 
-  _take() {
-    const H = this.game.humans;
-    if (this.pool.length) return this.pool.pop();
-    // (a man from the crowd, in a shirt and trousers or mundu)
-    const h = H.createMan(Math.floor(Math.random() * 1000), { shadow: false });
+  // who drives this car: somebody of their own, the same one as long as it's about (one man in ten thousand of them had
+  // driven every third car). Most drivers here are men, and all of a bus's, a lorry's and an autorickshaw's
+  driverOf(c) {
+    let P = this.who.get(c);
+    if (!P) {
+      const work = /auto|lorry|truck|bus|ksrtc/.test(c.type);
+      P = this.game.humans.someone({ sex: !work && Math.random() < 0.16 ? 'f' : 'm', outfit: c.type === 'auto' || c.type === 'ksrtc' ? KHAKI : null });
+      this.who.set(c, P);
+    }
+    return P;
+  }
+  // (thrown out of it by a car thief: on foot from now on)
+  leave(c) { const P = this.who.get(c); this.who.delete(c); return P || null; }
+  // their character: an idle one dressed as them, or a new one (null while their face is still being painted)
+  _take(c) {
+    const H = this.game.humans, P = this.driverOf(c);
+    if (!P.made) { if (!P.making) H.wardrobe.ready(P); return null; }
+    const i = this.pool.findIndex((h) => h.person.rig === P.rig);
+    let h = i >= 0 ? this.pool.splice(i, 1)[0] : null;
+    if (h) h.wear(P); else h = H.create(P, { shadow: false });
     if (h) h.play('drive', { hold: true, fade: 0 });
     return h;
   }
+  _put(h) { h.group.removeFromParent(); h.strip(); if (this.pool.length < 4) this.pool.push(h); else h.dispose(); }
 
   // cars: the traffic just drawn (called right after the traffic renderer, every frame, whatever the game is doing). A
   // driver sits only in a car the renderer drew this frame: run apart from the drawing (it froze with the game while
@@ -47,10 +66,13 @@ export class TrafficDrivers {
     const want = K ? cars.filter((c) => c.drawn === R.tick && c.dist < 60 && !c.spec?.bike && (c.state === 'drive' || c.pulled) && this._seatOf(c.type)).sort((a, b) => a.dist - b.dist).slice(0, K) : [];
     const keep = new Set(want);
     this._fr = (this._fr || 0) + 1;
-    for (const [c, h] of this.on) if (!keep.has(c)) { h.group.removeFromParent(); this.pool.push(h); this.on.delete(c); }
+    for (const [c, h] of this.on) if (!keep.has(c)) { this._put(h); this.on.delete(c); }
+    // (cars gone from the road: their drivers with them)
+    if (H && this._fr % 90 === 0 && this.who.size) { const here = new Set(cars); for (const [c, P] of this.who) if (!here.has(c)) { this.who.delete(c); H.census.gone(P); } }
+    let made = 0;
     for (const c of want) {
       let h = this.on.get(c);
-      if (!h) { h = this._take(); if (!h) continue; this.on.set(c, h); g.scene.add(h.group); h._acc = -1; }
+      if (!h) { if (made) continue; h = this._take(c); if (!h) continue; made++; this.on.set(c, h); g.scene.add(h.group); h._acc = -1; }
       // in a closed car the shins and feet are under the dash, out of sight, and on low or narrow cabins they
       // poked out through the floor and doors: fold them away at the knee (an autorickshaw is open: keep them)
       const fold = c.type === 'auto' ? 1 : 0.001;

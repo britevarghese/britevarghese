@@ -783,7 +783,7 @@ export class Story {
     const g = this.game;
     if (!g.humans?.ready) return null;
     const sw = g.empire.sidewalk(at.x, at.z);
-    const h = g.humans.create(Math.floor(Math.random() * 8), { shadow: g.preset.shadows !== 'off', idle: walker ? 'idle' : 'talk' });
+    const h = g.humans.create(0, { shadow: g.preset.shadows !== 'off', idle: walker ? 'idle' : 'talk' });
     if (!h) return null;
     h.group.position.set(sw.x, sw.y, sw.z);
     h.group.rotation.y = walker ? sw.face + Math.PI / 2 : sw.face;

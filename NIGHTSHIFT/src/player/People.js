@@ -1,0 +1,497 @@
+// Everyone is someone. The crowd used to be a dozen character models handed out again and again, so the same man stood
+// at every tea stall. Here a person is put together from parts - a head, hair, a shirt, trousers or a mundu, a saree -
+// taken from the character models, on one of a few skeletons, and then made their own: the shape of the face (nose, jaw,
+// cheeks, chin, brow), skin, eyebrows, moustache or beard, hair and how grey it is, height and build, the colour and
+// pattern of the clothes. All of it comes from the person's seed, so the same person looks the same whenever they're
+// seen, and Census (below) never hands out someone too like anybody else about.
+//
+// Parts are brought into one space per skeleton (metres, standing), so a person needs one skeleton for the whole body
+// (the models had one per piece: nine to update and send to the GPU for every character).
+import * as THREE from 'three';
+import { rng, clamp } from '../core/util.js';
+import { REF, canvas, mixHex, lin, smooth, make } from './PeoplePaint.js';
+
+const clean = (n) => n.replace(/^mixamorig\d*[:_]?/i, '').replace(/_\d+$/, '');
+const pick = (R, L) => L[Math.min(L.length - 1, Math.floor(R() * L.length))];
+
+// ------------------------------------------------------------------------------------------------- skeletons and parts
+// host: the model whose skeleton (and standing pose) the parts hang on. `kin`: models bound to the same skeleton in the
+// same pose (their parts go on as they are); parts of any other are fitted by the head
+const RIGS = {
+  man: { sex: 'm', host: 'alex', kin: ['alex', 'arnold', 'jake', 'kenzie', 'kl_elder'], head: 'Wolf3D_Skin' },
+  girl: { sex: 'f', host: 'songbird', kin: ['songbird', 'lucy'], head: 'Wolf3D_Skin' },
+  woman: { sex: 'f', host: 'kl_saree', kin: [], head: 'AvatarHead', fit: 'eyes' },
+};
+// what there is to put on each skeleton: [model, piece of it]
+const HEADS = {
+  man: ['alex', 'arnold', 'jake', 'kenzie', 'kl_elder', 'pmariano', 'emilius'],
+  girl: ['songbird', 'lucy'],
+  woman: ['kl_saree', 'kl_modern', 'kl_office', 'kl_saree_pink'],
+};
+const HAIR = {
+  man: ['jake', 'kenzie', 'pmariano', 'arnold', 'alex', 'emilius', 'kl_elder', 'crop', 'bald'],
+  girl: ['songbird', 'lucy'],
+  woman: ['kl_saree', 'kl_modern', 'kl_office', 'kl_saree_pink'],
+};
+// Clothes: a top (the model it's from, its cloth picture; `cut`: the sleeves cut short above the elbow; `hem`: how far it
+// hangs, m above the ground) and what's worn below: trousers from a model, or cloth wrapped round the legs from the waist
+// down to a height (a mundu, a lungi, folded up to the knee or not; the skirt of a kurta is a wrap over leggings)
+const TOPS = {
+  man: { shirt: { from: 'alex', cloth: 'cloth_shirt', body: 'alex' }, half: { from: 'alex', cloth: 'cloth_shirt', body: 'kl_elder', cut: 1 }, plain: { from: 'kl_elder', nth: 1, cloth: null, body: 'kl_elder' }, tee: { from: 'jake', cloth: null, body: 'jake' } },
+  girl: { kurta: { from: 'songbird', cloth: 'cloth_blouse', body: 'songbird' } },
+};
+const LOWS = {
+  man: { trousers: { from: 'alex', cloth: 'cloth_jeans' }, slacks: { from: 'jake', cloth: 'cloth_trousers' }, loose: { from: 'kl_elder', cloth: null } },
+  girl: { leggings: { from: 'songbird', cloth: 'cloth_leggings' } },
+};
+const SHOE = { man: ['alex', 'jake', 'kl_elder'], girl: ['songbird'] };
+
+export class Wardrobe {
+  constructor(models) { this.M = new Map(models.map((m) => [m.id, m])); this.rigs = {}; this.parts = new Map(); this.size = 512; }
+
+  // the neutral pictures (tools/make-looks.mjs)
+  async load(base = '/assets/models/humans/looks/') {
+    const names = ['skin_m', 'skin_f', 'cloth_shirt', 'cloth_shirt2', 'cloth_blouse', 'cloth_jeans', 'cloth_trousers', 'cloth_trousers2', 'cloth_leggings'];
+    this.pic = {};
+    await Promise.all(names.map(async (n) => { const im = new Image(); im.src = `${base}${n}.webp`; try { await im.decode(); this.pic[n] = im; } catch { /* drawn plain without it */ } }));
+    return this;
+  }
+
+  // (nth: of several pieces with the same material, which)
+  _mesh(id, re, nth = 0) { let r = null; this.M.get(id)?.scene.traverse((o) => { if (!r && o.isSkinnedMesh && re.test(o.material?.name || '') && nth-- === 0) r = o; }); return r; }
+
+  rig(id) {
+    if (this.rigs[id] !== undefined) return this.rigs[id];
+    const D = RIGS[id], host = this.M.get(D.host), skin = host && this._mesh(D.host, new RegExp(D.head));
+    if (!skin) return (this.rigs[id] = null);
+    const S = host.scene; S.updateMatrixWorld(true);
+    const bones = skin.skeleton.bones, names = bones.map((b) => clean(b.name)), hi = names.indexOf('Head');
+    const frame = new THREE.Matrix4().multiplyMatrices(bones[hi].matrixWorld, skin.skeleton.boneInverses[hi]), back = frame.clone().invert();
+    const tpl = S.clone(true), drop = []; tpl.traverse((o) => { if (o.isMesh) drop.push(o); }); for (const o of drop) o.removeFromParent();
+    const at = (n) => new THREE.Vector3().setFromMatrixPosition(bones[names.indexOf(n)].matrixWorld);
+    const L = at('LeftEye'), Rr = at('RightEye'), eye = L.clone().add(Rr).multiplyScalar(0.5);
+    return (this.rigs[id] = { id, ...D, model: { id: 'rig_' + id, sex: D.sex, scene: tpl, clips: {} }, names, headWorld: bones[hi].matrixWorld.clone(), frame, eye, f: L.distanceTo(Rr) / 2, u: eye.y / 1.6,
+      inv: skin.skeleton.boneInverses.map((m) => m.clone().multiply(back)), eyeLocal: this._eyeLocal(D.host) });
+  }
+  // between the eyes, in the head bone's own space
+  _eyeLocal(id) {
+    const s = this.M.get(id).scene; s.updateMatrixWorld(true);
+    const b = {}; s.traverse((o) => { if (o.isBone) b[clean(o.name)] ||= o; });
+    const inv = b.Head.matrixWorld.clone().invert(), p = (n) => new THREE.Vector3().setFromMatrixPosition(b[n].matrixWorld).applyMatrix4(inv);
+    return p('LeftEye').add(p('RightEye')).multiplyScalar(0.5);
+  }
+
+  // one piece of a model, in the skeleton's space, its joints renumbered to the skeleton's
+  part(rigId, model, re, nth = 0) {
+    const key = `${rigId}|${model}|${re.source}|${nth}`;
+    if (this.parts.has(key)) return this.parts.get(key);
+    const rig = this.rig(rigId), mesh = rig && this._mesh(model, re, nth);
+    if (!mesh) { this.parts.set(key, null); return null; }
+    const names = mesh.skeleton.bones.map((b) => clean(b.name)), inv = mesh.skeleton.boneInverses[names.indexOf('Head')], Q = new THREE.Matrix4();
+    if (model === rig.host || rig.kin.includes(model)) Q.multiplyMatrices(rig.headWorld, inv);
+    else if (rig.fit === 'eyes') {
+      const e = this._eyeLocal(model), k = rig.eyeLocal.length() / e.length();
+      Q.makeScale(k, k, k).setPosition(rig.eyeLocal.clone().addScaledVector(e, -k)).premultiply(rig.headWorld).multiply(inv);
+    } else {
+      // (the same head shape, on a skeleton of other proportions: the head goes where this skeleton's own is)
+      const g = this._mesh(model, new RegExp(rig.head)), gi = g.skeleton.boneInverses[g.skeleton.bones.findIndex((b) => clean(b.name) === 'Head')];
+      Q.copy(gi).invert().multiply(inv).premultiply(rig.frame);
+    }
+    const src = mesh.geometry, n = src.attributes.position.count, v = new THREE.Vector3(), nm = new THREE.Matrix3().getNormalMatrix(Q);
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), si = new Uint8Array(n * 4), sw = new Float32Array(n * 4), t = new THREE.Vector2();
+    const to = mesh.skeleton.bones.map((b) => { for (let q = b; q; q = q.parent) { const i = rig.names.indexOf(clean(q.name)); if (i >= 0) return i; } return 0; });
+    const map = mesh.material.map; map?.updateMatrix();
+    const S = src.attributes.skinIndex, W = src.attributes.skinWeight, U = src.attributes.uv, N = src.attributes.normal;
+    for (let i = 0; i < n; i++) {
+      v.fromBufferAttribute(src.attributes.position, i).applyMatrix4(Q).toArray(pos, i * 3);
+      if (N) v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize().toArray(nor, i * 3);
+      if (U) { t.fromBufferAttribute(U, i); if (map) t.applyMatrix3(map.matrix); t.toArray(uv, i * 2); }
+      let s = 0; for (let k = 0; k < 4; k++) { si[i * 4 + k] = to[S.getComponent(i, k)] ?? 0; s += (sw[i * 4 + k] = W.getComponent(i, k)); }
+      for (let k = 0; k < 4; k++) sw[i * 4 + k] /= s || 1;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geo.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+    if (src.index) geo.setIndex(new THREE.BufferAttribute(n > 65535 ? new Uint32Array(src.index.array) : new Uint16Array(src.index.array), 1));
+    if (N) geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); else geo.computeVertexNormals();
+    // (the neck of a head goes down inside the collar: a little narrower there, or it comes through some shirts)
+    if (rig.host !== 'kl_saree' && re.test('Wolf3D_Skin')) for (let i = 0; i < n; i++) { const k = 0.016 * rig.u * smooth(rig.eye.y - 5.6 * rig.f, rig.eye.y - 7.2 * rig.f, pos[i * 3 + 1]); for (let c = 0; c < 3; c++) pos[i * 3 + c] -= nor[i * 3 + c] * k; }
+    const p = { key, geo, mat: mesh.material };
+    this.parts.set(key, p);
+    return p;
+  }
+}
+
+// ------------------------------------------------------------------------------------------- cloth and legs made here
+// a piece from its rings: P(j, i) -> [x, y, z], weights W(x, y) -> [[bone, w]...], uv(j, i) -> [u, v]
+function loft(rig, key, rows, cols, P, W, UV, ring = false) {
+  const n = rows * cols, pos = new Float32Array(n * 3), uv = new Float32Array(n * 2), si = new Uint8Array(n * 4), sw = new Float32Array(n * 4), ix = [];
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    const v = j * cols + i, p = P(j, i); pos.set(p, v * 3); uv.set(UV(j, i), v * 2);
+    const w = W(p, j, i).filter((q) => q[1] > 0.001).sort((a, b) => b[1] - a[1]).slice(0, 4), t = w.reduce((a, q) => a + q[1], 0);
+    w.forEach(([b, k], q) => { si[v * 4 + q] = Math.max(0, rig.names.indexOf(b)); sw[v * 4 + q] = k / t; });
+    if (j && i) { const a = v - cols - 1, b = v - cols, c = v - 1; ix.push(a, c, b, b, c, v); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+  g.setIndex(ix); g.computeVertexNormals();
+  // (a closed ring: the same light on both sides of its seam)
+  if (ring) { const N = g.attributes.normal, a = new THREE.Vector3(), b = new THREE.Vector3(); for (let j = 0; j < rows; j++) { const p = j * cols, q = p + cols - 1; a.fromBufferAttribute(N, p).add(b.fromBufferAttribute(N, q)).normalize(); N.setXYZ(p, a.x, a.y, a.z); N.setXYZ(q, a.x, a.y, a.z); } }
+  return { key, geo: g };
+}
+const joined = (key, list) => {
+  const n = list.reduce((a, g) => a + g.attributes.position.count, 0), o = new THREE.BufferGeometry(), ix = []; let v0 = 0;
+  for (const [k, w, T] of [['position', 3, Float32Array], ['normal', 3, Float32Array], ['uv', 2, Float32Array], ['skinIndex', 4, Uint8Array], ['skinWeight', 4, Float32Array]]) { const a = new T(n * w); let q = 0; for (const g of list) { a.set(g.attributes[k].array, q); q += g.attributes[k].array.length; } o.setAttribute(k, new THREE.BufferAttribute(a, w)); }
+  for (const g of list) { for (const i of g.index.array) ix.push(i + v0); v0 += g.attributes.position.count; }
+  o.setIndex(ix); return { key, geo: o };
+};
+const cached = (W, key, f) => { if (!W.parts.has(key)) W.parts.set(key, f()); return W.parts.get(key); };
+
+Object.assign(Wardrobe.prototype, {
+  _joint(rigId, n) { const r = this.rig(rigId), i = r.names.indexOf(n); return new THREE.Vector3().setFromMatrixPosition(r.inv[i].clone().invert()); },
+  // Cloth round the body from height y0 down to y1 (metres on a person whose eyes are at 1.6), hanging clear of what's
+  // under it (`over`: those pieces). Its two halves go with the two legs, so it opens and swings as they walk
+  wrap(rigId, name, over, { y0, y1, clear = 0.012, flare = 0.03, folds = 0.006, nf = 9, rows = 12, cols = 41, lap = 0, legs = 1 }) {
+    return cached(this, `${rigId}|wrap|${name}`, () => {
+      const rig = this.rig(rigId), u = rig.u, B = cols - 1, H = (j) => y0 + (y1 - y0) * (j / (rows - 1)), hip = this._joint(rigId, 'Hips'), knee = this._joint(rigId, 'LeftLeg').y / u, crotch = this._joint(rigId, 'LeftUpLeg').y / u, zc = hip.z;
+      // how far out the body goes at each height and direction
+      const R = Array.from({ length: rows }, () => new Float32Array(B)), v = new THREE.Vector3(), step = Math.abs(y1 - y0) / (rows - 1);
+      const arm = rig.names.map((n) => /Arm|Hand|Shoulder/.test(n));
+      for (const p of over) { const a = p.geo.attributes.position, si = p.geo.attributes.skinIndex, sw = p.geo.attributes.skinWeight; for (let i = 0; i < a.count; i++) { let aw = 0; for (let q = 0; q < 4; q++) if (arm[si.getComponent(i, q)]) aw += sw.getComponent(i, q); if (aw > 0.3) continue; v.fromBufferAttribute(a, i); const y = v.y / u, x = v.x / u, z = (v.z - zc) / u; if (Math.abs(x) > 0.26) continue; const jf = (y0 - y) / step, j = Math.round(jf); if (j < 0 || j >= rows || (!j && jf > 0.25)) continue; const r = Math.hypot(x, z), k = Math.round((Math.atan2(x, z) / (Math.PI * 2) + 1) * B) % B; for (const kk of [-1, 0, 1]) { const q = (k + kk + B) % B; if (r > R[j][q]) R[j][q] = r; } } }
+      // taut across the gap between the legs (an ellipse at least), smooth, and falling straight from the widest place
+      for (let j = 0; j < rows; j++) {
+        let rx = 0.085, rz = 0.07; for (let k = 0; k < B; k++) { const a = k / B * Math.PI * 2; rx = Math.max(rx, R[j][k] * Math.abs(Math.sin(a))); rz = Math.max(rz, R[j][k] * Math.abs(Math.cos(a))); }
+        for (let k = 0; k < B; k++) { const a = k / B * Math.PI * 2, e = 1 / Math.sqrt((Math.sin(a) / rx) ** 2 + (Math.cos(a) / rz) ** 2); R[j][k] = Math.max(R[j][k], e); }
+        for (let t = 0; t < 3; t++) { const o = R[j].slice(); for (let k = 0; k < B; k++) R[j][k] = Math.max(R[j][k], (o[(k + B - 1) % B] + o[(k + 1) % B] + o[k]) / 3); }
+        if (j) for (let k = 0; k < B; k++) R[j][k] = Math.max(R[j][k], R[j - 1][k] - 0.004);
+      }
+      const P = (j, i) => {
+        const k = i % B, t = j / (rows - 1), a = i / B * Math.PI * 2 + Math.PI * 0.12, q = Math.round((a / (Math.PI * 2)) * B) % B;
+        const r = R[j][q] + clear * Math.min(1, 0.25 + j) + flare * t * t + folds * (0.35 + t) * Math.sin(a * nf + 1.7 * Math.sin(a * 2.3 + 0.7) + t * 0.8) + lap * (i / B) * 0.6;
+        void k; return [Math.sin(a) * r * u, H(j) * u, zc + Math.cos(a) * r * u];
+      };
+      const W = ([x, y]) => {
+        const h = y / u, s = smooth(-0.11, 0.11, x / u), up = (1 - smooth(crotch - 0.16, crotch + 0.02, h)) * legs, dn = (1 - smooth(knee - 0.1, knee + 0.14, h)) * 0.8;
+        return [['Hips', 1 - up], ['LeftUpLeg', up * s * (1 - dn)], ['LeftLeg', up * s * dn], ['RightUpLeg', up * (1 - s) * (1 - dn)], ['RightLeg', up * (1 - s) * dn]];
+      };
+      return loft(rig, `${rigId}|wrap|${name}`, rows, cols, P, W, (j, i) => [i / B, y0 - H(j)], true);
+    });
+  },
+  // the part of a piece below a height (what a hanging shirt or a kurta covers isn't there to poke through it)
+  below(rigId, piece, y) {
+    if (!piece) return null;
+    const key = `${piece.key}|below${y}`;
+    return cached(this, key, () => {
+      const p = piece.geo.attributes.position, top = y * this.rig(rigId).u, I = piece.geo.index.array, ix = [], g = new THREE.BufferGeometry();
+      for (let i = 0; i < I.length; i += 3) if (Math.min(p.getY(I[i]), p.getY(I[i + 1]), p.getY(I[i + 2])) < top) ix.push(I[i], I[i + 1], I[i + 2]);
+      for (const k in piece.geo.attributes) g.setAttribute(k, piece.geo.attributes[k]);
+      g.setIndex(ix); return { key, geo: g };
+    });
+  },
+  // bare legs, from just above the knee (or, under a mundu let down, from the calf) to the ankle
+  legs(rigId, low = false) {
+    return cached(this, `${rigId}|legs${low ? '_low' : ''}`, () => {
+      const rig = this.rig(rigId), u = rig.u, L = [];
+      for (const S of ['Left', 'Right']) {
+        const a = this._joint(rigId, S + 'UpLeg'), k = this._joint(rigId, S + 'Leg'), f = this._joint(rigId, S + 'Foot'), rows = 14, cols = 13;
+        const t0 = low ? 0.62 : 0.2, at = (t) => (t < 0.35 ? k.clone().lerp(a, 0.2 * (1 - t / 0.35)) : k.clone().lerp(f, (t - 0.35) / 0.65)), rad = (t) => { const q = (t - 0.35) / 0.65; return q < 0 ? 0.052 - q * 0.05 : 0.051 + 0.009 * Math.exp(-(((q - 0.28) / 0.2) ** 2)) - 0.019 * smooth(0.35, 0.95, q); };
+        L.push(loft(rig, '', rows, cols, (j, i) => { const t = t0 + (1 - t0) * j / (rows - 1), c = at(t), an = i / (cols - 1) * Math.PI * 2, r = rad(t) * u, back = t > 0.35 ? 0.012 * Math.exp(-((((t - 0.35) / 0.65 - 0.28) / 0.22) ** 2)) * u : 0; return [c.x + Math.sin(an) * r, c.y, c.z + Math.cos(an) * r * 1.08 - back]; },
+          (p, j) => { const t = t0 + (1 - t0) * j / (rows - 1), kn = smooth(0.22, 0.46, t); return [[S + 'UpLeg', 1 - kn], [S + 'Leg', kn]]; }, () => [0.5, 0.5], true).geo);
+      }
+      return joined(`${rigId}|legs${low ? '_low' : ''}`, L);
+    });
+  },
+  // a shirt with its sleeves cut above the elbow
+  cutSleeves(rigId, top) {
+    const key = top.key + '|cut';
+    return cached(this, key, () => {
+      const s = this._joint(rigId, 'LeftArm'), e = this._joint(rigId, 'LeftForeArm'), d = e.clone().sub(s), l2 = d.lengthSq(), p = top.geo.attributes.position, v = new THREE.Vector3(), ix = [], g = new THREE.BufferGeometry();
+      const beyond = (i) => { v.fromBufferAttribute(p, i); v.x = Math.abs(v.x); return v.sub(s).dot(d) / l2 > 0.86 && Math.abs(p.getX(i)) > s.x * 1.12; };
+      const I = top.geo.index.array; for (let i = 0; i < I.length; i += 3) if (!(beyond(I[i]) && beyond(I[i + 1]) && beyond(I[i + 2]))) ix.push(I[i], I[i + 1], I[i + 2]);
+      for (const k in top.geo.attributes) g.setAttribute(k, top.geo.attributes[k]);
+      g.setIndex(ix); return { key, geo: g };
+    });
+  },
+  // sandals: the shoe's own shape, its picture laid along the foot (sole, bare foot, straps: paintSandal)
+  sandals(rigId, model) {
+    return cached(this, `${rigId}|sandal|${model}`, () => {
+      const p = this.part(rigId, model, /Outfit_Footwear|Shoes/); if (!p) return null;
+      const g = new THREE.BufferGeometry(), a = p.geo.attributes.position, b = new THREE.Box3().setFromBufferAttribute(a), uv = new Float32Array(a.count * 2), pos = new Float32Array(a.array), mid = {}; for (const s of [1, -1]) { let x = 0, n = 0; for (let i = 0; i < a.count; i++) if (a.getX(i) * s > 0) { x += a.getX(i); n++; } mid[s] = x / n; }
+      for (let i = 0; i < a.count; i++) {
+        const y = (a.getY(i) - b.min.y) / (b.max.y - b.min.y), z = (a.getZ(i) - b.min.z) / (b.max.z - b.min.z), s = a.getX(i) > 0 ? 1 : -1;
+        uv[i * 2] = z; uv[i * 2 + 1] = y;
+        // (a foot is lower and narrower than a shoe)
+        if (y > 0.16) { pos[i * 3] = mid[s] + (a.getX(i) - mid[s]) * 0.86; pos[i * 3 + 1] = b.min.y + (a.getY(i) - b.min.y) * (z > 0.4 ? 0.82 : 0.96); }
+      }
+      for (const k of ['normal', 'skinIndex', 'skinWeight']) g.setAttribute(k, p.geo.attributes[k]);
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(p.geo.index);
+      return { key: `${rigId}|sandal|${model}`, geo: g };
+    });
+  },
+});
+
+// --------------------------------------------------------------------------------------------------- who they are
+const TONES = [[222, 176, 146], [208, 158, 124], [192, 140, 104], [174, 122, 88], [154, 104, 72], [132, 86, 58], [110, 70, 47], [90, 56, 38]];   // (cheeks, fair to dark)
+const TONE_W = [0.07, 0.17, 0.25, 0.22, 0.14, 0.09, 0.045, 0.015];
+const TONE_WEST = [0.42, 0.16, 0.08, 0.06, 0.06, 0.08, 0.08, 0.06];
+const HAIRS_WEST = [0x14100d, 0x211812, 0x3a2616, 0x5a3a20, 0x8a6a3e, 0x6a3018];
+const HAIRS = [0x0d0b0a, 0x14100d, 0x1a1411, 0x211812, 0x2a1d15];
+const SHIRTS = [0xf4f2ec, 0xf7f6f2, 0xdfe8f0, 0xbcd2e8, 0x8fb0d8, 0x5f86b8, 0x35588c, 0x2a3650, 0xe8d8b8, 0xd8c090, 0xb89058, 0xe8c4c8, 0xc87880, 0x8a2f38, 0x5a1f2a, 0xb8d0b0, 0x6f9a6c, 0x2f5a3c, 0x9a9ea4, 0x5c6066, 0x2c2e33, 0xd89a48, 0xc05a34, 0x7a5a9a, 0x54406e, 0x3a8a8c, 0xd8d46a];
+const TROUSERS = [0x1c1f26, 0x26282c, 0x2f3440, 0x3a4250, 0x4a4440, 0x6a5a44, 0x8a7a5c, 0x23324a, 0x34506e, 0x57595c, 0x3a3026, 0x2a3a30];
+const SAREES = [0x8a1f2c, 0xb02a3c, 0xd2506a, 0xe08aa0, 0xc8641e, 0xe0a030, 0xd8c040, 0x5a7a2a, 0x1f6a40, 0x147a72, 0x1a5a8a, 0x2a3a86, 0x5a2f86, 0x8a3a86, 0x5a2030, 0x3a3a44, 0x9a6a44, 0x7fa8c8, 0xa8c8a0, 0xd8a8c8];
+const KURTIS = [0x7a1f2b, 0xc8962a, 0x1f6a6a, 0xe0967a, 0x5a2a6a, 0x2a6a3a, 0xf0ece0, 0x2a3a7a, 0xb03a5a, 0xd8586a, 0x3a88b0, 0x8ab04a, 0xe8c040, 0x9a5ab0, 0x44484e, 0xe88a40];
+const LEGGINGS = [0xf2efe6, 0xe8dcc0, 0x1a1a1e, 0x7a1f2b, 0x2a3a7a, 0x3a3a40, 0x5a2a5a, 0x1f5a44, 0xc89038];
+const SHOES = [0x15110f, 0x241a14, 0x3a2618, 0x4a3422, 0x5a4a3a, 0x1c1c20, 0x6a2a22];
+const MEN = ['Rajeev', 'Suresh', 'Biju', 'Shaji', 'Anil', 'Manoj', 'Vinod', 'Sajan', 'Pradeep', 'Haris', 'Nazeer', 'Rafeeq', 'Ashraf', 'Shameer', 'Jamal', 'Joy', 'Thomas', 'Sunny', 'Babu', 'Kunjumon', 'Raghavan', 'Gopalan', 'Narayanan', 'Kannan', 'Damodaran', 'Sreejith', 'Akhil', 'Arjun', 'Vishnu', 'Nithin', 'Jithin', 'Rahul', 'Sandeep', 'Faisal', 'Riyas', 'Irfan', 'Basil', 'Alby', 'Jobin', 'Dileep', 'Mohanan', 'Sasi', 'Vijayan', 'Ravi', 'Unni', 'Hamza', 'Moideen', 'Kunhiraman', 'Balan', 'Prakashan', 'Santhosh', 'Ratheesh', 'Subair', 'Varghese', 'Mathew', 'Chandran', 'Lijo', 'Midhun', 'Sharath', 'Anoop'];
+const WOMEN = ['Sreeja', 'Bindu', 'Latha', 'Sindhu', 'Deepa', 'Anju', 'Asha', 'Rekha', 'Geetha', 'Beena', 'Mini', 'Sheela', 'Fathima', 'Ayisha', 'Naseema', 'Shahina', 'Ramla', 'Mary', 'Annamma', 'Lissy', 'Jincy', 'Leela', 'Kamala', 'Saroja', 'Devaki', 'Lakshmi', 'Parvathi', 'Meera', 'Divya', 'Athira', 'Aswathi', 'Anjali', 'Gayathri', 'Nimisha', 'Reshma', 'Sneha', 'Haritha', 'Shyla', 'Omana', 'Vasantha', 'Radha', 'Usha', 'Jaya', 'Prasanna', 'Soumya', 'Remya', 'Neethu', 'Jasmine', 'Safiya', 'Rukhiya'];
+const MEN_W = ['Marcus', 'Dale', 'Owen', 'Luis', 'Theo', 'Victor', 'Sam', 'Dmitri', 'Andre', 'Pete', 'Hugo', 'Nico', 'Walt', 'Ray', 'Omar', 'Felix', 'Joel', 'Curtis', 'Ivan', 'Leon', 'Greg', 'Tomas', 'Eli', 'Carl', 'Desmond', 'Ned', 'Rico', 'Saul', 'Vince', 'Warren'];
+const WOMEN_W = ['Dana', 'Iris', 'Carla', 'June', 'Nadia', 'Tess', 'Monica', 'Ruth', 'Elena', 'Gwen', 'Paula', 'Joanne', 'Vera', 'Alicia', 'Bea', 'Holly', 'Kim', 'Lena', 'Maya', 'Noor', 'Olga', 'Pam', 'Rita', 'Sonia', 'Tara', 'Wendy'];
+const INITIALS = 'ABCDEGHIJKMNOPRSTUV';
+
+const weigh = (R, L, W) => { let r = R() * W.reduce((a, b) => a + b, 0); for (let i = 0; i < L.length; i++) if ((r -= W[i]) <= 0) return L[i]; return L[L.length - 1]; };
+const jitter = (R, h, a) => { const c = new THREE.Color(h), q = {}; c.getHSL(q); return c.setHSL((q.h + (R() - 0.5) * a * 0.12 + 1) % 1, clamp(q.s * (1 + (R() - 0.5) * a), 0, 1), clamp(q.l * (1 + (R() - 0.5) * a * 0.6), 0.02, 0.97)).getHex(); };
+
+// someone, from a number: the same number is always the same person.
+//   sex 'm' | 'f' (else either); role: 'driver', 'police', 'staff'...; outfit { top, bottom }: a uniform in those colours
+//   (west: Port Halvern's people: no mundus or churidars, all sorts of skin and hair; plain: no patterns, for a rider)
+export function person(seed, { sex, outfit = null, age, rigs = null, west = false } = {}) {
+  const R = rng(Math.imul((seed | 0) ^ 0x5bd1e995, 0x2545f491) >>> 0); for (let i = 0; i < 3; i++) R();
+  const g = R() < 0.6 ? 'm' : 'f', s = sex || g, P = { seed, sex: s };
+  P.age = age ?? Math.round(s === 'm' ? 19 + R() ** 1.3 * 54 : 18 + R() ** 1.4 * 50);
+  const a = P.age, old = smooth(48, 70, a);
+  P.rig = s === 'm' ? 'man' : (R() < 1 - 0.75 * smooth(30, 55, a) - 0.1 ? 'girl' : 'woman');
+  if (rigs) P.rig = rigs[P.rig] || P.rig;
+  if (outfit && s === 'f') P.rig = 'girl';
+  // the face
+  P.head = pick(R, HEADS[P.rig]);
+  const n = () => clamp((R() + R() + R() - 1.5) * 1.25, -1, 1);   // (mostly in the middle, now and then a long way out)
+  P.face = { noseW: n(), noseL: n(), noseP: n(), bridge: n(), mouthW: n(), lips: n(), jaw: n(), chinY: n(), chinZ: n(), cheek: n(), cheekY: n(), brow: n(), headW: n(), headH: n(), headD: n(), eyeY: n() };
+  const ti = weigh(R, TONES.map((_, i) => i), west ? TONE_WEST : TONE_W), T0 = TONES[ti], T1 = TONES[Math.min(TONES.length - 1, ti + 1)], tk = R();
+  P.tone = T0.map((v, c) => Math.round(v + (T1[c] - v) * tk + (R() - 0.5) * 6));
+  // hair: black, greying from the forties
+  P.grey = clamp(smooth(38, 72, a + (R() - 0.5) * 22) * (0.55 + R() * 0.55), 0, 1);
+  P.hairCol = pick(R, west ? HAIRS_WEST : HAIRS);
+  if (s === 'm') {
+    const bald = R() < 0.05 + old * 0.35;
+    P.hair = bald ? 'bald' : R() < 0.16 + old * 0.2 ? 'crop' : pick(R, HAIR[P.rig].slice(0, a > 50 ? 4 : 7));
+    P.recede = clamp((bald ? 0.7 : 0.1) + old * 0.5 * R() + R() * 0.2, 0, 1);
+    P.beard = outfit ? weigh(R, ['none', 'thin', 'thick', 'chevron'], [2, 2, 3, 3]) : weigh(R, ['none', 'stubble', 'thin', 'thick', 'chevron', 'goatee', 'full', 'short'], [1.6, 1.6, 1.5, 2.2, 2.2, 0.8, 1.0, 1.6]);
+    P.glasses = R() < 0.1 + old * 0.25;
+    P.mark = R() < 0.12 && !west ? 'sandal' : null;
+  } else {
+    P.hair = pick(R, HAIR[P.rig]); P.recede = 0; P.beard = 'none';
+    P.glasses = R() < 0.1;
+    P.mark = R() < 0.42 ? 'bindi' : R() < 0.15 ? 'sandal' : null;
+    P.bindi = pick(R, [0x8a1020, 0xb01424, 0x1a1012, 0x5a1030]);
+    P.lip = R() * 0.5; if (west) P.mark = null;
+  }
+  P.brows = { w: 0.7 + R() * 0.9, arch: R(), tilt: n(), gap: n(), len: 0.85 + R() * 0.25 };
+  P.skinR = Math.floor(R() * 1e9);
+  // the body
+  P.height = s === 'm' ? 1.7 + n() * 0.115 : 1.565 + n() * 0.09;
+  P.girth = clamp(n() * 0.8 + smooth(24, 45, a) * 0.35 - 0.1, -1, 1);
+  P.belly = clamp(n() * 0.5 + smooth(28, 52, a) * (s === 'm' ? 0.7 : 0.45) * R(), 0, 1);
+  P.broad = n();
+  // the clothes
+  if (outfit) { P.uniform = true; P.top = { kind: s === 'm' ? 'shirt' : 'kurta', c: outfit.top, pat: 'plain' }; P.low = { c: outfit.bottom, pat: 'plain', kind: s === 'm' ? 'trousers' : 'leggings' }; P.foot = 'shoes'; } else if (s === 'm') {
+    const c = jitter(R, pick(R, SHIRTS), 0.35), kind = weigh(R, ['shirt', 'half', 'plain', 'tee'], [2.4 - old, 4.5, 2 + old * 3, a < 45 ? 2 : 0.4]);
+    P.top = { kind, c, c2: jitter(R, pick(R, SHIRTS), 0.3), pat: kind === 'tee' ? weigh(R, ['plain', 'stripe', 'bigcheck'], [6, 1.5, 0]) : weigh(R, ['plain', 'stripe', 'check', 'bigcheck', 'print', 'fine'], [4.2, 1.4, 1.8, 1.1, 1.2, 1.2]), k: R() };
+    const w = R(), wrapped = west ? 0 : 0.24 + 0.5 * smooth(32, 62, a);
+    if (w < wrapped * 0.68) P.low = { kind: 'mundu', c: pick(R, [0xf4f1e8, 0xf7f6f0, 0xefe8d6]), c2: pick(R, [0xb08a30, 0x8a1f2c, 0x1f5a3a, 0x23407a, 0x1a1a1c, 0xc85a1e, 0x6a2f7a]), pat: 'mundu', k: R(), fold: R() < 0.38 };
+    else if (w < wrapped) P.low = { kind: 'lungi', c: pick(R, [0x2a4a8a, 0x1f5a4a, 0x6a2a3a, 0x3a2a5a, 0x2a2f3a, 0x7a5a2a, 0x2a6a8a, 0xb8b4a8]), c2: pick(R, [0xe8e4d8, 0x101218, 0xc8a040, 0xa03040]), pat: 'lungi', k: R(), fold: R() < 0.55 };
+    else P.low = { kind: weigh(R, ['trousers', 'slacks', 'loose'], [3, 2.4, 1.2]), c: jitter(R, pick(R, TROUSERS), 0.4), pat: 'plain' };
+    P.untucked = P.top.kind !== 'tee' && (P.low.kind === 'mundu' || P.low.kind === 'lungi' || R() < 0.45);
+    P.foot = P.low.fold || P.low.kind === 'mundu' || P.low.kind === 'lungi' || R() < 0.55 ? 'sandals' : 'shoes';
+  } else if (P.rig === 'woman') {
+    const kasavu = R() < 0.16, c = kasavu ? 0xf3ecd8 : jitter(R, pick(R, SAREES), 0.4);
+    P.top = { c, c2: kasavu ? pick(R, [0xc09a3a, 0xb8902c]) : pick(R, [0xc8a040, 0xd8b860, jitter(R, pick(R, SAREES), 0.3)]), c3: kasavu ? pick(R, [0x8a1f2c, 0x1f6a40, 0xb08a34, 0x23407a, 0xf3ecd8]) : R() < 0.5 ? c : jitter(R, pick(R, SAREES), 0.3), pat: kasavu ? 'kasavu' : weigh(R, ['plain', 'dots', 'flowers', 'check', 'stripe', 'buta'], [2, 1.5, 2, 1.2, 1, 1.6]), k: R() };
+    P.low = { kind: 'saree', c };
+  } else {
+    P.top = { c: jitter(R, pick(R, KURTIS), 0.35), c2: jitter(R, pick(R, KURTIS), 0.3), pat: weigh(R, ['plain', 'dots', 'flowers', 'stripe', 'check', 'buta'], [2.4, 1.4, 2.4, 0.9, 0.8, 1.6]), k: R() };
+    P.top.kind = 'kurta'; P.top.len = R(); if (west) P.bare = true;
+    P.low = { kind: 'leggings', c: R() < 0.2 ? P.top.c2 : pick(R, LEGGINGS), pat: 'plain' }; P.foot = R() < 0.75 ? 'sandals' : 'shoes';
+  }
+  P.shoes = jitter(R, pick(R, SHOES), 0.4); P.shoe = SHOE[P.rig] ? pick(R, SHOE[P.rig]) : null;
+  // how they are
+  P.gait = { pace: (0.88 + R() * 0.28) * (1 - old * 0.25), phase: R() };
+  P.temper = R(); P.chatty = R(); P.brave = R() * (s === 'm' ? 0.8 : 0.5) * (1 - old * 0.7);
+  P.name = pick(R, west ? (s === 'm' ? MEN_W : WOMEN_W) : s === 'm' ? MEN : WOMEN); P.initial = INITIALS[Math.floor(R() * INITIALS.length)];
+  return P;
+}
+
+// how alike two people are at a glance: 0 = nothing in common, 1 = could be the same person
+const dc = (a, b) => { const r = ((a >> 16) & 255) - ((b >> 16) & 255), g = ((a >> 8) & 255) - ((b >> 8) & 255), l = (a & 255) - (b & 255); return Math.sqrt(r * r * 0.3 + g * g * 0.59 + l * l * 0.11); };
+const near = (d, full) => clamp(1 - d / full, 0, 1);
+const PLAIN = { plain: 0, fine: 0, mundu: 0, kasavu: 0 };
+export function alike(p, q) {
+  if (p.sex !== q.sex) return 0;
+  if (p.seed === q.seed) return 1;
+  const tone = near(Math.hypot(p.tone[0] - q.tone[0], p.tone[1] - q.tone[1], p.tone[2] - q.tone[2]), 90);
+  let face = 0; for (const k in p.face) face += (p.face[k] - q.face[k]) ** 2;
+  const f = (p.head === q.head ? 0.35 : 0) + near(Math.sqrt(face), 2.4) * 0.45 + (p.beard === q.beard ? 0.2 : 0);
+  const hair = (p.hair === q.hair ? 0.6 : 0) + near(Math.abs(p.grey - q.grey), 0.5) * 0.4;
+  const body = near(Math.abs(p.height - q.height), 0.12) * 0.5 + near(Math.abs(p.girth - q.girth) + Math.abs(p.belly - q.belly), 0.9) * 0.5;
+  if (p.uniform && q.uniform) return f * 0.45 + hair * 0.25 + tone * 0.15 + body * 0.15;   // (the same uniform: told apart by the rest)
+  const top = near(dc(p.top.c, q.top.c), 70) * ((p.top.pat in PLAIN) === (q.top.pat in PLAIN) ? (p.top.pat === q.top.pat ? 1 : 0.7) : 0.4);
+  const low = p.low.kind === q.low.kind ? near(dc(p.low.c, q.low.c), 70) : 0;
+  return top * 0.34 + low * 0.12 + f * 0.24 + hair * 0.14 + tone * 0.08 + body * 0.08;
+}
+
+// Everyone about at the moment, and no two of them alike
+export class Census {
+  constructor() { this.about = new Map(); this.next = 1 + Math.floor(Math.random() * 1e6); this.tried = 0; }
+  // a new person, unlike anyone about: the best of a few draws
+  someone(opts = {}) {
+    let best = null, bs = 2;
+    for (let i = 0; i < 24; i++) {
+      const p = person(this.next = (this.next + 1) | 0, opts); this.tried++;
+      let s = 0; for (const q of this.about.values()) { const v = alike(p, q); if (v > s) { s = v; if (s >= bs) break; } }
+      if (s < bs) { bs = s; best = p; }
+      if (bs < 0.5) break;
+    }
+    best.alike = bs;
+    // (nor two of one name)
+    const taken = new Set(); for (const q of this.about.values()) if (q.sex === best.sex) taken.add(q.name);
+    if (taken.has(best.name)) { const L = (opts.west ? (best.sex === 'm' ? MEN_W : WOMEN_W) : best.sex === 'm' ? MEN : WOMEN).filter((n) => !taken.has(n)); if (L.length) best.name = L[Math.abs(best.seed) % L.length]; }
+    this.about.set(best.seed, best);
+    return best;
+  }
+  add(p) { if (p) this.about.set(p.seed, p); return p; }
+  gone(p) { if (p) this.about.delete(p.seed); }
+}
+
+// ------------------------------------------------------------------------------------------------------- dressing
+const tex = (c) => { const t = new THREE.Texture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 2; t.needsUpdate = true; return t; };
+
+Object.assign(Wardrobe.prototype, {
+  // what this person is made of: the pieces, each with its material, and the pictures to paint
+  plan(P) {
+    const pics = {}, L = [], rig = P.rig, W = this;
+    const put = (name, part, mat, own = true) => { if (part) L.push({ name, part, mat, own }); };
+    const tone = new THREE.Color(lin(P.tone[0]) / lin(REF[0]), lin(P.tone[1]) / lin(REF[1]), lin(P.tone[2]) / lin(REF[2]));
+    const flat = new THREE.Color().setRGB(lin(P.tone[0]) * 0.92, lin(P.tone[1]) * 0.9, lin(P.tone[2]) * 0.88, THREE.LinearSRGBColorSpace);
+    const hair = new THREE.Color(mixHex(P.hairCol, 0xbdbbb8, P.grey * 0.92));
+    if (rig === 'woman') {
+      const pc = (id, re) => W.part(rig, id, re), src = (id, re) => W._mesh(id, re)?.material;
+      pics.saree = null;
+      put('Skin', pc(P.head, /AvatarHead/), () => ({ map: src(P.head === 'kl_saree_pink' ? 'kl_saree' : P.head, /AvatarHead/)?.map, color: tone, roughness: 0.6 }));
+      put('Lashes', pc(P.head, /Eyelash/), src(P.head, /Eyelash/), false);
+      for (const e of [/AvatarLeftEyeball_/, /AvatarRightEyeball_/]) put('Eye', pc('kl_saree', e), src('kl_saree', e), false);
+      put('Hair', pc(P.hair, /haircut/), () => Object.assign(src(P.hair, /haircut/).clone(), { color: hair }), false);
+      if (P.glasses) put('Glasses', pc('kl_saree_pink', /glasses/), src('kl_saree_pink', /glasses/), false);
+      put('Body', pc('kl_saree', /AvatarBody/), () => ({ map: src('kl_saree', /AvatarBody/)?.map, color: tone, roughness: 0.65 }));
+      put('Saree', pc('kl_saree', /outfit/), (t) => ({ map: t.saree, roughness: 0.7, side: THREE.DoubleSide }));
+      return { L, pics };
+    }
+    pics.face = P.sex === 'f' ? 'skin_f' : 'skin_m';
+    const head = W.part(rig, P.head, /Wolf3D_Skin/), host = RIGS[rig].host;
+    // (the old man's head has its picture upside down)
+    if (P.head === 'kl_elder' && head && !head.up) { head.up = true; const uv = head.geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i)); }
+    put('Skin', head, (t) => ({ map: t.face, color: tone, roughness: 0.62 }));
+    put('Eye', W.part(rig, host, /Wolf3D_Eye/), W._eyes(host), false);
+    put('Eye2', W._second(rig, host), W._eyes(host), false);
+    if (P.hair !== 'bald' && P.hair !== 'crop') put('Hair', W.part(rig, P.hair, /Wolf3D_Hair/), () => ({ color: hair, roughness: 0.55, side: THREE.DoubleSide }));
+    if (P.glasses) put('Glasses', W.part(rig, 'pmariano', /Glasses/), () => ({ color: 0x101012, roughness: 0.3 }));
+    const T = TOPS[rig][P.top.kind], wrapped = P.low.kind === 'mundu' || P.low.kind === 'lungi', D = wrapped ? null : LOWS[rig][P.low.kind];
+    put('Body', W.part(rig, T.body, /Wolf3D_Body/), () => ({ color: flat, roughness: 0.65 }));
+    let top = W.part(rig, T.from, T.from === 'kl_elder' ? /Outfit_Bottom/ : /Outfit_Top/, T.nth || 0); if (T.cut && top) top = W.cutSleeves(rig, top);
+    const lower = D && W.part(rig, D.from, /Outfit_Bottom/);
+    if (P.top.pat !== 'plain') pics.top = T.cloth;
+    const topM = (t) => (t.top ? { map: t.top, side: THREE.DoubleSide } : { color: P.top.c, map: W._cloth(T.cloth), side: THREE.DoubleSide });
+    put('Top', top, topM);
+    if (wrapped) {
+      // (over the waist and hips the trousers of the same skeleton have)
+      const hips = [W.part(rig, 'alex', /Outfit_Bottom/)].filter(Boolean), y1 = P.low.fold ? 0.5 : 0.09;
+      pics.low = null;
+      const cloth = W.wrap(rig, P.low.fold ? 'mundu_fold' : 'mundu', hips, { y0: 0.99, y1, flare: P.low.fold ? 0.034 : 0.012, folds: P.low.fold ? 0.009 : 0.007, lap: 0.012, rows: P.low.fold ? 9 : 14, legs: P.low.fold ? 0.96 : 0.8 });
+      put('Bottom', P.untucked ? W.below(rig, cloth, 0.83) : cloth, (t) => ({ map: t.low, side: THREE.DoubleSide }));
+      put('Legs', W.legs(rig, !P.low.fold), () => ({ color: flat, roughness: 0.65 }));
+    } else {
+      if (P.low.pat !== 'plain') pics.low = D.cloth;
+      const hem = rig === 'girl' ? (P.top.len < 0.35 ? 0.55 : P.top.len < 0.75 ? 0.46 : 0.37) : 0.8;
+      put('Bottom', (rig === 'girl' && !P.bare) || P.untucked ? W.below(rig, lower, hem + 0.025) : lower, (t) => (t.low ? { map: t.low } : { color: P.low.c, map: W._cloth(D.cloth) }));
+    }
+    // the shirt hanging outside, or a kurta's skirt
+    if ((rig === 'girl' && !P.bare) || P.untucked) {
+      const under = [top, wrapped ? W.part(rig, 'alex', /Outfit_Bottom/) : lower].filter(Boolean), long = rig === 'girl' ? (P.top.len < 0.35 ? 'k1' : P.top.len < 0.75 ? 'k2' : 'k3') : 'hem', y1 = { k1: 0.55, k2: 0.46, k3: 0.37, hem: 0.8 }[long];
+      pics.skirt = null;
+      put('Skirt', W.wrap(rig, long + (wrapped ? '_w' : ''), under, { y0: rig === 'girl' ? 1.09 : 1.03, y1, clear: wrapped ? 0.022 : 0.008, flare: rig === 'girl' ? 0.022 : 0.022, folds: rig === 'girl' ? 0.004 : 0.002, nf: 7, rows: rig === 'girl' ? 12 : 8, legs: rig === 'girl' ? 0.85 : 1 }), (t) => ({ map: t.skirt, side: THREE.DoubleSide }));
+    }
+    if (P.foot === 'sandals') { pics.foot = null; put('Shoes', W.sandals(rig, P.shoe), (t) => ({ map: t.foot, roughness: 0.65 })); } else put('Shoes', W.part(rig, P.shoe, /Outfit_Footwear|Shoes/), () => ({ color: P.shoes, roughness: 0.6 }));
+    return { L, pics };
+  },
+  _frameOf(rig) { return { f: rig.f, u: rig.u, eye: rig.eye.toArray() }; },
+  // This person's own shapes and pictures, made in the worker: resolves once they're there (then dress() is quick)
+  ready(P) {
+    if (P.made) return Promise.resolve(P);
+    if (P.making) return P.making;
+    const w = this._worker(), plan = this.plan(P);
+    if (!w) { this._now(P, plan); return Promise.resolve(P); }
+    const id = ++this._id, keys = [...new Set(plan.L.filter((l) => l.own).map((l) => l.part.key))];
+    for (const l of plan.L) if (l.own && !this._sent.has(l.part.key)) { this._sent.add(l.part.key); w.postMessage({ part: l.part.key, pos: l.part.geo.attributes.position.array, nor: l.part.geo.attributes.normal.array }); }
+    return (P.making = new Promise((res) => {
+      this._jobs.set(id, (r) => { P.making = null; if (r.error || P.made) { if (!P.made) this._now(P, plan); } else P.made = { plan, pics: r.pics, geos: r.geos }; res(P); });
+      const { made, making, alike: like, ...plain } = P; void made; void making; void like;
+      w.postMessage({ id, P: plain, rig: this._frameOf(this.rig(P.rig)), pics: plan.pics, geos: keys, size: this.size });
+    }));
+  },
+  _now(P, plan = this.plan(P)) {
+    const geos = {}; for (const l of plan.L) if (l.own) geos[l.part.key] = [l.part.geo.attributes.position.array, l.part.geo.attributes.normal.array];
+    const r = make(P, this._frameOf(this.rig(P.rig)), { pics: plan.pics, geos }, this.pic, this.size);
+    P.made = { plan, ...r };
+  },
+  _worker() {
+    if (this._w !== undefined) return this._w;
+    this._w = null; this._jobs = new Map(); this._sent = new Set(); this._id = 0;
+    try {
+      if (typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined' || !new OffscreenCanvas(1, 1).getContext('2d')) return null;
+      const w = new Worker(new URL('./PeoplePaint.js', import.meta.url), { type: 'module' });
+      const fail = () => { this._w = null; for (const j of this._jobs.values()) j({ error: 'worker' }); this._jobs.clear(); };
+      w.onmessage = ({ data }) => { const j = this._jobs.get(data.id); this._jobs.delete(data.id); j?.(data); };
+      w.onerror = fail; w.onmessageerror = fail;
+      Promise.all(Object.entries(this.pic || {}).map(async ([k, im]) => [k, await createImageBitmap(im)])).then((l) => w.postMessage({ pic: Object.fromEntries(l) })).catch(fail);
+      this._w = w;
+    } catch { this._w = null; }
+    return this._w;
+  },
+  _cloth(n) {
+    const C = (this._cl ||= {});
+    if (!n || !this.pic?.[n]) return (C.white ||= (() => { const c = canvas(4), g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 4, 4); return tex(c); })());
+    return (C[n] ||= tex(this.pic[n]));
+  },
+  // the pieces as meshes on a skeleton: { meshes, own } (own: what's freed with the person)
+  dress(P, skeleton, shadow = true) {
+    if (!P.made) this._now(P);
+    const { plan, pics, geos } = P.made, own = [], t = {}, white = this._cloth(null);
+    for (const k in pics) own.push(t[k] = tex(pics[k]));
+    const meshes = plan.L.map((l) => {
+      let geo = l.part.geo, m = l.mat;
+      if (l.own) {
+        geo = new THREE.BufferGeometry(); const src = l.part.geo;
+        for (const k in src.attributes) if (k !== 'position') geo.setAttribute(k, src.attributes[k]);
+        geo.setIndex(src.index); geo.setAttribute('position', new THREE.BufferAttribute(geos[l.part.key], 3)); own.push(geo);
+      }
+      if (typeof m === 'function') { m = m(t); if (!m.isMaterial) m = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0, map: white, ...m }); own.push(m); }
+      const o = new THREE.SkinnedMesh(geo, m); o.name = l.name; o.castShadow = shadow; o.frustumCulled = false; o.bind(skeleton, _I);
+      return o;
+    });
+    P.made = null;   // (the pictures are the meshes' now: dressed again, they're made again)
+    return { meshes, own };
+  },
+  // (The pieces' shared attributes stay on the GPU: only the shape of the face and figure was this person's. Taken off
+  // the geometry first, or three.js frees them along with it)
+  undress(d) {
+    for (const m of d.meshes) m.removeFromParent();
+    for (const o of d.own) { if (o.isBufferGeometry) { for (const k in o.attributes) if (k !== 'position') delete o.attributes[k]; o.index = null; } o.dispose(); }
+  },
+  _second(rig, id) { const ms = []; this.M.get(id).scene.traverse((o) => { if (o.isSkinnedMesh && /Wolf3D_Eye/.test(o.material.name)) ms.push(o); }); return ms.length < 2 ? null : this.part(rig, id, /Wolf3D_Eye/, 1); },
+  // (dark brown eyes, and the whites not paper white: under the lids and lashes they're in shade)
+  _eyes(id) { return (this._em ||= {})[id] ||= Object.assign(new THREE.MeshStandardMaterial({ map: (this._mesh('jake', /Wolf3D_Eye/) || this._mesh(id, /Wolf3D_Eye/)).material.map, roughness: 0.3, metalness: 0 }), { color: new THREE.Color(0.6, 0.54, 0.5) }); },
+  // a new skeleton for this person: { rig, root, skeleton }
+  frame(P) {
+    const rig = this.rig(P.rig); if (!rig) return null;
+    const root = rig.model.scene.clone(true), by = {}; root.traverse((o) => { if (o.isBone) by[clean(o.name)] ||= o; });
+    return { rig, root, skeleton: new THREE.Skeleton(rig.names.map((n) => by[n]), rig.inv) };
+  },
+});
+const _I = new THREE.Matrix4();

@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { AssetManager, modelUrl } from '../assets/AssetManager.js';
 import { clamp, lerp } from '../core/util.js';
+import { Wardrobe, Census, person } from './People.js';
 
 const _p = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _k = new THREE.Vector3();
 const _q = new THREE.Quaternion(), _qp = new THREE.Quaternion(), _qd = new THREE.Quaternion();
@@ -24,32 +25,31 @@ function ik(a, t, l1, l2, hint, out) {
 }
 
 // Loads the people models listed in the manifest (low priority, after the city is up).
-// Kerala dress: men in a plain cotton shirt over dark trousers, khaki, or a white mundu; the women's own sarees and
-// churidars. (The kurta and western-dress models are kept for the story's characters only.)
-const KL_CROWD = ['pmariano', 'alex', 'arnold', 'jake', 'emilius', 'kl_elder', 'pmariano', 'alex', 'jake', 'kl_saree', 'kl_saree_pink', 'kl_saree_yellow', 'kl_saree_rose', 'songbird', 'lucy', 'songbird'];
-// churidar: a kurta over leggings (the two women avatars, dressed so)
-const KL_KURTAS = [0x7a1f2b, 0xc8962a, 0x1f6a6a, 0xe8a888, 0x5a2a6a, 0x2a6a3a, 0xf0ece0, 0x2a3a7a, 0xb03a5a];
-const KL_LEGGINGS = [0xf2efe6, 0xe8dcc0, 0x1a1a1e, 0x7a1f2b, 0xf2efe6, 0x2a3a7a];
-const KL_SHIRTS = [0xf2f0ea, 0xf4f4f0, 0xa9c8e8, 0x8fb0d8, 0xe8c4c8, 0xe6dcc0, 0xc8ccd0, 0x6a8ab0, 0x8a3a3a, 0x3a5a3a, 0xd8c8a0, 0x4a4a6a];
-const KL_LOWERS = [0x1f2430, 0x2e2e30, 0x23262c, 0x6a5a44, 0x3a4250, 0xf2efe6, 0xf2efe6, 0xece6d4];
-
+// Everybody met in the street, in a car, behind a counter is put together there and then, and no two are the same
+// (People.js); the whole models are the player and the story's own characters
 export class HumanLibrary {
   // Kerala: the player's own look first, then the Kerala crowd instead of the city set
   constructor(assets, manifest, { kerala = false } = {}) {
     this.assets = assets; this.manifest = manifest; this.kerala = kerala;
     const base = manifest?.humans || [];
-    const avatars = base.filter((h) => ['pmariano', 'alex', 'arnold', 'jake', 'emilius', 'songbird', 'lucy'].includes(h.id));
-    this.list = kerala && manifest?.humansKL?.length ? [base[0], ...avatars, ...manifest.humansKL].filter(Boolean) : base;
+    const avatars = base.filter((h) => ['pmariano', 'alex', 'arnold', 'jake', 'kenzie', 'emilius', 'songbird', 'lucy'].includes(h.id));
+    this.list = kerala && manifest?.humansKL?.length ? [base[0], ...avatars, ...manifest.humansKL.filter((h) => !/_(yellow|rose)$/.test(h.id))].filter(Boolean) : base;
     this.models = []; this.ready = false;
+    this.census = new Census();
+    // (what the people of this place are like: in Port Halvern there are no sarees, whose models aren't loaded there)
+    this.place = this.kerala ? {} : { rigs: { woman: 'girl' }, west: true };
   }
   load(priority = 5) {
     if (this._job) return this._job;
     const anims = fetch('/assets/anims/people.json').then((r) => (r.ok ? r.json() : null)).catch(() => null).then((a) => { if (a) trimClips(a); this.anims = a; });
     this._job = Promise.all([anims, ...this.list.map((h) => this.assets.loadGLTF(modelUrl(this.manifest, h.file), priority).then((g) => ({ ...h, scene: g.scene })).catch(() => null))])
-      .then(([, ...ms]) => {
-        this.models = ms.filter(Boolean); this.ready = this.models.length > 0;
-        if (this.kerala) { this.crowd = KL_CROWD.map((id) => this.models.find((m) => m.id === id)).filter(Boolean); if (!this.crowd.length) this.crowd = null; }
-        this.men = (this.crowd || this.models.slice(1)).filter((m) => m.sex !== 'f');
+      .then(async ([, ...ms]) => {
+        this.models = ms.filter(Boolean);
+        this.wardrobe = await new Wardrobe(this.models).load();
+        const W = this.wardrobe;
+        // (a file that didn't come: the women in sarees turn into women in churidars; without the main two, the simple figures)
+        if (this.kerala && !W.rig('woman')) { this.place.rigs = { woman: 'girl' }; for (const P of this.census.about.values()) if (P.rig === 'woman') Object.assign(P, person(P.seed, { ...this.place, sex: 'f', age: P.age })); }
+        this.ready = !!(W.rig('man') && W.rig('girl'));
         return this;
       });
     return this._job;
@@ -62,7 +62,8 @@ export class HumanLibrary {
     hips.parent.updateWorldMatrix(true, false);
     const toLocal = new THREE.Matrix4().copy(hips.parent.matrixWorld).invert();
     const rest = new THREE.Vector3().setFromMatrixPosition(hips.matrixWorld);
-    const key = [...rest.toArray(), ...toLocal.elements].map((v) => v.toFixed(3)).join(',');
+    // (the people put together from parts share one set a skeleton, whatever their height)
+    const key = /^rig_/.test(model.id) ? 'rig' : [...rest.toArray(), ...toLocal.elements].map((v) => v.toFixed(3)).join(',');
     if (model.clips[key]) return model.clips[key];
     const A = this.anims, ref = A.hipsRest, k = rest.y / ref[1], P = new THREE.Vector3();
     const out = {};
@@ -80,26 +81,22 @@ export class HumanLibrary {
     }
     return (model.clips[key] = out);
   }
-  // a new character; `which` = index or id (defaults to a deterministic pick from a number)
-  // (Kerala: a number picks from the crowd, each one dressed in their own shirt and lower)
+  // someone new, unlike anyone about (sex: 'm' | 'f'; outfit { top, bottom }: a uniform in those colours): who they are,
+  // told to the census till census.gone(who)
+  someone(opts = {}) { return this.census.someone({ ...this.place, ...opts }); }
+  // a new character: `which` = a model's id (the player, the story's cast), someone (above), or a number: anybody at all
+  // (same: always the same person for that number, as another player online is)
   create(which = 0, opts = {}) {
     if (!this.ready) return null;
-    const L = typeof which === 'number' && this.crowd ? this.crowd : this.models;
-    const m = typeof which === 'string' ? this.models.find((x) => x.id === which) || this.models[0] : L[((which % L.length) + L.length) % L.length];
-    const n = typeof which === 'number' ? Math.abs(which) : 0;
-    const outfit = opts.outfit ?? (this.kerala && typeof which === 'number'
-      ? (m.sex === 'f' ? { top: KL_KURTAS[(n * 7 + 2) % KL_KURTAS.length], bottom: KL_LEGGINGS[(n * 5 + 3) % KL_LEGGINGS.length] }
-        : { top: KL_SHIRTS[(n * 7 + 3) % KL_SHIRTS.length], bottom: KL_LOWERS[(n * 5 + 1) % KL_LOWERS.length] }) : null);
-    return new Human(m, { ...opts, outfit, lib: this });
+    if (typeof which === 'string') return new Human(this.models.find((x) => x.id === which) || this.models[0], { ...opts, lib: this });
+    const { sex, age, outfit, same, ...how } = opts, like = { sex, age, outfit: outfit || null };
+    const who = typeof which === 'object' ? which : same ? this.census.add(person(which, { ...this.place, ...like })) : this.someone(like);
+    const h = new Human(null, { ...how, person: who, lib: this });
+    h.own = typeof which !== 'object';   // (leaves the census with its character; someone made elsewhere, when they do)
+    return h;
   }
-  // a man from the crowd (drivers, riders)
-  // (opts.outfit: a uniform; then only the avatars that can wear one)
-  createMan(n = 0, opts = {}) {
-    if (!this.ready || !this.men?.length) return this.create(n, opts);
-    const L = opts.outfit ? this.men.filter((m) => !/^kl_/.test(m.id)) : this.men, M = L.length ? L : this.men;
-    const m = M[((n % M.length) + M.length) % M.length];
-    return new Human(m, { ...opts, outfit: opts.outfit ?? (this.kerala ? { top: KL_SHIRTS[(n * 7 + 3) % KL_SHIRTS.length], bottom: KL_LOWERS[(n * 5 + 1) % KL_LOWERS.length] } : null), lib: this });
-  }
+  // a man (drivers, riders, officers)
+  createMan(n = 0, opts = {}) { return this.create(n, { ...opts, sex: 'm' }); }
 }
 
 // The importer closed some one-shot clips with their own first frame: sitting down ended standing up again, getting
@@ -123,12 +120,16 @@ const seg = (x, a, b) => clamp((x - a) / (b - a), 0, 1);
 function setW(a, w, rate) { if (!a) return; a.setEffectiveWeight(w); if (rate) a.setEffectiveTimeScale(rate); }
 
 export class Human {
-  constructor(model, { shadow = true, height, lib, idle = 'idle', outfit = null } = {}) {
-    this.id = model.id;
+  // (person: someone put together from parts, see People.js; else a whole model as it is)
+  constructor(model, { shadow = true, height, lib, idle = 'idle', outfit = null, person = null } = {}) {
+    const fr = person && lib.wardrobe.frame(person);
+    if (fr) { model = fr.rig.model; height ??= person.height; this.person = person; }
+    this.id = model.id; this.shadow = shadow; this.lib = lib;
     if (/^kl_/.test(model.id)) outfit = null;   // (the Kerala models wear their own mundu, saree or churidar)
     this.group = new THREE.Group();
     this.group.name = 'human_' + model.id;
-    this.root = AssetManager.clone(model.scene);
+    this.root = fr ? fr.root : AssetManager.clone(model.scene);
+    if (fr) { this.wardrobe = lib.wardrobe; this.skeleton = fr.skeleton; this.worn = this.wardrobe.dress(person, fr.skeleton, shadow); this.root.add(...this.worn.meshes); }
     this.group.add(this.root);
     this.B = {};
     // a rig with no head-top bone gets one, a neck-length and a bit above the head (posing and sizing aim at it)
@@ -201,6 +202,21 @@ export class Human {
       this.shot = null; this.shotW = 0;
     }
   }
+
+  // somebody else in the same place: the clothes, face and height changed, the skeleton and its clips kept (making those
+  // anew is most of what a character costs)
+  wear(who) {
+    if (!this.wardrobe || this.person.rig !== who.rig) return false;
+    const k = who.height / this.person.height;
+    this.strip();
+    this.root.scale.multiplyScalar(k); this.root.position.multiplyScalar(k);
+    for (const m of ['hipH', 'standH', 'thigh', 'shin', 'upper', 'fore', 'ankleH', 'hipW']) this[m] *= k;
+    this.person = who; this.worn = this.wardrobe.dress(who, this.skeleton, this.shadow); this.root.add(...this.worn.meshes);
+    this.speedS = 0; this.lean = 0;
+    return true;
+  }
+  // (what they wore, and its pictures on the graphics card, let go)
+  strip() { if (this.worn) { this.wardrobe.undress(this.worn); this.worn = null; } }
 
   _reset() { for (const b of Object.values(this.B)) b.quaternion.copy(b.userData.rest); }
 
@@ -332,6 +348,7 @@ export class Human {
   // the outfit's recoloured materials)
   dispose() {
     this.group.removeFromParent();
+    if (this.wardrobe) { this.strip(); this.skeleton.dispose(); if (this.own) this.lib.census.gone(this.person); return; }
     this.root?.traverse((o) => { if (o.isSkinnedMesh) o.skeleton?.dispose(); for (const m of [].concat(o.material || [])) if (m.userData?.own) m.dispose(); });
   }
 }
