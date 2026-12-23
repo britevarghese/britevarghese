@@ -1,5 +1,8 @@
 // What people in the street say: to each other (short exchanges, one line each in turn), and to you.
+// In Kerala it's the trained model's (ai/Brain.js), written word by word as they're about to speak, for who the two are:
+// their ages, work, temper, the hour, the rain. What's written out below is Port Halvern's, and what they fall back on.
 import { rng } from '../core/util.js';
+import { Brain, Writer, sentence, band } from '../ai/Brain.js';
 
 // two people's exchanges, turn by turn
 const CHATS = [
@@ -75,8 +78,57 @@ export const fullName = (who) => `${who.name} ${who.initial}.`;
 
 const any = (L, R) => L[Math.floor(R() * L.length)];
 // an exchange for a circle of people, not one of the last few heard
+const NEAR = ['the old bus stand', 'the railway gate', 'the petrol pump', 'the mosque', 'the temple', 'the church', 'the school', 'the ration shop', 'the big banyan', 'the bridge', 'the post office', 'the fish market', 'the cinema', 'the library'];
+const SOMEONE = { m: ['Rajan', 'Biju', 'Ashraf', 'Thomas', 'Suresh', 'Vinod', 'Hameed', 'Jose', 'Manoj', 'Prakashan'], f: ['Sreeja', 'Amina', 'Mary', 'Latha', 'Bindu', 'Rasiya', 'Sheela', 'Annamma', 'Usha', 'Reena'] };
+const REST = 14;   // topics before one comes round again
 export class Talk {
-  constructor(R, west) { this.R = R; this.west = west; this.last = []; }
+  constructor(R, west) { this.R = R; this.west = west; this.last = []; this.queue = []; this.topics = []; this.heard = []; }
+  get mind() { return !this.west && Brain.talks; }
+
+  // ---- the model's: begun ahead of time, a word or so a frame, taken when it's their turn to speak
+  begin(a, b, kind, S) {
+    if (!this.mind) return null;
+    jobOf(a.who, false); jobOf(b.who, false); if (a.keeps) a.who.job = 'stall'; if (b.keeps) b.who.job = 'stall';
+    const w = Writer.talk(a.who, b.who, { kind, hour: S.hour, rain: S.rain }, this.R, this.topics); w.born = 0; this.queue.push(w); return w;
+  }
+  // every frame: a few words of whatever's being written
+  write(dt) {
+    for (let k = Math.min(5, Math.max(1, Math.round(dt * 60))); k > 0 && this.queue.length; k--) {
+      const w = this.queue[0]; w.write(1);
+      if (w.topic && !w.noted) { w.noted = true; this.topics.push(w.topic); if (this.topics.length > REST) this.topics.shift(); }
+      if (w.done || w.bad) this.queue.shift();
+    }
+  }
+  // what's been written, as lines [{ text, hands, b: said by the second of them }]; null if it's no good
+  taken(w, S) {
+    if (!w || w.bad || !w.done || w.lines.length < 2 || w.lines.length > 6) return null;
+    const f = this._fill(S), out = w.lines.map((l) => ({ ...sentence(l.w, f), b: l.who === 'B' }));
+    for (let i = 0; i < out.length; i++) { const t = out[i].text; if (t.length < 2 || t.length > 150 || !/[.!?]$/.test(t) || out[i].b !== (i % 2 === 1)) return null; }
+    if (this.heard.includes(out[0].text)) return null;
+    this.heard.push(out[0].text); if (this.heard.length > 25) this.heard.shift();
+    return out;
+  }
+  _fill(S, me) { const R = this.R; return (q, before) => (q === 'town' ? (S.place && S.place !== 'Kerala' ? S.place : 'Kannur') : q === 'near' ? (before === 'in' ? 'the next street' : any(NEAR, R)) : q === 'me' && me ? me.name : any(SOMEONE[R() < 0.5 ? 'm' : 'f'], R)); }
+  // someone's answer to you, thought of as you come up to them (`now`: this minute, whatever it takes)
+  answer(p, n, S, now) {
+    if (!this.mind || n >= ASKS.length) return null;
+    // (a few things only the place or the police decide)
+    if (n === 0 && (S.heat || S.kind === 'shop' || S.kind === 'home' || S.kind === 'vendor')) return null;
+    if (p.ans?.n === n && p.ans.text) return p.ans;
+    if (p.keeps && !p.who.job) p.who.job = 'stall'; jobOf(p.who, false);
+    let w = p.wr; const q = QUESTIONS[n];
+    if (!w || w.bad || p.ans?.n !== n) {
+      if (!w || w.bad || !w.ask(q)) { w = p.wr = Writer.you(p.who, S, this.R); if (!w.ask(q)) return null; }
+      p.ans = { n, text: null };
+    }
+    w.write(now ? 60 : 2);
+    if (w.bad) { p.wr = null; p.ans = null; return null; }
+    if (!w.done) return null;
+    const l = w.lines[w.lines.length - 1], a = l && sentence(l.w, this._fill(S, p.who)); if (!a || !/[.!?]$/.test(a.text)) { p.wr = null; p.ans = null; return null; }
+    p.ans.text = a.text; p.ans.hands = a.hands; return p.ans;
+  }
+  get asks() { return this.mind ? ASKS : ASKS_W; }
+
   chat(kind, rain) {
     const L = kind === 'watch' ? WATCH : rain > 0.3 && !this.west && this.R() < 0.3 ? RAIN : this.west ? CHATS_W : CHATS;
     let c = any(L, this.R); for (let k = 0; k < 8 && this.last.includes(c); k++) c = any(L, this.R);
@@ -121,14 +173,21 @@ export class Talk {
   }
   // short things said on the spot
   shout(what, p) {
-    const w = this.west, L = {
+    const w = this.west, Q = !w && p?.who && Brain.quick?.[what];
+    if (Q) {
+      const b = band(p.who.age), sx = p.who.sex === 'f' ? 'f' : 'M', ok = Q.filter(([t]) => !t || t.includes(b) || t.includes(sx)), own = ok.filter(([t]) => t), L = own.length && this.R() < 0.6 ? own : ok;
+      return any(L, this.R)[1].replace(/\*\w+\*\s*/, '').replace(/\(man\|\w+\)/, sx === 'f' ? 'woman' : 'man');
+    }
+    const L = {
       bump: w ? ['Hey! Watch it!', 'Excuse you.', 'Mind where you\'re going!'] : ['Eda! Look where you are going!', 'Slowly, slowly!', 'Aiyo! Careful!'],
       near: w ? ['Are you crazy?!', 'Learn to drive!'] : ['Aiyo! Do you want to kill us?!', 'Who gave you a licence?!', 'Eda! Slow down!'],
       horn: w ? ['All right, all right!', 'Quit honking!'] : ['Enough with the horn!', 'I heard you! The whole town heard you!', 'Where shall I go, up the tree?'],
       gun: ['Please! Don\'t shoot!', 'Take what you want! Please!', 'Aiyo! He has a gun!'].slice(0, 2), help: w ? ['Somebody call an ambulance!', 'Don\'t move. Help\'s coming.'] : ['Somebody call an ambulance!', 'Bring water! Quickly!', 'Don\'t move. Help is coming.'],
-      hi: w ? ['Hey.', 'Morning.'] : ['Namaskaram!', 'All well?', 'Hello!'], pardon: w ? ['Excuse me.', 'Sorry, can I get past?'] : ['Excuse me.', 'Let me go past, please.'], bye: w ? ['See you.', 'Later!'] : ['See you!', 'All right, I am going.', 'We will meet.'],
+      hi: w ? ['Hey.', 'Morning.'] : ['Namaskaram!', 'All well?', 'Hello!'], fight: ['That\'s it!'], pardon: w ? ['Excuse me.', 'Sorry, can I get past?'] : ['Excuse me.', 'Let me go past, please.'], bye: w ? ['See you.', 'Later!'] : ['See you!', 'All right, I am going.', 'We will meet.'],
     }[what];
     void p; return any(L, this.R);
   }
 }
-export const ASKS = ['say hello', 'ask who they are', 'ask about the place', 'say goodbye'];
+// what you can say to them, one after another (Port Halvern's have less to say)
+const ASKS = ['say hello', 'ask who they are', 'ask about the place', 'ask how life is', 'ask for news', 'say goodbye'], QUESTIONS = ['hello', 'who', 'place', 'life', 'news', 'bye'];
+const ASKS_W = ['say hello', 'ask who they are', 'ask about the place', 'say goodbye'];

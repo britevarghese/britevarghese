@@ -479,7 +479,7 @@ export class OnFoot {
   }
 
   // ------------------------------------------------------------------ movement
-  _ground(x, z) { const A = this.game.interiors?.active; if (A) return A.floor; const W = this.game.world, y = this.state.y; return Math.max(W.layout.groundHeight(x, z, y), W.porchY ? W.porchY(x, z, y) : -Infinity); }
+  _ground(x, z) { const A = this.game.interiors?.active; if (A) return A.floor; const W = this.game.world, y = this.state.y; return W.footY ? W.footY(x, z, y) : W.layout.groundHeight(x, z, y); }
 
   // static colliders round a point: the world's, without the building we're inside, plus its walls and furniture
   _statics(x0, z0, x1, z1, tmp) {

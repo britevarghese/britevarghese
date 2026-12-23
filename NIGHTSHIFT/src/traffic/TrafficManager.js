@@ -1,6 +1,7 @@
 // TrafficManager: lightweight civilian traffic AI on the lane graph. Intelligent-driver-model
 // car following, traffic lights, turns, lane changes, reaction to the player (brake, honk,
 // get knocked), distance-based spawning/despawning and simplified far-traffic updates.
+import { Brain, pedal, pace, gapWanted, KIND } from '../ai/Brain.js';
 import * as THREE from 'three';
 import { LaneGraph } from './LaneGraph.js';
 import { clamp, lerp, rng } from '../core/util.js';
@@ -61,7 +62,11 @@ class TrafficCar {
     this.lat = 0;          // lateral offset (lane change blend)
     this.state = 'drive';  // drive | knocked | wreck
     this.next = null;
-    this.speedFactor = (sp.bike ? 1.0 : 0.85) + Math.random() * 0.25;
+    // who's at the wheel: how old, how bold; how fast they like to go, how close, when they'll turn (ai/Brain.js)
+    const u = Math.random(), hired = /auto|lorry|truck|bus|ksrtc/.test(type), a = hired ? 25 + u * 34 : sp.bike ? 19 + u ** 1.6 * 46 : 23 + u ** 1.3 * 55;
+    this.drv = { age: Math.round(a), sex: !hired && Math.random() < (type === 'scooter' ? 0.4 : sp.bike ? 0 : 0.16) ? 'f' : 'm', seed: Math.floor(Math.random() * 1e9) }; this.kind = sp.bike ? KIND.bike : /auto/.test(type) ? KIND.auto : /bus|ksrtc/.test(type) ? KIND.bus : /lorry|truck/.test(type) ? KIND.lorry : KIND.car;
+    this.speedFactor = (sp.bike ? 1.1 : 0.955) * pace(this.drv);
+    this.thinkT = Math.random() * 0.2; this.netA = 0; this.g1 = this.g2 = 60; this.dv1 = this.dv2 = 0; this.turnM = 0.8; this.turnT = 0;
     this.honk = 0; this.laneChangeCD = 3 + Math.random() * 5;
     this.knockT = 0; this.nearMissDone = false;
     // (everything the driving gives a car, given here: added as they came - each a new shape, and a fraction stored in
@@ -829,9 +834,11 @@ export class TrafficManager {
     }
     // (there at the soonest pulling away at 2 m/s2; out of it at the latest slowed to the 4.5 m/s it takes the turn at.
     // Taken as pulling away for both, one was across 1.5 s longer than it counted on)
-    const d1 = Math.max(0, toEnd + e1 - c.spec.l / 2), d2 = toEnd + e2 + c.spec.l / 2, v1 = Math.min(c.v, 4.5), up = (4.5 * 4.5 - v1 * v1) / 3;
-    const tIn = (Math.sqrt(c.v * c.v + 4 * d1) - c.v) / 2, tOut = d2 < up ? (Math.sqrt(v1 * v1 + 3 * d2) - v1) / 1.5 : (4.5 - v1) / 1.5 + (d2 - up) / 4.5;
-    return (a1 - l / 2) / sp < Math.min(6, tOut + 0.8) && (a2 + l / 2) / sp > tIn - 0.5;
+    const d1 = Math.max(0, toEnd + e1 - c.spec.l / 2), d2 = toEnd + e2 + c.spec.l / 2, v1 = Math.min(c.v, 4.5), pull = Math.min(1.5, c.kind[0] * 0.85), up = (4.5 * 4.5 - v1 * v1) / (2 * pull);
+    const tIn = (Math.sqrt(c.v * c.v + 4 * d1) - c.v) / 2, tOut = d2 < up ? (Math.sqrt(v1 * v1 + 2 * pull * d2) - v1) / pull : (4.5 - v1) / pull + (d2 - up) / 4.5;
+    // (and how much longer than that they'd want is their own affair: the older, and the more careful, the longer)
+    if (Brain.ready && performance.now() > c.turnT) { c.turnT = performance.now() + 500; c.turnM = clamp(gapWanted(c.drv, c.giveT, clamp(tOut, 3.4, 6.2), this.rain || 0) - clamp(tOut, 3.4, 6.2), 0.8, 2.6); }
+    return (a1 - l / 2) / sp < Math.min(8, tOut + c.turnM) && (a2 + l / 2) / sp > tIn - 0.5;
   }
 
   _drive(c, dt, dynamic) {
@@ -1199,8 +1206,14 @@ export class TrafficManager {
     const dv = c.v - leadV;
     const sStar = s0 + Math.max(0, c.v * T + c.v * dv / (2 * Math.sqrt(a * b)));
     const g = Math.max(0.1, gap);
-    let acc = a * (1 - Math.pow(c.v / Math.max(v0, 0.1), 4) - (sStar / g) ** 2);
-    acc = clamp(acc, -9, a);
+    let acc;
+    if (Brain.ready) {
+      // the foot on the pedal is the model's, five times a second, by what they saw a moment before; never more than would
+      // still let them stop short of what's ahead now, braking hard
+      if ((c.thinkT -= dt) <= 0) { c.thinkT = Math.max(0, c.thinkT + 0.2); c.netA = pedal(c.drv, c.kind, c.v, v0, c.g2, c.dv2, c.netA, rain); c.g2 = c.g1; c.dv2 = c.dv1; c.g1 = gap; c.dv1 = dv; }
+      const K = c.kind[0], sS = 1.5 + rain * 0.5 + Math.max(0, c.v * (0.6 + rain * 0.4) + c.v * dv / (2 * Math.sqrt(K * 6)));
+      acc = clamp(Math.min(c.netA, K * (1.25 - Math.pow(c.v / Math.max(v0, 0.1), 4) - (sS / g) ** 2)), -9, K);
+    } else acc = clamp(a * (1 - Math.pow(c.v / Math.max(v0, 0.1), 4) - (sStar / g) ** 2), -9, a);
     c.acc = acc; c.gapNow = gap;
     c.v = Math.max(0, c.v + acc * dt);
     if (gap < 0.3) c.v = Math.min(c.v, 0.5);

@@ -7,10 +7,12 @@
 // `face` (which way to stand), `wx, wz` (a step aside from their way), `talking`, `eyes`, `ring` (who they talk with).
 import { Talk, fullName } from './StreetTalk.js';
 import { bus } from '../core/EventBus.js';
+import { Brain, band, old } from '../ai/Brain.js';
 const hyp = (a, b) => Math.sqrt(a * a + b * b);
 const NEAR = 45;
 const wrap = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
-const said = (s) => 1.3 + s.length * 0.058;   // seconds to say it
+const said = (s, p) => (1.3 + s.length * 0.058) * (1 + 0.22 * old(p?.who?.age ?? 40));   // seconds to say it (the old take their time)
+const HEAD = { nod: 1.3, shake: 1.5, laugh: 1.6 };   // done with the head, whatever the hands are at
 
 export class Manners {
   constructor(peds) {
@@ -35,11 +37,19 @@ export class Manners {
   }
   look(p, x, y, z, t, pri = 1) { if (p.eyes && p.eyes.pri > pri && p.eyes.t > 0) return; p.eyes = { x, y, z, t, pri }; }
   _headY(p) { return this.P._py(p) + (p.who?.height || 1.7) * 0.93; }
+  // what goes with a line: a nod, a wave, a finger at the thing they mean
+  _with(p, hands, t) {
+    if (!hands || !p.human) return;
+    if (HEAD[hands]) { p.human.nod?.(hands, HEAD[hands]); return; }
+    if (hands === 'phone' || hands === 'call') { if (p.stand?.kind !== 'tea') this._gest(p, hands, Math.max(2.2, t)); return; }
+    if (hands === 'point') { const a = (p.face ?? p.yaw) + (this.R() < 0.5 ? 0.5 : -0.5), y = this._headY(p) - 0.4; this._gest(p, 'point', Math.min(2.2, t), [p.x + Math.sin(a) * 20, y, p.z + Math.cos(a) * 20]); return; }
+    this._gest(p, hands, Math.min(2, t));
+  }
   _gest(p, name, t, at) { if (p.human && !(p.umb && this.P.rain > 0.2)) p.human.gesture(name, t, at); }
   _say(p, text, how = 1) {
     const y = this.you; if (!y || !this.onSay) return;
     const d = hyp(p.x - y.x, p.z - y.z), far = how >= 1 ? 14 : 5.5;
-    if (d < far) this.onSay(fullName(p.who), text, said(text), how);
+    if (d < far) this.onSay(fullName(p.who), text, said(text, p), how);
   }
   // room to stand there: off the carriageway, clear of walls
   _room(x, z, r = 0.28) {
@@ -68,7 +78,7 @@ export class Manners {
       if (p.metT > 0) p.metT -= dt;
       if (p.stopT > 0 && (p.stopT -= dt) <= 0) { p.hold = !!(p.ring || p.chat); p.face = undefined; }
     }
-    this._gather(dt);
+    this.talk.write(dt); this._gather(dt);
     for (let i = this.rings.length - 1; i >= 0; i--) if (!this._ring(this.rings[i], dt)) { const r = this.rings[i]; for (const p of [...r.m]) this.free(p); this.rings.splice(i, 1); }
     this._pass(dt);
     this._alone(dt);
@@ -88,6 +98,8 @@ export class Manners {
       if (m.length > 1) g.ring = this._new(m, m.some((p) => p.stand.kind === 'tea') ? 'tea' : m[0].stand.kind, g.x, g.z);
     }
     const W = this.near.filter((p) => p.stand?.kind === 'watch' && !p.ring && this._calm(p));
+    // two out together talk as they go
+    for (const p of this.near) { const q = p.mate; if (q && !p.ring && !q.ring && p.human && q.human && !p.stand && !q.stand && !p.chat && !q.chat && !p.kerb && this._calm(p) && this._calm(q) && this.near.includes(q) && hyp(p.x - q.x, p.z - q.z) < 2.2) this._new([p, q], 'walk'); }
     if (W.length > 1) { const m = W.filter((q) => hyp(q.x - W[0].x, q.z - W[0].z) < 9); if (m.length > 1) this._new(m, 'watch'); }
   }
   _new(m, kind, x, z) {
@@ -103,17 +115,24 @@ export class Manners {
     if (r.kind === 'meet') for (const p of r.m) { const q = r.m[0] === p ? r.m[1] : r.m[0]; p.hold = true; p.face = Math.atan2(q.x - p.x, q.z - p.z); }
     if (r.kind === 'tea') for (const p of r.m) if (p.human && !p.human.gest && p.stand?.kind === 'tea') this._gest(p, 'tea', Infinity);
     if (!r.lines) {
+      // who says the first part and who the second (the more talkative begin); what about, they've thought of beforehand
+      if (!r.w && !r.told && r.gap < 3) {
+        const L = [...r.m].sort((a, b) => b.who.chatty + this.R() * 0.8 - a.who.chatty - this.R() * 0.8); r.a = L[0]; r.b = L[1];
+        r.w = this.talk.begin(r.a, r.b, r.kind, this._scene(r.a)); r.told = true;
+      }
       if ((r.gap -= dt) > 0) return true;
-      r.lines = this.talk.chat(r.kind, this.P.rain); r.i = 0; r.left = 0; r.who = null;
-      // who says the first part and who the second (the more talkative begin)
-      const L = [...r.m].sort((a, b) => b.who.chatty + this.R() * 0.8 - a.who.chatty - this.R() * 0.8); r.a = L[0]; r.b = L[1];
+      if (r.w && !r.w.done && !r.w.bad && r.gap > -4) return true;
+      if (!r.m.includes(r.a) || !r.m.includes(r.b)) { r.w = null; r.told = false; r.gap = 1; return true; }
+      r.lines = (r.w && this.talk.taken(r.w, this._scene(r.a))) || this.talk.chat(r.kind, this.P.rain).map((text) => ({ text })); r.w = null; r.told = false; r.i = 0; r.left = 0; r.who = null;
     }
     if ((r.left -= dt) > 0) { this._listen(r); return true; }
-    if (r.who) { r.who.talking = false; r.who = null; r.left = 0.25 + this.R() * 0.6; r.i++; if (r.i >= r.lines.length) { r.lines = null; r.rounds++; r.gap = r.kind === 'meet' ? 0.6 : 4 + this.R() * 12; } return true; }
+    if (r.who) { r.who.talking = false; r.who = null; r.left = 0.25 + this.R() * 0.6; r.i++; if (r.i >= r.lines.length) { r.lines = null; r.rounds++; r.gap = r.kind === 'meet' ? 0.6 : r.kind === 'walk' ? 3 + this.R() * 9 : 4 + this.R() * 12; } return true; }
     const p = r.i % 2 ? r.b : r.a;
     if (!r.m.includes(p)) { r.lines = null; r.gap = 3; return true; }
-    r.who = p; r.left = said(r.lines[r.i]); p.talking = true;
-    this._say(p, r.lines[r.i], 0.5);
+    const l = r.lines[r.i]; r.who = p; r.left = said(l.text, p); p.talking = true;
+    this._say(p, l.text, 0.5); this._with(p, l.hands, r.left);
+    // (whoever hears something funny laughs)
+    if (/!$/.test(l.text) && this.R() < 0.18) { const o = p === r.a ? r.b : r.a; o.human?.nod?.('laugh', HEAD.laugh); }
     this._listen(r);
     return true;
   }
@@ -133,7 +152,8 @@ export class Manners {
   _pass(dt) {
     const N = this.near, you = this.you?.onFoot ? this.you : null;
     for (const p of N) {
-      if (p.stand || p.ring || p.chat || p.hold || p.fy !== undefined || !this._calm(p)) { p.slow = 1; if (!p.ring) { p.wx = p.wz = 0; } continue; }
+      if (p.net) { p.slow = 1; p.wx = p.wz = 0; continue; }   // (the model sees to it: ai/Walk.js)
+      if (p.stand || p.ring || p.chat || p.hold || p.kerb || p.fy !== undefined || !this._calm(p)) { p.slow = 1; if (!p.ring) { p.wx = p.wz = 0; } continue; }
       if ((p.giveT = (p.giveT || 0) - dt) > 0) continue;
       p.giveT = 0.18;
       const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
@@ -172,14 +192,14 @@ export class Manners {
     // acquaintances: they stop for a word, or greet and walk on
     for (let i = 0; i < N.length; i++) for (let j = i + 1; j < N.length; j++) {
       const p = N[i], q = N[j];
-      if (p.metT > 0 || q.metT > 0 || p.stand || q.stand || p.hold || q.hold || p.umb && this.P.rain > 0.2) continue;
+      if (p.metT > 0 || q.metT > 0 || p.stand || q.stand || p.hold || q.hold || p.kerb || q.kerb || p.hurryK || q.hurryK || p.mate === q || p.umb && this.P.rain > 0.2) continue;
       const dx = q.x - p.x, dz = q.z - p.z, d = hyp(dx, dz);
       if (d > 3.4 || d < 0.7 || !this._calm(p) || !this._calm(q) || p.fy !== undefined || q.fy !== undefined || !(p.human && q.human)) continue;
       // (both see each other: not one coming up from behind)
       if (dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw) < 0.3 || dx * Math.sin(q.yaw) + dz * Math.cos(q.yaw) > -0.3) continue;
       p.metT = 25 + this.R() * 40; q.metT = 25 + this.R() * 40;
       const k = this.R(), warm = (p.who.chatty + q.who.chatty) / 2;
-      if (k < 0.1 + warm * 0.35 && this._stop(p, q, dx / d, dz / d)) continue;
+      if (k < 0.1 + warm * 0.35 && !p.mate && !q.mate && !p.ring && !q.ring && this._stop(p, q, dx / d, dz / d)) continue;
       if (k < 0.75) {
         this.look(p, q.x, this._headY(q), q.z, 1.6, 1); this.look(q, p.x, this._headY(p), p.z, 1.6, 1);
         if (warm > 0.35) { const g = !this.talk.west && Math.max(p.who.age, q.who.age) > 55 ? 'namaste' : 'wave'; this._gest(p, g, 1.3); if (this.R() < 0.8) this._gest(q, g, 1.5); }
@@ -210,7 +230,9 @@ export class Manners {
       if (p.idleK && (p.idleT -= dt) > 0) { if (p.idleK === 'road') this.look(p, p.lx, p.ly, p.lz, 0.3, 0); continue; }
       const k = this.R();
       if (p.idleK) this._gest(p, null);
-      if (!p.stand) { p.idleK = k < 0.5 ? 'phone' : 'about'; p.idleT = p.wait; } else { p.idleK = k < 0.4 ? 'phone' : k < 0.75 ? 'road' : k < 0.85 ? 'call' : 'about'; p.idleT = p.idleK === 'road' ? 2.5 + this.R() * 4 : 7 + this.R() * 14; }
+      // (the young at their phone, the old at the road)
+      const ph = { y: 0.68, a: 0.5, m: 0.28, o: 0.07 }[band(p.who.age)];
+      if (!p.stand) { p.idleK = k < ph ? 'phone' : 'about'; p.idleT = p.wait; } else { p.idleK = k < ph ? 'phone' : k < ph + (1 - ph) * 0.6 ? 'road' : k < ph + (1 - ph) * 0.72 ? 'call' : 'about'; p.idleT = p.idleK === 'road' ? 2.5 + this.R() * 4 : 7 + this.R() * 14; }
       if (p.idleK === 'phone' || p.idleK === 'call') this._gest(p, p.idleK, p.idleT + 0.3);
       else { const a = p.yaw + (this.R() < 0.5 ? 1 : -1) * (0.7 + this.R() * 0.5); p.lx = p.x + Math.sin(a) * 25; p.lz = p.z + Math.cos(a) * 25; p.ly = this._headY(p) - 0.8; }
     }
@@ -241,7 +263,7 @@ export class Manners {
       if (d < 0.52 && you.v > 0.5) this._bump(p, you, dx / (d || 1), dz / (d || 1));
       // the shopkeeper, the people of the house: they greet whoever comes in
       if (p.stand?.kind === 'indoor') { if (d < 7) this.look(p, you.x, hy, you.z, 0.5, 1); if (!p.greeted && d < 6 && !you.armed) { p.greeted = true; this._gest(p, this.talk.west ? 'wave' : 'namaste', 1.8); this._say(p, this.talk.toYou(p, 0, this._scene(p))); p.said = 1; p.saidT = 25; } continue; }
-      if (p.saidT > 0) p.saidT -= dt; else if (p.said) p.said = 0;
+      if (p.saidT > 0) p.saidT -= dt; else if (p.said) { p.said = 0; p.wr = p.ans = null; }
       // someone coming towards them: a look, from the friendly ones a greeting
       if (d < 4.2 && f > 0.35 && !p.seen) {
         p.seen = true;
@@ -257,7 +279,7 @@ export class Manners {
     this.look(p, you.x, you.y + 1.6, you.z, 2.5, 3);
     if (you.v > 3 && p.human && !p.human.shot) p.human.play('hit', { rate: 1.1, fade: 0.08 });
     // (pushed about again and again: someone with a temper has enough)
-    if (p.bumped > 3 && p.who.temper > 0.6 && this.R() < (p.brave ?? 0.4) && p.fy === undefined) { this.free(p); p.stand = null; p.angry = true; this.P.startFight(p); this._say(p, 'That\'s it!'); return; }
+    if (p.bumped > 3 && p.who.temper > 0.6 && this.R() < (p.brave ?? 0.4) && p.fy === undefined) { this.free(p); p.stand = null; p.angry = true; this.P.startFight(p); this._say(p, this.talk.shout('fight', p)); return; }
     if (p.bumped > 1 || you.v > 2.5) { this._say(p, this.talk.shout('bump', p)); if (p.who.temper > 0.45) this._gest(p, 'annoyed', 1.4); }
   }
 
@@ -271,17 +293,21 @@ export class Manners {
       const f = (dx * Math.sin(you.yaw) + dz * Math.cos(you.yaw)) / (d || 1); if (f < 0.45) continue;
       const s = d - f; if (s < bs) { bs = s; best = p; }
     }
+    if (best && !best.chat) this.talk.answer(best, this._nth(best), this._scene(best));   // (thinking of what they'll say)
     return best;
   }
-  _scene(p) { const y = this.you; return { hour: y.hour, rain: this.P.rain, night: y.night, heat: y.heat, place: y.place, kind: p.stand?.kind === 'indoor' ? y.indoor : p.stand?.kind }; }
+  // which of the questions comes next, and how it's put on the screen
+  _nth(p) { return Math.min(this.talk.asks.length - 1, p.said || 0); }
+  asks(p) { return this.talk.asks[this._nth(p)]; }
+  _scene(p) { const y = this.you || { hour: 12, night: 0 }; return { hour: y.hour, rain: this.P.rain, night: y.night, heat: y.heat, place: y.place, kind: p.stand?.kind === 'indoor' ? y.indoor : p.stand?.kind }; }
   // you speak to them: they stop, turn to you and answer (each time something else, in the end goodbye)
   speak(p) {
-    const you = this.you, n = Math.min(3, p.said || 0), text = this.talk.toYou(p, n, this._scene(p));
+    const you = this.you, end = this.talk.asks.length - 1, n = this._nth(p), A = this.talk.answer(p, n, this._scene(p), true), text = A?.text ?? this.talk.toYou(p, n === end ? 3 : Math.min(n, 2), this._scene(p)); p.ans = null;
     if (!p.chat && p.ring?.kind === 'meet') this._part(p.ring); else if (p.ring && p.ring.who === p) { p.ring.who = null; p.ring.lines = null; p.ring.gap = 6; }
     const rude = p.who.temper < 0.16;
-    if (n === 0 && !rude) this._gest(p, !this.talk.west && (p.who.age > 40 || p.stand?.kind === 'indoor') ? 'namaste' : 'wave', 1.4); else if (n === 3) this._gest(p, 'wave', 1.4);
-    p.chat = { t: said(text) + (n < 3 ? 5 : 0.4), say: said(text), end: n >= 3 || (rude && n >= 2) };
-    p.hold = true; p.wait = 0; p.said = n + 1; p.saidT = n >= 3 ? 90 : 40; if (n >= 3) p.who.met = true;
+    if (n === 0 && !rude) this._gest(p, !this.talk.west && (p.who.age > 40 || p.stand?.kind === 'indoor') ? 'namaste' : 'wave', 1.4); else if (A?.hands) this._with(p, A.hands, said(text, p)); else if (n === end) this._gest(p, 'wave', 1.4);
+    p.chat = { t: said(text, p) + (n < end ? 5 : 0.4), say: said(text, p), end: n >= end || (rude && n >= 2) };
+    p.hold = true; p.wait = 0; p.said = n + 1; p.saidT = n >= end ? 90 : 40; if (n >= end) p.who.met = true;
     this.look(p, you.x, you.y + 1.6, you.z, 1, 4);
     this._say(p, text, 2);
     return text;

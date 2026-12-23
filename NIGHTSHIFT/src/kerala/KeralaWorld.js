@@ -103,7 +103,9 @@ export class KeralaWorld {
       onCarriageway: (x, z, m) => W.onCarriageway(x, z, m),
       offCarriageway: (x, z, m) => W.offCarriageway(x, z, m),
       groundKnown: (x, z, m) => W.groundKnown(x, z, m),
-      pedWalkClear: (g) => W.pedWalkClear(g),
+      pedWalkClear: (g) => W.pedWalkClear(g), footY: (x, z, y) => W.footY(x, z, y),
+      pedAcross: (g, x, z) => W.pedAcross(g, x, z),
+      pedOnward: (g, fwd, x, z) => W.pedOnward(g, fwd, x, z),
     };
     this.planner = { colliders: [], props: [], parked: [], buildings: [] };
     this.chunks = {
@@ -559,6 +561,19 @@ export class KeralaWorld {
   // a house's sit-out or its steps under someone on foot at height y (-Infinity: none, or too high to step up)
   porchY(x, z, y) { const t = this.tileAt(x, z); return t?._porch ? porchY(t, -x - t.E0, z - t.N0, y) : -Infinity; }
 
+  // where the feet of someone on foot at (x, z), at height y, come down: on a road its surface; beside it the pavement, ramp
+  // or shoulder one sees there, or the bare ground; a house's steps. (The road's own level goes on a little past its edge,
+  // for the wheels: people stood in the air beside it, and in a pavement to the ankles)
+  footY(x, z, y) {
+    const t = this.tileAt(x, z); let h = this.groundHeight(x, z, y); if (!t?.ready) return h;
+    const e = -x - t.E0, n = z - t.N0;
+    if (t.canalBedAt(e, n) <= -1e9) {
+      const p = t.paveAt(e, n, Math.max(h, y ?? h) + 0.7);
+      if (p > h || this.onCarriageway(x, z, 0.05)) h = Math.max(h, p); else { const g = Math.max(t.heightAt(e, n), p); if (h - g < 0.45) h = g; }   // (more than that: a bridge's edge, a bank)
+    }
+    return t._porch ? Math.max(h, porchY(t, e, n, y)) : h;
+  }
+
   // someone on foot at (x, z): the gate they're at opens for them
   pushGate(x, z, dt) { const m = pushGates(this.tileAt(x, z), x, z, dt); if (m) this.nearProps?.again(); return m === 'start'; }
 
@@ -665,16 +680,16 @@ export class KeralaWorld {
     // at once, each looking them all up, ~10 ms)
     const C = this._psC;
     const lanes = C && C.v === this.lanes.version && hyp(C.x - focus.x, C.z - focus.z) < 15 ? C.lanes
-      : (this._psC = { x: focus.x, z: focus.z, v: this.lanes.version, lanes: this.lanes.lanesNear(focus.x, focus.z, 30, 200).filter((l) => l.edge.cls >= 3 && l.edge.cls <= 7 && l.laneIndex === 0 && l.pts.length >= 2) }).lanes;
+      : (this._psC = { x: focus.x, z: focus.z, v: this.lanes.version, lanes: this.lanes.lanesNear(focus.x, focus.z, 0, 150).filter((l) => l.edge.cls >= 3 && l.edge.cls <= 7 && l.laneIndex === 0 && l.pts.length >= 2) }).lanes;
     if (!lanes.length) return null;
     // (half of them along the streets close by: spread evenly over all the roads within 200 m, a street in the middle of
     // a town had one or two people in sight)
     const near = (this._psC.near ||= lanes.filter((l) => l.pts.some((p) => hyp(p[0] - focus.x, p[1] - focus.z) < 85)));
     for (let tries = 0; tries < 6; tries++) {
-      const from = near.length && R() < 0.5 ? near : lanes, g = this._pedSeg(from[Math.floor(R() * from.length)], R);
+      const from = near.length && R() < 0.65 ? near : lanes, g = this._pedSeg(from[Math.floor(R() * from.length)], R, from === near ? 70 : 115, focus);
       // the walk must stay off every carriageway (near junctions the verge of one road runs across another), looked
       // at every 2 m (at five points along a long stretch, a side road's mouth between two of them was walked across)
-      if (g && this.pedWalkClear(g)) return g;
+      if (g && this.pedWalkClear(g)) { const h = this._pedTrim(g, R() < 0.5); if (h) return h; }
     }
     return null;
   }
@@ -712,14 +727,72 @@ export class KeralaWorld {
     return false;
   }
 
-  _pedSeg(l, R) {
-    const i = Math.floor(R() * (l.pts.length - 1)), a = l.pts[i], b = l.pts[i + 1];
+  _pedSeg(l, R, r = 0, focus = null) {
+    // (that piece of a long road that's near: any piece of it, and most of the crowd walked where nobody could see them)
+    let i = Math.floor(R() * (l.pts.length - 1));
+    if (focus) { const ok = (this._psI ||= []); ok.length = 0; for (let k = 0; k < l.pts.length - 1; k++) { const p = l.pts[k], q = l.pts[k + 1], dx = q[0] - p[0], dz = q[1] - p[1], t = Math.max(0, Math.min(1, ((focus.x - p[0]) * dx + (focus.z - p[1]) * dz) / (dx * dx + dz * dz || 1))); if (hyp(p[0] + dx * t - focus.x, p[1] + dz * t - focus.z) < r) ok.push(k); } if (!ok.length) return null; i = ok[Math.floor(R() * ok.length)]; }
+    return this._pedSegAt(l, i);
+  }
+  // the walk along the i-th piece of a lane
+  _pedSegAt(l, i) {
+    const a = l.pts[i], b = l.pts[i + 1];
     // off the carriageway: 1.3 m beyond the road's edge (the kerb-side lane's centre is (lanes - 0.5) lanes in)
     const hw = ROAD_HALF[l.edge.cls] ?? 3, laneOff = ((l.lanes || 1) - 0.5) * 3.2, off = Math.max(2.6, hw + 1.3 - laneOff);
     const dx = b[0] - a[0], dz = b[1] - a[1], L = hyp(dx, dz) || 1, ox = dz / L * off, oz = -dx / L * off;
     // the way across the road (to the same spot on the far side), for crossing
     const across = 2 * (off + laneOff);
-    return { ax: a[0] + ox, az: a[1] + oz, bx: b[0] + ox, bz: b[1] + oz, kerala: true, cross: { nx: -ox / off, nz: -oz / off, len: across } };
+    return { ax: a[0] + ox, az: a[1] + oz, bx: b[0] + ox, bz: b[1] + oz, kerala: true, lane: l, i, cross: { nx: -ox / off, nz: -oz / off, len: across } };
+  }
+  // the walk on the far side of the road, come over to at (x, z); null if that side hasn't one of its own (a one-way street)
+  pedAcross(g, x, z) {
+    const l = g.lane; if (!l) return null;
+    let best = null, bd = 9;
+    for (const o of this.lanes.lanesNear(x, z, 0, 20)) {
+      if (o.edge !== l.edge || o.dir === l.dir || o.laneIndex !== 0) continue;
+      for (let i = 0; i < o.pts.length - 1; i++) { const a = o.pts[i], b = o.pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))), d = hyp(a[0] + dx * t - x, a[1] + dz * t - z); if (d < bd) { bd = d; best = [o, i]; } }
+    }
+    if (!best) return null;
+    // (the clear stretch of it that they come over to)
+    const s = this._pedSegAt(best[0], best[1]), dx = s.bx - s.ax, dz = s.bz - s.az, n = hyp(dx, dz) || 1, u = Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / (n * n)));
+    const mx = s.ax + dx * u, mz = s.az + dz * u, A = this._pedTrim({ ...s, ax: mx, az: mz }, true), B = this._pedTrim({ ...s, bx: mx, bz: mz }, false);
+    if (A && B && hyp(A.ax - mx, A.az - mz) < 0.9 && hyp(B.bx - mx, B.bz - mz) < 0.9) return { ...s, ax: B.ax, az: B.az, bx: A.bx, bz: A.bz };
+    return A && hyp(A.ax - mx, A.az - mz) < 0.9 ? A : B && hyp(B.bx - mx, B.bz - mz) < 0.9 ? B : null;
+  }
+  // what of a walk one can really go along, from the end one comes onto it: up to the first road's mouth (a clear step
+  // is found within 6 m of that end, or it's none at all)
+  _pedTrim(g, fwd) {
+    const L = hyp(g.bx - g.ax, g.bz - g.az), n = Math.max(2, Math.ceil(L / 0.8)), at = (k) => { const u = (fwd ? k : n - k) / n; return [g.ax + (g.bx - g.ax) * u, g.az + (g.bz - g.az) * u]; }, clear = (k) => { const p = at(k); return !this.onCarriageway(p[0], p[1], 0.16); };
+    let a = 0; while (a <= n && a * L / n <= 6 && !clear(a)) a++;
+    if (a > n || a * L / n > 6) return null;
+    let b = a; while (b < n && clear(b + 1)) b++;
+    if ((b - a) * L / n < 2.5) return null;
+    if (a === 0 && b === n) return g;
+    const p = at(a), q = at(b), s = fwd ? p : q, e = fwd ? q : p; return { ...g, ax: s[0], az: s[1], bx: e[0], bz: e[1] };
+  }
+  // where a walk goes on to from its end (fwd: the way the lane runs): the road's next piece, or at a junction round the
+  // corner to the left, off every carriageway; null where there's no going on
+  // (x, z: from there, before its end - a street corner, the road across already in front of them)
+  pedOnward(g, fwd, x, z) {
+    if (g.join) { const t = fwd ? g.to : g.from; return t; }
+    const l = g.lane; if (!l) return null;
+    const j = g.i + (fwd ? 1 : -1), ex = x ?? (fwd ? g.bx : g.ax), ez = z ?? (fwd ? g.bz : g.az);
+    let n = null;
+    if (j >= 0 && j < l.pts.length - 1) n = this._pedSegAt(l, j);
+    else {
+      // (at a junction: the street to the left, or with none on this side straight on; coming the other way along the
+      // lane, the one whose traffic turns left into it)
+      const E = fwd ? [ex, ez] : l.pts[0], C = fwd ? l.next || [] : this.lanes.lanesNear(E[0], E[1], 0, 30).flatMap((o) => (o.next || []).filter((q) => q.next?.[0] === l));
+      const k = C.find((q) => q.turn === 'left') || C.find((q) => q.turn === 'straight'), c = k ? (fwd ? k.next?.[0] : k.from) : fwd ? C.find((q) => q.kind === 'lane') : null;
+      if (c && c !== l && c.pts?.length > 1 && c.edge?.cls >= 3 && c.edge.cls <= 7 && !c.laneIndex) n = this._pedSegAt(c, fwd ? 0 : c.pts.length - 2);
+    }
+    n = n && this._pedTrim(n, fwd); if (!n) return null;
+    const sx = fwd ? n.ax : n.bx, sz = fwd ? n.az : n.bz, d = hyp(sx - ex, sz - ez);
+    if (d < 0.25) return n;
+    if (d > 16) return null;
+    // (left before its end, that's where it ends now: back along the corner they were put at the old end, metres off)
+    if (x !== undefined) { const dx = g.bx - g.ax, dz = g.bz - g.az, u = Math.max(0, Math.min(1, ((x - g.ax) * dx + (z - g.az) * dz) / (dx * dx + dz * dz || 1))), cx = g.ax + dx * u, cz = g.az + dz * u; g = fwd ? { ...g, bx: cx, bz: cz } : { ...g, ax: cx, az: cz }; }
+    const J = fwd ? { ax: ex, az: ez, bx: sx, bz: sz, from: g, to: n } : { ax: sx, az: sz, bx: ex, bz: ez, from: n, to: g };
+    J.kerala = J.join = true; return this.pedWalkClear(J) ? J : null;
   }
 
   // where people stand about near (x, z): tea stalls (chatting) and bus stops (waiting)

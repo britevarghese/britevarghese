@@ -76,7 +76,7 @@ export class KeralaPolice {
     const W = this.game.world, p = h.group.position, dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
     if (d < 0.25) { h.animate(0, dt); return true; }
     const step = Math.min(d, 1.4 * dt);
-    p.x += dx / d * step; p.z += dz / d * step; p.y = W.groundHeight(p.x, p.z, p.y + 0.5);
+    p.x += dx / d * step; p.z += dz / d * step; p.y = W.footY(p.x, p.z, p.y + 0.1);
     this._face(h, x, z, dt, 10);
     h.animate(1.4, dt);
     return false;
@@ -261,7 +261,7 @@ export class KeralaPolice {
     const at = (back, side) => [tmp.x - tmp.dx * back + rx * -side, tmp.z - tmp.dz * back + rz * -side];
     const wave = at(6, edge + 0.4), home = at(2, edge + 1.1);
     const waver = this._cop(5), checker = this._cop(16);
-    for (const [h, q] of [[waver, wave], [checker, home]]) if (h) { h.group.position.set(q[0], W.groundHeight(q[0], q[1]), q[1]); h.group.rotation.y = yaw + Math.PI; }
+    for (const [h, q] of [[waver, wave], [checker, home]]) if (h) { h.group.position.set(q[0], W.footY(q[0], q[1]), q[1]); h.group.rotation.y = yaw + Math.PI; }
     this.check = { x: tmp.x, z: tmp.z, dx: tmp.dx, dz: tmp.dz, yaw, lane, s, group: grp, jeep, cols, waver, checker, wave, home, phase: 'idle', next: 4, car: null, t: 0, player: null };
   }
 
@@ -365,7 +365,7 @@ export class KeralaPolice {
     if (!spot || !from) return;
     const cop = this._cop(27);
     if (!cop) return;
-    cop.group.position.set(from[0], W.groundHeight(from[0], from[1]), from[1]);
+    cop.group.position.set(from[0], W.footY(from[0], from[1]), from[1]);
     this.jam = { x: cx, z: cz, spot, from, cop, phase: 'walkIn', t: 0, turn: 0, clear: 0, ref: best.yaw, cars: new Set() };
     if (Math.hypot(cx - focus.x, cz - focus.z) < 150) g.hud.message('TRAFFIC POLICE', 'an officer is coming to clear the jam', 2.5);
   }

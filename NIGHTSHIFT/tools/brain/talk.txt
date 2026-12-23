@@ -1,0 +1,511 @@
+# What the people of the game talk about: the "mind" is trained on conversations made from this (talk.py).
+# == topic | who and when          A= B= the speakers' ages: y 18-27, a 28-44, m 45-62, o 63 up; kind= meet tea bus watch; time= morning day evening night; rain=1
+# A or B, then ways of saying it, " / " between them: any one must fit any other above it. In front of one: [o] only said by
+#   that age, [f] [M] by a woman, a man, [>o] to someone that old, [>f] to a woman; [2] only after
+#   the second line of the turn before, [@1.2] only where the second of the first turn was said; *wave* what the hands do meanwhile.
+# (this|that) either; <p:one|two> one of them, remembered; <p> the same again; <P> with a capital. {u} what they call the other.
+# @town @near @name: filled in by the game (the town, a place nearby, a name)
+
+== bus | kind=bus,meet,tea | w=2
+A The bus is late again{u}. / No bus yet? / *point* Is the (Thalassery|Payyanur|Iritty|Kannur) bus gone? / [o] In my time you could set your watch by this bus.
+B [14] When was it ever on time? / [123] It said ten minutes. That was half an hour ago. / [y123] *phone* The app says five minutes. The app always says five minutes. / [o12] I have waited for worse things{u}.
+A My brother left at seven. He is still not here. / I will be late for work again. / [o] My knees are not made for this standing. / [y] If I miss this one the teacher will lock the door.
+B [1] Then he has stopped for biriyani. / Sit. It will come when it comes. / [24] Take an auto. Life is short. / *nod* The driver must be having his tea.
+
+== bus_seat | kind=bus | B=m,o
+A [ya] *namaste* Sit here{u}, I can stand. / [ya] Please, take the seat{u}.
+B [mo] No no, sit. I get down at the next stop. / [mo] God bless you, child. My legs will thank you. / [o] In my day everybody stood up. Now they look at the phone.
+A [ya] My grandmother would scold me if I sat. / [ya] It is nothing{u}.
+B [mo] *nod* Whose child are you? Such manners. / [mo1] Then your grandmother raised you well.
+
+== football | A=y,a,m | B=y,a,m | w=2
+A Did you see the match last night? / Did you watch it? Tell me you watched it. / [y] Bro, that match! / [m] Did you sit up for the football too?
+B Only the second half. What a goal! / I fell asleep at half time. / [yay] I was shouting so much my mother threw a slipper. / Till the last minute. I have no voice left.
+A [1] From outside the box, with the left foot! / The goalkeeper was picking flowers. / My whole street was shouting. / The referee needs glasses.
+B *laugh* Next year the cup is ours. / Every year we say this. / [y] Sunday, our ground, five o'clock. I will show you that goal. / [m] I used to score those. Before the stomach came.
+
+== sevens | A=y | B=y,a
+A Are you coming for the sevens on Sunday? / We are one player short on Sunday. Come.
+B Where, at @near? / Who are we playing? / My ankle is still like a coconut.
+A [1] The same ground. Bring your boots, not your excuses. / [2] Against the bank fellows. They are all uncles. / [3] Stand in the goal, then. No running.
+B *laugh* Fine. But I am not washing the shirts. / If it rains I am a swimmer, not a player. / *nod* Tell them I am coming. Let them worry.
+
+== exam | A=y | B=y | w=2
+A How much have you studied? / Exam is on <d:Monday|Thursday|Friday>. I have finished one chapter. / What is coming for the exam?
+B [12] Studied? I have bought the book. / *shake* Don't ask. I opened the book and the book opened my eyes. Then I slept. / Three chapters. The three that will not come.
+A Your brother has notes, no? / Let us sit together tonight. / If they ask from the last chapter I am going to the Gulf.
+B [2] We will sit, we will eat, we will not study. / [13] *phone* I will send you the notes. Don't send them to the whole class. / *nod* Tonight, my house. Bring the notes and something to eat.
+
+== results | A=m,o,a | B=a,m,o
+A How is your (daughter|son) doing? / Did the results come? / What happened with the exam of your little one?
+B [23] First class! / [23] Ninety two percent. My ears are still ringing from the shouting. / [23] Passed. With God's help and some shouting. / [o] My granddaughter? First in the school! / [1] Results came yesterday. First class!
+A I knew it. Where are the sweets? / *namaste* So happy to hear that. / That is the brain of the mother. / Now what, medicine or engineering?
+B [12] Come home on Sunday, there will be payasam. / [4] Everybody asks that. The child wants to draw. / [1] *laugh* Sweets? You owe me for the tuition. / [4] First sleep, then we will see. / [3] And the laziness is mine.
+
+== fish | A=a,m,o | B=a,m,o | w=2
+A <f:Mathi|Ayala> is <p:two hundred|two fifty|three hundred|one eighty> a kilo now. / Did you see the price of fish? <P:Two hundred|Three hundred|Two fifty> for <f:mathi|ayala>!
+B <P>! For that? / *shake* At that price I will only smell it. / The boats came back empty, they say. / [o] I remember when they gave it away in a leaf.
+A We will eat tapioca, then. / My cat will not understand this. / Go to the harbour at six, it is half of that. / They say it will come down after the rain.
+B [1] Tapioca without fish curry? What a life. / [3] *nod* At six I will be there. Before the hotel people. / [4] Nothing that goes up here comes down. / [2] Give it rice and tell it a story.
+
+== vegetables | A=a,m,o | B=a,m,o | time=morning,day
+A Tomato is <p:eighty|ninety|sixty> rupees! / What did you get in the market? / [f] They are selling onions like gold.
+B [13] Buy it for show and put it back in the fridge. / [2] I came back with an empty bag and a headache. / [13] Grow your own. Two pots on the roof. / [o13] We had all this in the yard. Nobody paid for a green chilli.
+A [3] On my roof only the crows grow. / [124] The price goes up in the lorry. / [3] *nod* My sister does that. She has more brinjals than friends.
+B [1] *laugh* Then eat the crows. / Take some from me, I have too many beans. / [2] Everything goes up except the salary.
+
+== sugar | A=m,o,a | B=m,o | w=2
+A You have got thin! / You are looking smart these days{u}. / Where did half of you go?
+B Doctor says no sugar, no fried things. / I walk to the bridge and back every morning. / Sugar. The doctor has taken away everything I love. / [o] At my age it is not thin, it is dried.
+A [13] So no tea? / [13] *shake* These doctors don't let anybody live. / [M123] My numbers are also up. Don't tell my wife. / [2] Walk with me too. I need somebody to complain to. / [4] Dried fish keeps the longest{u}.
+B [1] Tea without sugar. That is not tea. / [4] Half past five, at the corner. Don't be late. / [123] At weddings I am allowed. I have decided it. / [m123] I dream about jalebi. / [5] Then hang me in the kitchen.
+
+== knees | A=o,m | B=o,m,a
+A It will rain by evening. / *point* See those clouds? Rain by four.
+B The radio said no rain. / [a] *phone* The phone says sunny. / In this heat? Never.
+A [1] The radio has no knees. Mine say rain. / I have two knees and both agree. / My left knee is never wrong. The right one lies. / [2] The phone has no knees. Mine say rain.
+B I will take the washing in, then. / *laugh* They should put your knees on television. / Then I will carry the umbrella and it will not rain.
+
+== doctor | A=o,m | B=o,m,a,y
+A I am coming from the hospital. / Three hours in the queue for the doctor. / I showed the doctor my eyes today.
+B What happened? / Is it anything serious? / [ya] You should have called me{u}. I would have taken you. / What did they say?
+A *shake* Nothing. Pressure. They gave me <n:four|five|six> tablets. / He looked at me for one minute and at the computer for ten. / They say I am old. For that I paid three hundred rupees.
+B Take them on time. Don't be clever. / Walk a little, sleep a little. That is the medicine. / [ya] Next time I am driving you. No arguing. / [o] I take nine. We should open a shop.
+
+== pension | A=o | B=o,m
+A Has your pension come? / The pension is late again. / They want one more paper for the pension.
+B [1] It came on Tuesday and it went on Wednesday. / [23] *shake* They want proof that I am alive. / [23] Go early. The line is long and there are two chairs.
+A [2] I stood there myself and he asked if I am alive! / [23] By the time it comes we will be photographs on the wall. / [23] My grandson fills the form in the phone. I only press my thumb. / [1] Mine also. It only came to say hello.
+B [1] *laugh* Did you tell him, or did he have to check? / [13] Next time take the grandson. And a cushion. / Forty years I worked. For this tea and one newspaper.
+
+== oldtimes | A=o | B=o,m | w=2
+A Do you remember when this was all paddy field? / All this was one road and three bullock carts. / There was a mango tree here. We stole from it every summer.
+B [12] And we swam where the petrol pump is now. / [3] *nod* You fell out of it. Your mother came running with a broom. / I remember. There was one phone in the whole of @town.
+A Now nobody knows who lives next door. / And today it takes half an hour to cross the road. / We had nothing, and we laughed the whole day.
+B *laugh* We were young. That was the whole secret. / The young ones will say the same about today. / Come, let us drink a tea before they build on it also.
+
+== grandchild | A=o | B=o,m,a
+A My grandson is walking now. / My granddaughter calls me by my name. Four years old! / I have become a horse. The little one rides on me all day.
+B *laugh* They run the house. / [13] How old is the little one now? / Enjoy it. In ten years they will not look up from the phone.
+A [@1.1] He walked straight to the kitchen. My own blood. / [@1.23] I never let my own children do half of this. / [@1.2] She asked me why my skin is not ironed. / [2@1.1] One year and two days. He walked straight to the kitchen. / [2@1.3] Three. With the strength of seven.
+B [3] What did you say? / Grandchildren are the interest. Better than the capital. / *nod* Bring the little one home. We have a dog and a swing.
+
+== walkingstick | A=y,a | B=o
+A Shall I help you across{u}? / Careful, the kerb is high here{u}. / Give me the bag{u}, I am going that way.
+B [12] *shake* I crossed this road before your father was born. / [12] *namaste* Slowly, slowly. The legs have their own opinion. / Good child. Whose house are you from?
+A [3] From behind @near{u}. / [1] Then you take me across. / [2] No hurry{u}. The road can wait.
+B [23] *laugh* Come, then. Hold my arm and look important. / [1] I know your grandfather. He still owes me an umbrella. / Eat well. You are thinner than my stick.
+
+== phonehelp | A=o | B=y
+A Child, this phone has eaten my photographs. / *phone* See this. It is asking me something again. / How do I make the letters big?
+B Show me{u}. You have forty seven things open. / [2] *phone* It wants to update. Press here. / [12] Did you press the red one{u}? Never press the red one.
+A I pressed everything. / My son bought it and went back to Dubai. / In my time a phone had one job.
+B [@1.3] There. Now it is big enough to read from the road. / [@1.1] *laugh* All your photographs are here. Two hundred of your thumb. / If a stranger asks for a number, don't give it. Call me.
+
+== gulf | A=m,o,a | B=m,o,a | w=2
+A My son called from <c:Dubai|Doha|Muscat|Sharjah>. / Any news from your son in <c:Dubai|Doha|Muscat|Sharjah>? / [f] My husband's leave is not approved, he says.
+B [1] Is it for Onam, the coming home? / [3] They never give leave. People should just come. / [12] *nod* On the phone they always say everything is fine. / [13] How long is it now, two years?
+A [@1.13] This time he has promised. The room is painted already. / [@1.13] He sees the rain on video and becomes quiet. / [4] Two years in June. The little one hides from him on the screen. / [@1.2] And when is he coming?
+B [@1.13] He will come. And he will bring that chocolate. / [@1.13] *shake* We build the houses and they pay for them from there. / [@1.13] When he comes, bring him home. I will make meen curry. / [4] In June, if they give him leave. The room is painted already.
+
+== goinggulf | A=y,a | B=y,a,m
+A I have got the visa. / My cousin says there is a job in Qatar. / The interview is in Kochi on Friday.
+B What is the job? / [1] *wave* Congratulations! When do you fly? / Have you told your mother?
+A [1] Store keeper. Two years. / [3] She has started packing pickle already. / [3] She cried first, then she asked about the salary. / [2] On the tenth. Two years, then we will see.
+B [2] Take the pickle. You will thank her in the first week. / [14] Two years go quickly. That is what my uncle said. Nineteen years ago. / Send a photograph. Not of the car. Of you.
+
+== petrol | A=y,a,m | B=a,m,o,y
+A Petrol has gone up again. / A hundred and eight for one litre! / I put five hundred and the needle did not even move.
+B I sold the car. I take the bus. / *shake* Soon we will push the car and drink the petrol. / Buy an electric one, my nephew says. With whose money? / [o] I had a cycle. It ran on rice.
+A [1] And how is that? / [234] My scooter drinks more than my uncle. / [234] They say it goes up because of the war. Which war, nobody says.
+B [1] Slower. But I have read four books. / [2] *laugh* Walk. The doctor also said so. / [23] At least the traffic will be less. No?
+
+== roadworks | w=2
+A They have dug up the road again. / *point* See this hole. It has been here since Vishu. / First they tar it, then they lay the pipe.
+B [13] Every year the same. / [2] That hole is older than my (son|scooter). / [y12] I went into it with the bike last night. I know it personally. / [o] I have seen six governments and one road.
+A Somebody is getting rich from it. / [@1.2] We should give it a name. / [@1.12] Plant a banana in it. Then they will come.
+B [3] *laugh* Last year they did, by @near. It gave fruit. / Write to the paper. They like a photograph. / When the minister comes they will do it in one night.
+
+== bypass | A=a,m,o | B=a,m,o
+A Did you hear? The bypass is coming. / They want to widen the highway. / They came with a tape and measured my wall.
+B [12] I have been hearing that since school. / *shake* Through your land? / [12] This time there is a board with a photograph.
+A [3] Ah, a photograph. Then it is certain. / [2] Through my well! / [2] Through my kitchen, he said. He was drinking my tea when he said it. / [1] This time there is a board with a photograph.
+B [2] Ask for a good price. And another well. / Before that road comes we will need wings. / [23] Get it on paper. Everything on paper. / [4] A photograph! Then it is certain.
+
+== power | A=a,m,o,y | B=a,m,o,y
+A The current went three times yesterday. / Did you have current last night?
+B [1] Here also. I was in the lift! / *shake* From eight to eleven. We sat outside and talked. Like old times. / [y] My phone died, then the laptop, then me. / [2] No! And I was in the lift!
+A [14] Aiyo! How long? / And in this heat, without a fan! / The mosquitoes had a wedding.
+B [1] Twenty minutes, with somebody's fish. / [M23] *laugh* My mother in law told us stories. I prayed for the current. / [23] They say a coconut leaf fell on the line. One leaf!
+
+== film | A=y,a | B=y,a | w=2
+A Have you seen the new film? / First day, first show. I got tickets! / What did you think of the film?
+B [13] Not yet. Don't tell me the end! / [13] The first half is good. In the second half I ate. / [y13] I cried. If you tell anybody I will deny it. / [13] The songs are nice. The hero is my father's age. / [2] Take me! I will carry the popcorn.
+A [1] I will not tell. But don't trust the doctor. / [234] The fight in the rain, that one shot! / [1234] They say it was filmed near @town. / [5] There is one seat left. Behind a pillar.
+B [1] *shake* You have told me! That is telling! / [@2.15] Saturday, second show. You are paying. / *laugh* Wait till it comes on the phone. Popcorn there costs more than lunch.
+
+== filmold | A=m,o | B=m,o
+A Did you go for the new film? / My daughter took me to the cinema.
+B [MM1] My wife liked it. I slept. / [1] Too loud. And too much jumping. / Nobody sings properly any more. / [f1] My husband liked it. I slept. / [2] And? Did you stay awake?
+A [14] You sleep in every film. / [23] In our time a film had a story. / [5] I went for the air conditioning.
+B [1] Good seats, good fan. What else to do? / [2] *nod* We sat on the sand in front, for forty paise. / *laugh* The best part was the interval. Hot puffs.
+
+== wedding | A=a,m,o | B=a,m,o,y | w=2
+A Did you go to the wedding? / How was the wedding on Sunday? / They are getting the girl married in <m:January|May|August>.
+B [12] Eight hundred people. We ate in the third batch. / [12] So much gold I needed dark glasses. / [f12] What a saree! She looked like a film star. / [M12] I went for the payasam. Two kinds. / [3] Already? She was in school yesterday.
+A [1234] How was the sadya? / [124] Whose side were you on? / [123] And the boy, what does he do? / [5] Time flies. The boy is in Bangalore. Something with computers.
+B [1] Two payasams. I can't complain. / [2] *laugh* I was on the side of the banana leaf. / [3] He is in Bangalore. Something with computers. Nobody could explain it. / [1] The pappadam finished. There was nearly a fight. / [4] Everybody is in Bangalore. Who is left to climb the trees?
+
+== marriage | A=m,o | B=y | w=2
+A So, when is your wedding? / You have finished studying. Now the marriage, no? / I know a good family, by @near.
+B *laugh* Let me get a job first{u}. / *shake* Please don't start{u}. My mother has started already. / I am happy like this{u}. / When I find somebody who cooks better than Amma.
+A At your age I had two children and a cow. / [4] Don't wait for the perfect one. I am still waiting. / [123] The boy next door also said that. Look at him now.
+B [1] What happened to the cow? / *nod* You will be the first to know{u}. / [1] And were you happy{u}? That is what I want to know. / [23] Then come and tell Amma to wait{u}.
+
+== love | A=y | B=y
+A [M] *phone* She has seen the message. / [M] I am going to tell her today. / Did you talk to him or not? / [f] *phone* He has seen the message.
+B [1] And? / [2] *laugh* You said that at Onam. / [3] I said hi. Then I walked into a bicycle. / [4] And? What did he say?
+A [1] Two blue ticks. Nothing. / [2] My hands are sweating. Smell my breath. / [3] That is not nothing. That is a beginning. / [4] Nothing. He has gone offline.
+B [1] Perhaps the phone is charging. Perhaps you are a fool. / [23] Just ask about the notes. Everyone starts with notes. / [2] *wave* Go. If it goes badly, tea is on me. / [4] Perhaps he fainted. Good sign.
+
+== phonebroken | A=y,a,m | B=y,a,m
+A *phone* The screen is gone. Look at it. / My phone fell in the well. / The battery dies before lunch.
+B Buy a new one. That is all they ever say. / [2] Did you put it in rice? / [1] *shake* The shop will ask four thousand.
+A [2] I put it in rice. Now I have warm rice. / [3] Four thousand! It was not worth that when it was alive. / I still have two payments left on it.
+B Go to the man behind @near. He repairs everything. / Take my old one. It is ugly but it rings. / *laugh* Live without it for a week. You will meet your family.
+
+== reels | A=y | B=y
+A *phone* Look, forty thousand views! / Hold the phone. Record from here. / My video of the theyyam has gone everywhere.
+B [1] For what, falling off a bike? / [1] *laugh* Forty thousand people have no work. / [13] Which one? Show. / [2] Again? What is it this time?
+A [12] You also laughed. / [123] It is a good video! The light, the fire, everything. / [123] If this goes on I will not need the degree. / [4] Me, dancing. With the bus behind.
+B [2] *nod* It is good. Turn the sound down, my aunt is looking. / [3] Tell that to your father. I want to watch. / [123] Then make one about this road. The whole of @town will like it. / [4] The bus dances better.
+
+== job | A=y,a | B=y,a | w=2
+A Any news about the job? / I had the interview today. / Forty two applications. Two replies.
+B [2] What did they ask? / [13] *shake* They want experience. Where do I get experience if nobody gives it? / [2] Did you get it?
+A [1] Where I see myself in five years. I said in a chair with a fan. / [3] They will call, they said. / [2] Three thousand people for eleven posts.
+B [1] *laugh* That is an honest answer. / [2] They will call. If not, I need somebody in the shop. / [23] My cousin waited for a year. Now he is the one who asks the questions.
+
+== newjob | A=a,m | B=y,a,m
+A How is the new job? / Are you settling in at the new place?
+B The work is fine. The bus is the trouble. / Good people. Bad chairs. / They call me sir. I look behind me every time. / Nine to six, and then the phone rings.
+A [1] Take the train from @town. / Give it a month. / Do they pay on time? That is the only question.
+B [1] Then I have to be on time. / [ya3] *nod* On the first of the month. My mother framed the slip. / [2] A month? I already have a favourite cup there. / [mo3] On the first of the month. I went and bought a fan.
+
+== loan | A=a,m | B=a,m | w=2
+A The bank called again about the loan. / EMI, school fees, gas. The salary is only passing through. / How is the house coming along?
+B [M2] *nod* On the third of the month I am a poor man. / [3] The roof is on. The money is over. / [1] Which bank? Mine sends greetings on my birthday. Only them. / [f2] On the third of the month the purse is only a purse.
+A [2] Build small, my father said. I did not listen. / [2] The mason comes on Monday, he says. He does not say which Monday. / [134] I took it for the house. Now the house lives better than I do.
+B Slowly it will finish. Everything finishes. / [@2.2] Come and see it. Bring your own chair. / [@2.2] *laugh* At least the walls are straight. Mostly.
+
+== school | A=a | B=a,m | time=morning,day
+A School fees, uniform, shoes. And they grow every month! / My boy has more homework than I had in ten years. / Parents' meeting again on Friday.
+B [1] Mine lost the second water bottle this week. / [2] *shake* I help with the maths. He gets it wrong because of me. / [3] Who is the teacher now?
+A [3] The one who smiles while she tells you terrible things. / [12] Yesterday he had to build a volcano. I built a volcano. / [12] Seven o'clock bus, half asleep, one sock.
+B [2] *laugh* What mark did you get? / [3] They grow up. Then you miss the sock. / Send him to us in the evening. Mine needs company.
+
+== neighbour | A=m,o,a | B=m,o,a
+A Your coconuts were stolen? / Somebody has been at my jackfruit tree. / The neighbour's goat was in my garden again.
+B [1] Fourteen, in one night. / [2] That is no thief, that is a climber. / [3] Again? What did it eat this time?
+A [2] I know who. I am waiting for him to sell me my own coconuts. / [3] The curry leaves. And my slipper. / [2] I will sit outside tonight with a torch. / [1] That is no thief, that is a climber.
+B [1] *laugh* Ask him for a discount. / [2] Put a bell on it. / [3] You will sit, you will sleep, and he will take the torch also. / [4] I know who. I am waiting for him to sell me my own coconuts.
+
+== coconutclimber | A=m,o | B=a,m,o
+A Nobody comes to climb the coconut trees any more. / Forty rupees for one tree he wants. And he comes when he likes.
+B [1] They have all gone to the Gulf. / *nod* I have been calling mine for three weeks. / [MM] There is a machine now. My wife climbed. I held the ladder and my breath.
+A So the coconuts climb down by themselves. On to my roof. / In my time we went up before breakfast.
+B [1] Wear a helmet for your morning tea. / [2] *laugh* In your time you also came down faster than you went up.
+
+== theyyam | A=y,a,m,o | B=y,a,m,o | time=day,evening,night | w=2
+A There is theyyam at the kavu tonight. / Are you coming for the theyyam? / Can you hear the drums? They have started.
+B [12] What time does it start? / Which one is it this year? / [y12] I am coming. This time I will not fall asleep. / [o] I have not missed one in fifty years.
+A [134] After midnight. The fire is at four. / [2] The big one, with the crown as tall as a house. / They are painting the dancer's face since the afternoon.
+B I will bring the torch. You bring the tea. / *namaste* My grandfather used to beat the drum there. / Stand back from the fire this year. Remember your shirt. / [1] Wake me at three. Really wake me.
+
+== temple | A=m,o,a | B=m,o,a | time=morning,evening
+A Coming from the temple? / They have ten days of festival at the temple. / I am going to light a lamp for my (daughter|son).
+B [1] *namaste* Just now. It was quiet. / [2] An elephant is coming too, they say. / [3] Exams?
+A [1] Good. A quiet morning is worth a week. / [3] Exams. She studies, I pray. We divide the work. / [2] The drums will not let us sleep. I don't mind.
+B [2] Mention my knee also. / [2] *nod* It will be well. / [1] Take the path by the pond, it is cooler. / [3] Then come and stand with me by the first drum.
+
+== feast | A=a,m,o,y | B=a,m,o,y
+A You must come home for Eid this year. / Come home for Christmas. All of you. / We are making the biriyani at home this time. The whole street is invited.
+B [1] Will there be the same biriyani? / *namaste* We will come, with pleasure. / [23] How many are coming?
+A [13] Two big pots. One is for you alone. / [3] As many as fit. Then we put chairs outside. / [ya2] My mother asks about you every day. She wants to feed you. / [mo2] There is always place for one more. Bring your appetite.
+B [1] *laugh* I will not eat for two days before. / [124] Then I am bringing the payasam. Don't argue. / [3] Tell her I am coming hungry.
+
+== onam | A=a,m,o | B=a,m,o,y
+A Who is making the flower carpet this year? / Onam is in <n:three|two> weeks and nothing is ready. / We have to buy the clothes for Onam before the crowd.
+B [1] The children. I only carry the flowers. / [M2] Twenty six dishes. My wife has a list, I have a bag. / [3] *nod* In the handloom shop they are already standing on each other. / [f2] Twenty six dishes. I have a list, he has a bag.
+A [1] Last year the hen walked through it. / [24] Everybody is coming home. Nineteen people and one bathroom! / [3] I want one good mundu. The rest is for the children.
+B [1] *laugh* The hen should get the prize. / [2] That is Onam. If it is quiet, something is wrong. / [3] Go on a Tuesday morning. Nobody shops on a Tuesday.
+
+== rain | rain=1 | kind=meet,tea,bus | w=8
+A What rain! / *point* Look at it come down! / It came from nowhere. / My slippers have become boats.
+B Stand in here till it slows down. / My umbrella is on the bus. / [o] This is nothing. In sixty one the river came to the door. / [y] I washed the bike this morning. This morning!
+A [2] Everybody's umbrella is on that bus. / [134] The road will be a canal by evening. / [134] Good for the pepper, bad for my shoes. / A tea, now. A hot one.
+B [4] *nod* Tea and banana fry. That is what rain is for. / [23] If it goes on like this I will go home by boat. / [123] Five minutes. It always says five minutes.
+
+== heat | kind=meet,tea,bus | time=day | w=1
+A What heat! / I left a slipper outside and it bent. / Not one leaf is moving.
+B *nod* The dog has moved into the bathroom. / Drink something. Lime with salt. / It will rain by the end of the month. It has to.
+A Last night I slept on the terrace. With the whole mosquito family. / Even the crows have stopped. / I went into the bank only for the cooler.
+B [3] *laugh* I do that also. The guard brings me water now. / Stay in the shade till four. The work will not run away. / [1] And who ate better, you or they? / [2] Even the sea looks tired.
+
+== evening | time=evening | kind=meet,tea
+A Going for a walk? / Are you going to the beach? / The sun is nice now.
+B [1] Till the end and back. The doctor's orders. / [2] Everybody is there at six. / *nod* After the whole day inside I want to see the sky.
+A [13] Come, I will walk a little with you. / [2] Have a kallummakkaya for me. / Watch out for the dogs near @near.
+B [1] Slowly, then. I am not training for anything. / [2] *wave* Come on Sunday with the family. / [3] They know me. I bring them biscuits.
+
+== nightlate | time=night
+A You are out late. / Is something open still? / I could not sleep.
+B [1] Night shift. / [2] *point* Only the thattukada. The omelette is good. / [13] My son has the car. So I walk and I listen for it.
+A [1] Me too. Then we are two owls. / [2] Omelette at this hour! My doctor would faint. / [3] He will come. They always come when you stop looking.
+B [2] *laugh* Don't tell your doctor. Mine is sitting there. / [13] *wave* Go safely. The street light is out by the corner. / [3] That is what my mother said about me.
+
+== morningtea | kind=tea,meet | time=morning | w=2
+A Up early today. / Have you had your tea? / Is the paper here yet?
+B [o1] I am up since four. Sleep is for the young. / [2] One, strong. The second will be the real one. / [3] *nod* The whole world is on page one and the truth is on page nine. / [1] The crow and the phone. One of them woke me.
+A [2] The bread and egg is good here. / [3] What does it say? / [y14] I have not slept yet. Does that count as early? / [14] It is the only quiet part of the day.
+B [2] That the price of everything is going up. News! / [14] Sit, sit. The day can wait for ten minutes. / [3] *laugh* Drink something and go to bed, child.
+
+== teashop | kind=tea | w=3
+A This tea gets smaller every year. / He makes it better when he is angry. / Another round? / Ten rupees for a tea. Ten!
+B [1] *nod* The glass is the same. The price is walking. / [3] Yes, and two parippu vada. / [4] You said that when it was five. / [o4] I paid fifteen paise at this same bench. / [2] Then somebody has upset him today. It is very good.
+A [2] Then I am paying today. Tomorrow you. / [2] Put it on my account. / [134] He says the milk has gone up. The milk says the grass has gone up. / [5] His son got married without asking. It will be good for a month.
+B [2] Your account is longer than the river. / [1] Tomorrow you always have a stomach ache. / [3] *laugh* And the cow says nothing. / [12] *nod* Good. I have come without my purse anyway. / [4] Long live the son.
+
+== election | A=a,m,o | B=a,m,o | kind=tea,meet
+A Who will win the election? / They came to my house again for the vote. / *point* See that wall? One party on the left side, one on the right.
+B [1] Whoever wins, my road will have the same hole. / [2] *shake* Before the vote they know my name. After it they know my number. / [13] I vote for whoever fixes the street light. / [3] At least the wall gets painted.
+A [2] He touched my feet! I said, touch the drain instead. / [34] My brother and I cancel each other every time. / [1] That hole is older than my son. / [14] Everybody promises. Only the rain delivers.
+B *laugh* That is democracy. / [3] Then stay at home, both of you. / Finish the tea. On that we all agree.
+
+== volleyball | A=m,a | B=m,a,y
+A You didn't come for volleyball. / We lost again without you.
+B My back. I am not twenty any more. / I came. I saw who was playing. I went home. / [2] You lose with me also.
+A [1] You weren't good at twenty either. / [1] Now we have a doctor in the team. Come. / [23] The net has a hole, so we call it even.
+B *laugh* Come on Sunday, I will show you. / *nod* Then keep a mat for me behind the line.
+
+== mangoes | A=m,o,a | B=m,o,a
+A The mangoes are early this year. / I have so much jackfruit I am giving it to strangers. / Do you want bananas? Please want bananas.
+B [1] Ours are all eaten by the bats. / [23] *laugh* We are hiding from ours. / [23] Give, give. I will bring you pickle.
+A [1] Put a net over the tree. / [3] Take four. Take the tree. / [2] We make chips, then more chips, then we stop speaking.
+B [1] The net they have also eaten. / [2] I will send the boy with a sack. / [3] Send some to the school. Those children eat everything.
+
+== hills | A=y,a | B=y,a
+A We are going to Paithalmala on Saturday. / Shall we ride up to the hills? / Four of us, two bikes, Coorg. Are you in?
+B [1] Walking up? / [23] Whose bike? Yours does not climb. / [ya23] If I tell my father, I am not in. So I am in.
+A [1] By jeep. We will walk down. / [3] Start at five, tea on the top at seven. / [2] It climbs. It only complains.
+B [1] Take a jacket, and something for the leeches. / [23] *nod* I will bring the puttu. You bring the brakes. / [ya] If I am not back by six, my mother will call the army. / [a] If the clouds open, we turn back. Promise?
+
+== bikenew | A=y | B=y,a
+A Look at her. Came yesterday. / How is the new bike? / I am saving for a Bullet.
+B [1] Beautiful! What mileage? / [3] *laugh* You will be old when you get it. / [1] Give me one round. Only one. / [2] Smooth. Too smooth. I am afraid to park it.
+A [1] Don't ask the mileage. Listen to the sound! / [3] Till that tree and back. If you scratch it, don't come back. / [2] Then I will be old on a Bullet. / [4] Give me one round. Only one.
+B [1] Wear the helmet. That sound will not help you. / [2] *nod* Smooth. Now hide it from your cousin. / [3] My uncle is like that. Best dressed in the whole of @town. / [4] Till that tree and back. If you scratch it, don't come back.
+
+== helmet | A=m,o,a | B=y
+A Where is your helmet? / I saw you on that bike. Do you think you are flying? / Slowly on that thing, child.
+B [1] It is at home{u}. / [23] *shake* I was not fast{u}. The road was slow. / [13] Only till the junction{u}.
+A [1] At home it saves the shelf. / [3] My brother's son also said only till the junction. / Your mother has one of you. One.
+B [13] *nod* I am going back for it{u}. / Sorry{u}. Please don't tell Amma. / You are right{u}. Tomorrow you will see me with it.
+
+== driving | A=a,m,o | B=a,m,o
+A Did you see how he drove? / *point* That bus nearly took my mirror. / My daughter is learning to drive.
+B [12] They think the horn is the brake. / [12] God is his co driver. God should take the wheel. / [3] Who is teaching her? Not you!
+A [3] Me. We are not speaking since Tuesday. / [12] And then he waits at the same red light as everybody. / [12] I shouted at him. He waved!
+B [1] *laugh* Pay for the school. It is cheaper than a divorce. / [23] Keep left and stay alive. / [23] *shake* One day it will be in the paper.
+
+== licence | A=y | B=y,a
+A I failed the driving test again. / Tomorrow is my driving test. / I have got the licence!
+B [1] Again? What did you hit? / [3] *wave* Finally! Everybody off the road! / [2] Remember the mirror. He looks if you look.
+A [1] One cone. It came at me. / [1] I looked at everything except the road. / [ya3] My father has hidden the key. / [2] I drove round the yard once. The hens have resigned. / [3] Last time I looked at the mirror so long I forgot the road. / [a2] I dream about the cone at night.
+B [1] *laugh* That cone has failed half of @town. / [3] Wise father. Take the bus and be proud. / [2] Then look at the road next time. It is in front. / [4] Slowly round the eight. Don't put the foot down. / [5] This time look at both. You have two eyes.
+
+== hospitalmother | A=a,m,o | B=a,m,o
+A Mother is better now? / How is your father?
+B [1] Home since Tuesday. She is already shouting at us. / *shake* The same. We sit with him in turns. / [2] They let him go yesterday. He wants fish curry.
+A [1] Then all is well! / [2] Call me for the night. I am awake anyway. / [3] Give it, but without the spice.
+B [1] *namaste* Yes. Thank God. / [2] You are a good person. I will remember it. / [3] Try telling that to somebody who is eighty one.
+
+== condolence | A=a,m,o | B=m,o
+A *namaste* I heard about your brother. I am so sorry. / I came as soon as I heard.
+B He went in his sleep. No pain. / [2] *nod* The house is too quiet now. / He was asking about you, last week only.
+A He taught me to swim. / He never let anybody pay for the tea. / I will come tomorrow and sit with you.
+B [3] Come. We will talk about him. / [12] Yes. That was him. / [12] Everybody has a story like that. It helps.
+
+== baby | A=a,m,o,y | B=a
+A *wave* I heard the news! Boy or girl? / [>M] So you have become a father! / [f] How is the little one? Does she let you sleep?
+B [1] Girl. Three kilos and a voice like the siren. / [23] I have not slept since the ninth. / [12] Twins. I am still counting them.
+A [1] Who is she like? / [3] *laugh* Two! God is generous. / [12] Sleep when she sleeps. Nobody manages it, but everybody says it.
+B [M1] Like my mother in law. She looks at me the same way. / [23] Come and see. Bring silence with you. / [23] Best thing I ever did. Now I need a chair. / [1] Like nobody. She is the first of her kind.
+
+== cricket | A=y,a,m | B=y,a,m
+A What is the score? / Is the match still on? / *phone* Two wickets in one over!
+B [12] Twelve needed from six. I can't look. / Don't tell me, I am recording it. / [3] *shake* They are playing like my office team.
+A [1] Look now! Look! / [2] Rain stopped it. / [13] Sixer! Did you see that?
+B [13] *shock* My heart! At my age! / [2] They do this to me every single time. / [3] *laugh* Now the tea is on you. You said they would lose.
+
+== dog | A=a,m,o,y | B=a,m,o,y
+A That dog has decided it is mine. / The dogs did not let anybody sleep last night. / *point* See him sleeping in the middle of the road.
+B [1] What does it eat? / [3] He pays no tax and has the best place in town. / [2] There was a full moon. They had a meeting.
+A [1] Everything. Yesterday, half of the newspaper. / [2] Even the bus goes round him. / [3] Mine sang along.
+B [1] *laugh* Then it knows more than us. / [1] Give him a name and it is finished. You have a dog. / [2] He was here before the road. / [3] Then make a record together.
+
+== handloom | A=y,a,m | B=y,a,m
+A Where did you get that shirt? / [f] That is a lovely (saree|kurta). Where is it from? / You are dressed well today. Who is she?
+B The handloom shop, near the old bus stand. / [ya] My mother chose it. Don't tell anyone. / [ya] *laugh* It is from my cousin's wedding. It has to earn its money.
+A It suits you. / Is there one in blue? / They made that in my street. I can hear the looms from my bed.
+B [1] *namaste* You are kind. It was half price. / [23] Go before Onam, or there will be only the ugly ones. / [2] I also have one in green, for days when I am brave.
+
+== lostthing | A=a,m,o,y | B=a,m,o,y
+A Did you see a small black purse here? / I have lost my keys. / My umbrella was here a minute ago.
+B Where did you have it last? / *point* The tea man keeps everything people forget. Ask him. / [1] What was in it?
+A [1] If I knew that I would have it. / [3] Forty rupees and a photograph. I want the photograph. / [12] I was sitting there, then the bus came, then I was running.
+B We will find it. Look under the bench first. / I once lost a cow. It was behind me. / Leave your number with him. People are good here.
+
+== money | A=y | B=a,m,o
+A Can you lend me two hundred{u}? / I will give it back on Friday{u}.
+B [2] Which Friday? / [1] *laugh* You still have my umbrella. / [1] For what, petrol or popcorn?
+A [1] This Friday. I swear on my bike. / [3] A present for Amma. It is her birthday. / [3] Petrol. The bike is standing at @near and crying. / [2] That was the last umbrella. This is different.
+B [2] Here. And if it is not a present for Amma, I will ask Amma. / [3] *nod* Take a hundred and walk half the way. / Take it. But come and carry the gas cylinder tomorrow.
+
+== work | A=y,a,m,o | B=y,a,m | w=5
+A How is work? / Busy these days? / Going to work, or coming? / [o] Are they paying you well, child?
+B {job}
+A *nod* Somebody has to do it. / At least there is work. / And they say life is easy now. / Take one day off. The world will not stop.
+B If I stop, who will do it? / [M] *laugh* Tell that to my wife. / From next month it will be better. I say that every month. / *wave* Now I must run. See you!
+
+== goodbye | kind=meet,bus | w=1
+A I was just thinking about you. / Long time! Where have you been? / *wave* You! Here!
+B [2] In the same place. You stopped looking. / [2] Working, sleeping, working. / [2] Bangalore for a year. I missed the fish. / [13] And I was just going to call you. Really!
+A You have not changed. / [ya] Come home one day. Amma keeps asking. / Give me your number. The old one goes to a lady in Kollam. / [mo] Come home one day. We are not getting younger.
+B [1] *laugh* You are a good liar. / [3] *phone* Write it down. This time I will pick up. / [24] Sunday, then. Tell her I eat everything.
+
+== sayhalo | kind=meet | A=y | B=m,o
+A *namaste* How are you{u}? / Namaskaram{u}. Remember me?
+B Ah, it is you! How tall you have become. / Whose child is this? Wait, don't tell me. / I am well. And your mother?
+A [3] She is fine{u}. She talks about you. / [2] @name's youngest{u}. You taught me cycling. / [1] I have started at the college in @town{u}.
+B [2] Yes! You rode into the pond! / [3] *nod* Study well. And eat, there is nothing on you. / [1] Give her my greetings. Tell her I still have her steel plate.
+
+== oldadvice | kind=meet,tea | A=o | B=y
+A What are you studying, child? / Always looking at that phone. What is in it? / You look worried. What is it?
+B [1] Commerce{u}. Second year. / [2] *phone* Everything{u}. Exams, songs, my whole life. / [3] I don't know what to do after college{u}.
+A [13] Nobody knows. I drove a bus for thirty years because of one wet Tuesday. / [13] Do something with your hands also. Hands don't get bored. / [2] Look up sometimes. That is where the mangoes are.
+B [1] Were you sorry about it{u}? / *laugh* You should be on television{u}. / *nod* I will remember that{u}.
+A [1] Only on Mondays. / [23] Now go, or you will be late, and they will blame me. / [23] Come and sit here when you like. I am always here.
+
+== watch1 | kind=watch | w=3
+A What happened? / Did you see it? / Is anyone hurt? / *shock* Aiyo, what is this?
+B [124] He came too fast round the bend. / [124] I only heard it. Like a bomb! / [124] *shake* They drive like that every day here. / [3] Somebody has called the ambulance.
+A One day it had to happen. / Don't stand in the road! / Give them some air. Move back. / *point* It started from over there.
+B [2] Everybody is only looking. / [o] I have lived on this corner for forty years. This is the ninth. / [23] Let them work. Come this side. / *nod* The police are coming. Stay, you saw it.
+
+== watch2 | kind=watch
+A Whose vehicle is it? / Was it the bus or the car? / How many people were in it?
+B [1] From outside, look at the number. / Who can say. Ask ten people, get eleven answers. / *shake* He was on the phone, they say.
+A [3] On the phone! / We need a speed breaker here. How many times have I said it? / [12] I hope the family has been told.
+B [2] I told the council. They measured it and went home. / [3] Yes, somebody is calling them now. / Come, let us not stand here. We are in the way.
+
+# ---------------------------------------------------------------------------------------- what they do, asked by a friend
+== job:auto driver
+B Three wheels, and all three give trouble. / *shake* Two trips since morning. Everybody has an app. / I know every short cut in @town, and every hole.
+== job:fisherman
+B Out at three in the morning, back by nine. The sea decides the rest. / *shake* Big engine, small fish. / Tomorrow we don't go. The wind has turned.
+== job:mason
+B I built half the walls on this road. The straight half. / Two houses at once. Both of them shouting. / In the rain the cement laughs at me.
+== job:weaver
+B One good sheet takes me two days. The machine makes forty. / My feet work in my sleep. / Export order. White, white, white. I dream in white.
+== job:electrician
+B When the current goes, everyone remembers my name. / *phone* Eleven missed calls. It must have rained somewhere. / Yesterday I went up a pole and there was a snake with the same idea.
+== job:bus conductor
+B Eleven years on the Payyanur line. I can sleep standing. / Nobody has change. Nobody ever has change. / *laugh* Ninety people, forty seats, and one goat.
+== job:tailor
+B Before Onam I don't sleep. After Onam I don't work. / Everybody wants it tomorrow. / They say make it loose, then they say it is too loose.
+== job:carpenter
+B Teak, when they can pay. Plywood, when they can't. / One door for a rich man. It has more locks than wood. / *nod* I still have all ten fingers. Ask me again tomorrow.
+== job:coconut climber
+B Forty trees a day. The view is good. / From up there everybody is bald. / My son says buy the machine. The machine does not know which coconut is ready.
+== job:cook
+B Weddings, mostly. Eight hundred plates and not one complaint. Well, one. / I cook the whole day and eat bread at night. / *nod* Tomorrow three hundred for a house warming. Come at one.
+== job:postman
+B I know every dog in this town by name. / Nobody writes letters. Only the bank writes letters. / *laugh* One love letter this year. I delivered it running.
+== job:postwoman
+B I know every dog in this town by name. / Nobody writes letters. Only the bank writes letters. / *laugh* One love letter this year. I delivered it running.
+== job:painter
+B You see that blue house? Mine. I mean, my paint. / They choose the colour at night and hate it in the morning. / It rained on a wet wall. Now it is modern art.
+== job:lorry driver
+B Mangalore yesterday, Kozhikode tomorrow. / Twelve hours on the road and four at the check post. / My bed has a steering wheel in it.
+== job:clerk at the bank
+B Come after two. Before two there is a queue. / *shake* The system is down. The system is always down. / Everybody is angry with me about money I don't have.
+== job:school teacher
+B Fifty two children and one fan. You learn to speak up. / I am marking papers. One boy wrote that the moon is in Tamil Nadu. / Holidays? We have training in the holidays.
+== job:farmer
+B Pepper and rubber. The price goes down, the rain comes at the wrong time. / The wild boar had dinner before us. / *nod* The rice is standing well. Don't say it loudly.
+== job:plumber
+B Nobody waves to a plumber until the tap breaks. / Yesterday I found a mobile phone in a pipe. It rang. / Everybody has a small leak. Small, they say.
+== job:goldsmith
+B Everyone's daughter is getting married this month. / Gold goes up, my eyes go down. / They come to look. Then they come to look again.
+== job:pharmacist
+B Everybody has a cough. Everybody wants the red syrup. / *shake* I can read any handwriting on earth. / They ask me first, then the doctor, then me again.
+== job:mechanic
+B Bring me your car some day. I can hear the bearings from here. / They say it makes a sound. They make the sound for me. Every time it is a different animal. / *shake* No spare parts till Thursday.
+== job:nurse
+B Night shift. I am going home to sleep. / Twelve hours on my feet and one samosa. / *nod* We had a birth at four in the morning. Then you forget the feet.
+== job:doctor
+B I have twenty minutes. Then forty patients. / They all have fever and they all have a cousin who knows better. / I tell everyone to rest. Nobody tells me.
+== job:shopkeeper
+B My sister is minding the shop. I should run. / They look at it here and buy it on the phone. / *nod* Slow in the morning, then everybody at six.
+== job:civil engineer
+B That bridge over there? The survey was mine. / On paper it is finished. / I ask for cement, they send me a meeting.
+== job:lawyer
+B Land cases. Brothers, always brothers. / This one started in nineteen eighty eight. I was not born. / *shake* The judge was ready, the witness was at a wedding.
+== job:health worker
+B House to house, the whole ward. I drink eleven teas a day. / Vaccination this week. The fathers cry, not the babies. / *nod* I know who coughs in every house.
+== job:accountant
+B In March, don't talk to me. / Everybody brings me a bag of papers and a smile. / The numbers are right. The people are wrong.
+== job:baker
+B Up at four. The banana chips are my grandmother's recipe. / Six hundred puffs by seven. / A cake like a football they want, for tomorrow.
+== job:software engineer
+B I work from home. This is me, outside, once a day. / *phone* A meeting about the meeting. / My mother tells everyone I repair computers.
+== job:student
+B Exams next week, so I am out here. / I attend. The body attends. / Everybody wants an engineer. I want to play football.
+== job:stall
+B I open at five. The fishermen come first, then the bus drivers. / Four hundred teas a day. Don't ask me to drink one. / The same kettle for thirty years. We understand each other.
+== job:retired
+B Retired. Now I am the unpaid driver of three grandchildren. / I watch the road. It is better than television.
+
+# ---------------------------------------------------------------------------------------- answering the player
+== you | answer
+hello *namaste* Namaskaram! / Namaskaram{u}. / *wave* Hello! / [o] *namaste* Namaskaram, child. / [y] *wave* Hi! / [y] Hey, hello.
+hello:rude What is it? / I am in a hurry. / Yes? Say it quickly. / [o] Do I owe you something? / [y] *phone* One minute. No, what?
+hello:met You again! Sit, sit. / *wave* Ah, my friend from before! / We meet again. / [o] The child with the car! Come, come.
+hello:tea Namaskaram! Have you had your tea? / Sit, sit. The tea is good here. / [y] Hi! You are not from here, no?
+hello:bus Hello! Are you waiting for the bus too? / If you are waiting for the bus, sit down first. / [y] Hi. Do you know if the bus has gone?
+hello:rain *wave* What weather to be out in! / You are soaked! Come under here. / Namaskaram! Did you swim here?
+hello:morning Good morning! / *wave* Good morning. Up early? / [o] Good morning, child. The best part of the day is over already.
+hello:day Hot today, no? / *wave* Hello! What a sun. / Namaskaram! Stand in the shade.
+hello:evening Good evening! / *namaste* A nice evening, no? / [y] Hi! Going to the beach?
+hello:night You are out late. / *wave* Hello. Can't sleep either? / [f] Yes? It is late. / [o] At this hour, child? Is everything all right?
+who I am @me. {jobyou} / [o] They call me @me. {jobyou} / [y] @me. {jobyou}
+who:rude I told you, I have work. / Ask someone else. / Why? Who is asking?
+place @town? Born here. I would not live anywhere else. / Drive slowly near the school. Everyone knows everyone here. / If a bus comes at you, it is you who moves. The bus never moves. / Lost? Follow the smell of fried bananas. That is the junction. / Go to the beach at six. Everybody is there at six. / People come to @town for a day and stay for a week. / [o] I saw @town when it had one road. It was a better road. / [y] Nothing happens here. Then you go away and you miss the nothing. / [y] The best porotta is by @near. Don't tell the tourists. / *point* The police stand past the bend with their jeep. You didn't hear it from me. / [m] See @near, eat something, then see it again. / [f] Go to the handloom society. Your mother will love you.
+place:rude Buy a map. / *point* That way. Go that way.
+life Slowly, slowly. That is how it goes here. / I can't complain. Nobody listens. / [y] Ask me after the results. / [y] *phone* Three exams, no money, one good friend. I am rich. / [a] The house is half built, the loan is whole. / [a] The children eat, the roof holds. It is good. / [m] My back says sixty, my head says twenty. / [m] One daughter married, one to go. Pray for my wallet. / [o] I wake up, I drink tea, I am still here. What more? / [o] Everything hurts and I would not change it. / [o] My friends are all on the wall with a garland. I talk to them. / [f] I run a house, a job and a husband. One of them listens.
+life:rude Life was fine. Then you came. / Same as yesterday. Go now.
+news They say the bypass is coming. They have said it for twenty years. / The fish price. There is no other news. / There is theyyam at the kavu this week. The whole of @town will be there. / [y] Somebody raced down here last night. You should have heard it! / [y] The college is closed tomorrow. That is the best news of the year. / [m] They are painting the bridge. The election must be near. / [o] In the paper it is all bad. On this bench it is quite good. / [f] They opened a new shop near @near. Three days and there is already a fight. / A lorry with coconuts turned over at the bend. The whole street has curry.
+news:rude Read the paper.
+bye All right, I must go. See you! / *wave* Go safely. / Come home for tea some day. / *phone* My phone is ringing. See you! / [o] *namaste* God go with you. Slowly on that road. / [y] *wave* See you around! / [o] Go, go. The young are always going.
+bye:rude Enough. Go. / Leave me alone. / *shake* What a day.
+
+== quick | said on the spot
+bump Look where you are going! / Slowly, slowly! / *annoyed* Aiyo! Careful! / [o] Mind an old (man|body), child! / [y] Hey! Watch it! / [o] These bones are older than your car! / [m] Am I a door?
+near *shock* Aiyo! Do you want to kill us?! / *annoyed* Who gave you a licence?! / Slow down! / [o] In sixty years nobody has missed me by so little! / [y] Are you mad?! / [f] There are children on this road! / [m] Is that a car or a rocket?!
+horn Enough with the horn! / *annoyed* I heard you! The whole town heard you! / Where shall I go, up the tree? / [o] I am going as fast as I was made! / [y] Okay, okay! / [m] Press it again, see if I grow wings!
+gun *handsup* Please! Don't shoot! / *handsup* Take what you want! Please! / [o] *handsup* I am an old (man|person). Please. / [y] *handsup* Okay! Okay! I am not moving!
+help *call* Somebody call an ambulance! / Bring water! Quickly! / Don't move. Help is coming. / [o] Hold on, child. Hold on. / [y] *call* Hello? Ambulance? There is a person on the road!
+hi *namaste* Namaskaram! / All well? / *wave* Hello! / [y] *wave* Hey! / [o] *namaste* Namaskaram, child. / [m] Where to, so fast? / [a] *wave* Namaskaram! Going far?
+pardon Excuse me. / Let me go past, please. / [o] Child, let an old person pass. / [y] Sorry, one second. / [m] May I? Thank you.
+fight That's it! / *annoyed* You have asked for it! / [y] Come on, then! / [m] Enough! Now you will see!

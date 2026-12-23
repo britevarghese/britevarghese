@@ -2448,6 +2448,7 @@ export class KeralaTile {
 
   // (a generator: yields every ~3 ms of work, see _due)
   *_roads(M) {
+    this._pv = this._pvq = null;
     const paved = [], dirt = [], white = [], yellow = [], shoulders = [];
     const y = (lift) => (e, n) => this.heightAt(e, n) + lift;
     // junctions (points shared by roads): markings stop short of them, as painted lines do
@@ -2601,7 +2602,7 @@ export class KeralaTile {
       (r.dirt ? dirt : paved).push(g);
       if (this._due()) { yield 'tile:roads+sh'; this._ys = performance.now(); }
       const sk = r.deck ? null : this._shoulder(g, this.roads.indexOf(r));  // (a road with a bridge: its approaches are banked up instead)
-      if (sk) shoulders.push(sk);
+      if (sk) { shoulders.push(sk); this._paved(sk.attributes.position.array, sk.index?.array); }
       if (r.dirt || r.cls > 4) continue;  // village and town lanes carry no paint
       // markings: dashed white centre line (Indian roads), solid edge lines on the main roads
       if (this._due()) { yield 'tile:roads+cl'; this._ys = performance.now(); }
@@ -2626,6 +2627,50 @@ export class KeralaTile {
   }
 
   // ------------------------------------------------------------------------------------------ street edge
+  // The flat pieces of a finished square of kerbs, footpaths, ramps, drain covers and shoulders (P: their corners, metres
+  // west and north of the tile's corner; ix: which three make a triangle): what one on foot stands on there (paveAt). They
+  // were only drawn: everybody on a pavement stood in it to the ankles, on a slope to the shins
+  // (those standing above the bare ground only: most of the earth shoulders lie on it)
+  _paved(P, ix) {
+    const S = (this._pvq ||= new Floats());
+    for (let k = 0, N = ix ? ix.length : P.length / 3; k + 2 < N; k += 3) {
+      const a = (ix ? ix[k] : k) * 3, b = (ix ? ix[k + 1] : k + 1) * 3, d = (ix ? ix[k + 2] : k + 2) * 3;
+      const ax = P[a], ay = P[a + 1], az = P[a + 2], ux = P[b] - ax, uy = P[b + 1] - ay, uz = P[b + 2] - az, vx = P[d] - ax, vy = P[d + 1] - ay, vz = P[d + 2] - az;
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.sqrt(nx * nx + ny * ny + nz * nz);
+      if (Math.abs(ny) < l * 0.82 || l < 0.12) continue;   // (upright, or a post's top)
+      if (ay + (uy + vy) / 3 < this.heightAt(-(ax + (ux + vx) / 3), az + (uz + vz) / 3) + 0.04) continue;
+      const Q = S.room(9), m = S.n; for (let c = 0; c < 3; c++) { Q[m + c] = P[a + c]; Q[m + 3 + c] = P[b + c]; Q[m + 6 + c] = P[d + c]; } S.n = m + 9;
+    }
+  }
+  // all of them in: kept as whole numbers (3 cm across, the height finer than 1 cm) and by 5 m squares - a dense town's
+  // tile has 150 000, as floats and lists 9 MB
+  *_paveDone() {
+    const S = this._pvq; this._pvq = null; this._pv = null; if (!S?.n) return;
+    const Q = S.a, n = S.n / 9, W = Math.ceil((TILE + 20) / 5), q = new Uint16Array(n * 9), at = new Uint32Array(W * W + 1), K = 65535 / (TILE + 20), cl = (v) => (v < 0 ? 0 : v > 65535 ? 65535 : v);
+    let y0 = Infinity, y1 = -Infinity; for (let i = 1; i < n * 9; i += 3) { if (Q[i] < y0) y0 = Q[i]; if (Q[i] > y1) y1 = Q[i]; }
+    const ky = 65535 / Math.max(1, y1 - y0), box = (i, f) => { const a = i * 9, x0 = Math.min(q[a], q[a + 3], q[a + 6]), x1 = Math.max(q[a], q[a + 3], q[a + 6]), z0 = Math.min(q[a + 2], q[a + 5], q[a + 8]), z1 = Math.max(q[a + 2], q[a + 5], q[a + 8]), C = 5 * K; for (let x = (x0 / C) | 0; x <= x1 / C; x++) for (let z = (z0 / C) | 0; z <= z1 / C; z++) if (x < W && z < W) f(x * W + z); };
+    for (let i = 0; i < n; i++) {
+      const a = i * 9; for (let c = 0; c < 9; c += 3) { q[a + c] = cl(Math.round((10 - Q[a + c]) * K)); q[a + c + 1] = cl(Math.round((Q[a + c + 1] - y0) * ky)); q[a + c + 2] = cl(Math.round((Q[a + c + 2] + 10) * K)); }
+      box(i, (c) => { at[c + 1]++; }); if ((i & 8191) === 8191 && this._due()) { yield 'street:pave'; this._ys = performance.now(); }
+    }
+    for (let c = 0; c < W * W; c++) at[c + 1] += at[c];
+    const ref = new Uint32Array(at[W * W]), put = at.slice(0, W * W);
+    for (let i = 0; i < n; i++) { box(i, (c) => { ref[put[c]++] = i; }); if ((i & 16383) === 16383 && this._due()) { yield 'street:pave'; this._ys = performance.now(); } }
+    this._pv = { q, at, ref, W, K, y0, ky, n };
+  }
+  // the highest of them at (e, n) that's no higher than `top`, or -Infinity where there's none
+  paveAt(e, n, top = Infinity) {
+    const S = this._pv; if (!S) return -Infinity;
+    const cx = Math.floor((e + 10) / 5), cz = Math.floor((n + 10) / 5); if (cx < 0 || cz < 0 || cx >= S.W || cz >= S.W) return -Infinity;
+    const c = cx * S.W + cz, Q = S.q, x = (e + 10) * S.K, z = (n + 10) * S.K; let best = -Infinity;
+    for (let r = S.at[c]; r < S.at[c + 1]; r++) {
+      const k = S.ref[r] * 9, x1 = Q[k], z1 = Q[k + 2], x2 = Q[k + 3] - x1, z2 = Q[k + 5] - z1, x3 = Q[k + 6] - x1, z3 = Q[k + 8] - z1, D = x2 * z3 - x3 * z2; if (D === 0) continue;
+      const u = ((x - x1) * z3 - (z - z1) * x3) / D, v = ((z - z1) * x2 - (x - x1) * z2) / D; if (u < -0.02 || v < -0.02 || u + v > 1.02) continue;
+      const y = S.y0 + (Q[k + 1] + (Q[k + 4] - Q[k + 1]) * u + (Q[k + 7] - Q[k + 1]) * v) / S.ky; if (y > best && y <= top) best = y;
+    }
+    return best;
+  }
+
   // Town streets: a concrete kerb with the open roadside drain behind it (slab-covered in stretches) and, on the
   // commercial stretches, a raised footpath; zebra crossings at the busy junctions, painted speed breakers (which
   // vehicles feel: bumpAt / bumpAhead), and iron manhole covers in the carriageway.
@@ -2925,7 +2970,8 @@ export class KeralaTile {
       if (!K.p.length) continue;
       if (this._due()) { yield 'street:mesh+'; this._ys = performance.now(); }
       const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(K.p.done(), 3));
+      const flat = K.p.done(); this._paved(flat);
+      g.setAttribute('position', new THREE.BufferAttribute(flat, 3));
       g.setAttribute('color', byteColors(K.c.done(), 3));
       // (its normals as bytes: as floats, a seventh of a gigabyte over the tiles round the player)
       byteNormals(g);
@@ -2933,6 +2979,7 @@ export class KeralaTile {
       m.userData.cc = [(c % 8) * 250 + 125, Math.floor(c / 8) * 250 + 125]; m.userData.far = 300;
       out.push(m);
     }
+    yield* this._paveDone();
     yield 'street:marks';
     if (zebra.length) { const m = new THREE.Mesh(mergeGeometries(zebra), M.klLineWhite); m.name = 'lines'; out.push(m); }
     if (bumps.length) { const m = new THREE.Mesh(mergeGeometries(bumps), M.klKerb); m.name = 'lines'; m.receiveShadow = true; out.push(m); }

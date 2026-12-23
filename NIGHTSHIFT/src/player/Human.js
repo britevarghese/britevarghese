@@ -19,6 +19,7 @@ const LOOK = [['Neck', 0.4], ['Head', 0.6]];   // (how much of a look each takes
 // things in people's hands: shapes and materials shared by everyone
 let _pg = null;
 const pgeo = () => (_pg ||= {
+  stick: new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0], [0.4, 0], [0.8, 0], [0.87, 0.012], [0.9, 0.05], [0.885, 0.09], [0.85, 0.1]].map(([y, z]) => new THREE.Vector3(0, y, z))), 26, 0.0095, 7), cane: new THREE.MeshStandardMaterial({ color: 0x5a3a22, roughness: 0.55 }),
   phone: new THREE.BoxGeometry(0.074, 0.152, 0.009), screen: new THREE.PlaneGeometry(0.068, 0.142).translate(0, 0, 0.0052).rotateY(Math.PI),
   glass: new THREE.CylinderGeometry(0.034, 0.026, 0.095, 12, 1, true), tea: new THREE.CylinderGeometry(0.032, 0.026, 0.074, 12).translate(0, -0.009, 0),
   black: new THREE.MeshStandardMaterial({ color: 0x14161a, roughness: 0.35 }), lit: new THREE.MeshBasicMaterial({ color: 0x8fa6c0 }),
@@ -26,6 +27,7 @@ const pgeo = () => (_pg ||= {
 });
 const PROPS = {
   phone() { const g = pgeo(), m = new THREE.Mesh(g.phone, g.black); m.add(new THREE.Mesh(g.screen, g.lit)); m.castShadow = true; return m; },
+  stick() { const g = pgeo(), m = new THREE.Mesh(g.stick, g.cane); m.castShadow = true; return m; },
   tea() { const g = pgeo(), m = new THREE.Mesh(g.tea, g.brew); m.add(new THREE.Mesh(g.glass, g.clear)); return m; },
 };
 
@@ -275,7 +277,8 @@ export class Human {
     const r = this.mixer ? this._animateClips(speed, dt, airborne) : this._animateIK(speed, dt);
     const S = (this._bq ||= L.map(() => new THREE.Quaternion()));
     for (let i = 0; i < L.length; i++) S[i].copy(L[i].quaternion);
-    if (this.eyes || this.gest || this.lookA || this.lookP) this._manner(dt);
+    if (this.person?.age > 58 && !this.shot) this._years(speed, dt); else if (this.cane?.visible) this.cane.visible = false;
+    if (this.eyes || this.gest || this.hd || this.lookA || this.lookP) this._manner(dt);
     return r;
   }
 
@@ -292,6 +295,26 @@ export class Human {
     if (this.prop && !keep && this.prop.userData.kind !== (name === 'call' ? 'phone' : name)) this.prop.visible = false;
     this.gest = { name: keep ? 'wave' : name, t, a: 0, at, sip: 2 + Math.random() * 6, keep };
   }
+  // what the years do: the back bends, the head comes forward, some lean on a stick (in the left hand, put down in step)
+  _years(speed, dt) {
+    const w = this.person, B = this.B, E = this.group.matrixWorld.elements, u = clamp((w.age - 58) / 27, 0, 1);
+    const own = (((w.seed ?? 0) * 0.7548776662) % 1 + 1) % 1, bend = u * (0.1 + own * 0.24) * (speed > 2.2 ? 0.5 : 1);
+    const back = B.Spine1 || B.Spine; _d.set(E[0], 0, E[2]).normalize();
+    for (const [o, a] of [[back, bend], [B.Neck, -bend * 0.72]]) {
+      if (!o) continue;
+      o.getWorldQuaternion(_q).premultiply(_qd.setFromAxisAngle(_d, a)); o.parent.getWorldQuaternion(_qp).invert(); o.quaternion.copy(_qp.multiply(_q)); o.updateWorldMatrix(false, true);
+    }
+    const stick = w.age > 69 && own < 0.22 + u * 0.4 && !w.uniform;
+    if (!stick || speed > 1.9) { if (this.cane) this.cane.visible = false; return; }
+    if (!this.cane) { this.cane = PROPS.stick(); this.group.add(this.cane); }
+    this.cane.layers.mask = this.group.children[0].layers.mask; this.cane.visible = true;
+    const S = (w.height || 1.65) / 1.75, G = this.gest?.name, two = G === 'namaste' || G === 'handsup' || G === 'shock';
+    this.caneP = (this.caneP || 0) + (speed / 1.15) * Math.PI * 2 * dt; const m = Math.min(1, speed / 0.5), c = Math.cos(this.caneP), z = 0.2 + m * 0.11 * Math.sin(this.caneP), lift = m * 0.05 * Math.max(0, c);
+    if (!two) this._hand('Left', 0.27, 0.86, z - 0.02, S, 1, 0);
+    this.cane.position.set(0.27 * S, lift, (z + m * 0.05 * c) * S); this.cane.rotation.set(-m * 0.12 * c, 0, 0); this.cane.scale.setScalar(S);
+  }
+  // with the head: a nod, a shake of it, a laugh
+  nod(name, t = 1.3) { this.hd = { name, t, a: 0 }; }
   _manner(dt) {
     const E = this.group.matrixWorld.elements, fx = E[8], fz = E[10], e = this.eyes, G = this.gest, B = this.B;
     if (!B.Head || !B.Neck) return;
@@ -309,14 +332,19 @@ export class Human {
       if (G.a >= G.t) { this.gest = G.keep ? { name: 'tea', t: Infinity, a: 0.35, sip: 4 + Math.random() * 5 } : null; if (this.prop && !G.keep) this.prop.visible = false; k = 0; } else k = k * k * (3 - 2 * k);
       if (G.name === 'phone') { p = -0.5 * k + p * (1 - k); a *= 1 - k; } else if (G.name === 'namaste') p -= 0.22 * k;
     }
+    const D = this.hd; let na = 0, np = 0;
+    if (D) {
+      D.a += dt; const u = Math.min(1, D.a / 0.2, (D.t - D.a) / 0.3);
+      if (D.a >= D.t) this.hd = null; else if (D.name === 'nod') np = -0.16 * u * (0.5 - 0.5 * Math.cos(D.a * 11)); else if (D.name === 'shake') na = 0.24 * u * Math.sin(D.a * 10.5); else { np = u * (0.14 + 0.035 * Math.sin(D.a * 22)); na = 0.05 * u * Math.sin(D.a * 7); }
+    }
     const q = 1 - Math.exp(-dt * 7);
     this.lookA = (this.lookA || 0) + (a - (this.lookA || 0)) * q; this.lookP = (this.lookP || 0) + (p - (this.lookP || 0)) * q;
-    if (!e && !G && Math.abs(this.lookA) + Math.abs(this.lookP) < 0.01) { this.lookA = this.lookP = 0; return; }
+    if (!e && !G && !D && Math.abs(this.lookA) + Math.abs(this.lookP) < 0.01) { this.lookA = this.lookP = 0; return; }
     for (const [b, w] of LOOK) {
       const o = B[b]; if (!o) continue;
       // (up and down about the axis through the ears as the head is turned)
-      const y = this.lookA * w, th = Math.atan2(fx, fz) + this.lookA;
-      _qd.setFromAxisAngle(_d.set(-Math.cos(th), 0, Math.sin(th)), this.lookP * w).multiply(_q.setFromAxisAngle(_k.set(0, 1, 0), y));
+      const y = (this.lookA + na) * w, th = Math.atan2(fx, fz) + this.lookA + na;
+      _qd.setFromAxisAngle(_d.set(-Math.cos(th), 0, Math.sin(th)), (this.lookP + np) * w).multiply(_q.setFromAxisAngle(_k.set(0, 1, 0), y));
       o.getWorldQuaternion(_q).premultiply(_qd);
       o.parent.getWorldQuaternion(_qp).invert();
       o.quaternion.copy(_qp.multiply(_q)); o.updateWorldMatrix(false, true);

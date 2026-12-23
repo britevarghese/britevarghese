@@ -231,6 +231,7 @@ src/camera/ src/audio/    CameraController, procedural AudioManager
 src/ui/                   HUD, minimap/world map (2D), menus, settings, garage
 src/networking/           NetworkClient (players, on-foot state, shared parked cars, interpolation, collisions)
 tools/                    model generator, installer build scripts
+tools/brain/              the small model the people walk, drive and talk with: how it's trained (its own README)
 ```
 
 ### Performance

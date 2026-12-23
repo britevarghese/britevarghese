@@ -243,7 +243,7 @@ export class TrafficRenderer {
     const M = (this._who ||= new Map());
     let r = M.get(c.id);
     if (!r) {
-      const H = this._riderSrc.humans, sex = c.type === 'scooter' && Math.random() < 0.4 ? 'f' : 'm', who = H.someone({ sex }), t = who.tone, L = (i) => lin(t[i]);
+      const H = this._riderSrc.humans, sex = c.drv?.sex ?? (c.type === 'scooter' && Math.random() < 0.4 ? 'f' : 'm'), who = H.someone({ sex, age: c.drv?.age }), t = who.tone, L = (i) => lin(t[i]);
       const V = RD.variants.map((v, i) => i).filter((i) => RD.variants[i].sex === sex), col = (h) => new THREE.Color(h);
       r = { who, body: V.length ? V[who.skinR % V.length] : 0, face: new THREE.Color(L(0) / lin(REF[0]), L(1) / lin(REF[1]), L(2) / lin(REF[2])), skin: new THREE.Color(L(0) * 0.92, L(1) * 0.9, L(2) * 0.88), top: col(who.top.c), low: col(who.low.kind === 'mundu' || who.low.kind === 'saree' ? 0x2a2e38 : who.low.c), helmet: col(RD.HELMETS[(who.skinR >> 4) % RD.HELMETS.length]) };
       M.set(c.id, r);

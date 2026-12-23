@@ -108,7 +108,7 @@ for (const [name, [x0, z0]] of list) {
       for (let i = 0; i < 10; i++) step();
       if (I.active) { bad(`${tag}: couldn't leave`); I.dispose(); continue; }
       out.left++;
-      const gy = W.groundHeight(s.x, s.z, s.y + 1);
+      const gy = W.footY ? W.footY(s.x, s.z, s.y + 1) : W.groundHeight(s.x, s.z, s.y + 1);   // (on the step before the door, where there is one)
       if (Math.abs(s.y - gy) > 0.15) bad(`${tag}: out ${(s.y - gy).toFixed(2)} m off the ground at ${fmt(s.x, s.z)}`);
       if (inBox(c, s.x, s.z, 0.05)) bad(`${tag}: out, but still inside its walls at ${fmt(s.x, s.z)}`);
       W.collision.query(s.x - 1, s.z - 1, s.x + 1, s.z + 1, tmp);

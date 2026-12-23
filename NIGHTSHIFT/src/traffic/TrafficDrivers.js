@@ -38,7 +38,7 @@ export class TrafficDrivers {
     let P = this.who.get(c);
     if (!P) {
       const work = /auto|lorry|truck|bus|ksrtc/.test(c.type);
-      P = this.game.humans.someone({ sex: !work && Math.random() < 0.16 ? 'f' : 'm', outfit: c.type === 'auto' || c.type === 'ksrtc' ? KHAKI : null });
+      P = this.game.humans.someone({ sex: c.drv?.sex ?? (!work && Math.random() < 0.16 ? 'f' : 'm'), age: c.drv?.age, outfit: c.type === 'auto' || c.type === 'ksrtc' ? KHAKI : null });
       this.who.set(c, P);
     }
     return P;

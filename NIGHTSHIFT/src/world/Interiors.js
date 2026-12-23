@@ -136,7 +136,7 @@ export class Interiors {
     const c = A.c, f = this.game.onFoot, s = f.state;
     const p = this._toWorld(c, ...A.outside);
     s.x = p[0]; s.z = p[1]; s.vx = s.vz = 0;
-    s.y = Math.max(this.game.world.layout.groundHeight(s.x, s.z, A.floor + 0.5), this.game.world.porchY?.(s.x, s.z, A.floor + 0.5) ?? -Infinity);
+    const W = this.game.world; s.y = W.footY ? W.footY(s.x, s.z, A.floor + 0.5) : W.layout.groundHeight(s.x, s.z, A.floor + 0.5);
     s.yaw = A.outYaw + c.angle; f.camYaw = s.yaw;
     f.camPos.set(s.x - Math.sin(s.yaw) * 3, s.y + 2, s.z - Math.cos(s.yaw) * 3);
     this.dispose();
