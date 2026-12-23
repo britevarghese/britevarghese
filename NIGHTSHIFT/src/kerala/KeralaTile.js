@@ -81,9 +81,9 @@ function term(G, a, b, i, c0, c1, c2, t, w) {
 }
 // what a road wants for itself: to stay near where it was graded (Pf), its shape bent as little as may be, no knee sharper
 // than BEND_MAX of slope a metre (nor 4 % at once) and no slope over Pg
-const BEND = 160000, BEND_MAX = 0.025, STEEP = 3000;
+const BEND = 160000, BEND_MAX = 0.025, STEEP = 3000, SHORT = 80;
 function stretchTerms(G, a, b) {
-  const { Y, Y0, D, Run, Pf, Pg, Tw, d0, d1, d2, rh } = G, n = b - a + 1, M = Y.length;
+  const { Y, Y0, D, Run, Pf, Pg, Tw, Ps, d0, d1, d2, rh } = G, n = b - a + 1, M = Y.length;
   d1.fill(0, 0, n); d2.fill(0, 0, n);
   for (let k = 0; k < n; k++) { d0[k] = Pf[a + k]; rh[k] = Pf[a + k] * Y0[a + k]; }
   for (let g = Math.max(a - 1, 0), e = Math.min(b + 1, M - 1); g <= e; g++) {
@@ -93,7 +93,7 @@ function stretchTerms(G, a, b) {
       term(G, a, b, g - 1, c0, c1, c2, c0 * Y0[g - 1] + c1 * Y0[g] + c2 * Y0[g + 1], BEND / h * (out ? 0.05 : 1));
       if (out) term(G, a, b, g - 1, c0, c1, c2, v > 0 ? lim : -lim, BEND / h);
     }
-    if (nx && g >= a) { const h = D[g + 1] - D[g], v = (Y[g + 1] - Y[g]) / h, lim = Pg[g]; if (Math.abs(v) > lim) term(G, a, b, g, -1 / h, 1 / h, 0, v > 0 ? lim : -lim, STEEP * h * (Tw[g] < 1 ? 50 : 1)); }
+    if (nx && g >= a) { const h = D[g + 1] - D[g], v = (Y[g + 1] - Y[g]) / h, lim = Pg[g]; if (Math.abs(v) > lim) term(G, a, b, g, -1 / h, 1 / h, 0, v > 0 ? lim : -lim, STEEP * h * (Tw[g] < 1 ? 50 : 1)); if (Math.abs(v) > Ps[g]) term(G, a, b, g, -1 / h, 1 / h, 0, v > 0 ? Ps[g] : -Ps[g], STEEP * h * SHORT); }
   }
 }
 // solved (the matrix as L D L', then down and up) into Y1; returns how far it moved at most
@@ -2067,16 +2067,18 @@ export class KeralaTile {
         let top = null; for (const q of near.values()) if (!q[3] && Run[q[0]] !== Run[g] && !(top && Cl[top[0]] <= Cl[q[0]])) top = q;
         if (top) {
           const at = D[g] + len * v;
-          if (was && was[0] === Run[g] && Run[was[1]] !== Run[top[0]] && at - was[3] < 6) ties0.push([was[1], was[2], top[0], top[1]]);
+          if (was && was[0] === Run[g] && Run[was[1]] !== Run[top[0]] && at - was[3] < 25) ties0.push([was[1], was[2], top[0], top[1], at - was[3]]);
           was = [Run[g], top[0], top[1], at];
         }
         for (const [j, u, d, s] of near.values()) { A.push(g); V.push(v); B.push(j); U.push(u); W.push(tip && !s ? 1 : _smooth(Math.min(1, ((s ? Hw[j] : Hw[j] + 0.7) - d) / 0.8 + 0.05))); }
       }
     }
-    for (const [a, ua, b, ub] of ties0) {
-      if (Up[a] || Up[a + 1] || Up[b] || Up[b + 1] || Math.abs(Y[a] + (Y[a + 1] - Y[a]) * ua - Y[b] - (Y[b + 1] - Y[b]) * ub) > 2.2) continue;
+    const Sl = new Map();
+    for (const [a, ua, b, ub, L] of ties0) {
+      const slack = L < 6 ? 0 : 0.16 * L;
+      if (Math.abs(Y[a] + (Y[a + 1] - Y[a]) * ua - Y[b] - (Y[b + 1] - Y[b]) * ub) > (slack ? slack + 1.5 : 2.2)) continue;
       const sw = Cl[a] < Cl[b] || (Cl[a] === Cl[b] && Rn[a] < Rn[b]);
-      A.push(sw ? b : a); V.push(sw ? ub : ua); B.push(sw ? a : b); U.push(sw ? ua : ub); W.push(0.5);
+      A.push(sw ? b : a); V.push(sw ? ub : ua); B.push(sw ? a : b); U.push(sw ? ua : ub); W.push(0.5); if (slack) Sl.set(A.length - 1, slack);
     }
     // the steepest and the sharpest a road is let be (a highway less than a lane)
     // (and far less round a hairpin, as one is built: its inside edge is half as long as its middle, and a road climbing
@@ -2089,11 +2091,19 @@ export class KeralaTile {
       const c = ((E[g] - E[a]) * (E[b] - E[g]) + (Nn[g] - Nn[a]) * (Nn[b] - Nn[g])) / (h1 * h2); if (c > 0.72) continue;
       Tw[g] = Math.max(0.35, 1 - (0.72 - c) * 0.8);   // (44 degrees in 12 m: all of it; a right angle, and tighter: 0.4)
     }
+    // (a short piece much steeper than the 24 m about it - 1.4 m climbed in 4 m between two side roads 7 m apart - is a
+    // step, not a hill: Ps, held as firmly as a hairpin)
+    const Ps = new Float32Array(M).fill(9);
+    for (let g = 0; g < M; g++) {
+      if (last(g) || Up[g] || Up[g + 1]) continue;
+      let a = g, b = g + 1; while (a > 0 && Run[a - 1] === Run[g] && D[g] - D[a] < 11) a--; while (!last(b) && D[b] - D[g + 1] < 11) b++;
+      if (D[b] - D[a] > 15) Ps[g] = Math.max((Cl[g] <= 3 ? 0.13 : Cl[g] <= 5 ? 0.18 : 0.22) * Tw[g], Math.abs(Y0[b] - Y0[a]) / (D[b] - D[a]) + 0.05);
+    }
     const steep = (g) => (Cl[g] <= 3 ? 0.13 : Cl[g] <= 5 ? 0.18 : 0.22) * Tw[g], bendMax = BEND_MAX;
     const bend = (g) => { const h1 = D[g] - D[g - 1], h2 = D[g + 1] - D[g]; return (Y[g + 1] - Y[g]) / h2 - (Y[g] - Y[g - 1]) / h1; };
     const mid = (g) => g > 0 && Run[g - 1] === Run[g] && !last(g), over = (g) => Math.max(0.04, bendMax * (D[g + 1] - D[g - 1]) / 2);
     // round what is out of line: the points within a cell of 64 m or its neighbours
-    const gapAt = (k) => { const g = A[k], j = B[k]; return Y[j] + (Y[j + 1] - Y[j]) * U[k] - Y[g] - (Y[g + 1] - Y[g]) * V[k]; };
+    const gapAt = (k) => { const g = A[k], j = B[k], d = Y[j] + (Y[j + 1] - Y[j]) * U[k] - Y[g] - (Y[g + 1] - Y[g]) * V[k], s = Sl.get(k); return s ? Math.sign(d) * Math.max(0, Math.abs(d) - s) : d; };
     const hot = new Set(), did = new Set(), hk = (g, a = 0, b = 0) => (Math.floor(E[g] / 64) + a) * 1000 + Math.floor(Nn[g] / 64) + b, heat = (g) => { if (!did.has(hk(g))) { did.add(hk(g)); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) hot.add(hk(g, a, b)); } };
     for (let k = 0; k < A.length; k++) if (Math.abs(gapAt(k)) * W[k] > 0.05) heat(A[k]);
     for (let g = 0; g < M; g++) if (mid(g) && (Math.abs(bend(g)) > over(g) * 1.5 || Math.abs(Y[g + 1] - Y[g]) > (steep(g) + 0.04) * (D[g + 1] - D[g]))) heat(g);
@@ -2107,13 +2117,14 @@ export class KeralaTile {
     const by = S.map(() => []), ties = S.map(() => new Set());
     for (let k = 0; k < A.length; k++) { const T = new Set([on[A[k]], on[A[k] + 1], on[B[k]], on[B[k] + 1]]); T.delete(-1); for (const i of T) { by[i].push(k); for (const j of T) if (j !== i) ties[i].add(j); } }
     let stir = new Uint8Array(S.length).fill(1);
-    const n1 = S.reduce((n, [a, b]) => Math.max(n, b - a + 1), 0) + 2, TA = new Float64Array(A.length), Pf = new Float64Array(M), Pg = new Float64Array(M);
+    const n1 = S.reduce((n, [a, b]) => Math.max(n, b - a + 1), 0) + 2, TA = new Float64Array(A.length), Tg = new Float64Array(A.length), TW = new Uint8Array(A.length).fill(1), Pf = new Float64Array(M), Pg = new Float64Array(M);
     for (let g = 0; g < M; g++) { Pf[g] = Fix[g] ? 1e9 : (Up[g] ? 15 : 0.3) * ((last(g) ? 0 : D[g + 1] - D[g]) + (g && Run[g - 1] === Run[g] ? D[g] - D[g - 1] : 0) + 0.1) / 2; Pg[g] = steep(g); }
-    const G = { Y, Y0, Y1: Y.slice(), D, Run, Pf, Pg, Tw, d0: new Float64Array(n1), d1: new Float64Array(n1), d2: new Float64Array(n1), rh: new Float64Array(n1) };
+    const G = { Y, Y0, Y1: Y.slice(), D, Run, Pf, Pg, Tw, Ps, d0: new Float64Array(n1), d1: new Float64Array(n1), d2: new Float64Array(n1), rh: new Float64Array(n1) };
     for (let pass = 0; pass < 40; pass++) {
       for (let k = 0; k < A.length; k++) {
         const g = A[k], j = B[k], yb = Y[j] + (Y[j + 1] - Y[j]) * U[k], sh = Up[j] && !Up[g] ? 0 : Up[g] && !Up[j] ? 0.9 : Cl[j] === Cl[g] ? 0.5 : Cl[g] - Cl[j] > 1 ? 0.08 : 0.2;
-        TA[k] = yb - gapAt(k) * sh;
+        const gap = gapAt(k), s = Sl.get(k);
+        TA[k] = yb - gap * sh; Tg[k] = s ? yb - gap * sh - Math.sign(gap) * s : TA[k]; if (s) TW[k] = gap ? 1 : 0;
       }
       const next = new Uint8Array(S.length); let any = false;
       for (let si = 0; si < S.length; si++) {
@@ -2121,8 +2132,9 @@ export class KeralaTile {
         if (this._due()) { yield 'grade:settle+'; this._ys = performance.now(); }
         const [a, b] = S[si]; stretchTerms(G, a, b);
         for (const k of by[si]) {
+          if (!TW[k]) continue;
           const g = A[k], j = B[k], w = 100000 * W[k];
-          if (Run[g] === Run[a] && g + 1 >= a && g <= b) term(G, a, b, g, 1 - V[k], V[k], 0, TA[k], w);
+          if (Run[g] === Run[a] && g + 1 >= a && g <= b) term(G, a, b, g, 1 - V[k], V[k], 0, Tg[k], w);
           if (Run[j] === Run[a] && j + 1 >= a && j <= b) term(G, a, b, j, 1 - U[k], U[k], 0, TA[k], w);
         }
         if (stretchSolve(G, a, b) > (pass < 12 ? 0.003 : 0.008)) { any = true; next[si] = 1; for (const j of ties[si]) next[j] = 1; }
