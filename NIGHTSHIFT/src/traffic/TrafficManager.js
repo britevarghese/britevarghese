@@ -45,7 +45,7 @@ export const TYPE_SPECS = {
   pvtbus2: { bus: true, w: 2.5, l: 10.6, mass: 10500, weight: 0, kl: true, bigRoads: true, colors: [0x1f6fd0, 0xc81e1e, 0x1a9a4a, 0xf0f0f0, 0xe07a10, 0x7a2ab0, 0xe8c020] },   // (its model's front end is broken: kept out of the traffic)
 };
 export const TRAFFIC_COLORS = [0x9aa0a8, 0x2a2d33, 0xe8e8e6, 0x5a1a1a, 0x1c2e4a, 0x3a3f36, 0xb8b0a0, 0x6a6e74, 0x0e0f11, 0x8a2a1a, 0x2a4a6a, 0xd8d0c0];
-const _dir = new THREE.Vector3(), _pa = { x: 0, z: 0 }, _pb = { x: 0, z: 0 }, _ghost = { x: 0, z: 0, yaw: 0, spec: null };
+const _dir = new THREE.Vector3(), _pa = { x: 0, z: 0 }, _pb = { x: 0, z: 0 }, _ghost = { x: 0, z: 0, yaw: 0, spec: null }, _ghost2 = { x: 0, z: 0, yaw: 0, spec: { w: 1.8, l: 4.4 } };
 const KL_WEIGHT = Object.values(TYPE_SPECS).reduce((a, s) => a + (s.kl ? s.weight : 0), 0);
 const BUS_COLORS = [0xd8b020, 0x2a6ab0, 0xe0e0e0], DUST = new THREE.Color(0x9c8a6e);
 
@@ -72,7 +72,7 @@ class TrafficCar {
     // (everything the driving gives a car, given here: added as they came - each a new shape, and a fraction stored in
     // one that had held nothing yet boxed a new number every time - the cars' driving made the most garbage of any part
     // of a frame's work)
-    this.latT = 0; this.passT = 0; this.passLat = 0; this.passSlow = 0; this.dwell = 0; this.pullAt = 0; this.stuckT = 0;
+    this.latT = 0; this.passT = 0; this.passLat = 0; this.dodgeT = 0; this.dodgeLat = 0; this.passSlow = 0; this.dwell = 0; this.pullAt = 0; this.stuckT = 0;
     this.blockT = 0; this.heldT = 0; this.wedgeT = 0; this.backT = 0; this.closeT = 0; this.meetT = 0; this.giveT = 0; this.yieldT = 0; this.squeezeT = 0; this.filterT = 0; this.gapNow = 0; this.acc = 0; this.dist = 0;
     this.lod = 0; this.wheelR = 0; this.drawn = 0; this.fall = 0; this.slope = 0; this.kinT = 0; this.offT = 0; this.steer = 0;
     this.pulled = false; this.parked = false; this.riderOff = false; this.footDown = false; this.arriving = false;
@@ -326,7 +326,7 @@ export class TrafficManager {
     this.frame++;
     if (!this.enabled) { this.renderList.length = 0; this.renderer?.update([], this.camera, 0); return; }
     if (this.remote) { this._follow(focus); return; }
-    this.clock = (this.clock || 0) + dt;
+    this.clock = (this.clock || 0) + dt; this.yours = playerVehicle;
     const R = this.R;
     // spawn / despawn (around us and around the other players whose traffic we run)
     const max = this.maxCars, foci = this.foci;
@@ -506,6 +506,49 @@ export class TrafficManager {
     return out >= need - 0.55 ? 'by' : 'out';
   }
 
+  // the same at a junction, for one that's stood in the middle of it 8 s, or been left in its mouth with nobody in it (one
+  // with a driver there may be waiting for the light, or to turn: 45 s): on whichever side there's carriageway enough and
+  // nothing else standing, at a walking pace. (The player's car left at a junction, everything that had to come by it
+  // waited for good, and the streets behind filled up)
+  _roundJunction(c, path, v, w, l, ahead, g, stopT, dynamic) {
+    const inside = path.kind !== 'lane' || c.s + ahead > path.length, left = this.parkedCars?.includes(v) || (this.afoot && v === this.yours);
+    if (g > 14 || stopT < (inside || left ? 8 : 45) || path.kind === 'lane' && path.length - c.s - ahead > 12) return false;
+    // where its way comes nearest to it, and how far across the way it stands there
+    const s = v.physics.s; let near = 1e9, D = 0, X = 0, Z = 0, dx = 0, dz = 1;
+    for (let d = 0; d <= ahead + 4; d += 0.8) { this._pointAhead(c, d, _pa); const q = hyp(s.x - tmp.x, s.z - tmp.z); if (q < near) { near = q; D = d; X = tmp.x; Z = tmp.z; dx = tmp.dx; dz = tmp.dz; } }
+    const cl = Math.abs(Math.sin(s.yaw) * dx + Math.cos(s.yaw) * dz), half = (w * cl + l * Math.sqrt(Math.max(0, 1 - cl * cl))) / 2;
+    const off = (s.x - X) * -dz + (s.z - Z) * dx, need = half + c.spec.w / 2 + 0.55, verge = stopT > 16 ? 1.1 : 0.4;   // (after a while with two wheels on the verge, if nothing's there)
+    const on = c.dodgeT > 0 ? c.dodgeLat : 0;
+    let lat = null;
+    for (const q of [off + need, off - need].sort((a, b) => Math.abs(a - on) - Math.abs(b - on))) {
+      if (Math.abs(q) > 4.2 || !this._clearWay(c, q, Math.max(0, D - l / 2 - 1), D + l / 2 + c.spec.l / 2 + 1, v, dynamic, verge)) continue;
+      if (q > 0.8 && !(c.dodgeT > 0) && !this._oncomingClear(c, D + 14, D + 5)) continue;
+      lat = q; break;
+    }
+    if (lat === null) { if (c.dodgeT > 0) c.dodgeT = 2; return c.dodgeT > 0 ? 'out' : false; }
+    c.dodgeT = 2; c.dodgeLat = lat; c.squeezeT = 0.5;
+    // on as long as the next metre and a half of it, steering out, doesn't come within a foot of the one standing there
+    const A = this._pointAhead(c, 3.2, _pa), G = _ghost, O = _ghost2; let turn = Math.atan2(A.x - c.x, A.z - c.z) - c.yaw; while (turn > Math.PI) turn -= Math.PI * 2; while (turn < -Math.PI) turn += Math.PI * 2;
+    turn = clamp(turn, -0.28, 0.28); O.x = s.x; O.z = s.z; O.yaw = s.yaw; O.spec.w = w + 0.5; O.spec.l = l + 0.5; G.spec = c.spec;
+    for (const k of [0.8, 1.6]) { G.yaw = c.yaw + turn * k / 1.6; const m = (c.yaw + G.yaw) / 2; G.x = c.x + Math.sin(m) * k; G.z = c.z + Math.cos(m) * k; if (this._overlap(G, O)) return 'out'; }
+    return 'by';
+  }
+
+  // is c's way, `lat` metres over, on the carriageway and clear of what's standing about from a to b metres on (v aside)?
+  _clearWay(c, lat, a, b, v, dynamic, verge) {
+    const G = _ghost, O = _ghost2, w = c.spec.w / 2, H = this._hits ||= []; G.spec = c.spec;
+    for (let d = a; d <= b; d += 1.5) {
+      this._pointAhead(c, d, _pa); const rx = -tmp.dz, rz = tmp.dx, x = tmp.x + rx * lat, z = tmp.z + rz * lat, yaw = Math.atan2(tmp.dx, tmp.dz);
+      if (this.world.onCarriageway && !(this.world.onCarriageway(x + rx * w * 0.8, z + rz * w * 0.8, verge) && this.world.onCarriageway(x - rx * w * 0.8, z - rz * w * 0.8, verge))) return false;
+      this.world.collision?.query(x - w, z - w, x + w, z + w, H);
+      for (const k of H) if (!k.off && (k.h ?? 9) > 0.25) { const ex = x - k.cx, ez = z - k.cz; if (Math.abs(ex * k.cos - ez * k.sin) < k.hx + w && Math.abs(ex * k.sin + ez * k.cos) < k.hz + w) return false; }
+      G.x = x; G.z = z; G.yaw = yaw;
+      for (const o of this.cars) if (o !== c && (o.state !== 'drive' || o.pulled) && Math.abs(o.x - x) < 9 && Math.abs(o.z - z) < 9 && this._overlap(G, o)) return false;
+      for (const o of dynamic) { const q = o.physics.s, P = o.physics.p || {}; if (o === v || Math.abs(q.x - x) > 9 || Math.abs(q.z - z) > 9 || hyp(q.vx, q.vz) > 0.5) continue; O.x = q.x; O.z = q.z; O.yaw = q.yaw; O.spec.w = P.width || 1.8; O.spec.l = P.length || 4.4; if (this._overlap(G, O)) return false; }
+    }
+    return true;
+  }
+
   // what one coming the other way (s, `ahead` on along c's lane) is out round, at its own kerb - parked, pulled in, a
   // wreck: how far past its middle that reaches (-Infinity: nothing there), till it's 6 m clear of it, the room it
   // takes to come back in. Placed by how far off c's own lane the two stand: the parked one further off it, same side
@@ -671,7 +714,7 @@ export class TrafficManager {
     // leash: a car pushed off its lane (by a crash, or running wide round a corner) goes back to the traffic model
     // there: 3 m off its line, or 1.5 s off the carriageway altogether (never driving on across a lawn or a yard)
     c.path.sample(c.s, tmp);
-    c.offT = this.world.onCarriageway && !this.world.onCarriageway(s.x, s.z, 0.6) ? (c.offT || 0) + dt : 0;
+    c.offT = this.world.onCarriageway && !this.world.onCarriageway(s.x, s.z, c.dodgeT > 0 ? 1.4 : 0.6) ? (c.offT || 0) + dt : 0;
     // (put back on its lane there and then, and kept to the traffic model a moment: within the physics' range the next
     // frame made it a new body where it stood, so a car run wide into a wall stayed against it for good, its place
     // on its lane running on ahead at 8 m/s)
@@ -901,6 +944,7 @@ export class TrafficManager {
     if (c.passT > 0) c.passT -= dt; else c.passLat = 0;
     if (!bike && !c.pullAt && !(c.spec.bus && c.latT < 0 && path.stops)) c.latT = c.passT > 0 ? Math.max(0.6, c.passLat || 0) : 0;
     if (bike && c.passT > 0) c.latT = Math.max(c.latT, (c.passLat || 0) + 0.1);   // (a rider gives a parked car a proper berth)
+    if (c.dodgeT > 0) { c.dodgeT -= dt * Math.min(1, c.v / 2.5); c.latT = c.dodgeLat; }   // (round one left at a junction, see _roundJunction: for 5 m, not a time - held up beside it, one steered back into it)
     if (gap > 1e8 && c.next) {
       for (let _i2 = 0; _i2 < c.next.cars.length; _i2++) { const o = c.next.cars[_i2];
         const g = path.length - c.s + o.s - (o.spec.l + c.spec.l) / 2;
@@ -957,7 +1001,7 @@ export class TrafficManager {
       // good: the one behind decided to go round, but 2 m back it couldn't steer out, and shuffled on the spot)
       const stopT = this._dynStop?.get(v) || 0, vsp = hyp(s.vx, s.vz), g0 = ahead - (c.spec.l / 2 + 2.4);
       let g = g0 - (stopT > 1 ? 2.5 : 0);
-      const round = stopT > 3 && this._goRound(c, path, s.x, s.z, s.yaw, P.width || 1.8, P.length || 4.4, ahead, g);
+      const round = stopT > 3 && (this._goRound(c, path, s.x, s.z, s.yaw, P.width || 1.8, P.length || 4.4, ahead, g) || this._roundJunction(c, path, v, P.width || 1.8, P.length || 4.4, ahead, g, stopT, dynamic));
       if (round === 'by') continue;
       if (round === 'out') {
         g = g0 + 1.7;   // (up to half a metre off its back, steering out as it comes)

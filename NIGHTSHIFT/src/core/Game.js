@@ -1013,7 +1013,7 @@ export class Game {
       this._drown(dt);
       const dynamic = [player, ...this.onFoot.parked, ...this.police.vehicles(), ...this.races.vehicles(), ...this.rivals.vehicles(), ...this.story.vehicles(), ...this.net.trafficObstacles(), ...this.incidents.vehicles()];
       const fwd = { x: Math.sin(player.state.yaw), z: Math.cos(player.state.yaw) };
-      this.traffic.camera = this.camera;
+      this.traffic.camera = this.camera; this.traffic.afoot = this.onFoot.active; this.traffic.parkedCars = this.onFoot.parked;   // (cars with nobody in them)
       const fs = this.focusState;
       this.traffic.update(dt, fs, this.onFoot.active ? { x: Math.sin(fs.yaw), z: Math.cos(fs.yaw) } : fwd, dynamic, player);
       // player vs police
