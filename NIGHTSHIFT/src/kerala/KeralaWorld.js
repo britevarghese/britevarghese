@@ -263,7 +263,7 @@ export class KeralaWorld {
     let n = 0;
     for (const l of this.lanes.lanesNear(-(t.E0 + TILE / 2), t.N0 + TILE / 2, 0, TILE)) {
       if ((++n & 15) === 0 && due()) yield 'world:clear+grid';
-      if (l.edge.cls <= 6) lay(l.pts);
+      if (l.edge.cls <= 7) lay(l.pts);
     }
     return grid;
   }
@@ -287,10 +287,21 @@ export class KeralaWorld {
     if (!grid) grid = this._laneGrid(t, G), grids?.set(t, grid);
     for (const c of left) {
       const r = hyp(c.hx, c.hz) + 1;
-      let hit = false;
+      // (a building's corner a little way into one: its solid box is drawn in on that side. Gone altogether, for a corner
+      // 0.1 m in, a car drove in through the walls of the whole house)
+      let hit = false, x0 = 0, x1 = 0, z0 = 0, z1 = 0;
+      const body = c.kind === 'building' && c.hx > 2 && c.hz > 2;
       for (let gx = Math.floor((c.cx - r) / G); gx <= Math.floor((c.cx + r) / G) && !hit; gx++) for (let gz = Math.floor((c.cz - r) / G); gz <= Math.floor((c.cz + r) / G) && !hit; gz++) {
         const P = grid.get(gx * 100003 + gz); if (!P) continue;
-        for (let j = 0; j < P.length && !hit; j += 2) { const dx = P[j] - c.cx, dz = P[j + 1] - c.cz, lx = dx * c.cos - dz * c.sin, lz = dx * c.sin + dz * c.cos; hit = Math.abs(lx) < c.hx + 0.85 && Math.abs(lz) < c.hz + 0.85; }
+        for (let j = 0; j < P.length && !hit; j += 2) { const dx = P[j] - c.cx, dz = P[j + 1] - c.cz, lx = dx * c.cos - dz * c.sin, lz = dx * c.sin + dz * c.cos, ix = c.hx + 0.85 - Math.abs(lx), iz = c.hz + 0.85 - Math.abs(lz);
+          if (ix <= 0 || iz <= 0) continue;
+          if (!body || Math.min(ix, iz) > 1.6) { hit = true; continue; }
+          if (ix < iz) { if (lx > 0) x1 = Math.max(x1, ix); else x0 = Math.max(x0, ix); } else if (lz > 0) z1 = Math.max(z1, iz); else z0 = Math.max(z0, iz);
+        }
+      }
+      if (!hit && (x0 || x1 || z0 || z1)) {
+        if (x0 + x1 > c.hx || z0 + z1 > c.hz) hit = true;
+        else { this.collision.remove(c); const mx = (x0 - x1) / 2, mz = (z0 - z1) / 2; c.cx += mx * c.cos + mz * c.sin; c.cz += -mx * c.sin + mz * c.cos; c.hx -= (x0 + x1) / 2; c.hz -= (z0 + z1) / 2; this.collision.add(c); }
       }
       if (hit) { this.collision.remove(c); t.colliders.splice(t.colliders.indexOf(c), 1); }
     }
