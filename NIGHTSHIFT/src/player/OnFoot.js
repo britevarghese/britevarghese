@@ -661,6 +661,21 @@ export class OnFoot {
     }
     // (the walls have the last word: a car's push doesn't leave you inside one)
     statics();
+    // (no room: where two garden walls meet at a narrow angle each pushed you into the other, deeper at every step, till
+    // you came out through one. A step that leaves you further into something than you were isn't taken)
+    if (mem) {
+      const deep = (x, z) => {
+        let d = 0;
+        for (const c of tmp) {
+          if (c.h <= s.y + 0.4) continue;
+          const lx = (x - c.cx) * c.cos - (z - c.cz) * c.sin, lz = (x - c.cx) * c.sin + (z - c.cz) * c.cos;
+          d = Math.max(d, Math.min(c.hx + RADIUS - Math.abs(lx), c.hz + RADIUS - Math.abs(lz)));
+        }
+        return d;
+      };
+      const d = deep(s.x, s.z);
+      if (d > 0.03 && d > deep(px, pz) + 0.001) { s.x = px; s.z = pz; }
+    }
     this._rx = s.x; this._rz = s.z;
   }
 
