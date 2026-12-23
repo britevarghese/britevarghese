@@ -584,6 +584,15 @@ the game. Newly found problems go at the end of their section.
   - it learned from streets copied out of the game, published figures by age, some figures set by hand, and conversations
     written for it: not from recordings of real people (tools/brain/README.md says which is which)
 - [x] Walkers went up and down one piece of a road for ever. They go on into the next one, round corners and over junctions
+- [x] On hillside roads people walked along the foot of the bank beside the road, or under a pavement built out over it, only
+  their heads level with the road (in Iritty 7 in 10 of them). They walk up on the shoulder now: each stretch's line is as
+  near the road as the level ground needs, two together go one behind the other where there's no room for both, and nobody
+  steps off the edge. More than 35 cm below the road: Iritty 72% -> 2-4%, Mattannur 40% -> 6%, Taliparamba 25% -> 1-6%,
+  Kannur 10% -> 2%; more than 80 cm: 55% -> none in Iritty
+- [x] No rider in the traffic held the handlebars (open hands beside the grips), and most drivers were not at the wheel: a
+  Scorpio's driver sat in the third row, a Dzire's under the dash, a Thar's up to the eyes in it, a lorry's with the head
+  behind the sign over the windscreen. Riders' hands close round each model's own grips. Every driver sits where that cab's
+  wheel is, measured in the model, both hands on it; the five models that have no wheel, or no bars, get one
 - [x] Everybody on a pavement stood in it, to the ankles, on a slope to the shins: the kerbs, slabs and ramps were only drawn.
   People, police and you on foot stand on what one sees there (feet more than 6 cm off: 28 in 100 looks, now under 2)
 

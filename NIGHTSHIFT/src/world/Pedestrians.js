@@ -141,7 +141,7 @@ export class Pedestrians {
   // walks a step or two back from the road stopped that much short of the far edge, twice over: in the road)
   _way(p, X) {
     const g = p.seg, out = -((p.x - g.ax) * X.nx + (p.z - g.az) * X.nz);
-    return { x: p.x, z: p.z, nx: X.nx, nz: X.nz, len: X.len + Math.max(-0.5, Math.min(3, out)) + (p.lane || 0), t: 0 };
+    return { x: p.x, z: p.z, nx: X.nx, nz: X.nz, len: X.len + Math.max(-0.5, Math.min(3, out)) + Math.min(p.lane || 0, g.wide ?? 9), t: 0 };
   }
   // over the road from here: to the edge of it, with their friend (false: nowhere to walk on the far side)
   _overRoad(p, now) {
@@ -282,12 +282,14 @@ export class Pedestrians {
   }
 
   // the ground under a pedestrian: Port Halvern's kerb, or the streamed terrain
-  _gy(x, z) { return this.layout.footY ? this.layout.footY(x, z) : this.layout.pedSegment ? this.layout.groundHeight?.(x, z) ?? 0 : CURB_H; }
+  _gy(x, z, y) { return this.layout.footY ? this.layout.footY(x, z, y) : this.layout.pedSegment ? this.layout.groundHeight?.(x, z) ?? 0 : CURB_H; }
   // ... or the floor of the room they're in
   // (up a kerb and down it over a step's time, not in one frame)
   _py(p) {
     if (p.fy !== undefined) return p.fy;
-    const g = this._gy(p.x, p.z), y = p.gy; if (y === undefined || Math.abs(g - y) > 0.7 || p.gt === undefined) { p.gt = this.manners.t; return (p.gy = g); }
+    // (from the height of the road beside them: a pavement well above the land it's built on was walked under)
+    const X = this.layout.footY && !p.stand && p.seg?.cross; if (!X) p.ry = undefined; else if (!(p.ryT > this.manners.t)) { p.ryT = this.manners.t + 0.25; p.ry = this.layout.groundHeight(p.x + X.nx * 1.7, p.z + X.nz * 1.7); }
+    const g = this._gy(p.x, p.z, p.ry ?? p.gy), y = p.gy; if (y === undefined || Math.abs(g - y) > 0.7 || p.gt === undefined) { p.gt = this.manners.t; return (p.gy = g); }
     const dt = Math.min(0.1, this.manners.t - p.gt); p.gt = this.manners.t; return (p.gy = y + (g - y) * (1 - Math.exp(-dt * 14)));
   }
 
@@ -312,9 +314,10 @@ export class Pedestrians {
     const o = this._po || (this._po = [0, 0, 0]);
     let t = ((p.t % p.per) + p.per) % p.per;
     if (p.seg) { // there and back along a stretch of road edge
-      const g = p.seg, L = p.segL, out = t < L, u = out ? t : 2 * L - t;
-      const fwd = out === (p.dir > 0);
-      const c = p.lane && g.cross, k = c ? p.lane : 0;   // (each keeps a line of their own, a little further from the road)
+      const g = p.seg, L = p.segL, out = t < L, fwd = out === (p.dir > 0); let u = out ? t : 2 * L - t;
+      // (no room for two side by side, a bank falling away: the one on the outside a step behind)
+      if (p.mate && g.wide < p.lane - 0.3 && p.lane > p.mate.lane) u = Math.max(0, Math.min(L, u + (fwd ? -0.85 : 0.85)));
+      const c = p.lane && g.cross, k = c ? Math.min(p.lane, g.wide ?? 9) : 0;   // (each keeps a line of their own, a little further from the road)
       return put3(o, g.ax + (g.bx - g.ax) * u / L - (c ? c.nx * k : 0), g.az + (g.bz - g.az) * u / L - (c ? c.nz * k : 0), Math.atan2(g.bx - g.ax, g.bz - g.az) + (fwd ? 0 : Math.PI));
     }
     const w = p.x1 - p.x0, d = p.z1 - p.z0;

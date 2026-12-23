@@ -30,7 +30,7 @@ export class Walk {
     // (never sideways into a wall or the road, whatever they'd decided)
     if (p.vl && !p.clearL && p.vl > 0) p.vl = 0; else if (p.vl && !p.clearR && p.vl < 0) p.vl = 0;
     if (p.shut && p.vf > 0) p.vf = 0;
-    if (p.lost) p.vl = clamp(-side * 1.5, -0.9, 0.9);
+    if (p.lost) p.vl = clamp(-side * 1.5, -0.9, 0.9); else if (p.low && (side > 0 ? p.clearR : p.clearL)) p.vl = clamp(-side * 1.2, -0.5, 0.5);
     side += p.vl * dt; p.t += p.dir * p.vf * dt; p.ox = lx * side + fx * left; p.oz = lz * side + fz * left;
     p.turnA = Math.atan2(p.vl, Math.max(Math.abs(p.vf), 0.5)) * 0.7;
     // no way on for a while (you in the way, a parked lorry on the verge): a word to you, then back the way they came
@@ -40,7 +40,14 @@ export class Walk {
   _think(p, fx, fz, lx, lz, side) {
     const P = this.P, M = P.manners, me = this.me, F = this.free, O = this.ot, w = p.who; this.stats.steps++;
     for (let k = 0; k < 20; k++) { const [a, b] = FEEL[k]; F[k] = M._room(p.x + fx * a + lx * b, p.z + fz * a + lz * b, 0.24) ? 1 : 0; }
-    p.clearL = M._room(p.x + lx * 0.22, p.z + lz * 0.22, 0.2); p.clearR = M._room(p.x - lx * 0.22, p.z - lz * 0.22, 0.2);
+    // (nor off the edge of a pavement on a hillside, down the bank)
+    p.low = false;
+    if (p.seg.brink && P.layout.footY) {
+      const y = P.layout.footY(p.x, p.z, p.ry), lo = Math.min((p.ry ?? y) - 0.33, y - 0.06), G = (a, b) => P.layout.footY(p.x + fx * a + lx * b, p.z + fz * a + lz * b, p.ry) > lo - 0.25 * a;
+      for (let k = 0; k < 20; k++) if (F[k] && FEEL[k][1]) F[k] = G(FEEL[k][0], FEEL[k][1]) ? 1 : 0;
+      p.brL = G(0, 0.3); p.brR = G(0, -0.3); p.low = Math.abs(side) > 0.12 && y < (p.ry ?? y) - 0.33;   // (down it already: back up to their line)
+    } else p.brL = p.brR = true;
+    p.clearL = p.brL && M._room(p.x + lx * 0.22, p.z + lz * 0.22, 0.2); p.clearR = p.brR && M._room(p.x - lx * 0.22, p.z - lz * 0.22, 0.2);
     // (in the road, their own line being beside it: back to that. Round a corner some came off it into the road, and with
     // road on either hand nothing they might do was allowed)
     { const C = P.layout; p.lost = Math.abs(side) > 0.2 && !!C.onCarriageway && C.onCarriageway(p.x, p.z, 0.15) && !C.onCarriageway(p.x - lx * side, p.z - lz * side, 0.15); }

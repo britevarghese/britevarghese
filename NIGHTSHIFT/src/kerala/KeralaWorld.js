@@ -733,15 +733,33 @@ export class KeralaWorld {
     if (focus) { const ok = (this._psI ||= []); ok.length = 0; for (let k = 0; k < l.pts.length - 1; k++) { const p = l.pts[k], q = l.pts[k + 1], dx = q[0] - p[0], dz = q[1] - p[1], t = Math.max(0, Math.min(1, ((focus.x - p[0]) * dx + (focus.z - p[1]) * dz) / (dx * dx + dz * dz || 1))); if (hyp(p[0] + dx * t - focus.x, p[1] + dz * t - focus.z) < r) ok.push(k); } if (!ok.length) return null; i = ok[Math.floor(R() * ok.length)]; }
     return this._pedSegAt(l, i);
   }
+  // how much nearer the road than usual one walks along the i-th piece of a lane, so as to be up beside it: on a hillside
+  // the shoulder is narrow, and people went along the foot of the bank, their heads level with the road. brink: there's
+  // such a drop beyond the line, not to be stepped off; wide: how far beyond it one can walk (two side by side, or not)
+  _pedVerge(l, i, a, dx, dz, L, off0) {
+    const C = (l._verge ||= []); if (C[i]) return C[i];
+    const n = Math.max(1, Math.ceil(L / 2)), nx = dz / L, nz = -dx / L, Y = [];
+    // (how many of the places along it, every 2 m, are more than 35 cm down)
+    const low = (o, most = 1) => {
+      let c = 0; for (let k = 0; k <= n && c < most; k++) { const x = a[0] + dx * k / n, z = a[1] + dz * k / n, y = (Y[k] ??= this.groundHeight(x, z)); if (this.footY(x + nx * o, z + nz * o, y) < y - 0.35 && !this.onCarriageway(x + nx * o, z + nz * o, -0.3)) c++; }
+      return c;
+    };
+    const V = { in: 0, brink: low(off0 + 0.6) > 0 || low(off0 + 1.2) > 0, wide: undefined };
+    if (V.brink || low(off0)) { V.brink = true; let m = n + 2; for (const d of [0, 0.2, 0.4, 0.6, 0.75, 0.9]) { const c = low(off0 - d, m); if (c < m) { m = c; V.in = d; } if (!c) break; }
+      V.wide = 0; for (let w = 0.2; w < 1.3; w += 0.2) { if (low(off0 - V.in + w, m + 1) > m) break; V.wide = w; } }
+    const ready = (p) => this.tileAt(p[0], p[1])?.ready; if (ready(a) && ready(l.pts[i + 1])) C[i] = V;   // (its ground known: that's how it is)
+    return V;
+  }
   // the walk along the i-th piece of a lane
   _pedSegAt(l, i) {
     const a = l.pts[i], b = l.pts[i + 1];
-    // off the carriageway: 1.3 m beyond the road's edge (the kerb-side lane's centre is (lanes - 0.5) lanes in)
-    const hw = ROAD_HALF[l.edge.cls] ?? 3, laneOff = ((l.lanes || 1) - 0.5) * 3.2, off = Math.max(2.6, hw + 1.3 - laneOff);
-    const dx = b[0] - a[0], dz = b[1] - a[1], L = hyp(dx, dz) || 1, ox = dz / L * off, oz = -dx / L * off;
+    // off the carriageway: 1.3 m beyond the road's edge (the kerb-side lane's centre is (lanes - 0.5) lanes in), or nearer
+    // it where the land falls away beside the road
+    const hw = ROAD_HALF[l.edge.cls] ?? 3, laneOff = ((l.lanes || 1) - 0.5) * 3.2, off0 = Math.max(2.6, hw + 1.3 - laneOff);
+    const dx = b[0] - a[0], dz = b[1] - a[1], L = hyp(dx, dz) || 1, V = this._pedVerge(l, i, a, dx, dz, L, off0), off = off0 - V.in, ox = dz / L * off, oz = -dx / L * off;
     // the way across the road (to the same spot on the far side), for crossing
     const across = 2 * (off + laneOff);
-    return { ax: a[0] + ox, az: a[1] + oz, bx: b[0] + ox, bz: b[1] + oz, kerala: true, lane: l, i, cross: { nx: -ox / off, nz: -oz / off, len: across } };
+    return { ax: a[0] + ox, az: a[1] + oz, bx: b[0] + ox, bz: b[1] + oz, kerala: true, lane: l, i, brink: V.brink, wide: V.wide, cross: { nx: -ox / off, nz: -oz / off, len: across } };
   }
   // the walk on the far side of the road, come over to at (x, z); null if that side hasn't one of its own (a one-way street)
   pedAcross(g, x, z) {
@@ -792,7 +810,7 @@ export class KeralaWorld {
     // (left before its end, that's where it ends now: back along the corner they were put at the old end, metres off)
     if (x !== undefined) { const dx = g.bx - g.ax, dz = g.bz - g.az, u = Math.max(0, Math.min(1, ((x - g.ax) * dx + (z - g.az) * dz) / (dx * dx + dz * dz || 1))), cx = g.ax + dx * u, cz = g.az + dz * u; g = fwd ? { ...g, bx: cx, bz: cz } : { ...g, ax: cx, az: cz }; }
     const J = fwd ? { ax: ex, az: ez, bx: sx, bz: sz, from: g, to: n } : { ax: sx, az: sz, bx: ex, bz: ez, from: n, to: g };
-    J.kerala = J.join = true; return this.pedWalkClear(J) ? J : null;
+    J.kerala = J.join = true; J.brink = g.brink || n.brink; if (J.brink) J.wide = Math.min(g.wide ?? 9, n.wide ?? 9); return this.pedWalkClear(J) ? J : null;
   }
 
   // where people stand about near (x, z): tea stalls (chatting) and bus stops (waiting)
