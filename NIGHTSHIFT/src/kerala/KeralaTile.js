@@ -2042,6 +2042,8 @@ export class KeralaTile {
     for (let g = 0; g < M; g++) if (!last(g)) { const k = gk((E[g] + E[g + 1]) / 2, (Nn[g] + Nn[g + 1]) / 2); let L = SG.get(k); if (!L) SG.set(k, L = []); L.push(g); }
     // (ties: two greater roads a lesser one runs from one to the other of, over a few metres of open ground - the link
     // between a highway's two carriageways. 0.6 m apart in height, all of it was climbed in the 2 m between their edges)
+    // (a lane that passes over or under: at least 12 m of it either side, not a stub at a bridge's end)
+    const thru = (g) => D[g] > 12 && D[runs[Run[g]].o + runs[Run[g]].C.length - 1] - D[g] > 12;
     const near = new Map(), cand = [], ties0 = [], later = []; let was = null;
     for (let g = 0; g < M; g++) {
       if ((g & 63) === 63 && this._due()) { yield 'grade:settle+'; this._ys = performance.now(); }
@@ -2073,7 +2075,7 @@ export class KeralaTile {
             // (its own chain: round a corner or a hairpin, where its edge lies nearer another piece of it than its own middle)
             if (self ? (s ? d > hw * 0.85 - 0.3 : d > hw || D[g] - D[j + 1] < hw * 2.2) : d > (s ? Hw[j] - 0.15 : tip ? Hw[j] + 1.5 : Hw[j] + 0.5) || ((upj || up) && d > Hw[j] * 0.8 && !(tip && !s))) continue;
             // (one passing over the other: two levels. Not less than a car's height: no room to pass under that)
-            if ((upj || up) && Math.abs(Y[j] + (Y[j + 1] - Y[j]) * u - Y[g] - (Y[g + 1] - Y[g]) * v) > (tip && !s ? 4.2 : Cl[g] >= 5 ? 2.2 : 3.2)) { later.push(g, v, j, u, tip && !s ? 1 : 0.6); continue; }
+            if ((upj || up) && Math.abs(Y[j] + (Y[j + 1] - Y[j]) * u - Y[g] - (Y[g + 1] - Y[g]) * v) > (tip && !s ? 4.2 : Cl[g] < 5 ? 3.2 : thru(g) ? 2.2 : Cl[j] <= 4 ? 2.4 : 3.2)) { later.push(g, v, j, u, tip && !s ? 1 : 0.6); continue; }
             const q = Run[j] * 3 + s + 1, o = near.get(q); if (!o || d < o[2]) near.set(q, [j, u, d, s]);
           }
         }
@@ -3596,7 +3598,7 @@ export class KeralaTile {
   roadSurface(e, n, yRef) {
     if (!this._rg) this.nearRoad(e, n, 1);
     const G = 25;
-    let best = -Infinity, off = -Infinity, mainCls = 99, mainY = -Infinity, und = -Infinity, nIn = 0, inR = -1, runY = -Infinity, deckY = -Infinity, gapR = -1, gap1 = -Infinity, gapY = -Infinity, gapC = 0, unR = -1, unN = 0, unC = 0;
+    let best = -Infinity, off = -Infinity, mainCls = 99, mainY = -Infinity, und = -Infinity, nIn = 0, inR = -1, runY = -Infinity, deckY = -Infinity, gapR = -1, gap1 = -Infinity, gapY = -Infinity, gapC = 0, unR = -1, unN = 0, unC = 0, unD = Infinity, unY = -Infinity, unD2 = Infinity, unY2 = -Infinity;
     // (a list kept from call to call, filled by count: emptied with length = 0, V8 let its storage go, and every call
     // - 90 a frame, every wheel - made it again: 300 bytes a call of garbage, with the closure below)
     const on = this._rsOn || (this._rsOn = new Float64Array(64));
@@ -3642,7 +3644,14 @@ export class KeralaTile {
         // pieces: a piece is in every cell of the grid it crosses, and counted once a cell one road was two)
         if (dist <= hw + 0.8) { const ri = ri5; if (inR < 0) { inR = ri; nIn = 1; } else if (ri !== inR) nIn = 2; }
         if (r.drawn && dr === -Infinity) {   // (its strip isn't drawn here: nothing to stand on - but see und below)
-          if (dist <= hw - 0.15) { const sf0 = this._surfAt(r, ce, cn); if (sf0 > -1e9) { und = Math.max(und, this._laid(e, n, ri5, sf0 + 0.07 + (10 - cls) * 0.004)); unC = Math.max(unC, cls); if (unR < 0) { unR = ri5; unN = 1; } else if (unR !== ri5) unN = 2; } }
+          if (dist <= hw - 0.15) { const sf0 = this._surfAt(r, ce, cn); if (sf0 > -1e9) {
+            // (each road by its nearest piece: the highest of them all was a road's own level 5 m further up the hill, 0.5 m
+            // over the junction)
+            if (unR < 0) { unR = ri5; unN = 1; }
+            const y0 = () => this._laid(e, n, ri5, sf0 + 0.07 + (10 - cls) * 0.004);
+            if (unR === ri5) { if (dist < unD) { unD = dist; unY = y0(); } } else { unN = 2; if (dist < unD2) { unD2 = dist; unY2 = y0(); } }
+            und = Math.max(unY, unY2); unC = Math.max(unC, cls);
+          } }
           continue;
         }
         const l = Math.sqrt(l2), ue = dx / l * 4, un = dz / l * 4, sf = dr > -1e9 ? -Infinity : this._surfAt(r, ce, cn);
@@ -3677,8 +3686,8 @@ export class KeralaTile {
     if (deckY > -Infinity) best = best > -Infinity && deckY > best && yRef !== undefined && yRef < (deckY + best) / 2 ? best : Math.max(best, deckY);
     // (between two decks' square ends where one bridge road runs on into another: their level, not the river's bed)
     // (a footpath across the corner fills none of it: it hid the hole from this rule, a pit 1 m deep in a hill road's bend)
-    if (gapY > -Infinity && (best === -Infinity || (mainCls > gapC && deckY === -Infinity && best < Math.min(gap1, gapY)))) best = Math.min(gap1, gapY);
-    if (unN === 2 && best > -Infinity && mainCls > unC && deckY === -Infinity && best < und) best = und;
+    if (gapY > -Infinity && (best === -Infinity || (mainCls >= 7 && mainCls > gapC && deckY === -Infinity && best < Math.min(gap1, gapY)))) best = Math.min(gap1, gapY);
+    if (unN === 2 && best > -Infinity && mainCls >= 7 && mainCls > unC && deckY === -Infinity && best < und) best = und;
     this._rsStrip = best > -Infinity;   // (a strip of its own holds the point: see KeralaWorld.groundHeight)
     if (best === -Infinity) best = runY > -Infinity ? runY : nIn >= 2 && und > -Infinity ? und : off;
     // between the two halves of a dual carriageway: the median
