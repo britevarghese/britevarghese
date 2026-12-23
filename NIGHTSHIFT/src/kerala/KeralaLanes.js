@@ -138,8 +138,11 @@ function conPts(end, d0, st, d1, turn) {
   // off to the side of the other - an S between them, out along the one and into the other: through the point where
   // they met, a 10 m gap at a Thalassery junction became a 30 m loop back across the junction, its traffic driving
   // through everyone else's)
-  if (c && d1 && turn !== 'uturn' && ((c[0] - end[0]) * d0[0] + (c[1] - end[1]) * d0[1] < 0 || (st[0] - c[0]) * d1[0] + (st[1] - c[1]) * d1[1] < 0)) {
-    const k = chord / 3, out = [];
+  // (and back the way it came, all but: two roads leaving a junction a few degrees apart. The two lines meet far out the
+  // other side, and the turn went out there, 8 m past the end of both roads and into the canal beyond: 6 m at the most)
+  const back = c && d1 && turn !== 'uturn' && d0[0] * d1[0] + d0[1] * d1[1] < -0.5 && hyp(c[0] - end[0], c[1] - end[1]) > 11;
+  if (back || c && d1 && turn !== 'uturn' && ((c[0] - end[0]) * d0[0] + (c[1] - end[1]) * d0[1] < 0 || (st[0] - c[0]) * d1[0] + (st[1] - c[1]) * d1[1] < 0)) {
+    const k = back ? 8 : chord / 3, out = [];
     const p1 = [end[0] + d0[0] * k, end[1] + d0[1] * k], p2 = [st[0] - d1[0] * k, st[1] - d1[1] * k];
     for (let i = 0; i <= 8; i++) {
       const t = i / 8, u = 1 - t, a = u * u * u, b = 3 * u * u * t, e = 3 * u * t * t, f = t * t * t;

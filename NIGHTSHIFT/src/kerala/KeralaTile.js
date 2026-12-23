@@ -1147,7 +1147,7 @@ export class KeralaTile {
   }
 
   // (a generator: it pauses every few milliseconds, the world spreading it over frames)
-  *_gradeRoads() {
+  *_gradeRoads(again = false) {
     const N = this.gn, S = this.gs, pre = this.h.slice(), H = this.h, h0r = this.h0r;
     const Ws = new Float32Array(N * N), Ys = new Float32Array(N * N), Am = new Float32Array(N * N), Cap = new Float32Array(N * N).fill(Infinity);
     // each road's own smoothed profile first; then where roads meet they share one height, each road easing to it
@@ -1363,7 +1363,7 @@ export class KeralaTile {
           if (P.length && q === 0) { own.push([ei, i, P.length - 1]); continue; }   // the shared joint
           // (raised only over the road beneath: within ~22 m of where it crosses; the ramps do the rest)
           own.push([ei, i, P.length]); P.push(x.P[i]); raw.push(x.raw[i]); water.push(x.water[i]); across.push(x.across[i]); ring.push(ringY.get(x)); over.push(x.over && x.cross.some(([ce, cn]) => hyp(ce - x.P[i][0], cn - x.P[i][1]) < 22));
-          brg.push(x.r.flags & 2 ? x.r.cls : 0);
+          brg.push((x.r.flags & 34) === 2 ? x.r.cls : 0);   // (32: a bridge that ends at the edge or just past it - see tools/kerala/edge_bridges.mjs)
         }
       }
       const D = [0]; for (let i = 1; i < P.length; i++) D.push(D[i - 1] + hyp(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
@@ -1535,6 +1535,9 @@ export class KeralaTile {
         }
         // (a bridge at the tile's edge: exactly the level both halves know, whatever is higher further on coming down to it)
         for (const a of atEdge) { ex[a] = want[a] - prof[a]; for (let i = 0; i < P.length; i++) ex[i] = Math.min(ex[i], ex[a] + Math.abs(D[i] - D[a]) * 0.1); }
+        // (and an end at the edge that is no bridge: down on the ground there, however near the bridge is, and whatever
+        // the chain's other end does)
+        for (const a of [0, P.length - 1]) if (edge[a] < 0.5 && !atEdge.includes(a)) for (let i = 0; i < P.length; i++) ex[i] = Math.min(ex[i], Math.abs(D[i] - D[a]) * 0.12);
         for (let i = 0; i < P.length; i++) if (ex[i] > 0) { if (ex[i] > 0.3) raised[i] = 1; prof[i] += ex[i]; }
       }
       // back to the pieces
@@ -1828,6 +1831,8 @@ export class KeralaTile {
       }
       for (const [R, at] of parts) for (let i = 0; i < at.length; i++) R.prof[i] = prof[at[i]];
     }
+    // (a road moved out from under a ramp: once more, where it lies now. Nothing is written to the ground before here)
+    if (!again && this._partRamps(roads)) { yield 'grade:again'; return yield* this._gradeRoads(true); }
     yield* this._settle(runs, RI);
     yield 'grade:stamp';
     // (capD, capY: how near the road the ground's point k is, and how high it may stand there; capK: the points a road reached)
@@ -1908,6 +1913,59 @@ export class KeralaTile {
     for (const R of roads) { if (this._due()) { yield 'grade:cells+'; this._ys = performance.now(); } under(R); }
   }
 
+  // A road running along beside a flyover's ramp, closer than the two are wide: as the ramp climbs, the road below was
+  // left with its edge, or half its width, under a deck a car can't pass beneath, and cars went through it. It is moved
+  // over, clear of the ramp - 6 m at the most, easing out and back; every road that meets it there comes along. Nothing
+  // moves where the two part or at the tile's edge. True if anything moved
+  _partRamps(roads) {
+    const G = 16, near = new Map(), gk = (e, n) => Math.floor(e / G) * 100000 + Math.floor(n / G);
+    for (const R of roads) for (let i = 0; i < R.P.length; i++) if (R.up[i]) { const k = gk(...R.P[i]); let L = near.get(k); if (!L) near.set(k, L = []); L.push(R, i); }
+    if (!near.size) return false;
+    const pk = ([e, n]) => Math.round(e * 4) * 100000 + Math.round(n * 4), moved = new Map();
+    for (const R of roads) {
+      const P = R.P, m = P.length, r = R.src.r; if (r.flags & 10) continue;   // (not a bridge itself, not a roundabout)
+      let off = null; const by = new Set();
+      for (let i = 0; i < m; i++) {
+        if (R.up[i]) continue;
+        const a = P[Math.max(0, i - 1)], b = P[Math.min(m - 1, i + 1)], l = hyp(b[0] - a[0], b[1] - a[1]) || 1, de = (b[0] - a[0]) / l, dn = (b[1] - a[1]) / l, [e, n] = P[i];
+        for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) {
+          const L = near.get((Math.floor(e / G) + x) * 100000 + Math.floor(n / G) + y); if (!L) continue;
+          for (let j = 0; j < L.length; j += 2) {
+            const O = L[j], q = L[j + 1]; if (O === R || q + 1 >= O.P.length) continue;
+            const [ae, an] = O.P[q], [be, bn] = O.P[q + 1], ve = be - ae, vn = bn - an, l2 = ve * ve + vn * vn || 1, t = ((e - ae) * ve + (n - an) * vn) / l2;
+            if (t < 0 || t > 1 || Math.abs(ve * de + vn * dn) < 0.85 * Math.sqrt(l2)) continue;   // (alongside it, not crossing)
+            const up = O.prof[q] + (O.prof[q + 1] - O.prof[q]) * t - R.prof[i]; if (up < 0.45 || up > 4) continue;
+            const c = (ae + ve * t - e) * -dn + (an + vn * t - n) * de, need = O.hw + R.hw + 0.4 - Math.abs(c);
+            if (need <= 0.1 || need > 6 || Math.abs(c) < 1) continue;
+            off ||= new Float64Array(m); by.add(O);
+            if (need > Math.abs(off[i])) off[i] = c > 0 ? -need : need;
+          }
+        }
+      }
+      if (!off) continue;
+      const D = [0]; for (let i = 1; i < m; i++) D.push(D[i - 1] + hyp(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+      const o2 = off.slice(), cap = new Float64Array(m).fill(Infinity);
+      for (let i = 0; i < m; i++) if (off[i]) for (const s of [1, -1]) for (let j = i + s; j >= 0 && j < m; j += s) { const w = Math.abs(off[i]) - Math.abs(D[j] - D[i]) * 0.14; if (w <= 0) break; if (w > Math.abs(o2[j])) o2[j] = Math.sign(off[i]) * w; }
+      // (where it leaves the ramp's own road, and at the tile's edge, it stays)
+      const fixed = new Set(); for (const O of by) for (const [, k] of O.joins) fixed.add(k);
+      const at = R.joins.filter(([, k]) => fixed.has(k)).map(([i]) => i);
+      for (let i = 0; i < m; i++) { cap[i] = Math.max(0, Math.min(P[i][0], P[i][1], TILE - P[i][0], TILE - P[i][1]) - 2) * 0.14; for (const a of at) cap[i] = Math.min(cap[i], Math.abs(D[i] - D[a]) * 0.3); }
+      const pts = [];
+      for (let i = 0; i < m; i++) {
+        const o = Math.max(-cap[i], Math.min(cap[i], o2[i])), own = R.src.at[i] >= 0;
+        if (Math.abs(o) < 0.05) { if (own || o2[i - 1] || o2[i + 1]) pts.push(P[i]); continue; }
+        const a = P[Math.max(0, i - 1)], b = P[Math.min(m - 1, i + 1)], l = hyp(b[0] - a[0], b[1] - a[1]) || 1, q = [P[i][0] - (b[1] - a[1]) / l * o, P[i][1] + (b[0] - a[0]) / l * o];
+        if (own) moved.set(pk(P[i]), [q, r]);
+        pts.push(q);
+      }
+      r.pts = pts;
+    }
+    if (!moved.size) return false;
+    for (const r of this.roads) for (let i = 0; i < r.pts.length; i++) { const q = moved.get(pk(r.pts[i])); if (q && q[1] !== r) r.pts[i] = q[0]; }
+    this._rg = null; this._overC = null; this._deckC = null;
+    return true;
+  }
+
   // Wherever two roads' strips lie over one another they are one surface, whatever the map says of how they meet: two
   // lanes side by side 4 m apart, one ending beside another, a road folded back on itself in a hairpin. Joined only at
   // the points they share, they stood up to 4.6 m apart there, and a wheel dropped from one onto the other (a sweep of
@@ -1920,9 +1978,16 @@ export class KeralaTile {
     yield 'grade:settle';
     // (at the tile's edge the level both tiles agree on, before any junction moved it: one 17 m from the edge had lifted
     // a road's end there by a metre. Where roads meet right on the edge, the greatest one's)
-    { const rim = new Map(), rk = ([e, n]) => Math.round(e) * 10000 + Math.round(n);
-      for (const q of runs) for (const [R] of q.parts) for (const [i, y] of R.rim) { const k = rk(R.P[i]), o = rim.get(k); if (!o || R.cls < o[1]) rim.set(k, [y, R.cls]); }
-      for (const q of runs) for (const [R] of q.parts) for (const [i] of R.rim) R.prof[i] = rim.get(rk(R.P[i]))[0]; }
+    // (and where two roads' strips cross the edge side by side, one level for both: two lanes 3 m apart stood 0.9 m apart
+    // there, and neither tile could move its half without parting it from the other's)
+    { const rim = [];
+      for (const q of runs) for (const [R] of q.parts) for (const [i, y] of R.rim) rim.push({ R, i, y, e: R.P[i][0], n: R.P[i][1] });
+      rim.sort((p, q) => p.R.cls - q.R.cls || p.e + p.n - q.e - q.n || p.y - q.y);
+      for (let j = 0; j < rim.length; j++) {
+        const p = rim[j];
+        for (let k = 0; k < j; k++) { const o = rim[k], d = hyp(o.e - p.e, o.n - p.n); if (d < 1.5 || (d < o.R.hw + p.R.hw + 0.2 && Math.abs(o.y - p.y) < 1.6)) { p.y = o.y; break; } }
+        p.R.prof[p.i] = p.y;
+      } }
     // every chain's points in one row: where, how high, how far to the next
     let M = 0; for (const q of runs) { q.o = M; M += q.C.length; }
     const E = new Float64Array(M), Nn = new Float64Array(M), Y = new Float64Array(M), D = new Float64Array(M), Rn = new Int32Array(M), Hw = new Float32Array(M), Cl = new Float32Array(M), Up = new Uint8Array(M), Fix = new Uint8Array(M), Run = new Int32Array(M);
@@ -1959,10 +2024,14 @@ export class KeralaTile {
       const K = Math.max(1, Math.ceil(len / 1.4)), end = last(g + 1);
       for (let k = 0; k < K + (end ? 1 : 0); k++) {
         const v = k / K, ce = E[g] + le * v, cn = Nn[g] + ln * v, tip = (k === 0 && (g === 0 || Run[g - 1] !== Run[g])) || (k === K && end); near.clear();
+        // (at a corner its edge lies where the strip's does, square to neither leg: the outside of a hairpin's tip hung
+        // over the lane beside it unseen, 0.9 m up)
+        let me1 = ne, mn1 = nn;
+        if (k === 0 && g > 0 && Run[g - 1] === Run[g]) { const ae = E[g + 1] - E[g - 1], an = Nn[g + 1] - Nn[g - 1], l = hyp(ae, an); if (l > 0.3) { me1 = -an / l; mn1 = ae / l; } }
         for (const j of cand) {
           const de = E[j + 1] - E[j], dn = Nn[j + 1] - Nn[j], l2 = de * de + dn * dn || 1, self = Run[j] === Run[g], upj = Up[j] || Up[j + 1];
           for (let s = -1; s <= 1; s++) {
-            const e = ce + ne * s * hw * 0.85, n = cn + nn * s * hw * 0.85, u = Math.max(0, Math.min(1, ((e - E[j]) * de + (n - Nn[j]) * dn) / l2)), d = hyp(E[j] + de * u - e, Nn[j] + dn * u - n);
+            const e = ce + me1 * s * hw * 0.85, n = cn + mn1 * s * hw * 0.85, u = Math.max(0, Math.min(1, ((e - E[j]) * de + (n - Nn[j]) * dn) / l2)), d = hyp(E[j] + de * u - e, Nn[j] + dn * u - n);
             // (its own chain: round a corner or a hairpin, where its edge lies nearer another piece of it than its own middle)
             if (self ? (s ? d > hw * 0.85 - 0.3 : d > hw || D[g] - D[j + 1] < hw * 2.2) : d > (s ? Hw[j] - 0.15 : tip ? Hw[j] + 1.5 : Hw[j] + 0.5) || ((upj || up) && d > Hw[j] * 0.8 && !(tip && !s))) continue;
             // (one passing over the other: two levels. Not less than a car's height: no room to pass under that)
@@ -3033,16 +3102,22 @@ export class KeralaTile {
     const hwOf = (r) => (r.cls <= 2 && r.lanes ? Math.max(ROAD_HALF[r.cls], r.lanes * 1.75) : ROAD_HALF[r.cls]);
     const nj = this._nearJunction || (() => false);
     // the road (index) whose strip covers (e, n), besides ri, and its direction there
+    // (looked for in the squares round about too: a road is listed only in those its middle runs through, and with a
+    // square's border between the other carriageway's edge and its middle, the median was laid over its lanes, up to 6 m)
     const roadAt = (e, n, ri) => {
-      const L = this._rg.get((Math.floor(e / 25) * 1000 + Math.floor(n / 25)) | 0); if (!L) return null;
-      for (let j = 0; j < L.length; j += 6) {
-        const oi = L[j + 5] | 0; if (oi === ri) continue;
-        const o = this.roads[oi]; if (o.flags & 4 || o.cls > 8) continue;
-        const ax = L[j], az = L[j + 1], dx = L[j + 2] - ax, dz = L[j + 3] - az, l2 = dx * dx + dz * dz || 1;
-        const t = Math.max(0, Math.min(1, ((e - ax) * dx + (n - az) * dz) / l2));
-        if ((ax + dx * t - e) ** 2 + (az + dz * t - n) ** 2 < hwOf(o) ** 2) { const l = Math.sqrt(l2); return { oi, o, ux: dx / l, uz: dz / l }; }
+      if (roadGap4(this._rd, e, n) >= 4) return null;
+      let best = null, bd = Infinity;
+      for (let a = Math.floor((e - 9) / 25); a <= Math.floor((e + 9) / 25); a++) for (let b = Math.floor((n - 9) / 25); b <= Math.floor((n + 9) / 25); b++) {
+        const L = this._rg.get((a * 1000 + b) | 0); if (!L) continue;
+        for (let j = 0; j < L.length; j += 6) {
+          const oi = L[j + 5] | 0; if (oi === ri) continue;
+          const o = this.roads[oi]; if (o.flags & 4 || o.cls > 8) continue;
+          const ax = L[j], az = L[j + 1], dx = L[j + 2] - ax, dz = L[j + 3] - az, l2 = dx * dx + dz * dz || 1;
+          const t = Math.max(0, Math.min(1, ((e - ax) * dx + (n - az) * dz) / l2)), d = (ax + dx * t - e) ** 2 + (az + dz * t - n) ** 2 - hwOf(o) ** 2;
+          if (d < 0 && d < bd) { const l = Math.sqrt(l2); bd = d; best = { oi, o, ux: dx / l, uz: dz / l }; }
+        }
       }
-      return null;
+      return best;
     };
     for (let ri = 0; ri < this.roads.length; ri++) {
       const r = this.roads[ri];
@@ -3450,7 +3525,9 @@ export class KeralaTile {
         // (on its run-on past the tile's edge: only if nothing else is here - the next tile's own strip goes first)
         if (dr > -1e9 && dist <= hw && r.drawn.runOn) {
           let past = false;
-          for (const q of r.drawn.runOn) if ((e - q[0]) * q[2] + (n - q[1]) * q[3] > 0.05) { past = true; break; }
+          // (only by that end: a road curling back beyond the line across it, half a kilometre off, was 'past' it too, and
+          // where a path touched it its own surface gave way to the path's - a hole 1 m deep across a hill road)
+          for (const q of r.drawn.runOn) if ((e - q[0]) * q[2] + (n - q[1]) * q[3] > 0.05 && (e - q[0]) ** 2 + (n - q[1]) ** 2 < 225) { past = true; break; }
           if (past) { runY = Math.max(runY, yy); continue; }
         }
         if (dist <= hw) { if (nOn < 64) { on[nOn++] = cls; on[nOn++] = yy; } if (cls < mainCls || (cls === mainCls && yy > mainY)) { if (cls < mainCls) mainY = -Infinity; mainCls = cls; mainY = Math.max(mainY, yy); } } else if (yy > off) off = yy;
