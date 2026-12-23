@@ -3,7 +3,8 @@
 // tips forward, over bumps he bobs; through it all his neck keeps his head level and his eyes where he is going: into
 // the bend before the truck is there, over his shoulder backing up, a glance at a mirror or the dials now and then on
 // the straight. He breathes, and never sits quite still. On a long easy straight a hand comes off the wheel to rest on
-// the lever; changing gear, it goes there.
+// the lever; changing gear, it goes there. His eyes go where he looks before his head does, and are never still: from
+// one thing to the next, a few times in a second or two; and he blinks, more as he looks somewhere else.
 //
 // Everything eases toward where it is wanted as muscles take it there (Ease: a damped spring, no faster than people
 // move), so nothing jumps however the truck does.
@@ -45,10 +46,11 @@ export class Posture {
     this.s = {
       lean: new Ease(6.5, 0.6), nod: new Ease(6, 0.65), bob: new Ease(15, 0.45), twist: new Ease(5, 0.95, 2.2),
       turn: new Ease(9, 0.95, 4.5), look: new Ease(8, 0.95, 4), tilt: new Ease(7, 0.85), brace: new Ease(4, 1),
-      gas: new Ease(16, 1), brake: new Ease(16, 1),
+      gas: new Ease(16, 1), brake: new Ease(16, 1), eyeX: new Ease(45, 1, 9), eyeY: new Ease(45, 1, 9), squint: new Ease(3, 1),
     };
     this.next = 4 + seed * 5; this.glance = null; this.easy = 0; this.back = 0; this.shift = 0; this.gear = null;
-    this.out = { lean: 0, nod: 0, bob: 0, twist: 0, turn: 0, look: 0, tilt: 0, brace: 0, breath: 0, gas: 0, brake: 0, rest: false };
+    this.fix = { x: 0, y: 0, t: 0 }; this.blinkIn = 1 + seed * 3; this.shut = -1; this.was = 0;
+    this.out = { eyeX: 0, eyeY: 0, lid: 0.14, lean: 0, nod: 0, bob: 0, twist: 0, turn: 0, look: 0, tilt: 0, brace: 0, breath: 0, gas: 0, brake: 0, rest: false };
   }
 
   /**
@@ -57,6 +59,7 @@ export class Posture {
    * the wheel's turn, + to the left), gas and brake (0 to 1), gear. Returns out:
    *   lean (rad, the body over to his left), nod (the body forward), twist (the shoulders round to the left), bob (m up)
    *   turn, look, tilt: the head round to the left, down, and over to the left, on the body
+   *   eyeX, eyeY (rad, the eyes in the head: to his left, down), lid (0 as wide as they go to 1 shut)
    *   brace (0 to 1: held on tighter, the shoulders up), breath (-1 to 1), gas, brake (the feet), rest (a hand off the wheel)
    */
   update(dt, m = {}) {
@@ -94,6 +97,7 @@ export class Posture {
         this.glance = { turn: g.turn * this.side, nod: g.nod, t: g.for * (0.8 + 0.5 * this.rand()) + 0.25 };
       }
     }
+    this.face(dt, turn, look + (this.back > 0.3 || this.glance ? 0 : 0.02), rough, o);
     o.twist = S.twist.to(twist, dt);
     o.turn = S.turn.to(turn + wander(0.11, this.seed * 3) * 0.03, dt);
     o.look = S.look.to(look + o.nod * -0.75 + clamp(-pitch * 0.3, -0.12, 0.12) + wander(0.09, this.seed * 7) * 0.02, dt);
@@ -106,6 +110,31 @@ export class Posture {
     this.easy = go > 4 && Math.abs(yaw) < 0.08 && Math.abs(steer) < 0.35 && rough < 0.2 && o.brace < 0.35 ? this.easy + dt : 0;
     o.rest = this.shift > 0 || this.easy > EASY;
     return o;
+  }
+
+  /** The eyes and the lids: `turn`, `look` where he means to look (the head on its way there: out.turn, out.look). */
+  face(dt, turn, look, rough, o) {
+    const S = this.s, F = this.fix;
+    if ((F.t -= dt) <= 0) { F.t = 0.25 + 1.9 * this.rand() ** 2; F.x = (this.rand() - 0.5) * 0.17; F.y = (this.rand() - 0.5) * 0.07; }
+    o.eyeX = S.eyeX.to(clamp(turn - o.turn, -0.5, 0.5) + F.x, dt);
+    o.eyeY = S.eyeY.to(clamp(look - o.look, -0.25, 0.3) + F.y, dt);
+    // a blink: a tenth of a second down, twice that up; every few seconds, and most times the eyes go somewhere else
+    if (this.shut < 0) {
+      this.blinkIn -= dt;
+      if (Math.abs(turn - this.was) > 0.3 && this.rand() < 0.7) this.blinkIn = Math.min(this.blinkIn, 0.04);
+      if (this.blinkIn <= 0) { this.shut = 0; this.blinkIn = this.rand() < 0.15 ? 0.12 : 1.8 + 4.5 * this.rand(); }
+    }
+    this.was = turn;
+    let blink = 0;
+    if (this.shut >= 0) {
+      this.shut += dt;
+      blink = this.shut < 0.09 ? this.shut / 0.09 : Math.max(0, 1 - (this.shut - 0.09) / 0.17);
+      if (this.shut > 0.26) this.shut = -1;
+      blink = blink * blink * (3 - 2 * blink);
+    }
+    // (at rest the lids lie over the top of the iris; lower as he looks down, and as he screws them up over rough ground)
+    const rest = 0.2 + S.squint.to(0.12 * clamp(rough, 0, 1), dt) + 0.55 * Math.max(0, o.eyeY);
+    o.lid = rest + (1 - rest) * blink;
   }
 
   rand() { this.seed = (this.seed * 9301 + 0.2113) % 1; return this.seed; }

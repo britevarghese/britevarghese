@@ -758,13 +758,26 @@ crossing over the top (the hand going up the rim lets go first while the other p
 again they go back to a quarter to three. On the keys or a stick the wheel you see turns as hands turn one: after the
 front wheels, 0.64 of a turn each way at full lock, and never faster than a quick shuffle round the rim (1.4 turns a
 second, getting going and stopping as arms do), though the keys swing the front wheels over in a fifth of a second; a
-steering wheel of your own spun harder than that slides through the hands. In the cab view (C) you sit in his place and see your gloved hands on the wheel (the same driving
-gloves and sleeves as NIGHTSHIFT's); from outside, you see him through the windows. The garage and the dealer show the
-seat empty. He sits back in the seat, leaning against it: his hips 12 cm in front of the seat back's face (measured in
-each model's own seats, `hip` in `physics/trucks.js`; in the seats the game builds, 28 cm ahead of his eyes, as they are
-built). He used to be posed leaning forward with his hips 26 cm behind his eyes, which put them inside the seat back in
-every car, by 6 to 54 cm; through the Cybertruck's glass roof he could be seen sitting behind his seat, between it and
-the back bench (its eyes, and the cab view, are now 19 cm further forward, his head against the headrest).
+steering wheel of your own spun harder than that slides through the hands. His fingers lie round the rim, each joint as
+far on round it as the bone before it reaches, at the thickness that wheel's rim has, his thumbs over the near side.
+
+He sits on his seat: his hips 3 or 4 cm down in the cushion, his back along the backrest, leant as far as it leans, his
+feet on the floor (`render/Seats.js`, measured off each model's own seat; the seats the game builds give theirs). He used
+to be hung from the camera, his eyes where the cab view's are and the rest of him below: 10 to 20 cm inside the cushion
+in nearly every car, to the waist in the Willys, whose eyes looked into painted steel (they are 16 cm higher now, over
+the cowl). A man's eyes are 75 cm over the cushion he sits on, so the built seats are that far down. Where the roof is
+too low for him (the Huracán) he slides down in it.
+
+He is belted (`render/Belt.js`): the webbing is laid on his clothes once, over the shoulder by the door, down to the
+buckle and across his lap, and hung on the same bones, so it moves with his chest; a last piece runs to the slot by the
+pillar. Not in the Willys, which had none. And his face lives (`render/Face.js`, `render/Posture.js`): the model's eyes
+were fixed wide open; its lids now rest over them, blink every few seconds and as he looks elsewhere, and narrow over
+rough ground; his eyes go to the bend, the mirror or the dials before his head does, and never stay on one thing long. In
+a closed cabin he is lit as things in there are, not by the whole blue sky.
+
+In the cab view (C) you sit in his place: the arms, the hands on the wheel, the belt over your chest and your lap when
+you look down are his. (They were another model's gloved ones.) From outside, you see him through the windows. The garage
+and the dealer show the seat empty.
 
 | Truck | Price | Kind | Wheelbase | Weight | Engine | Gearbox | Low range / axles | Stock tyres | Under the diffs | Approach / departure / breakover |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -2292,8 +2305,7 @@ Porsche 911 (930) Turbo" by Lionsharp Studios; the R34, "Nissan Skyline R34 GT-R
 2008" by TGRRRR (PolyTigr); the RX-7, "Mazda RX-7 FD" by Lexyc16; the Senna, "McLaren senna" and "McLaren senna's
 tire" by hartwelkisaka; the STi, "Subaru Impreza WRX 1996" by Mac CGI; the Supra, "Toyota Supra MK IV (1994)" by
 Martin Trafas. All on Sketchfab, CC BY 4.0, see `public/assets/trucks/CREDITS.md` (converted with `tools/cars.py`).
-The driver: "indian man" by madmak21199 and his gloved hands, "Hand With Gloves" by teenjust500, on Sketchfab, CC BY
-4.0, see `public/assets/driver/CREDITS.md` (converted for NIGHTSHIFT; the meshoptimizer decoder, MIT, is in
+The driver: "indian man" by madmak21199, on Sketchfab, CC BY 4.0, see `public/assets/driver/CREDITS.md` (converted for NIGHTSHIFT; the meshoptimizer decoder, MIT, is in
 `public/vendor/three/addons/libs`). The Konkan Coast's ground: elevation from SRTM 1 arc-second, courtesy of the U.S.
 Geological Survey (NASA/NGA; public domain), via the AWS Terrain Tiles (Mapzen); land cover © ESA WorldCover project
 2021 / contains modified Copernicus Sentinel data (2021) processed by the ESA WorldCover consortium, CC BY 4.0; see

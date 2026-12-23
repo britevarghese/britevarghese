@@ -2,6 +2,7 @@
 // any of its tracks and the camera behind it, for pictures while building (a map's data from window.mapData(id) if the
 // page is given one, else built here).
 //   trail.html?map=canyon&truck=wrangler&quality=high     then window.stand({ trail, at, view, hour })
+import { loadDriverAssets } from '../render/DriverAssets.js';
 import * as THREE from 'three';
 import { OpenWorld } from '../world/OpenWorld.js';
 import { generateRegionWith, seamsFor, needs } from '../world/BigWorldGen.js';
@@ -44,6 +45,7 @@ view.terrain.split = quality === 'ultra' ? 2.5 : 2.1;
 
 const truck = q.get('truck') || 'thar';
 await loadTruckAsset(truck);
+await loadDriverAssets();
 const spec = truckSpec(truck), car = new Vehicle(spec), model = new TruckModel(spec, q.get('paint') || '#b5532c');
 r.scene.add(model.root);
 const at = new THREE.Vector3(), fwd = new THREE.Vector3(), cam = r.camera;
@@ -157,5 +159,5 @@ const d = world.deformGrid.takeDirty();
   window.look({ ...o, yaw: Math.atan2(v.fwd.x, v.fwd.z), frames, settle: 60 });
   return { deepest: +deep.toFixed(2), sink: v.wheels.map((w) => +w.sink.toFixed(2)).join('/'), kmh: +(v.speed * 3.6).toFixed(1), live: fx.live, x: +v.pos.x.toFixed(1), z: +v.pos.z.toFixed(1), tris: r.renderer.info.render.triangles };
 };
-window.view = r; window.world = world; window.views = view;
+window.view = r; window.world = world; window.views = view; window.car = car; window.model = model;
 window.__ready = true;

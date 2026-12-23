@@ -138,7 +138,7 @@ export const TRUCKS = {
     roofY: 1.71, cabZ: 0.1, noseZ: 1.6, rackZ: -0.9,
     intakePos: [0.3, 0.92, 1.1], snorkelPos: [-0.74, 1.55, 0.36],
     winch: { fairlead: [0, 0.52, 1.62] },
-    eye: [0.31, 1.36, -0.25], hip: -0.36, hoodEye: [0, 1.22, 0.95],          // driver's eyes, the bonnet camera
+    eye: [0.31, 1.52, -0.23], hip: -0.36, hoodEye: [0, 1.22, 0.95],          // driver's eyes, the bonnet camera
     drag: { cd: 0.72, area: 2.0 },
     buoyancy: 0.33,
     shafts: [4000, 5500], drums: 'both', parts: 0.85,
@@ -535,7 +535,7 @@ export const TRUCKS = {
     // (no air intake: sealed drive units and battery)
     intakePos: [0.6, 0.9, 2.0], snorkelPos: [0.6, 0.9, 2.0],
     winch: { fairlead: [0, 0.75, 2.7] },
-    eye: [0.57, 1.5, 0.52], hip: 0.4, hoodEye: [0, 1.45, 2.05],
+    eye: [0.57, 1.5, 0.36], hoodEye: [0, 1.45, 2.05],
     drag: { cd: 0.39, area: 3.5 },
     buoyancy: 0.22,
     shafts: [11000, 13000], tyreK: 1.4, tyreLoad: 9000, parts: 1.5, tc: true,

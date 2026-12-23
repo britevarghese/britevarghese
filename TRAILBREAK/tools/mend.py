@@ -13,6 +13,7 @@ usage: python3 tools/mend.py <id> <in.glb> <out.glb>
           picture of its lens.
   under   a small place torn past sewing: a patch of paint laid just under it, shaped after what is left round it.
   bulbs   head lamps sorted into the body's paint, or their glass into the trim: lamps again.
+  panes   pieces of the windows gone to the trim, by the dirt drawn on them, hanging in the panes as shards: glass.
   lens    a head lamp's glass sorted in part with the windows' (by its height): all the lamp's, and clear.
 
 Needs numpy, scipy and pillow. CARS says what is done to which car.
@@ -29,7 +30,7 @@ CARS = {
     'huracan': dict(solid=['lambert15SG', 'lambert16SG']),
     'p930': dict(mask=['930_stickers']),
     'hauler': dict(line=[dict(trim='trim:Material', paint='paint:Material', rgb=(196, 82, 36), tol=.3, chroma=.2), dict(trim='trim:Material2', paint='paint:Material2', rgb=(196, 82, 36), tol=.3, chroma=.2)]),
-    'drover': dict(lamp=dict(trim='trim:Body', take=('paint:Body', 'tail:Body', 'trim:Body'), box=((.55, .7, -2.25), (1.0, 1.34, -1.8)), uv=(.24, .82, .56, .985), lens=[(.249, .841, .376, .970), (.384, .851, .508, .980)])),
+    'drover': dict(lamp=dict(trim='trim:Body', take=('paint:Body', 'tail:Body', 'trim:Body'), box=((.55, .7, -2.25), (1.0, 1.34, -1.8)), uv=(.24, .82, .56, .985), lens=[(.249, .841, .376, .970), (.384, .851, .508, .980)]), panes=dict(glass=('glass:Body', 'screen:Body'), trim='trim:Body', above=1.2)),
     'm4csl': dict(slits=dict(paint='paint:Car_Paint', box=((-.1, .7, -1.7), (1.1, 1.42, 1.75)), longest=.5), stitch=dict(paint='paint:Car_Paint', boxes=[((.7, .84, -1.5), (1, .93, -.67)), ((.7, .84, -.645), (1, .93, .722)), ((.7, .84, .75), (1, .93, 1.3)), ((.4, 1.1, -1.4), (.75, 1.4, -.5), None, .06), ((.05, .8, .85), (.75, 1.0, 1.35), None)], gap=.03),
         under=dict(paint='paint:Car_Paint', at=[((.55, 1.3, -1.085), .075), ((.045, .965, .975), .075)])),
     'rhino': dict(bulbs=dict(part='paint:Body', box=((.6, .7, 2.44), (1.05, .95, 2.47)))),
@@ -305,6 +306,23 @@ def lamp(car, o):
     car.parts.append(dict(name='tail:lens', mat=len(car.j['materials']) - 1, **pack(P[mine], N[mine], U[mine])))
 
 
+def panes(car, o):
+    """The trim's triangles that carry a pane of glass on, edge to edge and level with it, over `above`: the glass's."""
+    glass = [p for m in o['glass'] for p in car.of(m)]; trim = car.of(o['trim'])[0]; G = np.concatenate([p['P'][p['T']] for p in glass]); K = trim['P'][trim['T']]; A = np.concatenate([G, K]); w = weld(A.reshape(-1, 3))[0].reshape(-1, 3)
+    n, area, c = shape(A.reshape(-1, 3), np.arange(len(A) * 3).reshape(-1, 3)); longest = np.linalg.norm(A - np.roll(A, 1, 1), axis=2).max(1); mine = np.arange(len(A)) < len(G); edge = {}
+    for t in range(len(A)):
+        for a in range(3): edge.setdefault(tuple(sorted((w[t, a], w[t, (a + 1) % 3]))), []).append(t)
+    todo = list(np.where(mine)[0])
+    while todo:
+        t = todo.pop()
+        for a in range(3):
+            for s in edge[tuple(sorted((w[t, a], w[t, (a + 1) % 3])))]:
+                # (level with it, no strip of a seal, over the doors' tops)
+                if not mine[s] and abs(n[s] @ n[t]) > .9 and 2 * area[s] / longest[s] > .02 and c[s][1] > o['above']: mine[s] = True; todo.append(s)
+    k = mine[len(G):]; print('  panes:', k.sum(), 'triangles,', round(area[len(G):][k].sum() * 1e4), 'cm2 to the glass')
+    g = glass[0]; m = len(g['P']); g.pop('prim', None); g['P'], g['N'], g['T'] = np.r_[g['P'], trim['P']], np.r_[g['N'], trim['N']], np.r_[g['T'], trim['T'][k] + m]; trim['T'] = trim['T'][~k]
+
+
 def lens(car, o):
     """The lamps' glass that went with the windows': the head lamps' again (and the tail lamps')."""
     heads = {s: next(p for p in car.parts if p['name'].startswith('head_' + s) and car.mat(p['mat'])['name'] == 'head:' + o['glass']) for s in 'lr'}
@@ -327,7 +345,7 @@ def main(car_id, src, dst):
         n = m['name'].split(':', 1)[1]
         if n in o.get('solid', []) and m.pop('alphaMode', None): print('  solid:', m['name'])
         if n in o.get('mask', []) and m.get('alphaMode') == 'BLEND': m['alphaMode'] = 'MASK'; print('  cut out:', m['name'])
-    for k, f in (('line', line), ('slits', slits), ('stitch', stitch), ('under', under), ('lamp', lamp), ('bulbs', bulbs), ('lens', lens)):
+    for k, f in (('line', line), ('slits', slits), ('stitch', stitch), ('under', under), ('lamp', lamp), ('bulbs', bulbs), ('panes', panes), ('lens', lens)):
         for q in (o[k] if isinstance(o.get(k), list) else [o[k]] if k in o else []): f(car, q)
     print('  triangles', was, '->', car.tris(), ' bytes', len(car.B), '->', car.save(dst))
 

@@ -17,6 +17,7 @@ import { HandTurn, WHEEL_LOCK } from './Hands.js';
 import { Person } from './Person.js';
 import { driverAssets } from './DriverAssets.js';
 import { buildCockpit, cabinWheel, cabinColumn } from './Cockpit.js';
+import { OWN_SEATS } from './Seats.js';
 import { HIP_AHEAD } from '../physics/trucks.js';
 import { Mirror, Mirrors } from './Mirrors.js';
 import { WEATHER_UNIFORMS } from './Weather.js';
@@ -964,7 +965,7 @@ function modelBody(model, asset, M, P) {
     cockpit = buildCockpit(L.interior, L.steering, model.spec.eye, L.roofMap ? (x, z) => roofAt(L.roofMap, x, z) : null, extra, model.spec);
     for (const m of extra) model.body.add(m);
     model.gauges = cockpit.gauges;
-    model.cockpitMirror = cockpit.mirror; model.cockpitLever = cockpit.lever;
+    model.cockpitMirror = cockpit.mirror; model.cockpitLever = cockpit.lever; model.cockpitSeat = cockpit.seat;
   }
   // (where its cabin is, for the paint that faces into it: a built one's, or round the driver's eyes; not a truck whose own
   // inside is bare painted steel, as the Willys', the UAZ's and the Unimog's are)
@@ -1005,6 +1006,9 @@ function modelBody(model, asset, M, P) {
   // a tail lamp drawn with its maker's picture of the lens: this truck's own copy, its red lit through the picture
   const tailPicture = (m) => {
     const c = m.clone(); c.emissive.set(0xff3018); c.emissiveMap = m.map; c.roughness = 0.25; c.metalness = 0; c.metalnessMap = c.roughnessMap = null; c.transparent = false; c.userData = { glow: 2.2 };
+    // (its back, seen through the car from the other side: the dark housing)
+    c.onBeforeCompile = (q) => { q.fragmentShader = q.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (!gl_FrontFacing) { diffuseColor.rgb = vec3(0.02); totalEmissiveRadiance = vec3(0.0); }'); };
+    c.customProgramCacheKey = () => 'lamp-picture';
     model.tailMats.push(c);
     return c;
   };
@@ -1020,7 +1024,7 @@ function modelBody(model, asset, M, P) {
   return {
     heads: L.heads, tails: [], reverse: [], ownLamps: true, ownBumpers: true, ownChassis: !!L.ownChassis,
     bumperF: L.bumperF, bumperR: L.bumperR, spare: L.spare || null, wheel: L.steering || null, frame: L.frame,
-    wheelParts: cockpit ? [cabinWheel(L.steering.r || 0.185, cockpit.look.wheel)] : wheel, wheelColumn: cockpit ? cabinColumn(cockpit.look) : null,
+    wheelParts: cockpit ? [cabinWheel(L.steering.r || 0.185, cockpit.look.wheel)] : wheel, wheelColumn: cockpit ? cabinColumn(cockpit.look) : null, wheelTube: cockpit ? cockpit.look.wheel.thick || 0.0165 : 0,
     flaps: !!L.flaps, sill: L.sill, half: L.half, roofY: L.roofY ?? L.bbox[1][1], coilY: L.coilY, bedZ: L.bedZ, ownSnorkel: !!L.ownSnorkel,
     roofMap: L.roofMap || null, bedRail: L.bedRail || null,
     // (the roof, for the rack and the light bar: if a layout leaves it out, from the tail to a metre short of the front
@@ -1224,6 +1228,15 @@ function buildParts(P, M, spec, x, base, lightBar) {
   if (b.engine) P.cyl(M.chrome, 0.032, 0.032, 0.14, [-x.frame.x - 0.12, x.frame.y + 0.02, x.bumperR.z + 0.06], { axis: 'z', mirror: true });
   // onboard air: a tank on the frame
   if (spec.tyre.compressor) P.cyl(M.alu, 0.07, 0.07, 0.5, [x.frame.x + 0.12, x.frame.y + 0.04, 0.05], { axis: 'z', seg: 14 });
+}
+
+/** The driver's seat (render/Seats.js), the roof's height over his head with it: the cabin the game built's, the model's own, or one a man would have there. */
+function driverSeat(model, asset, spec, hip) {
+  const e = spec.eye, map = asset?.layout.roofMap;
+  const s = model.cockpitSeat || (asset && !asset.layout.interior?.replace && OWN_SEATS[asset.id]) || { y: e[1] - 0.755, z: hip - 0.17, lean: 0.28, floor: e[1] - (spec.road ? 0.95 : 1.08) };
+  if (s.open || !map) return s;
+  const ys = [-0.12, 0, 0.12].flatMap((dx) => [-0.12, 0].map((dz) => roofAt(map, e[0] + dx, e[2] + dz))).filter((y) => y != null);
+  return ys.length ? { ...s, roof: Math.min(...ys) } : s;
 }
 
 /** The roof's height (m) at (x, z) from a layout's roofMap (tools/racks.py), or null off the roof. */
@@ -1447,7 +1460,8 @@ export class TruckModel {
         const A = driverAssets();
         // (his hips where the seat has them: a model's own, measured, spec.hip; the game's, a hand's breadth ahead of his eyes)
         const hip = spec.hip ?? spec.eye[2] + HIP_AHEAD;
-        this.driver = A ? new Person(A, g, w.r || 0.19, spec.eye, hip, { low: !!spec.road, lever: this.cockpitLever || asset?.layout.interior?.lever }) : new Driver(g, w.r || 0.19, spec.eye, hip);
+        const lever = this.cockpitLever || asset?.layout.interior?.lever, tube = x.wheelTube || (x.wheelParts?.length ? asset?.layout.steering?.tube * 0.92 : 0.016);
+        this.driver = A ? new Person(A, g, w.r || 0.19, spec.eye, driverSeat(this, asset, spec, hip), { lever, tube }) : new Driver(g, w.r || 0.19, spec.eye, hip);
         this.body.add(this.driver.group);
       }
     }

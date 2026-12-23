@@ -63,21 +63,22 @@ export function cabinColumn(L) {
 /**
  * Build the cabin: its mesh, the dials' face and the screen into `extra`. I: layout.interior; S: layout.steering; eye:
  * spec.eye; roofAt(x, z): the roof's height there, or null. Returns { gauges, mirror: { position, normal, w, h }, lever:
- * the gear lever's knob, wheel: cabinWheel's looks, look } for the game to drive.
+ * the gear lever's knob, wheel: cabinWheel's looks, look, seat: the driver's (as render/Seats.js has a model's own) }
+ * for the game to drive.
  */
 export function buildCockpit(I, S, eye, roofAt, extra, spec) {
   // (laid out once for each car, a tenth of a second's work, and kept with it: a change of paint or parts, or a friend in
   // the same car, takes it as it is, its dials its own)
   const key = `${eye}|${S.x},${S.y},${S.z}`;
   if (I.kept?.key !== key) I.kept = { key, ...layOut(I, S, eye, roofAt, spec) };
-  const { parts, mirror, lever, look } = I.kept;
+  const { parts, mirror, lever, look, seat } = I.kept;
   let gauges = null;
   for (const p of parts) {
     const m = p.clone();
     if (p.userData.dials) { gauges = new Gauges(look.dials, spec?.engine?.redline); m.material = new THREE.MeshBasicMaterial({ map: gauges.texture, toneMapped: false, color: 0xd0d0d0 }); }
     extra.push(m);
   }
-  return { gauges, mirror: { ...mirror, position: mirror.position.clone(), normal: mirror.normal.clone() }, lever, look };
+  return { gauges, mirror: { ...mirror, position: mirror.position.clone(), normal: mirror.normal.clone() }, lever, look, seat };
 }
 
 /** The cabin laid out: { parts (its meshes, their geometry shared by every such car), mirror, lever, look }. */
@@ -220,7 +221,8 @@ function layOut(I, S, eye, roofAt, spec) {
   else if (I.rear != null && zD0 - zBack > 0.3) for (const s of [1, -1]) { T.push(DR.low, skin((u, v) => [s * (xD - 0.012), floor + (yB - floor) * v, zD0 - 0.03 + ((I.panelTo ?? zBack) - zD0 + 0.03) * u], 10, 8)); T.add(DR.arm || L.seat.B, rbox(0.05, 0.04, 0.3, 0.016), [s * (xD - 0.035), floor + (yB - floor) * 0.62, I.rear + 0.05]); }
 
   // ---- the seats: a cushion and a back, their bolsters, seams, headrests; the belts beside them
-  const Q = L.seat, cush = Math.max(eye[1] - 0.735, floor + 0.15), lean = Math.atan2(hip - eye[2] + 0.07, 0.6), roofOver = (x, z) => (roofAt?.(x, z) ?? yT + 0.04) - 0.055;
+  // (a man's eyes are 75 cm over the cushion he sits on: lower than that under the roof, he sat in it to his waist)
+  const Q = L.seat, cush = Math.max(eye[1] - 0.8, floor + 0.12), lean = Math.atan2(hip - eye[2] + 0.07, 0.6), roofOver = (x, z) => (roofAt?.(x, z) ?? yT + 0.04) - 0.055;
   const basis = (o, ya, za) => new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(ya, za), ya, za).setPosition(...o);
   const seat = (sx, z0, w, one) => {
     const t1 = 0.16, fy = new THREE.Vector3(0, Math.sin(t1), Math.cos(t1)), fz = new THREE.Vector3(0, Math.cos(t1), -Math.sin(t1)), by = new THREE.Vector3(0, Math.cos(lean), -Math.sin(lean)), bz = new THREE.Vector3(0, Math.sin(lean), Math.cos(lean));
@@ -271,7 +273,7 @@ function layOut(I, S, eye, roofAt, spec) {
   T.tube(BLACK, [0, my + 0.03, zT - 0.075], [0, yT - 0.012, zT - 0.03], 0.007, 8);
   extra.push(T.mesh());
   for (const p of extra) p.traverse((o) => { if (o.isMesh) o.geometry.userData.cached = true; });
-  return { parts: extra, mirror, lever, look: L };
+  return { parts: extra, mirror, lever, look: L, seat: { y: cush + 0.045, z: hip - 0.155 - 0.29 * Math.tan(lean) + 0.068, lean, floor, slot: [side * (xIn - 0.045 - Math.max(0, Math.min(eye[1] - 0.1, roofOver(xIn * 0.92, zD0) - 0.2) - yB) * 0.22), Math.min(eye[1] - 0.1, roofOver(xIn * 0.92, zD0) - 0.2) + 0.01, zD0 - 0.055] } };
 }
 
 function mirrorX(g) {
