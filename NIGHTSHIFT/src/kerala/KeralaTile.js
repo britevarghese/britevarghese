@@ -2050,9 +2050,10 @@ export class KeralaTile {
       for (let k = 0; k < K + (end ? 1 : 0); k++) {
         const v = k / K, ce = E[g] + le * v, cn = Nn[g] + ln * v, tip = (k === 0 && (g === 0 || Run[g - 1] !== Run[g])) || (k === K && end); near.clear();
         // (at a corner its edge lies where the strip's does, square to neither leg: the outside of a hairpin's tip hung
-        // over the lane beside it unseen, 0.9 m up)
+        // over the lane beside it unseen, 0.9 m up. Only where it turns more than 70 degrees: at every bend, it left half as
+        // many small steps again as there were)
         let me1 = ne, mn1 = nn;
-        if (k === 0 && g > 0 && Run[g - 1] === Run[g]) { const ae = E[g + 1] - E[g - 1], an = Nn[g + 1] - Nn[g - 1], l = hyp(ae, an); if (l > 0.3) { me1 = -an / l; mn1 = ae / l; } }
+        if (k === 0 && g > 0 && Run[g - 1] === Run[g]) { const ae = E[g + 1] - E[g - 1], an = Nn[g + 1] - Nn[g - 1], l = hyp(ae, an), pe = E[g] - E[g - 1], pn = Nn[g] - Nn[g - 1]; if (l > 0.3 && pe * le + pn * ln < 0.3 * len * hyp(pe, pn)) { me1 = -an / l; mn1 = ae / l; } }
         for (const j of cand) {
           const de = E[j + 1] - E[j], dn = Nn[j + 1] - Nn[j], l2 = de * de + dn * dn || 1, self = Run[j] === Run[g], upj = Up[j] || Up[j + 1];
           for (let s = -1; s <= 1; s++) {
@@ -2073,6 +2074,7 @@ export class KeralaTile {
         for (const [j, u, d, s] of near.values()) { A.push(g); V.push(v); B.push(j); U.push(u); W.push(tip && !s ? 1 : _smooth(Math.min(1, ((s ? Hw[j] : Hw[j] + 0.7) - d) / 0.8 + 0.05))); }
       }
     }
+    // (over more than 6 m they may differ by what a road can climb on the way, 16 %: Sl)
     const Sl = new Map();
     for (const [a, ua, b, ub, L] of ties0) {
       const slack = L < 6 ? 0 : 0.16 * L;
