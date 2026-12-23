@@ -572,6 +572,20 @@ the game. Newly found problems go at the end of their section.
 - [x] Tea stalls had half their customers standing in the counter, and nobody serving. The customers are at the counter, at
   the ends of the bench and beyond it, never in the road; the stall's owner is behind it, talks with them, and stays when
   the rest run. (The stall's box stopped short of the counter: one could walk into it)
+- [x] People walked, crossed, drove and talked by the same few rules, whoever they were. There's a small model for it now,
+  trained for this game (tools/brain, 0.7 million numbers, 700 KB; src/ai runs it): what each does goes by their age, sex,
+  temper, work, the hour, the rain and what's round them. Grown-ups only, 18 to 85
+  - they walk at their own pace (1.35 m/s in their thirties, 1.08 in their eighties), run when they must, keep out of each
+    other's way, wait at the kerb and take the gap they'd dare; drivers follow closer or further back, and turn across
+    the traffic sooner or later. Its driving is held to a safe distance by the old rule underneath, should it misjudge
+  - they talk of some 75 subjects in words of the model's own, walking side by side or standing, and answer you: over 200
+    conversations none malformed, nobody called by a form of address that doesn't fit their age and sex
+  - the old stoop, talk slower, and some go with a stick
+  - it learned from streets copied out of the game, published figures by age, some figures set by hand, and conversations
+    written for it: not from recordings of real people (tools/brain/README.md says which is which)
+- [x] Walkers went up and down one piece of a road for ever. They go on into the next one, round corners and over junctions
+- [x] Everybody on a pavement stood in it, to the ankles, on a slope to the shins: the kerbs, slabs and ramps were only drawn.
+  People, police and you on foot stand on what one sees there (feet more than 6 cm off: 28 in 100 looks, now under 2)
 
 ## Roads and world
 - [x] The game hung for a moment every so often while driving: building each new 2 km piece of the map ran some
