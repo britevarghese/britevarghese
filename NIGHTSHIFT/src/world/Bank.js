@@ -74,7 +74,7 @@ function closedFront(W, c, side, half) {
   const [ax, az] = toWorld(c, nx * (half + 0.3), nz * (half + 0.3)), [bx, bz] = toWorld(c, nx * (half + reach), nz * (half + reach));
   const list = W.collision.query(Math.min(ax, bx) - 2, Math.min(az, bz) - 2, Math.max(ax, bx) + 2, Math.max(az, bz) + 2, []);
   for (const b of list) {
-    if (b === c || !(b.kind === 'barrier' || b.bld)) continue;
+    if (b === c || b.porch || !(b.kind === 'barrier' || b.bld)) continue;
     for (const o of [-1, 0, 1]) {
       for (let t = 0; t <= 1; t += 0.05) {
         const lx0 = tx * o, lz0 = tz * o;

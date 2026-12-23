@@ -62,10 +62,12 @@ for (const [name, [x0, z0]] of list) {
       if (out.tried >= n) break;
       // up to the middle of a long wall, 0.6 m out, facing it (the side away from the building's middle)
       const sides = c.hx >= c.hz ? [[0, c.hz + 0.6, Math.PI], [0, -(c.hz + 0.6), 0]] : [[c.hx + 0.6, 0, -Math.PI / 2], [-(c.hx + 0.6), 0, Math.PI / 2]];
+      // (one with a door of its own: to that)
+      const D = c.bld.door; if (D) { const k = D.side[1] === '+' ? 1 : -1; sides.splice(0, 2, D.side[0] === 'x' ? [k * (c.hx + 0.6), D.t, 0] : [D.t, k * (c.hz + 0.6), 0]); }
       let door = null, sx = 0, sz = 0;
       for (const [lx, lz] of sides) {
         sx = c.cx + lx * c.cos + lz * c.sin; sz = c.cz - lx * c.sin + lz * c.cos;
-        const yaw = Math.atan2(c.cx - sx, c.cz - sz);
+        const yaw = D ? c.angle + { 'x+': -Math.PI / 2, 'x-': Math.PI / 2, 'z+': Math.PI, 'z-': 0 }[D.side] : Math.atan2(c.cx - sx, c.cz - sz);
         if (!W.groundKnown(sx, sz, 2)) continue;
         s.x = sx; s.z = sz; s.y = W.groundHeight(sx, sz, s.y + 2); s.yaw = yaw; s.vx = s.vz = 0;
         door = I.doorAt(s.x, s.z, s.yaw);

@@ -117,6 +117,7 @@ export class Heist {
     g.police.bustHold = true;
     // the bank's door: walked into with its own layout
     g.interiors.custom ||= new Map();
+    g.world.clearPorch?.(site.c);
     g.interiors.custom.set(site.c, { builder: (I, c, door) => this._buildInside(I, c, door), side: site.side, t: 0, word: 'go into the bank' });
     return true;
   }

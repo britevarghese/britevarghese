@@ -1094,6 +1094,17 @@ the game. Newly found problems go at the end of their section.
   third of the buildings round Kannur (22,465 of 73,058) have over a metre of slope under them. The floor is at the high
   side now, on a base of cement or laterite down to the ground on the others; shops are level with their street
 - [x] Garden walls stopped up to a metre short of their corners, and odd slabs a metre long stood alone in the grass
+- [x] No house had a door: windows all round and no way in to be seen. Each has a front now, on the side its road is: a
+    teak or painted double door with a fanlight, and before it a sit-out (oxide floor, low walls, pillars, a slab or a
+    tiled lean-to) or a landing, with as many steps as the ground falls away (src/kerala/Porches.js). Steps and floor can
+    be walked up; a house is gone into by its door and out of it onto the porch, not through any wall
+- [x] The garden gate stood in the middle of the plot's side, not before the door, was always the same blue, always shut
+    and solid: it stands before the door, in nine colours and two patterns, open, half open or shut, and a shut one swings
+    open for whoever walks up (67 of 70 doors reached on foot from the road; the other three have a neighbour's wall in
+    the way). Garden walls reach the gate's pillars and join up where they step back from a road; no tree in the way in
+- [x] Doors, gates, AC units, balconies, shop boards vanished right beside the player near the corner of a 500 m square
+    (they were shown by the distance to its middle): one mesh of each kind now holds just those in reach (NearProps.js)
+- [x] Leaves and grass had dark, blocky edges close to (their pictures were black where clear)
 - [x] Rows of houses in the same eight paints: each its own shade, fresh or faded, and its own roof tiles' colour
 
 ## Story

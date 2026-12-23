@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { mergeFast as mergeGeometries } from '../core/MergeFast.js';   // (three's, with a fast path: see there)
 import { TILE, C, ROAD_HALF } from './KeralaTile.js';
 import { cutoutTexture } from '../renderer/Textures.js';
+import { inPorch } from './Porches.js';
 import { TreeImpostors, measure, CROWN_AO, LEAF_SHEEN, LEAF_LIGHT, DITHER } from './TreeImpostors.js';
 // (not Math.hypot: a new boxed number every call)
 const hyp = (a, b) => Math.sqrt(a * a + b * b);
@@ -631,7 +632,7 @@ export class KeralaTrees {
       const cls = tile.classAt(je, jn), mix = MIX[cls];
       if (!mix || onRoad(je, jn)) continue;
       // (not in a house: a trunk through a wall or a crown through the roof; small plants may stand by the walls)
-      if (tile.inBuilding?.(je, jn, 2.2)) continue;
+      if (tile.inBuilding?.(je, jn, 2.2) || (tile._porch && inPorch(tile, je, jn, 0.5, true))) continue;
       const h = tile.heightAt(je, jn), est = (cls === C.grove || cls === C.forest || cls === C.land) && h > 40 && h < 700 ? isEstate(je, jn) : -1;
       if (est >= 0) {
         // a 2x2 block of rubber trees on a 3 m grid in the estate's row direction

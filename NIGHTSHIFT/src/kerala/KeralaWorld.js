@@ -17,6 +17,8 @@ import { KeralaRouter } from './KeralaRouter.js';
 import { KeralaTrees } from './KeralaTrees.js';
 import { KeralaTea } from './KeralaTea.js';
 import { GrassField } from './GrassField.js';
+import { porchGeometries, porchY, clearPorch, pushGates } from './Porches.js';
+import { NearProps } from './NearProps.js';
 const hyp = (a, b) => Math.sqrt(a * a + b * b);   // (Math.hypot returned a fresh boxed number each call: garbage every frame)
 
 const BASE = '/assets/world/kerala/';
@@ -172,15 +174,17 @@ export class KeralaWorld {
     this.trees = new KeralaTrees(scene, preset);
     this.trees.warm = (list) => this._warmList(list);
     this.teaBushes = new KeralaTea(scene);
+    this.nearProps = new NearProps(scene);
+    this.nearProps.setup({ ac: this.acGeo, pipe: this.pipeGeo, balc: this.balconyGeo, awning: this.awningGeo, sign: this.signGeo, crate: this.crateGeo, chair: this.chairGeo, scooter: this.scooterGeo, ...this.porchGeo }, M.klStop, !!(preset?.shadows && preset.shadows !== 'off'));
     this.grassField = new GrassField(this, scene, preset, opts.look || null);
     this.queue = [];
   }
 
-  setPreset(p) { this.preset = p; this.trees?.setPreset(p); this.grassField?.setPreset(p); if (this.lights.dyn.length !== (p.streetLights || 0)) this.lights.setDynamicCount(p.streetLights || 0); }
+  setPreset(p) { this.preset = p; this.nearProps?.setShadows(!!(p.shadows && p.shadows !== 'off')); this.trees?.setPreset(p); this.grassField?.setPreset(p); if (this.lights.dyn.length !== (p.streetLights || 0)) this.lights.setDynamicCount(p.streetLights || 0); }
 
   _opts() {
     const p = this.preset || {};
-    return { trees: this.trees, shadows: p.shadows && p.shadows !== 'off', palms: p.trees ?? 1, palmGeo: this.palmGeo, palmMat: this.palmMat, tankGeo: this.tankGeo, poleGeo: this.poleGeo, lampGeo: this.lampGeo, lampHeadGeo: this.lampHeadGeo, trafoGeo: this.trafoGeo, manholeGeo: this.manholeGeo, acGeo: this.acGeo, pipeGeo: this.pipeGeo, balconyGeo: this.balconyGeo, gateGeo: this.gateGeo, awningGeo: this.awningGeo, signGeo: this.signGeo, crateGeo: this.crateGeo, chairGeo: this.chairGeo, scooterGeo: this.scooterGeo, realScooter: !!this.scooterParts, ledges: !IS_MOBILE && (p.trees ?? 1) >= 0.7, details: (p.trees ?? 1) >= 0.7, keralaFacade: KERALA_FACADE, keralaShop: KERALA_SHOP, maxBuildings: IS_MOBILE ? 2500 : p.textureSize >= 1024 ? 9000 : 4500, edgeSink: this.edgeSink };   // (a phone: no window sunshades, fewer buildings: memory; walls, gates and props stay)
+    return { trees: this.trees, shadows: p.shadows && p.shadows !== 'off', palms: p.trees ?? 1, palmGeo: this.palmGeo, palmMat: this.palmMat, tankGeo: this.tankGeo, poleGeo: this.poleGeo, lampGeo: this.lampGeo, lampHeadGeo: this.lampHeadGeo, trafoGeo: this.trafoGeo, manholeGeo: this.manholeGeo, porchGeo: this.porchGeo, acGeo: this.acGeo, pipeGeo: this.pipeGeo, balconyGeo: this.balconyGeo, awningGeo: this.awningGeo, signGeo: this.signGeo, crateGeo: this.crateGeo, chairGeo: this.chairGeo, scooterGeo: this.scooterGeo, realScooter: !!this.scooterParts, ledges: !IS_MOBILE && (p.trees ?? 1) >= 0.7, details: (p.trees ?? 1) >= 0.7, keralaFacade: KERALA_FACADE, keralaShop: KERALA_SHOP, maxBuildings: IS_MOBILE ? 2500 : p.textureSize >= 1024 ? 9000 : 4500, edgeSink: this.edgeSink };   // (a phone: no window sunshades, fewer buildings: memory; walls, gates and props stay)
   }
 
   key(tx, tz) { return `${tx},${tz}`; }
@@ -362,7 +366,7 @@ export class KeralaWorld {
     if (!this.scooterParts || !t.scooterSpots?.length) return;
     for (const m of t.scooterMeshes || []) { m.removeFromParent(); m.dispose(); }
     // the box stand-ins built before the model arrived
-    for (const c of [...t.group.children]) if (c.name === 'detail_scooter') { c.removeFromParent(); c.dispose(); }
+    if (t.near?.scooter) { t.near.scooter = null; this.nearProps?.again(); }
     t.scooterMeshes = [];
     const PAL = SCOOTER_PAL;
     const col = new THREE.Color();
@@ -551,6 +555,14 @@ export class KeralaWorld {
     this._lastH = h;
     return t._bg ? h + t.bumpAt(x, z) : h;
   }
+
+  // a house's sit-out or its steps under someone on foot at height y (-Infinity: none, or too high to step up)
+  porchY(x, z, y) { const t = this.tileAt(x, z); return t?._porch ? porchY(t, -x - t.E0, z - t.N0, y) : -Infinity; }
+
+  // someone on foot at (x, z): the gate they're at opens for them
+  pushGate(x, z, dt) { const m = pushGates(this.tileAt(x, z), x, z, dt); if (m) this.nearProps?.again(); return m === 'start'; }
+
+  clearPorch(c) { if (clearPorch(c)) this.nearProps?.again(); }
 
   // distance to a speed breaker ahead of (x, z) along (fx, fz), or -1
   bumpAhead(x, z, fx, fz, range = 30) {
@@ -769,6 +781,7 @@ export class KeralaWorld {
         if (c.isInstancedMesh) add(k, c.count); else if (['kerbs', 'compound', 'ao'].includes(k)) add(k + ' tris', c.geometry.attributes.position.count / 3);
       }
     }
+    for (const [k, K] of this.nearProps?.kinds || []) if (K.im?.visible) add(k, K.im.count);
     const tr = this.trees?.hi?.map((m) => m.count) || [];
     return [
       `env · tiles ${tiles}  detail ${this.detailOff ? 'OFF' : 'on'}  wet ${(this.wet || 0).toFixed(2)}  night ${(this.night || 0).toFixed(2)}  rain ${(env.rain || 0).toFixed(2)}`,
@@ -920,6 +933,7 @@ export class KeralaWorld {
     this.trees?.update(camera, this.tiles);
     this.teaBushes?.update(dt, camera, this);
     this.grassField?.update(dt, this.focus || p);
+    this.nearProps?.update(p, this.tiles, this.detailOff);
     this._treeColliders(this.focus || p);
     // the Kerala road follows the shared road's wet / dry look
     const R = this.M?.klRoad, B = this.M?.road;
@@ -973,7 +987,11 @@ export class KeralaWorld {
               if (!k) c.visible = false;
             }
           }
-          else if (c.userData.cc) c.visible = near && hyp(-(t.E0 + c.userData.cc[0]) - p.x, t.N0 + c.userData.cc[1] - p.z) < (c.userData.far || 650);
+          else if (c.userData.cc) {
+            // (by its square's nearest edge, not its middle: a garden wall by the square's corner was gone at 50 m)
+            const U = c.userData, h = U.cc[0] % 250 ? 125 : 250;
+            c.visible = near && hyp(Math.max(0, Math.abs(-(t.E0 + U.cc[0]) - p.x) - h), Math.max(0, Math.abs(t.N0 + U.cc[1] - p.z) - h)) < (U.far || 380);
+          }
         }
       }
     }
@@ -1004,13 +1022,6 @@ function detailGeometries() {
   k.add(new THREE.BoxGeometry(1, 0.04, 0.05).translate(0, 0.95, 1.06), 0x3a3a3a);
   for (let i = 0; i < 5; i++) k.add(new THREE.BoxGeometry(0.025, 0.4, 0.025).translate(-0.4 + i * 0.2, 0.76, 1.06), 0x3a3a3a);
   const balconyGeo = k.done();
-  // house gate in a compound wall: two plastered pillars with caps, a painted steel gate between them
-  k = kit();
-  for (const x of [-1.5, 1.5]) { k.add(new THREE.BoxGeometry(0.42, 1.75, 0.42).translate(x, 0.88, 0), 0xd6d0c2); k.add(new THREE.BoxGeometry(0.52, 0.12, 0.52).translate(x, 1.81, 0), 0x9a6040); }
-  k.add(new THREE.BoxGeometry(2.6, 0.06, 0.05).translate(0, 1.35, 0), 0x2a4a6a);
-  k.add(new THREE.BoxGeometry(2.6, 0.06, 0.05).translate(0, 0.25, 0), 0x2a4a6a);
-  for (let i = 0; i < 6; i++) k.add(new THREE.BoxGeometry(0.035, 1.1, 0.035).translate(-1.15 + i * 0.46, 0.8, 0), 0x2a4a6a);
-  const gateGeo = k.done();
   // shop awning: a sloping sheet 1 m wide (scaled to the bay), 1.3 m deep, on two thin poles at the front
   // (white so the instance colour paints it)
   k = kit();
@@ -1045,7 +1056,7 @@ function detailGeometries() {
   k.add(new THREE.BoxGeometry(0.62, 0.04, 0.04).translate(0, 0.92, 0.46), 0x2a2a2a);     // handlebar
   k.add(new THREE.BoxGeometry(0.18, 0.12, 0.08).translate(0, 0.86, 0.56), 0xe8e8e0);     // headlamp cowl
   const scooterGeo = k.done();
-  return { acGeo, pipeGeo, balconyGeo, gateGeo, awningGeo, signGeo, crateGeo, chairGeo, scooterGeo };
+  return { porchGeo: porchGeometries(kit), acGeo, pipeGeo, balconyGeo, awningGeo, signGeo, crateGeo, chairGeo, scooterGeo };
 }
 
 const SCOOTER_PAL = [0xe8e8e8, 0x1a1a1a, 0x8a1a1a, 0x2a3a6a, 0x9a9a9a, 0x5a6a5a, 0xc8a020];

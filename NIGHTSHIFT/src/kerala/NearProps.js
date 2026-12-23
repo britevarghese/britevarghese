@@ -1,0 +1,69 @@
+// The small things on and round the buildings - doors, sit-outs, steps, gates, AC units, drainpipes, balconies, awnings,
+// shop boards, crates, chairs: one instanced mesh of each kind for the whole world, holding just those within reach of the
+// camera. They were a mesh for each 500 m square, shown by the distance to the square's middle: by a corner of one,
+// 354 m from it, its gates and AC units weren't drawn at all, right beside the player - and in the middle, a town's
+// thousand doors were drawn for the thirty to be seen.
+import * as THREE from 'three';
+
+export const NEAR = { ac: 170, pipe: 130, balc: 330, post: 260, gate: 230, gate2: 230, awning: 260, sign: 260, crate: 110, chair: 110, scooter: 60, door: 240, slab: 330, flat: 330, tiled: 330 };
+const STEP = 12;   // metres the camera goes before they're picked out again
+
+export class NearProps {
+  constructor(scene) { this.scene = scene; this.kinds = new Map(); this.near = []; this.again(); }
+
+  // picked out afresh at the next frame
+  again() { this.x = NaN; this.z = 0; this.sig = 0; }
+
+  // geo: { kind: geometry }
+  setup(geo, mat, shadows) { for (const [k, g] of Object.entries(geo)) if (g && !this.kinds.has(k)) this.kinds.set(k, { g, mat, im: null, cap: 0, shadow: shadows && k !== 'pipe' && k !== 'door' }); }
+
+  setShadows(on) { for (const [k, K] of this.kinds) { K.shadow = on && k !== 'pipe' && k !== 'door'; if (K.im) K.im.castShadow = K.shadow; } }
+
+  _mesh(k, K, n) {
+    if (K.im) { K.im.removeFromParent(); K.im.dispose(); }
+    K.cap = Math.max(32, Math.ceil(n * 1.4));
+    const im = K.im = new THREE.InstancedMesh(K.g, K.mat, K.cap); im.name = 'near_' + k;
+    im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(K.cap * 3).fill(1), 3);
+    im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    im.castShadow = K.shadow; im.receiveShadow = true; im.frustumCulled = false; im.matrixAutoUpdate = false;
+    this.scene.add(im); return im;
+  }
+
+  // tiles: those built, each with near = { kind: 16 lists, a 500 m square each, of 15 numbers (a 3 x 4 matrix by columns, a colour) }
+  update(p, all, off) {
+    if (off) { for (const K of this.kinds.values()) if (K.im) K.im.visible = false; this.x = NaN; return; }
+    const tiles = this.near; let sig = 0; tiles.length = 0;
+    for (const t of all.values()) if (t.near && Math.abs(-p.x - t.E0 - 1000) < 1400 && Math.abs(p.z - t.N0 - 1000) < 1400) { tiles.push(t); sig = (sig * 31 + t.tx * 8191 + t.tz) | 0; }
+    if (sig === this.sig && Math.abs(p.x - this.x) < STEP && Math.abs(p.z - this.z) < STEP) return;
+    this.sig = sig; this.x = p.x; this.z = p.z;
+    const ox = Math.round(p.x), oz = Math.round(p.z);
+    for (const [k, K] of this.kinds) {
+      const R = NEAR[k] || 200, R2 = R * R; let n = 0;
+      for (let pass = 0; pass < 2; pass++) {
+        // (counted, then written: a mesh too small for them is made again)
+        if (pass) { if (!n) { if (K.im) K.im.visible = false; break; } if (n > K.cap) this._mesh(k, K, n); n = 0; }
+        const M = pass && K.im.instanceMatrix.array, C = pass && K.im.instanceColor.array;
+        for (const t of tiles) {
+          const L = t.near?.[k]; if (!L) continue;
+          const dx = -t.E0 - ox, dz = t.N0 - oz;
+          for (let c = 0; c < 16; c++) {
+            const A = L[c]; if (!A) continue;
+            if (Math.abs(dx - (c % 4) * 500 - 250) > 250 + R || Math.abs(dz + (c >> 2) * 500 + 250) > 250 + R) continue;
+            for (let i = 0; i < A.length; i += 15) {
+              const x = A[i + 9] + dx, z = A[i + 11] + dz; if (x * x + z * z > R2) continue;
+              if (pass) {
+                const o = n * 16; M[o] = A[i]; M[o + 1] = A[i + 1]; M[o + 2] = A[i + 2]; M[o + 3] = 0; M[o + 4] = A[i + 3]; M[o + 5] = A[i + 4]; M[o + 6] = A[i + 5]; M[o + 7] = 0;
+                M[o + 8] = A[i + 6]; M[o + 9] = A[i + 7]; M[o + 10] = A[i + 8]; M[o + 11] = 0; M[o + 12] = x; M[o + 13] = A[i + 10]; M[o + 14] = z; M[o + 15] = 1;
+                C[n * 3] = A[i + 12]; C[n * 3 + 1] = A[i + 13]; C[n * 3 + 2] = A[i + 14];
+              }
+              n++;
+            }
+          }
+        }
+      }
+      if (!n) continue;
+      const im = K.im; im.count = n; im.visible = true; im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true;
+      im.position.set(ox, 0, oz); im.updateMatrix(); im.updateMatrixWorld(true);
+    }
+  }
+}

@@ -6,6 +6,7 @@
 // so a tile's group sits at (x = -E0, z = N0) and its local vertices are (x = -e, z = n). Every mesh stays in
 // local coordinates (small floats) wherever the tile is in the state.
 import { addShops, ONE, TWO } from './ShopSigns.js';
+import { addPorch, addGate, inPorch } from './Porches.js';
 import * as THREE from 'three';
 import { mergeFast as mergeGeometries } from '../core/MergeFast.js';   // (three's, with a fast path: see there)
 
@@ -2929,7 +2930,7 @@ export class KeralaTile {
       // (its normals as bytes: as floats, a seventh of a gigabyte over the tiles round the player)
       byteNormals(g);
       const m = new THREE.Mesh(g, M.klKerb); m.name = 'kerbs'; m.receiveShadow = true;
-      m.userData.cc = [(c % 8) * 250 + 125, Math.floor(c / 8) * 250 + 125]; m.userData.far = 450;
+      m.userData.cc = [(c % 8) * 250 + 125, Math.floor(c / 8) * 250 + 125]; m.userData.far = 300;
       out.push(m);
     }
     yield 'street:marks';
@@ -3760,8 +3761,9 @@ export class KeralaTile {
     const byMat = new Map(), roofsTile = [], roofsFlat = [], tanks = [], bulbs = { p: [], c: [] };
     // (the sunshades: 7 numbers each, in 250 m chunks - their meshes are made when the camera comes near: see ledgeGeometry)
     const ledges = Array.from({ length: 64 }, () => new Floats());
-    const D = { props: { ac: [], pipe: [], balc: [], gate: [], awning: [], sign: [], crate: [], chair: [], scooter: [] }, tint: { awning: [], scooter: [], sign: [] }, walls: [], ao: [] };
+    const D = { props: { ac: [], pipe: [], balc: [], post: [], gate: [], gate2: [], awning: [], sign: [], crate: [], chair: [], scooter: [] }, tint: { post: [], gate: [], gate2: [], awning: [], scooter: [], sign: [] }, walls: [], ao: [] };
     D.boards = Array.from({ length: 16 }, () => ({ p: new Floats(), n: new Floats(), u: new Floats() })); D.nb = [Math.abs(this.tx * 41 + this.tz * 67), Math.abs(this.tx * 23 + this.tz * 31)];
+    D.porch = Array.from({ length: 16 }, () => ({ door: new Floats(), slab: new Floats(), flat: new Floats(), tiled: new Floats() }));
     for (let c = 0; c < 16; c++) { D.walls.push({ p: new Floats(), c: new Floats() }); D.ao.push({ p: new Floats(), c: new Floats() }); }
     const push = (key, g) => { let l = byMat.get(key); if (!l) byMat.set(key, (l = [])); l.push(g); };
     let s = (this.tx * 2654435761 ^ this.tz * 40503) >>> 0;
@@ -4019,6 +4021,7 @@ export class KeralaTile {
         roofsFlat.push(rg);
       }
       // collider: the footprint's oriented box (principal axes)
+      let bldBox = null;
       if (area > 12) {
         // a rectangle-ish footprint gets its oriented box; an L, a wedge or a curved terrace gets a thin solid
         // slab along each wall instead (its box would cover the yard and the road beside it)
@@ -4031,7 +4034,7 @@ export class KeralaTile {
             const ceil = Math.min(fl + 3.0, top - 0.12);
             if (ceil - fl > 2.45) box.bld = { floor: fl, ceil, kind, house, shop, seed: (bi * 2654435761 ^ this.tx * 97 ^ this.tz * 31) >>> 0 };
           }
-          this.colliders.push(box);
+          this.colliders.push(box); if (box.bld) bldBox = box;
         }
         else for (let i = 0; i < n; i++) {
           const [e1, n1] = ring[i], [e2, n2] = ring[(i + 1) % n], L = hyp(e2 - e1, n2 - n1);
@@ -4041,7 +4044,7 @@ export class KeralaTile {
           this.colliders.push({ cx: -(this.E0 + me), cz: this.N0 + mn, hx: 0.3, hz: L / 2 + 0.15, cos: Math.cos(ang), sin: Math.sin(ang), angle: ang, h: top, kind: 'building', minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 });
         }
       }
-      return { ring, n, base, g0, top, wallTop, H, area, house, tiled, shop, street, hs, kind, ce, cn, floorH, floors, bays };
+      return { ring, n, base, g0, top, wallTop, H, area, house, tiled, shop, street, hs, kind, ce, cn, floorH, floors, bays, box: bldBox };
     };
     const finish = (B) => {
       const { ring, n, g0, wallTop, kind } = B;
@@ -4155,6 +4158,7 @@ export class KeralaTile {
         const T = A.c.room(24), o = A.c.n; T.fill(0, o, o + 24); T[o + 3] = T[o + 11] = T[o + 15] = 0.42; A.c.n = o + 24;
       }
     }
+    addPorch(this, D, B, C, TILE);   // (its door, and what is before it)
     // each shop's own front and board, over the facade's painted ones, on the sides toward a road
     if (shop) {
       let h = Math.imul(Math.round(ce * 7) ^ Math.round(cn * 13), 0x9e3779b1) >>> 0; const R = () => ((h = (Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) + 0x9e3779b9) >>> 0) / 4294967296);
@@ -4216,6 +4220,15 @@ export class KeralaTile {
     let front = -1, fd = Infinity;
     sides.forEach(([sa, sb, da, db], k) => { for (let d = 2; d <= 16; d += 2) { const p = W2(sa + da * d, sb + db * d); if (this.onRoad(p[0], p[1], 0.5, -1, 9)) { if (d < fd) { fd = d; front = k; } break; } } });
     const yard = [1.4 + rnd() * 1.2, 1.4 + rnd() * 1.2, 1.6 + rnd() * 1.4, 1.6 + rnd() * 1.4].map((m, k) => (k === front ? 3 + rnd() * 3 : m));
+    // (the front is the side its door is on: the gate straight before the door, and room for its porch and steps)
+    let doorAt = null;
+    if (B.porch) {
+      const Q = B.porch, oa = Q.un * ux - Q.ue * uy, ob = -Q.un * uy - Q.ue * ux, k = sides.reduce((m, s, i) => (s[2] * oa + s[3] * ob > sides[m][2] * oa + sides[m][3] * ob ? i : m), 0), deep = front >= 0 ? yard[front] : 4;
+      if (front >= 0 && k !== front) yard[front] = 2;
+      front = k; doorAt = [(Q.e - ce) * ux + (Q.n - cn) * uy, -(Q.e - ce) * uy + (Q.n - cn) * ux];
+      const [sa, sb, da, db] = sides[k], in0 = (sa - doorAt[0]) * da + (sb - doorAt[1]) * db;   // (how far in from the plot's side the door's wall is)
+      yard[k] = Math.max(deep, Q.out + 1.5 - in0);
+    }
     const A0 = a0 - yard[1], A1 = a1 + yard[0], B0 = b0 - yard[3], B1 = b1 + yard[2];
     const corners = [[A1, B0], [A1, B1], [A0, B1], [A0, B0]];      // sides: +a, +b, -a, -b
     const sideOf = [0, 2, 1, 3];                                  // corner edge i -> index in `sides`
@@ -4240,26 +4253,32 @@ export class KeralaTile {
     const blocked = (e, nn) => { if (e < 0.5 || nn < 0.5 || e > TILE - 0.5 || nn > TILE - 0.5) return true; const c = this.classAt(e, nn); return c === C.building || c === C.water || c === C.sea; };
     for (let i = 0; i < 4; i++) {
       const [pa, pb] = corners[i], [qa, qb] = corners[(i + 1) % 4], L = hyp(qa - pa, qb - pb), isFront = sideOf[i] === front;
-      const gate = isFront && L > 5 ? L / 2 : -1;
+      const gate = isFront && L > 5 ? (doorAt ? Math.max(1.9, Math.min(L - 1.9, ((doorAt[0] - pa) * (qa - pa) + (doorAt[1] - pb) * (qb - pb)) / L)) : L / 2) : -1;
       let run = null, last = null, kRun = 0, r0 = 0, r1 = 0;
       const P = [], end = () => { if (run && last !== run) P.push([run, last, r0, r1]); run = null; };
       // (to the corner itself: the last step fell short of it, up to a metre, and the plot's corners stood open)
       const nd = Math.max(1, Math.ceil(L - 0.05));
-      for (let q = 0; q <= nd; q++) {
-        const t = q / nd, d = t * L;
+      // (and right up to the gate's pillars: it stopped at the last whole step, a gap of up to a metre beside each)
+      const at = Array.from({ length: nd + 1 }, (_, q) => (q / nd) * L); if (gate >= 0) { at.push(gate - 1.45, gate + 1.45); at.sort((a, b) => a - b); }
+      for (const d of at) {
+        const t = d / L;
         let a = pa + (qa - pa) * t, b = pb + (qb - pb) * t, pe = ce + ux * a - uy * b, pn = cn + uy * a + ux * b, k = 0;
         // onto a road: step back toward the house until it is off the carriageway (the wall runs along the road edge)
         for (; k < 16 && this.onRoad(pe, pn, 0.7, -1, 9); k++) { a *= 0.93; b *= 0.93; pe = ce + ux * a - uy * b; pn = cn + uy * a + ux * b; }
         // (a piece is drawn straight from its first point to its last: where the step back changes, the points are
         // no longer in line, so the piece ends there; a straight run would cut across the road)
-        if (run && k !== kRun) end();
+        const step = run && k !== kRun ? last : null, r = r1;
+        if (step) end();
         kRun = k;
         const inHouse = a > a0 - 0.6 && a < a1 + 0.6 && b > b0 - 0.6 && b < b1 + 0.6;
         const own = D.wallCells.get(cell(pe, pn)), shared = own !== undefined && own !== B;
         // (and clear of a junction's corners: the corner plot's wall is set back there, so a car turning into the
         // side road has room to swing round)
-        const ok = !inHouse && !shared && !blocked(pe, pn) && !this.onRoad(pe, pn, 0.7, -1, 9) && !(gate >= 0 && Math.abs(d - gate) < 1.6) && !this._nearJunction?.(pe, pn, 3, 3);
-        if (ok) { if (own === undefined) D.wallCells.set(cell(pe, pn), B); last = [pe, pn]; r1 = d; if (!run) { run = last; r0 = d; } }
+        const ok = !inHouse && !shared && !inPorch(this, pe, pn, 0.15) && !blocked(pe, pn) && !this.onRoad(pe, pn, 0.7, -1, 9) && !(gate >= 0 && Math.abs(d - gate) < 1.44) && !this._nearJunction?.(pe, pn, 3, 3);
+        if (ok) { if (own === undefined) D.wallCells.set(cell(pe, pn), B); last = [pe, pn]; r1 = d;
+          // (joined up over the step, if that keeps off the road: stood as separate slabs with a metre's gap between)
+          if (step && ![0.25, 0.5, 0.75].some((f) => this.onRoad(step[0] + (pe - step[0]) * f, step[1] + (pn - step[1]) * f, 0.6, -1, 9))) P.push([step, last, r, d]);
+          if (!run) { run = last; r0 = d; } }
         else end();
       }
       end();
@@ -4278,11 +4297,9 @@ export class KeralaTile {
         const inRoad = (g) => [0, 1.6, -1.6].some((q) => this.onRoad(g[0] + ue * q, g[1] + un * q, 0.4, -1, 9));
         for (let s2 = 0; s2 < 16 && inRoad(g); s2++) { k *= 0.93; g = W2(ga * k, gb * k); }
         if (!blocked(...g) && !inRoad(g) && !this._nearJunction?.(g[0], g[1], 3, 3)) {
-          Z.set(-un, 0, -ue); X.crossVectors(Y, Z);
-          m4.makeBasis(X, Y, Z).setPosition(-g[0], this.heightAt(...g) - 0.05, g[1]);
-          D.props.gate.push([m4.clone(), C0]);
-          const ang = Math.atan2(-ue, un);  // collider local z runs along the wall
-          this.colliders.push({ cx: -(this.E0 + g[0]), cz: this.N0 + g[1], hx: 0.12, hz: 1.5, cos: Math.cos(ang), sin: Math.sin(ang), angle: ang, h: this.heightAt(...g) + 1.6, kind: 'barrier', minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 });
+          const Q = B.porch, way = Q ? (g[0] - Q.e) * Q.un - (g[1] - Q.n) * Q.ue : 9;
+          if (Q?.P) Q.P.way = Math.min(8, way + 2.5);   // (no tree in the way in)
+          addGate(this, D, g, ue, un, Q?.r ?? 0.9, C0, Q ? way - Q.out : 9);
         }
       }
     }
@@ -4290,26 +4307,27 @@ export class KeralaTile {
 
   *_detailMeshes(D, M, opts) {
     const out = [], cc = (c) => [(c % 4) * 500 + 250, Math.floor(c / 4) * 500 + 250];
-    const geo = { ac: opts.acGeo, pipe: opts.pipeGeo, balc: opts.balconyGeo, gate: opts.gateGeo, awning: opts.awningGeo, sign: opts.signGeo, crate: opts.crateGeo, chair: opts.chairGeo, scooter: opts.scooterGeo };
+    const geo = { ac: opts.acGeo, pipe: opts.pipeGeo, balc: opts.balconyGeo, post: opts.porchGeo?.post, gate: opts.porchGeo?.gate, gate2: opts.porchGeo?.gate2, awning: opts.awningGeo, sign: opts.signGeo, crate: opts.crateGeo, chair: opts.chairGeo, scooter: opts.scooterGeo };
     // awnings in faded tarpaulin blues, greens, reds and tin; scooters in the usual paints
-    const PAL = { awning: [0x2d5f8a, 0x2f7a4a, 0x9a3a2a, 0x8a8e94, 0xc89a2a, 0x3a4a9a, 0x8a8e94], scooter: [0xe8e8e8, 0x1a1a1a, 0x8a1a1a, 0x2a3a6a, 0x9a9a9a, 0x5a6a5a], sign: [0xc81e1e, 0x1e5ac8, 0xe8c020, 0x1e8a3a, 0xe8e8e8, 0xd85a1a] };
+    const GATE = [0x2a4a6a, 0x1c1e22, 0x24503a, 0x5a2420, 0x8a8e92, 0x4a3626, 0xd0d0cc, 0x1f3a8a, 0x3a3e44];
+    const PAL = { post: [0xffffff, 0xf4ead0, 0xe8e0d0, 0xf0d8b8, 0xd8dde0, 0xc89a80], gate: GATE, gate2: GATE, awning: [0x2d5f8a, 0x2f7a4a, 0x9a3a2a, 0x8a8e94, 0xc89a2a, 0x3a4a9a, 0x8a8e94], scooter: [0xe8e8e8, 0x1a1a1a, 0x8a1a1a, 0x2a3a6a, 0x9a9a9a, 0x5a6a5a], sign: [0xc81e1e, 0x1e5ac8, 0xe8c020, 0x1e8a3a, 0xe8e8e8, 0xd85a1a] };
     const col = new THREE.Color();
     this.scooterSpots = D.props.scooter.map(([m, c], i) => [m, c, D.tint.scooter[i]]);
+    // (each kind's places in the tile's 16 squares, 15 numbers a thing: NearProps draws those round the camera)
+    const near = this.near = {};
     for (const [k, list] of Object.entries(D.props)) {
       if (!geo[k] || (k === 'scooter' && opts.realScooter)) continue;
-      for (let c = 0; c < 16; c++) {
-        if (this._due()) { yield 'tile:bdetail+'; this._ys = performance.now(); }
-        const idx = []; list.forEach((q, i) => { if (q[1] === c) idx.push(i); });
-        const L = idx.map((i) => list[i]);
-        if (!L.length) continue;
-        const im = new THREE.InstancedMesh(geo[k], M.klStop, L.length);
-        L.forEach(([m], i) => im.setMatrixAt(i, m));
-        if (D.tint[k]) idx.forEach((j, i) => { const P = PAL[k]; im.setColorAt(i, col.set(P[Math.floor(D.tint[k][j] * P.length)])); });
-        im.computeBoundingSphere(); im.name = 'detail_' + k; im.castShadow = !!opts.shadows && k !== 'pipe';
-        im.userData.cc = cc(c); im.userData.far = 350;
-        out.push(im);
+      const n = new Uint32Array(16); for (const q of list) n[q[1]]++;
+      const L = near[k] = Array.from(n, (m) => m ? new Float32Array(m * 15) : null), P = PAL[k]; n.fill(0);
+      for (let i = 0; i < list.length; i++) {
+        if (!(i & 255) && this._due()) { yield 'tile:bdetail+'; this._ys = performance.now(); }
+        const [m, c] = list[i], e = m.elements, A = L[c], o = 15 * n[c]++;
+        for (let j = 0; j < 4; j++) { A[o + j * 3] = e[j * 4]; A[o + j * 3 + 1] = e[j * 4 + 1]; A[o + j * 3 + 2] = e[j * 4 + 2]; }
+        if (P && D.tint[k]) col.set(P[Math.floor(D.tint[k][i] * P.length)]); else col.setRGB(1, 1, 1);
+        A[o + 12] = col.r; A[o + 13] = col.g; A[o + 14] = col.b;
       }
     }
+    for (const k of ['door', 'slab', 'flat', 'tiled']) near[k] = D.porch.map((S) => S[k].n ? S[k].done() : null);
     // (the walls' normals as bytes; the shadow marks, unlit, with none)
     const mk = (A, mat, name, far, cols = 3, normals = false) => {
       if (!A.p.length) return null;
@@ -4321,18 +4339,18 @@ export class KeralaTile {
     };
     for (const [c, A] of D.walls.entries()) {
       if (this._due()) { yield 'tile:bdetail+'; this._ys = performance.now(); }
-      const m = mk(A, M.klKerb, 'compound', 400, 3, true); if (m) { m.userData.cc = cc(c); m.castShadow = !!opts.shadows; m.receiveShadow = true; out.push(m); }
+      const m = mk(A, M.klKerb, 'compound', 190, 3, true); if (m) { m.userData.cc = cc(c); m.castShadow = !!opts.shadows; m.receiveShadow = true; out.push(m); }
     }
     if (M.klBoards) for (const [c, A] of D.boards.entries()) {
       if (!A.p.length) continue;
       if (this._due()) { yield 'tile:bdetail+'; this._ys = performance.now(); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(A.p.done(), 3)); g.setAttribute('uv', new THREE.BufferAttribute(A.u.done(), 2));
       g.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(A.n.done()), 3, true));
-      const m = new THREE.Mesh(g, M.klBoards); m.name = 'boards'; m.userData.far = 400; m.userData.cc = cc(c); m.receiveShadow = true; out.push(m);
+      const m = new THREE.Mesh(g, M.klBoards); m.name = 'boards'; m.userData.far = 220; m.userData.cc = cc(c); m.receiveShadow = true; out.push(m);
     }
     if (M.klAO) for (const [c, A] of D.ao.entries()) {
       if (this._due()) { yield 'tile:bdetail+'; this._ys = performance.now(); }
-      const m = mk(A, M.klAO, 'ao', 400, 4); if (m) { m.userData.cc = cc(c); m.renderOrder = 1; out.push(m); }
+      const m = mk(A, M.klAO, 'ao', 150, 4); if (m) { m.userData.cc = cc(c); m.renderOrder = 1; out.push(m); }
     }
     return out;
   }

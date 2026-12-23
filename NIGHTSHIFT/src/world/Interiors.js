@@ -89,7 +89,9 @@ export class Interiors {
       const side = ox > oz ? (lx > 0 ? 'x+' : 'x-') : (lz > 0 ? 'z+' : 'z-');
       const along = side[0] === 'x' ? c.hz : c.hx;
       if (along < 1.4) continue;
-      const t = Math.max(-along + 0.85, Math.min(along - 0.85, side[0] === 'x' ? lz : lx));
+      const D = !this.custom?.get(c) && c.bld.door, at = D ? D.t : side[0] === 'x' ? lz : lx;
+      if (D && (side !== D.side || Math.abs((side[0] === 'x' ? lz : lx) - D.t) > 1.2)) continue;   // (in by its door, where it has one to be seen)
+      const t = Math.max(-along + 0.85, Math.min(along - 0.85, at));
       // facing the wall: the walk direction in the building's frame against the outward normal
       const fx = Math.sin(yaw), fz = Math.cos(yaw);
       const flx = fx * c.cos - fz * c.sin, flz = fx * c.sin + fz * c.cos;
@@ -134,7 +136,7 @@ export class Interiors {
     const c = A.c, f = this.game.onFoot, s = f.state;
     const p = this._toWorld(c, ...A.outside);
     s.x = p[0]; s.z = p[1]; s.vx = s.vz = 0;
-    s.y = this.game.world.layout.groundHeight(s.x, s.z, A.floor + 0.5);
+    s.y = Math.max(this.game.world.layout.groundHeight(s.x, s.z, A.floor + 0.5), this.game.world.porchY?.(s.x, s.z, A.floor + 0.5) ?? -Infinity);
     s.yaw = A.outYaw + c.angle; f.camYaw = s.yaw;
     f.camPos.set(s.x - Math.sin(s.yaw) * 3, s.y + 2, s.z - Math.cos(s.yaw) * 3);
     this.dispose();

@@ -479,7 +479,7 @@ export class OnFoot {
   }
 
   // ------------------------------------------------------------------ movement
-  _ground(x, z) { const A = this.game.interiors?.active; return A ? A.floor : this.game.world.layout.groundHeight(x, z, this.state.y); }
+  _ground(x, z) { const A = this.game.interiors?.active; if (A) return A.floor; const W = this.game.world, y = this.state.y; return Math.max(W.layout.groundHeight(x, z, y), W.porchY ? W.porchY(x, z, y) : -Infinity); }
 
   // static colliders round a point: the world's, without the building we're inside, plus its walls and furniture
   _statics(x0, z0, x1, z1, tmp) {
@@ -742,6 +742,8 @@ export class OnFoot {
     this.vy -= 9.81 * dt; s.y += this.vy * dt;
     if (s.y <= gy) { s.y = gy; this.vy = 0; }
     s.onGround = s.y <= gy + 0.02;
+    // a shut garden gate swings open for you
+    if (!g.interiors?.active && g.world.pushGate?.(s.x, s.z, dt)) g.audio?.playEvent('doorOpen', { intensity: 0.8, position: { x: s.x, y: s.y + 1, z: s.z } });
     this._resolve();
     if (this.knockT) { this.knockT = Math.max(0, this.knockT - dt); if (!this.knockT) this.knockT = 0; }
     s.speed = Math.hypot(s.vx, s.vz);
