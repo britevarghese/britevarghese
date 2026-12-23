@@ -149,8 +149,8 @@ export function shopTextures(small = false) {
 // ---------------------------------------------------------------------------------------------------- building
 // The shops along one wall: from corner (e1, n1) to (e2, n2) (the street to the right of that way), `bays` of them, the
 // floor at g0, its storey fh high: a front in each bay between pillars, its board over it, a step along the foot of it.
-// next(two): the next board's number. Into A: { p, n, u } (loose triangles). side: no fronts, only boards
-export function addShops(A, e1, n1, e2, n2, bays, g0, fh, next, R) {
+// next(two): the next board's number. Into A: { p, n, u } (loose triangles). low: the lowest ground along it
+export function addShops(A, e1, n1, e2, n2, bays, g0, fh, next, R, low = g0) {
   const L = Math.hypot(e2 - e1, n2 - n1) || 1, ox = -(n2 - n1) / L, oz = -(e2 - e1) / L, bw = L / bays, tx = -(e2 - e1) / L, tz = (n2 - n1) / L;
   const X0 = -e1, Z0 = n1, yb = g0 + fh * 0.755, y1 = g0 + fh * 0.998, paint = swatchUV(Math.floor(R() * 8)), step = swatchUV(8 + Math.floor(R() * 4));
   const vert = (a, y, d, nx, ny, nz, u, v) => { A.p.push3(X0 + tx * a + ox * d, y, Z0 + tz * a + oz * d); A.n.push3(nx * 127, ny * 127, nz * 127); A.u.push2(u, v); };
@@ -160,7 +160,7 @@ export function addShops(A, e1, n1, e2, n2, bays, g0, fh, next, R) {
   const flat = (a0, a1, y, d, s, uv) => { const q = s > 0 ? [[a0, d], [a1, d], [a1, 0], [a0, d], [a1, 0], [a0, 0]] : [[a0, 0], [a1, 0], [a1, d], [a0, 0], [a1, d], [a0, d]]; for (const [a, k] of q) vert(a, y, k, 0, s, 0, uv[0], uv[1]); };
   const box = (a0, a1, y0, yt, d, uv, up, low) => { face(a0, a1, y0, yt, d, uv); end(a0, y0, yt, d, -1, uv); end(a1, y0, yt, d, 1, uv); if (up) flat(a0, a1, yt, d, 1, uv); if (low) flat(a0, a1, y0, d, -1, uv); };
   const pw = Math.min(0.13, bw * 0.05), hs = 0.14;
-  box(0, L, g0 - 0.3, g0 + hs, 0.34, step, true, false);
+  box(0, L, Math.min(g0 - 0.3, low), g0 + hs, 0.34, step, true, false);   // (down to the ground where the street falls away)
   for (let b = 0; b <= bays; b++) box(Math.max(0, b * bw - pw), Math.min(L, b * bw + pw), g0 + hs, yb + 0.02, 0.13, paint, false, false);
   for (let b = 0; b < bays;) {
     const two = bays - b > 1 && bw < 4.4 && R() < 0.38, s = two ? 2 : 1, k = next(two), uv = boardUV(k, two), trade = FRONTS.indexOf(FRONT_OF[tradeOf(two ? k + ONE : k)]), shut = R() < 0.17;

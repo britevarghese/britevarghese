@@ -1084,6 +1084,10 @@ the game. Newly found problems go at the end of their section.
 - [x] Shopfronts on all four sides of a building, on to the neighbours' gardens: they're on the sides a street sees, the
   others have windows
 - [x] Awnings hung over the shops' names: under the boards now, and none where the street is higher than the shop's floor
+- [x] Houses on a slope stood with their windows in the hill: the ground floor was at the level of the lowest corner, and a
+  third of the buildings round Kannur (22,465 of 73,058) have over a metre of slope under them. The floor is at the high
+  side now, on a base of cement or laterite down to the ground on the others; shops are level with their street
+- [x] Garden walls stopped up to a metre short of their corners, and odd slabs a metre long stood alone in the grass
 - [x] Rows of houses in the same eight paints: each its own shade, fresh or faded, and its own roof tiles' colour
 
 ## Story

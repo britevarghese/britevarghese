@@ -3870,37 +3870,24 @@ export class KeralaTile {
       const ring = pre[bi].ring;
       if (ring.length < 3) return null;
       const area = pre[bi].area;
-      let base = Infinity;
-      for (const [e, n] of ring) base = Math.min(base, this.heightAt(e, n));
-      const g0 = base;   // ground floor level: the texture's floors start here
-      base -= 0.4;
+      const hs = ring.map(([e, n]) => this.heightAt(e, n));
+      let base = Math.min(...hs), high = Math.max(...hs, this.heightAt(pre[bi].ce, pre[bi].cn));
       // whole floors, so the roof never slices through a row of windows
       const colW = 3.2, floorH = 3.1, floors = Math.max(1, Math.round(H / floorH));
-      const top = g0 + floors * floorH;
       const house = kind === 1 || kind === 2 || (kind === 0 && H < 8.5);
       const tiled = house && area < 320 && rnd() < 0.62;
       // flat roofs have a parapet round the terrace (below the next row's window sills)
-      const wallTop = tiled ? top : top + 0.8;
       // walls: each side starts at a bay boundary and holds a whole number of window bays (the texture is
       // 8 bays x 8 floors), so windows are never cut at the corners; sides too short for a window get plain wall
-      const n = ring.length, pos = new Float32Array(n * 4 * 3), uv = new Float32Array(n * 4 * 2), idx = [], bays = [];
-      const vb = (base - g0) / (floorH * 8), vt = (wallTop - g0) / (floorH * 8);
+      const n = ring.length, us = [], bays = [];
       for (let i = 0; i < n; i++) {
         const [e1, n1] = ring[i], [e2, n2] = ring[(i + 1) % n];
         const L = hyp(e2 - e1, n2 - n1), sp = L / colW;
         let u0, u1, nb = 0;
         if (sp < 0.62) { const k = 1 + Math.floor(rnd() * 6); u0 = (k - sp / 2) / 8; u1 = (k + sp / 2) / 8; } // between two windows
         else { nb = Math.max(1, Math.round(sp)); const k = Math.floor(rnd() * 8); u0 = k / 8; u1 = (k + nb) / 8; }
-        bays.push(nb);
-        const q = i * 4;
-        pos.set([-e1, base, n1, -e2, base, n2, -e1, wallTop, n1, -e2, wallTop, n2], q * 3);
-        uv.set([u0, vb, u1, vb, u0, vt, u1, vt], q * 2);
-        idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); // outward: the x axis is mirrored
+        bays.push(nb); us.push(u0, u1);
       }
-      const wg = new THREE.BufferGeometry();
-      wg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      wg.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-      wg.setIndex(idx); fastNormals(wg);
       // facade: houses in Kerala's paint colours, shops / flats / offices concrete, places of worship white
       // Kerala plaster in a painted tint for homes and most shops / flats; churches, temples and mosques white;
       // industrial sheds corrugated metal; a few concrete office blocks
@@ -3915,7 +3902,6 @@ export class KeralaTile {
       const hr = ((h) => () => ((h = (Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) + 0x9e3779b9) >>> 0) / 4294967296))((Math.imul(bi + 1, 0x9e3779b1) ^ Math.imul(this.tx, 0x85ebca6b) ^ Math.imul(this.tz, 0xc2b2ae35)) >>> 0); hr();
       const paint = fac >= KF && kind !== 6 && kind !== 7 && kind !== 8 ? hr() : -1, v0 = 0.74 + 0.26 * Math.sqrt(hr()), bold = paint > 0.82 ? 0.3 : 0.12, tone = [0, 0, 0].map(() => (paint < 0 ? 255 : Math.round(255 * v0 * (1 - bold * hr()))));
       const shade = (g, col) => { const k = g.attributes.position.count, a = new Uint8Array(k * 3); for (let i = 0; i < k * 3; i++) a[i] = col[i % 3]; g.setAttribute('color', new THREE.BufferAttribute(a, 3, true)); };
-      if (fac >= KF) shade(wg, tone);
       // the shops are on the sides a street sees (across an empty plot too); on the others the ground floor is as the
       // floors above it, windows in a plain wall (all four sides were shopfronts, on to the neighbours' back gardens)
       let street = null;
@@ -3925,7 +3911,36 @@ export class KeralaTile {
           return [6, 13, 21].some((d) => this.nearRoad(me + un * d, mn - ue * d, 8, 9));
         });
         if (floors > 6 || !street.some((f, i) => f && bays[i])) street.fill(true);
-        for (let i = 0; i < n; i++) if (!street[i]) for (let k = 0; k < 4; k++) uv[(i * 4 + k) * 2 + 1] += 1 / 8;
+      }
+      // The ground floor's level (the texture's floors start there): the highest ground at its walls, and on the lower sides
+      // of a slope a base under it down to the ground, as houses on a hillside are built. It was the lowest corner's: a
+      // third of the houses round Kannur have over a metre of slope under them, and stood with their windows in the hill.
+      // Shops are at the level of the street they're on
+      if (shop) { let f = -Infinity; for (let i = 0; i < n; i++) if (street[i]) f = Math.max(f, hs[i], hs[(i + 1) % n]); high = Math.min(high, f); }
+      const g0 = Math.max(base, Math.min(high, base + 2.8)), top = g0 + floors * floorH, wallTop = tiled ? top : top + 0.8;
+      base -= 0.4;
+      const under = []; for (let i = 0; i < n; i++) if (Math.min(hs[i], hs[(i + 1) % n]) < g0 - 0.36) under.push(i);
+      const nv = (n + under.length) * 4, pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = [], vt = (wallTop - g0) / (floorH * 8);
+      for (let i = 0; i < n; i++) {
+        const [e1, n1] = ring[i], [e2, n2] = ring[(i + 1) % n], q = i * 4, y = under.includes(i) ? g0 : g0 - 0.4, u0 = us[i * 2], u1 = us[i * 2 + 1], up = street && !street[i] ? 1 / 8 : 0, vb = (y - g0) / (floorH * 8) + up;
+        pos.set([-e1, y, n1, -e2, y, n2, -e1, wallTop, n1, -e2, wallTop, n2], q * 3);
+        uv.set([u0, vb, u1, vb, u0, vt + up, u1, vt + up], q * 2);
+        idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); // outward: the x axis is mirrored
+      }
+      under.forEach((i, k) => {
+        const [e1, n1] = ring[i], [e2, n2] = ring[(i + 1) % n], q = (n + k) * 4, u = hyp(e2 - e1, n2 - n1) / (colW * 8);
+        pos.set([-e1, Math.min(hs[i] - 0.4, g0), n1, -e2, Math.min(hs[(i + 1) % n] - 0.4, g0), n2, -e1, g0, n1, -e2, g0, n2], q * 3);
+        uv.set([0, 0.505, u, 0.505, 0, 0.53, u, 0.53], q * 2);   // (plain wall from the texture)
+        idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2);
+      });
+      const wg = new THREE.BufferGeometry();
+      wg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      wg.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      wg.setIndex(idx); fastNormals(wg);
+      if (fac >= KF) {
+        // (the base in cement, or laterite blocks' red, or a darker coat of the walls' paint)
+        shade(wg, tone); const b = hr(), c = b < 0.4 ? [118, 114, 106] : b < 0.62 ? [122, 70, 50] : tone.map((q) => Math.round(q * 0.55)), a = wg.attributes.color.array;
+        for (let k = n * 12; k < a.length; k++) a[k] = c[k % 3];
       }
       push(fac, wg);
       if (!tiled) {
@@ -4026,7 +4041,7 @@ export class KeralaTile {
           this.colliders.push({ cx: -(this.E0 + me), cz: this.N0 + mn, hx: 0.3, hz: L / 2 + 0.15, cos: Math.cos(ang), sin: Math.sin(ang), angle: ang, h: top, kind: 'building', minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 });
         }
       }
-      return { ring, n, base, g0, top, wallTop, H, area, house, tiled, shop, street, kind, ce, cn, floorH, floors, bays };
+      return { ring, n, base, g0, top, wallTop, H, area, house, tiled, shop, street, hs, kind, ce, cn, floorH, floors, bays };
     };
     const finish = (B) => {
       const { ring, n, g0, wallTop, kind } = B;
@@ -4092,7 +4107,7 @@ export class KeralaTile {
   // terraces, balconies on two-storey houses, the compound wall round a house plot with its gate toward the road
   // (walls are solid), and a soft dark skirt where every wall meets the ground.
   _details(D, B, rnd) {
-    const { ring, n, base, g0, top, wallTop, area, house, tiled, shop, street, ce, cn, floorH, floors, bays } = B;
+    const { ring, n, base, g0, top, wallTop, area, house, tiled, shop, street, hs, ce, cn, floorH, floors, bays } = B;
     const ch = (e, nn) => Math.min(3, Math.max(0, Math.floor(e / 500))) + 4 * Math.min(3, Math.max(0, Math.floor(nn / 500)));
     const C0 = ch(ce, cn);
     const m4 = new THREE.Matrix4(), X = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3();
@@ -4145,7 +4160,7 @@ export class KeralaTile {
       let h = Math.imul(Math.round(ce * 7) ^ Math.round(cn * 13), 0x9e3779b1) >>> 0; const R = () => ((h = (Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) + 0x9e3779b9) >>> 0) / 4294967296);
       const next = (two) => (two ? (D.nb[1] = (D.nb[1] + 27) % TWO) : (D.nb[0] = (D.nb[0] + 45) % ONE));
       for (const [i, L] of edges) {
-        if (L > 2.2 && bays[i] && street[i]) addShops(D.boards[C0], ...ring[i], ...ring[(i + 1) % n], bays[i], g0, floorH, next, R);
+        if (L > 2.2 && bays[i] && street[i]) addShops(D.boards[C0], ...ring[i], ...ring[(i + 1) % n], bays[i], g0, floorH, next, R, Math.min(hs[i], hs[(i + 1) % n]) - 0.15);
       }
     }
     // shopfronts on the sides facing a road: a sloping awning per bay, a projecting sign, and the clutter out
@@ -4207,11 +4222,13 @@ export class KeralaTile {
     const laterite = rnd() < 0.35, j = 0.85 + rnd() * 0.2;
     const top0 = laterite ? [0.24 * j, 0.09 * j, 0.045 * j] : [0.36 * j, 0.35 * j, 0.32 * j], low = laterite ? [0.12, 0.05, 0.03] : [0.08, 0.09, 0.05];
     const W = D.walls[C0], HW = 1.25 + rnd() * 0.4, T = 0.1;
-    if (!D.wallCells) D.wallCells = new Set();
+    if (!D.wallCells) D.wallCells = new Map();   // (whose wall stands there: a neighbour's is shared)
     const cell = (e, nn) => Math.round(e * 2) * 100003 + Math.round(nn * 2);
-    const piece = (a, b) => {
-      const de = b[0] - a[0], dn = b[1] - a[1], L = hyp(de, dn);
+    // (x0, x1: how much further it goes at each end - at the plot's corners half its thickness, into the other wall)
+    const piece = (a, b, x0 = 0, x1 = 0) => {
+      let de = b[0] - a[0], dn = b[1] - a[1], L = hyp(de, dn);
       if (L < 0.5) return;
+      if (x0 || x1) { a = [a[0] - de / L * x0, a[1] - dn / L * x0]; b = [b[0] + de / L * x1, b[1] + dn / L * x1]; de = b[0] - a[0]; dn = b[1] - a[1]; L = hyp(de, dn); }
       const ne = -dn / L * T, nn = de / L * T, ya = this.heightAt(a[0], a[1]) - 0.1, yb = this.heightAt(b[0], b[1]) - 0.1;
       // (each face p1 p2 p3 p4, two triangles; the first two corners in c1, the others in c2)
       const at = (p, o, y, col) => { W.p.push3(-(p[0] + ne * o), y, p[1] + nn * o); W.c.push3(col[0], col[1], col[2]); };
@@ -4224,25 +4241,35 @@ export class KeralaTile {
     for (let i = 0; i < 4; i++) {
       const [pa, pb] = corners[i], [qa, qb] = corners[(i + 1) % 4], L = hyp(qa - pa, qb - pb), isFront = sideOf[i] === front;
       const gate = isFront && L > 5 ? L / 2 : -1;
-      let run = null, last = null, kRun = 0;
-      for (let d = 0; d <= L + 1e-6; d += 1) {
-        const t = Math.min(1, d / L);
+      let run = null, last = null, kRun = 0, r0 = 0, r1 = 0;
+      const P = [], end = () => { if (run && last !== run) P.push([run, last, r0, r1]); run = null; };
+      // (to the corner itself: the last step fell short of it, up to a metre, and the plot's corners stood open)
+      const nd = Math.max(1, Math.ceil(L - 0.05));
+      for (let q = 0; q <= nd; q++) {
+        const t = q / nd, d = t * L;
         let a = pa + (qa - pa) * t, b = pb + (qb - pb) * t, pe = ce + ux * a - uy * b, pn = cn + uy * a + ux * b, k = 0;
         // onto a road: step back toward the house until it is off the carriageway (the wall runs along the road edge)
         for (; k < 16 && this.onRoad(pe, pn, 0.7, -1, 9); k++) { a *= 0.93; b *= 0.93; pe = ce + ux * a - uy * b; pn = cn + uy * a + ux * b; }
         // (a piece is drawn straight from its first point to its last: where the step back changes, the points are
         // no longer in line, so the piece ends there; a straight run would cut across the road)
-        if (run && k !== kRun) { if (last !== run) piece(run, last); run = null; }
+        if (run && k !== kRun) end();
         kRun = k;
         const inHouse = a > a0 - 0.6 && a < a1 + 0.6 && b > b0 - 0.6 && b < b1 + 0.6;
-        const shared = D.wallCells.has(cell(pe, pn));
+        const own = D.wallCells.get(cell(pe, pn)), shared = own !== undefined && own !== B;
         // (and clear of a junction's corners: the corner plot's wall is set back there, so a car turning into the
         // side road has room to swing round)
         const ok = !inHouse && !shared && !blocked(pe, pn) && !this.onRoad(pe, pn, 0.7, -1, 9) && !(gate >= 0 && Math.abs(d - gate) < 1.6) && !this._nearJunction?.(pe, pn, 3, 3);
-        if (ok) { D.wallCells.add(cell(pe, pn)); last = [pe, pn]; if (!run) run = last; }
-        else { if (run && last !== run) piece(run, last); run = null; }
+        if (ok) { if (own === undefined) D.wallCells.set(cell(pe, pn), B); last = [pe, pn]; r1 = d; if (!run) { run = last; r0 = d; } }
+        else end();
       }
-      if (run && last !== run) piece(run, last);
+      end();
+      // (a length of under 1.6 m by itself, neither at a corner nor by the gate, isn't built: a slab standing in the grass)
+      for (let k = 0; k < P.length;) {
+        let m = k; while (m + 1 < P.length && P[m + 1][2] - P[m][3] < 1.3) m++;
+        const s0 = P[k][2], s1 = P[m][3], by = s0 < 0.1 || s1 > L - 0.1 || (gate >= 0 && Math.min(Math.abs(s0 - gate), Math.abs(s1 - gate)) < 2.8);
+        if (by || s1 - s0 >= 1.6) for (let q = k; q <= m; q++) piece(P[q][0], P[q][1], P[q][2] < 0.1 ? T : 0, P[q][3] > L - 0.1 ? T : 0);
+        k = m + 1;
+      }
       if (gate >= 0) {
         const t = gate / L, ga = pa + (qa - pa) * t, gb = pb + (qb - pb) * t;
         let k = 1, g = W2(ga, gb);
