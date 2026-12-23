@@ -83,7 +83,7 @@ function term(G, a, b, i, c0, c1, c2, t, w) {
 // than BEND_MAX of slope a metre (nor 4 % at once) and no slope over Pg
 const BEND = 160000, BEND_MAX = 0.025, STEEP = 3000;
 function stretchTerms(G, a, b) {
-  const { Y, Y0, D, Run, Pf, Pg, d0, d1, d2, rh } = G, n = b - a + 1, M = Y.length;
+  const { Y, Y0, D, Run, Pf, Pg, Tw, d0, d1, d2, rh } = G, n = b - a + 1, M = Y.length;
   d1.fill(0, 0, n); d2.fill(0, 0, n);
   for (let k = 0; k < n; k++) { d0[k] = Pf[a + k]; rh[k] = Pf[a + k] * Y0[a + k]; }
   for (let g = Math.max(a - 1, 0), e = Math.min(b + 1, M - 1); g <= e; g++) {
@@ -93,7 +93,7 @@ function stretchTerms(G, a, b) {
       term(G, a, b, g - 1, c0, c1, c2, c0 * Y0[g - 1] + c1 * Y0[g] + c2 * Y0[g + 1], BEND / h * (out ? 0.05 : 1));
       if (out) term(G, a, b, g - 1, c0, c1, c2, v > 0 ? lim : -lim, BEND / h);
     }
-    if (nx && g >= a) { const h = D[g + 1] - D[g], v = (Y[g + 1] - Y[g]) / h, lim = Pg[g]; if (Math.abs(v) > lim) term(G, a, b, g, -1 / h, 1 / h, 0, v > 0 ? lim : -lim, STEEP * h); }
+    if (nx && g >= a) { const h = D[g + 1] - D[g], v = (Y[g + 1] - Y[g]) / h, lim = Pg[g]; if (Math.abs(v) > lim) term(G, a, b, g, -1 / h, 1 / h, 0, v > 0 ? lim : -lim, STEEP * h * (Tw[g] < 1 ? 50 : 1)); }
   }
 }
 // solved (the matrix as L D L', then down and up) into Y1; returns how far it moved at most
@@ -1186,8 +1186,11 @@ export class KeralaTile {
       // (and whether the water is on both sides, as under a crossing: a road along a canal bank, the canal's line
       // drawn over its centre, has it on one side only)
       const across = P.map(([e, n], i) => {
-        const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], de = b[0] - a[0], dn = b[1] - a[1], l = hyp(de, dn) || 1, o = hw + 5;
-        return isW(e - dn / l * o, n + de / l * o) && isW(e + dn / l * o, n - de / l * o);
+        const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], de = b[0] - a[0], dn = b[1] - a[1], l = hyp(de, dn) || 1;
+        // (past a road beside it: a highway's two halves on one bridge each saw the other there, no water, and the
+        // bridge over a lake in Kollam was laid 2.3 m under it)
+        const wetBy = (s) => { for (const o of [hw + 5, hw + 14, hw + 24]) { const x = e - dn / l * o * s, y = n + de / l * o * s; if (isW(x, y)) return true; if (this.classAt(x, y) !== C.road) return false; } return false; };
+        return wetBy(1) && wetBy(-1);
       });
       const water = P.map(([e, n], i) => across[i] || isW(e, n));
       // (in the lowlands, the ground before the water beds were sunk, at most half a metre lower: a road beside a
@@ -2054,7 +2057,17 @@ export class KeralaTile {
       A.push(sw ? b : a); V.push(sw ? ub : ua); B.push(sw ? a : b); U.push(sw ? ua : ub); W.push(0.5);
     }
     // the steepest and the sharpest a road is let be (a highway less than a lane)
-    const steep = (g) => (Cl[g] <= 3 ? 0.13 : Cl[g] <= 5 ? 0.18 : 0.22), bendMax = BEND_MAX;
+    // (and far less round a hairpin, as one is built: its inside edge is half as long as its middle, and a road climbing
+    // 30 % round a bend 6 m wide climbed 60 % there, a car's inner wheels up a step)
+    const Tw = new Float32Array(M).fill(1);
+    for (let g = 1; g < M - 1; g++) {
+      if (Run[g - 1] !== Run[g] || last(g) || Up[g]) continue;
+      let a = g - 1, b = g + 1; while (a > 0 && Run[a - 1] === Run[g] && D[g] - D[a] < 6) a--; while (!last(b) && D[b] - D[g] < 6) b++;
+      const h1 = hyp(E[g] - E[a], Nn[g] - Nn[a]), h2 = hyp(E[b] - E[g], Nn[b] - Nn[g]); if (h1 < 3 || h2 < 3) continue;
+      const c = ((E[g] - E[a]) * (E[b] - E[g]) + (Nn[g] - Nn[a]) * (Nn[b] - Nn[g])) / (h1 * h2); if (c > 0.72) continue;
+      Tw[g] = Math.max(0.35, 1 - (0.72 - c) * 0.8);   // (44 degrees in 12 m: all of it; a right angle, and tighter: 0.4)
+    }
+    const steep = (g) => (Cl[g] <= 3 ? 0.13 : Cl[g] <= 5 ? 0.18 : 0.22) * Tw[g], bendMax = BEND_MAX;
     const bend = (g) => { const h1 = D[g] - D[g - 1], h2 = D[g + 1] - D[g]; return (Y[g + 1] - Y[g]) / h2 - (Y[g] - Y[g - 1]) / h1; };
     const mid = (g) => g > 0 && Run[g - 1] === Run[g] && !last(g), over = (g) => Math.max(0.04, bendMax * (D[g + 1] - D[g - 1]) / 2);
     // round what is out of line: the points within a cell of 64 m or its neighbours
@@ -2074,7 +2087,7 @@ export class KeralaTile {
     let stir = new Uint8Array(S.length).fill(1);
     const n1 = S.reduce((n, [a, b]) => Math.max(n, b - a + 1), 0) + 2, TA = new Float64Array(A.length), Pf = new Float64Array(M), Pg = new Float64Array(M);
     for (let g = 0; g < M; g++) { Pf[g] = Fix[g] ? 1e9 : (Up[g] ? 15 : 0.3) * ((last(g) ? 0 : D[g + 1] - D[g]) + (g && Run[g - 1] === Run[g] ? D[g] - D[g - 1] : 0) + 0.1) / 2; Pg[g] = steep(g); }
-    const G = { Y, Y0, Y1: Y.slice(), D, Run, Pf, Pg, d0: new Float64Array(n1), d1: new Float64Array(n1), d2: new Float64Array(n1), rh: new Float64Array(n1) };
+    const G = { Y, Y0, Y1: Y.slice(), D, Run, Pf, Pg, Tw, d0: new Float64Array(n1), d1: new Float64Array(n1), d2: new Float64Array(n1), rh: new Float64Array(n1) };
     for (let pass = 0; pass < 40; pass++) {
       for (let k = 0; k < A.length; k++) {
         const g = A[k], j = B[k], yb = Y[j] + (Y[j + 1] - Y[j]) * U[k], sh = Up[j] && !Up[g] ? 0 : Up[g] && !Up[j] ? 0.9 : Cl[j] === Cl[g] ? 0.5 : Cl[g] - Cl[j] > 1 ? 0.08 : 0.2;
