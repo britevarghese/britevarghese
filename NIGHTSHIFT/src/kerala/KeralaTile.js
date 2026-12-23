@@ -2013,7 +2013,11 @@ export class KeralaTile {
       for (let j = 0; j < rim.length; j++) {
         const p = rim[j];
         // (on the same edge: round a corner of the tile, the tile across one edge doesn't have the road crossing the other)
-        for (let k = 0; k < j; k++) { const o = rim[k], d = hyp(o.e - p.e, o.n - p.n); if (Math.abs(o.e - p.e) > 0.5 && Math.abs(o.n - p.n) > 0.5) continue; if (d < 1.5 || (d < o.R.hw + p.R.hw + 0.2 && Math.abs(o.y - p.y) < 1.6)) { p.y = o.y; break; } }
+        for (let k = 0; k < j; k++) { const o = rim[k], d = hyp(o.e - p.e, o.n - p.n); if (Math.abs(o.e - p.e) > 0.5 && Math.abs(o.n - p.n) > 0.5) continue; 
+          const dy = Math.abs(o.y - p.y); if (!(d < 1.5 || (d < o.R.hw + p.R.hw + 0.2 && dy < 1.6) || (d < Math.max(o.R.hw, p.R.hw) && dy < 2.6))) continue;
+          // (far apart, they meet halfway: a highway's two carriageways 5.8 m from one another lay 2.1 m apart there, and
+          // whichever gave way to the other climbed it all in 4 m)
+          if (dy > 0.8 && !o.met) { o.y = (o.y + p.y) / 2; o.R.prof[o.i] = o.y; } o.met = true; p.y = o.y; p.met = true; break; }
         p.R.prof[p.i] = p.y;
       } }
     // every chain's points in one row: where, how high, how far to the next
@@ -2067,7 +2071,7 @@ export class KeralaTile {
             // (its own chain: round a corner or a hairpin, where its edge lies nearer another piece of it than its own middle)
             if (self ? (s ? d > hw * 0.85 - 0.3 : d > hw || D[g] - D[j + 1] < hw * 2.2) : d > (s ? Hw[j] - 0.15 : tip ? Hw[j] + 1.5 : Hw[j] + 0.5) || ((upj || up) && d > Hw[j] * 0.8 && !(tip && !s))) continue;
             // (one passing over the other: two levels. Not less than a car's height: no room to pass under that)
-            if ((upj || up) && Math.abs(Y[j] + (Y[j + 1] - Y[j]) * u - Y[g] - (Y[g + 1] - Y[g]) * v) > (tip && !s ? 3.6 : 3.2)) { later.push(g, v, j, u, tip && !s ? 1 : 0.6); continue; }
+            if ((upj || up) && Math.abs(Y[j] + (Y[j + 1] - Y[j]) * u - Y[g] - (Y[g + 1] - Y[g]) * v) > (tip && !s ? 4.2 : Cl[g] >= 5 && Cl[j] <= 4 ? 2.4 : 3.2)) { later.push(g, v, j, u, tip && !s ? 1 : 0.6); continue; }
             const q = Run[j] * 3 + s + 1, o = near.get(q); if (!o || d < o[2]) near.set(q, [j, u, d, s]);
           }
         }
@@ -2116,6 +2120,8 @@ export class KeralaTile {
     const hot = new Set(), did = new Set(), hk = (g, a = 0, b = 0) => (Math.floor(E[g] / 64) + a) * 1000 + Math.floor(Nn[g] / 64) + b, heat = (g) => { if (!did.has(hk(g))) { did.add(hk(g)); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) hot.add(hk(g, a, b)); } };
     for (let k = 0; k < A.length; k++) if (Math.abs(gapAt(k)) * W[k] > 0.05) heat(A[k]);
     for (let g = 0; g < M; g++) if (mid(g) && (Math.abs(bend(g)) > over(g) * 1.5 || Math.abs(Y[g + 1] - Y[g]) > (steep(g) + 0.04) * (D[g + 1] - D[g]))) heat(g);
+    // (and where one passes over the other too low for a bus, which it is lifted for: nothing else may be wrong there)
+    for (let q = 0; q < later.length; q += 5) { const g = later[q], v = later[q + 1], j = later[q + 2], u = later[q + 3]; if (Math.abs(Y[j] + (Y[j + 1] - Y[j]) * u - Y[g] - (Y[g + 1] - Y[g]) * v) < 3.75) { heat(g); heat(j); } }
     if (!hot.size) return;
     // the stretches to work on, each solved whole (five unknowns wide at most: a point and two either side)
     const S = [];
@@ -2163,7 +2169,7 @@ export class KeralaTile {
           const d = Math.abs(Y[j] + (Y[j + 1] - Y[j]) * u - Y[g] - (Y[g + 1] - Y[g]) * v), low = d > (later[q + 4] === 1 ? 2.6 : 1.3);
           // (one that does pass over the other is lifted to where a bus fits under it, 3.8 m - unless they meet close by,
           // where it's a ramp coming down)
-          if (low) { if (d > 3.8 || !(d > 0)) continue; let meet = false; for (const i of [on[g], on[j]]) if (i >= 0) for (const o of by[i]) if (!Lf.has(o) && ((Run[A[o]] === Run[g] && Run[B[o]] === Run[j]) || (Run[A[o]] === Run[j] && Run[B[o]] === Run[g])) && hyp(E[A[o]] - E[g], Nn[A[o]] - Nn[g]) < 30) { meet = true; break; } if (meet) continue; }
+          if (low) { if (d > 3.8 || !(d > 0)) continue; let meet = false; for (const i of [on[g], on[j]]) if (i >= 0) for (const o of by[i]) if (!Lf.has(o) && ((Run[A[o]] === Run[g] && Run[B[o]] === Run[j]) || (Run[A[o]] === Run[j] && Run[B[o]] === Run[g])) && hyp(E[A[o]] - E[g], Nn[A[o]] - Nn[g]) < 12) { meet = true; break; } if (meet) continue; }
           const k = A.length; if (low) Lf.set(k, 3.8); A.push(g); V.push(v); B.push(j); U.push(u); W.push(later[q + 4]); later[q] = -1;
           const T = new Set([on[g], on[g + 1], on[j], on[j + 1]]); T.delete(-1); for (const i of T) { by[i].push(k); stir[i] = 1; any = true; for (const o of T) if (o !== i) ties[i].add(o); }
         }
@@ -2351,7 +2357,9 @@ export class KeralaTile {
       // ground ahead or behind, a ramp's strip would stand 0.1-0.3 m above them and the tyres sink into it)
       const hi = (oe, on) => yOf.exact?.(e, n) ? yOf(e + oe, n + on, e, n) : Math.max(yOf(e + oe, n + on), yOf((e + pe[0]) / 2 + oe, (n + pe[1]) / 2 + on), yOf((e + qe[0]) / 2 + oe, (n + qe[1]) / 2 + on));
       const yc = hi(0, 0);
-      let yl = Math.max(hi(ne, nn), yc - 0.25), yr = Math.max(hi(-ne, -nn), yc - 0.25);
+      // (0.8 m on its own graded surface: a side road's strip has to tilt with the main road it crosses, and by one climbing
+      // at 14 % its lower corner hung 0.4 m over it)
+      const dip = yOf.exact?.(e, n) ? 0.42 : 0.25; let yl = Math.max(hi(ne, nn), yc - dip), yr = Math.max(hi(-ne, -nn), yc - dip);
       if ((yl + yr) / 2 < yc) { const up = yc - (yl + yr) / 2; yl += up; yr += up; }  // a ridge along the middle
       pos.set([-(e + ne), yl, n + nn, -(e - ne), yr, n - nn], i * 6);
       if (rows) rows.push(e, n, ne / hw, nn / hw, yl, yr);
