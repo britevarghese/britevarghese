@@ -37,7 +37,7 @@ const HAIR = {
 // hangs, m above the ground) and what's worn below: trousers from a model, or cloth wrapped round the legs from the waist
 // down to a height (a mundu, a lungi, folded up to the knee or not; the skirt of a kurta is a wrap over leggings)
 const TOPS = {
-  man: { shirt: { from: 'alex', cloth: 'cloth_shirt', body: 'alex' }, half: { from: 'alex', cloth: 'cloth_shirt', body: 'kl_elder', cut: 1 }, plain: { from: 'kl_elder', nth: 1, cloth: null, body: 'kl_elder' }, tee: { from: 'jake', cloth: null, body: 'jake' } },
+  man: { shirt: { from: 'alex', cloth: 'cloth_shirt', body: 'alex' }, half: { from: 'alex', cloth: 'cloth_shirt', body: 'kl_elder', cut: 1 }, plain: { from: 'kl_elder', nth: 1, cloth: null, body: 'kl_elder', hem: 0.42 }, tee: { from: 'jake', cloth: null, body: 'jake' } },
   girl: { kurta: { from: 'songbird', cloth: 'cloth_blouse', body: 'songbird' } },
 };
 const LOWS = {
@@ -300,7 +300,10 @@ export function person(seed, { sex, outfit = null, age, rigs = null, west = fals
     if (w < wrapped * 0.68) P.low = { kind: 'mundu', c: pick(R, [0xf4f1e8, 0xf7f6f0, 0xefe8d6]), c2: pick(R, [0xb08a30, 0x8a1f2c, 0x1f5a3a, 0x23407a, 0x1a1a1c, 0xc85a1e, 0x6a2f7a]), pat: 'mundu', k: R(), fold: R() < 0.38 };
     else if (w < wrapped) P.low = { kind: 'lungi', c: pick(R, [0x2a4a8a, 0x1f5a4a, 0x6a2a3a, 0x3a2a5a, 0x2a2f3a, 0x7a5a2a, 0x2a6a8a, 0xb8b4a8]), c2: pick(R, [0xe8e4d8, 0x101218, 0xc8a040, 0xa03040]), pat: 'lungi', k: R(), fold: R() < 0.55 };
     else P.low = { kind: weigh(R, ['trousers', 'slacks', 'loose'], [3, 2.4, 1.2]), c: jitter(R, pick(R, TROUSERS), 0.4), pat: 'plain' };
+    // (over a kurta to the knees the cloth is let down: folded up to the knee too, it came out through the kurta)
+    if (kind === 'plain') P.low.fold = false;
     P.untucked = P.top.kind !== 'tee' && (P.low.kind === 'mundu' || P.low.kind === 'lungi' || R() < 0.45);
+    if (kind === 'plain') P.untucked = true;
     P.foot = P.low.fold || P.low.kind === 'mundu' || P.low.kind === 'lungi' || R() < 0.55 ? 'sandals' : 'shoes';
   } else if (P.rig === 'woman') {
     const kasavu = R() < 0.16, c = kasavu ? 0xf3ecd8 : jitter(R, pick(R, SAREES), 0.4);
@@ -404,15 +407,15 @@ Object.assign(Wardrobe.prototype, {
       const hips = [W.part(rig, 'alex', /Outfit_Bottom/)].filter(Boolean), y1 = P.low.fold ? 0.5 : 0.09;
       pics.low = null;
       const cloth = W.wrap(rig, P.low.fold ? 'mundu_fold' : 'mundu', hips, { y0: 0.99, y1, flare: P.low.fold ? 0.034 : 0.012, folds: P.low.fold ? 0.009 : 0.007, lap: 0.012, rows: P.low.fold ? 9 : 14, legs: P.low.fold ? 0.96 : 0.8 });
-      put('Bottom', P.untucked ? W.below(rig, cloth, 0.83) : cloth, (t) => ({ map: t.low, side: THREE.DoubleSide }));
+      put('Bottom', P.untucked ? W.below(rig, cloth, (T.hem ?? 0.8) + 0.03) : cloth, (t) => ({ map: t.low, side: THREE.DoubleSide }));
       put('Legs', W.legs(rig, !P.low.fold), () => ({ color: flat, roughness: 0.65 }));
     } else {
       if (P.low.pat !== 'plain') pics.low = D.cloth;
-      const hem = rig === 'girl' ? (P.top.len < 0.35 ? 0.55 : P.top.len < 0.75 ? 0.46 : 0.37) : 0.8;
+      const hem = rig === 'girl' ? (P.top.len < 0.35 ? 0.55 : P.top.len < 0.75 ? 0.46 : 0.37) : T.hem ?? 0.8;
       put('Bottom', (rig === 'girl' && !P.bare) || P.untucked ? W.below(rig, lower, hem + 0.025) : lower, (t) => (t.low ? { map: t.low } : { color: P.low.c, map: W._cloth(D.cloth) }));
     }
     // the shirt hanging outside, or a kurta's skirt
-    if ((rig === 'girl' && !P.bare) || P.untucked) {
+    if ((rig === 'girl' && !P.bare) || (P.untucked && !T.hem)) {   // (a man's kurta hangs down of itself)
       const under = [top, wrapped ? W.part(rig, 'alex', /Outfit_Bottom/) : lower].filter(Boolean), long = rig === 'girl' ? (P.top.len < 0.35 ? 'k1' : P.top.len < 0.75 ? 'k2' : 'k3') : 'hem', y1 = { k1: 0.55, k2: 0.46, k3: 0.37, hem: 0.8 }[long];
       pics.skirt = null;
       put('Skirt', W.wrap(rig, long + (wrapped ? '_w' : ''), under, { y0: rig === 'girl' ? 1.09 : 1.03, y1, clear: wrapped ? 0.022 : 0.008, flare: rig === 'girl' ? 0.022 : 0.022, folds: rig === 'girl' ? 0.004 : 0.002, nf: 7, rows: rig === 'girl' ? 12 : 8, legs: rig === 'girl' ? 0.85 : 1 }), (t) => ({ map: t.skirt, side: THREE.DoubleSide }));

@@ -568,6 +568,7 @@ the game. Newly found problems go at the end of their section.
   - a gun pointed at them: hands up, then away. The horn: a look, a step aside - never one into the road - and after the
     fourth time a wave of the arm. A near miss, a crash: heads turn, hands go to heads
   - someone knocked down has people come to them: one kneels, one calls for help
+- [x] A folded lungi came out through a long kurta: under one the cloth is let down, and what the kurta covers isn't drawn
 - [x] Tea stalls had half their customers standing in the counter, and nobody serving. The customers are at the counter, at
   the ends of the bench and beyond it, never in the road; the stall's owner is behind it, talks with them, and stays when
   the rest run. (The stall's box stopped short of the counter: one could walk into it)
