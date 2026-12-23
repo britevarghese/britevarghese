@@ -128,9 +128,13 @@ function wound(g) {
 
 // A model's materials put right (once: its clones share them). key: the model's id; lite: a plain paint, without the
 // lacquer's second reflection (the low presets, a phone).
+// parts set lower, in metres: the Ertiga's roof lining stood 1-4 cm out through its roof, a black patch on a white one
+const LOWER = { kl_ertiga: { body_9: 0.05 } };
+
 export function prepareCar(key, scene, lite = false) {
   if (scene.userData.carMats) return;
   scene.userData.carMats = true;
+  for (const [name, by] of Object.entries(LOWER[key] || {})) { const o = scene.getObjectByName('lod0')?.getObjectByName(name); if (o) o.position.y -= by; }
   const F = FIX[key] || {}, done = new Map(), bySign = new Map(), used = new Set();
   const make = (m) => {
     // (a loader makes copies of one material for meshes with and without vertex colours: one again)

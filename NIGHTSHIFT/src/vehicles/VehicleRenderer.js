@@ -105,45 +105,26 @@ export class ModelLibrary {
   isImported(id) { return !!this.manifest?.cars?.[id]?.imported; }
 }
 
-// 'KERALA POLICE' in blue on white (the jeep's side lettering), made once
-let _policeWord = null;
-function policeWordTexture() {
-  if (_policeWord || typeof document === 'undefined') return _policeWord;
+// the lettering on the doors, made once each: 'KERALA POLICE' in blue on a white plate (over the jeep's own stripes it
+// couldn't be read), 'AMBULANCE' in red
+const _words = {};
+function wordTexture(word, color, plate = null) {
+  if (_words[word] || typeof document === 'undefined') return _words[word];
   const c = document.createElement('canvas'); c.width = 512; c.height = 80;
-  const g = c.getContext('2d'); g.fillStyle = '#14306e'; g.font = 'bold 56px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText('KERALA POLICE', 256, 42);
-  _policeWord = new THREE.CanvasTexture(c); _policeWord.colorSpace = THREE.SRGBColorSpace;
-  return _policeWord;
+  const g = c.getContext('2d'); if (plate) { g.fillStyle = plate; g.fillRect(0, 0, 512, 80); }
+  g.fillStyle = color; g.font = 'bold 56px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(word, 256, 42);
+  const t = _words[word] = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
 }
 
 // (a garage car's own number, from its name)
 const plateSeed = (id) => { let h = 7; for (const ch of String(id)) h = (Math.imul(h, 31) + ch.charCodeAt(0)) | 0; return h; };
 
-// the outermost surface on each side of a car at one height and place along it: [least x, greatest x] in `body`'s own
-// terms, null for a side with none. (Two rays through a dense model took 40 ms, a stutter each time an ambulance set
-// out: every triangle here is looked at once, and only from the side)
-const _side = new THREE.Matrix4(), _inv = new THREE.Matrix4(), _doors = new Map();   // (_doors: kept for each model)
-function sidesAt(body, meshes, y, z) {
-  let lo = null, hi = null; _inv.copy(body.matrixWorld).invert();
-  for (const m of meshes) {
-    const P = m.geometry.attributes.position, I = m.geometry.index; if (!P) continue;
-    const e = _side.multiplyMatrices(_inv, m.matrixWorld).elements, n = P.count, X = new Float32Array(n), Y = new Float32Array(n), Z = new Float32Array(n);
-    for (let i = 0; i < n; i++) {
-      const a = P.getX(i), b = P.getY(i), c = P.getZ(i);
-      X[i] = e[0] * a + e[4] * b + e[8] * c + e[12]; Y[i] = e[1] * a + e[5] * b + e[9] * c + e[13] - y; Z[i] = e[2] * a + e[6] * b + e[10] * c + e[14] - z;
-    }
-    const J = I?.array, N = J ? I.count : n;
-    for (let i = 0; i + 2 < N; i += 3) {
-      const a = J ? J[i] : i, b = J ? J[i + 1] : i + 1, c = J ? J[i + 2] : i + 2, ya = Y[a], yb = Y[b], yc = Y[c];
-      if ((ya > 0 && yb > 0 && yc > 0) || (ya < 0 && yb < 0 && yc < 0)) continue;
-      const wa = yb * Z[c] - yc * Z[b], wb = yc * Z[a] - ya * Z[c], wc = ya * Z[b] - yb * Z[a], w = wa + wb + wc;
-      if (!w || wa * w < 0 || wb * w < 0 || wc * w < 0) continue;
-      const x = (wa * X[a] + wb * X[b] + wc * X[c]) / w;
-      if (x < 0) { if (lo === null || x < lo) lo = x; } else if (hi === null || x > hi) hi = x;
-    }
-  }
-  return [lo, hi];
-}
+// the models that carry an added light bar: the roof's height under its feet, and how far out the doors are at the
+// height of the lettering, in metres (measured with rays; done as each one was made, it took 40 ms, a stutter whenever
+// an ambulance set out)
+const LIGHTBAR_FITS = { kl_bolero: { roof: 1.68, door: 0.783 }, kl_ertiga: { roof: 1.62, door: 0.826 } };
 
 export class VehicleRenderer {
   // opts: {lod: 'full'|'auto', headlights: 0..2 spotlights, police: bool, shadow: bool}
@@ -202,7 +183,7 @@ export class VehicleRenderer {
     if (this.bike) this._rider();
     this._lights();
     this._shadowBlob();
-    if (opts.police) this._policeLights();
+    if (opts.police) this._policeLights(opts.police === 'ambulance');
     this.variants = {};
     lod0.traverse((o) => { const m = /^(spoiler|hood|bumper)_(\d)/.exec(o.name); if (m) (this.variants[m[1]] ||= []).push({ o, v: +m[2] }); });
     this.applyCustom({ spoiler: 0, hood: 0, bumper: 0 });
@@ -555,19 +536,23 @@ export class VehicleRenderer {
     });
   }
 
-  _policeLights() {
+  _policeLights(ambulance = false) {
     let lb = this.markers.lightbar;
     this.police = { t: Math.random() * 10, red: [], blue: [] };
     if (!lb) {
       // models without a lightbar (Kerala police jeeps, ambulances): a bar on the roof, from the body's bounds
       this.body.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(this.body), c = box.getCenter(new THREE.Vector3());
-      lb = { position: new THREE.Vector3(0, box.max.y + 0.06, c.z + (box.max.z - box.min.z) * 0.05) };
+      const W = Math.min(1.3, (box.max.x - box.min.x) * 0.72), barZ = c.z + (box.max.z - box.min.z) * 0.05, y = box.min.y + (box.max.y - box.min.y) * 0.45;
+      // (on the bounds' top, the ambulance's bar stood 30 cm over the roof, as high as its aerial)
+      const fit = LIGHTBAR_FITS[this.modelId] || { roof: box.max.y, door: (box.max.x - box.min.x) / 2 * 0.9 };
+      lb = { position: new THREE.Vector3(0, fit.roof + 0.06, barZ) };
+      if (!ambulance) this._policeWhite();   // (before the bar goes on: it turned the red and blue lenses white too)
       const bar = new THREE.Group();
       // an LED bar the way Kerala Police jeeps carry them: a long black housing on two feet across the roof, red lenses
       // one half, blue the other, a siren speaker in the middle (lenses unlit when the siren is off; flashing, and
       // dimmed close to the camera, when on: see update)
-      const W = Math.min(1.3, (box.max.x - box.min.x) * 0.72), black = new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.55, metalness: 0.3 });
+      const black = new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.55, metalness: 0.3 });
       const part = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); bar.add(m); return m; };
       part(new THREE.BoxGeometry(W, 0.05, 0.3), black, 0, 0.025, 0);                                     // base
       for (const x of [-W * 0.38, W * 0.38]) part(new THREE.BoxGeometry(0.06, 0.06, 0.24), black, x, -0.03, 0);   // feet
@@ -579,14 +564,10 @@ export class VehicleRenderer {
       this.body.add(bar);
       // a Kerala Police jeep: its body paint (whatever colour the model came in) turned police white, the
       // windows, tyres and trim kept; 'KERALA POLICE' on the doors, flat against the side there
-      this._policeWhite();
-      const word = new THREE.MeshBasicMaterial({ map: policeWordTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
-      const meshes = []; this.body.traverse((o) => { if (o.isMesh && o.visible !== false) meshes.push(o); });
-      const y = box.min.y + (box.max.y - box.min.y) * 0.45, key = `${this.modelId}|${y.toFixed(2)}|${c.z.toFixed(2)}`;
-      let door = _doors.get(key); if (!door) _doors.set(key, door = sidesAt(this.body, meshes, y, c.z - 0.1));
+      // (an ambulance: painted by whoever sends it, not turned white here - it went black, 'KERALA POLICE' on its doors)
+      const word = new THREE.MeshStandardMaterial({ map: ambulance ? wordTexture('AMBULANCE', '#b3121a') : wordTexture('KERALA POLICE', '#14306e', '#ecece6'), roughness: 0.5, metalness: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
       for (const sd of [1, -1]) {
-        const h = door[sd > 0 ? 1 : 0], x = h === null ? sd * ((box.max.x - box.min.x) / 2 * 0.9) : h + sd * 0.012;
-        const t = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.19), word); t.rotation.y = sd * Math.PI / 2; t.position.set(x, y, c.z - 0.1); this.body.add(t);
+        const t = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.19), word); t.rotation.y = sd * Math.PI / 2; t.position.set(sd * (fit.door + 0.012), y, c.z - 0.1); this.body.add(t);
       }
     }
     for (const [side, arr, color, tex] of [[1, this.police.red, 0xff2030, glowRed()], [-1, this.police.blue, 0x3060ff, radialGlow('rgba(80,120,255,1)', 'rgba(40,80,255,0.35)')]]) {
@@ -1122,7 +1103,7 @@ export class VehicleRenderer {
     // and the rest of its own: the headlight beam, exhaust flames, shadow blob (its canvas too), tyre shadows, light
     // bar, the rims' and tyres' paints - left on the GPU for every police car, responder, rival or story car gone.
     // Not what's shared: the library model's shapes, paints and pictures, and the module's own
-    const keep = new Set([_policeWord, ...Object.values(_barGeo || {})]);
+    const keep = new Set([...Object.values(_words), ...Object.values(_barGeo || {})]);
     this.lib?.cars?.[this.carId]?.traverse((o) => { if (o.geometry) keep.add(o.geometry); for (const m of [].concat(o.material || [])) { keep.add(m); for (const v of Object.values(m)) if (v?.isTexture) keep.add(v); } });
     if (carEnv.tex) keep.add(carEnv.tex);   // (the surroundings every car reflects)
     const geos = new Set(), mats = new Set(Object.values(this.mats)), texs = new Set();

@@ -1005,8 +1005,13 @@ the game. Newly found problems go at the end of their section.
   held by it and it by them, a minute and a half (the van you tail, by Infopark): the distance was taken along its
   nose, not round the corner. And one with no room to move without touching (boxed in between two parked cars, corner
   to corner with an auto) eases its way out after 4 s: standoff.mjs --boxed 1
-- [x] A stutter each time an ambulance set out for an accident (40 ms, the only frames over 33 ms in a two-minute drive):
-  finding where the lettering goes on its doors, now 14 ms the first time and 2.5 after
+- [x] A stutter each time an ambulance set out for an accident, and at a drive's first police check: 40 ms spent finding
+  where the lettering and the light bar go (now measured once and written down), and the check's jeep and two officers
+  all made in one frame (now one a frame)
+- [x] The ambulance was black with 'KERALA POLICE' on its doors, its light bar 30 cm up in the air: white, 'AMBULANCE' in
+  red, the bar on its roof. The police jeep's lenses were white (now red and blue) and its lettering couldn't be read
+  over the factory stripes (now on a white plate)
+- [x] White Ertigas (three in eight of them) with a jagged black patch on the roof: the cabin's lining stood out through it
 - [x] The picture tool drew on WebGL whatever --backend said, so two sets of "WebGPU" night pictures weren't: it does
   WebGPU for real now and says on each line which renderer drew it, and every tool in tools/dev stops at an option it
   doesn't know. The headlights on the ground, the grass under the lamps and heavy rain looked at again on WebGPU: right

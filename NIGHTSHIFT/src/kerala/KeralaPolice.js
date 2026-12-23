@@ -117,6 +117,7 @@ export class KeralaPolice {
     for (const p of this.posts.values()) this._runPost(p, dt);
     if (this.check) this._runCheck(dt);
     if (this.jam) this._runJam(dt, focus);
+    if (this._soon && this._checkReady()) { const l = this._soon; this._soon = null; if (!this.check) this._makeCheck(l); }
     this.t -= dt;
     if (this.t > 0) return;
     this.t = 1.5;
@@ -128,7 +129,7 @@ export class KeralaPolice {
     if (!this.check && this.checkT <= 0 && !g.police?.inPursuit) {
       this.checkT = CHECK_EVERY;
       const lanes = g.traffic?.graph?.lanesNear?.(focus.x, focus.z, 150, 250)?.filter((l) => l.kind === 'lane' && l.laneIndex === 0 && (l.edge?.cls ?? 9) <= 3 && l.length > 90 && W.tileAt(l.pts[0][0], l.pts[0][1])?.ready) || [];
-      if (lanes.length) this._makeCheck(lanes[Math.floor(Math.random() * lanes.length)]);
+      if (lanes.length) this._soon = lanes[Math.floor(Math.random() * lanes.length)];
     }
     // --- a jam near the player: an officer comes to clear it
     this.jamCD -= 1.5;
@@ -208,6 +209,21 @@ export class KeralaPolice {
   }
 
   // ------------------------------------------------------------------------------------------ checking point
+  _newJeep() {
+    const g = this.game, W = g.world, jeep = new Vehicle({ carId: 'bolero', params: { ...TRAFFIC_VEHICLES.bolero.params }, world: W, lib: g.lib, role: 'parked', carType: 'muscle', renderOpts: { police: true, headlights: 0, shadow: false, lodDistance: g.preset.carLod1Distance, detailWheels: false, sharedPaint: true } });
+    jeep.renderer.applyCustom({ paint: 'factory', finish: 'gloss', tint: 0.5 });
+    return jeep;
+  }
+  // what a check is made of, got ready one piece a frame: the jeep, then its two officers (all in one frame: 27 ms).
+  // They're kept and used again, so it's only for the first
+  _checkReady() {
+    const g = this.game, C = (this._cops ||= []);
+    if (!this._spareJeep && g.lib.has('bolero')) { this._spareJeep = this._newJeep(); return false; }
+    if (C.length >= 2) return true;
+    const h = g.humans.createMan(C.length ? 5 : 16, { shadow: false, outfit: KHAKI });
+    if (h) C.push(h);
+    return !h;
+  }
   _makeCheck(lane) {
     const g = this.game, W = g.world, tmp = { x: 0, z: 0, dx: 0, dz: 1 };
     // a place along the road where the verge is clear for the jeep (no house, wall or stall there)
@@ -229,12 +245,7 @@ export class KeralaPolice {
     const cols = [];
     let jeep = null;
     if (g.lib.has('bolero')) {
-      // (the last check's jeep again if there was one: a new one made each time, with its two officers, was ~16 ms)
-      jeep = this._spareJeep; this._spareJeep = null;
-      if (!jeep) {
-        jeep = new Vehicle({ carId: 'bolero', params: { ...TRAFFIC_VEHICLES.bolero.params }, world: W, lib: g.lib, role: 'parked', carType: 'muscle', renderOpts: { police: true, headlights: 0, shadow: false, lodDistance: g.preset.carLod1Distance, detailWheels: false, sharedPaint: true } });
-        jeep.renderer.applyCustom({ paint: 'factory', finish: 'gloss', tint: 0.5 });
-      }
+      jeep = this._spareJeep || this._newJeep(); this._spareJeep = null;   // (the last check's again, if there was one)
       const jx = ex - tmp.dx * 6, jz = ez - tmp.dz * 6;
       jeep.place(jx, jz, yaw);
       jeep.renderer.sirenOn = true;

@@ -196,7 +196,7 @@ export class Incidents {
     }
     inc.todo.shift();
     const route = job.route;
-    const v = new Vehicle({ carId: def.carId, params: { ...TV.params, enginePower: TV.params.enginePower * 1.3 }, world: g.world, lib: g.lib, role: 'police', carType: TV.carType, renderOpts: { police: def.kind !== 'crane', headlights: 0, shadow: false, lodDistance: g.preset.carLod1Distance, sharedPaint: false } });
+    const v = new Vehicle({ carId: def.carId, params: { ...TV.params, enginePower: TV.params.enginePower * 1.3 }, world: g.world, lib: g.lib, role: 'police', carType: TV.carType, renderOpts: { police: def.kind === 'ambulance' ? 'ambulance' : def.kind !== 'crane', headlights: 0, shadow: false, lodDistance: g.preset.carLod1Distance, sharedPaint: false } });
     v.renderer.applyCustom({ paint: def.paint, finish: 'gloss', wheel: 0, tint: 0.3 });
     if (def.kind === 'crane') this._jib(v);
     const [x0, z0] = route[0], [x1, z1] = route[Math.min(2, route.length - 1)];
