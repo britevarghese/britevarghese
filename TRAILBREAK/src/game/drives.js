@@ -34,6 +34,12 @@ export const DRIVES = {
     'station 170,640': ['The Bowl', 'The Narrows', 'The Pan'],
     'garage 176,606': ['The Bowl', 'The Narrows', 'The Pan'],
   },
+  taiga: {
+    'station 150,410': ['Bearwood Ford', 'Bearwood Shallows', 'Log Landing', 'Boulder Field'],
+    'sawmill 70,455': ['Bearwood Ford', 'Bearwood Shallows', 'Deep Ford', 'Log Landing'],
+    'cabin 222,380': ['Bearwood Ford', 'Bearwood Shallows', 'Boulder Field', 'Log Landing'],
+    'cabin -720,550': ['Deep Ford', 'The Mud Pit'],
+  },
   timberfall: {
     'station -430,120': ['Creek Crossing'],
     'sawmill -482,122': ['Creek Crossing'],

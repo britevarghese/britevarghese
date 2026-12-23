@@ -175,7 +175,7 @@ export class Bystander {
     // where they mean to go: out of the way, to where they do what they are at, or nowhere
     const back = Math.hypot(this.post.x - this.x, this.post.z - this.z);
     let go = null, pace = 0;
-    if (this.fleeing > 0) { go = this.to; pace = RUN; this.fleeing -= dt; } else if (back > 0.15 && (!near || d > 7 || Math.hypot(near.vx, near.vz) < 0.3) && !this.blocked(trucks, this.post.x, this.post.z, this.act === 'inspect' || this.act === 'drive' ? 0.3 : 0.9)) { go = this.post; pace = WALK; }
+    if (this.fleeing > 0) { go = this.to; pace = RUN; this.fleeing -= dt; } else if (back > 0.15 && (!near || d > 7 || Math.hypot(near.vx, near.vz) < 0.3) && !this.blocked(trucks, this.post.x, this.post.z, this.act === 'inspect' || this.act === 'drive' ? 0.3 : 0.9)) { go = this.round(trucks, this.post); pace = WALK; }
     const dist = go ? Math.hypot(go.x - this.x, go.z - this.z) : 0;
     if (dist < 0.05) go = null;
     this.speed += clamp((go ? Math.min(pace, dist * 4 + 0.2) : 0) - this.speed, -9 * dt, (pace === RUN ? 16 : 3) * dt);
@@ -253,15 +253,33 @@ export class Bystander {
     return trucks.some((T) => { const [f, r] = inFrame(T, x, z); return Math.abs(f) < T.l + room && Math.abs(r) < T.w + room; });
   }
 
+  /** Where to walk to next on the way to `to`: itself, or a corner of a truck standing in between. */
+  round(trucks, to) {
+    for (const T of trucks) {
+      if (Math.hypot(T.vx, T.vz) > 0.4 || Math.hypot(T.x - this.x, T.z - this.z) > 9) continue;
+      const me = inFrame(T, this.x, this.z), it = inFrame(T, to.x, to.z), off = ([f, r]) => Math.max(Math.abs(f) - T.l, Math.abs(r) - T.w);
+      // (as near by as they and the place are already, but no nearer)
+      const room = Math.max(0.05, Math.min(0.36, off(me) - 0.02, off(it) - 0.02)), shut = (a, b) => through(a, b, T.l + room, T.w + room);
+      if (!shut(me, it)) continue;
+      // (the shortest way round, by one corner of it or two)
+      const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), at = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([f, r]) => [f * (T.l + 0.6), r * (T.w + 0.6)]);
+      const on = at.map((c) => (shut(c, it) ? Infinity : far(c, it))), all = at.map((c, n) => Math.min(on[n], ...at.map((e, m) => (m === n || shut(c, e) ? Infinity : far(c, e) + on[m]))));
+      let best = null, least = Infinity;
+      at.forEach((c, n) => { const d = far(me, c); if (d > 0.15 && d + all[n] < least && !shut(me, c)) { least = d + all[n]; best = c; } });
+      if (best) { const s = Math.sin(T.yaw), c = Math.cos(T.yaw); return { x: T.x + s * best[0] + c * best[1], z: T.z + c * best[0] - s * best[1] }; }
+    }
+    return to;
+  }
+
   /** A truck coming at them: off to the side of its way, the nearer one they can stand on. True as they start. */
   dodge(dt, trucks, free) {
     if (this.stay) return false;
     for (const T of trucks) {
-      const v = Math.hypot(T.vx, T.vz);
-      const dx = this.x - T.x, dz = this.z - T.z;
+      const v = Math.hypot(T.vx, T.vz), W = T.waits?.who === this ? T.waits : null;
+      const dx = this.x - (W || T).x, dz = this.z - (W || T).z;
       let ux, uz, reach;
-      // (at a crawl or standing, too close to it: away from its side)
-      if (v < 0.6) { if (!this.blocked([T], this.x, this.z, this.act === 'inspect' ? 0.2 : 0.45)) continue; ux = Math.sin(T.yaw); uz = Math.cos(T.yaw); reach = Infinity; } else { ux = T.vx / v; uz = T.vz / v; reach = T.l + 2.5 + v * 1.7; }
+      // (one that waits for them: off its way. At a crawl or standing, too close to it: away from its side)
+      if (W) { ux = W.ux; uz = W.uz; reach = Infinity; } else if (v < 0.6) { if (!this.blocked([T], this.x, this.z, this.act === 'inspect' ? 0.2 : 0.45)) continue; ux = Math.sin(T.yaw); uz = Math.cos(T.yaw); reach = Infinity; } else { ux = T.vx / v; uz = T.vz / v; reach = T.l + 2.5 + v * 1.7; }
       const ahead = dx * ux + dz * uz, off = dx * uz - dz * ux, wide = T.w + 1.0 + Math.min(1, v * 0.05);
       if (ahead < -T.l - 0.5 || ahead > reach || Math.abs(off) > wide) continue;
       if (this.fleeing > 0.4) return false;
@@ -288,6 +306,17 @@ export class Bystander {
 
 /** A place in a truck's frame: how far ahead of its middle, how far to its left (m). */
 function inFrame(T, x, z) { const dx = x - T.x, dz = z - T.z, s = Math.sin(T.yaw), c = Math.cos(T.yaw); return [dx * s + dz * c, dx * c - dz * s]; }
+
+/** Whether the line from a to b goes through a box of half length l and half width w about the middle (all [ahead, across]). */
+function through(a, b, l, w) {
+  let from = 0, till = 1;
+  for (const [p, q, h] of [[a[0], b[0], l], [a[1], b[1], w]]) {
+    const d = q - p;
+    if (Math.abs(d) < 1e-9) { if (Math.abs(p) >= h) return false; continue; }
+    const u = (-h - p) / d, v = (h - p) / d; from = Math.max(from, Math.min(u, v)); till = Math.min(till, Math.max(u, v));
+  }
+  return till - from > 1e-6;
+}
 
 /** The hour (0 to 24) as they call it. */
 export const hourName = (h) => (h < 5 || h >= 20 ? 'night' : h < 7 ? 'dawn' : h < 11 ? 'morning' : h < 14 ? 'noon' : h < 17.5 ? 'afternoon' : 'dusk');
@@ -370,12 +399,14 @@ export class Company {
   ground(p, m) { return m.sky !== 'rain' && onPorch(p.porch, p.x, p.z) < 0.1 && !/mud|snow|road|ice/.test(this.world.surfaceAt(p.x, p.z).name); }
 
   async wonder(p, folk, d, now) {
-    const m = this.moment(p, folk, now), mate = m.mate, place = this.rides?.ready(p) ? this.rides.reach(p, this.placeOf(p)) : this.placeOf(p); m.mate = undefined;
+    const m = this.moment(p, folk, now), mate = m.mate, place = this.placeOf(p); m.mate = undefined;
     // (not all at once, not when nobody could hear, and seldom to themselves)
     const driver = m.truck !== 'none' && m.truck !== 'far', hush = !this.talk || d > TALK || (!p.heard && (this.sayT > 0 || p.quiet > 0 || (!driver && p.rand() < 0.35)));
     p.asked = true; this.asking++;
     try {
       const options = { can: this.can(p, { ...m, mate }, folk), hush, done: p.greeted ? ['hello', 'again'] : [], without: ['FORD', 'HILL', 'BOG', 'SPOT', 'HOME'].filter((k) => !place[k]) };
+      // (a truck standing ready is a temptation: a drive in a minute or two, not once in five)
+      options.lean = { '#drive': options.can.includes('drive') ? 4 : 1, '%weather': now.rain ? 2.5 : 1 };          // (and so is rain a thing to speak of)
       let th = await this.ask(m, options);
       // (said just lately, here: something else, or nothing)
       for (let i = 0; i < 2 && th && this.recent.includes(th.words.join(' ')); i++) th = await this.ask(m, i ? { ...options, hush: true } : options);
@@ -387,6 +418,7 @@ export class Company {
   /** A thought lived out. */
   live(p, th, m, mate, folk, place) {
     let { act } = th, o = {};
+    if (act === 'drive' && p.ride) place = this.rides.reach(p, place);
     if (act === 'wave' || th.about === 'hello' || th.about === 'again') p.greeted = true;
     const step = (r, n = 10) => {
       // somewhere near their place that they can get to and stand on

@@ -114,6 +114,49 @@ test('off to their truck, nothing else turns them back: not a thought that was a
   } finally { DRIVES.mudwater = was; }
 });
 
+test('from whichever side of it they stand, they walk round their truck to its door, not into it, and home round it again', () => {
+  const g = { ...field({ trees: false }), height: () => 0, terrain: () => 0, water: () => -1e9, surfaceAt: () => NAMED.dirt, maxSinkAt: () => 0 };
+  for (let k = 0; k < 12; k++) {
+    const a = k / 12 * 2 * Math.PI, p = new Bystander({ id: 'nina', name: 'nina', x: Math.sin(a) * 6, z: Math.cos(a) * 6, yaw: 0, region: 'mudwater', by: 'garage 281,584', job: 'mechanic', stance: 0.2, seed: 0.4, seats: [], marks: [], beacons: [] });
+    const R = new Rides({ world: g, graph: { route: (x0, z0, x1, z1) => ({ points: [[x0, z0], [0, 20], [0, 60], [x1, z1]] }) }, folk: () => [], placeOf: () => placeOf('mudwater'), most: 1 }), r = new Ride(5000, p, 'thar', 'trail', '#888', { x: 0, z: 0, yaw: 0.6 }, [{ name: 'Camp Ford', x: 0, z: 90 }]); r.wake(g); p.ride = r; R.all.push(r);
+    const now = { hour: 10, rain: false }, eye = { x: 4, z: 4 }, step = () => { R.update(1 / 30, eye, [], now); if (!p.riding) p.update(1 / 30, R.all.map((q) => R.body(q)), (x, z) => footing(g, x, z)); }, inside = () => { const b = R.body(r), s = Math.sin(b.yaw), c = Math.cos(b.yaw), dx = p.x - b.x, dz = p.z - b.z; return Math.max(Math.abs(dx * s + dz * c) - b.l, Math.abs(dx * c - dz * s) - b.w); };
+    for (let i = 0; i < 30; i++) step(); assert.ok(R.go(p, 'Camp Ford')); let t = 0, near = 9; for (; t < 20 && !r.rider; t += 1 / 30) { near = Math.min(near, inside()); step(); }
+    assert.equal(r.rider, p, `in it from ${k * 30} degrees`); assert.ok(near > 0.2, `${near.toFixed(2)} m clear of it`);
+    r.v.vel.set(0, 0, 0); R.out(r); r.state = 'home'; near = 9; for (t = 0; t < 20 && Math.hypot(p.x - p.home.x, p.z - p.home.z) > 0.3; t += 1 / 30) { near = Math.min(near, inside()); step(); }
+    assert.ok(t < 19, `home again to ${k * 30} degrees`); assert.ok(near > 0.2, `${near.toFixed(2)} m clear of it`);
+  }
+});
+
+test('home again they rest a while, then go somewhere else; what they say they will do is what they do; nobody sets off in your race', () => {
+  const g = { ...field({ trees: false }), height: () => 0, terrain: () => 0, water: () => -1e9, surfaceAt: () => NAMED.dirt, maxSinkAt: () => 0 }, dests = [['Widow Ford', 60], ['The Drowned Wood', 70], ['Tower Knoll', 80]].map(([name, z]) => ({ name, x: 0, z }));
+  const p = new Bystander({ id: 'amara', name: 'amara', x: 4, z: -3, yaw: 0, region: 'mudwater', by: 'garage 281,584', job: 'mechanic', stance: 0.2, seed: 0.7, seats: [], marks: [], beacons: [] }), R = new Rides({ world: g, graph: { route: (a, b, c, d) => ({ points: [[a, b], [0, 20], [c, d]] }) }, folk: () => [], placeOf: () => placeOf('mudwater'), most: 1 }), r = new Ride(5000, p, 'thar', 'trail', '#888', { x: 0, z: 0, yaw: 0 }, dests);
+  r.wake(g); r.mode = 'asleep'; p.ride = r; R.all.push(r);
+  const P = placeOf('mudwater'), names = R.reach(p, P); assert.deepEqual(names.FORD, ['Widow Ford']); assert.deepEqual(names.HILL, ['Tower Knoll']); assert.deepEqual(names.SPOT, ['the Drowned Wood']);
+  R.hold = true; assert.equal(R.go(p, 'Off to the Drowned Wood.'), false); R.hold = false; assert.ok(R.go(p, 'Off to the Drowned Wood.')); assert.equal(r.to.name, 'The Drowned Wood');
+  assert.deepEqual(R.names(r, P).SPOT, ['the Drowned Wood']); r.state = 'back'; assert.deepEqual(R.names(r, P).SPOT, ['Mudwater Camp']);
+  r.state = 'home'; r.drives = 1; r.t = 5; assert.equal(R.ready(p), false, 'resting'); r.t = 100; assert.ok(R.ready(p));
+  assert.ok(!R.reach(p, P).SPOT.includes('the Drowned Wood')); for (let i = 0; i < 20; i++) { r.state = 'home'; r.t = 100; r.to = dests[1]; assert.ok(R.go(p, '')); assert.notEqual(r.to.name, 'The Drowned Wood'); }
+});
+
+test('their truck is never put where yours stands', () => {
+  const g = { ...field({ trees: false }), height: () => 0, terrain: () => 0, water: () => -1e9, surfaceAt: () => NAMED.dirt, maxSinkAt: () => 0 }, was = DRIVES.mudwater; DRIVES.mudwater = { 'garage 281,584': ['Camp Ford'] };
+  try {
+    const who = () => new Bystander({ id: 'tomas', name: 'tomas', x: 0, z: 0, yaw: 0, region: 'mudwater', by: 'garage 281,584', job: 'mechanic', stance: 0.2, seed: 0.7, seats: [], marks: [], beacons: [{ name: 'Camp Ford', x: 0, z: 204 }] });
+    const made = (trucks) => { const p = who(), R = new Rides({ world: g, graph: null, folk: () => [p], placeOf: () => placeOf('mudwater'), most: 1 }); R.update(1 / 30, { x: 9, z: 9 }, trucks, { hour: 10, rain: false }); return R.all[0]; };
+    const free = made([]); assert.ok(free); const yours = { x: free.home.x, z: free.home.z, vx: 0, vz: 0, l: 2.2, w: 1 }, r = made([yours]); assert.ok(r); assert.ok(Math.hypot(r.home.x - yours.x, r.home.z - yours.z) >= 8);
+  } finally { DRIVES.mudwater = was; }
+});
+
+test('pulling out round a bend by people standing about: none is brushed, and they make way for a truck that waits', () => {
+  const g = { ...field({ trees: false }), height: () => 0, terrain: () => 0, water: () => -1e9, surfaceAt: () => NAMED.dirt, maxSinkAt: () => 0 };
+  for (const [px, pz] of [[2.2, 6], [5.5, 6.5], [1.4, 4.5], [7, 9.5], [-1.6, 5]]) {
+    const p = new Bystander({ id: 'amara', name: 'amara', x: px, z: pz, yaw: 0, region: 'mudwater', by: 'x 0,0', job: 'mechanic', stance: 0.2, seed: 0.7, seats: [], marks: [], beacons: [] }), v = truck(g), P = new Pilot(v, g, [[0, 0], [1, 5], [6, 8.5], [14, 9], [40, 9]]), h = v.spec.hull[0].h, T = { l: h[2], w: h[0], idle: false }; p.minded = true; let least = 9;
+    const t = run(v, g, P, 60, () => { T.x = v.pos.x; T.z = v.pos.z; T.vx = v.vel.x; T.vz = v.vel.z; T.yaw = Math.atan2(v.fwd.x, v.fwd.z); T.waits = P.waited > 1 ? P.whom : null; p.update(1 / 30, [T], () => true);
+      const s = Math.sin(T.yaw), c = Math.cos(T.yaw), dx = p.x - T.x, dz = p.z - T.z; least = Math.min(least, Math.max(Math.abs(dx * s + dz * c) - T.l, Math.abs(dx * c - dz * s) - T.w)); }, [p]);
+    assert.ok(t < 55, `${px},${pz}: past them`); assert.ok(least > 0.5, `${px},${pz}: ${least.toFixed(2)} m from them`);
+  }
+});
+
 test('they only set off for places that are there, from buildings that are', () => {
   let n = 0;
   for (const w of ['wilds', 'world']) { useWorld(w); for (const R of REGIONS) for (const [by, list] of Object.entries(DRIVES[R.id] || {})) { const [type, at] = by.split(' '), [x, z] = at.split(',').map(Number); assert.ok(KEEPERS.has(type) && R.map.landmarks.some((l) => l.type === type && Math.round(l.x) === x && Math.round(l.z) === z), `${R.id}: ${by}`); for (const b of list) { n++; assert.ok(R.map.beacons.some((q) => q.name === b), `${R.id}: ${b}`); } } }

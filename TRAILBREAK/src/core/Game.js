@@ -768,6 +768,7 @@ export class Game {
     // (a bay of its own: one no other driver's truck is in, picked by the room's order of drivers)
     const SP = at || (!first && this.world.spawnNear?.(this.vehicle.pos)) || this.world.map.spawn, taken = [];
     for (const r of this.net?.remotes.values() || []) { const p = r.snaps.at(-1)?.s.p; if (p) taken.push([p[0], p[2]]); }
+    for (const r of this.rides?.all || []) taken.push([r.x, r.z]);
     const bay = park(this.world, SP, this.net?.id ? this.net.id - 1 : 0, taken);
     return { x: bay.x, z: bay.z, yaw: SP.yaw, name: SP.name || this.world.map.station.name };
   }

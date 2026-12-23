@@ -38,7 +38,7 @@ export class Pilot {
     this.at = 0; this.take = 'cruise'; this.ahead = 'open'; this.going = 'rolling'; this.news = true;
     this.ctrl = { throttle: 0, brake: 0, steer: 0, handbrake: 0, hold: 0 };
     this.look = 0; this.slow = 0; this.tries = 0; this.backing = 0; this.side = 0; this.bias = 0; this.turning = null; this.waited = 0; this.horn = 0; this.lost = 0; this.t = 0;
-    this.stop = Infinity; this.grade = 0; this.free = 0;
+    this.stop = Infinity; this.grade = 0; this.free = 0; this.folk = []; this.whom = null;
   }
 
   get left() { return this.way.at(-1)[2] - this.way[this.at][2]; }
@@ -58,6 +58,7 @@ export class Pilot {
     let best = this.at, bd = Infinity;
     for (let k = Math.max(0, this.at - 2); k < way.length && way[k][2] - way[this.at][2] < 14; k++) { const d = Math.hypot(way[k][0] - p.x, way[k][1] - p.z); if (d < bd) { bd = d; best = k; } }
     this.at = best;
+    this.folk = folk;
     if ((this.look -= dt) <= 0) { this.look = 0.2; this.survey(folk, trucks, sp); }
     if (this.left < 3 && Math.abs(sp) < 1 && this.going !== 'there') { this.going = 'there'; this.news = true; }
     if (this.going === 'there') { c.hold = 0.9; if (Math.abs(sp) < 0.4) c.handbrake = 1; return c; }
@@ -92,7 +93,7 @@ export class Pilot {
     D.setLocker?.('rear', low && D.low && Math.abs(diff) < 0.5, sp); if (this.tries > 0) D.setLocker?.('front', low && D.low && Math.abs(diff) < 0.3, sp);
     // backing out, a new line, and at it again
     if (this.backing > 0) {
-      this.backing -= dt;
+      if (!this.shy(-1)) this.backing -= dt; else { c.hold = 0.8; return c; }           // (not over somebody behind)
       if (sp > 0.5) { c.brake = 0.6; } else c.brake = 0.75;
       c.steer = clamp(diff * 1.2, -0.6, 0.6);
       if (this.backing <= 0 || (this.backing < 2 && this.behind())) { this.backing = 0; this.slow = 0; this.run = 2.5; }
@@ -144,9 +145,18 @@ export class Pilot {
     if (!this.tries) { const o = this.clear(this.bias * 0.5); this.bias = Math.abs(o) < 0.1 && Math.abs(this.bias) < 0.4 ? 0 : o; }
     // whoever is on the track: people stop them well short, if they do not step aside; a truck standing there is gone round,
     // one coming is given its half
+    this.whom = null;                                          // (who they stop for, where on the way, and which way it goes there)
     let who = null, gap = Infinity; const sight = 6 + sp * sp / 7;          // (as far as it takes to stop, and then some)
     const front = v.spec.hull[0].h[2] + 0.4, fx = v.fwd.x, fz = v.fwd.z, along = (x, z) => (x - p.x) * fx + (z - p.z) * fz, across = (x, z) => (x - p.x) * fz - (z - p.z) * fx;
-    for (const f of folk) { const a = along(f.x, f.z) - front, r = Math.abs(across(f.x, f.z)); if (a > -0.5 && a < Math.max(16, sight) && r < w + 0.7 + a * 0.08 && a < gap) { gap = a; who = 'folk'; } }
+    for (const f of folk) { const a = along(f.x, f.z) - front, r = Math.abs(across(f.x, f.z)); if (a > -0.5 && a < Math.max(16, sight) && r < w + 0.7 + a * 0.08 && a < gap) { gap = a; who = 'folk'; this.whom = { who: f, x: p.x + fx * (a + front), z: p.z + fz * (a + front), ux: fx, uz: fz }; } }
+    // (and by the way itself, round the bend they are about to take, not only straight ahead)
+    for (const f of folk) {
+      if (Math.hypot(f.x - p.x, f.z - p.z) > 18) continue;
+      for (let q = this.at; q < way.length - 1 && way[q][2] - from < 14; q++) {
+        const A = way[q], B = way[q + 1], ux = B[0] - A[0], uz = B[1] - A[1], l2 = ux * ux + uz * uz, k = clamp(((f.x - A[0]) * ux + (f.z - A[1]) * uz) / l2, 0, 1), a = A[2] + k * Math.sqrt(l2) - from - front;
+        if (Math.hypot(A[0] + ux * k - f.x, A[1] + uz * k - f.z) < w + 0.75 && a > -front * 0.6 && a < gap) { gap = Math.max(-0.4, a); who = 'folk'; const l = Math.sqrt(l2); this.whom = { who: f, x: A[0] + ux * k, z: A[1] + uz * k, ux: ux / l, uz: uz / l }; }
+      }
+    }
     let side = 0;
     for (const T of trucks) {
       const a = along(T.x, T.z) - front - (T.l || 2.2), vt = T.vx * fx + T.vz * fz, coming = vt < -1, still = Math.hypot(T.vx, T.vz) < 0.6;
@@ -210,6 +220,9 @@ export class Pilot {
     return true;
   }
 
+  /** Whether somebody stands close by the end of the truck that goes first (on: 1 ahead, -1 backwards). */
+  shy(on) { const { v } = this, h = v.spec.hull[0].h; return this.folk.some((f) => { const dx = f.x - v.pos.x, dz = f.z - v.pos.z, a = (dx * v.fwd.x + dz * v.fwd.z) * on; return a > 0 && a < h[2] + 2.2 && Math.abs(dx * v.fwd.z - dz * v.fwd.x) < h[0] + 1; }); }
+
   /** Whether something is close behind. */
   behind(d = 3.4) { const { v, world } = this, p = v.pos; return world.treesNear(p.x - v.fwd.x * d, p.z - v.fwd.z * d, 1, (this._t ||= [])).length > 0; }
 
@@ -220,7 +233,7 @@ export class Pilot {
     if (Math.abs(diff) < 0.75) { this.turning = null; this.slow = 0; return c; }
     // (a trunk, a drop or a bank, or water a good deal deeper than what they stand in)
     const x = p.x + v.fwd.x * d * T.on, z = p.z + v.fwd.z * d * T.on, h = world.height(x, z), h0 = world.height(p.x, p.z), deep = (q, r, y) => Math.max(0, world.water(q, r) - y);
-    const blocked = world.treesNear(x, z, 1.1, (this._t ||= [])).length > 0 || deep(x, z, h) > Math.max(0.45, deep(p.x, p.z, h0) + 0.2) || Math.abs(h - h0) > 1.3;
+    const blocked = this.shy(T.on) || world.treesNear(x, z, 1.1, (this._t ||= [])).length > 0 || deep(x, z, h) > Math.max(0.45, deep(p.x, p.z, h0) + 0.2) || Math.abs(h - h0) > 1.3;
     // the other way once they have gone this way a while, or can't: never before they have had the time to get moving
     if (T.moved > 2.4 || (blocked && (T.moved > 0.3 || T.t > 1.6)) || (T.t > 3.2 && Math.abs(sp) < 0.15) || T.t > 7) { T.on = -T.on; T.t = T.moved = 0; }
     c.steer = clamp(-T.sd * T.on, -1, 1);

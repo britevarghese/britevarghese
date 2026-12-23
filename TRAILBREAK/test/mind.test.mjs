@@ -50,9 +50,10 @@ test('only what there is to do there, and only of places there are', () => {
 
 test('it knows what is going on: the weather, the truck by them, a near thing, what they were asked', () => {
   const r = dice(23), many = (o, n = 60) => Array.from({ length: n }, () => mind.think(moment(typeof o === 'function' ? o() : o), { rand: r })), share = (a, f) => a.filter(f).length / a.length;
-  const who = () => pick(r, DRIVER_IDS), wet = (t) => /\b(rain|wet|soaked|wipers)\b/.test(t.words.join(' '));
-  const dry = many(() => ({ me: who(), with: 'friend' }), 120), rain = many(() => ({ me: who(), sky: 'rain', with: 'friend' }), 120);
-  assert.ok(share(rain, wet) > 2 * share(dry, wet) + 0.02, `rain spoken of ${share(rain, wet)} in it, ${share(dry, wet)} out of it`);
+  const who = () => pick(r, DRIVER_IDS), sky = (sky, lean) => Array.from({ length: 220 }, () => mind.think(moment({ me: who(), sky, with: 'friend' }), { rand: r, lean })).filter((t) => t.about === 'weather').length / 220;
+  // (as the game asks them: in the rain it is a thing to speak of, game/Folk.js Company)
+  const dry = sky('clear', null), rain = sky('rain', { '%weather': 2.5 });
+  assert.ok(rain > 0.06 && rain < 0.35 && rain > 3 * dry, `the weather spoken of ${rain} in the rain, ${dry} out of it`);
   const stop = many(() => ({ me: who(), truck: 'stopped', rig: 'truck' }));
   assert.ok(share(stop, (t) => ['wave', 'inspect', 'talk', 'point', 'look', 'laugh'].includes(t.act)) > 0.75, 'a truck that stops by them');
   const near = many(() => ({ me: who(), truck: 'close', rig: 'truck' }));
@@ -142,4 +143,10 @@ test('the porch, the way round a wall, and the hour', () => {
   assert.equal(onPorch(P, 10, 5.5), 0.43); assert.equal(onPorch(P, 10, 8), 0); assert.equal(onPorch(P, 17, 5.5), 0); assert.equal(onPorch(null, 0, 0), 0);
   assert.equal(clearWay(field, [0, 8], [0, 12]), true); assert.equal(clearWay(field, [0, 8], [0, -8]), false); assert.equal(clearWay(field, [0, 30], [0, 45]), false);
   assert.deepEqual([3, 6, 9, 12, 16, 18.5, 22].map(hourName), ['night', 'dawn', 'morning', 'noon', 'afternoon', 'dusk', 'night']);
+});
+
+test('a truck of their own standing ready is a temptation; without one there is no talk of driving off', () => {
+  const r = dice(23), all = Object.keys(BUSY), share = (o) => { let n = 0; for (let i = 0; i < 160; i++) n += mind.think(moment({ me: DRIVER_IDS[i % 10], last: ['stand', 'look', 'drink'][i % 3] }), { rand: r, hush: true, can: all, ...o }).act === 'drive'; return n / 160; };
+  const plain = share({}), lean = share({ lean: { '#drive': 4 } });
+  assert.ok(lean > 0.04 && lean < 0.4, `${lean} with it ready`); assert.ok(lean > plain, `${lean} for ${plain}`); assert.equal(share({ can: all.filter((a) => a !== 'drive') }), 0);
 });

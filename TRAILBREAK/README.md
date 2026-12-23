@@ -2273,7 +2273,8 @@ just said to them. It answers with what they do and what they say:
   (`FORD`, `HILL`, `BOG`) and the game fills in the true ones of that map; when they point, they point at the place itself.
 - **They drive.** Most camps, garages, mills and cabins have somebody's truck by them, set up for the country it is in (a mud
   bogger in the bogs, a crawler in the rocks). When its owner's mind says so, they walk over, get in and drive it themselves
-  to one of the places round about, look at the view a while, drive home, park and get out. See below.
+  to one of the places round about, look at the view a while, drive home, park and get out; usually within a couple of
+  minutes of your getting there. See below.
 - **Who they are:** Walter's knee foretells rain, Kenji photographs herons, Zoe is bored, Ravi is always hungry.
 
 It runs on your own computer, in a thread of its own (`src/game/mindWorker.js`): about a hundredth of a second to a thought,
@@ -2282,7 +2283,7 @@ themselves, so friends in a room may see the same person at different things. **
 words off (they go on with their day). It only knows this world: it cannot hold a conversation with you.
 
 It was taught here from nothing (`tools/mind`): `corpus.py` holds everything it has ever heard, some 730 lines written by
-hand with their variations, each for the moments it fits, and what a driver knows; `train.py` teaches it, in half an hour on a plain processor;
+hand with their variations, each for the moments it fits, and what a driver knows; `train.py` teaches it, in half an hour or so on a plain processor;
 `export.py` packs it. No other text, model or person's data went into it. A ready-made small model was tried first: 133 MB,
 half a gigabyte of memory, two seconds a thought, and it made no sense of the task.
 
@@ -2293,11 +2294,11 @@ alone, never moved along by hand while you are near (`src/game/Pilot.js`, `src/g
   truck) and says how to take it: cruise, push on, ease off, low range, wade, give way, flash the lights, back out. It also
   does the talking at the wheel. It was taught what a good driver does with each.
 - **A driver's hands** carry that out: they brake for a bend before it, pick low range and the lockers before the mud and not
-  in it, do not stop in a ford, keep a line clear of the trees, stop for people and wait for them, go round a truck left on
+  in it, do not stop in a ford, keep a line clear of the trees, stop for people, who step aside for them, go round a truck left on
   the track (where there is no room they wait, then give it up and go home; they never push into yours), and turn round in a few goes where there is no room. Stuck, they let some air out of the tyres, back out the way
   they came and try another line, and at the last winch themselves to a tree. These come first whatever the mind says.
 
-They only set off for places that have been proven: `tools/drives.mjs` drives every truck they might have there and back on
+They only set off for places that have been proven, in the dry: `tools/drives.mjs` drives every truck they might have there and back on
 each map, by the same driver, and only the drives all of them came home from are in `src/game/drives.js`. Within 150 m of you
 their truck is all physics (you can bump it, and it leaves ruts); beyond 200 m it goes along its way as a picture of itself; parked,
 it sleeps till something touches it. One truck at a time on low and medium graphics, two on high, three on ultra. Nobody sets

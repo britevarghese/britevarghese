@@ -5,7 +5,7 @@
 // (game/mindWorker.js); the tests run it here.
 
 /** The model, named by its content: the server lets the browser keep it for good. */
-export const MIND_FILE = '/assets/mind/folk.bin?v=c309d97189';
+export const MIND_FILE = '/assets/mind/folk.bin?v=141b0511f8';
 
 const WAYS = ['cruise', 'push', 'ease', 'low', 'wade', 'yield', 'horn', 'back', 'park', 'home'];
 
@@ -119,12 +119,12 @@ export class Mind {
   }
 
   /** One of `among`, drawn by the odds: warm: how freely (0 the likeliest always); bar(w): not that one. */
-  draw(x, among, warm, rand, bar) {
+  draw(x, among, warm, rand, bar, lean) {
     const odds = this.next(x, among); let top = -Infinity, sum = 0;
     const ok = bar ? among.filter((w) => !bar(w)) : among;
     for (const w of ok) top = Math.max(top, odds[w]);
     // (nothing far less likely than the best: that is where nonsense comes from)
-    const p = ok.map((w) => { const a = odds[w] - top; return a < -4.6 ? 0 : Math.exp(a / Math.max(0.01, warm)); });
+    const p = ok.map((w) => { const a = odds[w] - top + (lean ? Math.log(lean[this.words[w]] || 1) : 0); return a < -4.6 ? 0 : Math.exp(a / Math.max(0.01, warm)); });
     for (const a of p) sum += a;
     let r = rand() * sum;
     for (let i = 0; i < ok.length; i++) if ((r -= p[i]) <= 0 && p[i]) return ok[i];
@@ -135,15 +135,16 @@ export class Mind {
    * What someone does next: { act, about, words } (words: none for 'nothing'). m: the moment, as tools/mind/corpus.py has
    * them ({ me, job, land, time, sky, truck, rig, dirt, dmg, with, last, turn, heard: { about, words } }); can: the acts
    * there are to do there (all, left out); done: what there is no need to speak of again; without: words not to use (the
-   * blanks this map has nothing for); hush: nothing said aloud; warm: how freely it thinks.
+   * blanks this map has nothing for); hush: nothing said aloud; warm: how freely it thinks; lean: acts and topics they are
+   * that many times likelier to take than they would be ({ '#drive': 4, '%weather': 2.5 }).
    */
-  think(m, { can = null, done = [], without = [], hush = false, warm = 0.8, rand = Math.random } = {}) {
+  think(m, { can = null, done = [], without = [], hush = false, warm = 0.8, lean = null, rand = Math.random } = {}) {
     let x, at = 0;
     const unknown = [], take = (w) => { const i = this.index.get(w); if (i === undefined) { unknown.push(w); return; } x = this.step(i, at++); };
     const said = prompt(m); for (const w of said.slice(0, this.ctx - 26)) if (w !== '<do>') take(w);
     take('<do>');
-    const act = this.draw(x, m.ahead ? this.ways : this.acts, 1, rand, can && ((w) => !can.includes(this.words[w].slice(1)))); x = this.step(act, at++);
-    const none = this.index.get('%nothing'), about = hush ? none : this.draw(x, this.abouts, 1, rand, done.length ? (w) => done.includes(this.words[w].slice(1)) : null), words = [];
+    const act = this.draw(x, m.ahead ? this.ways : this.acts, 1, rand, can && ((w) => !can.includes(this.words[w].slice(1))), lean); x = this.step(act, at++);
+    const none = this.index.get('%nothing'), about = hush ? none : this.draw(x, this.abouts, 1, rand, done.length ? (w) => done.includes(this.words[w].slice(1)) : null, lean), words = [];
     if (about !== none) {
       x = this.step(about, at++);
       const end = this.index.get('<end>'), no = new Set([...without, ...(m.with === 'friend' ? [] : ['OTHER'])].map((w) => this.index.get(w)));

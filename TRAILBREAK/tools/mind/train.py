@@ -1,7 +1,10 @@
 """Teaches the people's mind (public/assets/mind/folk.bin): a small transformer language model, word by word, from the
 lessons of corpus.py. Needs only PyTorch (the CPU will do: half an hour or so).
 
-  python3 train.py <out folder> [steps]      then      python3 export.py <out folder> ../../public/assets/mind
+  python3 train.py <out folder> [steps] [an earlier out folder]      then      python3 export.py <out folder> ../../public/assets/mind
+
+Given an earlier one, it goes on from what that one knows (word for word: the lessons may have new words, and a third of
+the steps do) instead of from nothing.
 """
 import json, math, os, random, sys, time
 import torch, torch.nn as nn, torch.nn.functional as F
@@ -68,13 +71,19 @@ def think(model, words, ix, prompt, rng, warm=0.85):
 
 
 if __name__ == '__main__':
-    out, steps = sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 6000
+    out, steps, early = sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 6000, sys.argv[3] if len(sys.argv) > 3 else None
     os.makedirs(out, exist_ok=True); torch.manual_seed(1); rng = random.Random(1); words = vocabulary(); ix = {w: i for i, w in enumerate(words)}
     model = Mind(len(words)); n = sum(p.numel() for p in model.parameters()); print(f'{len(words)} words, {n / 1e6:.2f} million weights', flush=True)
+    if early:
+        knew, had = torch.load(f'{early}/mind.pt'), {w: i for i, w in enumerate(json.load(open(f'{early}/words.json')))}; old = knew.pop('word.weight'); model.load_state_dict(knew, strict=False)
+        with torch.no_grad():
+            for w, i in ix.items():
+                if w in had: model.word.weight[i] = old[had[w]]
+        print(f'goes on from {early}: {sum(w in had for w in words)} of the words known', flush=True)
     json.dump(words, open(f'{out}/words.json', 'w'))
     opt = torch.optim.AdamW(model.parameters(), lr=1, betas=(0.9, 0.98), weight_decay=0.05); test = [batch(random.Random(99 + k), ix, 256) for k in range(4)]; t0 = time.time(); run = 0
     for s in range(steps):
-        for g in opt.param_groups: g['lr'] = 2.2e-3 * min(1, (s + 1) / 300) * (0.04 + 0.96 * 0.5 * (1 + math.cos(math.pi * s / steps)))
+        for g in opt.param_groups: g['lr'] = (1.2e-3 if early else 2.2e-3) * min(1, (s + 1) / 300) * (0.04 + 0.96 * 0.5 * (1 + math.cos(math.pi * s / steps)))
         X, Y = batch(rng, ix, 128); l = F.cross_entropy(model(X).flatten(0, 1), Y.flatten(), ignore_index=-1)
         opt.zero_grad(); l.backward(); nn.utils.clip_grad_norm_(model.parameters(), 1); opt.step(); run += l.item()
         if (s + 1) % 250 == 0:

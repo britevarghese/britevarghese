@@ -3,7 +3,7 @@
 // walk to it, get in and drive it themselves to where they said (game/Pilot.js, on the game's own physics), look at the
 // view a while, and drive home; at the wheel their mind goes on: how to take what is ahead, and what to say about it.
 //
-// Near you a truck is all physics (a little over half a millisecond a frame each); far off it goes along its way as a
+// Near you a truck is all physics (about as much work as yours: a millisecond and a half a frame); far off it goes along its way as a
 // picture of itself; parked, it sleeps till something touches it.
 import { Vehicle, GRAVITY, simulate } from '../physics/Vehicle.js';
 import { truckSpec, truckBase } from '../physics/trucks.js';
@@ -18,7 +18,9 @@ export const FLEET = {
   cold: [['drover', 'overland'], ['gecko', 'trail']], coast: [['thar', 'trail'], ['gecko', 'trail']], tea: [['thar', 'trail'], ['mule', 'trail']], town: [['roxx', 'trail'], ['thar', 'trail']],
 };
 const PAINTS = ['#5d6b52', '#8c2f2f', '#c9a227', '#3d6b8c', '#e6e1d3', '#4a4a4a', '#7a5b3c', '#2f4f3a'];
+const plain = (s) => s.toLowerCase().replace(/^the /, '');
 const NEAR = 150, FAR = 200, KEEP = 700, MAKE = 330;      // m: all physics within, a picture of itself beyond; kept within, made within
+const REST = 70;                                          // s between two drives
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x), roll = (x, z, k) => { const s = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return s - Math.floor(s); };
 
 /** The buildings where somebody has a truck. */
@@ -58,18 +60,19 @@ export class Rides {
    * trucks at once.
    */
   constructor({ world, graph, folk, ask = null, tell = null, placeOf = null, most = 2 }) {
-    Object.assign(this, { world, graph, folk, ask, tell, placeOf, most }); this.all = []; this.n = 0; this.next = 0; this.talk = true; this.hold = false; this.used = null; this.asking = 0; this.gone = [];
+    Object.assign(this, { world, graph, folk, ask, tell, placeOf, most }); this.all = []; this.n = 0; this.next = 0; this.talk = true; this.hold = false; this.used = null; this.trucks = []; this.gone = [];
   }
 
   /** dt s on. eye: who sees; trucks: yours and your friends' ({ x, z, vx, vz, l, w, pos, quat, vel, spheres, kind }); now: { hour, rain }. */
   update(dt, eye, trucks, now) {
+    this.trucks = trucks;
     if ((this.next -= dt) <= 0) { this.next = 0.7; this.muster(eye); }
     const all = [...trucks, ...this.all.filter((r) => r.v).map((r) => this.body(r))];
     for (const r of this.all) this.run(r, dt, eye, all.filter((T) => T.ride !== r), now);
   }
 
-  /** A truck as the others see it. idle: nobody in it, and still. */
-  body(r) { const v = r.v, B = (r._b ||= { ride: r, l: r.spec.hull[0].h[2], w: r.spec.hull[0].h[0], spheres: v.hullSpheres, id: r.id, kind: r.spec.mass > 3100 ? 'big' : r.truckId === 'mule' ? 'jeep' : 'truck' }); B.x = v.pos.x; B.z = v.pos.z; B.pos = v.pos; B.quat = v.quat; B.vel = v.vel; B.vx = v.vel.x; B.vz = v.vel.z; B.yaw = Math.atan2(v.fwd.x, v.fwd.z); B.idle = !r.rider; return B; }
+  /** A truck as the others see it. idle: nobody in it, and still; waits: whom for, to get out of its way (Pilot.js whom). */
+  body(r) { const v = r.v, B = (r._b ||= { ride: r, l: r.spec.hull[0].h[2], w: r.spec.hull[0].h[0], spheres: v.hullSpheres, id: r.id, kind: r.spec.mass > 3100 ? 'big' : r.truckId === 'mule' ? 'jeep' : 'truck' }); B.x = v.pos.x; B.z = v.pos.z; B.pos = v.pos; B.quat = v.quat; B.vel = v.vel; B.vx = v.vel.x; B.vz = v.vel.z; B.yaw = Math.atan2(v.fwd.x, v.fwd.z); B.idle = !r.rider; B.waits = r.pilot && r.pilot.waited > 1 ? r.pilot.whom : null; return B; }
 
   /** The trucks of those about: one to a place, made as you come near and let go of behind you. */
   muster(eye) {
@@ -90,7 +93,7 @@ export class Rides {
   give(p) {
     const P = this.placeOf(p), L = (p.marks || []).filter((l) => Math.hypot(l.x - p.home.x, l.z - p.home.z) < 40), fleet = FLEET[P.land].filter(([t]) => t !== this.used), k = roll(p.home.x, p.home.z, 5);
     const [truck, build] = fleet[Math.floor(k * fleet.length)], where = this.bayFor(p, L);
-    if (!where) { p.noRide = true; return null; }
+    if (!where) { p.noRide = !this.trucks.some((T) => Math.hypot(T.x - p.home.x, T.z - p.home.z) < 25); return null; }       // (yours in the way: later)
     const dests = (p.beacons || []).filter((b) => DRIVES[p.region][p.by].includes(b.name));
     if (!dests.length) { p.noRide = true; return null; }
     const r = new Ride(5000 + this.n++, p, truck, build, PAINTS[Math.floor(roll(p.home.x, p.home.z, 9) * PAINTS.length)], where, dests);
@@ -100,27 +103,33 @@ export class Rides {
   bayFor(p, L) {
     for (let i = 0; i < 60; i++) {
       const a = p.home.yaw + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.42, d = 6 + Math.floor(i / 12) * 3.2, x = p.home.x + Math.sin(a) * d, z = p.home.z + Math.cos(a) * d;
-      for (const yaw of [p.home.yaw + 1.2, p.home.yaw - 1.2, p.home.yaw]) if (bay(this.world, x, z, yaw, L) && clearWay(this.world, [p.home.x, p.home.z], [x + Math.sin(a) * -2.6, z + Math.cos(a) * -2.6]) && !this.all.some((r) => Math.hypot(r.x - x, r.z - z) < 6)) return { x, z, yaw };
+      for (const yaw of [p.home.yaw + 1.2, p.home.yaw - 1.2, p.home.yaw]) if (bay(this.world, x, z, yaw, L) && clearWay(this.world, [p.home.x, p.home.z], [x + Math.sin(a) * -2.6, z + Math.cos(a) * -2.6]) && !this.all.some((r) => Math.hypot(r.x - x, r.z - z) < 6) && !this.trucks.some((T) => Math.hypot(T.x - x, T.z - z) < 8)) return { x, z, yaw };
     }
     return null;
   }
 
   drop(r) { this.out(r, true); r.owner.ride = null; this.all.splice(this.all.indexOf(r), 1); this.gone.push(r); }
 
-  /** Whether someone could go for a drive just now (nobody sets off while you are in a race: hold). */
-  ready(p) { const r = p.ride; return !!r && !this.hold && r.state === 'home' && !r.rider && r.mode === 'asleep' && Math.hypot(r.x - p.x, r.z - p.z) < 26 && clearWay(this.world, [p.x, p.z], r.door()); }
+  /** Whether someone could go for a drive just now (nobody sets off while you are in a race: hold; and once home they stay a while). */
+  ready(p) { const r = p.ride; return !!r && !this.hold && (!r.drives || r.t > REST) && r.state === 'home' && !r.rider && r.mode === 'asleep' && Math.hypot(r.x - p.x, r.z - p.z) < 26 && clearWay(this.world, [p.x, p.z], r.door()); }
 
-  /** The place names (Mind.js placeOf) with only those they would drive to, where there are any, so that what they say is what they do. */
+  /** What they call a place they drive to: as they do when they talk of it (Mind.js placeOf), or its own name. */
+  called(p, b) { const has = ['SPOT', 'HILL', 'FORD'].flatMap((k) => this.placeOf(p)[k] || []).find((n) => plain(b.name).includes(plain(n))); return has || b.name.replace(/^The /, 'the '); }
+
+  /** Where they might go now: not where they have just been, if there is anywhere else. */
+  choices(r) { return r.dests.length > 1 ? r.dests.filter((b) => b !== r.to) : r.dests; }
+
+  /** The place names for someone who says they are off for a drive: only ones they would drive to, so that what they say is what they do. */
   reach(p, place) {
-    const plain = (s) => s.toLowerCase().replace(/^the /, ''), out = { ...place };
-    for (const k of ['HILL', 'SPOT', 'FORD']) { const has = [place[k] || []].flat().filter((n) => p.ride.dests.some((b) => plain(b.name).includes(plain(n)))); if (has.length) out[k] = has; }
+    const all = this.choices(p.ride).map((b) => this.called(p, b)), out = { ...place };
+    for (const k of ['HILL', 'SPOT', 'FORD']) { const has = [place[k] || []].flat().filter((n) => all.includes(n)); out[k] = has.length ? has : all; }
     return out;
   }
 
   /** What they said they would do: off to `name` (one of their places; any, if it is none of them). True if they go. */
   go(p, name = '') {
     const r = p.ride; if (!this.ready(p)) return false;
-    const plain = (s) => s.toLowerCase().replace(/^the /, ''), to = r.dests.find((b) => name && plain(name).includes(plain(b.name))) || r.dests[Math.floor(p.rand() * r.dests.length)];
+    const all = this.choices(r), to = all.find((b) => name && plain(name).includes(plain(this.called(p, b)))) || all[Math.floor(p.rand() * all.length)];
     const [x, z] = r.door(); r.to = to; r.state = 'boarding'; r.t = 0;
     p.begin('drive', { secs: 60, goal: { x, z, yaw: Math.atan2(r.x - x, r.z - z) } });
     return true;
@@ -152,8 +161,9 @@ export class Rides {
     const v = r.v, w = this.world, d = Math.hypot(v.pos.x - eye.x, v.pos.z - eye.z), p = r.owner; r.t += dt; r.quiet -= dt; r.toot = Math.max(0, r.toot - dt);
     if (r.line && (r.line.left -= dt) <= 0) r.line = null;
     if (r.state === 'boarding') {
-      if (p.act !== 'drive' || p.fleeing > 0) { r.state = 'home'; return; }                        // (something else came up)
-      if (Math.hypot(p.x - p.post.x, p.z - p.post.z) < 0.3 && p.speed < 0.2) { if (r.mode !== 'asleep') return; this.aboard(r); } else if (r.t > 25) { r.state = 'home'; p.begin('look'); }
+      if (p.act !== 'drive') { r.state = 'home'; return; }                        // (something else came up)
+      if (p.fleeing > 0) { p.left = Math.max(p.left, 30); return; }                // (made to jump aside: then on to it)
+      if (Math.hypot(p.x - p.post.x, p.z - p.post.z) < 0.3 && p.speed < 0.2) { if (r.mode !== 'asleep') return; this.aboard(r); } else if (r.t > 45) { r.state = 'home'; p.begin('look'); }
       return;
     }
     if (!r.rider) {
@@ -187,7 +197,7 @@ export class Rides {
   arrive(r) {
     if (r.state === 'out') { r.state = 'there'; r.t = 0; r.stay = 22 + 30 * r.owner.rand(); return; }
     // home: parked where they stop, and out they get
-    r.state = 'home'; r.home = { x: r.v.pos.x, z: r.v.pos.z, yaw: Math.atan2(r.v.fwd.x, r.v.fwd.z) }; r.settle = 1.5; r.v.dt.setRange?.(false, 0); this.out(r);
+    r.state = 'home'; r.t = 0; r.home = { x: r.v.pos.x, z: r.v.pos.z, yaw: Math.atan2(r.v.fwd.x, r.v.fwd.z) }; r.settle = 1.5; r.v.dt.setRange?.(false, 0); this.out(r);
   }
 
   physics(r, dt, others, c, still = false) {
@@ -220,13 +230,13 @@ export class Rides {
     const m = { me: p.name || p.id, job: p.job || 'traveller', land: place.land, time: hourName(now.hour), sky: now.rain ? 'rain' : 'clear', truck: !you ? 'none' : Math.hypot(you.vx, you.vz) > 2 ? 'passing' : 'stopped', rig: you ? you.kind || 'truck' : 'none', dirt: 'clean', dmg: 'fine', with: 'alone', last: P.was || 'cruise', turn: 0, heard: null, ahead: P.ahead === 'folk' || P.ahead === 'rival' || P.going === 'rolling' ? P.ahead : ['open', 'mire', 'climb', 'ledge', 'water'].includes(P.ahead) ? P.ahead : 'open', going: P.going };
     r.asked = true;
     try {
-      const names = { ...place, ...this.names(r, place) }, th = await this.ask(m, { can: TAKES[key], hush, without: ['FORD', 'HILL', 'BOG', 'SPOT', 'HOME', 'OTHER'].filter((k) => !names[k]) });
+      const names = this.names(r, place), th = await this.ask(m, { can: TAKES[key], hush, without: ['FORD', 'HILL', 'BOG', 'SPOT', 'HOME', 'OTHER'].filter((k) => !names[k]) });
       if (!th || r.pilot !== P) return;
       if (P.decide(th.act)) { P.was = th.act; this.thoughts = (this.thoughts || 0) + 1; }
       if (th.words.length) { const text = this.tell(p, th.words, null, names); r.line = { text, left: clamp(1.8 + text.length * 0.06, 2.6, 6.5) }; r.quiet = 9 + 12 * p.rand(); }
     } finally { r.asked = false; }
   }
 
-  /** The names of where they are bound, for what they say at the wheel. */
-  names(r, place) { const out = {}; for (const k of ['HILL', 'SPOT']) { const has = [place[k] || []].flat().filter((n) => r.to && r.to.name.toLowerCase().includes(n.toLowerCase().replace(/^the /, ''))); if (has.length) out[k] = has; else if (r.state !== 'home') out[k] = undefined; } if (!out.HILL && !out.SPOT) return {}; return out; }
+  /** The place names for what they say at the wheel: where they are bound. */
+  names(r, place) { const to = r.state === 'back' ? place.HOME : this.called(r.owner, r.to); return { ...place, SPOT: [to], HILL: [to], FORD: [to] }; }
 }
