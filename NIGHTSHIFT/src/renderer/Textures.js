@@ -1025,7 +1025,7 @@ export function carPaintTexture(vinyl, base, accent, panels, shareKey = null) {
 // (userData.shared: left alone when one car's paint is disposed). Per pixel, it was most of a new livery's time - a
 // street racer's spawn a 120 ms frame
 const PANEL_NORMALS = new WeakMap(), NO_PANELS = {};
-function panelNormals(panels, w, h) {
+export function panelNormals(panels, w = panels?.width || 1024, h = panels?.height || 512) {
   const key = panels || NO_PANELS;
   let t = PANEL_NORMALS.get(key);
   if (t) return t;

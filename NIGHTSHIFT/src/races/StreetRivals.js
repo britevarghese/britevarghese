@@ -7,7 +7,7 @@ import { Vehicle } from '../vehicles/Vehicle.js';
 import { AIDriver } from '../vehicles/AIDriver.js';
 import { CARS, tunedParams, TIERS } from '../vehicles/VehicleCatalog.js';
 import { VehiclePhysics } from '../physics/VehiclePhysics.js';
-import { radialGlow } from '../renderer/Textures.js';
+import { radialGlow, panelNormals } from '../renderer/Textures.js';
 import { bus } from '../core/EventBus.js';
 
 const CREW = [
@@ -129,6 +129,8 @@ export class StreetRivals {
     // (its next leg not asked for in the frame it arrives: cruiseT. Not among the rivals yet)
     const r = this.half = { v, crew, carId, beaten, cruiseT: 2 };
     yield;
+    // (its panels' grooves, drawn the first time a model comes: with the paint in the same frame, 27 ms)
+    if (!car.real) { panelNormals(g.lib.manifest?.cars?.[v.renderer.modelId]?.panels); yield; }
     if (car.real) v.renderer.applyCustom({ paint: 'factory', finish: 'metallic', tint: 0.6, ...car.look });
     else v.renderer.applyCustom({ paint: crew.color, paint2: '#111', vinyl: 1 + (crew.name.length % 5), finish: 'metallic', wheel: crew.name.length % 4, spoiler: 2, tint: 0.7, wheelColor: '#1a1a1c' });
     v.place(spot.x, spot.z, spot.yaw);

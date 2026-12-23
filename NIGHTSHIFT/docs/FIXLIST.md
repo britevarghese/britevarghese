@@ -1007,7 +1007,7 @@ the game. Newly found problems go at the end of their section.
   to corner with an auto) eases its way out after 4 s: standoff.mjs --boxed 1
 - [x] A stutter each time an ambulance set out for an accident, and at a drive's first police check: 40 ms spent finding
   where the lettering and the light bar go (now measured once and written down), and the check's jeep and two officers
-  all made in one frame (now one a frame)
+  all made in one frame (now one a frame). The first street racer in an original car: 28 ms, now 16 at most
 - [x] The ambulance was black with 'KERALA POLICE' on its doors, its light bar 30 cm up in the air: white, 'AMBULANCE' in
   red, the bar on its roof. The police jeep's lenses were white (now red and blue) and its lettering couldn't be read
   over the factory stripes (now on a white plate)
