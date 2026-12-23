@@ -1271,7 +1271,7 @@ function roofFoot(map, z) {
 const UP = new THREE.Vector3(0, 1, 0);
 
 export class TruckModel {
-  /** opts.driver: who drives (game/Drivers.js), or false for no one in the driver's seat (the garage). */
+  /** opts.driver: who drives (game/Drivers.js), 'nobody' (yet: setDriver), or false for no one in the driver's seat (the garage). */
   constructor(spec, paintHex = 0xb5532c, opts = {}) {
     const M = shared();
     this.spec = spec;
@@ -1805,11 +1805,12 @@ export class TruckModel {
     this.mirrors = list.length ? new Mirrors(list) : null;
   }
 
-  /** Who drives (game/Drivers.js; once their model is loaded: render/DriverAssets.js), in the seat instead of whoever was. */
+  /** Who drives (game/Drivers.js; once their model is loaded: render/DriverAssets.js), in the seat instead of whoever was; 'nobody' leaves it empty. */
   setDriver(id) {
     if (!this.takeSeat) return;
     const was = this.driver;
     if (was) { this.body.remove(was.group); was.dispose?.(); }
+    if (id === 'nobody') { this.driver = null; return; }
     this.driver = this.takeSeat(id);
     this.driver.setSeatView(!!was?.seat);
     this.body.add(this.driver.group);

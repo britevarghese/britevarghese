@@ -11,6 +11,8 @@ import { loadTruckAsset, truckAsset, truckAssetProgress, MODEL_BODIES } from '..
 import { loadDriverAssets, driverAssets } from '../render/DriverAssets.js';
 import { driverId } from '../game/Drivers.js';
 import { People } from '../render/People.js';
+import { MIND_FILE, placeOf } from '../game/Mind.js';
+import { Rides } from '../game/Rides.js';
 import { CameraRig } from './CameraRig.js';
 import { BEACON_RADIUS, MAP_HALF } from '../world/maps/index.js';
 import { park } from '../world/homes.js';
@@ -119,7 +121,11 @@ export class Game {
     this.renderer.subject = this.model;
     // the people at the camps, the garages and the villages (none where a map's truck starts)
     if (this.world.regions) this.people = new People(this.world, this.renderer, (r) => (r.map.spawn ? [[r.map.spawn.x, r.map.spawn.z, 4]] : []));
-    if (this.people) this.people.own = this.driver;
+    if (this.people) { this.people.own = this.driver; this.people.talk = this.settings.folkTalk !== false;
+      // (and the trucks they drive)
+      this.people.rides = this.rides = new Rides({ world: this.world, graph: { route: (...a) => this.mapRoute(...a) }, folk: () => this.people.here, placeOf: (p) => (p.place ||= placeOf(p.region)) });
+      this.rideViews = new Map(); this.people.wake(MIND_FILE);
+    }
     // the reflections' picture of the world round the truck (Renderer's probe, a face of a 128-pixel cube a frame, blurred
     // for the paint): the trees as their cards, and no grass, road markings, road wear, people or roadside things in it. Their models, every near tree whichever way the face
     // looks, cost it over three million triangles a frame on high graphics
@@ -1585,6 +1591,72 @@ export class Game {
     this.vehicle.pulls = pulls;
   }
 
+  /**
+   * The trucks of the people of the world (game/Rides.js: whose they are, who drives them and where to), driven on and
+   * drawn: as a friend's truck is, but that its driving is done here.
+   */
+  updateRides(dt) {
+    const R = this.rides, v = this.vehicle, cam = this.renderer.camera.position, me = (this._meB ||= { spheres: v.hullSpheres });
+    Object.assign(me, this.trucksAbout()[0], { pos: v.pos, quat: v.quat, vel: v.vel, spheres: v.hullSpheres });
+    const friends = v.others.map((o) => ({ ...o, x: o.pos.x, z: o.pos.z, vx: o.vel.x, vz: o.vel.z, l: 2.3, w: 1 }));
+    R.most = { low: 1, medium: 1, high: 2, ultra: 3 }[this.renderer.quality] ?? 2; R.used = this.truckId; R.talk = this.people.talk; R.hold = !!this.events.run;
+    R.update(dt, cam, [me, ...friends], { hour: this.settings.hour, rain: this.weather === 'rain' });
+    for (const r of R.gone.splice(0)) this.dropRide(r);
+    for (const r of R.all) {
+      const d = Math.hypot(r.x - cam.x, r.z - cam.z), rv = d < 480 ? this.rideView(r) : this.rideViews.get(r.id);
+      if (d < 14) v.others.push(R.body(r));
+      if (!rv) continue;
+      const root = rv.model.root, b = r.v, c = r.ctrl || {};
+      rv.model.body.visible = d < 480; root.visible = rv.ready && d < 480;
+      if (!root.visible) continue;
+      root.position.set(b.pos.x, b.pos.y, b.pos.z); root.quaternion.set(b.quat.x, b.quat.y, b.quat.z, b.quat.w);
+      if (r.mode !== 'asleep' || !rv.set) { rv.set = r.mode === 'asleep' && r.settle <= 0; rv.model.updateWheels([0, 1, 2, 3].map((i) => b.wheelState(i)), dt); }
+      const who = r.rider ? r.rider.name || r.rider.id : 'nobody';
+      if (rv.driver !== who) { rv.driver = who; if (who === 'nobody') rv.model.setDriver(who); else loadDriverAssets(who).then(() => { if (rv.driver === who) rv.model.setDriver(who); }); }
+      if (rv.model.driver) rv.model.driver.group.visible = d < 90;
+      rv.model.setLights(!!r.rider && (this.lightsOn || this.renderer.night || this.rainK > 0.3 || r.toot > 0)); rv.model.setBrake(!!r.rider && (c.brake > 0.1 || c.hold > 0.3)); rv.model.setReverse(!!r.rider && b.vel.x * b.fwd.x + b.vel.z * b.fwd.z < -0.3);
+      if (b.damage.newDents.length) rv.model.applyDents(b.damage.newDents.splice(0));
+      if (r.rider) {
+        const s = { vel: [b.vel.x, b.vel.y, b.vel.z], thr: c.throttle || 0 };
+        this.remoteEffects(rv, s, dt); this.remoteSoil(rv, s, dt);
+        if (r.mode === 'picture') this.remoteRuts(rv, s);
+      }
+      // what they say at the wheel
+      if (r.line && rv.saying !== r.line && d < 45) { rv.saying = r.line; this.showBubble(rv, r.line.text); }
+      if (rv.bubble) {
+        const k = Math.max(0.55, d / 26), B = rv.bubble.userData, left = r.line ? r.line.left : 0;
+        rv.bubble.scale.set(B.w * k, B.h * k, 1); rv.bubble.position.set(0, r.spec.roofY + r.spec.raise - r.spec.cgHeight + 0.35 + B.h * 0.5 * k, 0); rv.bubble.material.opacity = clamp(left / 0.4, 0, 1);
+        if (left <= 0) this.dropBubble(rv);
+      }
+    }
+  }
+
+  /** Their truck's model, made in the background, shown once it is ready; null until its body is here. */
+  rideView(r) {
+    let rv = this.rideViews.get(r.id);
+    if (rv) return rv;
+    const style = r.spec.style;
+    if (MODEL_BODIES.has(style) && !truckAsset(style)) { loadTruckAsset(style); return null; }
+    rv = { id: r.id, spec: r.spec, model: modelFor(r.spec, r.truckId, r.paint, { driver: 'nobody' }), driver: 'nobody', ready: false };
+    rv.model.root.visible = false; this.scene.add(rv.model.root); this.rideViews.set(r.id, rv);
+    this.renderer.warm(rv.model.root).catch(() => {}).then(() => { rv.ready = true; });
+    return rv;
+  }
+
+  /** The way along one map's own tracks, as the drives of its people were proven on them (tools/drives.mjs): the satnav's go over into the next map's. */
+  mapRoute(x0, z0, x1, z1, id) {
+    const R = this.world.regions.find((r) => r.id === id), graphs = (this._mapWays ||= new Map());
+    if (!graphs.has(id)) graphs.set(id, new RouteGraph(R.world.data.trails.map((t) => ({ ...t, points: t.points.map((q) => [q.x ?? q[0], q.z ?? q[1]]) }))));
+    const w = graphs.get(id).route(x0 - R.cx, z0 - R.cz, x1 - R.cx, z1 - R.cz);
+    return { ...w, points: w.points.map((q) => [q[0] + R.cx, q[1] + R.cz]) };
+  }
+
+  dropRide(r) {
+    const rv = this.rideViews.get(r.id);
+    if (!rv) return;
+    this.dropBubble(rv); this.scene.remove(rv.model.root); rv.model.dispose(); this.rideViews.delete(r.id);
+  }
+
   /** Press other players' tyre tracks into soft ground here too, so ruts are shared. */
   remoteRuts(rv, s) {
     const root = rv.model.root, spec = rv.spec, R = spec.tyre.radius;
@@ -1721,6 +1793,7 @@ export class Game {
     W.motor = W.attached ? c.winch : 0;
 
     this.updateRemotes(dt);
+    if (this.rides) this.updateRides(dt);
     this.voice?.update();
     // winching a friend out: hold our own truck on the brakes (as you'd put it in park); winching to a tree, or
     // winching ourselves out of trouble on a friend's truck, roll free. A friend in trouble winching on us: hold still.
@@ -1929,7 +2002,8 @@ export class Game {
     this.tea?.update(this.renderer.camera);
     this.water.update(this.renderer.camera, dt, this.renderer.sky.state.horizon);
     this.landmarks.update(this.renderer.camera, dt);
-    this.people?.update(dt, camPos, this.trucksAbout());
+    const about = this.trucksAbout();
+    this.people?.update(dt, camPos, this.rides ? [...about, ...this.rides.all.map((r) => this.rides.body(r))] : about, Object.assign((this._now ||= {}), { hour: this.settings.hour, rain: this.weather === 'rain' }));
     this.course.update(dt);
     this.modeView.update(this.events.run, v.pos, dt);
     this.breakView.update(dt, [{ pos: v.pos, vel: v.vel }, ...[...this.remotes.values()].filter((r) => r.state?.vel).map((r) => ({ pos: r.model.root.position, vel: { x: r.state.vel[0], y: r.state.vel[1], z: r.state.vel[2] } }))]);
@@ -1970,6 +2044,7 @@ export class Game {
 
     // sound
     const remotes = [...this.remotes.values()].filter((r) => r.state).map((r) => ({ id: r.id, spec: r.spec, pos: r.model.root.position, rpm: r.state.rpm, thr: r.state.thr }));
+    for (const r of this.rides?.all || []) if (r.rider && r.state !== 'there' && Math.hypot(r.x - v.pos.x, r.z - v.pos.z) < 260) remotes.push({ id: r.id, spec: r.spec, pos: r.v.pos, rpm: r.mode === 'picture' ? 1300 + r.speed * 130 : r.v.dt.rpm, thr: r.ctrl?.throttle || 0 });
     this.audio.rainK = this.rainK; this.audio.cab = this.cam.mode === 'cab'; this.audio.wetK = this.wetK;
     this.hearRiver(dt);
     this.audio.update(dt, v, this.renderer.camera, remotes);
@@ -2046,12 +2121,19 @@ export class Game {
     return { truck: this.truckId, cfg: this.build, help: this.helpOn, paint: this.myColor, driver: this.driver, lights, winch, load: this.cargo ? `${this.cargo.kind}:${this.cargo.count}` : '' };
   }
 
-  /** Every truck there is, ours and friends', as the people about the place see them (game/Folk.js Bystander.update). */
+  /** Every truck there is, ours and friends', as the people about the place see them (game/Folk.js Bystander.update, Company.moment). */
   trucksAbout() {
-    const of = (T, spec, x, z, q, vx, vz) => { const h = spec.hull[0].h; T.x = x; T.z = z; T.vx = vx; T.vz = vz; T.yaw = Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y)); T.l = h[2]; T.w = h[0]; return T; };
+    // (what they would call it)
+    const kind = (S) => (this._kinds ||= new Map()).get(S.id) || this._kinds.set(S.id, S.road ? 'sport' : S.engine?.electric ? 'electric' : S.id === 'mule' ? 'jeep' : S.mass > 3100 ? 'big' : 'truck').get(S.id);
+    const of = (T, spec, x, z, q, vx, vz) => { const h = spec.hull[0].h; T.x = x; T.z = z; T.vx = vx; T.vz = vz; T.yaw = Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y)); T.l = h[2]; T.w = h[0]; T.kind = kind(spec); return T; };
     const L = (this._about ||= []), v = this.vehicle; let n = 0;
     of((L[n++] ||= {}), this.spec, v.pos.x, v.pos.z, v.quat, v.vel.x, v.vel.z);
-    for (const r of this.remotes.values()) if (r.model.root.visible) of((L[n++] ||= {}), r.spec, r.model.root.position.x, r.model.root.position.z, r.model.root.quaternion, r.state?.vel?.[0] || 0, r.state?.vel?.[2] || 0);
+    L[0].dirty = this.dirt > 0.35; L[0].dented = v.damage.dents.length > 2;
+    for (const r of this.remotes.values()) {
+      if (!r.model.root.visible) continue;
+      const T = of((L[n++] ||= {}), r.spec, r.model.root.position.x, r.model.root.position.z, r.model.root.quaternion, r.state?.vel?.[0] || 0, r.state?.vel?.[2] || 0);
+      T.dirty = r.dirt > 0.35; T.dented = (r.dentN || 0) > 2;
+    }
     L.length = n;
     return L;
   }

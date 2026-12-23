@@ -501,6 +501,8 @@ function wireMenus(game, net) {
   $('opt-perf').onchange = () => game.showPerf($('opt-perf').checked);
   game.onPerf = (on) => { s.perf = on; $('opt-perf').checked = on; save(); };
   if (s.perf) game.showPerf(true);
+  $('opt-folk').checked = s.folkTalk !== false;
+  $('opt-folk').onchange = () => { s.folkTalk = $('opt-folk').checked; if (game.people) game.people.talk = s.folkTalk; save(); };
   $('opt-lens').checked = s.lensMud !== false;
   $('opt-lens').onchange = () => { s.lensMud = $('opt-lens').checked; save(); };
   $('opt-rumble').checked = s.rumble;

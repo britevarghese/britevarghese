@@ -1,0 +1,65 @@
+// Proves the drives the people of the world take (src/game/drives.js): from every building somebody has a truck at, to
+// every place of its map within reach, there and back, in every truck they might have there, by game/Pilot.js alone on the
+// game's physics. A place only goes in if all of them made it. Slow: an hour or two of processor for all the maps.
+//
+//   node tools/drives.mjs <map> [out.json]          one map (its world built first, or read from MAPS/<map>.v8)
+//   node tools/drives.mjs write <folder of the out.json files>      -> src/game/drives.js
+import fs from 'node:fs';
+import path from 'node:path';
+import v8 from 'node:v8';
+import { Vehicle } from '../src/physics/Vehicle.js';
+import { truckSpec, truckBase } from '../src/physics/trucks.js';
+import { presetBuild } from '../src/physics/Upgrades.js';
+import { World } from '../src/world/World.js';
+import { landform } from '../src/world/WorldGen.js';
+import { regionById, useWorld, worldOf } from '../src/world/maps/world.js';
+import { RouteGraph } from '../src/game/Route.js';
+import { Pilot } from '../src/game/Pilot.js';
+import { Rides, FLEET, KEEPERS } from '../src/game/Rides.js';
+import { folkOf } from '../src/game/Folk.js';
+import { placeOf } from '../src/game/Mind.js';
+
+const [, , map, out] = process.argv, REACH = [130, 1000], ENOUGH = 4;
+
+if (map === 'write') {
+  const all = {}; for (const f of fs.readdirSync(out).filter((f) => f.endsWith('.json')).sort()) { const d = JSON.parse(fs.readFileSync(path.join(out, f), 'utf8')); if (Object.values(d).some((l) => l.length)) all[f.slice(0, -5)] = Object.fromEntries(Object.entries(d).filter(([, l]) => l.length)); }
+  const at = new URL('../src/game/drives.js', import.meta.url), head = fs.readFileSync(at, 'utf8').split('export const')[0];
+  fs.writeFileSync(at, `${head}export const DRIVES = {\n${Object.entries(all).map(([k, d]) => `  ${k}: {\n${Object.entries(d).map(([b, l]) => `    ${JSON.stringify(b).replace(/"/g, "'")}: [${l.map((n) => (n.includes("'") ? JSON.stringify(n) : `'${n}'`)).join(', ')}],`).join('\n')}\n  },`).join('\n')}\n};\n`);
+  console.log(Object.entries(all).map(([k, d]) => `${k} ${Object.values(d).map((l) => l.length).join('+')}`).join(', ')); process.exit(0);
+}
+
+useWorld(worldOf(map));
+const R = regionById(map); await R.map.load?.();
+let data; if (process.env.MAPS) data = v8.deserialize(fs.readFileSync(`${process.env.MAPS}/${map}.v8`)); else { const { generateRegionWith, seamsFor, needs } = await import('../src/world/BigWorldGen.js'), done = new Map(); const build = async (id) => { if (done.has(id)) return; for (const n of needs(id)) await build(n); done.set(id, await generateRegionWith(id, seamsFor(id, done))); }; await build(map); data = done.get(map); }
+const world = new World({ ...data, map: R.map, farHeight: landform(R.map).farHeight }), pt = (q) => [q.x ?? q[0], q.z ?? q[1]], graph = new RouteGraph(world.data.trails.map((t) => ({ ...t, points: t.points.map(pt) }))), place = placeOf(map), M = R.map;
+const rides = new Rides({ world, graph, folk: () => [], placeOf: () => place }), folk = folkOf(world, M.landmarks || [], M.spawn ? [[M.spawn.x, M.spawn.z, 4]] : []).filter((p) => KEEPERS.has(p.by.split(' ')[0]) && !p.stay);
+const found = {};
+
+/** One truck driven along a way from where it is: true if it got there. */
+function drive(v, points) {
+  const P = new Pilot(v, world, points, { road: (i) => world.surfaceAt(P.way[i][0], P.way[i][1]).name === 'road' }), most = 60 + P.way.at(-1)[2] / 1.6;
+  for (let t = 0; t < most && P.going !== 'there'; t += 1 / 30) { const c = P.drive(1 / 30); if (P.lost > 4 || P.tries > 6) return false; for (let k = 0; k < 16; k++) v.step(c, world); }
+  return P.going === 'there';
+}
+
+const done = [];
+for (const by of new Set(folk.map((p) => p.by))) {
+  const p = folk.find((q) => q.by === by), beside = done.find((d) => Math.hypot(d.x - p.x, d.z - p.z) < 45);
+  // (one truck to a place: the garage by the station has the station's)
+  if (beside) { found[by] = found[beside.by]; continue; }
+  done.push({ by, x: p.x, z: p.z }); p.home = { x: p.x, z: p.z, yaw: p.yaw }; const bay = rides.bayFor(p, M.landmarks); found[by] = [];
+  if (!bay) { console.log(map, by, 'no bay'); continue; }
+  for (const b of [...(M.beacons || [])].sort((a, c) => Math.hypot(a.x - bay.x, a.z - bay.z) - Math.hypot(c.x - bay.x, c.z - bay.z))) {
+    if (found[by].length >= ENOUGH) break;
+    const to = graph.route(bay.x, bay.z, b.x, b.z); if (to.length < REACH[0] || to.length > REACH[1] || to.points.length < 5) continue;
+    let ok = true, t0 = performance.now(), who = '';
+    for (const [truck, build] of FLEET[place.land]) {
+      const v = new Vehicle(truckSpec(truck, presetBuild(truckBase(truck), build))); v.damage.setLevel('cosmetic'); v.place(world, bay.x, bay.z, bay.yaw); who = truck;
+      if (!(ok = drive(v, to.points.slice(0, -1)))) { who += ' there'; break; }
+      if (!(ok = drive(v, graph.route(v.pos.x, v.pos.z, bay.x, bay.z).points))) { who += ' back'; break; }
+    }
+    console.log(`${map} | ${by} -> ${b.name} (${to.length.toFixed(0)} m): ${ok ? 'yes' : 'no: ' + who} ${((performance.now() - t0) / 1000).toFixed(0)} s`); if (ok) found[by].push(b.name);
+  }
+}
+if (out) fs.writeFileSync(out, JSON.stringify(found));
+console.log(map, JSON.stringify(found));

@@ -1,0 +1,42 @@
+// Made by tools/drives.mjs: where the people drive to, by map and by whose truck it is (the building it stands at): the
+// places that every truck they might have there has been driven to from there and back, by game/Pilot.js alone.
+export const DRIVES = {
+  ashwood: {
+    'station -40,395': ['Cattail Bog', 'Summit Ford', 'East Ford', 'Mirror Lake Shore'],
+    'garage -95,405': ['Cattail Bog', 'Summit Ford', 'Mirror Lake Shore', 'East Ford'],
+    'cabin -462,468': ['Mirror Lake Shore', 'Summit Ford', 'Cattail Bog', 'East Ford'],
+    'cabin 330,822': ['Cattail Bog'],
+  },
+  canyon: {
+    'station 822,350': ['Hidden Pool', 'Hidden Creek', 'Rim Lookout'],
+    'cabin 856,372': ['Hidden Pool', 'Hidden Creek', 'Rim Lookout'],
+    'cabin 852,336': ['Hidden Pool', 'Hidden Creek', 'Rim Lookout'],
+  },
+  coast: {
+    'station -1824,-819': ['Kashid Village', 'Kashid Beach', 'Rocky Point', 'First Hairpin'],
+    'garage -1808,-777': ['Kashid Village', 'Kashid Beach', 'Rocky Point', 'First Hairpin'],
+  },
+  highfell: {
+    'station -90,470': ['Fell Gate'],
+    'cabin 360,-100': ['East Top'],
+  },
+  kerala: {
+    'station 52,40': ['Paddy Fields', 'Chai Kada', 'Thoovanam Pool', 'Kadavu Ford'],
+    'garage 12,46': ['Paddy Fields', 'Chai Kada', 'Thoovanam Pool', 'Kadavu Ford'],
+    'teafactory 64,-666': ['Thoovanam Top', 'Shola Forest'],
+  },
+  mudwater: {
+    'station 255,580': ['Camp Ford', 'Tower Knoll', 'The Drowned Wood', 'The Pits'],
+    'garage 281,584': ['Camp Ford', 'Tower Knoll', 'The Drowned Wood', 'The Pits'],
+    'sawmill 640,-190': ['The Drowned Wood', 'Stone Run'],
+  },
+  redledges: {
+    'station 170,640': ['The Bowl', 'The Narrows', 'The Pan'],
+    'garage 176,606': ['The Bowl', 'The Narrows', 'The Pan'],
+  },
+  timberfall: {
+    'station -430,120': ['Creek Crossing'],
+    'sawmill -482,122': ['Creek Crossing'],
+    'cabin -406,90': ['Creek Crossing'],
+  },
+};

@@ -105,7 +105,7 @@ export class Chat {
  * What a friend just said, as a speech bubble to float over their truck: a canvas just the size of the bubble (the
  * text wrapped to two lines, cut short past that), for a sprite: 50 px of it to a metre at the name tag's scale.
  */
-export function bubbleCanvas(text) {
+export function bubbleCanvas(text, most = 2) {
   const font = '600 34px sans-serif';
   const m = document.createElement('canvas').getContext('2d');
   m.font = font;
@@ -114,12 +114,13 @@ export function bubbleCanvas(text) {
   for (const w of words) {
     const t = line ? `${line} ${w}` : w;
     if (m.measureText(t).width > 440 && line) { lines.push(line); line = w; } else line = t;
-    if (lines.length === 2) break;
+    if (lines.length === most) break;
   }
-  if (lines.length < 2 && line) lines.push(line);
-  if (lines.length === 2 && words.join(' ').length > lines.join(' ').length) {
-    while (m.measureText(lines[1] + '…').width > 440 && lines[1].length > 1) lines[1] = lines[1].slice(0, -1);
-    lines[1] += '…';
+  if (lines.length < most && line) lines.push(line);
+  if (lines.length === most && words.join(' ').length > lines.join(' ').length) {
+    const last = most - 1;
+    while (m.measureText(lines[last] + '…').width > 440 && lines[last].length > 1) lines[last] = lines[last].slice(0, -1);
+    lines[last] += '…';
   }
   const w = Math.ceil(Math.min(484, Math.max(...lines.map((l) => m.measureText(l).width)) + 44)), h = lines.length * 42 + 26;
   const c = document.createElement('canvas'); c.width = w + 8; c.height = h + 30;

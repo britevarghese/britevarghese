@@ -2253,13 +2253,56 @@ says so: it can be joined once every map is in.
 
 There are people at the camps, the garages, the mills, the bus stops and the villages (`src/game/Folk.js`): the ranger on
 the station's porch, a hand by the garage door, whoever sells the chai behind the stall's counter and whoever is drinking
-it. They stand with their weight on one leg, a hand on the hip or both in front of them, look about, blink, watch a truck
-that comes near and wave to one that stops by them. Nobody is ever run over: they get out of the way of a truck coming at
-them, at a run, and walk back once it has gone. They are the drivers' models on their feet (`src/render/People.js`), each
-foot planted as long as it bears; the same people in the same places for everyone, though never your own driver. Each
-finds the best footing within a few steps of their place: dry, level, out of the bushes, off the road, clear of posts and
-of where trucks start. Their models load as you come within 190 m, a piece at a time between frames, and are let go of
-behind you; the nearest 3, 5, 8 or 12 of them are there at once, by the graphics level.
+it. Nobody is ever run over: they get out of the way of a truck coming at them, at a run, and come back once it has gone.
+They are the drivers' models on their feet (`src/render/People.js`), each foot planted as long as it bears; the same people
+in the same places for everyone, though never your own driver. Their models load as you come within 190 m, a piece at a
+time between frames, and are let go of behind you; the nearest 3, 5, 8 or 12 of them are there at once, by the graphics
+level.
+
+**They have minds of their own.** What each does next is not on a list or a timer: a small language model decides it
+(`src/game/Mind.js`), a transformer like the big ones, 1.5 million weights in a 1.5 MB file. It is told their moment, word
+by word: who they are, their work, the kind of country, the hour, the weather, the truck by them (its kind, whether it is
+muddy, whether it has just stopped, sped past or nearly hit them), who is with them, what they were just at and what was
+just said to them. It answers with what they do and what they say:
+
+- **What they do:** stroll, sit on the porch's edge or the bench, drink their tea, ring someone, take a photo, stretch, rub
+  their hands, crouch over a track, kick a stone, fold their arms, dance when nobody is looking, go over to somebody, walk
+  round your truck and look it over.
+- **What they say** is over their heads, within 30 m: about the weather, their work, the ground ahead, your truck, each
+  other. Someone they are with hears it and answers, two or three times, and they part. The model leaves blanks for places
+  (`FORD`, `HILL`, `BOG`) and the game fills in the true ones of that map; when they point, they point at the place itself.
+- **They drive.** Most camps, garages, mills and cabins have somebody's truck by them, set up for the country it is in (a mud
+  bogger in the bogs, a crawler in the rocks). When its owner's mind says so, they walk over, get in and drive it themselves
+  to one of the places round about, look at the view a while, drive home, park and get out. See below.
+- **Who they are:** Walter's knee foretells rain, Kenji photographs herons, Zoe is bored, Ravi is always hungry.
+
+It runs on your own computer, in a thread of its own (`src/game/mindWorker.js`): about a hundredth of a second to a thought,
+one thought at a time, no graphics card, no network, and nothing you do leaves the machine. Each player's people think for
+themselves, so friends in a room may see the same person at different things. **People's talk** in the pause menu turns the
+words off (they go on with their day). It only knows this world: it cannot hold a conversation with you.
+
+It was taught here from nothing (`tools/mind`): `corpus.py` holds everything it has ever heard, some 730 lines written by
+hand with their variations, each for the moments it fits, and what a driver knows; `train.py` teaches it, in half an hour on a plain processor;
+`export.py` packs it. No other text, model or person's data went into it. A ready-made small model was tried first: 133 MB,
+half a gigabyte of memory, two seconds a thought, and it made no sense of the task.
+
+**How they drive.** Their truck is one of the game's own, on the same physics as yours, driven by its pedals, wheel and levers
+alone, never moved along by hand while you are near (`src/game/Pilot.js`, `src/game/Rides.js`). Two things share the work:
+
+- **Their mind** is told what is ahead (a bend, a climb, a way down, a bog, a ford, a ledge, somebody on the track, another
+  truck) and says how to take it: cruise, push on, ease off, low range, wade, give way, flash the lights, back out. It also
+  does the talking at the wheel. It was taught what a good driver does with each.
+- **A driver's hands** carry that out: they brake for a bend before it, pick low range and the lockers before the mud and not
+  in it, do not stop in a ford, keep a line clear of the trees, stop for people and wait for them, go round a truck left on
+  the track (where there is no room they wait, then give it up and go home; they never push into yours), and turn round in a few goes where there is no room. Stuck, they let some air out of the tyres, back out the way
+  they came and try another line, and at the last winch themselves to a tree. These come first whatever the mind says.
+
+They only set off for places that have been proven: `tools/drives.mjs` drives every truck they might have there and back on
+each map, by the same driver, and only the drives all of them came home from are in `src/game/drives.js`. Within 150 m of you
+their truck is all physics (you can bump it, and it leaves ruts); beyond 200 m it goes along its way as a picture of itself; parked,
+it sleeps till something touches it. One truck at a time on low and medium graphics, two on high, three on ultra. Nobody sets
+off while you are in a race. As with their talk, each player's people drive for that player alone: a friend does not see them
+in the same place.
 
 ## Project layout
 
@@ -2286,6 +2329,7 @@ src/world/maps/           the maps. The Wilds: wilds (the world: where its four 
 tools/konkan.py           the Konkan Coast's ground from open data (fetch, bake into public/assets/maps/coast) and
                           its roads (routed over it)
 tools/routeroads.mjs      the new country's roads, routed over its ground
+tools/mind/               the language model the people think with: what it learns from, its teaching, its packing; tools/drives.mjs proves where they can drive to
 src/render/               Renderer, Sky, Terrain (LOD patches), WorldView (the open world: each map's renderers, the
                           far land), Vegetation, Tea (the estates' rows of bushes), Rocks,
                           Water (and the coast's sea), RoadMarkings and RoadWear (the coast's lane lines; the wear,
@@ -2300,7 +2344,7 @@ src/render/               Renderer, Sky, Terrain (LOD patches), WorldView (the o
                           cabins), Posture (how the driver sits and moves), Splats and Lens (mud and water on the
                           camera's glass), ModeView and RouteLine (the party modes' circles, the way to go), People (those at the camps and villages)
 src/core/                 Game (the loop), Input, CameraRig
-src/game/                 Drivers (who can be at the wheel), Folk (the people about the place), Career (money, trucks, parts, best times), Events (the courses, runs, medals, races),
+src/game/                 Drivers (who can be at the wheel), Folk (the people about the place), Mind and mindWorker (the small language model they think with), Pilot, Rides and drives (how they drive, their trucks, and where to), Career (money, trucks, parts, best times), Events (the courses, runs, medals, races),
                           EventPlay (events in the game: start lines, countdown, clock, prizes, races with friends),
                           Jobs and Delivery (the deliveries: the jobs and their loads; taking, loading, hauling, pay)
 src/audio/, src/net/, src/ui/   sound, multiplayer client, HUD and maps, the garage (Garage, GaragePreview)
