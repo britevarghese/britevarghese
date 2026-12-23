@@ -10,6 +10,7 @@ import { showroomFor } from '../ui/Showroom.js';
 import { loadTruckAsset, truckAsset, truckAssetProgress, MODEL_BODIES } from '../render/TruckAssets.js';
 import { loadDriverAssets, driverAssets } from '../render/DriverAssets.js';
 import { driverId } from '../game/Drivers.js';
+import { People } from '../render/People.js';
 import { CameraRig } from './CameraRig.js';
 import { BEACON_RADIUS, MAP_HALF } from '../world/maps/index.js';
 import { park } from '../world/homes.js';
@@ -116,15 +117,18 @@ export class Game {
     this.model = modelFor(this.spec, this.truckId, this.paint, { mirrors: true, driver: this.driver });
     this.scene.add(this.model.root);
     this.renderer.subject = this.model;
+    // the people at the camps, the garages and the villages (none where a map's truck starts)
+    if (this.world.regions) this.people = new People(this.world, this.renderer, (r) => (r.map.spawn ? [[r.map.spawn.x, r.map.spawn.z, 4]] : []));
+    if (this.people) this.people.own = this.driver;
     // the reflections' picture of the world round the truck (Renderer's probe, a face of a 128-pixel cube a frame, blurred
-    // for the paint): the trees as their cards, and no grass, road markings, road wear or roadside things in it. Their models, every near tree whichever way the face
+    // for the paint): the trees as their cards, and no grass, road markings, road wear, people or roadside things in it. Their models, every near tree whichever way the face
     // looks, cost it over three million triangles a frame on high graphics
     this.renderer.probeAround = (on) => {
       this.vegetation.cardsOnly?.(on);
       if (on) {
         // (and each map's road markings, the wear and dirt on its roads, and the things standing by them that break)
         const maps = (this.world.view?.views || []).flatMap((v) => [v.marks?.mesh, v.wear?.mesh, v.breakView?.group]);
-        this.probeHid = [...(this.grass.meshes || [this.grass.mesh]), this.tea?.mesh, ...maps].filter((o) => o?.visible);
+        this.probeHid = [...(this.grass.meshes || [this.grass.mesh]), this.tea?.mesh, this.people?.group, ...maps].filter((o) => o?.visible);
         for (const o of this.probeHid) o.visible = false;
       } else if (this.probeHid) { for (const o of this.probeHid) o.visible = true; this.probeHid = null; }
     };
@@ -1283,6 +1287,7 @@ export class Game {
     await loadDriverAssets(this.driver);
     if (this.driver !== driverId(id)) return;                          // (another was picked meanwhile)
     this.model.setDriver(this.driver);
+    if (this.people) this.people.own = this.driver;
     this.renderer.warm(this.model.root).catch(() => {});
   }
 
@@ -1924,6 +1929,7 @@ export class Game {
     this.tea?.update(this.renderer.camera);
     this.water.update(this.renderer.camera, dt, this.renderer.sky.state.horizon);
     this.landmarks.update(this.renderer.camera, dt);
+    this.people?.update(dt, camPos, this.trucksAbout());
     this.course.update(dt);
     this.modeView.update(this.events.run, v.pos, dt);
     this.breakView.update(dt, [{ pos: v.pos, vel: v.vel }, ...[...this.remotes.values()].filter((r) => r.state?.vel).map((r) => ({ pos: r.model.root.position, vel: { x: r.state.vel[0], y: r.state.vel[1], z: r.state.vel[2] } }))]);
@@ -2038,6 +2044,16 @@ export class Game {
         : { to: W.target, a: [W.anchorLocal.x, W.anchorLocal.y, W.anchorLocal.z], f: [W.fairlead.x, W.fairlead.y, W.fairlead.z], len: W.len, ten: W.tension, rate: W.rate || 0 };
     }
     return { truck: this.truckId, cfg: this.build, help: this.helpOn, paint: this.myColor, driver: this.driver, lights, winch, load: this.cargo ? `${this.cargo.kind}:${this.cargo.count}` : '' };
+  }
+
+  /** Every truck there is, ours and friends', as the people about the place see them (game/Folk.js Bystander.update). */
+  trucksAbout() {
+    const of = (T, spec, x, z, q, vx, vz) => { const h = spec.hull[0].h; T.x = x; T.z = z; T.vx = vx; T.vz = vz; T.yaw = Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y)); T.l = h[2]; T.w = h[0]; return T; };
+    const L = (this._about ||= []), v = this.vehicle; let n = 0;
+    of((L[n++] ||= {}), this.spec, v.pos.x, v.pos.z, v.quat, v.vel.x, v.vel.z);
+    for (const r of this.remotes.values()) if (r.model.root.visible) of((L[n++] ||= {}), r.spec, r.model.root.position.x, r.model.root.position.z, r.model.root.quaternion, r.state?.vel?.[0] || 0, r.state?.vel?.[2] || 0);
+    L.length = n;
+    return L;
   }
 
   /** A frame while paused: friends' trucks (and voice) go on, ours stands still for them, and the picture holds. */

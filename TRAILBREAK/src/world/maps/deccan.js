@@ -81,7 +81,9 @@ const STREETS = [
   ...STREETS_EW.map((z, i) => [`Shivapur ${['North', 'Market', 'South'][i]} Street`, [[TOWN.x0, z], [TOWN.x1, z]]]),
   ...STREETS_NS.map((x, i) => [`Shivapur Lane ${i + 1}`, [[x, TOWN.z0], [x, TOWN.z1]]]),
 ];
-/** The town's houses: along each street, both sides, facing it (not at the crossings). */
+// (the garage and the bus shelter, which stand among the houses)
+const GARAGE = { x: 470, z: -1062 }, SHELTER = { x: 400, z: -1095 };
+/** The town's houses: along each street, both sides, facing it (not at the crossings, nor where the garage and the shelter are). */
 export const TOWN_HOUSES = (() => {
   const out = [], P = Math.PI;
   for (const z of STREETS_EW) for (let x = TOWN.x0 + 14; x < TOWN.x1 - 10; x += 30) {
@@ -92,7 +94,7 @@ export const TOWN_HOUSES = (() => {
     if (STREETS_EW.some((sz) => Math.abs(sz - z) < 18)) continue;
     for (const side of [-1, 1]) out.push({ type: 'house', x: Math.round(x + side * 15), z: Math.round(z), yaw: side > 0 ? -P / 2 : P / 2, style: 'kerala' });
   }
-  return out;
+  return out.filter((h) => [GARAGE, SHELTER].every((g) => Math.hypot(g.x - h.x, g.z - h.z) > 9));
 })();
 // farmhouses out among the fields
 const FARMS = [[-120, -1100], [1050, -1650], [1500, -1120], [-250, -620], [900, -820], [1750, -820], [-700, -300], [330, -500]];
@@ -129,7 +131,7 @@ export const DECCAN = stretch({
   ...TROPICAL, farWoods: 0.55, tint: deccanTint, tintRange: 4, lake: LAKE,
   trails: trailsOf('deccan', DECCAN_ROUTES),
   landmarks: [
-    { type: 'garage', x: 470, z: -1062, yaw: 0, style: 'kerala' }, { type: 'busstop', x: 400, z: -1095, yaw: 0 },
+    { type: 'garage', ...GARAGE, yaw: 0, style: 'kerala' }, { type: 'busstop', ...SHELTER, yaw: 0 },
     ...TOWN_HOUSES, ...FARMS.map(([x, z], i) => ({ type: 'house', x, z, yaw: (i * 1.3) % Math.PI, style: 'kerala' })),
     { type: 'flag', x: 1505, z: -395, yaw: 0 }, { type: 'lookout', x: 900, z: 1900, yaw: Math.PI },
   ],

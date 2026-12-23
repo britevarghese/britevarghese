@@ -2249,6 +2249,18 @@ slope a metre and a half below the yard's edge: in the open world that corner is
 Factory Turn, and all three trucks take it.) If a friend opens it before the whole world is in on your side, the chat
 says so: it can be joined once every map is in.
 
+### People about the place
+
+There are people at the camps, the garages, the mills, the bus stops and the villages (`src/game/Folk.js`): the ranger on
+the station's porch, a hand by the garage door, whoever sells the chai behind the stall's counter and whoever is drinking
+it. They stand with their weight on one leg, a hand on the hip or both in front of them, look about, blink, watch a truck
+that comes near and wave to one that stops by them. Nobody is ever run over: they get out of the way of a truck coming at
+them, at a run, and walk back once it has gone. They are the drivers' models on their feet (`src/render/People.js`), each
+foot planted as long as it bears; the same people in the same places for everyone, though never your own driver. Each
+finds the best footing within a few steps of their place: dry, level, out of the bushes, off the road, clear of posts and
+of where trucks start. Their models load as you come within 190 m, a piece at a time between frames, and are let go of
+behind you; the nearest 3, 5, 8 or 12 of them are there at once, by the graphics level.
+
 ## Project layout
 
 ```
@@ -2286,9 +2298,9 @@ src/render/               Renderer, Sky, Terrain (LOD patches), WorldView (the o
                           bloom and the grade), Probe (the reflections on the player's truck),
                           Reflect (what the water mirrors), Undergrowth (bushes, ferns, heather, reeds), Cockpit, CabinLooks, Dials and Trim (the
                           cabins), Posture (how the driver sits and moves), Splats and Lens (mud and water on the
-                          camera's glass), ModeView and RouteLine (the party modes' circles, the way to go)
+                          camera's glass), ModeView and RouteLine (the party modes' circles, the way to go), People (those at the camps and villages)
 src/core/                 Game (the loop), Input, CameraRig
-src/game/                 Drivers (who can be at the wheel), Career (money, trucks, parts, best times), Events (the courses, runs, medals, races),
+src/game/                 Drivers (who can be at the wheel), Folk (the people about the place), Career (money, trucks, parts, best times), Events (the courses, runs, medals, races),
                           EventPlay (events in the game: start lines, countdown, clock, prizes, races with friends),
                           Jobs and Delivery (the deliveries: the jobs and their loads; taking, loading, hauling, pay)
 src/audio/, src/net/, src/ui/   sound, multiplayer client, HUD and maps, the garage (Garage, GaragePreview)

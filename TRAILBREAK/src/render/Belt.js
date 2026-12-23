@@ -21,11 +21,18 @@ export function beltGeometry(man, side) {
   const box = new THREE.Box3().setFromObject(man), k = 1.76 / (box.max.y - box.min.y), base = box.min.y, P = cloth.geometry.attributes.position, I = cloth.geometry.index.array, V = [], v = new THREE.Vector3();
   for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); cloth.applyBoneTransform(i, v).applyMatrix4(cloth.matrixWorld); V.push(v.x * k, (v.y - base) * k, v.z * k); }
   const o = new THREE.Vector3(), d = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), h = new THREE.Vector3(), ray = new THREE.Ray();
+  // (only those a belt could lie on, by his hips, chest and shoulders: the rest is most of him)
+  const near = [];
+  for (let t = 0; t < I.length; t += 3) for (let j = 0; j < 3; j++) { const q = I[t + j] * 3; if (Math.abs(V[q]) < 0.5 && V[q + 1] > 0.8 && V[q + 1] < 1.65) { near.push(t); break; } }
   // the outermost of them that way: the place on it, and which triangle
   const cast = (p, dir) => {
     ray.set(p, dir); let far = -1, hit = null;
-    for (let t = 0; t < I.length; t += 3) {
-      a.fromArray(V, I[t] * 3); b.fromArray(V, I[t + 1] * 3); c.fromArray(V, I[t + 2] * 3);
+    for (const t of near) {
+      const i0 = I[t] * 3;
+      // (well off the way it looks: not worth trying)
+      const x = V[i0] - p.x, y = V[i0 + 1] - p.y, z = V[i0 + 2] - p.z, k0 = x * dir.x + y * dir.y + z * dir.z;
+      if (x * x + y * y + z * z - k0 * k0 > 0.04) continue;
+      a.fromArray(V, i0); b.fromArray(V, I[t + 1] * 3); c.fromArray(V, I[t + 2] * 3);
       if (!ray.intersectTriangle(a, b, c, false, h)) continue;
       const l = h.distanceTo(p);
       if (l > far && l < 0.4) { far = l; hit = { p: h.clone(), t, w: THREE.Triangle.getBarycoord(h, a, b, c, new THREE.Vector3()) }; }
