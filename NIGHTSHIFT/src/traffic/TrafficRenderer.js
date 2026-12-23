@@ -3,7 +3,9 @@
 // instanced light glows / headlight ground beams. Never hundreds of individual car objects.
 import * as THREE from 'three';
 import { TrafficPlates } from '../vehicles/Plates.js';
+import { TrafficNames } from '../vehicles/Names.js';
 import { WHEEL_IDS } from '../vehicles/Axles.js';
+import { TRAFFIC_MODELS } from '../vehicles/VehicleCatalog.js';
 import { Near } from '../core/Near.js';
 import { beamRows } from '../renderer/GroundBeam.js';
 import { radialGlow, roadBeam, carPaintTexture, headlightTextures, taillightTextures } from '../renderer/Textures.js';
@@ -11,6 +13,7 @@ import { clamp } from '../core/util.js';
 import { person } from '../player/People.js';
 import { REF, lin } from '../player/PeoplePaint.js';
 import { dressCarMaterial, cloneCarMaterial, carEnv } from '../vehicles/CarMaterials.js';
+import { takesPaint, splitPaint, plainPaint, asPaint } from '../vehicles/Repaint.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const BEAMS = 96, BEAM_ROWS = 5, BEAM_DZ = 5;   // the headlights' light on the road: 20 m of it from the lamps on, 7 m wide
@@ -82,6 +85,7 @@ export class TrafficRenderer {
     this.beams = new THREE.Mesh(bg, new THREE.MeshBasicMaterial({ map: roadBeam(), color: 0xfff0d8, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -6 }));
     this.beams.frustumCulled = false; this.beams.renderOrder = 5; this.beams.visible = false; scene.add(this.beams);
     this.plates = new TrafficPlates(scene, 96, this.near);
+    this.names = types.some((t) => TRAFFIC_MODELS[t]?.id.startsWith('kl_')) ? new TrafficNames(scene, 96, this.near) : null;
     for (const m of [this.headGlow, this.tailGlow, this.indGlow]) { m.count = 0; m.frustumCulled = false; m.renderOrder = 5; scene.add(m); }
   }
 
@@ -138,7 +142,7 @@ export class TrafficRenderer {
     const lib = this.lib, maxPerType = this.maxPerType, scene = this.scene;
     const src = lib.cars[type];
     if (!src) return null;
-    if (lib.modelOf?.[type]?.imported) return yield* this._importSteps(scene, src, lib.manifest?.cars?.[lib.modelOf[type].key], maxPerType);
+    if (lib.modelOf?.[type]?.imported) return yield* this._importSteps(scene, src, lib.manifest?.cars?.[lib.modelOf[type].key], maxPerType, type);
     const entry = { lods: [], wheels: [] };
     for (const lodName of ['lod0', 'lod1']) {
       const root = src.getObjectByName(lodName);
@@ -338,7 +342,7 @@ export class TrafficRenderer {
     for (let i = 0; i < RA.length; i++) { const R = RA[i]._rc; for (let j = 0; j < R.length; j++) { R[j][0] = 0; R[j][1] = 0; } }
     let wi = 0, gi = 0, ti = 0, bi = 0, ii = 0;
     const tNow = performance.now() / 1000;
-    this.plates.begin();
+    this.plates.begin(); this.names?.begin();
     this.tick = (this.tick || 0) + 1;     // (each car drawn is marked with it: the seated drivers go only in those)
     const lightsOnAll = night > 0.35;
     const cq = camera.quaternion, bo = this.beams.position, BP = this.beams.geometry.attributes.position.array;
@@ -356,7 +360,11 @@ export class TrafficRenderer {
       _m.compose(_p.set(c.x, c.y, c.z), _q, _s.set(1, 1, 1));
       const lightsOn = lightsOnAll && !c.parked; // parked cars sit dark
       if (T.imported) { this._placeImported(T, lod, n, _m, c, lightsOn); }
-      if (c.dist < 60) this.plates.add(c, T.key, _m, (camera.position.x - c.x) * Math.sin(c.yaw) + (camera.position.z - c.z) * Math.cos(c.yaw));
+      if (c.dist < 90) {
+        const along = (camera.position.x - c.x) * Math.sin(c.yaw) + (camera.position.z - c.z) * Math.cos(c.yaw);
+        if (c.dist < 60) this.plates.add(c, T.key, _m, along);
+        this.names?.add(c, _m, along);
+      }
       const RD = this.riders?.[c.type];
       if (RD && !c.parked && !c.riderOff && c.dist < 220) {
         const who = this._rider(c, RD), vi = who.body, pi = c.footDown ? 0 : 1, parts = RD.variants[vi][POSES[pi]], k = RD._rc[vi][pi]++;
@@ -450,7 +458,7 @@ export class TrafficRenderer {
     }
     // (riders of bikes long gone)
     if (this._who && this.tick % 300 === 0) for (const [id, r] of this._who) if (this.tick - r.seen > 1200) { this._who.delete(id); this._riderSrc.humans.census.gone(r.who); }
-    this.plates.end(night);
+    this.plates.end(night); this.names?.end(night);
     this.tires.count = wi; this.rims.count = wi;
     this.tires.instanceMatrix.needsUpdate = true; this.rims.instanceMatrix.needsUpdate = true;
     this.headGlow.count = gi; this.tailGlow.count = ti;
@@ -467,7 +475,7 @@ export class TrafficRenderer {
 // body is regrouped into: paint (per-car colour), glass, lamps, one vertex-coloured mesh for every
 // untextured material, and the few textured materials as they are. Each wheel's spinning part is
 // instanced 4x per car (hub position, steer, spin).
-TrafficRenderer.prototype._importSteps = function* (scene, src, man, max) {
+TrafficRenderer.prototype._importSteps = function* (scene, src, man, max, type) {
   const entry = { imported: true, lods: [], hubs: [] };
   const root0 = src.getObjectByName('lod0');
   root0.updateMatrixWorld(true);
@@ -573,9 +581,15 @@ TrafficRenderer.prototype._importSteps = function* (scene, src, man, max) {
           wheelGroups.get(wk).geos.push(g);
           continue;
         }
-        const g = norm(geo, new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+        let g = norm(geo, new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
         const kind = kindOf(mat, lodName === 'lod1');
         if (!kind) continue;
+        // (paint that is part of the model's picture: a part of its own, that takes each one's colour)
+        if (kind !== 'glass' && takesPaint(type, mat)) {
+          const white = yield* plainPaint(type, mat), [on, rest] = splitPaint(type, mat, g), pk = 'own|' + (mat.map ? mat.uuid : '');
+          if (on) { if (!groups.has(pk)) groups.set(pk, { kind: 'paint', own: true, map: white, mat, geos: [] }); groups.get(pk).geos.push(on); }
+          if (!rest) continue; g = rest;
+        }
         const key = kind === 'tex' ? 'tex|' + mat.uuid : kind === 'paint' ? 'paint|' + mat.uuid : kind;
         if (!groups.has(key)) groups.set(key, { kind, mat, geos: [] });
         if (kind === 'plain') {
@@ -590,7 +604,7 @@ TrafficRenderer.prototype._importSteps = function* (scene, src, man, max) {
     // keep the biggest textured materials (four; up to sixteen on a vehicle in its own painted livery, a bus or a
     // hand-painted lorry, which is mostly texture); the rest join the vertex-coloured group
     const texd = [...groups.entries()].filter(([, G]) => G.kind === 'tex').sort((a, b) => tri(b[1]) - tri(a[1]));
-    for (const [key, G] of texd.slice([...groups.values()].some((q) => q.kind === 'paint') ? 4 : 16)) {
+    for (const [key, G] of texd.slice([...groups.values()].some((q) => q.kind === 'paint' && !q.own) ? 4 : 16)) {
       groups.delete(key);
       if (!groups.has('plain')) groups.set('plain', { kind: 'plain', mat: G.mat, geos: [], metal: 0, rough: 0, n: 0 });
       const P = groups.get('plain');
@@ -611,7 +625,7 @@ TrafficRenderer.prototype._importSteps = function* (scene, src, man, max) {
     for (const G of groups.values()) {
       const geo = merge(G.geos);
       let mat;
-      if (G.kind === 'paint') { mat = cloneCarMaterial(G.mat); mat.color = new THREE.Color(1, 1, 1); }
+      if (G.kind === 'paint') { mat = cloneCarMaterial(G.mat); mat.color = new THREE.Color(1, 1, 1); if (G.own) asPaint(type, mat, G.map); }
       // (double-sided where the model's own materials were: some models' panels are single faces wound either way)
       else if (G.kind === 'plain') mat = plainMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: G.metal / G.n, roughness: G.rough / G.n, side: G.double ? THREE.DoubleSide : THREE.FrontSide }));
       else mat = dressCarMaterial(G.mat);

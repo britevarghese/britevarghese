@@ -9,6 +9,8 @@ import { clamp, damp } from '../core/util.js';
 import { Vehicle, FIXED_DT } from '../vehicles/Vehicle.js';
 import { CARS, TRAFFIC_VEHICLES, POLICE_CAR, tunedParams } from '../vehicles/VehicleCatalog.js';
 import { bus } from '../core/EventBus.js';
+import { REPAINT, repaint } from '../vehicles/Repaint.js';
+import { nameMesh } from '../vehicles/Names.js';
 import { VehicleInteraction, interactionProfile } from '../vehicles/Interaction.js';
 
 // turn an angle toward a target by at most k (radians, shortest way)
@@ -457,7 +459,11 @@ export class OnFoot {
     const v = new Vehicle({ carId: c.type, params: { ...def.params }, world: g.world, lib: g.lib, role: 'player', carType: def.carType, renderOpts: { headlights: g.preset.headlightSpots, shadow: g.preset.shadows !== 'off', lodDistance: 1e9, plate: c.plate ?? plateFor(c.type, c.id) } });
     // (a vehicle in its own painted livery, an auto, a bus, keeps it: its traffic 'colour' is only an untinted white)
     const col = c.spec?.livery || def.livery ? 'factory' : '#' + new THREE.Color(c.color ?? 0x888888).getHexString();
-    v.renderer.applyCustom({ paint: col, finish: 'gloss', wheel: 0, tint: 0.2 });
+    // (nor does one whose paint is part of its picture: that is given the colour this one had)
+    const own = REPAINT[c.type] && !!c.color;
+    v.renderer.applyCustom({ paint: own ? 'factory' : col, finish: 'gloss', wheel: 0, tint: 0.2 });
+    if (own) repaint(c.type, Object.values(v.renderer.mats), c.color);
+    { const m = nameMesh(c.type, c.name); if (m) v.renderer.body.add(m); }
     v.renderer.enableDents?.();
     g.scene.add(v.renderer.group);
     v.place(c.x, c.z, c.yaw);

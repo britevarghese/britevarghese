@@ -9,6 +9,7 @@
 // lean with a slow wind, and are one draw call.
 import * as THREE from 'three';
 import { C, TILE } from './KeralaTile.js';
+import { cutoutTexture } from '../renderer/Textures.js';
 
 const CELL = 3;
 const POOL = 7;   // how far a street lamp's pool of light reaches (KeralaTile._lampPools)
@@ -18,8 +19,8 @@ const hash = (i, j, k) => { let h = Math.imul(i, 374761393) ^ Math.imul(j, 66826
 
 // blades fanning up from a root, dark at the foot and light at the tip, in greys (the tuft's own colour tints it)
 function bladeTex() {
-  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
-  const g = cv.getContext('2d');
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+  const g = cv.getContext('2d', { willReadFrequently: true }); g.scale(2, 2);
   let s = 977;
   const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   for (let i = 0; i < 26; i++) {
@@ -31,9 +32,7 @@ function bladeTex() {
     g.fillStyle = gr;
     g.beginPath(); g.moveTo(x0 - w, 128); g.quadraticCurveTo(mid[0] - w * 0.6, mid[1], tip[0], tip[1]); g.quadraticCurveTo(mid[0] + w * 0.6, mid[1], x0 + w, 128); g.fill();
   }
-  const t = new THREE.CanvasTexture(cv);
-  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  return t;
+  return cutoutTexture(cv);
 }
 
 // a patch of sward 1.4 m across: two dozen small cards of blades standing about in it every way, taller in the middle, the

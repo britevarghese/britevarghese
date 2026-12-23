@@ -1084,6 +1084,12 @@ the game. Newly found problems go at the end of their section.
 - [x] Shopfronts on all four sides of a building, on to the neighbours' gardens: they're on the sides a street sees, the
   others have windows
 - [x] Awnings hung over the shops' names: under the boards now, and none where the street is higher than the shop's floor
+- [x] Every auto was the same yellow one, every scooter red, every private bus yellow, every lorry orange, every Thar black:
+  their paint is part of the model's picture and no colour reached it (eight autos in view, all alike). The paint is found
+  in the picture now and takes a colour; no two of a kind near each other have the same one, each is worn a little
+  differently, and no two vehicles have the same number. A vehicle you take keeps its colour, number and name
+- [x] Autos, mini-trucks, lorries and private buses go by a name painted front and back; buses have a board saying where to
+- [x] Just after starting, the street was full of autos (21 of 26) until the other models had loaded
 - [x] Houses on a slope stood with their windows in the hill: the ground floor was at the level of the lowest corner, and a
   third of the buildings round Kannur (22,465 of 73,058) have over a metre of slope under them. The floor is at the high
   side now, on a base of cement or laterite down to the ground on the others; shops are level with their street

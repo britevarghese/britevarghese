@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { mergeFast as mergeGeometries } from '../core/MergeFast.js';   // (three's, with a fast path: see there)
 import { TILE, C, ROAD_HALF } from './KeralaTile.js';
+import { cutoutTexture } from '../renderer/Textures.js';
 import { TreeImpostors, measure, CROWN_AO, LEAF_SHEEN, LEAF_LIGHT, DITHER } from './TreeImpostors.js';
 // (not Math.hypot: a new boxed number every call)
 const hyp = (a, b) => Math.sqrt(a * a + b * b);
@@ -32,8 +33,8 @@ const R_LEAF = [0, 0, 0.5, 1], R_FROND = [0.5, 0, 0.75, 1], R_BANANA = [0.75, 0,
 const R_FOLIAGE = [0.88, 0.55, 0.93, 0.95], R_BARK = [0.88, 0.05, 0.93, 0.45], R_PALMBARK = [0.95, 0.05, 1, 0.95];
 
 function atlas() {
-  const cv = document.createElement('canvas'); cv.width = AW; cv.height = AH;
-  const g = cv.getContext('2d');
+  const cv = document.createElement('canvas'); cv.width = AW * 2; cv.height = AH * 2;
+  const g = cv.getContext('2d', { willReadFrequently: true }); g.scale(2, 2);   // (painted at twice the size: standing under a tree its leaves were blots)
   let s = 12345;
   const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   const X = (u) => u * AW, Y = (v) => (1 - v) * AH;
@@ -78,15 +79,13 @@ function atlas() {
   for (let i = 0; i < 80; i++) { g.fillStyle = rnd() < 0.5 ? '#5a4c3e' : '#3a3026'; g.fillRect(X(0.875) + rnd() * X(0.06), AH / 2 + rnd() * AH / 2, 2, 10); }
   g.fillStyle = '#8a7c66'; g.fillRect(X(0.94), 0, X(0.06), AH);
   for (let y = 0; y < AH; y += 6) { g.fillStyle = '#6a5e4c'; g.fillRect(X(0.94), y, X(0.06), 2); }
-  const t = new THREE.CanvasTexture(cv);
-  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  return t;
+  return cutoutTexture(cv);
 }
 
 // a tuft of grass: thin tapering blades fanning up from the root, light at the tips (its own small texture)
 function grassTex() {
-  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
-  const g = cv.getContext('2d');
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+  const g = cv.getContext('2d', { willReadFrequently: true }); g.scale(2, 2);
   let s = 4242;
   const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   for (let i = 0; i < 70; i++) {
@@ -98,9 +97,7 @@ function grassTex() {
     g.fillStyle = gr;
     g.beginPath(); g.moveTo(x0 - w, 128); g.quadraticCurveTo(mid[0] - w * 0.6, mid[1], tip[0], tip[1]); g.quadraticCurveTo(mid[0] + w * 0.6, mid[1], x0 + w, 128); g.fill();
   }
-  const t = new THREE.CanvasTexture(cv);
-  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  return t;
+  return cutoutTexture(cv);
 }
 
 // ------------------------------------------------------------------------------------------- geometry

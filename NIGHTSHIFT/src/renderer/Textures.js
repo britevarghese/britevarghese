@@ -862,7 +862,7 @@ export function leaves() {
         ctx.restore();
       }
     }
-    const t = tex(c, { repeat: false, aniso: false });
+    const t = cutoutTexture(c); t.anisotropy = 1;
     return t;
   });
 }
@@ -1184,4 +1184,29 @@ export function woodFence() {
     g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(0, 14, 128, 3); g.fillRect(0, 46, 128, 3);
     return tex(c, { repeat: true });
   });
+}
+
+// A painted cut-out (leaves, grass) as a texture whose clear parts have the colour of what is next to them. A canvas
+// keeps none where nothing is painted - black, on the graphics card - and that ran into every leaf's edge as a dark line.
+export function cutoutTexture(cv) {
+  const w = cv.width, h = cv.height, S = cv.getContext('2d').getImageData(0, 0, w, h).data, D = new Uint8Array(w * h * 4), known = new Uint8Array(w * h), m = [0, 0, 0, 0];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {   // (bottom row first: a data texture isn't turned over)
+    const a = (y * w + x) * 4, k = (h - 1 - y) * w + x, b = k * 4; for (let c = 0; c < 4; c++) D[b + c] = S[a + c];
+    if (S[a + 3] > 90) { known[k] = 1; for (let c = 0; c < 3; c++) m[c] += S[a + c]; m[3]++; }
+  }
+  let edge = []; for (let i = 0; i < w * h; i++) if (!known[i]) edge.push(i);
+  for (let pass = 0; pass < 12 && edge.length; pass++) {
+    const next = [], done = [];
+    for (const i of edge) {
+      const x = i % w, y = (i / w) | 0; let r = 0, g = 0, b = 0, n = 0;
+      for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const X = x + u, Y = y + v, j = Y * w + X; if (X < 0 || Y < 0 || X >= w || Y >= h || !known[j]) continue; r += D[j * 4]; g += D[j * 4 + 1]; b += D[j * 4 + 2]; n++; }
+      if (n) { D[i * 4] = r / n; D[i * 4 + 1] = g / n; D[i * 4 + 2] = b / n; done.push(i); } else next.push(i);
+    }
+    for (const i of done) known[i] = 1;
+    edge = next;
+  }
+  for (const i of edge) for (let c = 0; c < 3; c++) D[i * 4 + c] = m[c] / (m[3] || 1);   // (far from any: their average, for the small sizes)
+  const t = new THREE.DataTexture(D, w, h, THREE.RGBAFormat);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
+  return t;
 }

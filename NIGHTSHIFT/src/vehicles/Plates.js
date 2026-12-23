@@ -8,9 +8,9 @@ import { carEnv } from './CarMaterials.js';
 import { PLATE_FITS } from './PlateFits.js';
 
 const HALVERN = typeof location !== 'undefined' && new URLSearchParams(location.search).get('world') === 'halvern';
-const N = 64, W = 1024, H = 1664;                      // long ones: 4 x 16 of 256 x 64; two-line: 8 x 8 of 128 x 80, below
+const N = 96, W = 1024, H = 2496, LOW = 1536;          // long ones: 4 x 24 of 256 x 64; two-line: 8 x 12 of 128 x 80, below
 const SIZE = { L: [0.46, 0.115], S: [0.28, 0.175], B: [0.2, 0.125] };
-const PRIVATE = 46, STATE = 60;                         // numbers 0-45 private, 46-59 commercial, 60-63 the state's buses
+const PRIVATE = 58, STATE = 90;                         // numbers 0-57 private, 58-89 commercial, 90-95 the state's buses
 const COMMERCIAL = new Set(['auto', 'pvtbus', 'pvtbus2', 'lorry', 'minitruck', 'truck', 'bus', 'van']);
 
 let _tex = null, _mat = null;
@@ -45,7 +45,7 @@ function texture() {
       g.restore();
     };
     plate((i & 3) * 256, (i >> 2) * 64, 256, 64, [`${a} ${b}`], 47);
-    plate((i & 7) * 128, 1024 + (i >> 3) * 80, 128, 80, [a, b], 34);
+    plate((i & 7) * 128, LOW + (i >> 3) * 80, 128, 80, [a, b], 34);
   }
   _tex = new THREE.CanvasTexture(cv);
   _tex.userData.shared = true;   // (never freed with a car)
@@ -55,22 +55,27 @@ function texture() {
 
 // the part of the texture number i has, in this form: [u, v, width, height] (a hair inside its own cell)
 function rect(i, form, out = []) {
-  const long = form === 'L', w = long ? 256 : 128, h = long ? 64 : 80, x = long ? (i & 3) * 256 : (i & 7) * 128, y = long ? (i >> 2) * 64 : 1024 + (i >> 3) * 80;
+  const long = form === 'L', w = long ? 256 : 128, h = long ? 64 : 80, x = long ? (i & 3) * 256 : (i & 7) * 128, y = long ? (i >> 2) * 64 : LOW + (i >> 3) * 80;
   out[0] = (x + 1) / W; out[1] = 1 - (y + h - 1) / H; out[2] = (w - 2) / W; out[3] = (h - 2) / H;
   return out;
 }
 
 // which number a vehicle carries: always the same for the same id; seed: any whole number
 export function plateFor(type, seed) {
-  const h = (Math.imul((seed | 0) + 7, 2654435761) >>> 8) & 0xffff;
-  if (type === 'ksrtc') return STATE + (h % (N - STATE));
+  const [a, n] = plateRange(type, seed); return a + (hash(seed) % n);
+}
+const hash = (seed) => (Math.imul((seed | 0) + 7, 2654435761) >>> 8) & 0xffff;
+// the numbers of its sort: [the first, how many]
+export function plateRange(type, seed) {
+  if (type === 'ksrtc') return [STATE, N - STATE];
   // (one compact saloon or people carrier in four is a taxi)
-  if (COMMERCIAL.has(type) || ((type === 'dzire' || type === 'ertiga') && h % 4 === 0)) return PRIVATE + (h % (STATE - PRIVATE));
-  return h % PRIVATE;
+  if (COMMERCIAL.has(type) || ((type === 'dzire' || type === 'ertiga') && hash(seed) % 4 === 0)) return [PRIVATE, STATE - PRIVATE];
+  return [0, PRIVATE];
 }
 
-const material = (instanced) => {
-  const m = carEnv.use(new THREE.MeshStandardMaterial({ map: texture(), roughness: 0.42, metalness: 0, envMapIntensity: 0.6, emissive: 0xffffff, emissiveMap: texture(), emissiveIntensity: 0 }));
+export const plateMaterial = (instanced, tex) => material(instanced, tex);
+const material = (instanced, tex = texture()) => {
+  const m = carEnv.use(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.42, metalness: 0, envMapIntensity: 0.6, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0 }));
   m.userData.kind = 'plate'; m.userData.shared = true;
   if (instanced) {
     m.onBeforeCompile = (sh) => { sh.vertexShader = 'attribute vec4 aPlate;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n  vMapUv = uv * aPlate.zw + aPlate.xy; vEmissiveMapUv = vMapUv;'); };

@@ -9,6 +9,8 @@ import { obbOverlap } from '../physics/Collision.js';
 import { bus } from '../core/EventBus.js';
 import { TRAFFIC_VEHICLES } from '../vehicles/VehicleCatalog.js';
 import { axlesOf } from '../vehicles/Axles.js';
+import { plateFor, plateRange } from '../vehicles/Plates.js';
+import { nameFor, nameRange } from '../vehicles/Names.js';
 const hyp = (a, b) => Math.sqrt(a * a + b * b);   // (Math.hypot returned a fresh boxed number each call: garbage every frame)
 
 export const TYPE_SPECS = {
@@ -19,29 +21,32 @@ export const TYPE_SPECS = {
   truck: { w: 2.1, l: 7.0, mass: 7500, weight: 10, bigRoads: true },
   bus: { w: 2.55, l: 11.5, mass: 11000, weight: 7, bigRoads: true },
   // Kerala (kl): autorickshaws everywhere, Marutis, SUVs, Tata Aces, lorries, KSRTC and private buses
-  auto: { w: 1.3, l: 2.64, mass: 450, weight: 30, kl: true, livery: true },
+  // (an auto is yellow, some newer than others; the electric ones green, blue or white)
+  auto: { w: 1.3, l: 2.64, mass: 450, weight: 30, kl: true, colors: [0xdca012, 0xe4aa14, 0xd29408, 0xe8b83a, 0xc98d10, 0xdda828, 0xd89a0a, 0xeab020, 0xcf9a30, 0x2f8f4c, 0x2f72b8, 0xe4e6e0] },
   // (colours as they are on the road there: getting on for half white, then silver and greys, the odd red or blue)
   m800: { w: 1.44, l: 3.34, mass: 700, weight: 9, kl: true, colors: [0xe6e6e2, 0xe6e6e2, 0xa9adb0, 0x8f1410, 0x1b3f86, 0x5f6a72, 0x7a6a4a, 0x21402c] },
   dzire: { w: 1.735, l: 3.995, mass: 1000, weight: 16, kl: true, colors: [0xeeeeea, 0xeeeeea, 0xeeeeea, 0xeeeeea, 0xb2b6ba, 0xb2b6ba, 0x5a5e63, 0x8e1512, 0x0d2f63, 0x3c2a20] },
   brezza: { w: 1.79, l: 3.995, mass: 1250, weight: 10, kl: true, colors: [0xeeeeea, 0xeeeeea, 0xeeeeea, 0xb2b6ba, 0x55595e, 0x9a1614, 0x123a78, 0x4a3022] },
   ertiga: { w: 1.735, l: 4.395, mass: 1200, weight: 8, kl: true, colors: [0xeeeeea, 0xeeeeea, 0xeeeeea, 0xb2b6ba, 0x54585e, 0x5a1420, 0x12305e, 0x1a1b1d] },
   scorpio: { w: 1.92, l: 4.66, mass: 1900, weight: 7, kl: true, colors: [0xeeeeea, 0xeeeeea, 0x141517, 0x141517, 0x8d9195, 0x6a1518, 0x1f3a26] },
-  thar: { w: 1.82, l: 3.985, mass: 1700, weight: 4, kl: true },
+  thar: { w: 1.82, l: 3.985, mass: 1700, weight: 4, kl: true, colors: [0x8a1212, 0x121315, 0xe6e6e2, 0x7f8488, 0x25566a, 0x8a7858, 0x26382a] },
   minitruck: { w: 1.5, l: 3.8, mass: 1100, weight: 7, kl: true, colors: [0xe8e8e4, 0xe8e8e4, 0xe8e8e4, 0x1c4f9a, 0xc9a21a] },
   bolero: { w: 1.745, l: 3.995, mass: 1615, weight: 7, kl: true, colors: [0xffffff, 0xffffff, 0xd8dade, 0xc8c0ae] },
   // two-wheelers: ride by the kerb, filter past slow traffic, lean into the bends
-  scooter: { w: 0.75, l: 1.85, mass: 190, weight: 24, kl: true, bike: true, livery: true },
+  scooter: { w: 0.75, l: 1.85, mass: 190, weight: 24, kl: true, bike: true, colors: [0x9c1218, 0xe8e8e4, 0x16181a, 0x7d8388, 0x1d3f7a, 0x5a1424, 0x2b6f78, 0xc9a227, 0x4a4f55, 0xb8c4c0, 0x6b2f1c, 0x2f5a3a] },
   commuter: { w: 0.78, l: 2.04, mass: 210, weight: 20, kl: true, bike: true, colors: [0x1a1a1a, 0xb01818, 0x1a3a8a, 0x6a6a6a, 0xe8e8e8] },
-  bullet: { w: 0.8, l: 2.15, mass: 195, weight: 8, kl: true, bike: true, livery: true },
-  streetbike: { w: 0.78, l: 2.0, mass: 210, weight: 10, kl: true, bike: true, colors: [0x1a1a1a, 0x2a4a8a, 0xb01818, 0x3a6a3a] },
-  lorry: { w: 2.5, l: 8.6, mass: 9000, weight: 5, kl: true, bigRoads: true, colors: [0xffffff] },   // (its own hand-painted colours)
+  bullet: { w: 0.8, l: 2.15, mass: 195, weight: 8, kl: true, bike: true, colors: [0x101113, 0x101113, 0x6e0d12, 0x2c3a28, 0x1c2f55, 0x8f9290, 0x6a5a40, 0xa01a12] },
+  streetbike: { w: 0.78, l: 2.0, mass: 210, weight: 10, kl: true, bike: true, colors: [0x15161a, 0x1c3c86, 0xa81414, 0x2f6a34, 0xd8dad8, 0x4a4d52] },
+  lorry: { w: 2.5, l: 8.6, mass: 9000, weight: 5, kl: true, bigRoads: true, colors: [0xb4481a, 0x8c2014, 0x20508c, 0x2a6a3c, 0xc48a18, 0x6e3c1c, 0x1f6a72, 0xa86a2a] },
   ksrtc: { bus: true, w: 2.5, l: 10.8, mass: 11000, weight: 5, kl: true, bigRoads: true, livery: true },
-  pvtbus: { bus: true, w: 2.4, l: 9.5, mass: 10000, weight: 7, kl: true, bigRoads: true, colors: [0xffffff] },
+  // (the state's rule for private buses: blue on the country routes, green in the towns, maroon for the limited-stop ones)
+  pvtbus: { bus: true, w: 2.4, l: 9.5, mass: 10000, weight: 7, kl: true, bigRoads: true, colors: [0x3f86c4, 0x3f86c4, 0x3a7ab8, 0x4a92cc, 0x3f9a50, 0x4aa65a, 0x74161e, 0x6a1a22] },
   pvtbus2: { bus: true, w: 2.5, l: 10.6, mass: 10500, weight: 0, kl: true, bigRoads: true, colors: [0x1f6fd0, 0xc81e1e, 0x1a9a4a, 0xf0f0f0, 0xe07a10, 0x7a2ab0, 0xe8c020] },   // (its model's front end is broken: kept out of the traffic)
 };
 export const TRAFFIC_COLORS = [0x9aa0a8, 0x2a2d33, 0xe8e8e6, 0x5a1a1a, 0x1c2e4a, 0x3a3f36, 0xb8b0a0, 0x6a6e74, 0x0e0f11, 0x8a2a1a, 0x2a4a6a, 0xd8d0c0];
 const _dir = new THREE.Vector3(), _pa = { x: 0, z: 0 }, _pb = { x: 0, z: 0 }, _ghost = { x: 0, z: 0, yaw: 0, spec: null };
-const BUS_COLORS = [0xd8b020, 0x2a6ab0, 0xe0e0e0];
+const KL_WEIGHT = Object.values(TYPE_SPECS).reduce((a, s) => a + (s.kl ? s.weight : 0), 0);
+const BUS_COLORS = [0xd8b020, 0x2a6ab0, 0xe0e0e0], DUST = new THREE.Color(0x9c8a6e);
 
 const tmp = {}, _ax = {}, EMPTY = [], byS = (a, b) => a.s - b.s;
 
@@ -123,6 +128,9 @@ export class TrafficManager {
     const big = lane.edge.cls !== undefined ? lane.edge.cls <= 4 : lane.edge.type.lanes > 1;
     const types = Object.entries(TYPE_SPECS).filter(([t, s]) => !!s.kl === kl && (!s.bigRoads || big) && (!(s.needs || s.kl) || this.renderer?.types?.[t]));
     for (const [, s] of types) total += s.weight;
+    // (while the models are still coming in: not the whole street full of the one or two that are here, the rest later)
+    const all = kl ? KL_WEIGHT : total;
+    if (total < all * 0.6) { const [t] = types[Math.floor(R() * types.length)] || []; return t && this.cars.filter((c) => c.type === t).length < 4 ? t : null; }
     let r = R() * total;
     for (const [t, s] of types) { r -= s.weight; if (r <= 0) return t; }
     return this.world.kerala ? 'auto' : 'sedan';
@@ -145,9 +153,8 @@ export class TrafficManager {
       // one, a car was run into at 40-60 km/h before the driver behind could even brake. Nor onto a car on another lane)
       if (dynamic.some((v) => { const q = v.physics.s; return hyp(q.x - tmp.x, q.z - tmp.z) < 14 + 2.5 * hyp(q.vx, q.vz); })) continue;
       if (this.cars.some((c) => Math.abs(c.x - tmp.x) < 2.5 && Math.abs(c.z - tmp.z) < 2.5)) continue;
-      const type = this.pickType(lane);
-      const sp = TYPE_SPECS[type], color = sp.livery ? 0xffffff : sp.colors ? sp.colors[Math.floor(R() * sp.colors.length)] : type === 'bus' ? BUS_COLORS[Math.floor(R() * 3)] : TRAFFIC_COLORS[Math.floor(R() * TRAFFIC_COLORS.length)];
-      const car = new TrafficCar(this.nextId++, type, color);
+      const type = this.pickType(lane); if (!type) return null;
+      const car = this._own(new TrafficCar(this.nextId++, type, 0xffffff), tmp.x, tmp.z);
       car.path = lane; car.s = s; car.v = lane.speed * 0.7;
       lane.cars.push(car);
       this._place(car);
@@ -155,6 +162,24 @@ export class TrafficManager {
       return car;
     }
     return null;
+  }
+
+  // what makes it this one and no other: a colour that no other of its kind near by has (as far as there are any left), a
+  // little more or less faded and dusty than the next, and a number nobody else has
+  _own(car, x, z) {
+    const R = this.R, sp = car.spec, L = sp.colors || (car.type === 'bus' ? BUS_COLORS : TRAFFIC_COLORS);
+    if (!sp.livery) {
+      const near = this.cars.filter((c) => c.type === car.type && hyp(c.x - x, c.z - z) < 260);
+      let best = L[0], few = 1e9;
+      for (let i = 0; i < 7 && few > 0; i++) { const q = L[Math.floor(R() * L.length)], n = near.filter((c) => c.paint === q).length; if (n < few) { few = n; best = q; } }
+      car.paint = best; car.color.setHex(best).lerp(DUST, R() * 0.09).multiplyScalar(0.88 + R() * 0.16);
+    }
+    const used = new Set(this.cars.map((c) => c.plate)), R0 = plateRange(car.type, car.id); car.plate = plateFor(car.type, car.id);
+    for (let i = 0; i < R0[1] && used.has(car.plate); i++) car.plate = R0[0] + ((car.plate - R0[0] + 1) % R0[1]);
+    // (and one that goes by a name: one nobody else has; one auto in six has none)
+    const N = nameRange(car.type); car.name = N && !(car.type === 'auto' && R() < 0.16) ? nameFor(car.type, car.id) : -1;
+    if (N && car.name >= 0 && car.type !== 'ksrtc') { const taken = new Set(this.cars.map((c) => c.name)); for (let i = 0; i < N[1] && taken.has(car.name); i++) car.name = N[0] + ((car.name - N[0] + 1) % N[1]); }
+    return car;
   }
 
   _spawnParked(focus, dynamic = []) {
@@ -175,9 +200,7 @@ export class TrafficManager {
     if (this.cars.some((o) => o.state === 'parked' && hyp(o.x - tmp.x, o.z - tmp.z) < 14)) return;
     const pool = ['m800', 'dzire', 'brezza', 'ertiga', 'scorpio', 'thar', 'bolero', 'minitruck', 'auto', 'scooter', 'commuter'].filter((t) => this.renderer?.types?.[t]);
     if (!pool.length) return;
-    const type = pool[Math.floor(R() * pool.length)], sp = TYPE_SPECS[type];
-    const color = sp.livery ? 0xffffff : sp.colors ? sp.colors[Math.floor(R() * sp.colors.length)] : TRAFFIC_COLORS[Math.floor(R() * TRAFFIC_COLORS.length)];
-    const car = new TrafficCar(this.nextId++, type, color);
+    const type = pool[Math.floor(R() * pool.length)], sp = TYPE_SPECS[type], car = this._own(new TrafficCar(this.nextId++, type, 0xffffff), tmp.x, tmp.z);
     car.path = lane; car.s = s; car.v = 0; car.state = 'parked'; car.parked = true; car.brake = 0;
     // half up on the verge, where the four wheels stand level: off a raised road's edge, a drain or an embankment
     // the car comes further onto the road, and where there's no level spot it isn't parked here at all
