@@ -1340,6 +1340,12 @@ Everything that makes off-roading off-roading is simulated, not faked:
   grass thins out into earth in tufts and bare spots a hand or two across, not at a line. Trees past the shadow maps'
   reach throw their shade too: the ground there is darkened by the crowns standing toward the sun (render/Terrain.js
   uShade).
+- **Meadows with no edge to their grass:** the tufts are drawn only so far out (24 m on Low, 58 on Ultra), and they
+  all sank into the ground at that one distance: a line across every meadow, a stone's throw from the truck on Low, a
+  smooth lawn past it. Each tuft now ends at a distance of its own, and where they thin out the ground's shader draws
+  the grass on (`src/render/Terrain.js` gBlades): the look down into the blades is followed from their tips to the
+  ground, to the first tuft it meets, light at the tips and dark between them, so it stands up as grass does and keeps
+  the tufts' size and colour. It costs no frame time that could be measured, on Low or High (drawn in software).
 - **Far trees:** on High every tree within 160 m is its full model (85 m before; 60 m on Medium, 38 on Low), and
   beyond that a picture of its model on a card, taken when the game starts. The pictures carry the shade the model has
   where it stands: its inner crown and low branches, and its trunk under the crown in the crown's shadow (without it
@@ -1470,6 +1476,12 @@ Everything that makes off-roading off-roading is simulated, not faked:
   names were written over each other. The names that matter most go first (friends, camps, events, then trails, beacons
   and the rest), each under its badge, over it or beside it, clear of every other name and badge; one with no room is
   left off until you zoom in. A trail named along its line isn't named again at its badge.
+- **No blank land on the map:** a map still being built (or being painted: the coast, 8 km across, takes seconds) was
+  an empty dark square with its bogs, rocks and stations marked on nothing. Each is now sketched as the game starts,
+  all of them roughly at once and then finer, the nearest first (`src/ui/MapPaint.js` sketchMap): its hills, from the landform it will be built on, shaded, in its
+  own colours, with its snow, its rivers, and its roads and tracks; its finished picture then takes the sketch's place.
+  And the bright line on the minimap along the border of two maps is gone: the slope of a map's last row of pixels was
+  taken to the far land's rougher ground beyond it, and shaded as a cliff.
 - **The maps' picture painted in short turns** (`src/ui/HUD.js`, `src/ui/MapPaint.js`): each map is drawn onto the
   open world's map (M, and the minimap) as it comes in, in the idle time between frames. Its woods were discs drawn
   on the canvas, one for every tree; a canvas keeps what it is asked and draws it later, all at once, in a turn no

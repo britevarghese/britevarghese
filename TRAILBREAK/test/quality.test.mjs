@@ -160,6 +160,8 @@ test('which card draws the game, and what to do when it is not the PC\'s best', 
   const N = { vendor: 0x10de }, A = { vendor: 0x1002 }, I = { vendor: 0x8086 };
   const uhd = ang('Intel', 'Intel(R) UHD Graphics 620');
   const sw = cardAdvice('ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)');
+  assert.equal(sw.name, 'SwiftShader Device (Subzero)', 'its brackets closed');
+  assert.equal(cardName('ANGLE (NVIDIA, Vulkan 1.3.277 (NVIDIA GeForce RTX 3060 (0x00002504)), NVIDIA-551.86)'), 'NVIDIA GeForce RTX 3060');
   assert.equal(sw.kind, 'software');
   assert.match(sw.advice, /driver/);
   // the faster card on the job: nothing to say

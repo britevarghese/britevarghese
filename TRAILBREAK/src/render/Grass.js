@@ -3,7 +3,8 @@
 // on a jittered grid over the cells whose ground is grass, so the grass grows exactly where the textured ground shows
 // it. The blades take their colour from the scanned grass texture under the tuft and the land's tint (lush hollows,
 // dry knolls); they sway in the wind, glow when the sun is behind them, and are pressed flat by the wheels. Far out
-// the tufts thin (the survivors grow wider) and sink into the ground, whose meadow goes on beyond them.
+// the tufts thin (the survivors grow wider) and sink into the ground, each at a distance of its own, and the ground's
+// shader draws the meadow's blades on beyond them (render/Terrain.js gBlades, from where BLADES says they end).
 //
 // Tufts are made per 8 m chunk (cached) and gathered when the camera crosses into another chunk.
 
@@ -19,7 +20,9 @@ const SPACING = 0.6;                     // tuft grid (m)
 const VARIANTS = 4;                      // pictures of blades side by side in the texture
 
 /** Range (m) of the grass by graphics level. */
-const RANGE = { ultra: 58, high: 44, medium: 30, low: 19 };
+const RANGE = { ultra: 58, high: 44, medium: 32, low: 24 };
+/** How far the tufts are drawn now (m), for the ground's shader to go on from. */
+export const BLADES = { uBlades: { value: RANGE.high } };
 
 const hash = (x, z, s) => { const h = Math.sin(x * 127.1 + z * 311.7 + s * 74.7) * 43758.5453; return h - Math.floor(h); };
 
@@ -158,7 +161,9 @@ vec3 objectNormal = vec3(normal.x * cs - normal.z * sn, normal.y, normal.x * sn 
 float dist = distance(cameraPosition.xz - uCentre, aPos.xz);
 float keep = mix(1.0, 0.55, smoothstep(12.0, uRange, dist));
 float alive = 1.0 - smoothstep(keep - 0.08, keep, aSize.z);
-float fade = 1.0 - smoothstep(uRange * 0.5, uRange, dist);
+// (each its own way out: all gone at one distance, they ended in a line across the meadow)
+float last = uRange * mix(0.55, 1.0, fract(aSize.z * 91.7));
+float fade = 1.0 - smoothstep(last * 0.6, last, dist);
 float hgt = aSize.x * alive * fade;
 float wid = aSize.y / sqrt(keep);
 vec3 p = vec3(position.x * wid, position.y * hgt, position.z * wid);
@@ -365,5 +370,5 @@ normal = normalize(vNormal);`)
     this.aPos.needsUpdate = true; this.aSize.needsUpdate = true; this.aTint.needsUpdate = true;
   }
 
-  setQuality(q) { this.range = RANGE[q] || RANGE.high; this.uniforms.uRange.value = this.range; this.mesh.visible = true; }
+  setQuality(q) { this.range = RANGE[q] || RANGE.high; this.uniforms.uRange.value = BLADES.uBlades.value = this.range; this.mesh.visible = true; }
 }

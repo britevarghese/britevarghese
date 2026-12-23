@@ -261,6 +261,8 @@ export class WorldView {
       },
       markDirty: (perMap) => { for (const [id, keys] of perMap) self.viewOf(id)?.terrain.markDirty(keys); },
       // (the colour of the land, for the maps: whichever map holds the point, else the far land's)
+      // (and the far land's own colours: for a map not in yet, ui/MapPaint.js sketchMap)
+      tones: () => { const f = self.far; return { grass: f.farGrass, forest: f.farForest, rock: f.farRock, snow: f.farSnow, snowLine: f.snowLine }; },
       colorAt: (x, z, spacing, h, slope, out) => { const v = self.viewAt(x, z); return v ? v.terrain.colorAt(x - v.region.cx, z - v.region.cz, spacing, h, slope, out) : self.far.colorAt(x, z, spacing, h, slope, out); },
     };
     const cam = (v, camera) => v.local.of(camera);

@@ -203,6 +203,8 @@ export class OpenWorld {
 
   /** Is every map built? */
   get complete() { return this.regions.length === REGIONS.length; }
+  /** Every map of the world, in yet or not: [{ id, map, cx, cz, half }]. */
+  maps() { return REGIONS.map((R) => ({ id: R.id, map: R.map, cx: R.at[0], cz: R.at[1], half: gridOf(R.map).half })); }
   /** How many maps the world has in all. */
   get total() { return REGIONS.length; }
 

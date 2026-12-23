@@ -24,6 +24,7 @@ import { BEDROCK_GLSL, tn } from '../world/Bedrock.js';
 import { vnoise } from '../world/Noise.js';
 import { TEA_ROW, TEA_RANGE } from './Tea.js';
 import { TRACK_UNIFORMS } from './TrackMap.js';
+import { BLADES } from './Grass.js';
 import { WEATHER_UNIFORMS } from './Weather.js';
 import { LIGHT_DIR, SKY_GAIN } from './Sky.js';
 import { atLeast } from '../game/Quality.js';
@@ -204,7 +205,7 @@ export class TerrainRenderer {
         // and how dark the desert varnish streaked down its rock faces is (the map's varnish)
         uVarnish: { value: w.map.varnish ?? 0 },
         // the tyres' tracks (render/TrackMap.js), and how each layer shows them
-        ...TRACK_UNIFORMS, ...WEATHER_UNIFORMS,
+        ...TRACK_UNIFORMS, ...WEATHER_UNIFORMS, ...BLADES,
         uTrkL: { value: this.layers.map((l) => new THREE.Vector4(...(TRACK_LOOK[l.name] || [0, 0, 0, 0]))) },
       });
       const B = this.blend;
@@ -277,6 +278,27 @@ ${HASH21}
 float th(vec2 p) { return hash21(p); }
 float tn(vec2 p) { vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
   return mix(mix(th(i), th(i + vec2(1, 0)), u.x), mix(th(i + vec2(0, 1)), th(i + vec2(1, 1)), u.x), u.y); }
+// a meadow past the blades that stand on it (render/Grass.js): how light its grass is at p, seen along v (toward the
+// camera) over ground of normal n, about 1 in the mean. The look down into it is followed through its height, from the
+// tips to the ground, to the first tuft it meets: light at the tips, dark down between them, standing up from the
+// ground as tufts do and not lying on it as spots. A tuft is no smaller than a pixel's length on the ground (px), each
+// size giving way to the next as they recede
+float gSward(vec2 p, float s, float px) {
+  // (its finer half gone to its mean where a pixel covers a few of it: it would shimmer as the truck moves)
+  float fine = 1.0 - smoothstep(1.0, 2.4, px * s * 2.6);
+  return 0.62 * tn(p * s + 3.7) + 0.38 * (fine > 0.0 ? mix(0.5, tn(p * s * 2.6 + 11.9), fine) : 0.5);
+}
+float gBlades(vec2 p, vec3 v, vec3 n, float px) {
+  vec2 slant = v.xz * 0.34 / max(dot(v, n), 0.07);
+  float lod = max(0.0, log2(px * 1.2 / 0.22)), l0 = floor(lod), s0 = 4.6 * exp2(-l0), lit = 0.0, left = 1.0;
+  for (int k = 0; k < 4; k++) {
+    float h = 0.86 - 0.2 * float(k);
+    vec2 q = p + slant * h;
+    float a = smoothstep(h - 0.1, h + 0.08, mix(gSward(q, s0, px), gSward(q + 5.3, s0 * 0.5, px), lod - l0) * 1.25);
+    lit += left * a * (0.3 + 1.35 * h); left *= 1.0 - a;
+  }
+  return lit + left * 0.3;
+}
 // churned mud's relief (m): rounded lumps with creases between them, a stride across and a hand's (f1), fingers' (f2)
 float gLump(vec2 q, float f1, float f2) {
   float a = 2.0 * tn(q * 1.55) - 1.0, b = 2.0 * tn(q * 4.3 + 7.3) - 1.0;
@@ -316,6 +338,7 @@ uniform float uVarnish;
 uniform vec3 uIds;
 uniform float uSnowLine;
 uniform float uRelief;
+uniform float uBlades;
 uniform float uTileVar;
 uniform float uTea;
 uniform float uTeaNear;
@@ -578,6 +601,9 @@ ${G ? `
       // (and here and there gone to straw, or grazed thin)
       float dry = smoothstep(0.5, 0.85, tn(vWPos.xz * 0.085 + 41.0) * 0.6 + t2 * 0.4);
       alb *= mix(vec3(1.0), vec3(1.42, 1.12, 1.15), dry * mw * 0.8);
+      // (and past the blades that stand on it, blades drawn in it)
+      float bl = mw * smoothstep(0.3, 0.75, dist / uBlades) * (1.0 - smoothstep(160.0, 300.0, dist));
+      if (bl > 0.01) alb *= mix(1.0, gBlades(vWPos.xz, normalize(cameraPosition - vWPos), n, px), bl);
     }
     // a worn track (world/Worn.js; vTrk: m off its wheel line's middle, m along it, its ruts' depth, m off the line its
     // bare earth reaches): its two ruts pressed hard and dark, the tread marks in them, water standing in them in the

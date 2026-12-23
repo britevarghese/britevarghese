@@ -1,7 +1,7 @@
 // Painting the maps' pictures (ui/MapPaint.js): each ground height worked out once, the ring round the picture too.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { heightGrid, splatTree, SLICE, SLICE_MS } from '../src/ui/MapPaint.js';
+import { heightGrid, splatTree, sketchMap, SLICE, SLICE_MS } from '../src/ui/MapPaint.js';
 
 test('a picture\'s heights: each pixel\'s once, however often its neighbours ask for it; the same numbers as asked afresh', () => {
   let calls = 0;
@@ -89,4 +89,24 @@ test('trees over one another darken as paint does; one off the picture\'s edge m
   assert.ok(ink[0] === 0 && ink[5 * 11 + 10] < 0.01, 'nothing outside');
   const sum = ink.reduce((a, b) => a + b, 0);
   assert.ok(Math.abs(sum - 0.5 * Math.PI * 9) < 2.5, `a disc's area: ${sum.toFixed(1)}`);
+});
+
+test('a map not built yet, sketched: every pixel of it, its hills shaded, a few pixels a turn, and quick', async () => {
+  const { useWorld, REGIONS } = await import('../src/world/maps/world.js');
+  const tones = { grass: [0.1, 0.13, 0.04], forest: [0.05, 0.09, 0.02], rock: [0.2, 0.18, 0.16], snow: [0.8, 0.8, 0.85], snowLine: 330 };
+  for (const world of ['wilds', 'world']) {
+    useWorld(world);
+    for (const R of REGIONS.slice(world === 'wilds' ? 0 : 1)) {
+      await R.map.load?.();
+      const half = R.map.half ?? 1024, job = sketchMap(R.map, half, tones, 32);
+      let r, turns = 0;
+      while (!(r = job.next()).done) turns++;
+      const { data, n } = r.value, seen = new Set();
+      assert.equal(n, Math.round(half / 16)); assert.equal(data.length, n * n * 4);
+      for (let k = 0; k < n * n; k++) { assert.equal(data[k * 4 + 3], 255); seen.add(data[k * 4 + 1]); }
+      assert.ok(seen.size > 12, `${R.id}: ${seen.size} shades`);
+      assert.ok(turns >= n * Math.floor(n / 16), `${R.id}: ${turns} turns`);
+    }
+  }
+  useWorld('wilds');
 });

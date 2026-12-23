@@ -3,7 +3,8 @@
 import { micIcon } from './VoicePanel.js';
 import { idle } from '../core/Idle.js';
 import { gradeOf } from '../game/TrailLog.js';
-import { heightGrid, splatTree, SLICE, SLICE_MS } from './MapPaint.js';
+import { heightGrid, splatTree, sketchMap, SLICE, SLICE_MS } from './MapPaint.js';
+import { spline } from '../world/WorldGen.js';
 
 const $ = (id) => document.getElementById(id);
 const TAU = Math.PI * 2;
@@ -68,7 +69,12 @@ export class HUD {
     const i0 = Math.max(0, Math.round((region.cx - region.half - B.x0) / step)), i1 = Math.min(S, Math.round((region.cx + region.half - B.x0) / step));
     const k0 = Math.max(0, Math.round((region.cz - region.half - B.z0) / step)), k1 = Math.min(S, Math.round((region.cz + region.half - B.z0) / step));
     const img = x.createImageData(i1 - i0, k1 - k0), out = [0, 0, 0];
-    const H = heightGrid(i0, k0, i1 - i0, k1 - k0, (i, j) => W.terrain(B.x0 + (i + 0.5) * step - region.cx, B.z0 + (j + 0.5) * step - region.cz));
+    const H = heightGrid(i0, k0, i1 - i0, k1 - k0, (i, j) => {
+      // (past its edge the open world's, which carries on from it: the map's own far land steps there, and the step was
+      // shaded as a cliff, a bright line down the border)
+      const wx = B.x0 + (i + 0.5) * step, wz = B.z0 + (j + 0.5) * step, lx = wx - region.cx, lz = wz - region.cz;
+      return Math.abs(lx) <= region.half && Math.abs(lz) <= region.half ? W.terrain(lx, lz) : this.world.terrain(wx, wz);
+    });
     for (let j = k0; j < k1; j++) {
       for (let i = i0; i < i1; i++) {
         const lx = B.x0 + (i + 0.5) * step - region.cx, lz = B.z0 + (j + 0.5) * step - region.cz;
@@ -93,6 +99,7 @@ export class HUD {
       if ((t & 2047) === 2047) await breathe();
     }
     x.putImageData(img, i0, k0);
+    (this.paintedIn ||= new Set()).add(region.id);         // (its sketch is done with: sketchMaps)
     const px = (v) => (v - B.x0) / step, pz = (v) => (v - B.z0) / step;
     // its roads and tracks, a turn each (the canvas draws what it is asked at the next frame that shows the picture, all
     // at once: the coast's 9,000 points of road in one turn held a frame up by a sixth of a second)
@@ -111,6 +118,51 @@ export class HUD {
     for (const L of this.world.landmarks) if (L.region === region.id) x.fillRect(px(L.x) - 1.5, pz(L.z) - 1.5, 3, 3);
     this.whenPainted(region.id).done();
     if (this.world.complete && this.drawn.size === this.world.regions.length) await this.drawFar();
+  }
+
+  /**
+   * The maps not painted yet, sketched onto the open world's picture (sketchMap), the nearest to `from` first: the lie
+   * of their land, their rivers and lakes, their roads and tracks. Their places were marked on it from the start (bogs,
+   * rocks, stations), on nothing: the maps still being built, and the coast, 8 km across, for the seconds it takes to
+   * paint. All of them roughly first (64 m a pixel: a hundredth of a second or so a map), then finer; each map's own
+   * picture then goes over its sketch.
+   */
+  async sketchMaps(from) {
+    const w = this.world, B = w.mapBox, c = this.mapImage, k = c.width / B.size, tones = this.mapTr?.tones?.();
+    if (!w.maps || !tones || this.sketching) return;
+    this.sketching = true;
+    const away = (R) => Math.hypot(Math.max(0, Math.abs(from.x - R.cx) - R.half), Math.max(0, Math.abs(from.z - R.cz) - R.half));
+    const maps = w.maps().sort((a, b) => away(a) - away(b));
+    for (const R of [...maps.map((m) => ({ ...m, step: 64 })), ...maps.map((m) => ({ ...m, step: m.half > 2048 ? 32 : 16 }))]) {
+      if (this.paintedIn?.has(R.id)) continue;
+      await R.map.load?.();
+      const job = sketchMap(R.map, R.half, tones, R.step);
+      let r, t0 = performance.now();
+      while (!(r = job.next()).done) if (performance.now() - t0 > SLICE_MS) { await idle(SLICE_MS); t0 = performance.now(); }
+      const { data, n } = r.value, s = document.createElement('canvas'); s.width = s.height = n;
+      s.getContext('2d').putImageData(new ImageData(data, n, n), 0, 0);
+      // (the very pixels its own picture will take: drawRegion)
+      const px = (v) => Math.max(0, Math.min(c.width, Math.round(v * k))), i0 = px(R.cx - R.half - B.x0), k0 = px(R.cz - R.half - B.z0);
+      const p = document.createElement('canvas'), x = p.getContext('2d'); p.width = px(R.cx + R.half - B.x0) - i0; p.height = px(R.cz + R.half - B.z0) - k0;
+      x.imageSmoothingQuality = 'high';
+      x.drawImage(s, 0, 0, p.width, p.height);
+      await idle(SLICE_MS);
+      // its water, then its roads and tracks (drawRegion's own look)
+      const line = (points) => { x.beginPath(); for (const [qx, qz] of spline(points, 24)) x.lineTo((qx + R.half) * k, (qz + R.half) * k); };
+      const M = R.map, V = M.river, lake = M.lake;
+      x.lineCap = x.lineJoin = 'round'; x.strokeStyle = x.fillStyle = 'rgb(56,107,128)';
+      if (V?.points?.length > 1) { line(V.points); x.lineWidth = Math.max(1, (V.widthStart + V.widthEnd) / 2 * k); x.stroke(); }
+      if (lake?.r) { x.beginPath(); x.ellipse((lake.x + R.half) * k, (lake.z + R.half) * k, lake.r * (lake.stretch ?? 1) * k, lake.r * k, -(lake.rot ?? 0), 0, TAU); x.fill(); }
+      for (const t of M.trails || []) {
+        const road = t.kind === 'road';
+        line(t.points);
+        x.strokeStyle = road ? 'rgba(235,225,200,0.85)' : 'rgba(120,80,45,0.9)'; x.lineWidth = road ? 1.6 : 1; x.setLineDash(road ? [] : [3, 2]);
+        x.stroke();
+        if (t.points.length > 200) await idle(SLICE_MS);
+      }
+      if (!this.paintedIn?.has(R.id)) c.getContext('2d').drawImage(p, i0, k0);
+      await idle(SLICE_MS);
+    }
   }
 
   /** A promise kept once a map of the open world is painted on its picture (drawRegion). */
@@ -560,14 +612,20 @@ export class HUD {
     const S = LOCAL_PX, step = LOCAL_STEP, x0 = cx - S * step / 2, z0 = cz - S * step / 2, W = this.world, tr = this.mapTr;
     const c = document.createElement('canvas'); c.width = S; c.height = S;
     const x = c.getContext('2d'), img = x.createImageData(S, S), out = [0, 0, 0];
-    const base = (w, a, b) => (w.terrainBase ? w.terrainBase(a, b) : w.terrain(a, b));
+    // (past a map's edge the open world's ground, as in drawRegion)
+    const own = (r, a, b) => (r.world.terrainBase ? r.world.terrainBase(a, b) : r.world.terrain(a, b));
+    const base = (r, a, b) => {
+      if (a <= r.half && b <= r.half) return own(r, a, b);
+      const x = a + r.cx, z = b + r.cz, q = W.regionAt(x, z);
+      return q ? own(q, x - q.cx, z - q.cz) : W.terrain(x, z);
+    };
     for (let j = 0; j < S; j++) {
       for (let i = 0; i < S; i++) {
         const px = x0 + (i + 0.5) * step, pz = z0 + (j + 0.5) * step, r = W.regionAt(px, pz);
         // (the far land past the maps left to the picture under it)
         if (!r) continue;
-        const w = r.world, lx = px - r.cx, lz = pz - r.cz, hb = base(w, lx, lz);
-        const h = w.terrain(lx, lz), nx = -(base(w, lx + step, lz) - hb) / step, nz = -(base(w, lx, lz + step) - hb) / step;
+        const w = r.world, lx = px - r.cx, lz = pz - r.cz, hb = base(r, lx, lz);
+        const h = w.terrain(lx, lz), nx = -(base(r, lx + step, lz) - hb) / step, nz = -(base(r, lx, lz + step) - hb) / step;
         tr.colorAt(px, pz, step, h, Math.hypot(nx, nz), out);
         const shade = Math.max(0.35, Math.min(1.35, 0.92 + (nx * -0.6 + nz * -0.5) * 1.2));
         let cr = Math.sqrt(out[0]) * shade, cg = Math.sqrt(out[1]) * shade, cb = Math.sqrt(out[2]) * shade;

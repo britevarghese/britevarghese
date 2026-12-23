@@ -15,7 +15,7 @@ export const atLeast = (level, least) => LEVELS.indexOf(level) >= LEVELS.indexOf
 /** A graphics card's own name, out of what WebGL calls it: 'ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x2504) Direct3D11 vs_5_0 ps_5_0, D3D11)' is NVIDIA GeForce RTX 3060. */
 export function cardName(gpu = '') {
   const g = String(gpu), m = /^ANGLE \(([^,]+), (.*), [^,]*\)$/.exec(g);
-  const name = (m ? m[2] : g).replace(/^ANGLE Metal Renderer: /, '').replace(/\s*\(0x[0-9a-f]+\)/gi, '').replace(/\((TM|R)\)/gi, '').replace(/\s+(Direct3D|OpenGL|vs_).*$/i, '').replace(/^Vulkan [\d.]+ \((.*?)\)*$/i, '$1');
+  const name = (m ? m[2] : g).replace(/^ANGLE Metal Renderer: /, '').replace(/\s*\(0x[0-9a-f]+\)/gi, '').replace(/\((TM|R)\)/gi, '').replace(/\s+(Direct3D|OpenGL|vs_).*$/i, '').replace(/^Vulkan [\d.]+ \((.*)\)$/i, '$1');
   return name.replace(/\s+/g, ' ').trim();
 }
 

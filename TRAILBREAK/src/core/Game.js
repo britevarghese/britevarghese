@@ -207,6 +207,8 @@ export class Game {
     this.trailLog = this.world.regions ? new TrailLog(this.career ? this.career.d.trails ||= [] : []) : null;
     for (const r of this.world.regions || []) this.trailLog.add(r.id, r.world.worn, r.half);
     for (const r of this.world.regions || []) this.hud.drawRegion(r);
+    // (and the maps still to come, sketched until they do)
+    Promise.resolve(this.hud.sketchMaps?.(this.world.map.spawn)).catch((e) => console.warn('map sketch', e));
   }
 
   /**

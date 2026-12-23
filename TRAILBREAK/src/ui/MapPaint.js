@@ -1,4 +1,7 @@
-// Painting the maps' pictures in the game's idle time (ui/HUD.js drawRegion, paintFar): what keeps a turn of it short.
+// Painting the maps' pictures in the game's idle time (ui/HUD.js drawRegion, paintFar): what keeps a turn of it short;
+// and a map's sketch, for as long as the map itself is still being built.
+import { vnoise } from '../world/Noise.js';
+import { landform } from '../world/WorldGen.js';
 
 /** A turn's length (ms), and how often the clock is looked at: every SLICE + 1 pixels (a mask). */
 export const SLICE_MS = 6, SLICE = 15;
@@ -18,6 +21,38 @@ export function heightGrid(i0, j0, w, h, fn) {
     if (v !== v) v = G[k] = fn(i, j);
     return v;
   };
+}
+
+/**
+ * A map not built yet, as a picture: the lie of its land (its landform, known before the map is), hill-shaded, in the far
+ * land's colours or the map's own (map.farLand), its woods in broad tracts, its sea. A generator, a few pixels a step
+ * (SLICE + 1); returns { data: RGBA bytes, n: pixels a side }. half: the map's (m); tones: the far land's colours (linear)
+ * and snow line (render/WorldView.js terrain.tones).
+ */
+export function* sketchMap(map, half, tones, step = 16) {
+  const n = Math.round(2 * half / step), data = new Uint8ClampedArray(n * n * 4), at = (i) => (i + 0.5) * step - half;
+  const L = landform(map), H = heightGrid(0, 0, n, n, (i, j) => L.farHeight(at(i), at(j))), d = map.farWoods ?? 0.65, sea = !!map.sea, snowAt = map.snowLine ?? tones.snowLine + 40;
+  const clamp1 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v), land = map.farLand || tones.grass, out = [0, 0, 0];
+  for (let j = 0; j < n; j++) {
+    for (let i = 0; i < n; i++) {
+      const x = at(i), z = at(j), h = H(i, j), nx = -(H(i + 1, j) - H(i - 1, j)) / (2 * step), nz = -(H(i, j + 1) - H(i, j - 1)) / (2 * step), slope = Math.hypot(nx, nz);
+      // (the woods, the cliffs and the snow as the far land has them: render/Terrain.js farCover, colorAt; but hardly
+      // a wood on a map with next to none, a desert's or a moor's)
+      const t = clamp1((vnoise(x / 400, z / 400, 905) * 0.7 + vnoise(x / 110, z / 110, 906) * 0.3 - 0.65 + 0.5 * d) / 0.2);
+      const wood = t * t * (3 - 2 * t) * (1 - clamp1((slope - 1.1) * 2.5)) * (1 - clamp1((h - snowAt + 220) / 200)) * Math.min(1, d / 0.3);
+      const rock = clamp1((slope - 1.15) * 2.5), snow = clamp1((h - snowAt) / 25);
+      const shade = Math.max(0.35, Math.min(1.35, 0.92 + (nx * -0.6 + nz * -0.5) * 1.2)), o = (j * n + i) * 4;
+      for (let c = 0; c < 3; c++) {
+        let v = land[c];
+        v += (tones.forest[c] - v) * wood; v += (tones.rock[c] - v) * rock; v += (tones.snow[c] - v) * snow;
+        out[c] = Math.sqrt(v) * shade;
+      }
+      if (sea && h < (map.sea.level ?? 0)) { out[0] = 0.22; out[1] = 0.42; out[2] = 0.5; }
+      data[o] = out[0] * 255; data[o + 1] = out[1] * 255; data[o + 2] = out[2] * 255; data[o + 3] = 255;
+      if ((i & SLICE) === SLICE) yield;
+    }
+  }
+  return { data, n };
 }
 
 // A tree on a map's picture: dark green, half see-through (as 'rgba(42, 66, 32, 0.5)' over the ground).
