@@ -6,12 +6,16 @@
 import { writeFileSync } from 'node:fs';
 import { launch } from './pw.mjs';
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, arr) => { if (a.startsWith('--')) acc.push([a.slice(2), arr[i + 1]]); return acc; }, []));
+// (models that came with a plate of their own, blank or with their maker's name, or a clear place for one: ours goes
+// right over it, at this height)
+const OWN = { kl_dzire: { r: 0.856 }, kl_brezza: { f: 0.552, r: 0.8 }, kl_scorpio: { f: 0.512, r: 0.908 }, kl_ksrtc: { f: 0.508, r: 0.544 }, kl_pvtbus2: { f: 0.48, r: 0.7 }, kl_bullet: { r: 0.62 }, kl_commuter: { r: 0.66 },
+  traffic_van: { f: 0.39 }, traffic_bus: { f: 0.41 }, traffic_truck: { f: 0.675 }, traffic_suv: { r: 0.51 } };
 const b = await launch(), p = await b.newPage({ viewport: { width: 320, height: 180 } });
 p.on('pageerror', (e) => console.log('[pageerror]', e.message));
 await p.addInitScript(`localStorage.clear(); localStorage.setItem('nightshift.settings', JSON.stringify({graphics:{quality:'low',detectedQuality:'low',backend:'webgl2'}}))`);
 await p.goto(`http://localhost:${args.port || 3000}/`);
 await p.waitForFunction(() => window.NIGHTSHIFT && window.NIGHTSHIFT.state.mode === 'menu', null, { timeout: 300000 });
-const fits = await p.evaluate(async (only) => {
+const fits = await p.evaluate(async ([only, OWN]) => {
   const G = window.NIGHTSHIFT; G.rm.renderer.setAnimationLoop(null);
   const THREE = await import('three'), { CARS, TRAFFIC_VEHICLES } = await import('/src/vehicles/VehicleCatalog.js');
   const ids = only || [...Object.keys(CARS), ...Object.keys(TRAFFIC_VEHICLES)], out = {};
@@ -57,18 +61,21 @@ const fits = await p.evaluate(async (only) => {
       for (let j = 25; j < 110; j++) far = Math.max(far, D[e][j * NX + 30]);
       for (const [form, w, h] of forms) {
         const wx = Math.round(w / H / 2), hy = Math.round(h / H / 2), lo = big ? 40 : bike ? 40 : 28, hi = big ? 130 : bike ? 100 : e ? 105 : 80;
-        for (let yc = lo + hy; yc < hi; yc++) {
+        const own = OWN[key]?.[e ? 'r' : 'f'], at = own ? Math.round(own / H - 0.5) : 0; if (own && form !== (bike ? 'B' : 'L')) continue;
+        for (let yc = own ? at : lo + hy; yc < (own ? at + 1 : hi); yc++) {
           let n = 0, ok = 0, sz = 0, sy = 0, syy = 0, syz = 0, miss = 0;
+          // (over a plate of its own: only what's outermost there counts, not the gap behind it)
+          let near = far - 0.9; if (own) { near = -1e9; for (let j = -hy; j <= hy; j++) for (let q = 30 - wx; q < 30 + wx; q++) near = Math.max(near, D[e][(yc + j) * NX + q]); near -= 0.06; }
           for (let j = -hy; j <= hy; j++) for (let q = 30 - wx; q < 30 + wx; q++) {
             const k = (yc + j) * NX + q, z = D[e][k]; n++;
-            if (z < -1e8 || z < far - 0.9 || K[e][k] === 2) { miss++; continue; }
+            if (z < -1e8 || z < near || K[e][k] === 2) { miss++; continue; }
             ok++; sz += z; sy += j * H; syy += (j * H) ** 2; syz += j * H * z;
           }
-          if (ok < n * (bike ? 0.35 : 0.9)) continue;
+          if (ok < n * (own ? 0.1 : bike ? 0.35 : 0.9)) continue;
           const det = ok * syy - sy * sy || 1, sl0 = (ok * syz - sy * sz) / det, sl = Math.max(-0.45, Math.min(0.45, sl0)), z0 = (sz - sl * sy) / ok;
           let r2 = 0, top = -1e9;
           for (let j = -hy; j <= hy; j++) for (let q = 30 - wx; q < 30 + wx; q++) {
-            const k = (yc + j) * NX + q, z = D[e][k]; if (z < -1e8 || K[e][k] === 2 || z < far - 0.9) continue;
+            const k = (yc + j) * NX + q, z = D[e][k]; if (z < -1e8 || K[e][k] === 2 || z < near) continue;
             const d = z - z0 - sl * j * H; r2 += Math.min(0.0025, d * d); if (d > top) top = d;
           }
           const rms = Math.sqrt(r2 / ok), y = (yc + 0.5) * H, want = e ? (big ? 0.75 : bike ? 0.68 : 0.62) : (big ? 0.6 : 0.42);
@@ -83,7 +90,7 @@ const fits = await p.evaluate(async (only) => {
     await new Promise((r) => setTimeout(r, 0));
   }
   return out;
-}, args.cars ? args.cars.split(',') : null);
+}, [args.cars ? args.cars.split(',') : null, OWN]);
 for (const [k, v] of Object.entries(fits)) console.log(k.padEnd(24), JSON.stringify(v));
 if (!args.cars) {
   const row = (a) => (a ? JSON.stringify(a.slice(0, 4)) : 'null');
