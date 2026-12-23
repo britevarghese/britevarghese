@@ -184,6 +184,7 @@ function pastRow(R, e, n, i, s) { const k = i * 6; return s * ((e - R[k]) * R[k 
 // piece, 2 its last, 3 both)? Its strip is cut off square: a lesser road was tucked under, or tilted to, a main road's
 // end carried on level, half a metre off its own grade a few metres on
 function pastPiece(t, l2, at) { return ((at & 1) && t < 0 && t * t * l2 > 0.04) || ((at & 2) && t > 1 && (t - 1) * (t - 1) * l2 > 0.04); }
+const MQ = new Float64Array(6 * 20);   // (KeralaTile._mouthY's own, kept from call to call)
 // (m2: a building smaller than this on a service road gives way to it; a bigger one, the road stops at)
 const SMALL_HOUSE = 130;
 // a road's lowest level: the sea and the backwaters stand at 0.25 m
@@ -525,7 +526,7 @@ export class KeralaTile {
         const l = hyp(q[0] - b[0], q[1] - b[1]) || 1;
         if (((q[0] - b[0]) * (best.p[0] - q[0]) + (q[1] - b[1]) * (best.p[1] - q[1])) / (l * best.dd) < 0.5) continue;
         if (end) P.push(best.p); else P.unshift(best.p);
-        this._rg = null; this._overC = null; this._deckC = null;
+        this._rg = null; this._overC = null; this._deckC = null; this._kinC = null;
       }
     }
   }
@@ -1988,7 +1989,7 @@ export class KeralaTile {
     }
     if (!any) return false;
     for (const r of this.roads) for (let i = 0; i < r.pts.length; i++) { const q = moved.get(pk(r.pts[i])); if (q && q[1] !== r) r.pts[i] = q[0]; }
-    this._rg = null; this._overC = null; this._deckC = null;
+    this._rg = null; this._overC = null; this._deckC = null; this._kinC = null;
     return true;
   }
 
@@ -2017,11 +2018,11 @@ export class KeralaTile {
       } }
     // every chain's points in one row: where, how high, how far to the next
     let M = 0; for (const q of runs) { q.o = M; M += q.C.length; }
-    const E = new Float64Array(M), Nn = new Float64Array(M), Y = new Float64Array(M), D = new Float64Array(M), Rn = new Int32Array(M), Hw = new Float32Array(M), Cl = new Float32Array(M), Up = new Uint8Array(M), Fix = new Uint8Array(M), Run = new Int32Array(M);
+    const E = new Float64Array(M), Nn = new Float64Array(M), Y = new Float64Array(M), D = new Float64Array(M), Rn = new Int32Array(M), Hw = new Float32Array(M), Cl = new Float32Array(M), Up = new Uint8Array(M), We = new Uint8Array(M), Fix = new Uint8Array(M), Run = new Int32Array(M);
     runs.forEach((q, qi) => q.C.forEach(([R, i], k) => {
       const g = q.o + k, [e, n] = R.P[i];
       E[g] = e; Nn[g] = n; Y[g] = R.prof[i]; D[g] = k ? D[g - 1] + Math.max(0.25, hyp(e - E[g - 1], n - Nn[g - 1])) : 0;
-      Rn[g] = RI.get(R.src.r); Hw[g] = R.hw; Cl[g] = R.src.r.flags & 8 ? -1 : R.cls; Up[g] = R.up[i] ? 1 : 0; Run[g] = qi;
+      Rn[g] = RI.get(R.src.r); Hw[g] = R.hw; Cl[g] = R.src.r.flags & 8 ? -1 : R.cls; Up[g] = R.up[i] ? 1 : 0; We[g] = R.wet[i] ? 1 : 0; Run[g] = qi;
       if (Math.min(e, n, TILE - e, TILE - n) < 0.01) Fix[g] = 1;   // (at the tile's edge: the level both tiles agree on)
     }));
     // (the point two pieces share is one of them's in the chain: the end at the edge known by the other's, 0.4 m from the
@@ -2035,7 +2036,7 @@ export class KeralaTile {
     for (let g = 0; g < M; g++) if (!last(g)) { const k = gk((E[g] + E[g + 1]) / 2, (Nn[g] + Nn[g + 1]) / 2); let L = SG.get(k); if (!L) SG.set(k, L = []); L.push(g); }
     // (ties: two greater roads a lesser one runs from one to the other of, over a few metres of open ground - the link
     // between a highway's two carriageways. 0.6 m apart in height, all of it was climbed in the 2 m between their edges)
-    const near = new Map(), cand = [], ties0 = []; let was = null;
+    const near = new Map(), cand = [], ties0 = [], later = []; let was = null;
     for (let g = 0; g < M; g++) {
       if ((g & 63) === 63 && this._due()) { yield 'grade:settle+'; this._ys = performance.now(); }
       if (last(g)) continue;
@@ -2066,7 +2067,7 @@ export class KeralaTile {
             // (its own chain: round a corner or a hairpin, where its edge lies nearer another piece of it than its own middle)
             if (self ? (s ? d > hw * 0.85 - 0.3 : d > hw || D[g] - D[j + 1] < hw * 2.2) : d > (s ? Hw[j] - 0.15 : tip ? Hw[j] + 1.5 : Hw[j] + 0.5) || ((upj || up) && d > Hw[j] * 0.8 && !(tip && !s))) continue;
             // (one passing over the other: two levels. Not less than a car's height: no room to pass under that)
-            if ((upj || up) && Math.abs(Y[j] + (Y[j + 1] - Y[j]) * u - Y[g] - (Y[g + 1] - Y[g]) * v) > 3.2) continue;
+            if ((upj || up) && Math.abs(Y[j] + (Y[j + 1] - Y[j]) * u - Y[g] - (Y[g + 1] - Y[g]) * v) > (tip && !s ? 3.6 : 3.2)) { later.push(g, v, j, u, tip && !s ? 1 : 0.6); continue; }
             const q = Run[j] * 3 + s + 1, o = near.get(q); if (!o || d < o[2]) near.set(q, [j, u, d, s]);
           }
         }
@@ -2110,7 +2111,8 @@ export class KeralaTile {
     const bend = (g) => { const h1 = D[g] - D[g - 1], h2 = D[g + 1] - D[g]; return (Y[g + 1] - Y[g]) / h2 - (Y[g] - Y[g - 1]) / h1; };
     const mid = (g) => g > 0 && Run[g - 1] === Run[g] && !last(g), over = (g) => Math.max(0.04, bendMax * (D[g + 1] - D[g - 1]) / 2);
     // round what is out of line: the points within a cell of 64 m or its neighbours
-    const gapAt = (k) => { const g = A[k], j = B[k], d = Y[j] + (Y[j + 1] - Y[j]) * U[k] - Y[g] - (Y[g + 1] - Y[g]) * V[k], s = Sl.get(k); return s ? Math.sign(d) * Math.max(0, Math.abs(d) - s) : d; };
+    const Lf = new Map();   // (overlaps where one passes over the other, too low: see below)
+    const gapAt = (k) => { const lf = Lf.get(k); if (lf) { const d = Y[B[k]] + (Y[B[k] + 1] - Y[B[k]]) * U[k] - Y[A[k]] - (Y[A[k] + 1] - Y[A[k]]) * V[k]; return Math.max(0, lf - Math.abs(d)) * Math.sign(d); } const g = A[k], j = B[k], d = Y[j] + (Y[j + 1] - Y[j]) * U[k] - Y[g] - (Y[g + 1] - Y[g]) * V[k], s = Sl.get(k); return s ? Math.sign(d) * Math.max(0, Math.abs(d) - s) : d; };
     const hot = new Set(), did = new Set(), hk = (g, a = 0, b = 0) => (Math.floor(E[g] / 64) + a) * 1000 + Math.floor(Nn[g] / 64) + b, heat = (g) => { if (!did.has(hk(g))) { did.add(hk(g)); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) hot.add(hk(g, a, b)); } };
     for (let k = 0; k < A.length; k++) if (Math.abs(gapAt(k)) * W[k] > 0.05) heat(A[k]);
     for (let g = 0; g < M; g++) if (mid(g) && (Math.abs(bend(g)) > over(g) * 1.5 || Math.abs(Y[g + 1] - Y[g]) > (steep(g) + 0.04) * (D[g + 1] - D[g]))) heat(g);
@@ -2123,31 +2125,50 @@ export class KeralaTile {
     const on = new Int32Array(M).fill(-1); S.forEach(([a, b], i) => on.fill(i, a, b + 1));
     const by = S.map(() => []), ties = S.map(() => new Set());
     for (let k = 0; k < A.length; k++) { const T = new Set([on[A[k]], on[A[k] + 1], on[B[k]], on[B[k] + 1]]); T.delete(-1); for (const i of T) { by[i].push(k); for (const j of T) if (j !== i) ties[i].add(j); } }
-    let stir = new Uint8Array(S.length).fill(1);
-    const n1 = S.reduce((n, [a, b]) => Math.max(n, b - a + 1), 0) + 2, TA = new Float64Array(A.length), Tg = new Float64Array(A.length), TW = new Uint8Array(A.length).fill(1), Pf = new Float64Array(M), Pg = new Float64Array(M);
+    let stir = new Uint8Array(S.length).fill(1); const least = new Float64Array(S.length).fill(1e9), since = new Int32Array(S.length);
+    const n1 = S.reduce((n, [a, b]) => Math.max(n, b - a + 1), 0) + 2, Pf = new Float64Array(M), Pg = new Float64Array(M);
     for (let g = 0; g < M; g++) { Pf[g] = Fix[g] ? 1e9 : (Up[g] ? 15 : 0.3) * ((last(g) ? 0 : D[g + 1] - D[g]) + (g && Run[g - 1] === Run[g] ? D[g] - D[g - 1] : 0) + 0.1) / 2; Pg[g] = steep(g); }
     const G = { Y, Y0, Y1: Y.slice(), D, Run, Pf, Pg, Tw, Ps, d0: new Float64Array(n1), d1: new Float64Array(n1), d2: new Float64Array(n1), rh: new Float64Array(n1) };
-    for (let pass = 0; pass < 40; pass++) {
-      for (let k = 0; k < A.length; k++) {
-        const g = A[k], j = B[k], yb = Y[j] + (Y[j + 1] - Y[j]) * U[k], sh = Up[j] && !Up[g] ? 0 : Up[g] && !Up[j] ? 0.9 : Cl[j] === Cl[g] ? 0.5 : Cl[g] - Cl[j] > 1 ? 0.08 : 0.2;
-        const gap = gapAt(k), s = Sl.get(k);
-        TA[k] = yb - gap * sh; Tg[k] = s ? yb - gap * sh - Math.sign(gap) * s : TA[k]; if (s) TW[k] = gap ? 1 : 0;
-      }
+    for (let pass = 0; pass < 300; pass++) {
       const next = new Uint8Array(S.length); let any = false;
       for (let si = 0; si < S.length; si++) {
         if (!stir[si]) continue;
         if (this._due()) { yield 'grade:settle+'; this._ys = performance.now(); }
         const [a, b] = S[si]; stretchTerms(G, a, b);
         for (const k of by[si]) {
-          if (!TW[k]) continue;
-          const g = A[k], j = B[k], w = 100000 * W[k];
-          if (Run[g] === Run[a] && g + 1 >= a && g <= b) term(G, a, b, g, 1 - V[k], V[k], 0, Tg[k], w);
-          if (Run[j] === Run[a] && j + 1 >= a && j <= b) term(G, a, b, j, 1 - U[k], U[k], 0, TA[k], w);
+          const g = A[k], j = B[k], w = 100000 * W[k], gap = gapAt(k), s = Sl.get(k);
+          if (s && !gap) continue;
+          if (Lf.has(k)) { if (gap > 0) { if (Run[j] === Run[a] && j + 1 >= a && j <= b) term(G, a, b, j, 1 - U[k], U[k], 0, Y[j] + (Y[j + 1] - Y[j]) * U[k] + gap, w); } else if (gap < 0 && Run[g] === Run[a] && g + 1 >= a && g <= b) term(G, a, b, g, 1 - V[k], V[k], 0, Y[g] + (Y[g + 1] - Y[g]) * V[k] - gap, w); continue; }
+          const sh = Up[j] && !Up[g] ? (We[j] || We[j + 1] ? 0 : 0.08) : Up[g] && !Up[j] ? 0.9 : Cl[j] === Cl[g] ? 0.5 : Cl[g] - Cl[j] > 1 ? 0.08 : 0.2, ta = Y[j] + (Y[j + 1] - Y[j]) * U[k] - gap * sh, tg = s ? ta - Math.sign(gap) * s : ta;
+          if (Run[g] === Run[a] && g + 1 >= a && g <= b) term(G, a, b, g, 1 - V[k], V[k], 0, tg, w);
+          if (Run[j] === Run[a] && j + 1 >= a && j <= b) term(G, a, b, j, 1 - U[k], U[k], 0, ta, w);
         }
-        if (stretchSolve(G, a, b) > (pass < 12 ? 0.003 : 0.008)) { any = true; next[si] = 1; for (const j of ties[si]) next[j] = 1; }
+        // (at once, for the next stretch to go by. All of them worked out first and moved together, and forty rounds at
+        // most, it stopped short on nearly every tile: a big road gives way to a lane that can't a twelfth of the gap a
+        // round. Now to the end, but after forty rounds only where something is still out of line, and still coming right)
+        let on2 = stretchSolve(G, a, b) > 0.003; Y.set(G.Y1.subarray(a, b + 1), a);
+        if (on2 && pass >= 40) {
+          let m = 0; for (const k of by[si]) m = Math.max(m, Math.abs(gapAt(k)) * W[k]);
+          if (m < least[si] - 0.004) { least[si] = m; since[si] = pass; }
+          on2 = m > 0.04 && pass - since[si] < 30;
+        }
+        if (on2) { any = true; next[si] = 1; for (const j of ties[si]) next[j] = 1; }
       }
-      for (let si = 0; si < S.length; si++) if (stir[si]) Y.set(G.Y1.subarray(S[si][0], S[si][1] + 1), S[si][0]);
-      stir = next; if (!any) break;
+      stir = next;
+      // (a side road's end on a raised road's edge, 5.8 m below it as the ground lay, was one passing under it, and stayed
+      // so when a slope's settling brought it to 1 m: those that have come so near are one surface after all)
+      if (pass === 25 || !any) {
+        for (let q = 0; q < later.length; q += 5) {
+          const g = later[q], v = later[q + 1], j = later[q + 2], u = later[q + 3]; if (g < 0) continue;
+          const d = Math.abs(Y[j] + (Y[j + 1] - Y[j]) * u - Y[g] - (Y[g + 1] - Y[g]) * v), low = d > (later[q + 4] === 1 ? 2.6 : 1.3);
+          // (one that does pass over the other is lifted to where a bus fits under it, 3.8 m - unless they meet close by,
+          // where it's a ramp coming down)
+          if (low) { if (d > 3.8 || !(d > 0)) continue; let meet = false; for (const i of [on[g], on[j]]) if (i >= 0) for (const o of by[i]) if (!Lf.has(o) && ((Run[A[o]] === Run[g] && Run[B[o]] === Run[j]) || (Run[A[o]] === Run[j] && Run[B[o]] === Run[g])) && hyp(E[A[o]] - E[g], Nn[A[o]] - Nn[g]) < 30) { meet = true; break; } if (meet) continue; }
+          const k = A.length; if (low) Lf.set(k, 3.8); A.push(g); V.push(v); B.push(j); U.push(u); W.push(later[q + 4]); later[q] = -1;
+          const T = new Set([on[g], on[g + 1], on[j], on[j + 1]]); T.delete(-1); for (const i of T) { by[i].push(k); stir[i] = 1; any = true; for (const o of T) if (o !== i) ties[i].add(o); }
+        }
+      }
+      if (!any) break;
     }
     for (const q of runs) { for (const [R, at] of q.parts) for (let i = 0; i < at.length; i++) R.prof[i] = Y[q.o + at[i]]; }
   }
@@ -3477,43 +3498,70 @@ export class KeralaTile {
     const cov = this._coverY(e, n, ri);
     if (cov > -1e9) return y > cov - 0.6 ? cov - 0.02 : y;
     const my = r.dirt ? -Infinity : this._mouthY(e, n, ri, y);
-    return my > -1e9 ? y + (my - y) * this._mw : y;
+    return my > -1e9 ? my : y;
   }
 
-  // a lesser road by a more important one's edge (its mouth at a junction, or alongside): that road's level there,
-  // -Infinity if none, and in this._mw how much it counts - all of it to 1.5 m past the edge, nothing 4.5 m off. Not one
-  // more than 0.6 m off the road's own level (y): that's one road terraced above the other, not the two meeting
+  // a lesser road by a more important one's edge (its mouth at a junction, or alongside): its level y there eased to
+  // that road's, -Infinity if there is none - all the way to 1.5 m past the edge, nothing 4.5 m off
   _mouthY(e, n, ri, y) {
     const F = this._over(ri), me = this.roads[ri], G = 25;
-    let by = -Infinity, bw = 0, bd = Infinity, bo = null, bi = -1, bc = 0, be = 0, bn = 0;
+    if (!F.size) return -Infinity;
+    // the roads within reach, each by its nearest piece (MQ: road, distance, the nearest point, half its width, how far
+    // its end is if the point lies past that)
+    // (each road's nearest of all: the pieces the point is inside of or past the end of left out one by one, the next
+    // one along held it, at a vertex 5 m back up the hill - a strip bent 0.4 m up where a climbing road ended)
+    let nq = 0;
     // (only the cells within reach: 4.5 m past a strip's edge, at most 10.5 m from its middle)
     const ga = Math.floor((e - 15) / G), gb = Math.floor((e + 15) / G), ha = Math.floor((n - 15) / G), hb = Math.floor((n + 15) / G);
-    if (F.size) for (let a = ga; a <= gb; a++) for (let b = ha; b <= hb; b++) {
+    for (let a = ga; a <= gb; a++) for (let b = ha; b <= hb; b++) {
       const L = F.get(a * 1000 + b); if (!L) continue;
       for (let j = 0; j < L.length; j += 8) {
-        // (a more important road; of two alike, the first - and only one nearly level with it, below: a highway piece's
-        // strip was tilted up toward another's 0.5 m higher)
-        const cls = L[j + 4] | 0, o = this.roads[L[j + 5] | 0], hw = L[j + 6];
-        const ax = L[j], az = L[j + 1], dx = L[j + 2] - ax, dz = L[j + 3] - az, l2 = dx * dx + dz * dz || 1;
+        const hw = L[j + 6], ax = L[j], az = L[j + 1], dx = L[j + 2] - ax, dz = L[j + 3] - az, l2 = dx * dx + dz * dz || 1;
         const t0 = ((e - ax) * dx + (n - az) * dz) / l2, t = Math.max(0, Math.min(1, t0)), ce = ax + dx * t, cn = az + dz * t, d = hyp(ce - e, cn - n);
-        if (pastPiece(t0, l2, L[j + 7])) continue;
-        // (the nearest piece of road: every piece within reach weighs all of it by an edge, and the first, its nearest
-        // point clamped to its far end, held a side road's mouth 0.18 m up)
-        if (d < hw - 0.3 || d > hw + 4.5 || d >= bd) continue;
-        bd = d; bw = _smooth(Math.max(0, Math.min(1, 1 - (d - hw - 1.5) / 3))); bo = o; bi = L[j + 5] | 0; bc = cls; be = ce; bn = cn;
+        if (d > hw + 4.5) continue;
+        let q = 0; while (q < nq && MQ[q] !== L[j + 5]) q += 6;
+        if (q === nq) { if (nq === MQ.length) continue; nq += 6; MQ[q] = L[j + 5]; MQ[q + 1] = MQ[q + 5] = Infinity; MQ[q + 4] = hw; }
+        if (pastPiece(t0, l2, L[j + 7])) { if (d < MQ[q + 5]) MQ[q + 5] = d; continue; }
+        if (d < MQ[q + 1]) { MQ[q + 1] = d; MQ[q + 2] = ce; MQ[q + 3] = cn; }
       }
     }
-    // (its surface carried on past its edge, level across as its rows are: a row of the lesser road's straddling the
-    // edge then lies in its plane - each row is a straight line from one end to the other)
-    // (and less the further apart their levels: fully within 0.45 m, not at all 0.75 m apart - two levels, not a junction. Cut off at a limit, the easing stopped short where the gap
-    // grew past it: a step of its own)
-    const sf = bo ? this._surfAt(bo, be, bn) : -Infinity;
-    if (sf > -1e9) {
-      const top = sf + 0.07 + (10 - bc) * 0.004, ty = bc === me.cls ? this._laid(e, n, bi, top) : top, lo = 0.45, k = 1 - (Math.abs(ty - y) - lo) / 0.3;
-      if (k > 0) { by = ty; bw *= _smooth(Math.min(1, k)); }
+    // the two whose edges are nearest, the nearer counting for more: a lane squeezed in between two roads 0.4 m apart
+    // was held at the one's level right up to the other's edge
+    let o1 = -1, q1 = Infinity, e1 = 0, n1 = 0, o2 = -1, q2 = Infinity, e2 = 0, n2 = 0;
+    for (let q = 0; q < nq; q += 6) {
+      const d = MQ[q + 1], g = d - MQ[q + 4]; if (g < -0.3 || g > 4.5 || MQ[q + 5] < d + 0.01) continue;
+      if (g < q1) { o2 = o1; q2 = q1; e2 = e1; n2 = n1; o1 = MQ[q] | 0; q1 = g; e1 = MQ[q + 2]; n1 = MQ[q + 3]; } else if (g < q2) { o2 = MQ[q] | 0; q2 = g; e2 = MQ[q + 2]; n2 = MQ[q + 3]; }
     }
-    this._mw = by > -1e9 ? bw : 0;
-    return by;
+    let sum = 0, ws = 0;
+    for (let i = 0; i < 2; i++) {
+      const bi = i ? o2 : o1, be = i ? e2 : e1, bn = i ? n2 : n1, g = Math.max(0, i ? q2 : q1);
+      // (not where the two are one road's pieces, end to end round a corner: a climbing hairpin's outer edge was held at
+      // the other piece's level 2 m further up it, 0.35 m above the bend)
+      if (bi < 0 || this._kin(ri, bi, e, n)) continue;
+      const bo = this.roads[bi], sf = this._surfAt(bo, be, bn); if (!(sf > -1e9)) continue;
+      // (its surface carried on past its edge, level across as its rows are: a row of the lesser road's straddling the
+      // edge then lies in its plane - each row is a straight line from one end to the other)
+      // (and less the further apart their levels: fully within 0.45 m, not at all 1.05 m apart - one terraced above the
+      // other, not the two meeting. And never more than the 0.45 m a lane can lose again by 3 m off at 15 %: one falling
+      // away at 60 % was held level for a metre and dropped 0.8 m in the next)
+      const top = sf + 0.07 + (10 - bo.cls) * 0.004, ty = bo.cls === me.cls ? this._laid(e, n, bi, top) : top, k = 1 - (Math.abs(ty - y) - 0.45) / 0.6;
+      if (!(k > 0)) continue;
+      const cap = Math.max(0, 0.45 - 0.15 * g), off = (ty - y) * _smooth(Math.min(1, k)) * _smooth(Math.max(0, Math.min(1, 1 - (g - 1.5) / 3))), v = 1 / (g + 0.1);
+      sum += Math.max(-cap, Math.min(cap, off)) * v; ws += v;
+    }
+    return ws ? y + sum / ws : -Infinity;
+  }
+
+  // (e, n) is within 8 m of a point where roads ri and oi, and no other, meet end to end
+  _kin(ri, oi, e, n) {
+    if (!this._endsBy) return false;
+    const C = this._kinC || (this._kinC = new Map()), k = ri * 65536 + oi; let p = C.get(k);
+    if (p === undefined) {
+      const a = this.roads[ri].pts, b = this.roads[oi].pts; p = null;
+      for (const q of [a[0], a[a.length - 1]]) for (const o of [b[0], b[b.length - 1]]) if (Math.abs(q[0] - o[0]) < 0.5 && Math.abs(q[1] - o[1]) < 0.5 && this._endsBy.get(`${Math.round(q[0] * 2)},${Math.round(q[1] * 2)}`)?.length === 4) p = q;
+      C.set(k, p);
+    }
+    return p !== null && (e - p[0]) ** 2 + (n - p[1]) ** 2 < 64;
   }
 
   // the height of the drawn road surface at (e, n), or -Infinity off the roads. Matches how _ribbon lays the strip:
@@ -3521,7 +3569,7 @@ export class KeralaTile {
   roadSurface(e, n, yRef) {
     if (!this._rg) this.nearRoad(e, n, 1);
     const G = 25;
-    let best = -Infinity, off = -Infinity, mainCls = 99, mainY = -Infinity, und = -Infinity, nIn = 0, inR = -1, runY = -Infinity, deckY = -Infinity, gapR = -1, gap1 = -Infinity, gapY = -Infinity;
+    let best = -Infinity, off = -Infinity, mainCls = 99, mainY = -Infinity, und = -Infinity, nIn = 0, inR = -1, runY = -Infinity, deckY = -Infinity, gapR = -1, gap1 = -Infinity, gapY = -Infinity, gapC = 0, unR = -1, unN = 0, unC = 0;
     // (a list kept from call to call, filled by count: emptied with length = 0, V8 let its storage go, and every call
     // - 90 a frame, every wheel - made it again: 300 bytes a call of garbage, with the closure below)
     const on = this._rsOn || (this._rsOn = new Float64Array(64));
@@ -3551,7 +3599,7 @@ export class KeralaTile {
               // (a lesser road's culvert deck where it joins a main road: under the main road's strip, as drawn; a flyover
               // well above it stays a flyover)
               if (r.drawn && dd === -Infinity) {   // (its strip isn't drawn here - but see below, between two decks' ends)
-                if (gapR >= 0 && gapR !== ri5) gapY = Math.max(gapY, yd + 0.07 + (10 - cls) * 0.004); else if (gapR < 0) { gapR = ri5; gap1 = yd + 0.07 + (10 - cls) * 0.004; }
+                gapC = Math.max(gapC, cls); if (gapR >= 0 && gapR !== ri5) gapY = Math.max(gapY, yd + 0.07 + (10 - cls) * 0.004); else if (gapR < 0) { gapR = ri5; gap1 = yd + 0.07 + (10 - cls) * 0.004; }
                 continue;
               }
               let v = dd > -1e9 ? dd : yd + 0.07 + (10 - cls) * 0.004; const cov = dd === -Infinity && v > best ? this._coverY(e, n, ri5) : -Infinity;
@@ -3567,7 +3615,7 @@ export class KeralaTile {
         // pieces: a piece is in every cell of the grid it crosses, and counted once a cell one road was two)
         if (dist <= hw + 0.8) { const ri = ri5; if (inR < 0) { inR = ri; nIn = 1; } else if (ri !== inR) nIn = 2; }
         if (r.drawn && dr === -Infinity) {   // (its strip isn't drawn here: nothing to stand on - but see und below)
-          if (dist <= hw - 0.15) { const sf0 = this._surfAt(r, ce, cn); if (sf0 > -1e9) und = Math.max(und, this._laid(e, n, ri5, sf0 + 0.07 + (10 - cls) * 0.004)); }
+          if (dist <= hw - 0.15) { const sf0 = this._surfAt(r, ce, cn); if (sf0 > -1e9) { und = Math.max(und, this._laid(e, n, ri5, sf0 + 0.07 + (10 - cls) * 0.004)); unC = Math.max(unC, cls); if (unR < 0) { unR = ri5; unN = 1; } else if (unR !== ri5) unN = 2; } }
           continue;
         }
         const l = Math.sqrt(l2), ue = dx / l * 4, un = dz / l * 4, sf = dr > -1e9 ? -Infinity : this._surfAt(r, ce, cn);
@@ -3601,7 +3649,9 @@ export class KeralaTile {
     // was put up on the ramp, 1.8 m)
     if (deckY > -Infinity) best = best > -Infinity && deckY > best && yRef !== undefined && yRef < (deckY + best) / 2 ? best : Math.max(best, deckY);
     // (between two decks' square ends where one bridge road runs on into another: their level, not the river's bed)
-    if (best === -Infinity && gapY > -Infinity) best = Math.min(gap1, gapY);
+    // (a footpath across the corner fills none of it: it hid the hole from this rule, a pit 1 m deep in a hill road's bend)
+    if (gapY > -Infinity && (best === -Infinity || (mainCls > gapC && deckY === -Infinity && best < Math.min(gap1, gapY)))) best = Math.min(gap1, gapY);
+    if (unN === 2 && best > -Infinity && mainCls > unC && deckY === -Infinity && best < und) best = und;
     this._rsStrip = best > -Infinity;   // (a strip of its own holds the point: see KeralaWorld.groundHeight)
     if (best === -Infinity) best = runY > -Infinity ? runY : nIn >= 2 && und > -Infinity ? und : off;
     // between the two halves of a dual carriageway: the median
@@ -4245,6 +4295,6 @@ export class KeralaTile {
     this.group?.removeFromParent();
     // (the canals' mask too: a 1024 x 1024 texture a tile with any waterway, left on the GPU for every tile let go)
     this.canalMask?.dispose(); this.canalMask = null;
-    this.cls = null; this.visCanvas = null; this.trees = null; this._rg = null; this._rd = null; this._overC = null; this._deckC = null; this._bg = null; this.bumps = [];
+    this.cls = null; this.visCanvas = null; this.trees = null; this._rg = null; this._rd = null; this._overC = null; this._deckC = null; this._kinC = null; this._bg = null; this.bumps = [];
   }
 }
