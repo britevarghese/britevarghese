@@ -81,6 +81,13 @@ export function buildCockpit(I, S, eye, roofAt, extra, spec) {
   return { gauges, mirror: { ...mirror, position: mirror.position.clone(), normal: mirror.normal.clone() }, lever, look, seat };
 }
 
+/**
+ * How far forward (m) the seats are set on their rails: `reach`, from the backrest at his shoulders to the wheel's hub, as
+ * the eyes alone would have it, brought to what arms hold a wheel at with the elbows bent (longer sat upright in a truck);
+ * no further than leaves the headrest behind the cab view.
+ */
+const forward = (reach, low) => clamp(reach - (low ? 0.66 : 0.7), 0, 0.12);
+
 /** The cabin laid out: { parts (its meshes, their geometry shared by every such car), mirror, lever, look }. */
 function layOut(I, S, eye, roofAt, spec) {
   const extra = [];
@@ -222,7 +229,7 @@ function layOut(I, S, eye, roofAt, spec) {
 
   // ---- the seats: a cushion and a back, their bolsters, seams, headrests; the belts beside them
   // (a man's eyes are 75 cm over the cushion he sits on: lower than that under the roof, he sat in it to his waist)
-  const Q = L.seat, cush = Math.max(eye[1] - 0.8, floor + 0.12), lean = Math.atan2(hip - eye[2] + 0.07, 0.6), roofOver = (x, z) => (roofAt?.(x, z) ?? yT + 0.04) - 0.055;
+  const Q = L.seat, cush = Math.max(eye[1] - 0.8, floor + 0.12), lean = Math.atan2(hip - eye[2] + 0.07, 0.6), at = hip + forward(S.z - (hip - 0.087 - 0.84 * Math.tan(lean)), low), roofOver = (x, z) => (roofAt?.(x, z) ?? yT + 0.04) - 0.055;
   const basis = (o, ya, za) => new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(ya, za), ya, za).setPosition(...o);
   const seat = (sx, z0, w, one) => {
     const t1 = 0.16, fy = new THREE.Vector3(0, Math.sin(t1), Math.cos(t1)), fz = new THREE.Vector3(0, Math.cos(t1), -Math.sin(t1)), by = new THREE.Vector3(0, Math.cos(lean), -Math.sin(lean)), bz = new THREE.Vector3(0, Math.sin(lean), Math.cos(lean));
@@ -242,7 +249,7 @@ function layOut(I, S, eye, roofAt, spec) {
     const sg = Math.sign(sx), by1 = Math.min(eye[1] - 0.1, roofOver(xIn * 0.92, zD0) - 0.2), bx = sg * (xIn - 0.045 - Math.max(0, by1 - yB) * 0.22); T.push(look('#202123', 'cloth'), skin((u, v) => [bx + sg * 0.03 * (1 - v), floor + 0.1 + (by1 - floor - 0.1) * v, zD0 - 0.055 - (u - 0.5) * 0.047], 2, 14)); T.add(BLACK, rbox(0.022, 0.05, 0.075, 0.008), [bx, by1 + 0.01, zD0 - 0.055]);
     const kx = sx - sg * (w / 2 + 0.012); T.tube(BLACK, [kx, cush - 0.12, z0 - 0.02], [kx, cush + 0.015, z0 + 0.005], 0.008, 8); T.add(BLACK, rbox(0.026, 0.06, 0.036, 0.007), [kx, cush + 0.03, z0 + 0.008]); T.add(look('#c4231a', 'gloss', 0.45), rbox(0.015, 0.006, 0.022, 0.002), [kx, cush + 0.061, z0 + 0.008]);
   };
-  const w = Math.min(seatW, 2 * Math.min(Math.abs(dx) - 0.09, xIn - Math.abs(dx) - 0.015)); seat(dx, hip, w, Q.one); seat(-dx, hip, w, Q.one);
+  const w = Math.min(seatW, 2 * Math.min(Math.abs(dx) - 0.09, xIn - Math.abs(dx) - 0.015)); seat(dx, at, w, Q.one); seat(-dx, at, w, Q.one);
   if (I.rear != null) {
     const rw = Math.min(2 * xIn - (I.rearIn ?? 0.14), 1.36), t1 = 0.14, l2 = 0.36, fy = new THREE.Vector3(0, Math.sin(t1), Math.cos(t1)), fz = new THREE.Vector3(0, Math.cos(t1), -Math.sin(t1)), by = new THREE.Vector3(0, Math.cos(l2), -Math.sin(l2)), bz = new THREE.Vector3(0, Math.sin(l2), Math.cos(l2)), rc = Math.min(cush + 0.03, low ? cush : 9), z0 = I.rear - 0.12, back = low ? 0.42 : 0.52;
     const n = low ? 2 : 3, each = rw / n; for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * each, o2 = { A: Q.A, B: Q.B, flutes: Math.round((Q.flutes || 0) * 0.7), pleats: Q.pleats || 0, bolster: 0.02, w: each * 1.01, split: 0.7 }; pad(T, basis([x, rc - 0.055, z0], fy, fz), { ...o2, len: 0.46, d: 0.13 }); let bl = back; for (let k = 0; k < 14 && rc + by.y * bl > roofOver(x * 1.1, z0 + by.z * bl) - 0.02; k++) bl -= 0.02; pad(T, basis([x, rc - 0.04, z0 - 0.005], by, bz), { ...o2, len: bl, d: 0.12 });
@@ -273,7 +280,7 @@ function layOut(I, S, eye, roofAt, spec) {
   T.tube(BLACK, [0, my + 0.03, zT - 0.075], [0, yT - 0.012, zT - 0.03], 0.007, 8);
   extra.push(T.mesh());
   for (const p of extra) p.traverse((o) => { if (o.isMesh) o.geometry.userData.cached = true; });
-  return { parts: extra, mirror, lever, look: L, seat: { y: cush + 0.045, z: hip - 0.155 - 0.29 * Math.tan(lean) + 0.068, lean, floor, slot: [side * (xIn - 0.045 - Math.max(0, Math.min(eye[1] - 0.1, roofOver(xIn * 0.92, zD0) - 0.2) - yB) * 0.22), Math.min(eye[1] - 0.1, roofOver(xIn * 0.92, zD0) - 0.2) + 0.01, zD0 - 0.055] } };
+  return { parts: extra, mirror, lever, look: L, seat: { y: cush + 0.045, z: at - 0.155 - 0.29 * Math.tan(lean) + 0.068, lean, floor, slot: [side * (xIn - 0.045 - Math.max(0, Math.min(eye[1] - 0.1, roofOver(xIn * 0.92, zD0) - 0.2) - yB) * 0.22), Math.min(eye[1] - 0.1, roofOver(xIn * 0.92, zD0) - 0.2) + 0.01, zD0 - 0.055] } };
 }
 
 function mirrorX(g) {

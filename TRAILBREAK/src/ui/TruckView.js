@@ -3,6 +3,7 @@
 import { GaragePreview } from './GaragePreview.js';
 import { truckSpec, TRUCKS } from '../physics/trucks.js';
 import { loadTruckAsset, truckAsset, truckAssetProgress, MODEL_BODIES } from '../render/TruckAssets.js';
+import { loadDriverAssets } from '../render/DriverAssets.js';
 
 export class TruckView {
   /** opts: for the 3D view (GaragePreview): { showroom }. */
@@ -16,31 +17,33 @@ export class TruckView {
   }
 
   /**
-   * Show truck id with build code (blank: stock) in a paint (#hex); starts the view turning. A show waiting on its
+   * Show truck id with build code (blank: stock) in a paint (#hex), a driver (game/Drivers.js; blank: no one) at its wheel;
+   * starts the view turning. A show waiting on its
    * model when the view is stopped or let go (the lobby closed, the dealer left) does nothing when the model comes:
    * it used to carry on, make the view again (a WebGL context of its own) and set it turning, hidden, drawn every
    * frame for the rest of the session, beside the game: whenever Drive was pressed before the lobby's truck was in.
    */
-  async show(id, code, paint) {
+  async show(id, code, paint, driver) {
     if (this.disposed) return;
-    this.want = `${id}:${code || ''}:${paint}`;
+    this.want = `${id}:${code || ''}:${paint}:${driver || ''}`;
     const want = this.want;
     // (a model body loads first: meanwhile the last truck stays, dimmed, under how far the new one has come)
     if (!truckAsset(id) && MODEL_BODIES.has(id)) this.loading(id);
-    await loadTruckAsset(id);
+    await Promise.all([loadTruckAsset(id), driver && loadDriverAssets(driver)]);
     if (want !== this.want) return;                  // (another was picked while it loaded, or the view was stopped)
     this.loading(null);
     if (!this.preview) {
       try { this.preview = new GaragePreview(this.canvas, this.opts); } catch (e) { console.warn('truck view', e); this.canvas.closest('.truck-view')?.classList.add('hidden'); return; }
     }
-    const key = `${id}:${code || ''}`;
+    const key = `${id}:${code || ''}`, seated = this.preview.showDriver;
+    this.preview.showDriver = driver;
     if (key !== this.shown) {
       this.preview.show(truckSpec(id, code || undefined), paint);
       this.preview.fit();                            // framed for this truck, small or tall
       this.shown = key; this.paint = paint;
-    } else if (paint !== this.paint) {
-      this.preview.model.setPaint(paint);
-      this.preview.dirty = true; this.paint = paint;
+    } else {
+      if (paint !== this.paint) { this.preview.model.setPaint(paint); this.preview.dirty = true; this.paint = paint; }
+      if (driver && driver !== seated) this.preview.seat(driver);
     }
     this.start();
   }

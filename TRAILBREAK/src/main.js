@@ -28,6 +28,7 @@ import { Effects, Rope } from './render/Effects.js';
 import { MUD_TINT } from './render/TruckModel.js';
 import { loadTruckAsset } from './render/TruckAssets.js';
 import { loadDriverAssets } from './render/DriverAssets.js';
+import { DRIVERS, DRIVER_IDS, FIRST_DRIVER, driverId } from './game/Drivers.js';
 import { Input } from './core/Input.js';
 import { Game, soloBeaconsKey } from './core/Game.js';
 import { decodeLayout } from './game/Props.js';
@@ -47,10 +48,11 @@ const MAPS = WORLD_DEFS, MAP_IDS = Object.keys(MAPS), DEFAULT_MAP = MAP_IDS[0];
 const PAINTS = ['#b5532c', '#3d6b8c', '#6b7d3e', '#c9a227', '#8c2f2f', '#e6e1d3', '#2f4f3a', '#4a4a4a'];
 const STORE = 'trailbreak.settings';
 
-const settings = Object.assign({ name: '', map: DEFAULT_MAP, truck: 'thar', paint: PAINTS[0], hour: 16.5, weather: 'clear', shadows: true, sound: true, assist: true, rumble: true, fullscreen: true, quality: 'high', autoQuality: true, damage: 'cosmetic', builds: {} }, (() => {
+const settings = Object.assign({ name: '', map: DEFAULT_MAP, truck: 'thar', driver: FIRST_DRIVER, paint: PAINTS[0], hour: 16.5, weather: 'clear', shadows: true, sound: true, assist: true, rumble: true, fullscreen: true, quality: 'high', autoQuality: true, damage: 'cosmetic', builds: {} }, (() => {
   try { return JSON.parse(localStorage.getItem(STORE) || '{}'); } catch { return {}; }
 })());
 if (!settings.builds || typeof settings.builds !== 'object') settings.builds = {};
+settings.driver = driverId(settings.driver);
 // the Mahindra Thar is the truck to start in: everyone who had another picked gets it once (and can pick theirs again)
 if (!settings.tharDefault) { settings.truck = 'thar'; settings.tharDefault = 1; }
 // the game is the Wilds now, off-road from the first metre: everyone starts there once (the road world is one click away)
@@ -110,7 +112,7 @@ function lobby() {
   // the picked truck in 3D, with its build and paint
   const view = new TruckView($('truck-view'));
   const showView = () => {
-    view.show(settings.truck, settings.builds[settings.truck], settings.paint);
+    view.show(settings.truck, settings.builds[settings.truck], settings.paint, settings.driver);
     $('truck-view-name').textContent = (TRUCKS[settings.truck] || TRUCKS.ranger).name;
   };
   const showBuild = () => {
@@ -157,6 +159,18 @@ function lobby() {
     b.title = p;
     b.onclick = () => { settings.paint = p; for (const c of paintsEl.children) c.classList.remove('sel'); b.classList.add('sel'); showView(); };
     paintsEl.appendChild(b);
+  }
+  // who is at the wheel
+  const driversEl = $('drivers');
+  driversEl.innerHTML = '';                           // (laid out again after a room that couldn't be joined)
+  for (const id of DRIVER_IDS) {
+    const b = document.createElement('button'), on = settings.driver === id;
+    b.className = 'driver' + (on ? ' sel' : '');
+    b.title = `${DRIVERS[id].name}: ${DRIVERS[id].wears.toLowerCase()}`;
+    b.innerHTML = `<img src="/assets/thumbs/drivers/${id}.webp" alt="" draggable="false"><b>${DRIVERS[id].name}</b>`;
+    b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', on);
+    b.onclick = () => { settings.driver = id; save(); for (const c of driversEl.children) { c.classList.toggle('sel', c === b); c.setAttribute('aria-checked', c === b); } showView(); };
+    driversEl.appendChild(b);
   }
   return new Promise((resolve) => {
     const go = (online, quick = false) => {
@@ -302,7 +316,7 @@ async function start() {
   const rope = new Rope(renderer.scene);
   setLoad(0.9, 'Warming up the engine');
   // (a model body, and the driver: loaded before the truck is built)
-  await Promise.all([loadTruckAsset(settings.truck), loadDriverAssets()]);
+  await Promise.all([loadTruckAsset(settings.truck), loadDriverAssets(settings.driver)]);
   const hud = new HUD(world, terrain);
   const input = new Input();
   // voice chat with the others in the room (net/Voice.js)
@@ -316,7 +330,7 @@ async function start() {
   game = new Game({
     autoQuality, autoStuck,
     world, renderer, terrain, vegetation, grass, tea, rocks, water, landmarks, breakView, effects, rope, audio, net, voice, hud, input, settings, garage, career,
-    truckId: settings.truck, build: settings.builds[settings.truck] || '', paint: settings.paint, name: settings.name, mapName: M.name, dealerName: M.dealer,
+    truckId: settings.truck, build: settings.builds[settings.truck] || '', paint: settings.paint, driver: settings.driver, name: settings.name, mapName: M.name, dealerName: M.dealer,
   });
   game.onBuild = (id, code) => { settings.truck = id; settings.builds[id] = code; save(); };
   game.onAutoQuality = (level, stuck) => { rememberLevel(settings, level, stuck); save(); };
@@ -480,6 +494,9 @@ function wireMenus(game, net) {
   $('opt-assist').onchange = () => { s.assist = $('opt-assist').checked; save(); };
   $('opt-damage').value = ['realistic', 'forgiving'].includes(s.damage) ? s.damage : 'cosmetic';
   $('opt-damage').onchange = () => { s.damage = $('opt-damage').value; game.vehicle.damage.setLevel(s.damage); save(); };
+  $('opt-driver').innerHTML = DRIVER_IDS.map((id) => `<option value="${id}">${DRIVERS[id].name}</option>`).join('');
+  $('opt-driver').value = s.driver;
+  $('opt-driver').onchange = () => { s.driver = $('opt-driver').value; game.changeDriver(s.driver); save(); };
   $('opt-perf').checked = !!s.perf;
   $('opt-perf').onchange = () => game.showPerf($('opt-perf').checked);
   game.onPerf = (on) => { s.perf = on; $('opt-perf').checked = on; save(); };

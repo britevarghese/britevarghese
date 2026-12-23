@@ -11,7 +11,7 @@
  *                       seat free, or a new public room (rooms opened by code stay private: only their link gets in)
  *   server -> client  {t:'welcome', id, room, map, public, tickRate, maxPlayers, players:[{id,name}], beacons:[id...]}
  *   client -> server  {t:'state', s:{p:[x,y,z], q:[x,y,z,w], v:[x,y,z], w:[x,y,z], wh:[[susp, spin, steer] x4],
- *                       rpm, thr, brk, lights, truck, cfg, paint, warp, winch, load, ts (when it was taken, server clock ms)}}
+ *                       rpm, thr, brk, lights, truck, cfg, paint, driver, warp, winch, load, ts (when it was taken, server clock ms)}}
  *                       cfg: the truck's build (garage parts), a short [0-9a-z] code; help: 1 when calling for a tow
  *                       load: a delivery's load on board, "<kind>:<count>" ("cement:8"), or '' (game/Jobs.js)
  *                       winch: null, or {to:'tree'|<player id>, a:[x,y,z] (tree: world anchor; player: point in
@@ -329,6 +329,7 @@ class Room {
       cfg: typeof s.cfg === 'string' && /^[0-9a-z]{1,24}$/.test(s.cfg) ? s.cfg : (prev ? prev.cfg : ''),
       help: s.help ? 1 : 0,
       paint: /^#[0-9a-fA-F]{6}$/.test(s.paint) ? s.paint : (prev ? prev.paint : '#b5532c'),
+      driver: typeof s.driver === 'string' && /^[a-z]{1,12}$/.test(s.driver) ? s.driver : '',
       warp,
       winch,
       load: typeof s.load === 'string' && /^[a-z]{1,12}:[0-9]{1,2}$/.test(s.load) ? s.load : '',

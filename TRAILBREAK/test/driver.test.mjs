@@ -2,10 +2,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import { register } from 'node:module';
 import { Posture } from '../src/render/Posture.js';
 import { OWN_SEATS } from '../src/render/Seats.js';
 import { TRUCK_IDS, truckSpec } from '../src/physics/trucks.js';
+import { DRIVERS, DRIVER_IDS, FIRST_DRIVER, driverId } from '../src/game/Drivers.js';
 
 // ('three' is the game's own copy, as index.html's import map has it)
 const three = new URL('../public/vendor/three/three.module.js', import.meta.url).href;
@@ -58,4 +60,32 @@ test('every car with its model\'s own seats has the driver\'s measured, and ther
     assert.ok(eye[1] - s.y > 0.5 && eye[1] - s.y < 0.95, `${id}: his eyes ${(eye[1] - s.y).toFixed(2)} m over the cushion`);
     assert.ok(s.y - s.floor > 0.05 && s.y - s.floor < 0.5 && s.lean >= 0 && s.lean < 0.6 && Math.abs(s.z - eye[2]) < 0.45, id);
   }
+});
+
+// a .glb's JSON
+const glb = (buf) => JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString('utf8'));
+
+test('every driver to choose from has a model that can sit at a wheel, blink and be belted, a portrait and a credit', () => {
+  const credits = fs.readFileSync(new URL('../public/assets/driver/CREDITS.md', import.meta.url), 'utf8');
+  assert.ok(DRIVER_IDS.length >= 10 && new Set(Object.values(DRIVERS).map((d) => d.name)).size === DRIVER_IDS.length);
+  for (const id of DRIVER_IDS) {
+    const [file, v] = DRIVERS[id].file.split('?v='), buf = fs.readFileSync(new URL(`../public/assets/driver/${file}`, import.meta.url));
+    // (the browser keeps the file for good under its version: a changed model must have a new one)
+    assert.equal(createHash('sha1').update(buf).digest('hex').slice(0, 10), v, `${id}: its version`);
+    const j = glb(buf), names = new Set(j.nodes.map((n) => (n.name || '').replace(/_\d+$/, '')));
+    for (const S of ['Left', 'Right']) {
+      for (const k of ['Shoulder', 'Arm', 'ForeArm', 'Hand', 'UpLeg', 'Leg', 'Foot', 'ToeBase', 'Eye', ...['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'].flatMap((f) => [1, 2, 3].map((n) => `Hand${f}${n}`))]) assert.ok(names.has(S + k), `${id}: no ${S}${k}`);
+    }
+    for (const k of ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head']) assert.ok(names.has(k), `${id}: no ${k}`);
+    assert.ok(j.materials.some((m) => /look/.test(m.name)) && j.materials.some((m) => m.name === 'Head'), `${id}: clothes and a face`);
+    if (id !== FIRST_DRIVER) assert.ok(j.meshes.some((m) => m.primitives.some((p) => p.targets?.length === 1)), `${id}: a blink`);
+    assert.ok(buf.length < 2e6, `${id}: ${(buf.length / 1e6).toFixed(1)} MB`);
+    assert.ok(fs.statSync(new URL(`../public/assets/thumbs/drivers/${id}.webp`, import.meta.url)).size > 1000, `${id}: a portrait`);
+    assert.ok(credits.includes(`\`${file}\``), `${id}: a credit`);
+  }
+});
+
+test('a driver asked for by a name this game does not know is the first one', () => {
+  for (const id of DRIVER_IDS) assert.equal(driverId(id), id);
+  for (const id of [undefined, null, '', 'nobody', 'constructor', '__proto__', 7, {}]) assert.equal(driverId(id), FIRST_DRIVER);
 });

@@ -58,7 +58,7 @@ function onCardOnly(mesh) {
  * set of ground textures it was the first to use (ten layers, some 45 MB with their normals) held that frame up. The
  * textures are those its materials' shaders take (after compileAsync: their uniforms, onBeforeCompile's too).
  */
-async function warmTextures(gl, group, tick) {
+export async function warmTextures(gl, group, tick) {
   const P = gl.properties, all = new Set();
   const take = (v) => { if (v?.isTexture) all.add(v); else if (Array.isArray(v)) for (const x of v) if (x?.isTexture) all.add(x); };
   group.traverse((o) => {

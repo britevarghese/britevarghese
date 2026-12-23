@@ -101,7 +101,7 @@ export class GaragePreview {
   /** Show a truck (physics spec with a build) in a paint colour. */
   show(spec, paint) {
     let m;
-    try { m = new TruckModel(spec, paint, { driver: this.showDriver === true }); } catch (e) { console.error('garage model:', e); return; }   // (keep the last one)
+    try { m = new TruckModel(spec, paint, { driver: this.showDriver || false }); } catch (e) { console.error('garage model:', e); return; }   // (keep the last one)
     if (this.model) { this.scene.remove(this.model.root); this.model.dispose(); }
     this.model = m;
     this.scene.add(m.root);
@@ -111,6 +111,14 @@ export class GaragePreview {
     this.stage?.reflect(m);
     this.focusY = 0.25 + spec.cgHeight * 0.6;
     this.dist = Math.max(this.dist, 2.2 * (spec.hull[0].h[2] + 0.2) + 1.5);
+    this.dirty = true;
+    this.warm();
+  }
+
+  /** Another driver (game/Drivers.js, their model loaded) at the wheel of what is shown. */
+  seat(driver) {
+    this.showDriver = driver;
+    this.model.setDriver(driver);
     this.dirty = true;
     this.warm();
   }

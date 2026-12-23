@@ -119,6 +119,15 @@ test("the weather: a player's rain goes to the room, and to whoever joins later;
   assert.equal(c.last('weather'), null);
 });
 
+test("who is at a friend's wheel goes to the room; junk for a name is no one's", () => {
+  const lobby = new Lobby({ maxPlayers: 4, rand: () => 0.5 });
+  const a = join(lobby, 'Ana'), b = join(lobby, 'Ben', a.last('welcome').room);
+  b.msg(state(5));                                                 // (snapshots go to those driving)
+  const seen = (driver) => { a.msg(state(1, driver === undefined ? {} : { driver })); lobby.rooms.get(a.last('welcome').room).tick(); return b.last('snapshot').players.find((p) => p.name === 'Ana').s.driver; };
+  assert.equal(seen('freya'), 'freya');
+  for (const junk of [undefined, '', '<b>x</b>', 'a'.repeat(40), 7, { a: 1 }]) assert.equal(seen(junk), '', String(junk));
+});
+
 test('rooms fill up at their limit', () => {
   const lobby = new Lobby({ maxPlayers: 2 });
   const a = join(lobby, 'A', 'TRAPS');

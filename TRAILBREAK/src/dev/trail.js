@@ -45,8 +45,8 @@ view.terrain.split = quality === 'ultra' ? 2.5 : 2.1;
 
 const truck = q.get('truck') || 'thar';
 await loadTruckAsset(truck);
-await loadDriverAssets();
-const spec = truckSpec(truck), car = new Vehicle(spec), model = new TruckModel(spec, q.get('paint') || '#b5532c');
+await loadDriverAssets(q.get('driver'));
+const spec = truckSpec(truck), car = new Vehicle(spec), model = new TruckModel(spec, q.get('paint') || '#b5532c', { driver: q.get('driver') });
 r.scene.add(model.root);
 const at = new THREE.Vector3(), fwd = new THREE.Vector3(), cam = r.camera;
 

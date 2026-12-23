@@ -8,6 +8,8 @@ import { SURFACES, SURFACE } from '../physics/Surfaces.js';
 import { TruckModel, MUD_TINT, MUD_TINT_BASE, DUST_TINT, DUST_TINT_BASE } from '../render/TruckModel.js';
 import { showroomFor } from '../ui/Showroom.js';
 import { loadTruckAsset, truckAsset, truckAssetProgress, MODEL_BODIES } from '../render/TruckAssets.js';
+import { loadDriverAssets, driverAssets } from '../render/DriverAssets.js';
+import { driverId } from '../game/Drivers.js';
 import { CameraRig } from './CameraRig.js';
 import { BEACON_RADIUS, MAP_HALF } from '../world/maps/index.js';
 import { park } from '../world/homes.js';
@@ -111,7 +113,7 @@ export class Game {
     this.build = this.spec.buildCode;
     this.vehicle = new Vehicle(this.spec);
     this.vehicle.damage.setLevel(this.settings.damage);
-    this.model = modelFor(this.spec, this.truckId, this.paint, { mirrors: true });
+    this.model = modelFor(this.spec, this.truckId, this.paint, { mirrors: true, driver: this.driver });
     this.scene.add(this.model.root);
     this.renderer.subject = this.model;
     // the reflections' picture of the world round the truck (Renderer's probe, a face of a 128-pixel cube a frame, blurred
@@ -593,7 +595,7 @@ export class Game {
     if (v.dt.drive === '4wd' && old.dt.drive === '4wd') v.dt.fourWD = old.dt.fourWD;
     const was = this.model;
     this.scene.remove(was.root);
-    this.model = modelFor(this.spec, this.truckId, this.paint, { mirrors: true });
+    this.model = modelFor(this.spec, this.truckId, this.paint, { mirrors: true, driver: this.driver });
     this.model.setDirt(this.dirt); this.model.setDust(this.dust);
     this.scene.add(this.model.root);
     this.renderer.subject = this.model;
@@ -1240,7 +1242,8 @@ export class Game {
       // (a friend's load: in their bed, and their truck balanced as theirs is: game/Jobs.js)
       const spec = truckSpec(s.truck, s.cfg || undefined, cargoOf(load));
       const color = MATE_COLORS[r.id % MATE_COLORS.length];
-      rv = { id: r.id, name: r.name, truckId: s.truck, cfg: s.cfg, load, spec, model: modelFor(spec, s.truck, s.paint), color, paint: s.paint };
+      const who = driverId(s.driver);
+      rv = { id: r.id, name: r.name, truckId: s.truck, cfg: s.cfg, load, spec, model: modelFor(spec, s.truck, s.paint, { driver: who }), color, paint: s.paint, driver: who };
       rv.tag = nameTag(r.name, color);
       rv.model.root.add(rv.tag);
       rv.tag.position.set(0, spec.roofY + spec.raise - spec.cgHeight + 0.5, 0);
@@ -1251,7 +1254,8 @@ export class Game {
       const root = rv.model.root;
       root.visible = false;
       this.scene.add(root);
-      this.renderer.warm(root).catch(() => {}).then(() => {
+      const seated = driverAssets(who) ? Promise.resolve() : this.seatMate(rv, who);
+      seated.then(() => this.renderer.warm(root)).catch(() => {}).then(() => {
         root.visible = true;
         if (was) { this.scene.remove(was.root); was.dispose(); }
       });
@@ -1261,8 +1265,25 @@ export class Game {
       this.remotes.set(r.id, rv);
     }
     if (rv.paint !== s.paint) { rv.model.setPaint(s.paint); rv.paint = s.paint; }
+    if (rv.driver !== driverId(s.driver)) this.seatMate(rv, driverId(s.driver));
     rv.name = r.name;
     return rv;
+  }
+
+  /** A friend's driver at the wheel of their truck, once the model has come. */
+  async seatMate(rv, who) {
+    rv.driver = who;
+    await loadDriverAssets(who);
+    if (rv.driver === who) rv.model.setDriver(who);
+  }
+
+  /** Another driver at our wheel (game/Drivers.js): in the seat once the model has come. */
+  async changeDriver(id) {
+    this.driver = driverId(id);
+    await loadDriverAssets(this.driver);
+    if (this.driver !== driverId(id)) return;                          // (another was picked meanwhile)
+    this.model.setDriver(this.driver);
+    this.renderer.warm(this.model.root).catch(() => {});
   }
 
   /**
@@ -2016,7 +2037,7 @@ export class Game {
         ? { to: W.kind, a: [W.anchor.x, W.anchor.y, W.anchor.z], f: [W.fairlead.x, W.fairlead.y, W.fairlead.z], len: W.len, ten: W.tension }
         : { to: W.target, a: [W.anchorLocal.x, W.anchorLocal.y, W.anchorLocal.z], f: [W.fairlead.x, W.fairlead.y, W.fairlead.z], len: W.len, ten: W.tension, rate: W.rate || 0 };
     }
-    return { truck: this.truckId, cfg: this.build, help: this.helpOn, paint: this.myColor, lights, winch, load: this.cargo ? `${this.cargo.kind}:${this.cargo.count}` : '' };
+    return { truck: this.truckId, cfg: this.build, help: this.helpOn, paint: this.myColor, driver: this.driver, lights, winch, load: this.cargo ? `${this.cargo.kind}:${this.cargo.count}` : '' };
   }
 
   /** A frame while paused: friends' trucks (and voice) go on, ours stands still for them, and the picture holds. */

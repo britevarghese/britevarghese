@@ -116,7 +116,7 @@ input[type=checkbox]:checked::after { transform: translateX(16px); background: #
 .lobby-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 20px; grid-template-rows: auto auto 1fr; }
 .field label { display: block; font: italic 800 15px var(--display); letter-spacing: .08em; text-transform: uppercase; color: #fff; margin-bottom: 8px; }
 .field label small { text-transform: none; letter-spacing: 0; font: 400 12.5px var(--font); color: var(--ink-dim); }
-.field:nth-child(2) { grid-row: span 3; }
+.field:nth-child(2) { grid-column: 2; grid-row: 1 / span 4; }
 .map-field { margin-bottom: 16px; }
 .map-list { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .map-opt { text-align: left; padding: 12px 14px 12px 18px; border-radius: 12px; position: relative; overflow: hidden; background: var(--card); }
@@ -149,13 +149,18 @@ input[type=checkbox]:checked::after { transform: translateX(16px); background: #
 .paint-list { display: flex; flex-wrap: wrap; gap: 9px; }
 .paint { width: 34px; height: 34px; border-radius: 50%; padding: 0; border: 2px solid rgba(255, 255, 255, .15); }
 .paint.sel { border-color: #fff; box-shadow: 0 0 0 3px rgba(255, 122, 26, .55); }
+.driver-list { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.driver { position: relative; padding: 0; border-radius: 10px; overflow: hidden; aspect-ratio: 4 / 5; border: 2px solid rgba(255, 255, 255, .12); background: #39412f; }
+.driver img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.driver b { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 4px 4px; font: italic 700 13.5px var(--display); letter-spacing: .03em; color: #fff; background: linear-gradient(transparent, rgba(0, 0, 0, .78)); }
+.driver.sel { border-color: #fff; box-shadow: 0 0 0 3px rgba(255, 122, 26, .55); }
 .lobby-actions, .menu-actions { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
 .lobby-actions .primary { min-width: 160px; }
 .msg { min-height: 1.2em; color: var(--accent-hi); margin: 10px 0 0; font-weight: 600; }
 .fine { font-size: 12px; color: var(--ink-faint); margin: 10px 0 0; line-height: 1.5; }
 @media (max-width: 640px) {
   .lobby-grid { grid-template-columns: 1fr; }
-  .field:nth-child(2) { grid-row: auto; }
+  .field:nth-child(2) { grid-column: auto; grid-row: auto; }
   .logo-off { font-size: 36px; }
 }
 

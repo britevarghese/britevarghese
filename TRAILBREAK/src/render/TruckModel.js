@@ -1235,8 +1235,10 @@ function driverSeat(model, asset, spec, hip) {
   const e = spec.eye, map = asset?.layout.roofMap;
   const s = model.cockpitSeat || (asset && !asset.layout.interior?.replace && OWN_SEATS[asset.id]) || { y: e[1] - 0.755, z: hip - 0.17, lean: 0.28, floor: e[1] - (spec.road ? 0.95 : 1.08) };
   if (s.open || !map) return s;
-  const ys = [-0.12, 0, 0.12].flatMap((dx) => [-0.12, 0].map((dz) => roofAt(map, e[0] + dx, e[2] + dz))).filter((y) => y != null);
-  return ys.length ? { ...s, roof: Math.min(...ys) } : s;
+  // (over a head at z: it slopes down to the windscreen, and he may sit well ahead of the cab view's eyes)
+  const over = (z) => { const ys = [-0.12, 0, 0.12].flatMap((dx) => [-0.12, 0].map((dz) => roofAt(map, e[0] + dx, z + dz))).filter((y) => y != null); return ys.length ? Math.min(...ys) : null; };
+  const roof = over(e[2]);
+  return roof != null ? { ...s, roof, over } : s;
 }
 
 /** The roof's height (m) at (x, z) from a layout's roofMap (tools/racks.py), or null off the roof. */
@@ -1269,7 +1271,7 @@ function roofFoot(map, z) {
 const UP = new THREE.Vector3(0, 1, 0);
 
 export class TruckModel {
-  /** opts.driver: false for no one in the driver's seat (the garage). */
+  /** opts.driver: who drives (game/Drivers.js), or false for no one in the driver's seat (the garage). */
   constructor(spec, paintHex = 0xb5532c, opts = {}) {
     const M = shared();
     this.spec = spec;
@@ -1457,12 +1459,12 @@ export class TruckModel {
       this.body.add(g);
       // the driver, hands on it: a real person once the models are here (render/Person.js), drawn until then
       if (spec.eye && opts.driver !== false) {
-        const A = driverAssets();
         // (his hips where the seat has them: a model's own, measured, spec.hip; the game's, a hand's breadth ahead of his eyes)
         const hip = spec.hip ?? spec.eye[2] + HIP_AHEAD;
         const lever = this.cockpitLever || asset?.layout.interior?.lever, tube = x.wheelTube || (x.wheelParts?.length ? asset?.layout.steering?.tube * 0.92 : 0.016);
-        this.driver = A ? new Person(A, g, w.r || 0.19, spec.eye, driverSeat(this, asset, spec, hip), { lever, tube }) : new Driver(g, w.r || 0.19, spec.eye, hip);
-        this.body.add(this.driver.group);
+        const seat = driverSeat(this, asset, spec, hip);
+        this.takeSeat = (id) => { const A = driverAssets(id); return A ? new Person(A, g, w.r || 0.19, spec.eye, seat, { lever, tube }) : new Driver(g, w.r || 0.19, spec.eye, hip); };
+        this.setDriver(opts.driver);
       }
     }
 
@@ -1803,6 +1805,16 @@ export class TruckModel {
     this.mirrors = list.length ? new Mirrors(list) : null;
   }
 
+  /** Who drives (game/Drivers.js; once their model is loaded: render/DriverAssets.js), in the seat instead of whoever was. */
+  setDriver(id) {
+    if (!this.takeSeat) return;
+    const was = this.driver;
+    if (was) { this.body.remove(was.group); was.dispose?.(); }
+    this.driver = this.takeSeat(id);
+    this.driver.setSeatView(!!was?.seat);
+    this.body.add(this.driver.group);
+  }
+
   /** The cockpit's instruments (a built one's: render/Cockpit.js), to the revs, the speed and the gear. */
   updateGauges(rpm, kmh, gear) { this.gauges?.draw(rpm, kmh, gear); }
 
@@ -2029,6 +2041,7 @@ export class TruckModel {
 
   dispose() {
     this.mirrors?.dispose();
+    this.driver?.dispose?.();
     this.root.traverse((o) => { if (o.geometry && !o.geometry.userData.cached) o.geometry.dispose(); });
     for (const m of [this.paint, this.top, ...this.lampMats, ...this.headMats.flat(), this.barMat, ...this.tailMats, this.revMat, this.revGlass, this.screen, ...this.glassMats]) m?.dispose();
     for (const ax of this.axles || []) for (const wm of ax.wheels) wm.tire.material.dispose();

@@ -751,8 +751,8 @@ Every one takes every part in the garage.
 
 Each has its cab and a driver at the wheel. The steering wheels are the models' own, cut out of their dashboards so they
 turn (the Thar, the Wrangler, the Raptor and the Pajero came with empty cabs: the game builds their seats, dash,
-footwells and wheel). The driver is a lifelike man in a hoodie and jeans (a real 3D character), seated with his feet to
-the pedals, his arms reaching the wheel and his fingers round its rim. His hands turn the wheel with the road wheels and
+footwells and wheel). The driver is a lifelike person (a real 3D character: ten to choose from, below), seated with their
+feet to the pedals, their arms reaching the wheel and their fingers round its rim. Their hands turn the wheel with the road wheels and
 steer push-pull: past their reach they let go and take the rim again further back, one hand always holding, never
 crossing over the top (the hand going up the rim lets go first while the other pulls on down), and driving straight
 again they go back to a quarter to three. On the keys or a stick the wheel you see turns as hands turn one: after the
@@ -968,6 +968,20 @@ brow over live instruments (`src/render/Dials.js`), its stack of vents, screens 
 bolstered seats with their belts, door cards, carpet and a lined roof. All of it is one mesh in one material
 (`src/render/Trim.js`), which draws leather's grain, perforation, cloth, suede, carbon, wood and brushed metal. The
 paint that faces into any cabin is lined, seen through the windows as from the seats.
+
+**Ten drivers to choose from** (`src/game/Drivers.js`): Arjun, Freya, Tomas, Amara, Kenji, Walter, Nina, Marcus, Zoe and
+Ravi, picked by their portraits in the lobby, or in the pause menu while you drive; your friends see yours, and you
+theirs. Each is a person of their own build, not one man in other clothes, and sits by their own measurements, taken off
+the model as it loads (`src/render/DriverAssets.js`): how far their back and their hips are from the joints inside them,
+how long their hands and legs are, how high their hair or hat stands under the roof and how far the back of the head is
+from the headrest. From the driver's seat the sleeves and the hands on the wheel are theirs too. Only the ones in the room
+are loaded (0.6 to 1.8 MB each). `tools/people.mjs` makes them from the Rocketbox library; `tools/thumbs.cjs … drivers`
+takes the portraits.
+
+**Arms' reach.** They hold the wheel with their elbows bent (to about 135 degrees), as people do: where it is far from the
+seat they come off the backrest a little, then slide forward on the seat, their feet still by the pedals. The seats of the
+cabins the game built are set forward on their rails for it (`src/render/Cockpit.js` forward). Nobody's arms are
+lengthened.
 
 **The driver** sits as a person does (`src/render/Posture.js`, `src/render/Person.js`): his back curved into the seat, his
 shoulders easy, his elbows and knees bent. He leans and steadies his head against the bends, nods under the brakes,
@@ -2265,7 +2279,7 @@ src/render/               Renderer, Sky, Terrain (LOD patches), WorldView (the o
                           Water (and the coast's sea), RoadMarkings and RoadWear (the coast's lane lines; the wear,
                           cracks and mud on its tarmac), Landmarks and
                           KeralaBuildings, Weathering (the buildings' surfaces), TruckModel (chassis, axles, wheels, parts), Person and Hands (the driver,
-                          his hands on the wheel; DriverAssets loads him, Driver draws one while he loads), TruckAssets
+                          his hands on the wheel; DriverAssets loads and measures them, Driver draws one while they load), TruckAssets
                           (each truck's real model) and TruckBodies (built-in bodies that stand in while a model loads),
                           Effects (particles, winch line), TrackMap (the tyres' tracks in the ground),
                           EventCourse (start banners, gates), Post (motion blur,
@@ -2274,7 +2288,7 @@ src/render/               Renderer, Sky, Terrain (LOD patches), WorldView (the o
                           cabins), Posture (how the driver sits and moves), Splats and Lens (mud and water on the
                           camera's glass), ModeView and RouteLine (the party modes' circles, the way to go)
 src/core/                 Game (the loop), Input, CameraRig
-src/game/                 Career (money, trucks, parts, best times), Events (the courses, runs, medals, races),
+src/game/                 Drivers (who can be at the wheel), Career (money, trucks, parts, best times), Events (the courses, runs, medals, races),
                           EventPlay (events in the game: start lines, countdown, clock, prizes, races with friends),
                           Jobs and Delivery (the deliveries: the jobs and their loads; taking, loading, hauling, pay)
 src/audio/, src/net/, src/ui/   sound, multiplayer client, HUD and maps, the garage (Garage, GaragePreview)
@@ -2305,7 +2319,8 @@ Porsche 911 (930) Turbo" by Lionsharp Studios; the R34, "Nissan Skyline R34 GT-R
 2008" by TGRRRR (PolyTigr); the RX-7, "Mazda RX-7 FD" by Lexyc16; the Senna, "McLaren senna" and "McLaren senna's
 tire" by hartwelkisaka; the STi, "Subaru Impreza WRX 1996" by Mac CGI; the Supra, "Toyota Supra MK IV (1994)" by
 Martin Trafas. All on Sketchfab, CC BY 4.0, see `public/assets/trucks/CREDITS.md` (converted with `tools/cars.py`).
-The driver: "indian man" by madmak21199, on Sketchfab, CC BY 4.0, see `public/assets/driver/CREDITS.md` (converted for NIGHTSHIFT; the meshoptimizer decoder, MIT, is in
+The drivers: Arjun, "indian man" by madmak21199, on Sketchfab, CC BY 4.0 (converted for NIGHTSHIFT); the other nine from the
+Microsoft Rocketbox avatar library, MIT License (converted with `tools/people.mjs`): see `public/assets/driver/CREDITS.md` (the meshoptimizer decoder, MIT, is in
 `public/vendor/three/addons/libs`). The Konkan Coast's ground: elevation from SRTM 1 arc-second, courtesy of the U.S.
 Geological Survey (NASA/NGA; public domain), via the AWS Terrain Tiles (Mapzen); land cover © ESA WorldCover project
 2021 / contains modified Copernicus Sentinel data (2021) processed by the ESA WorldCover consortium, CC BY 4.0; see

@@ -1,5 +1,5 @@
 // Developer view of one truck in the garage light: trucks.html?truck=ranger&build=crawler&yaw=0.7&pitch=0.15&dist=8
-//   build: a preset id or a 14-character build code; paint: hex without #; driver=1: the driver in the seat;
+//   build: a preset id or a 14-character build code; paint: hex without #; driver=freya: that driver in the seat (1: the first);
 //   steer=rad: the steering wheel turned
 import { GaragePreview } from '../ui/GaragePreview.js';
 import { truckSpec, truckBase } from '../physics/trucks.js';
@@ -15,9 +15,9 @@ const build = PRESETS.some((p) => p.id === b) ? presetBuild(truckBase(id), b) : 
 const [ck, cn] = (q.get('cargo') || '').split(':');
 const spec = truckSpec(id, build, ck && CARGO[ck] ? { m: CARGO[ck].each * Number(cn || 1), kind: ck, count: Number(cn || 1) } : null);
 await loadTruckAsset(spec.style);                    // (a model body: loaded before the truck is built)
-if (q.has('driver') && q.get('driver') !== 'drawn') await loadDriverAssets();
+if (q.has('driver') && q.get('driver') !== 'drawn') await loadDriverAssets(q.get('driver'));
 const view = new GaragePreview(document.getElementById('c'));
-view.showDriver = q.has('driver');                   // (driver=1: the driver in the seat; steer=rad: the wheel turned)
+view.showDriver = q.get('driver');                   // (driver=freya, or 1: that driver in the seat; steer=rad: the wheel turned)
 view.show(spec, '#' + (q.get('paint') || 'b5532c'));
 if (q.get('steer') && view.model.steeringWheel) {
   // turned there smoothly (the hands taking new grips on the way), as the game would
