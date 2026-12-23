@@ -8,6 +8,7 @@
 // snorkel, light bar, roof rack, rock sliders, skid plates, the winch and its rope, a hood scoop on the big-block.
 
 import * as THREE from 'three';
+import { lampLens } from './Lamps.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { geckoBody, trekkerBody, shepherdBody, droverBody, bruiserBody, rhinoBody, coupeBody, u8Body, cabin } from './TruckBodies.js';
 import { truckAsset } from './TruckAssets.js';
@@ -976,7 +977,8 @@ function modelBody(model, asset, M, P) {
   const mats = { paint: model.paint, glass: M.glass, screen: M.screen, head_l: model.lampMats[0], head_r: model.lampMats[1], tail: model.brakeMat, reverse: model.revMat, amber: M.amber };
   // a part the model draws double-sided gets the game's material drawn from both sides too (this truck's own paint
   // and lamps turned so; a shared one through its double-sided twin)
-  const own = new Set([model.paint, ...model.lampMats, model.brakeMat, model.revMat]);
+  const clear = { tail: model.brakeGlass, reverse: model.revGlass };
+  const own = new Set([model.paint, ...model.lampMats, ...model.tailMats, model.revMat, model.revGlass]);
   const both = (m) => {
     if (m.side === THREE.DoubleSide) return m;
     if (own.has(m)) { m.side = THREE.DoubleSide; return m; }
@@ -986,19 +988,30 @@ function modelBody(model, asset, M, P) {
   // the head lamps: the model's own lenses, reflectors and bulbs, in this truck's own copies of their materials that
   // glow when its lights are on (each side's apart, so a broken lamp goes dark alone: setLights)
   const lit = new Map();
-  const headMat = (m, side) => {
-    const key = `${side}:${m.uuid}`;
+  const headMat = (part) => {
+    const { material: m, side } = part, key = `${side}:${m.uuid}`;
     if (!lit.has(key)) {
       const c = m.clone();
       c.emissive?.set(0xfff2c8); c.emissiveIntensity = 0;
       c.userData = { glow: m.transparent ? 1.6 : 2.6 };
+      // (its glass: the light burns where the bulb is, not all over the lens)
+      if (m.transparent) lampLens(c, { bulb: true, rib: 0.05 });
+      // (one drawn as a plain white disc: fluted, with the bowl's shade in it)
+      else if (part.disc) { lampLens(c, { bulb: true, rib: 0.3, cell: 0.012, bowl: true }); c.roughness = 0.12; c.metalness = 0; }
       lit.set(key, c); model.headMats[side].push(c);
     }
     return lit.get(key);
   };
+  // a tail lamp drawn with its maker's picture of the lens: this truck's own copy, its red lit through the picture
+  const tailPicture = (m) => {
+    const c = m.clone(); c.emissive.set(0xff3018); c.emissiveMap = m.map; c.roughness = 0.25; c.metalness = 0; c.metalnessMap = c.roughnessMap = null; c.transparent = false; c.userData = { glow: 2.2 };
+    model.tailMats.push(c);
+    return c;
+  };
   for (const part of asset.parts) {
     const g = part.geometry;
-    const mat = part.role === 'head' ? headMat(part.material, part.side) : mats[part.role] ? (part.doubleSided ? both(mats[part.role]) : mats[part.role]) : part.material;
+    const set = part.clear ? clear : mats;
+    const mat = part.role === 'head' ? headMat(part) : part.picture ? tailPicture(part.material) : set[part.role] ? (part.doubleSided ? both(set[part.role]) : set[part.role]) : part.material;
     const m = new THREE.Mesh(g, mat);
     m.userData.role = part.role;
     m.castShadow = !mat.transparent; m.receiveShadow = !mat.transparent;
@@ -1261,8 +1274,12 @@ export class TruckModel {
       : new THREE.MeshStandardMaterial({ color: canvasTop ? 0x8f8467 : 0xece6d6, roughness: canvasTop ? 0.95 : 0.45, metalness: canvasTop ? 0 : 0.15 });
     this.lightMat = new THREE.MeshStandardMaterial({ color: 0xfff6dc, emissive: 0xfff2c8, emissiveIntensity: 0.15, roughness: 0.15 });
     this.barMat = new THREE.MeshStandardMaterial({ color: 0xfff6dc, emissive: 0xfff2c8, emissiveIntensity: 0.1, roughness: 0.15 });
-    this.brakeMat = new THREE.MeshStandardMaterial({ color: 0x8a1a12, emissive: 0xff2010, emissiveIntensity: 0.05, roughness: 0.3 });
+    this.brakeMat = lampLens(new THREE.MeshStandardMaterial({ color: 0x86120c, emissive: 0xff0602, emissiveIntensity: 0.01, roughness: 0.18 }));
+    // (the same over a lamp the model has insides to: red glass, and clear)
+    this.brakeGlass = lampLens(new THREE.MeshStandardMaterial({ color: 0x86120c, emissive: 0xff0602, emissiveIntensity: 0.01, roughness: 0.1, transparent: true, opacity: 0.62, depthWrite: false }), { rib: 0.1 });
+    this.tailMats = [this.brakeMat, this.brakeGlass];
     this.revMat = new THREE.MeshStandardMaterial({ color: 0xd8d8d0, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.3 });
+    this.revGlass = lampLens(new THREE.MeshStandardMaterial({ color: 0xdfe3e6, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.1, transparent: true, opacity: 0.35, depthWrite: false }), { rib: 0.1 });
     this.root = new THREE.Group();
     this.body = new THREE.Group();
     this.root.add(this.body);
@@ -1728,8 +1745,8 @@ export class TruckModel {
     wm.glow.emissiveIntensity = Math.min(3, 2.2 * hot * hot);
   }
 
-  setBrake(on) { this.braking = !!on; this.brakeMat.emissiveIntensity = on ? 2.4 : this.lightsOn ? 0.7 : 0.05; }
-  setReverse(on) { this.revMat.emissiveIntensity = on ? 1.6 : 0; }
+  setBrake(on) { this.braking = !!on; for (const m of this.tailMats) m.emissiveIntensity = (on ? 1.05 : this.lightsOn ? 0.3 : 0.01) * (m.userData.glow || 1); }
+  setReverse(on) { this.revMat.emissiveIntensity = on ? 1.6 : 0; this.revGlass.emissiveIntensity = on ? 2.4 : 0; }
 
   /** A design-frame point on the body -> CG frame (into v). */
   bodyPoint(p, v, mirror = 1) { return v.set(p[0] * mirror, p[1], p[2]).add(this.bodyOffset); }
@@ -1999,7 +2016,7 @@ export class TruckModel {
   dispose() {
     this.mirrors?.dispose();
     this.root.traverse((o) => { if (o.geometry && !o.geometry.userData.cached) o.geometry.dispose(); });
-    for (const m of [this.paint, this.top, ...this.lampMats, ...this.headMats.flat(), this.barMat, this.brakeMat, this.revMat, this.screen, ...this.glassMats]) m?.dispose();
+    for (const m of [this.paint, this.top, ...this.lampMats, ...this.headMats.flat(), this.barMat, ...this.tailMats, this.revMat, this.revGlass, this.screen, ...this.glassMats]) m?.dispose();
     for (const ax of this.axles || []) for (const wm of ax.wheels) wm.tire.material.dispose();
     for (const m of [...this.rimMats, ...(this.spareMats || [])]) m.dispose();
     for (const p of this.shadowCasters || []) p.material.dispose();

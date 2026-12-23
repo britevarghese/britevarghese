@@ -7,6 +7,9 @@ shocks and brake discs taken off (the game fits its own, on its physics), one ri
 body's paint, glass and lamps given the game's own (so the paint can be any colour, the glass cracks and the lamps
 light), and the textures resized to WebP.
 
+Ten of them (the Thar, Bronco, Ram, Suburban, Ranger Raptor, Pajero, Unimog, M4 CSL, Huracán and 911) were mended after
+that with `tools/mend.py`: small holes in the paint closed, two-tone paint cut along its line and lamps made whole again.
+
 - `thar.glb` (Mahindra Thar): "THAR 4X4" by MB_Mahesh, https://sketchfab.com/3d-models/thar-4x4-66ee970b18014c98a1750064b65657b0
   (https://sketchfab.com/MB_Mahesh); narrowed 8% to the Thar's real width, its static axles, shocks and discs removed.
 - `wrangler.glb` (Jeep Wrangler): "Jeep Wrangler 3D Model" by Suyog modak,

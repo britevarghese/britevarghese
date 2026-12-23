@@ -525,20 +525,22 @@ export class Game {
   attachLights() {
     const spec = this.spec, head = this.model.layout.heads[0], raise = spec.raise || 0;
     const y = head[1] + raise - spec.cgHeight, z = head[2] - (spec.cgZ || 0);
+    // (each lamp's spread: wide and low, over the ground from the bumper on and out to the verges and the trees beside
+    // the track, brightest in its middle and with no edge to it)
     this.heads = [1, -1].map((s) => {
-      const l = new THREE.SpotLight(0xfff1d0, 0, 90, 0.5, 0.45, 1.4);
+      const l = new THREE.SpotLight(0xfff1d0, 0, 90, 0.85, 1, 1);
       l.position.set(s * head[0], y, z);
-      l.target.position.set(s * 0.8, y - 0.9, z + 20);
+      l.target.position.set(s * 3.5, y - 3.2, z + 20);
       this.model.root.add(l, l.target);
       return l;
     });
     // the beams' throw down the road: a dipped headlamp sends most of its light just under the horizon, so the road
-    // is lit far ahead (the wide cones above, round enough to light the verges, lit the road a few metres out and no
-    // further: out there their light meets it edge on). One light between the lamps, its cone narrow and soft, falling
+    // is lit far ahead (the wide cones above, round enough to light the verges, light the road a few metres out and no
+    // further: out there their light meets it edge on). One light between the lamps, its cone narrower and soft, falling
     // off slowly with distance (as fast as the lamps', a bank a few metres in front glared white)
-    this.farBeam = new THREE.SpotLight(0xfff1d0, 0, 170, 0.22, 0.85, 0.6);
+    this.farBeam = new THREE.SpotLight(0xfff1d0, 0, 170, 0.36, 1, 0.6);
     this.farBeam.position.set(0, y, z);
-    this.farBeam.target.position.set(0, y - 0.9, z + 50);
+    this.farBeam.target.position.set(0, y - 1.6, z + 50);
     this.model.root.add(this.farBeam, this.farBeam.target);
     this.barLight = null;
     if (spec.lightBar) {
@@ -1452,7 +1454,7 @@ export class Game {
     const out = this._push || (this._push = []);
     out.length = 0;
     const v = this.vehicle, r = v.spec.tyre.radius;
-    for (const w of v.wheels) if (w.contact) out.push({ x: w.hub.x, z: w.hub.z, r: r * 1.4 });
+    for (const w of v.wheels) if (w.contact) out.push({ x: w.hub.x, z: w.hub.z, r: r * 1.4, cx: w.cx, cz: w.cz, hx: w.headX, hz: w.headZ, R: r, half: v.tyre.footW * 0.5 });
     for (const rv of this.remotes.values()) {
       if (out.length >= 6) break;
       if (rv.state) out.push({ x: rv.model.root.position.x, z: rv.model.root.position.z, r: 2.2 });
@@ -1812,11 +1814,11 @@ export class Game {
     m.setBrake(v.pedalBrake > 0.1);
     this.hotBrakes(dt, m);
     m.setReverse(v.dt.gear < 0);
-    this.heads.forEach((h, i) => { h.intensity = lights && v.damage.lights[i] ? 60 : 0; });
-    this.farBeam.intensity = lights ? 90 * ((v.damage.lights[0] ? 1 : 0) + (v.damage.lights[1] ? 1 : 0)) : 0;
+    this.heads.forEach((h, i) => { h.intensity = lights && v.damage.lights[i] ? 150 : 0; });
+    this.farBeam.intensity = lights ? 115 * ((v.damage.lights[0] ? 1 : 0) + (v.damage.lights[1] ? 1 : 0)) : 0;
     // (the road paint shining back in them)
     this.farBeam.getWorldPosition(this._retroP ||= new THREE.Vector3());
-    retroLights(this._retroP, (this._retroD ||= new THREE.Vector3()).set(v.fwd.x, 0, v.fwd.z).normalize(), this.farBeam.intensity / 180 * 2.5);
+    retroLights(this._retroP, (this._retroD ||= new THREE.Vector3()).set(v.fwd.x, 0, v.fwd.z).normalize(), this.farBeam.intensity / 230 * 2.5);
     if (this.barLight) this.barLight.intensity = lights ? 160 : 0;
     // (the open world: the mud and dust the tyres throw up, and leave on the paint and the tyres, the colour of the
     // ground of the map the truck is in: the taiga's dark peat, the coast's red laterite)

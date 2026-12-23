@@ -282,6 +282,7 @@ export class WorldView {
         v.stones.mesh.visible = v.stones.range > 0;
         const c = cam(v, camera);
         v.stones.update(c);
+        v.stones.tread(push.filter((w) => w.R).map((w) => ({ ...w, x: w.cx - v.region.cx, z: w.cz - v.region.cz })));
         v.grass.update(c, dt, push.map((w) => ({ ...w, x: w.x - v.region.cx, z: w.z - v.region.cz })));
       }),
       markDirty: (perMap) => { for (const [id, keys] of perMap) self.viewOf(id)?.grass.markDirty(keys); },

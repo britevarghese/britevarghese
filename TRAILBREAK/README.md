@@ -840,6 +840,19 @@ and the paint was torn behind the front wheels and along the bed. `tools/unskin.
 part and mends the paint from an earlier conversion that was whole there: 212,000 triangles where it had 361,000, and
 5 MB where it had 8.4.
 
+`tools/mend.py` puts right what converting left wrong in other models, without their sources: solid parts marked
+see-through (the Bronco's hard top, most of the Huracan's trim); two-tone paint and stripes sorted triangle by triangle,
+which left sawteeth of the maker's colour along the line, cut along it instead (the Suburban, the Bronco); slits torn in
+the paint, closed and sewn (the M4); lamps whose triangles had gone to the paint, the trim or the windows (the Pajero, the
+Unimog, the Thar, the Raptor, the Ram). It runs on what `tools/cars.py` writes, once.
+
+The lamps are `render/Lamps.js`: a head lamp's glass is clear, the maker's reflector and bulbs behind it, lit from the bulb
+and not all over; one modelled as a plain white disc is fluted. The tail lamps are red glass with ribs moulded in, over
+their insides where the model has them, and glow red in the cells of the reflector.
+
+Where the game builds a cabin into a model it cuts the model's own out (`render/TruckAssets.js`), but never the car's
+outside skin: a low roof curves down into the cabin's box, and lost its middle to it.
+
 The Thar's front is independent: each front wheel rides its own wishbones, and the springs carry each wheel alone. Its
 rear auto-locker locks the rear axle by itself when a wheel spins below about 30 km/h (the HUD shows MLD LOCKED), and in
 4WD the brakes hold back a spinning front wheel. The mHawk diesel pulls its 300 Nm from 1,600 to 2,800 rpm; the garage
@@ -1432,6 +1445,9 @@ Everything that makes off-roading off-roading is simulated, not faked:
   just under the horizon. The wide cones alone lit an asphalt road for a few metres and no further (out there their
   light meets the road edge on, and asphalt is dark); now the road shows 40 to 60 m ahead. The beam falls off slowly
   with distance, so a bank right in front of the truck doesn't glare white, and it dims by half for each broken lamp.
+  Off the road the lamps' spread matters more: each is turned a little out and down, with no edge to it, so the ground
+  is lit from the bumper on and the trees beside the track stand out (a narrower pair left a ring of light on the next
+  rise and the ruts under the bumper dark).
   The road paint is retroreflective, as real road paint is (glass beads in it): the centre dashes and edge lines in
   the beams shine back down the road ahead, less the further off and where the paint is worn (render/RoadMarkings.js).
 - **The land past the maps** is wooded as the map beside it is (each map's `farWoods`: the coast's open country, the
@@ -1872,6 +1888,8 @@ joints and its steps by its bedding (Migoń and others, on the tors of central E
   rock into. Two or three blocks a column, the lower ones broader, rise from bare rock on the rounded top (1 to 4 a
   map). They are on the map, and in its fast travel list.
 - **Clitter:** the blocks a tor has shed lie strewn in trails down the slope below it.
+- **Loose stones** (`render/Stones.js`) are drawn only, 2 to 12 cm; a tyre treads those it rolls over into the ground, down
+  to its own underside, so none shows inside it.
 - **Talus:** at the foot of each rock face, the stones it has shed lie in an apron, thickest close under the face,
   the bigger ones rolled farther out.
 

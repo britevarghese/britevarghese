@@ -505,6 +505,8 @@ def main(src_dir, cfg_path, out_dir):
             if src.get('alphaMode') in ('BLEND', 'MASK'): m['alphaMode'] = src['alphaMode']
             if 'alphaCutoff' in src: m['alphaCutoff'] = src['alphaCutoff']
             # (no glow: the game lights the lamps itself)
+        # (a head lamp keeps its own glass: clear, the reflector and the bulbs behind it)
+        if role == 'head' and src.get('alphaMode') == 'BLEND' and pbr.get('baseColorFactor', [1, 1, 1, 1])[3] < 0.95: m['alphaMode'] = 'BLEND'
         if 'color' in over: m['pbrMetallicRoughness']['baseColorFactor'] = srgb_to_lin(over['color'][:3]) + [over['color'][3] if len(over['color']) > 3 else 1]
         if 'alpha' in over:                                   # (e.g. an atlas marked see-through that isn't: "OPAQUE")
             m['alphaMode'] = over['alpha']

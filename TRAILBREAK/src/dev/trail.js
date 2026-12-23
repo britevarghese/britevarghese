@@ -102,7 +102,7 @@ window.look = ({ yaw = 0, view: from = 'chase', back = 7.4, up = 2.6, frames = 2
   r.updateSun(at);
   view.vegetation.update(cam, 0.016); view.water?.update?.(cam, 0.016); view.rocks?.update?.(cam); view.tea?.update?.(cam);
   // (the undergrowth is made a few chunks a frame: all of it here)
-  for (let f = 0; f < 40; f++) view.grass.update(cam, 0.016, []);
+  for (let f = 0; f < 40; f++) view.grass.update(cam, 0.016, car.wheels.filter((w) => w.contact).map((w) => ({ x: w.hub.x, z: w.hub.z, r: 0.01, cx: w.cx, cz: w.cz, hx: w.headX, hz: w.headZ, R: car.spec.tyre.radius, half: car.tyre.footW * 0.5 })));
   r.updateSun(at);
   for (let f = 0; f < frames; f++) r.render();
   return { grass: view.grass.meshes.map((m) => m.geometry.instanceCount).join(), under: Object.entries(view.viewOf(id)?.grass?.under?.meshes || {}).map(([k, m]) => `${k} ${m.count}`).join(', '), x: +at.x.toFixed(1), z: +at.z.toFixed(1), y: +at.y.toFixed(1), tris: r.renderer.info.render.triangles, up: +model.root.quaternion.y.toFixed(2) };

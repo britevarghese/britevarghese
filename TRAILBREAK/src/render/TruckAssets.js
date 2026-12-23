@@ -9,6 +9,7 @@
 // player's truck arriving) the built-in body stands in.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { findBulbs } from './Lamps.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /** The trucks with a model body: all of them (TruckBodies.js's built-in bodies stand in while a model loads). */
@@ -117,18 +118,53 @@ function hollow(I) {
   return [{ box: [-x, y0, h.back ?? back, x, I.belt[0] - 0.05, z1] }, { box: [-n, y0, z1 - 0.01, n, I.cowl[0] - (h.top ?? 0.4), I.cowl[1] + (h.ahead ?? 0.2)] }, { box: [-x + 0.1, I.belt[0] - 0.06, h.back ?? back, x - 0.1, I.top[0] - 0.22, I.sideZ[1] - 0.1] }];
 }
 
+const ROOF = 0.05;                     // the roof's height is known every so many metres
+/** How high the car's outside stands over each spot of its cabin (glass and all; geos in the design frame), above y0: height(x, z). */
+function outside(geos, y0) {
+  const nx = 40, nz = 100, x0 = -1, z0 = -3, H = new Float32Array(nx * nz).fill(-1);
+  for (const g of geos) {
+    const P = g.attributes.position.array, idx = g.index, n = idx ? idx.count : P.length / 3;
+    for (let t = 0; t < n; t += 3) {
+      const a = 3 * (idx ? idx.getX(t) : t), b = 3 * (idx ? idx.getX(t + 1) : t + 1), c = 3 * (idx ? idx.getX(t + 2) : t + 2);
+      if (P[a + 1] < y0 && P[b + 1] < y0 && P[c + 1] < y0) continue;
+      const ax = P[a], az = P[a + 2], bx = P[b] - ax, bz = P[b + 2] - az, cx = P[c] - ax, cz = P[c + 2] - az, d = bx * cz - cx * bz;
+      if (Math.abs(d) < 1e-9) continue;
+      const i0 = Math.max(0, Math.ceil((Math.min(ax, ax + bx, ax + cx) - x0) / ROOF)), i1 = Math.min(nx - 1, Math.floor((Math.max(ax, ax + bx, ax + cx) - x0) / ROOF));
+      const k0 = Math.max(0, Math.ceil((Math.min(az, az + bz, az + cz) - z0) / ROOF)), k1 = Math.min(nz - 1, Math.floor((Math.max(az, az + bz, az + cz) - z0) / ROOF));
+      for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) {
+        const px = x0 + i * ROOF - ax, pz = z0 + k * ROOF - az, u = (px * cz - cx * pz) / d, v = (bx * pz - px * bz) / d;
+        if (u < 0 || v < 0 || u + v > 1) continue;
+        const y = P[a + 1] + u * (P[b + 1] - P[a + 1]) + v * (P[c + 1] - P[a + 1]);
+        if (y > H[k * nx + i]) H[k * nx + i] = y;
+      }
+    }
+  }
+  // (is a triangle the outside itself: its plane, over the nearest spot measured, no lower than what is highest there)
+  return (x, y, z, n) => {
+    if (Math.abs(n.y) < 0.4 * n.length()) return false;
+    const i = Math.round((x - x0) / ROOF), k = Math.round((z - z0) / ROOF);
+    if (i < 0 || k < 0 || i >= nx || k >= nz) return false;
+    return y - (n.x * (x0 + i * ROOF - x) + n.z * (z0 + k * ROOF - z)) / n.y > H[k * nx + i] - 0.012;
+  };
+}
+
 /**
  * A geometry with the triangles whose middles lie in any of the regions taken out: each { box: [x0, y0, z0, x1, y1, z1],
  * plane, plane2: [nx, ny, nz, d, q] (optional: only where n.p + q x^2 < d as well: behind a sloping windscreen that
- * curves back at its sides, in front of the rear window) } (null: nothing left).
+ * curves back at its sides, in front of the rear window) } (null: nothing left). skin: a test for the car's outside
+ * (outside), which stays: a low roof curves down into the cabin's box.
  */
-function cutRegions(g, regions) {
+function cutRegions(g, regions, skin = null) {
   const pos = g.attributes.position, idx = g.index, n = idx ? idx.count : pos.count, keep = [];
   for (let t = 0; t < n; t += 3) {
     const a = idx ? idx.getX(t) : t, b = idx ? idx.getX(t + 1) : t + 1, c = idx ? idx.getX(t + 2) : t + 2;
     const x = (pos.getX(a) + pos.getX(b) + pos.getX(c)) / 3, y = (pos.getY(a) + pos.getY(b) + pos.getY(c)) / 3, z = (pos.getZ(a) + pos.getZ(b) + pos.getZ(c)) / 3;
     const under = (L) => !L || L[0] * x + L[1] * y + L[2] * z + (L[4] || 0) * x * x < L[3];
-    const out = !regions.some(({ box: B, plane, plane2 }) => x > B[0] && x < B[3] && y > B[1] && y < B[4] && z > B[2] && z < B[5] && under(plane) && under(plane2));
+    let out = !regions.some(({ box: B, plane, plane2 }) => x > B[0] && x < B[3] && y > B[1] && y < B[4] && z > B[2] && z < B[5] && under(plane) && under(plane2));
+    if (!out && skin) {
+      E1.set(pos.getX(b) - pos.getX(a), pos.getY(b) - pos.getY(a), pos.getZ(b) - pos.getZ(a)); E2.set(pos.getX(c) - pos.getX(a), pos.getY(c) - pos.getY(a), pos.getZ(c) - pos.getZ(a));
+      out = skin(x, y, z, E1.cross(E2));
+    }
     if (out) keep.push(a, b, c);
   }
   if (!keep.length) return null;
@@ -136,6 +172,7 @@ function cutRegions(g, regions) {
   g.setIndex(new THREE.BufferAttribute(new (pos.count > 65535 ? Uint32Array : Uint16Array)(keep), 1));
   return g;
 }
+const E1 = new THREE.Vector3(), E2 = new THREE.Vector3();
 
 /**
  * A model's body skins that face into its cabin (the inside of the doors, the pillars, the roof: modelled as a second
@@ -188,18 +225,29 @@ function doorSkin(geos, I) {
   return null;
 }
 
+/** Is a head lamp a plain white disc: its glass drawn solid, its picture not kept, nothing clear over it. */
+function plainDisc(p, lamps) {
+  const c = p.material.color;
+  return !p.material.map && Math.min(c.r, c.g, c.b) > 0.7 && !lamps.some((q) => q.side === p.side && q.material.transparent);
+}
+
 function build(id, gltf, layout) {
   const own = new Map(), parts = [], rim = [];
   const dish = layout.steering?.cut ? wheelDish(layout.steering) : null;
   // a model whose cockpit is unfinished: it comes out, and the game builds one (render/Cockpit.js), its wheel too
   const cockpit = layout.interior?.replace ? layout.interior : null;
   gltf.scene.updateMatrixWorld(true);
+  const shapes = new Map();              // each mesh's geometry in the design frame
+  gltf.scene.traverse((o) => { if (o.isMesh) shapes.set(o, floats(o.geometry).applyMatrix4(o.matrixWorld)); });
+  const skin = cockpit?.cut ? outside([...shapes].filter(([o]) => !/^rim/.test(o.material.name || '')).map(([, g]) => g), cockpit.belt[0]) : null;
   gltf.scene.traverse((o) => {
     if (!o.isMesh) return;
     const role = (o.material.name || '').split(':')[0];
     // (a head lamp's side is in its mesh's name, head_l or head_r: tools/cars.py names the material by the role alone)
     const side = role === 'head' ? (/^head_r/.test(o.name) ? 1 : 0) : undefined;
-    let g = floats(o.geometry).applyMatrix4(o.matrixWorld);
+    let g = shapes.get(o);
+    // (a lamp's own glass is glass: the reflector and the bulbs show through it)
+    if (role === 'head' && o.material.opacity < 0.95) { o.material.transparent = true; o.material.depthWrite = false; }
     if (role === 'rim') { rim.push({ geometry: g, material: o.material }); return; }
     // (the steering wheel, out of whatever it is drawn in, to turn with the steering: TruckModel holds it)
     if (dish) {
@@ -207,7 +255,7 @@ function build(id, gltf, layout) {
       g = rest;
       if (wheel && !cockpit) parts.push({ role, side, geometry: wheel, material: OWN.has(role) ? null : o.material, steer: true, doubleSided: o.material.side === THREE.DoubleSide });
     }
-    if (cockpit?.cut && !OWN.has(role) && role !== 'head') { g = cutRegions(g, cockpit.cut); if (!g) return; }
+    if (cockpit?.cut && !OWN.has(role) && role !== 'head') { g = cutRegions(g, cockpit.cut, skin); if (!g) return; }
     // (hollow: a model whose cabin is empty but for its own shell, a bulkhead, a floor, a tunnel: all that stands inside
     // the cabin the game builds, from behind its seats to the bulkhead, under the windows; and over the dash nothing)
     if (cockpit?.hollow && role !== 'head' && role !== 'glass') { g = cutRegions(g, hollow(cockpit)); if (!g) return; }
@@ -219,6 +267,8 @@ function build(id, gltf, layout) {
       // (a model whose dash and seats are blocks of body paint: those too, whichever way they face)
       if (I.cutPaint) { g = cutRegions(g, I.cutPaint); if (!g) return; }
     }
+    // (a tail lamp with a picture of its own lens: drawn with it, lit through it)
+    if (role === 'tail' && o.material.map) { parts.push({ role, geometry: g, material: o.material, picture: true, doubleSided: o.material.side === THREE.DoubleSide }); return; }
     if (OWN.has(role)) {
       const plain = new THREE.BufferGeometry();
       plain.setAttribute('position', g.attributes.position);
@@ -226,7 +276,9 @@ function build(id, gltf, layout) {
       plain.setIndex(g.index);
       // (what the model's maker drew double-sided, a panel seen from inside as well as out, stays so in the game's
       // own materials: kept apart from the rest of its role)
-      const key = o.material.side === THREE.DoubleSide ? role + '|both' : role;
+      // (and lamps' see-through glass from their solid lenses: what the model has behind it shows, in the game's glass)
+      const clear = (role === 'tail' || role === 'reverse') && o.material.opacity < 0.95 ? '~' : '';
+      const key = o.material.side === THREE.DoubleSide ? role + clear + '|both' : role + clear;
       if (!own.has(key)) own.set(key, []);
       own.get(key).push(plain);
       return;
@@ -240,9 +292,12 @@ function build(id, gltf, layout) {
   // (where the doors' skins are, for the cockpit built in: its door cards stand inside them)
   if (cockpit?.belt && cockpit.sideZ) cockpit.skinX = doorSkin([...(own.get('paint') || []), ...(own.get('paint|both') || [])], cockpit);
   for (const [key, list] of own) {
-    const [role, both] = key.split('|');
-    parts.push({ role, geometry: list.length > 1 ? mergeGeometries(list) : list[0], material: null, doubleSided: !!both });
+    const [name, both] = key.split('|'), role = name.replace('~', '');
+    parts.push({ role, clear: name !== role, geometry: list.length > 1 ? mergeGeometries(list) : list[0], material: null, doubleSided: !!both });
   }
+  // (each lens lit from its bulb: the model's own, a part that glows behind it, or its middle)
+  const lamps = parts.filter((p) => p.role === 'head');
+  for (const p of lamps) if (p.material.transparent || (p.disc = plainDisc(p, lamps))) findBulbs(p.geometry, p.disc ? [] : lamps.filter((q) => q.side === p.side && !q.material.transparent).map((q) => q.geometry));
   for (const p of parts) { p.geometry.computeBoundingSphere(); p.geometry.userData.cached = true; }
   // (how far the rim reaches along its axle, in its unit radius: a whole rim spans the tyre's bead; some models draw
   // only its face, the spokes, out at the tyre's outer wall)

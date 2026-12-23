@@ -1,7 +1,8 @@
 // Loose stones: the shingle that lies about a track, kicked out of its ruts to their edges, strewn thick over gravel
 // and broken rock and thin over bare earth, none on the meadows. Small enough to drive over without a truck knowing
 // (2 to 12 cm: the stones it does feel are the map's boulders, render/Rocks.js), so drawn only, near the camera.
-// Placed by 8 m chunk from the ground as it is drawn (render/Terrain.js), each in the colour of the rock there.
+// Placed by 8 m chunk from the ground as it is drawn (render/Terrain.js), each in the colour of the rock there. A tyre
+// treads those it rolls over into the ground (tread): it never stands with one inside it.
 import * as THREE from 'three';
 import { GAUGE, RUT } from '../world/Worn.js';
 
@@ -22,7 +23,7 @@ function stoneGeometry() {
     p.setXYZ(i, v.x * k, v.y * k * 0.72 + 0.22, v.z * k);
   }
   g.deleteAttribute('uv');
-  g.computeVertexNormals();
+  g.computeVertexNormals(); g.computeBoundingBox();
   return g;
 }
 
@@ -30,9 +31,11 @@ export class Stones {
   /** world: the map's; terrain: its ground, as drawn; group: the map's, where it stands in the world. */
   constructor(world, terrain, group) {
     this.world = world; this.terrain = terrain; this.range = RANGE.high; this.chunks = new Map(); this.at = null;
+    this.first = new Map();              // chunk -> the number its first stone is drawn under (those near by, all of them drawn)
     this.mesh = new THREE.InstancedMesh(stoneGeometry(), new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0 }), CAP);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 3), 3).setUsage(THREE.DynamicDrawUsage);
+    this.top = this.mesh.geometry.boundingBox.max.y;           // how high a stone stands over its middle, in its own height
     this.mesh.count = 0; this.mesh.frustumCulled = false; this.mesh.receiveShadow = true;
     group.add(this.mesh);
   }
@@ -86,8 +89,10 @@ export class Stones {
     const ring = [];
     for (let k = -n; k <= n; k++) for (let i = -n; i <= n; i++) { const d = Math.hypot(i, k); if (d * CHUNK <= this.range + CHUNK * 0.7) ring.push([d, i, k]); }
     ring.sort((a, b) => a[0] - b[0]);
+    this.first.clear();
     for (const [d, i, k] of ring) {
       const a = this.chunk(cx + i, cz + k), least = d * CHUNK > 16 ? 0.034 : 0;            // (the small ones are under a pixel that far off)
+      if (!least) this.first.set((cx + i) * 65536 + cz + k, m);
       for (let j = 0; j < a.length && m < CAP; j += PER) {
         if (least && Math.abs(a[j + 5]) < least * 0.8) continue;
         for (let q = 0; q < 16; q++) M[m * 16 + q] = a[j + q];
@@ -98,5 +103,34 @@ export class Stones {
     this.mesh.count = m;
     this.mesh.instanceMatrix.clearUpdateRanges(); this.mesh.instanceMatrix.addUpdateRange(0, m * 16); this.mesh.instanceMatrix.needsUpdate = true;
     this.mesh.instanceColor.clearUpdateRanges(); this.mesh.instanceColor.addUpdateRange(0, m * 3); this.mesh.instanceColor.needsUpdate = true;
+  }
+
+  /**
+   * Tyres on the ground tread the stones under them into it: none stands higher than the tyre's underside over it, which
+   * rises from its contact as its curve does. tyres: [{ x, z (where it touches, in the map's frame), hx, hz (the way it
+   * points), R (its radius), half (half its width) }]
+   */
+  tread(tyres) {
+    if (!this.range || !tyres.length) return;
+    const w = this.world, M = this.mesh.instanceMatrix;
+    for (const t of tyres) {
+      const reach = Math.sqrt(2 * t.R * 0.16) + 0.1;
+      for (let cz = Math.floor((t.z - reach) / CHUNK); cz <= Math.floor((t.z + reach) / CHUNK); cz++) for (let cx = Math.floor((t.x - reach) / CHUNK); cx <= Math.floor((t.x + reach) / CHUNK); cx++) {
+        const key = cx * 65536 + cz, a = this.chunks.get(key), first = this.first.get(key);
+        if (!a || first === undefined) continue;
+        for (let j = 0; j < a.length; j += PER) {
+          const dx = a[j + 12] - t.x, dz = a[j + 14] - t.z;
+          if (dx * dx + dz * dz > reach * reach) continue;
+          const wide = Math.hypot(a[j], a[j + 1], a[j + 2]), along = Math.max(0, Math.abs(dx * t.hx + dz * t.hz) - 0.6 * wide);
+          if (Math.abs(dx * t.hz - dz * t.hx) > t.half + 0.7 * wide) continue;
+          const x = a[j + 12], z = a[j + 14], under = w.terrain(x, z) - (w.deformGrid?.get(x, z) || 0) + along * along / (2 * t.R) + 0.004;
+          const over = a[j + 13] + Math.hypot(a[j + 4], a[j + 5], a[j + 6]) * this.top - under, i = first + j / PER;
+          if (over <= 0) continue;
+          a[j + 13] -= over;
+          if (i >= this.mesh.count) continue;
+          M.array[i * 16 + 13] = a[j + 13]; M.addUpdateRange(i * 16 + 12, 4); M.needsUpdate = true;
+        }
+      }
+    }
   }
 }
