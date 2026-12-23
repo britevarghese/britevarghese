@@ -2006,7 +2006,8 @@ export class KeralaTile {
       rim.sort((p, q) => p.R.cls - q.R.cls || p.e + p.n - q.e - q.n || p.y - q.y);
       for (let j = 0; j < rim.length; j++) {
         const p = rim[j];
-        for (let k = 0; k < j; k++) { const o = rim[k], d = hyp(o.e - p.e, o.n - p.n); if (d < 1.5 || (d < o.R.hw + p.R.hw + 0.2 && Math.abs(o.y - p.y) < 1.6)) { p.y = o.y; break; } }
+        // (on the same edge: round a corner of the tile, the tile across one edge doesn't have the road crossing the other)
+        for (let k = 0; k < j; k++) { const o = rim[k], d = hyp(o.e - p.e, o.n - p.n); if (Math.abs(o.e - p.e) > 0.02 && Math.abs(o.n - p.n) > 0.02) continue; if (d < 1.5 || (d < o.R.hw + p.R.hw + 0.2 && Math.abs(o.y - p.y) < 1.6)) { p.y = o.y; break; } }
         p.R.prof[p.i] = p.y;
       } }
     // every chain's points in one row: where, how high, how far to the next
@@ -2018,6 +2019,9 @@ export class KeralaTile {
       Rn[g] = RI.get(R.src.r); Hw[g] = R.hw; Cl[g] = R.src.r.flags & 8 ? -1 : R.cls; Up[g] = R.up[i] ? 1 : 0; Run[g] = qi;
       if (Math.min(e, n, TILE - e, TILE - n) < 0.01) Fix[g] = 1;   // (at the tile's edge: the level both tiles agree on)
     }));
+    // (the point two pieces share is one of them's in the chain: the end at the edge known by the other's, 0.4 m from the
+    // edge, wasn't held there, and the two tiles' halves lay 1 m apart)
+    for (const q of runs) for (const [R, at] of q.parts) for (const [i] of R.rim) { const g = q.o + at[i]; Fix[g] = 1; Y[g] = R.prof[i]; }
     const Y0 = Y.slice(), last = (g) => g + 1 >= M || Run[g + 1] !== Run[g];
     // where strips overlap: a point of the lesser road (its middle and both edges, every 1.4 m) on the greater's
     // carriageway, or just at its edge
