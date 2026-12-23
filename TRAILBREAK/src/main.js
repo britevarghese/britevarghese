@@ -62,6 +62,9 @@ if (!settings.lookDamage) { settings.damage = 'cosmetic'; settings.lookDamage = 
 // the graphics stepped down for a slow spell used to be kept: everyone who never picked them gets high back once (the
 // game steps down for the session only now, Game.perf)
 if (!settings.qualityKept) { if (settings.autoQuality !== false) settings.quality = 'high'; settings.qualityKept = 1; }
+// it could settle low, and stay there for sessions, because the maps were being built on this computer meanwhile: judged
+// anew once, now that they come built and only the graphics card itself counts against the graphics (game/Quality.js verdict)
+if (settings.qualityKept < 2) { delete settings.autoStart; settings.autoHold = 0; settings.finer = 0; settings.qualityKept = 2; }
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(settings)); } catch { /* storage blocked */ } };
 /**
  * Another game's server to play on (?server=ws://192.168.1.5:47610, or wss://trailbreak-xxxx.onrender.com): the Windows
@@ -252,6 +255,7 @@ async function start() {
     autoQuality = startLevel(settings, gpu, isTouchDevice());
     card = cardAdvice(gpu);
     renderer.setShadows(settings.shadows !== false);
+    renderer.extra = settings.finer || 0;
     renderer.setQuality(autoQuality || settings.quality || 'high');
   };
   if (open) {
@@ -333,14 +337,18 @@ async function start() {
     truckId: settings.truck, build: settings.builds[settings.truck] || '', paint: settings.paint, driver: settings.driver, name: settings.name, mapName: M.name, dealerName: M.dealer,
   });
   game.onBuild = (id, code) => { settings.truck = id; settings.builds[id] = code; save(); };
-  game.onAutoQuality = (level, stuck) => { rememberLevel(settings, level, stuck); save(); };
+  game.onAutoQuality = (level, stuck) => { rememberLevel(settings, level, stuck); save(); game.onQualityShown?.(); };
   $('m-dmg').onclick = () => game.fitSpare();          // (a tap on phones)
   window.game = game;                              // (handy in the console)
   game.card = card;
+  game.onExtra = (n) => { settings.finer = n; save(); };
+  // (how many frames a second the screen shows: a laptop's may go down to 48 or 40 on its battery)
+  const screenHz = window.trailbreakDesktop?.displayHz;
+  if (screenHz) { const ask = () => screenHz().then((hz) => { if (hz >= 24) game.hz = hz; }).catch(() => {}); ask(); setInterval(ask, 15000); }
   const deskCards = window.trailbreakDesktop?.graphicsCards;
   if (deskCards) deskCards().then((cards) => { game.card = cardAdvice(game.card.gpu, cards); game.onCard?.(); }).catch(() => {});
   // (the open world's maps still to come: the one the truck is nearest and looking toward next)
-  if (loader) loader.score = (id) => game.regionScore(id);
+  if (loader) { loader.score = (id) => game.regionScore(id); game.maps = loader; }
   await audio.setLocalEngine(game.spec).catch(() => {});
   // a map from a link (?layout=, the builder's SHARE), else the room's (whoever built in it), onto this map
   const linkLayout = new URLSearchParams(location.search).get('layout');
@@ -390,7 +398,7 @@ async function start() {
   if (otherMap) hud.toast(`Room ${net.room} was opened on ${M.name}, so you drive it here. For ${MAPS[otherMap].name}, leave the room code empty.`, false, 9);
   if (open) hud.toast(`Your ${(TRUCKS[settings.truck] || TRUCKS.ranger).name} starts at ${world.map.spawn.name}. Fast travel to the other bases, the rocky hills and your friends: M, then T`, false, 9);
   hud.toast('Find the survey beacons: follow the orange light beams', false, 6);
-  if (autoQuality) hud.toast(`Graphics start at ${autoQuality} on this machine${autoStuck ? '' : ', and go up if it runs smoothly'} (Esc to change)`, false, 6);
+  if (autoQuality) hud.toast(`Graphics: ${autoQuality} to start with${autoStuck ? '' : `, and up to ${settings.quality} as this machine shows it has the room`} (Esc to change)`, false, 6);
   wireMenus(game, net);
   if (isTouchDevice()) {
     const touch = new TouchControls(input);
@@ -476,8 +484,17 @@ function wireMenus(game, net) {
   $('opt-shadows').onchange = () => { s.shadows = $('opt-shadows').checked; game.applySettings(); save(); };
   $('opt-sound').checked = s.sound;
   $('opt-sound').onchange = () => { s.sound = $('opt-sound').checked; game.audio.setEnabled(s.sound); save(); };
-  $('opt-quality').value = s.quality || 'high';
-  $('opt-quality').onchange = () => { s.quality = $('opt-quality').value; s.autoQuality = false; game.changeQuality(s.quality, () => { game.autoQuality = null; }); save(); };
+  // (Automatic: all this machine can draw, held to what it holds; what that is just now beside it)
+  const autoOption = $('opt-quality').querySelector('option[value=auto]'), drawn = () => { autoOption.textContent = `Automatic${s.autoQuality !== false ? ` (now ${game.quality()})` : ''}`; };
+  $('opt-quality').value = s.autoQuality === false ? s.quality || 'high' : 'auto';
+  $('opt-quality').onfocus = drawn; drawn();
+  $('opt-quality').onchange = () => {
+    const pick = $('opt-quality').value, auto = pick === 'auto';
+    if (auto) { delete s.autoQuality; delete s.autoStart; s.autoHold = 0; s.quality = ownLevel(game.card?.gpu, isTouchDevice()); if (game.perfState) game.perfState.stuck = false; } else { s.quality = pick; s.autoQuality = false; }
+    const at = auto ? startLevel(s, game.card?.gpu, isTouchDevice()) : null;
+    game.changeQuality(at || s.quality, () => { game.autoQuality = at; }).then(drawn); save();
+  };
+  game.onQualityShown = drawn;
   // the graphics card that draws the game, and what to do when it isn't the PC's best (game/Quality.js cardAdvice; the
   // Windows app knows of the PC's other cards, and opens Windows' settings for them)
   const desk = window.trailbreakDesktop;
@@ -488,6 +505,10 @@ function wireMenus(game, net) {
     $('gpu-fix').classList.toggle('hidden', !game.card.advice || !desk?.graphicsSettings);
   };
   $('gpu-fix').onclick = () => desk.graphicsSettings();
+  // (the installed game: all of it here, and what the internet is for)
+  const kept = Object.keys(game.maps?.files || {}).length;
+  $('on-pc').textContent = `Installed on this PC, ${kept} maps and all: it plays without the internet, which is only for updates and for playing with friends.`;
+  $('on-pc').classList.toggle('hidden', !(desk && kept));
   showCard();
   game.onCard = showCard;
   $('opt-assist').checked = s.assist;

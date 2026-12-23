@@ -254,7 +254,9 @@ function serveStatic(req, res, pathname) {
     'Content-Type': type,
     'Last-Modified': stat.mtime.toUTCString(),
     'X-Content-Type-Options': 'nosniff',
-    'Cache-Control': LONG_CACHE.has(ext) ? (versioned ? 'public, max-age=31536000, immutable' : 'public, max-age=86400') : 'no-cache',
+    // (a built map, some 27 MB: read off the disk each time where the game is installed, and kept in the page's own storage by
+    // a friend's browser: in the browser's cache it would be there twice)
+    'Cache-Control': ext === '.world' ? 'no-store' : LONG_CACHE.has(ext) ? (versioned ? 'public, max-age=31536000, immutable' : 'public, max-age=86400') : 'no-cache',
   };
 
   const compressible = COMPRESSIBLE.has(ext) && stat.size > 256 && stat.size <= MAX_COMPRESS_SIZE;

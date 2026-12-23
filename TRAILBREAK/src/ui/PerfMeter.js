@@ -51,7 +51,10 @@ export class FrameReport {
   pause() { this.last = 0; }
 
   /** A part of the frame took `ms`: its average of late, and its worst (forgotten slowly). */
-  part(name, ms) { const p = this.parts.get(name); if (!p) this.parts.set(name, { ms, worst: ms }); else { p.ms += (ms - p.ms) * 0.02; p.worst = Math.max(ms, p.worst * 0.998); } }
+  part(name, ms) { const p = this.parts.get(name); if (!p) this.parts.set(name, { ms, worst: ms, sum: ms, n: 1 }); else { p.sum += ms; p.n++; p.ms += (ms - p.ms) * 0.02; p.worst = Math.max(ms, p.worst * 0.998); } }
+
+  /** A part's average (ms) since this was last asked, or null if it hasn't been timed. */
+  since(name) { const p = this.parts.get(name); if (!p?.n) return null; const ms = p.sum / p.n; p.sum = p.n = 0; return ms; }
 
   /** Round the drawing: every so often the card is asked how long it took over it, and answers some frames later. */
   gpuStart() {

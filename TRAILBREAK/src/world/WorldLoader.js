@@ -1,4 +1,6 @@
-// The open world built in the browser (world/maps/world.js): each map in a worker of its own, a few at once, a stretch
+// The open world's maps (world/maps/world.js). The installed game comes with them ready built (tools/maps.mjs, MapFile.js):
+// each is read from its file. Where there are none (the game served from its sources), or a friend's computer has no file
+// of its own, they are built, or fetched, in the browser: each map in a worker of its own, a few at once, a stretch
 // as soon as the maps either side of it are in; each kept in the browser's storage once built, so the next visit takes
 // it from there. The map the trucks start on comes first: the game starts on it, and the rest join the world as they
 // come in (world/OpenWorld.js, render/WorldView.js), with no loading screen between them: the one the truck is
@@ -7,33 +9,20 @@
 import { REGIONS, regionById } from './maps/world.js';
 import { seamsFor, needs } from './BigWorldGen.js';
 import { landform } from './WorldGen.js';
+import { fingerprint } from './MapFile.js';
 
 const DB = 'trailbreak-world', STORE = 'maps';
 
 // ---------------------------------------------------------------- what the maps are built by
-/**
- * A fingerprint of everything a map is built from: the generator's modules (found by following their imports from
- * world/BigWorldGen.js) and the real terrain's data. A change to any of them builds the maps afresh.
- */
-async function buildVersion() {
-  let h1 = 0x811c9dc5, h2 = 0x01000193;
-  const eat = (bytes) => {
-    for (let i = 0; i < bytes.length; i++) {
-      h1 = Math.imul(h1 ^ bytes[i], 0x01000193) >>> 0;
-      h2 = Math.imul(h2 ^ bytes[i], 0x5bd1e995) >>> 0;
-    }
-  };
-  const seen = new Set(), queue = [new URL('./BigWorldGen.js', import.meta.url).href];
-  while (queue.length) {
-    const url = queue.shift();
-    if (seen.has(url)) continue;
-    seen.add(url);
-    const text = await fetch(url).then((r) => r.text());
-    eat(new TextEncoder().encode(text));
-    for (const m of text.matchAll(/^\s*(?:import|export)\s[^'"]*?from\s+['"](\.[^'"]+)['"]/gm)) queue.push(new URL(m[1], url).href);
-  }
-  for (const name of ['height', 'far', 'cover']) eat(new Uint8Array(await fetch(`/assets/maps/coast/${name}.bin`).then((r) => r.arrayBuffer())));
-  return `${h1.toString(36)}${h2.toString(36)}`;
+/** The fingerprint of everything a map is built from (MapFile.js), as the game has it. */
+const buildVersion = () => fingerprint(new URL('./BigWorldGen.js', import.meta.url).href, (u) => fetch(u).then((r) => r.text()), (n) => fetch(`/assets/maps/coast/${n}.bin`).then((r) => r.arrayBuffer()).then((b) => new Uint8Array(b)));
+
+/** Whether the game is played on the computer it is served from (the installed game): its files are on this disk. */
+const here = () => ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);
+
+/** The maps that came ready built with the game (tools/maps.mjs), if they are what this one would build: { id: bytes }. */
+async function comeWith(version) {
+  try { const r = await fetch('/assets/world/index.json', { cache: 'no-store' }), I = r.ok ? await r.json() : null; return I && I.version === version ? I.maps : {}; } catch { return {}; }
 }
 
 // ---------------------------------------------------------------- the browser's storage
@@ -51,6 +40,9 @@ async function sweep(version) {
   db.close();
 }
 
+/** The storage let go of: the maps are in files beside it (some 400 MB, kept there by versions that built them here). */
+function clearStorage() { if (typeof indexedDB !== 'undefined') try { indexedDB.deleteDatabase(DB); } catch { /* kept, then */ } }
+
 /** Builds the open world's maps (or takes them from storage). */
 export class WorldLoader {
   /** onProgress(id, fraction, label): a map's progress. */
@@ -61,7 +53,8 @@ export class WorldLoader {
     this.limit = mem <= 4 ? 1 : Math.max(1, Math.min(3, cores - 1));
     this.busy = 0;
     this.waiting = [];
-    this.from = {};               // id -> 'stored' | 'built'
+    this.files = {};              // the maps on this computer's disk beside the game: id -> bytes
+    this.from = {};               // id -> 'installed' (its file) | 'stored' | 'fetched' (a friend's file) | 'built'
     // which map next: score(id), lower first (the game's: how far off and how far round from the way it looks); by
     // default how far each is from the start map
     this.score = null;
@@ -106,8 +99,8 @@ export class WorldLoader {
     return Math.max(0, Math.abs(R.at[0] - S.at[0]) - h, Math.abs(R.at[1] - S.at[1]) - h);
   }
 
-  /** One map in a worker: from storage under `key`, else built there (and kept). */
-  async inWorker(id, seams, key, first = false) {
+  /** One map in a worker: from its file (file: { url, here }), or from storage under `key`, else built there (and kept). */
+  async inWorker(id, seams, key, first = false, file = null) {
     await this.slot(first, id);
     try {
       return await new Promise((resolve, reject) => {
@@ -115,10 +108,10 @@ export class WorldLoader {
         w.onmessage = ({ data: m }) => {
           if (m.progress !== undefined) { this.onProgress(id, m.progress, m.label); return; }
           w.terminate();
-          if (m.error) reject(new Error(`${id}: ${m.error}`)); else { this.from[id] = m.stored ? 'stored' : 'built'; resolve(m.data); }
+          if (m.error) reject(new Error(`${id}: ${m.error}`)); else { this.from[id] = m.from; resolve(m.data); }
         };
         w.onerror = (e) => { w.terminate(); reject(new Error(`${id}: ${e.message || 'the worker failed'}`)); };
-        w.postMessage({ id, seams, key });
+        w.postMessage({ id, seams, key, file });
       });
     } finally { this.free(); }
   }
@@ -138,13 +131,16 @@ export class WorldLoader {
     this.start = start;
     this.startScore = this.startScore.bind(this);
     const version = await buildVersion().catch((e) => { console.warn('world version', e); return null; });
-    if (version) await sweep(version).catch(() => {});
+    // (ready built, beside the game: read from the disk, and nothing kept a second time)
+    const files = version ? await comeWith(version) : {}, local = here();
+    this.files = local ? files : {};
+    if (local && REGIONS.every((R) => files[R.id])) clearStorage(); else if (version) await sweep(version).catch(() => {});
     const done = new Map(), builds = new Map(), early = WorldLoader.before(start);
     let first = null;
     const build = (id) => {
       if (!builds.has(id)) builds.set(id, (async () => {
         for (const n of needs(id)) await build(n);
-        const data = await this.inWorker(id, seamsFor(id, done), version && `${id}@${version}`, early.has(id));
+        const data = await this.inWorker(id, seamsFor(id, done), version && `${id}@${version}`, early.has(id), files[id] ? { url: `/assets/world/${id}.world?v=${version}`, here: local } : null);
         const R = regionById(id);
         await R.map.load?.();
         data.map = R.map; data.farHeight = landform(R.map).farHeight;

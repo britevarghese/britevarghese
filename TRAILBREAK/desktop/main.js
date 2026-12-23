@@ -13,7 +13,7 @@
 //
 // No menu shortcuts on letter keys: W drives and Ctrl changes down a gear, so Ctrl+W must not close the window.
 'use strict';
-const { app, BrowserWindow, Menu, dialog, shell, ipcMain, utilityProcess } = require('electron');
+const { app, BrowserWindow, Menu, dialog, shell, ipcMain, utilityProcess, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -258,6 +258,7 @@ ipcMain.on('join-game', (e) => { if (fromOwnGame(e)) joinGame(); });
 ipcMain.handle('graphics-cards', async () => {
   try { return ((await app.getGPUInfo('basic')).gpuDevice || []).map((d) => ({ vendor: d.vendorId, device: d.deviceId, active: !!d.active })); } catch { return []; }
 });
+ipcMain.handle('display-hz', () => { try { return (win ? screen.getDisplayMatching(win.getBounds()) : screen.getPrimaryDisplay()).displayFrequency || 60; } catch { return 60; } });
 ipcMain.on('graphics-settings', (e) => { if (fromOwnGame(e) && process.platform === 'win32') shell.openExternal('ms-settings:display-advancedgraphics'); });
 
 // ---------------------------------------------------------------- updates

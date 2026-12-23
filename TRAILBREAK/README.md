@@ -82,17 +82,28 @@ server, so it plays offline and keeps its saves between launches.
    greyed out while the one chosen is Windows' or Program Files, which only an administrator can write to.
 3. Start **TRAILBREAK**. It opens maximised on the lobby. **F11** toggles full screen.
 
+**All of it is on your PC.** The installer holds the whole game: every truck, sound and picture, the people's minds, and all
+18 maps ready built (`tools/maps.mjs` builds them where the installer is made; some 430 MB on your disk). Before 0.1.41 the maps
+were the one thing that wasn't: each PC built them for itself the first time, and again after an update that changed them.
+Playing needs no internet; it is only for updates and for playing with friends elsewhere. What earlier versions had built
+and kept is cleared away.
+
 **Your graphics card:** on a PC with two graphics chips (most gaming laptops) the game runs on the faster one: the
 installer tells Windows so for you alone, the same setting as **Settings > System > Display > Graphics > High
 performance** (yours is left as it is if you have set one), and the app asks for it again as it starts. The pause menu
 names the card the game is drawing with, and says so, with a button to Windows' setting, if it is the slower one or no
-card at all (Windows' own software drawing, which is very slow: a missing graphics driver). The first time, the
-drawing quality is chosen by what your card is and then steps up or down as it keeps up; **Ultra** draws everything,
-for a fast one.
+card at all (Windows' own software drawing, which is very slow: a missing graphics driver).
+
+**Graphics: Automatic** draws all your card can. Any card made for games goes up to **Ultra**, where everything is drawn; a
+strong one starts there, the others go up once they are seen to have the room (graphics built into the processor go up to
+High). What a card has left at Ultra goes into a finer picture, up to four pixels drawn for each on a full HD screen. It
+steps down only when the graphics are what is slow: the time the card and the handing over of a frame take is measured, so
+another program, or a map coming in, no longer costs you quality, and a laptop's screen that shows 48 a second on its battery
+is not taken for a slow PC (`src/game/Quality.js`). Pick a level yourself in the pause menu and it stays there.
 
 **Updates:** the game keeps itself up to date. When it starts, and every four hours while it runs, it looks for a
 newer release here, downloads it in the background (only what changed: the 0.1.2 release would have been about 1 MB
-to fetch over 0.1.0, not the 210 MB installer; more when new models, pictures or sounds come), and installs it when
+to fetch over 0.1.0, not the whole installer; more when new models, pictures or sounds come), and installs it when
 you close the game. The lobby (or, while
 you drive, a message) says when one has downloaded; **Alt**, then **Game > Restart to update** installs it at once,
 and **Help > Check for updates** looks straight away. The first release (0.1.0, build 1) came before updates: install
@@ -123,14 +134,14 @@ Uninstall from **Settings > Apps** (your saves stay unless you delete `%APPDATA%
 
 **How the installer is built:** `desktop/` is the app ([Electron](https://www.electronjs.org/) running `server.js` in
 a utility process) and its installer ([electron-builder](https://www.electron.build/), NSIS). The [TRAILBREAK for
-Windows](../.github/workflows/trailbreak-windows.yml) workflow runs the game's tests, builds the installer on a
+Windows](../.github/workflows/trailbreak-windows.yml) workflow runs the game's tests, builds the maps, builds the installer with them on a
 Windows runner, has a new user of that PC who is no administrator install it and take it off again, and publishes it as a new release whenever the game or the app changes on the development branch
 (`claude/sweet-volta-hxo6tl`): version 0.1.*N* for the workflow's run *N*, with the `latest.yml` and installer
 blockmap that [electron-updater](https://www.electron.build/auto-update) in the installed games reads (from this
 repository's latest release: `build.publish` in `desktop/package.json`). Before publishing, it installs the new build
 on the Windows runner (checking the game files and both shortcuts), starts it and drives it
 ([desktop/test/smoke.cjs](desktop/test/smoke.cjs): the game from its own server, the menu, the updater reading the
-latest release, the lobby, a drive alone), then uninstalls it; a build that fails any of that is not published, so
+latest release, the lobby, a drive, the maps read from the disk and not one built, nothing asked of the internet), then uninstalls it; a build that fails any of that is not published, so
 the installed games never update to it. The lobby and driving pictures are kept with the run. Once it's published, a
 copy of the release before it is installed on a Windows runner and left to update itself
 ([desktop/test/update.cjs](desktop/test/update.cjs)): it must find the new release, download it, say so in the lobby,
@@ -2164,7 +2175,8 @@ of detail with none in it, and the spare slots of the breakables' meshes, aren't
 high graphics at the coast's start, the draws came down from about 1,840 to 600 (the view 1,141 to 289, the shadows
 420 to 205, the mirrors 159 to 107), the same picture.
 
-**Loading like Forza.** The maps are built in Web Workers, several at once (`src/world/WorldLoader.js`,
+**Loading like Forza.** (In the installed game the maps are read from its files; this is how the game served from its sources
+gets them.) The maps are built in Web Workers, several at once (`src/world/WorldLoader.js`,
 `worldWorker.js`; once you are driving, half the cores less one, so the game keeps the rest), the coast first: the game
 starts as soon as the coast is ready, and the others join the world while you drive, each stretch as soon as the maps either side of it are in. A map that comes in is drawn by its own
 renderers (`src/render/WorldView.js`: its terrain, trees, grass, water, rocks, buildings, road markings and what
@@ -2334,7 +2346,7 @@ src/physics/              Vehicle (chassis, axles, tyre contact, winch, water), 
 src/world/                WorldGen (a map's world, from its definition), World (ground for the physics), Deform
                           (ruts), Noise; the open world: BigWorldGen (its maps, the stretches laid onto their
                           neighbours), OpenWorld (one ground of them all), WorldLoader and worldWorker (built in
-                          workers, kept in the browser's storage)
+                          workers, kept in the browser's storage, or read from the installed game's files: MapFile)
 src/world/maps/           the maps. The Wilds: wilds (the world: where its four maps stand, its long race), wildland (what they
                           share), mudwater, timberfall, redledges, highfell, countryRoads (their routed tracks), grades (every
                           track's grade, both worlds). Coast to Snow: index (the list, and each map's grids: its size and
@@ -2350,6 +2362,7 @@ src/world/maps/           the maps. The Wilds: wilds (the world: where its four 
 tools/konkan.py           the Konkan Coast's ground from open data (fetch, bake into public/assets/maps/coast) and
                           its roads (routed over it)
 tools/routeroads.mjs      the new country's roads, routed over its ground
+tools/maps.mjs            builds the maps the installed game comes with
 tools/mind/               the language model the people think with: what it learns from, its teaching, its packing; tools/drives.mjs proves where they can drive to
 src/render/               Renderer, Sky, Terrain (LOD patches), WorldView (the open world: each map's renderers, the
                           far land), Vegetation, Tea (the estates' rows of bushes), Rocks,

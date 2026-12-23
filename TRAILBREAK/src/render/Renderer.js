@@ -6,7 +6,7 @@ import { Post, SATURATION } from './Post.js';
 import { Probe } from './Probe.js';
 import { dropPicture } from './Reflect.js';
 import { deepRenderer } from './Depth.js';
-import { drawnWith, atLeast } from '../game/Quality.js';
+import { drawnWith, atLeast, finer } from '../game/Quality.js';
 import { compilePart } from './Warm.js';
 
 // The haze (every material's fog, replacing three.js's): the air between the camera and what it sees scatters light
@@ -240,12 +240,21 @@ export class Renderer {
     return s;
   }
 
+  /** 'ultra' drawn n steps finer (Quality.js finer). Returns whether that is any finer or coarser than it was. */
+  setExtra(n) {
+    const dpr = window.devicePixelRatio || 1, was = this.renderer.getPixelRatio(), to = finer(dpr, n, innerWidth, innerHeight);
+    if (this.quality !== 'ultra') { this.extra = n; return false; }
+    if (Math.abs(to - was) < 0.02) return false;
+    this.extra = n; this.renderer.setPixelRatio(to); this.resize(); return true;
+  }
+
   /** Graphics level: 'ultra' | 'high' | 'medium' | 'low' (resolution and shadow detail). */
   setQuality(q) {
     this.quality = q;
     const dpr = window.devicePixelRatio || 1;
-    // ('ultra' draws a quarter finer than the screen and shows it scaled down, where the screen isn't that fine itself)
-    this.renderer.setPixelRatio(q === 'ultra' ? Math.min(dpr < 1.5 ? dpr * 1.25 : dpr, 2) : q === 'high' ? Math.min(dpr, 1.75) : q === 'medium' ? Math.min(dpr, 1.25) : Math.min(dpr, 1) * 0.85);
+    // ('ultra' draws a quarter finer than the screen and shows it scaled down, where the screen isn't that fine itself;
+    // finer still where the card has the room: Game.perf, extra)
+    this.renderer.setPixelRatio(q === 'ultra' ? finer(dpr, this.extra || 0, innerWidth, innerHeight) : q === 'high' ? Math.min(dpr, 1.75) : q === 'medium' ? Math.min(dpr, 1.25) : Math.min(dpr, 1) * 0.85);
     // (three.js makes a shadow map over at its new size itself; let go here, it was missing for whatever drew before
     // the next frame's shadows: a mirror's picture, a frame with no land in it)
     const size = q === 'low' ? 1024 : q === 'ultra' ? 4096 : 2048;

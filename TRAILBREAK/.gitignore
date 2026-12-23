@@ -3,3 +3,4 @@ node_modules
 cert/
 __pycache__/
 *.pyc
+public/assets/world/

@@ -23,7 +23,7 @@ const SOFTWARE = /swiftshader|llvmpipe|software|basic render|softpipe/i;
 /** Graphics built into the processor (Arc cards, though Intel's, are cards of their own). */
 const BUILT_IN = /intel(?!.*\barc\b)|radeon(\s*\(tm\))?\s+(graphics|vega \d+ graphics|\d{3}m)\b|vega \d+ graphics/i;
 
-/** A card strong enough for 'ultra' where the player has not picked a level: the middle of the last few years' ranges and up. */
+/** A card strong enough to start at 'ultra' where the player has not picked a level (the others go up to it if they hold 'high' with room): the middle of the last few years' ranges and up. */
 export function strongCard(gpu = '') {
   const g = String(gpu);
   return /\bRTX\s?(20[78]0|[345]0[6-9]0|A[4-6]000)\b/i.test(g) || /\bRX\s?(6[7-9]\d\d|7[6-9]\d\d|9\d\d\d)\b/i.test(g) || /apple m\d+ (max|ultra)/i.test(g);
@@ -63,8 +63,36 @@ export function guessLevel(gpu = '', touch = false) {
   return 'medium';
 }
 
-/** The level a session is played at where the player has not picked one: 'ultra' on a strong card (the game steps down if it doesn't hold there), else 'high'. */
-export const ownLevel = (gpu = '', touch = false) => (!touch && strongCard(gpu) ? 'ultra' : 'high');
+/**
+ * The level the game goes up to where the player has not picked one: all there is ('ultra') on a graphics card made for
+ * games, 'high' on graphics built into the processor. Whether the card holds it is seen, not guessed (verdict).
+ */
+export const ownLevel = (gpu = '', touch = false) => (!touch && guessLevel(gpu) === 'high' ? 'ultra' : 'high');
+
+/**
+ * What the last few seconds say of the graphics level: 'slow' (too much for this machine), 'fast' (it holds, with room for
+ * more) or 'well' (leave it). fps: frames a second drawn; hz: what the screen shows; gpu: ms the graphics card takes over a
+ * frame (null: the browser doesn't say); draw: ms the processor takes to hand it one; coming: maps still coming in.
+ *
+ * A slow spell counts against the graphics only where they are what is slow. The processor busy with something else (a map
+ * being put together, another program) used to take a strong card down to 'medium', which did nothing for the frames; and a
+ * screen that shows 48 or 50 a second was taken for a machine that couldn't draw 60.
+ */
+export function verdict({ fps, hz = 60, gpu = null, draw = 0, coming = false }) {
+  const full = Math.min(60, hz || 60), budget = 1000 / full;
+  if (fps < full * 0.87) {
+    if (draw > budget * 0.5 || (gpu !== null && gpu > budget * 0.7)) return 'slow';
+    return gpu === null && !coming ? 'slow' : 'well';
+  }
+  return fps >= full * 0.965 && (gpu === null || gpu < budget * 0.55) ? 'fast' : 'well';
+}
+
+/** How much finer than the screen 'ultra' may be drawn: step n of the way, its pixels a side for one of the screen's (dpr), at most for so many pixels (w x h) in all. */
+export function finer(dpr, n, w = 1920, h = 1080) {
+  const base = dpr < 1.5 ? dpr * 1.25 : Math.min(dpr, 2), most = Math.max(2, dpr), fit = Math.sqrt(MOST_PIXELS / (w * h));
+  return Math.max(Math.min(base, most), Math.min(base * 1.2 ** n, most, fit));
+}
+const MOST_PIXELS = 13e6;                                  // (a 4K screen's, and half as many again)
 
 /**
  * Where this session starts: null for the chosen level itself (the player picked one, or the machine holds it), else the
@@ -73,7 +101,7 @@ export const ownLevel = (gpu = '', touch = false) => (!touch && strongCard(gpu) 
 export function startLevel(settings, gpu = '', touch = false) {
   if (settings.autoQuality === false) return null;
   const chosen = LEVELS.indexOf(settings.quality || 'high');
-  const at = settings.autoStart === undefined ? guessLevel(gpu, touch) : settings.autoStart;
+  const at = settings.autoStart === undefined ? (!touch && strongCard(gpu) ? 'ultra' : guessLevel(gpu, touch)) : settings.autoStart;
   const i = LEVELS.indexOf(at);
   return i >= 0 && i < chosen ? LEVELS[i] : null;
 }

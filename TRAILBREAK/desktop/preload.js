@@ -13,6 +13,8 @@ contextBridge.exposeInMainWorld('trailbreakDesktop', {
   // host this game for friends on the same network, or stop (resolves with the new state); open the "Join a game" window
   setHosting: (on) => ipcRenderer.invoke('set-hosting', !!on),
   join: () => ipcRenderer.send('join-game'),
+  // how many frames a second the screen the window is on shows
+  displayHz: () => ipcRenderer.invoke('display-hz'),
   // the PC's graphics cards ([{ vendor, device, active }]), and Windows' own settings page for them
   graphicsCards: () => ipcRenderer.invoke('graphics-cards'),
   graphicsSettings: () => ipcRenderer.send('graphics-settings'),

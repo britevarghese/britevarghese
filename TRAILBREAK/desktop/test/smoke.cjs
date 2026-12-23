@@ -29,6 +29,9 @@ const shoot = (win, name) => win.screenshot({ path: path.join(shots, name), time
   try {
     const win = await app.firstWindow({ timeout: 180000 });
     win.on('pageerror', (e) => errors.push(e.message));
+    // (whatever the page asks for from anywhere but this PC)
+    const outside = new Set();
+    win.on('request', (r) => { try { const u = new URL(r.url()); if (/^(https?|wss?):$/.test(u.protocol) && u.hostname !== '127.0.0.1') outside.add(u.origin); } catch { /* not an address */ } });
     win.on('console', (m) => { if (m.type() === 'error') log('console error:', m.text().slice(0, 300)); });
 
     // the game, from the app's own server
@@ -44,7 +47,7 @@ const shoot = (win, name) => win.screenshot({ path: path.join(shots, name), time
     const help = info.menu.find(([label]) => label === 'Help');
     check(help && help[1].some(([label, on]) => label === 'Check for updates' && on), 'the updater is loaded (Help > Check for updates)');
     const bridge = await win.evaluate(() => window.trailbreakDesktop && Object.keys(window.trailbreakDesktop));
-    check(bridge && ['inviteBase', 'onUpdate', 'answerJoin', 'network', 'setHosting', 'join', 'graphicsCards', 'graphicsSettings'].every((k) => bridge.includes(k)), `the page's desktop bridge (${bridge})`);
+    check(bridge && ['inviteBase', 'onUpdate', 'answerJoin', 'network', 'setHosting', 'join', 'graphicsCards', 'graphicsSettings', 'displayHz'].every((k) => bridge.includes(k)), `the page's desktop bridge (${bridge})`);
     const lan = await win.evaluate(() => window.trailbreakDesktop.network());
     check(lan && lan.hosting === false && lan.joined === null, `on this PC alone to start with (${JSON.stringify(lan)})`);
 
@@ -87,6 +90,11 @@ const shoot = (win, name) => win.screenshot({ path: path.join(shots, name), time
     const to = await at();
     log(`drew ${to.frame - from.frame} frames while driving`);
     check(moving, `the truck drives (${Math.hypot(to.x - from.x, to.z - from.z).toFixed(1)} m, ${to.kmh.toFixed(0)} km/h)`);
+    // all of the game is on this PC: its maps read from the disk, none built here, and nothing fetched from elsewhere
+    const maps = await win.evaluate(() => ({ from: window.game.maps.from, files: Object.keys(window.game.maps.files).length }));
+    check(maps.files === 18, `the maps came with the installer (${maps.files})`);
+    check(Object.keys(maps.from).length > 0 && Object.values(maps.from).every((f) => f === 'installed'), `read from the disk, none built here (${JSON.stringify(maps.from)})`);
+    check(outside.size === 0, `nothing fetched from the internet${outside.size ? `: ${[...outside].join(', ')}` : ''}`);
     check(errors.length === 0, `no errors in the page${errors.length ? `: ${errors.slice(0, 3).join(' | ')}` : ''}`);
     // (a draw the graphics card refuses raises no error in the page: the truck drives on, over a picture with no land
     // in it. WebGL keeps the first refusal since it was last asked)

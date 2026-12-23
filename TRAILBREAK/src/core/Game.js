@@ -41,7 +41,7 @@ import { retroLights } from '../render/RoadMarkings.js';
 import { beginTerrainFrame } from '../render/Terrain.js';
 import { setHurry, idle } from './Idle.js';
 import { PerfMeter, FrameReport } from '../ui/PerfMeter.js';
-import { LevelSwitch, LEVELS, atLeast } from '../game/Quality.js';
+import { LevelSwitch, LEVELS, atLeast, verdict } from '../game/Quality.js';
 import { TrackMap } from '../render/TrackMap.js';
 import { Rain } from '../render/Rain.js';
 import { WEATHER_UNIFORMS } from '../render/Weather.js';
@@ -123,6 +123,7 @@ export class Game {
     this.model.lighten();                                   // (its shadow; and it, seen from a way off)
     // the people at the camps, the garages and the villages (none where a map's truck starts)
     if (this.world.regions) this.people = new People(this.world, this.renderer, (r) => (r.map.spawn ? [[r.map.spawn.x, r.map.spawn.z, 4]] : []));
+    this.hz = 60;                                           // (what the screen shows a second: the Windows app says, main.js)
     this.report = new FrameReport(this.renderer.renderer.getContext());
     if (this.people) { this.people.talk = this.settings.folkTalk !== false;
       // (and the trucks they drive)
@@ -1619,7 +1620,7 @@ export class Game {
     const own = this.people.own; own.clear(); own.add(this.driver); for (const r of this.remotes.values()) if (r.driver) own.add(r.driver);
     this.shared.update(dt, v.pos, this.eyes().slice(1));
     // (a computer that can't keep up drives fewer of them at a time on the full physics: the nearest)
-    R.budget = (this.perfState?.fps ?? 60) < 52 ? 1 : 3;
+    R.budget = (this.perfState?.fps ?? 60) < Math.min(60, this.hz) * 0.87 ? 1 : 3;
     R.update(dt, this.eyes(), [me, ...friends], { hour: this.settings.hour, rain: this.weather === 'rain' });
     for (const r of R.gone.splice(0)) this.dropRide(r);
     for (const r of R.all) {
@@ -2205,11 +2206,14 @@ export class Game {
     if (p.t < 4) return;
     p.fps = p.n / p.sum;
     p.t = 0; p.n = 0; p.sum = 0;
+    const gpu = this.report.since('graphics card'), draw = this.report.since('drawing (processor)') || 0;
     if (p.grace > 0) { p.grace -= 4; return; }
-    if (this.settings.autoQuality === false || this.noRender || p.stepping) return;
+    if (this.noRender || p.stepping) return;
+    const says = verdict({ fps: p.fps, hz: this.hz, gpu, draw, coming: !(this.world.complete ?? true) });
+    if (this.finer(says, gpu, p) || this.settings.autoQuality === false) return;
     const now = LEVELS.indexOf(this.quality()), chosen = LEVELS.indexOf(this.settings.quality || 'high');
-    p.slow = p.fps < 52 ? p.slow + 1 : 0;
-    p.fast = p.fps >= 58 ? p.fast + 1 : 0;
+    p.slow = says === 'slow' ? p.slow + 1 : 0;
+    p.fast = says === 'fast' ? p.fast + 1 : 0;
     let to = now;
     let failed = false;
     if (p.slow >= 2 && now > 0) {
@@ -2227,9 +2231,27 @@ export class Game {
       p.stepping = false;
       p.slow = 0; p.fast = 0; p.grace = 8; p.t = 0; p.n = 0; p.sum = 0;
       if (!done) return;
+      if (level !== 'ultra' && this.renderer.extra) { this.renderer.extra = 0; this.onExtra?.(0); }
       this.onAutoQuality?.(level, failed);                   // (kept for the next session's start: game/Quality.js)
-      this.hud.toast(to < now ? `Graphics set to ${level} to keep it smooth (Esc to change)` : `Graphics back to ${level}`, false, 5);
+      this.hud.toast(to < now ? `Graphics set to ${level} to keep it smooth (Esc to change)` : `Graphics up to ${level}: this ${this.card?.kind === 'card' ? 'graphics card' : 'machine'} has the room`, false, 5);
     });
+  }
+
+  /**
+   * At 'ultra' there is no level above: what room the card has left goes into a finer picture (Renderer.setExtra), a step at a
+   * time while the next would still leave it some, and back a step when it has none (before any level is given up). Only
+   * where the browser tells the card's time. True if the picture was changed.
+   */
+  finer(says, gpu, p) {
+    const R = this.renderer, n = R.extra || 0, budget = 1000 / Math.min(60, this.hz || 60);
+    if (R.quality !== 'ultra' || gpu === null) { p.room = 0; return false; }
+    if (n > 0 && (says === 'slow' || gpu > budget * 0.85)) { p.room = -8; if (R.setExtra(n - 1)) { p.grace = 4; p.slow = 0; this.onExtra?.(n - 1); return true; } return false; }
+    // (the next step is some 1.44 times the pixels)
+    p.room = says === 'fast' && gpu * 1.44 < budget * 0.6 && (this.world.complete ?? true) ? (p.room || 0) + 1 : Math.min(0, p.room || 0);
+    if (p.room < 3 || n >= 4) return false;
+    p.room = 0;
+    if (!R.setExtra(n + 1)) return false;
+    p.grace = 4; this.onExtra?.(n + 1); return true;
   }
 
   /**
@@ -2257,8 +2279,9 @@ export class Game {
   perfReport() {
     const R = this.renderer, gl = R.renderer.getContext(), S = this.settings, all = this.rides?.all || [], took = this.people?.took || [], info = R.renderer.info;
     return this.report.text([
-      ['card', this.card?.name || ''], ['graphics', `${R.quality}${S.quality && S.quality !== R.quality ? ` (set: ${S.quality})` : ''}, drawn at ${gl.drawingBufferWidth} x ${gl.drawingBufferHeight}`],
+      ['card', this.card?.name || ''], ['graphics', `${R.quality}${S.quality && S.quality !== R.quality ? ` (set: ${S.quality})` : ''}, drawn at ${gl.drawingBufferWidth} x ${gl.drawingBufferHeight} for a screen of ${Math.round(innerWidth * (window.devicePixelRatio || 1))} x ${Math.round(innerHeight * (window.devicePixelRatio || 1))}, ${this.hz} a second`],
       ['processor threads', navigator.hardwareConcurrency || ''], ['where', `${this.world.regionDefAt?.(this.vehicle.pos.x, this.vehicle.pos.z)?.map.name || this.world.map.name}, ${this.weather}, hour ${S.hour}`],
+      ['maps', this.maps ? `${this.world.regions.length} of ${this.world.total} in: ${Object.entries(Object.values(this.maps.from).reduce((n, f) => ({ ...n, [f]: (n[f] || 0) + 1 }), {})).map(([f, n]) => `${n} ${f}`).join(', ')}` : ''],
       ['on the card', `${info.memory.geometries} shapes, ${info.memory.textures} pictures, ${info.programs?.length ?? '?'} shaders`],
       ["the people's trucks", `${all.length}, ${all.filter((r) => r.rider).length} driving, ${all.filter((r) => r.far).length} of them from a friend's game, time for ${this.rides?.budget ?? 0} ms`],
       ['people', `${this.people?.here.length ?? 0} about${took.length ? `, a thought ${(took.reduce((a, b) => a + b, 0) / took.length).toFixed(0)} ms (in the background)` : ''}`], ['friends', this.remotes.size],

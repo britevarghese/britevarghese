@@ -45,8 +45,29 @@ jobs:
       - name: The game's tests
         run: npm test
 
+  maps:
+    # every map of the game built once, here, to come with the installer: no player's PC has to build them (tools/maps.mjs)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: TRAILBREAK
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Build the maps
+        run: node tools/maps.mjs
+      - uses: actions/upload-artifact@v5
+        with:
+          name: maps
+          path: TRAILBREAK/public/assets/world
+          if-no-files-found: error
+          retention-days: 3
+
   installer:
-    needs: tests
+    needs: [tests, maps]
     runs-on: windows-latest
     timeout-minutes: 75
     outputs:
@@ -63,6 +84,15 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: TRAILBREAK/desktop/package-lock.json
+
+      - name: The maps, ready built
+        uses: actions/download-artifact@v5
+        with:
+          name: maps
+          path: TRAILBREAK/public/assets/world
+
+      - name: They are what this game would build
+        run: node ../tools/maps.mjs check
 
       - name: Install the build tools
         run: npm ci
@@ -136,6 +166,9 @@ jobs:
           if (-not $exe) { throw 'TRAILBREAK.exe was not installed under %LOCALAPPDATA%\Programs' }
           Write-Host "installed: $($exe.FullName)"
           if (-not (Test-Path (Join-Path $exe.DirectoryName 'resources\game\server.js'))) { throw 'the game files were not installed' }
+          $maps = Get-ChildItem (Join-Path $exe.DirectoryName 'resources\game\public\assets\world') -Filter *.world
+          if ($maps.Count -ne 18) { throw "$($maps.Count) maps were installed, not 18" }
+          Write-Host "with $($maps.Count) maps, $([Math]::Round(($maps | Measure-Object Length -Sum).Sum / 1MB)) MB"
           $start = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\TRAILBREAK.lnk"
           $desk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'TRAILBREAK.lnk'
           if (-not (Test-Path $start)) { throw "no Start-menu shortcut ($start)" }

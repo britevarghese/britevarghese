@@ -2,7 +2,7 @@
 // session settled; the player's own pick always.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LEVELS, atLeast, cardName, strongCard, cardAdvice, ownLevel, guessLevel, startLevel, rememberLevel, HOLD_SESSIONS, drawnWith, LevelSwitch } from '../src/game/Quality.js';
+import { verdict, finer, LEVELS, atLeast, cardName, strongCard, cardAdvice, ownLevel, guessLevel, startLevel, rememberLevel, HOLD_SESSIONS, drawnWith, LevelSwitch } from '../src/game/Quality.js';
 
 test('the first start, by the graphics card: cards made for games high, integrated graphics medium, software low', () => {
   const high = [
@@ -140,14 +140,17 @@ test('the graphics card by its own name, out of all the browser calls it', () =>
   assert.equal(cardName(''), '');
 });
 
-test('ultra: above high, what a strong card plays at until the player picks, never forced on another', () => {
+test('ultra: above high, what a card made for games goes up to until the player picks', () => {
   assert.deepEqual(LEVELS, ['low', 'medium', 'high', 'ultra']);
   assert.ok(atLeast('ultra', 'high') && atLeast('high', 'high') && !atLeast('medium', 'high'));
   for (const n of ['NVIDIA GeForce RTX 3060', 'NVIDIA GeForce RTX 4070 Laptop GPU', 'NVIDIA GeForce RTX 5080']) assert.ok(strongCard(ang('NVIDIA', n)), n);
   for (const n of ['AMD Radeon RX 6800 XT', 'AMD Radeon RX 7900 XTX', 'AMD Radeon RX 9070']) assert.ok(strongCard(ang('AMD', n)), n);
   for (const n of ['NVIDIA GeForce GTX 1650', 'NVIDIA GeForce RTX 3050', 'NVIDIA GeForce RTX 2060', 'AMD Radeon RX 580', 'AMD Radeon RX 6600', 'AMD Radeon(TM) Graphics', 'Intel(R) UHD Graphics 620', '']) assert.ok(!strongCard(ang('x', n)), n);
   assert.equal(ownLevel(ang('NVIDIA', 'NVIDIA GeForce RTX 4070')), 'ultra');
-  assert.equal(ownLevel(ang('NVIDIA', 'NVIDIA GeForce GTX 1650')), 'high');
+  // (any card made for games may go up to it, from 'high', once it is seen to have the room; graphics in the processor may not)
+  assert.equal(ownLevel(ang('NVIDIA', 'NVIDIA GeForce GTX 1650')), 'ultra'); assert.equal(startLevel({ quality: 'ultra' }, ang('NVIDIA', 'NVIDIA GeForce GTX 1650')), 'high');
+  assert.equal(startLevel({ quality: 'ultra' }, ang('NVIDIA', 'NVIDIA GeForce RTX 4070')), null, 'a strong one starts there');
+  assert.equal(ownLevel(ang('Intel', 'Intel(R) UHD Graphics 620')), 'high'); assert.equal(ownLevel(''), 'high');
   assert.equal(ownLevel('Apple M2 Max', true), 'high', 'a tablet');
   // a strong card starts there; one that settled lower last time starts where it settled
   const rtx = ang('NVIDIA', 'NVIDIA GeForce RTX 4070');
@@ -174,4 +177,26 @@ test('which card draws the game, and what to do when it is not the PC\'s best', 
   assert.equal(cardAdvice(uhd, [I]).advice, '');
   assert.equal(cardAdvice(uhd).advice, '');
   assert.equal(cardAdvice(ang('Intel', 'Intel(R) Arc(TM) A750 Graphics')).kind, 'card');
+});
+
+test('a slow spell counts against the graphics only where they are what is slow', () => {
+  // the card has far more in it: the processor was busy (a map put together, another program). Lower graphics would do nothing
+  assert.equal(verdict({ fps: 38, gpu: 4, draw: 3 }), 'well');
+  // the card, or the handing over of the frame, takes too long
+  assert.equal(verdict({ fps: 38, gpu: 22, draw: 3 }), 'slow'); assert.equal(verdict({ fps: 38, gpu: 6, draw: 12 }), 'slow');
+  // not told the card's time: as it was, but not while maps come in
+  assert.equal(verdict({ fps: 38 }), 'slow'); assert.equal(verdict({ fps: 38, coming: true }), 'well'); assert.equal(verdict({ fps: 60 }), 'fast');
+  // it holds: up only with room to spare
+  assert.equal(verdict({ fps: 60, gpu: 5 }), 'fast'); assert.equal(verdict({ fps: 60, gpu: 13 }), 'well'); assert.equal(verdict({ fps: 55, gpu: 5 }), 'well');
+});
+
+test('a screen that shows 48 a second is not a slow machine; one that shows 144 is not asked for more than 60', () => {
+  assert.equal(verdict({ fps: 48, hz: 48, gpu: 5 }), 'fast'); assert.equal(verdict({ fps: 48, hz: 48 }), 'fast'); assert.equal(verdict({ fps: 48, hz: 60 }), 'slow'); assert.equal(verdict({ fps: 90, hz: 144, gpu: 9 }), 'fast');
+});
+
+test('finer than the screen, a step at a time, as far as a card can use: never coarser than the first, nor past the most', () => {
+  const at = (dpr, w, h) => [0, 1, 2, 3, 4].map((n) => +finer(dpr, n, w, h).toFixed(2));
+  assert.deepEqual(at(1, 1920, 1080), [1.25, 1.5, 1.8, 2, 2]);                      // (a full HD screen: up to four pixels for one)
+  assert.deepEqual(at(1, 3840, 2160), [1.25, 1.25, 1.25, 1.25, 1.25]);             // (a 4K one, already past what is worth it)
+  assert.deepEqual(at(1.5, 1707, 960).slice(0, 2), [1.5, 1.8]); const big = at(3, 1280, 720); assert.equal(big[0], 2); assert.ok(big.at(-1) <= 3 && big.at(-1) > 2);
 });

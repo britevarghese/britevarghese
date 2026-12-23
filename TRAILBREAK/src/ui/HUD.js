@@ -468,7 +468,7 @@ export class HUD {
     pill.classList.remove('hidden');
     const on = !!net?.connected;
     pill.classList.toggle('off', !on);
-    set('net-text', on ? 'Online' : net ? 'Reconnecting' : 'Offline');
+    set('net-text', on ? 'Online' : net ? 'Reconnecting' : 'Solo');
     set('net-ping', on && net.ping > 0 ? `${Math.round(net.ping)} ms` : '');
     const count = $('p-count');
     count.classList.toggle('hidden', !net);
