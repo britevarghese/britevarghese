@@ -39,9 +39,10 @@ for (const f of fs.readdirSync(DIR)) {
 const edge = ([e, n]) => Math.min(e, n, T - e, T - n) < 0.31, drawn = (r) => !(r.flags & 4) && r.cls <= 8 && r.P.length > 1;
 const ends = (t) => (t.ends ||= t.roads.flatMap((r) => (drawn(r) ? [0, r.P.length - 1].map((i) => ({ r, i, p: r.P[i] })).filter((q) => edge(q.p)) : [])));
 // the road going on from an end on the other side of the edge
+const side = ([e, n]) => [e < 0.31 ? -1 : e > T - 0.31 ? 1 : 0, n < 0.31 ? -1 : n > T - 0.31 ? 1 : 0];
+const beyond = (t, p) => { const [dx, dz] = side(p); return tiles.get(`${t.tx + dx},${t.tz + dz}`); };
 const mate = (t, q) => {
-  const [e, n] = q.p, dx = e < 0.31 ? -1 : e > T - 0.31 ? 1 : 0, dz = n < 0.31 ? -1 : n > T - 0.31 ? 1 : 0;
-  const o = tiles.get(`${t.tx + dx},${t.tz + dz}`); if (!o) return null;
+  const [e, n] = q.p, [dx, dz] = side(q.p), o = beyond(t, q.p); if (!o) return null;
   let best = null, bd = 1.2;
   for (const m of ends(o)) { const d = Math.hypot(m.p[0] + dx * T - e, m.p[1] + dz * T - n) + (m.r.cls === q.r.cls ? 0 : 0.5); if (d < bd) { bd = d; best = m; } }
   return best;
@@ -73,8 +74,19 @@ const flag = (t, r) => { if (!mark.has(t)) mark.set(t, new Set()); mark.get(t).a
 for (const t of tiles.values()) for (const q of ends(t)) {
   if (!(q.r.flags & 2)) continue;
   const m = mate(t, q); if (!m) continue;
-  const [e, n] = q.p, o = tiles.get(`${t.tx + (e < 0.31 ? -1 : e > T - 0.31 ? 1 : 0)},${t.tz + (n < 0.31 ? -1 : n > T - 0.31 ? 1 : 0)}`);
+  const o = beyond(t, q.p);
   if (!(m.r.flags & 2)) { one++; flag(t, q.r); } else if (backAtEdge(t, q)) { back++; flag(t, q.r); flag(o, m.r); }
+}
+// (the flag is the whole road's: one that runs on over another edge as a bridge comes down there too, so its other half
+// is flagged as well. Left out, a highway's halves stood 6.5 m apart there)
+let on = 0;
+for (const todo = [...mark].flatMap(([t, R]) => [...R].map((r) => [t, r])); todo.length;) {
+  const [t, r] = todo.pop();
+  for (const q of ends(t)) {
+    if (q.r !== r) continue;
+    const m = mate(t, q), o = m && beyond(t, q.p); if (!m || !(m.r.flags & 2) || mark.get(o)?.has(m.r)) continue;
+    on++; flag(o, m.r); todo.push([o, m.r]); if (dry) console.log(`  on over the edge: ${t.tx},${t.tz} -> ${o.tx},${o.tz} at ${q.p.map((v) => v.toFixed(1))}`);
+  }
 }
 for (const t of tiles.values()) {
   let ch = false;
@@ -86,4 +98,4 @@ for (const t of tiles.values()) {
   });
   if (ch) { files++; if (!dry) fs.writeFileSync(path.join(DIR, t.f), t.u8); }
 }
-console.log(`${tiles.size} tiles · bridges that end at the edge ${one}, just past it ${back} · roads flagged ${set} · files ${dry ? 'to change' : 'changed'} ${files}`);
+console.log(`${tiles.size} tiles · bridges that end at the edge ${one}, just past it ${back} · running on over another edge ${on} · roads flagged ${set} · files ${dry ? 'to change' : 'changed'} ${files}`);

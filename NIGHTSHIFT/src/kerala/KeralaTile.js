@@ -1321,7 +1321,10 @@ export class KeralaTile {
     this._islands();
     if (this._due()) { yield 'grade:rings+'; this._ys = performance.now(); }
     for (const isl of this._islands()) {
-      const rs = new Set(isl.grp.map((g) => g[2])), xs = E.filter((x) => rs.has(x.r) && !x.water.some(Boolean)), all = xs.flatMap((x) => x.raw);
+      // (only the pieces that go round it, and none that runs out over the tile's edge, where both tiles must have one
+      // level: a road mapped as part of the roundabout for 1 km was level too, 100 m of it in a trench 8 m deep)
+      const far = 2.2 * (isl.rin + 7) + 5, round = (r) => r.pts.every(([e, n]) => hyp(e - isl.ce, n - isl.cn) < far && Math.min(e, n, TILE - e, TILE - n) > 0.31);
+      const rs = new Set(isl.grp.map((g) => g[2])), xs = E.filter((x) => rs.has(x.r) && !x.water.some(Boolean) && round(x.r)), all = xs.flatMap((x) => x.raw);
       if (all.length) { const y = all.reduce((a, b) => a + b, 0) / all.length; for (const x of xs) ringY.set(x, y); }
     }
     // (every road's points, by where they are: the roads meeting at a junction)
@@ -1588,8 +1591,10 @@ export class KeralaTile {
           const o = node.get(k), c = x.r.flags & 8 ? -1 : x.r.cls + (x.r.flags & 16 ? 0.5 : 0);
           if (!o || c < o[2]) node.set(k, [yy[i], 1, c, (o?.[3] || 0) + 1, raised[map[i]]]); else if (c === o[2]) { o[0] += yy[i]; o[1]++; o[3]++; o[4] |= raised[map[i]]; } else o[3]++;
         }
-        // (the level both tiles know at the edge: kept for the end, see _settle)
-        const rim = []; for (const i of [0, x.P.length - 1]) if (Math.min(x.P[i][0], x.P[i][1], TILE - x.P[i][0], TILE - x.P[i][1]) < 0.01) rim.push([i, yy[i]]);
+        // (the level both tiles know at the edge: kept for the end, see _settle. Up to half a metre short of it: one of two
+        // carriageways ended 0.4 m short in one tile, was not seen there as a pair with the other, and lay 0.4 m off its other half.
+        // Main roads only: a lane that ends there may have none to meet it in the next tile)
+        const rim = []; for (const i of [0, x.P.length - 1]) if (Math.min(x.P[i][0], x.P[i][1], TILE - x.P[i][0], TILE - x.P[i][1]) < (x.r.cls <= 4 ? 0.5 : 0.01)) rim.push([i, yy[i]]);
         roads.push((x.R = { rim, hw: x.hw, P: x.P, prof: yy, joins, wet: ww, cls: x.r.cls, up: map.map((ci) => raised[ci]), tj: x.tj, tjOn: x.tjOn, src: x }));
         x.r.surf = { P: x.P, y: yy, hw: x.hw, at: x.at };   // the road's own surface (drawn and driven on): see _surfAt
       }
@@ -2007,7 +2012,7 @@ export class KeralaTile {
       for (let j = 0; j < rim.length; j++) {
         const p = rim[j];
         // (on the same edge: round a corner of the tile, the tile across one edge doesn't have the road crossing the other)
-        for (let k = 0; k < j; k++) { const o = rim[k], d = hyp(o.e - p.e, o.n - p.n); if (Math.abs(o.e - p.e) > 0.02 && Math.abs(o.n - p.n) > 0.02) continue; if (d < 1.5 || (d < o.R.hw + p.R.hw + 0.2 && Math.abs(o.y - p.y) < 1.6)) { p.y = o.y; break; } }
+        for (let k = 0; k < j; k++) { const o = rim[k], d = hyp(o.e - p.e, o.n - p.n); if (Math.abs(o.e - p.e) > 0.5 && Math.abs(o.n - p.n) > 0.5) continue; if (d < 1.5 || (d < o.R.hw + p.R.hw + 0.2 && Math.abs(o.y - p.y) < 1.6)) { p.y = o.y; break; } }
         p.R.prof[p.i] = p.y;
       } }
     // every chain's points in one row: where, how high, how far to the next
