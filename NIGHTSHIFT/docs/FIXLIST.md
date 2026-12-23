@@ -598,6 +598,9 @@ the game. Newly found problems go at the end of their section.
   are on the wheels
 - [x] Indoors, what went by in the street still reached one through the wall: a lorry passing close threw one up to 3.8 m
   across one's own room
+- [x] Every saree had a patch in the blouse's colour behind the right knee, and rags of the wide border round it: the
+  blouse is painted in its own shape now, not in rectangles that reached over the pallu's corner; the turns underneath
+  have the pattern too, and the border is narrow on the corner that's tucked in
 - [x] On hillside roads people walked along the foot of the bank beside the road, or under a pavement built out over it, only
   their heads level with the road (in Iritty 7 in 10 of them). They walk up on the shoulder now: each stretch's line is as
   near the road as the level ground needs, two together go one behind the other where there's no room for both, and nobody

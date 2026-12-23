@@ -159,16 +159,23 @@ function paintTop(P, pic, size) {
 function paintSaree(P, size) {
   const c = canvas(size), g = c.getContext('2d'), R = rng(P.skinR ^ 99), T = P.top, k = size; const kas = T.pat === 'kasavu';
   g.fillStyle = css(T.c); g.fillRect(0, 0, k, k);
+  // (what's under the outer turn, seen as it swings out: the same cloth)
+  for (const [x, y, w, h] of [[0, 0, 0.32, 0.44], [0.345, 0.22, 0.275, 0.25], [0.32, 0.47, 0.24, 0.28], [0.68, 0.03, 0.305, 0.44]]) pattern(g, R, T, x * k, y * k, w * k, h * k, k / 512 * 2.2);
   pattern(g, R, T, 0.56 * k, 0.47 * k, 0.44 * k, 0.53 * k, k / 512 * 2.2); pattern(g, R, T, 0, 0.75 * k, 0.55 * k, 0.25 * k, k / 512 * 1.35);
   const zari = (x, y, w, h, across) => { g.fillStyle = css(T.c2); g.fillRect(x * k, y * k, w * k, h * k); g.fillStyle = css(mixHex(T.c2, 0x2a1a08, 0.45), 0.7); const n = 40; for (let i = 0; i < n; i++) if (across) g.fillRect((x + w * i / n) * k, (y + h * 0.3) * k, w / n * k * 0.4, h * 0.4 * k); else g.fillRect((x + w * 0.3) * k, (y + h * i / n) * k, w * 0.4 * k, h / n * k * 0.4); };
   const bw = kas ? 0.03 + T.k * 0.03 : 0.018 + T.k * 0.03;
   zari(0.57, 0.474, 0.43, bw, true); if (kas && T.c3 !== T.c) { g.fillStyle = css(T.c3); g.fillRect(0.57 * k, (0.474 + bw) * k, 0.43 * k, 0.008 * k); }
   // the pallu: along both edges, round the slanted front corner
-  g.strokeStyle = css(T.c2); g.lineWidth = bw * 1.7 * k; g.lineJoin = 'round';
-  g.beginPath(); g.moveTo(0.54 * k, 0.762 * k); g.lineTo(0.25 * k, 0.766 * k); g.lineTo(0.005 * k, 0.895 * k); g.moveTo(0.54 * k, 0.952 * k); g.lineTo(0.225 * k, 0.95 * k); g.lineTo(0.175 * k, 1.007 * k); g.lineTo(0.005 * k, 0.895 * k); g.stroke();
+  g.strokeStyle = css(T.c2); g.lineJoin = 'round';
+  const edge = (w, L) => { g.lineWidth = w * k; g.beginPath(); for (const l of L) l.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x * k, y * k)); g.stroke(); };
+  edge(bw * 1.7, [[[0.54, 0.762], [0.25, 0.766], [0.17, 0.808]], [[0.54, 0.952], [0.225, 0.95], [0.175, 1.007]]]);
+  // (narrow round the corner that's tucked in behind the knee: as wide as the rest it showed in rags through the turn over it)
+  edge(Math.min(0.018, bw * 0.7), [[[0.17, 0.808], [0.002, 0.89], [0.175, 1.004]]]);
   const e = 0.05 + T.k * 0.05; for (let u = 0.535, i = 0; u > 0.535 - e; u -= 0.014, i++) { g.fillStyle = css(i % 3 === 1 && !kas ? mixHex(T.c, 0x101010, 0.35) : T.c2); g.fillRect((u - (i ? 0.007 : 0.012)) * k, 0.76 * k, (i ? 0.007 : 0.014) * k, 0.2 * k); }
   // the blouse
-  g.fillStyle = css(T.c3); for (const [x, y, w, h] of [[0.455, 0.015, 0.24, 0.215], [0.036, 0.468, 0.13, 0.2], [0.013, 0.666, 0.132, 0.2], [0.152, 0.442, 0.192, 0.125], [0.14, 0.63, 0.19, 0.13]]) g.fillRect(x * k, y * k, w * k, h * k);
+  g.fillStyle = css(T.c3); for (const [x, y, w, h] of [[0.455, 0.015, 0.24, 0.215], [0.036, 0.468, 0.13, 0.2], [0.152, 0.442, 0.192, 0.125], [0.14, 0.63, 0.19, 0.13]]) g.fillRect(x * k, y * k, w * k, h * k);
+  // (one sleeve lies close by the pallu's corner, the part that comes round behind the knee: only its own shape)
+  g.beginPath(); [[0.008, 0.66], [0.137, 0.66], [0.137, 0.8], [0.095, 0.815], [0.07, 0.845], [0.058, 0.852], [0.02, 0.85], [0.008, 0.78]].forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x * k, y * k)); g.closePath(); g.fill();
   // (thread: a faint unevenness, so plain silk isn't flat plastic)
   g.globalAlpha = 0.05; for (let i = 0; i < 260; i++) { g.fillStyle = i & 1 ? '#000' : '#fff'; if (i % 3) g.fillRect(0, R() * k, k, 1); else g.fillRect(R() * k, 0, 1, k); } g.globalAlpha = 1;
   return c;
