@@ -45,14 +45,14 @@ export function unpackMap(buffer) {
 
 /**
  * A fingerprint of everything a map is built from: the generator's modules (found by following their imports from
- * world/BigWorldGen.js, at root) and the real terrain's data. A change to any of them builds the maps afresh. text(url),
+ * world/BigWorldGen.js, and from world/Breakables.js: what stands about on it; root: where those are) and the real terrain's data. A change to any of them builds the maps afresh. text(url),
  * bytes(name): how they are read (over the web in the game, from the disk where the files are made). Line ends don't count
  * (Windows' git writes its own).
  */
 export async function fingerprint(root, text, bytes) {
   let h1 = 0x811c9dc5, h2 = 0x01000193;
   const eat = (b) => { for (let i = 0; i < b.length; i++) { h1 = Math.imul(h1 ^ b[i], 0x01000193) >>> 0; h2 = Math.imul(h2 ^ b[i], 0x5bd1e995) >>> 0; } };
-  const seen = new Set(), queue = [root];
+  const seen = new Set(), queue = [root].flat();
   while (queue.length) {
     const url = queue.shift();
     if (seen.has(url)) continue;

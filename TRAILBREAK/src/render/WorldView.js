@@ -18,6 +18,8 @@ import { Water } from './Water.js';
 import { RoadMarkings } from './RoadMarkings.js';
 import { RoadWear } from './RoadWear.js';
 import { Landmarks } from './Landmarks.js';
+import { photosReady, smallPhotos } from './Photos.js';
+import { loadYard } from './Yard.js';
 import { BreakView } from './BreakView.js';
 import { BEACON_STRIDE } from '../world/OpenWorld.js';
 import { REGIONS, seamPairs } from '../world/maps/world.js';
@@ -164,7 +166,9 @@ export class RegionView {
     for (const m of [v.water.mesh, v.water.sea, marks.mesh, wear.mesh]) onCardOnly(m);
     await tick();
     // (the start map's at once, on the loading screen: a little at a time is for the maps that come in while you drive)
+    smallPhotos(renderer.quality === 'low');
     v.landmarks = slice === Infinity ? new Landmarks(W, v.group) : await Landmarks.create(W, v.group, tick);
+    await photosReady();                                              // (what they are made of: render/Photos.js)
     await tick();
     await v.terrain.ready(onProgress, slice);
     // (its coarsest ground, made ahead a step at a time: the first frame that draws it doesn't wait on it)
@@ -175,6 +179,7 @@ export class RegionView {
     v.stones = new Stones(region.world, v.terrain, v.group);
     await tick();
     v.vegetation.setOrigin(region.cx, region.cz);
+    await loadYard(renderer.quality);
     v.breakView = new BreakView(v.group, region.world, v.vegetation, v.localEffects, audio);
     // its shaders compiled before it is shown, in the background where the browser can (no stall as it comes in);
     // its ground has no patches yet: one stands in for them
@@ -313,7 +318,8 @@ export class WorldView {
     };
     this.water = { update: (camera, dt, horizon) => each((v) => v.water.update(cam(v, camera), dt, horizon)) };
     this.landmarks = {
-      update: (camera, dt) => each((v) => v.landmarks.update(cam(v, camera), dt)),
+      update: (camera, dt) => each((v) => { const c = cam(v, camera); v.landmarks.update(c, dt); if (v.breakView.group.visible) v.breakView.yard.update(c.position); }),
+      glowsNear: (x, z, r, out) => { for (const v of V) if (v.landmarks && v.away(x, z) < r) v.landmarks.glowsNear(x, z, r, out, v.region.cx, v.region.cz); return out; },
       setFound: (id, on) => {
         const R = REGIONS[Math.floor(id / BEACON_STRIDE)];
         self.found.set(id, on);

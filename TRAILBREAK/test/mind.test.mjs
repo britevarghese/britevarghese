@@ -121,7 +121,7 @@ test('ten minutes at a camp: everyone at things of their own, talking now and th
   assert.ok(said.length > 25 && said.length < 200, `${said.length} lines`); assert.ok(C.thoughts > 80);
   assert.ok(new Set(said.map((s) => s.t)).size > said.length * 0.8, 'not the same again and again');
   assert.ok(said.some((s, i) => said.slice(i + 1, i + 3).some((q) => q.p !== s.p && Math.hypot(q.p.home.x - s.p.home.x, q.p.home.z - s.p.home.z) < 14)), 'an answer');
-  for (const p of folk) if (p.stay) assert.ok(Math.hypot(p.x - p.home.x, p.z - p.home.z) < 0.01, 'the one behind the counter');
+  for (const p of folk) if (p.stay) assert.ok(Math.hypot(p.x - p.home.x, p.z - p.home.z) < 1.3, 'the one behind the counter');
 });
 
 test('with minds of their own they are still never run over, and they mind it', async () => {

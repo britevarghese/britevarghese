@@ -15,7 +15,7 @@ const DB = 'trailbreak-world', STORE = 'maps';
 
 // ---------------------------------------------------------------- what the maps are built by
 /** The fingerprint of everything a map is built from (MapFile.js), as the game has it. */
-const buildVersion = () => fingerprint(new URL('./BigWorldGen.js', import.meta.url).href, (u) => fetch(u).then((r) => r.text()), (n) => fetch(`/assets/maps/coast/${n}.bin`).then((r) => r.arrayBuffer()).then((b) => new Uint8Array(b)));
+const buildVersion = () => fingerprint([new URL('./BigWorldGen.js', import.meta.url).href, new URL('./Breakables.js', import.meta.url).href], (u) => fetch(u).then((r) => r.text()), (n) => fetch(`/assets/maps/coast/${n}.bin`).then((r) => r.arrayBuffer()).then((b) => new Uint8Array(b)));
 
 /** Whether the game is played on the computer it is served from (the installed game): its files are on this disk. */
 const here = () => ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);

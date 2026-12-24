@@ -25,9 +25,10 @@ export const DRIVES = {
     'teafactory 64,-666': ['Vadakku Peak', 'Thoovanam Top', 'Shola Forest'],
   },
   mudwater: {
-    'station 255,580': ['Camp Ford', 'Tower Knoll', 'The Drowned Wood', 'The Pits'],
+    'station 255,580': ['Camp Ford', 'Tower Knoll', 'The Drowned Wood', 'Old Mill'],
     'garage 281,584': ['Camp Ford', 'Tower Knoll', 'The Drowned Wood', 'The Pits'],
     'sawmill 640,-190': ['The Drowned Wood', 'Stone Run'],
+    'cabin 221,596': ['The Pits'],
   },
   redledges: {
     'station 170,640': ['The Bowl', 'The Narrows', 'The Pan'],

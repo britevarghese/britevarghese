@@ -45,8 +45,10 @@ const GESTURES = {
   fold: () => ({ L: [-0.11, -0.2, 0.17, 1, -0.75, 0.25, 0, 1, 0], R: [0.09, -0.155, 0.225, -1, -0.75, 0.25, 0, 1, 0] }),
   yawn: (t) => { const u = Math.sin(clamp(t / 2.6, 0, 1) * Math.PI); return { R: [-0.05, 0.13, 0.2, -0.8, -0.8, 0, 0.3, 1, 0], look: -0.22 * u, lean: -0.05 * u, eyes: u }; },
   dance: (t) => { const b = Math.sin(t * 7.2); return { L: [0.23, -0.2 + 0.07 * b, 0.2, 1, -0.8, 0, -0.3, 1, 0], R: [-0.23, -0.2 - 0.07 * b, 0.2, -1, -0.8, 0, 0.3, 1, 0], drop: 0.025 + 0.02 * Math.abs(b), swing: 0.055 * Math.sin(t * 3.6), look: 0.07 * b, legs: 'dance' }; },
+  // (at the bench: one hand steadies it, the other works at it, a turn and back, and now and then they stop and look)
+  work: (t) => { const u = smooth(0, 0.4, Math.sin(t * 0.55) + 0.75), a = t * 4.6; return { L: [0.13, -0.42, 0.33, 1, -0.4, -0.5, -0.6, 0.8, 0.2], R: [-0.1 - 0.05 * Math.sin(a) * u, -0.39 + 0.035 * Math.cos(a) * u, 0.37 + 0.03 * Math.cos(a) * u, -1, -0.3 - 0.2 * Math.sin(a) * u, -0.5, 0.7, 0.7, 0.2], look: 0.46 - 0.12 * (1 - u), lean: 0.17 }; },
   inspect: (t) => ({ L: [0.2, -0.46, -0.02, 1, 0.2, -0.4, 0, 0, -1], look: 0.28 + 0.1 * Math.sin(t * 0.8), lean: 0.14 }),
-  sit: (t, o) => (o.seat < 0.2 ? { L: [0.05, -0.23, 0.36, 1, -0.6, -0.1, 0, 1, 0], R: [-0.05, -0.25, 0.37, -1, -0.6, -0.1, 0, 1, 0], legs: 'sit', lean: 0.12 } : { L: [0.15, -0.4, 0.27, 0.7, -0.2, -1, -1, 0, 0.3], R: [-0.13, -0.41, 0.29, -0.7, -0.2, -1, 1, 0, 0.3], legs: 'sit', lean: 0.12 }),
+  sit: (t, o) => (o.warm && Math.sin(t * 0.31) > -0.35 ? { L: [0.14, -0.3 + 0.012 * Math.sin(t * 1.3), 0.45, 1, -0.7, -0.3, -0.7, 0.7, 0], R: [-0.14, -0.3 + 0.012 * Math.sin(t * 1.3 + 1), 0.45, -1, -0.7, -0.3, 0.7, 0.7, 0], legs: 'sit', lean: 0.24, look: 0.1 } : o.seat < 0.2 ? { L: [0.05, -0.23, 0.36, 1, -0.6, -0.1, 0, 1, 0], R: [-0.05, -0.25, 0.37, -1, -0.6, -0.1, 0, 1, 0], legs: 'sit', lean: 0.12 } : { L: [0.15, -0.345, 0.3, 0.7, -0.2, -1, -1, 0, 0.3], R: [-0.13, -0.35, 0.29, -0.7, -0.2, -1, 1, 0, 0.3], legs: 'sit', lean: 0.12 }),
 };
 
 let props = null;
@@ -62,6 +64,19 @@ function propMeshes() {
   for (const [k, list] of Object.entries(props)) { const g = new THREE.Group(); for (const [geo, m] of list) { geo.userData.cached = true; const o = new THREE.Mesh(geo, m); o.castShadow = false; g.add(o); } g.visible = false; g.name = k; out[k] = g; }
   return out;
 }
+
+/**
+ * How they hold their hands with nothing to do, by stance (0-1): hanging; both in their pockets, or one; one on the hip;
+ * clasped in front of them. A hand: [wrist (m from the hips' middle), where the elbow goes, where the fingers point, how
+ * curled]; null: hanging.
+ */
+const HOLD = [
+  [0.24, () => null],
+  [0.46, (sd) => [sd * 0.195, 0.005, 0.075, sd * 0.9, 0, -1, -sd * 0.22, -1, 0.12, 0.75]],
+  [0.6, (sd) => (sd > 0 ? null : [sd * 0.195, 0.005, 0.075, sd * 0.9, 0, -1, -sd * 0.22, -1, 0.12, 0.75])],
+  [0.78, (sd) => (sd > 0 ? [sd * 0.185, 0.07, 0, sd, 0.1, -0.35, 0, 0, 0, 0.4] : null)],
+  [1.01, (sd) => [sd * 0.05, -0.005, 0.2, sd, -0.25, -0.35, -sd * 0.6, -1, 0.15, 0.5]],
+];
 
 /** One person on their feet: posed at the origin facing +z, the group put where they are. */
 export class Figure extends Poser {
@@ -101,6 +116,7 @@ export class Figure extends Poser {
     this.props = propMeshes(); for (const g of Object.values(this.props)) this.group.add(g);
     // (where their hands and all have got to, on the way from one thing to the next)
     this.now = { drop: 0, lean: 0, look: 0, up: 0, sit: 0, crouch: 0, seat: 0.4, swing: 0, L: { w: 0, p: V(), e: V(), th: V() }, R: { w: 0, p: V(), e: V(), th: V() } };
+    this.held = { L: { w: 0, p: V(), e: V(), f: V(), curl: 0.4 }, R: { w: 0, p: V(), e: V(), f: V(), curl: 0.4 } };
   }
 
   /** o: Bystander.out; gait (rad), speed (m/s), stance (0..1), t (s: the wave's), to: how far their eyes go on past the head (rad); dt: s since they were last posed. */
@@ -115,13 +131,13 @@ export class Figure extends Poser {
     // the hips over the foot that bears: from one to the other standing, up and down with each step walking
     const sway = o.sway * still * (1 - sat) * (1 - low), stride = (Math.PI / (3.1 * run + 4.3 * (1 - run))) * (0.35 + 0.65 * smooth(0, 1.2, speed));
     m.position.copy(this.home);
-    m.position.x += 0.035 * sway;
+    m.position.x += 0.052 * sway;
     m.position.x += G.legs === 'dance' ? swing : 0;
     m.position.y -= (this.hip.y - (N.seat > 0.2 ? N.seat + this.build.under - 0.02 : 0.13)) * sat + N.drop * this.hip.y / 0.9;
-    m.position.y -= 0.012 + 0.006 * Math.abs(sway) + walk * (0.022 + 0.035 * run + (0.016 + 0.02 * run) * Math.cos(2 * gait));
+    m.position.y -= 0.012 + 0.011 * Math.abs(sway) + walk * (0.022 + 0.035 * run + (0.016 + 0.02 * run) * Math.cos(2 * gait));
     m.updateMatrixWorld(true);
-    this._turn(B.Hips, Z, -0.05 * sway + 0.03 * walk * Math.sin(gait)); this._turn(B.Hips, Y, 0.1 * walk * Math.cos(gait));
-    this._turn(B.Spine, Z, 0.05 * sway); this._turn(B.Spine1, Z, 0.03 * sway);
+    this._turn(B.Hips, Z, -0.085 * sway + 0.03 * walk * Math.sin(gait)); this._turn(B.Hips, Y, 0.1 * walk * Math.cos(gait));
+    this._turn(B.Spine, Z, 0.08 * sway); this._turn(B.Spine1, Z, 0.045 * sway);
     this._turn(B.Spine, X, 0.05 * walk + 0.16 * run - 0.01 + lean * 0.6); this._turn(B.Spine1, X, lean * 0.4 - 0.008 * o.breath); this._turn(B.Spine2, Y, -0.16 * walk * Math.cos(gait) + o.turn * 0.14 * still);
     this._aim(B.Neck, B.HeadTop_End, pos(B.Neck, _t).add(_h.set(0, 1, 0.2 + 0.1 * walk)));
     this._aim(B.Head, B.HeadTop_End, pos(B.Head, _t).add(_h.set(0, 1, 0.04)));
@@ -132,6 +148,8 @@ export class Figure extends Poser {
       const fz = stride * (bears ? 0.5 - k : -0.5 + 0.5 * (1 - Math.cos(Math.PI * k))) * walk, lift = bears ? 0 : Math.sin(Math.PI * k) * (0.07 + 0.16 * run) * walk;
       const heel = bears ? 0 : (1 - k) * (0.05 + 0.12 * run) * walk;      // (rolled off its toe)
       const hp = pos(B[S + 'UpLeg'], V()), foot = V().set(sd * (this.wide * (1 - 0.35 * walk) + 0.035 * still), this.build.ankle + lift + heel, fz - 0.03 * still * (sd > 0 ? 1 : -0.4) - 0.02);
+      // (the leg that bears nothing: its foot a little out and ahead, turned out, its knee loose)
+      const loose = clamp(-sd * sway, 0, 1); foot.x += sd * 0.035 * loose; foot.z += 0.075 * loose;
       // (sat: the feet out in front of the knees, or drawn up on the ground; crouched: one ahead, one back on its toes)
       if (sat > 0.01) foot.lerp(_t.set(sd * 0.12, this.build.ankle, N.seat > 0.2 ? this.leg[0] * 0.98 + (sd > 0 ? 0.05 : -0.03) : 0.47 + (sd > 0 ? 0.03 : -0.02)), sat);
       const toes = low * (sd > 0 ? 0 : 0.09);
@@ -140,15 +158,19 @@ export class Figure extends Poser {
       const knee = ik(hp, foot, this.leg[0], this.leg[1], _h.set(sd * (0.12 * still + 0.25 * low), sat * (N.seat > 0.2 ? 0.8 : 2), 1), V());
       this._aim(B[S + 'UpLeg'], B[S + 'Leg'], knee);
       this._aim(B[S + 'Leg'], B[S + 'Foot'], foot);
-      this._aim(B[S + 'Foot'], B[S + 'ToeBase'], _t.copy(foot).add(_h.set(sd * (0.05 + 0.2 * still) * 0.14, this.toe - this.build.ankle - heel * 1.4 - toes * 1.2 + (bears && k < 0.2 ? (0.2 - k) * 0.25 * walk : 0), 0.14)));
+      this._aim(B[S + 'Foot'], B[S + 'ToeBase'], _t.copy(foot).add(_h.set(sd * (0.05 + (0.2 + 0.3 * loose) * still) * 0.14, this.toe - this.build.ankle - heel * 1.4 - toes * 1.2 + (bears && k < 0.2 ? (0.2 - k) * 0.25 * walk : 0), 0.14)));
       // the arms: hanging, swung against the legs, or as they like to stand; a wave
       if (N.up > 0.01) this._turn(B[S + 'Shoulder'], Z, sd * N.up);
       const a = pos(B[S + 'Arm'], V()), L = this.arm[0] + this.arm[1], swung = -Math.cos(ph) * (0.42 + 0.35 * run) * walk;
-      const wrist = V().set(a.x + sd * 0.07, a.y - L * (0.965 - 0.03 * walk) * Math.cos(swung) + 0.2 * run * L, a.z + 0.05 + L * Math.sin(swung) * 0.8 + 0.12 * run), out = V().set(sd * 0.35, -0.2, -1);
-      if (still > 0) {
-        const own = stance < 0.45 ? null : stance < 0.72 ? (sd > 0 ? [sd * 0.185, this.hip.y + 0.07, 0.0, sd, 0.1, -0.35] : null) : [sd * 0.055, this.hip.y - 0.0, 0.2, sd, -0.25, -0.35];
-        if (own) { wrist.lerp(_t.set(own[0], own[1], own[2]), still); out.lerp(_t.set(own[3], own[4], own[5]), still); }
+      const wrist = V().set(a.x + sd * 0.055, a.y - L * (0.965 - 0.03 * walk) * Math.cos(swung) + 0.2 * run * L, a.z + 0.05 + L * Math.sin(swung) * 0.8 + 0.12 * run), out = V().set(sd * 0.35, -0.2, -1);
+      // (with nothing in hand: as they like to hold them, HOLD, each eased to from the last)
+      const D = this.held[S[0]], own = still > 0.4 && sat < 0.5 && low < 0.5 && !G[S[0]] ? HOLD.find(([k]) => stance < k)[1](sd) : null;
+      if (own) {
+        const f = D.w < 0.03 ? 1 : 1 - Math.exp(-4 * dt);
+        D.p.lerp(_t.set(own[0] + 0.052 * sway * 0.5, own[1], own[2]), f); D.e.lerp(_h.set(own[3], own[4], own[5]), f); D.f.lerp(_c.set(own[6], own[7], own[8]), f); D.curl = own[9];
       }
+      D.w += ((own ? 1 : 0) - D.w) * (1 - Math.exp(-3.4 * dt));
+      if (D.w > 0.01) { const k = smooth(0, 1, D.w) * still; wrist.lerp(_t.copy(D.p).add(_h.set(0, this.hip.y + (m.position.y - this.home.y), 0)), k); out.lerp(D.e, k); }
       // (what their hands are at: their place, the elbow's, the thumb's, each followed there)
       const H = N[S[0]], g = G[S[0]];
       if (g) {
@@ -168,8 +190,13 @@ export class Figure extends Poser {
         this._twist(B[S + 'ForeArm'], B[S + 'Hand'], B[S + 'HandThumb1'], V().set(1, 0, 0), 0.8); this._aim(B[S + 'Hand'], B[S + 'HandMiddle1'], up); this._twist(B[S + 'Hand'], B[S + 'HandMiddle1'], B[S + 'HandThumb1'], V().set(1, 0, 0.1));
         const q1 = B[S + 'ForeArm'].quaternion.clone(), h1 = B[S + 'Hand'].quaternion.clone(); B[S + 'ForeArm'].quaternion.slerpQuaternions(q0, q1, w); B[S + 'Hand'].quaternion.slerpQuaternions(h0, h1, w);
         B[S + 'ForeArm'].updateWorldMatrix(false, true);
-      } else if (stance >= 0.72 && still > 0.3 && H.w < 0.3) this._aim(B[S + 'Hand'], B[S + 'HandMiddle1'], _t.copy(wrist).add(_h.set(-sd * 0.6, -1, 0.15)));
-      this.rest(S, sd, (G.open && g ? 0.12 : G.prop && g ? 0.85 : 0.32) * (1 - (sd < 0 ? o.wave : 0)));
+      } else if (still > 0.05 && H.w < 0.6) {
+        // (the fingers down into the pocket, or over the other hand; hanging, the palm to the thigh, the thumb ahead)
+        const k = smooth(0, 1, D.w) * still * (1 - H.w), F = B[S + 'ForeArm'], P = B[S + 'Hand'], hang = (1 - smooth(0, 1, D.w)) * still * (1 - H.w);
+        if (hang > 0.02) this._twist(F, P, B[S + 'HandThumb1'], _h.set(-sd * 0.25, 0, 1), 0.7 * hang);
+        if (k > 0.02 && D.f.lengthSq() > 0.01) { const h0 = P.quaternion.clone(); this._aim(P, B[S + 'HandMiddle1'], _t.copy(wrist).add(D.f)); const h1 = P.quaternion.clone(); P.quaternion.slerpQuaternions(h0, h1, k); P.updateWorldMatrix(false, true); }
+      }
+      this.rest(S, sd, (G.open && g ? 0.12 : G.prop && g ? 0.85 : 0.42 + (D.curl - 0.42) * D.w) * (1 - (sd < 0 ? o.wave : 0)));
     }
     for (const e of this.eyes) e.b.quaternion.setFromAxisAngle(e.up, clamp(to, -0.45, 0.45)).multiply(e.rest);
     this.hold(G);
@@ -268,8 +295,8 @@ export class People {
       this.known.add(r.id);
       const those = [], marks = (r.map.landmarks || []).map((l) => ({ type: l.type, x: l.x + r.cx, z: l.z + r.cz }));
       for (const p of folkOf(r.world, r.map.landmarks || [], this.keep(r))) {
-        const beacons = (r.map.beacons || []).map((b) => ({ name: b.name, x: b.x + r.cx, z: b.z + r.cz })), porch = p.porch && { ...p.porch, x: p.porch.x + r.cx, z: p.porch.z + r.cz };
-        this.all.push({ who: new Bystander({ ...p, x: p.x + r.cx, z: p.z + r.cz, porch, seats: p.seats.map(([x, z, h, yaw]) => [x + r.cx, z + r.cz, h, yaw]), region: r.id, beacons, marks }), fig: null, skip: 0, dt: 0, y: null });
+        const D = p.benches[0]?.door, door = D ? { x: D.x + r.cx, z: D.z + r.cz } : null, beacons = (r.map.beacons || []).map((b) => ({ name: b.name, x: b.x + r.cx, z: b.z + r.cz })), porch = p.porch && { ...p.porch, x: p.porch.x + r.cx, z: p.porch.z + r.cz };
+        this.all.push({ who: new Bystander({ ...p, x: p.x + r.cx, z: p.z + r.cz, porch, seats: p.seats.map(([x, z, h, yaw, o]) => [x + r.cx, z + r.cz, h, yaw, o]), benches: p.benches.map((b) => ({ ...b, x: b.x + r.cx, z: b.z + r.cz, door })), region: r.id, beacons, marks }), fig: null, skip: 0, dt: 0, y: null });
         those.push(this.all.at(-1).who);
       }
       this.shared?.add(r.id, those);
@@ -297,6 +324,7 @@ export class People {
       const w = p.who, d = Math.hypot(w.x - eye.x, w.z - eye.z), near = trucks.filter((T) => Math.abs(T.x - w.x) < 60 && Math.abs(T.z - w.z) < 60);
       this.nameOf(w);
       const o = w.update(Math.min(dt, 0.1), near, this.free);
+      o.warm = o.seat > 0 && !!w.seat?.[4]?.fire && !now?.rain && (now?.hour < 6.2 || now?.hour > 18.6);
       if (p.ready || lives) here.push(w);
       if (!p.fig) continue;
       const g = p.fig.group; p.dt += dt;
@@ -331,7 +359,7 @@ export class People {
 
   /** What they stand on: the ground, or the porch they are on; sat on its edge, the ground under their feet. */
   floor(w) {
-    const sat = w.out.seat > 0.2 && w.porch;
+    const sat = w.out.seat > 0.2 && w.porch && !w.seat?.[4];
     const up = sat ? 0 : onPorch(w.porch, w.x, w.z);
     if (up > 0) return Math.max(this.world.height(w.x, w.z), this.world.terrain(w.porch.x, w.porch.z) + up);
     const h = sat ? this.world.terrain(w.porch.x, w.porch.z) : this.world.height(w.x, w.z);

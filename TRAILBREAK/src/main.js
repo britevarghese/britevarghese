@@ -24,6 +24,8 @@ import { Water } from './render/Water.js';
 import { RoadMarkings } from './render/RoadMarkings.js';
 import { RoadWear } from './render/RoadWear.js';
 import { Landmarks } from './render/Landmarks.js';
+import { photosReady } from './render/Photos.js';
+import { loadYard } from './render/Yard.js';
 import { Effects, Rope } from './render/Effects.js';
 import { MUD_TINT } from './render/TruckModel.js';
 import { loadTruckAsset } from './render/TruckAssets.js';
@@ -329,6 +331,7 @@ async function start() {
     new RoadMarkings(world, renderer.scene);                       // (the lines on a map's tarmac, if it has any)
     new RoadWear(world, renderer.scene);                           // (and its wear, cracks and mud)
     landmarks = new Landmarks(world, renderer.scene);
+    await Promise.all([photosReady(), loadYard(renderer.quality)]);
     effects = new Effects(renderer.scene);
     effects.setPalette(M.dust);
   }

@@ -511,7 +511,22 @@ export class Vegetation {
     gl.autoClear = false;
     gl.toneMapping = THREE.NoToneMapping;
     const tiles = [];
+    // (each picture taken SHARP times as large and shrunk into its place: every pixel as much tree as the tree covers of
+    // it. Taken at its own size a pixel was all trunk or none, and a rainforest giant's slanting foot came out in steps)
+    const SHARP = 3, quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+      uniforms: { big: { value: null } }, depthTest: false, depthWrite: false,
+      vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: `uniform sampler2D big; uniform vec2 at; void main() {
+  ivec2 o = ivec2(gl_FragCoord.xy - at) * ${SHARP}; vec4 sum = vec4(0.0); vec3 plain = vec3(0.0);
+  for (int i = 0; i < ${SHARP}; i++) for (int j = 0; j < ${SHARP}; j++) { vec4 c = texelFetch(big, o + ivec2(i, j), 0); sum += vec4(c.rgb * c.a, c.a); plain += c.rgb; }
+  gl_FragColor = vec4(sum.a > 0.0 ? sum.rgb / sum.a : plain / ${(SHARP * SHARP).toFixed(1)}, sum.a / ${(SHARP * SHARP).toFixed(1)});
+}`,
+    }));
+    quad.material.uniforms.at = { value: new THREE.Vector2() }; quad.frustumCulled = false;
+    const flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     passes.forEach((pass, p) => {
+      const big = new THREE.WebGLRenderTarget(TW * SHARP, TH * SHARP, { colorSpace: pass.rt.texture.colorSpace, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+      quad.material.uniforms.big.value = big.texture;
       gl.setRenderTarget(pass.rt);
       gl.setClearColor(new THREE.Color(...pass.clear), 0);
       gl.clear(true, true, true);
@@ -525,12 +540,16 @@ export class Vegetation {
           const b = v / VIEWS * Math.PI * 2;
           cam.position.set(5 * Math.sin(b), 0, 5 * Math.cos(b));
           cam.lookAt(0, 0, 0);
+          gl.setRenderTarget(big);
+          gl.clear(true, true, true);
+          gl.render(scene, cam);
           // (the target's own viewport, in its pixels: the renderer's would be scaled by the screen's pixel ratio)
+          quad.material.uniforms.at.value.set(k * TW, v * TH);
           pass.rt.viewport.set(k * TW, v * TH, TW, TH);
           pass.rt.scissor.set(k * TW, v * TH, TW, TH);
           pass.rt.scissorTest = true;
           gl.setRenderTarget(pass.rt);
-          gl.render(scene, cam);
+          gl.render(quad, flat);
         }
         pass.rt.viewport.set(0, 0, pass.rt.width, pass.rt.height);
         pass.rt.scissor.set(0, 0, pass.rt.width, pass.rt.height);
@@ -538,7 +557,9 @@ export class Vegetation {
         for (let i = scene.children.length - 1; i >= 0; i--) if (scene.children[i].isMesh) scene.remove(scene.children[i]);
         if (pass.rt === colorRT) tiles[k] = { u0: k / N, u1: (k + 1) / N, r };
       });
+      big.dispose();
     });
+    quad.geometry.dispose(); quad.material.dispose();
     gl.setRenderTarget(prevTarget2);
     gl.setClearColor(prevClear, prevAlpha);
     gl.autoClear = prevAuto;

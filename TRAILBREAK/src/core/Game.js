@@ -35,7 +35,9 @@ import { RouteLine } from '../render/RouteLine.js';
 import { WorldMap, keyOf } from '../ui/WorldMap.js';
 import { Chat, bubbleCanvas } from '../ui/Chat.js';
 import { ModeView } from '../render/ModeView.js';
-import { windowGlow } from '../render/KeralaBuildings.js';
+import { windowGlow } from '../render/Builder.js';
+import { CampLights } from '../render/CampLights.js';
+import { burn, yardQuality } from '../render/Yard.js';
 import { seeThrough } from '../render/Vegetation.js';
 import { retroLights } from '../render/RoadMarkings.js';
 import { beginTerrainFrame } from '../render/Terrain.js';
@@ -199,6 +201,8 @@ export class Game {
     this.anchorView = new AnchorView(this.scene); this.anchor = null;
     // what breaks: the roadside things standing, and the trees and things knocked down (render/BreakView.js)
     // (the open world's: each map's own, render/WorldView.js)
+    // the camps' lanterns and fires, after dark (render/CampLights.js)
+    this.lamps = new CampLights(this.scene);
     this.breakView ||= new BreakView(this.scene, this.world, this.vegetation, this.effects, this.audio);
     // the map builder (ui/Builder.js): this map's own layout of props, on the ground at once
     this.building = false;
@@ -2041,6 +2045,9 @@ export class Game {
     this.tea?.update(this.renderer.camera);
     this.water.update(this.renderer.camera, dt, this.renderer.sky.state.horizon);
     this.landmarks.update(this.renderer.camera, dt);
+    if (!this.world.view) this.breakView.yard.update(this.renderer.camera.position);
+    yardQuality(this.renderer.quality);
+    { const dark = this.renderer.dark || 0; this.lampT = (this.lampT || 0) + dt; this.lamps.update(this.renderer.camera.position, (x, z, r, out) => this.landmarks.glowsNear(x, z, r, out), dark, burn(this.lampT, dark, this.rainK), this.lampT, dt); }
     this.updatePeople(dt);
     this.course.update(dt);
     this.modeView.update(this.events.run, v.pos, dt);

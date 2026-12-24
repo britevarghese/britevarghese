@@ -5,137 +5,149 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { KERALA_BUILD } from './KeralaBuildings.js';
 import { FORT, fortPlan } from '../world/Fort.js';
-import { weathered, footed } from './Weathering.js';
+import { Builder, MAT, sawnEnds } from './Builder.js';
+import { photo } from './Photos.js';
+import { flames } from './Yard.js';
 
+const std = (color, roughness = 0.8, metalness = 0, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra });
 const mat = {
-  log: weathered(new THREE.MeshStandardMaterial({ color: 0x7a5a3e, roughness: 0.92 }), 'bark', 0.5, 0.4),
-  logDark: weathered(new THREE.MeshStandardMaterial({ color: 0x57412e, roughness: 0.92 }), 'bark', 0.5, 0.4),
-  roof: weathered(new THREE.MeshStandardMaterial({ color: 0x435c4a, roughness: 0.65, metalness: 0.2 }), 'sheet', 0.5, 0),
-  tin: weathered(new THREE.MeshStandardMaterial({ color: 0x8e9396, roughness: 0.5, metalness: 0.5 }), 'sheet', 0.8, 0),
-  stone: new THREE.MeshStandardMaterial({ color: 0x8a857c, roughness: 0.95, flatShading: true }),
-  glass: new THREE.MeshStandardMaterial({ color: 0x223038, roughness: 0.1, metalness: 0.3 }),
-  dark: new THREE.MeshStandardMaterial({ color: 0x141312, roughness: 1 }),
-  white: weathered(new THREE.MeshStandardMaterial({ color: 0xe4dfd2, roughness: 0.8 }), 'plaster', 0.4, 0.4),
-  red: new THREE.MeshStandardMaterial({ color: 0xa8321e, roughness: 0.6 }),
-  steel: new THREE.MeshStandardMaterial({ color: 0x6b6d6e, roughness: 0.6, metalness: 0.5 }),
-  // the fort's dark basalt and laterite, weathered; a turbine's white glass-fibre and steel
-  fort: weathered(new THREE.MeshStandardMaterial({ color: 0x8c7f6d, roughness: 0.97 }), 'block', 1, 0.5),
-  fortTop: weathered(new THREE.MeshStandardMaterial({ color: 0x766b5d, roughness: 0.97 }), 'concrete', 1, 0),
-  turbine: new THREE.MeshStandardMaterial({ color: 0xe8ebe9, roughness: 0.45, metalness: 0.1 }),
-  concrete: weathered(new THREE.MeshStandardMaterial({ color: 0xa29e94, roughness: 0.95 }), 'concrete', 0.8, 0.7),
+  // logs peeled and oiled years ago, gone brown and grey; the mortar between them; their sawn ends
+  log: photo('log', { gain: 2.3, color: 0xe0b48a, lay: 'grain', foot: 0.35 }), logDark: photo('log', { gain: 2.1, color: 0xb48c6c, lay: 'grain', foot: 0.35 }), logGrey: photo('log', { gain: 2.4, color: 0xc8b8a4, lay: 'grain', foot: 0.35 }),
+  chink: photo('plaster', { color: 0x9a917f, foot: 0.4, worn: 0.8 }), sawn: sawnEnds(0xe6d6c4),
+  // squared timber, single boards, boarded walls, a deck
+  timber: photo('planks', { gain: 2.2, color: 0xb8977a, lay: 'grain', scale: 0.8, foot: 0.3 }), board: photo('boards', { gain: 1.8, color: 0xd8c0a4, lay: 'grain', foot: 0.3 }), siding: photo('planks', { gain: 1.9, color: 0xc09a78, foot: 0.2 }),
+  deck: photo('boards', { gain: 1.7, color: 0xbcaa98, foot: 0, worn: 0.8 }), pale: photo('lumber', { color: 0xf0dcc0, lay: 'grain', foot: 0, worn: 0.2 }), bark: photo('bark', { gain: 1.35, lay: 'grain', color: 0xd8c8b4, foot: 0.4 }),
+  green: photo('planks', { gain: 1.6, color: 0x5f8a6c, lay: 'grain', foot: 0.1, relief: 0.8 }),
+  // roofs and walls of sheet; cedar shingles
+  roof: photo('sheet', { color: 0x2c4a38, foot: 0, worn: 0.5, moss: 0.35, rough: 0.8, metal: 0.25 }), tin: photo('sheet', { color: 0x99958a, foot: 0.7, worn: 0.8, rough: 0.72, metal: 0.45 }),
+  rust: photo('rust', { foot: 0, worn: 0.9, moss: 0.2, metal: 0.25, color: 0xd0b8a8 }), shingle: photo('shingle', { foot: 0, moss: 0.75, worn: 0.6, color: 0xb8aea2 }),
+  // slate and mortar, concrete, whitewash; the fort's weathered basalt and laterite
+  stone: photo('stone', { foot: 0.6, moss: 0.4 }), concrete: photo('concrete', { color: 0x8f8b82, foot: 0.7, worn: 0.8 }), white: photo('plaster', { color: 0xdedacd, foot: 0.4, worn: 0.6 }),
+  redwash: photo('plaster', { color: 0xa02c1c, foot: 0.3, worn: 0.5 }), fort: photo('fort', { color: 0x7e7364, foot: 0.5, moss: 0.7, worn: 1 }), fortTop: photo('concrete', { color: 0x6c6355, foot: 0, moss: 0.8, worn: 1 }),
+  glass: std(0x1c262a, 0.08, 0.2), dark: std(0x0d0c0b, 1), red: photo('plaster', { color: 0x8e2a1a, lay: 'grain', worn: 0.9, foot: 0.3, rough: 0.6, relief: 0.4 }), steel: std(0x6b6d6e, 0.5, 0.6), blade: std(0x9a9c9e, 0.28, 0.9), dust: photo('plaster', { color: 0xc9a164, worn: 0, foot: 0, rough: 1.1, lay: 'top' }),
+  // a turbine's white glass-fibre
+  tiles: photo('tiles', { foot: 0, moss: 0.3, worn: 0.5, side: THREE.DoubleSide }), spoil: photo('fort', { color: 0x6d655a, foot: 0, lay: 'top', scale: 0.6 }), dish: std(0xd8dad8, 0.5, 0.1, { side: THREE.DoubleSide }),
+  turbine: std(0xe8ebe9, 0.45, 0.1), yellow: std(0xc8951c, 0.6, 0.1), blue: std(0x2c4f78, 0.55, 0.2),
 };
+const LOGS = [mat.log, mat.logDark, mat.log, mat.logGrey];
 // (the way the monsoon wind blows onto Chalkewadi, from the west-south-west: every turbine's rotor faces into it)
 const WIND_YAW = 1.95;
-
-class Builder {
-  constructor() { this.parts = new Map(); }
-  put(m, g, x, y, z, ry = 0, rx = 0, rz = 0) {
-    g.rotateX(rx); g.rotateZ(rz); g.rotateY(ry); g.translate(x, y, z);
-    const n = g.index ? g.toNonIndexed() : g;
-    for (const k of Object.keys(n.attributes)) if (k !== 'position' && k !== 'normal') n.deleteAttribute(k);
-    if (!this.parts.has(m)) this.parts.set(m, []);
-    this.parts.get(m).push(footed(n));
-  }
-  box(m, w, h, d, x, y, z, ry = 0, rx = 0, rz = 0) { this.put(m, new THREE.BoxGeometry(w, h, d), x, y, z, ry, rx, rz); }
-  cyl(m, r0, r1, h, x, y, z, seg = 8, rx = 0, rz = 0, ry = 0) { this.put(m, new THREE.CylinderGeometry(r0, r1, h, seg), x, y, z, ry, rx, rz); }
-  build(L) {
-    const g = new THREE.Group();
-    for (const [m, list] of this.parts) {
-      const mesh = new THREE.Mesh(mergeGeometries(list), m);
-      mesh.castShadow = true; mesh.receiveShadow = true;
-      g.add(mesh);
-    }
-    g.position.set(L.x, L.y, L.z);
-    g.rotation.y = L.yaw || 0;
-    return g;
-  }
-}
 
 /** The ground under a point (a world's own ground: terrain without its ruts), for buildings that stand on it all along. */
 const groundOf = (world, x, z) => (world.terrain ? world.terrain(x, z) : world.height(x, z));
 
-function logWalls(B, w, d, h, logR = 0.16) {
-  const n = Math.round(h / (logR * 1.9));
-  for (let i = 0; i < n; i++) {
-    const y = logR + i * logR * 1.9;
-    B.cyl(i % 2 ? mat.log : mat.logDark, logR, logR, w + 0.5, 0, y, -d / 2, 7, 0, Math.PI / 2);
-    B.cyl(i % 2 ? mat.log : mat.logDark, logR, logR, w + 0.5, 0, y, d / 2, 7, 0, Math.PI / 2);
-    B.cyl(i % 2 ? mat.logDark : mat.log, logR, logR, d + 0.5, -w / 2, y + logR * 0.95, 0, 7, Math.PI / 2);
-    B.cyl(i % 2 ? mat.logDark : mat.log, logR, logR, d + 0.5, w / 2, y + logR * 0.95, 0, 7, Math.PI / 2);
-  }
-  return n * logR * 1.9 + logR;
-}
-
-function gableRoof(B, w, d, y, rise, m = mat.roof, over = 0.6) {
-  const half = w / 2 + over, slope = Math.hypot(half, rise), ang = Math.atan2(rise, half);
-  B.box(m, slope, 0.12, d + over * 2, -half / 2, y + rise / 2, 0, 0, 0, ang);
-  B.box(m, slope, 0.12, d + over * 2, half / 2, y + rise / 2, 0, 0, 0, -ang);
-  // gable ends
-  const tri = new THREE.Shape([new THREE.Vector2(-w / 2, 0), new THREE.Vector2(w / 2, 0), new THREE.Vector2(0, rise)]);
-  for (const z of [-d / 2, d / 2]) {
-    const g = new THREE.ExtrudeGeometry(tri, { depth: 0.2, bevelEnabled: false });
-    g.translate(0, 0, -0.1);
-    B.put(mat.logDark, g, 0, y, z);
-  }
-}
-
 function signTexture(text, w = 1024, h = 192) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const x = c.getContext('2d');
+  // (a routed board: its grain, its letters cut in and painted)
   x.fillStyle = '#4b3423'; x.fillRect(0, 0, w, h);
+  for (let i = 0; i < 260; i++) { const y = Math.random() * h, d = Math.random(); x.strokeStyle = d > 0.5 ? `rgba(24,14,6,${0.05 + d * 0.12})` : `rgba(190,140,95,${0.03 + d * 0.1})`; x.lineWidth = 0.6 + Math.random() * 2.2; x.beginPath(); x.moveTo(0, y); x.bezierCurveTo(w * 0.3, y + (Math.random() - 0.5) * 14, w * 0.7, y + (Math.random() - 0.5) * 14, w, y); x.stroke(); }
+  for (const f of [1 / 3, 2 / 3]) { x.fillStyle = 'rgba(15,8,3,0.7)'; x.fillRect(0, h * f - 1.5, w, 3); }
   x.strokeStyle = '#d9c9a3'; x.lineWidth = 10; x.strokeRect(12, 12, w - 24, h - 24);
   x.fillStyle = '#efe2c2'; x.font = 'bold 74px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
   // (a long name drawn smaller, inside the frame: Ashwood Ranger Station lost a letter at each end)
   const fit = Math.min(1, (w - 90) / x.measureText(text).width);
   x.font = `bold ${Math.floor(74 * fit)}px Georgia, serif`;
-  x.fillText(text, w / 2, h / 2 + 4);
+  x.fillStyle = 'rgba(12,6,2,0.8)'; x.fillText(text, w / 2 - 2, h / 2 + 1); x.fillStyle = '#efe2c2'; x.fillText(text, w / 2, h / 2 + 4);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
 }
 
 const BUILD = {
+  // the ranger station: log walls on a slate footing, a deep porch on peeled posts, a green sheet roof, a stone chimney
   station(L) {
-    const B = new Builder();
-    const top = logWalls(B, 10, 8, 3.2);
-    gableRoof(B, 10, 8, top, 2.2);
-    B.box(mat.logDark, 10.6, 0.15, 3, 0, 0.35, 5.4);                       // porch deck, boarded in under its edge
-    B.box(mat.log, 10.4, 0.9, 2.8, 0, -0.16, 5.4);
-    for (const x of [-4.8, -1.6, 1.6, 4.8]) B.cyl(mat.log, 0.12, 0.12, 2.8, x, 1.75, 6.7, 6);
-    B.box(mat.roof, 11, 0.1, 3.4, 0, 3.2, 5.5, 0, 0.12);
-    // (the door and the windows stand a little proud of the round of the logs, each in a white frame: flush with the
-    // logs' middle, the logs ran across them)
-    B.box(mat.logDark, 1.1, 2.1, 0.36, 0, 1.45, 4.04);
-    for (const s of [-1, 1]) B.box(mat.white, 0.1, 2.2, 0.42, s * 0.6, 1.5, 4.04);
-    B.box(mat.white, 1.3, 0.1, 0.42, 0, 2.55, 4.04);
-    const pane = (x, z, side) => {
-      const put = (m, a, b, c, u, v) => (side ? B.box(m, c, b, a, x, 1.8 + v, z + u) : B.box(m, a, b, c, x + u, 1.8 + v, z));
-      put(mat.glass, 1.3, 1.0, 0.36, 0, 0);
-      for (const s of [-1, 1]) { put(mat.white, 0.08, 1.16, 0.42, s * 0.69, 0); put(mat.white, 1.3, 0.08, 0.42, 0, s * 0.54); }
-      put(mat.white, 0.05, 1.0, 0.39, 0, 0); put(mat.white, 1.3, 0.05, 0.39, 0, 0.12);
-    };
-    for (const x of [-3, 3]) pane(x, 4.04, false);
-    for (const z of [-2, 2]) pane(5.04, z, true);
-    B.box(mat.stone, 1.0, 6.6, 1.0, -4.0, 3.3, -2.0);
+    const B = new Builder(), F = 0.42;
+    B.box(mat.stone, 10.3, 1.0, 8.3, 0, F - 0.5, 0);
+    const top = B.logWalls(10, 8, 3.2, { y0: F, r: 0.165, logs: LOGS, chink: mat.chink, ends: mat.sawn }), R = 2.3, W = { out: 0.21, casing: mat.green, sash: MAT.trim };
+    B.gable(10, 8, top, R, { cover: mat.roof, under: mat.board, timber: mat.timber, wall: mat.siding, over: 0.75, front: 0.7, back: 0.7, trim: mat.green });
+    B.on(0, 0, 4, 0, () => {
+      B.door(1.05, 2.05, 0, F + 0.03, { leaf: mat.board, casing: mat.green, out: 0.21, step: mat.timber });
+      for (const x of [-3, 3]) B.window(1.35, 1.1, x, F + 1.5, { ...W, bars: [3, 2] });
+      for (const x of [-0.95, 0.95]) B.lantern(x, F + 2.0, 0.17);
+      // the gable's little window
+      B.window(0.8, 0.6, -2.9, top + 0.55, { casing: mat.green, sash: MAT.trim, out: 0.08 });
+    });
+    for (const s of [-1, 1]) B.on(s * 5, 0, 0, s * Math.PI / 2, () => { for (const x of [-2, 2]) B.window(1.2, 1.1, x, F + 1.5, W); });
+    B.on(0, 0, -4, Math.PI, () => { for (const x of [-2.6, 2.6]) B.window(1.0, 0.9, x, F + 1.6, W); });
+    // the porch: its deck on a slate and timber skirt, the steps, the peeled posts braced to the beam, the rafters
+    B.box(mat.deck, 10.6, 0.07, 2.85, 0, F - 0.035, 5.5); B.box(mat.timber, 10.6, 0.2, 0.06, 0, F - 0.16, 6.9);
+    for (const s of [-1, 1]) B.box(mat.timber, 0.06, 0.2, 2.8, s * 5.27, F - 0.16, 5.5);
+    B.box(mat.dark, 10.3, 0.8, 2.6, 0, F - 0.55, 5.45); for (const x of [-5.1, -1.7, 1.7, 5.1]) B.box(mat.stone, 0.42, 1.1, 0.42, x, F - 0.78, 6.68);
+    for (const [y, z] of [[0.28, 7.06], [0.14, 7.36]]) { B.box(mat.timber, 1.7, 0.055, 0.32, 0, y, z, 0, 0, 0, B.roll() * 0.1); for (const s of [-1, 1]) B.box(mat.timber, 0.06, y + 0.4, 0.28, s * 0.78, y / 2 - 0.22, z); }
+    for (const x of [-4.95, -1.65, 1.65, 4.95]) {
+      B.pole(mat.log, 0.125, 0.11, [x, F, 6.68], [x, 2.78, 6.68], 12);
+      for (const s of [-1, 1]) if (Math.abs(x + s * 0.7) < 5.2) B.pole(mat.log, 0.055, 0.055, [x, 2.2, 6.68], [x + s * 0.6, 2.78, 6.68], 8);
+    }
+    B.cyl(mat.logDark, 0.13, 0.13, 11.0, 0, 2.88, 6.68, 12, 0, Math.PI / 2); for (const s of [-1, 1]) B.disc(mat.sawn, 0.12, s * 5.505, 2.88, 6.68, s * Math.PI / 2);
+    for (let x = -5.2; x <= 5.21; x += 1.3) B.pole(mat.log, 0.055, 0.055, [x, 3.5, 4.1], [x, 2.93, 7.2], 7);
+    B.slope(mat.board, 11.1, 0.03, 0, 3.58, 4.05, 2.98, 7.32); B.slope(mat.roof, 11.3, 0.08, 0, 3.66, 4.0, 3.03, 7.42);
+    B.gutter(MAT.iron, [-5.6, 3.0, 7.46], [5.6, 3.0, 7.46], [5.12, 6.8, 0.3]);
+    for (const s of [-1, 1]) B.gutter(MAT.iron, [s * 5.82, top - 0.36, 4.6], [s * 5.82, top - 0.36, -4.6], [s * 5.28, -4.1]);
+    // the chimney through the roof, its flashing, its cap and pot
+    B.box(mat.stone, 1.05, 7.2, 1.05, -3.1, 3.6, -2.0); B.box(MAT.steel, 1.2, 0.5, 1.2, -3.1, top + R * 0.42, -2.0, 0, 0, 0.38); B.box(mat.concrete, 1.3, 0.12, 1.3, -3.1, 7.2, -2.0);
+    for (const x of [-3.32, -2.88]) B.cyl(MAT.rubber, 0.12, 0.14, 0.42, x, 7.45, -2.0, 10);
+    // a notice board by the door, its papers pinned up
+    B.box(mat.timber, 1.0, 0.75, 0.05, -1.62, F + 1.55, 4.21); for (const [x, y, w, h, m] of [[-1.85, 1.68, 0.26, 0.36, mat.white], [-1.52, 1.72, 0.24, 0.2, mat.yellow], [-1.5, 1.42, 0.3, 0.22, mat.white], [-1.84, 1.33, 0.2, 0.14, mat.white]]) B.box(m, w, h, 0.006, x, F + y, 4.24, 0, 0, B.roll() * 0.05);
     const g = B.build(L);
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 0.98), new THREE.MeshStandardMaterial({ map: signTexture((L.sign || 'Ashwood Ranger Station').toUpperCase()), roughness: 0.8 }));
-    sign.position.set(0, top + 0.75, 4.2);
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.98, 0.07), new THREE.MeshStandardMaterial({ map: signTexture((L.sign || 'Ashwood Ranger Station').toUpperCase()), roughness: 0.8 }));
+    sign.position.set(0.5, top + 0.62, 4.2); sign.castShadow = true;
     g.add(sign);
     return g;
   },
+  // the workshop: a timber frame in corrugated iron on a block footing, its roller door up: a bench along the back with
+  // its tools on the wall over it, shelves of tins, a stack of tyres, strip lights
   garage(L) {
-    const B = new Builder();
-    B.box(mat.tin, 7, 3.4, 0.1, 0, 1.7, -3);
-    B.box(mat.tin, 0.1, 3.4, 6, 3.5, 1.7, 0); B.box(mat.tin, 0.1, 3.4, 6, -3.5, 1.7, 0);
-    B.box(mat.tin, 1.2, 3.4, 0.1, 2.9, 1.7, 3); B.box(mat.tin, 1.2, 3.4, 0.1, -2.9, 1.7, 3);
-    B.box(mat.tin, 7, 0.6, 0.1, 0, 3.1, 3);
-    gableRoof(B, 7, 6, 3.4, 1.0, mat.red, 0.3);
-    B.box(mat.dark, 4.6, 2.8, 0.05, 0, 1.4, 2.6);
-    return B.build(L);
+    const B = new Builder(), H = 3.4;
+    B.box(mat.concrete, 7.3, 0.5, 7.2, 0, -0.19, 0.5);
+    const wall = (x0, z0, x1, z1) => {
+      const along = z0 === z1, len = Math.abs(along ? x1 - x0 : z1 - z0), x = (x0 + x1) / 2, z = (z0 + z1) / 2, sx = along ? 0 : -Math.sign(x), sz = along ? -Math.sign(z) : 0;
+      B.box(mat.concrete, along ? len + 0.18 : 0.18, 0.95, along ? 0.18 : len + 0.18, x, 0.1, z); B.box(mat.tin, along ? len + 0.06 : 0.04, H - 0.5, along ? 0.04 : len + 0.06, x - sx * 0.05, 0.5 + (H - 0.5) / 2, z - sz * 0.05);
+      const n = Math.max(1, Math.round(len / 0.9));
+      for (let i = 0; i <= n; i++) { const f = i / n; B.box(mat.board, 0.09, H - 0.6, 0.09, x0 + (x1 - x0) * f + sx * 0.03, 0.58 + (H - 0.6) / 2, z0 + (z1 - z0) * f + sz * 0.03, 0, 0, 0, B.roll() * 0.15); }
+      for (const y of [0.6, 1.95, H - 0.06]) B.box(mat.board, along ? len : 0.07, 0.1, along ? 0.07 : len, x + sx * 0.04, y, z + sz * 0.04, 0, 0, 0, B.roll() * 0.15);
+    };
+    wall(-3.5, -3, 3.5, -3); wall(3.5, -3, 3.5, 3); wall(-3.5, -3, -3.5, 3); wall(2.35, 3, 3.5, 3); wall(-3.5, 3, -2.35, 3);
+    B.box(mat.tin, 4.8, 0.62, 0.05, 0, 3.1, 3.04); for (const s of [-1, 1]) B.box(mat.timber, 0.18, 2.85, 0.2, s * 2.42, 1.45, 3.0); B.box(mat.timber, 5.1, 0.2, 0.2, 0, 2.86, 3.0);
+    // the roller door, up on its drum, its last slats hanging; its rails
+    B.cyl(mat.blue, 0.24, 0.24, 4.6, 0, 3.05, 2.72, 14, 0, Math.PI / 2); for (let i = 0; i < 4; i++) B.box(mat.blue, 4.6, 0.09, 0.03, 0, 2.86 - i * 0.095, 2.9); for (const s of [-1, 1]) B.box(mat.steel, 0.06, 2.8, 0.09, s * 2.3, 1.46, 2.88);
+    B.gable(7, 6, H, 1.25, { cover: mat.rust, timber: mat.board, wall: mat.tin, over: 0.45, front: 0.55, back: 0.3, thick: 0.045, every: 1.1 });
+    for (const x of [-2.4, -1.2, 1.2, 2.4]) B.beam(mat.board, 0.06, 0.1, [x, H + 1.16 - Math.abs(x) * 0.357, -3], [x, H + 1.16 - Math.abs(x) * 0.357, 3.2]);
+    for (const z of [-1.6, 0, 1.6]) B.box(mat.timber, 7, 0.16, 0.08, 0, H, z);
+    B.gutter(MAT.steel, [3.98, H - 0.2, 3.4], [3.98, H - 0.2, -3.2], [3.66, -2.9]); B.gutter(MAT.steel, [-3.98, H - 0.2, -3.2], [-3.98, H - 0.2, 3.4], [-3.66, 3.12]);
+    // inside: the bench, its shelf underneath, its vice; the board of tools over it
+    B.box(mat.pale, 4.4, 0.08, 0.72, -0.9, 0.95, -2.55, 0, 0, 0, -0.25); for (const x of [-3.0, -0.9, 1.2]) for (const z of [-2.85, -2.25]) B.box(mat.board, 0.09, 0.9, 0.09, x, 0.5, z); B.box(mat.board, 4.2, 0.04, 0.6, -0.9, 0.32, -2.55);
+    B.box(mat.siding, 3.4, 1.05, 0.03, -0.9, 1.78, -2.86);
+    for (let i = 0; i < 15; i++) {
+      const x = -2.45 + i * 0.215, l = 0.18 + 0.2 * Math.abs(B.roll(i)), y = 2.14 - l / 2, k = i % 5;
+      if (k === 0) { B.box(mat.board, 0.035, l, 0.03, x, y, -2.83); B.box(MAT.steel, 0.12, 0.05, 0.05, x, y + l / 2, -2.82); }                          // a hammer
+      else if (k === 1) { B.box(MAT.steel, 0.028, l, 0.012, x, y, -2.83); B.cyl(MAT.steel, 0.035, 0.035, 0.014, x, y + l / 2, -2.83, 6, Math.PI / 2); B.cyl(MAT.steel, 0.028, 0.028, 0.014, x, y - l / 2, -2.83, 6, Math.PI / 2); }   // a spanner
+      else if (k === 2) { B.cyl(mat.red, 0.018, 0.018, l * 0.4, x, y + l * 0.3, -2.82, 6); B.cyl(MAT.steel, 0.006, 0.006, l * 0.6, x, y - l * 0.2, -2.82, 5); }   // a screwdriver
+      else if (k === 3) { B.box(mat.red, 0.03, l * 0.6, 0.025, x - 0.022, y - l * 0.1, -2.82, 0, 0, -0.16); B.box(mat.red, 0.03, l * 0.6, 0.025, x + 0.022, y - l * 0.1, -2.82, 0, 0, 0.16); B.box(MAT.steel, 0.045, l * 0.3, 0.02, x, y + l * 0.3, -2.82); }   // pliers
+      else B.put(MAT.rubber, new THREE.TorusGeometry(0.075, 0.012, 5, 14), x, y, -2.82);                                                                     // a belt
+    }
+    B.box(mat.red, 0.95, 0.9, 0.5, 2.05, 0.52, -2.62); for (let i = 0; i < 5; i++) { B.box(mat.red, 0.88, 0.14, 0.02, 2.05, 0.2 + i * 0.165, -2.36); B.box(MAT.steel, 0.6, 0.018, 0.03, 2.05, 0.25 + i * 0.165, -2.34); }     // the tool chest
+    // shelves down one side, of tins, boxes and bottles
+    for (let k = 0; k < 4; k++) B.box(mat.pale, 0.4, 0.035, 2.5, -3.2, 0.62 + k * 0.52, -0.7, 0, 0, 0, -0.2); for (const z of [-1.9, -0.7, 0.5]) for (const x of [-3.02, -3.38]) B.box(MAT.steel, 0.035, 2.3, 0.035, x, 1.2, z);
+    const tins = [mat.red, mat.blue, mat.yellow, mat.steel, mat.white, MAT.rubber, MAT.brass];
+    for (let k = 0; k < 4; k++) for (let i = 0; i < 9; i++) {
+      const r = B.roll(i + k * 9), z = -1.78 + i * 0.27, y = 0.64 + k * 0.52, m = tins[Math.floor(Math.abs(r) * 6.99)], h = 0.13 + 0.16 * Math.abs(B.roll(3 + i));
+      if (r > 0.72) continue; if (r > -0.2) B.cyl(m, 0.06 + 0.03 * Math.abs(r), 0.06 + 0.03 * Math.abs(r), h, -3.18 + r * 0.05, y + h / 2, z, 10); else B.box(m, 0.24, h, 0.19, -3.18, y + h / 2, z, r * 0.2);
+    }
+    // tyres stacked in the corner, one leaning on them; the strip lights; a calendar
+    for (let i = 0; i < 4; i++) B.put(MAT.rubber, new THREE.TorusGeometry(0.29, 0.115, 8, 20), 3.0, 0.17 + i * 0.225, -1.5 + B.roll(i) * 0.03, 0, Math.PI / 2);
+    B.put(MAT.rubber, new THREE.TorusGeometry(0.29, 0.115, 8, 20), 3.0, 0.42, -0.82, 0, -0.28);
+    for (const x of [-1.6, 1.6]) { B.box(mat.white, 0.16, 0.05, 1.5, x, H - 0.13, -0.4); B.cyl(MAT.tube, 0.02, 0.02, 1.4, x, H - 0.18, -0.4, 8, Math.PI / 2); B.glow('tube', x * 0.4, H - 1.1, 0.3); }
+    B.on(3.5, 0, -0.2, Math.PI / 2, () => B.window(1.3, 0.8, 0, 1.75, { glass: MAT.roomBare, casing: mat.board, sash: MAT.trim, bars: [3, 1], out: 0.05 }));
+    B.on(0, 0, 3.06, 0, () => { B.lantern(-2.9, 2.3); B.glows.pop(); });
+    const g = B.build(L), sign = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.52, 0.05), new THREE.MeshStandardMaterial({ map: signTexture('GARAGE · REPAIRS', 1024, 160), roughness: 0.75 }));
+    sign.position.set(0, 3.12, 3.1); g.add(sign);
+    return g;
   },
   flag(L) {
     const B = new Builder();
     B.cyl(mat.white, 0.05, 0.08, 9, 0, 4.5, 0, 8);
-    B.box(mat.stone, 1.2, 0.4, 1.2, 0, 0.2, 0);
+    B.box(mat.stone, 1.3, 0.5, 1.3, 0, 0.12, 0); B.box(mat.concrete, 1.42, 0.08, 1.42, 0, 0.4, 0); B.cyl(MAT.steel, 0.1, 0.12, 0.3, 0, 0.55, 0, 12); B.put(MAT.brass, new THREE.SphereGeometry(0.09, 10, 8), 0, 9.05, 0);
+    B.pole(MAT.steel, 0.006, 0.006, [0.09, 1.2, 0], [0.06, 8.9, 0], 4); B.box(MAT.steel, 0.04, 0.16, 0.03, 0.09, 1.2, 0);
     const g = B.build(L);
     const flagGeo = new THREE.PlaneGeometry(2.2, 1.3, 12, 4);
     flagGeo.translate(1.1, 0, 0);
@@ -151,43 +163,69 @@ const BUILD = {
     g.userData.flagBase = flagGeo.attributes.position.array.slice();
     return g;
   },
+  // the fire tower: four timber legs crossed and braced, stairs winding up inside them, the lookout's cab all windows
+  // under a shingled roof, a railed walk round it
   firetower(L) {
-    const B = new Builder();
-    const H = 14;
-    for (const [x, z] of [[-2, -2], [2, -2], [2, 2], [-2, 2]]) {
-      const tilt = 0.06;
-      B.cyl(mat.logDark, 0.12, 0.16, H + 0.3, x * 0.86, H / 2, z * 0.86, 6, z > 0 ? -tilt : tilt, x > 0 ? tilt : -tilt);
+    const B = new Builder(), H = 14, at = (y) => 2.12 - 0.75 * y / H, C = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+    for (const [x, z] of C) { B.box(mat.concrete, 0.6, 0.7, 0.6, x * at(0), 0, z * at(0)); B.pole(mat.timber, 0.17, 0.14, [x * at(0), 0.2, z * at(0)], [x * at(H), H, z * at(H)], 10); }
+    const N = 4, dy = H / N;
+    for (let k = 0; k < N; k++) for (let i = 0; i < 4; i++) {
+      const [ax, az] = C[i], [bx, bz] = C[(i + 1) % 4], y0 = 0.4 + k * dy, y1 = Math.min(H, 0.4 + (k + 1) * dy) - 0.1, p = (cx, cz, y) => [cx * at(y), y, cz * at(y)];
+      B.beam(mat.timber, 0.08, 0.16, p(ax, az, y1), p(bx, bz, y1)); B.beam(mat.timber, 0.05, 0.13, p(ax, az, y0), p(bx, bz, y1)); B.beam(mat.timber, 0.05, 0.13, p(bx, bz, y0), p(ax, az, y1));
     }
-    for (let y = 2.5; y < H; y += 3) {
-      const s = 2 - (y / H) * 0.28;
-      for (const [w, d, x, z] of [[s * 2, 0.1, 0, -s], [s * 2, 0.1, 0, s], [0.1, s * 2, -s, 0], [0.1, s * 2, s, 0]]) B.box(mat.log, w, 0.12, d, x, y, z);
+    const F = 8, rise = (H - 0.1) / F;
+    for (let f = 0; f < F; f++) {
+      const s = f % 2 ? -1 : 1, z = (f % 2 ? 0.45 : -0.45), y0 = f * rise, r = at(y0) - 0.75, n = 9;
+      for (const e of [-0.36, 0.36]) { B.beam(mat.board, 0.05, 0.2, [-s * r, y0 + 0.04, z + e], [s * r, y0 + rise + 0.02, z + e]); }
+      B.beam(mat.board, 0.05, 0.06, [-s * r, y0 + 0.95, z + (f % 2 ? 0.36 : -0.36)], [s * r, y0 + rise + 0.95, z + (f % 2 ? 0.36 : -0.36)]);
+      for (let i = 0; i < n; i++) B.box(mat.board, 0.24, 0.04, 0.72, -s * r + 2 * s * r * (i + 0.7) / n, y0 + rise * (i + 1) / n, z, 0, 0, 0, B.roll() * 0.15);
+      B.box(mat.deck, 0.7, 0.06, 1.7, s * (r + 0.3), y0 + rise, 0);
     }
-    for (let i = 0; i < 4; i++) B.box(mat.log, 0.6, 0.08, 3.4, 0.9 - (i % 2) * 1.8, 1.8 + i * 3.1, 0.2, 0, i % 2 ? 0.85 : -0.85);
-    B.box(mat.logDark, 4.2, 0.2, 4.2, 0, H, 0);
-    B.box(mat.white, 3.4, 1.0, 3.4, 0, H + 0.6, 0);
-    B.box(mat.glass, 3.42, 0.9, 3.42, 0, H + 1.55, 0);
-    B.put(mat.red, new THREE.ConeGeometry(3.1, 1.4, 4), 0, H + 2.7, 0, Math.PI / 4);
+    // the cab
+    for (const x of [-1.9, -0.65, 0.65, 1.9]) B.box(mat.timber, 0.12, 0.2, 4.6, x, H, 0);
+    B.box(mat.deck, 4.7, 0.07, 4.7, 0, H + 0.13, 0); for (const s of [-1, 1]) { B.box(mat.timber, 4.7, 0.16, 0.05, 0, H + 0.1, s * 2.35); B.box(mat.timber, 0.05, 0.16, 4.7, s * 2.35, H + 0.1, 0); }
+    for (const s of [-1, 1]) for (const [x, z] of [[-1, s], [s, 1]]) B.railing(mat.board, x === s && z === 1 ? [s * 2.28, H + 0.16, -2.28] : [-2.28, H + 0.16, s * 2.28], x === s && z === 1 ? [s * 2.28, H + 0.16, 2.28] : [2.28, H + 0.16, s * 2.28], 1.0, { posts: 3 });
+    B.box(mat.siding, 3.0, 1.05, 3.0, 0, H + 0.68, 0);
+    for (let i = 0; i < 4; i++) B.on(Math.sin(i * Math.PI / 2) * 1.5, 0, Math.cos(i * Math.PI / 2) * 1.5, i * Math.PI / 2, () => {
+      B.window(2.76, 1.05, 0, H + 1.8, { glass: MAT.roomBare, casing: mat.green, sash: MAT.trim, bars: [4, 1], cased: 0.12 });
+      if (!i) B.door(0.75, 1.0, 0.7, H + 0.18, { leaf: mat.green, casing: mat.green, light: false, cased: 0.05 });
+    });
+    B.hip(3.1, 3.1, H + 2.45, 1.25, { cover: mat.shingle, under: mat.board, timber: mat.board, trim: mat.green, over: 0.75 });
+    B.pole(MAT.steel, 0.03, 0.015, [0, H + 3.6, 0], [0, H + 5.6, 0], 6); B.box(MAT.steel, 0.5, 0.02, 0.02, 0, H + 5.0, 0); B.box(MAT.steel, 0.35, 0.02, 0.02, 0, H + 5.3, 0);
     return B.build(L);
   },
+  // the old mine: a timbered mouth in a slate face, its sets going back into the dark, rails out to a tipped-up spoil heap,
+  // an ore tub on them
   mine(L) {
     const B = new Builder();
-    B.box(mat.dark, 3.2, 3.0, 2.5, 0, 1.4, 1.2);
-    for (const x of [-1.8, 1.8]) B.box(mat.logDark, 0.4, 3.6, 0.4, x, 1.8, 0);
-    B.box(mat.logDark, 4.4, 0.45, 0.5, 0, 3.7, 0);
-    B.box(mat.stone, 9, 4.5, 3, 0, 1.6, 2.2);
-    for (const x of [-0.5, 0.5]) B.box(mat.steel, 0.08, 0.08, 9, x, 0.05, -4.2);
-    for (let z = -8; z <= 0; z += 0.8) B.box(mat.logDark, 1.4, 0.06, 0.2, 0, 0.02, z);
-    B.box(mat.steel, 1.3, 0.8, 1.7, 0, 0.75, -4.5);
-    for (const [x, z] of [[-0.5, -5.1], [0.5, -5.1], [-0.5, -3.9], [0.5, -3.9]]) B.cyl(mat.dark, 0.18, 0.18, 0.1, x, 0.25, z, 8, 0, Math.PI / 2);
-    B.put(mat.stone, new THREE.ConeGeometry(4, 2.2, 7), -6, 1.0, -3);
-    return B.build(L);
+    B.box(mat.stone, 3.2, 4.6, 3.2, -3.3, 1.6, 2.3); B.box(mat.stone, 3.2, 4.4, 3.2, 3.3, 1.5, 2.3); B.box(mat.stone, 4.4, 1.6, 3.2, 0, 3.9, 2.3, 0, 0, 0.05);
+    B.box(mat.dark, 3.6, 3.4, 0.1, 0, 1.6, 3.6); for (const s of [-1, 1]) B.box(mat.siding, 0.06, 3.1, 3.0, s * 1.68, 1.5, 2.1, 0, 0, 0, -0.3); B.box(mat.board, 3.4, 0.06, 3.0, 0, 3.12, 2.1, 0, 0, 0, -0.3);
+    for (let k = 0; k < 4; k++) { const z = 0.35 + k * 0.95, t = -0.05 - k * 0.12; for (const s of [-1, 1]) B.pole(mat.timber, 0.17, 0.15, [s * 1.62, -0.2, z], [s * 1.45, 3.0, z], 9, t); B.pole(mat.timber, 0.19, 0.19, [-1.95, 3.12, z], [1.95, 3.12, z], 9, t); }
+    B.box(mat.timber, 2.2, 0.42, 0.06, 0, 3.72, 0.55); B.on(0, 0, 0.62, Math.PI, () => { B.lantern(-1.05, 2.75); });
+    for (const x of [-0.42, 0.42]) { B.box(mat.steel, 0.05, 0.1, 13, x, 0.07, -2.6); B.box(mat.steel, 0.11, 0.02, 13, x, 0.02, -2.6); } for (let z = -8.6; z <= 3.4; z += 0.72) B.box(mat.timber, 1.35, 0.11, 0.2, B.roll() * 0.04, 0.0, z, B.roll(1) * 0.06, 0, 0, B.roll(2) * 0.2);
+    // the tub: a riveted iron box on its frame, ore in it
+    B.box(mat.rust, 1.05, 0.72, 0.05, 0, 0.86, -5.35); B.box(mat.rust, 1.05, 0.72, 0.05, 0, 0.86, -3.75); for (const s of [-1, 1]) B.box(mat.rust, 0.05, 0.72, 1.6, s * 0.52, 0.86, -4.55); B.box(mat.steel, 0.9, 0.12, 1.7, 0, 0.45, -4.55);
+    for (const s of [-1, 1]) for (const z of [-5.1, -4.0]) { B.cyl(mat.steel, 0.2, 0.2, 0.06, s * 0.42, 0.31, z, 14, 0, Math.PI / 2); B.cyl(mat.steel, 0.23, 0.23, 0.02, s * 0.38, 0.31, z, 14, 0, Math.PI / 2); }
+    for (let i = 0; i < 22; i++) { const g = new THREE.DodecahedronGeometry(0.13 + 0.07 * Math.abs(B.roll(i)), 0); B.put(mat.stone, g, B.roll(i + 1) * 0.36, 1.18 + 0.1 * B.roll(i + 2), -4.55 + B.roll(i + 3) * 0.62, i, i * 2.1, 0, -0.35); }
+    const heap = new THREE.PlaneGeometry(9, 9, 22, 22).rotateX(-Math.PI / 2), P = heap.attributes.position;
+    for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), r = Math.hypot(x / 4.3, z / 4.3), a = Math.atan2(z, x); P.setY(i, 2.5 * Math.max(0, 1 - r * (1 + 0.1 * Math.sin(a * 3) + 0.06 * Math.sin(a * 5 + 1))) + (0.16 * Math.sin(x * 4.1 + z) * Math.sin(z * 3.7 - x)) * Math.max(0, 1 - r) - 0.15); }
+    heap.computeVertexNormals(); delete heap.parameters; B.put(mat.spoil, heap, -6, 0, -3.2);
+    const g = B.build(L), sign = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.36, 0.03), new THREE.MeshStandardMaterial({ map: signTexture('ADIT No. 2', 1024, 176), roughness: 0.85 }));
+    sign.position.set(0, 3.72, 0.51); sign.rotation.y = Math.PI; g.add(sign);
+    return g;
   },
+  // the summit lookout: a slate tower with a door, a timber deck and its railing on top, a spyglass; a cairn beside it
   lookout(L) {
     const B = new Builder();
-    B.box(mat.stone, 4, 2.6, 4, 0, 1.3, 0);
-    B.box(mat.logDark, 4.6, 0.25, 4.6, 0, 2.7, 0);
-    B.box(mat.dark, 0.9, 1.8, 0.1, 0, 0.9, 2.03);
-    for (let i = 0; i < 5; i++) B.put(mat.stone, new THREE.DodecahedronGeometry(0.5 - i * 0.07), 5, 0.4 + i * 0.6, 3, i);
+    B.box(mat.stone, 4, 3.0, 4, 0, 1.1, 0); B.box(mat.stone, 4.3, 0.7, 4.3, 0, 0, 0); for (const x of [-2, -0.7, 0.7, 2]) B.box(mat.timber, 0.16, 0.2, 5.0, x, 2.68, 0);
+    B.box(mat.deck, 4.9, 0.07, 4.9, 0, 2.82, 0);
+    for (const s of [-1, 1]) { B.box(mat.timber, 4.9, 0.18, 0.06, 0, 2.76, s * 2.45); B.box(mat.timber, 0.06, 0.18, 4.9, s * 2.45, 2.76, 0); B.railing(mat.board, [-2.35, 2.85, s * 2.35], [2.35, 2.85, s * 2.35], 1.0, { posts: 3 }); B.railing(mat.board, [s * 2.35, 2.85, -2.35], [s * 2.35, 2.85, 2.35], 1.0, { posts: 3 }); }
+    B.on(0, 0, 2, 0, () => { B.door(0.9, 1.9, 0, 0.36, { leaf: mat.board, casing: mat.timber, step: mat.concrete }); B.lantern(0.75, 1.9); });
+    for (const s of [-1, 1]) B.on(s * 2, 0, 0, s * Math.PI / 2, () => B.window(0.6, 0.7, 0, 1.6, { casing: mat.timber, sash: MAT.trim }));
+    B.pole(mat.steel, 0.05, 0.04, [1.5, 2.85, 1.7], [1.5, 3.95, 1.7], 8); B.pole(MAT.brass, 0.05, 0.075, [1.45, 4.0, 1.45], [1.6, 4.08, 2.1], 12);
+    B.box(mat.timber, 1.6, 0.06, 0.4, -1.0, 3.3, -1.9); for (const x of [-1.6, -0.4]) B.box(mat.timber, 0.08, 0.42, 0.34, x, 3.06, -1.9);
+    // (flat stones piled up, each its own)
+    for (let i = 0; i < 9; i++) { const g = new THREE.DodecahedronGeometry(0.62 - i * 0.055, 0); g.scale(1, 0.42, 0.9); delete g.parameters; B.put(mat.stone, g, 5 + B.roll(i) * 0.05, 0.12 + i * 0.29, 3 + B.roll(i + 1) * 0.05, i * 1.7, B.roll(i) * 0.12); }
     return B.build(L);
   },
   // a lighthouse on the point: a tapering tower in white and red bands, its gallery and lantern room, the keeper's
@@ -197,17 +235,21 @@ const BUILD = {
     const H = 24, bands = 6, r0 = 3.1, r1 = 2.0;
     for (let k = 0; k < bands; k++) {
       const a = r0 + (r1 - r0) * k / bands, b = r0 + (r1 - r0) * (k + 1) / bands;
-      B.cyl(k % 2 ? mat.red : mat.white, b, a, H / bands, 0, H / bands * (k + 0.5), 0, 20);
+      B.cyl(k % 2 ? mat.redwash : mat.white, b, a, H / bands, 0, H / bands * (k + 0.5), 0, 28);
     }
-    B.cyl(mat.dark, 2.7, 2.7, 0.3, 0, H + 0.15, 0, 20);                       // the gallery
-    for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; B.box(mat.dark, 0.06, 1.0, 0.06, Math.cos(a) * 2.6, H + 0.8, Math.sin(a) * 2.6); }
-    B.cyl(mat.dark, 2.62, 2.62, 0.06, 0, H + 1.28, 0, 20);                   // its rail
-    B.cyl(mat.glass, 1.45, 1.45, 2.2, 0, H + 1.4, 0, 12);                     // the lantern room
-    B.cyl(mat.red, 0.25, 1.75, 1.3, 0, H + 3.15, 0, 12);                      // its roof
-    B.cyl(mat.dark, 0.06, 0.06, 1.2, 0, H + 4.3, 0, 4);                       // the vane's rod
-    B.box(mat.white, 6.5, 3.2, 5, 6.8, 1.6, 0);                               // the keeper's house
-    B.box(mat.red, 7.1, 0.25, 5.6, 6.8, 3.3, 0);
-    B.box(mat.dark, 1.0, 2.0, 0.1, 6.8, 1.0, 2.53);
+    B.box(mat.stone, 7.4, 0.9, 7.4, 0, -0.1, 0);
+    for (const [y, a] of [[5.5, 0], [10.5, Math.PI / 2], [15.5, Math.PI], [19.5, 0]]) B.on(Math.sin(a) * (r0 - (r0 - r1) * y / H - 0.03), 0, Math.cos(a) * (r0 - (r0 - r1) * y / H - 0.03), a, () => B.window(0.55, 0.95, 0, y, { glass: MAT.roomBare, out: 0.06 }));
+    B.on(0, 0, r0 - 0.06, 0, () => B.door(1.0, 2.1, 0, 0.36, { leaf: mat.green, light: false, out: 0.1, step: mat.concrete }));
+    B.cyl(mat.concrete, 2.75, 2.3, 0.45, 0, H + 0.08, 0, 28);                 // the gallery, its rail
+    for (let k = 0; k < 28; k++) { const a = k / 28 * Math.PI * 2; B.cyl(MAT.iron, 0.018, 0.018, 1.0, Math.cos(a) * 2.6, H + 0.8, Math.sin(a) * 2.6, 5); }
+    for (const y of [0.75, 1.3]) B.put(MAT.iron, new THREE.TorusGeometry(2.6, 0.03, 6, 36), 0, H + y, 0, 0, Math.PI / 2);
+    B.cyl(mat.glass, 1.42, 1.42, 2.2, 0, H + 1.4, 0, 12); for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; B.box(mat.white, 0.05, 2.2, 0.07, Math.sin(a) * 1.44, H + 1.4, Math.cos(a) * 1.44, a); }   // the lantern room
+    B.cyl(mat.redwash, 0.25, 1.75, 1.2, 0, H + 3.1, 0, 20); B.put(mat.redwash, new THREE.SphereGeometry(0.32, 12, 8), 0, H + 3.8, 0); B.cyl(MAT.iron, 0.03, 0.03, 1.2, 0, H + 4.5, 0, 5);
+    // the keeper's house
+    B.box(mat.white, 6.5, 3.2, 5, 6.8, 1.6, 0); B.box(mat.concrete, 6.8, 0.6, 5.3, 6.8, 0.1, 0);
+    B.on(6.8, 0, 0, 0, () => B.hip(6.5, 5, 3.2, 1.7, { cover: mat.tiles, under: mat.board, timber: mat.timber, over: 0.6 }));
+    B.on(6.8, 0, 2.5, 0, () => { B.door(0.95, 2.05, 0, 0.42, { leaf: mat.green, step: mat.concrete }); for (const x of [-2, 2]) B.window(0.95, 1.1, x, 1.75, { casing: mat.green, sash: MAT.trim }); B.lantern(0.85, 2.3); });
+    B.on(10.05, 0, 0, Math.PI / 2, () => { for (const x of [-1.2, 1.2]) B.window(0.9, 1.0, x, 1.75, { casing: mat.green, sash: MAT.trim }); });
     const g = B.build(L);
     const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.7, 12, 10), new THREE.MeshStandardMaterial({ color: 0xfff2c0, emissive: 0xffe8a0, emissiveIntensity: 2.5 }));
     lamp.position.set(0, H + 1.4, 0);
@@ -217,9 +259,14 @@ const BUILD = {
   mast(L) {
     const B = new Builder();
     const H = 26;
-    for (const [x, z] of [[-0.6, -0.6], [0.6, -0.6], [0, 0.7]]) B.cyl(mat.steel, 0.05, 0.08, H, x * 0.5, H / 2, z * 0.5, 5, z * 0.02, -x * 0.02);
-    for (let y = 1; y < H; y += 1.6) B.cyl(mat.steel, 0.025, 0.025, 1.1, 0, y, 0, 4, 0, Math.PI / 2 + (y % 3.2 > 1.6 ? 0.6 : -0.6));
-    B.box(mat.white, 2, 1.6, 1.6, 2.5, 0.8, 0);
+    // (a lattice of galvanised tube, three-sided, its dishes and aerials, the guys; the equipment hut at its foot)
+    const at = (k, y) => { const a = k * Math.PI * 2 / 3 + 0.5, r = 0.62 - 0.32 * y / H; return [Math.sin(a) * r, y, Math.cos(a) * r]; };
+    B.box(mat.concrete, 1.9, 0.5, 1.9, 0, 0, 0);
+    for (let k = 0; k < 3; k++) { B.pole(MAT.steel, 0.055, 0.04, at(k, 0.2), at(k, H), 7); for (let y = 0.4, i = 0; y < H - 1; y += 1.1, i++) { B.pole(MAT.steel, 0.017, 0.017, at(k, y), at(k + 1, y), 4); B.pole(MAT.steel, 0.017, 0.017, at(i % 2 ? k : k + 1, y), at(i % 2 ? k + 1 : k, y + 1.1), 4); } B.pole(MAT.steel, 0.012, 0.012, at(k, H * 0.75), [at(k, 0)[0] * 15, 0, at(k, 0)[2] * 15], 4); }
+    for (const [y, a, r] of [[H - 4, 0.6, 0.55], [H - 7, 2.4, 0.8], [H - 9.5, 4.2, 0.6]]) { const d = new THREE.SphereGeometry(r, 16, 6, 0, Math.PI * 2, 0, 0.75); d.rotateX(-Math.PI / 2); d.translate(0, 0, r); B.put(mat.dish, d, Math.sin(a) * 0.5, y, Math.cos(a) * 0.5, a + Math.PI); B.cyl(MAT.steel, 0.02, 0.02, 0.4, Math.sin(a) * 0.4, y, Math.cos(a) * 0.4, 5, Math.PI / 2, 0, a); }
+    for (const y of [H - 2, H - 1]) B.pole(MAT.steel, 0.012, 0.012, [-0.7, y, 0], [0.7, y, 0], 4);
+    B.box(mat.concrete, 2.3, 0.4, 1.9, 2.5, 0.05, 0); B.box(mat.white, 2, 1.9, 1.6, 2.5, 1.15, 0); B.box(mat.tin, 2.4, 0.06, 2.0, 2.5, 2.14, 0, 0, 0.05);
+    B.on(2.5, 0, 0.8, 0, () => { B.door(0.8, 1.7, -0.4, 0.25, { leaf: mat.steel, light: false }); for (let i = 0; i < 6; i++) B.box(MAT.steel, 0.5, 0.05, 0.03, 0.55, 1.1 + i * 0.08, 0.02, 0, 0.5); });
     const g = B.build(L);
     const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), new THREE.MeshStandardMaterial({ color: 0xff3020, emissive: 0xff2010, emissiveIntensity: 3 }));
     lamp.position.set(0, H + 0.3, 0);
@@ -302,45 +349,90 @@ const BUILD = {
   },
   // a log pile at the roadside: long stems stacked in a pyramid between stakes, their cut ends pale
   logs(L) {
-    const B = new Builder(), len = 8, r = 0.26, rows = [5, 4, 3, 2];
+    const B = new Builder(), len = 8, R = 0.26, rows = [5, 4, 3, 2];
     rows.forEach((n, row) => {
       for (let i = 0; i < n; i++) {
-        const x = (i - (n - 1) / 2) * r * 2.02, y = r + row * r * 1.75, k = (i + row) % 3;
-        B.cyl(k === 0 ? mat.logDark : mat.log, r * (0.9 + 0.1 * ((i * 7 + row) % 3)), r, len + ((i + row) % 2) * 0.6, x, y, 0, 8, Math.PI / 2);
-        for (const z of [-len / 2 - 0.3, len / 2 + 0.3]) B.cyl(mat.white, r * 0.85, r * 0.85, 0.04, x, y, z, 8, Math.PI / 2);
+        const x = (i - (n - 1) / 2) * R * 2.02, y = R + row * R * 1.75, r = R * (0.92 + 0.08 * B.roll(i)), l = len / 2 + B.roll(i + 1) * 0.3, e = B.roll(i + 2) * 0.25, tone = B.roll(3) * 0.18;
+        B.pole(mat.bark, r, r * 0.93, [x, y, e - l], [x, y, e + l], 12, tone);
+        B.disc(mat.sawn, r * 0.95, x, y, e + l + 0.004, 0, B.roll() * 0.2, 12); B.disc(mat.sawn, r * 0.95, x, y, e - l - 0.004, Math.PI, B.roll() * 0.2, 12);
       }
     });
-    for (const x of [-1.6, 1.6]) for (const z of [-2.5, 2.5]) B.cyl(mat.logDark, 0.1, 0.12, 2.2, x, 1.0, z, 6, 0, x > 0 ? -0.08 : 0.08);
+    for (const x of [-1.6, 1.6]) for (const z of [-2.5, 2.5]) B.pole(mat.log, 0.1, 0.08, [x * 0.97, -0.3, z], [x * 1.05, 2.1, z], 9);
     return B.build(L);
   },
   // the sawmill: an open shed on posts under a tin roof, the saw bench through it with its blade, a log deck at
   // one end and the sawdust heap at the other
   sawmill(L) {
     const B = new Builder(), w = 14, d = 9, H = 4.2;
-    for (const [x, z] of [[-6, -4], [0, -4], [6, -4], [-6, 4], [0, 4], [6, 4]]) B.cyl(mat.logDark, 0.16, 0.18, H, x, H / 2, z, 7);
-    for (const z of [-4, 4]) B.cyl(mat.log, 0.14, 0.14, w + 0.4, 0, H, z, 7, 0, Math.PI / 2);
-    gableRoof(B, w, d, H, 1.5, mat.tin, 0.7);
-    B.box(mat.logDark, 9, 0.7, 1.2, 0, 0.55, 0);
-    for (let x = -4; x <= 4; x += 2) B.box(mat.steel, 0.1, 0.1, 1.3, x, 0.95, 0);
-    B.put(mat.steel, new THREE.CylinderGeometry(0.75, 0.75, 0.04, 24), 0.5, 1.2, 0, 0, Math.PI / 2);
-    B.box(mat.red, 1.0, 0.8, 0.8, 0.5, 1.35, 1.2);
-    B.cyl(mat.log, 0.32, 0.32, 6, -3.5, 1.25, 0, 8, 0, Math.PI / 2);
-    for (let i = 0; i < 4; i++) B.cyl(i % 2 ? mat.log : mat.logDark, 0.3, 0.3, 7, -10, 0.3 + (i > 2 ? 0.55 : 0), -2.2 + (i % 3) * 0.62, 8, Math.PI / 2, 0, Math.PI / 2);
-    B.put(mat.white, new THREE.ConeGeometry(2.2, 1.6, 10), 9.5, 0.7, 1.5);
-    for (let i = 0; i < 5; i++) B.box(mat.log, 3.2, 0.06, 0.24, 9.5, 0.12 + i * 0.07, -2.5 + i * 0.05, 0.1 * i);
+    for (const x of [-6, 0, 6]) for (const z of [-4, 4]) {
+      B.box(mat.concrete, 0.5, 0.6, 0.5, x, 0.05, z); B.box(mat.timber, 0.26, H - 0.3, 0.26, x, 0.3 + (H - 0.3) / 2, z);
+      for (const s of [-1, 1]) if (Math.abs(x + s) < 6.6) B.beam(mat.timber, 0.12, 0.12, [x, H - 1.1, z], [x + s * 0.95, H - 0.1, z]);
+    }
+    // (the roof's ridge runs along the shed; its trusses across it)
+    for (const z of [-4, 4]) B.box(mat.timber, w + 0.5, 0.26, 0.2, 0, H, z);
+    const R = 1.7; for (const x of [-6, -3, 0, 3, 6]) { B.box(mat.timber, 0.12, 0.18, d - 0.6, x, H + 0.12, 0); B.beam(mat.timber, 0.1, 0.16, [x, H + 0.1, -4.4], [x, H + R, 0]); B.beam(mat.timber, 0.1, 0.16, [x, H + 0.1, 4.4], [x, H + R, 0]); B.box(mat.timber, 0.1, R, 0.1, x, H + R / 2, 0); for (const s of [-1, 1]) B.beam(mat.timber, 0.08, 0.1, [x, H + 0.2, 0], [x, H + R * 0.55, s * 1.95]); }
+    B.on(0, 0, 0, Math.PI / 2, () => { B.gable(d, w, H + 0.12, R, { cover: mat.rust, timber: mat.board, over: 0.7, front: 0.6, back: 0.6, thick: 0.045, every: 1.5 }); });
+    // the headrig: rails on sleepers, the carriage with a log dogged on it, part squared; the great blade in its guard;
+    // the engine, its flywheel and belt; the rollers the boards come off on
+    for (let x = -6.6; x <= 5; x += 0.75) B.box(mat.timber, 0.16, 0.14, 1.5, x, 0.12, -0.35, 0, 0, 0, B.roll() * 0.2); for (const z of [-0.85, 0.15]) B.box(mat.steel, 11.8, 0.09, 0.06, -0.8, 0.24, z);
+    B.box(mat.timber, 5.2, 0.16, 1.05, -3.2, 0.52, -0.35); for (const x of [-5.4, -3.2, -1.0]) { for (const z of [-0.85, 0.15]) B.cyl(mat.steel, 0.14, 0.14, 0.07, x, 0.4, z, 12, Math.PI / 2); B.box(mat.red, 0.12, 0.9, 0.1, x + 0.2, 1.0, -0.86); }
+    B.pole(mat.bark, 0.37, 0.33, [-5.9, 0.97, -0.42], [-0.7, 0.95, -0.42], 14, 0); for (const [x, s] of [[-5.905, -1], [-0.695, 1]]) B.disc(mat.sawn, 0.34, x, 0.96, -0.42, s * Math.PI / 2, 0.1, 14); B.box(mat.pale, 5.22, 0.5, 0.02, -3.3, 0.97, -0.07);
+    const saw = new THREE.CylinderGeometry(0.72, 0.72, 0.012, 60); { const P = saw.attributes.position; for (let i = 0; i < P.count; i++) { const r = Math.hypot(P.getX(i), P.getZ(i)); if (r > 0.6 && (i % 2)) { P.setX(i, P.getX(i) * 0.93); P.setZ(i, P.getZ(i) * 0.93); } } saw.computeVertexNormals(); }
+    B.put(mat.blade, saw, 0.6, 0.95, 0.2, 0, Math.PI / 2); B.cyl(mat.steel, 0.12, 0.12, 0.12, 0.6, 0.95, 0.2, 12, Math.PI / 2); B.cyl(mat.steel, 0.04, 0.04, 1.6, 0.6, 0.95, 0.95, 8, Math.PI / 2);
+    B.box(mat.red, 1.75, 0.5, 0.16, 0.6, 0.45, 0.24); B.box(mat.red, 0.95, 0.2, 0.12, 0.72, 1.7, 0.2, 0, 0, -0.12); B.pole(mat.steel, 0.035, 0.035, [1.45, 0.2, 0.2], [1.45, 1.66, 0.2], 8); B.pole(mat.steel, 0.03, 0.03, [1.45, 1.64, 0.2], [1.1, 1.68, 0.2], 8);
+    B.box(mat.red, 1.25, 0.75, 0.8, 0.7, 0.62, 2.35); B.box(mat.steel, 0.9, 0.3, 0.6, 0.7, 1.12, 2.35); B.cyl(mat.dark, 0.05, 0.05, 1.5, 1.05, 1.9, 2.5, 8); for (let i = 0; i < 4; i++) B.cyl(mat.steel, 0.07, 0.07, 0.16, 0.42 + i * 0.19, 1.32, 2.35, 8);
+    B.put(mat.steel, new THREE.TorusGeometry(0.42, 0.05, 6, 22), 0.6, 0.85, 1.85); for (let k = 0; k < 3; k++) B.box(mat.steel, 0.8, 0.05, 0.04, 0.6, 0.85, 1.85, 0, 0, k * Math.PI / 3); B.box(MAT.rubber, 0.1, 0.012, 0.0, 0.6, 1.1, 1.6);
+    for (let x = 1.9; x <= 6.2; x += 0.6) { B.cyl(mat.steel, 0.06, 0.06, 0.9, x, 0.72, -0.2, 8, Math.PI / 2); for (const z of [-0.68, 0.28]) B.box(mat.steel, 0.05, 0.72, 0.05, x, 0.36, z); } for (const z of [-0.68, 0.28]) B.box(mat.steel, 4.6, 0.08, 0.05, 4.0, 0.7, z);
+    for (let i = 0; i < 3; i++) B.box(mat.pale, 3.6, 0.045, 0.26, 4.1, 0.81 + (i === 2 ? 0.046 : 0), -0.4 + (i % 2) * 0.29, B.roll() * 0.03);
+    // the log deck: skids, and bark-on logs waiting
+    for (const z of [-3.6, 0.6]) B.box(mat.timber, 3.4, 0.24, 0.26, -10, 0.1, z);
+    [[-11.2, 0], [-10.5, 0], [-9.85, 0], [-9.15, 0], [-10.85, 1], [-10.15, 1], [-9.5, 1], [-10.5, 2]].forEach(([x, k], i) => { const r = 0.31 + B.roll(i) * 0.035, y = 0.52 + k * 0.54, z0 = -5.0 + B.roll(i + 3) * 0.3, z1 = 1.9 + B.roll(i + 5) * 0.3; B.pole(mat.bark, r, r * 0.92, [x, y, z0], [x, y, z1], 12); B.disc(mat.sawn, r * 0.95, x, y, z1 + 0.005, 0, B.roll() * 0.15, 12); B.disc(mat.sawn, r * 0.95, x, y, z0 - 0.005, Math.PI, B.roll() * 0.15, 12); });
+    // boards stacked to dry, on stickers, their ends uneven; the sawdust where the blower throws it; a heap of slabs
+    for (const [sx, sz, len, cols, rows] of [[9.6, -2.6, 4.2, 6, 9], [9.4, -4.6, 3.6, 5, 6]]) for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) B.box(mat.pale, len + B.roll(c) * 0.14, 0.045, 0.21, sx + B.roll(r + c) * 0.05, 0.27 + r * 0.075, sz + (c - (cols - 1) / 2) * 0.235, 0, 0, 0, B.roll(c * 3 + r) * 0.22 - r * 0.005);
+      for (const f of [-0.4, 0, 0.4]) B.box(mat.board, 0.045, 0.03, cols * 0.235, sx + f * len, 0.307 + r * 0.075, sz);
+      if (!r) for (const f of [-0.35, 0.35]) B.box(mat.timber, 0.18, 0.22, cols * 0.24, sx + f * len, 0.13, sz);
+    }
+    const heap = new THREE.PlaneGeometry(6, 5.4, 26, 24).rotateX(-Math.PI / 2), P = heap.attributes.position;
+    for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), r = Math.hypot(x / 2.8, z / 2.5), a = Math.atan2(z, x); P.setY(i, 1.45 * Math.max(0, 1.06 - Math.hypot(r * (1 + 0.12 * Math.sin(a * 3 + 1) + 0.07 * Math.sin(a * 7)), 0.3)) ** 1.15 + 0.05 * Math.sin(x * 5 + z * 3) * Math.max(0, 1 - r) - 0.06); }
+    heap.computeVertexNormals(); delete heap.parameters; B.put(mat.dust, heap, 9.6, 0, 2.2);
+    for (let i = 0; i < 16; i++) { const y = 0.1 + Math.floor(i / 5) * 0.13; B.put(mat.bark, new THREE.CylinderGeometry(0.17, 0.15, 2.6 + B.roll(i) * 0.4, 7, 1, false, 0, Math.PI), 4.2 + B.roll(i + 1) * 0.35, y, -6.4 + (i % 5) * 0.28, 0.08 * B.roll(i + 2), 0, Math.PI / 2); }
     return B.build(L);
   },
+  // a cabin: log walls, cedar shingles, a covered stoop, a slate chimney
   cabin(L) {
-    const B = new Builder();
-    const top = logWalls(B, 6, 5, 2.6, 0.15);
-    gableRoof(B, 6, 5, top, 1.6, mat.tin, 0.4);
-    B.box(mat.dark, 0.9, 1.9, 0.1, 0, 1.0, 2.56);
-    B.box(mat.glass, 0.1, 0.8, 1.0, 3.06, 1.5, 0);
-    B.box(mat.stone, 0.8, 4.6, 0.8, -2.4, 2.3, -1.6);
+    const B = new Builder(), F = 0.3, W = { out: 0.19, casing: mat.board, sash: MAT.trim };
+    B.box(mat.stone, 6.25, 0.9, 5.25, 0, F - 0.45, 0);
+    const top = B.logWalls(6, 5, 2.55, { y0: F, r: 0.15, logs: [mat.logGrey, mat.log, mat.logDark], chink: mat.chink, ends: mat.sawn });
+    B.gable(6, 5, top, 1.95, { cover: mat.shingle, under: mat.board, timber: mat.log, wall: mat.siding, over: 0.55, front: 1.75, back: 0.45, thick: 0.11, trim: mat.timber });
+    B.on(0, 0, 2.5, 0, () => {
+      B.door(0.92, 1.95, 0, F + 0.02, { leaf: mat.board, casing: mat.timber, out: 0.19 });
+      for (const x of [-1.85, 1.85]) B.window(0.85, 0.85, x, F + 1.45, W);
+      B.lantern(0.85, F + 1.85, 0.15); B.window(0.6, 0.5, 0, top + 0.75, { casing: mat.board, sash: MAT.trim, out: 0.08 });
+    });
+    for (const s of [-1, 1]) B.on(s * 3, 0, 0, s * Math.PI / 2, () => B.window(1.0, 0.85, 0.3, F + 1.45, W));
+    // the stoop
+    B.box(mat.deck, 6.0, 0.06, 1.62, 0, F - 0.03, 3.3); B.box(mat.timber, 6.0, 0.18, 0.06, 0, F - 0.14, 4.1); for (const s of [-1, 1]) B.box(mat.timber, 0.06, 0.18, 1.55, s * 2.97, F - 0.14, 3.3);
+    B.box(mat.dark, 5.8, 0.5, 1.4, 0, F - 0.4, 3.25); B.box(mat.timber, 1.4, 0.055, 0.32, 0, 0.14, 4.3);
+    for (const s of [-1, 1]) { B.pole(mat.log, 0.11, 0.1, [s * 2.8, F, 3.95], [s * 2.8, top - 0.05, 3.95], 12); B.pole(mat.log, 0.05, 0.05, [s * 2.8, top - 0.65, 3.95], [s * 2.2, top - 0.08, 3.95], 8); }
+    B.cyl(mat.logDark, 0.12, 0.12, 6.5, 0, top + 0.03, 3.95, 12, 0, Math.PI / 2); for (const s of [-1, 1]) B.disc(mat.sawn, 0.115, s * 3.255, top + 0.03, 3.95, s * Math.PI / 2);
+    B.box(mat.stone, 0.9, 5.4, 0.9, -2.2, 2.7, -1.5); B.box(mat.concrete, 1.08, 0.1, 1.08, -2.2, 5.42, -1.5); B.cyl(MAT.rubber, 0.11, 0.13, 0.36, -2.2, 5.62, -1.5, 10);
     return B.build(L);
   },
 };
 
+// the small parts of the buildings (glazing bars, tools, gutters) drawn within this (m), gathered over squares of this
+const SMALL_FAR = 95, CELL = 90;
+/** The yards' built things (world/Yards.js): logs to sit on, firewood under its tin, the wood laid in the ring of stones. */
+const YARD = {
+  logseat(B) { B.pole(mat.bark, 0.24, 0.22, [-0.95, 0.15, 0], [0.95, 0.15, 0.02], 12); for (const s of [-1, 1]) B.disc(mat.sawn, 0.225, s * 0.955, 0.15, 0, s * Math.PI / 2, 0.05, 12); B.box(mat.pale, 1.88, 0.03, 0.26, 0, 0.372, 0, 0, 0, 0, -0.3); },
+  woodstack(B) {
+    for (const z of [-0.98, 0.98]) { B.box(mat.timber, 0.5, 0.08, 0.08, 0, 0.06, z); for (const x of [-0.2, 0.2]) B.box(mat.timber, 0.07, 1.25, 0.07, x, 0.62, z); }
+    for (let r = 0; r < 8; r++) for (let i = 0; i < 13; i++) { const q = 0.062 + 0.016 * B.roll(i), z = -0.86 + i * 0.144 + B.roll(r) * 0.012, y = 0.17 + r * 0.128; B.cyl(i % 4 ? mat.pale : mat.bark, q, q, 0.42 + 0.04 * B.roll(2), B.roll(4) * 0.02, y, z, 5 + (i % 3), 0, Math.PI / 2, 0, B.roll(5) * 0.3); }
+    B.box(mat.rust, 0.72, 0.02, 2.2, 0, 1.3, 0, 0, 0, 0.08);
+  },
+  firepit(B) { for (let i = 0; i < 7; i++) { const a = i * 0.9; B.pole(mat.bark, 0.045, 0.035, [Math.sin(a) * 0.36, 0.1, Math.cos(a) * 0.36], [-Math.sin(a) * 0.05, 0.42, -Math.cos(a) * 0.05], 7, -0.25); } B.glow('fire', 0, 0.75, 0); },
+};
 const BEAM_C = new THREE.Color(), BEAM_M = new THREE.Matrix4();
 
 export class Landmarks {
@@ -355,9 +447,10 @@ export class Landmarks {
   constructor(world, scene, { later = false } = {}) {
     this.group = new THREE.Group();
     scene.add(this.group);
-    this.flags = []; this.rotors = [];
+    this.flags = []; this.rotors = []; this.small = [];
     this.world = world;
-    this.todo = [...world.landmarks];
+    this.glows = [];                                                       // what is lit after dark: { id, x, y, z, kind } (render/CampLights.js)
+    this.todo = [...world.landmarks, ...(world.roadside || []).filter((t) => YARD[t.thing])];
     if (!later) this.buildSome(Infinity);
     // survey beacons: a striped post on a tripod, a lamp, and a tall soft beam to find it by. The map's beams are one
     // instanced mesh (each its colour and fade its own), its lamps two (those still to find, pulsing together, and those
@@ -446,20 +539,38 @@ void main() {
     const world = this.world, t0 = performance.now();
     while (this.todo.length) {
       const L0 = this.todo.shift();
+      if (L0.kind === 'thing') { const B = new Builder(); YARD[L0.thing](B); this.group.add(this.lit(B.build(L0), `${L0.thing} ${L0.x.toFixed(1)},${L0.z.toFixed(1)}`)); if (performance.now() - t0 > ms) break; continue; }
       const L = L0.type === 'station' && !L0.sign ? { ...L0, sign: world.map.station.name } : L0;
       // (Kerala's style of a building where it has one, or a building only Kerala has)
       const kerala = KERALA_BUILD[L.type] && (L.style === 'kerala' || !BUILD[L.type]);
       const b = kerala ? KERALA_BUILD[L.type](new Builder(), L) : BUILD[L.type]?.(L, world);
       if (b) {
-        this.group.add(b);
+        this.group.add(this.lit(b, `${L.type} ${Math.round(L.x)},${Math.round(L.z)}`));
         if (b.userData.flag) this.flags.push(b.userData);
         if (b.userData.rotor) this.rotors.push(b.userData.rotor);
       }
       if (performance.now() - t0 > ms) break;
     }
-    if (!this.todo.length && !this.merged) this.mergeStatic();
+    if (!this.todo.length && !this.merged) {
+      this.mergeStatic();
+      const at = this.glows.filter((q) => q.kind === 'fire').map((q) => [q.x, q.y - 0.68, q.z]);
+      if (at.length) this.group.add((this.fires = flames(at)));
+    }
     return !this.todo.length;
   }
+
+  /** A building's lights noted, those of a kind as one in their middle; the building. */
+  lit(b, id) {
+    b.updateMatrix();
+    for (const kind of new Set((b.userData.glows || []).map((q) => q.kind))) {
+      const of = b.userData.glows.filter((q) => q.kind === kind), p = of.reduce((a, q) => a.add(q.p), new THREE.Vector3()).divideScalar(of.length).applyMatrix4(b.matrix);
+      this.glows.push({ id: `${id} ${kind}`, kind, x: p.x, y: p.y, z: p.z });
+    }
+    return b;
+  }
+
+  /** What is lit within r of (x, z), in this map's frame, put in the world's (moved by dx, dz). */
+  glowsNear(x, z, r, out, dx = 0, dz = 0) { for (const q of this.glows) if (Math.hypot(q.x + dx - x, q.z + dz - z) < r) out.push({ ...q, x: q.x + dx, z: q.z + dz }); return out; }
 
   /**
    * The buildings' plain parts (each building is a mesh for each of its materials) made into one mesh for each material
@@ -469,7 +580,7 @@ void main() {
    */
   mergeStatic() {
     this.merged = true;
-    const keep = new Set(), by = new Map();
+    const keep = new Set(), by = new Map(), cells = new Map();
     for (const b of this.group.children) {
       if (b.userData.flag) keep.add(b.userData.flag);
       if (b.userData.rotor) b.userData.rotor.traverse((o) => keep.add(o));
@@ -479,22 +590,33 @@ void main() {
       for (const o of b.children) {
         const g = o.geometry;
         if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || keep.has(o) || !g || g.index || Array.isArray(o.material)) continue;
-        const names = Object.keys(g.attributes).filter((n) => n !== 'aH');
-        if (names.length !== 2 || !g.attributes.position || !g.attributes.normal || g.morphAttributes.position) continue;
+        const names = Object.keys(g.attributes).filter((n) => n !== 'aH' && n !== 'aT'), laid = o.material.userData.photo || o.material.userData.pane || o.material.userData.ends;
+        if (names.length !== (laid ? 3 : 2) || !g.attributes.position || !g.attributes.normal || g.morphAttributes.position) continue;
         if (!g.attributes.aH) g.setAttribute('aH', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));
-        if (!by.has(o.material)) by.set(o.material, []);
-        by.get(o.material).push({ o, b });
+        // (the small parts of the buildings by one another together: drawn when the camera is near them, update)
+        const at = o.userData.small ? `${Math.round(b.position.x / CELL)},${Math.round(b.position.z / CELL)}` : '';
+        if (!by.has(at)) by.set(at, new Map());
+        const m = by.get(at);
+        if (!m.has(o.material)) m.set(o.material, []);
+        m.get(o.material).push({ o, b });
       }
     }
-    for (const [material, list] of by) {
-      if (list.length < 2) continue;
-      const geos = list.map(({ o, b }) => { o.updateMatrix(); return o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(b.matrix, o.matrix)); });
-      const mesh = new THREE.Mesh(mergeGeometries(geos), material);
-      mesh.castShadow = list.some(({ o }) => o.castShadow); mesh.receiveShadow = list.some(({ o }) => o.receiveShadow);
-      mesh.name = 'buildings';
-      for (const g of geos) g.dispose();
-      for (const { o } of list) { o.parent.remove(o); o.geometry.dispose(); }
-      this.group.add(mesh);
+    for (const [at, mats] of by) {
+      const into = at ? new THREE.Group() : this.group;
+      if (at) { into.name = 'small parts'; cells.set(at, into); }
+      const box = new THREE.Box3();
+      for (const [material, list] of mats) {
+        if (!at && list.length < 2) continue;
+        const geos = list.map(({ o, b }) => { o.updateMatrix(); return o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(b.matrix, o.matrix)); });
+        const mesh = new THREE.Mesh(geos.length > 1 ? mergeGeometries(geos) : geos[0], material);
+        mesh.castShadow = list.some(({ o }) => o.castShadow); mesh.receiveShadow = list.some(({ o }) => o.receiveShadow);
+        mesh.name = 'buildings';
+        mesh.geometry.computeBoundingBox(); box.union(mesh.geometry.boundingBox);
+        if (geos.length > 1) for (const g of geos) g.dispose();
+        for (const { o } of list) { o.parent.remove(o); o.geometry.dispose(); }
+        into.add(mesh);
+      }
+      if (at) { this.group.add(into); this.small.push({ group: into, box }); }
     }
   }
 
@@ -527,6 +649,8 @@ void main() {
 
   update(camera, dt) {
     this.t += dt;
+    if (this.fires) this.fires.visible = this.fires.material.uniforms.uLit.value > 0.01;
+    for (const s of this.small) s.group.visible = s.box.distanceToPoint(camera.position) < SMALL_FAR;
     for (const r of this.rotors) r.rotation.z += r.userData.spin * dt;
     for (const f of this.flags) {
       const p = f.flag.geometry.attributes.position, base = f.flagBase;

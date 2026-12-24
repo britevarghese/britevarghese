@@ -17,7 +17,7 @@ import { packMap, unpackMap, fingerprint } from '../src/world/MapFile.js';
 
 const HERE = fileURLToPath(new URL('..', import.meta.url));
 /** What the maps are built by just now (as world/WorldLoader.js reckons it in the game). */
-export const versionNow = () => fingerprint(new URL('../src/world/BigWorldGen.js', import.meta.url).href, async (u) => fs.readFileSync(fileURLToPath(u), 'utf8'), async (n) => fs.readFileSync(path.join(HERE, 'public/assets/maps/coast', `${n}.bin`)));
+export const versionNow = () => fingerprint(['BigWorldGen', 'Breakables'].map((f) => new URL(`../src/world/${f}.js`, import.meta.url).href), async (u) => fs.readFileSync(fileURLToPath(u), 'utf8'), async (n) => fs.readFileSync(path.join(HERE, 'public/assets/maps/coast', `${n}.bin`)));
 
 /** One map built as the game's own worker builds it (world/worldWorker.js), its neighbours read from the folder. */
 export async function buildMap(id, dir) {

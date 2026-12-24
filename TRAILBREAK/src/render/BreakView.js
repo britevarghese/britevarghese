@@ -7,6 +7,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { KIND } from './Effects.js';
 import { GRADES } from '../world/Obstacles.js';
+import { THINGS } from '../world/Yards.js';
+import { YardBatch } from './Yard.js';
+import { photo, wake } from './Photos.js';
 
 const G = 9.81;
 const POOL = 140;                  // thrown pieces kept per kind of piece (the oldest at rest go first)
@@ -29,33 +32,35 @@ function canvasTex(w, h, draw) {
 function pieceKinds() {
   const std = (color, roughness, metalness = 0, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra });
   const cyl = (seg, along) => { const g = new THREE.CylinderGeometry(1, 1, 1, seg); return along ? g.rotateX(Math.PI / 2) : g.translate(0, 0.5, 0); };
-  const crateTex = canvasTex(128, 128, (g, w, h) => {
-    g.fillStyle = '#a58556'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 4; i++) { g.fillStyle = `rgba(70,45,20,${0.1 + rnd(i) * 0.1})`; g.fillRect(0, i * 32 + 30, w, 3); }
-    g.strokeStyle = '#6a5030'; g.lineWidth = 12; g.strokeRect(6, 6, w - 12, h - 12);
-    g.beginPath(); g.moveTo(10, 10); g.lineTo(w - 10, h - 10); g.stroke();
-  });
   // (a depth post, 2.1 m: white to 0.55 m, what a stock truck wades; yellow to 0.9, what a raised one does; red over it)
   const gaugeTex = canvasTex(64, 672, (g, w, h) => {
     const y = (m) => h * (1 - m / 2.1);
     for (const [a, b, c] of [[0, 0.55, '#f1f1ea'], [0.55, 0.9, '#f0b52a'], [0.9, 2.1, '#c8321f']]) { g.fillStyle = c; g.fillRect(0, y(b), w, y(a) - y(b)); }
     for (let d = 1; d < 21; d++) { g.fillStyle = d > 9 ? '#f6e9e2' : '#1b1b1b'; g.fillRect(0, y(d / 10) - 2, d % 5 ? w * 0.4 : w, d % 5 ? 4 : 7); }
   });
-  const drum = cyl(18, false), rib = (y) => new THREE.TorusGeometry(1.01, 0.025, 4, 18).rotateX(Math.PI / 2).translate(0, y, 0);
-  const steelDrum = mergeGeometries([drum, rib(0.33), rib(0.66)].map((g) => { const n = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(n.attributes)) if (k !== 'position' && k !== 'normal') n.deleteAttribute(k); return n; }));
+  // (the wood of them photographed: render/Photos.js; its grain along the piece)
+  const wood = (name, o) => { const m = photo(name, { lay: 'grain', foot: 0, ...o }); wake(m); return m; };
+  const grained = (g, along, round) => { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * round, u.getY(i) * along); return g; };
+  const slats = () => {
+    // a crate: boards round its sides with gaps between them, battens at the corners, a boarded lid (1 x 1 x 1)
+    const parts = [], put = (w, h, d, x, y, z, n) => { const g = new THREE.BoxGeometry(w, h, d).translate(x, y, z), p = g.attributes.position, N = g.attributes.normal, uv = g.attributes.uv, k = w >= h && w >= d ? 0 : h >= d ? 1 : 2, at = (i, j) => (j === 0 ? p.getX(i) : j === 1 ? p.getY(i) : p.getZ(i)); for (let i = 0; i < p.count; i++) { const f = Math.abs(N.getX(i)) > 0.5 ? 0 : Math.abs(N.getY(i)) > 0.5 ? 1 : 2, o = f === k ? (k + 1) % 3 : 3 - k - f; uv.setXY(i, at(i, f === k ? (k + 2) % 3 : k) * 0.43 + n * 0.37, at(i, o) * 0.43 + n * 0.0535 * 3); } parts.push(g); };
+    let n = 0;
+    for (let i = 0; i < 5; i++) { const y = 0.1 + i * 0.2; for (const s of [-1, 1]) { put(0.94, 0.175, 0.03, 0, y, s * 0.455, n++); put(0.03, 0.175, 0.94, s * 0.455, y, 0, n++); } put(0.175, 0.03, 0.97, -0.4 + i * 0.2, 0.985, 0, n++); }
+    for (const x of [-1, 1]) for (const z of [-1, 1]) { put(0.1, 1, 0.028, x * 0.44, 0.5, z * 0.484, n++); put(0.028, 1, 0.1, x * 0.484, 0.5, z * 0.44, n++); }
+    put(0.88, 0.96, 0.88, 0, 0.48, 0, n++);
+    return mergeGeometries(parts);
+  };
   const box01 = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
   return {
-    post: { geo: cyl(7, false), mat: std(0x8a7760, 0.95), lo: [-1, 0, -1], hi: [1, 1, 1], shadow: true },
-    rail: { geo: cyl(6, true), mat: std(0x8f7c63, 0.95), lo: [-1, -1, -0.5], hi: [1, 1, 0.5], shadow: true },
+    post: { geo: grained(cyl(9, false), 1.2, 0.4), mat: wood('log', { color: 0xc4b49c, gain: 2.2 }), lo: [-1, 0, -1], hi: [1, 1, 1], shadow: true },
+    rail: { geo: grained(cyl(8, true), 2.4, 0.35), mat: wood('log', { color: 0xc8b8a0, gain: 2.3 }), lo: [-1, -1, -0.5], hi: [1, 1, 0.5], shadow: true },
     bamboo: { geo: cyl(7, true), mat: std(0xc4b06a, 0.6), lo: [-1, -1, -0.5], hi: [1, 1, 0.5], shadow: true },
     bpost: { geo: cyl(7, false), mat: std(0xb09a58, 0.65), lo: [-1, 0, -1], hi: [1, 1, 1], shadow: true },
     band: { geo: cyl(7, false), mat: std(0xe8642a, 0.6), lo: [-1, 0, -1], hi: [1, 1, 1], shadow: false },
-    steel: { geo: steelDrum, mat: std(0xffffff, 0.5, 0.45), lo: [-1, 0, -1], hi: [1, 1, 1], shadow: true },
-    plastic: { geo: cyl(18, false), mat: std(0x2f63b0, 0.55), lo: [-1, 0, -1], hi: [1, 1, 1], shadow: true },
     gauge: { geo: box01, mat: std(0xffffff, 0.6, 0, { map: gaugeTex }), lo: [-0.5, 0, -0.5], hi: [0.5, 1, 0.5], shadow: true },
-    crate: { geo: box01, mat: std(0xffffff, 0.85, 0, { map: crateTex }), lo: [-0.5, 0, -0.5], hi: [0.5, 1, 0.5], shadow: true },
-    plank: { geo: new THREE.BoxGeometry(1, 1, 1), mat: std(0xa58556, 0.9), lo: [-0.5, -0.5, -0.5], hi: [0.5, 0.5, 0.5], shadow: true },
-    log: { geo: cyl(8, true), mat: std(0xffffff, 0.92), lo: [-1, -1, -0.5], hi: [1, 1, 0.5], shadow: true },
+    crate: { geo: slats(), mat: wood('lumber', { color: 0xc8b090, worn: 0.8 }), lo: [-0.5, 0, -0.5], hi: [0.5, 1, 0.5], shadow: true },
+    plank: { geo: grained(new THREE.BoxGeometry(1, 1, 1), 0.09, 0.6), mat: wood('lumber', { color: 0xc8b090 }), lo: [-0.5, -0.5, -0.5], hi: [0.5, 0.5, 0.5], shadow: true },
+    log: { geo: grained(cyl(8, true), 0.3, 0.3), mat: wood('lumber', { color: 0xd8c0a0 }), lo: [-1, -1, -0.5], hi: [1, 1, 0.5], shadow: true },
     stump: { geo: new THREE.CylinderGeometry(0.85, 1, 1, 9).translate(0, 0.5, 0), mat: std(0x5a4030, 0.95), lo: [-1, 0, -1], hi: [1, 1, 1], shadow: true },
   };
 }
@@ -88,12 +93,10 @@ function piecesOf(it, seed) {
       for (const z of [-0.6, 0.6]) out.push({ kind: 'post', p: [0, -0.3, z], s: [0.065, 2.3, 0.065], color: wood(z), mass: 10, ground: true });
       out.push({ kind: 'board', p: [0, 1.55, 0], s: [0.05, 0.46, 1.36], mass: 8 });
       break;
-    case 'barrel': {
-      const pal = [[0.62, 0.2, 0.13], [0.16, 0.34, 0.55], [0.26, 0.4, 0.22], [0.55, 0.38, 0.16]];
-      out.push({ kind: 'steel', p: [0, 0, 0], s: [0.29, 0.88, 0.29], color: pal[Math.floor(rnd(seed) * 4)], mass: 20 });
-      break;
-    }
-    case 'drum': out.push({ kind: 'plastic', p: [0, 0, 0], s: [0.29, 0.88, 0.29], color: [1, 1, 1], mass: 10 }); break;
+    // (the scanned things: render/Yard.js; a barrel or a water drum by the track is one of them too)
+    case 'barrel': out.push({ kind: 'thing', thing: rnd(seed) < 0.6 ? 'drum' : 'rustdrum', p: [0, 0, 0], s: [1, 1, 1], rot: [0, rnd(seed + 1) * 6, 0], mass: 20 }); break;
+    case 'drum': out.push({ kind: 'thing', thing: 'plasticdrum', p: [0, 0, 0], s: [1, 1, 1], rot: [0, rnd(seed + 1) * 6, 0], mass: 10 }); break;
+    case 'thing': if (!THINGS[it.thing].built) out.push({ kind: 'thing', thing: it.thing, p: it.flat ? [0, (it.up || 0) + THINGS[it.thing].lie[1], -THINGS[it.thing].lie[0]] : [0, it.up || 0, 0], s: [1, 1, 1], rot: [it.flat ? Math.PI / 2 : it.rx || 0, 0, 0], mass: THINGS[it.thing].mass }); break;
     case 'crate': out.push({ kind: 'crate', p: [0, 0, 0], s: [0.8, 0.8, 0.8], color: [1, 1, 1], mass: 25 }); break;
     case 'woodpile':
       for (const z of [-L / 2 - 0.05, L / 2 + 0.05]) out.push({ kind: 'post', p: [0, -0.2, z], s: [0.05, 1.05, 0.05], color: wood(z), mass: 2, ground: true });
@@ -181,7 +184,9 @@ export class BreakView {
     const items = world.roadside || [];
     this.items = items.map((it, j) => ({ it, pieces: piecesOf(it, j * 7.31 + 1), slots: [], boards: [] }));
     const counts = {};
-    for (const x of this.items) for (const p of x.pieces) if (p.kind !== 'board') counts[p.kind] = (counts[p.kind] || 0) + 1;
+    const things = {};
+    for (const x of this.items) for (const p of x.pieces) if (p.kind === 'thing') things[p.thing] = (things[p.thing] || 0) + 1; else if (p.kind !== 'board') counts[p.kind] = (counts[p.kind] || 0) + 1;
+    this.yard = new YardBatch(things, this.group);
     this.pieces = {};
     for (const k of Object.keys(this.kinds)) if (k !== 'stump') this.pieces[k] = new Pieces(this.kinds[k], counts[k] || 0, this.group);
     this.stumps = new Pieces(this.kinds.stump, STUMPS, this.group);
@@ -196,7 +201,7 @@ export class BreakView {
           this.group.add(b);
           x.boards.push(b);
           x.slots.push(null);
-        } else x.slots.push(this.pieces[p.kind].put(_m, p.color));
+        } else if (p.kind === 'thing') x.slots.push(this.yard.put(p.thing, _m)); else x.slots.push(this.pieces[p.kind].put(_m, p.color));
       }
     }
     for (const P of Object.values(this.pieces)) P.mesh.instanceMatrix.needsUpdate = true;
@@ -233,17 +238,19 @@ export class BreakView {
     const it = x.it;
     x.pieces.forEach((p, k) => {
       if (p.kind === 'board') { const b = x.boards[0]; if (e.quiet) { b.visible = false; return; } this.throwBoard(b, e, p); return; }
-      this.pieces[p.kind].hide(x.slots[k]);
+      const P = p.kind === 'thing' ? this.yard.mesh && this.yard.kind(p.thing) : this.pieces[p.kind];
+      if (!P || x.slots[k] < 0) return;
+      P.hide(x.slots[k]);
       if (e.quiet) return;
       // (a woodpile throws a share of its logs; the rest are the ones left lying under them)
       if (p.kind === 'log' && k % 3) return;
       this.pieceMatrix(it, p, _m);
       _m.decompose(_p, _q, _s);
-      this.throwPiece(this.pieces[p.kind], _p, _q, _s, p.color, p.mass, e);
+      this.throwPiece(P, _p, _q, _s, p.color, p.mass, e);
     });
     if (e.quiet) return;
     const near = camPos ? Math.max(0, 1 - camPos.distanceTo(_v.set(e.x, e.y, e.z)) / 120) : 1;
-    const kind = it.kind === 'barrel' ? 'metal' : it.kind === 'drum' ? 'plastic' : 'wood';
+    const kind = it.kind === 'thing' ? THINGS[it.thing].sound : it.kind === 'barrel' ? 'metal' : it.kind === 'drum' ? 'plastic' : 'wood';
     this.audio?.breakSound?.(kind, Math.min(1, 0.25 + e.v * 0.05) * near * near);
     if (kind === 'wood') this.splinters(e.x, e.y + 0.6, e.z, e, 10 + Math.round(Math.min(16, e.v * 1.5)), [0.6, 0.5, 0.36]);
     else this.effects.spawn(e.x, e.y + 0.2, e.z, e.dx * 0.5, 0.6, e.dz * 0.5, 0.35, 1.4, [0.55, 0.47, 0.38], 0.25, 1.2, 1.2, -0.2, KIND.PUFF);

@@ -1,0 +1,8 @@
+{
+  "drum": ["barrel_03", 900], "rustdrum": ["barrel_stove", 1100], "plasticdrum": ["Barrel_02", 900], "chest": ["wooden_crate_01", 1200], "tyre": ["old_tyre", 700], "rim": ["rusted_wheel_rim_01", 1100],
+  "jerrycan": ["metal_jerrycan", 900], "jerrygreen": ["metal_jerrycan_green", 900], "gas": ["propane_tank", 900], "toolchest": ["metal_tool_chest", 1300], "toolbox": ["metal_toolbox", 1000], "toolcart": ["tool_cart", 1500],
+  "vice": ["bench_vice_01", 900], "generator": ["portable_generator", 2200], "compressor": ["old_military_compressor", 2600], "welder": ["portable_welding_cart", 2200], "picnic": ["wooden_picnic_table", 1400],
+  "chair": ["plastic_monobloc_chair_01", 1000], "firepit": ["stone_fire_pit", 1300], "axe": ["wooden_axe", 500], "ladder": ["wooden_ladder", 1100], "bucket": ["wooden_bucket_02", 900], "powerbox": ["utility_box_01", 900],
+  "bin": ["metal_trash_can", 1300, "metal_trash_can"], "carton": ["cardboard_box_01", 700], "cement": ["cement_bag", 500], "crate": ["plastic_crate_02", 1800], "car": ["covered_car", 3000], "pot": ["planter_pot_clay", 600],
+  "barrier": ["concrete_road_barrier", 900], "stump": ["tree_stump_01", 1300]
+}

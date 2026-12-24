@@ -6,6 +6,7 @@
 // get out of the way of a truck that comes at them, and nobody is ever run over. Without the model they stand about, watch
 // the trucks and wave.
 import { DRIVER_IDS } from './Drivers.js';
+import { yardSeats } from '../world/Yards.js';
 
 const ALL = DRIVER_IDS.map((_, i) => i), TAU = Math.PI * 2, clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const wrap = (a) => a - TAU * Math.round(a / TAU);
@@ -26,11 +27,19 @@ const SPOTS = {
 };
 // the porches one can stand on, and what one can sit on (the porch's edge, a bench): in the building's frame, m
 const porch = (w, z0, z1, h) => ({ w: w / 2, z0, z1, h });
-const PORCH = { station: porch(10.6, 3.9, 6.9, 0.43), kerala: porch(10, 3.5, 6.1, 0.4), house: porch(6, 3, 5, 0.4) };
+const PORCH = { station: porch(10.6, 3.9, 6.9, 0.42), kerala: porch(10, 3.5, 6.1, 0.4), house: porch(6, 3, 5, 0.4), cabin: porch(6, 2.5, 4.1, 0.3), garage: porch(7.2, -3.2, 4.1, 0.06) };
 const SEATS = {
-  station: [[-3.3, 6.84, 0.43], [0.2, 6.84, 0.43], [3.2, 6.84, 0.43]], kerala: [[-3.4, 6.04, 0.4], [1.2, 6.04, 0.4]], house: [[-0.9, 4.94, 0.4], [1.2, 4.94, 0.4]],
+  station: [[-3.3, 6.84, 0.43], [2.5, 6.84, 0.43], [3.7, 6.84, 0.43]], kerala: [[-3.4, 6.04, 0.4], [1.3, 6.04, 0.4]], house: [[-1.5, 4.94, 0.4], [1.4, 4.94, 0.4]],
   chaistall: [[-0.6, 3.05, 0.49], [0.6, 3.05, 0.49]], busstop: [[-0.8, -0.42, 0.52], [0.5, -0.42, 0.52]],
 };
+
+// Where the work is: by a workshop's bench, a mill's rollers, the counter ([x, z, which way]), and the way in to it from
+// outside, if it is within walls; whose work it is. And how likely someone is already sat by a building's fire or table.
+const BENCH = {
+  garage: { door: [0.9, 4.2], at: [[-1.9, -1.72, Math.PI], [-0.6, -1.72, Math.PI], [0.7, -1.72, Math.PI], [-2.35, -0.6, -Math.PI / 2]] }, sawmill: { at: [[4.7, 1.2, Math.PI], [3.0, 1.2, Math.PI]] },
+  chaistall: { at: [[-0.75, 0.62, 0], [0.35, 0.6, 0]] },
+};
+const TRADE = new Set(['mechanic', 'sawyer', 'seller']), SAT = { station: 0.85, cabin: 0.45, sawmill: 0.4, lookout: 0.35, teafactory: 0.5 };
 
 // (dressed for the work, at the mills, the garages and behind the counter)
 const HANDS = ['tomas', 'walter', 'ravi', 'marcus', 'kenji'].map((k) => DRIVER_IDS.indexOf(k)), AT_WORK = new Set(['garage', 'sawmill']);
@@ -55,16 +64,35 @@ export function folkOf(world, landmarks, keep = []) {
       let who = from[start];
       for (let j = 0; j < from.length; j++) if (!here.has(from[(start + j) % from.length])) { who = from[(start + j) % from.length]; break; }
       here.add(who); late.push(who);
-      out.push({ id: DRIVER_IDS[who], x, z, yaw: wrap((L.yaw || 0) + S.face), deck: !!S.deck, stay: !!S.stay, job: S.job, by: `${L.type} ${Math.round(L.x)},${Math.round(L.z)}`, ...byThem(L), stance: roll(L.x, L.z, k + 23), seed: roll(L.x, L.z, k + 31) });
+      out.push({ id: DRIVER_IDS[who], x, z, yaw: wrap((L.yaw || 0) + S.face), deck: !!S.deck, stay: !!S.stay, job: S.job, by: `${L.type} ${Math.round(L.x)},${Math.round(L.z)}`, ...byThem(L, world), stance: roll(L.x, L.z, k + 23), seed: roll(L.x, L.z, k + 31) });
+    }
+  }
+  // someone sat by the fire already, or at the table (after all the rest: whose truck stands by a building is as it was)
+  for (const L of landmarks) {
+    if (!(roll(L.x, L.z, 41) < (SAT[L.type] || 0))) continue;
+    const T = byThem(L, world), from = Math.floor(roll(L.x, L.z, 42) * T.seats.length);
+    for (let j = 0; j < T.seats.length; j++) {
+      const k = (from + j) % T.seats.length, q = T.seats[k], x = q[0] + Math.sin(q[3]) * (q[4]?.from ?? 0), z = q[1] + Math.cos(q[3]) * (q[4]?.from ?? 0);
+      if (!q[4] || q[4].chair || !clearWay(world, [x, z], [x + 0.01, z], tmp) || keep.some(([kx, kz, kr]) => Math.hypot(kx - x, kz - z) < kr)) continue;
+      const here = new Set(out.filter((p) => Math.hypot(p.x - x, p.z - z) < 60).map((p) => p.id)), start = Math.floor(roll(L.x, L.z, 43) * DRIVER_IDS.length);
+      const id = DRIVER_IDS.map((_, n) => DRIVER_IDS[(start + n) % DRIVER_IDS.length]).find((n) => !here.has(n)) || DRIVER_IDS[start];
+      out.push({ id, x, z, yaw: q[3], deck: false, stay: false, job: 'traveller', by: `${L.type} ${Math.round(L.x)},${Math.round(L.z)}`, ...T, sits: k, stance: roll(L.x, L.z, 44), seed: roll(L.x, L.z, 45) });
+      break;
     }
   }
   return out;
 }
 
-/** What there is by a building (L) to stand and sit on: { porch: { x, z, yaw, w, z0, z1, h } or null, seats }. */
-function byThem(L) {
+/** What there is by a building (L) to stand, sit and work at: { porch: { x, z, yaw, w, z0, z1, h } or null, seats, benches: [{ x, z, yaw, door }] }. */
+function byThem(L, world) {
   const kind = L.type === 'station' && L.style === 'kerala' ? 'kerala' : L.type, P = PORCH[kind], yaw = L.yaw || 0, c = Math.cos(yaw), s = Math.sin(yaw);
-  return { porch: P ? { x: L.x, z: L.z, yaw, ...P } : null, seats: (SEATS[kind] || []).map(([a, d, h]) => [L.x + a * c + d * s, L.z - a * s + d * c, h, yaw]) };
+  const at = (a, d) => [L.x + a * c + d * s, L.z - a * s + d * c], W = BENCH[L.type], out = W?.door && at(...W.door), door = out ? { x: out[0], z: out[1] } : null;
+  // (a chair a truck has sent flying is no seat)
+  const yard = yardSeats(world.roadside || [], `${L.type} ${Math.round(L.x)},${Math.round(L.z)}`); for (const q of yard) { const { i } = q[4]; q[4].gone = () => !!world.broken?.[world.trees.count + i]; }
+  return {
+    porch: P ? { x: L.x, z: L.z, yaw, ...P } : null, seats: [...(SEATS[kind] || []).map(([a, d, h]) => [...at(a, d), h, yaw]), ...yard],
+    benches: (W?.at || []).map(([a, d, face]) => { const [x, z] = at(a, d); return { x, z, yaw: wrap(yaw + face), door }; }),
+  };
 }
 
 /** How high (m) someone at (x, z) stands on a porch over the ground: up its edge in a step. */
@@ -84,7 +112,7 @@ function place(world, L, S, keep, others, tmp, landmarks) {
   let best = null, least = Infinity;
   for (const r of [0, 0.9, 1.8, 2.8, 4, 5.5]) for (let i = 0; i < (r ? 10 : 1); i++) {
     const dz = r * Math.cos(i * TAU / 10), [x, z] = at(S.x + r * Math.sin(i * TAU / 10), S.z + dz);
-    if (dz < -0.5 || keep.some(([kx, kz, kr]) => Math.hypot(kx - x, kz - z) < kr) || others.some((o) => Math.hypot(o.x - x, o.z - z) < 0.85)
+    if (dz < -0.5 || keep.some(([kx, kz, kr]) => Math.hypot(kx - x, kz - z) < kr) || others.some((o) => Math.hypot(o.x - x, o.z - z) < 1.15)
       || landmarks.some((o) => o !== L && ROOM[o.type] && Math.hypot(o.x - x, o.z - z) < ROOM[o.type])) continue;
     const on = world.surfaceAt(x, z).name, cost = r * 0.3 + (on === 'grass' ? 1.1 : on === 'mud' ? 1.4 : 0);
     if (cost < least && footing(world, x, z, tmp)) { least = cost; best = [x, z]; }
@@ -124,6 +152,8 @@ const TETHER = 9, BY = 3.4;                          // m: how far from their pl
 export const BUSY = {
   stand: [8, 18], look: [7, 15], sky: [6, 11], stroll: [5, 12], visit: [2, 4], sit: [22, 50], drink: [14, 26], phone: [13, 26], photo: [6, 11], stretch: [3.4, 4.4], rub: [5, 9], crouch: [7, 13],
   kick: [1.5, 1.7], point: [3, 4.6], wave: [2.2, 3.1], talk: [3, 5], laugh: [2.3, 3.2], shrug: [1.8, 2.4], fold: [12, 26], inspect: [9, 17], dance: [8, 14], yawn: [2.8, 3.4], drive: [60, 60],
+  // (their trade, of itself: not among what the model chooses from)
+  work: [14, 32],
 };
 // (at these they look at the truck by them, or at who they talk to; at the others, at what they are doing)
 const WATCHES = new Set(['stand', 'look', 'fold', 'wave', 'talk', 'sit', 'rub', 'laugh', 'shrug', 'stroll', 'drink']);
@@ -142,7 +172,9 @@ export class Bystander {
     this.act = 'stand'; this.left = 2 + 6 * p.seed; this.at = 0; this.last = 'stand'; this.seat = null; this.mate = null; this.aim = null;
     this.minded = false; this.line = null; this.heard = null; this.turn = 0; this.quiet = 4 * p.seed;
     this.truck = 'none'; this.near = null; this.still = 0; this.met = 0; this.jumped = 0;
+    this.path = []; this.inside = null; this.shift = 9 * p.seed; this.leg = p.seed > 0.5 ? 0.8 : -0.8;
     this.out = { turn: 0, look: 0, sway: 0, wave: 0, breath: 0, lid: 0, act: 'stand', at: 0, seat: 0, aim: 0 };
+    if (p.sits !== undefined) { const q = p.seats[p.sits]; this.x = q[0]; this.z = q[1]; this.begin('sit', { seat: q, goal: { x: q[0], z: q[1], yaw: q[3] } }); }
   }
 
   rand() { this.n = (this.n * 9301 + 49297) % 233280; return this.n / 233280; }
@@ -156,7 +188,11 @@ export class Bystander {
     if (act !== this.act) this.last = this.act;
     this.act = act; this.at = 0; this.left = secs || a + (b - a) * this.rand(); this.seat = seat; this.aim = aim;
     if (mate) this.mate = mate;
-    if (goal) this.post = { ...goal };
+    // (in and out of a workshop by its door)
+    if (goal) {
+      const way = [...(this.inside && goal.door !== this.inside ? [this.inside] : []), ...(goal.door && goal.door !== this.inside ? [goal.door] : []), goal].map((q) => ({ yaw: this.yaw, ...q }));
+      this.post = way.shift(); this.path = way; this.inside = goal.door || null;
+    }
   }
 
   /**
@@ -180,7 +216,8 @@ export class Bystander {
     if (dist < 0.05) go = null;
     this.speed += clamp((go ? Math.min(pace, dist * 4 + 0.2) : 0) - this.speed, -9 * dt, (pace === RUN ? 16 : 3) * dt);
     if (this.speed < 0.02 && !go) this.speed = 0;
-    const there = !go || dist < 0.15;
+    let there = !go || dist < 0.15;
+    if (there && this.path.length && this.fleeing <= 0 && back < 0.2) { this.post = this.path.shift(); there = false; }
     if (there) { this.at += dt; this.left -= dt; }
     // which way they face: where they go; who they talk to; the seat's way; a truck that comes near
     const o = this.out, mate = this.mate && Math.hypot(this.mate.x - this.x, this.mate.z - this.z) < BY + 1 ? this.mate : null, heed = !this.minded || WATCHES.has(this.act);
@@ -222,7 +259,9 @@ export class Bystander {
     o.lid = 0;
     if (this.shut >= 0) { this.shut += dt; o.lid = this.shut < 0.09 ? this.shut / 0.09 : Math.max(0, 1 - (this.shut - 0.09) / 0.17); if (this.shut > 0.26) this.shut = -1; }
     // the weight from one foot to the other every so often; breathing
-    o.sway = Math.sin(this.t * 0.23 + this.seed * 9) * 0.7 + Math.sin(this.t * 0.61) * 0.3; o.breath = Math.sin(this.t * 1.55);
+    // (settled on one leg for a while, then over on to the other; and how they hold their hands, another way now and then)
+    if ((this.shift -= dt) <= 0) { this.shift = 5 + 11 * this.rand(); this.leg = (this.leg > 0 ? -1 : 1) * (0.55 + 0.45 * this.rand()); if (this.rand() < 0.45) this.stance = this.rand(); }
+    o.sway += (this.leg + 0.05 * Math.sin(this.t * 0.6 + this.seed * 9) - o.sway) * (1 - Math.exp(-dt * 2.1)); o.breath = Math.sin(this.t * 1.55);
     // what they are at, once they are there and as long as it lasts
     const on = there && this.fleeing <= 0 && this.speed < 0.3 && (this.left > 0 || this.act === 'sit' || this.act === 'fold');
     o.act = on ? this.act : 'stand'; o.at = this.at; o.seat = on && this.act === 'sit' ? (this.seat ? this.seat[2] : 0.12) : 0;
@@ -343,7 +382,7 @@ export class Company {
 
   /** dt s on: folk (those about), eyes (who hears them: { x, z }, or a list of them), now: { hour, rain }. After their own update. */
   update(dt, folk, eyes, now) {
-    this.sayT -= dt; const E = [eyes].flat(), hears = (p) => E.reduce((d, e) => Math.min(d, Math.hypot(p.x - e.x, p.z - e.z)), Infinity);
+    this.hour = now.hour; this.sayT -= dt; const E = [eyes].flat(), hears = (p) => E.reduce((d, e) => Math.min(d, Math.hypot(p.x - e.x, p.z - e.z)), Infinity);
     let best = null, least = Infinity;
     for (const p of folk) {
       p.minded = true;
@@ -351,7 +390,7 @@ export class Company {
       const d = hears(p);
       if (d > THINK) { if (p.idle) p.left = 5; continue; }
       // (what a truck does by them comes before what they were at)
-      if (p.news && p.fleeing <= 0 && p.speed < 2 && (p.at > 1.2 || p.act === 'stand') && !(p.line && p.line.left > 0.6)) { p.news = false; p.left = 0; p.post = { x: p.x, z: p.z, yaw: p.yaw }; }
+      if (p.news && p.fleeing <= 0 && p.speed < 2 && (p.at > 1.2 || p.act === 'stand') && !(p.line && p.line.left > 0.6)) { p.news = false; p.left = 0; p.path = []; p.post = { x: p.x, z: p.z, yaw: p.yaw }; }
       if (p.asked || !p.idle || p.jumped > 2.6) continue;
       if (p.heard && p.heard.from.line) continue;           // (they hear them out first)
       const w = d - (p.heard ? 30 : 0) - (p.truck === 'none' ? 0 : 15);
@@ -365,7 +404,7 @@ export class Company {
     const T = p.truck === 'none' ? null : p.near, seen = p.truck === 'stopped' || p.truck === 'parked' || p.truck === 'again', mate = this.by(p, folk);
     return {
       me: p.name || p.id, job: p.job || 'traveller', land: this.placeOf(p).land, time: hourName(now.hour), sky: now.rain ? 'rain' : 'clear', truck: p.truck, rig: T && p.truck !== 'far' ? T.kind || 'truck' : 'none',
-      dirt: seen && T?.dirty ? 'muddy' : 'clean', dmg: seen && T?.dented ? 'dented' : 'fine', with: mate ? 'friend' : 'alone', last: p.act, turn: p.heard ? p.turn : 0, heard: p.heard ? { about: p.heard.about, words: p.heard.words } : null, mate,
+      dirt: seen && T?.dirty ? 'muddy' : 'clean', dmg: seen && T?.dented ? 'dented' : 'fine', with: mate ? 'friend' : 'alone', last: p.act === 'work' ? 'inspect' : p.act, turn: p.heard ? p.turn : 0, heard: p.heard ? { about: p.heard.about, words: p.heard.words } : null, mate,
     };
   }
 
@@ -378,7 +417,7 @@ export class Company {
 
   /** What there is for them to do where they are. */
   can(p, m, folk) {
-    const no = new Set(), T = p.near, still = T && Math.hypot(T.vx, T.vz) < 0.5 && Math.hypot(T.x - p.x, T.z - p.z) < 13;
+    const no = new Set(['work']), T = p.near, still = T && Math.hypot(T.vx, T.vz) < 0.5 && Math.hypot(T.x - p.x, T.z - p.z) < 13;
     if (p.stay) for (const a of ['stroll', 'visit', 'sit', 'inspect', 'kick', 'crouch', 'dance']) no.add(a);
     if (!still) no.add('inspect');
     if (m.mate || !folk.some((q) => q !== p && !q.mate && q.fleeing <= 0 && Math.hypot(q.x - p.home.x, q.z - p.home.z) < 14)) no.add('visit');
@@ -390,15 +429,21 @@ export class Company {
     return Object.keys(BUSY).filter((a) => !no.has(a));
   }
 
-  /** The nearest free seat to them, or null. */
+  /** The nearest free seat to them, or null: after dark one by the fire before any other. */
   seatFor(p, folk) {
-    let best = null, least = TETHER;
-    for (const s of p.seats || []) { const d = Math.hypot(s[0] - p.x, s[1] - p.z); if (d < least && !folk.some((q) => q !== p && Math.hypot(q.post.x - s[0], q.post.z - s[1]) < 0.55) && clearWay(this.world, [p.x, p.z], [s[0] + Math.sin(s[3]) * 0.3, s[1] + Math.cos(s[3]) * 0.3])) { least = d; best = s; } }
+    let best = null, least = TETHER; const dark = this.hour !== undefined && (this.hour < 6.2 || this.hour > 18.6);
+    for (const s of p.seats || []) { const d = Math.hypot(s[0] - p.x, s[1] - p.z) * (dark && s[4]?.fire ? 0.5 : 1), f = s[4]?.from ?? 0.3; if (d < least && !s[4]?.gone?.() && !folk.some((q) => q !== p && Math.hypot(q.post.x - s[0], q.post.z - s[1]) < 0.55) && clearWay(this.world, [p.x, p.z], [s[0] + Math.sin(s[3]) * f, s[1] + Math.cos(s[3]) * f])) { least = d; best = s; } }
     return best;
   }
 
   /** Whether they would sit down on the ground where they are. */
   ground(p, m) { return m.sky !== 'rain' && onPorch(p.porch, p.x, p.z) < 0.1 && !/mud|snow|road|ice/.test(this.world.surfaceAt(p.x, p.z).name); }
+
+  /** A free place at their work, or null. */
+  benchFor(p, folk) {
+    const free = (p.benches || []).filter((b) => !folk.some((q) => q !== p && Math.hypot(q.post.x - b.x, q.post.z - b.z) < 0.9) && (p.inside ? true : p.stay || clearWay(this.world, [p.x, p.z], b.door ? [b.door.x, b.door.z] : [b.x, b.z])));
+    return free.length ? free[Math.floor(p.rand() * free.length)] : null;
+  }
 
   async wonder(p, folk, d, now) {
     const m = this.moment(p, folk, now), mate = m.mate, place = this.placeOf(p); m.mate = undefined;
@@ -408,7 +453,7 @@ export class Company {
     try {
       const options = { can: this.can(p, { ...m, mate }, folk), hush, done: p.greeted ? ['hello', 'again'] : [], without: ['FORD', 'HILL', 'BOG', 'SPOT', 'HOME'].filter((k) => !place[k]) };
       // (a truck standing ready is a temptation: a drive in a minute or two, not once in five)
-      options.lean = { '#drive': options.can.includes('drive') ? 4 : 1, '%weather': now.rain ? 2.5 : 1 };          // (and so is rain a thing to speak of)
+      options.lean = { '#drive': options.can.includes('drive') ? 4 : 1, '%weather': now.rain ? 2.5 : 1, '#sit': options.can.includes('sit') && !now.rain && this.seatFor(p, folk)?.[4]?.fire && (now.hour < 6.2 || now.hour > 18.6) ? 5 : 1 };          // (and so is rain a thing to speak of)
       let th = await this.ask(m, options);
       // (said just lately, here: something else, or nothing)
       for (let i = 0; i < 2 && th && this.recent.includes(th.words.join(' ')); i++) th = await this.ask(m, i ? { ...options, hush: true } : options);
@@ -434,6 +479,9 @@ export class Company {
       // (they stay sat down for what one does sitting)
       o.seat = p.seat; act = 'sit'; o.secs = 7 + 12 * p.rand();
     }
+    // (whoever has a trade gets on with it when nothing better is on; and comes out again after)
+    if (!th.words.length && !m.heard && TRADE.has(p.job) && ['stand', 'look', 'fold', 'stroll', 'crouch', 'rub', 'sky', 'stretch', 'yawn'].includes(act) && p.rand() < 0.6) { const b = this.benchFor(p, folk); if (b) { p.begin('work', { goal: b }); p.mate = null; return; } }
+    if (p.inside && (act === 'stroll' || act === 'visit' || p.rand() < 0.5)) { p.begin('stand', { goal: { ...p.home } }); return; }
     if (act === 'stroll') { o.goal = step(p.rand() < 0.25 ? 2.5 : 7); if (!o.goal) act = 'look'; }
     if (act === 'visit') {
       const q = folk.filter((f) => f !== p && f.fleeing <= 0 && !f.mate && Math.hypot(f.x - p.home.x, f.z - p.home.z) < 14).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
@@ -463,7 +511,7 @@ export class Company {
     if (act === 'point' && !o.aim && p.near) o.aim = Math.atan2(p.near.x - p.x, p.near.z - p.z);
     if (act === 'photo' && o.aim === undefined) o.aim = p.near && m.truck !== 'none' && p.rand() < 0.6 ? Math.atan2(p.near.x - p.x, p.near.z - p.z) : p.home.yaw + (p.rand() - 0.5) * 2.4;
     if (o.goal && !o.mate) p.mate = null;
-    if (!o.goal && !o.seat && p.act === 'sit' && act !== 'sit') { /* up from the seat, and a step off it */ const s = p.seat; if (s) o.goal = { x: s[0] + Math.sin(s[3]) * 0.45, z: s[1] + Math.cos(s[3]) * 0.45, yaw: s[3] }; }
+    if (!o.goal && !o.seat && p.act === 'sit' && act !== 'sit') { /* up from the seat, and a step off it */ const s = p.seat, f = s?.[4]?.from ?? 0.45; if (s) o.goal = { x: s[0] + Math.sin(s[3]) * f, z: s[1] + Math.cos(s[3]) * f, yaw: s[3] }; }
     p.begin(act, o);
   }
 }

@@ -22,7 +22,7 @@ and desktop shortcut, and no browser or Node.js needed. It still plays in a brow
 Chrome, Edge or Firefox.
 
 - **Engine:** three.js (WebGL2). Each map is generated identically on every client from a fixed seed, the trucks are
-  real 3D models, and the boulders and buildings are built from code. The ground wears photo-scanned textures (grass,
+  real 3D models, the boulders are built from code, and so are the buildings, of photographed wood, stone and iron. The ground wears photo-scanned textures (grass,
   pine-needle forest floor, trail dirt, gravel, rock, mud, sand, snow, river stones; for Kerala red laterite, granite,
   red mud, the leaf litter and the roads; for the coast clean tarmac: 9 MB in all), blended per metre by their height
   maps. The trees are ten real species (game models, 5 MB): the full model close up, and beyond that pictures of it
@@ -1420,12 +1420,11 @@ Everything that makes off-roading off-roading is simulated, not faked:
   - Colours are less heavy than they were (the saturation of the picture 0.95, from 1.1), and dry earth, turf and leaves
     give back a third of the sky's sheen a smooth sheet as rough would: with all of it red earth was washed wine red and
     the far trees came out silvery.
-- **Buildings that have stood through some monsoons** (render/Weathering.js): their walls were flat single colours. One
-  shader now draws what each is made of: blotched plaster and old repairs, laterite blocks full of holes in their mortar,
-  brick, corrugated sheet rusting from its laps, boards, bark, clay tiles in courses with moss between them; the rain's
-  dark runs down the walls, and the ground's own earth splashed up their foot. All of them share one compiled shader and
-  no pictures are loaded for it. The windows of the houses, the station and the tea factory are set in white frames with
-  bars and a sill, their shutters slatted, and the workshop has a pair of blue sheet doors where it had a black hole.
+- **Buildings of real wood, stone and iron** (render/Builder.js, render/Photos.js, render/Landmarks.js,
+  render/KeralaBuildings.js): fifteen surfaces photographed from the real thing (weathered logs and planks, cedar
+  shingles, corrugated iron, clay tiles, slate, laterite, limewash), each laid at its true size with the grain along the
+  piece, and worn where it stands: rain marks, moss, the ground's earth up the foot. See
+  [The camps](#the-camps-their-yards-and-their-nights).
 - **Truer ground:** the coast's and Kerala's laterite is the rust orange it is, not maroon (public/assets/ground: the
   scan's gain), paler where it has dried to dust and darker where it holds the damp; meadows go to straw in patches; and
   grass thins out into earth in tufts and bare spots a hand or two across, not at a line. Trees past the shadow maps'
@@ -2264,7 +2263,37 @@ slope a metre and a half below the yard's edge: in the open world that corner is
 Factory Turn, and all three trucks take it.) If a friend opens it before the whole world is in on your side, the chat
 says so: it can be joined once every map is in.
 
+### The camps, their yards and their nights
+
+The buildings are put together from what real ones are: whole logs notched over each other at the corners, chinked with
+mortar, on a slate footing; doors of planks with strap hinges; rafters under the eaves, gutters and downpipes; a porch
+on peeled posts. Behind each window is a room: the glass shows its walls, curtains, a shelf and a picture, and they
+shift as you pass, because the look through it is carried on into a box behind it (render/Photos.js `pane`). A garage
+stands open: its bench with the tools on the wall over it, shelves of tins, strip lights, a tool cart, welding bottles.
+The sawmill has its log on the carriage, the blade, the boards coming off the rollers and stacked to dry.
+
+- **The yards** (world/Yards.js): about each kind of building, what people leave there: drums, jerrycans, gas bottles,
+  stacks of tyres, a covered car, crates, chairs on the verandah, a picnic table, a chopping block with its axe, a ring
+  of stones for a fire with logs to sit on. Thirty-one things scanned from real ones (public/assets/yard: 2.5 MB in
+  all). They stand the same for everyone, clear of the tracks, the trees, the water, where trucks start and where the
+  people park; a truck sends the light ones flying (they are roadside things: world/Breakables.js) and is stopped by
+  the heavy. All of a map's are one draw (render/Yard.js), each in a lighter shape further off.
+- **After dark** (render/CampLights.js): lights come on in the rooms, the lanterns by the doors and the workshops, and
+  the fires are lit from dusk to dawn, unless it rains. Two real lights serve them all, on the two nearest to you.
+- **What it costs:** the buildings' big parts are one mesh for each material over a whole map; the small ones (glazing
+  bars, tools, gutters) are drawn within 95 m. A camp takes 3% more triangles than before, a coast village 1%.
+
+New surfaces: `tools/surfaces/make.py <folder>`; new things: `tools/yards/make.mjs`, then `atlas.py`. Both fetch from or
+read Poly Haven's CC0 scans; `tools/yards/list.json` says which.
+
 ### People about the place
+
+They stand as people do: settled on one leg for a while and then the other, the free foot turned out, their hands in
+their pockets, on a hip, clasped, or hanging. Someone may be sitting by the fire when you come, and after dark more of
+them go to it and hold their hands out to it; they sit on the chairs and at the picnic tables. Those with a trade get on
+with it when nothing better is on: a mechanic walks in by the garage's door and works at the bench, a sawyer at the
+rollers, the chai seller along the counter (game/Folk.js `BENCH`).
+
 
 There are people at the camps, the garages, the mills, the bus stops and the villages (`src/game/Folk.js`): the ranger on
 the station's porch, a hand by the garage door, whoever sells the chai behind the stall's counter and whoever is drinking
@@ -2371,7 +2400,8 @@ src/render/               Renderer, Sky, Terrain (LOD patches), WorldView (the o
                           far land), Vegetation, Tea (the estates' rows of bushes), Rocks,
                           Water (and the coast's sea), RoadMarkings and RoadWear (the coast's lane lines; the wear,
                           cracks and mud on its tarmac), Landmarks and
-                          KeralaBuildings, Weathering (the buildings' surfaces), TruckModel (chassis, axles, wheels, parts), Person and Hands (the driver,
+                          KeralaBuildings, Builder and Photos (how the buildings are put together, and of what), Yard (the things about them,
+                          the fires), CampLights, TruckModel (chassis, axles, wheels, parts), Person and Hands (the driver,
                           his hands on the wheel; DriverAssets loads and measures them, Driver draws one while they load), TruckAssets
                           (each truck's real model) and TruckBodies (built-in bodies that stand in while a model loads),
                           Effects (particles, winch line), TrackMap (the tyres' tracks in the ground),
@@ -2419,7 +2449,8 @@ Geological Survey (NASA/NGA; public domain), via the AWS Terrain Tiles (Mapzen);
 2021 / contains modified Copernicus Sentinel data (2021) processed by the ESA WorldCover consortium, CC BY 4.0; see
 `public/assets/maps/coast/CREDITS.md`. Engine sounds: see `public/assets/audio/CREDITS.md` (Freesound, CC0, CC BY 3.0
 and 4.0; built with `tools/sounds/build_grains.py`). Ground textures: CC0 scans from Poly Haven and ambientCG, see
-`public/assets/ground/CREDITS.md` (packed with `tools/ground.py`). Tree models: pine, fir, spruce, birch, coconut palm,
+`public/assets/ground/CREDITS.md` (packed with `tools/ground.py`). The buildings' surfaces and the things in the yards: CC0 scans
+from Poly Haven, see `public/assets/build/CREDITS.md` and `public/assets/yard/CREDITS.md` (packed with `tools/surfaces` and `tools/yards`). Tree models: pine, fir, spruce, birch, coconut palm,
 oak (as mango), elm (as rubber), banana, bamboo, acacia and the old dead tree by evolveduk, the jungle tree by
 kobaltsecond6c7d6150917a4267, and the candelabra spurge (as thor) by PlantCatalog, on Sketchfab, CC BY 4.0, see `public/assets/trees/CREDITS.md` (converted with `tools/trees.py`). three.js is MIT licensed
 (`public/vendor/three/LICENSE`). Type: Barlow and Barlow Condensed by The Barlow Project Authors, SIL Open Font License

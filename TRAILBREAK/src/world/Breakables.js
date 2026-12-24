@@ -15,6 +15,7 @@
 import { SURFACE } from '../physics/Surfaces.js';
 import { rng } from './Noise.js';
 import { courseLines, slalomLine } from '../game/Events.js';
+import { THINGS, placeYards } from './Yards.js';
 
 /** Green wood in bending, as a truck meets it: what a trunk d across takes at its foot is C d^3 (N m). */
 export const WOOD_C = 4e6;
@@ -45,9 +46,10 @@ export const ROADSIDE = {
   drum: { name: 'water drum' },
   crate: { name: 'crate' },
   woodpile: { name: 'woodpile', len: 2.2 },
+  thing: { name: 'thing in a yard' },                  // (which one: world/Yards.js)
 };
 
-/** The obstacles of a roadside thing: [{ u, r, top, cap }] along its length. */
+/** The obstacles of a roadside thing: [{ u, w, r, top, cap }]: u along its length, w across it (0). */
 export function obstaclesOf(item) {
   const L = item.len || 0;
   switch (item.kind) {
@@ -65,6 +67,7 @@ export function obstaclesOf(item) {
     case 'drum': return [{ u: 0, r: 0.3, top: 0.9, cap: 100 }];
     case 'crate': return [{ u: 0, r: 0.42, top: 0.8, cap: 900 }];
     case 'woodpile': return [-0.75, 0, 0.75].map((u) => ({ u, r: 0.35, top: 1.0, cap: 1800 }));
+    case 'thing': { const T = THINGS[item.thing]; return item.loose ? [] : T.ob.map(([u, w, r]) => ({ u, w, r, top: T.top + (item.up || 0), cap: T.cap })); }
     default: return [];
   }
 }
@@ -213,7 +216,7 @@ export function growYoung(data, world) {
  */
 export function placeRoadside(data, world) {
   const M = data.map, S = M?.roadside;
-  if (!S) return [];
+  if (!S && !data.landmarks?.length) return [];
   const R = rng(((M.seed | 0) ^ 0xfe1ce) + 313);
   const trails = trailsOf(data), edge = segGrid(trails);
   const courses = segGrid([...courseLines(M), slalomLine(M)].filter(Boolean).map((points) => ({ points, w: 0 })));
@@ -230,6 +233,12 @@ export function placeRoadside(data, world) {
     for (const p of posts) if (Math.abs(p.x - x) < 3 && Math.abs(p.z - z) < 3 && Math.hypot(p.x - x, p.z - z) < p.r + r + 0.5) { ok = false; break; }
     return ok;
   };
+  // (and the yards of the buildings, after all the rest: world/Yards.js)
+  const yards = () => {
+    const room = (x, z, r) => { let ok = courses(x, z) > 5 + r; near(x, z, r + 1.5, (i, d) => { if (d < T.r[i] + r + 0.5) ok = false; }); return ok && !posts.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + r + 0.3); };
+    return [...items, ...placeYards(data, world, { edge, clear: room, taken: items })];
+  };
+  if (!S) return yards();
   const put = (kind, x, z, yaw, extra = {}) => {
     const it = { kind, x, z, yaw, len: ROADSIDE[kind].len || 0, ...extra };
     // every post of it clear of trees, water and the courses, and off the tracks (a fence beside one, not on it)
@@ -352,14 +361,14 @@ export function placeRoadside(data, world) {
       if (put(kind, x, z, (L.yaw || 0) + (R() - 0.5) * 0.6, { edge: 1.5 })) placed++;
     }
   }
-  return items;
+  return yards();
 }
 
 /** A roadside thing's obstacles in the world: [{ x, y, z, r, top, cap }]. */
 export function placedObstacles(it, terrain) {
   const c = Math.cos(it.yaw), s = Math.sin(it.yaw);
   return obstaclesOf(it).map((o) => {
-    const x = it.x + o.u * s, z = it.z + o.u * c;
+    const w = o.w || 0, x = it.x + o.u * s + w * c, z = it.z + o.u * c - w * s;
     return { x, y: terrain(x, z), z, r: o.r, top: o.top, cap: o.cap };
   });
 }
