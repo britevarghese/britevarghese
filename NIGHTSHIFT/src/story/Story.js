@@ -378,7 +378,7 @@ export class Story {
     if (!speaker) { this.el.sub.classList.remove('on'); return; }
     const c = CAST[speaker] || { name: speaker, color: '#fff' };
     const L = this.lang, s = shown(text, ml || ML[text], L), e = this.el.sub; e.replaceChildren();
-    if (phone) { const f = h('span', 'phone'); f.innerHTML = '&#9742;'; e.append(f, ' '); }
+    if (phone) { const f = h('span', 'tel'); f.innerHTML = '&#9742;'; e.append(f, ' '); }
     const b = h('b'); b.style.color = c.color; b.textContent = `${(L !== 'en' && s.main !== text && NAMES[speaker]) || c.name}:`; e.append(b, ` ${s.main}`);
     if (s.small) { const m = h('small'); m.textContent = s.small; e.append(m); }
     this.el.sub.classList.add('on');
@@ -701,7 +701,7 @@ export class Story {
           for (const [who, by] of Object.entries(o.trust || {})) g.minds.trust(who, by);
           bus.emit('story:choice', { id: m.id, choice: id }); g.save.save(); this._endCutscene();
         });
-        break;
+        return;
       }
       case 'own': {
         const p = g.empire.markers[st.property] || g.empire._marker(PROPERTY_BY_ID[st.property], false);
