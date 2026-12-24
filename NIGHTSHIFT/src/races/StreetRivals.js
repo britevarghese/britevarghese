@@ -225,7 +225,6 @@ export class StreetRivals {
     this.spawnT -= dt;
     if (this.making) this._make();
     else if (this.spawnT <= 0 && this.rivals.length < MAX_RIVALS) { this.spawnT = 12 + Math.random() * 10; this._spawn(); }
-    const obstacles = g.traffic ? g.traffic.cars : [];
     const t = performance.now() / 1000;
     for (let i = this.rivals.length - 1; i >= 0; i--) {
       const r = this.rivals[i], v = r.v;
@@ -233,7 +232,7 @@ export class StreetRivals {
       r.dist = d;
       r.nearT = d < CHALLENGE_DIST ? CHALLENGE_GRACE : (r.nearT || 0) - dt;
       if (d > 480) { this._drop(r); this.rivals.splice(i, 1); continue; }
-      r.ai.update(dt, obstacles);
+      r.ai.update(dt, g.traffic ? g.traffic.others(v) : []);
       if (r.ai.needsReset) g.recoverAI(v, r.ai);
       if (r.ai.idx >= r.ai.route.length - 2) { if ((r.retryT = (r.retryT || 0) - dt) <= 0 && !this._newCruise(r)) r.retryT = 1; }
       else if ((r.cruiseT = (r.cruiseT || 0) - dt) <= 0 && r.ai.remaining(90) < 90) { r.cruiseT = 2; this._newCruise(r, true); }

@@ -518,7 +518,7 @@ export class PoliceManager {
           }
         }
         u.ai.maxSpeed = 15;
-        u.ai.update(dt, obstacles);
+        u.ai.update(dt, traffic ? traffic.others(v) : obstacles);
       } else if (u.role === 'pursuit') {
         u.ai.runOn = true;   // (its route ends where the player was: driven through, not pulled up at)
         u.ai.siren = true;

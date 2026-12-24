@@ -462,7 +462,11 @@ export class AIDriver {
       let ux = p1[0] - p0[0], uz = p1[1] - p0[1]; const L = Math.sqrt(ux * ux + uz * uz);
       if (L > 0.5) { ux /= L; uz /= L; } else { ux = fx; uz = fz; }   // (past the route's end: on as it was going)
       const x = p0[0] - uz * P, z = p0[1] + ux * P;
-      if (k === 0) { ox = x; oz = z; } else if (!W.onCarriageway(x, z, 0.3 - myW)) return false;
+      if (k === 0) { ox = x; oz = z; } else if (!W.onCarriageway(x, z, 0.3 - myW)) {
+        // (a narrow lane with a car left standing in it: waited behind it a while, by with two wheels on the verge, where
+        // there's nothing in the way there)
+        if (!((this.passWait || 0) > 8) || !W.onCarriageway(x, z, 1.2 - myW) || this._solidAt(x, z, myW + 0.15)) return false;
+      }
       if (k === 2) { fx = ux; fz = uz; }   // (what's on that line, judged along the way the route goes by it)
     }
     for (const q of obstacles) {
@@ -478,6 +482,15 @@ export class AIDriver {
       if (Math.sin(q.yaw) * fx + Math.cos(q.yaw) * fz < -0.5) return false;
     }
     return true;
+  }
+
+  // something built, or a pole or a tree, within r of there
+  _solidAt(x, z, r) {
+    for (const k of this.v.physics.world.collision?.query(x - r, z - r, x + r, z + r, (this._sq ||= [])) || EMPTY) {
+      if (k.off || (k.h ?? 9) < 0.25) continue;
+      const dx = x - k.cx, dz = z - k.cz; if (Math.abs(dx * k.cos - dz * k.sin) < k.hx + r && Math.abs(dx * k.sin + dz * k.cos) < k.hz + r) return true;
+    }
+    return false;
   }
 
   // going out round one standing at the kerb: up to its back only as fast as it can stop by it, till out far enough
@@ -679,13 +692,19 @@ export class AIDriver {
     // (4 s after it was first stopped for want of room - see _free - and not 3 m on: it eases its way out as it can,
     // minding none of this till it's 5 m on, or 20 s. Boxed in between two parked cars it stood there for good, held
     // short of touching either; corner to corner with an auto it shuffled to and fro for half a minute)
+    if (this.nearTry > 0) this.nearTry -= dt / 25;
     if (this.nearOff > 0) { this.nearOff -= dt; if (hyp(s.x - this.nearAt[0], s.z - this.nearAt[1]) > 5) this.nearOff = 0; }
     else if (this.nearS > 0) {
       this.nearS += dt; this.nearHit -= dt;
       if (this.nearHit < 0 || hyp(s.x - this.nearAt[0], s.z - this.nearAt[1]) > 3) this.nearS = 0;
-      else if (this.nearS > 4) { this.nearOff = 20; this.nearS = 0; this.nearT = 0; }
+      else if (this.nearS > 4) {
+        // (back first, twice, if there's room behind: too close up to steer out, it went on and scraped along the other)
+        if ((this.nearTry || 0) < 1.5 && speed < 0.3 && this._clearBehind(obstacles, (this.v.p?.length || 4.4) / 2 + 2.5)) { this.nearTry = (this.nearTry || 0) + 1; this.nearS = 1e-3; this.blockT = 7; }
+        else { this.nearOff = 20; this.nearS = 0; this.nearT = 0; }
+      }
     }
     const careful = this.mode === 'route' && !this.runOn && !(this.nearOff > 0);
+    if (this.nearOff > 0 && this.mode === 'route') targetSpeed = Math.min(targetSpeed, 1.5);   // (easing out by it: at a crawl)
     if (careful && this.crossT > 6) targetSpeed = Math.min(targetSpeed, 2);
     if (careful && !(this.crossT > 6)) for (const o of obstacles) { const g = this._crossing(o, speed, myL, myW); if (g < cross) cross = g; }
     if (cross < Infinity) { const lim = Math.sqrt(2 * 3.5 * Math.max(0, cross)); targetSpeed = Math.min(targetSpeed, lim); if (lim < 1) held = true; }

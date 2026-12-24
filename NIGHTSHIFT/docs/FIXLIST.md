@@ -612,6 +612,13 @@ the game. Newly found problems go at the end of their section.
 - [x] Three cars at a small junction, each across the next one's way, waited on each other till an officer came (107 s in
   Kannur). After 8 s the drivers sort it out: one goes, the others hold for it. Thirteen such rings set up on purpose:
   41 s to come free before (two not in a minute), 19 s now
+- [x] Patrol cars and the street racers saw only the traffic: not the player's car (sent down a street with it standing there,
+  they drove into it at 30-40 km/h, 10 times in 10, and threw it 5-13 m), nor one another. They see everything on the road
+  now, stop for it and go round it, on the verge where the lane's too narrow; too close up, they back off first (18 tries:
+  one touch). On the narrowest lanes, with no room at all, they wait
+- [x] A wreck at a junction was waited behind for good, like the player's car there: traffic steers round it the same way (six
+  wrecks set down at junctions: 40-73% of the traffic near by standing before, 5-22% now). A long vehicle steering out turns
+  about its back axle, and with no way round takes another way out of the junction if there is one
 - [x] On hillside roads people walked along the foot of the bank beside the road, or under a pavement built out over it, only
   their heads level with the road (in Iritty 7 in 10 of them). They walk up on the shoulder now: each stretch's line is as
   near the road as the level ground needs, two together go one behind the other where there's no room for both, and nobody
