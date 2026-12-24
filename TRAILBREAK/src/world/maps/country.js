@@ -15,7 +15,9 @@ import { ROADS } from './countryRoads.js';
 export const trailsOf = (id, routes) => Object.entries(routes).filter(([name, r]) => r.points || ROADS[id]?.[name]).map(([name, r]) => {
   const { via, routeGrade, wander, points, ...rest } = r;                                       // eslint-disable-line no-unused-vars
   // (a point that names another of them is on it, at its nearest to there)
-  const on = (p) => (p[2] ? ROADS[id][p[2]].reduce((a, q) => (hyp(q[0] - p[0], q[1] - p[1]) < hyp(a[0] - p[0], a[1] - p[1]) ? q : a)) : p);
+  // (on that one's own points, if it is one laid by hand; where it is not laid yet, where it says)
+  const at = (q) => ROADS[id]?.[q] || routes[q]?.points;
+  const on = (p) => (p[2] && at(p[2]) ? at(p[2]).reduce((a, q) => (hyp(q[0] - p[0], q[1] - p[1]) < hyp(a[0] - p[0], a[1] - p[1]) ? q : a)) : p);
   return { name, points: points ? points.map(on) : ROADS[id][name], ...rest };
 });
 

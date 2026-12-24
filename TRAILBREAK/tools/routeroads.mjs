@@ -183,7 +183,7 @@ for (const R of ROUTED) {
     const t0 = Date.now();
     // its ends on the region's edges carried straight on across them (a waypoint APPROACH m in, the way across)
     // (a waypoint that names another of the region's roads is on it, at its nearest to there: laid before this one)
-    const via = r.via.map((p) => (p[2] ? onRoad(roads[R.id][p[2]], p) : p.slice())), n0 = via.length;
+    const via = r.via.map((p) => (p[2] ? onRoad(roads[R.id][p[2]] || REGIONS.find((q) => q.id === R.id).map.trails.find((t) => t.name === p[2]).points, p) : p.slice())), n0 = via.length;
     const inA = intoRegion(R, via[0]), inB = intoRegion(R, via[n0 - 1]);
     if (inA) via.splice(1, 0, [via[0][0] + inA[0] * APPROACH, via[0][1] + inA[1] * APPROACH]);
     if (inB) via.splice(via.length - 1, 0, [via[via.length - 1][0] + inB[0] * APPROACH, via[via.length - 1][1] + inB[1] * APPROACH]);

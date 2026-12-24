@@ -13,14 +13,14 @@ import { presetBuild } from '../src/physics/Upgrades.js';
 import { World } from '../src/world/World.js';
 import { memoGround } from '../src/world/Memo.js';
 import { landform } from '../src/world/WorldGen.js';
-import { regionById, useWorld, worldOf } from '../src/world/maps/world.js';
+import { regionById, useWorld, worldOf, WORLD_DEFS } from '../src/world/maps/world.js';
 import { RouteGraph } from '../src/game/Route.js';
 import { Pilot } from '../src/game/Pilot.js';
 import { Rides, FLEET, KEEPERS } from '../src/game/Rides.js';
 import { folkOf } from '../src/game/Folk.js';
 import { placeOf } from '../src/game/Mind.js';
 
-const [, , map, out] = process.argv, REACH = [130, 1000], ENOUGH = 4;
+const [, , map, out] = process.argv, ENOUGH = 4;
 
 if (map === 'write') {
   const all = {}; for (const f of fs.readdirSync(out).filter((f) => f.endsWith('.json')).sort()) { const d = JSON.parse(fs.readFileSync(path.join(out, f), 'utf8')); if (Object.values(d).some((l) => l.length)) all[f.slice(0, -5)] = Object.fromEntries(Object.entries(d).filter(([, l]) => l.length)); }
@@ -30,10 +30,14 @@ if (map === 'write') {
 }
 
 useWorld(worldOf(map));
+// (m a drive is long; in Ultra Pro, whose places lie further apart, longer)
+const REACH = [130, worldOf(map) === 'ultra' ? 1600 : 1000];
 const R = regionById(map); await R.map.load?.();
 let data; if (process.env.MAPS) data = v8.deserialize(fs.readFileSync(`${process.env.MAPS}/${map}.v8`)); else { const { generateRegionWith, seamsFor, needs } = await import('../src/world/BigWorldGen.js'), done = new Map(); const build = async (id) => { if (done.has(id)) return; for (const n of needs(id)) await build(n); done.set(id, await generateRegionWith(id, seamsFor(id, done))); }; await build(map); data = done.get(map); }
 // (on the ground as their trucks feel it: world/Memo.js)
 const world = memoGround(new World({ ...data, map: R.map, farHeight: landform(R.map).farHeight })), pt = (q) => [q.x ?? q[0], q.z ?? q[1]], graph = new RouteGraph(world.data.trails.map((t) => ({ ...t, points: t.points.map(pt) }))), place = placeOf(map), M = R.map;
+// (as wet as its ground always is there: core/Game.js)
+if (WORLD_DEFS[worldOf(map)].soaked) world.setWet(WORLD_DEFS[worldOf(map)].soaked.wet, WORLD_DEFS[worldOf(map)].soaked.pond);
 const rides = new Rides({ world, graph, folk: () => [], placeOf: () => place }), folk = folkOf(world, M.landmarks || [], M.spawn ? [[M.spawn.x, M.spawn.z, 4]] : []).filter((p) => KEEPERS.has(p.by.split(' ')[0]) && !p.stay);
 const found = {};
 

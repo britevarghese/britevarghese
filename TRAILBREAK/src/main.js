@@ -93,7 +93,7 @@ function lobby() {
     for (const id of MAP_IDS) {
       const M = MAPS[id], b = document.createElement('button');
       b.className = 'map-opt map-' + id + (settings.map === id ? ' sel' : '');
-      b.innerHTML = `<b>${M.name}</b><span>${M.blurb}</span>`;
+      b.innerHTML = `<b>${M.name}${M.level ? ` <em class="map-level">${M.level}</em>` : ''}</b><span>${M.blurb}</span>`;
       b.onclick = () => {
         settings.map = id; save();
         // another map than the link's room drives: that room code goes, and a new room opens on the map picked
@@ -108,7 +108,7 @@ function lobby() {
       mapsEl.appendChild(b);
     }
     const code = $('room').value.trim().toUpperCase();
-    $('map-note').textContent = !code ? ''
+    $('map-note').textContent = !code ? MAPS[settings.map]?.note || ''
       : code === linkRoom && linkMap && settings.map === linkMap ? `Room ${code} drives ${MAPS[linkMap].name}. Pick another map to open a new room on it.`
         : 'Joining a room: you drive the map it was opened on.';
   };

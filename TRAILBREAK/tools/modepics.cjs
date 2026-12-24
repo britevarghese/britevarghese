@@ -2,7 +2,7 @@
 // front, and at home for free roam; taken in the game, in the open world, on high graphics. Needs playwright (or
 // playwright-core and a Chromium) and the game served (node server.js):
 //   node tools/modepics.cjs <baseUrl> [--map=wilds] [chromium] [name...]     -> public/assets/ui/modes/<map>-<event>.webp
-// With no names: the world's cards (--map: wilds, the default, or world) that have no picture yet. A name is a picture's (coast-konkanloop, world-free).
+// With no names: the world's cards (--map: wilds, the default, ultra or world) that have no picture yet. A name is a picture's (coast-konkanloop, world-free).
 const fs = require('fs'), path = require('path');
 let chromium;
 try { ({ chromium } = require('playwright-core')); } catch { ({ chromium } = require('playwright')); }
@@ -23,7 +23,7 @@ const SETTLE_MS = 6000, SETTLE_FRAMES = 12, BUDGET = 400;
   page.on('pageerror', (e) => console.log('[pageerror]', e.message));
   await page.goto(base);
   await page.evaluate(([paint, map]) => localStorage.setItem('trailbreak.settings', JSON.stringify({
-    name: 'Pictures', map, truck: 'thar', paint, hour: 16.5, weather: 'clear', fullscreen: false, quality: 'high', autoQuality: false, sound: false,
+    name: 'Pictures', map, truck: 'thar', paint, hour: 16.5, weather: 'clear', fullscreen: false, quality: 'high', autoQuality: false, sound: false, wildsDefault: 1,
   })), [PAINT, map]);
   await page.reload();
   await page.waitForSelector('#solo', { state: 'visible', timeout: 180000 });
@@ -77,7 +77,9 @@ const SETTLE_MS = 6000, SETTLE_FRAMES = 12, BUDGET = 400;
         const e = g.events.byId.get(id);
         if (!e) return null;
         // (7 m down the course from its start line: the banner behind the truck, the truck's face to the camera)
-        const s = e.start, yaw = s.yaw ?? 0, d = 7;
+        // (Ultra Pro's races half way round, in the thick of it)
+        const G = e.gates, m = G.length >> 1, mid = g.world.map.id === 'ultra' && e.kind === 'rally' && G[m + 1];
+        const s = mid ? { ...G[m], yaw: Math.atan2(G[m + 1].x - G[m].x, G[m + 1].z - G[m].z) } : e.start, yaw = s.yaw ?? 0, d = mid ? 0 : 7;
         if (v.winch.attached) v.detachWinch();
         v.place(g.world, s.x + Math.sin(yaw) * d, s.z + Math.cos(yaw) * d, yaw);
       }

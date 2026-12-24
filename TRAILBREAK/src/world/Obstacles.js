@@ -1,6 +1,6 @@
 // A track's obstacles: what makes an off-road trail one. Each is something to read from the driver's seat and pick a
 // line over, with a stretch of easy going between it and the next, as many and as big as the track is hard (a trail's
-// `hard`, 1 to 5, world/maps/grades.js), sized from how real trails are graded (ledges under 30 cm on an easy one,
+// `hard`, 1 to 6, world/maps/grades.js), sized from how real trails are graded (ledges under 30 cm on an easy one,
 // under 45 on a hard one, to 60 and past it on the worst: README, "How hard a trail is"):
 //
 //   ledges    beds of rock standing across the track in steps, lower on one side than the other: that side is the line
@@ -10,6 +10,8 @@
 //   washout   a gully the rain has cut across it at a slant: take it square, or one wheel at a time
 //   hole      a basin of brown water and mud the width of the track
 //   log       a fallen trunk to climb over; corduroy: logs laid side by side over soft ground
+//   trench    ruts worn down past a truck's clearance by winters of trucks spinning in them, the clay between them left
+//             standing for its belly to hang on: straddle them, one wheel up on the middle, or go in and hope (grade 6)
 //   rocks     a stretch strewn with stones bedded in it, some to straddle, some to put a tyre on (the map's boulders,
 //             world/WorldGen.js, so only their ground is worked out here)
 //
@@ -17,9 +19,9 @@
 // its ruts (world/Worn.js), for the physics and the renderer alike. Pure logic: runs in Node for the tests.
 import { hash2, vnoise } from './Noise.js';
 
-export const KINDS = ['ledges', 'twist', 'camber', 'whoops', 'washout', 'hole', 'log', 'corduroy', 'rocks'];
+export const KINDS = ['ledges', 'twist', 'camber', 'whoops', 'washout', 'hole', 'log', 'corduroy', 'rocks', 'trench'];
 /** What a trail's `hard` is called, and the colour it has on the map and its sign. */
-export const GRADES = [null, { name: 'Easy', color: '#5fae5a' }, { name: 'Moderate', color: '#4a90d9' }, { name: 'Hard', color: '#e0a52e' }, { name: 'Severe', color: '#d9572f' }, { name: 'Extreme', color: '#b3243c' }];
+export const GRADES = [null, { name: 'Easy', color: '#5fae5a' }, { name: 'Moderate', color: '#4a90d9' }, { name: 'Hard', color: '#e0a52e' }, { name: 'Severe', color: '#d9572f' }, { name: 'Extreme', color: '#b3243c' }, { name: 'Ultra Pro', color: '#8f3fe0' }];
 
 const FADE = 1.3;                 // m past an obstacle's half-width it comes back to the bed over
 export const REACH_OUT = 6.4;     // m off a track's line that any obstacle reaches (its half-width at most 5)
@@ -75,6 +77,14 @@ export function liftOf(o, s, u) {
       const mid = (o.a + o.b) / 2, half = (o.b - o.a) / 2, e = Math.hypot((s - mid) / half, u / (o.w + 0.3)) + 0.22 * (vnoise(s * 0.7, u * 0.7, o.seed) - 0.5);
       return -o.h * (1 - sstep(0.5, 1, e));
     }
+    case 'trench': {
+      // (each rut wide enough for a mud tyre, its walls clay a tyre can climb; the one on the line's side the shallower;
+      // the clay thrown out of them heaped along both sides)
+      const env = sstep(0, 3.2, s - o.a) * sstep(0, 3.2, o.b - s) * (0.82 + 0.36 * vnoise(s / 3.7, 0.5, o.seed)), wide = 0.24 + 0.05 * vnoise(s / 2.9, 7.7, o.seed);
+      const r = Math.min(Math.abs(u - 0.8), Math.abs(u + 0.8)), deep = o.h * (u * o.line > 0 ? 0.72 : 1);
+      // (and the top of the clay between them scraped off by every axle that has been through)
+      return (0.16 * o.h * bump(Math.abs(au - 1.55), 0.45) - deep * (1 - sstep(wide, wide + 0.26, r)) - 0.3 * o.h * (1 - sstep(0.2, 0.5, au))) * env * side;
+    }
     // (its logs lie on the ground, no part of it: world/World.js layLogs)
     default: return 0;
   }
@@ -89,13 +99,14 @@ export function obstacleAt(list, s) {
   return null;
 }
 
-// how big each kind is by how hard the track is (1 to 5; none on an easy one), m; and how far apart they come
+// how big each kind is by how hard the track is (1 to 6; none on an easy one), m; and how far apart they come
 const SIZE = {
-  ledges: [0, 0, 0.14, 0.22, 0.31, 0.4], twist: [0, 0, 0.1, 0.16, 0.23, 0.3], camber: [0, 0, 0.1, 0.16, 0.22, 0.28],
-  whoops: [0, 0, 0.22, 0.32, 0.4, 0.48], washout: [0, 0, 0.18, 0.3, 0.42, 0.56], hole: [0, 0, 0.2, 0.27, 0.34, 0.42],
-  log: [0, 0, 0.1, 0.16, 0.22, 0.3], corduroy: [0, 0, 0.07, 0.09, 0.11, 0.12], rocks: [0, 0, 0.17, 0.26, 0.34, 0.4],
+  ledges: [0, 0, 0.14, 0.22, 0.31, 0.4, 0.46], twist: [0, 0, 0.1, 0.16, 0.23, 0.3, 0.36], camber: [0, 0, 0.1, 0.16, 0.22, 0.28, 0.3],
+  whoops: [0, 0, 0.22, 0.32, 0.4, 0.48, 0.5], washout: [0, 0, 0.18, 0.3, 0.42, 0.56, 0.66], hole: [0, 0, 0.2, 0.27, 0.34, 0.42, 0.55],
+  log: [0, 0, 0.1, 0.16, 0.22, 0.3, 0.34], corduroy: [0, 0, 0.07, 0.09, 0.11, 0.12, 0.13], rocks: [0, 0, 0.17, 0.26, 0.34, 0.4, 0.44],
+  trench: [0, 0, 0, 0, 0, 0, 0.33],
 };
-const GAP = [0, 0, [38, 70], [18, 36], [10, 22], [7, 15]];
+const GAP = [0, 0, [38, 70], [18, 36], [10, 22], [7, 15], [6, 12]];
 
 /**
  * A track's obstacles: L its line (world/Worn.js lines), at(s): what the ground is like s m along it { ground ('rock',
@@ -148,6 +159,7 @@ function weights(g, steep, D) {
   if (!rock && steep < 0.05) W.hole = g.ground === 'mud' ? 2 : 1.1;
   if (!rock && steep < 0.08 && D < 5) W.whoops = 0.6;
   if (g.woods && !rock) { W.log = 1.1; if (steep < 0.05) W.corduroy = g.ground === 'mud' ? 2 : 0.4; }
+  if (D > 5 && !rock) W.trench = steep < 0.34 ? 2.6 : 1;
   // (humps in mud only hang a truck up on its belly)
   if (g.ground === 'mud') { W.ledges = 0; W.camber = 0; W.rocks = 0.3; W.washout = 0; W.twist = 0; W.whoops = 0; }
   return W;
@@ -166,6 +178,7 @@ function make(k, s, D, g, L, i, H) {
     case 'log': o.skew = (H(i, 8) - 0.5) * 0.7; o.b = s + 2 * (logR(size) + Math.abs(o.skew) * LOG_HALF + 0.3); break;
     case 'corduroy': o.n = 9 + Math.floor(H(i, 6) * 12); o.b = s + 1.2 + o.n * LOG_GAP; break;
     case 'rocks': o.b = s + 9 + 3 * D + 8 * H(i, 6); break;
+    case 'trench': o.b = s + 11 + 13 * H(i, 6); break;
   }
   return o;
 }

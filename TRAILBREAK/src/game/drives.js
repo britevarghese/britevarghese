@@ -24,11 +24,19 @@ export const DRIVES = {
     'garage 12,46': ['Paddy Fields', 'Chai Kada', 'Kadavu Ford', 'Thoovanam Pool'],
     'teafactory 64,-666': ['Vadakku Peak', 'Thoovanam Top', 'Shola Forest'],
   },
+  maw: {
+    'station -640,-250': ['North Rim', 'Breaker Hill'],
+    'garage -667,-252': ['North Rim'],
+  },
   mudwater: {
     'station 255,580': ['Camp Ford', 'Tower Knoll', 'The Drowned Wood', 'Old Mill'],
     'garage 281,584': ['Camp Ford', 'Tower Knoll', 'The Drowned Wood', 'The Pits'],
     'sawmill 640,-190': ['The Drowned Wood', 'Stone Run'],
     'cabin 221,596': ['The Pits'],
+  },
+  redback: {
+    'station -560,60': ['Rope Hill Foot'],
+    'garage -588,58': ['Rope Hill Foot', 'West Gate'],
   },
   redledges: {
     'station 170,640': ['The Bowl', 'The Narrows', 'The Pan'],
@@ -39,6 +47,10 @@ export const DRIVES = {
     'sawmill 70,455': ['Bearwood Ford', 'Bearwood Shallows', 'Deep Ford', 'Log Landing'],
     'cabin 222,380': ['Bearwood Ford', 'Bearwood Shallows', 'Boulder Field', 'Log Landing'],
     'cabin -720,550': ['Deep Ford', 'The Mud Pit'],
+  },
+  tailings: {
+    'station -60,545': ['Pit View'],
+    'garage -87,543': ['Pit View'],
   },
   timberfall: {
     'station -430,120': ['Creek Crossing'],

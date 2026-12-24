@@ -22,7 +22,7 @@ export class RouteGraph {
     const X = [], Z = [], adj = [];
     const link = (a, b, w) => { adj[a].push(b, w); adj[b].push(a, w); };
     for (const t of trails || []) {
-      const k = t.kind === 'road' ? 1 : trail * (wild ? [1, 1, 1.1, 1.35, 2.2, 8][t.hard || 0] : 1);
+      const k = t.kind === 'road' ? 1 : trail * (wild ? [1, 1, 1.1, 1.35, 2.2, 8, 14][t.hard || 0] : 1);
       let prev = -1;
       for (const [x, z] of t.points) {
         const i = X.length;

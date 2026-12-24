@@ -26,6 +26,7 @@ import { TAIGA, TAIGA_AT } from './taiga.js';
 import { CANYON, CANYON_AT } from './canyon.js';
 import { trailsOf } from './country.js';
 import { WILD_REGIONS, WILDS } from './wilds.js';
+import { ULTRA_REGIONS, ULTRA } from './ultra.js';
 
 export { seamPairs };
 
@@ -431,11 +432,12 @@ const ROAD_REGIONS = [
 // (each one's trails with how hard they are, world/maps/grades.js: their obstacles)
 for (const R of ROAD_REGIONS) R.map = rated(R.id, R.map);
 for (const R of WILD_REGIONS) R.map = rated(R.id, R.map);
+for (const R of ULTRA_REGIONS) R.map = rated(R.id, R.map);
 /**
- * The game's worlds, each its maps: the Wilds (world/maps/wilds.js), all off-road, where everyone starts; and the road
- * world here, from the coast to the snow. One is driven at a time, picked in the lobby (useWorld): REGIONS is its maps.
+ * The game's worlds, each its maps: the Wilds (world/maps/wilds.js), all off-road, where everyone starts; Ultra Pro
+ * (world/maps/ultra.js), the hardest; and the road world here, from the coast to the snow. One is driven at a time, picked in the lobby (useWorld): REGIONS is its maps.
  */
-export const WORLDS = { wilds: WILD_REGIONS, world: ROAD_REGIONS };
+export const WORLDS = { wilds: WILD_REGIONS, ultra: ULTRA_REGIONS, world: ROAD_REGIONS };
 export let REGIONS = ROAD_REGIONS;
 /** Take up a world (its id): REGIONS and all that is worked out from it are that world's from here on. */
 export function useWorld(id) { if (WORLDS[id]) REGIONS = WORLDS[id]; return REGIONS; }
@@ -474,4 +476,4 @@ export const WORLD = {
 };
 
 /** The worlds to drive, by id, the first the one everyone starts in. */
-export const WORLD_DEFS = { wilds: WILDS, world: WORLD };
+export const WORLD_DEFS = { wilds: WILDS, ultra: ULTRA, world: WORLD };

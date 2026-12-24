@@ -383,7 +383,9 @@ export class World {
    */
   setWet(wet, pond = 0) {
     this.wet = Math.min(1, Math.max(0, wet)); this.pond = Math.min(1, Math.max(0, pond));
-    this.surfaces = wetSurfaces(this.wet);
+    const S = wetSurfaces(this.wet), k = this.map.slick;
+    // (a map whose clay goes to grease when it is wet, map.slick: its earth and turf with that much of their grip then)
+    this.surfaces = k ? S.map((s) => (s.id === SURFACE.DIRT || s.id === SURFACE.GRASS ? { ...s, mu: s.mu * (1 - (1 - k) * this.wet), slip: s.slip * (1 + 0.5 * this.wet) } : s)) : S;
   }
 
   water(x, z) {
@@ -514,21 +516,24 @@ export class World {
    * drains, its mud a slick skin over firmer ground (from a grade of 6% to 16%, none of it).
    */
   deepAt(x, z) {
-    let d = this.map.deepMud || 1, hole = false;
+    let d = this.map.deepMud || 1, hole = false, floor = this.map.trackSoft || TRACK_SOFT;
     const spots = this.soft?.get(Math.floor(x / SOFT_CELL) * 65536 + Math.floor(z / SOFT_CELL));
     if (spots) {
-      for (const [bx, bz, br, bk, core = 0.6] of spots) {
+      for (const [bx, bz, br, bk, core = 0.6, bed = 0] of spots) {
         const dx = x - bx, dz = z - bz;
         if (dx * dx + dz * dz > br * br * 1.21) continue;
         const t = Math.min(1, Math.max(0, (Math.sqrt(dx * dx + dz * dz) / br - core) / (1.1 - core)));
-        d = Math.max(d, 1 + (bk - 1) * (1 - t * t * (3 - 2 * t)));
+        const in_ = 1 - t * t * (3 - 2 * t);
+        d = Math.max(d, 1 + (bk - 1) * in_);
+        // (a bog with no bottom to it, a map's hardest: its track as soft as `bed`)
+        if (bed > 1) floor = Math.max(floor, 1 + (bed - 1) * in_);
         if (core !== 0.6) hole = true;
       }
     }
     if (d === 1) return 1;
     // (a track through it, driven for years, has trodden a firmer bottom down its line: a truck in its ruts sinks to
     // its axles, one that leaves them to its belly)
-    const cap = hole ? HOLE_SOFT : TRACK_SOFT;
+    const cap = Math.max(floor, hole ? HOLE_SOFT : 0);
     if (d > cap) {
       const h = this.worn?.nearest(x, z);
       if (h && h.d < 3.4) { const t = Math.max(0, h.d - 1.8) / 1.6; d = cap + (d - cap) * t * t * (3 - 2 * t); }

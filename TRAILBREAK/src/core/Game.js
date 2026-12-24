@@ -53,6 +53,7 @@ import { encodeLayout, decodeLayout } from '../game/Props.js';
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 // (the white the rain's drops lighten toward, from the colour of the air)
 const WHITE_C = new THREE.Color(1, 1, 1);
+const DRY = { wet: 0, pond: 0 };   // a world whose ground dries (its map's `soaked`: how wet it stays without rain)
 const fmtDist = (m) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`);
 const MATE_COLORS = ['#4fb3a9', '#e0b33b', '#c46bd6', '#6aa8e8', '#e0563b', '#7cc36a', '#e88fb0', '#c9c06a'];
 
@@ -185,7 +186,9 @@ export class Game {
     // ground wet with it (wetK) and the water standing in the ruts (pondK), lingering after it (frame). Started in the
     // rain, it has been raining a while
     this.weather = this.settings.weather === 'rain' ? 'rain' : 'clear';
-    this.rainK = this.wetK = this.pondK = this.weather === 'rain' ? 1 : 0;
+    this.rainK = this.weather === 'rain' ? 1 : 0;
+    this.soaked = this.world.map?.soaked || DRY;
+    this.wetK = Math.max(this.rainK, this.soaked.wet); this.pondK = Math.max(this.rainK, this.soaked.pond);
     this.wetSet = this.pondSet = -1;
     this.rainFx = new Rain(this.scene);
     this.spawn(true);
@@ -955,7 +958,7 @@ export class Game {
    */
   setWeather(w, share = true, now = false) {
     this.weather = w === 'rain' ? 'rain' : 'clear';
-    if (now) this.rainK = this.wetK = this.pondK = this.weather === 'rain' ? 1 : 0;
+    if (now) { this.rainK = this.weather === 'rain' ? 1 : 0; this.wetK = Math.max(this.rainK, this.soaked.wet); this.pondK = Math.max(this.rainK, this.soaked.pond); }
     if (share) this.net?.send({ t: 'weather', w: this.weather });
     this.onWeather?.(this.weather);
   }
@@ -2073,8 +2076,9 @@ export class Game {
     // ground dry again over some four minutes and the puddles gone over six, as a shower's do in the sun and the wind
     this.rainK += clamp((this.weather === 'rain' ? 1 : 0) - this.rainK, -dt / 10, dt / 10);
     const raining = this.rainK > 0.05;
-    this.wetK = clamp(this.wetK + (raining ? dt * this.rainK / 20 : -dt / 240), 0, 1);
-    this.pondK = clamp(this.pondK + (raining ? dt * this.rainK / 90 : -dt / 360), 0, 1);
+    // (in the monsoon country, a world's `soaked`, it never dries past that)
+    this.wetK = clamp(this.wetK + (raining ? dt * this.rainK / 20 : -dt / 240), this.soaked.wet, 1);
+    this.pondK = clamp(this.pondK + (raining ? dt * this.rainK / 90 : -dt / 360), this.soaked.pond, 1);
     const U = WEATHER_UNIFORMS;
     U.uRain.value = this.rainK; U.uRainT.value += dt; U.uWet.value = this.wetK; U.uPond.value = this.pondK;
     // (the physics' ground in twentieths)

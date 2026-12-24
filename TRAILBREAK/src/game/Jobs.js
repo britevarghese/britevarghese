@@ -45,6 +45,15 @@ export const JOBS = [
     desc: 'Two drums for the radio mast on the high shelf: through the Narrows, or the long way by the west.' },
   { id: 'summit-diesel', title: 'Diesel for the summit mast', from: { station: 'highfell' }, to: { region: 'highfell', type: 'mast' }, cargo: 'diesel', count: 1, km: 2.2,
     desc: 'One drum to the mast on the top of High Fell: the shelf road and the snow, or over the ice.' },
+  // Ultra Pro's
+  { id: 'maw-gas', title: 'Gas for Redback Camp', from: { station: 'maw' }, to: { station: 'redback' }, cargo: 'gas', count: 6, km: 2.7,
+    desc: 'Six cylinders round the Maw by the Drown Road, over the river and into the red hills. The last two loads are still in there somewhere.' },
+  { id: 'pit-diesel', title: 'Diesel for the Overlook', from: { station: 'tailings' }, to: { region: 'tailings', type: 'lookout' }, cargo: 'diesel', count: 1, km: 1.8,
+    desc: 'One drum for the lamp on the Overlook: round the pit by the Haul Loop, then straight up the clay.' },
+  { id: 'breaker-beams', title: 'Beams for Breaker Hill', from: { station: 'maw' }, to: { region: 'maw', type: 'lookout' }, cargo: 'timber', count: 6, km: 1.3,
+    desc: 'Six beams over the river and up Breaker Hill, tail heavy, on wet clay.' },
+  { id: 'drag-diesel', title: 'Diesel for Drag End Mill', from: { station: 'redback' }, to: { region: 'redback', type: 'sawmill' }, cargo: 'diesel', count: 2, km: 2.4,
+    desc: 'Two drums to the mill at the end of the Timber Drag, more than two kilometres of it in holes.' },
   // the road world's
   { id: 'fort-cement', title: 'Cement for Korlai Fort', from: { station: 'coast' }, to: { region: 'korlai', type: 'fort' }, cargo: 'cement', count: 8, km: 6.0,
     desc: 'The fort\'s walls are being repointed. Eight bags from the Kashid yard up the coast to the fort: keep them dry in the fords.' },

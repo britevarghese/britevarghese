@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { generateRegionWith, seamsFor, needs } from '../src/world/BigWorldGen.js';
 import { World } from '../src/world/World.js';
 import { landform } from '../src/world/WorldGen.js';
-import { REGIONS, regionById, useWorld, worldOf } from '../src/world/maps/world.js';
+import { REGIONS, WORLDS, regionById, useWorld, worldOf } from '../src/world/maps/world.js';
 import { packMap, unpackMap, fingerprint } from '../src/world/MapFile.js';
 
 const HERE = fileURLToPath(new URL('..', import.meta.url));
@@ -37,13 +37,13 @@ if (!isMainThread) buildMap(workerData.id, workerData.dir).then((size) => parent
 else if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url) && process.argv[2] === 'check') {
   const dir = path.resolve(process.argv[3] || path.join(HERE, 'public/assets/world')), I = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8')), now = await versionNow(), wrong = [];
   if (I.version !== now) wrong.push(`built by ${I.version}, and this game would build ${now}`);
-  for (const w of ['wilds', 'world']) { useWorld(w); for (const R of REGIONS) { const f = path.join(dir, `${R.id}.world`); if (!I.maps[R.id]) wrong.push(`no ${R.id}`); else if (!fs.existsSync(f) || fs.statSync(f).size !== I.maps[R.id]) wrong.push(`${R.id} is not whole`); } }
+  for (const w of Object.keys(WORLDS)) { useWorld(w); for (const R of REGIONS) { const f = path.join(dir, `${R.id}.world`); if (!I.maps[R.id]) wrong.push(`no ${R.id}`); else if (!fs.existsSync(f) || fs.statSync(f).size !== I.maps[R.id]) wrong.push(`${R.id} is not whole`); } }
   if (wrong.length) { console.error(wrong.join('\n')); process.exit(1); }
   console.log(`${Object.keys(I.maps).length} maps, as this game would build them (${now})`);
 } else if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [folder = path.join(HERE, 'public/assets/world'), ...some] = process.argv.slice(2), dir = path.resolve(folder), t0 = Date.now(); fs.mkdirSync(dir, { recursive: true });
   // (which waits on which: a stretch is laid onto the maps either side)
-  const wait = new Map(); for (const w of ['wilds', 'world']) { useWorld(w); for (const R of REGIONS) wait.set(R.id, needs(R.id)); }
+  const wait = new Map(); for (const w of Object.keys(WORLDS)) { useWorld(w); for (const R of REGIONS) wait.set(R.id, needs(R.id)); }
   const want = new Set(), add = (id) => { if (!wait.has(id)) throw new Error(`no map called ${id}`); if (!want.has(id)) { want.add(id); wait.get(id).forEach(add); } }; (some.length ? some : [...wait.keys()]).forEach(add);
   const version = await versionNow(), sizes = {}, going = new Set(), threads = Math.max(1, Math.min(4, os.availableParallelism()));
   await new Promise((done, fail) => {

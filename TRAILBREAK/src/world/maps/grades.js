@@ -1,16 +1,22 @@
-// How hard each of the open world's trails is (a trail's `hard`, 1 to 5: world/Obstacles.js): how many obstacles it
+// How hard each of the open world's trails is (a trail's `hard`, 1 to 6: world/Obstacles.js): how many obstacles it
 // has and how big they are. A trail not listed is an easy one, a farm track or a link between roads, with none.
 //   1 easy       a two-track any car with some clearance drives
 //   2 moderate   low ledges, shallow washouts and mud, rollers: four-wheel drive
 //   3 hard       ledges to 25 cm, rocks and logs to climb, axles crossed up: low range
 //   4 severe     ledges to 37 cm, deep gullies and mud holes, tilted shelves: pick every line
 //   5 extreme    ledges to half a metre and boulders: lockers and big tyres, or the winch
+//   6 ultra pro  mud with no bottom, trenches deeper than an axle, clay at the edge of what mud tyres hold: a truck built
+//                for it, and the winch as well
 export const TRAIL_HARD = {
   // (the Wilds, world/maps/wilds.js: no easy ones)
   mudwater: { 'Mudwater Road': 2, 'Esker Track': 2, 'Drowned Road': 3, 'Blackwater Traverse': 4, 'Widow Ford Track': 4, "Sawyer's Track": 3, 'Riverbed Run': 4, 'Swallow Loop': 4, 'Pits Track': 3, 'Knoll Climb': 3, 'Knoll Back Track': 2, 'Alder Track': 3, 'North Woods Track': 2, 'Heron Track': 4 },
   timberfall: { 'Timber Road': 2, 'Creekbed Crawl': 5, 'Skidder Hill': 4, "Devil's Steps": 5, 'The Widowmaker': 4, 'Sidehill Track': 3, 'South Fork Track': 2, 'Cutover Loop': 3, 'Backwoods Track': 3, 'North Ridge Track': 3, 'East Ridge Track': 3 },
   highfell: { 'Fell Road': 2, 'Peat Hags': 4, 'Shelf Road': 3, 'Summit Push': 4, 'Tarn Track': 3, 'East Top Track': 3, 'Col Track': 4, 'Scree Shoot': 5, 'Low Fell Track': 2, 'West Gill Track': 3 },
   redledges: { 'Ledge Road': 2, 'The Narrows': 4, 'Fin Ride': 3, 'Broken Stairs': 5, 'High Shelf Track': 3, 'Dune Run': 3, 'Bowl Track': 3, 'Pan Track': 2, 'North Rim Track': 3, 'Domes Track': 3, 'Red Flats Track': 3 },
+  // (Ultra Pro, world/maps/ultra.js: nothing under a 4)
+  maw: { 'Drown Road': 4, 'The Throat': 6, 'Sinkers Line': 6, 'Corduroy': 5, 'Rim Track': 4, 'Pithead Track': 4, 'Gullet Climb': 6, 'Breaker Hill': 5, 'Breaker Back Track': 4, 'Hungry Mile': 6, 'Leech Run': 5, 'Fellers Track': 4 },
+  redback: { 'Timber Drag': 4, 'Seven Gullies': 6, 'Grease Pole': 6, 'Rope Hill': 6, 'Rope Hill Foot': 4, 'Spine Track': 4, 'The Slip': 5, 'Slip Foot Track': 4, 'Red Run': 5, 'Elephant Walk': 5, 'East Bank Track': 4, 'Gullies End': 4, 'Landing Loop': 4 },
+  tailings: { 'Pit Road': 4, 'Haul Loop': 4, 'Flooded Cut': 6, 'Down the Hole': 5, 'Highwall': 6, 'The Slurry': 6, 'Dam Crest': 4, 'Spoil Ridge': 5, 'Back Way': 4, 'Overlook': 5 },
   coast: { 'Ridge Track': 2 },
   ghat: { 'Kundalika River Track': 3 },
   kerala: { 'Kurinji Jeep Track': 2, 'High Range Track': 3, 'North Peak Track': 4, 'Thoovanam Top Track': 3, 'Anapara Track': 3, 'Paddy and Rubber Track': 2, 'Reservoir Track': 2, 'Monsoon Nala': 4 },

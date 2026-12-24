@@ -1,6 +1,7 @@
 // Where each car starts in a world (world/maps/world.js): a home suited to it, so cars of different kinds start in
 // different places. In the Wilds the trucks start at its four camps, most at Mudwater, and the sports cars out on the
-// one flat, hard piece of ground it has, the Pan. In the road world: The off-road trucks start at the bases in the woods, the hills and the canyon, the
+// one flat, hard piece of ground it has, the Pan. In Ultra Pro at its three, most at the Maw (a sports car too: it was
+// asked for). In the road world: The off-road trucks start at the bases in the woods, the hills and the canyon, the
 // sports cars on the North Coast Highway, and the U8 on the beach (it swims). Drivers who share a home park side by
 // side (core/Game.js spawnPoint). (Kept out of the world's build: world/WorldLoader.js rebuilds the maps when a
 // module the generator imports changes.)
@@ -27,6 +28,10 @@ export const HOMES = {
   timberfall: { region: 'timberfall' },
   highfell: { region: 'highfell' },
   redledges: { region: 'redledges' },
+  // (Ultra Pro's)
+  maw: { region: 'maw' },
+  redback: { region: 'redback' },
+  tailings: { region: 'tailings' },
   pan: { region: 'redledges', spot: { ...REDLEDGES.modes.arena, yaw: Math.PI / 2 }, name: 'the Pan' },
 };
 
@@ -46,8 +51,11 @@ const BY_CAR = {
 // in the Wilds: the timber trucks among the timber, the crawlers on the rock, the mountain trucks at the hut
 const IN_WILDS = { rhino: 'timberfall', hauler: 'timberfall', wrangler: 'redledges', bronco: 'redledges', trekker: 'redledges', gclass: 'highfell', gecko: 'highfell' };
 
+// in Ultra Pro: everyone at the Maw's edge, but the rock crawlers in the red hills and the haulers at the mine
+const IN_ULTRA = { rhino: 'tailings', hauler: 'tailings', wrangler: 'redback', bronco: 'redback', trekker: 'redback' };
+
 /** The home of a car in a world: its key in HOMES. */
-export const homeKey = (truckId, worldId = 'world') => (worldId === 'wilds'
+export const homeKey = (truckId, worldId = 'world') => (worldId === 'ultra' ? IN_ULTRA[truckId] || 'maw' : worldId === 'wilds'
   ? IN_WILDS[truckId] || (TRUCKS[truckId]?.road ? 'pan' : 'mudwater') : BY_CAR[truckId] || (TRUCKS[truckId]?.road ? 'highway' : 'kashid'));
 
 /** Where a car starts, in the world's frame: { region (its map's id), x, z, yaw, name }. */

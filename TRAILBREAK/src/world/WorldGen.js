@@ -747,7 +747,7 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
     M.deepBogs.forEach((b, j) => {
       const f = b.on ? mudFields.find((q) => q.bog === b) : near[j];
       if (!f) return;
-      deepBogs.push([f.x, f.z, f.r, b.soft ?? b]);
+      deepBogs.push(b.bed ? [f.x, f.z, f.r, b.soft, 0.6, b.bed] : [f.x, f.z, f.r, b.soft ?? b]);
       const ci = Math.round((f.x - GRID_ORIGIN) / RES), ck = Math.round((f.z - GRID_ORIGIN) / RES), Rr = Math.ceil(f.r * 1.2 / RES);
       for (let kk = Math.max(0, ck - Rr); kk <= Math.min(N - 1, ck + Rr); kk++) for (let i = Math.max(0, ci - Rr); i <= Math.min(N - 1, ci + Rr); i++) {
         const x = GRID_ORIGIN + i * RES, z = GRID_ORIGIN + kk * RES, e = fieldE(f, x, z);
@@ -905,7 +905,7 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
       }
       // under water (a track's crossing of a pool: stones on its floor, driven there till the mud was gone)
       const wl = waterAt(x, z);
-      if (wl > NO_WATER && h < wl - 0.05 && !(M.roadSurface !== undefined && s === M.roadSurface)) s = rd < rh + 1 || (h < wl - 0.35 && td < tw + 1.5) ? SURFACE.RIVERBED : s === SURFACE.MUD ? SURFACE.MUD : s === SURFACE.SAND && M.sandBed ? SURFACE.SAND : SURFACE.RIVERBED;
+      if (wl > NO_WATER && h < wl - 0.05 && !(M.roadSurface !== undefined && s === M.roadSurface)) s = rd < rh + 1 || (!M.mudBed && h < wl - 0.35 && td < tw + 1.5) ? SURFACE.RIVERBED : s === SURFACE.MUD ? SURFACE.MUD : s === SURFACE.SAND && M.sandBed ? SURFACE.SAND : SURFACE.RIVERBED;
       surf[idx] = s;
     }
     if (k % yieldEvery === 0) await tick(0.7 + 0.12 * k / N, 'Laying the ground');
@@ -953,6 +953,8 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
       const deep = waterAt(q.x, q.z) - hAt(q.x, q.z) > 0.4;
       // (a bog a map put on it is one: nothing drains there but a real bank)
       const bog = bogs.some((f) => hyp(f.x - q.x, f.z - q.z) < f.r * 0.8);
+      // (and one with no bottom has none under the water either; nor has a map's standing water, M.mudBed)
+      if (deep && (bogs.some((f) => f.bog?.bed && hyp(f.x - q.x, f.z - q.z) < f.r) || (M.mudBed && riverD(cellOf(q.x, q.z)) > riverHalf(cellOf(q.x, q.z)) + 2))) continue;
       if (!deep && steep < (bog ? 0.13 : 0.06) + 0.03 * vnoise(s / 7, L.seed % 1000, S + 402)) continue;
       const w = (L.width || 2.3) + 0.4 + 1.2 * vnoise(s / 3, L.seed % 1000, S + 403);
       for (let u = -w; u <= w; u += RES / 2) {
@@ -1014,7 +1016,7 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
       obstacles[L.name] = list;
       for (const o of list) {
         const rocky = at((o.a + o.b) / 2).rocky || at((o.a + o.b) / 2).ground === 'rock';
-        const lay = o.k === 'ledges' ? SURFACE.ROCK : o.k === 'rocks' ? (rocky ? SURFACE.ROCK : SURFACE.GRAVEL) : o.k === 'washout' ? SURFACE.GRAVEL : o.k === 'hole' ? SURFACE.MUD : -1;
+        const lay = o.k === 'ledges' ? SURFACE.ROCK : o.k === 'rocks' ? (rocky ? SURFACE.ROCK : M.slick ? SURFACE.DIRT : SURFACE.GRAVEL) : o.k === 'washout' ? (M.slick ? SURFACE.DIRT : SURFACE.GRAVEL) : o.k === 'hole' ? SURFACE.MUD : -1;
         for (let s = o.a + 1; lay >= 0 && s <= o.b - 1; s += RES / 2) {
           if (!worn.pointAt(L, s, p)) continue;
           const w = o.w + (vnoise(s / 2.3, o.seed, S + 401) - 0.35) * 2;
@@ -1022,6 +1024,12 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
             const idx = cellOf(p.x - p.dz * u, p.z + p.dx * u), q = surf[idx];
             if (q !== SURFACE.SNOW && q !== SURFACE.ROAD && q !== SURFACE.RIVERBED) surf[idx] = lay;
           }
+        }
+        // (on a map whose tracks have no bottom, M.trackSoft, a log road's two ends made up with earth: a truck sunk to its
+        // axles in front of one met the first log as a wall)
+        if (o.k === 'corduroy' && M.trackSoft) for (const s0 of [o.a - 4.5, o.b - 0.5]) for (let s = s0; s <= s0 + 5; s += RES / 2) {
+          if (!worn.pointAt(L, s, p)) continue;
+          for (let u = -2.6; u <= 2.6; u += RES / 2) { const idx = cellOf(p.x - p.dz * u, p.z + p.dx * u); if (surf[idx] === SURFACE.MUD) surf[idx] = SURFACE.DIRT; }
         }
         // (its blocks beside the track kept off any other way through there, and off this one's next bend)
         if (o.k === 'rocks') for (const q of stonesOf(o)) {

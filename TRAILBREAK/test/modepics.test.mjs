@@ -35,10 +35,10 @@ test('the pictures there are: every one named for a map and an event, 600 by 250
   }
 });
 
-test('every card of the Wilds has its picture', () => {
+for (const [w, least] of [['wilds', 20], ['ultra', 16]]) test(`every card of ${WORLD_DEFS[w].name} has its picture`, () => {
   const dir = new URL('../public/assets/ui/modes/', import.meta.url);
-  const names = ['wilds-free', ...WORLD_DEFS.wilds.races.map((r) => modePic('wilds', { id: r.id, region: null }))];
-  for (const { id, map } of WORLDS.wilds) for (const e of [...map.races, { id: 'elimination' }, { id: 'kingofhill' }]) names.push(modePic('wilds', { id: e.id, region: id }));
-  assert.ok(names.length > 20, `${names.length} cards`);
+  const names = [`${w}-free`, ...WORLD_DEFS[w].races.map((r) => modePic(w, { id: r.id, region: null }))];
+  for (const { id, map } of WORLDS[w]) for (const e of [...map.races, { id: 'elimination' }, { id: 'kingofhill' }]) names.push(modePic(w, { id: e.id, region: id }));
+  assert.ok(names.length > least, `${names.length} cards`);
   assert.deepEqual(names.filter((n) => !fs.existsSync(new URL(`${n}.webp`, dir))), []);
 });

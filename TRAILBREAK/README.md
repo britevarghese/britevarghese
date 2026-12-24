@@ -5,7 +5,11 @@
 bogs, fords and drowned forest of **Mudwater**, the logging hills of **Timberfall**, the slickrock, slot canyon and dunes
 of **Red Ledges**, and **High Fell**'s moor, scree, frozen tarn and snow. Everyone starts there.
 
-The other world, **Coast to Snow**, is a big road-and-trail **Open World**, 12 km across and filled edge to edge like a Forza map, driven from the sea to the snow with no
+**Black Monsoon** ([more](#ultra-pro-black-monsoon)) is the hardest world, for trucks built for it: the **Ultra Pro** level. Three maps
+of hill forest in the rains, none of it ever dry: **the Maw**, a basin of mud with no bottom; **Redback**'s clay gullies
+and landslide; and **the Tailings**, a drowned mine.
+
+The third world, **Coast to Snow**, is a big road-and-trail **Open World**, 12 km across and filled edge to edge like a Forza map, driven from the sea to the snow with no
 loading screen on the way (see [The open world](#the-open-world)). Every map the game had is in it, each where it
 stands: **Ashwood Valley** (mountain trails, a river with fords, a mud bog, a rock garden, snow on the peaks), the
 **Kerala Ghats** (tea estates on misty hills, a waterfall, flooded paddy fields, red laterite tracks through rubber and
@@ -86,7 +90,7 @@ server, so it plays offline and keeps its saves between launches.
    Resume goes back.
 
 **All of it is on your PC.** The installer holds the whole game: every truck, sound and picture, the people's minds, and all
-18 maps ready built (`tools/maps.mjs` builds them where the installer is made; some 430 MB on your disk). Before 0.1.41 the maps
+21 maps ready built (`tools/maps.mjs` builds them where the installer is made; some 510 MB on your disk). Before 0.1.41 the maps
 were the one thing that wasn't: each PC built them for itself the first time, and again after an update that changed them.
 Playing needs no internet; it is only for updates and for playing with friends elsewhere. What earlier versions had built
 and kept is cleared away.
@@ -1763,9 +1767,63 @@ and the Niva at Fell Hut, the rest at Mudwater Camp, and the sports cars on the 
 `src/world/maps/wildland.js` has what the four share (gradient-noise land shapes, tracks, climbs, woods, standing water);
 `tools/routeroads.mjs <map>` lays their tracks; `test/wilds.test.mjs` checks the whole.
 
+## Ultra Pro: Black Monsoon
+
+The hardest world, a card of its own in the lobby (`src/world/maps/ultra.js`): three maps of 2 x 2 km, joined. A stock
+truck gets round very little of it. Start from the **Mud bogger** build, let the tyres down (**P**), lock the diffs, and
+keep the winch ready.
+
+```
+The Tailings |
+-------------+---------
+The Maw      | Redback
+```
+
+| What it comes from | What it does here |
+|---|---|
+| The [Rainforest Challenge](https://www.sa4x4.co.za/travel-rainforest-challenge-malaysia/) in Malaysia: jungle in the monsoon, rivers that swell till nobody can cross them, trucks winched one behind another through knee-deep mud, a stage of it known as the Twilight Zone | the setting, the weather, and tracks whose pace is the winch's (its mud goes deeper than knee-deep: this is a game) |
+| The mud-and-timber truck games ([MudRunner Mobile](https://apps.apple.com/us/app/mudrunner-mobile/id1465720386) and its like): ground that is the opponent, churned deeper by every try at it, and the winch as the last way out | bogs that get deeper where a truck has spun; but in the worst of them always a trunk in reach of the winch, so a truck that is stuck is never lost |
+| [Offroad Outlaws](https://apps.apple.com/us/app/offroad-outlaws/id1286538410): rock, mud pit and hill climb close together, all of it open to wander | something of each on every map, a hard way and a harder one between any two places |
+
+None of their maps, tracks or names are in it.
+
+| Map | The ground | Its Ultra Pro tracks | The rest (graded 4 and 5) |
+|---|---|---|---|
+| **The Maw** (most trucks start here) | a drowned basin half a kilometre across: black mud with no bottom, brown water, a dead forest standing in it, rafts of peat; a river; a drowned valley | The Throat, Sinkers Line, Hungry Mile, Gullet Climb | Drown Road, Corduroy, Rim Track, Leech Run, Breaker Hill and its back track, Fellers Track, Pithead Track |
+| **Redback** | red clay hills in thick jungle, cut by gullies; a hillside that came down; a river in spate | Seven Gullies, Grease Pole, Rope Hill | Timber Drag, The Slip, Red Run, Elephant Walk, Spine Track and five more |
+| **The Tailings** | an open-cast mine left to the rains: a pit in five benches with a lake in the bottom, spoil heaps, a pond of grey slurry behind its dam, a drain cut through the rock | The Slurry, Highwall, Flooded Cut | Pit Road, Haul Loop, Down the Hole, Dam Crest, Spoil Ridge, Back Way, Overlook |
+
+**Mud with no bottom.** Elsewhere a track through a bog has been trodden to something of a floor. Not here: each bog says
+how soft its track itself is (`bed`, `world/World.js` deepAt). How far a Wrangler gets into a level field of it, in low
+range with its lockers in (measured, `physics/Vehicle.js`):
+
+| Softer than plain mud by | Stock, 30 psi | Mud bogger, let right down (14 psi) | Where, as wet as it lies there |
+|---|---|---|---|
+| 2 to 3 | through | through | the tracks between the bogs |
+| 5 | through with a run at it; from a standstill, stuck | through | the Corduroy, the Hungry Mile |
+| 7 to 11 | a truck's length | through, sunk 60 to 80 cm | the Sinkers, The Lips, Thin Crust |
+| 13 | | 50 to 80 m | The Gullet, No Crust |
+| 16 | | a truck's length | the Maw (14), and off the line anywhere in the worst of them |
+
+It is the depth that stops a truck: the deeper its tyres go the more mud each has to shove aside, and past its belly its
+weight comes off them. New here is the last of it: sunk that far, its nose has to push a wall of mud ahead of it, held by
+the mud's weight and strength (`physics/Vehicle.js` plough; the passive pressure on a wall in soft clay), little on
+a light truck, whose belly rides up on the mud, and over a tonne on a Unimog buried to its doors. Only in mud this soft: no
+bog of another world is, even in the rain.
+
+**Clay.** Wet laterite is close to grease. Its earth has about three quarters of the grip other wet earth has (`slick`), and
+the ground never dries past two thirds wet, rain or not (`soaked`). The Grease Pole is as steep as mud tyres hold on it.
+Rope Hill is steeper: seven or eight pulls, tree to tree. Hold the brake while you hook on again.
+
+**Trenches** are new, on its Ultra Pro tracks only: ruts a third of a metre deep, the clay between them left standing to
+hang a truck up on. Straddle them with a wheel on the middle, or go in and keep the speed up.
+
+Each of the tracks was driven end to end by the test driver in a Wrangler with the Mud bogger build at 14 psi, hooking on
+to the nearest trunk whenever it was stuck. `test/ultra.test.mjs` checks the rest.
+
 ## The open world
 
-Coast to Snow, the other world in the lobby: the Konkan Coast, the Kerala Ghats and Ashwood Valley in one world
+Coast to Snow, the road world in the lobby: the Konkan Coast, the Kerala Ghats and Ashwood Valley in one world
 12 km across (`src/world/maps/world.js`), with eleven stretches of new country filling it round them, so it is land
 from edge to edge, as a Forza map is: drive from Kashid beach up the ghat, across the upland, into Kerala's tea hills
 and over the pass to Ashwood's snow, or north along the coast highway past Korlai's fort to the wind farm and Koyna's
@@ -1852,7 +1910,7 @@ years of trucks wear a jeep track, as the tracks in MudRunner or Expeditions are
   water with wet banks, and a tyre that drops into one is in it, so it splashes, sounds and washes off mud as water
   does anywhere.
 
-**How hard a trail is.** The open world's trails are graded 1 to 5, as an off-road club's are, and each has obstacles on
+**How hard a trail is.** The open world's trails are graded 1 to 6, as an off-road club's are, and each has obstacles on
 it to suit, planned as its map is made (`src/world/Obstacles.js`, `src/world/maps/grades.js`), with easy going between
 them to read the next one in:
 
@@ -1863,6 +1921,7 @@ them to read the next one in:
 | 3 Hard | ledges to 26 cm, rocks and logs to climb, axles crossed up, mud holes, one every 20 to 35 m | low range |
 | 4 Severe | ledges to 37 cm, gullies half a metre deep, one every 10 to 20 m | low range, lockers, a line picked through each |
 | 5 Extreme | ledges and rocks to 47 cm, one every 7 to 15 m | lockers and big tyres, or the winch |
+| 6 Ultra Pro | mud with no bottom, trenches worn deeper than an axle clears, wet clay to 60%, one every 6 to 12 m | a mud build, tyres let down, and the winch as well |
 
 - **What is on them:** beds of rock standing across the track in steps, lower on one side (that side is the line); humps
   left and right by turns that stand a truck on two opposite wheels; the bed tilted towards the drop; rollers;
@@ -2398,8 +2457,9 @@ src/world/                WorldGen (a map's world, from its definition), World (
                           neighbours), OpenWorld (one ground of them all), WorldLoader and worldWorker (built in
                           workers, kept in the browser's storage, or read from the installed game's files: MapFile)
 src/world/maps/           the maps. The Wilds: wilds (the world: where its four maps stand, its long race), wildland (what they
-                          share), mudwater, timberfall, redledges, highfell, countryRoads (their routed tracks), grades (every
-                          track's grade, both worlds). Coast to Snow: index (the list, and each map's grids: its size and
+                          share), mudwater, timberfall, redledges, highfell. Ultra Pro: ultra (the world), monsoon (what its
+                          maps share), maw, redback, tailings. All of them: countryRoads (their routed tracks), grades (every
+                          track's grade, every world). Coast to Snow: index (the list, and each map's grids: its size and
                           cell), ashwood, kerala,
                           coast (each one's land, river, trails, beacons, buildings, events and its own generator
                           hooks: Kerala's tea, paddies and quarry; the coast's real ground, sea, villages and forest),

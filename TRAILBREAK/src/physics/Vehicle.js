@@ -67,6 +67,7 @@ const RUT_WALL = 0.6, RUT_DEEP = 0.12, RUT_PLAY = 0.12, RUT_TOP = 0.3;
 const RUT_AHEAD = 0.45, RUT_STEP = 0.125, RUT_N = 4;
 const RUT_ROLL = 1.5;    // m/s: a tyre rolling slower is drawn into the rut ahead less (spinning on the spot, not at all)
 const SEEP = 0.12;                  // m/s: how fast soupy mud runs in under a tyre hanging in its hole
+const SLOP_G = 15000, SLOP_SU = 3000;   // N/m3 the weight, Pa the strength (undrained) of mud with no bottom (plough)
 const BELLY_AREA = 0.16;  // m2 of the floor or skid plate about each of the hull's points that does
 const UNDER_AREA = 0.03;  // m2 of a diff housing's or spring plate's underside that bears on soft ground
 // a tread in sticky mud (clog): its voids pack as it rolls through (CLOG_IN per metre of tread through it), and the
@@ -1074,6 +1075,7 @@ export class Vehicle {
     // ---------------------------------------------------------------- hull, trees, others, winch, water, air
     this.belly = 0;
     this.hullContacts(ground, dt);
+    this.plough(ground);
     // down on its belly in soup, a tyre hanging in the hole it dug: the soup runs in under it until it stirs it again
     if (this.belly > 0.02 && ground.fill) {
       for (const w of this.wheels) {
@@ -1238,6 +1240,37 @@ export class Vehicle {
       // soft ground (mud, sand, snow) gives under the body: it takes a far harder landing to dent or break anything
       const close = surf.maxSink > 0.15 ? this.lastClose * 0.4 : this.lastClose;
       if (close > 2) this.hitAt(hp, _n, close, k);
+    }
+  }
+
+  /**
+   * Ploughing: in mud so soft that a truck goes down past its belly (softness over 4, a map's bottomless bogs; the
+   * firmer kind gives under the hull and carries it, hullContacts) its nose has to shove what stands ahead of it out of
+   * the way, as a bulldozer's blade does: a wall of mud as wide as the truck and as high as it is buried, held back by
+   * its weight and its strength (passive pressure on a wall in undrained clay: g d^2 / 2 + 2 su d a metre of width).
+   * The front does most of it; the back follows in the trough.
+   */
+  plough(ground) {
+    if (!ground.softness || !ground.deform) return;
+    const v = Math.hypot(this.vel.x, this.vel.z);
+    if (v < 1e-3) return;
+    const b = this.boxes[0];
+    for (let ai = 0; ai < 2; ai++) {
+      const ax = this.axles[ai];
+      let top = 0, k = 0, n = 0;
+      for (let j = ai * 2; j < ai * 2 + 2; j++) {
+        const w = this.wheels[j];
+        if (w.surf?.id !== SURFACE.MUD || w.sink < 0.25) break;
+        n++; k += clamp((ground.softness(w.hub.x, w.hub.z) - 4) / 2, 0, 1) / 2; top += (ground.height(w.cx, w.cz) + w.sink) / 2;
+      }
+      if (n < 2 || k <= 0) continue;      // (both its wheels in it: top is the mud's own level there)
+      _p.set(0, b.c.y - b.h.y, ax.zc); this.toWorld(_p, _q);
+      const deep = Math.min(top - _q.y, 2 * b.h.y);
+      if (deep <= 0.02) continue;
+      const R = k * (ai ? 0.25 : 0.75) * 2 * b.h.x * (0.5 * SLOP_G * deep * deep + 2 * SLOP_SU * deep);
+      _a.set(-this.vel.x / v, 0, -this.vel.z / v).scale(R * v / (v + 0.05));
+      _q.y += deep * 0.4;
+      this.applyForce(_a, _q);
     }
   }
 

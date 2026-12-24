@@ -38,6 +38,18 @@ export const TREE_SETS = {
     skip: { jungle: [1, 3, 5, 7] },
     cut: { jungle: { 4: 0.295, 6: 0.295 } },
   },
+  // the monsoon forest (world/maps/monsoon.js): Kerala's trees, and dead trunks standing in its swamps and slides (the
+  // spruce's without its needles, as Ashwood's: `needs`, the model it is made from)
+  monsoon: {
+    kinds: ['coconut', 'jungle', 'mango', 'rubber', 'banana', 'bamboo', 'snag'], needs: ['spruce'],
+    kindOf: (t) => t,
+    width: { rubber: 0.62, bamboo: 0.85, coconut: 0.95 },
+    crown: { coconut: 0.86, banana: 0.62, bamboo: 0.6 },
+    near: { jungle: 0.5, mango: 0.75 },
+    skip: { jungle: [1, 3, 5, 7] },
+    cut: { jungle: { 4: 0.295, 6: 0.295 } },
+    derived: { snag: (a) => ({ name: 'snag', radius: a.spruce.radius * 0.8, groups: a.spruce.groups.filter((g) => g.kind === 'bark') }) },
+  },
   // Lalghati Canyon: acacias (babul) spreading their flat crowns, thor (the candelabra spurge, the Deccan's cactus) in
   // the rocks, and dead trees; the tree types are the kinds. (The spurge's flowers left off: cards drawn blended, that
   // here would be opaque squares.)
@@ -124,7 +136,7 @@ export async function loadTrees(set = TREE_SETS.ashwood, base = 'assets/trees/')
     return t;
   };
   const out = {};
-  const sources = set.kinds.filter((k) => !set.derived?.[k]);
+  const sources = [...set.kinds.filter((k) => !set.derived?.[k]), ...(set.needs || [])];
   await Promise.all(sources.map(async (name) => {
     const [info, bin] = await Promise.all([
       fetch(base + name + '.json').then((r) => r.json()),

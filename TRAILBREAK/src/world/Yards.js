@@ -149,6 +149,8 @@ export function placeYards(data, world, { edge, clear, taken }) {
       }
     }
   }
+  // (and what was left where it went in: a map's `strays`: [thing, x, z, turned, m sunk, tipped forward])
+  for (const [thing, x, z, turn, sunk = 0, rx = 0] of data.map?.strays || []) out.push({ kind: 'thing', thing, x, z, y: world.terrain(x, z) - sunk, yaw: turn, len: 0, up: 0, ...(rx ? { rx } : {}) });
   return out;
 }
 
