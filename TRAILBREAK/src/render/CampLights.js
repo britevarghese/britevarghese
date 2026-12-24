@@ -3,7 +3,7 @@
 // the scene is worked out for every pixel of it, so there are always two, dark by day.
 import * as THREE from 'three';
 
-const REACH = 75, KIND = { lamp: [0xffb468, 9, 15], tube: [0xe6f0ff, 11, 12], fire: [0xff8a3c, 22, 17], bulb: [0xffc070, 7, 11] };       // colour, candela, how far (m)
+const REACH = 75, KIND = { lamp: [0xffb468, 9, 15], tube: [0xe6f0ff, 11, 12], fire: [0xff8a3c, 22, 17], bulb: [0xffc070, 7, 11], street: [0xffd9a0, 26, 22] };       // colour, candela, how far (m)
 
 export class CampLights {
   constructor(scene) {

@@ -54,8 +54,8 @@ function pieceKinds() {
   return {
     post: { geo: grained(cyl(9, false), 1.2, 0.4), mat: wood('log', { color: 0xc4b49c, gain: 2.2 }), lo: [-1, 0, -1], hi: [1, 1, 1], shadow: true },
     rail: { geo: grained(cyl(8, true), 2.4, 0.35), mat: wood('log', { color: 0xc8b8a0, gain: 2.3 }), lo: [-1, -1, -0.5], hi: [1, 1, 0.5], shadow: true },
-    bamboo: { geo: cyl(7, true), mat: std(0xc4b06a, 0.6), lo: [-1, -1, -0.5], hi: [1, 1, 0.5], shadow: true },
-    bpost: { geo: cyl(7, false), mat: std(0xb09a58, 0.65), lo: [-1, 0, -1], hi: [1, 1, 1], shadow: true },
+    bamboo: { geo: grained(cyl(8, true), 2.2, 0.25), mat: wood('log', { color: 0xc9b27a, gain: 3.4, rough: 0.8, relief: 0.5 }), lo: [-1, -1, -0.5], hi: [1, 1, 0.5], shadow: true },
+    bpost: { geo: grained(cyl(8, false), 1.2, 0.3), mat: wood('log', { color: 0xb8a070, gain: 3.0, rough: 0.85, relief: 0.6 }), lo: [-1, 0, -1], hi: [1, 1, 1], shadow: true },
     band: { geo: cyl(7, false), mat: std(0xe8642a, 0.6), lo: [-1, 0, -1], hi: [1, 1, 1], shadow: false },
     gauge: { geo: box01, mat: std(0xffffff, 0.6, 0, { map: gaugeTex }), lo: [-0.5, 0, -0.5], hi: [0.5, 1, 0.5], shadow: true },
     crate: { geo: slats(), mat: wood('lumber', { color: 0xc8b090, worn: 0.8 }), lo: [-0.5, 0, -0.5], hi: [0.5, 1, 0.5], shadow: true },

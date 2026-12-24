@@ -199,6 +199,12 @@ export class TerrainRenderer {
         uIds2: { value: new THREE.Vector2(this.layerIndex.dirt ?? -1, this.layerIndex.mud ?? -1) }, uGrassy: { value: w.map.bareTracks ? 0 : 1 }, uVerge: { value: new THREE.Vector3(...(w.map.vergeTint || [1.04, 1.03, 0.98])) },
         // how strongly its steep rock stands out in beds (the map's rockBeds: Kerala's granite hardly)
         uRockBeds: { value: w.map.rockBeds ?? 1 },
+        // its rock's faces, photographed (gFace): their layers (-1: none), one over how many metres each covers; its rock's own colour
+        uFace: { value: new THREE.Vector4(this.layerIndex.cliff ?? -1, this.layerIndex.crag ?? -1, 1 / (this.layers[this.layerIndex.cliff]?.size || 8), 1 / (this.layers[this.layerIndex.crag]?.size || 4)) },
+        uRoadL: { value: this.layerIndex.road ?? -1 },
+        // (how damp its rock is: dark runs down it, and moss)
+        uDamp: { value: { kerala: 0.9, coast: 0.8, canyon: 0 }[G.map] ?? 0.35 },
+        uRockAvg: { value: new THREE.Vector3(...(this.layers[this.layerIndex.rock]?.avg || [0.3, 0.29, 0.27])) },
         // a map of deep mud (world/World.js softness): water standing along most of its tracks' ruts, not stretches
         uMudAvg: { value: new THREE.Vector3(...(this.layers[this.layerIndex.mud]?.avg || [0.1, 0.07, 0.05])) },
         uDeepMud: { value: w.map.deepMud ? 1 : 0 },
@@ -329,6 +335,10 @@ uniform float uMapHalf;
 uniform vec2 uCentre;
 uniform float uTexFar;
 uniform float uRockBeds;
+uniform vec4 uFace;
+uniform float uRoadL;
+uniform float uDamp;
+uniform vec3 uRockAvg;
 uniform float uDeepMud;
 uniform float uRain;
 uniform float uRainT;
@@ -454,6 +464,23 @@ vec4 gColor(float L, float sc) {
   }
   return ct + cs;
 }
+// a rock face photographed (the ground's cliff and crag layers: even about a grey of 0.36), as it is seen from the side:
+// its light and dark about 1 (rgb) and its height (a), s: one over how many metres it covers, wx: how far the face looks
+// along x (0: along z), tl: its tilt added, kn times. dx, dy: how the place changes over a pixel.
+vec4 gFace(float L, float s, vec2 off, float wx, vec3 dx, vec3 dy, inout vec3 tl, float kn) {
+  vec4 c = vec4(0.0);
+  if (wx > 0.0) {
+    vec3 uv = vec3(vWPos.zy * s + off, L);
+    c += textureGrad(uGC, uv, dx.zy * s, dy.zy * s) * wx;
+    if (kn > 0.0) { vec2 t = textureGrad(uGN, uv, dx.zy * s, dy.zy * s).rg * 2.0 - 1.0; tl += vec3(0.0, t.y, t.x) * wx * kn; }
+  }
+  if (wx < 1.0) {
+    vec3 uv = vec3(vWPos.xy * s + off + 0.41, L);
+    c += textureGrad(uGC, uv, dx.xy * s, dy.xy * s) * (1.0 - wx);
+    if (kn > 0.0) { vec2 t = textureGrad(uGN, uv, dx.xy * s, dy.xy * s).rg * 2.0 - 1.0; tl += vec3(t.x, t.y, 0.0) * (1.0 - wx) * kn; }
+  }
+  return vec4(c.rgb / 0.36, c.a);
+}
 // bare rock's relief and shade (world/Bedrock.js: the same ledges and joints the vertices near by are moved by)
 ${BEDROCK_GLSL}
 // the normal map's tilt as a world-space vector along the ground
@@ -545,6 +572,18 @@ ${G ? `
     }
     gn = 1; gL[0] = i0; gW[0] = (1.0 - f.x) * (1.0 - f.y);
     gAdd(i1, f.x * (1.0 - f.y)); gAdd(i2, (1.0 - f.x) * f.y); gAdd(i3, f.x * f.y);
+    // (on a face, where it is part rock it is rock, and so is whatever is too steep for earth to lie on: a metre's cell of
+    // earth or tarmac beside it, drawn down a wall ten metres high, hung there in long red shards)
+    // (and tarmac is laid on the level: up the foot of a bank it is the earth washed down there)
+    if (uRoadL >= 0.0 && n.y < 0.95) for (int j = 0; j < 4; j++) { if (j >= gn) break; if (gL[j] == uRoadL && n.y + (tn(vWPos.xz * 1.7) - 0.5) * 0.08 < 0.9) gL[j] = uIds2.x; }
+    if (uFace.x >= 0.0) {
+      float face = smoothstep(0.7, 0.5, n.y), all = 0.0, rk = 0.0, sheer = smoothstep(0.62, 0.48, n.y);
+      if (face > 0.0) {
+        if (gn < 4 && sheer > 0.0) gAdd(uIds.y, 0.0);
+        for (int j = 0; j < 4; j++) { if (j >= gn) break; if (gL[j] == uIds.y) rk = gW[j]; }
+        if (max(rk, sheer) > 0.0) { for (int j = 0; j < 4; j++) { if (j >= gn) break; if (gL[j] != uIds.y) { float g = gW[j] * face * max(smoothstep(0.0, 0.25, rk), sheer); gW[j] -= g; all += g; } } for (int j = 0; j < 4; j++) { if (j >= gn) break; if (gL[j] == uIds.y) gW[j] += all; } }
+      }
+    }
     // blend by height: where one ground's relief stands higher it shows through
     vec4 cs[4];
     float hs[4];
@@ -815,6 +854,34 @@ ${G ? `
     for (int j = 0; j < 4; j++) { if (j >= gn) break; if (gL[j] == uIds.y) rw0 += max(0.0, hs[j] - top + 0.16); }
     float rk0 = rw0 / sum;
     vec3 n0 = normalize(vWNormal);
+    // its faces photographed: broken blocks and tall slabs, each here and there by the ten metres, at their own size and
+    // four times it, one over the other, so there is always a crack to see the size of the wall by; matt, in the rock's
+    // own colour, darker in its cracks
+    float cw = uFace.x >= 0.0 ? rk0 * smoothstep(0.86, 0.66, n0.y) : 0.0;
+    if (cw > 0.0) {
+      vec3 dx = dFdx(vWPos), dy = dFdy(vWPos), tl = vec3(0.0), k = vec3(1.0);
+      float px = max(length(dx), length(dy)), wx = smoothstep(0.3, 0.7, n0.x * n0.x / max(dot(n0.xz, n0.xz), 1e-5));
+      float pick = smoothstep(0.4, 0.6, tn(vec2(vWPos.x + vWPos.z, vWPos.y * 1.6) / 19.0 + 5.0)), f1 = 1.0 - smoothstep(0.05, 0.14, px), h1 = 0.5;
+      if (f1 > 0.0) {
+        vec4 a = pick < 1.0 ? gFace(uFace.x, uFace.z, vec2(0.0), wx, dx, dy, tl, 1.5 * f1 * (1.0 - pick)) : vec4(0.0), b = pick > 0.0 ? gFace(uFace.y, uFace.w * 0.8, vec2(0.0), wx, dx, dy, tl, 1.5 * f1 * pick) : vec4(0.0);
+        a = mix(a, b, pick); k *= mix(vec3(1.0), a.rgb, f1); h1 = a.a;
+      }
+      vec4 c2 = gFace(uFace.x, uFace.z * 0.27, vec2(0.37, 0.19), wx, dx, dy, tl, 1.1);
+      k *= mix(vec3(1.0), c2.rgb, 0.8);
+      // (its light parts held back: weathered rock is grey-brown, not chalk; in the wet country dark with damp and algae in
+      // broad runs down it, and moss on what faces up a little)
+      k = min(k, vec3(1.0) + (k - 1.0) * 0.55);
+      vec3 rock = mix(diffuseColor.rgb, uRockAvg * vTint, 0.6 * tex) * k, nf = normalize(gNW + tl * cw);
+      if (uDamp > 0.0) {
+        float along = mix(vWPos.x, vWPos.z, wx), run = smoothstep(0.45, 0.75, tn(vec2(along / 5.0, vWPos.y / 34.0) + 3.0) * 0.6 + tn(vec2(along / 1.3, vWPos.y / 13.0)) * 0.4);
+        rock *= mix(vec3(1.0), vec3(0.52, 0.54, 0.46), run * uDamp * 0.8);
+        float moss = smoothstep(0.42, 0.72, nf.y + (tn(vWPos.xz / 2.7 + vWPos.y / 3.0) - 0.5) * 0.7 + (tn(vWPos.zy / 0.6 + vWPos.x) - 0.5) * 0.35) * smoothstep(0.35, 0.65, tn(vec2(along, vWPos.y) / 11.0 + 21.0));
+        rock = mix(rock, vec3(0.05, 0.075, 0.018) * (0.6 + 0.8 * k.g), moss * uDamp * 0.85);
+      }
+      diffuseColor.rgb = mix(diffuseColor.rgb, rock, cw);
+      gNW = nf;
+      gRough = mix(gRough, 0.96, cw);
+    }
     // (and not where the face is seen edge on: there its ledges glinted)
     rw0 = rw0 / sum * uRockBeds * smoothstep(0.12, 0.4, abs(dot(n0, normalize(cameraPosition - vWPos))));
     float fw = length(fwidth(vWPos)), fine = 1.0 - smoothstep(0.06, 0.25, fw);
@@ -875,6 +942,15 @@ ${G ? `
       // (in the world's own frame, two ways: gullies along x on a slope facing x, along z on one facing z, blended by
       // which way it faces; a frame turned with the slope was unsteady this far from the origin, and scrambled them)
       float wx = nG.x * nG.x / max(nG.x * nG.x + nG.z * nG.z, 1e-5), wz = 1.0 - wx;
+${G ? `      if (uFace.x >= 0.0) {
+        // a mountain's side from photographed rock, tall slabs some forty metres high and crags three times that, one
+        // over the other: buttresses, clefts and ledges, lit as they stand (drawn gullies alone hung there like curtains)
+        vec3 dx = dFdx(vWPos), dy = dFdy(vWPos), tl = vec3(0.0);
+        float w2 = smoothstep(0.3, 0.7, wx);
+        vec4 a = gFace(uFace.y, 1.0 / 43.0, vec2(0.0), w2, dx, dy, tl, 1.5), c = gFace(uFace.x, 1.0 / 137.0, vec2(0.23, 0.61), w2, dx, dy, tl, 1.7);
+        diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(1.0), a.rgb, 0.8) * mix(vec3(1.0), c.rgb, 0.85), gw * mix(1.0, 0.75, smoothstep(0.62, 0.8, nG.y)));
+        gNW = normalize(gNW + tl * gw);
+      } else` : ''} {
       float pxg = length(fwidth(vWPos.xz));
       float a1 = 1.0 - smoothstep(1.0, 3.0, pxg), a2 = 1.0 - smoothstep(6.0, 18.0, pxg);
       vec2 p = vWPos.xz + vec2(0.0, vWPos.y * 0.3);
@@ -886,6 +962,7 @@ ${G ? `
       float dB = (tn(qb + vec2(0.06, 0.0)) - tn(qb)) / (0.06 * 9.0) * a2 + (tn(fb + vec2(0.08, 0.0)) - tn(fb)) / (0.08 * 5.5) * 0.3 * a1;
       gNW = normalize(gNW - vec3(dB * wz, 0.0, dA * wx) * 4.5 * gw);
       diffuseColor.rgb *= mix(1.0, 0.7 + 0.6 * clamp(hA * wx + hB * wz, 0.0, 1.0), gw * a2);
+      }
     }
   }
   if (vCover > 0.004) {

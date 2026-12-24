@@ -50,3 +50,10 @@ The coast's grass, leaf litter, shingle, red mud and river stones, and:
 | red sand | [Red Sand](https://polyhaven.com/a/red_sand) by Rohit Seervi, Poly Haven |
 
 On every map the boulders wear the rock layer.
+
+## The rock faces of every map
+
+| Layer | Source |
+|---|---|
+| cliff (broken blocks) | [Marble Cliff 06](https://polyhaven.com/a/marble_cliff_06) by Amal Kumar, Poly Haven |
+| crag (tall slabs) | [Marble Cliff 01](https://polyhaven.com/a/marble_cliff_01) by Amal Kumar, Poly Haven |

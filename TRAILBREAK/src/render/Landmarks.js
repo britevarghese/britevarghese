@@ -5,11 +5,12 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { KERALA_BUILD } from './KeralaBuildings.js';
 import { FORT, fortPlan } from '../world/Fort.js';
-import { Builder, MAT, sawnEnds } from './Builder.js';
+import { Builder, MAT, sawnEnds, paint } from './Builder.js';
 import { photo } from './Photos.js';
 import { flames } from './Yard.js';
+import { houseKind } from '../world/Yards.js';
 
-const std = (color, roughness = 0.8, metalness = 0, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra });
+const std = (color, roughness = 0.8, metalness = 0, { side } = {}) => paint(color, roughness, metalness, side);
 const mat = {
   // logs peeled and oiled years ago, gone brown and grey; the mortar between them; their sawn ends
   log: photo('log', { gain: 2.3, color: 0xe0b48a, lay: 'grain', foot: 0.35 }), logDark: photo('log', { gain: 2.1, color: 0xb48c6c, lay: 'grain', foot: 0.35 }), logGrey: photo('log', { gain: 2.4, color: 0xc8b8a4, lay: 'grain', foot: 0.35 }),
@@ -26,6 +27,8 @@ const mat = {
   redwash: photo('plaster', { color: 0xa02c1c, foot: 0.3, worn: 0.5 }), fort: photo('fort', { color: 0x7e7364, foot: 0.5, moss: 0.7, worn: 1 }), fortTop: photo('concrete', { color: 0x6c6355, foot: 0, moss: 0.8, worn: 1 }),
   glass: std(0x1c262a, 0.08, 0.2), dark: std(0x0d0c0b, 1), red: photo('plaster', { color: 0x8e2a1a, lay: 'grain', worn: 0.9, foot: 0.3, rough: 0.6, relief: 0.4 }), steel: std(0x6b6d6e, 0.5, 0.6), blade: std(0x9a9c9e, 0.28, 0.9), dust: photo('plaster', { color: 0xc9a164, worn: 0, foot: 0, rough: 1.1, lay: 'top' }),
   // a turbine's white glass-fibre
+  lat: photo('laterite', { scale: 0.62, color: 0xa05a3c, foot: 0.7, moss: 0.6 }), saff: photo('plaster', { color: 0xc8662c, foot: 0.4 }), leaves: std(0x3c6a26, 0.8, 0, { side: THREE.DoubleSide }), jute: photo('plaster', { color: 0xa88a5a, foot: 0, worn: 0.6, rough: 1.1 }), sawn2: std(0xb89a6a, 0.9),
+  cloths: [0xb8342c, 0x2e5f9e, 0xe6e0d2, 0xd8a02c, 0xc85f24, 0x3f7f5c, 0x8a3f78].map((c) => std(c, 0.95, 0, { side: THREE.DoubleSide })),
   tiles: photo('tiles', { foot: 0, moss: 0.3, worn: 0.5, side: THREE.DoubleSide }), spoil: photo('fort', { color: 0x6d655a, foot: 0, lay: 'top', scale: 0.6 }), dish: std(0xd8dad8, 0.5, 0.1, { side: THREE.DoubleSide }),
   turbine: std(0xe8ebe9, 0.45, 0.1), yellow: std(0xc8951c, 0.6, 0.1), blue: std(0x2c4f78, 0.55, 0.2),
 };
@@ -431,6 +434,34 @@ const YARD = {
     for (let r = 0; r < 8; r++) for (let i = 0; i < 13; i++) { const q = 0.062 + 0.016 * B.roll(i), z = -0.86 + i * 0.144 + B.roll(r) * 0.012, y = 0.17 + r * 0.128; B.cyl(i % 4 ? mat.pale : mat.bark, q, q, 0.42 + 0.04 * B.roll(2), B.roll(4) * 0.02, y, z, 5 + (i % 3), 0, Math.PI / 2, 0, B.roll(5) * 0.3); }
     B.box(mat.rust, 0.72, 0.02, 2.2, 0, 1.3, 0, 0, 0, 0.08);
   },
+  // the villages' (cloth: washing in its colours, hung to dry, each piece blown its own way)
+  washline(B) {
+    for (const x of [-2.2, 2.2]) { B.pole(mat.log, 0.045, 0.04, [x, -0.2, 0], [x, 2.0, 0], 7); B.beam(mat.log, 0.04, 0.04, [x - 0.22, 1.85, 0], [x + 0.22, 1.85, 0]); }
+    const sag = (x) => 1.8 - 0.14 * (1 - (x / 2.2) ** 2); for (let i = 0; i < 8; i++) { const a = -2.2 + i * 0.55; B.pole(MAT.iron, 0.004, 0.004, [a, sag(a), 0], [a + 0.55, sag(a + 0.55), 0], 4, 0); }
+    let x = -1.95; for (let i = 0; x < 1.7; i++) { const w = 0.38 + 0.5 * Math.abs(B.roll(i)), h = 0.55 + 0.65 * Math.abs(B.roll(i + 3)), g = new THREE.PlaneGeometry(w, h, 6, 5), P = g.attributes.position, q = B.roll(9) * 3; for (let k = 0; k < P.count; k++) { const v = 0.5 - P.getY(k) / h; P.setZ(k, v * (0.07 * Math.sin(P.getX(k) * 13 + q) + 0.05 * Math.sin(v * 5 + q))); } g.computeVertexNormals(); delete g.parameters; B.put(mat.cloths[Math.floor(Math.abs(B.roll(i + 5)) * 6.99)], g, x + w / 2, sag(x + w / 2) - h / 2, 0); x += w + 0.08; }
+  },
+  well(B) {
+    const ring = new THREE.CylinderGeometry(0.82, 0.86, 0.95, 20, 1, true); B.put(mat.stone, ring, 0, 0.3, 0); const inn = new THREE.CylinderGeometry(0.62, 0.62, 0.95, 18, 1, true); inn.scale(-1, 1, 1); B.put(mat.stone, inn, 0, 0.3, 0); const top = new THREE.RingGeometry(0.62, 0.85, 20); top.rotateX(-Math.PI / 2); B.put(mat.concrete, top, 0, 0.78, 0); B.cyl(mat.dark, 0.62, 0.62, 0.02, 0, 0.18, 0, 16);
+    for (const s of [-1, 1]) B.pole(mat.log, 0.06, 0.05, [s * 0.95, -0.2, 0], [s * 0.95, 2.1, 0], 8); B.pole(mat.log, 0.045, 0.045, [-1.05, 2.05, 0], [1.05, 2.05, 0], 8); B.put(MAT.iron, new THREE.TorusGeometry(0.12, 0.025, 6, 16), 0, 1.88, 0); B.pole(mat.sawn2, 0.01, 0.01, [0.12, 1.88, 0], [0.12, 0.92, 0.2], 5); B.cyl(MAT.steel, 0.13, 0.1, 0.2, 0.12, 0.88, 0.7, 12);
+  },
+  tulsi(B) { B.box(mat.white, 0.62, 0.22, 0.62, 0, 0.08, 0); B.box(mat.saff, 0.42, 0.55, 0.42, 0, 0.46, 0); B.box(mat.white, 0.54, 0.1, 0.54, 0, 0.78, 0); for (let i = 0; i < 26; i++) { const g = new THREE.PlaneGeometry(0.16, 0.13); delete g.parameters; const a = i * 2.4, h = 0.86 + 0.5 * Math.abs(B.roll(i)), r = 0.05 + 0.13 * Math.abs(B.roll(i + 2)); B.put(mat.leaves, g, Math.sin(a) * r, h, Math.cos(a) * r, a, B.roll(i + 1) * 0.8); } },
+  gardenwall(B) { B.box(mat.lat, 3.3, 1.15, 0.24, 0, 0.18, 0); B.box(mat.concrete, 3.4, 0.07, 0.32, 0, 0.78, 0); },
+  wares(B) {
+    for (let i = 0; i < 4; i++) { B.cyl(mat.jute, 0.2, 0.17, 0.42, -0.75 + i * 0.46, 0.21, 0, 12); const g = new THREE.TorusGeometry(0.18, 0.035, 6, 14); g.rotateX(Math.PI / 2); B.put(mat.jute, g, -0.75 + i * 0.46, 0.42, 0); const d = new THREE.SphereGeometry(0.18, 12, 5, 0, Math.PI * 2, 0, 1.2); d.scale(1, 0.55, 1); delete d.parameters; B.put(mat.cloths[(i * 2 + 1) % 7], d, -0.75 + i * 0.46, 0.38, 0); }
+    for (let k = 0; k < 3; k++) { B.box(mat.board, 0.56, 0.05, 0.4, 1.25, 0.24 + k * 0.02, 0.05, 0, 0.35); }
+    for (let i = 0; i < 40; i++) B.put(mat.cloths[i % 3 ? 4 : 0], new THREE.IcosahedronGeometry(0.045, 0), 1.03 + (i % 8) * 0.065, 0.33 + Math.floor(i / 8) * 0.024, 0.18 - Math.floor(i / 8) * 0.07);
+  },
+  // a concrete pole eight metres high, its cross-arm and insulators, a lamp out over the road on every other, now and then
+  // the transformer's box; the wires sagging to the next
+  pole(B, T) {
+    B.put(mat.concrete, new THREE.CylinderGeometry(0.085, 0.15, 8.4, 4), 0, 3.9, 0, Math.PI / 4); B.box(MAT.iron, 1.5, 0.08, 0.08, 0, 7.55, 0); for (const x of [-0.68, 0, 0.68]) { B.cyl(mat.white, 0.035, 0.05, 0.14, x, x ? 7.67 : 8.2, 0, 8); } for (const s of [-1, 1]) B.pole(MAT.iron, 0.014, 0.014, [0, 7.1, 0], [s * 0.5, 7.52, 0], 5);
+    if (T.lamp) { const s = T.side || 1; B.pole(MAT.steel, 0.03, 0.025, [0, 6.3, 0], [-s * 1.5, 6.85, 0], 7); B.box(MAT.steel, 0.55, 0.09, 0.2, -s * 1.7, 6.9, 0); B.box(MAT.lamp, 0.46, 0.03, 0.15, -s * 1.7, 6.85, 0); B.glow('street', -s * 1.8, 5.6, 0); }
+    if (T.box) { B.box(MAT.steel, 0.42, 0.6, 0.3, 0, 1.6, 0.27); B.box(mat.yellow, 0.16, 0.16, 0.01, 0, 1.68, 0.425); }
+    if (!T.to) return;
+    // (its frame: z along the road, turned by its yaw; the next one's place in it)
+    const c = Math.cos(T.yaw), s = Math.sin(T.yaw), dx = T.to[0] - T.x, dz = T.to[2] - T.z, tx = dx * c - dz * s, tz = dx * s + dz * c, ty = T.to[1] - T.y, L = Math.hypot(tx, tz), sag = 0.5 + L * 0.012, N = 9;
+    for (const [x, y] of [[-0.68, 7.74], [0, 8.27], [0.68, 7.74], [-0.1, 6.95]]) { const at = (f) => [x + (tx) * f, y + ty * f - sag * 4 * f * (1 - f), tz * f]; for (let i = 0; i < N; i++) B.wire(MAT.iron, y < 7 ? 0.018 : 0.011, at(i / N), at((i + 1) / N)); }
+  },
   firepit(B) { for (let i = 0; i < 7; i++) { const a = i * 0.9; B.pole(mat.bark, 0.045, 0.035, [Math.sin(a) * 0.36, 0.1, Math.cos(a) * 0.36], [-Math.sin(a) * 0.05, 0.42, -Math.cos(a) * 0.05], 7, -0.25); } B.glow('fire', 0, 0.75, 0); },
 };
 const BEAM_C = new THREE.Color(), BEAM_M = new THREE.Matrix4();
@@ -539,11 +570,11 @@ void main() {
     const world = this.world, t0 = performance.now();
     while (this.todo.length) {
       const L0 = this.todo.shift();
-      if (L0.kind === 'thing') { const B = new Builder(); YARD[L0.thing](B); this.group.add(this.lit(B.build(L0), `${L0.thing} ${L0.x.toFixed(1)},${L0.z.toFixed(1)}`)); if (performance.now() - t0 > ms) break; continue; }
+      if (L0.kind === 'thing') { const B = new Builder(); YARD[L0.thing](B, L0); this.group.add(this.lit(B.build(L0), `${L0.thing} ${L0.x.toFixed(1)},${L0.z.toFixed(1)}`)); if (performance.now() - t0 > ms) break; continue; }
       const L = L0.type === 'station' && !L0.sign ? { ...L0, sign: world.map.station.name } : L0;
       // (Kerala's style of a building where it has one, or a building only Kerala has)
       const kerala = KERALA_BUILD[L.type] && (L.style === 'kerala' || !BUILD[L.type]);
-      const b = kerala ? KERALA_BUILD[L.type](new Builder(), L) : BUILD[L.type]?.(L, world);
+      const b = kerala ? KERALA_BUILD[L.type](new Builder(), L, L.type === 'house' ? houseKind(L0, world.landmarks) : undefined) : BUILD[L.type]?.(L, world);
       if (b) {
         this.group.add(this.lit(b, `${L.type} ${Math.round(L.x)},${Math.round(L.z)}`));
         if (b.userData.flag) this.flags.push(b.userData);
@@ -590,7 +621,7 @@ void main() {
       for (const o of b.children) {
         const g = o.geometry;
         if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || keep.has(o) || !g || g.index || Array.isArray(o.material)) continue;
-        const names = Object.keys(g.attributes).filter((n) => n !== 'aH' && n !== 'aT'), laid = o.material.userData.photo || o.material.userData.pane || o.material.userData.ends;
+        const names = Object.keys(g.attributes).filter((n) => n !== 'aH' && n !== 'aT'), laid = o.material.userData.photo || o.material.userData.pane || o.material.userData.ends || o.material.userData.painted;
         if (names.length !== (laid ? 3 : 2) || !g.attributes.position || !g.attributes.normal || g.morphAttributes.position) continue;
         if (!g.attributes.aH) g.setAttribute('aH', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));
         // (the small parts of the buildings by one another together: drawn when the camera is near them, update)

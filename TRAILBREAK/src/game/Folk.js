@@ -6,7 +6,7 @@
 // get out of the way of a truck that comes at them, and nobody is ever run over. Without the model they stand about, watch
 // the trucks and wave.
 import { DRIVER_IDS } from './Drivers.js';
-import { yardSeats } from '../world/Yards.js';
+import { yardSeats, houseKind } from '../world/Yards.js';
 
 const ALL = DRIVER_IDS.map((_, i) => i), TAU = Math.PI * 2, clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const wrap = (a) => a - TAU * Math.round(a / TAU);
@@ -22,24 +22,28 @@ const SPOTS = {
   sawmill: [{ x: 4.2, z: 8.2, face: 0.4, p: 1, job: 'sawyer' }, { x: 5.4, z: 8.9, face: -2.4, p: 0.6, job: 'sawyer' }],
   chaistall: [{ x: 0.35, z: 0.55, face: 0, p: 1, stay: true, job: 'seller' }, { x: 1.9, z: 2.5, face: -2.7, p: 0.8, job: 'traveller' }, { x: -0.5, z: 4.1, face: 2.9, p: 0.6, job: 'villager' }],
   busstop: [{ x: 0.7, z: 0.5, face: 0.3, p: 0.7, job: 'waiting' }, { x: -1.0, z: 0.7, face: 0.9, p: 0.4, job: 'waiting' }],
-  house: [{ x: 1.8, z: 6.6, face: 0.2, p: 0.22, job: 'villager' }],
+  house: [{ x: 1.4, z: 4.2, face: 0.3, p: 0.16, deck: true, job: 'villager' }, { x: -2.4, z: 8.4, face: 1.4, p: 0.2, job: 'walker' }, { x: 1.8, z: 6.6, face: 0.2, p: 0.1, job: 'villager' }],
+  // (whoever keeps the shop, behind the counter; who has come to buy, or to stand about; and who is on their way past)
+  shop: [{ x: -1.6, z: 1.55, face: 0, p: 1, stay: true, job: 'seller' }, { x: -1.0, z: 3.5, face: 3.0, p: 0.75, deck: true, job: 'villager' }, { x: 1.4, z: 6.3, face: -0.6, p: 0.5, job: 'villager' }, { x: -3.2, z: 7.6, face: 1.5, p: 0.45, job: 'walker' }],
   teafactory: [{ x: 4, z: 15.5, face: 0.3, p: 0.9, job: 'picker' }, { x: 5.2, z: 16.2, face: -2.3, p: 0.6, job: 'picker' }],
 };
 // the porches one can stand on, and what one can sit on (the porch's edge, a bench): in the building's frame, m
 const porch = (w, z0, z1, h) => ({ w: w / 2, z0, z1, h });
-const PORCH = { station: porch(10.6, 3.9, 6.9, 0.42), kerala: porch(10, 3.5, 6.1, 0.4), house: porch(6, 3, 5, 0.4), cabin: porch(6, 2.5, 4.1, 0.3), garage: porch(7.2, -3.2, 4.1, 0.06) };
+const PORCH = { station: porch(10.6, 3.9, 6.9, 0.42), kerala: porch(10, 3.5, 6.1, 0.4), house: porch(6, 3, 5, 0.4), shop: porch(7.8, -3, 4.9, 0.4), cabin: porch(6, 2.5, 4.1, 0.3), garage: porch(7.2, -3.2, 4.1, 0.06) };
 const SEATS = {
   station: [[-3.3, 6.84, 0.43], [2.5, 6.84, 0.43], [3.7, 6.84, 0.43]], kerala: [[-3.4, 6.04, 0.4], [1.3, 6.04, 0.4]], house: [[-1.5, 4.94, 0.4], [1.4, 4.94, 0.4]],
-  chaistall: [[-0.6, 3.05, 0.49], [0.6, 3.05, 0.49]], busstop: [[-0.8, -0.42, 0.52], [0.5, -0.42, 0.52]],
+  chaistall: [[-0.6, 3.05, 0.49], [0.6, 3.05, 0.49]], busstop: [[-0.8, -0.42, 0.52], [0.5, -0.42, 0.52]], shop: [[1.3, 4.84, 0.41], [2.6, 4.84, 0.41]],
 };
 
 // Where the work is: by a workshop's bench, a mill's rollers, the counter ([x, z, which way]), and the way in to it from
 // outside, if it is within walls; whose work it is. And how likely someone is already sat by a building's fire or table.
 const BENCH = {
   garage: { door: [0.9, 4.2], at: [[-1.9, -1.72, Math.PI], [-0.6, -1.72, Math.PI], [0.7, -1.72, Math.PI], [-2.35, -0.6, -Math.PI / 2]] }, sawmill: { at: [[4.7, 1.2, Math.PI], [3.0, 1.2, Math.PI]] },
-  chaistall: { at: [[-0.75, 0.62, 0], [0.35, 0.6, 0]] },
+  chaistall: { at: [[-0.75, 0.62, 0], [0.35, 0.6, 0]] }, shop: { at: [[-2.3, 1.6, 0], [-0.8, 1.6, 0]] },
 };
-const TRADE = new Set(['mechanic', 'sawyer', 'seller']), SAT = { station: 0.85, cabin: 0.45, sawmill: 0.4, lookout: 0.35, teafactory: 0.5 };
+const TRADE = new Set(['mechanic', 'sawyer', 'seller']), SAT = { station: 0.85, cabin: 0.45, sawmill: 0.4, lookout: 0.35, teafactory: 0.5, house: 0.16, shop: 0.45, bungalow: 0.6 };
+// what a building is to the people about it: a house may be a shop
+const kindOf = (L, all) => (L.type === 'house' && houseKind(L, all) === 'shop' ? 'shop' : L.type);
 
 // (dressed for the work, at the mills, the garages and behind the counter)
 const HANDS = ['tomas', 'walter', 'ravi', 'marcus', 'kenji'].map((k) => DRIVER_IDS.indexOf(k)), AT_WORK = new Set(['garage', 'sawmill']);
@@ -55,7 +59,8 @@ export function folkOf(world, landmarks, keep = []) {
   const out = [], tmp = [], late = [];
   for (const L of landmarks) {
     const here = new Set(late.slice(-5));              // (nobody twice at one place, or at the next ones)
-    for (const [k, S] of (SPOTS[L.type] || []).entries()) {
+    const kind = kindOf(L, landmarks);
+    for (const [k, S] of (SPOTS[kind] || []).entries()) {
       if (roll(L.x, L.z, k) >= S.p) continue;
       const at = place(world, L, S, keep, out, tmp, landmarks);
       if (!at) continue;
@@ -64,16 +69,16 @@ export function folkOf(world, landmarks, keep = []) {
       let who = from[start];
       for (let j = 0; j < from.length; j++) if (!here.has(from[(start + j) % from.length])) { who = from[(start + j) % from.length]; break; }
       here.add(who); late.push(who);
-      out.push({ id: DRIVER_IDS[who], x, z, yaw: wrap((L.yaw || 0) + S.face), deck: !!S.deck, stay: !!S.stay, job: S.job, by: `${L.type} ${Math.round(L.x)},${Math.round(L.z)}`, ...byThem(L, world), stance: roll(L.x, L.z, k + 23), seed: roll(L.x, L.z, k + 31) });
+      out.push({ id: DRIVER_IDS[who], x, z, yaw: wrap((L.yaw || 0) + S.face), deck: !!S.deck, stay: !!S.stay, job: S.job, by: `${L.type} ${Math.round(L.x)},${Math.round(L.z)}`, ...byThem(L, world, landmarks), stance: roll(L.x, L.z, k + 23), seed: roll(L.x, L.z, k + 31) });
     }
   }
   // someone sat by the fire already, or at the table (after all the rest: whose truck stands by a building is as it was)
   for (const L of landmarks) {
-    if (!(roll(L.x, L.z, 41) < (SAT[L.type] || 0))) continue;
-    const T = byThem(L, world), from = Math.floor(roll(L.x, L.z, 42) * T.seats.length);
+    const kind = kindOf(L, landmarks); if (!(roll(L.x, L.z, 41) < (SAT[kind] || 0))) continue;
+    const T = byThem(L, world, landmarks), home = kind === 'house' || kind === 'shop' || kind === 'bungalow', from = Math.floor(roll(L.x, L.z, 42) * T.seats.length);
     for (let j = 0; j < T.seats.length; j++) {
       const k = (from + j) % T.seats.length, q = T.seats[k], x = q[0] + Math.sin(q[3]) * (q[4]?.from ?? 0), z = q[1] + Math.cos(q[3]) * (q[4]?.from ?? 0);
-      if (!q[4] || q[4].chair || !clearWay(world, [x, z], [x + 0.01, z], tmp) || keep.some(([kx, kz, kr]) => Math.hypot(kx - x, kz - z) < kr)) continue;
+      if (home ? !(q[4]?.chair || !q[4]) : !q[4] || q[4].chair || !clearWay(world, [x, z], [x + 0.01, z], tmp) || keep.some(([kx, kz, kr]) => Math.hypot(kx - x, kz - z) < kr)) continue;
       const here = new Set(out.filter((p) => Math.hypot(p.x - x, p.z - z) < 60).map((p) => p.id)), start = Math.floor(roll(L.x, L.z, 43) * DRIVER_IDS.length);
       const id = DRIVER_IDS.map((_, n) => DRIVER_IDS[(start + n) % DRIVER_IDS.length]).find((n) => !here.has(n)) || DRIVER_IDS[start];
       out.push({ id, x, z, yaw: q[3], deck: false, stay: false, job: 'traveller', by: `${L.type} ${Math.round(L.x)},${Math.round(L.z)}`, ...T, sits: k, stance: roll(L.x, L.z, 44), seed: roll(L.x, L.z, 45) });
@@ -95,9 +100,9 @@ export function standIn(w, folk, own) {
 }
 
 /** What there is by a building (L) to stand, sit and work at: { porch: { x, z, yaw, w, z0, z1, h } or null, seats, benches: [{ x, z, yaw, door }] }. */
-function byThem(L, world) {
-  const kind = L.type === 'station' && L.style === 'kerala' ? 'kerala' : L.type, P = PORCH[kind], yaw = L.yaw || 0, c = Math.cos(yaw), s = Math.sin(yaw);
-  const at = (a, d) => [L.x + a * c + d * s, L.z - a * s + d * c], W = BENCH[L.type], out = W?.door && at(...W.door), door = out ? { x: out[0], z: out[1] } : null;
+function byThem(L, world, all) {
+  const kind = L.type === 'station' && L.style === 'kerala' ? 'kerala' : kindOf(L, all), P = PORCH[kind], yaw = L.yaw || 0, c = Math.cos(yaw), s = Math.sin(yaw);
+  const at = (a, d) => [L.x + a * c + d * s, L.z - a * s + d * c], W = BENCH[kind], out = W?.door && at(...W.door), door = out ? { x: out[0], z: out[1] } : null;
   // (a chair a truck has sent flying is no seat)
   const yard = yardSeats(world.roadside || [], `${L.type} ${Math.round(L.x)},${Math.round(L.z)}`); for (const q of yard) { const { i } = q[4]; q[4].gone = () => !!world.broken?.[world.trees.count + i]; }
   return {
@@ -119,7 +124,7 @@ export function onPorch(P, x, z) {
  */
 function place(world, L, S, keep, others, tmp, landmarks) {
   const c = Math.cos(L.yaw || 0), s = Math.sin(L.yaw || 0), at = (a, d) => [L.x + a * c + d * s, L.z - a * s + d * c];
-  if (S.stay || S.deck) return at(S.x, S.deck && L.style === 'kerala' ? 4.9 : S.z);
+  if (S.stay || S.deck) return at(S.x, S.deck && L.style === 'kerala' && L.type === 'station' ? 4.9 : S.z);
   let best = null, least = Infinity;
   for (const r of [0, 0.9, 1.8, 2.8, 4, 5.5]) for (let i = 0; i < (r ? 10 : 1); i++) {
     const dz = r * Math.cos(i * TAU / 10), [x, z] = at(S.x + r * Math.sin(i * TAU / 10), S.z + dz);
@@ -414,7 +419,7 @@ export class Company {
   moment(p, folk, now) {
     const T = p.truck === 'none' ? null : p.near, seen = p.truck === 'stopped' || p.truck === 'parked' || p.truck === 'again', mate = this.by(p, folk);
     return {
-      me: p.name || p.id, job: p.job || 'traveller', land: this.placeOf(p).land, time: hourName(now.hour), sky: now.rain ? 'rain' : 'clear', truck: p.truck, rig: T && p.truck !== 'far' ? T.kind || 'truck' : 'none',
+      me: p.name || p.id, job: p.job === 'walker' ? 'villager' : p.job || 'traveller', land: this.placeOf(p).land, time: hourName(now.hour), sky: now.rain ? 'rain' : 'clear', truck: p.truck, rig: T && p.truck !== 'far' ? T.kind || 'truck' : 'none',
       dirt: seen && T?.dirty ? 'muddy' : 'clean', dmg: seen && T?.dented ? 'dented' : 'fine', with: mate ? 'friend' : 'alone', last: p.act === 'work' ? 'inspect' : p.act, turn: p.heard ? p.turn : 0, heard: p.heard ? { about: p.heard.about, words: p.heard.words } : null, mate,
     };
   }
@@ -456,6 +461,16 @@ export class Company {
     return free.length ? free[Math.floor(p.rand() * free.length)] : null;
   }
 
+  /** Somewhere down the street from someone on their way (or back up it): past the houses' fronts, a clear way there. */
+  along(p, folk) {
+    const face = p.home.yaw - 1.45, s = Math.sin(face), c = Math.cos(face), at = (p.x - p.home.x) * c - (p.z - p.home.z) * s, on = at > 12 ? -1 : at < -12 ? 1 : p.rand() < 0.5 ? 1 : -1;
+    for (let i = 0; i < 9; i++) {
+      const far = on * (i % 3 === 2 ? -1 : 1) * (28 - 2.6 * i - 6 * p.rand()), out = (p.rand() - 0.5) * 3.4, x = p.home.x + far * c + out * s, z = p.home.z - far * s + out * c;
+      if (Math.hypot(x - p.x, z - p.z) > 5 && !folk.some((q) => q !== p && Math.hypot(q.post.x - x, q.post.z - z) < 1.2) && footing(this.world, x, z) && clearWay(this.world, [p.x, p.z], [x, z])) return { x, z, yaw: Math.atan2(x - p.x, z - p.z) };
+    }
+    return null;
+  }
+
   async wonder(p, folk, d, now) {
     const m = this.moment(p, folk, now), mate = m.mate, place = this.placeOf(p); m.mate = undefined;
     // (not all at once, not when nobody could hear, and seldom to themselves)
@@ -493,6 +508,8 @@ export class Company {
     // (whoever has a trade gets on with it when nothing better is on; and comes out again after)
     if (!th.words.length && !m.heard && TRADE.has(p.job) && ['stand', 'look', 'fold', 'stroll', 'crouch', 'rub', 'sky', 'stretch', 'yawn'].includes(act) && p.rand() < 0.6) { const b = this.benchFor(p, folk); if (b) { p.begin('work', { goal: b }); p.mate = null; return; } }
     if (p.inside && (act === 'stroll' || act === 'visit' || p.rand() < 0.5)) { p.begin('stand', { goal: { ...p.home } }); return; }
+    // (whoever is on their way somewhere goes on down the street, some tens of metres, and back by and by)
+    if (p.job === 'walker' && !th.words.length && !m.heard && !mate && ['stand', 'look', 'stroll', 'visit', 'sky', 'fold', 'stretch', 'phone', 'yawn'].includes(act) && p.rand() < 0.75) { o.goal = this.along(p, folk); if (o.goal) { p.begin('stroll', { goal: o.goal, secs: 2 + 5 * p.rand() }); p.mate = null; return; } }
     if (act === 'stroll') { o.goal = step(p.rand() < 0.25 ? 2.5 : 7); if (!o.goal) act = 'look'; }
     if (act === 'visit') {
       const q = folk.filter((f) => f !== p && f.fleeing <= 0 && !f.mate && Math.hypot(f.x - p.home.x, f.z - p.home.z) < 14).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];

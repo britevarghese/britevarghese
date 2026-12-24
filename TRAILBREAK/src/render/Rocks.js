@@ -59,11 +59,13 @@ export function rockMaterial(ground, { ledge = false } = {}) {
   if (!ground) return mat;
   // (the two kinds compiled apart: their shaders differ, the function that makes them doesn't)
   mat.customProgramCacheKey = () => (ledge ? 'rock ledge' : 'rock');
+  const face = ground.index.cliff ?? -1, avg = ground.layers[ground.index.rock]?.avg || [0.3, 0.3, 0.3];
   const L = ground.index.rock, grass = ground.index.grass ?? L, lay = ground.layers[L], snow = ground.index.snow;
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, {
       uGC: { value: ground.color }, uGN: { value: ground.normal },
       uRock: { value: L }, uMossL: { value: grass }, uScale: { value: 1 / (lay.size * 0.6) }, uGain: { value: new THREE.Vector3(...lay.gain) },
+      uFaceL: { value: face }, uRockAvg: { value: new THREE.Vector3(...avg) },
       uSnowL: { value: snow ?? L }, uSnowG: { value: new THREE.Vector4(...(ground.layers[snow ?? L].gain), 1 / ground.layers[snow ?? L].size) },
     });
     sh.vertexShader = sh.vertexShader
@@ -93,6 +95,8 @@ uniform float uRock;
 uniform float uMossL;
 uniform float uScale;
 uniform vec3 uGain;
+uniform float uFaceL;
+uniform vec3 uRockAvg;
 uniform float uSnowL;
 uniform vec4 uSnowG;
 varying vec3 vRPos;
@@ -116,8 +120,18 @@ vec3 gRockN;`)
   vec3 c = texture(uGC, vec3(uX, uRock)).rgb * w.x + texture(uGC, vec3(uY, uRock)).rgb * w.y + texture(uGC, vec3(uZ, uRock)).rgb * w.z;
   vec2 tX = texture(uGN, vec3(uX, uRock)).rg * 2.0 - 1.0, tY = texture(uGN, vec3(uY, uRock)).rg * 2.0 - 1.0, tZ = texture(uGN, vec3(uZ, uRock)).rg * 2.0 - 1.0;
   vec3 tilt = vec3(0.0, tX.y, -sx * tX.x) * w.x + vec3(tY.x, 0.0, -sy * tY.y) * w.y + vec3(sz * tZ.x, tZ.y, 0.0) * w.z;
-  gRockN = normalize(n + tilt);
   c *= uGain;
+  // a fractured face, photographed (the ground's cliff layer: even about a grey of 0.36), at a boulder's size: cracks and
+  // broken edges over the rock's own grain and in its own colour, light parts held back
+  if (uFaceL >= 0.0) {
+    float s = 0.31; vec2 fX = uX / uScale * s, fY = uY / uScale * s + 0.37, fZ = uZ / uScale * s + 0.71;
+    vec3 k = (texture(uGC, vec3(fX, uFaceL)).rgb * w.x + texture(uGC, vec3(fY, uFaceL)).rgb * w.y + texture(uGC, vec3(fZ, uFaceL)).rgb * w.z) / 0.36;
+    k = min(k, vec3(1.0) + (k - 1.0) * 0.55);
+    c = mix(c, uRockAvg, 0.35) * k;
+    tX = texture(uGN, vec3(fX, uFaceL)).rg * 2.0 - 1.0; tY = texture(uGN, vec3(fY, uFaceL)).rg * 2.0 - 1.0; tZ = texture(uGN, vec3(fZ, uFaceL)).rg * 2.0 - 1.0;
+    tilt += (vec3(0.0, tX.y, -sx * tX.x) * w.x + vec3(tY.x, 0.0, -sy * tY.y) * w.y + vec3(sz * tZ.x, tZ.y, 0.0) * w.z) * 1.4;
+  }
+  gRockN = normalize(n + tilt);
 ${ledge ? `  // in the shadow of the recess under the lip; and desert varnish, iron and manganese, streaked dark down the faces
   // where water runs off the ledge above
   c *= vAO;

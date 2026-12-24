@@ -2286,6 +2286,24 @@ The sawmill has its log on the carriage, the blade, the boards coming off the ro
 New surfaces: `tools/surfaces/make.py <folder>`; new things: `tools/yards/make.mjs`, then `atlas.py`. Both fetch from or
 read Poly Haven's CC0 scans; `tools/yards/list.json` says which.
 
+### The villages and the town
+
+No two streets are alike: a house is one of four kinds (world/Yards.js `houseKind`: worked out from where it stands, so
+the same for everyone), all on the same ground: under a tiled hip roof; an old one of laterite blocks or limed mud under a
+low gable; two storeys of concrete in a bright wash, with a balcony, a parapet and a black tank on the roof; and, where
+there are houses enough about, a shop, one shutter up on its shelves and counter and a painted board over the door. The
+current comes to them down concrete poles, the wires sagging from one to the next, a lamp out over the road on every
+other. Behind and beside them: washing on a line, a well, a pedestal of holy basil, low walls. Whoever keeps a shop is
+behind its counter; there are customers, people on their steps and verandahs, and some on their way down the street.
+
+### Rock
+
+Steep rock wears photographed cliffs (render/Terrain.js `gFace`: two more layers in every map's ground set, one of broken
+blocks, one of tall slabs, made even about a grey so that the colour is the map's own). They are laid from the side, at
+their own size and four times it, one over the other, so there is always a crack to judge a wall by; in the wet country
+dark with damp and moss. A mountain's side has the same at forty and at a hundred and forty metres, for its buttresses
+and clefts. Boulders are cracked the same way. Earth and tarmac no longer hang on walls too steep for them to lie on.
+
 ### People about the place
 
 They stand as people do: settled on one leg for a while and then the other, the free foot turned out, their hands in

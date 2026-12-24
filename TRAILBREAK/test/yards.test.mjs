@@ -8,7 +8,8 @@ import { generateRegionWith, seamsFor } from '../src/world/BigWorldGen.js';
 import { World } from '../src/world/World.js';
 import { landform } from '../src/world/WorldGen.js';
 import { regionById, useWorld, worldOf } from '../src/world/maps/world.js';
-import { THINGS, yardSeats } from '../src/world/Yards.js';
+import { THINGS, yardSeats, houseKind, placeYards, placePoles } from '../src/world/Yards.js';
+import { placedObstacles } from '../src/world/Breakables.js';
 import { folkOf, standIn, Bystander, Company, BUSY, onPorch } from '../src/game/Folk.js';
 
 const file = (p) => fs.readFileSync(new URL('../' + p, import.meta.url)), REP = JSON.parse(file('tools/yards/list.json'));
@@ -93,4 +94,27 @@ test('the shapes and the pictures are there, and credited', () => {
   }
   const surfaces = file('src/render/Photos.js').toString().match(/^ {2}[a-z]+: \{ size.*$/gm).join(' ').match(/([a-z]+): \{ size/g).map((q) => q.split(':')[0]), made = file('public/assets/build/CREDITS.md').toString();
   assert.ok(surfaces.length >= 14); for (const k of surfaces) { for (const e of ['c', 'n']) assert.ok(fs.existsSync(new URL(`../public/assets/build/${k}_${e}.webp`, import.meta.url)), k); assert.ok(new RegExp(`\\| ${k} \\|`).test(made), `${k} not credited`); }
+});
+
+test('a town: houses of every kind, shops kept and shopped at, poles down its street and wires between them', async () => {
+  // (a street 700 m long on level ground, houses down both sides of it: the real one stands on a map that needs its neighbours')
+  const landmarks = [], road = { name: 'Street', kind: 'road', points: Array.from({ length: 71 }, (_, i) => [-350 + i * 10, 0]), w: 3 }, edge = (x, z) => (Math.abs(x) > 356 ? Infinity : Math.abs(z) - road.w);
+  for (let x = -330; x <= 330; x += 16) for (const side of [-1, 1]) landmarks.push({ type: 'house', style: 'kerala', x, z: side * 15, y: 0, yaw: side > 0 ? Math.PI : 0 });
+  const flat = { half: 600, terrain: () => 0, height: () => 0, water: () => -1e9, boulderTop: () => -Infinity, inBounds: () => true, surfaceAt: () => ({ name: 'dirt' }), maxSinkAt: () => 0, trees: { count: 0 }, broken: [] };
+  const data = { landmarks, map: { spawn: null } }, o = { edge, clear: () => true, taken: [] }, yard = placeYards(data, flat, o), poles = placePoles(data, flat, [road], { ...o, taken: yard });
+  flat.landmarks = landmarks; flat.roadside = [...yard, ...poles];
+  const walls = landmarks.flatMap((L) => [-1, 1].flatMap((s) => Array.from({ length: 9 }, (_, i) => ({ x: L.x + s * 4, z: L.z - 3 + i * 0.75, r: 0.5 })))), ob = [...walls, ...flat.roadside.flatMap((t) => placedObstacles(t, () => 0))];
+  flat.treesNear = (x, z, r, out) => { out.length = 0; for (const q of ob) if (Math.hypot(q.x - x, q.z - z) < r + q.r) out.push(q); return out; };
+  const kinds = {}; for (const h of landmarks) { const k = houseKind(h, landmarks); kinds[k] = (kinds[k] || 0) + 1; assert.equal(houseKind({ ...h }, landmarks.slice()), k, 'the same for everyone'); }
+  for (const k of ['tiled', 'flat', 'hut', 'shop']) assert.ok(kinds[k] >= 5, `${k}: ${kinds[k]}`);
+  assert.ok(poles.length >= 17 && poles.filter((p) => p.to).length >= poles.length - 3, `${poles.length} poles`);
+  for (const p of poles) { assert.ok(edge(p.x, p.z) > 0.8, 'a pole in the street'); for (const h of landmarks) assert.ok(Math.hypot(p.x - h.x, p.z - h.z) > 5.5, 'a pole in a house'); if (p.to) assert.ok(Math.hypot(p.to[0] - p.x, p.to[2] - p.z) < 56); assert.equal(placedObstacles(p, () => 0)[0].cap, Infinity); }
+  const folk = folkOf(flat, landmarks), keeps = folk.filter((p) => p.stay && p.job === 'seller'), on = folk.filter((p) => p.job === 'walker'); assert.equal(keeps.length, kinds.shop); assert.ok(on.length > 8);
+  // someone on their way gets somewhere, and never through a wall
+  let far = 0;
+  for (const h of on.slice(0, 5)) {
+    const all = folk.filter((p) => Math.hypot(p.x - h.x, p.z - h.z) < 30).map((p) => new Bystander(p)), me = all.find((q) => q.x === h.x && q.z === h.z), co = new Company({ ask: async () => ({ act: 'look', words: [], about: '' }), world: flat, placeOf: () => ({ land: 'town' }), tell: () => '' });
+    for (let i = 0; i < 20 * 60; i++) { for (const q of all) q.update(0.05, []); co.update(0.05, all, me, { hour: 10, rain: false }); if (i % 4 === 0) await null; far = Math.max(far, Math.hypot(me.x - h.x, me.z - h.z)); assert.ok(!walls.some((q) => Math.hypot(q.x - me.x, q.z - me.z) < 0.45), 'in a wall'); }
+  }
+  assert.ok(far > 12, `${far.toFixed(1)} m`);
 });

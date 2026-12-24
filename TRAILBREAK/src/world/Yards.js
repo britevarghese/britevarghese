@@ -25,7 +25,25 @@ export const THINGS = {
   car: { ob: [[-1.35, 0, 0.8], [-0.5, 0, 0.88], [0.5, 0, 0.88], [1.35, 0, 0.8]], top: 1.4, cap: Infinity, mass: 1100, sound: 'metal' }, pot: { ob: [[0, 0, 0.13]], top: 0.3, cap: 30, mass: 5, sound: 'wood' }, barrier: { ob: [[0, -0.5, 0.32], [0, 0, 0.32], [0, 0.5, 0.32]], top: 0.83, cap: Infinity, mass: 900, sound: 'wood' },
   stump: { ob: [[0, 0, 0.42]], top: 0.55, cap: Infinity, mass: 300, sound: 'wood' },
   logseat: { ob: [[0, -0.62, 0.24], [0, 0, 0.24], [0, 0.62, 0.24]], top: 0.4, cap: Infinity, built: true, seat: [0.39, [[0.02, -0.45, 0], [0.02, 0.45, 0]]] }, woodstack: { ob: [[-0.7, 0, 0.26], [0, 0, 0.26], [0.7, 0, 0.26]], top: 1.1, cap: Infinity, built: true },
+  // (the villages': clothes out to dry, a well with its pulley, the holy basil on its pedestal, a low wall of laterite,
+  // sacks and boxes of what a shop sells; and the poles that bring the current, POLES)
+  washline: { ob: [[0, -2.2, 0.08], [0, 2.2, 0.08]], top: 2, cap: 700, built: true }, well: { ob: [[0, 0, 0.85]], top: 0.8, cap: Infinity, built: true }, tulsi: { ob: [[0, 0, 0.32]], top: 1.0, cap: Infinity, built: true },
+  gardenwall: { ob: [[0, -1.5, 0.2], [0, -0.75, 0.2], [0, 0, 0.2], [0, 0.75, 0.2], [0, 1.5, 0.2]], top: 0.8, cap: Infinity, built: true }, wares: { ob: [], built: true }, pole: { ob: [[0, 0, 0.17]], top: 8, cap: Infinity, built: true },
 };
+/**
+ * What kind of house one is (L, among a map's landmarks: all): tiled; flat (two storeys of concrete, a water tank on its
+ * roof); hut (old laterite walls, a low gable); shop (open to the street, where there are houses enough about for one).
+ */
+const KINDS = new WeakMap();
+export function houseKind(L, all) {
+  let K = KINDS.get(all); if (!K) KINDS.set(all, (K = new Map()));
+  const key = `${Math.round(L.x)},${Math.round(L.z)}`;
+  if (!K.has(key)) {
+    const k = roll(L.x, L.z, 61), near = all.filter((o) => o.type === 'house' && Math.hypot(o.x - L.x, o.z - L.z) < 95).length;
+    K.set(key, near >= 6 && k < 0.2 ? 'shop' : k < (near >= 6 ? 0.5 : 0.24) ? 'flat' : k < 0.68 ? 'hut' : 'tiled');
+  }
+  return K.get(key);
+}
 const H = Math.PI / 2;
 
 // Round the fire: the ring of stones, three logs to sit on, the block and axe they were cut with
@@ -75,7 +93,10 @@ const KERALA = {
   garage: { walls: [...stack('tyre', 5, 4.3, -2.6), ...stack('tyre', 3, 4.32, -1.9), ['tyre', 4.2, -1.3, H, { rx: -0.22 }], ['drum', 4.3, 0.1, 0], ['drum', 4.32, 0.8, 2], ['plasticdrum', -4.2, -2.6, 0], ['gas', -4.05, -1.8, 0], ['gas', -4.06, -1.42, 1], ...pile('cement', 3, -4.2, 0.2, 0, 0.16), ...pile('crate', 3, -4.15, 1.6, H, 0.24),
     ['vice', -1.9, -2.32, 0, { h: 0.96 }], ['toolbox', 0.4, -2.45, 0.1, { h: 0.96 }], ['compressor', 2.9, 0.6, 0, { h: 0.06 }], ['welder', -2.95, 1.9, H, { h: 0.06 }], ['jerrycan', -0.6, -2.5, 0, { h: 0.06 }]], groups: [[CAR, [7.2, -1.2, 0.05], [-7.2, -1.2, -0.05], [0, -6.8, H]], [PARTS, [-6, -4.2], [6, -4.4], [0, -5.4]]] },
   chaistall: { walls: [['gas', -2.1, 0.9, 0], ['gas', -2.12, 0.48, 1], ['plasticdrum', -2.2, -0.7, 0], ...pile('crate', 3, 2.25, 0.7, H, 0.24), ['bin', 2.2, -0.6, H], ['chair', -2.1, 3.3, 2.0], ['chair', 2.5, 3.9, -2.6, { p: 0.7 }]], groups: [] },
-  house: { walls: [...chairs(0.4, 3.6, 1.95), ['pot', -3.35, 3.35, 0, { p: 0.7 }], ['pot', 3.4, 3.35, 1, { p: 0.7 }], ['pot', 3.75, 3.4, 2, { p: 0.4 }], ['plasticdrum', -4.4, 1.7, 0, { p: 0.7 }], ['bucket', -4.38, 1.15, 0, { p: 0.6 }], ['gas', 4.3, -2.2, 0, { p: 0.5 }], ['crate', 4.35, 1.4, H, { p: 0.4 }], ['ladder', -4.45, -0.2, H, { p: 0.25 }], ['cement', 4.4, -1.2, 0, { p: 0.2 }]], groups: [] },
+  house: { walls: [...chairs(0.4, 3.6, 1.95), ['pot', -3.35, 3.35, 0, { p: 0.7 }], ['pot', 3.4, 3.35, 1, { p: 0.7 }], ['pot', 3.75, 3.4, 2, { p: 0.4 }], ['plasticdrum', -4.4, 1.7, 0, { p: 0.7 }], ['bucket', -4.38, 1.15, 0, { p: 0.6 }], ['gas', 4.3, -2.2, 0, { p: 0.5 }], ['crate', 4.35, 1.4, H, { p: 0.4 }], ['ladder', -4.45, -0.2, H, { p: 0.25 }], ['cement', 4.4, -1.2, 0, { p: 0.2 }],
+    ['washline', 0.6, -5.6, 0, { p: 0.55 }], ['well', -6.6, -2.6, 0, { p: 0.16 }], ['tulsi', -2.3, 6.9, 0, { p: 0.45 }], ['gardenwall', 6.4, 3.6, H, { p: 0.4 }], ['gardenwall', 6.4, 0.2, H, { p: 0.4 }], ['gardenwall', -6.4, 3.6, H, { p: 0.35 }]], groups: [] },
+  // (a shop's: its wares out in front, crates, a chair for whoever has time)
+  shop: { walls: [['wares', -1.75, 4.15, 0, { h: 0.4 }], ...pile('crate', 3, 3.75, 3.5, 0, 0.24), ...pile('crate', 2, 4.35, 3.55, 0.1, 0.24), ['gas', -4.35, 2.2, 0, { p: 0.5 }], ['chair', 2.0, 4.2, -0.4, { h: 0.4 }], ['bin', -3.8, 3.7, 0], ['plasticdrum', 4.45, 1.0, 0, { p: 0.6 }], ['carton', 4.3, -1.0, 0.2, { p: 0.6 }]], groups: [] },
   bungalow: { walls: [...chairs(0.5, 4.75, -2.0, 1.9, 2.8), ['plasticdrum', 5.95, -3.2, 0], ['gas', 5.75, -2.4, 0], ['bin', -5.8, -3, H]], groups: [[CAR, [9.2, 0, 0], [-9.2, 0, 0], [9.5, -6, 0.3]], [PICNIC, [-8.5, 7], [8.5, 8], [0, -9]]] },
   teafactory: { walls: [['carton', -7.2, 7.0, 0.1, { h: 1.1 }], ['carton', -6.5, 7.1, 0.5, { h: 1.1 }], ['drum', 0.4, 6.7, 0], ['drum', 1.1, 6.75, 1], ['drum', 0.75, 7.3, 2], ...pile('crate', 4, 2.4, 6.7, 0, 0.24), ...pile('crate', 3, 3.0, 6.72, 0, 0.24), ...pile('cement', 4, 10.6, 6.8, H, 0.16), ['generator', 12.0, 6.8, 0], ['barrier', -12, 10.5, 0.1], ['barrier', 1.2, 10.8, -0.05]], groups: [[CAR, [9, 10.5, H], [16, 3, 0], [-17, 2, 0]], [PICNIC, [15.5, 9], [-16, 9]]] },
   busstop: { walls: [['bin', 2.6, -0.4, 0]], groups: [] },
@@ -95,7 +116,8 @@ export function placeYards(data, world, { edge, clear, taken }) {
   const dry = (x, z) => world.water(x, z) < world.terrain(x, z) - 0.1, inside = (x, z) => Math.max(Math.abs(x), Math.abs(z)) < world.half - 20;
   const free = (x, z, r) => !taken.some((t) => Math.hypot(t.x - x, t.z - z) < r + 0.45 + (t.len || 0) / 2);
   for (const L of L_) {
-    const Y = (L.style === 'kerala' && KERALA[L.type]) || YARD[L.type] || KERALA[L.type];
+    const kind = L.type === 'house' && houseKind(L, L_) === 'shop' ? 'shop' : L.type;
+    const Y = (kind === 'shop' && KERALA.shop) || (L.style === 'kerala' && KERALA[L.type]) || YARD[L.type] || KERALA[L.type];
     if (!Y) continue;
     const yaw = L.yaw || 0, c = Math.cos(yaw), s = Math.sin(yaw), at = (a, d) => [L.x + a * c + d * s, L.z - a * s + d * c];
     const put = (thing, x, z, turn, o = {}) => {
@@ -125,6 +147,36 @@ export function placeYards(data, world, { edge, clear, taken }) {
         groups.push([x, z, G.r]);
         break;
       }
+    }
+  }
+  return out;
+}
+
+/**
+ * The poles that bring the current to the villages, along the roads by the houses, 34 m or so apart, all down one side of
+ * a road: [{ kind: 'thing', thing: 'pole', x, y, z, yaw (along the road), to: [x, y, z] (where the wires go on to), lamp, box }].
+ * roads: [{ points, w }]; o: as placeYards'.
+ */
+export function placePoles(data, world, roads, { edge, clear, taken }) {
+  const H_ = (data.landmarks || []).filter((L) => L.type === 'house' || L.type === 'chaistall'), out = [], EACH = 34;
+  if (H_.length < 4) return out;
+  for (const tr of roads) {
+    let left = 6, was = null, n = 0; const P = tr.points, side = roll(P[0][0], P[0][1], 71) < 0.5 ? 1 : -1;
+    for (let k = 1; k < P.length; k++) {
+      const [ax, az] = P[k - 1], [bx, bz] = P[k], l = Math.hypot(bx - ax, bz - az); if (l < 1e-6) continue;
+      const ux = (bx - ax) / l, uz = (bz - az) / l; let a = left;
+      for (; a < l; a += EACH) {
+        const cx = ax + ux * a, cz = az + uz * a; let done = false;
+        if (H_.some((L) => Math.hypot(L.x - cx, L.z - cz) < 62)) for (const off of [0, 5, -5, 10]) {
+          const o = tr.w + 2.3, x = cx + ux * off - uz * o * side, z = cz + uz * off + ux * o * side;
+          if (Math.max(Math.abs(x), Math.abs(z)) > world.half - 20 || edge(x, z) < 1.1 || !clear(x, z, 0.25) || world.water(x, z) > world.terrain(x, z) - 0.1 || H_.some((L) => Math.hypot(L.x - x, L.z - z) < (L.type === 'house' ? 7.6 : 4)) || taken.some((t) => (t.kind === 'bamboo' || t.kind === 'rail' ? false : Math.hypot(t.x - x, t.z - z) < 0.8 + (t.len || 0) / 2)) || out.some((q) => Math.hypot(q.x - x, q.z - z) < 14)) continue;
+          const p = { kind: 'thing', thing: 'pole', x, z, y: world.terrain(x, z), yaw: Math.atan2(ux, uz), len: 0, up: 0, by: 'the road', lamp: n % 2 === 0, side, box: n % 7 === 3 };
+          if (was && Math.hypot(was.x - x, was.z - z) < EACH * 1.6) was.to = [x, p.y, z];
+          out.push(p); was = p; n++; done = true; break;
+        }
+        if (!done) was = null;
+      }
+      left = a - l;
     }
   }
   return out;

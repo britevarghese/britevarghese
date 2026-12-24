@@ -71,13 +71,18 @@ MAPS = {
         ('pebbles', 'polyhaven', 'ganges_river_pebbles', 2.16, 0.72),
     ],
 }
+# (and to every map its rock's faces, laid from the side on what is steep, render/Terrain.js gFace: a cliff of broken blocks and
+# one of tall slabs, made even about one grey, so that the rock's colour is the map's and the cracks the photograph's)
+for _layers in MAPS.values():
+    _layers += [('cliff', 'polyhaven', 'marble_cliff_06', 8.14, 0.9, {'even': 0.3}), ('crag', 'polyhaven', 'marble_cliff_01', 4.3, 0.9, {'even': 0.3})]
 COLOR, DATA = 1024, 512
+GREY = 0.36
 
 
 def fetch(url, dst):
     if os.path.exists(dst) and os.path.getsize(dst) > 0:
         return dst
-    req = urllib.request.Request(url, headers={'User-Agent': 'trailbreak-tools'})
+    req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0 (asset fetcher)'})
     with urllib.request.urlopen(req, timeout=180) as r, open(dst + '.part', 'wb') as f:
         f.write(r.read())
     os.replace(dst + '.part', dst)
@@ -89,7 +94,7 @@ def download(dl, source, sid):
     d = os.path.join(dl, sid)
     os.makedirs(d, exist_ok=True)
     if source == 'polyhaven':
-        with urllib.request.urlopen(urllib.request.Request(f'https://api.polyhaven.com/files/{sid}', headers={'User-Agent': 'trailbreak-tools'}), timeout=60) as r:
+        with urllib.request.urlopen(urllib.request.Request(f'https://api.polyhaven.com/files/{sid}', headers={'User-Agent': 'Mozilla/5.0 (asset fetcher)'}), timeout=60) as r:
             files = json.load(r)
         out = []
         for key, name in (('Diffuse', 'color'), ('nor_gl', 'normal'), ('Displacement', 'height')):
@@ -116,9 +121,19 @@ def to_linear(c):
     return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
 
 
-def pack(paths, out_dir, sid):
+def evened(im, own):
+    """A picture about one middle grey (linear GREY): its light and dark, `own` of its hue, no broad patches of either."""
+    c = to_linear(np.asarray(im, np.float64)); L = c @ [0.2126, 0.7152, 0.0722]
+    broad = np.asarray(Image.fromarray((np.clip(L, 0, 1) * 255).astype('uint8')).resize((4, 4), Image.BOX).resize(im.size, Image.BICUBIC), np.float64) / 255
+    hue = c / np.maximum(L, 1e-4)[..., None]; hue /= hue.mean((0, 1))
+    g = GREY * L / np.maximum(broad * 0.6 + L.mean() * 0.4, 0.02); g = np.clip(g * GREY / g.mean(), 0, 1)[..., None] * (1 + (np.clip(hue, 0.5, 1.8) - 1) * own)
+    g = np.clip(g, 0, 1); return Image.fromarray((np.where(g <= 0.0031308, g * 12.92, 1.055 * g ** (1 / 2.4) - 0.055) * 255).round().astype('uint8'))
+
+
+def pack(paths, out_dir, sid, even=None):
     color, normal, height = paths
     im = Image.open(color).convert('RGB').resize((COLOR, COLOR), Image.LANCZOS)
+    if even is not None: im = evened(im, even)
     im.save(os.path.join(out_dir, f'{sid.lower()}_c.webp'), 'WEBP', quality=84, method=6)
     avg = to_linear(np.asarray(im, np.float64)).reshape(-1, 3).mean(0)
     n = np.asarray(Image.open(normal).convert('RGB').resize((DATA, DATA), Image.LANCZOS), np.float64)
@@ -144,7 +159,7 @@ def main():
         for layer, source, sid, size, rough, *opts in layers:
             opts = opts[0] if opts else {}
             print(name, layer, source, sid, flush=True)
-            avg = pack(download(dl, source, sid), out_dir, sid)
+            avg = pack(download(dl, source, sid), out_dir, sid, opts.get('even'))
             entry = {'name': layer, 'color': f'{sid.lower()}_c.webp', 'data': f'{sid.lower()}_d.webp',
                      'size': size, 'rough': rough, 'avg': opts.get('far', avg), 'source': f'{source}:{sid}'}
             if 'gain' in opts:

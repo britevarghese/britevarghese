@@ -24,7 +24,7 @@ PAD = int(0.04 * SR)           # silence between runs
 
 
 def get(url):
-    req = urllib.request.Request(url, headers={'User-Agent': 'trailbreak-sound-import'})
+    req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0 (asset fetcher)'})
     with urllib.request.urlopen(req, timeout=90) as r:
         return r.read()
 

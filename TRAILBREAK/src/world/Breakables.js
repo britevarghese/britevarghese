@@ -15,7 +15,7 @@
 import { SURFACE } from '../physics/Surfaces.js';
 import { rng } from './Noise.js';
 import { courseLines, slalomLine } from '../game/Events.js';
-import { THINGS, placeYards } from './Yards.js';
+import { THINGS, placeYards, placePoles } from './Yards.js';
 
 /** Green wood in bending, as a truck meets it: what a trunk d across takes at its foot is C d^3 (N m). */
 export const WOOD_C = 4e6;
@@ -236,7 +236,8 @@ export function placeRoadside(data, world) {
   // (and the yards of the buildings, after all the rest: world/Yards.js)
   const yards = () => {
     const room = (x, z, r) => { let ok = courses(x, z) > 5 + r; near(x, z, r + 1.5, (i, d) => { if (d < T.r[i] + r + 0.5) ok = false; }); return ok && !posts.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + r + 0.3); };
-    return [...items, ...placeYards(data, world, { edge, clear: room, taken: items })];
+    const all = [...items, ...placeYards(data, world, { edge, clear: room, taken: items })];
+    return [...all, ...placePoles(data, world, trails.filter((t) => t.kind === 'road'), { edge, clear: room, taken: all })];
   };
   if (!S) return yards();
   const put = (kind, x, z, yaw, extra = {}) => {

@@ -2,17 +2,19 @@
 // block walls, corrugated sheet sheds, a hill estate's tea factory with its rows of windows, roof vents and chimney.
 // Each builder takes a Builder (render/Builder.js) and a landmark { x, y, z, yaw, ... } and returns the group.
 import * as THREE from 'three';
-import { MAT } from './Builder.js';
+import { MAT, paint } from './Builder.js';
 import { photo } from './Photos.js';
 
-const std = (color, roughness = 0.85, metalness = 0, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra });
+const std = (color, roughness = 0.85, metalness = 0, { side } = {}) => paint(color, roughness, metalness, side);
 const wash = (color, worn = 0.75, foot = 0.85) => photo('plaster', { color, worn, foot, moss: 0.3 });
 export const KMAT = {
   // painted plaster: limewash and the pastels, a year or two of monsoon on them
   wash: wash(0xe4ddca), cream: wash(0xdcc894), sky: wash(0xa9c4c6), pink: wash(0xd2a593), lemon: wash(0xdac77e), white: wash(0xe9e4d6, 0.5, 0.5),
+  teal: wash(0x6fb0a6), saffron: wash(0xd98f52), lilac: wash(0xb3a3cc), rose: wash(0xcf8a94), leafgreen: wash(0x9dbb84), clay: wash(0xc7a27c, 0.9, 1), iron: std(0x5a3422, 0.9, 0.3),
+  tarp: std(0x2f62a8, 0.6, 0, { side: THREE.DoubleSide }),
   plinth: photo('concrete', { color: 0x6a625a, foot: 1, moss: 0.6, worn: 1 }), concrete: photo('concrete', { color: 0x98938a, foot: 0.8, worn: 1, moss: 0.5 }), floor: photo('plaster', { color: 0x7e3220, foot: 0, worn: 0.3, rough: 0.5, relief: 0.4 }),
   tile: photo('tiles', { gain: 1.25, foot: 0, moss: 0.35, side: THREE.DoubleSide }), tileOld: photo('tiles', { gain: 1.2, color: 0xa89080, foot: 0, moss: 0.85, worn: 1, side: THREE.DoubleSide }),
-  laterite: photo('laterite', { color: 0x9a5235, foot: 0.7, moss: 0.5 }), brick: photo('brick', { foot: 0.6, moss: 0.4 }),
+  laterite: photo('laterite', { scale: 0.62, color: 0xa05a3c, foot: 0.7, moss: 0.5 }), brick: photo('brick', { foot: 0.6, moss: 0.4 }),
   wood: photo('log', { gain: 1.8, color: 0xb08058, lay: 'grain', foot: 0.2 }), rafters: photo('log', { gain: 1.6, color: 0x8a684c, lay: 'grain', foot: 0 }), boards: photo('planks', { gain: 1.6, color: 0xc09070, foot: 0.3 }),
   green: photo('planks', { gain: 1.5, color: 0x4c8a62, lay: 'grain', foot: 0, relief: 0.7 }), blue: photo('planks', { gain: 1.4, color: 0x5c8cc0, lay: 'grain', foot: 0.2, relief: 0.7 }), blueWall: photo('planks', { gain: 3.2, color: 0x5488b4, foot: 0.6 }),
   dark: std(0x161412, 1), sheet: photo('sheet', { color: 0x8b9496, foot: 0, metal: 0.4, rough: 0.8, worn: 0.8 }), sheetGreen: photo('sheet', { color: 0x3a6148, foot: 0, metal: 0.2, moss: 0.3 }), sheetBlue: photo('sheet', { color: 0x4b6b84, foot: 0.5, metal: 0.2 }),
@@ -76,17 +78,101 @@ function signTexture(text, bg = '#1f5a36', fg = '#f4efe2', w = 1024, h = 160) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
 }
+// (a board painted once for all that say the same: every chai stall's is one picture, and one draw)
+const SIGNS = new Map();
 function sign(g, text, w, h, x, y, z, ry = 0, bg, fg) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.03), new THREE.MeshStandardMaterial({ map: signTexture(text, bg, fg), roughness: 0.7 }));
+  const key = `${text}|${bg}|${fg}`;
+  if (!SIGNS.has(key)) { const m = new THREE.MeshStandardMaterial({ map: signTexture(text, bg, fg), roughness: 0.7 }); m.userData.ends = true; SIGNS.set(key, m); }
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.03).toNonIndexed(), SIGNS.get(key));
   m.position.set(x, y, z); m.rotation.y = ry;
   g.add(m);
   return m;
 }
 
-const WALLS = [KMAT.wash, KMAT.cream, KMAT.sky, KMAT.pink, KMAT.lemon];
+const WALLS = [KMAT.wash, KMAT.cream, KMAT.sky, KMAT.pink, KMAT.lemon], BRIGHT = [KMAT.teal, KMAT.saffron, KMAT.cream, KMAT.lilac, KMAT.wash, KMAT.rose, KMAT.lemon, KMAT.leafgreen];
 const pick = (L, n) => Math.abs(Math.round(L.x * 13 + L.z * 7)) % n;
 // whether someone's home tonight (three houses in four), on its own numbers: not tied to the house's colours
 const home = (L) => (Math.abs(Math.round(L.x * 5 + L.z * 11)) % 4 ? MAT.roomLit : MAT.roomDark);
+
+// what a shop is called over its door, and in what colours
+const SHOPS = [['KIRANA & GENERAL STORES', '#b3261e', '#fff3d6'], ['MEDICAL · CHEMIST', '#0f6b3c', '#f4fff4'], ['BAKERY · SWEETS', '#d98a12', '#3a1405'], ['TAILORS & CLOTH', '#5b2a86', '#fdeffd'], ['MOBILE · RECHARGE', '#1257a5', '#ffffff'], ['HOTEL · TEA · MEALS', '#8c1d18', '#ffe9b0'], ['HARDWARE & PAINTS', '#1d4e63', '#f7f3da'], ['CYCLE REPAIR', '#23252b', '#ffd23c']];
+
+/** What stands about a house by its own numbers: a tank of water, a dish, pots. y, z: where the roof's edge is. */
+function about(B, L) {
+  if (pick(L, 4) === 1) { B.box(KMAT.laterite, 1.2, 1.6, 1.2, -4.9, 0.8, -2.2); tank(B, -4.9, 1.6, -2.2); B.pole(MAT.steel, 0.02, 0.02, [-4.4, 1.7, -2.2], [-4.02, 1.7, -2.2], 6); }
+  if (pick(L, 3) === 1) for (const x of [-2.6, 2.6]) pot(B, x, 0.41, 4.6);
+}
+function tank(B, x, y, z) { B.cyl(KMAT.black, 0.5, 0.52, 1.0, x, y + 0.5, z, 16); B.cyl(KMAT.black, 0.2, 0.42, 0.18, x, y + 1.08, z, 16); for (const q of [0.25, 0.5, 0.75]) B.cyl(KMAT.black, 0.525, 0.525, 0.03, x, y + q, z, 16); }
+function dish(B, x, y, z) { B.put(KMAT.dish, new THREE.SphereGeometry(0.45, 14, 5, 0, Math.PI * 2, 0, 0.7), x, y + 0.55, z - 0.3, 0.5, -0.9); B.pole(MAT.steel, 0.02, 0.02, [x, y, z], [x, y + 0.9, z - 0.2], 6); }
+
+const HOUSES = {
+  // pastel walls, a red tiled hip roof, a sit-out verandah at the front
+  tiled(B, L) {
+    const wall = WALLS[pick(L, WALLS.length)], tiles = pick(L, 3) ? KMAT.tile : KMAT.tileOld;
+    room(B, 8, 6, 3.0, wall, { windows: 2, sideWindows: 1, shutter: pick(L, 2) ? KMAT.blue : KMAT.green, glass: home(L) });
+    verandah(B, 6, 3, 2.0, 3, wall, 0.4, 2.85);
+    B.on(0, 0, 0, 0, () => B.hip(8, 7.2, 3.0, 2.2, { cover: tiles, trim: KMAT.wood, timber: KMAT.rafters, over: 0.8, every: 1.6 }));
+    B.slope(tiles, 6.8, 0.07, 0, 3.02, 4.2, 2.74, 5.5); B.box(KMAT.wood, 6.8, 0.12, 0.04, 0, 2.72, 5.5);
+    B.on(0, 0, 3, 0, () => B.lantern(0.9, 2.3));
+    about(B, L); if (pick(L, 5) === 2) dish(B, 3.6, 3.0, 3.6);
+    return B.build(L);
+  },
+  // an old one: bare laterite blocks, or mud washed with lime over them, under a low gable of mossed tiles, its verandah's
+  // roof carried down on round wooden posts, a thinnai to sit on along the wall
+  hut(B, L) {
+    const bare = pick(L, 2), wall = bare ? KMAT.laterite : KMAT.clay;
+    room(B, 7.6, 5.6, 2.55, wall, { windows: 2, sideWindows: 1, shutter: null, glass: home(L), base: 0.4 });
+    B.on(0, 0, 0, Math.PI / 2, () => B.gable(5.6, 7.6, 2.55, 1.75, { cover: KMAT.tileOld, timber: KMAT.rafters, wall, over: 0.5, front: 0.55, back: 0.55, thick: 0.08, every: 1.3, trim: KMAT.wood }));
+    B.box(KMAT.plinth, 6.1, 0.66, 2.06, 0, 0.07, 4.0); B.box(KMAT.floor, 6.14, 0.05, 2.1, 0, 0.38, 4.0); B.box(KMAT.plinth, 1.5, 0.2, 0.36, 0, 0.1, 5.2);
+    B.slope(KMAT.tileOld, 7.4, 0.08, 0, 2.62, 2.7, 2.18, 5.5); B.box(KMAT.wood, 7.4, 0.12, 0.05, 0, 2.16, 5.5); B.cyl(KMAT.wood, 0.06, 0.06, 6.6, 0, 2.2, 4.85, 8, 0, Math.PI / 2);
+    for (const x of [-2.85, -0.95, 0.95, 2.85]) { B.box(KMAT.concrete, 0.26, 0.16, 0.26, x, 0.46, 4.85); B.cyl(KMAT.wood, 0.055, 0.07, 1.7, x, 1.35, 4.85, 10); }
+    B.box(KMAT.plinth, 2.1, 0.42, 0.5, 1.95, 0.6, 3.15);
+    B.on(0, 0, 2.8, 0, () => B.lantern(-0.9, 2.0));
+    about(B, L);
+    return B.build(L);
+  },
+  // two storeys of concrete in a bright wash: slabs with a drip to them, a balcony over the verandah, a parapet, the
+  // tank and the rods of the storey they mean to add some year
+  flat(B, L) {
+    const wall = BRIGHT[pick(L, BRIGHT.length)], band = pick(L, 2) ? KMAT.white : KMAT.concrete, lit = home(L);
+    room(B, 8, 6, 3.1, wall, { windows: 2, sideWindows: 1, shutter: null, glass: lit });
+    B.box(KMAT.concrete, 9.0, 0.16, 6.9, 0, 3.16, 0); B.box(wall, 8, 2.9, 6, 0, 4.68, 0); B.box(band, 8.06, 0.14, 6.06, 0, 3.34, 0);
+    verandah(B, 6, 3, 2.0, 2, band, 0.4, 3.12); B.box(KMAT.concrete, 6.6, 0.16, 2.3, 0, 3.16, 4.15);
+    // (the balcony: its door, its rail)
+    B.on(0, 0, 3, 0, () => { B.door(0.9, 2.05, -1.2, 3.26, { ...LEAF, glass: lit, cased: 0.09 }); openWindow(B, 1.3, 1.1, 1.3, 4.75, lit); B.lantern(-0.4, 5.1); B.lantern(1.1, 2.55); });
+    B.railing(MAT.steel, [-3.2, 3.24, 5.2], [3.2, 3.24, 5.2], 0.95, { posts: 4, gap: 0.14, bar: 0.016, top: [0.05, 0.04] }); for (const s of [-1, 1]) B.railing(MAT.steel, [s * 3.2, 3.24, 3.05], [s * 3.2, 3.24, 5.2], 0.95, { posts: 1, gap: 0.14, bar: 0.016, top: [0.05, 0.04] });
+    for (const s of [-1, 1]) B.on(s * 4, 0, 0, s * Math.PI / 2, () => { for (const x of [-1.3, 1.3]) openWindow(B, 0.9, 1.1, x, 4.7, lit); });
+    B.box(KMAT.concrete, 8.8, 0.16, 6.8, 0, 6.2, 0); for (const s of [-1, 1]) { B.box(wall, 8.4, 0.75, 0.14, 0, 6.65, s * 3.13); B.box(wall, 0.14, 0.75, 6.4, s * 4.13, 6.65, 0); B.box(band, 8.5, 0.07, 0.24, 0, 7.05, s * 3.13); B.box(band, 0.24, 0.07, 6.5, s * 4.13, 7.05, 0); }
+    B.box(wall, 2.2, 2.0, 2.2, 2.6, 7.2, -1.8); B.box(KMAT.concrete, 2.6, 0.12, 2.6, 2.6, 8.26, -1.8); tank(B, 2.6, 8.32, -1.8);
+    for (const [x, z] of [[-3.95, -2.95], [-3.95, 2.95], [3.95, 2.95]]) for (let i = 0; i < 4; i++) B.pole(KMAT.iron, 0.008, 0.008, [x + (i % 2) * 0.12, 6.9, z + (i >> 1) * 0.12], [x + (i % 2) * 0.12 + B.roll(i) * 0.05, 7.85, z + (i >> 1) * 0.12], 4);
+    if (pick(L, 3)) dish(B, -2.9, 7.05, 3.13); B.pole(MAT.steel, 0.035, 0.035, [-4.06, 0.2, -2.6], [-4.06, 6.6, -2.6], 7, 0);
+    return B.build(L);
+  },
+  // a shop on the street: one bay open on its shelves and counter, its other shutter down, a painted board over both, a
+  // tarpaulin out over the step; whoever keeps it lives above, or behind
+  shop(B, L) {
+    const wall = BRIGHT[pick(L, BRIGHT.length)], [name, bg, fg] = SHOPS[pick(L, SHOPS.length)], up = pick(L, 3) !== 0, lit = home(L), H = up ? 6.2 : 3.2;
+    B.box(wall, 8, H - 0.1, 0.24, 0, (H - 0.1) / 2, -2.88); for (const s of [-1, 1]) B.box(wall, 0.24, H - 0.1, 6, s * 3.88, (H - 0.1) / 2, 0);
+    B.box(wall, 0.5, 3.1, 0.24, 0, 1.55, 2.88); for (const s of [-1, 1]) B.box(wall, 0.5, 3.1, 0.24, s * 3.75, 1.55, 2.88); B.box(wall, 8, 0.6, 0.24, 0, 2.85, 2.88); B.box(wall, 0.18, 3.1, 5.6, 0.1, 1.55, 0);
+    B.box(KMAT.plinth, 8.03, 0.7, 6.03, 0, 0.05, 0); B.box(KMAT.floor, 7.6, 0.03, 5.6, 0, 0.415, 0);
+    B.box(KMAT.sheet, 3.2, 2.2, 0.05, 1.87, 1.5, 2.86); for (let i = 0; i < 15; i++) B.box(MAT.steel, 3.2, 0.03, 0.03, 1.87, 0.5 + i * 0.145, 2.9); B.box(MAT.steel, 0.2, 0.05, 0.06, 1.87, 0.6, 2.93);
+    // inside the open bay: shelves up the back of it and down its side, the counter, jars on it, a strip light
+    const m = [KMAT.red, KMAT.yellow, KMAT.leaf, KMAT.white, MAT.brass, KMAT.sheetBlue, KMAT.cloth];
+    for (let k = 0; k < 4; k++) { const y = 0.85 + k * 0.46; B.box(KMAT.wood, 3.3, 0.03, 0.34, -1.9, y, 0.4); for (let i = 0; i < 13; i++) { const r = B.roll(i + k * 13), h = 0.16 + 0.2 * Math.abs(B.roll(i)); if (r > 0.85) continue; B.box(m[Math.floor(Math.abs(r) * 6.99)], 0.17 + 0.05 * r, h, 0.2, -3.4 + i * 0.25, y + 0.015 + h / 2, 0.42, r * 0.15); } }
+    B.box(wall, 3.5, 2.6, 0.1, -1.9, 1.7, 0.18); for (let k = 0; k < 4; k++) { const y = 0.85 + k * 0.46; B.box(KMAT.wood, 0.3, 0.03, 1.9, -3.58, y, 1.55); for (let i = 0; i < 7; i++) { const r = B.roll(i + k * 5), h = 0.14 + 0.18 * Math.abs(B.roll(i)); B.box(m[Math.floor(Math.abs(r) * 6.99)], 0.18, h, 0.18, -3.56, y + 0.015 + h / 2, 0.75 + i * 0.26, r * 0.2); } }
+    B.box(KMAT.blueWall, 2.5, 0.85, 0.5, -1.55, 0.85, 2.35); B.box(KMAT.wood, 2.6, 0.05, 0.6, -1.55, 1.3, 2.35); for (let i = 0; i < 6; i++) { B.cyl(KMAT.glassy, 0.08, 0.08, 0.22, -2.6 + i * 0.22, 1.43, 2.4, 12); B.cyl(m[i], 0.083, 0.083, 0.04, -2.6 + i * 0.22, 1.56, 2.4, 12); B.cyl(m[(i * 3 + 1) % 7], 0.07, 0.07, 0.14, -2.6 + i * 0.22, 1.39, 2.4, 10); }
+    B.cyl(MAT.tube, 0.02, 0.02, 1.2, -1.9, 2.75, 1.6, 8, 0, Math.PI / 2); B.glow('tube', -1.8, 2.2, 2.6);
+    // the step in front, the tarpaulin on its poles
+    B.box(KMAT.plinth, 7.9, 0.7, 1.9, 0, 0.05, 3.95); B.box(KMAT.floor, 7.94, 0.04, 1.94, 0, 0.39, 3.95); B.box(KMAT.plinth, 1.8, 0.2, 0.36, -1.6, 0.1, 5.08);
+    B.slope(pick(L, 2) ? KMAT.tarp : KMAT.sheetBlue, 7.6, 0.02, 0, 2.62, 3.0, 2.3, 5.1); for (const x of [-3.7, 3.7]) B.pole(MAT.steel, 0.022, 0.022, [x, 0.4, 4.85], [x, 2.34, 4.85], 6);
+    if (up) {
+      B.box(KMAT.concrete, 8.8, 0.16, 6.8, 0, 3.2, 0); B.box(wall, 8, 2.9, 0.24, 0, 4.72, 2.88); B.box(KMAT.concrete, 8.7, 0.16, 6.7, 0, 6.2, 0);
+      B.on(0, 0, 3, 0, () => { for (const x of [-2.4, 0, 2.4]) openWindow(B, 1.0, 1.15, x, 4.95, lit); }); for (const s of [-1, 1]) { B.box(wall, 8.3, 0.6, 0.14, 0, 6.55, s * 3.08); B.box(wall, 0.14, 0.6, 6.3, s * 4.08, 6.55, 0); }
+      tank(B, 2.6, 6.28, -1.6);
+    } else { B.box(KMAT.concrete, 8.7, 0.16, 6.7, 0, 3.22, 0); for (const s of [-1, 1]) { B.box(wall, 8.3, 0.5, 0.14, 0, 3.5, s * 3.08); B.box(wall, 0.14, 0.5, 6.3, s * 4.08, 3.5, 0); } tank(B, 2.4, 3.3, -1.4); }
+    const g = B.build(L); sign(g, name, 7.4, 0.62, 0, up ? 3.72 : 3.58, 3.18, 0, bg, fg); return g;
+  },
+};
 
 export const KERALA_BUILD = {
   // the forest station: whitewashed, a red tiled hip roof, a deep verandah, the department's green board
@@ -154,20 +240,8 @@ export const KERALA_BUILD = {
     for (const x of [-4.6, -2.4, 2.4, 4.6]) pot(B, x, 0.52, 6.3);
     return B.build(L);
   },
-  // a village house: pastel walls, a red tiled hip roof, a sit-out verandah at the front
-  house(B, L) {
-    const wall = WALLS[pick(L, WALLS.length)], old = pick(L, 3), tiles = old ? KMAT.tile : KMAT.tileOld;
-    room(B, 8, 6, 3.0, wall, { windows: 2, sideWindows: 1, shutter: pick(L, 2) ? KMAT.blue : KMAT.green, glass: home(L) });
-    verandah(B, 6, 3, 2.0, 3, wall, 0.4, 2.85);
-    B.on(0, 0, 0, 0, () => B.hip(8, 7.2, 3.0, 2.2, { cover: tiles, trim: KMAT.wood, timber: KMAT.rafters, over: 0.8, every: 1.6 }));
-    B.slope(tiles, 6.8, 0.07, 0, 3.02, 4.2, 2.74, 5.5); B.box(KMAT.wood, 6.8, 0.12, 0.04, 0, 2.72, 5.5);
-    B.on(0, 0, 3, 0, () => B.lantern(0.9, 2.3));
-    // (what is about it, by its own numbers: a water tank on the roof's back or beside it, washing out, pots, a dish)
-    if (pick(L, 4) === 1) { B.box(KMAT.laterite, 1.2, 1.6, 1.2, -4.9, 0.8, -2.2); B.cyl(KMAT.black, 0.5, 0.52, 1.0, -4.9, 2.1, -2.2, 16); B.cyl(KMAT.black, 0.2, 0.42, 0.18, -4.9, 2.68, -2.2, 16); B.pole(MAT.steel, 0.02, 0.02, [-4.4, 1.7, -2.2], [-4.02, 1.7, -2.2], 6); }
-    if (pick(L, 5) === 2) { const d = new THREE.SphereGeometry(0.45, 14, 5, 0, Math.PI * 2, 0, 0.7); B.put(KMAT.dish, d, 3.6, 3.55, 3.3, 0.5, -0.9); B.pole(MAT.steel, 0.02, 0.02, [3.6, 3.0, 3.6], [3.6, 3.9, 3.4], 6); }
-    if (pick(L, 3) === 1) for (const x of [-2.6, 2.6]) pot(B, x, 0.41, 4.6);
-    return B.build(L);
-  },
+  // a village house, one of four (world/Yards.js houseKind), all on the same ground with their verandah in front
+  house(B, L, kind = 'tiled') { return HOUSES[kind](B, L); },
   // the chai stall: a tin-roofed kiosk, its counter open: the boiler, glasses, jars of biscuits, snacks strung up; a
   // bench and a bunch of bananas hung up
   chaistall(B, L) {

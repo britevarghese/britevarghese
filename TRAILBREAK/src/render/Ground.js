@@ -20,6 +20,8 @@ const TUNE = {
   grass: [0.45, [0.72, 0.8, 0.8]], forest: [0.4, [0.62, 0.74, 0.86]], dirt: [0.5, [1, 1, 1]], gravel: [0.6, [1, 1, 1]],
   rock: [0.7, [1.6, 1.6, 1.6]], mud: [0.15, [1, 0.82, 0.62]], sand: [0.25, [1, 1, 1]], snow: [0.2, [1.9, 1.9, 1.9]],
   pebbles: [0.8, [1, 1, 1]],
+  // (the rock's faces: never a ground of their own, render/Terrain.js gFace)
+  cliff: [0.4, [1, 1, 1]], crag: [0.4, [1, 1, 1]],
 };
 
 /** Packed in a worker (render/groundWorker.js), where the browser can decode and read pictures there. */

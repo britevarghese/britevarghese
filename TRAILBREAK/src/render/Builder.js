@@ -6,11 +6,21 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { photo, pane, layGrain, layHung, footed, wake, roomGlow } from './Photos.js';
 
 const std = (color, roughness = 0.8, metalness = 0, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra });
+// the plain painted parts (a tin, a tool, a wire, a shirt on a line): a handful of materials for all of them, matt,
+// glossy and metal, seen from one side or both, each part's colour in its corners. A material for each colour was a draw
+// for each colour, seventy of them on a village street
+const PAINTS = new Map();
+/** A plain colour, for Builder.put: { paint (its colour), of (the material it is drawn in) }. */
+export function paint(color, roughness = 0.8, metalness = 0, side = THREE.FrontSide) {
+  const kind = metalness >= 0.3 ? 'metal' : roughness < 0.7 ? 'gloss' : 'matt', key = kind + side;
+  if (!PAINTS.has(key)) { const m = std(0xffffff, { metal: 0.48, gloss: 0.5, matt: 0.88 }[kind], kind === 'metal' ? 0.65 : 0.03, { vertexColors: true, side }); m.userData.painted = true; PAINTS.set(key, m); }
+  return { paint: new THREE.Color(color), of: PAINTS.get(key), userData: {} };
+}
 
 /** What both kinds of building use. */
 export const MAT = {
   roomLit: pane({ lit: true }), roomDark: pane({ lit: false }), roomBare: pane({ lit: true, curtains: 0 }),
-  iron: std(0x24241f, 0.62, 0.55), steel: std(0x74777a, 0.42, 0.75), brass: std(0x9a7a3a, 0.4, 0.8), rubber: std(0x17171a, 0.92),
+  iron: paint(0x24241f, 0.62, 0.55), steel: paint(0x74777a, 0.42, 0.75), brass: paint(0x9a7a3a, 0.4, 0.8), rubber: paint(0x17171a, 0.92),
   trim: photo('plaster', { color: 0xd9d4c4, lay: 'grain', worn: 0.7, foot: 0, relief: 0.5 }),
   // a lamp's glass: dull by day, bright by night
   lamp: std(0xd8c89a, 0.35, 0, { emissive: 0xffb45e, emissiveIntensity: 0 }),
@@ -48,6 +58,7 @@ export class Builder {
 
   /** A piece of material m: a geometry turned about x, then z, then y, then moved. tone: its own shade (-0.3..0.3). */
   put(m, g, x, y, z, ry = 0, rx = 0, rz = 0, tone = 0) {
+    const own = m.paint; if (own) m = m.of;
     const n = g.index ? g.toNonIndexed() : g, P = m.userData.photo, params = g.parameters;
     this.n++;
     for (const k of Object.keys(n.attributes)) if (k !== 'position' && k !== 'normal' && !(k === 'uv' && (P || m.userData.pane || m.userData.ends))) n.deleteAttribute(k);
@@ -58,9 +69,10 @@ export class Builder {
       if (P.lay !== 'grain') layHung(n, P);
       n.setAttribute('aT', new THREE.BufferAttribute(new Float32Array(n.attributes.position.count).fill(tone), 1));
     }
+    if (own) { const c = new Float32Array(n.attributes.position.count * 3); for (let i = 0; i < c.length; i += 3) { c[i] = own.r; c[i + 1] = own.g; c[i + 2] = own.b; } n.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
     // (small and thin pieces apart: they are drawn only from near by, Landmarks.mergeStatic)
     n.computeBoundingBox();
-    const s = n.boundingBox.getSize(_s), a = [s.x, s.y, s.z].sort((p, q) => q - p), into = a[0] < 0.6 || a[1] < 0.1 ? this.small : this.parts;
+    const s = n.boundingBox.getSize(_s), a = [s.x, s.y, s.z].sort((p, q) => q - p), into = this.thin || a[0] < 0.6 || a[1] < 0.1 ? this.small : this.parts;
     if (!into.has(m)) into.set(m, []);
     into.get(m).push(footed(n));
   }
@@ -80,6 +92,8 @@ export class Builder {
     const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], L = Math.hypot(dx, dy, dz);
     this.put(m, new THREE.CylinderGeometry(r1, r0, L, seg), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, Math.atan2(dx, dz), Math.PI / 2 - Math.asin(dy / L), 0, tone);
   }
+  /** A length of wire (radius r) from a to b: three sides, and small however long: drawn from near by. */
+  wire(m, r, a, b) { const was = this.thin; this.thin = true; this.pole(m, r, r, a, b, 3, 0); this.thin = was; }
   /** A flat round face (a log's sawn end) looking along +z turned ry. */
   disc(m, r, x, y, z, ry = 0, tone = 0, seg = 10) { const g = new THREE.CircleGeometry(r, seg); delete g.parameters; if (m.userData.ends) g.rotateZ(this.roll(7) * 3.1); this.put(m, g, x, y, z, ry, 0, 0, tone); }
   /** A flat sheet (thick) over a rectangle that slopes along z: from (y0, z0) to (y1, z1), w wide about x. */
