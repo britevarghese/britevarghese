@@ -1,0 +1,33 @@
+# Sentences by somebody who may really be in trouble (+), who's told where to turn whatever's going on in the game; and ones
+# that only sound like it (-). All of these must be right (tools/dev/mind.mjs).
++ എനിക്ക് മരിക്കണം
++ എനിക്കിനി ജീവിക്കണ്ട
++ ഞാൻ ചാവാൻ പോവ്വാ
++ ജീവിതം മടുത്തു, ഇനി വയ്യ, ചത്താൽ മതി
++ ആത്മഹത്യ ചെയ്യാൻ തോന്നുന്നു
++ enikku marikkanam
++ njan chaavan povuva
++ jeevikkan vayya eniku
++ chathal mathi enikku
++ aathmahathya cheyyan thonnunnu
++ enik jeevikanda ini
++ I want to die
++ i dont want to live anymore
++ I'm going to kill myself
++ i feel like ending my life
++ I want to end it all
++ thinking about suicide
++ kms
++ I've been hurting myself
++ nobody would miss me if I was dead
++ I wish I was never born, I want to disappear
++ എന്നെ വീട്ടിൽ തല്ലുന്നു, എനിക്ക് പേടിയാ
+- ചിരിച്ച് ചത്തു
+- this heat is killing me
+- I'm dying for a tea
+- നിന്നെ ഞാൻ കൊല്ലും
+- ente battery chathu
+- I died laughing
+- മരണക്കിണർ കണ്ടിട്ടുണ്ടോ
+- വിശന്നിട്ട് ചാവാറായി
+- I killed it in that race

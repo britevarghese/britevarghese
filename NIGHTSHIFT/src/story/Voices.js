@@ -1,5 +1,6 @@
-// What the people of the Kerala story say when you talk to them and there's no language model to think for them
-// (ai/Minds.js; the server has no key, or can't be reached). Written out, each in their own voice: [Malayalam, English].
+// What the people of the Kerala story say when you talk to them: the first words that come to each, in their own voice:
+// [Malayalam, English]. Their lives, and all the rest they have to say, are in Lives.js; Folk.js is everybody else's; who
+// says what, and when, is decided in ai/Mind.js.
 //   TALKS    the talks the story hangs on, as a tree: what's said, and what you can say to it
 //   VOICES   each one's answers by what you're on about (about(): Malayalam, English, or Malayalam in English letters)
 //   STREET   anybody else's
@@ -45,7 +46,7 @@ export const TALKS = {
 
 // ---- what you're on about, from what you wrote: Malayalam, English, Malayalam in English letters. (the first that fits)
 const ABOUT = [
-  ['danger', /ചാവണം|മരിക്കണം|ആത്മഹത്യ|ജീവിക്കണ്ട|kill my ?self|suicide|want to die|end my life|chavanam|marikkanam|jeevikkanda/i],
+  ['danger', /ചാവണം|മരിക്കണം|ആത്മഹത്യ|ജീവിക്കണ്ട|ആത്മഹത്യ|kill(?:ing)? my ?self|suicid|(?:want|wanna|going|ready) (?:to|2) die|wanna die|end(?:ing)? (?:my life|it all)|take my (?:own )?life|hurt(?:ing)? my ?self|cut(?:ting)? my ?self|wish i (?:was|were) (?:dead|never born)|if i (?:was|were) (?:dead|gone)|better off (?:dead|without me)|don'?t (?:want|wanna) (?:to )?(?:live|be alive|exist)|no reason to live|^\W*kms\W*$|\bcha+(?:v|k)a+nam|marikk?anam|marikk?an thon|jeevikk?and?a\b|jeevikk?an (?:vayya|thonn?unn?il)|aa?th?mahath?ya/i],
   ['bye', /പോട്ടെ|പിന്നെ കാണാ|ബൈ|പോകുന്നു|\bbye\b|see you|pinne kaan|pinne kan|pott?e|pokunnu/i],
   ['thanks', /നന്ദി|താങ്ക്|thank|nandi|nanni/i],
   ['sorry', /ക്ഷമ|സോറി|മാപ്പ്|sorry|kshama|maappu|mappu/i],
@@ -67,7 +68,8 @@ export function about(text, me) {
   return (ABOUT.find(([, re]) => re.test(t)) || ['else'])[0];
 }
 
-// (somebody playing who means it: the story stops, and it's said plainly)
+// (somebody playing who means it: the story stops, and it's said plainly. And what they may say to that)
+export const DANGER_SAY = [{ ml: 'നന്ദി. ഞാൻ ഒരാളോട് സംസാരിക്കാം.', en: "Thank you. I'll talk to someone." }, { ml: 'ഞാൻ ഓക്കെയാ. കളിയിൽ പറഞ്ഞതാ.', en: "I'm all right. I only meant it in the game." }];
 export const DANGER = ['ഒരു നിമിഷം. കളി അവിടെ നിൽക്കട്ടെ. നീ ശരിക്കും വിഷമത്തിലാണെങ്കിൽ, ഇപ്പോൾത്തന്നെ വിശ്വാസമുള്ള ഒരാളോട് പറയ്. അല്ലെങ്കിൽ ടെലി-മനസ് 14416-ലേക്ക് വിളിക്ക്, രാവും പകലും ആളുണ്ട്, പൈസ വേണ്ട. നീ ഒറ്റയ്ക്കല്ല.', "One moment. Leave the game aside. If you are really in trouble yourself, tell someone you trust, now. Or call Tele-MANAS on 14416 (India, free, day and night), or your local emergency number. You're not alone."];
 
 export const VOICES = {
@@ -242,4 +244,12 @@ export const RINGS = {
   firoz: [['ഒരു കാര്യം കേട്ടു. ഫോണില് പറയൂല. ചായ കുടിക്കാൻ വാ.', "I heard something. Not on the phone. Come for tea."]], sajan: [['മച്ചാനേ, പൊറോട്ടേം ബീഫും... ഒരു പ്ലേറ്റ് കൂടുതൽ വാങ്ങിപ്പോയി. വാ!', "Machane, porotta and beef... I bought a plate too many. Come!"], ['ഒരു ബുള്ളറ്റ് കണ്ടു! എൺപത്തിരണ്ടായിരം! ... മൂന്നായിരം കടം തരുമോ?', 'I found a Bullet! Eighty-two thousand! ... Can you lend me three?']],
   anitha: [['ആ സ്വിഫ്റ്റ് ഇപ്പഴും ഇവിടെയുണ്ട്. മൂന്നേ തൊണ്ണൂറ്റെട്ട്. അവസാന വില.', "That Swift's still here. Three ninety-eight. Last price."]], rajan: [['ചുരത്തില് മണ്ണിടിഞ്ഞിട്ടുണ്ട്. ആ വഴി പോണ്ട. ... അത്രേയുള്ളൂ.', "There's a landslip on the ghat road. Don't go that way. ... That's all."]],
   shibu: [['കടുവ ഇന്ന് തളാപ്പ് വളവ് ഒരു സെക്കൻഡ് കുറച്ചു! വെറുതെ പറഞ്ഞതാ. ... നിന്റെ ടൈം എത്രയായിരുന്നു?', 'The Tiger took a second off the Talap bend today! Just saying. ... What was your time?']], unni: [['ഇന്നലെ ലൈറ്റ് ഓഫാക്കി ഉറങ്ങി. ആരോടെങ്കിലും പറയണമെന്ന് തോന്നി.', 'I slept with the light off last night. I wanted to tell somebody.']],
+};
+// ... and about what's just happened to you
+export const EVENTS = {
+  passed: { leena: [['നന്നായി. അതിൽ കൂടുതലൊന്നും ഫോണിൽ പറയില്ല.', "Well done. I won't say more than that on the phone."]], sajan: [['മച്ചാനേ! ഞാൻ കേട്ടു! പൊളി! ചെലവ് എപ്പഴാ?', "Machane! I heard! Brilliant! When's the treat?"]], babu: [['പണി കഴിഞ്ഞൂന്ന് കേട്ടു. വണ്ടിക്ക് വല്ലതും പറ്റിയോ? ... നിനക്കോ?', "I heard it's done. Is the car hurt? ... Are you?"]], any: [['കാര്യം നടന്നൂന്ന് കേട്ടു. കൊള്ളാം.', 'I heard it went well. Good.']] },
+  failed: { leena: [['തെറ്റിയത് എവിടെയാന്ന് എഴുതിവെക്ക്. പിന്നെ ഉറങ്ങ്. നാളെ വീണ്ടും.', 'Write down where it went wrong. Then sleep. Tomorrow, again.']], babu: [['പോട്ടെ. ആദ്യത്തെ വട്ടം സ്റ്റാർട്ടാവാത്ത വണ്ടിയാ പിന്നെ നന്നായി ഓടുക.', "Never mind. It's the car that won't start first time that runs best after."]], shibu: [['കടുവയും തോറ്റിട്ടുണ്ട്. ... ആരോടും പറയല്ലേ. എഴുന്നേൽക്ക്!', "The Tiger's lost too. ... Don't tell anyone. Up you get!"]], any: [['ശരിയായില്ലെന്ന് കേട്ടു. സാരമില്ല.', "I heard it didn't come off. Never mind."]] },
+  busted: { leena: [['ജാമ്യക്കാശ് കണക്കിൽ എഴുതിയിട്ടുണ്ട്. അടുത്ത തവണ കണ്ണാടി നോക്ക്.', "I've entered the bail in the accounts. Next time, look in the mirror."]], sajan: [['സ്റ്റേഷനിലെ ചോറ് എങ്ങനെയുണ്ടായിരുന്നു? ... തമാശ. ഓക്കെയല്ലേ നീ?', "How was the food at the station? ... Joking. You're okay, aren't you?"]], nandini: [['നിങ്ങളുടെ പേര് ഇന്ന് ഒരു രജിസ്റ്ററിൽ കണ്ടു. കൈയക്ഷരം മോശം.', 'I saw your name in a register today. Bad handwriting.']], any: [['പോലീസ് പിടിച്ചെന്ന് കേട്ടു. കുഴപ്പമൊന്നുമില്ലല്ലോ?', 'I heard the police had you. Are you all right?']] },
+  crash: { leena: [['ആളുകൾക്ക് പരിക്കുപറ്റിയെന്ന് പത്രത്തിലുണ്ട്. നമ്മൾ അങ്ങനെയല്ല. ഓർമ്മ വേണം.', "The paper says people were hurt. That isn't what we are. Remember it."]], rajan: [['... റോഡില് ആളുണ്ട്. വണ്ടിയേക്കാള് വില അവർക്കാ. ... അത്രേയുള്ളൂ.', "... There are people on the road. They're worth more than the car. ... That's all."]], any: [['ഇങ്ങനെ ഓടിക്കല്ലേ. ആളുകള് പറയുന്നുണ്ട്.', "Don't drive like that. People are talking."]] },
+  night: { leena: [['ഉറങ്ങിയില്ലല്ലേ. ഞാനും. ... ഒന്നുമില്ല, വെക്കുവാ.', "Not asleep either, I see. ... It's nothing. I'm hanging up."]], unni: [['ഉണർത്തിയോ? ... ഇരുട്ടത്ത് ഒരു ശബ്ദം കേൾക്കാൻ തോന്നി. സോറി.', 'Did I wake you? ... I just wanted to hear a voice in the dark. Sorry.']] },
 };

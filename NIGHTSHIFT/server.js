@@ -21,7 +21,6 @@ const zlib = require('zlib');
 const { attachWebSocketServer } = require('./server/ws');
 const { Room } = require('./server/room');
 const { loadCertificate } = require('./server/cert');
-const { createMind } = require('./server/mind');
 
 const ROOT = __dirname;
 const PUBLIC_DIR = path.join(ROOT, 'public');
@@ -307,26 +306,6 @@ function publicConfig() {
   };
 }
 
-// what the people in the game think and say (server/mind.js)
-const mind = createMind(fileConfig.mind, (m) => console.log(m));
-// (behind a host's proxy - Render sets RENDER, others: "mind": { "proxy": true } - everybody comes from the proxy's address:
-// theirs is in the header it adds. Not believed otherwise, anyone can write one)
-const mindProxy = !!(process.env.RENDER || fileConfig.mind?.proxy);
-const mindFrom = (req) => (mindProxy && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim().slice(0, 60)) || req.socket.remoteAddress || '';
-function mindTalk(req, res) {
-  if (req.method !== 'POST') return sendText(res, 405, '405 Method Not Allowed', { Allow: 'POST' });
-  // (only this game's own page: another site could have a visitor's browser spend the owner's money)
-  let from = null; try { from = req.headers.origin ? new URL(req.headers.origin).host : null; } catch { from = '?'; }
-  if (from !== req.headers.host || !/^application\/json/.test(req.headers['content-type'] || '')) return sendJson(res, 403, { ok: false, error: 'not from here' });
-  let size = 0, over = false; const parts = [];
-  req.on('data', (d) => { size += d.length; if (size > 24576) { if (!over) { over = true; sendJson(res, 413, { ok: false, error: 'too long' }); } } else parts.push(d); });
-  req.on('end', () => {
-    if (over) return;
-    let q; try { q = JSON.parse(Buffer.concat(parts).toString('utf8')); } catch { return sendJson(res, 400, { ok: false, error: 'not JSON' }); }
-    mind.talk(q, mindFrom(req)).then(([code, body]) => { if (!res.destroyed) sendJson(res, code, body); }, (e) => { console.error('mind:', e?.name || 'error'); if (!res.headersSent) sendJson(res, 500, { ok: false, error: 'no answer' }); });
-  });
-}
-
 function handleRequest(req, res) {
   let pathname;
   try {
@@ -336,7 +315,6 @@ function handleRequest(req, res) {
   }
   if (config.verbose) console.log(`${req.socket.remoteAddress} ${req.method} ${req.url}`);
 
-  if (pathname === '/api/mind/talk') return mindTalk(req, res);
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     return sendText(res, 405, '405 Method Not Allowed', { Allow: 'GET, HEAD' });
   }
@@ -349,7 +327,6 @@ function handleRequest(req, res) {
       players: room ? room.players.size : 0,
     });
   }
-  if (pathname === '/api/mind') { mind.status().then((s) => sendJson(res, 200, s), () => sendJson(res, 200, { on: false })); return; }
   if (pathname.startsWith('/api/')) return sendJson(res, 404, { ok: false, error: 'not found' });
 
   try {

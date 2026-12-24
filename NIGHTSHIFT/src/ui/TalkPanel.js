@@ -17,7 +17,7 @@ export class TalkPanel {
     this.head = h('div', 'talkp-head'); this.log = h('div', 'talkp-log'); this.log.setAttribute('aria-live', 'polite'); this.chips = h('div', 'talkp-chips'); this.row = h('form', 'talkp-row');
     this.inp = h('input'); Object.assign(this.inp, { type: 'text', maxLength: 300, autocomplete: 'off', placeholder: 'എന്തെങ്കിലും പറയൂ… (മലയാളം, Manglish, English)' }); this.inp.setAttribute('aria-label', 'Say something');
     this.mic = h('button', 'talkp-b', '🎤'); this.mic.type = 'button'; this.mic.title = 'Speak (your browser turns speech into text; most send the sound to their maker for that)'; this.send = h('button', 'talkp-b send', '➤'); this.send.type = 'submit'; this.send.title = 'Say it'; this.bye = h('button', 'talkp-b', '✕'); this.bye.type = 'button'; this.bye.title = 'Go (Esc)';
-    this.row.append(this.inp, this.mic, this.send, this.bye); this.note = h('div', 'talkp-note'); e.append(this.head, this.log, this.chips, this.row, this.note);
+    this.row.append(this.inp, this.mic, this.send, this.bye); e.append(this.head, this.log, this.chips, this.row);
     (document.getElementById('app') || document.body).appendChild(e);
     // (typing isn't driving; the numbers pick an answer while nothing's typed)
     e.addEventListener('keydown', (ev) => {
@@ -38,8 +38,6 @@ export class TalkPanel {
     this.head.replaceChildren(); const b = h('b', '', this.name); b.style.color = this.color; this.moodE = h('span', 'talkp-mood'); this.head.append(b, h('small', '', call ? '☎ on the phone' : ped ? '' : c?.role || ''), this.moodE);
     if (!ped) { this.bar = h('i', 'talkp-trust'); this.bar.title = 'How far they trust you'; this.bar.append(h('i')); this.head.append(this.bar); } else this.bar = null;
     this.log.replaceChildren(); this.chips.replaceChildren(); this.mic.classList.toggle('hidden', !this.voice.hears);
-    // (what's typed goes to the owner's model provider when there is one: said once, always there to read)
-    this.note.textContent = this.minds.thinking ? 'Answers are made up by an AI model, and what you say is sent to it. Nothing private, please.' : '';
     this.el.classList.toggle('call', call || !!ped); this.el.classList.remove('hidden'); document.documentElement.classList.add('talking');
     document.exitPointerLock?.();
     this._heard(T.first());

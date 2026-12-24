@@ -39,3 +39,17 @@ Everybody is a grown-up, 18 or over. There are no children in the streets, since
 
 The numbers go to `out/` (or `$BRAIN_OUT`), which isn't kept in the repository. A processor is enough: about an hour in all.
 Port Halvern keeps its own written lines, and everything falls back on the older rules till the model has loaded.
+
+## The ear
+
+What a player means by what they say to somebody (`src/ai/Ear.js`), trained apart from the rest:
+
+    node ask.mjs show          # some lessons, made from ask.txt: Malayalam, the same in English letters spelt every which way, English
+    node ask.mjs make 600000   # the lessons, cut in pieces as the game cuts up what's typed
+    python ask.py --steps 13000   # a minute on four cores -> public/assets/brain/ear.json, ear.bin (0.65 MB)
+    node ask.mjs exam          # marks it, as the game runs it, on ask_dev.txt (looked at while improving it) and ask_test.txt (not)
+
+The last marks: 91.8% of the 219 sentences in ask_test.txt (Malayalam 93%, Manglish 92%, English 89%); the right meaning in its
+first two 94.5%; 97.4% of those it was at least half sure of. Lessons and exams are by the same author: with real players' own
+words it will do worse at first, and what they say that isn't understood belongs in ask.txt. `ask_danger.txt` holds what
+somebody in real trouble might type; every line of it has to be right (`tools/dev/mind.mjs`).

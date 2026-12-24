@@ -7,7 +7,13 @@ the game. Newly found problems go at the end of their section.
 - [x] Nobody in Kerala spoke Malayalam. The whole story does now (prologue, 20 missions, what's to be done), and the street,
   with English beneath, or either alone (`tools/dev/language.mjs`: every line in both)
 - [x] One talked to people by pressing E for the next of six fixed questions. Now one says what one likes to anybody, typed,
-  tapped or spoken; the story's people have lives, secrets, memory and trust (`server/mind.js`, `src/ai/Minds.js`)
+  tapped or spoken
+- [x] Their minds needed an outside AI service and a key: built into the game now. A network of 0.65 MB, trained for it
+  (`tools/brain/ask.txt`, 78 things one can mean), understands Malayalam, Manglish and English: 92% right on 219 sentences it
+  wasn't taught, 97% when it's sure of itself (all by the same author; no real players' yet). When it isn't sure they ask
+  what you meant. Answers come from some 1,600 lines in both languages by trust, mood, memory and the story so far, in a tenth
+  of a millisecond, and nothing leaves the page (`tools/dev/mind.mjs`, `talk.mjs`). Small language models that could run in a
+  page were tried first and turned down: 1-3 GB to download, and their Malayalam was wrong, or Tamil
 - [x] Who called the police at the Puzhathi gate was never told: chapter 3, *The Betrayal*, seven missions, two decisions, two ends
 - [x] Money was in dollars in Kannur: rupees, in lakhs
 - [x] The Malayalam read through again: 20-odd lines that were stiff, word for word from the English, or took the driver for a man

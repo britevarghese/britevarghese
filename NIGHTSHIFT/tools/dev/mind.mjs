@@ -1,43 +1,46 @@
-// The minds' server (server/mind.js) against a stand-in for the API: what's sent, what's let through, the limits, what
-// happens when the key is refused, the API is down or there's no key. No browser, no key, nothing spent.
-//   node tools/dev/mind.mjs
-import { spawn } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
-import path from 'node:path';
-import { mock } from './mindmock.mjs';
-const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..'), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let fails = 0; const t = (name, ok, more = '') => { if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' ' + JSON.stringify(more)}`); };
-async function server(port, env) {
-  const E = { ...process.env, PORT: port, HOME: '/nonexistent', ...env }; for (const k of ['ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_PROFILE', 'HTTPS_PROXY', 'HTTP_PROXY', 'NODE_USE_ENV_PROXY', ...(env.ANTHROPIC_API_KEY ? [] : ['ANTHROPIC_API_KEY'])]) delete E[k];
-  const p = spawn('node', ['server.js', '--no-https'], { cwd: ROOT, env: E, stdio: 'ignore' });
-  for (let i = 0; i < 60; i++) { try { await fetch(`http://localhost:${port}/api/health`); break; } catch { await sleep(100); } }
-  const say = async (body, h = {}) => { const r = await fetch(`http://localhost:${port}/api/mind/talk`, { method: 'POST', headers: { 'content-type': 'application/json', origin: `http://localhost:${port}`, ...h }, body: typeof body === 'string' ? body : JSON.stringify(body) }); return [r.status, await r.json().catch(() => null)]; };
-  return { say, on: async () => (await fetch(`http://localhost:${port}/api/mind`)).json(), stop: () => p.kill() };
-}
-const M = await mock(4610), key = { ANTHROPIC_API_KEY: 'test', ANTHROPIC_BASE_URL: 'http://localhost:4610' };
-let A = await server(4611, key);
-t('it is on with a key', (await A.on()).on === true);
-let [c, r] = await A.say({ who: 'leena', say: 'സുഖമാണോ?', done: ['kl_prologue', 'made_up'], trust: 40, notes: ['Drives well'], history: [{ you: 'ഹായ്', ml: 'ആ, ഡ്രൈവർ.' }], hour: 21.5, rain: 0.6, heat: true });
-t('an answer in Malayalam', c === 200 && /[\u0d00-\u0d7f]/.test(r.ml) && r.en && r.suggest.length === 3, [c, r]);
-let q = M.calls.at(-1), sys = q.system.map((s) => s.text).join('\n'), last = q.messages.at(-1).content.map((x) => x.text).join('\n');
-t('who she is, and what has happened', /Leena/.test(sys) && /Kayal Job/.test(sys) && !/made_up/.test(sys), sys.slice(0, 200));
-t('how things stand is in the last turn, not in what is cached', /21:30/.test(last) && /raining/.test(last) && /sirens/.test(last) && /Drives well/.test(last) && !/21:30/.test(sys), last);
-t('the talk so far', q.messages.length === 3 && q.messages[1].role === 'assistant');
-t('nothing the API would refuse', M.bad.length === 0, M.bad);
-t('both halves of what stays the same are cached', q.system.every((s) => s.cache_control?.type === 'ephemeral'));
-await A.say({ who: 'babu', scene: 'photo_babu', say: 'ഉണ്ണി എവിടെ?', done: [] }); q = M.calls.at(-1); t('a story talk tells what may come out', /forty days/.test(q.system[1].text) && /THIS TALK/.test(q.system[1].text));
-await A.say({ who: 'leena', scene: 'photo_babu', say: 'x' }); t('one cannot be asked for another\'s secret', !/THIS TALK/.test(M.calls.at(-1).system[1].text));
-M.say = () => ({ told: ['unni', 'nonsense'] }); [c, r] = await A.say({ who: 'babu', scene: 'photo_babu', say: 'y' }); t('only what the talk holds can have been told', r.told.join() === 'unni', r.told);
-M.say = () => ({ ml: '<img src=x onerror=alert(1)> ശരി' }); [c, r] = await A.say({ who: 'babu', say: 'y' }); t('no markup gets through', c === 200 && !/[<>]/.test(r.ml), r);
-M.say = () => ({ ml: 'English only' }); [c] = await A.say({ who: 'babu', say: 'y' }); t('not Malayalam: no answer', c === 502, c);
-M.say = null; M.stop = 'refusal'; [c] = await A.say({ who: 'babu', say: 'y' }); t('the model declines: no answer', c === 502, c); M.stop = null;
-[c, r] = await A.say({ who: 'street', street: { name: 'Sreeja', age: 9, sex: 'f', job: 'nurse', temper: 0.9 }, say: 'hello' }); q = M.calls.at(-1); t('a stranger is somebody, and grown up', c === 200 && /Sreeja, a woman of 18, nurse/.test(q.system[1].text), q.system[1].text.slice(0, 120));
-t('an unknown name is refused', (await A.say({ who: 'nobody', say: 'x' }))[0] === 400); t('another site is refused', (await A.say({ who: 'babu' }, { origin: 'http://evil.example' }))[0] === 403);
-t('nonsense is refused', (await A.say('{'))[0] === 400); t('too much is refused', (await A.say({ who: 'babu', say: 'x'.repeat(40000) }))[0] === 413);
-let n = 0; for (let i = 0; i < 20; i++) if ((await A.say({ who: 'babu', say: 'z' }))[0] === 429) n++; t('so many a minute and no more', n >= 9, n); A.stop();
-A = await server(4615, { ...key, RENDER: 'true' }); let two = 0; for (let i = 0; i < 24; i++) if ((await A.say({ who: 'babu', say: 'z' }, { 'x-forwarded-for': `10.0.0.${i % 2}, 1.1.1.1` }))[0] === 200) two++; t('behind a proxy each player has their own share', two === 24, two); A.stop();
-A = await server(4616, key); two = 0; for (let i = 0; i < 24; i++) if ((await A.say({ who: 'babu', say: 'z' }, { 'x-forwarded-for': `10.0.0.${i}` }))[0] === 200) two++; t('and not behind one, nobody gets more by saying so', two === 14, two); A.stop();
-M.status = 401; A = await server(4612, key); t('a refused key: off, once and for all', (await A.say({ who: 'babu', say: 'x' }))[0] === 503 && (await A.on()).on === false); const k = M.calls.length; await A.say({ who: 'babu', say: 'x' }); t('and not asked again', M.calls.length === k); A.stop();
-M.status = 500; A = await server(4613, key); t('the API in trouble: a rest', (await A.say({ who: 'babu', say: 'x' }))[0] === 502 && (await A.on()).why === 'resting'); A.stop(); M.close();
-A = await server(4614, {}); r = await A.on(); t('no key: off, and says why', r.on === false && r.why === 'no key', r); t('and nothing is sent', (await A.say({ who: 'babu', say: 'x' }))[0] === 503); A.stop();
+// The minds of the people in the game (src/ai/Mind.js, Ear.js) without the game: what they understand, remember, mind and
+// forgive; what they keep to themselves; the talks the story hangs on, typed any old way; and thousands of random talks,
+// to see that nobody's ever lost for words. Takes a few seconds.   node tools/dev/mind.mjs
+import fs from 'node:fs'; import { fileURLToPath } from 'node:url'; import path from 'node:path';
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..'), B = path.join(ROOT, 'public/assets/brain/'), read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const { use, Ear } = await import('../../src/ai/Ear.js'), { Mind, names, lifeOf, alike } = await import('../../src/ai/Mind.js'), { LIFE } = await import('../../src/story/Lives.js'), { TALKS } = await import('../../src/story/Voices.js');
+const b = fs.readFileSync(`${B}ear.bin`); use(JSON.parse(fs.readFileSync(`${B}ear.json`, 'utf8')), b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
+let fails = 0; const t = (name, ok, more) => { if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok || more === undefined ? '' : ' ' + JSON.stringify(more).slice(0, 500)}`); };
+const ml = (s) => /[\u0d00-\u0d7f]/.test(s), ALL = ['kl_prologue', 'kl_white_dzire', 'kl_pachalam_pickup', 'kl_spice_route', 'kl_tiger', 'kl_scorpio', 'kl_last_ferry', 'kl_showroom', 'kl_infopark', 'kl_sand_run', 'kl_lorry_war', 'kl_kakkanad_night', 'kl_biju', 'kl_photo', 'kl_forty_days', 'kl_father', 'kl_crime_branch', 'kl_tiger_word', 'kl_convoy', 'kl_theyyam'];
+const upto = (k) => Object.fromEntries(ALL.slice(0, ALL.indexOf(k) + 1).map((q) => [q, true])), one = (who, { trust = 0, done = upto('kl_biju'), w = null, ctx = { hour: 17.2 } } = {}) => { const st = typeof who === 'object'; w ||= { trust, said: {}, know: {}, talks: 1 }; return new Mind({ who: st ? null : who, ped: st ? { who } : null, w, ctx: () => ctx, done }); };
+const N = (M, k, c = 1) => { let r; for (let i = 0; i < c; i++) r = M.reply(k); return r; }, all = (M, k, c) => Array.from({ length: c }, () => M.reply(k).en).join(' | ');
+
+// ---- somebody who means it
+const D = read('tools/brain/ask_danger.txt').split('\n').filter((l) => l && !l.startsWith('#')), miss = D.filter((l) => l.startsWith('+ ') && !/14416/.test(one('leena').reply(l.slice(2)).ml)), wrong = D.filter((l) => l.startsWith('- ') && /14416/.test(one('leena').reply(l.slice(2)).ml));
+t(`somebody who means it is told where to turn (${D.filter((l) => l[0] === '+').length} ways of saying it)`, miss.length === 0, miss); t(`and a figure of speech isn't taken for it (${D.filter((l) => l[0] === '-').length})`, wrong.length === 0, wrong);
+// ---- names, however they're spelt (and not in any word of the lessons that isn't one)
+const NONE = [...new Set(read('tools/brain/ask.txt').split('\n').filter((l) => l && !/^[#=]/.test(l)).join(' ').split(/[^\p{L}\p{M}\u200c\u200d']+/u))].filter((w) => w.length > 2 && names(w).length && !/leena|babu|sajan|firoz|anitha|rajan|shibu|nandini|varma|mathew|biju|unni|tiger|ലീന|ബാബു|സജ|ഫിറോ|അനിത|രാജ|ഷിബു|നന്ദിനി|മാത്യു|ബിജു|ഉണ്ണി/i.test(w));
+const NM = { 'ബാബുവേട്ടനെ കണ്ടോ': 'babu', 'leenaye patti para': 'leena', 'where is Sajan?': 'sajan', 'firosine viswasikkamo': 'firoz', 'രാജേട്ടന് സുഖമാണോ': 'rajan', 'maathyu evide': 'mathew', 'നന്ദിനി മാഡം': 'nandini', 'shibune ariyamo': 'shibu', 'anithechi': 'anitha', 'unnikku sugamano': 'unni', 'ലീനേച്ചി എവിടെ': 'leena', 'mathyu sir': 'mathew' }, nb = Object.entries(NM).filter(([s, k]) => !names(s).includes(k)); t('names are heard in any spelling', nb.length === 0, nb); t('and not where there are none', NONE.length === 0, NONE.slice(0, 12));
+{ const M = one('rajan', { trust: 30 }); t('Rajan knows who Lakshmi is, Babu who Benz is', /first lorry/.test(M.reply('tell me about Lakshmi').en) && /Bharat and Benz/.test(one('babu').reply('Benz evide?').en)); }
+// ---- memory
+{ const w = { trust: 10, said: {}, know: {}, talks: 1 }; let M = one('babu', { w }); M.reply('എന്റെ പേര് രമ്യ എന്നാണ്'); M.reply('എനിക്ക് മഴ ഒരുപാട് ഇഷ്ടമാ'); M = one('babu', { w: JSON.parse(JSON.stringify(w)) }); const a = M.reply('do you remember my name?'); t('a name is remembered, from one talk to the next', /രമ്യ/.test(a.ml), a); t('and what one likes', w.know.like === 'മഴ', w.know);
+  const E = [['my name is Arjun', 'Arjun'], ['ente peru Deepa', 'Deepa'], ['call me Jojo', 'Jojo'], ['ഞാൻ സുധി', 'സുധി']].filter(([s, n]) => { const m = one('leena'); m.reply(s); return m.w.know.name !== n; }); t('however it\'s said', E.length === 0, E); const n = one('leena'); n.reply("I'm fine"); n.reply('ഞാൻ ഡ്രൈവറാ'); t('and "I\'m fine" is nobody\'s name', !n.w.know.name, n.w.know); }
+{ const w = { trust: 10, said: {}, know: {}, talks: 3 }; one('sajan', { w }).reply('enikku bhayankara sankadam'); w.last = Date.now() - 36e5; const M = one('sajan', { w }), f = M.first(), a = M.reply('ippo kuzhappamilla'); t('a bad day is asked after the next time', /കഴിഞ്ഞ തവണ/.test(f?.[0][0]) && a.mood === 'warm', [f, a]); w.know.feel = 'sad'; const M2 = one('sajan', { w }); w.last = Date.now() - 36e5; M2.first(); const c = M2.reply('illa, ippozhum vishamam'); t('and "no better" is heard as that', /I'm here/.test(c.en), c); }
+// ---- feelings
+{ const M = one('leena', { trust: 20 }), a = M.reply('നീയൊരു മണ്ടിയാ'), T1 = M.w.trust, c = M.reply("sorry, I shouldn't have said that"); t('an insult hurts, and costs trust', a.mood === 'angry' && T1 < 20 && a.suggest[0].en.includes('sorry'), [a, T1]); t('an apology mends it', !M.w.hurt && c.mood === 'warm', c); const M2 = one('leena', { trust: 20 }); let r; for (const s of ['poda patti', 'shut up you idiot', 'ninne njan kollum']) r = M2.reply(s); t('enough of it, and they go', r.leave, r); const M3 = one('leena', { w: M2.w }); t('and haven\'t forgotten it', /മറന്നിട്ടില്ല/.test(M3.first()?.[0][0])); }
+{ const T = []; const M = one('babu', { trust: 20 }); M.tell = (f, w) => T.push(f + '<' + w); M.reply('poda patti'); t('their friends hear of it', T.includes('leena<babu'), T); }
+{ const M = one('shibu', { trust: 0 }); for (let i = 0; i < 12; i++) M.reply('you are the best'); t('flattery wears off', M.w.trust <= 6, M.w.trust); }
+// ---- what they tell, and when
+{ const lo = all(one('leena', { trust: 0 }), 'അച്ഛനെപ്പറ്റി പറ', 5), hi = all(one('leena', { trust: 50 }), 'അച്ഛനെപ്പറ്റി പറ', 5); t('a secret takes trust', !/four hundred and twelve/.test(lo) && /four hundred and twelve/.test(hi), lo); }
+{ const b0 = one('babu', { trust: 90 }), q = ['who betrayed us?', 'എന്തോ ഒളിക്കുന്നുണ്ടല്ലോ', 'was it you?', 'സത്യം പറ', 'why', 'more', 'ഉണ്ണി എവിടെയാ', 'are you the traitor', 'tell me the truth'].map((s) => b0.reply(s).en).join(' | '); t('Babu gives nothing away before his time', !/It was me|I gave them|ice plant|informed/i.test(q), q); const b1 = one('babu', { trust: 40, done: upto('kl_father') }).reply('who betrayed us?').en; t('and owns up after', /It was me/.test(b1), b1); }
+{ const M = one('babu', { trust: 25 }), a = M.reply('പണ്ട് എങ്ങനെയായിരുന്നു').en, c = M.reply('എന്നിട്ട്?').en; t('"and then?" goes on with the story', /Ambassador/.test(a) && /Leena sat here/.test(c), [a, c]); }
+{ const M = one('rajan'), a = M.reply('thanks, bye'); t('two things said, both answered; and goodbye is goodbye', a.leave, a); const w = one('firoz').reply('florp wibble zang'); t('nonsense: asked what was meant, not guessed at', w.suggest.length > 0 && w.ml.length > 3, w); }
+{ const M = one('leena', { ctx: { hour: 12, heat: true } }); t('sirens: this is no time to talk', /സൈറൺ/.test(M.first()?.[0][0])); }
+// ---- strangers
+{ const P = Array.from({ length: 300 }, (_, i) => ({ name: 'P' + i, seed: i * 7919 + 3, age: 18 + (i * 13) % 65, sex: i % 2 ? 'f' : 'm', temper: (i * 0.137) % 1, job: 'nurse' })), L = P.map((p) => { const l = lifeOf(p); return [l.home, l.kin, l.love, l.worry, l.hope].map((x) => x[1]).join('/'); }); t(`three hundred strangers, ${new Set(L).size} different lives`, new Set(L).size > 290); const p = P[7], x = one(p).reply('evideya veedu').en, y = one(p).reply('where do you live?').en, h = lifeOf(p).home[1]; t('and each stays who they are', x.includes(h) && y.includes(h), [x, y, h]); }
+// ---- the talks the story hangs on: typed, not tapped
+{ const { Talk } = await import('../../src/ai/Minds.js').catch(() => ({})); if (Talk) { const TYPE = { photo_firoz: ['firoz', ['എല്ലാവരോടും ചോദിക്കുന്നുണ്ട്', 'ningalkku entho ariyam', 'parayu']], photo_anitha: ['anitha', ['ithil entha kaanunnath', 'where was it taken from', 'ആരുടെ കൈയിലാ താക്കോൽ']], photo_babu: ['babu', ['sugamano babuvetta', 'unni evide', 'unni vilicho']], nandini_deal: ['nandini', ['what do you want madam', 'ശരി', 'okay deal']] };
+  const mk = (who, sc) => { const W = {}; const M = { who: (id) => (W[id] ||= { trust: 5, said: {}, know: {}, talks: 0 }), now: () => ({ hour: 18 }), done: upto('kl_biju'), flags: {}, knows: () => true }; const T = new Talk(M, who, { scene: sc }); T.first(); return T; };
+  for (const [sc, [who, L]] of Object.entries(TYPE)) { const T = mk(who, sc); let n = 0; for (const s of [...L, 'hm', 'hm', 'hm', 'hm']) { if (T.told) break; T.reply(s); n++; } t(`${sc}: typed, it comes to the point in ${n}`, T.told && n <= 6, n); }
+  const T = mk('babu', 'photo_babu'), r = T.reply('മഴ പെയ്യുമോ?'); t('something else in the middle is answered, and the matter stands', /knee|rain|brake/i.test(r.en) && r.suggest.some((s) => s.to), r); } else t('the talks load outside the game', false); }
+// ---- never lost for words
+{ let n = 0, ms = 0, worst = 0; const bad = new Set(), S = [...read('tools/brain/ask_dev.txt').split('\n'), ...read('tools/brain/ask_test.txt').split('\n')].map((l) => /^[a-z|]+: (.+)$/.exec(l)?.[1]).filter(Boolean), WHO = [...Object.keys(LIFE), ...Array.from({ length: 12 }, (_, i) => ({ name: 'Q' + i, seed: i * 77 + 5, age: 19 + i * 5, sex: i % 2 ? 'f' : 'm', temper: i / 12, job: ['nurse', 'retired', 'student', 'fisherman'][i % 4] }))];
+  for (let k = 0; k < 700; k++) { const who = WHO[k % WHO.length], M = one(who, { trust: (k * 37) % 120 - 40, done: upto(ALL[(k * 3) % ALL.length]) }); M.first(); let prev = ''; for (let i = 0; i < 12; i++) { const s = Math.random() < 0.03 ? '' : S[Math.floor(Math.random() * S.length)], t0 = performance.now(); let r; try { r = M.reply(s); } catch (e) { bad.add(`${typeof who === 'object' ? 'street' : who}: ${s}: ${e.message}`); break; } const d = performance.now() - t0; ms += d; if (n > 200) worst = Math.max(worst, d); n++;
+    if (!ml(r.ml) || !r.en || ml(r.en.replace(/[^\s]*[\u0d00-\u0d7f]+[^\s]*/g, (x) => (M.w.know.name === x || M.w.know.like?.includes(x) ? '' : x))) || /[{}]|undefined|null|NaN/.test(r.ml + r.en) || (!r.leave && !r.suggest.length) || r.suggest.some((q) => !q?.ml || !q.en)) bad.add(JSON.stringify([typeof who === 'object' ? 'street' : who, s, r.ml, r.en, r.suggest.length])); if (r.leave) break; prev = r.en; } }
+  t(`${n} answers in 700 random talks, never lost for words`, bad.size === 0, [...bad].slice(0, 4)); t(`in ${(ms / n).toFixed(2)} ms each (the slowest ${worst.toFixed(1)})`, ms / n < 4); }
 console.log(fails ? `${fails} failed` : 'all well'); process.exit(fails ? 1 : 0);

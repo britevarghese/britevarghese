@@ -449,7 +449,6 @@ export class UIManager {
         if (this.game.world?.kerala) {
           opt('Language', 'What people say, in the story and in the street', 'gameplay', 'language', ['ml+en', 'ml', 'en'], ['മലയാളം + ENGLISH', 'മലയാളം', 'ENGLISH']);
           opt('Voices', this.game.voice?.can ? 'People speak aloud, in the Malayalam voice of this device' : 'This device has no Malayalam voice yet: add one in its text-to-speech settings', 'gameplay', 'voices', [true, false], ['ON', 'OFF']);
-          opt('Thinking characters', this.game.minds?.on ? 'An AI model answers for them; what you say to them is sent to it' : 'This server has no AI model set up: they answer with their written lines (see docs/HOSTING.md)', 'gameplay', 'minds', [true, false], ['ON', 'OFF']);
         }
         opt('Units', '', 'gameplay', 'units', ['kmh', 'mph'], ['KM/H', 'MPH']);
         opt('Default camera', '', 'gameplay', 'defaultCamera', [0, 1, 2, 3, 4, 5], ['CLOSE', 'CHASE', 'FAR', 'BUMPER', 'HOOD', 'COCKPIT']);

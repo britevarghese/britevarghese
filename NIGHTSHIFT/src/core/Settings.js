@@ -40,7 +40,6 @@ export const DEFAULT_SETTINGS = {
     playerName: '',           // multiplayer name (empty = random DriverNNN)
     language: 'ml+en',        // what Kerala's people speak, on the screen: ml+en (English beneath) | ml | en
     voices: true,             // ... and aloud, where the device has a Malayalam voice
-    minds: true,              // let the server's language model think for them, if it has one
   },
   audio: { master: 0.8, engine: 0.85, traffic: 0.6, police: 0.75, music: 0.45, environment: 0.7 },
 };

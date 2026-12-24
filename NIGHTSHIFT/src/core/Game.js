@@ -404,7 +404,7 @@ export class Game {
     // (not where something else is already asking for the same key)
     const p = driving && on && !of.seq && !this.story.cs && !this.talk?.open_ && !/class="key">E</.test(this.hud.prompt.classList.contains('hidden') ? '' : this.hud.prompt.innerHTML) ? M.someone() : null;
     this.hud.setTalk(p ? `${M.asks(p)}${p.said > 1 || p.who.met ? ` · <b>${fullName(p.who)}</b>` : ''}` : null);
-    if (p && this.world.kerala && this.minds && (this.minds.thinking || this.minds.lang !== 'en') && input.consume('event')) M.meet(p, this.talk);
+    if (p && this.world.kerala && this.minds && input.consume('event')) M.meet(p, this.talk);
     else if (p && input.consume('event')) { M.speak(p); if (of.human && !of.human.busy && s.speed < 0.3) of.human.gesture(p.said > 1 ? null : 'wave', 1.2); of.human?.lookAt(p.x, M._headY(p), p.z); this._lookT = 4; this._lookP = p; }
     if (this._lookT > 0 && of.human) { this._lookT -= dt; const q = this._lookP; if (this._lookT <= 0 || !on || Math.hypot(q.x - s.x, q.z - s.z) > 5) { this._lookT = 0; of.human.lookAt(null); } else of.human.lookAt(q.x, M._headY(q), q.z); }
   }
