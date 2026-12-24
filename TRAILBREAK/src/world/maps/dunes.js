@@ -16,7 +16,7 @@ export const DUNES_REGIONS = [
 export const DUNES = {
   id: 'dunes', name: 'Sunhammer', short: 'Sunhammer', level: 'Hard', storm: 'sand', arid: true,
   blurb: 'Open desert. The Sand Sea: dunes to the skyline and one ninety metres high; and Kettle Flats: a salt lake to go flat out on, a crust with no bottom under it, a walled wadi and a plateau of sharp black stone.',
-  note: 'The wind packs a dune hard on its long side and leaves it loose over the crest. Let the tyres down to 12 psi (P), fit sand tyres under Build, keep your speed, and take every crest straight.',
+  note: 'The wind packs a dune hard on its long side and leaves it loose over the crest. Let the tyres down to 12 psi (P), fit sand tyres in the Garage, keep your speed, and take every crest straight.',
   tagline: 'Let the tyres down, keep the speed up, and never stop at the bottom.',
   start: 'sandsea', dealer: SANDSEA.dealer, atmosphere: SANDSEA.atmosphere,
   races: [

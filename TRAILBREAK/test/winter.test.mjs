@@ -66,3 +66,12 @@ test('only a map whose ground has a snow layer has snow drawn on it (not its roc
   assert.match(src, /uSnow: \{ value: this\.layerIndex\.snow \?\? -1 \}/);
   assert.match(src, /gL\[j\] == uSnow\) snowW/); assert.ok(!/gL\[j\] == uIds\.z/.test(src), 'uIds.z is the rock\'s layer where there is no snow');
 });
+
+test('where a track of the snow country crosses another they meet at one height, and nothing on a road over it is a cliff', { timeout: 240000 }, async () => {
+  const { generateRegionWith, seamsFor } = await import('../src/world/BigWorldGen.js'), { World } = await import('../src/world/World.js'), { landform } = await import('../src/world/WorldGen.js'), { obstacleAt } = await import('../src/world/Obstacles.js'), { regionById, useWorld } = await import('../src/world/maps/world.js');
+  useWorld('frost'); const done = new Map(); for (const id of ['glasslake', 'whitehorn']) done.set(id, await generateRegionWith(id, seamsFor(id, done), { yieldEvery: 1e9 }));
+  const R = regionById('whitehorn'), d = done.get('whitehorn'), W = new World({ ...d, map: R.map, farHeight: landform(R.map).farHeight }), p = {}, bad = [];
+  for (const L of W.worn.lines) { let h = null; for (let s = 1; s < L.len - 1; s += 1) { W.worn.pointAt(L, s, p); if (Math.max(Math.abs(p.x), Math.abs(p.z)) > W.half - 8) { h = null; continue; } const H = W.terrain(p.x, p.z); if (h !== null && Math.abs(H - h) > 0.8 && !obstacleAt(L.obs || [], s) && !obstacleAt(L.obs || [], s - 1)) bad.push(`${L.name} at ${s} m: ${(H - h).toFixed(2)} m in one`); h = H; } }
+  assert.deepEqual(bad, []);
+  for (const L of W.worn.lines) assert.ok(!(L.obs || []).some((o) => o.k === 'hole'), `${L.name} has a mud hole in the snow`);
+});

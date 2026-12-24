@@ -300,7 +300,7 @@ export class WorldMap {
     if (!this.isOpen) return;
     const g = this.g, s = this.hooks.state(), v = this.view, dpr = this.dpr, Z = v.zoom;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.fillStyle = '#18201b'; g.fillRect(0, 0, this.w, this.h);
+    g.fillStyle = '#0c1117'; g.fillRect(0, 0, this.w, this.h);
     // the ground
     const B = this.world.mapBox, [ox, oy] = this.toScreen(B.x0, B.z0), size = B.size * Z;
     g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';

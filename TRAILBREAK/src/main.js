@@ -3,6 +3,7 @@ import { generateWorld } from './world/WorldGen.js';
 import { mapById } from './world/maps/index.js';
 import { World } from './world/World.js';
 import { WORLD_DEFS } from './world/maps/world.js';
+import { RegionsPage, LOOK, worldPicture, mapPicture, crossfade, wear } from './ui/Regions.js';
 import { OpenWorld } from './world/OpenWorld.js';
 import { WorldLoader } from './world/WorldLoader.js';
 import { homeOf } from './world/homes.js';
@@ -87,43 +88,48 @@ function lobby() {
   const linkRoom = (params.get('room') || '').toUpperCase(), linkMap = MAP_IDS.includes(params.get('map')) ? params.get('map') : null;
   if (linkMap) settings.map = linkMap;
   if (!MAP_IDS.includes(settings.map)) settings.map = DEFAULT_MAP;
-  const mapsEl = $('maps');
-  const showMaps = () => {
-    mapsEl.innerHTML = '';
-    for (const id of MAP_IDS) {
-      const M = MAPS[id], b = document.createElement('button');
-      b.className = 'map-opt map-' + id + (settings.map === id ? ' sel' : '');
-      b.innerHTML = `<b>${M.name}${M.level ? ` <em class="map-level">${M.level}</em>` : ''}</b><span>${M.blurb}</span>`;
-      b.onclick = () => {
-        settings.map = id; save();
-        // another map than the link's room drives: that room code goes, and a new room opens on the map picked
-        if (linkRoom && linkMap && id !== linkMap && $('room').value.trim().toUpperCase() === linkRoom) {
-          $('room').value = '';
-          const url = new URL(location.href);
-          url.searchParams.delete('room'); url.searchParams.delete('map');
-          history.replaceState(null, '', url);
-        }
-        showMaps();
-      };
-      mapsEl.appendChild(b);
+  const mapsEl = $('maps'), pick = (id) => {
+    settings.map = id; save();
+    // another map than the link's room drives: that room code goes, and a new room opens on the map picked
+    if (linkRoom && linkMap && id !== linkMap && $('room').value.trim().toUpperCase() === linkRoom) {
+      $('room').value = '';
+      const url = new URL(location.href);
+      url.searchParams.delete('room'); url.searchParams.delete('map');
+      history.replaceState(null, '', url);
     }
-    const code = $('room').value.trim().toUpperCase();
-    $('map-note').textContent = !code ? MAPS[settings.map]?.note || ''
-      : code === linkRoom && linkMap && settings.map === linkMap ? `Room ${code} drives ${MAPS[linkMap].name}. Pick another map to open a new room on it.`
-        : 'Joining a room: you drive the map it was opened on.';
+    showMaps();
   };
+  // the page is the place picked: its photograph, its colours, what it is like; the others small beneath
+  const showMaps = () => {
+    const id = settings.map, M = MAPS[id], L = LOOK[id] || {};
+    wear(id); crossfade($('home-photo'), worldPicture(id));
+    $('home-kind').textContent = [M.level, L.kind].filter(Boolean).join(' · '); $('home-name').textContent = M.name; $('home-tag').textContent = M.tagline || M.blurb;
+    $('home-chips').innerHTML = (L.chips || []).map((c) => `<span>${c}</span>`).join('');
+    if (!mapsEl.children.length) for (const m of MAP_IDS) {
+      const b = document.createElement('button'); b.className = 'map-opt'; b.dataset.id = m; b.title = MAPS[m].name; b.setAttribute('role', 'radio');
+      b.innerHTML = `<img src="${worldPicture(m)}" alt="" draggable="false"><b>${LOOK[m]?.short || MAPS[m].short || MAPS[m].name}</b>`; b.onclick = () => pick(m); mapsEl.appendChild(b);
+    }
+    for (const b of mapsEl.children) { const on = b.dataset.id === id; b.classList.toggle('sel', on); b.setAttribute('aria-checked', on); }
+    const code = $('room').value.trim().toUpperCase();
+    $('map-note').textContent = !code ? M.note || ''
+      : code === linkRoom && linkMap && id === linkMap ? `Room ${code} drives ${MAPS[linkMap].name}. Pick another region to open a new room there.`
+        : 'Joining a room: you drive the region it was opened on.';
+    $('go-sub').textContent = code ? `Join room ${code}` : 'Friends can join you';
+  };
+  const regions = new RegionsPage($('regions'), { onPick: pick, onClose: () => $('open-regions').focus() });
+  $('open-regions').onclick = () => regions.show(settings.map);
   $('room').addEventListener('input', showMaps);
   showMaps();
   // the picked truck in 3D, with its build and paint
-  const view = new TruckView($('truck-view'));
+  const view = new TruckView($('truck-view'), { bare: true });
   const showView = () => {
     view.show(settings.truck, settings.builds[settings.truck], settings.paint, settings.driver);
     $('truck-view-name').textContent = (TRUCKS[settings.truck] || TRUCKS.ranger).name;
   };
   const showBuild = () => {
     const base = TRUCKS[settings.truck] || TRUCKS.ranger;
-    $('build-name').textContent = `Build: ${buildSummary(base, decodeBuild(base, settings.builds[base.id] || ''))}`;
-    $('lobby-money').innerHTML = `Your money: <b>${money(career.money)}</b>`;
+    $('build-name').textContent = `${buildSummary(base, decodeBuild(base, settings.builds[base.id] || ''))}`;
+    $('lobby-money').innerHTML = `<b>${money(career.money)}</b>`;
     showView();
   };
   // the car: chosen in the showroom (ui/Showroom.js), yours to drive or the dealer's price
@@ -135,7 +141,7 @@ function lobby() {
   $('choose-car').onclick = () => {
     view.stop();
     showroom.open({
-      title: (MAPS[settings.map] || MAPS[DEFAULT_MAP]).dealer || 'Motors',
+      title: 'Choose your truck', about: 'Drag to turn it round, scroll to come closer.',
       current: settings.truck, paint: settings.paint, builds: settings.builds,
       owns: (id) => career.ownsTruck(id),
       action: (id) => {
@@ -182,7 +188,7 @@ function lobby() {
       fullscreen();                                   // (inside the click: the only time a browser allows it)
       settings.name = ($('name').value.trim() || 'Driver').slice(0, 20);
       save();
-      view.dispose();                                 // the game wants the GPU
+      view.dispose(); regions.hide(); regions.dispose();  // the game wants the GPU
       resolve({ online, quick, room: quick ? '' : $('room').value.trim().toUpperCase(), map: settings.map });
     };
     $('go').onclick = () => go(true);
@@ -220,6 +226,15 @@ function windowed() {
   leaving = true; document.exitFullscreen().catch(() => { leaving = false; });
 }
 
+/** What is worth knowing on the way there. */
+const TIPS = [
+  'Stuck? Stop spinning the wheels: they only dig. Low range (L), lock the diffs (X), and back out the way you came.',
+  'Let the tyres down with P before soft ground and they stand on it instead of cutting into it. Pump them up again for the road.',
+  'F hooks the winch to a tree, a rock or a friend. Pull straight, and give it a little throttle.',
+  'M opens the map. Press T there to travel to any camp you have seen.',
+  'Winter tyres, studs, snow chains and sand tyres are in the garage, under Suspension and tyres.',
+  'O sounds the horn. In the rainforest, somebody may answer.',
+];
 function setLoad(f, label) {
   $('load-bar').style.width = `${Math.round(f * 100)}%`;
   if (label) $('load-label').textContent = label;
@@ -256,6 +271,8 @@ async function start() {
   }
   const open = !!MAPS[mapId], M = MAPS[mapId] || mapById(mapId);
   document.querySelector('#loading h2').textContent = M.name;
+  wear(mapId); crossfade($('load-photo'), worldPicture(mapId)); $('load-kind').textContent = LOOK[mapId]?.kind || '';
+  { const tips = [M.note, ...TIPS].filter(Boolean); let n = 0; const next = () => { if ($('loading').classList.contains('hidden')) { clearInterval(turn); return; } $('load-tip').textContent = tips[n++ % tips.length]; }, turn = setInterval(next, 7000); setTimeout(next, 0); }
 
   $('lobby').classList.add('hidden');
   $('loading').classList.remove('hidden');

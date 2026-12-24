@@ -1,12 +1,13 @@
 // Developer preview of the open world's tracks: one of its maps, drawn as the game draws it, with a truck standing on
 // any of its tracks and the camera behind it, for pictures while building (a map's data from window.mapData(id) if the
-// page is given one, else built here).
-//   trail.html?map=canyon&truck=wrangler&quality=high     then window.stand({ trail, at, view, hour })
+// page is given one, or with &ready=1 the file tools/maps.mjs built; else built here).
+//   trail.html?map=canyon&truck=wrangler&quality=high     then window.stand({ trail, at, view, hour, bare: no truck in it })
 import { loadDriverAssets } from '../render/DriverAssets.js';
 import * as THREE from 'three';
 import { OpenWorld } from '../world/OpenWorld.js';
 import { generateRegionWith, seamsFor, needs } from '../world/BigWorldGen.js';
 import { landform } from '../world/WorldGen.js';
+import { unpackMap } from '../world/MapFile.js';
 import { regionById, worldOf, useWorld, WORLD_DEFS } from '../world/maps/world.js';
 import { Renderer } from '../render/Renderer.js';
 import { WorldView } from '../render/WorldView.js';
@@ -26,7 +27,7 @@ useWorld(worldOf(id));
 const done = new Map();
 async function build(rid) {
   if (done.has(rid)) return;
-  const given = await window.mapData?.(rid);
+  const given = await window.mapData?.(rid) || (q.has('ready') && unpackMap(await (await fetch(`/assets/world/${rid}.world`)).arrayBuffer()));
   if (given) { const R = regionById(rid); await R.map.load?.(); done.set(rid, { ...given, map: R.map, farHeight: landform(R.map).farHeight }); return; }
   for (const n of needs(rid)) await build(n);
   done.set(rid, await generateRegionWith(rid, seamsFor(rid, done)));
@@ -59,7 +60,8 @@ window.tracks = () => world.data.trails.filter((t) => t.region === id).map((t) =
  * The truck set down on a track (at: 0 to 1 along it) or at { x, z, yaw }, and a picture of it from behind (view: 'chase'),
  * ahead ('front'), the side ('side'), low by a wheel ('low'), or above ('top').
  */
-window.stand = ({ trail, at: k = 0.5, s: along, kind, nth = 0, short = 6, x, z, yaw = 0, view: from = 'chase', hour = 15, back = 7.4, up = 2.6, frames = 2 }) => {
+window.stand = ({ trail, at: k = 0.5, s: along, kind, nth = 0, short = 6, x, z, yaw = 0, view: from = 'chase', hour = 15, back = 7.4, up = 2.6, frames = 2, fov, turn, bare = false }) => {
+  model.root.visible = !bare;
   const G = region.world.worn, L = trail && G?.lines.find((l) => l.name === trail), q = {};
   if (kind) {
     // (short of the nth obstacle of a kind)
@@ -80,10 +82,10 @@ window.stand = ({ trail, at: k = 0.5, s: along, kind, nth = 0, short = 6, x, z, 
   model.root.quaternion.set(car.quat.x, car.quat.y, car.quat.z, car.quat.w);
   model.updateWheels(car.wheels.map((_, w) => car.wheelState(w)));
   if (frames < 1) return null;
-  return window.look({ yaw, view: from, back, up, frames });
+  return window.look({ yaw: yaw + (turn || 0), view: from, back, up, frames, fov });
 };
 /** The camera set by the truck where it is, and the picture drawn. */
-window.look = ({ yaw = 0, view: from = 'chase', back = 7.4, up = 2.6, frames = 2, settle = 6 }) => {
+window.look = ({ yaw = 0, view: from = 'chase', back = 7.4, up = 2.6, frames = 2, settle = 6, fov = 62 }) => {
   at.copy(model.root.position);
   fwd.set(Math.sin(yaw), 0, Math.cos(yaw));
   const side = new THREE.Vector3(fwd.z, 0, -fwd.x), look = at.clone();
@@ -92,7 +94,7 @@ window.look = ({ yaw = 0, view: from = 'chase', back = 7.4, up = 2.6, frames = 2
   else if (from === 'side') cam.position.copy(at).addScaledVector(side, back);
   else if (from === 'low') { cam.position.copy(at).addScaledVector(fwd, -4.5).addScaledVector(side, 2.2); look.addScaledVector(fwd, 5); up = 0.7; }
   else { cam.position.copy(at).addScaledVector(fwd, -10); up = 26; }
-  cam.fov = 62; cam.near = 0.2; cam.updateProjectionMatrix();
+  cam.fov = fov; cam.near = 0.2; cam.updateProjectionMatrix();
   if (['wheel', 'bumper', 'mirror', 'cab', 'hood'].includes(from)) {
     // (the game's own: core/CameraRig.js)
     const rig = new CameraRig(cam, world); rig.mode = from; rig.update(0.016, { root: model.root, spec: car.spec, speed: 0 }, null);
@@ -168,18 +170,18 @@ const d = world.deformGrid.takeDirty();
   window.look({ ...o, yaw: Math.atan2(v.fwd.x, v.fwd.z), frames, settle: 60 });
   return { deepest: +deep.toFixed(2), sink: v.wheels.map((w) => +w.sink.toFixed(2)).join('/'), kmh: +(v.speed * 3.6).toFixed(1), live: fx.live, x: +v.pos.x.toFixed(1), z: +v.pos.z.toFixed(1), tris: r.renderer.info.render.triangles };
 };
-// the animals, where the map has them: window.wildShot({ kind, herd, m, secs, side, up, look, truck: false }): that herd as it is after
+// the animals, where the map has them: window.wildShot({ kind, herd, m, secs, side, up, look, truck: false, act: wait until one of them is at one of these, aside: turned from them by (rad) }): that herd as it is after
 // `secs` of its life, from `m` metres off, `up` m over the ground
 if (region.map.wild) {
   const { WildLife } = await import('../render/WildLife.js'); const L = window.wildlife = new WildLife(region, r, { talk: false });
-  window.wildShot = async ({ kind, herd = 0, m = 14, secs = 20, up = 1.6, look = 1.0, hour = 9, fov = 45, turn = null, act = null, talk = false, truck = false, lead = false }) => {
+  window.wildShot = async ({ kind, herd = 0, m = 14, secs = 20, up = 1.6, look = 1.0, hour = 9, fov = 45, turn = null, act = null, talk = false, truck = false, lead = false, aside = 0 }) => {
     for (let i = 0; i < 600 && !(L.ready && L.awake); i++) await new Promise((q) => setTimeout(q, 100));
     const W = L.wild, H = W.herds.filter((h) => h.kind === kind)[herd], T = world.regions.find((q) => q.id === region.id).world.trees, live = async (s) => { const t0 = W.t; while (W.t - t0 < s) { W.update(0.1, { trucks: [], eyes: [[H.x, H.z]], hour, sky: 'clear' }); for (const a of W.all) if (Math.hypot(a.x - H.x, a.z - H.z) < 80) L.dress(a, 0.1); await new Promise((q) => setTimeout(q, 12)); } };
     if (act) for (let i = 0; i < 40 && !H.all.some((a) => act.includes(a.act) && !a.goal); i++) await live(3); else await live(secs);
     const C = lead ? H.all.find((a) => a.role === lead) || H.all[0] : act ? H.all.find((a) => act.includes(a.act)) || H : H; let best = null;
     for (let i = 0; i < 48; i++) { const q = turn ?? i / 48 * 6.2832, x = C.x + Math.cos(q) * m, z = C.z + Math.sin(q) * m; let bad = 0; for (let d = 1; d <= m; d += 0.8) { const px = C.x + Math.cos(q) * d, pz = C.z + Math.sin(q) * d; W.near(W.trunks, px, pz, 2.2, (k) => { const l = Math.hypot(T.x[k] - px, T.z[k] - pz); if (l < 1.8) bad += 1.9 - l; }); bad += 3 * Math.max(0, W.ground(px, pz) - (W.ground(C.x, C.z) * (1 - d / m) + W.ground(x, z) * d / m) - 0.5); } if (W.deep(x, z) > 0.6) bad += 3; if (!best || bad < best[0]) best = [bad, x, z]; }
     const [, x, z] = best; window.stand({ x: truck ? C.x + region.cx + 6 : region.cx + 1000, z: truck ? C.z + region.cz + 6 : region.cz + 1000, hour, frames: 0 }); L.talk = talk;
-    r.camera.position.set(x + region.cx, W.ground(x, z) + up, z + region.cz); r.camera.fov = fov; r.camera.updateProjectionMatrix(); r.camera.lookAt(C.x + region.cx, W.ground(C.x, C.z) + look, C.z + region.cz); r.camera.updateMatrixWorld(true);
+    r.camera.position.set(x + region.cx, W.ground(x, z) + up, z + region.cz); r.camera.fov = fov; r.camera.updateProjectionMatrix(); r.camera.lookAt(C.x + region.cx, W.ground(C.x, C.z) + look, C.z + region.cz); r.camera.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), aside); r.camera.updateMatrixWorld(true);
     L.draw(0.016); window.seen({ focus: new THREE.Vector3(C.x + region.cx, W.ground(C.x, C.z), C.z + region.cz), frames: 0, settle: 8 }); L.draw(0.016); if (talk) L.think.call(L, [], 0); for (let i = 0; i < 2; i++) r.render(); return H.all.map((a) => `${a.role} ${a.act}${a.v > 0.1 ? '>' : ''}`).join(', ') + ' | ' + H.all.map((a) => a.words.join(' ')).slice(0, 3).join(' / ');
   };
 }

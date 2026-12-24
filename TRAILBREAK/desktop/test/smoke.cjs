@@ -1,6 +1,6 @@
 // The installed TRAILBREAK for Windows, started as a player starts it: its window loads the game from its own server
 // (127.0.0.1), the menu and the page's bridge are there, the updater reads this repository's latest release, and the
-// lobby and a drive in a room work as joining a friend's game does (the page naming the server to play on). The build workflow (.github/workflows/trailbreak-windows.yml) runs it
+// lobby and, with the internet then cut off, a drive in a room work as joining a friend's game does (the page naming the server to play on). The build workflow (.github/workflows/trailbreak-windows.yml) runs it
 // on a Windows runner against the freshly installed game, and publishes the release only if it passes.
 //
 //   node test/smoke.cjs <path to the installed TRAILBREAK.exe> <folder for the screenshots>
@@ -13,6 +13,7 @@
 const { _electron } = require('playwright-core');
 const fs = require('fs');
 const path = require('path');
+const { execFileSync } = require('child_process');
 
 const [exe, shots = 'smoke'] = process.argv.slice(2);
 const t0 = Date.now();
@@ -20,6 +21,9 @@ const log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0).padS
 const check = (ok, what) => { if (!ok) throw new Error(what); log('ok:', what); };
 // (a picture for whoever looks at the run, not a check: drawn in software a frame can take a while)
 const shoot = (win, name) => win.screenshot({ path: path.join(shots, name), timeout: 300000 }).then(() => log('screenshot', name), (e) => log(`no screenshot ${name}: ${e.message.split('\n')[0]}`));
+
+const RULE = 'TRAILBREAK smoke test: no internet';
+const firewall = (...a) => { try { execFileSync('netsh', ['advfirewall', ...a], { stdio: 'pipe' }); return true; } catch (e) { log('firewall:', String(e.stdout || e.message).trim().split('\n')[0]); return false; } };
 
 (async () => {
   if (!exe || !fs.existsSync(exe)) throw new Error(`no TRAILBREAK.exe at ${exe}`);
@@ -63,6 +67,14 @@ const shoot = (win, name) => win.screenshot({ path: path.join(shots, name), time
       check(/^\d+\.\d+\.\d+$/.test(upd.latest || ''), `reads the latest release (${upd.latest})`);
     }
 
+    // and from here on it has no internet: Windows' own firewall lets nothing of the game's out (this PC's own address is
+    // no network, and stays), or, where the firewall is off, its requests go to a proxy that is not there
+    const reached = () => app.evaluate(async ({ net }) => { try { await net.fetch('https://github.com/', { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(15000) }); return true; } catch { return false; } });
+    let cut = 'the firewall';
+    if (process.platform === 'win32') { firewall('set', 'allprofiles', 'state', 'on'); firewall('firewall', 'add', 'rule', `name=${RULE}`, 'dir=out', 'action=block', `program=${path.resolve(exe)}`, 'enable=yes'); }
+    if (await reached()) { cut = 'a dead proxy'; await app.evaluate(({ session }) => session.defaultSession.setProxy({ proxyRules: 'http://127.0.0.1:9', proxyBypassRules: '127.0.0.1' })); await app.evaluate(({ session }) => session.defaultSession.closeAllConnections()); }
+    check(!(await reached()), `the internet is cut off for the rest of the test (${cut})`);
+
     // the lobby (low graphics: it draws in software here), then a drive in a room, played as a friend's game is: the page
     // names the server to play on (?server=, here the app's own), as Join a friend's game does
     await win.evaluate(() => localStorage.setItem('trailbreak.settings', JSON.stringify({ name: 'Smoke test', map: 'wilds', truck: 'thar', hour: 15, weather: 'clear', fullscreen: false, quality: 'low', autoQuality: false, sound: false })));
@@ -85,7 +97,9 @@ const shoot = (win, name) => win.screenshot({ path: path.join(shots, name), time
     const at = () => win.evaluate(() => ({ x: window.game.vehicle.pos.x, z: window.game.vehicle.pos.z, kmh: window.game.vehicle.speed * 3.6, frame: window.game.renderer.renderer.info.render.frame }));
     const from = await at();
     await win.evaluate(() => { window.game.input.touch.throttle = 0.6; });
-    const moving = await win.waitForFunction(() => window.game.vehicle.speed * 3.6 > 3, null, { timeout: 8 * 60000, polling: 1000 }).then(() => true, () => false);
+    // (it takes some 110 frames to be under way, and a frame drawn in software took 3 s on one runner and 5 s on another:
+    // time enough for the slow ones)
+    const moving = await win.waitForFunction(() => window.game.vehicle.speed * 3.6 > 3, null, { timeout: 20 * 60000, polling: 1000 }).then(() => true, () => false);
     await win.evaluate(() => { window.game.input.touch.throttle = 0; });
     const to = await at();
     log(`drew ${to.frame - from.frame} frames while driving`);
@@ -109,7 +123,7 @@ const shoot = (win, name) => win.screenshot({ path: path.join(shots, name), time
     const maps = await win.evaluate(() => ({ from: window.game.maps.from, files: Object.keys(window.game.maps.files).length }));
     check(maps.files === 26, `the maps came with the installer (${maps.files})`);
     check(Object.keys(maps.from).length > 0 && Object.values(maps.from).every((f) => f === 'installed'), `read from the disk, none built here (${JSON.stringify(maps.from)})`);
-    check(outside.size === 0, `nothing fetched from the internet${outside.size ? `: ${[...outside].join(', ')}` : ''}`);
+    check(outside.size === 0, `played with no internet, and nothing asked of it${outside.size ? `: ${[...outside].join(', ')}` : ''}`);
     check(errors.length === 0, `no errors in the page${errors.length ? `: ${errors.slice(0, 3).join(' | ')}` : ''}`);
     // (a draw the graphics card refuses raises no error in the page: the truck drives on, over a picture with no land
     // in it. WebGL keeps the first refusal since it was last asked)
@@ -117,6 +131,7 @@ const shoot = (win, name) => win.screenshot({ path: path.join(shots, name), time
     check(glError === 0, `the graphics card took every draw (WebGL error ${glError})`);
     await shoot(win, 'driving.png');
   } finally {
+    if (process.platform === 'win32') firewall('firewall', 'delete', 'rule', `name=${RULE}`);
     await app.close().catch(() => {});
   }
   log('passed');

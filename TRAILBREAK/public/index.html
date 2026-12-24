@@ -78,63 +78,51 @@
   </svg>
   <div id="app"></div>
 
-  <!-- start screen -->
-  <section id="lobby" class="screen">
-    <div class="lobby-card">
-      <header class="brand">
-        <div class="logo" role="img" aria-label="Offroad Legends"><svg class="logo-peaks" viewBox="0 0 132 40" aria-hidden="true"><defs><linearGradient id="lg-peaks" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb05a"/><stop offset="1" stop-color="#ef5f0a"/></linearGradient></defs><path d="M3 38 L33 9 L45 21 L62 3 L82 25 L93 16 L129 38" fill="none" stroke="url(#lg-peaks)" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M62 3 L67 9.5 L62 8 L57.6 10.4 Z M33 9 L37 13 L33 12.4 L29.6 14 Z" fill="#fff4e6"/></svg><span class="logo-off">OFFROAD</span><span class="logo-leg">LEGENDS</span></div>
-        <p class="tagline"><b>Explore</b> · <b>Drive</b> · <b>Conquer</b> &mdash; real trucks, real physics, good friends. Find the survey beacons together.</p>
-      </header>
-      <div class="field map-field">
-        <label>Map</label>
-        <div id="maps" class="map-list"></div>
-        <p id="map-note" class="map-note"></p>
-      </div>
-      <div class="lobby-grid">
-        <div class="field">
-          <label for="name">Driver name</label>
-          <input id="name" maxlength="20" autocomplete="nickname" placeholder="Driver">
-        </div>
-        <div class="field">
-          <label>Truck</label>
-          <div id="lobby-money" class="lobby-money"></div>
-          <p class="free-note">Every truck and every garage part is free for now: pick any of them.</p>
-          <div class="truck-view"><canvas id="truck-view"></canvas><b id="truck-view-name" class="tv-name"></b><span class="tv-hint">drag to turn</span></div>
-          <button id="choose-car" class="choose-car"><svg class="ic"><use href="#i-car"/></svg><span><b>Choose your car</b><small id="choose-car-sub"></small></span><svg class="ic"><use href="#i-chev"/></svg></button>
-          <div class="build-row"><span id="build-name" class="build-name"></span><button id="open-garage" class="ghost small">Garage</button></div>
-        </div>
-        <div class="field">
-          <label for="room">Room code <small>(blank: start a new room for your friends)</small></label>
-          <input id="room" maxlength="8" autocomplete="off" spellcheck="false" placeholder="e.g. K7QMP">
-        </div>
-        <div class="field">
-          <label>Paint</label>
-          <div id="paints" class="paint-list"></div>
-        </div>
-        <div class="field">
-          <label>Driver</label>
-          <div id="drivers" class="driver-list" role="radiogroup" aria-label="Driver"></div>
-        </div>
-      </div>
-      <div class="lobby-actions">
-        <button id="go" class="primary big"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 21 3l-8.5 18-2.2-7.3z" fill="currentColor"/></svg>Drive</button>
-        <button id="quick" class="quick big" title="Join other players looking for a game"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm7 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM9 13c-3.3 0-7 1.7-7 4.5V20h14v-2.5C16 14.7 12.3 13 9 13zm7.5.1c1.7.6 3.5 1.9 3.5 4.4V20h3v-2.2c0-2.6-3.3-4.3-6.5-4.7z" fill="currentColor"/></svg>Quick match</button>
-        <button id="solo" class="ghost big">Drive alone (offline)</button>
-      </div>
+  <!-- the front of the game: the region picked, the truck standing in front of it -->
+  <section id="lobby" class="screen home">
+    <div id="home-photo" class="page-photo"><img alt=""><img alt=""></div><div class="page-shade home-shade"></div>
+    <header class="topbar">
+      <div class="logo" role="img" aria-label="Offroad Legends"><svg class="logo-peaks" viewBox="0 0 132 40" aria-hidden="true"><defs><linearGradient id="lg-peaks" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb05a"/><stop offset="1" stop-color="#ef5f0a"/></linearGradient></defs><path d="M3 38 L33 9 L45 21 L62 3 L82 25 L93 16 L129 38" fill="none" stroke="url(#lg-peaks)" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M62 3 L67 9.5 L62 8 L57.6 10.4 Z M33 9 L37 13 L33 12.4 L29.6 14 Z" fill="#fff4e6"/></svg><span class="logo-off">OFFROAD</span><span class="logo-leg">LEGENDS</span></div>
+      <nav class="tabs" aria-label="Pages"><button class="on" aria-current="page">Drive</button><button id="open-regions">Regions</button><button id="choose-car">Trucks</button><button id="open-garage">Garage</button></nav>
+      <div class="who"><div id="lobby-money" class="lobby-money"></div><label class="who-name"><small>Driver name</small><input id="name" maxlength="20" autocomplete="nickname" placeholder="Driver"></label></div>
+    </header>
+    <div class="home-region">
+      <p id="home-kind" class="kicker"></p>
+      <h1 id="home-name"></h1>
+      <p id="home-tag" class="home-tag"></p>
+      <div id="home-chips" class="chips"></div>
+      <p id="map-note" class="map-note"></p>
+      <div id="maps" class="home-maps" role="radiogroup" aria-label="Where to drive"></div>
+    </div>
+    <div class="home-truck">
+      <div class="truck-view"><canvas id="truck-view"></canvas></div>
+      <div class="truck-line"><div><b id="truck-view-name" class="tv-name"></b><small id="choose-car-sub"></small><span id="build-name" class="build-name"></span></div></div>
+      <div class="truck-looks"><div class="look"><span class="look-k">Paint</span><div id="paints" class="paint-list"></div></div><div class="look"><span class="look-k">Driver</span><div id="drivers" class="driver-list" role="radiogroup" aria-label="Driver"></div></div></div>
+    </div>
+    <aside class="home-go">
+      <button id="go" class="primary go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 21 3l-8.5 18-2.2-7.3z" fill="currentColor"/></svg><span><b>Drive</b><small id="go-sub">Friends can join you</small></span></button>
+      <label class="room-field"><span>Room code</span><input id="room" maxlength="8" autocomplete="off" spellcheck="false" placeholder="Blank opens a new room"></label>
+      <button id="quick" class="quick" title="Join other players looking for a game"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm7 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM9 13c-3.3 0-7 1.7-7 4.5V20h14v-2.5C16 14.7 12.3 13 9 13zm7.5.1c1.7.6 3.5 1.9 3.5 4.4V20h3v-2.2c0-2.6-3.3-4.3-6.5-4.7z" fill="currentColor"/></svg>Quick match</button>
+      <button id="solo" class="ghost">Drive alone (offline)</button>
       <p id="joining" class="lan-join joining hidden">Joining the game at <b id="joining-host"></b>, with your own trucks and career: press <b>Drive</b>. <button id="joining-back" class="small">Back to my own game</button></p>
       <p id="lan-join-row" class="lan-join hidden">A friend sent you a link to their game? <button id="lan-join" class="small">Join a friend's game</button></p>
       <p id="lobby-msg" class="msg"></p>
-      <p class="fine">Controls: W A S D or arrows, Space handbrake. Press F1 while driving for all of them.
-        Steering wheel or gamepad on another PC: open the https:// address.</p>
-      <p class="fine">Truck models by MB_Mahesh (Mahindra Thar), Suyog modak (Jeep Wrangler), neshallads (Ford Bronco), Voxel_CG (Hummer H1) and meeww (Land Rover Defender), tree models by evolveduk and kobaltsecond6c7d6150917a4267, on Sketchfab (CC BY 4.0). Engine sounds from Freesound recordings by EvanBoyerman, Alex_hears_things, Evilmikie, Dan_AudioFile, 221316, inspire153, wikusv, DAVESTALKER, Therancher01 and ikbenraar (CC0, CC BY 4.0).</p>
-    </div>
+      <p class="free-note">Every truck and every garage part is free for now.</p>
+    </aside>
+    <footer class="home-foot"><p>W A S D or arrows to drive, Space for the handbrake, F1 for the rest.</p><details><summary>Credits</summary><p class="fine">Truck models by MB_Mahesh (Mahindra Thar), Suyog modak (Jeep Wrangler), neshallads (Ford Bronco), Voxel_CG (Hummer H1) and meeww (Land Rover Defender), animal models by syaharanichan, onderonvermez (elephant) and opiats (leopard), tree models by evolveduk and kobaltsecond6c7d6150917a4267, on Sketchfab (CC BY 4.0). Engine sounds from Freesound recordings by EvanBoyerman, Alex_hears_things, Evilmikie, Dan_AudioFile, 221316, inspire153, wikusv, DAVESTALKER, Therancher01 and ikbenraar (CC0, CC BY 4.0).</p></details></footer>
   </section>
+
+  <!-- where to drive, by picture (src/ui/Regions.js) -->
+  <section id="regions" class="screen regions-page hidden" aria-label="Choose where to drive"></section>
 
   <!-- loading -->
   <section id="loading" class="screen hidden">
+    <div id="load-photo" class="page-photo"><img alt=""><img alt=""></div><div class="page-shade load-shade"></div>
+    <div class="load-top"><div class="logo" role="img" aria-label="Offroad Legends"><svg class="logo-peaks" viewBox="0 0 132 40" aria-hidden="true"><defs><linearGradient id="lg-peaks2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb05a"/><stop offset="1" stop-color="#ef5f0a"/></linearGradient></defs><path d="M3 38 L33 9 L45 21 L62 3 L82 25 L93 16 L129 38" fill="none" stroke="url(#lg-peaks2)" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M62 3 L67 9.5 L62 8 L57.6 10.4 Z M33 9 L37 13 L33 12.4 L29.6 14 Z" fill="#fff4e6"/></svg><span class="logo-off">OFFROAD</span><span class="logo-leg">LEGENDS</span></div></div>
     <div class="load-card">
-      <div class="logo" role="img" aria-label="Offroad Legends"><svg class="logo-peaks" viewBox="0 0 132 40" aria-hidden="true"><defs><linearGradient id="lg-peaks2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb05a"/><stop offset="1" stop-color="#ef5f0a"/></linearGradient></defs><path d="M3 38 L33 9 L45 21 L62 3 L82 25 L93 16 L129 38" fill="none" stroke="url(#lg-peaks2)" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M62 3 L67 9.5 L62 8 L57.6 10.4 Z M33 9 L37 13 L33 12.4 L29.6 14 Z" fill="#fff4e6"/></svg><span class="logo-off">OFFROAD</span><span class="logo-leg">LEGENDS</span></div>
-      <h2>Ashwood Valley</h2>
+      <p id="load-kind" class="kicker"></p>
+      <h2></h2>
+      <p id="load-tip" class="load-tip"></p>
       <div class="bar"><div id="load-bar"></div></div>
       <p id="load-label">Preparing...</p>
     </div>
@@ -440,6 +428,7 @@
           <dt>4</dt><dd>2WD / 4WD</dd>
           <dt>X</dt><dd>Diff lockers, if fitted: open, rear, front + rear</dd>
           <dt>P</dt><dd>Tyre pressure: air down (stopped), or back up with a compressor or at the station</dd>
+          <dt>O</dt><dd>Horn (animals hear it too)</dd>
           <dt>U</dt><dd>Garage (parts are fitted at the station)</dd>
           <dt>B</dt><dd>Disconnect the front anti-roll bar (more articulation)</dd>
           <dt>G</dt><dd>Gearbox AUTO / MANUAL; manual: Shift up, Ctrl down (or a steering wheel's paddles)</dd>

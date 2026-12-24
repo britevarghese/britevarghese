@@ -82,3 +82,17 @@ test('nobody stands under the wheels of a truck that is coming', async () => {
 test('the forest is there again as it was left', () => {
   const m = meadow([{ kind: 'gaur', at: [-40, 0], of: { leader: 1, mother: 1, young: 1 } }]), W = new Wild({ ...m, think: async () => null }), S = JSON.parse(JSON.stringify(W.save())), V = new Wild({ ...m, think: async () => null, saved: S }); assert.equal(V.all.length, W.all.length); assert.deepEqual(V.all.map((a) => [a.role, Math.round(a.x)]), W.all.map((a) => [a.role, Math.round(a.x)]));
 });
+
+test('no skin is dragged off after a bone it does not belong to, however they stand (a cow\'s cheeks went to the ground with her small tusks)', () => {
+  const P = [{ speed: 1.2, cycle: 0.3 }, { speed: 7, cycle: 0.55 }, { graze: 1 }, { alert: 1, ears: 1, look: 1 }, { lie: 1 }, { sit: 1 }, { rear: 0.6 }, { crouch: 1 }, ...['ground', 'mouth', 'reach', 'up'].flatMap((k) => [0.001, 0.25, 1.15].map((horn) => ({ horn, trunk: { [k]: 1 } })))];
+  for (const k of KINDS) {
+    const J = info(k), b = fs.readFileSync(at(`public/assets/wild/${k}.bin`)), L = J.levels[0], n = L.vertices, [lo, hi] = J.box, pos = new Float32Array(n * 3), q = new Float32Array(n * 3), R = new Rig(J), M = new Float32Array(384);
+    for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) pos[i * 3 + c] = lo[c] + (hi[c] - lo[c]) * b.readUInt16LE(L.position + i * 8 + c * 2) / 65535;
+    for (const s of P) {
+      R.pose({ ...REST, ...s, trunk: { ...REST.trunk, ...(s.trunk || {}) } }, M); q.fill(0);
+      for (let i = 0; i < n; i++) for (let w = 0; w < 4; w++) { const u = b[L.weights + i * 4 + w] / 255; if (u) apply(M, b[L.bones + i * 4 + w], [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]]).forEach((v, r) => { q[i * 3 + r] += u * v; }); }
+      let worst = 0; for (let t = 0; t < L.indices; t += 3) for (let e = 0; e < 3; e++) { const a = b.readUInt16LE(L.index + (t + e) * 2) * 3, c = b.readUInt16LE(L.index + (t + (e + 1) % 3) * 2) * 3, len = (p) => Math.hypot(p[a] - p[c], p[a + 1] - p[c + 1], p[a + 2] - p[c + 2]); worst = Math.max(worst, len(q) - len(pos)); }
+      assert.ok(worst < 0.3 * J.high, `${k} ${JSON.stringify(s)}: an edge ${worst.toFixed(2)} m longer than it was`);
+    }
+  }
+});

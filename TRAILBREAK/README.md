@@ -44,10 +44,19 @@ Chrome, Edge or Firefox.
 
 ## The screens
 
-Dark glass panels over the game, an orange accent and condensed italic type (Barlow and Barlow Condensed).
+Every page is the place you are about to drive: its photograph, taken in the game, and its colour (blue for Frostline, sand
+for Sunhammer, green for Kaadu, violet for Black Monsoon, teal for Coast to Snow, orange for the Wilds), in Barlow and
+Barlow Condensed.
 
-- **Lobby:** the world (the Wilds or Coast to Snow), your name, a room code, the truck (turning in 3D above the list), its paint and the garage; Drive
-  (a room for your friends), Quick match or Drive alone.
+- **Home:** the world you picked fills the page, your truck standing in front of it in 3D (drag to turn it) in its build and
+  paint. Its name, what kind of ground it is and a word of advice are on the left, with the other worlds small beneath; on
+  the right Drive (a room for your friends), the room code, Quick match and Drive alone; along the top Regions, Trucks and
+  Garage, your money and your name; under the truck its paint and its driver.
+- **Regions:** the six worlds as six large pictures. Pick one and under it are what it is like, how many maps, kilometres
+  of track and races it has, its hardest grade, what to fit, and a photograph of each of its maps (in Kaadu, of the animals
+  too). The arrow keys go from one to the next, Esc goes back. (`src/ui/Regions.js`; the photographs are taken by
+  `tools/regionpics.cjs` from the list in `tools/regionpics.json`, so a map that changes can have its picture taken again.)
+- **On the way:** the same photograph with the world's name over it, how far the loading has come, and things worth knowing.
 - **Driving:** a compass along the top with the degrees, the survey beacons, your friends (each with how far off,
   held at its edge when they are to the side or behind you) and the next gate on it;
   top right, whether you are online (and your ping), your name and driver level, how many are in the room, and the
@@ -60,11 +69,11 @@ Dark glass panels over the game, an orange accent and condensed italic type (Bar
   SWAY OFF, Y under what is broken, to fit the spare). Your **level** comes from all the money you have ever earned (level 2 at $1,000, 3 at
   $4,000, 4 at $9,000...), so spending never takes it down.
 - **Paused (Esc):** the whole game stops where it is (your truck, its sound, the camera, the clocks; in an online
-  room friends' trucks go on, theirs aren't paused, and they see yours standing still). The menu has the room and
-  invite link, voice chat, the world and gameplay settings (time of day, weather, shadows, sound, steering assist,
-  vibration, graphics, damage, a steering wheel's calibration and paddles), Resume ride, and the garage, modes and races, map
-  builder, dealer, back to the station and the controls.
-- **Modes & races (N):** a card for each: free roam, the map builder, the party modes, the checkpoint races, the
+  room friends' trucks go on, theirs aren't paused, and they see yours standing still). What to do is down the left
+  side; beside it the room and invite link, voice chat, the world and gameplay settings (time of day, weather, shadows, sound, steering assist,
+  vibration, graphics, damage, a steering wheel's calibration and paddles). Down the side: Resume ride, the garage, races and
+  modes, the map builder, the dealer, back to the station and the controls.
+- **Modes & races (N):** a card for each (one without its own picture shows its map's): free roam, the map builder, the party modes, the checkpoint races, the
   events and the deliveries, with a picture of it (taken in the game: `tools/modepics.cjs`), the par times, your best
   and what gold pays; Start lines you up, Go to the start sets the satnav. A picture is named for the map its event
   is on (`src/game/ModePics.js`), so a card in the open world has the picture its event has on that map alone: the
@@ -94,7 +103,7 @@ server, so it plays offline and keeps its saves between launches.
    browser, Chrome and Edge do the same (hold Esc to leave full screen); in others Esc leaves it and opens the menu, and
    Resume goes back.
 
-**All of it is on your PC.** The installer holds the whole game: every truck, sound and picture, the people's minds, and all
+**One file, and all of it is on your PC.** `TRAILBREAK-Setup-…exe` is the only file there is to download. It holds the whole game: every truck, sound and picture, the people's minds, and all
 26 maps ready built (`tools/maps.mjs` builds them where the installer is made; some 650 MB on your disk). Before 0.1.41 the maps
 were the one thing that wasn't: each PC built them for itself the first time, and again after an update that changed them.
 Playing needs no internet; it is only for updates and for playing with friends elsewhere. What earlier versions had built
@@ -153,7 +162,8 @@ blockmap that [electron-updater](https://www.electron.build/auto-update) in the 
 repository's latest release: `build.publish` in `desktop/package.json`). Before publishing, it installs the new build
 on the Windows runner (checking the game files and both shortcuts), starts it and drives it
 ([desktop/test/smoke.cjs](desktop/test/smoke.cjs): the game from its own server, the menu, the updater reading the
-latest release, the lobby, a drive, the maps read from the disk and not one built, nothing asked of the internet), then uninstalls it; a build that fails any of that is not published, so
+latest release; then, with Windows' firewall letting nothing of the game's out, the lobby, a drive, the maps read from the
+disk and not one built, nothing asked of the internet), then uninstalls it; a build that fails any of that is not published, so
 the installed games never update to it. The lobby and driving pictures are kept with the run. Once it's published, a
 copy of the release before it is installed on a Windows runner and left to update itself
 ([desktop/test/update.cjs](desktop/test/update.cjs)): it must find the new release, download it, say so in the lobby,
@@ -495,7 +505,7 @@ fourteen sports cars in the lobby or at the dealer and drive it, and fit it with
 `src/game/Career.js` turn the dealer's and the garage's prices back on). The truck you pick turns in 3D in the lobby,
 in its build and paint (drag to turn it).
 
-**The showroom** (the lobby's **Choose your car**, and the dealer: each map's own, Ashwood 4x4 Sales, Ponmala Motors in
+**The showroom** (**Trucks** on the home page, and the dealer: each map's own, Ashwood 4x4 Sales, Ponmala Motors in
 Kerala, Konkan Motors on the Konkan Coast)
 is where a car is chosen. The car stands on a turntable ringed with light in a dark showroom, its reflection in the
 polished floor (drag to turn it, the mouse wheel or a pinch to come closer); beside it its maker and model, how rare
@@ -1846,9 +1856,10 @@ powder nobody has driven.
 - Its bad weather is snow, not rain (a world's `storm`). The snow's drifts, ripples and glitter and the ice's cracks and depth are
   drawn by `src/render/Terrain.js`; the snow-laden spruce is made by `tools/snowtrees.py`.
 
-A test driver with no winch got every track graded 2 or 3 done on winter tyres at 14 psi, but for the Pass Road, where it slid off
-into a drift 130 m from the end (in chains, at 6 psi, it got through). The tracks graded 5 (Frostbite, the Blue Wall, the Crevasse Field, Overflow, Powder Bowl, Unbroken) stopped it on some or all of
-the tyres: they are for chains, very low pressures and the winch. No person has driven any of them yet.
+Every track has been driven end to end by the test driver. Whitehorn's in a Thar (Overlander build) in chains at 12 psi with no
+winch, all but the Blue Wall, which took a Wrangler (Rock crawler build) in chains and a run at it; Glass Lake's three wildest
+(Pressure Ridge, Overflow, Unbroken) in that Wrangler at 9 psi, the last two with three or four pulls of the winch; its easy ones on
+winter tyres. No person has driven any of them yet.
 
 ## Sunhammer: the desert
 
@@ -1856,6 +1867,10 @@ the tyres: they are for chains, very low pressures and the winch. No person has 
 ninety metres high, a gravel corridor between them; and **Kettle Flats** (`kettle.js`), a salt lake to go flat out on with a crust you
 can fall through in the middle, a walled wadi and a plateau of sharp stone. Loose sand works as deep snow does (`sandland.js dunes`): at
 road pressure a stock truck stops in it, at 12 psi it goes. A sand tyre stands higher in it than lugs do. Bad weather is a sandstorm.
+
+The test driver has done every track here too: the Sand Sea's on sand tyres at 11 psi and at speed (a dune is climbed with what you
+bring to it: at a walk it stops two thirds of the way along the Crest Line), Kettle Flats' the same way but for two: the Thin Crust
+wants mud tyres and no lifting off, and the Camel Steps, through a gap in the plateau's wall, patience in low range.
 
 ## Kaadu: the rainforest and its animals
 
@@ -1880,6 +1895,9 @@ bolting from a charging tiger are reflexes. It was taught by `tools/mind/wild.py
   following from size and speed. In the test a planted foot slides under an eighth of what the body moves.
 
 Each player sees their own animals for now: a friend's herd is somewhere else.
+
+Its nine tracks have been driven end to end by the test driver: six in a Thar (Overlander build, mud-terrains), and the Ranger Road,
+the Riverbed (six pulls of the winch) and Tusker's Wallow in a Wrangler (Rock crawler build).
 
 ## The open world
 
@@ -2553,8 +2571,8 @@ src/game/                 Drivers (who can be at the wheel), Folk (the people ab
                           EventPlay (events in the game: start lines, countdown, clock, prizes, races with friends),
                           Jobs and Delivery (the deliveries: the jobs and their loads; taking, loading, hauling, pay)
 src/audio/, src/net/, src/ui/   sound, multiplayer client, HUD and maps, the garage (Garage, GaragePreview)
-public/index.html, css/   the screens and their icons; public/assets/fonts (Barlow), public/assets/ui (the lobby's
-                          picture and the Modes & races cards' pictures, rendered in the game)
+public/index.html, css/   the screens and their icons; public/assets/fonts (Barlow), public/assets/ui (the worlds'
+                          and maps' photographs and the Modes & races cards' pictures, taken in the game)
 public/preview.html       developer view: ?cam=x,y,z&look=x,y,z&mods=Vegetation,Water,...
 public/trucks.html        developer view of one truck: ?truck=hauler&build=overland (a preset or a build code);
                           &cargo=gas:12 puts a delivery's load in its bed

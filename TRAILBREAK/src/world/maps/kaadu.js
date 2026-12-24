@@ -149,7 +149,7 @@ export const KAADU_REGIONS = [{ id: 'kaadu', map: KAADU, at: KAADU_AT }];
 export const KAADU_DEF = {
   id: 'kaadu_forest', name: 'Kaadu', short: 'Kaadu', level: 'Wild', soaked: { wet: 0.3, pond: 0.25 },
   blurb: 'Rainforest, and somebody\'s home. Elephants, tigers, leopards, deer, gaur, boar, langurs and peafowl live here, each with a mind of its own: they eat, drink, rest, hunt, raise their young, and cross the track when they decide to.',
-  note: 'They were here first. Stop the truck and wait, and a herd will cross in front of you; rev or sound the horn at a mother and she will tell you once. Look at an animal and press T to hear what it is thinking.',
+  note: 'They were here first. Stop the truck and wait, and a herd will cross in front of you; rev or sound the horn at a mother and she will tell you once. Come near one, quietly, and you can read what it is thinking.',
   tagline: 'The tracks were theirs first, and they still use them.',
   start: 'kaadu', dealer: KAADU.dealer, atmosphere: KAADU.atmosphere,
   races: [],

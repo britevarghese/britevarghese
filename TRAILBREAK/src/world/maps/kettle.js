@@ -21,6 +21,8 @@ const SINK = { x: -230, z: 20, rx: 170, rz: 115, rot: -0.2 }, inSink = oval(SINK
 export const WADI = rounded([[330, 210], [450, 120], [470, -20], [590, -130], [560, -290], [680, -420], [640, -580], [740, -720], [700, -900]], 3), nearWadi = nearTo(WADI, 130);
 const MESAS = [{ x: -700, z: -545, r: 118, h: 74 }, { x: 20, z: -640, r: 104, h: 66 }, { x: 850, z: 420, r: 120, h: 58 }, { x: -860, z: 360, r: 105, h: 52 }, { x: 330, z: 690, r: 90, h: 40 }];
 const PLATEAU = { x: 760, z: -330 };
+// (the way over the plateau's western wall: a gap the scarp has broken down in, up from the wadi to a saddle and down again)
+const nearSteps = nearTo(rounded([[560, -290], [520, -330], [476, -356], [430, -372], [380, -420]], 3), 26);
 
 export const kettleGround = (x, z) => {
   const e = inPan(x, z);
@@ -35,6 +37,7 @@ export const kettleGround = (x, z) => {
   }
   const w = nearWadi(x, z);
   if (w.d < 130) { const floor = 57 + 26 * smoothstep(80, 900, w.s) + 14 * smoothstep(860, 1080, w.s), half = 9 + 9 * vnoise(w.s / 70, 0.4, SEED + 8); h = lerp(Math.min(h, floor + 0.12 * w.d), h, smoothstep(half + 1, half + 15, w.d)); }
+  const g = nearSteps(x, z); if (g.d < 22) h = lerp(74.4 + 20 * clamp((g.s - 5) / 68, 0, 1) - 28 * clamp((g.s - 84) / 98, 0, 1), h, Math.max(smoothstep(5, 20, g.d + 3 * fbm(x / 9, z / 9, 2, SEED + 10)), smoothstep(176, 196, g.s)));
   // (its south: the last of the Sand Sea's dunes run up to it)
   const south = smoothstep(700, 860, z) * smoothstep(120, 260, Math.abs(x + 500));
   if (south > 0) h += south * (dunes(x, z - 2048, 20350, { len: 158, amp: 15 }).h + 3);
@@ -48,7 +51,7 @@ export const KETTLE_ROUTES = {
   'The Mile': climb([[330, 330, 'Salt Road'], [230, 240], [60, 190], [-240, 250], [-500, 200], [-690, 240, 'West Shore']], { width: 5, natural: false, grade: 0.2, smooth: 14 }),
   'Thin Crust': climb([[60, 190, 'The Mile'], [-60, 90], [-180, 40], [-290, 10], [-380, -90], [-360, -240], [-360, -390, 'West Shore']], { width: 2.4, natural: false, grade: 0.2 }),
   'Wadi Run': climb([[330, 210, 'Salt Road'], ...WADI.slice(3)], { width: 2.4, grade: 0.4, smooth: 5 }),
-  'Camel Steps': climb([[560, -290, 'Wadi Run'], [520, -330], [476, -356], [430, -372], [380, -420]], { width: 2.4, grade: 0.95, smooth: 3 }),
+  'Camel Steps': climb([[560, -290, 'Wadi Run'], [520, -330], [476, -356], [430, -372], [380, -420]], { width: 2.4, natural: false, grade: 0.4, cut: 4, smooth: 3 }),
   'The Hamada': track([[380, -420, 'Camel Steps'], [300, -330], [340, -180], [300, -60], [330, 90], [330, 210, 'Salt Road']], { wander: 2, routeGrade: 0.26, grade: 0.4 }),
   'Arch Trail': track([[380, -420, 'Camel Steps'], [260, -480], [200, -600], [150, -800], [-40, -860], [-220, -760], [-240, -560], [-120, -400, 'West Shore']], { wander: 3, routeGrade: 0.26 }),
   'North Pass': climb([[700, -900, 'Wadi Run'], [640, -936], [560, -948], [440, -925], [300, -870], [150, -800, 'Arch Trail']], { width: 2.4, natural: false, grade: 0.27, cut: 16, shoulder: 14 }),

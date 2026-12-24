@@ -479,7 +479,7 @@ export class EventPlay {
   listHtml(builderPic = false) {
     const g = this.g, friends = this.friendsHere(), mapId = g.world.map?.id || 'ashwood';
     // (e: an event, or 'free': game/ModePics.js)
-    const pic = (e) => `<img src="assets/ui/modes/${modePic(mapId, e)}.webp" alt="" loading="lazy" onerror="this.remove()">`;
+    const pic = (e) => `<img src="assets/ui/modes/${modePic(mapId, e)}.webp" alt="" loading="lazy" onerror="this.onerror=()=>this.remove();this.src='assets/ui/regions/${e === 'free' ? mapId : `map-${e.region || mapId}`}.webp'">`;
     const ic = (name) => `<svg class="ic"><use href="#i-${name}"/></svg>`;
     const feat = (icon, text) => `<li>${ic(icon)}${text}</li>`;
     const card = (o) => `<article class="mode-card e-${o.edge}" data-sec="${o.sec}">

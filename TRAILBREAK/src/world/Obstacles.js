@@ -111,7 +111,7 @@ const GAP = [0, 0, [38, 70], [18, 36], [10, 22], [7, 15], [6, 12]];
 /**
  * A track's obstacles: L its line (world/Worn.js lines), at(s): what the ground is like s m along it { ground ('rock',
  * 'earth', 'mud', 'sand', 'snow'), grade (how steep it climbs, up > 0), fall (which side drops away, 1 left, -1 right,
- * 0 neither), woods (trees by it), ok (nothing in the way of an obstacle: a junction, water, a yard, the map's edge) }.
+ * 0 neither), woods (trees by it), dry (a map with no mud), ok (nothing in the way of an obstacle: a junction, water, a yard, the map's edge) }.
  */
 export function plan(L, at) {
   const D = L.hard | 0, out = [];
@@ -156,7 +156,8 @@ function weights(g, steep, D) {
   W.twist = steep < 0.2 ? 1.3 : 0.5;
   W.camber = steep < 0.14 ? (g.fall ? 1.2 : 0.5) : 0;
   W.washout = rock ? 0.3 : steep > 0.07 ? 1.6 : 0.6;
-  if (!rock && steep < 0.05) W.hole = g.ground === 'mud' ? 2 : 1.1;
+  // (a hole full of water and mud: not where it never rains, nor where it is frozen)
+  if (!rock && steep < 0.05 && !g.dry) W.hole = g.ground === 'mud' ? 2 : 1.1;
   if (!rock && steep < 0.08 && D < 5) W.whoops = 0.6;
   if (g.woods && !rock) { W.log = 1.1; if (steep < 0.05) W.corduroy = g.ground === 'mud' ? 2 : 0.4; }
   if (D > 5 && !rock) W.trench = steep < 0.34 ? 2.6 : 1;

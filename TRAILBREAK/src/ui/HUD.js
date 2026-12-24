@@ -306,8 +306,9 @@ export class HUD {
     // the revs: orange up to the redline, red past it
     g.lineCap = 'butt'; g.lineWidth = 8;
     if (a > a0 + 0.001) {
-      g.strokeStyle = regen ? '#3ddc84' : this.dialGrad || (this.dialGrad = (() => { const gr = g.createLinearGradient(30, 0, 230, 0); gr.addColorStop(0, '#ff9a3d'); gr.addColorStop(1, '#f06a0f'); return gr; })());
-      g.shadowColor = regen ? 'rgba(61,220,132,0.7)' : 'rgba(255,122,26,0.7)'; g.shadowBlur = 10 * k;
+      this.glow ||= getComputedStyle(document.documentElement).getPropertyValue('--glow').trim() || '255,122,26';
+      g.strokeStyle = regen ? '#3ddc84' : this.dialGrad || (this.dialGrad = (() => { const gr = g.createLinearGradient(30, 0, 230, 0); const C = getComputedStyle(document.documentElement); gr.addColorStop(0, C.getPropertyValue('--accent').trim() || '#ff9a3d'); gr.addColorStop(1, C.getPropertyValue('--accent-lo').trim() || '#f06a0f'); return gr; })());
+      g.shadowColor = regen ? 'rgba(61,220,132,0.7)' : `rgba(${this.glow},0.7)`; g.shadowBlur = 10 * k;
       g.beginPath(); g.arc(cx, cy, R - 12, a0, Math.min(a, aRed)); g.stroke();
       if (a > aRed) { g.strokeStyle = '#ff3b45'; g.shadowColor = 'rgba(255,59,69,0.8)'; g.beginPath(); g.arc(cx, cy, R - 12, aRed, a); g.stroke(); }
       g.shadowBlur = 0;
@@ -321,20 +322,20 @@ export class HUD {
     // the speed
     const kmh = Math.round(Math.abs(v.speed) * 3.6);
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillStyle = '#fff'; g.font = `italic 800 64px ${DISPLAY}`;
+    g.fillStyle = '#fff'; g.font = `800 64px ${DISPLAY}`;
     g.fillText(String(kmh), cx - 2, cy + 4);
     g.fillStyle = 'rgba(255,255,255,0.6)'; g.font = `700 13px ${BODY}`;
     g.fillText('KM/H', cx, cy + 40);
     // the gear: D (and which) in the automatic, the number in the manual, R, N; OFF with the engine off
     const box = (text, small, hot) => {
       const w = 46, h = 34, x = cx - w / 2, y = cy + 64;
-      g.fillStyle = hot ? 'rgba(255,122,26,0.16)' : 'rgba(255,255,255,0.06)';
-      g.strokeStyle = hot ? 'rgba(255,140,50,0.9)' : 'rgba(255,255,255,0.22)'; g.lineWidth = 2;
+      g.fillStyle = hot ? `rgba(${this.glow || '255,122,26'},0.16)` : 'rgba(255,255,255,0.06)';
+      g.strokeStyle = hot ? `rgba(${this.glow || '255,122,26'},0.95)` : 'rgba(255,255,255,0.22)'; g.lineWidth = 2;
       roundRect(g, x, y, w, h, 8); g.fill(); g.stroke();
       g.fillStyle = hot ? '#fff' : 'rgba(255,255,255,0.55)';
-      g.font = `italic 900 ${text.length > 1 ? 18 : 27}px ${DISPLAY}`;
+      g.font = `800 ${text.length > 1 ? 18 : 27}px ${DISPLAY}`;
       g.fillText(text, cx - (small ? 4 : 0), y + h / 2 + 1);
-      if (small) { g.font = `italic 800 14px ${DISPLAY}`; g.fillStyle = 'rgba(255,190,130,0.95)'; g.fillText(small, cx + 11, y + 11); }
+      if (small) { g.font = `800 14px ${DISPLAY}`; g.fillStyle = 'rgba(255,255,255,0.85)'; g.fillText(small, cx + 11, y + 11); }
     };
     if (!d.running) box('OFF', '', false);
     else if (d.gear < 0) box('R', '', true);

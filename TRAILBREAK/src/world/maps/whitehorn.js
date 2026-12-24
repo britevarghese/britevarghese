@@ -12,6 +12,7 @@ import { SURFACE } from '../../physics/Surfaces.js';
 import { graded } from './seams.js';
 import { rng } from '../Noise.js';
 import { stretch, trailsOf } from './country.js';
+import { ROADS } from './countryRoads.js';
 import { NORTH, trodden, drifted, drift, taiga, oval, nearTo, rim, track, climb, clamp, lerp, smoothstep, fbm, ridged, rounded, vnoise, hyp } from './snowland.js';
 
 const SEED = 10240;
@@ -24,6 +25,9 @@ const wide = (s) => lerp(105, 150, smoothstep(0, 300, s)) * (1 - 0.35 * smoothst
 /** The two chutes on the east face, and what has come down them. */
 const CHUTES = [rounded([[330, -330], [430, -190], [500, -60], [560, 60], [600, 170]], 2), rounded([[540, -330], [640, -180], [690, -40], [700, 90]], 2)].map((l) => nearTo(l, 90));
 const fan = (x, z) => { let k = 0; for (const c of CHUTES) { const q = c(x, z); if (q.d < 90) k = Math.max(k, smoothstep(60 + 0.06 * q.s, 20, q.d) * smoothstep(150, 300, q.s)); } return k; };
+
+// (the moraine the ice has pushed up against its east side: the one way off the glacier there but over a wall of it)
+const nearMoraine = nearTo([[-272, 0], [-226, -20], [-150, -30], [-112, -20]], 44);
 
 export const whitehornGround = (x, z) => {
   const wx = x + 80 * fbm(x / 430, z / 430, 2, SEED + 1), wz = z + 80 * fbm(x / 430 + 2.9, z / 430 - 6.2, 2, SEED + 2);
@@ -38,29 +42,32 @@ export const whitehornGround = (x, z) => {
     h = lerp(h, Math.min(h, bed + 0.25 * Math.max(0, g.d - w)), smoothstep(w + 100, w + 12, g.d));
     if (g.d < w) h = lerp(h, ice, smoothstep(w, w - 22, g.d));
   }
+  const m = nearMoraine(x, z); if (m.d < 44) h = lerp(lerp(240, 233, clamp(m.s / 170, 0, 1)), h, smoothstep(7, 40, m.d + 5 * fbm(x / 26, z / 26, 2, SEED + 12)));
   for (const [p, y] of [[HUT, 192], [TOP, 384], [SECOND, 344]]) { const d = hyp(x - p.x, z - p.z); if (d < 95) h = lerp(h, y, smoothstep(95, 34, d)); }
   return h;
 };
 
 export const WHITEHORN_ROUTES = {
   'Whitehorn Pass': track([[260, 1024], [330, 860], [200, 720], [330, 590], [160, 470], [300, 340], [HUT.x + 6, HUT.z + 34], [330, 74], [540, 20], [690, -60], [760, -200], [820, -420]], { bank: 0.85, width: 2.8, routeGrade: 0.12, cut: 6, grade: 0.16, shoulder: 3.5, wander: 2, extend: [8, 0] }),
-  'Glacier Road': track([[160, 470, 'Whitehorn Pass'], [-40, 450], [-200, 430], [-330, 330], [-372, 190], [-378, 40], [-330, -120], [-256, -262], [-170, -356]], { bank: 0.3, width: 3, wander: 2, routeGrade: 0.19, grade: 0.22, cut: 6, shoulder: 7 }),
-  'Blue Wall': climb([[-300, 470], [-318, 410], [-330, 362], [-350, 300], [-372, 190, 'Glacier Road']], { width: 2.6, grade: 0.8, smooth: 6 }),
+  'Glacier Road': track([[160, 470, 'Whitehorn Pass'], [-40, 450], [-200, 430], [-330, 330], [-372, 190], [-378, 40], [-330, -120], [-256, -262], [-170, -356]], { bank: 0.45, width: 3.4, wander: 2, routeGrade: 0.19, grade: 0.13, cut: 10, shoulder: 10 }),
+  'Blue Wall': climb([[-300, 470], [-318, 410], [-330, 362], [-350, 300], [-372, 190, 'Glacier Road']], { width: 2.8, natural: false, grade: 0.3, cut: 9, shoulder: 9, smooth: 6 }),
   'Wall Foot Track': track([[-200, 430, 'Glacier Road'], [-240, 500], [-300, 470]], { bank: 0.22, wander: 2 }),
-  'Crevasse Field': climb([[-470, 60], [-430, 44], [-380, 34], [-330, 14], [-280, 2], [-226, -20], [-150, -30], [-60, 0]], { width: 2.2, grade: 0.55, smooth: 4 }),
+  'Crevasse Field': climb([[-470, 60], [-430, 44], [-380, 34], [-330, 14], [-280, 2], [-226, -20], [-150, -30], [-60, 0]], { width: 2.4, natural: false, grade: 0.3, cut: 6, shoulder: 6, smooth: 4 }),
   'Hut Track': track([[-60, 0, 'Crevasse Field'], [-30, 110], [70, 175], [HUT.x + 6, HUT.z + 34, 'Whitehorn Pass']], { bank: 0.22, wander: 0, routeGrade: 0.2, grade: 0.22, cut: 4 }),
   'Summit Ridge': track([[540, 20, 'Whitehorn Pass'], [SECOND.x + 10, SECOND.z + 8], [340, -396], [180, -430], [TOP.x + 8, TOP.z + 4]], { bank: 0.2, width: 2.3, wander: 1, routeGrade: 0.21, grade: 0.27, cut: 5 }),
-  'Summit Drop': climb([[TOP.x + 8, TOP.z + 4], [-30, -400], [-90, -378], [-170, -356]], { width: 2.4, grade: 0.55, natural: false, cut: 5 }),
+  'Summit Drop': track([[TOP.x + 8, TOP.z + 4], [-170, -356, 'Glacier Road']], { width: 2.6, wander: 1, routeGrade: 0.27, grade: 0.32, cut: 5, bank: 0.3 }),
   'Avalanche Alley': track([[760, -200, 'Whitehorn Pass'], [710, -60], [640, 60], [590, 180], [620, 330], [520, 460], [330, 590, 'Whitehorn Pass']], { bank: 0.22, width: 2.2, wander: 4, routeGrade: 0.25 }),
-  'Powder Bowl': track([[-200, 430, 'Glacier Road'], [-420, 560], [-620, 520], [-720, 330], [-690, 130], [-560, 40], [-470, 60]], { width: 2, wander: 6, routeGrade: 0.24 }),
+  'Powder Bowl': track([[-200, 430, 'Glacier Road'], [-420, 560], [-620, 520], [-720, 330], [-640, 190], [-520, 190], [-398, 216, 'Glacier Road']], { width: 2, wander: 6, routeGrade: 0.24 }),
   'Forest Loop': track([[200, 720, 'Whitehorn Pass'], [20, 800], [-190, 780], [-380, 700], [-420, 560, 'Powder Bowl']], { bank: 0.22, wander: 4 }),
 };
 
 const onIce = (x, z) => { const g = nearIce(x, z); return g.d < wide(g.s) - 6 && g.s > 6 ? g : null; };
-/** The crevasses: slots across the glacier where it bends and steepens, bowed downhill, closing towards its sides. */
+/** The crevasses: slots across the glacier where it bends and steepens, bowed downhill, closing towards its sides, and
+ * bridged by old snow where the road goes over. */
+const nearRoad = nearTo(rounded(ROADS.whitehorn?.['Glacier Road'] || [[0, 9999], [1, 9999]], 1), 16);
 const slot = (x, z) => {
   const g = onIce(x, z);
-  if (!g) return 0;
+  if (!g || nearRoad(x, z).d < 9) return 0;
   const w = wide(g.s), s = g.s + 0.0016 * g.d * g.d + 9 * fbm(x / 40, z / 40, 2, SEED + 20), k = Math.round(s / 27), off = Math.abs(s - k * 27), here = vnoise(k * 3.7, 0.5, SEED + 21);
   if (here < 0.42) return 0;
   const half = (0.35 + 1.15 * (here - 0.42)) * smoothstep(w * 0.85, w * 0.4, g.d + 26 * vnoise(k * 1.9, g.d / 26, SEED + 22));
@@ -102,7 +109,8 @@ export const WHITEHORN = stretch({
   ],
   modes: { arena: { x: 40, z: 640, yaw: 0 }, hill: { x: TOP.x + 2, z: TOP.z + 4, r: 16, name: 'Whitehorn Top' }, hillStart: [190, -424] },
   gen: graded([], {
-    track: (s, sl, x, z) => (x !== undefined && onIce(x, z) ? SURFACE.ICE : trodden(SEED, 0.27)(s, sl, x, z)),
+    // (on the glacier old snow driven hard over the ice, and the ice itself coming through in long patches)
+    track: (s, sl, x, z) => (x !== undefined && onIce(x, z) ? trodden(SEED, 0.56)(SURFACE.SNOW, sl, x, z) : trodden(SEED, 0.27)(s, sl, x, z)),
     plain: (x, z) => !!onIce(x, z) || fan(x, z) > 0.2,
     noField: (x, z) => nearIce(x, z).d < 200 || fan(x, z) > 0,
     fine(x, z, h) {

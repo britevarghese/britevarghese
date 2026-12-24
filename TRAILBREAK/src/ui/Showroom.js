@@ -38,7 +38,7 @@ export class Showroom {
     this.el = el;
     el.innerHTML = `<div class="sr-card">
       <header class="sr-head"><svg class="sr-mark"><use href="#i-peaks"/></svg>
-        <div class="sr-title"><h2></h2><p>Premium vehicles <i>·</i> Off-road ready <i>·</i> Your next adventure</p></div>
+        <div class="sr-title"><h2></h2><p></p></div>
         <button class="sr-close ghost icon" aria-label="Close">${icon('close')}</button></header>
       <div class="sr-main">
         <div class="sr-stage"><canvas></canvas>
@@ -73,7 +73,7 @@ export class Showroom {
    */
   open(o) {
     this.o = o;
-    this.$('.sr-title h2').textContent = o.title;
+    this.$('.sr-title h2').textContent = o.title; this.$('.sr-title p').textContent = o.about || '';
     this.el.classList.remove('hidden');
     this.kind = TRUCKS[o.current]?.road ? 'road' : 'all';
     delete this.$('.sr-cards').dataset.kind;            // (the cards again: which car is in use may have changed)

@@ -719,7 +719,7 @@ export class Game {
     this.audio.setMuted('menu', true);
     const S = showroomFor(document.getElementById('showroom'));
     S.open({
-      title: this.dealerName || `${(this.mapName || 'Offroad').split(' ')[0]} Motors`,
+      title: this.dealerName || `${(this.mapName || 'Offroad').split(' ')[0]} Motors`, about: 'Drag to turn it round, scroll to come closer.',
       current: this.truckId, paint: this.myColor, builds: this.settings.builds || {},
       owns: (id) => C.ownsTruck(id),
       action: (id) => {

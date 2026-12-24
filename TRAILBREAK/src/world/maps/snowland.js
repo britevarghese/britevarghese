@@ -14,7 +14,7 @@ export const NORTH = {
   snowLine: -200, snowLineAt: () => -200, farLand: [0.62, 0.68, 0.76],
   // (colder than anywhere else here: its ice a little less slippery than ice at the thaw, its snow dry)
   grip: { ice: 1.12, snow: 0.9 }, trodden: 1.15,
-  mudTracks: 0, puddles: 0, mudFields: 0, rockFields: 0.4, looseRocks: 1.6, dustiness: 0,
+  crossings: true, mudTracks: 0, puddles: 0, mudFields: 0, rockFields: 0.4, looseRocks: 1.6, dustiness: 0,
   roadside: { ...WILD.roadside, markers: 42, gauges: false },
   atmosphere: { fog: 0.00075, cover: 0.3 }, air: { fog: 0.00075, cover: 0.3, sun: 0.92, sat: 0.92, fade: 260 },
   mudTint: [0.62, 0.66, 0.72],

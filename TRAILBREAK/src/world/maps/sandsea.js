@@ -52,13 +52,13 @@ export const sandseaGround = (x, z) => {
 export const SANDSEA_ROUTES = {
   'Caravan Road': track([[-1024, 548], [-820, 505], [CAMP.x + 6, CAMP.z + 34], [-430, 470], [-120, 330], [180, 250], [470, 260], [760, 380], [900, 400]], { width: 3, routeGrade: 0.12, wander: 3, extend: [8, 0] }),
   'North Corridor': track([[-430, 470, 'Caravan Road'], [-520, 200], [-630, -80], [-560, -330], [-600, -620], [-540, -860], [-520, -1024]], { width: 2.6, routeGrade: 0.13, wander: 3, extend: [0, 8] }),
-  'Crest Line': climb([[-120, 330, 'Caravan Road'], [-128, 240], [-120, 120], [-96, -20], [-60, -170], [-20, -330], [20, -480], [80, -620], [150, -740], [60, -800], [-140, -780], [-330, -700], [-420, -600]], { width: 2.4, grade: 0.62, smooth: 5 }),
-  'The Anvil': climb([[180, 250, 'Caravan Road'], [250, 180], [330, 90], [392, -20], [400, -130], [372, -230], [ANVIL.x + 4, ANVIL.z + 6]], { width: 2.6, grade: 0.58, smooth: 8 }),
+  'Crest Line': climb([[-120, 330, 'Caravan Road'], [-128, 240], [-120, 120], [-96, -20], [-60, -170], [-20, -330], [20, -480], [80, -620], [150, -740], [60, -800], [-140, -780], [-330, -700], [-420, -600]], { width: 2.4, natural: false, grade: 0.33, cut: 9, shoulder: 10, smooth: 6 }),
+  'The Anvil': climb([[180, 250, 'Caravan Road'], [250, 180], [330, 90], [392, -20], [400, -130], [372, -230], [ANVIL.x + 4, ANVIL.z + 6]], { width: 2.6, natural: false, grade: 0.44, cut: 11, shoulder: 12, smooth: 8 }),
   'Anvil Drop': climb([[ANVIL.x + 4, ANVIL.z + 6], [300, -400], [262, -480], [180, -560], [80, -620, 'Crest Line']], { width: 2.8, grade: 0.75, smooth: 6 }),
-  'The Bowls': climb([[470, 260, 'Caravan Road'], [560, 160], [680, 60], [720, -90], [660, -220], [740, -360], [700, -520], [560, -640], [400, -700], [240, -720], [150, -740, 'Crest Line']], { width: 2.4, grade: 0.6, smooth: 5 }),
+  'The Bowls': climb([[470, 260, 'Caravan Road'], [560, 160], [680, 60], [720, -90], [660, -220], [740, -360], [700, -520], [560, -640], [400, -700], [240, -720], [150, -740, 'Crest Line']], { width: 2.4, natural: false, grade: 0.34, cut: 8, shoulder: 9, smooth: 5 }),
   'Old Well Track': track([[-560, -330, 'North Corridor'], [-480, -450], [RUIN.x, RUIN.z + 30], [RUIN.x - 60, RUIN.z - 60], [-600, -620, 'North Corridor']], { wander: 2 }),
   'Fesh Fesh': climb([[-520, 200, 'North Corridor'], [-640, 120], [-760, 10], [-810, -140], [-780, -270], [-730, -400], [-640, -440], [-560, -330, 'North Corridor']], { width: 2.2, natural: false, grade: 0.3 }),
-  'South Dunes': climb([[-430, 470, 'Caravan Road'], [-380, 580], [-250, 680], [-60, 700], [120, 640], [300, 700], [500, 660], [640, 540], [760, 380, 'Caravan Road']], { width: 2.4, grade: 0.55, smooth: 6 }),
+  'South Dunes': climb([[-430, 470, 'Caravan Road'], [-380, 580], [-250, 680], [-60, 700], [120, 640], [300, 700], [500, 660], [640, 540], [760, 380, 'Caravan Road']], { width: 2.4, natural: false, grade: 0.32, cut: 8, shoulder: 9, smooth: 6 }),
 };
 
 const loose = (x, z) => {

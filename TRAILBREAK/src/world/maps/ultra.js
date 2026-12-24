@@ -22,7 +22,7 @@ export const ULTRA_REGIONS = [
 export const ULTRA = {
   id: 'ultra', name: 'Black Monsoon', short: 'Black Monsoon', level: 'Ultra Pro',
   blurb: 'The hardest driving there is here: hill forest in the rains. The Maw, a basin of mud with no bottom; Redback\'s clay gullies and Rope Hill; and the Tailings, a drowned mine.',
-  note: 'A stock truck will not get far. Under Build, start from the Mud bogger, let the tyres down, lock the diffs, and keep the winch ready.',
+  note: 'A stock truck will not get far. In the Garage, start from the Mud bogger, let the tyres down, lock the diffs, and keep the winch ready.',
   tagline: 'Mud with no bottom, clay with no grip, and rain. Bring friends with ropes.',
   // (how wet its ground stays when it is not raining, and how full its ruts: core/Game.js)
   soaked: { wet: 0.7, pond: 0.85 },

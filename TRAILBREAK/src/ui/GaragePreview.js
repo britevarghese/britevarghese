@@ -31,7 +31,7 @@ export class GaragePreview {
   /** opts.showroom: the dealer's showroom instead of the workshop floor. */
   constructor(canvas, opts = {}) {
     this.canvas = canvas;
-    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, preserveDrawingBuffer: false });
+    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: !!opts.bare, preserveDrawingBuffer: false });
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.05;
@@ -39,11 +39,12 @@ export class GaragePreview {
     r.shadowMap.type = THREE.PCFShadowMap;
     r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     const s = this.scene = new THREE.Scene();
-    s.background = new THREE.Color(0x161a1f);
+    // (opts.bare: nothing but the truck and its shadow, to stand in front of a photograph: the lobby's)
+    s.background = opts.bare ? null : new THREE.Color(0x161a1f);
     // (the workshop's light; the showroom makes its own: ShowroomStage. Made for it as well and thrown away, it was a
     // twentieth of a second more as the dealer opened)
     if (!opts.showroom) { s.environment = studioEnvironment(r); s.environmentIntensity = 0.35; }
-    s.fog = new THREE.Fog(0x161a1f, 13, 28);
+    if (!opts.bare) s.fog = new THREE.Fog(0x161a1f, 13, 28);
     s.add(new THREE.HemisphereLight(0xdfe6ee, 0x3a3226, 0.9));
     const sun = this.sun = new THREE.DirectionalLight(0xfff1dc, 2.4);
     sun.position.set(5, 9, 6);
@@ -57,7 +58,13 @@ export class GaragePreview {
     rim.position.set(-6, 4, -7);
     s.add(rim);
     if (opts.showroom) this.stage = buildShowroom(s, r);
-    else {
+    else if (opts.bare) {
+      r.setClearColor(0x000000, 0);
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 14).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.5 })); floor.receiveShadow = true; s.add(floor);
+      // (the dark right under it, between the wheels, where no sun or sky gets to)
+      const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), q = g.createRadialGradient(64, 64, 8, 64, 64, 64); q.addColorStop(0, 'rgba(0,0,0,.72)'); q.addColorStop(0.55, 'rgba(0,0,0,.42)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128);
+      const under = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 6.2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false })); under.position.y = 0.004; s.add(under);
+    } else {
       // floor: stained concrete with painted bay lines
       const floor = new THREE.Mesh(new THREE.CircleGeometry(16, 48), new THREE.MeshStandardMaterial({ color: 0x5a5852, roughness: 0.92, metalness: 0 }));
       floor.rotation.x = -Math.PI / 2;

@@ -16,7 +16,7 @@ export const FROST_REGIONS = [
 export const FROST = {
   id: 'frost', name: 'Frostline', short: 'Frostline', level: 'Hard', storm: 'snow', cold: true,
   blurb: 'Ice and deep snow. Glass Lake, frozen from shore to shore, with an ice road and a ring to race on; and Whitehorn over it: a pass between walls of snow, a glacier, and slopes of powder nobody has touched.',
-  note: 'Ice grips a tenth of what tarmac does. Under Build, fit winter tyres, studs or chains; and in deep snow let the tyres right down (P): at road pressure a truck sinks, let down it floats.',
+  note: 'Ice grips a tenth of what tarmac does. In the Garage, fit winter tyres, studs or chains; and in deep snow let the tyres right down (P): at road pressure a truck sinks, let down it floats.',
   tagline: 'Forty centimetres of ice, a metre of snow, and no brakes to speak of.',
   start: 'glasslake', dealer: GLASSLAKE.dealer, atmosphere: GLASSLAKE.atmosphere,
   races: [

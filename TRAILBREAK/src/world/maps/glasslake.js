@@ -7,7 +7,7 @@
 //   Pressure Ridge   where the sheet has buckled: along it and through it, block by block
 //   Overflow         up the river, where the water has come up through the ice under the snow: slush to the axles
 //   Trapper's Trail  through the deep woods by the north shore, one sledge wide
-//   Frostbite        up the hill over the lake, steep and polished
+//   Frostbite        up the hill over the lake in hairpins, steep and polished
 //   Unbroken         over the meadows where nobody has driven yet. Let the tyres right down
 import { SURFACE } from '../../physics/Surfaces.js';
 import { graded } from './seams.js';
@@ -51,7 +51,7 @@ export const GLASS_ROUTES = {
   'Pressure Ridge': climb([[-330, 10, 'Ice Road'], [-360, -60], ...BUCKLE.slice(6, -4), [410, -150], [480, -170]], { width: 2.2, smooth: 4, grade: 0.5 }),
   "Trapper's Trail": track([[-640, 70, 'Ice Road'], [-690, -90], [-660, -260], [-520, -390], [-390, -430], [-200, -490], [40, -480], [210, -440], [400, -380], [520, -250], [600, -120], [VILLAGE.x - 40, VILLAGE.z - 30]], { bank: 0.22, width: 2, wander: 5, routeGrade: 0.2 }),
   'Overflow': climb([[-390, -430, "Trapper's Trail"], [-440, -440], ...OVERFLOW.slice().reverse().filter((p) => p[1] < -450 && p[1] > -850), [-500, -900], [-420, -930]], { width: 2.4, smooth: 5, natural: false, grade: 0.35 }),
-  'Frostbite': climb([[210, -440, "Trapper's Trail"], [232, -478], [256, -520], [284, -562], [308, -604], [FROST.x - 8, FROST.z + 8]], { bank: 0.22, width: 2.4, grade: 0.55 }),
+  'Frostbite': track([[210, -440, "Trapper's Trail"], [FROST.x - 8, FROST.z + 8]], { bank: 0.22, width: 2.6, wander: 1, routeGrade: 0.24, grade: 0.3, cut: 4 }),
   'Frostbite Back': track([[FROST.x - 8, FROST.z + 8], [410, -700], [520, -640], [560, -480], [400, -380, "Trapper's Trail"]], { bank: 0.22, wander: 2, routeGrade: 0.16, grade: 0.22, cut: 3 }),
   'Pass Road': track([[FROST.x + 150, FROST.z + 40, 'Frostbite Back'], [600, -720], [480, -850], [370, -900], [290, -950], [262, -1024]], { bank: 0.65, width: 2.6, extend: [0, 8], routeGrade: 0.15, cut: 2.2 }),
   'Unbroken': track([[-330, 500, 'Shore Road'], [-420, 640], [-260, 760], [-20, 720], [160, 790], [360, 720], [420, 560], [420, 400, 'Shore Road']], { wander: 6, width: 2 }),
@@ -96,7 +96,7 @@ export const GLASSLAKE = stretch({
     { id: 'unbroken', kind: 'rally', name: 'Unbroken', desc: 'Over the south meadows through snow nobody has touched. Six psi, or a shovel.',
       trail: 'Unbroken', cps: 6, r: 11, par: { gold: 200, silver: 260, bronze: 360 }, prize: 3 },
   ],
-  modes: { arena: { x: -100, z: -240, yaw: 0 }, hill: { x: FROST.x - 4, z: FROST.z + 2, r: 16, name: 'Frostbite Top' }, hillStart: [236, -486] },
+  modes: { arena: { x: -100, z: -240, yaw: 0 }, hill: { x: FROST.x - 4, z: FROST.z + 2, r: 16, name: 'Frostbite Top' }, hillStart: [212, -430] },
   gen: graded([], {
     track: (s, sl, x, z) => (x !== undefined && inLake(x, z) < 1.0 && !isle(x, z) ? SURFACE.ICE : trodden(SEED, 0.28)(s, sl, x, z)),
     plain: (x, z) => inLake(x, z) < 1.04 || !!flow(x, z),

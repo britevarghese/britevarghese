@@ -564,6 +564,16 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
         hs[c] = from + Math.sign(d) * most;
       }
     }
+    // (where it crosses a track laid before it: at that one's height for as long as it is on its bed, and eased back to its
+    // own either side, M.crossings. Each at its own height, the later one was a trench or a bank across the earlier)
+    if (M.crossings) {
+      const pin = pts.map(([x, z], c) => { const ci = Math.round((x - GRID_ORIGIN) / RES), ck = Math.round((z - GRID_ORIGIN) / RES); if (ci < 0 || ck < 0 || ci >= N || ck >= N) return null; const i = ck * N + ci; return tD[i] < 255 && tD[i] / 10 < tpW[tI[i]] + 0.6 * tr.width ? tpH[tI[i]] - hs[c] : null; });
+      const n = pts.length, back = new Float32Array(n).fill(1e9), on = new Float32Array(n).fill(1e9), ob = new Float32Array(n), oo = new Float32Array(n);
+      for (let c = 0; c < n; c++) if (pin[c] !== null) { back[c] = 0; ob[c] = pin[c]; } else if (c) { back[c] = back[c - 1] + RES; ob[c] = ob[c - 1]; }
+      for (let c = n - 1; c >= 0; c--) if (pin[c] !== null) { on[c] = 0; oo[c] = pin[c]; } else if (c < n - 1) { on[c] = on[c + 1] + RES; oo[c] = oo[c + 1]; }
+      const ease = (off, d) => { const D = Math.max(12, Math.abs(off) / 0.11); return d < D ? off * (1 - d / D) : 0; };
+      hs = hs.map((h, c) => { const a = back[c], b = on[c]; return a > 1e8 && b > 1e8 ? h : h + (a > 1e8 ? ease(oo[c], b) : b > 1e8 ? ease(ob[c], a) : a + b === 0 ? ob[c] : (ease(ob[c], a) * b + ease(oo[c], b) * a) / (a + b)); });
+    }
     // (a road that runs on into the next map of the open world, crossing the edge at a slant: its bed carried straight
     // on past its ends, tr.extend [start, end] m, at the height of each end, so it is paved right up to the edge rather
     // than stopping square to itself, short of the edge on one side)
@@ -998,7 +1008,7 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
       const at = (s) => {
         const key = Math.round(s);
         if (seen.has(key)) return seen.get(key);
-        const g = { ok: false, ground: 'earth', grade: 0, fall: 0, woods: !!M.trailWoods, rocky: false };
+        const g = { ok: false, ground: 'earth', grade: 0, fall: 0, woods: !!M.trailWoods, rocky: false, dry: M.mudTracks === 0 };
         seen.set(key, g);
         if (!worn.pointAt(L, s, p)) return g;
         const { x, z, dx, dz } = p, lx = -dz, lz = dx, idx = cellOf(x, z), sf = surf[idx], h = hAt(x, z);
