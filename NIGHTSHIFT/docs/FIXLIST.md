@@ -12,6 +12,10 @@ the game. Newly found problems go at the end of their section.
 - [x] The map didn't say whose data it is: OpenStreetMap's credit is on it now
 - [ ] The app isn't signed: Windows says it doesn't know it, the first time
 
+## Traffic at the Thalassery bus stand
+- [x] It came out worst in every round (16-56 % of the traffic standing): the test leaves the player's car standing in the road
+  there, and that's what it measured. With the car off the road: 5 % standing, nothing stuck, no overlaps
+
 ## Story and talking (Kerala)
 - [x] The radio was songs and nothing else: a host for each station now, adverts, and news that knows what you've done - each
   mission as the town would have heard of it, a chase you got away from, a race won, six knocks in two minutes. They talk over
