@@ -5,7 +5,7 @@ import { key, phrases } from '../../src/audio/phrases.js'; import { ML } from '.
 import { LIFE } from '../../src/story/Lives.js'; import { ANY, FOLK, LIFE_OF, NAME_ML, SAY, TURNS } from '../../src/story/Folk.js'; import { FRIENDS, TO, clock } from '../../src/ai/Mind.js';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..'), out = new Map();
 // (numbers as they're read out; quotes and what's put in from the player aren't)
-const NUM = { 14416: 'ഒന്ന്, നാല്, നാല്, ഒന്ന്, ആറ്' }, spoken = (t) => t.replace(/\{x\}[.,!?…]*\s*/g, '').replace(/,\s*(?=[.!?]|$)/g, '').replace(/\d+/g, (n) => NUM[n] || n).replace(/["“”]/g, '').replace(/\s+/g, ' ').trim();
+const NUM = { 14416: 'ഒന്ന്, നാല്, നാല്, ഒന്ന്, ആറ്' }, spoken = (t) => t.replace(/\{x\}[.,!?…]*\s*/g, '').replace(/,\s*(?=[.!?]|$)/g, '').replace(/\d+/g, (n) => NUM[n] || n).replace(/\s*&\s*/g, ' ആൻഡ് ').replace(/["“”]/g, '').replace(/\s+/g, ' ').trim();
 const add = (v, t, s = null) => { if (!t) return; const k = `${v}|${key(t)}`; if (!out.has(k)) out.set(k, { v, k: key(t), t, p: phrases(spoken(s || t)).map((q) => ({ t: q.act ? '' : q.t, act: q.act ? 1 : 0, rest: q.rest })) }); };
 const CAST = Object.keys(LIFE), MEN = ['m1', 'm2'], WOMEN = ['f1', 'f2'], ALL = [...MEN, ...WOMEN];
 // ---- the story

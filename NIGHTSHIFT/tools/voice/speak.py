@@ -3,7 +3,7 @@
 
   node lines.mjs > lines.json
   python speak.py cast                 a line or two in each voice: how high, how fast, how well a speech recogniser gets it
-  python speak.py speak [--only a,b] [--part 0/3]   -> clips/ (goes on where it left off; three at once: 0/3, 1/3, 2/3)
+  python speak.py speak [--only a,b] [--part 0/3]   -> clips/ (goes on where it left off; three at once: 0/3, 1/3, 2/3; --redo 0.28: those got more wrong than that, again)
   python speak.py pack [--some: what there is so far] -> public/assets/voice/*.mp3 (each voice's clips end to end), index.json
 
 The voices: Piper (https://github.com/OHF-Voice/piper1-gpl), its Malayalam voice 'google' (38 speakers), learnt from Google's
@@ -60,16 +60,19 @@ if __name__ == '__main__':
             for l in M: x, _ = line(l['p'], w); c.append(off(' '.join(q['t'] for q in l['p']), heard(x))); g, _ = pw.dio(x.astype(np.float64), SR); f += list(g[g > 0]); n += sum(len(q['t']) for q in l['p']); t += len(x) / SR
             print(f"{w:9} speaker {CAST[w][0]:2}  {np.median(f):4.0f} Hz ({np.percentile(f, 90) / np.percentile(f, 10):.2f})  {n / t:4.1f} letters/s  {np.mean(c) * 100:4.1f}% off", flush=True)
     elif cmd == 'speak':
-        import torch; torch.set_num_threads(1); only = arg('--only'); a, b = map(int, arg('--part', '0/1').split('/')); L = [l for l in lines() if not only or l['v'] in only.split(',')][a::b]; t0 = time.time(); n = 0
+        import torch; torch.set_num_threads(1); only = arg('--only'); a, b = map(int, arg('--part', '0/1').split('/')); L = [l for l in lines() if not only or l['v'] in only.split(',')][a::b]; redo = float(arg('--redo', 9)); t0 = time.time(); n = 0
         for l in L:
             d = f"{DIR}/clips/{l['v']}"; os.makedirs(d, exist_ok=True); f = f"{d}/{l['k']}"; T = ' '.join(q['t'] for q in l['p']).strip()
-            if os.path.exists(f + '.json') and json.load(open(f + '.json')).get('p') == l['p']: continue
+            old = json.load(open(f + '.json')) if os.path.exists(f + '.json') else None; old = old if old and old['p'] == l['p'] else None
+            if old and old['off'] <= redo: continue
             best = None
-            for k in range(4):
+            for k in range(8 if old else 4):
                 x, ends = line(l['p'], l['v']); c = off(T, heard(x)) if len(plain(T)) > 5 else 0
                 if best is None or c < best[0]: best = (c, x, ends)
                 if c < 0.16 or (k > 0 and c < 0.24): break
-            c, x, ends = best; assert len(ends) == len(l['p']); r = subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '32k', '-write_xing', '0', '-id3v2_version', '0', f + '.mp3'], input=x.tobytes()); assert r.returncode == 0
+            c, x, ends = best
+            if old and c >= old['off']: continue   # (no better)
+            assert len(ends) == len(l['p']); r = subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '32k', '-write_xing', '0', '-id3v2_version', '0', f + '.mp3'], input=x.tobytes()); assert r.returncode == 0
             json.dump(dict(p=l['p'], t=l['t'], off=round(c, 3), ends=ends), open(f + '.json', 'w'), ensure_ascii=False); n += 1
             if n % 100 == 0: print(l['v'], n, f'{time.time() - t0:.0f} s', flush=True)
         print('done', n, f'{time.time() - t0:.0f} s', flush=True)
