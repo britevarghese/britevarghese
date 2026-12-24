@@ -60,3 +60,9 @@ test('the new worlds are whole: a start, a note, a picture\'s worth of words, an
   for (const id of ['frost', 'dunes', 'kaadu_forest']) { const D = WORLD_DEFS[id]; assert.equal(D.id, id); assert.ok(D.note && D.blurb && D.tagline && D.level && WORLDS[id].some((r) => r.id === D.start), id); for (const { map } of WORLDS[id]) assert.ok(map.races.length >= 3 && map.beacons.length >= 7 && map.station.name, map.name); }
   assert.equal(WORLD_DEFS.frost.storm, 'snow'); assert.equal(WORLD_DEFS.dunes.storm, 'sand');
 });
+
+test('only a map whose ground has a snow layer has snow drawn on it (not its rock in its place)', async () => {
+  const fs = await import('node:fs'), src = fs.readFileSync(new URL('../src/render/Terrain.js', import.meta.url), 'utf8');
+  assert.match(src, /uSnow: \{ value: this\.layerIndex\.snow \?\? -1 \}/);
+  assert.match(src, /gL\[j\] == uSnow\) snowW/); assert.ok(!/gL\[j\] == uIds\.z/.test(src), 'uIds.z is the rock\'s layer where there is no snow');
+});

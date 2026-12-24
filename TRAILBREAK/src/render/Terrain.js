@@ -195,7 +195,7 @@ export class TerrainRenderer {
         uSplatO: { value: new THREE.Vector2(w.origin, w.origin) }, uSplatN: { value: w.N }, uSplatRes: { value: w.res }, uMapHalf: { value: this.half },
         uCentre: { value: new THREE.Vector2(...this.centre) },
         uTexFar: { value: 320 }, uIds: { value: new THREE.Vector3(this.layerIndex.grass, this.layerIndex.rock, this.layerIndex.snow ?? this.layerIndex.rock) },
-        uSnowLine: { value: this.snowLine + 40 }, uIce: { value: this.layerIndex.ice ?? -1 }, uSand: { value: w.map.loose === SURFACE.SAND ? this.layerIndex.sand ?? -1 : -1 }, uWindDir: { value: new THREE.Vector2(...(w.map.windDir || [0.86, 0.51])) }, uRelief: { value: 1 }, uTileVar: { value: 1 },
+        uSnowLine: { value: this.snowLine + 40 }, uIce: { value: this.layerIndex.ice ?? -1 }, uSnow: { value: this.layerIndex.snow ?? -1 }, uSand: { value: w.map.loose === SURFACE.SAND ? this.layerIndex.sand ?? -1 : -1 }, uWindDir: { value: new THREE.Vector2(...(w.map.windDir || [0.86, 0.51])) }, uRelief: { value: 1 }, uTileVar: { value: 1 },
         uTea: { value: this.layerIndex.tea ?? -1 }, uTeaNear: { value: TEA_RANGE.high },
         // (a worn track's: the layers that wear, earth and mud, and the colour of the grass over its hump and verges)
         uIds2: { value: new THREE.Vector2(this.layerIndex.dirt ?? -1, this.layerIndex.mud ?? -1) }, uGrassy: { value: w.map.bareTracks ? 0 : 1 }, uVerge: { value: new THREE.Vector3(...(w.map.vergeTint || [1.04, 1.03, 0.98])) },
@@ -369,6 +369,7 @@ uniform float uVarnish;
 uniform vec3 uIds;
 uniform float uSnowLine;
 uniform float uIce;
+uniform float uSnow;    // the snow's layer, where there is one (uIds.z is the rock's where there is none; -1)
 uniform float uSand;    // (a desert's sand: blown in ripples; -1: none)
 uniform vec2 uWindDir;
 uniform float uRelief;
@@ -683,7 +684,7 @@ ${G ? `
       for (int j = 0; j < 4; j++) {
         if (j >= gn) break;
         float b = max(0.0, hs[j] - top + 0.16) / sum;
-        if (gL[j] == uIds2.x) wd += b; else if (gL[j] == uIds2.y) wm += b; else if (gL[j] == uIds.z || gL[j] == uSand) ws += b;
+        if (gL[j] == uIds2.x) wd += b; else if (gL[j] == uIds2.y) wm += b; else if (gL[j] == uSnow || gL[j] == uSand) ws += b;
       }
       // (and none where a triangle reaches off the track: its vertex there has none, u and depth 9, and between it and
       // one on the track u runs back through the ruts' place, a false pair of ruts along the edge of the track's reach,
@@ -874,7 +875,7 @@ ${G ? `
     // snow and ice: their own relief and light, not only a picture of them
     {
       float snowW = 0.0, iceW = 0.0, sandW = 0.0;
-      for (int j = 0; j < 4; j++) { if (j >= gn) break; float b = max(0.0, hs[j] - top + 0.16); if (gL[j] == uIds.z) snowW += b; else if (gL[j] == uIce) iceW += b; else if (gL[j] == uSand) sandW += b; }
+      for (int j = 0; j < 4; j++) { if (j >= gn) break; float b = max(0.0, hs[j] - top + 0.16); if (gL[j] == uSnow) snowW += b; else if (gL[j] == uIce) iceW += b; else if (gL[j] == uSand) sandW += b; }
       snowW /= sum; iceW /= sum; sandW /= sum;
       vec2 wq = vec2(dot(vWPos.xz, uWindDir), dot(vWPos.xz, vec2(-uWindDir.y, uWindDir.x)));
       if (snowW > 0.01) {
