@@ -609,6 +609,9 @@ the game. Newly found problems go at the end of their section.
 - [x] The player's car left at a junction (or standing in the middle of one) blocked it for good: traffic went round one left
   in a street, but not there. Now, after 8 s, they steer round it at a walking pace on whichever side is clear, after a
   while with two wheels on the verge, the one close behind waved back a little if need be. A bus still can't get by a car in the middle of a small junction, and waits
+- [x] Three cars at a small junction, each across the next one's way, waited on each other till an officer came (107 s in
+  Kannur). After 8 s the drivers sort it out: one goes, the others hold for it. Thirteen such rings set up on purpose:
+  41 s to come free before (two not in a minute), 19 s now
 - [x] On hillside roads people walked along the foot of the bank beside the road, or under a pavement built out over it, only
   their heads level with the road (in Iritty 7 in 10 of them). They walk up on the shoulder now: each stretch's line is as
   near the road as the level ground needs, two together go one behind the other where there's no room for both, and nobody

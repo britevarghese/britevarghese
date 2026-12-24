@@ -76,7 +76,7 @@ class TrafficCar {
     this.blockT = 0; this.heldT = 0; this.wedgeT = 0; this.backT = 0; this.closeT = 0; this.meetT = 0; this.giveT = 0; this.yieldT = 0; this.squeezeT = 0; this.filterT = 0; this.gapNow = 0; this.acc = 0; this.dist = 0;
     this.lod = 0; this.wheelR = 0; this.drawn = 0; this.fall = 0; this.slope = 0; this.kinT = 0; this.offT = 0; this.steer = 0;
     this.pulled = false; this.parked = false; this.riderOff = false; this.footDown = false; this.arriving = false;
-    this.ckWait = false; this.ckHold = false; this.jamGo = false; this.jamHold = false; this.jamWait = 0; this.placed = false;
+    this.ckWait = false; this.ckHold = false; this.jamGo = false; this.jamHold = false; this.jamWait = 0; this.ringN = 0; this.placed = false;
     this.phys = null; this.wy = null; this.dest = null; this.incident = null; this.lastStop = null; this.pullPath = null; this.why = null; this.whyCar = null;
     // proxy for impulse resolution with VehiclePhysics.resolvePair
     this.s2 = { x: 0, z: 0, vx: 0, vz: 0, yawRate: 0, damage: 0, yaw: 0 };
@@ -334,6 +334,7 @@ export class TrafficManager {
       const f = foci.length && (this.frame + k) % (foci.length + 1) ? foci[(this.frame + k) % (foci.length + 1) - 1] : focus;
       this.spawnNear(f.x, f.z, this.cars.length < max * 0.5 ? 45 : 80, 240, f === focus ? forward : null, dynamic);
     }
+    this.rings ||= { n: 0, freed: 0 }; this._unlock(dt);
     // how long each of the player's, the police's, the racers' vehicles has stood still (traffic goes round one
     // stopped a while)
     const dstop = this._dynStop ||= new Map();
@@ -577,6 +578,29 @@ export class TrafficManager {
     const near = (x, z, half) => { const dx = x - c.x, dz = z - c.z, al = dx * fx + dz * fz; return al < 0 && al > -(c.spec.l / 2 + half + d) && Math.abs(-dx * fz + dz * fx) < c.spec.w / 2 + 1; };
     if (this.cars.some((o) => o !== c && o.path && near(o.x, o.z, (o.spec.l || 4) / 2))) return false;
     return !dynamic.some((v) => near(v.physics.s.x, v.physics.s.z, 2.2)) && !(this.crossing || EMPTY).some((q) => near(q.x, q.z, 0.3));
+  }
+
+  // cars that each wait for the next, round in a ring back to the first (three at a small junction in Kannur, each across
+  // the next one's way, stood till an officer came): after 8 s the drivers sort it out among themselves, one goes and
+  // the others hold for it, as when an officer waves; if that didn't free it, another of them has a go
+  _unlock(dt) {
+    const K = this._ring;
+    if (K) {
+      const g = K.go, off = hyp(g.x - K.x, g.z - K.z) > 9; K.t -= dt;
+      if (off || K.t <= 0 || g.state !== 'drive' || !this.cars.includes(g)) { for (const c of K.cars) c.jamGo = c.jamHold = false; this._ring = null; if (off) this.rings.freed++; }
+      return;
+    }
+    if (this.frame % 20) return;
+    for (const c of this.cars) {
+      if (c.state !== 'drive' || c.v > 0.3 || !(c.stuckT > 8) || !c.whyCar) continue;
+      const L = []; let o = c;
+      while (o && L.length < 7 && !L.includes(o) && o.state === 'drive' && o.v < 0.3 && !o.jamGo && !o.jamHold) { L.push(o); o = o.whyCar; }
+      if (o !== c || L.length < 2) continue;
+      const go = L.sort((a, b) => a.ringN - b.ringN || b.gapNow - a.gapNow)[0]; go.ringN++;
+      for (const q of L) { q.jamGo = q === go; q.jamHold = q !== go; }
+      this._ring = { t: 9, go, cars: L, x: go.x, z: go.z }; this.rings.n++;
+      return;
+    }
   }
 
   // whoever's close behind c backs off a couple of metres, or the one behind that if it can't yet
