@@ -14,6 +14,7 @@
 //   choice  you decide: ask, options [{ id, en, set: [flag, value] }]; the flag is kept in the save
 // A step with when: (flags) => ... is passed over if it isn't so; intro and outro can be (flags) => lines.
 
+import { money } from '../core/util.js';
 export let CAST = {
   you: { name: 'You', color: '#ffffff' },
   tully: { name: 'Tully', role: 'Mechanic', color: '#ffb03d', model: 'arnold', look: { jacket: 0x5a4632, jeans: 0x2a2a2c, skin: 0x8a5e40, hair: 0x9a9a9a }, spot: { x: 250, z: -410 } },
@@ -664,6 +665,6 @@ export function useKeralaStory(places, home = { x: 0, z: 0 }) {
   // (a name used more than once: the one nearest the story's home town)
   const at = (name) => { const p = (places || []).filter((q) => q[1] === name).sort((a, b) => Math.hypot(-a[3] - home.x, a[4] - home.z) - Math.hypot(-b[3] - home.x, b[4] - home.z))[0]; return p ? { x: -p[3], z: p[4] } : null; };
   for (const c of Object.values(KL_CAST)) if (c.place) c.spot = at(c.place) || { x: home.x, z: home.z };
-  CAST = KL_CAST; STORY = KL_STORY; STORY_CHAPTERS = KL_CHAPTERS;
+  CAST = KL_CAST; STORY = KL_STORY; STORY_CHAPTERS = KL_CHAPTERS; money.rupees = true;
   return at;
 }

@@ -63,7 +63,7 @@ export class TalkPanel {
   }
   async say(text, chip = null) {
     const T = this.open_; if (!T || this.busy || this.endT) return; this.busy = true; this.voice.hush();
-    this._add('you', this.lang === 'en' ? 'You' : NAMES.you, chip ? chip.ml : text, chip ? chip.en : text); this.on.line?.('you'); this._chips([]);
+    this._add('you', this.lang === 'en' ? 'You' : NAMES.you, chip ? chip.ml : null, chip ? chip.en : text); this.on.line?.('you'); this._chips([]);
     const w = h('div', 'talkp-line them wait'); w.append(h('b', '', this.name), h('span', '', '…')); w.firstChild.style.color = this.color; this.log.append(w); this.log.scrollTop = this.log.scrollHeight;
     // (your own line is on the screen for a moment, however fast they are)
     const [r] = await Promise.all([T.reply(text, chip?.to), new Promise((ok) => setTimeout(ok, 700))]);

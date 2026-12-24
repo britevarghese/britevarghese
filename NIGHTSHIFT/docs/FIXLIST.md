@@ -3,6 +3,14 @@
 Everything reported in play-testing, worked through one at a time. Each item is ticked when it is fixed and checked in
 the game. Newly found problems go at the end of their section.
 
+## Story and talking (Kerala)
+- [x] Nobody in Kerala spoke Malayalam. The whole story does now (prologue, 20 missions, what's to be done), and the street,
+  with English beneath, or either alone (`tools/dev/language.mjs`: every line in both)
+- [x] One talked to people by pressing E for the next of six fixed questions. Now one says what one likes to anybody, typed,
+  tapped or spoken; the story's people have lives, secrets, memory and trust (`server/mind.js`, `src/ai/Minds.js`)
+- [x] Who called the police at the Puzhathi gate was never told: chapter 3, *The Betrayal*, seven missions, two decisions, two ends
+- [x] Money was in dollars in Kannur: rupees, in lakhs
+
 ## Driving and vehicles
 - [x] On a phone (tools/dev/phone.mjs, a Pixel 7 held sideways): the welcome message gave the keyboard's keys (G, F,
   Q, M) and lay across the money and the clock; the garage could be reached only with G (not on the screen, not in

@@ -148,7 +148,7 @@ export class Talk {
       const w = this.ped.who; let p;
       if (k === 'who' || k === 'work') { if (this.ped.keeps && !w.job) w.job = 'stall'; p = TRADE[jobOf(w, false)] || STREET.else[0]; if (k === 'who' && p) p = [`${w.name}. ${p[0]}`, `I'm ${w.name}. ${p[1]}`]; }
       else if (k.startsWith('@')) p = any(STREET.news); else p = this._fresh(STREET[k] || (this.n % 3 === 2 ? STREET.place : STREET.else));
-      const left = OPENERS.street.filter(([ml]) => !this.history.some((h) => h.you === ml)).map(([ml, en]) => ({ ml, en }));
+      const left = OPENERS.street.slice(1).filter(([ml]) => !this.history.some((h) => h.you === ml)).map(([ml, en]) => ({ ml, en }));
       return this._line(p, { ...more, suggest: [...left, { ml: 'ശരി, പോട്ടെ.', en: 'Right, I must go.' }].slice(0, 3) });
     }
     const V = VOICES[this.who] || STREET, ties = Object.keys(V).filter((q) => q.startsWith('@')), p = this._fresh(V[k] || V.else);

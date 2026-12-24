@@ -695,7 +695,7 @@ export class Story {
         // (everything waits while you make up your mind)
         const O = st.options.map((o) => ({ ...o, ml: ML[o.en] }));
         this.cs = { choice: true, lines: [['you', '']], i: 0, t: 0, gv: null, done: () => this._next() };
-        g.state.mode = 'cutscene';
+        g.state.mode = 'cutscene'; for (const q of ['hud', 'toasts']) document.getElementById(q)?.classList.add('hidden'); this.el.obj.classList.remove('on');
         g.talk.choose({ en: st.ask, ml: ML[st.ask] }, O, (id) => {
           const o = st.options.find((q) => q.id === id); this.flags[o.set[0]] = o.set[1];
           for (const [who, by] of Object.entries(o.trust || {})) g.minds.trust(who, by);
@@ -1074,7 +1074,7 @@ export class Story {
   // mission givers: offer the mission when the player is close
   _offer(input) {
     const g = this.game;
-    if (g.police.inPursuit || g.races.active) return;
+    if (g.police.inPursuit || g.races.active || g.talk?.open_) return;
     const f = g.focusState, sp = Math.hypot(f.vx || 0, f.vz || 0);
     for (const [gid, m] of Object.entries(this.available())) {
       const gv = this._giver(gid);

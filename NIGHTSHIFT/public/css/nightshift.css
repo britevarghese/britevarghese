@@ -490,8 +490,15 @@ html.touch .track-banner { top: calc(13vmin + env(safe-area-inset-top)); left: 4
 .talkp-note { font-size: 0.7rem; opacity: 0.5; } .talkp-note:empty { display: none; }
 .talkp.over .talkp-row, .talkp.over .talkp-chips { opacity: 0.35; pointer-events: none; }
 .talkp.call { width: min(560px, calc(100vw - 24px)); } .talkp.call .talkp-log { max-height: 20vh; }
-html.talking #touch-controls, html.talking .hint { opacity: 0.25; }
+html.talking #touch-controls, html.talking .hint { opacity: 0.25; } html.talking .heard { display: none; }
 .talkp-choice { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 70; pointer-events: auto; width: min(640px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 0.7rem; padding: 1.4rem; border-radius: 1.2rem; background: #080a12f0; border: 1px solid #ffffff24; color: #fff; box-shadow: 0 0 0 100vmax #0008; }
 .talkp-ask { font-size: 1.3rem; line-height: 1.45; text-align: center; margin-bottom: 0.4rem; } .talkp-ask small { display: block; font-size: 0.85rem; opacity: 0.65; } .talkp-chip.big { flex: none; font-size: 1.08rem; padding: 0.8rem 1rem; }
-@media (max-width: 600px) { .talkp-line { font-size: 0.98rem; } .talkp-chip { flex-basis: 100%; min-height: 2.6rem; } .talkp-log { max-height: 22vh; } }
+@media (max-width: 600px) { html:not(.touch) .talkp-chip { flex-basis: 100%; min-height: 2.6rem; } html:not(.touch) .talkp-log { max-height: 22vh; } }
 @media (prefers-reduced-motion: reduce) { .talkp-line.wait span, .talkp-b.on { animation: none; } }
+/* (a phone's screen, held sideways: low and wide, the one you're talking to in sight above it) */
+html.touch .talkp { width: min(700px, 96%); gap: 0.3rem; padding: 0.45rem 0.6rem; bottom: 0.4rem; background: linear-gradient(#0c0f1ab8, #080a12e6); }
+html.touch .talkp-log { max-height: 4.7rem; gap: 0.2rem; } html.touch .talkp-line { font-size: 0.92rem; line-height: 1.35; } html.touch .talkp-line small { font-size: 0.72rem; display: inline; margin-left: 0.5rem; }
+html.touch .talkp-head { font-size: 0.8rem; } html.touch .talkp-head small { font-size: 0.68rem; } html.touch .talkp-note { font-size: 0.6rem; }
+html.touch .talkp-chips { flex-wrap: nowrap; } html.touch .talkp-chip { flex: 1 1 0; min-width: 0; min-height: 2.6rem; font-size: 0.82rem; line-height: 1.25; padding: 0.3rem 0.5rem; } html.touch .talkp-chip em { display: none; } html.touch .talkp-chip small { font-size: 0.65rem; }
+html.touch .talkp-row input { min-height: 2.5rem; font-size: 0.95rem; } html.touch .talkp-b { width: 2.6rem; height: 2.5rem; }
+html.touch .talkp-choice { padding: 0.8rem; gap: 0.45rem; width: min(560px, 92%); } html.touch .talkp-choice .talkp-chip { flex: none; font-size: 0.95rem; } html.touch .talkp-ask { font-size: 1.05rem; margin: 0; }

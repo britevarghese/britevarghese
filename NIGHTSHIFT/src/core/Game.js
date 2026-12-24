@@ -474,7 +474,7 @@ export class Game {
     bus.on('police:intercept', () => this.ui.toast('Units moving to intercept', '', 2));
     bus.on('police:cooldown', () => this.ui.toast('Out of sight — COOLDOWN', '', 2));
     bus.on('police:spotted', () => this.ui.toast('SPOTTED!', 'err', 1.5));
-    bus.on('police:disabled', () => { this.ui.toast('POLICE UNIT DISABLED +$500', 'cash', 2); });
+    bus.on('police:disabled', () => { this.ui.toast(`POLICE UNIT DISABLED +${formatMoney(500)}`, 'cash', 2); });
     bus.on('police:escaped', (e) => {
       this.hud.message('ESCAPED', `BOUNTY ${formatMoney(e.reward)}`, 3.5);
       this.audio.playEvent('escaped');

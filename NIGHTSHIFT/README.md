@@ -59,7 +59,8 @@ The repository has a Render Blueprint (`render.yaml` at the repo root).
 1. Sign in at <https://render.com> and connect your GitHub account.
 2. **New → Blueprint**, pick this repository, then **Apply**. It creates a free web service that runs
    `node server.js` from the `NIGHTSHIFT` folder on branch `claude/sharp-edison-fm66kb` (change `branch`
-   in `render.yaml` if you merge elsewhere). Nothing needs installing; Render provides `PORT`.
+   in `render.yaml` if you merge elsewhere). Render provides `PORT`. For characters that think for
+   themselves, add your own `ANTHROPIC_API_KEY` there (see `docs/HOSTING.md`); it's optional.
 3. Open the `https://nightshift-xxxx.onrender.com` address Render shows. Pushes to the branch redeploy.
 
 Free services sleep after ~15 minutes idle, so the first visit afterwards takes 30-60 s to wake up.
@@ -115,6 +116,14 @@ controller, what to check when nothing appears, and a report to copy.
   calls, MISSION PASSED / FAILED and retry. Progress shows in *Career* and on the map.
   Chapter 3, *Empire*, has you buy Club Neon as a front, protect your businesses, pull a vault
   job and race Vex for the city.
+- **Kannur Nights (Kerala):** the story in three chapters, 20 missions, in Malayalam with English beneath (or either alone:
+  *Settings > Gameplay*). A bank job in Kathakali masks, SI Mathew's hawala, Biju's airport money; and in chapter 3, *The
+  Betrayal*, somebody in the crew has been talking to the police: you find out who by asking them, decide what becomes of
+  them, and choose how it ends.
+- **Talking:** stop at anybody in the street, or at one of the story's people, or ring them (phone, *Contacts*), and say what
+  you like: tap an answer, type it (Malayalam, Manglish, English) or speak it. Each has a life, a temper and a way of talking
+  of their own; the story's people remember you and trust you more or less for what you do, and ring you now and then. With
+  an API key on the server a language model thinks for them; without one they have some 450 lines written for them.
 - **Empire:** ten properties for sale around the city (green markers). Safehouses are where you
   wake up after a bust, and resting there saves the game and passes six hours. Businesses (car wash,
   cab company, nightclub, freight, export pier, hotel) pay their income every four minutes of play.
@@ -232,6 +241,10 @@ src/ui/                   HUD, minimap/world map (2D), menus, settings, garage
 src/networking/           NetworkClient (players, on-foot state, shared parked cars, interpolation, collisions)
 tools/                    model generator, installer build scripts
 tools/brain/              the small model the people walk, drive and talk with: how it's trained (its own README)
+server/mind.js            the story's people and strangers thought for by a language model; mind-cast.js: who they are
+src/ai/Minds.js           what each remembers and how far they trust you; src/ui/TalkPanel.js: talking with them
+src/story/Malayalam.js    the story in Malayalam; src/story/Voices.js: everybody's written lines
+tools/dev/                language.mjs, mind.mjs, talk.mjs: tests of these (no key needed)
 ```
 
 ### Performance

@@ -309,6 +309,10 @@ function publicConfig() {
 
 // what the people in the game think and say (server/mind.js)
 const mind = createMind(fileConfig.mind, (m) => console.log(m));
+// (behind a host's proxy - Render sets RENDER, others: "mind": { "proxy": true } - everybody comes from the proxy's address:
+// theirs is in the header it adds. Not believed otherwise, anyone can write one)
+const mindProxy = !!(process.env.RENDER || fileConfig.mind?.proxy);
+const mindFrom = (req) => (mindProxy && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim().slice(0, 60)) || req.socket.remoteAddress || '';
 function mindTalk(req, res) {
   if (req.method !== 'POST') return sendText(res, 405, '405 Method Not Allowed', { Allow: 'POST' });
   // (only this game's own page: another site could have a visitor's browser spend the owner's money)
@@ -319,7 +323,7 @@ function mindTalk(req, res) {
   req.on('end', () => {
     if (over) return;
     let q; try { q = JSON.parse(Buffer.concat(parts).toString('utf8')); } catch { return sendJson(res, 400, { ok: false, error: 'not JSON' }); }
-    mind.talk(q, req.socket.remoteAddress || '').then(([code, body]) => { if (!res.destroyed) sendJson(res, code, body); }, (e) => { console.error('mind:', e?.name || 'error'); if (!res.headersSent) sendJson(res, 500, { ok: false, error: 'no answer' }); });
+    mind.talk(q, mindFrom(req)).then(([code, body]) => { if (!res.destroyed) sendJson(res, code, body); }, (e) => { console.error('mind:', e?.name || 'error'); if (!res.headersSent) sendJson(res, 500, { ok: false, error: 'no answer' }); });
   });
 }
 

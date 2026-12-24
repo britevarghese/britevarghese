@@ -34,4 +34,6 @@ export const formatTime = (s) => {
   const m = Math.floor(s / 60), r = s - m * 60;
   return `${m}:${r < 10 ? '0' : ''}${r.toFixed(2)}`;
 };
-export const formatMoney = (n) => '$' + Math.round(n).toLocaleString('en-US');
+// (rupees in Kerala, in lakhs and crores: money.rupees set with its story)
+export const money = { rupees: false };
+export const formatMoney = (n) => (money.rupees ? '₹' + Math.round(n).toLocaleString('en-IN') : '$' + Math.round(n).toLocaleString('en-US'));
