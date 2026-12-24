@@ -10,6 +10,11 @@ the game. Newly found problems go at the end of their section.
   tapped or spoken; the story's people have lives, secrets, memory and trust (`server/mind.js`, `src/ai/Minds.js`)
 - [x] Who called the police at the Puzhathi gate was never told: chapter 3, *The Betrayal*, seven missions, two decisions, two ends
 - [x] Money was in dollars in Kannur: rupees, in lakhs
+- [x] The Malayalam read through again: 20-odd lines that were stiff, word for word from the English, or took the driver for a man
+- [x] The traffic officer turned those he was waving round your car back to waiting every 10 s, half way out: as long as they're
+  getting by they go on now (25 s at most). And he tells you to move it, or asks whose it is
+- [x] The others in a race didn't see you stopped in the road: 8 times in 8 they drove into you, at 16-57 km/h. They swing round
+  now where there's any room (12 tries: one hard knock, two light ones), and wait only in lanes too narrow for two
 
 ## Driving and vehicles
 - [x] On a phone (tools/dev/phone.mjs, a Pixel 7 held sideways): the welcome message gave the keyboard's keys (G, F,

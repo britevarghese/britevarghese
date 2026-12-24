@@ -465,7 +465,8 @@ export class AIDriver {
       if (k === 0) { ox = x; oz = z; } else if (!W.onCarriageway(x, z, 0.3 - myW)) {
         // (a narrow lane with a car left standing in it: waited behind it a while, by with two wheels on the verge, where
         // there's nothing in the way there)
-        if (!((this.passWait || 0) > 8) || !W.onCarriageway(x, z, 1.2 - myW) || this._solidAt(x, z, myW + 0.15)) return false;
+        // (one in a race doesn't wait)
+        if (!(this.runOn || (this.passWait || 0) > 8) || !W.onCarriageway(x, z, (this.runOn ? 1.6 : 1.2) - myW) || this._solidAt(x, z, myW + 0.15)) return false;
       }
       if (k === 2) { fx = ux; fz = uz; }   // (what's on that line, judged along the way the route goes by it)
     }
@@ -478,7 +479,7 @@ export class AIDriver {
       // (and nothing coming within 40 m past it - 15 once it's waited 8 s: in a stream of traffic the van you tail waited
       // over a minute behind a parked car for a 40 m gap; what's coming slows for a car out in its way, as in Kerala. Nor
       // 40 once it's half way out: given up there, it stood in the way of what was coming, which stood in its)
-      if (!(speedOf(q) > 0.5) || a < -5 || a > past + (out || (this.passWait || 0) > 8 ? 15 : 40) || l > 3) continue;
+      if (!(speedOf(q) > 0.5) || a < -5 || a > past + (out || this.runOn || (this.passWait || 0) > 8 ? 15 : 40) || l > 3) continue;
       if (Math.sin(q.yaw) * fx + Math.cos(q.yaw) * fz < -0.5) return false;
     }
     return true;

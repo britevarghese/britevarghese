@@ -19,6 +19,10 @@ const srv = spawn('node', ['server.js', '--no-https', '--config', conf], { cwd: 
 const b = await launch(), cx = await b.newContext(phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : { viewport: { width: 1280, height: 720 } }), p = await cx.newPage(), errs = [];
 p.on('pageerror', (e) => errs.push('[pageerror] ' + e.message)); p.on('console', (m) => { if (m.type() === 'error' && !/50[23]|429/.test(m.text())) errs.push(m.text().slice(0, 300)); });
 await p.addInitScript(`if (!localStorage.getItem('t')) { localStorage.clear(); localStorage.setItem('t', '1'); localStorage.setItem('nightshift.settings', JSON.stringify({version:2,graphics:{quality:'${out ? 'medium' : 'low'}',detectedQuality:'${out ? 'medium' : 'low'}',backend:'webgl2',timeOfDay:'day',weather:'clear'},gameplay:{phoneTold:true,fullscreen:false}})); }`);
+// (stand-ins for the browser's voices and its ear: a headless one has neither)
+await p.addInitScript(`(() => { const S = window.__said = [], V = [{ name: 'Test ml', lang: 'ml-IN' }, { name: 'Test en', lang: 'en-US' }]; class U { constructor(t) { this.text = t; } }
+  Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { getVoices: () => V, speak: (u) => S.push({ text: u.text, lang: u.lang, pitch: u.pitch, rate: u.rate }), cancel() {}, addEventListener() {} } }); window.SpeechSynthesisUtterance = U;
+  window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { window.__ear = this; } abort() { this.onend?.(); } hear(t) { this.onresult({ results: [[{ transcript: t }]] }); this.onend(); } refuse() { this.onerror({ error: 'not-allowed' }); this.onend(); } }; })()`);
 await p.goto(`http://localhost:${port}/`); await p.waitForFunction(() => window.NIGHTSHIFT?.state.mode === 'menu' && window.NIGHTSHIFT.humans?.ready, null, { timeout: 300000 });
 await p.evaluate(() => { const G = window.NIGHTSHIFT, d = G.save.data.story; d.prologueOffered = true; for (const k of ['kl_prologue', 'kl_white_dzire', 'kl_pachalam_pickup', 'kl_spice_route', 'kl_tiger', 'kl_scorpio', 'kl_last_ferry', 'kl_showroom', 'kl_infopark', 'kl_sand_run', 'kl_lorry_war', 'kl_kakkanad_night', 'kl_biju']) d.done[k] = true; G.play(); });
 await p.waitForFunction(() => window.NIGHTSHIFT.state.mode === 'drive', null, { timeout: 180000 });
@@ -58,6 +62,12 @@ r = await run(async () => { [...document.querySelectorAll('.phone-item')].find((
 r = await run(async () => { G.talk.close(); step(2); const x = await G.minds.ring('babu'); step(3); const s = document.querySelector('.story-sub').textContent; return { x, s }; }); t('Babu rings by himself', /ബാബു/.test(r.s) && r.x?.length === 2, r);
 r = await run(async () => { const o = {}; for (const l of ['en', 'ml']) { G.settings.gameplay.language = l; G.talk.open('anitha', { call: true }); o[l] = lines()[0]; o[l + 'c'] = chips()[0]?.textContent; G.talk.close(); } G.story._subtitle('leena', 'Masks.'); o.sub = document.querySelector('.story-sub').textContent; G.story._subtitle(null); G.settings.gameplay.language = 'ml+en'; return { o, bad: ml(o.en.main) || ml(o.enc) || !!o.ml.small || !ml(o.ml.main) || ml(o.sub.replace(/[a-z.: ]/gi, '')) !== true }; }); t('English alone, Malayalam alone', !r.bad, r);
 
+// ---- aloud, and spoken to
+r = await run(async () => { __said.length = 0; const o = {}; for (const id of ['rajan', 'sajan']) { G.talk.open(id, { call: true }); o[id] = __said.at(-1); G.talk.close(); } G.settings.gameplay.voices = false; const n = __said.length; G.talk.open('babu', { call: true }); G.talk.close(); G.settings.gameplay.voices = true; G.settings.gameplay.language = 'en'; G.talk.open('babu', { call: true }); G.talk.close(); G.settings.gameplay.language = 'ml+en'; return { o, quiet: __said.length === n }; });
+t('they speak, in Malayalam, each in a voice of their own', r.o.rajan?.lang === 'ml-IN' && r.o.rajan.pitch < r.o.sajan.pitch && r.o.rajan.rate < r.o.sajan.rate && ml2(r.o.rajan.text), r); t('and not when they\'re told not to', r.quiet, r);
+r = await run(async () => { G.talk.open('sajan', { call: true }); const m = document.querySelector('.talkp-b'), hid = m.classList.contains('hidden'); m.click(); const on = m.classList.contains('on'); __ear.hear('സുഖമാണോ മച്ചാനേ'); await sleep(30); const a = await answered(), L = lines(); m.click(); __ear.refuse(); const off = !m.classList.contains('on'), toast = document.getElementById('toasts').textContent; G.talk.close(); return { hid, on, you: L.at(-2)?.main, a: a.main, off, toast }; });
+t('what\'s said into the microphone is said to them', !r.hid && r.on && r.you === 'സുഖമാണോ മച്ചാനേ' && ml2(r.a), r); t('a microphone refused is told', r.off && /microphone/.test(r.toast), r);
+
 // ---- a decision
 r = await run(async () => { let got = null; G.talk.choose({ en: 'What will you do about Babu?', ml: 'ബാബുവേട്ടന്റെ കാര്യത്തിൽ നീ എന്ത് ചെയ്യും?' }, [{ id: 'a', en: 'Keep his secret. He is a father.', ml: 'ആരോടും പറയില്ല. അയാളൊരു അച്ഛനാണ്.' }, { id: 'b', en: 'Leena has to know the truth.', ml: 'ലീന സത്യം അറിയണം.' }], (x) => { got = x; }); window.__got = () => got; return document.querySelectorAll('.talkp-choice .talkp-chip').length; }); await pic('choice');
 r = await run(() => { const n = document.querySelectorAll('.talkp-choice .talkp-chip').length; document.querySelectorAll('.talkp-choice .talkp-chip')[1].click(); return [n, __got(), !!document.querySelector('.talkp-choice')]; }); t('a decision is made', r[0] === 2 && r[1] === 'b' && !r[2], r);
@@ -79,4 +89,5 @@ if (mind) {
 }
 const e2 = await run(() => errs); t('no errors', errs.length + e2.length === 0, [...errs, ...e2].slice(0, 4));
 console.log(fails ? `${fails} failed` : 'all well'); await b.close(); M?.close(); process.exit(fails ? 1 : 0);
+function ml2(s) { return /[\u0d00-\u0d7f]/.test(s || ''); }
 function sleepy(ms) { return new Promise((r2) => setTimeout(r2, ms)); }

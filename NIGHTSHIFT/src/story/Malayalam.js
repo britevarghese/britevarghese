@@ -4,10 +4,10 @@
 export const ML = {
   // ---- the prologue: The Kayal Job
   'Kayal Mercantile Bank. Opens at ten. The Onam bonus cash came in from Ernakulam last night.': 'കായൽ മെർക്കന്റൈൽ ബാങ്ക്. പത്തുമണിക്ക് തുറക്കും. ഓണം ബോണസിന്റെ കാശ് ഇന്നലെ രാത്രി എറണാകുളത്തുനിന്ന് എത്തി.',
-  'One guard. Sixty-two, ex-army. Asleep after his tea.': 'ഒറ്റ സെക്യൂരിറ്റി. അറുപത്തിരണ്ട് വയസ്സ്, പഴയ പട്ടാളം. ചായ കുടിച്ചാൽ പിന്നെ ഉറക്കാ.',
+  'One guard. Sixty-two, ex-army. Asleep after his tea.': 'ഒറ്റ സെക്യൂരിറ്റി. അറുപത്തിരണ്ട് വയസ്സ്, പഴയ പട്ടാളക്കാരനാ. ചായ കുടിച്ചാൽ പിന്നെ ഉറക്കാ.',
   'Nobody gets hurt. In, strongroom, out. Four minutes.': 'ഒരാൾക്കും ഒന്നും പറ്റരുത്. അകത്ത്, സ്ട്രോങ് റൂം, പുറത്ത്. നാല് മിനിറ്റ്.',
   "I'm the driver. I stay in the car.": 'ഞാൻ ഡ്രൈവറാ. ഞാൻ വണ്ടിയിൽ ഇരുന്നോളാം.',
-  'Not today. Today we need three pairs of hands.': 'ഇന്നില്ല. ഇന്ന് നമുക്ക് മൂന്നാള് തന്നെ വേണം.',
+  'Not today. Today we need three pairs of hands.': 'ഇന്ന് പറ്റില്ല. ഇന്ന് മൂന്നുപേരും അകത്ത് വേണം.',
   'Kathakali masks. Two hundred rupees each at Payyambalam beach.': 'കഥകളി മുഖംമൂടി. പയ്യാമ്പലം ബീച്ചിൽ ഒന്നിന് ഇരുന്നൂറ് രൂപ.',
   "Masks on at the door, not before. Let's go.": 'വാതിൽക്കൽ എത്തിയിട്ട് വെച്ചാൽ മതി, അതിനുമുമ്പ് വേണ്ട. പോകാം.',
   'Masks.': 'മുഖംമൂടി.',
@@ -53,7 +53,7 @@ export const ML = {
   "'Kathakali gang robs Kayal Bank.' Front page of every paper. They have the masks and nothing else.": '"കഥകളിസംഘം കായൽ ബാങ്ക് കൊള്ളയടിച്ചു." എല്ലാ പത്രത്തിലും ഒന്നാം പേജ്. അവരുടെ കൈയിൽ മുഖംമൂടിയല്ലാതെ ഒന്നുമില്ല.',
   'But Sajan came back from Thalassery too soon. Somebody knew him at the Puzhathi railway gate and called the police.': 'പക്ഷേ സജൻ തലശ്ശേരീന്ന് നേരത്തെ ഇങ്ങ് പോന്നു. പുഴാതി റെയിൽവേ ഗേറ്റിൽ ആരോ അവനെ തിരിച്ചറിഞ്ഞു, പോലീസിനെ വിളിച്ചു.',
   'How many?': 'എത്ര പേരുണ്ട്?',
-  'Enough. Get him out, lose them, and bring him here.': 'വേണ്ടത്രയുണ്ട്. അവനെ എടുക്ക്, അവരെ വെട്ടിക്ക്, ഇവിടെ എത്തിക്ക്.',
+  'Enough. Get him out, lose them, and bring him here.': 'കുറച്ചധികമുണ്ട്. അവനെ കൂട്ടി, അവരെ വെട്ടിച്ച്, ഇവിടെ എത്തിക്ക്.',
   'Go, go! The jeep is right behind us!': 'വിട് മച്ചാനേ! ജീപ്പ് തൊട്ടുപിന്നിലുണ്ട്!',
   'Machane, two chases in one week. You are mad.': 'മച്ചാനേ, ഒരാഴ്ചയിൽ രണ്ട് ചേസ്. നിനക്ക് വട്ടാ.',
   'Thirty-two lakhs are no use in a bag under my bed. Firoz in Azhikode can make them clean. Go and see him.': 'കട്ടിലിനടിയിൽ കിടന്നാൽ ആ മുപ്പത്തിരണ്ട് ലക്ഷം കൊണ്ട് കാര്യമില്ല. അഴീക്കോട്ടെ ഫിറോസിന് അത് വെളുപ്പിക്കാൻ പറ്റും. ഒന്ന് പോയി കാണ്.',
@@ -67,8 +67,8 @@ export const ML = {
   "'Tiger' Shibu is telling every crew from Payyanur to Thalassery that the Kayal job was his.": '"കടുവ" ഷിബു പയ്യന്നൂർ തൊട്ട് തലശ്ശേരി വരെ പറഞ്ഞു നടക്ക്വാ, കായൽ പണി അവന്റേതായിരുന്നൂന്ന്.',
   "Let the police look at him. But now he wants a race through Talap. Winner takes the other crew's corner.": 'പോലീസ് അവനെ നോക്കിക്കോട്ടെ. പക്ഷേ ഇപ്പോ അവന് തളാപ്പിലൂടെ ഒരു റേസ് വേണം. ജയിക്കുന്നവർക്ക് മറ്റേ ടീമിന്റെ ഏരിയ.',
   "Then let's take it.": 'എന്നാ നമുക്കത് എടുക്കാം.',
-  '...Fine. It is only one corner.': '...ശരി. ഒരു മൂലയല്ലേ പോയുള്ളൂ.',
-  'It is never only one corner. Nice driving.': 'അതൊരിക്കലും ഒരു മൂലയിൽ നിൽക്കില്ല. നന്നായി ഓടിച്ചു.',
+  '...Fine. It is only one corner.': '...ശരി. ഒരു ഏരിയയല്ലേ പോയുള്ളൂ.',
+  'It is never only one corner. Nice driving.': 'അത് ഒരു ഏരിയയിൽ ഒന്നും നിൽക്കില്ല. നന്നായി ഓടിച്ചു.',
   // ---- Black Scorpio
   "Shibu's boys took a full load of my spare parts. Bad loser.": 'ഷിബുവിന്റെ പിള്ളേര് ന്റെ സ്പെയർ പാർട്സ് മൊത്തം കൊണ്ടുപോയി. തോറ്റാ സഹിക്കാത്തോൻ.',
   "They're driving it out past Chovva right now in a black Scorpio. Not ours. Ours is green now.": 'ഇപ്പോ ഒരു കറുത്ത സ്കോർപിയോയിൽ ചൊവ്വ കടന്ന് പോവ്വാ. നമ്മുടേതല്ല. നമ്മുടേത് പച്ചയാ.',
@@ -88,7 +88,7 @@ export const ML = {
   'Firoz says you deliver things without asking questions. Good. I sell cars. Very clean cars.': 'ഒന്നും ചോദിക്കാതെ സാധനം എത്തിച്ചുതരുന്ന ആളാണെന്ന് ഫിറോസ് പറഞ്ഞു. നന്നായി. ഞാൻ വണ്ടി വിൽക്കും. നല്ല ക്ലീൻ വണ്ടി.',
   'A customer in Pallipram stopped paying for his red Brezza. The bank wants it back. So do I, first.': 'പള്ളിപ്രത്തെ ഒരു കസ്റ്റമർ ചുവന്ന ബ്രെസ്സയുടെ അടവ് നിർത്തി. ബാങ്കിന് വണ്ടി വേണം. അതിനുമുമ്പ് എനിക്ക് വേണം.',
   'Bring it to my yard. Not one scratch: I can sell it again by Friday.': 'യാർഡിലേക്ക് കൊണ്ടുവാ. ഒരു പോറൽ പറ്റരുത്. വെള്ളിയാഴ്ചയ്ക്കകം ഞാനത് വീണ്ടും വിൽക്കും.',
-  'Showroom condition. You will go far, driver.': 'ഷോറൂം കണ്ടീഷൻ. നീ കേറിപ്പോകും ഡ്രൈവറേ.',
+  'Showroom condition. You will go far, driver.': 'ഷോറൂം കണ്ടീഷൻ. നീ രക്ഷപ്പെടും ഡ്രൈവറേ.',
   // ---- Airport Shuttle
   'Somebody is buying my cars with money from the airport contracts. I want to know who.': 'എയർപോർട്ട് കോൺട്രാക്ടിന്റെ കാശും കൊണ്ട് ആരോ എന്റെ വണ്ടി വാങ്ങുന്നുണ്ട്. ആരാന്ന് എനിക്കറിയണം.',
   'A white Ertiga leaves Varam every evening with the cash. Follow it. Do not get seen.': 'എല്ലാ വൈകുന്നേരവും വാരത്തുനിന്ന് ഒരു വെള്ള എർട്ടിഗ കാശുമായി പോകും. പിന്നാലെ വിട്ടോ. കണ്ണിൽ പെടരുത്.',
@@ -247,11 +247,11 @@ export const TODO = {
 };
 
 // the names, as they're written over what's said
-export const NAMES = { you: 'നീ', babu: 'ബാബു', leena: 'ലീന', firoz: 'ഫിറോസ്', shibu: "'കടുവ' ഷിബു", mathew: 'എസ്.ഐ മാത്യു', sajan: 'സജൻ', anitha: 'അനിത', rajan: 'രാജൻ', biju: 'ബിജു', customer: 'ഇടപാടുകാരൻ', guard: 'സെക്യൂരിറ്റി', manager: 'മാനേജർ', nandini: 'ഡി.വൈ.എസ്.പി നന്ദിനി', unni: 'ഉണ്ണി' };
+export const NAMES = { you: 'ഡ്രൈവർ', babu: 'ബാബു', leena: 'ലീന', firoz: 'ഫിറോസ്', shibu: "'കടുവ' ഷിബു", mathew: 'എസ്.ഐ മാത്യു', sajan: 'സജൻ', anitha: 'അനിത', rajan: 'രാജൻ', biju: 'ബിജു', customer: 'ഇടപാടുകാരൻ', guard: 'സെക്യൂരിറ്റി', manager: 'മാനേജർ', nandini: 'ഡി.വൈ.എസ്.പി നന്ദിനി', unni: 'ഉണ്ണി' };
 
 // the missions' names
 export const TITLES = {
-  kl_prologue: 'കായൽ ബാങ്ക്', kl_white_dzire: 'വെള്ള ഡിസയർ', kl_pachalam_pickup: 'പുഴാതി ഗേറ്റ്', kl_spice_route: 'സുഗന്ധവ്യഞ്ജന പാത', kl_tiger: 'കടുവയുടെ വാൽ', kl_scorpio: 'കറുത്ത സ്കോർപിയോ', kl_last_ferry: 'അവസാന ബോട്ട്',
+  kl_prologue: 'കായൽ ബാങ്ക്', kl_white_dzire: 'വെള്ള ഡിസയർ', kl_pachalam_pickup: 'പുഴാതി ഗേറ്റ്', kl_spice_route: 'സ്പൈസ് റൂട്ട്', kl_tiger: 'കടുവയുടെ വാൽ', kl_scorpio: 'കറുത്ത സ്കോർപിയോ', kl_last_ferry: 'അവസാന ബോട്ട്',
   kl_showroom: 'ഷോറൂം കണ്ടീഷൻ', kl_infopark: 'എയർപോർട്ട് ഷട്ടിൽ', kl_sand_run: 'മണൽവണ്ടി', kl_lorry_war: 'ലോറിയുദ്ധം', kl_kakkanad_night: 'ചിറക്കൽ രാത്രി', kl_biju: 'കറുത്ത പണം, വെള്ള സ്കോർപിയോ',
   kl_photo: 'ആ ഫോട്ടോ', kl_forty_days: 'നാൽപ്പത് ദിവസം', kl_father: 'ഒരച്ഛൻ', kl_crime_branch: 'ക്രൈംബ്രാഞ്ച്', kl_tiger_word: 'കടുവയുടെ വാക്ക്', kl_convoy: 'മണലിനടിയിൽ', kl_theyyam: 'തെയ്യത്തിന്റെ രാത്രി',
 };

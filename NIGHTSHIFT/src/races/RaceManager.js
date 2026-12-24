@@ -393,7 +393,6 @@ export class RaceManager {
     }
     // --- opponents ---
     const playerProg = this._progress(race.gate, race.lap, p.x, p.z);
-    const obstacles = game.traffic ? game.traffic.cars : [];
     for (const o of race.opponents) {
       if (!o.finished) {
         const prog = this._progress(o.gate, o.lap, o.v.state.x, o.v.state.z);
@@ -404,7 +403,7 @@ export class RaceManager {
         // Kerala: rivals out of sight glide along the race line (narrow roads, canal walls and autos would
         // otherwise pin the driving AI); in sight they drive for real
         if (this.world.kerala && this._gliding(o)) this._glide(o, dt);
-        else o.ai.update(dt, obstacles);
+        else o.ai.update(dt, game.traffic ? game.traffic.standing(o.v) : []);
         if (o.gliding) { /* placed by _glide */ } else if (o.ai.needsReset && this.world.kerala) this._backOnRoute(o);
         else if (o.ai.needsReset && game.recoverAI(o.v, o.ai)) { const r = o.ai.route, idx = o.ai.idx; o.ai.route = r; o.ai.idx = idx; }
         if (gates.length && o.gate < gates.length && this._crossed(gates[o.gate], o.prev, o.v.state)) {

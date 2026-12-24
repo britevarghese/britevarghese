@@ -616,6 +616,10 @@ export class TrafficManager {
     return L;
   }
 
+  // the same for one in a race: the traffic, and only what's standing in the road beside it (the player stopped, a patrol
+  // car). Those it races it races, it doesn't queue behind them
+  standing(me) { return this.others(me).filter((o) => !o.of || o.v < 3); }
+
   // cars that each wait for the next, round in a ring back to the first (three at a small junction in Kannur, each across
   // the next one's way, stood till an officer came): after 8 s the drivers sort it out among themselves, one goes and
   // the others hold for it, as when an officer waves; if that didn't free it, another of them has a go
