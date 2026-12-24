@@ -79,11 +79,12 @@ Useful endpoints: `/api/health` (status and uptime) and `/api/config` (server na
 
 In Kerala the people of the story, and anybody you stop in the street, can be thought for by a language model (Claude): they answer whatever you say to them, in Malayalam, each as the person they are, and remember you. Without it they answer with the lines written for them, and nothing is sent anywhere.
 
-It needs an API key of your own from <https://platform.claude.com>, and each answer costs its owner a little (very roughly one US cent with the default model).
+It needs an API key of your own from <https://platform.claude.com>, and each answer costs its owner a little (very roughly one or two US cents with the default model; the script below measures it).
 
 1. In the game's folder: `npm install --omit=dev` (fetches one package, `@anthropic-ai/sdk`).
 2. Give the server the key and start it: `ANTHROPIC_API_KEY=... node server.js` (Windows: `set ANTHROPIC_API_KEY=...`, then `start.bat`). On Render: *Environment > Add Environment Variable*, `ANTHROPIC_API_KEY`. The key stays on the server; browsers never see it. Don't put it in `config.json` or in the repository.
 3. `http://localhost:3000/api/mind` says `{"on":true}`, or why not.
+4. To read what they say before anybody plays: `node tools/dev/mindtry.mjs` holds a few short talks with the real model and prints them in both languages, with the time and the tokens they took (16 answers).
 
 `config.json` can hold `"mind": { "enabled": true, "model": "claude-opus-5-6", "effort": "low", "perMinute": 14, "perDay": 1500 }`: so many answers a minute for one player, so many a day for everybody together (then the written lines take over till midnight UTC). `perDay` is what caps the cost. A cheaper model (`claude-haiku-5-5`) can be named there; try its Malayalam first. Behind another host's proxy, add `"proxy": true` so that players are told apart.
 
