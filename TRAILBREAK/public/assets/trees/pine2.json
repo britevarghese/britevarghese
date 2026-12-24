@@ -1,0 +1,41 @@
+{
+ "name": "pine2",
+ "height": 1,
+ "radius": 0.2015,
+ "round": 0.1,
+ "groups": [
+  {
+   "kind": "bark",
+   "vertices": 1072,
+   "indices": 4104,
+   "position": 0,
+   "normal": 12864,
+   "uv": 16080,
+   "ao": 24656,
+   "index": 25728,
+   "map": "bark_pine_bark_9511109_color.webp",
+   "normalMap": "bark_pine_bark_normal.webp",
+   "mapSize": [
+    512,
+    512
+   ]
+  },
+  {
+   "kind": "leaf",
+   "vertices": 3537,
+   "indices": 9432,
+   "position": 33936,
+   "normal": 76380,
+   "uv": 86992,
+   "ao": 115288,
+   "index": 118828,
+   "map": "pine2_leaf_color.webp",
+   "normalMap": "pine2_leaf_normal.webp",
+   "mapSize": [
+    1024,
+    1024
+   ],
+   "alphaCutoff": 0.35
+  }
+ ]
+}

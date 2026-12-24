@@ -1,0 +1,41 @@
+{
+ "name": "oak",
+ "height": 1,
+ "radius": 0.4375,
+ "round": 0.1,
+ "groups": [
+  {
+   "kind": "bark",
+   "vertices": 3228,
+   "indices": 13638,
+   "position": 0,
+   "normal": 38736,
+   "uv": 48420,
+   "ao": 74244,
+   "index": 77472,
+   "map": "bark_jolcham_oak_bark_01_100101010_color.webp",
+   "normalMap": "bark_jolcham_oak_bark_01_normal.webp",
+   "mapSize": [
+    512,
+    512
+   ]
+  },
+  {
+   "kind": "leaf",
+   "vertices": 5400,
+   "indices": 14400,
+   "position": 104748,
+   "normal": 169548,
+   "uv": 185748,
+   "ao": 228948,
+   "index": 234348,
+   "map": "oak_leaf_color.webp",
+   "normalMap": "oak_leaf_normal.webp",
+   "mapSize": [
+    1024,
+    1024
+   ],
+   "alphaCutoff": 0.35
+  }
+ ]
+}

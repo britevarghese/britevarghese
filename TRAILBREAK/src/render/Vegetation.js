@@ -6,59 +6,43 @@
 import * as THREE from 'three';
 
 /**
- * The species of each map's trees: kinds (one model each; `derived` ones are made from another), how the world's tree
+ * The species of each map's trees: kinds (one model each), how the world's tree
  * types map onto them (with the tree's height and a random number), how wide each grows for its height, where its
  * crown is (for the leaves' rounded lighting), and how close (as a fraction of the full-model range) the heavy models
  * are drawn in full.
  */
+// (how wide the hot country's trees grow for their height, how much sky their pictures let through past what the models
+// themselves do, and how near the heavy ones are drawn whole)
+const WIDE = { jungle: 1.2, jungle2: 1.2, mango: 1.15, peepal: 1.2, rubber: 0.85, bamboo: 0.85, coconut: 0.95 }, FULL = { jungle: 0.05, jungle2: 0.05, mango: 0.045, peepal: 0.05, rubber: 0.05 }, HEAVY = { jungle: 0.6, jungle2: 0.6, mango: 0.75, peepal: 0.7 };
 export const TREE_SETS = {
-  // Ashwood: pine, fir and spruce (the tall firs), birch by the water, and dead trees (the spruce without its needles)
+  // Ashwood: pines (two kinds), fir and spruce (the tall firs), birch by the water and oaks among them, and dead trees
   ashwood: {
-    kinds: ['pine', 'fir', 'spruce', 'birch', 'snag'],
+    kinds: ['pine', 'fir', 'spruce', 'birch', 'snag', 'pine2', 'oak'],
     // how much of the sky shows through each one's leaves a way off (its picture's: makeCards), of 0.5 at most
-    open: { pine: 0.42, birch: 0.45, fir: 0.26, spruce: 0.26 },
-    kindOf: (t, h, r) => (t === 0 ? 0 : t === 1 ? (h > 17 || r < 0.45 ? 2 : 1) : t === 2 ? 3 : 4),
-    derived: { snag: (a) => ({ name: 'snag', radius: a.spruce.radius * 0.8, groups: a.spruce.groups.filter((g) => g.kind === 'bark') }) },
+    open: { pine: 0.16, pine2: 0.16, birch: 0.12, oak: 0.06, fir: 0.1, spruce: 0.1 }, near: { oak: 0.8 },
+    kindOf: (t, h, r) => (t === 0 ? (r < 0.5 ? 5 : 0) : t === 1 ? (h > 17 || r < 0.45 ? 2 : 1) : t === 2 ? (r < 0.2 ? 6 : 3) : 4),
   },
   // the frozen north (world/maps/snowland.js; made by tools/snowtrees.py): tall narrow spruce and broader fir under
   // months of snow, bare birch white with rime, dead stems; planted by Ashwood's types
   frost: {
     // (snowed: their snow is painted on them, and none is laid over it)
-    kinds: ['snowspruce', 'snowfir', 'snowbirch', 'snag'], needs: ['spruce'], snowed: true,
+    kinds: ['snowspruce', 'snowfir', 'snowbirch', 'snag'], snowed: true,
     open: { snowspruce: 0.12, snowfir: 0.12, snowbirch: 0.5 },
     crown: { snowspruce: 0.45, snowfir: 0.42 },
     kindOf: (t, h, r) => (t === 1 || (t === 0 && r < 0.3) ? 1 : t < 3 ? 0 : t === 3 ? 2 : 3),
-    derived: { snag: (a) => ({ name: 'snag', radius: a.spruce.radius * 0.8, groups: a.spruce.groups.filter((g) => g.kind === 'bark') }) },
   },
-  // Kerala: coconut palms, the rainforest's giants, mango and jack trees, rubber (and the estates' shade trees),
-  // banana and bamboo; the tree types are the kinds
+  // Kerala: coconut palms, the rainforest's giants (two kinds), mango and jack trees, peepals with their roots hung to the
+  // ground, rubber (and the estates' shade trees), banana and bamboo; the tree types are the first six kinds
   kerala: {
-    kinds: ['coconut', 'jungle', 'mango', 'rubber', 'banana', 'bamboo'],
-    kindOf: (t) => t,
-    width: { rubber: 0.62, bamboo: 0.85, coconut: 0.95 },
-    crown: { coconut: 0.86, banana: 0.62, bamboo: 0.6 },
-    // (the rainforest's giants and the mango trees are the heaviest models, and the shola stands thick with them)
-    near: { jungle: 0.5, mango: 0.75 },
-    // the giants' hanging moss left off: near-white wisps that blur into pale grey sheets a little way off (hung over
-    // the roads like ghosts of trees) and thin to nothing as you come up to them. Its own materials, and in the two
-    // leaf atlases the strip of it across their tops (the cards drawn wholly from above v = 0.295)
-    // And their lianas (material 3, nothing else): 370 dark strands hanging from the crown's edge to a few metres off
-    // the ground, a few metres out from the trunk, that over a road read from a little way off as thin trunks standing
-    // in it.
-    skip: { jungle: [1, 3, 5, 7] },
-    cut: { jungle: { 4: 0.295, 6: 0.295 } },
+    kinds: ['coconut', 'jungle', 'mango', 'rubber', 'banana', 'bamboo', 'jungle2', 'peepal'],
+    kindOf: (t, h, r) => (t === 1 && r < 0.45 ? 6 : t === 2 && r < 0.28 ? 7 : t),
+    width: WIDE, crown: { coconut: 0.86, banana: 0.62, bamboo: 0.6 }, near: HEAVY, open: FULL,
   },
-  // the monsoon forest (world/maps/monsoon.js): Kerala's trees, and dead trunks standing in its swamps and slides (the
-  // spruce's without its needles, as Ashwood's: `needs`, the model it is made from)
+  // the monsoon forest (world/maps/monsoon.js): Kerala's trees, and dead trunks standing in its swamps and slides
   monsoon: {
-    kinds: ['coconut', 'jungle', 'mango', 'rubber', 'banana', 'bamboo', 'snag'], needs: ['spruce'],
-    kindOf: (t) => t,
-    width: { rubber: 0.62, bamboo: 0.85, coconut: 0.95 },
-    crown: { coconut: 0.86, banana: 0.62, bamboo: 0.6 },
-    near: { jungle: 0.5, mango: 0.75 },
-    skip: { jungle: [1, 3, 5, 7] },
-    cut: { jungle: { 4: 0.295, 6: 0.295 } },
-    derived: { snag: (a) => ({ name: 'snag', radius: a.spruce.radius * 0.8, groups: a.spruce.groups.filter((g) => g.kind === 'bark') }) },
+    kinds: ['coconut', 'jungle', 'mango', 'rubber', 'banana', 'bamboo', 'snag', 'jungle2', 'peepal'],
+    kindOf: (t, h, r) => (t === 1 && r < 0.45 ? 7 : t === 2 && r < 0.28 ? 8 : t),
+    width: WIDE, crown: { coconut: 0.86, banana: 0.62, bamboo: 0.6 }, near: HEAVY, open: FULL,
   },
   // Lalghati Canyon: acacias (babul) spreading their flat crowns, thor (the candelabra spurge, the Deccan's cactus) in
   // the rocks, and dead trees; the tree types are the kinds. (The spurge's flowers left off: cards drawn blended, that
@@ -67,13 +51,13 @@ export const TREE_SETS = {
   dunes: {
     kinds: ['acacia', 'thor', 'deadtree', 'coconut'],
     kindOf: (t) => t,
-    crown: { acacia: 0.72, thor: 0.35, coconut: 0.86 }, width: { coconut: 0.95 },
+    open: { acacia: 0.06 }, crown: { acacia: 0.72, thor: 0.35, coconut: 0.86 }, width: { coconut: 0.95 },
     skip: { thor: [4] },
   },
   canyon: {
     kinds: ['acacia', 'thor', 'deadtree'],
     kindOf: (t) => t,
-    crown: { acacia: 0.72, thor: 0.35 },
+    open: { acacia: 0.06 }, crown: { acacia: 0.72, thor: 0.35 },
     skip: { thor: [4] },
   },
 };
@@ -153,8 +137,7 @@ export async function loadTrees(set = TREE_SETS.ashwood, base = 'assets/trees/')
     return t;
   };
   const out = {};
-  const sources = [...set.kinds.filter((k) => !set.derived?.[k]), ...(set.needs || [])];
-  await Promise.all(sources.map(async (name) => {
+  await Promise.all(set.kinds.map(async (name) => {
     const [info, bin] = await Promise.all([
       fetch(base + name + '.json').then((r) => r.json()),
       fetch(base + name + '.bin').then((r) => r.arrayBuffer()),
@@ -174,22 +157,27 @@ export async function loadTrees(set = TREE_SETS.ashwood, base = 'assets/trees/')
       g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(bin, gr.position, gr.vertices * 3), 3));
       g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(bin, gr.normal, gr.vertices * 3), 3, true));
       g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      // how much light gets in to each corner: worked out as the tree was grown (tools/growtrees.py), or, for those that came
+      // without, the inner crown and the low branches darker, and the trunk's foot
+      const ao = gr.ao !== undefined ? new Uint8Array(bin, gr.ao, gr.vertices) : new Uint8Array(gr.vertices), P = g.attributes.position, c1 = (x, a = 0) => Math.min(1, Math.max(a, x));
+      if (gr.ao === undefined) for (let v = 0; v < ao.length; v++) ao[v] = 255 * (gr.kind === 'leaf' ? c1(0.5 + 0.75 * Math.hypot(P.getX(v), P.getZ(v)) / info.radius, 0.5) * (0.78 + 0.22 * c1(P.getY(v) * 1.4 - 0.2)) : 0.7 + 0.3 * c1(P.getY(v) * 3));
+      g.setAttribute('ao', new THREE.BufferAttribute(ao, 1, true));
       g.setIndex(new THREE.BufferAttribute(index, 1));
       g.computeBoundingSphere();
       return {
-        kind: gr.kind, geometry: g, alphaCutoff: gr.alphaCutoff || 0,
+        // (round: how far its leaves are lit as one round crown, not as each hangs)
+        kind: gr.kind, geometry: g, alphaCutoff: gr.alphaCutoff || 0, round: info.round ?? 0.62, grown: gr.ao !== undefined,
         map: gr.map ? await tex(gr.map, true) : null, normalMap: gr.normalMap ? await tex(gr.normalMap, false) : null,
       };
     }));
     out[name] = { name, radius: info.radius, groups };
   }));
-  for (const [name, make] of Object.entries(set.derived || {})) out[name] = make(out);
   return out;
 }
 
 // ---------------------------------------------------------------- shaders
 /** Wind, a soft rounded crown and light through the leaves, added to a standard material. */
-function treeMaterial(group, uniforms, radius, impostorBake = false, crownY = 0.62, fade = null) {
+export function treeMaterial(group, uniforms, radius, impostorBake = false, crownY = 0.62, fade = null) {
   const leaf = group.kind === 'leaf';
   const mat = new THREE.MeshStandardMaterial({
     map: group.map, normalMap: group.normalMap, roughness: leaf ? 0.8 : 0.93, metalness: 0,
@@ -204,8 +192,8 @@ function treeMaterial(group, uniforms, radius, impostorBake = false, crownY = 0.
     sh.uniforms.uTime = uniforms.uTime;
     sh.uniforms.uSunDirW = uniforms.uSunDirW;
     sh.uniforms.uSunColor = uniforms.uSunColor;
-    sh.uniforms.uRadius = { value: radius };
     sh.uniforms.uCrownY = { value: crownY };
+    sh.uniforms.uRound = { value: group.round ?? 0.62 };
     sh.uniforms.uLod = uniforms.uLod;
     sh.uniforms.uSnowY = uniforms.uSnowY || NO_SNOW;
     if (fade) sh.uniforms.uFade = fade;
@@ -214,8 +202,9 @@ function treeMaterial(group, uniforms, radius, impostorBake = false, crownY = 0.
       .replace('#include <common>', `#include <common>
 varying vec3 vSeeW;
 uniform float uTime;
-uniform float uRadius;
 uniform float uCrownY;
+uniform float uRound;
+attribute float ao;
 uniform vec2 uFade;
 uniform vec2 uLod;
 varying float vAO;
@@ -224,7 +213,7 @@ varying float vFade;`)
 ${leaf ? `{
   // leaves lit as a rounded crown, not as the flat cards they are
   vec3 radial = normalize(vec3(position.x, (position.y - uCrownY) * 0.55, position.z) + vec3(0.0, 0.06, 0.0));
-  objectNormal = normalize(mix(objectNormal, radial, 0.62));
+  objectNormal = normalize(mix(objectNormal, radial, uRound));
 }` : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 {
@@ -249,8 +238,7 @@ ${leaf && !impostorBake ? '  transformed += normal * sin(uTime * 6.0 + dot(posit
   sw = instanceMatrix * sw;
 #endif
   vSeeW = (modelMatrix * sw).xyz;
-  // inner crown and low branches in their own shade
-  vAO = ${leaf ? 'clamp(0.5 + 0.75 * length(position.xz) / uRadius, 0.5, 1.0) * mix(0.78, 1.0, clamp(position.y * 1.4 - 0.2, 0.0, 1.0))' : 'mix(0.7, 1.0, clamp(position.y * 3.0, 0.0, 1.0))'};
+  vAO = ao;
 }`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
@@ -273,7 +261,12 @@ ${impostorBake ? '' : `if (uSeeR > 0.0) {
 }`}
 if (ign(gl_FragCoord.xy) >= keep) discard;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-diffuseColor.rgb *= vAO;`)
+diffuseColor.rgb *= vAO;
+${leaf ? `{
+  // (shrunk, a leaf's picture is half gaps, and thinned away to specks a little way off: filled out by as much as it is shrunk)
+  vec2 d = fwidth(vMapUv * vec2(textureSize(map, 0)));
+  diffuseColor.a *= 1.0 + 0.28 * clamp(log2(max(d.x, d.y)), 0.0, 4.0);
+}` : ''}`)
       // both sides of a leaf card face out of the crown (don't flip the normal on back faces)
       .replace('#include <normal_fragment_begin>', leaf ? `#include <normal_fragment_begin>
 normal = normalize(vNormal);` : '#include <normal_fragment_begin>')
@@ -291,7 +284,7 @@ ${leaf ? `{
   reflectedLight.indirectDiffuse += diffuseColor.rgb * uSunColor * back * 0.55 * vAO;
   // (and some of it comes through whichever way they're seen, passed on from leaf to leaf: without it the shaded side
   // of a crown was black against the sky)
-  reflectedLight.indirectDiffuse += diffuseColor.rgb * uSunColor * vec3(0.1, 0.11, 0.06) * vAO;
+  reflectedLight.indirectDiffuse += diffuseColor.rgb * uSunColor * vec3(0.145, 0.165, 0.075) * sqrt(vAO);
   // (a leaf mirrors the sky no more than its waxy face does, and most are turned other ways: with a smooth card's sheen
   // the crowns came out silvery)
   reflectedLight.indirectSpecular *= 0.3 * vAO; reflectedLight.directSpecular *= 0.5;
@@ -310,15 +303,14 @@ function bakeColorMaterial(group, asset) {
   const mat = new THREE.MeshBasicMaterial({ map: group.map, alphaTest: leaf ? Math.max(0.3, group.alphaCutoff) : 0, side: leaf ? THREE.DoubleSide : THREE.FrontSide });
   mat.customProgramCacheKey = () => `treebake ${leaf ? 1 : 0}`;
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uRadius = { value: asset.radius };
     sh.uniforms.uCrownB = { value: crownBottom(asset) };
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
-uniform float uRadius;
+attribute float ao;
 uniform float uCrownB;
 varying float vAO;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-vAO = ${leaf ? 'clamp(0.5 + 0.75 * length(position.xz) / uRadius, 0.5, 1.0) * mix(0.78, 1.0, clamp(position.y * 1.4 - 0.2, 0.0, 1.0))'
+vAO = ${leaf ? 'ao'
     : 'mix(0.85, 1.0, clamp(position.y * 3.0, 0.0, 1.0)) * mix(0.82, 1.0, smoothstep(uCrownB - 0.12, uCrownB + 0.06, position.y))'};`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vAO;')
@@ -382,13 +374,13 @@ function lessGeometry(group, how) {
 function bakeNormalMaterial(group, open = 0.15) {
   const leaf = group.kind === 'leaf';
   return new THREE.ShaderMaterial({
-    uniforms: { map: { value: group.map }, cutoff: { value: leaf ? Math.max(0.3, group.alphaCutoff) : 0 } },
+    uniforms: { map: { value: group.map }, cutoff: { value: leaf ? Math.max(0.3, group.alphaCutoff) : 0 }, uRound: { value: group.round ?? 0.62 } },
     side: leaf ? THREE.DoubleSide : THREE.FrontSide,
     vertexShader: /* glsl */`
-      varying vec3 vN; varying vec2 vUv;
+      varying vec3 vN; varying vec2 vUv; uniform float uRound;
       void main() {
         vec3 n = normal;
-        ${leaf ? 'vec3 radial = normalize(vec3(position.x, (position.y - 0.62) * 0.55, position.z) + vec3(0.0, 0.06, 0.0)); n = normalize(mix(n, radial, 0.62));' : ''}
+        ${leaf ? 'vec3 radial = normalize(vec3(position.x, (position.y - 0.62) * 0.55, position.z) + vec3(0.0, 0.06, 0.0)); n = normalize(mix(n, radial, uRound));' : ''}
         vN = normalize(normalMatrix * n);
         vUv = uv;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
@@ -695,7 +687,7 @@ diffuseColor.rgb *= vTint;
 // sky is let through them again (open: how much of it), in gaps a leaf or two across but no finer than the screen can
 // show, each size giving way to the next as the tree recedes; and the leaves between them lighter and darker
 vec4 nA = texture2D(uNormalAtlas, uvA), nB = texture2D(uNormalAtlas, uvB);
-float cover = max(wA + wB, 1e-4), open = clamp(1.0 - (nA.a * (1.0 - vW) + nB.a * vW) / cover, 0.0, 0.5), leaf = smoothstep(0.04, 0.14, open);
+float cover = max(wA + wB, 1e-4), open = clamp(1.0 - (nA.a * (1.0 - vW) + nB.a * vW) / cover, 0.0, 0.5), leaf = smoothstep(0.01, 0.03, open), holes = smoothstep(0.05, 0.16, open);
 float leafN = 0.5;
 if (leaf > 0.0) {
   float px = max(length(fwidth(vLeafP.xy)), 1e-4), lod = max(0.0, log2(px * 1.5 / 0.14)), l0 = floor(lod);
@@ -703,7 +695,7 @@ if (leaf > 0.0) {
   leafN = mix(ln(q0), ln(q0 * 0.5 + 17.3), lod - l0);
   // (far off, where a gap would be half a metre and more: thinned evenly)
   float even = smoothstep(0.25, 0.8, px), cut = 0.5 + (0.5 - open) * 0.62;
-  diffuseColor.a *= mix(1.0, mix(1.0 - smoothstep(cut - 0.08, cut + 0.08, leafN), 1.0 - open * 0.8, even), leaf);
+  diffuseColor.a *= mix(1.0, mix(1.0 - smoothstep(cut - 0.08, cut + 0.08, leafN), 1.0 - open * 0.8, even), holes);
   diffuseColor.rgb *= mix(1.0, mix(0.45 + 0.95 * ln(q0 + 41.7), 0.9, 0.6 * even), leaf);
 }`)
         // (as much of the pixel as the leaves cover, not all or none of it)

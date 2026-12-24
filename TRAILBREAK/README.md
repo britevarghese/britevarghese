@@ -34,7 +34,7 @@ Chrome, Edge or Firefox.
   real 3D models, the boulders are built from code, and so are the buildings, of photographed wood, stone and iron. The ground wears photo-scanned textures (grass,
   pine-needle forest floor, trail dirt, gravel, rock, mud, sand, snow, river stones; for Kerala red laterite, granite,
   red mud, the leaf litter and the roads; for the coast clean tarmac: 9 MB in all), blended per metre by their height
-  maps. The trees are ten real species (game models, 5 MB): the full model close up, and beyond that pictures of it
+  maps. The trees are sixteen kinds, most of them grown for the game out of scanned leaves and bark (10 MB; see [The trees](#the-trees)): the full model close up, and beyond that pictures of it
   rendered from eight sides when the game starts, each far tree showing the one from the side you see its model from (so
   it doesn't change shape, or lean another way, as its model takes over when you drive up).
   Meadow grass grows in tufts around you, the sky has drifting clouds and stars, and everything is lit by (and the paint
@@ -2441,6 +2441,24 @@ their own size and four times it, one over the other, so there is always a crack
 dark with damp and moss. A mountain's side has the same at forty and at a hundred and forty metres, for its buttresses
 and clefts. Boulders are cracked the same way. Earth and tarmac no longer hang on walls too steep for them to lie on.
 
+### The trees
+
+The pines, firs, spruces, birches and oaks of the north, the mango, the peepal with its roots hung to the ground, the
+rainforest's giants on their buttresses, the rubber and the canyon's flat acacias are grown by `tools/growtrees.py`:
+
+- **Real leaves.** Leaves photographed one by one (ambientCG's scans) are laid along twigs into sprays, some hundreds to a
+  spray, each lighter or darker, turned its own way and shading the one under it; the firs and spruces have scanned twigs.
+  The bark is scanned too (Poly Haven).
+- **Grown, not drawn.** Each bough reaches for the nearest empty part of the crown its species fills, and is as thick as what
+  it carries; the great limbs fork where that tree's do. Some 600 sprays hang on a tree, 5,000 to 11,000 triangles, no more
+  than the models they took over from.
+- **Light in the crown.** Every leaf knows how much hangs over it and outside it, so a crown is light at its skin and dark
+  within; each head of leaves is lit as a round thing; and the sun comes through the leaves.
+- **Full a way off.** A leaf's picture is half gaps, and shrunk it thinned to dark specks against the sky; now it is filled
+  out by as much as it is shrunk. The pictures that stand for far trees let through only the sky the crowns do.
+
+`public/trees.html` shows them side by side: `row(['mango', 'peepal'], { h: 14 })`.
+
 ### People about the place
 
 They stand as people do: settled on one leg for a while and then the other, the free foot turned out, their hands in
@@ -2628,9 +2646,9 @@ Geological Survey (NASA/NGA; public domain), via the AWS Terrain Tiles (Mapzen);
 `public/assets/maps/coast/CREDITS.md`. Engine sounds: see `public/assets/audio/CREDITS.md` (Freesound, CC0, CC BY 3.0
 and 4.0; built with `tools/sounds/build_grains.py`). Ground textures: CC0 scans from Poly Haven and ambientCG, see
 `public/assets/ground/CREDITS.md` (packed with `tools/ground.py`). The buildings' surfaces and the things in the yards: CC0 scans
-from Poly Haven, see `public/assets/build/CREDITS.md` and `public/assets/yard/CREDITS.md` (packed with `tools/surfaces` and `tools/yards`). Tree models: pine, fir, spruce, birch, coconut palm,
-oak (as mango), elm (as rubber), banana, bamboo, acacia and the old dead tree by evolveduk, the jungle tree by
-kobaltsecond6c7d6150917a4267, and the candelabra spurge (as thor) by PlantCatalog, on Sketchfab, CC BY 4.0, see `public/assets/trees/CREDITS.md` (converted with `tools/trees.py`). three.js is MIT licensed
+from Poly Haven, see `public/assets/build/CREDITS.md` and `public/assets/yard/CREDITS.md` (packed with `tools/surfaces` and `tools/yards`). Trees: grown with
+`tools/growtrees.py` out of CC0 scans from ambientCG (leaves) and Poly Haven (bark); the coconut palm, banana, bamboo, the snowy birch and
+the old dead tree by evolveduk, and the candelabra spurge (as thor) by PlantCatalog, on Sketchfab, CC BY 4.0 (converted with `tools/trees.py`): see `public/assets/trees/CREDITS.md`. three.js is MIT licensed
 (`public/vendor/three/LICENSE`). Type: Barlow and Barlow Condensed by The Barlow Project Authors, SIL Open Font License
 1.1 (`public/assets/fonts/OFL.txt`). Icons: most are Material Icons by Google, Apache License 2.0. The lobby's and the
 cards' pictures are rendered in the game. Everything else is original.

@@ -1,0 +1,24 @@
+{
+ "name": "snag",
+ "height": 1,
+ "radius": 0.1725,
+ "round": 0.12,
+ "groups": [
+  {
+   "kind": "bark",
+   "vertices": 578,
+   "indices": 2172,
+   "position": 0,
+   "normal": 6936,
+   "uv": 8672,
+   "ao": 13296,
+   "index": 13876,
+   "map": "bark_pine_bark_1706811_color.webp",
+   "normalMap": "bark_pine_bark_normal.webp",
+   "mapSize": [
+    512,
+    512
+   ]
+  }
+ ]
+}

@@ -1,35 +1,27 @@
 # Tree models
 
-The game's trees are converted (tools/trees.py: geometry normalised, textures resized to WebP) from these models on
-Sketchfab, licensed under CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/).
+## Grown for the game
 
-## Ashwood Valley
+pine, pine2, fir, spruce, birch, oak, snag (the northern woods); mango, peepal, jungle, jungle2, rubber (the hot country);
+acacia (the canyon and the desert): grown by `tools/growtrees.py` out of scans in the public domain (CC0 1.0,
+https://creativecommons.org/publicdomain/zero/1.0/):
 
-- pine: "Pine Tree" (https://sketchfab.com/3d-models/pine-tree-d45218a3fab349e5b1de040f29e7b6f9) by evolveduk
-  (https://sketchfab.com/evolveduk)
-- fir: "Fir tree" (https://sketchfab.com/3d-models/fir-tree-3f39aa5485e94477a36b435f7a1a8b54) by evolveduk
-- spruce: "Spruce" (https://sketchfab.com/3d-models/spruce-a50a5df3164246a5af97992cec33a143) by evolveduk
-- birch: "Birch tree" (https://sketchfab.com/3d-models/birch-tree-aa842dffd9654d33b8b91170ce83c172) by evolveduk
+- their leaves from ambientCG (https://ambientcg.com): LeafSet003 (jungle2), LeafSet004 (peepal), LeafSet014 (birch),
+  LeafSet016 (oak), LeafSet018 (jungle), LeafSet019 (spruce, fir), LeafSet022 (mango), LeafSet024 (rubber); the pines' needles
+  and the acacia's leaflets are drawn by the tool
+- their bark from Poly Haven (https://polyhaven.com): pine_bark (pines, spruce, snag), bark_platanus (fir, acacia),
+  bark_brown_02 (mango), jolcham_oak_bark_01 (oak), japanese_zelkova_bark (peepal, jungle), japanese_camphor_bark (jungle2,
+  rubber); the birch's is from the model by evolveduk below
 
-The dead trees are the spruce's trunk and branches without its needles.
+## Models
 
-## Kerala Ghats
+These are converted (`tools/trees.py`: geometry normalised, textures resized to WebP) from models on Sketchfab, licensed
+under CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/).
 
 - coconut: "Coconut Palm" (https://sketchfab.com/3d-models/coconut-palm-26e787f2ff2e4c0fb004c3b0210805a3) by evolveduk
-- jungle: "Jungle Tree" (https://sketchfab.com/3d-models/jungle-tree-46f83ec5f6c04abf9d509c1070f67d1e) by
-  kobaltsecond6c7d6150917a4267 (https://sketchfab.com/kobaltsecond6c7d6150917a4267); converted with only two in five
-  of its leaf cards, each made larger
-- mango: "Oak tree" (https://sketchfab.com/3d-models/oak-tree-6468dd4d3eb240ef902b9057d9913606) by evolveduk, standing
-  in for the mango and jack trees
-- rubber: "Elm tree" (https://sketchfab.com/3d-models/elm-tree-f36443d3e59946bfa38b3f5cb90ea5fa) by evolveduk,
-  standing in for the rubber trees
+  (https://sketchfab.com/evolveduk)
 - banana: "Banana Plant" (https://sketchfab.com/3d-models/banana-plant-85695b82c7ba4b3497a663616cc3bf25) by evolveduk
 - bamboo: "bamboo" (https://sketchfab.com/3d-models/bamboo-a02bf0e3ffe44617ad49daf3cd94fe59) by evolveduk
-
-## Lalghati Canyon
-
-- acacia: "Acacia tree" (https://sketchfab.com/3d-models/acacia-tree-bb14c2bb679b4d0bb1c578a27e2ddabf) by evolveduk,
-  standing in for the babul
 - thor: "Realistic HD Candelabra tree (1/40)" (https://sketchfab.com/3d-models/realistic-hd-candelabra-tree-140-0ecb4a905ebb438fa989edae8de9c5dc)
   by PlantCatalog (https://sketchfab.com/PlantCatalog), the candelabra spurge, standing in for the thor; its flowers left
   out in the game
@@ -37,8 +29,7 @@ The dead trees are the spruce's trunk and branches without its needles.
 
 ## Frostline
 
-- snowspruce, snowfir: made for the game (tools/snowtrees.py paints the boughs and builds the trees), on the bark of the
-  "Spruce" above by evolveduk
-- snowbirch: the "Birch tree" above by evolveduk, with bare, frosted twigs painted by the same tool in place of its leaves
-
-The desert's palms, acacias and dead trees and the rainforest's trees are the ones above.
+- snowspruce, snowfir: made for the game (`tools/snowtrees.py` paints the boughs and builds the trees), on the bark of
+  "Spruce" (https://sketchfab.com/3d-models/spruce-a50a5df3164246a5af97992cec33a143) by evolveduk
+- snowbirch: "Birch tree" (https://sketchfab.com/3d-models/birch-tree-aa842dffd9654d33b8b91170ce83c172) by evolveduk, with
+  bare, frosted twigs painted by the same tool in place of its leaves

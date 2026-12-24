@@ -1,38 +1,41 @@
 {
  "name": "acacia",
- "height": 6.9,
- "radius": 0.93,
+ "height": 1,
+ "radius": 0.6395,
+ "round": 0.1,
  "groups": [
   {
    "kind": "bark",
-   "vertices": 4730,
-   "indices": 21585,
+   "vertices": 2426,
+   "indices": 10350,
    "position": 0,
-   "normal": 56760,
-   "uv": 70952,
-   "index": 108792,
-   "map": "acacia_0_color.webp",
+   "normal": 29112,
+   "uv": 36392,
+   "ao": 55800,
+   "index": 58228,
+   "map": "bark_bark_platanus_135101010_color.webp",
+   "normalMap": "bark_bark_platanus_normal.webp",
    "mapSize": [
     512,
     512
-   ],
-   "normalMap": "acacia_0_normal.webp"
+   ]
   },
   {
    "kind": "leaf",
-   "vertices": 1160,
-   "indices": 2784,
-   "position": 151964,
-   "normal": 165884,
-   "uv": 169364,
-   "index": 178644,
-   "map": "acacia_1_color.webp",
+   "vertices": 5580,
+   "indices": 14880,
+   "position": 78928,
+   "normal": 145888,
+   "uv": 162628,
+   "ao": 207268,
+   "index": 212848,
+   "map": "acacia_leaf_color.webp",
+   "normalMap": "acacia_leaf_normal.webp",
    "mapSize": [
     1024,
     1024
    ],
-   "normalMap": "acacia_1_normal.webp",
-   "alphaCutoff": 0.209
+   "alphaCutoff": 0.35
   }
  ]
 }

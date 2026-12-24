@@ -1114,6 +1114,9 @@ normal = normalize((viewMatrix * vec4(gNW, 0.0)).xyz);
 // back little of the sky's glare a smooth sheet as rough would. With it red earth looked washed in pale blue, wine red)
 reflectedLight.indirectSpecular *= mix(0.3, 1.0, max(smoothstep(0.75, 0.4, gRough), max(gWet, gIce)));
 reflectedLight.directSpecular += gSpark * reflectedLight.directDiffuse * 7.0;
+${G ? `// a wall the sun only grazes: the shadow map, a hand across to a pixel, can't tell which of it is lit, and a low sun left
+// a canyon's side in shreds of full light and full shade; the light goes from it evenly instead, as the wall turns away
+{ vec3 nW = normalize(vWNormal); float gz = mix(1.0, smoothstep(0.02, 0.36, dot(nW, uLightD)), smoothstep(0.80, 0.55, nW.y)); reflectedLight.directDiffuse *= gz; reflectedLight.directSpecular *= gz * mix(0.35, 1.0, max(gWet, gIce)); }` : ''}
 ${G ? `// the woods' shade out where the shadow maps end: each crown's, thrown away from the sun by its height off the ground
 {
   float sk = smoothstep(50.0, 76.0, distance(vWPos, cameraPosition));

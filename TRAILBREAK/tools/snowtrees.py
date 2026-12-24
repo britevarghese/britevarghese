@@ -5,9 +5,9 @@ usage: python3 tools/snowtrees.py public/assets/trees
 
 Nothing is downloaded: the boughs' pictures are painted here (needles on twigs on a rib, snow lying along them), and the
 spruce and the fir are built of them, whorl over whorl, each bough folded down along its rib and hanging under its load.
-The birch is Ashwood's (birch.bin) with bare, frosted twigs in place of its leaves. Needs numpy and Pillow.
+The birch (snowbirch.bin) is the one Ashwood first had, with bare, frosted twigs in place of its leaves. Needs numpy and Pillow.
 """
-import json, math, os, shutil, sys
+import json, math, os, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
@@ -168,10 +168,10 @@ def main(out):
     B = {'map': 'spruce_0_color.webp', 'mapSize': [256, 512], 'normalMap': 'spruce_0_normal.webp'}; F = {'map': 'snowbough_color.webp', 'mapSize': [W, 2 * H], 'alphaCutoff': 0.35}
     b, l = conifer(np.random.default_rng(3), 0.155, 27, 7, 0.07, 0.10, 0.62); write(out, 'snowspruce', 0.15, [('bark', b, B), ('leaf', l, F)])
     b, l = conifer(np.random.default_rng(5), 0.225, 21, 8, 0.05, 0.16, 0.50); write(out, 'snowfir', 0.21, [('bark', b, B), ('leaf', l, F)])
-    d = json.load(open(os.path.join(out, 'birch.json'))); d['name'] = 'snowbirch'
+    d = json.load(open(os.path.join(out, 'snowbirch.json')))
     for g in d['groups']:
         if g['kind'] == 'leaf': g['map'] = 'snowbirch_1_color.webp'; g.pop('normalMap', None); g['alphaCutoff'] = 0.3
-    json.dump(d, open(os.path.join(out, 'snowbirch.json'), 'w'), indent=1); shutil.copyfile(os.path.join(out, 'birch.bin'), os.path.join(out, 'snowbirch.bin'))
+    json.dump(d, open(os.path.join(out, 'snowbirch.json'), 'w'), indent=1)
 
 
 main(sys.argv[1])

@@ -1,38 +1,41 @@
 {
  "name": "mango",
- "height": 8.83,
- "radius": 0.723,
+ "height": 1,
+ "radius": 0.454,
+ "round": 0.1,
  "groups": [
   {
    "kind": "bark",
-   "vertices": 4774,
-   "indices": 22020,
+   "vertices": 3526,
+   "indices": 15054,
    "position": 0,
-   "normal": 57288,
-   "uv": 71612,
-   "index": 109804,
-   "map": "mango_0_color.webp",
+   "normal": 42312,
+   "uv": 52892,
+   "ao": 81100,
+   "index": 84628,
+   "map": "bark_bark_brown_02_90101010_color.webp",
+   "normalMap": "bark_bark_brown_02_normal.webp",
    "mapSize": [
     512,
     512
-   ],
-   "normalMap": "mango_0_normal.webp"
+   ]
   },
   {
    "kind": "leaf",
-   "vertices": 1752,
-   "indices": 3072,
-   "position": 153844,
-   "normal": 174868,
-   "uv": 180124,
-   "index": 194140,
-   "map": "mango_1_color.webp",
+   "vertices": 5580,
+   "indices": 14880,
+   "position": 114736,
+   "normal": 181696,
+   "uv": 198436,
+   "ao": 243076,
+   "index": 248656,
+   "map": "mango_leaf_color.webp",
+   "normalMap": "mango_leaf_normal.webp",
    "mapSize": [
     1024,
     1024
    ],
-   "normalMap": "mango_1_normal.webp",
-   "alphaCutoff": 0.289
+   "alphaCutoff": 0.35
   }
  ]
 }
