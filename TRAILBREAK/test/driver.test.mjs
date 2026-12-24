@@ -13,6 +13,7 @@ import { DRIVERS, DRIVER_IDS, FIRST_DRIVER, driverId } from '../src/game/Drivers
 const three = new URL('../public/vendor/three/three.module.js', import.meta.url).href;
 register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, next) {
   if (s === 'three') return { url: ${JSON.stringify(three)}, format: 'module', shortCircuit: true };
+  if (s.startsWith('three/addons/')) return { url: new URL('addons/' + s.slice(13), ${JSON.stringify(three)}).href, format: 'module', shortCircuit: true };
   const r = await next(s, c); return r.url.includes('/vendor/three/') ? { ...r, format: 'module' } : r; }
   export async function load(u, c, next) { return next(u, u.includes('/vendor/three/') ? { ...c, format: 'module' } : c); }`), import.meta.url);
 const { lidTurn } = await import('../src/render/Face.js');
@@ -78,7 +79,7 @@ test('every driver to choose from has a model that can sit at a wheel, blink and
     }
     for (const k of ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head']) assert.ok(names.has(k), `${id}: no ${k}`);
     assert.ok(j.materials.some((m) => /look/.test(m.name)) && j.materials.some((m) => m.name === 'Head'), `${id}: clothes and a face`);
-    if (id !== FIRST_DRIVER) assert.ok(j.meshes.some((m) => m.primitives.some((p) => p.targets?.length === 1)), `${id}: a blink`);
+    if (id !== FIRST_DRIVER) assert.ok(j.meshes.some((m) => m.primitives.some((p) => p.targets?.length === 9) && m.extras?.targetNames?.[0] === 'blink'), `${id}: a blink, and a mouth to speak with`);
     assert.ok(buf.length < 2e6, `${id}: ${(buf.length / 1e6).toFixed(1)} MB`);
     assert.ok(fs.statSync(new URL(`../public/assets/thumbs/drivers/${id}.webp`, import.meta.url)).size > 1000, `${id}: a portrait`);
     assert.ok(credits.includes(`\`${file}\``), `${id}: a credit`);

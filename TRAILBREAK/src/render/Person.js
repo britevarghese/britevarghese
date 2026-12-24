@@ -12,6 +12,7 @@ import { Hands } from './Hands.js';
 import { Posture } from './Posture.js';
 import { shaded } from './Face.js';
 import { Belt } from './Belt.js';
+import { Expression } from './Expression.js';
 
 // m: how far the cushion and the backrest give under him, and the lining and the air over his hair
 const SIT = { sink: 0.035, press: 0.02, room: 0.05 };
@@ -164,20 +165,21 @@ const STILL = { lean: 0, nod: 0, bob: 0, twist: 0, turn: 0, look: 0, tilt: 0, br
 /** The man in the seat (a Mixamo-named rig: Hips, Spine, ..., LeftHandIndex1..3). */
 class Man extends Poser {
   /** template, build: a driver's (render/DriverAssets.js); inside: in a closed cabin. */
-  constructor(template, build, inside = true) {
+  constructor(template, build, inside = true, mood = 0.12) {
     super();
     this.build = build;
     this.curlAng = [0.9, 1.05, 0.7]; this.thumbAng = 0.5;
     this.X = new THREE.Vector3(1, 0, 0); this.Y = new THREE.Vector3(0, 1, 0); this.Z = new THREE.Vector3(0, 0, 1);
     this.model = SkeletonUtils.clone(template);
-    this.lids = [];                        // the meshes his blink moves (render/Face.js)
+    const faces = [];                      // (the meshes his face moves: render/Expression.js, render/Face.js)
     this.hair = [];                        // (long hair hangs on his neck and back too: hidden with his head)
     const B = (this.B = {});
     this.model.traverse((o) => {
       if (o.isBone) B[o.name.replace(/_\d+$/, '')] ||= o;
       // (posed far from its bind pose: never culled by its bind-pose bounds; it lives inside the cab, in its shade)
-      if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; o.receiveShadow = true; if (o.morphTargetInfluences) this.lids.push(o); if (o.material.name === 'hair') this.hair.push(o); if (inside) o.material = shaded(o.material); }
+      if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; o.receiveShadow = true; if (o.morphTargetInfluences) faces.push(o); if (o.name === 'pack') o.visible = false; if (o.material.name === 'hair') this.hair.push(o); if (inside) o.material = shaded(o.material); }
     });
+    this.look = new Expression(faces, { lids: build.lids, mood, seed: 0.3 });
     // joints this rig lacks, to aim with: the top of the head, the fingertips (nothing is skinned to them)
     const add = (parent, name, at) => { const b = new THREE.Bone(); b.name = name; b.position.copy(at); parent.add(b); return b; };
     // (over the head as it is held looking straight ahead: up, on a rig whose bones are squared to the world)
@@ -194,16 +196,16 @@ class Man extends Poser {
     // to his height
     this.model.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(this.model);
-    this.model.scale.multiplyScalar(build.tall / (box.max.y - box.min.y));
+    this.model.scale.multiplyScalar(build.unit ?? build.tall / (box.max.y - box.min.y));
     // (his eyes turn in his head: across and up as the head has them)
     this.eyes = [B.LeftEye, B.RightEye].filter(Boolean).map((b) => { const q = b.parent.getWorldQuaternion(new THREE.Quaternion()).invert(); return { b, rest: b.quaternion.clone(), up: this.Y.clone().applyQuaternion(q), side: this.X.clone().applyQuaternion(q) }; });
   }
 
   /** His eyes and lids just now (P: render/Posture.js out): apart from the rest of him, which holds still far longer. */
-  face(P) {
+  face(P, dt = 0, line = null) {
     for (const e of this.eyes) e.b.quaternion.setFromAxisAngle(e.up, P.eyeX).multiply(_q.setFromAxisAngle(e.side, P.eyeY)).multiply(e.rest);
-    const shut = this.build.lids;
-    for (const o of this.lids) o.morphTargetInfluences[0] = Math.max(0, (P.lid - shut) / (1 - shut));
+    // (braced for it, his teeth set and his eyes narrowed)
+    this.look.update(Math.min(dt, 0.25), { lid: P.lid, act: 'drive', line, effort: clamp((P.brace || 0) * 0.8, 0, 0.8) });
   }
 
   /** The highest his eyes can be (m) under the roof of the cabin he sits in (sit), at z: the cab view's, or his own. */
@@ -369,6 +371,9 @@ export class Person {
     this.update(0, 0);
   }
 
+  /** What they are saying at the wheel (null: nothing): their lips go with it. */
+  says(line) { this.line = line; }
+
   /** The cab view: the camera is in his head. */
   setSeatView(on) {
     if (on === this.seat) return;
@@ -383,7 +388,7 @@ export class Person {
   update(wheel, dt, feel) {
     this.hands.update(wheel, dt);
     const P = this.posture.update(dt || 0, feel ? { ...feel, steer: wheel } : { steer: wheel }), away = this.hands.ask(P.rest ? this.near : null, dt || 0);
-    if (!this.seat) this.man.face(P);
+    if (!this.seat) this.man.face(P, dt || 0, this.line);
     const H = this.hands.hands, n = (x, k = 300) => Math.round(x * k);
     // (in the cab view his body and head aren't seen: his hands alone)
     const key = `${this.seat}|${n(H[0].at, 700)},${n(H[0].lift, 90)}|${n(H[1].at, 700)},${n(H[1].lift, 90)}|${n(away, 200)}` + (this.seat ? '' : `|${n(P.lean)},${n(P.nod)},${n(P.twist)},${n(P.bob, 900)}|${n(P.turn, 200)},${n(P.look, 200)},${n(P.tilt, 200)}|${n(P.brace, 30)},${n(P.breath, 6)},${n(P.gas, 20)},${n(P.brake, 20)}`);
@@ -395,7 +400,7 @@ export class Person {
     parent?.remove(this.group);
     this.group.updateMatrixWorld(true);
     this.man.pose(this.eye, holds, this.seat, P, this.sit);
-    if (!this.seat) this.man.face(P);
+    if (!this.seat) this.man.face(P, 0, this.line);
     if (this.belt) { this.group.updateMatrixWorld(true); this.belt.hang(this.slot); }
     parent?.add(this.group);
   }

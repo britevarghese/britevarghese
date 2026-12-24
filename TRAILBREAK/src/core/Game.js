@@ -8,7 +8,7 @@ import { SURFACES, SURFACE } from '../physics/Surfaces.js';
 import { TruckModel, MUD_TINT, MUD_TINT_BASE, DUST_TINT, DUST_TINT_BASE } from '../render/TruckModel.js';
 import { showroomFor } from '../ui/Showroom.js';
 import { loadTruckAsset, truckAsset, truckAssetProgress, MODEL_BODIES } from '../render/TruckAssets.js';
-import { loadDriverAssets, driverAssets } from '../render/DriverAssets.js';
+import { loadDriverAssets, driverAssets, dropLook } from '../render/DriverAssets.js';
 import { driverId } from '../game/Drivers.js';
 import { People } from '../render/People.js';
 import { MIND_FILE, placeOf } from '../game/Mind.js';
@@ -1312,6 +1312,14 @@ export class Game {
     return rv;
   }
 
+  /** Somebody of the place at the wheel of their truck (their look: game/Looks.js), once they are made, or 'nobody'; whoever sat there is let go of. */
+  seatRider(rv, who) {
+    const turn = (rv.turn = (rv.turn || 0) + 1), was = rv.sat; rv.driver = who; rv.sat = null;
+    if (who === 'nobody') rv.model.setDriver(who);
+    else loadDriverAssets(who).then((A) => { if (rv.turn !== turn) { if (A) dropLook(who); return; } rv.sat = A ? who : null; rv.model.setDriver(who); });
+    if (was) { if (who !== 'nobody') rv.model.setDriver('nobody'); dropLook(was); }
+  }
+
   /** A friend's driver at the wheel of their truck, once the model has come. */
   async seatMate(rv, who) {
     rv.driver = who;
@@ -1659,8 +1667,7 @@ export class Game {
     Object.assign(me, this.trucksAbout()[0], { pos: v.pos, quat: v.quat, vel: v.vel, spheres: v.hullSpheres });
     const friends = v.others.map((o) => ({ ...o, x: o.pos.x, z: o.pos.z, vx: o.vel.x, vz: o.vel.z, l: 2.3, w: 1 }));
     R.used = this.truckId; R.talk = this.people.talk || this.eyes().length > 1; R.hold = !!(this.events.run || this.events.race);
-    // (whose game each camp lives in; and the drivers of all of us, whom nobody there is to be the double of)
-    const own = this.people.own; own.clear(); own.add(this.driver); for (const r of this.remotes.values()) if (r.driver) own.add(r.driver);
+    // (whose game each camp lives in)
     this.shared.update(dt, v.pos, this.eyes().slice(1));
     // (a computer that can't keep up drives fewer of them at a time on the full physics: the nearest)
     R.budget = (this.perfState?.fps ?? 60) < Math.min(60, this.hz) * 0.87 ? 1 : 3;
@@ -1675,8 +1682,9 @@ export class Game {
       if (!root.visible) continue;
       root.position.set(b.pos.x, b.pos.y, b.pos.z); root.quaternion.set(b.quat.x, b.quat.y, b.quat.z, b.quat.w);
       if (r.mode !== 'asleep' || !rv.set) { rv.set = r.mode === 'asleep' && r.settle <= 0; rv.model.updateWheels(r.wh || [0, 1, 2, 3].map((i) => b.wheelState(i)), dt); }
-      const who = r.rider ? r.rider.name || r.rider.id : 'nobody';
-      if (rv.driver !== who) { rv.driver = who; if (who === 'nobody') rv.model.setDriver(who); else loadDriverAssets(who).then(() => { if (rv.driver === who) rv.model.setDriver(who); }); }
+      const who = r.rider?.look || 'nobody';
+      if (rv.driver !== who) this.seatRider(rv, who);
+      if (rv.model.driver && rv.model.driver.says) rv.model.driver.says(r.line?.text || null);
       if (rv.model.driver) rv.model.driver.group.visible = d < 90;
       rv.model.detailAt(d);
       rv.model.setLights(!!r.rider && (this.lightsOn || this.renderer.night || this.rainK > 0.3 || r.toot > 0)); rv.model.setBrake(!!r.rider && (c.brake > 0.1 || c.hold > 0.3)); rv.model.setReverse(!!r.rider && b.vel.x * b.fwd.x + b.vel.z * b.fwd.z < -0.3);
@@ -1729,7 +1737,7 @@ export class Game {
   dropRide(r) {
     const rv = this.rideViews.get(r.id);
     if (!rv) return;
-    this.dropBubble(rv); this.scene.remove(rv.model.root); rv.model.dispose(); this.rideViews.delete(r.id);
+    this.dropBubble(rv); this.scene.remove(rv.model.root); this.seatRider(rv, 'nobody'); rv.model.dispose(); this.rideViews.delete(r.id);
   }
 
   /**

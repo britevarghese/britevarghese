@@ -4,15 +4,15 @@
 /** By id: the name on the card, his or her model (named by its content: the server lets the browser keep it for good). */
 export const DRIVERS = {
   arjun: { name: 'Arjun', wears: 'Grey hoodie', file: 'man.glb?v=3af4681b55' },
-  freya: { name: 'Freya', wears: 'Leather jacket', file: 'freya.glb?v=e295367e20' },
-  tomas: { name: 'Tomas', wears: 'Checked shirt', file: 'tomas.glb?v=fdfeb73933' },
-  amara: { name: 'Amara', wears: 'Dark blazer', file: 'amara.glb?v=f0c6eeac92' },
-  kenji: { name: 'Kenji', wears: 'Red track jacket', file: 'kenji.glb?v=8e7a540836' },
-  walter: { name: 'Walter', wears: 'Field vest', file: 'walter.glb?v=f34f9528a6' },
-  nina: { name: 'Nina', wears: 'Grey T-shirt', file: 'nina.glb?v=d894b07a81' },
-  marcus: { name: 'Marcus', wears: 'Denim jacket', file: 'marcus.glb?v=737a77d18a' },
-  zoe: { name: 'Zoe', wears: 'Black hoodie', file: 'zoe.glb?v=6f451bde7f' },
-  ravi: { name: 'Ravi', wears: 'Denim shirt, cap', file: 'ravi.glb?v=472d6dbae2' },
+  freya: { name: 'Freya', wears: 'Leather jacket', file: 'freya.glb?v=2c4d1016a0' },
+  tomas: { name: 'Tomas', wears: 'Checked shirt', file: 'tomas.glb?v=37f3708cd1' },
+  amara: { name: 'Amara', wears: 'Dark blazer', file: 'amara.glb?v=5b8ca9a373' },
+  kenji: { name: 'Kenji', wears: 'Red track jacket', file: 'kenji.glb?v=8b54ad8b9d' },
+  walter: { name: 'Walter', wears: 'Field vest', file: 'walter.glb?v=7c72bb6e2c' },
+  nina: { name: 'Nina', wears: 'Grey T-shirt', file: 'nina.glb?v=43e4ae448c' },
+  marcus: { name: 'Marcus', wears: 'Denim jacket', file: 'marcus.glb?v=7ad42b5a0c' },
+  zoe: { name: 'Zoe', wears: 'Black hoodie', file: 'zoe.glb?v=04abb537bb' },
+  ravi: { name: 'Ravi', wears: 'Denim shirt, cap', file: 'ravi.glb?v=23a55f8898' },
 };
 export const DRIVER_IDS = Object.keys(DRIVERS);
 export const FIRST_DRIVER = DRIVER_IDS[0];

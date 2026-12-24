@@ -9,8 +9,10 @@ import { World } from '../src/world/World.js';
 import { landform } from '../src/world/WorldGen.js';
 import { regionById, useWorld, worldOf } from '../src/world/maps/world.js';
 import { THINGS, yardSeats, houseKind, placeYards, placePoles } from '../src/world/Yards.js';
+import { modelOf, isLook, MODELS } from '../src/game/Looks.js';
+import { DRIVER_IDS } from '../src/game/Drivers.js';
 import { placedObstacles } from '../src/world/Breakables.js';
-import { folkOf, standIn, Bystander, Company, BUSY, onPorch } from '../src/game/Folk.js';
+import { folkOf, Bystander, Company, BUSY, onPorch } from '../src/game/Folk.js';
 
 const file = (p) => fs.readFileSync(new URL('../' + p, import.meta.url)), REP = JSON.parse(file('tools/yards/list.json'));
 async function map(id) {
@@ -61,11 +63,13 @@ test('seats by the fire: someone on one already, and one whose chair is gone is 
   const p = folk.find((q) => q.by === by), chair = p.seats.find((s) => s[4]?.chair); assert.equal(chair[4].gone(), false); W.breakUnit(W.trees.count + chair[4].i, 5, 0); assert.equal(chair[4].gone(), true);
 });
 
-test('nobody at a camp twice, whoever we drive as', () => {
-  const all = folkOf(W, W.landmarks, [[M.R.map.spawn.x, M.R.map.spawn.z, 4]]), ids = [...new Set(all.map((p) => p.id))];
-  for (const own of [[], ...ids.map((i) => [i]), ids.slice(0, 2), ids.slice(1, 4)]) {
-    const folk = all.map((p) => new Bystander(p)), mine = new Set(own); for (const w of folk) w.name = standIn(w, folk, mine);
-    for (const w of folk) { assert.ok(!mine.has(w.name), w.name); for (const q of folk) if (q !== w && Math.hypot(q.home.x - w.home.x, q.home.z - w.home.z) < 32) assert.notEqual(q.name, w.name, `${w.name} twice, we drive as ${own}`); }
+test('nobody at a camp is like anyone else there, nor like any of us; no two of them have the same name', () => {
+  const all = folkOf(W, W.landmarks, [[M.R.map.spawn.x, M.R.map.spawn.z, 4]]), again = folkOf(W, W.landmarks, [[M.R.map.spawn.x, M.R.map.spawn.z, 4]]);
+  assert.deepEqual(all.map((p) => [p.look, p.called]), again.map((p) => [p.look, p.called]), 'the same people for everyone');
+  assert.equal(new Set(all.map((p) => p.called)).size, all.length, 'names'); assert.equal(new Set(all.map((p) => p.look)).size, all.length, 'looks');
+  for (const p of all) {
+    assert.ok(isLook(p.look), p.look); assert.ok(MODELS[modelOf(p.look)]); assert.ok(!DRIVER_IDS.includes(modelOf(p.look)), `${p.look}: one of us`); assert.ok(DRIVER_IDS.includes(p.id), 'a mind it was taught');
+    for (const q of all) if (q !== p && Math.hypot(q.x - p.x, q.z - p.z) < 32) assert.notEqual(modelOf(q.look), modelOf(p.look), `${p.called} and ${q.called}`);
   }
 });
 

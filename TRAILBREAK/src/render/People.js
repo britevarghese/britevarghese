@@ -1,19 +1,20 @@
-// The people about the place, drawn (game/Folk.js: who stands where, and what they do). The drivers' models
-// (render/DriverAssets.js) on their feet: standing with their weight on one leg, their arms hanging, a hand on the hip or
+// The people about the place, drawn (game/Folk.js: who stands where, and what they do), each as their look has them
+// (game/Looks.js, render/Individual.js), on their feet: standing with their weight on one leg, their arms hanging, a hand on the hip or
 // both in front of them, looking about; walking and running with each foot planted as long as it bears; and at whatever
 // their mind (game/Mind.js) has them at: sitting on the porch's edge or a bench, drinking, on the phone, crouched over a
-// track, arms folded, pointing, laughing (GESTURES), one eased into the next. What they say is over their heads. Only those
+// track, arms folded, pointing, laughing (GESTURES), one eased into the next, each in their own way of going about it. Their
+// faces go with it, and their lips with what they say (render/Expression.js), which is over their heads. Only those
 // near enough to be seen are there at all: their models loaded as you come up to them, in the time between frames, and let
 // go of behind you.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { Poser, ik, pos } from './Person.js';
-import { loadDriverAssets } from './DriverAssets.js';
+import { loadDriverAssets, dropLook } from './DriverAssets.js';
+import { Expression } from './Expression.js';
 import { warmTextures } from './WorldView.js';
-import { folkOf, footing, onPorch, standIn, Bystander, Company } from '../game/Folk.js';
+import { folkOf, footing, onPorch, Bystander, Company } from '../game/Folk.js';
 import { placeOf, spoken } from '../game/Mind.js';
 import { bubbleCanvas } from '../ui/Chat.js';
-import { DRIVER_IDS } from '../game/Drivers.js';
 import { idle } from '../core/Idle.js';
 
 const LOAD = 190, GONE = 320, SHOW = 130, SHADOW = 45;  // m: loaded from, let go of beyond, drawn within, casting a shadow within
@@ -85,19 +86,20 @@ export class Figure extends Poser {
     const build = (this.build = assets.build), B = (this.B = {});
     this.group = new THREE.Group();
     this.model = SkeletonUtils.clone(assets.man);
-    this.meshes = []; this.lids = [];
+    this.meshes = []; const G = assets.genes; this.own = { stride: 1, stoop: 0, arms: 1, hips: 1, bounce: 1, wide: 1, out: 1, chin: 0, ...G?.gait };
     this.model.traverse((o) => {
       if (o.isBone) B[o.name.replace(/_\d+$/, '')] ||= o;
-      if (o.isMesh) { o.frustumCulled = false; o.receiveShadow = true; this.meshes.push(o); if (o.morphTargetInfluences) this.lids.push(o); }
+      if (o.isMesh) { o.frustumCulled = false; o.receiveShadow = true; this.meshes.push(o); }
     });
     const add = (parent, name, at) => { const b = new THREE.Bone(); b.name = name; b.position.copy(at); parent.add(b); return b; };
     B.HeadTop_End ||= add(B.Head, 'HeadTop_End', build.square ? V().set(0, 0.2, 0.004) : B.Head.position.clone().multiplyScalar(1.8));
     for (const S of ['Left', 'Right']) for (const f of FINGERS) { const j3 = B[S + 'Hand' + f + '3']; if (j3) B[S + 'Hand' + f + '4'] ||= add(j3, S + 'Hand' + f + '4', j3.position.clone().multiplyScalar(0.8)); }
+    this.face = new Expression(this.meshes, { lids: build.lids, mood: G?.mood ?? 0.1, seed: G ? Math.abs(G.face.nose * 7.3 + G.skin) % 1 : 0.4 }); this.dark = G?.wears.glasses === 2 || G?.wears.head === 'brim';
     this.bones = [];
     this.model.traverse((o) => { if (o.isBone) { o.userData.rest = o.quaternion.clone(); this.bones.push(o); } });
     this.model.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(this.model);
-    this.model.scale.multiplyScalar(build.tall / (box.max.y - box.min.y));
+    this.model.scale.multiplyScalar(build.unit ?? build.tall / (box.max.y - box.min.y));   // (unit: whoever came in metres)
     this.model.updateMatrixWorld(true);
     this.base = -new THREE.Box3().setFromObject(this.model).min.y;
     this.model.position.y = this.base;
@@ -110,7 +112,7 @@ export class Figure extends Poser {
     this.toe = pos(B.LeftToeBase, _a).y;
     this.leg = [pos(B.LeftUpLeg, _a).distanceTo(pos(B.LeftLeg, _b)), pos(B.LeftLeg, _a).distanceTo(pos(B.LeftFoot, _b))];
     this.arm = [pos(B.LeftArm, _a).distanceTo(pos(B.LeftForeArm, _b)), pos(B.LeftForeArm, _a).distanceTo(pos(B.LeftHand, _b))];
-    this.eyes = [B.LeftEye, B.RightEye].map((b) => { const q = b.parent.getWorldQuaternion(new THREE.Quaternion()).invert(); return { b, rest: b.quaternion.clone(), up: Y.clone().applyQuaternion(q) }; });
+    this.eyes = [B.LeftEye, B.RightEye].map((b) => { const q = b.parent.getWorldQuaternion(new THREE.Quaternion()).invert(); return { b, rest: b.quaternion.clone(), up: Y.clone().applyQuaternion(q), side: X.clone().applyQuaternion(q) }; });
     this.curled = {};
     this.span = pos(B.LeftArm, _a).x; this.reach = (this.arm[0] + this.arm[1]) / 0.53;
     this.props = propMeshes(); for (const g of Object.values(this.props)) this.group.add(g);
@@ -119,9 +121,12 @@ export class Figure extends Poser {
     this.held = { L: { w: 0, p: V(), e: V(), f: V(), curl: 0.4 }, R: { w: 0, p: V(), e: V(), f: V(), curl: 0.4 } };
   }
 
-  /** o: Bystander.out; gait (rad), speed (m/s), stance (0..1), t (s: the wave's), to: how far their eyes go on past the head (rad); dt: s since they were last posed. */
-  pose(o, gait, speed, stance, t, to = 0, dt = 10) {
-    const B = this.B, m = this.model, walk = smooth(0.05, 0.9, speed), run = smooth(2, 3.6, speed), still = 1 - walk;
+  /**
+   * o: Bystander.out; gait (rad), speed (m/s), stance (0..1), t (s: the wave's); to, down: how far their eyes go on past the head (rad, to
+   * their left, down); dt: s since they were last posed; more: what their face is told besides (render/Expression.js): { line, sun, fright }.
+   */
+  pose(o, gait, speed, stance, t, to = 0, dt = 10, down = 0, more = {}) {
+    const Q = this.own, B = this.B, m = this.model, walk = smooth(0.05, 0.9, speed), run = smooth(2, 3.6, speed), still = 1 - walk;
     for (const b of this.bones) b.quaternion.copy(b.userData.rest);
     // what they are at, eased to from what they were at
     const G = (o.act && GESTURES[o.act]?.(o.at, o, this.span / this.reach)) || {}, N = this.now, ease = (k, v, rate = 7) => { N[k] += (v - N[k]) * (1 - Math.exp(-rate * dt)); return N[k]; };
@@ -129,25 +134,25 @@ export class Figure extends Poser {
     if (o.seat) N.seat = o.seat;
     ease('drop', G.drop || 0, 6); ease('up', G.up || 0, 10);
     // the hips over the foot that bears: from one to the other standing, up and down with each step walking
-    const sway = o.sway * still * (1 - sat) * (1 - low), stride = (Math.PI / (3.1 * run + 4.3 * (1 - run))) * (0.35 + 0.65 * smooth(0, 1.2, speed));
+    const sway = o.sway * still * (1 - sat) * (1 - low), stride = Q.stride * (this.build.unit ?? 1) * (Math.PI / (3.1 * run + 4.3 * (1 - run))) * (0.35 + 0.65 * smooth(0, 1.2, speed));
     m.position.copy(this.home);
     m.position.x += 0.052 * sway;
     m.position.x += G.legs === 'dance' ? swing : 0;
     m.position.y -= (this.hip.y - (N.seat > 0.2 ? N.seat + this.build.under - 0.02 : 0.13)) * sat + N.drop * this.hip.y / 0.9;
-    m.position.y -= 0.012 + 0.011 * Math.abs(sway) + walk * (0.022 + 0.035 * run + (0.016 + 0.02 * run) * Math.cos(2 * gait));
+    m.position.y -= 0.012 + 0.011 * Math.abs(sway) + walk * (0.022 + 0.035 * run + (0.016 * Q.bounce + 0.02 * run) * Math.cos(2 * gait));
     m.updateMatrixWorld(true);
-    this._turn(B.Hips, Z, -0.085 * sway + 0.03 * walk * Math.sin(gait)); this._turn(B.Hips, Y, 0.1 * walk * Math.cos(gait));
+    this._turn(B.Hips, Z, -0.085 * sway + 0.036 * Q.hips * walk * Math.sin(gait)); this._turn(B.Hips, Y, 0.1 * walk * Math.cos(gait));
     this._turn(B.Spine, Z, 0.08 * sway); this._turn(B.Spine1, Z, 0.045 * sway);
-    this._turn(B.Spine, X, 0.05 * walk + 0.16 * run - 0.01 + lean * 0.6); this._turn(B.Spine1, X, lean * 0.4 - 0.008 * o.breath); this._turn(B.Spine2, Y, -0.16 * walk * Math.cos(gait) + o.turn * 0.14 * still);
-    this._aim(B.Neck, B.HeadTop_End, pos(B.Neck, _t).add(_h.set(0, 1, 0.2 + 0.1 * walk)));
-    this._aim(B.Head, B.HeadTop_End, pos(B.Head, _t).add(_h.set(0, 1, 0.04)));
+    this._turn(B.Spine, X, 0.05 * walk + 0.16 * run - 0.01 + lean * 0.6 + Q.stoop * 0.35); this._turn(B.Spine1, X, lean * 0.4 - 0.008 * o.breath + Q.stoop * 0.4); this._turn(B.Spine2, X, Q.stoop * 0.5); this._turn(B.Spine2, Y, -0.16 * walk * Math.cos(gait) + o.turn * 0.14 * still);
+    this._aim(B.Neck, B.HeadTop_End, pos(B.Neck, _t).add(_h.set(0, 1, 0.2 + 0.1 * walk + Q.stoop * 1.1)));
+    this._aim(B.Head, B.HeadTop_End, pos(B.Head, _t).add(_h.set(0, 1, 0.04 + Q.chin)));
     for (const [b, k] of [[B.Neck, 0.4], [B.Head, 0.6]]) { this._turn(b, X, (o.look * (G.look ? 0.3 : 1) + nod) * k); this._turn(b, Y, (o.turn - o.turn * 0.14 * still) * k); }
     // the legs: a foot planted goes back under them as fast as they go forward, then lifts and swings on ahead
     for (const [S, sd, ph] of [['Left', 1, gait], ['Right', -1, gait + Math.PI]]) {
       const p = ((ph % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI), bears = p < Math.PI, k = bears ? p / Math.PI : (p - Math.PI) / Math.PI;
       const fz = stride * (bears ? 0.5 - k : -0.5 + 0.5 * (1 - Math.cos(Math.PI * k))) * walk, lift = bears ? 0 : Math.sin(Math.PI * k) * (0.07 + 0.16 * run) * walk;
       const heel = bears ? 0 : (1 - k) * (0.05 + 0.12 * run) * walk;      // (rolled off its toe)
-      const hp = pos(B[S + 'UpLeg'], V()), foot = V().set(sd * (this.wide * (1 - 0.35 * walk) + 0.035 * still), this.build.ankle + lift + heel, fz - 0.03 * still * (sd > 0 ? 1 : -0.4) - 0.02);
+      const hp = pos(B[S + 'UpLeg'], V()), foot = V().set(sd * (this.wide * (1 - 0.35 * walk) * (0.6 + 0.4 * Q.wide) + 0.035 * still * Q.wide), this.build.ankle + lift + heel, fz - 0.03 * still * (sd > 0 ? 1 : -0.4) - 0.02);
       // (the leg that bears nothing: its foot a little out and ahead, turned out, its knee loose)
       const loose = clamp(-sd * sway, 0, 1); foot.x += sd * 0.035 * loose; foot.z += 0.075 * loose;
       // (sat: the feet out in front of the knees, or drawn up on the ground; crouched: one ahead, one back on its toes)
@@ -158,10 +163,10 @@ export class Figure extends Poser {
       const knee = ik(hp, foot, this.leg[0], this.leg[1], _h.set(sd * (0.12 * still + 0.25 * low), sat * (N.seat > 0.2 ? 0.8 : 2), 1), V());
       this._aim(B[S + 'UpLeg'], B[S + 'Leg'], knee);
       this._aim(B[S + 'Leg'], B[S + 'Foot'], foot);
-      this._aim(B[S + 'Foot'], B[S + 'ToeBase'], _t.copy(foot).add(_h.set(sd * (0.05 + (0.2 + 0.3 * loose) * still) * 0.14, this.toe - this.build.ankle - heel * 1.4 - toes * 1.2 + (bears && k < 0.2 ? (0.2 - k) * 0.25 * walk : 0), 0.14)));
+      this._aim(B[S + 'Foot'], B[S + 'ToeBase'], _t.copy(foot).add(_h.set(sd * (0.05 + 0.12 * (Q.out - 0.5) + (0.2 * Q.out + 0.3 * loose) * still) * 0.14, this.toe - this.build.ankle - heel * 1.4 - toes * 1.2 + (bears && k < 0.2 ? (0.2 - k) * 0.25 * walk : 0), 0.14)));
       // the arms: hanging, swung against the legs, or as they like to stand; a wave
       if (N.up > 0.01) this._turn(B[S + 'Shoulder'], Z, sd * N.up);
-      const a = pos(B[S + 'Arm'], V()), L = this.arm[0] + this.arm[1], swung = -Math.cos(ph) * (0.42 + 0.35 * run) * walk;
+      const a = pos(B[S + 'Arm'], V()), L = this.arm[0] + this.arm[1], swung = -Math.cos(ph) * (0.42 * Q.arms + 0.35 * run) * walk;
       const wrist = V().set(a.x + sd * 0.055, a.y - L * (0.965 - 0.03 * walk) * Math.cos(swung) + 0.2 * run * L, a.z + 0.05 + L * Math.sin(swung) * 0.8 + 0.12 * run), out = V().set(sd * 0.35, -0.2, -1);
       // (with nothing in hand: as they like to hold them, HOLD, each eased to from the last)
       const D = this.held[S[0]], own = still > 0.4 && sat < 0.5 && low < 0.5 && !G[S[0]] ? HOLD.find(([k]) => stance < k)[1](sd) : null;
@@ -198,10 +203,11 @@ export class Figure extends Poser {
       }
       this.rest(S, sd, (G.open && g ? 0.12 : G.prop && g ? 0.85 : 0.42 + (D.curl - 0.42) * D.w) * (1 - (sd < 0 ? o.wave : 0)));
     }
-    for (const e of this.eyes) e.b.quaternion.setFromAxisAngle(e.up, clamp(to, -0.45, 0.45)).multiply(e.rest);
+    // (the eyes: where they look, and never quite still on it; the lids go down with them)
+    const D = this.face.dart(dt), ey = clamp(down - D.y, -0.3, 0.4);
+    for (const e of this.eyes) e.b.quaternion.setFromAxisAngle(e.up, clamp(to + D.x, -0.5, 0.5)).multiply(_q.setFromAxisAngle(e.side, ey)).multiply(e.rest);
     this.hold(G);
-    const shut = this.build.lids, lid = 0.2 + 0.8 * Math.max(o.lid, G.eyes || 0);
-    for (const q of this.lids) q.morphTargetInfluences[0] = Math.max(0, (lid - shut) / (1 - shut));
+    this.face.update(Math.min(dt, 0.25), { lid: 0.2 + 0.5 * Math.max(0, ey) + (0.8 - 0.5 * Math.max(0, ey)) * Math.max(o.lid, G.eyes || 0), act: o.act, at: o.at, ...more });
   }
 
   /** What is in their hand, put there. */
@@ -251,9 +257,9 @@ export class People {
   /** renderer: render/Renderer.js; keep(region): [x, z, r] places to leave clear, in its frame. */
   constructor(world, renderer, keep = () => []) {
     this.world = world; this.renderer = renderer; this.keep = keep;
-    this.all = []; this.known = new Set(); this.using = new Map();
+    this.all = []; this.known = new Set();
     this.here = [];                                         // (those drawn just now, on their feet)
-    this.busy = false; this.next = 0; this.own = new Set();  // (own: the drivers of everyone here)
+    this.busy = false; this.next = 0;
     this.shared = null;                                     // (game/Shared.js: whose game each camp of them lives in)
     this.group = new THREE.Group(); this.group.name = 'people'; renderer.scene.add(this.group);
     this.free = (x, z) => footing(world, x, z);
@@ -274,7 +280,7 @@ export class People {
         if (!m.ready) { console.warn('people', m.why); return; }
         this.company = new Company({
           world: this.world, placeOf: (p) => (p.place ||= placeOf(p.region)), beaconsBy: (p) => p.beacons || [],
-          tell: (p, words, mate, place) => spoken(words, place, mate?.name || mate?.id, () => p.rand()),
+          tell: (p, words, mate, place) => spoken(words, place, mate?.called || mate?.id, () => p.rand()),
           ask: (moment, options) => new Promise((resolve) => { const id = ++this.asked; this.waiting.set(id, resolve); this.worker.postMessage({ id, moment, options }); }),
           rides: this.rides,
         });
@@ -303,12 +309,6 @@ export class People {
     }
   }
 
-  /** What they are called, and whose model they are: someone else where one of us would stand twice (standIn). */
-  nameOf(w) {
-    if (!w.name) w.name = standIn(w, this.all.map((p) => p.who), this.own);
-    return w.name;
-  }
-
   /**
    * dt s on: eyes (the camera's place, and where our friends are), trucks as Bystander.update has them (kind, dirty,
    * dented too: Company.moment); now: { hour, rain }. Those near a friend live on too, seen from here or not.
@@ -322,7 +322,6 @@ export class People {
       // (at the wheel of their truck: core/Game.js draws them there)
       if (p.who.riding) { if (p.fig) { p.fig.group.visible = false; p.fig.hush(); } p.dt = 0; continue; }
       const w = p.who, d = Math.hypot(w.x - eye.x, w.z - eye.z), near = trucks.filter((T) => Math.abs(T.x - w.x) < 60 && Math.abs(T.z - w.z) < 60);
-      this.nameOf(w);
       const o = w.update(Math.min(dt, 0.1), near, this.free);
       o.warm = o.seat > 0 && !!w.seat?.[4]?.fire && !now?.rain && (now?.hour < 6.2 || now?.hour > 18.6);
       if (p.ready || lives) here.push(w);
@@ -335,11 +334,15 @@ export class People {
       g.position.set(w.x, p.y, w.z); g.rotation.y = w.yaw;
       this.speech(p, d);
       // (posed every frame close by; further off, and standing still, less often)
-      const every = w.speed > 0.05 || o.wave > 0.02 || d < 14 ? 1 : d < 40 ? 2 : 4; p.fig.shadow(d < SHADOW);
+      const every = w.speed > 0.05 || o.wave > 0.02 || d < 14 || (w.line && d < 25) ? 1 : d < 40 ? 2 : 4; p.fig.shadow(d < SHADOW);
       if (p.skip++ % every) continue;
       const parent = g.parent, turned = g.rotation.y, at = g.position.clone();
       parent?.remove(g); g.position.set(0, 0, 0); g.rotation.y = 0; g.updateMatrixWorld(true);
-      p.fig.pose(o, w.gait, w.speed, w.stance, w.t, (w.gaze.turn - o.turn) * 0.25, p.dt); p.dt = 0;
+      // (their eyes: on where the head is going; on yours, when you are near and before them, as often as not)
+      let to = (w.gaze.turn - o.turn) * 0.25, down = 0;
+      if (d < 9 && o.act !== 'phone' && Math.sin(w.t * 0.37 + w.seed * 20) > -0.35) { const a = Math.atan2(eye.x - w.x, eye.z - w.z) - w.yaw, q = a - 2 * Math.PI * Math.round(a / (2 * Math.PI)) - o.turn; if (Math.abs(q) < 0.75) { to = q; down = Math.atan2(p.y + p.fig.build.tall - 0.12 - (eye.y ?? p.y + 1.6), Math.max(d, 0.6)) - o.look; } }
+      const S = this.renderer.sky?.sunDir, sun = S && S.y > 0.05 && !now?.rain && !p.fig.dark ? clamp((S.x * Math.sin(w.yaw + o.turn) + S.z * Math.cos(w.yaw + o.turn)) * 1.6 - 0.5, 0, 1) * clamp(1.4 - S.y, 0, 1) : 0;
+      p.fig.pose(o, w.gait, w.speed, w.stance, w.t, to, p.dt, down, { line: w.line?.text || null, sun, fright: w.fright }); p.dt = 0;
       g.position.copy(at); g.rotation.y = turned; parent?.add(g);
     }
     // (those whose camp lives here think here; with friends about, what they say is for them as well)
@@ -371,8 +374,7 @@ export class People {
     let best = null, bd = LOAD, last = null, ld = 0, n = 0;
     for (const p of this.all) {
       const d = Math.hypot(p.who.x - eye.x, p.who.z - eye.z);
-      // (someone else after all, as their keeper tells it: brought anew)
-      if (p.fig && p.ready && !p.who.riding && (d > GONE || p.as !== p.who.name)) this.leave(p);
+      if (p.fig && p.ready && !p.who.riding && d > GONE) this.leave(p);
       else if (!p.fig && d < bd) { bd = d; best = p; }
       if (p.fig) { n++; if (d > ld && !p.who.riding) { ld = d; last = p; } }
     }
@@ -383,7 +385,7 @@ export class People {
   }
 
   async bring(p) {
-    p.as = this.nameOf(p.who);
+    p.as = p.who.look;
     const A = await loadDriverAssets(p.as);
     if (!A) { this.all.splice(this.all.indexOf(p), 1); return; }
     await idle(8);
@@ -394,7 +396,6 @@ export class People {
     this.group.add(f.group);
     p.fig = f; p.ready = false;
     for (const g of Object.values(f.props)) g.visible = true;       // (their shaders with the rest)
-    this.using.set(p.as, (this.using.get(p.as) || 0) + 1);
     f.shadow(true);
     await this.renderer.warm(f.group).catch(() => {});
     await warmTextures(this.renderer.renderer, f.group, () => idle(6));
@@ -403,10 +404,7 @@ export class People {
 
   leave(p) {
     this.group.remove(p.fig.group);
-    const n = this.using.get(p.as) - 1, f = p.fig;
-    this.using.set(p.as, n); p.fig = null; p.ready = false;
-    // (their pictures off the graphics card with the last of them; put back on it when one is met again, or if one drives)
-    if (!n) for (const o of f.meshes) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) o.material[k]?.dispose();
-    f.dispose();
+    const f = p.fig; p.fig = null; p.ready = false;
+    f.dispose(); dropLook(p.as);
   }
 }

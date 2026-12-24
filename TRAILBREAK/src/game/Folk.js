@@ -7,6 +7,7 @@
 // the trucks and wave.
 import { DRIVER_IDS } from './Drivers.js';
 import { yardSeats, houseKind } from '../world/Yards.js';
+import { someone, genes, modelOf } from './Looks.js';
 
 const ALL = DRIVER_IDS.map((_, i) => i), TAU = Math.PI * 2, clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const wrap = (a) => a - TAU * Math.round(a / TAU);
@@ -46,17 +47,24 @@ const TRADE = new Set(['mechanic', 'sawyer', 'seller']), SAT = { station: 0.85, 
 const kindOf = (L, all) => (L.type === 'house' && houseKind(L, all) === 'shop' ? 'shop' : L.type);
 
 // (dressed for the work, at the mills, the garages and behind the counter)
+const WOMEN = new Set(['freya', 'amara', 'nina', 'zoe']);
 const HANDS = ['tomas', 'walter', 'ravi', 'marcus', 'kenji'].map((k) => DRIVER_IDS.indexOf(k)), AT_WORK = new Set(['garage', 'sawmill']);
 // how far (m) from another building's middle is clear of it
 const ROOM = { station: 8, garage: 6, cabin: 5.5, sawmill: 9.5, house: 7, chaistall: 4, busstop: 2.6, teafactory: 17, bungalow: 9, firetower: 3.5, logs: 4 };
 
 /**
- * The people of a map: [{ id (whose model: game/Drivers.js), x, z, yaw (0 facing +z), stay, job, by (which building), porch (the one by them: its
+ * The people of a map: [{ id (whose turn of mind: one of the ten the mind was taught, game/Mind.js), look (who they are to look
+ * at) and called (their name: game/Looks.js), no two alike, x, z, yaw (0 facing +z), stay, job, by (which building), porch (the one by them: its
  * frame and size), seats ([x, z, height, yaw]), stance (0..1: how they stand), seed }], in its frame. world: a map's own (landmarks, height, water, surfaceAt,
  * treesNear, boulderTop); keep: [x, z, r] places to leave clear (where trucks start and park).
  */
 export function folkOf(world, landmarks, keep = []) {
-  const out = [], tmp = [], late = [];
+  const out = [], tmp = [], late = [], map = world.map?.id, names = new Set();
+  const who = (L, k, job, id, x, z) => {
+    // (nobody made from the same model as anyone within sight of them)
+    const near = new Set(out.filter((p) => Math.hypot(p.x - x, p.z - z) < 130).map((p) => modelOf(p.look))), S = someone(map, job, AT_WORK.has(L.type) && roll(L.x, L.z, k + 61) < 0.3 ? null : WOMEN.has(id), roll(L.x, L.z, k + 51), near, names);
+    names.add(S.called); return S;
+  };
   for (const L of landmarks) {
     const here = new Set(late.slice(-5));              // (nobody twice at one place, or at the next ones)
     const kind = kindOf(L, landmarks);
@@ -66,10 +74,10 @@ export function folkOf(world, landmarks, keep = []) {
       if (!at) continue;
       const [x, z] = at;
       const from = AT_WORK.has(L.type) || S.stay ? HANDS : ALL, start = Math.floor(roll(L.x, L.z, k + 11) * from.length);
-      let who = from[start];
-      for (let j = 0; j < from.length; j++) if (!here.has(from[(start + j) % from.length])) { who = from[(start + j) % from.length]; break; }
-      here.add(who); late.push(who);
-      out.push({ id: DRIVER_IDS[who], x, z, yaw: wrap((L.yaw || 0) + S.face), deck: !!S.deck, stay: !!S.stay, job: S.job, by: `${L.type} ${Math.round(L.x)},${Math.round(L.z)}`, ...byThem(L, world, landmarks), stance: roll(L.x, L.z, k + 23), seed: roll(L.x, L.z, k + 31) });
+      let one = from[start];
+      for (let j = 0; j < from.length; j++) if (!here.has(from[(start + j) % from.length])) { one = from[(start + j) % from.length]; break; }
+      here.add(one); late.push(one);
+      out.push({ id: DRIVER_IDS[one], ...who(L, k, S.job, DRIVER_IDS[one], x, z), x, z, yaw: wrap((L.yaw || 0) + S.face), deck: !!S.deck, stay: !!S.stay, job: S.job, by: `${L.type} ${Math.round(L.x)},${Math.round(L.z)}`, ...byThem(L, world, landmarks), stance: roll(L.x, L.z, k + 23), seed: roll(L.x, L.z, k + 31) });
     }
   }
   // someone sat by the fire already, or at the table (after all the rest: whose truck stands by a building is as it was)
@@ -81,22 +89,11 @@ export function folkOf(world, landmarks, keep = []) {
       if (home ? !(q[4]?.chair || !q[4]) : !q[4] || q[4].chair || !clearWay(world, [x, z], [x + 0.01, z], tmp) || keep.some(([kx, kz, kr]) => Math.hypot(kx - x, kz - z) < kr)) continue;
       const here = new Set(out.filter((p) => Math.hypot(p.x - x, p.z - z) < 60).map((p) => p.id)), start = Math.floor(roll(L.x, L.z, 43) * DRIVER_IDS.length);
       const id = DRIVER_IDS.map((_, n) => DRIVER_IDS[(start + n) % DRIVER_IDS.length]).find((n) => !here.has(n)) || DRIVER_IDS[start];
-      out.push({ id, x, z, yaw: q[3], deck: false, stay: false, job: 'traveller', by: `${L.type} ${Math.round(L.x)},${Math.round(L.z)}`, ...T, sits: k, stance: roll(L.x, L.z, 44), seed: roll(L.x, L.z, 45) });
+      out.push({ id, ...who(L, 90, 'traveller', id, x, z), x, z, yaw: q[3], deck: false, stay: false, job: 'traveller', by: `${L.type} ${Math.round(L.x)},${Math.round(L.z)}`, ...T, sits: k, stance: roll(L.x, L.z, 44), seed: roll(L.x, L.z, 45) });
       break;
     }
   }
   return out;
-}
-
-/**
- * Whose model someone (w) is: their own, or, where one of us (own: our drivers' ids) looks just like them, someone else's:
- * nobody who is about the same place already (folk: all of them).
- */
-export function standIn(w, folk, own) {
-  if (!own.has(w.id)) return w.id;
-  const near = new Set(folk.filter((q) => q !== w && Math.hypot(q.home.x - w.home.x, q.home.z - w.home.z) < 80).map((q) => q.name || q.id)), n = DRIVER_IDS.length, k = DRIVER_IDS.indexOf(w.id);
-  const others = Array.from({ length: n }, (_, i) => DRIVER_IDS[(k + 7 * (i + 1)) % n]).filter((id) => !own.has(id));
-  return others.find((id) => !near.has(id)) || others[0] || w.id;
 }
 
 /** What there is by a building (L) to stand, sit and work at: { porch: { x, z, yaw, w, z0, z1, h } or null, seats, benches: [{ x, z, yaw, door }] }. */
@@ -183,6 +180,8 @@ export class Bystander {
     this.speed = 0; this.gait = 0;                    // m/s, and how far through a pair of steps (rad)
     this.waving = 0; this.waved = false;
     this.fleeing = 0;
+    // (their own way of going: how briskly, how long a step for their legs)
+    const G = p.look ? genes(p.look) : null; this.brisk = G ? G.gait.pace : 1; this.step = G ? G.gait.stride * G.tall : 1; this.fright = 0;
     this.gaze = { t: 0, turn: 0, look: 0 }; this.blinkIn = 2 * p.seed; this.shut = -1;
     // what they are at: act (BUSY), for how much longer, how long so far; seat: what they sit on; mate: who they are with
     this.act = 'stand'; this.left = 2 + 6 * p.seed; this.at = 0; this.last = 'stand'; this.seat = null; this.mate = null; this.aim = null;
@@ -227,7 +226,7 @@ export class Bystander {
     // where they mean to go: out of the way, to where they do what they are at, or nowhere
     const back = Math.hypot(this.post.x - this.x, this.post.z - this.z);
     let go = null, pace = 0;
-    if (this.fleeing > 0) { go = this.to; pace = RUN; this.fleeing -= dt; } else if (back > 0.15 && (!near || d > 7 || Math.hypot(near.vx, near.vz) < 0.3) && !this.blocked(trucks, this.post.x, this.post.z, this.act === 'inspect' || this.act === 'drive' ? 0.3 : 0.9)) { go = this.round(trucks, this.post); pace = WALK; }
+    if (this.fleeing > 0) { go = this.to; pace = RUN; this.fleeing -= dt; } else if (back > 0.15 && (!near || d > 7 || Math.hypot(near.vx, near.vz) < 0.3) && !this.blocked(trucks, this.post.x, this.post.z, this.act === 'inspect' || this.act === 'drive' ? 0.3 : 0.9)) { go = this.round(trucks, this.post); pace = WALK * this.brisk; }
     const dist = go ? Math.hypot(go.x - this.x, go.z - this.z) : 0;
     if (dist < 0.05) go = null;
     this.speed += clamp((go ? Math.min(pace, dist * 4 + 0.2) : 0) - this.speed, -9 * dt, (pace === RUN ? 16 : 3) * dt);
@@ -251,7 +250,8 @@ export class Bystander {
     }
     // (told where they are by whoever's game they live in: put right as they go, game/Shared.js)
     if (this.drift) { const k = Math.min(1, dt * 1.5), D = this.drift; this.x += D.x * k; this.z += D.z * k; D.x *= 1 - k; D.z *= 1 - k; if (Math.hypot(D.x, D.z) < 0.03) this.drift = null; }
-    this.gait += this.speed * dt * (this.speed > 2.2 ? 3.1 : 4.3);
+    this.gait += this.speed * dt * (this.speed > 2.2 ? 3.1 : 4.3) / this.step;
+    this.fright += ((this.fleeing > 0 || this.jumped > 2.6 ? 1 : 0) - this.fright) * (1 - Math.exp(-dt * (this.fleeing > 0 ? 14 : 1.6)));
     this.clear(trucks);
     // the head: a truck near them, who they are with, what they are at, or here and there
     const G = this.gaze, wide = this.act === 'look' ? 1.7 : 1;

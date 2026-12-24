@@ -2,6 +2,7 @@
 // in its mesh, so a blink is made of them as the models load (one shape, laid over the head, the lashes and the shade
 // round the eyes: `blink` 0 as modelled to 1 shut), and its eyes turn on their bones. When and where: render/Posture.js.
 import * as THREE from 'three';
+import { personal } from './Individual.js';
 
 // deg about the eye's middle, up +: where the lids' edges are as modelled and where they meet, how far up and down the
 // skin they gather goes, and how far round to the sides the opening reaches
@@ -59,14 +60,14 @@ export function addBlink(man) {
  */
 export function shaded(m) {
   if (m.userData.shaded) return m.userData.shaded;
-  const c = m.clone();
-  c.userData = {};
-  c.onBeforeCompile = (s) => {
+  const dim = (s) => {
     s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       reflectedLight.indirectDiffuse *= vec3(1.38, 0.98, 0.62);
       reflectedLight.indirectSpecular *= 0.4;`);
   };
-  c.customProgramCacheKey = () => 'driver-shaded';
+  let c;
+  if (m.userData.u) c = personal(m, m.userData.kind, m.userData.u, dim, 'cab');
+  else { c = m.clone(); c.userData = {}; c.onBeforeCompile = dim; c.customProgramCacheKey = () => 'driver-shaded'; }
   m.userData.shaded = c;
   return c;
 }

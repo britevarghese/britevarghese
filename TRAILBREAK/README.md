@@ -2453,10 +2453,31 @@ rollers, the chai seller along the counter (game/Folk.js `BENCH`).
 There are people at the camps, the garages, the mills, the bus stops and the villages (`src/game/Folk.js`): the ranger on
 the station's porch, a hand by the garage door, whoever sells the chai behind the stall's counter and whoever is drinking
 it. Nobody is ever run over: they get out of the way of a truck coming at them, at a run, and come back once it has gone.
-They are the drivers' models on their feet (`src/render/People.js`), each foot planted as long as it bears; the same people
-in the same places for everyone, though never your own driver. Their models load as you come within 190 m, a piece at a
-time between frames, and are let go of behind you; the nearest 3, 5, 8 or 12 of them are there at once, by the graphics
-level.
+They stand and walk on their own feet (`src/render/People.js`), each foot planted as long as it bears; the same people in
+the same places for everyone. They load as you come within 190 m, a piece at a time between frames, and are let go of behind
+you; the nearest 3, 5, 8 or 12 of them are there at once, by the graphics level.
+
+**No two of them are alike.** Thirty-two people to begin from, none of them one of the ten drivers, and then each is made
+somebody (`src/game/Looks.js` says who, `src/render/Individual.js` makes them):
+
+- **Of their country:** wool hats, fur ones, scarves and gloves in the snow; turbans, keffiyehs, long shirts and dark glasses
+  in the desert; kurtas, headscarves, caps and moustaches in India; checked shirts and brimmed hats in the northern woods;
+  helmets, tool belts and work clothes at the mills and garages. Their names are of the place too, no two the same on a map.
+- **A face of their own:** the nose, its bridge and tip, the jaw, chin, cheeks, brow, lips, mouth, ears and lids, how wide
+  and how long it is; the skin, the eyes; hair that goes grey with age, the beard before the hair and the brows last; clean
+  shaven, stubble, a moustache, a beard on the chin or a full one, drawn hair by hair, thinning up the cheeks.
+- **A body of their own:** tall or short, thin or heavy, and clothes dyed each their own colour, cloth, skin and hair told
+  apart by a map `tools/people.mjs` works out from the model.
+- **A way of going of their own:** how briskly, how long a step, how much they swing their arms and hips, stoop with age, turn
+  their toes out, hold their chin.
+- **A face that lives** (`src/render/Expression.js`): the lips go with the words over their head, sound by sound; they laugh,
+  yawn, frown, raise their brows when a truck nearly has them, narrow their eyes at the sun (not behind dark glasses), look
+  you in the eye when you stop by them, and between all that are glad or sour by nature. Drivers' faces do the same at the
+  wheel, their teeth set over the rough.
+- **Skin that takes the light as skin does:** it goes a little way in and comes out red at the edge of the shade.
+
+A look is one short word (`kurta-iv3k9`), so it is the same person in every game of a room and nothing more need be sent.
+`public/people.html` is a page to look at them: `row(['kurta-iv3k9', 'tomas'], { view: 'bust' })`, `some('kerala', 10)`.
 
 **They have minds of their own.** What each does next is not on a list or a timer: a small language model decides it
 (`src/game/Mind.js`), a transformer like the big ones, 1.5 million weights in a 1.5 MB file. It is told their moment, word
@@ -2567,13 +2588,14 @@ src/render/               Renderer, Sky, Terrain (LOD patches), WorldView (the o
                           cabins), Posture (how the driver sits and moves), Splats and Lens (mud and water on the
                           camera's glass), ModeView and RouteLine (the party modes' circles, the way to go), People (those at the camps and villages)
 src/core/                 Game (the loop), Input, CameraRig
-src/game/                 Drivers (who can be at the wheel), Folk (the people about the place), Mind and mindWorker (the small language model they think with), Pilot, Rides and drives (how they drive, their trucks, and where to), Shared (the same people and trucks for a whole room), Career (money, trucks, parts, best times), Events (the courses, runs, medals, races),
+src/game/                 Drivers (who can be at the wheel), Folk (the people about the place), Looks (who each of them is), Mind and mindWorker (the small language model they think with), Pilot, Rides and drives (how they drive, their trucks, and where to), Shared (the same people and trucks for a whole room), Career (money, trucks, parts, best times), Events (the courses, runs, medals, races),
                           EventPlay (events in the game: start lines, countdown, clock, prizes, races with friends),
                           Jobs and Delivery (the deliveries: the jobs and their loads; taking, loading, hauling, pay)
 src/audio/, src/net/, src/ui/   sound, multiplayer client, HUD and maps, the garage (Garage, GaragePreview)
 public/index.html, css/   the screens and their icons; public/assets/fonts (Barlow), public/assets/ui (the worlds'
                           and maps' photographs and the Modes & races cards' pictures, taken in the game)
 public/preview.html       developer view: ?cam=x,y,z&look=x,y,z&mods=Vegetation,Water,...
+public/people.html        developer view of the people, side by side
 public/trucks.html        developer view of one truck: ?truck=hauler&build=overland (a preset or a build code);
                           &cargo=gas:12 puts a delivery's load in its bed
 test/                     node --test suites
