@@ -6,26 +6,27 @@
 // draw from is by the country they live in and the work they do. All of it is in a short word, their look
 // ("kurta-iv3k9": the model, the country, the job, the number), so everyone in a room sees the same person.
 
-/** The people to make them from: their file; sex; how old (0 to 1) and how heavy they are as they come; what they have on their head; how dark they came (`dark`, where it is so: no lighter for wherever they live, their hair black). */
+/** The people to make them from: their file; sex; how old (0 to 1) and how heavy they are as they come; what they have on their head; how dark they came (`dark`, where it is so: no lighter for wherever they live, their hair black), or that they are `fair`, and stay so. */
 export const MODELS = {
   sawyer: { file: 'sawyer.glb?v=ec11bf49a5', age: 0.6, hat: 'helmet', beard: 1 }, foreman: { file: 'foreman.glb?v=bb1e9423e1', age: 0.75, hat: 'helmet' }, fitter: { file: 'fitter.glb?v=69668ffbc3', dark: 0.85, age: 0.35, hat: 'helmet' },
-  dungarees: { file: 'dungarees.glb?v=03eef48a68', age: 0.15, hat: 'helmet' }, hivis: { file: 'hivis.glb?v=d3face65e2', dark: 0.45, age: 0.3, hat: 'helmet', keep: 'up' }, engineer: { file: 'engineer.glb?v=45ad340641', woman: 1, age: 0.25, hat: 'helmet', keep: 'up' },
-  guard: { file: 'guard.glb?v=23636a9d6b', dark: 0.52, age: 0.45, hat: 'cap', beard: 1 }, warden: { file: 'warden.glb?v=1e7f71b357', age: 0.8, hat: 'cap' }, patrol: { file: 'patrol.glb?v=430eac9ddf', woman: 1, age: 0.25, hat: 'cap' },
-  rescuer: { file: 'rescuer.glb?v=9baa0e3950', woman: 1, age: 0.3 }, medic: { file: 'medic.glb?v=4e1a1c4e2c', age: 0.25 }, clerk: { file: 'clerk.glb?v=c2641feac7', age: 0.3 },
-  teacher: { file: 'teacher.glb?v=2cbb206cfa', woman: 1, age: 0.55, glasses: 1 }, elder: { file: 'elder.glb?v=3ddc8bac57', age: 0.95 }, curls: { file: 'curls.glb?v=fc62dc01ce', dark: 0.55, age: 0.2, beard: 1, big: 1 },
+  dungarees: { file: 'dungarees.glb?v=03eef48a68', age: 0.15, hat: 'helmet' }, hivis: { file: 'hivis.glb?v=d3face65e2', dark: 0.45, age: 0.3, hat: 'helmet', keep: 'up' }, engineer: { file: 'engineer.glb?v=d01a134775', woman: 1, age: 0.25, hat: 'helmet', keep: 'up', fair: 1 },
+  guard: { file: 'guard.glb?v=08268fa642', dark: 0.52, age: 0.45, hat: 'cap', beard: 1 }, warden: { file: 'warden.glb?v=43179a4e6b', age: 0.8, hat: 'cap' }, patrol: { file: 'patrol.glb?v=b06071412b', woman: 1, age: 0.25, hat: 'cap' },
+  rescuer: { file: 'rescuer.glb?v=291387ecfa', woman: 1, age: 0.3 }, medic: { file: 'medic.glb?v=4e1a1c4e2c', age: 0.25 }, clerk: { file: 'clerk.glb?v=c2641feac7', age: 0.3 },
+  teacher: { file: 'teacher.glb?v=37787c01a3', woman: 1, age: 0.55, glasses: 1 }, elder: { file: 'elder.glb?v=3ddc8bac57', age: 0.95 }, curls: { file: 'curls.glb?v=fc62dc01ce', dark: 0.55, age: 0.2, beard: 1, big: 1 },
   trader: { file: 'trader.glb?v=ae7b43926a', age: 0.3 }, ponytail: { file: 'ponytail.glb?v=d2d1fbdf29', age: 0.25 }, knit: { file: 'knit.glb?v=98dfded310', age: 0.65 }, uncle: { file: 'uncle.glb?v=8d468e3b24', age: 0.7 },
-  kurta: { file: 'kurta.glb?v=9696e53664', dark: 0.47, age: 0.4, hat: 'cap', beard: 1 }, anorak: { file: 'anorak.glb?v=7b31319bcf', dark: 0.5, age: 0.25, hat: 'cap', beard: 1 }, hood: { file: 'hood.glb?v=3e8d6b08ee', dark: 0.9, age: 0.25, hat: 'hood' },
+  kurta: { file: 'kurta.glb?v=b6ff0a4115', dark: 0.47, age: 0.4, hat: 'cap', beard: 1 }, anorak: { file: 'anorak.glb?v=7b31319bcf', dark: 0.5, age: 0.25, hat: 'cap', beard: 1 }, hood: { file: 'hood.glb?v=3e8d6b08ee', dark: 0.9, age: 0.25, hat: 'hood' },
   sheikh: { file: 'sheikh.glb?v=2c663d04f5', dark: 0.4, age: 0.5, hat: 'cloth', beard: 1 }, hoodie: { file: 'hoodie.glb?v=c4248e7cd6', age: 0.2 }, keffiyeh: { file: 'keffiyeh.glb?v=a886904fc0', dark: 0.38, age: 0.3, hat: 'cloth', beard: 1 },
-  aunt: { file: 'aunt.glb?v=704d65c04a', woman: 1, age: 0.6 }, hijab: { file: 'hijab.glb?v=8b6ddbca0c', dark: 0.38, woman: 1, age: 0.4, hat: 'cloth' }, cardigan: { file: 'cardigan.glb?v=76fbe504d9', woman: 1, age: 0.4 },
-  abaya: { file: 'abaya.glb?v=c000949300', dark: 0.35, woman: 1, age: 0.35, hat: 'cloth' }, bun: { file: 'bun.glb?v=61b2dfc93e', dark: 0.38, woman: 1, age: 0.3 }, shawl: { file: 'shawl.glb?v=ef6bf2a15d', woman: 1, age: 0.35 }, longhair: { file: 'longhair.glb?v=817e4115c1', woman: 1, age: 0.3 },
+  aunt: { file: 'aunt.glb?v=d3c8880191', woman: 1, age: 0.6 }, hijab: { file: 'hijab.glb?v=168688a4e4', dark: 0.38, woman: 1, age: 0.4, hat: 'cloth' }, cardigan: { file: 'cardigan.glb?v=44cda12e3d', woman: 1, age: 0.4 },
+  abaya: { file: 'abaya.glb?v=65603ad22e', dark: 0.35, woman: 1, age: 0.35, hat: 'cloth' }, bun: { file: 'bun.glb?v=b64414963e', dark: 0.38, woman: 1, age: 0.3 }, shawl: { file: 'shawl.glb?v=731b0e5fb9', woman: 1, age: 0.35 }, longhair: { file: 'longhair.glb?v=b1a6b4f8aa', woman: 1, age: 0.3 },
 };
 
 const words = (s) => s.split(' ');
 // who lives where, and who does what there (the rest of them: anyone of that country)
-const HARD = 'foreman fitter hivis engineer';
+const HARD = 'foreman fitter hivis engineer', HANDY = 'foreman fitter hivis';
+const FAIR = words('8a6436 b08a50 a07a48 c09a5e 6e4a2a');
 const COUNTRY = {
   // the coast, the ghats, the plateau, the rainforest
-  i: { all: words('guard kurta clerk trader uncle anorak hijab bun cardigan aunt shawl longhair teacher elder curls hoodie knit hivis'), ranger: words('guard clerk trader uncle'), mechanic: words(`${HARD} clerk trader`), sawyer: words(`${HARD} sawyer trader`), seller: words('kurta uncle trader clerk bun aunt hijab'), picker: words('bun hijab aunt cardigan shawl longhair'),
+  i: { all: words('guard kurta clerk trader uncle anorak hijab bun cardigan aunt shawl longhair teacher elder curls hoodie knit hivis'), ranger: words('guard clerk trader uncle'), mechanic: words(`${HANDY} clerk trader`), sawyer: words(`${HANDY} sawyer trader`), seller: words('kurta uncle trader clerk bun aunt hijab'), picker: words('bun hijab aunt cardigan shawl longhair'),
     skin: [0.46, 0.84], hair: words('0c0a09 0f0c0a 14100d 1b130e'), eyes: words('2b1608 341c0a 241307'), beard: [0.2, 0.22, 0.44, 0.03, 0.11] },
   // the woods, the bogs, the fell and the red rock
   n: { all: words('elder curls trader ponytail knit uncle hood hoodie anorak teacher aunt cardigan bun shawl longhair clerk dungarees fitter'), ranger: words('warden patrol trader knit hoodie'), mechanic: words(`${HARD} dungarees hoodie`), sawyer: words(`sawyer ${HARD} dungarees`), seller: words('elder aunt teacher knit uncle cardigan'), traveller: words('curls ponytail hoodie anorak trader longhair shawl hood knit clerk bun'),
@@ -99,10 +100,10 @@ export function genes(look) {
   const age = Math.max(0, Math.min(1, M.age + N() * 0.22)), woman = !!M.woman, warm = c === 's';
   const heavy = r(), girth = Math.max(-0.07, (heavy > 0.84 ? 0.2 + 0.2 * r() : 0.02 + N() * 0.07) + 0.1 * (age - 0.4));
   // (dark skin, dark hair and eyes, as mostly goes together)
-  const skin = Math.max(M.dark ? M.dark - 0.08 : 0, C.skin[0] + (C.skin[1] - C.skin[0]) * r()), dark = M.dark || skin > 0.4;
+  const skin = Math.max(M.dark ? M.dark - 0.08 : 0, C.skin[0] + (C.skin[1] - C.skin[0]) * r()), dark = !M.fair && (M.dark || skin > 0.4);
   const g = {
     model, country: c, job: JOB[j], woman, age, tall: 1 + N() * 0.045 - (age > 0.8 ? 0.015 : 0), girth, face,
-    skin, hair: pick(dark ? COUNTRY.i.hair : C.hair), eyes: pick(dark ? COUNTRY.i.eyes : C.eyes), grey: Math.max(0, Math.min(1, (age - 0.52 + 0.24 * r()) * 2.2)),
+    skin: M.fair ? skin * 0.35 : skin, hair: pick(dark ? COUNTRY.i.hair : M.fair ? FAIR : C.hair), eyes: pick(dark ? COUNTRY.i.eyes : C.eyes), grey: Math.max(0, Math.min(1, (age - 0.52 + 0.24 * r()) * 2.2)),
   };
   // the beard: none, stubble, a moustache, one on the chin, a full one (those who came with one keep it, some grown longer)
   let q = r(); const B = C.beard, k = woman ? 0 : B.findIndex((p) => (q -= p) < 0), len = r(), more = r();

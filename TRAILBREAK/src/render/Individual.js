@@ -57,6 +57,8 @@ const PARS = `
   uniform mat3 uUp; uniform mat3 uDown; uniform mat3 uHair; uniform mat3 uCap; uniform mat3 uCards; uniform vec3 uSkin; uniform vec4 uBeard; uniform vec3 uBeardC; uniform vec4 uIris; uniform vec4 uMouth; uniform vec4 uGlove; uniform vec3 uLight; uniform vec4 uBrows; uniform vec3 uBrowC; uniform vec4 uGrey;
   float gSkin = 0.0;
   vec3 noLighter( vec3 c, float l ) { c = max( c, 0.0 ); return c * min( 1.0, l / max( dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ), 1e-4 ) ); }
+  // (hair dyed far from its own colour: its shades drawn in, or it is streaks)
+  vec3 within( vec3 c, float lo, float hi ) { c = max( c, 0.0 ) + 1e-5; float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ), t = min( l, hi ); t = t < lo ? mix( t, lo, 0.82 ) : t; return c * t / l; }
   float hashP( vec2 p ) { return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
   float noiseP( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( hashP( i ), hashP( i + vec2( 1.0, 0.0 ) ), f.x ), mix( hashP( i + vec2( 0.0, 1.0 ) ), hashP( i + vec2( 1.0, 1.0 ) ), f.x ), f.y ); }
   // light goes a little way into skin and comes out red: the edge of the shade is soft on it, the redder the further round
@@ -73,7 +75,7 @@ const HEAD = `#include <map_fragment>
   { vec4 k = texture2D( roughnessMap, vRoughnessMapUv ); vec3 c = diffuseColor.rgb; float hair = k.r * ( 1.0 - eyeK ), cap = k.b * ( 1.0 - eyeK );
     vec3 s = c * mix( uSkin, vec3( 1.0 ), eyeK );
     // the beard: short hairs each its own shade, thin at the edges
-    float n = noiseP( vMapUv * vec2( 760.0, 420.0 ) ) * 0.6 + hashP( floor( vMapUv * 1500.0 ) ) * 0.4, lay2;
+    vec2 hv = vec2( vMapUv.x + vMapUv.y * 0.12 * sign( vMapUv.x - uMouth.x ), vMapUv.y ); float n = noiseP( hv * vec2( 640.0, 150.0 ) ) * 0.62 + noiseP( hv * vec2( 1250.0, 310.0 ) + 5.0 ) * 0.38, lay2;
     // (a moustache: from under the nose out past the corners of the mouth, thicker in the middle, parted there, its ends down;
     // one on the chin: below the lip and round it)
     vec2 q = ( vMapUv - uMouth.xy ) / uMouth.z; q.y = -q.y * uMouth.z / uMouth.w; float ax = abs( q.x ), mid = 0.36 - 0.30 * ax * ax, half2 = 0.36 * ( 1.0 - 0.45 * ax ), tash = smoothstep( 1.0, 0.55, abs( q.y - mid ) / half2 ) * smoothstep( 1.42, 1.12, ax ) * ( 0.72 + 0.28 * smoothstep( 0.0, 0.10, ax ) );
@@ -81,7 +83,7 @@ const HEAD = `#include <map_fragment>
     lay2 = max( uBeard.x * mix( vFace.y, chin, uBeard.w ), uBeard.y * tash );
     // (thick on the chin and under the lip, thinning up the cheeks to single hairs: never an edge)
     float patchy = noiseP( vMapUv * 90.0 ) * 0.5 + noiseP( vMapUv * 210.0 + 3.0 ) * 0.5, grown = smoothstep( 0.22, 0.98, lay2 * 0.92 + ( patchy - 0.5 ) * 0.34 + ( n - 0.5 ) * mix( 0.8, 0.55, uBeard.z ) ) * step( 0.02, lay2 ) * mix( 0.24, 0.94, smoothstep( 0.0, 0.3, uBeard.z ) );
-    float one = noiseP( vMapUv * vec2( 1500.0, 620.0 ) + 7.0 ) * 0.62 + hashP( floor( vMapUv * vec2( 1900.0, 800.0 ) ) ) * 0.38; vec3 strand = mix( uBeardC, uGrey.rgb * ( 0.62 + 0.38 * smoothstep( 0.0, 0.25, uBeard.z ) ), smoothstep( uGrey.w + 0.16, uGrey.w - 0.16, one * 0.86 + 0.07 ) );
+    float one = noiseP( hv * vec2( 560.0, 95.0 ) + 7.0 ) * 0.6 + noiseP( hv * vec2( 60.0, 60.0 ) + 11.0 ) * 0.4; vec3 strand = mix( uBeardC, uGrey.rgb * ( 0.62 + 0.38 * smoothstep( 0.0, 0.25, uBeard.z ) ), smoothstep( uGrey.w + 0.3, uGrey.w - 0.3, one * 0.86 + 0.07 ) );
     s = mix( s, strand * ( 0.38 + 1.15 * n ) + 0.014 * smoothstep( 0.55, 0.95, one ) + s * 0.07, grown * ( 1.0 - eyeK ) );
     // the brows: hairs over skin, as dark as they were painted
     vec2 bq = vec2( abs( vMapUv.x - uMouth.x ) / uBrows.x, ( vMapUv.y - uBrows.y ) / uBrows.z ); float brow = smoothstep( 1.75, 1.45, bq.x ) * smoothstep( 1.05, 0.85, abs( bq.y ) ), lum = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
@@ -89,13 +91,13 @@ const HEAD = `#include <map_fragment>
     // (an ear is skin, for all that lies in its folds)
     hair *= mix( 1.0, smoothstep( 0.5, 0.2, lum / uBrows.w ), vFace.z );
     // (cropped close, it is hairs over a scalp, not a colour laid on)
-    s = mix( s, noLighter( uHair * c, uLight.x ) * ( 0.62 + 0.76 * n ), smoothstep( 0.12, 0.8, hair ) ); s = mix( s, noLighter( uCap * c, uLight.z ), cap );
+    s = mix( s, uLight.x > 8.0 ? uHair * c : within( uHair * c, uLight.x * 0.3 - 0.006, uLight.x ) * ( 0.62 + 0.76 * n ), smoothstep( 0.12, 0.8, hair ) ); s = mix( s, noLighter( uCap * c, uLight.z ), cap );
     // the iris in its own colour, darker at its rim
     float r = length( vMapUv - vec2( 0.2637, 0.9320 ) ) / 0.0178, iris = eyeK * uIris.w * smoothstep( 1.06, 0.94, r ) * smoothstep( 0.30, 0.42, r );
     s = mix( s, uIris.rgb * mix( 3.2, 1.7, smoothstep( 0.03, 0.16, dot( uIris.rgb, vec3( 0.333 ) ) ) ) * smoothstep( 0.0, 0.55, dot( c, vec3( 0.333 ) ) * 2.6 ) + max( c - 0.32, 0.0 ), iris );
     gSkin = ( 1.0 - hair ) * ( 1.0 - cap ) * ( 1.0 - eyeK ) * ( 1.0 - 0.7 * grown ); diffuseColor.rgb = s; }`;
 const CARDS = `#include <map_fragment>
-  diffuseColor.rgb = noLighter( uCards * diffuseColor.rgb, uLight.y );`;
+  diffuseColor.rgb = uLight.y > 8.0 ? diffuseColor.rgb : within( uCards * diffuseColor.rgb, uLight.y * 0.2 - 0.008, uLight.y );`;
 
 /**
  * A person's material (kind: 'look' their body, 'Head', 'hair') made to take their colours (u: colours) and the light as skin

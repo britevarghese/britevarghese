@@ -142,7 +142,7 @@ async function make(id, dir, out) {
   const off = (c, s) => Math.hypot(...[0, 1, 2].map((k) => Math.log((c[k] + 0.012) / (s[k] + 0.012)))) , hue = (c, s) => { const a = c[0] + c[1] + c[2] + 1e-4, b2 = s[0] + s[1] + s[2] + 1e-4; return Math.hypot(...[0, 1, 2].map((k) => c[k] / a - s[k] / b2)); };
   const hatted = parts.helmet || parts.hat || parts.keffiyeh;
   {
-    const H = (mask.head = new Float32Array(M * M)), K = (mask.cap = new Float32Array(M * M)), hairs = [], caps = [];
+    const H = (mask.head = new Float32Array(M * M)), K = (mask.cap = new Float32Array(M * M)), hairs = [], caps = [], woman = /Female/.test(name);
     lay(parts.head, M, (i, a, b, c, wa, wb, wc) => {
       const p = _pt(a, b, c, wa, wb, wc), pic = pick(headPic, i, M);
       if (heavy(a).endsWith('Eye')) return;
@@ -154,11 +154,13 @@ async function make(id, dir, out) {
       // (the forehead is skin till it is plainly not: only its shading, and all of it was combed over)
       const front = p.z > jaw.z - 0.012 && p.y > eye.y + 0.022 && p.y < eye.y + 0.078 && Math.abs(p.x) < 0.062;
       const brow = Math.min(near(p, mark.LOuterEyebrow.clone().lerp(mark.LInnerEyebrow, 0.45), 0.017, 1.5, 0.62, 2), near(p, mark.ROuterEyebrow.clone().lerp(mark.RInnerEyebrow, 0.45), 0.017, 1.5, 0.62, 2));
-      const cap = CAP.has(id) && (p.y > eye.y + (id === 'kurta' ? 0.056 : 0.046) || (p.z < jaw.z - 0.045 && p.y > eye.y + 0.008));
+      const cap = CAP.has(id) && (p.y > eye.y + (id === 'kurta' ? 0.056 : 0.046) || (p.z < jaw.z - 0.045 && p.y > eye.y + (id === 'warden' || id === 'patrol' ? 0.032 : 0.008)) || (p.z > eye.z + 0.029 && p.y > eye.y + 0.016) || (['warden', 'patrol', 'guard'].includes(id) && p.z > jaw.z && p.y > eye.y + 0.031));
       if (cap) { const pale = { kurta: 0.1, guard: 0.04, ravi: 0.1 }[id] || 0; if (luma(pic) >= pale || pic[2] > pic[0] * 1.25) { const k = smooth(0.25, 0.5, off(pic, about.skin)); K[i] = Math.max(K[i], k); if (k > 0.6) caps.push(pic); return; } }
       const dark = Math.max(smooth(0.035, 0.07, hue(pic, about.skin)), smooth(0.34, 0.2, luma(pic) / luma(about.skin))), chin = !BEARD.has(id) ? 0 : dark * (near(p, mouthL.clone().lerp(mouthR, 0.5), 0.075, 1, 1, 1.2) < 1 && near(p, lip.clone().lerp(under, 0.5), 0.0125, 1.9, 1, 1.4) > 1 && p.y < nose.y - 0.003 ? 1 : 0), side = !BEARD.has(id) ? 0 : dark * (p.y < eye.y && p.z > jaw.z - 0.07 && p.z < jaw.z + 0.035 && Math.abs(p.x) > 0.045 ? 1 : 0);
       const soft = smooth(0.3, 0.62, off(pic, about.skin)), firm = soft + ((front ? smooth(0.62, 1.0, off(pic, about.skin)) * dark : soft) - soft) * smooth(eye.y + 0.072, eye.y + 0.06, p.y);
-      const k = Math.max(brow < 1 ? soft : 0, skull * firm, Math.max(chin, side) * soft) * (luma(pic) < luma(about.skin) * 1.6 ? 1 : 0.8);
+      // (a woman's hair, beside her face and behind it as far down as it goes; and all of it on top, whatever its colour there)
+      const long = woman ? dark * Math.max(smooth(0.054, 0.062, Math.abs(p.x)) * smooth(0.85, 1.25, off(pic, about.skin)), smooth(jaw.z - 0.045, jaw.z - 0.06, p.z) * soft) : 0, crown = woman ? smooth(eye.y + 0.078, eye.y + 0.092, p.y) : 0;
+      const k = Math.max(brow < 1 ? soft : 0, skull * firm, long, crown, Math.max(chin, side) * soft) * (luma(pic) < luma(about.skin) * 1.6 ? 1 : 0.8);
       H[i] = Math.max(H[i], k); if (k > 0.7 && skull > 0.7) hairs.push(pic);
     });
     about.scalp = median(hairs); if (caps.length > 200) about.cap = mean(caps);
