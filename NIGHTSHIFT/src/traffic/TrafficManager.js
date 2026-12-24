@@ -530,6 +530,9 @@ export class TrafficManager {
     // on as long as the next metre and a half of it, steering out, doesn't come within a foot of the one standing there
     const A = this._pointAhead(c, 3.2, _pa), G = _ghost, O = _ghost2; let turn = Math.atan2(A.x - c.x, A.z - c.z) - c.yaw; while (turn > Math.PI) turn -= Math.PI * 2; while (turn < -Math.PI) turn += Math.PI * 2;
     turn = clamp(turn, -0.28, 0.28); O.x = s.x; O.z = s.z; O.yaw = s.yaw; O.spec.w = w + 0.5; O.spec.l = l + 0.5; G.spec = c.spec;
+    // (that close already, alongside it: on as long as it doesn't touch. Held to the foot there too, one stood beside the
+    // player's car for good)
+    G.x = c.x; G.z = c.z; G.yaw = c.yaw; if (this._overlap(G, O)) { O.spec.w = w + 0.06; O.spec.l = l + 0.06; }
     for (const k of [0.8, 1.6]) { G.yaw = c.yaw + turn * k / 1.6; const m = (c.yaw + G.yaw) / 2; G.x = c.x + Math.sin(m) * k; G.z = c.z + Math.cos(m) * k; if (this._overlap(G, O)) return 'out'; }
     return 'by';
   }
@@ -580,7 +583,7 @@ export class TrafficManager {
   _waveBack(c, dynamic, n) {
     const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw); let o = null, near = c.spec.l / 2 + 7;
     for (const q of this.cars) {
-      if (q === c || q.state !== 'drive' || q.spec.bike) continue;
+      if (q === c || q.state !== 'drive') continue;
       const dx = q.x - c.x, dz = q.z - c.z, al = -(dx * fx + dz * fz);
       if (al > 0 && al < near && Math.abs(-dx * fz + dz * fx) < 2.5 && Math.sin(q.yaw) * fx + Math.cos(q.yaw) * fz > 0.3) { near = al; o = q; }
     }
