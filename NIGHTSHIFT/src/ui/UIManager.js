@@ -69,7 +69,7 @@ export class UIManager {
     this.clear();
     const g = this.game;
     const s = h('div', 'screen menu-main');
-    s.innerHTML = `<div class="logo"><span class="logo-night">NIGHT</span><span class="logo-shift">SHIFT</span></div><div class="tag">${this.game.world?.kerala ? 'KERALA · GOD\'S OWN COUNTRY' : 'PORT HALVERN · AFTER DARK'}</div>`;
+    s.innerHTML = `<img class="logo" src="/icons/logo.svg" alt="VETTA: Kannur Nights"><div class="tag">${this.game.world?.kerala ? 'KERALA · GOD\'S OWN COUNTRY' : 'PORT HALVERN · AFTER DARK'}</div>`;
     const list = h('div', 'menu-list');
     const items = [
       ['PLAY', 'Free roam the city — races, pursuits, cash', () => g.play()],
@@ -78,8 +78,8 @@ export class UIManager {
       ['GARAGE', 'Cars, paint, parts & performance', () => g.openGarage()],
       ['MAP', 'City map, events and safehouses', () => this.showMap(true)],
       ['SETTINGS', 'Graphics, gameplay, audio', () => this.showSettings(() => this.showMainMenu())],
-      ...(window.nightshiftInstall ? [['INSTALL APP', 'Install NIGHTSHIFT: opens full screen, loads faster', async () => { const p = window.nightshiftInstall; window.nightshiftInstall = null; await p.prompt(); this.showMainMenu(); }]] : []),
-      ['EXIT', 'Leave NIGHTSHIFT', () => this.showExit()],
+      ...(window.nightshiftInstall ? [['INSTALL APP', 'Install VETTA: opens full screen, loads faster', async () => { const p = window.nightshiftInstall; window.nightshiftInstall = null; await p.prompt(); this.showMainMenu(); }]] : []),
+      ['EXIT', 'Leave VETTA', () => this.showExit()],
     ];
     const btns = items.map(([t, sub, fn]) => { const b = h('button', 'menu-item', `${t}<small>${sub}</small>`); b.onclick = fn; list.appendChild(b); return b; });
     s.appendChild(list);
@@ -100,11 +100,12 @@ export class UIManager {
   showExit() {
     this.clear();
     const s = h('div', 'screen center dim-bg');
-    const box = h('div', 'panel pause-box', '<h1>EXIT</h1><p style="color:var(--dim);line-height:1.5">Progress and settings are saved automatically.<br>You can close this browser tab now.</p>');
+    const box = h('div', 'panel pause-box', `<h1>EXIT</h1><p style="color:var(--dim);line-height:1.5">Progress and settings are saved automatically.${window.vettaDesktop ? '' : '<br>You can close this browser tab now.'}</p>`);
     const back = h('button', 'menu-item', 'BACK');
     back.onclick = () => this.showMainMenu();
-    const full = h('button', 'menu-item', 'EXIT FULLSCREEN');
-    full.onclick = () => { document.exitFullscreen?.().catch(() => {}); this.showMainMenu(); };
+    // (the installed game closes itself; a browser's tab is the player's to close)
+    const D = window.vettaDesktop, full = h('button', 'menu-item', D ? 'QUIT TO WINDOWS' : 'EXIT FULLSCREEN');
+    full.onclick = () => { if (D) { this.game.save.save(); D.quit(); return; } document.exitFullscreen?.().catch(() => {}); this.showMainMenu(); };
     box.append(back, full);
     s.appendChild(box);
     this.screens.appendChild(s);
@@ -453,7 +454,7 @@ export class UIManager {
         }
         opt('Units', '', 'gameplay', 'units', ['kmh', 'mph'], ['KM/H', 'MPH']);
         opt('Default camera', '', 'gameplay', 'defaultCamera', [0, 1, 2, 3, 4, 5], ['CLOSE', 'CHASE', 'FAR', 'BUMPER', 'HOOD', 'COCKPIT']);
-        opt('Full screen', 'Switch to full screen on the first click or key (F11 toggles)', 'gameplay', 'fullscreen', [true, false], ['ON', 'OFF'], (v) => { if (!v && document.fullscreenElement) document.exitFullscreen?.(); });
+        opt('Full screen', window.vettaDesktop ? 'The whole screen, or a window (F11)' : 'Switch to full screen on the first click or key (F11 toggles)', 'gameplay', 'fullscreen', [true, false], ['ON', 'OFF'], (v) => { window.vettaDesktop?.fullScreen(v); if (!v && document.fullscreenElement) document.exitFullscreen?.(); });
       } else if (tab === 2) {
         for (const [k, l] of [['master', 'Master'], ['engine', 'Engine'], ['traffic', 'Traffic'], ['police', 'Police'], ['music', 'Music'], ['environment', 'Environment'], ['voice', 'People speaking']]) slider(l, 'audio', k, 0, 1, 0.01, () => g.audio?.applySettings(S.audio));
       } else if (tab === 3) {
@@ -473,7 +474,7 @@ export class UIManager {
         const plRow = h('div', 'row'); plRow.append(h('label', '', 'Players'), plEl);
         body.append(stRow, plRow);
         const refresh = () => {
-          const st = { connected: `<span style="color:var(--ok)">CONNECTED</span> as <b>${net.name}</b> · ${net.online} in the city`, connecting: 'CONNECTING...', off: 'OFF on this server (start it with --multiplayer or set multiplayer.enabled in config.json)', disconnected: 'DISCONNECTED · retrying', error: 'CANNOT CONNECT' }[net?.status] || 'OFF';
+          const st = { connected: `<span style="color:var(--ok)">CONNECTED</span> as <b>${net.name}</b> · ${net.online} in the city`, connecting: 'CONNECTING...', off: window.vettaDesktop ? 'You are playing on your own: the installed game is offline' : 'OFF on this server (start it with --multiplayer or set multiplayer.enabled in config.json)', disconnected: 'DISCONNECTED · retrying', error: 'CANNOT CONNECT' }[net?.status] || 'OFF';
           stEl.innerHTML = st;
           plRow.style.display = net?.connected ? '' : 'none';
           if (net?.connected) plEl.textContent = [`${net.name} (you)`, ...[...net.remotes.values()].map((r) => r.name), ...[...net.names.entries()].filter(([id]) => id !== net.id && !net.remotes.has(id)).map(([, n]) => n)].filter((v, i, a) => a.indexOf(v) === i).join(' · ');
@@ -563,6 +564,7 @@ export class UIManager {
     legend.style.padding = '1.4rem';
     if (!KL0) legend.innerHTML += `<div><span class="dot" style="background:#fff"></span>You</div><div><span class="dot" style="background:#ffc53d"></span>Race events</div><div><span class="dot" style="background:#3d7bff"></span>Police escape</div><div><span class="dot" style="background:#3dff9a"></span>Safehouses</div><div><span class="dot" style="background:#ff9a3d"></span>Shops</div><div><span class="dot" style="background:#ff3040"></span>Police</div><div><span class="dot" style="background:#b98cff"></span>Story missions</div><div><span class="dot" style="background:#3dff9a"></span>Property for sale</div><div><span class="dot" style="background:#37e2ff"></span>Your property</div><div><span class="dot" style="background:#ffd23d"></span>Odd jobs</div>`;
     const list = h('div', 'map-events');
+    if (KL0) s.appendChild(h('div', 'map-credit', 'Map data © OpenStreetMap contributors (ODbL) · heights: NASA SRTM'));
     // friends in the session: click to track them on the GPS (click again to stop)
     const net = g.net;
     if (net?.connected && net.remotes.size) {

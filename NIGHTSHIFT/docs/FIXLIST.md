@@ -3,6 +3,15 @@
 Everything reported in play-testing, worked through one at a time. Each item is ticked when it is fixed and checked in
 the game. Newly found problems go at the end of their section.
 
+## The name, and the app
+- [x] The game was called NIGHTSHIFT, after a street-racing game in a made-up city, which it no longer is. It's **VETTA: Kannur
+  Nights** now (വേട്ട, the hunt), with a logo: a Kathakali eye with a wheel for its iris (`tools/brand`). What players never
+  see keeps the old name - the folder, the saves, the addresses - so that nobody's progress and no server's setup is lost
+- [x] There was no app: a Windows installer with the whole game in it, that plays with no internet (`desktop/`), built, installed
+  and played on a Windows machine before each release (`.github/workflows/vetta-windows.yml`)
+- [x] The map didn't say whose data it is: OpenStreetMap's credit is on it now
+- [ ] The app isn't signed: Windows says it doesn't know it, the first time
+
 ## Story and talking (Kerala)
 - [x] People speak, with small subtitles in time with them:
   - they spoke only if the player's own device happened to have a Malayalam voice, and most have none. Every line in Kerala

@@ -78,7 +78,7 @@ export class Phone {
     const s = h('div', 'screen phone-screen');
     const ph = h('div', 'phone');
     const now = this.game.env?.hour ?? 12, hh = Math.floor(now), mm = Math.floor((now - hh) * 60);
-    ph.appendChild(h('div', 'phone-bar', `<span>${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}</span><span>NIGHTSHIFT</span><span>${formatMoney(this.game.save.data.cash)}</span>`));
+    ph.appendChild(h('div', 'phone-bar', `<span>${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}</span><span>VETTA</span><span>${formatMoney(this.game.save.data.cash)}</span>`));
     ph.appendChild(h('div', 'phone-title', title));
     const list = h('div', 'phone-list');
     const btns = items.map((it) => {

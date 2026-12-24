@@ -1,5 +1,5 @@
 @echo off
-rem Build NIGHTSHIFT_SERVER_SETUP.exe on Windows.
+rem Build VETTA_SERVER_SETUP.exe on Windows.
 rem Requirements: NSIS 3 (https://nsis.sourceforge.io) - makensis.exe on PATH or in the default install folder.
 rem Usage (from the project root):  tools\build-installer.bat [node-version, e.g. v22.23.3]
 setlocal
@@ -35,10 +35,10 @@ for %%d in (server public src docs) do if exist "%%d" robocopy "%%d" "%STAGE%\%%
 copy /y "%CACHE%\node-x\node-%NODE_VERSION%-win-x64\node.exe" "%STAGE%\runtime\node.exe" >nul || exit /b 1
 
 echo Building installer ...
-"%MAKENSIS%" -V2 -DSTAGE="%STAGE%" -DOUTFILE="%DIST%\NIGHTSHIFT_SERVER_SETUP.exe" -DVERSION=1.0.0 "%ROOT%\installer\nightshift.nsi" || exit /b 1
+"%MAKENSIS%" -V2 -DSTAGE="%STAGE%" -DOUTFILE="%DIST%\VETTA_SERVER_SETUP.exe" -DVERSION=1.0.0 "%ROOT%\installer\nightshift.nsi" || exit /b 1
 
 echo Creating portable zip ...
-powershell -NoProfile -Command "Compress-Archive -Force -Path '%STAGE%\*' -DestinationPath '%DIST%\NIGHTSHIFT_SERVER_portable.zip'"
+powershell -NoProfile -Command "Compress-Archive -Force -Path '%STAGE%\*' -DestinationPath '%DIST%\VETTA_SERVER_portable.zip'"
 
 echo.
-echo Done: %DIST%\NIGHTSHIFT_SERVER_SETUP.exe
+echo Done: %DIST%\VETTA_SERVER_SETUP.exe

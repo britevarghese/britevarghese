@@ -1,0 +1,19 @@
+VETTA: Kannur Nights - credits
+
+The map: (c) OpenStreetMap contributors, under the Open Database License (https://www.openstreetmap.org/copyright);
+heights from NASA's SRTM.
+
+Models, animations, sounds and the voices are by their authors, under the licences named with each. The full lists are in
+the game's folder:
+  resources\game\public\assets\models\cars\CREDITS.md
+  resources\game\public\assets\models\humans\CREDITS.md
+  resources\game\public\assets\models\props\CREDITS.md
+  resources\game\public\assets\anims\CREDITS.md
+  resources\game\public\assets\audio\CREDITS.md        (sounds, and the Malayalam voices)
+
+three.js (MIT): resources\game\public\vendor\three\LICENSE
+Electron (MIT) and Chromium: LICENSE.electron.txt and LICENSES.chromium.html, beside the game
+The logo's Malayalam and small capitals are drawn from Anek Malayalam (SIL Open Font License 1.1)
+
+VETTA is a free fan project. The names, makes and shapes of real cars and motorcycles belong to their makers, who have
+nothing to do with it and haven't approved it. Its people and their story are made up.

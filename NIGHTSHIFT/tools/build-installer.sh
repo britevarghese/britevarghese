@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Build the Windows installer (dist/NIGHTSHIFT_SERVER_SETUP.exe) and a portable zip
-# (dist/NIGHTSHIFT_SERVER_portable.zip) on Linux/macOS.
+# Build the Windows installer (dist/VETTA_SERVER_SETUP.exe) and a portable zip
+# (dist/VETTA_SERVER_portable.zip) on Linux/macOS.
 #
 # Requires: curl, unzip, zip, makensis (NSIS 3). On Debian/Ubuntu:
 #   sudo apt-get install -y nsis zip unzip
@@ -100,19 +100,19 @@ cp "$NODE_EXE_CACHE" "$STAGE/runtime/node.exe"
 echo ">> Running makensis"
 makensis -V2 \
   -DSTAGE="$STAGE" \
-  -DOUTFILE="$DIST/NIGHTSHIFT_SERVER_SETUP.exe" \
+  -DOUTFILE="$DIST/VETTA_SERVER_SETUP.exe" \
   -DVERSION="$APP_VERSION" \
   "$ROOT/installer/nightshift.nsi"
 
 # ---- 4. Portable zip ----
 echo ">> Creating portable zip"
-rm -f "$DIST/NIGHTSHIFT_SERVER_portable.zip"
-PORT_DIR="$DIST/portable/NIGHTSHIFT Server"
+rm -f "$DIST/VETTA_SERVER_portable.zip"
+PORT_DIR="$DIST/portable/VETTA Server"
 rm -rf "$DIST/portable"; mkdir -p "$PORT_DIR"
 cp -R "$STAGE/." "$PORT_DIR/"
-(cd "$DIST/portable" && zip -qr -9 "$DIST/NIGHTSHIFT_SERVER_portable.zip" "NIGHTSHIFT Server")
+(cd "$DIST/portable" && zip -qr -9 "$DIST/VETTA_SERVER_portable.zip" "VETTA Server")
 rm -rf "$DIST/portable"
 
 echo ""
 echo "Done:"
-ls -lh "$DIST/NIGHTSHIFT_SERVER_SETUP.exe" "$DIST/NIGHTSHIFT_SERVER_portable.zip" | awk '{print "  " $5 "  " $9}'
+ls -lh "$DIST/VETTA_SERVER_SETUP.exe" "$DIST/VETTA_SERVER_portable.zip" | awk '{print "  " $5 "  " $9}'

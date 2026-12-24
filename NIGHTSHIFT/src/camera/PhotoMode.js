@@ -130,7 +130,7 @@ export class PhotoMode {
     this._capture = false;
     const canvas = this.game.rm.renderer.domElement;
     const d = new Date(), p = (n) => String(n).padStart(2, '0');
-    const name = `nightshift-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.png`;
+    const name = `vetta-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.png`;
     canvas.toBlob((blob) => {
       if (!blob) { this.game.ui.toast('Could not capture the frame', 'err', 3); return; }
       const a = document.createElement('a');

@@ -1,11 +1,16 @@
-# NIGHTSHIFT
+<img src="public/icons/icon-192.png" width="96" align="left" alt="">
 
-An original open-world night street-racing game that runs in the browser. You drive
-through the fictional city of **Port Halvern**: play a GTA-style story, take any car on the
-street, enter street races and lose police pursuits.
-There is nothing to install for players. They open `http://SERVER_IP:3000` in Chrome, Edge
-or Firefox. With a steering wheel or gamepad on another PC, they open `https://SERVER_IP:3000`
-instead (see [Controllers](#controllers)).
+# VETTA: Kannur Nights
+
+**വേട്ട**, *the hunt*: an open-world crime story on the real roads of Kerala, in Malayalam. Rob a bank in Kathakali masks,
+outrun the police, find out who sold you to them; or take any car you like and drive from Payyanur to Thalassery. (Until
+December 2026 it was called NIGHTSHIFT, and the folder, the saves and the addresses still are. Its first city, **Port
+Halvern**, is there too: `?world=halvern`.)
+
+- **Windows app:** `VETTA-Setup-1.x.x.exe`, on this repository's *Releases* page (*VETTA for Windows*). The whole game, in
+  its own window, with no internet needed. How it's made: [`desktop/`](desktop/README.md).
+- **In a browser:** nothing to install for players. They open `http://SERVER_IP:3000` in Chrome, Edge or Firefox; with a
+  steering wheel or gamepad on another PC, `https://SERVER_IP:3000` (see [Controllers](#controllers)).
 
 - **Engine:** Three.js.
   - The default renderer is WebGL2 (validated).
@@ -26,7 +31,7 @@ instead (see [Controllers](#controllers)).
 
 | Platform | How |
 |---|---|
-| Windows (easiest) | Run `NIGHTSHIFT_SERVER_SETUP.exe`, then **Start Nightshift Server** (Node is bundled). |
+| Windows (easiest) | Run `VETTA_SERVER_SETUP.exe`, then **Start VETTA Server** (Node is bundled). |
 | Windows (source) | Install Node.js 18+ and double-click `start.bat` |
 | Linux / macOS | `./start.sh` or `node server.js` |
 
@@ -34,7 +39,7 @@ The server binds to `0.0.0.0:3000` and prints every address players can use:
 
 ```
 ========================================
- NIGHTSHIFT SERVER
+ VETTA SERVER
 ========================================
  Server started.
  LOCAL:  http://localhost:3000
@@ -215,7 +220,7 @@ controller, what to check when nothing appears, and a report to copy.
   town where one is still hidden. In Kerala, *Career* also shows your **completion %** (story 45%, races 20%,
   masks 15%, jobs 10%, businesses 10%), every race with its distance or your best time, and your jobs record.
 - **Radio:** four stations of original, fully synthesized music, each with its own songs:
-  NIGHTSHIFT 99.1 (synthwave), Kayal FM 92.7 (Kerala folk fusion: tabla, chenda, a tanpura drone and a
+  VETTA 99.1 (synthwave), Kayal FM 92.7 (Kerala folk fusion: tabla, chenda, a tanpura drone and a
   plucked lead), Kuthu 104 (mass beats: dhol, claps and a nadaswaram-style reed) and Monsoon Lo-fi 88.5
   (swung electric piano, vinyl crackle and rain), plus Radio Off. Change station in any vehicle; it plays
   while you drive (and aboard a boat), goes quiet on foot, and remembers your station.
@@ -253,6 +258,8 @@ src/story/Malayalam.js    the story in Malayalam; src/ui/TalkPanel.js: talking w
 src/audio/Voice.js        people speaking: the recorded lines, played and subtitled (src/ui/Subtitle.js, src/audio/phrases.js)
 src/player/Jaw.js         the bone their mouths open with
 tools/voice/              what's said by whom, and how it was spoken (its own README)
+desktop/                  the Windows app (Electron): its own README
+tools/brand/              the name's logo and icons, drawn by logo.py and icons.mjs
 tools/dev/                language.mjs, mind.mjs, talk.mjs, voices.mjs: tests of these
 ```
 

@@ -46,7 +46,7 @@ const ext = (id, value) => seq(oid(id), tlv(0x04, value));
 function makeCertificate(names, ips, days = 397) {
   const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
   const sigAlg = seq(oid('1.2.840.113549.1.1.11'), tlv(0x05, Buffer.alloc(0)));          // sha256WithRSAEncryption
-  const name = seq(set(seq(oid('2.5.4.3'), utf8('NIGHTSHIFT game server'))), set(seq(oid('2.5.4.10'), utf8('NIGHTSHIFT'))));
+  const name = seq(set(seq(oid('2.5.4.3'), utf8('VETTA game server'))), set(seq(oid('2.5.4.10'), utf8('VETTA'))));
   const serial = crypto.randomBytes(16); serial[0] &= 0x7f;
   const now = new Date(), from = new Date(now.getTime() - 24 * 3600e3), to = new Date(now.getTime() + days * 24 * 3600e3);
   const san = Buffer.concat([

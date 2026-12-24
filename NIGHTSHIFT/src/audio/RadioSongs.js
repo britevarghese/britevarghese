@@ -9,7 +9,7 @@
 
 const R = (...steps) => steps;
 
-// ------------------------------------------------------------------ NIGHTSHIFT 99.1: synthwave
+// ------------------------------------------------------------------ VETTA 99.1: synthwave
 const NIGHT_SHIFT = {
   title: 'Night Shift', bpm: 100, steps: 16, kit: 'synth', pad: 'saw', lead: 'square', bassType: 'saw', arp: true, leadEvery: 2,
   bars: [
@@ -271,7 +271,7 @@ const CHAYA_DAWN = {
 };
 
 export const STATIONS = [
-  { id: 'nightshift', name: 'NIGHTSHIFT 99.1', genre: 'Synthwave', color: '#ff3d8a', songs: [NIGHT_SHIFT, NEON_COAST, GHAT_ROAD] },
+  { id: 'nightshift', name: 'VETTA 99.1', genre: 'Synthwave', color: '#ff3d8a', songs: [NIGHT_SHIFT, NEON_COAST, GHAT_ROAD] },
   { id: 'kayal', name: 'Kayal FM 92.7', genre: 'Kerala folk fusion', color: '#3dffb0', songs: [BACKWATER, CHENDA, VALLAM_KALI] },
   { id: 'kuthu', name: 'Kuthu 104', genre: 'Mass beats', color: '#ffb03d', songs: [MASS_ENTRY, THATTU, LOCAL_HERO] },
   { id: 'monsoon', name: 'Monsoon Lo-fi 88.5', genre: 'Lo-fi', color: '#8ab4ff', songs: [RAIN_ON_TIN, LATE_BUS, CHAYA_DAWN] },

@@ -1,4 +1,4 @@
-/* NIGHTSHIFT UI — original minimal racing interface. Scales with viewport (1080p → 4K). */
+/* VETTA's UI — original minimal racing interface. Scales with viewport (1080p → 4K). */
 :root {
   --accent: #ff3d5a;
   --accent2: #37e2ff;
@@ -32,9 +32,7 @@ button { font-family: var(--font); }
   animation: bgpan 12s linear infinite; }
 @keyframes bgpan { from { background-position: 0 0, 0 0, 0 0; } to { background-position: 0 0, 0 0, 800px 0; } }
 .load-inner { position: relative; width: min(46rem, 80vw); text-align: center; }
-.logo { font-size: 6.2rem; font-weight: 900; letter-spacing: 0.35em; font-style: italic; line-height: 1; margin-right: -0.35em; }
-.logo-night { color: #fff; text-shadow: 0 0 1.4rem rgba(255,255,255,0.25); }
-.logo-shift { color: var(--accent); text-shadow: 0 0 1.6rem rgba(255, 61, 90, 0.6); }
+.logo { display: block; width: min(40rem, 82vw); height: auto; margin: 0 auto; filter: drop-shadow(0 0.4rem 1.6rem #0008); user-select: none; -webkit-user-drag: none; }
 .load-sub { margin-top: 0.8rem; letter-spacing: 0.6em; color: var(--dim); font-size: 0.95rem; }
 .load-status { margin-top: 3.5rem; font-size: 1.1rem; letter-spacing: 0.2em; text-transform: uppercase; }
 .load-bar { margin: 1rem auto 0; height: 0.35rem; width: 100%; background: rgba(255,255,255,0.08); overflow: hidden; transform: skewX(-20deg); }
@@ -60,7 +58,7 @@ button { font-family: var(--font); }
 /* ------------------------------------------------ menus */
 .screen { position: absolute; inset: 0; display: flex; }
 .menu-main { flex-direction: column; justify-content: center; padding-left: 7vw; background: linear-gradient(90deg, rgba(3,4,8,0.88) 0%, rgba(3,4,8,0.55) 40%, transparent 70%); }
-.menu-main .logo { font-size: 5rem; text-align: left; margin: 0 0 0.4rem; }
+.menu-main .logo { width: min(33rem, 80vw); margin: 0 0 0.9rem; }
 .menu-main .tag { color: var(--dim); letter-spacing: 0.5em; font-size: 0.9rem; margin-bottom: 3.2rem; }
 .menu-list { display: flex; flex-direction: column; gap: 0.35rem; width: 22rem; }
 .menu-item { position: relative; background: transparent; border: none; color: var(--text); text-align: left; font-size: 1.7rem; font-weight: 700; letter-spacing: 0.25em; padding: 0.55rem 1.2rem; cursor: pointer; font-style: italic; transition: all 0.15s; }
@@ -401,7 +399,7 @@ html.touch .district { font-size: 0.62rem; letter-spacing: 0.14em; line-height: 
 /* short screens (a phone held sideways, or upright and turned by Viewport): menus fit, and scroll where they can't */
 html.short .screen { overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
 html.short .menu-main { justify-content: flex-start; padding-top: calc(0.8rem + env(safe-area-inset-top)); padding-left: calc(4vw + env(safe-area-inset-left)); }
-html.short .menu-main .logo { font-size: 2.6rem; }
+html.short .menu-main .logo { width: 15rem; margin-bottom: 0.35rem; }
 html.short .menu-main .tag { margin-bottom: 0.8rem; font-size: 0.7rem; }
 html.short .menu-item { font-size: 1.25rem; padding: 0.35rem 1rem; }
 html.short .menu-item small { font-size: 0.7rem; }
@@ -497,3 +495,5 @@ html.touch .talkp-head { font-size: 0.72rem; } html.touch .talkp-note { font-siz
 html.touch .talkp-chips { flex-wrap: nowrap; } html.touch .talkp-chip { flex: 1 1 0; min-width: 0; min-height: 2.6rem; font-size: 0.82rem; line-height: 1.25; padding: 0.3rem 0.5rem; } html.touch .talkp-chip em { display: none; } html.touch .talkp-chip small { font-size: 0.65rem; }
 html.touch .talkp-row input { min-height: 2.5rem; font-size: 0.95rem; } html.touch .talkp-b { width: 2.6rem; height: 2.5rem; }
 html.touch .talkp-choice { padding: 0.8rem; gap: 0.45rem; width: min(560px, 92%); } html.touch .talkp-choice .talkp-chip { flex: none; font-size: 0.95rem; } html.touch .talkp-ask { font-size: 1.05rem; margin: 0; }
+
+.map-credit { position: absolute; right: 0.8rem; bottom: 0.4rem; z-index: 3; font-size: 0.72rem; color: #ffffffa8; text-shadow: 0 1px 2px #000; pointer-events: none; }

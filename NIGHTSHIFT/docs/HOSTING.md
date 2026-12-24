@@ -1,16 +1,16 @@
-# Hosting NIGHTSHIFT
+# Hosting VETTA
 
 One PC runs the server. Everyone else opens its URL in a browser (Chrome, Edge or Firefox). The server is a single Node.js file (`server.js`) with no npm dependencies.
 
 ## Option 1: Installer (Windows, easiest)
 
-1. Run `NIGHTSHIFT_SERVER_SETUP.exe` and accept the admin prompt. Node.js is bundled.
-2. It installs to `C:\Program Files\NIGHTSHIFT Server` (you can change this), adds Start Menu and Desktop shortcuts named **Start Nightshift Server**, and adds a Windows Firewall rule for TCP port 3000.
-3. Double-click **Start Nightshift Server**. Leave the console window open while people play.
+1. Run `VETTA_SERVER_SETUP.exe` and accept the admin prompt. Node.js is bundled.
+2. It installs to `C:\Program Files\VETTA Server` (you can change this), adds Start Menu and Desktop shortcuts named **Start VETTA Server**, and adds a Windows Firewall rule for TCP port 3000.
+3. Double-click **Start VETTA Server**. Leave the console window open while people play.
 
 Uninstall from *Settings > Apps* or the Start Menu. This also removes the firewall rule.
 
-A portable zip (`NIGHTSHIFT_SERVER_portable.zip`) is available too. Extract it anywhere and run `start.bat`. You have to add the firewall rule yourself (see below).
+A portable zip (`VETTA_SERVER_portable.zip`) is available too. Extract it anywhere and run `start.bat`. You have to add the firewall rule yourself (see below).
 
 ## Option 2: start.bat (Windows, from source)
 
@@ -45,13 +45,13 @@ The startup banner lists every address the server is reachable on:
 The installer adds the rule for you. To add it manually, open an **admin** Command Prompt and run:
 
 ```bat
-netsh advfirewall firewall add rule name="NIGHTSHIFT Server" dir=in action=allow protocol=TCP localport=3000
+netsh advfirewall firewall add rule name="VETTA Server" dir=in action=allow protocol=TCP localport=3000
 ```
 
 To remove it:
 
 ```bat
-netsh advfirewall firewall delete rule name="NIGHTSHIFT Server"
+netsh advfirewall firewall delete rule name="VETTA Server"
 ```
 
 The first time `node.exe` runs, Windows may also show an "Allow access" dialog. Tick **Private networks** and click Allow.
@@ -65,7 +65,7 @@ Settings are applied in this order of priority (highest first):
 3. `config.json` in the install folder:
 
 ```json
-{ "port": 3000, "host": "0.0.0.0", "serverName": "NIGHTSHIFT Server",
+{ "port": 3000, "host": "0.0.0.0", "serverName": "VETTA Server",
   "multiplayer": { "enabled": true, "tickRate": 20, "maxPlayers": 8 } }
 ```
 

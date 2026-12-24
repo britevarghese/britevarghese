@@ -1,4 +1,4 @@
-; NIGHTSHIFT Server - Windows installer (NSIS 3 + MUI2)
+; VETTA Server - Windows installer (NSIS 3 + MUI2)
 ;
 ; Built by tools/build-installer.sh (Linux) or tools/build-installer.bat (Windows).
 ; Expects a staged copy of the distributable files, passed in with:
@@ -13,18 +13,18 @@ SetCompressor /SOLID lzma
   !define STAGE "..\dist\stage"
 !endif
 !ifndef OUTFILE
-  !define OUTFILE "..\dist\NIGHTSHIFT_SERVER_SETUP.exe"
+  !define OUTFILE "..\dist\VETTA_SERVER_SETUP.exe"
 !endif
 !ifndef VERSION
   !define VERSION "1.0.0"
 !endif
 
-!define APPNAME "NIGHTSHIFT Server"
-!define COMPANY "NIGHTSHIFT"
+!define APPNAME "VETTA Server"
+!define COMPANY "VETTA"
 !define PORT "3000"
-!define FWRULE "NIGHTSHIFT Server"
+!define FWRULE "VETTA Server"
 !define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\NIGHTSHIFTServer"
-!define SHORTCUT "Start Nightshift Server"
+!define SHORTCUT "Start VETTA Server"
 
 Name "${APPNAME}"
 OutFile "${OUTFILE}"
@@ -48,9 +48,9 @@ VIAddVersionKey "LegalCopyright" "${COMPANY}"
 !include "LogicLib.nsh"
 
 !define MUI_ABORTWARNING
-!define MUI_WELCOMEPAGE_TEXT "This will install ${APPNAME} ${VERSION} on your computer.$\r$\n$\r$\nThe server hosts the NIGHTSHIFT browser racing game for everyone on your LAN or Radmin VPN network. Node.js is included, nothing else needs to be installed.$\r$\n$\r$\nA Windows Firewall rule allowing TCP port ${PORT} will be added.$\r$\n$\r$\nClick Next to continue."
+!define MUI_WELCOMEPAGE_TEXT "This will install ${APPNAME} ${VERSION} on your computer.$\r$\n$\r$\nThe server hosts the VETTA browser racing game for everyone on your LAN or Radmin VPN network. Node.js is included, nothing else needs to be installed.$\r$\n$\r$\nA Windows Firewall rule allowing TCP port ${PORT} will be added.$\r$\n$\r$\nClick Next to continue."
 !define MUI_FINISHPAGE_RUN "$INSTDIR\start.bat"
-!define MUI_FINISHPAGE_RUN_TEXT "Start Nightshift Server now"
+!define MUI_FINISHPAGE_RUN_TEXT "Start VETTA Server now"
 
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_DIRECTORY
@@ -74,7 +74,7 @@ Function un.onInit
   SetRegView 64
 FunctionEnd
 
-Section "NIGHTSHIFT Server" SecMain
+Section "VETTA Server" SecMain
   SectionIn RO
   SetShellVarContext all
 

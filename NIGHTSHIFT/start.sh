@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# NIGHTSHIFT server launcher for Linux / macOS.
+# VETTA server launcher for Linux / macOS.
 cd "$(dirname "$0")" || exit 1
 
 if [ -x "./runtime/node" ]; then

@@ -121,6 +121,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.nightshiftInstall = e; window.dispatchEvent(new Event('nightshift:installable')); });
 addEventListener('appinstalled', () => { window.nightshiftInstall = null; window.dispatchEvent(new Event('nightshift:installable')); });
 const goFullscreen = () => {
+  if (window.vettaDesktop) return;   // (the installed game's window sees to it: desktop/main.js)
   const s = window.NIGHTSHIFT?.settings?.gameplay;
   if (s && s.fullscreen === false) return;
   if (!document.fullscreenElement && document.documentElement.requestFullscreen) {

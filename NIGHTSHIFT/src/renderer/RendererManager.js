@@ -91,7 +91,7 @@ export class RendererManager {
     if (!this.renderer) {
       const canvas = document.createElement('canvas');
       const gl = canvas.getContext('webgl2', { antialias: preset.antialias === 'msaa' && preset.post === 'off', powerPreference: 'high-performance', stencil: false, depth: true, preserveDrawingBuffer: false });
-      if (!gl) throw new Error('WebGL2 is not available in this browser. Please enable hardware acceleration or use a newer Chrome/Edge/Firefox.');
+      if (!gl) throw new Error(window.vettaDesktop ? 'The graphics card could not be used. Install its newest driver (from NVIDIA, AMD or Intel), then start VETTA again.' : 'WebGL2 is not available in this browser. Please enable hardware acceleration or use a newer Chrome/Edge/Firefox.');
       this.renderer = new THREE.WebGLRenderer({ canvas, context: gl, antialias: preset.antialias === 'msaa' && preset.post === 'off' });
       this.backend = 'webgl2';
     }

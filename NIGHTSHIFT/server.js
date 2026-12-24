@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 /*
- * NIGHTSHIFT game server.
+ * VETTA's game server.
  * Zero npm dependencies: Node.js >= 18 built-ins only.
  *
  *   node server.js [--port 3000] [--host 0.0.0.0] [--no-https] [--multiplayer] [--config path] [--verbose]
@@ -71,7 +71,7 @@ const config = {
   port: Number(args.port ?? process.env.PORT ?? fileConfig.port ?? 3000),
   host: String(args.host ?? process.env.HOST ?? fileConfig.host ?? '0.0.0.0'),
   https: args.https ?? fileConfig.https ?? true,
-  serverName: fileConfig.serverName || 'NIGHTSHIFT Server',
+  serverName: fileConfig.serverName || 'VETTA Server',
   multiplayer: {
     enabled: true,
     tickRate: 20,
@@ -405,7 +405,7 @@ function banner() {
   const port = config.port;
   const line = '========================================';
   const row = (label, value) => ` ${(label + ':').padEnd(7)} ${value}`;
-  const lines = [line, ' NIGHTSHIFT SERVER', line, ' Server started.'];
+  const lines = [line, ' VETTA SERVER', line, ' Server started.'];
   const wildcard = ['0.0.0.0', '::', ''].includes(config.host);
   const local = wildcard || ['127.0.0.1', 'localhost', '::1'].includes(config.host);
   const both = (ip) => `http://${ip}:${port}` + (httpsServer ? `  (wheel / gamepad: https://${ip}:${port})` : '');
@@ -458,7 +458,7 @@ if (!fs.existsSync(path.join(PUBLIC_DIR, 'index.html'))) {
 front.listen(config.port, config.host, () => console.log(banner()));
 
 function shutdown() {
-  console.log('\nStopping NIGHTSHIFT server...');
+  console.log('\nStopping VETTA server...');
   room.stop();
   wss.close();
   wssSecure?.close();

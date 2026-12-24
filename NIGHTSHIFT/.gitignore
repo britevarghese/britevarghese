@@ -3,3 +3,4 @@ dist/
 *.log
 .cache/
 cert/
+__pycache__/

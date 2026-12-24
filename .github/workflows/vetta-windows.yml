@@ -1,0 +1,128 @@
+# VETTA for Windows: builds the installable game (NIGHTSHIFT/desktop: Electron and an NSIS installer) on a Windows machine,
+# tries it as a player would - installed without administrator rights, cut off from the network, played, closed, started again,
+# uninstalled - and, if all of that went well, publishes VETTA-Setup-<version>.exe as a release of this repository.
+# A release is made once for each version in desktop/package.json: raise it to make the next. Never marked "Latest": the other
+# game in this repository, TRAILBREAK, updates itself from the release that is.
+name: VETTA for Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/sharp-edison-fm66kb]
+    paths:
+      - 'NIGHTSHIFT/desktop/**'
+      - '.github/workflows/vetta-windows.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: vetta-windows
+  cancel-in-progress: true
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 75
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: NIGHTSHIFT/desktop
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: NIGHTSHIFT/desktop/package-lock.json
+
+      - name: Install the build tools
+        run: npm ci
+
+      - name: Build the installer
+        id: build
+        run: |
+          $v = node -p "require('./package.json').version"
+          npx electron-builder --win nsis --x64 --publish never
+          if ($LASTEXITCODE) { throw 'the build failed' }
+          $setup = Get-Item "dist/VETTA-Setup-$v.exe"
+          Write-Host "$($setup.Name): $([Math]::Round($setup.Length / 1MB)) MB"
+          "version=$v" >> $env:GITHUB_OUTPUT
+          "setup=$($setup.FullName)" >> $env:GITHUB_OUTPUT
+          "sha=$((Get-FileHash $setup.FullName -Algorithm SHA256).Hash.ToLower())" >> $env:GITHUB_OUTPUT
+
+      - name: Install it, as a player would
+        id: install
+        run: |
+          $setup = '${{ steps.build.outputs.setup }}'
+          # (it runs as whoever opens it, and never asks for more)
+          $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($setup))
+          $m = [regex]::Match($text, 'requestedExecutionLevel\s+level="(\w+)"')
+          if ($m.Groups[1].Value -ne 'asInvoker') { throw "the installer asks to run as '$($m.Groups[1].Value)', not asInvoker" }
+          Start-Process -FilePath $setup -ArgumentList '/S' -Wait
+          $exe = "$env:LOCALAPPDATA\Programs\VETTA\VETTA.exe"
+          if (-not (Test-Path $exe)) {
+            $found = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter VETTA.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+            if (-not $found) { throw 'VETTA.exe was not installed under %LOCALAPPDATA%\Programs' }
+            $exe = $found.FullName
+          }
+          $game = Join-Path (Split-Path $exe) 'resources\game'
+          $want = (git -C ../.. ls-files NIGHTSHIFT/public NIGHTSHIFT/src | Where-Object { $_ -ne 'NIGHTSHIFT/public/sw.js' }).Count
+          $have = (Get-ChildItem $game\public, $game\src -Recurse -File).Count
+          Write-Host "installed: $exe, version $((Get-Item $exe).VersionInfo.ProductVersion), $have of the game's $want files, $([Math]::Round((Get-ChildItem (Split-Path $exe) -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)) MB in all"
+          if ($have -ne $want) { throw "$have files of the game were installed, not $want" }
+          if ((Get-Item $exe).VersionInfo.ProductVersion -ne '${{ steps.build.outputs.version }}') { throw 'not the version it says' }
+          foreach ($l in "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\VETTA.lnk", (Join-Path ([Environment]::GetFolderPath('Desktop')) 'VETTA.lnk')) { if (-not (Test-Path $l)) { throw "no shortcut $l" } }
+          "exe=$exe" >> $env:GITHUB_OUTPUT
+
+      - name: Play it, cut off from the network
+        run: |
+          npm install --no-save --no-package-lock playwright-core@1.56.0 | Out-Null
+          $exe = '${{ steps.install.outputs.exe }}'
+          foreach ($d in 'Outbound', 'Inbound') { New-NetFirewallRule -DisplayName "VETTA offline $d" -Direction $d -Program $exe -Action Block -RemoteAddress Internet | Out-Null }
+          node test/smoke.cjs $exe smoke
+          if ($LASTEXITCODE) { throw 'it did not play' }
+
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: pictures
+          path: NIGHTSHIFT/desktop/smoke/*.png
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Uninstall it
+        run: |
+          $dir = Split-Path '${{ steps.install.outputs.exe }}'
+          Start-Process -FilePath (Join-Path $dir 'Uninstall VETTA.exe') -ArgumentList '/S' -Wait
+          # (the uninstaller copies itself away and finishes on its own)
+          for ($i = 0; $i -lt 120 -and (Test-Path (Join-Path $dir 'VETTA.exe')); $i++) { Start-Sleep 1 }
+          if (Test-Path (Join-Path $dir 'VETTA.exe')) { throw "still installed in $dir" }
+          if (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\VETTA.lnk") { throw 'the Start-menu shortcut was left behind' }
+          if (-not (Test-Path "$env:APPDATA\VETTA")) { throw 'and the saves went with it' }
+          Write-Host 'uninstalled, the saves kept'
+
+      - name: Publish it, once for each version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = '${{ steps.build.outputs.version }}'; $tag = "vetta-windows-$v"
+          gh release view $tag -R $env:GITHUB_REPOSITORY *> $null
+          if (-not $LASTEXITCODE) { Write-Host "$tag is out already: raise the version in NIGHTSHIFT/desktop/package.json for a new one"; exit 0 }
+          $notes = @"
+          **വേട്ട - the hunt.** An open-world crime story on the real roads of Kerala, in Malayalam, with English subtitles.
+
+          **Download ``VETTA-Setup-$v.exe`` below and run it.** For Windows 10 and 11 (64-bit). The whole game is in it: it plays with no internet, and never uses any. No administrator needed.
+
+          - The first time, Windows SmartScreen may say it doesn't recognise the app (it isn't signed): **More info**, then **Run anyway**.
+          - It opens on the whole screen: **F11** for a window, **Esc** for the menu. A graphics card is recommended; *Settings > Graphics* has lower levels for slower PCs.
+          - Your progress is kept when you install a newer version over it, or uninstall it.
+
+          A free fan project. Real makes and models of cars belong to their makers, who have nothing to do with it. Map data (c) OpenStreetMap contributors. All credits: ``CREDITS.txt`` in the game's ``resources`` folder.
+
+          SHA-256: ``${{ steps.build.outputs.sha }}``
+          "@
+          Set-Content -Path notes.md -Value $notes -Encoding utf8
+          gh release create $tag '${{ steps.build.outputs.setup }}' -R $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "VETTA: Kannur Nights for Windows $v" --notes-file notes.md --latest=false
+          if ($LASTEXITCODE) { throw 'the release was not made' }

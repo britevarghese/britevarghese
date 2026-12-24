@@ -62,7 +62,7 @@ class Speech {
 }
 
 export class Voice {
-  constructor(settings, game = null) { this.settings = settings; this.game = game; this.index = undefined; this.kept = new Map(); this.main = null; this.street = []; this.sub = null; this.Rec = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition || null; }
+  constructor(settings, game = null) { this.settings = settings; this.game = game; this.index = undefined; this.kept = new Map(); this.main = null; this.street = []; this.sub = null; this.Rec = globalThis.vettaDesktop ? null : globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition || null; }   // (the installed game has no such service to ask)
   get audio() { return this.game?.audio; }
   get ctx() { return this.audio?.ready ? this.audio.ctx : null; }
   get bus() { return this.audio?.buses?.voice; }

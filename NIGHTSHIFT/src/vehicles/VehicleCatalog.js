@@ -225,7 +225,7 @@ for (const r of REAL_BIKES) {
     params,
   };
 }
-for (const [id, c] of Object.entries(CARS)) { c.tier ||= 'D'; c.brand ||= 'NIGHTSHIFT'; c.model ||= c.name; }
+for (const [id, c] of Object.entries(CARS)) { c.tier ||= 'D'; c.brand ||= 'VETTA'; c.model ||= c.name; }
 
 export const TIERS = ['D', 'C', 'B', 'A', 'S'];
 export const TIER_NAMES = { D: 'D · STREET', C: 'C · SPORT', B: 'B · PERFORMANCE', A: 'A · SUPERCAR', S: 'S · HYPERCAR' };

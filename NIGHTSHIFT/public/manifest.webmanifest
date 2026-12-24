@@ -1,7 +1,7 @@
 {
-  "name": "NIGHTSHIFT",
-  "short_name": "NIGHTSHIFT",
-  "description": "Open-world driving across a streamed, real-map Kerala.",
+  "name": "VETTA: Kannur Nights",
+  "short_name": "VETTA",
+  "description": "An open-world crime story on the real roads of Kerala, in Malayalam.",
   "id": "/",
   "start_url": "/?app=1",
   "scope": "/",

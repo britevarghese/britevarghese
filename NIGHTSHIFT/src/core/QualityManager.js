@@ -156,19 +156,19 @@ export class QualityManager {
   // Browsers pick the GPU for the whole browser; a web page can only ask, so the fix is a setting.
   advice(backend = 'webgl2') {
     const k = this.kind, ua = navigator.userAgent, name = this.gpu.name || 'unknown';
-    const browser = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : 'your browser';
+    const app = !!window.vettaDesktop, browser = app ? 'VETTA' : /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : 'your browser';
     const win = /Windows/.test(ua), mac = /Mac OS X/.test(ua);
-    const accel = browser === 'Firefox'
+    const accel = app ? 'Install the newest driver for your graphics card (from NVIDIA, AMD or Intel), then start VETTA again.' : browser === 'Firefox'
       ? 'Firefox: Settings > General > Performance > untick "Use recommended performance settings" > tick "Use hardware acceleration when available", then restart Firefox.'
       : `${browser}: Settings > System > turn on "Use graphics acceleration when available", then Relaunch.`;
-    if (k === 'software') return { level: 'bad', title: 'Graphics card not in use: hardware acceleration is off', text: `${browser} is drawing the game on the CPU (${name}). ${accel}` };
+    if (k === 'software') return { level: 'bad', title: app ? 'Graphics card not in use' : 'Graphics card not in use: hardware acceleration is off', text: `${browser} is drawing the game on the CPU (${name}). ${accel}` };
     if (k === 'integrated' && backend !== 'webgpu') {
       const steps = win
-        ? `Windows Settings > System > Display > Graphics > ${{ Chrome: 'Google Chrome', Edge: 'Microsoft Edge', Firefox: 'Firefox' }[browser] || 'your browser'} > Options > High performance > Save, then close every ${browser} window and open it again. (NVIDIA: NVIDIA Control Panel > Manage 3D settings > Program settings > ${browser} > "High-performance NVIDIA processor".)`
+        ? `Windows Settings > System > Display > Graphics > ${{ Chrome: 'Google Chrome', Edge: 'Microsoft Edge', Firefox: 'Firefox', VETTA: 'VETTA' }[browser] || 'your browser'} > Options > High performance > Save, then close every ${browser} window and open it again. (NVIDIA: NVIDIA Control Panel > Manage 3D settings > Program settings > ${browser} > "High-performance NVIDIA processor".)`
         : mac ? 'Plug in the power adapter and turn off "Automatic graphics switching" (System Settings > Battery > Options), then restart the browser.' : 'Start the browser on the dedicated GPU (e.g. "Launch using Discrete Graphics Card" or prime-run / DRI_PRIME=1), then reload.';
       return { level: 'warn', title: `Running on integrated graphics (${name})`, text: `If this computer has an NVIDIA or AMD graphics card, ${browser} is not using it. ${steps}` };
     }
-    if (k === 'unknown') return { level: 'info', title: 'The browser hides the graphics card name', text: `Quality was set from a performance test instead. ${browser === 'Firefox' ? 'Chrome or Edge report the card and usually run faster.' : ''}`.trim() };
+    if (k === 'unknown') return { level: 'info', title: app ? 'Graphics card not recognised' : 'The browser hides the graphics card name', text: `Quality was set from a performance test instead. ${browser === 'Firefox' ? 'Chrome or Edge report the card and usually run faster.' : ''}`.trim() };
     return null;
   }
 

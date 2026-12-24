@@ -766,6 +766,8 @@ export class Game {
     this.gps = { x, z, route: [[s.x, s.z], ...ids.map((id) => [L.nodes[id].x, L.nodes[id].z]), [x, z]] };
   }
   toggleFullscreen() {
+    // (the installed game: its window's own, and it's as it was left the next time)
+    if (window.vettaDesktop) { const on = !window.vettaDesktop.isFullScreen(); window.vettaDesktop.fullScreen(on); this.settings.gameplay.fullscreen = on; this.settings.save?.(); return; }
     if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
     else document.documentElement.requestFullscreen?.().catch(() => this.ui.toast('Fullscreen blocked — press F11', 'err'));
   }
@@ -1428,7 +1430,7 @@ export class Game {
     const ch = this.world.chunks?.stats || {};
     const s = this.player.state;
     this.ui.updateDev([
-      `NIGHTSHIFT dev · ${this.rm.backend.toUpperCase()} · ${QUALITY_LABELS[this.quality.level]} · ${this.quality.gpu.renderer}`,
+      `VETTA dev · ${this.rm.backend.toUpperCase()} · ${QUALITY_LABELS[this.quality.level]} · ${this.quality.gpu.renderer}`,
       `FPS ${this.fps.toFixed(0)}  frame ${this.frameMs.toFixed(1)} ms`,
       `engine audio: ${this.audio?.engine?.useWorklet ? 'PHYSICAL MODEL' : 'oscillator (fallback)'}`,
       `draw calls ${i.calls}  triangles ${(i.triangles / 1000).toFixed(0)}k  textures ${i.textures}  geometries ${i.geometries}`,
