@@ -5,6 +5,8 @@
 //   RADIO          pick a station
 //   CAMERA         photo mode
 // The game is paused while the phone is open (mode 'paused', ui.current 'phone'); a ride runs in mode 'travel'.
+import { CAST } from '../story/StoryData.js';
+import { NAMES } from '../story/Malayalam.js';
 import { STATIONS } from '../audio/RadioSongs.js';
 import { formatMoney } from '../core/util.js';
 import { Collectibles } from '../world/Collectibles.js';
@@ -104,6 +106,7 @@ export class Phone {
     const g = this.game, busy = this._busy(), m = this._masks();
     const st = STATIONS[g.audio.radioStation];
     this._screen('PHONE', [
+      { icon: '☎️', label: 'Contacts · വിളിക്കുക', sub: this._people().length ? `${this._people().length} people you know` : 'nobody yet', color: '#9dff6a', off: this._people().length ? null : 'You don\'t know anybody yet', fn: () => this.contacts() },
       { icon: '🛺', label: 'Travel', sub: 'auto-rickshaw to towns · trains to cities', color: '#ffd23d', off: busy || (g.jobs?.active ? 'Not with a fare or a parcel on: drive it there' : null), fn: () => this.travel() },
       { icon: '💼', label: 'Jobs', sub: this._jobs()?.working ? `working: ${this._jobs().kind === 'taxi' ? 'taxi fares' : 'parcels'}` : 'taxi fares · parcels', color: '#3dff9a', fn: () => this.jobs() },
       { icon: '🏪', label: 'Business', sub: this._biz() ? `${this._biz().owned().length}/${this._biz().list.length} owned · ${formatMoney(this._biz().income())} / ${BIZ_PERIOD / 60} min` : '', color: '#3dff9a', fn: () => this.business() },
@@ -112,6 +115,13 @@ export class Phone {
       { icon: '📻', label: 'Radio', sub: st?.name, color: st?.color, fn: () => this.radio() },
       { icon: '📷', label: 'Camera', sub: 'photo mode', color: '#c9a0ff', off: g.races?.active ? 'Not during a race' : null, fn: () => { g.resume(); g.photo.enter(); } },
     ], this._close);
+  }
+
+  // who you know, to talk to (ai/Minds.js, ui/TalkPanel.js): the game goes on while you're on the phone
+  _people() { const M = this.game.minds; return M ? Object.keys(NAMES).filter((id) => M.knows(id)) : []; }
+  contacts() {
+    const g = this.game, busy = g.police?.inPursuit ? 'Not with the police on your tail' : null;
+    this._screen('CONTACTS', this._people().map((id) => { const w = g.minds.who(id); return { label: g.minds.lang === 'en' ? CAST[id].name : `${NAMES[id]} · ${CAST[id].name.replace(/^DySP |'/g, '')}`, sub: `${CAST[id].role || 'the crew'} · ${w.trust > 60 ? 'like family' : w.trust > 30 ? 'trusts you' : w.trust > 5 ? 'friendly' : w.trust > -15 ? 'careful with you' : 'cold'}`, color: CAST[id].color, off: busy, fn: () => { g.resume(); g.talk.open(id, { call: true }); } }; }), () => this.home(), 'ring somebody');
   }
 
   travel() {

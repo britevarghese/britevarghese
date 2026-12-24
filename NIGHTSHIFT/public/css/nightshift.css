@@ -469,3 +469,29 @@ html.touch .track-banner { top: calc(13vmin + env(safe-area-inset-top)); left: 4
 .phone-navb.hang { color: #ff8090; }
 .map-key { margin-top: 0.6rem; font-size: 0.78rem; color: var(--dim); display: flex; flex-wrap: wrap; gap: 0.2rem 0.5rem; align-items: center; }
 .map-events .map-sep { cursor: default; color: var(--dim); font-size: 0.72rem; letter-spacing: 0.25em; padding-top: 0.7rem; border-left-color: transparent !important; background: none !important; }
+
+/* talking with people (ui/TalkPanel.js): what they say, what you might, your own words */
+.talkp, .story-sub, .story-obj, .heard, .talkp-choice, .story-title { font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans Malayalam", "Manjari", "Nirmala UI", "Malayalam Sangam MN", "Kartika", sans-serif; }
+.story-sub small, .story-obj small, .heard small { display: block; font-size: 0.78em; opacity: 0.78; font-weight: 400; line-height: 1.35; }
+.story-title em { display: block; font-size: 0.42em; font-style: normal; opacity: 0.75; letter-spacing: 0.08em; margin-top: 0.3em; }
+.talkp { position: absolute; left: 50%; bottom: max(1.2rem, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(720px, calc(100vw - 24px)); z-index: 60; pointer-events: auto; display: flex; flex-direction: column; gap: 0.5rem; padding: 0.75rem 0.9rem; background: linear-gradient(#0c0f1ae0, #080a12f0); border: 1px solid #ffffff1f; border-radius: 1rem; box-shadow: 0 1rem 3rem #000a; color: #f2f2f2; }
+.talkp.hidden { display: none; }
+.talkp-head { display: flex; align-items: baseline; gap: 0.6rem; font-size: 1rem; } .talkp-head small { opacity: 0.6; font-size: 0.78rem; } .talkp-mood { font-size: 1.05rem; }
+.talkp-trust { margin-left: auto; width: 5.5rem; height: 5px; border-radius: 3px; background: #ffffff22; overflow: hidden; align-self: center; } .talkp-trust i { display: block; height: 100%; background: linear-gradient(90deg, #ff6a3d, #ffd23d, #3dff9a); transition: width 0.6s; }
+.talkp-log { max-height: 26vh; overflow-y: auto; display: flex; flex-direction: column; gap: 0.45rem; overscroll-behavior: contain; scrollbar-width: thin; }
+.talkp-line { font-size: 1.06rem; line-height: 1.5; } .talkp-line b { margin-right: 0.5rem; font-size: 0.86em; } .talkp-line small { display: block; font-size: 0.8rem; opacity: 0.65; line-height: 1.35; }
+.talkp-line.you { align-self: flex-end; text-align: right; opacity: 0.85; } .talkp-line.wait span { display: inline-block; animation: talkwait 1s infinite alternate; }
+@keyframes talkwait { from { opacity: 0.25; } to { opacity: 1; } }
+.talkp-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; } .talkp-chips:empty { display: none; }
+.talkp-chip { flex: 1 1 30%; min-width: 9.5rem; min-height: 2.75rem; text-align: left; padding: 0.45rem 0.7rem; border-radius: 0.7rem; border: 1px solid #ffffff24; background: #ffffff10; color: #fff; font: inherit; font-size: 0.95rem; line-height: 1.35; cursor: pointer; }
+.talkp-chip:hover, .talkp-chip:focus-visible, .talkp-chip.sel { background: #ffd23d2e; border-color: #ffd23d; outline: none; } .talkp-chip em { font-style: normal; opacity: 0.45; margin-right: 0.45rem; font-size: 0.8em; } .talkp-chip small { display: block; opacity: 0.6; font-size: 0.74rem; }
+.talkp-row { display: flex; gap: 0.4rem; } .talkp-row input { flex: 1; min-width: 0; min-height: 2.75rem; padding: 0 0.8rem; border-radius: 0.7rem; border: 1px solid #ffffff2e; background: #0006; color: #fff; font: inherit; font-size: 1rem; } .talkp-row input:focus { outline: none; border-color: #ffd23d; }
+.talkp-b { width: 2.75rem; height: 2.75rem; border-radius: 0.7rem; border: 1px solid #ffffff24; background: #ffffff10; color: #fff; font-size: 1.05rem; cursor: pointer; } .talkp-b.on { background: #ff3d5a; animation: talkwait 0.8s infinite alternate; } .talkp-b.hidden { display: none; }
+.talkp-note { font-size: 0.7rem; opacity: 0.5; } .talkp-note:empty { display: none; }
+.talkp.over .talkp-row, .talkp.over .talkp-chips { opacity: 0.35; pointer-events: none; }
+.talkp.call { width: min(560px, calc(100vw - 24px)); } .talkp.call .talkp-log { max-height: 20vh; }
+html.talking #touch-controls, html.talking .hint { opacity: 0.25; }
+.talkp-choice { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 70; pointer-events: auto; width: min(640px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 0.7rem; padding: 1.4rem; border-radius: 1.2rem; background: #080a12f0; border: 1px solid #ffffff24; color: #fff; box-shadow: 0 0 0 100vmax #0008; }
+.talkp-ask { font-size: 1.3rem; line-height: 1.45; text-align: center; margin-bottom: 0.4rem; } .talkp-ask small { display: block; font-size: 0.85rem; opacity: 0.65; } .talkp-chip.big { flex: none; font-size: 1.08rem; padding: 0.8rem 1rem; }
+@media (max-width: 600px) { .talkp-line { font-size: 0.98rem; } .talkp-chip { flex-basis: 100%; min-height: 2.6rem; } .talkp-log { max-height: 22vh; } }
+@media (prefers-reduced-motion: reduce) { .talkp-line.wait span, .talkp-b.on { animation: none; } }

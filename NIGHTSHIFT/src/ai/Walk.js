@@ -67,7 +67,7 @@ export class Walk {
   }
   _stuck(p) {
     const M = this.P.manners, Y = M.you; p.stuck = 0;
-    if (Y?.onFoot && Y.v < 0.6 && hyp(Y.x - p.x, Y.z - p.z) < 1.6 && (p.askT || 0) < M.t) { p.askT = M.t + 12; M.look(p, Y.x, Y.y + 1.6, Y.z, 2.5, 2); M._say(p, M.talk.shout('pardon', p)); return; }
+    if (Y?.onFoot && Y.v < 0.6 && hyp(Y.x - p.x, Y.z - p.z) < 1.6 && (p.askT || 0) < M.t) { p.askT = M.t + 12; M.look(p, Y.x, Y.y + 1.6, Y.z, 2.5, 2); M._say(p, M.talk.call('pardon', p)); return; }
     // (walled in where they are: along their line for a moment, as the older rules had it)
     if (!M._room(p.x, p.z, 0.14)) { p.netOff = 2.5; return; }
     if (this.P._onward(p, true)) return;

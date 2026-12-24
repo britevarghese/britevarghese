@@ -133,11 +133,11 @@ const PAST = {
   kl_kakkanad_night: 'The driver beat Shibu again, in the car Biju had bought him.',
   kl_biju: 'The driver took Biju\'s white Scorpio with the airport money. Biju is finished as a contractor.',
   kl_photo: 'SI Mathew is back in uniform, with a photograph of the green Scorpio in Babu\'s yard. Somebody inside had talked. The driver asked everyone, and it pointed to Babu\'s workshop.',
-  kl_forty_days: 'The driver followed a constable\'s car to a dead ice plant in Thottada: Babu\'s son Unni was held there, off the books.',
+  kl_forty_days: 'The driver followed a constable\'s car to a dead ice plant in Kizhunna: Babu\'s son Unni was held there, off the books.',
   kl_father: 'Babu confessed to the driver: he had informed on the crew to keep Unni alive. The driver brought Unni home.',
   kl_crime_branch: 'DySP Nandini Varma of the Crime Branch offered the driver a deal: she wants Mathew, not the crew. The driver gathered Mathew\'s hawala account books for her.',
   kl_tiger_word: 'Shibu lost a last race and gave his word: he drives as a decoy when it counts.',
-  kl_convoy: 'Rajan\'s lorry took Mathew\'s own bookkeeper, a witness, across town under a load of sand, with the driver as escort.',
+  kl_convoy: 'Rajan\'s lorry took Mathew\'s own bookkeeper, a witness, to the Puzhathi gate under a load of sand, with the driver as escort.',
   kl_theyyam: 'On the night of the theyyam at Chirakkal the driver took Mathew\'s Thar and the last of his money. Mathew was arrested.',
 };
 // how things stand with them once that has happened (the last that applies)

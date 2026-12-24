@@ -52,6 +52,9 @@ import { AudioManager } from '../audio/AudioManager.js';
 import { engineSoundFor } from '../audio/EngineSynth.js';
 import { MapRenderer } from '../ui/MapRenderer.js';
 import { HUD } from '../ui/HUD.js';
+import { Minds } from '../ai/Minds.js';
+import { Voice } from '../audio/Voice.js';
+import { TalkPanel } from '../ui/TalkPanel.js';
 import { UIManager } from '../ui/UIManager.js';
 import { Garage } from '../ui/Garage.js';
 import { NetworkClient } from '../networking/NetworkClient.js';
@@ -183,6 +186,7 @@ export class Game {
     this.progress = new Progression(this);
     this.hud = new HUD(document.getElementById('hud'), this.mapRenderer, this.settings);
     this.ui = new UIManager(this);
+    this.voice = new Voice(this.settings); this.minds = new Minds(this); this.talk = new TalkPanel(this, this.minds, this.voice);   // (talking with people)
     this.photo = new PhotoMode(this);
     this.replay = new Replay(this);
     this.phone = new Phone(this);
@@ -395,11 +399,13 @@ export class Game {
     Y.heat = this.police.state !== 'idle'; Y.hour = this.env.hour ?? 12; Y.night = this.env.state.night || 0;
     if ((this._plT = (this._plT || 0) - dt) <= 0) { this._plT = 2; Y.place = (this.world.districtAt?.(s.x, s.z)?.name || '').split(',')[0]; }
     const I = this.interiors?.active; Y.indoor = I ? (I.type === 'house' || I.type === 'home' ? 'home' : I.type || 'shop') : null;
-    M.onSay ||= (name, text, t, how) => this.hud.say(name, text, t, how);
+    M.onSay ||= (name, text, t, how, small) => this.hud.say(name, text, t, how, small);
+    M.talk.lang ||= () => this.minds?.lang;
     // (not where something else is already asking for the same key)
-    const p = driving && on && !of.seq && !this.story.cs && !/class="key">E</.test(this.hud.prompt.classList.contains('hidden') ? '' : this.hud.prompt.innerHTML) ? M.someone() : null;
+    const p = driving && on && !of.seq && !this.story.cs && !this.talk?.open_ && !/class="key">E</.test(this.hud.prompt.classList.contains('hidden') ? '' : this.hud.prompt.innerHTML) ? M.someone() : null;
     this.hud.setTalk(p ? `${M.asks(p)}${p.said > 1 || p.who.met ? ` · <b>${fullName(p.who)}</b>` : ''}` : null);
-    if (p && input.consume('event')) { M.speak(p); if (of.human && !of.human.busy && s.speed < 0.3) of.human.gesture(p.said > 1 ? null : 'wave', 1.2); of.human?.lookAt(p.x, M._headY(p), p.z); this._lookT = 4; this._lookP = p; }
+    if (p && this.world.kerala && this.minds && (this.minds.thinking || this.minds.lang !== 'en') && input.consume('event')) M.meet(p, this.talk);
+    else if (p && input.consume('event')) { M.speak(p); if (of.human && !of.human.busy && s.speed < 0.3) of.human.gesture(p.said > 1 ? null : 'wave', 1.2); of.human?.lookAt(p.x, M._headY(p), p.z); this._lookT = 4; this._lookP = p; }
     if (this._lookT > 0 && of.human) { this._lookT -= dt; const q = this._lookP; if (this._lookT <= 0 || !on || Math.hypot(q.x - s.x, q.z - s.z) > 5) { this._lookT = 0; of.human.lookAt(null); } else of.human.lookAt(q.x, M._headY(q), q.z); }
   }
 
@@ -939,6 +945,8 @@ export class Game {
 
     const driving = mode === 'drive';
     const simulate = driving || mode === 'menu' || mode === 'busted';
+    if (driving || mode === 'cutscene') this.talk?.update(dt);
+    if (driving) this.minds?.update(dt);
     // global actions
     const cine = driving && this.story?.cinema?.active ? this.story.cinema : null;
     if (cine) {

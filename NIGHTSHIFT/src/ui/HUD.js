@@ -109,10 +109,10 @@ export class HUD {
   }
   // what somebody in the street says: to you (how 2), aloud (1) or to each other, overheard (0.5: smaller, never over
   // something louder)
-  say(name, text, t, how = 1) {
+  say(name, text, t, how = 1, small = '') {
     if (this.sayT > 0 && how < this.sayHow) return;
     this.sayT = t; this.sayHow = how;
-    this.heard.innerHTML = ''; const b = document.createElement('b'); b.textContent = name; this.heard.append(b, ` ${text}`);
+    this.heard.innerHTML = ''; const b = document.createElement('b'); b.textContent = name; this.heard.append(b, ` ${text}`); if (small) { const s = document.createElement('small'); s.textContent = small; this.heard.append(s); }
     this.heard.className = `heard on${how < 1 ? ' soft' : ''}`;
   }
 

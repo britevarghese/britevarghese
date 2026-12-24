@@ -3,6 +3,7 @@
 // other (see StoryData.js for the step types). Fail -> MISSION FAILED with retry; pass -> MISSION PASSED,
 // cash + XP, and the next mission unlocks. Progress is saved.
 import * as THREE from 'three';
+import { ML, TODO, NAMES, TITLES, shown } from './Malayalam.js';
 import { bus } from '../core/EventBus.js';
 import { markerBeam } from '../world/MarkerBeam.js';
 import { clamp, formatMoney } from '../core/util.js';
@@ -58,6 +59,11 @@ export class Story {
   }
 
   get done() { return this.game.save.data.story.done; }
+  // what you've decided (kept in the save), and how people speak on the screen
+  get flags() { const d = this.game.save.data.story; return (d.flags ||= {}); }
+  get lang() { return this.game.world.kerala ? this.game.settings.gameplay.language || 'ml+en' : 'en'; }
+  // lines, or a reward, that hang on what you've decided
+  _told(x, none = []) { return typeof x === 'function' ? x(this.flags) : x || none; }
   // the next mission each giver offers (in story order, requirements met)
   available() {
     const out = {};
@@ -140,7 +146,7 @@ export class Story {
   }
 
   _resolve(loc, m) {
-    if (loc === 'giver') { const gv = this._giver(m.giver); return { x: gv.lane.x, z: gv.lane.z, yaw: gv.lane.yaw }; }
+    if (loc === 'giver' || loc?.who) { const gv = this._giver(loc.who || m.giver); return { x: gv.lane.x, z: gv.lane.z, yaw: gv.lane.yaw }; }
     if (Array.isArray(loc)) return this.game._laneSpot(loc[0] * GRID, loc[1] * GRID);
     if (typeof loc === 'string') { const p = this.placeAt?.(loc) || { x: 0, z: 0 }; return this.game._laneSpot(p.x, p.z); }   // a Kerala place
     return this.game._laneSpot(loc.x, loc.z);
@@ -366,15 +372,20 @@ export class Story {
     document.getElementById('app')?.appendChild(root) ?? document.body.appendChild(root);
     this.el = { root, sub: root.querySelector('.story-sub'), obj: root.querySelector('.story-obj'), meter: root.querySelector('.story-meter') };
   }
-  _subtitle(speaker, text, phone = false) {
+  // (ml: the Malayalam of it, for a line nobody wrote down beforehand)
+  _subtitle(speaker, text, phone = false, ml = null) {
     this.subSpeaker = speaker || null;
     if (!speaker) { this.el.sub.classList.remove('on'); return; }
     const c = CAST[speaker] || { name: speaker, color: '#fff' };
-    this.el.sub.innerHTML = `${phone ? '<span class="phone">&#9742;</span> ' : ''}<b style="color:${c.color}">${c.name}:</b> ${text}`;
+    const L = this.lang, s = shown(text, ml || ML[text], L), e = this.el.sub; e.replaceChildren();
+    if (phone) { const f = h('span', 'phone'); f.innerHTML = '&#9742;'; e.append(f, ' '); }
+    const b = h('b'); b.style.color = c.color; b.textContent = `${(L !== 'en' && s.main !== text && NAMES[speaker]) || c.name}:`; e.append(b, ` ${s.main}`);
+    if (s.small) { const m = h('small'); m.textContent = s.small; e.append(m); }
     this.el.sub.classList.add('on');
   }
   _objective(html) {
-    this.el.obj.innerHTML = html || '';
+    const s = shown(html || '', TODO[html], this.lang);
+    this.el.obj.innerHTML = s.main + (s.small ? `<small>${s.small}</small>` : '');
     this.el.obj.classList.toggle('on', !!html);
     if (html) { this.el.obj.classList.remove('flash'); void this.el.obj.offsetWidth; this.el.obj.classList.add('flash'); }
   }
@@ -386,7 +397,7 @@ export class Story {
     const i = m.querySelector('i'); i.style.width = `${clamp(frac, 0, 1) * 100}%`; i.className = danger ? 'danger' : '';
   }
   // non-blocking lines (phone calls, outros)
-  _say(lines, phone = true) { this.queue = [...(this.queue || []), ...lines.map(([s, t, ph]) => ({ s, t, phone: ph ?? phone }))]; }
+  _say(lines, phone = true) { this.queue = [...(this.queue || []), ...lines.map(([s, t, ph, ml]) => ({ s, t, phone: ph ?? phone, ml }))]; }
   // someone here in person (no phone): you, a rider near you, a contact you're standing by
   _here(who) {
     if (who === 'you') return true;
@@ -395,11 +406,13 @@ export class Story {
     return !!(near(r, 20) || (gv && !gv.provisional && near(gv, 30)));
   }
   _updateSubs(dt) {
+    const g = this.game;
     if (this.subT > 0) { this.subT -= dt; if (this.subT <= 0) this._subtitle(null); }
     if ((!this.subT || this.subT <= 0) && this.queue?.length) {
       const q = this.queue.shift();
-      this._subtitle(q.s, q.t, q.phone);
-      this.subT = Math.max(2.6, q.t.length * 0.06);
+      this._subtitle(q.s, q.t, q.phone, q.ml);
+      this.subT = Math.max(2.6, q.t.length * 0.06) * (this.lang === 'ml+en' ? 1.2 : 1);
+      if (this.lang !== 'en' && q.s !== 'you') g.voice?.say(q.ml || ML[q.t] || '', { who: q.s, phone: q.phone });
     }
   }
 
@@ -408,6 +421,7 @@ export class Story {
     const g = this.game;
     const ids = [...new Set(m.steps.flatMap((s) => [s.vehicle, s.car]).filter(Boolean))];
     g.lib.load(ids, 2);
+    m = { ...m, intro: this._told(m.intro) };
     this.active = { m, i: -1, spawned: [], vehicle: null };
     g.gps = null;
     // a scripted mission (the prologue): its own director runs it
@@ -428,7 +442,7 @@ export class Story {
     for (const id of ['hud', 'toasts']) document.getElementById(id)?.classList.add('hidden');
     this.el.root.classList.add('cine');
     this.el.obj.classList.remove('on');
-    this._subtitle(m.intro[0][0], m.intro[0][1]);
+    this._subtitle(m.intro[0][0], m.intro[0][1]); this._aloud(this.cs);
     if (title) this._titleCard(m);
   }
 
@@ -437,11 +451,11 @@ export class Story {
   // the contact. A job that ends elsewhere: the lines after it, on the phone, as before
   _outroScene() {
     const A = this.active, m = A?.m, g = this.game;
-    if (!m?.outro?.length || m.job || m.script || !g.humans?.ready || !g.onFoot.human) return false;
-    if (m.steps[m.steps.length - 1]?.to !== 'giver') return false;
-    const gv = this._giver(m.giver), f = g.focusState;
+    const outro = this._told(m?.outro), to = A?.lastSt?.to, end = to === 'giver' ? m.giver : to?.who;
+    if (!outro.length || !end || m.job || m.script || !g.humans?.ready || !g.onFoot.human) return false;
+    const gv = this._giver(end), f = g.focusState;
     if (gv.provisional || !gv.human || Math.hypot(gv.x - f.x, gv.z - f.z) > 25) return false;
-    const others = [...new Set(m.outro.map((l) => l[0]).filter((w) => w !== m.giver && w !== 'you'))];
+    const others = [...new Set(outro.map((l) => l[0]).filter((w) => w !== end && w !== 'you'))];
     if (others.length > 1) return false;
     let guest = null;
     if (others.length) {
@@ -457,7 +471,7 @@ export class Story {
       guest.job = 'scene';
     }
     A.outroDone = true;
-    this._cutscene({ ...m, intro: m.outro }, () => { if (guest) { guest.job = 'leave'; guest.leaveT = 0; } this.pass(); }, { guest, title: false });
+    this._cutscene({ ...m, giver: end, intro: outro }, () => { if (guest) { guest.job = 'leave'; guest.leaveT = 0; } this.pass(); }, { guest, title: false });
     return true;
   }
   // the briefing staged: you out of the car (it stays where it stopped) and standing 1.7 m from the contact, the first
@@ -567,7 +581,8 @@ export class Story {
   }
 
   _titleCard(m) {
-    const t = h('div', 'story-title', `<small>${CAST[m.giver].name.toUpperCase()}</small>${m.title}`);
+    const ml = this.lang !== 'en' && TITLES[m.id];
+    const t = h('div', 'story-title', `<small>${CAST[m.giver].name.toUpperCase()}</small>${ml || m.title}${ml && this.lang !== 'ml' ? `<em>${m.title}</em>` : ''}`);
     this.el.root.appendChild(t);
     setTimeout(() => t.remove(), 3200);
   }
@@ -576,17 +591,45 @@ export class Story {
     const cs = this.cs, g = this.game;
     if (!cs) return;
     cs.t += dt; cs.lt = (cs.lt || 0) + dt;
+    if (cs.choice) { g.ui.navigate(input); return; }
     const line = cs.lines[cs.i];
+    if (cs.open) { for (const a of ['confirm', 'event', 'jump']) input.consume(a); if (input.consume('pause')) { g.talk.close(); return; } if (cs.staged) this._stagedShot(cs, dt); else this._plainShot(cs, dt); return; }
     const skipAll = input.consume('pause');
-    const next = input.consume('confirm') || input.consume('event') || input.consume('jump') || cs.lt > Math.max(3.4, line[1].length * 0.065);
+    const next = input.consume('confirm') || input.consume('event') || input.consume('jump') || cs.lt > Math.max(3.4, line[1].length * 0.065) * (this.lang === 'ml+en' ? 1.25 : 1);
     if (skipAll || next) {
       cs.i = skipAll ? cs.lines.length : cs.i + 1; cs.lt = 0;
       if (cs.i >= cs.lines.length) { this._endCutscene(); return; }
-      this._subtitle(cs.lines[cs.i][0], cs.lines[cs.i][1]);
+      this._subtitle(cs.lines[cs.i][0], cs.lines[cs.i][1]); this._aloud(cs);
       if (cs.staged) this._talk(cs);
     }
     if (cs.staged) { this._stagedShot(cs, dt); return; }
-    // camera: alternate a wide two-shot and an over-the-shoulder on whoever is talking
+    this._plainShot(cs, dt);
+  }
+  _aloud(cs) { const L = cs.lines[cs.i]; if (this.lang !== 'en' && L && L[0] !== 'you') this.game.voice?.say(ML[L[1]] || '', { who: L[0] }); }
+
+  // face to face with one of the story's people, for as long as you like: the briefings' staging and shots, the words
+  // from the talk panel (ui/TalkPanel.js). done(the talk) when it's over
+  converse(id, { scene = null, done = null } = {}) {
+    const g = this.game, gv = this._giver(id);
+    if (gv.provisional || this.cs || !g.talk) return false;
+    if (!gv.human && g.humans?.ready) this._humanize(gv, id);
+    let T = null; const cs = this.cs = { open: true, lines: [[id, '']], i: 0, t: 0, lt: 0, gv, guest: null, prev: g.state.mode, done: () => done?.(T) };
+    if (gv.human) this._stage(cs);
+    g.state.mode = 'cutscene'; this._meter(null); this._subtitle(null); this.promptHtml = null; g.hud.setPrompt(null); g.hud.setTalk(null);
+    for (const q of ['hud', 'toasts']) document.getElementById(q)?.classList.add('hidden');
+    this.el.root.classList.add('cine'); this.el.obj.classList.remove('on');
+    T = g.talk.open(id, { scene, on: {
+      line: (w, r) => { if (cs.lines.length > 1 || w === 'you') { cs.lines.push([w === 'you' ? 'you' : id, '']); cs.i = cs.lines.length - 1; cs.lt = 0; } if (cs.staged) this._talk(cs); if (r?.gesture && r.gesture !== 'none') this._gesture(gv.human, r.gesture); },
+      quiet: () => { if (cs.staged) { gv.human?.clearAction(0.35); g.onFoot.human?.clearAction(0.35); } },
+      close: () => { if (this.cs === cs) this._endCutscene(); },
+    } });
+    return true;
+  }
+  _gesture(h, name) { if (!h) return; if (name === 'nod' || name === 'shake' || name === 'laugh') h.nod?.(name, 1.4); else h.gesture?.(name, 1.8); }
+
+  // camera: alternate a wide two-shot and an over-the-shoulder on whoever is talking
+  _plainShot(cs, dt) {
+    const g = this.game;
     const f = g.focusState, gv = cs.gv, cam = g.camera;
     const dx = gv.x - f.x, dz = gv.z - f.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;
     gv.body.group.rotation.y = Math.atan2(-ux, -uz);
@@ -627,8 +670,10 @@ export class Story {
     const A = this.active;
     if (!A) return;
     A.i++;
+    while (A.m.steps[A.i]?.when && !A.m.steps[A.i].when(this.flags)) A.i++;   // (not as things turned out)
     const st = A.m.steps[A.i];
     if (!st) { if (!this._outroScene()) this.pass(); return; }
+    A.lastSt = st;
     A.last = A.st?.v || A.last;   // the previous step's vehicle (e.g. steal the car you just tailed)
     if (A.st?.ai && A.st.v !== this.game.player && !this.game.onFoot.parked.includes(A.st.v)) {
       const v = A.st.v; v.controls.throttle = 0; v.controls.brake = 0; v.controls.steer = 0; v.controls.handbrake = 1; v.keep = true;
@@ -643,6 +688,19 @@ export class Story {
         if (st.type === 'deliver') A.vehicle ||= g.player;
         if (st.time) s.timeLeft = st.time;
         if (st.ped === 'pickup') s.ped = this._ped(s.target, false);
+        break;
+      }
+      case 'talk': { const gv = this._giver(st.with); s.target = { x: gv.lane.x, z: gv.lane.z }; break; }
+      case 'choice': {
+        // (everything waits while you make up your mind)
+        const O = st.options.map((o) => ({ ...o, ml: ML[o.en] }));
+        this.cs = { choice: true, lines: [['you', '']], i: 0, t: 0, gv: null, done: () => this._next() };
+        g.state.mode = 'cutscene';
+        g.talk.choose({ en: st.ask, ml: ML[st.ask] }, O, (id) => {
+          const o = st.options.find((q) => q.id === id); this.flags[o.set[0]] = o.set[1];
+          for (const [who, by] of Object.entries(o.trust || {})) g.minds.trust(who, by);
+          bus.emit('story:choice', { id: m.id, choice: id }); g.save.save(); this._endCutscene();
+        });
         break;
       }
       case 'own': {
@@ -880,6 +938,17 @@ export class Story {
         else if (st.time) this._meter(`TIME ${Math.ceil(s.timeLeft)}s · ${Math.round(d)} m`, s.timeLeft / st.time, s.timeLeft < 15);
         break;
       }
+      case 'talk': {
+        // to where they stand; the talk opens by itself if you're face to face already (the briefing's just ended)
+        const gv = this._giver(st.with); target = s.target = { x: gv.lane.x, z: gv.lane.z };
+        const d = Math.hypot(gv.x - f.x, gv.z - f.z), sp = Math.hypot(f.vx || 0, f.vz || 0);
+        if (gv.provisional || d > (g.onFoot.active ? 5 : 14) || sp > 4 || g.police.inPursuit) break;
+        const now = A.m.giver === st.with && A.i === 0 && !s.tried;
+        this.promptHtml = `<b style="color:${CAST[st.with].color}">${CAST[st.with].name}</b> · TALK · press <span class="key">E</span> / <span class="key">X</span>`;
+        if (now || input.consume('event')) { s.tried = true; this.converse(st.with, { scene: st.scene, done: (T) => { if (T.told) this._next(); else this._objective(st.text); } }); return; }
+        break;
+      }
+      case 'choice': break;
       case 'own': {
         if (g.empire.owns(st.property)) { this._next(); return; }
         target = s.target;
@@ -1017,20 +1086,30 @@ export class Story {
         return;
       }
     }
+    // (no job from them: a word with them, if you know them)
+    for (const [gid, gv] of Object.entries(this.givers)) {
+      if (gv.provisional || !gv.body.group.visible || !g.minds?.knows(gid)) continue;
+      if (Math.hypot(gv.x - f.x, gv.z - f.z) > (g.onFoot.active ? 3.2 : 9) || sp > 2) continue;
+      this.promptHtml = `<b style="color:${CAST[gid].color}">${CAST[gid].name}</b> · talk · press <span class="key">E</span> / <span class="key">X</span>`;
+      if (input.consume('event')) this.converse(gid);
+      return;
+    }
   }
 
+  _near(id, d) { const s = CAST[id]?.spot, c = this.game.camera.position; return !!s && Math.hypot(s.x - c.x, s.z - c.z) < d; }
   _animGivers(dt) {
     const av = this.available(), t = performance.now() / 1000;
     for (const id of Object.keys(CAST)) {
       if (!CAST[id].spot) continue;
-      const on = !!av[id] && !this.active;
-      if (!on && !this.givers[id]) continue;
+      const st = this.active?.m.steps?.[this.active.i], sent = st?.type === 'talk' && st.with === id;
+      const on = (!!av[id] && !this.active) || sent, about = !this.active && !!this.game.minds?.knows(id) && this._near(id, 140);
+      if (!on && !about && !this.givers[id]) continue;
       const gv = this._giver(id);
       if (gv.provisional) continue;
       const busy = this.cs?.gv === gv || this.active?.script?.giverOn === id;
       // (a contact you've just finished a job with stays for the last words, until you've gone)
       if (gv.stayT > 0) { const c = this.game.camera.position; gv.stayT = Math.hypot(c.x - gv.x, c.z - gv.z) > 80 ? 0 : gv.stayT - dt; }
-      gv.body.group.visible = on || busy || gv.stayT > 0;
+      gv.body.group.visible = on || about || busy || gv.stayT > 0;
       gv.ring.visible = gv.beam.visible = on && !this.cs;
       gv.ring.material.opacity = 0.55 + Math.sin(t * 3) * 0.25;
       if (!gv.human && this.game.humans?.ready) this._humanize(gv, id);
@@ -1107,13 +1186,14 @@ export class Story {
     this.done[m.id] = true;
     const gv = this.givers[m.giver];
     if (gv && !gv.provisional && this._here(m.giver)) gv.stayT = 30;
-    const r = m.reward || {};
+    const r = this._told(m.reward, {}), outro = this._told(m.outro);
     if (r.cash) g.save.addCash(Math.round(r.cash * (g.progress?.rewardMult || 1)), 'story');
     if (r.xp) g.progress?.addXp(r.xp, 'story');
     g.save.save();
     g.hud.message('MISSION PASSED', `${m.title.toUpperCase()} · ${formatMoney(r.cash || 0)} · +${(r.xp || 0).toLocaleString()} XP`, 4.5);
     g.audio.playEvent('raceFinish');
-    if (m.outro?.length && !said) this._say(m.outro.map(([w, t]) => [w, t, !this._here(w)]), true);
+    if (outro.length && !said) this._say(outro.map(([w, t]) => [w, t, !this._here(w)]), true);
+    if (m.after) this._say(this._told(m.after), true);
     if (m.chapterEnd) { const nc = STORY_CHAPTERS.find((c) => c.id === m.chapterEnd + 1); setTimeout(() => g.hud.message(`CHAPTER ${m.chapterEnd} COMPLETE`, nc ? `NEXT: ${nc.name.toUpperCase()}` : '', 4), 5000); }
     if (m.finale) setTimeout(() => g.ui.toast(`STORY COMPLETE — ${g.world.kerala ? 'Kannur' : 'Port Halvern'} is yours. The city is still open for business.`, 'cash', 8), 4800);
     else { const nx = STORY.find((x) => !this.done[x.id] && (x.requires || []).every((q) => this.done[q])); if (nx) setTimeout(() => g.ui.toast(`New mission from ${CAST[nx.giver].name}: ${nx.title} (see the minimap)`, '', 6), 4800); }
@@ -1153,7 +1233,7 @@ export class Story {
     g.empire.jobDone(m, false);
   }
 
-  abort() { if (this.active) this._cleanup(false); if (this.cs) { this.cs = null; this.el.root.classList.remove('cine'); this._subtitle(null); } }
+  abort() { if (this.cs?.open) { this.cs = null; this.game.talk.close(); this.el.root.classList.remove('cine'); } if (this.cs?.choice) this.game.talk.choice?.remove(); if (this.active) this._cleanup(false); if (this.cs) { this.cs = null; this.el.root.classList.remove('cine'); this._subtitle(null); } }
 
   // the prologue (Kerala): played at the start of a new story, or from the pause menu
   get prologue() { return STORY.find((m) => m.prologue); }

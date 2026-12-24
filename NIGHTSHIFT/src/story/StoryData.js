@@ -10,6 +10,9 @@
 //   ram     knock a fleeing vehicle out before it gets away
 //   call    phone call subtitles (non-blocking)
 //   own     buy a property (src/world/Empire.js); completes once you own it
+//   talk    face to face with someone (with: who; scene: which talk, src/story/Voices.js); done once they've told it
+//   choice  you decide: ask, options [{ id, en, set: [flag, value] }]; the flag is kept in the save
+// A step with when: (flags) => ... is passed over if it isn't so; intro and outro can be (flags) => lines.
 
 export let CAST = {
   you: { name: 'You', color: '#ffffff' },
@@ -307,18 +310,20 @@ const KL_CAST = {
   babu: { name: 'Babu', role: 'Mechanic, Thavakkara', color: '#ffb03d', model: 'kl_kurta_dhoti', look: { jacket: 0xe8e2d0, jeans: 0xf2efe6, skin: 0x7a4e30, hair: 0x9a9a9a }, place: 'Thavakkara' },
   leena: { name: 'Leena', role: 'Crew boss', color: '#ff4d8d', model: 'kl_modern', look: { jacket: 0x121214, jeans: 0x1a1a22, skin: 0x9a6a48, hair: 0x0a0a0a }, place: 'Talap' },
   firoz: { name: 'Firoz', role: 'Fixer, Azhikode', color: '#3dc8ff', model: 'kl_kurta_brown', look: { jacket: 0x5a4632, jeans: 0x2a2a2c, skin: 0x6a4228, hair: 0x0a0a0a }, place: 'Azhikode' },
-  shibu: { name: "'Tiger' Shibu", color: '#ff3df0' },
+  shibu: { name: "'Tiger' Shibu", role: 'Racer, Pallipram', color: '#ff3df0', model: 'kenzie', look: { jacket: 0xd86a1a, jeans: 0x1a1a22, skin: 0x6a4228, hair: 0x0a0a0a }, place: 'Pallipram' },
   mathew: { name: 'SI Mathew', color: '#ff6a3d' },
   sajan: { name: 'Sajan', color: '#9dff6a', crew: { model: 'jake', outfit: { top: 0x26262a, bottom: 0x1f2430 } } },
   anitha: { name: 'Anitha', role: 'Car dealer, Chala', color: '#ffd23d', model: 'kl_saree', look: { jacket: 0x8a2a4a, jeans: 0x3a1a2a, skin: 0x8a5a3a, hair: 0x0a0a0a }, place: 'Chala' },
   rajan: { name: 'Rajan', role: 'Lorry contractor, Kappad', color: '#9dff6a', model: 'kl_elder', look: { jacket: 0xf0ece0, jeans: 0xf2efe6, skin: 0x6a4228, hair: 0xb0b0b0 }, place: 'Kappad' },
   biju: { name: 'Biju', color: '#ff8a3d' },
+  nandini: { name: 'DySP Nandini Varma', role: 'Crime Branch, Puthiyatheru', color: '#7fb2ff', model: 'kl_office', look: { jacket: 0xb8a070, jeans: 0xb8a070, skin: 0x8a5a3a, hair: 0x0a0a0a }, place: 'Puthiyatheru' },
+  unni: { name: 'Unni', color: '#c8e08a', crew: { model: 'jake', outfit: { top: 0x6a7a8a, bottom: 0x2a2a2c } } },
   customer: { name: 'Customer', color: '#d8d8d8' },
   guard: { name: 'Guard', color: '#c8b070' },
   manager: { name: 'Manager', color: '#9ac8ff' },
 };
 
-const KL_CHAPTERS = [{ id: 0, name: 'Prologue' }, { id: 1, name: 'Kannur Nights' }, { id: 2, name: 'Airport Money' }];
+const KL_CHAPTERS = [{ id: 0, name: 'Prologue' }, { id: 1, name: 'Kannur Nights' }, { id: 2, name: 'Airport Money' }, { id: 3, name: 'The Betrayal' }];
 
 const KL_STORY = [
   // the prologue (Heist.js): a bank job in Kannur with Leena and Sajan, a police chase, Babu's workshop. Started on a
@@ -507,7 +512,150 @@ const KL_STORY = [
     ],
     outro: [['anitha', 'Count it later. Tonight we celebrate: Thalassery biryani, on me.'], ['leena', 'Kannur, Chala, Chirakkal. Not bad for one driver.']],
     reward: { cash: 60000, xp: 8000 },
-    chapterEnd: 2, finale: true,
+    chapterEnd: 2,
+  },
+  // ---- chapter 3: who tipped off the police at the Puzhathi gate
+  {
+    id: 'kl_photo', giver: 'leena', title: 'The Photograph', requires: ['kl_biju'], chapter: 3,
+    intro: [
+      ['leena', 'Close the door. Sit.'],
+      ['leena', 'Mathew is back in uniform. Six weeks of suspension, then one phone call from Thiruvananthapuram.'],
+      ['leena', 'And he has this. Look at it.'],
+      ['you', 'The Scorpio. Green. The paint is still wet.'],
+      ['leena', "In Babu's yard. Six people have ever stood in that yard, driver. I am one. You are one."],
+      ['you', 'Somebody knew Sajan at the Puzhathi gate, too.'],
+      ['leena', 'Yes. I have not slept since I thought of that.'],
+      ['leena', 'Go and talk to them. Firoz. Anitha. Babu. Not with a gun. With your ears.'],
+    ],
+    steps: [
+      { type: 'talk', with: 'firoz', scene: 'photo_firoz', text: 'Talk to <b>Firoz</b> in Azhikode.' },
+      { type: 'talk', with: 'anitha', scene: 'photo_anitha', text: 'Show the photograph to <b>Anitha</b> in Chala.' },
+      { type: 'talk', with: 'babu', scene: 'photo_babu', text: 'Talk to <b>Babu</b> at his workshop.' },
+      { type: 'call', lines: [['you', "Tuesday calls from Thavakkara. The office window. And a boy who hasn't phoned his father in forty days."], ['leena', "Don't say the name on the phone. Please. Not that name."]] },
+    ],
+    outro: [],
+    reward: { cash: 8000, xp: 3000 },
+  },
+  {
+    id: 'kl_forty_days', giver: 'firoz', title: 'Forty Days', requires: ['kl_photo'], chapter: 3,
+    intro: [
+      ['firoz', 'Unni. Everybody says Bangalore. Nobody has an address in Bangalore.'],
+      ['firoz', "I asked in four police stations. No case, no arrest, no boy. You understand? If he isn't on paper, he isn't anywhere."],
+      ['firoz', "But one of Mathew's constables buys two dinners every night. And he lives alone."],
+      ['you', 'So we follow the dinner.'],
+      ['firoz', 'You see? Now you are learning my work.'],
+    ],
+    steps: [
+      { type: 'tail', vehicle: 'bolero', paint: '#e8e8e2', route: ['Adikadalayi', 'Kizhunna'], text: "Follow the <b>constable's car</b>. Stay out of sight." },
+      { type: 'call', lines: [['firoz', 'Kizhunna. An ice plant that has made no ice for two years. The boy is in there.'], ['firoz', 'Go to Babu. Go alone. A thing like that a man should be allowed to say himself.']] },
+    ],
+    outro: [],
+    reward: { cash: 10000, xp: 3200 },
+  },
+  {
+    id: 'kl_father', giver: 'babu', title: 'A Father', requires: ['kl_forty_days'], chapter: 3,
+    intro: [
+      ['babu', 'You know. I heard it in how you shut the car door.'],
+      ['you', 'Tell me, Babuetta.'],
+      ['babu', "They took Unni with a packet that wasn't his. Mathew sat on that chair, there, and drank my tea."],
+      ['babu', "'One phone call now and then, Babu. That's all. And the boy comes home whole.'"],
+      ['babu', 'I gave them Sajan at the gate. I gave them the photograph. Every Tuesday I gave them something.'],
+      ['babu', 'I never gave them your name. I want you to know that. Now do what you came to do.'],
+    ],
+    steps: [
+      { type: 'choice', who: 'babu', text: 'Decide what happens to <b>Babu</b>.', ask: 'What will you do about Babu?', options: [
+        { id: 'forgive', en: 'Keep his secret. He is a father.', set: ['babu', 'forgiven'], trust: { babu: 40, leena: -4 } },
+        { id: 'tell', en: 'Leena has to know the truth.', set: ['babu', 'told'], trust: { babu: -6, leena: 18 } },
+      ] },
+      { type: 'call', lines: [['you', 'Unni first. The rest can wait.']] },
+      { type: 'goto', to: 'Kizhunna', stop: true, inVehicle: true, rider: 'unni', text: 'Get <b>Unni</b> out of the ice plant at Kizhunna.' },
+      { type: 'call', lines: [['unni', 'Is it... did my father send you?'], ['you', 'Get in. Head down.']] },
+      { type: 'lose', heat: 3, text: 'Lose the <b>police</b>.' },
+      { type: 'call', lines: [['unni', "I mended their radio. That's how I knew you were coming. They were so scared of you."]] },
+      { type: 'goto', to: 'giver', stop: true, inVehicle: true, drop: 'unni', text: 'Take Unni home to <b>Babu</b>.' },
+    ],
+    outro: (F) => [['babu', 'You got thin.'], ['unni', 'Your tea is still too strong, I can smell it from here.'],
+      ...(F.babu === 'told' ? [['you', 'I told Leena. She had to know.'], ['babu', "She is right not to answer my calls. I wouldn't answer them either. You brought him home. I'll not forget it."]]
+        : [['you', 'This stays between us three. Leena will hear that the hole is closed. That is all.'], ['babu', 'Whatever you need, whenever. Even if I have to push the car myself.']])],
+    reward: { cash: 0, xp: 5000 },
+  },
+  {
+    id: 'kl_crime_branch', giver: 'nandini', title: 'Crime Branch', requires: ['kl_father'], chapter: 3,
+    intro: [
+      ['nandini', "Sit down. If I wanted to arrest you, I'd have sent a jeep, not a message."],
+      ['nandini', 'Nandini Varma, Crime Branch. You drive very well. I have watched you on eleven different cameras.'],
+      ['you', 'Then you know I was only passing.'],
+    ],
+    steps: [
+      { type: 'talk', with: 'nandini', scene: 'nandini_deal', text: 'Hear what <b>DySP Nandini Varma</b> wants.' },
+      { type: 'call', lines: [['nandini', 'Four shops, four books. Mathew writes everything down; careful men do. His people will move them tonight.'], ['nandini', 'Get them first. Then we will both have a very bad memory about a green Scorpio.']] },
+      { type: 'collect', points: ['Puthiyatheru', 'Chirakkal', 'Talap', 'Caltex'], time: 420, text: "Collect Mathew's four <b>account books</b> before his men do." },
+      { type: 'goto', to: 'giver', stop: true, text: 'Bring the books to <b>Nandini Varma</b>.' },
+    ],
+    outro: [['nandini', 'Three years of handwriting. Look, he even wrote down the tea.'], ['you', 'Is it enough?'], ['nandini', 'For me, yes. For a judge, I need somebody who saw him write it.']],
+    reward: { cash: 12000, xp: 4200 },
+  },
+  {
+    id: 'kl_tiger_word', giver: 'shibu', title: "The Tiger's Word", requires: ['kl_crime_branch'], chapter: 3,
+    intro: [
+      ['shibu', "Don't laugh. The Tiger has a proposal."],
+      ['shibu', "Mathew paid the loan on my car. And he told me what to say about the Kayal job. The Tiger's mouth, somebody else's words."],
+      ['you', 'Why tell me?'],
+      ['shibu', 'Because you are the only one who ever beat me without cheating. One more race. If I lose, I drive for you the night you need it.'],
+      ['you', 'And if you win?'],
+      ['shibu', 'Then you tell everybody. With a mic.'],
+    ],
+    steps: [
+      { type: 'goto', to: 'Caltex', inVehicle: true, text: 'Meet <b>Shibu</b> at Caltex junction.' },
+      { type: 'race', rival: 'shibu', car: 'nissan_gtr_r35', route: ['Caltex', 'Talap', 'Puthiyatheru', 'Pappinisseri'], text: 'Beat <b>Shibu</b> to Pappinisseri.' },
+    ],
+    outro: [['shibu', 'Talap. You brake after the second pole. AFTER. I have been thinking about it for two months.'], ['shibu', 'The Tiger gives his word. Call, and I come. Even if my mother has hidden the keys.']],
+    reward: { cash: 15000, xp: 4600 },
+  },
+  {
+    id: 'kl_convoy', giver: 'rajan', title: 'Under the Sand', requires: ['kl_tiger_word'], chapter: 3,
+    intro: [
+      ['rajan', "There is a man in my shed at Pallipram. Mathew's own bookkeeper. Shaking like an old silencer."],
+      ['rajan', 'He will speak to the lady officer. If he gets there. Every jeep between there and the Puzhathi gate has his face.'],
+      ['rajan', 'So he goes under a tarpaulin, under the sand, in my lorry. I drive. First time at night in a year.'],
+      ['you', 'Your knee, Rajetta?'],
+      ['rajan', 'It was never the knee. Stay close, so I can follow your lights.'],
+    ],
+    steps: [
+      { type: 'escort', vehicle: 'lorry', paint: '#c8b48a', label: 'LORRY', route: ['Pallipram', 'Puzhathi'], maxDist: 115, speed: 15, text: "Escort <b>Rajan's lorry</b> to the Puzhathi gate." },
+      { type: 'lose', heat: 3, text: 'The witness is through. Now lose the <b>police</b>.' },
+    ],
+    outro: [['rajan', "He's through. Sand in his ears, but he's through. Lakshmi would have been proud."]],
+    reward: { cash: 18000, xp: 5000 },
+  },
+  {
+    id: 'kl_theyyam', giver: 'leena', title: 'The Night of the Theyyam', requires: ['kl_convoy'], chapter: 3,
+    intro: [
+      ['leena', 'Tonight is the theyyam at Chirakkal. Five thousand people, drums till morning, every policeman in the district on the road.'],
+      ['leena', 'And Mathew is leaving. All he has left is in his Thar, behind the kavu. He thinks nobody looks at a jeep when a god is dancing.'],
+      ['leena', 'Nandini Varma is waiting at Puthiyatheru with a warrant. She needs the Thar, and what is in it.'],
+      ['leena', "Or you bring it to me. It's two crores, driver. Nobody would ever have to stand in a queue again."],
+      ['you', 'What do you want me to do?'],
+      ['leena', "For once, I don't know. You're the one with the wheel."],
+    ],
+    steps: [
+      { type: 'steal', vehicle: 'thar', paint: '#1a1a1a', at: 'Chirakkal', heat: 3, text: "Take <b>Mathew's Thar</b> from behind the kavu at Chirakkal." },
+      { type: 'call', lines: [['sajan', 'My father dances Gulikan at three. I am going to stand in the front this time.'], ['mathew', 'Driver. You should have taken my advice. I give very good advice.'], ['shibu', 'Tiger to driver! I have three jeeps behind me and I am singing! Go!']] },
+      { type: 'call', when: (F) => F.babu !== 'told', lines: [['babu', 'Left at the temple pond, the gate is open. I took the lock off an hour ago. Go, my child.']] },
+      { type: 'lose', heat: 3, text: 'Lose the <b>police</b>.' },
+      { type: 'choice', who: 'leena', text: 'Decide where the money goes.', ask: 'Two crores, and a warrant waiting. Where do you take the Thar?', options: [
+        { id: 'law', en: 'To Nandini Varma. It ends tonight.', set: ['end', 'law'], trust: { nandini: 40, leena: 6, babu: 6 } },
+        { id: 'money', en: 'To Leena. We have earned it.', set: ['end', 'money'], trust: { leena: 22, nandini: -45, firoz: 6 } },
+      ] },
+      { type: 'deliver', to: { who: 'nandini' }, when: (F) => F.end === 'law', maxDamage: 0.7, text: 'Bring the Thar to <b>Nandini Varma</b> at Puthiyatheru.' },
+      { type: 'deliver', to: 'giver', when: (F) => F.end !== 'law', maxDamage: 0.7, text: 'Bring the Thar to <b>Leena</b> in Talap.' },
+    ],
+    outro: (F) => (F.end === 'law'
+      ? [['nandini', 'SI Mathew was arrested at four in the morning, in front of five thousand people and one god.'], ['nandini', "I never saw you. If I do see you again, I'll be very disappointed. Eat something. Go home."]]
+      : [['leena', 'Two crores. I counted it twice. I thought I would feel something.'], ['you', 'And Mathew?!'], ['leena', 'Nandini has the books and the man who wrote them. She got him without the money. She knows who has it.'], ['leena', 'Then Kannur is ours, driver. All of it. Sleep with one eye open.']]),
+    after: (F) => (F.end === 'law' ? [['leena', 'Two crores, and you gave it to the police.'], ['you', 'Are you angry?'], ['leena', "No. My father would have liked you. That's all I'll say about it."]] : []),
+    reward: (F) => (F.end === 'law' ? { cash: 25000, xp: 15000 } : { cash: 200000, xp: 9000 }),
+    chapterEnd: 3, finale: true,
   },
 ];
 

@@ -446,6 +446,11 @@ export class UIManager {
         opt('Mouse look', 'Click the game to capture the mouse and look around freely (Esc frees it); off: hold the right button to look', 'gameplay', 'mouseCapture', [true, false], ['CAPTURE', 'RIGHT-DRAG']);
         slider('Steering sensitivity', 'gameplay', 'steeringSensitivity', 0.4, 1.8, 0.05);
         opt('Controller vibration', '', 'gameplay', 'vibration', [true, false], ['ON', 'OFF']);
+        if (this.game.world?.kerala) {
+          opt('Language', 'What people say, in the story and in the street', 'gameplay', 'language', ['ml+en', 'ml', 'en'], ['മലയാളം + ENGLISH', 'മലയാളം', 'ENGLISH']);
+          opt('Voices', this.game.voice?.can ? 'People speak aloud, in the Malayalam voice of this device' : 'This device has no Malayalam voice yet: add one in its text-to-speech settings', 'gameplay', 'voices', [true, false], ['ON', 'OFF']);
+          opt('Thinking characters', this.game.minds?.on ? 'An AI model answers for them; what you say to them is sent to it' : 'This server has no AI model set up: they answer with their written lines (see docs/HOSTING.md)', 'gameplay', 'minds', [true, false], ['ON', 'OFF']);
+        }
         opt('Units', '', 'gameplay', 'units', ['kmh', 'mph'], ['KM/H', 'MPH']);
         opt('Default camera', '', 'gameplay', 'defaultCamera', [0, 1, 2, 3, 4, 5], ['CLOSE', 'CHASE', 'FAR', 'BUMPER', 'HOOD', 'COCKPIT']);
         opt('Full screen', 'Switch to full screen on the first click or key (F11 toggles)', 'gameplay', 'fullscreen', [true, false], ['ON', 'OFF'], (v) => { if (!v && document.fullscreenElement) document.exitFullscreen?.(); });

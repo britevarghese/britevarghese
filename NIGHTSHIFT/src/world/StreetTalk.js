@@ -4,6 +4,7 @@
 import { SHOP_SAYS } from './ShopRooms.js';
 import { rng } from '../core/util.js';
 import { Brain, Writer, sentence, band } from '../ai/Brain.js';
+import { CHATS as ML_CHATS, WATCH as ML_WATCH, RAIN as ML_RAIN, SHOUT, STREET } from '../story/Voices.js';
 
 // two people's exchanges, turn by turn
 const CHATS = [
@@ -84,7 +85,11 @@ const SOMEONE = { m: ['Rajan', 'Biju', 'Ashraf', 'Thomas', 'Suresh', 'Vinod', 'H
 const REST = 14;   // topics before one comes round again
 export class Talk {
   constructor(R, west) { this.R = R; this.west = west; this.last = []; this.queue = []; this.topics = []; this.heard = []; }
-  get mind() { return !this.west && Brain.talks; }
+  // Malayalam, in Kerala, unless the player would rather read English (settings: gameplay.language): the exchanges written
+  // for it then, not the trained model's, which only knows English. lang: set by the game
+  get ml() { const l = !this.west && this.lang?.(); return l && l !== 'en' ? l : null; }
+  get mind() { return !this.west && !this.ml && Brain.talks; }
+  _ml(p) { return { text: p[0], small: this.ml === 'ml' ? '' : p[1], len: p[1].length }; }
 
   // ---- the model's: begun ahead of time, a word or so a frame, taken when it's their turn to speak
   begin(a, b, kind, S) {
@@ -130,6 +135,15 @@ export class Talk {
   }
   get asks() { return this.mind ? ASKS : ASKS_W; }
 
+  // an exchange, as lines [{ text, small }]
+  lines(kind, rain) {
+    if (!this.ml) return this.chat(kind, rain).map((text) => ({ text }));
+    const L = kind === 'watch' ? ML_WATCH : rain > 0.3 && this.R() < 0.3 ? ML_RAIN : ML_CHATS; let c = any(L, this.R); for (let k = 0; k < 12 && this.last.includes(c); k++) c = any(L, this.R);
+    this.last.push(c); if (this.last.length > 9) this.last.shift(); return c.map((p) => this._ml(p));
+  }
+  // something called out, the same way
+  call(what, p) { return this.ml && SHOUT[what] ? this._ml(any(SHOUT[what], this.R)) : { text: this.shout(what, p) }; }
+  greet(p, S) { return this.ml ? this._ml(any(STREET[S.kind === 'home' ? 'home' : S.heat ? 'heat' : 'shop'], this.R)) : { text: this.toYou(p, 0, S) }; }
   chat(kind, rain) {
     const L = kind === 'watch' ? WATCH : rain > 0.3 && !this.west && this.R() < 0.3 ? RAIN : this.west ? CHATS_W : CHATS;
     let c = any(L, this.R); for (let k = 0; k < 8 && this.last.includes(c); k++) c = any(L, this.R);

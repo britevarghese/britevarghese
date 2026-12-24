@@ -4,10 +4,11 @@
 // driven most of it, a chase called off. The steps' own logic runs as in the game. Logs each mission's steps, pass or
 // fail (and why), and how the AI cars drove: time off the road, the longest stop, resets (jumps back onto its way).
 // --trace 1: the AI car every 5 s, what's round it when it has stood 8 s, and what it was slow for. Rendering off.
-//   node tools/dev/missions.mjs --port N [--only id,id] [--limit 600] [--trace 1]
+// Somebody to talk to is talked to by the answers offered; what's to be decided is decided by --choice (0: the first).
+//   node tools/dev/missions.mjs --port N [--only id,id] [--limit 600] [--trace 1] [--choice 1]
 import { launch } from './pw.mjs';
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, arr) => { if (a.startsWith('--')) acc.push([a.slice(2), arr[i + 1]]); return acc; }, []));
-const port = args.port || 3311, only = args.only ? args.only.split(',') : null, limit = +(args.limit || 600), trace = !!args.trace;
+const port = args.port || 3311, only = args.only ? args.only.split(',') : null, limit = +(args.limit || 600), trace = !!args.trace, choice = +(args.choice || 0);
 
 const b = await launch();
 const p = await b.newPage({ viewport: { width: 320, height: 180 } });
@@ -29,7 +30,7 @@ const ids = await p.evaluate(async () => {
 const list = only ? ids.filter((id) => only.includes(id)) : ids;
 const results = [];
 for (const id of list) {
-  const res = await p.evaluate(async ([id, limit, trace]) => {
+  const res = await p.evaluate(async ([id, limit, trace, choice]) => {
     const G = window.NIGHTSHIFT, W = G.world, S = G.story, SD = window.__SD, PM = G.police;
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     let ctl = { throttle: 0, brake: 0, steer: 0, handbrake: 1 };
@@ -106,6 +107,8 @@ for (const id of list) {
     while (t < limit) {
       const A = S.active;
       if (!A) break;
+      if (S.cs?.choice) { const B = [...document.querySelectorAll('.talkp-choice .talkp-chip')], b = B[Math.min(choice, B.length - 1)]; log.push(`decided: ${b.querySelector('small')?.textContent || b.textContent}`); b.click(); step(2); continue; }
+      if (S.cs?.open) { const C = [...document.querySelectorAll('.talkp-chips .talkp-chip')]; if (C.length && !G.talk.busy) { info.said = (info.said || 0) + 1; C[info.said % C.length].click(); } await sleep(40); step(3); t += 0.1; continue; }
       const st = A.m.steps[A.i], s = A.st;
       if (A.i !== last) { log.push(`${t.toFixed(0)}s step ${A.i} ${st?.type || 'end'}${st?.rider ? ' +' + st.rider : ''}${st?.drop ? ' -' + st.drop : ''}`); last = A.i; info = { t0: t }; lx = null; }
       if (A.i !== info.i0) { hook = null; info.i0 = A.i; }
@@ -118,7 +121,14 @@ for (const id of list) {
       }
       if (st && s && !s.pending) {
         const f = G.focusState;
-        if (st.type === 'goto' || st.type === 'deliver') {
+        if (st.type === 'talk') {
+          const T = s.target, w = S._giver(st.with);
+          if (w.provisional || Math.hypot(f.x - w.x, f.z - w.z) > 12) { await load(T.x, T.z); const w2 = S._giver(st.with); tp(w2.lane.x, w2.lane.z, w2.lane.yaw); step(5);
+            // (standing well back from the road: the last of it on foot)
+            const d = Math.hypot(w2.lane.x - w2.x, w2.lane.z - w2.z); if (d > 12) { if (!info.far) log.push(`  ${st.with} stands ${d.toFixed(0)} m from the road at ${fmt(w2.x, w2.z)}`); info.far = true; if (!G.onFoot.active) { G.onFoot.exit(); step(60); } const o = G.onFoot.state, k = 3 / d; o.x = w2.x + (w2.lane.x - w2.x) * k; o.z = w2.z + (w2.lane.z - w2.z) * k; step(3); } }
+          if (PM.state !== 'idle') PM.endPursuit('escaped');
+          G.input.pressed.add('event');
+        } else if (st.type === 'goto' || st.type === 'deliver') {
           if (st.type === 'deliver' && A.vehicle && G.player !== A.vehicle) intoCar(A.vehicle);
           else if (inCar() !== true && st.inVehicle) intoCar(G.player);
           const T = s.target;
@@ -223,7 +233,7 @@ for (const id of list) {
     const passed = !!S.done[id];
     if (S.active) { log.push(`(still on step ${S.active.i} after ${limit} s)`); S.fail?.('test over'); }
     return { id, passed, fail: failMsg, t: Math.round(t), log, ai };
-  }, [id, limit, trace]);
+  }, [id, limit, trace, choice]);
   results.push(res);
   const a = res.ai;
   console.log(`${res.id}: ${res.passed ? 'ok' : 'FAILED' + (res.fail ? ` (${res.fail})` : '')} in ${res.t} s · ${res.log.join(' / ')}${a.km ? ` · AI: ${a.km.toFixed(2)} km, off road ${a.off.toFixed(0)} s${a.offAt ? ' from ' + a.offAt : ''}, longest stop ${a.longest.toFixed(1)} s${a.longAt ? ' at ' + a.longAt : ''}, resets ${a.resets}${Object.keys(a.slow).length ? ', under 15 km/h (s) ' + JSON.stringify(a.slow) : ''}` : ''}`);
