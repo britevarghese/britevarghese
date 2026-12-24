@@ -615,7 +615,7 @@ the game. Newly found problems go at the end of their section.
 - [x] Patrol cars and the street racers saw only the traffic: not the player's car (sent down a street with it standing there,
   they drove into it at 30-40 km/h, 10 times in 10, and threw it 5-13 m), nor one another. They see everything on the road
   now, stop for it and go round it, on the verge where the lane's too narrow; too close up, they back off first (18 tries:
-  one touch). On the narrowest lanes, with no room at all, they wait
+  two light touches, at walking pace). On the narrowest lanes, with no room at all, they wait
 - [x] A wreck at a junction was waited behind for good, like the player's car there: traffic steers round it the same way (six
   wrecks set down at junctions: 40-73% of the traffic near by standing before, 5-22% now). A long vehicle steering out turns
   about its back axle, and with no way round takes another way out of the junction if there is one
