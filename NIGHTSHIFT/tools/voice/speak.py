@@ -14,7 +14,9 @@ import json, os, re, subprocess, sys, time, unicodedata, zlib, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); DIR = os.environ.get('VOICE_DIR', os.path.join(HERE, 'work')); TO = os.path.join(HERE, '../../public/assets/voice'); SR = 22050
 # who: (speaker, how fast, how big a throat: under 1 deeper, over 1 lighter; how lively)
 CAST = dict(leena=(13, 1.16, 0.99, 0.35), babu=(28, 0.92, 0.97, 0.45), firoz=(27, 0.92, 1.0, 0.45), sajan=(34, 1.0, 1.04, 0.6), anitha=(3, 1.06, 1.03, 0.6), rajan=(37, 0.86, 0.92, 0.4), shibu=(33, 1.2, 1.02, 0.7), nandini=(17, 0.95, 1.03, 0.35), mathew=(31, 1.1, 0.96, 0.45), biju=(21, 1.04, 1.0, 0.55), unni=(30, 0.84, 0.98, 0.35),
-            you=(25, 0.95, 0.98, 0.4), guard=(22, 0.95, 0.94, 0.5), manager=(29, 0.95, 1.0, 0.5), customer=(10, 1.1, 1.0, 0.6), m1=(23, 0.92, 1.0, 0.45), m2=(22, 0.96, 0.95, 0.5), f1=(15, 1.04, 1.0, 0.55), f2=(2, 1.02, 0.95, 0.5))
+            you=(25, 0.95, 0.98, 0.4), guard=(22, 0.95, 0.94, 0.5), manager=(29, 0.95, 1.0, 0.5), customer=(10, 1.1, 1.0, 0.6), m1=(23, 0.92, 1.0, 0.45), m2=(22, 0.96, 0.95, 0.5), f1=(15, 1.04, 1.0, 0.55), f2=(2, 1.02, 0.95, 0.5),
+            # on the air: the hosts, the news, two for the adverts; the police: the control room and the loudspeaker
+            nisha=(12, 1.0, 1.03, 0.45), maash=(24, 0.84, 0.95, 0.45), kaduku=(26, 1.0, 1.04, 0.7), mazha=(9, 0.84, 1.02, 0.3), vartha=(4, 1.1, 1.0, 0.35), ad1=(32, 0.9, 0.98, 0.6), ad2=(8, 1.06, 1.0, 0.7), control=(5, 1.12, 1.0, 0.35), officer=(35, 0.98, 0.98, 0.6))
 _V = None
 def voice(text, who):
     global _V

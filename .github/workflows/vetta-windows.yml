@@ -110,10 +110,18 @@ jobs:
           $v = '${{ steps.build.outputs.version }}'; $tag = "vetta-windows-$v"
           gh release view $tag -R $env:GITHUB_REPOSITORY *> $null
           if (-not $LASTEXITCODE) { Write-Host "$tag is out already: raise the version in NIGHTSHIFT/desktop/package.json for a new one"; exit 0 }
+          # (what's new: this version's part of CHANGES.md)
+          $new = ''; if ((Get-Content CHANGES.md -Raw) -match "(?ms)^## $([regex]::Escape($v))\s*\r?\n(.*?)(?=^## |\z)") { $new = $Matches[1].Trim() }
           $notes = @"
           **വേട്ട - the hunt.** An open-world crime story on the real roads of Kerala, in Malayalam, with English subtitles.
 
           **Download ``VETTA-Setup-$v.exe`` below and run it.** For Windows 10 and 11 (64-bit). The whole game is in it: it plays with no internet, and never uses any. No administrator needed.
+
+          ### New in $v
+
+          $new
+
+          ### Good to know
 
           - The first time, Windows SmartScreen may say it doesn't recognise the app (it isn't signed): **More info**, then **Run anyway**.
           - It opens on the whole screen: **F11** for a window, **Esc** for the menu. A graphics card is recommended; *Settings > Graphics* has lower levels for slower PCs.

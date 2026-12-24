@@ -5,7 +5,7 @@ the same voices on every device.
 
 1. `lines.mjs` lists every line and whose it is, from the story, the characters' lives and the street's (`src/story`): the
    cast each have their own voice, the street four (a younger and an older woman and man, each a little higher or lower from
-   one person to the next), and you have one for the answers you tap. `tools/dev/mind.mjs` checks in thousands of random
+   one person to the next), the radio and the police nine of their own, and you have one for the answers you tap. `tools/dev/mind.mjs` checks in thousands of random
    talks that nothing's ever answered that isn't on the list.
 2. `speak.py` speaks them, phrase by phrase (`src/audio/phrases.js` cuts them the same way for the subtitles), has a separate
    speech recogniser listen to each, says it again if it wasn't clear, and packs each voice's clips into one file with a list of

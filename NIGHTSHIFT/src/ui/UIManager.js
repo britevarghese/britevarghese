@@ -1,5 +1,6 @@
 // UIManager: main menu, pause, settings, world map, event briefing, results, toasts and the
 // F3 developer overlay. Keyboard, mouse and gamepad navigation for every menu.
+import { before, open as openSave, pack, put, sum } from '../core/SaveFile.js';
 import { MAP_SCALE } from './MapRenderer.js';
 import { friendColor } from '../networking/NetworkClient.js';
 import * as VP from '../core/Viewport.js';
@@ -132,6 +133,9 @@ export class UIManager {
       box.appendChild(b);
       return b;
     });
+    // (to another computer, or from the browser into the installed game)
+    const file = h('button', 'menu-item', kind === 'save' ? 'SAVE TO A FILE<small>to take it to another computer, or into the Windows app</small>' : 'OPEN A FILE<small>progress saved on another computer, or in the browser</small>'); file.onclick = () => (kind === 'save' ? this.saveFile() : this.openFile(onBack)); box.appendChild(file); btns.push(file);
+    const kept = kind === 'load' && before(); if (kept) { const b = h('button', 'menu-item', `GO BACK<small>to what was here before the file you opened: ${this._sum(kept)}</small>`); b.onclick = () => this.askFile(kept, onBack); box.appendChild(b); btns.push(b); }
     const back = h('button', 'menu-item', 'BACK');
     back.onclick = onBack;
     box.appendChild(back);
@@ -140,6 +144,23 @@ export class UIManager {
     this.screens.appendChild(s);
     this.current = 'slots';
     this._menuNav([...btns.filter((b) => !b.disabled), back], onBack);
+  }
+
+  _sum(d) { const q = sum(d); return `${formatMoney(q.cash)} · ${q.missions} mission${q.missions === 1 ? '' : 's'} done${q.slots ? ` · ${q.slots} saved game${q.slots === 1 ? '' : 's'}` : ''}`; }
+  saveFile() {
+    this.game.save.save(); const d = new Date(), a = document.createElement('a'), url = URL.createObjectURL(new Blob([pack()], { type: 'application/json' })), p = (n) => String(n).padStart(2, '0');
+    a.href = url; a.download = `vetta-progress-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}.json`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); this.toast('Saved to a file. In the other VETTA: Load game > Open a file', '', 5);
+  }
+  openFile(onBack) {
+    const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json';
+    i.onchange = async () => { const f = i.files?.[0]; if (!f) return; if (f.size > 8e6) { this.toast('That file is too big to be a VETTA save.', 'err', 5); return; } const q = openSave(await f.text()); if (q.why) this.toast(q.why, 'err', 5); else this.askFile(q.d, onBack); }; i.click();
+  }
+  // (nothing's replaced without being asked, and it can be gone back on)
+  askFile(d, onBack) {
+    this.clear(); this.game.save.save(); const s = h('div', 'screen center dim-bg'), box = h('div', 'panel pause-box', `<h1>USE THIS PROGRESS?</h1><p style="color:var(--dim);line-height:1.6">In the file: <b style="color:var(--text)">${this._sum(d)}</b><br>Here now: <b style="color:var(--text)">${this._sum(JSON.parse(pack()))}</b><br><br>The file takes the place of what's here. What's here is kept: Load game &gt; Go back.</p>`);
+    const yes = h('button', 'menu-item', 'USE IT'), no = h('button', 'menu-item', 'LEAVE IT AS IT IS'); no.onclick = () => this.showSlots('load', onBack);
+    yes.onclick = () => { if (!put(d)) { this.toast('There is no room for it in this browser\'s storage. Nothing was changed.', 'err', 5); return; } this.game.save.save = () => {}; this.game.saveSlot = () => false; location.reload(); };
+    box.append(yes, no); s.appendChild(box); this.screens.appendChild(s); this.current = 'slots'; this._menuNav([no, yes], () => this.showSlots('load', onBack));
   }
 
   // ------------------------------------------------------------------ pause

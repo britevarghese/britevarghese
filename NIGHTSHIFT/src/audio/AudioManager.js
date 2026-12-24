@@ -227,7 +227,8 @@ export class AudioManager {
     this.trafficNoise.start(0, 0.7);
 
     // ---- music
-    this.music = new MusicSynth(ctx, this.buses.music, this.buffers, this.reverbIn);
+    this.radioBed = ctx.createGain(); this.radioBed.connect(this.buses.music);   // (the song, under whoever talks over it)
+    this.music = new MusicSynth(ctx, this.radioBed, this.buffers, this.reverbIn);
     this.music.onSongEnd = () => this._radioNextSong();
     this._radioApply(false);
 
@@ -664,6 +665,9 @@ export class AudioManager {
     this.music.setSong(st.songs[this._radioSong]);
     bus.emit('radio:tune', { station: st, song: this.music.song, next: true });
   }
+
+  // the host is talking (k: how far down the song goes for it, 0..1)
+  setRadioTalk(k) { if (this.ready && k !== this._talkK) { this._talkK = k; glide(this.radioBed.gain, 1 - 0.8 * k, this.ctx.currentTime, k ? 0.25 : 0.8); } }
 
   // a short burst of between-stations static
   _tuneStatic() {

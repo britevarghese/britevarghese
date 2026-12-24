@@ -13,6 +13,16 @@ the game. Newly found problems go at the end of their section.
 - [ ] The app isn't signed: Windows says it doesn't know it, the first time
 
 ## Story and talking (Kerala)
+- [x] The radio was songs and nothing else: a host for each station now, adverts, and news that knows what you've done - each
+  mission as the town would have heard of it, a chase you got away from, a race won, six knocks in two minutes. They talk over
+  the start of a song, keep quiet while somebody of the story speaks, and say that line again after (`tools/dev/radio.mjs`)
+- [x] A chase had sirens and no words: the control room calls out your vehicle by its colour and kind, which way it's going, a
+  road closed, a jeep lost, and the officer behind you uses his loudspeaker
+- [x] They said everything in one tone: quicker and louder when they're angry, slower and softer when they're sad (a change of
+  pace and pitch, not acting)
+- [x] The story's people, and you, never blinked: they do, oftener while they talk. (Not the crowd: their faces are put together
+  from parts, and a lid doesn't fit them)
+- [x] Progress made in the browser couldn't be taken into the app: to a file and out of it, checked, with a way back
 - [x] People speak, with small subtitles in time with them:
   - they spoke only if the player's own device happened to have a Malayalam voice, and most have none. Every line in Kerala
     (about 4,800 with everybody who may say it) is recorded and comes with the game now: a voice for each of the story's

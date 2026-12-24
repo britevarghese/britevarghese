@@ -15,6 +15,11 @@ function cut(c) {
 }
 
 const _wave = new Float32Array(1024);
+// what a voice comes through: [nothing below, nothing above, boxy at, by how much, how much it's overdriven, how much hiss]
+const FX = { phone: [380, 3100, 1500, 5, 0, 0], radio: [170, 5600, 2300, 3, 0, 0], wireless: [520, 2700, 1700, 7, 3, 0.03], horn: [560, 3600, 1900, 9, 2.2, 0] };
+const _crush = {}; const crush = (k) => (_crush[k] ||= Float32Array.from({ length: 513 }, (_, i) => { const x = (i / 256 - 1) * k; return Math.tanh(x) / Math.tanh(k); }));
+// how a mood sounds: quicker or slower (and with it a little higher or lower), louder or softer
+const MOODS = { angry: [1.055, 1.25], afraid: [1.06, 0.95], sad: [0.94, 0.8], warm: [0.985, 0.95], amused: [1.03, 1.05], proud: [1, 1.1], wary: [0.975, 0.92] };
 // one person saying something: parts [[as it was spoken, Malayalam, English], ...]
 class Speech {
   constructor(V, parts, o) { this.V = V; this.parts = parts; this.o = o; this.t = 0; this.wait = 0; this.over = false; this.cue = null; this.live = null; this.rate = o.rate || 1; this.cues = null; if (V.index !== undefined) this._lay(); }
@@ -45,13 +50,13 @@ class Speech {
   _play(c) {
     const V = this.V, ctx = V.ctx, bus = V.bus; if (!ctx || !bus || ctx.state !== 'running') return; const from = Math.max(0, (this.t - c.at) * this.rate); if (from >= c.buf.now.duration - 0.02) { c.gone = true; return; }
     const s = ctx.createBufferSource(), g = ctx.createGain(), N = [s, g]; s.buffer = c.buf.now; s.playbackRate.value = this.rate; let last = s; const on = (n) => { last.connect(n); last = n; N.push(n); return n; };
-    // (down a phone: no deep, no bright, a little boxy)
-    if (this.o.phone) { const a = on(ctx.createBiquadFilter()), b = on(ctx.createBiquadFilter()), m = on(ctx.createBiquadFilter()); a.type = 'highpass'; a.frequency.value = 380; b.type = 'lowpass'; b.frequency.value = 3100; m.type = 'peaking'; m.frequency.value = 1500; m.gain.value = 5; m.Q.value = 0.8; }
+    // (what it comes through: a phone, the car's radio, the police wireless, a loudspeaker on a jeep)
+    const F = FX[this.o.phone ? 'phone' : this.o.fx]; if (F) { if (F[4]) { const w = on(ctx.createWaveShaper()); w.curve = crush(F[4]); } const a = on(ctx.createBiquadFilter()), b = on(ctx.createBiquadFilter()), m = on(ctx.createBiquadFilter()); a.type = 'highpass'; a.frequency.value = F[0]; b.type = 'lowpass'; b.frequency.value = F[1]; m.type = 'peaking'; m.frequency.value = F[2]; m.gain.value = F[3]; m.Q.value = 0.8; if (F[5]) V.hiss(this, F[5]); }
     this.far = this.pan = null; if (this.o.at) { this.far = on(ctx.createBiquadFilter()); this.far.type = 'lowpass'; if (ctx.createStereoPanner) this.pan = on(ctx.createStereoPanner()); }
-    const ear = this.ear = ctx.createAnalyser(); ear.fftSize = 1024; last.connect(ear); N.push(ear); last.connect(g); g.connect(bus); const at = ctx.currentTime + 0.01; g.gain.value = this.o.at ? 0 : 1; s.start(at, from); this.live = { clip: c, src: s, g, N, t0: at, base: Math.max(this.t, c.at) }; s.onended = () => { for (const n of N) try { n.disconnect(); } catch { /* gone */ } }; if (this.o.at) this._place(0);
+    const ear = this.ear = ctx.createAnalyser(); ear.fftSize = 1024; last.connect(ear); N.push(ear); last.connect(g); g.connect(bus); const at = ctx.currentTime + 0.01; g.gain.value = this.o.at ? 0 : this.o.loud ?? 1; s.start(at, from); this.live = { clip: c, src: s, g, N, t0: at, base: Math.max(this.t, c.at) }; s.onended = () => { for (const n of N) try { n.disconnect(); } catch { /* gone */ } }; if (this.o.at) this._place(0);
   }
-  _place(k) { const V = this.V, p = this.o.at(), S = p && V.audio._spatial(p, 2.6, 1.5, 26); if (!S) return; this.near = S.gain; const t = V.ctx.currentTime, v = S.gain * (this.o.loud ?? 1) * (V.main ? 0.35 : 1), set = (q, x) => (k ? q.setTargetAtTime(x, t, k) : q.setValueAtTime(x, t)); set(this.live.g.gain, v); set(this.far.frequency, Math.min(14000, S.air)); if (this.pan) set(this.pan.pan, S.pan * 0.8); }
-  _quiet() { const L = this.live; if (!L) return; this.live = null; const t = this.V.ctx.currentTime; try { L.g.gain.cancelScheduledValues(t); L.g.gain.setTargetAtTime(0, t, 0.02); L.src.stop(t + 0.12); } catch { /* ended */ } }
+  _place(k) { const V = this.V, p = this.o.at(), r = this.o.reach || [2.6, 26], S = p && V.audio._spatial(p, r[0], 1.5, r[1]); if (!S) return; this.near = S.gain; const t = V.ctx.currentTime, v = S.gain * (this.o.loud ?? 1) * (V.main ? 0.35 : 1), set = (q, x) => (k ? q.setTargetAtTime(x, t, k) : q.setValueAtTime(x, t)); set(this.live.g.gain, v); set(this.far.frequency, Math.min(14000, S.air)); if (this.pan) set(this.pan.pan, S.pan * 0.8); }
+  _quiet() { if (this.noise) { const { n, g } = this.noise, t = this.V.ctx.currentTime; this.noise = null; try { g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(0.09, t); g.gain.linearRampToValueAtTime(0, t + 0.09); n.stop(t + 0.12); } catch { /* ended */ } } const L = this.live; if (!L) return; this.live = null; const t = this.V.ctx.currentTime; try { L.g.gain.cancelScheduledValues(t); L.g.gain.setTargetAtTime(0, t, 0.02); L.src.stop(t + 0.12); } catch { /* ended */ } }
   // how far open their mouth is: as loud as it is this moment (nobody to hear: open and shut about as fast as one talks)
   open() {
     if (this.over || !this.cue || this.cue.act) return 0; if (this.live && this.ear) { this.ear.getFloatTimeDomainData(_wave); let s = 0; for (let i = 0; i < _wave.length; i++) s += _wave[i] * _wave[i]; return Math.min(1, Math.max(0, Math.sqrt(s / _wave.length) - 0.012) / 0.15) ** 0.8; }
@@ -62,7 +67,7 @@ class Speech {
 }
 
 export class Voice {
-  constructor(settings, game = null) { this.settings = settings; this.game = game; this.index = undefined; this.kept = new Map(); this.main = null; this.street = []; this.sub = null; this.Rec = globalThis.vettaDesktop ? null : globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition || null; }   // (the installed game has no such service to ask)
+  constructor(settings, game = null) { this.settings = settings; this.game = game; this.index = undefined; this.kept = new Map(); this.main = null; this.air = null; this.street = []; this.sub = null; this.Rec = globalThis.vettaDesktop ? null : globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition || null; }   // (the installed game has no such service to ask)
   get audio() { return this.game?.audio; }
   get ctx() { return this.audio?.ready ? this.audio.ctx : null; }
   get bus() { return this.audio?.buses?.voice; }
@@ -87,8 +92,8 @@ export class Voice {
   // parts: [[as it was spoken, Malayalam, English], ...]. who: one of the cast, or { sex, age, seed } of somebody in the street;
   // name, color: for the subtitle; phone; at(): where they are; mouth(): their body (player/Human.js), its lips moved with it; how: 2 to you, 1 aloud, 0.5 to each other. -> a Speech
   say(parts, o = {}) {
-    this.load(); const street = !!o.at, q = { how: 2, ...o, voice: Voice.whose(o) }; if (!o.who) q.rate = (0.95 + (hash(o.seed ?? o.name) % 100) / 1000) * (o.age > 68 ? 0.95 : 1); if (o.how < 1) q.loud = 0.8;
-    const s = new Speech(this, parts, q); if (!street) { this.main?.stop(); this.main = s; } else { this.street = this.street.filter((x) => { if (x.o.id === undefined || x.o.id !== o.id) return true; x.stop(); return false; }); if (this.street.length > 2) { const w = this.street.reduce((a, b) => (b.o.how < a.o.how ? b : a)); if (w.o.how <= q.how) { w.stop(); this.street = this.street.filter((x) => x !== w); } } this.street.push(s); }
+    this.load(); const street = !!o.at, q = { how: 2, ...o, voice: Voice.whose(o) }, M = MOODS[o.mood]; if (!o.who) q.rate = (0.95 + (hash(o.seed ?? o.name) % 100) / 1000) * (o.age > 68 ? 0.95 : 1); if (o.how < 1 && !o.onair) q.loud = 0.8; if (M) { q.rate = (q.rate || 1) * M[0]; q.loud = (q.loud ?? 1) * M[1]; }
+    const s = new Speech(this, parts, q); if (o.onair) { this.air?.stop(); this.air = s; return s; } if (!street) { this.main?.stop(); this.main = s; } else { this.street = this.street.filter((x) => { if (x.o.id === undefined || x.o.id !== o.id) return true; x.stop(); return false; }); if (this.street.length > 2) { const w = this.street.reduce((a, b) => (b.o.how < a.o.how ? b : a)); if (w.o.how <= q.how) { w.stop(); this.street = this.street.filter((x) => x !== w); } } this.street.push(s); }
     if (!parts.some((p) => p[1])) this._device(parts.map((p) => p[2]).join(' '), o); return s;
   }
   // English, by a voice that's on the device itself, if there's one (Port Halvern)
@@ -99,12 +104,15 @@ export class Voice {
   // one of the things people say on the road (story/Voices.js, ROAD), by somebody ({ name, sex, age, seed }) beside you
   road(L, who, o = {}) { const p = L[Math.floor(Math.random() * L.length)]; return this.main ? null : this.say([[p[0], p[0], p[1]]], { sex: who?.sex, age: who?.age, seed: who?.seed, name: who?.name, ...o }); }
   update(dt, still = false) {
+    if (this.air) { this.air.update(dt, still); if (this.air.over) this.air = null; }
     if (this.main) { this.main.update(dt, still); this.main._mouth(still); if (this.main.over) this.main = null; } for (const s of this.street) { s.update(dt, still); s._mouth(still); } if (this.street.some((s) => s.over)) this.street = this.street.filter((s) => !s.over);
     // the rest of the world a little quieter while somebody talks to you
     const loud = still ? 0 : this.main?.live ? 1 : Math.max(0, ...this.street.map((s) => (s.live && s.o.how >= 1 ? s.near || 0 : 0))) * 0.5; if (loud !== this.loud) { this.loud = loud; this.audio?.setSpeech?.(loud); }
     // one line on the screen: whoever speaks to you, else the loudest
-    let b = this.main; if (!b) for (const s of this.street) if (s.cue && (!b || s.o.how > b.o.how || (s.o.how === b.o.how && (s.near || 0) > (b.near || 0)))) b = s; this.sub?.show(b?.cue ? b : null, still);
+    let b = this.main; if (!b) for (const s of this.street) if (s.cue && (!b || s.o.how > b.o.how || (s.o.how === b.o.how && (s.near || 0) > (b.near || 0)))) b = s; if (!b?.cue && this.air?.cue) b = this.air; this.sub?.show(b?.cue ? b : null, still);
   }
+  // the hiss a wireless opens and closes with, for as long as somebody's on it
+  hiss(s, k) { const c = this.ctx, b = this.audio.buffers?.white; if (!c || !b) return; const n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime, len = s.live ? 0 : s.secs / s.rate; n.buffer = b; n.loop = true; f.type = 'bandpass'; f.frequency.value = 2100; f.Q.value = 0.9; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(k * 3, t + 0.02); g.gain.setTargetAtTime(k, t + 0.06, 0.05); n.connect(f).connect(g).connect(this.bus); n.start(t, Math.random()); s.noise = { n, g }; n.onended = () => { for (const x of [n, f, g]) x.disconnect(); }; n.stop(t + Math.max(0.3, len) + 0.5); }
   hush() { this.main?.stop(); this.main = null; try { globalThis.speechSynthesis?.cancel(); } catch { /* none */ } }
   get hears() { return !!this.Rec; }
   // listens for one sentence. on({ text, done, error })

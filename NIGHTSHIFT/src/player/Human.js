@@ -42,7 +42,9 @@ function ik(a, t, l1, l2, hint, out) {
   return out.copy(a).addScaledVector(_d, l1 * cosA).addScaledVector(_k, l1 * Math.sqrt(1 - cosA * cosA));
 }
 
-const _ax = new THREE.Vector3();
+const _ax = new THREE.Vector3(), _lx = new THREE.Vector3(1, 0, 0), _lq = new THREE.Quaternion(), _lidCv = {};
+// (the upper front quarter of a ball, and a little more: its edge comes down over the eye)
+const _lid = new THREE.SphereGeometry(1, 14, 8, 0, Math.PI, 0, Math.PI * 0.5);
 // Loads the people models listed in the manifest (low priority, after the city is up).
 // Everybody met in the street, in a car, behind a counter is put together there and then, and no two are the same
 // (People.js); the whole models are the player and the story's own characters
@@ -283,6 +285,7 @@ export class Human {
     if (this.person?.age > 58 && !this.shot) this._years(speed, dt); else if (this.cane?.visible) this.cane.visible = false;
     if (this.eyes || this.gest || this.hd || this.lookA || this.lookP) this._manner(dt);
     if (this.mouth || this.jawA) this._mouth(dt);
+    this._lids(dt);
     return r;
   }
 
@@ -316,6 +319,23 @@ export class Human {
     this.caneP = (this.caneP || 0) + (speed / 1.15) * Math.PI * 2 * dt; const m = Math.min(1, speed / 0.5), c = Math.cos(this.caneP), z = 0.2 + m * 0.11 * Math.sin(this.caneP), lift = m * 0.05 * Math.max(0, c);
     if (!two) this._hand('Left', 0.27, 0.86, z - 0.02, S, 1, 0);
     this.cane.position.set(0.27 * S, lift, (z + m * 0.05 * c) * S); this.cane.rotation.set(-m * 0.12 * c, 0, 0); this.cane.scale.setScalar(S);
+  }
+  // they blink, where it can be seen: every few seconds, oftener while they talk. The lids are a doll's: a skin-coloured
+  // half-shell over each eyeball, down for a tenth of a second and otherwise not there
+  _lids(dt) {
+    if (this.wardrobe) return; /* (the story's people and you; the crowd's faces are put together from parts, their eyes not where a lid would fit) */ const D = this.B.Jaw?.userData.lids, eye = this.lib?.eye; if (!D || !eye) return; const L = this.lid ||= { t: 1 + Math.random() * 4, a: -1, m: null };
+    if (L.a < 0) { if ((L.t -= dt * (this.mouth > 0.05 ? 1.6 : 1)) > 0) return; L.t = Math.random() < 0.14 ? 0.18 : 2 + Math.random() * 4.5; const E = this.group.matrixWorld.elements; if (Math.hypot(E[12] - eye.x, E[14] - eye.z) > 6) return; L.a = 0; }
+    L.a += dt; const k = L.a < 0.06 ? L.a / 0.06 : L.a < 0.1 ? 1 : 1 - (L.a - 0.1) / 0.11; if (k <= 0 && L.a > 0.1) { L.a = -1; for (const m of L.m || []) m.visible = false; return; }
+    if (!L.m) { const c = this._lidColour(); if (!c) { L.t = 1e9; L.a = -1; return; } const mat = new THREE.MeshStandardMaterial({ color: c, roughness: 0.62, metalness: 0, side: THREE.DoubleSide }), X = new THREE.Vector3().fromArray(D.x), M4 = new THREE.Matrix4().makeBasis(X, new THREE.Vector3().fromArray(D.y), new THREE.Vector3().fromArray(D.z)); L.m = [D.l, D.r].map((p) => { const m = new THREE.Mesh(_lid, mat); m.name = 'lid'; m.position.fromArray(p.at); m.quaternion.setFromRotationMatrix(M4); m.scale.setScalar(p.r * 1.012); m.castShadow = false; m.userData.q = m.quaternion.clone(); this.B.Head.add(m); return m; }); }
+    // (from up under the brow to just past the middle, where the lower lid is)
+    for (const m of L.m) { m.visible = true; m.quaternion.copy(m.userData.q).multiply(_lq.setFromAxisAngle(_lx, -0.55 + 1.2 * k)); }
+  }
+  // the colour of the skin by their eyes: a little of the picture on their face
+  _lidColour() {
+    const D = this.B.Jaw.userData.lids; let skin = null; this.root.traverse((o) => { if (!skin && o.isSkinnedMesh && (/^(Wolf3D_Skin|AvatarHead|Head)$/.test(o.material?.name || '') || /^Skin|Head/.test(o.name)) && o.material?.map?.image && o.geometry.attributes.uv) skin = o; }); if (!skin) return null;
+    const S = skin.skeleton, h = S.bones.findIndex((b) => b === this.B.Head); if (h < 0) return null; const T = new THREE.Matrix4().multiplyMatrices(S.boneInverses[h], skin.bindMatrix), P = skin.geometry.attributes.position, U = skin.geometry.attributes.uv, v = new THREE.Vector3(), up = new THREE.Vector3().fromArray(D.l.at).addScaledVector(new THREE.Vector3().fromArray(D.y), -D.l.r * 1.7).addScaledVector(new THREE.Vector3().fromArray(D.z), D.l.r * 0.8);   // (the cheek beneath: over the eye there's paint, and lashes)
+    let b = -1, d = Infinity; for (let i = 0; i < P.count; i++) { const e = v.fromBufferAttribute(P, i).applyMatrix4(T).distanceToSquared(up); if (e < d) { d = e; b = i; } } const tex = skin.material.map, im = tex.image, q = new THREE.Vector2().fromBufferAttribute(U, b); tex.updateMatrix?.(); q.applyMatrix3(tex.matrix); const w = im.width, H = im.height; if (!w || !H) return null;
+    try { const c = _lidCv.c ||= Object.assign(document.createElement('canvas'), { width: 4, height: 4 }), x = c.getContext('2d', { willReadFrequently: true }), u = ((q.x % 1) + 1) % 1, t = ((q.y % 1) + 1) % 1, n = Math.max(2, w / 128); x.drawImage(im, Math.max(0, u * w - n), Math.max(0, (tex.flipY ? 1 - t : t) * H - n), n * 2, n * 2, 0, 0, 4, 4); const a = x.getImageData(0, 0, 4, 4).data; let R = 0, G = 0, B = 0; for (let i = 0; i < 64; i += 4) { R += a[i]; G += a[i + 1]; B += a[i + 2]; } return new THREE.Color().setRGB(R / 4080, G / 4080, B / 4080, THREE.SRGBColorSpace).multiply(skin.material.color).multiplyScalar(0.6); } catch { return null; }
   }
   // the mouth, as far open as what they're saying is loud (mouth: 0..1, set each frame by audio/Voice.js; quick to open,
   // a little slower to shut)

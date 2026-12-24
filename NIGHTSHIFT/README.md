@@ -134,6 +134,12 @@ controller, what to check when nothing appears, and a report to copy.
   street they're heard from where they stand. *Settings > Gameplay* turns voices or subtitles off or changes the subtitles'
   language; *Settings > Audio* has a volume for people speaking.
   (The microphone is the browser's own, and most browsers send the sound to their maker to be turned into text.)
+- **The radio talks:** each station has a host of its own (Nisha, who doesn't sleep; Kunhikannan Maash, thirty-three years a
+  teacher; Kaduku, who shouts; Mazha, who has time), with adverts for shops that don't exist and a news reader who has heard
+  what you did last night. In a chase the police control room describes your car to its jeeps, and the one behind you has a
+  loudspeaker.
+- **Your progress goes with you:** *Save game > Save to a file*, and *Load game > Open a file* on another computer, or to go
+  from the browser to the Windows app and back. What it takes the place of is kept, to go back to.
 - **Empire:** ten properties for sale around the city (green markers). Safehouses are where you
   wake up after a bust, and resting there saves the game and passes six hours. Businesses (car wash,
   cab company, nightclub, freight, export pier, hotel) pay their income every four minutes of play.
@@ -256,11 +262,13 @@ src/ai/Mind.js            what somebody answers, and why; Minds.js: the talks, t
 src/story/Lives.js        the lives of the story's people; Folk.js: everybody else's; Voices.js: first words, story talks
 src/story/Malayalam.js    the story in Malayalam; src/ui/TalkPanel.js: talking with people
 src/audio/Voice.js        people speaking: the recorded lines, played and subtitled (src/ui/Subtitle.js, src/audio/phrases.js)
+src/audio/RadioHost.js    who talks on the air, and when; src/story/Radio.js: what they say
 src/player/Jaw.js         the bone their mouths open with
+src/core/SaveFile.js      progress to a file and back
 tools/voice/              what's said by whom, and how it was spoken (its own README)
 desktop/                  the Windows app (Electron): its own README
 tools/brand/              the name's logo and icons, drawn by logo.py and icons.mjs
-tools/dev/                language.mjs, mind.mjs, talk.mjs, voices.mjs: tests of these
+tools/dev/                language.mjs, mind.mjs, talk.mjs, voices.mjs, radio.mjs: tests of these
 ```
 
 ### Performance

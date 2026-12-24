@@ -8,7 +8,7 @@ installed over it. It doesn't look for updates: a newer one is downloaded and ru
     cd desktop && npm install && npm start      # from the repository
     npm run dist                                # dist/VETTA-Setup-<version>.exe
 
-**A release:** raise `version` in `package.json` and push. `.github/workflows/vetta-windows.yml` builds the installer on a
+**A release:** raise `version` in `package.json`, say what's new in `CHANGES.md`, and push. `.github/workflows/vetta-windows.yml` builds the installer on a
 Windows machine, installs it, cuts it off from the network, plays it (`test/smoke.cjs`), uninstalls it, and, if all of that
 went well and there's no release of that version yet, publishes it.
 

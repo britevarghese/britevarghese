@@ -50,7 +50,7 @@ export class TalkPanel {
   _heard(r) {
     const T = this.open_; this.log.querySelector('.wait')?.remove(); this._add('them', this.name, r.ml, r.en, this.color);
     this.moodE.textContent = MOOD[r.mood] || ''; if (this.bar) this.bar.firstChild.style.width = `${Math.round((T.w.trust + 100) / 2)}%`;
-    const p = T.ped?.who, s = this.speech = this.voice.say(r.k || [[r.ml, r.ml, r.en]], { who: p ? null : T.who, seed: p?.seed, sex: p?.sex, age: p?.age, name: this.name, color: this.color, phone: T.call, mouth: () => (p ? T.ped.human : T.call ? null : this.game.story._body(T.who)) }); r.secs = s.secs; this.quietT = true; this.on.line?.('them', r);
+    const p = T.ped?.who, s = this.speech = this.voice.say(r.k || [[r.ml, r.ml, r.en]], { who: p ? null : T.who, seed: p?.seed, sex: p?.sex, age: p?.age, name: this.name, color: this.color, phone: T.call, mood: r.mood, mouth: () => (p ? T.ped.human : T.call ? null : this.game.story._body(T.who)) }); r.secs = s.secs; this.quietT = true; this.on.line?.('them', r);
     for (const k of r.told) this.on.told?.(k);
     this._chips(r.leave ? [] : r.suggest); this.busy = false; this.el.classList.toggle('over', r.leave); this.endT = r.leave ? 0.6 : 0; if (r.suggest) this.voice.ahead(r.suggest.map((q) => [q.ml]), { who: 'you' });
   }

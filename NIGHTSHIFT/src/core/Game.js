@@ -56,6 +56,7 @@ import { Minds } from '../ai/Minds.js';
 import { Voice } from '../audio/Voice.js';
 import { TalkPanel } from '../ui/TalkPanel.js';
 import { Subtitle } from '../ui/Subtitle.js';
+import { RadioHost } from '../audio/RadioHost.js';
 import { ROAD } from '../story/Voices.js';
 import { UIManager } from '../ui/UIManager.js';
 import { Garage } from '../ui/Garage.js';
@@ -188,7 +189,8 @@ export class Game {
     this.progress = new Progression(this);
     this.hud = new HUD(document.getElementById('hud'), this.mapRenderer, this.settings);
     this.ui = new UIManager(this);
-    this.voice = new Voice(this.settings, this); this.voice.sub = new Subtitle(this.settings); this.minds = new Minds(this); this.talk = new TalkPanel(this, this.minds, this.voice);   // (talking with people)
+    this.voice = new Voice(this.settings, this); this.voice.sub = new Subtitle(this.settings); this.host = new RadioHost(this);   // (people talking on the air)
+    this.minds = new Minds(this); this.talk = new TalkPanel(this, this.minds, this.voice);   // (talking with people)
     this.photo = new PhotoMode(this);
     this.replay = new Replay(this);
     this.phone = new Phone(this);
@@ -956,6 +958,8 @@ export class Game {
     const simulate = driving || mode === 'menu' || mode === 'busted';
     if (driving || mode === 'cutscene') this.talk?.update(dt);
     if (driving) this.minds?.update(dt);
+    this.host?.update(dt, driving);
+    if (this.humans) this.humans.eye = this.camera.position;   // (near enough to see them blink)
     // global actions
     const cine = driving && this.story?.cinema?.active ? this.story.cinema : null;
     if (cine) {
