@@ -27,6 +27,7 @@ import { TRACK_UNIFORMS } from './TrackMap.js';
 import { BLADES } from './Grass.js';
 import { WEATHER_UNIFORMS } from './Weather.js';
 import { LIGHT_DIR, SKY_GAIN } from './Sky.js';
+import { shadeOf, SHADE_GLSL } from './LandShade.js';
 import { atLeast } from '../game/Quality.js';
 import { idle } from '../core/Idle.js';
 
@@ -187,6 +188,8 @@ export class TerrainRenderer {
       shade.unpackAlignment = 1;
       shade.needsUpdate = true;
       this.shadeTex = shade; this.crowns = null;
+      // (and the shade of the land itself: render/LandShade.js)
+      if (!this.far && w.H) Object.assign(uniforms, shadeOf(w).uniforms);
       Object.assign(uniforms, {
         uGC: { value: G.color }, uGN: { value: G.normal }, uSplat: { value: splat },
         uLay: { value: this.layers.map((l) => new THREE.Vector4(1 / l.size, l.rough, l.heightW, 0)) },
@@ -338,6 +341,7 @@ uniform highp sampler2DArray uGN;
 uniform highp sampler2D uSplat;
 uniform vec4 uLay[NLAYERS];
 uniform sampler2D uShade;
+${this.far || !w.H ? '' : SHADE_GLSL}
 uniform vec2 uShadeK;
 uniform vec3 uLightD;
 uniform float uSkyGain;
@@ -1114,7 +1118,9 @@ normal = normalize((viewMatrix * vec4(gNW, 0.0)).xyz);
 // back little of the sky's glare a smooth sheet as rough would. With it red earth looked washed in pale blue, wine red)
 reflectedLight.indirectSpecular *= mix(0.3, 1.0, max(smoothstep(0.75, 0.4, gRough), max(gWet, gIce)));
 reflectedLight.directSpecular += gSpark * reflectedLight.directDiffuse * 7.0;
-${G ? `// a wall the sun only grazes: the shadow map, a hand across to a pixel, can't tell which of it is lit, and a low sun left
+${G && !this.far && w.H ? `// (the shade of the hills, all over the map)
+{ vec2 at = vWPos.xz - uCentre; if (max(abs(at.x), abs(at.y)) < uMapHalf) { float reach = sunReach(vWPos.y, at); reflectedLight.directDiffuse *= reach; reflectedLight.directSpecular *= reach; } }
+` : ''}${G ? `// a wall the sun only grazes: the shadow map, a hand across to a pixel, can't tell which of it is lit, and a low sun left
 // a canyon's side in shreds of full light and full shade; the light goes from it evenly instead, as the wall turns away
 { vec3 nW = normalize(vWNormal); float gz = mix(1.0, smoothstep(0.02, 0.36, dot(nW, uLightD)), smoothstep(0.80, 0.55, nW.y)); reflectedLight.directDiffuse *= gz; reflectedLight.directSpecular *= gz * mix(0.35, 1.0, max(gWet, gIce)); }` : ''}
 ${G ? `// the woods' shade out where the shadow maps end: each crown's, thrown away from the sun by its height off the ground

@@ -4,6 +4,7 @@
 // that turns to face the camera and is lit by the sun like the real thing.
 
 import * as THREE from 'three';
+import { shadeOf, SHADE_GLSL, NO_SHADE } from './LandShade.js';
 
 /**
  * The species of each map's trees: kinds (one model each), how the world's tree
@@ -75,7 +76,7 @@ const TREE_COLOR_GLSL = `vec3 treeColor(float r1, float r2) {
   return t * vec3(0.93 + 0.14 * w, 1.0, 1.04 - 0.16 * w);
 }`;
 const FAR = 2400;
-const NO_SNOW = { value: 1e6 };
+const NO_SNOW = { value: 1e6 }, NO_ORIGIN = { value: new THREE.Vector3() };
 // each species is pictured from VIEWS bearings round it, and a far tree's card shows the picture from the bearing the
 // camera has on it, turned as its model is (so the card is the model as it stands, not one side of it for every tree)
 const VIEWS = 8;
@@ -197,6 +198,7 @@ export function treeMaterial(group, uniforms, radius, impostorBake = false, crow
     sh.uniforms.uLod = uniforms.uLod;
     sh.uniforms.uSnowY = uniforms.uSnowY || NO_SNOW;
     if (fade) sh.uniforms.uFade = fade;
+    Object.assign(sh.uniforms, uniforms.shade || NO_SHADE); sh.uniforms.uOrigin = uniforms.origin || NO_ORIGIN;
     if (!impostorBake) Object.assign(sh.uniforms, SEE);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
@@ -208,6 +210,9 @@ attribute float ao;
 uniform vec2 uFade;
 uniform vec2 uLod;
 varying float vAO;
+varying float vSunlit;
+uniform vec3 uOrigin;
+${SHADE_GLSL}
 varying float vFade;`)
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
 ${leaf ? `{
@@ -238,6 +243,7 @@ ${leaf && !impostorBake ? '  transformed += normal * sin(uTime * 6.0 + dot(posit
   sw = instanceMatrix * sw;
 #endif
   vSeeW = (modelMatrix * sw).xyz;
+  vSunlit = sunReach(vSeeW.y, vSeeW.xz - uOrigin.xz);
   vAO = ao;
 }`);
     sh.fragmentShader = sh.fragmentShader
@@ -245,6 +251,7 @@ ${leaf && !impostorBake ? '  transformed += normal * sin(uTime * 6.0 + dot(posit
 uniform vec3 uSunDirW;
 uniform vec3 uSunColor;
 varying float vAO;
+varying float vSunlit;
 varying float vFade;
 varying vec3 vSeeW;
 uniform float uSnowY;
@@ -277,14 +284,16 @@ normal = normalize(vNormal);` : '#include <normal_fragment_begin>')
 }
 #include <lights_physical_fragment>`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+// (in the shade of the hills: render/LandShade.js)
+reflectedLight.directDiffuse *= vSunlit; reflectedLight.directSpecular *= vSunlit;
 ${leaf ? `{
   // sunlight through the leaves when looking toward the sun
   vec3 sunV = normalize((viewMatrix * vec4(uSunDirW, 0.0)).xyz);
   float back = pow(max(0.0, dot(normalize(vViewPosition), sunV)), 3.0);
-  reflectedLight.indirectDiffuse += diffuseColor.rgb * uSunColor * back * 0.55 * vAO;
+  reflectedLight.indirectDiffuse += diffuseColor.rgb * uSunColor * back * 0.55 * vAO * vSunlit;
   // (and some of it comes through whichever way they're seen, passed on from leaf to leaf: without it the shaded side
   // of a crown was black against the sky)
-  reflectedLight.indirectDiffuse += diffuseColor.rgb * uSunColor * vec3(0.145, 0.165, 0.075) * sqrt(vAO);
+  reflectedLight.indirectDiffuse += diffuseColor.rgb * uSunColor * vec3(0.145, 0.165, 0.075) * sqrt(vAO) * vSunlit;
   // (a leaf mirrors the sky no more than its waxy face does, and most are turned other ways: with a smooth card's sheen
   // the crowns came out silvery)
   reflectedLight.indirectSpecular *= 0.3 * vAO; reflectedLight.directSpecular *= 0.5;
@@ -429,6 +438,8 @@ export class Vegetation {
     this.uniforms = { uTime: { value: 0 }, uSunDirW: { value: new THREE.Vector3(0, 1, 0) }, uSunColor: { value: new THREE.Color(1, 1, 1) }, uLod: { value: new THREE.Vector2() }, uSnowY: { value: set.snowed ? 1e6 : world.map.snowLine ?? 1e6 } };
     // (where the map stands in the open world, render/WorldView.js: the cards are placed in the world themselves)
     this.origin = { value: new THREE.Vector3() };
+    if (world.H) this.uniforms.shade = shadeOf(world).uniforms;
+    this.uniforms.origin = this.origin;
     this.lodAhead = new THREE.Vector2();             // (the near range's middle, from the camera: see AHEAD)
     this.group = new THREE.Group();
     renderer.scene.add(this.group);
@@ -616,7 +627,7 @@ export class Vegetation {
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.uNormalAtlas = { value: normalRT.texture };
       sh.uniforms.uLod = this.uniforms.uLod;
-      sh.uniforms.uOrigin = this.origin;
+      sh.uniforms.uOrigin = this.origin; Object.assign(sh.uniforms, this.uniforms.shade || NO_SHADE);
       sh.uniforms.uSnowY = this.uniforms.uSnowY;
       sh.uniforms.uSunDirW = this.uniforms.uSunDirW;
       sh.uniforms.uSunColor = this.uniforms.uSunColor;
@@ -636,6 +647,8 @@ varying float vView;
 varying vec3 vTint;
 varying vec4 vLeafP;
 varying float vHigh;
+varying float vSunlit;
+${SHADE_GLSL}
 ${TREE_COLOR_GLSL}`)
         .replace('#include <uv_vertex>', `#include <uv_vertex>
 #ifdef USE_MAP
@@ -654,10 +667,12 @@ float dCam = length(aOffset.xz - uLod);
 vLeafP = vec4(position.x * aSize.x + aYaw * 31.0, position.y * aSize.y, position.x, position.y * 2.0 - 1.0);
 vFade = aNear > 0.0 ? smoothstep(aNear * ${(1 - BAND).toFixed(3)}, aNear, dCam) : 1.0;
 vHigh = aOffset.y + uOrigin.y + position.y * aSize.y;
+vSunlit = sunReach(vHigh, aOffset.xz);
 vec3 transformed = aOffset + uOrigin + rightW * position.x * aSize.x + vec3(0.0, position.y * aSize.y, 0.0);`);
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', `#include <common>
 uniform sampler2D uNormalAtlas;
+varying float vSunlit;
 uniform vec3 uSunDirW;
 uniform vec3 uSunColor;
 varying float vFade;
@@ -726,7 +741,8 @@ vec3 nonPerturbedNormal = normal;`)
   reflectedLight.directDiffuse *= mix(0.55, 1.0, leaf);
   // (and a little of the sun whichever way it stands: through the leaves, as the model's; and round a trunk's edge and
   // up from the ground at its foot, which its picture is too small to show. Lit from behind, trunks were black)
-  reflectedLight.indirectDiffuse += diffuseColor.rgb * uSunColor * (back * 0.3 + mix(vec3(0.1, 0.09, 0.075), vec3(0.1, 0.11, 0.06), leaf));
+  reflectedLight.directDiffuse *= vSunlit; reflectedLight.directSpecular *= vSunlit;
+  reflectedLight.indirectDiffuse += diffuseColor.rgb * uSunColor * vSunlit * (back * 0.3 + mix(vec3(0.1, 0.09, 0.075), vec3(0.1, 0.11, 0.06), leaf));
   // (bark gives back the sky as its model does; a crown's leaves, turned every way, little of it)
   reflectedLight.indirectSpecular *= mix(0.9, 0.2, leaf); reflectedLight.directSpecular *= 0.35;
 }`);

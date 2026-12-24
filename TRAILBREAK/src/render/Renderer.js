@@ -54,12 +54,15 @@ THREE.ShaderChunk.lights_pars_begin = THREE.ShaderChunk.lights_pars_begin + '\n#
 // On 'low' graphics the near map isn't drawn, and its sun says so with a shadow of no strength: the wide map alone,
 // by the same shader (were the second sun to stop casting, every material's shader would be another one, compiled
 // again as the level changed: see warm).
+// (what lies past the far end of the sun's shadow camera is in no shade of its: three.js tells it by a depth over 1, which
+// with the depth reversed, render/Depth.js, is one under 0. Missed, a wall 300 m off down the sun had a square of shade on it)
+THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replaceAll('frustumTest = inFrustum && shadowCoord.z <= 1.0;', 'frustumTest = inFrustum && shadowCoord.z <= 1.0 && shadowCoord.z >= 0.0;');
 THREE.ShaderChunk.shadowmap_pars_fragment += `
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1
   float sunShadow() {
     vec3 p = vDirectionalShadowCoord[ 1 ].xyz / vDirectionalShadowCoord[ 1 ].w;
     float edge = max( abs( p.x - 0.5 ), abs( p.y - 0.5 ) ) * 2.0;
-    bool inNear = directionalLightShadows[ 1 ].shadowIntensity > 0.0 && edge < 1.0 && p.z <= 1.0;
+    bool inNear = directionalLightShadows[ 1 ].shadowIntensity > 0.0 && edge < 1.0 && p.z <= 1.0 && p.z >= 0.0;
     float wide = 1.0;
     if ( !inNear || edge > 0.8 ) wide = getShadow( directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize, directionalLightShadows[ 0 ].shadowIntensity, directionalLightShadows[ 0 ].shadowBias, directionalLightShadows[ 0 ].shadowRadius, vDirectionalShadowCoord[ 0 ] );
     if ( !inNear ) return wide;
@@ -68,6 +71,7 @@ THREE.ShaderChunk.shadowmap_pars_fragment += `
   }
 #endif`;
 const DIR_SHADOW = 'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;';
+const SUN_WAY = new THREE.Vector3();
 const CASCADES = THREE.ShaderChunk.lights_fragment_begin.includes(DIR_SHADOW);
 if (CASCADES) {
   THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace(DIR_SHADOW, `
@@ -382,6 +386,8 @@ export class Renderer {
     this.sunNear.target.position.set(nx, ny, nz);
     this.sunNear.position.set(nx + d.x * 300, ny + Math.max(0.15, d.y) * 300, nz + d.z * 300);
     this.sunNear.target.updateMatrixWorld();
+    // (and the land's own shade: render/LandShade.js)
+    this.onSun?.(focus, SUN_WAY.set(d.x, Math.max(0.15, d.y), d.z));
   }
 
   render() {

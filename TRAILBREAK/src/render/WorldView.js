@@ -27,6 +27,7 @@ import { gridOf } from '../world/maps/index.js';
 import { DeformGrid } from '../world/Deform.js';
 import { SURFACE } from '../physics/Surfaces.js';
 import { idle } from '../core/Idle.js';
+import { Shades } from './LandShade.js';
 
 // how near (m) the camera must come to a map's square for each of its things to be kept up to date
 const NEAR = { grass: 160, tea: 400, rocks: 700, veg: 2600, breaks: 300 };
@@ -240,6 +241,7 @@ export class WorldView {
     this.world = world; this.renderer = renderer; this.quality = quality; this.audio = audio; this.effects = effects;
     this.views = [];
     this.settings = { quality, shadows: true, detail: null };
+    this.shades = new Shades(renderer, this.views);
     // the far land all round the maps (each map's square left to it once it is in)
     this.far = new TerrainRenderer(farGround(world), renderer.scene, { far: true, ground, holes: REGIONS.map(() => [0, 0, 0, 0]) });
     const V = this.views, each = (fn) => { for (const v of V) fn(v); };

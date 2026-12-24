@@ -2459,6 +2459,16 @@ rainforest's giants on their buttresses, the rubber and the canyon's flat acacia
 
 `public/trees.html` shows them side by side: `row(['mango', 'peepal'], { h: 14 })`.
 
+### The shade of the hills
+
+The sun's shadow maps end 70 m out. Past them a canyon's walls and a valley's floor stood in full sun, however low it was. Now
+each map knows, for where the sun is, the height below which every spot of it is in the shade of the land toward the sun
+(`src/render/LandShade.js`: one pass over its heights from the sunny side on, some 15 ms of work spread over a few frames as
+the sun moves; it agrees with a ray walked over the hills at 99 spots in 100, `test/landshade.test.mjs`). The ground, the
+trees and their pictures read it, and near the truck the hills between it and the sun are drawn into the shadow maps, as a
+coarse strip of land, so whatever stands there is in the shade too. And a wall 300 m off down the sun no longer has a square of
+shade sliding over it, nor shreds of glare where the sun only grazes it.
+
 ### People about the place
 
 They stand as people do: settled on one leg for a while and then the other, the free foot turned out, their hands in
