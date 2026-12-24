@@ -576,6 +576,18 @@ export class TrafficManager {
     return !dynamic.some((v) => near(v.physics.s.x, v.physics.s.z, 2.2)) && !(this.crossing || EMPTY).some((q) => near(q.x, q.z, 0.3));
   }
 
+  // whoever's close behind c backs off a couple of metres, or the one behind that if it can't yet
+  _waveBack(c, dynamic, n) {
+    const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw); let o = null, near = c.spec.l / 2 + 7;
+    for (const q of this.cars) {
+      if (q === c || q.state !== 'drive' || q.spec.bike) continue;
+      const dx = q.x - c.x, dz = q.z - c.z, al = -(dx * fx + dz * fz);
+      if (al > 0 && al < near && Math.abs(-dx * fz + dz * fx) < 2.5 && Math.sin(q.yaw) * fx + Math.cos(q.yaw) * fz > 0.3) { near = al; o = q; }
+    }
+    if (!o || o.backT > 0) return;
+    if (this._clearBehind(o, 3.2, dynamic)) o.backT = 2.4; else if (n > 1) this._waveBack(o, dynamic, n - 1);
+  }
+
   // (one standing still further on than dStill only if it's alongside: a car stopped in its own lane beyond the
   // stretch needed to get by is no danger - waiting for one that was itself waiting at the junction behind, held up
   // by the queue there, the street locked solid)
@@ -1008,8 +1020,9 @@ export class TrafficManager {
         // (already right up against it and not out: nothing left to steer in. It backs off a couple of metres and tries
         // again, as a driver does - a scooter's rider walks it back. One had stopped 0.7 m off the player's bumper at
         // Mattannur, and the whole street behind it, and the officer sent to clear them, waited on it for good)
-        c.closeT = g0 < 0.7 && c.v < 0.4 ? (c.closeT || 0) + dt : 0;
-        if (c.closeT > 3 && !(c.backT > 0) && this._clearBehind(c, 3.2, dynamic)) { c.backT = 2.4; c.closeT = 0; }
+        // (at a junction it may have to stop further off; and with somebody close behind, that one's waved back first)
+        c.closeT = g0 < (c.dodgeT > 0 ? 3 : 0.7) && c.v < 0.4 ? (c.closeT || 0) + dt : 0;
+        if (c.closeT > 3 && !(c.backT > 0)) { if (this._clearBehind(c, 3.2, dynamic)) { c.backT = 2.4; c.closeT = 0; } else if (c.closeT > 5) { this._waveBack(c, dynamic, 3); c.closeT = 3; } }
       }
       // (one coming the other way, out in this one's lane round a car at its own kerb: stopped for short of that car, with
       // room for it to come back in. Stopped for at its nose, beside the parked car, a bus stood there and the van you

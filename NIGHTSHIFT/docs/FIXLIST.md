@@ -608,7 +608,7 @@ the game. Newly found problems go at the end of their section.
   place. The counter goes in first now (70 shops entered, 70 keepers)
 - [x] The player's car left at a junction (or standing in the middle of one) blocked it for good: traffic went round one left
   in a street, but not there. Now, after 8 s, they steer round it at a walking pace on whichever side is clear, after a
-  while with two wheels on the verge. A bus still can't get by a car in the middle of a small junction, and waits
+  while with two wheels on the verge, the one close behind waved back a little if need be. A bus still can't get by a car in the middle of a small junction, and waits
 - [x] On hillside roads people walked along the foot of the bank beside the road, or under a pavement built out over it, only
   their heads level with the road (in Iritty 7 in 10 of them). They walk up on the shoulder now: each stretch's line is as
   near the road as the level ground needs, two together go one behind the other where there's no room for both, and nobody
