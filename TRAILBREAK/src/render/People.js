@@ -10,7 +10,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { Poser, ik, pos } from './Person.js';
 import { loadDriverAssets } from './DriverAssets.js';
 import { warmTextures } from './WorldView.js';
-import { folkOf, footing, onPorch, Bystander, Company } from '../game/Folk.js';
+import { folkOf, footing, onPorch, standIn, Bystander, Company } from '../game/Folk.js';
 import { placeOf, spoken } from '../game/Mind.js';
 import { bubbleCanvas } from '../ui/Chat.js';
 import { DRIVER_IDS } from '../game/Drivers.js';
@@ -303,9 +303,9 @@ export class People {
     }
   }
 
-  /** What they are called, and whose model they are: someone else where one of us would stand twice. */
+  /** What they are called, and whose model they are: someone else where one of us would stand twice (standIn). */
   nameOf(w) {
-    if (!w.name) { let k = DRIVER_IDS.indexOf(w.id); for (let n = 0; n < DRIVER_IDS.length && this.own.has(DRIVER_IDS[k]); n++) k = (k + 7) % DRIVER_IDS.length; w.name = DRIVER_IDS[k]; }
+    if (!w.name) w.name = standIn(w, this.all.map((p) => p.who), this.own);
     return w.name;
   }
 

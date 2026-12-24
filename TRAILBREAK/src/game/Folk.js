@@ -83,6 +83,17 @@ export function folkOf(world, landmarks, keep = []) {
   return out;
 }
 
+/**
+ * Whose model someone (w) is: their own, or, where one of us (own: our drivers' ids) looks just like them, someone else's:
+ * nobody who is about the same place already (folk: all of them).
+ */
+export function standIn(w, folk, own) {
+  if (!own.has(w.id)) return w.id;
+  const near = new Set(folk.filter((q) => q !== w && Math.hypot(q.home.x - w.home.x, q.home.z - w.home.z) < 80).map((q) => q.name || q.id)), n = DRIVER_IDS.length, k = DRIVER_IDS.indexOf(w.id);
+  const others = Array.from({ length: n }, (_, i) => DRIVER_IDS[(k + 7 * (i + 1)) % n]).filter((id) => !own.has(id));
+  return others.find((id) => !near.has(id)) || others[0] || w.id;
+}
+
 /** What there is by a building (L) to stand, sit and work at: { porch: { x, z, yaw, w, z0, z1, h } or null, seats, benches: [{ x, z, yaw, door }] }. */
 function byThem(L, world) {
   const kind = L.type === 'station' && L.style === 'kerala' ? 'kerala' : L.type, P = PORCH[kind], yaw = L.yaw || 0, c = Math.cos(yaw), s = Math.sin(yaw);

@@ -9,7 +9,7 @@ import { World } from '../src/world/World.js';
 import { landform } from '../src/world/WorldGen.js';
 import { regionById, useWorld, worldOf } from '../src/world/maps/world.js';
 import { THINGS, yardSeats } from '../src/world/Yards.js';
-import { folkOf, Bystander, Company, BUSY, onPorch } from '../src/game/Folk.js';
+import { folkOf, standIn, Bystander, Company, BUSY, onPorch } from '../src/game/Folk.js';
 
 const file = (p) => fs.readFileSync(new URL('../' + p, import.meta.url)), REP = JSON.parse(file('tools/yards/list.json'));
 async function map(id) {
@@ -58,6 +58,14 @@ test('seats by the fire: someone on one already, and one whose chair is gone is 
   const pit = things.find((t) => t.thing === 'firepit' && t.by === by);
   assert.ok(fire.length >= 4); for (const s of fire) { const a = Math.atan2(pit.x - s[0], pit.z - s[1]) - s[3]; assert.ok(Math.cos(a) > 0.7, 'they face the fire'); }
   const p = folk.find((q) => q.by === by), chair = p.seats.find((s) => s[4]?.chair); assert.equal(chair[4].gone(), false); W.breakUnit(W.trees.count + chair[4].i, 5, 0); assert.equal(chair[4].gone(), true);
+});
+
+test('nobody at a camp twice, whoever we drive as', () => {
+  const all = folkOf(W, W.landmarks, [[M.R.map.spawn.x, M.R.map.spawn.z, 4]]), ids = [...new Set(all.map((p) => p.id))];
+  for (const own of [[], ...ids.map((i) => [i]), ids.slice(0, 2), ids.slice(1, 4)]) {
+    const folk = all.map((p) => new Bystander(p)), mine = new Set(own); for (const w of folk) w.name = standIn(w, folk, mine);
+    for (const w of folk) { assert.ok(!mine.has(w.name), w.name); for (const q of folk) if (q !== w && Math.hypot(q.home.x - w.home.x, q.home.z - w.home.z) < 32) assert.notEqual(q.name, w.name, `${w.name} twice, we drive as ${own}`); }
+  }
 });
 
 test('a mechanic goes in by the door to work at the bench, and out again by it', async () => {
