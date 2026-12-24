@@ -55,7 +55,7 @@ class Speech {
   // how far open their mouth is: as loud as it is this moment (nobody to hear: open and shut about as fast as one talks)
   open() {
     if (this.over || !this.cue || this.cue.act) return 0; if (this.live && this.ear) { this.ear.getFloatTimeDomainData(_wave); let s = 0; for (let i = 0; i < _wave.length; i++) s += _wave[i] * _wave[i]; return Math.min(1, Math.max(0, Math.sqrt(s / _wave.length) - 0.012) / 0.15) ** 0.8; }
-    return this.heard ? 0 : Math.max(0, Math.sin(this.t * 17) * 0.45 + Math.sin(this.t * 7.3) * 0.3);
+    return this.heard && this.V.ctx?.state === 'running' ? 0 : Math.max(0, Math.sin(this.t * 17) * 0.45 + Math.sin(this.t * 7.3) * 0.3);
   }
   _mouth(shut) { const h = this.o.mouth?.(); if (this.lips && this.lips !== h) this.lips.mouth = 0; this.lips = h; if (h) h.mouth = shut ? 0 : this.open(); }
   stop() { if (this.over) return; this.over = true; this.cue = null; this._quiet(); this._mouth(true); this.o.end?.(); }
