@@ -1,10 +1,11 @@
 // The minds of the people in the game (src/ai/Mind.js, Ear.js) without the game: what they understand, remember, mind and
 // forgive; what they keep to themselves; the talks the story hangs on, typed any old way; and thousands of random talks,
-// to see that nobody's ever lost for words. Takes a few seconds.   node tools/dev/mind.mjs
+// to see that nobody's ever lost for words. Takes a few seconds.   node tools/dev/mind.mjs [--seed N]
 import fs from 'node:fs'; import { fileURLToPath } from 'node:url'; import path from 'node:path';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..'), B = path.join(ROOT, 'public/assets/brain/'), read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const { use, Ear } = await import('../../src/ai/Ear.js'), { Mind, names, lifeOf, alike } = await import('../../src/ai/Mind.js'), { LIFE } = await import('../../src/story/Lives.js'), { TALKS } = await import('../../src/story/Voices.js');
 const b = fs.readFileSync(`${B}ear.bin`); use(JSON.parse(fs.readFileSync(`${B}ear.json`, 'utf8')), b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
+let seed = +(process.argv[process.argv.indexOf('--seed') + 1] || 1) || 1; Math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);   // (the same talks each time: --seed N for others)
 let fails = 0; const t = (name, ok, more) => { if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok || more === undefined ? '' : ' ' + JSON.stringify(more).slice(0, 500)}`); };
 const ml = (s) => /[\u0d00-\u0d7f]/.test(s), ALL = ['kl_prologue', 'kl_white_dzire', 'kl_pachalam_pickup', 'kl_spice_route', 'kl_tiger', 'kl_scorpio', 'kl_last_ferry', 'kl_showroom', 'kl_infopark', 'kl_sand_run', 'kl_lorry_war', 'kl_kakkanad_night', 'kl_biju', 'kl_photo', 'kl_forty_days', 'kl_father', 'kl_crime_branch', 'kl_tiger_word', 'kl_convoy', 'kl_theyyam'];
 const upto = (k) => Object.fromEntries(ALL.slice(0, ALL.indexOf(k) + 1).map((q) => [q, true])), one = (who, { trust = 0, done = upto('kl_biju'), w = null, ctx = { hour: 17.2 } } = {}) => { const st = typeof who === 'object'; w ||= { trust, said: {}, know: {}, talks: 1 }; return new Mind({ who: st ? null : who, ped: st ? { who } : null, w, ctx: () => ctx, done }); };

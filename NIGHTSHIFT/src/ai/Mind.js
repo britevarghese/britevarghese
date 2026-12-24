@@ -115,8 +115,9 @@ export class Mind {
     if (H.N.length && (top.is === 'others' || top.p < 0.75 || ['who', 'home', 'how', 'trust', 'family', 'meet', 'marry', 'me', 'photo'].includes(top.is))) { for (const n of H.N) { const q = this.next(`@${n}`); if (q) { this.topic = `@${n}`; return this._out(q.say, 'others', { more: q.more, mood: n === 'mathew' ? 'wary' : 'calm' }); } } top = { is: 'others', p: 0.8 }; M = [top]; }
     // an answer to what they'd asked
     if (P) { const yn = this._yesno(text, top, P); if (yn !== null) { const p = yn ? P.yes : P.no; this._feel(yn ? 'fine' : 'no'); return this._out(this.fill(p), yn ? 'fine' : 'no', { mood: P.good === undefined ? 'amused' : yn ? 'warm' : 'sad', gesture: 'nod' }); } }
-    // not sure what you meant: what they think it may have been, to choose from
-    if (top.p < 0.34 && !P) { const L = H.W.filter((m) => m.p > 0.07 && SAY[m.is] && m.is !== 'else').slice(0, 3); this.lost = (this.lost || 0) + 1; if (L.length > 1 && this.lost < 3) return this._out(any(TURNS.unsure), null, { mood: 'calm', suggest: L.map((m) => SAY[m.is]) }); top = { ...top, is: 'else' }; M = [top]; } else this.lost = 0;
+    // not sure what you meant, and more than one thing it may have been: those, to choose from. (One well ahead of the
+    // rest: that, however faintly it was heard)
+    const second = H.W[1]?.p || 0; if (top.p < 0.34 && !P && !(top.p > 0.07 && top.p > second * 1.8)) { const L = H.W.filter((m) => m.p > 0.07 && SAY[m.is] && m.is !== 'else').slice(0, 3); this.lost = (this.lost || 0) + 1; if (L.length > 1 && this.lost < 3) return this._out(any(TURNS.unsure), null, { mood: 'calm', suggest: L.map((m) => SAY[m.is]) }); if (top.p < 0.15) { top = { ...top, is: 'else' }; M = [top]; } } else this.lost = 0;
     for (const m of M) this._feel(m.is);
     // hurt: cold till you've said sorry; hurt again, gone
     const bad = M.find((m) => ['rude', 'threat', 'sex'].includes(m.is)); if (bad) { w.hurt = true; w.wronged = (w.wronged || 0) + 1; if (this.mood < -0.75) { const g = any(TURNS.gone); return this._out(g, bad.is, { leave: true }); } const q = this.next(bad.is) || { say: any(ANY.lines[bad.is] || ANY.lines.threat).say }; return this._out(q.say, bad.is); }
