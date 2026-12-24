@@ -56,6 +56,7 @@ import { Minds } from '../ai/Minds.js';
 import { Voice } from '../audio/Voice.js';
 import { TalkPanel } from '../ui/TalkPanel.js';
 import { Subtitle } from '../ui/Subtitle.js';
+import { ROAD } from '../story/Voices.js';
 import { UIManager } from '../ui/UIManager.js';
 import { Garage } from '../ui/Garage.js';
 import { NetworkClient } from '../networking/NetworkClient.js';
@@ -924,6 +925,8 @@ export class Game {
     this.input.endFrame();
   }
 
+  // (out of the window of the car you've bumped, or that bumped you)
+  _copSays(L, v) { this.voice.road(L, { sex: 'm', age: 50, seed: 7, name: this.minds?.lang === 'en' ? 'Police' : 'പോലീസ്' }, { id: v, at: () => ({ x: v.state.x, y: (v.state.y || 0) + 1.2, z: v.state.z }) }); }
   _update(dt) {
     this._tick = (this._tick | 0) + 1;   // (a frame's number: what's worked out once a frame is kept by it)
     const mode = this.state.mode;
@@ -1042,10 +1045,10 @@ export class Game {
           // (the police car drove into the player: its fault, an apology, nothing more)
           const vs2 = v.physics?.s || v.state;
           if (this.police.state === 'idle' && !this._atFault(player.state, vs2.x, vs2.z, vs2.vx || 0, vs2.vz || 0)) {
-            if (this.state.time - (this._copBumpT ?? -99) > 6) { this._copBumpT = this.state.time; this.ui.toast('Police: "Sorry, sorry. Go on."', '', 2.5); }
+            if (this.state.time - (this._copBumpT ?? -99) > 6) { this._copBumpT = this.state.time; if (this.world.kerala) this._copSays(ROAD.sorry, v); else this.ui.toast('Police: "Sorry, sorry. Go on."', '', 2.5); }
           } else if (this.police.state === 'idle') {
             const since = this.state.time - (this._copBumpT ?? -99), light = hit.impact < 6.5;
-            if (light && since < 1.5) { /* the same nudge, still touching */ } else if (light && since > 20) { this._copBumpT = this.state.time; this.ui.toast('Police: "Watch where you\'re going!"', 'err', 2.5); bus.emit('traffic:honk', { x: v.state.x, z: v.state.z }); }
+            if (light && since < 1.5) { /* the same nudge, still touching */ } else if (light && since > 20) { this._copBumpT = this.state.time; if (this.world.kerala) this._copSays(ROAD.watch, v); else this.ui.toast('Police: "Watch where you\'re going!"', 'err', 2.5); bus.emit('traffic:honk', { x: v.state.x, z: v.state.z }); }
             else this.police.startPursuit(1, 'ramming a police car');
           } else this.police.reportInfraction('ramPolice');
           if (hit.impact > 6.5) this._bikeCrash();

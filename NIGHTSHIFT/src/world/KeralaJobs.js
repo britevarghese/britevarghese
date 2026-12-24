@@ -13,16 +13,8 @@ import { markerBeam } from './MarkerBeam.js';
 import { TILE } from '../kerala/KeralaTile.js';
 import { CrewMember } from '../story/Crew.js';
 import { passengerProfile } from '../vehicles/Interaction.js';
+import { ROAD } from '../story/Voices.js';
 
-const ASKS = [
-  (p) => `${p}, fast please, I'm late for a wedding!`,
-  (p) => `${p}. My bus broke down at the junction.`,
-  (p) => `Take me to ${p}. And no shortcuts through the paddy fields!`,
-  (p) => `${p}, quickly, the match starts in twenty minutes.`,
-  (p) => `${p}. My daughter's exam results are out today!`,
-  (p) => `To ${p}, mone. Gently, I have fish in this bag.`,
-  (p) => `${p}. I'll tip if we beat my brother's auto.`,
-];
 const SHOPS = ['a bakery', 'a textile shop', 'a pharmacy', 'a mobile shop', 'a hardware store', 'a banana-chips stall', 'a spice merchant', 'a jeweller'];
 const GOODS = ['a wedding cake', 'a box of saris', 'medicines', 'a new phone', 'paint tins', 'banana chips', 'pepper and cardamom', 'a gold necklace'];
 const COLOR = { taxi: '#ffd23d', parcel: '#ff8a3d' };
@@ -108,7 +100,7 @@ export class KeralaJobs {
     const job = this.job = { kind, stage: 'pickup', pick: at, place, t: 0, color: COLOR[kind], marks: [] };
     if (kind === 'taxi') {
       // (somebody of their own, with the name that's theirs)
-      const who = g.humans?.someone(); job.who = who?.name || 'your fare';
+      const who = g.humans?.someone(); job.who = who?.name || 'your fare'; job.person = who;
       // a real passenger where the people models are in (walks to the door, gets in, rides beside you, gets out);
       // the simple figure until then
       let rider = null;
@@ -155,7 +147,7 @@ export class KeralaJobs {
     if (job.kind === 'taxi') {
       this._freeBody(job);
       if (!job.rider) g.audio?.playEvent?.('doorShut');
-      this._say(`<b>${job.who}:</b> "${rnd(ASKS)(o.name)}"`);
+      this._say(`Take <b>${job.who}</b> to <b>${o.name}</b>.`); this._speaks(job, ROAD.fare);
     } else {
       g.audio?.playEvent?.('checkpoint');
       this._say(`Deliver <b>${job.goods}</b> to ${o.name}${job.goods.includes('cake') || job.goods.includes('necklace') ? ': handle with care!' : '.'}`);
@@ -174,7 +166,7 @@ export class KeralaJobs {
       const tip = Math.round(base * clamp(left, 0, 0.5) * clamp(1 - dmg * 3, 0, 1));
       base = Math.round(base * streakK) + tip;
       sub = tip > 0 ? `${job.who} tipped ${formatMoney(tip)}` : dmg > 0.15 ? `${job.who} won't ride with you again` : 'no tip';
-      st.fares++;
+      st.fares++; if (tip > 0) this._speaks(job, ROAD.tip);
       g.audio?.playEvent?.('doorOpen');
     } else {
       base = Math.round((80 + 55 * km) * streakK);
@@ -267,6 +259,8 @@ export class KeralaJobs {
   }
   _unmark() { for (const m of this.job?.marks || []) { m.removeFromParent(); m.geometry?.dispose(); m.material?.dispose(); } if (this.job) this.job.marks = []; }
 
+  // your passenger says something
+  _speaks(job, L) { const h = job.rider?.human; this.game.voice?.road(L, job.person, { mouth: () => h }); }
   _say(html) {
     const o = this.el.obj;
     o.innerHTML = html || '';
@@ -353,7 +347,7 @@ export class KeralaJobs {
     const T = D.spot || D, d = Math.hypot(s.x - T.x, s.z - T.z);
     const mm = Math.max(0, Math.ceil(job.time)), label = `${D.name.toUpperCase()} · ${Math.floor(mm / 60)}:${String(mm % 60).padStart(2, '0')} · ${d >= 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d) + ' m'}`;
     this._meter(label, job.time / job.limit, job.time < 20);
-    if (job.time <= 0) { this._fail(job.kind === 'taxi' ? `${job.who}: "Stop here, I'll walk!"` : `Too late: ${D.name} didn't wait`); return; }
+    if (job.time <= 0) { if (job.kind === 'taxi') this._speaks(job, ROAD.late); this._fail(job.kind === 'taxi' ? `Too slow: ${job.who} would rather walk` : `Too late: ${D.name} didn't wait`); return; }
     if (D.spot && d < 14 && sp < 3 && !g.onFoot?.active) this._arrive();
   }
 }

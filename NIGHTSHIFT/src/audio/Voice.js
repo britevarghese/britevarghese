@@ -96,6 +96,8 @@ export class Voice {
     const S = globalThis.speechSynthesis; if (!S || at || !this.on) return; let L = []; try { L = S.getVoices().filter((v) => /^en\b|^en[-_]/i.test(v.lang) && v.localService); } catch { /* none */ } if (!L.length) return;
     const u = new SpeechSynthesisUtterance(text.replace(/\([^)]*\)/g, '')), h = hash(who); u.voice = L[h % L.length]; u.lang = u.voice.lang; u.pitch = (sex === 'f' ? 1.1 : 0.85) + (h % 20) / 100; u.rate = 1 + (h % 9) / 100; u.volume = Math.min(1, (this.settings.audio.master ?? 0.8) * (this.settings.audio.voice ?? 1)); try { S.cancel(); S.speak(u); } catch { /* none */ }
   }
+  // one of the things people say on the road (story/Voices.js, ROAD), by somebody ({ name, sex, age, seed }) beside you
+  road(L, who, o = {}) { const p = L[Math.floor(Math.random() * L.length)]; return this.main ? null : this.say([[p[0], p[0], p[1]]], { sex: who?.sex, age: who?.age, seed: who?.seed, name: who?.name, ...o }); }
   update(dt, still = false) {
     if (this.main) { this.main.update(dt, still); this.main._mouth(still); if (this.main.over) this.main = null; } for (const s of this.street) { s.update(dt, still); s._mouth(still); } if (this.street.some((s) => s.over)) this.street = this.street.filter((s) => !s.over);
     // the rest of the world a little quieter while somebody talks to you

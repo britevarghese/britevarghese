@@ -4,6 +4,22 @@ Everything reported in play-testing, worked through one at a time. Each item is 
 the game. Newly found problems go at the end of their section.
 
 ## Story and talking (Kerala)
+- [x] People speak, with small subtitles in time with them:
+  - they spoke only if the player's own device happened to have a Malayalam voice, and most have none. Every line in Kerala
+    (about 4,800 with everybody who may say it) is recorded and comes with the game now: a voice for each of the story's
+    people, four for the street with a little difference from person to person, one for you. A line is fetched as it's
+    needed, some 15 KB. Each was listened to by a speech recogniser and said again if it wasn't clear
+  - the subtitle is one small line, the phrase being said and no more, by the sound's own clock. The talk panel's list of what
+    was said is behind the name at its top; the panel itself is the answers and the line to type in
+  - they move their mouths: every model has a jaw now, open as far as what they're saying is loud
+  - down a phone they sound like one; in the street they're heard from where they stand; the rest of the world goes quieter
+    while somebody talks to you; behind the pause menu nobody talks on
+  - a line is never cut off by the next: the story's scenes wait for it
+  - taxi passengers, the police when you bump into them, and street racers spoke English, in notices: Malayalam now, aloud
+  - in the English setting they still speak Malayalam, with English subtitles
+  - open: the voices are a computer's: clear, but they don't act (nobody shouts or cries), and a Malayali will hear it. What
+    you type isn't spoken, and a name you've told them is only in the subtitle. Port Halvern's people have subtitles, and a
+    voice only where the device has an English one
 - [x] Nobody in Kerala spoke Malayalam. The whole story does now (prologue, 20 missions, what's to be done), and the street,
   with English beneath, or either alone (`tools/dev/language.mjs`: every line in both)
 - [x] One talked to people by pressing E for the next of six fixed questions. Now one says what one likes to anybody, typed,

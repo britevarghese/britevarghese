@@ -2,6 +2,7 @@
 // name tag. Pull up next to one and press E to call them out: a one-on-one sprint through a checkpoint
 // to a finish about a kilometre away. The prize grows with the rival's car class; every rival you beat
 // is remembered (and levels up the next time you meet them).
+import { ROAD } from '../story/Voices.js';
 import * as THREE from 'three';
 import { Vehicle } from '../vehicles/Vehicle.js';
 import { AIDriver } from '../vehicles/AIDriver.js';
@@ -211,7 +212,7 @@ export class StreetRivals {
   challenge(r) {
     const g = this.game;
     const def = this._challengeDef(r), ev = def && g.races.prepare(def);
-    if (!ev?.route?.length || ev.broken) { g.ui.toast(`${r.crew.name}: "Not here. Find me on a proper road."`, '', 3); return; }
+    if (!ev?.route?.length || ev.broken) { if (g.world.kerala) g.voice?.road(ROAD.rival, { sex: 'm', age: 30, seed: r.crew.name.length * 7, name: r.crew.name }); else g.ui.toast(`${r.crew.name}: "Not here. Find me on a proper road."`, '', 3); return; }
     g.state.mode = 'brief'; g.audio.setPaused(true);
     g.ui.showBriefing(ev);
   }

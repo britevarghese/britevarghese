@@ -253,3 +253,15 @@ export const EVENTS = {
   crash: { leena: [['ആളുകൾക്ക് പരിക്കുപറ്റിയെന്ന് പത്രത്തിലുണ്ട്. നമ്മൾ അങ്ങനെയല്ല. ഓർമ്മ വേണം.', "The paper says people were hurt. That isn't what we are. Remember it."]], rajan: [['... റോഡില് ആളുണ്ട്. വണ്ടിയേക്കാള് വില അവർക്കാ. ... അത്രേയുള്ളൂ.', "... There are people on the road. They're worth more than the car. ... That's all."]], any: [['ഇങ്ങനെ ഓടിക്കല്ലേ. ആളുകള് പറയുന്നുണ്ട്.', "Don't drive like that. People are talking."]] },
   night: { leena: [['ഉറങ്ങിയില്ലല്ലേ. ഞാനും. ... ഒന്നുമില്ല, വെക്കുവാ.', "Not asleep either, I see. ... It's nothing. I'm hanging up."]], unni: [['ഉണർത്തിയോ? ... ഇരുട്ടത്ത് ഒരു ശബ്ദം കേൾക്കാൻ തോന്നി. സോറി.', 'Did I wake you? ... I just wanted to hear a voice in the dark. Sorry.']] },
 };
+// ---- on the road: a taxi's passenger, as they get in, when they've had enough, and when they're pleased; the police, bumped
+// into; a street racer with nowhere to race
+export const ROAD = {
+  fare: [['ഒന്ന് വേഗം പോകണേ, കല്യാണത്തിന് വൈകി!', "Fast, please, I'm late for a wedding!"], ['എന്റെ ബസ് ജങ്ഷനിൽ കേടായി. അതാ ടാക്സി പിടിച്ചത്.', "My bus broke down at the junction. That's why the taxi."],
+    ['വയലിന്റെ നടുവിലൂടെയുള്ള കുറുക്കുവഴി വേണ്ട കേട്ടോ!', 'And no shortcuts through the paddy fields!'], ['വേഗം വിട്ടോ, ഇരുപത് മിനിറ്റിൽ കളി തുടങ്ങും.', 'Quickly, the match starts in twenty minutes.'],
+    ['അനിയത്തിയുടെ പരീക്ഷാഫലം ഇന്നാ. എന്റെ കൈയാ വിറയ്ക്കുന്നത്.', "My little sister's exam results are out today. It's my hands that are shaking."], ['പതുക്കെ പോണേ, ഈ സഞ്ചിയിൽ മീനാ.', "Gently, there's fish in this bag."],
+    ['എന്റെ ചേട്ടന്റെ ഓട്ടോയെ തോൽപ്പിച്ചാൽ ടിപ്പ് തരാം.', "I'll tip if we beat my brother's auto."]],
+  late: [['ഇവിടെ നിർത്തിക്കോ, ഞാൻ നടന്നോളാം!', "Stop here, I'll walk!"]],
+  tip: [['നല്ല ഡ്രൈവിങ്! ബാക്കി വെച്ചോ.', 'Good driving! Keep the change.'], ['സമയത്തിന് എത്തിച്ചല്ലോ. നന്ദി കേട്ടോ!', 'You got me here on time. Thank you!']],
+  sorry: [['അയ്യോ, സോറി. പൊയ്ക്കോ, പൊയ്ക്കോ.', 'Oh, sorry. Go on, go on.']], watch: [['എവിടെ നോക്കിയാടോ വണ്ടി ഓടിക്കുന്നത്!', "Where are you looking when you drive!"]],
+  rival: [['ഇവിടെ പറ്റില്ല. നല്ലൊരു റോഡിൽ വാ, കാണിച്ചുതരാം.', "Not here. Come to a proper road, I'll show you."]],
+};

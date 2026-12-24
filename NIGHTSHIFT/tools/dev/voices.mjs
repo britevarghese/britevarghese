@@ -2,7 +2,7 @@
 // face to face, down the phone, in a cutscene, across the street; that it stops behind the pause menu and goes on after;
 // that nothing's said when voices are off, and the words still come. Listens to the game's own sound. Starts its own server.
 //   node tools/dev/voices.mjs [--port N] [--out DIR/name: pictures] [--phone 1]
-import { spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import path from 'node:path'; import { launch } from './pw.mjs';
+import fs from 'node:fs'; import { execFileSync, spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import path from 'node:path'; import { launch } from './pw.mjs';
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, arr) => { if (a.startsWith('--')) acc.push([a.slice(2), arr[i + 1]]); return acc; }, []));
 const port = +(args.port || 4650), out = args.out || '', phone = !!+(args.phone || 0), ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 let fails = 0; const t = (name, ok, more) => { if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok || more === undefined ? '' : ' ' + JSON.stringify(more).slice(0, 600)}`); };
@@ -24,6 +24,8 @@ await p.evaluate(async () => {
   window.has = (v, n = 1) => Object.keys(G.voice.index[v]?.lines || {}).length >= n;
 });
 const run = (f, a) => p.evaluate(f, a), pic = async (n) => { if (!out) return; await run(() => { real(G.scene, G.camera, 1 / 30); }); await p.screenshot({ path: `${out}-${n}.png` }); };
+{ const L = JSON.parse(execFileSync('node', [path.join(ROOT, 'tools/voice/lines.mjs')], { maxBuffer: 1 << 26 })), V = path.join(ROOT, 'public/assets/voice'), I = JSON.parse(fs.readFileSync(path.join(V, 'index.json'), 'utf8')), miss = L.filter((l) => !I[l.v]?.lines[l.k]), cut = L.filter((l) => I[l.v]?.lines[l.k] && I[l.v].lines[l.k].length - 2 !== l.p.length), bad = Object.entries(I).filter(([, v]) => fs.statSync(path.join(V, v.file)).size !== v.size || Object.values(v.lines).some((q) => q[0] + q[1] > v.size || q[1] < 400));
+  t(`every line there is has been spoken: ${L.length}`, !miss.length && !cut.length && !bad.length, [miss.length, miss.slice(0, 3).map((l) => `${l.v}: ${l.t}`), cut.length, bad.map((q) => q[0])]); }
 let r = await run(() => ({ n: Object.values(G.voice.index || {}).reduce((s, v) => s + Object.keys(v.lines).length, 0), on: G.voice.on, ctx: G.audio.ctx.state })); t(`the voices are there: ${r.n} lines`, r.n > 100 && r.on && r.ctx === 'running', r);
 // ---- each of the cast down the phone or beside you: heard, with the words
 for (const phoned of [true, false]) { r = await run(async (phoned) => { const { LIFE } = await import('/src/story/Lives.js'), o = {}; for (const w of phoned ? ['leena', 'rajan'] : ['babu', 'anitha', 'sajan']) { const I = G.voice.index[w]; const { key } = await import('/src/audio/phrases.js'); const L = Object.values(LIFE[w].lines).flat().map((l) => l.say).find((q) => I.lines[key(q[0])] && I.lines[key(q[0])].length > 3); if (!L) { o[w] = null; continue; } const s = G.voice.say([[L[0], L[0], L[1]]], { who: w, name: w, phone: phoned }); o[w] = { ...sum(await live(14, () => s.over)), secs: s.secs, said: L[0] }; } return o; }, phoned);
