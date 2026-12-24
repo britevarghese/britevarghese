@@ -101,7 +101,7 @@ export function plant(ctx, step, rule, near = 5) {
     for (let x = -half + 3; x < half - 3; x += step) {
       const px = x + (R() - 0.5) * step * 0.9, pz = z + (R() - 0.5) * step * 0.9, roll = R();
       const idx = cellOf(px, pz), s = surf[idx];
-      if (s === SURFACE.MUD || s === SURFACE.SAND || s === SURFACE.RIVERBED || s === SURFACE.ROAD || s === SURFACE.SNOW) continue;
+      if (s === SURFACE.MUD || s === SURFACE.SAND || s === SURFACE.RIVERBED || s === SURFACE.ROAD || s === SURFACE.ICE || (s === SURFACE.SNOW && !ctx.M.snowWoods)) continue;
       if (s === SURFACE.ROCK && ctx.rockField?.(px, pz)) continue;            // (a field of rock: world/WorldGen.js)
       if (trailD(idx) < trailW(idx) + near) continue;
       const wl = waterAt(px, pz);

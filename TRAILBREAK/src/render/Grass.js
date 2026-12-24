@@ -286,8 +286,9 @@ normal = normalize(vNormal);`)
           }
         }
         const reed = reedsAt ? reedsAt(x, z, w) : 0;
-        // (a desert map's scrub, map.scrub: the share of its open earth and sand with a dry bush on it, off its tracks)
-        const bush = w.map?.scrub && (L === dirtL || L === sandL) && hash(x, z, 8) < w.map.scrub * 2 * vnoise(x / 14, z / 14, 43) && !(hit && Math.abs(hit.u) < 2.6);
+        // (a desert map's scrub, map.scrub: the share of its open earth and sand with a dry bush on it, off its tracks; map.scrubAt(x, z): how much
+        // of that by place)
+        const bush = w.map?.scrub && (L === dirtL || L === sandL) && hash(x, z, 8) < w.map.scrub * (w.map.scrubAt?.(x, z) ?? 1) * 2 * vnoise(x / 14, z / 14, 43) && !(hit && Math.abs(hit.u) < 2.6);
         if (L !== grassL && !(L === forestL && r < 0.12) && !edge && !reed && !bush) continue;
         if (w.deformGrid.get(x, z) > 0.03) continue;                    // flattened into the ruts
         if (reed) {

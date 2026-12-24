@@ -12,6 +12,7 @@ import { loadDriverAssets, driverAssets } from '../render/DriverAssets.js';
 import { driverId } from '../game/Drivers.js';
 import { People } from '../render/People.js';
 import { MIND_FILE, placeOf } from '../game/Mind.js';
+import { WildLife } from '../render/WildLife.js';
 import { Rides } from '../game/Rides.js';
 import { Shared } from '../game/Shared.js';
 import { CameraRig } from './CameraRig.js';
@@ -135,6 +136,8 @@ export class Game {
       this.people.shared = this.shared = new Shared({ rides: this.rides, net: () => this.net });
       this.rideViews = new Map(); this.people.wake(MIND_FILE);
     }
+    // the animals of a map that has them (game/wild/Wild.js)
+    { const R = this.world.regions?.find((r) => r.map.wild); if (R) { this.wildlife = new WildLife(R, this.renderer, { audio: this.audio, talk: this.settings.wildTalk !== false }); this.wildlife.onRam = (a, t) => this.rammed(a, t); } }
     // the reflections' picture of the world round the truck (Renderer's probe, a face of a 128-pixel cube a frame, blurred
     // for the paint): the trees as their cards, and no grass, road markings, road wear, people or roadside things in it. Their models, every near tree whichever way the face
     // looks, cost it over three million triangles a frame on high graphics
@@ -143,7 +146,7 @@ export class Game {
       if (on) {
         // (and each map's road markings, the wear and dirt on its roads, and the things standing by them that break)
         const maps = (this.world.view?.views || []).flatMap((v) => [v.marks?.mesh, v.wear?.mesh, v.breakView?.group]);
-        this.probeHid = [...(this.grass.meshes || [this.grass.mesh]), this.tea?.mesh, this.people?.group, ...maps].filter((o) => o?.visible);
+        this.probeHid = [...(this.grass.meshes || [this.grass.mesh]), this.tea?.mesh, this.people?.group, this.wildlife?.view.group, ...maps].filter((o) => o?.visible);
         for (const o of this.probeHid) o.visible = false;
       } else if (this.probeHid) { for (const o of this.probeHid) o.visible = true; this.probeHid = null; }
     };
@@ -186,11 +189,15 @@ export class Game {
     // ground wet with it (wetK) and the water standing in the ruts (pondK), lingering after it (frame). Started in the
     // rain, it has been raining a while
     this.weather = this.settings.weather === 'rain' ? 'rain' : 'clear';
-    this.rainK = this.weather === 'rain' ? 1 : 0;
+    // (bad weather is the world's own, its `storm`: rain, or snow, or sand; stormK how much of it there is, rainK how much
+    // of that is rain)
+    this.storm = this.world.map?.storm || 'rain';
+    this.stormK = this.weather === 'rain' ? 1 : 0;
+    this.rainK = this.storm === 'rain' ? this.stormK : 0;
     this.soaked = this.world.map?.soaked || DRY;
     this.wetK = Math.max(this.rainK, this.soaked.wet); this.pondK = Math.max(this.rainK, this.soaked.pond);
     this.wetSet = this.pondSet = -1;
-    this.rainFx = new Rain(this.scene);
+    this.rainFx = new Rain(this.scene, this.storm);
     this.spawn(true);
     this.applySettings(true);
     // events: the start lines, runs and races (game/EventPlay.js), their banners and gates on the ground
@@ -958,16 +965,23 @@ export class Game {
    */
   setWeather(w, share = true, now = false) {
     this.weather = w === 'rain' ? 'rain' : 'clear';
-    if (now) { this.rainK = this.weather === 'rain' ? 1 : 0; this.wetK = Math.max(this.rainK, this.soaked.wet); this.pondK = Math.max(this.rainK, this.soaked.pond); }
+    if (now) { this.stormK = this.weather === 'rain' ? 1 : 0; this.rainK = this.storm === 'rain' ? this.stormK : 0; this.wetK = Math.max(this.rainK, this.soaked.wet); this.pondK = Math.max(this.rainK, this.soaked.pond); }
     if (share) this.net?.send({ t: 'weather', w: this.weather });
     this.onWeather?.(this.weather);
   }
 
   /** The air in the rain: a low grey sky, the sun all but hidden, the haze thicker, the colours duller. */
   rainAir(a) {
-    const k = this.rainK;
+    const k = this.stormK;
     if (k <= 0) return a;
     const o = Object.assign(this._air ||= {}, a);
+    if (this.storm !== 'rain') {
+      // (snow driving: two hundred metres to see, the light coming from everywhere; sand: less, and the colour of it)
+      const S = this.storm === 'snow' ? { fog: 0.0105, cover: 0.02, sun: 0.22, sat: 0.9 } : { fog: 0.0135, cover: 0.3, sun: 0.4, sat: 0.95 };
+      for (const q of ['fog', 'cover', 'sun', 'sat']) o[q] = a[q] + (S[q] * (q === 'sun' || q === 'sat' ? a[q] : 1) - a[q]) * k;
+      o.haze = this.storm === 'sand' ? k : a.haze || 0;
+      return o;
+    }
     o.fog = a.fog + (Math.max(a.fog * 2, 0.0018) - a.fog) * k;
     o.cover = a.cover + (Math.min(a.cover, 0.04) - a.cover) * k;
     o.sun = a.sun * (1 - 0.72 * k);
@@ -980,6 +994,8 @@ export class Game {
     const I = this.input, v = this.vehicle, d = v.dt, sp = v.speed;
     // (the builder has its keys to itself: ui/Builder.js)
     if (this.building) { I.pressed.clear(); return; }
+    // the horn, for as long as it is held
+    { const on = !this.chatOpen && !this.paused && I.any('KeyO'); if (on !== !!this.hooting) { this.hooting = on; this.audio.horn(on); } }
     // voice chat: V joins it, then mutes and unmutes (push-to-talk: talk while it's held), paused or not
     if (this.voicePanel) {
       const V = this.voice;
@@ -1607,6 +1623,26 @@ export class Game {
     this.vehicle.pulls = pulls;
   }
 
+  /** The animals: what they notice of the trucks, how they live, and those in a truck's way. */
+  updateWild(dt) {
+    const L = this.wildlife; if (!L) return;
+    const about = this.trucksAbout(), d = this.vehicle.dt; about.forEach((t, i) => { t.own = i === 0; t.horn = i === 0 && this.hooting; t.loud = i === 0 && !!d.running && d.rpm > 0.72 * (this.spec.engine?.redline || 6000); });
+    this.timed('the animals', () => L.update(dt, { trucks: [...about, ...(this.rides?.all.map((r) => this.rides.body(r)) || [])], eyes: this.eyes().map((e) => (Array.isArray(e) ? e : [e.x, e.z])), hour: this.settings.hour, sky: this.weather === 'rain' ? 'rain' : 'clear' }));
+    const v = this.vehicle, h = this.spec.hull[0].h, m = this.spec.mass, f = v.fwd;
+    L.meet(v.pos.x, v.pos.z, Math.atan2(f.x, f.z), h[2] + 0.1, h[0] + 0.05, (nx, nz, deep, kg, a) => {
+      // (a body as heavy as the truck: it gives way as much as the truck does, and neither bounces)
+      v.pos.x += nx * deep; v.pos.z += nz * deep; const into = v.vel.x * nx + v.vel.z * nz + Math.sin(a.yaw) * a.v * -nx + Math.cos(a.yaw) * a.v * -nz; if (into >= 0 || kg < 60) return;
+      const j = -1.05 * into * kg / (kg + m); v.vel.x += nx * j; v.vel.z += nz * j; if (into < -3 && kg > 500) { this.audio.bang(Math.min(1, -into / 9), true); this.wildlife.wild.ask(a, 3, { lean: { '#warn': 4, '#charge': 5, '#guard': 2 } }); }
+    });
+  }
+  /** Where on the truck (its own frame, m from its middle) animal a's head comes against it. */
+  ramAt(v, a) { const h = this.spec.hull[0].h, dx = a.x + (this.wildlife.region.cx) - v.pos.x, dz = a.z + this.wildlife.region.cz - v.pos.z, f = v.fwd, u = dx * f.x + dz * f.z, w = dx * f.z - dz * f.x; return { x: clamp(w, -h[0], h[0]), y: 0.5, z: clamp(u, -h[2], h[2]) }; }
+  /** An elephant that meant it: a shove that slides a truck, and rocks it. */
+  rammed(a, t) {
+    if (!t.own) return; const v = this.vehicle, m = this.spec.mass, kg = a.K.kg * a.size ** 3, k = Math.min(3.4, 5.2 * kg / (kg + m)), s = Math.sin(a.yaw), c = Math.cos(a.yaw), side = s * v.fwd.z - c * v.fwd.x;
+    v.vel.x += s * k; v.vel.z += c * k; v.vel.y += 0.5; v.angVel.x += v.fwd.x * side * -0.9; v.angVel.z += v.fwd.z * side * -0.9; this.audio.bang(1, true); this.audio.bang(0.6, false); v.damage.hit({ x: 0, y: 0, z: 0, ...this.ramAt(v, a) }, { x: 0, y: 0, z: 0 }, k * 2.2, 'ram', v.time, 'animal'); this.hud?.toast?.('You were asked to move.');
+  }
+
   /** The people of the world: about what they are at (render/People.js), and of the trucks about them. */
   updatePeople(dt) {
     if (!this.people) return;
@@ -2051,7 +2087,7 @@ export class Game {
     if (!this.world.view) this.breakView.yard.update(this.renderer.camera.position);
     yardQuality(this.renderer.quality);
     { const dark = this.renderer.dark || 0; this.lampT = (this.lampT || 0) + dt; this.lamps.update(this.renderer.camera.position, (x, z, r, out) => this.landmarks.glowsNear(x, z, r, out), dark, burn(this.lampT, dark, this.rainK), this.lampT, dt); }
-    this.updatePeople(dt);
+    this.updatePeople(dt); this.updateWild(dt);
     this.course.update(dt);
     this.modeView.update(this.events.run, v.pos, dt);
     this.breakView.update(dt, [{ pos: v.pos, vel: v.vel }, ...[...this.remotes.values()].filter((r) => r.state?.vel).map((r) => ({ pos: r.model.root.position, vel: { x: r.state.vel[0], y: r.state.vel[1], z: r.state.vel[2] } }))]);
@@ -2074,7 +2110,8 @@ export class Game {
     // the weather: the rain coming on or easing off (setWeather); the ground wet through in some twenty seconds of
     // rain (its grip and give, world/World.js setWet) and the ruts filled in a minute and a half; once it stops, the
     // ground dry again over some four minutes and the puddles gone over six, as a shower's do in the sun and the wind
-    this.rainK += clamp((this.weather === 'rain' ? 1 : 0) - this.rainK, -dt / 10, dt / 10);
+    this.stormK += clamp((this.weather === 'rain' ? 1 : 0) - this.stormK, -dt / 10, dt / 10);
+    this.rainK = this.storm === 'rain' ? this.stormK : 0;
     const raining = this.rainK > 0.05;
     // (in the monsoon country, a world's `soaked`, it never dries past that)
     this.wetK = clamp(this.wetK + (raining ? dt * this.rainK / 20 : -dt / 240), this.soaked.wet, 1);
@@ -2084,7 +2121,7 @@ export class Game {
     // (the physics' ground in twentieths)
     const wq = Math.round(this.wetK * 20) / 20, pq = Math.round(this.pondK * 20) / 20;
     if (wq !== this.wetSet || pq !== this.pondSet) { this.wetSet = wq; this.pondSet = pq; this.world.setWet?.(wq, pq); }
-    this.rainFx.update(dt, this.renderer.camera, (this._rainC ||= new THREE.Color()).copy(this.renderer.fog.color).lerp(WHITE_C, 0.3));
+    this.rainFx.update(dt, this.renderer.camera, (this._rainC ||= new THREE.Color()).copy(this.renderer.fog.color).lerp(WHITE_C, this.storm === 'snow' ? 0.75 : 0.3), this.stormK);
     // (the open world's air where the camera is: the taiga's fog and grey sky come on as you drive in; and the rain's)
     if (this.world.airAt) this.renderer.setAir(this.rainAir(this.world.airAt(camPos.x, camPos.z)));
 
@@ -2295,6 +2332,7 @@ export class Game {
       ['maps', this.maps ? `${this.world.regions.length} of ${this.world.total} in: ${Object.entries(Object.values(this.maps.from).reduce((n, f) => ({ ...n, [f]: (n[f] || 0) + 1 }), {})).map(([f, n]) => `${n} ${f}`).join(', ')}` : ''],
       ['on the card', `${info.memory.geometries} shapes, ${info.memory.textures} pictures, ${info.programs?.length ?? '?'} shaders`],
       ["the people's trucks", `${all.length}, ${all.filter((r) => r.rider).length} driving, ${all.filter((r) => r.far).length} of them from a friend's game, time for ${this.rides?.budget ?? 0} ms`],
+      ...(this.wildlife ? [['animals', `${this.wildlife.wild.all.length}, ${this.wildlife.shown ?? 0} in sight, ${this.wildlife.wild.thoughts} thoughts${this.wildlife.wild.took.length ? `, ${(this.wildlife.wild.took.reduce((a, b) => a + b, 0) / this.wildlife.wild.took.length).toFixed(0)} ms each (in the background)` : ''}`]] : []),
       ['people', `${this.people?.here.length ?? 0} about${took.length ? `, a thought ${(took.reduce((a, b) => a + b, 0) / took.length).toFixed(0)} ms (in the background)` : ''}`], ['friends', this.remotes.size],
     ]);
   }
@@ -2343,7 +2381,7 @@ export class Game {
     this.vegetation.setDetailRange(q === 'ultra' ? 440 : q === 'high' ? 340 : q === 'medium' ? 240 : 150);
     this.terrain.split = q === 'ultra' ? 2.5 : q === 'high' ? 2.1 : q === 'medium' ? 1.8 : 1.5;
     this.terrain.setQuality(q);
-    this.grass.setQuality(q);
+    this.grass.setQuality(q); this.wildlife?.setQuality(q);
     this.tea?.setQuality(q);
   }
 

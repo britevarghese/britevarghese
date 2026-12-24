@@ -100,15 +100,19 @@ window.look = ({ yaw = 0, view: from = 'chase', back = 7.4, up = 2.6, frames = 2
   cam.position.y = Math.max(world.terrain(cam.position.x, cam.position.z) + (from === 'low' ? 0.6 : 0.9), at.y + up);
   cam.lookAt(look);
   }
+  return window.seen({ focus: at, frames, settle });
+};
+/** Everything about the camera where it is brought in, and the picture drawn. */
+window.seen = ({ focus = at, frames = 2, settle = 6 } = {}) => {
   cam.updateMatrixWorld(true);
   const dir = cam.getWorldDirection(new THREE.Vector3());
   // (the ground's patches brought in first, then the frames drawn: the last one with the light settled)
   for (let f = 0; f < settle; f++) view.terrain.update(cam.position, dir);
-  r.updateSun(at);
+  r.updateSun(focus);
   view.vegetation.update(cam, 0.016); view.water?.update?.(cam, 0.016); view.rocks?.update?.(cam); view.tea?.update?.(cam);
   // (the undergrowth is made a few chunks a frame: all of it here)
   for (let f = 0; f < 40; f++) view.grass.update(cam, 0.016, car.wheels.filter((w) => w.contact).map((w) => ({ x: w.hub.x, z: w.hub.z, r: 0.01, cx: w.cx, cz: w.cz, hx: w.headX, hz: w.headZ, R: car.spec.tyre.radius, half: car.tyre.footW * 0.5 })));
-  r.updateSun(at);
+  r.updateSun(focus);
   // (the map's own air: its haze, its cloud, core/Game.js)
   if (world.airAt) r.setAir(world.airAt(cam.position.x, cam.position.z));
   for (let f = 0; f < frames; f++) r.render();
@@ -164,5 +168,20 @@ const d = world.deformGrid.takeDirty();
   window.look({ ...o, yaw: Math.atan2(v.fwd.x, v.fwd.z), frames, settle: 60 });
   return { deepest: +deep.toFixed(2), sink: v.wheels.map((w) => +w.sink.toFixed(2)).join('/'), kmh: +(v.speed * 3.6).toFixed(1), live: fx.live, x: +v.pos.x.toFixed(1), z: +v.pos.z.toFixed(1), tris: r.renderer.info.render.triangles };
 };
+// the animals, where the map has them: window.wildShot({ kind, herd, m, secs, side, up, look, truck: false }): that herd as it is after
+// `secs` of its life, from `m` metres off, `up` m over the ground
+if (region.map.wild) {
+  const { WildLife } = await import('../render/WildLife.js'); const L = window.wildlife = new WildLife(region, r, { talk: false });
+  window.wildShot = async ({ kind, herd = 0, m = 14, secs = 20, up = 1.6, look = 1.0, hour = 9, fov = 45, turn = null, act = null, talk = false, truck = false, lead = false }) => {
+    for (let i = 0; i < 600 && !(L.ready && L.awake); i++) await new Promise((q) => setTimeout(q, 100));
+    const W = L.wild, H = W.herds.filter((h) => h.kind === kind)[herd], T = world.regions.find((q) => q.id === region.id).world.trees, live = async (s) => { const t0 = W.t; while (W.t - t0 < s) { W.update(0.1, { trucks: [], eyes: [[H.x, H.z]], hour, sky: 'clear' }); for (const a of W.all) if (Math.hypot(a.x - H.x, a.z - H.z) < 80) L.dress(a, 0.1); await new Promise((q) => setTimeout(q, 12)); } };
+    if (act) for (let i = 0; i < 40 && !H.all.some((a) => act.includes(a.act) && !a.goal); i++) await live(3); else await live(secs);
+    const C = lead ? H.all.find((a) => a.role === lead) || H.all[0] : act ? H.all.find((a) => act.includes(a.act)) || H : H; let best = null;
+    for (let i = 0; i < 48; i++) { const q = turn ?? i / 48 * 6.2832, x = C.x + Math.cos(q) * m, z = C.z + Math.sin(q) * m; let bad = 0; for (let d = 1; d <= m; d += 0.8) { const px = C.x + Math.cos(q) * d, pz = C.z + Math.sin(q) * d; W.near(W.trunks, px, pz, 2.2, (k) => { const l = Math.hypot(T.x[k] - px, T.z[k] - pz); if (l < 1.8) bad += 1.9 - l; }); bad += 3 * Math.max(0, W.ground(px, pz) - (W.ground(C.x, C.z) * (1 - d / m) + W.ground(x, z) * d / m) - 0.5); } if (W.deep(x, z) > 0.6) bad += 3; if (!best || bad < best[0]) best = [bad, x, z]; }
+    const [, x, z] = best; window.stand({ x: truck ? C.x + region.cx + 6 : region.cx + 1000, z: truck ? C.z + region.cz + 6 : region.cz + 1000, hour, frames: 0 }); L.talk = talk;
+    r.camera.position.set(x + region.cx, W.ground(x, z) + up, z + region.cz); r.camera.fov = fov; r.camera.updateProjectionMatrix(); r.camera.lookAt(C.x + region.cx, W.ground(C.x, C.z) + look, C.z + region.cz); r.camera.updateMatrixWorld(true);
+    L.draw(0.016); window.seen({ focus: new THREE.Vector3(C.x + region.cx, W.ground(C.x, C.z), C.z + region.cz), frames: 0, settle: 8 }); L.draw(0.016); if (talk) L.think.call(L, [], 0); for (let i = 0; i < 2; i++) r.render(); return H.all.map((a) => `${a.role} ${a.act}${a.v > 0.1 ? '>' : ''}`).join(', ') + ' | ' + H.all.map((a) => a.words.join(' ')).slice(0, 3).join(' / ');
+  };
+}
 window.view = r; window.world = world; window.views = view; window.car = car; window.model = model;
 window.__ready = true;

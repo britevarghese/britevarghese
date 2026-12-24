@@ -557,6 +557,15 @@ export class Audio {
     o.start(t); o.stop(t + len + 0.02);
   }
 
+  /** The truck's horn, on or off: two notes a third apart, hard-edged, through a grille. */
+  horn(on) {
+    const ctx = this.ctx; if (!ctx) return; const t = ctx.currentTime;
+    if (on && !this._horn) {
+      const g = ctx.createGain(), f = ctx.createBiquadFilter(), o = [415, 522].map((hz) => { const q = ctx.createOscillator(); q.type = 'sawtooth'; q.frequency.value = hz; q.connect(f); q.start(t); return q; });
+      f.type = 'bandpass'; f.frequency.value = 1500; f.Q.value = 0.6; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(this.cab ? 0.09 : 0.16, t + 0.015); f.connect(g).connect(this.master); this._horn = { g, o };
+    } else if (!on && this._horn) { const { g, o } = this._horn; this._horn = null; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, 0.03); for (const q of o) q.stop(t + 0.25); }
+  }
+
   chirp() {
     const ctx = this.ctx, t = ctx.currentTime;
     const n = 2 + Math.floor(Math.random() * 4), base = 2400 + Math.random() * 2200;
@@ -656,7 +665,7 @@ export class Audio {
       // tread hum on road and rock, louder for mud tyres, a quiet roar from a road car's (its tread blocks' pitch, m)
       let hard = 0;
       for (const w of v.wheels) if (w.contact && (w.surf.name === 'road' || w.surf.name === 'rock')) hard += 0.25;
-      const tread = v.spec.tyre.tread || 0, noise = [0.25, 0.7, 1, 0.15, 0.1, 0.13][tread] ?? 0.25;
+      const tread = v.spec.tyre.tread || 0, noise = [0.25, 0.7, 1, 0.15, 0.1, 0.13, 0.3, 0.75, 1, 0.18][tread] ?? 0.25;
       glide(this.humGain.gain, hard * noise * Math.min(1, speed / 12) * 0.05, t, 0.1);
       glide(this.humOsc.frequency, Math.max(40, speed / ([0.055, 0.085, 0.13, 0.032, 0.04, 0.04][tread] ?? 0.055)), t, 0.1);
       // ground under the tyres

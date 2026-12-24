@@ -32,6 +32,12 @@ export const HOMES = {
   maw: { region: 'maw' },
   redback: { region: 'redback' },
   tailings: { region: 'tailings' },
+  // (Frostline's, Sunhammer's, and the rainforest's one)
+  glasslake: { region: 'glasslake' },
+  whitehorn: { region: 'whitehorn' },
+  sandsea: { region: 'sandsea' },
+  kettle: { region: 'kettle' },
+  kaadu: { region: 'kaadu' },
   pan: { region: 'redledges', spot: { ...REDLEDGES.modes.arena, yaw: Math.PI / 2 }, name: 'the Pan' },
 };
 
@@ -54,8 +60,13 @@ const IN_WILDS = { rhino: 'timberfall', hauler: 'timberfall', wrangler: 'redledg
 // in Ultra Pro: everyone at the Maw's edge, but the rock crawlers in the red hills and the haulers at the mine
 const IN_ULTRA = { rhino: 'tailings', hauler: 'tailings', wrangler: 'redback', bronco: 'redback', trekker: 'redback' };
 
+// on the ice: everyone by the lake, but the mountain trucks up at the hut; in the desert: by the well, but the crawlers
+// and the road cars at the salt lake
+const IN_FROST = { gclass: 'whitehorn', gecko: 'whitehorn', trekker: 'whitehorn' };
+const IN_DUNES = { wrangler: 'kettle', trekker: 'kettle' };
+
 /** The home of a car in a world: its key in HOMES. */
-export const homeKey = (truckId, worldId = 'world') => (worldId === 'ultra' ? IN_ULTRA[truckId] || 'maw' : worldId === 'wilds'
+export const homeKey = (truckId, worldId = 'world') => (worldId === 'kaadu_forest' ? 'kaadu' : worldId === 'frost' ? IN_FROST[truckId] || 'glasslake' : worldId === 'dunes' ? IN_DUNES[truckId] || (TRUCKS[truckId]?.road ? 'kettle' : 'sandsea') : worldId === 'ultra' ? IN_ULTRA[truckId] || 'maw' : worldId === 'wilds'
   ? IN_WILDS[truckId] || (TRUCKS[truckId]?.road ? 'pan' : 'mudwater') : BY_CAR[truckId] || (TRUCKS[truckId]?.road ? 'highway' : 'kashid'));
 
 /** Where a car starts, in the world's frame: { region (its map's id), x, z, yaw, name }. */

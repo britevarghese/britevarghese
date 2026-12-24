@@ -57,3 +57,45 @@ On every map the boulders wear the rock layer.
 |---|---|
 | cliff (broken blocks) | [Marble Cliff 06](https://polyhaven.com/a/marble_cliff_06) by Amal Kumar, Poly Haven |
 | crag (tall slabs) | [Marble Cliff 01](https://polyhaven.com/a/marble_cliff_01) by Amal Kumar, Poly Haven |
+
+## Frostline (world/maps/frost.js): `arctic.json`
+
+| Layer | Scan |
+| --- | --- |
+| grass (snow lying thin on moss) | [Snow015](https://ambientcg.com/view?id=Snow015), ambientCG |
+| forest floor (snow on litter) | [Snow012](https://ambientcg.com/view?id=Snow012), ambientCG |
+| dirt trail | [Rocky Trail](https://polyhaven.com/a/rocky_trail) by Amal Kumar, Poly Haven |
+| gravel | [Rock Ground](https://polyhaven.com/a/rock_ground) by Rob Tuytel, Poly Haven |
+| rock | [Dark Rock](https://polyhaven.com/a/dark_rock) by Amal Kumar, Poly Haven |
+| mud | [Brown Mud 03](https://polyhaven.com/a/brown_mud_03) by Rob Tuytel, Poly Haven |
+| sand | [Coast Sand 01](https://polyhaven.com/a/coast_sand_01) by Rob Tuytel, Poly Haven |
+| snow | [Snow010A](https://ambientcg.com/view?id=Snow010A), ambientCG |
+| ice | [Ice003](https://ambientcg.com/view?id=Ice003), ambientCG |
+| road | [Asphalt Snow](https://polyhaven.com/a/asphalt_snow) by eye-candy.xyz, Poly Haven |
+| river bed | [Ganges River Pebbles](https://polyhaven.com/a/ganges_river_pebbles) by Amal Kumar, Poly Haven |
+
+## Sunhammer (world/maps/dunes.js): `desert.json`
+
+| Layer | Scan |
+| --- | --- |
+| dry grass | [Ground102](https://ambientcg.com/view?id=Ground102), ambientCG |
+| pebbly sand | [Ground079S](https://ambientcg.com/view?id=Ground079S), ambientCG |
+| cracked clay | [Mud Cracked Dry 03](https://polyhaven.com/a/mud_cracked_dry_03) by Dario Barresi, Dimitrios Savva, Poly Haven |
+| gravel | [Dry Ground Rocks](https://polyhaven.com/a/dry_ground_rocks) by Rob Tuytel, Poly Haven |
+| rock | [Dry Riverbed Rock](https://polyhaven.com/a/dry_riverbed_rock) by Amal Kumar, Poly Haven |
+| mud | [Brown Mud 03](https://polyhaven.com/a/brown_mud_03) by Rob Tuytel, Poly Haven |
+| sand | [Ground080](https://ambientcg.com/view?id=Ground080), ambientCG |
+| river bed | [River Small Rocks](https://polyhaven.com/a/river_small_rocks) by Rob Tuytel, Rico Cilliers, Poly Haven |
+
+## Kaadu (world/maps/kaadu.js): `jungle.json`
+
+| Layer | Scan |
+| --- | --- |
+| grass | [Grass004](https://ambientcg.com/view?id=Grass004), ambientCG |
+| leaf litter | [Leaves Forest Ground](https://polyhaven.com/a/leaves_forest_ground) by Dario Barresi, Dimitrios Savva, Poly Haven |
+| trail | [Brown Mud Leaves 01](https://polyhaven.com/a/brown_mud_leaves_01) by Rob Tuytel, Poly Haven |
+| gravel | [River Small Rocks](https://polyhaven.com/a/river_small_rocks) by Rob Tuytel, Rico Cilliers, Poly Haven |
+| rock | [Mossy Rock](https://polyhaven.com/a/mossy_rock) by Rob Tuytel, Poly Haven |
+| mud | [Brown Mud 03](https://polyhaven.com/a/brown_mud_03) by Rob Tuytel, Poly Haven |
+| sand | [Coast Sand 01](https://polyhaven.com/a/coast_sand_01) by Rob Tuytel, Poly Haven |
+| river bed | [Ganges River Pebbles](https://polyhaven.com/a/ganges_river_pebbles) by Amal Kumar, Poly Haven |

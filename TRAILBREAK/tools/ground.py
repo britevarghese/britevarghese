@@ -70,6 +70,42 @@ MAPS = {
         ('sand', 'polyhaven', 'red_sand', 3.0, 0.92),
         ('pebbles', 'polyhaven', 'ganges_river_pebbles', 2.16, 0.72),
     ],
+    # the frozen north (world/maps/frost.js): wind-packed snow, lake ice, black rock; snow lying thin on moss and litter
+    'arctic': [
+        ('grass', 'ambientcg', 'Snow015', 2.6, 0.92),
+        ('forest', 'ambientcg', 'Snow012', 2.4, 0.92),
+        ('dirt', 'polyhaven', 'rocky_trail', 2.0, 0.9),
+        ('gravel', 'polyhaven', 'rock_ground', 1.5, 0.88),
+        ('rock', 'polyhaven', 'dark_rock', 5.0, 0.8, {'gain': [1.9, 1.9, 1.95]}),
+        ('mud', 'polyhaven', 'brown_mud_03', 2.4, 0.5),
+        ('sand', 'polyhaven', 'coast_sand_01', 4.0, 0.92),
+        ('snow', 'ambientcg', 'Snow010A', 3.4, 0.82, {'gain': [1.03, 0.94, 0.89]}),
+        ('ice', 'ambientcg', 'Ice003', 7.0, 0.16, {'gain': [1.5, 1.75, 1.95]}),
+        ('road', 'polyhaven', 'asphalt_snow', 3.0, 0.85),
+        ('pebbles', 'polyhaven', 'ganges_river_pebbles', 2.16, 0.72),
+    ],
+    # the desert (world/maps/dunes.js): rippled sand, a gravel plain, cracked playa clay, bedded rock
+    'desert': [
+        ('grass', 'ambientcg', 'Ground102', 3.0, 0.95),
+        ('forest', 'ambientcg', 'Ground079S', 1.8, 0.95),
+        ('dirt', 'polyhaven', 'mud_cracked_dry_03', 2.6, 0.9),
+        ('gravel', 'polyhaven', 'dry_ground_rocks', 2.4, 0.92),
+        ('rock', 'polyhaven', 'dry_riverbed_rock', 4.0, 0.85, {'gain': [1.7, 1.45, 1.2]}),
+        ('mud', 'polyhaven', 'brown_mud_03', 2.4, 0.5),
+        ('sand', 'ambientcg', 'Ground080', 3.2, 0.95),
+        ('pebbles', 'polyhaven', 'river_small_rocks', 2.9, 0.85),
+    ],
+    # the rainforest (world/maps/jungle.js): leaf litter over dark earth, moss on the rock
+    'jungle': [
+        ('grass', 'ambientcg', 'Grass004', 2.4, 0.95),
+        ('forest', 'polyhaven', 'leaves_forest_ground', 2.2, 0.92, {'gain': [0.62, 0.56, 0.48]}),
+        ('dirt', 'polyhaven', 'brown_mud_leaves_01', 2.4, 0.9),
+        ('gravel', 'polyhaven', 'river_small_rocks', 2.9, 0.85),
+        ('rock', 'polyhaven', 'mossy_rock', 4.0, 0.88),
+        ('mud', 'polyhaven', 'brown_mud_03', 2.4, 0.5),
+        ('sand', 'polyhaven', 'coast_sand_01', 4.0, 0.92),
+        ('pebbles', 'polyhaven', 'ganges_river_pebbles', 2.16, 0.72),
+    ],
 }
 # (and to every map its rock's faces, laid from the side on what is steep, render/Terrain.js gFace: a cliff of broken blocks and
 # one of tall slabs, made even about one grey, so that the rock's colour is the map's and the cracks the photograph's)

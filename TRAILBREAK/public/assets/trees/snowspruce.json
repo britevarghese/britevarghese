@@ -1,0 +1,37 @@
+{
+ "name": "snowspruce",
+ "height": 0.05,
+ "radius": 0.15,
+ "groups": [
+  {
+   "kind": "bark",
+   "vertices": 70,
+   "indices": 324,
+   "position": 0,
+   "normal": 840,
+   "uv": 1052,
+   "index": 1612,
+   "map": "spruce_0_color.webp",
+   "mapSize": [
+    256,
+    512
+   ],
+   "normalMap": "spruce_0_normal.webp"
+  },
+  {
+   "kind": "leaf",
+   "vertices": 2219,
+   "indices": 6972,
+   "position": 2260,
+   "normal": 28888,
+   "uv": 35548,
+   "index": 53300,
+   "map": "snowbough_color.webp",
+   "mapSize": [
+    1024,
+    1024
+   ],
+   "alphaCutoff": 0.35
+  }
+ ]
+}

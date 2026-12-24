@@ -1,0 +1,62 @@
+// The snow and the sand (world/maps/snowland.js, sandland.js) and the tyres for them (physics/Upgrades.js TREADS): what
+// each grips on ice, how deep a truck sinks in what has not been driven on, and that letting the tyres down floats it.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Vehicle, PHYS_DT } from '../src/physics/Vehicle.js';
+import { truckSpec, TRUCKS } from '../src/physics/trucks.js';
+import { presetBuild, TREADS, encodeBuild, decodeBuild } from '../src/physics/Upgrades.js';
+import { SURFACES, SURFACE } from '../src/physics/Surfaces.js';
+import { WORLDS, WORLD_DEFS } from '../src/world/maps/world.js';
+import { soft } from './grounds.mjs';
+
+const I = { throttle: 0, brake: 0, steer: 0, handbrake: 0 }, of = (short) => TREADS.findIndex((t) => t.short === short);
+const thar = (tread) => new Vehicle(truckSpec('thar', { ...presetBuild(TRUCKS.thar, 'stock'), tread: of(tread) }));
+const flat = (id) => ({ height: () => 0, terrain: () => 0, surfaceAt: () => SURFACES[id], water: () => -1e9 });
+/** Metres to stop from 40 km/h. */
+function stop(tread, id) {
+  const v = thar(tread), g = flat(id); v.place(g, 0, 0, 0); for (let k = 0; k < 150; k++) v.step({ ...I, brake: 1 }, g);
+  const V = 40 / 3.6; v.vel.set(0, 0, V); for (const w of v.wheels) w.omega = V / v.spec.tyre.radius; const z = v.pos.z;
+  for (let t = 0; v.vel.z > 0.3 && t < 30; t += PHYS_DT) v.step({ ...I, brake: 1 }, g);
+  return v.pos.z - z;
+}
+/** Metres made in `secs` of trying, in ground `loose` times as loose as it packs. */
+function through(id, loose, psi, tread = 'A/T', secs = 14) {
+  const g = soft(id, 0, loose), v = thar(tread); v.place(g, 0, 0, 0); v.dt.setFourWD?.(true, 0); v.dt.setRange?.(true, 0); v.dt.setLocker?.('rear', true, 0); v.psiTarget = psi; v.setPressure(psi);
+  for (let k = 0; k < 120; k++) v.step({ ...I, handbrake: 1 }, g); const z = v.pos.z; for (let t = 0; t < secs; t += PHYS_DT) v.step({ ...I, throttle: v.vel.dot(v.fwd) < 3 ? 0.9 : 0.4 }, g); return v.pos.z - z;
+}
+
+test('on ice studs stop in half what an all-terrain takes, chains in less, a sand tyre in more; on tarmac the other way', () => {
+  const at = stop('A/T', SURFACE.ICE), winter = stop('winter', SURFACE.ICE), studs = stop('studs', SURFACE.ICE), chains = stop('chains', SURFACE.ICE), sand = stop('sand', SURFACE.ICE);
+  assert.ok(chains < studs && studs < 0.58 * at && winter < 0.8 * at && winter > studs && sand > at, `ice: A/T ${at.toFixed(0)}, winter ${winter.toFixed(0)}, studs ${studs.toFixed(0)}, chains ${chains.toFixed(0)}, sand ${sand.toFixed(0)} m`);
+  assert.ok(stop('chains', SURFACE.ROAD) > stop('winter', SURFACE.ROAD) && stop('winter', SURFACE.ROAD) >= stop('A/T', SURFACE.ROAD) * 0.98, 'chains are no good on tarmac');
+});
+
+test('deep snow: at road pressure a stock truck goes nowhere, let down to six it floats over it', () => {
+  const hard = through(SURFACE.SNOW, 5, 30), low = through(SURFACE.SNOW, 5, 6);
+  assert.ok(hard < 5 && low > 30, `30 psi ${hard.toFixed(0)} m, 6 psi ${low.toFixed(0)} m`);
+  assert.ok(through(SURFACE.SNOW, 1, 30) > 40, 'packed, it drives at any pressure');
+});
+
+test('loose sand: the same; and a sand tyre sinks less than lugs do', () => {
+  assert.ok(through(SURFACE.SAND, 6, 30) < 5 && through(SURFACE.SAND, 6, 12) > 25);
+  const sunk = (tread) => { const g = soft(SURFACE.SAND, 0, 4), v = thar(tread); v.place(g, 0, 0, 0); v.psiTarget = 14; v.setPressure(14); for (let k = 0; k < 2 / PHYS_DT; k++) v.step({ ...I, throttle: 0.3 }, g); return Math.max(...v.wheels.map((w) => w.sink)); };
+  assert.ok(sunk('sand') < 0.92 * sunk('M/T'), 'wide and smooth, it stands higher');
+});
+
+test('a build keeps its new tread through its code, and an old code means what it did', () => {
+  for (const s of ['winter', 'studs', 'chains', 'sand']) { const b = { ...presetBuild(TRUCKS.thar, 'stock'), tread: of(s) }; assert.equal(decodeBuild(TRUCKS.thar, encodeBuild(b)).tread, of(s)); }
+  assert.deepEqual(TREADS.slice(0, 6).map((t) => t.short), ['A/T', 'M/T', 'bias', 'summer', 'semi', 'H/T'].map((s, i) => TREADS[i].short), 'the first six stand where they stood');
+});
+
+test('snow lies deep off the tracks and trodden on them; the desert\'s crests are looser than its backs', async () => {
+  const { GLASSLAKE } = await import('../src/world/maps/glasslake.js'), { SANDSEA } = await import('../src/world/maps/sandsea.js');
+  const deep = []; for (let x = -900; x < 900; x += 90) for (let z = 450; z < 900; z += 90) deep.push(GLASSLAKE.powder(x, z)); deep.sort((a, b) => a - b);
+  assert.ok(deep[deep.length >> 1] > 2.2 && deep.at(-1) < 12.1, `powder ${deep[0].toFixed(1)} to ${deep.at(-1).toFixed(1)}`);
+  assert.ok(GLASSLAKE.powder(-30, -300) < 1.3, 'thin on the ice, where the wind takes it');
+  const s = []; for (let x = -200; x < 900; x += 13) s.push(SANDSEA.powder(x, -500)); assert.ok(Math.min(...s) < 1.9 && Math.max(...s) > 3.2, `sand ${Math.min(...s).toFixed(1)} to ${Math.max(...s).toFixed(1)}`);
+});
+
+test('the new worlds are whole: a start, a note, a picture\'s worth of words, and each its own bad weather', () => {
+  for (const id of ['frost', 'dunes', 'kaadu_forest']) { const D = WORLD_DEFS[id]; assert.equal(D.id, id); assert.ok(D.note && D.blurb && D.tagline && D.level && WORLDS[id].some((r) => r.id === D.start), id); for (const { map } of WORLDS[id]) assert.ok(map.races.length >= 3 && map.beacons.length >= 7 && map.station.name, map.name); }
+  assert.equal(WORLD_DEFS.frost.storm, 'snow'); assert.equal(WORLD_DEFS.dunes.storm, 'sand');
+});

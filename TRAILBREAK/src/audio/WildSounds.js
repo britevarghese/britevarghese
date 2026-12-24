@@ -1,0 +1,34 @@
+// The animals' voices, made as they sound (no recordings): an elephant's trumpet and the rumble under it, a tiger's roar,
+// a chital's bark, a sambar's bell, a langur's cough and whoop, a peacock's cry, a cock's crow, a boar's grunt. Each by a
+// throat (a rough tone gliding) through a mouth (a band that opens and shuts), with breath in it; quieter and duller with
+// distance, from the side it comes from.
+const V = {
+  // [from Hz, to Hz, then Hz, seconds, mouth Hz, breath 0-1, roughness Hz, loudness]
+  elephant: { call: [[24, 30, 22, 2.6, 160, 0.05, 11, 0.9]], warn: [[420, 760, 520, 0.95, 1500, 0.35, 47, 0.7]], charge: [[480, 980, 620, 1.3, 1900, 0.45, 61, 0.95]] },
+  tiger: { call: [[95, 150, 70, 1.9, 520, 0.45, 27, 0.95], [90, 120, 60, 1.2, 420, 0.5, 25, 0.6, 2.4]], warn: [[70, 95, 62, 1.3, 640, 0.6, 33, 0.7]], charge: [[110, 210, 90, 0.9, 900, 0.7, 41, 1]] },
+  leopard: { call: [0, 1, 2, 3, 4].map((k) => [82, 100, 70, 0.32, 480, 0.75, 38, 0.6, k * 0.62]), warn: [[80, 120, 76, 1.0, 900, 0.7, 44, 0.6]], charge: [[130, 220, 110, 0.7, 1100, 0.7, 47, 0.8]] },
+  chital: { call: [[620, 760, 540, 0.24, 1500, 0.15, 0, 0.35]], alarm: [0, 1, 2].map((k) => [900, 1500, 1050, 0.13, 2600, 0.3, 0, 0.7, k * 0.75]), warn: [[500, 620, 380, 0.5, 1200, 0.5, 30, 0.35]] },
+  sambar: { call: [[420, 500, 380, 0.3, 1100, 0.2, 0, 0.35]], alarm: [0, 1].map((k) => [520, 900, 560, 0.24, 1500, 0.35, 55, 0.85, k * 1.3]), warn: [[380, 480, 320, 0.5, 900, 0.5, 30, 0.4]] },
+  gaur: { call: [[120, 190, 100, 1.6, 420, 0.15, 14, 0.6]], warn: [[90, 80, 70, 0.6, 900, 0.95, 0, 0.7]], charge: [[95, 140, 80, 0.8, 500, 0.6, 24, 0.8]] },
+  boar: { call: [0, 1, 2].map((k) => [110, 150, 95, 0.16, 480, 0.5, 31, 0.5, k * 0.28]), warn: [[240, 420, 260, 0.6, 1300, 0.45, 53, 0.6]], charge: [[300, 720, 400, 0.8, 1700, 0.4, 67, 0.8]] },
+  langur: { call: [0, 1, 2, 3].map((k) => [290, 470, 300, 0.3, 900, 0.12, 0, 0.55, k * 0.5]), alarm: [0, 1, 2, 3].map((k) => [330, 420, 210, 0.11, 1300, 0.7, 60, 0.8, k * 0.42]), warn: [[420, 640, 400, 0.5, 1500, 0.4, 70, 0.4]] },
+  peafowl: { call: [0, 1].map((k) => [760, 1180, 700, 0.62, 2100, 0.12, 0, 0.8, k * 1.0]), alarm: [0, 1, 2].map((k) => [820, 1250, 760, 0.4, 2300, 0.15, 0, 0.9, k * 0.6]), display: [[180, 190, 180, 1.4, 5200, 1, 24, 0.12]] },
+  fowl: { call: [[620, 840, 780, 0.16, 1900, 0.1, 0, 0.5], [780, 900, 860, 0.18, 2000, 0.1, 0, 0.55, 0.22], [900, 1120, 560, 0.85, 2200, 0.12, 0, 0.7, 0.44]], alarm: [0, 1, 2, 3, 4].map((k) => [640, 900, 700, 0.09, 2100, 0.25, 0, 0.5, k * 0.16]) },
+};
+let noise = null, curve = null;
+
+/** One of them calls: what ('call', 'warn', 'alarm', 'charge', 'display'), d m off, to one side (-1 to 1), size (1 grown). */
+export function wildVoice(audio, kind, what, d, side = 0, size = 1) {
+  const ctx = audio?.ctx, parts = V[kind]?.[what] || (what === 'call' ? null : V[kind]?.call); if (!ctx || ctx.state !== 'running' || !parts || d > 260) return;
+  if (!noise) { noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const a = noise.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1; curve = new Float32Array(257); for (let i = 0; i < 257; i++) { const x = i / 128 - 1; curve[i] = Math.tanh(2.4 * x); } }
+  const loud = (kind === 'elephant' || kind === 'tiger' ? 30 : 16) / (12 + d), far = 1 / (1 + d / 90), t0 = ctx.currentTime + d / 340, up = Math.pow(1 / Math.max(0.35, size), 0.8), one = 0.94 + Math.random() * 0.12;
+  const out = ctx.createGain(); out.gain.value = Math.min(0.55, loud * 0.5); const air = ctx.createBiquadFilter(); air.type = 'lowpass'; air.frequency.value = 700 + 9000 * far * far; const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null; if (pan) pan.pan.value = Math.max(-0.9, Math.min(0.9, side)); out.connect(air); (pan ? (air.connect(pan), pan) : air).connect(audio.master);
+  for (const [f0, f1, f2, s, mouth, breath, rough, gain, at = 0] of parts) {
+    const t = t0 + at, g = ctx.createGain(), o = ctx.createOscillator(), b = ctx.createBiquadFilter(), w = ctx.createWaveShaper(), n = ctx.createBufferSource(), ng = ctx.createGain(); w.curve = curve;
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(f0 * up * one, t); o.frequency.linearRampToValueAtTime(f1 * up * one, t + s * 0.35); o.frequency.exponentialRampToValueAtTime(f2 * up * one, t + s);
+    b.type = 'bandpass'; b.Q.value = 1.1; b.frequency.setValueAtTime(mouth * 0.55, t); b.frequency.linearRampToValueAtTime(mouth, t + s * 0.4); b.frequency.linearRampToValueAtTime(mouth * 0.5, t + s);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + Math.min(0.09, s * 0.25)); g.gain.setValueAtTime(gain, t + s * 0.6); g.gain.exponentialRampToValueAtTime(0.0004, t + s);
+    if (rough) { const r = ctx.createOscillator(), rg = ctx.createGain(); r.frequency.value = rough; rg.gain.value = gain * 0.45; r.connect(rg).connect(g.gain); r.start(t); r.stop(t + s); }
+    n.buffer = noise; n.loop = true; ng.gain.value = breath; o.connect(w).connect(b); if (f0 < 60) { const low = ctx.createGain(); low.gain.value = 1.4; w.connect(low).connect(g); } n.connect(ng).connect(b); b.connect(g).connect(out); o.start(t); o.stop(t + s + 0.05); n.start(t, Math.random()); n.stop(t + s + 0.05);
+  }
+}

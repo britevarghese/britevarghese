@@ -17,6 +17,14 @@ export const TRAIL_HARD = {
   maw: { 'Drown Road': 4, 'The Throat': 6, 'Sinkers Line': 6, 'Corduroy': 5, 'Rim Track': 4, 'Pithead Track': 4, 'Gullet Climb': 6, 'Breaker Hill': 5, 'Breaker Back Track': 4, 'Hungry Mile': 6, 'Leech Run': 5, 'Fellers Track': 4 },
   redback: { 'Timber Drag': 4, 'Seven Gullies': 6, 'Grease Pole': 6, 'Rope Hill': 6, 'Rope Hill Foot': 4, 'Spine Track': 4, 'The Slip': 5, 'Slip Foot Track': 4, 'Red Run': 5, 'Elephant Walk': 5, 'East Bank Track': 4, 'Gullies End': 4, 'Landing Loop': 4 },
   tailings: { 'Pit Road': 4, 'Haul Loop': 4, 'Flooded Cut': 6, 'Down the Hole': 5, 'Highwall': 6, 'The Slurry': 6, 'Dam Crest': 4, 'Spoil Ridge': 5, 'Back Way': 4, 'Overlook': 5 },
+  // (Frostline, world/maps/frost.js: graded for what grip there is as much as for what lies on them)
+  glasslake: { 'Ice Road': 3, 'Shore Road': 2, 'The Ring': 3, 'Ring Link': 2, 'Pressure Ridge': 5, "Trapper's Trail": 3, 'Overflow': 5, 'Frostbite': 5, 'Frostbite Back': 3, 'Pass Road': 2, 'Unbroken': 5, 'North River Track': 3 },
+  whitehorn: { 'Whitehorn Pass': 3, 'Glacier Road': 4, 'Blue Wall': 5, 'Wall Foot Track': 3, 'Crevasse Field': 5, 'Hut Track': 3, 'Summit Ridge': 4, 'Summit Drop': 4, 'Avalanche Alley': 4, 'Powder Bowl': 5, 'Forest Loop': 3 },
+  // (Sunhammer, world/maps/dunes.js)
+  sandsea: { 'North Corridor': 2, 'Crest Line': 4, 'The Anvil': 5, 'Anvil Drop': 4, 'The Bowls': 4, 'Old Well Track': 2, 'Fesh Fesh': 5, 'South Dunes': 3 },
+  kettle: { 'West Shore': 2, 'Thin Crust': 5, 'Wadi Run': 3, 'Camel Steps': 5, 'The Hamada': 3, 'Arch Trail': 3, 'North Pass': 3, 'Mesa Track': 2 },
+  // (the rainforest, world/maps/kaadu.js)
+  kaadu: { 'Ranger Road': 2, 'Low Road': 2, 'Elephant Walk': 4, 'Salt Lick Track': 2, 'Bamboo Track': 3, 'Ridge Trail': 3, 'East Hills Track': 3, 'Riverbed': 5, "Tusker's Wallow": 5 },
   coast: { 'Ridge Track': 2 },
   ghat: { 'Kundalika River Track': 3 },
   kerala: { 'Kurinji Jeep Track': 2, 'High Range Track': 3, 'North Peak Track': 4, 'Thoovanam Top Track': 3, 'Anapara Track': 3, 'Paddy and Rubber Track': 2, 'Reservoir Track': 2, 'Monsoon Nala': 4 },

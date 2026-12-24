@@ -470,7 +470,7 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
   // every trail point in one list: target height, half-width, kind (1 trail, 2 road), its ford's depth (a causeway's
   // is shallow); and a paved road's own: the shoulder its bed blends into the land over, and whether it is laid
   // level across (a highway's tarmac) and crosses the river on a bridge
-  const tpH = [], tpW = [], tpK = [], tpX = [], tpZ = [], tpF = [], tpS = [], tpL = [], tpB = [], tpR = [], tpSf = [];
+  const tpH = [], tpW = [], tpK = [], tpX = [], tpZ = [], tpF = [], tpP = [], tpS = [], tpL = [], tpB = [], tpR = [], tpSf = [];
   // (and whether it is on a muddy stretch of its track: M.mudTracks, with their own draws)
   const tpM = [], RT = rng(S + 347);
   // (a point every grid cell along each trail: on a big map's roads more of them than 16 bits count)
@@ -584,7 +584,7 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
       tpH.push(fh[p]); tpW.push(tr.width); tpK.push(tr.kind === 'road' ? 2 : 1); tpX.push(fp[p][0]); tpZ.push(fp[p][1]); tpF.push(tr.ford);
       tpS.push(shoulder); tpL.push(tr.level ? 1 : 0.97); tpB.push(!!tr.bridge);
       // (a road's surface: the map's, or its own: tr.surface)
-      tpR.push(tr.surface ?? M.roadSurface ?? SURFACE.GRAVEL); tpSf.push(tr.surface !== undefined); tpM.push(0);
+      tpR.push(tr.surface ?? M.roadSurface ?? SURFACE.GRAVEL); tpSf.push(tr.surface !== undefined); tpM.push(0); tpP.push(tr.bank || 0);
     }
     const Rr = Math.ceil((tr.width + shoulder) / RES);
     for (let p = 0; p < fp.length; p++) {
@@ -704,6 +704,12 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
     // (deeper in the mud: a track's ruts, a road's verges)
     if (tpM[p] && tpK[p] === 1 && d < width + 1.5) h -= 0.05 + (d < width && !worn ? 0.1 * Math.exp(-(((d - 0.8) / 0.35) ** 2)) : 0);
     else if (tpM[p] && d > width && d < width + 3) h -= 0.06;
+    // (a track through deep snow, tr.bank m: what the plough threw out of it or the wheels pressed down in it stands along
+    // either side, in heaps where a plough has been)
+    if (tpP[p] && d > width) {
+      const q = d - width, i = idx % N, k = (idx - i) / N, high = tpP[p] > 0.4;
+      h += tpP[p] * smoothstep(-0.3, 1.3, q) * smoothstep(high ? 4 : 5, high ? 1.5 : 1.6, q) * (0.7 + 0.6 * vnoise((GRID_ORIGIN + i * RES) / 2.7, (GRID_ORIGIN + k * RES) / 2.7, S + 371));
+    }
     if (riverD(idx) < riverHalf(idx) && !tpB[p]) h = Math.min(h, riverLvl(idx) - (tpF[p] !== undefined ? tpF[p] - 0.05 : 0.3));   // keep fords wet
     H[idx] = h;
   }
@@ -895,8 +901,9 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
       // (a trail laid with its own surface, tr.surface: a logging road's gravel over whatever it crosses)
       // (and over bare rock where the map has it on bedrock, G.bedrock: worn into it no further)
       // (or on whatever ground it crosses, where the map leaves its tracks unmade: G.track(surface, slope) gives it, or nothing)
-      const kept = td < tw * 0.95 && trailK(idx) === 1 && !tpSf[tI[idx]] ? G.track?.(s, sl) : undefined;
+      const kept = td < tw * 0.95 && trailK(idx) === 1 && !tpSf[tI[idx]] ? G.track?.(s, sl, x, z) : undefined;
       if (kept !== undefined) s = kept;
+      else if (tpP[tI[idx]] && td >= tw * 0.95 && td < tw + 4) s = SURFACE.SNOW;
       else if (td < tw * 0.95) s = trailK(idx) === 2 || tpSf[tI[idx]] ? tpR[tI[idx]] : s === SURFACE.SNOW ? SURFACE.GRAVEL : (s === SURFACE.MUD ? SURFACE.MUD : s === SURFACE.ROCK && (sl > 0.5 || G.bedrock?.(x, z)) ? SURFACE.ROCK : SURFACE.DIRT);
       else if (td < tw + 1.6 && (s === SURFACE.GRASS || s === M.vergeOf) && vnoise(x / 3, z / 3, S + 78) > 0.4) s = SURFACE.DIRT;
       // (a muddy stretch: a track and its verges mud, a road's verges)

@@ -58,14 +58,14 @@ const timeLeft = () => performance.now() < buildUntil;
 // textures could not be loaded.
 const LAYER_OF = {
   [SURFACE.GRASS]: 'grass', [SURFACE.DIRT]: 'dirt', [SURFACE.GRAVEL]: 'gravel', [SURFACE.ROCK]: 'rock', [SURFACE.MUD]: 'mud',
-  [SURFACE.SAND]: 'sand', [SURFACE.SNOW]: 'snow', [SURFACE.ROAD]: 'road', [SURFACE.RIVERBED]: 'pebbles', [SURFACE.ICE]: 'snow',
+  [SURFACE.SAND]: 'sand', [SURFACE.SNOW]: 'snow', [SURFACE.ROAD]: 'road', [SURFACE.RIVERBED]: 'pebbles', [SURFACE.ICE]: 'ice',
   [SURFACE.TEA]: 'tea',
 };
 // a map without a layer of its own for a ground shows another
-const FALLBACK = { road: 'gravel', tea: 'forest', forest: 'grass' };
+const FALLBACK = { road: 'gravel', tea: 'forest', forest: 'grass', ice: 'snow', snow: 'rock' };
 const PLAIN = {
   grass: 0x6f8c3c, forest: 0x4f4430, dirt: 0x8d7454, gravel: 0x958b7c, rock: 0x8a857d, mud: 0x5e4a33, sand: 0xc8b088,
-  snow: 0xeef1f4, pebbles: 0x5f5946, tea: 0x3a6420,
+  snow: 0xeef1f4, ice: 0x7f97a0, pebbles: 0x5f5946, tea: 0x3a6420,
 };
 // how a tyre's track shows in each kind of ground (render/TrackMap.js): how much darker it is pressed, how deep its
 // walls and the tread's lugs are printed (m), how much smoother it is left (pressed mud shines), and how much it is
@@ -76,6 +76,8 @@ const TRACK_LOOK = {
   tea: [0.3, 0.008, 0, 0.5],
   // (rock and road take no print, only the mud a tyre carries out of a mud hole)
   rock: [0.3, 0.003, 0, 0], road: [0.35, 0.002, 0, 0],
+  // (ice: scratched white, a hair deep)
+  ice: [-0.12, 0.001, 0, 0],
 };
 // the mud a rut pushes up beside it (drawn only, on the finest patches: the tyres ride the pressed ground): how high,
 // for how much deeper the ruts round it (35 to 50 cm away) are
@@ -193,7 +195,7 @@ export class TerrainRenderer {
         uSplatO: { value: new THREE.Vector2(w.origin, w.origin) }, uSplatN: { value: w.N }, uSplatRes: { value: w.res }, uMapHalf: { value: this.half },
         uCentre: { value: new THREE.Vector2(...this.centre) },
         uTexFar: { value: 320 }, uIds: { value: new THREE.Vector3(this.layerIndex.grass, this.layerIndex.rock, this.layerIndex.snow ?? this.layerIndex.rock) },
-        uSnowLine: { value: this.snowLine + 40 }, uRelief: { value: 1 }, uTileVar: { value: 1 },
+        uSnowLine: { value: this.snowLine + 40 }, uIce: { value: this.layerIndex.ice ?? -1 }, uSand: { value: w.map.loose === SURFACE.SAND ? this.layerIndex.sand ?? -1 : -1 }, uWindDir: { value: new THREE.Vector2(...(w.map.windDir || [0.86, 0.51])) }, uRelief: { value: 1 }, uTileVar: { value: 1 },
         uTea: { value: this.layerIndex.tea ?? -1 }, uTeaNear: { value: TEA_RANGE.high },
         // (a worn track's: the layers that wear, earth and mud, and the colour of the grass over its hump and verges)
         uIds2: { value: new THREE.Vector2(this.layerIndex.dirt ?? -1, this.layerIndex.mud ?? -1) }, uGrassy: { value: w.map.bareTracks ? 0 : 1 }, uVerge: { value: new THREE.Vector3(...(w.map.vergeTint || [1.04, 1.03, 0.98])) },
@@ -310,6 +312,25 @@ float gLump(vec2 q, float f1, float f2) {
   float a = 2.0 * tn(q * 1.55) - 1.0, b = 2.0 * tn(q * 4.3 + 7.3) - 1.0;
   return (0.07 * (1.0 - a * a) + 0.022 * (1.0 - b * b)) * f1 + 0.008 * tn(q * 12.0) * f2;
 }
+// snow as the wind leaves it (m): long low drifts lying along the wind, sharp little ridges cut across them (sastrugi:
+// steep to the wind, a tail behind), and its grain; q in the wind's own frame, along it and across
+float gDrift(vec2 q, float f1, float f2) {
+  float a = tn(q * vec2(0.09, 0.3)), b = tn(q * vec2(0.55, 1.7) + vec2(tn(q * 0.35) * 1.6, 3.1)), r = 1.0 - abs(2.0 * b - 1.0);
+  return 0.26 * a * a + 0.055 * r * r * smoothstep(0.35, 0.75, tn(q * 0.17 + 9.1)) * f1 + 0.01 * tn(q * vec2(5.0, 9.0)) * f1 + 0.0035 * tn(q * 26.0) * f2;
+}
+// blown sand (m): ripples a hand apart across the wind, wandering and forking, long low swells under them; q as gDrift's
+float gRipple(vec2 q, float f1, float f2) {
+  float w = 2.6 * tn(q * vec2(0.5, 0.16)) + 0.9 * tn(q * vec2(1.3, 0.9) + 7.0), p = fract(q.x * 5.2 + w * 2.1 + 0.25 * sin(q.y * 2.0));
+  float r = p < 0.7 ? p / 0.7 : (1.0 - p) / 0.3;
+  return 0.011 * r * r * (0.35 + 0.65 * smoothstep(0.25, 0.6, tn(q * 0.23 + 31.0))) * f2 + 0.05 * tn(q * vec2(0.9, 0.35) + 3.0) * f1 + 0.12 * tn(q * vec2(0.17, 0.09));
+}
+// a lake's ice: how near (x, z) is to one of its cracks (1 on it): long wandering lines where the sheet has worked, two
+// sizes of them, the finer between the greater
+float gCrack(vec2 q) {
+  vec2 w = q + 5.0 * (vec2(tn(q * 0.11), tn(q * 0.11 + 31.7)) - 0.5) + 0.7 * (vec2(tn(q * 0.9 + 5.0), tn(q * 0.9 + 19.0)) - 0.5);
+  float a = abs(tn(w * 0.045 + 3.0) - 0.5), b = abs(tn(w * vec2(0.13, 0.17) + 60.0) - 0.5), c = abs(tn(w * 0.42 + 90.0) - 0.5);
+  return max(max(1.0 - smoothstep(0.0, 0.007, a), 0.75 * (1.0 - smoothstep(0.0, 0.011, b))), 0.4 * (1.0 - smoothstep(0.0, 0.016, c)));
+}
 ${G ? `
 #define NLAYERS ${this.layers.length}
 uniform highp sampler2DArray uGC;
@@ -347,6 +368,9 @@ uniform float uPond;
 uniform float uVarnish;
 uniform vec3 uIds;
 uniform float uSnowLine;
+uniform float uIce;
+uniform float uSand;    // (a desert's sand: blown in ripples; -1: none)
+uniform vec2 uWindDir;
 uniform float uRelief;
 uniform float uBlades;
 uniform float uTileVar;
@@ -505,6 +529,8 @@ ${NH ? `for (int i = 0; i < ${NH}; i++) {
   }
 }` : ''}`)
         .replace('#include <color_fragment>', `#include <color_fragment>
+// (seen along it from far off, a triangle's colours are reckoned past its edges: by snow, dark ice came out below black)
+diffuseColor.rgb = clamp(diffuseColor.rgb, 0.0, 1.0);
 vec3 gNW = normalize(vWNormal);
 float gRough = -1.0;
 float gH = 0.5;
@@ -512,6 +538,8 @@ float gPool = 0.0;
 float gWet = 0.0;
 float gTrkPool = 0.0;
 float gTrkWet = 0.0;
+float gSpark = 0.0;  // the glitter of snow's grains the sun finds (taken by its light, below)
+float gIce = 0.0;    // how much of it is ice, bare and smooth
 float gSilt = 0.0;   // how much of the ground here is mud
 float gMudOff = 0.0;             // how much of this is mud seen from a way off
 float gBare = 0.0;
@@ -649,17 +677,18 @@ ${G ? `
     // mud; the hump between them grown over in clumps of grass; and the verge's grass reaching in to a ragged edge, not
     // a line. In earth and mud only (the rock and the gravel show as they are), out to where it is under a pixel.
     vec3 trkTilt = vec3(0.0);
+    float trkSnow = 0.0, trkRut = 0.0;   // (snow driven hard: how much of a track it is here, and of its two ruts)
     if (vTrk.x < 8.0 && vTrk.z > 0.002) {
-      float wd = 0.0, wm = 0.0;
+      float wd = 0.0, wm = 0.0, ws = 0.0;
       for (int j = 0; j < 4; j++) {
         if (j >= gn) break;
         float b = max(0.0, hs[j] - top + 0.16) / sum;
-        if (gL[j] == uIds2.x) wd += b; else if (gL[j] == uIds2.y) wm += b;
+        if (gL[j] == uIds2.x) wd += b; else if (gL[j] == uIds2.y) wm += b; else if (gL[j] == uIds.z || gL[j] == uSand) ws += b;
       }
       // (and none where a triangle reaches off the track: its vertex there has none, u and depth 9, and between it and
       // one on the track u runs back through the ruts' place, a false pair of ruts along the edge of the track's reach,
       // stepped as the vertices are; no rut is 40 cm deep, so the depth there gives it away)
-      float fade = (1.0 - smoothstep(70.0, 130.0, dist)) * (1.0 - smoothstep(0.4, 0.9, vTrk.z)), soft = wd + wm;
+      float fade = (1.0 - smoothstep(70.0, 130.0, dist)) * (1.0 - smoothstep(0.4, 0.9, vTrk.z)), soft = wd + wm + ws;
       // (soupy mud has closed over most of what was worn in it: a trace along stretches, not a pair of straight ditches)
       fade *= 1.0 - max(0.7, smoothstep(0.15, 0.7, vWet.z)) * wm * (0.55 + 0.45 * smoothstep(0.35, 0.6, tn(vWPos.xz * 0.37 + 23.0)));
       if (fade * soft > 0.0) {
@@ -704,6 +733,7 @@ ${G ? `
         // matt. Damp and polished, the ruts of a hill climb shone white against a low sun)
         float drained = 1.0 - smoothstep(0.976, 0.995, normalize(vWNormal).y);
         rough = mix(rough, mix(0.72, 0.95, drained), inRut * soft * fade);
+        trkSnow = ws * fade * (1.0 - smoothstep(vTrk.w - 0.1, vTrk.w + 0.5, au + (tn(vec2(s * 0.7, au)) - 0.5) * 0.8)); trkRut = ws * fade * inRut * (0.75 + 0.25 * tread * treadA);
         // the hump's grass in clumps; the verge's to a ragged edge
         float clump = tn(vec2(s * 0.6, u * 0.9) + 4.7) * 0.6 + tn(vWPos.xz * 3.3) * 0.4;
         float hump = (1.0 - smoothstep(${(GAUGE - RUT - 0.12).toFixed(3)} - aa, ${(GAUGE - RUT).toFixed(3)} + aa, au)) * smoothstep(0.32, 0.55, clump);
@@ -839,6 +869,57 @@ ${G ? `
         rough = mix(rough, 0.5 - 0.14 * up, sl);
         gTrkWet = max(gTrkWet, sl * (0.62 + 0.3 * (1.0 - up)));
         gTrkPool = max(gTrkPool, (1.0 - smoothstep(0.018, 0.034, h0)) * smoothstep(0.55, 0.95, vWet.z) * smoothstep(0.5, 0.75, tn(vWPos.xz * 0.21 + 41.0)) * mudW * f1);
+      }
+    }
+    // snow and ice: their own relief and light, not only a picture of them
+    {
+      float snowW = 0.0, iceW = 0.0, sandW = 0.0;
+      for (int j = 0; j < 4; j++) { if (j >= gn) break; float b = max(0.0, hs[j] - top + 0.16); if (gL[j] == uIds.z) snowW += b; else if (gL[j] == uIce) iceW += b; else if (gL[j] == uSand) sandW += b; }
+      snowW /= sum; iceW /= sum; sandW /= sum;
+      vec2 wq = vec2(dot(vWPos.xz, uWindDir), dot(vWPos.xz, vec2(-uWindDir.y, uWindDir.x)));
+      if (snowW > 0.01) {
+        float pressed = smoothstep(0.02, 0.1, vWet.w), fade = 1.0 - smoothstep(90.0, 420.0, dist);
+        float e = max(0.03, tpx * 1.2), f1 = 1.0 - smoothstep(0.1, 0.5, tpx), f2 = 1.0 - smoothstep(0.02, 0.06, tpx);
+        float h0 = gDrift(wq, f1, f2), hx = gDrift(wq + vec2(e, 0.0), f1, f2) - h0, hz = gDrift(wq + vec2(0.0, e), f1, f2) - h0;
+        vec2 sl = (hx * uWindDir + hz * vec2(-uWindDir.y, uWindDir.x)) / e;
+        tilt *= 1.0 - 0.6 * snowW;
+        churnTilt = mix(churnTilt, vec3(-sl.x, 0.0, -sl.y) * 1.25 * fade, snowW * (1.0 - 0.75 * pressed));
+        // (its picture run almost even, a breath of blue in its hollows, where only the sky's light comes round to it)
+        float lum = dot(alb, vec3(0.3333)), low = smoothstep(0.16, 0.02, h0);
+        alb = mix(alb, mix(vec3(lum * 0.8), vec3(0.6, 0.618, 0.645), 0.75) * mix(vec3(1.0), vec3(0.84, 0.92, 1.03), max(low * fade, 0.7 * pressed)), 0.9 * snowW);
+        // (a driven track: pressed grey, a little grit in it, its two ruts polished bluer and darker)
+        alb *= mix(vec3(1.0), vec3(0.8, 0.82, 0.85) * (0.92 + 0.16 * tn(vWPos.xz * 1.9)), trkSnow * snowW) * mix(vec3(1.0), vec3(0.74, 0.8, 0.88), trkRut * snowW);
+        churnTilt *= 1.0 - 0.7 * trkSnow;
+        rough = mix(rough, mix(0.72, 0.42, trkRut), snowW);
+        // (glitter: here and there a grain that lies just so; another every step you take)
+        if (dist < 40.0) {
+          vec2 gc = floor(vWPos.xz * 85.0); vec3 vd = normalize(cameraPosition - vWPos);
+          float g = th(gc + floor(vd.xz * 19.0) * 7.0 + floor(vd.y * 23.0) * 3.0);
+          gSpark = snowW * smoothstep(0.9972, 0.9996, g) * (1.0 - smoothstep(0.004, 0.022, tpx)) * (1.0 - pressed);
+        }
+      }
+      if (sandW > 0.01) {
+        float pressed = smoothstep(0.02, 0.1, vWet.w), fade = 1.0 - smoothstep(70.0, 260.0, dist);
+        // (none on a slip face: there it only runs)
+        float calm = smoothstep(0.86, 0.93, normalize(vWNormal).y);
+        float e = max(0.012, tpx), f1 = 1.0 - smoothstep(0.2, 0.7, tpx), f2 = (1.0 - smoothstep(0.02, 0.07, tpx)) * calm;
+        float h0 = gRipple(wq, f1, f2), hx = gRipple(wq + vec2(e, 0.0), f1, f2) - h0, hz = gRipple(wq + vec2(0.0, e), f1, f2) - h0;
+        vec2 sl = (hx * uWindDir + hz * vec2(-uWindDir.y, uWindDir.x)) / e;
+        tilt *= 1.0 - 0.75 * sandW;
+        churnTilt = mix(churnTilt, vec3(-sl.x, 0.0, -sl.y) * fade, sandW * (1.0 - 0.85 * max(pressed, trkSnow)));
+        float grey = dot(alb, vec3(0.3333)); vec3 even = uGain[int(uSand)] * vec3(0.5, 0.365, 0.235);
+        alb = mix(alb, mix(alb, even, 0.6) * (0.94 + 0.1 * smoothstep(0.0, 0.01, h0 - 0.05 * tn(wq * vec2(0.9, 0.35) + 3.0))), sandW);
+        alb *= mix(vec3(1.0), vec3(0.9, 0.88, 0.86), sandW * trkSnow) * mix(vec3(1.0), vec3(0.8, 0.78, 0.76), sandW * trkRut);
+        rough = mix(rough, 0.95, sandW);
+      }
+      if (iceW > 0.01) {
+        // (deep clear ice is dark, the lake under it; white where it has cracked, and milky where old snow froze into it)
+        float cr = gCrack(vWPos.xz) * (1.0 - smoothstep(0.05, 0.6, tpx) * 0.7), milk = smoothstep(0.5, 0.82, tn(vWPos.xz * 0.06 + 12.0)) * 0.55 + 0.25 * smoothstep(0.55, 0.9, tn(vWPos.xz * 0.7));
+        vec3 deep = mix(vec3(0.045, 0.085, 0.1), alb, 0.45);
+        tilt *= mix(1.0, 0.3, smoothstep(30.0, 160.0, dist) * iceW); alb = mix(alb, mix(mix(deep, vec3(0.34, 0.45, 0.5), milk), vec3(0.68, 0.77, 0.82), cr * 0.85), iceW);
+        rough = mix(rough, 0.07 + 0.16 * milk + 0.3 * cr, iceW);
+        tilt *= 1.0 - 0.88 * iceW;
+        gIce = iceW * tex * (1.0 - 0.6 * cr);
       }
     }
     diffuseColor.rgb = mix(diffuseColor.rgb, alb * vTint, tex);
@@ -1021,14 +1102,17 @@ ${G ? `      if (uFace.x >= 0.0) {
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 if (gRough >= 0.0) roughnessFactor = gRough;`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-normal = normalize((viewMatrix * vec4(gNW, 0.0)).xyz);`)
+normal = normalize((viewMatrix * vec4(gNW, 0.0)).xyz);
+// (a mirror seen along it, ice or standing water: never tilted so far off that it would show what lies under the horizon)
+{ float fl = max(gIce, gPool); if (fl > 0.0) { vec3 V = normalize(vViewPosition); normal = normalize(normal + V * max(0.0, 0.045 - dot(normal, V)) * fl * 1.3); } }`)
         // wet ground: a film of water, which reflects half what the material's usual surface does (water's F0 is
         // 0.02, not 0.04); it mirrors the sky, but low down it would mirror the hills and the trees, not the bright
         // sky the light comes from; and the water in the ruts is murky
         .replace('#include <aomap_fragment>', `#include <aomap_fragment>
 // (dry earth, turf and stone are rough to their own depth, their grains shading each other: at a low look they give
 // back little of the sky's glare a smooth sheet as rough would. With it red earth looked washed in pale blue, wine red)
-reflectedLight.indirectSpecular *= mix(0.3, 1.0, max(smoothstep(0.75, 0.4, gRough), gWet));
+reflectedLight.indirectSpecular *= mix(0.3, 1.0, max(smoothstep(0.75, 0.4, gRough), max(gWet, gIce)));
+reflectedLight.directSpecular += gSpark * reflectedLight.directDiffuse * 7.0;
 ${G ? `// the woods' shade out where the shadow maps end: each crown's, thrown away from the sun by its height off the ground
 {
   float sk = smoothstep(50.0, 76.0, distance(vWPos, cameraPosition));

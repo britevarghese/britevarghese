@@ -587,10 +587,35 @@ function cached(key, make) {
  * 3 summer performance (ribs between straight grooves, slanted shoulder blocks), 4 track semi-slick (a nearly smooth
  * face, two grooves on its inner side).
  */
+/** The steel on a tyre's tread: a winter tyre's studs, snow chains (null: none); turning with it, about x as the tyre is. */
+function treadSteel(r, w, tread) {
+  if (tread !== 7 && tread !== 8) return null;
+  return cached(`s${r.toFixed(3)}:${w.toFixed(3)}:${tread}`, () => {
+    const hw = w / 2, parts = [], put = (g, a, y) => { g.rotateY(-a); g.translate(0, 0, 0); parts.push(clean(g)); };
+    if (tread === 7) {
+      // (a hundred and some of them, scattered in rows that never line up)
+      const n = Math.round(2 * Math.PI * r / 0.11);
+      for (let i = 0; i < n; i++) for (let k = 0; k < 6; k++) {
+        const a = ((i + (k * 0.37) % 1) / n) * Math.PI * 2, y = hw * (-0.86 + k * 0.344), g = new THREE.CylinderGeometry(0.0022, 0.0042, 0.006, 6);
+        g.rotateZ(-Math.PI / 2); g.translate(r + 0.0012, y, 0); put(g, a);
+      }
+    } else {
+      // (ladder chains: a side chain round each shoulder, cross chains between them, slanted by turns)
+      const link = (x, y, z, dx, dy, dz, len, flat) => { const g = new THREE.TorusGeometry(0.011, 0.0034, 5, 8); g.scale(len / 0.022, 1, 1); if (flat) g.rotateX(Math.PI / 2); const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), new THREE.Vector3(dx, dy, dz).normalize()); g.applyQuaternion(q); g.translate(x, y, z); parts.push(clean(g)); };
+      const R = r + 0.004, Rs = r * 0.93, n = Math.round(2 * Math.PI * Rs / 0.04), m = Math.max(9, Math.round(2 * Math.PI * r / 0.2));
+      for (const s of [-1, 1]) for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; link(Math.cos(a) * Rs, s * hw * 1.02, Math.sin(a) * Rs, -Math.sin(a), 0, Math.cos(a), 0.034, i & 1); }
+      for (let i = 0; i < m; i++) {
+        const a0 = (i / m) * Math.PI * 2, slant = (i & 1 ? 1 : -1) * 0.1, c = Math.max(6, Math.round(w / 0.032));
+        for (let k = 0; k <= c; k++) { const t = k / c * 2 - 1, a = a0 + slant * t, e = Math.max(0, Math.abs(t) - 0.8) / 0.2, rr = R - e * (R - Rs); link(Math.cos(a) * rr, t * hw * 1.02, Math.sin(a) * rr, -Math.sin(a) * slant * 2, 1, Math.cos(a) * slant * 2, 0.034, k & 1); }
+      }
+    }
+    return mergeGeometries(parts);
+  });
+}
 function tireGeometry(r, w, tread = 0, bead = r) {
   return cached(`t${r.toFixed(3)}:${w.toFixed(3)}:${tread}:${bead.toFixed(3)}`, () => {
     // (its beads tucked in under the rim's lip, bead: no gap round the rim to see the ground through)
-    const hw = w / 2, rim = Math.min(r * 0.58, bead - 0.015), depth = [0.011, 0.02, 0.032, 0.008, 0.005, 0.009][tread] ?? 0.011;
+    const hw = w / 2, rim = Math.min(r * 0.58, bead - 0.015), depth = [0.011, 0.02, 0.032, 0.008, 0.005, 0.009, 0.01, 0.01, 0.02, 0.006][tread] ?? 0.011;
     const rc = r - depth;                                    // carcass under the lugs
     const prof = [[rim, -hw * 0.9], [rc * 0.9, -hw], [rc * 0.985, -hw * 0.85], [rc, -hw * 0.55], [rc, hw * 0.55], [rc * 0.985, hw * 0.85], [rc * 0.9, hw], [rim, hw * 0.9]]
       .map(([a, b]) => new THREE.Vector2(a, b));
@@ -650,7 +675,23 @@ function tireGeometry(r, w, tread = 0, bead = r) {
         lug(a, -hw * 0.94, C / n * 0.8, w * 0.1, 0.15);
         lug(a + Math.PI / n, hw * 0.94, C / n * 0.8, w * 0.1, -0.15);
       }
-    } else if (tread === 1) {
+    } else if (tread === 6 || tread === 7) {
+      // a winter tyre's: many small blocks, arrowed forward from the middle, every one of them cut across (its sipes: a
+      // block in three slices)
+      const n = Math.round(C / 0.05), P = C / n;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2;
+        for (const [y, wd, at, tilt] of [[-0.14, 0.13, 0, 0.5], [0.14, 0.13, 0, -0.5], [-0.46, 0.17, 0.3, 0.34], [0.46, 0.17, 0.3, -0.34], [-0.82, 0.18, 0.62, 0.12], [0.82, 0.18, 0.62, -0.12]]) {
+          for (const k of [-1, 0, 1]) lug(a + (at * P + k * P * 0.24) / r, hw * y, P * 0.2, w * wd, tilt, 0.94);
+        }
+      }
+    } else if (tread === 9) {
+      // a sand tyre's: smooth, with one steering rib round its middle and two low ones by its shoulders
+      for (const [y0, y1] of [[-0.09, 0.09], [-0.7, -0.6], [0.6, 0.7]]) {
+        const ring = [[rc, y0 * hw - 0.004], [r, y0 * hw + 0.004], [r, y1 * hw - 0.004], [rc, y1 * hw + 0.004]];
+        parts.push(clean(new THREE.LatheGeometry(ring.map(([a, b]) => new THREE.Vector2(a, b)), 72)));
+      }
+    } else if (tread === 1 || tread === 8) {
       // a mud-terrain's: big blocks either side of the middle, staggered and slanted, open voids between them; the
       // shoulder lugs wrapping onto the sidewall, long and short by turns
       const n = Math.round(C / 0.085), P = C / n;
@@ -1529,6 +1570,8 @@ export class TruckModel {
         const spin = new THREE.Group();
         knuckle.add(spin);
         const tire = new THREE.Mesh(tireGeometry(R, Wt, t.tread, rimR), tyreMaterial(M.tire, R));
+        const steel = treadSteel(R, Wt, t.tread);
+        if (steel) { const m = new THREE.Mesh(steel, M.satin); m.castShadow = t.tread === 8; tire.add(m); }
         // behind the rim's face, the brake's disc turning with it and the dust shield behind that: what is seen between
         // the spokes, not the ground behind the wheel
         const bead = Wt * 0.42, rotor = new THREE.Mesh(DISC, M.satin), shield = new THREE.Mesh(DISC, M.under);

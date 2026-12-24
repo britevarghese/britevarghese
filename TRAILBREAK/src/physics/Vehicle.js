@@ -68,6 +68,7 @@ const RUT_AHEAD = 0.45, RUT_STEP = 0.125, RUT_N = 4;
 const RUT_ROLL = 1.5;    // m/s: a tyre rolling slower is drawn into the rut ahead less (spinning on the spot, not at all)
 const SEEP = 0.12;                  // m/s: how fast soupy mud runs in under a tyre hanging in its hole
 const SLOP_G = 15000, SLOP_SU = 3000;   // N/m3 the weight, Pa the strength (undrained) of mud with no bottom (plough)
+const CHAIN_V = 14;       // m/s: the speed snow chains are made for
 const BELLY_AREA = 0.16;  // m2 of the floor or skid plate about each of the hull's points that does
 const UNDER_AREA = 0.03;  // m2 of a diff housing's or spring plate's underside that bears on soft ground
 // a tread in sticky mud (clog): its voids pack as it rolls through (CLOG_IN per metre of tread through it), and the
@@ -808,7 +809,9 @@ export class Vehicle {
       if (w.cxDamp * Math.abs(sx) > rx) w.cxDamp = Math.max(0, rx) / Math.abs(sx);
       if (w.cyDamp * Math.abs(vy) > ry) w.cyDamp = Math.max(0, ry) / Math.abs(vy);
       // rolling resistance (more in soft ground and in water; mud tyres and soft tyres roll harder on firm ground)
-      const crr = surf.rr * (surf.sink > 0 ? tyre.rrMul || 1 : tyre.rrFirm || 1) + surf.drag * w.sink * (surf.id === SURFACE.MUD ? (1 + w.sink / 0.3) / tyre.footL : 1) + (surf.visc || 0) * avx + (w.water > 0.15 ? 0.04 : 0) + (flat ? 0.09 : 0);
+      const crr = surf.rr * (surf.sink > 0 ? tyre.rrMul || 1 : tyre.rrFirm || 1) + surf.drag * w.sink * (surf.id === SURFACE.MUD ? (1 + w.sink / 0.3) / tyre.footL : 1) + (surf.visc || 0) * avx + (w.water > 0.15 ? 0.04 : 0) + (flat ? 0.09 : 0)
+        // (snow chains past the 50 km/h they are made for: slung out, hammering the ground)
+        + (tyre.chains && avx > CHAIN_V ? 0.012 * (avx - CHAIN_V) : 0);
       w.rr = crr * N;
       w.torque = -rw * w.Fshape + rw * w.cxDamp * vx - crr * N * rw * Math.tanh(w.omega * 2) - 0.6 * Math.tanh(w.omega);
       w.damp = w.cxDamp * rw * rw;
@@ -1360,7 +1363,7 @@ export class Vehicle {
     t.alphaPeak = s.alphaPeak * (1 + 0.45 * d);                // a soft sidewall: vague steering, slow to respond
     t.relaxY = s.relaxY * (1 + 0.5 * d);
     t.kappaPeak = s.kappaPeak * (1 + 0.25 * d);
-    t.footW = s.width * (1 + 0.25 * d);                        // footprint: wider and longer
+    t.footW = s.width * (1 + 0.25 * d) * (s.flot || 1);                        // footprint: wider and longer
     t.footL = 1 + 0.6 * d;
     t.digMul = 1 / ((1 + 0.25 * d) * (1 + 0.6 * d)) ** 1.5;    // and so digs in the slower: less weight on each cm2 of soil sheared
     t.rrFirm = (s.rrMul || 1) * (1 + 0.9 * d);                 // flexing carcass: drags on firm ground

@@ -16,6 +16,11 @@ import { REDLEDGES_ROUTES, redledgesGround } from './redledges.js';
 import { MAW_ROUTES, mawGround, MAW_RIVER, MAW_FORDS } from './maw.js';
 import { REDBACK_ROUTES, redbackGround, REDBACK_RIVER, REDBACK_FORDS } from './redback.js';
 import { TAILINGS_ROUTES, tailingsGround } from './tailings.js';
+import { GLASS_ROUTES, glassGround } from './glasslake.js';
+import { WHITEHORN_ROUTES, whitehornGround } from './whitehorn.js';
+import { SANDSEA_ROUTES, sandseaGround } from './sandsea.js';
+import { KETTLE_ROUTES, kettleGround } from './kettle.js';
+import { KAADU_ROUTES, KAADU_RIVER, KAADU_FORDS, kaaduGround } from './kaadu.js';
 
 // (a road keeps a few tens of metres in from an open edge of the world)
 const edge = (half, sides) => (x, z) => {
@@ -47,7 +52,7 @@ const deccanRoutes = Object.fromEntries(Object.entries(DECCAN_ROUTES).filter(([,
 // (the Wilds' rivers crossed only at their fords, but by a track that is laid up one, its waypoints along it)
 const ford = (pts, fords, w, runs = []) => (x, z) => (lineD(pts, x, z) < w && !fords.some(([fx, fz]) => Math.hypot(x - fx, z - fz) < 26) && !runs.some(([rx, rz, r]) => Math.hypot(x - rx, z - rz) < r) ? 25 : 0);
 const wildLake = lakeCost(LAKE, 1.35), mudRiver = ford(MUDWATER_RIVER, MUDWATER_FORDS, 20, [[190, -315, 150], [0, -190, 90]]), creek = ford(CREEK, CREEK_FORDS, 13, [[-110, 310, 170], [-110, 470, 140]]);
-const mawRiver = ford(MAW_RIVER, MAW_FORDS, 20), redRiver = ford(REDBACK_RIVER, REDBACK_FORDS, 16);
+const kaaduRiver = ford(KAADU_RIVER, KAADU_FORDS, 18), mawRiver = ford(MAW_RIVER, MAW_FORDS, 20), redRiver = ford(REDBACK_RIVER, REDBACK_FORDS, 16);
 const laid = (routes) => Object.fromEntries(Object.entries(routes).filter(([, r]) => !r.points));
 
 export const ROUTED = [
@@ -58,6 +63,11 @@ export const ROUTED = [
   { id: 'maw', half: 1024, ground: mawGround, routes: laid(MAW_ROUTES), avoid: mawRiver },
   { id: 'redback', half: 1024, ground: redbackGround, routes: laid(REDBACK_ROUTES), avoid: redRiver },
   { id: 'tailings', half: 1024, ground: tailingsGround, routes: laid(TAILINGS_ROUTES) },
+  { id: 'glasslake', half: 1024, ground: glassGround, routes: laid(GLASS_ROUTES) },
+  { id: 'whitehorn', half: 1024, ground: whitehornGround, routes: laid(WHITEHORN_ROUTES) },
+  { id: 'sandsea', half: 1024, ground: sandseaGround, routes: laid(SANDSEA_ROUTES) },
+  { id: 'kettle', half: 1024, ground: kettleGround, routes: laid(KETTLE_ROUTES) },
+  { id: 'kaadu', half: 1024, ground: kaaduGround, routes: laid(KAADU_ROUTES), avoid: kaaduRiver },
   { id: 'korlai', half: KORLAI.half, ground: korlaiGround, routes: KORLAI_ROUTES, load: () => COAST.load(), avoid: (x, z, h) => (h < 0.8 ? 40 : 0) + northEdge(x, z) },
   { id: 'borli', half: BORLI.half, ground: borliGround, routes: BORLI_ROUTES, load: () => COAST.load(), avoid: (x, z) => borliLake(x, z) + northEdge(x, z) },
   { id: 'tableland', half: TABLELAND.half, ground: tableGround, routes: TABLE_ROUTES, load: () => COAST.load(), avoid: northEdge },

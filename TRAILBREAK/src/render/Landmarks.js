@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { KERALA_BUILD } from './KeralaBuildings.js';
 import { FORT, fortPlan } from '../world/Fort.js';
 import { Builder, MAT, sawnEnds, paint } from './Builder.js';
-import { photo } from './Photos.js';
+import { photo, PHOTOS } from './Photos.js';
 import { flames } from './Yard.js';
 import { houseKind } from '../world/Yards.js';
 
@@ -17,6 +17,11 @@ const mat = {
   chink: photo('plaster', { color: 0x9a917f, foot: 0.4, worn: 0.8 }), sawn: sawnEnds(0xe6d6c4),
   // squared timber, single boards, boarded walls, a deck
   timber: photo('planks', { gain: 2.2, color: 0xb8977a, lay: 'grain', scale: 0.8, foot: 0.3 }), board: photo('boards', { gain: 1.8, color: 0xd8c0a4, lay: 'grain', foot: 0.3 }), siding: photo('planks', { gain: 1.9, color: 0xc09a78, foot: 0.2 }),
+  // mud plaster over mud brick; fired clay; goat hair cloth, woven in strips
+  adobe: photo('plaster', { gain: 1.25, color: 0xc79a6c, foot: 0.55, worn: 0.5 }), clay: new THREE.MeshStandardMaterial({ color: 0x9a5a38, roughness: 0.85 }),
+  goat: photo('canvas' in PHOTOS ? 'canvas' : 'plaster', { gain: 0.7, color: 0x3a2f28, foot: 0, worn: 0.3, side: THREE.DoubleSide }),
+  // snow lying on something: soft, even, a breath of blue
+  snow: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.85 }),
   deck: photo('boards', { gain: 1.7, color: 0xbcaa98, foot: 0, worn: 0.8 }), pale: photo('lumber', { color: 0xf0dcc0, lay: 'grain', foot: 0, worn: 0.2 }), bark: photo('bark', { gain: 1.35, lay: 'grain', color: 0xd8c8b4, foot: 0.4 }),
   green: photo('planks', { gain: 1.6, color: 0x5f8a6c, lay: 'grain', foot: 0.1, relief: 0.8 }),
   // roofs and walls of sheet; cedar shingles
@@ -54,6 +59,31 @@ function signTexture(text, w = 1024, h = 192) {
   x.fillStyle = 'rgba(12,6,2,0.8)'; x.fillText(text, w / 2 - 2, h / 2 + 1); x.fillStyle = '#efe2c2'; x.fillText(text, w / 2, h / 2 + 4);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
+}
+
+/** A mud-brick box about (x, z): walls, parapet, the ends of its palm beams; `broken`: its roof gone, its walls fallen away. */
+function adobe(B, x, z, W, D, H, r, broken = false) {
+  const T = 0.42;
+  if (broken) {
+    // (what is left of the walls, a height of its own every metre)
+    for (const [ax, az, len, turn] of [[0, D / 2, W, 0], [0, -D / 2, W, 0], [W / 2, 0, D, 1], [-W / 2, 0, D, 1]]) { const n = Math.round(len / 0.7); for (let i = 0; i < n; i++) { const u = (i + 0.5) / n * len - len / 2, h = H * (0.35 + 0.5 * Math.abs(Math.sin(i * 0.83 + ax + r(3) * 3)) + 0.12 * r(i + 11)); if (turn === 0 && az > 0 && Math.abs(u) < 0.6) continue; B.box(mat.adobe, turn ? T : len / n + 0.02, h + 0.4, turn ? len / n + 0.02 : T, x + ax + (turn ? 0 : u), h / 2 - 0.2, z + az + (turn ? u : 0)); } }
+    for (let i = 0; i < 9; i++) { const g = new THREE.DodecahedronGeometry(0.3 + 0.14 * r(i + 40), 0); g.scale(1, 0.55, 1); delete g.parameters; B.put(mat.adobe, g, x + (W / 2 + 0.5) * r(i + 50), 0.08, z + (D / 2 + 0.6) * r(i + 60), r(i)); }
+    return;
+  }
+  const g = new THREE.BoxGeometry(W, H + 0.8, D, 6, 3, 5), p = g.attributes.position; delete g.parameters;
+  // (battered: a hand wider at the foot than at the top; no wall quite true)
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i) / (H + 0.8) + 0.5, k = 1 + 0.045 * (1 - y) + 0.006 * Math.sin(p.getX(i) * 2.1 + y * 5) * (y < 1 ? 1 : 0); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); }
+  g.computeVertexNormals(); B.put(mat.adobe, g, x, (H + 0.8) / 2 - 0.6, z);
+  // the parapet, rounded over
+  for (const s of [-1, 1]) { B.cyl(mat.adobe, 0.2, 0.2, W + 0.1, x, H + 0.24, z + s * (D / 2 - 0.16), 10, 0, Math.PI / 2); B.cyl(mat.adobe, 0.2, 0.2, D + 0.1, x + s * (W / 2 - 0.16), H + 0.24, z, 10, Math.PI / 2); for (const q of [-1, 1]) B.put(mat.adobe, new THREE.SphereGeometry(0.27, 10, 8), x + s * (W / 2 - 0.16), H + 0.3, z + q * (D / 2 - 0.16)); }
+  for (let u = -W / 2 + 0.7; u < W / 2 - 0.4; u += 0.92) for (const s of [-1, 1]) B.pole(mat.log, 0.075, 0.07, [x + u, H - 0.28, z + s * (D / 2 - 0.1)], [x + u, H - 0.3, z + s * (D / 2 + 0.34 + 0.05 * r(u * 7))], 7);
+}
+/** What a map whose build is 'adobe' puts up for the usual buildings. */
+const ADOBE = { station: 'mudstation', cabin: 'mudhouse' };
+/** An earthenware jar, r its belly's radius. */
+function jar(B, x, y, z, r) {
+  const g = new THREE.LatheGeometry([[0, 0], [0.55, 0], [0.9, 0.5], [1, 1.0], [0.8, 1.6], [0.42, 1.95], [0.46, 2.2], [0.36, 2.2], [0.3, 1.95]].map(([a, b]) => new THREE.Vector2(a * r, b * r)), 14); delete g.parameters;
+  B.put(mat.clay, g, x, y, z);
 }
 
 const BUILD = {
@@ -258,6 +288,99 @@ const BUILD = {
     lamp.position.set(0, H + 1.4, 0);
     g.add(lamp);
     return g;
+  },
+  // the desert's buildings (a map's build: 'adobe'): mud brick plastered with mud, thick walls battered a little, small
+  // deep windows, palm beams run out through them, a flat roof inside a parapet worn round at its corners
+  mudhouse(L) {
+    const B = new Builder(), r = (k) => B.roll(k + Math.round(Math.abs(L.x * 3 + L.z))), W = 7.2 + r(1), D = 5.4 + 0.6 * r(2), H = 3.1, broken = L.ruin;
+    adobe(B, 0, 0, W, D, H, r, broken);
+    if (!broken) {
+      B.on(0, 0, D / 2 + 0.02, 0, () => { B.door(0.95, 1.95, -0.6, 0.08, { leaf: mat.greenDoor || mat.green, casing: mat.timber, step: mat.concrete }); B.window(0.6, 0.65, 1.7, 1.7, { casing: mat.timber, sash: mat.timber }); B.lantern(0.35, 1.95); });
+      B.on(W / 2 + 0.02, 0, 0, Math.PI / 2, () => B.window(0.55, 0.6, 0, 1.75, { casing: mat.timber, sash: mat.timber }));
+      // a ladder to the roof, a bench along the wall, water jars, a reed shade on poles
+      B.pole(mat.timber, 0.04, 0.035, [-W / 2 - 0.75, 0, -0.6], [-W / 2 - 0.12, H + 0.9, -0.6], 6); B.pole(mat.timber, 0.04, 0.035, [-W / 2 - 0.75, 0, -0.1], [-W / 2 - 0.12, H + 0.9, -0.1], 6);
+      for (let i = 1; i < 11; i++) B.pole(mat.timber, 0.02, 0.02, [-W / 2 - 0.75 + 0.057 * i, 0.36 * i, -0.64], [-W / 2 - 0.75 + 0.057 * i, 0.36 * i, -0.06], 5);
+      B.box(mat.adobe, 2.4, 0.42, 0.5, 2.1, 0.21, D / 2 + 0.3);
+      jar(B, 0.9, 0, D / 2 + 0.42, 0.3); jar(B, 1.0, 0.42, D / 2 + 0.3, 0.17);
+      for (const x of [-W / 2 + 0.3, -W / 2 + 2.3]) B.pole(mat.log, 0.055, 0.045, [x, 0, D / 2 + 2.3], [x, 2.35, D / 2 + 2.3], 7);
+      B.pole(mat.log, 0.05, 0.05, [-W / 2 + 0.1, 2.38, D / 2 + 2.3], [-W / 2 + 2.5, 2.38, D / 2 + 2.3], 7);
+      for (let i = 0; i < 9; i++) B.pole(mat.timber, 0.022, 0.018, [-W / 2 + 0.15 + i * 0.29, 2.62, D / 2 - 0.05], [-W / 2 + 0.15 + i * 0.29 + 0.05 * r(i + 30), 2.4, D / 2 + 2.6], 5);
+      B.slope(mat.thatch || mat.board, 2.55, 0.05, -W / 2 + 1.3, 2.68, D / 2 - 0.05, 2.45, D / 2 + 2.55);
+    }
+    return B.build(L);
+  },
+  mudstation(L) {
+    const B = new Builder(), r = (k) => B.roll(k + 5);
+    adobe(B, 0, 0, 11, 8, 3.7, r); adobe(B, -7.2, -1.2, 4.6, 4.8, 3.0, r); adobe(B, 4.1, -2.4, 3.4, 3.4, 6.3, r);
+    B.on(0, 0, 4.02, 0, () => {
+      B.door(1.2, 2.2, 0, 0.1, { leaf: mat.board, casing: mat.timber, step: mat.concrete });
+      for (const x of [-3.4, -1.9, 1.9, 3.4]) B.window(0.75, 0.95, x, 1.8, { casing: mat.timber, sash: mat.timber, bars: [2, 3] });
+      for (const x of [-0.95, 0.95]) B.lantern(x, 2.15);
+    });
+    for (const s of [-1, 1]) B.on(s * 5.52, 0, 0.8, s * Math.PI / 2, () => B.window(0.7, 0.9, 0.4, 1.8, { casing: mat.timber, sash: mat.timber, bars: [2, 3] }));
+    B.on(4.1, 0, -0.69, 0, () => B.window(0.5, 0.7, 0, 5.2, { casing: mat.timber, sash: mat.timber }));
+    // the arcade before it: five square piers, a beam, palm rafters and matting over them
+    for (let i = 0; i < 6; i++) { const x = -5.2 + i * 2.08; B.box(mat.adobe, 0.46, 2.6, 0.46, x, 1.3, 7.2); B.box(mat.adobe, 0.6, 0.18, 0.6, x, 2.62, 7.2); }
+    B.box(mat.timber, 11.2, 0.22, 0.2, 0, 2.82, 7.2);
+    for (let x = -5.3; x <= 5.31; x += 0.62) B.pole(mat.log, 0.05, 0.045, [x, 3.14, 3.9], [x, 2.98, 7.75], 7);
+    B.slope(mat.board, 11.4, 0.05, 0, 3.22, 3.9, 3.05, 7.85);
+    B.box(mat.concrete, 11.6, 0.14, 3.6, 0, 0.05, 5.7);
+    B.box(mat.adobe, 2.8, 0.45, 0.55, -3.6, 0.32, 4.4); B.box(mat.adobe, 2.8, 0.45, 0.55, 3.6, 0.32, 4.4); jar(B, 1.55, 0.12, 4.5, 0.34); jar(B, -1.6, 0.12, 4.45, 0.28); jar(B, 5.0, 0.12, 6.6, 0.36);
+    // the tank on the roof, its pipe; an aerial
+    B.cyl(mat.white, 0.75, 0.75, 1.3, -2.6, 4.55, -1.6, 16); B.cyl(MAT.steel, 0.78, 0.78, 0.05, -2.6, 5.22, -1.6, 16); B.pole(MAT.steel, 0.03, 0.03, [-1.9, 4.0, -1.6], [-1.9, 0.2, -4.06], 6); B.pole(MAT.steel, 0.025, 0.015, [2.0, 3.9, -3.2], [2.0, 8.2, -3.2], 6);
+    const g = B.build(L);
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.86, 0.07), new THREE.MeshStandardMaterial({ map: signTexture((L.sign || 'Station').toUpperCase()), roughness: 0.8 }));
+    sign.position.set(0, 3.62, 4.12); g.add(sign);
+    return g;
+  },
+  // a herder's tent: black goat hair cloth in strips over two rows of poles, guyed out, its front open to the shade
+  tent(L) {
+    const B = new Builder(), cloth = mat.goat, W = 6.4, D = 4.2, G = new THREE.PlaneGeometry(W, D, 24, 14); G.rotateX(-Math.PI / 2);
+    const P = G.attributes.position, top = (x, z) => { const u = x / (W / 2), v = z / (D / 2), pole = Math.max(...[-0.62, 0, 0.62].map((p) => Math.exp(-((u - p) ** 2) * 26))); return 1.35 + (0.72 + 0.22 * pole) * (1 - Math.abs(v) ** 1.7) - 0.75 * Math.max(0, -v) ** 3 - 0.2 * Math.abs(u) ** 4; };
+    for (let i = 0; i < P.count; i++) P.setY(i, top(P.getX(i), P.getZ(i)));
+    G.computeVertexNormals(); delete G.parameters; const under = G.clone(); under.index.array.reverse(); under.computeVertexNormals(); delete under.parameters;
+    B.put(cloth, G, 0, 0, 0); B.put(cloth, under, 0, -0.02, 0);
+    for (const u of [-0.62, 0, 0.62]) { B.pole(mat.log, 0.045, 0.04, [u * W / 2, 0, 0], [u * W / 2, top(u * W / 2, 0), 0], 7); B.pole(mat.log, 0.035, 0.03, [u * W / 2, 0, D / 2 - 0.05], [u * W / 2, top(u * W / 2, D / 2), D / 2 - 0.05], 7); }
+    for (const [x, z] of [[-1, -1], [-0.4, -1], [0.4, -1], [1, -1], [-1, 1], [-0.4, 1], [0.4, 1], [1, 1], [-1.0, 0], [1.0, 0]]) { const a = [x * W / 2, top(x * W / 2, z * D / 2), z * D / 2], b = [x * W / 2 + (Math.abs(x) === 1 ? x * 1.5 : 0), 0.02, z * D / 2 + z * 1.6]; B.pole(mat.timber, 0.008, 0.008, a, b, 4); B.pole(mat.timber, 0.02, 0.015, [b[0], -0.1, b[2]], [b[0] + 0.05 * x, 0.22, b[2] + 0.06 * z], 5); }
+    // rugs, cushions, a chest, the tea things by a ring of stones
+    B.box(mat.redwash, 2.4, 0.03, 1.7, -1.1, 0.02, -0.2, 0.05); B.box(mat.goat, 2.0, 0.035, 1.5, 1.4, 0.02, -0.1, -0.06); for (const [x, z] of [[-2.0, -0.9], [-1.2, -1.0], [-0.4, -0.95], [1.1, -0.9]]) B.box(mat.redwash, 0.6, 0.2, 0.4, x, 0.13, z, 0.1 * B.roll(x * 9));
+    B.box(mat.board, 0.95, 0.5, 0.5, 2.4, 0.27, -1.0, -0.2); jar(B, 2.5, 0, 0.6, 0.24);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, g = new THREE.DodecahedronGeometry(0.12 + 0.03 * B.roll(i), 0); delete g.parameters; B.put(mat.stone, g, 0.4 + Math.cos(a) * 0.38, 0.05, 3.2 + Math.sin(a) * 0.38); }
+    B.cyl(MAT.iron, 0.07, 0.1, 0.17, 0.4, 0.16, 3.2, 10);
+    return B.build(L);
+  },
+  // a well: its stone ring, two forked posts, the beam and its wheel, the rope and the bucket, a trough for the camels
+  well(L) {
+    const B = new Builder();
+    for (let i = 0; i < 14; i++) for (let k = 0; k < 3; k++) { const a = (i + (k & 1) * 0.5) / 14 * Math.PI * 2; B.box(mat.stone, 0.46, 0.27, 0.32, Math.cos(a) * 1.0, 0.13 + k * 0.265, Math.sin(a) * 1.0, -a + Math.PI / 2, 0, 0, B.roll(i * 3 + k) * 0.12); }
+    B.cyl(MAT.rubber, 0.85, 0.85, 0.04, 0, 0.35, 0, 18);
+    for (const s of [-1, 1]) { B.pole(mat.log, 0.09, 0.075, [s * 1.35, -0.2, 0], [s * 1.2, 2.15, 0], 8); B.pole(mat.log, 0.045, 0.035, [s * 1.22, 1.9, 0], [s * 1.22, 2.45, 0.25], 6); B.pole(mat.log, 0.045, 0.035, [s * 1.22, 1.9, 0], [s * 1.22, 2.45, -0.25], 6); }
+    B.pole(mat.log, 0.07, 0.07, [-1.6, 2.25, 0], [1.6, 2.25, 0], 8); B.cyl(mat.board, 0.26, 0.26, 0.1, 0, 2.15, 0, 16, 0, Math.PI / 2);
+    B.pole(mat.timber, 0.012, 0.012, [0, 2.1, 0.25], [0.3, 0.95, 0.5], 5); B.cyl(MAT.steel, 0.15, 0.11, 0.24, 0.32, 0.88, 0.52, 12);
+    B.box(mat.concrete, 2.6, 0.42, 0.75, 0.2, 0.2, 2.2); B.box(MAT.rubber, 2.36, 0.03, 0.52, 0.2, 0.405, 2.2);
+    return B.build(L);
+  },
+  // an ice fisher's hut out on the lake: a plank box on two timber runners that a truck drags out in December, its
+  // stove pipe, snow on the roof, a hole in the ice beside it with a tip-up over it, a sledge and a crate
+  icehut(L) {
+    const B = new Builder(), wall = [mat.redwash, mat.board, mat.green, mat.siding][Math.abs(Math.round(L.x + L.z)) % 4];
+    for (const s of [-1, 1]) { B.box(mat.timber, 3.1, 0.16, 0.14, 0, 0.09, s * 0.75); B.box(mat.timber, 0.4, 0.14, 0.14, 1.66, 0.17, s * 0.75, 0, 0.45); }
+    B.box(mat.board, 2.5, 0.08, 1.9, 0, 0.21, 0); B.box(wall, 2.4, 1.85, 1.8, 0, 1.15, 0);
+    for (const x of [-1.2, 1.2]) for (const z of [-0.9, 0.9]) B.box(mat.timber, 0.09, 1.9, 0.09, x, 1.17, z);
+    // (a shed roof, pitched to the back, the snow lying a hand deep on it)
+    B.box(mat.tin, 2.8, 0.05, 2.3, 0, 2.2, 0, 0, 0.12); B.box(mat.snow, 2.76, 0.17, 2.24, 0, 2.31, 0, 0, 0.12);
+    B.on(0, 0, 0.9, 0, () => { B.door(0.75, 1.6, -0.5, 0.25, { leaf: mat.board, casing: mat.timber, light: false }); B.window(0.5, 0.45, 0.6, 1.45, { casing: mat.timber, sash: MAT.trim }); });
+    B.on(1.2, 0, 0, Math.PI / 2, () => B.window(0.45, 0.4, 0, 1.45, { casing: mat.timber, sash: MAT.trim }));
+    B.pole(MAT.iron, 0.055, 0.055, [-0.75, 2.1, -0.4], [-0.75, 3.0, -0.4], 8); B.cyl(MAT.iron, 0.03, 0.11, 0.1, -0.75, 3.06, -0.4, 8);
+    // the hole, dark water in it and the ice bored out of it heaped round; the tip-up, its line and flag
+    const hx = 0.4, hz = 2.5; B.cyl(MAT.iron, 0.15, 0.15, 0.03, hx, 0.02, hz, 14);
+    for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + B.roll(i), g = new THREE.DodecahedronGeometry(0.1 + 0.05 * B.roll(i + 20), 0); g.scale(1, 0.5, 1); delete g.parameters; B.put(mat.snow, g, hx + Math.cos(a) * 0.3, 0.03, hz + Math.sin(a) * 0.3, a); }
+    B.box(mat.timber, 0.6, 0.03, 0.04, hx, 0.09, hz); B.pole(MAT.iron, 0.006, 0.004, [hx, 0.1, hz], [hx + 0.12, 0.75, hz], 5); B.box(mat.redwash, 0.14, 0.1, 0.006, hx + 0.19, 0.7, hz);
+    // a stool, a crate for the catch, and the sledge it all came on
+    B.box(mat.board, 0.38, 0.05, 0.3, hx - 0.55, 0.4, hz + 0.2, 0.3); for (const [x, z] of [[-0.14, -0.1], [0.14, -0.1], [-0.14, 0.1], [0.14, 0.1]]) B.box(mat.timber, 0.04, 0.4, 0.04, hx - 0.55 + x, 0.2, hz + 0.2 + z);
+    B.box(mat.board, 0.6, 0.3, 0.4, -1.0, 0.16, 1.9, 0.5);
+    for (const s of [-1, 1]) B.box(mat.timber, 1.5, 0.07, 0.05, -2.3, 0.05, 0.4 + s * 0.25, 0.2); for (let i = 0; i < 5; i++) B.box(mat.board, 0.1, 0.03, 0.62, -2.9 + i * 0.3, 0.13, 0.4, 0.2);
+    return B.build(L);
   },
   mast(L) {
     const B = new Builder();
@@ -572,9 +695,10 @@ void main() {
       const L0 = this.todo.shift();
       if (L0.kind === 'thing') { const B = new Builder(); YARD[L0.thing](B, L0); this.group.add(this.lit(B.build(L0), `${L0.thing} ${L0.x.toFixed(1)},${L0.z.toFixed(1)}`)); if (performance.now() - t0 > ms) break; continue; }
       const L = L0.type === 'station' && !L0.sign ? { ...L0, sign: world.map.station.name } : L0;
+      const made = world.map.build === 'adobe' ? ADOBE[L.type] || L.type : L.type;
       // (Kerala's style of a building where it has one, or a building only Kerala has)
       const kerala = KERALA_BUILD[L.type] && (L.style === 'kerala' || !BUILD[L.type]);
-      const b = kerala ? KERALA_BUILD[L.type](new Builder(), L, L.type === 'house' ? houseKind(L0, world.landmarks) : undefined) : BUILD[L.type]?.(L, world);
+      const b = kerala ? KERALA_BUILD[L.type](new Builder(), L, L.type === 'house' ? houseKind(L0, world.landmarks) : undefined) : BUILD[made]?.(L, world);
       if (b) {
         this.group.add(this.lit(b, `${L.type} ${Math.round(L.x)},${Math.round(L.z)}`));
         if (b.userData.flag) this.flags.push(b.userData);

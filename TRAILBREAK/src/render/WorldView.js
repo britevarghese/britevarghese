@@ -18,7 +18,7 @@ import { Water } from './Water.js';
 import { RoadMarkings } from './RoadMarkings.js';
 import { RoadWear } from './RoadWear.js';
 import { Landmarks } from './Landmarks.js';
-import { photosReady, smallPhotos } from './Photos.js';
+import { photosReady, smallPhotos, setGround } from './Photos.js';
 import { loadYard } from './Yard.js';
 import { BreakView } from './BreakView.js';
 import { BEACON_STRIDE } from '../world/OpenWorld.js';
@@ -166,6 +166,7 @@ export class RegionView {
     for (const m of [v.water.mesh, v.water.sea, marks.mesh, wear.mesh]) onCardOnly(m);
     await tick();
     // (the start map's at once, on the loading screen: a little at a time is for the maps that come in while you drive)
+    setGround({ snowed: (W.map.snowLine ?? 1e6) < -100 });
     smallPhotos(renderer.quality === 'low');
     v.landmarks = slice === Infinity ? new Landmarks(W, v.group) : await Landmarks.create(W, v.group, tick);
     await photosReady();                                              // (what they are made of: render/Photos.js)

@@ -152,11 +152,19 @@ ${ledge ? `  // in the shadow of the recess under the lip; and desert varnish, i
   // standing in snow (aWater under -1.5e4 says so, and how much of it: Rocks): it lies on whatever looks up, deep and
   // smooth on the flat tops, broken along their edges, and has drifted up against the foot
   if (vWater < -1.5e4) {
-    float much = clamp(-vWater * 1e-4 - 2.0, 0.0, 1.0), brk = rn(vRPos.xz * 2.3 + vRPos.y) * 0.6 + rn(vRPos.xz * 9.0) * 0.4 - 0.5;
+    bool ice = vWater < -3.9e4;
+    if (ice) {
+      // (lake ice stood on end: clear and dark in its depth, white along its broken edges and where it is full of air)
+      float air = smoothstep(0.35, 0.8, rn(vRPos.xz * 1.7 + vRPos.y * 2.3) * 0.6 + rn(vRPos.xy * 6.0) * 0.4), rim = pow(1.0 - abs(dot(normalize(cameraPosition - vRPos), n)), 2.0);
+      float lum = dot(c, vec3(0.3333)) / max(dot(uRockAvg, vec3(0.3333)), 0.02);
+      c = mix(vec3(0.10, 0.27, 0.34), vec3(0.52, 0.68, 0.74), clamp(air + 0.45 * rim, 0.0, 1.0)) * (0.8 + 0.3 * min(lum, 1.6));
+      gRockN = normalize(mix(gRockN, n, 0.55)); gWet = 0.85;
+    }
+    float much = clamp((ice ? -vWater - 2e4 : -vWater) * 1e-4 - 2.0, 0.0, 1.0), brk = rn(vRPos.xz * 2.3 + vRPos.y) * 0.6 + rn(vRPos.xz * 9.0) * 0.4 - 0.5;
     float lies = smoothstep(0.0, 0.16, n.y + 0.25 * (gRockN.y - n.y) + brk * 0.45 - mix(0.95, 0.52, much));
     lies = max(lies, much * smoothstep(-0.06, -0.22, vRY + brk * 0.16));
     vec3 sn = texture(uGC, vec3(vec2(vRPos.x, -vRPos.z) * uSnowG.w, uSnowL)).rgb * uSnowG.rgb;
-    c = mix(c, sn, lies);
+    c = mix(c, sn, lies); gWet *= 1.0 - lies;
     gRockN = normalize(mix(gRockN, normalize(n + vec3(0.0, 0.7, 0.0)), lies));
   }`}
   diffuseColor.rgb *= c;
@@ -225,6 +233,8 @@ export class Rocks {
       let n = 0;
       for (let j = 0; j < 8; j += 2) if (world.surfaceId(b.x + SHORE[j] * b.rx, b.z + SHORE[j + 1] * b.rz) === SURFACE.SNOW) n++;
       if (n) this.waters[i] = -2e4 - 2500 * n;
+      // (a block of ice, not of stone, where the map says so, map.iceBlocks: under -40000, and its snow as before)
+      if (world.map.iceBlocks?.(b.x, b.z)) this.waters[i] = Math.min(this.waters[i], -2e4) - 2e4;
     });
     this.half = world.half ?? Infinity;
     this.last = new THREE.Vector3(1e9, 0, 1e9);

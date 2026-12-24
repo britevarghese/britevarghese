@@ -9,7 +9,12 @@ of **Red Ledges**, and **High Fell**'s moor, scree, frozen tarn and snow. Everyo
 of hill forest in the rains, none of it ever dry: **the Maw**, a basin of mud with no bottom; **Redback**'s clay gullies
 and landslide; and **the Tailings**, a drowned mine.
 
-The third world, **Coast to Snow**, is a big road-and-trail **Open World**, 12 km across and filled edge to edge like a Forza map, driven from the sea to the snow with no
+**Frostline** ([more](#frostline-ice-and-deep-snow)) is ice and snow: a frozen lake to race on and a mountain of powder over it, with winter
+tyres, studs and chains to fit. **Sunhammer** ([more](#sunhammer-the-desert)) is desert: dunes, a salt lake, a wadi. **Kaadu**
+([more](#kaadu-the-rainforest-and-its-animals)) is rainforest, where elephants, tigers and eight other kinds of animal live by
+their own small language model, and cross the track when they decide to.
+
+The sixth world, **Coast to Snow**, is a big road-and-trail **Open World**, 12 km across and filled edge to edge like a Forza map, driven from the sea to the snow with no
 loading screen on the way (see [The open world](#the-open-world)). Every map the game had is in it, each where it
 stands: **Ashwood Valley** (mountain trails, a river with fords, a mud bog, a rock garden, snow on the peaks), the
 **Kerala Ghats** (tea estates on misty hills, a waterfall, flooded paddy fields, red laterite tracks through rubber and
@@ -90,7 +95,7 @@ server, so it plays offline and keeps its saves between launches.
    Resume goes back.
 
 **All of it is on your PC.** The installer holds the whole game: every truck, sound and picture, the people's minds, and all
-21 maps ready built (`tools/maps.mjs` builds them where the installer is made; some 510 MB on your disk). Before 0.1.41 the maps
+26 maps ready built (`tools/maps.mjs` builds them where the installer is made; some 650 MB on your disk). Before 0.1.41 the maps
 were the one thing that wasn't: each PC built them for itself the first time, and again after an update that changed them.
 Playing needs no internet; it is only for updates and for playing with friends elsewhere. What earlier versions had built
 and kept is cleared away.
@@ -218,6 +223,7 @@ Without the Blueprint: **New > Web Service** with this repository, branch `claud
 | 2WD / 4WD | 4 | D-pad left |
 | Diff lockers (if fitted): open, rear, front + rear | X | D-pad down |
 | Tyre pressure: air down (stopped) / back up | P | |
+| Horn (animals hear it too) | O | |
 | Garage (parts are fitted at the station; at the garage it first mends any damage) | U | |
 | Disconnect the front anti-roll bar | B | |
 | Gearbox AUTO / MANUAL (manual: Shift up, Ctrl down; a steering wheel's paddles and H-shifter, below) | G | |
@@ -1820,6 +1826,60 @@ hang a truck up on. Straddle them with a wheel on the middle, or go in and keep 
 
 Each of the tracks was driven end to end by the test driver in a Wrangler with the Mud bogger build at 14 psi, hooking on
 to the nearest trunk whenever it was stuck. `test/ultra.test.mjs` checks the rest.
+
+## Frostline: ice and deep snow
+
+`src/world/maps/frost.js`, two maps joined: **Glass Lake** (`glasslake.js`), a lake over a kilometre across frozen from shore to
+shore, with an ice road between snow banks, a race ring scraped on the ice and a ridge where the sheet has buckled; and
+**Whitehorn** (`whitehorn.js`), the mountain over it: a pass between ploughed walls, a glacier with crevasses across it, slopes of
+powder nobody has driven.
+
+- **Ice** grips about a tenth of what tarmac does. Measured on the game's own physics, a Thar stops from 40 km/h on the lake in 69 m
+  on all-terrains, 48 m on winter tyres, 34 m on studs, 29 m in chains. From a standstill it climbs 8% of ice on all-terrains, 16% on
+  studs, 20% in chains; on packed snow 25%, 35% and 40% (`test/winter.test.mjs` keeps the order of it).
+- **Snow** lies by the wind: thin on the backs, deep in the lee (`snowland.js drifted`, `World.powderAt`), trodden hard on the tracks. A
+  truck sinks in it by what its tyres press on it with: in snow five times as loose as it packs, a stock Thar goes nowhere at 30 psi
+  and floats off at 6 (**P** lets the tyres down).
+- **Tyres for it** (`src/physics/Upgrades.js` TREADS, in the garage under Suspension and tyres): *winter* (siped), *studded winter*,
+  *snow chains* (best on snow and ice, slow and rough anywhere else, not made for more than 50 km/h) and, for the dunes, a *sand tyre*.
+  They are drawn as they are: the sipes, the studs, the chains' links.
+- Its bad weather is snow, not rain (a world's `storm`). The snow's drifts, ripples and glitter and the ice's cracks and depth are
+  drawn by `src/render/Terrain.js`; the snow-laden spruce is made by `tools/snowtrees.py`.
+
+A test driver with no winch got every track graded 2 or 3 done on winter tyres at 14 psi, but for the Pass Road, where it slid off
+into a drift 130 m from the end (in chains, at 6 psi, it got through). The tracks graded 5 (Frostbite, the Blue Wall, the Crevasse Field, Overflow, Powder Bowl, Unbroken) stopped it on some or all of
+the tyres: they are for chains, very low pressures and the winch. No person has driven any of them yet.
+
+## Sunhammer: the desert
+
+`src/world/maps/dunes.js`: **the Sand Sea** (`sandsea.js`), rows of dunes with a hard windward side and a loose slip face, a star dune
+ninety metres high, a gravel corridor between them; and **Kettle Flats** (`kettle.js`), a salt lake to go flat out on with a crust you
+can fall through in the middle, a walled wadi and a plateau of sharp stone. Loose sand works as deep snow does (`sandland.js dunes`): at
+road pressure a stock truck stops in it, at 12 psi it goes. A sand tyre stands higher in it than lugs do. Bad weather is a sandstorm.
+
+## Kaadu: the rainforest and its animals
+
+`src/world/maps/kaadu.js`: a river, two pools, a salt lick, bamboo, and about a hundred animals: elephants, tigers, leopards, chital,
+sambar, gaur, wild boar, langurs, peafowl and junglefowl, in herds and families (`KAADU.wild`).
+
+**They think for themselves.** Each has a small language model of the animals' own (0.7 million weights, 0.7 MB,
+`public/assets/mind/wild.bin`), run on this computer in a thread of its own, with no connection. An animal feels (hungry, thirsty,
+tired), notices (a truck, moving or still or sounding its horn; a cat; its prey; an alarm; a calf gone from sight), and asks the model
+what to do. What comes back is what it does, and the thought that goes with it, shown over its head when you are near (Settings: *Animals'
+thoughts*). `src/game/wild/Wild.js` carries it out and decides nothing itself; only leaping from under a truck's wheels and
+bolting from a charging tiger are reflexes. It was taught by `tools/mind/wild.py` (what such animals do in each moment, and
+245 patterns of thought written by hand) with `tools/mind/wildtrain.py`, 13 minutes on four processor cores.
+
+- **They cross the road when they decide to.** A herd whose way lies over a track stops at its edge, and its leader's mind is asked. Before
+  a moving truck an elephant mother mostly waits, watches or warns; before one that has stopped she often leads them over, calves in
+  the middle. The horn (**O**) or a gunned engine close by makes her stand her ground, and sometimes charge.
+- **They eat, drink, rest and raise young.** Calves keep to their mothers, are nursed, get lost and are looked for, and grow up;
+  new ones are born when nobody is near. The forest is kept as you left it (in this browser or app).
+- **They hunt.** Tigers and leopards stalk, chase, mostly miss, and sometimes eat.
+- **They move as animals do** (`src/game/wild/Body.js`): no recorded movement; legs solved from where the feet are, the gait
+  following from size and speed. In the test a planted foot slides under an eighth of what the body moves.
+
+Each player sees their own animals for now: a friend's herd is somewhere else.
 
 ## The open world
 

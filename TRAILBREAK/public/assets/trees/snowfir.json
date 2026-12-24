@@ -1,0 +1,37 @@
+{
+ "name": "snowfir",
+ "height": 0.05,
+ "radius": 0.21,
+ "groups": [
+  {
+   "kind": "bark",
+   "vertices": 70,
+   "indices": 324,
+   "position": 0,
+   "normal": 840,
+   "uv": 1052,
+   "index": 1612,
+   "map": "spruce_0_color.webp",
+   "mapSize": [
+    256,
+    512
+   ],
+   "normalMap": "spruce_0_normal.webp"
+  },
+  {
+   "kind": "leaf",
+   "vertices": 1988,
+   "indices": 6276,
+   "position": 2260,
+   "normal": 26116,
+   "uv": 32080,
+   "index": 47984,
+   "map": "snowbough_color.webp",
+   "mapSize": [
+    1024,
+    1024
+   ],
+   "alphaCutoff": 0.35
+  }
+ ]
+}

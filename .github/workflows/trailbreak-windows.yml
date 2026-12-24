@@ -167,7 +167,7 @@ jobs:
           Write-Host "installed: $($exe.FullName)"
           if (-not (Test-Path (Join-Path $exe.DirectoryName 'resources\game\server.js'))) { throw 'the game files were not installed' }
           $maps = Get-ChildItem (Join-Path $exe.DirectoryName 'resources\game\public\assets\world') -Filter *.world
-          if ($maps.Count -ne 21) { throw "$($maps.Count) maps were installed, not 21" }
+          if ($maps.Count -ne 26) { throw "$($maps.Count) maps were installed, not 26" }
           Write-Host "with $($maps.Count) maps, $([Math]::Round(($maps | Measure-Object Length -Sum).Sum / 1MB)) MB"
           $start = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\TRAILBREAK.lnk"
           $desk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'TRAILBREAK.lnk'

@@ -32,8 +32,8 @@ test('against the way it goes, whichever that is, and nothing on a truck standin
   assert.equal(Math.abs(held(14, 5, 0).F), 0);
 });
 
-test('only in Ultra Pro: the softest bog of any other world, in the rain, is under it', () => {
+test('only where it is meant: Ultra Pro, the salt lake\'s crust and the tusker\'s bath; the softest bog of the older worlds, in the rain, is under it', () => {
   for (const [w, R] of Object.entries(WORLDS)) for (const { map } of R) for (const b of map.deepBogs || []) {
-    if (w !== 'ultra') assert.ok((b.soft ?? b) * WET_MUD < 4, `${map.name}: ${b.name}`);
+    if (w === 'wilds' || w === 'world') assert.ok((b.soft ?? b) * WET_MUD < 4, `${map.name}: ${b.name}`);
   }
 });

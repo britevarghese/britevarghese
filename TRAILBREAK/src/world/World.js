@@ -83,7 +83,7 @@ export class World {
     // (the recovery boards a truck has laid on it, game/Boards.js: firm, gripping ground over the mud, setBoards)
     this.boards = [];
     // (the grounds as they are now: dry, or wet with the rain, setWet; and the rain standing in the ruts)
-    this.wet = 0; this.pond = 0; this.surfaces = SURFACES;
+    this.wet = 0; this.pond = 0; this.surfaces = this.own(SURFACES);
     this.wearAt = (x, z) => this.wear(x, z);
     if (this.worn) this.worn.firmAt = (x, z) => this.wear(x, z, firmOf);
     // (and how much washboard its ground takes, world/Worn.js ripple)
@@ -101,6 +101,7 @@ export class World {
     this.beacons = data.beacons;
     this.landmarks = data.landmarks;
     this.lake = data.lake;
+    this.trails = data.trails;
 
     // obstacles: trees, wall posts, then the roadside things' posts, bucketed by cell (counting sort into flat arrays);
     // each with what it takes to break (N m at its foot; Infinity: nothing does), how tall it stands, and the unit it
@@ -378,12 +379,43 @@ export class World {
   }
 
   /**
+   * The grounds S as this map's are (map.grip: { a ground's name: how much of its usual grip it has here }): snow that is
+   * dry and cold as sand, or wet; a lake's ice at eighteen below, or a glacier's under its own melt.
+   */
+  own(S) {
+    const G = this.map?.grip;
+    return G ? S.map((s) => (G[s.name] ? { ...s, mu: s.mu * G[s.name] } : s)) : S;
+  }
+
+  /** How a map says its snow lies, P(x, z), kept by 8 m squares as they are asked for. */
+  powderGrid(P, x, z) {
+    const C = 8, n = Math.ceil(2 * this.half / C) + 2, G = this._powder ||= new Float32Array(n * n).fill(-1);
+    const fx = (Math.min(this.half, Math.max(-this.half, x)) + this.half) / C, fz = (Math.min(this.half, Math.max(-this.half, z)) + this.half) / C, i = Math.floor(fx), k = Math.floor(fz), u = fx - i, v = fz - k;
+    const at = (a, b) => { const q = b * n + a; if (G[q] < 0) G[q] = P(a * C - this.half, b * C - this.half); return G[q]; };
+    return (at(i, k) * (1 - u) + at(i + 1, k) * u) * (1 - v) + (at(i, k + 1) * (1 - u) + at(i + 1, k + 1) * u) * v;
+  }
+
+  /**
+   * How deep and light the snow lies at (x, z), against wind-packed snow's 1 (map.powder: a number, or how it lies by
+   * place; or the sand of a desert, map.loose saying which ground it is): a tyre sinks in it the deeper, as in a map's soft mud. A track through it is trodden: packed down its line.
+   */
+  powderAt(x, z) {
+    const P = this.map.powder;
+    if (!P) return 1;
+    let p = typeof P === 'function' ? this.powderGrid(P, x, z) : P;
+    if (p <= 1) return 1;
+    const h = this.worn?.nearest(x, z);
+    if (h && h.d < 3.6 && !this.map.unbroken?.includes(this.worn.lines[h.t].name)) { const t = Math.max(0, h.d - 1.7) / 1.9, low = this.map.trodden || 1; p = low + (p - low) * t * t * (3 - 2 * t); }
+    return Math.max(1, p);
+  }
+
+  /**
    * How wet the ground is (wet, 0 dry to 1 wet through: earth and grass slick, mud softer; physics/Surfaces.js
    * wetSurfaces), and how full the rain has filled the worn tracks' ruts (pond, 0 to 1: rainWater).
    */
   setWet(wet, pond = 0) {
     this.wet = Math.min(1, Math.max(0, wet)); this.pond = Math.min(1, Math.max(0, pond));
-    const S = wetSurfaces(this.wet), k = this.map.slick;
+    const S = this.own(wetSurfaces(this.wet)), k = this.map.slick;
     // (a map whose clay goes to grease when it is wet, map.slick: its earth and turf with that much of their grip then)
     this.surfaces = k ? S.map((s) => (s.id === SURFACE.DIRT || s.id === SURFACE.GRASS ? { ...s, mu: s.mu * (1 - (1 - k) * this.wet), slip: s.slip * (1 + 0.5 * this.wet) } : s)) : S;
   }
@@ -475,7 +507,8 @@ export class World {
     const fx = (x - this.origin) / this.res, fz = (z - this.origin) / this.res, i = Math.floor(fx), k = Math.floor(fz), tx = fx - i, tz = fz - k;
     // (a map's deep mud, softness: its ruts the deeper, as the square root of how much softer it is; and in the rain)
     const deep = key === 'maxSink' ? Math.sqrt(this.deepAt(x, z) * (1 + (WET_MUD - 1) * this.wet)) : 1;
-    const m = (a, b) => (a < 0 || b < 0 || a >= this.N || b >= this.N ? 0 : (S[this.S[b * this.N + a]][key] || 0) * (this.S[b * this.N + a] === SURFACE.MUD ? deep : 1));
+    const powder = this.map.powder && key === 'maxSink' ? Math.sqrt(this.powderAt(x, z)) : 1;
+    const m = (a, b) => { if (a < 0 || b < 0 || a >= this.N || b >= this.N) return 0; const s = this.S[b * this.N + a]; return (S[s][key] || 0) * (s === SURFACE.MUD ? deep : s === (this.map.loose ?? SURFACE.SNOW) ? powder : 1); };
     return (m(i, k) * (1 - tx) + m(i + 1, k) * tx) * (1 - tz) + (m(i, k + 1) * (1 - tx) + m(i + 1, k + 1) * tx) * tz;
   }
 
@@ -506,7 +539,9 @@ export class World {
    * map's logging tracks and bogs, where a truck sinks to its axles), on its mud alone; and any mud in the rain.
    */
   softness(x, z) {
-    if (this.surfaceId(x, z) !== SURFACE.MUD) return 1;
+    const s = this.surfaceId(x, z);
+    if (s === (this.map.loose ?? SURFACE.SNOW) && this.map.powder) return this.powderAt(x, z);
+    if (s !== SURFACE.MUD) return 1;
     return this.deepAt(x, z) * (1 + (WET_MUD - 1) * this.wet);
   }
 

@@ -34,3 +34,11 @@ The dead trees are the spruce's trunk and branches without its needles.
   by PlantCatalog (https://sketchfab.com/PlantCatalog), the candelabra spurge, standing in for the thor; its flowers left
   out in the game
 - deadtree: "Old tree" (https://sketchfab.com/3d-models/old-tree-3cb4d59eb4844dc4802480e9ee53785e) by evolveduk
+
+## Frostline
+
+- snowspruce, snowfir: made for the game (tools/snowtrees.py paints the boughs and builds the trees), on the bark of the
+  "Spruce" above by evolveduk
+- snowbirch: the "Birch tree" above by evolveduk, with bare, frosted twigs painted by the same tool in place of its leaves
+
+The desert's palms, acacias and dead trees and the rainforest's trees are the ones above.

@@ -20,6 +20,16 @@ export const TREE_SETS = {
     kindOf: (t, h, r) => (t === 0 ? 0 : t === 1 ? (h > 17 || r < 0.45 ? 2 : 1) : t === 2 ? 3 : 4),
     derived: { snag: (a) => ({ name: 'snag', radius: a.spruce.radius * 0.8, groups: a.spruce.groups.filter((g) => g.kind === 'bark') }) },
   },
+  // the frozen north (world/maps/snowland.js; made by tools/snowtrees.py): tall narrow spruce and broader fir under
+  // months of snow, bare birch white with rime, dead stems; planted by Ashwood's types
+  frost: {
+    // (snowed: their snow is painted on them, and none is laid over it)
+    kinds: ['snowspruce', 'snowfir', 'snowbirch', 'snag'], needs: ['spruce'], snowed: true,
+    open: { snowspruce: 0.12, snowfir: 0.12, snowbirch: 0.5 },
+    crown: { snowspruce: 0.45, snowfir: 0.42 },
+    kindOf: (t, h, r) => (t === 1 || (t === 0 && r < 0.3) ? 1 : t < 3 ? 0 : t === 3 ? 2 : 3),
+    derived: { snag: (a) => ({ name: 'snag', radius: a.spruce.radius * 0.8, groups: a.spruce.groups.filter((g) => g.kind === 'bark') }) },
+  },
   // Kerala: coconut palms, the rainforest's giants, mango and jack trees, rubber (and the estates' shade trees),
   // banana and bamboo; the tree types are the kinds
   kerala: {
@@ -53,6 +63,13 @@ export const TREE_SETS = {
   // Lalghati Canyon: acacias (babul) spreading their flat crowns, thor (the candelabra spurge, the Deccan's cactus) in
   // the rocks, and dead trees; the tree types are the kinds. (The spurge's flowers left off: cards drawn blended, that
   // here would be opaque squares.)
+  // the desert (world/maps/sandland.js): the canyon's, and date palms at its water
+  dunes: {
+    kinds: ['acacia', 'thor', 'deadtree', 'coconut'],
+    kindOf: (t) => t,
+    crown: { acacia: 0.72, thor: 0.35, coconut: 0.86 }, width: { coconut: 0.95 },
+    skip: { thor: [4] },
+  },
   canyon: {
     kinds: ['acacia', 'thor', 'deadtree'],
     kindOf: (t) => t,
@@ -417,7 +434,7 @@ export class Vegetation {
     this.renderer = renderer;
     this.trees = world.trees;
     this.assets = assets;
-    this.uniforms = { uTime: { value: 0 }, uSunDirW: { value: new THREE.Vector3(0, 1, 0) }, uSunColor: { value: new THREE.Color(1, 1, 1) }, uLod: { value: new THREE.Vector2() }, uSnowY: { value: world.map.snowLine ?? 1e6 } };
+    this.uniforms = { uTime: { value: 0 }, uSunDirW: { value: new THREE.Vector3(0, 1, 0) }, uSunColor: { value: new THREE.Color(1, 1, 1) }, uLod: { value: new THREE.Vector2() }, uSnowY: { value: set.snowed ? 1e6 : world.map.snowLine ?? 1e6 } };
     // (where the map stands in the open world, render/WorldView.js: the cards are placed in the world themselves)
     this.origin = { value: new THREE.Vector3() };
     this.lodAhead = new THREE.Vector2();             // (the near range's middle, from the camera: see AHEAD)

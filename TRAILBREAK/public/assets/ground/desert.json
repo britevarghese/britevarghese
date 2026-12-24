@@ -1,0 +1,139 @@
+{
+ "layers": [
+  {
+   "name": "grass",
+   "color": "ground102_c.webp",
+   "data": "ground102_d.webp",
+   "size": 3.0,
+   "rough": 0.95,
+   "avg": [
+    0.28709,
+    0.19813,
+    0.07463
+   ],
+   "source": "ambientcg:Ground102"
+  },
+  {
+   "name": "forest",
+   "color": "ground079s_c.webp",
+   "data": "ground079s_d.webp",
+   "size": 1.8,
+   "rough": 0.95,
+   "avg": [
+    0.46166,
+    0.31797,
+    0.17238
+   ],
+   "source": "ambientcg:Ground079S"
+  },
+  {
+   "name": "dirt",
+   "color": "mud_cracked_dry_03_c.webp",
+   "data": "mud_cracked_dry_03_d.webp",
+   "size": 2.6,
+   "rough": 0.9,
+   "avg": [
+    0.63467,
+    0.4034,
+    0.22532
+   ],
+   "source": "polyhaven:mud_cracked_dry_03"
+  },
+  {
+   "name": "gravel",
+   "color": "dry_ground_rocks_c.webp",
+   "data": "dry_ground_rocks_d.webp",
+   "size": 2.4,
+   "rough": 0.92,
+   "avg": [
+    0.31614,
+    0.1852,
+    0.08588
+   ],
+   "source": "polyhaven:dry_ground_rocks"
+  },
+  {
+   "name": "rock",
+   "color": "dry_riverbed_rock_c.webp",
+   "data": "dry_riverbed_rock_d.webp",
+   "size": 4.0,
+   "rough": 0.85,
+   "avg": [
+    0.14414,
+    0.09792,
+    0.07314
+   ],
+   "source": "polyhaven:dry_riverbed_rock",
+   "gain": [
+    1.7,
+    1.45,
+    1.2
+   ]
+  },
+  {
+   "name": "mud",
+   "color": "brown_mud_03_c.webp",
+   "data": "brown_mud_03_d.webp",
+   "size": 2.4,
+   "rough": 0.5,
+   "avg": [
+    0.094,
+    0.07369,
+    0.04832
+   ],
+   "source": "polyhaven:brown_mud_03"
+  },
+  {
+   "name": "sand",
+   "color": "ground080_c.webp",
+   "data": "ground080_d.webp",
+   "size": 3.2,
+   "rough": 0.95,
+   "avg": [
+    0.46175,
+    0.34293,
+    0.16491
+   ],
+   "source": "ambientcg:Ground080"
+  },
+  {
+   "name": "pebbles",
+   "color": "river_small_rocks_c.webp",
+   "data": "river_small_rocks_d.webp",
+   "size": 2.9,
+   "rough": 0.85,
+   "avg": [
+    0.19712,
+    0.15604,
+    0.11007
+   ],
+   "source": "polyhaven:river_small_rocks"
+  },
+  {
+   "name": "cliff",
+   "color": "marble_cliff_06_c.webp",
+   "data": "marble_cliff_06_d.webp",
+   "size": 8.14,
+   "rough": 0.9,
+   "avg": [
+    0.3558,
+    0.36141,
+    0.36852
+   ],
+   "source": "polyhaven:marble_cliff_06"
+  },
+  {
+   "name": "crag",
+   "color": "marble_cliff_01_c.webp",
+   "data": "marble_cliff_01_d.webp",
+   "size": 4.3,
+   "rough": 0.9,
+   "avg": [
+    0.35557,
+    0.36154,
+    0.3686
+   ],
+   "source": "polyhaven:marble_cliff_01"
+  }
+ ]
+}

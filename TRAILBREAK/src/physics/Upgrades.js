@@ -81,6 +81,31 @@ export const TREADS = [
     grip: { road: 1.22, rock: 0.97, dirt: 0.94, gravel: 0.92, grass: 0.84, mud: 0.7, sand: 0.86, snow: 0.8, ice: 0.86, riverbed: 0.84, tea: 0.88 }, rr: 0.9, noise: 0.12,
     clog: 0.32, clean: 5, film: 0.26,
   },
+  // for the snow and the ice (world/maps/frost.js). On smooth ice a tyre finds 0.05 to 0.19 of its load whatever it is
+  // (Sokolovskij's table: README, "Tyres for the ice"): a rubber that stays soft in the cold and a thousand fine cuts in
+  // it take it from the bottom of that to the middle, steel studs near the top (they halved the stopping distance on
+  // slippery ice in the Swedish tests), and chains, over the ice's top as over snow, best of all (SAE 2006-01-0560)
+  {
+    name: 'Winter, siped', short: 'winter', desc: 'Soft in the cold, its blocks cut by a thousand fine sipes that wipe the ice dry and bite the snow. The one to drive all winter; it wears and squirms on hot tarmac.',
+    grip: { snow: 1.3, ice: 1.45, road: 0.93, rock: 0.96, dirt: 0.98, gravel: 0.99, mud: 0.96, sand: 0.98, grass: 1.02, riverbed: 1.0 }, rr: 1.04, noise: 0.3,
+    clog: 0.13, clean: 3.4, film: 0.22,
+  },
+  {
+    name: 'Studded winter', short: 'studs', desc: 'A winter tyre with two hundred tungsten-tipped steel studs that dig into the ice: twice the grip there. On bare rock and tarmac it rides on its studs, loud and slippery.',
+    grip: { snow: 1.32, ice: 2.05, road: 0.84, rock: 0.82, dirt: 0.98, gravel: 0.99, mud: 0.97, sand: 0.98, grass: 1.03, riverbed: 0.95 }, rr: 1.07, noise: 0.75,
+    clog: 0.13, clean: 3.4, film: 0.22, studs: true,
+  },
+  {
+    name: 'Snow chains', short: 'chains', desc: 'Steel chains round mud-terrains: they claw through snow and hold on ice as nothing else does, up or down a hill. Keep it under 50 km/h; past that, and on bare rock, they hammer and drag.',
+    grip: { snow: 1.62, ice: 2.4, road: 0.74, rock: 0.78, dirt: 1.02, gravel: 0.96, mud: 1.2, sand: 0.98, grass: 1.12, riverbed: 0.98 }, rr: 1.35, noise: 1,
+    clog: 0.07, clean: 2.4, film: 0.3, chains: true, mass: 11,
+  },
+  // and for the dunes (world/maps/dunes.js): the wider it stands the less it sinks, and lugs only dig
+  {
+    name: 'Sand tyre', short: 'sand', desc: 'A wide, thin-walled balloon with ribs instead of lugs: it rolls over sand and powder instead of digging down through it. Hopeless in mud, on ice and on wet grass; sharp stones cut it.',
+    grip: { sand: 1.14, snow: 1.02, road: 0.96, rock: 0.93, dirt: 0.88, gravel: 0.86, mud: 0.62, grass: 0.8, ice: 0.7, riverbed: 0.84 }, rr: 0.94, noise: 0.18,
+    clog: 0.3, clean: 6, film: 0.4, flot: 1.32,
+  },
 ];
 
 export const LIFTS = [
@@ -692,7 +717,7 @@ export function buildSpec(base, buildIn, cargo = null) {
   const tread = TREADS[b.tread], wheels = WHEELS[b.wheels], lift = LIFTS[b.lift];
   const dR = T.radius - T0.radius;
   const raise = lift.lift + dR;                                       // the body rises by the lift and the tyre growth
-  const wheelMass = T.mass + (wheels.wheelMass || 0);
+  const wheelMass = T.mass + (wheels.wheelMass || 0) + (tread.mass || 0);
 
   // ---- weights and the centre of gravity
   const unsprung0 = base.axles.reduce((s, a) => s + a.mass, 0) + 4 * T0.mass;
@@ -737,7 +762,7 @@ export function buildSpec(base, buildIn, cargo = null) {
     stiffness: 230000 * Math.pow(T.width / 0.267, 0.4) * (tread.stiff || 1) * tk,
     damping: DEFAULT_TYRE.damping * Math.sqrt(tk), loadNominal: base.tyreLoad ?? DEFAULT_TYRE.loadNominal,
     tread: b.tread, treadName: tread.name, rrMul: tread.rr, clogLoss: tread.clog, cleanSpeed: tread.clean,
-    grip: SURFACE_NAMES.map((n) => tread.grip[n] || 1), film: tread.film,
+    grip: SURFACE_NAMES.map((n) => tread.grip[n] || 1), film: tread.film, flot: tread.flot || 1, chains: !!tread.chains,
     psiStock: base.stock.psi ?? 30, minPsi: wheels.minPsi, beadlock: wheels.beadlock, compressor: wheels.compressor, size: T.d, rim: T.rim,
   };
 

@@ -547,6 +547,8 @@ function wireMenus(game, net) {
     setTimeout(() => { b.textContent = was; }, 4000);
   };
   $('opt-folk').checked = s.folkTalk !== false;
+  $('opt-wild').checked = s.wildTalk !== false;
+  $('opt-wild').onchange = () => { s.wildTalk = $('opt-wild').checked; if (game.wildlife) game.wildlife.talk = s.wildTalk; save(); };
   $('opt-folk').onchange = () => { s.folkTalk = $('opt-folk').checked; if (game.people) game.people.talk = s.folkTalk; save(); };
   $('opt-lens').checked = s.lensMud !== false;
   $('opt-lens').onchange = () => { s.lensMud = $('opt-lens').checked; save(); };

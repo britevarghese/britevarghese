@@ -54,6 +54,25 @@ export const JOBS = [
     desc: 'Six beams over the river and up Breaker Hill, tail heavy, on wet clay.' },
   { id: 'drag-diesel', title: 'Diesel for Drag End Mill', from: { station: 'redback' }, to: { region: 'redback', type: 'sawmill' }, cargo: 'diesel', count: 2, km: 2.4,
     desc: 'Two drums to the mill at the end of the Timber Drag, more than two kilometres of it in holes.' },
+  // Frostline's
+  { id: 'hut-stoves', title: 'Gas for Whitehorn Hut', from: { station: 'glasslake' }, to: { station: 'whitehorn' }, cargo: 'gas', count: 8, km: 4.9,
+    desc: 'Eight cylinders over the ice, through the forest and up the pass between its walls of snow. They have been burning the furniture.' },
+  { id: 'frostbite-diesel', title: 'Diesel for Frostbite Top', from: { station: 'whitehorn' }, to: { region: 'glasslake', type: 'lookout' }, cargo: 'diesel', count: 1, km: 3.4,
+    desc: 'One drum down off the mountain by the pass and up the back of Frostbite. Down is the hard part.' },
+  { id: 'frostbite-beams', title: 'Beams for Frostbite Top', from: { station: 'glasslake' }, to: { region: 'glasslake', type: 'lookout' }, cargo: 'timber', count: 6, km: 1.7,
+    desc: 'Six beams round the north shore and up the back of Frostbite. Nobody carries timber up the front of it.' },
+  // Sunhammer's
+  { id: 'kettle-water', title: 'Diesel for Kettle Station', from: { station: 'sandsea' }, to: { station: 'kettle' }, cargo: 'diesel', count: 2, km: 2.4,
+    desc: 'Two drums for the pump at Kettle, up the corridor with the dunes either side. The sand moves: the track may not be where it was.' },
+  { id: 'kettle-mast', title: 'Diesel for the Kettle mast', from: { station: 'kettle' }, to: { region: 'kettle', type: 'mast' }, cargo: 'diesel', count: 1, km: 1.7,
+    desc: 'One drum round the salt and up on to the black stones. Mind the tyres.' },
+  { id: 'well-cement', title: 'Cement for the Last Well', from: { station: 'kettle' }, to: { station: 'sandsea' }, cargo: 'cement', count: 8, km: 2.4,
+    desc: 'Eight bags to line the well before the sand is in it.' },
+  // the rainforest's
+  { id: 'tower-diesel', title: 'Diesel for the Watchtower', from: { station: 'kaadu' }, to: { region: 'kaadu', type: 'firetower' }, cargo: 'diesel', count: 1, km: 0.8,
+    desc: 'One drum to the watchtower by Elephant Pool. If the herd is on the track, turn the engine off and wait: they have the time.' },
+  { id: 'rock-beams', title: 'Beams for Tiger Rock', from: { station: 'kaadu' }, to: { region: 'kaadu', type: 'lookout' }, cargo: 'timber', count: 6, km: 1.1,
+    desc: 'Six beams up the ridge to mend the lookout. The tigress has cubs this year: stay in the truck.' },
   // the road world's
   { id: 'fort-cement', title: 'Cement for Korlai Fort', from: { station: 'coast' }, to: { region: 'korlai', type: 'fort' }, cargo: 'cement', count: 8, km: 6.0,
     desc: 'The fort\'s walls are being repointed. Eight bags from the Kashid yard up the coast to the fort: keep them dry in the fords.' },

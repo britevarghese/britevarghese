@@ -16,7 +16,11 @@ export const PHOTOS = {
   fort: { size: 2.6, run: 'v' }, sheet: { size: 2, run: 'v' }, rust: { size: 1.8, run: 'v' }, plaster: { size: 2.4, run: 'v' }, concrete: { size: 2.4, run: 'v' },
 };
 /** The earth splashed up the walls (linear RGB). */
-const SPLASH = { value: new THREE.Color(0.19, 0.095, 0.05) };
+const EARTH = [0.19, 0.095, 0.05], SPLASH = { value: new THREE.Color(...EARTH) };
+// and how much snow lies on what faces up (0-1), where the map is under it
+const CAP = { value: 0 };
+/** What the weather here leaves on buildings: snowed, a map under snow (its roofs capped, drifts at the foot of its walls). */
+export function setGround({ snowed = false } = {}) { CAP.value = snowed ? 1 : 0; if (snowed) SPLASH.value.setRGB(0.7, 0.73, 0.78); else SPLASH.value.setRGB(...EARTH); }
 // (made even about this grey, linear, by make.py: painted the material's own colour)
 const PAINTED = new Set(['sheet', 'plaster', 'concrete', 'laterite', 'fort']), GREY = 0.36;
 
@@ -63,6 +67,8 @@ vWeH = vec2(aH < 50.0 ? 50.0 : aH - 100.0, 1.0 + aT);`;
 const FRAG_PARS = `#include <common>
 uniform vec4 uWea;         // how worn (0-1); how much of the ground's earth on its foot; moss and damp (0-1); lying (a roof)
 uniform vec3 uSplash;
+uniform float uCap;
+float gCap = 0.0;          // how much of it is under snow here
 varying vec3 vWeP;
 varying vec3 vWeN;
 varying vec2 vWeH;         // the height over the building's ground; this piece's own shade
@@ -87,6 +93,11 @@ const FRAG = `#include <color_fragment>
   c = mix(c, vec3(0.045, 0.062, 0.022) * (0.7 + 0.7 * fine), moss * 0.75);
   float foot = uWea.y * (1.0 - smoothstep(0.0, 0.3 + 0.75 * mid * weNoise(vec2(q.x * 1.3, 2.0)) + 0.12 * fine, vWeH.x));
   c = mix(c, uSplash * (0.75 + 0.5 * fine), foot * 0.7);
+  // snow: whole on a roof, blown patchy on what stands low, a ragged edge where it has slid
+  if (uCap > 0.0) {
+    gCap = uCap * smoothstep(0.3, 0.62, N.y + 0.3 * (mid - 0.5)) * smoothstep(0.1, 0.5, 0.1 + 0.55 * broad + 0.2 * fine + 0.5 * smoothstep(1.2, 2.4, vWeH.x));
+    c = mix(c, vec3(0.76, 0.79, 0.84) * (0.9 + 0.1 * mid), gCap);
+  }
   diffuseColor.rgb = c;
 }`;
 
@@ -105,13 +116,13 @@ export function photo(name, { color = 0xffffff, lay = 'hang', scale = 1, worn = 
   const uWea = { value: new THREE.Vector4(worn, foot, moss, 0) };
   m.customProgramCacheKey = () => 'photographed';
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uWea = uWea; sh.uniforms.uSplash = SPLASH;
+    sh.uniforms.uWea = uWea; sh.uniforms.uSplash = SPLASH; sh.uniforms.uCap = CAP;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', VERT_PARS).replace('#include <worldpos_vertex>', VERT);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', FRAG_PARS)
       .replace('#include <color_fragment>', FRAG)
-      .replace('#include <roughnessmap_fragment>', 'vec3 phN = texture2D(normalMap, vNormalMapUv).xyz;\nfloat roughnessFactor = clamp(roughness * phN.z, 0.04, 1.0);')
-      .replace('#include <normal_fragment_maps>', 'vec3 mapN = vec3(phN.xy * 2.0 - 1.0, 0.0); mapN.z = sqrt(max(0.0, 1.0 - dot(mapN.xy, mapN.xy))); mapN.xy *= normalScale; normal = normalize(tbn * mapN);');
+      .replace('#include <roughnessmap_fragment>', 'vec3 phN = texture2D(normalMap, vNormalMapUv).xyz;\nfloat roughnessFactor = mix(clamp(roughness * phN.z, 0.04, 1.0), 0.8, gCap);')
+      .replace('#include <normal_fragment_maps>', 'vec3 mapN = vec3(phN.xy * 2.0 - 1.0, 0.0); mapN.z = sqrt(max(0.0, 1.0 - dot(mapN.xy, mapN.xy))); mapN.xy *= normalScale * (1.0 - 0.8 * gCap); normal = normalize(tbn * mapN);');
   };
   return m;
 }
