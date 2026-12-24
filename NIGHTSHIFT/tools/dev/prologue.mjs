@@ -21,7 +21,7 @@ await p.evaluate(() => window.NIGHTSHIFT.play());
 await p.waitForFunction(() => ['drive', 'cutscene'].includes(window.NIGHTSHIFT.state.mode), null, { timeout: 180000 });
 const res = await p.evaluate(async ([skip, pside]) => {
   const G = window.NIGHTSHIFT, W = G.world, S = G.story, F = G.onFoot, I = G.interiors;
-  G.rm.renderer.setAnimationLoop(null); G.rm.render = () => {};
+  G.rm.renderer.setAnimationLoop(null); G.settings.gameplay.voices = false; /* (faster than anybody can speak: the words only, at the game's own pace) */ G.rm.render = () => {};
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   let ctl = { throttle: 0, brake: 0, steer: 0, handbrake: 1, use: false };
   G.input.update = () => Object.assign(G.input.controls, ctl, { lookX: 0, lookY: 0, lookBack: false });

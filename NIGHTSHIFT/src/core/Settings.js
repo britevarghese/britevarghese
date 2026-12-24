@@ -39,9 +39,10 @@ export const DEFAULT_SETTINGS = {
     fullscreen: true,         // go full screen on the first click / key press
     playerName: '',           // multiplayer name (empty = random DriverNNN)
     language: 'ml+en',        // what Kerala's people speak, on the screen: ml+en (English beneath) | ml | en
-    voices: true,             // ... and aloud, where the device has a Malayalam voice
+    voices: true,             // ... and aloud (audio/Voice.js)
+    subtitles: true,          // the line being said, small, at the bottom
   },
-  audio: { master: 0.8, engine: 0.85, traffic: 0.6, police: 0.75, music: 0.45, environment: 0.7 },
+  audio: { master: 0.8, engine: 0.85, traffic: 0.6, police: 0.75, music: 0.45, environment: 0.7, voice: 1 },
 };
 
 function merge(base, over) {

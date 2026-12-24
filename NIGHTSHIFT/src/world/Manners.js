@@ -19,7 +19,8 @@ export class Manners {
     this.P = peds; this.R = peds.R; this.rings = []; this.near = []; this.mishaps = [];
     this.talk = new Talk(this.R, !peds.layout.pedSegment);
     this.you = null;           // the player: { x, y, z, yaw, onFoot, v, armed, aim, heat, hour, night, place, indoor } (Game, every frame)
-    this.onSay = null;         // (name, text, seconds, how loud 0..1): what's heard, on the screen
+    this.onSay = null;         // (who, { text, small }, how loud 0..2): what's heard
+    this.takes = null;         // (who, { text, small }) -> seconds they take to say it, where it's known
     this.hornT = 0; this.horns = 0; this.t = 0; this.hiT = 0; this.warnT = 0;
     bus.on('ped:hit', (e) => this._crash(e.x, e.z, 22, true));
     bus.on('ped:struck', (e) => { if (e.ped) this.free(e.ped); });
@@ -50,7 +51,7 @@ export class Manners {
   _say(p, text, how = 1) {
     const y = this.you; if (!y || !this.onSay) return; const L = typeof text === 'string' ? { text } : text;
     const d = hyp(p.x - y.x, p.z - y.z), far = how >= 1 ? 14 : 5.5;
-    if (d < far) this.onSay(fullName(p.who), L.text, said(L.small || L.text, p), how, L.small);
+    if (d < far) this.onSay(p, L, how);
   }
   // room to stand there: off the carriageway, clear of walls
   _room(x, z, r = 0.28) {
@@ -130,7 +131,7 @@ export class Manners {
     if (r.who) { r.who.talking = false; r.who = null; r.left = 0.25 + this.R() * 0.6; r.i++; if (r.i >= r.lines.length) { r.lines = null; r.rounds++; r.gap = r.kind === 'meet' ? 0.6 : r.kind === 'walk' ? 3 + this.R() * 9 : 4 + this.R() * 12; } return true; }
     const p = r.i % 2 ? r.b : r.a;
     if (!r.m.includes(p)) { r.lines = null; r.gap = 3; return true; }
-    const l = r.lines[r.i]; r.who = p; r.left = said(l.small || l.text, p); p.talking = true;
+    const l = r.lines[r.i]; r.who = p; r.left = this.takes?.(p, l) ?? said(l.small || l.text, p); p.talking = true;
     this._say(p, l, 0.5); this._with(p, l.hands, r.left);
     // (whoever hears something funny laughs)
     if (/!$/.test(l.text) && this.R() < 0.18) { const o = p === r.a ? r.b : r.a; o.human?.nod?.('laugh', HEAD.laugh); }
@@ -306,7 +307,7 @@ export class Manners {
     const you = this.you; if (!p.chat && p.ring?.kind === 'meet') this._part(p.ring); else if (p.ring && p.ring.who === p) { p.ring.who = null; p.ring.lines = null; p.ring.gap = 6; }
     p.chat = { t: 6, say: 0, end: false }; p.hold = true; p.wait = 0; p.saidT = 40; this.look(p, you.x, you.y + 1.6, you.z, 1, 4);
     panel.open(null, { ped: p, on: {
-      line: (who, r) => { if (who !== 'them' || !p.chat) return; p.chat.say = said(r.en, p); if (r.gesture !== 'none') this._with(p, r.gesture, p.chat.say); },
+      line: (who, r) => { if (who !== 'them' || !p.chat) return; p.chat.say = r.secs || said(r.en, p); if (r.gesture !== 'none') this._with(p, r.gesture, p.chat.say); },
       // (one of you has gone, or it's no longer the time for it)
       tick: () => { if (!p.chat || p.down || p.scared || p.angry || !this.P.peds.includes(p)) panel.close(); else p.chat.t = 6; },
       close: (T) => { if (!p.chat) return; p.said = Math.max(p.said || 0, 1); p.saidT = 60; p.chat.t = 0.3; if (T.rude > 1 && p.who.temper > 0.6 && (p.brave ?? 0.4) > 0.5 && p.fy === undefined) { this.free(p); p.stand = null; p.angry = true; this.P.startFight(p); } else this._gest(p, 'wave', 1.2); },

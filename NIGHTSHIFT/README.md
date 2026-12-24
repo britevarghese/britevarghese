@@ -124,6 +124,10 @@ controller, what to check when nothing appears, and a report to copy.
   inside the game, in the page, with nothing to install, no key and no service: a small trained network understands what you
   mean; what they answer comes from the life they've been given, how far they trust you, the mood you've put them in and
   what they remember of you. They ask things back, take offence, forgive, tell their friends, and ring you now and then.
+- **Voices:** everybody speaks aloud, in Malayalam, each of the story's people in a voice of their own, with their mouth moving
+  and one small subtitle, a phrase at a time, exactly as long as it's being said. On the phone they sound like a phone; in the
+  street they're heard from where they stand. *Settings > Gameplay* turns voices or subtitles off or changes the subtitles'
+  language; *Settings > Audio* has a volume for people speaking.
   (The microphone is the browser's own, and most browsers send the sound to their maker to be turned into text.)
 - **Empire:** ten properties for sale around the city (green markers). Safehouses are where you
   wake up after a bust, and resting there saves the game and passes six hours. Businesses (car wash,
@@ -246,7 +250,10 @@ src/ai/Ear.js             what a player means by a sentence: a small trained net
 src/ai/Mind.js            what somebody answers, and why; Minds.js: the talks, the calls, what's kept in the save
 src/story/Lives.js        the lives of the story's people; Folk.js: everybody else's; Voices.js: first words, story talks
 src/story/Malayalam.js    the story in Malayalam; src/ui/TalkPanel.js: talking with people
-tools/dev/                language.mjs, mind.mjs, talk.mjs: tests of these
+src/audio/Voice.js        people speaking: the recorded lines, played and subtitled (src/ui/Subtitle.js, src/audio/phrases.js)
+src/player/Jaw.js         the bone their mouths open with
+tools/voice/              what's said by whom, and how it was spoken (its own README)
+tools/dev/                language.mjs, mind.mjs, talk.mjs, voices.mjs: tests of these
 ```
 
 ### Performance

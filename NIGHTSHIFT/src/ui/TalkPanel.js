@@ -1,5 +1,5 @@
-// Talking with somebody: what they say (Malayalam, the English beneath), three things you might answer, and a line to
-// type your own in - Malayalam, English letters, English - or a microphone to say it. With one of the story's people the
+// Talking with somebody: they speak, with a subtitle (audio/Voice.js, ui/Subtitle.js); three things you might answer, which
+// you say aloud, and a line to type your own in - Malayalam, English letters, English - or a microphone to say it. With one of the story's people the
 // camera is the cutscenes' (Story.converse); with anybody in the street, or on the phone, the game goes on round you.
 // And the decisions the story leaves to you.
 import { NAMES, shown } from '../story/Malayalam.js';
@@ -8,13 +8,12 @@ import { fullName } from '../world/StreetTalk.js';
 
 const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const MOOD = { calm: '', warm: '🙂', amused: '😄', wary: '🤨', angry: '😠', sad: '😔', afraid: '😨', proud: '😌' };
-const secs = (r) => Math.max(1.8, Math.min(9, r.en.length * 0.062 + 0.6));
 
 export class TalkPanel {
   constructor(game, minds, voice) { this.game = game; this.minds = minds; this.voice = voice; this.open_ = null; this._build(); }
   _build() {
     const e = this.el = h('div', 'talkp hidden'); e.setAttribute('role', 'dialog');
-    this.head = h('div', 'talkp-head'); this.log = h('div', 'talkp-log'); this.log.setAttribute('aria-live', 'polite'); this.chips = h('div', 'talkp-chips'); this.row = h('form', 'talkp-row');
+    this.head = h('button', 'talkp-head'); this.head.type = 'button'; this.head.title = 'What was said'; this.head.onclick = () => { this.el.classList.toggle('all'); this._size(); }; this.log = h('div', 'talkp-log'); this.chips = h('div', 'talkp-chips'); this.row = h('form', 'talkp-row');
     this.inp = h('input'); Object.assign(this.inp, { type: 'text', maxLength: 300, autocomplete: 'off', placeholder: 'എന്തെങ്കിലും പറയൂ… (മലയാളം, Manglish, English)' }); this.inp.setAttribute('aria-label', 'Say something');
     this.mic = h('button', 'talkp-b', '🎤'); this.mic.type = 'button'; this.mic.title = 'Speak (your browser turns speech into text; most send the sound to their maker for that)'; this.send = h('button', 'talkp-b send', '➤'); this.send.type = 'submit'; this.send.title = 'Say it'; this.bye = h('button', 'talkp-b', '✕'); this.bye.type = 'button'; this.bye.title = 'Go (Esc)';
     this.row.append(this.inp, this.mic, this.send, this.bye); e.append(this.head, this.log, this.chips, this.row);
@@ -35,10 +34,10 @@ export class TalkPanel {
     if (this.open_) this.close();
     const T = this.open_ = this.minds.talk(who, { scene, call, ped }), c = ped ? null : CAST[who]; this.on = on; this.busy = false; this.T0 = performance.now();
     this.name = ped ? fullName(ped.who) : this.lang === 'en' ? c?.name || who : NAMES[who] || c?.name || who; this.color = c?.color || '#ffe9b0';
-    this.head.replaceChildren(); const b = h('b', '', this.name); b.style.color = this.color; this.moodE = h('span', 'talkp-mood'); this.head.append(b, h('small', '', call ? '☎ on the phone' : ped ? '' : c?.role || ''), this.moodE);
+    this.head.replaceChildren(); const b = h('b', '', this.name); b.style.color = this.color; this.moodE = h('span', 'talkp-mood'); this.head.append(b, this.moodE);
     if (!ped) { this.bar = h('i', 'talkp-trust'); this.bar.title = 'How far they trust you'; this.bar.append(h('i')); this.head.append(this.bar); } else this.bar = null;
     this.log.replaceChildren(); this.chips.replaceChildren(); this.mic.classList.toggle('hidden', !this.voice.hears);
-    this.el.classList.toggle('call', call || !!ped); this.el.classList.remove('hidden'); document.documentElement.classList.add('talking');
+    this.el.classList.toggle('call', call || !!ped); this.el.classList.remove('hidden', 'all'); document.documentElement.classList.add('talking');
     document.exitPointerLock?.();
     this._heard(T.first());
     if (!call && !document.documentElement.classList.contains('touch')) setTimeout(() => { if (this.open_ === T) this.inp.focus({ preventScroll: true }); }, 60);
@@ -51,20 +50,23 @@ export class TalkPanel {
   _heard(r) {
     const T = this.open_; this.log.querySelector('.wait')?.remove(); this._add('them', this.name, r.ml, r.en, this.color);
     this.moodE.textContent = MOOD[r.mood] || ''; if (this.bar) this.bar.firstChild.style.width = `${Math.round((T.w.trust + 100) / 2)}%`;
-    this.said = secs(r); this.quietT = this.said; this.on.line?.('them', r);
-    if (this.lang !== 'en') this.voice.say(r.ml, { who: T.ped ? `${T.ped.who.seed}` : T.who, sex: T.ped?.who.sex, age: T.ped?.who.age, phone: T.call });
+    const p = T.ped?.who, s = this.speech = this.voice.say(r.k || [[r.ml, r.ml, r.en]], { who: p ? null : T.who, seed: p?.seed, sex: p?.sex, age: p?.age, name: this.name, color: this.color, phone: T.call, mouth: () => (p ? T.ped.human : T.call ? null : this.game.story._body(T.who)) }); r.secs = s.secs; this.quietT = true; this.on.line?.('them', r);
     for (const k of r.told) this.on.told?.(k);
-    this._chips(r.leave ? [] : r.suggest); this.busy = false; this.el.classList.toggle('over', r.leave); this.endT = r.leave ? this.said + 0.9 : 0;
+    this._chips(r.leave ? [] : r.suggest); this.busy = false; this.el.classList.toggle('over', r.leave); this.endT = r.leave ? 0.6 : 0; if (r.suggest) this.voice.ahead(r.suggest.map((q) => [q.ml]), { who: 'you' });
   }
   _chips(L) {
     this.chips.replaceChildren(...L.slice(0, 3).map((s, i) => { const v = shown(s.en, s.ml, this.lang), b = h('button', 'talkp-chip'); b.type = 'button'; b.append(h('em', '', String(i + 1)), h('span', '', v.main)); if (v.small) b.append(h('small', '', v.small)); b.onclick = () => this.say(s.ml || s.en, s); return b; }));
+    this._size();
   }
+  // (how high it stands: the subtitle is just above it)
+  _size() { document.documentElement.style.setProperty('--talkh', `${this.el.offsetHeight}px`); }
   async say(text, chip = null) {
     const T = this.open_; if (!T || this.busy || this.endT) return; this.busy = true; this.voice.hush();
     this._add('you', this.lang === 'en' ? 'You' : NAMES.you, chip ? chip.ml : null, chip ? chip.en : text); this.on.line?.('you'); this._chips([]);
     const w = h('div', 'talkp-line them wait'); w.append(h('b', '', this.name), h('span', '', '…')); w.firstChild.style.color = this.color; this.log.append(w); this.log.scrollTop = this.log.scrollHeight;
-    // (your own line is on the screen for a moment, however fast they are)
-    const [r] = await Promise.all([T.reply(text, chip?.to), new Promise((ok) => setTimeout(ok, 700))]);
+    // (what you chose, you say; what you typed is out as soon as it's typed)
+    const said = chip && this.lang ? new Promise((ok) => { const s = this.voice.say([[chip.ml, chip.ml, chip.en]], { who: 'you', end: ok, mouth: () => this.game.onFoot.human }); setTimeout(ok, (s.secs || 2) * 1000 + 1500); }) : new Promise((ok) => setTimeout(ok, 350));
+    const [r] = await Promise.all([T.reply(text, chip?.to), said]);
     if (this.open_ === T) this._heard(r);
   }
   _listen() {
@@ -77,13 +79,13 @@ export class TalkPanel {
   }
   close() {
     const T = this.open_; if (!T) return; this.open_ = null; this.voice.hush(); this.voice.stop(); this.mic.classList.remove('on'); this.inp.value = ''; this.inp.blur();
-    this.el.classList.add('hidden'); this.el.classList.remove('over'); document.documentElement.classList.remove('talking'); this.endT = 0;
+    this.el.classList.add('hidden'); this.el.classList.remove('over'); document.documentElement.classList.remove('talking'); this.endT = 0; this.speech = null;
     if (!T.ped) this.game.save.save(); const on = this.on; this.on = {}; on.close?.(T);
   }
   update(dt) {
     if (!this.open_) return;
-    if (this.quietT > 0 && (this.quietT -= dt) <= 0) this.on.quiet?.();
-    if (this.endT > 0 && (this.endT -= dt) <= 0) { this.close(); return; }
+    if (this.quietT && this.speech?.over) { this.quietT = false; this.on.quiet?.(); }
+    if (this.endT > 0 && this.speech?.over && (this.endT -= dt) <= 0) { this.close(); return; }
     this.on.tick?.(dt);
   }
 

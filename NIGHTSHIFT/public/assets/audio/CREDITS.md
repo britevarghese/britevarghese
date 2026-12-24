@@ -34,3 +34,11 @@ Recorded sounds from [Freesound](https://freesound.org), used under their licens
 - SFX (crackles): "BACKFIRE.ogg" by CeebFrack, https://freesound.org/s/105351/ (CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/), clips cut.
 - SFX (bov): "Turbo Spooling and Blow Off.WAV" by EwanPenman11, https://freesound.org/s/659544/ (CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/), clips cut.
 - SFX (screech): "Chrysler LHS tire squeal 04 (04-25-2009)" by audible-edge, https://freesound.org/s/71739/ (CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/), clips cut.
+
+# Voices
+
+The Malayalam voices in `public/assets/voice` were made on a computer with [Piper](https://github.com/OHF-Voice/piper1-gpl) and its Malayalam voice `google` ([rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices), MIT), which was trained on:
+
+- "Crowdsourced high-quality Malayalam multi-speaker speech data set" by Google, https://openslr.org/63/ (CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/).
+
+The lines were written for this game; nobody in the data set said them, and nobody in it is any of the characters. Pitch, pace and loudness were changed for each character.

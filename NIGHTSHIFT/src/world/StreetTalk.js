@@ -85,11 +85,12 @@ const SOMEONE = { m: ['Rajan', 'Biju', 'Ashraf', 'Thomas', 'Suresh', 'Vinod', 'H
 const REST = 14;   // topics before one comes round again
 export class Talk {
   constructor(R, west) { this.R = R; this.west = west; this.last = []; this.queue = []; this.topics = []; this.heard = []; }
-  // Malayalam, in Kerala, unless the player would rather read English (settings: gameplay.language): the exchanges written
-  // for it then, not the trained model's, which only knows English. lang: set by the game
-  get ml() { const l = !this.west && this.lang?.(); return l && l !== 'en' ? l : null; }
+  // Malayalam, in Kerala: the exchanges written and spoken for it (with English subtitles, if the player would rather read
+  // that: settings, gameplay.language), not the trained model's, which only knows English - unless it's to be read only,
+  // and in English. lang, aloud: set by the game
+  get ml() { const l = !this.west && this.lang?.(); return l && (l !== 'en' || this.aloud?.()) ? l : null; }
   get mind() { return !this.west && !this.ml && Brain.talks; }
-  _ml(p) { return { text: p[0], small: this.ml === 'ml' ? '' : p[1], len: p[1].length }; }
+  _ml(p) { return { text: p[0], small: p[1], len: p[1].length }; }
 
   // ---- the model's: begun ahead of time, a word or so a frame, taken when it's their turn to speak
   begin(a, b, kind, S) {

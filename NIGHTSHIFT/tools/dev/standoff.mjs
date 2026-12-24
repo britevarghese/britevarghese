@@ -18,7 +18,7 @@ p.evaluate(async () => { const G = window.NIGHTSHIFT; G.save.data.story.prologue
 await p.waitForFunction(() => window.NIGHTSHIFT?.state.mode === 'drive', null, { timeout: 180000 });
 const out = await p.evaluate(async ([X, Z, trace, queue, others, boxed]) => {
   const G = window.NIGHTSHIFT, W = G.world, T = G.traffic, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  G.rm.renderer.setAnimationLoop(null); G.rm.render = () => {};
+  G.rm.renderer.setAnimationLoop(null); G.settings.gameplay.voices = false; /* (faster than anybody can speak: the words only, at the game's own pace) */ G.rm.render = () => {};
   const { AIDriver } = await import('/src/vehicles/AIDriver.js');
   let ctl = { throttle: 0, brake: 0, steer: 0, handbrake: 1 };
   G.input.update = () => Object.assign(G.input.controls, ctl, { lookX: 0, lookY: 0, lookBack: false });

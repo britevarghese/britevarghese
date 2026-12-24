@@ -55,6 +55,7 @@ import { HUD } from '../ui/HUD.js';
 import { Minds } from '../ai/Minds.js';
 import { Voice } from '../audio/Voice.js';
 import { TalkPanel } from '../ui/TalkPanel.js';
+import { Subtitle } from '../ui/Subtitle.js';
 import { UIManager } from '../ui/UIManager.js';
 import { Garage } from '../ui/Garage.js';
 import { NetworkClient } from '../networking/NetworkClient.js';
@@ -186,7 +187,7 @@ export class Game {
     this.progress = new Progression(this);
     this.hud = new HUD(document.getElementById('hud'), this.mapRenderer, this.settings);
     this.ui = new UIManager(this);
-    this.voice = new Voice(this.settings); this.minds = new Minds(this); this.talk = new TalkPanel(this, this.minds, this.voice);   // (talking with people)
+    this.voice = new Voice(this.settings, this); this.voice.sub = new Subtitle(this.settings); this.minds = new Minds(this); this.talk = new TalkPanel(this, this.minds, this.voice);   // (talking with people)
     this.photo = new PhotoMode(this);
     this.replay = new Replay(this);
     this.phone = new Phone(this);
@@ -399,8 +400,9 @@ export class Game {
     Y.heat = this.police.state !== 'idle'; Y.hour = this.env.hour ?? 12; Y.night = this.env.state.night || 0;
     if ((this._plT = (this._plT || 0) - dt) <= 0) { this._plT = 2; Y.place = (this.world.districtAt?.(s.x, s.z)?.name || '').split(',')[0]; }
     const I = this.interiors?.active; Y.indoor = I ? (I.type === 'house' || I.type === 'home' ? 'home' : I.type || 'shop') : null;
-    M.onSay ||= (name, text, t, how, small) => this.hud.say(name, text, t, how, small);
-    M.talk.lang ||= () => this.minds?.lang;
+    M.onSay ||= (p, L, how) => this.voice.say([[L.text, L.small ? L.text : null, L.small || L.text]], { id: p, seed: p.who.seed, name: fullName(p.who), sex: p.who.sex, age: p.who.age, how, at: () => ({ x: p.x, y: M._headY(p), z: p.z }), mouth: () => p.human });
+    M.takes ||= (p, L) => this.voice.secs([[L.text, L.small ? L.text : null, L.small || L.text]], { sex: p.who.sex, age: p.who.age });
+    M.talk.lang ||= () => this.minds?.lang; M.talk.aloud ||= () => this.voice.on;
     // (not where something else is already asking for the same key)
     const p = driving && on && !of.seq && !this.story.cs && !this.talk?.open_ && !/class="key">E</.test(this.hud.prompt.classList.contains('hidden') ? '' : this.hud.prompt.innerHTML) ? M.someone() : null;
     this.hud.setTalk(p ? `${M.asks(p)}${p.said > 1 || p.who.met ? ` · <b>${fullName(p.who)}</b>` : ''}` : null);
@@ -925,6 +927,8 @@ export class Game {
   _update(dt) {
     this._tick = (this._tick | 0) + 1;   // (a frame's number: what's worked out once a frame is kept by it)
     const mode = this.state.mode;
+    if (this.world?.kerala) this.voice?.load();
+    this.voice?.update(dt, mode !== 'drive' && mode !== 'cutscene' && mode !== 'busted');   // (nobody goes on talking behind the pause menu)
     const input = this.input;
     input.update(dt);
     // the mouse is captured only while driving or on foot (menus, map and pause get the pointer back)

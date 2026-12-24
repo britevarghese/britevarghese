@@ -448,13 +448,14 @@ export class UIManager {
         opt('Controller vibration', '', 'gameplay', 'vibration', [true, false], ['ON', 'OFF']);
         if (this.game.world?.kerala) {
           opt('Language', 'What people say, in the story and in the street', 'gameplay', 'language', ['ml+en', 'ml', 'en'], ['മലയാളം + ENGLISH', 'മലയാളം', 'ENGLISH']);
-          opt('Voices', this.game.voice?.can ? 'People speak aloud, in the Malayalam voice of this device' : 'This device has no Malayalam voice yet: add one in its text-to-speech settings', 'gameplay', 'voices', [true, false], ['ON', 'OFF']);
+          opt('Voices', 'People speak aloud', 'gameplay', 'voices', [true, false], ['ON', 'OFF']);
+          opt('Subtitles', 'The words being said, small, at the bottom of the screen', 'gameplay', 'subtitles', [true, false], ['ON', 'OFF']);
         }
         opt('Units', '', 'gameplay', 'units', ['kmh', 'mph'], ['KM/H', 'MPH']);
         opt('Default camera', '', 'gameplay', 'defaultCamera', [0, 1, 2, 3, 4, 5], ['CLOSE', 'CHASE', 'FAR', 'BUMPER', 'HOOD', 'COCKPIT']);
         opt('Full screen', 'Switch to full screen on the first click or key (F11 toggles)', 'gameplay', 'fullscreen', [true, false], ['ON', 'OFF'], (v) => { if (!v && document.fullscreenElement) document.exitFullscreen?.(); });
       } else if (tab === 2) {
-        for (const [k, l] of [['master', 'Master'], ['engine', 'Engine'], ['traffic', 'Traffic'], ['police', 'Police'], ['music', 'Music'], ['environment', 'Environment']]) slider(l, 'audio', k, 0, 1, 0.01, () => g.audio?.applySettings(S.audio));
+        for (const [k, l] of [['master', 'Master'], ['engine', 'Engine'], ['traffic', 'Traffic'], ['police', 'Police'], ['music', 'Music'], ['environment', 'Environment'], ['voice', 'People speaking']]) slider(l, 'audio', k, 0, 1, 0.01, () => g.audio?.applySettings(S.audio));
       } else if (tab === 3) {
         // multiplayer: everyone who opens this server's address shares the city
         const net = g.net;

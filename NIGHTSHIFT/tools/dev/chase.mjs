@@ -21,7 +21,7 @@ for (const [name, [x0, z0]] of list) {
   await p.evaluate(() => { const G = window.NIGHTSHIFT; G.save.data.story.prologueOffered = true; G.play(); });
   await p.waitForFunction(() => window.NIGHTSHIFT.state.mode === 'drive', null, { timeout: 180000 });
   const res = await p.evaluate(async ([x0, z0, heat, secs, stop]) => {
-    const G = window.NIGHTSHIFT, W = G.world, PM = G.police; G.rm.renderer.setAnimationLoop(null); G.rm.render = () => {};
+    const G = window.NIGHTSHIFT, W = G.world, PM = G.police; G.rm.renderer.setAnimationLoop(null); G.settings.gameplay.voices = false; /* (faster than anybody can speak: the words only, at the game's own pace) */ G.rm.render = () => {};
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const step = () => { try { G._update(1 / 30); } catch (e) { console.error(e.message); } G.input.endFrame(); };
     let ctl = { throttle: 0, brake: 0, steer: 0, handbrake: 1 };

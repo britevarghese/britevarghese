@@ -13,7 +13,8 @@ import { bus } from '../core/EventBus.js';
 import { Shot, RECIPES } from './Sfx.js';
 import { ImpactBank } from './ImpactBank.js';
 
-const DEFAULT_SETTINGS = { master: 0.8, engine: 0.8, traffic: 0.7, police: 0.8, music: 0.6, environment: 0.7 };
+const DEFAULT_SETTINGS = { master: 0.8, engine: 0.8, traffic: 0.7, police: 0.8, music: 0.6, environment: 0.7, voice: 1 };
+const VOICE = 2.4;   // (how loud somebody beside you is)
 const MAX_ONE_SHOTS = 16;
 const MAX_SIRENS = 4;
 const MAX_TRAFFIC = 6;
@@ -184,7 +185,8 @@ export class AudioManager {
     this.limiter.attack.value = 0.001; this.limiter.release.value = 0.08;
     // duck/pause filter sit after the dynamics so compressor make-up can't undo the pause duck
     this.preMaster.gain.value = 0.8;
-    this.preMaster.connect(this.comp).connect(this.limiter)
+    this.bed = g(1);   // (everything but people speaking: turned down while somebody does, after the compressor, which would lift it again)
+    this.preMaster.connect(this.comp).connect(this.bed).connect(this.limiter)
       .connect(this.pauseLP).connect(this.duck).connect(this.masterGain).connect(ctx.destination);
 
     this.buses = {
@@ -197,6 +199,7 @@ export class AudioManager {
       ui: g(0.9),
     };
     for (const k in this.buses) this.buses[k].connect(this.preMaster);
+    this.buses.voice = g(VOICE * this.settings.voice ** 2); this.buses.voice.connect(this.limiter);
 
     // ---- subtle city reverb
     this.reverbIn = g(1);
@@ -307,7 +310,11 @@ export class AudioManager {
     glide(this.buses.police.gain, c(s.police), t, 0.05);
     glide(this.buses.music.gain, c(s.music), t, 0.05);
     glide(this.buses.env.gain, c(s.environment), t, 0.05);
+    glide(this.buses.voice.gain, VOICE * c(s.voice), t, 0.05);
   }
+
+  // somebody speaking (how much of it reaches you, 0..1): the rest a little quieter
+  setSpeech(k) { if (this.ready) glide(this.bed.gain, 1 - 0.55 * clamp(k, 0, 1), this.ctx.currentTime, k > 0 ? 0.12 : 0.5); }
 
   setPaused(paused) {
     this.paused = !!paused;

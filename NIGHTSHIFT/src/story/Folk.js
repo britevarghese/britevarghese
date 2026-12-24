@@ -18,10 +18,12 @@ export const LIFE_OF = {
   hope: [['ഒരു ചെറിയ കട. സ്വന്തം പേര് വെച്ച്', 'a little shop, with my own name on it'], ['ഒരിക്കൽ മഞ്ഞ് കാണണം', 'to see snow once'], ['വീടിന് ഒരു നില കൂടി', 'one more floor on the house'], ['പിള്ളേര് നന്നായി പഠിക്കണം. അത്രേയുള്ളൂ', 'that the children study well, nothing more'], ['ഒരാഴ്ച ഒന്നും ചെയ്യാതെ ഇരിക്കണം', 'a week of doing nothing at all'], ['മൂകാംബികയ്ക്ക് ഒരു യാത്ര', 'a journey to Mookambika'], ['ഒരു പഴയ ജീപ്പ് വാങ്ങണം', 'to buy an old jeep'], ['ഒരു പുസ്തകം എഴുതണം. ആരും വായിച്ചില്ലെങ്കിലും', 'to write a book, even if nobody reads it']],
 };
 
+// their names, as they're written and said here
+export const NAME_ML = Object.fromEntries('Rajeev രാജീവ്,Suresh സുരേഷ്,Biju ബിജു,Shaji ഷാജി,Anil അനിൽ,Manoj മനോജ്,Vinod വിനോദ്,Sajan സജൻ,Pradeep പ്രദീപ്,Haris ഹാരിസ്,Nazeer നസീർ,Rafeeq റഫീഖ്,Ashraf അഷ്റഫ്,Shameer ഷമീർ,Jamal ജമാൽ,Joy ജോയ്,Thomas തോമസ്,Sunny സണ്ണി,Babu ബാബു,Kunjumon കുഞ്ഞുമോൻ,Raghavan രാഘവൻ,Gopalan ഗോപാലൻ,Narayanan നാരായണൻ,Kannan കണ്ണൻ,Damodaran ദാമോദരൻ,Sreejith ശ്രീജിത്ത്,Akhil അഖിൽ,Arjun അർജുൻ,Vishnu വിഷ്ണു,Nithin നിതിൻ,Jithin ജിതിൻ,Rahul രാഹുൽ,Sandeep സന്ദീപ്,Faisal ഫൈസൽ,Riyas റിയാസ്,Irfan ഇർഫാൻ,Basil ബേസിൽ,Alby ആൽബി,Jobin ജോബിൻ,Dileep ദിലീപ്,Mohanan മോഹനൻ,Sasi ശശി,Vijayan വിജയൻ,Ravi രവി,Unni ഉണ്ണി,Hamza ഹംസ,Moideen മൊയ്തീൻ,Kunhiraman കുഞ്ഞിരാമൻ,Balan ബാലൻ,Prakashan പ്രകാശൻ,Santhosh സന്തോഷ്,Ratheesh രതീഷ്,Subair സുബൈർ,Varghese വർഗീസ്,Mathew മാത്യു,Chandran ചന്ദ്രൻ,Lijo ലിജോ,Midhun മിഥുൻ,Sharath ശരത്ത്,Anoop അനൂപ്,Sreeja ശ്രീജ,Bindu ബിന്ദു,Latha ലത,Sindhu സിന്ധു,Deepa ദീപ,Anju അഞ്ജു,Asha ആശ,Rekha രേഖ,Geetha ഗീത,Beena ബീന,Mini മിനി,Sheela ഷീല,Fathima ഫാത്തിമ,Ayisha ആയിഷ,Naseema നസീമ,Shahina ഷാഹിന,Ramla റംല,Mary മേരി,Annamma അന്നമ്മ,Lissy ലിസി,Jincy ജിൻസി,Leela ലീല,Kamala കമല,Saroja സരോജ,Devaki ദേവകി,Lakshmi ലക്ഷ്മി,Parvathi പാർവതി,Meera മീര,Divya ദിവ്യ,Athira ആതിര,Aswathi അശ്വതി,Anjali അഞ്ജലി,Gayathri ഗായത്രി,Nimisha നിമിഷ,Reshma രേഷ്മ,Sneha സ്നേഹ,Haritha ഹരിത,Shyla ഷൈല,Omana ഓമന,Vasantha വസന്ത,Radha രാധ,Usha ഉഷ,Jaya ജയ,Prasanna പ്രസന്ന,Soumya സൗമ്യ,Remya രമ്യ,Neethu നീതു,Jasmine ജാസ്മിൻ,Safiya സഫിയ,Rukhiya റുഖിയ'.split(',').map((q) => q.split(' ')));
+
 // ---- what anybody in the street says
 export const FOLK = read(`
 name: ഞാൻ {name}.|I'm {name}.
-name/r: {name}. എന്തിനാ?|{name}. Why?
 age/y: കോളേജിൽ കേറിയതേയുള്ളൂന്ന് തോന്നുന്നുണ്ടോ? കുറച്ചുകൂടിയുണ്ട്.|Do I look as if I've just started college? A little more than that.
 age/o: പല്ല് പോയതിൽപ്പിന്നെ എണ്ണാറില്ല.|I stopped counting when my teeth went.
 age/f: പ്രായം ചോദിക്കുന്നോ! അമ്മ പഠിപ്പിച്ചില്ലേ?|Asking a woman her age! Didn't your mother teach you?
@@ -58,7 +60,7 @@ way: നേരെ പോയി ആ വലിയ ആലിന്റെ അവി�
 way: മാപ്പ് നോക്കിയാ കിട്ടും. പക്ഷേ മാപ്പിന് അറിയില്ല ആ പാലത്തിൽ പണിയാന്ന്.|The map will show you. But the map doesn't know they're digging up the bridge.
 weather: ഇന്ന് പെയ്യും. ഉറുമ്പ് വരിവരിയായി കേറുന്നത് കണ്ടോ?|It'll rain today. See the ants going up in line?
 weather: ചൂടാണെന്ന് പറഞ്ഞാ മഴ വരും. മഴയാണെന്ന് പറഞ്ഞാ ചൂട് വരും. മിണ്ടാതിരിക്കുന്നതാ നല്ലത്.|Say it's hot and it rains. Say it's wet and it burns. Best say nothing.
-time: {time}. വാച്ച് അഞ്ച് മിനിറ്റ് മുന്നിലാ, വീട്ടിൽ വഴക്ക് കേൾക്കാതിരിക്കാൻ.|{time}. My watch is five minutes fast, to stay out of trouble at home.
+time: {time}.|It's {time}.
 sport: സെവൻസ് കളിക്കുമായിരുന്നു. ഇപ്പോ കസേരയിലിരുന്ന് കോച്ചാ.|I used to play sevens. Now I coach, from a chair.
 sport/y: ഞായറാഴ്ച ഗ്രൗണ്ടിലേക്ക് വാ! ഗോളിക്ക് ആളില്ല.|Come to the ground on Sunday! We've no goalkeeper.
 film: കണ്ടു. ആദ്യപകുതി നല്ലത്, രണ്ടാം പകുതി ഉറക്കം നല്ലത്.|I saw one. The first half was good; in the second half the sleep was good.
@@ -134,7 +136,7 @@ more: അത്രേയുള്ളൂ. ബാക്കി പിന്നൊ�
 more: ഇനി പറയാനുള്ളത് നിങ്ങൾക്കാണ്.|It's your turn to talk now.
 really: സത്യം. വെറുതെ പറഞ്ഞതല്ല.|Truly. I wasn't making it up.
 really: വിശ്വസിക്കാൻ പ്രയാസമാണല്ലേ? എനിക്കും ആയിരുന്നു.|Hard to believe, isn't it? It was for me.
-time: ഇപ്പോ {time}.|It's {time} now.
+time: {time}.|It's {time}.
 weather: കാലാവസ്ഥ മനുഷ്യരെപ്പോലെയാ. രാവിലെ ഒന്ന്, വൈകിട്ട് വേറൊന്ന്.|The weather's like people. One thing in the morning, another by evening.
 way: മാപ്പ് നോക്ക്. വഴിയൊക്കെ കടലിലേക്കാ ഇവിടെ.|Look at the map. All roads here lead to the sea.
 place: കണ്ണൂര്. പുറത്ത് പരുക്കൻ, അകത്ത് മധുരം.|Kannur. Rough outside, sweet within.

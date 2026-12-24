@@ -36,8 +36,7 @@ export class HUD {
     this.prompt = h('div', 'prompt hidden');
     this.combo = h('div', 'combo hidden', '<div class="cl"></div><div class="cp"></div><div class="ct"><i></i></div>');
     this.talk = h('div', 'talk-prompt hidden');
-    this.heard = h('div', 'heard');
-    root.append(this.talk, this.heard, mm, sp, this.topCenter, this.topRight, this.raceBoard, this.centerMsg, this.pursuit, this.prompt, this.combo);
+    root.append(this.talk, mm, sp, this.topCenter, this.topRight, this.raceBoard, this.centerMsg, this.pursuit, this.prompt, this.combo);
     this.disp = { speed: 0, rpm: 0, nitro: 1 };
     this.msgT = 0;
     this._resize();
@@ -107,17 +106,7 @@ export class HUD {
     this.talk.classList.remove('hidden');
     if (touch && !this.talk._tap) { this.talk._tap = true; this.talk.style.pointerEvents = 'auto'; this.talk.addEventListener('pointerdown', (e) => { e.preventDefault(); window.NIGHTSHIFT?.input?.pressed.add('event'); }); }
   }
-  // what somebody in the street says: to you (how 2), aloud (1) or to each other, overheard (0.5: smaller, never over
-  // something louder)
-  say(name, text, t, how = 1, small = '') {
-    if (this.sayT > 0 && how < this.sayHow) return;
-    this.sayT = t; this.sayHow = how;
-    this.heard.innerHTML = ''; const b = document.createElement('b'); b.textContent = name; this.heard.append(b, ` ${text}`); if (small) { const s = document.createElement('small'); s.textContent = small; this.heard.append(s); }
-    this.heard.className = `heard on${how < 1 ? ' soft' : ''}`;
-  }
-
   update(dt, g) {
-    if (this.sayT > 0 && ((this.sayT -= dt) <= 0 || document.querySelector('.story-sub.on'))) { this.sayT = 0; this.heard.classList.remove('on'); }
     const player = g.player;
     if (!player) return;
     this._trackBanner(g);

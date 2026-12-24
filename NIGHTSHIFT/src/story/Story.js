@@ -368,21 +368,21 @@ export class Story {
   // ------------------------------------------------------------------ UI
   _buildUI() {
     const root = h('div', 'story-ui');
-    root.innerHTML = '<div class="lb top"></div><div class="lb bottom"></div><div class="story-sub"></div><div class="story-obj"></div><div class="story-meter hidden"><span></span><div class="bar"><i></i></div></div>';
+    root.innerHTML = '<div class="lb top"></div><div class="lb bottom"></div><div class="story-obj"></div><div class="story-meter hidden"><span></span><div class="bar"><i></i></div></div>';
     document.getElementById('app')?.appendChild(root) ?? document.body.appendChild(root);
-    this.el = { root, sub: root.querySelector('.story-sub'), obj: root.querySelector('.story-obj'), meter: root.querySelector('.story-meter') };
+    this.el = { root, obj: root.querySelector('.story-obj'), meter: root.querySelector('.story-meter') };
   }
-  // (ml: the Malayalam of it, for a line nobody wrote down beforehand)
+  // somebody says something, aloud and with its subtitle (audio/Voice.js); nobody: silence. (ml: the Malayalam of it, for a
+  // line nobody wrote down beforehand)
   _subtitle(speaker, text, phone = false, ml = null) {
-    this.subSpeaker = speaker || null;
-    if (!speaker) { this.el.sub.classList.remove('on'); return; }
-    const c = CAST[speaker] || { name: speaker, color: '#fff' };
-    const L = this.lang, s = shown(text, ml || ML[text], L), e = this.el.sub; e.replaceChildren();
-    if (phone) { const f = h('span', 'tel'); f.innerHTML = '&#9742;'; e.append(f, ' '); }
-    const b = h('b'); b.style.color = c.color; b.textContent = `${(L !== 'en' && s.main !== text && NAMES[speaker]) || c.name}:`; e.append(b, ` ${s.main}`);
-    if (s.small) { const m = h('small'); m.textContent = s.small; e.append(m); }
-    this.el.sub.classList.add('on');
+    this.subSpeaker = speaker || null; this.speech?.stop(); this.speech = null; if (!speaker || !text) return;
+    const c = CAST[speaker] || { name: speaker, color: '#fff' }, L = this._words(text, ml); this.speech = this.game.voice.say([L], { who: speaker, name: (this.lang !== 'en' && L[1] && NAMES[speaker]) || c.name, color: c.color, phone, mouth: () => this._body(speaker, phone) });
   }
+  // whoever's saying it, if they're here to be seen
+  _body(who, phone = false) { const cs = this.cs; return who === 'you' ? this.game.onFoot.human : phone ? null : cs?.guest?.id === who ? cs.guest.human : this.riders?.[who]?.human || this.givers[who]?.human || null; }
+  _words(text, ml = null) { ml = this.game.world.kerala ? ml || ML[text] || null : null; return [ml, ml, text]; }
+  // (somebody's in the middle of saying something, or about to)
+  get speaking() { return !!(this.speech && !this.speech.over) || !!this.queue?.length; }
   _objective(html) {
     const s = shown(html || '', TODO[html], this.lang);
     this.el.obj.innerHTML = s.main + (s.small ? `<small>${s.small}</small>` : '');
@@ -407,13 +407,8 @@ export class Story {
   }
   _updateSubs(dt) {
     const g = this.game;
-    if (this.subT > 0) { this.subT -= dt; if (this.subT <= 0) this._subtitle(null); }
-    if ((!this.subT || this.subT <= 0) && this.queue?.length) {
-      const q = this.queue.shift();
-      this._subtitle(q.s, q.t, q.phone, q.ml);
-      this.subT = Math.max(2.6, q.t.length * 0.06) * (this.lang === 'ml+en' ? 1.2 : 1);
-      if (this.lang !== 'en' && q.s !== 'you') g.voice?.say(q.ml || ML[q.t] || '', { who: q.s, phone: q.phone });
-    }
+    if (this.speech?.over) this._subtitle(null);
+    if (!this.speech && this.queue?.length) { const q = this.queue.shift(), n = this.queue[0]; this._subtitle(q.s, q.t, q.phone, q.ml); if (n) g.voice.ahead([this._words(n.t, n.ml)], { who: n.s }); }
   }
 
   // ------------------------------------------------------------------ flow
@@ -442,7 +437,7 @@ export class Story {
     for (const id of ['hud', 'toasts']) document.getElementById(id)?.classList.add('hidden');
     this.el.root.classList.add('cine');
     this.el.obj.classList.remove('on');
-    this._subtitle(m.intro[0][0], m.intro[0][1]); this._aloud(this.cs);
+    this._line(this.cs);
     if (title) this._titleCard(m);
   }
 
@@ -595,17 +590,17 @@ export class Story {
     const line = cs.lines[cs.i];
     if (cs.open) { for (const a of ['confirm', 'event', 'jump']) input.consume(a); if (input.consume('pause')) { g.talk.close(); return; } if (cs.staged) this._stagedShot(cs, dt); else this._plainShot(cs, dt); return; }
     const skipAll = input.consume('pause');
-    const next = input.consume('confirm') || input.consume('event') || input.consume('jump') || cs.lt > Math.max(3.4, line[1].length * 0.065) * (this.lang === 'ml+en' ? 1.25 : 1);
+    const next = input.consume('confirm') || input.consume('event') || input.consume('jump') || (this.speech ? this.speech.over : cs.lt > 1.5);
     if (skipAll || next) {
       cs.i = skipAll ? cs.lines.length : cs.i + 1; cs.lt = 0;
       if (cs.i >= cs.lines.length) { this._endCutscene(); return; }
-      this._subtitle(cs.lines[cs.i][0], cs.lines[cs.i][1]); this._aloud(cs);
+      this._line(cs);
       if (cs.staged) this._talk(cs);
     }
     if (cs.staged) { this._stagedShot(cs, dt); return; }
     this._plainShot(cs, dt);
   }
-  _aloud(cs) { const L = cs.lines[cs.i]; if (this.lang !== 'en' && L && L[0] !== 'you') this.game.voice?.say(ML[L[1]] || '', { who: L[0] }); }
+  _line(cs) { const [w, t] = cs.lines[cs.i], n = cs.lines[cs.i + 1]; this._subtitle(w, t); if (n?.[1]) this.game.voice.ahead([this._words(n[1])], { who: n[0] }); }
 
   // face to face with one of the story's people, for as long as you like: the briefings' staging and shots, the words
   // from the talk panel (ui/TalkPanel.js). done(the talk) when it's over

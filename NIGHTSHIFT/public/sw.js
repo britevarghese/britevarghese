@@ -12,7 +12,7 @@ self.addEventListener('fetch', (e) => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/') || url.pathname === '/ws') return;
   if (req.headers.get('range')) return; // partial (audio seek) requests go straight to the network
-  const heavy = /^\/(assets|vendor|icons)\//.test(url.pathname);
+  const heavy = /^\/(assets|vendor|icons)\//.test(url.pathname) && !url.pathname.endsWith('/voice/index.json');
   e.respondWith(heavy ? staleWhileRevalidate(req, e) : networkFirst(req));
 });
 async function networkFirst(req) {

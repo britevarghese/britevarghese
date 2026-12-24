@@ -1,19 +1,109 @@
-// Malayalam aloud: what people say, by the voice the device has for it (none on some: then it's read), each a little
-// different - and yours, by the browser's own speech recognition, if you choose to speak rather than type.
+// People speaking: every line of the Kerala story and its streets was spoken beforehand (tools/voice), each of the cast in
+// a voice of their own and the street in four, a little higher or lower for each person; here they're played - beside you,
+// across the street or down a phone - and the subtitle (ui/Subtitle.js) goes phrase by phrase with the sound. No voice (off,
+// or still on its way): the subtitle alone, at the pace it would be said. In Port Halvern, the English voice of the device,
+// if it has one. And yours, by the browser's own speech recognition, if you choose to speak rather than type.
+import { key, pair } from './phrases.js';
+
+const DIR = '/assets/voice/', KEEP = 48, WAIT = 1.2, LONG = 54;   // (clips kept; how long a line waits for its sound; letters on the screen at once)
 const hash = (s) => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
-const CAST = { leena: [1.0, 0.95], babu: [0.7, 0.88], firoz: [0.9, 0.95], sajan: [1.05, 1.18], anitha: [1.12, 1.1], rajan: [0.6, 0.78], shibu: [0.98, 1.2], nandini: [0.98, 0.96], mathew: [0.76, 0.86], biju: [0.9, 1.08], unni: [1.1, 0.95] };
-export class Voice {
-  constructor(settings) { this.settings = settings; this.list = []; const s = globalThis.speechSynthesis; if (s) { const get = () => { try { this.list = s.getVoices(); } catch { this.list = []; } }; get(); s.addEventListener?.('voiceschanged', get); } this.Rec = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition || null; }
-  // (one that's on the device itself, if it has any, before one that's fetched from its maker)
-  get voices() { const L = this.list.filter((v) => /^ml\b|^ml[-_]/i.test(v.lang)), own = L.filter((v) => v.localService); return own.length ? own : L; }
-  get can() { return this.voices.length > 0; }
-  say(text, { who = '', sex = 'm', age = 40, phone = false } = {}) {
-    const S = globalThis.speechSynthesis; if (!S || this.settings.gameplay.voices === false || !this.can) return false;
-    const u = new SpeechSynthesisUtterance(String(text).replace(/\([^)]*\)/g, '')), V = this.voices, f = CAST[who] || [(sex === 'f' ? 1.15 : 0.85) + (hash(who) % 20) / 100 - (age > 60 ? 0.12 : 0), 1.08 - Math.max(0, age - 45) / 160 + (hash(who) % 9) / 100];
-    u.voice = V[hash(who) % V.length]; u.lang = u.voice.lang; u.pitch = f[0]; u.rate = f[1]; u.volume = Math.min(1, (this.settings.audio.master ?? 0.8) * (phone ? 0.9 : 1.1));
-    try { S.cancel(); S.speak(u); } catch { return false; } return true;
+// a phrase too long for one small line: in two or three, at a comma if there's one about there, the time shared by length
+function cut(c) {
+  const n = Math.ceil(Math.max(c.t.length, (c.en || '').length * 0.85) / LONG); if (n < 2 || c.act) return [c];
+  const split = (s) => { const w = s.split(' '), out = Array.from({ length: n }, () => []), all = s.length; let at = 0, i = 0; for (const x of w) { out[i].push(x); at += x.length + 1; const end = (i + 1) * all / n; if (i < n - 1 && (at >= end - 2 || (/[,;:-]$/.test(x) && at > end - all / n * 0.4))) i++; } return out.map((q) => q.join(' ')); };
+  const T = split(c.t), E = split(c.en || ''), sum = c.t.length || 1; let a = c.a; return T.map((t, i) => { const b = i === n - 1 ? c.b : a + (c.b - c.a) * (t.length + 1) / sum, q = { ...c, t, en: E[i], a, b }; a = b; return q; }).filter((q) => q.t || q.en);
+}
+
+const _wave = new Float32Array(1024);
+// one person saying something: parts [[as it was spoken, Malayalam, English], ...]
+class Speech {
+  constructor(V, parts, o) { this.V = V; this.parts = parts; this.o = o; this.t = 0; this.wait = 0; this.over = false; this.cue = null; this.live = null; this.rate = o.rate || 1; this.cues = null; if (V.index !== undefined) this._lay(); }
+  // what's said when: the phrases' own times where it's been spoken, else about as long as it takes
+  _lay() {
+    const V = this.V; let t = 0; this.cues = []; this.clips = [];
+    for (const [k, ml, en] of this.parts) {
+      const c = V.on && V.find(k, this.o.voice), P = ml ? pair(ml, en) : pair(en, en), len = P.map((p) => (p.act ? 0.9 : Math.max(0.6, (ml ? p.t.length * 0.068 : p.t.length * 0.06) + 0.2) + (p.rest ? 0.4 : 0.1))), sum = len.reduce((a, b) => a + b, 0) || 1;
+      let ends = c && c.ends.length === P.length ? c.ends : null; if (!ends) { let a = 0; const all = c ? c.ends[c.ends.length - 1] : sum; ends = len.map((l) => (a += l * all / sum)); }
+      if (c) this.clips.push({ ...c, at: t, src: null, gone: false, buf: V.fetch(c) });
+      let a = 0; P.forEach((p, i) => { this.cues.push(...cut({ ...p, ml: !!ml, a: t + a / this.rate, b: t + ends[i] / this.rate })); a = ends[i]; }); t += a / this.rate + 0.22;
+    }
+    this.secs = Math.max(0.5, t - 0.22) + (this.o.how < 1 ? 0.15 : 0.35); this.heard = this.clips.length > 0;
   }
-  hush() { try { globalThis.speechSynthesis?.cancel(); } catch { /* none */ } }
+  update(dt, still) {
+    const V = this.V; if (this.over) return; if (!this.cues) { if (V.index === undefined && (this.wait += dt) < WAIT) return; this._lay(); this.wait = 0; }
+    if (still) { this._quiet(); return; }
+    const L = this.live, ctx = V.ctx, c = this.clips.find((q) => !q.gone && this.t >= q.at - 1e-3);
+    // (its sound still on its way: the words wait for it, a moment)
+    if (c && !L && c.buf.now === undefined && (c.wait = (c.wait || 0) + dt) < WAIT) { this.cue = null; return; }
+    // (by the sound's own clock while it plays: the words never run ahead of it or behind)
+    if (L && ctx?.state === 'running') this.t = Math.max(this.t, L.base + (ctx.currentTime - L.t0)); else if (!c?.buf.now || ctx?.state !== 'running') this.t += dt;
+    if (L && this.t >= L.clip.at + L.clip.secs / this.rate) { L.clip.gone = true; this.live = null; }
+    if (c && !this.live && !c.gone) { if (c.buf.now) this._play(c); else if (c.buf.now === null || this.t > c.at + c.secs / this.rate) c.gone = true; }
+    if (this.live && this.o.at) this._place(0.08);
+    let q = null; for (const x of this.cues) if (this.t >= x.a - 0.02) q = x; else break; this.cue = q; if (this.t >= this.secs) { this.over = true; this.cue = null; this._quiet(); this.o.end?.(); }
+  }
+  _play(c) {
+    const V = this.V, ctx = V.ctx, bus = V.bus; if (!ctx || !bus || ctx.state !== 'running') return; const from = Math.max(0, (this.t - c.at) * this.rate); if (from >= c.buf.now.duration - 0.02) { c.gone = true; return; }
+    const s = ctx.createBufferSource(), g = ctx.createGain(), N = [s, g]; s.buffer = c.buf.now; s.playbackRate.value = this.rate; let last = s; const on = (n) => { last.connect(n); last = n; N.push(n); return n; };
+    // (down a phone: no deep, no bright, a little boxy)
+    if (this.o.phone) { const a = on(ctx.createBiquadFilter()), b = on(ctx.createBiquadFilter()), m = on(ctx.createBiquadFilter()); a.type = 'highpass'; a.frequency.value = 380; b.type = 'lowpass'; b.frequency.value = 3100; m.type = 'peaking'; m.frequency.value = 1500; m.gain.value = 5; m.Q.value = 0.8; }
+    this.far = this.pan = null; if (this.o.at) { this.far = on(ctx.createBiquadFilter()); this.far.type = 'lowpass'; if (ctx.createStereoPanner) this.pan = on(ctx.createStereoPanner()); }
+    const ear = this.ear = ctx.createAnalyser(); ear.fftSize = 1024; last.connect(ear); N.push(ear); last.connect(g); g.connect(bus); const at = ctx.currentTime + 0.01; g.gain.value = this.o.at ? 0 : 1; s.start(at, from); this.live = { clip: c, src: s, g, N, t0: at, base: Math.max(this.t, c.at) }; s.onended = () => { for (const n of N) try { n.disconnect(); } catch { /* gone */ } }; if (this.o.at) this._place(0);
+  }
+  _place(k) { const V = this.V, p = this.o.at(), S = p && V.audio._spatial(p, 2.6, 1.5, 26); if (!S) return; this.near = S.gain; const t = V.ctx.currentTime, v = S.gain * (this.o.loud ?? 1) * (V.main ? 0.35 : 1), set = (q, x) => (k ? q.setTargetAtTime(x, t, k) : q.setValueAtTime(x, t)); set(this.live.g.gain, v); set(this.far.frequency, Math.min(14000, S.air)); if (this.pan) set(this.pan.pan, S.pan * 0.8); }
+  _quiet() { const L = this.live; if (!L) return; this.live = null; const t = this.V.ctx.currentTime; try { L.g.gain.cancelScheduledValues(t); L.g.gain.setTargetAtTime(0, t, 0.02); L.src.stop(t + 0.12); } catch { /* ended */ } }
+  // how far open their mouth is: as loud as it is this moment (nobody to hear: open and shut about as fast as one talks)
+  open() {
+    if (this.over || !this.cue || this.cue.act) return 0; if (this.live && this.ear) { this.ear.getFloatTimeDomainData(_wave); let s = 0; for (let i = 0; i < _wave.length; i++) s += _wave[i] * _wave[i]; return Math.min(1, Math.max(0, Math.sqrt(s / _wave.length) - 0.012) / 0.15) ** 0.8; }
+    return this.heard ? 0 : Math.max(0, Math.sin(this.t * 17) * 0.45 + Math.sin(this.t * 7.3) * 0.3);
+  }
+  _mouth(shut) { const h = this.o.mouth?.(); if (this.lips && this.lips !== h) this.lips.mouth = 0; this.lips = h; if (h) h.mouth = shut ? 0 : this.open(); }
+  stop() { if (this.over) return; this.over = true; this.cue = null; this._quiet(); this._mouth(true); this.o.end?.(); }
+}
+
+export class Voice {
+  constructor(settings, game = null) { this.settings = settings; this.game = game; this.index = undefined; this.kept = new Map(); this.main = null; this.street = []; this.sub = null; this.Rec = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition || null; }
+  get audio() { return this.game?.audio; }
+  get ctx() { return this.audio?.ready ? this.audio.ctx : null; }
+  get bus() { return this.audio?.buses?.voice; }
+  get on() { return this.settings.gameplay.voices !== false && (this.settings.audio.master ?? 1) > 0 && (this.settings.audio.voice ?? 1) > 0; }
+  // the list of what's been spoken (undefined till it's come, null if there's none)
+  load() { return (this._load ||= fetch(`${DIR}index.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((I) => (this.index = I))); }
+  // whose voices to look for a line in: one of the cast's own, or the street's (the younger first or the older)
+  static whose({ who = null, sex = 'm', age = 40 } = {}) { if (who) return [who]; const s = sex === 'f' ? 'f' : 'm', a = age < 45 ? 1 : 2; return [`${s}${a}`, `${s}${3 - a}`]; }
+  find(text, voices) { const I = this.index; if (!I || !text) return null; const k = key(text); for (const v of voices) { const l = I[v]?.lines[k]; if (l) return { id: `${v}|${k}`, file: I[v].file, from: l[0], len: l[1], ends: l.slice(2).map((x) => x / 100), secs: l[l.length - 1] / 100 }; } return null; }
+  // how long somebody takes to say it
+  secs(parts, o) { const s = new Speech(this, parts, { ...o, voice: o.voice || Voice.whose(o) }); return s.cues ? s.secs : null; }
+  // a clip's sound: { now: undefined while it's coming | null none | AudioBuffer }
+  fetch(c) {
+    let e = this.kept.get(c.id); if (e) { this.kept.delete(c.id); this.kept.set(c.id, e); return e; }
+    e = { now: undefined }; this.kept.set(c.id, e); while (this.kept.size > KEEP) this.kept.delete(this.kept.keys().next().value);
+    const ctx = this.ctx; if (!ctx) { e.now = null; this.kept.delete(c.id); return e; }
+    e.got = fetch(DIR + c.file, { headers: { Range: `bytes=${c.from}-${c.from + c.len - 1}` } }).then(async (r) => { if (!r.ok) throw new Error(r.status); const b = await r.arrayBuffer(); return ctx.decodeAudioData(r.status === 206 ? b : b.slice(c.from, c.from + c.len)); }).then((b) => { e.now = b; }).catch(() => { e.now = null; this.kept.delete(c.id); });
+    return e;
+  }
+  // (what's likely to be said next, fetched beforehand)
+  ahead(parts, o) { if (this.on && this.index) for (const p of parts) { const c = this.find(p[0], Voice.whose(o)); if (c) this.fetch(c); } }
+  // parts: [[as it was spoken, Malayalam, English], ...]. who: one of the cast, or { sex, age, seed } of somebody in the street;
+  // name, color: for the subtitle; phone; at(): where they are; mouth(): their body (player/Human.js), its lips moved with it; how: 2 to you, 1 aloud, 0.5 to each other. -> a Speech
+  say(parts, o = {}) {
+    this.load(); const street = !!o.at, q = { how: 2, ...o, voice: Voice.whose(o) }; if (!o.who) q.rate = (0.95 + (hash(o.seed ?? o.name) % 100) / 1000) * (o.age > 68 ? 0.95 : 1); if (o.how < 1) q.loud = 0.8;
+    const s = new Speech(this, parts, q); if (!street) { this.main?.stop(); this.main = s; } else { this.street = this.street.filter((x) => { if (x.o.id === undefined || x.o.id !== o.id) return true; x.stop(); return false; }); if (this.street.length > 2) { const w = this.street.reduce((a, b) => (b.o.how < a.o.how ? b : a)); if (w.o.how <= q.how) { w.stop(); this.street = this.street.filter((x) => x !== w); } } this.street.push(s); }
+    if (!parts.some((p) => p[1])) this._device(parts.map((p) => p[2]).join(' '), o); return s;
+  }
+  // English, by a voice that's on the device itself, if there's one (Port Halvern)
+  _device(text, { who = '', sex = 'm', at = null } = {}) {
+    const S = globalThis.speechSynthesis; if (!S || at || !this.on) return; let L = []; try { L = S.getVoices().filter((v) => /^en\b|^en[-_]/i.test(v.lang) && v.localService); } catch { /* none */ } if (!L.length) return;
+    const u = new SpeechSynthesisUtterance(text.replace(/\([^)]*\)/g, '')), h = hash(who); u.voice = L[h % L.length]; u.lang = u.voice.lang; u.pitch = (sex === 'f' ? 1.1 : 0.85) + (h % 20) / 100; u.rate = 1 + (h % 9) / 100; u.volume = Math.min(1, (this.settings.audio.master ?? 0.8) * (this.settings.audio.voice ?? 1)); try { S.cancel(); S.speak(u); } catch { /* none */ }
+  }
+  update(dt, still = false) {
+    if (this.main) { this.main.update(dt, still); this.main._mouth(still); if (this.main.over) this.main = null; } for (const s of this.street) { s.update(dt, still); s._mouth(still); } if (this.street.some((s) => s.over)) this.street = this.street.filter((s) => !s.over);
+    // the rest of the world a little quieter while somebody talks to you
+    const loud = still ? 0 : this.main?.live ? 1 : Math.max(0, ...this.street.map((s) => (s.live && s.o.how >= 1 ? s.near || 0 : 0))) * 0.5; if (loud !== this.loud) { this.loud = loud; this.audio?.setSpeech?.(loud); }
+    // one line on the screen: whoever speaks to you, else the loudest
+    let b = this.main; if (!b) for (const s of this.street) if (s.cue && (!b || s.o.how > b.o.how || (s.o.how === b.o.how && (s.near || 0) > (b.near || 0)))) b = s; this.sub?.show(b?.cue ? b : null, still);
+  }
+  hush() { this.main?.stop(); this.main = null; try { globalThis.speechSynthesis?.cancel(); } catch { /* none */ } }
   get hears() { return !!this.Rec; }
   // listens for one sentence. on({ text, done, error })
   listen(on, lang = 'ml-IN') {

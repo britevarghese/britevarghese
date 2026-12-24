@@ -5,7 +5,7 @@
 // friends hear how you treated their friends. All of it here, in the page, while the game runs; nothing is sent anywhere.
 import { Ear, latin, sound } from './Ear.js';
 import { LIFE } from '../story/Lives.js';
-import { ANY, FOLK, LIFE_OF, SAY, TURNS } from '../story/Folk.js';
+import { ANY, FOLK, LIFE_OF, NAME_ML, SAY, TURNS } from '../story/Folk.js';
 import { VOICES, STREET, TRADE, DANGER, DANGER_SAY, about } from '../story/Voices.js';
 
 const any = (L) => L[Math.floor(Math.random() * L.length)], clamp = (x, a, b) => Math.max(a, Math.min(b, x)), isMl = (s) => /[\u0d00-\u0d7f]/.test(s);
@@ -15,8 +15,8 @@ const SHOW = { rude: ['angry', 'annoyed'], threat: ['angry', 'annoyed'], sex: ['
 // (talk that's about the talk, not a subject)
 const LINK = new Set(['why', 'more', 'really', 'what', 'yes', 'no', 'ok', 'fine', 'hi', 'bye', 'thanks', 'sorry']);
 const ANSWER = new Set(['yes', 'no', 'ok', 'fine', 'happy', 'sad', 'scared', 'angry', 'bored', 'thanks', 'praise', 'really', 'food', 'tea', 'like', 'sleep', 'else', 'health']);
-const FRIENDS = { leena: ['babu', 'sajan', 'firoz'], babu: ['leena', 'sajan', 'unni', 'anitha', 'rajan'], sajan: ['leena', 'babu'], firoz: ['leena', 'babu', 'anitha'], anitha: ['babu', 'rajan', 'firoz'], rajan: ['anitha', 'babu'], unni: ['babu', 'sajan'] };
-const TO = { leena: 'ലീനയോട്', babu: 'ബാബുവേട്ടനോട്', sajan: 'സജനോട്', firoz: 'ഫിറോസിനോട്', anitha: 'അനിതയോട്', rajan: 'രാജേട്ടനോട്', unni: 'ഉണ്ണിയോട്', shibu: 'ഷിബുവിനോട്', nandini: 'നന്ദിനി മാഡത്തോട്', mathew: 'മാത്യുവിനോട്', biju: 'ബിജുവിനോട്' };
+export const FRIENDS = { leena: ['babu', 'sajan', 'firoz'], babu: ['leena', 'sajan', 'unni', 'anitha', 'rajan'], sajan: ['leena', 'babu'], firoz: ['leena', 'babu', 'anitha'], anitha: ['babu', 'rajan', 'firoz'], rajan: ['anitha', 'babu'], unni: ['babu', 'sajan'] };
+export const TO = { leena: 'ലീനയോട്', babu: 'ബാബുവേട്ടനോട്', sajan: 'സജനോട്', firoz: 'ഫിറോസിനോട്', anitha: 'അനിതയോട്', rajan: 'രാജേട്ടനോട്', unni: 'ഉണ്ണിയോട്', shibu: 'ഷിബുവിനോട്', nandini: 'നന്ദിനി മാഡത്തോട്', mathew: 'മാത്യുവിനോട്', biju: 'ബിജുവിനോട്' };
 const EN = { leena: 'Leena', babu: 'Babu', sajan: 'Sajan', firoz: 'Firoz', anitha: 'Anitha', rajan: 'Rajan', shibu: 'Shibu', nandini: 'Nandini Varma', mathew: 'Mathew', biju: 'Biju', unni: 'Unni' };
 // ---- whose name was that: by how it sounds, in any spelling
 const plain = (w) => sound(w).replace(/[eiy]+/g, 'i').replace(/(.)\1+/g, '$1');
@@ -39,7 +39,9 @@ function learnLike(text) {
 }
 // (a name in the other letters)
 const across = (x) => (isMl(x) ? latin(x).replace(/aa/g, 'a').replace(/^./, (c) => c.toUpperCase()) : x);
-const clock = (h) => { const H = Math.floor(h), m = Math.floor((h % 1) * 60), k = H % 12 || 12, p = H < 4 ? 'രാത്രി' : H < 11 ? 'രാവിലെ' : H < 15 ? 'ഉച്ചയ്ക്ക്' : H < 19 ? 'വൈകുന്നേരം' : 'രാത്രി', q = `${k}:${String(m).padStart(2, '0')}`; return [`${p} ${q}`, `${q} ${H < 12 ? 'am' : 'pm'}`]; };
+// the hour, as one says it: [Malayalam, English]
+const HOUR = ['പന്ത്രണ്ട്', 'ഒരു', 'രണ്ട്', 'മൂന്ന്', 'നാല്', 'അഞ്ച്', 'ആറ്', 'ഏഴ്', 'എട്ട്', 'ഒമ്പത്', 'പത്ത്', 'പതിനൊന്ന്'], HOUR_EN = ['twelve', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven'];
+export const clock = (h) => { const H = Math.floor(h) % 24, p = H < 4 ? ['രാത്രി', 'at night'] : H < 11 ? ['രാവിലെ', 'in the morning'] : H < 12 ? ['പകൽ', 'in the morning'] : H < 15 ? ['ഉച്ചയ്ക്ക്', 'in the afternoon'] : H < 19 ? ['വൈകുന്നേരം', 'in the evening'] : ['രാത്രി', 'at night']; return [`${p[0]} ${HOUR[H % 12]} മണി കഴിഞ്ഞു`, `past ${HOUR_EN[H % 12]} ${p[1]}`]; };
 
 // a stranger's life, the same whenever you meet them
 export function lifeOf(who) {
@@ -66,20 +68,22 @@ export class Mind {
       if (!L.length && k === 'work') L = old(V, 'work');
     } else {
       const own = (FOLK.lines[k] || []).filter((l) => !l.tag || this.tags.includes(l.tag)), mine = own.filter((l) => l.tag), p = this.ped.who; L = mine.length && (mine.some((l) => l.tag === 'r') || k !== 'joke') ? [...mine, ...own.filter((l) => !l.tag)] : own;
-      if (k === 'job' || k === 'who') { const t = TRADE[p.job]; if (t) L = [{ say: k === 'who' ? [`${p.name}. ${t[0]}`, `I'm ${p.name}. ${t[1]}`] : t, min: -999, done: [], not: [] }]; }
+      if (k === 'job' || k === 'who') { const t = TRADE[p.job]; if (t) { const say = k === 'who' ? [`ഞാൻ ${NAME_ML[p.name] || p.name}. ${t[0]}`, `I'm ${p.name}. ${t[1]}`] : t; if (k === 'who') { const i = `ഞാൻ ${NAME_ML[p.name] || p.name}.`; say.k = [[i, i, `I'm ${p.name}.`], [t[0], ...t]]; } L = [{ say, min: -999, done: [], not: [] }]; } }
       const S = { how: 'how', thanks: 'thanks', sorry: 'sorry', rude: 'rude', bye: 'bye', place: 'place', news: 'news', police: 'police', hi: 'hi' }[k]; if (S) L = [...L, ...old(STREET, S)]; if (!this.shuf) this.shuf = (p.seed ?? 0) % 7; if (L.length > 1 && !mine.length) L = [...L.slice(this.shuf % L.length), ...L.slice(0, this.shuf % L.length)];
     }
     return { L, shut };
   }
+  // (.k: the lines it's made of, [as it's spoken, Malayalam, English]: audio/Voice.js knows them by their words. What's put
+  // in from what you told them - your name, what you like - is on the screen only)
   fill(p, x = null, to = null) {
-    const h = clock(this.ctx().hour ?? 12), F = this.life || {}, N = this.ped?.who.name; const put = (s, i) => s.replace(/\{(\w+)\}/g, (_, k) => (k === 'time' ? h[i] : k === 'name' ? N || '' : k === 'xto' ? to || '' : k === 'x' ? (i ? across(x || '') : x || '') : F[k]?.[i] ?? ''));
-    return [put(p[0], 0), put(p[1], 1)].map((s) => s.replace(/^[a-z]/, (c) => c.toUpperCase()));
+    const h = clock(this.ctx().hour ?? 12), F = this.life || {}, N = this.ped?.who.name; const put = (s, i) => s.replace(/\{(\w+)\}/g, (_, k) => (k === 'time' ? h[i] : k === 'name' ? (i ? N : NAME_ML[N] || N) || '' : k === 'xto' ? to || '' : k === 'x' ? (i ? across(x || '') : x || '') : F[k]?.[i] ?? ''));
+    const out = [put(p[0], 0), put(p[1], 1)].map((s) => s.replace(/^[a-z]/, (c) => c.toUpperCase())); out.k = [[/\{x\}/.test(p[0]) ? p[0] : out[0], ...out]]; return out;
   }
   // their next line on a subject. null: none left
   next(k, fresh = true) {
     const { L, shut } = this.bank(k); let i = L.findIndex((l) => !(this.w.said[l.say[1]] > 0)); if (i < 0 && !fresh) return null;
     if (i < 0) { const here = L.filter((l) => !this.used.includes(l.say[1])); if (!here.length) return shut && !this.gave.closed ? ((this.gave.closed = 1), { say: any(TURNS.closed), shut: true }) : null; i = L.indexOf(any(here)); }
-    const l = L[i]; this.w.said[l.say[1]] = 1; this.used.push(l.say[1]); return { say: this.fill(l.say), more: L.some((q) => !(this.w.said[q.say[1]] > 0)) || shut };
+    const l = L[i]; this.w.said[l.say[1]] = 1; this.used.push(l.say[1]); return { say: l.say.k ? l.say : this.fill(l.say), more: L.some((q) => !(this.w.said[q.say[1]] > 0)) || shut };
   }
 
   // ---- understanding
@@ -99,7 +103,7 @@ export class Mind {
     const w = this.w, K = w.know, now = Date.now(), away = w.last ? (now - w.last) / 60000 : 0, c = this.ctx(); let r = null;
     if (c.armed) r = [any(TURNS.armed), {}]; else if (c.heat && this.who !== 'sajan' && this.who !== 'shibu') r = [any(TURNS.heat), {}];
     else if (w.hurt) { this.mood = -0.45; r = [any(TURNS.wasrude), { mood: 'angry' }]; }
-    else if (w.heard && this.who) { const h = w.heard; w.heard = null; this.mood -= 0.15; r = [this.fill(any(TURNS.heardrude), EN[h], TO[h]), { mood: 'wary' }]; r[0][1] = TURNS.heardrude[0][1].replace('{x}', EN[h]); }
+    else if (w.heard && this.who) { const h = w.heard; w.heard = null; this.mood -= 0.15; r = [this.fill(any(TURNS.heardrude), EN[h], TO[h]), { mood: 'wary' }]; r[0].k = [[r[0][0], ...r[0]]]; }
     else if (K.feel && away > 2) { const f = K.feel; K.feel = null; r = [any(TURNS[{ sad: 'wassad', scared: 'wasscared', happy: 'washappy' }[f]]), { mood: 'warm', ask: { yes: TURNS.better[0], no: f === 'happy' ? TURNS.worse[0] : TURNS.worse[0], good: f !== 'happy' } }]; }
     else if (w.talks > 1 && away > 60 * 24 * 3) r = [any(TURNS.long), { mood: 'warm' }]; else if (K.name && w.talks > 1 && Math.random() < 0.45) r = [this.fill(any(TURNS.named), K.name), { mood: 'warm' }];
     else if (K.like && w.talks > 2 && Math.random() < 0.25) r = [this.fill(any(TURNS.knowlike), K.like), { mood: 'amused' }];
@@ -124,9 +128,9 @@ export class Mind {
     if (M.some((m) => m.is === 'sorry') && w.hurt) { w.hurt = false; this.mood = Math.max(this.mood, 0); const own = this.next('sorry'); return this._out(own ? own.say : any(TURNS.thaw), 'sorry'); }
     if (this.mood < -0.4 && !['bye', 'help', 'sad', 'scared'].includes(top.is)) return this._out(any(TURNS.cold), 'angry', { mood: 'angry', gesture: 'none', suggest: [SAY.sorry, SAY.angry, SAY.bye] });
     const A = []; for (const m of M) { const a = this._answer(m, H); if (a && !A.some((q) => q.say[1] === a.say[1])) A.push(a); } if (!A.length) A.push({ say: any(TURNS.again) });
-    const say = [A.map((a) => a.say[0]).join(' '), A.map((a) => a.say[1]).join(' ')], main = M[M.length - 1].is, opt = { more: A.some((a) => a.more), leave: main === 'bye' || this.quiet > 3, ...(A[A.length - 1].opt || {}) };
+    const say = [A.map((a) => a.say[0]).join(' '), A.map((a) => a.say[1]).join(' ')]; say.k = A.flatMap((a) => a.say.k || [[a.say[0], ...a.say]]); const main = M[M.length - 1].is, opt = { more: A.some((a) => a.more), leave: main === 'bye' || this.quiet > 3, ...(A[A.length - 1].opt || {}) };
     // and now and then something they want to know from you
-    if (!opt.leave && !opt.suggest && this.n > 1 && this.n - this.asked > 2 && !bad && say[1].length < 150 && !/\?\s*$/.test(say[1]) && Math.random() < 0.5) { const q = this._ask(); if (q) { say[0] += ` ${q.say[0]}`; say[1] += ` ${q.say[1]}`; this.asked = this.n; this.pending = q; opt.suggest = [SAY.yes, SAY.no]; } }
+    if (!opt.leave && !opt.suggest && this.n > 1 && this.n - this.asked > 2 && !bad && say[1].length < 150 && !/\?\s*$/.test(say[1]) && Math.random() < 0.5) { const q = this._ask(); if (q) { say[0] += ` ${q.say[0]}`; say[1] += ` ${q.say[1]}`; say.k.push([q.say[0], ...q.say]); this.asked = this.n; this.pending = q; opt.suggest = [SAY.yes, SAY.no]; } }
     return this._out(say, main, opt);
   }
   _ask() { const A = (this.who ? LIFE[this.who]?.asks : FOLK.asks) || [], L = A.filter((a) => a.min <= (this.w.trust || 0) && (!a.tag || this.tags?.includes(a.tag)) && !this.w.said[a.say[1]]); if (!L.length) return null; const a = any(L); this.w.said[a.say[1]] = 1; return a; }
@@ -163,8 +167,8 @@ export class Mind {
     while (out.length < 2 && left.length) { const k = left.splice(Math.floor(Math.random() * left.length), 1)[0]; out.push(k); this.gave[`o${k}`] = 1; } out.push(this.n > 3 || !left.length ? 'bye' : left.length ? any(left) : 'bye'); return [...new Set(out)].slice(0, 3).map((k) => SAY[k]);
   }
   _out(say, is, { more = false, leave = false, mood = null, gesture = null, suggest = null } = {}) {
-    const S = SHOW[is] || ['calm', 'none']; this.w.mood = this.mood; if (is !== null) this.last = say; if (say[0].length > 3 && this.w.know.name && this.who && !leave && this.n > 2 && Math.random() < 0.08 && !say[0].includes(this.w.know.name)) say = [`${this.w.know.name}, ${say[0]}`, `${across(this.w.know.name)}, ${say[1][0].toLowerCase()}${say[1].slice(1)}`.replace(/, i(?=[ '])/, ', I')];
-    return { ml: say[0], en: say[1], mood: mood || (this.mood < -0.35 ? 'angry' : S[0]), gesture: gesture || S[1], leave, told: [], suggest: leave ? [] : suggest || this._offer(is, more), by: 'mind' };
+    const S = SHOW[is] || ['calm', 'none'], k = say.k || [[say[0], say[0], say[1]]]; this.w.mood = this.mood; if (is !== null) this.last = say; if (say[0].length > 3 && this.w.know.name && this.who && !leave && this.n > 2 && Math.random() < 0.08 && !say[0].includes(this.w.know.name)) say = [`${this.w.know.name}, ${say[0]}`, `${across(this.w.know.name)}, ${say[1][0].toLowerCase()}${say[1].slice(1)}`.replace(/, i(?=[ '])/, ', I')];
+    return { ml: say[0], en: say[1], k, mood: mood || (this.mood < -0.35 ? 'angry' : S[0]), gesture: gesture || S[1], leave, told: [], suggest: leave ? [] : suggest || this._offer(is, more), by: 'mind' };
   }
 }
 // how alike two things to say are, in what they mean (0..1): which of the answers offered is nearest to what was typed

@@ -22,7 +22,7 @@ await p.waitForFunction(() => window.NIGHTSHIFT.humans?.ready, null, { timeout: 
 await p.evaluate(() => { const G = window.NIGHTSHIFT; G.save.data.story.prologueOffered = true; G.save.data.story.done = { kl_prologue: true }; G.play(); });
 await p.waitForFunction(() => window.NIGHTSHIFT.state.mode === 'drive', null, { timeout: 180000 });
 const ids = await p.evaluate(async () => {
-  const G = window.NIGHTSHIFT; G.rm.renderer.setAnimationLoop(null); G.rm.render = () => {};
+  const G = window.NIGHTSHIFT; G.rm.renderer.setAnimationLoop(null); G.settings.gameplay.voices = false; /* (faster than anybody can speak: the words only, at the game's own pace) */ G.rm.render = () => {};
   const SD = await import('/src/story/StoryData.js');
   window.__SD = SD;
   return SD.STORY.filter((m) => !m.prologue && !m.script && !m.job).map((m) => m.id);

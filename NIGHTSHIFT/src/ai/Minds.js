@@ -41,7 +41,7 @@ export class Minds {
   // now and then, when nothing's on, somebody you know rings you
   update(dt) {
     const g = this.game;
-    if (!this.kerala || g.story.active || g.story.cs || g.talk?.open_ || g.police.state !== 'idle' || g.races.active || g.story.queue?.length || g.story.subT > 0) return;
+    if (!this.kerala || g.story.active || g.story.cs || g.talk?.open_ || g.police.state !== 'idle' || g.races.active || g.story.speaking) return;
     if ((this.ringT -= dt) > 0) return;
     this.ringT = 330 + Math.random() * 300; this.ring();
   }
@@ -70,10 +70,10 @@ export class Talk {
   _trust(by) { const b = clamp(this.turned + by, -14, 12) - this.turned; this.turned += b; this.w.trust = clamp((this.w.trust || 0) + b, -100, 100); }
   _node(id) {
     const N = this.tree[id]; this.at = id; if (N.told) this.told = true; if (N.trust) this._trust(N.trust);
-    return this._heard({ ml: N.say[0], en: N.say[1], mood: N.mood || 'calm', gesture: N.gesture || 'none', leave: !!N.leave, told: N.told ? [N.told] : [], suggest: (N.opts || []).map(([l, to]) => ({ ml: l[0], en: l[1], to })), by: 'story' });
+    return this._heard({ ml: N.say[0], en: N.say[1], k: [[N.say[0], ...N.say]], mood: N.mood || 'calm', gesture: N.gesture || 'none', leave: !!N.leave, told: N.told ? [N.told] : [], suggest: (N.opts || []).map(([l, to]) => ({ ml: l[0], en: l[1], to })), by: 'story' });
   }
   _heard(r) { this.last = r; return r; }
-  _line(p, more = {}) { return this._heard({ ml: p[0], en: p[1], mood: 'calm', gesture: 'none', leave: false, told: [], suggest: [], by: 'mind', ...more }); }
+  _line(p, more = {}) { return this._heard({ ml: p[0], en: p[1], k: p.k || [[p[0], p[0], p[1]]], mood: 'calm', gesture: 'none', leave: false, told: [], suggest: [], by: 'mind', ...more }); }
 
   first() {
     const M = this.M, now = M.now(), w = this.w; w.talks = (w.talks || 0) + 1; this.w.wronged = 0;

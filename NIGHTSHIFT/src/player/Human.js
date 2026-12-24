@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { AssetManager, modelUrl } from '../assets/AssetManager.js';
 import { clamp, lerp } from '../core/util.js';
 import { Wardrobe, Census, person } from './People.js';
+import { giveJaw } from './Jaw.js';
 
 const _p = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _k = new THREE.Vector3();
 const _q = new THREE.Quaternion(), _qp = new THREE.Quaternion(), _qd = new THREE.Quaternion();
@@ -41,6 +42,7 @@ function ik(a, t, l1, l2, hint, out) {
   return out.copy(a).addScaledVector(_d, l1 * cosA).addScaledVector(_k, l1 * Math.sqrt(1 - cosA * cosA));
 }
 
+const _ax = new THREE.Vector3();
 // Loads the people models listed in the manifest (low priority, after the city is up).
 // Everybody met in the street, in a car, behind a counter is put together there and then, and no two are the same
 // (People.js); the whole models are the player and the story's own characters
@@ -62,6 +64,7 @@ export class HumanLibrary {
     this._job = Promise.all([anims, ...this.list.map((h) => this.assets.loadGLTF(modelUrl(this.manifest, h.file), priority).then((g) => ({ ...h, scene: g.scene })).catch(() => null))])
       .then(async ([, ...ms]) => {
         this.models = ms.filter(Boolean);
+        for (const m of this.models) { try { m.jaw = giveJaw(m.scene); } catch (e) { console.warn(`[people] no jaw for ${m.id}:`, e.message); } }
         this.wardrobe = await new Wardrobe(this.models).load();
         const W = this.wardrobe;
         // (a file that didn't come: the women in sarees turn into women in churidars; without the main two, the simple figures)
@@ -279,6 +282,7 @@ export class Human {
     for (let i = 0; i < L.length; i++) S[i].copy(L[i].quaternion);
     if (this.person?.age > 58 && !this.shot) this._years(speed, dt); else if (this.cane?.visible) this.cane.visible = false;
     if (this.eyes || this.gest || this.hd || this.lookA || this.lookP) this._manner(dt);
+    if (this.mouth || this.jawA) this._mouth(dt);
     return r;
   }
 
@@ -312,6 +316,12 @@ export class Human {
     this.caneP = (this.caneP || 0) + (speed / 1.15) * Math.PI * 2 * dt; const m = Math.min(1, speed / 0.5), c = Math.cos(this.caneP), z = 0.2 + m * 0.11 * Math.sin(this.caneP), lift = m * 0.05 * Math.max(0, c);
     if (!two) this._hand('Left', 0.27, 0.86, z - 0.02, S, 1, 0);
     this.cane.position.set(0.27 * S, lift, (z + m * 0.05 * c) * S); this.cane.rotation.set(-m * 0.12 * c, 0, 0); this.cane.scale.setScalar(S);
+  }
+  // the mouth, as far open as what they're saying is loud (mouth: 0..1, set each frame by audio/Voice.js; quick to open,
+  // a little slower to shut)
+  _mouth(dt) {
+    const J = this.B.Jaw, ax = J?.userData.axis; if (!ax) { this.mouth = 0; return; } const to = this.mouth || 0, a = this.jawA || 0;
+    this.jawA = to < 0.01 && a < 0.01 ? 0 : a + (to - a) * (1 - Math.exp(-dt * (to > a ? 32 : 18))); J.quaternion.setFromAxisAngle(_ax.fromArray(ax), this.jawA * 0.13);
   }
   // with the head: a nod, a shake of it, a laugh
   nod(name, t = 1.3) { this.hd = { name, t, a: 0 }; }

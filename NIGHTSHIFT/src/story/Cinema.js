@@ -33,7 +33,7 @@ export class Cinema {
   _next() {
     const prev = this.shots[this.i];
     if (prev) { this._flush(prev); prev.exit?.(); }
-    this.i++; this.t = 0;
+    this.i++; this.t = 0; this.rate = 1;
     const s = this.shots[this.i];
     if (!s) { this._end(); return; }
     s._done = new Set();
@@ -49,12 +49,13 @@ export class Cinema {
     if (this.skippable && (input.consume('pause') || input.consume('back'))) { this.skip(); return; }
     const s = this.shots[this.i];
     if (!s) return;
-    this.t += dt;
+    // (a shot goes as slowly as it must for what's said in it to be said)
+    this.t += dt * (this.rate ?? 1);
     for (const ev of s.on || []) if (this.t >= ev[0] && !s._done.has(ev[1])) { s._done.add(ev[1]); ev[1](); }
     const lines = s.lines || [];
     let cur = null;
     for (const L of lines) if (this.t >= L[0]) cur = L;
-    if (cur !== this.curLine) { this.curLine = cur; this.story._subtitle(cur ? cur[1] : null, cur ? cur[2] : ''); }
+    if (cur !== this.curLine) { this.curLine = cur; this.story._subtitle(cur ? cur[1] : null, cur ? cur[2] : ''); const q = this.story.speech, n = lines[lines.indexOf(cur) + 1]; this.rate = cur && q?.secs ? Math.max(0.3, Math.min(1, ((n ? n[0] : s.dur) - this.t) / (q.secs + 0.05))) : 1; if (n) this.game.voice.ahead([this.story._words(n[2])], { who: n[1] }); }
     if (this.t >= s.dur) this._next();
   }
 
