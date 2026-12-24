@@ -163,11 +163,11 @@ export const MAW = stretch({
       return h;
     },
     water(ctx) {
-      const { K, hAt, waterRes, setWater } = ctx;
+      const { K, waterRes, setWater } = ctx;
       flood(ctx, MILE, (x, z) => inMile(x, z) < 1.25, K.mile + 0.1);
       flood(ctx, DROWN, (x, z) => inDrown(x, z) < 1.22, K.drown + 0.03);
       // (the basin's water, laid on under the ground that stands over it, so it ends where the two meet: brown, standing in all its low places, ankle deep to knee deep over its tracks)
-      for (let x = BASIN.x - 460; x <= BASIN.x + 460; x += waterRes) for (let z = BASIN.z - 380; z <= BASIN.z + 380; z += waterRes) if (inBasin(x, z) < 1.12 && hAt(x, z) < WET + 0.9) setWater(x, z, WET);
+      for (let x = BASIN.x - 460; x <= BASIN.x + 460; x += waterRes) for (let z = BASIN.z - 380; z <= BASIN.z + 380; z += waterRes) if (inBasin(x, z) < 1.12) setWater(x, z, WET);
     },
     surface: (x, z, h, sl, s, idx, ctx) => churned(ctx, idx, x, z, sl, lie(x, z, h, sl, s), SEED),
     trees(ctx) {

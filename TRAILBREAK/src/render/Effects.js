@@ -477,6 +477,8 @@ export class Effects {
     if (L && water < 0.08) {
       const rate = slip > 0.5 ? slip * L.clod : 0;
       st.clod += dt * Math.min(L.wet ? 420 : 240, rate + Math.max(0, tread - 2.5) * L.roll);
+      // (earth and turf the rain has soaked, this.wet: flung as mud, no dry grains with it and no haze over it)
+      const soggy = this.wet > 0.45 && (s === SURFACE.DIRT || s === SURFACE.GRASS || s === SURFACE.TEA), dry = s === SURFACE.SNOW ? 1 : Math.max(0, 1 - 1.8 * this.wet);
       while (st.clod > 1) {
         st.clod -= 1;
         const th = (slip > 0.5 ? 0.2 : 0.6) + Math.random() * 0.95;        // where it leaves: up the back of the tyre
@@ -500,12 +502,12 @@ export class Effects {
           const b = !turf ? col : Math.random() < 0.3 ? [lerp(soil[0], col[0], 0.35) * 0.6, lerp(soil[1], col[1], 0.35) * 0.6, lerp(soil[2], col[2], 0.35) * 0.6] : [soil[0] * 0.7, soil[1] * 0.68, soil[2] * 0.66];
           const k = 0.85 + Math.random() * 0.3, c = [b[0] * k, b[1] * k, b[2] * k];
           this.spawn(bx, by, bz, fx + ux * v * (big ? 0.8 : 1) + sideX * out, uy * v * (big ? 0.8 : 1), fz + uz * v * (big ? 0.8 : 1) + sideZ * out,
-            sz, 1 + Math.random() * 0.8, L.wet ? [c[0] * 0.62, c[1] * 0.6, c[2] * 0.58] : c, 1, 0, 0.25, 9.81, L.wet ? KIND.GLOB : KIND.CHUNK);
+            sz, 1 + Math.random() * 0.8, L.wet || soggy ? [c[0] * 0.62, c[1] * 0.6, c[2] * 0.58] : c, 1, 0, 0.25, 9.81, L.wet || soggy ? KIND.GLOB : KIND.CHUNK);
         }
       }
       // sand, dry dirt, gravel and snow: a spray of grains with the clods, and a haze where the tyre digs
       if (L.grain && slip > 0.8) {
-        st.grain += dt * Math.min(200, slip * L.grain);
+        st.grain += dt * Math.min(200, slip * L.grain) * (soggy ? dry : 1);
         const c = [col[0] * 1.1, col[1] * 1.1, col[2] * 1.1];
         while (st.grain > 1) {
           st.grain -= 1;
@@ -515,7 +517,7 @@ export class Effects {
             0.01 + Math.random() * 0.012, 0.6 + Math.random() * 0.4, c, 0.85, 0, 0.5, 9.81, KIND.DROP);
         }
       }
-      if (L.haze && slip > 0.8 && Math.random() < dt * slip * L.haze) {
+      if (L.haze && slip > 0.8 && Math.random() < dt * slip * L.haze * dry) {
         const c = s === SURFACE.SNOW ? [0.95, 0.96, 0.98] : [col[0] * 1.3 + 0.1, col[1] * 1.3 + 0.08, col[2] * 1.3 + 0.06];
         this.spawn(hubX - headX * r * dir, hubY - r * 0.6, hubZ - headZ * r * dir, fx * 0.3 - headX * dir * 2 + rnd(0.8), 0.6 + Math.random(), fz * 0.3 - headZ * dir * 2 + rnd(0.8),
           0.3 + Math.random() * 0.35, 1.5 + Math.random(), c, s === SURFACE.SNOW ? 0.3 : 0.18, 1, 1.1, -0.2, KIND.PUFF);

@@ -169,13 +169,13 @@ export const TAILINGS = stretch({
       return h;
     },
     water(ctx) {
-      const { K, hAt, waterRes, setWater } = ctx;
-      for (let x = PIT.x - PIT.rx; x <= PIT.x + PIT.rx; x += waterRes) for (let z = PIT.z - PIT.rx; z <= PIT.z + PIT.rx; z += waterRes) if (inPit(x, z) < 0.5 && hAt(x, z) < K.sump) setWater(x, z, K.sump);
+      const { K, waterRes, setWater } = ctx;
+      for (let x = PIT.x - PIT.rx; x <= PIT.x + PIT.rx; x += waterRes) for (let z = PIT.z - PIT.rx; z <= PIT.z + PIT.rx; z += waterRes) if (inPit(x, z) < 0.42) setWater(x, z, K.sump);
       // (the drain, full to its overflow)
       const x0 = Math.min(...CUT.map((p) => p[0])) - 10, x1 = Math.max(...CUT.map((p) => p[0])) + 10;
-      for (let x = Math.floor(x0 / waterRes) * waterRes; x <= x1; x += waterRes) for (let z = -400; z <= 505; z += waterRes) if (nearCut(x, z).d < 9 && hAt(x, z) < CUT_Y + 0.36) setWater(x, z, CUT_Y + 0.36);
+      for (let x = Math.floor(x0 / waterRes) * waterRes; x <= x1; x += waterRes) for (let z = -400; z <= 505; z += waterRes) { const c = nearCut(x, z); if (c.d < 9 && c.s > 50 && c.s < CUT_LEN - 50) setWater(x, z, CUT_Y + 0.36); }
       // (rain lying on the slurry where it sags)
-      for (let x = POND.x - 250; x <= POND.x + 250; x += waterRes) for (let z = POND.z - 250; z <= POND.z + 250; z += waterRes) if (inPond(x, z) < 1 && hAt(x, z) < POND_Y + 0.5) setWater(x, z, POND_Y - 0.66);
+      for (let x = POND.x - 250; x <= POND.x + 250; x += waterRes) for (let z = POND.z - 250; z <= POND.z + 250; z += waterRes) if (inPond(x, z) < 1.02) setWater(x, z, POND_Y - 0.66);
     },
     surface: (x, z, h, sl, s, idx, ctx) => churned(ctx, idx, x, z, sl, lie(x, z, h, sl, s), SEED),
     boulders(ctx, add) {
