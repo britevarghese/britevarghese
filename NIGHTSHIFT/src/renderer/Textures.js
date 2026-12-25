@@ -259,29 +259,45 @@ function keralaWindow(cc, ec, hc, oc, def, R, x, y, ww, wh, cw, rh) {
   const t = cw * 0.03;
   cc.fillStyle = def.frame; hc.fillStyle = 'rgb(210,210,210)';
   for (const [a, b, w, h] of [[x - t, y - t, ww + t * 2, t], [x - t, y + wh, ww + t * 2, t], [x - t, y, t, wh], [x + ww, y, t, wh], [x + ww / 2 - t / 2, y, t, wh]]) { cc.fillRect(a, b, w, h); hc.fillRect(a, b, w, h); }
-  // what is in it: a curtain drawn across or half across, wooden shutters pulled to, or the dark of the room with a
-  // little of its far wall in it (every window black was a street of holes)
-  const kind = R();
-  if (kind < 0.34) {
-    const col = R.pick(['#d8d0bc', '#c9b79a', '#8fa6b8', '#a9b89a', '#c79a8a', '#b9a6c0', '#e6dfcf']), part = R() < 0.45 ? 1 : 0.35 + R() * 0.4, left = R() < 0.5, cwid = ww * part, cx = left ? x : x + ww - cwid;
-    cc.fillStyle = col; cc.globalAlpha = 0.62; cc.fillRect(cx, y, cwid, wh); cc.globalAlpha = 1;
-    for (let q = 0; q < cwid; q += cw * 0.022) { cc.fillStyle = `rgba(0,0,0,${0.08 + R() * 0.2})`; cc.fillRect(cx + q, y, cw * 0.009, wh); }
-    const sg = cc.createLinearGradient(0, y, 0, y + wh); sg.addColorStop(0, 'rgba(0,0,0,0.5)'); sg.addColorStop(0.35, 'rgba(0,0,0,0.12)'); sg.addColorStop(1, 'rgba(0,0,0,0.2)'); cc.fillStyle = sg; cc.fillRect(cx, y, cwid, wh);
-  } else if (kind < 0.52) {
+  // what is in it: a curtain behind the glass, wooden shutters pulled to, glazed ones pulled to (the frosted and tinted
+  // panes most houses here have: by day they are paler than the wall's shade, not black), or open to the room
+  const kind = R(), leaf = R.pick(['#5b3a22', '#6b4a2e', '#4a3222', '#d9d5c9', '#3f5a4a']);
+  const sky = (a) => { const g = cc.createLinearGradient(x, y, x + ww * 0.75, y + wh); g.addColorStop(0, `rgba(196,214,228,${a})`); g.addColorStop(0.42, `rgba(150,172,188,${a * 0.55})`); g.addColorStop(0.46, `rgba(150,172,188,${a * 0.2})`); g.addColorStop(1, 'rgba(120,140,150,0.03)'); cc.fillStyle = g; cc.fillRect(x, y, ww, wh); };
+  if (kind < 0.27) {
+    const col = R.pick(['#d8d0bc', '#c9b79a', '#8fa6b8', '#a9b89a', '#c79a8a', '#b9a6c0', '#e6dfcf']), part = R() < 0.55 ? 1 : 0.4 + R() * 0.4, left = R() < 0.5, cwid = ww * part, cx = left ? x : x + ww - cwid;
+    cc.fillStyle = col; cc.globalAlpha = 0.8; cc.fillRect(cx, y, cwid, wh); cc.globalAlpha = 1;
+    for (let q = 0; q < cwid; q += cw * 0.022) { cc.fillStyle = `rgba(0,0,0,${0.06 + R() * 0.16})`; cc.fillRect(cx + q, y, cw * 0.009, wh); }
+    const sg = cc.createLinearGradient(0, y, 0, y + wh); sg.addColorStop(0, 'rgba(0,0,0,0.4)'); sg.addColorStop(0.35, 'rgba(0,0,0,0.1)'); sg.addColorStop(1, 'rgba(0,0,0,0.16)'); cc.fillStyle = sg; cc.fillRect(cx, y, cwid, wh);
+    sky(0.3);
+  } else if (kind < 0.4) {
     const wood = R.pick(['#6b4226', '#7d5433', '#55371f', '#3f5a4a', '#5a6a78']);
     ec.fillStyle = '#000'; ec.fillRect(x, y, ww, wh);
     for (const sx of [x, x + ww / 2]) {
       cc.fillStyle = wood; cc.fillRect(sx + 1, y, ww / 2 - 2, wh); hc.fillStyle = 'rgb(125,125,125)'; hc.fillRect(sx + 1, y, ww / 2 - 2, wh);
-      for (const [py, ph] of [[0.06, 0.4], [0.54, 0.4]]) { cc.fillStyle = 'rgba(0,0,0,0.22)'; cc.fillRect(sx + ww * 0.08, y + wh * py, ww * 0.34, wh * ph); cc.fillStyle = 'rgba(255,255,255,0.08)'; cc.fillRect(sx + ww * 0.1, y + wh * (py + 0.02), ww * 0.32, wh * (ph - 0.03)); hc.fillStyle = 'rgb(108,108,108)'; hc.fillRect(sx + ww * 0.08, y + wh * py, ww * 0.34, wh * ph); }
+      for (const [py, ph] of [[0.06, 0.4], [0.54, 0.4]]) { cc.fillStyle = 'rgba(0,0,0,0.22)'; cc.fillRect(sx + ww * 0.08, y + wh * py, ww * 0.34, wh * ph); cc.fillStyle = 'rgba(255,255,255,0.08)'; cc.fillRect(sx + ww * 0.1, y + wh * (py + 0.02), ww * 0.3, wh * (ph - 0.04)); }
     }
     oc.fillStyle = 'rgb(0,175,0)'; oc.fillRect(x, y, ww, wh);
+  } else if (kind < 0.74) {
+    const glass = R.pick(['#a3b3b2', '#93a5a8', '#b3b09c', '#8c9ca4', '#9fae9f']), half = ww / 2, rail = cw * 0.024, ajar = R() < 0.22 ? (R() < 0.5 ? 0 : 1) : -1;
+    [x, x + half].forEach((sx, side) => {
+      if (side === ajar) return;   // (one leaf open: the room behind it)
+      cc.fillStyle = leaf; cc.fillRect(sx, y, half, wh); hc.fillStyle = 'rgb(135,135,135)'; hc.fillRect(sx, y, half, wh);
+      for (let q = 0; q < 3; q++) {
+        const px = sx + rail, pw = half - rail * 2, py = y + rail + q * (wh - rail) / 3, ph = (wh - rail) / 3 - rail;
+        const g = cc.createLinearGradient(px, py, px + pw, py + ph); g.addColorStop(0, shade(glass, 26 - q * 12 + R() * 8)); g.addColorStop(1, shade(glass, -26 - q * 9)); cc.fillStyle = g; cc.fillRect(px, py, pw, ph);
+        for (let d = 0; d < 26; d++) { cc.fillStyle = R() < 0.5 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)'; cc.fillRect(px + R() * (pw - 2), py + R() * (ph - 2), 2, 2); }   // (the pattern pressed in it)
+        hc.fillStyle = 'rgb(105,105,105)'; hc.fillRect(px, py, pw, ph);
+        oc.fillStyle = 'rgb(0,70,0)'; oc.fillRect(px, py, pw, ph);
+      }
+    });
   } else {
-    const rg = cc.createLinearGradient(0, y, 0, y + wh); rg.addColorStop(0, 'rgba(8,9,10,0.75)'); rg.addColorStop(0.55, 'rgba(70,62,50,0.35)'); rg.addColorStop(1, 'rgba(110,96,74,0.35)'); cc.fillStyle = rg; cc.fillRect(x, y, ww, wh);
-    if (R() < 0.5) { cc.fillStyle = 'rgba(20,18,16,0.6)'; cc.fillRect(x + ww * R() * 0.6, y + wh * (0.5 + R() * 0.2), ww * (0.2 + R() * 0.25), wh * 0.5); }
+    const rg = cc.createLinearGradient(0, y, 0, y + wh); rg.addColorStop(0, 'rgba(26,26,26,0.7)'); rg.addColorStop(0.5, 'rgba(98,88,70,0.6)'); rg.addColorStop(1, 'rgba(138,122,96,0.6)'); cc.fillStyle = rg; cc.fillRect(x, y, ww, wh);
+    if (R() < 0.5) { cc.fillStyle = 'rgba(34,30,26,0.55)'; const top = 0.5 + R() * 0.2; cc.fillRect(x + ww * R() * 0.55, y + wh * top, ww * (0.2 + R() * 0.25), wh * (1 - top)); }
+    sky(0.38);
   }
-  cc.fillStyle = def.frame; for (const [a, b, w, h] of [[x + ww / 2 - t / 2, y, t, wh], [x, y + wh * 0.3, ww, t * 0.7]]) cc.fillRect(a, b, w, h);
-  // grill
-  cc.fillStyle = 'rgba(20,20,22,0.85)'; ec.fillStyle = '#000';
+  cc.fillStyle = def.frame; for (const [a, b, w, h] of kind >= 0.4 && kind < 0.74 ? [[x + ww / 2 - t * 0.35, y, t * 0.7, wh]] : [[x + ww / 2 - t / 2, y, t, wh], [x, y + wh * 0.3, ww, t * 0.7]]) cc.fillRect(a, b, w, h);
+  // grill (behind the leaves that are shut)
+  cc.fillStyle = kind >= 0.4 && kind < 0.74 ? 'rgba(20,20,22,0.16)' : 'rgba(20,20,22,0.8)'; ec.fillStyle = '#000';
   for (let k = 1; k < 7; k++) { const gx = x + (ww * k) / 7; cc.fillRect(gx - 0.6, y, 1.2, wh); ec.fillRect(gx - 0.6, y, 1.2, wh); }
   // sunshade
   const sy = y - t - rh * 0.07;

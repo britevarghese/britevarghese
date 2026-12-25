@@ -231,7 +231,7 @@ export class Human {
       }
       this.idleName = this.acts[idle] ? idle : 'idle';
       for (const n of [this.idleName, 'walk', 'jog', 'sprint']) { const a = this.acts[n]; a.play(); a.setEffectiveWeight(n === this.idleName ? 1 : 0); a.time = Math.random() * a.getClip().duration; }
-      this.shot = null; this.shotW = 0;
+      this.shot = null; this.fades = [];   // the actions coming in and going out: [{ a, w, to, v }]
     }
   }
 
@@ -269,16 +269,24 @@ export class Human {
 
   // one-shot action (sitEnter, sitExit, interact, jumpStart, jumpLand, hit, roll...); returns its length
   // in seconds. hold: keep the last frame until another action or clearAction(). rate: playback speed.
+  // (The fades are kept here, not left to three: it fades each clip by itself, and whatever the clips on a body don't add
+  // up to is made up with the model's own bind pose, arms held out. Walking and standing gave way sooner than the action
+  // came in, and somebody saying a second line started 'talk' again from nothing: at every start and end, the arms flew
+  // out to the sides. What the actions leave is the walking's or the standing's now, to the full: _animateClips)
   play(name, { fade = 0.18, hold = false, rate = 1 } = {}) {
     const a = this.acts?.[name];
     if (!a) return 0;
-    if (this.shot && this.shot !== a) this.shot.fadeOut(fade);
-    a.reset(); a.setEffectiveTimeScale(rate); a.setEffectiveWeight(1); a.fadeIn(fade); a.play();
+    const F = this.fades, again = this.shot === a && a.isRunning();
+    for (const f of F) if (f.a !== a && f.to) { f.to = 0; f.v = 1 / Math.max(fade, 1e-3); }
+    let f = F.find((q) => q.a === a); if (!f) F.push(f = { a, w: 0, to: 1, v: 0 });
+    f.to = 1; f.v = 1 / Math.max(fade, 1e-3); if (fade <= 0) f.w = 1;
+    if (!(again && hold && a.loop === THREE.LoopRepeat)) a.reset();   // (the same again, going round and round: it goes on)
+    a.setEffectiveTimeScale(rate); a.setEffectiveWeight(f.w); a.play();
     this.shot = a; this.shotHold = hold; this.shotEnd = a.getClip().duration / rate;
     this.shotT = 0;
     return this.shotEnd;
   }
-  clearAction(fade = 0.25) { if (this.shot) { this.shot.fadeOut(fade); this.shot = null; } }
+  clearAction(fade = 0.25) { if (this.shot) { const f = this.fades.find((q) => q.a === this.shot); if (f) { f.to = 0; f.v = 1 / Math.max(fade, 1e-3); } this.shot = null; } }
   get busy() { return !!this.shot; }
 
   // speed m/s (ground speed); the caller has placed the group and updated its parents' matrices
@@ -466,9 +474,14 @@ export class Human {
       this.shotT += dt;
       if (!this.shotHold && this.shotT >= this.shotEnd - 0.15) this.clearAction(0.2);
     }
-    const loco = this.shot ? 0 : 1;
-    this.shotW = lerp(this.shotW, 1 - loco, 1 - Math.exp(-dt * 12));
-    const k = 1 - this.shotW;
+    // the actions' shares, eased; what they leave is the walking's or the standing's
+    const F = this.fades; let took = 0;
+    for (let i = F.length - 1; i >= 0; i--) {
+      const f = F[i]; f.w = f.to ? Math.min(1, f.w + dt * f.v) : Math.max(0, f.w - dt * f.v);
+      if (!f.to && f.w <= 0) { f.a.setEffectiveWeight(0); f.a.stop(); F.splice(i, 1); continue; }
+      const w = f.w * f.w * (3 - 2 * f.w); f.a.setEffectiveWeight(w); took += w;
+    }
+    const k = Math.max(0, 1 - took);
     const jl = airborne && A.jumpLoop && !this.shot, m = k * (jl ? 0 : 1);
     // (plain functions, not two closures made for every person every frame)
     setW(A[this.idleName], wIdle * m, 0);
