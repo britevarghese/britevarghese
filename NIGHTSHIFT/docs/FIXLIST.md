@@ -64,6 +64,11 @@ the game. Newly found problems go at the end of their section.
   now, and anywhere it takes them longer while you're still trying to get out of it
 - [x] The police Bolero did a hundred in five seconds behind a hatchback: it goes a third harder than what it's after
 
+- [ ] Sandals read as bare feet, and now and then a corner of a shirt comes through a mundu
+- [ ] Played as a person plays them, start to finish: the prologue, the white Dzire, the pickup at Puzhathi, Tiger, Kakkanad
+  Night. The long drives and tails (Biju, the photo, forty days, the spice route) outlast the tester's patience or get held up
+  at an accident; they pass in `missions.mjs`, where the driving is stood in for. The rest have only been through that
+
 ## Traffic at the Thalassery bus stand
 - [x] It came out worst in every round (16-56 % of the traffic standing): the test leaves the player's car standing in the road
   there, and that's what it measured. With the car off the road: 5 % standing, nothing stuck, no overlaps
