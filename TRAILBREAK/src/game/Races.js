@@ -45,6 +45,36 @@ function trailPart(points, from, to) {
 }
 
 /**
+ * A course without the spurs its waypoints leave: one a few metres off its track had the line go out to it and back again
+ * (on the High Pass, over the edge of the road). Where it turns back along itself, or overshoots a junction by a step, the
+ * point it turned at goes, until it runs on; the first and the last stay where they are.
+ */
+export function noSpurs(line, most = 30) {
+  const P = line.slice(), len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+  for (let i = 1; i < P.length - 1;) {
+    const [a, b, c] = [P[i - 1], P[i], P[i + 1]], u = [b[0] - a[0], b[1] - a[1]], v = [c[0] - b[0], c[1] - b[1]], lu = len(a, b), lv = len(b, c);
+    const back = (u[0] * v[0] + u[1] * v[1]) < -0.5 * lu * lv;
+    if (lu < 0.4) { P.splice(i, 1); i = Math.max(1, i - 1); continue; }
+    if (!back) { i++; continue; }
+    // (how far the way back lies on the way out: a spur's few metres go; a road driven up to its end and down again is the
+    // course; and a hairpin's two legs, close as they come at its tip, lie beside each other, not on each other)
+    const onWayOut = (p) => {
+      for (let j = i, run = 0; j > 0 && run < most + 20; j--) {
+        const [ax, az] = P[j - 1], [bx, bz] = P[j], l = len(P[j - 1], P[j]), t = l ? Math.min(1, Math.max(0, ((p[0] - ax) * (bx - ax) + (p[1] - az) * (bz - az)) / l / l)) : 0;
+        if (Math.hypot(ax + (bx - ax) * t - p[0], az + (bz - az) * t - p[1]) < 1.2) return true;
+        run += l;
+      }
+      return false;
+    };
+    let home = 0;
+    for (let q = i + 1; q < P.length && home <= most && onWayOut(P[q]); q++) home += len(P[q - 1], P[q]);
+    if (home > most || (!home && lu >= 3 && lv >= 3)) { i++; continue; }
+    P.splice(i, 1); i = Math.max(1, i - 1);
+  }
+  return P;
+}
+
+/**
  * The races of a world, as events: { id, kind, name, desc, laps, start: { x, z, yaw }, gates: [{ x, z, y, r, dir, lap,
  * cp, finish }], line (the course to follow, laps and all), length (m, one lap), par, prize }.
  */
@@ -56,14 +86,23 @@ export function racesFor(world) {
     const { trail, via, from, to, laps: L, cps, r = 8, ...rest } = spec;
     let pts;
     if (via) {
-      graph ||= new RouteGraph(trails, { hubs: world.hubs || [], sheer: world.sheer || M.sheer || 0 });   // (the open world's town yards, world/OpenWorld.js)
+      // (off the tracks at no price: past a track hard enough, open rock looked the quicker way)
+      graph ||= new RouteGraph(trails, { hubs: world.hubs || [], sheer: world.sheer || M.sheer || 0, offroad: 60 });   // (the open world's town yards, world/OpenWorld.js)
       pts = [];
-      const stops = spec.kind === 'circuit' ? [...via, via[0]] : via;
+      // (each waypoint between the ends on the track it means, the nearest within 40 m: a few metres off one, the way to it left
+      // the road before and went through the trees)
+      const on = (p, k) => {
+        if (spec.kind !== 'circuit' && (k === 0 || k === via.length - 1)) return p;
+        let best = p, bd = 40; for (const t of trails) for (const q of t.points) { const x = q.x ?? q[0], z = q.z ?? q[1], d = Math.hypot(x - p[0], z - p[1]); if (d < bd) { bd = d; best = [x, z]; } } return best;
+      };
+      const at = via.map(on), stops = spec.kind === 'circuit' ? [...at, at[0]] : at;
       for (let k = 1; k < stops.length; k++) {
         const leg = graph.route(stops[k - 1][0], stops[k - 1][1], stops[k][0], stops[k][1]).points;
         // (each point once: where two legs meet, or two trails, the route repeats it, and a turn there reads as sharp)
         for (const p of leg) if (!pts.length || Math.hypot(p[0] - pts.at(-1)[0], p[1] - pts.at(-1)[1]) >= 0.5) pts.push(p);
       }
+      // (and a point every few metres where a leg crosses a yard in one stride: the guide, and whoever follows it, go by them)
+      pts = noSpurs(pts).flatMap((p, i, P) => { const q = P[i + 1], n = q ? Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 7) : 1; return Array.from({ length: Math.max(1, n) }, (_, k) => (k ? [p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n] : p)); });
     } else {
       const t = trails.find((q) => q.name === trail);
       if (!t) continue;

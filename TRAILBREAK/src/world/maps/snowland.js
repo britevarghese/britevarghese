@@ -13,7 +13,7 @@ export const NORTH = {
   under: null, pads: { ...WILD.pads, icehut: 3, mast: 6 },
   snowLine: -200, snowLineAt: () => -200, farLand: [0.62, 0.68, 0.76],
   // (colder than anywhere else here: its ice a little less slippery than ice at the thaw, its snow dry)
-  grip: { ice: 1.12, snow: 0.9 }, trodden: 0.12,
+  grip: { ice: 1.12, snow: 0.9 }, trodden: 0.12, unbrokenMax: 2.6,
   crossings: true, mudTracks: 0, puddles: 0, mudFields: 0, rockFields: 0.4, looseRocks: 1.6, dustiness: 0,
   roadside: { ...WILD.roadside, markers: 42, gauges: false },
   atmosphere: { fog: 0.00075, cover: 0.3 }, air: { fog: 0.00075, cover: 0.3, sun: 0.92, sat: 0.92, fade: 260 },
@@ -23,13 +23,13 @@ export const NORTH = {
 
 /**
  * Its tracks' ground: snow driven hard, and in patches a few metres long, where it has thawed and frozen or been polished
- * by spinning tyres (the steeper and the more shaded the more of it), glaze ice. `glaze`: how much of that, 0 to 1.
+ * by spinning tyres, glaze ice: on the level and in the dips, where the melt stands (up a slope of it nothing climbs). `glaze`: how much of that, 0 to 1.
  */
 export const trodden = (seed, glaze = 0.3, bare = () => false) => (s, sl, x, z) => {
   if (s === SURFACE.ICE || s === SURFACE.ROCK || s === SURFACE.GRAVEL) return s;
   if (x === undefined) return SURFACE.SNOW;
   if (bare(x, z)) return SURFACE.GRAVEL;
-  return vnoise(x / 11, z / 11, seed + 81) * 0.75 + vnoise(x / 3.4, z / 3.4, seed + 82) * 0.25 > 1 - glaze * (0.75 + 0.9 * Math.min(0.4, sl)) ? SURFACE.ICE : SURFACE.SNOW;
+  return vnoise(x / 11, z / 11, seed + 81) * 0.75 + vnoise(x / 3.4, z / 3.4, seed + 82) * 0.25 > 1 - glaze * Math.max(0.05, 0.95 - 3 * sl) ? SURFACE.ICE : SURFACE.SNOW;
 };
 
 /** Its snow by place: deep in the lee and the hollows, scoured thin on the backs of the hills. h at (x, z) by `ground`. */

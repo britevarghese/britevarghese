@@ -16,11 +16,11 @@ export const FROST_REGIONS = [
 export const FROST = {
   id: 'frost', name: 'Frostline', short: 'Frostline', level: 'Hard', storm: 'snow', cold: true, lends: 'studs',
   blurb: 'Ice and deep snow. Glass Lake, frozen from shore to shore, with an ice road and a ring to race on; and Whitehorn over it: a pass between walls of snow, a glacier, and slopes of powder nobody has touched.',
-  note: 'Ice grips a tenth of what tarmac does: the camp lends road cars studded tyres, and the Garage fits winter ones, studs or chains to any. Keep to the tracks, or let the tyres right down (P) before you leave them: at road pressure a truck sinks in deep snow, let down it floats.',
+  note: 'Ice grips a tenth of what tarmac does: the camp lends you studded tyres if you come without, and the Garage has chains. Keep to the tracks, or let the tyres right down (P) before you leave them: at road pressure a truck sinks in deep snow, let down it floats.',
   tagline: 'Forty centimetres of ice, a metre of snow, and no brakes to speak of.',
   start: 'glasslake', dealer: GLASSLAKE.dealer, atmosphere: GLASSLAKE.atmosphere,
   races: [
     { id: 'laketosummit', kind: 'rally', name: 'Lake to Summit', desc: 'Across the ice from the landing, up through the forest and over Frostbite, and between the walls of the pass to Whitehorn Hut.',
-      via: [[-640, 70], [-130, -20], [600, -10], [600, -120], [470, -840], [260, -1024], [330, -1458], [186, -1864]], cps: 14, r: 12, par: { gold: 480, silver: 590, bronze: 760 }, prize: 5 },
+      via: [[-640, 70], [-130, -20], [600, -10], [600, -120], [470, -840], [260, -1024], [330, -1458], [186, -1864]], cps: 14, r: 12, par: { gold: 600, silver: 760, bronze: 1010 }, prize: 5 },
   ],
 };

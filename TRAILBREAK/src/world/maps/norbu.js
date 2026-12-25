@@ -206,6 +206,6 @@ export const NORBU_DEF = {
   start: 'norbu', dealer: NORBU.dealer, atmosphere: NORBU.atmosphere,
   races: [
     { id: 'highpass', kind: 'rally', name: 'Over the Top', desc: 'From the tea house along the Balcony, up through the meadow, over the pass and out on to the lake.',
-      via: [[546, 684], [360, 300], [200, 190], [-320, -80], [-46, -336], [330, -430], [520, -752]], cps: 14, r: 10, par: { gold: 590, silver: 750, bronze: 1015 }, prize: 5 },
+      via: [[546, 684], [352, 306], [196, 197], [-345, -35], [-46, -335], [330, -430], [520, -752]], cps: 14, r: 10, par: { gold: 590, silver: 750, bronze: 1015 }, prize: 5 },
   ],
 };

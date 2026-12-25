@@ -56,7 +56,9 @@ export class RouteGraph {
         const b = best.get(this.trailOf[j]);
         if (!b || d < b.d) best.set(this.trailOf[j], { j, d });
       });
-      for (const { j, d } of best.values()) if (j > i) link(i, j, Math.max(0.5, d));
+      // (a step across is where they meet; further, it is over what lies between them, a bank two metres high on a pass where
+      // two roads run side by side to their junction: gone round by, where that is a little further on)
+      for (const { j, d } of best.values()) if (j > i) link(i, j, Math.max(0.5, d) + Math.max(0, d - 3) * (sheer || 2.5));
     }
     // across the yards: every trail end in one to every other
     for (const H of hubs) {

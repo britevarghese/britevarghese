@@ -20,6 +20,8 @@ import { SOAKED, TROPIC, jungle, winchTrunks, churned, oval, along, nearTo, rim,
 const SEED = 30510;
 export const KAADU_AT = [0, 0];
 const CAMP = { x: -570, z: 130 }, ROCK = { x: -800, z: -350 };
+/** How far round the lodge its tracks are kept: no deep mud, no obstacles (world/WorldGen.js calm). */
+const CALM = 330;
 export const KAADU_RIVER = [[700, -1040], [630, -830], [440, -650], [300, -440], [330, -220], [200, -30], [20, 110], [-120, 330], [-90, 560], [-230, 790], [-260, 1040]];
 const nearRiver = nearTo(rounded(KAADU_RIVER, 2), 240);
 /** Its glades: [x, z, how far each way]; the pools in two of them; the salt; the bamboo. */
@@ -75,7 +77,7 @@ export const KAADU = stretch({
   ...SOAKED, id: 'kaadu', name: 'Kaadu', short: 'Kaadu', seed: SEED, res: 1, ground: 'jungle',
   blurb: 'Rainforest: a river, two pools, a salt lick, and the animals whose paths the tracks are.',
   station: { x: CAMP.x, z: CAMP.z, name: 'Kaadu Forest Lodge' }, spawn: { x: CAMP.x + 26, z: CAMP.z + 22, yaw: Math.PI / 2 }, dealer: 'Kaadu Forest Lodge',
-  under: { bush: 0.85, fern: 1.05, reed: 0.8, tall: 1.1 }, slick: 0.86, deepMud: 1.35, trackSoft: 1.7, mudTracks: 0.55, puddles: 16, mudFields: 0.7, looseRocks: 2, rockFields: 0.3, farWoods: 0.95,
+  under: { bush: 0.85, fern: 1.05, reed: 0.8, tall: 1.1 }, slick: 0.86, deepMud: 1.35, calm: CALM, trackSoft: 1.7, mudTracks: 0.55, puddles: 16, mudFields: 0.7, looseRocks: 2, rockFields: 0.3, farWoods: 0.95,
   roadside: { ...SOAKED.roadside, markers: 160, gauges: true }, dustiness: 0.12,
   atmosphere: { fog: 0.0011, cover: 0.55 }, air: { fog: 0.0011, cover: 0.55, sun: 0.94, sat: 1.06, fade: 260 },
   baseHeight: kaaduGround, roughOf: () => 0.35, tint, tintRange: 2,
@@ -111,7 +113,8 @@ export const KAADU = stretch({
     ],
   },
   gen: graded([], {
-    track: (s) => (s === SURFACE.RIVERBED || s === SURFACE.MUD ? s : SURFACE.DIRT),
+    // (the lodge keeps its own roads out: no mud on them for the first few hundred metres, CALM)
+    track: (s, sl, x, z) => (s === SURFACE.RIVERBED || (s === SURFACE.MUD && !(hyp(x - CAMP.x, z - CAMP.z) < CALM)) ? s : SURFACE.DIRT),
     plain: (x, z) => glade(x, z) > 0.2, noField: (x, z) => hyp(x - CAMP.x, z - CAMP.z) < 130 || !!pool(x, z),
     fine(x, z, h) {
       // (roots and hummocks under the trees; footprints as big as a washing-up bowl round the pools and the salt)

@@ -736,6 +736,21 @@ beside you; everyone's clock starts together (the server's), and the places pay 
 $600, 4th $300, more for the hill climb and less for the drag). The par times came from driving each course in every
 stock truck with a simple robot driver (`node` scripts against the real world and physics).
 
+## What a race needs
+
+Every race of the eleven off-road worlds was driven by the test driver in a stock Mahindra Thar: first as it comes, then with its
+tyres let down to 14 psi, then in better builds one after another, until one got round (`src/game/Kits.js`). Of the 71, 37 want nothing, 19 only
+soft tyres, two a size up with a lift, six a rock crawler, one sand tyres and a run at it, and six (all in Ultra Pro) a mud truck,
+five of those with the winch as well: the test driver does not winch, and those five it has not finished.
+
+- The **Modes & races** card says how *your* truck stands: ready, ready on softer tyres, or what it is short of.
+- **Fit & start** puts what is missing on for that race alone. Your own build, and the air in your tyres, are back when you leave it.
+- Tyres are let down for you at the line where a race wants it, and pumped up again after.
+
+A race that crosses several tracks is laid by waypoints (`src/game/Races.js`). Each is taken onto its track, the course never leaves
+the tracks between them, and no kink is left where one sits off the road. (Until 0.1.60 most long races had some: the High Pass's
+guide line went out over the edge of the Balcony and back.)
+
 ## Stuck?
 
 When the truck is upside down, in deep water or going nowhere, a panel offers the ways out: flip it upright where it
@@ -1871,7 +1886,7 @@ powder nobody has driven.
   the tyres down in one.
 - **Tyres for it** (`src/physics/Upgrades.js` TREADS, in the garage under Suspension and tyres): *winter* (siped), *studded winter*,
   *snow chains* (best on snow and ice, slow and rough anywhere else, not made for more than 50 km/h) and, for the dunes, a *sand tyre*.
-  They are drawn as they are: the sipes, the studs, the chains' links. A car that arrives in Frostline on road tyres is lent studded
+  They are drawn as they are: the sipes, the studs, the chains' links. A car that arrives in Frostline without winter tyres is lent studded
   ones by the camp for as long as it is there (`src/game/Lent.js`); its own build stays as it was. Road cars can be fitted with them too.
 - Its bad weather is snow, not rain (a world's `storm`). The snow's drifts, ripples and glitter and the ice's cracks and depth are
   drawn by `src/render/Terrain.js`; the snow-laden spruce is made by `tools/snowtrees.py`.

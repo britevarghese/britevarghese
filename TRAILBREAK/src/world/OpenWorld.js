@@ -183,6 +183,7 @@ export class OpenWorld {
     const R = REGIONS.find((q) => q.id === id), index = REGIONS.indexOf(R), [cx, cz] = R.at;
     const world = data instanceof World ? data : new World(data);
     if (this.wet || this.pond) world.setWet(this.wet, this.pond);
+    for (const e of racesFor(world)) world.firm(e.start.x, e.start.z);   // (before it is drawn: the ground looks as it drives)
     const region = { id, index, cx, cz, half: world.half, world, map: world.map };
     this.regions.push(region);
     this.regions.sort((a, b) => a.index - b.index);

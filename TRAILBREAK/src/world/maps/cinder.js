@@ -114,7 +114,7 @@ export const CINDER = stretch({
   // (metres above the sea at y = 0: it stands on high ground, its rim at 2,300)
   altitude: 1900,
   station: { x: HUT.x, z: HUT.z, name: 'Cinderback Station' }, spawn: { x: HUT.x + 20, z: HUT.z + 30, yaw: Math.PI / 2 }, dealer: 'Cinderback Station',
-  sward: () => 0.34, sheer: 13, baseHeight: cinderGround, roughOf: () => 0.16, tint, tintRange: 6.4, rockTint: true, loose: SURFACE.SAND, powder, trodden: 1.2, yard: 0.4, runs: 3.4, lava: LAVA,
+  sward: () => 0.34, sheer: 13, baseHeight: cinderGround, roughOf: () => 0.16, tint, tintRange: 6.4, rockTint: true, loose: SURFACE.SAND, powder, trodden: 0.7, yard: 0.4, runs: 3.4, lava: LAVA,
   farWoods: 0, trailWoods: false, bareTracks: true, under: null, litter: [0, 0, 0.1], farLand: [0.13, 0.13, 0.13], windDir: [0.8, 0.6],
   crossings: true, mudTracks: 0, puddles: 0, mudFields: 0, rockRelief: true, tors: 0, talus: 0.6, looseRocks: 6, rockFields: 1.2, dustiness: 1.5,
   pads: { ...WILD.pads, mast: 4, seismo: 0 },

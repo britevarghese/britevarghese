@@ -343,6 +343,17 @@ export class World {
   /** The recovery boards laid on it (game/Boards.js, in its frame): the tyres climb onto them, as onto firm ground. */
   setBoards(list) { this.boards = list || []; }
 
+  /**
+   * The ground round a race's start line, made firm: its mud trodden to earth, r m about (x, z). (The line falls where its
+   * track begins, and on a track of mud holes that was in one: a truck stood to its axles before the count was over.)
+   */
+  firm(x, z, r = 12) {
+    const at = (v) => Math.round((v - this.origin) / this.res), R = Math.ceil(r / this.res), i0 = at(x), k0 = at(z);
+    for (let k = Math.max(0, k0 - R); k <= Math.min(this.N - 1, k0 + R); k++) for (let i = Math.max(0, i0 - R); i <= Math.min(this.N - 1, i0 + R); i++) {
+      const n = k * this.N + i; if (this.S[n] === SURFACE.MUD && Math.hypot(i - i0, k - k0) * this.res < r * (0.85 + 0.15 * Math.sin(i * 1.7 + k * 2.3))) this.S[n] = SURFACE.DIRT;
+    }
+  }
+
   surfaceId(x, z) {
     for (let n = 0; n < this.paints.length; n++) if (paintAt(this.paints[n], x, z)) return PROP_TYPES[this.paints[n].type].surface;
     const i = Math.round((x - this.origin) / this.res), k = Math.round((z - this.origin) / this.res);
@@ -440,8 +451,9 @@ export class World {
     if (!P) return 1;
     let p = Math.max(1, typeof P === 'function' ? this.powderGrid(P, x, z) : P);
     const ease = (t, low) => { const u = Math.min(1, Math.max(0, t)); return low + (p - low) * u * u * (3 - 2 * u); };
-    const h = this.worn?.nearest(x, z);
-    if (h && h.d < TROD[1] && !M.unbroken?.includes(this.worn.lines[h.t].name)) p = Math.min(p, ease((h.d - TROD[0]) / (TROD[1] - TROD[0]), M.trodden || 1));
+    // (a line nobody has driven is as the wind left it, but no deeper than a truck on soft tyres can get through, M.unbrokenMax)
+    const h = this.worn?.nearest(x, z), raw = h && M.unbroken?.includes(this.worn.lines[h.t].name);
+    if (h && h.d < TROD[1] && !(raw && !M.unbrokenMax)) p = Math.min(p, ease((h.d - TROD[0]) / (TROD[1] - TROD[0]), raw ? M.unbrokenMax : M.trodden || 1));
     // (and a camp's yard is driven over all day: trucks started in snow to their doors there, and never moved)
     // (and the ground before the doors of a garage, where one is handed over)
     const Y = this._yards ||= [M.spawn, M.station, ...(M.landmarks || []).filter((L) => /garage|station|dealer/.test(L.type || '')).map((L) => ({ x: L.x + 14 * Math.sin(L.yaw || 0), z: L.z + 14 * Math.cos(L.yaw || 0) }))].filter(Boolean);

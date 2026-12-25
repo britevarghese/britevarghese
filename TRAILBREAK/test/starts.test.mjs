@@ -15,9 +15,8 @@ import { lentBuild } from '../src/game/Lent.js';
 const I = { throttle: 0, brake: 0, steer: 0, handbrake: 0 };
 const tread = (id, code) => TREADS[decodeBuild(TRUCKS[id], code).tread].short;
 
-test('Frostline lends studded tyres to a car that comes on road ones, and leaves the others and the other worlds alone', () => {
-  for (const id of ['m4csl', 'sti', 'gclass']) { assert.equal(tread(id, lentBuild('frost', id)), 'studs', id); assert.equal(lentBuild('wilds', id, ''), ''); }
-  assert.equal(lentBuild('frost', 'thar', ''), '');
+test('Frostline lends studded tyres to a car that comes without winter ones; one that has them, and the other worlds, are left alone', () => {
+  for (const id of ['m4csl', 'sti', 'gclass', 'thar']) { assert.equal(tread(id, lentBuild('frost', id)), 'studs', id); assert.equal(lentBuild('wilds', id, ''), ''); }
   const own = encodeBuild({ ...presetBuild(TRUCKS.gclass, 'stock'), tread: TREADS.findIndex((t) => t.short === 'winter') }); assert.equal(lentBuild('frost', 'gclass', own), own);
 });
 

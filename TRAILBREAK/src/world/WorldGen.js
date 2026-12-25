@@ -616,7 +616,8 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
       }
     }
     // muddy stretches of a track (M.mudTracks: the share of its length), 40 to 120 m each where it runs fairly level,
-    // off the courses, the station's yard and the river (its fords as they are): the track and its verges churned to
+    // off the courses, the station's yard (and as far round it as the map says, M.calm: a rainforest whose one way out was mud
+    // to the axles stopped nearly every car within sight of the lodge) and the river (its fords as they are): the track and its verges churned to
     // mud, the ruts sunk deeper and water standing in them every 15 to 30 m; and of a dirt or gravel road (not a paved
     // one) a little less, its verges mud and the water standing on its shoulders
     const byRoad = tr.kind === 'road';
@@ -634,7 +635,7 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
           // (nor where a worn track climbs: no truck gets up a hill of mud)
           const q = Math.round(6 / RES), a = Math.max(0, p - q), b = Math.min(fp.length - 1, p + q);
           if (worn && Math.abs(fh[b] - fh[a]) / ((b - a) * RES) > 0.065) ok = false;
-          if (tpM[base + p] || onCourse(x, z, tr.width + 6) || hyp(x - STATION.x, z - STATION.z) < 60 || riverD(c) < riverHalf(c) + 15) ok = false;
+          if (tpM[base + p] || onCourse(x, z, tr.width + 6) || hyp(x - STATION.x, z - STATION.z) < (M.calm ?? 60) || riverD(c) < riverHalf(c) + 15) ok = false;
         }
         if (!ok) continue;
         for (let p = p0; p <= p1; p++) tpM[base + p] = 1;
@@ -1021,7 +1022,7 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
         // (G.plain: where a map's own ground, its dunes or its pits, is obstacle enough; so is a bog)
         if (G.plain?.(x, z) || bogs.some((f) => hyp(f.x - x, f.z - z) < f.r + 6)) return g;
         if (HALF - Math.max(Math.abs(x), Math.abs(z)) < 60 || sf === SURFACE.ROAD || sf === SURFACE.RIVERBED || sf === SURFACE.ICE || riverD(idx) < riverHalf(idx) + 9) return g;
-        if (meets(x, z, ti, 13) || hyp(x - STATION.x, z - STATION.z) < 45 || straights.some((l) => lineOff(l, x, z) < 14) || BEACONS.some((b) => hyp(x - b.x, z - b.z) < 7)) return g;
+        if (meets(x, z, ti, 13) || hyp(x - STATION.x, z - STATION.z) < (M.calm ?? 45) || straights.some((l) => lineOff(l, x, z) < 14) || BEACONS.some((b) => hyp(x - b.x, z - b.z) < 7)) return g;
         if (landmarks.some((q) => q.type !== 'sign' && hyp(x - q.x, z - q.z) < 17)) return g;
         for (const [a, b] of [[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]]) if (waterAt(x + a, z + b) > hAt(x + a, z + b) - 0.1) return g;
         g.ok = true;

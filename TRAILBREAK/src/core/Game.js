@@ -517,7 +517,7 @@ export class Game {
       if (!go && !start && !free && !build && !job && !jobDrop) return;
       close();
       if (go) this.events.goTo(go.dataset.go);
-      else if (start) this.events.startNow(start.dataset.start);
+      else if (start) this.events.startNow(start.dataset.start, !!start.dataset.fit);
       else if (build) this.builder.open();
       else if (job) this.delivery.take(job.dataset.job);
       else if (jobDrop) this.delivery.drop();
@@ -686,6 +686,7 @@ export class Game {
   }
 
   async openGarage() {
+    this.events?.unfit(9);                             // (a race's parts off first: what it shows is your own build)
     if (!this.garage || this.garage.isOpen) return;
     if (this.paused) this.togglePause(false);
     if (this.mapOpen) this.toggleMap();
@@ -763,7 +764,7 @@ export class Game {
     if (lent !== own) { this.onBuild?.(id, own || truckSpec(id).buildCode); this.sayLent(); }   // (its own build kept, not the lent tyres)
   }
 
-  sayLent() { this.hud.toast(`The camp has lent your ${TRUCKS[this.truckId]?.name || 'car'} studded winter tyres: road tyres only spin here`, false, 8); }
+  sayLent() { this.hud.toast(`The camp has lent your ${TRUCKS[this.truckId]?.name || 'car'} studded winter tyres for the ice`, false, 8); }
 
   /** The nearest building of a kind (in the open world, the station and its garage are each map's own). */
   nearest(type) {
