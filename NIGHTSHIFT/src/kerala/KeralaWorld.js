@@ -10,7 +10,7 @@ import { mergeFast as mergeGeometries } from '../core/MergeFast.js';   // (three
 import { CollisionWorld } from '../physics/Collision.js';
 import { KeralaTile, TILE, C, ROAD_HALF, decodeBinary, ledgeGeometry } from './KeralaTile.js';
 import * as TX from '../renderer/Textures.js';
-import { KERALA_FACADE, KERALA_SHOP } from '../renderer/Textures.js';
+import { KERALA_FACADE, KERALA_SHOP, waterNormal } from '../renderer/Textures.js';
 import { keralaRoadMaterial, addSurfaceGrain } from '../renderer/Materials.js';
 import { KeralaLaneGraph } from './KeralaLanes.js';
 import { KeralaRouter } from './KeralaRouter.js';
@@ -37,37 +37,72 @@ export const START = { x: 98566, z: 209513, name: 'Kannur' };
 // the sea, the backwaters, the rivers and the canals. (The map's coordinates run to 200 km: the shader works about
 // an origin by the camera, each wave's phase there worked out on the CPU in double precision, so the GPU's sines
 // stay small and smooth.)
-const WAVES = [[0.8, 0.6, 0.35, 1.2, 0.08], [-0.5, 0.86, 0.62, 1.7, 0.04], [0.2, -0.98, 1.3, 2.6, 0.018], [-0.9, -0.3, 2.7, 3.9, 0.008], [0.6, -0.8, 5.1, 5.3, 0.004]]; // dir x, z; k; speed; height
+// What it mirrors is the sky itself (Environment.state.mirror): it had the painted surroundings the cars' paint shines
+// with, a town's roofs and all, and the open sea was laid with their oblongs. (Its glint no sharper than the picture's
+// numbers can hold: at 0.07 rough the sun in it went past them, and black dots stood in the glitter.)
+const WAVES = [[0.8, 0.6, 0.35, 1.2, 0.08], [-0.5, 0.86, 0.62, 1.7, 0.04], [0.2, -0.98, 1.3, 2.6, 0.018], [-0.9, -0.3, 2.7, 3.9, 0.008]]; // dir x, z; k; speed; height
+// the ripples on them: a picture of them laid twice, crossing (metres to its side, its drift m/s; the second a quarter turn
+// round), and once very wide for where the wind has roughened the water, and to bend the waves' long crests
+const RIP = [[6.1, 0.42, 0.2], [13.7, -0.3, 0.5], [97, 0.8, 0.3]];
 function waterMaterial() {
-  const u = { uSky: { value: new THREE.Color(0x9fb4c0) }, uOrigin: { value: new THREE.Vector2() }, uPh: { value: WAVES.map(() => 0) } };
-  const m = new THREE.MeshStandardMaterial({ name: 'klWater', color: 0x1b4a52, roughness: 0.07, metalness: 0.1, transparent: true, opacity: 0.9, envMapIntensity: 1.2 });
+  const u = { uHorS: { value: new THREE.Color(0x9fb4c0) }, uHorA: { value: new THREE.Color(0x9fb4c0) }, uTop: { value: new THREE.Color(0x4f7fb0) }, uSun: { value: new THREE.Vector2(1, 0) }, uOrigin: { value: new THREE.Vector2() }, uPh: { value: WAVES.map(() => 0) }, uRip: { value: waterNormal() }, uR0: { value: new THREE.Vector2() }, uR1: { value: new THREE.Vector2() }, uR2: { value: new THREE.Vector2() } };
+  const m = new THREE.MeshStandardMaterial({ name: 'klWater', color: 0x1b4a52, roughness: 0.14, metalness: 0, transparent: true, opacity: 0.93 });
   m.userData.u = u;
-  const n = WAVES.length, f = (v) => v.toFixed(3);
+  const n = WAVES.length, f = (v) => v.toFixed(4);
   const GLSL = `
     uniform vec2 uOrigin; uniform float uPh[${n}];
     const vec3 WV[${n}] = vec3[${n}](${WAVES.map((w) => `vec3(${f(w[0])}, ${f(w[1])}, ${f(w[2])})`).join(', ')});
     const float WA[${n}] = float[${n}](${WAVES.map((w) => f(w[4])).join(', ')});
     float wH(vec2 p) { float h = 0.0; for (int i = 0; i < ${n}; i++) h += WA[i] * sin(dot(WV[i].xy, p) * WV[i].z + uPh[i]); return h; }
-    vec2 wG(vec2 p) { vec2 g = vec2(0.0); for (int i = 0; i < ${n}; i++) g += WA[i] * WV[i].z * cos(dot(WV[i].xy, p) * WV[i].z + uPh[i]) * WV[i].xy; return g; }`;
+    // (fw: the metres of water in a pixel; a train finer than that is left out, or it drew bands across the far sea)
+    vec2 wG(vec2 p, float fw) { vec2 g = vec2(0.0); for (int i = 0; i < ${n}; i++) g += (1.0 - smoothstep(0.5, 2.4, fw * WV[i].z)) * WA[i] * WV[i].z * cos(dot(WV[i].xy, p) * WV[i].z + uPh[i]) * WV[i].xy; return g; }`;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = 'varying vec2 vLP;\n' + GLSL + '\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       { vec2 lp = (modelMatrix * vec4(transformed, 1.0)).xz - uOrigin; transformed.y += wH(lp) * 0.6; vLP = lp; }`);
-    sh.fragmentShader = 'uniform vec3 uSky;\nvarying vec2 vLP;\n' + GLSL + '\n' + sh.fragmentShader
+    sh.fragmentShader = 'uniform vec3 uHorS, uHorA, uTop;\nuniform vec2 uSun, uR0, uR1, uR2;\nuniform sampler2D uRip;\nvarying vec2 vLP;\n' + GLSL + '\n' + sh.fragmentShader
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        { vec2 g = wG(vLP) * 2.6; normal = normalize((viewMatrix * vec4(normalize(vec3(-g.x, 1.0, -g.y)), 0.0)).xyz); }`)
+        vec2 wB = texture2D(uRip, vLP / 97.0 + uR2).xy - 0.5, wA = texture2D(uRip, vLP / 6.1 + uR0).xy - 0.5, wC = texture2D(uRip, vec2(vLP.y, -vLP.x) / 13.7 + uR1).xy - 0.5;
+        vec2 wS = wG(vLP + wB * 14.0, length(fwidth(vLP))) * 1.5 + (wA + vec2(-wC.y, wC.x)) * (0.16 + 0.5 * smoothstep(-0.12, 0.2, wB.x)); vec3 wN = normalize(vec3(-wS.x, 1.0, -wS.y)); normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz);`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.42, 0.40), clamp(wH(vLP) * 5.0 + 0.3, 0.0, 1.0) * 0.45);`)
-      .replace('#include <dithering_fragment>', `{ float fr = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 4.0); gl_FragColor.rgb = mix(gl_FragColor.rgb, uSky, fr * 0.6); }
-        #include <dithering_fragment>`);
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        { vec3 wV = normalize((vec4(normalize(vViewPosition), 0.0) * viewMatrix).xyz), wR = reflect(-wV, wN); float wF = 0.02 + 0.85 * pow(1.0 - clamp(dot(wN, wV), 0.09, 1.0), 5.0), wE = abs(wR.y) + 0.06;
+          vec3 wK = mix(mix(uHorA, uHorS, smoothstep(-0.6, 0.55, dot(wR.xz / max(length(wR.xz), 1e-3), uSun))), uTop, pow(smoothstep(0.0, 0.5, wE), 0.8));
+          diffuseColor.rgb *= 1.0 - wF; diffuseColor.a = mix(diffuseColor.a, 1.0, wF); totalEmissiveRadiance += wK * wF; }`)
+      .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+        #ifdef RE_IndirectSpecular
+          radiance = vec3(0.0);
+        #endif`);
   };
-  m.customProgramCacheKey = () => 'klWaterLive2';
+  m.customProgramCacheKey = () => 'klWaterLive4';
   return m;
 }
 // the waves at time t about origin (x, z): each train's phase there (mod 2 pi, in doubles)
 function waterPhases(U, x, z, t) {
   U.uOrigin.value.set(x, z);
+  RIP.forEach(([L, vx, vz], i) => { const a = (i === 1 ? z : x) + vx * t, b = (i === 1 ? -x : z) + vz * t; U[`uR${i}`].value.set((a / L) % 1, (b / L) % 1); });
   WAVES.forEach((w, i) => { U.uPh.value[i] = ((w[0] * x + w[1] * z) * w[2] + w[3] * t) % (Math.PI * 2); });
+}
+
+// Surf as seen from above (u: from the water's edge out to sea, one breaker to the length; v: along the shore, both
+// repeating): a ragged white crest, and the torn lace it drags behind it
+function surfTexture() {
+  const n = 512, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), im = g.createImageData(n, n), D = im.data, T = Math.PI * 2;
+  let s = 7; const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296), P = Array.from({ length: 9 }, () => rnd() * T);
+  // (bubbles: the ridges between scattered points, on a grid that wraps)
+  const G = 34, px = [], py = []; for (let i = 0; i < G * G; i++) { px.push(rnd()); py.push(rnd()); }
+  const wv = (a, b, k) => Math.sin(T * (3 * a + 5 * b) + P[k % 9]) * 0.008 + Math.sin(T * (11 * a - 7 * b) + P[(k + 3) % 9]) * 0.005 + Math.sin(T * (17 * a + 23 * b) + P[(k + 5) % 9]) * 0.003;   // (bent: straight, it was a honeycomb)
+  const lace = (x0, y0) => { const x = x0 + wv(x0, y0, 0) + 1, y = y0 + wv(y0, x0, 4) + 1, gx = (x % 1) * G, gy = (y % 1) * G, ix = Math.floor(gx), iy = Math.floor(gy); let a = 9, b = 9; for (let q = -1; q < 2; q++) for (let r = -1; r < 2; r++) { const k = ((iy + q + G) % G) * G + (ix + r + G) % G, d = Math.hypot(ix + r + px[k] - gx, iy + q + py[k] - gy); if (d < a) { b = a; a = d; } else if (d < b) b = d; } return b - a; };
+  for (let y = 0; y < n; y++) {
+    const v = y / n, w = 0.3 + 0.07 * Math.sin(T * v + P[0]) + 0.045 * Math.sin(T * 3 * v + P[1]) + 0.02 * Math.sin(T * 7 * v + P[2]) + 0.01 * Math.sin(T * 17 * v + P[3]), th = 0.75 + 0.45 * Math.sin(T * 2 * v + P[4]) * Math.sin(T * 5 * v + P[5]);
+    for (let x = 0; x < n; x++) {
+      let d = x / n - w; d -= Math.floor(d);   // (0 at the crest's front, growing out to sea behind it)
+      const L = lace(x / n, v), crest = d < 0.07 * th ? 1 - 0.25 * Math.min(1, L * 3) : 0, body = Math.max(0, 1 - d / (0.5 * th)), tw = 0.08 + 0.42 * body * body, trail = body * (L < tw ? (1 - L / tw) * (0.65 + 0.35 * Math.sin(T * (9 * v + 4 * x / n) + P[6])) : 0), front = Math.min(1, d / 0.008), a = Math.min(1, Math.max(crest, trail * 0.85)) * front, k = (y * n + x) * 4;
+      D[k] = D[k + 1] = D[k + 2] = 255; D[k + 3] = Math.round(a * 255);
+    }
+  }
+  g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
 }
 
 export class KeralaWorld {
@@ -169,6 +204,9 @@ export class KeralaWorld {
     if ((preset?.textureSize || 0) > 256) addSurfaceGrain(M.klShoulder, { stain: 0, bump: 2 });   // (trodden earth and gravel, not a painted strip)
     M.klDirtRoad = new THREE.MeshStandardMaterial({ name: 'klDirt', color: 0x7a5c46, roughness: 1 });
     M.klWater = waterMaterial(); opts.look?.waterLook(M.klWater, M.klWater.userData.u, WAVES);
+    // the surf: breakers and lace running in on the beaches; the sand they leave dark (KeralaTile._beach)
+    M.klSurf = new THREE.MeshStandardMaterial({ name: 'klSurf', map: surfTexture(), color: 0xf2f6f4, vertexColors: true, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, side: THREE.DoubleSide });
+    M.klSand = new THREE.MeshStandardMaterial({ name: 'klSand', vertexColors: true, transparent: true, depthWrite: false, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -3, side: THREE.DoubleSide });
     this.palmGeo = palmGeometry();
     M.klTank = new THREE.MeshStandardMaterial({ name: 'klTank', color: 0x1a1c1e, roughness: 0.6 });
     this.tankGeo = (() => { const g = new THREE.CylinderGeometry(0.62, 0.62, 1.25, 10).translate(0, 0.62 + 0.25, 0); g.deleteAttribute('uv'); return g.toNonIndexed(); })();
@@ -982,7 +1020,8 @@ export class KeralaWorld {
   // -------------------------------------------------------------------------------------- streaming
   update(dt, camera, envState) {
     this.state.time += dt;
-    { const U = this.M?.klWater?.userData?.u; if (U) { if (camera) waterPhases(U, camera.position.x, camera.position.z, this.state.time); if (this.scene?.fog) U.uSky.value.copy(this.scene.fog.color); } }
+    { const U = this.M?.klWater?.userData?.u; if (U) { if (camera) waterPhases(U, camera.position.x, camera.position.z, this.state.time); const R = envState?.mirror; if (R) { U.uHorS.value.copy(R.sunward); U.uHorA.value.copy(R.away); U.uTop.value.copy(R.top); U.uSun.value.copy(R.dir); } } }
+    { const F = this.M?.klSurf?.map; if (F) F.offset.set((this.state.time * 0.055) % 1, 0.35 * Math.sin(this.state.time * 0.05)); }   // (breakers coming in)
     if (!this.index || !camera) return;
     this.lights.update(camera, envState || { night: this.night || 0 }, dt);
     // (tiles stream round the player; the camera can be elsewhere for a moment: the origin, before the first shot)

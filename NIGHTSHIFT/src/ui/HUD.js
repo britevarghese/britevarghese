@@ -43,10 +43,12 @@ export class HUD {
     addEventListener('app-resize', () => this._resize());
   }
 
+  // (as sharp as the screen. Hidden, they have no size: made while the menu was up they were 64 dots across, and stayed so
+  // till the window changed its size, which the installed game's never does: looked at again as they're drawn)
   _resize() {
     const dpr = Math.min(2, devicePixelRatio || 1);
     for (const c of [this.spCanvas, this.mmCanvas]) {
-      const r = c.getBoundingClientRect();
+      const r = { width: c.clientWidth, height: c.clientHeight }; if (!r.width || (c.width === Math.max(64, Math.round(r.width * dpr)) && c.height === Math.max(64, Math.round(r.height * dpr)))) continue;
       c.width = Math.max(64, Math.round(r.width * dpr)); c.height = Math.max(64, Math.round(r.height * dpr));
     }
   }
@@ -109,6 +111,7 @@ export class HUD {
   update(dt, g) {
     const player = g.player;
     if (!player) return;
+    if (!((this._szT = (this._szT || 0) - dt) > 0)) { this._szT = 0.5; this._resize(); }
     this._trackBanner(g);
     const s = player.state;
     const mph = this.settings.gameplay.units === 'mph';

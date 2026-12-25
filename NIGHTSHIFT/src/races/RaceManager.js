@@ -9,7 +9,7 @@ import { CARS, tunedParams, PAINTS, PLAYER_CAR_ORDER, TIERS } from '../vehicles/
 import { VehiclePhysics } from '../physics/VehiclePhysics.js';
 import { GRID, RING } from '../world/CityLayout.js';
 import { bus } from '../core/EventBus.js';
-import { markerBeam } from '../world/MarkerBeam.js';
+import { markerBeam, markerRing } from '../world/MarkerBeam.js';
 import { clamp, wrapAngle } from '../core/util.js';
 
 const OPP_NAMES = ['Vex', 'Juno', 'Kaito', 'Rhea', 'Marlow', 'Sable', 'Dex', 'Nova'];
@@ -136,11 +136,10 @@ export class RaceManager {
 
   _buildMarkers() {
     const beamGeo = new THREE.CylinderGeometry(2.2, 2.2, 140, 16, 1, true).translate(0, 70, 0);
-    const ringGeo = new THREE.RingGeometry(5.5, 7, 40).rotateX(-Math.PI / 2);
     for (const ev of this.events) {
       const color = ev.def.type === 'escape' ? 0x3d7bff : ev.def.type === 'speedrun' || ev.def.type === 'timetrial' ? 0x37e2ff : 0xffc53d;
       const beam = markerBeam(beamGeo, color, 0.2);
-      const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4 }));
+      const ring = markerRing(6.6, color);
       const g = new THREE.Group();
       g.add(beam, ring);
       g.position.set(ev.start.x, 0.08, ev.start.z);

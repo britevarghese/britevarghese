@@ -31,3 +31,15 @@ export function markerBeam(geo, color, opacity, { near = 9, far = 32 } = {}) {
   };
   return m;
 }
+
+// The ring on the ground under it: one thin line, a little glow inside it (it was a slab of colour half a metre to a metre and
+// a half wide: a race's start had a whole junction painted blue)
+let _ring = null;
+function ringTex() {
+  if (_ring) return _ring; const c = document.createElement('canvas'), n = c.width = c.height = 256, g = c.getContext('2d'), h = n / 2; g.fillStyle = '#000'; g.fillRect(0, 0, n, n);
+  const gr = g.createRadialGradient(h, h, 0, h, h, h); for (const [at, v] of [[0, 0], [0.72, 0], [0.9, 14], [0.918, 34], [0.925, 230], [0.94, 230], [0.947, 34], [1, 0]]) gr.addColorStop(at, `rgb(${v},${v},${v})`); g.fillStyle = gr; g.fillRect(0, 0, n, n); _ring = new THREE.CanvasTexture(c); _ring.anisotropy = 8; return _ring;
+}
+/** r: how far out its line is (metres). */
+export function markerRing(r, color, opacity = 0.75) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(2.15 * r, 2.15 * r).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, alphaMap: ringTex(), blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); m.name = 'marker_ring'; return m;
+}

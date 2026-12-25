@@ -273,7 +273,7 @@ export class Game {
     const s = of.active ? of.state : this.player?.state;
     const t = s && W.tileAt(s.x, s.z);
     if (!t?.ready || !W.inWater(s.x, s.z)) { this.sinkT = 0; return; }
-    const wy = t._waterY(-s.x - t.E0, s.z - t.N0), depth = wy - s.y, gnd = W.groundHeight(s.x, s.z, s.y), road = W.onCarriageway?.(s.x, s.z, 0);
+    const wy = t.waterTop(-s.x - t.E0, s.z - t.N0), depth = wy - s.y, gnd = W.groundHeight(s.x, s.z, s.y), road = W.onCarriageway?.(s.x, s.z, 0);
     // shallow water (a beach, a flooded field): the car wades, held back by it the deeper it is
     if (!of.active && !road && wy - gnd > 0.12) {
       const k = Math.exp(-dt * Math.min(3, (wy - gnd) * 4));

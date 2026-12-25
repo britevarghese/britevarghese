@@ -595,7 +595,9 @@ export class KeralaTile {
     yield* this._carveSteps();
     this._sinkPonds();
     yield 'tile:grade';
+    const beach = yield* this._beachSteps(M, d);
     g.add(yield* this._terrainSteps(M));
+    for (const m of beach) g.add(m);
     yield 'tile:water';
     const water = yield* this._waterSteps(M, d);
     if (water) g.add(water);
@@ -761,10 +763,12 @@ export class KeralaTile {
       const k = edge && shared ? `${Math.round(-(this.E0 + i * STEP))},${Math.round(this.N0 + j * STEP)}` : null;
       // (under a road too: roads over water are carried on bridge decks)
       let sink = k ? shared.get(k) : undefined;
-      if (sink === undefined) { sink = (c === C.water || c === C.sea) && inArea(i * STEP, j * STEP); if (k) shared.set(k, sink); }
+      if (sink === undefined) { sink = (c === C.water || c === C.sea) && inArea(i * STEP, j * STEP) ? (c === C.sea ? 2 : 1) : 0; if (k) shared.set(k, sink); }
       if (sink) {
+        // (2: the sea, at sea level wherever it is. A survey point in it that read high - a cliff's foot, a headland - was taken
+        // for a hill lake's and stood metres up out of the water, a green hump along the shore)
         const h = H[j * GRID + i];
-        H[j * GRID + i] = (h < INLAND ? Math.min(h, 0) : h) - 2.2;
+        H[j * GRID + i] = (sink === 2 || h < INLAND ? Math.min(h, 0) : h) - 2.2;
       }
     }
   }
@@ -952,6 +956,9 @@ export class KeralaTile {
   }
 
   // the water surface at (e, n): sea level on the lowland, otherwise just under the ground it runs through
+  // (the water as drawn, for what floats on it: the sea at sea level. By the survey under it, a boat off a headland sailed
+  // metres up in the air)
+  waterTop(e, n) { return this.classAt(e, n) === C.sea ? 0 : this._waterY(e, n); }
   _waterY(e, n) {
     const g0 = this._h0At(e, n);
     return g0 < INLAND ? this.waterLevel : Math.max(this.heightAt(e, n) + 0.12, g0 - 0.6);
@@ -2265,7 +2272,7 @@ export class KeralaTile {
           + ' diffuseColor.rgb *= mix(vec3(1.0), vec3(0.86, 0.84, 0.6), green);'
           // patches tens of metres across: drier and yellower here, lusher and darker there
           + ' float pt = dC.b * 0.6 + dB.b * 0.4;'
-          + ' diffuseColor.rgb *= mix(vec3(1.16, 1.06, 0.8), vec3(0.8, 0.95, 0.88), smoothstep(0.3, 0.7, pt));'
+          + ' diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(1.16, 1.06, 0.8), vec3(0.8, 0.95, 0.88), smoothstep(0.3, 0.7, pt)), max(green, 0.3));'
           // and where the grass has worn through, the laterite earth under it
           + ' float bare = smoothstep(0.56, 0.74, dC.g * 0.55 + dB.r * 0.45) * green;'
           + ' diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.115, 0.07) * (0.7 + 0.6 * dA.r), bare * 0.6);'
@@ -2290,6 +2297,72 @@ export class KeralaTile {
     m.userData.skirt = Int32Array.from(edge, ([i, j]) => j * n + i); m.userData.nv = nv;   // (see KeralaWorld._stitch)
     this.terrain = m;
     return m;
+  }
+
+  // Where the land meets the sea. The map has the coast as a line and the ground its own height, 16 m between points: the
+  // water's edge is where the ground comes up through sea level, up to 60 m from the line, and between the two lay the
+  // sea's own dark green, a lawn ending in a ruled line. Found here every 8 m along the coast, and made a beach: sand
+  // on the ground (in its picture, before the terrain takes it), the sand the waves have wetted, and the surf on them.
+  // (not where a river or a backwater comes out)
+  *_beachSteps(M, d) {
+    if (!M.klSurf) return [];
+    const runs = [], NAT = new Set([C.land, C.paddy, C.grove, C.forest, C.grass, C.sand, C.rock, C.scrub, C.wetland, C.town, C.commercial, C.road, C.building, C.religious, C.industrial]);
+    const edge = (a, b) => (a[0] < 2 && b[0] < 2) || (a[1] < 2 && b[1] < 2) || (a[0] > TILE - 2 && b[0] > TILE - 2) || (a[1] > TILE - 2 && b[1] > TILE - 2);
+    for (const [k, rr] of d.w || []) {
+      if (k !== 9) continue;
+      for (const R of rr.map((r) => decodeLine(r, 0))) {
+        let run = []; const end = () => { if (run.length > 2) runs.push(run); run = []; };
+        for (let i = 0; i < R.length; i++) {
+          const a = R[i], b = R[(i + 1) % R.length], L = hyp(b[0] - a[0], b[1] - a[1]); if (L < 0.01) continue; if (edge(a, b)) { end(); continue; }
+          for (let q = 0, m = Math.max(1, Math.round(L / 8)); q < m; q++) run.push([a[0] + (b[0] - a[0]) * (q + 0.5) / m, a[1] + (b[1] - a[1]) * (q + 0.5) / m]);
+          if (this._due()) { yield 'tile:beach+'; this._ys = performance.now(); }
+        }
+        end();
+      }
+    }
+    if (!runs.length) return [];
+    const sea = (e, n) => this.classAt(e, n) === C.sea, inT = (e, n) => e > 1 && n > 1 && e < TILE - 1 && n < TILE - 1, rows = [];
+    for (const P of runs) {
+      let row = []; const end = () => { if (row.length > 2) rows.push(row); row = []; };
+      for (let i = 0; i < P.length; i++) {
+        if ((i & 15) === 15 && this._due()) { yield 'tile:beach+'; this._ys = performance.now(); }
+        const a = P[Math.max(0, i - 3)], b = P[Math.min(P.length - 1, i + 3)], l = hyp(b[0] - a[0], b[1] - a[1]) || 1; let ne = -(b[1] - a[1]) / l, nn = (b[0] - a[0]) / l; const [e, n] = P[i];
+        const o1 = sea(e + ne * 20, n + nn * 20), o2 = sea(e - ne * 20, n - nn * 20); if (o1 === o2) { end(); continue; } if (o2) { ne = -ne; nn = -nn; }   // (ne, nn: out to sea)
+        if (!NAT.has(this.classAt(e - ne * 20, n - nn * 20))) { end(); continue; }
+        // the water's edge: the first place going out where the ground is under water and stays so
+        let o = null; for (let q = 72; q >= -72; q -= 4) { const x = e + ne * q, z = n + nn * q; if (!inT(x, z)) continue; if (this.heightAt(x, z) > 0.03) { let lo = q, hi = q + 4; for (let t = 0; t < 5; t++) { const m = (lo + hi) / 2; if (this.heightAt(e + ne * m, n + nn * m) > 0.03) lo = m; else hi = m; } o = lo; break; } }
+        if (o === null || o > 70) { end(); continue; }
+        row.push({ e, n, ne, nn, o });
+      }
+      end();
+    }
+    if (!rows.length) return [];
+    // (smoothed along the shore, and as points of their own)
+    const V = this.visCanvas.getContext('2d'), out = [], surf = { p: [], u: [], c: [], ix: [] }, wet = { p: [], c: [], ix: [] };
+    for (const row of rows) {
+      const O = row.map((_, i) => { let s = 0, w = 0; for (let q = -3; q <= 3; q++) { const r = row[i + q]; if (r) { const k = 4 - Math.abs(q); s += r.o * k; w += k; } } return s / w; });
+      row.forEach((r, i) => { r.e += r.ne * O[i]; r.n += r.nn * O[i]; });
+      // the ground's picture: sand from the water's bed up to 20-odd metres inland, thinning out (7.8 m to a dot of it)
+      V.lineCap = 'round'; V.lineJoin = 'round';
+      for (const [off, wd, al, col] of [[-16, 34, 0.45, LU_COLOR[8]], [-7, 26, 0.85, LU_COLOR[8]], [12, 34, 1, '#a89870']]) { V.globalAlpha = al; V.strokeStyle = col; V.lineWidth = wd * PX; V.beginPath(); row.forEach((r, i) => { const x = (r.e + r.ne * off) * PX, y = (TILE - r.n - r.nn * off) * PX; if (i) V.lineTo(x, y); else V.moveTo(x, y); }); V.stroke(); }
+      V.globalAlpha = 1;
+      if (this._due()) { V.getImageData(0, 0, 1, 1); yield 'tile:beach+'; this._ys = performance.now(); }
+      // strips along it: across at these distances out from the water's edge [m, how much]
+      const strip = (S, cols, rgb, hi, uv) => {
+        let v = 0; row.forEach((r, i) => {
+          if (i) v += hyp(r.e - row[i - 1].e, r.n - row[i - 1].n); const k0 = S.p.length / 3, endF = Math.min(1, i / 3, (row.length - 1 - i) / 3);
+          for (const [o, a] of cols) { const x = r.e + r.ne * o, z = r.n + r.nn * o; S.p.push(-x, Math.max(this.heightAt(x, z) + (hi < 0 ? 0.06 : 0.09), hi), z); S.c.push(...rgb, a * endF); if (uv) S.u.push(o / 26, v / 48); }
+          if (i && hyp(r.e - row[i - 1].e, r.n - row[i - 1].n) < 30) { const m = cols.length; for (let q = 0; q < m - 1; q++) { const A = k0 - m + q; S.ix.push(A, A + 1, k0 + q, A + 1, k0 + q + 1, k0 + q); } }
+        });
+      };
+      strip(wet, [[-15, 0], [-10, 0.25], [-6, 0.6], [-2, 0.72], [2, 0.72], [7, 0.3]], [0.17, 0.125, 0.075], -9);
+      strip(surf, [[-6, 0], [-3.5, 0.55], [0, 0.95], [5, 0.9], [14, 0.7], [26, 0.45], [40, 0]], [1, 1, 1], 0.1, true);
+    }
+    for (const [S, mat, name] of [[wet, M.klSand, 'wetsand'], [surf, M.klSurf, 'surf']]) {
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(S.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(S.c, 4)); if (S.u) g.setAttribute('uv', new THREE.Float32BufferAttribute(S.u, 2));
+      g.setIndex(S.ix); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(S.p.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); const m = new THREE.Mesh(g, mat); m.name = name; m.renderOrder = name === 'surf' ? 3 : 1; m.receiveShadow = true; out.push(m);
+    }
+    return out;
   }
 
   _water(M, d) { const it = this._waterSteps(M, d); let r; while (!(r = it.next()).done); return r.value; }

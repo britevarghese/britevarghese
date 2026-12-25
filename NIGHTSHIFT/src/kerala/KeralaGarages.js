@@ -2,7 +2,7 @@
 // garage screen), and where they wake up after being busted. Each one stands at a place from the map's list
 // and is moved onto the nearest road once the tiles round it have loaded; a green ring marks the forecourt.
 import * as THREE from 'three';
-import { markerBeam } from '../world/MarkerBeam.js';
+import { markerBeam, markerRing } from '../world/MarkerBeam.js';
 
 const KANNUR = [98566, 209513];
 const GARAGES = [
@@ -30,11 +30,9 @@ export class KeralaGarages {
     this.group = new THREE.Group();
     scene.add(this.group);
     const beam = new THREE.CylinderGeometry(2.2, 2.2, 90, 16, 1, true).translate(0, 45, 0);
-    const ring = new THREE.RingGeometry(6, 7.5, 40).rotateX(-Math.PI / 2);
-    const mat = (o) => new THREE.MeshBasicMaterial({ color: 0x3dff9a, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
     for (const g of this.list) {
       const m = new THREE.Group();
-      m.add(markerBeam(beam, 0x3dff9a, 0.16), new THREE.Mesh(ring, mat(0.7)));
+      m.add(markerBeam(beam, 0x3dff9a, 0.16), markerRing(7, 0x3dff9a, 0.7));
       m.visible = false;
       g.marker = m; this.group.add(m);
     }

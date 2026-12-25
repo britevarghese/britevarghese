@@ -223,6 +223,12 @@ export class Environment {
     const pos = geo.attributes.position, col = geo.attributes.color;
     const v = new THREE.Vector3(), c = new THREE.Color();
     const cloudDim = 1 - this.cloud * 0.45, low = 1 - smoothstep(0.1, 0.45, Math.abs(sunDir.y)), sl = Math.hypot(sunDir.x, sunDir.z) || 1;
+    // (the same sky for the water to mirror: its colour low down toward the sun and away from it, and overhead)
+    {
+      const R = (this.state.mirror ||= { sunward: new THREE.Color(), away: new THREE.Color(), top: new THREE.Color(), dir: new THREE.Vector2() }), oc = smoothstep(0.45, 1, this.cloud) * 0.85;
+      this._horAt(C, 1, low, R.sunward).lerp(C.glow, 0.25 * (1 - this.state.night)); this._horAt(C, -1, low, R.away); R.top.copy(C.skyTop); R.dir.set(sunDir.x / sl, sunDir.z / sl);
+      for (const c of [R.sunward, R.away, R.top]) { const l = (c.r * 0.3 + c.g * 0.59 + c.b * 0.11) * 1.05; c.lerp(_grey.setRGB(l, l * 1.01, l * 1.04), oc).multiplyScalar(cloudDim + (1 - cloudDim) * 0.3); }
+    }
     for (let i = 0; i < pos.count; i++) {
       v.fromBufferAttribute(pos, i).normalize();
       const e = Math.max(0, v.y);

@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { bus } from '../core/EventBus.js';
 import { formatMoney, clamp } from '../core/util.js';
 import { buildCharacter } from '../player/OnFoot.js';
-import { markerBeam } from './MarkerBeam.js';
+import { markerBeam, markerRing } from './MarkerBeam.js';
 import { TILE } from '../kerala/KeralaTile.js';
 import { CrewMember } from '../story/Crew.js';
 import { passengerProfile } from '../vehicles/Interaction.js';
@@ -250,7 +250,7 @@ export class KeralaJobs {
   // ------------------------------------------------------------------ markers / HUD
   _mark(x, z, r) {
     const g = this.game, job = this.job, y = g.world.groundHeight(x, z), col = new THREE.Color(job.color);
-    const ring = new THREE.Mesh(new THREE.RingGeometry(r * 1.5, r * 2, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    const ring = markerRing(r * 2, col);
     ring.position.set(x, y + 0.06, z);
     const beam = markerBeam(new THREE.CylinderGeometry(0.6, 0.6, 50, 12, 1, true).translate(0, 25, 0), col, 0.2, { near: 6, far: 26 });
     beam.position.set(x, y, z);

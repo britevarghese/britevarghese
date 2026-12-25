@@ -54,15 +54,21 @@ export class CameraController {
   // how far the camera at (x, y, z) has to rise to be clear of the vehicles about: a car queued close behind the
   // player's had the camera sat inside its body, the screen full of the inside of it. Over its roof instead (pulled in,
   // as for a wall, the view jumped about with every tall car that came up behind in traffic)
-  _carLift(x, y, z) {
+  // (and over one that's between the two of you: a bus drawn up behind had the camera on its far side, looking through its
+  // windows. from: your roof. As high as the line from there over its near edge goes, 5 m more at the most)
+  _carLift(x, y, z, from) {
     const list = this.vehicles?.();
-    let need = 0;
+    let need = 0; this.inside = false;
     for (const v of list || []) {
-      if (Math.abs(v.x - x) > 8 || Math.abs(v.z - z) > 8) continue;
+      if (Math.abs(v.x - x) > 14 || Math.abs(v.z - z) > 14) continue;
       const top = v.y + v.h + 0.3;
-      if (top <= y + need) continue;
-      const dx = x - v.x, dz = z - v.z, cs = Math.cos(v.yaw), sn = Math.sin(v.yaw), lx = dx * cs - dz * sn, lz = dx * sn + dz * cs;
-      if (Math.abs(lx) <= v.w / 2 + 0.35 && Math.abs(lz) <= v.l / 2 + 0.35) need = top - y;
+      const dx = x - v.x, dz = z - v.z, cs = Math.cos(v.yaw), sn = Math.sin(v.yaw), lx = dx * cs - dz * sn, lz = dx * sn + dz * cs, hw = v.w / 2, hl = v.l / 2;
+      if (top > y + need && Math.abs(lx) <= hw + 0.35 && Math.abs(lz) <= hl + 0.35) { need = top - y; this.inside = true; }
+      if (!from || v.y + v.h < from.y) continue;
+      // (where the line from your car, t 0, to the camera, t 1, goes in under its roof)
+      const fx = from.x - v.x, fz = from.z - v.z, ax = fx * cs - fz * sn, az = fx * sn + fz * cs, ex = lx - ax, ez = lz - az; let t0 = 0, t1 = 1;
+      for (const [a, e, h] of [[ax, ex, hw + 0.1], [az, ez, hl + 0.1]]) { if (Math.abs(e) < 1e-6) { if (Math.abs(a) > h) t1 = -1; continue; } const p = (-h - a) / e, q = (h - a) / e; t0 = Math.max(t0, Math.min(p, q)); t1 = Math.min(t1, Math.max(p, q)); }
+      if (t1 > t0 && t0 > 0.08) need = Math.max(need, Math.min(5, from.y + (v.y + v.h + 0.15 - from.y) / t0 - y));
     }
     return need;
   }
@@ -221,7 +227,7 @@ export class CameraController {
     if (this.world) k = this._clearance(s.x, this.baseY + 1.3, s.z, this.off);
     this.clear = damp(this.clear ?? 1, k, k < (this.clear ?? 1) ? 25 : 4, dt);
     this.pos.set(s.x + this.off.x * this.clear, Math.max(this.baseY + this.off.y * (0.6 + 0.4 * this.clear), s.y + 0.6), s.z + this.off.z * this.clear);
-    { const need = this._carLift(this.pos.x, this.pos.y, this.pos.z); this.lift = damp(this.lift || 0, need, need > (this.lift || 0) ? 14 : 3, dt); this.pos.y += this.lift; }
+    { const need = this._carLift(this.pos.x, this.pos.y, this.pos.z, lookBack ? null : (this._from ||= new THREE.Vector3()).set(s.x, s.y + 1.25, s.z)); /* (out of its body at once; to see over it, in its own time) */ const up = this.inside ? 14 : clamp(2 + (need - (this.lift || 0)) * 0.6, 2, 4); this.lift = damp(this.lift || 0, need, need > (this.lift || 0) ? up : 2, dt); this.pos.y += this.lift; }
     const lookAhead = 3 + 8 * ease;
     const lh = this.heading + (lookBack ? Math.PI : 0);
     _t.set(s.x + Math.sin(lh) * lookAhead, this.baseY + mode.look + 0.35 + (s.onGround ? 0 : 0.25), s.z + Math.cos(lh) * lookAhead);

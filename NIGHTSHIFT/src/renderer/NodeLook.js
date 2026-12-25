@@ -7,7 +7,7 @@ import { MeshBasicNodeMaterial, MeshLambertNodeMaterial } from 'three/webgpu';
 import {
   Fn, Loop, select, uv, vec2, vec3, vec4, float, int, uniform, texture, rtt, getViewPosition, screenCoordinate, floor,
   positionWorld, positionLocal, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, modelViewMatrix, modelWorldMatrix,
-  normalView, normalViewGeometry, attribute, diffuseColor, materialColor, positionGeometry, normalize, cross, dot, abs, max, min, mix, clamp, smoothstep, exp, pow, sqrt, sin, cos, fract, length, distance, mod, varying,
+  normalView, normalViewGeometry, attribute, diffuseColor, materialColor, positionGeometry, normalize, cross, dot, abs, max, min, mix, clamp, smoothstep, exp, pow, sqrt, sin, cos, fract, length, distance, mod, varying, fwidth, reflect
 } from 'three/tsl';
 
 // ---------------------------------------------------------------------------------------------- the cloud dome
@@ -106,7 +106,7 @@ export function terrainLook(m, detail, canal) {
   const cl = smoothstep(0.37, 0.63, D(fine.div(2.3).add(0.21)).g.mul(0.6).add(dN.g.mul(0.4))), bl = clamp(dN.r.sub(0.5).mul(1.5).add(0.5), 0, 1);
   const sw = mix(vec3(0.42, 0.4, 0.17), vec3(0.96, 0.9, 0.48), cl).mul(bl.mul(1.1).add(0.35));
   c = c.mul(mix(vec3(1), mix(vec3(bl.mul(0.5).add(0.72)), sw, green), nk)).mul(mix(vec3(1), vec3(0.86, 0.84, 0.6), green));
-  c = c.mul(mix(vec3(1.16, 1.06, 0.8), vec3(0.8, 0.95, 0.88), smoothstep(0.3, 0.7, dC.b.mul(0.6).add(dB.b.mul(0.4)))));
+  c = c.mul(mix(vec3(1), mix(vec3(1.16, 1.06, 0.8), vec3(0.8, 0.95, 0.88), smoothstep(0.3, 0.7, dC.b.mul(0.6).add(dB.b.mul(0.4)))), max(green, 0.3)));
   c = mix(c, vec3(0.2, 0.115, 0.07).mul(dA.r.mul(0.6).add(0.7)), smoothstep(0.56, 0.74, dC.g.mul(0.55).add(dB.r.mul(0.45))).mul(green).mul(0.6));
   m.colorNode = mix(c, vec3(0.075, 0.13, 0.027), clamp(base.a.oneMinus().mul(2.2).sub(0.05), 0, 1));
   return m;
@@ -118,11 +118,17 @@ export function waterLook(m, u, W) {
   const lp = positionWorld.xz.sub(uniform(u.uOrigin.value)), ph = W.map((_, i) => uniform(0).onFrameUpdate(() => u.uPh.value[i]));
   const at = (w, i, q) => dot(vec2(w[0], w[1]), q).mul(w[2]).add(ph[i]);
   const H = (q) => W.reduce((s, w, i) => s.add(sin(at(w, i, q)).mul(w[4])), float(0));
-  const S = W.reduce((s, w, i) => s.add(vec2(w[0], w[1]).mul(cos(at(w, i, lp)).mul(w[4] * w[2]))), vec2(0)).mul(2.6);
+  const rip = (q) => texture(u.uRip.value, q).xy.sub(0.5), wB = rip(lp.div(97).add(uniform(u.uR2.value))), wA = rip(lp.div(6.1).add(uniform(u.uR0.value))), wC = rip(vec2(lp.y, lp.x.negate()).div(13.7).add(uniform(u.uR1.value))), lw = lp.add(wB.mul(14));
+  const fw = length(fwidth(lp)), S = W.reduce((s, w, i) => s.add(vec2(w[0], w[1]).mul(cos(at(w, i, lw)).mul(w[4] * w[2]).mul(smoothstep(0.5, 2.4, fw.mul(w[2])).oneMinus()))), vec2(0)).mul(1.5).add(wA.add(vec2(wC.y.negate(), wC.x)).mul(smoothstep(-0.12, 0.2, wB.x).mul(0.5).add(0.16)));
   const q0 = modelWorldMatrix.mul(vec4(positionLocal, 1)).xz.sub(uniform(u.uOrigin.value));
   m.positionNode = positionLocal.add(vec3(0, 1, 0).mul(H(q0).mul(0.6)));
   m.normalNode = normalize(cameraViewMatrix.mul(vec4(normalize(vec3(S.x.negate(), 1, S.y.negate())), 0)).xyz);
-  m.colorNode = mix(materialColor.rgb, vec3(0.16, 0.42, 0.4), clamp(H(lp).mul(5).add(0.3), 0, 1).mul(0.45));
+  const wN = normalize(vec3(S.x.negate(), 1, S.y.negate())), wV = normalize(cameraPosition.sub(positionWorld)), wR = reflect(wV.negate(), wN);
+  const F = pow(clamp(dot(wN, wV), 0.09, 1).oneMinus(), 5).mul(0.85).add(0.02);
+  m.colorNode = mix(materialColor.rgb, vec3(0.16, 0.42, 0.4), clamp(H(lp).mul(5).add(0.3), 0, 1).mul(0.45)).mul(F.oneMinus());
+  // (what it mirrors: the sky, not the surroundings painted for the cars)
+  m.emissiveNode = mix(mix(uniform(u.uHorA.value), uniform(u.uHorS.value), smoothstep(-0.6, 0.55, dot(wR.xz.div(max(length(wR.xz), 1e-3)), uniform(u.uSun.value)))), uniform(u.uTop.value), pow(smoothstep(0, 0.5, abs(wR.y).add(0.06)), 0.8)).mul(F);
+  m.envNode = mix(uniform(u.uHorA.value), uniform(u.uTop.value), 0.5).mul(0.6);
   return m;
 }
 

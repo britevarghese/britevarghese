@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { bus } from '../core/EventBus.js';
 import { formatMoney } from '../core/util.js';
-import { markerBeam } from '../world/MarkerBeam.js';
+import { markerBeam, markerRing } from '../world/MarkerBeam.js';
 import { START } from './KeralaWorld.js';
 
 export const BIZ_PERIOD = 300; // seconds of play between payouts
@@ -70,7 +70,7 @@ export class KeralaBusiness {
     const g = this.game, owned = this.owns(b.id), col = owned ? COL.owned : COL.sale;
     const group = new THREE.Group();
     group.position.set(at.x, at.y, at.z);
-    const ring = new THREE.Mesh(new THREE.RingGeometry(2.4, 3, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    const ring = markerRing(2.9, col);
     ring.position.y = 0.06;
     const beam = markerBeam(new THREE.CylinderGeometry(1, 1, 60, 14, 1, true).translate(0, 30, 0), new THREE.Color(col), 0.18, { near: 8, far: 30 });
     const tex = signTex(owned ? [b.name.toUpperCase(), `OWNED · ${formatMoney(b.income)} / ${BIZ_PERIOD / 60} min`] : ['FOR SALE', `${b.name} · ${formatMoney(b.price)}`], owned ? '#37e2ff' : '#3dff9a');

@@ -37,7 +37,7 @@ export class KeralaBoats {
 
   _surface(x, z) {
     const t = this.world.tileAt(x, z);
-    return t?.ready ? t._waterY(-x - t.E0, z - t.N0) : null;
+    return t?.ready ? t.waterTop(-x - t.E0, z - t.N0) : null;
   }
 
   update(dt, cam) {

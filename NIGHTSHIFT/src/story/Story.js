@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { ML, TODO, NAMES, TITLES, shown } from './Malayalam.js';
 import { bus } from '../core/EventBus.js';
-import { markerBeam } from '../world/MarkerBeam.js';
+import { markerBeam, markerRing } from '../world/MarkerBeam.js';
 import { clamp, formatMoney } from '../core/util.js';
 import { CAST, STORY, STORY_CHAPTERS } from './StoryData.js';
 import { buildCharacter } from '../player/OnFoot.js';
@@ -81,7 +81,7 @@ export class Story {
     const mk = (color, r0, r1, beamR) => {
       const grp = new THREE.Group();
       const beam = markerBeam(new THREE.CylinderGeometry(beamR, beamR, 60, 16, 1, true).translate(0, 30, 0), color, 0.22);
-      const ring = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+      const ring = markerRing(r1, color, 0.8);
       ring.position.y = 0.06;
       grp.add(beam, ring); grp.visible = false; g.scene.add(grp);
       return grp;
@@ -137,7 +137,7 @@ export class Story {
     body.group.position.set(x, y, z);
     body.group.rotation.y = face; // face the road
     g.scene.add(body.group);
-    const ring = new THREE.Mesh(new THREE.RingGeometry(1.4, 1.9, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(c.color), transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    const ring = markerRing(1.8, new THREE.Color(c.color));
     ring.position.set(x, y + 0.05, z); g.scene.add(ring);
     const beam = markerBeam(new THREE.CylinderGeometry(0.5, 0.5, 40, 12, 1, true).translate(0, 20, 0), new THREE.Color(c.color), 0.18, { near: 4, far: 20 });
     beam.position.set(x, y, z); g.scene.add(beam);
