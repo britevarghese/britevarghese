@@ -45,7 +45,7 @@ const out = await p.evaluate(async ([X, Z, trace, queue, others, boxed]) => {
     van ||= G.story._spawnVehicle('omni', P, '#cccccc') || G.story._spawnVehicle('ertiga', P, '#cccccc');
     const vl = van.p?.length || 3.4, sv = sP - pk.spec.l / 2 - front - vl / 2, Q = at(A, sv), q0 = at(A, 2);
     van.place(Q.x, Q.z, Q.yaw); van.state.vx = van.state.vz = 0; put('dzire', A, sv - vl / 2 - behind - 2, 0, 'parked');
-    const ai = new AIDriver(van, { skill: 0.82, maxSpeed: 14 }); ai.setRoute(A.pts.map((q) => [q[0], q[1]])); G.player.place(q0.x + 60, q0.z + 60, 0);
+    if (!van.params0) { van.params0 = van.physics.p.enginePower; van.physics.setParams({ enginePower: van.params0 * 1.7 }); /* (as Story's: see _driveStep) */ } const ai = new AIDriver(van, { skill: 0.82, maxSpeed: 14 }); ai.setRoute(A.pts.map((q) => [q[0], q[1]])); G.player.place(q0.x + 60, q0.z + 60, 0);
     let t = 0, by = 0; while (t < 50 && !by) { ai.update(1 / 30, T.cars); van.update(1 / 30); step(1); t += 1 / 30; const s = van.state, a = at(A, sP); if ((s.x - a.x) * Math.sin(a.yaw) + (s.z - a.z) * Math.cos(a.yaw) > 5) by = t; if (Math.round(t * 30) % 150 === 0) await sleep(0); }
     res.push({ boxed: `${front} m behind the one in front (${latP}), ${behind} m before the one behind`, van: by ? +by.toFixed(0) : null });
   }
@@ -55,7 +55,7 @@ const out = await p.evaluate(async ([X, Z, trace, queue, others, boxed]) => {
     for (const c of [...T.cars]) T.remove(c);
     const pk = put('thar', A, sP, latP, 'parked'), P = at(A, sP - 30);
     van ||= G.story._spawnVehicle('omni', P, '#cccccc') || G.story._spawnVehicle('ertiga', P, '#cccccc'); van.place(P.x, P.z, P.yaw);
-    const ai = new AIDriver(van, { skill: 0.82, maxSpeed: 14 }); ai.setRoute(A.pts.map((q) => [q[0], q[1]])); ai.runOn = true;
+    if (!van.params0) { van.params0 = van.physics.p.enginePower; van.physics.setParams({ enginePower: van.params0 * 1.7 }); /* (as Story's: see _driveStep) */ } const ai = new AIDriver(van, { skill: 0.82, maxSpeed: 14 }); ai.setRoute(A.pts.map((q) => [q[0], q[1]])); ai.runOn = true;
     A.sample(sP, tmp); const px = tmp.x, pz = tmp.z;
     let sB = 0, bd = 1e9; for (let s = 0; s < B.length; s += 1) { const q = at(B, s), d = Math.hypot(q.x - px, q.z - pz); if (d < bd) { bd = d; sB = s; } }
     const o = put(other, B, Math.max(7, sB - D), 0, 'drive'); let go = false;

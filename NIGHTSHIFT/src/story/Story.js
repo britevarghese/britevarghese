@@ -800,6 +800,9 @@ export class Story {
       const v = this._spawnVehicle(type, spot, st.paint);
       if (!v) return false;
       const speed = st.type === 'tail' ? 15 : st.type === 'escort' ? (st.speed || 17) : st.type === 'ram' ? (st.speed || 26) : v.p.maxSpeed;
+      // (a street car driven by the story gets a harder pull than its road test's: a pickup of 34 hp out round a parked car
+      // was still alongside when the bus came. Taken by you, it's as the real one is)
+      if (TRAFFIC_VEHICLES[v.carId]) { v.params0 ||= v.physics.p.enginePower; v.physics.setParams({ enginePower: v.params0 * 1.7 }); }
       const ai = new AIDriver(v, { skill: st.type === 'race' ? 0.96 : 0.82, maxSpeed: speed, runOn: st.type === 'race' });
       ai.setRoute(route.map((p) => [p[0], p[1]]));
       ai.useNitro = st.type === 'race';

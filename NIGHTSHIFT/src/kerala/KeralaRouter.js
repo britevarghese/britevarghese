@@ -168,7 +168,32 @@ export class KeralaRouter {
   // opts.big: a lorry or a bus, kept to the main roads where it can (the side streets' corners are too tight for it:
   // a lorry on a mission route cut a corner into a house). opts.sharp: what a turn of more than ~110 degrees costs
   // (a three-point turn); opts.maxSteps: how far to look before giving up
-  route(from, to, after = null, opts = null) {
+// The shortest way from where somebody is to a place, over every bit of road either could be said to be on: starts and goals
+  // are [{ lane, s, pen }] - the lanes there, how far along, and what it counts against them (facing the other way, further
+  // off). One search for all of them. { d, lanes, start, goal } or null
+  way(starts, goals, maxSteps = 30000) {
+    this._sync(); const N = this.list, ids = this.ids, g = new Map(), via = new Map(), heap = []; let best = null, steps = 0;
+    const push = (e) => { heap.push(e); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const a = 2 * i + 1, b = a + 1; let m = i; if (a < heap.length && heap[a][0] < heap[m][0]) m = a; if (b < heap.length && heap[b][0] < heap[m][0]) m = b; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+    const G = goals.map((q) => ({ ...q, u: ids.get(q.lane.from), p: q.lane.pts[0] })).filter((q) => q.u !== undefined), h = (u) => { let d = Infinity; for (const q of G) d = Math.min(d, Math.hypot(N[u].x - q.p[0], N[u].z - q.p[1])); return d; };
+    for (const a of starts) {
+      for (const b of goals) if (a.lane === b.lane && b.s >= a.s - 2) { const c = Math.max(0, b.s - a.s) + a.pen + b.pen; if (!best || c < best.cost) best = { cost: c, direct: true, start: a, goal: b }; }
+      const u = ids.get(a.lane.to); if (u === undefined) continue; const c = a.lane.length - a.s + a.pen; if (c < (g.get(u) ?? Infinity)) { g.set(u, c); via.set(u, { lane: a.lane, start: a }); push([c + h(u), u]); }
+    }
+    while (heap.length && steps++ < maxSteps) {
+      const [f, u] = pop(); if (best && f >= best.cost) break; const gu = g.get(u), lin = via.get(u).lane;
+      for (const b of G) if (b.u === u) { const c = gu + turnCost(lin, b.lane) + b.s + b.pen; if (!best || c < best.cost) best = { cost: c, u, last: via.get(u), goal: b, chain: null }; }
+      for (const { to: v, lane } of this.adj[u]) {
+        if (lin.yTo != null && lane.yFrom != null && Math.abs(lin.yTo - lane.yFrom) > 1.5) continue;
+        const c = gu + lane.length + turnCost(lin, lane); if (c < (g.get(v) ?? Infinity)) { g.set(v, c); via.set(v, { lane, from: u }); push([c + h(v), v]); }
+      }
+    }
+    if (!best) return null; if (best.direct) return { d: best.cost, lanes: [], start: best.start, goal: best.goal, direct: true };
+    const lanes = []; let q = via.get(best.u), n = 0; while (!q.start && n++ < 5000) { lanes.push(q.lane); q = via.get(q.from); } lanes.reverse();
+    return q.start ? { d: best.cost, lanes, start: q.start, goal: best.goal } : null;
+  }
+
+    route(from, to, after = null, opts = null) {
     const minorW = opts?.big ? 4 : 1;
     this._sync();
     if (from && typeof from === 'object') from = from.id;

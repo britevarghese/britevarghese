@@ -754,28 +754,23 @@ export class Game {
   // seconds, the line led back behind the car as often as not, and straight across the houses to get there)
   // (toward: which way it goes on from there - on that side of the road, then)
   _wayTo(x, z, toward = null) {
-    const L = this.world.layout, G = this.traffic?.graph, R = this.world.router, f = this.focusState, onFoot = this.onFoot?.active;
-    const only = (l) => l.kind === 'lane', a = G?.nearest(f.x, f.z, only); let b = G?.nearest(x, z, only); if (!a || !b || !R?.ids || a.dist > 90) return null;
-    const P = [], out = {}, run = (l, s0, s1) => { const Q = []; for (let s = s0; s < s1; s += 9) { l.sample(s, out); Q.push([out.x, out.z]); } l.sample(s1, out); Q.push([out.x, out.z]); return Q; }, len = (Q) => { let d = 0; for (let i = 1; i < Q.length; i++) d += Math.hypot(Q[i][0] - Q[i - 1][0], Q[i][1] - Q[i - 1][1]); return d; };
-    const other = (q, px, pz) => { const o = G.nearest(px, pz, (l) => only(l) && l.edge === q.lane.edge && l.dir !== q.lane.dir); return o && o.dist < q.dist + 14 ? o : null; }, hx = Math.sin(f.yaw), hz = Math.cos(f.yaw);
-    if (toward && b.dx * toward[0] + b.dz * toward[1] < 0) b = other(b, x, z) || b;
-    const starts = [a, other(a, f.x, f.z)].filter(Boolean).map((q) => ({ q, back: !onFoot && q.dx * hx + q.dz * hz < -0.2 })).sort((p, q) => p.back - q.back);
-    let best = null;
-    for (const { q, back } of starts) {
-      // (turning round only where going on is a long way about)
-      if (best && best.d < 500 + 2.2 * Math.hypot(x - f.x, z - f.z)) break;
-      let Q;
-      if (q.lane === b.lane && b.s >= q.s - 2) Q = run(q.lane, q.s, Math.max(q.s, b.s));
-      else {
-        const from = R.ids.get(q.lane.to), to = R.ids.get(b.lane.from); if (from === undefined || to === undefined) continue;
-        const ids = from === to ? [] : L.route(from, to, q.lane); if (from !== to && !ids.length) continue;
-        Q = [...run(q.lane, q.s, q.lane.length), ...ids.map((id) => [L.nodes[id].x, L.nodes[id].z]), ...run(b.lane, 0, b.s)];
-        // (past the door already on the way to its lane's beginning: there it ends)
-        for (let i = 1, n = Q.length - 1; i < n; i++) if (Math.hypot(Q[i][0] - b.x, Q[i][1] - b.z) < 11 && i < n - 3) { Q.length = i + 1; break; }
+    const G = this.traffic?.graph, R = this.world.router, f = this.focusState, onFoot = this.onFoot?.active; if (!G || !R?.way) return null;
+    // the lanes about a point: those as near as the nearest, or nearly - both sides of the road, the arms of a roundabout
+    const about = (px, pz, far, slack, max, pen) => {
+      const L = []; let near = Infinity;
+      for (const l of G.lanes) {
+        if (l.kind !== 'lane') continue; const P = l.pts; let bd = far, bs = 0, bi = 0, cum = 0;
+        for (let i = 1; i < P.length; i++) { const ax = P[i - 1][0], az = P[i - 1][1], dx = P[i][0] - ax, dz = P[i][1] - az, e = Math.hypot(dx, dz) || 1; if (Math.abs(px - ax) < e + far && Math.abs(pz - az) < e + far) { const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (e * e))), d = Math.hypot(ax + dx * t - px, az + dz * t - pz); if (d < bd) { bd = d; bs = cum + e * t; bi = i; } } cum += e; }
+        if (!bi) continue; const e = Math.hypot(P[bi][0] - P[bi - 1][0], P[bi][1] - P[bi - 1][1]) || 1; near = Math.min(near, bd); L.push({ lane: l, s: Math.min(bs, l.length), dist: bd, dx: (P[bi][0] - P[bi - 1][0]) / e, dz: (P[bi][1] - P[bi - 1][1]) / e });
       }
-      const d = len(Q) + (back ? 120 : 0); if (!best || d < best.d) best = { d, Q };
-    }
-    if (!best) return null; P.push([f.x, f.z], ...best.Q); if (Math.hypot(x - b.x, z - b.z) < 60) P.push([x, z]); return P;
+      for (const q of L) q.pen = pen(q); return L.filter((q) => q.dist <= near + slack).sort((p, q) => p.pen - q.pen).slice(0, max);
+    };
+    const hx = Math.sin(f.yaw), hz = Math.cos(f.yaw), starts = about(f.x, f.z, 90, 7, 6, (q) => q.dist * 2 + (onFoot ? 0 : q.dx * hx + q.dz * hz < -0.25 ? 130 : 0)); if (!starts.length) return null;
+    const goals = about(x, z, 400, 12, 6, (q) => q.dist * 1.5 + (toward && q.dx * toward[0] + q.dz * toward[1] < 0 ? 400 : 0)); if (!goals.length) return null;
+    const W = R.way(starts, goals); if (!W) return null;
+    const out = {}, run = (l, s0, s1) => { const Q = []; l.sample(s0, out); Q.push([out.x, out.z]); let c = 0; for (let i = 1; i < l.pts.length - 1; i++) { c += Math.hypot(l.pts[i][0] - l.pts[i - 1][0], l.pts[i][1] - l.pts[i - 1][1]); if (c > s0 + 1 && c < s1 - 1) Q.push([l.pts[i][0], l.pts[i][1]]); } l.sample(s1, out); Q.push([out.x, out.z]); return Q; };
+    const Q = [[f.x, f.z], ...(W.direct ? run(W.start.lane, W.start.s, Math.max(W.start.s + 0.5, W.goal.s)) : [...run(W.start.lane, W.start.s, W.start.lane.length), ...W.lanes.flatMap((l) => run(l, 0, l.length)), ...run(W.goal.lane, 0, W.goal.s)])];
+    if (W.goal.dist < 60) Q.push([x, z]); return tidy(Q);
   }
   // still on the way? What's behind is taken off it (worked out afresh every five seconds it was a stutter each time)
   _along(f) {
