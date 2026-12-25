@@ -115,15 +115,43 @@ export function runPrize(event, medal, before) {
 }
 
 /**
+ * Places nose to tail on the tracks at a start: at it, then back along whichever come to it, facing it, then (on > 0) on along
+ * the one it faces. [{ x, z, yaw, on: m past it }], or null when it is on no track, or there is no room for four.
+ */
+function queueOn(trails, start, gap = 8) {
+  const arms = []; let first = null, best = 6;
+  for (const t of trails || []) {
+    const P = t.points, p = (i) => { const q = P[Math.max(0, Math.min(P.length - 1, i))]; return [q.x ?? q[0], q.z ?? q[1]]; };
+    let at = 0, near = 8; P.forEach((_, i) => { const [x, z] = p(i), d = Math.hypot(x - start.x, z - start.z); if (d < near) { near = d; at = i; } });
+    if (near === 8) continue;
+    if (near < best) { best = near; first = p(at); }
+    // (each way along it from here)
+    for (const dir of [-1, 1]) {
+      const away = (i) => { const [x, z] = p(i - dir * 2), [u, v] = p(i + dir * 2); return Math.atan2(u - x, v - z); }, places = [];
+      for (let i = at, s = 0, next = gap; next <= gap * 6 && P[i + dir]; i += dir) {
+        const [x, z] = p(i), [u, v] = p(i + dir), d = Math.hypot(u - x, v - z);
+        for (; next <= gap * 6 && next <= s + d; next += gap) { const k = (next - s) / d; places.push({ x: x + (u - x) * k, z: z + (v - z) * k, yaw: away(i), on: next }); }
+        s += d;
+      }
+      if (places.length) arms.push({ places, yaw: away(at), off: Math.cos(away(at) - start.yaw) });
+    }
+  }
+  if (!first || !arms.length) return null;
+  const on = arms.reduce((a, b) => (b.off > a.off ? b : a));
+  const back = arms.filter((a) => a !== on).flatMap((a) => a.places.map((q) => ({ ...q, yaw: q.yaw + Math.PI, on: -q.on }))).sort((a, b) => b.on - a.on);
+  return back.length + on.places.length < 3 ? null : [{ x: first[0], z: first[1], yaw: on.yaw, on: 0 }, ...back, ...on.places.slice(0, 3)];
+}
+
+/**
  * Where racers line up: side by side on the start line where the ground is open (firm, not steep, no water, trees or
  * boulders), else in a second row. [{ x, z, yaw }] for up to four trucks; the first is the start itself.
  */
 export function gridFor(world, event) {
-  const { x, z, yaw } = event.start, fx = Math.sin(yaw), fz = Math.cos(yaw), rx = fz, rz = -fx, tmp = [];
+  const { x, z, yaw } = event.start, rx = Math.cos(yaw), rz = -Math.sin(yaw), fx = -rz, fz = rx, tmp = [];
   // how bad a place is to pull away from (0: none better): under water, against a tree or a rock or with one in front, on a
   // slope or facing a bank, in ground it would sink in (beside a narrow track that is snow to the axles, or a bog)
-  const bad = (px, pz) => {
-    const h = world.terrain(px, pz), on = (a, b) => world.terrain(px + fx * a + rx * b, pz + fz * a + rz * b);
+  const bad = (px, pz, turn = yaw) => {
+    const fx = Math.sin(turn), fz = Math.cos(turn), rx = fz, rz = -fx, h = world.terrain(px, pz), on = (a, b) => world.terrain(px + fx * a + rx * b, pz + fz * a + rz * b);
     if (world.water(px, pz) > h - 0.1) return 20;
     let q = Math.max(0, Math.abs(on(2, 0) - on(-2, 0)) / 4 - 0.12) * 20 + Math.max(0, Math.abs(on(0, 1.5) - on(0, -1.5)) / 3 - 0.12) * 20 + Math.max(0, Math.abs(h - (on(2, 1) + on(2, -1) + on(-2, 1) + on(-2, -1)) / 4) - 0.12) * 12;
     // (on a slope a standing truck slides down by itself, on snow the sooner: a fifth on ice and snow, a third on anything)
@@ -141,14 +169,15 @@ export function gridFor(world, event) {
     return q;
   };
   // the front row, side by side; the rows behind it. A run's have to be behind its line; a party mode's may be anywhere about
-  // the middle
-  const about = event.kind === 'zone' || event.kind === 'hill';
+  // the middle, but for King of the Hill's: nose to tail on the track up, which is often the only level ground there is
+  const row = event.mode && event.hill ? queueOn(world.data?.trails, event.start) : null, about = !row && !!event.mode;
   const slots = [[0, 0], [4.5, 0], [-4.5, 0], [9, 0], [-9, 0], [0, -9], [4.5, -9], [-4.5, -9], [0, -18], [4.5, -18], [-4.5, -18], [9, -9], [-9, -9], [0, -27]];
   if (about) for (const r of [9, 18, 27]) for (const [i, k] of [[0, 1], [1, 1], [-1, 1], [1, 0], [-1, 0], [1, -1], [-1, -1]]) slots.push([i * r, k * r]);
-  const places = slots.map(([side, back], i) => { const px = x + rx * side + fx * back, pz = z + rz * side + fz * back; return { x: px, z: pz, yaw, q: Math.round(bad(px, pz)) + i * 0.01 - (i === 0 && !about ? 1.5 : 0) }; }).sort((p, q) => p.q - q.q);
+  const places = (row || slots.map(([side, back]) => ({ x: x + rx * side + fx * back, z: z + rz * side + fz * back, yaw }))).map((p, i) => ({ ...p, q: Math.round(bad(p.x, p.z, p.yaw)) + i * 0.01 - (i === 0 && !about ? 1.5 : 0) + (p.on > 0 ? 6 : 0) })).sort((p, q) => p.q - q.q);
   const out = [];
-  for (const p of places) { if (out.every((o) => Math.hypot(o.x - p.x, o.z - p.z) > 4.2)) out.push({ x: p.x, z: p.z, yaw }); if (out.length === 4) break; }
-  return out;
+  for (const p of places) { if (out.every((o) => Math.hypot(o.x - p.x, o.z - p.z) > 4.2)) out.push(p); if (out.length === 4) break; }
+  if (row) out.sort((p, q) => q.on - p.on);   // (whoever is nearest goes first)
+  return out.map((p) => ({ x: p.x, z: p.z, yaw: p.yaw }));
 }
 
 /** m:ss.s */

@@ -1,6 +1,8 @@
-// What each race asks of a truck, and what yours is short of. Measured, not guessed: a stock Thar was driven round every race by
-// the test driver, first as it comes, then on tyres let down, then in the ready-made builds one after another, until one got
-// round (README, "What a race needs"). Five of Ultra Pro's none did (`winch`): the driver does not winch, and they take it. The Modes & races cards say how your truck stands, and can fit what is missing for the race.
+// What each race, delivery and King of the Hill of the off-road worlds asks of a truck, and what yours is short of. Measured, not
+// guessed: a stock Thar was driven round every one on fresh ground by a test driver who goes about it as a player does (slows for a
+// ledge, backs off and has another go), first as it comes, then on tyres let down, then in the ready-made builds one after another,
+// until one got round at two speeds of three without its winch or a roll; where none did, with the winch (README, "What a race
+// needs"). The Modes & races cards say how your truck stands, and can fit what is missing for the race or the job.
 import { truckBase } from '../physics/trucks.js';
 import { DIFF_RANK, TREADS, TYRE_SIZES, decodeBuild, encodeBuild, normalizeBuild, presetBuild } from '../physics/Upgrades.js';
 
@@ -11,14 +13,21 @@ import { DIFF_RANK, TREADS, TYRE_SIZES, decodeBuild, encodeBuild, normalizeBuild
  */
 const N = (need, ...ids) => ids.map((id) => [id, need]);
 export const NEEDS = new Map([
-  ...N({ need: 'any' }, 'iceroad', 'icering', 'crestline', 'wadirun', 'archtrail', 'saltandsand', 'theloops', 'balcony', 'nala', 'frozenlake', 'spiral', 'clinkers', 'rift', 'steamvalley', 'beatthetide', 'boatmans', 'spitroad', 'tigertrack',
-    'haulroad', 'oldramp', 'tiphead', 'rimrun', 'korongo', 'simba', 'cotton', 'saltrun', 'easthills', 'green', 'red', 'mudwaterrun', 'swallowloop', 'creekbed', 'finride', 'drownedroad', 'timberhaul', 'skidderhill', 'narrows'),
-  ...N({ need: 'soft', psi: 14 }, 'unbroken', 'whitehornpass', 'glacierrun', 'powderbowl', 'thincrust', 'peathags', 'summitpush', 'shelfroad', 'lowwater', 'wallow', 'ringoffire', 'theshift', 'bigfive', 'alllines', 'fourcamps', 'laketosummit', 'highpass', 'highwall', 'floodedcut'),
-  ...N({ need: 'overland', psi: 14 }, 'bowls', 'dunerun'),
-  ...N({ need: 'crawler', psi: 10 }, 'blue', 'black', 'inchworm', 'escarpment', 'drownroad', 'sevengullies'),
-  ...N({ need: 'dune', psi: 8 }, 'anvil'),
-  ...N({ need: 'mudder', psi: 9 }, 'timberdrag'),
-  ...N({ need: 'mudder', psi: 9, winch: true }, 'thethroat', 'hungrymile', 'greasepole', 'theslurry', 'monsooncrossing'),
+  // the races
+  ...N({ need: 'any' }, 'iceroad', 'icering', 'unbroken', 'whitehornpass', 'glacierrun', 'laketosummit', 'themile', 'wadirun', 'archtrail', 'saltandsand', 'theloops', 'balcony', 'nala', 'frozenlake', 'highpass', 'spiral', 'clinkers',
+    'rift', 'steamvalley', 'ringoffire', 'boatmans', 'spitroad', 'haulroad', 'oldramp', 'tiphead', 'rimrun', 'theshift', 'korongo', 'simba', 'cotton', 'saltrun', 'green', 'blue', 'red', 'black', 'mudwaterrun', 'drownedroad', 'creekbed',
+    'skidderhill', 'summitpush', 'finride', 'narrows', 'pandrag'),
+  ...N({ need: 'soft', psi: 14 }, 'powderbowl', 'crestline', 'bowls', 'beatthetide', 'tigertrack', 'lowwater', 'escarpment', 'bigfive', 'easthills', 'wallow', 'swallowloop', 'timberhaul', 'peathags', 'shelfroad', 'floodedcut'),
+  ...N({ need: 'overland', psi: 14 }, 'thincrust', 'dunerun'),
+  ...N({ need: 'crawler', psi: 10 }, 'drownroad', 'hungrymile', 'timberdrag', 'highwall'),
+  ...N({ need: 'mudder', psi: 9 }, 'thethroat', 'sevengullies'),
+  ...N({ need: 'mudder', psi: 9, winch: true }, 'greasepole', 'theslurry'),
+  // the deliveries, with their loads on
+  ...N({ need: 'any' }, 'hut-stoves', 'frostbite-beams', 'kettle-water', 'kettle-mast', 'well-cement', 'gompa-gas', 'chorten-cement', 'herders-tea', 'northhut-gas', 'shovel-diesel', 'crusher-cement', 'manyatta-tea', 'eastpump-beams',
+    'climbers-gas', 'dome-diesel', 'hut-gas', 'knoll-diesel', 'baldy-beams', 'shelf-diesel', 'summit-diesel'),
+  ...N({ need: 'soft', psi: 14 }, 'frostbite-diesel', 'rim-diesel', 'village-gas', 'spitlight-diesel', 'tigerwatch-beams', 'tiphead-diesel', 'escarpment-diesel', 'tower-diesel', 'rock-beams', 'camp-beams', 'ledges-cement'),
+  ...N({ need: 'mudder', psi: 9, winch: true }, 'maw-gas', 'pit-diesel', 'breaker-beams', 'drag-diesel'),
+  // the hills
 ]);
 
 const LOOSE = new Set(['A/T', 'M/T', 'MUD', 'winter', 'studs', 'chains', 'sand']), MUDDY = new Set(['M/T', 'MUD', 'chains']);

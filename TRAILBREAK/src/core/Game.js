@@ -423,7 +423,11 @@ export class Game {
     else {
       let off = Infinity;
       if (g.points) { const a = along(g.points, p.x, p.z, g.hint); g.hint = a.seg; off = a.off; }
-      if (!g.points || (off > 14 && g.t > 1) || (off > 40 && g.t > 0.2)) { g.points = this.satnav.route(p.x, p.z, g.x, g.z).points; g.hint = 0; g.t = 0; }
+      if (!g.points || (off > 14 && g.t > 1) || (off > 40 && g.t > 0.2)) {
+        // (King of the Hill's trucks stand in a queue on the track: everyone's way is the front one's, not back past those behind)
+        const run = this.events.run, q = run.event.hill && run.phase === 'countdown' ? this.events.gridOf(run.event)[0] : null;
+        g.points = q ? [[p.x, p.z], ...this.satnav.route(q.x, q.z, g.x, g.z).points] : this.satnav.route(p.x, p.z, g.x, g.z).points; g.hint = 0; g.t = 0;
+      }
     }
     this.guide = g;
   }

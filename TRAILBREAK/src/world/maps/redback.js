@@ -140,7 +140,7 @@ export const REDBACK = stretch({
     { id: 'greasepole', kind: 'rally', name: 'Grease Pole', desc: 'Two hundred and fifty metres up wet clay. The way down is the same way, sooner.',
       trail: 'Grease Pole', cps: 4, r: 10, par: { gold: 50, silver: 80, bronze: 160 }, prize: 4 },
   ],
-  modes: { arena: { x: -760, z: 330, yaw: 0 }, hill: { x: TOP.x - 6, z: TOP.z + 8, r: 16, name: 'Redback Top' }, hillStart: [283, -590] },
+  modes: { arena: { x: -760, z: 330, yaw: 0 }, hill: { x: TOP.x - 6, z: TOP.z + 8, r: 16, name: 'Redback Top' }, hillStart: [280, -560, -0.04] },
   gen: graded([], {
     track: unmade,
     noField: (x, z, r) => hyp(x - TOP.x, z - TOP.z) < 200 || hyp(x - ROPE.x, z - ROPE.z) < 170 || inSlip(x, z) < 1.4 || (Math.abs(z - 340) < 260 && x > -700 && x < 400),

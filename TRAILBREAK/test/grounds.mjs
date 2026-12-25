@@ -5,6 +5,7 @@ import { DeformGrid } from '../src/world/Deform.js';
 import { WornTracks, wearOf } from '../src/world/Worn.js';
 import { boardsTop } from '../src/game/Boards.js';
 import { RouteGraph } from '../src/game/Route.js';
+import { gridFor } from '../src/game/Events.js';
 
 export function flat(surface = SURFACE.DIRT, h = 0) {
   return { height: () => h, surfaceAt: () => SURFACES[surface] };
@@ -150,7 +151,7 @@ export function bogPatch(soft = 4, out = 1.2, half = 3) {
 }
 
 /**
- * What is wrong with the King of the Hill starts of an open world (world/OpenWorld.js): off the tracks, on a slope, or facing away
+ * What is wrong with the King of the Hill starts of an open world (world/OpenWorld.js), all four trucks': off the tracks, on a slope, or facing away
  * from the way to the hill, as the game's satnav has it: over the edge, on a mountain track, before the truck has turned.
  */
 export function hillFaults(O) {
@@ -158,15 +159,18 @@ export function hillFaults(O) {
   const bad = [], tracks = O.data.trails.flatMap((t) => t.points.map((q) => [q.x ?? q[0], q.z ?? q[1]]));
   for (const e of O.events()) {
     if (!e.mode || !e.hill) continue;
-    const { x, z, yaw } = e.start, off = Math.min(...tracks.map(([a, b]) => Math.hypot(a - x, b - z)));
-    if (off > 6) bad.push(`${e.id}: starts ${off.toFixed(0)} m off the tracks`);
-    const slope = Math.hypot(O.terrain(x + 3, z) - O.terrain(x - 3, z), O.terrain(x, z + 3) - O.terrain(x, z - 3)) / 6;
-    if (slope > 0.3) bad.push(`${e.id}: starts on a slope of ${slope.toFixed(2)}`);
-    const R = G.route(x, z, e.hill.x, e.hill.z), P = R.points;
+    const grid = gridFor(O, e), { x, z } = grid[0];
+    // (all four of its places: the first is where whoever drives alone starts)
+    grid.forEach((g, k) => {
+      const off = Math.min(...tracks.map(([a, b]) => Math.hypot(a - g.x, b - g.z))), slope = Math.abs(O.terrain(g.x + 2 * Math.sin(g.yaw), g.z + 2 * Math.cos(g.yaw)) - O.terrain(g.x - 2 * Math.sin(g.yaw), g.z - 2 * Math.cos(g.yaw))) / 4;
+      if (off > 5) bad.push(`${e.id}: place ${k + 1} is ${off.toFixed(0)} m off the tracks`);
+      if (slope > 0.4) bad.push(`${e.id}: place ${k + 1} is on a slope of ${slope.toFixed(2)}`);
+      if (k && Math.hypot(g.x - x, g.z - z) > 60) bad.push(`${e.id}: place ${k + 1} is ${Math.hypot(g.x - x, g.z - z).toFixed(0)} m from the first`);
+    });
+    const R = G.route(x, z, e.hill.x, e.hill.z), P = R.points, off = (g, to) => Math.abs(((Math.atan2(to[0] - g.x, to[1] - g.z) - g.yaw) * 180 / Math.PI + 540) % 360 - 180);
     let i = 1, s = 0;
     while (i < P.length - 1 && s < 14) { s += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); i++; }
-    const turn = Math.abs(((Math.atan2(P[i][0] - x, P[i][1] - z) - yaw) * 180 / Math.PI + 540) % 360 - 180);
-    if (turn > 35) bad.push(`${e.id}: faces ${turn.toFixed(0)} degrees off its way`);
+    if (off(grid[0], P[i]) > 35) bad.push(`${e.id}: faces ${off(grid[0], P[i]).toFixed(0)} degrees off its way`);
     if (R.length > 700 && e.par.gold <= 100) bad.push(`${e.id}: ${R.length.toFixed(0)} m from its hill`);
   }
   return bad;

@@ -65,3 +65,10 @@ test('a waypoint a few metres off its track is taken for the track, and no race 
   for (const [x, z] of r.line) assert.ok(Math.min(Math.abs(z), Math.abs(x - 200)) < 1, `${x},${z}`);
   for (let i = 1; i < r.line.length; i++) assert.ok(Math.hypot(r.line[i][0] - r.line[i - 1][0], r.line[i][1] - r.line[i - 1][1]) < 9, 'no strides');
 });
+
+test('no race is taken for a party mode: King of the Hill\'s run, on a race that has no hill, stopped the game', async () => {
+  const { WORLDS, WORLD_DEFS } = await import('../src/world/maps/world.js');
+  const all = Object.keys(WORLDS).flatMap((w) => [...(WORLD_DEFS[w].races || []), ...WORLDS[w].flatMap((r) => [...(r.map.races || []), ...(r.map.events || [])])]);
+  assert.ok(all.length > 90);
+  for (const r of all) assert.ok(['rally', 'circuit', 'trail', 'line', 'slalom'].includes(r.kind), `${r.id}: ${r.kind}`);
+});

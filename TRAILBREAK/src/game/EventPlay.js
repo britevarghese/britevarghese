@@ -244,8 +244,8 @@ export class EventPlay {
     const run = this.run, g = this.g, v = g.vehicle;
     if (!run || run.phase !== 'running') return false;
     const e = run.event, last = run.gate > 0 ? e.gates[run.gate - 1] : null, next = e.gates[run.gate];
-    const at = last || e.start;
-    let yaw = last?.dir ? Math.atan2(last.dir[0], last.dir[1]) : e.start.yaw;
+    const at = last || this.gridOf(e)[0];
+    let yaw = last?.dir ? Math.atan2(last.dir[0], last.dir[1]) : at.yaw ?? e.start.yaw;
     if (!last?.dir && last && next) yaw = Math.atan2(next.x - last.x, next.z - last.z);
     if (v.winch.attached) v.detachWinch();
     v.place(g.world, at.x, at.z, yaw);
