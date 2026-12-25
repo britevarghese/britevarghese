@@ -126,6 +126,9 @@ export function gridFor(world, event) {
     const h = world.terrain(px, pz), on = (a, b) => world.terrain(px + fx * a + rx * b, pz + fz * a + rz * b);
     if (world.water(px, pz) > h - 0.1) return 20;
     let q = Math.max(0, Math.abs(on(2, 0) - on(-2, 0)) / 4 - 0.12) * 20 + Math.max(0, Math.abs(on(0, 1.5) - on(0, -1.5)) / 3 - 0.12) * 20 + Math.max(0, Math.abs(h - (on(2, 1) + on(2, -1) + on(-2, 1) + on(-2, -1)) / 4) - 0.12) * 12;
+    // (on a slope a standing truck slides down by itself, on snow the sooner: a fifth on ice and snow, a third on anything)
+    const lean = Math.hypot(world.terrain(px + 2, pz) - world.terrain(px - 2, pz), world.terrain(px, pz + 2) - world.terrain(px, pz - 2)) / 4, icy = (world.surfaceAt?.(px, pz)?.mu ?? 0.7) < 0.45;
+    q += Math.max(0, lean - (icy ? 0.14 : 0.26)) * 60;
     for (let d = 3; d <= 9; d += 1.5) q += Math.max(0, (on(d + 1.5, 0) - on(d, 0)) / 1.5 - 0.22) * 6;
     for (const d of [0, 3, 6]) {
       const g = world.surfaceAt?.(px + fx * d, pz + fz * d), soft = g?.sink ? Math.min(g.maxSink * 2, (200 / g.sink) * (world.softness?.(px + fx * d, pz + fz * d) ?? 1)) : 0;
