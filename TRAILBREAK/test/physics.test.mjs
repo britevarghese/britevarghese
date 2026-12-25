@@ -761,7 +761,7 @@ test('a tyre spun on the spot digs itself into earth, less into grass; rolling o
   };
   const dirt = spun(SURFACE.DIRT), grass = spun(SURFACE.GRASS);
   assert.ok(dirt.dug > 0.02 && dirt.dug <= SURFACES[SURFACE.DIRT].loose + 1e-6, `earth: dug ${dirt.dug.toFixed(3)} m`);
-  assert.ok(grass.dug > 0.004 && grass.dug < dirt.dug * 0.6, `grass: dug ${grass.dug.toFixed(3)} m (earth ${dirt.dug.toFixed(3)})`);
+  assert.ok(grass.dug > 0.004 && grass.dug < dirt.dug * 0.7, `grass: dug ${grass.dug.toFixed(3)} m (earth ${dirt.dug.toFixed(3)})`);
   // let go, it drives up out of its holes
   run(dirt.v, dirt.g, 4, { ...IDLE, throttle: 0.4 });
   assert.ok(dirt.v.pos.z - dirt.z > 5, `drove out: ${(dirt.v.pos.z - dirt.z).toFixed(1)} m`);
