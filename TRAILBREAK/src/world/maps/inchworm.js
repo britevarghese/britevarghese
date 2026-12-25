@@ -98,7 +98,7 @@ export const INCHWORM = stretch({
     { id: 'black', kind: 'rally', name: 'Black Line', desc: 'Through the Notch over all that has fallen in it.', trail: 'Black Line', cps: 12, r: 5, par: { gold: 125, silver: 160, bronze: 215 }, prize: 4 },
     { id: 'inchworm', kind: 'rally', name: 'Inchworm', desc: 'The headwall. Low range, lockers in, tyres down. Good luck.', trail: 'Inchworm', cps: 12, r: 5, par: { gold: 120, silver: 180, bronze: 320 }, prize: 7 },
   ],
-  modes: { arena: { x: -250, z: 760, yaw: 0 }, hill: { x: -186, z: -950, r: 14, name: 'the top of Inchworm' }, hillStart: [-86, -790] },
+  modes: { arena: { x: -250, z: 760, yaw: 0 }, hill: { x: 418, z: -438, r: 14, name: 'the Dome' }, hillStart: [514, -582] },
   gen: graded([], {
     track(s, sl, x, z) { if (s === SURFACE.RIVERBED || s === SURFACE.MUD || x === undefined) return s; const n = fbm(x / 13, z / 13, 2, SEED + 51), e = onDome(x, z); return e < 1.08 || sl > 0.42 ? (n > -0.3 ? SURFACE.ROCK : SURFACE.GRAVEL) : n > 0.24 ? SURFACE.ROCK : n > 0.02 ? SURFACE.GRAVEL : SURFACE.DIRT; },
     noField: (x, z) => hyp(x - CAMP.x, z - CAMP.z) < 120 || nearCreek(x, z).d < 30,

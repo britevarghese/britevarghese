@@ -20,7 +20,9 @@ export class RouteGraph {
     // sheer (a map's `sheer`): that country can't be crossed at all but by its tracks (a gorge, a pit, a tide): what a metre
     // off them costs there
     const wild = !!sheer || (trails?.length > 1 && !trails.some((t) => t.kind === 'road'));
-    this.offroad = offroad ?? (sheer || (wild ? 6 : 2.8));
+    // (dearer than its hardest track, which costs 14 a metre, and in sheer country by far: at 6 and 15 the way up the Overlook
+    // and the Inchworm was straight up the clay and the cliff)
+    this.offroad = offroad ?? (sheer ? Math.max(sheer, 45) : wild ? 18 : 2.8);
     const X = [], Z = [], adj = [];
     const link = (a, b, w) => { adj[a].push(b, w); adj[b].push(a, w); };
     for (const t of trails || []) {

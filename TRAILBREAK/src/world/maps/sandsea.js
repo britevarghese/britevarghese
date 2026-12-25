@@ -96,7 +96,7 @@ export const SANDSEA = stretch({
     { id: 'bowls', kind: 'rally', name: 'The Bowls', desc: 'High on the walls and never through the bottom.',
       trail: 'The Bowls', cps: 8, r: 13, par: { gold: 190, silver: 235, bronze: 310 }, prize: 2.6 },
   ],
-  modes: { arena: { x: 60, z: 420, yaw: 0 }, hill: { x: ANVIL.x + 4, z: ANVIL.z + 4, r: 16, name: 'The Anvil' }, hillStart: [396, -80] },
+  modes: { arena: { x: 60, z: 420, yaw: 0 }, hill: { x: ANVIL.x + 4, z: ANVIL.z + 4, r: 16, name: 'The Anvil' }, hillStart: [186, 253] }, hillPar: { gold: 130, silver: 165, bronze: 215 },
   gen: graded([], {
     track: (s) => s, plain: () => true, noField: (x, z) => sea(x, z) > 0.1 || hyp(x - CAMP.x, z - CAMP.z) < 150,
     detail: () => 0.25,

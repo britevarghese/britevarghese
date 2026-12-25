@@ -53,18 +53,18 @@ function added(a, b) {
 }
 
 /**
- * How a truck stands for a race: null (nobody has measured it), or { state, say, psi, code }.
+ * How a truck stands for a race, or for a delivery (job: its tyres go down as the load goes on): null (nobody has measured it), or { state, say, psi, code }.
  *   ready   as it is (say may ask for the winch)
  *   air     it wants its tyres let down to psi: done at the line
  *   fit     it is short of something: code is its build with that on
  *   road    a road car on a race for trucks
  */
-export function raceReady(e, truckId, code = '') {
+export function raceReady(e, truckId, code = '', job = false) {
   const n = NEEDS.get(e.id); if (!n) return null;
   const base = truckBase(truckId), own = decodeBuild(base, code || ''), winch = n.winch ? 'Even so, expect to winch (F, then hold E). ' : '';
   if (base.road) return { state: 'road', say: 'Made for trucks: a road car is too low for it. Take a 4x4', psi: null, code: null };
   const kit = fitted(base, own, n.need), min = kit.wheels === 2 ? 6 : 14, psi = n.psi ? Math.max(min, n.psi) : null;
   if (encodeBuild(kit) !== encodeBuild(own)) return { state: 'fit', say: `Wants ${added(own, kit) || 'more truck'}. ${winch}`.trim(), psi, code: encodeBuild(kit) };
   if (winch) return { state: 'ready', say: `Ready. ${winch}`.trim(), psi, code: null };
-  return psi ? { state: 'air', say: `Ready, on tyres at ${psi} psi: they are let down for you at the line`, psi, code: null } : { state: 'ready', say: 'Ready as it is', psi, code: null };
+  return psi ? { state: 'air', say: `Ready, on tyres at ${psi} psi: they are let down for you ${job ? 'as you load' : 'at the line'}`, psi, code: null } : { state: 'ready', say: 'Ready as it is', psi, code: null };
 }

@@ -171,20 +171,21 @@ export class EventPlay {
 
   // ---------------------------------------------------------------- a truck fit for the race
   /** How our truck stands for a race (game/Kits.js), or null. */
-  readyFor(e) { return raceReady(e, this.g.truckId, this.g.build); }
+  readyFor(e, job = null) { return raceReady(e, this.g.truckId, this.g.build, !!job); }
 
-  /** Put on what our truck is short of for a race, for the race: its own build is kept, and goes back on after it (unfit). */
-  fitFor(e) {
-    const g = this.g, R = this.readyFor(e);
+  /** Put on what our truck is short of for a race, for the race (or a delivery, its id in job, till it is done): its own build is kept, and goes back on after it (unfit). */
+  fitFor(e, job = null) {
+    const g = this.g, R = this.readyFor(e, job);
     if (!R || R.state !== 'fit' || this.fit) return;
-    this.fit = { truck: g.truckId, was: g.build, own: g.settings.builds?.[g.truckId] || '', idle: 0 };
+    this.fit = { truck: g.truckId, was: g.build, own: g.settings.builds?.[g.truckId] || '', job, idle: 0 };
     g.applyBuild(R.code); g.onBuild?.(g.truckId, this.fit.own);
   }
 
-  /** After it: the truck's own build and its tyres' air as they were (dt: once no run and no result has been up a moment). */
-  unfit(dt = 9) {
-    const g = this.g, F = this.fit, A = this.aired;
+  /** After it: the truck's own build and its tyres' air as they were (dt: once no run, no result and no such delivery has been on a moment; now: whatever is on). */
+  unfit(dt = 9, now = false) {
+    const g = this.g, F = this.fit, A = this.aired, on = g.delivery?.active?.job.id;
     if (!F && !A) return;
+    if (!now && on && (F?.job === on || A?.job === on)) { if (F) F.idle = 0; if (A) A.idle = 0; return; }
     if (this.run || this.race || (this.panel.result && !this.panel.result.classList.contains('hidden'))) { if (F) F.idle = 0; if (A) A.idle = 0; return; }
     const S = F || A; if ((S.idle += dt) < 1.5) return;
     this.fit = this.aired = null;
@@ -196,12 +197,13 @@ export class EventPlay {
    * The tyres let down at the line, where the race wants it (game/Kits.js), or its course is mostly ground nobody has driven
    * (deep snow, loose dunes): not to be moved in at road pressure, as anyone there would know.
    */
-  airFor(e) {
-    const v = this.g.vehicle, min = v.spec.tyre.minPsi || 14, psi = Math.max(min, this.readyFor(e)?.psi || (deepCourse(this.g.world, e) ? min : Infinity));
+  airFor(e, job = null) {
+    const v = this.g.vehicle, min = v.spec.tyre.minPsi || 14, psi = Math.max(min, this.readyFor(e)?.psi || (!job && deepCourse(this.g.world, e) ? min : Infinity));
     if (v.psiTarget <= psi + 0.5) return;
-    if (!this.aired) this.aired = { truck: this.g.truckId, psi: v.psiTarget, idle: 0 };
+    if (!this.aired) this.aired = { truck: this.g.truckId, psi: v.psiTarget, job, idle: 0 };
     v.psiTarget = psi; v.setPressure(psi);
     this.g.hud.toast(`Rough or loose ground: your tyres are let down to ${psi} psi for this one`, false, 6);
+    return psi;
   }
 
   /** The map builder's race (a layout with a start line and checkpoints), or none: in the list as 'custom'. */
@@ -555,6 +557,7 @@ export class EventPlay {
       acts: `<button class="mc-btn b-blue" data-build>${ic('wrench')}Build</button>`,
     })];
     const truckName = `Your ${g.spec.name}`, fmtLen = (m) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`);
+    const ready = (R) => (R ? `<span class="mc-ready r-${R.state}">${ic(R.state === 'ready' || R.state === 'air' ? 'shield' : 'wrench')}<b>${escapeHtml(truckName)}:</b> ${escapeHtml(R.say)}</span>` : '');
     const eventCard = (e) => {
       const best = g.career?.best(e.id), medal = best?.medal, race = !!e.race;
       const R = this.readyFor(e);
@@ -573,7 +576,7 @@ export class EventPlay {
       return card({
         sec: e.mode ? 'party' : race ? 'race' : 'event', edge, icon, title: escapeHtml(e.name), tag, image: pic(e), feats,
         medal: medal ? `<em class="tag medal ${medal}">${MEDAL_NAME[medal]}</em>` : '',
-        desc: `${escapeHtml(e.desc || '')}${R ? `<span class="mc-ready r-${R.state}">${ic(R.state === 'ready' || R.state === 'air' ? 'shield' : 'wrench')}<b>${escapeHtml(truckName)}:</b> ${escapeHtml(R.say)}</span>` : ''}`,
+        desc: `${escapeHtml(e.desc || '')}${ready(R)}`,
         acts: `${R?.state === 'fit' ? `<button class="mc-btn b-${edge}" data-start="${e.id}" data-fit="1" title="For this race: your own build goes back on after it">${ic('wrench')}Fit &amp; start</button><button class="mc-link" data-start="${e.id}">${ic('play')}Start as it is</button>`
           : `<button class="mc-btn b-${edge}" data-start="${e.id}">${ic('play')}${friends ? 'Start: friends join' : 'Start'}</button>`}<button class="mc-link" data-go="${e.id}">${ic('arrow')}Go to the start</button>`,
       });
@@ -583,7 +586,7 @@ export class EventPlay {
       ${party.length ? group('party', 'people', 'Party modes', friends ? 'start one and your friends have 15 s to press J and join' : 'best with friends in the room; alone, against the clock') + party.map(eventCard).join('') : ''}
       ${races.length ? group('race', 'trophy', 'Checkpoint races', 'circuits and rallies through numbered arches; with friends, the places pay') + races.map(eventCard).join('') : ''}
       ${evs.length ? group('event', 'timer', 'Events', 'climbs, dashes and trials: beat the par times for medal money') + evs.map(eventCard).join('') : ''}
-      ${g.delivery ? g.delivery.cards({ card, group, ic, feat }) : ''}`;
+      ${g.delivery ? g.delivery.cards({ card, group, ic, feat, ready }) : ''}`;
   }
 
   /** From the list: line up for an event now (with friends here: open it for them to join). */

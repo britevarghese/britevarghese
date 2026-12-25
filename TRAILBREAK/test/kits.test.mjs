@@ -5,13 +5,17 @@ import { NEEDS, fitted, raceReady } from '../src/game/Kits.js';
 import { TRUCKS, TRUCK_IDS, truckBase } from '../src/physics/trucks.js';
 import { TREADS, decodeBuild, encodeBuild, presetBuild } from '../src/physics/Upgrades.js';
 import { WORLDS, WORLD_DEFS } from '../src/world/maps/world.js';
+import { jobsIn } from '../src/game/Jobs.js';
+import { Delivery } from '../src/game/Delivery.js';
+import { EventPlay } from '../src/game/EventPlay.js';
+import { placeOf } from '../src/game/Jobs.js';
 
 const e = (id) => ({ id });
 
-test('every race of the off-road worlds has been measured', () => {
-  const ids = Object.keys(WORLDS).filter((w) => w !== 'world').flatMap((w) => [...(WORLD_DEFS[w].races || []), ...WORLDS[w].flatMap((r) => r.map.races || [])].map((r) => r.id));
+test('every race, delivery and King of the Hill of the off-road worlds has been measured', () => {
+  const ids = Object.keys(WORLDS).filter((w) => w !== 'world').flatMap((w) => [...(WORLD_DEFS[w].races || []), ...WORLDS[w].flatMap((r) => r.map.races || [])].map((r) => r.id).concat(jobsIn(w).map((j) => j.id), WORLDS[w].filter((r) => r.map.modes?.hill).map((r) => `kingofhill-${r.id}`)));
   assert.deepEqual(ids.filter((id) => !NEEDS.has(id)), []);
-  assert.deepEqual([...NEEDS.keys()].filter((id) => !ids.includes(id)), [], 'and nothing is left of races that are gone');
+  assert.deepEqual([...NEEDS.keys()].filter((id) => !ids.includes(id)), [], 'and nothing is left of what is gone');
 });
 
 test('a stock Thar is told it is ready, or on tyres let down, or what it lacks', () => {
@@ -34,4 +38,21 @@ test('fitted for a race a truck is ready for it, has lost nothing it had, and as
   }
   const g = raceReady(e('iceroad'), 'gclass'); assert.equal(g.state, 'fit'); assert.match(g.say, /all-terrains/);
   assert.equal(TREADS[decodeBuild(truckBase('thar'), encodeBuild(fitted(truckBase('thar'), { ...presetBuild(TRUCKS.thar, 'stock'), tread: TREADS.findIndex((t) => t.short === 'studs') }, 'crawler'))).tread].short, 'studs', 'studs stay on for the ice');
+});
+
+test('a delivery fitted for: its parts are on and its tyres down till it is done or given up, then the truck is as it was', () => {
+  const job = Object.keys(WORLDS).flatMap((w) => jobsIn(w)).find((j) => raceReady(j, 'thar')?.state === 'fit'), W = Object.keys(WORLDS).find((w) => jobsIn(w).includes(job));
+  const game = () => {
+    const V = { pos: { x: 0, y: 0, z: 0 }, vel: { x: 0, y: 0, z: 0 }, up: { y: 1 }, waterDepth: 0, spec: { tyre: { minPsi: 6 } }, psiTarget: 30, setPressure() {} };
+    const G = { truckId: 'thar', build: '', settings: { builds: {} }, vehicle: V, spec: {}, world: { def: { id: W } }, hud: { toast() {}, hint() {} }, setRoute() {}, clearRoute() {}, setCargo(c) { G.cargo = c; }, applyBuild(b) { G.build = b; }, onBuild(id, b) { G.settings.builds[id] = b; } };
+    G.events = Object.assign(Object.create(EventPlay.prototype), { g: G, panel: {}, fit: null, aired: null, run: null, race: null }); G.delivery = new Delivery(G); return G;
+  };
+  const wait = (G, s) => { for (let t = 0; t < s; t += 0.1) { G.delivery.update(0.1); if (G.events.fit || G.events.aired) G.events.unfit(0.1); } }, at = (G, p) => { G.vehicle.pos.x = p.x; G.vehicle.pos.z = p.z; };
+  for (const end of ['done', 'given up', 'garage']) {
+    const G = game(); G.delivery.take(job.id, true); assert.equal(raceReady(job, 'thar', G.build).code, null, 'fit for it');
+    at(G, placeOf(job.from)); wait(G, 4); assert.ok(G.cargo); assert.ok(G.vehicle.psiTarget <= 14); wait(G, 20); assert.notEqual(G.build, '', 'on for as long as it takes');
+    if (end === 'done') { at(G, placeOf(job.to)); wait(G, 6); assert.equal(G.cargo, null); } else if (end === 'given up') { G.delivery.drop(); wait(G, 3); } else G.events.unfit(9, true);
+    assert.equal(G.build, '', end); assert.equal(G.vehicle.psiTarget, 30, end); assert.equal(G.settings.builds.thar, '');
+  }
+  const G = game(); G.delivery.take(job.id); assert.equal(G.build, '', 'taken as it is');
 });

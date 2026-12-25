@@ -554,7 +554,7 @@ load is still whole.
 | Beams for Baldy Lookout | Timberfall Mill | Baldy Lookout | 8 beams of sawn timber, 200 kg | 1.3 km | $370 |
 | Cement for Red Ledges | Timberfall Camp | Red Ledges Camp | 8 bags, 400 kg | 2.1 km | $610 |
 | Diesel for the High Shelf | Red Ledges Camp | The High Shelf mast | 2 drums of diesel, 378 kg | 2.0 km | $580 |
-| Diesel for the summit mast | Fell Hut | The summit mast | 1 drum of diesel, 189 kg | 2.2 km | $520 |
+| Diesel for the summit mast | Fell Hut | The summit mast | 1 drum of diesel, 189 kg | 2.4 km | $550 |
 | Cement for Korlai Fort | Kashid Motor Station | Korlai Fort | 8 bags of cement, 400 kg | 6.0 km | $1,470 |
 | Diesel for the lighthouse | Korlai Bazaar | Korlai Lighthouse | 2 drums of diesel, 378 kg | 1.7 km | $510 |
 | Gas for Ghat Dhaba | Kashid Motor Station | Ghat Dhaba | 12 cooking-gas cylinders, 356 kg | 11.5 km | $2,550 |
@@ -1804,8 +1804,9 @@ and mud, bare rock on the domes, sand, ice on the tarn, stones where the snow ha
 straight up the fall line. Each was driven end to end by the test driver: grades 2 and 3 in a stock Thar, 4 and 5 in a
 Wrangler with its lockers in; the Scree Shoot can only be driven down.
 
-**The satnav** has no road to follow here, so it keeps to the tracks for longer before it cuts across country, and
-prefers the easier ones (`src/game/Route.js`).
+**The satnav** has no road to follow here, so it keeps to the tracks and prefers the easier ones: across country costs it more
+than the hardest track does, and in a gorge or on a cliff more than twice that (`src/game/Route.js`). It changes from one track
+to another only where they meet, not where they run side by side with a bank between them.
 
 Trucks start where they belong: the Unimog and the K20 at Timberfall Camp, the rock crawlers at Red Ledges, the G 63
 and the Niva at Fell Hut, the rest at Mudwater Camp, and the sports cars on the Pan, the one place in it for them.

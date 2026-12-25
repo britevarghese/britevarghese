@@ -110,7 +110,7 @@ export const NGURUMO = stretch({
     { id: 'cotton', kind: 'rally', name: 'Black Cotton', desc: 'A fast road over black soil. Look at the sky first.', trail: 'Black Cotton', cps: 7, r: 11, par: { gold: 155, silver: 195, bronze: 265 }, prize: 2.6 },
     { id: 'escarpment', kind: 'rally', name: 'Escarpment', desc: 'Up the wall on what has come off it.', trail: 'Escarpment', cps: 6, r: 10, par: { gold: 165, silver: 210, bronze: 285 }, prize: 2.8 },
   ],
-  modes: { arena: { x: -120, z: 760, yaw: 0 }, hill: { x: 246, z: -840, r: 16, name: 'Escarpment Top' }, hillStart: [-300, -700] },
+  modes: { arena: { x: -120, z: 760, yaw: 0 }, hill: { x: 246, z: -840, r: 16, name: 'Escarpment Top' }, hillStart: [-9, -852] },
   // who lives here (src/game/wild/Wild.js). plains: African elephants, their ears and tusks the size they come
   wild: {
     plains: true,

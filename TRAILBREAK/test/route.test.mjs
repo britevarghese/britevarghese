@@ -42,3 +42,14 @@ test('where the route is: the segment, how far off it, how much is left', () => 
   assert.equal(b.seg, 1);
   assert.ok(Math.abs(b.left - 40) < 1e-9);
 });
+
+test('where there are only tracks, a hard one is still the way: not straight up the clay or the cliff it climbs', () => {
+  // (out along the foot of a hill, then up it: 444 m of hard track where the crow flies 365; and in sheer country a hairpin
+  // of the hardest, 412 m to get 90 m on)
+  const foot = { kind: 'trail', hard: 1, points: line(-400, 0, 0, 0) };
+  const hill = [foot, { kind: 'trail', hard: 5, points: [...line(0, 0, 180, 130), ...line(180, 130, 365, 0).slice(1)] }], wall = [foot, { kind: 'trail', hard: 6, points: [...line(0, 0, 200, 40), ...line(200, 40, 0, 90).slice(1)] }];
+  for (const [name, T, opt, to] of [['the hill', hill, {}, [365, 0]], ['the wall', wall, { sheer: 15 }, [0, 90]]]) {
+    const r = new RouteGraph(T, opt).route(-300, 0, ...to);
+    assert.ok(r.onTrail > 0.95 * r.length, `${name}: ${r.onTrail.toFixed(0)} of ${r.length.toFixed(0)} m on the tracks`);
+  }
+});

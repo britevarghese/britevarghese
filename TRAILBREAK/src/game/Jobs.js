@@ -43,7 +43,7 @@ export const JOBS = [
     desc: 'Eight bags over the high landing to the camp in the red rock. Paper bags, a creek and a lot of ledges: go gently.' },
   { id: 'shelf-diesel', title: 'Diesel for the High Shelf', from: { station: 'redledges' }, to: { region: 'redledges', type: 'mast' }, cargo: 'diesel', count: 2, km: 2.0,
     desc: 'Two drums for the radio mast on the high shelf: through the Narrows, or the long way by the west.' },
-  { id: 'summit-diesel', title: 'Diesel for the summit mast', from: { station: 'highfell' }, to: { region: 'highfell', type: 'mast' }, cargo: 'diesel', count: 1, km: 2.2,
+  { id: 'summit-diesel', title: 'Diesel for the summit mast', from: { station: 'highfell' }, to: { region: 'highfell', type: 'mast' }, cargo: 'diesel', count: 1, km: 2.4,
     desc: 'One drum to the mast on the top of High Fell: the shelf road and the snow, or over the ice.' },
   // Ultra Pro's
   { id: 'maw-gas', title: 'Gas for Redback Camp', from: { station: 'maw' }, to: { station: 'redback' }, cargo: 'gas', count: 6, km: 2.7,
@@ -57,9 +57,9 @@ export const JOBS = [
   // Frostline's
   { id: 'hut-stoves', title: 'Gas for Whitehorn Hut', from: { station: 'glasslake' }, to: { station: 'whitehorn' }, cargo: 'gas', count: 8, km: 4.9,
     desc: 'Eight cylinders over the ice, through the forest and up the pass between its walls of snow. They have been burning the furniture.' },
-  { id: 'frostbite-diesel', title: 'Diesel for Frostbite Top', from: { station: 'whitehorn' }, to: { region: 'glasslake', type: 'lookout' }, cargo: 'diesel', count: 1, km: 3.4,
+  { id: 'frostbite-diesel', title: 'Diesel for Frostbite Top', from: { station: 'whitehorn' }, to: { region: 'glasslake', type: 'lookout' }, cargo: 'diesel', count: 1, km: 3.9,
     desc: 'One drum down off the mountain by the pass and up the back of Frostbite. Down is the hard part.' },
-  { id: 'frostbite-beams', title: 'Beams for Frostbite Top', from: { station: 'glasslake' }, to: { region: 'glasslake', type: 'lookout' }, cargo: 'timber', count: 6, km: 1.7,
+  { id: 'frostbite-beams', title: 'Beams for Frostbite Top', from: { station: 'glasslake' }, to: { region: 'glasslake', type: 'lookout' }, cargo: 'timber', count: 6, km: 3.3,
     desc: 'Six beams round the north shore and up the back of Frostbite. Nobody carries timber up the front of it.' },
   // Sunhammer's
   { id: 'kettle-water', title: 'Diesel for Kettle Station', from: { station: 'sandsea' }, to: { station: 'kettle' }, cargo: 'diesel', count: 2, km: 2.4,
@@ -108,9 +108,9 @@ export const JOBS = [
   { id: 'herders-tea', title: 'Tea for the herders', from: { station: 'norbu' }, to: { region: 'norbu', type: 'tent' }, cargo: 'tea', count: 5, km: 3,
     desc: 'Five sacks up to the high pasture. They will not let you leave without drinking some of it.' },
   // the volcano's
-  { id: 'rim-diesel', title: 'Diesel for the Rim', from: { station: 'cinder' }, to: { region: 'cinder', type: 'mast' }, cargo: 'diesel', count: 1, km: 2,
+  { id: 'rim-diesel', title: 'Diesel for the Rim', from: { station: 'cinder' }, to: { region: 'cinder', type: 'mast' }, cargo: 'diesel', count: 1, km: 2.3,
     desc: 'One drum up the Spiral for the instruments on the west rim. Do not stop on the ash.' },
-  { id: 'northhut-gas', title: 'Gas for the North Hut', from: { station: 'cinder' }, to: { region: 'cinder', type: 'cabin', name: 'the North Hut' }, cargo: 'gas', count: 6, km: 2.7,
+  { id: 'northhut-gas', title: 'Gas for the North Hut', from: { station: 'cinder' }, to: { region: 'cinder', type: 'cabin', name: 'the North Hut' }, cargo: 'gas', count: 6, km: 2.9,
     desc: 'Six cylinders round the mountain by the black sands. Keep them away from the lava.' },
   // the tide's
   { id: 'village-gas', title: 'Gas for the village', from: { station: 'slackwater' }, to: { region: 'slackwater', type: 'jetty' }, cargo: 'gas', count: 10, km: 2,
@@ -136,8 +136,8 @@ export const JOBS = [
   // the granite valley's
   { id: 'climbers-gas', title: 'Gas for the climbers\' hut', from: { station: 'inchworm' }, to: { region: 'inchworm', type: 'cabin', name: "the climbers' hut" }, cargo: 'gas', count: 6, km: 1.5,
     desc: 'Six cylinders up the valley road. The easiest money in Inchworm.' },
-  { id: 'inchworm-beams', title: 'Beams for the top of Inchworm', from: { station: 'inchworm' }, to: { region: 'inchworm', type: 'lookout' }, cargo: 'timber', count: 6, km: 2,
-    desc: 'Six beams for the lookout up there. Nobody has worked out how they got the first one up.' },
+  { id: 'dome-diesel', title: 'Diesel for the Dome mast', from: { station: 'inchworm' }, to: { region: 'inchworm', type: 'mast' }, cargo: 'diesel', count: 1, km: 2.2,
+    desc: 'One drum up the valley, then over bare slickrock and up the back of the Dome. It grips better than it looks; the drum does not.' },
 ];
 
 /** The jobs there are in a world (its id). */

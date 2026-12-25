@@ -25,14 +25,15 @@ export class Delivery {
 
   get carrying() { return this.active?.phase === 'carry'; }
 
-  /** Take a job: the satnav to its pickup. */
-  take(id) {
+  /** Take a job: the satnav to its pickup. fit: with what our truck is short of for it put on till it is done (game/Kits.js). */
+  take(id, fit = false) {
     const job = this.byId.get(id);
     if (!job) return;
     if (this.active) this.drop(true);
     const from = placeOf(job.from), to = placeOf(job.to);
     if (!from || !to) return;
     this.active = { job, from, to, phase: 'pickup', cond: 1, hold: 0, vel: null, cool: 0, wet: 0, upside: 0, said: '' };
+    if (fit) { this.g.events?.unfit(9, true); this.g.events?.fitFor(job, job.id); }
     this.g.setRoute({ kind: 'job', name: from.name, x: from.x, z: from.z }, true);
     this.g.hud.toast(`Job: ${job.title}. Drive to ${from.name} and stop there to load ${loadText(job)}`, true, 7);
   }
@@ -72,6 +73,7 @@ export class Delivery {
     A.phase = 'carry'; A.hold = 0; A.cond = 1; A.vel = null; A.wet = 0; A.upside = 0;
     g.setRoute({ kind: 'job', name: A.to.name, x: A.to.x, z: A.to.z }, true);
     const c = L.cargo;
+    g.events?.airFor?.(A.job, A.job.id);
     g.hud.toast(`Loaded ${loadText(A.job)}: take it to ${A.to.name} (${A.job.km} km)${c.wet ? '. Keep it dry: water over the bed floor ruins it' : ''}`, true, 7);
   }
 
@@ -139,19 +141,20 @@ export class Delivery {
   }
 
   /** The Deliveries cards in Modes & races (game/EventPlay.js listHtml's helpers): the job on first, then the nearest. */
-  cards({ card, group, ic, feat }) {
+  cards({ card, group, ic, feat, ready }) {
     const A = this.active, here = this.g.vehicle.pos;
     const away = (job) => { const f = placeOf(job.from); return A?.job === job ? -1 : Math.hypot(f.x - here.x, f.z - here.z); };
     const list = [...this.jobs].sort((a, b) => away(a) - away(b)).map((job) => {
       const from = placeOf(job.from), to = placeOf(job.to), L = loadOf(job), on = A?.job === job;
-      const near = Math.hypot(from.x - here.x, from.z - here.z);
+      const near = Math.hypot(from.x - here.x, from.z - here.z), R = on ? null : this.g.events?.readyFor(job, job.id);
       return card({
         sec: 'job', edge: 'teal', icon: 'weight', title: escapeHtml(job.title), tag: on ? (A.phase === 'carry' ? 'On board' : 'Taken') : 'Delivery',
         image: `<div class="mc-route"><b>${escapeHtml(from.name)}</b>${ic('chev')}<b>${escapeHtml(to.name)}</b></div>`,
-        desc: escapeHtml(job.desc),
+        desc: `${escapeHtml(job.desc)}${ready(R)}`,
         feats: [feat('weight', loadText(job)), feat('pin', `${job.km} km`), feat('cash', `Pays ${money(payOf(job))}`), ...(L.cargo.wet ? [feat('water', 'Keep it dry')] : []), feat('map', `Pickup ${fmtDist(near)} away`)],
         acts: on ? `<button class="mc-btn b-teal" data-jobdrop="${job.id}">${ic('close')}Give it up</button>`
-          : `<button class="mc-btn b-teal" data-job="${job.id}">${ic('play')}Take the job</button>`,
+          : R?.state === 'fit' ? `<button class="mc-btn b-teal" data-job="${job.id}" data-fit="1" title="For this job: your own build goes back on when it is done">${ic('wrench')}Fit &amp; take</button><button class="mc-link" data-job="${job.id}">${ic('play')}Take it as it is</button>`
+            : `<button class="mc-btn b-teal" data-job="${job.id}">${ic('play')}Take the job</button>`,
       });
     });
     return group('job', 'weight', 'Deliveries', 'haul a load across the map: stop at the pickup to load, at the drop to unload') + list.join('');

@@ -519,7 +519,7 @@ export class Game {
       if (go) this.events.goTo(go.dataset.go);
       else if (start) this.events.startNow(start.dataset.start, !!start.dataset.fit);
       else if (build) this.builder.open();
-      else if (job) this.delivery.take(job.dataset.job);
+      else if (job) this.delivery.take(job.dataset.job, !!job.dataset.fit);
       else if (jobDrop) this.delivery.drop();
     };
     // the side: a section of the list, or the garage, or the settings (the pause menu)
@@ -686,7 +686,7 @@ export class Game {
   }
 
   async openGarage() {
-    this.events?.unfit(9);                             // (a race's parts off first: what it shows is your own build)
+    this.events?.unfit(9, true);                       // (a race's or a delivery's parts off first: what it shows is your own build)
     if (!this.garage || this.garage.isOpen) return;
     if (this.paused) this.togglePause(false);
     if (this.mapOpen) this.toggleMap();
