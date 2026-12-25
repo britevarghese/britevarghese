@@ -18,7 +18,9 @@ export class HUD {
     this.heatEl = h('div', 'heat', '<i></i><i></i><i></i><i></i><i></i>');
     this.districtEl = h('div', 'district', '');
     this.hpEl = h('div', 'hp-bar hidden', '<i></i>');
-    mm.append(this.mmCanvas, this.heatEl, this.districtEl, this.hpEl);
+    // the satnav's next turn: which way and how far
+    this.turnEl = h('div', 'nextturn hidden'); this.turnEl.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span></span>';
+    mm.append(this.mmCanvas, this.turnEl, this.heatEl, this.districtEl, this.hpEl);
     // speedo
     const sp = h('div', 'speedo');
     this.spCanvas = h('canvas'); this.spCanvas.id = 'speedo-canvas';
@@ -255,7 +257,13 @@ export class HUD {
     }
   }
 
+  _nextTurn(game) {
+    const T = game.gps?.route && !game.races?.active && !game.onFoot?.active ? game.nextTurn?.() : null, e = this.turnEl; e.classList.toggle('hidden', !T); if (!T) return;
+    if (this._turn !== T.turn) { this._turn = T.turn; e.querySelector('path').setAttribute('d', { '0': 'M12 21V4M6 10l6-6 6 6', '1': 'M7 21v-8q0-4 4-4h8M14 4l5 5-5 5', '-1': 'M17 21v-8q0-4-4-4H5M10 4L5 9l5 5', '2': 'M7 21V9q0-5 5-5t5 5v8M13 13l4 4 4-4' }[T.turn]); }
+    const d = T.d < 30 ? (T.turn ? 'now' : '') : T.d >= 895 ? 'straight on' : `${Math.round(T.d / 10) * 10} m`, t = e.lastChild; if (t.textContent !== d) t.textContent = d;
+  }
   _drawMinimap(game) {
+    if ((this._ntT = (this._ntT || 0) + 1) % 6 === 0) this._nextTurn(game);
     const c = this.mmCanvas, g = c.getContext('2d');
     const W = c.width, H = c.height, cx = W / 2, cy = H / 2;
     const s = game.focusState;

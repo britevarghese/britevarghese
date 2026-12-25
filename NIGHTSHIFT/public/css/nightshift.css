@@ -332,6 +332,8 @@ html:not(.talking) #app:has(.story-ui.cine) .spoken { bottom: 4.5vh; } html.talk
 .cine-title small { display: block; margin-top: 0.6rem; font-size: clamp(0.8rem, 1.6vw, 1.15rem); font-weight: 600; letter-spacing: 0.45em; color: #ffc53d; }
 @keyframes cinetitle { 0% { opacity: 0; transform: scale(1.04); } 15% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; transform: scale(1); } }
 
+.nextturn { display: flex; align-items: center; gap: 0.5rem; width: max-content; margin: 0.45rem auto 0; padding: 0.22rem 0.7rem 0.22rem 0.5rem; border-radius: 1rem; background: rgba(5,8,12,0.72); color: #37e2ff; font-size: 0.95rem; font-weight: 700; font-variant-numeric: tabular-nums; } .nextturn span { color: #fff; } .nextturn.hidden { display: none; }
+html.touch .nextturn svg { width: 16px; height: 16px; } html.touch .nextturn { font-size: 0.75rem; margin-top: 0.2rem; }
 /* health on foot (under the minimap) */
 .hp-bar { position: absolute; left: 8%; right: 8%; bottom: -14px; height: 6px; background: rgba(0,0,0,0.55); border-radius: 3px; overflow: hidden; box-shadow: 0 0 0 1px rgba(255,255,255,0.12); }
 .hp-bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #3ec46d, #62e08a); transition: width 0.25s; }

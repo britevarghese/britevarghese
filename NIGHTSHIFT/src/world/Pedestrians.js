@@ -86,7 +86,7 @@ export class Pedestrians {
     return {
       who, shirt: who.top.c, pants: who.low.c, skin: hex(who.tone), hair: who.hair === 'bald' ? -1 : mixHex(who.hairCol, 0xbdbbb8, who.grey * 0.92), shoes: who.shoes,
       // (how far down the cloth round the legs comes)
-      wrap: k === 'saree' ? 0.86 : k === 'mundu' || k === 'lungi' ? (who.low.fold ? 0.44 : 0.84) : who.rig === 'girl' && !who.bare ? 0.46 : 0, wrapC: k === 'leggings' ? who.top.c : who.low.c,
+      wrap: k === 'saree' ? 0.86 : k === 'mundu' || k === 'lungi' ? (who.low.fold ? 0.44 : 0.84) : /^girl/.test(who.rig) && !who.bare ? 0.46 : 0, wrapC: k === 'leggings' ? who.top.c : who.low.c,
       build: 1 + who.girth * 0.12 + who.belly * 0.08, scale: who.height / 1.78, brave: who.brave,
       umb: R() < 0.7 ? (R() < 0.7 ? 0x141414 : UMBS[Math.floor(R() * 5)]) : 0, wait: 0, dodge: 0, dx: 0, dz: 0, x: 0, z: 0, yaw: 0, phase: R() * 6,
     };

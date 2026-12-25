@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { AssetManager, modelUrl } from '../assets/AssetManager.js';
 import { clamp, lerp } from '../core/util.js';
-import { Wardrobe, Census, person } from './People.js';
+import { Wardrobe, Census, person, castPerson } from './People.js';
 import { giveJaw } from './Jaw.js';
 
 const _p = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _k = new THREE.Vector3();
@@ -61,11 +61,11 @@ export class HumanLibrary {
     this.assets = assets; this.manifest = manifest; this.kerala = kerala;
     const base = manifest?.humans || [];
     const avatars = base.filter((h) => ['pmariano', 'alex', 'arnold', 'jake', 'kenzie', 'emilius', 'songbird', 'lucy'].includes(h.id));
-    this.list = kerala && manifest?.humansKL?.length ? [base[0], ...avatars, ...manifest.humansKL.filter((h) => !/_(yellow|rose)$/.test(h.id))].filter(Boolean) : [...base, ...(manifest?.humansKL || []).filter((h) => h.id === 'kl_elder')];   // (his arms are what comes out of every short sleeve)
+    this.list = kerala && manifest?.humansKL?.length ? [base[0], ...(manifest.humansNX || []), ...manifest.humansKL.filter((h) => !/_(yellow|rose)$|^kl_elder/.test(h.id))].filter(Boolean) : [...base, ...(manifest?.humansKL || []).filter((h) => h.id === 'kl_elder')];   // (his arms are what comes out of every short sleeve)
     this.models = []; this.ready = false;
     this.census = new Census();
     // (what the people of this place are like: in Port Halvern there are no sarees, whose models aren't loaded there)
-    this.place = this.kerala ? {} : { rigs: { woman: 'girl' }, west: true };
+    this.place = this.kerala ? {} : { rigs: { woman: 'girl' }, west: true }; this.fine = true;
   }
   load(priority = 5) {
     if (this._job) return this._job;
@@ -74,11 +74,11 @@ export class HumanLibrary {
       .then(async ([, ...ms]) => {
         this.models = ms.filter(Boolean);
         for (const m of this.models) { try { m.jaw = giveJaw(m.scene); } catch (e) { console.warn(`[people] no jaw for ${m.id}:`, e.message); } }
-        this.wardrobe = await new Wardrobe(this.models).load();
-        const W = this.wardrobe;
+        this.wardrobe = new Wardrobe(this.models); this.wardrobe.fine = !this.assets.lite; await this.wardrobe.load();
+        const W = this.wardrobe, z = this.kerala ? '' : '0';
         // (a file that didn't come: the women in sarees turn into women in churidars; without the main two, the simple figures)
         if (this.kerala && !W.rig('woman')) { this.place.rigs = { woman: 'girl' }; for (const P of this.census.about.values()) if (P.rig === 'woman') Object.assign(P, person(P.seed, { ...this.place, sex: 'f', age: P.age })); }
-        this.ready = !!(W.rig('man') && W.rig('girl'));
+        this.ready = !!(W.rig('man' + z) && W.rig('girl' + z));
         return this;
       });
     return this._job;
@@ -118,6 +118,7 @@ export class HumanLibrary {
   create(which = 0, opts = {}) {
     if (!this.ready) return null;
     if (typeof which === 'string') return new Human(this.models.find((x) => x.id === which) || this.models[0], { ...opts, lib: this });
+    if (which?.look) { const { sex: a, age: b, outfit: c, same: d, skin: e, hair: f, ...how } = opts; void a; void b; void c; void d; void e; void f; const h = new Human(null, { ...how, person: this.census.add(castPerson(which, this.place)), lib: this }); h.own = true; return h; }
     const { sex, age, outfit, same, ...how } = opts, like = { sex, age, outfit: outfit || null };
     const who = typeof which === 'object' ? which : same ? this.census.add(person(which, { ...this.place, ...like })) : this.someone(like);
     const h = new Human(null, { ...how, person: who, lib: this });

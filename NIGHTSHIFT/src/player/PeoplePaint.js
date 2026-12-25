@@ -34,7 +34,7 @@ function shape(P, rig, src, nor, out) {
       // mouth and lips
       const mo = G2(X / 1.3) * G2((Y + 2.25) / 0.5) * fr; dx += X * 0.15 * F.mouthW * mo; dz += 0.1 * F.lips * mo;
       // the eyelids: how open the eyes are
-      const ld = G2((A - 1) / 0.62) * fr; { const up = ld * G2((Y - 0.3) / 0.24); dy -= ((man ? 0.2 : 0.27) + 0.08 * F.eyeY) * up; dz += 0.04 * up; } dy += (man ? 0.06 : 0.1) * ld * G2((Y + 0.3) / 0.2);
+      const ld = G2((A - 1) / 0.62) * fr; { const up = ld * G2((Y - 0.3) / 0.24); dy -= ((P.photo ? (man ? 0.03 : 0.12) : man ? 0.2 : 0.27) + 0.08 * F.eyeY) * up; dz += 0.04 * up; } dy += (P.photo ? 0.02 : man ? 0.06 : 0.1) * ld * G2((Y + 0.3) / 0.2);
       // brow
       dz += 0.15 * F.brow * G2((Y - 0.8) / 0.45) * G2(X / 2) * fr;
     }
@@ -130,6 +130,51 @@ function paintFace(P, pic, size) {
   return c;
 }
 
+// A photographed face made this one's: the hair and beard going grey, lines with the years, moles, a moustache on a bare
+// lip, sandal paste or a bindi. (The pictures stand on their heads: the chin above, the crown below. Measured on 512 points)
+function paintPhoto(P, pic, size) {
+  const c = canvas(size), g = c.getContext('2d', { willReadFrequently: true }), R = rng(P.skinR), k = size / 512, cx = 256;
+  g.drawImage(pic, 0, 0, size, size);
+  const old = smooth(40, 70, P.age), ref = P.ref || REF, un = (h, a = 1) => `rgba(${[16, 8, 0].map((s, i) => Math.min(255, Math.round(((h >> s) & 255) * ref[i] / Math.max(30, P.tone[i]))))},${a})`;
+  // greying, hair by hair: what's dark and not an eye, a nostril or the lips
+  if (P.grey > 0.04) {
+    const D = g.getImageData(0, 0, size, size), d = D.data, to = [0, 1, 2].map((i) => Math.min(255, [196, 193, 190][i] * ref[i] / Math.max(30, P.tone[i]))), row = new Float32Array(size); for (let i = 0; i < size; i++) row[i] = R();
+    const out = (x, y, X, Y, rx, ry) => { const q = ((x - X) / rx) ** 2 + ((y - Y) / ry) ** 2; return q < 0.7 ? 0 : q < 1.2 ? (q - 0.7) / 0.5 : 1; };
+    for (let j = 0, i = 0; j < size; j++) for (let q = 0; q < size; q++, i += 4) {
+      const r = d[i], l = r * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11, dark = 1 - smooth(52, 104, l + Math.max(0, r - d[i + 2] - 40) * 0.5); if (dark < 0.02) continue;
+      const x = q / k, y = j / k, X = Math.abs(x - cx); if (x < 70 && y > 452 || x > 442 && y > 452) continue;
+      const m = dark * out(X, y, 43, 340, 33, 24) * out(X, y, 0, 248, 40, 13) * out(X, y, 0, 283, 22, 10) * (y > 358 && y < 392 && X < 90 ? 0.55 : 1); if (m < 0.02) continue;
+      const w = Math.min(1, m * P.grey * (0.72 + 0.5 * row[(q * 7 + j) % size]) * (y < 262 ? 1.12 : 1)), s = 0.55 + l / 150; for (let e = 0; e < 3; e++) d[i + e] += (Math.min(255, to[e] * s) - d[i + e]) * w * 0.86;
+    }
+    g.putImageData(D, 0, 0);
+  }
+  // under a woman's hair the scalp's the colour of it (a parting that shows, not a bare patch)
+  if (P.sex === 'f') {
+    const D = g.getImageData(0, 0, size, size), d = D.data, h = mixHex(P.hairCol, 0xc9c7c4, P.grey * 0.9), to = [16, 8, 0].map((s, i) => Math.min(255, ((h >> s) & 255) * ref[i] / Math.max(30, P.tone[i]) + 8));
+    for (let j = 0, i = 0; j < size; j++) for (let q = 0; q < size; q++, i += 4) { const x = Math.abs(q / k - cx), y = j / k; if (y < 228 || (x < 70 || x > 186) && y > 452 && x > 186) continue; const o = (x / 112) ** 2 + ((y - 318) / 122) ** 2; if (o < 1) continue; const l = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11, w = Math.min(1, (o - 1) * 5) * (1 - smooth(118, 158, l)); if (w > 0.02) for (let e = 0; e < 3; e++) d[i + e] += (to[e] - d[i + e]) * w * 0.92; }
+    g.putImageData(D, 0, 0);
+  }
+  g.scale(k, k); g.lineCap = 'round';
+  // patches, moles
+  for (let i = 0; i < 18; i++) { const x = 90 + R() * 332, y = 130 + R() * 280, r = 14 + R() * 38, q = g.createRadialGradient(x, y, 0, x, y, r), dk = R() < 0.6; q.addColorStop(0, dk ? 'rgba(84,38,22,0.07)' : 'rgba(255,226,196,0.05)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); }
+  for (let i = 0, n = R() * 4; i < n; i++) { g.fillStyle = `rgba(40,20,14,${0.35 + R() * 0.35})`; g.beginPath(); g.arc(cx + (R() - 0.5) * 150, 210 + R() * 180, 0.7 + R() * 0.9, 0, 7); g.fill(); }
+  // the years: across the forehead, from the nose past the mouth, by the eyes and under them
+  const ln = (p, w, a) => { g.strokeStyle = `rgba(58,24,14,${a})`; g.lineWidth = w; g.beginPath(); g.moveTo(p[0], p[1]); g.quadraticCurveTo(p[2], p[3], p[4], p[5]); g.stroke(); };
+  if (P.age > 38) for (let i = 0; i < 3; i++) { const y = 398 + i * 10 + R() * 3; ln([cx - 48 - R() * 12, y - 3, cx, y + 4, cx + 48 + R() * 12, y - 3], 1.5, 0.06 + 0.24 * old); }
+  for (const s of [1, -1]) { const X = (d) => cx + s * d; if (P.age > 34) ln([X(24), 278, X(42), 268, X(50), 244], 2.4, 0.05 + 0.22 * old); if (P.age > 42) { ln([X(24), 322, X(44), 314, X(64), 322], 5, 0.12 * old); for (let i = 0; i < 3; i++) ln([X(74), 336 - i * 5, X(82), 336 - i * 7, X(91), 340 - i * 10], 1.3, 0.22 * old); } }
+  // the moustache
+  if (P.beard === 'thick' || P.beard === 'chevron') {
+    const ch = P.beard === 'chevron', hc = (v) => mixHex(mixHex(P.hairCol, 0x2a1a12, 0.3), 0xd8d6d2, clamp(P.grey * 1.05 + (v - 0.5) * 0.5 * P.grey, 0, 1)), W = ch ? 41 : 37, H = ch ? 13 : 9;
+    const top = (d) => 273 - (d / W) ** 2 * 7, bot = (d) => top(d) - H * (1 - 0.3 * (d / W) ** 2) - (d > W * 0.62 ? (d - W * 0.62) * (ch ? 0.62 : 0.25) : 0);
+    g.fillStyle = un(hc(0.5), 0.5); g.beginPath(); for (let d = -W; d <= W; d += 3) g.lineTo(cx + d, top(Math.abs(d))); for (let d = W; d >= -W; d -= 3) g.lineTo(cx + d, bot(Math.abs(d))); g.closePath(); g.fill();
+    for (let i = 0; i < 460; i++) { const s = R() < 0.5 ? 1 : -1, d = R() * W, y = top(d) + R() * (bot(d) - top(d)), an = -1.05 + d / W * 0.5; g.strokeStyle = un(hc(R()), 0.35 + R() * 0.4); g.lineWidth = 0.9; g.beginPath(); g.moveTo(cx + s * d, y); g.lineTo(cx + s * (d + Math.cos(an) * 5), y + Math.sin(an) * 5); g.stroke(); }
+  }
+  if (P.lip) { g.fillStyle = `rgba(150,30,44,${P.lip * 0.35})`; g.beginPath(); g.ellipse(cx, 248, 33, 9, 0, 0, 7); g.fill(); }
+  if (P.mark === 'sandal') { g.strokeStyle = un(0xe6cf98, 0.85); g.lineWidth = 5 + R() * 2; g.beginPath(); g.moveTo(cx - 14, 396); g.lineTo(cx + 14, 396); g.stroke(); if (R() < 0.5) { g.fillStyle = un(0xa01c24, 0.9); g.beginPath(); g.arc(cx, 388, 2.6, 0, 7); g.fill(); } }
+  if (P.mark === 'bindi') { g.fillStyle = un(P.bindi, 0.95); g.beginPath(); g.arc(cx, 380, 2.4 + R() * 1.6, 0, 7); g.fill(); }
+  return c;
+}
+
 // a cloth's pattern over a rectangle of the picture; s: how many picture pixels a centimetre of cloth takes
 function pattern(g, R, T, x0, y0, w, h, s, turn = false) {
   const { pat, c, c2, k = 0.5 } = T, dark = mixHex(c, 0x0c0c12, 0.42), light = mixHex(c, 0xffffff, 0.45), lum = ((c >> 16) & 255) * 0.3 + ((c >> 8) & 255) * 0.59 + (c & 255) * 0.11;
@@ -151,7 +196,7 @@ function pattern(g, R, T, x0, y0, w, h, s, turn = false) {
 function paintTop(P, pic, size) {
   const c = canvas(size), g = c.getContext('2d'), R = rng(P.skinR ^ 77);
   g.fillStyle = css(P.top.c); g.fillRect(0, 0, size, size);
-  pattern(g, R, P.top, 0, 0, size, size, size / 512 * 2.9);
+  pattern(g, R, P.top, 0, 0, size, size, size / 512 * (P.top.ppc || 2.9));
   if (pic) { g.globalCompositeOperation = 'multiply'; g.drawImage(pic, 0, 0, size, size); }
   return c;
 }
@@ -199,7 +244,7 @@ function paintLower(P, size) {
 function paintSkirt(P, size) {
   const s = size / 2, c = canvas(s), g = c.getContext('2d'), R = rng(P.skinR ^ 33), T = P.top;
   g.fillStyle = css(T.c); g.fillRect(0, 0, s, s); pattern(g, R, T, 0, 0, s, s, s / 100);
-  const h = P.sex === 'f' ? 1.09 - (T.len < 0.35 ? 0.55 : T.len < 0.75 ? 0.46 : 0.37) : 0.23;
+  const h = T.fall || P.sex === 'f' && !T.fall ? T.fall || 1.09 - (T.len < 0.35 ? 0.55 : T.len < 0.75 ? 0.46 : 0.37) : P.photo && T.kind === 'plain' ? 0.53 : 0.23;
   if (P.sex === 'f' && T.k > 0.35) { g.fillStyle = css(T.c2); const w = 0.012 + T.k * 0.03; g.fillRect(0, (h - 0.006 - w) * s, s, w * s); }
   g.fillStyle = 'rgba(0,0,0,0.14)'; g.fillRect(0, (h - 0.016) * s, s, 0.004 * s);
   g.globalCompositeOperation = 'multiply'; g.fillStyle = '#dcdcdc'; g.fillRect(0, 0, s, s); g.globalCompositeOperation = 'source-over';   // (as light as the shirt above it, whose cloth picture is that grey)
@@ -222,7 +267,7 @@ function paintSandal(P) {
 }
 
 // everything of a person's own: want { pics: { name: how }, geos: { key: [positions, normals] } } -> the same names, done
-const PAINT = { face: (P, pic, size) => paintFace(P, pic, size), top: (P, pic, size) => paintTop(P, pic, size), saree: (P, pic, size) => paintSaree(P, size), low: (P, pic, size) => paintLower(P, size), skirt: (P, pic, size) => paintSkirt(P, size), foot: (P) => paintSandal(P) };
+const PAINT = { face: (P, pic, size) => (P.photo && pic ? paintPhoto : paintFace)(P, pic, size), top: (P, pic, size) => paintTop(P, pic, size), saree: (P, pic, size) => paintSaree(P, size), low: (P, pic, size) => paintLower(P, size), skirt: (P, pic, size) => paintSkirt(P, size), foot: (P) => paintSandal(P) };
 export function make(P, rig, want, pic, size) {
   const pics = {}, geos = {};
   for (const [name, base] of Object.entries(want.pics)) pics[name] = PAINT[name](P, pic?.[base], size);

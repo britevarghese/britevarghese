@@ -104,6 +104,9 @@ function passRoom(path, c) {
   return Math.max(0, left + e.hw - c.spec.w / 2 - 0.2);
 }
 
+// how busy a road is, by its class (0: the highway ... 3: a town's main road, 5 and more: lanes between houses)
+const BUSY = [5, 5, 4.4, 3.6, 2, 1, 0.6, 0.4];
+
 export class TrafficManager {
   constructor(world, preset, renderer) {
     this.world = world;
@@ -146,8 +149,13 @@ export class TrafficManager {
     const R = this.R;
     const lanes = this.graph.lanesNear(px, pz, rMin, rMax).filter((l) => !l.quiet);
     if (!lanes.length) return null;
+    // (where the traffic is: on the big roads, by how much road there is, and sooner near than far. Any lane was as likely
+    // as any other - a dozen cars were spread over every back lane for 240 m round, and the main road lay empty)
+    let sum = 0; const Wt = this._lw || (this._lw = []); Wt.length = 0;
+    for (const l of lanes) { const m = l.pts[l.pts.length >> 1], d = hyp(m[0] - px, m[1] - pz), c = l.edge?.cls; sum += (c === undefined ? 1 : BUSY[Math.min(BUSY.length - 1, c)]) * Math.min(l.length, 160) * (d < 130 ? 1.7 : 1); Wt.push(sum); }
     for (let attempt = 0; attempt < 6; attempt++) {
-      const lane = lanes[Math.floor(R() * lanes.length)];
+      const x = R() * sum; let li = 0; while (li < Wt.length - 1 && Wt[li] < x) li++;
+      const lane = lanes[li];
       const s = R() * lane.length;
       lane.sample(s, tmp);
       const d = hyp(tmp.x - px, tmp.z - pz);

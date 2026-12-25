@@ -17,42 +17,61 @@ const pick = (R, L) => L[Math.min(L.length - 1, Math.floor(R() * L.length))];
 // ------------------------------------------------------------------------------------------------- skeletons and parts
 // host: the model whose skeleton (and standing pose) the parts hang on. `kin`: models bound to the same skeleton in the
 // same pose (their parts go on as they are); parts of any other are fitted by the head
+// (photo: heads whose faces are photographs, with their own hair, brows and beard on them. Kerala's people: tools/
+// import-people.mjs. The painted ones, man0 and girl0, are Port Halvern's)
 const RIGS = {
-  man: { sex: 'm', host: 'alex', kin: ['alex', 'arnold', 'jake', 'kenzie', 'kl_elder'], head: 'Wolf3D_Skin' },
-  girl: { sex: 'f', host: 'songbird', kin: ['songbird', 'lucy'], head: 'Wolf3D_Skin' },
+  man: { sex: 'm', host: 'nx_green', kin: [], head: 'AvatarHead', fit: 'eyes', photo: true },
+  girl: { sex: 'f', host: 'kl_modern', kin: [], head: 'AvatarHead', fit: 'eyes', photo: true },
   woman: { sex: 'f', host: 'kl_saree', kin: [], head: 'AvatarHead', fit: 'eyes' },
+  man0: { sex: 'm', host: 'alex', kin: ['alex', 'arnold', 'jake', 'kenzie', 'kl_elder'], head: 'Wolf3D_Skin' },
+  girl0: { sex: 'f', host: 'songbird', kin: ['songbird', 'lucy'], head: 'Wolf3D_Skin' },
 };
 // what there is to put on each skeleton: [model, piece of it]
 const HEADS = {
-  man: ['alex', 'arnold', 'jake', 'kenzie', 'kl_elder', 'pmariano', 'emilius'],
-  girl: ['songbird', 'lucy'],
+  man: ['nx_green', 'nx_casual', 'nx_tee', 'nx_pattern', 'nx_stout', 'nx_dj', 'nx_hoodie', 'nx_suit', 'nx_party'],
+  girl: ['kl_modern', 'kl_office', 'kl_saree'],
   woman: ['kl_saree', 'kl_modern', 'kl_office', 'kl_saree_pink'],
+  man0: ['alex', 'arnold', 'jake', 'kenzie', 'kl_elder', 'pmariano', 'emilius'], girl0: ['songbird', 'lucy'],
 };
 const HAIR = {
-  man: ['jake', 'kenzie', 'pmariano', 'arnold', 'alex', 'emilius', 'kl_elder', 'crop', 'bald'],
-  girl: ['songbird', 'lucy'],
+  man: [], girl: ['kl_modern', 'kl_office', 'kl_saree'],
   woman: ['kl_saree', 'kl_modern', 'kl_office', 'kl_saree_pink'],
+  man0: ['jake', 'kenzie', 'pmariano', 'arnold', 'alex', 'emilius', 'kl_elder', 'crop', 'bald'], girl0: ['songbird', 'lucy'],
+};
+// what grows on each of the photographed faces, and the colour of its cheeks and its arms (what a tone is measured against)
+const FACES = {
+  nx_green: ['full', [194, 130, 100], [201, 133, 101]], nx_casual: ['short', [198, 154, 126], [198, 150, 119]], nx_tee: ['stubble', [181, 122, 95], [187, 124, 92]],
+  nx_pattern: ['short', [193, 130, 99], [201, 133, 101]], nx_stout: ['none', [212, 157, 123], [215, 159, 122]], nx_dj: ['stubble', [175, 118, 85], [181, 119, 84]],
+  nx_hoodie: ['full', [198, 140, 109], [208, 147, 112]], nx_suit: ['none', [189, 117, 81], [186, 113, 74]], nx_party: ['goatee', [228, 148, 115], [234, 152, 114]], nx_shades: ['short', [204, 139, 89], [204, 139, 89]],
+  kl_modern: ['none', [227, 168, 129], [223, 157, 120]], kl_office: ['none', [202, 144, 116], [189, 127, 101]], kl_saree: ['none', [215, 157, 126], [202, 138, 105]],
 };
 // Clothes: a top (the model it's from, its cloth picture; `cut`: the sleeves cut short above the elbow; `hem`: how far it
-// hangs, m above the ground) and what's worn below: trousers from a model, or cloth wrapped round the legs from the waist
-// down to a height (a mundu, a lungi, folded up to the knee or not; the skirt of a kurta is a wrap over leggings)
+// hangs, m above the ground; ppc: how many points of its picture, at 512, to a centimetre of cloth) and what's worn below: trousers from a
+// model, or cloth wrapped round the legs from the waist down to a height (a mundu, a lungi, folded up to the knee or not; the skirt of a
+// kurta is a wrap over leggings)
 const TOPS = {
-  man: { shirt: { from: 'alex', cloth: 'cloth_shirt', body: 'alex' }, half: { from: 'alex', cloth: 'cloth_shirt', body: 'kl_elder', cut: 1 }, plain: { from: 'kl_elder', nth: 1, cloth: null, body: 'kl_elder', hem: 0.42 }, tee: { from: 'jake', cloth: null, body: 'jake' } },
-  girl: { kurta: { from: 'songbird', cloth: 'cloth_blouse', body: 'songbird' } },
+  man: { shirt: { from: 'nx_party', cloth: 'cloth_nx_formal', body: 'nx_party', ppc: 2.7 }, half: { from: 'nx_green', cloth: 'cloth_nx_polo', body: 'nx_green', ppc: 4.2 }, plain: { from: 'nx_party', cloth: 'cloth_nx_formal', body: 'nx_party', ppc: 2.7, long: 0.47 }, tee: { from: 'nx_shades', cloth: 'cloth_nx_tee', body: 'nx_shades', ppc: 3.7 }, vee: { from: 'nx_tee', cloth: null, body: 'nx_tee', ppc: 3.7 }, hood: { from: 'nx_hoodie', cloth: 'cloth_nx_hoodie', body: 'nx_hoodie', ppc: 3 } },
+  girl: { kurta: { from: 'kl_modern', cloth: null, body: 'kl_modern', ppc: 3.6 } },
+  man0: { shirt: { from: 'alex', cloth: 'cloth_shirt', body: 'alex' }, half: { from: 'alex', cloth: 'cloth_shirt', body: 'kl_elder', cut: 1 }, plain: { from: 'kl_elder', nth: 1, cloth: null, body: 'kl_elder', hem: 0.42 }, tee: { from: 'jake', cloth: null, body: 'jake' } },
+  girl0: { kurta: { from: 'songbird', cloth: 'cloth_blouse', body: 'songbird' } },
 };
 const LOWS = {
-  man: { trousers: { from: 'alex', cloth: 'cloth_jeans' }, slacks: { from: 'jake', cloth: 'cloth_trousers' }, loose: { from: 'kl_elder', cloth: null } },
-  girl: { leggings: { from: 'songbird', cloth: 'cloth_leggings' } },
+  man: { trousers: { from: 'nx_pattern', cloth: 'cloth_nx_jeans' }, slacks: { from: 'nx_green', cloth: 'cloth_nx_slacks' }, loose: { from: 'nx_party', cloth: 'cloth_nx_slacks' } },
+  girl: { leggings: { from: 'kl_modern', cloth: null } },
+  man0: { trousers: { from: 'alex', cloth: 'cloth_jeans' }, slacks: { from: 'jake', cloth: 'cloth_trousers' }, loose: { from: 'kl_elder', cloth: null } },
+  girl0: { leggings: { from: 'songbird', cloth: 'cloth_leggings' } },
 };
-const SHOE = { man: ['alex', 'jake', 'kl_elder'], girl: ['songbird'] };
+const SHOE = { man: ['nx_green', 'nx_casual', 'nx_hoodie', 'nx_party'], girl: ['kl_modern'], man0: ['alex', 'jake', 'kl_elder'], girl0: ['songbird'] };
+const photo = (rig) => !!RIGS[rig]?.photo, isGirl = (rig) => rig === 'girl' || rig === 'girl0';
 
 export class Wardrobe {
   constructor(models) { this.M = new Map(models.map((m) => [m.id, m])); this.rigs = {}; this.parts = new Map(); this.size = 512; }
 
   // the neutral pictures (tools/make-looks.mjs)
   async load(base = '/assets/models/humans/looks/') {
-    const names = ['skin_m', 'skin_f', 'cloth_shirt', 'cloth_shirt2', 'cloth_blouse', 'cloth_jeans', 'cloth_trousers', 'cloth_trousers2', 'cloth_leggings'];
+    const names = this.M.has('nx_green') ? ['polo', 'tee', 'formal', 'hoodie', 'jeans', 'slacks'].map((n) => 'cloth_nx_' + n) : ['skin_m', 'skin_f', 'cloth_shirt', 'cloth_shirt2', 'cloth_blouse', 'cloth_jeans', 'cloth_trousers', 'cloth_trousers2', 'cloth_leggings'];
     this.pic = {};
+    for (const id in FACES) { const im = this._mesh(id, /AvatarHead/)?.material.map?.image; if (im) this.pic['face_' + id] = im; }   // (their photographed faces, to paint each one's own on)
     await Promise.all(names.map(async (n) => { const im = new Image(); im.src = `${base}${n}.webp`; try { await im.decode(); this.pic[n] = im; } catch { /* drawn plain without it */ } }));
     return this;
   }
@@ -115,7 +134,7 @@ export class Wardrobe {
     if (src.index) geo.setIndex(new THREE.BufferAttribute(n > 65535 ? new Uint32Array(src.index.array) : new Uint16Array(src.index.array), 1));
     if (N) geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); else geo.computeVertexNormals();
     // (the neck of a head goes down inside the collar: a little narrower there, or it comes through some shirts)
-    if (rig.host !== 'kl_saree' && re.test('Wolf3D_Skin')) for (let i = 0; i < n; i++) { const k = 0.016 * rig.u * smooth(rig.eye.y - 5.6 * rig.f, rig.eye.y - 7.2 * rig.f, pos[i * 3 + 1]); for (let c = 0; c < 3; c++) pos[i * 3 + c] -= nor[i * 3 + c] * k; }
+    if (/0$/.test(rigId) && re.test('Wolf3D_Skin')) for (let i = 0; i < n; i++) { const k = 0.016 * rig.u * smooth(rig.eye.y - 5.6 * rig.f, rig.eye.y - 7.2 * rig.f, pos[i * 3 + 1]); for (let c = 0; c < 3; c++) pos[i * 3 + c] -= nor[i * 3 + c] * k; }
     const p = { key, geo, mat: mesh.material };
     this.parts.set(key, p);
     return p;
@@ -151,13 +170,15 @@ Object.assign(Wardrobe.prototype, {
   _joint(rigId, n) { const r = this.rig(rigId), i = r.names.indexOf(n); return new THREE.Vector3().setFromMatrixPosition(r.inv[i].clone().invert()); },
   // Cloth round the body from height y0 down to y1 (metres on a person whose eyes are at 1.6), hanging clear of what's
   // under it (`over`: those pieces). Its two halves go with the two legs, so it opens and swings as they walk
-  wrap(rigId, name, over, { y0, y1, clear = 0.012, flare = 0.03, folds = 0.006, nf = 9, rows = 12, cols = 41, lap = 0, legs = 1 }) {
+  wrap(rigId, name, over, { y0, y1, clear = 0.012, flare = 0.03, folds = 0.006, nf = 9, rows = 12, cols = 41, lap = 0, legs = 1, snug = false }) {
     return cached(this, `${rigId}|wrap|${name}`, () => {
       const rig = this.rig(rigId), u = rig.u, B = cols - 1, H = (j) => y0 + (y1 - y0) * (j / (rows - 1)), hip = this._joint(rigId, 'Hips'), knee = this._joint(rigId, 'LeftLeg').y / u, crotch = this._joint(rigId, 'LeftUpLeg').y / u, zc = hip.z;
       // how far out the body goes at each height and direction
       const R = Array.from({ length: rows }, () => new Float32Array(B)), v = new THREE.Vector3(), step = Math.abs(y1 - y0) / (rows - 1);
       const arm = rig.names.map((n) => /Arm|Hand|Shoulder/.test(n));
       for (const p of over) { const a = p.geo.attributes.position, si = p.geo.attributes.skinIndex, sw = p.geo.attributes.skinWeight; for (let i = 0; i < a.count; i++) { let aw = 0; for (let q = 0; q < 4; q++) if (arm[si.getComponent(i, q)]) aw += sw.getComponent(i, q); if (aw > 0.3) continue; v.fromBufferAttribute(a, i); const y = v.y / u, x = v.x / u, z = (v.z - zc) / u; if (Math.abs(x) > 0.26) continue; const jf = (y0 - y) / step, j = Math.round(jf); if (j < 0 || j >= rows || (!j && jf > 0.25)) continue; const r = Math.hypot(x, z), k = Math.round((Math.atan2(x, z) / (Math.PI * 2) + 1) * B) % B; for (const kk of [-1, 0, 1]) { const q = (k + kk + B) % B; if (r > R[j][q]) R[j][q] = r; } } }
+      // (snug: its first turns lie on what it hangs from, whatever the shape of that)
+      const R0 = snug ? R.map((r) => { const o = r.slice(); for (let t = 0; t < 6; t++) for (let k = 0; k < B; k++) if (!o[k]) o[k] = Math.max(o[(k + 1) % B], o[(k + B - 1) % B]); const q = o.slice(); for (let k = 0; k < B; k++) o[k] = (q[k] * 2 + q[(k + 1) % B] + q[(k + B - 1) % B]) / 4 - 0.005; return o; }) : null;
       // taut across the gap between the legs (an ellipse at least), smooth, and falling straight from the widest place
       for (let j = 0; j < rows; j++) {
         let rx = 0.085, rz = 0.07; for (let k = 0; k < B; k++) { const a = k / B * Math.PI * 2; rx = Math.max(rx, R[j][k] * Math.abs(Math.sin(a))); rz = Math.max(rz, R[j][k] * Math.abs(Math.cos(a))); }
@@ -167,12 +188,12 @@ Object.assign(Wardrobe.prototype, {
       }
       const P = (j, i) => {
         const k = i % B, t = j / (rows - 1), a = i / B * Math.PI * 2 + Math.PI * 0.12, q = Math.round((a / (Math.PI * 2)) * B) % B;
-        const r = R[j][q] + clear * Math.min(1, 0.25 + j) + flare * t * t + folds * (0.35 + t) * Math.sin(a * nf + 1.7 * Math.sin(a * 2.3 + 0.7) + t * 0.8) + lap * (i / B) * 0.6;
+        const sn = R0 && R0[0][q] ? Math.min(1, j / 4) : 1, r = (sn < 1 ? R0[0][q] + (R[j][q] - R0[0][q]) * sn * sn * (3 - 2 * sn) : R[j][q]) + clear * Math.min(1, 0.25 + j) * sn + flare * t * t + folds * (snug ? t : 0.35 + t) * Math.sin(a * nf + 1.7 * Math.sin(a * 2.3 + 0.7) + t * 0.8) + lap * (i / B) * 0.6;
         void k; return [Math.sin(a) * r * u, H(j) * u, zc + Math.cos(a) * r * u];
       };
       const W = ([x, y]) => {
-        const h = y / u, s = smooth(-0.11, 0.11, x / u), up = (1 - smooth(crotch - 0.16, crotch + 0.02, h)) * legs, dn = (1 - smooth(knee - 0.1, knee + 0.14, h)) * 0.8;
-        return [['Hips', 1 - up], ['LeftUpLeg', up * s * (1 - dn)], ['LeftLeg', up * s * dn], ['RightUpLeg', up * (1 - s) * (1 - dn)], ['RightLeg', up * (1 - s) * dn]];
+        const h = y / u, s = smooth(-0.11, 0.11, x / u), up = (1 - smooth(crotch - 0.16, crotch + 0.02, h)) * legs, dn = (1 - smooth(knee - 0.1, knee + 0.14, h)) * 0.8, sp = photo(rigId) ? smooth(0.97, 1.09, h) * 0.8 : 0;   // (with the waist it hangs from: on the hips alone it stood off it in a ledge as they leaned)
+        return [['Hips', (1 - up) * (1 - sp)], ['Spine', (1 - up) * sp], ['LeftUpLeg', up * s * (1 - dn)], ['LeftLeg', up * s * dn], ['RightUpLeg', up * (1 - s) * (1 - dn)], ['RightLeg', up * (1 - s) * dn]];
       };
       return loft(rig, `${rigId}|wrap|${name}`, rows, cols, P, W, (j, i) => [i / B, y0 - H(j)], true);
     });
@@ -187,6 +208,10 @@ Object.assign(Wardrobe.prototype, {
       for (const k in piece.geo.attributes) g.setAttribute(k, piece.geo.attributes[k]);
       g.setIndex(ix); return { key, geo: g };
     });
+  },
+  // how far down a top hangs, m on a person whose eyes are at 1.6 (at its sides and back: a front may dip)
+  hem(rigId, top) {
+    if (!top) return 1; return cached(this, `${top.key}|hem`, () => { const u = this.rig(rigId).u, p = top.geo.attributes.position, L = []; for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i)) < 0.2 * u) L.push(p.getY(i) / u); L.sort((a, b) => a - b); return { key: '', y: L[Math.floor(L.length * 0.012)] ?? 1 }; }).y;
   },
   // bare legs, from just above the knee (or, under a mundu let down, from the calf) to the ankle
   legs(rigId, low = false) {
@@ -212,10 +237,27 @@ Object.assign(Wardrobe.prototype, {
       g.setIndex(ix); return { key, geo: g };
     });
   },
+  // A headscarf, as so many women of Kannur wear it: round the face, over the crown and closed under the chin, its ends
+  // lying over the shoulders (outside whatever's worn there)
+  scarf(rigId, over) {
+    return cached(this, `${rigId}|scarf`, () => {
+      const rig = this.rig(rigId), f = rig.f, [, ey, ez] = rig.eye, B = 32, cols = B + 1, v = new THREE.Vector3(), ring = (A, i) => { const j = Math.min(A.length - 2, Math.floor(i)), t = i - j, e = t * t * (3 - 2 * t); return A[j].map((q, k) => q + (A[j + 1][k] - q) * e); };
+      // round the face and back over the head: half-width, height above and below its middle, how far back, middle's height
+      const H = [[2.08, 2.75, 3.5, -0.62, -0.3], [2.5, 3.75, 3.75, -1.0, -0.25], [2.9, 4.35, 3.9, -2.4, -0.1], [3.1, 4.55, 3.7, -4.1, 0], [2.85, 4.0, 3.4, -5.7, 0], [1.9, 2.7, 2.6, -6.75, 0], [0.1, 0.15, 0.15, -7.05, 0]], hr = 13;
+      const hood = loft(rig, '', hr, cols, (j, i) => { const [a, up, dn, z, y] = ring(H, j / (hr - 1) * (H.length - 1)), q = i / B * Math.PI * 2, c = Math.cos(q), s = Math.sin(q), side = Math.abs(s), w = j ? 1 + 0.018 * Math.sin(q * 9 + j) : 1; return [s * a * w * f, ey + (y + (c > 0 ? c * up : c * dn) * w) * f, ez + (z - (j < 3 ? side * 1.15 * (1 - j / 4) + (c < 0 ? -c * 0.5 : 0) : 0)) * f]; }, () => [['Head', 1]], (j, i) => [i / B, j / hr], true).geo;
+      // and down: the neck, the shoulders
+      const D = [[2.75, 3.1, -3.1, -2.7], [2.75, 2.75, -4.4, -2.75], [3.3, 3.0, -5.6, -3.1], [4.3, 3.4, -6.5, -3.3], [5.3, 3.8, -7.7, -3.2], [5.7, 4.2, -10.0, -3.0]], dr = 12, R = Array.from({ length: dr }, () => new Float32Array(B));
+      const rows = Array.from({ length: dr }, (_, j) => ring(D, j / (dr - 1) * (D.length - 1))), arm = rig.names.map((n) => /Arm|Hand/.test(n));
+      for (const p of over.filter(Boolean)) { const a = p.geo.attributes.position, si = p.geo.attributes.skinIndex; for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i); if (Math.abs(v.x) > 5.4 * f) continue; let aw = 0; for (let q = 0; q < 4; q++) if (arm[si.getComponent(i, q)]) aw += p.geo.attributes.skinWeight.getComponent(i, q); if (aw > 0.35) continue; const y = (v.y - ey) / f; if (y > -5 || y < -11) continue; for (let j = 0; j < dr; j++) { if (Math.abs(rows[j][2] - y) > 0.55) continue; const z = v.z - ez - rows[j][3] * f, k = Math.round((Math.atan2(v.x, z) / (Math.PI * 2) + 1) * B) % B, r = Math.min(6.4 * f, Math.hypot(v.x, z)); for (const n of [k, (k + 1) % B, (k + B - 1) % B, (k + 2) % B, (k + B - 2) % B]) R[j][n] = Math.max(R[j][n], r); } } }
+      const cape = loft(rig, '', dr, cols, (j, i) => { const q = (i % B) / B * Math.PI * 2, [a, b, y, z] = rows[j], e = 1 / Math.sqrt((Math.sin(q) / a) ** 2 + (Math.cos(q) / b) ** 2) * f, t = j / (dr - 1), r = Math.max(e, R[j][i % B] + 0.6 * f) + (0.05 + 0.13 * t) * Math.sin(q * 8 + 1.3 * Math.sin(q * 3) + t) * f; return [Math.sin(q) * r, ey + (y - (Math.cos(q) > 0 ? 1.1 * t * Math.cos(q) : 0)) * f, ez + z * f + Math.cos(q) * r]; },
+        ([x, y]) => { const h = (y - ey) / f, hd = smooth(-4.9, -3.4, h), nk = (1 - hd) * smooth(-7, -5.2, h), sh = (1 - hd - nk) * smooth(2.6, 5.4, Math.abs(x) / f) * 0.7; return [['Head', hd], ['Neck', nk], [x > 0 ? 'LeftShoulder' : 'RightShoulder', sh], ['Spine2', 1 - hd - nk - sh]]; }, (j, i) => [i / B, j / dr], true).geo;
+      return joined(`${rigId}|scarf`, [hood, cape]);
+    });
+  },
   // sandals: the shoe's own shape, its picture laid along the foot (sole, bare foot, straps: paintSandal)
   sandals(rigId, model) {
     return cached(this, `${rigId}|sandal|${model}`, () => {
-      const p = this.part(rigId, model, /Outfit_Footwear|Shoes/); if (!p) return null;
+      const p = this.part(rigId, model, /Outfit_Footwear|Shoes/i); if (!p) return null;
       const g = new THREE.BufferGeometry(), a = p.geo.attributes.position, b = new THREE.Box3().setFromBufferAttribute(a), uv = new Float32Array(a.count * 2), pos = new Float32Array(a.array), mid = {}; for (const s of [1, -1]) { let x = 0, n = 0; for (let i = 0; i < a.count; i++) if (a.getX(i) * s > 0) { x += a.getX(i); n++; } mid[s] = x / n; }
       for (let i = 0; i < a.count; i++) {
         const y = (a.getY(i) - b.min.y) / (b.max.y - b.min.y), z = (a.getZ(i) - b.min.z) / (b.max.z - b.min.z), s = a.getX(i) > 0 ? 1 : -1;
@@ -246,6 +288,8 @@ const MEN = ['Rajeev', 'Suresh', 'Biju', 'Shaji', 'Anil', 'Manoj', 'Vinod', 'Saj
 const WOMEN = ['Sreeja', 'Bindu', 'Latha', 'Sindhu', 'Deepa', 'Anju', 'Asha', 'Rekha', 'Geetha', 'Beena', 'Mini', 'Sheela', 'Fathima', 'Ayisha', 'Naseema', 'Shahina', 'Ramla', 'Mary', 'Annamma', 'Lissy', 'Jincy', 'Leela', 'Kamala', 'Saroja', 'Devaki', 'Lakshmi', 'Parvathi', 'Meera', 'Divya', 'Athira', 'Aswathi', 'Anjali', 'Gayathri', 'Nimisha', 'Reshma', 'Sneha', 'Haritha', 'Shyla', 'Omana', 'Vasantha', 'Radha', 'Usha', 'Jaya', 'Prasanna', 'Soumya', 'Remya', 'Neethu', 'Jasmine', 'Safiya', 'Rukhiya'];
 const MEN_W = ['Marcus', 'Dale', 'Owen', 'Luis', 'Theo', 'Victor', 'Sam', 'Dmitri', 'Andre', 'Pete', 'Hugo', 'Nico', 'Walt', 'Ray', 'Omar', 'Felix', 'Joel', 'Curtis', 'Ivan', 'Leon', 'Greg', 'Tomas', 'Eli', 'Carl', 'Desmond', 'Ned', 'Rico', 'Saul', 'Vince', 'Warren'];
 const WOMEN_W = ['Dana', 'Iris', 'Carla', 'June', 'Nadia', 'Tess', 'Monica', 'Ruth', 'Elena', 'Gwen', 'Paula', 'Joanne', 'Vera', 'Alicia', 'Bea', 'Holly', 'Kim', 'Lena', 'Maya', 'Noor', 'Olga', 'Pam', 'Rita', 'Sonia', 'Tara', 'Wendy'];
+const SCARVES = [0x15161a, 0x1c1c22, 0x23305a, 0x6a1f34, 0xd8c8b4, 0xb89a88, 0x8a7a94, 0x3a5a52, 0xe8e2d8, 0x5a3a4a, 0x9aa8b8, 0xc88a92];
+const VEILED = ['Fathima', 'Ayisha', 'Naseema', 'Shahina', 'Ramla', 'Safiya', 'Khadeeja', 'Nafeesa', 'Hafsa', 'Shabna', 'Rahmath', 'Jameela', 'Sumayya', 'Asma'];
 const INITIALS = 'ABCDEGHIJKMNOPRSTUV';
 
 const weigh = (R, L, W) => { let r = R() * W.reduce((a, b) => a + b, 0); for (let i = 0; i < L.length; i++) if ((r -= W[i]) <= 0) return L[i]; return L[L.length - 1]; };
@@ -262,6 +306,8 @@ export function person(seed, { sex, outfit = null, age, rigs = null, west = fals
   P.rig = s === 'm' ? 'man' : (R() < 1 - 0.75 * smooth(30, 55, a) - 0.1 ? 'girl' : 'woman');
   if (rigs) P.rig = rigs[P.rig] || P.rig;
   if (outfit && s === 'f') P.rig = 'girl';
+  if (west) P.rig += '0';
+  P.photo = photo(P.rig);
   // the face
   P.head = pick(R, HEADS[P.rig]);
   const n = () => clamp((R() + R() + R() - 1.5) * 1.25, -1, 1);   // (mostly in the middle, now and then a long way out)
@@ -278,12 +324,15 @@ export function person(seed, { sex, outfit = null, age, rigs = null, west = fals
     P.beard = outfit ? weigh(R, ['none', 'thin', 'thick', 'chevron'], [2, 2, 3, 3]) : weigh(R, ['none', 'stubble', 'thin', 'thick', 'chevron', 'goatee', 'full', 'short'], [1.6, 1.6, 1.5, 2.2, 2.2, 0.8, 1.0, 1.6]);
     P.glasses = R() < 0.1 + old * 0.25;
     P.mark = R() < 0.12 && !west ? 'sandal' : null;
+    // (his own hair and beard come with the face; a bare lip may have the moustache it would have here)
+    if (P.photo) { P.hair = P.head; P.recede = 0; P.beard = FACES[P.head][0]; if (P.beard === 'none' && R() < 0.62) P.beard = R() < 0.5 ? 'thick' : 'chevron'; }
   } else {
     P.hair = pick(R, HAIR[P.rig]); P.recede = 0; P.beard = 'none';
     P.glasses = R() < 0.1;
     P.mark = R() < 0.42 ? 'bindi' : R() < 0.15 ? 'sandal' : null;
     P.bindi = pick(R, [0x8a1020, 0xb01424, 0x1a1012, 0x5a1030]);
     P.lip = R() * 0.5; if (west) P.mark = null;
+    if (P.rig === 'girl' && !outfit && R() < 0.36) { P.scarf = jitter(R, pick(R, SCARVES), 0.3); P.mark = null; }
   }
   P.brows = { w: 0.7 + R() * 0.9, arch: R(), tilt: n(), gap: n(), len: 0.85 + R() * 0.25 };
   P.skinR = Math.floor(R() * 1e9);
@@ -293,17 +342,18 @@ export function person(seed, { sex, outfit = null, age, rigs = null, west = fals
   P.belly = clamp(n() * 0.5 + smooth(28, 52, a) * (s === 'm' ? 0.7 : 0.45) * R(), 0, 1);
   P.broad = n();
   // the clothes
-  if (outfit) { P.uniform = true; P.top = { kind: s === 'm' ? 'shirt' : 'kurta', c: outfit.top, pat: 'plain' }; P.low = { c: outfit.bottom, pat: 'plain', kind: s === 'm' ? 'trousers' : 'leggings' }; P.foot = 'shoes'; } else if (s === 'm') {
-    const c = jitter(R, pick(R, SHIRTS), 0.35), kind = weigh(R, ['shirt', 'half', 'plain', 'tee'], [2.4 - old, 4.5, west ? 0 : 2 + old * 3, a < 45 ? 2 : 0.4]);
-    P.top = { kind, c, c2: jitter(R, pick(R, SHIRTS), 0.3), pat: kind === 'tee' ? weigh(R, ['plain', 'stripe', 'bigcheck'], [6, 1.5, 0]) : weigh(R, ['plain', 'stripe', 'check', 'bigcheck', 'print', 'fine'], [4.2, 1.4, 1.8, 1.1, 1.2, 1.2]), k: R() };
+  if (outfit) { P.uniform = true; if (P.photo) P.untucked = false; P.top = { kind: s === 'm' ? 'shirt' : 'kurta', c: outfit.top, pat: 'plain' }; P.low = { c: outfit.bottom, pat: 'plain', kind: s === 'm' ? (P.photo ? 'loose' : 'trousers') : 'leggings' }; P.foot = 'shoes'; } else if (s === 'm') {
+    const c = jitter(R, pick(R, SHIRTS), 0.35), kind = P.photo ? weigh(R, ['shirt', 'half', 'plain', 'tee', 'vee', 'hood'], [5.4, 2.6, 0.7 + old, a < 45 ? 1.6 : 0.3, a < 40 ? 0.7 : 0.1, a < 28 ? 0.25 : 0]) : weigh(R, ['shirt', 'half', 'plain', 'tee'], [2.4 - old, 4.5, west ? 0 : 2 + old * 3, a < 45 ? 2 : 0.4]);
+    P.top = { kind, c, c2: jitter(R, pick(R, SHIRTS), 0.3), pat: kind === 'hood' ? 'plain' : kind === 'tee' || kind === 'vee' ? weigh(R, ['plain', 'stripe', 'bigcheck'], [6, 1.5, 0]) : weigh(R, ['plain', 'stripe', 'check', 'bigcheck', 'print', 'fine'], [4.2, 1.4, 1.8, 1.1, 1.2, 1.2]), k: R() };
     const w = R(), wrapped = west ? 0 : 0.24 + 0.5 * smooth(32, 62, a);
     if (w < wrapped * 0.68) P.low = { kind: 'mundu', c: pick(R, [0xf4f1e8, 0xf7f6f0, 0xefe8d6]), c2: pick(R, [0xb08a30, 0x8a1f2c, 0x1f5a3a, 0x23407a, 0x1a1a1c, 0xc85a1e, 0x6a2f7a]), pat: 'mundu', k: R(), fold: R() < 0.38 };
     else if (w < wrapped) P.low = { kind: 'lungi', c: pick(R, [0x2a4a8a, 0x1f5a4a, 0x6a2a3a, 0x3a2a5a, 0x2a2f3a, 0x7a5a2a, 0x2a6a8a, 0xb8b4a8]), c2: pick(R, [0xe8e4d8, 0x101218, 0xc8a040, 0xa03040]), pat: 'lungi', k: R(), fold: R() < 0.55 };
     else P.low = { kind: weigh(R, ['trousers', 'slacks', 'loose'], [3, 2.4, west ? 0 : 1.2]), c: jitter(R, pick(R, TROUSERS), 0.4), pat: 'plain' };
     // (over a kurta to the knees the cloth is let down: folded up to the knee too, it came out through the kurta)
     if (kind === 'plain') P.low.fold = false;
-    P.untucked = P.top.kind !== 'tee' && (P.low.kind === 'mundu' || P.low.kind === 'lungi' || R() < 0.45);
+    P.untucked = !['tee', 'vee', 'hood'].includes(P.top.kind) && !(P.photo && P.top.kind === 'half' && P.low.kind !== 'mundu' && P.low.kind !== 'lungi') && (P.low.kind === 'mundu' || P.low.kind === 'lungi' || R() < 0.45);
     if (kind === 'plain') P.untucked = true;
+    if (P.photo && kind === 'shirt' && !P.untucked) P.low.kind = 'loose';   // (tucked in: the trousers with the belt it goes into)
     P.foot = P.low.fold || P.low.kind === 'mundu' || P.low.kind === 'lungi' || R() < 0.55 ? 'sandals' : 'shoes';
   } else if (P.rig === 'woman') {
     const kasavu = R() < 0.16, c = kasavu ? 0xf3ecd8 : jitter(R, pick(R, SAREES), 0.4);
@@ -318,8 +368,15 @@ export function person(seed, { sex, outfit = null, age, rigs = null, west = fals
   // how they are
   P.gait = { pace: (0.88 + R() * 0.28) * (1 - old * 0.25), phase: R() };
   P.temper = R(); P.chatty = R(); P.brave = R() * (s === 'm' ? 0.8 : 0.5) * (1 - old * 0.7);
-  P.name = pick(R, west ? (s === 'm' ? MEN_W : WOMEN_W) : s === 'm' ? MEN : WOMEN); P.initial = INITIALS[Math.floor(R() * INITIALS.length)];
+  P.name = P.scarf !== undefined ? pick(R, VEILED) : pick(R, west ? (s === 'm' ? MEN_W : WOMEN_W) : s === 'm' ? MEN : WOMEN); P.initial = INITIALS[Math.floor(R() * INITIALS.length)];
   return P;
+}
+
+// one of the story's own: a person from a number, with what's settled about them put over it (look: { head, grey, beard,
+// tone, top, low, ... })
+export function castPerson({ seed, sex, age, look = {} }, opts = {}) {
+  const P = person(seed, { ...opts, sex, age }); for (const [k, v] of Object.entries(look)) P[k] = v && typeof v === 'object' && !Array.isArray(v) ? { ...P[k], ...v } : v;
+  if (look.head && P.photo && P.sex === 'm') P.hair = P.head; return P;
 }
 
 // how alike two people are at a glance: 0 = nothing in common, 1 = could be the same person
@@ -332,7 +389,7 @@ export function alike(p, q) {
   const tone = near(Math.hypot(p.tone[0] - q.tone[0], p.tone[1] - q.tone[1], p.tone[2] - q.tone[2]), 90);
   let face = 0; for (const k in p.face) face += (p.face[k] - q.face[k]) ** 2;
   const f = (p.head === q.head ? 0.35 : 0) + near(Math.sqrt(face), 2.4) * 0.45 + (p.beard === q.beard ? 0.2 : 0);
-  const hair = (p.hair === q.hair ? 0.6 : 0) + near(Math.abs(p.grey - q.grey), 0.5) * 0.4;
+  const hair = p.scarf !== undefined || q.scarf !== undefined ? (p.scarf !== undefined && q.scarf !== undefined ? near(dc(p.scarf, q.scarf), 70) : 0) : (p.hair === q.hair ? 0.6 : 0) + near(Math.abs(p.grey - q.grey), 0.5) * 0.4;
   const body = near(Math.abs(p.height - q.height), 0.12) * 0.5 + near(Math.abs(p.girth - q.girth) + Math.abs(p.belly - q.belly), 0.9) * 0.5;
   if (p.uniform && q.uniform) return f * 0.45 + hair * 0.25 + tone * 0.15 + body * 0.15;   // (the same uniform: told apart by the rest)
   const top = near(dc(p.top.c, q.top.c), 70) * ((p.top.pat in PLAIN) === (q.top.pat in PLAIN) ? (p.top.pat === q.top.pat ? 1 : 0.7) : 0.4);
@@ -355,7 +412,7 @@ export class Census {
     best.alike = bs;
     // (nor two of one name)
     const taken = new Set(); for (const q of this.about.values()) if (q.sex === best.sex) taken.add(q.name);
-    if (taken.has(best.name)) { const L = (opts.west ? (best.sex === 'm' ? MEN_W : WOMEN_W) : best.sex === 'm' ? MEN : WOMEN).filter((n) => !taken.has(n)); if (L.length) best.name = L[Math.abs(best.seed) % L.length]; }
+    if (taken.has(best.name)) { const L = (opts.west ? (best.sex === 'm' ? MEN_W : WOMEN_W) : best.scarf !== undefined ? VEILED : best.sex === 'm' ? MEN : WOMEN).filter((n) => !taken.has(n)); if (L.length) best.name = L[Math.abs(best.seed) % L.length]; }
     this.about.set(best.seed, best);
     return best;
   }
@@ -380,12 +437,13 @@ Object.assign(Wardrobe.prototype, {
       put('Skin', pc(P.head, /AvatarHead/), () => ({ map: src(P.head === 'kl_saree_pink' ? 'kl_saree' : P.head, /AvatarHead/)?.map, color: tone, roughness: 0.6 }));
       put('Lashes', pc(P.head, /Eyelash/), src(P.head, /Eyelash/), false);
       for (const e of [/AvatarLeftEyeball_/, /AvatarRightEyeball_/]) put('Eye', pc('kl_saree', e), src('kl_saree', e), false);
-      put('Hair', pc(P.hair, /haircut/), () => Object.assign(src(P.hair, /haircut/).clone(), { color: hair }), false);
+      put('Hair', pc(P.hair, /haircut/), () => W._hair(src(P.hair, /haircut/), hair), false);
       if (P.glasses) put('Glasses', pc('kl_saree_pink', /glasses/), src('kl_saree_pink', /glasses/), false);
       put('Body', pc('kl_saree', /AvatarBody/), () => ({ map: src('kl_saree', /AvatarBody/)?.map, color: tone, roughness: 0.65 }));
       put('Saree', pc('kl_saree', /outfit/), (t) => ({ map: t.saree, roughness: 0.7, side: THREE.DoubleSide }));
       return { L, pics };
     }
+    if (P.photo) return this._photo(P, L, pics, put, flat, hair);
     pics.face = P.sex === 'f' ? 'skin_f' : 'skin_m';
     const head = W.part(rig, P.head, /Wolf3D_Skin/), host = RIGS[rig].host;
     // (the old man's head has its picture upside down)
@@ -412,16 +470,53 @@ Object.assign(Wardrobe.prototype, {
       put('Legs', W.legs(rig, !P.low.fold), () => ({ color: flat, roughness: 0.65 }));
     } else {
       if (P.low.pat !== 'plain') pics.low = D.cloth;
-      const hem = rig === 'girl' ? (P.top.len < 0.35 ? 0.55 : P.top.len < 0.75 ? 0.46 : 0.37) : T.hem ?? 0.8;
-      put('Bottom', (rig === 'girl' && !P.bare) || P.untucked ? W.below(rig, lower, hem + 0.025) : lower, (t) => (t.low ? { map: t.low } : { color: P.low.c, map: W._cloth(D.cloth) }));
+      const hem = isGirl(rig) ? (P.top.len < 0.35 ? 0.55 : P.top.len < 0.75 ? 0.46 : 0.37) : T.hem ?? 0.8;
+      put('Bottom', (isGirl(rig) && !P.bare) || P.untucked ? W.below(rig, lower, hem + 0.025) : lower, (t) => (t.low ? { map: t.low } : { color: P.low.c, map: W._cloth(D.cloth) }));
     }
     // the shirt hanging outside, or a kurta's skirt
-    if ((rig === 'girl' && !P.bare) || (P.untucked && !T.hem)) {   // (a man's kurta hangs down of itself)
-      const under = [top, wrapped ? W.part(rig, 'alex', /Outfit_Bottom/) : lower].filter(Boolean), long = rig === 'girl' ? (P.top.len < 0.35 ? 'k1' : P.top.len < 0.75 ? 'k2' : 'k3') : 'hem', y1 = { k1: 0.55, k2: 0.46, k3: 0.37, hem: 0.8 }[long];
+    if ((isGirl(rig) && !P.bare) || (P.untucked && !T.hem)) {   // (a man's kurta hangs down of itself)
+      const under = [top, wrapped ? W.part(rig, 'alex', /Outfit_Bottom/) : lower].filter(Boolean), long = isGirl(rig) ? (P.top.len < 0.35 ? 'k1' : P.top.len < 0.75 ? 'k2' : 'k3') : 'hem', y1 = { k1: 0.55, k2: 0.46, k3: 0.37, hem: 0.8 }[long];
       pics.skirt = null;
-      put('Skirt', W.wrap(rig, long + (wrapped ? '_w' : ''), under, { y0: rig === 'girl' ? 1.09 : 1.03, y1, clear: wrapped ? 0.022 : 0.008, flare: rig === 'girl' ? 0.022 : 0.022, folds: rig === 'girl' ? 0.004 : 0.002, nf: 7, rows: rig === 'girl' ? 12 : 8, legs: rig === 'girl' ? 0.85 : 1 }), (t) => ({ map: t.skirt, side: THREE.DoubleSide }));
+      put('Skirt', W.wrap(rig, long + (wrapped ? '_w' : ''), under, { y0: isGirl(rig) ? 1.09 : 1.03, y1, clear: wrapped ? 0.022 : 0.008, flare: isGirl(rig) ? 0.022 : 0.022, folds: isGirl(rig) ? 0.004 : 0.002, nf: 7, rows: isGirl(rig) ? 12 : 8, legs: isGirl(rig) ? 0.85 : 1 }), (t) => ({ map: t.skirt, side: THREE.DoubleSide }));
     }
     if (P.foot === 'sandals') { pics.foot = null; put('Shoes', W.sandals(rig, P.shoe), (t) => ({ map: t.foot, roughness: 0.65 })); } else put('Shoes', W.part(rig, P.shoe, /Outfit_Footwear|Shoes/), () => ({ color: P.shoes, roughness: 0.6 }));
+    return { L, pics };
+  },
+  // hair of a colour: its picture is brown and dark already, so the colour's laid on by how far it is from that (black on
+  // black it lost its strands, and its polish made plastic of it)
+  _hair(m, c) { const o = m.clone(), k = 2.6; o.color.setRGB(Math.min(1.6, c.r * k + 0.05), Math.min(1.6, c.g * k + 0.045), Math.min(1.6, c.b * k + 0.045), THREE.LinearSRGBColorSpace); o.roughness = 0.78; o.metalness = 0; o.envMapIntensity = 0.35; return o; },
+  // somebody with a photographed face: their skin's tone put on it by how far it is from the photograph's own; the clothes'
+  // folds from the models' relief, their colour and pattern dyed on
+  _photo(P, L, pics, put, flat, hair) {
+    const W = this, rig = P.rig, girl = isGirl(rig), src = (id, re, n = 0) => W._mesh(id, re, n)?.material, F = FACES[P.head] || FACES.kl_saree;
+    const tint = (ref) => new THREE.Color().setRGB(...[0, 1, 2].map((c) => clamp(lin(P.tone[c]) / lin(ref[c]), 0.3 - c * 0.03, 2.2)), THREE.LinearSRGBColorSpace), bump = (id, re, k = 1) => { const m = W.fine && src(id, re); return m?.normalMap ? { normalMap: m.normalMap, normalScale: new THREE.Vector2(k, k) } : {}; };
+    pics.face = 'face_' + P.head; P.ref = F[1];
+    put('Skin', W.part(rig, P.head, /AvatarHead/), (t) => ({ map: t.face, color: tint(F[1]), roughness: 0.58, ...bump(P.head, /AvatarHead/, 0.8) }));
+    put('Lashes', W.part(rig, P.head, /Eyelash/), src(P.head, /Eyelash/), false);
+    // (two balls: in some of the models both of one material)
+    const two = W._mesh(P.head, /AvatarRightEyeball/); put('Eye', W.part(rig, P.head, /AvatarLeftEyeball/), src(P.head, /AvatarLeftEyeball/), false); put('Eye2', two ? W.part(rig, P.head, /AvatarRightEyeball/) : W.part(rig, P.head, /AvatarLeftEyeball/, 1), two ? src(P.head, /AvatarRightEyeball/) : src(P.head, /AvatarLeftEyeball/, 1), false);
+    if (P.scarf !== undefined) put('Scarf', W.scarf(rig, [W.part(rig, TOPS[rig][P.top.kind].from, /outfit_top/), W.part(rig, TOPS[rig][P.top.kind].body, /AvatarBody/)]), () => ({ color: P.scarf, roughness: 0.82, side: THREE.DoubleSide }));
+    else if (girl) put('Hair', W.part(rig, P.hair, /haircut/), () => W._hair(src(P.hair, /haircut/), hair), false);
+    if (P.glasses) { const g = girl ? 'kl_office' : P.seed & 1 ? 'nx_dj' : 'nx_casual'; put('Glasses', W.part(rig, g, /glasses/), src(g, /glasses/), false); }
+    const T = TOPS[rig][P.top.kind], wrapped = P.low.kind === 'mundu' || P.low.kind === 'lungi', D = wrapped ? null : LOWS[rig][P.low.kind];
+    P.top.ppc = T.ppc; P.top.fall = 0;
+    put('Body', W.part(rig, T.body, /AvatarBody/), () => ({ map: src(T.body, /AvatarBody/)?.map, color: tint(FACES[T.body][2]), roughness: 0.62 }));
+    const top = W.part(rig, T.from, /outfit_top/), lower = D && W.part(rig, D.from, /outfit_bottom/), hips = W.part(rig, girl ? 'kl_modern' : 'nx_green', /outfit_bottom/);
+    if (P.top.pat !== 'plain') pics.top = T.cloth;
+    put('Top', top, (t) => ({ ...(t.top ? { map: t.top } : { color: P.top.c, map: W._cloth(T.cloth) }), side: THREE.DoubleSide, ...bump(T.from, /outfit_top/) }));
+    const hang = girl ? !P.bare : P.untucked && (P.top.kind === 'shirt' || P.top.kind === 'plain'), long = girl ? (P.top.len < 0.35 ? 'k1' : P.top.len < 0.75 ? 'k2' : 'k3') : T.long ? 'long' : 'hem', y1 = { k1: 0.55, k2: 0.46, k3: 0.37, hem: 0.8, long: 0.5 }[long];
+    if (wrapped) {
+      pics.low = null; const cloth = W.wrap(rig, P.low.fold ? 'mundu_fold' : 'mundu', [hips].filter(Boolean), { y0: 1.0, y1: P.low.fold ? 0.5 : 0.09, flare: P.low.fold ? 0.034 : 0.012, folds: P.low.fold ? 0.009 : 0.007, lap: 0.012, rows: P.low.fold ? 9 : 14, legs: P.low.fold ? 0.96 : 0.8 });
+      // (from under the hem of what hangs over it: up to the waist, a T-shirt came through the cloth)
+      put('Bottom', W.below(rig, cloth, (hang ? y1 : W.hem(rig, top)) + 0.03), (t) => ({ map: t.low, side: THREE.DoubleSide }));
+      put('Legs', W.legs(rig, !P.low.fold), () => ({ color: flat, roughness: 0.65 }));
+    } else put('Bottom', hang ? W.below(rig, lower, y1 + 0.025) : P.low.kind === 'loose' && P.top.kind === 'shirt' ? lower : W.below(rig, lower, W.hem(rig, top) + 0.035), () => ({ color: P.low.c, map: W._cloth(D.cloth), ...bump(D.from, /outfit_bottom/) }));
+    if (hang) {
+      pics.skirt = null; P.top.fall = W.hem(rig, top) + 0.03 - y1;
+      put('Skirt', W.wrap(rig, long + (wrapped ? '_w' : ''), [top].filter(Boolean), { y0: W.hem(rig, top) + 0.03, y1, snug: true, clear: 0.004, flare: girl ? 0.03 : 0.022, folds: girl ? 0.004 : 0.002, nf: 7, rows: girl || T.long ? 12 : 8, legs: girl || T.long ? 0.85 : 1 }), (t) => ({ map: t.skirt, side: THREE.DoubleSide }));
+    }
+    const shoe = P.uniform && !girl ? 'nx_casual' : P.shoe;
+    if (P.foot === 'sandals') { pics.foot = null; put('Shoes', W.sandals(rig, girl ? 'kl_modern' : 'nx_hoodie'), (t) => ({ map: t.foot, roughness: 0.65 })); } else put('Shoes', W.part(rig, shoe, /outfit_shoes/), src(shoe, /outfit_shoes/), false);
     return { L, pics };
   },
   _frameOf(rig) { return { f: rig.f, u: rig.u, eye: rig.eye.toArray() }; },

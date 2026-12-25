@@ -736,11 +736,59 @@ export class Game {
     this.gps.friend = id; this.gps.name = r.name;
     this.ui.toast(`Tracking ${r.name}`);
   }
+  // The way along the roads from where the player is to a place: off along the lane they're in, the way they're facing, and
+  // up to the place's own bit of road. (It went from the nearest junction, wherever that lay: worked out again every five
+  // seconds, the line led back behind the car as often as not, and straight across the houses to get there)
+  _wayTo(x, z) {
+    const L = this.world.layout, G = this.traffic?.graph, R = this.world.router, f = this.focusState, onFoot = this.onFoot?.active;
+    const only = (l) => l.kind === 'lane', a = G?.nearest(f.x, f.z, only), b = G?.nearest(x, z, only); if (!a || !b || !R?.ids || a.dist > 90) return null;
+    const P = [], out = {}, run = (l, s0, s1) => { const Q = []; for (let s = s0; s < s1; s += 9) { l.sample(s, out); Q.push([out.x, out.z]); } l.sample(s1, out); Q.push([out.x, out.z]); return Q; }, len = (Q) => { let d = 0; for (let i = 1; i < Q.length; i++) d += Math.hypot(Q[i][0] - Q[i - 1][0], Q[i][1] - Q[i - 1][1]); return d; };
+    const other = (q, px, pz) => { const o = G.nearest(px, pz, (l) => only(l) && l.edge === q.lane.edge && l.dir !== q.lane.dir); return o && o.dist < q.dist + 14 ? o : null; }, hx = Math.sin(f.yaw), hz = Math.cos(f.yaw);
+    const starts = [a, other(a, f.x, f.z)].filter(Boolean).map((q) => ({ q, back: !onFoot && q.dx * hx + q.dz * hz < -0.2 })).sort((p, q) => p.back - q.back);
+    let best = null;
+    for (const { q, back } of starts) {
+      // (turning round only where going on is a long way about)
+      if (best && best.d < 500 + 2.2 * Math.hypot(x - f.x, z - f.z)) break;
+      let Q;
+      if (q.lane === b.lane && b.s >= q.s - 2) Q = run(q.lane, q.s, Math.max(q.s, b.s));
+      else {
+        const from = R.ids.get(q.lane.to), to = R.ids.get(b.lane.from); if (from === undefined || to === undefined) continue;
+        const ids = from === to ? [] : L.route(from, to, q.lane); if (from !== to && !ids.length) continue;
+        Q = [...run(q.lane, q.s, q.lane.length), ...ids.map((id) => [L.nodes[id].x, L.nodes[id].z]), ...run(b.lane, 0, b.s)];
+        // (past the door already on the way to its lane's beginning: there it ends)
+        for (let i = 1, n = Q.length - 1; i < n; i++) if (Math.hypot(Q[i][0] - b.x, Q[i][1] - b.z) < 11 && i < n - 3) { Q.length = i + 1; break; }
+      }
+      const d = len(Q) + (back ? 120 : 0); if (!best || d < best.d) best = { d, Q };
+    }
+    if (!best) return null; P.push([f.x, f.z], ...best.Q); if (Math.hypot(x - b.x, z - b.z) < 60) P.push([x, z]); return P;
+  }
+  // still on the way? What's behind is taken off it (worked out afresh every five seconds it was a stutter each time)
+  _along(f) {
+    const R = this.gps.route; if (!R || R.length < 2) return false; let bi = -1, bd = 26 * 26;
+    for (let i = 1, d = 0; i < R.length && d < 260; i++) { const [ax, az] = R[i - 1], bx = R[i][0] - ax, bz = R[i][1] - az, l2 = bx * bx + bz * bz || 1, t = Math.max(0, Math.min(1, ((f.x - ax) * bx + (f.z - az) * bz) / l2)), q = (ax + bx * t - f.x) ** 2 + (az + bz * t - f.z) ** 2; if (q < bd - 1) { bd = q; bi = i; } d += Math.sqrt(l2); }
+    if (bi < 0) return false; this.gps.lost = 0; R.splice(0, bi, [f.x, f.z]); return true;
+  }
+  // the next turn on that way: { turn: -1 left | 1 right | 2 right round, d: metres to it }, or null
+  nextTurn() {
+    const R = this.gps?.route; if (!R || R.length < 3) return null; const f = this.focusState; let i0 = 0, bd = Infinity;
+    for (let i = 0; i < Math.min(R.length, 60); i++) { const d = Math.hypot(R[i][0] - f.x, R[i][1] - f.z); if (d < bd) { bd = d; i0 = i; } }
+    const dir = (i, k) => { let j = i, d = 0; while (j + k >= 0 && j + k < R.length && d < 14) { d += Math.hypot(R[j + k][0] - R[j][0], R[j + k][1] - R[j][1]); j += k; } return j === i ? null : Math.atan2((R[j][0] - R[i][0]) * k, (R[j][1] - R[i][1]) * k); };
+    let d = Math.max(0, bd < 40 ? 0 : bd);
+    for (let i = i0 + 1; i < R.length - 1 && d < 900; i++) {
+      d += Math.hypot(R[i][0] - R[i - 1][0], R[i][1] - R[i - 1][1]); const a = dir(i, -1), b = dir(i, 1); if (a === null || b === null) continue;
+      let t = b - a; while (t > Math.PI) t -= Math.PI * 2; while (t < -Math.PI) t += Math.PI * 2; if (Math.abs(t) < 0.62) continue;
+      // (the sharpest place of the bend. Left is +: x runs to the west)
+      let m = i, mt = t, e = d; for (let j = i + 1, q = d; j < R.length - 1; j++) { q += Math.hypot(R[j][0] - R[j - 1][0], R[j][1] - R[j - 1][1]); if (q > d + 16) break; const g = dir(j, -1), h = dir(j, 1); if (g === null || h === null) break; let w = h - g; while (w > Math.PI) w -= Math.PI * 2; while (w < -Math.PI) w += Math.PI * 2; if (Math.abs(w) > Math.abs(mt)) { m = j; mt = w; e = q; } } void m;
+      return { turn: Math.abs(mt) > 2.6 ? 2 : mt > 0 ? -1 : 1, d: e };
+    }
+    return { turn: 0, d: Math.min(900, d) };
+  }
   setGPS(x, z) {
     const L = this.world.layout;
     const s = this.player.state;
     if (this.world.kerala) {
       const f = this.focusState, pts = (ids) => ids.map((id) => [L.nodes[id].x, L.nodes[id].z]);
+      { const way = this._wayTo(x, z); if (way && Math.hypot(way[way.length - 1][0] - x, way[way.length - 1][1] - z) < 200) { this.gps = { x, z, t: 0, route: way }; return; } }
       // nearby: the streets as loaded (every lane, both ways)
       const ids = L.route(L.nearestNode(f.x, f.z), L.nearestNode(x, z)), local = pts(ids), end = local[local.length - 1];
       if (end && Math.hypot(end[0] - x, end[1] - z) < 200) { this.gps = { x, z, t: 0, route: [[f.x, f.z], ...local, [x, z]] }; return; }
@@ -760,8 +808,8 @@ export class Game {
       // join the highway at the first point the local streets can reach, ahead of us
       let lead = [];
       if (hw.length) {
-        const j = L.route(L.nearestNode(f.x, f.z), L.nearestNode(hw[0][0], hw[0][1]));
-        lead = pts(j);
+        const way = this._wayTo(hw[0][0], hw[0][1]);
+        lead = way ? way.slice(1, -1) : pts(L.route(L.nearestNode(f.x, f.z), L.nearestNode(hw[0][0], hw[0][1])));
       }
       this.gps = { x, z, t: 0, route: [[f.x, f.z], ...lead, ...hw, [x, z]], long: true };
       return;
@@ -1096,7 +1144,7 @@ export class Game {
       } else if (this.gps && this.world.kerala) {
         const fs = this.focusState;
         if (Math.hypot(this.gps.x - fs.x, this.gps.z - fs.z) < 25) { this.gps = null; if (!this.jobs?.active) this.ui.toast('Destination reached'); }
-        else if ((this.gps.t += dt) > 5) this.setGPS(this.gps.x, this.gps.z);
+        else if ((this.gps.t += dt) > 1) { this.gps.t = 0; if (!this._along(fs) && (this.gps.lost = (this.gps.lost || 0) + 1) > 2) this.setGPS(this.gps.x, this.gps.z); }
       }
       if (driving) { if (!this.world.kerala) this.empire.late(); this.story.late(); this.biz?.late(); this.streetEvents?.late(); }
       this._people(dt, driving, input);
@@ -1357,12 +1405,15 @@ export class Game {
       if (sp < 6 && ev.lazy && !ev.route.length && this.input.wasPressed('event') && !this.races._plan(ev)) { this.input.consume('event'); this.ui.toast('The roads for this race are still loading: try again in a moment', '', 2.5); }
       if (sp < 6 && this.input.consume('event')) { this.state.mode = 'brief'; this.audio.setPaused(true); this.lib.load(this.races.rivalPool(), 4); this.ui.showBriefing(ev); }
     }
-    const rival = !prompt && !this.police.inPursuit && !this.races.active ? this.rivals.nearest() : null;
+    // (not in the middle of a job, nor over what somebody's standing there to offer: a racer hanging about by the contact took
+    // the E that was for them, and his name stayed on the screen all through the mission)
+    const busy = this.story.active || this.story.promptHtml || this.jobs?.job;
+    const rival = !prompt && !busy && !this.police.inPursuit && !this.races.active ? this.rivals.nearest() : null;
     if (rival) {
       prompt = `<b style="color:${rival.crew.color}">${rival.crew.name.toUpperCase()}</b> · ${CARS[rival.carId].name} · press <span class="key">E</span> / <span class="key">X</span> to call them out`;
       if (this.input.consume('event')) this.rivals.challenge(rival);
     }
-    if (!prompt && !this.police.inPursuit && !this.races.active) {
+    if (!prompt && !this.story.promptHtml && !this.police.inPursuit && !this.races.active) {
       for (const g of this.world.kerala ? this.safehouses : [...SAFEHOUSES, ...SHOPS]) {
         if (Math.hypot(g.x - s.x, g.z - s.z) < 18) {
           prompt = `<b>${g.name}</b> · press <span class="key">E</span> to enter the garage`;

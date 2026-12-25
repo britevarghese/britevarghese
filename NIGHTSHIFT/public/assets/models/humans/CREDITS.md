@@ -20,3 +20,13 @@ Character models from Sketchfab, used under their licenses (Creative Commons Att
 - "Indian Office Woman" by ar.jethin, https://sketchfab.com/3d-models/e6c60cafd33c4d54b0b840c4146ed244 (CC BY 4.0), modified.
 - "Sareewoman" by dk8026854, https://sketchfab.com/3d-models/c28105203127478b8e26ad0474083367 (CC BY 4.0), modified.
 - "Sareewoman" by dk8026854, https://sketchfab.com/3d-models/c686c80a3fc84465b1dad642d3b21fa3 (CC BY 4.0), modified.
+- "Indian man, Punching Bag" by Nodeaxis Interactive, https://sketchfab.com/3d-models/8408c80ccd9548e4bad84bc0dd8e0d7e (CC BY 4.0), modified.
+- "Indian Man In Casuals" by Nodeaxis Interactive, https://sketchfab.com/3d-models/fe7de2e1fbb642c9aebb7c3f698bec5e (CC BY 4.0), modified.
+- "Indian Man In Tshirt" by Nodeaxis Interactive, https://sketchfab.com/3d-models/091381a4eeb14e3b9814e3aaf075ac59 (CC BY 4.0), modified.
+- "indian man in pattern shirt" by Nodeaxis Interactive, https://sketchfab.com/3d-models/13b46cdd311043d7a460245276c9771b (CC BY 4.0), modified.
+- "Indian Overweight Man Striped Shirt" by Nodeaxis Interactive, https://sketchfab.com/3d-models/0a6adb6858464e3eb4ffcd2a99d7ba91 (CC BY 4.0), modified.
+- "Indian Man- Music DJ" by Nodeaxis Interactive, https://sketchfab.com/3d-models/5a76738261d4415ebd18cefcdd8e13e6 (CC BY 4.0), modified.
+- "Indian Man" by Nodeaxis Interactive, https://sketchfab.com/3d-models/aa1cb70d9c4f4573a3ff7ae0a5bf82dd (CC BY 4.0), modified.
+- "Indian Man in suit" by Nodeaxis Interactive, https://sketchfab.com/3d-models/985dd9756d89464b9380414b5b12d8aa (CC BY 4.0), modified.
+- "Indian Man In Party Wear" by Nodeaxis Interactive, https://sketchfab.com/3d-models/58027d132f814952adc9c8a9ee09d8b1 (CC BY 4.0), modified.
+- "Indian Man , Sunglasses" by Nodeaxis Interactive, https://sketchfab.com/3d-models/6d5f8515232f426cae4cdbd1ae6997ea (CC BY 4.0), modified.

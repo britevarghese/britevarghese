@@ -5948,15 +5948,25 @@
     "humans/jake.glb": "cb3e344faf",
     "humans/kenzie.glb": "44a155d6f3",
     "humans/kl_elder.glb": "4b8cf12450",
-    "humans/kl_kurta_brown.glb": "b5ac97ed5d",
-    "humans/kl_kurta_dhoti.glb": "f3fd13bef5",
-    "humans/kl_modern.glb": "2ec1d7b96b",
-    "humans/kl_office.glb": "2159115a0c",
-    "humans/kl_saree.glb": "13c321fe8c",
-    "humans/kl_saree_pink.glb": "5b970077a0",
+    "humans/kl_kurta_brown.glb": "53a2f6be12",
+    "humans/kl_kurta_dhoti.glb": "daddec623b",
+    "humans/kl_modern.glb": "09f7ec5eec",
+    "humans/kl_office.glb": "fe19234615",
+    "humans/kl_saree.glb": "0547a459da",
+    "humans/kl_saree_pink.glb": "8141750f98",
     "humans/kl_saree_rose.glb": "500a9b3fcc",
     "humans/kl_saree_yellow.glb": "52bab3a2a4",
     "humans/lucy.glb": "0b051b41fe",
+    "humans/nx_casual.glb": "086b50e8d1",
+    "humans/nx_dj.glb": "a05280ee0b",
+    "humans/nx_green.glb": "44689589ac",
+    "humans/nx_hoodie.glb": "6c5343c9a7",
+    "humans/nx_party.glb": "3c77b1cfde",
+    "humans/nx_pattern.glb": "02eae83ab3",
+    "humans/nx_shades.glb": "39bf679db6",
+    "humans/nx_stout.glb": "6bdc6c3269",
+    "humans/nx_suit.glb": "86de1fa9cb",
+    "humans/nx_tee.glb": "bcba7c7ae1",
     "humans/pmariano.glb": "09f3dc6859",
     "humans/songbird.glb": "e6ef9db7de",
     "interceptor.glb": "90aa9c05d2",
@@ -6212,5 +6222,137 @@
       "license": "CC-BY-4.0",
       "url": "https://sketchfab.com/3d-models/5a6a434b8ec943ffacc581358781eecb"
     }
-  }
+  },
+  "humansNX": [
+    {
+      "id": "nx_green",
+      "sex": "m",
+      "file": "humans/nx_green.glb",
+      "source": {
+        "site": "Sketchfab",
+        "uid": "8408c80ccd9548e4bad84bc0dd8e0d7e",
+        "title": "Indian man, Punching Bag",
+        "author": "Nodeaxis Interactive",
+        "url": "https://sketchfab.com/3d-models/8408c80ccd9548e4bad84bc0dd8e0d7e",
+        "license": "CC-BY-4.0"
+      }
+    },
+    {
+      "id": "nx_casual",
+      "sex": "m",
+      "file": "humans/nx_casual.glb",
+      "source": {
+        "site": "Sketchfab",
+        "uid": "fe7de2e1fbb642c9aebb7c3f698bec5e",
+        "title": "Indian Man In Casuals",
+        "author": "Nodeaxis Interactive",
+        "url": "https://sketchfab.com/3d-models/fe7de2e1fbb642c9aebb7c3f698bec5e",
+        "license": "CC-BY-4.0"
+      }
+    },
+    {
+      "id": "nx_tee",
+      "sex": "m",
+      "file": "humans/nx_tee.glb",
+      "source": {
+        "site": "Sketchfab",
+        "uid": "091381a4eeb14e3b9814e3aaf075ac59",
+        "title": "Indian Man In Tshirt",
+        "author": "Nodeaxis Interactive",
+        "url": "https://sketchfab.com/3d-models/091381a4eeb14e3b9814e3aaf075ac59",
+        "license": "CC-BY-4.0"
+      }
+    },
+    {
+      "id": "nx_pattern",
+      "sex": "m",
+      "file": "humans/nx_pattern.glb",
+      "source": {
+        "site": "Sketchfab",
+        "uid": "13b46cdd311043d7a460245276c9771b",
+        "title": "indian man in pattern shirt",
+        "author": "Nodeaxis Interactive",
+        "url": "https://sketchfab.com/3d-models/13b46cdd311043d7a460245276c9771b",
+        "license": "CC-BY-4.0"
+      }
+    },
+    {
+      "id": "nx_stout",
+      "sex": "m",
+      "file": "humans/nx_stout.glb",
+      "source": {
+        "site": "Sketchfab",
+        "uid": "0a6adb6858464e3eb4ffcd2a99d7ba91",
+        "title": "Indian Overweight Man Striped Shirt",
+        "author": "Nodeaxis Interactive",
+        "url": "https://sketchfab.com/3d-models/0a6adb6858464e3eb4ffcd2a99d7ba91",
+        "license": "CC-BY-4.0"
+      }
+    },
+    {
+      "id": "nx_dj",
+      "sex": "m",
+      "file": "humans/nx_dj.glb",
+      "source": {
+        "site": "Sketchfab",
+        "uid": "5a76738261d4415ebd18cefcdd8e13e6",
+        "title": "Indian Man- Music DJ",
+        "author": "Nodeaxis Interactive",
+        "url": "https://sketchfab.com/3d-models/5a76738261d4415ebd18cefcdd8e13e6",
+        "license": "CC-BY-4.0"
+      }
+    },
+    {
+      "id": "nx_hoodie",
+      "sex": "m",
+      "file": "humans/nx_hoodie.glb",
+      "source": {
+        "site": "Sketchfab",
+        "uid": "aa1cb70d9c4f4573a3ff7ae0a5bf82dd",
+        "title": "Indian Man",
+        "author": "Nodeaxis Interactive",
+        "url": "https://sketchfab.com/3d-models/aa1cb70d9c4f4573a3ff7ae0a5bf82dd",
+        "license": "CC-BY-4.0"
+      }
+    },
+    {
+      "id": "nx_suit",
+      "sex": "m",
+      "file": "humans/nx_suit.glb",
+      "source": {
+        "site": "Sketchfab",
+        "uid": "985dd9756d89464b9380414b5b12d8aa",
+        "title": "Indian Man in suit",
+        "author": "Nodeaxis Interactive",
+        "url": "https://sketchfab.com/3d-models/985dd9756d89464b9380414b5b12d8aa",
+        "license": "CC-BY-4.0"
+      }
+    },
+    {
+      "id": "nx_party",
+      "sex": "m",
+      "file": "humans/nx_party.glb",
+      "source": {
+        "site": "Sketchfab",
+        "uid": "58027d132f814952adc9c8a9ee09d8b1",
+        "title": "Indian Man In Party Wear",
+        "author": "Nodeaxis Interactive",
+        "url": "https://sketchfab.com/3d-models/58027d132f814952adc9c8a9ee09d8b1",
+        "license": "CC-BY-4.0"
+      }
+    },
+    {
+      "id": "nx_shades",
+      "sex": "m",
+      "file": "humans/nx_shades.glb",
+      "source": {
+        "site": "Sketchfab",
+        "uid": "6d5f8515232f426cae4cdbd1ae6997ea",
+        "title": "Indian Man , Sunglasses",
+        "author": "Nodeaxis Interactive",
+        "url": "https://sketchfab.com/3d-models/6d5f8515232f426cae4cdbd1ae6997ea",
+        "license": "CC-BY-4.0"
+      }
+    }
+  ]
 }
