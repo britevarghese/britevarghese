@@ -2,118 +2,233 @@
 // match the real-world figures. Re-run after changing VehiclePhysics or the real specs.
 export const CALIBRATION = {
   "bmw_m3_e30": {
-    "power": 0.75,
-    "launchG": 0.6,
-    "vmax": 1.065
+    "power": 0.883,
+    "launchG": 0.86,
+    "vmax": 1.005
   },
   "subaru_wrx_sti_gc8": {
-    "power": 0.764,
-    "launchG": 0.79,
-    "vmax": 1.054
+    "power": 0.771,
+    "launchG": 0.75,
+    "vmax": 1.002
   },
   "mazda_rx7_fd": {
-    "power": 0.81,
+    "power": 0.788,
     "launchG": 0.89,
-    "vmax": 1.057
+    "vmax": 1.017
   },
   "porsche_930_turbo": {
-    "power": 0.825,
-    "launchG": 0.6,
-    "vmax": 1.052
+    "power": 0.76,
+    "launchG": 0.64,
+    "vmax": 1.007
   },
   "nissan_skyline_r34": {
-    "power": 0.771,
-    "launchG": 0.91,
-    "vmax": 1.057
+    "power": 0.782,
+    "launchG": 1.11,
+    "vmax": 1.002
   },
   "toyota_supra_mk4": {
-    "power": 0.971,
+    "power": 0.892,
     "launchG": 0.91,
-    "vmax": 1.054
+    "vmax": 1.004
   },
   "honda_nsx_na1": {
-    "power": 0.779,
-    "launchG": 0.64,
-    "vmax": 1.062
+    "power": 0.985,
+    "launchG": 0.88,
+    "vmax": 1.009
   },
   "bmw_m4_f82": {
-    "power": 0.946,
+    "power": 0.839,
     "launchG": 1.02,
-    "vmax": 1.047
+    "vmax": 1.001
   },
   "nissan_gtr_r35": {
-    "power": 0.877,
+    "power": 0.843,
     "launchG": 1.23,
-    "vmax": 1.053
+    "vmax": 1.014
   },
   "chevrolet_corvette_c8": {
-    "power": 1.119,
+    "power": 1.012,
     "launchG": 1.05,
-    "vmax": 1.044
+    "vmax": 0.995
   },
   "porsche_911_gt3": {
-    "power": 0.78,
-    "launchG": 0.92,
-    "vmax": 1.05
+    "power": 0.875,
+    "launchG": 1.04,
+    "vmax": 0.995
   },
   "audi_r8_v10": {
-    "power": 0.783,
-    "launchG": 1.09,
-    "vmax": 1.047
+    "power": 0.92,
+    "launchG": 1.25,
+    "vmax": 1.004
   },
   "ferrari_f40": {
     "power": 1.2,
     "launchG": 0.79,
-    "vmax": 1.041
+    "vmax": 1
   },
   "mclaren_senna": {
     "power": 1.2,
     "launchG": 1.04,
-    "vmax": 1.035
+    "vmax": 0.992
   },
   "lamborghini_centenario": {
-    "power": 0.815,
-    "launchG": 1.18,
-    "vmax": 1.042
+    "power": 1.032,
+    "launchG": 1.22,
+    "vmax": 1.006
   },
   "lamborghini_huracan_tt": {
-    "power": 0.761,
-    "launchG": 1.36,
-    "vmax": 1.04
+    "power": 0.847,
+    "launchG": 1.32,
+    "vmax": 0.989
   },
   "harley_iron_883": {
-    "power": 0.845,
+    "power": 0.809,
     "launchG": 0.9,
-    "vmax": 1.052
+    "vmax": 0.999
   },
   "kawasaki_zx6r": {
-    "power": 1.2,
-    "launchG": 0.9,
-    "vmax": 1.039
+    "power": 1.176,
+    "launchG": 0.94,
+    "vmax": 0.985
   },
   "yamaha_r1": {
-    "power": 0.75,
-    "launchG": 0.98,
-    "vmax": 1.041
+    "power": 1.065,
+    "launchG": 1.02,
+    "vmax": 0.983
   },
   "bmw_s1000rr": {
-    "power": 1.2,
+    "power": 0.956,
     "launchG": 0.98,
-    "vmax": 1.035
+    "vmax": 0.984
   },
   "suzuki_hayabusa": {
     "power": 1.2,
     "launchG": 1.54,
-    "vmax": 1.034
+    "vmax": 0.99
   },
   "ducati_panigale_v4r": {
-    "power": 0.75,
-    "launchG": 0.98,
-    "vmax": 1.04
+    "power": 0.918,
+    "launchG": 1.06,
+    "vmax": 0.983
   },
   "kawasaki_ninja_h2": {
-    "power": 1.2,
+    "power": 1.149,
     "launchG": 1.06,
-    "vmax": 1.037
+    "vmax": 0.983
+  },
+  "sedan": {
+    "power": 0.735,
+    "launchG": 0.5,
+    "vmax": 1.043
+  },
+  "hatch": {
+    "power": 0.71,
+    "launchG": 0.5,
+    "vmax": 1.043
+  },
+  "suv": {
+    "power": 0.675,
+    "launchG": 0.5,
+    "vmax": 1.022
+  },
+  "van": {
+    "power": 0.699,
+    "launchG": 0.5,
+    "vmax": 1.069
+  },
+  "truck": {
+    "power": 0.503,
+    "launchG": 0.5,
+    "vmax": 1.163
+  },
+  "bus": {
+    "power": 0.516,
+    "launchG": 0.5,
+    "vmax": 1.209
+  },
+  "auto": {
+    "power": 0.704,
+    "launchG": 0.5,
+    "vmax": 1.028
+  },
+  "m800": {
+    "power": 0.846,
+    "launchG": 0.5,
+    "vmax": 1.023
+  },
+  "dzire": {
+    "power": 0.748,
+    "launchG": 0.5,
+    "vmax": 1.07
+  },
+  "brezza": {
+    "power": 0.785,
+    "launchG": 0.5,
+    "vmax": 1.03
+  },
+  "ertiga": {
+    "power": 0.746,
+    "launchG": 0.5,
+    "vmax": 1.07
+  },
+  "scorpio": {
+    "power": 0.642,
+    "launchG": 0.5,
+    "vmax": 1.067
+  },
+  "bolero": {
+    "power": 0.634,
+    "launchG": 0.5,
+    "vmax": 1.049
+  },
+  "thar": {
+    "power": 0.603,
+    "launchG": 0.5,
+    "vmax": 1.056
+  },
+  "minitruck": {
+    "power": 0.537,
+    "launchG": 0.5,
+    "vmax": 1.073
+  },
+  "lorry": {
+    "power": 0.398,
+    "launchG": 0.5,
+    "vmax": 1.267
+  },
+  "ksrtc": {
+    "power": 0.42,
+    "launchG": 0.5,
+    "vmax": 1.166
+  },
+  "pvtbus": {
+    "power": 0.454,
+    "launchG": 0.5,
+    "vmax": 1.245
+  },
+  "pvtbus2": {
+    "power": 0.454,
+    "launchG": 0.5,
+    "vmax": 1.245
+  },
+  "scooter": {
+    "power": 0.956,
+    "launchG": 0.55,
+    "vmax": 1.03
+  },
+  "commuter": {
+    "power": 1.591,
+    "launchG": 0.55,
+    "vmax": 1.063
+  },
+  "streetbike": {
+    "power": 1.606,
+    "launchG": 0.55,
+    "vmax": 1.073
+  },
+  "bullet": {
+    "power": 0.94,
+    "launchG": 0.55,
+    "vmax": 1.003
   }
 };

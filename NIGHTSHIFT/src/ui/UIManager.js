@@ -38,10 +38,11 @@ export class UIManager {
   }
 
   toast(text, type = '', time = 3) {
-    const e = h('div', 'toast ' + type, text);
+    for (const o of [...this.toasts.children]) if (o._text === text) o.remove();   // (the same again: once is enough)
+    const e = h('div', 'toast ' + type, text); e._text = text;
     this.toasts.appendChild(e);
     setTimeout(() => { e.classList.add('out'); setTimeout(() => e.remove(), 450); }, time * 1000);
-    while (this.toasts.children.length > 5) this.toasts.firstChild.remove();
+    while (this.toasts.children.length > 3) this.toasts.firstChild.remove();
   }
 
   clear() { this.screens.innerHTML = ''; this.current = null; this.focusList = []; }

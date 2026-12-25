@@ -387,6 +387,7 @@ export class Story {
     const s = shown(html || '', TODO[html], this.lang);
     this.el.obj.innerHTML = s.main + (s.small ? `<small>${s.small}</small>` : '');
     this.el.obj.classList.toggle('on', !!html);
+    document.documentElement.style.setProperty('--objh', `${html ? this.el.obj.offsetHeight : 0}px`);   // (what's being said goes above it, however many lines it has)
     if (html) { this.el.obj.classList.remove('flash'); void this.el.obj.offsetWidth; this.el.obj.classList.add('flash'); }
   }
   _meter(label, frac, danger) {
@@ -1138,7 +1139,7 @@ export class Story {
   blips() {
     const out = [];
     if (!this.active) for (const gid of Object.keys(this.available())) { const gv = this._giver(gid); out.push({ x: gv.x, z: gv.z, color: CAST[gid].color, r: 6 }); }
-    if (this.target) out.push({ x: this.target.x, z: this.target.z, color: '#ffc53d', r: 5 });
+    if (this.target) out.push({ x: this.target.x, z: this.target.z, color: '#ffc53d', r: 5, go: true });
     const st = this.active?.st;
     if (st?.points) for (const q of st.points) if (!q.got) out.push({ x: q.x, z: q.z, color: '#ffc53d', r: 4 });
     return out;

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { VehiclePhysics } from '../../src/physics/VehiclePhysics.js';
-import { CARS, REAL_CAR_IDS, REAL_BIKE_IDS, realParams, bikeParams } from '../../src/vehicles/VehicleCatalog.js';
+import { CARS, TRAFFIC_VEHICLES, REAL_CAR_IDS, REAL_BIKE_IDS, realParams, bikeParams } from '../../src/vehicles/VehicleCatalog.js';
 
 const flat = { layout: { groundHeight: () => 0 }, collision: { query: () => [] } };
 const DT = 1 / 120;
@@ -45,6 +45,18 @@ for (const id of [...REAL_CAR_IDS, ...REAL_BIKE_IDS]) {
   const check = run({ ...withPower, maxSpeed: base.maxSpeed * vmax }, 150);
   out[id] = { power: +power.toFixed(3), launchG: +launchG.toFixed(2), vmax: +vmax.toFixed(3) };
   console.log(id.padEnd(24), `power x${power.toFixed(2)} launchG ${launchG.toFixed(2)} vmax x${vmax.toFixed(3)} -> t100 ${check.t100.toFixed(2)} (real ${s.t100}) top ${check.top.toFixed(0)} (real ${s.vmax})`);
+}
+// the street's own: to 40, 60 or 100 km/h as the real one does it, by its engine alone (nobody launches a bus)
+const to = (p, kmh) => { const v = new VehiclePhysics({ ...p }, flat); v.place(0, 0, 0); for (let t = 0; t < 90; t += DT) { v.step(DT, C({ throttle: 1 })); if (v.s.speed * 3.6 >= kmh) return t; } return 99; };
+for (const [id, d] of Object.entries(TRAFFIC_VEHICLES)) {
+  const r = d.real, base = d.base, K = r.t100 ? [100, r.t100] : r.t60 ? [60, r.t60] : [40, r.t40], launchG = d.bike ? 0.55 : 0.5; let power = 1, vmax = 1;
+  for (let i = 0; i < 4; i++) {
+    power = bisect(0.2, 3, (f) => to({ ...base, enginePower: base.enginePower * f, maxSpeed: base.maxSpeed * vmax, launchG }, K[0]) <= K[1], 14);
+    vmax = bisect(0.8, 1.6, (f) => run({ ...base, enginePower: base.enginePower * power, launchG, maxSpeed: base.maxSpeed * f }, 110).top >= r.vmax, 12);
+  }
+  const p = { ...base, enginePower: base.enginePower * power, maxSpeed: base.maxSpeed * vmax, launchG };
+  out[id] = { power: +power.toFixed(3), launchG, vmax: +vmax.toFixed(3) };
+  console.log(id.padEnd(24), `power x${power.toFixed(2)} vmax x${vmax.toFixed(3)} -> 0-${K[0]} ${to(p, K[0]).toFixed(1)} (real ${K[1]}) top ${run(p, 110).top.toFixed(0)} (real ${r.vmax})`);
 }
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 fs.writeFileSync(path.join(root, 'src/vehicles/RealCarCalibration.js'),

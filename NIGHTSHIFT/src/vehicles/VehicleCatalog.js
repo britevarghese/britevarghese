@@ -1,6 +1,18 @@
 // Vehicle catalog: original NIGHTSHIFT cars plus licensed real cars — handling parameters, prices,
 // tiers, unlock rules (driver level or career mission) and upgrade effects.
 import { CALIBRATION } from './RealCarCalibration.js';
+// How each kind of vehicle sits on its springs, as measured on real ones: hz, the body's own bounces a second (a family car
+// 1.2-1.4, a sports car 1.5-1.9, a track car 2 and more); zeta, how much of what would stop it dead the dampers give; lean
+// and dive, degrees for each g of cornering and braking; bump and droop, the wheels' travel up and down, m
+const RIDE = {
+  saloon: { hz: 1.3, zeta: 0.32, lean: 5.2, dive: 3.4, bump: 0.085, droop: 0.12 }, hatch: { hz: 1.42, zeta: 0.32, lean: 5.4, dive: 3.6, bump: 0.08, droop: 0.115 },
+  mpv: { hz: 1.28, zeta: 0.3, lean: 6, dive: 3.8, bump: 0.09, droop: 0.12 }, crossover: { hz: 1.36, zeta: 0.32, lean: 5.8, dive: 3.6, bump: 0.095, droop: 0.13 },
+  suv: { hz: 1.28, zeta: 0.29, lean: 6.8, dive: 4.2, bump: 0.11, droop: 0.15 }, jeep: { hz: 1.42, zeta: 0.27, lean: 7, dive: 4.2, bump: 0.12, droop: 0.16 },
+  van: { hz: 1.45, zeta: 0.28, lean: 6.2, dive: 3.6, bump: 0.1, droop: 0.13 }, pickup: { hz: 1.75, zeta: 0.25, lean: 5, dive: 2.8, bump: 0.09, droop: 0.12 },
+  lorry: { hz: 1.7, zeta: 0.24, lean: 5.6, dive: 2, bump: 0.11, droop: 0.13 }, bus: { hz: 1.28, zeta: 0.26, lean: 6, dive: 1.8, bump: 0.11, droop: 0.13 },
+  auto: { hz: 1.7, zeta: 0.24, lean: 7, dive: 4, bump: 0.08, droop: 0.11 }, bike: { hz: 1.75, zeta: 0.34, lean: 0, dive: 3.2, bump: 0.1, droop: 0.1 },
+};
+const ride = (p, k) => { p.ride = { of: p.suspensionStrength, ...(typeof k === 'string' ? RIDE[k] : k) }; return p; };
 export const CARS = {
   kestrel: {
     id: 'kestrel', name: 'Kestrel RS', class: 'SPORTS', price: 0, carType: 'sports',
@@ -25,6 +37,8 @@ export const CARS = {
   },
 };
 // NIGHTSHIFT originals: no unlock needed beyond their level/price
+ride(CARS.kestrel.params, { hz: 1.6, zeta: 0.38, lean: 3.6, dive: 2.6 }); ride(CARS.hikari.params, { hz: 1.62, zeta: 0.38, lean: 3.7, dive: 2.7 }).engine = 'turbo';
+ride(CARS.brawler.params, { hz: 1.3, zeta: 0.3, lean: 5.4, dive: 3.8 }).engine = 'bigtwin'; ride(CARS.stratos.params, { hz: 1.85, zeta: 0.42, lean: 2.3, dive: 1.9, bump: 0.07, droop: 0.1 }).engine = 'revs';
 CARS.kestrel.unlock = { level: 1 }; CARS.kestrel.tier = 'D';
 CARS.hikari.unlock = { level: 1 }; CARS.hikari.tier = 'D';
 CARS.brawler.unlock = { level: 5 }; CARS.brawler.tier = 'C';
@@ -114,6 +128,11 @@ const IDLE = {
   ferrari_f40: 1000, mclaren_senna: 1000, lamborghini_centenario: 1000, lamborghini_huracan_tt: 1000,
   harley_iron_883: 1000, kawasaki_zx6r: 1300, yamaha_r1: 1300, bmw_s1000rr: 1350, suzuki_hayabusa: 1100, ducati_panigale_v4r: 1300, kawasaki_ninja_h2: 1300,
 };
+// what kind of engine: how its pull comes (VehiclePhysics' PULL)
+const ENGINE = {
+  bmw_m3_e30: 'revs', subaru_wrx_sti_gc8: 'turbo', mazda_rx7_fd: 'turbo', porsche_930_turbo: 'turbo', nissan_skyline_r34: 'turbo', toyota_supra_mk4: 'turbo', honda_nsx_na1: 'revs', bmw_m4_f82: 'turbo', nissan_gtr_r35: 'turbo',
+  chevrolet_corvette_c8: 'bigtwin', porsche_911_gt3: 'revs', audi_r8_v10: 'revs', ferrari_f40: 'turbo', mclaren_senna: 'turbo', lamborghini_centenario: 'revs', lamborghini_huracan_tt: 'turbo',
+};
 // Real-world spec -> physics params (kW power, mass, drivetrain, geometry). Grip and brakes scale with
 // the tyre/brake technology of the car's era.
 export function realParams(r) {
@@ -127,6 +146,9 @@ export function realParams(r) {
     drive: s.drive, gears: s.gears, finalDrive: s.fd, redline: s.redline,
     downforce: s.downforce ?? (0.9 + modern * 1.1), suspensionStrength: 1.9 + modern * 0.6, suspensionDamping: 0.45 + modern * 0.1,
     length: s.len, width: s.wid, wheelRadius: s.wr, idle: IDLE[r.id] ?? 850,
+    // (an old coupe softer than a new one, a supercar flatter and firmer still, a road-going racer firmest)
+    ride: (() => { const low = Math.min(1, Math.max(0, (1.33 - s.hgt) / 0.2)), race = (s.downforce ?? 0) > 2.2 ? 1 : 0; return { of: 1.9 + modern * 0.6, hz: 1.38 + modern * 0.2 + low * 0.25 + race * 0.2, zeta: 0.34 + modern * 0.08, lean: 4.6 - modern * 0.9 - low * 1.2 - race * 0.4, dive: 3.2 - modern * 0.6 - low * 0.5, bump: 0.085 - low * 0.02, droop: 0.12 - low * 0.02 }; })(),
+    engine: ENGINE[r.id] || 'petrol',
     ...SHIFT[s.trans || 'manual'],
     ...(r.powerOversteer ? { powerOversteer: r.powerOversteer } : {}),
     ...(r.driftAssist ? { driftAssist: r.driftAssist } : {}),
@@ -206,7 +228,7 @@ export function bikeParams(r) {
     brakingForce: kg * 10.8,
     wheelBase: s.wb, trackWidth: 0.2, cgHeight: 0.62, frontWeight: s.fw,
     drive: 'RWD', gears: s.gears, finalDrive: s.fd, redline: s.redline, idle: IDLE[r.id] ?? (s.redline > 9000 ? 1300 : 900),
-    downforce: 0.22, suspensionStrength: 2.3, suspensionDamping: 0.5,
+    downforce: 0.22, suspensionStrength: 2.3, suspensionDamping: 0.5, ride: { of: 2.3, ...RIDE.bike }, engine: r.style === 'cruiser' ? 'bigtwin' : s.redline > 9500 ? 'revs' : 'petrol',
     length: s.len, width: s.wid, wheelRadius: s.wr,
     ...SHIFT[s.trans || 'manual'],
   };
@@ -322,6 +344,22 @@ Object.assign(TRAFFIC_VEHICLES, {
   bullet: { name: 'Classic motorcycle', carType: 'muscle', bike: true, seat: 0.8, style: 'cruiser', params: KB('bullet', 'cruiser', { kw: 16, kg: 195, vmax: 118, len: 2.15, wid: 0.8, wb: 1.39, wr: 0.32, fw: 0.45, redline: 6100, gears: [2.8, 1.8, 1.35, 1.05, 0.88], fd: 3.0, grip: 0.98 }) },
 });
 for (const [t, g] of Object.entries(GRIPS)) TRAFFIC_VEHICLES[t].rider = { grips: g };
+// What each does in real life: seconds to 40, 60 or 100 km/h with a driver aboard, and its top speed. Road tests where there
+// is one (Autocar India: Brezza 1.5 manual 12.7 s and 159 km/h, Thar diesel manual 13.4, a 110 cc scooter 8.1 s to 60;
+// CarDekho: Scorpio-N diesel 11.7; MotorBeam: Classic 350 15.5), else worked out from power and weight beside those.
+// tools/dev/calibrate-cars.mjs tunes each to it; its springs (RIDE) and its engine's kind go with it
+const STREET = {
+  sedan: [{ t100: 10, vmax: 195 }, 'saloon'], hatch: [{ t100: 11, vmax: 175 }, 'hatch'], suv: [{ t100: 9.5, vmax: 195 }, 'suv', 'turbo'], van: [{ t100: 16, vmax: 150 }, 'van', 'diesel'],
+  truck: [{ t60: 14, vmax: 105 }, 'lorry', 'diesel'], bus: [{ t60: 19, vmax: 95 }, 'bus', 'diesel'], auto: [{ t40: 9, vmax: 58 }, 'auto'],
+  m800: [{ t100: 20, vmax: 125 }, 'hatch'], dzire: [{ t100: 12.4, vmax: 170 }, 'saloon'], brezza: [{ t100: 12.7, vmax: 159 }, 'crossover'], ertiga: [{ t100: 12.9, vmax: 165 }, 'mpv'],
+  scorpio: [{ t100: 11.7, vmax: 165 }, 'suv', 'diesel'], bolero: [{ t100: 19.5, vmax: 125 }, 'jeep', 'diesel'], thar: [{ t100: 13.4, vmax: 155 }, 'jeep', 'diesel'],
+  minitruck: [{ t60: 17, vmax: 80 }, 'pickup', 'diesel'], lorry: [{ t60: 24, vmax: 82 }, 'lorry', 'diesel'], ksrtc: [{ t60: 19, vmax: 90 }, 'bus', 'diesel'], pvtbus: [{ t60: 17, vmax: 95 }, 'bus', 'diesel'], pvtbus2: [{ t60: 17, vmax: 95 }, 'bus', 'diesel'],
+  scooter: [{ t60: 8.1, vmax: 83 }, 'bike'], commuter: [{ t60: 5.6, vmax: 108 }, 'bike'], streetbike: [{ t60: 5.3, vmax: 110 }, 'bike'], bullet: [{ t100: 15.5, vmax: 114 }, 'bike', 'bigtwin'],
+};
+for (const [t, [real, k, engine]] of Object.entries(STREET)) {
+  const d = TRAFFIC_VEHICLES[t], cal = CALIBRATION[t]; d.real = real; ride(d.params, k); d.params.engine = engine || 'petrol';
+  d.base = { ...d.params, maxSpeed: real.vmax / 3.6 }; Object.assign(d.params, { maxSpeed: real.vmax / 3.6 }); if (cal) { d.params.enginePower *= cal.power; d.params.launchG = cal.launchG; d.params.maxSpeed *= cal.vmax; }
+}
 
 export const UPGRADE_KEYS = ['engine', 'transmission', 'tires', 'brakes', 'suspension', 'nitrous'];
 export const UPGRADE_NAMES = { engine: 'Engine', transmission: 'Transmission', tires: 'Tires', brakes: 'Brakes', suspension: 'Suspension', nitrous: 'Nitrous' };

@@ -3,7 +3,7 @@
 import { shown } from '../story/Malayalam.js';
 const h = (tag, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; return e; };
 export class Subtitle {
-  constructor(settings) { this.settings = settings; const e = this.el = h('div', 'sub'); e.setAttribute('aria-live', 'polite'); this.b = h('b'); this.t = h('span'); this.s = h('small'); e.append(this.b, this.t, this.s); (document.getElementById('app') || document.body).appendChild(e); this.cue = null; this.by = null; }
+  constructor(settings) { this.settings = settings; const e = this.el = h('div', 'spoken'); e.setAttribute('aria-live', 'polite'); this.b = h('b'); this.t = h('span'); this.s = h('small'); e.append(this.b, this.t, this.s); (document.getElementById('app') || document.body).appendChild(e); this.cue = null; this.by = null; }
   show(speech, still) {
     const on = !!speech && this.settings.gameplay.subtitles !== false && !still, c = on ? speech.cue : null; if (c === this.cue) return; this.cue = c;
     if (!c) { this.el.classList.remove('on'); this.byT = performance.now(); return; }

@@ -99,6 +99,12 @@ export class Interiors {
   doorAt(x, z, yaw) {
     const col = this.game.world.collision;
     if (!col || this.active) return null;
+    // (a door somebody is sent to: anywhere before it will do, whichever way one faces. The mark on the ground is 1.4 m from
+    // the bank's wall: stood on it, or by the door with a shoulder to it, there was nothing on the screen)
+    for (const [c, cu] of this.custom || []) {
+      const k = cu.side[1] === '+' ? 1 : -1, p = cu.side[0] === 'x' ? [k * c.hx, cu.t] : [cu.t, k * c.hz], w = this._toWorld(c, p[0], p[1]);
+      if (Math.hypot(w[0] - x, w[1] - z) < 2.7) return { c, side: cu.side, t: cu.t };
+    }
     const tmp = this._tmp || (this._tmp = []);
     col.query(x - 1.5, z - 1.5, x + 1.5, z + 1.5, tmp);
     let best = null, bd = 1.05;
@@ -196,10 +202,13 @@ export class Interiors {
     for (const h of L) if (!S.has(h)) { h.group.traverse((o) => o.layers.enable(INDOOR)); S.add(h); }
   }
 
+  // how far (x, z) is out past the walls of the building one is in (less than nothing: inside them)
+  beyond(x, z) { const c = this.active?.c; if (!c) return -Infinity; const dx = x - c.cx, dz = z - c.cz; return Math.max(Math.abs(dx * c.cos - dz * c.sin) - c.hx, Math.abs(dx * c.sin + dz * c.cos) - c.hz); }
+
   // the player near the way out (the inside of the door they came in by)
   nearExit(x, z) {
     const A = this.active;
-    if (!A) return false;
+    if (!A || A.barred) return false;
     const p = this._toWorld(A.c, ...A.exit);
     return Math.hypot(x - p[0], z - p[1]) < 1.15;
   }
@@ -227,6 +236,10 @@ export class Interiors {
     }
     const A = this.active;
     if (!A) return;
+    // out past its walls, whichever way: outside, then. (Only the rooms are drawn while one's inside, and only F at the door
+    // counted as leaving: out through the bank's open door at a run - "Get out of the bank" - and there was nothing in the
+    // world but the crew, the bank's front room, and black)
+    if (this.game.onFoot.active && !this.pending && this.beyond(this.game.onFoot.state.x, this.game.onFoot.state.z) > 0.7) { this.leave(); return; }
     // left some other way (respawn, a loaded save, back in a car): gone
     if (Math.hypot(this.game.onFoot.state.x - A.c.cx, this.game.onFoot.state.z - A.c.cz) > 60 || !this.game.onFoot.active) { this.dispose(); return; }
     const night = env?.night ?? 0, day = 1 - night;

@@ -18,7 +18,7 @@ import { bus } from '../core/EventBus.js';
 import { CAST } from './StoryData.js';
 import { CrewMember } from './Crew.js';
 import { Cinema, titleCard } from './Cinema.js';
-import { findBank, refindBank, dressBank, buildBank, setVault, BankPeople } from '../world/Bank.js';
+import { findBank, refindBank, dressBank, buildBank, setVault, setDoor, BankPeople } from '../world/Bank.js';
 import { INDOOR } from '../world/Interiors.js';
 import { passengerProfile, interactionProfile } from '../vehicles/Interaction.js';
 import { wearMask, makeBag } from './HeistProps.js';
@@ -60,7 +60,9 @@ export class Heist {
     const g = this.g;
     g.lib.load(['scorpio', 'bolero'], 1);
     // a weekday morning, a clear sky
-    g.env.hour = 10.33; g.env.setWeather?.('clear');
+    // (whatever the player's clock setting says: by the 'real time' setting a new game came with, somebody starting it at
+    // eleven at night robbed the bank at '10:20 AM' in the dark. The clock is the story's until it's over: dispose)
+    g.env.setTimeMode('cycle'); g.env.hour = 10.33; g.env.setWeather?.('clear');
     this.go('load');
   }
 
@@ -245,7 +247,8 @@ export class Heist {
   _approach() {
     const g = this.g, s = this.of.state, site = this.site;
     // back in the car: the crew waits
-    if (!this.of.active) { this.obj('Not yet. Get out and go into the <b>bank</b>.'); for (const c of this.crew) if (c.mode === 'follow') c.stand(); return; }
+    if (!this.of.active) { this._sat = true; this.obj('Not yet. Get out and go into the <b>bank</b>.'); for (const c of this.crew) if (c.mode === 'follow') c.stand(); return; }
+    if (this._sat) { this._sat = false; this.obj('Go into the <b>bank</b> with Leena and Sajan.'); }
     if (this.crew.some((c) => c.mode === 'stand')) for (const c of this.crew) if (c.mode === 'stand') c.follow();
     // masks at the door
     const d = Math.hypot(s.x - site.door.x, s.z - site.door.z);
@@ -256,9 +259,9 @@ export class Heist {
       this.leena.setMask('minukku'); this.sajan.setMask('kathi');
       this.leena.setGun(true); this.sajan.setGun(true);
     }
-    // inside (the player walked through the door: Interiors built the branch with our layout)
+    // inside (the player walked through the door: Interiors built the branch with our layout). Nobody out again till it's done
     const A = g.interiors.active;
-    if (A?.type === 'bank') { this.layout = A; this.go('holdup'); }
+    if (A?.type === 'bank') { this.layout = A; setDoor(A, true); this.go('holdup'); }
   }
 
   // the branch itself, built when the player walks in (also called again after a retry)
@@ -340,8 +343,10 @@ export class Heist {
     const M = this.layout.marks, s = this.of.state, man = this.people.manager;
     if (!man) { this.go('keys'); return; }
     this.target = { x: man.x, z: man.z, y: this.layout.floor };
-    const d = Math.hypot(man.x - s.x, man.z - s.z);
-    if (d < 1.7) {
+    const d = Math.hypot(man.x - s.x, man.z - s.z), cd = M.cabinDoor;
+    // (across his desk as well, from inside the cabin: the prompt only came to who squeezed round behind it)
+    const inside = (s.x - cd.x) * Math.sin(cd.yaw) + (s.z - cd.z) * Math.cos(cd.yaw) > 0.8;
+    if (d < 1.7 || (d < 2.9 && inside)) {
       this.prompt = 'press <span class="key">E</span> to grab the <b>manager</b>';
       if (input.consume('event')) {
         this.prompt = null;
@@ -434,6 +439,7 @@ export class Heist {
   _exitStart() {
     this.prompt = null;
     this.obj('Get <b>out</b> of the bank.');
+    if (this.layout) setDoor(this.layout, false);
     for (const c of this.crew) c.follow();
     this.leena.aimAt = null; this.sajan.aimAt = null;
   }
@@ -448,6 +454,7 @@ export class Heist {
 
   // --- the police coming; Sajan splits, Leena into the car with you
   _escapeStart() {
+    this.meter(null);   // (the countdown was to the police reaching the bank: it stood there all through the chase)
     const g = this.g, site = this.site;
     g.police.bustHold = true;
     g.police.startPursuit(3, 'bank robbery');
@@ -657,6 +664,7 @@ export class Heist {
     if (this.site && g.interiors.custom) g.interiors.custom.delete(this.site.c);
     if (g.interiors.active?.type === 'bank') { if (g.onFoot.active) g.interiors.leave(); else g.interiors.dispose(); }
     g.police.bustHold = false;
+    g.applyTime?.();   // (the player's own clock again)
     this.offCool?.();
     this.story._meter(null); this.prompt = null; this.target = null; this.story.dest.visible = false;
     // the getaway car: Babu's now (gone) unless the player still sits in it

@@ -519,16 +519,21 @@ export function buildBank(I, c, door, opts = {}) {
     vaultIn: M(vdu, (wb + DEP) / 2 + 0.1, -0.2, 1), staffMid: M(0, (wc + cDepth + wb) / 2),
     racks: racks.map((r) => (r.rot ? M(r.u + 0.75, r.w, -1, 0) : M(r.u, r.w - 0.75, 0, 1))),
   };
+  // the doorway stands open: a solid thing across it while the job's on (setDoor), nothing once it's time to go
+  const doorCol = (() => { const n = colliders.length; solidUW(-0.9, 0.9, -0.22, -0.02, H); return colliders.splice(n, 1)[0]; })();
   // the way out: inside the door; out to the pavement
   const spawn = L(0, 0.8), exit = L(0, 0.4);
   const outLocal = L(0, -1.0);
   return {
     c, group, colliders, floor: B.floor, ceil: B.ceil, type: 'bank', title: 'Kayal Mercantile Bank', rooms: [],
     spawn, spawnYaw: Math.atan2(nx, nz), exit, outside: outLocal, outYaw: Math.atan2(onx, onz),
-    marks, vault: { pivot: vaultPivot, collider: vaultCol, open: 0 }, U, DEP, wc, wb,
+    marks, vault: { pivot: vaultPivot, collider: vaultCol, open: 0 }, doorCol, open: true, U, DEP, wc, wb,
     tick: null, dispose: null,
   };
 }
+
+// the front door barred (nobody leaves in the middle of it), or free to run out of
+export function setDoor(layout, barred) { const i = layout.colliders.indexOf(layout.doorCol); if (barred && i < 0) layout.colliders.push(layout.doorCol); else if (!barred && i >= 0) layout.colliders.splice(i, 1); layout.barred = barred; }
 
 // open the strongroom door (k 0..1 of the swing; past half way its collider goes)
 export function setVault(layout, k) {

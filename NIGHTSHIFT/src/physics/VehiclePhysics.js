@@ -8,6 +8,16 @@ import { clamp, lerp, sign, approach } from '../core/util.js';
 import { obbOverlap, contactPoint } from './Collision.js';
 
 const G = 9.81;
+// What an engine gives from idling to its red line, as a share of its best: its pull (torque) at each tenth of the revs,
+// times the revs. (It was nearly the same all the way: a car pulled like an electric one, no surge, no gear to hear and feel)
+const pull = (...T) => { const P = T.map((t, i) => t * i / 10), m = Math.max(...P); return (x) => { const k = Math.min(Math.max(x, 0.12), 1) * 10, i = Math.min(9, Math.floor(k)); return (P[i] + (P[i + 1] - P[i]) * (k - i)) / m * (x > 1 ? 0.2 : 1); }; };
+const PULL = {
+  petrol: pull(0.6, 0.7, 0.8, 0.88, 0.94, 0.98, 1, 0.99, 0.96, 0.9, 0.8),       // an ordinary four
+  revs: pull(0.5, 0.55, 0.62, 0.7, 0.78, 0.86, 0.93, 0.98, 1, 0.97, 0.88),       // one that wakes up high: a VTEC, a superbike
+  turbo: pull(0.4, 0.45, 0.62, 0.9, 1, 1, 0.99, 0.95, 0.88, 0.8, 0.68),
+  bigtwin: pull(0.7, 0.8, 0.92, 0.98, 1, 1, 0.97, 0.92, 0.85, 0.76, 0.65),       // a long-stroke single or twin, a big V8
+  diesel: pull(0.4, 0.5, 0.75, 0.96, 1, 1, 0.98, 0.9, 0.78, 0.62, 0.42),
+};
 const DROOP = 0.12, BUMP = 0.085, CRUSH = 0.17; // the springs' travel down and up from rest, and the very end of it, m
 const NO_CONTROL = Object.freeze({ throttle: 0, brake: 0, steer: 0, handbrake: 0, nitro: false });
 const TMP = [];
@@ -79,7 +89,14 @@ export class VehiclePhysics {
     // aerodynamic drag chosen so power-limited top speed equals maxSpeed
     p.cd = p.drag > 0 ? p.drag : p.powerW * 0.93 / (p.maxSpeed ** 3);
     p.hx = p.width / 2; p.hz = p.length / 2;
-    p.suspOmega = p.suspensionStrength * Math.PI * 2;
+    // the springs: how often a second the body bounces on them, how soon that dies away (a damper's share of what would stop
+    // it dead), how far it leans in a corner and dives under the brakes, degrees per g, and how far a wheel can travel up
+    // and down. Each kind of vehicle its own (VehicleCatalog's RIDE); better springs from the garage make it stiffer
+    const stiffer = p.ride ? p.suspensionStrength / (p.ride.of ?? p.suspensionStrength) : 1, q = p.ride || { hz: p.suspensionStrength * 0.72, zeta: p.suspensionDamping * 0.75, lean: 4.4 * 2.2 / p.suspensionStrength, dive: 3 * 2.2 / p.suspensionStrength };
+    p.suspOmega = q.hz * Math.sqrt(stiffer) * Math.PI * 2; p.zeta = Math.min(0.75, q.zeta * 1.3 * Math.sqrt(stiffer));   // (1.3: the wheel's own give, and a damper soft on the way up, take that much)
+    p.leanG = q.lean / stiffer * Math.PI / 180 / G; p.diveG = q.dive / stiffer * Math.PI / 180 / G;
+    p.bump = q.bump ?? BUMP; p.droop = q.droop ?? DROOP;
+    p.pull = PULL[p.engine] || PULL.petrol;
   }
 
   setParams(params) { Object.assign(this.p, params); this.derive(); }
@@ -188,7 +205,7 @@ export class VehiclePhysics {
     s.rpm = clamp(lerp(s.rpm, targetRpm, 1 - Math.exp(-dt * 18)), p.idle * 0.9, p.redline * 1.02);
     // torque curve shape (normalized)
     const x = s.rpm / p.redline;
-    const curve = clamp(0.55 + 0.75 * x - 0.45 * x * x, 0.35, 1) * (x > 1 ? 0.2 : 1);
+    const curve = p.pull(x);
     let power = p.powerW * curve * (1 - dmg * 0.35) * (wantNitro ? 1 + p.nitroPower : 1);
     let Fdrive = 0;
     if (s.onGround) {
@@ -396,14 +413,13 @@ export class VehiclePhysics {
     }
     // the ground the wheels stand on, as a plane: its slope along and across, its height under the middle
     const tp = clamp(pf / this.varF, -0.7, 0.7), tr = this.varL > 1e-4 ? clamp(rl / this.varL, -0.6, 0.6) : 0, hg = mean - tp * this.fMean;
-    const w = p.suspOmega, w2 = w * w, stiff = (p.suspensionStrength || 2.2) / 2.2;
+    const w = p.suspOmega, w2 = w * w;
     if (!this.tyreH) { // just put down: standing on its wheels, at rest
       this.tyreH = gh.slice(); s.y = Math.abs(s.y - hg) < 1.5 ? hg : s.y; this.pitchA = Math.atan(tp); this.rollA = Math.atan(tr); this.vUp = this.pitchVel = this.rollVel = 0; this.load = 1;
     }
     this.grade += (Math.atan(tp) - this.grade) * Math.min(1, dt * 10); this.bank += (Math.atan(tr) - this.bank) * Math.min(1, dt * 10);
-    // softer, GTA-like body: visible roll into corners (up to ~7 deg), dive and squat, a slight sway; stiffer
-    // suspension (car setup / upgrades) = less of it, quicker and better damped
-    const kp = 85 * stiff, cp = 2 * 0.46 * Math.sqrt(kp), z = 2 * p.suspensionDamping * w;
+    // (nose and lean rock a little quicker than the whole body bounces, as on real cars, and are held a little better)
+    const kp = w2 * 1.3, cp = 2 * Math.min(0.7, p.zeta * 1.25) * Math.sqrt(kp), z = 2 * p.zeta * w, BUMPS = p.bump, HANG = p.droop;
     const sP = Math.sin(this.pitchA), cP = Math.cos(this.pitchA), sR = Math.sin(this.rollA), cR = Math.cos(this.rollA), TH = this.tyreH;
     const smooth = 1 - Math.exp(-dt * 55), wasGround = s.onGround;
     let F = 0, Tp = 0, Tr = 0, touching = 0, deep = 0, vg = 0;
@@ -414,11 +430,12 @@ export class VehiclePhysics {
       const up = clamp((TH[i] - was) / dt, -7, 7), body = s.y + h.f * sP + h.l * sR, x = TH[i] - body;
       s.wheelComp[i] = x; vg += up * h.share;
       if (gh[i] - body > deep) deep = gh[i] - body;
-      if (x < -DROOP) continue;                                  // (hanging: the road is further down than it reaches)
+      if (x < -HANG) continue;                                  // (hanging: the road is further down than it reaches)
       touching++;
       const v = up - (this.vUp + h.f * cP * this.pitchVel + h.l * cR * this.rollVel);
-      let a = G + w2 * x + z * (v > 0 ? v / (1 + v * 0.45) : v);  // (a damper gives on a sharp blow, or a kerb would throw the car)
-      if (x > BUMP) a += (x - BUMP) * w2 * 5;                    // on the bump stop
+      // (a damper holds the spring back harder than the wheel: soft on the way up, so a bump is swallowed, firm on the way out)
+      let a = G + w2 * x + z * (v > 0 ? v * 0.72 / (1 + v * 0.45) : v * 1.28);
+      if (x > BUMPS) a += (x - BUMPS) * (w2 * 5 + (x - BUMPS) * 3000);                    // on the bump stop
       if (a <= 0) continue;                                      // (a tyre can't pull the car down)
       a *= h.share; F += a; Tp += a * h.f; Tr += a * h.l;
     }
@@ -453,14 +470,14 @@ export class VehiclePhysics {
     this.pitchVel = clamp(this.pitchVel + aP * dt, -4, 4); this.rollVel = clamp(this.rollVel + aR * dt, -4, 4);
     this.pitchA = clamp(this.pitchA + this.pitchVel * dt, -0.75, 0.75); this.rollA = clamp(this.rollA + this.rollVel * dt, -0.6, 0.6);
     // and on top of it the sway the driver makes: squat and dive with the pedals, roll in the corners
-    const pitchT = s.onGround ? clamp(this.axPrev * 0.0058 / stiff, -0.075, 0.06) : 0, rollT = s.onGround ? clamp(this.ayPrev * 0.0078 / stiff, -0.12, 0.12) : 0;
+    const pitchT = s.onGround ? clamp(this.axPrev * p.diveG, -0.085, 0.07) : 0, rollT = s.onGround ? clamp(this.ayPrev * p.leanG, -0.13, 0.13) : 0;
     this.swayPV += (kp * (pitchT - this.swayP) - cp * this.swayPV) * dt; this.swayP = clamp(this.swayP + this.swayPV * dt, -0.25, 0.25);
     this.swayRV += (kp * (rollT - this.swayR) - cp * this.swayRV) * dt; this.swayR = clamp(this.swayR + this.swayRV * dt, -0.25, 0.25);
     if (p.bike) this._bikeAttitude(dt); else { s.pitch = this.pitchA + this.swayP; s.roll = this.rollA + this.swayR; }
     // where each wheel is drawn, above or below its place in a car standing level at s.y: on the ground under it, or
     // hanging at the end of its spring
     const qP = Math.sin(p.bike ? this.pitchA + this.swayP * 0.5 : s.pitch), qR = p.bike ? 0 : Math.sin(s.roll);
-    for (let i = 0; i < n; i++) s.wheelOff[i] = Math.max(gh[i], s.y + H[i].f * qP + H[i].l * qR - DROOP) - s.y;
+    for (let i = 0; i < n; i++) s.wheelOff[i] = Math.max(gh[i], s.y + H[i].f * qP + H[i].l * qR - HANG) - s.y;
     s.groundY = hg;
   }
 

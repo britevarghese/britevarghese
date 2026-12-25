@@ -269,7 +269,10 @@ export class HUD {
     g.beginPath(); g.arc(cx, cy, W / 2 - 1, 0, Math.PI * 2); g.clip();
     g.fillStyle = '#0a0e12'; g.fillRect(0, 0, W, H);
     g.translate(cx, cy);
-    g.rotate(s.yaw); // heading up
+    // the way one looks is up, as on any road with the map held before one: what's to the right on the screen is to the right
+    // on it. (It was the way the body faces: on foot, run to the side or turned round, the map swung about by itself)
+    const cm = game.camera?.matrixWorld?.elements, up = cm && Math.hypot(cm[8], cm[10]) > 0.2 ? Math.atan2(-cm[8], -cm[10]) : s.yaw;
+    g.rotate(up);
     // map image: world point (x,z) -> map px ((x+WH)*S, (WH-z)*S); we want player at origin
     const k = scale / MAP_SCALE;
     g.scale(k, k);
@@ -311,7 +314,7 @@ export class HUD {
     for (const r of game.net?.remotes?.values() || []) {
       const dx = r.x - s.x, dz = r.z - s.z, dist = Math.hypot(dx, dz);
       // world -> minimap (heading up; +x is west, drawn to the left)
-      let mx = -(dx * Math.cos(s.yaw) - dz * Math.sin(s.yaw)) * scale, my = -(dx * Math.sin(s.yaw) + dz * Math.cos(s.yaw)) * scale;
+      let mx = -(dx * Math.cos(up) - dz * Math.sin(up)) * scale, my = -(dx * Math.sin(up) + dz * Math.cos(up)) * scale;
       const rr = Math.hypot(mx, my), lim = W / 2 - W * 0.07, out = rr > lim;
       if (out) { mx *= lim / rr; my *= lim / rr; }
       const tracked = game.gps?.friend === r.id, col = friendColor(r.id), R = W * (tracked ? 0.06 : 0.05);
@@ -326,7 +329,7 @@ export class HUD {
         g.lineWidth = 4; g.strokeStyle = 'rgba(10,14,18,0.9)'; g.strokeText(t, ix, iy); g.fillStyle = col; g.fillText(t, ix, iy);
       } else {
         // their heading, turned into the minimap's frame (it turns with you)
-        g.save(); g.rotate(s.yaw - (r.yaw ?? s.yaw));   // (the minimap is mirrored: x is west)
+        g.save(); g.rotate(up - (r.yaw ?? up));   // (the minimap is mirrored: x is west)
         g.fillStyle = col; g.strokeStyle = '#0a0e12'; g.lineWidth = 2;
         g.beginPath(); g.moveTo(0, -R * 1.5); g.lineTo(R, R * 0.8); g.lineTo(0, R * 0.35); g.lineTo(-R, R * 0.8); g.closePath(); g.fill(); g.stroke();
         g.restore();
@@ -335,8 +338,13 @@ export class HUD {
       }
       g.restore();
     }
-    // player arrow (always up): large, bright, outlined and glowing so it reads on any map colour
-    g.save(); g.translate(cx, cy);
+    // where one is to go, when it's further off than the map reaches: at its rim, on the side it lies
+    for (const b of [...(game.story?.blips() || []), ...(game.jobs?.blips() || []), ...(!game.story?.active && !game.jobs?.active && game.gps?.route?.length ? [{ x: game.gps.x, z: game.gps.z, color: '#37e2ff', go: true }] : [])]) {
+      if (!b.go) continue; const dx = b.x - s.x, dz = b.z - s.z, mx = -(dx * Math.cos(up) - dz * Math.sin(up)) * scale, my = -(dx * Math.sin(up) + dz * Math.cos(up)) * scale, rr = Math.hypot(mx, my), lim = W / 2 - W * 0.06; if (rr <= lim) continue;
+      g.save(); g.translate(cx + mx * lim / rr, cy + my * lim / rr); g.rotate(Math.atan2(my, mx)); g.fillStyle = b.color; g.strokeStyle = '#0a0e12'; g.lineWidth = Math.max(2, W * 0.012); g.beginPath(); g.moveTo(W * 0.05, 0); g.lineTo(-W * 0.03, -W * 0.042); g.lineTo(-W * 0.03, W * 0.042); g.closePath(); g.stroke(); g.fill(); g.restore();
+    }
+    // player arrow (the way one faces; up, looking straight ahead): large, bright, outlined and glowing so it reads on any map colour
+    g.save(); g.translate(cx, cy); g.rotate(up - (s.yaw ?? up));
     g.shadowColor = 'rgba(55,226,255,0.9)'; g.shadowBlur = W * 0.05;
     g.fillStyle = '#ffffff'; g.strokeStyle = '#0a0e12'; g.lineWidth = Math.max(2, W * 0.018); g.lineJoin = 'round';
     g.beginPath(); g.moveTo(0, -W * 0.085); g.lineTo(W * 0.058, W * 0.06); g.lineTo(0, W * 0.032); g.lineTo(-W * 0.058, W * 0.06); g.closePath();
@@ -348,7 +356,7 @@ export class HUD {
     g.strokeStyle = game.police?.inPursuit ? (blink ? 'rgba(255,61,90,0.8)' : 'rgba(60,100,255,0.8)') : 'rgba(255,255,255,0.15)';
     g.lineWidth = W * 0.02; g.beginPath(); g.arc(cx, cy, W / 2 - W * 0.01, 0, Math.PI * 2); g.stroke();
     // N marker
-    const na = s.yaw - Math.PI / 2;
+    const na = up - Math.PI / 2;
     g.fillStyle = '#ff3d5a'; g.font = `700 ${Math.round(W * 0.07)}px Segoe UI, Arial`; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText('N', cx + Math.cos(na) * W * 0.42, cy + Math.sin(na) * W * 0.42);
     void formatTime;

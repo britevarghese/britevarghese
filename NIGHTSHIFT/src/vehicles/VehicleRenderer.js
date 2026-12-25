@@ -124,7 +124,7 @@ const plateSeed = (id) => { let h = 7; for (const ch of String(id)) h = (Math.im
 // the models that carry an added light bar: the roof's height under its feet, and how far out the doors are at the
 // height of the lettering, in metres (measured with rays; done as each one was made, it took 40 ms, a stutter whenever
 // an ambulance set out)
-const LIGHTBAR_FITS = { kl_bolero: { roof: 1.68, door: 0.783 }, kl_ertiga: { roof: 1.62, door: 0.826 } };
+const LIGHTBAR_FITS = { traffic_truck: { roof: 2.62, z: 2.45, bare: true }, kl_bolero: { roof: 1.68, door: 0.783 }, kl_ertiga: { roof: 1.62, door: 0.826 } };
 
 export class VehicleRenderer {
   // opts: {lod: 'full'|'auto', headlights: 0..2 spotlights, police: bool, shadow: bool}
@@ -183,7 +183,7 @@ export class VehicleRenderer {
     if (this.bike) this._rider();
     this._lights();
     this._shadowBlob();
-    if (opts.police) this._policeLights(opts.police === 'ambulance');
+    if (opts.police) this._policeLights(opts.police === 'ambulance' || opts.police === 'fire');
     this.variants = {};
     lod0.traverse((o) => { const m = /^(spoiler|hood|bumper)_(\d)/.exec(o.name); if (m) (this.variants[m[1]] ||= []).push({ o, v: +m[2] }); });
     this.applyCustom({ spoiler: 0, hood: 0, bumper: 0 });
@@ -567,7 +567,7 @@ export class VehicleRenderer {
       const W = Math.min(1.3, (box.max.x - box.min.x) * 0.72), barZ = c.z + (box.max.z - box.min.z) * 0.05, y = box.min.y + (box.max.y - box.min.y) * 0.45;
       // (on the bounds' top, the ambulance's bar stood 30 cm over the roof, as high as its aerial)
       const fit = LIGHTBAR_FITS[this.modelId] || { roof: box.max.y, door: (box.max.x - box.min.x) / 2 * 0.9 };
-      lb = { position: new THREE.Vector3(0, fit.roof + 0.06, barZ) };
+      lb = { position: new THREE.Vector3(0, fit.roof + 0.06, fit.z ?? barZ) };
       if (!ambulance) this._policeWhite();   // (before the bar goes on: it turned the red and blue lenses white too)
       const bar = new THREE.Group();
       // an LED bar the way Kerala Police jeeps carry them: a long black housing on two feet across the roof, red lenses
@@ -587,7 +587,7 @@ export class VehicleRenderer {
       // windows, tyres and trim kept; 'KERALA POLICE' on the doors, flat against the side there
       // (an ambulance: painted by whoever sends it, not turned white here - it went black, 'KERALA POLICE' on its doors)
       const word = new THREE.MeshStandardMaterial({ map: ambulance ? wordTexture('AMBULANCE', '#b3121a') : wordTexture('KERALA POLICE', '#14306e', '#ecece6'), roughness: 0.5, metalness: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
-      for (const sd of [1, -1]) {
+      if (!fit.bare) for (const sd of [1, -1]) {
         const t = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.19), word); t.rotation.y = sd * Math.PI / 2; t.position.set(sd * (fit.door + 0.012), y, c.z - 0.1); this.body.add(t);
       }
     }

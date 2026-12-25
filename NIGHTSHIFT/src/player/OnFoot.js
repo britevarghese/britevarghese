@@ -453,7 +453,13 @@ export class OnFoot {
   }
 
   // turn a traffic car into a drivable vehicle at the same spot; the driver bails out and runs
-  _jack(c) {
+  // The car in the street one stands beside, made ready as one's own - its close-up model, its paint, its shaders - while
+  // one is still walking up to it: made at the press of F it was a stall just when the hand should go to the door
+  _prepare(c, dt) {
+    const P = this.prep; if (P?.c === c) { if (!P.v && c && (P.t += dt) > 0.12 && !this.inter.busy) { P.v = this._make(c); if (P.v) this.game.warm?.(P.v.renderer.group); } return; }
+    if (P?.v) P.v.dispose(); this.prep = c ? { c, t: 0, v: null } : null;
+  }
+  _make(c) {
     const g = this.game, def = TRAFFIC_VEHICLES[c.type];
     if (!def || !g.lib.has(c.type)) return null;
     const v = new Vehicle({ carId: c.type, params: { ...def.params }, world: g.world, lib: g.lib, role: 'player', carType: def.carType, renderOpts: { headlights: g.preset.headlightSpots, shadow: g.preset.shadows !== 'off', lodDistance: 1e9, plate: c.plate ?? plateFor(c.type, c.id) } });
@@ -465,6 +471,11 @@ export class OnFoot {
     if (own) repaint(c.type, Object.values(v.renderer.mats), c.color);
     { const m = nameMesh(c.type, c.name); if (m) v.renderer.body.add(m); }
     v.renderer.enableDents?.();
+    return v;
+  }
+  _jack(c) {
+    const g = this.game, def = TRAFFIC_VEHICLES[c.type], v = (this.prep?.c === c && this.prep.v) || this._make(c); if (!v) return null;
+    if (this.prep) { if (this.prep.v && this.prep.v !== v) this.prep.v.dispose(); this.prep = null; }
     g.scene.add(v.renderer.group);
     v.place(c.x, c.z, c.yaw);
     v.stolen = true;
@@ -764,10 +775,12 @@ export class OnFoot {
       const out = I.nearExit(s.x, s.z);
       g.hud.setPrompt(out ? 'press <span class="key">F</span> / <span class="key">Y</span> to go outside' : null);
       if (out && input.consume('enter')) I.blink(() => I.leave());
+      // (through a door that stands open: just walked out of)
+      else if (I.active.open && !I.active.barred && !I.pending && I.beyond(s.x, s.z) > -0.28) I.blink(() => I.leave());
       return;
     }
     // enter a vehicle
-    const near = this.nearestVehicle();
+    const near = this.nearestVehicle(); this._prepare(near?.kind === 'traffic' ? near.ref : null, dt);
     const what = { traffic: `steal this ${vehicleWord(near?.ref.type)}`, police: 'steal the police car', rival: 'take their car', remote: `take ${g.net?.names.get(near?.ref.owner) || 'their'}'s ${vehicleWord(near?.ref.carId)}` }[near?.kind] || 'get in';
     // or a building: walk up to a wall
     let door = !near && I ? I.doorAt(s.x, s.z, s.yaw) : null;

@@ -124,7 +124,8 @@ export class TrafficManager {
   }
 
   setRenderer(r) { this.renderer = r; }
-  get maxCars() { return Math.round(this.preset.traffic * this.density * Math.min(1.8, 1 + 0.45 * this.foci.length)); }
+  // (at least enough of them that a road is never empty for long)
+  get maxCars() { return this.density <= 0 ? 0 : Math.max(this.world.kerala ? Math.min(9, this.preset.traffic) : 0, Math.round(this.preset.traffic * this.density * Math.min(1.8, 1 + 0.45 * this.foci.length))); }
 
   pickType(lane) {
     const R = this.R;
@@ -329,10 +330,12 @@ export class TrafficManager {
     this.clock = (this.clock || 0) + dt; this.yours = playerVehicle; this.dyn = dynamic;
     const R = this.R;
     // spawn / despawn (around us and around the other players whose traffic we run)
+    // (those parked at the roadside aren't the traffic: counted in, on a low setting at night they were all there was)
+    let onRoad = 0; for (let i = 0; i < this.cars.length; i++) if (this.cars[i].state !== 'parked') onRoad++;
     const max = this.maxCars, foci = this.foci;
-    for (let k = 0; k < 3 && this.cars.length < max; k++) {
+    for (let k = 0; k < 3 && onRoad < max; k++) { const was = this.cars.length;
       const f = foci.length && (this.frame + k) % (foci.length + 1) ? foci[(this.frame + k) % (foci.length + 1) - 1] : focus;
-      this.spawnNear(f.x, f.z, this.cars.length < max * 0.5 ? 45 : 80, 240, f === focus ? forward : null, dynamic);
+      this.spawnNear(f.x, f.z, onRoad < max * 0.5 ? 45 : 80, 240, f === focus ? forward : null, dynamic); onRoad += this.cars.length - was;
     }
     this.rings ||= { n: 0, freed: 0 }; this._unlock(dt);
     // how long each of the player's, the police's, the racers' vehicles has stood still (traffic goes round one
@@ -350,13 +353,13 @@ export class TrafficManager {
       let dm = d;
       for (let _u2 = 0; _u2 < foci.length; _u2++) { const f = foci[_u2]; dm = Math.min(dm, hyp(c.x - f.x, c.z - f.z)); }
       // cars left well behind are recycled so the budget stays around (and ahead of) the player
-      const behind = forward && dm === d && d > 150 && ((c.x - focus.x) * forward.x + (c.z - focus.z) * forward.z) / d < -0.4 && this.cars.length >= max * 0.8;
+      const behind = forward && dm === d && d > 150 && ((c.x - focus.x) * forward.x + (c.z - focus.z) * forward.z) / d < -0.4 && onRoad >= max * 0.8;
       if (c.incident) continue; // an accident scene stays until it is cleared
       // gridlock relief: a car stuck for a long while out of the player's sight quietly goes (another spawns)
       // (and one stuck longer still, behind the camera or well off to its side even if near: queued for minutes
       // behind the player's car stopped in a narrow street, the queue backed into the junction and locked it)
       if (c.state === 'drive') { c.stuckT = c.v < 0.3 && !c.dwell ? (c.stuckT || 0) + dt : 0; if ((c.stuckT > 25 && dm > 45 && !this._inView(c)) || (c.stuckT > 40 && this._behindCam(c))) { this.remove(c); continue; } }
-      if (c.path?.dead || dm > 310 || behind || (c.state === 'wreck' && dm > 120) || this.cars.length > max + 4 && dm > 200 || (this.cars.length > max + 2 && dm > 110 && c.state === 'drive' && !this._inView(c))) this.remove(c);  // (the roads empty out as night falls)
+      if (c.path?.dead || dm > 310 || behind || (c.state === 'wreck' && dm > 120) || (onRoad > max + 4 && dm > 200) || (onRoad > max + 2 && dm > 110 && c.state === 'drive' && !this._inView(c))) this.remove(c);  // (the roads empty out as night falls)
     }
     // sort occupancy
     for (let _u3 = 0; _u3 < this.cars.length; _u3++) { const c = this.cars[_u3]; if (c.path) c.path._sorted = false; }

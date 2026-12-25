@@ -389,10 +389,10 @@ export class VehicleInteraction {
     const st = this.st;
     if (!st) return;
     if (!st.v.renderer || st.v.gone) { this._detach(); this.st = null; return; }
-    // brisk, as in GTA: about two seconds from the door to driving away (it took four and more), and out again.
-    // (At 1.8x the whole sit-down took a third of a second: it read as a jump into the seat)
-    if (st.mode === 'enter' && st.phase !== 'approach') dt *= 1.4;
-    else if (st.mode === 'exit') dt *= 1.5;
+    // brisk, as in GTA: at a run to the door, a second from there to having the wheel, the legs and the door coming in as
+    // the car pulls away (F to driving took 2.8 s stood at the door, 5.2 s from the other side: like something stuck)
+    if (st.mode === 'enter' && st.phase !== 'approach') dt *= 1.45;
+    else if (st.mode === 'exit') dt *= 1.9;
     st.t += dt; st.T += dt;
     if (st.mode === 'enter') this._enter(dt, input);
     else if (st.mode === 'exit') this._exit(dt, input);
@@ -418,13 +418,13 @@ export class VehicleInteraction {
   _standY() { const h = this.human; return this._g() + (h.standH || h.hipH * 0.96 || 0.9); }
 
   // walking along the route to the door, with the normal locomotion
-  _walk(dt, target, speedMax, stop = true) {
+  _walk(dt, target, speedMax, stop = true, brisk = false) {
     const s = this.of.state, w = this._toWorld(this.st.v, target, _b);
     const dx = w.x - s.x, dz = w.z - s.z, d = Math.hypot(dx, dz);
-    const sp = stop ? Math.min(speedMax, d * 2.2 + 0.25) : speedMax;   // slows to a stop on arrival (at the door only)
+    const sp = stop ? Math.min(speedMax, brisk ? d * 6 + 0.8 : d * 2.2 + 0.25) : speedMax;   // slows to a stop on arrival (at the door only)
     if (d > 0.04) { s.x += dx / d * Math.min(sp * dt, d); s.z += dz / d * Math.min(sp * dt, d); }
     let dy = Math.atan2(dx, dz) - s.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
-    if (d > 0.15) s.yaw += dy * Math.min(1, dt * 9);
+    if (d > 0.15) s.yaw += dy * Math.min(1, dt * (brisk ? 14 : 9));
     s.speed = d > 0.04 ? sp : 0; s.vx = s.vz = 0;
     s.y = this.of._ground(s.x, s.z);
     return d;
@@ -432,7 +432,7 @@ export class VehicleInteraction {
 
   _enter(dt, input) {
     const st = this.st, v = st.v, P = st.P, s = this.of.state, h = this.human, fy = this._footY();
-    v.controls.handbrake = 1; v.controls.throttle = 0;
+    if (!st.mine) { v.controls.handbrake = 1; v.controls.throttle = 0; }
     const ic = input?.controls;
     // once in the seat, the gas pedal hurries the rest along (legs in, the door pulled shut) rather than skipping it:
     // the legs jumped inside and the door slammed in the same frame
@@ -440,10 +440,13 @@ export class VehicleInteraction {
     switch (st.phase) {
       case 'approach': {
         // the player can give up by walking away
-        if (ic && Math.hypot((ic.throttle || 0) - (ic.brake || 0), ic.steer || 0) > 0.5 && st.t > 0.4) { this._cancel(); return; }
+        // (by a new push of the keys: running up to a car one still holds them down as F is pressed, and 0.4 s later that was
+        // taken for a change of mind - F did nothing, time after time)
+        const mag = ic ? Math.hypot((ic.throttle || 0) - (ic.brake || 0), ic.steer || 0) : 0; if (mag < 0.2) st.let = true;
+        if (mag > 0.5 && st.let && st.t > 0.25) { this._cancel(); return; }
         const far = st.route.length - st.ri > 2;
-        const last = st.ri >= st.route.length - 1, d = this._walk(dt, st.route[st.ri], far ? 4.4 : 2.4, last);   // (a quick jog round to the door)
-        if (d < (st.ri < st.route.length - 1 ? 0.35 : 0.06)) { if (++st.ri >= st.route.length) this._next('align'); }
+        const last = st.ri >= st.route.length - 1, d = this._walk(dt, st.route[st.ri], far ? 5.8 : 4.6, last, true);   // (a quick jog round to the door)
+        if (d < (st.ri < st.route.length - 1 ? 0.45 : 0.1)) { if (++st.ri >= st.route.length) this._next('align'); }
         if (st.t > 12) { this._cancel(); return; }
         this.of._pose(dt);
         return;
@@ -451,16 +454,16 @@ export class VehicleInteraction {
       case 'align': {
         // settle on the spot, turning to face the door handle (feet stay planted; the yaw eases round)
         const H = P.kind === 'bike' ? this._toWorld(v, _c.set(P.entry.x, 0, P.entry.z + 5), _c) : this._toWorld(v, P.handle, _c);
-        this._walk(dt, P.entry, 0.6);
+        this._walk(dt, P.entry, 1);
         let dy = Math.atan2(H.x - s.x, H.z - s.z) - s.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
-        s.yaw += dy * Math.min(1, dt * 7); s.speed = 0;
+        s.yaw += dy * Math.min(1, dt * 16); s.speed = 0;
         this.of._pose(dt);
-        if (st.t > 0.3 && Math.abs(dy) < 0.12) {
+        if (st.t > 0.1 && Math.abs(dy) < 0.25) {
           this._attach(v);
           st.local = this._localPose();            // where the hips / facing are now, in vehicle space
           if (P.kind === 'bike') { this._next('mountReach'); }
           else if (P.kind === 'auto') { this._next('step'); h.play('sitEnter', { rate: 1.1, hold: true, fade: 0.2 }); }
-          else { this._next('reach'); h.play('interact', { rate: 1.5, fade: 0.15 }); }
+          else { this._next('reach'); h.play('interact', { rate: 2.2, fade: 0.1 }); }
         }
         return;
       }
@@ -515,21 +518,21 @@ export class VehicleInteraction {
       }
       case 'reach': {
         // hand to the handle, the door swings open, the hand rides it out a little
-        const T = 0.75;
-        if (!st.opened && st.t > 0.32) { st.opened = true; this._door(v, P.door.side, true); }
+        const T = 0.46;
+        if (!st.opened && st.t > 0.16) { st.opened = true; this._door(v, P.door.side, true); }
         const hand = this._handleNow(v, P);
         this._poseLocal(dt, st.local.hips, st.local.yaw, (ik) => {
-          const w = smooth(st.t / 0.3) * (1 - smooth((st.t - T + 0.18) / 0.18));
+          const w = smooth(st.t / 0.16) * (1 - smooth((st.t - T + 0.14) / 0.14));
           ik.arm(this._outerSide(P), hand, this._hint(v, -P.ds * 0.3, -1, -0.3), w);
           this._look(ik, hand, 0.6);
           this._feetDown(ik, v, P, st.local.hips, 1);
         });
-        if (st.t >= T) { this._next('step'); h.play('sitEnter', { rate: 1.05, hold: true, fade: 0.25 }); }
+        if (st.t >= T) { this._next('step'); h.play('sitEnter', { rate: 1.4, hold: true, fade: 0.18 }); }
         return;
       }
       case 'step': {
         // turn the back to the seat, inner foot in over the sill (onto the step for a tall cab), head down
-        const T = P.step ? 0.75 : 0.55, k = smooth(st.t / T);
+        const T = P.step ? 0.6 : 0.4, k = smooth(st.t / T);
         const hips = _hp.copy(st.local.hips).lerp(P.step ? P.step.clone().add(_k.set(P.ds * 0.25, 0.75, 0)) : P.sill.clone().add(_k.set(P.ds * 0.28, 0.08, 0)), k);
         const yaw = lerp(st.local.yaw, P.ds * 0.55, k);
         this._poseLocal(dt, hips, yaw, (ik) => {
@@ -549,7 +552,7 @@ export class VehicleInteraction {
       }
       case 'lower': {
         // the hips swing in under the roof and down onto the seat, turning to face forward
-        const T = 0.65, k = smooth(st.t / T);
+        const T = 0.46, k = smooth(st.t / T);
         const hips = _hp.copy(st.from).lerp(P.seat, k); hips.y += Math.sin(k * Math.PI) * 0.03;
         const yaw = lerp(st.fromYaw, 0, k);
         this._poseLocal(dt, hips, yaw, (ik) => {
@@ -562,12 +565,12 @@ export class VehicleInteraction {
           this._clearRoof(ik, v, P, 1 - smooth((k - 0.75) / 0.25));
           this._clearRoof(ik, v, P, smooth((k - 0.75) / 0.25), true);
         });
-        if (st.t >= T) { this._next('legsIn'); h.play(P.kind === 'auto' || P.passenger ? 'sitIdle' : 'drive', { hold: true, fade: 0.45 }); }
+        if (st.t >= T) { this._next('legsIn'); if (!P.passenger) { st.mine = true; this.of._handover?.(v); }   /* (in the seat: the wheel is yours) */ h.play(P.kind === 'auto' || P.passenger ? 'sitIdle' : 'drive', { hold: true, fade: 0.45 }); }
         return;
       }
       case 'legsIn': {
         // the outer leg comes in over the sill onto its pedal
-        const T = 0.45, k = smooth(st.t / T), outer = P.ds;
+        const T = 0.34, k = smooth(st.t / T), outer = P.ds;
         this._poseLocal(dt, P.seat, 0, (ik) => {
           const from = _a.set(P.entry.x, fy, P.entry.z - 0.1), to = P.pedals[outer > 0 ? 'L' : 'R'];
           const p = _b.copy(from).lerp(to, k); p.y += Math.sin(k * Math.PI) * 0.28;
@@ -582,7 +585,7 @@ export class VehicleInteraction {
       case 'settle': {
         // pull the door to, hands onto the wheel, look up the road; then it's yours
         const T = 0.55;
-        if (!st.closed && st.t > 0.12) { st.closed = true; this._door(v, P.door.side, false); this.of._handover?.(v); }
+        if (!st.closed && st.t > 0.04) { st.closed = true; this._door(v, P.door.side, false); if (!st.mine) this.of._handover?.(v); }
         this._seatedPose(dt, smooth(st.t / 0.4));
         if (st.t >= T) { this.st = { mode: 'seated', v, P, t: 0, T: 0 }; v.occupied = 'driver'; }
         return;

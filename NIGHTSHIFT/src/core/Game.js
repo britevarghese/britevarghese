@@ -1,6 +1,7 @@
 // Game: orchestrates every system. Gameplay state (GameState / VehicleState / WorldState) is
 // kept separate from rendering so a server-authoritative multiplayer mode can be added later.
 import { fullName } from '../world/StreetTalk.js';
+import { markers } from '../world/MarkerBeam.js';
 import { Storage } from './Storage.js';
 import * as VP from './Viewport.js';
 import { KeralaHighways } from '../kerala/KeralaHighways.js';
@@ -74,8 +75,9 @@ const _camDir = new THREE.Vector3();
 
 // share of the full traffic / crowd by hour of the day (0..23), Kerala-like: an early start, rush hours at 8-10
 // and 17-19, a lull after lunch, near-empty roads and streets after midnight
-const TRAFFIC_BY_HOUR = [0.18, 0.12, 0.1, 0.1, 0.14, 0.3, 0.55, 0.8, 1, 1, 0.9, 0.8, 0.75, 0.7, 0.7, 0.75, 0.85, 1, 1, 0.9, 0.7, 0.5, 0.35, 0.25];
-const PEOPLE_BY_HOUR = [0.08, 0.05, 0.04, 0.04, 0.08, 0.3, 0.6, 0.85, 1, 1, 0.9, 0.85, 0.7, 0.65, 0.65, 0.75, 0.9, 1, 1, 0.9, 0.7, 0.45, 0.25, 0.14];
+// (a town on the coast road: the evening goes on till ten, and lorries and night buses run right through)
+const TRAFFIC_BY_HOUR = [0.48, 0.4, 0.36, 0.36, 0.42, 0.52, 0.7, 0.88, 1, 1, 0.94, 0.88, 0.86, 0.84, 0.84, 0.88, 0.95, 1, 1, 1, 0.95, 0.84, 0.7, 0.58];
+const PEOPLE_BY_HOUR = [0.08, 0.05, 0.04, 0.04, 0.08, 0.3, 0.6, 0.85, 1, 1, 0.9, 0.85, 0.7, 0.65, 0.65, 0.75, 0.9, 1, 1, 0.95, 0.82, 0.62, 0.42, 0.26];
 const byHour = (T, h) => { const a = Math.floor(((h % 24) + 24) % 24), f = h - Math.floor(h); return T[a] + (T[(a + 1) % 24] - T[a]) * f; };
 
 export class GameState {
@@ -920,11 +922,17 @@ export class Game {
     this._governor(dt);
     this.frameMs = lerp(this.frameMs, dt * 1000, 0.1);
     this.frames++; this.fpsT += dt;
-    dt = Math.min(dt, 1 / 20); // avoid huge steps after tab switches
+    // A step is a twentieth of a second at the most (longer, things jump through each other); under twenty frames a second
+    // the world is moved on two or three times for each picture. It was moved on once, and on a slow laptop everything
+    // went in slow motion: at twelve frames a second getting into a car took nine seconds. (Not if the moving-on itself is
+    // what's slow: it would only get slower)
+    const all = Math.min(dt, 0.15), n = this.state.mode !== 'drive' && this.state.mode !== 'cutscene' ? 1 : Math.min(3, Math.ceil(all / 0.05 - 0.01), 1 + Math.floor(0.4 * dt * 1000 / Math.max(1, this._simMs || 20)));
+    dt = Math.min(all / Math.max(1, n), 0.05);
     if (this.fpsT >= 0.5) { this.fps = this.frames / this.fpsT; this.frames = 0; this.fpsT = 0; }
     // (an error in one part of the update skipped the rest of the frame, the drawing too: the picture froze for as
     // long as it kept happening. The frame is still drawn)
-    this._drawn = false;
+    this._drawn = false; const t0 = performance.now();
+    if (n > 1) { this._noDraw = true; try { for (let k = 1; k < n; k++) { this._update(dt); this.input.endFrame(); } } catch (e) { console.error('[Game] update error', e); } this._noDraw = false; this._simMs = lerp(this._simMs ?? 20, (performance.now() - t0) / (n - 1), 0.1); }
     try { this._update(dt); } catch (e) { console.error('[Game] update error', e); if (!this._drawn && this.state.mode !== 'garage') try { this.rm.render(this.scene, this.camera, dt); } catch { /* drawing failed too */ } if (this.rm.backend === 'webgpu' && /GPU|WebGPU|createView/i.test(String(e?.message) + String(e?.stack))) this.rm.failWebGPU(e.message); this._errCount = (this._errCount || 0) + 1; if (this._errCount < 4) this.ui?.toast(`Error: ${e.message}`, 'err', 5); }
     this.input.endFrame();
   }
@@ -932,7 +940,7 @@ export class Game {
   // (out of the window of the car you've bumped, or that bumped you)
   _copSays(L, v) { this.voice.road(L, { sex: 'm', age: 50, seed: 7, name: this.minds?.lang === 'en' ? 'Police' : 'പോലീസ്' }, { id: v, at: () => ({ x: v.state.x, y: (v.state.y || 0) + 1.2, z: v.state.z }) }); }
   _update(dt) {
-    this._tick = (this._tick | 0) + 1;   // (a frame's number: what's worked out once a frame is kept by it)
+    this._frT = performance.now(); this._tick = (this._tick | 0) + 1;   // (a frame's number: what's worked out once a frame is kept by it)
     const mode = this.state.mode;
     if (this.world?.kerala) this.voice?.load();
     this.voice?.update(dt, mode !== 'drive' && mode !== 'cutscene' && mode !== 'busted');   // (nobody goes on talking behind the pause menu)
@@ -962,6 +970,7 @@ export class Game {
     if (this.humans) this.humans.eye = this.camera.position;   // (near enough to see them blink)
     // global actions
     const cine = driving && this.story?.cinema?.active ? this.story.cinema : null;
+    markers.off = !!cine || mode === 'cutscene' || !!this.story?.active?.script?.cinema?.active;
     if (cine) {
       if (input.consume('pause') || input.consume('back')) cine.skip();
       for (const a of ['map', 'enter', 'photo', 'replay', 'camera', 'reset', 'horn', 'weapon', 'attack', 'jump', 'event']) input.consume(a);
@@ -1218,11 +1227,13 @@ export class Game {
       if (this.onFoot?.active) H[0] = null;
       this.rm.probe.around ||= (on) => this.world.trees?.forProbe?.(on);
       this.rm.probe.off = !!this.env.indoors; this.rm.probe.place(f.x, f.y ?? 0, f.z, H); }
+    if (this._noDraw) { this._hudDt = (this._hudDt || 0) + dt; return; }
+    { const t = performance.now(); if (this._frT) this._simMs = lerp(this._simMs ?? 20, Math.min(200, t - this._frT), 0.05); }
     this.rm.render(this.scene, this.camera, dt); this._drawn = true;
     if (mode === 'photo') this.photo.afterRender();
     // UI
-    if (mode !== 'menu' && mode !== 'photo' && mode !== 'replay' && mode !== 'cutscene') this.hud.update(dt, this);
-    this.save.update(dt);
+    if (mode !== 'menu' && mode !== 'photo' && mode !== 'replay' && mode !== 'cutscene') this.hud.update(dt + (this._hudDt || 0), this);
+    this.save.update(dt + (this._hudDt || 0)); this._hudDt = 0;
     this._dev();
   }
 

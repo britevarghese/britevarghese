@@ -8,12 +8,15 @@ import { Vehicle } from '../vehicles/Vehicle.js';
 import { AIDriver } from '../vehicles/AIDriver.js';
 import { TRAFFIC_VEHICLES } from '../vehicles/VehicleCatalog.js';
 import { bus } from '../core/EventBus.js';
+import { fitTender, fitRecovery, fireHelmet } from '../vehicles/WorkTrucks.js';
 
 const RESPONDERS = [
   { kind: 'ambulance', carId: 'ertiga', paint: '#f4f4f2' },
   { kind: 'police', carId: 'bolero', paint: 'factory' },     // (a Kerala Police jeep: white, lettered, see VehicleRenderer)
-  { kind: 'crane', carId: 'lorry', paint: 'factory', speed: 13 },   // the recovery truck, a jib on its back
+  { kind: 'fire', carId: 'truck', paint: '#a80f16', speed: 17 },     // Kerala Fire & Rescue's water tender (WorkTrucks)
+  { kind: 'crane', carId: 'truck', paint: '#d99a08', speed: 13 },   // the recovery truck, on the same chassis
 ];
+const FIREMEN = { top: 0x23305a, bottom: 0x1c2440 };   // (their dark blue turnout dress)
 const KHAKI = { top: 0xa08a5a, bottom: 0x8c7a52 };
 
 export class Incidents {
@@ -103,7 +106,7 @@ export class Incidents {
     inc.t += dt;
     const f = g.focusState, d = Math.hypot(inc.x - f.x, inc.z - f.z);
     // smoke from the front car's bonnet for a while
-    if (inc.t < 50 && Math.random() < dt * 6) { const c = inc.cars[0]; g.fx?.smoke?.emit(c.x + Math.sin(c.yaw) * c.spec.l * 0.35, c.y + 1, c.z + Math.cos(c.yaw) * c.spec.l * 0.35, 0.3, 1.2, 0.2, 1.2, 2.5, 3, 0.7); }
+    if (inc.t < 90 && (inc.wet || 0) < 9 && Math.random() < dt * 6) { const c = inc.cars[0]; g.fx?.smoke?.emit(c.x + Math.sin(c.yaw) * c.spec.l * 0.35, c.y + 1, c.z + Math.cos(c.yaw) * c.spec.l * 0.35, 0.3, 1.2, 0.2, 1.2, 2.5, 3, 0.7); }
     if (!inc.called && inc.t > inc.callAt) { inc.called = true; this._dispatch(inc); bus.emit('incident:reported', { x: inc.x, z: inc.z }); }
     if (inc.todo?.length) this._send(inc);
     for (const r of inc.responders) this._drive(r, inc, dt);
@@ -120,6 +123,22 @@ export class Incidents {
       }
     }
     if (inc.officer) { inc.officer.animate(0, dt); if (!inc.officer.busy) inc.officer.play('talk', { hold: true, fade: 0.2 }); }
+    // the fire crew: two of them in their helmets by the smoking car, one with the branch, until it's out
+    const eng = inc.responders.find((r) => r.kind === 'fire' && r.arrived);
+    if (eng && !inc.crew && g.humans?.ready) {
+      inc.crew = []; const c = inc.cars[0], fx = Math.sin(c.yaw), fz = Math.cos(c.yaw), nx = c.x + fx * c.spec.l * 0.35, nz = c.z + fz * c.spec.l * 0.35, s = eng.v.state, a0 = Math.atan2(s.x - nx, s.z - nz);
+      for (const [i, a, r] of [[0, a0 + 0.35, 4.4], [1, a0 - 0.5, 5.4]]) {
+        const h = g.humans.createMan(9 + i * 4, { shadow: false, outfit: FIREMEN }); if (!h) continue;
+        const x = nx + Math.sin(a) * r, z = nz + Math.cos(a) * r; h.group.position.set(x, g.world.layout.groundHeight(x, z, s.y + 1), z); h.group.rotation.y = Math.atan2(nx - x, nz - z);
+        const hat = fireHelmet(i === 1); h.wear ? h.wear(hat, 'helmet') : h.head?.add(hat); g.scene.add(h.group); h.play(i ? 'talk' : 'aim', { hold: true, fade: 0 }); h.job = i; h.at = { nx, nz, y: c.y + 0.9 }; inc.crew.push(h);
+      }
+    }
+    for (const h of inc.crew || []) {
+      h.animate(0, dt); if (!h.busy) h.play(h.job || inc.wet > 14 ? 'talk' : 'aim', { hold: true, fade: 0.3 });
+      if (h.job || (inc.wet || 0) > 14) continue; inc.wet = (inc.wet || 0) + dt;
+      // the jet: water thrown in an arc from the branch to the bonnet, steam where it lands
+      if (g.fx?.smoke && d < 160) { const p = h.group.position, x0 = p.x + Math.sin(h.group.rotation.y) * 0.7, z0 = p.z + Math.cos(h.group.rotation.y) * 0.7, T = 0.42, dx = (h.at.nx - x0) / T, dz = (h.at.nz - z0) / T, dy = (h.at.y - p.y - 1.25) / T + 4.9 * T * 0.6; for (let k = 0; k < 3; k++) g.fx.smoke.emit(x0 + dx * dt * k / 3, p.y + 1.25, z0 + dz * dt * k / 3, dx, dy, dz, T, 0.1, 0.5, 0.85); if (Math.random() < dt * 14) g.fx.smoke.emit(h.at.nx, h.at.y, h.at.nz, 0.4, 1.6, 0.3, 1.4, 1.2, 3.4, 0.35); }
+    }
     // the recovery truck: alongside, the wrecks lifted on its hook one after the other, then towed away
     const crane = inc.responders.find((r) => r.kind === 'crane');
     const onScene = inc.responders.length && inc.responders.every((r) => r.arrived || r.leaving);
@@ -180,7 +199,8 @@ export class Incidents {
     if (!goal) return;
     // (start nodes 250-450 m away)
     const ring = L.nodes.slice(0, R.nj).filter((n) => { const dd = Math.hypot(n.x - inc.x, n.z - inc.z); return dd > 250 && dd < 450; });
-    inc.todo = RESPONDERS.filter((def) => TRAFFIC_VEHICLES[def.carId] && g.lib.has(def.carId)).map((def) => ({ def, ring, goal, tries: 0, route: null }));
+    if (!g.lib.has('truck')) g.lib.load(['truck'], 3);   // (nobody's in the Kerala traffic: fetched the first time it's needed)
+    inc.todo = RESPONDERS.filter((def) => TRAFFIC_VEHICLES[def.carId] && (def.carId === 'truck' || g.lib.has(def.carId))).map((def) => ({ def, ring, goal, tries: 0, route: null }));
   }
 
   // the next of them, a piece a frame - one try at a way in, or the vehicle made: all three at once, a frame of 65 ms
@@ -194,11 +214,12 @@ export class Incidents {
       if (ids.length > 3) job.route = ids.map((id) => [L.nodes[id].x, L.nodes[id].z]);
       return;
     }
+    if (!g.lib.has(def.carId)) { if ((job.wait = (job.wait || 0) + 1) > 1800) inc.todo.shift(); return; }
     inc.todo.shift();
     const route = job.route;
-    const v = new Vehicle({ carId: def.carId, params: { ...TV.params, enginePower: TV.params.enginePower * 1.3 }, world: g.world, lib: g.lib, role: 'police', carType: TV.carType, renderOpts: { police: def.kind === 'ambulance' ? 'ambulance' : def.kind !== 'crane', headlights: 0, shadow: false, lodDistance: g.preset.carLod1Distance, sharedPaint: false } });
+    const v = new Vehicle({ carId: def.carId, params: { ...TV.params, enginePower: TV.params.enginePower * 1.3 }, world: g.world, lib: g.lib, role: 'police', carType: TV.carType, renderOpts: { police: def.kind === 'ambulance' || def.kind === 'fire' ? def.kind : def.kind !== 'crane', headlights: 0, shadow: false, lodDistance: g.preset.carLod1Distance, sharedPaint: false } });
     v.renderer.applyCustom({ paint: def.paint, finish: 'gloss', wheel: 0, tint: 0.3 });
-    if (def.kind === 'crane') this._jib(v);
+    if (def.kind === 'crane') fitRecovery(v); else if (def.kind === 'fire') fitTender(v);
     const [x0, z0] = route[0], [x1, z1] = route[Math.min(2, route.length - 1)];
     v.place(x0, z0, Math.atan2(x1 - x0, z1 - z0));
     g.scene.add(v.renderer.group);
@@ -214,7 +235,7 @@ export class Incidents {
     const g = this.game, v = r.v, s = v.state;
     const d = Math.hypot(inc.x - s.x, inc.z - s.z);
     if (r.leaving && r.kind !== 'crane') { r.v.renderer.sirenOn = false; }
-    if (!r.arrived && !r.leaving && d < (r.kind === 'ambulance' ? 13 : r.kind === 'crane' ? 11 : 18)) { r.arrived = true; r.ai.mode = 'park'; }
+    if (!r.arrived && !r.leaving && d < (r.kind === 'ambulance' ? 13 : r.kind === 'crane' ? 11 : r.kind === 'fire' ? 15 : 18)) { r.arrived = true; r.ai.mode = 'park'; }
     // stuck (a jam, a wrong turn, a wall): re-route from here; still stuck, hop along the route out of sight
     if (!r.arrived && !r.leaving) {
       if (d < (r.best ?? Infinity) - 3) { r.best = d; r.stuckT = 0; } else r.stuckT = (r.stuckT || 0) + dt;
@@ -242,9 +263,9 @@ export class Incidents {
 
   _clear(inc) {
     const g = this.game;
-    // (the crane's own shapes and paints, and the officer's skeleton, freed too: left on the GPU for every incident)
+    // (the officer's skeleton and the crew's freed too: left on the GPU for every incident)
+    for (const m of inc.crew || []) m.dispose ? m.dispose() : m.group.removeFromParent(); inc.crew = null;
     for (const r of inc.responders) {
-      if (r.v.jib) { const mats = new Set(); r.v.jib.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) mats.add(o.material); }); for (const m of mats) m.dispose(); r.v.jib = null; }
       r.v.dispose();
     }
     inc.responders = [];
@@ -253,43 +274,6 @@ export class Incidents {
     for (const p of inc.watchers || []) if (p.stand?.kind === 'watch' || p.walkTo) { p.stand = null; p.walkTo = null; p.flee = { x: p.x, z: p.z, vx: Math.sin(p.yaw + Math.PI) * 1.3, vz: Math.cos(p.yaw + Math.PI) * 1.3, t: 12 }; p.speed = 1.3; }
     this.list.splice(this.list.indexOf(inc), 1);
     bus.emit('incident:cleared', { x: inc.x, z: inc.z });
-  }
-
-  // the recovery truck's crane, built on its deck: a slewing pedestal over the rear axle, a boom raised back over the
-  // tail with its lift ram, the cable down to a hook block behind the truck, outrigger legs, a beacon on the cab
-  _jib(v) {
-    const r = v.renderer, body = r.body; body.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(body), inv = new THREE.Matrix4().copy(body.matrixWorld).invert();
-    box.applyMatrix4(inv);
-    const yel = new THREE.MeshStandardMaterial({ color: 0xe8b818, roughness: 0.55, metalness: 0.2 }), dark = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.7, metalness: 0.3 });
-    const steel = new THREE.MeshStandardMaterial({ color: 0x8a8d90, roughness: 0.4, metalness: 0.6 });
-    const g = new THREE.Group(), top = box.max.y, rear = box.min.z, len = box.max.z - box.min.z, w = box.max.x - box.min.x;
-    const add = (geo, mat, x, y, z, rx = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.x = rx; m.castShadow = true; g.add(m); return m; };
-    const pz = rear + Math.min(1.6, len * 0.22), py = top + 0.05;
-    add(new THREE.CylinderGeometry(0.55, 0.65, 0.35, 12), dark, 0, py + 0.17, pz);           // slewing ring
-    add(new THREE.BoxGeometry(1.0, 0.9, 1.1), yel, 0, py + 0.8, pz);                          // pedestal / operator box
-    // boom: from the pedestal top up and back over the tail, 34 degrees
-    const L = 4.6, ang = 0.6, by = py + 1.2, tipZ = pz - Math.cos(ang) * L, tipY = by + Math.sin(ang) * L;
-    add(new THREE.BoxGeometry(0.34, 0.4, L), yel, 0, (by + tipY) / 2, (pz + tipZ) / 2, ang);
-    add(new THREE.BoxGeometry(0.24, 0.3, L * 0.55), yel, 0, by + Math.sin(ang) * L * 0.86, pz - Math.cos(ang) * L * 0.86, ang);   // the telescoped end
-    // the lift ram from the pedestal's foot to the boom's middle
-    const rz0 = pz + 0.3, ry0 = py + 0.5, rz1 = pz - Math.cos(ang) * L * 0.45, ry1 = by + Math.sin(ang) * L * 0.45, rl = Math.hypot(rz1 - rz0, ry1 - ry0);
-    add(new THREE.CylinderGeometry(0.09, 0.09, rl, 8), steel, 0, (ry0 + ry1) / 2, (rz0 + rz1) / 2, Math.atan2(rz0 - rz1, ry1 - ry0));
-    // sheave, cable and hook block hanging behind the truck
-    add(new THREE.CylinderGeometry(0.22, 0.22, 0.12, 12), dark, 0, tipY, tipZ).rotation.z = Math.PI / 2;
-    const hookY = Math.max(1.1, box.min.y + 1.1);
-    add(new THREE.CylinderGeometry(0.018, 0.018, tipY - hookY, 4), dark, 0, (tipY + hookY) / 2, tipZ);
-    add(new THREE.BoxGeometry(0.28, 0.36, 0.2), yel, 0, hookY, tipZ);
-    add(new THREE.TorusGeometry(0.1, 0.03, 6, 10, Math.PI * 1.4), steel, 0, hookY - 0.26, tipZ);
-    // outrigger legs at the rear corners
-    for (const sx of [-1, 1]) {
-      add(new THREE.BoxGeometry(0.5, 0.18, 0.22), yel, sx * (w / 2 + 0.1), box.min.y + 0.75, rear + 0.6);
-      add(new THREE.BoxGeometry(0.14, 0.7, 0.14), yel, sx * (w / 2 + 0.3), box.min.y + 0.4, rear + 0.6);
-    }
-    // the amber beacon on the cab roof
-    add(new THREE.SphereGeometry(0.12, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffa020 }), 0, top + 0.1, box.max.z - 1.2);
-    body.add(g);
-    v.jib = g;   // (freed with the truck: see _clear)
   }
 
   // responders: other vehicles (traffic and pedestrians react to them), sirens for the audio

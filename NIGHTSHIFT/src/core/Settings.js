@@ -21,7 +21,7 @@ export const DEFAULT_SETTINGS = {
     trafficDensity: 'auto',   // auto | low | medium | high
     particles: 'auto',        // auto | low | medium | high
     weather: 'auto',          // auto | clear | cloudy | rain  (auto = dynamic)
-    timeOfDay: 'real',        // real (local clock) | cycle (48-min game day) | morning | day | evening | night
+    timeOfDay: 'cycle',       // cycle (48-min game day) | real (local clock) | morning | day | evening | night
     motionBlur: true,
     showFps: false,
     mirrors: true,
@@ -58,7 +58,9 @@ export class Settings {
   constructor() {
     this.data = merge(DEFAULT_SETTINGS, Storage.load('settings', {}));
     // v2: 'night' was the old default for everyone; move players to real-time day/night once
-    if ((this.data.version || 1) < 2) { if (this.data.graphics.timeOfDay === 'night') this.data.graphics.timeOfDay = 'real'; this.data.version = 2; }
+    if ((this.data.version || 1) < 2) { if (this.data.graphics.timeOfDay === 'night') this.data.graphics.timeOfDay = 'cycle'; this.data.version = 2; }
+    // v3: the player's own clock was the default, and whoever plays in the evening never saw the day: the game's own now
+    if (this.data.version < 3) { if (this.data.graphics.timeOfDay === 'real') this.data.graphics.timeOfDay = 'cycle'; this.data.version = 3; }
   }
   get graphics() { return this.data.graphics; }
   get gameplay() { return this.data.gameplay; }
