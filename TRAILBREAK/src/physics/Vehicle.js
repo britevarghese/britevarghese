@@ -37,11 +37,14 @@ import { Damage } from './Damage.js';
 import { tyreForce, corneringStiffness, slipStiffness, gripOn } from './Tire.js';
 import { Drivetrain } from './Drivetrain.js';
 import { surfaceById, SURFACES, SURFACE } from './Surfaces.js';
+import { airAt, breathShare } from './Air.js';
 import { SUSTAIN, PLOUGH_OUT } from '../game/Anchor.js';
 
 export const PHYS_DT = 1 / 480;
 export const GRAVITY = 9.81;
-const RHO_AIR = 1.2;
+const _run = { x: 0, z: 0 };         // which way loose ash is running under a tyre (m/s)
+const HOT_UP = 2.6, HOT_DOWN = 14;   // s standing in lava until a truck is past saving; s it takes to cool
+const RHO_AIR = 1.2;       // (at the shore: thinner on a map that stands high, physics/Air.js)
 const RHO_WATER = 1000;
 const RAY_ANGLES = [-1.4, -1.05, -0.7, -0.35, 0, 0.35, 0.7, 1.05, 1.4];   // rad around the bottom of the tyre (+ = forward)
 const RAY_STEP = 0.35;
@@ -249,6 +252,7 @@ export class Vehicle {
       };
     });
     this.dt = new Drivetrain(spec.engine, spec.trans, spec.diffs);
+    this.altitude = 0; this.air = 1; this.breath = 1;            // m above the sea; the air there against the shore's; the engine's share of its torque in it
     this.drivetrain = this.dt;
 
     // hull: collision boxes (CG frame) and contact points on them
@@ -731,6 +735,8 @@ export class Vehicle {
       // velocity of the contact point (chassis + axle travel)
       _p.set(w.cx, w.cy, w.cz);
       this.pointVel(_p, _v).addScaled(u, zDot);
+      // (loose ash on a steep slope runs downhill as it is stirred, and takes the tyre with it: world/World.js runAt)
+      if (w.surf.sink > 0 && ground.runAt && ground.runAt(w.cx, w.cz, _run) > 0) { const k = 0.2 + 0.8 * Math.min(1, w.slipSpeed / 2.5 + Math.abs(w.vx) * 0.12); _v.x -= _run.x * k; _v.z -= _run.z * k; }
       const vx = _v.dot(_f), vy = _v.dot(_s);
       const vn = -_v.dot(_n);                                          // compression rate
       w.vx = vx; w.vy = vy;
@@ -895,7 +901,10 @@ export class Vehicle {
     const D = this.damage;
     // (cosmetic damage: water in the intake doesn't stop the engine, it chokes it: it coughs and makes a third; an
     // electric truck in over its sealing: its battery management cuts the power)
-    dtr.powerMul = D.power * (this.intakeWet && (D.k.runs || dtr.electric) ? 0.35 : 1);
+    // (high up, the engine has less to breathe: physics/Air.js; looked up again every few metres climbed)
+    const high = ground.altitudeAt ? ground.altitudeAt(this.pos.x, this.pos.z, this.pos.y) : 0;
+    if (Math.abs(high - this.altitude) > 4) { this.altitude = high; this.air = airAt(high).of; this.breath = breathShare(high, dtr.electric ? 'none' : dtr.e.turbo ? 'turbo' : 'own'); }
+    dtr.powerMul = D.power * this.breath * (1 - 0.6 * (this.heat || 0)) * (this.intakeWet && (D.k.runs || dtr.electric) ? 0.35 : 1);
     dtr.seized = D.seized;
     dtr.broken = D.shafts;
     let h0 = 0, h1 = 0;
@@ -1115,17 +1124,18 @@ export class Vehicle {
       this.applyForce(_a, _p);
     }
     this.waterStep(ground);
+    this.heatStep(ground, dt);
     if (this.afloat) this.floatStep();
     this.intakeStep(ground, dt);
     const v2 = this.vel.lengthSq();
     if (v2 > 0.01) {
-      const k = -0.5 * RHO_AIR * spec.drag.cd * spec.drag.area * Math.sqrt(v2);
+      const k = -0.5 * RHO_AIR * this.air * spec.drag.cd * spec.drag.area * Math.sqrt(v2);
       F.addScaled(this.vel, k);
       // downforce (a road car's wings, splitter and diffuser: spec.aero, the lift coefficient times the area at each
       // axle, m^2): the air along the body pressing each end onto the road with the square of the speed
       const va = spec.aero ? this.vel.dot(fwd) : 0;
       if (va > 1) {
-        const q = 0.5 * RHO_AIR * va * va;
+        const q = 0.5 * RHO_AIR * this.air * va * va;
         for (let k2 = 0; k2 < 2; k2++) {
           _p.set(0, 0, this.axles[k2].zc); this.toWorld(_p, _q);
           _a.copy(u).scale(-q * spec.aero[k2]); this.applyForce(_a, _q);
@@ -1191,6 +1201,17 @@ export class Vehicle {
     this.torque.x += ry * f.z - rz * f.y;
     this.torque.y += rz * f.x - rx * f.z;
     this.torque.z += rx * f.y - ry * f.x;
+  }
+
+  /**
+   * Lava under the wheels (world/Lava.js): heat, 0 to 1. Each wheel in it bakes; the tyres go first, one after another
+   * (damage.goFlat, where damage counts), the engine loses its air to the heat, and at 1 the truck is burnt out: the
+   * game brings it back to the track (core/Game.js). Out of it, it cools.
+   */
+  heatStep(ground, dt) {
+    let n = 0; const near = ground.lavaAt ? ground.lavaAt(this.pos.x, this.pos.z) : 1e9; this.lavaNear = near;
+    if (near < 6) for (const w of this.wheels) if (w.contact && ground.lavaAt(w.cx, w.cz) < 0.1) { n++; if (this.heat > 0.3 + 0.16 * w.index && this.damage.k?.runs === undefined) this.damage.goFlat(w.index, 'burnt off the rim'); }
+    this.heat = clamp((this.heat || 0) + (n ? dt / HOT_UP * (0.4 + 0.15 * n) : -dt / HOT_DOWN), 0, 1);
   }
 
   /** Penalty contact at world point p with normal n (pointing out of the obstacle) and depth pen. */

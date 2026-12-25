@@ -35,5 +35,22 @@
   "sight-tigers": {"map": "kaadu", "hour": 16.6, "wild": {"kind": "tiger", "secs": 45, "m": 4.6, "up": 1.7, "look": 0.55, "fov": 46}, "crop": [0.1, 0.2, 0.75, 0.85]},
   "sight-gaur": {"map": "kaadu", "hour": 9, "wild": {"kind": "gaur", "secs": 30, "m": 7, "up": 2.2, "look": 0.95, "fov": 48, "lead": "female", "herd": 1}, "crop": [0.2, 0.22, 0.8, 0.82]},
   "sight-langurs": {"map": "kaadu", "hour": 9, "wild": {"kind": "langur", "secs": 25, "m": 2.8, "up": 1.2, "look": 0.42, "fov": 42, "lead": "mother"}, "crop": [0.27, 0.2, 0.83, 0.76]},
-  "sight-chital": {"map": "kaadu", "hour": 9, "wild": {"kind": "chital", "secs": 15, "m": 6, "up": 1.1, "look": 0.8, "fov": 50}, "crop": [0.05, 0, 0.95, 0.9]}
+  "sight-chital": {"map": "kaadu", "hour": 9, "wild": {"kind": "chital", "secs": 15, "m": 6, "up": 1.1, "look": 0.8, "fov": 50}, "crop": [0.05, 0, 0.95, 0.9]},
+  "himal": {"map": "norbu", "trail": 2, "at": 0.93, "hour": 8.5, "wide": 1, "view": "chase", "back": 9, "up": 3},
+  "volcano": {"map": "cinder", "cam": [640, 60, -110, 15, 5, 60], "hour": 17.75, "wide": 1},
+  "tidal": {"map": "slackwater", "cam": [-110, 330, 60, 7, -4, 58], "hour": 7.4, "tide": -1.3, "wide": 1},
+  "mine": {"map": "goliath", "cam": [-440, -60, 90, 30, -13, 60], "hour": 10, "clock": 290, "wide": 1},
+  "savanna": {"map": "ngurumo", "wide": 1, "hour": 9, "wild": {"kind": "lion", "secs": 0.6, "m": 5.6, "up": 1.5, "look": 0.15, "fov": 50, "lead": "male", "turn": 2.0, "aside": 0.42}},
+  "crawl": {"map": "inchworm", "trail": 2, "at": 0.35, "hour": 9.5, "wide": 1, "view": "chase", "back": 9, "up": 3},
+  "map-norbu": {"map": "norbu", "trail": 6, "at": 0.92, "hour": 8, "truck": "wrangler", "view": "chase", "back": 10, "up": 3},
+  "map-cinder": {"map": "cinder", "trail": 4, "at": 0.5, "hour": 10, "truck": "bronco", "view": "chase", "back": 9.5, "up": 3.2},
+  "map-slackwater": {"map": "slackwater", "trail": 2, "at": 0.7, "hour": 7.6, "truck": "shepherd", "tide": -0.2, "view": "front", "back": 9, "up": 2.6},
+  "map-goliath": {"map": "goliath", "trail": 5, "at": 0.3, "hour": 10, "truck": "hauler", "clock": 290, "view": "chase", "back": 10, "up": 4},
+  "map-ngurumo": {"map": "ngurumo", "trail": 2, "at": 0.45, "hour": 17, "truck": "trekker", "view": "chase", "back": 9.5, "up": 3.2},
+  "map-inchworm": {"map": "inchworm", "trail": 5, "at": 0.55, "hour": 16, "truck": "wrangler", "view": "chase", "back": 9, "up": 3},
+  "sight-lions": {"map": "ngurumo", "hour": 9, "wild": {"kind": "lion", "secs": 0.6, "m": 4.2, "up": 1.2, "look": 0.72, "fov": 46, "lead": "male", "turn": 2.0}, "crop": [0.17, 0.12, 0.93, 0.88]},
+  "sight-giraffes": {"map": "ngurumo", "hour": 9, "wild": {"kind": "giraffe", "secs": 25, "m": 8, "up": 1.8, "look": 2.4, "fov": 60, "lead": "leader"}},
+  "sight-zebras": {"map": "ngurumo", "hour": 9, "wild": {"kind": "zebra", "secs": 25, "m": 6.5, "up": 1.4, "look": 0.8, "fov": 48}, "crop": [0.1, 0.1, 0.9, 0.9]},
+  "sight-gnu": {"map": "ngurumo", "hour": 9, "wild": {"kind": "gnu", "herd": 1, "secs": 25, "m": 6, "up": 1.4, "look": 0.8, "fov": 50}},
+  "sight-buffalo": {"map": "ngurumo", "hour": 9, "wild": {"kind": "buffalo", "secs": 25, "m": 5, "up": 1.5, "look": 1.0, "fov": 50, "lead": "male"}}
 }

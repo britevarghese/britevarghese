@@ -5,7 +5,7 @@
 import { Mind } from '../Mind.js';
 
 /** The model, named by its content (as game/Mind.js MIND_FILE). */
-export const WILD_FILE = '/assets/mind/wild.bin?v=055ce11275';
+export const WILD_FILE = '/assets/mind/wild.bin?v=6f843c65f1';
 /** A moment as the lessons have it (tools/mind/wild.py said). */
 export const saidOf = (c) => ['<go>', c.me, '@' + c.role, '@hunger' + c.hunger, '@thirst' + c.thirst, '@tired' + c.tired, '@' + c.time, '@' + c.sky, '@at' + c.place, '@' + c.herd, '@' + c.kin, '@' + c.sense, '#' + c.last, '<do>'];
 

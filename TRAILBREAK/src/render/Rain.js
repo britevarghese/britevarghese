@@ -16,6 +16,7 @@ const LEN = 0.045;                            // s of its fall a streak shows (a
 const KINDS = {
   rain: { fall: FALL, len: LEN, wind: [0.8, 0.3], size: 0, turn: 0, box: BOX, alpha: 0.5 },
   snow: { fall: 1.25, len: 0.016, wind: [4.2, 1.7], size: 0.017, turn: 0.55, box: new THREE.Vector3(40, 20, 40), alpha: 0.92 },
+  ash: { fall: 0.9, len: 0.016, wind: [5.5, 3.6], size: 0.012, turn: 0.5, box: new THREE.Vector3(40, 18, 40), alpha: 0.95 },
   sand: { fall: 0.5, len: 0.03, wind: [15, 5], size: 0.009, turn: 0.35, box: new THREE.Vector3(44, 14, 44), alpha: 0.6 },
 };
 

@@ -42,9 +42,10 @@ class Heap {
  * The cheapest way from a to b over the grid (the region's heights every `step` m): { path: [[x, z], ...], dir (the
  * way it arrives) }. dir0: the way it must leave a (going on from the last leg through a waypoint), or -1 for any;
  * dirEnd: the way it must come into b, or -1 for any. ends: the road's own two ends (near them it may come to the
- * region's edge, where it crosses into the next).
+ * region's edge, where it crosses into the next). within(x, z): what leaving the strip of ground the road is to keep to
+ * costs a metre (a road's own: hairpins one above the other up one wall, not a wander along the whole range).
  */
-function route(R, G, a, b, grade, kind, dir0, ends, dirEnd = -1) {
+function route(R, G, a, b, grade, kind, dir0, ends, dirEnd = -1, within = null) {
   const { n, step, half, H, cost } = G;
   const cell = ([x, z]) => [Math.round((x + half) / step), Math.round((z + half) / step)];
   const [ai, ak] = cell(a), [bi, bk] = cell(b);
@@ -71,7 +72,7 @@ function route(R, G, a, b, grade, kind, dir0, ends, dirEnd = -1) {
       if (ii < 0 || kk < 0 || ii >= n || kk >= n) continue;
       const c2 = kk * n + ii, L = Math.hypot(DIRS[e][0], DIRS[e][1]) * step;
       const gr = Math.abs(H[c2] - H[c]) / L;
-      let w = L * (1 + 2.5 * (gr / grade) ** 2) + turnK * turn * turn * step + (cost[c2] + edgeCost(ii, kk)) * L;
+      let w = L * (1 + 2.5 * (gr / grade) ** 2) + turnK * turn * turn * step + (cost[c2] + edgeCost(ii, kk) + (within ? within(ii * step - half, kk * step - half) : 0)) * L;
       if (gr > grade) w += L * 600 * (gr - grade);
       const s2 = c2 * 16 + e, t = gs + w;
       if (t < g[s2]) { g[s2] = t; from[s2] = s; heap.push(t + hx(ii, kk), s2); }
@@ -183,7 +184,7 @@ for (const R of ROUTED) {
     const t0 = Date.now();
     // its ends on the region's edges carried straight on across them (a waypoint APPROACH m in, the way across)
     // (a waypoint that names another of the region's roads is on it, at its nearest to there: laid before this one)
-    const via = r.via.map((p) => (p[2] ? onRoad(roads[R.id][p[2]] || REGIONS.find((q) => q.id === R.id).map.trails.find((t) => t.name === p[2]).points, p) : p.slice())), n0 = via.length;
+    const via = r.via.map((p) => (p[2] ? onRoad((R.id in roads && roads[R.id][p[2]]) || REGIONS.find((q) => q.id === R.id).map.trails.find((t) => t.name === p[2]).points, p) : p.slice())), n0 = via.length;
     const inA = intoRegion(R, via[0]), inB = intoRegion(R, via[n0 - 1]);
     if (inA) via.splice(1, 0, [via[0][0] + inA[0] * APPROACH, via[0][1] + inA[1] * APPROACH]);
     if (inB) via.splice(via.length - 1, 0, [via[via.length - 1][0] + inB[0] * APPROACH, via[via.length - 1][1] + inB[1] * APPROACH]);
@@ -198,7 +199,7 @@ for (const R of ROUTED) {
       const straight = isStraight(w);
       const dirEnd = isStraight(w + 1) ? nearestDir([via[w + 2][0] - via[w + 1][0], via[w + 2][1] - via[w + 1][1]]) : -1;
       const leg = straight ? { path: [via[w].slice(0, 2), via[w + 1].slice(0, 2)], dir: nearestDir([via[w + 1][0] - via[w][0], via[w + 1][1] - via[w][1]]) }
-        : route(R, G, via[w], via[w + 1], r.routeGrade ?? r.grade ?? (r.kind === 'road' ? 0.12 : 0.28), r.kind, dir, ends, dirEnd);
+        : route(R, G, via[w], via[w + 1], r.routeGrade ?? r.grade ?? (r.kind === 'road' ? 0.12 : 0.28), r.kind, dir, ends, dirEnd, r.within);
       pts.push(...(w ? leg.path.slice(1) : leg.path));
       dir = leg.dir;
     }

@@ -316,7 +316,7 @@ function outfit(g, F, P, at) {
   // how far out the body goes at (x, y), ahead (1) or behind (-1)
   const skin = (x, y, sd) => { let z = -9 * sd; for (let i = 0; i < body.length; i += 3) if (Math.abs(body[i] - x) < 0.035 && Math.abs(body[i + 1] - y) < 0.03 && (body[i + 2] - z) * sd > 0) z = body[i + 2]; return z === -9 * sd ? 0.1 * sd : z; };
   if (W.scarf) {
-    const col = lin(W.scarf), wool = g.country === 's', fat = wool ? 0.027 : 0.016, y = at.Neck.y + (wool ? 0.012 : -0.002); let rx = 0, rf = -9, rb = 9;
+    const col = lin(W.scarf), wool = g.country === 's' || g.country === 'h', fat = wool ? 0.027 : 0.016, y = at.Neck.y + (wool ? 0.012 : -0.002); let rx = 0, rf = -9, rb = 9;
     for (let i = 0; i < head.length; i += 3) if (Math.abs(head[i + 1] - y - 0.02) < 0.02) { rx = Math.max(rx, Math.abs(head[i])); rf = Math.max(rf, head[i + 2]); rb = Math.min(rb, head[i + 2]); }
     rx = clamp(rx, 0.055, 0.085); rf = clamp(rf, 0.03, 0.09); rb = clamp(rb, -0.09, -0.04); const z0 = (rf + rb) / 2, rz = (rf - rb) / 2;
     for (const [n, dy, o] of wool ? [[0, 0, 0.012], [1, 0.034, 0.004]] : [[0, 0, 0.012]]) { const pts = Array.from({ length: 22 }, (_, i) => { const a = i / 22 * Math.PI * 2; return new V3(Math.sin(a) * (rx + o + fat * 0.7), y + dy - 0.02 * Math.cos(a) + 0.006 * Math.sin(a * 3 + n * 2), z0 + Math.cos(a) * (rz + o + fat * 0.6)); }); N.geo(band(pts, 52, fat, n), col, wool ? 10 : 16); }

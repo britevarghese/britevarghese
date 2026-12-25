@@ -1,0 +1,41 @@
+{
+ "name": "mangrove",
+ "height": 1,
+ "radius": 0.4095,
+ "round": 0.1,
+ "groups": [
+  {
+   "kind": "bark",
+   "vertices": 4387,
+   "indices": 18552,
+   "position": 0,
+   "normal": 52644,
+   "uv": 65808,
+   "ao": 100904,
+   "index": 105292,
+   "map": "bark_japanese_zelkova_bark_6210109_color.webp",
+   "normalMap": "bark_japanese_zelkova_bark_normal.webp",
+   "mapSize": [
+    512,
+    512
+   ]
+  },
+  {
+   "kind": "leaf",
+   "vertices": 5400,
+   "indices": 14400,
+   "position": 142396,
+   "normal": 207196,
+   "uv": 223396,
+   "ao": 266596,
+   "index": 271996,
+   "map": "mangrove_leaf_color.webp",
+   "normalMap": "mangrove_leaf_normal.webp",
+   "mapSize": [
+    1024,
+    1024
+   ],
+   "alphaCutoff": 0.35
+  }
+ ]
+}

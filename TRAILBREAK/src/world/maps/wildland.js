@@ -53,10 +53,10 @@ export const along = (river, a, b) => {
 };
 /**
  * How far (x, z) is from a line, and how far along it the nearest point is ({ d, s }), out to `reach` m; past that d is
- * 1e9. Its pieces are kept by 32 m cell, each in every cell it reaches, so a point looks at the few near it.
+ * 1e9; o: d, and which side of it (negative on its left hand, going along it, y up). Its pieces are kept by 32 m cell, each in every cell it reaches, so a point looks at the few near it.
  */
 export function nearTo(line, reach) {
-  const C = 32, cells = new Map(), far = { d: 1e9, s: 0 }, hit = { d: 0, s: 0 };
+  const C = 32, cells = new Map(), far = { d: 1e9, s: 0, o: 1e9 }, hit = { d: 0, s: 0, o: 0 };
   let s0 = 0;
   for (let i = 1; i < line.length; i++) {
     const [ax, az] = line[i - 1], [bx, bz] = line[i], l = hyp(bx - ax, bz - az) || 1e-6, seg = [ax, az, (bx - ax) / l, (bz - az) / l, l, s0];
@@ -71,13 +71,13 @@ export function nearTo(line, reach) {
   return (x, z) => {
     const c = cells.get(Math.floor(z / C) * 4096 + Math.floor(x / C));
     if (!c) return far;
-    let best = reach * reach, s = -1;
+    let best = reach * reach, s = -1, side = 1;
     for (let i = 0; i < c.length; i++) {
       const g = c[i], dx = x - g[0], dz = z - g[1], t = Math.min(g[4], Math.max(0, dx * g[2] + dz * g[3])), ex = dx - g[2] * t, ez = dz - g[3] * t, q = ex * ex + ez * ez;
-      if (q < best) { best = q; s = g[5] + t; }
+      if (q < best) { best = q; s = g[5] + t; side = dx * g[3] - dz * g[2] > 0 ? -1 : 1; }
     }
     if (s < 0) return far;
-    hit.d = Math.sqrt(best); hit.s = s;
+    hit.d = Math.sqrt(best); hit.s = s; hit.o = hit.d * side;
     return hit;
   };
 }

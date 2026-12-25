@@ -17,6 +17,8 @@ import { Pillars } from './Pillars.js';
 import { Water } from './Water.js';
 import { RoadMarkings } from './RoadMarkings.js';
 import { RoadWear } from './RoadWear.js';
+import { LavaView } from './LavaView.js';
+import { Plumes } from './Plumes.js';
 import { Landmarks } from './Landmarks.js';
 import { photosReady, smallPhotos, setGround } from './Photos.js';
 import { loadYard } from './Yard.js';
@@ -26,6 +28,8 @@ import { REGIONS, seamPairs } from '../world/maps/world.js';
 import { gridOf } from '../world/maps/index.js';
 import { DeformGrid } from '../world/Deform.js';
 import { SURFACE } from '../physics/Surfaces.js';
+import { HaulerView } from './HaulerView.js';
+import { LineMarks } from './LineMarks.js';
 import { idle } from '../core/Idle.js';
 import { Shades } from './LandShade.js';
 
@@ -170,6 +174,11 @@ export class RegionView {
     setGround({ snowed: (W.map.snowLine ?? 1e6) < -100 });
     smallPhotos(renderer.quality === 'low');
     v.landmarks = slice === Infinity ? new Landmarks(W, v.group) : await Landmarks.create(W, v.group, tick);
+    // (what burns there, and what rises: render/LavaView.js, Plumes.js)
+    v.lava = M.lava ? new LavaView(W, v.group, v.landmarks.glows) : null;
+    v.plumes = M.plumes?.length ? new Plumes(M.plumes, W, v.group, M.windDir) : null;
+    if (M.lines) v.lines = new LineMarks(W, v.group);
+    v.haulers = W.haulers ? new HaulerView(W.haulers, v.group, M.windDir) : null;
     await photosReady();                                              // (what they are made of: render/Photos.js)
     await tick();
     await v.terrain.ready(onProgress, slice);
@@ -230,6 +239,13 @@ export class RegionView {
  * The open world's views, as the game drives one map's: { terrain, vegetation, grass, tea, rocks, water, landmarks,
  * breakView } each answering the calls the game makes of that renderer. Maps join as they come in (add).
  */
+/** The light a puff of steam or smoke hangs in: the haze's, the sun's and which side of the picture it is, how dark it is. */
+const _air = { light: new THREE.Color(), sun: new THREE.Color(), sunSide: 0, dark: 0 }, _sv = new THREE.Vector3();
+function airOf(r, camera) {
+  _air.dark = r.dark || 0; _air.light.copy(r.fog.color); const S = r.sun, k = Math.min(1, (S?.intensity || 0) / 4) * 0.42; if (S) _air.sun.copy(S.color).multiplyScalar(k * (1 - _air.dark));
+  if (S) { _sv.copy(S.position).sub(S.target.position).normalize().transformDirection(camera.matrixWorldInverse); _air.sunSide = _sv.x * 0.8; } return _air;
+}
+
 export class WorldView {
   /** The world's views, with the far land's ground (the start map's textures) loaded. */
   static async create(world, renderer, opts = {}) {
@@ -321,7 +337,7 @@ export class WorldView {
     };
     this.water = { update: (camera, dt, horizon) => each((v) => v.water.update(cam(v, camera), dt, horizon)) };
     this.landmarks = {
-      update: (camera, dt) => each((v) => { const c = cam(v, camera); v.landmarks.update(c, dt); if (v.breakView.group.visible) v.breakView.yard.update(c.position); }),
+      update: (camera, dt) => each((v) => { const c = cam(v, camera); v.landmarks.update(c, dt); v.lava?.update(dt, renderer.dark || 0); v.plumes?.update(dt, airOf(renderer, camera)); v.haulers?.update(v.region.world.clock ?? 0, c, renderer.dark || 0, airOf(renderer, camera)?.light); if (v.breakView.group.visible) v.breakView.yard.update(c.position); }),
       glowsNear: (x, z, r, out) => { for (const v of V) if (v.landmarks && v.away(x, z) < r) v.landmarks.glowsNear(x, z, r, out, v.region.cx, v.region.cz); return out; },
       setFound: (id, on) => {
         const R = REGIONS[Math.floor(id / BEACON_STRIDE)];

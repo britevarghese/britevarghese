@@ -69,14 +69,19 @@ attribute float aDepth;
 attribute vec2 aFlow;
 attribute float aMud;
 attribute float aFall;
+attribute float aTide;
+uniform float uTide;
 varying float vDepth;
 varying vec2 vFlow;
 varying float vMud;
 varying float vFall;
 varying vec3 vWPos;`)
+      // (tidal water, aTide 1: up and down with it, World.js setTide)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+transformed.y += aTide * uTide;`)
       .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
 vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
-vDepth = aDepth; vFlow = aFlow; vMud = aMud; vFall = aFall;`);
+vDepth = aDepth + aTide * uTide; vFlow = aFlow; vMud = aMud; vFall = aFall;`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform float uTime;
@@ -213,7 +218,8 @@ export class Water {
 
   *build(world, scene) {
     const silt = world.map.water?.silt;
-    this.uniforms = { uTime: { value: 0 }, uRipple: { value: rippleTexture() }, uSkyGain: SKY_GAIN, uSilt: { value: new THREE.Vector4(...(silt || [0, 0, 0]), silt ? 1 : 0) }, uPeat: { value: world.map.water?.peat ?? 0 }, ...MIRROR };
+    const tide = this.tide = world.map.tide || null, high = tide ? tide.range / 2 : 0; this.world = world;
+    this.uniforms = { uTime: { value: 0 }, uTide: { value: 0 }, uRipple: { value: rippleTexture() }, uSkyGain: SKY_GAIN, uSilt: { value: new THREE.Vector4(...(silt || [0, 0, 0]), silt ? 1 : 0) }, uPeat: { value: world.map.water?.peat ?? 0 }, ...MIRROR };
     const d = world.data, N = d.waterN, res = d.waterRes, O = d.origin, W = d.water;
     // (a map whose sea is drawn as a sheet of its own: the sea's cells left out of the water grid's mesh)
     const SL = world.map.sea?.sheet ? world.map.sea.level : null;
@@ -260,7 +266,8 @@ export class Water {
         fall.push(Math.min(1, Math.max(0, (g - 0.06) / 0.18)));            // a steep fall: white water
         let muddy = puddles.some((p) => Math.hypot(x - p.x, z - p.z) < p.r + 2);
         if (BOG) { const bx = x - BOG.x, bz = z - BOG.z, bu = (bx * cb - bz * sb) / BOG.rx, bv = (bx * sb + bz * cb) / BOG.rz; muddy ||= bu * bu + bv * bv < 0.7; }
-        if (mudUnder && !muddy) muddy = world.surfaceId(x, z) === SURFACE.MUD;
+        // (tidal water is the same silt all over: map.water.silt)
+        if (mudUnder && !muddy && !tide) muddy = world.surfaceId(x, z) === SURFACE.MUD;
         mud.push(muddy ? 1 : 0);
       }
     }
@@ -287,7 +294,7 @@ export class Water {
       for (let i = 0; i < N - 1; i++) {
         const a = index[k * N + i], b = index[k * N + i + 1], c = index[(k + 1) * N + i], e = index[(k + 1) * N + i + 1];
         if (a < 0 || b < 0 || c < 0 || e < 0) continue;
-        if (depth[a] < -0.3 && depth[b] < -0.3 && depth[c] < -0.3 && depth[e] < -0.3) continue;   // all on dry bank
+        if (depth[a] < -0.3 - high && depth[b] < -0.3 - high && depth[c] < -0.3 - high && depth[e] < -0.3 - high) continue;   // all on dry bank
         idx.push(a, c, b, b, c, e);
       }
     }
@@ -298,6 +305,9 @@ export class Water {
     g.setAttribute('aFlow', new THREE.Float32BufferAttribute(flow, 2));
     g.setAttribute('aMud', new THREE.Float32BufferAttribute(mud, 1));
     g.setAttribute('aFall', new THREE.Float32BufferAttribute(fall, 1));
+    if (tide) g.setAttribute('aTide', new THREE.Float32BufferAttribute(Float32Array.from({ length: pos.length / 3 }, (_, i) => (pos[i * 3 + 1] === 0 ? 1 : 0)), 1));
+    // (a dry river's: down and up with its flood, World.js setFlood; the pools' stay)
+    this.spate = world.map.spate || null; if (this.spate) g.setAttribute('aTide', new THREE.Float32BufferAttribute(Float32Array.from({ length: pos.length / 3 }, (_, i) => (this.spate.still?.(pos[i * 3], pos[i * 3 + 2]) ? 0 : 1)), 1));
     g.setIndex(idx);
     g.computeBoundingSphere();
     this.mesh = new THREE.Mesh(g, waterMaterial(this.uniforms));
@@ -309,6 +319,13 @@ export class Water {
     // 16 m, its depth there for the colour and the surf), out under the beach (the ground hides it there), and beyond
     // the map's edges all round to the horizon (the land out there stands above it)
     if (SL !== null) yield* this.seaSheet(world, SL);
+    // (tidal water past the map's edges: map.tide.sea, [x0, z0, x1, z1] each)
+    else if (tide?.sea) {
+      const sp = [], si = []; for (const [x0, z0, x1, z1] of tide.sea) { const v = sp.length / 3; sp.push(x0, 0, z0, x1, 0, z0, x0, 0, z1, x1, 0, z1); si.push(v, v + 2, v + 1, v + 1, v + 2, v + 3); }
+      const n = sp.length / 3, sg = new THREE.BufferGeometry(), F = (k, f, w = 1) => sg.setAttribute(k, new THREE.Float32BufferAttribute(Float32Array.from({ length: n * w }, (_, j) => f(j)), w));
+      sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); F('normal', (j) => (j % 3 === 1 ? 1 : 0), 3); F('aDepth', () => 9); F('aFlow', () => 0, 2); F('aMud', () => 0); F('aFall', () => 0); F('aTide', () => 1); sg.setIndex(si); sg.computeBoundingSphere();
+      this.sea = new THREE.Mesh(sg, this.mesh.material); this.sea.renderOrder = 2; this.sea.frustumCulled = false; scene.add(this.sea);
+    }
     // a map on the sea (world.map.sea): the open sea beyond the map's west edge to the horizon, and past its north and
     // south ends off the coast (the map's own water grid has it inside the map)
     else if (world.map.sea) {
@@ -329,6 +346,7 @@ export class Water {
       sg.setAttribute('aFlow', new THREE.Float32BufferAttribute(new Float32Array(n * 2), 2));
       sg.setAttribute('aMud', new THREE.Float32BufferAttribute(new Float32Array(n), 1));
       sg.setAttribute('aFall', new THREE.Float32BufferAttribute(new Float32Array(n), 1));
+      if (tide) sg.setAttribute('aTide', new THREE.Float32BufferAttribute(new Float32Array(n).fill(1), 1));
       sg.setIndex(si);
       sg.computeBoundingSphere();
       this.sea = new THREE.Mesh(sg, this.mesh.material);
@@ -396,6 +414,7 @@ export class Water {
 
   update(camera, dt) {
     this.uniforms.uTime.value += dt;
+    if (this.tide) this.uniforms.uTide.value = this.world.tide; else if (this.spate) this.uniforms.uTide.value = -this.world.low;
   }
 }
 

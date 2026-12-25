@@ -51,6 +51,12 @@
 :root[data-world=frost] { --accent: #56b9ff; --accent-hi: #a3dbff; --accent-lo: #1c74c4; --glow: 70, 165, 240; --accent-grad: linear-gradient(180deg, #3b9ee6 0%, #1a6fbd 100%); }
 :root[data-world=dunes] { --accent: #f5b13d; --accent-hi: #ffd07a; --accent-lo: #b96a08; --glow: 235, 155, 40; --accent-grad: linear-gradient(180deg, #df9423 0%, #b7680b 100%); }
 :root[data-world=kaadu_forest] { --accent: #7fd05a; --accent-hi: #b1ec94; --accent-lo: #2f7d27; --glow: 105, 190, 75; --accent-grad: linear-gradient(180deg, #4ba23a 0%, #2d7726 100%); }
+:root[data-world=himal] { --accent: #ff9a4a; --accent-hi: #ffc48f; --accent-lo: #b4480f; --glow: 240, 130, 50; --accent-grad: linear-gradient(180deg, #e0701f 0%, #b04a10 100%); }
+:root[data-world=volcano] { --accent: #ff6a45; --accent-hi: #ffa388; --accent-lo: #b02a0c; --glow: 245, 85, 45; --accent-grad: linear-gradient(180deg, #df4a22 0%, #a92c0e 100%); }
+:root[data-world=tidal] { --accent: #58c8d6; --accent-hi: #9fe6ee; --accent-lo: #16707e; --glow: 70, 180, 195; --accent-grad: linear-gradient(180deg, #2592a2 0%, #146672 100%); }
+:root[data-world=mine] { --accent: #f2b52a; --accent-hi: #ffd777; --accent-lo: #a86c04; --glow: 235, 165, 35; --accent-grad: linear-gradient(180deg, #d0900f 0%, #9c6605 100%); }
+:root[data-world=savanna] { --accent: #e6b45c; --accent-hi: #f7d59a; --accent-lo: #94601a; --glow: 220, 160, 70; --accent-grad: linear-gradient(180deg, #b97c28 0%, #875514 100%); }
+:root[data-world=crawl] { --accent: #f07ac0; --accent-hi: #ffb0dc; --accent-lo: #9c2c70; --glow: 225, 100, 175; --accent-grad: linear-gradient(180deg, #c84695 0%, #922a68 100%); }
 :root[data-world=world] { --accent: #3fd0bb; --accent-hi: #8ceadc; --accent-lo: #12796b; --glow: 50, 190, 170; --accent-grad: linear-gradient(180deg, #1f9f8d 0%, #10705f 100%); }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0f14; color: var(--ink); font-family: var(--font); }
@@ -222,7 +228,7 @@ button.primary.go b { display: block; font: 800 38px/.9 var(--display); letter-s
 .page-top { display: flex; align-items: center; gap: 16px; padding: 18px 40px 12px; }
 .page-top h2 { margin: 0; font: 800 34px/1 var(--display); font-style: normal; } .page-sub { color: rgba(255, 255, 255, .7); font-size: 14px; margin-top: 8px; }
 .page-back { width: 44px; height: 44px; padding: 0; border-radius: 50%; background: rgba(8, 12, 17, .55); } .page-back svg { width: 24px; height: 24px; margin: 0; }
-.rg-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 0 40px; min-height: 0; }
+.rg-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 0 40px; min-height: 0; }
 .rg-tile { position: relative; padding: 0; overflow: hidden; border-radius: 14px; border: 3px solid transparent; background: #10151c; text-align: left; min-height: 0; }
 .rg-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .5s ease, filter .2s; filter: brightness(.86); } .rg-tile:hover img, .rg-tile.sel img { transform: scale(1.05); filter: none; }
 .rg-cap { position: absolute; inset: auto 0 0; padding: 60px 18px 13px; background: linear-gradient(transparent, rgba(4, 7, 10, .84)); }

@@ -55,6 +55,26 @@ export const TREE_SETS = {
     open: { acacia: 0.06 }, crown: { acacia: 0.72, thor: 0.35, coconut: 0.86 }, width: { coconut: 0.95 },
     skip: { thor: [4] },
   },
+  // the tide's country (world/maps/slackwater.js): mangroves on their legs, and a taller kind; coconuts and broad trees on
+  // what stays dry
+  tidal: {
+    kinds: ['mangrove', 'mangrove2', 'coconut', 'mango'],
+    kindOf: (t) => t,
+    width: WIDE, crown: { coconut: 0.86 }, near: HEAVY, open: FULL,
+  },
+  // the plains (world/maps/ngurumo.js): flat thorns, fever trees by the water, baobabs, dead ones, and broad trees in the
+  // dry river's bends
+  savanna: {
+    kinds: ['acacia', 'fever', 'baobab', 'deadtree', 'mango'],
+    kindOf: (t) => t,
+    open: { acacia: 0.06, fever: 0.1, baobab: 0.2 }, crown: { acacia: 0.72, fever: 0.6, baobab: 0.5 }, near: { mango: 0.8 },
+  },
+  // the granite valley (world/maps/inchworm.js): pines out of the cracks, oaks by the creek, old dead junipers
+  granite: {
+    kinds: ['pine', 'fir', 'pine2', 'birch', 'snag', 'oak'],
+    open: { pine: 0.16, pine2: 0.16, birch: 0.12, oak: 0.06, fir: 0.1 }, near: { oak: 0.8 },
+    kindOf: (t, h, r) => (t === 0 ? (r < 0.5 ? 2 : 0) : t === 1 ? 1 : t === 2 ? 5 : t === 3 ? 3 : 4),
+  },
   canyon: {
     kinds: ['acacia', 'thor', 'deadtree'],
     kindOf: (t) => t,

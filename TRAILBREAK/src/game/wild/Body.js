@@ -17,13 +17,15 @@ const ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 // how each kind holds itself against how its body was made: its jaw shut, its tail hanging (radians, each of its three
 // parts), an Asian elephant's ears and tusks on an African's head (how big)
 const HOLD = {
-  tiger: { jaw: -0.5, tail: [-0.62, -0.32, 0.5] }, leopard: { jaw: -0.5, tail: [-0.55, -0.4, 0.62] }, elephant: { ears: 0.7, tusk: 0.72 }, langur: { tail: [0, -0.1, 0.1] },
+  tiger: { jaw: -0.5, tail: [-0.62, -0.32, 0.5] }, leopard: { jaw: -0.5, tail: [-0.55, -0.4, 0.62] }, elephant: { ears: 0.7, tusk: 0.72 }, lion: { jaw: -0.5, tail: [-0.62, -0.34, 0.5], tusk: 0.84 }, langur: { tail: [0, -0.1, 0.1] },
+  // (a long neck comes down from the shoulder, its head held back to the ground: dip, how the three share it)
+  zebra: { dip: [0.8, 0.22, -0.12] }, gnu: { dip: [0.72, 0.2, -0.06] }, yak: { dip: [0.62, 0.2, 0.1] }, buffalo: { dip: [0.7, 0.2, 0] }, giraffe: { dip: [0.86, 0.12, -0.2] },
 };
 
 /** An animal's rig: info: its file's JSON (public/assets/wild). kind: { always: 'walk' }, for one that never breaks into a trot. */
 export class Rig {
   constructor(info, { walks = false } = {}) {
-    const J = info.joints, H = info.high; this.high = H; this.biped = !!info.biped; this.walks = walks; this.name = info.name; this.hold = { jaw: 0, tail: [0, 0, 0], ears: 1, tusk: 1, ...HOLD[info.name] };
+    const J = info.joints, H = info.high; this.high = H; this.biped = !!info.biped; this.walks = walks; this.name = info.name; this.hold = { jaw: 0, tail: [0, 0, 0], ears: 1, tusk: 1, dip: [0.52, 0.2, 0.28], ...HOLD[info.name] };
     this.at = new Float32Array(96); this.end = new Float32Array(96); this.has = new Uint8Array(32);
     const put = (b, h, t) => { this.at.set(h, B[b] * 3); this.end.set(t, B[b] * 3); this.has[B[b]] = 1; };
     for (const b of BONES) if (J[b]) put(b, ...J[b]);
@@ -82,9 +84,9 @@ export class Rig {
     // ---- neck and head: down to the grass, up to look, nodding with the walk
     const down = this.down * s.graze, nod = Math.sin(2 * c + 0.7) * 0.045 * mv * (1 - g.run) - Math.sin(c + 1.4) * 0.09 * g.run, up = -0.22 * s.alert, comp = -pitch * 0.6 + sit * 0.05, bite = s.graze * Math.sin(t * 3.1) * 0.05;
     const yaw = clamp(s.look, -1.3, 1.3), tilt = clamp(s.tip, -0.8, 0.8);
-    this.bone(out, B.neck1, down * 0.52 + up * 0.8 + comp * 0.5 + nod + tilt * 0.4 + bite, yaw * 0.34 + s.turn * 0.12, 0);
-    this.bone(out, B.neck2, down * 0.2 + up * 0.4 + comp * 0.3 + tilt * 0.3, yaw * 0.3, 0);
-    this.bone(out, B.head, down * 0.28 - up * 0.9 - comp * 0.1 - nod * 0.7 + tilt * 0.4 + s.nod, yaw * 0.36, s.cock, s.big);
+    this.bone(out, B.neck1, down * this.hold.dip[0] + up * 0.8 + comp * 0.5 + nod + tilt * 0.4 + bite, yaw * 0.34 + s.turn * 0.12, 0);
+    this.bone(out, B.neck2, down * this.hold.dip[1] + up * 0.4 + comp * 0.3 + tilt * 0.3, yaw * 0.3, 0);
+    this.bone(out, B.head, down * this.hold.dip[2] - up * 0.9 - comp * 0.1 - nod * 0.7 + tilt * 0.4 + s.nod, yaw * 0.36, s.cock, s.big);
     this.bone(out, B.jaw, this.hold.jaw + s.jaw * 0.5 + s.chew * (0.07 + 0.07 * Math.sin(t * 7.5)), s.chew * 0.05 * Math.sin(t * 3.7), 0);
     const flick = (k) => Math.pow(Math.max(0, Math.sin(t * 0.83 + k)), 24) * Math.sin(t * 22) * 0.4, flap = this.trunk ? s.ears * 0.95 + (0.16 + 0.16 * Math.sin(t * 1.9)) * (1 - s.ears) : s.ears * -0.3;
     this.bone(out, B.earL, flick(0.3) * 0.5, -flap + flick(2), 0, this.hold.ears); this.bone(out, B.earR, flick(1.9) * 0.5, flap + flick(4.1), 0, this.hold.ears);

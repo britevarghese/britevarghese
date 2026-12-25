@@ -22,13 +22,28 @@ export const KIND = {
   boar: { high: 0.84, walk: 1.1, run: 10, turn: 3, wide: 0.28, long: 0.6, kg: 90, size: { male: 1.08, leader: 0.94, mother: 0.94, female: 0.9, young: 0.34 }, grow: 0.7, slow: 0.8 },
   langur: { high: 0.52, walk: 1.1, run: 7.5, turn: 4.5, wide: 0.13, long: 0.35, kg: 14, size: { male: 1.12, leader: 1.08, mother: 0.96, female: 0.94, young: 0.5 }, grow: 0.8, slow: 1 },
   peafowl: { high: 0.52, walk: 0.7, run: 4.5, turn: 4, wide: 0.13, long: 0.3, kg: 5, size: { male: 1, mother: 0.8, female: 0.78, young: 0.4 }, grow: 0.7, slow: 0.8 },
+  // (the high pasture's, the plains', the tide's: world/maps/norbu.js, ngurumo.js, slackwater.js)
+  yak: { high: 1.5, walk: 1.0, run: 8.5, turn: 1.7, wide: 0.5, long: 1.15, kg: 480, size: { male: 1.17, leader: 0.98, mother: 0.95, female: 0.93, young: 0.46 }, grow: 0.7, slow: 1.4 },
+  buffalo: { high: 1.5, walk: 1.1, run: 12, turn: 1.8, wide: 0.52, long: 1.25, kg: 640, size: { male: 1.08, leader: 1.0, mother: 0.94, female: 0.93, young: 0.48 }, grow: 0.7, slow: 1.4 },
+  zebra: { high: 1.33, walk: 1.3, run: 15, turn: 2.4, wide: 0.33, long: 1.0, kg: 320, size: { male: 1.03, leader: 1.0, mother: 0.98, female: 0.97, young: 0.58 }, grow: 0.8, slow: 1.2 },
+  gnu: { high: 1.4, walk: 1.2, run: 15, turn: 2.5, wide: 0.33, long: 1.0, kg: 220, size: { male: 1.05, leader: 1.0, mother: 0.96, female: 0.95, young: 0.52 }, grow: 0.8, slow: 1.1 },
+  giraffe: { high: 3.0, walk: 1.55, run: 12, turn: 1.3, wide: 0.5, long: 1.15, kg: 1100, size: { male: 1.1, leader: 1.0, mother: 0.95, female: 0.93, young: 0.5 }, grow: 0.72, slow: 1.8 },
+  gazelle: { high: 0.66, walk: 0.95, run: 17, turn: 3.6, wide: 0.17, long: 0.45, kg: 22, size: { male: 1.08, leader: 1.0, mother: 0.96, female: 0.94, young: 0.52 }, grow: 0.8, slow: 0.9 },
+  lion: { high: 1.0, walk: 1.2, run: 14.5, turn: 2.3, wide: 0.36, long: 0.95, kg: 165, size: { male: 1.14, mother: 0.98, female: 0.97, young: 0.42 }, grow: 0.8, slow: 1.4 },
+  croc: { high: 0.46, walk: 0.6, run: 5.2, turn: 1.5, wide: 0.36, long: 1.35, kg: 380, size: { male: 1.15, mother: 0.92, female: 0.88, young: 0.3 }, grow: 0.6, slow: 2 },
   fowl: { high: 0.27, walk: 0.55, run: 4, turn: 5, wide: 0.09, long: 0.16, kg: 1.5, size: { male: 1.1, mother: 0.88, female: 0.86, young: 0.34 }, grow: 0.7, slow: 0.7 },
 };
-const CATS = new Set(['tiger', 'leopard']), BIRDS = new Set(['peafowl', 'fowl']);
+/** Whose ways a kind has where it has none of its own; the hunters; those too big for one of them to take grown. */
+const LIKE = { yak: 'gaur', buffalo: 'gaur', zebra: 'chital', gnu: 'chital', gazelle: 'chital', giraffe: 'sambar', lion: 'tiger' };
+export const likeOf = (k) => LIKE[k] || k;
+export const CATS = new Set(['tiger', 'leopard', 'lion', 'croc']);
+const BIG = new Set(['gaur', 'yak', 'buffalo', 'giraffe']), BIRDS = new Set(['peafowl', 'fowl']);
 /** How long each thing is done for (s: from, to), before it thinks again. */
 const FOR = { graze: [14, 32], browse: [12, 26], forage: [9, 20], drink: [9, 16], bathe: [14, 32], dust: [8, 14], lick: [12, 24], rest: [30, 75], sleep: [60, 140], stand: [5, 12], go: [18, 60], lead: [24, 80], follow: [12, 24], nurse: [12, 20], play: [8, 16], groom: [8, 15], rub: [8, 13], watch: [5, 10], listen: [4, 9], freeze: [3, 7], call: [3, 5], alarm: [2.5, 4], warn: [3.5, 6], charge: [4, 6], flee: [6, 10], hide: [9, 20], stalk: [3.5, 6], chase: [5, 7], eat: [30, 60], guard: [6, 11], wait: [4, 8], cross: [14, 26], climb: [25, 70], search: [6, 10], spar: [9, 16], display: [12, 24] };
 /** What each kind's body cannot do. */
-const NOT = { elephant: ['climb', 'stalk', 'chase', 'eat', 'hide', 'alarm', 'display', 'forage'], gaur: ['climb', 'stalk', 'chase', 'eat', 'display', 'dust', 'forage'], boar: ['climb', 'stalk', 'chase', 'display', 'dust'], langur: ['stalk', 'chase', 'display', 'dust', 'bathe', 'charge', 'forage'], peafowl: ['stalk', 'chase', 'dust', 'bathe', 'charge', 'nurse'], fowl: ['stalk', 'chase', 'display', 'dust', 'bathe', 'charge', 'nurse'], tiger: ['climb', 'graze', 'browse', 'forage', 'alarm', 'dust', 'lick', 'display'], leopard: ['graze', 'browse', 'forage', 'alarm', 'dust', 'lick', 'display', 'bathe'], chital: ['climb', 'stalk', 'chase', 'eat', 'display', 'dust', 'bathe', 'forage', 'charge'], sambar: ['climb', 'stalk', 'chase', 'eat', 'display', 'dust', 'forage', 'charge'] };
+const NOT = { elephant: ['climb', 'stalk', 'chase', 'eat', 'hide', 'alarm', 'display', 'forage'], gaur: ['climb', 'stalk', 'chase', 'eat', 'display', 'dust', 'forage'], boar: ['climb', 'stalk', 'chase', 'display', 'dust'], langur: ['stalk', 'chase', 'display', 'dust', 'bathe', 'charge', 'forage'], peafowl: ['stalk', 'chase', 'dust', 'bathe', 'charge', 'nurse'], fowl: ['stalk', 'chase', 'display', 'dust', 'bathe', 'charge', 'nurse'], tiger: ['climb', 'graze', 'browse', 'forage', 'alarm', 'dust', 'lick', 'display'], leopard: ['graze', 'browse', 'forage', 'alarm', 'dust', 'lick', 'display', 'bathe'], chital: ['climb', 'stalk', 'chase', 'eat', 'display', 'dust', 'bathe', 'forage', 'charge'], sambar: ['climb', 'stalk', 'chase', 'eat', 'display', 'dust', 'forage', 'charge'], croc: ['climb', 'graze', 'browse', 'forage', 'alarm', 'dust', 'lick', 'display', 'rub', 'play', 'groom'],
+  buffalo: ['climb', 'stalk', 'chase', 'eat', 'display', 'dust', 'forage'], giraffe: ['climb', 'stalk', 'chase', 'eat', 'display', 'dust', 'forage', 'graze', 'bathe'] };
+for (const k in LIKE) NOT[k] ||= NOT[LIKE[k]].concat(k === 'yak' ? [] : 'bathe');
 /** How pressing what they notice is: something more pressing than what they had in mind makes them think again at once. */
 const RANK = { quiet: 0, truckfar: 1, preyfar: 1, thunder: 1, truckstopped: 2, rival: 2, kill: 2, preynear: 3, alarm: 3, hunterfar: 3, trucknear: 4, hunternear: 5, horn: 6 };
 const LEAVE = 330;                            // m: past this from everyone they live on by halves (no drawing, few thoughts)
@@ -99,13 +114,13 @@ export class Wild {
     if (cat) {
       if (this.kills.some((k) => k.left > 0 && hyp(k.x - x, k.z - z) < 60 && (k.by === herd))) { const k = this.kills.find((q) => q.left > 0 && q.by === herd); put('kill', k); }
       // (what it could take: the young and the small; no leopard goes for a gaur, nothing goes for an elephant)
-      let b = null, m = 85; if (a.role !== 'young') for (const p of this.all) { if (p.dead || p.up > 1 || CATS.has(p.kind) || (p.kind === 'elephant') || (p.kind === 'gaur' && (kind === 'leopard' || p.role !== 'young')) || (kind === 'leopard' && p.kind === 'sambar' && p.role !== 'young')) continue; const d = hyp(p.x - x, p.z - z) * (p.role === 'young' ? 0.8 : 1) * (p === a.prey ? 0.6 : 1); if (d < m) { m = d; b = p; } }
+      let b = null, m = kind === 'croc' ? 45 : 85; if (a.role !== 'young') for (const p of this.all) { if (p.dead || p.up > 1 || CATS.has(p.kind) || (p.kind === 'elephant') || (BIG.has(p.kind) && (kind === 'leopard' || p.role !== 'young')) || (kind === 'leopard' && p.K.kg > 150 && p.role !== 'young') || (kind === 'croc' && !(this.deep(p.x, p.z) > -0.7 && this.deep(p.x, p.z) < 2))) continue; const d = hyp(p.x - x, p.z - z) * (p.role === 'young' ? 0.8 : 1) * (p === a.prey ? 0.6 : 1); if (d < m) { m = d; b = p; } }
       if (b) { a.prey = b; put(hyp(b.x - x, b.z - z) < 26 ? 'preynear' : 'preyfar', b); }
     } else {
       for (const c of this.all) {
         if (!CATS.has(c.kind) || c.dead || c.role === 'young') continue; const d = hyp(c.x - x, c.z - z); if (d > 70) continue;
         // (a stalking cat is seldom seen; one that runs, always; a watching leader or a langur up a tree sees more)
-        const sharp = (a.act === 'watch' || a.act === 'listen' || a.act === 'freeze' ? 2.2 : 1) * (kind === 'langur' ? 2 : 1) * (a.role === 'leader' ? 1.4 : 1) * (a.act === 'sleep' ? 0.2 : 1), odds = c.act === 'chase' || c.act === 'charge' ? 1 : c.act === 'stalk' || c.act === 'hide' ? (d < 8 ? 0.1 : 0.0016 * sharp) : c.act === 'rest' || c.act === 'sleep' ? 0.004 : (d < 35 ? 0.12 : 0.03) * sharp;
+        const sharp = (a.act === 'watch' || a.act === 'listen' || a.act === 'freeze' ? 2.2 : 1) * (kind === 'langur' ? 2 : 1) * (a.role === 'leader' ? 1.4 : 1) * (a.act === 'sleep' ? 0.2 : 1), odds = c.act === 'chase' || c.act === 'charge' ? 1 : c.kind === 'croc' ? 0.002 * sharp : c.act === 'stalk' || c.act === 'hide' ? (d < 8 ? 0.1 : 0.0016 * sharp) : c.act === 'rest' || c.act === 'sleep' ? 0.004 : (d < 35 ? 0.12 : 0.03) * sharp;
         if (a.seen === c || this.rand() < odds) put(d < (kind === 'elephant' ? 26 : 20) || (c.act === 'chase' && d < 34) ? 'hunternear' : 'hunterfar', c);
       }
       if (this.alarmed && this.t - this.alarmed.t < 7 && hyp(this.alarmed.x - x, this.alarmed.z - z) < 75) put('alarm', this.alarmed.of);
@@ -252,7 +267,7 @@ export class Wild {
       const soon = (dx * t.vx + dz * t.vz) / (t.speed * t.speed), off = Math.abs(dx * t.vz - dz * t.vx) / t.speed;                    // (s until it is here; how far to one side)
       if (soon > 0 && soon < (light ? 1.5 : 1.1) && off < 2.6 + a.K.long * a.size && !a.up) { const s = Math.sign(dx * -t.vz + dz * t.vx) || 1; a.scare = this.t + (light ? 1.6 : 1.1); a.goal = [a.x - t.vz / t.speed * s * 12, a.z + t.vx / t.speed * s * 12]; a.pace = a.K.run * (light ? 1 : 0.8); a.reach = 1; a.with = a.target = null; }
     }
-    if (a.sense === 'hunternear' && !a.scare && a.seen?.act === 'chase' && a.act !== 'flee' && a.kind !== 'elephant' && a.K.kg < 900) { const c = a.seen, q = Math.atan2(a.z - c.z, a.x - c.x) + (this.rand() - 0.5) * 0.8; a.scare = this.t + 1.2; a.goal = [a.x + Math.cos(q) * 40, a.z + Math.sin(q) * 40]; a.pace = a.K.run; a.reach = 2; a.with = null; }
+    if (a.sense === 'hunternear' && !a.scare && a.seen?.act === 'chase' && a.act !== 'flee' && a.kind !== 'elephant' && a.K.kg < 1200) { const c = a.seen, q = Math.atan2(a.z - c.z, a.x - c.x) + (this.rand() - 0.5) * 0.8; a.scare = this.t + 1.2; a.goal = [a.x + Math.cos(q) * 40, a.z + Math.sin(q) * 40]; a.pace = a.K.run; a.reach = 2; a.with = null; }
   }
 
   move(a, dt) {
@@ -278,7 +293,7 @@ export class Wild {
     if (want) head = Math.atan2(vx, vz); else if (a.turnTo !== undefined && a.turnTo !== null) head = a.turnTo;
     const dy = turnTo(a.yaw, head), rate = K.turn * small * (a.v > K.walk * 2 ? 1.5 : 1), turn = clamp(dy * 3, -rate, rate); a.turning += (turn - a.turning) * Math.min(1, dt * 6); a.yaw += a.turning * dt;
     // (it slows to turn; hurries no faster than its legs come up to it; wades slower)
-    const wet = this.deepAt = a.away < LEAVE ? this.deep(a.x, a.z) : -1, swim = 0.62 * K.high * a.size, goal = want * clamp(1.15 - Math.abs(dy) * 0.75, 0.12, 1) * (wet > 0.2 ? clamp(1 - wet / (K.high * a.size) * 0.7, 0.3, 1) : 1);
+    const wet = this.deepAt = a.away < LEAVE ? this.deep(a.x, a.z) : -1, swim = 0.62 * K.high * a.size, goal = want * clamp(1.15 - Math.abs(dy) * 0.75, 0.12, 1) * (wet > 0.2 ? (a.kind === 'croc' ? 1.9 : clamp(1 - wet / (K.high * a.size) * 0.7, 0.3, 1)) : 1);
     a.v += clamp(goal - a.v, -K.run * 1.6 * dt, K.run * 0.9 * dt); if (a.v < 0.02) a.v = 0;
     a.x += Math.sin(a.yaw) * a.v * dt; a.z += Math.cos(a.yaw) * a.v * dt;
     // (never inside a trunk)
@@ -294,7 +309,7 @@ export class Wild {
   arrive(a, t) {
     if (a.act === 'charge') { const own = !t.kind; if (own && !a.mock) { this.onHit?.(a, t); } a.target = null; a.v *= 0.3; a.pace = 0; a.until = this.t + 2.5; this.sound(a, 'warn'); return; }
     if (a.act === 'chase') {
-      const odds = (t.role === 'young' ? 0.62 : t.K.kg > 150 ? 0.22 : 0.4) * (a.kind === 'tiger' ? 1.1 : 0.9); a.target = null; a.pace = 0;
+      const odds = (t.role === 'young' ? 0.62 : t.K.kg > 150 ? 0.22 : 0.4) * (a.kind === 'tiger' ? 1.1 : a.kind === 'lion' ? 1.25 : a.kind === 'croc' ? 1.5 : 0.9); a.target = null; a.pace = 0;
       if (this.rand() < odds) { t.dead = 0.01; t.up = 0; t.act = 'dead'; const k = { x: t.x, z: t.z, of: t, by: a.herd, left: clamp(t.K.kg * t.size * 0.9, 8, 120), t: 0 }; t.kill = k; this.kills.push(k); this.count.caught++; a.sense = 'kill'; a.seen = k; this.sound(a, 'warn'); this.family(t.herd); this.ask(a, 2, { can: ['eat', 'rest', 'guard'], lean: { '#eat': 20 } }); for (const o of a.herd.all) if (o !== a) this.ask(o, 1, { lean: { '#eat': 8, '#follow': 3 } }); } else { a.until = this.t + 0.5; a.need[2] = Math.min(1, a.need[2] + 0.12); }
     }
   }

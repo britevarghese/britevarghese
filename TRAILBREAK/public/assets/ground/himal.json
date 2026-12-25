@@ -1,0 +1,175 @@
+{
+ "layers": [
+  {
+   "name": "grass",
+   "color": "withered_grass_c.webp",
+   "data": "withered_grass_d.webp",
+   "size": 2.6,
+   "rough": 0.95,
+   "avg": [
+    0.42575,
+    0.30457,
+    0.20172
+   ],
+   "source": "polyhaven:withered_grass",
+   "gain": [
+    0.92,
+    0.95,
+    0.72
+   ]
+  },
+  {
+   "name": "forest",
+   "color": "grass_path_2_c.webp",
+   "data": "grass_path_2_d.webp",
+   "size": 2.4,
+   "rough": 0.94,
+   "avg": [
+    0.28599,
+    0.2341,
+    0.13814
+   ],
+   "source": "polyhaven:grass_path_2"
+  },
+  {
+   "name": "dirt",
+   "color": "rocks_ground_08_c.webp",
+   "data": "rocks_ground_08_d.webp",
+   "size": 2.4,
+   "rough": 0.92,
+   "avg": [
+    0.22881,
+    0.16415,
+    0.10996
+   ],
+   "source": "polyhaven:rocks_ground_08"
+  },
+  {
+   "name": "gravel",
+   "color": "rocks_ground_09_c.webp",
+   "data": "rocks_ground_09_d.webp",
+   "size": 2.2,
+   "rough": 0.9,
+   "avg": [
+    0.23421,
+    0.20106,
+    0.17012
+   ],
+   "source": "polyhaven:rocks_ground_09"
+  },
+  {
+   "name": "rock",
+   "color": "rock030_c.webp",
+   "data": "rock030_d.webp",
+   "size": 5.0,
+   "rough": 0.86,
+   "avg": [
+    0.08401,
+    0.07843,
+    0.06563
+   ],
+   "source": "ambientcg:Rock030"
+  },
+  {
+   "name": "mud",
+   "color": "brown_mud_03_c.webp",
+   "data": "brown_mud_03_d.webp",
+   "size": 2.4,
+   "rough": 0.5,
+   "avg": [
+    0.094,
+    0.07369,
+    0.04832
+   ],
+   "source": "polyhaven:brown_mud_03"
+  },
+  {
+   "name": "sand",
+   "color": "coast_sand_01_c.webp",
+   "data": "coast_sand_01_d.webp",
+   "size": 4.0,
+   "rough": 0.92,
+   "avg": [
+    0.2269,
+    0.17373,
+    0.10967
+   ],
+   "source": "polyhaven:coast_sand_01"
+  },
+  {
+   "name": "snow",
+   "color": "snow010a_c.webp",
+   "data": "snow010a_d.webp",
+   "size": 3.4,
+   "rough": 0.82,
+   "avg": [
+    0.73531,
+    0.85974,
+    0.97257
+   ],
+   "source": "ambientcg:Snow010A",
+   "gain": [
+    1.03,
+    0.94,
+    0.89
+   ]
+  },
+  {
+   "name": "ice",
+   "color": "ice003_c.webp",
+   "data": "ice003_d.webp",
+   "size": 7.0,
+   "rough": 0.16,
+   "avg": [
+    0.07753,
+    0.1092,
+    0.11078
+   ],
+   "source": "ambientcg:Ice003",
+   "gain": [
+    1.5,
+    1.75,
+    1.95
+   ]
+  },
+  {
+   "name": "pebbles",
+   "color": "ganges_river_pebbles_c.webp",
+   "data": "ganges_river_pebbles_d.webp",
+   "size": 2.16,
+   "rough": 0.72,
+   "avg": [
+    0.23262,
+    0.1956,
+    0.15542
+   ],
+   "source": "polyhaven:ganges_river_pebbles"
+  },
+  {
+   "name": "cliff",
+   "color": "marble_cliff_06_c.webp",
+   "data": "marble_cliff_06_d.webp",
+   "size": 8.14,
+   "rough": 0.9,
+   "avg": [
+    0.3558,
+    0.36141,
+    0.36852
+   ],
+   "source": "polyhaven:marble_cliff_06"
+  },
+  {
+   "name": "crag",
+   "color": "marble_cliff_01_c.webp",
+   "data": "marble_cliff_01_d.webp",
+   "size": 4.3,
+   "rough": 0.9,
+   "avg": [
+    0.35557,
+    0.36154,
+    0.3686
+   ],
+   "source": "polyhaven:marble_cliff_01"
+  }
+ ]
+}

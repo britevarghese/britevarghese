@@ -4,7 +4,7 @@
 import { WORLDS, WORLD_DEFS } from '../world/maps/world.js';
 import { GRADES } from '../world/Obstacles.js';
 
-/** What a world is like at a glance: the kind of ground there, what to fit, and (kaadu) who lives there. */
+/** What a world is like at a glance: the kind of ground there, what to fit, and (kaadu, the plains) who lives there. */
 export const LOOK = {
   wilds: { kind: 'Bog, forest, slickrock, fell', chips: ['Mud', 'Rock', 'Fords', 'Snow on top'], fit: 'Mud-terrain or all-terrain' },
   ultra: { short: 'Monsoon', kind: 'Hill forest in the rains', chips: ['Bottomless mud', 'Clay', 'Always raining'], fit: 'Mud tyres, a lift and a winch' },
@@ -12,6 +12,13 @@ export const LOOK = {
   dunes: { kind: 'Dunes, salt and stone', chips: ['Dunes', 'Salt flat', 'Wadi', 'Sandstorms'], fit: 'Sand tyres, let down to 12 psi' },
   kaadu_forest: { kind: 'Living rainforest', chips: ['Wild animals', 'River', 'Clay', 'Bamboo'], fit: 'All-terrain or mud-terrain',
     sights: [['elephants', 'Elephants', 'Two herds and an old tusker. They cross where they always have.'], ['tigers', 'Tigers', 'The tigress at Tiger Rock has two cubs this year.'], ['chital', 'Chital', 'In the glades at first light, one of them always looking up.'], ['gaur', 'Gaur', 'A tonne of wild cattle that is in no hurry.'], ['langurs', 'Langurs', 'They see the leopard first, and tell everyone.']] },
+  himal: { short: 'Norbu La', kind: 'Himalayan high pass', chips: ['Cliff roads', 'Hairpins', 'Landslides', 'Thin air'], fit: 'All-terrain, and a turbo if you have one' },
+  volcano: { short: 'Cinderback', kind: 'Live volcano', chips: ['Running ash', 'Lava', 'Hot springs', 'Ashfall'], fit: 'All-terrain, let down to 15 psi' },
+  tidal: { short: 'Slackwater', kind: 'Mangroves and the tide', chips: ['Tide in and out', 'Grey mud', 'Plank bridges', 'Crocodiles'], fit: 'Mud-terrain, a snorkel, and a watch' },
+  mine: { short: 'The Pit', kind: 'Working open-pit mine', chips: ['Haul trucks', 'Ten steps down', 'Dust', 'Floodlit nights'], fit: 'All-terrain or rock tyres' },
+  savanna: { short: 'Ngurumo', kind: 'Plains and a dry river', chips: ['Herds and lions', 'Tall grass', 'Black cotton soil', 'Thunderstorms'], fit: 'All-terrain; mud tyres when it rains',
+    sights: [['lions', 'Lions', 'The Kopje pride: three cubs, and their father asleep on the warm side of the rock.'], ['giraffes', 'Giraffes', 'They see you from two kilometres off and go on chewing.'], ['zebras', 'Zebras', 'With the gnu, for the company: more eyes, more ears.'], ['gnu', 'Gnu', 'They go where it has rained, and they all go at once.'], ['buffalo', 'Buffalo', 'The old bulls do not run from anything. Nor for anything.']] },
+  crawl: { short: 'Inchworm', kind: 'Granite, at walking pace', chips: ['Boulders', 'Ledges', 'Seven painted lines', 'Low range'], fit: 'Rock tyres at 10 psi, lockers, a lift' },
   world: { short: 'Coast', kind: 'Coast, hills and passes', chips: ['Roads', 'Towns', 'Ghats', 'Every kind of trail'], fit: 'Anything with wheels' },
 };
 const PICS = 'assets/ui/regions/';
@@ -57,7 +64,7 @@ export class RegionsPage {
       b.onclick = () => { if (this.id === id) return; this.onPick(id); this.show(id); }; b.ondblclick = () => onDrive?.(); this.tiles.append(b);
     }
     el.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) { this.hide(); onClose?.(); } if (e.target.closest('[data-drive]')) { this.hide(); onClose?.(); } });
-    this.key = (e) => { if (!this.open) return; if (e.key === 'Escape') { e.preventDefault(); this.hide(); onClose?.(); } const L = Object.keys(WORLD_DEFS), i = L.indexOf(this.id), step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 3, ArrowUp: -3 }[e.key]; if (step && L[i + step]) { e.preventDefault(); this.onPick(L[i + step]); this.show(L[i + step]); this.tiles.children[i + step].focus(); } };
+    this.key = (e) => { if (!this.open) return; if (e.key === 'Escape') { e.preventDefault(); this.hide(); onClose?.(); } const L = Object.keys(WORLD_DEFS), i = L.indexOf(this.id), step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 4, ArrowUp: -4 }[e.key]; if (step && L[i + step]) { e.preventDefault(); this.onPick(L[i + step]); this.show(L[i + step]); this.tiles.children[i + step].focus(); } };
     addEventListener('keydown', this.key);
   }
 

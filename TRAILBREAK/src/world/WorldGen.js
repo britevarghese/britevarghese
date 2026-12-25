@@ -207,6 +207,11 @@ const WALLS = {
   mast: (L, wall) => wall(L, 0, 0, 0, 0, 0.25),
   flag: (L, wall) => wall(L, 0, 0, 0, 0, 0.25),
   turbine: (L, wall) => wall(L, 0, 0, 0, 0, 2.2),
+  // (the high pass's, render/build/himal.js)
+  gompa: (L, wall) => { for (const [x, z, w, d] of [[0, -5, 15, 11], [-12.2, -4, 9.5, 10], [12.4, -5, 9.6, 9], [-13, 7, 8, 7], [13.2, 6.2, 8, 8.2]]) { const a = w / 2, b = d / 2; wall(L, x - a, z - b, x + a, z - b); wall(L, x + a, z - b, x + a, z + b); wall(L, x + a, z + b, x - a, z + b); wall(L, x - a, z + b, x - a, z - b); } wall(L, -16.6, 13.6, -2.6, 13.6); wall(L, 2.6, 13.6, 16.6, 13.6); wall(L, 0, 9, 0, 9, 0.2); },
+  chorten: (L, wall) => { wall(L, -1.2, -1.2, 1.2, -1.2, 0.6); wall(L, 1.2, 1.2, -1.2, 1.2, 0.6); wall(L, -1.2, 0, 1.2, 0, 0.6); },
+  mani: (L, wall) => wall(L, -3.9, 0, 3.9, 0, 0.9),
+  prayers: (L, wall) => { wall(L, 0, 0, 0, 0, 0.12); wall({ ...L, x: L.to[0], z: L.to[1] }, 0, 0, 0, 0, 0.12); },
   // (a fort's walls stand on the ground under them all along: it runs a long way along its ridge)
   fort: (L, wall) => {
     const { walls, towers, church: [cx, cz, cw] } = fortPlan(L.len);
@@ -922,7 +927,7 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
       }
       // under water (a track's crossing of a pool: stones on its floor, driven there till the mud was gone)
       const wl = waterAt(x, z);
-      if (wl > NO_WATER && h < wl - 0.05 && !(M.roadSurface !== undefined && s === M.roadSurface)) s = rd < rh + 1 || (!M.mudBed && h < wl - 0.35 && td < tw + 1.5) ? SURFACE.RIVERBED : s === SURFACE.MUD ? SURFACE.MUD : s === SURFACE.SAND && M.sandBed ? SURFACE.SAND : SURFACE.RIVERBED;
+      if (wl > NO_WATER && h < wl - 0.05 && !(M.roadSurface !== undefined && s === M.roadSurface) && !M.spate) s = rd < rh + 1 || (!M.mudBed && h < wl - 0.35 && td < tw + 1.5) ? SURFACE.RIVERBED : s === SURFACE.MUD ? SURFACE.MUD : s === SURFACE.SAND && M.sandBed ? SURFACE.SAND : SURFACE.RIVERBED;
       surf[idx] = s;
     }
     if (k % yieldEvery === 0) await tick(0.7 + 0.12 * k / N, 'Laying the ground');
@@ -1028,7 +1033,7 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
         g.fall = Math.min(l, r) < -2 ? (l < r ? 1 : -1) : 0;
         return g;
       };
-      const list = planObstacles(L, at);
+      const list = planObstacles(L, at, M.crawl || 0);
       if (!list.length) continue;
       obstacles[L.name] = list;
       for (const o of list) {

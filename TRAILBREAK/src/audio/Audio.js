@@ -566,6 +566,31 @@ export class Audio {
     } else if (!on && this._horn) { const { g, o } = this._horn; this._horn = null; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, 0.03); for (const q of o) q.stop(t + 0.25); }
   }
 
+  /** The nearest haul truck: a big slow diesel, k loud (0 none), at v m/s. */
+  rumble(k, v = 0) {
+    const ctx = this.ctx; if (!ctx || (!k && !this._rumble)) return; const t = ctx.currentTime;
+    if (!this._rumble) {
+      const g = ctx.createGain(), f = ctx.createBiquadFilter(), o = [31, 46.5, 62.3].map((hz, i) => { const q = ctx.createOscillator(), a = ctx.createGain(); q.type = i ? 'sawtooth' : 'triangle'; q.frequency.value = hz; a.gain.value = [0.6, 0.3, 0.16][i]; q.connect(a).connect(f); q.start(t); return q; }), n = ctx.createBufferSource(), ng = ctx.createGain();
+      n.buffer = this.brown; n.loop = true; ng.gain.value = 0.9; n.connect(ng).connect(f); n.start(t); f.type = 'lowpass'; f.frequency.value = 260; g.gain.value = 0; f.connect(g).connect(this.master); this._rumble = { g, o, f };
+    }
+    const R = this._rumble, up = 1 + 0.035 * Math.min(12, v); R.g.gain.setTargetAtTime(0.5 * k * k, t, 0.25); R.f.frequency.setTargetAtTime(160 + 420 * k, t, 0.3); R.o.forEach((q, i) => q.frequency.setTargetAtTime([31, 46.5, 62.3][i] * up, t, 0.6));
+  }
+  /** Two blasts of an air horn as long as a door, k loud. */
+  hooter(k) {
+    const ctx = this.ctx; if (!ctx) return; const t = ctx.currentTime, g = ctx.createGain(), f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900 + 900 * k; g.gain.value = 0; f.connect(g).connect(this.master);
+    for (const a of [0, 0.85]) { g.gain.setValueAtTime(0, t + a); g.gain.linearRampToValueAtTime(0.34 * k, t + a + 0.05); g.gain.setValueAtTime(0.34 * k, t + a + 0.55); g.gain.linearRampToValueAtTime(0, t + a + 0.7); }
+    for (const hz of [147, 185, 220]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz; o.connect(f); o.start(t); o.stop(t + 1.7); }
+  }
+
+  /** Thunder from d metres off: near, a crack and then the roll; far, only the roll, low and long. */
+  thunder(d) {
+    const ctx = this.ctx; if (!ctx) return; const t = ctx.currentTime, near = Math.max(0, 1 - d / 900), vol = Math.min(1, 520 / (d + 260));
+    if (near > 0.15) this.grain(this.pink, 'highpass', 2600, 500, 0.5, 0.9 * near, 0.35);
+    const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), len = 4 + Math.min(6, d / 350); n.buffer = this.brown; n.loop = true; n.playbackRate.value = 0.8 + 0.4 * Math.random(); f.type = 'lowpass'; f.frequency.setValueAtTime(90 + 900 * near, t); f.frequency.exponentialRampToValueAtTime(70, t + len); g.gain.setValueAtTime(0, t);
+    for (let a = 0.03 + 0.4 * (1 - near), k = 1; a < len - 0.4; a += 0.25 + 0.6 * Math.random(), k *= 0.78) { g.gain.linearRampToValueAtTime(2.4 * vol * k * (0.6 + 0.4 * Math.random()), t + a); g.gain.linearRampToValueAtTime(1.1 * vol * k, t + a + 0.16); } g.gain.linearRampToValueAtTime(0, t + len);
+    n.connect(f).connect(g).connect(this.master); n.start(t, Math.random() * 2); n.stop(t + len + 0.1);
+  }
+
   chirp() {
     const ctx = this.ctx, t = ctx.currentTime;
     const n = 2 + Math.floor(Math.random() * 4), base = 2400 + Math.random() * 2200;

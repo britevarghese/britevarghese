@@ -1,1 +1,1 @@
-{"prompt": ["<go>", "elephant", "@leader", "@hunger1", "@thirst2", "@tired0", "@noon", "@clear", "@atforest", "@together", "@youngnear", "@truckstopped", "#browse", "<do>"], "odds": {"#lead": 10.912, "#cross": 9.643, "#browse": 9.434, "#bathe": 8.951, "#watch": 8.856, "#rest": 8.799}}
+{"prompt": ["<go>", "elephant", "@leader", "@hunger1", "@thirst2", "@tired0", "@noon", "@clear", "@atforest", "@together", "@youngnear", "@truckstopped", "#browse", "<do>"], "odds": {"#lead": 10.218, "#browse": 9.771, "#cross": 9.662, "#watch": 9.222, "#nurse": 8.572, "#graze": 8.51}}

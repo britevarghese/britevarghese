@@ -113,15 +113,17 @@ const GAP = [0, 0, [38, 70], [18, 36], [10, 22], [7, 15], [6, 12]];
  * 'earth', 'mud', 'sand', 'snow'), grade (how steep it climbs, up > 0), fall (which side drops away, 1 left, -1 right,
  * 0 neither), woods (trees by it), dry (a map with no mud), ok (nothing in the way of an obstacle: a junction, water, a yard, the map's edge) }.
  */
-export function plan(L, at) {
+export function plan(L, at, crawl = 0) {
   const D = L.hard | 0, out = [];
   if (D < 2) return out;
-  const seed = L.seed + 77, H = (i, k) => hash2(i, seed, 900 + k), [g0, g1] = GAP[D];
+  const seed = L.seed + 77, H = (i, k) => hash2(i, seed, 900 + k), [g0, g1] = GAP[D].map((v) => (crawl ? v / (crawl * 1.7) : v));
   let s = 18 + 14 * H(0, 1), last = '', before = '';
   for (let i = 1; s < L.len - 16 && i < 4000; i++) {
     const g = at(s + 4);
     if (!g.ok) { s += 5; continue; }
     const steep = Math.abs(g.grade), W = weights(g, steep, D);
+    // (a crawling valley's tracks, map.crawl: stone and nothing else, that many times the size, one after the other)
+    if (crawl) for (const k in W) if (!STONE.has(k)) W[k] = 0;
     // (never the one just had, seldom the one before it)
     if (W[last]) W[last] = 0;
     if (W[before]) W[before] *= 0.35;
@@ -130,7 +132,7 @@ export function plan(L, at) {
     if (sum <= 0) { s += 8; continue; }
     let r = H(i, 2) * sum, k = null;
     for (const q of KINDS) { r -= W[q] || 0; if (W[q] && r <= 0) { k = q; break; } }
-    const o = make(k || 'twist', s, D, g, L, i, H);
+    const o = make(k || 'twist', s, D, g, L, i, H, crawl || 1);
     // (all of it on ground fit for it)
     let fit = o.b < L.len - 12;
     for (let q = o.a; fit && q <= o.b + 2; q += 2) fit = at(q).ok;
@@ -166,8 +168,9 @@ function weights(g, steep, D) {
   return W;
 }
 
-function make(k, s, D, g, L, i, H) {
-  const size = SIZE[k][D] * (0.82 + 0.36 * H(i, 4)), w = Math.min(5, Math.max(2.3, (L.width || 2.3) * 0.95)), line = H(i, 5) < 0.5 ? -1 : 1;
+const STONE = new Set(['ledges', 'rocks', 'twist', 'camber']);
+function make(k, s, D, g, L, i, H, big = 1) {
+  const size = SIZE[k][D] * big * (0.82 + 0.36 * H(i, 4)), w = Math.min(5, Math.max(2.3, (L.width || 2.3) * 0.95)), line = H(i, 5) < 0.5 ? -1 : 1;
   const o = { k, a: s, b: s, h: size, w, line, seed: (L.seed + i * 13) % 100000 };
   switch (k) {
     case 'ledges': o.n = 1 + Math.floor(H(i, 6) * (D >= 4 ? 3.4 : 2.6)); o.run = 2.7 + 1.6 * H(i, 7); o.skew = (H(i, 8) - 0.5) * 0.5; o.up = g.grade > 0.03 ? 1 : g.grade < -0.03 ? -1 : line; o.b = s + 4 + o.n * o.run + 1; break;

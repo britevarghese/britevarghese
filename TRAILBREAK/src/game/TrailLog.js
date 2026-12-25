@@ -12,11 +12,11 @@ const SHARE = 0.96;               // of its pieces driven: done
 const SETTLE = 0.8;               // s on it before it is named (not each one crossed on the way somewhere)
 const AGAIN = 90;                 // s off it before it is named again
 const EDGE = 14;                  // m in from a map's edge a trail that runs on into the next map is counted to
-const PAY = [0, 0, 300, 600, 1000, 1800, 3600];   // $ a kilometre, by grade
-const LEAST = [0, 0, 200, 400, 700, 1200, 2500];
+const PAY = [0, 100, 300, 600, 1000, 1800, 3600];   // $ a kilometre, by grade
+const LEAST = [0, 100, 200, 400, 700, 1200, 2500];
 
 /** What a grade asks for, for the player. */
-export const GRADE_NOTES = [null, '', 'Low ledges, rollers and shallow mud. Four-wheel drive.', 'Ledges, rocks and logs to climb, axles crossed up. Low range.',
+export const GRADE_NOTES = [null, 'A dirt road. Anything with wheels, taking it easy.', 'Low ledges, rollers and shallow mud. Four-wheel drive.', 'Ledges, rocks and logs to climb, axles crossed up. Low range.',
   'High ledges, deep gullies and mud holes. Low range and lockers; pick every line.', 'Ledges to half a metre and boulders. Lockers and big tyres, or the winch.',
   'Mud with no bottom, trenches deeper than your axles, walls of wet clay. Mud tyres let down, lockers, and the winch ready.'];
 

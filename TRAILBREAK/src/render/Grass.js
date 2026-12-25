@@ -260,7 +260,7 @@ normal = normalize(vNormal);`)
     const grassL = T.layerIndex.grass, forestL = T.layerIndex.forest, dirtL = T.layerIndex.dirt, sandL = T.layerIndex.sand, N = w.N;
     // (a map's reeds, map.reeds(x, z, world): the height of a reed tuft there, standing at its waters' edges and out into
     // the shallows, or 0)
-    const reedsAt = w.map?.reeds;
+    const reedsAt = w.map?.reeds, sward = w.map?.sward;
     // (bare earth beside the meadow: grass straggles out onto it, so the meadow has no hard edge)
     const byGrass = (cell) => T.splat[cell - 1] === grassL || T.splat[cell + 1] === grassL || T.splat[cell - N] === grassL || T.splat[cell + N] === grassL;
     const n = Math.round(CHUNK / SPACING);
@@ -311,8 +311,10 @@ normal = normalize(vNormal);`)
         T.tintAt(edge ? grassL : L, x, z, y, 0, tint);
         const lush = Math.max(0, 1.2 - tint[0]);
         const alpine = Math.min(1, Math.max(0, (y - 140) / 160));
-        const h = (0.3 + 0.32 * lush + 0.16 * hash(x, z, 4)) * (1 - 0.45 * alpine) * (L === forestL ? 0.7 : hump ? 0.5 : edge ? 0.6 : 1);
-        out.push(x, y - 0.03, z, hash(x, z, 5) * 6.283, h, 0.55 + 0.35 * hash(x, z, 6), r, tint[0], tint[1], tint[2]);
+        // (the plains' grass, map.sward(x, z): so many times a meadow's height; down to a meadow's at a track's edge)
+        const tall = sward && !hump ? 1 + (sward(x, z) - 1) * (hit ? Math.min(1, Math.max(0.15, (Math.abs(hit.u) - 2) / 3)) : 1) * (edge ? 0.5 : 1) : 1;
+        const h = (0.3 + 0.32 * lush + 0.16 * hash(x, z, 4)) * (1 - 0.45 * alpine) * (L === forestL ? 0.7 : hump ? 0.5 : edge ? 0.6 : 1) * tall;
+        out.push(x, y - 0.03, z, hash(x, z, 5) * 6.283, h, (0.55 + 0.35 * hash(x, z, 6)) * (tall > 1 ? 1 + 0.22 * (tall - 1) : 1), r, tint[0], tint[1], tint[2]);
       }
     }
     c = new Float32Array(out);

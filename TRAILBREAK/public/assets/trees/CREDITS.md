@@ -3,14 +3,14 @@
 ## Grown for the game
 
 pine, pine2, fir, spruce, birch, oak, snag (the northern woods); mango, peepal, jungle, jungle2, rubber (the hot country);
-acacia (the canyon and the desert): grown by `tools/growtrees.py` out of scans in the public domain (CC0 1.0,
+acacia (the canyon and the desert); mangrove, mangrove2 (the tide's country); baobab, fever (the plains): grown by `tools/growtrees.py` out of scans in the public domain (CC0 1.0,
 https://creativecommons.org/publicdomain/zero/1.0/):
 
 - their leaves from ambientCG (https://ambientcg.com): LeafSet003 (jungle2), LeafSet004 (peepal), LeafSet014 (birch),
-  LeafSet016 (oak), LeafSet018 (jungle), LeafSet019 (spruce, fir), LeafSet022 (mango), LeafSet024 (rubber); the pines' needles
-  and the acacia's leaflets are drawn by the tool
-- their bark from Poly Haven (https://polyhaven.com): pine_bark (pines, spruce, snag), bark_platanus (fir, acacia),
-  bark_brown_02 (mango), jolcham_oak_bark_01 (oak), japanese_zelkova_bark (peepal, jungle), japanese_camphor_bark (jungle2,
+  LeafSet016 (oak, baobab), LeafSet018 (jungle), LeafSet019 (spruce, fir), LeafSet022 (mango, mangrove2), LeafSet024 (rubber, mangrove); the
+  pines' needles and the acacia's and the fever tree's leaflets are drawn by the tool
+- their bark from Poly Haven (https://polyhaven.com): pine_bark (pines, spruce, snag), bark_platanus (fir, acacia, baobab, mangrove2), fever_tree_bark by Dimitrios Savva (fever),
+  bark_brown_02 (mango), jolcham_oak_bark_01 (oak), japanese_zelkova_bark (peepal, jungle, mangrove), japanese_camphor_bark (jungle2,
   rubber); the birch's is from the model by evolveduk below
 
 ## Models

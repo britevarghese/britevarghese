@@ -36,6 +36,8 @@ import { RouteLine } from '../render/RouteLine.js';
 import { WorldMap, keyOf } from '../ui/WorldMap.js';
 import { Chat, bubbleCanvas } from '../ui/Chat.js';
 import { ModeView } from '../render/ModeView.js';
+import { Lightning } from '../render/Lightning.js';
+import { tideAt } from '../world/Tide.js';
 import { windowGlow } from '../render/Builder.js';
 import { CampLights } from '../render/CampLights.js';
 import { burn, yardQuality } from '../render/Yard.js';
@@ -113,6 +115,8 @@ const washing = (deep, speed) => (deep > 0.08 ? Math.min(1.6, deep * (0.5 + 0.22
 export const soloBeaconsKey = (M) => (M.id === 'ashwood' ? 'trailbreak.solo.beacons' : `trailbreak.solo.beacons.${M.id}`);
 
 const _day = new THREE.Color();
+const smooth01 = (t) => { const x = Math.min(1, Math.max(0, t)); return x * x * (3 - 2 * x); };
+
 export class Game {
   constructor(o) {
     Object.assign(this, o);          // world, renderer, terrain, vegetation, grass, tea, rocks, water, landmarks, effects, rope, audio, net, hud, input, settings, garage, career, build
@@ -220,7 +224,7 @@ export class Game {
     // the satnav and the full map (ui/WorldMap.js): a route by road and trail, and its line on the ground ahead
     // (the trails that run into a town's yard are joined across it)
     const st = this.world.map.station;
-    this.satnav = new RouteGraph(this.world.data.trails, { hubs: this.world.hubs || (st ? [{ x: st.x, z: st.z, r: 90 }] : []) });
+    this.satnav = new RouteGraph(this.world.data.trails, { sheer: this.world.map.sheer, hubs: this.world.hubs || (st ? [{ x: st.x, z: st.z, r: 90 }] : []) });
     this.routeLine = new RouteLine(this.scene);
     this.route = null;
     this.worldMap = new WorldMap(this.world, this.hud.mapImage, {
@@ -356,7 +360,7 @@ export class Game {
   /** The satnav (game/Route.js): the roads of the maps that are in, joined up again when more have come in. */
   get satnav() {
     if (this.satnavStale || !this._satnav) {
-      this._satnav = new RouteGraph(this.world.data.trails, { hubs: this.world.hubs });
+      this._satnav = new RouteGraph(this.world.data.trails, { hubs: this.world.hubs, sheer: Math.max(0, ...this.world.maps().map((m) => m.map.sheer || 0)) });
       this.satnavStale = false;
     }
     return this._satnav;
@@ -834,9 +838,50 @@ export class Game {
     if (this.helpOn) this.setHelp(false);
   }
 
-  /** The newest firm, dry place the truck drove that is clear of where it is now. */
+  /**
+   * The tide (a map's `tide`, world/Tide.js): its clock the room's own (the server's), so the sea stands the same for
+   * everyone in it; alone, this game's, which stops when the game does. A race can ask for a time of the tide to start on
+   * (tideFor): the clock is put forward to it, and eases back to the room's once nobody is racing.
+   */
+  /** The clock of all that keeps its own time (the haul trucks, the shovel, the tide): the room's, or this game's own. */
+  clockStep(dt) {
+    this.ownT = (this.ownT ?? Date.now() / 1000) + dt; const E = this.events;
+    this.world.setClock(this.clock = this.net && E?.serverNow ? E.serverNow() / 1000 : this.ownT);
+  }
+
+  /**
+   * The mine's trucks (world/Haulers.js): solid, and they stop for nobody. One that runs into the truck shoves it along;
+   * two blasts of the horn when it is in front of one, the rumble of the nearest, and a word the first time.
+   */
+  updateHaulers(dt) {
+    const v = this.vehicle, A = this.world.haulersAt?.(v.pos.x, v.pos.z); this.audio.rumble?.(0); if (!A) return;
+    const { H, cx, cz } = A, h = this.spec.hull[0].h, f = v.fwd, x = v.pos.x - cx, z = v.pos.z - cz;
+    H.hit(this.clock, x, z, Math.atan2(f.x, f.z), h[2] + 0.1, h[0] + 0.05, v.pos.y, (nx, nz, deep, o, vx, vz) => {
+      const push = Math.min(deep, 0.25); v.pos.x += nx * push; v.pos.z += nz * push; const into = (v.vel.x - vx) * nx + (v.vel.z - vz) * nz; if (into >= 0) return;
+      v.vel.x -= 1.1 * into * nx; v.vel.z -= 1.1 * into * nz;
+      if (into < -1.5 && this.clock - (this.struckT ?? -9) > 0.6) { this.struckT = this.clock; v.vel.y += 0.3; this.audio.bang(Math.min(1, -into / 9), true); this.audio.bang(Math.min(1, -into / 14), false); v.damage.hit({ x: clamp(-(nx * f.z - nz * f.x) * h[0], -h[0], h[0]), y: 0, z: clamp(-(nx * f.x + nz * f.z) * h[2], -h[2], h[2]) }, { x: 0, y: 0, z: 0 }, -into * 0.8, 'truck', v.time, 'haul truck'); }
+    });
+    const N = H.near(this.clock, x, z), cam = this.renderer.camera.position, far = Math.hypot(N.h.x + cx - cam.x, N.h.z + cz - cam.z); this.audio.rumble?.(Math.min(1, 14 / (far + 6)) * (0.55 + 0.45 * N.h.loaded), N.h.v);
+    if (N.ahead && Math.abs(N.h.y - v.pos.y) < 8 && this.clock - (this.hootT ?? -9) > 7) { this.hootT = this.clock; this.audio.hooter(Math.min(1, 24 / (far + 8))); if (!this.toldHaul) { this.toldHaul = true; this.hud.hint('Haul truck: it will not stop. Get out of its way', 5); } }
+  }
+
+  tideStep(dt) {
+    const T = this.world.tideOf ??= this.world.maps().map((m) => m.map.tide).find(Boolean) || false; if (!T) return;
+    const E = this.events, shared = this.tideT = this.clock;
+    if (!E?.racing && !E?.race && this.tideOff) this.tideOff -= Math.sign(this.tideOff) * Math.min(Math.abs(this.tideOff), 0.4 * dt);
+    const t = shared + (this.tideOff || 0), now = this.tide = this.hud.tide = tideAt(T, t); this.world.setTide(now.level, t);
+    // (told as it turns, and when it is coming in with the truck out on ground it covers)
+    const v = this.vehicle, low = now.rising && this.world.water(v.pos.x, v.pos.z) > -1e8 && v.pos.y - v.spec.cgHeight < now.level + 0.35 && now.level < 1;
+    if (this.tideWas !== undefined && this.tideWas !== now.rising) this.hud.hint(now.rising ? 'The tide has turned: it is coming in' : 'High water. It is going out again', 4);
+    this.tideWas = now.rising; if (low && !this.toldTide) { this.toldTide = true; this.hud.hint(`The tide is coming in under you: high water in ${Math.ceil(now.next / 60)} min`, 4); } else if (!low) this.toldTide = false;
+  }
+  /** The clock put forward so the tide is at `phase` (0 low water, 0.5 high) when its clock reads `at` s. */
+  tideFor(phase, at) { const P = this.world.tideOf?.period; if (!P) return; let o = ((phase - at / P) % 1 + 1) % 1; if (o > 0.5) o -= 1; this.tideOff = o * P; }
+
+  /** The newest firm, dry place the truck drove that is clear of where it is now (and dry still: the tide may be over it). */
   lastDry() {
     const p = this.vehicle.pos;
+    if (this.tide || this.floodK > 0) this.drySpots = this.drySpots.filter((s) => !(this.world.water(s.x, s.z) > this.world.height(s.x, s.z) + 0.25));
     for (let i = this.drySpots.length - 1; i >= 0; i--) {
       const sp = this.drySpots[i];
       if (Math.hypot(sp.x - p.x, sp.z - p.z) > 12) return sp;
@@ -848,7 +893,10 @@ export class Game {
   trackDry(dt) {
     const v = this.vehicle;
     this.dryT += dt;
-    if (this.dryT < 1 || !v.settled || v.up.y < 0.92 || Math.abs(v.speed) < 1.2 || v.waterDepth > 0.02 || v.flooded) return;
+    // (lava under the wheels: told at once; burnt out, brought back to the track: physics/Vehicle.js heatStep)
+    if (v.heat > 0.06 && v.lavaNear < 6 && !this.toldHot) { this.toldHot = true; this.hud.hint('LAVA! Off it, now', 2.5); } else if (!(v.heat > 0.02)) this.toldHot = false;
+    if (v.heat >= 1) { v.heat = 0; this.recover('dry'); this.hud.hint('Burnt out. Back on the track, on new tyres', 4); return; }
+    if (this.dryT < 1 || v.lavaNear < 5 || !v.settled || v.up.y < 0.92 || Math.abs(v.speed) < 1.2 || v.waterDepth > 0.02 || v.flooded) return;
     for (const w of v.wheels) if (w.water > 0.05 || (w.surf.sink > 0 && w.sink > 0.12)) return;
     this.dryT = 0;
     const last = this.drySpots[this.drySpots.length - 1];
@@ -977,7 +1025,7 @@ export class Game {
     const o = Object.assign(this._air ||= {}, a);
     if (this.storm !== 'rain') {
       // (snow driving: two hundred metres to see, the light coming from everywhere; sand: less, and the colour of it)
-      const S = this.storm === 'snow' ? { fog: 0.0105, cover: 0.02, sun: 0.22, sat: 0.9 } : { fog: 0.0135, cover: 0.3, sun: 0.4, sat: 0.95 };
+      const S = this.storm === 'snow' ? { fog: 0.0105, cover: 0.02, sun: 0.22, sat: 0.9 } : this.storm === 'ash' ? { fog: 0.0115, cover: 0.12, sun: 0.22, sat: 0.62 } : { fog: 0.0135, cover: 0.3, sun: 0.4, sat: 0.95 };
       for (const q of ['fog', 'cover', 'sun', 'sat']) o[q] = a[q] + (S[q] * (q === 'sun' || q === 'sat' ? a[q] : 1) - a[q]) * k;
       o.haze = this.storm === 'sand' ? k : a.haze || 0;
       return o;
@@ -1729,7 +1777,7 @@ export class Game {
   /** The way along one map's own tracks, as the drives of its people were proven on them (tools/drives.mjs): the satnav's go over into the next map's. */
   mapRoute(x0, z0, x1, z1, id) {
     const R = this.world.regions.find((r) => r.id === id), graphs = (this._mapWays ||= new Map());
-    if (!graphs.has(id)) graphs.set(id, new RouteGraph(R.world.data.trails.map((t) => ({ ...t, points: t.points.map((q) => [q.x ?? q[0], q.z ?? q[1]]) }))));
+    if (!graphs.has(id)) graphs.set(id, new RouteGraph(R.world.data.trails.filter((t) => t.name !== R.map.haul?.on).map((t) => ({ ...t, points: t.points.map((q) => [q.x ?? q[0], q.z ?? q[1]]) })), { sheer: R.map.sheer }));
     const w = graphs.get(id).route(x0 - R.cx, z0 - R.cz, x1 - R.cx, z1 - R.cz);
     return { ...w, points: w.points.map((q) => [q[0] + R.cx, q[1] + R.cz]) };
   }
@@ -2118,18 +2166,30 @@ export class Game {
     // the weather: the rain coming on or easing off (setWeather); the ground wet through in some twenty seconds of
     // rain (its grip and give, world/World.js setWet) and the ruts filled in a minute and a half; once it stops, the
     // ground dry again over some four minutes and the puddles gone over six, as a shower's do in the sun and the wind
-    this.stormK += clamp((this.weather === 'rain' ? 1 : 0) - this.stormK, -dt / 10, dt / 10);
+    this.clockStep(dt); this.tideStep(dt); this.updateHaulers(dt);
+    // (a world with storms of its own, its `storms`: { every, last } s, by the clock, so they come to a whole room at once)
+    const St = this.world.def?.storms, own = !!St && (this.clock % St.every) > St.every - St.last;
+    if (own !== this.ownStorm) { if (this.ownStorm !== undefined || own) this.hud.hint(own ? 'Storm coming over' : 'The storm is going off', 4); this.ownStorm = own; }
+    this.stormK += clamp((this.weather === 'rain' || own ? 1 : 0) - this.stormK, -dt / 10, dt / 10);
     this.rainK = this.storm === 'rain' ? this.stormK : 0;
     const raining = this.rainK > 0.05;
     // (in the monsoon country, a world's `soaked`, it never dries past that)
     this.wetK = clamp(this.wetK + (raining ? dt * this.rainK / 20 : -dt / 240), this.soaked.wet, 1);
     this.pondK = clamp(this.pondK + (raining ? dt * this.rainK / 90 : -dt / 360), this.soaked.pond, 1);
+    // (a dry river comes down once enough has fallen, and goes back into its sand as the ruts dry)
+    if (this.spated ??= this.world.maps().some((m) => m.map.spate)) {
+      const f = smooth01((this.pondK - 0.4) / 0.45); if (Math.abs(f - (this.floodK ?? -1)) > 0.004 || (f === 0) !== (this.floodK === 0)) { if (f > 0.02 && !(this.floodK > 0.02) && raining) this.hud.hint('The river is coming down: get out of the bed', 5); this.floodK = f; this.world.setFlood(f); }
+      this.bolt ??= new Lightning(this.scene, this.renderer); this.bolt.update(dt, this.renderer.camera, this.stormK, (x, z) => this.world.terrain(x, z), (d) => this.audio.thunder(d));
+    }
     const U = WEATHER_UNIFORMS;
     U.uRain.value = this.rainK; U.uRainT.value += dt; U.uWet.value = this.wetK; U.uPond.value = this.pondK;
     // (the physics' ground in twentieths)
     const wq = Math.round(this.wetK * 20) / 20, pq = Math.round(this.pondK * 20) / 20;
     if (wq !== this.wetSet || pq !== this.pondSet) { this.wetSet = wq; this.pondSet = pq; this.world.setWet?.(wq, pq); }
-    this.rainFx.update(dt, this.renderer.camera, (this._rainC ||= new THREE.Color()).copy(this.renderer.fog.color).lerp(WHITE_C, this.storm === 'snow' ? 0.75 : 0.3), this.stormK);
+    // (what falls takes the haze's colour: whiter for snow, near black for ash)
+    const fall = (this._rainC ||= new THREE.Color()).copy(this.renderer.fog.color);
+    if (this.storm === 'ash') fall.multiplyScalar(0.32); else fall.lerp(WHITE_C, this.storm === 'snow' ? 0.75 : 0.3);
+    this.rainFx.update(dt, this.renderer.camera, fall, this.stormK);
     // (the open world's air where the camera is: the taiga's fog and grey sky come on as you drive in; and the rain's)
     if (this.world.airAt) this.renderer.setAir(this.rainAir(this.world.airAt(camPos.x, camPos.z)));
 

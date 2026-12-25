@@ -20,6 +20,12 @@ import { GLASS_ROUTES, glassGround } from './glasslake.js';
 import { WHITEHORN_ROUTES, whitehornGround } from './whitehorn.js';
 import { SANDSEA_ROUTES, sandseaGround } from './sandsea.js';
 import { KETTLE_ROUTES, kettleGround } from './kettle.js';
+import { NORBU_ROUTES, NORBU_RIVER, NORBU_FORDS, norbuGround } from './norbu.js';
+import { CINDER_ROUTES, cinderGround, LAVA, ROOF } from './cinder.js';
+import { SLACK_ROUTES, slackGround } from './slackwater.js';
+import { INCHWORM_ROUTES, inchwormGround } from './inchworm.js';
+import { NGURUMO_ROUTES, ngurumoGround } from './ngurumo.js';
+import { GOLIATH_ROUTES, goliathGround } from './goliath.js';
 import { KAADU_ROUTES, KAADU_RIVER, KAADU_FORDS, kaaduGround } from './kaadu.js';
 
 // (a road keeps a few tens of metres in from an open edge of the world)
@@ -53,6 +59,8 @@ const deccanRoutes = Object.fromEntries(Object.entries(DECCAN_ROUTES).filter(([,
 const ford = (pts, fords, w, runs = []) => (x, z) => (lineD(pts, x, z) < w && !fords.some(([fx, fz]) => Math.hypot(x - fx, z - fz) < 26) && !runs.some(([rx, rz, r]) => Math.hypot(x - rx, z - rz) < r) ? 25 : 0);
 const wildLake = lakeCost(LAKE, 1.35), mudRiver = ford(MUDWATER_RIVER, MUDWATER_FORDS, 20, [[190, -315, 150], [0, -190, 90]]), creek = ford(CREEK, CREEK_FORDS, 13, [[-110, 310, 170], [-110, 470, 140]]);
 const kaaduRiver = ford(KAADU_RIVER, KAADU_FORDS, 18), mawRiver = ford(MAW_RIVER, MAW_FORDS, 20), redRiver = ford(REDBACK_RIVER, REDBACK_FORDS, 16);
+const norbuRiver = (x, z) => (lineD(NORBU_RIVER, x, z) < 14 && !NORBU_FORDS.some(([fx, fz]) => Math.hypot(x - fx, z - fz) < 12) ? 40 : 0);
+const lavaCost = (x, z) => (lineD(LAVA.channels[0].points, x, z) < 26 && Math.hypot(x - ROOF[0], z - ROOF[1]) > 24 ? 60 : 0);
 const laid = (routes) => Object.fromEntries(Object.entries(routes).filter(([, r]) => !r.points));
 
 export const ROUTED = [
@@ -68,6 +76,12 @@ export const ROUTED = [
   { id: 'sandsea', half: 1024, ground: sandseaGround, routes: laid(SANDSEA_ROUTES) },
   { id: 'kettle', half: 1024, ground: kettleGround, routes: laid(KETTLE_ROUTES) },
   { id: 'kaadu', half: 1024, ground: kaaduGround, routes: laid(KAADU_ROUTES), avoid: kaaduRiver },
+  { id: 'norbu', half: 1024, step: 6, ground: norbuGround, routes: laid(NORBU_ROUTES), avoid: norbuRiver },
+  { id: 'cinder', half: 1024, ground: cinderGround, routes: laid(CINDER_ROUTES), avoid: lavaCost },
+  { id: 'slackwater', half: 1024, ground: slackGround, routes: laid(SLACK_ROUTES) },
+  { id: 'inchworm', half: 1024, ground: inchwormGround, routes: laid(INCHWORM_ROUTES) },
+  { id: 'ngurumo', half: 1024, ground: ngurumoGround, routes: laid(NGURUMO_ROUTES) },
+  { id: 'goliath', half: 1024, ground: goliathGround, routes: laid(GOLIATH_ROUTES) },
   { id: 'korlai', half: KORLAI.half, ground: korlaiGround, routes: KORLAI_ROUTES, load: () => COAST.load(), avoid: (x, z, h) => (h < 0.8 ? 40 : 0) + northEdge(x, z) },
   { id: 'borli', half: BORLI.half, ground: borliGround, routes: BORLI_ROUTES, load: () => COAST.load(), avoid: (x, z) => borliLake(x, z) + northEdge(x, z) },
   { id: 'tableland', half: TABLELAND.half, ground: tableGround, routes: TABLE_ROUTES, load: () => COAST.load(), avoid: northEdge },

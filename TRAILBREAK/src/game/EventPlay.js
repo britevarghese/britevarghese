@@ -99,6 +99,7 @@ export class EventPlay {
       return;
     }
     this.lineUp(e, 0);
+    if (e.tide !== undefined && this.g.tide) this.g.tideFor(e.tide, this.g.tideT + COUNTDOWN + 0.6);
     this.startRun(e, this.now + COUNTDOWN + 0.6);
   }
 
@@ -390,6 +391,8 @@ export class EventPlay {
     const g = this.g, me = g.net?.id;
     const e = this.byId.get(m.id);
     if (m.k === 'open' && e) {
+      // (a race with a time of the tide: the whole room's sea is put to it, whoever is racing)
+      if (e.tide !== undefined) this.g.tideFor(e.tide, m.at / 1000);
       this.race = { id: m.id, at: m.at, racers: m.racers, times: new Map() };
       if (m.by === me) {
         if (this.racing) this.giveUp('You left your run for the race');

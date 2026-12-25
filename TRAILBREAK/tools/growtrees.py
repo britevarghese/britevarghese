@@ -391,6 +391,40 @@ def aerial(rng, bark, nodes, par, r):
             prev = row
 
 
+def limb(bark, P, r0, r1, m=6, wrap=0.05, shade=0.75):
+    """A bent round piece of wood through the points P, r0 thick at its first and r1 at its last."""
+    P = np.asarray(P, float); prev = None; v = 0.0; n = len(P); side = np.array([1.0, 0, 0])
+    for j in range(n):
+        t = P[min(j + 1, n - 1)] - P[max(0, j - 1)]; t /= np.linalg.norm(t) + 1e-9; side = side - t * side.dot(t)
+        if np.linalg.norm(side) < 1e-3: side = np.array([0, 0, 1.0]) - t * t[2]
+        side /= np.linalg.norm(side); other = np.cross(t, side); rr = r0 + (r1 - r0) * j / (n - 1)
+        if j: v += np.linalg.norm(P[j] - P[j - 1]) / wrap
+        row = [bark.add(P[j] + (side * math.cos(q / m * TAU) + other * math.sin(q / m * TAU)) * rr, side * math.cos(q / m * TAU) + other * math.sin(q / m * TAU), (q / m, v), shade) for q in range(m + 1)]
+        if prev:
+            for q in range(m): a, b, c, d = prev[q], prev[q + 1], row[q], row[q + 1]; bark.i += [a, b, c, b, d, c]
+        prev = row
+
+
+def props(n, y0, y1, out):
+    """A mangrove's legs: roots that leave its trunk above the tide and arch down into the mud, forking as they come."""
+    def f(rng, bark, nodes, par, r):
+        T = [k for k in range(min(9, len(nodes)))]
+        for i in range(n):
+            a = i * 2.399963 + rng.normal(0, 0.25); y = y0 + (y1 - y0) * ((i * 0.618) % 1); k = min(T, key=lambda q: abs(nodes[q][1] - y)); p = nodes[k].copy(); d = np.array([math.cos(a), 0, math.sin(a)]); R = out * (0.55 + 0.6 * y / y1) * (0.8 + 0.4 * rng.random())
+            top = p + d * R * 0.42 + np.array([0, 0.03, 0]); end = p * [1, 0, 1] + d * R + np.array([0, -0.03, 0]); path = [p * (1 - t) ** 2 + top * 2 * t * (1 - t) + end * t * t + np.array([0, 0.25 * y * math.sin(math.pi * t) ** 1.5 * (1 - t), 0]) for t in np.linspace(0, 1, 8)]
+            w = 0.0062 * (0.8 + 0.5 * rng.random()); limb(bark, path, w * 1.15, w * 0.8)
+            if rng.random() < 0.7:
+                q = path[4]; b = a + (0.7 if rng.random() < 0.5 else -0.7); e = q * [1, 0, 1] + np.array([math.cos(b), 0, math.sin(b)]) * R * 0.45 + np.array([0, -0.03, 0]); limb(bark, [q * (1 - t) + e * t + np.array([0, 0.18 * q[1] * math.sin(math.pi * t), 0]) for t in np.linspace(0, 1, 6)], w * 0.8, w * 0.6)
+    return f
+
+
+def pegs(n, R):
+    """The breathing roots of another kind: pegs standing out of the mud all round it."""
+    def f(rng, bark, nodes, par, r):
+        for i in range(n): a = i * 2.399963; q = 0.03 + R * math.sqrt((i + 0.5) / n) * (0.8 + 0.4 * rng.random()); h = 0.018 + 0.035 * rng.random(); x, z = math.cos(a) * q, math.sin(a) * q; limb(bark, [(x, -0.01, z), (x + rng.normal(0, 0.003), h * 0.6, z + rng.normal(0, 0.003)), (x + rng.normal(0, 0.004), h, z)], 0.0026, 0.0008, 4)
+    return f
+
+
 SPECIES = {
     # the mango: a dense dark dome on a short trunk
     'mango': dict(seed=11, leaves=('LeafSet022', 'down', 4), spray=dict(n=7, size=0.15, out=0.8, tone=(0.50, 0.52, 0.26), young=0.3), limbs=5, bark=('bark_brown_02', 1.0, 0.9, (1, 1, 1)), lumps=dome(13, 0.57, 0.28, 0.165), points=1500, bole=0.20, foot=0.030, kill=0.034, step=0.024, cards=620, size=0.108, flare=roots(5, 0.03, 0.6), round=0.1),
@@ -413,6 +447,12 @@ SPECIES = {
     'birch': dict(seed=101, leaves=('LeafSet014', 'down', None), spray=dict(n=9, size=0.085, out=0.8, tone=(0.52, 0.62, 0.34), young=0.15, per=10, layers=2), bark=('birch_0_color.webp', 1.0), limbs=0, lumps=spire(0.36, 0.93, 0.17, 14, 0.09), points=1200, bole=0.30, leader=0.93, foot=0.0110, kill=0.027, step=0.019, reach=0.16, cards=520, size=0.100, low=0.3, up=0.22, droop=0.62, lift=-0.12, flat=0.35, mess=0.34, wrap=0.045, shade=0.12, round=0.1),
     # and an oak among them, where the woods open
     'oak': dict(seed=113, leaves=('LeafSet016', 'down', None), spray=dict(n=7, size=0.13, out=0.9, tone=(0.42, 0.50, 0.30), young=0.2), bark=('jolcham_oak_bark_01', 1.0, 1.0, (1, 1, 1)), limbs=5, lumps=dome(13, 0.58, 0.29, 0.16), points=1500, bole=0.22, foot=0.030, kill=0.034, step=0.024, cards=600, size=0.105, flare=roots(5, 0.03, 0.5), round=0.1),
+    # the mangroves: low and dense on their arching legs; and a taller one, its breathing roots standing in the mud about it
+    'mangrove': dict(seed=151, leaves=('LeafSet024', 'down', None), spray=dict(n=7, size=0.13, out=0.95, tone=(0.55, 0.70, 0.42), young=0.15), bark=('japanese_zelkova_bark', 1.0, 0.62, (0.95, 1, 0.94)), limbs=5, lumps=dome(13, 0.66, 0.27, 0.15, 0.8), points=1500, bole=0.36, foot=0.0165, kill=0.034, step=0.024, cards=600, size=0.115, low=0.4, lean=0.05, wob=0.016, extra=props(17, 0.07, 0.34, 0.30), round=0.1),
+    'mangrove2': dict(seed=163, leaves=('LeafSet022', 'down', 4), spray=dict(n=7, size=0.13, out=0.9, tone=(0.46, 0.58, 0.34), young=0.2), bark=('bark_platanus', 1.0, 1.1, (0.95, 1, 1.02)), limbs=4, lumps=spire(0.38, 0.92, 0.19, 13, 0.115), points=1400, bole=0.32, foot=0.0195, kill=0.030, step=0.022, cards=560, size=0.100, low=0.32, wob=0.014, flare=roots(5, 0.03, 0.8), extra=pegs(70, 0.42), round=0.1),
+    # the plains'. The baobab: a cask of a trunk, a few short crooked boughs at the top of it; the fever tree, its bark yellow
+    'baobab': dict(seed=179, leaves=('LeafSet016', 'down', None), spray=dict(n=7, size=0.13, out=0.9, tone=(0.50, 0.56, 0.30), young=0.2), bark=('bark_platanus', 1.0, 1.25, (1.08, 1, 0.94)), limbs=8, lumps=plate(13, 0.86, 0.36, 0.105, 0.6), points=900, bole=0.50, foot=0.085, power=1.75, tip=0.0016, kill=0.040, step=0.026, cards=300, size=0.095, low=0.6, wob=0.008, wrap=0.13, sides=16, flare=roots(6, 0.05, 0.35), round=0.1),
+    'fever': dict(seed=191, leaves=None, spray=dict(tone=(0.10, 0.15, 0.045)), limbs=5, bark=('fever_tree_bark', 1.0, 1.0, (1, 1, 1)), lumps=plate(14, 0.82, 0.36, 0.17, 0.5), points=1400, bole=0.30, foot=0.0175, kill=0.036, step=0.026, cards=560, size=0.125, up=0.08, wob=0.012, flat=1.2, droop=0.12, low=0.5, mess=0.2, dark=0.5, shade=0.2, round=0.1),
     # the babul: a flat crown of fine leaves on dark, crooked boughs
     'acacia': dict(seed=61, leaves=None, spray=dict(tone=(0.085, 0.125, 0.04)), limbs=5, bark=('bark_platanus', 1.0, 1.35, (1, 1, 1)), lumps=plate(15, 0.80, 0.50, 0.20, 0.42), points=1500, bole=0.16, foot=0.026, kill=0.040, step=0.028, cards=620, size=0.145, up=0.03, wob=0.02, lean=0.05, flat=1.3, droop=0.12, low=0.4, mess=0.2, dark=0.5, shade=0.2, round=0.1),
 }

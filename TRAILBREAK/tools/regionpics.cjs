@@ -7,7 +7,7 @@
 //   node tools/regionpics.cjs <baseUrl> --out=<folder> --try='{"a":{"map":"maw","trail":0,"at":0.4}}'
 // A picture: map; trail (by number), at (0 to 1 along it); view, back, up, turn, fov (src/dev/trail.js stand); hour; truck,
 // or none for an empty view, wide; or wild, the animals' (wildShot), wide if it says so; crop [left, top,
-// right, bottom] keeps that part of it. (The animals go where they like: look at theirs, with --out, and take them again
+// right, bottom] keeps that part of it; cam, a camera of its own; tide, flood, clock: how those stand. (The animals go where they like: look at theirs, with --out, and take them again
 // until one stands well.)
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 let chromium;
@@ -30,7 +30,13 @@ const wide = (p) => !!p.wide || !(p.truck || p.wild);
     await page.waitForFunction(() => window.__ready === true, null, { polling: 500 });
     for (const [n, p] of L) {
       const t = Date.now(), png = await page.evaluate(async (p) => {
+        const W = window.world; if (p.clock) W.setClock(p.clock); if (p.tide !== undefined) W.setTide(p.tide, 0); if (p.flood !== undefined) W.setFlood(p.flood);
         if (p.wild) await window.wildShot({ hour: p.hour, ...p.wild });
+        else if (p.cam) {
+          // (a camera set down: x, z, the way it looks (degrees), how far over the ground, how far up it looks, how wide)
+          const [x, z, yaw, up, pitch = 0, fov = 55] = p.cam, a = yaw * Math.PI / 180, q = pitch * Math.PI / 180, y = Math.max(W.terrain(x, z), W.water(x, z)) + up, c = window.view.camera; await window.stand({ x: x - Math.sin(a) * 40, z: z - Math.cos(a) * 40, yaw: a, hour: p.hour, bare: true, frames: 0 });
+          c.fov = fov; c.updateProjectionMatrix(); c.position.set(x, y, z); c.lookAt(x + Math.sin(a) * Math.cos(q) * 50, y + Math.sin(q) * 50, z + Math.cos(a) * Math.cos(q) * 50); window.seen({ focus: c.position, frames: 2 }); window.views.water.update(c, 0.016); for (let i = 0; i < 90; i++) window.views.landmarks.update(c, 0.1); window.view.render(); window.view.render();
+        }
         else { window.stand({ ...p, trail: window.tracks()[p.trail], bare: !p.truck, frames: 2 }); window.views.landmarks.update(window.view.camera, 0.016); window.view.render(); }
         return document.querySelector('#app canvas').toDataURL('image/png');
       }, p), file = path.join(out, `${n}.png`);

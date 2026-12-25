@@ -14,11 +14,13 @@ export class RouteGraph {
    * a trail `trail`, across country `offroad`; trails within `join` m of each other meet. hubs: [{ x, z, r }], yards
    * the trails run into without touching (a town square): the ends of the trails within r of one are joined across it.
    */
-  constructor(trails, { trail = 1.3, offroad, join = 9, hubs = [] } = {}) {
+  constructor(trails, { trail = 1.3, offroad, join = 9, hubs = [], sheer = 0 } = {}) {
     // (where there is no road at all, the Wilds: across country is woods, bog and broken rock, so it keeps to the tracks
     // for much longer; and the harder a track the slower, so the way it gives is the one most trucks get along)
-    const wild = trails?.length > 1 && !trails.some((t) => t.kind === 'road');
-    this.offroad = offroad ?? (wild ? 6 : 2.8);
+    // sheer (a map's `sheer`): that country can't be crossed at all but by its tracks (a gorge, a pit, a tide): what a metre
+    // off them costs there
+    const wild = !!sheer || (trails?.length > 1 && !trails.some((t) => t.kind === 'road'));
+    this.offroad = offroad ?? (sheer || (wild ? 6 : 2.8));
     const X = [], Z = [], adj = [];
     const link = (a, b, w) => { adj[a].push(b, w); adj[b].push(a, w); };
     for (const t of trails || []) {

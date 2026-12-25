@@ -25,6 +25,18 @@ export const TRAIL_HARD = {
   kettle: { 'West Shore': 2, 'Thin Crust': 5, 'Wadi Run': 3, 'Camel Steps': 5, 'The Hamada': 3, 'Arch Trail': 3, 'North Pass': 3, 'Mesa Track': 2 },
   // (the rainforest, world/maps/kaadu.js)
   kaadu: { 'Ranger Road': 2, 'Low Road': 2, 'Elephant Walk': 4, 'Salt Lick Track': 2, 'Bamboo Track': 3, 'Ridge Trail': 3, 'East Hills Track': 3, 'Riverbed': 5, "Tusker's Wallow": 5 },
+  // (the high pass, world/maps/norbu.js)
+  norbu: { 'Valley Road': 1, 'The Loops': 2, 'The Balcony': 2, 'The Old Road': 5, 'Nala Track': 4, 'Yak Track': 3, 'Gompa Track': 2, 'Frozen Lake': 3, 'North Shore': 3, 'Cairn Steps': 5 },
+  // (the volcano, world/maps/cinder.js)
+  cinder: { 'Station Road': 1, 'Black Sands': 2, 'The Spiral': 3, 'Rim Road': 3, 'Ash Slide': 5, 'The Clinkers': 4, 'The Rift': 4, 'North Road': 2, 'Steam Valley': 3, 'The Roof': 4, 'Little Sister': 5 },
+  // (the tide's country, world/maps/slackwater.js)
+  slackwater: { 'North Road': 1, 'Bund Road': 1, 'Landing Road': 2, 'The Flats': 3, "Boatman's Ford": 4, 'Tiger Track': 4, 'Spit Road': 2, 'Oyster Bar': 3, 'Mudlark': 5 },
+  // (the open pit, world/maps/goliath.js)
+  goliath: { 'Rim Track': 2, 'Bench Six': 4, 'Old Ramp': 5, 'Shot Rock': 4, 'Tip Head': 3, 'Belt Road': 2, 'East Tip': 3, 'The Sump': 4 },
+  // (the plains, world/maps/ngurumo.js: as they are dry)
+  ngurumo: { 'Camp Road': 1, 'Plains Road': 2, 'Simba Track': 3, 'The Crossing': 2, 'Black Cotton': 3, 'Fever Road': 3, 'Baobab Track': 2, 'Escarpment': 5, 'The Korongo': 4 },
+  // (the crawling valley, world/maps/inchworm.js: its rock is bigger than these numbers mean elsewhere, map.crawl)
+  inchworm: { 'Valley Road': 1, 'Cedar Loop': 2, 'Green Line': 2, 'Blue Line': 3, Slickrock: 3, 'Red Line': 4, 'Black Line': 5, Inchworm: 6 },
   coast: { 'Ridge Track': 2 },
   ghat: { 'Kundalika River Track': 3 },
   kerala: { 'Kurinji Jeep Track': 2, 'High Range Track': 3, 'North Peak Track': 4, 'Thoovanam Top Track': 3, 'Anapara Track': 3, 'Paddy and Rubber Track': 2, 'Reservoir Track': 2, 'Monsoon Nala': 4 },

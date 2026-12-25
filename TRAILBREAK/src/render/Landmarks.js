@@ -9,6 +9,14 @@ import { Builder, MAT, sawnEnds, paint } from './Builder.js';
 import { photo, PHOTOS } from './Photos.js';
 import { flames } from './Yard.js';
 import { houseKind } from '../world/Yards.js';
+import { HIMAL_BUILD, HIMAL_FOR, blow } from './build/himal.js';
+import { FIELD_BUILD, FIELD_FOR } from './build/field.js';
+import { TIDAL_BUILD, TIDAL_FOR, drawTide } from './build/tidal.js';
+import { tideAt } from '../world/Tide.js';
+import { MINE_BUILD } from './build/mine.js';
+import { BUSH_BUILD, BUSH_FOR } from './build/bush.js';
+import { CRAWL_BUILD } from './build/crawl.js';
+import { LightPools } from './LightPools.js';
 
 const std = (color, roughness = 0.8, metalness = 0, { side } = {}) => paint(color, roughness, metalness, side);
 const mat = {
@@ -78,8 +86,8 @@ function adobe(B, x, z, W, D, H, r, broken = false) {
   for (const s of [-1, 1]) { B.cyl(mat.adobe, 0.2, 0.2, W + 0.1, x, H + 0.24, z + s * (D / 2 - 0.16), 10, 0, Math.PI / 2); B.cyl(mat.adobe, 0.2, 0.2, D + 0.1, x + s * (W / 2 - 0.16), H + 0.24, z, 10, Math.PI / 2); for (const q of [-1, 1]) B.put(mat.adobe, new THREE.SphereGeometry(0.27, 10, 8), x + s * (W / 2 - 0.16), H + 0.3, z + q * (D / 2 - 0.16)); }
   for (let u = -W / 2 + 0.7; u < W / 2 - 0.4; u += 0.92) for (const s of [-1, 1]) B.pole(mat.log, 0.075, 0.07, [x + u, H - 0.28, z + s * (D / 2 - 0.1)], [x + u, H - 0.3, z + s * (D / 2 + 0.34 + 0.05 * r(u * 7))], 7);
 }
-/** What a map whose build is 'adobe' puts up for the usual buildings. */
-const ADOBE = { station: 'mudstation', cabin: 'mudhouse' };
+/** What a map puts up for the usual buildings, by its style (map.build). */
+const STYLE = { adobe: { station: 'mudstation', cabin: 'mudhouse' }, himal: HIMAL_FOR, field: FIELD_FOR, tidal: TIDAL_FOR, bush: BUSH_FOR };
 /** An earthenware jar, r its belly's radius. */
 function jar(B, x, y, z, r) {
   const g = new THREE.LatheGeometry([[0, 0], [0.55, 0], [0.9, 0.5], [1, 1.0], [0.8, 1.6], [0.42, 1.95], [0.46, 2.2], [0.36, 2.2], [0.3, 1.95]].map(([a, b]) => new THREE.Vector2(a * r, b * r)), 14); delete g.parameters;
@@ -87,6 +95,7 @@ function jar(B, x, y, z, r) {
 }
 
 const BUILD = {
+  ...HIMAL_BUILD, ...FIELD_BUILD, ...TIDAL_BUILD, ...MINE_BUILD, ...BUSH_BUILD, ...CRAWL_BUILD,
   // the ranger station: log walls on a slate footing, a deep porch on peeled posts, a green sheet roof, a stone chimney
   station(L) {
     const B = new Builder(), F = 0.42;
@@ -601,7 +610,7 @@ export class Landmarks {
   constructor(world, scene, { later = false } = {}) {
     this.group = new THREE.Group();
     scene.add(this.group);
-    this.flags = []; this.rotors = []; this.small = [];
+    this.flags = []; this.rotors = []; this.small = []; this.boats = []; this.swings = []; this.pools = [];
     this.world = world;
     this.glows = [];                                                       // what is lit after dark: { id, x, y, z, kind } (render/CampLights.js)
     this.todo = [...world.landmarks, ...(world.roadside || []).filter((t) => YARD[t.thing])];
@@ -695,7 +704,7 @@ void main() {
       const L0 = this.todo.shift();
       if (L0.kind === 'thing') { const B = new Builder(); YARD[L0.thing](B, L0); this.group.add(this.lit(B.build(L0), `${L0.thing} ${L0.x.toFixed(1)},${L0.z.toFixed(1)}`)); if (performance.now() - t0 > ms) break; continue; }
       const L = L0.type === 'station' && !L0.sign ? { ...L0, sign: world.map.station.name } : L0;
-      const made = world.map.build === 'adobe' ? ADOBE[L.type] || L.type : L.type;
+      const made = STYLE[world.map.build]?.[L.type] || L.type;
       // (Kerala's style of a building where it has one, or a building only Kerala has)
       const kerala = KERALA_BUILD[L.type] && (L.style === 'kerala' || !BUILD[L.type]);
       const b = kerala ? KERALA_BUILD[L.type](new Builder(), L, L.type === 'house' ? houseKind(L0, world.landmarks) : undefined) : BUILD[made]?.(L, world);
@@ -703,11 +712,15 @@ void main() {
         this.group.add(this.lit(b, `${L.type} ${Math.round(L.x)},${Math.round(L.z)}`));
         if (b.userData.flag) this.flags.push(b.userData);
         if (b.userData.rotor) this.rotors.push(b.userData.rotor);
+        if (b.userData.float) this.boats.push(b);
+        if (b.userData.swing) this.swings.push(b.userData.swing);
+        if (b.userData.pool) this.pools.push({ x: L.x, y: L.y, z: L.z, ...b.userData.pool });
       }
       if (performance.now() - t0 > ms) break;
     }
     if (!this.todo.length && !this.merged) {
       this.mergeStatic();
+      if (this.pools.length) this.light = new LightPools(this.pools, world, this.group);
       const at = this.glows.filter((q) => q.kind === 'fire').map((q) => [q.x, q.y - 0.68, q.z]);
       if (at.length) this.group.add((this.fires = flames(at)));
     }
@@ -722,6 +735,16 @@ void main() {
       this.glows.push({ id: `${id} ${kind}`, kind, x: p.x, y: p.y, z: p.z });
     }
     return b;
+  }
+
+  /** The boats: afloat, up and down with the tide and rocking on it; aground, over on one side; and the board's hands moved. */
+  ride(dt) {
+    const W = this.world, T = W.map.tide;
+    for (const b of this.boats) {
+      const F = b.userData.float, x = b.position.x, z = b.position.z, g = (F.bed ??= W.terrain(x, z)), y = W.water(x, z) - F.draws, up = Math.max(0, Math.min(1, (y - g) / 0.3)), t = this.t + F.k * 1.7;
+      b.position.y = Math.max(g - 0.04, y) + 0.03 * up * Math.sin(t * 0.9); b.rotation.z = (1 - up) * F.tip + up * 0.035 * Math.sin(t * 1.1); b.rotation.x = up * 0.02 * Math.sin(t * 0.8 + 1); b.updateMatrix();
+    }
+    if (T && (this.boardT = (this.boardT ?? 0) - dt) <= 0) { this.boardT = 1; drawTide(tideAt(T, W.tideClock || 0), T.range); }
   }
 
   /** What is lit within r of (x, z), in this map's frame, put in the world's (moved by dx, dz). */
@@ -739,6 +762,8 @@ void main() {
     for (const b of this.group.children) {
       if (b.userData.flag) keep.add(b.userData.flag);
       if (b.userData.rotor) b.userData.rotor.traverse((o) => keep.add(o));
+      if (b.userData.float) b.traverse((o) => keep.add(o));
+      if (b.userData.swing) b.userData.swing.traverse((o) => keep.add(o));
     }
     for (const b of this.group.children) {
       b.updateMatrix();
@@ -806,6 +831,10 @@ void main() {
     this.t += dt;
     if (this.fires) this.fires.visible = this.fires.material.uniforms.uLit.value > 0.01;
     for (const s of this.small) s.group.visible = s.box.distanceToPoint(camera.position) < SMALL_FAR;
+    blow(dt);
+    if (this.boats.length) this.ride(dt);
+    // (the shovel: round to the face, a bite, round to the truck, let go)
+    for (const s of this.swings) { const q = ((this.world.clock ?? this.t) / 26) % 1, e = (a, b) => { const x = Math.min(1, Math.max(0, (q - a) / (b - a))); return x * x * (3 - 2 * x); }; s.rotation.y = 1.25 + 1.7 * (e(0.3, 0.48) - e(0.62, 0.8)); }
     for (const r of this.rotors) r.rotation.z += r.userData.spin * dt;
     for (const f of this.flags) {
       const p = f.flag.geometry.attributes.position, base = f.flagBase;

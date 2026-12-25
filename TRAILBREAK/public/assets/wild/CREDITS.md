@@ -13,6 +13,8 @@ what they think is its own small language model (tools/mind/wild.py).
 | sambar | ["Old deer male"](https://opengameart.org/content/old-deer-male) by CDmir (TinyWorlds), CC0; coat painted here |
 | boar | ["Boar"](https://opengameart.org/content/boar) by Teh_Bucket, CC0; coat painted here |
 | junglefowl | ["Chicken (animated)"](https://opengameart.org/content/chicken-animated) by CDmir (TinyWorlds), CC0; coat painted here |
-| gaur, langur, peafowl | made for the game (tools/animals.py sculpt) |
+| lion | the leopard's body again, broader, with a lion's coat painted here and a mane made here |
+| gazelle | the chital's ("Deer female", CC0), with a gazelle's coat and horns made here |
+| gaur, langur, peafowl, yak, buffalo, zebra, wildebeest (gnu), giraffe, crocodile | made for the game (tools/animals.py sculpt) |
 
 CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ . CC0: https://creativecommons.org/publicdomain/zero/1.0/

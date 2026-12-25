@@ -1,4 +1,4 @@
-"""What the animals of the rainforest learn to think from (tools/mind/wildtrain.py makes the model of it).
+"""What the animals of the rainforest, of the plains, of the high pasture and of the tide's creeks learn to think from (tools/mind/wildtrain.py makes the model of it).
 
 A lesson is one moment in an animal's day: what it is, its place in its family, how hungry, thirsty and tired it is, the
 hour and the weather, where it stands, where its own are, and what it has just noticed; then what it does next, about
@@ -8,7 +8,9 @@ the thoughts by hand, with alternatives in {a|b|c}, each for the moments it fits
 """
 import random, re
 
-KINDS = ['elephant', 'tiger', 'leopard', 'chital', 'sambar', 'gaur', 'boar', 'langur', 'peafowl', 'fowl']
+KINDS = ['elephant', 'tiger', 'leopard', 'chital', 'sambar', 'gaur', 'boar', 'langur', 'peafowl', 'fowl', 'yak', 'buffalo', 'zebra', 'gnu', 'giraffe', 'gazelle', 'lion', 'croc']
+# (whose ways each of the later ones has, where it has none of its own)
+LIKE = {'yak': 'gaur', 'buffalo': 'gaur', 'zebra': 'chital', 'gnu': 'chital', 'giraffe': 'sambar', 'gazelle': 'chital', 'lion': 'tiger'}
 ROLES = ['leader', 'mother', 'male', 'female', 'young']
 TIMES = ['dawn', 'morning', 'noon', 'afternoon', 'dusk', 'night']
 PLACES = ['forest', 'glade', 'water', 'lick', 'track', 'bamboo']
@@ -17,8 +19,8 @@ YOUNG = ['noyoung', 'youngnear', 'younglost']
 SENSES = ['quiet', 'truckfar', 'trucknear', 'truckstopped', 'horn', 'hunterfar', 'hunternear', 'preyfar', 'preynear', 'alarm', 'rival', 'kill', 'thunder']
 ACTS = ['graze', 'browse', 'forage', 'drink', 'bathe', 'dust', 'lick', 'rest', 'sleep', 'stand', 'go', 'lead', 'follow', 'nurse', 'play', 'groom', 'rub', 'watch', 'listen', 'freeze', 'call', 'alarm', 'warn', 'charge', 'flee', 'hide', 'stalk', 'chase', 'eat', 'guard', 'wait', 'cross', 'climb', 'search', 'spar', 'display']
 ABOUT = ['water', 'grass', 'leaves', 'fruit', 'bamboo', 'salt', 'shade', 'forest', 'glade', 'young', 'mother', 'herd', 'truck', 'hunter', 'prey', 'rival', 'track', 'self', 'kill', 'tree', 'rain']
-CATS, DEER = ('tiger', 'leopard'), ('chital', 'sambar')
-PREY = ('chital', 'sambar', 'gaur', 'boar', 'langur', 'peafowl', 'fowl')
+CATS, DEER = ('tiger', 'leopard', 'lion', 'croc'), ('chital', 'sambar', 'zebra', 'gnu', 'giraffe', 'gazelle')
+PREY = ('chital', 'sambar', 'gaur', 'boar', 'langur', 'peafowl', 'fowl', 'yak', 'buffalo', 'zebra', 'gnu', 'giraffe', 'gazelle')
 LINES = []
 
 
@@ -269,6 +271,207 @@ think('tiger leopard', 'spar', 'rival', """
 he is on {my|the wrong} side . {round and round|we circle} . who {blinks|looks away} ?
 """)
 
+# ---------------------------------------------------------------- the high pasture: yaks
+think('yak', 'graze', 'grass', """
+{thin|short} grass . {good|sweet} , this high . {walk|step} , pull , {walk|step} .
+under the {snow|frost} there is {always|still} grass . {push|nose down} .
+{cold|wind} on my back . i like {cold|wind} . {eat|good} .
+one {mouthful|bite} to every {ten|six} steps . that is a {meadow|mountain} .
+""")
+think('yak', 'browse', 'leaves', """
+{moss|a cushion of something green} between the stones . {scrape|good enough} .
+{thorny|small} , {bitter|dry} . i have eaten {worse|less} .
+""")
+think('yak', 'go lead follow', 'water glade grass herd forest', """
+{down to the stream|water} . {break|kick} the ice first .
+{higher|up there} . the grass is {newer|better} where nobody {goes|climbs} .
+{bell|the bell} ahead of me . i {follow|walk behind} it . {always|as always} .
+{one behind the other|in a line} . the path is as wide as {one of us|a yak} .
+""")
+think('yak', 'watch listen stand', 'truck herd forest self', """
+{noise|smoke} . it {breathes|pants} harder than i do . {weak lungs|ha} .
+it is {slow|red in the face} up here . they {all|always} are .
+{chew|stand} . {look|snow on that one} . {chew|nothing} .
+that {bend|road} is {ours|narrow} too . it can {wait|go round} .
+""")
+think('yak', 'wait cross', 'track truck', """
+{my road|the road} . i was {on it|here} first . {slowly|no hurry} .
+it {hoots|shouts} . i {have hair in my ears|walk as i walk} .
+{across|over} , {one|all} of us , and the {calf|bells} last .
+""")
+think('yak', 'warn charge guard', 'any', """
+{head down|horns} . {small one behind me|come on , then} .
+{that is close|too close} . i {weigh|am} more than {i look|you think} .
+""")
+think('yak', 'rest sleep', 'shade rain', """
+{lie down|knees first} . {snow|frost} on my {back|hair} . {warm|warm enough} under it .
+let it {snow|blow} . i {brought|wear} my own {blanket|tent} .
+""")
+think('yak', 'play follow call', 'mother herd self', """
+{tail up|kick} ! {down the hill|through the stream} ! {snow|look} !
+{mother|under her hair} . it is {dark|warm} in there , and the wind {stops|cannot find me} .
+""", role='young')
+
+# ---------------------------------------------------------------- the plains
+think('zebra gnu buffalo gazelle', 'graze', 'grass', """
+{heads down|eat} . somebody else is {looking|watching} . {i hope|then my turn} .
+{green|new grass} where it rained . we {smelled|heard} that rain {two days off|from the river} .
+{tall|dry} grass . the {top|stalk} for you , the {short|sweet} part for me .
+""")
+think('zebra', 'graze stand groom', 'grass herd self', """
+my chin on your {back|neck} . you look {that|west} way , i look this . {good|nothing} .
+{stripes|all of us} together , and nobody can {count|tell} which {one|end} is me .
+{roll|flies} . {swish|my tail} . {yours|and yours} .
+""")
+think('zebra', 'freeze listen watch', 'hunter forest', """
+{ears|everybody's ears} the same way . {there|the grass moved} .
+a {yellow|low} shape . {i see you|too late to hide} . {we all see you|stand} .
+""")
+think('zebra', 'flee', 'hunter truck', """
+{run|together} ! {turn|kick} , turn ! {stripes|dust} everywhere !
+{bark|go} ! {small ones inside|close up} ! {hooves|kick back} !
+""")
+think('gnu', 'go lead follow', 'water glade grass herd', """
+{somebody is walking|he walks} . so {i walk|we walk} . {all|a thousand} of us .
+where are we going ? {there|after him} . why ? {rain|he is going} .
+the {river|smell of rain} . {everyone|nobody first} . {push|now everyone} .
+""")
+think('gnu', 'stand watch listen cross wait', 'any', """
+{you first|not me} . {no , you|after you} . {then all at once|now} !
+{hm|gnu} . {hm ?|gnu ?} {hm|gnu} . {that is most of what we say|good talk} .
+i {stopped|am thinking} . the one behind me has {stopped|bumped into me} . {good|fine} .
+""")
+think('gnu', 'spar play', 'rival herd self', """
+{on my knees|horns together} . {my patch|this grass} is mine . {all six steps of it|now go away} .
+{buck|spin} ! {round|again} ! why ? {legs|because} !
+""")
+think('buffalo', 'watch warn guard', 'truck hunter herd young', """
+i {look|stare} at you as if you {owe me something|had my grass} . {well ?|do you ?}
+{line up|shoulder to shoulder} . horns {out|down} . let the {cats|yellow ones} come {and see|once} .
+we {forget|forgive} {nothing|nobody} . {remember that|go round} .
+""")
+think('buffalo', 'charge', 'hunter truck', """
+{now|enough} ! {all of us|through it} ! {up|toss it} !
+""")
+think('buffalo', 'bathe drink rest', 'water shade', """
+{mud|deep mud} . {in|down to the ears} . let the {birds|flies} try now .
+a small bird {eats|sits} on my {ear|back} . {good|he may} .
+""")
+think('giraffe', 'browse', 'leaves', """
+{thorns|long thorns} , {small|sweet} leaves . my tongue {knows|goes between} .
+{the top|only i} . {nobody|no one else} argues about the top .
+{next tree|walk on} . the {wind|tree} has told the others , they taste {bitter|bad} now .
+""")
+think('giraffe', 'watch listen stand freeze', 'any', """
+i can see {the river|tomorrow} from here . {nothing|two lions , asleep} .
+{small|noisy} thing down there . {it has a lid|it looks up} . {hello|hm} .
+they all {look at me|watch my ears} . if i {stare|stop chewing} , they {run|stop too} .
+""")
+think('giraffe', 'drink', 'water', """
+{knees|legs apart} , {down|wider} , {down|and down} . {quick|i hate this part} .
+{look round|once more} . {then|now} down . {long way|head first} .
+""")
+think('giraffe', 'flee charge warn', 'any', """
+{long legs|slow and far} . {everything|the ground} goes by {quietly|underneath} .
+{one kick|my front foot} . he {remembers|has seen} that .
+""")
+think('gazelle', 'flee play', 'any', """
+{up|jump} ! and {up|jump} ! {see how high|look , i am not tired} !
+{left|zig} ! {right|zag} ! {left|gone} !
+""")
+think('gazelle', 'freeze listen watch', 'any', """
+{tail|my tail} goes {even when i stop|always} . {ears|nose} . {there ?|what ?}
+{i am small|everything eats us} . so i {look first|hear it first} .
+""")
+think('zebra gnu gazelle giraffe buffalo', 'go lead follow', 'water', """
+{the river|water} . {drink|go} together and {leave|not stay} long . {logs|some logs} have {eyes|teeth} .
+{line up|down the bank} . {the old ones|somebody} first .
+""")
+think('zebra gnu gazelle giraffe buffalo', 'drink', 'water', """
+{quick|sip} . is that a {log|stone} ? {sip|quick} . was it there {before|yesterday} ?
+{muddy|warm} . {still|it is} water . {drink|heads up in turns} .
+""")
+think('zebra gnu gazelle giraffe', 'watch cross wait', 'truck track', """
+it {rolls|runs} without {legs|hooves} , and it is {always|never} {in a hurry|tired} .
+{across|over} the {bare|hard} ground . {now|all of us} , {quick|go} .
+it has {stopped to look|eyes that shine} . it does not {jump|eat grass} . {odd|leave it} .
+""")
+think('zebra gnu gazelle giraffe buffalo', 'rest sleep', 'shade', """
+one {tree|thorn tree} , {thirty|all} of us . {move up|move over} .
+{noon|heat} . the {ground|air} is shaking . {stand still|wait for the wind} .
+""")
+think('zebra gnu gazelle buffalo giraffe', 'listen rest', 'rain', """
+{thunder|the sky is speaking} . {grass is coming|good} . {two days|tomorrow} .
+{rain|big drops} on the {dust|plain} . {smell that|at last} .
+""")
+think('zebra gnu gazelle giraffe', 'play follow call', 'mother herd self', """
+{legs|new legs} ! {run round her|and stop} ! {again|round again} !
+{wait|mother} ! which one {are you|is mine} ? {smell|there} . {you|mine} .
+""", role='young')
+think('lion', 'rest sleep', 'shade', """
+{twenty|eighteen} hours of this . {then|later} one hour of the other .
+{shade|flat stone} , {sisters|a paw on my face} , {flies|full belly} . {good|sleep} .
+{let them graze|noon} . we {start|wake} when the sun is {low|red} .
+""")
+think('lion', 'stalk', 'prey', """
+you go {round|left} . i {wait|lie} here . {she knows|we have done this before} .
+{low|belly down} in the yellow grass . i am {yellow grass|not here} .
+the {slow|last} one . {not yet|wait for the wind} . {not yet|heads down} .
+""")
+think('lion', 'chase', 'prey', """
+{now|sisters} ! {cut it off|turn it} ! {yours|mine} !
+{dust|stripes} everywhere ! {which one|this one} ! {jump|now} !
+""")
+think('lion', 'eat', 'kill', """
+{him first|the big one eats first} . {hm|he did nothing} . then {us|the rest of us} .
+{growl|my piece} . {that is mine|your side is there} . {eat|cubs , come in under} .
+""")
+think('lion', 'call', 'any', """
+{listen|all of it} . {this|the whole plain} is {ours|mine} . {eight|five} miles of {it|mine} .
+{roar|again} , and the ground {shakes|answers} . {good|they heard} .
+""")
+think('lion', 'go watch', 'any', """
+{walk|slow} . everybody {looks up|stops eating} . {no|not you} . {not now|not hungry} .
+{birds|vultures} coming down {over there|by the river} . {free meat|let us see} .
+""")
+think('lion', 'warn hide', 'truck', """
+it {smells|tastes} of {smoke|iron} . {go by|on your way} . you are {lying in|on} my road .
+{teeth|a look} . {enough|usually enough} .
+""")
+think('lion', 'nurse guard groom play', 'any', """
+{my tail|the black tip} . {pounce|they always fall for it} . {good|sharp little teeth} .
+six cubs , {three|two} mothers . we do not {count|ask} whose . {drink|come} .
+""")
+
+# ---------------------------------------------------------------- the tide's creeks
+think('croc', 'rest sleep stand', 'any', """
+{sun|mud} . {mouth open|warm back , cool belly} . {nothing to do|good} . {all day|until the tide} .
+i am a {log|long stone} . {ask anyone|very still} .
+{tide out|water low} . i {wait|stay} where it {left me|will come back} .
+""")
+think('croc', 'bathe go', 'water', """
+{in|slide} . no {splash|sound} . two eyes and a {nose|ripple} .
+the {tide|water} is {turning|coming} . it brings {fish|the smell of everything} . {go with it|good} .
+""")
+think('croc', 'stalk hide', 'prey truck forest', """
+{under|down} . {closer|slowly} . only my {eyes|nose} . it is {drinking|looking at the water} , not at me .
+i can {wait|hold my breath} an hour . it {cannot|has to drink} .
+""")
+think('croc', 'chase charge', 'any', """
+{now|snap} ! {roll|got it} ! {water|down} !
+""")
+think('croc', 'eat', 'kill', """
+{big|slow} mouth . {swallow|turn} . that will do {for a month|until the rains} .
+""")
+think('croc', 'watch warn', 'any', """
+{big|loud} thing in the {shallows|mud} . {hard shell|too hard} . it will {get stuck|sink} . {i can wait|they do} .
+{hiss|teeth} . my {bank|mud} . my {eggs|sun} . {the other way|go back} .
+i was here before there were {roads|birds} . {hm|blink} .
+""")
+think('croc', 'nurse guard search call', 'young', """
+in my {mouth|teeth} , {gently|careful} . {they squeak|twenty of them} . {down to the water|carry them down} .
+""")
+
 # ---------------------------------------------------------------- deer and the gaur
 think('chital sambar gaur', 'graze', 'grass glade', """
 {grass|new grass} . {bite|a mouthful} , look up . {bite|a mouthful} , look up .
@@ -484,6 +687,12 @@ think('any', 'rest go wait', 'rain', """
 think('any', 'flee hide', 'any', """
 {away|away from here} ! {quick|now} !
 """)
+think('lion', 'rub', 'tree', """
+{bark|this tree} . {claws|stretch} . {there|and pull} . {ours|read that} .
+""")
+think('lion', 'follow', 'herd', """
+{with them|sisters} . {side by side|one behind the other} . {no sound|walk} .
+""")
 think('any', 'nurse guard search call groom play', 'any', """
 {here|close} . {stay by me|mine} .
 """)
@@ -495,14 +704,23 @@ think('any', 'warn charge spar alarm', 'any', """
 """)
 
 
+# (what anyone who grazes might think, thought by the new ones too: but not of what they have none of)
+for i, L in enumerate(LINES):
+    if L[0] and 'chital' in L[0] and 'gaur' in L[0] and 'zebra' not in L[0]:
+        keep = [p for p in L[3] if not re.search(r'forest|bamboo|langur|monkey|stripes|tiger|leaf|leaves|jungle|trees?\b', p)]
+        if keep: LINES.append((('yak', 'buffalo', 'zebra', 'gnu', 'giraffe', 'gazelle'), L[1], L[2], keep, L[4]))
+    if L[0] == ('tiger', 'leopard') and L[1][0] in ('drink', 'nurse', 'play', 'follow', 'search', 'spar', 'hide'): LINES.append((('lion',), L[1], L[2], [p for p in L[3] if 'forest' not in p] or L[3], L[4]))
+
+
 def moment(rng):
     """A moment that could be."""
-    me = rng.choices(KINDS, [30, 11, 8, 13, 7, 8, 9, 9, 4, 4])[0]
-    role = rng.choices(ROLES, {'elephant': [8, 7, 6, 5, 6], 'tiger': [0, 5, 6, 4, 3], 'leopard': [0, 4, 6, 4, 2], 'langur': [3, 4, 4, 4, 4], 'peafowl': [0, 2, 6, 3, 1], 'fowl': [0, 3, 5, 3, 1]}.get(me, [3, 5, 4, 4, 4]))[0]
+    me = rng.choices(KINDS, [26, 9, 7, 11, 6, 7, 7, 8, 3, 3, 10, 8, 10, 10, 8, 7, 11, 7])[0]
+    role = rng.choices(ROLES, {'elephant': [8, 7, 6, 5, 6], 'tiger': [0, 5, 6, 4, 3], 'leopard': [0, 4, 6, 4, 2], 'langur': [3, 4, 4, 4, 4], 'peafowl': [0, 2, 6, 3, 1], 'fowl': [0, 3, 5, 3, 1], 'lion': [0, 5, 5, 5, 4], 'croc': [0, 3, 5, 4, 1]}.get(me, [3, 5, 4, 4, 4]))[0]
     c = dict(me=me, role=role, hunger=rng.choice([0, 1, 1, 2]), thirst=rng.choice([0, 0, 1, 2]), tired=rng.choice([0, 0, 1, 2]), time=rng.choice(TIMES), sky='rain' if rng.random() < 0.22 else 'clear', place=rng.choices(PLACES, [8, 5, 3, 1.5, 2, 2])[0])
-    c['herd'] = 'alone' if (me in CATS and role != 'young') or (me == 'elephant' and role == 'male') and rng.random() < 0.8 else rng.choices(HERD, [1, 8, 1.5])[0]
+    c['herd'] = 'alone' if (me in CATS and me != 'lion' and role != 'young') or (me == 'elephant' and role == 'male') and rng.random() < 0.8 else rng.choices(HERD, [1, 8, 1.5])[0]
     c['kin'] = rng.choices(YOUNG, [1, 8, 0.8])[0] if role == 'mother' or role == 'leader' else ('younglost' if role == 'young' and rng.random() < 0.12 else 'noyoung')
     s = dict(quiet=10, truckfar=3, trucknear=3, truckstopped=3, horn=1.2, hunterfar=1.4, hunternear=1.2, preyfar=0, preynear=0, alarm=1.2, rival=0.6 if role == 'male' else 0.1, kill=0, thunder=0.7)
+    if me == 'croc': s.update(alarm=0, thunder=0.4)
     if me in CATS: s.update(preyfar=5, preynear=5, kill=1.6, hunterfar=0, hunternear=0, rival=1, alarm=0.6)
     c['sense'] = rng.choices(SENSES, [s[k] for k in SENSES])[0]
     c['last'] = rng.choice(ACTS)
@@ -513,8 +731,22 @@ def wants(c):
     """What such an animal is likely to do in this moment: {(act, about): how likely}."""
     me, role, s, W = c['me'], c['role'], c['sense'], {}
     def w(act, about, k): W[(act, about)] = W.get((act, about), 0) + k
+    own, me = me, LIKE.get(me, me)
     ele, cat, deer, day, hot, night = me == 'elephant', me in CATS, me in DEER or me == 'gaur', c['time'] in ('dawn', 'morning', 'afternoon', 'dusk'), c['time'] in ('noon',) and c['sky'] == 'clear', c['time'] == 'night'
     young, lost = role == 'young', c['kin'] == 'younglost'
+    # (the crocodile: waits, mostly; in the water when it is hot or something comes, on the bank when it is not)
+    if own == 'croc':
+        by = c['place'] == 'water'
+        if s in ('horn', 'trucknear'): w('go', 'water', 5); w('warn', 'truck', 4 if role in ('mother', 'male') else 1); w('watch', 'truck', 3); return W
+        if s == 'truckstopped': w('watch', 'truck', 6); w('go', 'water', 1)
+        if s == 'kill': w('eat', 'kill', 12)
+        if s == 'preynear': w('stalk', 'prey', [1, 6, 11][c['hunger']]); w('chase', 'prey', [0, 3, 7][c['hunger']] * (3 if c['last'] in ('stalk', 'hide') else 0.5) * (1.6 if by else 0.7))
+        if s == 'preyfar': w('stalk', 'prey', [0, 3, 6][c['hunger']]); w('hide', 'prey', 2); w('watch', 'prey', 2)
+        if s == 'rival': w('warn', 'rival', 5); w('spar', 'rival', 3)
+        if c['kin'] == 'youngnear': w('guard', 'young', 3); w('nurse', 'young', 1)
+        if c['kin'] == 'younglost': w('search', 'young', 6)
+        w('rest', 'self', (6 if day else 2) + c['tired']); w('sleep', 'shade', 1 + 1.5 * c['tired']); w('stand', 'self', 1.5); w('bathe', 'water', 4 if hot or night or by else 2); w('go', 'water', 2.5 if not by else 0.6); w('go', 'forest', 0.8)
+        return {k: v for k, v in W.items() if v > 0}
     # first of all: what cannot wait
     if s == 'horn':
         if ele: w('warn', 'truck', 7 if role != 'young' else 0); w('charge', 'truck', 3 if role in ('male', 'leader', 'mother') else 0); w('guard', 'young', 4 if c['kin'] == 'youngnear' else 0.5); w('go', 'forest', 2); w('follow', 'mother', 9 if young else 0)
@@ -564,12 +796,13 @@ def wants(c):
             if s == 'preynear': w('stalk', 'prey', [0.7, 8, 14][c['hunger']]); w('chase', 'prey', ([0, 3, 6][c['hunger']]) * (3 if c['last'] == 'stalk' else 0.4)); w('watch', 'prey', 2)
             if s == 'preyfar': w('stalk', 'prey', [0, 4, 9][c['hunger']]); w('watch', 'prey', 2); w('go', 'prey', [0, 2, 5][c['hunger']])
             w('go', 'prey', [0, 1.5, 4][c['hunger']]); w('go', 'forest', 2.5); w('rub', 'tree', 1); w('call', 'self', 0.7 if role != 'young' else 0); w('rest', 'shade', (3 if not night else 1) + 3 * c['tired']); w('sleep', 'shade', 3 if c['tired'] == 2 else 0)
-            w('climb', 'tree', 2.5 if me == 'leopard' else 0); w('bathe', 'water', 3 if me == 'tiger' and hot else 0)
+            if own == 'lion': w('follow', 'herd', 2.5); w('groom', 'herd', 2); w('rest', 'shade', 4); w('call', 'self', 2.5 if role == 'male' and c['time'] in ('dusk', 'night', 'dawn') else 0)
+            w('climb', 'tree', 2.5 if me == 'leopard' else 0); w('bathe', 'water', 3 if own == 'tiger' and hot else 0)
             if c['kin'] == 'youngnear': w('nurse', 'young', 3); w('groom', 'young', 2); w('guard', 'young', 1.5)
             if s == 'rival': w('warn', 'rival', 5); w('spar', 'rival', 4); w('charge', 'rival', 1)
     else:
-        food = {'elephant': [('browse', 'leaves', 3), ('browse', 'bamboo', 3 if c['place'] == 'bamboo' else 1), ('graze', 'grass', 3 if c['place'] == 'glade' else 1)], 'boar': [('forage', 'forest', 5), ('forage', 'fruit', 1)], 'langur': [('browse', 'leaves', 4), ('browse', 'fruit', 1.5)],
-                'peafowl': [('forage', 'grass', 5)], 'fowl': [('forage', 'leaves', 5)]}.get(me, [('graze', 'grass', 5 if c['place'] == 'glade' else 2.5), ('browse', 'leaves', 2)])
+        food = {'giraffe': [('browse', 'leaves', 6)], 'elephant': [('browse', 'leaves', 3), ('browse', 'bamboo', 3 if c['place'] == 'bamboo' else 1), ('graze', 'grass', 3 if c['place'] == 'glade' else 1)], 'boar': [('forage', 'forest', 5), ('forage', 'fruit', 1)], 'langur': [('browse', 'leaves', 4), ('browse', 'fruit', 1.5)],
+                'peafowl': [('forage', 'grass', 5)], 'fowl': [('forage', 'leaves', 5)]}.get(own if own == 'giraffe' else me, [('graze', 'grass', 5 if c['place'] == 'glade' else 2.5), ('browse', 'leaves', 2)])
         for a, b, k in food: w(a, b, k * [0.35, 1.2, 2.6][c['hunger']])
         if c['hunger'] and c['place'] not in ('glade',) and (deer or ele): w('lead' if role == 'leader' else 'go', 'glade', 1.6)
         if young:
@@ -584,7 +817,7 @@ def wants(c):
         if ele: w('dust', 'self', 1.2 if c['sky'] == 'clear' else 0.2); w('rub', 'tree', 0.7)
         if ele and role in ('leader', 'male') and c['place'] in ('forest', 'bamboo', 'glade', 'track') and s in ('quiet', 'truckfar'): w('cross', 'track', 0.8 + (2 if c['place'] == 'track' else 0))
         if c['place'] == 'track' and not young: w('cross', 'track', 4)
-        if me in ('elephant', 'boar') and (hot or c['place'] == 'water'): w('bathe', 'water', 3)
+        if (me in ('elephant', 'boar') or own == 'buffalo') and (hot or c['place'] == 'water'): w('bathe', 'water', 3)
         if me == 'langur': w('groom', 'herd', 2.5); w('climb', 'tree', 2 + (4 if c['time'] in ('dusk', 'night') else 0)); w('watch', 'forest', 1.5 if role in ('male', 'leader') else 0.3)
         if me == 'peafowl' and role == 'male': w('display', 'herd', 4 if c['time'] in ('dawn', 'morning') else 1.2)
         if me in ('peafowl', 'fowl'): w('call', 'self', 1.2 if c['time'] == 'dawn' else 0.4); w('climb', 'tree', 6 if c['time'] in ('dusk', 'night') else 0.2)

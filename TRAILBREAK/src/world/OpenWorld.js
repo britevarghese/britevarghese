@@ -37,6 +37,7 @@ export const BOG_SPOTS = {
   redback: [[-840.5, 192.3, 32], [-141.7, 55.4, 32], [-170.5, 329.2, 13], [70.5, 332, 14], [-472.2, 704.4, 44], [-52, 693.8, 46], [-557.2, -519.3, 36]],
   tailings: [[-283.8, 769.3, 30], [-62, -212.2, 34], [663.9, 19, 30], [-349.9, -76.1, 58], [-540.3, -76.4, 76], [801.3, 61.1, 16], [264, 36, 30], [-61.9, -752.5, 36]],
   kettle: [[-231.5, 29, 60], [-381.2, -131.1, 36]], kaadu: [[-789.8, 559.8, 26], [-237.4, -578.1, 22]],
+  slackwater: [[-243.7, 637.4, 30], [-540.8, -400.3, 22]], ngurumo: [[640, 739.6, 34], [-439, 230.2, 20]],
   timberfall: [[-215.1, 180.2, 30], [-718.4, -490, 46], [-430.5, -324.3, 34]],
 };
 
@@ -219,6 +220,15 @@ export class OpenWorld {
   surfaceAt(x, z) { const r = this.regionAt(x, z); return r ? r.world.surfaceAt(x - r.cx, z - r.cz) : SURFACES[SURFACE.ROCK]; }
   water(x, z) { const r = this.regionAt(x, z); return r ? r.world.water(x - r.cx, z - r.cz) : -Infinity; }
   flow(x, z, out) { const r = this.regionAt(x, z); if (r) return r.world.flow(x - r.cx, z - r.cz, out); out.x = 0; out.z = 0; return 0; }
+  /** The tide on every map that has one, at `level` m about the mean, its clock at `clock` s (world/Tide.js). */
+  setTide(level, clock) { this.tide = level; for (const r of this.regions) r.world.setTide(level, clock); }
+  setFlood(k) { this.flood = k; for (const r of this.regions) r.world.setFlood(k); }
+  setClock(t) { this.clock = t; for (const r of this.regions) r.world.setClock(t); }
+  /** The haul trucks of the map at (x, z), and where its middle is: { H, cx, cz }, or null. */
+  haulersAt(x, z) { const r = this.regionAt(x, z), H = r?.world.haulers; return H ? { H, cx: r.cx, cz: r.cz } : null; }
+  lavaAt(x, z) { const r = this.regionAt(x, z); return r ? r.world.lavaAt(x - r.cx, z - r.cz) : 1e9; }
+  runAt(x, z, out) { const r = this.regionAt(x, z); if (r) return r.world.runAt(x - r.cx, z - r.cz, out); out.x = 0; out.z = 0; return 0; }
+  altitudeAt(x, z, y) { const r = this.regionAt(x, z); return r ? r.world.altitudeAt(x, z, y) : 0; }
   /** How wet the ground is, and how full the ruts, over every map (World.js setWet); the maps added after take it too. */
   setWet(wet, pond = 0) { this.wet = wet; this.pond = pond; for (const r of this.regions) r.world.setWet(wet, pond); }
   holeWater(x, z) { const r = this.regionAt(x, z); return r ? r.world.holeWater(x - r.cx, z - r.cz) : -Infinity; }

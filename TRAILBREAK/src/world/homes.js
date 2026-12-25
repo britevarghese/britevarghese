@@ -38,6 +38,8 @@ export const HOMES = {
   sandsea: { region: 'sandsea' },
   kettle: { region: 'kettle' },
   kaadu: { region: 'kaadu' },
+  // (the high pass's, the volcano's, the tide's, the pit's, the plains', the granite valley's)
+  norbu: { region: 'norbu' }, cinder: { region: 'cinder' }, slackwater: { region: 'slackwater' }, goliath: { region: 'goliath' }, ngurumo: { region: 'ngurumo' }, inchworm: { region: 'inchworm' },
   pan: { region: 'redledges', spot: { ...REDLEDGES.modes.arena, yaw: Math.PI / 2 }, name: 'the Pan' },
 };
 
@@ -65,9 +67,12 @@ const IN_ULTRA = { rhino: 'tailings', hauler: 'tailings', wrangler: 'redback', b
 const IN_FROST = { gclass: 'whitehorn', gecko: 'whitehorn', trekker: 'whitehorn' };
 const IN_DUNES = { wrangler: 'kettle', trekker: 'kettle' };
 
+// (the worlds of one map: everyone at its camp)
+const ONE_MAP = { kaadu_forest: 'kaadu', himal: 'norbu', volcano: 'cinder', tidal: 'slackwater', mine: 'goliath', savanna: 'ngurumo', crawl: 'inchworm' };
+
 /** The home of a car in a world: its key in HOMES. */
-export const homeKey = (truckId, worldId = 'world') => (worldId === 'kaadu_forest' ? 'kaadu' : worldId === 'frost' ? IN_FROST[truckId] || 'glasslake' : worldId === 'dunes' ? IN_DUNES[truckId] || (TRUCKS[truckId]?.road ? 'kettle' : 'sandsea') : worldId === 'ultra' ? IN_ULTRA[truckId] || 'maw' : worldId === 'wilds'
-  ? IN_WILDS[truckId] || (TRUCKS[truckId]?.road ? 'pan' : 'mudwater') : BY_CAR[truckId] || (TRUCKS[truckId]?.road ? 'highway' : 'kashid'));
+export const homeKey = (truckId, worldId = 'world') => (ONE_MAP[worldId] || (worldId === 'frost' ? IN_FROST[truckId] || 'glasslake' : worldId === 'dunes' ? IN_DUNES[truckId] || (TRUCKS[truckId]?.road ? 'kettle' : 'sandsea') : worldId === 'ultra' ? IN_ULTRA[truckId] || 'maw' : worldId === 'wilds'
+  ? IN_WILDS[truckId] || (TRUCKS[truckId]?.road ? 'pan' : 'mudwater') : BY_CAR[truckId] || (TRUCKS[truckId]?.road ? 'highway' : 'kashid')));
 
 /** Where a car starts, in the world's frame: { region (its map's id), x, z, yaw, name }. */
 export function homeOf(truckId, worldId = 'world') {

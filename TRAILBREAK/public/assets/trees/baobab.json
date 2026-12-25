@@ -1,0 +1,41 @@
+{
+ "name": "baobab",
+ "height": 1,
+ "radius": 0.4363,
+ "round": 0.1,
+ "groups": [
+  {
+   "kind": "bark",
+   "vertices": 2816,
+   "indices": 11742,
+   "position": 0,
+   "normal": 33792,
+   "uv": 42240,
+   "ao": 64768,
+   "index": 67584,
+   "map": "bark_bark_platanus_12511109_color.webp",
+   "normalMap": "bark_bark_platanus_normal.webp",
+   "mapSize": [
+    512,
+    512
+   ]
+  },
+  {
+   "kind": "leaf",
+   "vertices": 2322,
+   "indices": 6192,
+   "position": 91068,
+   "normal": 118932,
+   "uv": 125900,
+   "ao": 144476,
+   "index": 146800,
+   "map": "baobab_leaf_color.webp",
+   "normalMap": "baobab_leaf_normal.webp",
+   "mapSize": [
+    1024,
+    1024
+   ],
+   "alphaCutoff": 0.35
+  }
+ ]
+}

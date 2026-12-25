@@ -14,7 +14,16 @@ tyres, studs and chains to fit. **Sunhammer** ([more](#sunhammer-the-desert)) is
 ([more](#kaadu-the-rainforest-and-its-animals)) is rainforest, where elephants, tigers and eight other kinds of animal live by
 their own small language model, and cross the track when they decide to.
 
-The sixth world, **Coast to Snow**, is a big road-and-trail **Open World**, 12 km across and filled edge to edge like a Forza map, driven from the sea to the snow with no
+Six more worlds have a map each and a way of driving of their own. **Norbu La** ([more](#norbu-la-the-high-pass)) is the
+Himalaya: one road, one truck wide, to a pass five thousand metres up, with half the air an engine wants. **Cinderback**
+([more](#cinderback-the-volcano)) is a live volcano: black ash that runs downhill with you on it, and lava. **Slackwater**
+([more](#slackwater-the-tide)) is mangroves and mud, and a sea that comes in over all of it and goes out again while you
+drive. **Goliath** ([more](#goliath-the-open-pit)) is a working pit a kilometre wide with haul trucks the size of houses.
+**Ngurumo** ([more](#ngurumo-the-plains)) is the savanna: lions, giraffes, herds of gnu and zebra, a river of sand, and
+thunderstorms that fill it. **Inchworm Valley** ([more](#inchworm-valley-rock-crawling)) is granite at walking pace: seven
+painted lines from a warm-up to the nearly impossible.
+
+The twelfth world, **Coast to Snow**, is a big road-and-trail **Open World**, 12 km across and filled edge to edge like a Forza map, driven from the sea to the snow with no
 loading screen on the way (see [The open world](#the-open-world)). Every map the game had is in it, each where it
 stands: **Ashwood Valley** (mountain trails, a river with fords, a mud bog, a rock garden, snow on the peaks), the
 **Kerala Ghats** (tea estates on misty hills, a waterfall, flooded paddy fields, red laterite tracks through rubber and
@@ -34,7 +43,7 @@ Chrome, Edge or Firefox.
   real 3D models, the boulders are built from code, and so are the buildings, of photographed wood, stone and iron. The ground wears photo-scanned textures (grass,
   pine-needle forest floor, trail dirt, gravel, rock, mud, sand, snow, river stones; for Kerala red laterite, granite,
   red mud, the leaf litter and the roads; for the coast clean tarmac: 9 MB in all), blended per metre by their height
-  maps. The trees are sixteen kinds, most of them grown for the game out of scanned leaves and bark (10 MB; see [The trees](#the-trees)): the full model close up, and beyond that pictures of it
+  maps. The trees are twenty kinds, most of them grown for the game out of scanned leaves and bark (10 MB; see [The trees](#the-trees)): the full model close up, and beyond that pictures of it
   rendered from eight sides when the game starts, each far tree showing the one from the side you see its model from (so
   it doesn't change shape, or lean another way, as its model takes over when you drive up).
   Meadow grass grows in tufts around you, the sky has drifting clouds and stars, and everything is lit by (and the paint
@@ -45,16 +54,16 @@ Chrome, Edge or Firefox.
 ## The screens
 
 Every page is the place you are about to drive: its photograph, taken in the game, and its colour (blue for Frostline, sand
-for Sunhammer, green for Kaadu, violet for Black Monsoon, teal for Coast to Snow, orange for the Wilds), in Barlow and
+for Sunhammer, green for Kaadu, violet for Black Monsoon, red for Cinderback, pink for Inchworm, and so on), in Barlow and
 Barlow Condensed.
 
 - **Home:** the world you picked fills the page, your truck standing in front of it in 3D (drag to turn it) in its build and
   paint. Its name, what kind of ground it is and a word of advice are on the left, with the other worlds small beneath; on
   the right Drive (a room for your friends), the room code, Quick match and Drive alone; along the top Regions, Trucks and
   Garage, your money and your name; under the truck its paint and its driver.
-- **Regions:** the six worlds as six large pictures. Pick one and under it are what it is like, how many maps, kilometres
-  of track and races it has, its hardest grade, what to fit, and a photograph of each of its maps (in Kaadu, of the animals
-  too). The arrow keys go from one to the next, Esc goes back. (`src/ui/Regions.js`; the photographs are taken by
+- **Regions:** the twelve worlds as twelve pictures. Pick one and under it are what it is like, how many maps, kilometres
+  of track and races it has, its hardest grade, what to fit, and a photograph of each of its maps (in Kaadu and Ngurumo, of the
+  animals too). The arrow keys go from one to the next, Esc goes back. (`src/ui/Regions.js`; the photographs are taken by
   `tools/regionpics.cjs` from the list in `tools/regionpics.json`, so a map that changes can have its picture taken again.)
 - **On the way:** the same photograph with the world's name over it, how far the loading has come, and things worth knowing.
 - **Driving:** a compass along the top with the degrees, the survey beacons, your friends (each with how far off,
@@ -104,7 +113,7 @@ server, so it plays offline and keeps its saves between launches.
    Resume goes back.
 
 **One file, and all of it is on your PC.** `TRAILBREAK-Setup-…exe` is the only file there is to download. It holds the whole game: every truck, sound and picture, the people's minds, and all
-26 maps ready built (`tools/maps.mjs` builds them where the installer is made; some 650 MB on your disk). Before 0.1.41 the maps
+32 maps ready built (`tools/maps.mjs` builds them where the installer is made; some 815 MB on your disk). Before 0.1.41 the maps
 were the one thing that wasn't: each PC built them for itself the first time, and again after an update that changed them.
 Playing needs no internet; it is only for updates and for playing with friends elsewhere. What earlier versions had built
 and kept is cleared away.
@@ -1898,6 +1907,68 @@ Each player sees their own animals for now: a friend's herd is somewhere else.
 
 Its nine tracks have been driven end to end by the test driver: six in a Thar (Overlander build, mud-terrains), and the Ranger Road,
 the Riverbed (six pulls of the winch) and Tusker's Wallow in a Wrangler (Rock crawler build).
+
+## Norbu La: the high pass
+
+`src/world/maps/norbu.js`: a valley at 4,600 m, a gorge, and the pass at 5,004 with a frozen lake behind it. **The Balcony** is a
+shelf blown out of the gorge's wall; **the Loops** climb out of it in hairpins; **the Old Road** is what the Loops were
+built to be rid of, with two landslides across it nobody clears; the **Nala Track** fords meltwater with ice at its
+edges; the **Cairn Steps** go straight up a bare ridge. A tea house, a monastery on its rock, prayer flags, herders'
+tents and four herds of yaks.
+
+- **Thin air** (`src/physics/Air.js`): the standard atmosphere's pressure and temperature for the height you are at (the
+  chip by the engine says it, and the share of its power the engine has left). An engine that breathes for itself loses
+  as much as SAE J1349's correction says it does: 56% of its torque is left at 4,500 m. A turbocharged one keeps 79%.
+  An electric motor doesn't breathe. There is less drag, too.
+
+## Cinderback: the volcano
+
+`src/world/maps/cinder.js`: a cone 300 m high with a lake of lava in it, a river of it down one side, flows gone cold (**the
+Clinkers**), a fissure (**the Rift**), hot springs (**Steam Valley**) and a plain of ash.
+
+- **Ash runs:** on a slope steeper than it cares to lie at, what a tyre stirs goes downhill and takes the truck with it
+  (`src/world/World.js` runAt; the more it spins, the faster). Cross a slope aiming above where you want to be.
+- **Lava** (`src/world/Lava.js`, `src/render/LavaView.js`) lights the ash clouds and the ground beside it at night, takes a tyre in a
+  few seconds and the truck not long after. **The Roof** is a tunnel's lid, and bears. Its bad weather is ashfall.
+
+## Slackwater: the tide
+
+`src/world/maps/slackwater.js`: an estuary of mangroves, a village on legs, plank bridges, a lighthouse at the end of a spit.
+
+- **The tide** (`src/world/Tide.js`) goes from low water to high, three metres, in eight minutes, and out again in eight. It is
+  the same for everyone in a room. The chip on the dash and the board at the landing say how high it stands and when it turns. At low
+  water the flats and **Boatman's Ford** are roads; at high water they are sea. Races that need a tide start on it.
+- **Plank bridges** (`src/world/Decks.js`) are driven on, piles and all. The boats lie on the mud and come up with the water.
+- Crocodiles in the creeks, and a tigress who swims.
+
+## Goliath: the open pit
+
+`src/world/maps/goliath.js`: a pit 150 m deep in ten steps, the haul road down it, two spoil tips, a crusher, conveyors, a shovel.
+
+- **The haul trucks** (`src/world/Haulers.js`, drawn by `src/render/HaulerView.js`) are fifteen metres long, go loaded at 22 km/h
+  and empty at 37, tip at the crusher and load at the shovel. They keep left, blow twice at whatever is in front of them,
+  and don't stop. Where each is comes from the clock alone, so everyone in a room sees them in the same place.
+- Floodlight towers with pools of light under them after dark, dust all day, and the heaviest delivery jobs in the game.
+
+## Ngurumo: the plains
+
+`src/world/maps/ngurumo.js`: grass up to the bonnet, granite kopjes, baobabs, a dry river (**the Korongo**) you can drive down,
+black cotton soil, and about a hundred and thirty animals with minds of their own: a pride and two brothers, elephants with
+ears the size they come in Africa, giraffes, buffalo, gnu, zebra, gazelles, a leopard, wild pigs and crocodiles.
+
+- **Storms come by themselves**, one about every quarter of an hour, with lightning that lights the whole plain and its
+  thunder as long after as it is far away (`src/render/Lightning.js`).
+- **Then the river comes down:** its bed is sand until enough has fallen, and a metre and a half of brown water after
+  (`spate`, `src/world/World.js` setFlood). The black soil turns to grease at the same time.
+- Mind the aardvark holes.
+
+## Inchworm Valley: rock crawling
+
+`src/world/maps/inchworm.js`: granite domes either side of a creek and seven lines over them, each marked in its own paint on the
+rock and with a board at its foot: white, green, blue, yellow, red, black, and **Inchworm** itself, the headwall. Their
+ledges and boulders are a quarter as big again as the same grade's elsewhere, and closer together (`crawl`,
+`src/world/Obstacles.js`). Stock trucks do the first four; red wants lockers, black a crawler's build, and
+Inchworm lets up some crawlers and not others: three of the four it was proved with, the last time. Low range, 10 psi, one wheel at a time.
 
 ## The open world
 

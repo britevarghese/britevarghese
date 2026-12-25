@@ -38,9 +38,14 @@ const COUNTRY = {
   d: { all: words('sheikh keffiyeh kurta abaya hijab trader curls hood clerk uncle guard hoodie'), ranger: words('guard keffiyeh trader sheikh'), mechanic: words('fitter hivis trader hoodie foreman'), sawyer: words('fitter hivis foreman'), seller: words('kurta keffiyeh sheikh hijab'),
     skin: [0.4, 0.78], hair: words('0c0a09 0f0c0a 17100b'), eyes: words('2b1608 341c0a 45311a'), beard: [0.12, 0.3, 0.14, 0.12, 0.32] },
 };
+// the high Himalaya; the mine (anyone who can stand the noise); the plains of East Africa
+COUNTRY.h = { ...COUNTRY.s, all: words('anorak hood knit shawl longhair bun aunt elder uncle clerk trader hoodie medic rescuer kurta'), ranger: words('rescuer medic guard anorak'), mechanic: words('fitter hivis anorak hoodie clerk'), seller: words('aunt shawl bun elder uncle'), skin: [0.34, 0.62], hair: COUNTRY.i.hair, eyes: COUNTRY.i.eyes, beard: [0.5, 0.24, 0.12, 0.1, 0.04] };
+COUNTRY.g = { ...COUNTRY.n, all: words('hivis foreman fitter engineer dungarees guard clerk trader medic patrol hoodie bun uncle'), ranger: words('guard warden patrol foreman') };
+COUNTRY.a = { all: words('fitter hood curls hivis guard anorak clerk trader uncle elder teacher aunt bun longhair hoodie cardigan shawl'), ranger: words('guard anorak trader clerk patrol'), mechanic: words('fitter hivis hoodie trader'), sawyer: words('fitter hivis foreman'), seller: words('uncle elder aunt bun teacher clerk'),
+  skin: [0.8, 1], hair: words('0a0808 0c0a09 100d0b'), eyes: words('2b1608 241307 1d0f06'), beard: [0.42, 0.3, 0.1, 0.12, 0.06] };
 // (the wet hills of Black Monsoon: people from all over)
 COUNTRY.m = { ...COUNTRY.i, all: [...COUNTRY.i.all, ...words('ponytail hood dungarees fitter')], skin: [0.15, 0.85], ranger: words('guard warden patrol trader') };
-const LAND = { mudwater: 'n', timberfall: 'n', highfell: 'n', redledges: 'n', ashwood: 'n', taiga: 'n', pass: 'n', maw: 'm', redback: 'm', tailings: 'm', glasslake: 's', whitehorn: 's', sandsea: 'd', kettle: 'd' };
+const LAND = { mudwater: 'n', timberfall: 'n', highfell: 'n', redledges: 'n', ashwood: 'n', taiga: 'n', pass: 'n', maw: 'm', redback: 'm', tailings: 'm', glasslake: 's', whitehorn: 's', sandsea: 'd', kettle: 'd', norbu: 'h', cinder: 'n', goliath: 'g', ngurumo: 'a', inchworm: 'n' };
 /** Which country (a letter of COUNTRY) a map is. */
 export const countryOf = (map) => LAND[map] || 'i';
 const JOBS = { ranger: 'r', mechanic: 'm', sawyer: 'w', seller: 's', picker: 'p', traveller: 't', villager: 'v', walker: 'v', waiting: 'v' }, JOB = { r: 'ranger', m: 'mechanic', w: 'sawyer', s: 'seller', p: 'picker', t: 'traveller', v: 'villager' };
@@ -51,6 +56,9 @@ const NAMES = {
   s: [words('Aksel Bjorn Colby Dag Einar Fedor Gunnar Halvor Ivar Jonas Knut Leif Magnus Nils Olav Pavel Rune Sven Tor Ulf Viktor Yuri Anders Stig'), words('Astrid Berit Dagny Elin Frida Gerda Helga Ingrid Katya Liv Maren Nadia Olga Ragna Signe Tove Ylva Siri')],
   d: [words('Adil Bashir Dawud Faisal Hamid Idris Jamal Khalid Latif Malik Nasser Omar Qasim Rashid Salim Tariq Walid Yasin Zayd Harun'), words('Amina Basma Dalia Farah Hanan Jamila Khadija Layla Mariam Noor Rania Salma Yasmin Zahra')],
 };
+NAMES.h = [words('Tenzin Dorje Karma Sonam Tashi Lobsang Jigme Rinchen Namgyal Stanzin Phuntsok Wangchuk Rigzin Gyatso Norbu Thinley Kunga Choden'), words('Dolma Pema Yangchen Lhamo Tsering Diskit Padma Chuskit Deskyong Nyima Dechen Sangmo Yudron Kesang')];
+NAMES.g = NAMES.n;
+NAMES.a = [words('Juma Baraka Hamisi Daudi Lemayan Kipchoge Otieno Mwangi Saitoti Ole Kamau Jabari Simba Tumaini Musa Lekan Koinet Wekesa Barasa Omondi'), words('Amani Neema Zawadi Rehema Nasieku Wanjiru Akinyi Naserian Imani Subira Halima Njeri Atieno Furaha Makena Resiato')];
 NAMES.m = [[...NAMES.i[0].slice(0, 16), ...NAMES.n[0].slice(0, 12)], [...NAMES.i[1].slice(0, 12), ...NAMES.n[1].slice(0, 10)]];
 
 /** Numbers of one's own (0..1, one after another), from a word. */
@@ -86,6 +94,9 @@ const CLOTHES = {
   d: [words('d9c9a6 c2ab82 e6dfd0 9c7f58 7f8a86 b98f5a a9a08c 6d5a44 cfc3ae'), words('b8a684 6d5c46 8f8064 4a4238 d8ccb2')],
 };
 CLOTHES.m = CLOTHES.i;
+CLOTHES.h = [words('7c2a26 9a4a22 b8862c 2f4a66 5a2f4a 3d5a48 a83a34 6a4a34 28344a'), CLOTHES.s[1]];
+CLOTHES.g = [words('d8641e c8b42a 39485a 2f3d5a 50504c d8641e 7a5a34 34506a'), words('2f3947 26303c 3b3a36 24272c')];
+CLOTHES.a = [words('b8322a c4462e 2f5a8a d9a62e 8a6a3c 4a6a3c 7a3a6a e0d2b0 a8582a 3a6a6a'), words('6b5d48 4a4238 2f3947 7a6a52 8a7a5c')];
 const UNIFORM = { r: words('6f6a44 5b6440 7a6a48 4d5a4a 8a7b55'), rs: words('b03a26 bf6428 9c2f2a 2d5f8e 2f6a56') };
 const WARM = words('8c2f2a 2f4f6b 3f5a3c c79136 5a5048 e2ddd2 6a3a5a 26282c 3b7d86 b55a2c'), CLOTH = words('e8dcc2 c96b2c b23a34 f0ece2 d9a62e 7d3b4a 4a6a58 d7c39a 9c5a2e'), BRIM = words('6b5636 4a4030 8a744c 5a5a44 3a3128');
 
@@ -97,7 +108,7 @@ const WARM = words('8c2f2a 2f4f6b 3f5a3c c79136 5a5048 e2ddd2 6a3a5a 26282c 3b7d
 export function genes(look) {
   const [model, code] = look.split('-'), M = MODELS[model], c = code[0], j = code[1], C = COUNTRY[c], r = dice(look), pick = (l) => l[Math.floor(r() * l.length)], N = () => (r() + r() + r() + r() - 2) * 1.15;
   const face = {}; for (const k of ['nose', 'bridge', 'tip', 'jaw', 'chin', 'cheeks', 'brow', 'lips', 'mouth', 'width', 'length', 'ears', 'lids']) face[k] = Math.max(-1.6, Math.min(1.6, N() * 1.25));
-  const age = Math.max(0, Math.min(1, M.age + N() * 0.22)), woman = !!M.woman, warm = c === 's';
+  const age = Math.max(0, Math.min(1, M.age + N() * 0.22)), woman = !!M.woman, warm = c === 's' || c === 'h';
   const heavy = r(), girth = Math.max(-0.07, (heavy > 0.84 ? 0.2 + 0.2 * r() : 0.02 + N() * 0.07) + 0.1 * (age - 0.4));
   // (dark skin, dark hair and eyes, as mostly goes together)
   const skin = Math.max(M.dark ? M.dark - 0.08 : 0, C.skin[0] + (C.skin[1] - C.skin[0]) * r()), dark = !M.fair && (M.dark || skin > 0.4);

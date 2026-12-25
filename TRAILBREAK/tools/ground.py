@@ -106,6 +106,75 @@ MAPS = {
         ('sand', 'polyhaven', 'coast_sand_01', 4.0, 0.92),
         ('pebbles', 'polyhaven', 'ganges_river_pebbles', 2.16, 0.72),
     ],
+    # the high pass (world/maps/norbu.js): turf burnt brown by the cold, scree, grey shattered rock, old snow and ice
+    'himal': [
+        ('grass', 'polyhaven', 'withered_grass', 2.6, 0.95, {'gain': [0.92, 0.95, 0.72]}),
+        ('forest', 'polyhaven', 'grass_path_2', 2.4, 0.94),
+        ('dirt', 'polyhaven', 'rocks_ground_08', 2.4, 0.92),
+        ('gravel', 'polyhaven', 'rocks_ground_09', 2.2, 0.9),
+        ('rock', 'ambientcg', 'Rock030', 5.0, 0.86),
+        ('mud', 'polyhaven', 'brown_mud_03', 2.4, 0.5),
+        ('sand', 'polyhaven', 'coast_sand_01', 4.0, 0.92),
+        ('snow', 'ambientcg', 'Snow010A', 3.4, 0.82, {'gain': [1.03, 0.94, 0.89]}),
+        ('ice', 'ambientcg', 'Ice003', 7.0, 0.16, {'gain': [1.5, 1.75, 1.95]}),
+        ('pebbles', 'polyhaven', 'ganges_river_pebbles', 2.16, 0.72),
+    ],
+    # the volcano (world/maps/cinder.js): moss, clinker, black ash, lava rock
+    'volcano': [
+        ('grass', 'ambientcg', 'Ground037', 2.4, 0.95, {'gain': [0.8, 0.85, 0.7]}),
+        ('forest', 'polyhaven', 'burned_ground_01', 2.6, 0.95),
+        ('dirt', 'ambientcg', 'Gravel040', 2.2, 0.94, {'gain': [0.62, 0.56, 0.53]}),
+        ('gravel', 'polyhaven', 'gravel_stones', 1.8, 0.92),
+        ('rock', 'polyhaven', 'dark_rock_02', 5.0, 0.86, {'gain': [1.25, 1.18, 1.14]}),
+        ('mud', 'polyhaven', 'brown_mud_02', 2.4, 0.5),
+        ('sand', 'polyhaven', 'moon_01', 3.6, 0.97, {'gain': [0.27, 0.25, 0.25]}),
+        ('snow', 'polyhaven', 'snow_02', 2.5, 0.7),
+        ('pebbles', 'polyhaven', 'gravel_stones', 1.8, 0.8),
+    ],
+    # the tide's country (world/maps/slackwater.js): grey estuary mud, damp sand, shell, dark leaf mud under the mangroves
+    'tidal': [
+        ('grass', 'ambientcg', 'Grass004', 2.4, 0.95),
+        ('forest', 'polyhaven', 'mud_forest', 2.2, 0.8),
+        ('dirt', 'polyhaven', 'damp_sand', 2.4, 0.9, {'gain': [0.95, 1.0, 1.05]}),
+        ('gravel', 'polyhaven', 'low_tide_rocks', 2.2, 0.8),
+        ('rock', 'polyhaven', 'seaside_rock', 4.0, 0.7),
+        ('mud', 'polyhaven', 'brown_mud', 2.4, 0.42, {'gain': [1.12, 1.16, 1.2]}),
+        ('sand', 'polyhaven', 'damp_beach_sand', 3.4, 0.86),
+        ('pebbles', 'polyhaven', 'low_tide_rocks', 2.2, 0.72),
+    ],
+    # the pit (world/maps/goliath.js): iron-red earth, blasted rock, dust
+    'mine': [
+        ('grass', 'polyhaven', 'withered_grass', 2.6, 0.95),
+        ('forest', 'ambientcg', 'Ground103', 2.6, 0.95),
+        ('dirt', 'ambientcg', 'Ground067', 2.6, 0.93),
+        ('gravel', 'polyhaven', 'rocks_ground_08', 2.4, 0.92, {'gain': [1.05, 0.8, 0.66]}),
+        ('rock', 'polyhaven', 'tiger_rock', 5.0, 0.86),
+        ('mud', 'polyhaven', 'red_dirt_mud_01', 1.5, 0.45, {'gain': [0.7, 0.62, 0.6]}),
+        ('sand', 'polyhaven', 'gravelly_sand', 3.0, 0.95),
+        ('pebbles', 'polyhaven', 'river_small_rocks', 2.9, 0.85),
+    ],
+    # the plains (world/maps/ngurumo.js): straw, orange earth, black cotton soil, river sand, granite kopjes
+    'savanna': [
+        ('grass', 'polyhaven', 'withered_grass', 2.6, 0.95, {'gain': [1.12, 1.0, 0.7]}),
+        ('forest', 'ambientcg', 'Ground071', 2.2, 0.94),
+        ('dirt', 'ambientcg', 'Ground067', 2.6, 0.93),
+        ('gravel', 'ambientcg', 'Ground062S', 2.0, 0.93),
+        ('rock', 'polyhaven', 'rock_2', 4.6, 0.88),
+        ('mud', 'polyhaven', 'brown_mud_02', 2.4, 0.45),
+        ('sand', 'polyhaven', 'gravelly_sand', 3.0, 0.95, {'gain': [1.25, 1.2, 1.12]}),
+        ('pebbles', 'polyhaven', 'river_small_rocks', 2.9, 0.85),
+    ],
+    # the crawling valley (world/maps/inchworm.js): pale granite and what it crumbles into, pine litter, a creek
+    'granite': [
+        ('grass', 'polyhaven', 'grass_path_2', 2.4, 0.95),
+        ('forest', 'ambientcg', 'Ground023', 2.2, 0.93),
+        ('dirt', 'ambientcg', 'Ground103', 2.6, 0.94),
+        ('gravel', 'polyhaven', 'sandy_gravel', 2.0, 0.93, {'gain': [0.86, 0.82, 0.76]}),
+        ('rock', 'polyhaven', 'rock_boulder_dry', 4.6, 0.84, {'gain': [0.92, 0.9, 0.86]}),
+        ('mud', 'polyhaven', 'brown_mud_03', 2.4, 0.5),
+        ('sand', 'polyhaven', 'coast_sand_01', 4.0, 0.92),
+        ('pebbles', 'polyhaven', 'ganges_river_pebbles', 2.16, 0.72),
+    ],
 }
 # (and to every map its rock's faces, laid from the side on what is steep, render/Terrain.js gFace: a cliff of broken blocks and
 # one of tall slabs, made even about one grey, so that the rock's colour is the map's and the cracks the photograph's)

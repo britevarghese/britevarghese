@@ -1,0 +1,41 @@
+{
+ "name": "fever",
+ "height": 1,
+ "radius": 0.5225,
+ "round": 0.1,
+ "groups": [
+  {
+   "kind": "bark",
+   "vertices": 2046,
+   "indices": 8502,
+   "position": 0,
+   "normal": 24552,
+   "uv": 30692,
+   "ao": 47060,
+   "index": 49108,
+   "map": "bark_fever_tree_bark_100101010_color.webp",
+   "normalMap": "bark_fever_tree_bark_normal.webp",
+   "mapSize": [
+    512,
+    512
+   ]
+  },
+  {
+   "kind": "leaf",
+   "vertices": 5040,
+   "indices": 13440,
+   "position": 66112,
+   "normal": 126592,
+   "uv": 141712,
+   "ao": 182032,
+   "index": 187072,
+   "map": "fever_leaf_color.webp",
+   "normalMap": "fever_leaf_normal.webp",
+   "mapSize": [
+    1024,
+    1024
+   ],
+   "alphaCutoff": 0.35
+  }
+ ]
+}

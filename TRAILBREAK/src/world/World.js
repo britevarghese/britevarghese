@@ -24,6 +24,9 @@
 // (a tree, or a whole fence panel, sign or barrel) by key ('t' + tree, 'o' + roadside thing). Breaks queue in
 // `breaks` for the game to draw, sound and share with the room ({ key, x, y, z, dx, dz, v, local, quiet }).
 
+import { decksOf, deckTop } from './Decks.js';
+import { Haulers } from './Haulers.js';
+import { lavaField } from './Lava.js';
 import { SURFACES, SURFACE, WET_MUD, WET_SURFACES, RIVER_ROCK, LOG_WOOD, LOG_WET, wetSurfaces } from '../physics/Surfaces.js';
 import { DeformGrid } from './Deform.js';
 import { WornTracks, wearOf, rippleOf, firmOf } from './Worn.js';
@@ -74,6 +77,11 @@ export class World {
     this.H = data.heights; this.S = data.surface;
     this.W = data.water; this.WN = data.waterN; this.WR = data.waterRes;
     this.deformGrid = new DeformGrid();
+    this.lava = lavaField(this.map.lava);
+    // (a map on tidal water: every point of its grid at mean level, 0, stands `tide` m higher or lower as it comes and goes)
+    this.tidal = !!this.map.tide; this.tide = 0;
+    // (a dry river, map.spate: { drop, still(x, z) }: its water stands `low` m under where a flood brings it, setFlood; not the still pools')
+    if (this.map.spate) { const Q = this.dry = new Uint8Array(this.W.length), still = this.map.spate.still || (() => false); for (let i = 0; i < Q.length; i++) if (this.W[i] !== NO_WATER && !still(this.origin + (i % this.WN) * this.WR, this.origin + Math.floor(i / this.WN) * this.WR)) Q[i] = 1; } this.low = this.map.spate?.drop || 0;
     // (a map whose tracks are worn: their ruts, hump and potholes, finer than the grid; world/Worn.js)
     this.worn = this.map.wornTracks ? new WornTracks(this.map, this.half).setObstacles(data.obstacles) : null;
     this.rough = !!this.worn?.lines.some((l) => l.rough || l.obs?.some((o) => o.k === 'hole'));
@@ -100,6 +108,7 @@ export class World {
     this.boulders = data.boulders;
     this.beacons = data.beacons;
     this.landmarks = data.landmarks;
+    { const D = decksOf(data.landmarks, (x, z) => this.terrainBase(x, z)); this.decks = D.length ? D : null; }
     this.lake = data.lake;
     this.trails = data.trails;
 
@@ -319,6 +328,7 @@ export class World {
     let h = this.terrain(x, z);
     if (this.deformGrid.chunks.size) h -= this.deformGrid.get(x, z);
     if (this.logCells) { const t = this.logTop(x, z); if (t > h) h = t; }
+    if (this.decks) { const t = deckTop(this.decks, x, z); if (t > h) h = t; }
     const b = this.boulderTop(x, z);
     if (b > h) h = b;
     if (this.props.length) { const q = this.propAt(x, z); if (q && q.top > h) h = q.top; }
@@ -343,12 +353,34 @@ export class World {
     if (this.boards.length && boardsTop(this.boards, x, z) >= this.height(x, z) - 0.005) return SURFACES[SURFACE.ROAD];
     if (this.props.length) { const q = this.propAt(x, z); if (q && q.top > this.terrain(x, z) - 0.02) return S[PROP_TYPES[q.p.type].surface]; }
     const t = this.terrain(x, z), top = this.boulderTop(x, z);
+    if (this.decks && deckTop(this.decks, x, z) > t - 0.02) return this.wet > 0.3 ? LOG_WET : LOG_WOOD;
     // (a log across the trail, where it stands out of the ground, or a rut dug down to it)
     if (this.logCells) { const l = this.logTop(x, z); if (l > top && l > t - this.deformGrid.get(x, z) - 0.02) return this.wet > 0.3 || this.shoreLevel(x, z) > l - 0.3 ? LOG_WET : LOG_WOOD; }
     if (top > t - 0.02) return this.stone(x, z, top);
     const id = this.surfaceId(x, z);
     return id === SURFACE.ROCK ? this.stone(x, z, t) : id === SURFACE.SAND ? this.sand(x, z, t) : S[id];
   }
+
+  /** How far (m) the nearest lava's edge is, negative in it (map.lava, world/Lava.js); 1e9 where there is none about. */
+  lavaAt(x, z) { return this.lava ? this.lava(x, z) : 1e9; }
+
+  /**
+   * Loose ash on a slope steeper than it cares to lie (map.runs: m/s for each unit of slope past 0.3): stirred, it runs
+   * away downhill, and what stands on it goes with it. The way it runs at (x, z) into out.x, out.z, flat out (m/s); its
+   * speed. (On the track, where it has been rolled, a third of it.)
+   */
+  runAt(x, z, out) {
+    out.x = 0; out.z = 0;
+    if (!this.map.runs || this.surfaceId(x, z) !== this.map.loose) return 0;
+    const fx = (x - this.origin) / this.res, fz = (z - this.origin) / this.res, N = this.N, H = this.H, i = Math.min(N - 2, Math.max(0, Math.floor(fx))), k = Math.min(N - 2, Math.max(0, Math.floor(fz))), o = k * N + i;
+    const gx = (H[o + 1] - H[o] + H[o + N + 1] - H[o + N]) / (2 * this.res), gz = (H[o + N] - H[o] + H[o + N + 1] - H[o + 1]) / (2 * this.res), g = Math.sqrt(gx * gx + gz * gz);
+    if (g < 0.3) return 0;
+    const h = this.worn?.nearest(x, z), v = this.map.runs * Math.min(0.5, g - 0.3) * (h && h.d < 2.2 ? 0.35 : 1);
+    out.x = -gx / g * v; out.z = -gz / g * v; return v;
+  }
+
+  /** How high above the sea height y is on this map (map.altitude: its y = 0). */
+  altitudeAt(x, z, y) { return this.map.altitude ? this.map.altitude + y : 0; }
 
   /** The level of the water at (x, z), or at its edge a few metres off (as render/Terrain.js draws the ground wet), or -Infinity. */
   shoreLevel(x, z) {
@@ -423,9 +455,20 @@ export class World {
   water(x, z) {
     const i = Math.round((x - this.origin) / this.WR), k = Math.round((z - this.origin) / this.WR);
     if (i < 0 || k < 0 || i >= this.WN || k >= this.WN) return -Infinity;
-    const w = this.W[k * this.WN + i];
-    return w === NO_WATER ? -Infinity : w;
+    const n = k * this.WN + i, w = this.W[n];
+    return w === NO_WATER ? -Infinity : this.tidal && w === 0 ? this.tide : this.dry?.[n] ? w - this.low : w;
   }
+
+  /** The clock (s) all that keeps its own time here goes by (the haul trucks, the shovel): a room's, the same for everyone in it. */
+  setClock(t) { this.clock = t; }
+  /** The mine's trucks (map.haul, world/Haulers.js), or null. */
+  get haulers() { return this._haulers === undefined ? (this._haulers = this.map.haul ? new Haulers({ ...this.map.haul, path: this.data.trails?.find((t) => t.name === this.map.haul.on)?.points.map((p) => [p.x ?? p[0], p.z ?? p[1]]) || this.map.haul.path }, (x, z) => this.terrain(x, z)) : null) : this._haulers; }
+
+  /** A dry river's flood: 0 sand, 1 as high as it comes (map.spate). */
+  setFlood(k) { if (this.dry) { this.flood = k; this.low = this.map.spate.drop * (1 - k); } }
+
+  /** The sea at this height (m) about its mean (map.tide, world/Tide.js). */
+  setTide(level, clock = 0) { if (this.tidal) { this.tide = level; this.tideClock = clock; } }
 
   /**
    * The river's current at (x, z): down the slope of the water's surface (the grid's, blended between its points), as
@@ -456,8 +499,8 @@ export class World {
   level(i, k) {
     const N = this.WN;
     if (i < 0 || k < 0 || i >= N || k >= N) return null;
-    const w = this.W[k * N + i];
-    return w === NO_WATER ? null : w;
+    const n = k * N + i, w = this.W[n];
+    return w === NO_WATER ? null : this.tidal && w === 0 ? this.tide : this.dry?.[n] ? w - this.low : w;
   }
 
   /** How much the level rises across a grid point (per point), from its neighbours either side (a, b) where it has them. */
@@ -490,6 +533,7 @@ export class World {
     const N = this.WN, W = this.W;
     if (i < 0 || k < 0 || i + 1 >= N || k + 1 >= N) return this.water(x, z);
     const a = W[k * N + i], b = W[k * N + i + 1], c = W[(k + 1) * N + i], e = W[(k + 1) * N + i + 1];
+    if (this.tidal || (this.dry && this.low > 0 && this.dry[k * N + i])) return this.water(x, z);
     if (a === NO_WATER || b === NO_WATER || c === NO_WATER || e === NO_WATER) return this.water(x, z);
     return u + v <= 1 ? a + (b - a) * u + (c - a) * v : e + (c - e) * (1 - u) + (b - e) * (1 - v);
   }
@@ -503,6 +547,7 @@ export class World {
     const S = this.surfaces;
     // (under a log the ground is carried by it: nothing presses it)
     if (this.logCells && this.logTop(x, z) > -Infinity) return 0;
+    if (this.decks && deckTop(this.decks, x, z) > -Infinity) return 0;
     for (let n = 0; n < this.paints.length; n++) if (paintAt(this.paints[n], x, z)) return S[PROP_TYPES[this.paints[n].type].surface][key] || 0;
     const fx = (x - this.origin) / this.res, fz = (z - this.origin) / this.res, i = Math.floor(fx), k = Math.floor(fz), tx = fx - i, tz = fz - k;
     // (a map's deep mud, softness: its ruts the deeper, as the square root of how much softer it is; and in the rain)

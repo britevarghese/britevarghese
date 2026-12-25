@@ -88,6 +88,55 @@ SPECIES.update({
     'langur': dict(body=LANGUR, high=.52, tris=(4600, 1300, 380), step=.0075, soft=.011, coat='langur'),
     'peafowl': dict(body=PEA, high=.52, tris=(4200, 1300, 380), step=.008, soft=.009, coat='peafowl', biped=True),
 })
+# ---- the new countries' (world/maps/norbu.js, slackwater.js, ngurumo.js)
+def hoof(b, x, z, r): return ((b, (x, r * .75, z + .01), (x, r * .7, z + .05), r, r * .86),)
+YAK = [('hips', (0, 1.06, -.66), (0, 1.09, -.3), .30, .34, (.85, 1, 1)), ('spine', (0, 1.03, -.3), (0, 1.03, .15), .37, .41, (.85, 1, 1)), ('chest', (0, 1.07, .15), (0, 1.04, .56), .43, .36, (.8, 1, 1)), ('chest', (0, 1.38, .46), (0, 1.3, .08), .2, .15, (.65, 1, 1)),
+       # (the skirt of long hair, to its knees)
+       ('hips', (0, .84, -.72), (0, .74, -.4), .27, .29, (.8, 1, 1)), ('spine', (0, .72, -.4), (0, .7, .15), .31, .34, (.74, 1, 1)), ('chest', (0, .7, .15), (0, .72, .55), .34, .29, (.74, 1, 1)),
+       ('neck1', (0, 1.13, .56), (0, 1.02, .86), .31, .22, (.76, 1, 1)), ('neck1', (0, .8, .66), (0, .78, .9), .2, .14, (.5, 1, 1)), ('neck2', (0, 1.02, .86), (0, 1.0, 1.02), .21, .18, (.86, 1, 1)),
+       ('head', (0, 1.03, 1.02), (0, .76, 1.32), .16, .1, (.95, 1, 1)), ('head', (0, .73, 1.35), (0, .71, 1.385), .1, .09), ('head', (0, 1.15, 1.05), (0, 1.03, 1.17), .115, .1, (1.15, 1, 1)), ('jaw', (0, .84, 1.12), (0, .68, 1.33), .09, .055, (.8, 1, 1)),
+       *both(('head', (.1, 1.14, 1.01), (.3, 1.14, .98), .043, .041), ('head', (.3, 1.14, .98), (.45, 1.23, 1.01), .039, .033), ('head', (.45, 1.23, 1.01), (.49, 1.41, 1.09), .031, .021), ('head', (.49, 1.41, 1.09), (.41, 1.57, 1.12), .019, .004), ('ear*', (.14, 1.03, .98), (.33, .95, .92), .03, .045, (1, 1, .45)),
+             ('F*1', (.19, .95, .48), (.22, .6, .46), .21, .15), ('F*2', (.22, .6, .46), (.22, .34, .48), .135, .09), ('F*3', (.22, .34, .48), (.22, .09, .48), .076, .066), *hoof('F*3', .22, .48, .074),
+             ('B*1', (.18, 1.0, -.6), (.23, .64, -.46), .27, .17), ('B*2', (.23, .64, -.46), (.21, .38, -.7), .145, .09), ('B*3', (.21, .38, -.7), (.21, .09, -.64), .076, .066), *hoof('B*3', .21, -.64, .074)),
+       ('tail1', (0, 1.2, -.94), (0, 1.0, -1.03), .05, .07), ('tail2', (0, 1.0, -1.03), (0, .72, -1.05), .085, .125), ('tail3', (0, .72, -1.05), (0, .4, -1.02), .13, .06)]
+ZEBRA = [('hips', (0, 1.08, -.56), (0, 1.1, -.25), .265, .285, (.84, 1, 1)), ('spine', (0, 1.04, -.25), (0, 1.03, .15), .285, .3, (.85, 1, 1)), ('chest', (0, 1.04, .15), (0, 1.05, .46), .305, .27, (.78, 1, 1)),
+         ('neck1', (0, 1.05, .46), (0, 1.38, .8), .245, .148, (.58, 1, 1)), ('neck2', (0, 1.38, .8), (0, 1.58, .99), .142, .112, (.66, 1, 1)), ('head', (0, 1.61, 1.02), (0, 1.33, 1.37), .112, .07, (.84, 1, 1)), ('head', (0, 1.53, 1.05), (0, 1.44, 1.15), .108, .09, (.78, 1, 1)), ('head', (0, 1.295, 1.4), (0, 1.278, 1.425), .072, .066), ('jaw', (0, 1.47, 1.08), (0, 1.265, 1.34), .068, .045, (.8, 1, 1)),
+         ('neck1', (0, 1.34, .46), (0, 1.58, .76), .035, .045, (.4, 1, 1)), ('neck2', (0, 1.58, .76), (0, 1.76, .96), .045, .045, (.4, 1, 1)), ('head', (0, 1.76, .98), (0, 1.7, 1.06), .042, .03, (.5, 1, 1)),
+         *both(('ear*', (.06, 1.69, .99), (.09, 1.86, .96), .03, .026, (1, 1, .5)), ('F*1', (.15, .96, .42), (.17, .66, .4), .15, .085), ('F*2', (.17, .66, .4), (.165, .36, .42), .07, .048), ('F*3', (.165, .36, .42), (.165, .08, .42), .036, .036), *hoof('F*3', .165, .42, .052),
+               ('B*1', (.14, 1.0, -.5), (.18, .66, -.4), .215, .1), ('B*2', (.18, .66, -.4), (.165, .4, -.62), .085, .048), ('B*3', (.165, .4, -.62), (.165, .08, -.57), .041, .037), *hoof('B*3', .165, -.57, .052)),
+         ('tail1', (0, 1.16, -.82), (0, .95, -.89), .035, .028), ('tail2', (0, .95, -.89), (0, .72, -.9), .026, .03), ('tail3', (0, .72, -.9), (0, .42, -.88), .045, .028)]
+GNU = [('hips', (0, 1.0, -.6), (0, 1.04, -.25), .235, .27, (.82, 1, 1)), ('spine', (0, 1.04, -.25), (0, 1.08, .15), .285, .33, (.8, 1, 1)), ('chest', (0, 1.1, .15), (0, 1.1, .5), .35, .3, (.72, 1, 1)), ('chest', (0, 1.33, .42), (0, 1.27, .1), .13, .1, (.6, 1, 1)),
+       ('neck1', (0, 1.06, .5), (0, 1.22, .82), .25, .17, (.62, 1, 1)), ('neck2', (0, 1.22, .82), (0, 1.26, .98), .165, .14, (.72, 1, 1)), ('head', (0, 1.3, 1.02), (0, .97, 1.31), .128, .083, (.82, 1, 1)), ('head', (0, .925, 1.345), (0, .91, 1.37), .086, .078), ('head', (0, 1.42, 1.0), (0, 1.38, 1.05), .06, .06, (1.5, 1, 1)), ('jaw', (0, 1.16, 1.07), (0, .93, 1.29), .07, .05, (.8, 1, 1)),
+       ('neck1', (0, .9, .7), (0, .98, .98), .09, .1, (.3, 1, 1)), ('neck1', (0, 1.42, .48), (0, 1.43, .82), .05, .05, (.35, 1, 1)),
+       *both(('head', (.05, 1.42, 1.0), (.25, 1.35, .99), .052, .045), ('head', (.25, 1.35, .99), (.37, 1.39, 1.01), .041, .032), ('head', (.37, 1.39, 1.01), (.33, 1.57, 1.03), .028, .005), ('ear*', (.12, 1.3, .97), (.29, 1.22, .91), .026, .04, (1, 1, .45)),
+             ('F*1', (.15, 1.0, .45), (.17, .68, .42), .165, .085), ('F*2', (.17, .68, .42), (.165, .38, .44), .068, .046), ('F*3', (.165, .38, .44), (.165, .08, .44), .035, .033), *hoof('F*3', .165, .44, .047),
+             ('B*1', (.14, .94, -.54), (.17, .64, -.42), .2, .095), ('B*2', (.17, .64, -.42), (.165, .4, -.64), .078, .044), ('B*3', (.165, .4, -.64), (.165, .08, -.58), .037, .034), *hoof('B*3', .165, -.58, .047)),
+       ('tail1', (0, 1.08, -.82), (0, .9, -.9), .03, .028), ('tail2', (0, .9, -.9), (0, .65, -.92), .03, .045), ('tail3', (0, .65, -.92), (0, .33, -.9), .055, .028)]
+def scaled(body, k): return [(b, tuple(np.array(p0) * k), tuple(np.array(p1) * k), r0 * k, r1 * k, *s) for b, p0, p1, r0, r1, *s in body]
+# (a buffalo of the plains: the gaur without its ridge and dewlap; its horns a boss over the brow, down, out and up again)
+BUFFALO = [q for q in scaled(GAUR, .9) if not (q[0] == 'head' and abs(q[2][0]) > .2) and q[0] not in ('earL', 'earR') and not (q[0] in ('chest', 'spine') and q[1][1] > 1.3)] + [('chest', (0, 1.3, .5), (0, 1.26, .0), .2, .16, (.7, 1, 1))] + both(
+    ('head', (.03, 1.44, 1.2), (.17, 1.42, 1.17), .085, .08, (1, .7, 1)), ('head', (.17, 1.42, 1.17), (.38, 1.24, 1.11), .064, .05), ('head', (.38, 1.24, 1.11), (.54, 1.24, 1.1), .046, .036), ('head', (.54, 1.24, 1.1), (.58, 1.4, 1.12), .032, .02), ('head', (.58, 1.4, 1.12), (.48, 1.54, 1.15), .019, .004), ('ear*', (.15, 1.24, 1.12), (.36, 1.08, 1.02), .035, .055, (1, 1, .4)))
+GIRAFFE = [('hips', (0, 2.15, -.68), (0, 2.27, -.3), .33, .39, (.8, 1, 1)), ('spine', (0, 2.3, -.3), (0, 2.46, .15), .41, .46, (.78, 1, 1)), ('chest', (0, 2.5, .15), (0, 2.58, .58), .48, .4, (.7, 1, 1)), ('neck1', (0, 2.76, .62), (0, 3.66, 1.14), .35, .19, (.58, 1, 1)), ('neck2', (0, 3.66, 1.14), (0, 4.46, 1.5), .18, .125, (.74, 1, 1)),
+           ('head', (0, 4.53, 1.52), (0, 4.3, 2.0), .142, .072, (.84, 1, 1)), ('head', (0, 4.265, 2.04), (0, 4.25, 2.09), .078, .07), ('head', (0, 4.62, 1.58), (0, 4.55, 1.7), .075, .06, (.9, 1, 1)), ('jaw', (0, 4.41, 1.64), (0, 4.245, 1.99), .07, .045, (.8, 1, 1)), ('neck1', (0, 3.05, .55), (0, 3.86, 1.03), .04, .05, (.4, 1, 1)), ('neck2', (0, 3.86, 1.03), (0, 4.6, 1.38), .05, .04, (.4, 1, 1)),
+           *both(('head', (.055, 4.64, 1.5), (.07, 4.86, 1.42), .036, .034), ('head', (.07, 4.86, 1.42), (.071, 4.875, 1.415), .042, .04), ('ear*', (.1, 4.57, 1.42), (.29, 4.62, 1.35), .03, .052, (1, 1, .4)),
+                 ('F*1', (.2, 2.3, .5), (.23, 1.55, .5), .25, .12), ('F*2', (.23, 1.55, .5), (.22, .85, .52), .1, .074), ('F*3', (.22, .85, .52), (.22, .14, .52), .061, .055), *hoof('F*3', .22, .52, .092),
+                 ('B*1', (.18, 2.0, -.62), (.22, 1.42, -.5), .3, .145), ('B*2', (.22, 1.42, -.5), (.21, .85, -.74), .118, .068), ('B*3', (.21, .85, -.74), (.21, .14, -.66), .063, .056), *hoof('B*3', .21, -.66, .092)),
+           ('tail1', (0, 2.24, -.98), (0, 1.92, -1.1), .04, .03), ('tail2', (0, 1.92, -1.1), (0, 1.5, -1.12), .022, .02), ('tail3', (0, 1.5, -1.12), (0, 1.05, -1.1), .03, .05)]
+CROC = [('hips', (0, .34, -.55), (0, .36, -.2), .2, .25, (1.15, .78, 1)), ('spine', (0, .36, -.2), (0, .36, .3), .265, .275, (1.2, .72, 1)), ('chest', (0, .355, .3), (0, .345, .7), .265, .215, (1.18, .76, 1)), ('neck1', (0, .345, .7), (0, .345, .9), .2, .17, (1.12, .8, 1)), ('neck2', (0, .345, .9), (0, .355, 1.05), .17, .165, (1.1, .8, 1)),
+        ('head', (0, .37, 1.05), (0, .345, 1.36), .165, .12, (1.12, .66, 1)), ('head', (0, .335, 1.36), (0, .305, 1.84), .115, .078, (1.12, .5, 1)), ('head', (0, .345, 1.83), (0, .345, 1.86), .045, .045, (1.3, 1, 1)), ('jaw', (0, .275, 1.1), (0, .25, 1.8), .125, .07, (1.12, .4, 1)),
+        *both(('head', (.075, .455, 1.15), (.075, .45, 1.2), .038, .034), ('F*1', (.19, .33, .62), (.36, .27, .57), .09, .07), ('F*2', (.36, .27, .57), (.38, .1, .62), .064, .046), ('F*3', (.38, .1, .62), (.39, .035, .68), .046, .036), *[('F*3', (.39, .03, .68), (.39 + .07 * k, .02, .79 - .02 * abs(k)), .026, .012) for k in (-1, 0, 1)],
+              ('B*1', (.19, .32, -.5), (.39, .28, -.4), .115, .088), ('B*2', (.39, .28, -.4), (.4, .1, -.55), .074, .05), ('B*3', (.4, .1, -.55), (.41, .035, -.45), .05, .038), *[('B*3', (.41, .03, -.45), (.41 + .08 * k, .02, -.32 - .02 * abs(k)), .028, .012) for k in (-1, 0, 1)],
+              # (the ridges down its back in rows, and the two crests of the tail that run into one)
+              *[(b, (x, y, z), (x, y + .012, z - .02), .026, .012) for x, z0, z1 in ((.05, -.55, .72), (.125, -.5, .66), (.19, -.35, .5)) for z in np.arange(z0, z1, .105) for b, y in ((('hips' if z < -.2 else 'spine' if z < .3 else 'chest'), .545 - 1.5 * x * x - .1 * max(0, abs(z - .1) - .2) ** 1.0),)],
+              *[('tail1' if z > -1.2 else 'tail2', (.075 * (1 - (-.65 - z) / 1.1), .455 - .15 * (-.65 - z), z), (.075 * (1 - (-.65 - z) / 1.1), .5 - .15 * (-.65 - z), z - .035), .026, .01) for z in np.arange(-.65, -1.72, -.1)]),
+        *[('tail3', (0, .27 - .12 * (-1.75 - z), z), (0, .33 - .12 * (-1.75 - z), z - .04), .028, .01) for z in np.arange(-1.75, -2.2, -.09)],
+        ('tail1', (0, .32, -.6), (0, .275, -1.2), .205, .145, (.86, .9, 1)), ('tail2', (0, .275, -1.2), (0, .21, -1.75), .145, .092, (.62, 1, 1)), ('tail3', (0, .21, -1.75), (0, .15, -2.35), .09, .025, (.42, 1, 1))]
+SPECIES.update({
+    'yak': dict(body=YAK, high=1.5, tris=(6800, 1700, 440), step=.018, soft=.05, coat='yak'), 'zebra': dict(body=ZEBRA, high=1.33, tris=(5600, 1500, 400), step=.017, soft=.03, coat='zebra'), 'gnu': dict(body=GNU, high=1.4, tris=(5600, 1500, 400), step=.018, soft=.03, coat='gnu'),
+    'buffalo': dict(body=BUFFALO, high=1.5, tris=(6600, 1700, 440), step=.018, soft=.04, coat='buffalo'), 'giraffe': dict(body=GIRAFFE, high=3.0, tris=(6200, 1700, 440), step=.03, soft=.04, coat='giraffe'), 'croc': dict(body=CROC, high=.46, tris=(7000, 1800, 420), step=.0165, soft=.012, coat='croc'),
+    'lion': dict(file='leopard/leopard.glb', face='z', high=1.0, tris=(7600, 1900, 460), map=CAT, joint=CATJ, skip=['Icosphere', 'Object_7'], coat='lion', bulk=1.12, mane=True),
+    'gazelle': dict(file='deer-female/doe.blend', face='-y', high=.66, tris=(4400, 1400, 400), map=DEER, joint={}, skip=['Plane'], coat='gazelle', spikes=True, pics={'body': 'doe-body', 'head': 'doe-head'}),
+})
 TINT = {'eye': (24, 17, 12)}
 
 
@@ -362,6 +411,113 @@ def peafowl(c, p, n, w, H, J):
     return mix(o, (120, 104, 88), np.clip(leg * 1.3 - 0.2, 0, 1))
 
 
+LEGS = [f'{e}{s}{k}' for e in 'FB' for s in 'LR' for k in (1, 2, 3)]
+def shins(w): return np.clip(sum(w[..., IX[b]] for b in LEGS if b[-1] != '1'), 0, 1)
+def eyes(o, p, hd, head, x, y, z, r, dark=(12, 9, 8), white=None):
+    d = np.linalg.norm(np.stack([np.abs(p[..., 0]) - x, hd[..., 1] - y, hd[..., 2] - z], -1), axis=-1)
+    if white: o = mix(o, white, st(r * 2.1, r * 1.5, d) * head)
+    return mix(o, dark, st(r * 1.25, r * .85, d) * head)
+
+
+@coat
+def yak(c, p, n, w, H, J):
+    y = p[..., 1] / H; head = w[..., IX['head']] + w[..., IX['jaw']]; hd = p - J['head'][0]; hair = noise(p * np.array([1, .12, 1]), 46, 5) * .6 + noise(p * np.array([1, .2, 1]), 95, 6) * .4
+    o = mix(np.array([78, 58, 46.]) * np.ones(p.shape), (46, 36, 31), st(.45, .95, y)); o = mix(o, (128, 98, 70), st(.5, .8, hair) * st(1.0, .35, y) * .6); o = mix(o, (30, 24, 20), shins(w) * .5)
+    o = mix(o, (150, 138, 124), head * st(.3, .4, hd[..., 2]) * .85); o = mix(o, (40, 32, 30), head * st(.385, .42, hd[..., 2]))
+    horn = head * st(.17, .2, np.abs(p[..., 0])) * st(.03, .07, hd[..., 1]); o = mix(o, (164, 152, 128), horn); o = mix(o, (36, 32, 29), horn * st(.34, .46, hd[..., 1])); o = mix(o, (34, 28, 25), st(.075, .05, y))
+    return eyes(o, p, hd, head, .128, -.06, .13, .022) * (.62 + .7 * hair)[..., None]
+
+
+@coat
+def zebra(c, p, n, w, H, J):
+    y = p[..., 1] / H; z = p[..., 2]; head = np.clip(w[..., IX['head']] + w[..., IX['jaw']], 0, 1); neck = np.clip(w[..., IX['neck1']] + w[..., IX['neck2']], 0, 1); hd = p - J['head'][0]; s = shins(w); leg = np.clip(s + .9 * sum(w[..., IX[b]] for b in LEGS if b[-1] == '1') * st(.72, .55, y), 0, 1); wob = .018 * (noise(p, 9, 1) - .5) + .01 * (noise(p, 24, 2) - .5)
+    # down the barrel upright, over the rump swept back and round into the legs' rings, up the neck square across it, on the face along it
+    hip = st(-.18, -.62, z); k = (z + .85 * hip * (p[..., 1] - 1.12) + wob) / .088; up = (p[..., 1] + wob - .55 * hip * (z + .4)) / (.066 + .03 * hip); nk = ((p[..., 1] - 1.0) * .72 + (z - .45) * .69 + wob) / .068
+    tri = lambda q: np.abs((q % 1) - .5) * 2
+    b = st(.36, .5, tri(k) - .05 * (noise(p, 14, 3) - .5)); l = st(.36, .5, tri(up)); q = st(.38, .52, tri(nk)); f = st(.3, .5, tri(np.arctan2(np.abs(p[..., 0]) + .01, hd[..., 1] + .16) * 4.6 + hd[..., 2] * 3))
+    leg = st(.42, .58, leg); m = b * (1 - leg) + l * leg; nx = st(.42, .58, neck / np.maximum(1e-3, 1 - head)); m = m * (1 - nx) + q * nx; hx = st(.42, .58, head); m = m * (1 - hx) + f * hx; belly = st(-.75, -.95, n[..., 1]) * (1 - leg)
+    o = mix(np.array([28, 24, 23.]) * np.ones(p.shape), (228, 221, 208), np.clip(np.maximum(m, belly), 0, 1)); o = mix(o, (34, 28, 27), head * st(.27, .33, hd[..., 2])); mane = neck * st(.03, .015, np.abs(p[..., 0])) * st(.3, .8, n[..., 1]); o = mix(o, (30, 26, 25), mane * .4)
+    tail = w[..., IX['tail3']]; o = mix(o, (30, 26, 25), np.clip(tail * 1.4 - .2, 0, 1)); o = mix(o, (40, 36, 34), st(.06, .045, y)); return eyes(o, p, hd, head, .088, -.045, .1, .017) * (.86 + .22 * noise(p * np.array([1, .5, 1]), 90, 5))[..., None]
+
+
+@coat
+def gnu(c, p, n, w, H, J):
+    y = p[..., 1] / H; z = p[..., 2]; head = np.clip(w[..., IX['head']] + w[..., IX['jaw']], 0, 1); neck = np.clip(w[..., IX['neck1']] + w[..., IX['neck2']], 0, 1); hd = p - J['head'][0]
+    o = mix(np.array([118, 104, 92.]) * np.ones(p.shape), (96, 82, 72), st(.75, 1.0, y)); bar = np.abs(((z + .02 * noise(p, 11, 1)) / .085) % 1 - .5) * 2; o = mix(o, (52, 43, 38), st(.55, .8, bar) * st(-.15, .25, z) * (1 - head) * st(.45, .6, y) * .8)
+    o = mix(o, (30, 25, 23), head * st(.02, .1, hd[..., 2])); o = mix(o, (28, 23, 21), neck * st(.045, .02, np.abs(p[..., 0])) * st(.2, .7, np.abs(n[..., 1])) * .0 + neck * st(.05, .02, np.abs(p[..., 0])) * np.maximum(st(1.28, 1.34, p[..., 1]), st(1.0, .92, p[..., 1])))
+    o = mix(o, (104, 84, 66), shins(w)); tail = w[..., IX['tail2']] + w[..., IX['tail3']]; o = mix(o, (24, 20, 19), np.clip(tail, 0, 1)); horn = head * st(.135, .16, np.abs(p[..., 0])) * st(-.02, .03, hd[..., 1]); o = mix(o, (70, 62, 54), horn); o = mix(o, (26, 23, 21), horn * st(.1, .2, hd[..., 1])); o = mix(o, (32, 27, 25), st(.06, .045, y))
+    return eyes(o, p, hd, head, .1, -.05, .1, .018) * (.76 + .42 * noise(p * np.array([1, .4, 1]), 80, 5))[..., None]
+
+
+@coat
+def buffalo(c, p, n, w, H, J):
+    y = p[..., 1] / H; head = np.clip(w[..., IX['head']] + w[..., IX['jaw']], 0, 1); hd = p - J['head'][0]; o = mix(np.array([92, 78, 69.]) * np.ones(p.shape), (62, 54, 50), st(.4, .95, y)); o = mix(o, (134, 110, 88), st(.55, .8, noise(p, 7, 3)) * st(.75, .3, y) * .6)
+    boss = head * np.clip(st(.02, .08, hd[..., 1]) * st(.05, -.02, hd[..., 2]) + st(.17, .21, np.abs(p[..., 0])), 0, 1); o = mix(o, (120, 110, 97), boss); o = mix(o, (30, 26, 25), head * st(.38, .42, hd[..., 2])); o = mix(o, (30, 26, 24), st(.07, .05, y))
+    return eyes(o, p, hd, head, .128, -.045, .13, .021) * (.72 + .5 * noise(p * np.array([1, .6, 1]), 50, 5))[..., None]
+
+
+@coat
+def giraffe(c, p, n, w, H, J):
+    y = p[..., 1]; head = np.clip(w[..., IX['head']] + w[..., IX['jaw']], 0, 1); hd = p - J['head'][0]; s = shins(w); size = .23 - .09 * np.clip(w[..., IX['neck2']] + s, 0, 1)
+    # its patches: the plane parted among scattered points, a pale line along every border
+    q = p / .205; i = np.floor(q); best = np.full(p.shape[:-1], 9.); nxt = best.copy(); own = best.copy()
+    for a in (-1, 0, 1):
+        for b in (-1, 0, 1):
+            for d in (-1, 0, 1):
+                g = i + [a, b, d]; j = np.stack([np.modf(np.sin(g @ v) * 43758.5453)[0] % 1 for v in ((127.1, 311.7, 74.7), (269.5, 183.3, 246.1), (113.5, 271.9, 124.6))], -1); e = np.linalg.norm(q - g - j, axis=-1); near = e < best; nxt = np.where(near, best, np.minimum(nxt, e)); own = np.where(near, j[..., 0], own); best = np.where(near, e, best)
+    edge = st(.1, .2, nxt - best); fade = (1 - st(1.0, .75, y) * s) * (1 - head * .75) * (1 - st(-.5, -.9, n[..., 1]) * .8)
+    o = mix(np.array([214, 184, 138.]) * np.ones(p.shape), np.array([146, 86, 42.]) * (.78 + .42 * own)[..., None], edge * fade); o = mix(o, (120, 78, 46), w[..., IX['neck1']] * st(.028, .015, np.abs(p[..., 0])) * st(.3, .7, n[..., 1]))
+    o = mix(o, (92, 72, 56), head * st(.5, .58, hd[..., 2])); o = mix(o, (30, 24, 21), head * st(.3, .34, hd[..., 1])); o = mix(o, (34, 27, 24), w[..., IX['tail3']]); o = mix(o, (64, 52, 42), st(.16, .12, y)); return eyes(o, p, hd, head, .112, .0, .1, .026) * (.86 + .22 * noise(p, 60, 5))[..., None]
+
+
+@coat
+def croc(c, p, n, w, H, J):
+    y = p[..., 1]; g = noise(p, 30, 2); o = mix(np.array([96, 92, 66.]) * np.ones(p.shape), (56, 54, 40), st(.3, .5, y)); o = mix(o, (34, 34, 27), st(.52, .72, noise(p * np.array([.6, 1, 1.5]), 9, 3)) * .75 * st(-.2, .3, n[..., 1])); o = mix(o, (186, 176, 136), st(-.2, -.8, n[..., 1]))
+    # (its scales: a grid down the back and round the sides)
+    a = np.abs(((p[..., 2] / .052) % 1) - .5) * 2; b = np.abs(((np.arctan2(p[..., 0], y - .2) * 6) % 1) - .5) * 2; o = o * (1 - .3 * np.maximum(st(.78, .95, a), st(.8, .95, b)))[..., None]; head = np.clip(w[..., IX['head']] + w[..., IX['jaw']], 0, 1); hd = p - J['head'][0]
+    teeth = head * st(.012, .004, np.abs(y - .292 + .06 * (p[..., 2] - 1.4) * .5)) * st(.55, .8, np.abs(((p[..., 2] / .055) % 1) - .5) * 2) * st(1.3, 1.36, p[..., 2]) * st(-.4, .1, np.abs(n[..., 0])); o = mix(o, (226, 218, 190), teeth); return eyes(o, p, hd, head, .095, .087, .125, .017, (14, 13, 10), (160, 140, 60)) * (.72 + .5 * g)[..., None]
+
+
+@coat
+def lion(c, p, n, w, H, J):
+    lum = c.mean(-1) / 255; y = p[..., 1] / H; head = np.clip(w[..., IX['head']] + w[..., IX['jaw']], 0, 1); hd = p - J['head'][0]; o = mix(np.array([196, 152, 98.]) * np.ones(p.shape), (166, 122, 76), st(.65, 1.0, y)); under = st(-.2, -.75, n[..., 1]); o = mix(o, (226, 204, 168), under)
+    muzzle = head * st(.17, .24, hd[..., 2] / H); o = mix(o, (228, 212, 184), muzzle * .7 * st(.06, -.02, hd[..., 1] / H)); dark = head * st(.30, .16, lum) * st(.1, .2, hd[..., 2] / H); o = mix(o, (46, 30, 24), dark * .85); tail = w[..., IX['tail3']]; o = mix(o, (44, 32, 26), st(.75, .98, tail) * st(-.95, -1.12, p[..., 2] / H)); ear = w[..., IX['earL']] + w[..., IX['earR']]; o = mix(o, (52, 38, 30), np.clip(ear, 0, 1) * st(.1, -.4, n[..., 2]))
+    return o * (.86 + .24 * noise(p, 90, 5))[..., None]
+
+
+@coat
+def gazelle(c, p, n, w, H, J):
+    y = p[..., 1] / H; legs_ = w[..., IX['FL1']:IX['BR3'] + 1].sum(-1); head = w[..., IX['head']]; hd = p - J['head'][0]; low = .60 + .03 * (noise(p, 8, 1) - .5)
+    o = mix(np.array([196, 134, 78.]) * np.ones(p.shape), (178, 116, 64), st(.8, 1.0, y)); o = mix(o, (240, 234, 220), np.maximum(st(low + .015, low - .015, y) * (1 - legs_), st(-.3, -.7, n[..., 1]))); o = mix(o, (34, 24, 20), st(.055, .035, np.abs(y - low - .055 - .05 * p[..., 2] / H)) * (1 - head) * (1 - legs_ * .9) * st(.1, .5, np.abs(n[..., 0])) * st(-.75, -.5, p[..., 2] / H) * st(.62, .4, p[..., 2] / H))
+    rump = st(-.62, -.74, p[..., 2] / H) * (1 - legs_ * .5); o = mix(o, (240, 234, 220), rump * st(.12, .3, y) * .9); o = mix(o, (240, 232, 216), legs_ * st(.3, -.4, n[..., 0] * np.sign(p[..., 0])) * .8); o = mix(o, (46, 30, 24), head * st(.03, .0, np.abs(np.abs(p[..., 0]) / H - .075)) * st(.1, .2, hd[..., 2] / H) * .7); o = mix(o, (28, 22, 20), head * st(.36, .42, hd[..., 2] / H)); return o * (.88 + .2 * noise(p, 90, 5))[..., None]
+
+
+def spikes(H, J):
+    """A gazelle's horns: ringed, long, a little apart, bent back and then up. On the 'horn' bone."""
+    P, T, base = [], [], 0; top = J['head'][0] + np.array([0, 0.12 * H, 0.02 * H])
+    for s in (-1, 1):
+        n, m = 26, 7; path = lambda t: top + H * np.array([s * (.045 + .07 * np.sin(t * 2.4)), .52 * t, -.17 * np.sin(t * 2.6) + .03 * t]); c = np.array([path(i / (n - 1)) for i in range(n)])
+        for i in range(n):
+            d = c[min(n - 1, i + 1)] - c[max(0, i - 1)]; d /= np.linalg.norm(d); a = np.cross(d, [.3, .1, 1]); a /= np.linalg.norm(a); b = np.cross(d, a); t = i / (n - 1); r = H * (.024 * (1 - t) ** .8 + .002) * (1 + .12 * (i % 2) * (t < .8)); P += [c[i] + r * (a * math.cos(q / m * 6.2832) + b * math.sin(q / m * 6.2832)) for q in range(m)]
+        T += [[base + i * m + q, base + i * m + (q + 1) % m, base + (i + 1) * m + q] for i in range(n - 1) for q in range(m)] + [[base + i * m + (q + 1) % m, base + (i + 1) * m + (q + 1) % m, base + (i + 1) * m + q] for i in range(n - 1) for q in range(m)]; base += n * m
+    return np.array(P, 'f4'), np.array(T, 'i4')
+
+
+def mane(H, J, goal):
+    """A lion's: heavy hair from the brow and the cheeks round the throat to the shoulders and down the chest, in locks. On the 'horn' bone, so a lioness has none."""
+    from skimage.measure import marching_cubes
+    import bpy
+    h, nk, ch = (np.array(J[b][0]) for b in ('head', 'neck1', 'chest')); h = h * [0, 1, 1]; nk = nk * [0, 1, 1]; ch = ch * [0, 1, 1]
+    B = [(h + H * np.array([0, .035, .0]), h + H * np.array([0, .01, -.1]), .15 * H, .2 * H, (.95, 1, 1)), (h + H * np.array([0, -.1, -.0]), nk + H * np.array([0, -.1, .06]), .17 * H, .215 * H, (.85, 1, 1)), (h * .4 + nk * .6 + H * np.array([0, .06, 0]), nk + H * np.array([0, .06, -.1]), .2 * H, .19 * H, (.85, 1, 1)), (nk + H * np.array([0, -.2, .1]), nk + H * np.array([0, -.36, .02]), .16 * H, .08 * H, (.8, 1, 1))]
+    st_ = .017 * H; lo = np.min([b[0] for b in B] + [b[1] for b in B], 0) - .36 * H; hi = np.max([b[0] for b in B] + [b[1] for b in B], 0) + .36 * H; n = np.ceil((hi - lo) / st_).astype(int); g = np.stack(np.meshgrid(*[lo[k] + np.arange(n[k]) * st_ for k in range(3)], indexing='ij'), -1); D = []
+    for a, b, r0, r1, s in B: s = np.array(s); a2, b2 = a / s, b / s; d = b2 - a2; x = g / s - a2; t = np.clip(x @ d / (d @ d), 0, 1); D.append((np.linalg.norm(x - t[..., None] * d, axis=-1) - (r0 + (r1 - r0) * t)) * min(s))
+    D = np.stack(D, -1); m = D.min(-1); k = .05 * H; f = m - k * np.log(np.exp(-np.minimum(20, (D - m[..., None]) / k)).sum(-1))
+    # (locks: ridges that run back and down; the face cut clear of it, the ears showing)
+    f += .06 * H * (np.abs(noise(g * np.array([1, .38, .5]), 13 / H, 5) - .5) * 2 - .5) + .025 * H * (noise(g * np.array([1, .5, .5]), 34 / H, 6) - .5); q = g - (h + H * np.array([0, -.075, .2])); f = np.maximum(f, .15 * H - np.linalg.norm(q / [.82, 1.05, 1], axis=-1))
+    v, t, *_ = marching_cubes(f, 0, spacing=(st_,) * 3); v = v + lo; me = bpy.data.meshes.new('mane'); me.from_pydata(v.tolist(), [], t.tolist()); o = bpy.data.objects.new('mane', me); bpy.context.scene.collection.objects.link(o); d = o.modifiers.new('lod', 'DECIMATE'); d.ratio = min(1, goal / len(t)); d.use_collapse_triangulate = True
+    e = o.evaluated_get(bpy.context.evaluated_depsgraph_get()); q = e.to_mesh(); q.calc_loop_triangles(); V = np.array([x.co[:] for x in q.vertices], 'f4'); T = np.array([list(x.vertices) for x in q.loop_triangles], 'i4'); e.to_mesh_clear(); bpy.data.objects.remove(o); return V, T
+
+
 def bake(level, size, box):
     """Rest place, normal and weights of every pixel of the picture (its cells laid out by box), from the fullest level."""
     p, uv, w, m, t = level; W, H = size; n = normals(p, t); P = np.zeros((H, W, 3), 'f4'); N = np.zeros((H, W, 3), 'f4'); G = np.zeros((H, W, w.shape[1]), 'f4'); on = np.zeros((H, W), bool)
@@ -442,6 +598,19 @@ def make(name, src, out):
         for i, L in enumerate(levels[:2]):
             w = np.zeros((len(ap), len(BONES)), 'f4'); w[:, IX['horn']] = 1; L[4] = np.concatenate([L[4], at + len(L[0])]); L[0] = np.concatenate([L[0], ap]); L[1] = np.concatenate([L[1], np.tile([0.5, 0.5], (len(ap), 1))]); L[2] = np.concatenate([L[2], w]); L[3] = np.concatenate([L[3], np.full(len(ap), len(pics))])
         pics = pics + [('antler', Image.new('RGB', (8, 8), (142, 112, 80)))]
+    if S.get('spikes') or S.get('mane'):
+        J['horn'] = (J['head'][0] + np.array([0, 0, 0.0]), J['head'][0] + np.array([0, 0.1, 0]))
+        for i, L in enumerate(levels):
+            if S.get('spikes') and i > 1: continue
+            ap, at = spikes(H, J) if S.get('spikes') else mane(H, J, (2600, 700, 200)[i]); w = np.zeros((len(ap), len(BONES)), 'f4'); w[:, IX['horn']] = 1
+            # (its picture: round the face across, from the face back along it)
+            q = ap - J['head'][0] - H * np.array([0, -.05, .1]); u = np.clip(np.arctan2(q[:, 0], q[:, 1]) / 6.2832 + .5, .01, .99); v = np.clip(.05 + np.linalg.norm(q, axis=1) / (.8 * H), .02, .98)
+            L[4] = np.concatenate([L[4], at + len(L[0])]); L[0] = np.concatenate([L[0], ap]); L[1] = np.concatenate([L[1], np.stack([u, v], 1) if S.get('mane') else np.tile([0.5, 0.5], (len(ap), 1))]); L[2] = np.concatenate([L[2], w]); L[3] = np.concatenate([L[3], np.full(len(ap), len(pics))])
+        if S.get('mane'):
+            n = 1024; g = np.stack(np.meshgrid(np.linspace(0, 1, n), np.linspace(0, 1, n)), -1); x, y = g[..., 0], 1 - g[..., 1]; w3 = lambda fx, fy, k: noise(np.stack([x * fx + .6 * noise(np.stack([x * 9, y * 5, x * 0 + k], -1), 1, k), y * fy, x * 0 + k], -1), 1, k)
+            hair = .5 * w3(150, 5, 1) + .3 * w3(330, 9, 2) + .2 * w3(60, 4, 3); low = st(.25, .02, np.minimum(x, 1 - x)); k = np.clip(st(.75, .15, y) * (1 - .7 * low) + .25 * (w3(12, 3, 4) - .5), 0, 1)[..., None]
+            a = np.array([40, 28, 23.]) * (1 - k) + np.array([172, 122, 74.]) * k; pics = pics + [('mane', Image.fromarray(np.clip(a * (.42 + 1.05 * hair)[..., None], 0, 255).astype('u1')))]
+        else: pics = pics + [('antler', Image.new('RGB', (8, 8), (44, 36, 32)))]
     # its pictures side by side in one: the big ones a cell each, flat colours a strip at the right
     big = [i for i, (n, im) in enumerate(pics) if im is not None and im.size[0] > 64]; flat = [i for i in range(len(pics)) if i not in big]; C = 1024 if len(big) < 3 else 768; Wd = C * max(1, len(big)) + (32 if flat else 0); im = Image.new('RGB', (Wd, C), (110, 90, 70)); box = {}
     same = {}
@@ -452,7 +621,7 @@ def make(name, src, out):
     C = 1024 if len(big) < 3 else 768; Wd = C * max(1, len(big)) + (32 if flat else 0); im = Image.new('RGB', (Wd, C), (110, 90, 70))
     for q, i in enumerate(big): im.paste(pics[i][1].convert('RGB').resize((C, C), Image.LANCZOS), (q * C, 0)); box[i] = (q * C, 0, C, C)
     for i in [i for i in box if isinstance(box[i], int)]: box[i] = box[box[i]]
-    for q, i in enumerate(flat): nm = pics[i][0].lower(); col = TINT['eye'] if 'eye' in nm else pics[i][1].getpixel((0, 0)) if pics[i][1] else (120, 100, 84); im.paste(Image.new('RGB', (32, C // len(flat)), tuple(col)), (Wd - 32, q * (C // len(flat)))); box[i] = (Wd - 32 + 8, q * (C // len(flat)) + 8, 16, C // len(flat) - 16)
+    for q, i in enumerate(flat): nm = pics[i][0].lower(); col = TINT['eye'] if 'eye' in nm else pics[i][1].getpixel((0, 0)) if pics[i][1] else (120, 100, 84); im.paste(pics[i][1].resize((32, C // len(flat)), Image.BICUBIC) if nm == 'mane' else Image.new('RGB', (32, C // len(flat)), tuple(col)), (Wd - 32, q * (C // len(flat)))); box[i] = (Wd - 32 + 8, q * (C // len(flat)) + 8, 16, C // len(flat) - 16)
     for L in levels:
         uv, m = L[1], L[3]; nu = np.empty_like(uv)
         for i, (x, y, w, h) in box.items():
@@ -460,9 +629,11 @@ def make(name, src, out):
         L[1] = nu
     a = np.asarray(im, 'f4').copy()
     if S.get('coat'):
-        P, N, G, on = bake(levels[0], (Wd, C), box); eye = [box[i] for i in flat if 'eye' in pics[i][0].lower() or 'antler' in pics[i][0]]
+        P, N, G, on = bake(levels[0], (Wd, C), box); eye = [box[i] for i in flat if 'eye' in pics[i][0].lower() or pics[i][0] in ('antler', 'mane')]
         for x, y, w, h in eye: on[:, max(0, Wd - 32):] = on[:, max(0, Wd - 32):] & False
-        col = COATS[S['coat']](a, P, N, G, H, J); a = spread(np.where(on[..., None], col, a), on | (np.arange(Wd) >= Wd - 32)[None, :] if flat else on)
+        hold = a.copy(); col = COATS[S['coat']](a, P, N, G, H, J); a = spread(np.where(on[..., None], col, a), on | (np.arange(Wd) >= Wd - 32)[None, :] if flat else on)
+        for i in box:
+            if pics[i][0] == 'mane': x, y, w, h = box[i]; a[y:y + h, x:x + w] = hold[y:y + h, x:x + w]
     im = Image.fromarray(np.clip(a, 0, 255).astype('u1')); im = im.resize((min(2048, Wd), round(C * min(2048, Wd) / Wd)), Image.LANCZOS) if Wd > 2048 else im
     # (where its mouth is: the foremost of its head, under the middle of it)
     p, w = levels[0][0], levels[0][2]; hd = (w[:, IX['head']] + w[:, IX['jaw']] > 0.6) & (np.abs(p[:, 0]) < 0.08 * H) & (p[:, 1] < J['head'][0][1] + 0.12 * H); q = p[hd]; m = q[np.argsort(-q[:, 2])[:12]].mean(0); J['mouth'] = (m, m)

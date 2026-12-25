@@ -1,0 +1,41 @@
+{
+ "name": "mangrove2",
+ "height": 1,
+ "radius": 0.272,
+ "round": 0.1,
+ "groups": [
+  {
+   "kind": "bark",
+   "vertices": 3154,
+   "indices": 11892,
+   "position": 0,
+   "normal": 37848,
+   "uv": 47312,
+   "ao": 72544,
+   "index": 75700,
+   "map": "bark_bark_platanus_110101010_color.webp",
+   "normalMap": "bark_bark_platanus_normal.webp",
+   "mapSize": [
+    512,
+    512
+   ]
+  },
+  {
+   "kind": "leaf",
+   "vertices": 5040,
+   "indices": 13440,
+   "position": 99484,
+   "normal": 159964,
+   "uv": 175084,
+   "ao": 215404,
+   "index": 220444,
+   "map": "mangrove2_leaf_color.webp",
+   "normalMap": "mangrove2_leaf_normal.webp",
+   "mapSize": [
+    1024,
+    1024
+   ],
+   "alphaCutoff": 0.35
+  }
+ ]
+}

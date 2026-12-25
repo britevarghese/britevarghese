@@ -83,7 +83,7 @@ export class HUD {
         const shade = Math.max(0.35, Math.min(1.35, 0.92 + (nx * -0.6 + nz * -0.5) * 1.2));
         let r = Math.sqrt(out[0]) * shade, g = Math.sqrt(out[1]) * shade, b = Math.sqrt(out[2]) * shade;
         const wl = W.water(lx, lz);
-        if (wl > -1e8 && h < wl) { r = 0.22; g = 0.42; b = 0.5; }
+        if (wl > -1e8 && h < wl) { r = 0.22; g = 0.42; b = 0.5; } else if (W.lava && W.lavaAt(lx, lz) < 1) { r = 0.98; g = 0.4; b = 0.08; }
         const o = ((j - k0) * (i1 - i0) + (i - i0)) * 4;
         img.data[o] = Math.min(255, r * 255); img.data[o + 1] = Math.min(255, g * 255); img.data[o + 2] = Math.min(255, b * 255); img.data[o + 3] = 255;
         if ((i & SLICE) === SLICE && performance.now() - t0 > SLICE_MS) { await idle(SLICE_MS); t0 = performance.now(); }
@@ -363,6 +363,11 @@ export class HUD {
     $('m-box').classList.toggle('hidden', !!d.direct);
     const psi = Math.round(v.psiAir ?? v.psi), dir = v.psiTarget < psi - 0.4 ? ' ↓' : v.psiTarget > psi + 0.4 ? ' ↑' : '';
     set('m-psi', `${psi} PSI${dir}`, psi < 25 ? 'on2' : '');
+    // (up where the air is thin: how high, and what the engine has left)
+    const high = v.altitude > 1500; $('m-alt').classList.toggle('hidden', !high);
+    if (high) set('m-alt', `${(Math.round(v.altitude / 10) * 10).toLocaleString('en')} m · ${Math.round(v.breath * 100)}% POWER`, v.breath < 0.7 ? 'on2' : '');
+    const T = this.tide; $('m-tide').classList.toggle('hidden', !T);
+    if (T) set('m-tide', `TIDE ${T.rising ? '▲' : '▼'} ${T.level >= 0 ? '+' : '−'}${Math.abs(T.level).toFixed(1)} m · ${T.high ? 'HIGH' : 'LOW'} ${Math.floor(T.next / 60)}:${String(Math.floor(T.next % 60)).padStart(2, '0')}`, T.rising && T.level > -1 ? 'on2' : '');
     const eng = $('m-eng');
     eng.classList.toggle('hidden', d.running);
     if (!d.running) eng.textContent = d.crankT > 0 ? 'CRANKING' : v.flooded ? 'FLOODED' : 'ENGINE OFF';

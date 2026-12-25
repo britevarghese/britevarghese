@@ -27,7 +27,7 @@ export const CARGO = {
 /** The places' names where a map's landmark has none of its own. */
 const LANDMARK_NAME = { lighthouse: 'Korlai Lighthouse', fort: 'Korlai Fort', teafactory: 'Ponmala Tea Factory', firetower: 'Ashwood Fire Tower', mine: 'Ashwood Old Mine', sawmill: 'Bearwood Sawmill' };
 /** How close to a place a truck must stop to load or unload (a fort's walls and a lighthouse's rocks keep it off the middle). */
-const RADIUS = { station: 30, lighthouse: 45, fort: 70, teafactory: 40, firetower: 35, mine: 40, sawmill: 45, mast: 40, lookout: 35 };
+const RADIUS = { station: 30, lighthouse: 45, fort: 70, teafactory: 40, firetower: 35, mine: 40, sawmill: 45, mast: 40, lookout: 35, gompa: 40, chorten: 35, jetty: 45, crusher: 50, shovel: 45, workshop: 45, windpump: 35, boma: 45, hide: 35, cabin: 30 };
 
 export const JOBS = [
   // the Wilds'
@@ -100,6 +100,44 @@ export const JOBS = [
     desc: 'Sixteen beams for the dam\'s new walkway, down out of the taiga.' },
   { id: 'pass-timber', title: 'Timber for the Pass Hut', from: { region: 'taiga', type: 'sawmill' }, to: { station: 'pass' }, cargo: 'timber', count: 10, km: 7.7,
     desc: 'Beams to shore up the hut on the pass before the snow gets deeper. A long climb.' },
+  // the high pass's
+  { id: 'gompa-gas', title: 'Gas for the gompa', from: { station: 'norbu' }, to: { region: 'norbu', type: 'gompa' }, cargo: 'gas', count: 8, km: 2.4,
+    desc: 'Eight cylinders for the monastery\'s kitchen. It is on its rock because nobody could get up to it.' },
+  { id: 'chorten-cement', title: 'Cement for Norbu La', from: { station: 'norbu' }, to: { region: 'norbu', type: 'chorten', name: 'Norbu La' }, cargo: 'cement', count: 8, km: 3.6,
+    desc: 'Eight bags up the Loops to mend the chorten at the top of the pass. Half the air, and four hundred kilos on the back.' },
+  { id: 'herders-tea', title: 'Tea for the herders', from: { station: 'norbu' }, to: { region: 'norbu', type: 'tent' }, cargo: 'tea', count: 5, km: 3,
+    desc: 'Five sacks up to the high pasture. They will not let you leave without drinking some of it.' },
+  // the volcano's
+  { id: 'rim-diesel', title: 'Diesel for the Rim', from: { station: 'cinder' }, to: { region: 'cinder', type: 'mast' }, cargo: 'diesel', count: 1, km: 2,
+    desc: 'One drum up the Spiral for the instruments on the west rim. Do not stop on the ash.' },
+  { id: 'northhut-gas', title: 'Gas for the North Hut', from: { station: 'cinder' }, to: { region: 'cinder', type: 'cabin', name: 'the North Hut' }, cargo: 'gas', count: 6, km: 2.7,
+    desc: 'Six cylinders round the mountain by the black sands. Keep them away from the lava.' },
+  // the tide's
+  { id: 'village-gas', title: 'Gas for the village', from: { station: 'slackwater' }, to: { region: 'slackwater', type: 'jetty' }, cargo: 'gas', count: 10, km: 2,
+    desc: 'Ten cylinders over the plank bridges to the houses on legs. Look at the tide board first.' },
+  { id: 'spitlight-diesel', title: 'Diesel for the Spit Light', from: { station: 'slackwater' }, to: { region: 'slackwater', type: 'lighthouse' }, cargo: 'diesel', count: 2, km: 3.2,
+    desc: 'Two drums round the bund and out along the spit. The far end of it is an island twice a day.' },
+  { id: 'tigerwatch-beams', title: 'Beams for the Tiger Watch', from: { region: 'slackwater', type: 'jetty' }, to: { region: 'slackwater', type: 'firetower' }, cargo: 'timber', count: 8, km: 1.3,
+    desc: 'Eight beams off a boat at the village, for the watchtower\'s ladder. Something has been at the old one.' },
+  // the pit's: the heavy ones
+  { id: 'shovel-diesel', title: 'Diesel for the big shovel', from: { station: 'goliath' }, to: { region: 'goliath', type: 'shovel' }, cargo: 'diesel', count: 3, km: 4.1,
+    desc: 'Three drums, getting on for six hundred kilos, down the haul road to the bottom of the pit. Keep left, keep moving, and give way to everything.' },
+  { id: 'crusher-cement', title: 'Cement for the crusher', from: { station: 'goliath' }, to: { region: 'goliath', type: 'crusher' }, cargo: 'cement', count: 12, km: 1.4,
+    desc: 'Six hundred kilos in bags for the crusher\'s new footing. It has been shaking the old one to bits.' },
+  { id: 'tiphead-diesel', title: 'Diesel for Tip Head', from: { region: 'goliath', type: 'workshop' }, to: { region: 'goliath', type: 'mast' }, cargo: 'diesel', count: 2, km: 3.4,
+    desc: 'Two drums from the truck shop up on to the tips. The edge is not where it was yesterday.' },
+  // the plains'
+  { id: 'manyatta-tea', title: 'Tea for the manyatta', from: { region: 'ngurumo', type: 'cabin', name: "the rangers' post" }, to: { region: 'ngurumo', type: 'boma' }, cargo: 'tea', count: 6, km: 2.1,
+    desc: 'Six sacks from the rangers\' post right across the plain to the houses in the thorn ring. Shut the gate after you: the lions know what a gate is.' },
+  { id: 'eastpump-beams', title: 'Beams for East Pump', from: { station: 'ngurumo' }, to: { region: 'ngurumo', type: 'windpump', name: 'East Pump' }, cargo: 'timber', count: 8, km: 1.6,
+    desc: 'Eight beams across the plain and the river to mend the trough. Elephants, again.' },
+  { id: 'escarpment-diesel', title: 'Diesel for the Escarpment', from: { station: 'ngurumo' }, to: { region: 'ngurumo', type: 'mast' }, cargo: 'diesel', count: 1, km: 2.7,
+    desc: 'One drum by the baobabs and up the wall to the mast.' },
+  // the granite valley's
+  { id: 'climbers-gas', title: 'Gas for the climbers\' hut', from: { station: 'inchworm' }, to: { region: 'inchworm', type: 'cabin', name: "the climbers' hut" }, cargo: 'gas', count: 6, km: 1.5,
+    desc: 'Six cylinders up the valley road. The easiest money in Inchworm.' },
+  { id: 'inchworm-beams', title: 'Beams for the top of Inchworm', from: { station: 'inchworm' }, to: { region: 'inchworm', type: 'lookout' }, cargo: 'timber', count: 6, km: 2,
+    desc: 'Six beams for the lookout up there. Nobody has worked out how they got the first one up.' },
 ];
 
 /** The jobs there are in a world (its id). */
@@ -113,7 +151,7 @@ export function placeOf(p) {
     const s = R.map.station;
     return s ? { x: s.x + R.at[0], z: s.z + R.at[1], name: s.name, r: RADIUS.station, region: R.id } : null;
   }
-  const L = (R.map.landmarks || []).find((q) => q.type === p.type);
+  const L = (R.map.landmarks || []).find((q) => q.type === p.type && (!p.name || q.name === p.name));
   return L ? { x: L.x + R.at[0], z: L.z + R.at[1], name: L.name || LANDMARK_NAME[p.type] || `${R.map.name} ${p.type}`, r: RADIUS[p.type] || 35, region: R.id } : null;
 }
 

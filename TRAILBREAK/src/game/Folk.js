@@ -26,6 +26,9 @@ const SPOTS = {
   house: [{ x: 1.4, z: 4.2, face: 0.3, p: 0.16, deck: true, job: 'villager' }, { x: -2.4, z: 8.4, face: 1.4, p: 0.2, job: 'walker' }, { x: 1.8, z: 6.6, face: 0.2, p: 0.1, job: 'villager' }],
   // (whoever keeps the shop, behind the counter; who has come to buy, or to stand about; and who is on their way past)
   shop: [{ x: -1.6, z: 1.55, face: 0, p: 1, stay: true, job: 'seller' }, { x: -1.0, z: 3.5, face: 3.0, p: 0.75, deck: true, job: 'villager' }, { x: 1.4, z: 6.3, face: -0.6, p: 0.5, job: 'villager' }, { x: -3.2, z: 7.6, face: 1.5, p: 0.45, job: 'walker' }],
+  // (the high pass's, the tide's, the pit's, the plains': the herders, the monks, the village on legs, the truck shop, the ring of thorn)
+  tent: [{ x: 1.6, z: 3.8, face: 0.3, p: 0.75, job: 'villager' }], gompa: [{ x: 3.4, z: 17, face: 0.2, p: 1, job: 'villager' }, { x: -4.2, z: 18.4, face: 0.9, p: 0.6, job: 'walker' }], stilthouse: [{ x: 1.9, z: 5.8, face: 0.2, p: 0.42, job: 'villager' }],
+  workshop: [{ x: 5.6, z: 16.5, face: 0.4, p: 1, job: 'mechanic' }, { x: 6.8, z: 17.4, face: -2.5, p: 0.8, job: 'mechanic' }], boma: [{ x: 1.8, z: 20.6, face: 0, p: 1, job: 'villager' }, { x: -2.6, z: 21.6, face: 0.7, p: 0.85, job: 'walker' }, { x: 3.6, z: 10.4, face: 2.4, p: 0.6, job: 'villager' }],
   teafactory: [{ x: 4, z: 15.5, face: 0.3, p: 0.9, job: 'picker' }, { x: 5.2, z: 16.2, face: -2.3, p: 0.6, job: 'picker' }],
 };
 // the porches one can stand on, and what one can sit on (the porch's edge, a bench): in the building's frame, m
@@ -35,6 +38,14 @@ const SEATS = {
   station: [[-3.3, 6.84, 0.43], [2.5, 6.84, 0.43], [3.7, 6.84, 0.43]], kerala: [[-3.4, 6.04, 0.4], [1.3, 6.04, 0.4]], house: [[-1.5, 4.94, 0.4], [1.4, 4.94, 0.4]],
   chaistall: [[-0.6, 3.05, 0.49], [0.6, 3.05, 0.49]], busstop: [[-0.8, -0.42, 0.52], [0.5, -0.42, 0.52]], shop: [[1.3, 4.84, 0.41], [2.6, 4.84, 0.41]],
 };
+
+// (the camps built in a manner of their own, a map's `build`, render/Landmarks.js: the floor there is to stand on at each, and where on
+// it; up: so high over the ground that whoever is on it stays there)
+const STYLED = {
+  himal: { station: { porch: null, z: 8.3 }, cabin: { porch: null } }, field: { station: { porch: porch(10.2, 3.05, 4.75, 0.79), z: 3.9, up: true }, cabin: { porch: null } },
+  tidal: { station: { porch: porch(10.8, 2.75, 6.35, 1.28), z: 4.7, up: true }, cabin: { porch: null } }, bush: { station: { porch: porch(12, -1.1, 4.1, 0.47), x: -0.9, z: 3.1 }, cabin: { porch: null } },
+};
+const styled = (L, world) => STYLED[world.map?.build]?.[L.type] || null;
 
 // Where the work is: by a workshop's bench, a mill's rollers, the counter ([x, z, which way]), and the way in to it from
 // outside, if it is within walls; whose work it is. And how likely someone is already sat by a building's fire or table.
@@ -50,7 +61,7 @@ const kindOf = (L, all) => (L.type === 'house' && houseKind(L, all) === 'shop' ?
 const WOMEN = new Set(['freya', 'amara', 'nina', 'zoe']);
 const HANDS = ['tomas', 'walter', 'ravi', 'marcus', 'kenji'].map((k) => DRIVER_IDS.indexOf(k)), AT_WORK = new Set(['garage', 'sawmill']);
 // how far (m) from another building's middle is clear of it
-const ROOM = { station: 8, garage: 6, cabin: 5.5, sawmill: 9.5, house: 7, chaistall: 4, busstop: 2.6, teafactory: 17, bungalow: 9, firetower: 3.5, logs: 4 };
+const ROOM = { station: 8, garage: 6, cabin: 5.5, sawmill: 9.5, house: 7, chaistall: 4, busstop: 2.6, teafactory: 17, bungalow: 9, firetower: 3.5, logs: 4, stilthouse: 5, tent: 3, gompa: 14, workshop: 24, boma: 20 };
 
 /**
  * The people of a map: [{ id (whose turn of mind: one of the ten the mind was taught, game/Mind.js), look (who they are to look
@@ -68,7 +79,9 @@ export function folkOf(world, landmarks, keep = []) {
   for (const L of landmarks) {
     const here = new Set(late.slice(-5));              // (nobody twice at one place, or at the next ones)
     const kind = kindOf(L, landmarks);
-    for (const [k, S] of (SPOTS[kind] || []).entries()) {
+    const Y = styled(L, world);
+    for (let [k, S] of (SPOTS[kind] || []).entries()) {
+      if (Y && S.deck) S = { ...S, x: Y.x ?? S.x, z: Y.z ?? S.z, stay: !!Y.up };
       if (roll(L.x, L.z, k) >= S.p) continue;
       const at = place(world, L, S, keep, out, tmp, landmarks);
       if (!at) continue;
@@ -98,12 +111,12 @@ export function folkOf(world, landmarks, keep = []) {
 
 /** What there is by a building (L) to stand, sit and work at: { porch: { x, z, yaw, w, z0, z1, h } or null, seats, benches: [{ x, z, yaw, door }] }. */
 function byThem(L, world, all) {
-  const kind = L.type === 'station' && L.style === 'kerala' ? 'kerala' : kindOf(L, all), P = PORCH[kind], yaw = L.yaw || 0, c = Math.cos(yaw), s = Math.sin(yaw);
+  const kind = L.type === 'station' && L.style === 'kerala' ? 'kerala' : kindOf(L, all), Y = styled(L, world), P = Y ? Y.porch : PORCH[kind], yaw = L.yaw || 0, c = Math.cos(yaw), s = Math.sin(yaw);
   const at = (a, d) => [L.x + a * c + d * s, L.z - a * s + d * c], W = BENCH[kind], out = W?.door && at(...W.door), door = out ? { x: out[0], z: out[1] } : null;
   // (a chair a truck has sent flying is no seat)
   const yard = yardSeats(world.roadside || [], `${L.type} ${Math.round(L.x)},${Math.round(L.z)}`); for (const q of yard) { const { i } = q[4]; q[4].gone = () => !!world.broken?.[world.trees.count + i]; }
   return {
-    porch: P ? { x: L.x, z: L.z, yaw, ...P } : null, seats: [...(SEATS[kind] || []).map(([a, d, h]) => [...at(a, d), h, yaw]), ...yard],
+    porch: P ? { x: L.x, z: L.z, yaw, ...P } : null, seats: [...(Y ? [] : SEATS[kind] || []).map(([a, d, h]) => [...at(a, d), h, yaw]), ...yard],
     benches: (W?.at || []).map(([a, d, face]) => { const [x, z] = at(a, d); return { x, z, yaw: wrap(yaw + face), door }; }),
   };
 }
