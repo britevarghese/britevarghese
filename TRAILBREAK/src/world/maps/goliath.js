@@ -120,11 +120,11 @@ export const GOLIATH = stretch({
   ],
   races: [
     { id: 'haulroad', kind: 'rally', name: 'Down the Hole', desc: 'From the crusher to the shovel, a hundred and fifty metres down. Keep left. Give way.', trail: 'Haul Road', cps: 8, r: 14, par: { gold: 180, silver: 230, bronze: 310 }, prize: 2.2 },
-    { id: 'oldramp', kind: 'rally', name: 'Old Ramp', desc: 'The first way in. It has been trying to leave ever since.', trail: 'Old Ramp', cps: 5, r: 9, par: { gold: 50, silver: 60, bronze: 85 }, prize: 2.6 },
-    { id: 'tiphead', kind: 'rally', name: 'Tip Head', desc: 'Up the spoil and along the edge of it.', trail: 'Tip Head', cps: 6, r: 10, par: { gold: 210, silver: 270, bronze: 365 }, prize: 2.4 },
-    { id: 'rimrun', kind: 'rally', name: 'Round the Rim', desc: 'Once about the pit with the bund at your elbow.', trail: 'Rim Track', cps: 9, r: 11, par: { gold: 215, silver: 275, bronze: 370 }, prize: 2.4 },
+    { id: 'oldramp', kind: 'rally', name: 'Old Ramp', desc: 'The first way in. It has been trying to leave ever since.', trail: 'Old Ramp', cps: 5, r: 9, par: { gold: 68, silver: 80, bronze: 92 }, prize: 2.6 },
+    { id: 'tiphead', kind: 'rally', name: 'Tip Head', desc: 'Up the spoil and along the edge of it.', trail: 'Tip Head', cps: 6, r: 10, par: { gold: 280, silver: 330, bronze: 390 }, prize: 2.4 },
+    { id: 'rimrun', kind: 'rally', name: 'Round the Rim', desc: 'Once about the pit with the bund at your elbow.', trail: 'Rim Track', cps: 9, r: 11, par: { gold: 255, silver: 300, bronze: 370 }, prize: 2.4 },
   ],
-  modes: { arena: { x: -480, z: 300, yaw: 0 }, hill: { x: -420, z: -650, r: 16, name: 'Tip Head' }, hillStart: [-512, -577, -2.0] },
+  modes: { arena: { x: -480, z: 300, yaw: 0 }, hill: { x: -420, z: -650, r: 16, name: 'Tip Head' }, hillStart: [-512, -577, -2.0], hillPar: { gold: 115, silver: 140, bronze: 175 } },
   gen: graded([], {
     track(s, sl, x, z) {
       if (s === SURFACE.MUD || x === undefined) return s;

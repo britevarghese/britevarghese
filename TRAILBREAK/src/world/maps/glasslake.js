@@ -90,11 +90,11 @@ export const GLASSLAKE = stretch({
   ],
   races: [
     { id: 'iceroad', kind: 'rally', name: 'Ice Road', desc: 'Shore to shore on bare ice. It is not how fast you go: it is where you start to brake.',
-      trail: 'Ice Road', from: [-640, 70], to: [600, -10], cps: 6, r: 11, par: { gold: 100, silver: 125, bronze: 165 }, prize: 1.6 },
+      trail: 'Ice Road', from: [-640, 70], to: [600, -10], cps: 6, r: 11, par: { gold: 120, silver: 140, bronze: 165 }, prize: 1.6 },
     { id: 'icering', kind: 'circuit', name: 'The Ring', desc: 'Three laps of the circuit scraped on the lake. All of it is sideways.',
-      trail: 'The Ring', laps: 3, cps: 5, r: 11, par: { gold: 215, silver: 260, bronze: 330 }, prize: 2 },
+      trail: 'The Ring', laps: 3, cps: 5, r: 11, par: { gold: 260, silver: 305, bronze: 350 }, prize: 2 },
     { id: 'unbroken', kind: 'rally', name: 'Unbroken', desc: 'Over the south meadows through snow nobody has touched, on tyres let right down.',
-      trail: 'Unbroken', from: [-369, 542], cps: 6, r: 11, par: { gold: 200, silver: 260, bronze: 360 }, prize: 3 },
+      trail: 'Unbroken', from: [-369, 542], cps: 6, r: 11, par: { gold: 265, silver: 315, bronze: 360 }, prize: 3 },
   ],
   modes: { arena: { x: -100, z: -240, yaw: 0 }, hill: { x: FROST.x - 4, z: FROST.z + 2, r: 16, name: 'Frostbite Top' }, hillStart: [419, -606, 3.04] },
   gen: graded([], {

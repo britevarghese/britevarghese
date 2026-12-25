@@ -92,11 +92,11 @@ export const INCHWORM = stretch({
     { id: 4, name: 'The Notch', x: 440, z: -262 }, { id: 5, name: 'Slickrock', x: 440, z: -590 }, { id: 6, name: 'Inchworm Top', x: -180, z: -948 }, { id: 7, name: 'Headwall', x: -66, z: -726 },
   ],
   races: [
-    { id: 'green', kind: 'rally', name: 'Green Line', desc: 'Easy slabs. Nobody is watching. Everybody is watching.', trail: 'Green Line', cps: 10, r: 5, par: { gold: 160, silver: 205, bronze: 280 }, prize: 1.6 },
+    { id: 'green', kind: 'rally', name: 'Green Line', desc: 'Easy slabs. Nobody is watching. Everybody is watching.', trail: 'Green Line', cps: 10, r: 5, par: { gold: 195, silver: 230, bronze: 280 }, prize: 1.6 },
     { id: 'blue', kind: 'rally', name: 'Blue Line', desc: 'Up the creek from boulder to boulder, through every gate.', trail: 'Blue Line', cps: 10, r: 5, par: { gold: 205, silver: 260, bronze: 355 }, prize: 2.2 },
-    { id: 'red', kind: 'rally', name: 'Red Line', desc: 'The west wall by its ledges.', trail: 'Red Line', cps: 12, r: 5, par: { gold: 150, silver: 190, bronze: 260 }, prize: 3 },
-    { id: 'black', kind: 'rally', name: 'Black Line', desc: 'Through the Notch over all that has fallen in it.', trail: 'Black Line', cps: 12, r: 5, par: { gold: 125, silver: 160, bronze: 215 }, prize: 4 },
-    { id: 'inchworm', kind: 'rally', name: 'Inchworm', desc: 'The headwall. Low range, lockers in, tyres down. Good luck.', trail: 'Inchworm', cps: 12, r: 5, par: { gold: 120, silver: 180, bronze: 320 }, prize: 7 },
+    { id: 'red', kind: 'rally', name: 'Red Line', desc: 'The west wall by its ledges.', trail: 'Red Line', cps: 12, r: 5, par: { gold: 245, silver: 290, bronze: 335 }, prize: 3 },
+    { id: 'black', kind: 'rally', name: 'Black Line', desc: 'Through the Notch over all that has fallen in it.', trail: 'Black Line', cps: 12, r: 5, par: { gold: 185, silver: 220, bronze: 265 }, prize: 4 },
+    { id: 'inchworm', kind: 'rally', name: 'Inchworm', desc: 'The headwall. Low range, lockers in, tyres down. Good luck.', trail: 'Inchworm', cps: 12, r: 5, par: { gold: 145, silver: 180, bronze: 535 }, prize: 7 },
   ],
   modes: { arena: { x: -250, z: 760, yaw: 0 }, hill: { x: 418, z: -438, r: 14, name: 'the Dome' }, hillStart: [514, -582, 0.57] },
   gen: graded([], {
@@ -144,6 +144,6 @@ export const INCHWORM_DEF = {
   tagline: 'As slow as possible, as fast as necessary.',
   start: 'inchworm', dealer: INCHWORM.dealer, atmosphere: INCHWORM.atmosphere,
   races: [
-    { id: 'alllines', kind: 'rally', name: 'Every Colour', desc: 'White, green, red and black in one go. Bring lunch.', via: [[-164, 674], [-340, 520], [-56, 330], [-50, 470], [330, 250], [-96, 40], [-100, 180], [-420, -50], [-40, -90], [56, -370], [150, -330], [240, -310], [330, -290], [430, -262], [520, -290], [590, -370], [640, -450]], cps: 24, r: 8, par: { gold: 700, silver: 890, bronze: 1205 }, prize: 8 },
+    { id: 'alllines', kind: 'rally', name: 'Every Colour', desc: 'White, green, red and black in one go. Bring lunch.', via: [[-164, 674], [-340, 520], [-56, 330], [-50, 470], [330, 250], [-96, 40], [-100, 180], [-420, -50], [-40, -90], [56, -370], [150, -330], [240, -310], [330, -290], [430, -262], [520, -290], [590, -370], [640, -450]], cps: 24, r: 8, par: { gold: 800, silver: 945, bronze: 1205 }, prize: 8 },
   ],
 };

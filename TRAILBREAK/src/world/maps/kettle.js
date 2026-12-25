@@ -96,9 +96,9 @@ export const KETTLE = stretch({
   ],
   races: [
     { id: 'wadirun', kind: 'rally', name: 'Wadi Run', desc: 'Up the dry river between its walls. The sand is where the stones are not.',
-      trail: 'Wadi Run', cps: 7, r: 11, par: { gold: 185, silver: 230, bronze: 300 }, prize: 2.2 },
+      trail: 'Wadi Run', cps: 7, r: 11, par: { gold: 185, silver: 230, bronze: 320 }, prize: 2.2 },
     { id: 'thincrust', kind: 'rally', name: 'Thin Crust', desc: 'Over the middle of the lake. Keep moving; what is under the crust does not give trucks back.',
-      trail: 'Thin Crust', cps: 5, r: 11, par: { gold: 95, silver: 130, bronze: 200 }, prize: 2.8 },
+      trail: 'Thin Crust', cps: 5, r: 11, par: { gold: 110, silver: 130, bronze: 200 }, prize: 2.8 },
     { id: 'archtrail', kind: 'rally', name: 'Arch Trail', desc: 'Off the plateau and round the mesas to the lake shore.', trail: 'Arch Trail', cps: 7, r: 11, par: { gold: 175, silver: 215, bronze: 280 }, prize: 2 },
   ],
   modes: { arena: { x: -250, z: 330, yaw: 0 }, hill: { x: 380, z: -424, r: 16, name: 'Camel Steps' }, hillStart: [560, -292] },

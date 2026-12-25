@@ -85,13 +85,13 @@ export const TIMBERFALL = stretch({
   ],
   races: [
     { id: 'timberhaul', kind: 'rally', name: 'Timber Haul', desc: 'The length of the haul road: up from the flood plain, through the creek and over the high landing.',
-      trail: 'Timber Road', from: [-860, 170], to: [300, -860], cps: 8, r: 10, par: { gold: 260, silver: 312, bronze: 385 }, prize: 1.7 },
+      trail: 'Timber Road', from: [-860, 170], to: [300, -860], cps: 8, r: 10, par: { gold: 295, silver: 350, bronze: 400 }, prize: 1.7 },
     { id: 'creekbed', kind: 'rally', name: 'Creekbed Crawl', desc: 'Up the bed of the creek, boulder to boulder. A crawl: each hard knock costs fifteen seconds.',
       trail: 'Creekbed Crawl', cps: 5, r: 9, touch: 'hard', touchPenalty: 15, par: { gold: 280, silver: 340, bronze: 420 }, prize: 2.4 },
     { id: 'skidderhill', kind: 'rally', name: 'Skidder Hill', desc: 'Straight up from the creek to the top of Baldy, the way the timber came down.',
-      trail: 'Skidder Hill', cps: 4, r: 9, par: { gold: 75, silver: 90, bronze: 115 }, prize: 1.6 },
+      trail: 'Skidder Hill', cps: 4, r: 9, par: { gold: 110, silver: 130, bronze: 150 }, prize: 1.6 },
   ],
-  modes: { arena: { x: -559, z: 246, yaw: 0 }, hill: { x: BALDY.x - 2, z: BALDY.z + 2, r: 16, name: 'Baldy' }, hillStart: [201, 31, 0.95] },
+  modes: { arena: { x: -559, z: 246, yaw: 0 }, hill: { x: BALDY.x - 2, z: BALDY.z + 2, r: 16, name: 'Baldy' }, hillStart: [201, 31, 0.95], hillPar: { gold: 110, silver: 135, bronze: 175 } },
   gen: graded([], {
     track: unmade,
     surface(x, z, h, sl, s) {

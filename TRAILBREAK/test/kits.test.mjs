@@ -13,17 +13,17 @@ import { placeOf } from '../src/game/Jobs.js';
 const e = (id) => ({ id });
 
 test('every race, delivery and King of the Hill of the off-road worlds has been measured', () => {
-  const ids = Object.keys(WORLDS).filter((w) => w !== 'world').flatMap((w) => [...(WORLD_DEFS[w].races || []), ...WORLDS[w].flatMap((r) => r.map.races || [])].map((r) => r.id).concat(jobsIn(w).map((j) => j.id), WORLDS[w].filter((r) => r.map.modes?.hill).map((r) => `kingofhill-${r.id}`)));
+  const ids = Object.keys(WORLDS).filter((w) => w !== 'world').flatMap((w) => [...(WORLD_DEFS[w].races || []), ...WORLDS[w].flatMap((r) => [...(r.map.races || []), ...(r.map.events || [])])].map((r) => r.id).concat(jobsIn(w).map((j) => j.id), WORLDS[w].filter((r) => r.map.modes?.hill).map((r) => `kingofhill-${r.id}`)));
   assert.deepEqual(ids.filter((id) => !NEEDS.has(id)), []);
   assert.deepEqual([...NEEDS.keys()].filter((id) => !ids.includes(id)), [], 'and nothing is left of what is gone');
 });
 
-test('a stock Thar is told it is ready, or on tyres let down, or what it lacks', () => {
+test('a stock Thar is told it is ready, or on tyres let down, or what it lacks, or what else to expect', () => {
   assert.equal(raceReady(e('iceroad'), 'thar').state, 'ready');
   const air = raceReady(e('powderbowl'), 'thar'); assert.equal(air.state, 'air'); assert.equal(air.psi, 14); assert.match(air.say, /14 psi/);
-  const fit = raceReady(e('black'), 'thar'); assert.equal(fit.state, 'fit'); assert.match(fit.say, /Wants 35" mud-terrains, lockers front and rear/); assert.ok(fit.psi <= 10);
-  assert.match(raceReady(e('theslurry'), 'thar').say, /winch/);
-  assert.equal(raceReady(e('black'), 'm4csl').state, 'road'); assert.equal(raceReady(e('northcoast'), 'thar'), null);
+  const fit = raceReady(e('timberdrag'), 'thar'); assert.equal(fit.state, 'fit'); assert.match(fit.say, /Wants 35" mud-terrains, lockers front and rear/); assert.ok(fit.psi <= 10);
+  assert.match(raceReady(e('theslurry'), 'thar').say, /winch/); assert.match(raceReady(e('inchworm'), 'thar').say, /walking pace/);
+  assert.equal(raceReady(e('timberdrag'), 'm4csl').state, 'road'); assert.equal(raceReady(e('northcoast'), 'thar'), null);
 });
 
 test('fitted for a race a truck is ready for it, has lost nothing it had, and asks for nothing more', () => {

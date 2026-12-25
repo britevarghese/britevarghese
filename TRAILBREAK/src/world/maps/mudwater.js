@@ -115,7 +115,7 @@ export const MUDWATER = stretch({
     { id: 'drownedroad', kind: 'rally', name: 'The Drowned Road', desc: 'East through the flooded wood: keep a steady bow wave and find the bed by its dead trees.',
       trail: 'Drowned Road', from: [400, 400], to: [930, 140], cps: 5, r: 10, par: { gold: 120, silver: 145, bronze: 180 }, prize: 1.5 },
     { id: 'swallowloop', kind: 'rally', name: 'Swallow Loop', desc: 'Round the deepest bogs in Mudwater. Bring a winch.',
-      trail: 'Swallow Loop', cps: 6, r: 10, par: { gold: 150, silver: 185, bronze: 235 }, prize: 2.4 },
+      trail: 'Swallow Loop', cps: 6, r: 10, par: { gold: 175, silver: 205, bronze: 235 }, prize: 2.4 },
   ],
   modes: { arena: { x: 94, z: 639, yaw: 0 }, hill: { x: KNOLL.x - 6, z: KNOLL.z - 6, r: 16, name: 'Tower Knoll' }, hillStart: [564, 475] },
   gen: graded([], {

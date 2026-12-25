@@ -144,9 +144,9 @@ export const TAILINGS = stretch({
   ],
   races: [
     { id: 'theslurry', kind: 'rally', name: 'The Slurry', desc: 'Five hundred metres over the pond. The crust holds a man. It does not hold a truck.',
-      trail: 'The Slurry', from: [-170, -66], to: [-690, -84], cps: 5, r: 11, par: { gold: 170, silver: 280, bronze: 480 }, prize: 6 },
+      trail: 'The Slurry', from: [-170, -66], to: [-690, -84], cps: 5, r: 11, par: { gold: 200, silver: 280, bronze: 480 }, prize: 6 },
     { id: 'highwall', kind: 'rally', name: 'Highwall', desc: 'From the lake in the bottom of the pit to the rim, straight up through five benches.',
-      trail: 'Highwall', cps: 4, r: 10, par: { gold: 70, silver: 110, bronze: 220 }, prize: 4.5 },
+      trail: 'Highwall', cps: 4, r: 10, par: { gold: 85, silver: 110, bronze: 220 }, prize: 4.5 },
     { id: 'floodedcut', kind: 'rally', name: 'Flooded Cut', desc: 'Eight hundred metres of slot full of water, a truck and a half wide. No way to turn round.',
       trail: 'Flooded Cut', from: [720, 420], to: [800, -400], cps: 5, r: 9, par: { gold: 150, silver: 220, bronze: 350 }, prize: 4 },
   ],

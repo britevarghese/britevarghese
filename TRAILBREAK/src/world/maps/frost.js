@@ -21,6 +21,6 @@ export const FROST = {
   start: 'glasslake', dealer: GLASSLAKE.dealer, atmosphere: GLASSLAKE.atmosphere,
   races: [
     { id: 'laketosummit', kind: 'rally', name: 'Lake to Summit', desc: 'Across the ice from the landing, up through the forest and over Frostbite, and between the walls of the pass to Whitehorn Hut.',
-      via: [[-640, 70], [-130, -20], [600, -10], [600, -120], [470, -840], [260, -1024], [330, -1458], [186, -1864]], cps: 14, r: 12, par: { gold: 600, silver: 760, bronze: 1010 }, prize: 5 },
+      via: [[-640, 70], [-130, -20], [600, -10], [600, -120], [470, -840], [260, -1024], [330, -1458], [186, -1864]], cps: 14, r: 12, par: { gold: 710, silver: 840, bronze: 1010 }, prize: 5 },
   ],
 };

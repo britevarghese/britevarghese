@@ -135,11 +135,11 @@ export const MAW = stretch({
   ],
   races: [
     { id: 'drownroad', kind: 'rally', name: 'Drown Road', desc: 'The easy one. Round the south of the basin and over the river to the red hills, most of it under water.',
-      trail: 'Drown Road', from: [-560, -110], to: [830, 150], cps: 7, r: 10, par: { gold: 300, silver: 380, bronze: 520 }, prize: 2.4 },
+      trail: 'Drown Road', from: [-560, -110], to: [830, 150], cps: 7, r: 10, par: { gold: 325, silver: 385, bronze: 520 }, prize: 2.4 },
     { id: 'thethroat', kind: 'rally', name: 'The Throat', desc: 'Straight across the Maw. Nothing under you for six hundred metres. No shame in the winch.',
-      trail: 'The Throat', from: [-420, -60], to: [470, -48], cps: 5, r: 11, par: { gold: 330, silver: 480, bronze: 780 }, prize: 6 },
+      trail: 'The Throat', from: [-420, -60], to: [470, -48], cps: 5, r: 11, par: { gold: 350, silver: 480, bronze: 780 }, prize: 6 },
     { id: 'hungrymile', kind: 'rally', name: 'Hungry Mile', desc: 'Down the drowned valley, knee deep, with two bogs under the water where you can\'t see them.',
-      trail: 'Hungry Mile', from: [-260, 350], to: [-800, 430], cps: 6, r: 10, par: { gold: 210, silver: 300, bronze: 450 }, prize: 4 },
+      trail: 'Hungry Mile', from: [-260, 350], to: [-800, 430], cps: 6, r: 10, par: { gold: 285, silver: 335, bronze: 450 }, prize: 4 },
   ],
   modes: { arena: { x: -130, z: 560, yaw: 0 }, hill: { x: BREAKER.x - 2, z: BREAKER.z - 2, r: 16, name: 'Breaker Hill' }, hillStart: [20, 455] },
   gen: graded([], {

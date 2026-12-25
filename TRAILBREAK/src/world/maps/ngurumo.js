@@ -105,10 +105,10 @@ export const NGURUMO = stretch({
     { id: 4, name: 'Old Baobab', x: -716, z: -40 }, { id: 5, name: 'Escarpment Top', x: 246, z: -824 }, { id: 6, name: 'Fever Trees', x: -424, z: 160 }, { id: 7, name: 'East Pump', x: 706, z: -58 },
   ],
   races: [
-    { id: 'korongo', kind: 'rally', name: 'The Korongo', desc: 'Down the river. If you can hear it, you are too late.', trail: 'The Korongo', cps: 7, r: 10, par: { gold: 60, silver: 80, bronze: 105 }, prize: 2.8 },
+    { id: 'korongo', kind: 'rally', name: 'The Korongo', desc: 'Down the river. If you can hear it, you are too late.', trail: 'The Korongo', cps: 7, r: 10, par: { gold: 64, silver: 80, bronze: 105 }, prize: 2.8 },
     { id: 'simba', kind: 'rally', name: 'Simba Track', desc: 'Round the lions\' rocks. They will be on them.', trail: 'Simba Track', cps: 7, r: 11, par: { gold: 155, silver: 200, bronze: 270 }, prize: 2.3 },
     { id: 'cotton', kind: 'rally', name: 'Black Cotton', desc: 'A fast road over black soil. Look at the sky first.', trail: 'Black Cotton', cps: 7, r: 11, par: { gold: 155, silver: 195, bronze: 265 }, prize: 2.6 },
-    { id: 'escarpment', kind: 'rally', name: 'Escarpment', desc: 'Up the wall on what has come off it.', trail: 'Escarpment', cps: 6, r: 10, par: { gold: 165, silver: 210, bronze: 285 }, prize: 2.8 },
+    { id: 'escarpment', kind: 'rally', name: 'Escarpment', desc: 'Up the wall on what has come off it.', trail: 'Escarpment', cps: 6, r: 10, par: { gold: 260, silver: 305, bronze: 350 }, prize: 2.8 },
   ],
   modes: { arena: { x: -120, z: 760, yaw: 0 }, hill: { x: 246, z: -840, r: 16, name: 'Escarpment Top' }, hillStart: [31, -848] },
   // who lives here (src/game/wild/Wild.js). plains: African elephants, their ears and tusks the size they come

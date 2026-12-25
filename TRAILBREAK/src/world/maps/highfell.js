@@ -89,11 +89,11 @@ export const HIGHFELL = stretch({
     { id: 3, name: 'Peat Hags', x: -613, z: 328 }, { id: 4, name: 'The Shelf', x: -388, z: -18 }, { id: 5, name: 'Fell Gate', x: -160, z: 820 },
   ],
   races: [
-    { id: 'peathags', kind: 'rally', name: 'Peat Hags', desc: 'Across the moor, in and out of its black trenches. The heather holds; the peat does not.', trail: 'Peat Hags', cps: 7, r: 10, par: { gold: 205, silver: 250, bronze: 315 }, prize: 2.2 },
+    { id: 'peathags', kind: 'rally', name: 'Peat Hags', desc: 'Across the moor, in and out of its black trenches. The heather holds; the peat does not.', trail: 'Peat Hags', cps: 7, r: 10, par: { gold: 225, silver: 265, bronze: 315 }, prize: 2.2 },
     { id: 'shelfroad', kind: 'rally', name: 'Shelf Road', desc: 'Up across the scree on a ledge a truck wide.', trail: 'Shelf Road', cps: 6, r: 9, par: { gold: 340, silver: 415, bronze: 520 }, prize: 1.9 },
-    { id: 'summitpush', kind: 'rally', name: 'Over the Ice', desc: 'Across the frozen tarn and up the back of the cirque to the snow line.', trail: 'Tarn Track', cps: 6, r: 10, par: { gold: 310, silver: 380, bronze: 475 }, prize: 2.4 },
+    { id: 'summitpush', kind: 'rally', name: 'Over the Ice', desc: 'Across the frozen tarn and up the back of the cirque to the snow line.', trail: 'Tarn Track', cps: 6, r: 10, par: { gold: 330, silver: 390, bronze: 475 }, prize: 2.4 },
   ],
-  modes: { arena: { x: -172, z: 648, yaw: 0 }, hill: { x: TOP.x, z: TOP.z + 4, r: 16, name: 'High Fell Summit' }, hillStart: [-350, -604] },
+  modes: { arena: { x: -172, z: 648, yaw: 0 }, hill: { x: TOP.x, z: TOP.z + 4, r: 16, name: 'High Fell Summit' }, hillStart: [-350, -604], hillPar: { gold: 110, silver: 135, bronze: 175 } },
   gen: graded([], {
     track: unmade,
     plain: (x, z) => inTarn(x, z) < 1.2 || inMoor(x, z) < 0.95,

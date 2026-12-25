@@ -90,11 +90,11 @@ export const SANDSEA = stretch({
   ],
   races: [
     { id: 'crestline', kind: 'rally', name: 'Crest Line', desc: 'Eleven dunes, straight over. Lift at the crest, look, then commit.',
-      trail: 'Crest Line', cps: 8, r: 13, par: { gold: 220, silver: 275, bronze: 360 }, prize: 2.6 },
+      trail: 'Crest Line', cps: 8, r: 13, par: { gold: 260, silver: 310, bronze: 390 }, prize: 2.6 },
     { id: 'anvil', kind: 'trail', name: 'The Anvil', desc: 'From the gravel to the top of the great dune, once. Lose your speed and you start again.',
       trail: 'The Anvil', cps: 5, r: 13, par: { gold: 80, silver: 105, bronze: 150 }, prize: 2.2 },
     { id: 'bowls', kind: 'rally', name: 'The Bowls', desc: 'High on the walls and never through the bottom.',
-      trail: 'The Bowls', cps: 8, r: 13, par: { gold: 190, silver: 235, bronze: 310 }, prize: 2.6 },
+      trail: 'The Bowls', cps: 8, r: 13, par: { gold: 190, silver: 235, bronze: 355 }, prize: 2.6 },
   ],
   modes: { arena: { x: 60, z: 420, yaw: 0 }, hill: { x: ANVIL.x + 4, z: ANVIL.z + 4, r: 16, name: 'The Anvil' }, hillStart: [340, 75, 2.53], hillPar: { gold: 125, silver: 160, bronze: 210 } },
   gen: graded([], {

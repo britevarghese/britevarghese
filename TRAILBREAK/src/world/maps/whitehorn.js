@@ -101,11 +101,11 @@ export const WHITEHORN = stretch({
   ],
   races: [
     { id: 'whitehornpass', kind: 'rally', name: 'Whitehorn Pass', desc: 'From the trees to the hut between the snow walls. Every bend is polished.',
-      trail: 'Whitehorn Pass', from: [330, 860], to: [186, 184], cps: 6, r: 10, par: { gold: 130, silver: 160, bronze: 210 }, prize: 2 },
+      trail: 'Whitehorn Pass', from: [330, 860], to: [186, 184], cps: 6, r: 10, par: { gold: 220, silver: 260, bronze: 305 }, prize: 2 },
     { id: 'glacierrun', kind: 'rally', name: 'Glacier Run', desc: 'Off the pass, on to the ice, and up it to the foot of the summit.',
       trail: 'Glacier Road', cps: 6, r: 11, par: { gold: 170, silver: 215, bronze: 290 }, prize: 3 },
     { id: 'powderbowl', kind: 'rally', name: 'Powder Bowl', desc: 'Round the west slopes in snow to the bonnet. Let the tyres right down before you start.',
-      trail: 'Powder Bowl', cps: 6, r: 11, par: { gold: 240, silver: 310, bronze: 420 }, prize: 3.4 },
+      trail: 'Powder Bowl', cps: 6, r: 11, par: { gold: 260, silver: 310, bronze: 420 }, prize: 3.4 },
   ],
   modes: { arena: { x: 40, z: 640, yaw: 0 }, hill: { x: TOP.x + 2, z: TOP.z + 4, r: 16, name: 'Whitehorn Top' }, hillStart: [134, -462, -2.05] },
   gen: graded([], {

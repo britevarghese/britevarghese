@@ -134,13 +134,13 @@ export const REDBACK = stretch({
   ],
   races: [
     { id: 'timberdrag', kind: 'rally', name: 'Timber Drag', desc: 'Camp to the mill, over the river: every hole the log trucks ever dug.',
-      trail: 'Timber Drag', from: [-400, 60], to: [650, -500], cps: 7, r: 10, par: { gold: 330, silver: 420, bronze: 580 }, prize: 2.8 },
+      trail: 'Timber Drag', from: [-400, 60], to: [650, -500], cps: 7, r: 10, par: { gold: 365, silver: 430, bronze: 580 }, prize: 2.8 },
     { id: 'sevengullies', kind: 'rally', name: 'Seven Gullies', desc: 'Seven banks down, seven banks up, and no two with the same bottom.',
-      trail: 'Seven Gullies', from: [-590, 300], to: [350, 330], cps: 7, r: 9, par: { gold: 170, silver: 250, bronze: 420 }, prize: 6 },
+      trail: 'Seven Gullies', from: [-590, 300], to: [350, 330], cps: 7, r: 9, par: { gold: 235, silver: 275, bronze: 420 }, prize: 6 },
     { id: 'greasepole', kind: 'rally', name: 'Grease Pole', desc: 'Two hundred and fifty metres up wet clay. The way down is the same way, sooner.',
-      trail: 'Grease Pole', cps: 4, r: 10, par: { gold: 50, silver: 80, bronze: 160 }, prize: 4 },
+      trail: 'Grease Pole', cps: 4, r: 10, par: { gold: 160, silver: 190, bronze: 470 }, prize: 4 },
   ],
-  modes: { arena: { x: -760, z: 330, yaw: 0 }, hill: { x: TOP.x - 6, z: TOP.z + 8, r: 16, name: 'Redback Top' }, hillStart: [280, -560, -0.04] },
+  modes: { arena: { x: -760, z: 330, yaw: 0 }, hill: { x: TOP.x - 6, z: TOP.z + 8, r: 16, name: 'Redback Top' }, hillStart: [280, -560, -0.04], hillPar: { gold: 120, silver: 145, bronze: 180 } },
   gen: graded([], {
     track: unmade,
     noField: (x, z, r) => hyp(x - TOP.x, z - TOP.z) < 200 || hyp(x - ROPE.x, z - ROPE.z) < 170 || inSlip(x, z) < 1.4 || (Math.abs(z - 340) < 260 && x > -700 && x < 400),

@@ -650,13 +650,13 @@ puts you back at the last checkpoint passed, facing the next, while the clock ru
 | Four Camps | the Wilds | 9.4 km: The great circle: Mudwater Camp to Timberfall, over the red rock and across High Fell, and back down through the bogs to where you began | 25:00 / 30:50 / 39:10 |
 | Mudwater Run | Mudwater | 1.5 km: From the camp through the ford and north up the timber road to the edge of the fells: three deep bogs, no dry line | 4:00 / 4:50 / 6:00 |
 | The Drowned Road | Mudwater | 0.7 km: East through the flooded wood: keep a steady bow wave and find the bed by its dead trees | 2:00 / 2:25 / 3:00 |
-| Swallow Loop | Mudwater | 1.1 km: Round the deepest bogs in Mudwater. Bring a winch | 2:30 / 3:05 / 3:55 |
-| Timber Haul | Timberfall | 2.3 km: The length of the haul road: up from the flood plain, through the creek and over the high landing | 4:20 / 5:12 / 6:25 |
+| Swallow Loop | Mudwater | 1.1 km: Round the deepest bogs in Mudwater. Bring a winch | 2:55 / 3:25 / 3:55 |
+| Timber Haul | Timberfall | 2.3 km: The length of the haul road: up from the flood plain, through the creek and over the high landing | 4:55 / 5:50 / 6:40 |
 | Creekbed Crawl | Timberfall | 0.6 km: Up the bed of the creek, boulder to boulder. A crawl: each hard knock costs fifteen seconds | 4:40 / 5:40 / 7:00 |
-| Skidder Hill | Timberfall | 0.5 km: Straight up from the creek to the top of Baldy, the way the timber came down | 75 s / 1:30 / 1:55 |
-| Peat Hags | High Fell | 1.4 km: Across the moor, in and out of its black trenches. The heather holds; the peat does not | 3:25 / 4:10 / 5:15 |
+| Skidder Hill | Timberfall | 0.5 km: Straight up from the creek to the top of Baldy, the way the timber came down | 1:50 / 2:10 / 2:30 |
+| Peat Hags | High Fell | 1.4 km: Across the moor, in and out of its black trenches. The heather holds; the peat does not | 3:45 / 4:25 / 5:15 |
 | Shelf Road | High Fell | 2.0 km: Up across the scree on a ledge a truck wide | 5:40 / 6:55 / 8:40 |
-| Over the Ice | High Fell | 1.7 km: Across the frozen tarn and up the back of the cirque to the snow line | 5:10 / 6:20 / 7:55 |
+| Over the Ice | High Fell | 1.7 km: Across the frozen tarn and up the back of the cirque to the snow line | 5:30 / 6:30 / 7:55 |
 | The Narrows | Red Ledges | 1.2 km: Through the slot from the wash to the foot of the high shelf. A crawl: each hard knock costs fifteen seconds | 2:55 / 3:35 / 4:30 |
 | Fin Ride | Red Ledges | 1.8 km: Up and over the fins on the grip of bare rock | 3:50 / 4:40 / 5:50 |
 | Dune Run | Red Ledges | 1.6 km: Soft sand and slip faces: let the tyres down and keep it moving | 3:55 / 4:45 / 6:00 |
@@ -709,8 +709,9 @@ against the clock:
   from the match's start time.
 - **King of the Hill:** race to the rise (Meadow Rise on Ashwood, Reservoir Rise in Kerala, the Ghat Viewpoint on the coast:
   the satnav shows the way) and hold it: 45 s inside its ring with nobody else in it wins (contested, nobody's time
-  counts). Push them out! Every start is on a track, level, facing the way up it, and near enough that a truck fit for the
-  hill can win it in time (`test/grounds.mjs` hillFaults checks each).
+  counts). Push them out! The trucks line up nose to tail on the track, facing the way up it, near enough that one fit for the
+  hill can win it in time (`test/grounds.mjs` hillFaults checks all four places). They stood wherever was level within 27 m
+  before: some in the woods, some at the lip of a cliff.
 
 **Map builder** (Esc > Map builder, or Modes & races): build your own course on the map you are on, from a camera over
 it. Pick a prop from the palette (ramps, a big ramp, kickers, dirt mounds, shipping containers, crates, logs, log piles,
@@ -738,13 +739,28 @@ stock truck with a simple robot driver (`node` scripts against the real world an
 
 ## What a race needs
 
-Every race of the eleven off-road worlds was driven by the test driver in a stock Mahindra Thar: first as it comes, then with its
-tyres let down to 14 psi, then in better builds one after another, until one got round (`src/game/Kits.js`). Of the 71, 37 want nothing, 19 only
-soft tyres, two a size up with a lift, six a rock crawler, one sand tyres and a run at it, and six (all in Ultra Pro) a mud truck,
-five of those with the winch as well: the test driver does not winch, and those five it has not finished.
+Every race, delivery and King of the Hill of the eleven off-road worlds was driven by a test driver in a stock Mahindra Thar, on
+ground nobody had cut up yet: first as it comes, then with its tyres let down to 14 psi, then in better builds one after another
+(`src/game/Kits.js`). It goes about it as a player does: slows for a ledge, backs off and has another go when it sticks. What counts
+is getting there at two speeds of three without the winch or a roll, and in a race inside the bronze time as well; the winch comes
+out only where nothing else gets through. What it took:
+
+| | Nothing: a stock Thar | Tyres let down | A size up, a lift, a rear locker | A rock crawler | Sand tyres and a run at it | A mud build | A mud build and the winch |
+|---|---|---|---|---|---|---|---|
+| 73 races and dashes | 31 | 29 | 2 | 4 | 1 | 2 | 4 |
+| 35 deliveries, loaded | 20 | 11 | | | | | 4 |
+| 18 hills to hold | 13 | 3 | | | 1 | 1 | |
+
+Letting the tyres down is worth more than any part you can buy. Up the Korongo's dry sand the Thar takes 3:32 on road pressures and
+1:32 at 14 psi; bronze is 1:45. The one race that rolls every truck driven briskly is the Inchworm: take it at a walking pace.
+
+The medal times were checked the same way, with a Ford Ranger Raptor beside the Thar. 37 of the golds and 22 of the bronzes were
+tighter than either could drive, or as good as (the Rift's bronze was 2:05, and the best run of any truck 2:31). Gold is now a little under the best run, bronze a
+little over the Thar's in the build its card asks for (0.1.61).
 
 - The **Modes & races** card says how *your* truck stands: ready, ready on softer tyres, or what it is short of.
-- **Fit & start** puts what is missing on for that race alone. Your own build, and the air in your tyres, are back when you leave it.
+- **Fit & start** (for a delivery, **Fit & take**) puts what is missing on for that race or job alone. Your own build, and the air in
+  your tyres, are back when you leave it, or the load is off.
 - Tyres are let down for you at the line where a race wants it, and pumped up again after.
 
 A race that crosses several tracks is laid by waypoints (`src/game/Races.js`). Each is taken onto its track, the course never leaves

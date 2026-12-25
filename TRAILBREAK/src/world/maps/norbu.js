@@ -136,9 +136,9 @@ export const NORBU = stretch({
     { id: 4, name: 'The Slides', x: 392, z: 92 }, { id: 5, name: 'The Snout', x: -648, z: -640 }, { id: 6, name: 'Yak Meadow', x: 60, z: -324 }, { id: 7, name: 'Frozen Lake', x: 520, z: -752 }, { id: 8, name: 'Cairn Top', x: -60, z: -566 },
   ],
   races: [
-    { id: 'theloops', kind: 'rally', name: 'The Loops', desc: 'From the tea house to the pass: every bend a stop, and less of an engine at each.', trail: 'The Loops', cps: 9, r: 9, par: { gold: 335, silver: 425, bronze: 575 }, prize: 2.6 },
-    { id: 'balcony', kind: 'rally', name: 'The Balcony', desc: 'The shelf over the gorge. The rock is on your right; look at that.', trail: 'The Balcony', cps: 6, r: 8, par: { gold: 90, silver: 115, bronze: 160 }, prize: 2.4 },
-    { id: 'nala', kind: 'rally', name: 'Meltwater', desc: 'Up the river to where it comes out of the ice. Cross early: by noon it is over the bonnet.', trail: 'Nala Track', cps: 5, r: 9, par: { gold: 95, silver: 120, bronze: 160 }, prize: 2.4 },
+    { id: 'theloops', kind: 'rally', name: 'The Loops', desc: 'From the tea house to the pass: every bend a stop, and less of an engine at each.', trail: 'The Loops', cps: 9, r: 9, par: { gold: 380, silver: 450, bronze: 605 }, prize: 2.6 },
+    { id: 'balcony', kind: 'rally', name: 'The Balcony', desc: 'The shelf over the gorge. The rock is on your right; look at that.', trail: 'The Balcony', cps: 6, r: 8, par: { gold: 125, silver: 150, bronze: 185 }, prize: 2.4 },
+    { id: 'nala', kind: 'rally', name: 'Meltwater', desc: 'Up the river to where it comes out of the ice. Cross early: by noon it is over the bonnet.', trail: 'Nala Track', cps: 5, r: 9, par: { gold: 120, silver: 140, bronze: 175 }, prize: 2.4 },
     { id: 'frozenlake', kind: 'rally', name: 'Frozen Lake', desc: 'Over the pass, down into the snow, and across.', trail: 'Frozen Lake', cps: 7, r: 11, par: { gold: 95, silver: 120, bronze: 165 }, prize: 2.6 },
   ],
   modes: { arena: { x: 210, z: -210, yaw: 0 }, hill: { x: PASS.x, z: PASS.z + 6, r: 14, name: 'Norbu La' }, hillStart: [530, -124, -2.56] },
