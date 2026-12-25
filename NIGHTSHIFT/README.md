@@ -323,6 +323,10 @@ tools/dev/                language.mjs, mind.mjs, talk.mjs, voices.mjs, radio.mj
   the weather has (scattered cumulus on a clear day, a grey lid in the rain), drifting, lit by the sun
   or the moon - bright edges, grey bodies, orange against indigo at dusk - and fading into the haze
   at the horizon. Stars show in the gaps, and come out as the dusk goes.
+- **The sea and its shore:** the water mirrors the sky it lies under (`KeralaWorld.waterMaterial`: a few long
+  waves worked out in the shader, the ripples on them a picture laid twice). Along the coast each map tile finds
+  where its ground comes up through sea level and makes a beach there (`KeralaTile._beachSteps`): sand, the part the
+  waves have wetted, and surf running in. `node tools/dev/gfxcheck.mjs --steps beach` draws one.
 - **On the WebGPU renderer** the same look is node graphs (`src/renderer/NodeLook.js`: the cloud
   dome, the grass field's material, Kerala's ground, water and tree distances, ambient occlusion; `PostFXGPU.js`: the grade, with AgX as the
   renderer's tone mapping), since the shader text the WebGL materials are extended with never

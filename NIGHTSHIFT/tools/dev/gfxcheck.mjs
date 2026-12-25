@@ -57,6 +57,8 @@ const steps = [
   ['verylow', 'G.settings.graphics.ambientOcclusion = "auto"; G.applyGraphicsSettings(); await new Promise((r) => setTimeout(r, 400)); __step(5);'],
   ['high', 'G.settings.graphics.quality = "high"; G.applyGraphicsSettings(); await new Promise((r) => setTimeout(r, 400)); __step(5);'],
   ['ultra', 'G.settings.graphics.quality = "ultra"; G.applyGraphicsSettings(); await new Promise((r) => setTimeout(r, 400)); __step(5);'],
+  // (the sea, the surf and the sand: Payyambalam way, looking out from the beach)
+  ['beach', 'const W = G.world, x = 100896, z = 208600; G.player.place(x - 30, z, Math.PI / 2); W.prioritize?.([{ x, z }]); for (let i = 0; i < 400 && !(i > 20 && W.groundKnown(x, z, 200)); i++) { __step(2); await new Promise((r) => setTimeout(r, 30)); } G.env.setTimeMode("day"); G.camCtl.mode = 1; G.camCtl.snap(G.player); __step(30);'],
   ['evening', 'G.env.setTimeMode("evening"); G.env.setWeather("cloudy"); __step(30);'],
   ['night', 'G.env.setTimeMode("night"); G.env.setWeather("clear"); __step(30);'],
   ['rain', 'G.env.setTimeMode("day"); G.env.setWeather("heavy"); G.env.update(0, G.camera.position, true); __step(60);'],

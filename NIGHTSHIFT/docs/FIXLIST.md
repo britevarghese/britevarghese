@@ -1,4 +1,4 @@
-# NIGHTSHIFT fix list
+# VETTA: Kannur Nights - fix list
 
 Everything reported in play-testing, worked through one at a time. Each item is ticked when it is fixed and checked in
 the game. Newly found problems go at the end of their section.
@@ -62,6 +62,11 @@ the game. Newly found problems go at the end of their section.
   now where there's any room (12 tries: one hard knock, two light ones), and wait only in lanes too narrow for two
 
 ## Driving and vehicles
+- [x] The view behind the car, with a bus or a lorry close behind: the camera was past it or inside it, looking through its
+  windows. It rises to see over the roof, in its own time (tried with a bus, a lorry, a jeep and a car placed behind:
+  the car hidden all the time before, never once it has risen)
+- [x] The instruments and the little map were blurred on a sharp screen: sized while hidden behind the menu, 64 dots
+  across, and never again in the installed game
 - [x] On a phone (tools/dev/phone.mjs, a Pixel 7 held sideways): the welcome message gave the keyboard's keys (G, F,
   Q, M) and lay across the money and the clock; the garage could be reached only with G (not on the screen, not in
   the pause menu); the place under the minimap read 'KANNUR / KANNUR' in two lines over each other; the pause menu
@@ -542,6 +547,9 @@ the game. Newly found problems go at the end of their section.
   they'd meet was judged straight ahead of the player's bonnet, which missed the turn. Judged along the street now
 
 ## People
+- [x] Eyes: the crowd's heads had their body model's eyeballs, not their own - bulging, staring. Their own now. The
+  story's people have skin and hair of here (Leena, Rajan, Nandini), and Sajan and Unni are people of the wardrobe like
+  everyone else (always the same two)
 - [x] Clothing: men in plain shirts over dark trousers, khaki or a white mundu, black hair; women in sarees; no kurtas or western dress in crowds, drivers or riders
 - [x] More women: four saree models (two new: yellow and rose), and churidars (a kurta-coloured top over leggings) on the two women avatars; models with their origin at the waist now come out the right size
 - [x] Riders: helmets (riders wear baked helmets; the 'turban' was a helmet on the old kurta models, which no longer ride)
@@ -690,6 +698,27 @@ the game. Newly found problems go at the end of their section.
   People, police and you on foot stand on what one sees there (feet more than 6 cm off: 28 in 100 looks, now under 2)
 
 ## Roads and world
+- [x] The coast (looked at in the running game, from a beach and from a boat):
+  - ground stood metres up out of the sea, painted sea-green: a survey point in the sea that read over 4 m (a cliff, a
+    headland; the survey is 62 m between points) was taken for a hill lake's and sunk only 2.2 m. 25,271 points on 356 of
+    the 367 coast tiles with roads. The sea bed is below sea level everywhere now
+  - the sea mirrored the surroundings painted for the cars' paint, a town's roofs in oblongs across open water: it mirrors
+    the sky it lies under now (the horizon toward the sun and away from it, and overhead). Black dots stood in the sun's
+    glitter (the glint too sharp for the picture's numbers), and bands crossed the far water (waves finer than a pixel)
+  - no beach: land ended in a ruled line. Sand along the sea's shore, darker where the waves have wetted it, and surf
+    running in; found from where the ground really comes up through sea level, not where the map draws the coast
+  - boats and a car going under took the water's height from the survey: a boat off a headland sailed in the air
+  - every road on those 356 tiles gone over before and after (12,076 km): the same (steps over 12 / 20 cm 36 / 6 before,
+    35 / 6 after; none under water). Drawn on both renderers; the boat ride's own test passes. Feet by the road measured
+    against the ground as drawn: 1,404 of 1,424 places within 3 cm; the 20 others 5 to 56 cm out, at kerbs and road edges
+- [x] On the WebGPU renderer a car could show its dark inside through its paint in stripes, 100 km and more up the map: the
+  card worked out each part's place from the camera in short numbers, a centimetre or two out. Worked out in doubles
+  now, as WebGL has it (three.js has a switch for it)
+- [x] And on WebGPU, for the first game hour, grass black and cars dull wherever the sky's light should reach: three.js
+  makes a blurred copy of the surroundings the first time something uses it, which was the shaders' warm-up while the
+  game loads, and there it came out black and was kept. Made again by the first frame that is really drawn
+- [x] The rings on the ground at a mission, race, garage, shop or job were slabs of colour up to 1.5 m wide (a race's start
+  painted a whole junction blue): one thin line with a faint glow inside it
 - [x] The game hung for a moment every so often while driving: building each new 2 km piece of the map ran some
   steps in one go (grading the roads up to 0.7 s, the ground maps 0.2 s, merging a district's walls 0.1 s, the
   street edges 0.25 s, the lanes kept clear of walls 0.1 s). They pause every few milliseconds now and the world

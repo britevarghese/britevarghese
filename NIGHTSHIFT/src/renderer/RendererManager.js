@@ -66,6 +66,9 @@ export class RendererManager {
       try {
         const WGPU = await import('three/webgpu');
         const r = new WGPU.WebGPURenderer({ antialias: preset.antialias === 'msaa', powerPreference: 'high-performance' });
+        // (each thing's place as the camera sees it worked out here, in doubles, as WebGL has it: the map runs to 200 km, and
+        // worked out on the card a car's parts came a centimetre or two apart - its inside showing through in stripes)
+        r.highPrecision = true;
         await r.init();
         if (!r.backend?.isWebGPUBackend) throw new Error('WebGPU backend unavailable (fell back to WebGL inside WebGPURenderer)');
         // (its share of the look: what the WebGL materials are extended with in shader text, as node graphs)
@@ -182,6 +185,10 @@ export class RendererManager {
     // count every pass of the frame (post-processing renders several times per frame)
     const info = this.renderer.info;
     if (info) { info.autoReset = false; info.reset?.(); }
+    // (WebGPU: what shiny and matt things alike are lit by from all round is a blurred copy three makes of the surroundings
+    // the first time they're used. That was the shaders' warm-up as the game loads: made there it came out black, and was
+    // kept - grass black, cars dull till the next game hour's. Made again by the first frame that is really drawn)
+    const E = scene.environment; if (E && this.backend === 'webgpu' && !(this._envs ||= new WeakSet()).has(E)) { this._envs.add(E); E.needsPMREMUpdate = true; }
     if (this.post) this.post.render(dt, this.fx);
     else this.renderer.render(scene, camera);
     // (what the cars reflect, for the next frame; after the main view, which has just made the shadow maps it reads)

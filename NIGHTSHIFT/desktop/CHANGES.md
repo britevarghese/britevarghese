@@ -1,3 +1,11 @@
+## 1.2.0
+
+- **A real coast:** sandy beaches and surf, a sea that mirrors the sky, and no more land standing up out of the water.
+- **People look like people from here:** skin, hair and clothes, and the staring eyes in the crowd are gone.
+- **You can see your car** when a bus stops right behind you.
+- **On laptops with two graphics chips:** no more black grass, dull cars or stripes in the paint.
+- **Sharp instruments and map**, and thin rings on the ground instead of thick ones.
+
 ## 1.1.0
 
 - **The radio talks.** A host for each station, adverts for shops that don't exist, and news that has heard what you did.
