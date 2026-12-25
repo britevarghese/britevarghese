@@ -114,7 +114,7 @@ export const NORBU = stretch({
   // (metres above the sea at y = 0: the tea house stands at 4,750 m, the pass at 5,000)
   altitude: 4600,
   station: { x: TEA.x, z: TEA.z, name: 'Norbu Tea House' }, spawn: { x: TEA.x + 20, z: TEA.z + 30, yaw: Math.PI / 2 }, dealer: 'Norbu Tea House',
-  sheer: 14, baseHeight: norbuGround, roughOf: () => 0.35, tint, tintRange: 2.2, rockTint: true, snowLine: 398, snowLineAt: snowAt, powder, trodden: 1.2, grip: { ice: 1.3 },
+  sheer: 14, baseHeight: norbuGround, roughOf: () => 0.35, tint, tintRange: 2.2, rockTint: true, snowLine: 398, snowLineAt: snowAt, powder, trodden: 0.15, grip: { ice: 1.3 },
   farWoods: 0, trailWoods: false, bareTracks: true, under: null, litter: [0, 0, 0.1], farLand: [0.6, 0.61, 0.64],
   crossings: true, mudTracks: 0.05, puddles: 1, mudFields: 0, rockRelief: true, tors: 6, talus: 1, looseRocks: 8, rockFields: 0.8, dustiness: 0.9, windDir: [0.93, -0.36],
   pads: { ...WILD.pads, tent: 5, gompa: 26, chorten: 4, mani: 4, prayers: 0, mast: 5 },

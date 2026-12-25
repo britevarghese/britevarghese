@@ -119,21 +119,32 @@ export function runPrize(event, medal, before) {
  * boulders), else in a second row. [{ x, z, yaw }] for up to four trucks; the first is the start itself.
  */
 export function gridFor(world, event) {
-  const { x, z, yaw } = event.start, fx = Math.sin(yaw), fz = Math.cos(yaw), rx = fz, rz = -fx;
-  const ok = (px, pz) => {
-    const h = world.terrain(px, pz), sl = Math.hypot(world.terrain(px + 2, pz) - world.terrain(px - 2, pz), world.terrain(px, pz + 2) - world.terrain(px, pz - 2)) / 4;
-    if (sl > 0.3 || world.water(px, pz) > h - 0.1) return false;
-    if (world.treesNear && world.treesNear(px, pz, 3.5, []).some((t) => Math.hypot(t.x - px, t.z - pz) < 3.5)) return false;
-    return !(world.boulders || []).some((b) => Math.hypot(b.x - px, b.z - pz) < Math.max(b.rx, b.rz) + 2);
+  const { x, z, yaw } = event.start, fx = Math.sin(yaw), fz = Math.cos(yaw), rx = fz, rz = -fx, tmp = [];
+  // how bad a place is to pull away from (0: none better): under water, against a tree or a rock or with one in front, on a
+  // slope or facing a bank, in ground it would sink in (beside a narrow track that is snow to the axles, or a bog)
+  const bad = (px, pz) => {
+    const h = world.terrain(px, pz), on = (a, b) => world.terrain(px + fx * a + rx * b, pz + fz * a + rz * b);
+    if (world.water(px, pz) > h - 0.1) return 20;
+    let q = Math.max(0, Math.abs(on(2, 0) - on(-2, 0)) / 4 - 0.12) * 20 + Math.max(0, Math.abs(on(0, 1.5) - on(0, -1.5)) / 3 - 0.12) * 20 + Math.max(0, Math.abs(h - (on(2, 1) + on(2, -1) + on(-2, 1) + on(-2, -1)) / 4) - 0.12) * 12;
+    for (let d = 3; d <= 9; d += 1.5) q += Math.max(0, (on(d + 1.5, 0) - on(d, 0)) / 1.5 - 0.22) * 6;
+    for (const d of [0, 3, 6]) {
+      const g = world.surfaceAt?.(px + fx * d, pz + fz * d), soft = g?.sink ? Math.min(g.maxSink * 2, (200 / g.sink) * (world.softness?.(px + fx * d, pz + fz * d) ?? 1)) : 0;
+      q += Math.max(0, soft - 0.1) * 6;
+    }
+    // (two metres either side of its nose, eight ahead)
+    const ahead = (ox, oz, r) => { const u = (ox - px) * fx + (oz - pz) * fz, w = Math.abs((ox - px) * rx + (oz - pz) * rz); return w < 1.3 + r && u > -3 && u < 8; };
+    if (world.treesNear && world.treesNear(px, pz, 9, tmp).some((t) => Math.hypot(t.x - px, t.z - pz) < 3.5 || ahead(t.x, t.z, t.r || 0.2))) q += 5;
+    if ((world.boulders || []).some((b) => { const r = Math.max(b.rx, b.rz); return Math.hypot(b.x - px, b.z - pz) < r + 2 || ahead(b.x, b.z, r); })) q += 5;
+    return q;
   };
-  const slots = [[0, 0], [4.5, 0], [-4.5, 0], [9, 0], [-9, 0], [0, -9], [4.5, -9], [-4.5, -9], [0, -18], [4.5, -18], [-4.5, -18]];
+  // the front row, side by side; the rows behind it. A run's have to be behind its line; a party mode's may be anywhere about
+  // the middle
+  const about = event.kind === 'zone' || event.kind === 'hill';
+  const slots = [[0, 0], [4.5, 0], [-4.5, 0], [9, 0], [-9, 0], [0, -9], [4.5, -9], [-4.5, -9], [0, -18], [4.5, -18], [-4.5, -18], [9, -9], [-9, -9], [0, -27]];
+  if (about) for (const r of [9, 18, 27]) for (const [i, k] of [[0, 1], [1, 1], [-1, 1], [1, 0], [-1, 0], [1, -1], [-1, -1]]) slots.push([i * r, k * r]);
+  const places = slots.map(([side, back], i) => { const px = x + rx * side + fx * back, pz = z + rz * side + fz * back; return { x: px, z: pz, yaw, q: Math.round(bad(px, pz)) + i * 0.01 - (i === 0 && !about ? 1.5 : 0) }; }).sort((p, q) => p.q - q.q);
   const out = [];
-  for (const [side, back] of slots) {
-    const px = x + rx * side + fx * back, pz = z + rz * side + fz * back;
-    if (!out.length || ok(px, pz)) out.push({ x: px, z: pz, yaw });
-    if (out.length === 4) break;
-  }
-  while (out.length < 4) out.push({ x: x - fx * 9 * out.length, z: z - fz * 9 * out.length, yaw });
+  for (const p of places) { if (out.every((o) => Math.hypot(o.x - p.x, o.z - p.z) > 4.2)) out.push({ x: p.x, z: p.z, yaw }); if (out.length === 4) break; }
   return out;
 }
 

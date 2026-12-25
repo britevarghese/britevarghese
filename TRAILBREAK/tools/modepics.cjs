@@ -79,7 +79,7 @@ const SETTLE_MS = 6000, SETTLE_FRAMES = 12, BUDGET = 400;
         // (7 m down the course from its start line: the banner behind the truck, the truck's face to the camera)
         // (but in the Wilds and on the Coast, races half way round, in the thick of it)
         const G = e.gates, m = G.length >> 1, mid = !['wilds', 'world'].includes(g.world.map.id) && e.kind === 'rally' && G[m + 1];
-        const s = mid ? { ...G[m], yaw: Math.atan2(G[m + 1].x - G[m].x, G[m + 1].z - G[m].z) } : e.start, yaw = s.yaw ?? 0, d = mid ? 0 : 7;
+        const s = mid ? { ...G[m], yaw: Math.atan2(G[m + 1].x - G[m].x, G[m + 1].z - G[m].z) } : e.kind === 'zone' || e.kind === 'hill' ? g.events.gridOf(e)[0] : e.start, yaw = s.yaw ?? 0, d = mid || e.kind === 'hill' ? 0 : 7;
         if (v.winch.attached) v.detachWinch();
         v.place(g.world, s.x + Math.sin(yaw) * d, s.z + Math.cos(yaw) * d, yaw);
       }

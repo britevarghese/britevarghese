@@ -18,6 +18,16 @@ const fmt = (t) => (t < 60 ? `${t.toFixed(1)} s` : clock(t));
 export const kindOf = (e) => (e.kind === 'circuit' ? `Circuit · ${e.laps} laps` : e.kind === 'rally' ? `Rally · ${(e.length / 1000).toFixed(1)} km` : e.kind === 'slalom' ? 'Trials'
   : e.kind === 'trail' ? 'Hill climb' : e.kind === 'zone' ? 'Party mode · last truck in' : e.kind === 'hill' ? 'Party mode · hold the hill' : 'Dash');
 
+/** Whether a course is mostly through ground too deep and loose for road pressure. */
+export function deepCourse(world, e) {
+  const L = e.line?.length ? e.line : [e.start], step = Math.max(1, Math.floor(L.length / 24)); let deep = 0, n = 0;
+  for (let i = 0; i < L.length; i += step) {
+    const x = L[i].x ?? L[i][0], z = L[i].z ?? L[i][1], g = world.surfaceAt(x, z); n++;
+    if ((world.softness?.(x, z) ?? 1) > (g.name === 'snow' ? 2 : g.name === 'sand' ? 1.5 : Infinity)) deep++;
+  }
+  return deep > n * 0.4;
+}
+
 export class EventPlay {
   constructor(game) {
     this.g = game;
@@ -151,8 +161,19 @@ export class EventPlay {
     this.lastEvent = e;
     this.hold = true;
     this.lastCount = null;
+    this.airForDeep(e);
     this.giveUpT = 0;
     this.g.course?.setActive(e, 0);
+  }
+
+  /**
+   * A race through ground nobody has driven (deep snow, loose dunes, for most of its course) is not to be moved in at road pressure: the tyres are let down at its line, as anyone there would.
+   */
+  airForDeep(e) {
+    const W = this.g.world, v = this.g.vehicle, min = v.spec.tyre.minPsi || 14;
+    if (v.psiTarget <= min + 0.5 || !deepCourse(W, e)) return;
+    v.psiTarget = min; v.setPressure(min);
+    this.g.hud.toast(`Deep, loose ground: your tyres are let down to ${min} psi for it`, false, 6);
   }
 
   /** The map builder's race (a layout with a start line and checkpoints), or none: in the list as 'custom'. */

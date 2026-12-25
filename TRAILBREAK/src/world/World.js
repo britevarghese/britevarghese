@@ -40,6 +40,9 @@ import { PROP_TYPES, propTop, paintAt, reach, settle } from '../game/Props.js';
 import { boardsTop } from '../game/Boards.js';
 import { growYoung, placeRoadside, placedObstacles, trunkCap, WINCH_CAP } from './Breakables.js';
 
+// a track through deep snow or sand: packed this far from the middle of it, as deep as beside it from there (m); and round a
+// camp, from its middle and from where its trucks stand
+const TROD = [2.4, 5], YARD = [36, 56];
 const OB_CELL = 16;          // obstacle (tree, post) grid cell (m)
 const BO_CELL = 8;           // boulder grid cell (m)
 const LOG_CELL = 4;          // log grid cell (m)
@@ -429,16 +432,24 @@ export class World {
 
   /**
    * How deep and light the snow lies at (x, z), against wind-packed snow's 1 (map.powder: a number, or how it lies by
-   * place; or the sand of a desert, map.loose saying which ground it is): a tyre sinks in it the deeper, as in a map's soft mud. A track through it is trodden: packed down its line.
+   * place; or the sand of a desert, map.loose saying which ground it is): a tyre sinks in it the deeper, as in a map's soft mud. A track through it
+   * is trodden (map.trodden: packed snow, under 1), and so is its camp's yard (map.yard, or as its tracks are).
    */
   powderAt(x, z) {
-    const P = this.map.powder;
+    const M = this.map, P = M.powder;
     if (!P) return 1;
-    let p = typeof P === 'function' ? this.powderGrid(P, x, z) : P;
-    if (p <= 1) return 1;
+    let p = Math.max(1, typeof P === 'function' ? this.powderGrid(P, x, z) : P);
+    const ease = (t, low) => { const u = Math.min(1, Math.max(0, t)); return low + (p - low) * u * u * (3 - 2 * u); };
     const h = this.worn?.nearest(x, z);
-    if (h && h.d < 3.6 && !this.map.unbroken?.includes(this.worn.lines[h.t].name)) { const t = Math.max(0, h.d - 1.7) / 1.9, low = this.map.trodden || 1; p = low + (p - low) * t * t * (3 - 2 * t); }
-    return Math.max(1, p);
+    if (h && h.d < TROD[1] && !M.unbroken?.includes(this.worn.lines[h.t].name)) p = Math.min(p, ease((h.d - TROD[0]) / (TROD[1] - TROD[0]), M.trodden || 1));
+    // (and a camp's yard is driven over all day: trucks started in snow to their doors there, and never moved)
+    // (and the ground before the doors of a garage, where one is handed over)
+    const Y = this._yards ||= [M.spawn, M.station, ...(M.landmarks || []).filter((L) => /garage|station|dealer/.test(L.type || '')).map((L) => ({ x: L.x + 14 * Math.sin(L.yaw || 0), z: L.z + 14 * Math.cos(L.yaw || 0) }))].filter(Boolean);
+    for (const y of Y) {
+      const dx = x - y.x, dz = z - y.z; if (Math.abs(dx) > YARD[1] || Math.abs(dz) > YARD[1]) continue;
+      p = Math.min(p, ease((Math.hypot(dx, dz) - YARD[0]) / (YARD[1] - YARD[0]), M.yard ?? M.trodden ?? 1));
+    }
+    return p;
   }
 
   /**

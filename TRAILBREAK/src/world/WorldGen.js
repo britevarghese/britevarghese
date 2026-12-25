@@ -720,10 +720,11 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
     if (tpM[p] && tpK[p] === 1 && d < width + 1.5) h -= 0.05 + (d < width && !worn ? 0.1 * Math.exp(-(((d - 0.8) / 0.35) ** 2)) : 0);
     else if (tpM[p] && d > width && d < width + 3) h -= 0.06;
     // (a track through deep snow, tr.bank m: what the plough threw out of it or the wheels pressed down in it stands along
-    // either side, in heaps where a plough has been)
+    // either side, in heaps where a plough has been; and none across the yard the trucks start in, M.spawn)
     if (tpP[p] && d > width) {
       const q = d - width, i = idx % N, k = (idx - i) / N, high = tpP[p] > 0.4;
-      h += tpP[p] * smoothstep(-0.3, 1.3, q) * smoothstep(high ? 4 : 5, high ? 1.5 : 1.6, q) * (0.7 + 0.6 * vnoise((GRID_ORIGIN + i * RES) / 2.7, (GRID_ORIGIN + k * RES) / 2.7, S + 371));
+      const yard = M.spawn ? smoothstep(26, 46, hyp(GRID_ORIGIN + i * RES - M.spawn.x, GRID_ORIGIN + k * RES - M.spawn.z)) : 1;
+      h += yard * tpP[p] * smoothstep(-0.3, 1.3, q) * smoothstep(high ? 4 : 5, high ? 1.5 : 1.6, q) * (0.7 + 0.6 * vnoise((GRID_ORIGIN + i * RES) / 2.7, (GRID_ORIGIN + k * RES) / 2.7, S + 371));
     }
     if (riverD(idx) < riverHalf(idx) && !tpB[p]) h = Math.min(h, riverLvl(idx) - (tpF[p] !== undefined ? tpF[p] - 0.05 : 0.3));   // keep fords wet
     H[idx] = h;

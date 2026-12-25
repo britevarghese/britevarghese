@@ -1862,19 +1862,24 @@ powder nobody has driven.
 - **Ice** grips about a tenth of what tarmac does. Measured on the game's own physics, a Thar stops from 40 km/h on the lake in 69 m
   on all-terrains, 48 m on winter tyres, 34 m on studs, 29 m in chains. From a standstill it climbs 8% of ice on all-terrains, 16% on
   studs, 20% in chains; on packed snow 25%, 35% and 40% (`test/winter.test.mjs` keeps the order of it).
-- **Snow** lies by the wind: thin on the backs, deep in the lee (`snowland.js drifted`, `World.powderAt`), trodden hard on the tracks. A
-  truck sinks in it by what its tyres press on it with: in snow five times as loose as it packs, a stock Thar goes nowhere at 30 psi
-  and floats off at 6 (**P** lets the tyres down).
+- **Snow** lies by the wind: thin on the backs, deep in the lee (`snowland.js drifted`, `World.powderAt`). A track is packed hard, and so
+  is a camp's yard and the ground before a garage's doors: a tyre goes in a centimetre or two there, and every one of the 32 cars drives
+  off from its place as it comes from the maker (`test/starts.test.mjs`). (Until 0.1.58 the yards lay as deep as the slopes and even
+  packed snow took a tyre 20 cm in: hardly a truck, and no road car, could leave the camp.) Off the tracks a truck sinks by what its
+  tyres press on the snow with: a stock Thar crosses snow three times as loose as it packs at 30 psi and is stopped by four; let down to
+  14 (**P**) before it goes in it drives through six. Stuck in it, **P** (or the *Stuck?* panel's button) digs the wheels out and lets
+  the tyres down in one.
 - **Tyres for it** (`src/physics/Upgrades.js` TREADS, in the garage under Suspension and tyres): *winter* (siped), *studded winter*,
   *snow chains* (best on snow and ice, slow and rough anywhere else, not made for more than 50 km/h) and, for the dunes, a *sand tyre*.
-  They are drawn as they are: the sipes, the studs, the chains' links.
+  They are drawn as they are: the sipes, the studs, the chains' links. A car that arrives in Frostline on road tyres is lent studded
+  ones by the camp for as long as it is there (`src/game/Lent.js`); its own build stays as it was. Road cars can be fitted with them too.
 - Its bad weather is snow, not rain (a world's `storm`). The snow's drifts, ripples and glitter and the ice's cracks and depth are
   drawn by `src/render/Terrain.js`; the snow-laden spruce is made by `tools/snowtrees.py`.
 
 Every track has been driven end to end by the test driver. Whitehorn's in a Thar (Overlander build) in chains at 12 psi with no
 winch, all but the Blue Wall, which took a Wrangler (Rock crawler build) in chains and a run at it; Glass Lake's three wildest
 (Pressure Ridge, Overflow, Unbroken) in that Wrangler at 9 psi, the last two with three or four pulls of the winch; its easy ones on
-winter tyres. No person has driven any of them yet.
+winter tyres. Untouched snow (the races Unbroken and Powder Bowl) starts with the tyres let down for you.
 
 ## Sunhammer: the desert
 

@@ -184,9 +184,9 @@ export const EV_TRANS = TRANSMISSIONS.findIndex((t) => t.type === 'direct');
 /** A gearbox by its short name (TRANSMISSIONS index). */
 export const transIndex = (short) => TRANSMISSIONS.findIndex((t) => t.short === short);
 /** What a road car can take (its `only`, with its tyre sizes): a 2" lift at most (a safari build), its own treads and
- *  an all-terrain, its forged wheels, no low range, no lockers, snorkel, armour or light bar, the road gearboxes. */
+ *  an all-terrain, and for the winter siped, studded or chained ones, its forged wheels, no low range, no lockers, snorkel, armour or light bar, the road gearboxes. */
 export const ROAD_ONLY = {
-  lift: [0, 1], tread: [3, 4, 0], wheels: [3], tcase: [0], diffs: [0, 1], intake: [0], winch: [0], armor: [0], lights: [0],
+  lift: [0, 1], tread: [3, 4, 0, 6, 7, 8], wheels: [3], tcase: [0], diffs: [0, 1], intake: [0], winch: [0], armor: [0], lights: [0],
   trans: TRANSMISSIONS.map((t, i) => (t.road ? i : -1)).filter((i) => i >= 0),
 };
 

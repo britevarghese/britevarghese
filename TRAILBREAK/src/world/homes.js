@@ -92,6 +92,8 @@ function clear(world, x, z, yaw, tmp) {
   }
   const [a, b, d, e] = corners.map((q) => q[2]);
   if (Math.abs((a + b - d - e) / 9.2) > 0.12 || Math.abs((a + d - b - e) / 4.4) > 0.1) return false;
+  // (nor astride a ridge or a ditch: the wall a snow plough leaves, level end to end, held a truck up by its belly)
+  if (Math.abs(world.height(x, z) - (a + b + d + e) / 4) > 0.18) return false;
   if (world.surfaceAt(x, z).name === 'mud') return false;
   if (world.treesNear(x, z, 3.6, tmp).length) return false;
   return !world.landmarks.some((L) => Math.hypot(L.x - x, L.z - z) < 9);

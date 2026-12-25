@@ -862,6 +862,12 @@ export class Vehicle {
           bt[dw > 0 ? k : k + 1] += Math.min(cap, (a - BLD_A) * BLD_K); this.bldOn = true;
         }
       }
+      // (and with an open centre diff, one axle spinning away from the other: both its wheels held, and the centre diff sends
+      // the torque to the axle with grip. A G-class on snow spun its back wheels and never turned its front ones)
+      if (dtr.drive === 'awd' && this.spec.tc && dtr.t.centreLock && !dtr.lockCentre) {
+        const W = this.wheels, da = (dtr.gear < 0 ? -1 : 1) * (W[0].omega + W[1].omega - W[2].omega - W[3].omega) / 2, a = Math.abs(da), k = da > 0 ? 0 : 2;
+        if (a > BLD_A) for (const w of [W[k], W[k + 1]]) { bt[w.index] += Math.min(Math.max(1400, 0.8 * (w.mu || 0.8) * (w.N || 0) * r), (a - BLD_A) * BLD_K); this.bldOn = true; }
+      }
     }
     // the stability control's brakes: the truck swinging round faster than the driver asks (the tail stepping out),
     // the outer front wheel is braked, which turns it back; the further past, the harder, up to what that tyre grips

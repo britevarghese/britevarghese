@@ -27,7 +27,7 @@ test('the pictures there are: every one named for a map and an event, 600 by 250
   const files = fs.readdirSync(dir).filter((f) => f.endsWith('.webp'));
   assert.ok(files.length >= 23);
   for (const f of files) {
-    assert.match(f, /^[a-z]+-[a-z0-9-]+\.webp$/, f);
+    assert.match(f, /^[a-z_]+-[a-z0-9-]+\.webp$/, f);
     const b = fs.readFileSync(new URL(f, dir));
     assert.equal(b.toString('latin1', 0, 4), 'RIFF', f);
     assert.equal(b.toString('latin1', 8, 12), 'WEBP', f);

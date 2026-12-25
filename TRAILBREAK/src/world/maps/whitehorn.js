@@ -13,7 +13,7 @@ import { graded } from './seams.js';
 import { rng } from '../Noise.js';
 import { stretch, trailsOf } from './country.js';
 import { ROADS } from './countryRoads.js';
-import { NORTH, trodden, drifted, drift, taiga, oval, nearTo, rim, track, climb, clamp, lerp, smoothstep, fbm, ridged, rounded, vnoise, hyp } from './snowland.js';
+import { NORTH, trodden, drifted, drift, ploughed, taiga, oval, nearTo, rim, track, climb, clamp, lerp, smoothstep, fbm, ridged, rounded, vnoise, hyp } from './snowland.js';
 
 const SEED = 10240;
 export const WHITEHORN_AT = [0, -2048];
@@ -73,7 +73,7 @@ const slot = (x, z) => {
   const half = (0.35 + 1.15 * (here - 0.42)) * smoothstep(w * 0.85, w * 0.4, g.d + 26 * vnoise(k * 1.9, g.d / 26, SEED + 22));
   return half > 0.12 ? smoothstep(half + 0.45, half * 0.7, off) * Math.min(1, half * 2) : 0;
 };
-const powder = drifted(whitehornGround, SEED, { low: 1.8, high: 8.5 });
+const powder = drifted(whitehornGround, SEED, { low: 1.3, high: 7.5 });
 const tint = (x, z, layer, h, c) => {
   const v = 0.94 + 0.1 * vnoise(x / 24, z / 24, SEED + 30);
   // (a glacier's ice is bluer than a lake's, and paler; its old snow grey with grit)
@@ -117,7 +117,7 @@ export const WHITEHORN = stretch({
       const k = slot(x, z);
       if (k > 0) h -= 1.15 * k;
       const g = onIce(x, z);
-      h += g ? 0.3 * ridged(x / 13, z / 13, 2, SEED + 40) - 0.15 : drift(x, z, SEED);
+      h += g ? 0.3 * ridged(x / 13, z / 13, 2, SEED + 40) - 0.15 : drift(x, z, SEED) * ploughed(x, z, [HUT.x + 14, HUT.z + 26]);
       const f = fan(x, z);
       if (f > 0) h += f * (1.4 * ridged(x / 8, z / 8, 2, SEED + 41) + 0.6 * vnoise(x / 2.6, z / 2.6, SEED + 42) - 0.3);
       return h;

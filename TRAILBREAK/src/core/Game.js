@@ -20,6 +20,7 @@ import { BEACON_RADIUS, MAP_HALF } from '../world/maps/index.js';
 import { park } from '../world/homes.js';
 import { EventPlay } from '../game/EventPlay.js';
 import { Delivery } from '../game/Delivery.js';
+import { lentBuild } from '../game/Lent.js';
 import { TrailLog, trailPay } from '../game/TrailLog.js';
 import { cargoOf } from '../game/Jobs.js';
 import { EventCourse } from '../render/EventCourse.js';
@@ -121,7 +122,9 @@ export class Game {
   constructor(o) {
     Object.assign(this, o);          // world, renderer, terrain, vegetation, grass, tea, rocks, water, landmarks, effects, rope, audio, net, hud, input, settings, garage, career, build
     this.scene = this.renderer.scene;
-    this.spec = truckSpec(this.truckId, this.build);
+    const own = this.build || '', lent = lentBuild(this.world.map.id, this.truckId, own);
+    this.lent = lent !== own;                    // (on tyres the camp has lent it: told once it is driving)
+    this.spec = truckSpec(this.truckId, lent);
     this.build = this.spec.buildCode;
     this.vehicle = new Vehicle(this.spec);
     this.vehicle.damage.setLevel(this.settings.damage);
@@ -185,6 +188,7 @@ export class Game {
     if (this.stuckEl) {
       const btn = (id, fn) => { document.getElementById(id).onclick = (e) => { e.currentTarget.blur(); fn(); this.renderer.renderer.domElement.focus(); }; };
       btn('st-flip', () => this.recover('flip'));
+      btn('st-air', () => this.digOutSoft());
       btn('st-dry', () => this.recover('dry'));
       btn('st-call', () => this.callHelp());
       btn('st-station', () => this.towHome());
@@ -208,6 +212,7 @@ export class Game {
     this.events = new EventPlay(this);
     this.cargo = null;                                 // the load on the truck, and the job it's for (game/Delivery.js)
     this.delivery = new Delivery(this);
+    if (this.lent) setTimeout(() => this.sayLent(), 5000);
     this.course = new EventCourse(this.scene, this.world, this.events.events);
     this.modeView = new ModeView(this.scene, this.world);
     // (the recovery boards, when they are down: K)
@@ -753,8 +758,12 @@ export class Game {
     this.switchingTo = null;
     if (this.delivery.carrying) this.delivery.drop();  // (the load stays with the truck it was on)
     this.truckId = id;
-    this.applyBuild(this.settings.builds?.[id] || '', true);
+    const own = this.settings.builds?.[id] || '', lent = lentBuild(this.world.map.id, id, own);
+    this.applyBuild(lent, true);
+    if (lent !== own) { this.onBuild?.(id, own || truckSpec(id).buildCode); this.sayLent(); }   // (its own build kept, not the lent tyres)
   }
+
+  sayLent() { this.hud.toast(`The camp has lent your ${TRUCKS[this.truckId]?.name || 'car'} studded winter tyres: road tyres only spin here`, false, 8); }
 
   /** The nearest building of a kind (in the open world, the station and its garage are each map's own). */
   nearest(type) {
@@ -915,8 +924,10 @@ export class Game {
     const pushing = (ctrl.throttle > 0.3 || ctrl.brake > 0.3) && Math.abs(v.speed) < 0.5;
     this.boggedT = pushing ? this.boggedT + dt : Math.max(0, this.boggedT - dt * 2);
     this.stuckT = over || wet || dead ? this.stuckT + dt : 0;
-    this.isStuck = this.stuckT > 1.5 || this.boggedT > 7;
-    this.stuckWhy = over ? 'over' : v.flooded ? 'flooded' : wet ? 'water' : dead ? 'broken' : this.boggedT > 7 ? 'bogged' : '';
+    // (sunk in deep snow, sand or mud it only digs itself in: told sooner)
+    const bogged = this.boggedT > (this.inSoft() ? 3 : 7);
+    this.isStuck = this.stuckT > 1.5 || bogged;
+    this.stuckWhy = over ? 'over' : v.flooded ? 'flooded' : wet ? 'water' : dead ? 'broken' : bogged ? 'bogged' : '';
     if (this.helpOn) {
       this.helpMoveT = Math.abs(v.speed) > 3 ? this.helpMoveT + dt : 0;
       if (this.helpMoveT > 3) this.setHelp(false, 'Rolling again: tow call over');
@@ -966,6 +977,7 @@ export class Game {
     const title = this.helpOn ? 'Waiting for a tow' : titles[this.stuckWhy] || 'Stuck?';
     if ($('st-title').textContent !== title) $('st-title').textContent = title;
     $('st-flip').classList.toggle('hidden', !(v.up.y < 0.5));
+    $('st-air').classList.toggle('hidden', !(this.stuckWhy === 'bogged' && this.inSoft()));
     $('st-dry').classList.toggle('hidden', this.stuckWhy === 'broken');             // (moving it won't mend it)
     // R does whichever suits: flip where it lies on dry land, otherwise back to dry ground
     const rFlips = v.up.y < 0.5 && !(v.flooded || v.waterDepth > 0.6);
@@ -983,7 +995,7 @@ export class Game {
       : v.flooded ? 'Once the intake is out of the water the engine starts again'
       : this.stuckWhy === 'water' && Math.hypot(v.current.x, v.current.z) > 0.8 ? 'The river is carrying the truck off: hook a tree on the bank with the winch (F, then hold E), or R back to dry ground'
       : this.stuckWhy === 'broken' ? (D.seized ? 'The engine is seized: it won\'t turn over. Backspace calls the tow truck, which takes it into the station workshop to be mended (you pay the bill). Or friends can tow you there (F to hook)' : 'A broken axle shaft: try 4WD (4) or the lockers (X). Backspace: the tow truck takes it to the station workshop to be mended')
-        : this.unstickTip(v.dt) + (!this.boards && this.stuckWhy !== 'water' && v.wheels.some((w) => w.surf.sink > 0) ? 'Dig out and lay the recovery boards (K), then ease out onto them. ' : '')
+        : (this.inSoft() ? 'Dig it out and let the tyres down: wide and soft, they float where hard ones dig. ' : '') + this.unstickTip(v.dt) + (!this.boards && this.stuckWhy !== 'water' && v.wheels.some((w) => w.surf.sink > 0) ? 'Dig out and lay the recovery boards (K), then ease out onto them. ' : '')
           + 'Or winch out: point the bumper at a tree or a friend, F to hook, hold E (with neither in reach, F buries the spare wheel as an anchor: firm ground holds it, soft mud doesn\'t)';
     if ($('st-tip').textContent !== tip) $('st-tip').textContent = tip;
     const home = `<b>&#9003;</b> ${this.stuckWhy === 'broken' ? 'Tow to the workshop' : 'Back to the station'}`;
@@ -1120,8 +1132,33 @@ export class Game {
     if (I.consume('respawn')) { if (!(this.events.racing && this.events.restart())) this.towHome(); }
   }
 
+  /** Whether it stands sunk in soft ground: there a shovel and softer tyres are what help. */
+  inSoft() {
+    const W = this.world;
+    // (by the holes in the ground, not the tyres' own weight in it: hung up on its belly its wheels turn free in theirs)
+    return this.vehicle.wheels.filter(({ hub: { x, z }, sink }) => W.surfaceAt(x, z).sink > 0 && (sink > 0.07 || W.terrain(x, z) - W.height(x, z) > 0.07)).length >= 2;
+  }
+
+  /**
+   * The stuck panel's button: dig it out and let its tyres down as far as the wheels allow. The holes its wheels have spun
+   * are filled in again under them and it stands on top (soft tyres alone did not get one out of its own holes; dug out, on
+   * the least air, every truck drove away from snow six times as loose as it packs).
+   */
+  digOutSoft() {
+    const v = this.vehicle, W = this.world, min = Math.min(v.psiTarget, this.spec.tyre.minPsi || 14), yaw = Math.atan2(v.fwd.x, v.fwd.z);
+    if (Math.abs(v.speed) > 1.5) { this.hud.hint('Let it come to a stop first'); return; }
+    for (const w of v.wheels) W.fill(w.hub.x, w.hub.z, 1.1, 1);
+    W.fill(v.pos.x, v.pos.z, 1.6, 1);
+    v.place(W, v.pos.x, v.pos.z, yaw);
+    v.psiTarget = min; v.setPressure(min);
+    if (this.net) this.net.warp++;
+    this.carry = 0; this.boggedT = 0; this.stuckT = 0;
+    this.hud.hint(`Dug out, tyres at ${min} psi: ease away and keep rolling`, 4);
+  }
+
   /** P: next tyre pressure. Down any time (stopped); up only with onboard air or at the station. */
   cyclePressure() {
+    if (this.isStuck && this.stuckWhy === 'bogged' && this.inSoft() && !this.events?.racing) { this.digOutSoft(); return; }
     const v = this.vehicle, t = this.spec.tyre, top = t.psiStock || 30, min = t.minPsi || 14;
     // road pressure, two thirds (trail), two fifths (rock and sand), as low as the wheels allow
     const steps = [...new Set([top, Math.round(top * 2 / 3), Math.max(min, Math.round(top * 0.4)), min])];

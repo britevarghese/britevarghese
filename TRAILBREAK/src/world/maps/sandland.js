@@ -34,7 +34,7 @@ export const ARID = {
   under: null, scrub: 0.05, litter: [0.3, 0, 0.1], treeStrength: [0.9, 0.12, 0.35, 1.2], farLand: [0.62, 0.42, 0.25], res: 1,
   pads: { ...WILD.pads, tent: 5, well: 3, mast: 6 }, windDir: WIND,
   // (loose sand is what stops a truck here, as mud is elsewhere)
-  loose: SURFACE.SAND, trodden: 1.35,
+  loose: SURFACE.SAND, trodden: 1.1, yard: 0.15,
   crossings: true, mudTracks: 0, puddles: 0, mudFields: 0, wornTracks: true, roadSurface: SURFACE.GRAVEL,
   atmosphere: { fog: 0.00034, cover: 0.95 }, air: { fog: 0.00034, cover: 0.95, sun: 1.06, sat: 1.14, fade: 230 },
   mudTint: [0.42, 0.31, 0.21],

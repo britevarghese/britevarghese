@@ -13,7 +13,7 @@ export const NORTH = {
   under: null, pads: { ...WILD.pads, icehut: 3, mast: 6 },
   snowLine: -200, snowLineAt: () => -200, farLand: [0.62, 0.68, 0.76],
   // (colder than anywhere else here: its ice a little less slippery than ice at the thaw, its snow dry)
-  grip: { ice: 1.12, snow: 0.9 }, trodden: 1.15,
+  grip: { ice: 1.12, snow: 0.9 }, trodden: 0.12,
   crossings: true, mudTracks: 0, puddles: 0, mudFields: 0, rockFields: 0.4, looseRocks: 1.6, dustiness: 0,
   roadside: { ...WILD.roadside, markers: 42, gauges: false },
   atmosphere: { fog: 0.00075, cover: 0.3 }, air: { fog: 0.00075, cover: 0.3, sun: 0.92, sat: 0.92, fade: 260 },
@@ -44,6 +44,9 @@ export const drift = (x, z, seed) => {
   const u = 0.86 * x + 0.51 * z, v = -0.51 * x + 0.86 * z;
   return 0.42 * ridged(u / 21, v / 9, 2, seed + 91) * smoothstep(0.35, 0.7, vnoise(x / 60, z / 60, seed + 92)) + 0.14 * ridged(u / 8, v / 3.6, 2, seed + 93) - 0.12;
 };
+
+/** How much of the drifts lie at (x, z): none in a camp's yard, ploughed level round where its trucks stand (at: [x, z]). */
+export const ploughed = (x, z, at) => smoothstep(34, 64, hyp(x - at[0], z - at[1]));
 
 /** Its woods: spruce and fir, bent under it; birch by the water, dead stems. */
 export const taiga = (ctx, density) => woods(ctx, {

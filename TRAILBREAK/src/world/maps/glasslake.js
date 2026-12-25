@@ -13,7 +13,7 @@ import { SURFACE } from '../../physics/Surfaces.js';
 import { graded } from './seams.js';
 import { rng } from '../Noise.js';
 import { stretch, trailsOf } from './country.js';
-import { NORTH, trodden, drifted, drift, taiga, oval, nearTo, rim, track, climb, clamp, lerp, smoothstep, fbm, ridged, rounded, vnoise, hyp } from './snowland.js';
+import { NORTH, trodden, drifted, drift, ploughed, taiga, oval, nearTo, rim, track, climb, clamp, lerp, smoothstep, fbm, ridged, rounded, vnoise, hyp } from './snowland.js';
 
 const SEED = 10110;
 export const GLASS_AT = [0, 0];
@@ -61,7 +61,7 @@ export const GLASS_ROUTES = {
 const flow = (x, z) => { const q = nearFlow(x, z); return q.d < 13 + 5 * vnoise(q.s / 23, 3.1, SEED + 21) ? q : null; };
 /** Slush: where the river's water has risen over its own ice under the snow. */
 const slush = (x, z) => { const q = flow(x, z); return q && q.s > 150 && q.s < 660 ? smoothstep(0.42, 0.62, vnoise(q.s / 34, 0.7, SEED + 22)) : 0; };
-const powder = drifted(glassGround, SEED, { low: 2.4, high: 7.5 });
+const powder = drifted(glassGround, SEED, { low: 1.4, high: 6.5 });
 const tint = (x, z, layer, h, c) => {
   const v = 0.95 + 0.08 * vnoise(x / 24, z / 24, SEED + 30);
   if (layer === 'snow') { const w = slush(x, z); for (let i = 0; i < 3; i++) c[i] *= lerp(v, [0.62, 0.7, 0.76][i], 0.8 * w); return; }
@@ -110,7 +110,7 @@ export const GLASSLAKE = stretch({
         if (b.d < 9) f += (0.35 + 1.1 * vnoise(b.s / 7, 0.4, SEED + 41)) * smoothstep(7.5, 1.2, b.d + 2.2 * vnoise(x / 3.1, z / 3.1, SEED + 42)) * smoothstep(0, 40, b.s);
         h = lerp(h, f, smoothstep(1.02, 0.992, e));
       }
-      else h += drift(x, z, SEED);
+      else h += drift(x, z, SEED) * ploughed(x, z, [CAMP.x + 26, CAMP.z + 10]);
       const q = flow(x, z);
       if (q) h -= 0.5 * smoothstep(16, 6, q.d);
       return h;
