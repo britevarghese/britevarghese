@@ -2577,7 +2577,7 @@ export class KeralaTile {
       const c0 = [m.e + m.ne * m.w / 2 - m.ue * 2.1, m.n + m.nn * m.w / 2 - m.un * 2.1], c1 = [m.e + m.ne * m.w / 2 + m.ue * 2.1, m.n + m.nn * m.w / 2 + m.un * 2.1];
       const y = (m.y0 + m.y1) / 2 + 0.07 + (10 - m.cls) * 0.004 - 0.005;
       const gq = this._ribbon([c0, c1], m.w / 2 + 0.25, () => y, 7);
-      if (gq) { fastNormals(gq); const n0 = gq.attributes.position.count; gq.setAttribute('junc', new THREE.BufferAttribute(new Float32Array(n0).fill(1), 1)); paved.push(gq); }
+      if (gq) { fastNormals(gq); const n0 = gq.attributes.position.count; gq.setAttribute('junc', new THREE.BufferAttribute(new Float32Array(n0).fill(1), 1)); paved.push(gq); this._paved(gq.attributes.position.array, gq.index?.array); }   // (to walk on as well: no road's own, people crossed it up to the shins in it)
     }
     // wider classes sit a hair higher so junctions don't flicker
     for (const r of this.roads) {

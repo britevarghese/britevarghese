@@ -1,6 +1,7 @@
 // RendererManager: creates WebGPU (preferred where available) or WebGL2 renderer with automatic
 // fallback, handles resolution scaling, tone mapping, shadows and the post-processing chain.
 import * as THREE from 'three';
+import { roadLight } from './GroundBeam.js';
 import * as VP from '../core/Viewport.js';
 import { bus } from '../core/EventBus.js';
 
@@ -132,6 +133,7 @@ export class RendererManager {
     this.scene = scene; this.camera = camera;
     this.post?.dispose?.();
     this.post = null;
+    roadLight.hdr = false;
     const preset = this.preset;
     // A film-like response (AgX): highlights roll off and lose colour as they do through a lens - a white pole in the
     // headlamps is bright, not a glowing bar - with the contrast and colour it takes out put back by a grade.
@@ -142,14 +144,14 @@ export class RendererManager {
     if (preset.post === 'off' && !(this.film && preset.ao && preset.ao !== 'off')) return;
     if (this.backend === 'webgl2') {
       return import('./PostFX.js').then(({ PostFX }) => {
-        this.post = new PostFX(this.renderer, scene, camera, preset);
+        this.post = new PostFX(this.renderer, scene, camera, preset); roadLight.hdr = true;
         // (the full chain grades in a pass of its own, where a photo filter can work on it: the plain curve after it)
         if (preset.post !== 'off') this.renderer.toneMapping = THREE.AgXToneMapping;
         this.resize();
       }).catch((e) => { console.warn('[Renderer] post-processing unavailable', e); this.post = null; });
     }
     return import('./PostFXGPU.js').then(({ PostFXGPU }) => {
-      this.post = new PostFXGPU(this.renderer, scene, camera, preset, this.WGPU);
+      this.post = new PostFXGPU(this.renderer, scene, camera, preset, this.WGPU); roadLight.hdr = true;
       this.renderer.toneMapping = THREE.AgXToneMapping;   // (the film curve; the chain's last nodes are its grade)
     }).catch((e) => { console.warn('[Renderer] WebGPU post-processing unavailable', e); this.post = null; });
   }

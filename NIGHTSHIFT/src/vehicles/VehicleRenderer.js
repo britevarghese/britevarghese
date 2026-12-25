@@ -2,7 +2,7 @@
 // drives head/tail/brake lights, nitro flames, police light bars, customization and damage.
 import * as THREE from 'three';
 import { AssetManager, modelUrl } from '../assets/AssetManager.js';
-import { beamRows } from '../renderer/GroundBeam.js';
+import { beamRows, lightRoad } from '../renderer/GroundBeam.js';
 import { radialGlow, roadBeam, carPaintTexture, headlightTextures, taillightTextures, tireTread, dippedBeam } from '../renderer/Textures.js';
 import { clamp, lerp } from '../core/util.js';
 import { WHEEL_IDS, setWheels } from './Axles.js';
@@ -1032,7 +1032,7 @@ export class VehicleRenderer {
       f.material.opacity = tailK * (0.45 + this.brake * 0.55) * (hOn ? 1 : 0.3);
       f.scale.setScalar(fsize * (0.55 + this.brake * 0.4) * (hOn ? 1 : 0.6));
     }
-    this.beam.visible = hOn && !(this.lightsBroken[0] && this.lightsBroken[1]);
+    this.beam.visible = hOn && !(this.lightsBroken[0] && this.lightsBroken[1]); if (this.beam.visible && !this.spots.length) lightRoad(this.beam.material);
     this.beam.material.opacity = (this.spots.length ? 0.04 : 0.65) * Math.min(1, night * 1.2) * (this.lightsBroken[0] || this.lightsBroken[1] ? 0.5 : 1);
     // (with no real lamps it's all their light there is: laid on the road ahead, not flat through a rise in it)
     if (this.beam.visible && !this.spots.length && this.ground) {

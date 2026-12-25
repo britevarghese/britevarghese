@@ -7,7 +7,7 @@ import { TrafficNames } from '../vehicles/Names.js';
 import { WHEEL_IDS } from '../vehicles/Axles.js';
 import { TRAFFIC_MODELS } from '../vehicles/VehicleCatalog.js';
 import { Near } from '../core/Near.js';
-import { beamRows } from '../renderer/GroundBeam.js';
+import { beamRows, lightRoad } from '../renderer/GroundBeam.js';
 import { radialGlow, roadBeam, carPaintTexture, headlightTextures, taillightTextures } from '../renderer/Textures.js';
 import { clamp } from '../core/util.js';
 import { person } from '../player/People.js';
@@ -344,7 +344,7 @@ export class TrafficRenderer {
     const tNow = performance.now() / 1000;
     this.plates.begin(); this.names?.begin();
     this.tick = (this.tick || 0) + 1;     // (each car drawn is marked with it: the seated drivers go only in those)
-    const lightsOnAll = night > 0.35;
+    const lightsOnAll = night > 0.35; lightRoad(this.beams.material);
     const cq = camera.quaternion, bo = this.beams.position, BP = this.beams.geometry.attributes.position.array;
     const bx = bo.x = Math.round(camera.position.x), by = bo.y = Math.round(camera.position.y), bz = bo.z = Math.round(camera.position.z);
     for (const c of cars) {

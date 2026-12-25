@@ -607,7 +607,8 @@ export class KeralaWorld {
     const e = -x - t.E0, n = z - t.N0;
     if (t.canalBedAt(e, n) <= -1e9) {
       const p = t.paveAt(e, n, Math.max(h, y ?? h) + 0.7);
-      if (p > h || this.onCarriageway(x, z, 0.05)) h = Math.max(h, p); else { const g = Math.max(t.heightAt(e, n), p); if (h - g < 0.45) h = g; }   // (more than that: a bridge's edge, a bank)
+      // (the smallest lanes too, a carriageway to nobody else: people sank a foot into them)
+      if (p > h || this.onCarriageway(x, z, 0.05) || t.onRoad(e, n, 0.05, -1, 9)) h = Math.max(h, p); else { const g = Math.max(t.heightAt(e, n), p); if (h - g < 0.45) h = g; }   // (more than that: a bridge's edge, a bank)
     }
     return t._porch ? Math.max(h, porchY(t, e, n, y)) : h;
   }
