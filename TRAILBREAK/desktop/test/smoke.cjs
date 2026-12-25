@@ -51,7 +51,7 @@ const firewall = (...a) => { try { execFileSync('netsh', ['advfirewall', ...a], 
     const help = info.menu.find(([label]) => label === 'Help');
     check(help && help[1].some(([label, on]) => label === 'Check for updates' && on), 'the updater is loaded (Help > Check for updates)');
     const bridge = await win.evaluate(() => window.trailbreakDesktop && Object.keys(window.trailbreakDesktop));
-    check(bridge && ['inviteBase', 'onUpdate', 'answerJoin', 'network', 'setHosting', 'join', 'graphicsCards', 'graphicsSettings', 'displayHz', 'fullScreen', 'onFullScreen'].every((k) => bridge.includes(k)), `the page's desktop bridge (${bridge})`);
+    check(bridge && ['inviteBase', 'onUpdates', 'answerJoin', 'network', 'setHosting', 'join', 'graphicsCards', 'graphicsSettings', 'displayHz', 'fullScreen', 'onFullScreen'].every((k) => bridge.includes(k)), `the page's desktop bridge (${bridge})`);
     const lan = await win.evaluate(() => window.trailbreakDesktop.network());
     check(lan && lan.hosting === false && lan.joined === null, `on this PC alone to start with (${JSON.stringify(lan)})`);
 
