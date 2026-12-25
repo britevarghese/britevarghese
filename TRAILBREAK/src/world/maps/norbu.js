@@ -169,8 +169,9 @@ export const NORBU = stretch({
     surface(x, z, h, sl, s, idx, ctx) {
       if (inTso(x, z) < 1.0 + 0.03 * fbm(x / 9, z / 9, 2, SEED + 43)) return fbm(x / 40, z / 40, 2, SEED + 44) > 0.16 ? SURFACE.SNOW : SURFACE.ICE;
       const rd = ctx.riverD(idx) - ctx.riverHalf(idx), n = vnoise(x / 7, z / 7, SEED + 45), m = fbm(x / 60, z / 60, 3, SEED + 46), snow = s === SURFACE.SNOW;
-      // (what the river splashes at night freezes on the stones beside it: all along its top half)
-      if (rd < 7 && h > 214 && s !== SURFACE.RIVERBED && n > 0.42 + 0.06 * Math.max(0, rd)) return SURFACE.ICE;
+      // (what the river splashes at night freezes on the stones beside it: all along its top half, where they lie level.
+      // Up a steep bank it was a blue sheet hung on the slope)
+      if (rd < 7 && h > 214 && sl < 0.26 && s !== SURFACE.RIVERBED && n > 0.42 + 0.06 * Math.max(0, rd)) return SURFACE.ICE;
       if (s === SURFACE.RIVERBED || rd < 3) return s;
       if (snow && sl < 0.8) return SURFACE.SNOW;
       if (slide(x, z) > 0.3) return n > 0.7 ? SURFACE.ROCK : SURFACE.GRAVEL;

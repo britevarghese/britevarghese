@@ -2,7 +2,7 @@
 // front, and at home for free roam; taken in the game, in the open world, on high graphics. Needs playwright (or
 // playwright-core and a Chromium) and the game served (node server.js):
 //   node tools/modepics.cjs <baseUrl> [--map=wilds] [chromium] [name...]     -> public/assets/ui/modes/<map>-<event>.webp
-// With no names: the world's cards (--map: wilds, the default, ultra or world) that have no picture yet. A name is a picture's (coast-konkanloop, world-free).
+// With no names: the world's cards (--map: a world's id, src/world/maps/world.js; wilds is the default) that have no picture yet. A name is a picture's (coast-konkanloop, world-free).
 const fs = require('fs'), path = require('path');
 let chromium;
 try { ({ chromium } = require('playwright-core')); } catch { ({ chromium } = require('playwright')); }
@@ -77,8 +77,8 @@ const SETTLE_MS = 6000, SETTLE_FRAMES = 12, BUDGET = 400;
         const e = g.events.byId.get(id);
         if (!e) return null;
         // (7 m down the course from its start line: the banner behind the truck, the truck's face to the camera)
-        // (Ultra Pro's races half way round, in the thick of it)
-        const G = e.gates, m = G.length >> 1, mid = g.world.map.id === 'ultra' && e.kind === 'rally' && G[m + 1];
+        // (but in the Wilds and on the Coast, races half way round, in the thick of it)
+        const G = e.gates, m = G.length >> 1, mid = !['wilds', 'world'].includes(g.world.map.id) && e.kind === 'rally' && G[m + 1];
         const s = mid ? { ...G[m], yaw: Math.atan2(G[m + 1].x - G[m].x, G[m + 1].z - G[m].z) } : e.start, yaw = s.yaw ?? 0, d = mid ? 0 : 7;
         if (v.winch.attached) v.detachWinch();
         v.place(g.world, s.x + Math.sin(yaw) * d, s.z + Math.cos(yaw) * d, yaw);

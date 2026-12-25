@@ -86,6 +86,10 @@ const BERM = 1.1;
 const RUT_FULL = 0.6;           // m: a rut so deep is all of vWet.w
 // how wet each ground is (0 to 1): mud always, the riverbed's silt a little
 const WET = { [SURFACE.MUD]: 0.5, [SURFACE.RIVERBED]: 0.3 };
+// loose earth, gravel and sand are blown and washed into one another, metres of it either side of where one gives way to
+// the next, and a mud hole is damp round its rim: how much of its neighbours' colour each kind of bare ground takes near
+// its edge (bareTones; one kind stopped at the next within the grid's metre, as if cut out of paper)
+const BLEED = { dirt: 1, gravel: 1, sand: 1, pebbles: 0.8, mud: 0.45, rock: 0.45 };
 // (the open world: how far into a stretch its land's colour comes round to its neighbour's at their seam)
 const SEAM_BAND = 160;
 // tints of the grass: lush hollows, dry knolls, thin alpine turf
@@ -188,16 +192,24 @@ export class TerrainRenderer {
       shade.unpackAlignment = 1;
       shade.needsUpdate = true;
       this.shadeTex = shade; this.crowns = null;
+      // (the bare ground's colour round about, bareTones; the far land has none)
+      const tone = this.bare || { n: 1, data: new Uint8Array(4) }, bare = new THREE.DataTexture(tone.data, tone.n, tone.n, THREE.RGBAFormat, THREE.UnsignedByteType);
+      bare.magFilter = bare.minFilter = THREE.LinearFilter; bare.needsUpdate = true;
+      this.bareTex = bare; this.bare = null;
       // (and the shade of the land itself: render/LandShade.js)
       if (!this.far && w.H) Object.assign(uniforms, shadeOf(w).uniforms);
       Object.assign(uniforms, {
         uGC: { value: G.color }, uGN: { value: G.normal }, uSplat: { value: splat },
         uLay: { value: this.layers.map((l) => new THREE.Vector4(1 / l.size, l.rough, l.heightW, 0)) },
         uGain: { value: this.layers.map((l) => new THREE.Vector3(...l.gain)) },
+        uBare: { value: bare }, uBareK: { value: 1 / (tone.n * 4 * this.res) },
+        uAvgB: { value: this.layers.map((l) => new THREE.Vector4(...l.avg, BLEED[l.name] || 0)) },
         uShade: { value: shade }, uShadeK: { value: new THREE.Vector2(1 / (2 * this.res), 1 / C.n) }, uLightD: LIGHT_DIR, uSkyGain: SKY_GAIN,
         uSplatO: { value: new THREE.Vector2(w.origin, w.origin) }, uSplatN: { value: w.N }, uSplatRes: { value: w.res }, uMapHalf: { value: this.half },
         uCentre: { value: new THREE.Vector2(...this.centre) },
         uTexFar: { value: 320 }, uIds: { value: new THREE.Vector3(this.layerIndex.grass, this.layerIndex.rock, this.layerIndex.snow ?? this.layerIndex.rock) },
+        // (loose sand is one even colour over its scan's: its own, the great desert's paler and brighter)
+        uSandEven: { value: new THREE.Vector3(...(G.map === 'desert' ? [0.5, 0.365, 0.235] : (this.layers[this.layerIndex.sand]?.avg || [0, 0, 0]).map((v) => v * 1.04))) },
         uSnowLine: { value: this.snowLine + 40 }, uIce: { value: this.layerIndex.ice ?? -1 }, uSnow: { value: this.layerIndex.snow ?? -1 }, uSand: { value: w.map.loose === SURFACE.SAND ? this.layerIndex.sand ?? -1 : -1 }, uWindDir: { value: new THREE.Vector2(...(w.map.windDir || [0.86, 0.51])) }, uRelief: { value: 1 }, uTileVar: { value: 1 },
         uTea: { value: this.layerIndex.tea ?? -1 }, uTeaNear: { value: TEA_RANGE.high },
         // (a worn track's: the layers that wear, earth and mud, and the colour of the grass over its hump and verges)
@@ -346,6 +358,7 @@ uniform vec2 uShadeK;
 uniform vec3 uLightD;
 uniform float uSkyGain;
 uniform vec3 uGain[NLAYERS];
+uniform sampler2D uBare; uniform float uBareK; uniform vec4 uAvgB[NLAYERS];
 ${this.blend ? `#define SEAM
 uniform highp sampler2DArray uGC2;
 uniform float uMap2[NLAYERS];
@@ -374,6 +387,7 @@ uniform vec3 uIds;
 uniform float uSnowLine;
 uniform float uIce;
 uniform float uSnow;    // the snow's layer, where there is one (uIds.z is the rock's where there is none; -1)
+uniform vec3 uSandEven; // (the colour it evens out to)
 uniform float uSand;    // (a desert's sand: blown in ripples; -1: none)
 uniform vec2 uWindDir;
 uniform float uRelief;
@@ -651,6 +665,18 @@ ${G ? `
       if (near > 0.0) tilt += gTilt(gL[j], lay.x) * b;
     }
     alb /= sum; rough /= sum; tilt /= sum;
+    // (a bare ground near its edge takes on its neighbours' colour, in patches, less on a track: BLEED)
+    vec3 bleed = vec3(1.0);
+    {
+      vec4 mean = vec4(0.0);
+      for (int j = 0; j < 4; j++) { if (j >= gn) break; mean += uAvgB[int(gL[j])] * max(0.0, hs[j] - top + 0.16); }
+      mean /= sum;
+      if (mean.w > 0.01) {
+        vec4 bt = texture2D(uBare, (vWPos.xz - uCentre - uSplatO + uSplatRes) * uBareK);
+        float k = mean.w * smoothstep(0.02, 0.2, bt.a) * (0.4 + 0.45 * tn(vWPos.xz * 0.31 + 3.7)) * mix(0.35, 1.0, smoothstep(2.0, 5.0, vTrk.x));
+        bleed = mix(vec3(1.0), clamp(bt.rgb * bt.rgb / max(mean.rgb * vTint, vec3(0.002)), 0.4, 2.5), k); alb *= bleed;
+      }
+    }
     // (how much of it is bare earth or mud: where the rain stands in puddles)
     for (int j = 0; j < 4; j++) { if (j >= gn) break; if (gL[j] == uIds2.x || gL[j] == uIds2.y) gBare += max(0.0, hs[j] - top + 0.16); }
     gBare /= sum;
@@ -912,7 +938,7 @@ ${G ? `
         vec2 sl = (hx * uWindDir + hz * vec2(-uWindDir.y, uWindDir.x)) / e;
         tilt *= 1.0 - 0.75 * sandW;
         churnTilt = mix(churnTilt, vec3(-sl.x, 0.0, -sl.y) * fade, sandW * (1.0 - 0.85 * max(pressed, trkSnow)));
-        float grey = dot(alb, vec3(0.3333)); vec3 even = uGain[int(uSand)] * vec3(0.5, 0.365, 0.235);
+        float grey = dot(alb, vec3(0.3333)); vec3 even = uSandEven * bleed;
         alb = mix(alb, mix(alb, even, 0.6) * (0.94 + 0.1 * smoothstep(0.0, 0.01, h0 - 0.05 * tn(wq * vec2(0.9, 0.35) + 3.0))), sandW);
         alb *= mix(vec3(1.0), vec3(0.9, 0.88, 0.86), sandW * trkSnow) * mix(vec3(1.0), vec3(0.8, 0.78, 0.76), sandW * trkRut);
         rough = mix(rough, 0.95, sandW);
@@ -1270,6 +1296,7 @@ if (gWet > 0.0) {
     }
     this.splat = splat;
     if (this.match.length || this.blend) yield* this.colourFix(col, CN, RES * CS);
+    if (this.ground && !this.far) { this.bare = this.bareTones(col, CN, CS); yield; }
     // mips: level L has cells 2^L cells wide (a box filter of the level below)
     this.mips = [{ n: CN, step: RES * CS, data: col }];
     let prev = this.mips[0];
@@ -1296,6 +1323,33 @@ if (gWet > 0.0) {
     const r = avg[li.rock], lum = 0.2126 * r[0] + 0.7152 * r[1] + 0.0722 * r[2];
     this.farRock = r.map((c) => (c * 0.45 + lum * 0.55) * 0.85); this.farGrass = avg[li.grass]; this.farSnow = avg[li.snow ?? li.rock];
     this.farForest = [avg[li.grass][0] * 0.55, avg[li.grass][1] * 0.68, avg[li.grass][2] * 0.55];
+  }
+
+  /**
+   * The colour of the bare ground (BLEED) round every point, some metres about it: the colour grid's bare cells averaged
+   * by fours and once more with their neighbours'. { n, data: RGBA, colour ~gamma 2, how much of it round there is bare }.
+   */
+  bareTones(col, CN, CS) {
+    const N = this.world.N, on = this.layers.map((l) => BLEED[l.name] > 0), n = Math.ceil(CN / 2), sum = new Float32Array(n * n * 4), out = new Uint8Array(n * n * 4);
+    for (let k = 0; k < CN; k++) for (let i = 0; i < CN; i++) {
+      if (!on[this.splat[k * CS * N + i * CS]]) continue;
+      const a = (k * CN + i) * 3, o = ((k >> 1) * n + (i >> 1)) * 4;
+      for (let c = 0; c < 3; c++) { const v = col[a + c] / 255; sum[o + c] += v * v; }
+      sum[o + 3]++;
+    }
+    const t = [0, 0, 0, 0];
+    for (let k = 0; k < n; k++) for (let i = 0; i < n; i++) {
+      t[0] = t[1] = t[2] = t[3] = 0;
+      for (let dk = -1; dk <= 1; dk++) for (let di = -1; di <= 1; di++) {
+        const a = i + di, b = k + dk; if (a < 0 || b < 0 || a >= n || b >= n) continue;
+        const w = (di ? 1 : 2) * (dk ? 1 : 2), o = (b * n + a) * 4;
+        for (let c = 0; c < 4; c++) t[c] += sum[o + c] * w;
+      }
+      const o = (k * n + i) * 4; if (!t[3]) continue;
+      for (let c = 0; c < 3; c++) out[o + c] = Math.min(255, Math.round(Math.sqrt(t[c] / t[3]) * 255));
+      out[o + 3] = Math.min(255, Math.round(t[3] / 64 * 255));
+    }
+    return { n, data: out };
   }
 
   /**

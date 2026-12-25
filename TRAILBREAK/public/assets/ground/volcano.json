@@ -44,9 +44,9 @@
    ],
    "source": "ambientcg:Gravel040",
    "gain": [
-    0.62,
-    0.56,
-    0.53
+    0.5,
+    0.48,
+    0.5
    ]
   },
   {
@@ -60,7 +60,12 @@
     0.07994,
     0.07528
    ],
-   "source": "polyhaven:gravel_stones"
+   "source": "polyhaven:gravel_stones",
+   "gain": [
+    0.72,
+    0.7,
+    0.72
+   ]
   },
   {
    "name": "rock",
@@ -75,9 +80,9 @@
    ],
    "source": "polyhaven:dark_rock_02",
    "gain": [
-    1.25,
-    1.18,
-    1.14
+    1.0,
+    1.12,
+    1.35
    ]
   },
   {
@@ -106,9 +111,9 @@
    ],
    "source": "polyhaven:moon_01",
    "gain": [
-    0.27,
-    0.25,
-    0.25
+    0.2,
+    0.21,
+    0.228
    ]
   },
   {
