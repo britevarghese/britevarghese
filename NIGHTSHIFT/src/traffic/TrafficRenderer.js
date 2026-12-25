@@ -31,6 +31,7 @@ function splitGroups(geo) {
   });
 }
 
+function letGo() { this.array = null; }
 export class TrafficRenderer {
   constructor(scene, lib, types, maxPerType = 40, warm = null) {
     this.scene = scene; this.warm = warm;
@@ -616,6 +617,8 @@ TrafficRenderer.prototype._importSteps = function* (scene, src, man, max, type) 
     const add = (geo, mat, opts = {}) => {
       const cap = max * (opts.wheel ? Math.max(4, nHubs) : 1);
       const mesh = this.near.add(new THREE.InstancedMesh(geo, mat, cap));
+      // (on the graphics card there's a copy: this one's let go once it's there, 200 MB for the lot)
+      if (!geo.boundingSphere) geo.computeBoundingSphere(); for (const q of [...Object.values(geo.attributes), geo.index]) if (q && !q.isInterleavedBufferAttribute) q.onUpload(letGo);
       mesh.count = 0; mesh.visible = false; mesh.frustumCulled = false;
       mesh.castShadow = lodName === 'lod0' && !opts.wheel && !/glass|lens/.test(opts.kind); mesh.receiveShadow = false;
       if (opts.color) mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);

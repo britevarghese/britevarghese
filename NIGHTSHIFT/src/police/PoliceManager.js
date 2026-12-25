@@ -27,7 +27,10 @@ const POLICE_ROUTE = { maxSteps: 4000, sharp: 400 };
 const CHASE_V = [55, 42, 35, 31, 28, 24, 21, 17, 14, 10.5, 10.5];
 
 // a Kerala Police Bolero: a heavy, upright jeep, but tuned to keep up in a chase
-const KL_POLICE_JEEP = { ...POLICE_CAR.params, mass: 1650, enginePower: 235, maxSpeed: 58, grip: 1.08, wheelBase: 2.68, trackWidth: 1.47, cgHeight: 0.78, frontWeight: 0.55, downforce: 0.5, length: 3.995, width: 1.745, wheelRadius: 0.36 };
+const KL_POLICE_JEEP = { ...POLICE_CAR.params, mass: 1650, enginePower: 235, maxSpeed: 58, grip: 1.08, wheelBase: 2.68, trackWidth: 1.47, cgHeight: 0.78, frontWeight: 0.55, downforce: 0.5, length: 3.995, width: 1.745, wheelRadius: 0.36, engine: 'diesel', ride: { hz: 1.42, zeta: 0.27, lean: 7, dive: 4.2, bump: 0.12, droop: 0.16 } };
+// how hard the jeep pulls: as much as it takes to stay with what's being chased, and a third more - not a jeep that does a
+// hundred in five seconds after a small hatchback
+const pace = (P0, player) => { if (P0 !== KL_POLICE_JEEP) return 1; const q = player?.physics?.p; return q ? Math.min(1, Math.max(0.36, 1.35 * (q.enginePower * (q.acceleration || 1)) / q.mass * P0.mass / P0.enginePower)) : 1; };
 
 export class PoliceManager {
   constructor(game) {
@@ -73,7 +76,7 @@ export class PoliceManager {
     if (!this.game.lib.has(id)) return null;
     const rules = HEAT_RULES[Math.max(1, this.heat)] || HEAT_RULES[1];
     const P0 = jeep ? KL_POLICE_JEEP : POLICE_CAR.params;
-    const params = { ...P0, enginePower: P0.enginePower * rules.power, grip: P0.grip * rules.grip, maxSpeed: P0.maxSpeed * (0.95 + rules.power * 0.1) };
+    const params = { ...P0, enginePower: P0.enginePower * rules.power * pace(P0, this.game.player), grip: P0.grip * rules.grip, maxSpeed: P0.maxSpeed * (0.95 + rules.power * 0.1) };
     const v = new Vehicle({ carId: id, params, world: this.world, lib: this.game.lib, role: 'police', carType: 'muscle', renderOpts: { police: true, headlights: 0, shadow: false, lodDistance: this.game.preset.carLod1Distance, detailWheels: false, sharedPaint: true } });
     v.place(x, z, yaw);
     v.renderer.applyCustom(jeep ? { paint: 'factory', finish: 'gloss', tint: 0.5 } : { paint: '#f2f2f2', paint2: '#0b0d12', vinyl: 3, finish: 'gloss', spoiler: 0, hood: 0, bumper: 0, tint: 0.7, wheelColor: '#2a2c30' });
@@ -440,7 +443,7 @@ export class PoliceManager {
         bus.emit('police:heat', { heat: this.heat });
         // (from each unit's own make: scaled from the interceptor's, a Bolero at heat 2 got a third more power than
         // its own engine's, and more grip)
-        for (const u of this.units) { const r2 = HEAT_RULES[this.heat], P0 = u.base || POLICE_CAR.params; u.vehicle.physics.setParams({ enginePower: P0.enginePower * r2.power, grip: P0.grip * r2.grip }); u.ai.useNitro = this.heat >= 3; }
+        for (const u of this.units) { const r2 = HEAT_RULES[this.heat], P0 = u.base || POLICE_CAR.params; u.vehicle.physics.setParams({ enginePower: P0.enginePower * r2.power * pace(P0, this.game.player), grip: P0.grip * r2.grip }); u.ai.useNitro = this.heat >= 3; }
       }
       // --- line of sight / evade / cooldown ---
       const seer = this._anyUnitSees(rules.sight);

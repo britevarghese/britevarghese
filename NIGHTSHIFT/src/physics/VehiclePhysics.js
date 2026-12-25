@@ -97,6 +97,9 @@ export class VehiclePhysics {
     p.leanG = q.lean / stiffer * Math.PI / 180 / G; p.diveG = q.dive / stiffer * Math.PI / 180 / G;
     p.bump = q.bump ?? BUMP; p.droop = q.droop ?? DROOP;
     p.pull = PULL[p.engine] || PULL.petrol;
+    // how slowly it can go with the engine pulling at its best: what first gear is for (a sports car's is a tall one; an auto's
+    // or a loaded bus's is good for a walking pace, and hauls it up a hill or off a soft verge)
+    p.crawl = p.lowGear > 1 ? p.lowGear : p.lowGear ? clamp(p.redline * 2 * Math.PI / 60 * p.wheelRadius / (p.gears[0] * p.finalDrive) * 0.75, 2.4, 9) : 9;
   }
 
   setParams(params) { Object.assign(this.p, params); this.derive(); }
@@ -210,7 +213,7 @@ export class VehiclePhysics {
     let Fdrive = 0;
     if (s.onGround) {
       // (uphill in a lower gear: more pull at a crawl, or a loaded bus stood still on a steep road)
-      if (driveIn > 0) Fdrive = driveIn * power / Math.max(Math.abs(vx), 9 - 6 * clamp((this.grade - 0.02) / 0.1, 0, 1));
+      if (driveIn > 0) Fdrive = driveIn * power / Math.max(Math.abs(vx), Math.min(p.crawl, 9 - 6 * clamp((this.grade - 0.02) / 0.1, 0, 1)));
       else if (driveIn < 0 && p.bike) Fdrive = driveIn * m * 1.2 * clamp((vx + 1.3) / 0.5, 0, 1); // no reverse gear: the rider paddles it back at walking pace
       else if (driveIn < 0) Fdrive = driveIn * power * 0.45 / Math.max(Math.abs(vx), 6) * clamp((vx + 10.5) / 2, 0, 1); // reverse tops out ~36 km/h
       if (this.shiftTimer > 0) Fdrive *= p.shiftFill ?? 0.25;
@@ -223,7 +226,7 @@ export class VehiclePhysics {
     // grass, dirt and rock: soft ground drags hard at speed (roughly 130-150 km/h flat out) and grips less
     const off = s.onGround && !p.bike && this.world?.layout?.offRoad?.(s.x, s.z);
     this.offRoadK = approach(this.offRoadK ?? 0, off ? 1 : 0, dt * 4);
-    if (this.offRoadK > 0) Fresist -= moving * m * this.offRoadK * (1.2 + 0.0032 * vx * vx);
+    if (this.offRoadK > 0) Fresist -= moving * m * this.offRoadK * (0.7 + 0.5 * Math.min(1, Math.abs(vx) / 8) + 0.0032 * vx * vx);
     // brakes
     let Fbrake = 0;
     if (s.onGround && this.brakeS > 0.001) Fbrake = -moving * this.brakeS * p.brakingForce;

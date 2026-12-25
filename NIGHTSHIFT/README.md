@@ -184,7 +184,7 @@ controller, what to check when nothing appears, and a report to copy.
   Bikes lean into corners, wheelie off the line, and carry a rider posed to the bike (sport crouch
   or cruiser). Parked bikes rest on the side stand. Buy them in the garage with the cars.
 - **People:** the player on foot, other players, mission contacts and the pedestrians nearest the
-  camera are rigged, textured characters (8 CC BY models, credits in
+  camera are rigged, textured characters (photo-real Indian men and women, CC BY 4.0, credits in
   `public/assets/models/humans/CREDITS.md`) animated with motion-captured clips (Quaternius'
   CC0 Universal Animation Library, retargeted by `tools/import-anims.mjs`): idle, walk, jog and
   sprint blended by speed, jumps and landings, stumbling when clipped by a car. Getting in and out

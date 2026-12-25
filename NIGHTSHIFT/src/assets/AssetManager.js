@@ -70,7 +70,19 @@ export class AssetManager {
   }
 
   loadGLTF(url, priority = PRIORITY.COSMETIC) {
-    return this._enqueue(url, priority, () => this.gltf.loadAsync(url));
+    return this._enqueue(url, priority, () => this.gltf.loadAsync(url).then((g) => this._shrink(g)));
+  }
+
+  // A model's pictures no bigger than `cap` points (set by the quality: 512 on Low): the lorry alone came with 54 of 1024,
+  // 218 MB, and all of the models with 850 - on a laptop whose graphics take their share of the same 8 GB
+  async _shrink(gltf) {
+    const cap = this.cap, seen = new Set(), jobs = []; if (!cap || typeof createImageBitmap === 'undefined') return gltf;
+    gltf.scene.traverse((o) => { for (const m of [].concat(o.material || [])) for (const t of Object.values(m)) if (t?.isTexture && !seen.has(t.source)) seen.add(t.source); });
+    for (const s of seen) {
+      const im = s.data, w = im?.width || 0, h = im?.height || 0, k = cap / Math.max(w, h); if (k >= 1 || typeof ImageBitmap === 'undefined' || !(im instanceof ImageBitmap)) continue;
+      jobs.push(createImageBitmap(im, { resizeWidth: Math.max(1, Math.round(w * k)), resizeHeight: Math.max(1, Math.round(h * k)), resizeQuality: 'medium', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).then((b) => { s.data = b; s.needsUpdate = true; im.close(); }).catch(() => {}));
+    }
+    await Promise.all(jobs); return gltf;
   }
 
   loadTexture(url, priority = PRIORITY.ENVIRONMENT, { srgb = true, fallbackColor = 0x808080 } = {}) {

@@ -8,6 +8,7 @@ import { Vehicle } from '../vehicles/Vehicle.js';
 import { AIDriver } from '../vehicles/AIDriver.js';
 import { TRAFFIC_VEHICLES } from '../vehicles/VehicleCatalog.js';
 import { bus } from '../core/EventBus.js';
+import { wearHat } from '../story/HeistProps.js';
 import { fitTender, fitRecovery, fireHelmet } from '../vehicles/WorkTrucks.js';
 
 const RESPONDERS = [
@@ -130,14 +131,14 @@ export class Incidents {
       for (const [i, a, r] of [[0, a0 + 0.35, 4.4], [1, a0 - 0.5, 5.4]]) {
         const h = g.humans.createMan(9 + i * 4, { shadow: false, outfit: FIREMEN }); if (!h) continue;
         const x = nx + Math.sin(a) * r, z = nz + Math.cos(a) * r; h.group.position.set(x, g.world.layout.groundHeight(x, z, s.y + 1), z); h.group.rotation.y = Math.atan2(nx - x, nz - z);
-        const hat = fireHelmet(i === 1); h.wear ? h.wear(hat, 'helmet') : h.head?.add(hat); g.scene.add(h.group); h.play(i ? 'talk' : 'aim', { hold: true, fade: 0 }); h.job = i; h.at = { nx, nz, y: c.y + 0.9 }; inc.crew.push(h);
+        g.scene.add(h.group); wearHat(h, fireHelmet(i === 1)); h.play(i ? 'talk' : 'aim', { hold: true, fade: 0 }); h.job = i; h.at = { nx, nz, y: c.y + 0.9 }; inc.crew.push(h);
       }
     }
     for (const h of inc.crew || []) {
       h.animate(0, dt); if (!h.busy) h.play(h.job || inc.wet > 14 ? 'talk' : 'aim', { hold: true, fade: 0.3 });
       if (h.job || (inc.wet || 0) > 14) continue; inc.wet = (inc.wet || 0) + dt;
       // the jet: water thrown in an arc from the branch to the bonnet, steam where it lands
-      if (g.fx?.smoke && d < 160) { const p = h.group.position, x0 = p.x + Math.sin(h.group.rotation.y) * 0.7, z0 = p.z + Math.cos(h.group.rotation.y) * 0.7, T = 0.42, dx = (h.at.nx - x0) / T, dz = (h.at.nz - z0) / T, dy = (h.at.y - p.y - 1.25) / T + 4.9 * T * 0.6; for (let k = 0; k < 3; k++) g.fx.smoke.emit(x0 + dx * dt * k / 3, p.y + 1.25, z0 + dz * dt * k / 3, dx, dy, dz, T, 0.1, 0.5, 0.85); if (Math.random() < dt * 14) g.fx.smoke.emit(h.at.nx, h.at.y, h.at.nz, 0.4, 1.6, 0.3, 1.4, 1.2, 3.4, 0.35); }
+      if (g.fx?.steam && d < 160) { const p = h.group.position, x0 = p.x + Math.sin(h.group.rotation.y) * 0.7, z0 = p.z + Math.cos(h.group.rotation.y) * 0.7, T = 0.42, dx = (h.at.nx - x0) / T, dz = (h.at.nz - z0) / T, dy = (h.at.y - p.y - 1.25) / T + 4.9 * T * 0.6; for (let k = 0; k < 3; k++) g.fx.steam.emit(x0 + dx * dt * k / 3, p.y + 1.25, z0 + dz * dt * k / 3, dx, dy, dz, 0.1, T, 2.2, 1.15); if (Math.random() < dt * 14) g.fx.steam.emit(h.at.nx, h.at.y, h.at.nz, 0.4, 1.6, 0.3, 0.8, 1.4, 3, 1.1); }
     }
     // the recovery truck: alongside, the wrecks lifted on its hook one after the other, then towed away
     const crane = inc.responders.find((r) => r.kind === 'crane');

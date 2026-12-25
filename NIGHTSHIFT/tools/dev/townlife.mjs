@@ -1,7 +1,7 @@
 // Street life in a town's middle over a few minutes of game time, the player's car stopped in the road there (police
 // off): traffic stuck for long (and what's in front of it), traffic vehicles overlapping, vehicles off the carriageway,
 // traffic accidents nobody staged, people in the carriageway who aren't crossing or walking somewhere. Rendering off.
-//   node tools/dev/townlife.mjs --port N [--at x,z | --at all] [--minutes 3] [--detail 1]
+//   node tools/dev/townlife.mjs --port N [--at x,z | --at all] [--minutes 3] [--detail 1] [--quality medium] [--time day|night]
 // (all: the six towns' middles one after another, a fresh page each)
 import { launch } from './pw.mjs';
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, arr) => { if (a.startsWith('--')) acc.push([a.slice(2), arr[i + 1]]); return acc; }, []));
@@ -15,7 +15,7 @@ for (const [name, [x0, z0]] of list) {
   const errs = [];
   p.on('pageerror', (e) => errs.push('[pageerror] ' + e.message));
   p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 300)); });
-  await p.addInitScript(`localStorage.clear(); localStorage.setItem('nightshift.settings', JSON.stringify({graphics:{quality:'medium',detectedQuality:'medium',backend:'webgl2',timeOfDay:'day',weather:'clear'}}))`);
+  await p.addInitScript(`localStorage.clear(); localStorage.setItem('nightshift.settings', JSON.stringify({graphics:{quality:'${args.quality || 'medium'}',detectedQuality:'${args.quality || 'medium'}',backend:'webgl2',timeOfDay:'${args.time || 'day'}',weather:'clear'}}))`);
   await p.goto(`http://localhost:${port}/`);
   await p.waitForFunction(() => window.NIGHTSHIFT && window.NIGHTSHIFT.state.mode === 'menu', null, { timeout: 300000 });
   await p.evaluate(() => { const G = window.NIGHTSHIFT; G.save.data.story.prologueOffered = true; G.play(); });

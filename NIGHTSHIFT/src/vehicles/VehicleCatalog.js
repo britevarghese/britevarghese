@@ -357,7 +357,7 @@ const STREET = {
   scooter: [{ t60: 8.1, vmax: 83 }, 'bike'], commuter: [{ t60: 5.6, vmax: 108 }, 'bike'], streetbike: [{ t60: 5.3, vmax: 110 }, 'bike'], bullet: [{ t100: 15.5, vmax: 114 }, 'bike', 'bigtwin'],
 };
 for (const [t, [real, k, engine]] of Object.entries(STREET)) {
-  const d = TRAFFIC_VEHICLES[t], cal = CALIBRATION[t]; d.real = real; ride(d.params, k); d.params.engine = engine || 'petrol';
+  const d = TRAFFIC_VEHICLES[t], cal = CALIBRATION[t]; d.real = real; ride(d.params, k); d.params.engine = engine || 'petrol'; d.params.lowGear = { auto: 2.6, minitruck: 3.4, lorry: 2.2, truck: 2.8, bus: 2.5, ksrtc: 2.4, pvtbus: 2.4, pvtbus2: 2.4, m800: 6 }[t] || true;   // (m/s, where the gears in the table are too tall for what the real one has)
   d.base = { ...d.params, maxSpeed: real.vmax / 3.6 }; Object.assign(d.params, { maxSpeed: real.vmax / 3.6 }); if (cal) { d.params.enginePower *= cal.power; d.params.launchG = cal.launchG; d.params.maxSpeed *= cal.vmax; }
 }
 

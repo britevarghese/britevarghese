@@ -89,6 +89,12 @@ export function headAxes(human) {
 
 // put a mask on: parented to the head bone, its centre ~9 cm up the skull, facing forward (sizes kept in metres
 // whatever the model's own scale)
+// a hat or a helmet (made on the top of a head at its middle, facing +Z) put on somebody's own
+export function wearHat(human, hat, up = 0.135) {
+  const B = human.B, head = B?.Head; if (!head) return null; const ax = headAxes(human); human.group.updateMatrixWorld(true);
+  const sc = head.getWorldScale(_a), s = 1 / Math.max(1e-4, (sc.x + sc.y + sc.z) / 3); hat.position.copy(ax.up).multiplyScalar(up * s).addScaledVector(ax.face, 0.018 * s);
+  hat.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(ax.up, ax.face).normalize(), ax.up, ax.face)); hat.scale.setScalar(s); head.add(hat); return hat;
+}
 export function wearMask(human, style) {
   const B = human.B, head = B.Head;
   if (!head) return null;

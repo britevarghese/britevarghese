@@ -1,3 +1,13 @@
+## 1.4.0
+
+- **The bank job works to the end:** no more black nothing outside the door, and it's morning when it says it's morning.
+- **People with real faces.** The cartoon heads in the streets are gone, and so are the doll's eyes.
+- **Getting into a car takes a second,** not three to nine, and the game keeps its pace on a slow laptop.
+- **Cars pull, bounce, lean and dive like the real ones,** each its own way, from a Swift Dzire to a KSRTC bus.
+- **A proper fire engine,** with a crew that puts the fire out, and a proper recovery truck.
+- **More traffic at night,** and smoother edges on the low settings.
+- **The satnav shows the way you're facing,** with an arrow for the next turn.
+
 ## 1.3.0
 
 - **Go indoors:** homes, shops and hotels are furnished properly now, with wood, cloth, packets on the shelves and food on the tables.

@@ -12,6 +12,38 @@ the game. Newly found problems go at the end of their section.
 - [x] The map didn't say whose data it is: OpenStreetMap's credit is on it now
 - [ ] The app isn't signed: Windows says it doesn't know it, the first time
 
+## From the first player's own laptop (Low, a small graphics chip, at a quarter to midnight)
+- [x] Running out through the bank's open door left you standing in a black nothing, the crew hanging in the air: leaving only
+  counted by F at the door, and the doorway was open to walk through. Walking out is leaving now, of every building, and the
+  bank's door is held while the job's on. The tests had always jumped to the door and pressed F, so they never saw it
+- [x] So there is a tester that plays as people do - walks round things, drives along the satnav's way, presses only what the
+  screen offers - and looks for glitches, with a sheet of pictures of each mission (`tools/dev/play.mjs`). It found, besides:
+  nothing on the screen with one's shoulder to the bank's door; the manager only to be had from behind his desk; "police
+  arrive 1:19" standing there all through the chase and the drive; "Not yet. Get out" after getting out; a street racer's name
+  over a contact's offer, taking its key, and then on the screen for the whole mission; subtitles over the objective
+- [x] The second line of every big message, and the money in the garage, had been invisible since the subtitles came: both
+  were called `.sub`
+- [x] 10:20 in the morning, and dark: the prologue kept the player's own clock. It has its own now, and a new game runs on
+  the game's day
+- [x] Under 20 frames a second the whole game ran in slow motion, and getting into a car took nine seconds at twelve: the
+  world is moved on two or three times a picture there
+- [x] Getting in took 2.8 s from the door and 5.2 from the other side: 1.3 and 2.9 now, the wheel yours as soon as you're in
+  the seat; running up to a car with the keys held no longer calls it off; a car taken in the street is made ready beforehand
+- [x] The "fire engine" was the recovery truck: a painted lorry with a yellow box on its roof. A Kerala Fire & Rescue water
+  tender comes to a crash now - lockers, pump panel, hose reel, ladder, monitor - with two of its crew, who put the smoking
+  car out; and the recovery truck has a deck, a folding crane and a wheel lift (`src/vehicles/WorkTrucks.js`)
+- [x] The people: most of the crowd wore the heads of cartoon avatars. They're put together from ten photo-real Indian men now
+  (`tools/import-people.mjs`), with their own greying, moustaches, moles and lines; headscarves on many of the women
+- [x] Every street car accelerated 2-4 s too quickly to 100 km/h, and pulled the same at any revs: each is tuned to its road
+  test now, with an engine that pulls as its kind does (`tools/dev/calibrate-cars.mjs`)
+- [x] Every body bounced 1.8-2.5 times a second, like a go-kart, and leaned and dived the same: springs, dampers, lean and
+  dive of each kind's own (`tools/dev/ride-metrics.mjs` measures them over a road hump, in a corner, under the brakes)
+- [x] Few cars at night: at a quarter to midnight on Low there were five, and the parked ones counted among them. More, on the
+  main roads near you, and the parked ones are extra
+- [x] The satnav's line led back to the nearest junction, wherever that lay, and across the houses to it: it goes along your own
+  lane, the way you face, and there's an arrow for the next turn. On foot the little map turned with the body, not the view
+- [x] Jagged edges on Low and Very Low: smoothed
+
 ## Traffic at the Thalassery bus stand
 - [x] It came out worst in every round (16-56 % of the traffic standing): the test leaves the player's car standing in the road
   there, and that's what it measured. With the car off the road: 5 % standing, nothing stuck, no overlaps

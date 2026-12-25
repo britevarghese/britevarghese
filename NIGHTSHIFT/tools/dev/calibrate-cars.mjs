@@ -49,7 +49,7 @@ for (const id of [...REAL_CAR_IDS, ...REAL_BIKE_IDS]) {
 // the street's own: to 40, 60 or 100 km/h as the real one does it, by its engine alone (nobody launches a bus)
 const to = (p, kmh) => { const v = new VehiclePhysics({ ...p }, flat); v.place(0, 0, 0); for (let t = 0; t < 90; t += DT) { v.step(DT, C({ throttle: 1 })); if (v.s.speed * 3.6 >= kmh) return t; } return 99; };
 for (const [id, d] of Object.entries(TRAFFIC_VEHICLES)) {
-  const r = d.real, base = d.base, K = r.t100 ? [100, r.t100] : r.t60 ? [60, r.t60] : [40, r.t40], launchG = d.bike ? 0.55 : 0.5; let power = 1, vmax = 1;
+  const r = d.real, base = d.base, K = r.t100 ? [100, r.t100] : r.t60 ? [60, r.t60] : [40, r.t40], launchG = d.bike ? 0.5 : /lorry|truck|bus/.test(id) ? (id === 'minitruck' ? 0.32 : 0.27) : id === 'auto' ? 0.32 : 0.42; let power = 1, vmax = 1;
   for (let i = 0; i < 4; i++) {
     power = bisect(0.2, 3, (f) => to({ ...base, enginePower: base.enginePower * f, maxSpeed: base.maxSpeed * vmax, launchG }, K[0]) <= K[1], 14);
     vmax = bisect(0.8, 1.6, (f) => run({ ...base, enginePower: base.enginePower * power, launchG, maxSpeed: base.maxSpeed * f }, 110).top >= r.vmax, 12);

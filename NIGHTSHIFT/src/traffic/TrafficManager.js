@@ -366,7 +366,10 @@ export class TrafficManager {
       // gridlock relief: a car stuck for a long while out of the player's sight quietly goes (another spawns)
       // (and one stuck longer still, behind the camera or well off to its side even if near: queued for minutes
       // behind the player's car stopped in a narrow street, the queue backed into the junction and locked it)
-      if (c.state === 'drive') { c.stuckT = c.v < 0.3 && !c.dwell ? (c.stuckT || 0) + dt : 0; if ((c.stuckT > 25 && dm > 45 && !this._inView(c)) || (c.stuckT > 40 && this._behindCam(c))) { this.remove(c); continue; } }
+      if (c.state === 'drive') { c.stuckT = c.v < 0.3 && !c.dwell ? (c.stuckT || 0) + dt : 0;
+        // (a parked one that has held somebody up for a while: its driver comes out and moves it)
+        if (c.stuckT > 16 && c.whyCar?.state === 'parked') { const o = c.whyCar; o.state = 'drive'; o.parked = false; o.v = 0; o.stuckT = 0; o.latT = 0; c.stuckT = 0; }
+        if ((c.stuckT > 25 && dm > 45 && !this._inView(c)) || (c.stuckT > 40 && this._behindCam(c))) { this.remove(c); continue; } }
       if (c.path?.dead || dm > 310 || behind || (c.state === 'wreck' && dm > 120) || (onRoad > max + 4 && dm > 200) || (onRoad > max + 2 && dm > 110 && c.state === 'drive' && !this._inView(c))) this.remove(c);  // (the roads empty out as night falls)
     }
     // sort occupancy
@@ -1042,12 +1045,15 @@ export class TrafficManager {
     if (bike && c.passT > 0) c.latT = Math.max(c.latT, (c.passLat || 0) + 0.1);   // (a rider gives a parked car a proper berth)
     if (c.dodgeT > 0) { c.dodgeT -= dt * Math.min(1, c.v / 2.5); c.latT = c.dodgeLat; }   // (round one left at a junction, see _roundJunction: for 5 m, not a time - held up beside it, one steered back into it)
     if (gap > 1e8 && c.next) {
-      for (let _i2 = 0; _i2 < c.next.cars.length; _i2++) { const o = c.next.cars[_i2];
+      // (one standing at the kerb further on, with room to wait behind it there: on over the junction, and round it from its
+      // own stretch of road. Held for it here, a whole street stood at an auto parked past the corner)
+      const past = (o) => (o.state === 'parked' || o.pulled) && !c.spec.bus && o.s - o.spec.l / 2 > c.spec.l + 2.5;
+      for (let _i2 = 0; _i2 < c.next.cars.length; _i2++) { const o = c.next.cars[_i2]; if (c.next.kind !== 'connector' && past(o)) continue;
         const g = path.length - c.s + o.s - (o.spec.l + c.spec.l) / 2;
         if (g < gap) { gap = g; leadV = o.state === 'drive' ? o.v : 0; c.why = 'next'; c.whyCar = o; }
       }
       // look one more step (connector -> lane)
-      if (c.next.kind === 'connector' && c.next.next[0]) for (let _i3 = 0; _i3 < c.next.next[0].cars.length; _i3++) { const o = c.next.next[0].cars[_i3];
+      if (c.next.kind === 'connector' && c.next.next[0]) for (let _i3 = 0; _i3 < c.next.next[0].cars.length; _i3++) { const o = c.next.next[0].cars[_i3]; if (past(o)) continue;
         const g = path.length - c.s + c.next.length + o.s - (o.spec.l + c.spec.l) / 2;
         if (g < gap) { gap = g; leadV = o.state === 'drive' ? o.v : 0; c.why = 'next2'; c.whyCar = o; }
       }

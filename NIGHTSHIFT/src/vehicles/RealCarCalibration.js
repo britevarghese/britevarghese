@@ -117,118 +117,118 @@ export const CALIBRATION = {
     "vmax": 0.983
   },
   "sedan": {
-    "power": 0.735,
-    "launchG": 0.5,
-    "vmax": 1.043
+    "power": 0.764,
+    "launchG": 0.42,
+    "vmax": 1.041
   },
   "hatch": {
-    "power": 0.71,
-    "launchG": 0.5,
+    "power": 0.718,
+    "launchG": 0.42,
     "vmax": 1.043
   },
   "suv": {
-    "power": 0.675,
-    "launchG": 0.5,
-    "vmax": 1.022
+    "power": 0.7,
+    "launchG": 0.42,
+    "vmax": 1.02
   },
   "van": {
     "power": 0.699,
-    "launchG": 0.5,
+    "launchG": 0.42,
     "vmax": 1.069
   },
   "truck": {
-    "power": 0.503,
-    "launchG": 0.5,
-    "vmax": 1.163
+    "power": 0.429,
+    "launchG": 0.27,
+    "vmax": 1.194
   },
   "bus": {
-    "power": 0.516,
-    "launchG": 0.5,
-    "vmax": 1.209
+    "power": 0.429,
+    "launchG": 0.27,
+    "vmax": 1.264
   },
   "auto": {
-    "power": 0.704,
-    "launchG": 0.5,
-    "vmax": 1.028
+    "power": 0.46,
+    "launchG": 0.32,
+    "vmax": 1.054
   },
   "m800": {
-    "power": 0.846,
-    "launchG": 0.5,
-    "vmax": 1.023
+    "power": 0.806,
+    "launchG": 0.42,
+    "vmax": 1.025
   },
   "dzire": {
-    "power": 0.748,
-    "launchG": 0.5,
+    "power": 0.752,
+    "launchG": 0.42,
     "vmax": 1.07
   },
   "brezza": {
-    "power": 0.785,
-    "launchG": 0.5,
+    "power": 0.788,
+    "launchG": 0.42,
     "vmax": 1.03
   },
   "ertiga": {
-    "power": 0.746,
-    "launchG": 0.5,
-    "vmax": 1.07
+    "power": 0.748,
+    "launchG": 0.42,
+    "vmax": 1.069
   },
   "scorpio": {
-    "power": 0.642,
-    "launchG": 0.5,
-    "vmax": 1.067
+    "power": 0.655,
+    "launchG": 0.42,
+    "vmax": 1.066
   },
   "bolero": {
-    "power": 0.634,
-    "launchG": 0.5,
-    "vmax": 1.049
+    "power": 0.616,
+    "launchG": 0.42,
+    "vmax": 1.051
   },
   "thar": {
-    "power": 0.603,
-    "launchG": 0.5,
+    "power": 0.606,
+    "launchG": 0.42,
     "vmax": 1.056
   },
   "minitruck": {
-    "power": 0.537,
-    "launchG": 0.5,
-    "vmax": 1.073
+    "power": 0.457,
+    "launchG": 0.32,
+    "vmax": 1.089
   },
   "lorry": {
-    "power": 0.398,
-    "launchG": 0.5,
-    "vmax": 1.267
+    "power": 0.333,
+    "launchG": 0.27,
+    "vmax": 1.328
   },
   "ksrtc": {
-    "power": 0.42,
-    "launchG": 0.5,
-    "vmax": 1.166
+    "power": 0.345,
+    "launchG": 0.42,
+    "vmax": 1.209
   },
   "pvtbus": {
-    "power": 0.454,
-    "launchG": 0.5,
-    "vmax": 1.245
+    "power": 0.382,
+    "launchG": 0.27,
+    "vmax": 1.294
   },
   "pvtbus2": {
-    "power": 0.454,
-    "launchG": 0.5,
-    "vmax": 1.245
+    "power": 0.382,
+    "launchG": 0.27,
+    "vmax": 1.294
   },
   "scooter": {
     "power": 0.956,
-    "launchG": 0.55,
+    "launchG": 0.5,
     "vmax": 1.03
   },
   "commuter": {
-    "power": 1.591,
-    "launchG": 0.55,
+    "power": 1.609,
+    "launchG": 0.5,
     "vmax": 1.063
   },
   "streetbike": {
-    "power": 1.606,
-    "launchG": 0.55,
-    "vmax": 1.073
+    "power": 1.63,
+    "launchG": 0.5,
+    "vmax": 1.072
   },
   "bullet": {
-    "power": 0.94,
-    "launchG": 0.55,
+    "power": 0.941,
+    "launchG": 0.5,
     "vmax": 1.003
   }
 };
