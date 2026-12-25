@@ -391,8 +391,9 @@ Object.assign(Wardrobe.prototype, {
     // (the old man's head has its picture upside down)
     if (P.head === 'kl_elder' && head && !head.up) { head.up = true; const uv = head.geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i)); }
     put('Skin', head, (t) => ({ map: t.face, color: tone, roughness: 0.62 }));
-    put('Eye', W.part(rig, host, /Wolf3D_Eye/), W._eyes(host), false);
-    put('Eye2', W._second(rig, host), W._eyes(host), false);
+    // (the head's own eyes, set where its lids are: one model's in every head, they bulged out of the rest)
+    const eyes = W._second(rig, P.head) ? P.head : host; put('Eye', W.part(rig, eyes, /Wolf3D_Eye/), W._eyes(eyes), false);
+    put('Eye2', W._second(rig, eyes), W._eyes(eyes), false);
     if (P.hair !== 'bald' && P.hair !== 'crop') put('Hair', W.part(rig, P.hair, /Wolf3D_Hair/), () => ({ color: hair, roughness: 0.55, side: THREE.DoubleSide }));
     if (P.glasses) put('Glasses', W.part(rig, 'pmariano', /Glasses/), () => ({ color: 0x101012, roughness: 0.3 }));
     const T = TOPS[rig][P.top.kind], wrapped = P.low.kind === 'mundu' || P.low.kind === 'lungi', D = wrapped ? null : LOWS[rig][P.low.kind];

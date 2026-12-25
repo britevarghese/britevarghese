@@ -10,6 +10,7 @@
 //   stand    stay put, facing a yaw or a point
 //   board    getting into a vehicle; car: sitting in it; alight: getting out
 //   hidden   not in the world for now
+import { CAST } from './StoryData.js';
 import * as THREE from 'three';
 import { VehicleInteraction, BodyIK } from '../vehicles/Interaction.js';
 import { clamp } from '../core/util.js';
@@ -24,7 +25,8 @@ export class CrewMember {
   // (model: one of the cast's models, or somebody from People.js)
   constructor(game, { id, name, model, outfit = null, slot = [1.1, -0.9] }) {
     this.game = game; this.id = id; this.name = name;
-    const h = game.humans.create(model, { shadow: game.preset.shadows !== 'off', outfit });
+    // (a number: somebody put together from parts, always the same one for it; a name: a whole model, in the skin the story gives them)
+    const C = CAST[id] || {}, h = game.humans.create(model, { shadow: game.preset.shadows !== 'off', outfit, ...(typeof model === 'number' ? { same: true, sex: 'm', age: C.crew?.age } : typeof model === 'string' && C.tone ? { skin: C.tone, hair: C.hair } : {}) });
     this.human = h;
     this.group = new THREE.Group(); this.group.name = 'crew_' + id;
     if (h) this.group.add(h.group);

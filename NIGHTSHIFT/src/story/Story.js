@@ -1118,7 +1118,7 @@ export class Story {
 
   // mission contacts become realistic characters once the people models are loaded
   _humanize(gv, id) {
-    const h = this.game.humans.create(CAST[id]?.model || id.length, { shadow: this.game.preset.shadows !== 'off' });
+    const h = this.game.humans.create(CAST[id]?.model || id.length, { shadow: this.game.preset.shadows !== 'off', skin: CAST[id]?.tone, hair: CAST[id]?.hair });
     if (!h) return;
     for (const c of gv.body.group.children) c.visible = false;
     gv.body.group.add(h.group);

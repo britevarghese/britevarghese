@@ -106,7 +106,7 @@ export class Heist {
     document.getElementById('hud')?.classList.remove('onfoot');
     // the crew: Leena beside you, Sajan behind her
     this.leena = new CrewMember(g, { id: 'leena', name: 'Leena', model: 'kl_modern', slot: [0.95, -0.55] });
-    this.sajan = new CrewMember(g, { id: 'sajan', name: 'Sajan', model: 'jake', outfit: { top: 0x26262a, bottom: 0x1f2430 }, slot: [-0.95, -0.85] });
+    this.sajan = new CrewMember(g, { id: 'sajan', name: 'Sajan', ...CAST.sajan.crew, slot: [-0.95, -0.85] });
     this.crew = [this.leena, this.sajan].filter((c) => c.ok);
     for (const c of this.crew) c.mates = this.crew.filter((o) => o !== c);
     const PP = passengerProfile(v);

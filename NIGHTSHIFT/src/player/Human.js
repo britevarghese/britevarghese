@@ -45,6 +45,13 @@ function ik(a, t, l1, l2, hint, out) {
 const _ax = new THREE.Vector3(), _lx = new THREE.Vector3(1, 0, 0), _lq = new THREE.Quaternion(), _lidCv = {};
 // (the upper front quarter of a ball, and a little more: its edge comes down over the eye)
 const _lid = new THREE.SphereGeometry(1, 14, 8, 0, Math.PI, 0, Math.PI * 0.5);
+// the colour of a mesh at some of its points: its picture there, by its own tint (linear); null if it can't be read
+function colourAt(o, at) {
+  const tex = o.material?.map, im = tex?.image, U = o.geometry.attributes.uv, w = im?.width, H = im?.height; if (!w || !H || !U) return null; tex.updateMatrix?.(); const q = new THREE.Vector2(), sum = new THREE.Color(0, 0, 0), k = new THREE.Color(); let n = 0;
+  try { const c = _lidCv.c ||= Object.assign(document.createElement('canvas'), { width: 4, height: 4 }), x = c.getContext('2d', { willReadFrequently: true }), g = Math.max(1, w / 256); for (const i of at) { q.fromBufferAttribute(U, i).applyMatrix3(tex.matrix); const u = ((q.x % 1) + 1) % 1, t = ((q.y % 1) + 1) % 1; x.clearRect(0, 0, 4, 4); x.drawImage(im, Math.max(0, u * w - g), Math.max(0, (tex.flipY ? 1 - t : t) * H - g), g * 2, g * 2, 0, 0, 4, 4); const a = x.getImageData(0, 0, 4, 4).data; for (let j = 0; j < 64; j += 4) if (a[j + 3] > 100) { sum.add(k.setRGB(a[j] / 255, a[j + 1] / 255, a[j + 2] / 255, THREE.SRGBColorSpace)); n++; } } } catch { return null; }
+  return n ? sum.multiplyScalar(1 / n).multiply(o.material.color) : null;
+}
+
 // Loads the people models listed in the manifest (low priority, after the city is up).
 // Everybody met in the street, in a car, behind a counter is put together there and then, and no two are the same
 // (People.js); the whole models are the player and the story's own characters
@@ -143,7 +150,7 @@ function setW(a, w, rate) { if (!a) return; a.setEffectiveWeight(w); if (rate) a
 
 export class Human {
   // (person: someone put together from parts, see People.js; else a whole model as it is)
-  constructor(model, { shadow = true, height, lib, idle = 'idle', outfit = null, person = null } = {}) {
+  constructor(model, { shadow = true, height, lib, idle = 'idle', outfit = null, person = null, skin = null, hair } = {}) {
     const fr = person && lib.wardrobe.frame(person);
     if (fr) { model = fr.rig.model; height ??= person.height; this.person = person; }
     this.id = model.id; this.shadow = shadow; this.lib = lib;
@@ -169,10 +176,13 @@ export class Human {
       if (o.isMesh && outfit && o.material?.name) {
         const top = /Outfit_Top/i.test(o.material.name), bot = /Outfit_Bottom/i.test(o.material.name);
         if (top || bot) { const m = o.material.clone(); m.map = null; m.color.setHex(top ? outfit.top : outfit.bottom); m.roughness = 0.9; m.metalness = 0; m.userData.own = true; o.material = m; }
+        // (a shirt a little looser: the neck and chest beneath came through it)
+        if (top) { const D = this.B.Jaw?.userData.lids, k = 0.011 * (D ? D.l.r / 0.0195 : 1), g = o.geometry.clone(), P = g.attributes.position, N = g.attributes.normal; if (N) { const Q = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) { Q[i * 3] = P.getX(i) + N.getX(i) * k; Q[i * 3 + 1] = P.getY(i) + N.getY(i) * k; Q[i * 3 + 2] = P.getZ(i) + N.getZ(i) * k; } g.setAttribute('position', new THREE.BufferAttribute(Q, 3)); o.geometry = g; } }
         // (and black hair: no dyed blue or orange)
         if (/Hair|Beard/i.test(o.material.name) && !/^kl_/.test(model.id)) { const m = o.material.clone(); m.color.setHex(0x2a2622); m.userData.own = true; o.material = m; }
       }
     });
+    if (skin && !fr) this._tone(skin, hair);
     // (a head-top bone that isn't on this head: another armature's. One above the head instead)
     { const H = this.B.Head; let t = this.B.HeadTop_End, ok = false; for (let q = t; q && !ok; q = q.parent) ok = q === H;
       if (H && !ok) { const nb = new THREE.Bone(); nb.name = 'HeadTop_End'; nb.position.copy(H.position).multiplyScalar(1.8); H.add(nb); this.B.HeadTop_End = nb; } }
@@ -333,9 +343,18 @@ export class Human {
   // the colour of the skin by their eyes: a little of the picture on their face
   _lidColour() {
     const D = this.B.Jaw.userData.lids; let skin = null; this.root.traverse((o) => { if (!skin && o.isSkinnedMesh && (/^(Wolf3D_Skin|AvatarHead|Head)$/.test(o.material?.name || '') || /^Skin|Head/.test(o.name)) && o.material?.map?.image && o.geometry.attributes.uv) skin = o; }); if (!skin) return null;
-    const S = skin.skeleton, h = S.bones.findIndex((b) => b === this.B.Head); if (h < 0) return null; const T = new THREE.Matrix4().multiplyMatrices(S.boneInverses[h], skin.bindMatrix), P = skin.geometry.attributes.position, U = skin.geometry.attributes.uv, v = new THREE.Vector3(), up = new THREE.Vector3().fromArray(D.l.at).addScaledVector(new THREE.Vector3().fromArray(D.y), -D.l.r * 1.7).addScaledVector(new THREE.Vector3().fromArray(D.z), D.l.r * 0.8);   // (the cheek beneath: over the eye there's paint, and lashes)
-    let b = -1, d = Infinity; for (let i = 0; i < P.count; i++) { const e = v.fromBufferAttribute(P, i).applyMatrix4(T).distanceToSquared(up); if (e < d) { d = e; b = i; } } const tex = skin.material.map, im = tex.image, q = new THREE.Vector2().fromBufferAttribute(U, b); tex.updateMatrix?.(); q.applyMatrix3(tex.matrix); const w = im.width, H = im.height; if (!w || !H) return null;
-    try { const c = _lidCv.c ||= Object.assign(document.createElement('canvas'), { width: 4, height: 4 }), x = c.getContext('2d', { willReadFrequently: true }), u = ((q.x % 1) + 1) % 1, t = ((q.y % 1) + 1) % 1, n = Math.max(2, w / 128); x.drawImage(im, Math.max(0, u * w - n), Math.max(0, (tex.flipY ? 1 - t : t) * H - n), n * 2, n * 2, 0, 0, 4, 4); const a = x.getImageData(0, 0, 4, 4).data; let R = 0, G = 0, B = 0; for (let i = 0; i < 64; i += 4) { R += a[i]; G += a[i + 1]; B += a[i + 2]; } return new THREE.Color().setRGB(R / 4080, G / 4080, B / 4080, THREE.SRGBColorSpace).multiply(skin.material.color).multiplyScalar(0.6); } catch { return null; }
+    const S = skin.skeleton, h = S.bones.findIndex((b) => b === this.B.Head); if (h < 0) return null; const T = new THREE.Matrix4().multiplyMatrices(S.boneInverses[h], skin.bindMatrix), P = skin.geometry.attributes.position, v = new THREE.Vector3(), up = new THREE.Vector3().fromArray(D.l.at).addScaledVector(new THREE.Vector3().fromArray(D.y), -D.l.r * 1.7).addScaledVector(new THREE.Vector3().fromArray(D.z), D.l.r * 0.8);   // (the cheek beneath: over the eye there's paint, and lashes)
+    let b = -1, d = Infinity; for (let i = 0; i < P.count; i++) { const e = v.fromBufferAttribute(P, i).applyMatrix4(T).distanceToSquared(up); if (e < d) { d = e; b = i; } } return colourAt(skin, [b])?.multiplyScalar(0.6) || null;
+  }
+  // skin of this colour (the cast's: StoryData, tone), whatever colour the model came in: its face by the cheek, its arms by
+  // the hands, each tinted by as much as it's off; the shading in the pictures stays. hair: the same for it
+  _tone(skin, hair) {
+    const want = new THREE.Color(skin), D = this.B.Jaw?.userData.lids; this.root.traverse((o) => {
+      if (!o.isSkinnedMesh || !o.material?.color) return; const n = (o.material.name || '').replace(/\.\d+$/, ''), face = /^(Wolf3D_Skin|AvatarHead|Head)$/.test(n), body = /^(Wolf3D_Body|AvatarBody|Body)$/.test(n), hr = hair !== undefined && /hair/i.test(n) && !/lash/i.test(n); if (n === 'Wolf3D_Eye' && this.lib.wardrobe && this.id === 'jake') { o.material = this.lib.wardrobe._eyes('jake'); return; } /* (brown, not grey) */ if (!face && !body && !hr) return; let at = [];
+      const S = o.skeleton, P = o.geometry.attributes.position; if (face && D) { const h = S.bones.findIndex((b) => b === this.B.Head); if (h < 0) return; const T = new THREE.Matrix4().multiplyMatrices(S.boneInverses[h], o.bindMatrix), v = new THREE.Vector3(), Q = [D.l, D.r].map((e) => new THREE.Vector3().fromArray(e.at).addScaledVector(new THREE.Vector3().fromArray(D.y), -e.r * 2).addScaledVector(new THREE.Vector3().fromArray(D.z), e.r * 0.8)), N = []; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(T); N.push([Math.min(v.distanceToSquared(Q[0]), v.distanceToSquared(Q[1])), i]); } at = N.sort((a, b) => a[0] - b[0]).slice(0, 8).map((q) => q[1]); }
+      else { const arm = new Set(S.bones.map((b, i) => (/(Left|Right)(Hand|ForeArm)$/.test(b.name.replace(/_\d+$/, '')) ? i : -1)).filter((i) => i >= 0)), I = o.geometry.attributes.skinIndex, all = []; for (let i = 0; i < P.count; i++) if (hr || arm.has(I.getX(i))) all.push(i); for (let k = 0; k < 14 && all.length; k++) at.push(all[Math.floor((k + 0.5) / 14 * all.length)]); }
+      const has = o.material.map?.image && o.geometry.attributes.uv ? at.length && colourAt(o, at) : o.material.color.clone(); if (!has) return; const to = hr ? new THREE.Color(hair) : want, f = (a, b) => Math.min(1.6, Math.max(0.08, a / Math.max(0.004, b))), m = o.material.clone(); m.userData = { ...m.userData, own: true }; m.color.setRGB(m.color.r * f(to.r, has.r), m.color.g * f(to.g, has.g), m.color.b * f(to.b, has.b)); o.material = m;
+    });
   }
   // the mouth, as far open as what they're saying is loud (mouth: 0..1, set each frame by audio/Voice.js; quick to open,
   // a little slower to shut)
