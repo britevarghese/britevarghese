@@ -1,6 +1,6 @@
 // What each race asks of a truck, and what yours is short of. Measured, not guessed: a stock Thar was driven round every race by
 // the test driver, first as it comes, then on tyres let down, then in the ready-made builds one after another, until one got
-// round (README, "What a race needs"). The Modes & races cards say how your truck stands, and can fit what is missing for the race.
+// round (README, "What a race needs"). Five of Ultra Pro's none did (`winch`): the driver does not winch, and they take it. The Modes & races cards say how your truck stands, and can fit what is missing for the race.
 import { truckBase } from '../physics/trucks.js';
 import { DIFF_RANK, TREADS, TYRE_SIZES, decodeBuild, encodeBuild, normalizeBuild, presetBuild } from '../physics/Upgrades.js';
 
