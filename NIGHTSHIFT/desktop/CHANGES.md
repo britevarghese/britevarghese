@@ -1,3 +1,10 @@
+## 1.3.0
+
+- **Go indoors:** homes, shops and hotels are furnished properly now, with wood, cloth, packets on the shelves and food on the tables.
+- **People at home:** knock or don't, somebody has something to say about it.
+- **Movement:** arms no longer fly out for a moment when people start or stop doing something.
+- **Windows with glass and curtains** on every street, and headlights that light the road instead of fogging it.
+
 ## 1.2.0
 
 - **A real coast:** sandy beaches and surf, a sea that mirrors the sky, and no more land standing up out of the water.

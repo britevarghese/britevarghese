@@ -547,6 +547,14 @@ the game. Newly found problems go at the end of their section.
   they'd meet was judged straight ahead of the player's bonnet, which missed the turn. Judged along the street now
 
 ## People
+- [x] Arms that flew out to the sides for a moment whenever somebody began, repeated or ended a movement - at every new
+  line of a talk, say. Walking and standing gave way sooner than the movement came in, a movement repeated began from
+  nothing, and what a body's clips don't add up to three.js makes up with the model's own bind pose. The shares are kept
+  in Human.js now and always add up (two story talks watched frame by frame, 900 frames each: arms out in 4 before, 0
+  after)
+- [x] Feet: 7 to 28 cm into the ground on the smallest lanes (drawn, but nobody's carriageway) and on the paved gap
+  between a dual carriageway's halves at a junction. Measured against the ground as drawn: Thalassery 768 of 785 places
+  within 3 cm before, 707 of 715 after; Kannur town 1,179 of 1,185
 - [x] Eyes: the crowd's heads had their body model's eyeballs, not their own - bulging, staring. Their own now. The
   story's people have skin and hair of here (Leena, Rajan, Nandini), and Sajan and Unni are people of the wardrobe like
   everyone else (always the same two)
@@ -698,6 +706,23 @@ the game. Newly found problems go at the end of their section.
   People, police and you on foot stand on what one sees there (feet more than 6 cm off: 28 in 100 looks, now under 2)
 
 ## Roads and world
+- [x] Rooms: everything in them was a bare box of one colour, and most were empty of people.
+  - surfaces: wood with its grain, cloth, plaster, glazed tiles, steel, granite; packets with their labels, sacks, books,
+    medicine boxes, handloom sheets, a rug, a calendar, a newspaper, a hotel's menu (one stack of small pictures, so a
+    room is still one draw call: `src/world/RoomTex.js`, made in about 0.1 s the first time)
+  - shapes: cushions, mattresses and sacks rounded; pots, vases, lamps and gas cylinders turned; curtains in folds; leaves
+  - what's there: a kitchen with a stove, pots and a sink, shelves of steel vessels, a brass lamp, plants, clothes on
+    hooks, switches, the news on the television, something other than white outside the window
+  - somebody at home in five houses of six (on the sofa, in the kitchen), customers and meals in the hotels and tea shops;
+    they're there when the door opens, not a moment later. Seven new things for people at home to say and four for
+    shopkeepers, spoken (44 recordings)
+  - the corners' shading was the open air's: blue smudges a metre wide round everything. A room's own now
+  - the view: over the shoulder, on the side where there's space, and one starts a step further in
+  - on WebGPU the rooms had none of their light. They have it now
+- [x] Windows on every street were black holes: frosted and tinted panes in their frames, curtains behind glass with the
+  sky in it, a leaf left open
+- [x] At night the light of the cars behind lay over the road as a flat beige fog (three police cars' at once hid it
+  altogether): it brightens what it falls on now - tarmac, lines, tyre marks, the earth beside
 - [x] The coast (looked at in the running game, from a beach and from a boat):
   - ground stood metres up out of the sea, painted sea-green: a survey point in the sea that read over 4 m (a cliff, a
     headland; the survey is 62 m between points) was taken for a hill lake's and sunk only 2.2 m. 25,271 points on 356 of

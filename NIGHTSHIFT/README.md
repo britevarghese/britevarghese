@@ -323,6 +323,9 @@ tools/dev/                language.mjs, mind.mjs, talk.mjs, voices.mjs, radio.mj
   the weather has (scattered cumulus on a clear day, a grey lid in the rain), drifting, lit by the sun
   or the moon - bright edges, grey bodies, orange against indigo at dusk - and fading into the haze
   at the horizon. Stars show in the gaps, and come out as the dusk goes.
+- **Rooms:** any plain building can be walked into; its rooms are laid out from the building's own number
+  (`src/world/Interiors.js`, the shops' fittings `ShopRooms.js`). What things are made of comes from one stack of small
+  pictures (`RoomTex.js`), the light is baked into the corners, and whoever is in is one of the crowd.
 - **The sea and its shore:** the water mirrors the sky it lies under (`KeralaWorld.waterMaterial`: a few long
   waves worked out in the shader, the ripples on them a picture laid twice). Along the coast each map tile finds
   where its ground comes up through sea level and makes a beach there (`KeralaTile._beachSteps`): sand, the part the
