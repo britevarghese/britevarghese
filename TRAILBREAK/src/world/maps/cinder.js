@@ -198,6 +198,6 @@ export const CINDER_DEF = {
   start: 'cinder', dealer: CINDER.dealer, atmosphere: CINDER.atmosphere,
   races: [
     { id: 'ringoffire', kind: 'rally', name: 'Ring of Fire', desc: 'Right round the mountain: the black sand, the Roof, the hot pools, the north side and the Clinkers.',
-      via: [[-554, 674], [120, 780], [540, 230], [648, 137], [690, -384], [260, -700], [-660, -420], [-600, 60], [-385, 420]], cps: 16, r: 11, par: { gold: 840, silver: 1065, bronze: 1445 }, prize: 5 },
+      via: [[-554, 674], [120, 780], [540, 230], [648, 137], [690, -384], [260, -700], [-660, -420], [-600, 60], [-385, 420]], cps: 16, r: 11, par: { gold: 1005, silver: 1185, bronze: 1445 }, prize: 5 },
   ],
 };

@@ -73,7 +73,7 @@ test('a crawling valley\'s lines are rock and nothing else, bigger and closer th
 
 test('the guide keeps to the tracks where the land is a pit or a gorge', () => {
   const tracks = [{ kind: 'road', points: Array.from({ length: 60 }, (_, i) => [i * 6, 0]) }, { kind: 'road', points: Array.from({ length: 60 }, (_, i) => [354, i * 6]) }], g = (o) => new RouteGraph(tracks, o).route(0, 0, 354, 354).length;
-  assert.ok(new RouteGraph(tracks, { sheer: 14 }).offroad === 14 && g({ sheer: 14 }) > 690, 'round by the road'); assert.equal(new RouteGraph(tracks).offroad, 2.8);
+  assert.ok(new RouteGraph(tracks, { sheer: 14 }).offroad === 45 && g({ sheer: 14 }) > 690, 'round by the road'); assert.equal(new RouteGraph(tracks).offroad, 2.8);
 });
 
 test('the six are whole: a start, a home, words, a card, a colour, races, jobs, people of their own', () => {

@@ -29,6 +29,6 @@ export const ULTRA = {
   start: 'maw', dealer: MAW.dealer, atmosphere: MAW.atmosphere,
   races: [
     { id: 'monsooncrossing', kind: 'rally', name: 'The Crossing', desc: 'From the pithead down into the Maw, round it by the Drown Road, over the river and through the red hills to the mill at the end of the drag.',
-      via: [[-300, -1288], [-380, -1024], [-560, -110], [-110, 285], [545, -40], [1024, 180], [1488, 94], [2698, -500]], cps: 14, r: 12, par: { gold: 1250, silver: 1650, bronze: 2300 }, prize: 8 },
+      via: [[-300, -1288], [-380, -1024], [-560, -110], [-110, 285], [545, -40], [1024, 180], [1488, 94], [2698, -500]], cps: 14, r: 12, par: { gold: 1370, silver: 1650, bronze: 2300 }, prize: 8 },
   ],
 };

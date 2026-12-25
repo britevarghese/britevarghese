@@ -73,7 +73,7 @@ export class Delivery {
     A.phase = 'carry'; A.hold = 0; A.cond = 1; A.vel = null; A.wet = 0; A.upside = 0;
     g.setRoute({ kind: 'job', name: A.to.name, x: A.to.x, z: A.to.z }, true);
     const c = L.cargo;
-    g.events?.airFor?.(A.job, A.job.id);
+    g.events?.airFor?.(A.job, A.job.id); g.events?.gearFor?.(A.job, A.job.id);
     g.hud.toast(`Loaded ${loadText(A.job)}: take it to ${A.to.name} (${A.job.km} km)${c.wet ? '. Keep it dry: water over the bed floor ruins it' : ''}`, true, 7);
   }
 

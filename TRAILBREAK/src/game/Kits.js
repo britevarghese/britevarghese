@@ -15,10 +15,10 @@ import { DIFF_RANK, TREADS, TYRE_SIZES, decodeBuild, encodeBuild, normalizeBuild
 const N = (need, ...ids) => ids.map((id) => [id, need]);
 export const NEEDS = new Map([
   // the races: what wins at least a bronze
-  ...N({ need: 'any' }, 'iceroad', 'icering', 'glacierrun', 'laketosummit', 'whitehornpass', 'wadirun', 'archtrail', 'theloops', 'frozenlake', 'highpass', 'spiral', 'steamvalley', 'ringoffire',
+  ...N({ need: 'any' }, 'iceroad', 'icering', 'glacierrun', 'laketosummit', 'whitehornpass', 'wadirun', 'archtrail', 'theloops', 'frozenlake', 'highpass', 'spiral', 'steamvalley',
     'rift', 'clinkers', 'haulroad', 'theshift', 'simba', 'cotton', 'saltrun', 'green', 'blue', 'red', 'black', 'alllines', 'mudwaterrun', 'drownedroad', 'creekbed', 'summitpush', 'themile', 'pandrag'),
   ...N({ need: 'soft', psi: 14 }, 'unbroken', 'korongo', 'beatthetide', 'boatmans', 'spitroad', 'tigertrack', 'lowwater', 'powderbowl', 'crestline', 'bowls', 'saltandsand', 'oldramp', 'rimrun',
-    'tiphead', 'bigfive', 'wallow', 'swallowloop', 'timberhaul', 'peathags', 'shelfroad', 'finride', 'narrows', 'floodedcut', 'fourcamps', 'easthills', 'escarpment', 'balcony', 'nala', 'skidderhill'),
+    'tiphead', 'bigfive', 'wallow', 'swallowloop', 'timberhaul', 'peathags', 'shelfroad', 'finride', 'narrows', 'floodedcut', 'fourcamps', 'easthills', 'escarpment', 'balcony', 'nala', 'skidderhill', 'ringoffire'),
   ...N({ need: 'overland', psi: 14 }, 'thincrust', 'dunerun'),
   ...N({ need: 'crawler', psi: 10 }, 'timberdrag', 'highwall', 'hungrymile'),
   ...N({ need: 'crawler', psi: 10, warn: 'Even so, take it at a walking pace: it rolls trucks' }, 'inchworm'),
@@ -72,13 +72,15 @@ function added(a, b) {
  *   air     it wants its tyres let down to psi: done at the line
  *   fit     it is short of something: code is its build with that on
  *   road    a road car on a race for trucks
+ * and low, lock: whether it was measured in low range, and with its lockers in (put in for you: EventPlay.js gearFor).
  */
 export function raceReady(e, truckId, code = '', job = false) {
   const n = NEEDS.get(e.id); if (!n) return null;
   const base = truckBase(truckId), own = decodeBuild(base, code || ''), more = n.winch ? 'Even so, expect to winch (F, then hold E). ' : n.warn ? `${n.warn}. ` : '';
   if (base.road) return { state: 'road', say: 'Made for trucks: a road car is too low for it. Take a 4x4', psi: null, code: null };
   const kit = fitted(base, own, n.need), min = kit.wheels === 2 ? 6 : 14, psi = n.psi ? Math.max(min, n.psi) : null;
-  if (encodeBuild(kit) !== encodeBuild(own)) return { state: 'fit', say: `Wants ${added(own, kit) || 'more truck'}. ${more}`.trim(), psi, code: encodeBuild(kit) };
-  if (more) return { state: 'ready', say: `Ready. ${more}`.trim(), psi, code: null };
-  return psi ? { state: 'air', say: `Ready, on tyres at ${psi} psi: they are let down for you ${job ? 'as you load' : 'at the line'}`, psi, code: null } : { state: 'ready', say: 'Ready as it is', psi, code: null };
+  const set = { low: !!n.low, lock: n.need !== 'any' && n.need !== 'soft' };
+  if (encodeBuild(kit) !== encodeBuild(own)) return { ...set, state: 'fit', say: `Wants ${added(own, kit) || 'more truck'}. ${more}`.trim(), psi, code: encodeBuild(kit) };
+  if (more) return { ...set, state: 'ready', say: `Ready. ${more}`.trim(), psi, code: null };
+  return psi ? { ...set, state: 'air', say: `Ready, on tyres at ${psi} psi: they are let down for you ${job ? 'as you load' : 'at the line'}`, psi, code: null } : { ...set, state: 'ready', say: 'Ready as it is', psi, code: null };
 }

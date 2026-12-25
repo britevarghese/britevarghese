@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { NEEDS, fitted, raceReady } from '../src/game/Kits.js';
-import { TRUCKS, TRUCK_IDS, truckBase } from '../src/physics/trucks.js';
+import { TRUCKS, TRUCK_IDS, truckBase, truckSpec } from '../src/physics/trucks.js';
+import { Vehicle } from '../src/physics/Vehicle.js';
 import { TREADS, decodeBuild, encodeBuild, presetBuild } from '../src/physics/Upgrades.js';
 import { WORLDS, WORLD_DEFS } from '../src/world/maps/world.js';
 import { jobsIn } from '../src/game/Jobs.js';
@@ -55,4 +56,13 @@ test('a delivery fitted for: its parts are on and its tyres down till it is done
     assert.equal(G.build, '', end); assert.equal(G.vehicle.psiTarget, 30, end); assert.equal(G.settings.builds.thar, '');
   }
   const G = game(); G.delivery.take(job.id); assert.equal(G.build, '', 'taken as it is');
+});
+
+test('at the line the truck is set for the race: low range and its lockers in where it was measured in them, and out again after', () => {
+  const V = new Vehicle(truckSpec('thar', encodeBuild(presetBuild(TRUCKS.thar, 'crawler')))), told = [];
+  const G = { truckId: 'thar', build: V.spec.buildCode, settings: { builds: {} }, vehicle: V, world: {}, hud: { toast: (t) => told.push(t) } }, P = Object.assign(Object.create(EventPlay.prototype), { g: G, panel: {}, fit: null, aired: null, run: null, race: null });
+  const low = [...NEEDS].find(([, n]) => n.low && n.need === 'crawler')[0], fast = [...NEEDS].find(([, n]) => !n.low && n.need === 'any')[0];
+  V.dt.setFourWD(false, 0); V.vel.set(0, 0, 0); P.gearFor(e(low)); assert.ok(V.dt.fourWD && V.dt.low && V.dt.lockRear && V.dt.lockFront); assert.match(told.at(-1), /low range \(L\), both lockers \(X\)/);
+  V.vel.set(0, 0, 9); for (let t = 0; t < 3; t += 0.1) P.unfit(0.1); assert.ok(!V.dt.lockRear && !V.dt.lockFront); assert.ok(V.dt.low, 'not at 9 m/s'); V.vel.set(0, 0, 0); P.unfit(0.1); assert.ok(!V.dt.low, 'as it all but stops');
+  P.gearFor(e(fast)); assert.ok(!V.dt.low && !V.dt.lockRear); V.dt.setRange(true, 0); P.gearFor(e(low)); for (let t = 0; t < 3; t += 0.1) P.unfit(0.1); assert.ok(V.dt.low, 'left in, if it was in before');
 });

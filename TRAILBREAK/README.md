@@ -747,21 +747,22 @@ out only where nothing else gets through. What it took:
 
 | | Nothing: a stock Thar | Tyres let down | A size up, a lift, a rear locker | A rock crawler | Sand tyres and a run at it | A mud build | A mud build and the winch |
 |---|---|---|---|---|---|---|---|
-| 73 races and dashes | 31 | 29 | 2 | 4 | 1 | 2 | 4 |
+| 73 races and dashes | 30 | 30 | 2 | 4 | 1 | 2 | 4 |
 | 35 deliveries, loaded | 20 | 11 | | | | | 4 |
 | 18 hills to hold | 13 | 3 | | | 1 | 1 | |
 
 Letting the tyres down is worth more than any part you can buy. Up the Korongo's dry sand the Thar takes 3:32 on road pressures and
 1:32 at 14 psi; bronze is 1:45. The one race that rolls every truck driven briskly is the Inchworm: take it at a walking pace.
 
-The medal times were checked the same way, with a Ford Ranger Raptor beside the Thar. 37 of the golds and 22 of the bronzes were
+The medal times were checked the same way, with a Ford Ranger Raptor beside the Thar. 39 of the golds and 22 of the bronzes were
 tighter than either could drive, or as good as (the Rift's bronze was 2:05, and the best run of any truck 2:31). Gold is now a little under the best run, bronze a
 little over the Thar's in the build its card asks for (0.1.61).
 
 - The **Modes & races** card says how *your* truck stands: ready, ready on softer tyres, or what it is short of.
 - **Fit & start** (for a delivery, **Fit & take**) puts what is missing on for that race or job alone. Your own build, and the air in
   your tyres, are back when you leave it, or the load is off.
-- Tyres are let down for you at the line where a race wants it, and pumped up again after.
+- **The truck is set for it at the line** (for a delivery, as the load goes on): tyres let down, low range and the lockers in, where
+  it was measured with them. A line on the screen says what is in. L, X and P change any of it, and all of it is put back after.
 
 A race that crosses several tracks is laid by waypoints (`src/game/Races.js`). Each is taken onto its track, the course never leaves
 the tracks between them, and no kink is left where one sits off the road. (Until 0.1.60 most long races had some: the High Pass's

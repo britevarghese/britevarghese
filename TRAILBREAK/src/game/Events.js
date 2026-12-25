@@ -166,6 +166,8 @@ export function gridFor(world, event) {
     const ahead = (ox, oz, r) => { const u = (ox - px) * fx + (oz - pz) * fz, w = Math.abs((ox - px) * rx + (oz - pz) * rz); return w < 1.3 + r && u > -3 && u < 8; };
     if (world.treesNear && world.treesNear(px, pz, 9, tmp).some((t) => Math.hypot(t.x - px, t.z - pz) < 3.5 || ahead(t.x, t.z, t.r || 0.2))) q += 5;
     if ((world.boulders || []).some((b) => { const r = Math.max(b.rx, b.rz); return Math.hypot(b.x - px, b.z - pz) < r + 2 || ahead(b.x, b.z, r); })) q += 5;
+    // (a stone under it: a course's own lie on its line, and were driven over from there)
+    if (row && [[0, 0], [2, 1], [2, -1], [-2, 1], [-2, -1], [-3, 0], [3, 0]].some(([a, b]) => { const u = px + fx * a + rx * b, w = pz + fz * a + rz * b; return world.height(u, w) - world.terrain(u, w) > 0.12; })) q += 8;
     return q;
   };
   // the front row, side by side; the rows behind it. A run's have to be behind its line; a party mode's may be anywhere about

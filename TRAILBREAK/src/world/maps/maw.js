@@ -141,7 +141,7 @@ export const MAW = stretch({
     { id: 'hungrymile', kind: 'rally', name: 'Hungry Mile', desc: 'Down the drowned valley, knee deep, with two bogs under the water where you can\'t see them.',
       trail: 'Hungry Mile', from: [-260, 350], to: [-800, 430], cps: 6, r: 10, par: { gold: 285, silver: 335, bronze: 450 }, prize: 4 },
   ],
-  modes: { arena: { x: -130, z: 560, yaw: 0 }, hill: { x: BREAKER.x - 2, z: BREAKER.z - 2, r: 16, name: 'Breaker Hill' }, hillStart: [20, 455] },
+  modes: { arena: { x: -130, z: 560, yaw: 0 }, hill: { x: BREAKER.x - 2, z: BREAKER.z - 2, r: 16, name: 'Breaker Hill' }, hillStart: [16, 441, 0.28] },
   gen: graded([], {
     track: unmade,
     plain: (x, z) => inBasin(x, z) < 0.95,

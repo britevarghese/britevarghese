@@ -164,7 +164,7 @@ export class EventPlay {
     this.lastEvent = e;
     this.hold = true;
     this.lastCount = null;
-    this.airFor(e);
+    this.airFor(e); this.gearFor(e);
     this.giveUpT = 0;
     this.g.course?.setActive(e, 0);
   }
@@ -184,13 +184,30 @@ export class EventPlay {
   /** After it: the truck's own build and its tyres' air as they were (dt: once no run, no result and no such delivery has been on a moment; now: whatever is on). */
   unfit(dt = 9, now = false) {
     const g = this.g, F = this.fit, A = this.aired, on = g.delivery?.active?.job.id;
+    if (this.lowOut && (this.lowOut !== g.vehicle.dt || !this.lowOut.low || this.lowOut.setRange(false, g.vehicle.vel.dot(g.vehicle.fwd)))) this.lowOut = null;
     if (!F && !A) return;
     if (!now && on && (F?.job === on || A?.job === on)) { if (F) F.idle = 0; if (A) A.idle = 0; return; }
     if (this.run || this.race || (this.panel.result && !this.panel.result.classList.contains('hidden'))) { if (F) F.idle = 0; if (A) A.idle = 0; return; }
     const S = F || A; if ((S.idle += dt) < 1.5) return;
     this.fit = this.aired = null;
     if (F && F.truck === g.truckId) { g.applyBuild(F.was); g.onBuild?.(g.truckId, F.own); g.hud.toast('Your own build is back on', false, 3); }
-    if (A && A.truck === g.truckId) { g.vehicle.psiTarget = A.psi; g.vehicle.setPressure(A.psi); }
+    if (A && A.truck === g.truckId) {
+      const v = g.vehicle, d = v.dt, G = A.gear; v.psiTarget = A.psi; v.setPressure(A.psi);
+      if (G) { d.lockFront = d.lockFront && G.front; d.lockRear = d.lockRear && G.rear; if (d.low && !G.low) this.lowOut = d; }   // (high range goes in when the truck has all but stopped)
+    }
+  }
+
+  /** The truck set for the race at the line, or for the job as its load goes on: 4WD, low range where it was measured in that (Kits.js), its lockers in. */
+  gearFor(e, job = null) {
+    const v = this.g.vehicle, d = v.dt, R = this.readyFor(e, job), on = [];
+    if (!d || !R || R.state === 'road') return;
+    const was = { low: d.low, front: d.lockFront, rear: d.lockRear };
+    if (d.drive === '4wd' && !d.fourWD && d.setFourWD(true, 0)) on.push('4WD');
+    if (R.low && d.t.low > 1 && !d.low && d.setRange(true, 0)) on.push('low range (L)');
+    if (R.lock) { const n = ['rear', 'front'].filter((a) => !d[a === 'rear' ? 'lockRear' : 'lockFront'] && d.setLocker(a, true, 0)).length; if (n) on.push(`${n > 1 ? 'both lockers' : 'the rear locker'} (X)`); }
+    if (!on.length) return;
+    this.aired ||= { truck: this.g.truckId, psi: v.psiTarget, job, idle: 0 }; this.aired.gear ||= was;
+    this.g.hud.toast(`In for you: ${on.join(', ')}`, false, 6);
   }
 
   /**
@@ -275,7 +292,7 @@ export class EventPlay {
 
   /** After the physics: the clock, the gates, the panel. */
   update(dt) {
-    if (this.fit || this.aired) this.unfit(dt);
+    if (this.fit || this.aired || this.lowOut) this.unfit(dt);
     this.simT += dt;
     const g = this.g, run = this.run, v = g.vehicle;
     const knock = v.hullPeak, strike = v.knockPeak;
