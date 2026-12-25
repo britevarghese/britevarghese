@@ -141,7 +141,7 @@ export const NORBU = stretch({
     { id: 'nala', kind: 'rally', name: 'Meltwater', desc: 'Up the river to where it comes out of the ice. Cross early: by noon it is over the bonnet.', trail: 'Nala Track', cps: 5, r: 9, par: { gold: 95, silver: 120, bronze: 160 }, prize: 2.4 },
     { id: 'frozenlake', kind: 'rally', name: 'Frozen Lake', desc: 'Over the pass, down into the snow, and across.', trail: 'Frozen Lake', cps: 7, r: 11, par: { gold: 95, silver: 120, bronze: 165 }, prize: 2.6 },
   ],
-  modes: { arena: { x: 210, z: -210, yaw: 0 }, hill: { x: PASS.x, z: PASS.z + 6, r: 14, name: 'Norbu La' }, hillStart: [470, -262] },
+  modes: { arena: { x: 210, z: -210, yaw: 0 }, hill: { x: PASS.x, z: PASS.z + 6, r: 14, name: 'Norbu La' }, hillStart: [530, -124, -2.56] },
   // the yaks, the marmots' enemies the choughs, and the wild sheep on the crags (src/game/wild/Wild.js)
   wild: {
     water: [[-608, -420, 8], [-560, -262, 8], [-440, -90, 8]], glade: [[-120, -300], [60, -260], [220, -200], [330, -120], [-240, -230]], lick: [[150, -318]], bamboo: [], shade: [[-60, -380], [250, -290], [-200, -200]],

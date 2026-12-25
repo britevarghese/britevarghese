@@ -1015,7 +1015,7 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
       const at = (s) => {
         const key = Math.round(s);
         if (seen.has(key)) return seen.get(key);
-        const g = { ok: false, ground: 'earth', grade: 0, fall: 0, woods: !!M.trailWoods, rocky: false, dry: M.mudTracks === 0 };
+        const g = { ok: false, ground: 'earth', grade: 0, fall: 0, woods: !!M.trailWoods, rocky: false, dry: M.mudTracks === 0, clay: !!M.clay };
         seen.set(key, g);
         if (!worn.pointAt(L, s, p)) return g;
         const { x, z, dx, dz } = p, lx = -dz, lz = dx, idx = cellOf(x, z), sf = surf[idx], h = hAt(x, z);

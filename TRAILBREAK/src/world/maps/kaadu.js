@@ -98,7 +98,7 @@ export const KAADU = stretch({
     { id: 'easthills', kind: 'rally', name: 'East Hills', desc: 'Round the far side of the river and back over the top ford.', trail: 'East Hills Track', cps: 7, r: 10, par: { gold: 215, silver: 265, bronze: 345 }, prize: 2.4 },
     { id: 'wallow', kind: 'rally', name: "Tusker's Wallow", desc: 'Through the old bull\'s bath. He may want it back.', trail: "Tusker's Wallow", cps: 5, r: 10, par: { gold: 180, silver: 235, bronze: 330 }, prize: 3 },
   ],
-  modes: { arena: { x: -560, z: 660, yaw: 0 }, hill: { x: ROCK.x + 6, z: ROCK.z + 8, r: 16, name: 'Tiger Rock' }, hillStart: [-862, -236] },
+  modes: { arena: { x: -560, z: 660, yaw: 0 }, hill: { x: ROCK.x + 6, z: ROCK.z + 8, r: 16, name: 'Tiger Rock' }, hillStart: [-738, -534, 1.08], hillPar: { gold: 120, silver: 150, bronze: 195 } },
   // who lives here, and where they find what they need (src/game/wild/Wild.js)
   wild: {
     water: [[-350, -345, 40], [590, 275, 30], [250, -100, 10], [-60, 250, 11], [-110, 500, 12], [330, -300, 9]],

@@ -10,6 +10,8 @@ import { RouteGraph } from '../src/game/Route.js';
 import { Vehicle } from '../src/physics/Vehicle.js';
 import { truckSpec, TRUCKS } from '../src/physics/trucks.js';
 import { homeOf, park } from '../src/world/homes.js';
+import { jobsIn, placeOf } from '../src/game/Jobs.js';
+import { hillFaults } from './grounds.mjs';
 import { followPath, densify } from './drive.mjs';
 import { POOLS, CREEK } from '../src/world/maps/canyon.js';
 import { ledgeStrips } from '../src/world/Ledges.js';
@@ -476,6 +478,15 @@ test('the open world: the satnav finds the way from the coast to Ashwood by road
   const W = await opened, g = new RouteGraph(W.data.trails, { hubs: W.hubs });
   const r = g.route(3940, -712, 7090, -3800);
   assert.ok(r.length > 6000 && r.onTrail > r.length * 0.97, `${(r.length / 1000).toFixed(1)} km, ${(r.onTrail / 1000).toFixed(1)} km of it on roads and tracks`);
+  assert.deepEqual(hillFaults(W), []);
+  // (every delivery's place is one a truck gets to by road: the Pass Hut and the dam stand up a bank from theirs)
+  const at = W.data.trails.flatMap((t) => t.points.map((q) => [q.x ?? q[0], q.z ?? q[1]]));
+  for (const j of jobsIn('world')) {
+    const a = placeOf(j.from), b = placeOf(j.to), way = g.route(a.x, a.z, b.x, b.z);
+    for (const p of [a, b]) assert.ok(at.some(([x, z]) => Math.hypot(x - p.x, z - p.z) < p.r + 8 && Math.abs(W.terrain(x, z) - W.terrain(p.x, p.z)) < 9), `${j.id}: ${p.name} is off the road`);
+    assert.ok(way.onTrail > way.length * 0.94, `${j.id}: ${(way.onTrail / way.length * 100).toFixed(0)}% by road`);
+    assert.ok(Math.abs(way.length / 1000 - j.km) < 0.1 + j.km * 0.03, `${j.id}: ${(way.length / 1000).toFixed(1)} km by the satnav, ${j.km} said`);
+  }
   // each join driven: on along the road over it, into the next map
   // (each leg from a point on the road to one on the road in the next map: off it, the way to it may run into the woods)
   for (const [a, b, into] of [[[3940, -712], [4264, -604], 'ghat'], [[5900, -668], [6300, -655], 'kerala'], [[7089, -1470], [7134, -1988], 'pass'], [[7072, -3568], [7090, -3850], 'ashwood']]) {

@@ -22,7 +22,7 @@ export const SOAKED = {
   under: { bush: 0.62, fern: 0.7, reed: 0.7 }, litter: [...COAST.litter, 0.6], treeStrength: [...COAST.treeStrength, 1], young: COAST.young,
   // (its tracks never trodden to a bottom, as drier maps' are: world/World.js deepAt)
   // (and its clay slick as grease under its film of water: how much of wet earth's grip it has, World.js setWet)
-  slick: 0.76, pads: { ...WILD.pads, ...COAST.pads, mast: 6 },
+  slick: 0.76, clay: true, pads: { ...WILD.pads, ...COAST.pads, mast: 6 },
   deepMud: 1.7, trackSoft: 1.9, mudTracks: 0.9, puddles: 30, mudFields: 1.2, rockFields: 0.4, looseRocks: 3,
   roadside: { ...WILD.roadside, markers: 110, gauges: true },
   // (a low, broken monsoon sky)

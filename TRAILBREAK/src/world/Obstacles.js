@@ -111,7 +111,7 @@ const GAP = [0, 0, [38, 70], [18, 36], [10, 22], [7, 15], [6, 12]];
 /**
  * A track's obstacles: L its line (world/Worn.js lines), at(s): what the ground is like s m along it { ground ('rock',
  * 'earth', 'mud', 'sand', 'snow'), grade (how steep it climbs, up > 0), fall (which side drops away, 1 left, -1 right,
- * 0 neither), woods (trees by it), dry (a map with no mud), ok (nothing in the way of an obstacle: a junction, water, a yard, the map's edge) }.
+ * 0 neither), woods (trees by it), dry (a map with no mud), clay (a map of wet clay), ok (nothing in the way of an obstacle: a junction, water, a yard, the map's edge) }.
  */
 export function plan(L, at, crawl = 0) {
   const D = L.hard | 0, out = [];
@@ -150,6 +150,8 @@ function weights(g, steep, D) {
   const W = {};
   // (a pitch this steep is the obstacle: a stock truck has no grip left over for another on it)
   if (steep > (g.ground === 'snow' ? 0.16 : 0.26) && D < 5) return W;
+  // (nor has any truck, up wet clay as steep: it wants a run at it, and rocks at its foot take that away)
+  if (steep > 0.26 && g.clay && g.ground === 'earth' && !g.rocky) return { trench: 1 };
   if (g.ground === 'snow') return { twist: 1, whoops: 0.6 };
   if (g.ground === 'sand') return steep < 0.1 ? { whoops: 1.4, twist: 0.7, washout: 0.5 } : { twist: 1, washout: 0.6 };
   const rock = g.ground === 'rock' || g.rocky;

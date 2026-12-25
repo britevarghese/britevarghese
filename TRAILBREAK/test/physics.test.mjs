@@ -339,6 +339,22 @@ test('the steering assist keeps tall, narrow trucks on their wheels: full lock s
   }
 });
 
+test('locked up and spinning its wheels on a climb, a gearbox stays in the gear that climbs; moving off with them, it shifts', () => {
+  const s = truckSpec('thar'), d = new Drivetrain(s.engine, s.trans, s.diffs), r = 0.45;
+  d.setRange(true, 0); d.shiftT = 0;
+  // (every wheel at 8 m/s, as lockers and 4WD have them; the truck at 1 m/s, or at 7)
+  const shifts = (speed) => {
+    d.gear = 1; d.shiftT = 0; d.sinceShift = 5; d.thrS = 1;
+    const omega = (d.e.redline - 60) * Math.PI / 30 / d.t.gears[0] / d.axleGear, wheels = [0, 1, 2, 3].map(() => ({ omega }));
+    d.wOut = omega * d.axleGear;
+    d.autoShift(PHYS_DT, 1, wheels, speed * omega);
+    return d.gear;
+  };
+  assert.equal(shifts(0.15), 1, 'spinning in place');
+  assert.equal(shifts(0.9), 2, 'gripping');
+  assert.equal(shifts(0.65), 2, 'and with the slip of sand or mud taken fast');
+});
+
 test('a modern automatic kicks straight down to the gear it needs and holds its gear on a climb; an older one steps', () => {
   const box = (id) => { const s = truckSpec(id); return new Drivetrain(s.engine, s.trans, s.diffs); };
   // flat out at a crawl in low range in a tall gear: the ten-speed drops to first at once, the five-speed one gear

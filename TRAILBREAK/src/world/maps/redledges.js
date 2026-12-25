@@ -141,7 +141,7 @@ export const REDLEDGES = stretch({
     { id: 'finride', kind: 'rally', name: 'Fin Ride', desc: 'Up and over the fins on the grip of bare rock.', trail: 'Fin Ride', cps: 7, r: 10, par: { gold: 230, silver: 280, bronze: 350 }, prize: 1.9 },
     { id: 'dunerun', kind: 'rally', name: 'Dune Run', desc: 'Soft sand and slip faces: let the tyres down and keep it moving.', trail: 'Dune Run', cps: 7, r: 12, par: { gold: 235, silver: 285, bronze: 360 }, prize: 1.6 },
   ],
-  modes: { arena: { x: PAN.x, z: PAN.z, yaw: 0 }, hill: { x: HIGH.x + 4, z: HIGH.z + 4, r: 16, name: 'High Shelf' }, hillStart: [-144, -760] },
+  modes: { arena: { x: PAN.x, z: PAN.z, yaw: 0 }, hill: { x: HIGH.x + 4, z: HIGH.z + 4, r: 16, name: 'High Shelf' }, hillStart: [-144, -760, -1.53] },
   events: [{ id: 'pandrag', kind: 'line', name: 'Pan Drag', desc: 'Two hundred and fifty metres flat out across the dry lake.', line: [[-760, 505], [-510, 470]], at: [0.5, 1], r: 14, par: { gold: 13, silver: 15, bronze: 18 }, prize: 0.8 }],
   gen: graded([], {
     track: unmade,

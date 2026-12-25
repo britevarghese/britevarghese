@@ -75,3 +75,12 @@ test('where a track of the snow country crosses another they meet at one height,
   assert.deepEqual(bad, []);
   for (const L of W.worn.lines) assert.ok(!(L.obs || []).some((o) => o.k === 'hole'), `${L.name} has a mud hole in the snow`);
 });
+
+test('the hills of the snow and of the desert are fought for from a track, facing the way up', { timeout: 280000 }, async () => {
+  const { generateRegionWith, seamsFor } = await import('../src/world/BigWorldGen.js'), { OpenWorld } = await import('../src/world/OpenWorld.js'), { WORLDS, WORLD_DEFS, useWorld } = await import('../src/world/maps/world.js'), { hillFaults } = await import('./grounds.mjs');
+  for (const w of ['frost', 'dunes']) {
+    useWorld(w); const done = new Map(), O = new OpenWorld(WORLD_DEFS[w]);
+    for (const R of WORLDS[w]) { const d = await generateRegionWith(R.id, seamsFor(R.id, done), { yieldEvery: 1e9 }); done.set(R.id, d); O.add(R.id, d); }
+    assert.deepEqual(hillFaults(O), []); assert.equal(O.events().filter((e) => e.mode && e.hill).length, 2);
+  }
+});

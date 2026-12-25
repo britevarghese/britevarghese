@@ -16,7 +16,7 @@ import { Vehicle, PHYS_DT } from '../src/physics/Vehicle.js';
 import { truckSpec, TRUCKS } from '../src/physics/trucks.js';
 import { presetBuild } from '../src/physics/Upgrades.js';
 import { SURFACE } from '../src/physics/Surfaces.js';
-import { soft } from './grounds.mjs';
+import { hillFaults, soft } from './grounds.mjs';
 import { followPath } from './drive.mjs';
 
 useWorld('ultra');
@@ -153,6 +153,7 @@ test('its races, jobs and starting places', async () => {
     assert.ok(kmh > 5 && kmh < 26, `${e.id}: gold at ${kmh.toFixed(0)} km/h on average`);
   }
   for (const e of events) assert.ok(events.every((q) => q === e || Math.hypot(q.start.x - e.start.x, q.start.z - e.start.z) > 8), `${e.id}: its start clear of the others'`);
+  assert.deepEqual(hillFaults(W), []);
   const jobs = jobsIn('ultra');
   assert.ok(jobs.length >= 4);
   for (const j of jobs) {

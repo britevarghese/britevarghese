@@ -180,7 +180,7 @@ export const RACES = [
 export const MODES = {
   arena: { x: -20, z: 480, yaw: 0 },
   hill: { x: 297, z: 837, r: 16, name: 'Meadow Rise' },
-  hillStart: [-50, 600],
+  hillStart: [-50, 600, 0.1],
   hillPar: { gold: 100, silver: 125, bronze: 160 },
 };
 

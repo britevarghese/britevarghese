@@ -91,7 +91,7 @@ export const TIMBERFALL = stretch({
     { id: 'skidderhill', kind: 'rally', name: 'Skidder Hill', desc: 'Straight up from the creek to the top of Baldy, the way the timber came down.',
       trail: 'Skidder Hill', cps: 4, r: 9, par: { gold: 75, silver: 90, bronze: 115 }, prize: 1.6 },
   ],
-  modes: { arena: { x: -559, z: 246, yaw: 0 }, hill: { x: BALDY.x - 2, z: BALDY.z + 2, r: 16, name: 'Baldy' }, hillStart: [247, 62] },
+  modes: { arena: { x: -559, z: 246, yaw: 0 }, hill: { x: BALDY.x - 2, z: BALDY.z + 2, r: 16, name: 'Baldy' }, hillStart: [201, 31, 0.95] },
   gen: graded([], {
     track: unmade,
     surface(x, z, h, sl, s) {

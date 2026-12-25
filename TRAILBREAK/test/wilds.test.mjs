@@ -13,6 +13,7 @@ import { Vehicle, PHYS_DT } from '../src/physics/Vehicle.js';
 import { truckSpec, TRUCKS } from '../src/physics/trucks.js';
 import { SURFACE } from '../src/physics/Surfaces.js';
 import { followPath } from './drive.mjs';
+import { hillFaults } from './grounds.mjs';
 
 useWorld('wilds');
 const opened = generateBigWorld({ yieldEvery: 1e9 }).then((done) => {
@@ -147,6 +148,7 @@ test('races, jobs and the satnav: along the tracks, and never up the slope that 
     assert.ok(kmh > 7 && kmh < 36, `${e.id}: gold at ${kmh.toFixed(0)} km/h on average`);
   }
   for (const e of events) assert.ok(events.every((q) => q === e || Math.hypot(q.start.x - e.start.x, q.start.z - e.start.z) > 8), `${e.id}: its start clear of the others'`);
+  assert.deepEqual(hillFaults(W), []);
   const jobs = jobsIn('wilds');
   assert.ok(jobs.length >= 6);
   for (const j of jobs) {

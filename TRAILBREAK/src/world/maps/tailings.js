@@ -150,7 +150,7 @@ export const TAILINGS = stretch({
     { id: 'floodedcut', kind: 'rally', name: 'Flooded Cut', desc: 'Eight hundred metres of slot full of water, a truck and a half wide. No way to turn round.',
       trail: 'Flooded Cut', from: [720, 420], to: [800, -400], cps: 5, r: 9, par: { gold: 150, silver: 220, bronze: 350 }, prize: 4 },
   ],
-  modes: { arena: { x: 180, z: 640, yaw: 0 }, hill: { x: OVER.x - 4, z: OVER.z + 4, r: 16, name: 'the Overlook' }, hillStart: [259, -609] },
+  modes: { arena: { x: 180, z: 640, yaw: 0 }, hill: { x: OVER.x - 4, z: OVER.z + 4, r: 16, name: 'the Overlook' }, hillStart: [259, -609, 1.03], hillPar: { gold: 180, silver: 240, bronze: 320 } },
   gen: graded([], {
     track: unmade,
     // (the drain is obstacle enough: what is in it is under the water)

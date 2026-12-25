@@ -96,7 +96,7 @@ export const GLASSLAKE = stretch({
     { id: 'unbroken', kind: 'rally', name: 'Unbroken', desc: 'Over the south meadows through snow nobody has touched, on tyres let right down.',
       trail: 'Unbroken', from: [-369, 542], cps: 6, r: 11, par: { gold: 200, silver: 260, bronze: 360 }, prize: 3 },
   ],
-  modes: { arena: { x: -100, z: -240, yaw: 0 }, hill: { x: FROST.x - 4, z: FROST.z + 2, r: 16, name: 'Frostbite Top' }, hillStart: [212, -430] },
+  modes: { arena: { x: -100, z: -240, yaw: 0 }, hill: { x: FROST.x - 4, z: FROST.z + 2, r: 16, name: 'Frostbite Top' }, hillStart: [419, -606, 3.04] },
   gen: graded([], {
     track: (s, sl, x, z) => (x !== undefined && inLake(x, z) < 1.0 && !isle(x, z) ? SURFACE.ICE : trodden(SEED, 0.28)(s, sl, x, z)),
     plain: (x, z) => inLake(x, z) < 1.04 || !!flow(x, z),

@@ -107,7 +107,7 @@ export const WHITEHORN = stretch({
     { id: 'powderbowl', kind: 'rally', name: 'Powder Bowl', desc: 'Round the west slopes in snow to the bonnet. Let the tyres right down before you start.',
       trail: 'Powder Bowl', cps: 6, r: 11, par: { gold: 240, silver: 310, bronze: 420 }, prize: 3.4 },
   ],
-  modes: { arena: { x: 40, z: 640, yaw: 0 }, hill: { x: TOP.x + 2, z: TOP.z + 4, r: 16, name: 'Whitehorn Top' }, hillStart: [134, -462] },
+  modes: { arena: { x: 40, z: 640, yaw: 0 }, hill: { x: TOP.x + 2, z: TOP.z + 4, r: 16, name: 'Whitehorn Top' }, hillStart: [134, -462, -2.05] },
   gen: graded([], {
     // (on the glacier old snow driven hard over the ice, and the ice itself coming through in long patches)
     track: (s, sl, x, z) => (x !== undefined && onIce(x, z) ? trodden(SEED, 0.56)(SURFACE.SNOW, sl, x, z) : trodden(SEED, 0.27)(s, sl, x, z)),

@@ -12,6 +12,7 @@
 // (the tests' sustained against their peak), and once it has ploughed out of its trench it's out of the ground
 // (physics/Vehicle.js winchStep). Pure logic: runs in Node for the tests.
 import { SURFACE, SURFACES } from '../physics/Surfaces.js';
+import { WINCH_CAP } from '../world/Breakables.js';
 
 /** How deep the bottom of the buried spare is (m). */
 export const BURY = 0.76;
@@ -73,4 +74,42 @@ export function pickAnchor(ground, fx, fz, dx, dz, reach, tyre = {}, wet = 0) {
     if (!best || hold >= best.hold * 0.97) best = { x, z, y: ground.height(x, z), hold, dist: s, surface: id, name: SOIL_NAME[id] || SURFACES[id].name };
   }
   return best;
+}
+
+/** How good a thing to hook is, less being better: how far to the side of where the bumper points it is, and how far from a good
+ * line's length ahead (15 m); beside the bumper there is nothing to reel in. */
+const pullOf = (along, across) => across + Math.abs(along - 15) * 0.3 + Math.max(0, 6 - along) * 2;
+
+/**
+ * The tree to hook, from the fairlead (fx, fz) with the bumper pointing along (dx, dz): one that holds the pull (WINCH_CAP), within
+ * reach and 70 degrees, that draws the truck the way it points and has some line to reel in. A trunk at the bumper's corner or
+ * well off to the side only drags it off its track. null if there is none.
+ */
+export function pickTree(world, fx, fz, dx, dz, reach) {
+  const l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, near = [], seen = new Set(), S = 9;
+  let best = null;
+  // (looked for a patch at a time: thick woods have more trunks in the winch's whole reach than treesNear gives at once)
+  for (let a = 0; a <= reach; a += S) for (let c = -Math.ceil(reach / S) * S; c <= reach; c += S) {
+    if (Math.hypot(Math.max(0, a - S), Math.max(0, Math.abs(c) - S)) > reach) continue;
+    for (const t of world.treesNear(fx + ux * a + uz * c, fz + uz * a - ux * c, S * 0.75, near)) {
+      if (!t.tree || t.cap < WINCH_CAP || seen.has(t.i)) continue;
+      seen.add(t.i);
+      const x = t.x - fx, z = t.z - fz, d = Math.hypot(x, z), along = x * ux + z * uz;
+      if (d < 1 || d > reach - 1 || along < 0.35 * d) continue;
+      const cost = pullOf(along, Math.abs(x * uz - z * ux));
+      if (!best || cost < best.cost) best = { x: t.x, y: t.y, z: t.z, dist: d, along, cost };
+    }
+  }
+  return best;
+}
+
+/**
+ * What the winch hooks with nobody else's truck in reach: { tree } or { dig } (pickAnchor's), or null. The tree, unless the best
+ * one stands more than 50 degrees off the bumper or right beside it and the spare dug in straight ahead holds the truck (mass, kg).
+ */
+export function pickHook(world, fx, fz, dx, dz, reach, tyre = {}, wet = 0, mass = 2000) {
+  const tree = pickTree(world, fx, fz, dx, dz, reach);
+  if (tree && tree.along > 0.64 * tree.dist && tree.along > 4) return { tree };
+  const dig = pickAnchor(world, fx, fz, dx, dz, reach, tyre, wet);
+  return dig && (!tree || dig.hold > 1.1 * mass * 9.81) ? { dig } : tree ? { tree } : null;
 }

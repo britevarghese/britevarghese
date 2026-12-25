@@ -904,6 +904,7 @@ export class Vehicle {
       if (this.afloat) { this._dtIn.throttle = 0; this._dtIn.declutch = true; bt.fill(0); }
     } else this.afloat = false;
     this._dtIn.holdGear = drifting;                                    // (not shifting down for the locked rear wheels)
+    this._dtIn.ground = Math.abs(this.vel.dot(this.fwd)) / tyre.radius;
     const D = this.damage;
     // (cosmetic damage: water in the intake doesn't stop the engine, it chokes it: it coughs and makes a third; an
     // electric truck in over its sealing: its battery management cuts the power)

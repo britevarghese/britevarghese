@@ -139,7 +139,7 @@ export const CINDER = stretch({
     { id: 'rift', kind: 'rally', name: 'The Rift', desc: 'In at one end of the crack, out at the other.', trail: 'The Rift', cps: 5, r: 8, par: { gold: 70, silver: 90, bronze: 125 }, prize: 2.4 },
     { id: 'steamvalley', kind: 'rally', name: 'Steam Valley', desc: 'Between the pools. Where it is white it is hard, and where it bubbles it is not.', trail: 'Steam Valley', cps: 6, r: 9, par: { gold: 120, silver: 155, bronze: 210 }, prize: 2.6 },
   ],
-  modes: { arena: { x: 220, z: 720, yaw: 0 }, hill: { x: CONE.x - 118, z: CONE.z + 48, r: 14, name: 'The Rim' }, hillStart: [CONE.x + 97, CONE.z - 87] },
+  modes: { arena: { x: 220, z: 720, yaw: 0 }, hill: { x: CONE.x - 118, z: CONE.z + 48, r: 14, name: 'The Rim' }, hillStart: [CONE.x + 97, CONE.z - 87, -2.31] },
   gen: graded([], {
     track(s, sl, x, z) {
       if (s === SURFACE.MUD || s === SURFACE.ROCK || x === undefined) return s;

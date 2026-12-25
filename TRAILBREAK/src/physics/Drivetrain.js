@@ -234,7 +234,7 @@ export class Drivetrain {
   }
 
   /** Automatic shift logic, run every substep. thr: driver throttle 0..1. */
-  autoShift(dt, thrIn, wheels) {
+  autoShift(dt, thrIn, wheels, ground = Infinity) {
     // the shift schedule follows a smoothed throttle (as a governor / throttle-valve cable would), and waits a moment
     // after each shift, so the box doesn't hunt between two gears
     this.thrS = (this.thrS ?? thrIn) + (thrIn - (this.thrS ?? thrIn)) * Math.min(1, dt / 0.6);
@@ -253,6 +253,10 @@ export class Drivetrain {
     // spinning in place on a climb don't upshift it out of the gear it needs
     let wRef = Math.abs(this.wOut);
     if (wheels) for (const w of wheels) wRef = Math.min(wRef, Math.abs(w.omega) * this.axleGear);
+    // (with every axle locked they all spin together, and none of them tells: turning at more than twice the truck's own speed
+    // over the ground they are only spinning, and a change up is a third of a second without drive on the climb, or in the mud,
+    // that it was getting up. ground: that speed, as wheel speed, rad/s)
+    const spinning = wNow > 2 * ground * this.axleGear + 2 * this.axleGear;
     const groundRpm = (g) => wRef * this.t.gears[g - 1] * RPM;
     // crawling in low range off the throttle (a steep way down): hold the gear and drop to first for the engine to
     // hold the truck back, as a driver puts the selector in 1
@@ -277,7 +281,7 @@ export class Drivetrain {
     // thousand at a time, and with the clutch out between, let them fall away and snatched them back. Only near the
     // redline, rolling faster downhill)
     const coasting = thrIn < 0.05 && turbineRpm(this.gear) < this.e.redline - 250;
-    if (this.gear < n && turbineRpm(this.gear) > up && groundRpm(this.gear) > up - 300 && !climbing && !coasting) {
+    if (this.gear < n && turbineRpm(this.gear) > up && groundRpm(this.gear) > up - 300 && !climbing && !coasting && !spinning) {
       // (a dual-clutch box's next clutch takes the drive over at once: no gap, only the revs to bring down)
       this.gear++; this.shiftT = this.t.dct ? 0 : shiftTime; this.lockupOn = false; this.sinceShift = 0; this.rebite = true; this.matchRpm = Math.abs(this.wOut * this.gearRatio * RPM);
       if (this.t.dct) this.upT = 0.4;
@@ -327,7 +331,7 @@ export class Drivetrain {
     const g = input.declutch ? 0 : this.gearRatio;
     const G = this.axleGear;
     // (the gearbox shifts by the driver's pedal, not by what the traction control lets through to the engine)
-    if (!input.holdGear) this.autoShift(dt, input.pedal ?? input.throttle, wheels);
+    if (!input.holdGear) this.autoShift(dt, input.pedal ?? input.throttle, wheels, input.ground);
 
     // ---- engine: idle governor, rev limiter, net torque (or the starter, when it isn't running)
     const rpm = this.wEngine * RPM;

@@ -27,7 +27,7 @@ import { EventCourse } from '../render/EventCourse.js';
 import { BoardsView } from '../render/BoardsView.js';
 import { layBoards, digOut, stuckPair } from '../game/Boards.js';
 import { AnchorView } from '../render/AnchorView.js';
-import { pickAnchor } from '../game/Anchor.js';
+import { pickHook } from '../game/Anchor.js';
 import { BreakView } from '../render/BreakView.js';
 import { KIND } from '../render/Effects.js';
 import { Lens } from '../render/Lens.js';
@@ -1274,19 +1274,15 @@ export class Game {
     }
     const F = this.fairleadWorld(this._v.clone()), f = v.fwd;
     let best = null, bd = Infinity;
+    // a friend's truck, whichever the bumper points at (within ~85 degrees) and is near; or a tree, or the spare dug in (game/Anchor.js)
     const consider = (x, y, z, cand) => {
       const dx = x - F.x, dz = z - F.z, d = Math.hypot(dx, dz);
       if (d < 1 || d > W.maxLen - 1) return;
       const cos = (dx * f.x + dz * f.z) / (d * Math.hypot(f.x, f.z));
-      if (cos < (cand.kind === 'truck' ? 0.1 : 0.35)) return;        // ahead of the bumper (a tree ~70, a truck ~85 degrees)
-      // prefer what the bumper points at, then what is near; a friend's truck over a tree beside it
-      const score = d * (1 + 2.5 * (1 - cos)) * (cand.kind === 'truck' ? 0.6 : 1);
+      if (cos < 0.1) return;
+      const score = d * (1 + 2.5 * (1 - cos));
       if (score < bd) { bd = score; best = cand; }
     };
-    for (const t of this.world.treesNear(F.x, F.z, W.maxLen, this.tmpTrees)) {
-      if (!t.tree) continue;                                           // a wall post
-      consider(t.x, t.y, t.z, { kind: 'tree', x: t.x, y: t.y + 0.9, z: t.z, name: 'a tree' });
-    }
     for (const r of this.remotes.values()) {
       if (!r.state) continue;
       // their nearer recovery point, front or rear
@@ -1297,14 +1293,16 @@ export class Game {
       }
       consider(p.x, p.y, p.z, { kind: 'truck', id: r.id, local: hook, x: p.x, y: p.y, z: p.z, name: `${r.name}'s ${r.spec.name}` });
     }
+    const H = best ? null : pickHook(this.world, F.x, F.z, f.x, f.z, W.maxLen, v.spec.tyre, this.world.wet || 0, v.mass);
+    if (H?.tree) best = { kind: 'tree', x: H.tree.x, y: H.tree.y + 0.9, z: H.tree.z, name: 'a tree' };
     if (!best) {
-      // (no tree or friend in reach: the spare wheel buried as an anchor, on the firmest ground ahead in reach)
-      const a = pickAnchor(this.world, F.x, F.z, f.x, f.z, W.maxLen, v.spec.tyre, this.world.wet || 0);
+      // (no tree or friend to pull it straight: the spare wheel buried as an anchor, on the firmest ground ahead in reach)
+      const a = H?.dig;
       if (!a) { this.hud.hint(`Nothing to hook within ${W.maxLen} m ahead, and only rock, tarmac or water to dig an anchor in: point the bumper at a tree or a friend`); return; }
       if (v.attachWinch('ground', new THREE.Vector3(a.x, a.y + 0.05, a.z), null, null, a.hold)) {
         this.setAnchor(a); this.hookName = 'the buried spare';
         const t = a.hold / 9810, weak = a.hold < 0.6 * v.mass * 9.81;
-        this.hud.hint(`No tree in reach: the spare wheel buried ${Math.round(a.dist)} m ahead in the ${a.name} as an anchor. It holds about ${t.toFixed(1)} t${weak ? ': soft ground, it may plough out' : ''}. Hold E to winch in, F to dig it up`, 6);
+        this.hud.hint(`No good tree ahead: the spare wheel buried ${Math.round(a.dist)} m ahead in the ${a.name} as an anchor. It holds about ${t.toFixed(1)} t${weak ? ': soft ground, it may plough out' : ''}. Hold E to winch in, F to dig it up`, 6);
       }
       return;
     }

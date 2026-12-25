@@ -12,8 +12,8 @@
 //
 // A job's places are a map's station (map.station, always known) or one of a map's landmarks (map.landmarks: its
 // lighthouse, fort, tea factory, fire tower, mine), in the world from the maps' own definitions, so a job is known
-// before its maps are built. km: the way by road and trail (the satnav's, measured over the whole world; where it found
-// no road, 1.3 times the straight line). The pay: $150, $120 a km and $0.25 a kg-km, to the nearest $10.
+// before its maps are built. km: the way by road and trail (the satnav's, measured over the whole world).
+// The pay: $150, $120 a km and $0.25 a kg-km, to the nearest $10.
 import { regionById, worldOf } from '../world/maps/world.js';
 
 export const CARGO = {
@@ -88,9 +88,9 @@ export const JOBS = [
     desc: 'One drum up the ridge trail to the fire tower\'s generator. Short, and steep.' },
   { id: 'mine-diesel', title: 'Diesel for the old mine', from: { station: 'ashwood' }, to: { region: 'ashwood', type: 'mine' }, cargo: 'diesel', count: 2, km: 1.4,
     desc: 'The pumps at the old mine keep the workings dry. Two drums along the ridge road.' },
-  { id: 'forest-cement', title: 'Cement for the forest station', from: { station: 'deccan' }, to: { station: 'kerala' }, cargo: 'cement', count: 10, km: 2.7,
-    desc: 'Ten bags from Shivapur for the new garage at Ponmala Forest Station: half a tonne on the springs.' },
-  { id: 'canyon-gas', title: 'Gas for Lalghati Base', from: { station: 'taiga' }, to: { station: 'canyon' }, cargo: 'gas', count: 8, km: 1.9,
+  { id: 'forest-cement', title: 'Cement for the forest station', from: { station: 'ghat' }, to: { station: 'kerala' }, cargo: 'cement', count: 10, km: 2.4,
+    desc: 'Ten bags from the dhaba at the top of the ghat, for the new garage at Ponmala Forest Station: half a tonne on the springs.' },
+  { id: 'canyon-gas', title: 'Gas for Lalghati Base', from: { station: 'taiga' }, to: { station: 'canyon' }, cargo: 'gas', count: 8, km: 1.5,
     desc: 'Eight cylinders from the timber camp across to the canyon base.' },
   { id: 'pass-diesel', title: 'Diesel for the Pass Hut', from: { station: 'glen' }, to: { station: 'pass' }, cargo: 'diesel', count: 2, km: 5.3,
     desc: 'Two drums from the dam up to the hut on the pass, into the snow.' },
@@ -143,13 +143,16 @@ export const JOBS = [
 /** The jobs there are in a world (its id). */
 export const jobsIn = (worldId) => JOBS.filter((j) => worldOf(j.from.station || j.from.region) === worldId);
 
+/** Stations that stand up a bank from their road, with no way up it for a truck: they load and unload down on the road, this far from them (m). */
+const KERB = { pass: [-60, -2], glen: [61, 0] };
+
 /** A job's place, in the world: { x, z, name, r (how close to stop), region }. */
 export function placeOf(p) {
   const R = regionById(p.station || p.region);
   if (!R) return null;
   if (p.station) {
-    const s = R.map.station;
-    return s ? { x: s.x + R.at[0], z: s.z + R.at[1], name: s.name, r: RADIUS.station, region: R.id } : null;
+    const s = R.map.station, k = KERB[R.id] || [0, 0];
+    return s ? { x: s.x + R.at[0] + k[0], z: s.z + R.at[1] + k[1], name: s.name, r: RADIUS.station, region: R.id } : null;
   }
   const L = (R.map.landmarks || []).find((q) => q.type === p.type && (!p.name || q.name === p.name));
   return L ? { x: L.x + R.at[0], z: L.z + R.at[1], name: L.name || LANDMARK_NAME[p.type] || `${R.map.name} ${p.type}`, r: RADIUS[p.type] || 35, region: R.id } : null;

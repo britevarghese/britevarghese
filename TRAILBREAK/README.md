@@ -562,8 +562,8 @@ load is still whole.
 | Tea for Ghat Dhaba | Ponmala Tea Factory | Ghat Dhaba | 6 sacks of tea, 210 kg | 4.1 km | $860 |
 | Diesel for the fire tower | Ashwood Ranger Station | Ashwood Fire Tower | 1 drum of diesel, 189 kg | 1.1 km | $330 |
 | Diesel for the old mine | Ashwood Ranger Station | Ashwood Old Mine | 2 drums of diesel, 378 kg | 1.4 km | $450 |
-| Cement for the forest station | Shivapur Motors | Ponmala Forest Station | 10 bags of cement, 500 kg | about 2.7 km | $810 |
-| Gas for Lalghati Base | Bearwood Timber Camp | Lalghati Base | 8 cooking-gas cylinders, 238 kg | about 1.9 km | $490 |
+| Cement for the forest station | Ghat Dhaba | Ponmala Forest Station | 10 bags of cement, 500 kg | 2.4 km | $740 |
+| Gas for Lalghati Base | Bearwood Timber Camp | Lalghati Base | 8 cooking-gas cylinders, 238 kg | 1.5 km | $420 |
 | Diesel for the Pass Hut | Koyna Dam | Pass Hut | 2 drums of diesel, 378 kg | 5.3 km | $1,290 |
 | Beams for Ashwood | Bearwood Sawmill | Ashwood Ranger Station | 12 beams of sawn timber, 300 kg | 6.1 km | $1,340 |
 | Timber for Koyna Dam | Bearwood Sawmill | Koyna Dam | 16 beams of sawn timber, 400 kg | 2.4 km | $680 |
@@ -578,8 +578,7 @@ the standard for the woven sacks of 50 kg cement); cooking gas in the 14.2 kg do
 15576, about 50, 35 and 28 kg); sawn timber in 150 x 150 mm beams 2.4 m long, 25 kg each (0.054 m3 of pine at about
 460 kg/m3: lodgepole pine's specific gravity is 0.41 at 12% moisture,
 [USDA Agricultural Handbook 72 via Oregon State University](https://wood.oregonstate.edu/table-relative-working-and-physical-properties-metric),
-0.41 x 1000 x 1.12). The road distances are the satnav's, measured over the whole world (where it found no
-road, 1.3 times the straight line); the pay is $150, $120 a km and $0.25 a kg-km.
+0.41 x 1000 x 1.12). The road distances are the satnav's, measured over the whole world; the pay is $150, $120 a km and $0.25 a kg-km.
 
 **The load shows** in an open bed: the Ranger Raptor's, the Hummer EV's and the Willys's tub carry it where you can see
 it, cement bags and tea sacks lying flat, gas cylinders and drums standing, beams lengthwise out past the tailgate,
@@ -710,7 +709,8 @@ against the clock:
   from the match's start time.
 - **King of the Hill:** race to the rise (Meadow Rise on Ashwood, Reservoir Rise in Kerala, the Ghat Viewpoint on the coast:
   the satnav shows the way) and hold it: 45 s inside its ring with nobody else in it wins (contested, nobody's time
-  counts). Push them out!
+  counts). Push them out! Every start is on a track, level, facing the way up it, and near enough that a truck fit for the
+  hill can win it in time (`test/grounds.mjs` hillFaults checks each).
 
 **Map builder** (Esc > Map builder, or Modes & races): build your own course on the map you are on, from a camera over
 it. Pick a prop from the palette (ramps, a big ramp, kickers, dirt mounds, shipping containers, crates, logs, log piles,
@@ -764,9 +764,12 @@ stock UAZ, open diffs and all, spins its wheels on a steep muddy pitch in high r
   while it pulls.
 - **Winch yourself out on a friend:** while you are calling for a tow, hook your friend's truck and winch in. Their
   truck becomes the anchor and holds still; yours comes out (a little throttle helps).
-- **Alone:** hook a tree with the winch, or **R**.
-- **The spare as an anchor (F with no tree in reach):** out in a mud field or a bog there's often no tree within the
-  winch's reach. Then F buries the spare wheel as a deadman anchor, the old way: flat in a trench dug across the line,
+- **Alone:** hook a tree with the winch (**F**, then hold **E**), or **R**. The tree it takes is the one that pulls you the way
+  your bumper points: near that line, some 15 m ahead for the choice, and stout enough to hold. (It used to take the
+  nearest, which could be the trunk at your bumper with nothing to reel in, a sapling, or one off to the side that dragged you off
+  the track; and in thick woods it saw only the first 64 trunks.) So point the bumper up the track before you press F.
+- **The spare as an anchor (F with no good tree):** out in a mud field or a bog there's often no tree within the
+  winch's reach, or only one far off to the side. Then, where the ground ahead will hold your truck, F buries the spare wheel as a deadman anchor, the old way: flat in a trench dug across the line,
   its bottom 0.76 m (30 in) down, the strap round it and out through a slot toward the truck, on the firmest ground
   straight ahead within the line's reach (`src/game/Anchor.js`). What holds it is the soil in front of it, pushed up
   in a wedge: Rankine's passive earth pressure on the face the wheel turns to the line (as wide as the wheel, as tall
@@ -1672,6 +1675,10 @@ Everything that makes off-roading off-roading is simulated, not faked:
   million and more triangles of them, every frame, each under a pixel), and a boulder from within 500 times its own
   size: a frame in the canyon is some 2.2 million triangles in 290 draws, not 4.1 to 4.8 million in 340 to 390. Down Lalghati's gorge at 90 km/h (the game's own work a frame, in headless Chromium) the slowest 1% of
   frames went from 24 ms to 11.5 ms and the worst from 107 ms to 19 ms.
+- **Gears in the mud:** with every axle locked all four wheels spin together, and the gearbox used to take that for speed and change
+  up, a third of a second without drive each time, just when the truck needed it. Wheels turning at more than twice the truck's
+  own speed now keep it in its gear. A mud build goes through the Throat, Ultra Pro's worst bog, in 6½ to 8 minutes instead of 9 to 10, with
+  two pulls of the winch at most instead of three to five.
 - **Winch:** a steel line with a stall-limited motor (line speed falls with load). Hook a tree to pull yourself
   out, or hook a friend's truck: your truck holds on its brakes and theirs feels the line tension.
 - **Steering kickback:** the forces on the front tyres turn the wheels about their kingpins (a tyre shoved back by a
@@ -2099,6 +2106,8 @@ them to read the next one in:
 | 5 Extreme | ledges and rocks to 47 cm, one every 7 to 15 m | lockers and big tyres, or the winch |
 | 6 Ultra Pro | mud with no bottom, trenches worn deeper than an axle clears, wet clay to 60%, one every 6 to 12 m | a mud build, tyres let down, and the winch as well |
 
+- **Steep wet clay** (Ultra Pro's climbs, over 26%) has no rocks or ledges laid on it, only the ruts: the clay is the obstacle, and it wants a
+  run at it.
 - **What is on them:** beds of rock standing across the track in steps, lower on one side (that side is the line); humps
   left and right by turns that stand a truck on two opposite wheels; the bed tilted towards the drop; rollers;
   gullies cut across at a slant; holes of brown water and mud; fallen trunks to climb and logs laid side by side over
