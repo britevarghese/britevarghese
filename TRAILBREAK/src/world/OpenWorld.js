@@ -424,7 +424,7 @@ export class OpenWorld {
    */
   worldEvents() {
     if (!this.complete) return [];
-    const W = { map: { races: this.def.races || [] }, data: { trails: this.data.trails }, hubs: this.hubs, terrain: (x, z) => this.terrain(x, z) };
+    const W = { map: { races: this.def.races || [] }, data: { trails: this.data.trails }, hubs: this.hubs, sheer: Math.max(0, ...this.maps().map((m) => m.map.sheer || 0)), terrain: (x, z) => this.terrain(x, z) };
     return racesFor(W).map((e) => ({ ...e, region: null, world: true }));
   }
 

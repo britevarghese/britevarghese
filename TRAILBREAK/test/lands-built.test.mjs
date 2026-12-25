@@ -5,15 +5,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateRegionWith, seamsFor } from '../src/world/BigWorldGen.js';
 import { World } from '../src/world/World.js';
-import { BOG_SPOTS } from '../src/world/OpenWorld.js';
+import { OpenWorld, BOG_SPOTS } from '../src/world/OpenWorld.js';
 import { landform } from '../src/world/WorldGen.js';
 import { obstacleAt } from '../src/world/Obstacles.js';
-import { regionById, useWorld, worldOf } from '../src/world/maps/world.js';
+import { WORLD_DEFS, regionById, useWorld, worldOf } from '../src/world/maps/world.js';
 import { SURFACE } from '../src/physics/Surfaces.js';
 import { Vehicle } from '../src/physics/Vehicle.js';
 import { truckSpec, TRUCKS } from '../src/physics/trucks.js';
 import { presetBuild } from '../src/physics/Upgrades.js';
 import { followPath } from './drive.mjs';
+import { gridFor } from '../src/game/Events.js';
 
 const ONLY = process.env.MAP;
 async function build(id) { useWorld(worldOf(id)); const R = regionById(id), d = await generateRegionWith(id, seamsFor(id, new Map()), { yieldEvery: 1e9 }); return new World({ ...d, map: R.map, farHeight: landform(R.map).farHeight }); }
@@ -33,6 +34,10 @@ function drive(W, name, truck, preset, { psi = 14, seconds = 700, vmax = 5 } = {
 }
 const each = (id, more) => test(`${id}: nothing on its tracks, its bogs where it says${more ? ', and what it is for' : ''}`, { timeout: 280000, skip: ONLY && ONLY !== id }, async () => {
   const W = await build(id); assert.deepEqual(faults(W), []); const got = W.data.deepBogs || [], said = BOG_SPOTS[id] || []; assert.equal(got.length, said.length, 'bogs'); got.forEach(([x, z, r], i) => assert.ok(Math.hypot(x - said[i][0], z - said[i][1]) < 1.5 && Math.abs(r - said[i][2]) < 1, `bog ${i}: ${x.toFixed(1)}, ${z.toFixed(1)}`));
+  // (and its events in the world as the game has it: gates, a grid for four, and the long race on the tracks all the way, not over a cliff between them)
+  const O = new OpenWorld(WORLD_DEFS[worldOf(id)]); O.add(id, W.data); const ev = O.events(), long = ev.filter((e) => e.world); assert.ok(long.length === 1 && ev.length >= 6, `${ev.length} events`);
+  for (const e of ev) { assert.equal(gridFor(O, e).length, 4, `${e.id}: a grid`); if (e.kind === 'rally') assert.ok(e.gates.length >= 6 && e.par.gold < e.par.silver && e.par.silver < e.par.bronze, e.id); }
+  const tracks = W.data.trails.flatMap((t) => t.points.map((q) => [q.x ?? q[0], q.z ?? q[1]])), off = long[0].line.filter((q) => { const x = q.x ?? q[0], z = q.z ?? q[1]; return !tracks.some(([a, b]) => Math.hypot(a - x, b - z) < 22); }); assert.ok(off.length <= long[0].line.length * 0.03, `${long[0].id}: ${off.length} of ${long[0].line.length} points off the tracks, first at ${JSON.stringify(off[0])}`);
   await more?.(W);
 });
 

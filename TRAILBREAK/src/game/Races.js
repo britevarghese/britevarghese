@@ -56,7 +56,7 @@ export function racesFor(world) {
     const { trail, via, from, to, laps: L, cps, r = 8, ...rest } = spec;
     let pts;
     if (via) {
-      graph ||= new RouteGraph(trails, { hubs: world.hubs || [] });   // (the open world's town yards, world/OpenWorld.js)
+      graph ||= new RouteGraph(trails, { hubs: world.hubs || [], sheer: world.sheer || M.sheer || 0 });   // (the open world's town yards, world/OpenWorld.js)
       pts = [];
       const stops = spec.kind === 'circuit' ? [...via, via[0]] : via;
       for (let k = 1; k < stops.length; k++) {
