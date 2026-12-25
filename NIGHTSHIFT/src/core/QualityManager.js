@@ -12,31 +12,31 @@ export const QUALITY_LABELS = { veryLow: 'VERY LOW', low: 'LOW', medium: 'MEDIUM
 export const PRESETS = {
   veryLow: {
     resolutionScale: 0.7, pixelRatioCap: 1, textureSize: 256, shadows: 'off', shadowMapSize: 0,
-    grass: { r: 12, k: 3 }, ao: 'off', post: 'off', antialias: 'msaa', viewDistance: 420, detailDistance: 170, traffic: 15, pedestrians: 0, people: 0,
+    grass: { r: 12, k: 3 }, ao: 'off', post: 'off', antialias: 'msaa', viewDistance: 420, detailDistance: 170, traffic: 20, pedestrians: 8, people: 2,
     particles: 0.3, rainDrops: 1200, headlightSpots: 1, policeLights: 0, anisotropy: 1, roofDetail: false,
     wetReflections: false, lightPools: true, streetLights: 2, envMapSize: 64, trees: 0.4, lodBias: 0.6, props: 0.5, carLod1Distance: 18, carLod0Max: 2, carLod0Tris: 200000,
   },
   low: {
     resolutionScale: 0.85, pixelRatioCap: 1, textureSize: 512, shadows: 'off', shadowMapSize: 0,
-    grass: { r: 15, k: 5 }, ao: 'off', post: 'off', antialias: 'msaa', viewDistance: 600, detailDistance: 220, traffic: 25, pedestrians: 18, people: 4,
+    grass: { r: 15, k: 5 }, ao: 'off', post: 'off', antialias: 'msaa', viewDistance: 600, detailDistance: 220, traffic: 32, pedestrians: 20, people: 7,
     particles: 0.5, rainDrops: 2500, headlightSpots: 1, policeLights: 1, anisotropy: 2, roofDetail: false,
     wetReflections: true, lightPools: true, streetLights: 3, envMapSize: 128, trees: 0.7, lodBias: 0.8, props: 0.75, carLod1Distance: 28, carLod0Max: 3, carLod0Tris: 350000,
   },
   medium: {
     resolutionScale: 1, pixelRatioCap: 1, textureSize: 1024, shadows: 'low', shadowMapSize: 1024,
-    grass: { r: 21, k: 9 }, ao: 'low', post: 'low', antialias: 'fxaa', viewDistance: 850, detailDistance: 280, traffic: 34, pedestrians: 36, people: 8,
+    grass: { r: 21, k: 9 }, ao: 'low', post: 'low', antialias: 'fxaa', viewDistance: 850, detailDistance: 280, traffic: 34, pedestrians: 36, people: 11,
     particles: 0.75, rainDrops: 5000, headlightSpots: 2, policeLights: 2, anisotropy: 4, roofDetail: true,
     wetReflections: true, lightPools: true, streetLights: 4, reflect: { size: 128, faces: 0.5 }, envMapSize: 128, trees: 1, lodBias: 1, props: 1, carLod1Distance: 45, carLod0Max: 5, carLod0Tris: 600000,
   },
   high: {
     resolutionScale: 1, pixelRatioCap: 1.5, textureSize: 2048, shadows: 'high', shadowMapSize: 2048,
-    grass: { r: 30, k: 16 }, ao: 'high', post: 'high', antialias: 'msaa', viewDistance: 1200, detailDistance: 360, traffic: 48, pedestrians: 60, people: 12,
+    grass: { r: 30, k: 16 }, ao: 'high', post: 'high', antialias: 'msaa', viewDistance: 1200, detailDistance: 360, traffic: 48, pedestrians: 60, people: 16,
     particles: 1, rainDrops: 8000, headlightSpots: 2, policeLights: 3, anisotropy: 8, roofDetail: true,
     wetReflections: true, lightPools: true, streetLights: 8, reflect: { size: 256, faces: 1 }, envMapSize: 256, trees: 1, lodBias: 1.25, props: 1, carLod1Distance: 70, carLod0Max: 8, carLod0Tris: 1000000,
   },
   ultra: {
     resolutionScale: 1, pixelRatioCap: 2, textureSize: 2048, shadows: 'high', shadowMapSize: 4096,
-    grass: { r: 39, k: 20 }, ao: 'ultra', post: 'high', antialias: 'msaa', viewDistance: 1700, detailDistance: 460, traffic: 64, pedestrians: 90, people: 16,
+    grass: { r: 39, k: 20 }, ao: 'ultra', post: 'high', antialias: 'msaa', viewDistance: 1700, detailDistance: 460, traffic: 64, pedestrians: 90, people: 20,
     particles: 1.3, rainDrops: 12000, headlightSpots: 2, policeLights: 4, anisotropy: 16, roofDetail: true,
     wetReflections: true, lightPools: true, streetLights: 12, reflect: { size: 256, faces: 2 }, envMapSize: 256, trees: 1, lodBias: 1.6, props: 1, carLod1Distance: 110, carLod0Max: 12, carLod0Tris: 1600000,
   },

@@ -107,6 +107,9 @@ function passRoom(path, c) {
 // how busy a road is, by its class (0: the highway ... 3: a town's main road, 5 and more: lanes between houses)
 const BUSY = [5, 5, 4.4, 3.6, 2, 1, 0.6, 0.4];
 
+// (and most of all on the way you're going: evenly round you, a dozen cars left the road in front of you empty)
+const ahead = (k) => (k > 0.8 ? 5 : k > 0.4 ? 1.8 : k > -0.3 ? 0.9 : 0.5);
+
 export class TrafficManager {
   constructor(world, preset, renderer) {
     this.world = world;
@@ -152,7 +155,7 @@ export class TrafficManager {
     // (where the traffic is: on the big roads, by how much road there is, and sooner near than far. Any lane was as likely
     // as any other - a dozen cars were spread over every back lane for 240 m round, and the main road lay empty)
     let sum = 0; const Wt = this._lw || (this._lw = []); Wt.length = 0;
-    for (const l of lanes) { const m = l.pts[l.pts.length >> 1], d = hyp(m[0] - px, m[1] - pz), c = l.edge?.cls; sum += (c === undefined ? 1 : BUSY[Math.min(BUSY.length - 1, c)]) * Math.min(l.length, 160) * (d < 130 ? 1.7 : 1); Wt.push(sum); }
+    for (const l of lanes) { const m = l.pts[l.pts.length >> 1], d = hyp(m[0] - px, m[1] - pz), c = l.edge?.cls; sum += (c === undefined ? 1 : BUSY[Math.min(BUSY.length - 1, c)]) * Math.min(l.length, 160) * (d < 130 ? 1.7 : 1) * (forward ? ahead(((m[0] - px) * forward.x + (m[1] - pz) * forward.z) / (d || 1)) : 1); Wt.push(sum); }
     for (let attempt = 0; attempt < 6; attempt++) {
       const x = R() * sum; let li = 0; while (li < Wt.length - 1 && Wt[li] < x) li++;
       const lane = lanes[li];

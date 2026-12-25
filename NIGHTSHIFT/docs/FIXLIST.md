@@ -43,6 +43,13 @@ the game. Newly found problems go at the end of their section.
 - [x] The satnav's line led back to the nearest junction, wherever that lay, and across the houses to it: it goes along your own
   lane, the way you face, and there's an arrow for the next turn. On foot the little map turned with the body, not the view
 - [x] Jagged edges on Low and Very Low: smoothed
+- [x] 3.6 GB of memory on Low after a minute's drive, on machines whose graphics take their share of the same 8: the models'
+  pictures came at full size whatever the setting (the painted lorry alone: 54 of them, 218 MB). As big as the setting shows
+  now, and the traffic's shapes let go once the graphics card has them: 2.7 GB
+- [x] With real engines the autos and buses couldn't pull away uphill on a soft verge, and whole streets stood behind them: they
+  have the low first gear the real ones have. And a street no longer waits at a junction for a car parked past the corner:
+  56 % of the traffic standing there at night before, 1.5 % in Kannur's middle now (`tools/dev/townlife.mjs --quality low --time night`)
+- [x] The police Bolero did a hundred in five seconds behind a hatchback: it goes a third harder than what it's after
 
 ## Traffic at the Thalassery bus stand
 - [x] It came out worst in every round (16-56 % of the traffic standing): the test leaves the player's car standing in the road

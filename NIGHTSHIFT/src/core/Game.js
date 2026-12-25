@@ -80,6 +80,19 @@ const TRAFFIC_BY_HOUR = [0.48, 0.4, 0.36, 0.36, 0.42, 0.52, 0.7, 0.88, 1, 1, 0.9
 const PEOPLE_BY_HOUR = [0.08, 0.05, 0.04, 0.04, 0.08, 0.3, 0.6, 0.85, 1, 1, 0.9, 0.85, 0.7, 0.65, 0.65, 0.75, 0.9, 1, 1, 0.95, 0.82, 0.62, 0.42, 0.26];
 const byHour = (T, h) => { const a = Math.floor(((h % 24) + 24) % 24), f = h - Math.floor(h); return T[a] + (T[(a + 1) % 24] - T[a]) * f; };
 
+// a way with the kinks taken out where two stretches of it meet: there and back again within a few metres
+function tidy(R) {
+  for (let pass = 0; pass < 4; pass++) {
+    let cut = 0;
+    for (let k = 1; k < R.length - 1; k++) {
+      const ax = R[k][0] - R[k - 1][0], az = R[k][1] - R[k - 1][1], bx = R[k + 1][0] - R[k][0], bz = R[k + 1][1] - R[k][1], a = Math.hypot(ax, az), b = Math.hypot(bx, bz);
+      if (a < 0.5 || b < 0.5 || ((ax * bx + az * bz) / (a * b) < -0.35 && Math.min(a, b) < 45)) { R.splice(k, 1); k--; cut++; }
+    }
+    if (!cut) break;
+  }
+  return R;
+}
+
 export class GameState {
   constructor() { this.mode = 'loading'; this.time = 0; this.distance = 0; }
 }
@@ -739,11 +752,13 @@ export class Game {
   // The way along the roads from where the player is to a place: off along the lane they're in, the way they're facing, and
   // up to the place's own bit of road. (It went from the nearest junction, wherever that lay: worked out again every five
   // seconds, the line led back behind the car as often as not, and straight across the houses to get there)
-  _wayTo(x, z) {
+  // (toward: which way it goes on from there - on that side of the road, then)
+  _wayTo(x, z, toward = null) {
     const L = this.world.layout, G = this.traffic?.graph, R = this.world.router, f = this.focusState, onFoot = this.onFoot?.active;
-    const only = (l) => l.kind === 'lane', a = G?.nearest(f.x, f.z, only), b = G?.nearest(x, z, only); if (!a || !b || !R?.ids || a.dist > 90) return null;
+    const only = (l) => l.kind === 'lane', a = G?.nearest(f.x, f.z, only); let b = G?.nearest(x, z, only); if (!a || !b || !R?.ids || a.dist > 90) return null;
     const P = [], out = {}, run = (l, s0, s1) => { const Q = []; for (let s = s0; s < s1; s += 9) { l.sample(s, out); Q.push([out.x, out.z]); } l.sample(s1, out); Q.push([out.x, out.z]); return Q; }, len = (Q) => { let d = 0; for (let i = 1; i < Q.length; i++) d += Math.hypot(Q[i][0] - Q[i - 1][0], Q[i][1] - Q[i - 1][1]); return d; };
     const other = (q, px, pz) => { const o = G.nearest(px, pz, (l) => only(l) && l.edge === q.lane.edge && l.dir !== q.lane.dir); return o && o.dist < q.dist + 14 ? o : null; }, hx = Math.sin(f.yaw), hz = Math.cos(f.yaw);
+    if (toward && b.dx * toward[0] + b.dz * toward[1] < 0) b = other(b, x, z) || b;
     const starts = [a, other(a, f.x, f.z)].filter(Boolean).map((q) => ({ q, back: !onFoot && q.dx * hx + q.dz * hz < -0.2 })).sort((p, q) => p.back - q.back);
     let best = null;
     for (const { q, back } of starts) {
@@ -805,13 +820,15 @@ export class Game {
         if (bi >= 0) hw = this._hw.slice(bi);
       }
       if (!hw) { this._hwB = b; this._hw = H.route(H.nearest(f.x, f.z), b); hw = this._hw; }
+      // (joined a little further on than its nearest point: that lay behind the car as often as not, and the way there was back)
+      { let k = 0, d = 0, all = 0; for (let i = 1; i < hw.length; i++) all += Math.hypot(hw[i][0] - hw[i - 1][0], hw[i][1] - hw[i - 1][1]); while (k < hw.length - 2 && d < Math.min(240, all * 0.4)) { k++; d += Math.hypot(hw[k][0] - hw[k - 1][0], hw[k][1] - hw[k - 1][1]); } hw = hw.slice(k); }
       // join the highway at the first point the local streets can reach, ahead of us
       let lead = [];
       if (hw.length) {
-        const way = this._wayTo(hw[0][0], hw[0][1]);
+        const q = hw[Math.min(2, hw.length - 1)], way = this._wayTo(hw[0][0], hw[0][1], [q[0] - hw[0][0], q[1] - hw[0][1]]);
         lead = way ? way.slice(1, -1) : pts(L.route(L.nearestNode(f.x, f.z), L.nearestNode(hw[0][0], hw[0][1])));
       }
-      this.gps = { x, z, t: 0, route: [[f.x, f.z], ...lead, ...hw, [x, z]], long: true };
+      this.gps = { x, z, t: 0, route: tidy([[f.x, f.z], ...lead, ...hw, [x, z]]), long: true };
       return;
     }
     const ids = L.route(L.nearestNode(s.x, s.z), L.nearestNode(x, z));

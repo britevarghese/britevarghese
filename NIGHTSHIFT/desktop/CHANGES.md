@@ -5,7 +5,8 @@
 - **Getting into a car takes a second,** not three to nine, and the game keeps its pace on a slow laptop.
 - **Cars pull, bounce, lean and dive like the real ones,** each its own way, from a Swift Dzire to a KSRTC bus.
 - **A proper fire engine,** with a crew that puts the fire out, and a proper recovery truck.
-- **More traffic at night,** and smoother edges on the low settings.
+- **More traffic at night, and it keeps moving.**
+- **Lighter on small laptops:** about a quarter less memory on *Low*, and smoother edges.
 - **The satnav shows the way you're facing,** with an arrow for the next turn.
 
 ## 1.3.0

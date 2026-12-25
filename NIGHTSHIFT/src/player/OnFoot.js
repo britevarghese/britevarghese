@@ -456,7 +456,7 @@ export class OnFoot {
   // The car in the street one stands beside, made ready as one's own - its close-up model, its paint, its shaders - while
   // one is still walking up to it: made at the press of F it was a stall just when the hand should go to the door
   _prepare(c, dt) {
-    const P = this.prep; if (P?.c === c) { if (!P.v && c && (P.t += dt) > 0.12 && !this.inter.busy) { P.v = this._make(c); if (P.v) this.game.warm?.(P.v.renderer.group); } return; }
+    const P = this.prep; if (P?.c === c) { if (!P.v && c && (P.t += (this.state.speed || 0) < 3.4 ? dt : 0) > 0.3 && !this.inter.busy)   /* (slowing down by it, not running past: it's a moment's work) */ { P.v = this._make(c); if (P.v) this.game.warm?.(P.v.renderer.group); } return; }
     if (P?.v) P.v.dispose(); this.prep = c ? { c, t: 0, v: null } : null;
   }
   _make(c) {
