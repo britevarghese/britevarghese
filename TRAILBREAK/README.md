@@ -751,6 +751,9 @@ out only where nothing else gets through. What it took:
 | 35 deliveries, loaded | 20 | 11 | | | | | 4 |
 | 18 hills to hold | 13 | 3 | | | 1 | 1 | |
 
+Then everything a stock or lightly built Thar had managed was driven once more in high range, as it stands when you get in: 36 of
+those need low range too, or their time.
+
 Letting the tyres down is worth more than any part you can buy. Up the Korongo's dry sand the Thar takes 3:32 on road pressures and
 1:32 at 14 psi; bronze is 1:45. The one race that rolls every truck driven briskly is the Inchworm: take it at a walking pace.
 

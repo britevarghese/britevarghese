@@ -34,6 +34,13 @@ export const NEEDS = new Map([
   ...N({ need: 'any' }, ...['glasslake', 'whitehorn', 'kettle', 'norbu', 'goliath', 'slackwater', 'kaadu', 'inchworm', 'maw', 'mudwater', 'timberfall', 'highfell', 'redledges'].map((m) => `kingofhill-${m}`)),
   ...N({ need: 'soft', psi: 14 }, 'kingofhill-ngurumo', 'kingofhill-cinder', 'kingofhill-redback'),
 ]);
+/** Those a truck on road or softer tyres did not get along (or not in time) in high range, and did in low; the big builds are for ground that is always so. low: true in NEEDS. */
+const LOW = new Set([
+  'alllines', 'baldy-beams', 'black', 'blue', 'bowls', 'chorten-cement', 'creekbed', 'dome-diesel', 'eastpump-beams', 'escarpment', 'escarpment-diesel', 'floodedcut',
+  'frostbite-beams', 'glacierrun', 'gompa-gas', 'highpass', 'hut-gas', 'hut-stoves', 'icering', 'iceroad', 'kingofhill-glasslake', 'kingofhill-kettle', 'kingofhill-ngurumo', 'kingofhill-norbu',
+  'laketosummit', 'ledges-cement', 'nala', 'northhut-gas', 'powderbowl', 'red', 'rim-diesel', 'shelf-diesel', 'shelfroad', 'spitlight-diesel', 'theloops', 'tower-diesel',
+]);
+for (const [id, n] of NEEDS) NEEDS.set(id, { ...n, low: LOW.has(id) || ['crawler', 'dune', 'mudder'].includes(n.need) });
 
 const LOOSE = new Set(['A/T', 'M/T', 'MUD', 'winter', 'studs', 'chains', 'sand']), MUDDY = new Set(['M/T', 'MUD', 'chains']);
 const WINTRY = new Set(['winter', 'studs', 'chains']), T = (short) => TREADS.findIndex((t) => t.short === short);
