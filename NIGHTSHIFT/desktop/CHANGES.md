@@ -1,4 +1,4 @@
-## 1.4.0
+## 1.4.1
 
 - **The bank job works to the end:** no more black nothing outside the door, and it's morning when it says it's morning.
 - **People with real faces.** The cartoon heads in the streets are gone, and so are the doll's eyes.
@@ -7,7 +7,12 @@
 - **A proper fire engine,** with a crew that puts the fire out, and a proper recovery truck.
 - **More traffic at night, and it keeps moving.**
 - **Lighter on small laptops:** about a quarter less memory on *Low*, and smoother edges.
-- **The satnav shows the way you're facing,** with an arrow for the next turn.
+- **The satnav goes the way you're facing,** keeps to its plan, and shows an arrow for the next turn.
+- **The camera stays out of your boot** when you back up to a wall.
+
+## 1.4.0
+
+- An unfinished build of 1.4.1 that went out too early: it has no subtitles. Use 1.4.1.
 
 ## 1.3.0
 

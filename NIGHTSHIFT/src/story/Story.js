@@ -1139,6 +1139,8 @@ export class Story {
     if (this.promptHtml) this.game.hud.setPrompt(this.promptHtml);
   }
 
+  // on a step with a vehicle of its own on the road: one to tail, escort, race or ram
+  get follows() { const A = this.active; return !!A && /^(tail|escort|race|ram)$/.test(A.m?.steps?.[A.i]?.type || ''); }
   blips() {
     const out = [];
     if (!this.active) for (const gid of Object.keys(this.available())) { const gv = this._giver(gid); out.push({ x: gv.x, z: gv.z, color: CAST[gid].color, r: 6 }); }

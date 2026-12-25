@@ -1191,7 +1191,8 @@ export class Game {
     this.world.wet = this.env.state.wetness || 0; this.world.night = this.env.state.night || 0; this.traffic.rain = this.env.state.rain || 0; this.peds.rain = this.env.state.rain || 0;
     // the day's rhythm: busy at the morning and evening rush, quiet in the small hours (traffic and people)
     const hr = this.env.hour ?? 12;
-    this.traffic.density = byHour(TRAFFIC_BY_HOUR, hr);
+    // (half of it while the story has somebody to follow, to keep with or to race: held up in it, a tail took twice as long)
+    this.traffic.density = byHour(TRAFFIC_BY_HOUR, hr) * (this.story?.follows ? 0.5 : 1); this.traffic.noPark = !!this.story?.follows;
     this.peds.timeK = byHour(PEOPLE_BY_HOUR, hr);
     if (mode === 'photo') this.photo.applyExposure();
     // (the world streams round the player, and makes the trees there solid: it kept the start's position, so the
@@ -1423,7 +1424,9 @@ export class Game {
       prompt = `<b style="color:${rival.crew.color}">${rival.crew.name.toUpperCase()}</b> · ${CARS[rival.carId].name} · press <span class="key">E</span> / <span class="key">X</span> to call them out`;
       if (this.input.consume('event')) this.rivals.challenge(rival);
     }
-    if (!prompt && !this.story.promptHtml && !this.police.inPursuit && !this.races.active) {
+    // (nor the garage's where somebody with a job for you stands beside it: at Chala, E for Anitha opened the garage)
+    const waiting = !this.story.active && this.story.blips().some((b) => b.r === 6 && Math.hypot(b.x - s.x, b.z - s.z) < 17);
+    if (!prompt && !waiting && !this.story.promptHtml && !this.police.inPursuit && !this.races.active) {
       for (const g of this.world.kerala ? this.safehouses : [...SAFEHOUSES, ...SHOPS]) {
         if (Math.hypot(g.x - s.x, g.z - s.z) < 18) {
           prompt = `<b>${g.name}</b> · press <span class="key">E</span> to enter the garage`;

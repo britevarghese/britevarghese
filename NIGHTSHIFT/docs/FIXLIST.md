@@ -51,6 +51,14 @@ the game. Newly found problems go at the end of their section.
   56 % of the traffic standing there at night before, 1.5 % in Kannur's middle now (`tools/dev/townlife.mjs --quality low --time night`)
 - [x] On a long trip the satnav forgot its plan until the main road was reached, aimed at another nearest road each time, and led
   round and round the village: it keeps to its plan unless a new way is clearly shorter (12.4 km left to 9.8 in 26 steps)
+- [x] From the bank to Babu's, 1.1 km, it planned 2.3 and changed its mind at the roundabout: it took the one lane nearest the
+  car, and the one nearest the place. All of them about either now, in one search (`KeralaRouter.way`)
+- [x] With more traffic about, somebody to follow took twice as long to get where he was going: half of it, and nobody parked at
+  the kerb, while the story has a vehicle of its own on the road
+- [x] At Chala, E for Anitha opened the garage beside her
+- [x] The subtitles were gone altogether for an afternoon, after their class was renamed and the first line spoken put the old
+  name back: the talking test caught it - but 1.4.0, published by the build as soon as its number was pushed, hadn't got
+  them. The number goes up last from now on
 - [x] Backed up close to something, the camera went on into the car's own boot: over its roof now
 - [x] Boxed in by a bus and an auto in the first getaway of the game, one was caught in fifteen seconds: not in the first twenty
   now, and anywhere it takes them longer while you're still trying to get out of it

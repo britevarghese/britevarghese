@@ -103,7 +103,7 @@ export function fitTender(v) {
     }
     const word = decal(textTex([['KERALA FIRE & RESCUE SERVICES', 34, 50, '#ffffff', "bold 50px Arial"], ['കേരള അഗ്നിരക്ഷാ സേന', 94, 46, '#ffe14a', "bold 46px 'Noto Sans Malayalam', 'Nirmala UI', Manjari, sans-serif"]].map(([t, y, px, c]) => [t, y, `bold ${px}`, c, t[0] === 'K' ? 'Arial, sans-serif' : "'Noto Sans Malayalam', 'Nirmala UI', sans-serif"]), 1024, 128));
     for (const sd of [1, -1]) K.side(word, sd, 2.3, 0.29, W + 0.008, Y1 - 0.15, mid + 0.3);
-    const door = decal(textTex([['FIRE', 46, 'bold 84', '#ffffff'], ['101', 112, 'bold 44', '#ffe14a']], 256, 144)); for (const sd of [1, -1]) K.side(door, sd, 0.62, 0.35, 1.225, 1.2, 2.42);
+    const door = decal(textTex([['FIRE', 46, 'bold 84', '#ffffff'], ['101', 112, 'bold 44', '#ffe14a']], 256, 144)); for (const sd of [1, -1]) K.side(door, sd, 0.62, 0.35, 1.285, 1.24, 2.42);
     const front = decal(textTex([['FIRE', 64, 'bold 118', '#ffffff']], 512, 128)); K.put(front, new THREE.PlaneGeometry(0.8, 0.2), 0, 1.5, 3.5, -0.12);
     // the roof: a chequered deck, the ladder on its hoops, the monitor behind the cab
     const dk = new THREE.PlaneGeometry(2 * W - 0.2, L - 0.15); dk.attributes.uv.array.forEach((q, i, A) => { A[i] = q * (i % 2 ? 9 : 4); }); K.put(deck, dk, 0, Y1 + 0.006, mid, -Math.PI / 2);
@@ -154,7 +154,7 @@ export function fitRecovery(v) {
     // the wheel lift under the tail, folded out for the next car; stripes, words
     K.beam(dark, 0.22, 0.2, [0, 0.62, Z0 + 0.6], [0, 0.46, Z0 - 0.5]).box(dark, 1.7, 0.12, 0.14, 0, 0.44, Z0 - 0.55); for (const x of [-0.72, 0.72]) { K.box(yel, 0.09, 0.09, 0.62, x, 0.4, Z0 - 0.85).box(yel, 0.4, 0.09, 0.09, x - Math.sign(x) * 0.16, 0.4, Z0 - 1.14); }
     const cv = new THREE.PlaneGeometry(2 * W, 0.2); cv.attributes.uv.array.forEach((q, i, T) => { if (i % 2 === 0) T[i] = q * 2.5; }); K.box(yel, 2 * W, 0.22, 0.05, 0, Y + 0.05, Z0 + 0.02).put(warn, cv, 0, Y + 0.05, Z0 - 0.012, 0, Math.PI, 0);
-    const word = decal(textTex([['RECOVERY', 44, 'bold 82', '#15171a'], ['റിക്കവറി സർവീസ്', 112, 'bold 38', '#15171a', "'Noto Sans Malayalam', 'Nirmala UI', sans-serif"]], 512, 144)); for (const sd of [1, -1]) K.side(word, sd, 0.86, 0.24, 1.225, 1.2, 2.42);
+    const word = decal(textTex([['RECOVERY', 44, 'bold 82', '#15171a'], ['റിക്കവറി സർവീസ്', 112, 'bold 38', '#15171a', "'Noto Sans Malayalam', 'Nirmala UI', sans-serif"]], 512, 144)); for (const sd of [1, -1]) K.side(word, sd, 0.86, 0.24, 1.285, 1.26, 2.42);
     // (chains and slings on a hook board, cones, a spare tyre)
     K.put(rubber, new THREE.TorusGeometry(0.33, 0.12, 8, 18), -0.62, Y + 0.16, 0.1, Math.PI / 2).tube(steel, 0.2, [-0.62, Y + 0.1, 0.1], [-0.62, Y + 0.2, 0.1]); const cone = std({ color: 0xe2561a, roughness: 0.7 }, 0.3); for (let i = 0; i < 3; i++) K.put(cone, new THREE.ConeGeometry(0.13, 0.42, 12), 0.72, Y + 0.26 + i * 0.09, 0.2).box(rubber, 0.32, 0.03, 0.32, 0.72, Y + 0.05 + i * 0.09, 0.2);
     return K.done();

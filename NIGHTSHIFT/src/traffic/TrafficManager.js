@@ -355,7 +355,7 @@ export class TrafficManager {
     for (let _u1 = 0; _u1 < dynamic.length; _u1++) { const v = dynamic[_u1]; const s = v.physics.s; dstop.set(v, hyp(s.vx, s.vz) < 0.5 ? (dstop.get(v) || 0) + dt : 0); }
     if (dstop.size > dynamic.length + 8) for (const k of dstop.keys()) if (!dynamic.includes(k)) dstop.delete(k);
     // cars parked half on the road along town and village streets (Kerala has few car parks)
-    if (this.world.kerala && this.frame % 20 === 0 && this.cars.filter((c) => c.state === 'parked').length < (this.preset.traffic > 20 ? 10 : 5)) this._spawnParked(focus, dynamic);
+    if (this.world.kerala && !this.noPark && this.frame % 20 === 0 && this.cars.filter((c) => c.state === 'parked').length < (this.preset.traffic > 20 ? 10 : 5)) this._spawnParked(focus, dynamic);
     // (from the end, so a car taken out doesn't skip the next: no copy of the list each frame)
     for (let ci = this.cars.length - 1; ci >= 0; ci--) {
       const c = this.cars[ci];
