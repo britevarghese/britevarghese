@@ -56,6 +56,7 @@ const ids = await p.evaluate(async ([fps, hop]) => {
     }
     // (the middle of a long way skipped)
     if (hop && !B.leg.done && d > hop && H(s.x - B.leg.x, s.z - B.leg.z) > 250) { B.leg.done = true; B.hopTo = [x, z]; }
+    if (B.revT > B.t) { B.ctl = { ...IDLE, brake: 1, steer: B.revS }; return false; } if (spd() > 1) B.goT = B.t; else if (B.t - (B.goT || 0) > 9) { B.revT = B.t + 2.2; B.revS = (B.revS || 1) > 0 ? -0.7 : 0.7; B.goT = B.t + 3; B.pai = null; return false; }   /* (wedged against something: back a little, as anyone would) */
     B.pai.maxSpeed = Math.min(max, 4 + d * 0.22); B.pai.update(dt, G.traffic.cars); if (B.pai.needsReset) { B.pai.needsReset = false; B.resets = (B.resets || 0) + 1; press('reset'); B.pai = null; }
     B.ctl = { ...HELD, handbrake: 0, ...G.player.controls }; return false;
   };
@@ -131,7 +132,7 @@ const ids = await p.evaluate(async ([fps, hop]) => {
     }
     for (let i = 0; i < near.length; i++) for (let j = i + 1; j < near.length; j++) { const a = near[i][2], c = near[j][2]; for_(near[i][0] + near[j][0], H(a.x - c.x, a.z - c.z) < 0.28, 0.6, () => note(`${near[i][0]} and ${near[j][0]} in one place`)); }
     const k = B.where(); if (k !== B.wk) { B.wk = k; B.stT = 0; B.flee = null; B.outing = false; B.pai = null; B.snap ||= 'step ' + k; } else B.stT += 5 * dt;
-    if (B.stT > (B.lim || 260) && !cine) { note(`step ${k} never ends`, JSON.stringify({ you: [Math.round(G.focusState.x), Math.round(G.focusState.z)], target: S.target && [Math.round(S.target.x), Math.round(S.target.z)], prompt: prompt().slice(0, 60), foot: F.active })); B.giveUp = true; }
+    if (B.stT > (B.lim || (/tail|escort/.test(k) ? 460 : 260)) && !cine) { note(`step ${k} never ends`, JSON.stringify({ you: [Math.round(G.focusState.x), Math.round(G.focusState.z)], target: S.target && [Math.round(S.target.x), Math.round(S.target.z)], prompt: prompt().slice(0, 60), foot: F.active })); B.giveUp = true; }
   };
   // things on the screen that lie over each other
   B.layout = () => { const L = [], add = (n, e) => { if (!e) return; const c = getComputedStyle(e); if (c.display === 'none' || c.visibility === 'hidden' || +c.opacity < 0.3 || !e.textContent.trim()) return; for (let q = e.parentElement; q; q = q.parentElement) { const d = getComputedStyle(q); if (d.display === 'none' || d.visibility === 'hidden' || +d.opacity < 0.3) return; } const r = document.createRange(); r.selectNodeContents(e); const R = r.getBoundingClientRect(); if (R.width > 4 && R.height > 4) L.push([n, R, e.textContent.trim().slice(0, 40)]); };

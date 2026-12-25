@@ -491,14 +491,13 @@ export class Heist {
   // --- lose them
   _chaseStart() {
     const g = this.g;
-    g.police.bustHold = false;
-    this.obj('Lose the <b>police</b>.');
+    this.obj('Lose the <b>police</b>.');   // (caught only from 20 s on: the first drive of the game, out into the traffic round the bank. See _chase)
     this.target = null;
     this.lines = [[2, 'leena', 'Drive! Drive!'], [16, 'leena', "They're right behind us!"], [34, 'leena', "The small roads! The jeeps can't turn in there!"], [60, 'leena', 'Left! Go left!']];
     this.offCool = bus.on?.('police:cooldown', () => this.say('leena', "I think we lost them... Keep going, don't stop."));
   }
   _chase() {
-    const g = this.g;
+    const g = this.g; g.police.bustHold = this.t < 20;
     for (const L of this.lines) if (!L.done && this.t > L[0]) { L.done = true; this.say(L[1], L[2]); this.lookT = this.t + 1.6; }
     this._leenaWatch();
     if (g.police.state === 'idle' && this.t > 3) {

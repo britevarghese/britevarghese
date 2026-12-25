@@ -466,7 +466,7 @@ export class PoliceManager {
       let close = 0;
       for (const u of this.units) if (!u.disabled && u.role !== 'patrol' && Math.hypot(u.vehicle.state.x - p.x, u.vehicle.state.z - p.z) < 11) close++;
       // (bustHold: a story holding it off a moment, e.g. a crew running out of a bank to their car)
-      if (this.state === 'pursuit' && close > 0 && pSpeed < 2.2 && !this.bustHold) this.bust += dt / (close > 1 ? 2.8 : 4);
+      if (this.state === 'pursuit' && close > 0 && pSpeed < 2.2 && !this.bustHold) this.bust += dt / (close > 1 ? 2.8 : 4) * (this.fighting ? 0.45 : 1);   // (boxed in and trying to get out of it, forward or back: they take longer to have you)
       else this.bust = Math.max(0, this.bust - dt * (pSpeed > 8 ? 1.2 : 0.5));
       if (this.bust >= 1) { this.bust = 1; this.state = 'busted'; this.endPursuit('busted'); return; }
 

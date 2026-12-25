@@ -137,14 +137,17 @@ function paintPhoto(P, pic, size) {
   g.drawImage(pic, 0, 0, size, size);
   const old = smooth(40, 70, P.age), ref = P.ref || REF, un = (h, a = 1) => `rgba(${[16, 8, 0].map((s, i) => Math.min(255, Math.round(((h >> s) & 255) * ref[i] / Math.max(30, P.tone[i]))))},${a})`;
   // greying, hair by hair: what's dark and not an eye, a nostril or the lips
-  if (P.grey > 0.04) {
+  // (and black where it's not: some of the photographs' hair is a washed-out grey, on a man of twenty)
+  {
+    const blk = Math.max(0, 1 - P.grey * 2.4) * 0.8, hc = [(P.hairCol >> 16) & 255, (P.hairCol >> 8) & 255, P.hairCol & 255];
     const D = g.getImageData(0, 0, size, size), d = D.data, to = [0, 1, 2].map((i) => Math.min(255, [196, 193, 190][i] * ref[i] / Math.max(30, P.tone[i]))), row = new Float32Array(size); for (let i = 0; i < size; i++) row[i] = R();
     const out = (x, y, X, Y, rx, ry) => { const q = ((x - X) / rx) ** 2 + ((y - Y) / ry) ** 2; return q < 0.7 ? 0 : q < 1.2 ? (q - 0.7) / 0.5 : 1; };
     for (let j = 0, i = 0; j < size; j++) for (let q = 0; q < size; q++, i += 4) {
       const r = d[i], l = r * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11, dark = 1 - smooth(52, 104, l + Math.max(0, r - d[i + 2] - 40) * 0.5); if (dark < 0.02) continue;
       const x = q / k, y = j / k, X = Math.abs(x - cx); if (x < 70 && y > 452 || x > 442 && y > 452) continue;
       const m = dark * out(X, y, 43, 340, 33, 24) * out(X, y, 0, 248, 40, 13) * out(X, y, 0, 283, 22, 10) * (y > 358 && y < 392 && X < 90 ? 0.55 : 1); if (m < 0.02) continue;
-      const w = Math.min(1, m * P.grey * (0.72 + 0.5 * row[(q * 7 + j) % size]) * (y < 262 ? 1.12 : 1)), s = 0.55 + l / 150; for (let e = 0; e < 3; e++) d[i + e] += (Math.min(255, to[e] * s) - d[i + e]) * w * 0.86;
+      if (blk > 0.02 && (y > 262 || l < 60)) { const w = m * blk, k2 = 0.35 + l / 95; for (let e = 0; e < 3; e++) d[i + e] += (Math.min(255, hc[e] * ref[e] / Math.max(30, P.tone[e]) * k2) - d[i + e]) * w; }
+      if (P.grey < 0.04) continue; const w = Math.min(1, m * P.grey * (0.72 + 0.5 * row[(q * 7 + j) % size]) * (y < 262 ? 1.12 : 1)), s = 0.55 + l / 150; for (let e = 0; e < 3; e++) d[i + e] += (Math.min(255, to[e] * s) - d[i + e]) * w * 0.86;
     }
     g.putImageData(D, 0, 0);
   }

@@ -1035,6 +1035,7 @@ export class Game {
     if (this.humans) this.humans.eye = this.camera.position;   // (near enough to see them blink)
     // global actions
     const cine = driving && this.story?.cinema?.active ? this.story.cinema : null;
+    if (this.police) { const ic = this.input.controls, q = this.player?.state; this.police.fighting = !!q && !this.onFoot?.active && Math.max(ic.throttle || 0, ic.brake || 0) > 0.4 && !(ic.handbrake > 0.5); }
     markers.off = !!cine || mode === 'cutscene' || !!this.story?.active?.script?.cinema?.active;
     if (cine) {
       if (input.consume('pause') || input.consume('back')) cine.skip();
