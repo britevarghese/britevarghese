@@ -17,6 +17,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { INDOOR } from './Interiors.js';
+import { dress, kindOf } from './RoomTex.js';
 import { BodyIK } from '../vehicles/Interaction.js';
 import { handsUp, handsOnHead } from '../story/HeistProps.js';
 
@@ -206,6 +207,7 @@ export function buildBank(I, c, door, opts = {}) {
   const geos = [], floorGeos = [], glassGeos = [], dayGeos = [], glowGeos = [], screenGeos = [], steelGeos = [], noteGeos = [];
   const colliders = [];
   const bake = (geo, col, o = {}) => {
+    if (!geo.attributes.kind) dress(geo, o.kind || col.kind || 'plain');
     const P = geo.attributes.position, N = geo.attributes.normal, n = P.count;
     const C = new Float32Array(n * 3), Lt = new Float32Array(n * 2);
     for (let i = 0; i < n; i++) {
@@ -226,9 +228,10 @@ export function buildBank(I, c, door, opts = {}) {
     return geo;
   };
   // a box at (u, w) (its bottom at y), w across the wall-parallel axis... sizes: su along the wall, sw into the room
-  const boxUW = (u, w, y, su, sh, sw, color, list = geos, rot = 0) => {
+  const boxUW = (u, w, y, su, sh, sw, color, list = geos, rot = 0, kind = null) => {
     const [lx, lz] = L(u, w);
     const g = new THREE.BoxGeometry(su, sh, sw);
+    if (list === geos || list === steelGeos) dress(g, kind || (list === steelGeos ? 'metal' : kindOf(color)));
     g.translate(0, sh / 2, 0);
     g.rotateY(rotUW + rot);
     g.translate(lx, y, lz);
@@ -249,7 +252,7 @@ export function buildBank(I, c, door, opts = {}) {
     const seg = (b0, b1, y0, y1) => {
       if (b1 - b0 < 0.01 || y1 - y0 < 0.01) return;
       const mid = (b0 + b1) / 2, len = b1 - b0;
-      if (horiz) boxUW(mid, w0, y0, len, y1 - y0, thick, color); else boxUW(u0, mid, y0, thick, y1 - y0, len, color);
+      if (horiz) boxUW(mid, w0, y0, len, y1 - y0, thick, color, geos, 0, 'plaster'); else boxUW(u0, mid, y0, thick, y1 - y0, len, color, geos, 0, 'plaster');
     };
     let cur = a0;
     for (const o of [...gaps].sort((p, q) => p.c - q.c)) {
@@ -452,8 +455,8 @@ export function buildBank(I, c, door, opts = {}) {
     if (!g) return null;
     const m = new THREE.Mesh(g, mat); m.frustumCulled = false; group.add(m); return m;
   };
-  merge(geos, I.mat, ['position', 'color', 'light', 'uv']);
-  merge(steelGeos, I.mat, ['position', 'color', 'light', 'uv']);
+  merge(geos, I.mat, ['position', 'color', 'light', 'uv', 'kind']);
+  merge(steelGeos, I.mat, ['position', 'color', 'light', 'uv', 'kind']);
   merge(floorGeos, I.floorMat, ['position', 'color', 'light', 'uv']);
   merge(noteGeos, I.notes || I.mat, ['position', 'color', 'light', 'uv']);
   const counterGlass = new THREE.MeshBasicMaterial({ color: 0xcfe4ec, transparent: true, opacity: 0.16, depthWrite: false, fog: false, side: THREE.DoubleSide });
@@ -467,7 +470,7 @@ export function buildBank(I, c, door, opts = {}) {
     const [hx, hz] = L(vdu - vdW / 2, wb - vt / 2 - 0.02);
     vaultPivot.position.set(hx, 0, hz);
     vaultPivot.rotation.y = rotUW + Math.PI;     // its +z out of the strongroom, into the staff floor
-    const norm = vdoorG.map((q) => { const o = q.index ? q.toNonIndexed() : q; for (const k of Object.keys(o.attributes)) if (!['position', 'color', 'light', 'uv'].includes(k)) o.deleteAttribute(k); return o; });
+    const norm = vdoorG.map((q) => { const o = q.index ? q.toNonIndexed() : q; for (const k of Object.keys(o.attributes)) if (!['position', 'color', 'light', 'uv', 'kind'].includes(k)) o.deleteAttribute(k); return o; });
     // (built in the hinge's frame: x along the door, z its thickness; un-rotate what boxUW-style building would do)
     const g = mergeGeometries(norm, false);
     const m = new THREE.Mesh(g, I.mat); m.frustumCulled = false; vaultPivot.add(m);

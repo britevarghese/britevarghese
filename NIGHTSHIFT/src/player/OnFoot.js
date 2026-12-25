@@ -827,10 +827,14 @@ export class OnFoot {
     k = this.camK;
     // in close (a room, against a wall) it goes over the right shoulder and looks on past it, so the character
     // doesn't fill the view (aiming: further over, down the sights)
-    const near = clamp((2.1 - dist * cp * k) / 1.4, 0, 1);
+    // (in a room always a little: it is the room one has come to see, not one's own back)
+    const near = Math.max(clamp((2.1 - dist * cp * k) / 1.4, 0, 1), inside ? 0.55 : 0);
     const bx = s.x + (tx - s.x) * k, bz = s.z + (tz - s.z) * k, by = s.y + 1.4 + (ty - s.y - 1.4) * k + 0.08 * near;
-    let sh = Math.max(0.55 * A, 0.4 * near);
-    while (sh > 0.05 && !this._camFree(bx + Rx * sh, bz + Rz * sh, by)) sh *= 0.5;   // (not into a wall at the side)
+    let sh = Math.max(0.55 * A, (inside ? 0.68 : 0.4) * near);
+    // (not into a wall at the side: over the other shoulder, in a room, if there's space there; else closer in. The side kept
+    // while it serves)
+    if (inside && A < 0.1) { const free = (q) => this._camFree(bx + Rx * q, bz + Rz * q, by), was = this.camSide || 1; if (!free(sh * was) && free(-sh * was)) this.camSide = -was; else this.camSide = was; this.camSh = damp(this.camSh ?? sh, sh * this.camSide, 6, dt); sh = this.camSh; } else { this.camSide = 1; this.camSh = undefined; }
+    while (Math.abs(sh) > 0.05 && !this._camFree(bx + Rx * sh, bz + Rz * sh, by)) sh *= 0.5;
     _v.set(bx + Rx * sh, by, bz + Rz * sh);
     if (inside) _v.y = Math.min(_v.y, inside.ceil - 0.18);
     this.camPos.lerp(_v, 1 - Math.exp(-dt * (10 + 14 * A)));
@@ -838,7 +842,7 @@ export class OnFoot {
     // the view looks past the character along the camera's own heading (the crosshair is the screen centre)
     const ahead = 30 * A + 1.8 * near * (1 - A);
     cam.lookAt(s.x + Rx * sh + fx * ahead, s.y + 1.45 - Math.sin(this.camPitch) * ahead, s.z + Rz * sh + fz * ahead);
-    cam.fov = damp(cam.fov, A > 0.5 ? 46 : s.speed > 3 ? 62 : 58, A > 0.5 ? 8 : 3, dt); cam.near = 0.1;
+    cam.fov = damp(cam.fov, A > 0.5 ? 46 : inside ? 66 : s.speed > 3 ? 62 : 58, A > 0.5 ? 8 : 3, dt); cam.near = 0.1;
     cam.updateProjectionMatrix();
   }
 

@@ -132,6 +132,15 @@ export function waterLook(m, u, W) {
   return m;
 }
 
+// The rooms of a building (Interiors.litMaterial): the light baked in their corners (attribute `light`: the day's share, the
+// lamps' share), what each thing is made of from the stack of pictures (stuff: RoomTex.js; attribute `kind`: which)
+export function roomLook(m, stuff) {
+  const L = attribute('light', 'vec2'), U = m.userData.u, day = uniform(1).onRenderUpdate(() => U.uDay.value), lamp = uniform(1).onRenderUpdate(() => U.uLamp.value), col = attribute('color', 'vec3');
+  m.vertexColors = false;   // (taken here: over a packet's label it doesn't go)
+  let c; if (stuff) { const t = texture(stuff, uv()).depth(int(varying(attribute('kind', 'float')).add(0.5))); c = mix(t.rgb, t.rgb.mul(col), t.a); } else c = m.map ? texture(m.map, uv()).rgb.mul(col) : col;
+  m.colorNode = c.mul(L.x.mul(day).add(L.y.mul(lamp))); return m;
+}
+
 // traffic's number plates (Plates.js): each instance its own part of the texture
 export function plateLook(m) {
   const a = attribute('aPlate', 'vec4'), t = texture(m.map, uv().mul(a.zw).add(a.xy));
@@ -200,10 +209,12 @@ export function ambientOcclusion(scenePass, camera, { taps = 12, scale = 0.5, ra
   const b = rtt(blur(a, vec2(uTexel.x, 0)), null, null, opt);
   const c = rtt(blur(b, vec2(0, uTexel.y)), null, null, opt);
   // (occluded light isn't black: what's left is the sky's and the ground's bounce, so the dark takes a tint)
-  const factor = mix(vec3(1), mix(vec3(0.03, 0.04, 0.07), vec3(1), c.r), strength);
+  const tint = uniform(new THREE.Vector3(0.03, 0.04, 0.07)), str = uniform(strength);
+  const factor = mix(vec3(1), mix(tint, vec3(1), c.r), str);
   const size = new THREE.Vector2();
   return {
     factor, targets: [a, b, c],
+    indoor(on) { tint.value.set(...(on ? [0.45, 0.4, 0.35] : [0.03, 0.04, 0.07])); str.value = on ? 0.6 : strength; },   // (AOPass.indoor)
     update(renderer) {
       renderer.getDrawingBufferSize(size);
       const w = Math.max(2, Math.floor(size.x * scale)), h = Math.max(2, Math.floor(size.y * scale));

@@ -30,6 +30,7 @@ const POOL = 10;   // idle characters kept for the next ones to come near
 
 function clean(g) { const n = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(n.attributes)) if (k !== 'position' && k !== 'normal') n.deleteAttribute(k); return n; }
 
+const _sit = new THREE.Vector3();
 export class Pedestrians {
   constructor(scene, layout, max) {
     this.layout = layout;
@@ -403,7 +404,15 @@ export class Pedestrians {
       }
       // standing about (chatting, waiting for the bus) or walking over to board a bus
       if (p.stand && !p.fight && !p.flee && !p.down) {
-        p.x = p.stand.x + (p.ox || 0); p.z = p.stand.z + (p.oz || 0); p.yaw = turn(p, p.face ?? p.stand.yaw, dt); p.d = d;
+        const sit = p.stand.sit; if (sit) p.ox = p.oz = 0;   // (seated: nobody pushes them off it, and only the head turns to you)
+        p.x = p.stand.x + (p.ox || 0); p.z = p.stand.z + (p.oz || 0); p.yaw = sit ? p.stand.yaw : turn(p, p.face ?? p.stand.yaw, dt); p.d = d;
+        if (p.human && sit) {
+          const h = p.human, hg = h.group; if (!h.shot) h.play('sitIdle', { hold: true, fade: 0 });
+          hg.position.set(p.x, this._py(p), p.z); hg.rotation.set(0, p.yaw, 0); hg.updateMatrixWorld(true); h.animate(0, dt);
+          // (the hips on the seat: the clip has them at its own height)
+          if (h.B.Hips) { const hp = h.B.Hips.getWorldPosition(_sit); hg.position.y += this._py(p) + sit + 0.07 * (p.who.height || 1.65) / 1.65 - hp.y; hg.updateMatrixWorld(true); }
+          continue;
+        }
         if (p.human) {
           this._speaks(p, p.talking ?? p.stand.talk);
           if (p.stand.kneel && !p.human.shot) p.human.play('crouchIdle', { hold: true, fade: 0.5 });

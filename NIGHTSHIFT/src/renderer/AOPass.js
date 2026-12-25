@@ -139,6 +139,13 @@ export class AOPass extends Pass {
     this._copy(renderer, writeBuffer, readBuffer, this.strength);
   }
 
+  // in a room: what a corner loses is made up by the walls, warm, not by the sky; and it's a room's corners that go dark,
+  // not half its walls (out of doors' settings laid blue smudges a metre wide round everything)
+  indoor(on) {
+    if (on === !!this._in) return; this._in = on; const A = this.aoMat.uniforms, C = this.composeMat.uniforms;
+    if (on) { this._out = [A.uRadius.value, C.uTint.value.clone(), this.strength]; A.uRadius.value = 0.55; C.uTint.value.set(0.3, 0.26, 0.22); this.strength = 0.8; }
+    else { A.uRadius.value = this._out[0]; C.uTint.value.copy(this._out[1]); this.strength = this._out[2]; }
+  }
   _copy(renderer, writeBuffer, readBuffer, strength) {
     const C = this.composeMat.uniforms;
     C.tDiffuse.value = readBuffer.texture; C.tAO.value = this.rtA.texture; C.uStrength.value = strength;

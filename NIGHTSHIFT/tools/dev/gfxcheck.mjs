@@ -57,6 +57,9 @@ const steps = [
   ['verylow', 'G.settings.graphics.ambientOcclusion = "auto"; G.applyGraphicsSettings(); await new Promise((r) => setTimeout(r, 400)); __step(5);'],
   ['high', 'G.settings.graphics.quality = "high"; G.applyGraphicsSettings(); await new Promise((r) => setTimeout(r, 400)); __step(5);'],
   ['ultra', 'G.settings.graphics.quality = "ultra"; G.applyGraphicsSettings(); await new Promise((r) => setTimeout(r, 400)); __step(5);'],
+  // (in a building: the rooms' own materials, somebody in them)
+  ['indoors', 'if (!G.onFoot.active) { G.onFoot.exit(); __step(90); } const W = G.world, s = G.onFoot.state, L = []; W.collision.query(s.x - 160, s.z - 160, s.x + 160, s.z + 160, L); const c = L.filter((q) => q.bld?.house && Math.min(q.hx, q.hz) > 2.5).sort((a, b) => Math.hypot(a.cx - s.x, a.cz - s.z) - Math.hypot(b.cx - s.x, b.cz - s.z))[0]; if (!c) throw new Error("no house here"); const D = c.bld.door; G.interiors.enter({ c, side: D?.side || "z+", t: D?.t ?? 0 }); for (let i = 0; i < 40; i++) { __step(2); await new Promise((r) => setTimeout(r, 40)); }'],
+  ['outagain', 'G.interiors.leave(); __step(30); const v = G.onFoot.nearestVehicle?.(); G.onFoot.enter({ kind: "own", ref: G.player }, true); __step(20); G.camCtl.snap(G.player); __step(3);'],
   // (the sea, the surf and the sand: Payyambalam way, looking out from the beach)
   ['beach', 'const W = G.world, x = 100896, z = 208600; G.player.place(x - 30, z, Math.PI / 2); W.prioritize?.([{ x, z }]); for (let i = 0; i < 400 && !(i > 20 && W.groundKnown(x, z, 200)); i++) { __step(2); await new Promise((r) => setTimeout(r, 30)); } G.env.setTimeMode("day"); G.camCtl.mode = 1; G.camCtl.snap(G.player); __step(30);'],
   ['evening', 'G.env.setTimeMode("evening"); G.env.setWeather("cloudy"); __step(30);'],
