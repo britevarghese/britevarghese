@@ -49,6 +49,11 @@ the game. Newly found problems go at the end of their section.
 - [x] With real engines the autos and buses couldn't pull away uphill on a soft verge, and whole streets stood behind them: they
   have the low first gear the real ones have. And a street no longer waits at a junction for a car parked past the corner:
   56 % of the traffic standing there at night before, 1.5 % in Kannur's middle now (`tools/dev/townlife.mjs --quality low --time night`)
+- [x] On a long trip the satnav forgot its plan until the main road was reached, aimed at another nearest road each time, and led
+  round and round the village: it keeps to its plan unless a new way is clearly shorter (12.4 km left to 9.8 in 26 steps)
+- [x] Backed up close to something, the camera went on into the car's own boot: over its roof now
+- [x] Boxed in by a bus and an auto in the first getaway of the game, one was caught in fifteen seconds: not in the first twenty
+  now, and anywhere it takes them longer while you're still trying to get out of it
 - [x] The police Bolero did a hundred in five seconds behind a hatchback: it goes a third harder than what it's after
 
 ## Traffic at the Thalassery bus stand

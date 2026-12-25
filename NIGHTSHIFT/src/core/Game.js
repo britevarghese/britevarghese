@@ -810,24 +810,21 @@ export class Game {
       // further: the state's highways and main roads, reached along the local streets
       const H = (this.highways ||= this.world.index?.majors ? new KeralaHighways(this.world.index.majors) : null);
       if (!H) { this.gps = { x, z, t: 0, route: [[f.x, f.z], ...local, [x, z]] }; return; }
-      // the highway leg is worked out once per destination and then trimmed as we drive along it; only leaving it by
-      // 300 m (a wrong turn) works it out again
-      const b = H.nearest(x, z);
-      let hw = null;
-      if (this._hwB === b && this._hw?.length) {
-        let bi = -1, bd = 300 * 300;
-        for (let i = 0; i < this._hw.length; i++) { const d = (this._hw[i][0] - f.x) ** 2 + (this._hw[i][1] - f.z) ** 2; if (d < bd) { bd = d; bi = i; } }
-        if (bi >= 0) hw = this._hw.slice(bi);
+      // The highway leg: the one already being followed, from wherever it's joined now, or one worked out afresh from the main
+      // road nearest here - whichever is shorter with the streets there counted in, the new one only if it's clearly so.
+      // (Till the main road was reached the plan was forgotten each time and another nearest road aimed at: on the way to
+      // Chirakkal, 9 km, it led round and round the same village)
+      const b = H.nearest(x, z), len = (Q) => { let d = 0; for (let i = 1; i < Q.length; i++) d += Math.hypot(Q[i][0] - Q[i - 1][0], Q[i][1] - Q[i - 1][1]); return d; }, plans = [];
+      if (this._hwB === b && this._hw?.length > 1) { let bi = 0, bd = Infinity; for (let i = 0; i < this._hw.length; i++) { const d = (this._hw[i][0] - f.x) ** 2 + (this._hw[i][1] - f.z) ** 2; if (d < bd) { bd = d; bi = i; } } plans.push({ all: this._hw, hw: this._hw.slice(bi), k: 0.8 }); }
+      { const all = H.route(H.nearest(f.x, f.z), b); if (all.length && !(plans[0] && plans[0].hw[0][0] === all[0][0] && plans[0].hw[0][1] === all[0][1])) plans.push({ all, hw: all, k: 1 }); }
+      let best = null;
+      for (const P of plans) {
+        // (joined a little further on than its nearest point: that lay behind the car as often as not, and the way there was back)
+        let hw = P.hw; { let k = 0, d = 0; const all = len(hw); while (k < hw.length - 2 && d < Math.min(240, all * 0.4)) { k++; d += Math.hypot(hw[k][0] - hw[k - 1][0], hw[k][1] - hw[k - 1][1]); } hw = hw.slice(k); }
+        const q = hw[Math.min(2, hw.length - 1)], way = this._wayTo(hw[0][0], hw[0][1], [q[0] - hw[0][0], q[1] - hw[0][1]]), lead = way ? way.slice(1, -1) : pts(L.route(L.nearestNode(f.x, f.z), L.nearestNode(hw[0][0], hw[0][1])));
+        const e = lead.length ? lead[lead.length - 1] : [f.x, f.z], cost = (len([[f.x, f.z], ...lead]) * 1.3 + Math.hypot(e[0] - hw[0][0], e[1] - hw[0][1]) * 3 + len(hw)) * P.k; if (!best || cost < best.cost) best = { cost, hw, lead, all: P.all };
       }
-      if (!hw) { this._hwB = b; this._hw = H.route(H.nearest(f.x, f.z), b); hw = this._hw; }
-      // (joined a little further on than its nearest point: that lay behind the car as often as not, and the way there was back)
-      { let k = 0, d = 0, all = 0; for (let i = 1; i < hw.length; i++) all += Math.hypot(hw[i][0] - hw[i - 1][0], hw[i][1] - hw[i - 1][1]); while (k < hw.length - 2 && d < Math.min(240, all * 0.4)) { k++; d += Math.hypot(hw[k][0] - hw[k - 1][0], hw[k][1] - hw[k - 1][1]); } hw = hw.slice(k); }
-      // join the highway at the first point the local streets can reach, ahead of us
-      let lead = [];
-      if (hw.length) {
-        const q = hw[Math.min(2, hw.length - 1)], way = this._wayTo(hw[0][0], hw[0][1], [q[0] - hw[0][0], q[1] - hw[0][1]]);
-        lead = way ? way.slice(1, -1) : pts(L.route(L.nearestNode(f.x, f.z), L.nearestNode(hw[0][0], hw[0][1])));
-      }
+      const hw = best ? best.hw : [], lead = best ? best.lead : local; this._hwB = b; this._hw = best?.all || null;
       this.gps = { x, z, t: 0, route: tidy([[f.x, f.z], ...lead, ...hw, [x, z]]), long: true };
       return;
     }

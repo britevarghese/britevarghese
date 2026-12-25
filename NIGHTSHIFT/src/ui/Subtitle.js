@@ -8,6 +8,6 @@ export class Subtitle {
     const on = !!speech && this.settings.gameplay.subtitles !== false && !still, c = on ? speech.cue : null; if (c === this.cue) return; this.cue = c;
     if (!c) { this.el.classList.remove('on'); this.byT = performance.now(); return; }
     const o = speech.o, v = shown(c.en, c.ml ? c.t : null, this.settings.gameplay.language), fresh = this.by !== o.name || performance.now() - (this.byT || 0) > 4000, first = c.a === speech.cues[0].a; if (first) this.named = fresh && !!o.name;
-    this.by = o.name; this.b.textContent = first && this.named ? `${o.phone ? '\u260e ' : ''}${o.name}` : ''; this.b.style.color = o.color || ''; this.t.textContent = v.main; this.s.textContent = v.small; this.el.className = `sub on${c.act ? ' act' : ''}${o.how < 1 ? ' soft' : ''}`; this.byT = performance.now();
+    this.by = o.name; this.b.textContent = first && this.named ? `${o.phone ? '\u260e ' : ''}${o.name}` : ''; this.b.style.color = o.color || ''; this.t.textContent = v.main; this.s.textContent = v.small; this.el.className = `spoken on${c.act ? ' act' : ''}${o.how < 1 ? ' soft' : ''}`; this.byT = performance.now();
   }
 }

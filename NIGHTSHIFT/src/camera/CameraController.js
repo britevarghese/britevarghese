@@ -86,7 +86,7 @@ export class CameraController {
       tb.copy(o.geometry.boundingBox).applyMatrix4(M.multiplyMatrices(inv, o.matrixWorld)); box.union(tb);
     });
     const L = r.vehicle?.p?.length || 4.4;
-    r._rearZ = box.isEmpty() || box.min.z < -L ? -L / 2 : box.min.z;
+    r._rearZ = box.isEmpty() || box.min.z < -L ? -L / 2 : box.min.z; r._topY = box.isEmpty() ? 1.5 : Math.min(4.2, box.max.y);
     return r._rearZ;
   }
   addShake(a) { this.shake = Math.min(1.5, this.shake + a); }
@@ -227,6 +227,12 @@ export class CameraController {
     if (this.world) k = this._clearance(s.x, this.baseY + 1.3, s.z, this.off);
     this.clear = damp(this.clear ?? 1, k, k < (this.clear ?? 1) ? 25 : 4, dt);
     this.pos.set(s.x + this.off.x * this.clear, Math.max(this.baseY + this.off.y * (0.6 + 0.4 * this.clear), s.y + 0.6), s.z + this.off.z * this.clear);
+    // (and pulled in as far as one's own car - backed up to a wall, say - up over its roof: it went on into the boot, and
+    // looked out through the back of the seats)
+    if (!bike && vehicle.renderer?.body) {
+      this._rearZ(vehicle.renderer); const dx = this.pos.x - s.x, dz = this.pos.z - s.z, cs = Math.cos(s.yaw), sn = Math.sin(s.yaw), gap = Math.max(Math.abs(dx * cs - dz * sn) - vehicle.p.width / 2, Math.abs(dx * sn + dz * cs) - vehicle.p.length / 2), up = s.y + vehicle.renderer._topY + 0.5 - this.pos.y;
+      const t = clamp((1 - gap) / 0.8, 0, 1); if (up > 0 && t > 0) this.pos.y += up * t * t * (3 - 2 * t);
+    }
     { const need = this._carLift(this.pos.x, this.pos.y, this.pos.z, lookBack ? null : (this._from ||= new THREE.Vector3()).set(s.x, s.y + 1.25, s.z)); /* (out of its body at once; to see over it, in its own time) */ const up = this.inside ? 14 : clamp(2 + (need - (this.lift || 0)) * 0.6, 2, 4); this.lift = damp(this.lift || 0, need, need > (this.lift || 0) ? up : 2, dt); this.pos.y += this.lift; }
     const lookAhead = 3 + 8 * ease;
     const lh = this.heading + (lookBack ? Math.PI : 0);

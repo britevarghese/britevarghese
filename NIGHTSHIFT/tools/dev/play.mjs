@@ -56,7 +56,7 @@ const ids = await p.evaluate(async ([fps, hop]) => {
     }
     // (the middle of a long way skipped)
     if (hop && !B.leg.done && d > hop && H(s.x - B.leg.x, s.z - B.leg.z) > 250) { B.leg.done = true; B.hopTo = [x, z]; }
-    if (B.revT > B.t) { B.ctl = { ...IDLE, brake: 1, steer: B.revS }; return false; } if (spd() > 1) B.goT = B.t; else if (B.t - (B.goT || 0) > 9) { B.revT = B.t + 2.2; B.revS = (B.revS || 1) > 0 ? -0.7 : 0.7; B.goT = B.t + 3; B.pai = null; return false; }   /* (wedged against something: back a little, as anyone would) */
+    if (B.revT > B.t) { B.ctl = { ...IDLE, brake: 1, steer: B.revS }; return false; } if (spd() > 1) B.goT = B.t; else if (B.t - (B.goT || 0) > 9) { B.revT = B.t + 2.2; B.revS = (B.revS || 1) > 0 ? -0.7 : 0.7; B.goT = B.t + 3; if ((B.revN = (B.revN || 0) + 1) % 3 === 0) B.pai = null; return false; }   /* (wedged against something: back a little, as anyone would) */
     B.pai.maxSpeed = Math.min(max, 4 + d * 0.22); B.pai.update(dt, G.traffic.cars); if (B.pai.needsReset) { B.pai.needsReset = false; B.resets = (B.resets || 0) + 1; press('reset'); B.pai = null; }
     B.ctl = { ...HELD, handbrake: 0, ...G.player.controls }; return false;
   };
