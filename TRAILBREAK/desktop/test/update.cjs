@@ -37,11 +37,12 @@ const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').m
 
     if (mode === 'download') {
       check(newer(want, version), `the installed game (${version}) is older than the new release (${want})`);
-      await win.waitForFunction((v) => (document.getElementById('lobby-msg')?.textContent || '').includes(`${v} has downloaded`), want, { timeout: 15 * 60000, polling: 1000 });
-      log('lobby says:', await win.evaluate(() => document.getElementById('lobby-msg').textContent));
+      // (releases to 0.1.55 said so in the lobby's message, later ones on a card: src/ui/Updates.js)
+      await win.waitForFunction((v) => ['lobby-msg', 'update'].some((id) => (document.getElementById(id)?.textContent || '').includes(`${v} has downloaded`)), want, { timeout: 15 * 60000, polling: 1000 });
+      log('lobby says:', await win.evaluate(() => document.getElementById('lobby-msg').textContent || document.getElementById('update').innerText.replace(/\s+/g, ' ')));
       check(true, `it found ${want}, downloaded it and said so in the lobby`);
       const game = await app.evaluate(({ Menu }) => Menu.getApplicationMenu().items[0].submenu.items.map((i) => i.label));
-      check(game.includes(`Restart to update to ${want}`), `Game > Restart to update to ${want}`);
+      check(game.some((l) => l === `Restart to update to ${want}` || l === `Restart and update to ${want}`), `Game > restart to update to ${want}`);
       // close it as a player does: the update installs as the game quits
       await app.close();
       closed = true;

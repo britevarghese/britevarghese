@@ -4,6 +4,7 @@ import { mapById } from './world/maps/index.js';
 import { World } from './world/World.js';
 import { WORLD_DEFS } from './world/maps/world.js';
 import { RegionsPage, LOOK, worldPicture, mapPicture, crossfade, wear } from './ui/Regions.js';
+import { showUpdates } from './ui/Updates.js';
 import { OpenWorld } from './world/OpenWorld.js';
 import { WorldLoader } from './world/WorldLoader.js';
 import { homeOf } from './world/homes.js';
@@ -648,10 +649,10 @@ if (SERVER) {
   $('joining-back').onclick = () => { location.href = location.pathname; };
 }
 
-// (the Windows app: a newer TRAILBREAK has downloaded in the background, and installs when the game is closed: desktop/)
-window.trailbreakDesktop?.onUpdate?.((version) => {
-  const text = `TRAILBREAK ${version} has downloaded: it installs when you close the game (or now: Alt, Game > Restart to update)`;
-  if (window.game?.hud) window.game.hud.toast(text, false, 12); else $('lobby-msg').textContent = text;
+// (the Windows app keeps itself up to date: how that stands, on the home page and in the Esc menu)
+showUpdates(window.trailbreakDesktop, {
+  cards: [$('update'), $('p-update')], lines: [$('app-version')],
+  ready: (version) => window.game?.hud?.toast(`TRAILBREAK ${version} has downloaded: press Esc to restart and update, or it installs when you close the game`, false, 12),
 });
 
 start().catch((e) => {

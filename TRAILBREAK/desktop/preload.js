@@ -1,6 +1,6 @@
 // What the desktop app tells the game's page (main.js), and what the page can ask of it: the address its invite links
 // should carry while this PC hosts a game on its network (null otherwise: the page's own), hosting or not and joining a
-// friend's game (from the game's own menus), when a newer TRAILBREAK has downloaded (its version); and, in the "Join a
+// friend's game (from the game's own menus), how its update stands and doing something about it; and, in the "Join a
 // game" window, how to answer.
 'use strict';
 const { contextBridge, ipcRenderer } = require('electron');
@@ -22,6 +22,11 @@ contextBridge.exposeInMainWorld('trailbreakDesktop', {
   // the PC's graphics cards ([{ vendor, device, active }]), and Windows' own settings page for them
   graphicsCards: () => ipcRenderer.invoke('graphics-cards'),
   graphicsSettings: () => ipcRenderer.send('graphics-settings'),
-  onUpdate: (cb) => { ipcRenderer.on('update-ready', (_e, version) => cb(String(version))); },
+  // how the game's own update stands ({ version, status, next, percent, done, total, speed, why, admin }: updates.js), and
+  // when that changes; look for one now; close, install the one that is ready and open again
+  updates: () => ipcRenderer.sendSync('updates'),
+  onUpdates: (cb) => { ipcRenderer.on('updates', (_e, state) => cb(state)); },
+  checkUpdates: () => ipcRenderer.send('check-updates'),
+  installUpdate: () => ipcRenderer.send('install-update'),
   answerJoin: (where) => ipcRenderer.send('join-answer', typeof where === 'string' ? where.slice(0, 500) : null),
 });

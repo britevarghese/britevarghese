@@ -40,6 +40,67 @@
     Pop $1
     Pop $0
   FunctionEnd
+
+  ; an update (started by the game itself as it closes: ../updates.js) shows how far it is and asks for nothing: the pages
+  ; before are skipped already, the last one here, where the game opens again if the player pressed Restart and update
+  Var headTitle
+  Var headText
+  !macro customInit
+    StrCpy $headTitle "Installing TRAILBREAK"
+    StrCpy $headText "All of the game is copied to this PC: it takes a minute or two."
+    ${If} ${isUpdated}
+      StrCpy $headTitle "Updating TRAILBREAK"
+      ${If} ${isForceRun}
+        StrCpy $headText "About a minute. The game opens again by itself."
+      ${Else}
+        StrCpy $headText "About a minute. This window closes by itself: open the game after that."
+      ${EndIf}
+    ${EndIf}
+  !macroend
+  !macro customPageAfterChangeDir
+    !define MUI_PAGE_HEADER_TEXT "$headTitle"
+    !define MUI_PAGE_HEADER_SUBTEXT "$headText"
+  !macroend
+
+  !macro customFinishPage
+    Function StartApp
+      ${If} ${isUpdated}
+        StrCpy $1 "--updated"
+      ${Else}
+        StrCpy $1 ""
+      ${EndIf}
+      ${StdUtils.ExecShellAsUser} $0 "$launchLink" "open" "$1"
+    FunctionEnd
+    Function noFinishPageIfUpdated
+      ${If} ${isUpdated}
+        ${If} ${isForceRun}
+          HideWindow
+          Call StartApp
+        ${EndIf}
+        Abort
+      ${EndIf}
+    FunctionEnd
+    !define MUI_PAGE_CUSTOMFUNCTION_PRE noFinishPageIfUpdated
+    !define MUI_FINISHPAGE_RUN
+    !define MUI_FINISHPAGE_RUN_FUNCTION "StartApp"
+    !insertmacro MUI_PAGE_FINISH
+  !macroend
+
+  ; An old copy put in "for everyone who uses this computer" (installers before 0.1.25 offered that) stays where it is, an
+  ; administrator's: its icon would go on opening the old game beside this one. Offered to be taken off, once this is in.
+  !macro removeForEveryone
+    ${If} $installMode != "all"
+    ${AndIfNot} ${Silent}
+    ${AndIfNot} ${isUpdated}
+      ReadRegStr $R7 HKLM "${INSTALL_REGISTRY_KEY}" InstallLocation
+      ${If} $R7 != ""
+      ${AndIf} ${FileExists} "$R7\Uninstall ${PRODUCT_FILENAME}.exe"
+        MessageBox MB_YESNO|MB_ICONQUESTION "An older TRAILBREAK is on this PC too, installed for everyone:$\r$\n$R7$\r$\n$\r$\nIts icon would still open the old game. Remove it? Windows asks for an administrator. Your career stays." /SD IDNO IDNO keepIt
+          ExecShellWait "runas" "$R7\Uninstall ${PRODUCT_FILENAME}.exe" "/allusers /S"
+        keepIt:
+      ${EndIf}
+    ${EndIf}
+  !macroend
 !endif
 
 ; The faster graphics chip for the game, as Windows' own Settings > Display > Graphics > High performance sets it: kept
@@ -51,6 +112,7 @@
     WriteRegStr HKCU "${GPU_PREFERENCES}" "$INSTDIR\${APP_EXECUTABLE_FILENAME}" "GpuPreference=2;"
   ${EndIf}
   Pop $0
+  !insertmacro removeForEveryone
 !macroend
 
 !macro customUnInstall

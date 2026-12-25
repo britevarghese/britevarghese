@@ -1,0 +1,84 @@
+# TRAILBREAK for Windows updating itself: a small build of the app (no models or maps) made twice, and the older left to
+# update itself to the newer every way a player may go about it (TRAILBREAK/desktop/test/selfupdate.cjs), with pictures of
+# the screen. Minutes, where the whole game's build (trailbreak-windows.yml) takes most of an hour. Publishes nothing.
+name: TRAILBREAK updater check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/sweet-volta-hxo6tl]
+    paths:
+      - 'TRAILBREAK/desktop/**'
+      - 'TRAILBREAK/src/ui/Updates.js'
+      - '.github/workflows/trailbreak-updater.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trailbreak-updater
+  cancel-in-progress: true
+
+jobs:
+  updates:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: TRAILBREAK/desktop
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: TRAILBREAK/desktop/package-lock.json
+      - run: npm ci
+
+      - name: Build a small game twice, an older and a newer
+        run: |
+          foreach ($v in '0.0.1', '0.0.2') {
+            node test/small.cjs $v
+            npx electron-builder --win nsis --x64 --publish never
+            if (-not (Test-Path "dist/TRAILBREAK-Setup-$v.exe")) { throw "no installer for $v" }
+          }
+          npm install --no-save --no-package-lock playwright-core@1.56.0
+
+      - name: It updates itself, however the player goes about it
+        run: node test/selfupdate.cjs dist/TRAILBREAK-Setup-0.0.1.exe dist/TRAILBREAK-Setup-0.0.2.exe pictures
+
+      - name: An old copy for everyone on the PC is offered to be taken off
+        run: |
+          $pic = { param($n) Add-Type -AssemblyName System.Windows.Forms, System.Drawing; $b = [Windows.Forms.SystemInformation]::VirtualScreen; $i = New-Object Drawing.Bitmap $b.Width, $b.Height; [Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size); $i.Save("$PWD\pictures\$n.png") }
+          $mine = "$env:LOCALAPPDATA\Programs\TRAILBREAK"
+          Start-Process "$mine\Uninstall TRAILBREAK.exe" '/S' -Wait
+          for ($i = 0; $i -lt 60 -and (Test-Path "$mine\TRAILBREAK.exe"); $i++) { Start-Sleep 1 }
+          # (the last installer that offered "for everyone who uses this computer")
+          gh release download trailbreak-windows-0.1.23 -R $env:GITHUB_REPOSITORY -p 'TRAILBREAK-Setup-*.exe' -D old
+          Start-Process (Get-Item old/*.exe).FullName '/allusers /S' -Wait
+          $all = "$env:ProgramFiles\TRAILBREAK"
+          if (-not (Test-Path "$all\TRAILBREAK.exe")) { throw "the old one did not go into $all" }
+          $keys = New-Object -ComObject WScript.Shell
+          $p = Start-Process (Get-Item dist/TRAILBREAK-Setup-0.0.2.exe).FullName -PassThru
+          Start-Sleep 6; & $pic 'everyone-1'
+          $keys.AppActivate($p.Id) | Out-Null; Start-Sleep 1; $keys.SendKeys('{ENTER}')
+          for ($i = 0; $i -lt 60 -and -not (Test-Path "$mine\TRAILBREAK.exe"); $i++) { Start-Sleep 1 }
+          Start-Sleep 12; & $pic 'everyone-2'
+          $keys.AppActivate($p.Id) | Out-Null; Start-Sleep 1; $keys.SendKeys('y')
+          for ($i = 0; $i -lt 60 -and (Test-Path "$all\TRAILBREAK.exe"); $i++) { Start-Sleep 1 }
+          Start-Sleep 3; & $pic 'everyone-3'
+          if (Test-Path "$all\TRAILBREAK.exe") { throw 'the old copy for everyone is still there' }
+          if (-not (Test-Path "$mine\TRAILBREAK.exe")) { throw 'and the new one is not' }
+          Write-Host 'the old one is gone, the new one is in'
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: updater-pictures
+          path: TRAILBREAK/desktop/pictures/*.png
+          if-no-files-found: ignore
+          retention-days: 14

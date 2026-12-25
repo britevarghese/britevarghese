@@ -131,13 +131,16 @@ steps down only when the graphics are what is slow: the time the card and the ha
 another program, or a map coming in, no longer costs you quality, and a laptop's screen that shows 48 a second on its battery
 is not taken for a slow PC (`src/game/Quality.js`). Pick a level yourself in the pause menu and it stays there.
 
-**Updates:** the game keeps itself up to date. When it starts, and every four hours while it runs, it looks for a
-newer release here, downloads it in the background (only what changed: the 0.1.2 release would have been about 1 MB
-to fetch over 0.1.0, not the whole installer; more when new models, pictures or sounds come), and installs it when
-you close the game. The lobby (or, while
-you drive, a message) says when one has downloaded; **Alt**, then **Game > Restart to update** installs it at once,
-and **Help > Check for updates** looks straight away. The first release (0.1.0, build 1) came before updates: install
-the newest over it once by hand.
+**Updates:** the game keeps itself up to date. When it starts, and every hour while it runs, it looks for a newer
+release here and downloads it while you play (only what changed, where it can). The home page and the Esc menu show the
+version you have, how far a download is, and **Restart and update** once one is there; or it installs when you close the
+game. Close the game while one is still downloading and it stays as an icon by the clock until that is finished, then
+installs and is gone. The installer shows its progress (about a minute) and asks for nothing. If the internet drops, it
+tries again in a minute, then two, five, up to thirty, and says why. **Alt**, then **Help > Check for updates**, looks
+straight away, and **Help > Show the update log** has what it did. A copy that an old installer (before 0.1.25) put in
+*for everyone who uses this computer* needs an administrator's Yes from Windows each time; running the newest installer
+once by hand puts the game in for you alone, and offers to take that copy off. The first release (0.1.0, build 1) came
+before updates: install the newest over it once by hand.
 
 **Playing with friends on the same Wi-Fi or LAN:** press **Drive** for a room, then Esc, and under *Room & invite*
 turn on **Friends on this Wi-Fi can join**. The invite link then carries this PC's network address
@@ -152,10 +155,10 @@ your [Render](#host-it-online-render) one.
 Press **Alt** for the app's menu (it has no letter shortcuts, so Ctrl+W, a downshift while you hold W, never closes
 the window):
 
-- **Game:** Play on this PC, Full screen, Reload the game, Quit (and Restart to update, when one has downloaded).
+- **Game:** Play on this PC, Full screen, Reload the game, Quit (and Restart and update, when one has downloaded).
 - **Multiplayer:** Host a game on this network and Join a game (the same as in the game), and Back to my own game
   after joining someone else's.
-- **Help:** this README, the credits and licences of the trucks, sounds and textures, and Check for updates.
+- **Help:** this README, the credits and licences of the trucks, sounds and textures, Check for updates, and the update log.
 
 The game is served at `http://127.0.0.1:47610`, or the next free port above it if another program has that one. Your
 career, trucks and settings are kept with the app, apart from the browser version's, and come with you into a friend's
@@ -176,7 +179,10 @@ disk and not one built, nothing asked of the internet), then uninstalls it; a bu
 the installed games never update to it. The lobby and driving pictures are kept with the run. Once it's published, a
 copy of the release before it is installed on a Windows runner and left to update itself
 ([desktop/test/update.cjs](desktop/test/update.cjs)): it must find the new release, download it, say so in the lobby,
-install it when the game is closed, and start as the new version. To build it yourself on
+install it when the game is closed, and start as the new version. A second, quick workflow
+([TRAILBREAK updater check](../.github/workflows/trailbreak-updater.yml)) does the same with a small build of the app
+whenever `desktop/` changes, however a player may go about it: Restart and update, closed with one ready, and closed in the
+middle of a download ([desktop/test/selfupdate.cjs](desktop/test/selfupdate.cjs)). To build it yourself on
 Windows, with Node.js 18+:
 
 ```

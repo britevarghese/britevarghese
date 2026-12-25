@@ -8,18 +8,20 @@
 // invite link (preload.js). Joining a friend's game, or an online server's, keeps this PC's own game in the window, with
 // its own saves, and plays it on their server (the page's ?server=): nothing of theirs is loaded.
 //
-// It keeps itself up to date: a newer release on GitHub (package.json build.publish) downloads in the background and
-// installs when the game is closed.
+// It keeps itself up to date (updates.js): a newer release on GitHub (package.json build.publish) downloads while you play,
+// the game shows how far it is, and it installs when the game is closed, or at once if the player says so. Closed while
+// one downloads, the game stays as an icon by the clock until it is done.
 //
 // No menu shortcuts on letter keys: W drives and Ctrl changes down a gear, so Ctrl+W must not close the window.
 'use strict';
-const { app, BrowserWindow, Menu, dialog, shell, ipcMain, utilityProcess, screen } = require('electron');
+const { app, BrowserWindow, Menu, Notification, Tray, dialog, nativeImage, shell, ipcMain, utilityProcess, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const net = require('net');
 const http = require('http');
 const https = require('https');
+const { Updates } = require('./updates.js');
 
 /** Where the game's files are: next to the app once installed (resources/game), the repository's when run from it. */
 const GAME = app.isPackaged ? path.join(process.resourcesPath, 'game') : path.join(__dirname, '..');
@@ -66,17 +68,20 @@ function whenUp(p, ms = 20000) {
   });
 }
 
+let stopping = Promise.resolve();
 function stopServer() {
-  if (!server) return Promise.resolve();
+  if (!server) return stopping;   // (one still on its way out holds the port a little longer)
   const s = server; server = null;
-  return new Promise((resolve) => { s.once('exit', () => resolve()); s.kill(); setTimeout(resolve, 2000); });
+  return stopping = new Promise((resolve) => { s.once('exit', () => resolve()); s.kill(); setTimeout(resolve, 2000); });
 }
 
 /** Start the game's server: on this PC alone, or (lan) on every network for friends to join. */
 async function startServer(lan) {
   await stopServer();
   const host = lan ? '0.0.0.0' : '127.0.0.1';
-  // (the port it had, so the game in the window stays where it is; else the first free one from PORT)
+  // (the port it had, so the game in the window stays where it is; else the first free one from PORT. A game closed a moment
+  // ago may still hold it: waited for, as the saves are the address's, and on the next port along they would seem gone)
+  for (let i = 0; i < 15 && !(await portFree(port, host)); i++) await new Promise((r) => { setTimeout(r, 200); });
   if (!(await portFree(port, host))) { port = PORT; while (!(await portFree(port, host)) && port < PORT + 20) port++; }
   const log = [];
   server = utilityProcess.fork(path.join(GAME, 'server.js'), ['--port', String(port), '--host', host, '--multiplayer'], {
@@ -131,8 +136,6 @@ function createWindow() {
     try { on = new URL(address).searchParams.get('server'); } catch { /* not ours */ }
     if (joined && !on) { joined = null; buildMenu(); }
   });
-  // (a page loaded again, or a friend's game joined, hears of an update that's ready too)
-  win.webContents.on('did-finish-load', () => { if (updateReady) win?.webContents.send('update-ready', updateReady); });
   win.on('closed', () => { win = null; });
 }
 
@@ -267,44 +270,96 @@ ipcMain.handle('display-hz', () => { try { return (win ? screen.getDisplayMatchi
 ipcMain.on('graphics-settings', (e) => { if (fromOwnGame(e) && process.platform === 'win32') shell.openExternal('ms-settings:display-advancedgraphics'); });
 
 // ---------------------------------------------------------------- updates
-let updater = null, updateReady = null;
+let updates = null, restart = false, background = null;
+/** What the page is told when there is nothing that updates (the game run from its folder). */
+const NO_UPDATES = () => ({ version: app.getVersion(), status: 'off', next: null, percent: 0, done: 0, total: 0, speed: 0, why: '', admin: false });
 
-/** Look for a newer release when the game starts and every few hours, download it, and install it when it's closed. */
+/** Whether this copy is where only an administrator may write: an old installer's "for everyone on this PC". */
+function forEveryone() {
+  if (process.platform !== 'win32') return false;
+  const dir = path.dirname(process.execPath).toLowerCase();
+  return ['ProgramFiles', 'ProgramFiles(x86)', 'ProgramW6432'].some((k) => process.env[k] && dir.startsWith(`${process.env[k].toLowerCase()}\\`));
+}
+
+/** What the updater does, kept beside the saves (updates.log, Help > Show the update log), the last few hundred lines. */
+function updateLog() {
+  const file = path.join(app.getPath('userData'), 'updates.log');
+  try { if (fs.statSync(file).size > 200e3) fs.writeFileSync(file, fs.readFileSync(file, 'utf8').slice(-60e3)); } catch { /* none yet */ }
+  const say = (kind) => (m) => {
+    const line = String(m?.stack || m).slice(0, 2000);
+    console[kind === 'error' ? 'warn' : 'log'](line);
+    if (/^download range|duplicated in blockmap/.test(line)) return;   // (hundreds of them a time)
+    try { fs.appendFileSync(file, `${new Date().toISOString()} ${kind} ${line}\n`); } catch { /* not kept */ }
+  };
+  return { info: say('info'), warn: say('warn'), error: say('error'), debug: () => {} };
+}
+
+/** Look for a newer release now and every hour, and download it (updates.js). */
 function watchUpdates() {
   if (!app.isPackaged) return;
+  let updater;
   try { ({ autoUpdater: updater } = require('electron-updater')); } catch { return; }
-  updater.autoDownload = true;
-  updater.autoInstallOnAppQuit = true;
-  updater.on('error', (e) => console.warn(`updates: ${e?.message || e}`));
-  updater.on('update-downloaded', (info) => {
-    updateReady = info.version;
-    buildMenu();
-    win?.webContents.send('update-ready', updateReady);
+  updater.logger = updateLog();
+  updater.logger.info(`TRAILBREAK ${app.getVersion()} started`);
+  let was = '';
+  updates = new Updates({
+    updater, version: app.getVersion(), admin: forEveryone(),
+    changed: (u) => {
+      win?.webContents.send('updates', u);
+      if (u.status !== was) { was = u.status; if (u.status === 'failed') updater.logger.warn(`the update failed: ${u.why}`); buildMenu(); }
+      inBackground(u);
+    },
   });
-  const check = () => updater.checkForUpdates().catch(() => { /* offline: the next time */ });
-  check();
-  setInterval(check, 4 * 3600e3);
+  updates.check();
 }
 
+/** Help > Check for updates: the answer in a window. */
 async function checkForUpdatesNow() {
-  if (!updater) return;
-  if (updateReady) { dialog.showMessageBox(win, { type: 'info', title: 'TRAILBREAK', message: `TRAILBREAK ${updateReady} is ready`, detail: 'It installs when you close the game, or now with Game > Restart to update.' }); return; }
-  try {
-    const r = await updater.checkForUpdates();
-    const v = r?.updateInfo?.version;
-    dialog.showMessageBox(win, {
-      type: 'info', title: 'TRAILBREAK',
-      message: r?.isUpdateAvailable ? `TRAILBREAK ${v} is downloading` : `This is the newest TRAILBREAK (${app.getVersion()})`,
-      detail: r?.isUpdateAvailable ? 'The game says when it is ready. It installs when you close the game.' : '',
-    });
-  } catch (e) {
-    dialog.showMessageBox(win, { type: 'warning', title: 'TRAILBREAK', message: 'Could not check for updates', detail: String(e?.message || e).slice(0, 400) });
-  }
+  if (!updates) return;
+  const u = await updates.check(), show = (type, message, detail = '') => dialog.showMessageBox(win, { type, title: 'TRAILBREAK', message, detail });
+  if (u.status === 'ready') show('info', `TRAILBREAK ${u.next} is ready`, 'It installs when you close the game, or now with Game > Restart and update.');
+  else if (u.status === 'downloading') show('info', `TRAILBREAK ${u.next} is downloading`, 'The home page and the Esc menu show how far it is. You can close the game: it finishes by itself.');
+  else if (u.status === 'failed') show('warning', 'Could not get the update', `The reason: ${u.why}. It tries again by itself in a few minutes.`);
+  else show('info', `This is the newest TRAILBREAK (${u.version})`);
 }
 
+/** Close, install and open again. */
 function restartToUpdate() {
-  quitting = true;
-  updater?.quitAndInstall(true, true);
+  if (updates?.state.status !== 'ready') return;
+  restart = true;
+  app.quit();
+}
+
+// ---------------------------------------------------------------- closed while an update downloads
+/** Stay, with no window, until the update that is downloading is done. @returns whether there is one to stay for */
+function finishInBackground() {
+  if (background) return true;
+  if (!updates?.busy) return false;
+  background = { failures: updates.failures, tray: null, limit: setTimeout(() => app.quit(), 3 * 3600e3) };
+  stopServer();
+  try {
+    const tray = background.tray = new Tray(nativeImage.createFromPath(ICON).resize({ width: 32, height: 32 }));
+    tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open TRAILBREAK', click: () => openGame() }, { label: 'Stop the update and quit', click: () => app.quit() }]));
+    tray.on('click', () => openGame());
+  } catch { /* no place for an icon: it finishes all the same */ }
+  if (updates.state.status === 'downloading') say(`TRAILBREAK ${updates.state.next} is still downloading`, 'It finishes by itself, then installs. You don\'t need to keep the game open.');
+  inBackground(updates.state);
+  return true;
+}
+
+function say(title, body) { try { if (Notification.isSupported()) new Notification({ title, body, icon: ICON, silent: true }).show(); } catch { /* not told */ } }
+
+/** With no window open: how the update stands, and the end of it. */
+function inBackground(u) {
+  if (!background) return;
+  background.tray?.setToolTip(u.status === 'downloading' ? `TRAILBREAK ${u.next}: ${Math.round(u.percent)}% downloaded` : 'TRAILBREAK: getting an update');
+  // (it installs, or there is nothing newer, or the internet is gone for good: a few tries are enough)
+  if (u.status === 'ready' || u.status === 'newest' || updates.failures - background.failures >= 3) setImmediate(() => { if (background) app.quit(); });
+}
+
+function leaveBackground() {
+  if (!background) return;
+  clearTimeout(background.limit); background.tray?.destroy(); background = null;
 }
 
 // ---------------------------------------------------------------- the menu (shown with Alt; no letter shortcuts)
@@ -313,12 +368,13 @@ function buildMenu() {
     {
       label: 'Game',
       submenu: [
-        ...(updateReady ? [{ label: `Restart to update to ${updateReady}`, click: () => restartToUpdate() }, { type: 'separator' }] : []),
+        ...(updates?.state.status === 'ready' ? [{ label: `Restart and update to ${updates.state.next}`, click: () => restartToUpdate() }, { type: 'separator' }] : []),
         { label: 'Play on this PC', type: 'radio', checked: !joined, click: () => playOwn() },
         { label: 'Full screen', accelerator: 'F11', click: () => win?.setFullScreen(!win.isFullScreen()) },
         { label: 'Reload the game', click: () => win?.webContents.reloadIgnoringCache() },
         { type: 'separator' },
-        { label: 'Quit TRAILBREAK', click: () => app.quit() },
+        // (as the window's own X: an update that is downloading is finished)
+        { label: 'Quit TRAILBREAK', click: () => { if (win) win.close(); else app.quit(); } },
       ],
     },
     {
@@ -335,7 +391,8 @@ function buildMenu() {
         { label: 'Controls and how it plays (README)', click: () => shell.openPath(path.join(GAME, 'README.md')) },
         { label: 'Credits and licences', click: () => shell.openPath(path.join(GAME, 'public', 'assets', 'trucks', 'CREDITS.md')) },
         { type: 'separator' },
-        { label: 'Check for updates', enabled: !!updater, click: () => checkForUpdatesNow() },
+        { label: 'Check for updates', enabled: !!updates, click: () => checkForUpdatesNow() },
+        { label: 'Show the update log', enabled: !!updates, click: () => shell.openPath(path.join(app.getPath('userData'), 'updates.log')) },
         { label: `TRAILBREAK ${app.getVersion()}`, enabled: false },
       ],
     },
@@ -343,26 +400,43 @@ function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
+// the page shows the update and asks for it (this PC's own game only)
+ipcMain.on('updates', (e) => { e.returnValue = updates?.state || NO_UPDATES(); });
+ipcMain.on('check-updates', (e) => { if (fromOwnGame(e)) updates?.check(); });
+ipcMain.on('install-update', (e) => { if (fromOwnGame(e)) restartToUpdate(); });
+
 // ---------------------------------------------------------------- start and stop
+/** The game's window, and the game in it (also when it is opened again while an update downloads behind a closed one). */
+async function openGame() {
+  leaveBackground();
+  if (win) { if (win.isMinimized()) win.restore(); win.focus(); return; }
+  buildMenu();
+  createWindow();
+  win.loadURL(`data:text/html,${encodeURIComponent('<body style="margin:0;background:#0b0f14;color:#ff7a1a;font:600 22px system-ui;display:grid;place-items:center;height:100vh">TRAILBREAK</body>')}`);
+  try {
+    await startServer(!!readSettings().host);
+  } catch (e) {
+    dialog.showErrorBox('TRAILBREAK', `The game could not start: ${e.message || e}`);
+    if (win) win.close(); else app.quit();   // (closed, not quit: an update on its way is what may mend it)
+    return;
+  }
+  joined = null;
+  load(localUrl());
+}
+
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+  app.on('second-instance', () => { if (app.isReady()) openGame(); });
   app.whenReady().then(async () => {
-    buildMenu();
-    createWindow();
-    win.loadURL(`data:text/html,${encodeURIComponent('<body style="margin:0;background:#0b0f14;color:#ff7a1a;font:600 22px system-ui;display:grid;place-items:center;height:100vh">TRAILBREAK</body>')}`);
-    try {
-      await startServer(!!readSettings().host);
-    } catch (e) {
-      dialog.showErrorBox('TRAILBREAK', `The game could not start: ${e.message || e}`);
-      app.quit();
-      return;
-    }
-    load(localUrl());
+    // (looked for beside the game's own start, not after it: a game that will not start can still be mended by an update)
+    const open = openGame();
     watchUpdates();
     buildMenu();
+    await open;
   });
   app.on('before-quit', () => { quitting = true; stopServer(); });
-  app.on('window-all-closed', () => app.quit());
+  app.on('window-all-closed', () => { if (!finishInBackground()) app.quit(); });
+  // the last thing it does: the update that is ready installs, in the open if the player has just closed the game
+  app.on('quit', (_e, code) => { if (code === 0) updates?.install({ run: restart, silent: !!background }); });
 }

@@ -109,7 +109,8 @@
       <p id="lobby-msg" class="msg"></p>
       <p class="free-note">Every truck and every garage part is free for now.</p>
     </aside>
-    <footer class="home-foot"><p>W A S D or arrows to drive, Space for the handbrake, F1 for the rest.</p><details><summary>Credits</summary><p class="fine">Truck models by MB_Mahesh (Mahindra Thar), Suyog modak (Jeep Wrangler), neshallads (Ford Bronco), Voxel_CG (Hummer H1) and meeww (Land Rover Defender), animal models by syaharanichan, onderonvermez (elephant) and opiats (leopard), tree models by evolveduk and kobaltsecond6c7d6150917a4267, on Sketchfab (CC BY 4.0). Engine sounds from Freesound recordings by EvanBoyerman, Alex_hears_things, Evilmikie, Dan_AudioFile, 221316, inspire153, wikusv, DAVESTALKER, Therancher01 and ikbenraar (CC0, CC BY 4.0).</p></details></footer>
+    <div id="update" class="update hidden"></div>
+    <footer class="home-foot"><p>W A S D or arrows to drive, Space for the handbrake, F1 for the rest.</p><p id="app-version" class="app-version hidden"></p><details><summary>Credits</summary><p class="fine">Truck models by MB_Mahesh (Mahindra Thar), Suyog modak (Jeep Wrangler), neshallads (Ford Bronco), Voxel_CG (Hummer H1) and meeww (Land Rover Defender), animal models by syaharanichan, onderonvermez (elephant) and opiats (leopard), tree models by evolveduk and kobaltsecond6c7d6150917a4267, on Sketchfab (CC BY 4.0). Engine sounds from Freesound recordings by EvanBoyerman, Alex_hears_things, Evilmikie, Dan_AudioFile, 221316, inspire153, wikusv, DAVESTALKER, Therancher01 and ikbenraar (CC0, CC BY 4.0).</p></details></footer>
   </section>
 
   <!-- where to drive, by picture (src/ui/Regions.js) -->
@@ -307,6 +308,7 @@
             <p id="gpu-advice" class="hidden"></p>
             <p id="on-pc" class="hidden"></p>
           </div>
+          <div id="p-update" class="update p-update hidden"></div>
           <div class="p-wheel">
             <span class="p-wheel-name"><svg class="ic"><use href="#i-wheel"/></svg><span id="wheel-name">No steering wheel</span></span>
             <button id="wheel-cal" class="ghost" disabled title="Turn your wheel all the way left and right once: its whole turn becomes the car's whole steering lock">Calibrate steering</button>

@@ -28,6 +28,7 @@
     "files": [
       "main.js",
       "preload.js",
+      "updates.js",
       "join.html",
       "package.json",
       "build/icon.png"
