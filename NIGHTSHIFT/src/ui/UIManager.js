@@ -96,7 +96,10 @@ export class UIManager {
     s.append(left);
     // what's next, and how far you are
     const right = h('div', 'title-right'), next = Object.entries(g.story?.available?.() || {})[0], C = KL ? this.completion() : null;
-    if (next) { const [gid, m] = next, c = CAST[gid]; right.append(h('div', 'title-card', `<div class="eyebrow">Next in the story</div><h2>${m.title}</h2><p>${c ? `${c.name} is waiting for you.` : ''}</p>`)); }
+    // (somebody new: what Play begins with, as Game has it)
+    const SD = d.story || {}, bank = KL && g.story?.prologue && !SD.prologueOffered && !Object.keys(SD.done || {}).length ? g.story.prologue : null;
+    if (bank) right.append(h('div', 'title-card', `<div class="eyebrow">The story begins</div><h2>${bank.title}</h2><p>A bank in Peravoor. Leena has the plan, you drive.</p>`));
+    else if (next) { const [gid, m] = next, c = CAST[gid]; right.append(h('div', 'title-card', `<div class="eyebrow">Next in the story</div><h2>${m.title}</h2><p>${c ? `${c.name} is waiting for you.` : ''}</p>`)); }
     right.append(h('div', 'title-me', `<div><b>${formatMoney(d.cash)}</b><span>Cash</span></div><div><b>${L.level}</b><span>Level</span>${bar(L.need ? L.into / L.need : 1)}</div>${C ? `<div><b>${C.pct}%</b><span>Done</span>${bar(C.pct / 100)}</div>` : ''}`));
     const adv = g.quality.advice(g.rm.backend); if (adv && adv.level !== 'info') right.append(h('div', 'gpu-notice ' + adv.level, `<b>${adv.title}</b><span>${adv.text}</span>`));
     s.append(right);
