@@ -159,7 +159,7 @@ function lobby() {
   showTrucks();
   showBuild();
   $('open-garage').onclick = async () => {
-    const code = await garage.open({ truckId: settings.truck, code: settings.builds[settings.truck], paint: settings.paint, fitLabel: 'Use this build', career });
+    const code = await garage.open({ truckId: settings.truck, code: settings.builds[settings.truck], paint: settings.paint, fitLabel: 'Use this build', career, world: settings.map });
     if (code) { settings.builds[settings.truck] = code; save(); }
     showBuild();
   };

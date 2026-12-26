@@ -6,8 +6,9 @@ import { TRUCKS, TRUCK_IDS, truckSpec, truckBase } from '../src/physics/trucks.j
 import { SURFACE, SURFACES } from '../src/physics/Surfaces.js';
 import {
   PRESETS, CATEGORIES, presetBuild, presetsFor, stockBuild, encodeBuild, decodeBuild, normalizeBuild, buildStats, optionsFor, maxTyre,
-  TYRE_SIZES, optionAllowed,
+  TYRE_SIZES, TREADS, optionAllowed, presetsIn, buildSummary,
 } from '../src/physics/Upgrades.js';
+import { WORLD_DEFS } from '../src/world/maps/world.js';
 import { flat, softSlope, slope, soft, slopeWithIce, block, flooded } from './grounds.mjs';
 
 const IDLE = { throttle: 0, brake: 0, steer: 0, handbrake: 0 };
@@ -260,4 +261,14 @@ test('lift kits raise the centre of gravity: on a tilt table the tall build lift
   const stock = tilt(undefined), tall = tilt({ lift: 3, tyre: 37, rack: 2 });
   assert.ok(stock > 36 && stock < 44, `stock Mule lifts its wheels at ${stock.toFixed(1)} degrees`);
   assert.ok(tall < stock - 5, `6" lift, 37s and a loaded roof rack: ${tall.toFixed(1)} degrees`);
+});
+
+test('every world has a ready-made build of its own, first in the garage there, and it fits every truck', () => {
+  for (const w of Object.keys(WORLD_DEFS)) for (const id of TRUCK_IDS) {
+    const base = truckBase(id), [here, rest] = presetsIn(base, w), all = presetsFor(base); assert.equal(here.length + rest.length, all.length); assert.ok(rest.some((p) => p.id === 'stock'));
+    if (!base.road) assert.ok(here.length >= 1, `${w}: none for it`);
+    for (const p of here) { const b = presetBuild(base, p.id); assert.notEqual(encodeBuild(b), encodeBuild(stockBuild(base)), `${id} ${p.id}: only the stock truck`); assert.deepEqual(decodeBuild(base, encodeBuild(b)), b); assert.equal(buildSummary(base, b), p.name, `${id}: known by its name`); assert.ok(!p.psi || buildStats(truckSpec(id, b)).minPsi <= p.psi, `${id} ${p.id}: down to ${p.psi} psi`); }
+  }
+  for (const p of PRESETS) for (const w of p.for || []) assert.ok(WORLD_DEFS[w], `${p.id}: no world ${w}`);
+  const T = (id, k) => TREADS[presetBuild(truckBase('cruiser'), id)[k]].short; assert.equal(T('dune', 'tread'), 'sand'); assert.equal(T('snow', 'tread'), 'studs'); assert.equal(T('ultra', 'tread'), 'MUD');
 });

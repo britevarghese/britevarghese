@@ -3,11 +3,12 @@
 // Each part is a row with a list of what fits and what it changes against the factory part; the truck turns in the
 // middle; under it, a grade for the build off-road and the numbers that matter there.
 import {
-  CATEGORIES, presetsFor, optionsFor, tyreFor, normalizeBuild, presetBuild, encodeBuild, decodeBuild, buildStats, maxTyre,
+  CATEGORIES, presetsIn, optionsFor, tyreFor, normalizeBuild, presetBuild, encodeBuild, decodeBuild, buildStats, maxTyre,
   stockBuild, LIFTS, TYRE_SIZES, partPrice, optionAllowed,
 } from '../physics/Upgrades.js';
 import { money } from '../game/Career.js';
 import { truckBase, truckSpec } from '../physics/trucks.js';
+import { WORLD_DEFS } from '../world/maps/world.js';
 import { GaragePreview } from './GaragePreview.js';
 import { loadTruckAsset, truckAsset, MODEL_BODIES } from '../render/TruckAssets.js';
 
@@ -100,9 +101,9 @@ export class Garage {
    * Open the garage for a truck. Resolves with the build code to fit, or null when cancelled.
    *   truckId, code: current build; paint: hex; fitLabel: the fit button's text; note: a line by the buttons;
    *   career: the wallet; players: { n, max } in a room; nav: the side bar (in the game): picking races, map, dealer or
-   *   settings there closes the garage with navTo set to it, for the game to open
+   *   settings there closes the garage with navTo set to it, for the game to open; world: the world it is in, whose presets come first
    */
-  open({ truckId, code, paint = '#b5532c', fitLabel = 'Fit these parts', note = '', career = null, players = null, nav = false }) {
+  open({ truckId, code, paint = '#b5532c', fitLabel = 'Fit these parts', note = '', career = null, players = null, nav = false, world = null }) {
     if (this.isOpen) return Promise.resolve(null);
     this.isOpen = true;
     this.base = truckBase(truckId);
@@ -111,7 +112,7 @@ export class Garage {
     this.build = decodeBuild(this.base, code || '');
     this.career = career;
     this.fitLabel = fitLabel;
-    this.stock = stockBuild(this.base);
+    this.stock = stockBuild(this.base); this.world = world;
     this.stockStats = statsOf(truckSpec(this.truckId));
     this.focus = null;
     this.navTo = null;
@@ -246,15 +247,21 @@ export class Garage {
     const el = $('g-presets');
     el.innerHTML = '';
     const icons = { stock: 'gear', trail: 'mountain', crawler: 'mountain', mudder: 'water', overland: 'map', track: 'flag', safari: 'map', max: 'bolt' };
-    for (const p of presetsFor(this.base)) {
+    // (the ones made for the world you are in first, under its name; each of the others says which it is for)
+    const [here, rest] = presetsIn(this.base, this.world), world = WORLD_DEFS[this.world]?.name;
+    const head = (t) => { const h = document.createElement('small'); h.className = 'g-for'; h.textContent = t; el.appendChild(h); };
+    const chip = (p, made) => {
       const b = document.createElement('button');
-      b.className = 'g-preset';
-      b.innerHTML = `${ic(icons[p.id] || 'chev')}${esc(p.name)}`;
+      b.className = made ? 'g-preset here' : 'g-preset';
+      const of = made ? '' : (p.for || []).map((w) => WORLD_DEFS[w]?.name).filter(Boolean)[0] || '';
+      b.innerHTML = `${ic(p.icon || icons[p.id] || 'chev')}<span>${esc(p.name)}${of ? `<small>${esc(of)}</small>` : ''}</span>`;
       b.title = p.desc;
       b.dataset.id = p.id;
       b.onclick = () => { this.focus = { name: p.name, desc: p.desc }; this.setBuild(presetBuild(this.base, p.id)); };
       el.appendChild(b);
-    }
+    };
+    if (here.length && world) { head(`Made for ${world}`); for (const p of here) chip(p, true); head('And the others'); for (const p of rest) chip(p, false); }
+    else for (const p of [...rest, ...here]) chip(p, false);
   }
 
   renderParts() {
@@ -360,7 +367,7 @@ export class Garage {
       if (effEl.innerHTML !== eff) effEl.innerHTML = eff;
       row.classList.toggle('changed', !isStock);
     }
-    for (const btn of $('g-presets').children) btn.classList.toggle('sel', encodeBuild(presetBuild(base, btn.dataset.id)) === code);
+    for (const btn of $('g-presets').querySelectorAll('.g-preset')) btn.classList.toggle('sel', encodeBuild(presetBuild(base, btn.dataset.id)) === code);
     // the grade and the numbers, each against the factory truck
     const g = gradeOf(st, b);
     $('g-grade').textContent = g.grade;

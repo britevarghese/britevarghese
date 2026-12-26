@@ -579,28 +579,60 @@ export function stockBuild(base) {
 const step = (list, v, k) => list[clamp(list.indexOf(v) + k, 0, list.length - 1)];
 // (a truck with an eight-speed or a six-speed keeps its own: the crawl box does the rest)
 const truckBox = (b, t) => { const g = TRANSMISSIONS[b.trans]?.gears; return g && (g[0] > 8 || g.length >= 6) ? b.trans : t; };
-/** Ready-made builds, relative to the truck's stock sizes. */
+/** A tread by its short name (TREADS index). */
+export const treadIndex = (short) => TREADS.findIndex((t) => t.short === short);
+const gearsUp = (b, base, k) => Math.min(b.gears + k, ratiosFor(base).length - 1);
+/** The engine with the most power (kW, not torque): sand wants speed. */
+const powerful = (base) => { const kw = (e) => Math.max(...e.torque.map(([r, t]) => r * t)), L = ENGINES[base.id] || []; return L.reduce((m, e, i) => (kw(e) > kw(L[m]) ? i : m), 0); };
+/** Tyres of so many inches; a truck that comes on bigger ones than 33s: a size or two up from its own. */
+const big = (b, d) => (b.tyre <= 33 ? d : step(TYRE_SIZES, b.tyre, d >= 37 ? 2 : 1));
+/** Ready-made builds, relative to the truck's stock sizes; for: the worlds (world/maps/world.js) a build is made for, first
+ *  in the garage there. Each world's own was driven round it, with what a stock truck does there beside it (README, "Presets"). */
 export const PRESETS = [
   { id: 'stock', name: 'Stock', desc: 'As it left the factory.', make: (b) => b },
-  { id: 'trail', name: 'Weekend trail', desc: '2" lift, one size bigger A/Ts, deeper gears, rear locker, skids, onboard air.',
+  { id: 'trail', for: ['world', 'wilds'], name: 'Weekend trail', desc: '2" lift, one size bigger A/Ts, deeper gears, rear locker, skids, onboard air.',
     make: (b, base) => ({ ...b, lift: 1, tyre: step(TYRE_SIZES, b.tyre, 1), wheels: 1, gears: Math.min(b.gears + 1, ratiosFor(base).length - 1), diffs: 2, armor: 1, rack: 1 }) },
-  { id: 'crawler', name: 'Rock crawler', desc: '4" lift, 35" M/Ts on beadlocks (bigger on a big truck), deeper gears, lockers both ends, 4:1 box, granny gearbox, armour.',
+  { id: 'crawler', for: ['wilds'], name: 'Rock crawler', desc: '4" lift, 35" M/Ts on beadlocks (bigger on a big truck), deeper gears, lockers both ends, 4:1 box, granny gearbox, armour.',
     make: (b, base) => ({ ...b, lift: 2, tyre: b.tyre <= 33 ? 35 : step(TYRE_SIZES, b.tyre, 1), tread: 1, wheels: 2, gears: Math.max(Math.min(3, ratiosFor(base).length - 2), b.gears), tcase: 1, diffs: 3, trans: truckBox(b, 2), engine: 1, winch: 1, armor: 2, lights: 1, rack: 0 }) },
-  { id: 'mudder', name: 'Mud bogger', desc: '6" long-travel, 37" bias-ply mudders (bigger on a big truck), the deepest gears, lockers, snorkel, engine swap, light bar.',
+  { id: 'mudder', for: ['wilds'], name: 'Mud bogger', desc: '6" long-travel, 37" bias-ply mudders (bigger on a big truck), the deepest gears, lockers, snorkel, engine swap, light bar.',
     make: (b, base) => ({ ...b, lift: 3, tyre: b.tyre <= 35 ? 37 : step(TYRE_SIZES, b.tyre, 2), tread: 2, wheels: 1, gears: Math.max(Math.min(4, ratiosFor(base).length - 1), b.gears), tcase: 0, diffs: 3, trans: truckBox(b, 0), engine: 2, intake: 1, winch: 1, armor: 1, lights: 1, rack: 0 }) },
-  { id: 'overland', name: 'Overlander', desc: 'Mild lift and A/Ts, snorkel, rear locker, big winch, armour, roof rack with fuel and water.',
+  { id: 'overland', for: ['world'], name: 'Overlander', desc: 'Mild lift and A/Ts, snorkel, rear locker, big winch, armour, roof rack with fuel and water.',
     make: (b, base) => ({ ...b, lift: 1, tyre: step(TYRE_SIZES, b.tyre, 1), wheels: 1, gears: Math.min(b.gears + 1, ratiosFor(base).length - 1), diffs: 2, engine: 1, intake: 1, winch: 1, armor: 2, lights: 1, rack: 2 }) },
+  // ---- one for each of the worlds
+  { id: 'snow', for: ['frost'], icon: 'mountain', name: 'Snow and ice', psi: 14, desc: '2" lift, studded winter tyres a size up, rear locker, deeper gears, skids, onboard air, light bar. Let the tyres down to 14 psi in deep snow.',
+    make: (b, base) => ({ ...b, lift: 1, tyre: step(TYRE_SIZES, b.tyre, 1), tread: treadIndex('studs'), wheels: 1, gears: gearsUp(b, base, 1), diffs: 2, armor: 1, lights: 1 }) },
+  { id: 'dune', for: ['dunes'], icon: 'mountain', name: 'Dune runner', psi: 8, desc: '4" lift, 35" sand tyres on beadlocks, the most powerful engine, lockers both ends, winch. Down to 8 psi it floats over the dunes: keep your speed up.',
+    make: (b, base) => ({ ...b, lift: 2, tyre: big(b, 35), tread: treadIndex('sand'), wheels: 2, gears: gearsUp(b, base, 1), diffs: 3, engine: powerful(base), winch: 1, armor: 1 }) },
+  { id: 'jungle', for: ['kaadu_forest'], icon: 'water', name: 'Rainforest', psi: 9, desc: '6" long-travel, 37" mud tyres on beadlocks, snorkel, lockers both ends, tuned engine, deep gears, winch, sliders, light bar: for red mud and rivers in the rain.',
+    make: (b, base) => ({ ...b, lift: 3, tyre: big(b, 37), tread: treadIndex('MUD'), wheels: 2, gears: Math.max(b.gears, gearsUp(b, base, 3)), diffs: 3, engine: 1, intake: 1, winch: 1, armor: 2, lights: 1 }) },
+  { id: 'highpass', for: ['himal'], icon: 'mountain', name: 'High pass', psi: 14, desc: '2" lift, winter tyres a size up, tuned engine and deeper gears for the thin air, rear locker, skids, a rack with fuel and water.',
+    make: (b, base) => ({ ...b, lift: 1, tyre: step(TYRE_SIZES, b.tyre, 1), tread: treadIndex('winter'), wheels: 1, gears: gearsUp(b, base, 2), diffs: 2, engine: 1, armor: 1, rack: 2 }) },
+  { id: 'lava', for: ['volcano'], icon: 'bolt', name: 'Ash and lava', psi: 12, desc: '4" lift, 35" all-terrains on beadlocks, lockers both ends, tuned engine, skids and sliders: soft in the ash, tough on the sharp rock.',
+    make: (b, base) => ({ ...b, lift: 2, tyre: big(b, 35), tread: 0, wheels: 2, gears: gearsUp(b, base, 2), diffs: 3, engine: 1, armor: 2, winch: 1 }) },
+  { id: 'tide', for: ['tidal'], icon: 'water', name: 'Tidal flats', psi: 10, desc: '4" lift, 35" mud tyres on beadlocks, snorkel, lockers both ends, winch, skids: over the silt and through the channels before the sea is back.',
+    make: (b, base) => ({ ...b, lift: 2, tyre: big(b, 35), tread: treadIndex('MUD'), wheels: 2, gears: gearsUp(b, base, 2), diffs: 3, engine: 1, intake: 1, winch: 1, armor: 1 }) },
+  { id: 'quarry', for: ['mine'], icon: 'mountain', name: 'Open pit', psi: 10, desc: '4" lift, 35" mud-terrains on beadlocks, the deepest gears and a 4:1 box, lockers both ends, engine swap, winch, sliders, light bar: for the high wall and the spoil heaps.',
+    make: (b, base) => ({ ...b, lift: 2, tyre: big(b, 35), tread: 1, wheels: 2, gears: gearsUp(b, base, 3), tcase: 1, diffs: 3, engine: 2, intake: 1, winch: 1, armor: 2, lights: 1 }) },
+  { id: 'bush', for: ['savanna'], icon: 'map', name: 'Safari', psi: 14, desc: '2" lift, all-terrains a size up, snorkel, rear locker, tuned engine, skids, light bar, a rack with fuel and a spare: long grass, dry rivers and storms.',
+    make: (b, base) => ({ ...b, lift: 1, tyre: step(TYRE_SIZES, b.tyre, 1), wheels: 1, gears: gearsUp(b, base, 1), diffs: 2, engine: 1, intake: 1, armor: 1, lights: 1, rack: 2 }) },
+  { id: 'granite', for: ['crawl'], icon: 'mountain', name: 'Boulder line', psi: 10, desc: '6" long-travel, 37" mud-terrains on beadlocks, 4:1 box, the deepest gears, lockers both ends, winch, sliders: walks over what others climb.',
+    make: (b, base) => ({ ...b, lift: 3, tyre: big(b, 37), tread: 1, wheels: 2, gears: gearsUp(b, base, 4), tcase: 1, diffs: 3, engine: 1, winch: 1, armor: 2 }) },
+  { id: 'ultra', for: ['ultra'], icon: 'bolt', name: 'Ultra Pro', psi: 9, desc: '6" long-travel, 37" mud tyres on beadlocks, engine swap, the deepest gears, lockers both ends, snorkel, winch, sliders, light bar: everything the Maw asks for.',
+    make: (b, base) => ({ ...b, lift: 3, tyre: big(b, 37), tread: treadIndex('MUD'), wheels: 2, gears: gearsUp(b, base, 4), diffs: 3, engine: 2, intake: 1, winch: 1, armor: 2, lights: 1 }) },
 ];
 
 /** A road car's ready-made builds (the off-road ones would only bottom it out). */
 export const ROAD_PRESETS = [
   { id: 'stock', name: 'Stock', desc: 'As it left the factory.', make: (b) => b },
   { id: 'track', name: 'Track day', desc: 'Semi-slick tyres, a limited-slip diff and the engine tuned.', make: (b) => ({ ...b, tread: 4, diffs: 1, engine: 1 }) },
-  { id: 'safari', name: 'Safari', desc: 'Raised 2" on all-terrain tyres, a roof rack: a supercar for the gravel, as the 911 Dakar and the Huracán Sterrato are.', make: (b) => ({ ...b, lift: 1, tread: 0, rack: 1 }) },
+  { id: 'safari', for: ['dunes', 'savanna', 'volcano', 'mine', 'wilds'], name: 'Safari', desc: 'Raised 2" on all-terrain tyres, a roof rack: a supercar for the gravel, as the 911 Dakar and the Huracán Sterrato are.', make: (b) => ({ ...b, lift: 1, tread: 0, rack: 1 }) },
+  { id: 'ice', for: ['frost', 'himal'], icon: 'mountain', name: 'Ice', desc: 'Raised 2" on studded winter tyres, a limited-slip diff: a rally car for the frozen lake.', make: (b) => ({ ...b, lift: 1, tread: treadIndex('studs'), diffs: 1 }) },
   { id: 'max', name: 'Flat out', desc: 'The strongest engine, semi-slicks and a limited-slip diff.', make: (b) => ({ ...b, tread: 4, diffs: 1, engine: 2 }) },
 ];
 /** The ready-made builds for a truck (or a road car). */
 export const presetsFor = (base) => (base?.road ? ROAD_PRESETS : PRESETS);
+/** Those made for a world, first; then the rest: [[for it], [others]] (stock with the rest). */
+export function presetsIn(base, worldId) { const all = presetsFor(base), here = all.filter((p) => p.for?.includes(worldId)); return [here, all.filter((p) => !here.includes(p))]; }
 
 export function presetBuild(base, id) {
   const list = presetsFor(base), p = list.find((x) => x.id === id) || list[0], s = stockBuild(base), b = p.make(s, base);

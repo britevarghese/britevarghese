@@ -1386,7 +1386,7 @@ Everything that makes off-roading off-roading is simulated, not faked:
   metres, and a big clod thrown up lands as a splat that stays. Friends' trucks leave theirs too. The tracks are a
   picture of the ground round your truck, 6 cm a pixel (12 on Low graphics), that each wheel is stamped into as it
   rolls, on the GPU; it reaches at least 32 m every way round the truck, and as you drive on, the ground left
-  farther behind is wiped for the ground ahead (`src/render/TrackMap.js`). (The tread's lugs are reckoned along the
+  farther behind is wiped for the ground ahead (`src/render/TrackMap.js`). (The tread's lugs are reckoned by how
   far each tyre has rolled, which the picture holds with the way it was going: one lug after another round any bend.
   Reckoned by where a point lies along the way the tyre rolled, the least change of heading swung them by several lugs,
   and a bend up close was swirls, like the lines on a map. In dry sand the print is soft and broken, in snow it is crisp.)

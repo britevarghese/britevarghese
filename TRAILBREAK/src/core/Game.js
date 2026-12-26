@@ -703,7 +703,7 @@ export class Game {
     this.input.enabled = false;
     this.audio.setMuted('menu', true);
     const code = await this.garage.open({
-      truckId: this.truckId, code: this.build, paint: this.myColor, career: this.career, nav: true,
+      truckId: this.truckId, code: this.build, paint: this.myColor, career: this.career, nav: true, world: this.world.map.id,
       players: this.net?.connected ? { n: this.remotes.size + 1, max: this.net.maxPlayers || this.remotes.size + 1 } : null,
       fitLabel: here ? 'Fit these parts' : 'Fit at station',
       note: here ? '' : 'Fitting parts will take the truck back to the station garage.',
