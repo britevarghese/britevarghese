@@ -644,22 +644,16 @@ export class Vegetation {
     // one card per tree, made once (fillCards): per-instance position, size, atlas tile, tint, the turn its model has,
     // and the range inside which its model stands in for it (0: none does, the card stays)
     const cap = this.trees.count;
-    const g = new THREE.InstancedBufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
-    g.setIndex([0, 1, 2, 0, 2, 3]);
-    this.impOffset = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
-    this.impSize = new THREE.InstancedBufferAttribute(new Float32Array(cap * 2), 2);
-    this.impTile = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);   // u0, du, tint
-    this.impYaw = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1);
-    this.impNear = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1).setUsage(THREE.DynamicDrawUsage);
-    g.setAttribute('aNear', this.impNear);
-    g.setAttribute('aOffset', this.impOffset);
-    g.setAttribute('aSize', this.impSize);
-    g.setAttribute('aTile', this.impTile);
-    g.setAttribute('aYaw', this.impYaw);
-    g.instanceCount = 0;
-    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
+    const corners = new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3), uvs = new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2), quad = new THREE.Uint16BufferAttribute([0, 1, 2, 0, 2, 3], 1);
+    const list = (n) => new THREE.InstancedInterleavedBuffer(new Float32Array(cap * n), n, 1);
+    this.impOffset = list(3); this.impSize = list(2); this.impTile = list(3); this.impYaw = list(1); this.impNear = list(1).setUsage(THREE.DynamicDrawUsage);   // (tile: u0, du, tint)
+    // (on a big map by squares of it, each drawn only when it is in the picture: an 8 km map's 220,000 trees were all sent to
+    // the card in every one, those behind you with them. One list for them all still; each square a stretch of it)
+    const sections = this.cardSections().map(({ start, count, sphere }) => {
+      const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', corners); g.setAttribute('uv', uvs); g.setIndex(quad);
+      for (const [name, B] of [['aNear', this.impNear], ['aOffset', this.impOffset], ['aSize', this.impSize], ['aTile', this.impTile], ['aYaw', this.impYaw]]) g.setAttribute(name, new THREE.InterleavedBufferAttribute(B, B.stride, start * B.stride));
+      g.instanceCount = 0; g.userData.count = count; g.boundingSphere = sphere || new THREE.Sphere(new THREE.Vector3(), 1e6); g.userData.cull = !!sphere; return g;
+    });
     const mat = new THREE.MeshStandardMaterial({ map: colorRT.texture, alphaTest: 0.45, roughness: 0.85, metalness: 0 });
     mat.alphaToCoverage = true;
     mat.onBeforeCompile = (sh) => {
@@ -794,11 +788,18 @@ vec4 mvPosition = viewMatrix * vec4(transformed, 1.0);
 gl_Position = projectionMatrix * mvPosition;
 if (vFade <= 0.0 || dCam > ${FAR.toFixed(1)}) gl_Position = vec4(0.0, 0.0, -2.0, 1.0);`).replace('#include <worldpos_vertex>', `vec4 worldPosition = vec4(transformed, 1.0);`);
     };
-    this.impostors = new THREE.Mesh(g, mat);
-    this.impostors.frustumCulled = false;
-    this.impostors.receiveShadow = false;
-    this.impostors.castShadow = false;
+    this.impostors = new THREE.Group();
+    for (const g of sections) { const m = new THREE.Mesh(g, mat); m.frustumCulled = g.userData.cull; m.receiveShadow = false; m.castShadow = false; this.impostors.add(m); }
     this.group.add(this.impostors);
+  }
+
+  /** The trees in the order their cards are drawn (slot: each tree's place in the lists), and the stretches of it: a square kilometre each on a map of more than three, otherwise all in one. */
+  cardSections() {
+    const T = this.trees, n = T.count, half = this.world.half || 0, slot = this.slot = new Uint32Array(n); if (half < 1500 || !n) { for (let i = 0; i < n; i++) slot[i] = i; return [{ start: 0, count: n, sphere: null }]; }
+    const SIDE = 1024, nx = Math.ceil(2 * half / SIDE), of = (i) => Math.min(nx - 1, Math.max(0, Math.floor((T.z[i] + half) / SIDE))) * nx + Math.min(nx - 1, Math.max(0, Math.floor((T.x[i] + half) / SIDE))), start = new Uint32Array(nx * nx + 1), box = new Map();
+    for (let i = 0; i < n; i++) { const c = of(i); start[c + 1]++; let b = box.get(c); if (!b) box.set(c, (b = new THREE.Box3())); b.min.x = Math.min(b.min.x, T.x[i]); b.max.x = Math.max(b.max.x, T.x[i]); b.min.z = Math.min(b.min.z, T.z[i]); b.max.z = Math.max(b.max.z, T.z[i]); b.min.y = Math.min(b.min.y, T.y[i]); b.max.y = Math.max(b.max.y, T.y[i] + T.h[i] * 1.1); }
+    for (let c = 0; c < nx * nx; c++) start[c + 1] += start[c]; const at = start.slice(0, nx * nx); for (let i = 0; i < n; i++) slot[i] = at[of(i)]++;
+    return [...box].map(([c, b]) => ({ start: start[c], count: start[c + 1] - start[c], sphere: b.expandByScalar(16).getBoundingSphere(new THREE.Sphere()) }));
   }
 
   /** The trees by 32 m cell, to find the ones round the camera without going through them all. */
@@ -830,16 +831,16 @@ if (vFade <= 0.0 || dCam > ${FAR.toFixed(1)}) gl_Position = vec4(0.0, 0.0, -2.0,
     const T = this.trees, n = T.count, K = this.kindOf;
     const off = this.impOffset.array, size = this.impSize.array, tile = this.impTile.array, yaw = this.impYaw.array;
     for (let i = 0; i < n; i++) {
-      const k = K[i], [r1, r2] = this.rand(i), t = this.tiles[k];
+      const k = K[i], [r1, r2] = this.rand(i), t = this.tiles[k], j = this.slot[i];
       const ht = T.h[i], wd = ht * (0.88 + r2 * 0.24) * this.widthOf[k];
-      off[i * 3] = T.x[i]; off[i * 3 + 1] = T.y[i] - 0.12; off[i * 3 + 2] = T.z[i];
-      size[i * 2] = t.r * wd; size[i * 2 + 1] = ht * 1.02;
-      tile[i * 3] = t.u0; tile[i * 3 + 1] = t.u1 - t.u0; tile[i * 3 + 2] = 0.84 + r2 * 0.3;
-      yaw[i] = r1 * 6.283;                                             // (as its model is turned: fill)
+      off[j * 3] = T.x[i]; off[j * 3 + 1] = T.y[i] - 0.12; off[j * 3 + 2] = T.z[i];
+      size[j * 2] = t.r * wd; size[j * 2 + 1] = ht * 1.02;
+      tile[j * 3] = t.u0; tile[j * 3 + 1] = t.u1 - t.u0; tile[j * 3 + 2] = 0.84 + r2 * 0.3;
+      yaw[j] = r1 * 6.283;                                             // (as its model is turned: fill)
     }
     this.overflow = new Set();
     this.setCardNear();
-    this.impostors.geometry.instanceCount = n;
+    for (const m of this.impostors.children) m.geometry.instanceCount = m.geometry.userData.count;
     this.impOffset.needsUpdate = true; this.impSize.needsUpdate = true; this.impTile.needsUpdate = true; this.impYaw.needsUpdate = true;
     this.farCount = n;
   }
@@ -847,8 +848,8 @@ if (vFade <= 0.0 || dCam > ${FAR.toFixed(1)}) gl_Position = vec4(0.0, 0.0, -2.0,
   /** Each card's range inside which its model stands in for it (none for the overflow). */
   setCardNear() {
     const n = this.trees.count, K = this.kindOf, a = this.impNear.array, r = this.nearOf.map((f) => NEAR * f), H = this.trees.h;
-    for (let i = 0; i < n; i++) a[i] = r[K[i]] * nearShare(H[i]);
-    for (const i of this.overflow) a[i] = 0;
+    const slot = this.slot; for (let i = 0; i < n; i++) a[slot[i]] = r[K[i]] * nearShare(H[i]);
+    for (const i of this.overflow) a[slot[i]] = 0;
     this.impNear.needsUpdate = true;
   }
 
@@ -911,8 +912,8 @@ if (vFade <= 0.0 || dCam > ${FAR.toFixed(1)}) gl_Position = vec4(0.0, 0.0, -2.0,
     if (!changed) for (const i of over) if (!this.overflow.has(i)) { changed = true; break; }
     if (changed) {
       const a = this.impNear.array;
-      for (const i of this.overflow) a[i] = NEAR * this.nearOf[K[i]] * nearShare(T.h[i]);
-      for (const i of over) a[i] = 0;
+      for (const i of this.overflow) a[this.slot[i]] = NEAR * this.nearOf[K[i]] * nearShare(T.h[i]);
+      for (const i of over) a[this.slot[i]] = 0;
       this.overflow = over;
       this.impNear.needsUpdate = true;
     }
@@ -975,7 +976,7 @@ if (vFade <= 0.0 || dCam > ${FAR.toFixed(1)}) gl_Position = vec4(0.0, 0.0, -2.0,
   hideTree(i) {
     if (this.hidden[i]) return;
     this.hidden[i] = 1;
-    this.impSize.array[i * 2] = 0; this.impSize.array[i * 2 + 1] = 0;
+    const j = this.slot[i]; this.impSize.array[j * 2] = 0; this.impSize.array[j * 2 + 1] = 0;
     this.cardsDirty = true;
     this.lastFill.set(1e9, 0, 1e9);
   }

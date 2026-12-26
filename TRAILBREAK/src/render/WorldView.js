@@ -133,7 +133,7 @@ export class RegionView {
     await tick();
     const wear = v.wear = now ? new RoadWear(W, v.group) : await RoadWear.create(W, v.group, tick);
     // (these never change: their arrays let go once the graphics card has them)
-    for (const m of [...v.water.tiles, v.water.sea, marks.mesh, wear.mesh]) onCardOnly(m);
+    for (const m of [...v.water.tiles, v.water.sea, ...(marks.mesh?.children || []), ...(wear.mesh?.children || [])]) onCardOnly(m);
     await tick();
     // (the start map's at once, on the loading screen: a little at a time is for the maps that come in while you drive)
     setGround({ snowed: (W.map.snowLine ?? 1e6) < -100 });
@@ -250,7 +250,7 @@ export class WorldView {
         for (const v of V) {
           const d = v.away(camPos.x, camPos.z);
           v.breakView.group.visible = d < DRAWN.breaks;
-          for (const m of [v.marks?.mesh, v.wear?.mesh]) if (m) m.visible = d < DRAWN.roadMarks;
+          for (const m of [v.marks?.mesh, v.wear?.mesh]) if (m) { m.visible = d < DRAWN.roadMarks; if (m.visible) m.userData.near?.(camPos.x - v.region.cx, camPos.y, camPos.z - v.region.cz, 1500); }
         }
       },
       markDirty: (perMap) => { for (const [id, keys] of perMap) self.viewOf(id)?.terrain.markDirty(keys); },

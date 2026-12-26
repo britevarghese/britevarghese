@@ -8,6 +8,7 @@
 // distance rather than shimmer.
 import * as THREE from 'three';
 import { HASH21 } from './ShaderHash.js';
+import { inLengths } from './Lengths.js';
 import { roadLine, SQUARE_CLIP } from './RoadMarkings.js';
 
 const STEP = 2;                                   // (m along a road between the strip's rows)
@@ -212,9 +213,8 @@ diffuseColor.a = pa;`)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 roughnessFactor = pr / max(pa, 1e-4);`);
     };
-    this.mesh = new THREE.Mesh(g, mat);
-    this.mesh.receiveShadow = true;
-    this.mesh.renderOrder = 1;
+    this.mesh = inLengths(g, mat);
+    for (const m of this.mesh.children) m.renderOrder = 1;
     scene.add(this.mesh);
   }
 }

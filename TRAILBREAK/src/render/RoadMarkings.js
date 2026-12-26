@@ -4,6 +4,7 @@
 // thresholds. Strips a few centimetres over the ground, drawn just in front of it.
 import * as THREE from 'three';
 import { HASH21 } from './ShaderHash.js';
+import { inLengths } from './Lengths.js';
 import { spline } from '../world/WorldGen.js';
 
 const WHITE = [0.86, 0.86, 0.82], YELLOW = [0.85, 0.62, 0.12];
@@ -136,8 +137,7 @@ if (uRetro > 0.0) {
   totalEmissiveRadiance += diffuseColor.rgb * uRetro * beam * far * far * (1.0 - clamp(wear, 0.0, 0.85) / 0.85);
 }`);
     };
-    this.mesh = new THREE.Mesh(g, mat);
-    this.mesh.receiveShadow = true;
+    this.mesh = inLengths(g, mat);
     scene.add(this.mesh);
   }
 }

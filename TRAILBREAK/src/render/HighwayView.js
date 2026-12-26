@@ -210,5 +210,8 @@ export class HighwayView {
   }
 
   /** Each part drawn only from as near as it is seen. */
-  update(at) { for (const p of this.parts) { const d = p.b.distanceToPoint(at); p.object.visible = d < p.far && d >= p.near; } }
+  update(at) {
+    // (the lamps' light on the ground: only once they are lit)
+    if (this.light) { const lit = MAT.lamp.emissiveIntensity > 0.05; this.light.sheet.visible = lit; this.light.glare.visible = lit; }
+    for (const p of this.parts) { const d = p.b.distanceToPoint(at); p.object.visible = d < p.far && d >= p.near; } }
 }
