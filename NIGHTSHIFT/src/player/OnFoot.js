@@ -12,6 +12,7 @@ import { bus } from '../core/EventBus.js';
 import { REPAINT, repaint } from '../vehicles/Repaint.js';
 import { nameMesh } from '../vehicles/Names.js';
 import { VehicleInteraction, interactionProfile } from '../vehicles/Interaction.js';
+import { Footing, STEP } from './Footing.js';
 
 // turn an angle toward a target by at most k (radians, shortest way)
 const turn = (a, b, k) => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + clamp(d, -k, k); };
@@ -54,6 +55,8 @@ export class OnFoot {
     game.scene.add(this.body.group);
     this.camYaw = 0; this.camPitch = 0.18; this.camDist = 4.2;
     this.phase = 0; this.vy = 0;
+    this.footing = new Footing(this); this.air = false; this.airT = 0; this.peak = 0; this.jumped = false;   // (off the ground: how long, from how high)
+    this.off = 0; this.lastD = 0;   // (how far the body's still behind the step its feet have taken)
     this.camPos = new THREE.Vector3();
     this.parked = [];        // cars left behind (still physical, drawn, collidable)
     this.hp = 100;           // health on foot; heals back to 60 when left alone
@@ -159,7 +162,7 @@ export class OnFoot {
       if (r === 'blocked') { g.ui.toast('No room to get out', '', 1.5); return false; }
       if (r) {
         this.active = true; this.car = v;
-        this.state.yaw = s.yaw; this.camYaw = s.yaw; this.vy = 0; this.climb = null; this.state.vx = this.state.vz = 0;
+        this.state.yaw = s.yaw; this.camYaw = s.yaw; this.vy = 0; this.air = false; this.off = 0; this.footing.on = null; this.climb = null; this.state.vx = this.state.vz = 0;
         this.state.y = this._ground(s.x, s.z);
         this.camPos.copy(g.camera.position);
         g.audio?.setEngineOn?.(false);
@@ -173,7 +176,7 @@ export class OnFoot {
     this.state.x = s.x + Math.cos(s.yaw) * L * side; this.state.z = s.z - Math.sin(s.yaw) * L * side;
     this.state.y = this._ground(this.state.x, this.state.z);
     this.state.yaw = s.yaw; this.state.vx = this.state.vz = 0;
-    this.camYaw = s.yaw; this.vy = 0; this.climb = null;
+    this.camYaw = s.yaw; this.vy = 0; this.air = false; this.off = 0; this.footing.on = null; this.climb = null;
     this.active = true;
     this.body.group.visible = true;
     this.car = v;                     // the car we just left: parked
@@ -207,7 +210,7 @@ export class OnFoot {
     this.inter.release(); this.inter._detach(); this.body.group.quaternion.identity();
     this.state.x = x; this.state.z = z; this.state.y = this._ground(x, z);
     this.state.yaw = yaw; this.state.vx = this.state.vz = 0; this.state.speed = 0;
-    this.camYaw = yaw; this.vy = 0; this.climb = null;
+    this.camYaw = yaw; this.vy = 0; this.air = false; this.off = 0; this.footing.on = null; this.climb = null;
     this.active = true;
     this.body.group.visible = true;
     this.car = v;
@@ -557,15 +560,22 @@ export class OnFoot {
     let best = null;
     for (const c of tmp) {
       const up = c.h - s.y;
-      if (up < 0.4 || up > 2 || Math.min(c.hx, c.hz) > 0.4) continue;
+      if (c.off || up < 0.4 || up > 2 || (Math.min(c.hx, c.hz) > 0.4 && up > 1.7)) continue;
       // across the wall and along it, in its own frame (local x is (cos, -sin) in the world, local z (sin, cos))
       const thin = c.hx <= c.hz, ht = thin ? c.hx : c.hz, hl = thin ? c.hz : c.hx;
       const lx = (s.x - c.cx) * c.cos - (s.z - c.cz) * c.sin, lz = (s.x - c.cx) * c.sin + (s.z - c.cz) * c.cos;
       const a = thin ? lx : lz, b = thin ? lz : lx, d = Math.abs(a) - ht;
-      if (Math.abs(b) > hl - 0.15 || d > 0.75 || (best && d >= best.d)) continue;
+      if (Math.abs(b) > hl - (hl > 0.5 ? 0.15 : 0) || d > 0.75 || d < -0.05 || (best && d >= best.d)) continue;
       const k = -Math.sign(a) || 1, nx = (thin ? c.cos : c.sin) * k, nz = (thin ? -c.sin : c.cos) * k;
       if (fx * nx + fz * nz < 0.6) continue;
       best = { c, d, nx, nz, a: Math.abs(a), ht, hl };
+    }
+    // a car, stood still or nearly: onto its bonnet, its boot, or from there its roof
+    for (const q of this.footing.cars) {
+      if (q.bike || q.h >= 2.05 || q.v > 1.5) continue; const dx = s.x - q.x, dz = s.z - q.z, lx = dx * q.cos - dz * q.sin, lz = dx * q.sin + dz * q.cos, side = Math.abs(lx) - q.w / 2 > Math.abs(lz) - q.l / 2, on = this.footing.on?.ref === q.ref;
+      const d = on ? 0 : side ? Math.abs(lx) - q.w / 2 : Math.abs(lz) - q.l / 2; if (d > 0.75 || (best && d >= best.d)) continue;
+      let x, z, top = null; for (const e of on ? [0.6, 0.8, 1, 1.25] : [d + 0.5]) { x = s.x + fx * e; z = s.z + fz * e; top = this.footing.over(q, x, z); if (top !== null && top - s.y >= 0.3) break; } if (top === null || top - s.y < 0.3 || top - s.y > 1.75) continue;
+      return { x0: s.x, z0: s.z, y0: s.y, over: [x, z], top, land: [x, z], ly: top, nx: fx, nz: fz, ht: 0.45, mount: true };
     }
     if (!best) return null;
     const { c, nx, nz, a, ht, hl } = best, top = c.h + 0.03, thin = c.hx <= c.hz;
@@ -579,18 +589,20 @@ export class OnFoot {
       }
       return false;
     };
+    // something wide: up onto it
+    if (ht > 0.4) { const on = [s.x + nx * (best.d + 0.42), s.z + nz * (best.d + 0.42)]; return solid(...on, top) ? null : { x0: s.x, z0: s.z, y0: s.y, over: on, top: c.h, land: on, ly: c.h, nx, nz, ht: 0.42, mount: true }; }
     // straight over, or along it a little where the far side's clear (where another garden's wall meets this one, the
     // spot straight across is on it), the step sideways clear on this side too
     for (const sh of [0, 0.5, -0.5, 1, -1]) {
       const x = s.x - nz * sh, z = s.z + nx * sh, over = [x + nx * a, z + nz * a];
       if (Math.abs(thin ? (over[0] - c.cx) * c.sin + (over[1] - c.cz) * c.cos : (over[0] - c.cx) * c.cos - (over[1] - c.cz) * c.sin) > hl - 0.15) continue;
       const land = [over[0] + nx * (ht + RADIUS + 0.25), over[1] + nz * (ht + RADIUS + 0.25)];
-      const ly = g.world.layout.groundHeight(land[0], land[1], top);
+      const ly = g.world.footY ? g.world.footY(land[0], land[1], top - 0.3) : g.world.layout.groundHeight(land[0], land[1], top);
       if (ly > top + 0.2 || s.y - ly > 3 || g.world.inWater?.(...land) || this._carAt(land[0], land[1], ly + 0.5)) continue;
       if ((g.traffic?.cars || []).some((t) => Math.abs(t.x - land[0]) < 3 && Math.abs(t.z - land[1]) < 3)) continue;
       // nothing standing on the top or the landing (a house's corner on the wall, the next wall a step behind it)
       if ((sh && (solid(x, z, s.y) || solid(s.x - nz * sh / 2, s.z + nx * sh / 2, s.y))) || solid(...over, top) || solid(...land, ly)) continue;
-      return { x0: s.x, z0: s.z, y0: s.y, over, top, land, ly, nx, nz };
+      return { x0: s.x, z0: s.z, y0: s.y, over, top, land, ly, nx, nz, ht };
     }
     return null;
   }
@@ -598,21 +610,23 @@ export class OnFoot {
   // hands on the top, hauled up, a leg over and down the far side; a waist-high one vaulted, quicker
   _climb(q) {
     const s = this.state, up = q.top - q.y0;
-    this.climb = { ...q, t: 0, T: up < 1 ? 0.5 + up * 0.2 : 0.45 + up * 0.38, rise: up < 1 ? 0.4 : 0.58 };
-    s.vx = 0; s.vz = 0; s.speed = 0; this.vy = 0;
+    // (run at, a low one is vaulted without stopping)
+    const fast = up < 1.15 && !q.mount ? Math.min(1, s.speed / 5) : 0;
+    this.climb = { ...q, t: 0, T: (up < 1 ? 0.55 + up * 0.25 : 0.5 + up * 0.42) * (1 - 0.3 * fast), rise: q.mount ? 1 : up < 1 ? 0.45 : 0.6, fast };
+    s.vx = 0; s.vz = 0; s.speed = 0; this.vy = 0; this.air = false; this.off = 0; this.footing.on = null;
     s.yaw = Math.atan2(q.nx, q.nz);
-    this.human?.play('jumpStart', { rate: up < 1 ? 1.6 : 1.1, fade: 0.08 });
+    this.human?.play('jumpLoop', { hold: true, fade: 0.12 });
   }
 
   _updateClimb(dt) {
     const s = this.state, q = this.climb, sm = (x) => x * x * (3 - 2 * x);
     q.t += dt;
     const u = Math.min(1, q.t / q.T);
-    if (u < q.rise) {
+    if (u < q.rise || q.mount) {
       // up beside the wall, then the feet across onto its top
-      const w = u / q.rise, h = sm(Math.max(0, (w - 0.35) / 0.65));
+      const w = u / q.rise, h = sm(Math.max(0, (w - 0.42) / 0.58));
       s.x = q.x0 + (q.over[0] - q.x0) * h; s.z = q.z0 + (q.over[1] - q.z0) * h;
-      s.y = q.y0 + (q.top - q.y0) * Math.sin(w * Math.PI / 2);
+      s.y = q.y0 + (q.top - q.y0) * (w < 0.12 ? 0 : sm((w - 0.12) / 0.88));   // (a moment to take hold)
       s.speed = 0;
     } else {
       // over and down: a little lift off the top, then falling to the landing
@@ -623,14 +637,25 @@ export class OnFoot {
     }
     s.onGround = false;
     if (u >= 1) {
-      this.climb = null;
-      s.y = q.ly; s.onGround = true; s.vx = q.nx * WALK * 0.6; s.vz = q.nz * WALK * 0.6;
+      this.climb = null; this.human?.clearAction(0.18);
+      const go = q.mount ? 0.2 : 0.6 * WALK + q.fast * 3.4;
+      s.y = q.ly; s.onGround = true; s.vx = q.nx * go; s.vz = q.nz * go;
       this._rx = s.x; this._rz = s.z;   // (over the wall now: this is the side it's on)
-      this._resolve();
-      this.human?.play('jumpLand', { rate: 2, fade: 0.08 });
+      this.footing.look(); this._resolve();
+      if (q.top - q.ly > 0.7) { this.jumped = true; this._land(q.top - q.ly); this.jumped = false; }
     }
     this._pose(dt);
     this.game.hud.setPrompt(null);
+  }
+
+  // hands on the edge as the body goes up past them, then the knees up and the feet over
+  _climbPose() {
+    const h = this.human, q = this.climb, u = Math.min(1, q.t / q.T), w = Math.min(1, u / q.rise), sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }; if (!h.reach) return;
+    const ex = q.over[0] - q.nx * (q.ht + 0.02), ez = q.over[1] - q.nz * (q.ht + 0.02), k = sm(0, 0.22, w) * (1 - sm(0.86, 1, w)) * (u <= q.rise ? 1 : 0);
+    // (left is +90 degrees of where they face)
+    for (const [side, e] of [['Left', 1], ['Right', -1]]) h.reach(side, ex + q.nz * 0.2 * e + q.nx * 0.05, q.top + 0.03, ez - q.nx * 0.2 * e + q.nz * 0.05, k);
+    const over = q.mount ? 0 : (u - q.rise) / (1 - q.rise || 1), tuck = sm(0.3, 0.75, w) * (q.mount ? 1 - sm(0.8, 1, w) : 1 - sm(0.25, 0.8, over));
+    h.tuck('Left', 0.3 * tuck, 0.3 * tuck); h.tuck('Right', 0.2 * tuck, 0.04 * tuck);
   }
 
   // push the character out of static colliders and vehicles (oriented boxes)
@@ -658,12 +683,12 @@ export class OnFoot {
     };
     const statics = () => { for (const c of tmp) if (c.h > s.y + 0.4) push(c.cx, c.cz, c.cos, c.sin, c.hx, c.hz, true); };
     statics();
-    const car = (x, z, yaw, w, l) => push(x, z, Math.cos(yaw), Math.sin(yaw), w / 2, l / 2);
+    const F = this.footing, car = (x, z, yaw, w, l, ref) => { const q = F.cars.find((c) => c.ref === ref); if (q && !F.blocks(q, s.x, s.z, s.y)) return; push(x, z, Math.cos(yaw), Math.sin(yaw), w / 2, l / 2); };
     // (not indoors: what goes by in the street knocked one down through the wall of the house)
     const inside = !!g.interiors?.active;
     for (const v of inside ? [] : [g.player, ...this.parked, ...(g.police?.vehicles() || []), ...(g.races?.vehicles() || []), ...(g.rivals?.vehicles() || []), ...(g.net?.proxies() || [])]) {
       if (!v || v.gone) continue; const vs = v.state; if (Math.abs(vs.x - s.x) > 8 || Math.abs(vs.z - s.z) > 8) continue;
-      car(vs.x, vs.z, vs.yaw, v.p.width || 1.9, v.p.length || 4.5);
+      car(vs.x, vs.z, vs.yaw, v.p.width || 1.9, v.p.length || 4.5, v);
     }
     for (const c of (!inside && g.traffic?.cars) || []) {
       if (Math.abs(c.x - s.x) > 10 || Math.abs(c.z - s.z) > 10) continue;
@@ -671,13 +696,13 @@ export class OnFoot {
       // moving traffic knocks you aside
       const cos = Math.cos(c.yaw), sin = Math.sin(c.yaw);
       const lx = (s.x - c.x) * cos - (s.z - c.z) * sin, lz = (s.x - c.x) * sin + (s.z - c.z) * cos;
-      if (Math.abs(lx) < w / 2 + RADIUS && Math.abs(lz) < l / 2 + RADIUS && (c.v || 0) > 4 && !this.knockT) {
+      if (Math.abs(lx) < w / 2 + RADIUS && Math.abs(lz) < l / 2 + RADIUS && (c.v || 0) > 4 && !this.knockT && F.on?.ref !== c && s.y < (c.y || 0) + 0.9) {
         this.knockT = 1.2; this.vy = 3.5;
         const dir = Math.sign(lx) || 1; s.vx = Math.cos(c.yaw) * dir * 6; s.vz = -Math.sin(c.yaw) * dir * 6;
         g.audio?.playEvent('collision', { intensity: 0.35, type: 'light', position: { x: s.x, y: 0.8, z: s.z } });
         g.camCtl.addShake(0.6);
       }
-      car(c.x, c.z, c.yaw, w, l);
+      car(c.x, c.z, c.yaw, w, l, c);
     }
     // (the walls have the last word: a car's push doesn't leave you inside one)
     statics();
@@ -699,6 +724,29 @@ export class OnFoot {
     this._rx = s.x; this._rz = s.z;
   }
 
+  // up and down: what's under the feet is stepped onto and off, a kerb, a stair, a low wall; only more than a step down is a fall
+  _fall(dt) {
+    const s = this.state, F = this.footing, y0 = s.y, gy = F.at(s.x, s.z, s.y), on = F.hit;
+    if (this.vy > 0 && !this.air) { this.air = true; this.airT = 0; this.peak = s.y; }
+    if (!this.air && gy < s.y - STEP - 0.06) { this.air = true; this.airT = 0; this.peak = s.y; this.vy = 0; this.jumped = false; }
+    if (this.air) {
+      this.airT += dt; this.vy -= 9.81 * dt; s.y += this.vy * dt; this.peak = Math.max(this.peak, s.y);
+      if (s.y <= gy && (this.vy <= 0 || (gy > s.y + 0.02 && this.airT > 0.12))) { this._land(this.peak - gy); this.off += s.y - gy; s.y = gy; this.vy = 0; this.air = false; this.jumped = false; }
+      this.lastD = 0;
+    } else {
+      s.y = gy; this.vy = 0; const d = gy - y0;
+      if (Math.abs(d - this.lastD) > 0.03) this.off = clamp(this.off - (d - this.lastD), -0.5, 0.5); else this.lastD = d;   // (a step, not a slope: the body comes after)
+    }
+    F.hold(this.air ? null : on); s.onGround = !this.air;
+  }
+  // down again: a hop's nothing, a jump's a bend of the knees, a drop of two metres takes a moment to get up from
+  _land(drop) {
+    if (!this.human || (!this.jumped && drop < 0.55)) return; const s = this.state, k = clamp((drop - 0.2) / 1.6, 0.22, 1);
+    this.human.play('jumpLand', { rate: drop > 1.6 ? 1.7 : 2.6, fade: 0.06, most: s.speed > 2.5 ? k * 0.6 : k, from: 0.12 });
+    if (drop > 2.2) { s.vx *= 0.25; s.vz *= 0.25; this.stagger = Math.max(this.stagger || 0, 0.45); }
+    this.game.audio?.playFootstep?.(true, { x: s.x, y: s.y, z: s.z });
+  }
+
   update(dt, input) {
     if (this.boat) { this.boat.ride(dt, input); return; } // aboard a boat (kerala/BoatRide.js)
     if (this.inter.busy) { this.inter.update(dt, input); return; }
@@ -715,7 +763,7 @@ export class OnFoot {
     if (fighting) {
       s.vx = damp(s.vx, 0, 8, dt); s.vz = damp(s.vz, 0, 8, dt);
       s.x += s.vx * dt; s.z += s.vz * dt;
-      s.y = Math.max(s.y, this._ground(s.x, s.z));
+      this.footing.look(); this._fall(dt);
       this._resolve();
       s.speed = Math.hypot(s.vx, s.vz);
       this._pose(dt);
@@ -741,33 +789,31 @@ export class OnFoot {
       let d = this.camYaw - s.yaw; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
       s.yaw += d * Math.min(1, dt * 18);
     }
-    const acc = this.knockT ? 1.5 : 10;
-    const wasGround = s.onGround !== false;
+    // on a car that moves: along with it; too fast, off it
+    this.footing.look();
+    if (this.footing.carry() > 8 && !this.knockT) { this.footing.hold(null); this.knockT = 0.9; this.vy = 2.2; const a = s.yaw; s.vx = -Math.sin(a) * 2; s.vz = -Math.cos(a) * 2; }
+    // (in the air there's nothing to push against: you go where you were going)
+    const acc = this.knockT ? 1.5 : this.air ? 2 : 10;
     s.vx = damp(s.vx, tx, acc, dt); s.vz = damp(s.vz, tz, acc, dt);
     s.x += s.vx * dt; s.z += s.vz * dt;
-    // gravity / jump (space)
-    const gy = this._ground(s.x, s.z);
-    if (input.consume('jump') && s.y <= gy + 0.02) {
+    if (input.consume('jump') && !this.air) {
       const cl = !this.knockT && this._climbSpot();
       if (cl) { this._climb(cl); this._pose(dt); return; }
-      this.vy = 4.2;
+      this.vy = 3.6; this.jumped = true;
     }
-    this.vy -= 9.81 * dt; s.y += this.vy * dt;
-    if (s.y <= gy) { s.y = gy; this.vy = 0; }
-    s.onGround = s.y <= gy + 0.02;
+    this._fall(dt);
     // a shut garden gate swings open for you
     if (!g.interiors?.active && g.world.pushGate?.(s.x, s.z, dt)) g.audio?.playEvent('doorOpen', { intensity: 0.8, position: { x: s.x, y: s.y + 1, z: s.z } });
     this._resolve();
     if (this.knockT) { this.knockT = Math.max(0, this.knockT - dt); if (!this.knockT) this.knockT = 0; }
     s.speed = Math.hypot(s.vx, s.vz);
     if (this.human) {
-      if (!wasGround && s.onGround) this.human.play('jumpLand', { rate: 2, fade: 0.08 });
       if (this.knockT > 1.1 && !this.human.busy) this.human.play('hit', { rate: 0.8 });
     }
     this._pose(dt);
     // footsteps
     const v = s.speed;
-    const step = Math.floor(this.phase / Math.PI);
+    const step = this.human?.acts?.jog ? Math.floor((this.human.gait || 0) * 2) : Math.floor(this.phase / Math.PI);   // (as each foot comes down)
     if (step !== this.lastStep && v > 0.6 && s.onGround) { this.lastStep = step; g.audio?.playFootstep?.(v > 3, { x: s.x, y: s.y, z: s.z }); }
     // inside a building: the way out
     const I = g.interiors;
@@ -797,10 +843,14 @@ export class OnFoot {
     this.phase += dt * (v > 3 ? 1.6 + v * 0.95 : 2.2 + v * 2.6);
     const body = this.body.group;
     if (this.human) {
-      body.position.set(s.x, s.y, s.z);
-      body.rotation.set(0, s.yaw, 0);
+      this.off = Math.abs(this.off) < 0.002 ? 0 : this.off * Math.exp(-dt * 9);
+      body.position.set(s.x, s.y + this.off, s.z);
+      // (hauling themselves up a wall they lean over it, from the feet)
+      let lean = 0; if (this.climb) { const q = this.climb, w = Math.min(1, q.t / q.T / q.rise), o = q.mount ? 0 : Math.max(0, (q.t / q.T - q.rise) / (1 - q.rise)), f = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, up = clamp((q.top - q.y0) / 1.3, 0.35, 1); lean = 0.62 * up * f(0.12, 0.62, w) * (q.mount ? 1 - f(0.72, 1, w) : 1 - f(0.15, 0.95, o)); }
+      body.rotation.order = 'YXZ'; body.rotation.set(lean, s.yaw, 0);
       body.updateMatrixWorld(true);
-      this.human.animate(v, dt, s.onGround === false);
+      this.human.animate(v, dt, s.onGround === false && !this.climb);
+      if (this.climb) this._climbPose(); else if (s.onGround && !this.inter.busy && !this.seq && !this.game.interiors?.active) this.human.feet((x, z) => this.footing.at(x, z, s.y, 0.04), s.y, dt);
       this.pistol.pose();
     } else {
       const sw = Math.min(1, v / 2) * (v > 3 ? 0.95 : 0.55);

@@ -14,7 +14,7 @@ const _p = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3
 const _q = new THREE.Quaternion(), _qp = new THREE.Quaternion(), _qd = new THREE.Quaternion();
 const _t = new THREE.Vector3(), _h = new THREE.Vector3(), _e = new THREE.Vector3();
 const wpos = (o, out) => out.setFromMatrixPosition(o.matrixWorld);
-const _v0 = new THREE.Vector3(), _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3();
+const _v0 = new THREE.Vector3(), _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3();
 const _qa0 = new THREE.Quaternion(), _qa1 = new THREE.Quaternion(), _qa2 = new THREE.Quaternion();
 const LOOK = [['Neck', 0.4], ['Head', 0.6]];   // (how much of a look each takes)
 // things in people's hands: shapes and materials shared by everyone
@@ -160,7 +160,7 @@ const _ca = new THREE.Quaternion();
 const carry = (q, { pre, post }) => { const o = new Float32Array(q.length); for (let i = 0; i < q.length; i += 4) _ca.fromArray(q, i).premultiply(pre).multiply(post).normalize().toArray(o, i); return o; };
 // Hands at ease: the movements were all made with fists. Standing, talking, walking, sitting the fingers hang a little curled,
 // each more than the one before it (how much of the fist is taken out of a clip: EASY)
-const EASY = { idle: 1, talk: 1, walk: 1, sitIdle: 1, crouchIdle: 0.6, crouchWalk: 0.6, jog: 0.55, sprint: 0.3 }, FINGER = /Hand(Thumb|Index|Middle|Ring|Pinky)([123])$/;
+const EASY = { idle: 1, jumpLoop: 0.8, talk: 1, walk: 1, sitIdle: 1, crouchIdle: 0.6, crouchWalk: 0.6, jog: 0.55, sprint: 0.3 }, FINGER = /Hand(Thumb|Index|Middle|Ring|Pinky)([123])$/;
 const CURL = { Index: [0.2, 0.3, 0.18], Middle: [0.28, 0.38, 0.24], Ring: [0.36, 0.46, 0.3], Pinky: [0.42, 0.5, 0.34], Thumb: [0.06, 0.14, 0.16] };
 // what a hand does round a thing: each finger's three joints, and the thumb's
 const GRIPS = { fist: [[1.15, 1.45, 0.9], [0.3, 0.5, 0.6]], glass: [[0.62, 0.85, 0.5], [0.25, 0.35, 0.3]], phone: [[0.38, 0.7, 0.5], [0.1, 0.25, 0.3]] };
@@ -178,7 +178,8 @@ function openHand(b, q, k, fix) {
 const AT_EASE = {
   idle: { Arm: { out: [9, 10], fwd: [-3, -6] }, ForeArm: { out: [3, 3], fwd: [9, 13] }, Hand: { out: [0, 1], fwd: [13, 17] }, back: 0.85, step: 0.2, toes: 11 },
   talk: { Arm: { out: [13, 14] }, ForeArm: {}, Hand: {}, back: 0.75, step: 0.2, toes: 11 },
-  walk: { Arm: { out: [9, 9] }, ForeArm: { out: [3, 3] }, back: 0.6, chin: -0.09 }, jog: { chin: -0.1 }, sprint: { chin: -0.12 },
+  walk: { Arm: { out: [9, 9] }, ForeArm: { out: [3, 3] }, back: 0.6, chin: -0.09 },
+  jumpLoop: { Arm: { out: [22, 24], fwd: [6, 2] }, ForeArm: { out: [12, 12], fwd: [38, 34] }, Hand: { out: [8, 8], fwd: [44, 40] }, back: 0.8, chin: -0.06 }, jog: { chin: -0.1 }, sprint: { chin: -0.12 },
 };
 // (each bone gets one turn in the world for the whole clip, or its parent's; returns how much higher the hips must be for the feet
 // to stay on the ground)
@@ -364,16 +365,16 @@ export class Human {
   // up to is made up with the model's own bind pose, arms held out. Walking and standing gave way sooner than the action
   // came in, and somebody saying a second line started 'talk' again from nothing: at every start and end, the arms flew
   // out to the sides. What the actions leave is the walking's or the standing's now, to the full: _animateClips)
-  play(name, { fade = 0.18, hold = false, rate = 1 } = {}) {
+  play(name, { fade = 0.18, hold = false, rate = 1, most = 1, from = 0 } = {}) {
     const a = this.acts?.[name];
     if (!a) return 0;
     const F = this.fades, again = this.shot === a && a.isRunning();
     for (const f of F) if (f.a !== a && f.to) { f.to = 0; f.v = 1 / Math.max(fade, 1e-3); }
     let f = F.find((q) => q.a === a); if (!f) F.push(f = { a, w: 0, to: 1, v: 0 });
-    f.to = 1; f.v = 1 / Math.max(fade, 1e-3); if (fade <= 0) f.w = 1;
-    if (!(again && hold && a.loop === THREE.LoopRepeat)) a.reset();   // (the same again, going round and round: it goes on)
+    f.to = 1; f.most = most; f.v = 1 / Math.max(fade, 1e-3); if (fade <= 0) f.w = 1;
+    if (!(again && hold && a.loop === THREE.LoopRepeat)) { a.reset(); a.time = from * a.getClip().duration; }   // (the same again, going round and round: it goes on)
     a.setEffectiveTimeScale(rate); a.setEffectiveWeight(f.w); a.play();
-    this.shot = a; this.shotHold = hold; this.shotEnd = a.getClip().duration / rate;
+    this.shot = a; this.shotHold = hold; this.shotEnd = a.getClip().duration * (1 - from) / rate;
     this.shotT = 0;
     return this.shotEnd;
   }
@@ -387,6 +388,7 @@ export class Human {
   // The bones go back to the mixer's own pose before it runs)
   animate(speed, dt, airborne = false) {
     const L = (this._bl ||= Object.values(this.B)), Q = this._bq;
+    if (this._hpOn) { this.B.Hips.position.copy(this._hp); this._hpOn = false; }   // (as the clips had it, before the feet were put on the ground)
     if (Q) for (let i = 0; i < L.length; i++) L[i].quaternion.copy(Q[i]);
     const r = this.mixer ? this._animateClips(speed, dt, airborne) : this._animateIK(speed, dt);
     const S = (this._bq ||= L.map(() => new THREE.Quaternion()));
@@ -545,6 +547,24 @@ export class Human {
   grip(side, k = 1, how = 'fist') {
     const B = this.B, C = GRIPS[how]; for (const f of ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky']) for (let i = 1; i <= 3; i++) { const b = B[side + 'Hand' + f + i]; if (!b?.userData.rest) continue; b.quaternion.slerp(_ca.copy(b.userData.rest).multiply(_lq.setFromAxisAngle(_lx, (f === 'Thumb' ? C[1] : C[0])[i - 1])), k); }
   }
+  // a hand to a place in the world, k of the way
+  reach(side, x, y, z, k) { if (k < 0.01) return; const p = this.group.worldToLocal(_v4.set(x, y, z)); this._hand(side, p.x, p.y, p.z, 1, k, 0.15); }
+  // a foot moved by so much (m: up, forward), the knee bending for it, the foot as level as it was
+  tuck(side, up, fwd) { if (up < 0.004 && Math.abs(fwd) < 0.004) return; const E = this.group.matrixWorld.elements; this._foot(side, E[8] * fwd, up, E[10] * fwd); }
+  _foot(side, dx, dy, dz) {
+    const B = this.B, U = B[side + 'UpLeg'], L = B[side + 'Leg'], F = B[side + 'Foot']; if (!U || !L || !F) return;
+    U.updateWorldMatrix(true, true); const a = wpos(U, _v0), kn = wpos(L, _v1), f = wpos(F, _v2), l1 = a.distanceTo(kn), l2 = kn.distanceTo(f), E = this.group.matrixWorld.elements; F.getWorldQuaternion(_qa0);
+    _h.copy(kn).addScaledVector(a, -0.5).addScaledVector(f, -0.5); _h.x += E[8] * 0.12; _h.z += E[10] * 0.12; const t = _v3.copy(f); t.x += dx; t.y += dy; t.z += dz;
+    this._aim(U, L, ik(a, t, l1, l2, _h, _v1)); this._aim(L, F, t); F.parent.getWorldQuaternion(_qp).invert(); F.quaternion.copy(_qp.multiply(_qa0)); F.updateWorldMatrix(false, true);
+  }
+  // each foot on what's under it (ground(x, z): its height), the hips down to the lower of the two. After animate()
+  feet(ground, y, dt) {
+    const B = this.B, H = B.Hips, D = (this.fd ||= [0, 0]); if (!B.LeftFoot || !B.RightFoot || !H) return; const e = Math.exp(-dt * 16); let any = false;
+    for (let i = 0; i < 2; i++) { const p = wpos(B[i ? 'RightToeBase' : 'LeftToeBase'] || B[i ? 'RightFoot' : 'LeftFoot'], _v0).lerp(wpos(B[i ? 'RightFoot' : 'LeftFoot'], _v1), 0.5), d = clamp(ground(p.x, p.z) - y, -0.4, 0.4); D[i] = d + (D[i] - d) * e; if (Math.abs(D[i]) > 0.012) any = true; }
+    if (!any) return; const low = Math.min(0, D[0], D[1]) * 0.92;
+    if (low < -0.004) { (this._hp ||= new THREE.Vector3()).copy(H.position); this._hpOn = true; H.parent.getWorldQuaternion(_qp).invert(); H.position.add(_v0.set(0, low / H.parent.getWorldScale(_v1).y, 0).applyQuaternion(_qp)); H.updateWorldMatrix(false, true); }
+    for (let i = 0; i < 2; i++) if (Math.abs(D[i] - low) > 0.006) this._foot(i ? 'Right' : 'Left', 0, D[i] - low, 0);
+  }
   // what's in the right hand: a phone, a glass of tea (its own mesh, made the first time)
   _prop(kind, k, ear = false) {
     if (this.prop?.userData.kind !== kind) { if (this.prop) this.group.remove(this.prop); this.prop = PROPS[kind](); this.prop.userData.kind = kind; this.group.add(this.prop); this.prop.traverse((o) => o.layers.mask = this.group.children[0].layers.mask); }
@@ -561,9 +581,9 @@ export class Human {
     const A = this.acts;
     this.speedS = lerp(this.speedS, speed, 1 - Math.exp(-dt * 10));
     const v = this.speedS;
-    const wWalk = seg(v, 0.12, 0.9) * (1 - seg(v, 2.0, 3.0));
-    const wJog = seg(v, 2.0, 3.0) * (1 - seg(v, 6.6, 7.8));
-    const wSprint = seg(v, 6.6, 7.8);
+    const wWalk = seg(v, 0.12, 0.9) * (1 - seg(v, 1.9, 2.7));
+    const wJog = seg(v, 1.9, 2.7) * (1 - seg(v, 4.3, 5.7));
+    const wSprint = seg(v, 4.3, 5.7);
     const wIdle = 1 - Math.max(wWalk, wJog, wSprint, seg(v, 0.12, 0.9));
     // a one-shot action takes over the whole body while it plays
     if (this.shot) {
@@ -575,15 +595,18 @@ export class Human {
     for (let i = F.length - 1; i >= 0; i--) {
       const f = F[i]; f.w = f.to ? Math.min(1, f.w + dt * f.v) : Math.max(0, f.w - dt * f.v);
       if (!f.to && f.w <= 0) { f.a.setEffectiveWeight(0); f.a.stop(); F.splice(i, 1); continue; }
-      const w = f.w * f.w * (3 - 2 * f.w); f.a.setEffectiveWeight(w); took += w;
+      const w = f.w * f.w * (3 - 2 * f.w) * (f.most ?? 1); f.a.setEffectiveWeight(w); took += w;
     }
     const k = Math.max(0, 1 - took);
-    const jl = airborne && A.jumpLoop && !this.shot, m = k * (jl ? 0 : 1);
+    // (in the air on the run, the stride waits with the legs apart, as it is between two steps; from standing, they hang)
+    const leap = airborne && v > 2.2 && !this.shot, jl = airborne && A.jumpLoop && !this.shot && !leap, m = k * (jl ? 0 : 1);
     // (plain functions, not two closures made for every person every frame)
     setW(A[this.idleName], wIdle * m, 0);
-    setW(A.walk, wWalk * m, A.walk && clamp(v / (A.walk.userData.speed || 1.3), 0.75, 1.6));
-    setW(A.jog, wJog * m, A.jog && clamp(v / (A.jog.userData.speed || 5), 0.7, 1.35));
-    setW(A.sprint, wSprint * m, A.sprint && clamp(v / (A.sprint.userData.speed || 8), 0.8, 1.3));
+    // (one clock for all three, the left foot coming down at its start: each on its own, they met out of step, and a run got up to
+    // speed through a shuffle. Its pace is the ground's: how far one stride of what's being done goes)
+    const wm = wWalk + wJog + wSprint; let far = 0; for (const [a, w] of [[A.walk, wWalk], [A.jog, wJog], [A.sprint, wSprint]]) if (a) far += w * a.userData.speed * a.getClip().duration;
+    if (wm > 0.001 && far > 0) { const stride = far / wm; if (leap) { const g = this.gait ?? 0, to = g > 0.17 && g <= 0.67 ? 0.42 : 0.92, d = ((to - g + 1.5) % 1) - 0.5; this.gait = (g + d * (1 - Math.exp(-dt * 9)) + 1) % 1; } else this.gait = ((this.gait ?? Math.random()) + clamp(v / stride, 0.45, 2.1) * dt) % 1; }
+    for (const [a, w] of [[A.walk, wWalk], [A.jog, wJog], [A.sprint, wSprint]]) if (a) { a.setEffectiveTimeScale(0); a.time = (this.gait || 0) * a.getClip().duration; setW(a, w * m, 0); }
     if (A.jumpLoop) { if (jl && !A.jumpLoop.isRunning()) { A.jumpLoop.reset().play(); } A.jumpLoop.setEffectiveWeight(jl ? 1 : 0); }
     this.mixer.update(dt);
   }
