@@ -84,7 +84,14 @@ the game. Newly found problems go at the end of their section.
   straight. Shake with uneven pictures: 0.65 m/s from one to the next, now 0.26 (even ones: 0.23). 51 us a person near, 20 at 20 m
 - [x] "Two wheels up on something, the car looks detached": wheels were kept upright on a level frame while the body leaned over them, 7 cm out
   of the bodywork, and jumped to a new height at once. Each is on its spring in the body's own frame now (`vehicles/WheelSeat.js`,
-  traffic too), your tyres meet an edge as a round thing does, and climb what they used to go through (`_under`, under 30 cm)
+  traffic too)
+- [x] "The tyre is going inside the object": kerbs, footpaths, drain slabs and medians were drawn, and there for feet, but not for wheels
+  (a height map of what's drawn against the physics: 3 % of the ground near roads stood 5 cm or more over it). `tyreY` gives them;
+  `physics/Contact.js` has a tyre touch an edge before its axle is over it and never go in, climbing cost speed, what's too high or met
+  side on be a wall, and bumpers and floor (measured from each model) scrape or hit. `tools/dev/kerb.mjs`: 39 vehicles, 36 ways each
+- [x] "Make sure the damage is realistic": no imported car was ever dented (they have no part called 'body'). Crushed the way they're hit now,
+  about half a centimetre for each km/h; rims bend, tyres burst, arms break by how hard the wheel was hit; damage grows with the square of the speed
+- [ ] Other people's cars aren't crushed (they're drawn many at once from one shape); a tyre stands a few cm over the grass just beside a road
 - [ ] A long shirt bulges a little behind at a full run; passers-by don't put each foot on its own ground as you do; nobody but you climbs
 - [ ] Still a game's people, not photographs: the faces are 512-pixel pictures on about 1,300 points, cloth has no folds of its
   own on Low, and the loose haircut is the weakest of what's left (the headscarf has folds now, and sits under the chin: `_folds`)

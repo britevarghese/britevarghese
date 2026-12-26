@@ -1,3 +1,11 @@
+## 1.5.1
+
+- **Clothes flow.** Mundus, sarees, kurtas and hair no longer shake: they swing smoothly, spread with the stride, and fall straight when people stop.
+- **Wheels stay on the car.** With two wheels up on a kerb or a block, each one moves on its own spring, inside its arch, and the car leans with them.
+- **Wheels no longer go into kerbs.** Kerbs, footpaths, drain slabs and medians were only drawn; now tyres climb them, and lose speed doing it.
+- **Too high is a wall.** A low bumper hits a high kerb, and the floor scrapes over what it can't clear.
+- **Real damage.** Bodywork crumples where and how it was hit, as deep as at that speed. Rims bend, tyres burst and pull to one side, wheels break off their arms. Getting it repaired mends it all.
+
 ## 1.5.0
 
 - **Running looks like running.** It was a row of jumps, up and down 26 cm at every stride; now it's 5, upright, feet planted.
