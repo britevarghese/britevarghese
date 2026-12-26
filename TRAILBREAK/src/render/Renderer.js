@@ -7,7 +7,7 @@ import { Probe } from './Probe.js';
 import { dropPicture } from './Reflect.js';
 import { deepRenderer } from './Depth.js';
 import { drawnWith, atLeast, finer } from '../game/Quality.js';
-import { compilePart, built } from './Warm.js';
+import { compilePart, built, drawKinds, settled } from './Warm.js';
 
 // The haze (every material's fog, replacing three.js's): the air between the camera and what it sees scatters light
 // toward the eye (Beer-Lambert: a share 1 - exp(-optical depth) of the colour becomes the haze's), and the air thins
@@ -311,6 +311,7 @@ export class Renderer {
     // was, all that had been compiled for the loading screen was thrown away and compiled over again in that picture, one
     // at a time, the game standing still for it)
     this.skyLight();
+    if (onReady) await this.settled();                    // (the card done with that before it is handed the rest)
     const gl = this.renderer, before = new Set(gl.info.programs);
     const { post } = drawnWith(q, { post: !!this.post });
     const parts = tick && obj === this.scene ? [...obj.children] : [obj];
@@ -336,6 +337,24 @@ export class Renderer {
     await built(gl, fresh, { onReady, most: onReady ? 240000 : 30000 });
     return fresh.length;
   }
+
+  /**
+   * Behind the loading screen, once the shaders are built (warm): each kind of thing there is drawn once, a few at a time
+   * (render/Warm.js drawKinds), so the first picture finds the card ready for it. onStep(n, of).
+   */
+  async firstDraws(onStep = null) {
+    const gl = this.renderer.getContext();
+    this.sky.follow(this.camera);
+    const n = await drawKinds(this.scene, this.camera.layers.mask, () => {
+      if (this.postOn) this.post.render(this.scene, this.camera, 1 / 60, this.subject?.root);
+      else this.renderer.render(this.scene, this.camera);
+    }, () => settled(gl), { onStep });
+    this.camera.userData.cut = true;                     // (what was drawn so is no picture to blend the next one with)
+    return n;
+  }
+
+  /** Waits for the card to finish what it has been sent, without holding the page. */
+  settled() { return settled(this.renderer.getContext()); }
 
   /** The sky's light on everything (its environment), made again, at most a few times a second, when the time of day changes. */
   skyLight(now = performance.now()) {
@@ -373,7 +392,8 @@ export class Renderer {
   }
 
   resize() {
-    const w = innerWidth, h = innerHeight;
+    // (its own box, not the window: the Windows app's bar takes the top of it, ui/WindowBar.js)
+    const box = this.renderer.domElement.parentElement, w = box?.clientWidth || innerWidth, h = box?.clientHeight || innerHeight;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();

@@ -47,3 +47,64 @@ export function built(renderer, programs, { onReady = null, most = 30000, now = 
     check();
   });
 }
+
+/** Waits for the graphics card to be done with what it has been sent, the page going on meanwhile. Resolves with the ms it took. */
+export function settled(gl, { most = 20000, now = () => performance.now(), later = setTimeout } = {}) {
+  const t0 = now(), sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  gl.flush();
+  return new Promise((resolve) => {
+    const check = () => {
+      const s = sync && !gl.isContextLost() ? gl.clientWaitSync(sync, 0, 0) : gl.CONDITION_SATISFIED;
+      if (s === gl.TIMEOUT_EXPIRED && now() - t0 < most) { later(check, 4); return; }
+      if (sync) gl.deleteSync(sync);
+      resolve(now() - t0);
+    };
+    check();
+  });
+}
+
+const drawable = (o) => o.isMesh || o.isPoints || o.isLine || o.isSprite;
+
+/**
+ * One of each kind of thing a scene draws: its materials, and the ways of drawing one that make another shader of it
+ * (instanced, skinned, casting a shadow). `mask`: the camera's layers. Something with nothing in it yet is no example.
+ */
+export function kindsIn(scene, mask = 1) {
+  const kinds = new Map();
+  scene.traverseVisible((o) => {
+    if (!drawable(o) || !(o.layers.mask & mask) || !o.material || !o.geometry) return;
+    const list = Array.isArray(o.material) ? o.material : [o.material], range = o.geometry.drawRange?.count;
+    if ((o.isInstancedMesh && !o.count) || range === 0 || !list.some((m) => m.visible)) return;
+    const key = `${list.map((m) => m.uuid).join()}|${o.isInstancedMesh ? 1 : 0}${o.isSkinnedMesh ? 1 : 0}${o.isBatchedMesh ? 1 : 0}${o.castShadow ? 1 : 0}${o.receiveShadow ? 1 : 0}`;
+    if (!kinds.has(key)) kinds.set(key, o);
+  });
+  return [...kinds.values()];
+}
+
+/**
+ * Each kind of thing in the scene drawn once, a few at a time, the card left to finish each lot before the next. A shader
+ * that is built is still made ready for the card the first time it draws, and the pictures and shapes it draws with are
+ * handed over then: all of them in the first picture, that was one job of many seconds for a slow card, the game just
+ * opened and standing still, and Windows took the card away from it.
+ *
+ * draw(): draws the scene; done(): resolves with the ms the card took over it (settled). The lots grow while the card is
+ * quick about them and shrink when it is not. onStep(n, of): how many are done.
+ */
+export async function drawKinds(scene, mask, draw, done, { onStep = null, most = 90000, now = () => performance.now() } = {}) {
+  const kinds = kindsIn(scene, mask), all = [], t0 = now();
+  scene.traverse((o) => { if (drawable(o)) { all.push([o, o.layers.mask]); o.layers.mask = 0; } });
+  const masks = new Map(all);
+  let n = 0, lot = 2;
+  try {
+    while (n < kinds.length && now() - t0 < most) {
+      const some = kinds.slice(n, n + lot), culled = some.map((o) => o.frustumCulled);
+      for (const o of some) { o.layers.mask = masks.get(o); o.frustumCulled = false; }     // (behind the camera too: it will turn)
+      let ms = 0;
+      try { draw(); ms = await done(); } finally { some.forEach((o, i) => { o.layers.mask = 0; o.frustumCulled = culled[i]; }); }
+      n += some.length;
+      onStep?.(n, kinds.length);
+      lot = ms < 40 ? Math.min(16, lot * 2) : ms > 250 ? Math.max(1, lot >> 1) : lot;
+    }
+  } finally { for (const [o, m] of all) o.layers.mask = m; }
+  return n;
+}

@@ -48,6 +48,7 @@
     <symbol id="i-pin" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></symbol>
     <symbol id="i-loop" viewBox="0 0 24 24"><path fill="currentColor" d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.03 20 13.57 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z"/></symbol>
     <symbol id="i-cash" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1.41 16.09V20h-2.67v-1.93c-1.71-.36-3.16-1.46-3.27-3.4h1.96c.1 1.05.82 1.87 2.65 1.87 1.96 0 2.4-.98 2.4-1.59 0-.83-.44-1.61-2.67-2.14-2.48-.6-4.18-1.62-4.18-3.67 0-1.72 1.39-2.84 3.11-3.21V4h2.67v1.95c1.86.45 2.79 1.86 2.85 3.39H14.3c-.05-1.11-.64-1.87-2.22-1.87-1.5 0-2.4.68-2.4 1.64 0 .84.65 1.39 2.67 1.91s4.18 1.39 4.18 3.91c-.01 1.83-1.38 2.83-3.12 3.16z"/></symbol>
+    <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v8.5M6.9 6.8a7.6 7.6 0 1 0 10.2 0" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path fill="currentColor" d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></symbol>
     <symbol id="i-spring" viewBox="0 0 24 24"><path d="M6 3h12M6 21h12M8 5.5l8 2.2-8 2.2 8 2.2-8 2.2 8 2.2-8 2.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-tyre" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="3.2" stroke-dasharray="2.4 1.5"/><circle cx="12" cy="12" r="3.6" fill="currentColor"/></symbol>
@@ -293,7 +294,7 @@
             <label title="Mud and water the tyres throw hit the camera, round the edges of the picture"><input id="opt-lens" type="checkbox" checked> Mud and water on the screen</label>
             <label title="The people at the camps and villages think for themselves (a small language model on this computer): what they say is shown over their heads"><input id="opt-folk" type="checkbox" checked> People's talk</label>
             <label title="The animals of the rainforest think for themselves (a small language model of their own, on this computer): what they are thinking is shown over their heads"><input id="opt-wild" type="checkbox" checked>Animals' thoughts</label>
-            <label title="Go full screen when you start driving (the Windows app: F11 too)"><input id="opt-full" type="checkbox" checked> Full screen</label>
+            <label title="The game over the whole screen: from the start in the Windows app (F11 too), from Drive in a browser"><input id="opt-full" type="checkbox" checked> Full screen</label>
             <label title="Frames a second, the longest wait for a frame, the graphics level and what is drawn, in the corner while you drive (F3)"><input id="opt-perf" type="checkbox"> Frame rate</label>
             <button id="perf-copy" type="button" title="How the last seconds of driving ran on this computer: frames, the graphics card's and the processor's times. Nothing about you or your friends">Copy performance report</button>
           </div>
@@ -332,6 +333,7 @@
             <button id="menu-dealer"><svg class="ic"><use href="#i-cart"/></svg>Vehicle dealer</button>
             <button id="respawn"><svg class="ic"><use href="#i-home"/></svg>Return to station</button>
             <button id="show-help"><svg class="ic"><use href="#i-pad"/></svg>Controls</button>
+            <button id="menu-quit" class="hidden"><svg class="ic"><use href="#i-power"/></svg><span>Quit game</span></button>
           </div>
         </div>
       </div>

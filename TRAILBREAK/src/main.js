@@ -5,6 +5,7 @@ import { World } from './world/World.js';
 import { WORLD_DEFS } from './world/maps/world.js';
 import { RegionsPage, LOOK, worldPicture, mapPicture, crossfade, wear } from './ui/Regions.js';
 import { showUpdates } from './ui/Updates.js';
+import { windowBar } from './ui/WindowBar.js';
 import { OpenWorld } from './world/OpenWorld.js';
 import { WorldLoader } from './world/WorldLoader.js';
 import { homeOf } from './world/homes.js';
@@ -70,6 +71,14 @@ if (!settings.qualityKept) { if (settings.autoQuality !== false) settings.qualit
 // anew once, now that they come built and only the graphics card itself counts against the graphics (game/Quality.js verdict)
 if (settings.qualityKept < 2) { delete settings.autoStart; settings.autoHold = 0; settings.finer = 0; settings.qualityKept = 2; }
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(settings)); } catch { /* storage blocked */ } };
+// the Windows app's window: over the whole screen from the start, or with a bar in the game's colours (ui/WindowBar.js).
+// Left or taken up with F11, it is kept for the next time, as the settings' box is
+windowBar(window.trailbreakDesktop, {
+  full: settings.fullscreen !== false,
+  keep: (on) => { if ((settings.fullscreen !== false) !== on) { settings.fullscreen = on; save(); } $('opt-full').checked = on; },
+});
+// nothing on a page is picked up and carried off by a drag (style.css has the marking of text)
+addEventListener('dragstart', (e) => e.preventDefault());
 /**
  * Another game's server to play on (?server=ws://192.168.1.5:47610, or wss://trailbreak-xxxx.onrender.com): the Windows
  * app joins a friend's game this way, so this page, and with it your own career, trucks and settings, stays your own.
@@ -416,6 +425,7 @@ async function start() {
   // build the patches around the start before the first frame (not drawn), then compile the shaders they need, all at
   // once where the browser can (KHR_parallel_shader_compile: one by one, each waited on, they held the loading screen
   // for most of its time on a slow graphics chip)
+  await renderer.settled();                            // (what the maps painted so far, still on its way through the card)
   terrain.budget = 400;
   game.noRender = true;
   for (let i = 0; i < 6; i++) { game.frame(0.016); await new Promise((r) => setTimeout(r)); }   // (each pass builds the next finer ground)
@@ -427,8 +437,14 @@ async function start() {
   setLoad(0.98, 'Opening the garage');
   await game.prewarmGarage()?.catch((e) => console.warn('garage preview', e));   // (the garage's own view, while a wait costs nothing: ui/Garage.js)
   await game.prewarmDealer();                        // (and the dealer's)
-  game.frame(0.016);
+  // the first pictures, behind the loading screen: one of each kind of thing at a time, then two whole ones, each waited for.
+  // The game used to open on them, a slow card taking them all in one go and nothing moving till it had (and Windows
+  // took the card away)
+  await renderer.firstDraws((n, of) => setLoad(0.98 + 0.015 * n / of, `Drawing the first picture: ${Math.round(100 * n / of)}%`)).catch((e) => console.warn('first draws', e));
+  setLoad(0.995, 'Drawing the first picture');
+  game.frame(0.016); await renderer.settled();
   tea?.prime(renderer.camera);
+  game.frame(0.016); await renderer.settled();
   terrain.budget = 6;
   setLoad(1, 'Ready');
   $('loading').classList.add('hidden');
@@ -626,8 +642,6 @@ function wireMenus(game, net) {
     s.fullscreen = $('opt-full').checked; save();
     if (s.fullscreen) fullscreen(); else windowed();
   };
-  // (F11 in the Windows app: kept for the next drive, as the box is)
-  desk?.onFullScreen?.((on) => { if (s.fullscreen !== on) { s.fullscreen = on; $('opt-full').checked = on; save(); } });
   // (a browser's full screen left by its own key: the menu, which is what that key is for)
   document.addEventListener('fullscreenchange', () => {
     if (document.fullscreenElement) return;

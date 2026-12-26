@@ -14,7 +14,7 @@
 //
 // No menu shortcuts on letter keys: W drives and Ctrl changes down a gear, so Ctrl+W must not close the window.
 'use strict';
-const { app, BrowserWindow, Menu, Notification, Tray, dialog, nativeImage, shell, ipcMain, utilityProcess, screen } = require('electron');
+const { app, BrowserWindow, Menu, Notification, Tray, dialog, nativeImage, shell, ipcMain, utilityProcess, screen, nativeTheme } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -112,27 +112,47 @@ function lanAddresses() {
 // ---------------------------------------------------------------- the window
 const localUrl = () => `http://127.0.0.1:${port}/`;
 
+// the window has no title bar of Windows' own: the page draws one in the game's colours (src/ui/WindowBar.js), and Windows
+// puts its minimise, maximise and close buttons on it, in the colour of the world picked. (A pixel lower than the page's
+// bar, whose last line is its edge)
+const BAR = { color: '#0b0f14', symbolColor: '#ffa04d', height: 33 };
+const barred = () => ({ titleBarStyle: 'hidden', titleBarOverlay: { ...BAR } });
+
 function createWindow() {
+  // (over the whole screen from the start, unless the player last left it in a window)
+  const full = readSettings().fullscreen !== false;
+  let fitted = !full, closing = false;
   win = new BrowserWindow({
     width: 1600, height: 900, minWidth: 960, minHeight: 540, show: false, backgroundColor: '#0b0f14', title: 'TRAILBREAK',
-    icon: ICON, autoHideMenuBar: true,
+    icon: ICON, ...barred(), ...(full ? { fullscreen: true } : {}),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true,
       // (the audio may start at once; the game pauses itself when its window is hidden)
       autoplayPolicy: 'no-user-gesture-required', spellcheck: false,
     },
   });
-  win.maximize();
+  if (!full) win.maximize();
   win.once('ready-to-show', () => win.show());
+  win.on('close', () => { closing = true; });
   // (links out of the game open in the browser; the game stays in its window)
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('before-input-event', (e, input) => {
+    // (Alt, pressed and let go by itself, is the app's menu, as it is where Windows draws it. Alt+Tab is not)
+    if (input.key === 'Alt') { if (input.type === 'keyUp' && alt) popMenu(12, win.isFullScreen() ? 12 : BAR.height + 2); alt = input.type === 'keyDown'; return; }
+    alt = false;
     if (input.type !== 'keyDown') return;
     if (input.key === 'F11') { win.setFullScreen(!win.isFullScreen()); e.preventDefault(); }
   });
+  win.on('blur', () => { alt = false; });
   // (full screen is the window's own, asked for by the page, 'full-screen': in the browser's kind Esc leaves full screen, and
   // the game's menu, which is on Esc, never heard of it)
-  for (const [e, on] of [['enter-full-screen', true], ['leave-full-screen', false]]) win.on(e, () => { if (!quitting && win && !win.isDestroyed()) win.webContents.send('full-screen', on); });
+  for (const [e, on] of [['enter-full-screen', true], ['leave-full-screen', false]]) win.on(e, () => {
+    if (quitting || closing || !win || win.isDestroyed()) return;
+    win.webContents.send('full-screen', on);
+    writeSettings({ ...readSettings(), fullscreen: on });
+    // (the first time out of it: as large as the screen has room for, with its bar)
+    if (!on && !fitted) { fitted = true; setTimeout(() => { if (win && !win.isDestroyed() && !win.isFullScreen()) win.maximize(); }, 50); }
+  });
   win.on('page-title-updated', (e) => e.preventDefault());
   // (the game's own way back from a friend's game: a page without ?server= is this PC's game again)
   win.webContents.on('did-navigate', (_e, address) => {
@@ -166,6 +186,10 @@ function glog(text) {
 app.on('child-process-gone', (_e, d) => { if (!quitting || d.reason !== 'killed') glog(`${d.type} process ended: ${d.reason} (${d.exitCode})${d.type === 'GPU' ? ': the graphics card was taken from the game' : ''}`); });
 
 function load(url) { win?.loadURL(url); }
+
+/** The app's menu, opened at a place in the window. */
+let alt = false;
+function popMenu(x, y) { if (win) Menu.getApplicationMenu()?.popup({ window: win, x: Math.round(x), y: Math.round(y) }); }
 
 // ---------------------------------------------------------------- multiplayer
 /** What the game's page is told: hosting or not, the address its invite links carry, a friend's game it has joined. */
@@ -205,8 +229,8 @@ async function hostOnNetwork(on, { quiet = false } = {}) {
 function askWhere() {
   return new Promise((resolve) => {
     const w = new BrowserWindow({
-      parent: win, modal: true, width: 520, height: 250, resizable: false, minimizable: false, maximizable: false, title: 'Join a game',
-      icon: ICON, autoHideMenuBar: true, backgroundColor: '#0b0f14',
+      parent: win, modal: true, width: 520, height: 262, resizable: false, minimizable: false, maximizable: false, title: 'Join a game',
+      icon: ICON, ...barred(), backgroundColor: '#0b0f14',
       webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true },
     });
     w.setMenu(null);
@@ -215,7 +239,7 @@ function askWhere() {
     const onAnswer = (e, v) => { if (e.sender === w.webContents) done(v); };
     ipcMain.on('join-answer', onAnswer);
     w.on('closed', () => done(null));
-    w.loadFile(path.join(__dirname, 'join.html'), { query: { last: readSettings().lastJoin || '' } });
+    w.loadFile(path.join(__dirname, 'join.html'), { query: { last: readSettings().lastJoin || '', colour: BAR.symbolColor } });
   });
 }
 
@@ -293,6 +317,15 @@ async function graphicsCards() {
 ipcMain.handle('graphics-cards', graphicsCards);
 ipcMain.on('full-screen', (e, on) => { if (fromOwnGame(e) && win && win.isFullScreen() !== !!on) win.setFullScreen(!!on); });
 ipcMain.on('is-full-screen', (e) => { e.returnValue = !!win?.isFullScreen(); });
+// the bar the page draws (src/ui/WindowBar.js): the colour of Windows' buttons on it, the menu, and the window's own doings
+ipcMain.on('bar-colour', (e, colour) => {
+  if (!fromOwnGame(e) || !win || !/^#[0-9a-f]{6}$/i.test(colour) || colour === BAR.symbolColor) return;
+  BAR.symbolColor = colour;
+  try { win.setTitleBarOverlay({ ...BAR }); } catch { /* Windows' own colours, then */ }
+});
+ipcMain.on('window-menu', (e, x, y) => { if (fromOwnGame(e) && Number.isFinite(x) && Number.isFinite(y)) popMenu(x, y); });
+ipcMain.on('window-minimize', (e) => { if (fromOwnGame(e)) win?.minimize(); });
+ipcMain.on('window-close', (e) => { if (fromOwnGame(e)) win?.close(); });
 ipcMain.handle('display-hz', () => { try { return (win ? screen.getDisplayMatching(win.getBounds()) : screen.getPrimaryDisplay()).displayFrequency || 60; } catch { return 60; } });
 ipcMain.on('graphics-settings', (e) => { if (fromOwnGame(e) && process.platform === 'win32') shell.openExternal('ms-settings:display-advancedgraphics'); });
 
@@ -389,7 +422,7 @@ function leaveBackground() {
   clearTimeout(background.limit); background.tray?.destroy(); background = null;
 }
 
-// ---------------------------------------------------------------- the menu (shown with Alt; no letter shortcuts)
+// ---------------------------------------------------------------- the menu (on the page's bar, and Alt: popMenu; no letter shortcuts)
 function buildMenu() {
   const template = [
     {
@@ -440,7 +473,7 @@ async function openGame() {
   if (win) { if (win.isMinimized()) win.restore(); win.focus(); return; }
   buildMenu();
   createWindow();
-  win.loadURL(`data:text/html,${encodeURIComponent('<body style="margin:0;background:#0b0f14;color:#ff7a1a;font:600 22px system-ui;display:grid;place-items:center;height:100vh">TRAILBREAK</body>')}`);
+  win.loadURL(`data:text/html,${encodeURIComponent('<body style="-webkit-app-region:drag;user-select:none;margin:0;background:#0b0f14;color:#ff7a1a;font:600 22px system-ui;display:grid;place-items:center;height:100vh">TRAILBREAK</body>')}`);
   try {
     await startServer(!!readSettings().host);
   } catch (e) {
@@ -457,6 +490,7 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   app.on('second-instance', () => { if (app.isReady()) openGame(); });
   app.whenReady().then(async () => {
+    nativeTheme.themeSource = 'dark';   // (the menu and the messages, as dark as the game)
     // (looked for beside the game's own start, not after it: a game that will not start can still be mended by an update)
     const open = openGame();
     graphicsCards().then((c) => glog(`started: ${c.map((g) => `${g.vendor.toString(16)}:${g.device.toString(16)}${g.active ? ' (active)' : ''}`).join(', ') || 'no graphics card named'}`)).catch(() => {});

@@ -96,7 +96,7 @@ export class Showroom {
       const p = this.view.preview; if (!p) return;
       p.resize();
       await p.ready;
-      p.prime();
+      await p.prime();
     } finally { el.classList.add('hidden'); el.style.visibility = ''; }
   }
 

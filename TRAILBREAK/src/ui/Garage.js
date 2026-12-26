@@ -193,7 +193,7 @@ export class Garage {
       p.show(truckSpec(base.id, encodeBuild(b)), paint);
       this.shown = key; this.shownPaint = paint;
       await p.ready;
-      p.prime();
+      await p.prime();
     } finally {
       if (hidden) { el.classList.add('hidden'); el.style.visibility = ''; }
     }

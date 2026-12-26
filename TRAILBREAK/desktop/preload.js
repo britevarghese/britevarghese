@@ -17,6 +17,12 @@ contextBridge.exposeInMainWorld('trailbreakDesktop', {
   fullScreen: (on) => ipcRenderer.send('full-screen', !!on),
   isFullScreen: () => ipcRenderer.sendSync('is-full-screen'),
   onFullScreen: (cb) => { ipcRenderer.on('full-screen', (_e, on) => cb(!!on)); },
+  // the bar the page draws on the window (src/ui/WindowBar.js): Windows' own buttons on it in the page's colour, the app's
+  // menu opened at a place on the page, and the window put away or closed
+  barColour: (colour) => ipcRenderer.send('bar-colour', String(colour)),
+  windowMenu: (x, y) => ipcRenderer.send('window-menu', Number(x) || 0, Number(y) || 0),
+  minimize: () => ipcRenderer.send('window-minimize'),
+  quit: () => ipcRenderer.send('window-close'),
   // how many frames a second the screen the window is on shows
   displayHz: () => ipcRenderer.invoke('display-hz'),
   // the PC's graphics cards ([{ vendor, device, active }]), and Windows' own settings page for them

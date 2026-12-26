@@ -1,7 +1,7 @@
 // The garage's 3D view: one truck on a concrete floor under workshop lights (or, choosing a car, in a showroom:
 // ShowroomStage), in its own small renderer. Drag to turn it around (or it turns slowly on its own), wheel or pinch
 // to come closer. Renders only when something changed.
-import { built } from '../render/Warm.js';
+import { built, drawKinds, settled } from '../render/Warm.js';
 import * as THREE from 'three';
 import { TruckModel } from '../render/TruckModel.js';
 import { buildShowroom } from './ShowroomStage.js';
@@ -158,10 +158,17 @@ export class GaragePreview {
    * and its graphics process stood still until they were, for so long on a slow machine that the card was taken away): some graphics drivers (a software renderer's, all of it) do the rest of a shader's work at its first draw, and the
    * shadows' own shaders are made only then.
    */
-  prime() {
+  async prime() {
     if (!this.model) return;
-    this.warming = false; this.dirty = true;
+    // (a few things at a time, each lot waited for, and the whole picture last: in one go it was ten seconds' work for a
+    // slow card: render/Warm.js drawKinds)
+    const gl = this.renderer.getContext();
+    this.warming = true;                                 // (nothing else draws it meanwhile)
+    this.aim();
+    try { await drawKinds(this.scene, this.camera.layers.mask, () => this.renderer.render(this.scene, this.camera), () => settled(gl)); } finally { this.warming = false; }
+    this.dirty = true;
     this.frame(0);
+    await settled(gl);
   }
 
   /** Frame the whole truck, whatever the shape of the view: its bounding sphere in the narrower field of view. */
@@ -189,6 +196,12 @@ export class GaragePreview {
     if (this.spin) { this.yaw += dt * 0.25; this.dirty = true; }
     if (!this.dirty || !this.model || this.warming) return;
     this.dirty = false;
+    this.aim();
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  /** The camera where the view has been turned to. */
+  aim() {
     if (this.fitR) {
       const v = THREE.MathUtils.degToRad(this.camera.fov), h = 2 * Math.atan(Math.tan(v / 2) * this.camera.aspect);
       this.dist = this.fitR / Math.sin(Math.min(v, h) / 2) * 0.7;
@@ -196,7 +209,6 @@ export class GaragePreview {
     const c = this.camera, y = this.focusY || 0.8;
     c.position.set(Math.sin(this.yaw) * Math.cos(this.pitch) * this.dist, y + Math.sin(this.pitch) * this.dist, Math.cos(this.yaw) * Math.cos(this.pitch) * this.dist);
     c.lookAt(0, y, 0);
-    this.renderer.render(this.scene, c);
   }
 
   dispose() {
