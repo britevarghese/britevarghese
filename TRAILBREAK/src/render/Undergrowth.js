@@ -9,7 +9,7 @@
 // pressed flat by the wheels: a truck drives through them.
 import * as THREE from 'three';
 import { plantsIn, CHUNK, PER, KINDS } from '../world/Plants.js';
-import { TRACK_UNIFORMS } from './TrackMap.js';
+import { TRACK_UNIFORMS, TRACK_GLSL } from './TrackMap.js';
 import { lookOver } from './View.js';
 
 /** How far out (m) they are drawn, by graphics level, and what share of them. */
@@ -207,6 +207,7 @@ uniform vec2 uCentre;
 uniform highp sampler2D uTrkMap;
 uniform vec4 uTrkWin;
 uniform float uTrkSpan;
+${TRACK_GLSL}
 varying float vUp;`)
         .replace('#include <project_vertex>', `
 vec3 root = instanceMatrix[3].xyz;
@@ -230,7 +231,7 @@ if (dist < 45.0) {
     for (int i = 0; i < 5; i++) {
       vec2 o = i == 0 ? vec2(0.0) : 0.28 * vec2(i < 3 ? 1.0 : -1.0, i == 1 || i == 3 ? 1.0 : -1.0);
       vec4 tm = textureLod(uTrkMap, (wp + o) / uTrkSpan, 0.0);
-      if (tm.r > 0.04) { float f = smoothstep(0.04, 0.3, tm.r); if (f > flat_) { flat_ = f; away = (tm.ba / tm.r * 2.0 - 1.0); } }
+      if (tm.r > 0.04) { float f = smoothstep(0.04, 0.3, tm.r); if (f > flat_) { flat_ = f; away = trkDir(tm) * max(0.15, trkClean(tm)); } }
     }
     flat_ *= 1.0 - smoothstep(35.0, 45.0, dist);
   }

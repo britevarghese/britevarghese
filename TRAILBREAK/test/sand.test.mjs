@@ -62,3 +62,16 @@ test('a rut in dry sand runs down to as steep as sand lies; damp sand holds its 
   for (let t = 0; t < 8; t += 1 / 60) { dry.settle(1 / 60, [], () => 0, () => 0.16); damp.settle(1 / 60, [], () => 0); }
   assert.ok(steep(dry) < 0.19, `${steep(dry).toFixed(2)} m down one cell`); assert.ok(dry.get(8, 8) > 0.1, 'a groove still'); assert.ok(steep(damp) > 0.25);
 });
+
+test('a tyre\'s lugs are printed by how far it has rolled: one after another round any bend, wherever on the map', async () => {
+  const { TrackMap, LUG, ROLL } = await import('../src/render/TrackMap.js'); assert.ok(Math.abs(ROLL / LUG - Math.round(ROLL / LUG)) < 1e-9 && ROLL < 8);
+  const T = new TrackMap(64), x0 = 713.3, z0 = -905.7, R = 9, step = 0.13; T.follow(x0, z0);
+  let was = null, s = 0;
+  for (let k = 0; k < 90; k++) {
+    const a = k * step / R, x = x0 + R * (Math.cos(a) - 1), z = z0 + R * Math.sin(a); T.n = 0; T.wheel('w', x, z, -Math.sin(a), Math.cos(a), 0.3, SURFACES[SURFACE.SAND], 0, 0.1);
+    if (!T.n) continue;
+    const from = T.dir.array[1], way = T.dir.array[0]; if (was !== null) { const on = ((from - was) % ROLL + ROLL) % ROLL; assert.ok(Math.abs(on - step) < 0.004, `${on.toFixed(3)} m on from the last strip`); }
+    assert.ok(Math.abs(Math.cos(way) + Math.sin(a)) < 1e-5 && Math.abs(Math.sin(way) - Math.cos(a)) < 1e-5); was = from; s++;
+  }
+  assert.ok(s > 80);
+});

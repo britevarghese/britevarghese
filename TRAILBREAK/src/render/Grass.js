@@ -13,7 +13,7 @@ import { DeformGrid } from '../world/Deform.js';
 import { GAUGE, RUT, VERGE_OUT } from '../world/Worn.js';
 import { vnoise } from '../world/Noise.js';
 import { tn } from '../world/Bedrock.js';
-import { TRACK_UNIFORMS } from './TrackMap.js';
+import { TRACK_UNIFORMS, TRACK_GLSL } from './TrackMap.js';
 import { Undergrowth } from './Undergrowth.js';
 import { lookOver } from './View.js';
 
@@ -153,6 +153,7 @@ uniform vec2 uCentre;
 uniform highp sampler2D uTrkMap;
 uniform vec4 uTrkWin;
 uniform float uTrkSpan;
+${TRACK_GLSL}
 ${G ? 'uniform highp sampler2DArray uGC;' : ''}
 varying vec3 vGrass;
 varying float vT;`)
@@ -190,13 +191,12 @@ transformed.z += sin(uTime * 2.3 + aPos.z * 0.33 + aPos.x * 0.17) * 0.05 * k * h
     vec4 t3 = textureLod(uTrkMap, tq + e.xy, 0.0), t4 = textureLod(uTrkMap, tq + e.yx, 0.0);
     if (t1.r > tm.r) tm = t1; if (t2.r > tm.r) tm = t2; if (t3.r > tm.r) tm = t3; if (t4.r > tm.r) tm = t4;
     if (tm.r > 0.04) {
-      vec2 dv = tm.ba / tm.r * 2.0 - 1.0;
-      vec2 dir = dv / max(length(dv), 1e-3);
+      vec2 dir = trkDir(tm);
       float f = smoothstep(0.04, 0.4, tm.r) * (1.0 - smoothstep(30.0, 40.0, dist));
       transformed.xz += dir * f * 0.6 * aT * hgt;
       transformed.y = mix(transformed.y, aPos.y + aT * 0.03, f * 0.92);
       // (torn out where a tyre spun or slid on it, its print smeared: render/Terrain.js shows the soil there)
-      float torn = (1.0 - smoothstep(0.25, 0.6, length(dv))) * smoothstep(0.35, 0.6, tm.r) * (1.0 - smoothstep(30.0, 40.0, dist));
+      float torn = (1.0 - smoothstep(0.25, 0.6, trkClean(tm))) * smoothstep(0.35, 0.6, tm.r) * (1.0 - smoothstep(30.0, 40.0, dist));
       transformed.y = mix(transformed.y, aPos.y - 0.06, torn);
     }
   }

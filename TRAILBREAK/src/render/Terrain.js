@@ -23,7 +23,7 @@ import { WornTracks, GAUGE, RUT, VERGE_OUT, RIPPLE, RIPPLE_H } from '../world/Wo
 import { BEDROCK_GLSL, tn } from '../world/Bedrock.js';
 import { vnoise } from '../world/Noise.js';
 import { TEA_ROW, TEA_RANGE } from './Tea.js';
-import { TRACK_UNIFORMS } from './TrackMap.js';
+import { TRACK_UNIFORMS, TRACK_GLSL, LUG } from './TrackMap.js';
 import { BLADES } from './Grass.js';
 import { WEATHER_UNIFORMS } from './Weather.js';
 import { LIGHT_DIR, SKY_GAIN } from './Sky.js';
@@ -400,6 +400,7 @@ uniform vec3 uMudAvg;
 uniform vec3 uVerge;
 uniform float uGrassy;
 uniform highp sampler2D uTrkMap;
+${TRACK_GLSL}
 uniform vec4 uTrkWin;
 uniform float uTrkSpan;
 uniform vec4 uTrkL[NLAYERS];
@@ -805,19 +806,24 @@ ${G ? `
         vec4 L = vec4(0.0);
         for (int j = 0; j < 4; j++) { if (j >= gn) break; L += uTrkL[int(gL[j])] * max(0.0, hs[j] - top + 0.16); }
         L /= sum;
-        vec2 dv = tm.ba / tm.r * 2.0 - 1.0;
-        float clean = clamp(length(dv), 0.0, 1.0);
-        vec2 dir = dv / max(length(dv), 1e-3);
+        // (which way, how far and how clean by its nearest pixel alone, carried on from that pixel's middle: read between two, where
+        // the back tyre's print lies over the front one's, the two distances mixed ran the lugs together into dots)
+        vec2 tz = vec2(textureSize(uTrkMap, 0)), tp = tuv * tz;
+        vec4 tk = texelFetch(uTrkMap, ivec2(mod(floor(tp), tz)), 0); if (tk.r < 0.04) tk = tm;
+        float clean = clamp(trkClean(tk), 0.0, 1.0);
+        vec2 dir = trkDir(tk);
         float ac = clamp(tm.g / tm.r * 2.0 - 1.0, -1.0, 1.0);
         // the lugs: chevrons down the middle of the tread, 11 cm apart, staggered blocks on its shoulders
         float sh = smoothstep(0.55, 0.65, abs(ac));
-        // (along the way it rolled from the window's corner, not the world's: kilometres out a sine of the distance in
-        // lugs has no precision left)
-        float ph = fract(dot(vWPos.xz - uTrkWin.xy, dir) / 0.11 + abs(ac) * 0.45 * (1.0 - sh) + sh * 0.5);
+        // (by how far the tyre had rolled: they follow it round a bend)
+        float ph = fract((trkRolled(tk) + dot((fract(tp) - 0.5) * uTrkSpan / tz.x, dir)) / ${LUG} + abs(ac) * 0.45 * (1.0 - sh) + sh * 0.5);
         float sn = sin(6.2832 * ph), lt = clamp(sn * 1.25 + 0.5, 0.0, 1.0);
         float lug = lt * lt * (3.0 - 2.0 * lt);
         float dLug = 6.0 * lt * (1.0 - lt) * 1.25 * 6.2832 * cos(6.2832 * ph) / 0.11;
         float la = (1.0 - smoothstep(0.012, 0.04, tpx)) * clean * st;
+        // (dry sand crumbles as the lug leaves it: a soft print, broken here and there)
+        float crumb = 0.0; for (int j = 0; j < 4; j++) { if (j >= gn) break; if (gL[j] == uSand) crumb += max(0.0, hs[j] - top + 0.16) / sum; }
+        if (crumb > 0.0) { float s1 = 0.5 + 0.5 * sn, br = 0.45 + 0.55 * smoothstep(0.25, 0.6, tn(vWPos.xz * 4.7)); lug = mix(lug, s1 * br, crumb); dLug = mix(dLug, 3.1416 * cos(6.2832 * ph) / 0.11 * br * 0.8, crumb); }
         // (the walls: how hard the ground was pressed a pixel to either side)
         float ex = 1.0 / float(textureSize(uTrkMap, 0).x);
         float gx = texture(uTrkMap, tuv + vec2(ex, 0.0)).r - texture(uTrkMap, tuv - vec2(ex, 0.0)).r;
@@ -827,7 +833,7 @@ ${G ? `
         float tl = length(tyreTilt);
         if (tl > 0.8) tyreTilt *= 0.8 / tl;
         vec3 press = mix(vec3(1.0 - L.x), vec3(1.0 - L.x * 0.55, 1.0 - L.x * 0.75, 1.0 - L.x * 1.5), L.w);
-        alb *= mix(vec3(1.0), press, st) * (1.0 - 0.26 * lug * la * step(0.001, L.y));
+        alb *= mix(vec3(1.0), press, st) * (1.0 - mix(0.26, 0.13, crumb) * lug * la * step(0.001, L.y));
         // turf torn up where a tyre spun or slid on it (its print smeared): the soil under it, damp and dark
         // (render/Grass.js takes the blades away there)
         float torn = L.w * st * (1.0 - smoothstep(0.25, 0.6, clean)) * smoothstep(0.35, 0.6, tm.r);

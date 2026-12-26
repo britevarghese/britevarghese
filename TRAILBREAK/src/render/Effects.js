@@ -738,7 +738,7 @@ export class Effects {
         st.mist -= 1;
         const c = shade(), v = Math.min(5, 0.3 * tread + 0.4 * Math.abs(slide));
         this.spawn(hubX - headX * r * dir + rnd(0.25), hubY - r * 0.2, hubZ - headZ * r * dir + rnd(0.25), fx * 0.5 - headX * dir * v * Math.random() + rnd(0.7), 1 + 1.5 * Math.random(), fz * 0.5 - headZ * dir * v * Math.random() + rnd(0.7),
-          0.28 + 0.3 * Math.random(), 1.6 + 1.8 * Math.random(), [c[0] * 1.1 + 0.02, c[1] * 1.1 + 0.02, c[2] * 1.1 + 0.02], 0.26, 0.9, 1.1, -0.12, KIND.PUFF);
+          0.28 + 0.3 * Math.random(), 1.6 + 1.8 * Math.random(), [c[0] * 1.1 + 0.02, c[1] * 1.1 + 0.02, c[2] * 1.1 + 0.02], 0.19, 0.9, 1.1, -0.12, KIND.PUFF);
       }
     }
     // and downhill: dry sand lies no steeper than about 33 degrees, and stirred on anything near it, it runs
