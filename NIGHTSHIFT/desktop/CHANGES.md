@@ -1,3 +1,11 @@
+## 1.5.0
+
+- **Running looks like running.** It was a row of jumps, up and down 26 cm at every stride; now it's 5, upright, feet planted.
+- **Clothes and hair move:** mundus, sarees, kurtas, plaits and loose hair swing, billow and settle as people move.
+- **On foot you can stand on things:** kerbs and steps are stepped, low walls and cars stood on, walls climbed with your hands on top. A running jump keeps its speed.
+- **People stand up straight,** heads over shoulders. Women in sarees have a whole neck, and eyes.
+- **Clothes at their full detail:** proper collars, cuffs and folds.
+
 ## 1.4.4
 
 - **The headscarf** sits close under the chin and falls over the shoulders in soft folds.

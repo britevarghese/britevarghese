@@ -609,7 +609,8 @@ export class Human {
     if (wm > 0.001 && far > 0) { const stride = far / wm * ((this.thigh + this.shin) / 0.765);   // (as long as their legs, beside those it was made for)
       if (leap) { const g = this.gait ?? 0, to = g > 0.17 && g <= 0.67 ? 0.42 : 0.92, d = ((to - g + 1.5) % 1) - 0.5; this.gait = (g + d * (1 - Math.exp(-dt * 9)) + 1) % 1; } else this.gait = ((this.gait ?? Math.random()) + clamp(v / stride, 0.45, 2.1) * dt) % 1; }
     for (const [a, w] of [[A.walk, wWalk], [A.jog, wJog], [A.sprint, wSprint]]) if (a) { a.setEffectiveTimeScale(0); a.time = (this.gait || 0) * a.getClip().duration; setW(a, w * m, 0); }
-    if (A.jumpLoop) { if (jl && !A.jumpLoop.isRunning()) { A.jumpLoop.reset().play(); } A.jumpLoop.setEffectiveWeight(jl ? 1 : 0); }
+    // (played as an action of its own - climbing - it's the actions' to weigh: set to nothing here, nobody had them, and the arms shot out)
+    if (A.jumpLoop && !F.some((f) => f.a === A.jumpLoop)) { if (jl && !A.jumpLoop.isRunning()) { A.jumpLoop.reset().play(); } A.jumpLoop.setEffectiveWeight(jl ? 1 : 0); }
     this.mixer.update(dt);
   }
 
