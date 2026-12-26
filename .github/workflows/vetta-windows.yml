@@ -40,6 +40,11 @@ jobs:
       - name: Install the build tools
         run: npm ci
 
+      - name: The updater, by itself
+        run: |
+          node test/update.test.cjs
+          if ($LASTEXITCODE) { throw 'the updater is wrong' }
+
       - name: Build the installer
         id: build
         run: |
@@ -92,6 +97,21 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      - name: Update it, as the game does itself
+        run: |
+          # (this version put over itself, quietly, with the game running: it closes, is replaced, and starts again by itself; the saves stay)
+          $exe = '${{ steps.install.outputs.exe }}'; $setup = '${{ steps.build.outputs.setup }}'; $dir = Split-Path $exe
+          Set-Content -Path (Join-Path $dir 'resources\game\old.txt') -Value 'of the old one'
+          Start-Process -FilePath $setup -ArgumentList '--updated', '/S', '--force-run' -Wait
+          for ($i = 0; $i -lt 120 -and -not (Get-Process VETTA -ErrorAction SilentlyContinue); $i++) { Start-Sleep 1 }
+          $on = Get-Process VETTA -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $on) { throw 'it did not start again after the update' }
+          if ($on.Path -and $on.Path -ne $exe) { throw "started from $($on.Path), not $exe" }
+          if (Test-Path (Join-Path $dir 'resources\game\old.txt')) { throw 'the old one was not replaced' }
+          if (-not (Test-Path "$env:APPDATA\VETTA")) { throw 'and the saves went with it' }
+          Get-Process VETTA -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 5
+          Write-Host 'updated in place, and started again by itself'
+
       - name: Uninstall it
         run: |
           $dir = Split-Path '${{ steps.install.outputs.exe }}'
@@ -115,7 +135,7 @@ jobs:
           $notes = @"
           **വേട്ട - the hunt.** An open-world crime story on the real roads of Kerala, in Malayalam, with English subtitles.
 
-          **Download ``VETTA-Setup-$v.exe`` below and run it.** For Windows 10 and 11 (64-bit). The whole game is in it: it plays with no internet, and never uses any. No administrator needed.
+          **Download ``VETTA-Setup-$v.exe`` below and run it.** For Windows 10 and 11 (64-bit). The whole game is in it: it plays with no internet. The only thing it uses the internet for is to look for a newer version of itself (*Settings > Gameplay > Updates*, where that can be switched off). No administrator needed.
 
           ### New in $v
 

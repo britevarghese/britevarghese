@@ -10,6 +10,8 @@ const { app, BrowserWindow, Menu, dialog, ipcMain, protocol, session, shell } = 
 const path = require('path');
 const fs = require('fs');
 const files = require('./files');
+const { spawn } = require('child_process');
+const { Updates } = require('./update');
 
 /** Where the game's files are: next to the app once installed (resources/game), the repository's when run from it. */
 const GAME = app.isPackaged ? path.join(process.resourcesPath, 'game') : path.join(__dirname, '..');
@@ -56,6 +58,15 @@ ipcMain.on('quit', (e) => { if (from(e)) app.quit(); });
 ipcMain.on('full-screen', (e, on) => { const w = from(e); if (w && w.isFullScreen() !== !!on) w.setFullScreen(!!on); });
 ipcMain.on('is-full-screen', (e) => { e.returnValue = !!from(e)?.isFullScreen(); });
 ipcMain.on('version', (e) => { e.returnValue = app.getVersion(); });
+// a newer version (update.js). It has a session of its own to ask by, and what it can be told to do is only this
+let updates = null;
+const updater = () => (updates ||= new Updates({
+  have: app.getVersion(), dir: path.join(app.getPath('temp'), 'VETTA-update'), tell: (s) => { if (win && !win.isDestroyed()) win.webContents.send('update', s); },
+  fetch: (url, o) => session.fromPartition('vetta-update', { cache: false }).fetch(url, o),
+  // (quietly, into the folder it's in, and the game started again when it's done; it waits for this one to close)
+  run: (file) => { if (!app.isPackaged || process.platform !== 'win32') throw new Error('not installed'); spawn(file, ['--updated', '/S', '--force-run'], { detached: true, stdio: 'ignore' }).unref(); setTimeout(() => app.quit(), 700); },
+}));
+for (const k of ['check', 'get', 'cancel', 'install']) ipcMain.handle(`update-${k}`, async (e) => { if (!from(e)) return null; const u = updater(); await u[k](); return u.state; });
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
@@ -69,7 +80,7 @@ else {
     S.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (_d, done) => done({ cancel: true }));
     const MAY = new Set(['pointerLock', 'fullscreen', 'keyboardLock', 'screen-wake-lock']);
     S.setPermissionRequestHandler((_w, what, done) => done(MAY.has(what))); S.setPermissionCheckHandler((_w, what) => MAY.has(what));
-    open();
+    open(); if (app.isPackaged) updater().tidy();
   });
   app.on('window-all-closed', () => app.quit());
   app.on('before-quit', () => session.defaultSession?.flushStorageData());

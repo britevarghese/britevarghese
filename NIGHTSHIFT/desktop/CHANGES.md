@@ -1,3 +1,19 @@
+## 1.7.0
+
+- **It updates itself.** *Settings > Gameplay > Updates*: look for a newer version, download it while you play, one click to install. This is the last one you need to fetch by hand.
+- **A proper Thar.** The old model was torn and had no windscreen, even close up. The new one has glass, seats and a dashboard.
+- **Real engines.** Every vehicle plays a real engine at its own speed: a Swift's in the Dzire, a Pulsar, a Bullet, an autorickshaw, a diesel in the jeeps, a bus. No more humming. The cars around you have theirs too.
+- **No more black screen** after hitting somebody or getting out of a car.
+- **Crashes dent, they don't end the drive.** A car still goes after ten crashes; it used to be stuck at walking pace.
+- **Bikes have no reverse gear.** They lean the way a rider leans them. Nose-in to a wall? Hold the brake and you push it back with your feet.
+- **Everybody on their seat.** No heads through the auto's roof, no driver in the Dzire's boot, no half a man floating over a scooter.
+- **Nobody inside anything:** people, bikes and cars keep out of walls, poles and each other.
+- **Stuck on a ledge?** Try forward and back: the car heaves itself off. It used to stay there for good.
+- **Other people's cars dent too,** where they're hit.
+- **More people come out of their doors,** also in the middle of Thalassery, where nobody ever did.
+- **Cheat codes.** Press ` (left of 1) or open CHEAT CODES in the pause menu: money, health, stars, weather, any vehicle, any town.
+- Cars change gear by how hard you press, instead of always revving high.
+
 ## 1.6.0
 
 - **Everybody has a life.** Each house in Kerala has its family: names, ages, jobs, children, grandparents, somebody in the Gulf. The same people live there every day.

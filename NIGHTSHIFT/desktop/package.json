@@ -1,7 +1,7 @@
 {
   "name": "vetta-desktop",
   "productName": "VETTA",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "VETTA: Kannur Nights, an open-world crime story on the real roads of Kerala",
   "author": "VETTA",
   "license": "UNLICENSED",
@@ -22,7 +22,7 @@
     "productName": "VETTA",
     "copyright": "VETTA. Map data (c) OpenStreetMap contributors; models, sounds and voices by their authors: see CREDITS.txt",
     "directories": { "output": "dist", "buildResources": "build" },
-    "files": ["main.js", "preload.js", "files.js", "package.json", "build/icon.png"],
+    "files": ["main.js", "preload.js", "files.js", "update.js", "package.json", "build/icon.png"],
     "extraResources": [
       { "from": "../public", "to": "game/public", "filter": ["**/*", "!sw.js"] },
       { "from": "../src", "to": "game/src" },
