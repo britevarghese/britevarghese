@@ -141,7 +141,10 @@ export class Pedestrians {
   // A child by the hand of whoever it's with: at their side away from the road, step for step. Its own speed, or null: it isn't
   // (each walking by itself, a boy of six was thirty metres behind his mother by the corner)
   _led(p, dt) {
-    const m = p.mate; if (!p.who.child || !m || m.who.child || m.down || m.flee || m.fight || p.down || p.flee || m.x === 0 || p.stand) return null;
+    // (lost whoever had them, and not running: they wait there, and are home by the time nobody's looking)
+    const m = p.mate; if (p.handS !== undefined && !m && !p.flee && !p.stand) { p.board = p.walkTo = p.crossing = p.kerb = null; p.stand = { x: p.x, z: p.z, yaw: p.yaw, talk: false, kind: 'waits' }; p.ox = p.oz = 0; }
+    if (p.stand?.kind === 'waits' && p.who.child && p.d > 14) p.goT = true;
+    if (!p.who.child || !m || m.who.child || m.down || m.flee || m.fight || p.down || p.flee || m.x === 0 || p.stand) return null;
     // which side: away from the road; over it, the side the traffic doesn't come from first, or as they were
     const X = m.seg?.cross, sx = Math.cos(m.yaw), sz = -Math.sin(m.yaw); let s = p.handS ?? 1; if (X && !m.crossing && !m.board) s = sx * X.nx + sz * X.nz > 0 ? -1 : 1; p.handS = s; p.handK = (p.handK ?? s) + (s - (p.handK ?? s)) * Math.min(1, dt * 2.5);
     const x = m.x + sx * 0.5 * p.handK - Math.sin(m.yaw) * 0.06, z = m.z + sz * 0.5 * p.handK - Math.cos(m.yaw) * 0.06, dx = x - p.x, dz = z - p.z, l = hyp(dx, dz), v = p.x === 0 ? 1e9 : Math.min(l / Math.max(dt, 1e-3), 1.2 + l * 3.5), k = l > 1e-4 ? Math.min(1, v * dt / l) : 0;
