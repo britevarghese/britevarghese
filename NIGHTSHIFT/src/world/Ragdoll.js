@@ -95,6 +95,8 @@ export class Ragdoll {
   }
 
   get hips() { return this.p[0]; }
+  /** The whole of it a little to one side, lying still or not. */
+  shift(dx, dz) { for (const L of [this.p, this.q]) for (const v of L) { v.x += dx; v.z += dz; } }
 
   // aim the bones along the particles (the group follows the hips)
   pose(yaw) {

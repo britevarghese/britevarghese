@@ -337,8 +337,9 @@ export class Pedestrians {
   _outOf(p, dt) {
     const T = (this._oq ||= []), y = this._py(p), r = 0.21; let mx = 0, mz = 0; const push = (cx, cz, cos, sin, hx, hz) => { const dx = p.x + mx - cx, dz = p.z + mz - cz, lx = dx * cos - dz * sin, lz = dx * sin + dz * cos, a = hx + r - Math.abs(lx), b = hz + r - Math.abs(lz); if (!(a > 0 && b > 0)) return; const u = a < b ? (Math.sign(lx) || 1) * a : 0, v = a < b ? 0 : (Math.sign(lz) || 1) * b; mx += u * cos + v * sin; mz += -u * sin + v * cos; };
     if (this.collision) for (const c of this.collision.query(p.x - 0.5, p.z - 0.5, p.x + 0.5, p.z + 0.5, T)) if (c.kind !== 'none' && !c.off && !c.broken && c.h > y + 0.5 && !((c.y0 ?? -1e9) > y + 1.7) && !(c.gate && p.board)) push(c.cx, c.cz, c.cos, c.sin, c.hx, c.hz);
-    for (const c of this.traffic || []) if (Math.abs(c.x - p.x) < 7 && Math.abs(c.z - p.z) < 7 && (c.v || 0) < 1.5 && Math.abs((c.y || y) - y) < 1.5) { const s = c.spec; push(c.x, c.z, Math.cos(c.yaw), Math.sin(c.yaw), (s?.w || 1.7) / 2, (s?.l || 4.2) / 2); }
+    for (const c of this.traffic || []) if (Math.abs(c.x - p.x) < 7 && Math.abs(c.z - p.z) < 7 && ((c.v || 0) < 1.5 || (p.down && c.state !== 'drive')) && Math.abs((c.y || y) - y) < 1.5) { const s = c.spec; push(c.x, c.z, Math.cos(c.yaw), Math.sin(c.yaw), (s?.w || 1.7) / 2, (s?.l || 4.2) / 2); }
     const l = hyp(mx, mz); if (l < 0.02) return; const k = Math.min(1, 2.4 * dt / l); mx *= k; mz *= k; p.x += mx; p.z += mz;
+    if (p.down) { const D = p.down; if (D.rag) D.rag.shift(mx, mz); D.x += mx; D.z += mz; return; }   // (lying where a bus has come to stand: out from under it)
     if (p.flee) { p.flee.x = p.x; p.flee.z = p.z; } else if (p.fight) { p.fight.x = p.x; p.fight.z = p.z; } else if (p.stand) { p.stand.x = p.x; p.stand.z = p.z; } else { p.ox = (p.ox || 0) + mx; p.oz = (p.oz || 0) + mz; }
   }
   // what a falling body meets: walls and poles, and the cars and bikes about, one lying down too (not the one just fallen off, for a moment)
@@ -743,7 +744,7 @@ export class Pedestrians {
       D.x = R.hips.x; D.z = R.hips.z; D.y = R.hips.y; D.landed = R.landed;
       if (!D.thud && R.landed) { D.thud = true; bus.emit('ped:land', { x: D.x, z: D.z, speed: hyp(D.vx, D.vz) }); }
       if (R.still) D.rest += dt;
-      p.x = D.x; p.z = D.z; p.d = d;
+      p.x = D.x; p.z = D.z; p.d = d; if (D.landed && D.t > 0.8 && d < 75 && p.fy === undefined) this._outOf(p, dt);
       if ((D.rest > 25 && d > 40) || d > 200) { this._gone(p, i); return true; }
       return false;
     }

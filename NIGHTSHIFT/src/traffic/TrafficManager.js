@@ -236,6 +236,13 @@ export class TrafficManager {
     this.cars.push(car);
   }
 
+  // on its line again, from where it really stands and the way it faces: along it and beside it, not back on to it at once (snapped there, up to three metres to a
+  // side, it stood in whoever was there already)
+  _fromHere(c) {
+    const P = c.phys?.s; if (!P || !c.path) return; for (let k = 0; k < 2; k++) { c.path.sample(c.s, tmp); c.s = clamp(c.s + clamp((P.x - tmp.x) * tmp.dx + (P.z - tmp.z) * tmp.dz, -5, 5), 0, c.path.length); }
+    c.path.sample(c.s, tmp); const dx = P.x - tmp.x, dz = P.z - tmp.z, lat = dz * tmp.dx - dx * tmp.dz; if (Math.abs(lat) > 6 || Math.abs(dx * tmp.dx + dz * tmp.dz) > 3) return;
+    c.lat = lat; let a = P.yaw - Math.atan2(tmp.dx, tmp.dz); while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; c.skew = Math.abs(a) < 1.2 ? a : 0;
+  }
   _place(car) {
     car.path.sample(car.s, tmp);
     let px = tmp.x, pz = tmp.z, dx = tmp.dx, dz = tmp.dz;
@@ -251,7 +258,7 @@ export class TrafficManager {
       if (L > h) { px = (fx + _ax.x) / 2; pz = (fz + _ax.z) / 2; dx = ux / L; dz = uz / L; }
     }
     car.x = px - dz * car.lat; car.z = pz + dx * car.lat;
-    car.yaw = Math.atan2(dx, dz);
+    car.yaw = Math.atan2(dx, dz) + (car.skew || 0);
     if (this.world.kerala) {
       // the streamed terrain has hills: ride on it, nose up / down with the slope (a lane on a road with no bridge
       // never climbs onto a flyover above it, even a car just spawned under one)
@@ -408,6 +415,8 @@ export class TrafficManager {
       // (nor through one that's on its way itself, but rides its line without a body of its own, as the two-wheelers do: the car gives way, and it a little too)
       const q = this._pushOut(a, o); if (q && o.state === 'drive' && o.path) { o.path.sample(o.s, tmp); o.lat = (o.lat || 0) + clamp((q.nx * tmp.dz - q.nz * tmp.dx) * q.best * 0.6, -0.1, 0.1); }
     }
+    // (a two-wheeler that's down slides clear of those standing about it: thrown under a car waiting in a queue, it stayed there)
+    for (let i = 0; i < this.cars.length; i++) { const o = this.cars[i]; if (!o.spec?.bike || (o.state !== 'wreck' && o.state !== 'knocked') || o.incident || o.dist > 130) continue; for (let j = 0; j < this.cars.length; j++) { const a = this.cars[j]; if (a === o || a.state === 'hoisted' || (a.spec?.bike && a.state !== 'drive' && a.id < o.id) || Math.abs(a.x - o.x) > 8 || Math.abs(a.z - o.z) > 8 || Math.abs((a.y || 0) - (o.y || 0)) > 1.5) continue; const q = this._gapVec(o, a); if (!q) continue; const m = Math.min(q.best, 2.5 * dt), S = o.s2 || o; o.x += q.nx * m; o.z += q.nz * m; if (S !== o) { S.x = o.x; S.z = o.z; } } }
     // collisions with dynamic vehicles
     for (let _u8 = 0; _u8 < dynamic.length; _u8++) { const v = dynamic[_u8];
       const vs = v.physics.s;
@@ -712,10 +721,10 @@ export class TrafficManager {
       const both = Math.abs(aA - bA) < 1 ? (a.id > b.id ? a : b) : aA > bA ? a : b;
       let hold = a.jamHold && b.jamGo ? a : b.jamHold && a.jamGo ? b : aSeesB && !bSeesA ? a : bSeesA && !aSeesB ? b : both;
       // (the same one till they're apart: chosen afresh each time, first one gave way and then the other, and neither came out; after six seconds without getting anywhere, the other)
-      const P = a.sep?.o === b ? a.sep : (a.sep = { o: b, who: hold, t: 0, last: 0 }); if (now - P.last > 1) { P.who = hold; P.t = 0; } P.last = now; if ((P.t += dt) > 6) { P.t = 0; P.who = P.who === a ? b : a; } hold = P.who;
+      const P = a.sep?.o === b ? a.sep : (a.sep = { o: b, who: hold, t: 0, last: 0 }); if (now - P.last > 1) { P.who = hold; P.t = 0; } P.last = now; if ((P.t += dt) > 6) { P.t = 0; P.who = P.who === a ? b : a; } hold = P.who; if (a.path === b.path && !a.phys && !b.phys && Math.abs(a.s - b.s) > 0.6) hold = P.who = a.s < b.s ? a : b;   // (one behind the other in a line of them: always the one behind)
       hold.blockT = 0.5; hold.v = Math.min(hold.v, 0.5);
       // (and one that only follows its line comes back out along it, as slowly as it went in: held where it was, it stood in the other)
-      if (!hold.phys && hold.path && hold.s > 0.5) { hold.v = 0; hold.s = Math.max(0, hold.s - 1.8 * dt); this._place(hold); }
+      if (!hold.phys && hold.path && hold.s > 0.5) { hold.v = 0; const d = Math.min(hold.s, 1.8 * dt), B = hold.bk; hold.s -= d; if (B) { B.x -= Math.sin(B.yaw) * d; B.z -= Math.cos(B.yaw) * d; hold.x = B.x; hold.z = B.z; } else this._place(hold); }   // (a two-wheeler's place is its own body's: that has to come back too)
       // (still in it after a moment: the held one backs off a couple of metres, or if it's got no room behind it the
       // other does. A bus on a tight left into a narrow street in Thalassery and the car waiting at its mouth, each in
       // the other's way, stood one in the other half a minute)
@@ -771,6 +780,15 @@ export class TrafficManager {
   // two oriented boxes (x/z): if a overlaps the stopped o, move a out along the shallowest axis and take away its
   // velocity into o
   _pushOut(a, o) {
+    const q = this._gapVec(a, o); if (!q) return null; const { nx, nz, best } = q;
+    const S = a.phys.s;
+    S.x += nx * best; S.z += nz * best; a.x = S.x; a.z = S.z;
+    const vn = S.vx * nx + S.vz * nz;
+    if (vn < 0) { S.vx -= vn * nx; S.vz -= vn * nz; }
+    return q;
+  }
+  // the shortest way for a out of o: { nx, nz, best (how far) }, or null
+  _gapVec(a, o) {
     const box = (c) => ({ w: (c.spec.w || 1.8) / 2, l: (c.spec.l || 4.5) / 2, cs: Math.cos(c.yaw), sn: Math.sin(c.yaw) });
     const A = box(a), B = box(o), dx = a.x - o.x, dz = a.z - o.z;
     let best = Infinity, nx = 0, nz = 0;
@@ -780,10 +798,6 @@ export class TrafficManager {
       if (!(pen > 0)) return null;
       if (pen < best) { best = pen; nx = ux * Math.sign(d || 1); nz = uz * Math.sign(d || 1); }
     }
-    const S = a.phys.s;
-    S.x += nx * best; S.z += nz * best; a.x = S.x; a.z = S.z;
-    const vn = S.vx * nx + S.vz * nz;
-    if (vn < 0) { S.vx -= vn * nx; S.vz -= vn * nz; }
     return { nx, nz, best };
   }
 
@@ -828,7 +842,7 @@ export class TrafficManager {
     // (put back on its lane there and then, and kept to the traffic model a moment: within the physics' range the next
     // frame made it a new body where it stood, so a car run wide into a wall stayed against it for good, its place
     // on its lane running on ahead at 8 m/s)
-    if (hyp(tmp.x - tmp.dz * c.lat - s.x, tmp.z + tmp.dx * c.lat - s.z) > 3 || c.offT > 1.5) { c.phys = c.wy = null; c.offT = 0; c.kinT = 2; this._place(c); }
+    if (hyp(tmp.x - tmp.dz * c.lat - s.x, tmp.z + tmp.dx * c.lat - s.z) > 3 || c.offT > 1.5) { this._fromHere(c); c.phys = c.wy = null; c.offT = 0; c.kinT = 2; this._place(c); }
   }
 
   // A two-wheeler near the player rides like one: it steers (pure pursuit) at a point ahead on its line, its turn
@@ -1375,6 +1389,8 @@ export class TrafficManager {
     c.acc = acc; c.gapNow = gap;
     c.v = Math.max(0, c.v + acc * dt);
     if (gap < 0.3) c.v = Math.min(c.v, 0.5);
+    // (nor ever faster than it can still stop behind what's ahead: one put on the road at speed a few lengths behind a queue, or with somebody thrown down before it, went into the last car up to its doors)
+    if (gap < 40) c.v = Math.min(c.v, Math.max(0, leadV) + Math.sqrt(14 * Math.max(0, gap - 0.3)) + (gap < 0.3 ? 0.5 : 0));
     c.brake = acc < -0.8 || c.v < 0.3 ? 1 : 0;
     // --- lane changes on multi-lane edges ---
     c.laneChangeCD -= dt;
@@ -1392,10 +1408,11 @@ export class TrafficManager {
         c.laneChangeCD = 6 + this.R() * 8;
       } else c.laneChangeCD = 1.5;
     }
-    c.lat = lerp(c.lat, c.latT || 0, 1 - Math.exp(-dt * (c.spec.bike ? 3 : 1.3)));
+    // (across the lane only as it rolls: standing in a queue, cars slid sideways into one another)
+    { const to = lerp(c.lat, c.latT || 0, 1 - Math.exp(-dt * (c.spec.bike ? 3 : 1.3))), most = c.v * dt * (c.spec.bike ? 0.8 : 0.36); c.lat += clamp(to - c.lat, -most, most); if (c.skew) c.skew = Math.abs(c.skew) < 0.01 ? 0 : c.skew * Math.exp(-dt * c.v * 0.3); }
     if (c.kinT > 0) c.kinT -= dt;
     if (this.world.kerala && !c.spec.bike && c.dist < 70 && !(c.kinT > 0) && TRAFFIC_VEHICLES[c.type]?.params) { this._physDrive(c, dt, c.v); c.prevYaw = c.yaw; return; }
-    if (c.phys) { c.phys = c.wy = null; }            // left the player's surroundings: back on the lane
+    if (c.phys) { this._fromHere(c); c.phys = c.wy = null; }            // left the player's surroundings: back on the lane
     if (c.spec.bike && c.dist < 160) { this._bikeDrive(c, dt); c.prevYaw = c.yaw; return; }
     c.bk = null;
     if (c.backT > 0) { c.backT -= dt; c.v = 0; c.s = Math.max(0, c.s - 0.9 * dt); }   // (backing off, see _separate)

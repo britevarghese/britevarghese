@@ -13,6 +13,7 @@ await p.evaluate(() => {
   // how far the metal has gone in: the deepest, where, and how much of it moved
   window.deep = (r) => { let m = 0, n = 0, all = 0, at = null; for (const q of r.bodyParts || []) { const P = q.own.attributes.position.array; for (let i = 0; i < P.length; i += 3) { const d = Math.hypot(P[i] - q.orig[i], P[i + 1] - q.orig[i + 1], P[i + 2] - q.orig[i + 2]) * Math.cbrt(Math.abs(q.mesh.matrixWorld.determinant())); all++; if (d > 0.004) n++; if (d > m) { m = d; at = [P[i], P[i + 1], P[i + 2]]; } } } return { m, part: n / (all || 1), at }; };
 });
+await p.evaluate(async () => { const TR = G.trafficRenderer; for (let i = 0; i < 600 && (TR._queue.length || TR._job || Object.keys(TR.types).length < 12); i++) { step(2); await sleep(25); } });
 const list = args.only ? args.only.split(',') : await p.evaluate(() => Object.keys(G.trafficRenderer.types).filter((t) => !G.trafficRenderer.types[t].bike)); const bad = []; let made = 0, worst = 0, k = 0;
 for (const id of list) for (const [how, kmh] of args.out ? [['rear', 60], ['side', 50], ['front', 70]] : [['rear', 30], ['side', 50], ['front', 80]]) {
   const r = await p.evaluate(async ([id, how, kmh]) => {

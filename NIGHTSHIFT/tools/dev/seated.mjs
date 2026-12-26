@@ -34,6 +34,7 @@ if (part.includes('a')) {
   } console.log(`${n} vehicles with you at the wheel or on the seat`);
 }
 if (part.includes('b')) {
+  await p.evaluate(async () => { for (let i = 0; i < 900 && !(G.trafficRenderer && Object.keys(G.trafficRenderer.types).length > 10); i++) { step(2); await sleep(25); } });   // (the people come in a little after the game does)
   const r = await p.evaluate(async () => {
     const T = G.traffic, D = G.trafficDrivers, TR = G.trafficRenderer, THREE = window.THREE3, bad = [], out = [], seen = {}, m = new THREE.Matrix4(), q = new THREE.Vector3(); let drv = 0, thr = 0, riders = 0; G.player.place(98566, 209513, 5); for (let i = 0; i < 500 && T.cars.length < 12; i++) { T.density = 1.6; G.env.hour = 17.5; step(2); await sleep(5); }
     const roofs = {}; for (let k = 0; k < 420; k++) { T.density = 1.6; step(3); if (k % 3 === 0) await sleep(4); TR.update && 0; G.rm.render = () => {};
