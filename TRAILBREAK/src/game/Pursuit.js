@@ -13,8 +13,8 @@ import { place, laneAt } from './Traffic.js';
 const hyp = Math.hypot, clamp = (x, a, b) => (x < a ? a : x > b ? b : x), wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 /** The limits (km/h) and how far a patrol's radar reads (m). */
 export const LIMIT = { fast: 130, small: 90 }, RADAR = 150;
-/** What they drive: the usual patrol car, and the fast one that comes when it goes on. */
-export const CARS = { patrol: ['sti', 'track'], fast: ['m4csl', 'track'] };
+/** What they drive: the usual patrol car, and the fast one that comes when it goes on (both have been one, in Japan; and both are light to draw, five at a time). */
+export const CARS = { patrol: ['nsx', 'track'], fast: ['r34', 'max'] };
 /** How many at a time by heat (1 to 5); s in a row unseen to have got away; $ for getting away, and to pay when caught. */
 export const UNITS = [0, 1, 2, 3, 4, 5], HIDE = [0, 9, 12, 15, 19, 24], REWARD = [0, 250, 600, 1200, 2200, 3800], FINE = [0, 150, 300, 500, 800, 1200];
 const SIGHT = 320, FOLLOW = 44, CRUMB = 7, CAUGHT = 3.2;       // m; m; m between the marks of where you went; s stood still beside one
@@ -100,7 +100,9 @@ export class Pursuit {
     // caught: stood still with one of them by you
     const by = up.some((u) => u.d < 11); this.bust = clamp(this.bust + (by && sp < 2.2 ? dt / CAUGHT : -dt / 1.5), 0, 1); if (this.bust >= 1) { this.end('caught'); return; }
     // more of them, from behind and (when it has gone on) from ahead
-    const want = Math.min(UNITS[L], this.most); this.nextUnit -= dt; if ((this.state === 'chase' || this.unseen < 3) && up.length < want && this.nextUnit <= 0) { this.nextUnit = 6 + 4 * this.rand(); this.call(E, sp, L); }
+    const want = Math.min(UNITS[L], this.most); this.nextUnit -= dt; // (all of them out of it is no getting away: others come, and to one who stands and waits for the time to pass, surely)
+    if (sp < 8 && this.state === 'evade' && this.most) this.unseen = Math.min(this.unseen, HIDE[L] * 0.6);
+    if ((this.state === 'chase' || this.unseen < 3 || (!up.length && (sp < 8 || this.unseen < HIDE[L] * 0.6))) && up.length < want && this.nextUnit <= 0) { this.nextUnit = 6 + 4 * this.rand(); this.call(E, sp, L); }
     this.nextBlock -= dt; if (this.state === 'chase' && L >= 3 && this.nextBlock <= 0 && sp > 16) { this.nextBlock = this.block(E, L) ? 30 + 14 * this.rand() - 3 * L : 4; }
   }
 
@@ -111,8 +113,16 @@ export class Pursuit {
     for (const u of this.units) { u.role = 'leave'; u.lights = false; u.racer = null; u.asleep = u.asleep || how === 'caught'; } this.blocks.length = 0; this.heat = 0; this.on(how, m);
   }
 
+  /** Never more of them than so many (the cars to draw them are made before the drive): is there room for n? One wrecked, or done, and out of the way gives up its place. */
+  get cap() { return Math.min(this.most + 2, 7); }
+  room(n = 1) {
+    while (this.units.length + n > this.cap) { const u = this.units.filter((q) => (q.down || q.role === 'leave' || q.role === 'block') && q.d > 90 && !this.blocks.some((b) => !b.passed && hyp(b.x - q.x, b.z - q.z) < 40)).sort((a, b) => b.d - a.d)[0]; if (!u) return false; this.units.splice(this.units.indexOf(u), 1); this.gone.push(u); }
+    return true;
+  }
+
   /** One more of them on the road: back along the way you came, or ahead and coming in as you pass. */
   call(E, sp, L) {
+    if (!this.room()) return null;
     const kind = L >= 3 && this.rand() < 0.75 ? 'fast' : 'patrol', H = this.here;
     if (H && L >= 2 && this.rand() < 0.38) { const s = H.s + H.dir * (330 + 160 * this.rand()), at = this.at(H.r, s, H.dir, H.r.width + (H.r.lanes >= 4 ? -1.4 : -1)); if (at && this.free(at.x, at.z)) { const u = this.unit(kind, at.x, at.z, at.yaw, Math.min(20, sp * 0.5)); u.ahead = true; return u; } }
     // (behind: on your own marks, far enough back)
@@ -126,7 +136,7 @@ export class Pursuit {
   /** The road shut ahead of you: cars across it, a gap left, and from heat 4 spikes in the gap. */
   block(E, L) {
     const H = this.here; if (!H || this.units.filter((u) => u.role === 'block').length) return false; const s = H.s + H.dir * (470 + 120 * this.rand()), r = H.r; if (!r.loop && (s < 150 || s > r.L - 150)) return false; if (r.joins.some((j) => Math.abs(j.s - s) < 90) || Math.abs(place(r, s, {}).k) > 0.006) return false;
-    const four = r.lanes >= 4, W = r.width, n = four ? 3 : 1, slots = four ? [-W * 0.76, -W * 0.26, W * 0.26, W * 0.76] : [-W * 0.48, W * 0.48], gap = Math.floor(this.rand() * slots.length); let k = 0; const p = place(r, s, {}); if (Math.min(this.most + 2, 7) - this.units.length < n) return false;
+    const four = r.lanes >= 4, W = r.width, n = four ? 3 : 1, slots = four ? [-W * 0.76, -W * 0.26, W * 0.26, W * 0.76] : [-W * 0.48, W * 0.48], gap = Math.floor(this.rand() * slots.length); let k = 0; const p = place(r, s, {}); if (!this.room(n)) return false;
     slots.forEach((o, i) => { if (i === gap || k >= n) return; const x = p.x + p.tz * o, z = p.z - p.tx * o; if (!this.free(x, z)) return; const u = this.unit(i % 2 ? 'patrol' : L >= 4 ? 'fast' : 'patrol', x, z, Math.atan2(p.tz, -p.tx) + (this.rand() - 0.5) * 0.4 + (this.rand() < 0.5 ? Math.PI : 0), 0, 'block'); u.lights = true; k++; });
     const b = { x: p.x, z: p.z, tx: p.tx, tz: p.tz, r, s, dir: H.dir, passed: false, spikes: null }; if (L >= 4) { const o = slots[gap], half = four ? W * 0.27 : W * 0.5, back = -H.dir * 9; b.spikes = { a: [p.x + p.tz * (o - half) + p.tx * back, p.z - p.tx * (o - half) + p.tz * back], b: [p.x + p.tz * (o + half) + p.tx * back, p.z - p.tx * (o + half) + p.tz * back] }; }
     this.blocks.push(b); if (this.blocks.length > 2) this.blocks.shift(); this.on('block', { spikes: !!b.spikes, m: Math.abs(s - H.s) }); return true;

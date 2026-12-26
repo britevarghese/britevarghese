@@ -82,6 +82,10 @@ test('stood still with one of them by you, you are caught and pay; they drive aw
 test('the hotter it is the more of them, with roadblocks and spikes; out of their sight long enough, you are away and paid', { timeout: 150000 }, () => {
   const r = chase({ car: 'supra', kmh: 215, secs: 75, heat: 4, s0: 9000 }); assert.ok(r.max >= 3, `${r.max} at once`); assert.ok(r.of('block').length >= 1 && r.of('block')[0][2].spikes);
   const P = new Pursuit({ world: G, roads: NET, spots: [], rand: seeded(3), on: (w, m) => { P.said = [w, m]; } }), e = { x: 0, y: 60, z: 3000, vx: 0, vz: 0, yaw: 0, l: 2.3, w: 1, mass: 1500 }; P.most = 0; P.start(2); P.t = 31; for (let t = 0; t < HIDE[2] + 4; t += 0.1) P.update(0.1, e, []); assert.equal(P.said[0], 'away'); assert.ok(P.said[1].pay > 500); assert.equal(P.state, 'calm');
+  // (all of theirs wrecked and you standing there: no getting away, others come and find you)
+  const said = [], Q = new Pursuit({ world: G, roads: NET, spots: [], rand: seeded(9), most: 2, on: (w) => said.push(w) }), at = place(NET[0], 9000, {}), still = { ...e, x: at.x + at.tz * -4, z: at.z - at.tx * -4, y: W.height(at.x, at.z) + 0.5, yaw: Math.atan2(at.tx, at.tz) }, b = { ...still, id: 1, spheres: [], pos: { x: still.x, y: still.y, z: still.z }, quat: { x: 0, y: 0, z: 0, w: 1 }, vel: { x: 0, y: 0, z: 0 } };
+  Q.update(1 / 60, { ...still, v: { wheels: [], damage: { flat: [] } }, body: b }, []); Q.start(2); for (let i = 0; i < 60 * 60 && !said.includes('caught') && !said.includes('away'); i++) { if (i === 600) for (const u of Q.units) u.hurt = 9; Q.update(1 / 60, { ...still, v: { wheels: [], damage: { flat: [] } }, body: b }, []); }
+  assert.ok(said.includes('caught') && !said.includes('away'), said.join(' '));
   // (towed away out of it: no pay for that)
   P.rest = 0; P.start(2); P.update(0.1, e, []); P.update(0.1, { ...e, x: 900 }, []); assert.equal(P.said[0], 'gone'); assert.equal(P.active, false);
 });

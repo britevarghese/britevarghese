@@ -37,7 +37,9 @@ test('the dealer sells every truck, cheapest first, and every truck takes the wh
       for (const k of ['mass', 'cgHeight', 'clearance', 'approach', 'departure', 'breakover', 'wading', 'crawl', 'topSpeed']) {
         assert.ok(Number.isFinite(st[k]) && st[k] > 0, `${id} ${p.id}: ${k} ${st[k]}`);
       }
-      // every build lifts the truck onto bigger tyres: more room under the diffs, a heavier truck
+      // (but the highways' own: it stands as it came)
+      if (p.for?.includes('highway')) { assert.ok(b.lift === stock.lift && b.tyre === stock.tyre, `${id} ${p.id}`); continue; }
+      // every other build lifts the truck onto bigger tyres: more room under the diffs, a heavier truck
       assert.ok(b.lift > 0 && b.tyre > stock.tyre, `${id} ${p.id}: lift ${b.lift}, ${b.tyre}" tyres`);
       assert.ok(st.clearance > st0.clearance && st.mass > st0.mass, `${id} ${p.id}: clearance and weight`);
     }

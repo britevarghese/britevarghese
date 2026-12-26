@@ -1196,6 +1196,7 @@ winches, beside a stock truck on road pressures (seconds; or how far it got):
 | Goliath | Open pit | 35" mud-terrains on beadlocks, 4:1 box, engine swap, both lockers | Rim Run, Thar | 558 | 427 |
 | Ngurumo | Safari | all-terrains a size up, snorkel, rear locker, a plain roof rack | The Korongo, Thar / Land Cruiser | 294 / 174 | 105 / 100 |
 | Inchworm Valley | Boulder line | 35" mud-terrains on beadlocks, 4:1 box, both lockers, only a 2" lift | the Inchworm, Land Cruiser at a walk | rolls at 35% | 565 |
+| Cape Meridian | Highway | factory height, all-terrains on alloys, the most powerful engine, a light bar | The Flats, Raptor / Wrangler / Thar | 137 / 129 / 156 | 109 / 106 / 146 |
 | Black Monsoon | Ultra Pro | 37" mud tyres on beadlocks, 6" long-travel, engine swap, both lockers, snorkel, winch | The Throat, Thar; the Slurry, Land Cruiser | stuck at 2%; 18% | 327; 153 |
 
 (The first Safari carried fuel and a spare on its roof and went over on the Escarpment; the first Boulder line stood on a 6" lift and
@@ -2237,8 +2238,8 @@ touching anything; the medal times come from that driver, in that car and in an 
 - **Police** (`src/game/Pursuit.js`): patrols stand on the verge every couple of kilometres. Over 130 km/h on the highway or 90 on the
   small roads in sight of one, or into one, and it comes after you. The longer it goes on the hotter it gets, one to five stars: more
   cars, faster ones, cars coming in ahead of you, roads blocked with a gap left in them, and from four stars spikes across the gap,
-  which flatten the tyres that cross them (Y fits the spare). They are cars on the same physics as yours, driven along the way you
-  took. Out of their sight for nine seconds (one star) to twenty-four (five) and you are away, and paid for it; stand still for
+  which flatten the tyres that cross them (Y fits the spare). They are cars on the same physics as yours (an NSX, and a
+  Skyline when it gets hot), driven along the way you took. Out of their sight for nine seconds (one star) to twenty-four (five) and you are away, and paid for it; stand still for
   three seconds with one beside you and you are caught, and pay a fine. Being towed out of it counts for neither. They are on the
   small map, red and blue.
 - **Races**: seven on the open roads, and three with the police in them from the start (Hot Coast, Hot Flats, and Wanted, all the way
@@ -2950,6 +2951,11 @@ tools/konkan.py           the Konkan Coast's ground from open data (fetch, bake 
 tools/routeroads.mjs      the new country's roads, routed over its ground
 tools/maps.mjs            builds the maps the installed game comes with
 src/ui/PageKeys.js        the pages from the keyboard and a gamepad
+Cape Meridian             world/maps/meridian.js (the land, the roads, the town, the races), world/Highway.js (barriers, bridges, tunnels,
+                          lamps, signs, from the roads), render/HighwayView.js and render/build/highway.js (all of it drawn),
+                          game/Traffic.js and render/TrafficView.js, game/Pursuit.js (the police), game/Racer.js (the driver who
+                          drives them), render/Livery.js (their cars' dress), core/Highways.js (all that, in the game)
+tools/trafficcars.cjs     the traffic's cars, out of the game's own models
 tools/mind/               the language model the people think with: what it learns from, its teaching, its packing; tools/drives.mjs proves where they can drive to
 src/render/               Renderer, Sky, Terrain (LOD patches), WorldView (the open world: each map's renderers, the
                           far land), Vegetation, Tea (the estates' rows of bushes), Rocks,

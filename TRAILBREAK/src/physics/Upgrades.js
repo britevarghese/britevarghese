@@ -634,6 +634,8 @@ export const PRESETS = [
     make: (b, base) => ({ ...b, lift: 1, tyre: step(TYRE_SIZES, b.tyre, 1), wheels: 1, gears: gearsUp(b, base, 1), diffs: 2, engine: 1, intake: 1, armor: 1, lights: 1, rack: 1 }) },
   { id: 'granite', for: ['crawl'], icon: 'mountain', name: 'Boulder line', psi: 10, desc: 'Low and steady: only a 2" lift, 35" mud-terrains on beadlocks, 4:1 box, deep gears, lockers both ends, skids and sliders. Tall trucks roll here: take it at a walk.',
     make: (b, base) => ({ ...b, lift: 1, tyre: big(b, 35), tread: 1, wheels: 2, gears: gearsUp(b, base, 2), tcase: 1, diffs: 3, engine: 1, armor: 2 }) },
+  { id: 'motorway', for: ['highway'], icon: 'bolt', name: 'Highway', desc: 'Factory height and gears, all-terrains on alloy wheels at road pressure, the engine with the most power, a light bar for the night: as fast as it goes on tarmac without falling over.',
+    make: (b, base) => ({ ...b, tread: 0, wheels: 1, engine: powerful(base), lights: 1 }) },
   { id: 'ultra', for: ['ultra'], icon: 'bolt', name: 'Ultra Pro', psi: 9, desc: '6" long-travel, 37" mud tyres on beadlocks, engine swap, the deepest gears, lockers both ends, snorkel, winch, sliders, light bar: everything the Maw asks for.',
     make: (b, base) => ({ ...b, lift: 3, tyre: big(b, 37), tread: treadIndex('MUD'), wheels: 2, gears: gearsUp(b, base, 4), diffs: 3, engine: 2, intake: 1, winch: 1, armor: 2, lights: 1 }) },
 ];
