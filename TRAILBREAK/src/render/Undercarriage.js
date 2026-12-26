@@ -100,15 +100,15 @@ class Kit {
   add(shape, stuff, A = 0, B = A, w = 0) {
     let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(shape.p, 3)); g.setIndex(shape.i);
     g.computeVertexNormals();
-    const n = shape.p.length / 3, col = new Uint8Array(n * 4), mr = new Uint8Array(n * 2), si = new Uint8Array(n * 4), sw = new Float32Array(n * 4), f = typeof w === 'function' ? w : () => w;
+    const n = shape.p.length / 3, col = new Uint8Array(n * 4), mr = new Uint8Array(n * 4), si = new Uint8Array(n * 4), sw = new Float32Array(n * 4), f = typeof w === 'function' ? w : () => w;
     for (let k = 0; k < n; k++) {
       // (kept as sRGB steps would band the dark ones: square-rooted here, squared in the shader)
       for (let j = 0; j < 3; j++) col[k * 4 + j] = Math.round(Math.sqrt(stuff.c[j]) * 255); col[k * 4 + 3] = 255;
-      mr[k * 2] = stuff.m * 255; mr[k * 2 + 1] = stuff.r * 255;
+      mr[k * 4] = stuff.m * 255; mr[k * 4 + 1] = stuff.r * 255;            // (four bytes a point, two of them spare: what Direct3D reads without a copy)
       const t = A === B ? 0 : Math.min(1, Math.max(0, f(shape.p[k * 3], shape.p[k * 3 + 1], shape.p[k * 3 + 2])));
       si[k * 4] = A; si[k * 4 + 1] = B; sw[k * 4] = 1 - t; sw[k * 4 + 1] = t;
     }
-    g.setAttribute('aCol', new THREE.BufferAttribute(col, 4, true)); g.setAttribute('aMR', new THREE.BufferAttribute(mr, 2, true)); g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+    g.setAttribute('aCol', new THREE.BufferAttribute(col, 4, true)); g.setAttribute('aMR', new THREE.BufferAttribute(mr, 4, true)); g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
     (this.small ? this.fine : this.main).push(g);
   }
   build() { const g = mergeGeometries([...this.main, ...this.fine]); g.userData.near = g.index.count; g.userData.far = this.main.reduce((s, q) => s + q.index.count, 0); for (const q of [...this.main, ...this.fine]) q.dispose(); return g; }
