@@ -517,3 +517,4 @@ html.touch .talkp-choice { padding: 0.8rem; gap: 0.45rem; width: min(560px, 92%)
 .cheat:hover, .cheat:focus-visible { background: rgba(255, 61, 90, 0.16); border-color: var(--accent); }
 .cheat b { display: block; letter-spacing: 0.08em; } .cheat span { display: block; color: var(--dim); font-size: 0.78rem; padding-right: 2rem; }
 .cheat i { position: absolute; right: 0.6rem; top: 0.55rem; font-style: normal; font-size: 0.7rem; color: var(--dim); } .cheat.on { border-color: #3dff9a; } .cheat.on i { color: #3dff9a; }
+.cheat-said { color: var(--dim); font-size: 0.85rem; min-height: 1.1rem; } .cheat-said.cash { color: #3dff9a; } .cheat-said.err { color: #ff8a9a; }

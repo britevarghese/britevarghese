@@ -73,7 +73,7 @@ export class Cheats {
 
   /** Enter a code. Returns what is said about it, or null if there is no such code. */
   enter(text) {
-    const g = this.g, c = this.find(text), say = (m, k = 'cash') => { g.ui.toast(m, k, 3); return m; };
+    const g = this.g, c = this.find(text), say = (m, k = 'cash') => { if (this.note?.isConnected) { this.note.textContent = m; this.note.className = `cheat-said ${k}`; } else g.ui.toast(m, k, 3); return m; };
     if (!c) { say(`No such code: ${String(text).slice(0, 24)}`, 'err'); return null; }
     if (g.net?.remotes?.size && c.code !== 'NIRTHU') return say('Somebody else is here with you: no cheats now', 'err');
     g.audio?.playEvent('checkpoint'); if (c.car) { this.give(c.car); return c.what; } if (c.town) { this.go(c.town); return c.town.name; }
@@ -140,7 +140,7 @@ export class Cheats {
   // ---- the page behind the pause menu
   page(ui, back) {
     ui.clear(); const s = h('div', 'screen center dim-bg'), box = h('div', 'panel cheats'); box.append(h('h1', '', 'CHEAT CODES'));
-    const row = h('form', 'cheat-in'), inp = h('input'); Object.assign(inp, { type: 'text', maxLength: 40, autocomplete: 'off', placeholder: 'Type a code, a car or a town' }); const go = h('button', 'btn primary', 'ENTER'); go.type = 'submit'; row.append(inp, go); box.append(row);
+    const row = h('form', 'cheat-in'), inp = h('input'); Object.assign(inp, { type: 'text', maxLength: 40, autocomplete: 'off', placeholder: 'Type a code, a car or a town' }); const go = h('button', 'btn primary', 'ENTER'); go.type = 'submit'; row.append(inp, go); this.note = h('div', 'cheat-said', 'Click one, or type it'); box.append(row, this.note);
     const list = h('div', 'cheat-list'), draw = () => { list.replaceChildren(); let gr = ''; for (const c of this.all()) { if (c.group !== gr) { gr = c.group; list.append(h('div', 'cheat-sep', gr.toUpperCase())); } const b = h('button', `cheat${c.toggle && this.on[c.code] ? ' on' : ''}`); b.type = 'button'; b.append(h('b', '', c.code), h('span', '', c.what)); if (c.toggle) b.append(h('i', '', this.on[c.code] ? 'ON' : 'OFF')); b.onclick = () => use(c); list.append(b); } list.append(h('div', 'cheat-sep', 'TOWNS'), h('p', 'cheat-note', `Type a town's name to go there: ${this.towns.slice(0, 9).map((t) => t.name).join(', ')}…`)); };
     // (what puts you somewhere or into something is seen at once: back to the game)
     const use = (c) => { const leave = c.car || c.town || c.code === 'JAYAM' || c.code === 'KUTTAM'; if (leave) this.g.resume(); this.enter(c.code); if (!leave) draw(); };

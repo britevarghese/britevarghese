@@ -670,7 +670,7 @@ export class OnFoot {
     const push = (cx, cz, cos, sin, hx, hz, side = false) => {
       const lx = (s.x - cx) * cos - (s.z - cz) * sin, lz = (s.x - cx) * sin + (s.z - cz) * cos;
       const ox = hx + RADIUS - Math.abs(lx), oz = hz + RADIUS - Math.abs(lz);
-      if (ox <= 0 || oz <= 0) return;
+      if (!(ox > 0 && oz > 0)) return;
       let nx = 0, nz = 0, sx = Math.sign(lx) || 1, sz = Math.sign(lz) || 1;
       if (side && mem) {
         const lx0 = (px - cx) * cos - (pz - cz) * sin, lz0 = (px - cx) * sin + (pz - cz) * cos;
@@ -687,11 +687,11 @@ export class OnFoot {
     // (not indoors: what goes by in the street knocked one down through the wall of the house)
     const inside = !!g.interiors?.active;
     for (const v of inside ? [] : [g.player, ...this.parked, ...(g.police?.vehicles() || []), ...(g.races?.vehicles() || []), ...(g.rivals?.vehicles() || []), ...(g.net?.proxies() || [])]) {
-      if (!v || v.gone) continue; const vs = v.state; if (Math.abs(vs.x - s.x) > 8 || Math.abs(vs.z - s.z) > 8) continue;
+      if (!v || v.gone) continue; const vs = v.state; if (!(Math.abs(vs.x - s.x) < 8 && Math.abs(vs.z - s.z) < 8)) continue;
       car(vs.x, vs.z, vs.yaw, v.p.width || 1.9, v.p.length || 4.5, v);
     }
     for (const c of (!inside && g.traffic?.cars) || []) {
-      if (Math.abs(c.x - s.x) > 10 || Math.abs(c.z - s.z) > 10) continue;
+      if (!(Math.abs(c.x - s.x) < 10 && Math.abs(c.z - s.z) < 10)) continue;
       const w = c.spec?.w || 1.9, l = c.spec?.l || 4.6;
       // moving traffic knocks you aside
       const cos = Math.cos(c.yaw), sin = Math.sin(c.yaw);

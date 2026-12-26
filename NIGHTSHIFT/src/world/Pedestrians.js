@@ -303,6 +303,7 @@ export class Pedestrians {
       axis: new THREE.Vector3(vz, 0, -vx).normalize(), ang: 0, spin: sp > 4 ? Math.min(12, sp * 0.6) : 2, heavy: sp > 9, pending: 'death',
     };
     if (!sp) p.down.axis.set(1, 0, 0);
+    this._bodyNow(p); if (p.human) { p.human.group.position.y = p.down.y - 0.75; p.human.group.updateMatrixWorld(true); }
   }
 
   // a driver thrown out of their car: sprints away from the player for a few seconds, then leaves
@@ -312,6 +313,7 @@ export class Pedestrians {
     if (this.peds.length === n0) return;
     const p = this.peds[this.peds.length - 1];
     const dx = x - fromX, dz = z - fromZ, l = hyp(dx, dz) || 1;
+    p.x = x; p.z = z; this._bodyNow(p);
     p.speed = this._dash(p, 5.2); p.flee = { x, z, vx: dx / l * p.speed, vz: dz / l * p.speed, t: 7 };
   }
 
@@ -659,6 +661,12 @@ export class Pedestrians {
       if (!h.group.parent) this.scene.add(h.group);
     }
   }
+  // somebody who is suddenly there, right before you - thrown off a bike, pulled out of a car - has their body at once. (Till their face
+  // was painted, some seconds on a slow laptop, all there was of them was the simple figure's trunk and head, hanging in the air)
+  _bodyNow(p) {
+    const H = this.humans; if (p.human || !H?.ready || !p.who?.rig) return; const h = this.pool.get(p.who.rig)?.pop(); if (h) h.wear(p.who); const b = h || H.create(p.who, { shadow: true }); if (!b) return;
+    p.human = b; p.animDt = 0; p.keepH = this._fr; b.group.visible = true; if (!b.group.parent) this.scene.add(b.group); b.group.position.set(p.x, p.down?.y ?? this._py(p), p.z); b.group.rotation.set(0, p.down?.yaw ?? p.yaw ?? 0, 0); b.group.updateMatrixWorld(true);
+  }
   _release(p) {
     const h = p.human;
     if (!h) return;
@@ -796,7 +804,8 @@ export class Pedestrians {
       p.human.animate(0, dt);
       return n;
     }
-    // low-poly figure: lie down (pitch back) as it falls
+    // low-poly figure: lie down (pitch back) as it falls (only far off: it has neither arms nor legs)
+    if (this.humans?.ready && (p.d || 0) < 70) return n;
     const lie = Math.min(1, D.t / 0.55) * (Math.PI / 2);
     _e.set(-lie, D.yaw + Math.PI, 0, 'YXZ'); _q.setFromEuler(_e);
     _q.premultiply(_qa.setFromAxisAngle(_ax.copy(D.axis), D.landed ? 0 : D.ang));

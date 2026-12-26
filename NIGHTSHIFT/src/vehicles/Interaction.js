@@ -71,7 +71,9 @@ export function interactionProfile(v) {
   const W = P.width || 1.8, L = P.length || 4.4;
   if (box.isEmpty() || box.max.x - box.min.x > W * 1.6) box.set(new THREE.Vector3(-W / 2, -0.35, -L / 2), new THREE.Vector3(W / 2, 1.1, L / 2));
   // (mirrors and roof racks stick out: the cabin is about the vehicle's own width)
-  const halfW = Math.min((box.max.x - box.min.x) / 2, W / 2 + 0.08), groundY = box.min.y, roofY = box.max.y;
+  // (the road is under its wheels: taken from the underside of the bodywork, an auto's driver sat 21 cm over the seat, head out through the roof)
+  let road = box.min.y; for (const w of r.wheels || []) if (w.pivot?.parent && w.r) road = Math.min(road, new THREE.Vector3().setFromMatrixPosition(w.pivot.matrixWorld).applyMatrix4(inv).y - w.r);
+  const halfW = Math.min((box.max.x - box.min.x) / 2, W / 2 + 0.08), groundY = road, roofY = box.max.y;
   // the windscreen header: the front edge of the roof (highest centre-line point per 10 cm of length, from the
   // front back; wings and roof racks behind it don't matter)
   let header = null;

@@ -100,6 +100,8 @@ export class CameraController {
     this.off = null; this.baseY = s.y; this.hVel = 0; this.gLag = 0; this.clear = 1;
   }
 
+  // (something it remembers was no number: all of it afresh, or every picture after would be black too)
+  mend() { for (const k of Object.keys(this)) { const v = this[k]; if (typeof v === 'number' && !Number.isFinite(v)) this[k] = 0; else if (v?.isVector3 && !Number.isFinite(v.x + v.y + v.z)) v.set(0, 0, 0); } if (!(this.fov > 10)) this.fov = 62; this.cinematic = null; }
   update(dt, vehicle, controls, fx = {}) {
     const cam = this.camera;
     this.time += dt;

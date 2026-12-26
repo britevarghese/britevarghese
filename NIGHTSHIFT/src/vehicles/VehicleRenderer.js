@@ -698,14 +698,14 @@ export class VehicleRenderer {
       this.bodyParts.push({ mesh: o, orig: a.slice(), whole: G, own: g });
     });
   }
-  // The bodywork crushed where it was hit, as deep as so hard a hit crushes a real one (about half a centimetre for each km/h): pressed in the way the hit came, most at the skin and less behind it, creased, a
+  // The bodywork crushed where it was hit, about 3 mm for each km/h (a real one's half as much again: that left nothing of a car after an evening's driving): pressed in the way the hit came, most at the skin and less behind it, creased, a
   // bonnet's or a wing's edge pushed up. (It was a bowl of the same size at every hit, always towards the middle of the car.)
   // (localX, localZ): where, in the car's own frame. H: nx, nz: which way it's pushed (the same frame); speed: how fast it was hit,
   // m/s; half: how wide what it hit is (a pole 0.2, a wall 9); low: the top of something low, over the road
   dent(localX, localZ, strength, H = null) {
     const R0 = Math.hypot(localX, localZ) || 1; let nx = H?.nx ?? -localX / R0, nz = H?.nz ?? -localZ / R0; const l0 = Math.hypot(nx, nz) || 1; nx /= l0; nz /= l0; if (nx * localX + nz * localZ > 0) { nx = -nx; nz = -nz; }
-    const side = Math.abs(nx) > 0.7, C = clamp(((H?.speed ?? strength * 25) - 2) * (side ? 0.012 : 0.018), 0, side ? 0.2 : 0.4), half = H?.half ?? 0.7; if (C < 0.012) return;
-    const zone = Math.max(0.3, C * 2.8), most = side ? 0.24 : 0.5, tx = -nz, tz = nx, t0 = localX * tx + localZ * tz, top = H?.low ?? 9, v = _dv;
+    const side = Math.abs(nx) > 0.7, C = clamp(((H?.speed ?? strength * 25) - 3.5) * (side ? 0.007 : 0.011), 0, side ? 0.12 : 0.24), half = H?.half ?? 0.7; if (C < 0.012) return;
+    const zone = Math.max(0.3, C * 2.8), most = side ? 0.16 : 0.32, tx = -nz, tz = nx, t0 = localX * tx + localZ * tz, top = H?.low ?? 9, v = _dv;
     const M = (this._partM ||= new Map()); let near = Infinity; const wide = (t) => { const o = Math.abs(t - t0) - half; return o <= 0 ? 1 : o >= 0.4 ? 0 : 0.5 + 0.5 * Math.cos(o / 0.4 * Math.PI); };
     if (!this.dentable) return; if (!this.bodyParts) this._dentParts();
     this.body.updateWorldMatrix(true, true);

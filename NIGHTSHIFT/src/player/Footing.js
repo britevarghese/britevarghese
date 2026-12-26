@@ -25,7 +25,7 @@ export class Footing {
     const of = this.of, g = of.game, s = of.state, V = this.cars; V.length = 0; this.solid.length = 0;
     of._statics(s.x - 1.3, s.z - 1.3, s.x + 1.3, s.z + 1.3, this.solid);
     if (g.interiors?.active) return;
-    const add = (ref, x, z, y, yaw, w, l, h, v, bike, long) => { if (Math.abs(x - s.x) > 9 || Math.abs(z - s.z) > 9) return; const q = this._pool[V.length] ||= {}; q.ref = ref; q.x = x; q.z = z; q.y = y || 0; q.yaw = yaw; q.cos = Math.cos(yaw); q.sin = Math.sin(yaw); q.w = w; q.l = l; q.h = h; q.v = v; q.bike = bike; q.long = long; V.push(q); };
+    const add = (ref, x, z, y, yaw, w, l, h, v, bike, long) => { if (!(Math.abs(x - s.x) < 9 && Math.abs(z - s.z) < 9 && y > -1e4)) return; const q = this._pool[V.length] ||= {}; q.ref = ref; q.x = x; q.z = z; q.y = y || 0; q.yaw = yaw; q.cos = Math.cos(yaw); q.sin = Math.sin(yaw); q.w = w; q.l = l; q.h = h; q.v = v; q.bike = bike; q.long = long; V.push(q); };
     for (const v of [g.player, ...of.parked, ...(g.police?.vehicles() || []), ...(g.races?.vehicles() || []), ...(g.rivals?.vehicles() || []), ...(g.net?.proxies() || [])]) {
       if (!v || v.gone) continue; const q = v.state, w = v.p.width || 1.9, l = v.p.length || 4.5, id = v.carId || v.type, h = v.p.height || v.spec?.hgt || HIGH[id] || (l > 6 ? 3 : 1.42);
       add(v, q.x, q.z, q.y, q.yaw, w, l, h, Math.hypot(q.vx || 0, q.vz || 0), w < 1.05, h > 1.6);
@@ -62,7 +62,7 @@ export class Footing {
   carry() {
     const o = this.on; if (!o) return 0; const q = this.cars.find((c) => c.ref === o.ref); if (!q) { this.on = null; return 0; }
     const s = this.of.state, x = q.x + o.lx * q.cos + o.lz * q.sin, z = q.z - o.lx * q.sin + o.lz * q.cos; let d = q.yaw - o.yaw; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
-    if (Math.hypot(x - s.x, z - s.z) > 4) { this.on = null; return 0; }
+    if (!(Math.hypot(x - s.x, z - s.z) < 4)) { this.on = null; return 0; }
     s.x = x; s.z = z; s.yaw += d; return q.v;
   }
 }

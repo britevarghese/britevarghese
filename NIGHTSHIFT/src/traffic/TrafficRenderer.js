@@ -251,6 +251,8 @@ export class TrafficRenderer {
       M.set(c.id, r);
     }
     r.seen = this.tick;
+    // (dressed beforehand, near you: knocked off or pulled off it, they're a person at once)
+    if (c.dist < 45 && !r.who.made && !r.who.making) { const W = this._riderSrc.humans.wardrobe; if (W && (W._jobs?.size || 0) < 2) W.ready(r.who); }
     return r;
   }
   // (the rider's thrown off, or pulled off by a thief: on foot from now on, whoever they are)

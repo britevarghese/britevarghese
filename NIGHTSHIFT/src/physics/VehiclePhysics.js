@@ -131,7 +131,13 @@ export class VehiclePhysics {
   crashBike(side) { if (this.p.bike && !this.down) this.down = { side: side >= 0 ? 1 : -1, t: 0 }; }
 
   // controls: {throttle, brake, steer, handbrake, nitro}
+  /** Is any of it no number? Then all such at nought (it is to be put down somewhere: place()). */
+  mend() {
+    let bad = false; const fix = (o) => { for (const k of Object.keys(o)) { const v = o[k]; if (typeof v === 'number') { if (!Number.isFinite(v)) { o[k] = 0; bad = true; } } else if (Array.isArray(v) && typeof v[0] === 'number') for (let i = 0; i < v.length; i++) if (!Number.isFinite(v[i])) { v[i] = 0; bad = true; } } };
+    fix(this); fix(this.s); for (const c of this.corners) fix(c); if (bad) this.tyreH = null; return bad;
+  }
   step(dt, c) {
+    if (!(dt > 1e-5)) return;   // (two pictures at the same instant, after a stutter: nothing has moved. The springs divided nought by nought, and the car was nowhere)
     const p = this.p, s = this.s;
     if (this.held) {
       if (!this.world.tileAt?.(s.x, s.z)?.ready) { s.vx = s.vz = s.vy = 0; s.yawRate = 0; s.speed = 0; this.vUp = 0; return; }
@@ -222,7 +228,7 @@ export class VehiclePhysics {
     // torque curve shape (normalized)
     const x = s.rpm / p.redline;
     const curve = p.pull(x);
-    let power = p.powerW * curve * (1 - dmg * 0.35 - Math.max(0, dmg - 0.8) * 1.5) * (wantNitro ? 1 + p.nitroPower : 1);
+    let power = p.powerW * curve * (1 - dmg * 0.06) * (wantNitro ? 1 + p.nitroPower : 1);
     let Fdrive = 0;
     if (s.onGround) {
       // (uphill in a lower gear: more pull at a crawl, or a loaded bus stood still on a steep road)
@@ -254,7 +260,7 @@ export class VehiclePhysics {
     this.rearGripMul = approach(this.rearGripMul, hb ? p.driftGrip : 1, dt * (hb ? 6 : 1.6));
     // wet roads (monsoon): less grip, more so on two wheels
     const wet = this.world?.wet || 0;
-    const mu = p.grip * (1 - dmg * 0.15) * (1 - 0.15 * (this.offRoadK ?? 0)) * (1 - wet * (p.bike ? 0.24 : 0.17));
+    const mu = p.grip * (1 - dmg * 0.04) * (1 - 0.15 * (this.offRoadK ?? 0)) * (1 - wet * (p.bike ? 0.24 : 0.17));
     // nose-heavy cars (FWD hatchbacks, SUVs, vans) push wide; tail-heavy ones turn in eagerly
     const understeer = p.bike ? 0 : clamp((p.frontWeight - 0.5) * 0.8, -0.05, 0.12);
     const muF = mu * 1.02 * (1 - understeer) * hurt.front, muR = mu * this.rearGripMul * hurt.rear;
@@ -308,8 +314,8 @@ export class VehiclePhysics {
     const betaOld = Math.atan2(vy, Math.max(Math.abs(vx), 0.5));
     const vOld = Math.hypot(vx, vy);
     // integrate (local frame with centripetal terms)
-    vx += (ax + vy * r) * dt;
-    vy += (ay - vx * r) * dt;
+    // (the frame turns under it: turned exactly. Added on bit by bit, a car in a fast spin at twenty frames a second gained speed at every step, and shot off)
+    r = clamp(r, -9, 9); { const a = r * dt, c0 = Math.cos(a), s0 = Math.sin(a), u = vx + ax * dt, w = vy + ay * dt; vx = u * c0 + w * s0; vy = w * c0 - u * s0; }
     r += rdot * dt;
     // low-speed: blend to kinematic steering to avoid numeric jitter
     const k = clamp((Math.abs(vx) - 0.8) / 4, 0, 1);
@@ -473,6 +479,7 @@ export class VehiclePhysics {
       this.airTime = 0;
     } else if (!s.onGround) this.airTime += dt;
     this.vUp += (F - (F < 0.5 ? G * (this.gravK ?? 1) : G)) * dt;   // (gravK: as light as on the moon, a cheat; only in the air)
+    if (this.vUp > 13) this.vUp = 13;   // (nothing throws a car up faster than that: pushed out from deep in the ground it flew over the houses)
     s.y += this.vUp * dt;
     // (the last of the travel is metal: the body never goes down onto its wheels further than this)
     if (deep > CRUSH) { s.y += deep - CRUSH; if (this.vUp < Math.min(vg, 1)) this.vUp = Math.min(vg, 1); }

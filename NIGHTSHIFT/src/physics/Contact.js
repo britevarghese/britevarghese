@@ -82,28 +82,32 @@ export function meetEdge(V, i, x, z, sn, cs, dt) {
 // ---- what it does to the wheel
 export const FLAT = 0.04;   // (how much lower a car stands on a burst tyre)
 const wheelOf = (s, n, i) => { const h = s.hurt ||= { w: Array.from({ length: n }, () => ({ bend: 0, flat: false, broken: false })), n: 0 }; h.n++; return h.w[i]; };
+const flats = (s) => s.hurt.w.reduce((n, w) => n + (w.flat ? 1 : 0), 0);
 function struck(V, i, x, z, nx, nz, hard, high, wall) {
   const s = V.s, now = V.clock; if (now - (V.struckAt[i] ?? -9) < 0.12) return; V.struckAt[i] = now; let did = '';
-  if (!V.p.bike && hard > 5.5) {
-    const w = wheelOf(s, V.hubs.length, i); w.bend = Math.min(1, w.bend + (hard - 5) * 0.08); did = 'bent';
-    if (hard > 9 && !w.flat) { w.flat = true; did = 'flat'; } if (hard > 15 && !w.broken) { w.broken = true; w.flat = true; did = 'broken'; }
-    s.damage = clamp(s.damage + 0.003 + 0.0012 * (hard - 4.5) ** 2, 0, 1); V.hurtOf();
+  // (it takes a hard one, and never more than two tyres: a car you can't drive away is no fun, whatever a real one would do)
+  if (!V.p.bike && hard > 7) {
+    const w = wheelOf(s, V.hubs.length, i); w.bend = Math.min(0.6, w.bend + (hard - 6) * 0.035); did = 'bent';
+    if (hard > 14 && !w.flat && flats(s) < 2) { w.flat = true; did = 'flat'; }
+    s.damage = clamp(s.damage + 0.002 + 0.0006 * (hard - 6) ** 2, 0, 1); V.hurtOf();
   }
   V.events.push({ type: 'kerb', i, x, z, nx, nz, speed: hard, high, wall, did, intensity: clamp(hard / 16, 0, 1) });
 }
 // a crash hard enough reaches the wheel nearest to it
 export function knock(V, x, z, hard) {
-  if (V.p.bike || hard < 13) return; const s = V.s; let b = -1, d = 1.3; V.corners.forEach((c, i) => { const e = Math.hypot(c[0] - x, c[1] - z); if (e < d) { d = e; b = i; } }); if (b < 0) return;
-  const w = wheelOf(s, V.hubs.length, b); w.bend = Math.min(1, w.bend + (hard - 11) * 0.07); if (hard > 21) { w.broken = true; w.flat = true; } hurtOf(V);
+  if (V.p.bike || hard < 19) return; const s = V.s; let b = -1, d = 1.3; V.corners.forEach((c, i) => { const e = Math.hypot(c[0] - x, c[1] - z); if (e < d) { d = e; b = i; } }); if (b < 0) return;
+  const w = wheelOf(s, V.hubs.length, b); w.bend = Math.min(0.6, w.bend + (hard - 17) * 0.03); if (hard > 30 && !w.flat && flats(s) < 2) w.flat = true; hurtOf(V);
 }
 // what hurt wheels do to how it drives: drag (m/s2), a pull to that side (radians of steering), less hold
 export function hurtOf(V) {
   const h = V.s.hurt, o = V.hurt = { drag: 0, pull: 0, front: 1, rear: 1 }; if (!h) return o;
-  h.w.forEach((w, i) => { const H = V.hubs[i]; if (!H) return; const k = 4 / V.hubs.length, sd = H.l > 0.05 ? 1 : H.l < -0.05 ? -1 : 0, bad = (w.flat ? 0.4 : 0) + (w.broken ? 1.5 : 0) + w.bend * 0.06; o.drag += bad * k; o.pull += sd * ((w.flat ? 0.011 : 0) + (w.broken ? 0.024 : 0) + w.bend * 0.005) * k; const e = H.f > V.fMean ? 'front' : 'rear'; o[e] *= 1 - (w.flat ? 0.16 : 0) * k - (w.broken ? 0.2 : 0) * k; });
+  h.w.forEach((w, i) => { const H = V.hubs[i]; if (!H) return; const k = 4 / V.hubs.length, sd = H.l > 0.05 ? 1 : H.l < -0.05 ? -1 : 0, bad = (w.flat ? 0.1 : 0) + w.bend * 0.03; o.drag += bad * k; o.pull += sd * ((w.flat ? 0.003 : 0) + w.bend * 0.0012) * k; const e = H.f > V.fMean ? 'front' : 'rear'; o[e] *= 1 - (w.flat ? 0.05 : 0) * k; });
+  o.drag = Math.min(o.drag, 0.25) * clamp((V.p.powerW || 5e4) / V.p.mass / 60, 0.03, 1);   // (a loaded lorry has nothing to spare)
+  o.pull = clamp(o.pull, -0.005, 0.005);   // (felt, but any engine pulls through it and two fingers hold it)
   return o;
 }
-// what a hit at so many m/s does to the car as a whole: little at a walking pace, a fifth of it at 50 km/h, the most of it at 90
-export const crashDamage = (v) => 0.0016 * Math.max(0, v - 2.5) ** 2;
+// what a hit at so many m/s does to the car as a whole: nothing at a walking pace, a twelfth of it at 50 km/h, a third at 90
+export const crashDamage = (v) => 0.0007 * Math.max(0, v - 3) ** 2;
 
 // ---- bumpers and floor
 // a corner of the body lifted by so much: it rises, noses and leans as its weight is spread

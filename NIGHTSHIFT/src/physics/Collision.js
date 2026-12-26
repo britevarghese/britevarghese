@@ -98,7 +98,8 @@ export function obbOverlap(a, b) {
     const rb = b.hx * Math.abs(b.cos * ax - b.sin * az) + b.hz * Math.abs(b.sin * ax + b.cos * az);
     const dist = dx * ax + dz * az;
     const overlap = ra + rb - Math.abs(dist);
-    if (overlap <= 0) return null;
+    // (written so that a place that is no number overlaps nothing: it overlapped everything, and broke whatever it was compared with)
+    if (!(overlap > 0)) return null;
     if (overlap < best) { best = overlap; const s = dist < 0 ? -1 : 1; bnx = ax * s; bnz = az * s; }
   }
   return { nx: bnx, nz: bnz, depth: best };

@@ -972,6 +972,22 @@ export class Game {
     return mine > 1 && mine >= theirs * 0.8;
   }
 
+  // Nothing that is no number may stand: you, your car, the cars about, the camera. One such place, and the picture was black till the game was started
+  // again. Back to where it last was in order; somebody else's car is taken off the road.
+  _guard() {
+    const F = Number.isFinite, ok = (s) => F(s.x) && F(s.y) && F(s.z) && F(s.yaw) && F(s.vx) && F(s.vz), of = this.onFoot, p = this.player; if (!p) return; let hit = null; const G0 = (this._good ||= {});
+    const keep = (k, s) => { const g = (G0[k] ||= {}); g.x = s.x; g.y = s.y; g.z = s.z; g.yaw = s.yaw; };
+    const X = p.physics; if (ok(p.state) && F(X.vUp + X.pitchA + X.rollA + X.axPrev + X.ayPrev + (X.delta || 0) + p.state.pitch + p.state.roll + p.state.yawRate + p.state.rpm + p.state.damage)) keep('car', p.state);
+    else { hit = 'your vehicle'; const g = G0.car || this._laneSpot(START.x, START.z); X.mend(); const d = p.state.damage; X.place(g.x, g.z, g.yaw || 0); p.state.damage = d; const I = of?.inter?.st; if (I) for (const k of ['T', 't', 'pv', 'pl']) if (I[k] !== undefined && !F(I[k])) I[k] = k === 'pv' || k === 'pl' ? undefined : 0; }
+    if (of?.active) { if (ok(of.state) && F(of.vy) && F(of.off)) keep('foot', of.state); else { hit = 'you'; const g = G0.foot || p.state; Object.assign(of.state, { x: g.x, y: g.y, z: g.z, yaw: g.yaw || 0, vx: 0, vz: 0, speed: 0 }); of.vy = of.off = 0; of.air = false; of.knockT = 0; if (!F(of.camYaw)) of.camYaw = g.yaw || 0; of._rx = undefined; of.footing.on = null; } } else if (of && ok(p.state)) keep('foot', p.state);
+    // (the character sits in the car by what was added to where it sat a moment ago: once broken, it stayed so, unseen, until you got out)
+    if (of && (hit || this._tick % 3 === 0)) { const g = of.body.group, h = of.human; if (!F(g.position.x + g.position.y + g.position.z + g.quaternion.x + g.quaternion.w)) { hit ||= 'your body'; g.position.set(0, 0, 0); g.quaternion.identity(); } if (h?.mend?.()) hit ||= 'your body'; const w = of.inter?.sway; if (w && !F(w.x + w.z + w.vx + w.vz)) w.x = w.z = w.vx = w.vz = 0; if (!of.active && !ok(of.state)) { const s = p.state; Object.assign(of.state, { x: s.x, y: s.y, z: s.z, yaw: s.yaw, vx: 0, vz: 0, speed: 0 }); of.vy = of.off = 0; if (!F(of.camYaw)) of.camYaw = s.yaw; if (!F(of.camPos.x + of.camPos.y)) of.camPos.copy(this.camera.position); } }
+    for (const c of this.traffic?.cars || []) if (!F(c.x) || !F(c.z) || !F(c.y) || !F(c.yaw)) { hit ||= `a ${c.type}`; c.x = c.z = c.y = c.yaw = c.v = 0; this.traffic.remove(c); break; }
+    for (const v of [...(of?.parked || []), ...(this.police?.vehicles() || [])]) if (!ok(v.state)) { hit ||= 'a parked or a police car'; v.physics.mend(); const g = G0.car || p.state; v.physics.place(g.x + 60, g.z + 60, 0); }
+    for (const q of this.peds?.peds || []) if (!F(q.x) || !F(q.z)) { hit ||= 'a person'; q.x = q.z = 0; q.down = q.flee = null; this.peds.remove(q); break; }
+    const c = this.camera; if (!F(c.position.x) || !F(c.position.y) || !F(c.position.z) || !F(c.quaternion.x + c.quaternion.w) || !F(c.fov)) { hit ||= 'the camera'; const s = of?.active ? of.state : p.state; c.position.set(s.x - Math.sin(s.yaw) * 5, s.y + 2.2, s.z - Math.cos(s.yaw) * 5); c.quaternion.identity(); if (!F(c.fov)) { c.fov = 60; c.updateProjectionMatrix(); } c.lookAt(s.x, s.y + 1, s.z); of?.camPos?.copy(c.position); this.camCtl.mend?.(); this.camCtl.snap(p); }
+    if (hit && !(this._guardT > this.state.time)) { this._guardT = this.state.time + 5; console.warn('[Game] put right: the place of', hit); }
+  }
   _persistPosition() {
     const s = this.player?.state;
     if (s) this.save.data.lastPosition = { x: s.x, z: s.z, yaw: s.yaw };
@@ -1191,6 +1207,7 @@ export class Game {
         } else { this.weatherT = 180 + Math.random() * 240; const r = Math.random(); this.env.setWeather(r < 0.55 ? 'clear' : r < 0.8 ? 'cloudy' : 'rain'); }
       }
     }
+    this._guard();
     const fsv = this.onFoot.active ? (this._fsv ||= new THREE.Vector3()).set(this.onFoot.state.x, this.onFoot.state.y, this.onFoot.state.z) : player.renderer.group.position;
     this.env.viewVel = this.focusState; // rain streaks follow your speed
     this.env.update(simulate ? dt : 0, fsv, false, this.camera.position);
@@ -1350,16 +1367,16 @@ export class Game {
         this.fx.impact(e.x, 0.6, e.z, e.nx, e.nz, e.intensity, s.vx, s.vz);
         this.camCtl.addShake(e.intensity * 0.8);
         this.input.rumble(e.intensity, e.intensity, 150);
-        if (e.speed > 2.6) this._dentPlayer(e.x, e.z, e.intensity, { nx: e.nx, nz: e.nz, speed: e.speed, half: e.kind === 'pole' || e.kind === 'tree' ? 0.18 : 9, low: e.low });
+        if (e.speed > 4.2) this._dentPlayer(e.x, e.z, e.intensity, { nx: e.nx, nz: e.nz, speed: e.speed, half: e.kind === 'pole' || e.kind === 'tree' ? 0.18 : 9, low: e.low });
         if (e.intensity > 0.3) this.progress.chain.crash();
-        if (e.speed > 6.5) this._bikeCrash(); // ~23 km/h into something solid
+        if (e.speed > 9.5) this._bikeCrash(); // ~34 km/h into something solid
       } else if (e.type === 'kerb') {
         // a wheel into a kerb's edge: a knock through the car, sparks off the rim, a bang when the tyre goes
         if (e.speed < 1.2) continue; const k = e.intensity;
-        this.audio.playEvent(e.did === 'flat' || e.did === 'broken' ? 'collision' : 'landing', { intensity: clamp(0.15 + k, 0, 1), type: e.did ? 'heavy' : 'light', position: { x: e.x, y: 0.3, z: e.z } });
+        this.audio.playEvent(e.did === 'flat' ? 'collision' : 'landing', { intensity: clamp(0.15 + k, 0, 1), type: e.did ? 'heavy' : 'light', position: { x: e.x, y: 0.3, z: e.z } });
         this.camCtl.addShake(k * 0.7); this.input.rumble(k, k * 0.6, 120); if (e.speed > 4.5) this.fx.impact(e.x, 0.12, e.z, e.nx, e.nz, k * 0.6, s.vx, s.vz);
-        if (e.did === 'flat') this.ui.toast('TYRE BURST', 'err', 2.2); else if (e.did === 'broken') this.ui.toast('WHEEL BROKEN', 'err', 2.2);
-        if (e.speed > 9) this._bikeCrash();
+        if (e.did === 'flat') this.ui.toast('TYRE BURST', 'err', 2.2);
+        if (e.speed > 12) this._bikeCrash();
       } else if (e.type === 'scrape') {
         if (!(this.scrapeT > 0)) this.audio.playEvent('collision', { intensity: 0.12, type: 'light', position: { x: e.x, y: 0.2, z: e.z } });
         this.scrapeT = 0.22; this.scrapeSpeed = e.speed; this.fx.impact(e.x, 0.05, e.z, 0, 0, 0.12, s.vx, s.vz);

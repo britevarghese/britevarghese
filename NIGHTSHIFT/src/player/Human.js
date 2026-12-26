@@ -265,7 +265,7 @@ export class Human {
     for (const o of skinned?.skeleton?.bones || []) { if (o.sway) continue; const n = o.name.replace(/^mixamorig\d*[:_]?/i, '').replace(/_\d+$/, ''); this.B[n] ||= o; }
     this.root.traverse((o) => {
       // (Ready Player Me and Mixamo rigs share bone names; Mixamo exports prefix them, e.g. mixamorig:Hips)
-      if (o.isBone) { const n = o.name.replace(/^mixamorig\d*[:_]?/i, '').replace(/_\d+$/, ''); this.B[n] ||= o; o.userData.rest = o.quaternion.clone(); }
+      if (o.isBone) { const n = o.name.replace(/^mixamorig\d*[:_]?/i, '').replace(/_\d+$/, ''); this.B[n] ||= o; o.userData.rest = o.quaternion.clone(); o.userData.at = o.position.clone(); }
       if (o.isMesh) { o.castShadow = shadow; o.frustumCulled = false; }
       // dressed: a plain cotton shirt and trousers or mundu over the avatar's own outfit (its print and logos go)
       if (o.isMesh && outfit && o.material?.name) {
@@ -354,6 +354,12 @@ export class Human {
   strip() { if (this.worn) { this.wardrobe.undress(this.worn); this.worn = null; } }
 
   _reset() { for (const b of Object.values(this.B)) b.quaternion.copy(b.userData.rest); }
+  /** Something of the body is no number: as made, and dressed anew. Returns whether anything was. */
+  mend() {
+    const F = Number.isFinite, g = this.group, q = (o) => F(o.position.x + o.position.y + o.position.z + o.quaternion.x + o.quaternion.w); let bad = !q(g) || !q(this.root); if (!bad) for (const b of Object.values(this.B)) if (!q(b)) { bad = true; break; }
+    if (!bad) return false; if (!q(g)) { g.position.set(0, 0, 0); g.quaternion.identity(); } if (!q(this.root)) { this.root.position.set(0, 0, 0); this.root.quaternion.identity(); }
+    for (const b of Object.values(this.B)) { if (!F(b.position.x + b.position.y + b.position.z)) b.position.copy(b.userData.at); } this._reset(); this.clearAction?.(0); for (const k of ['speedS', 'lean']) if (!F(this[k])) this[k] = 0; if (this.sway && this.worn) this.sway.wear(this.person, this.worn.meshes); return true;
+  }
 
   // rotate `bone` so the joint `tip` moves onto the world point `target` (children follow)
   _aim(bone, tip, target) {
