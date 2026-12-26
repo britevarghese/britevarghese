@@ -100,6 +100,8 @@ export class Life {
   stranger({ sex = null, age = null } = {}) {
     for (let i = 0; i < 90; i++) { const F = this.visitor(Math.floor(Math.random() * 420)), p = F.people.find((q) => q.age > 18 && !this.about.has(q.id) && (!sex || i > 32 || q.sex === sex) && (!age || i > 24 || Math.abs(q.age - age) < 9)); if (!p) continue; const h = { x: this.fx || 0, z: this.fz || 0, way: true }; return { p, do: 'errand', s: { do: 'errand' }, from: h, to: h, away: true, back: true }; } return null;
   }
+  // somebody there already who has no life yet (a rider thrown off their scooter, a driver in khaki): one of their own, with the face they have
+  adopt(who) { const T = this.stranger({ sex: who.sex, age: who.age }); if (!T) return null; T.p._who = who; T.p._school = false; Object.defineProperty(who, 'mine', { value: T.p, enumerable: false, configurable: true }); who.name = T.p.name; who.age = T.p.age; who.temper = T.p.temper; return T; }
   // a family from somewhere else in the district
   visitor(n) { const M = (this._far ||= new Map()); if (!M.has(n)) { const f = family(`far:${n}`), P = this.game.world.index?.places || [], q = P.length ? P[hash(f.id) % P.length] : null; f.at = { id: f.id, x: 0, z: 0 }; f.town = q ? q[1] : null; M.set(n, f); } return M.get(n); }
   _going(T) {

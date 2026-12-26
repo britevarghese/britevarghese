@@ -581,7 +581,7 @@ export function person(seed, { sex, outfit = null, age, rigs = null, west = fals
 // tone, top, low, ... })
 export function castPerson({ seed, sex, age, look = {} }, opts = {}) {
   const P = person(seed, { ...opts, sex, age }); for (const [k, v] of Object.entries(look)) P[k] = v && typeof v === 'object' && !Array.isArray(v) ? { ...P[k], ...v } : v;
-  if (look.head && P.photo && P.sex === 'm') P.hair = P.head; return P;
+  P.cast = true; if (look.head && P.photo && P.sex === 'm') P.hair = P.head; return P;
 }
 
 // how alike two people are at a glance: 0 = nothing in common, 1 = could be the same person

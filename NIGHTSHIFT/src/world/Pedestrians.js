@@ -80,7 +80,7 @@ export class Pedestrians {
 
   // somebody new (or `who`, somebody there already: a driver, a rider), as someone on foot
   _somebody(who = null, opts = {}) {
-    const R = this.R, H = this.humans; const T = !who && !opts.outfit && this.life?.on ? this.life.stranger(opts) : null; if (T) who = this.life.look(T.p);   // (nobody without a home to go to)
+    const R = this.R, H = this.humans; const T = !this.life?.on ? null : !who ? this.life.stranger(opts) : !who.mine && !who.cast ? this.life.adopt(who) : null; if (T && !who) who = this.life.look(T.p);   // (nobody without a home to go to)
     who = who ? (H?.census.add(who), who) : H ? H.someone(opts) : person(Math.floor(R() * 1e9), opts);
     const hex = (t) => (t[0] << 16) | (t[1] << 8) | t[2], k = who.low.kind;
     return {
@@ -259,7 +259,7 @@ export class Pedestrians {
   // a pedestrian look without a walking route (for standing groups)
   _spawnLook(who = null, opts) {
     const q = this._somebody(who, opts);
-    this.peds.push({ t: 0, per: 1, dir: 1, speed: walkSpeed(q.who), ...q });
+    this.peds.push({ t: 0, per: 1, dir: 1, speed: walkSpeed(q.who), ...q }); if (q.trip) this.life.arrived(this.peds[this.peds.length - 1], q.trip);
   }
 
   // a bus has stopped at (x, z): the people waiting there get on - at its door, on the kerb side by the front (walking
@@ -454,7 +454,9 @@ export class Pedestrians {
           if (p.board.then) { p.stand = p.board.then; p.board = null; p.ox = p.oz = 0; continue; }
           this._gone(p, i); continue;
         }
-        const go = p.hurry ? Math.min(3.4, runSpeed(p.who)) : walkSpeed(p.who) * 1.15;
+        // (two together: at the slower one's pace, and whoever's ahead waits. A mother walked on, her boy metres behind her)
+        const Q = p.mate?.board && !p.hurry ? p.mate : null; let go = p.hurry ? Math.min(3.4, runSpeed(p.who)) : walkSpeed(p.who) * 1.15;
+        if (Q) { go = Math.min(p.speed || go, Q.speed || go); const lead = ((p.x - Q.x) * dx + (p.z - Q.z) * dz) / (l || 1); if (lead > 0.35) go *= Math.max(0.15, 1 - (lead - 0.35) * 1.6); else if (lead < -0.35) go *= 1.12; }
         p.x += dx / l * go * dt; p.z += dz / l * go * dt; p.yaw = turn(p, Math.atan2(dx, dz), dt); p.d = d;
         if (p.human) { p.human.clearAction(0.2); const hg = p.human.group; hg.position.set(p.x, this._py(p), p.z); hg.rotation.set(0, p.yaw, 0); hg.updateMatrixWorld(true); p.human.animate(go, dt); continue; }
       }
