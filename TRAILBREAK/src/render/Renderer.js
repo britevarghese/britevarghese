@@ -7,7 +7,7 @@ import { Probe } from './Probe.js';
 import { dropPicture } from './Reflect.js';
 import { deepRenderer } from './Depth.js';
 import { drawnWith, atLeast, finer } from '../game/Quality.js';
-import { compilePart } from './Warm.js';
+import { compilePart, built } from './Warm.js';
 
 // The haze (every material's fog, replacing three.js's): the air between the camera and what it sees scatters light
 // toward the eye (Beer-Lambert: a share 1 - exp(-optical depth) of the colour becomes the haze's), and the air thins
@@ -105,7 +105,7 @@ function watchContext(canvas) {
     let last = 0;
     try { last = +sessionStorage.getItem(KEY) || 0; sessionStorage.setItem(KEY, String(Date.now())); } catch { /* no storage */ }
     if (Date.now() - last < 60000) { note('The graphics card keeps resetting: update its driver, or set Graphics lower in the settings, then reload'); return; }
-    note('The graphics card was reset: TRAILBREAK is loading again');
+    note('Windows reset the graphics card: TRAILBREAK is loading again, more gently');
     setTimeout(reload, 4000);
   });
   canvas.addEventListener('webglcontextrestored', () => { if (!document.getElementById('gl-reset')?.textContent.startsWith('The graphics card keeps')) reload(); });
@@ -301,8 +301,16 @@ export class Renderer {
    * as: for a scene about to change its lights or its shadows (each of which makes every lit material's shader another
    * one): puts the scene as it will be and gives back what puts it back as it is. Called about each part's compiling,
    * so the frames drawn between are drawn as before, with the shaders they have.
+   *
+   * onReady(n, of): how many of the new ones are ready so far (the loading screen's, which waits for them all: a first start
+   * on a slow machine takes a minute or more to build them, and drawn before that the page and the graphics process stand
+   * still for the rest; Windows' and Chromium's watchdogs then take the card away, and the game started over).
    */
-  async warm(obj = this.scene, q = this.warming || this.quality, tick = null, as = null) {
+  async warm(obj = this.scene, q = this.warming || this.quality, tick = null, as = null, onReady = null) {
+    // (the sky's light first: every lit material's shader is another one with it. Made only by the first picture, as it
+    // was, all that had been compiled for the loading screen was thrown away and compiled over again in that picture, one
+    // at a time, the game standing still for it)
+    this.skyLight();
     const gl = this.renderer, before = new Set(gl.info.programs);
     const { post } = drawnWith(q, { post: !!this.post });
     const parts = tick && obj === this.scene ? [...obj.children] : [obj];
@@ -325,15 +333,15 @@ export class Renderer {
     const fresh = gl.info.programs.filter((p) => !before.has(p));
     // (ready: the card says so without being waited on; a browser that can't ask says yes at once, and waits at the
     // first draw as before. Not for ever: a program let go meanwhile, or a card that never answers)
-    const t0 = performance.now();
-    await new Promise((resolve) => {
-      const check = () => {
-        if (performance.now() - t0 > 30000 || fresh.every((p) => p.program === undefined || p.isReady())) resolve();
-        else setTimeout(check, 16);
-      };
-      check();
-    });
+    await built(gl, fresh, { onReady, most: onReady ? 240000 : 30000 });
     return fresh.length;
+  }
+
+  /** The sky's light on everything (its environment), made again, at most a few times a second, when the time of day changes. */
+  skyLight(now = performance.now()) {
+    if (!this.envOn || !this.sky.envDirty || now - this.envAt <= 300) return;
+    this.scene.environment = this.sky.environment(this.renderer);
+    this.envAt = now;
   }
 
   setShadows(on) {
@@ -397,11 +405,7 @@ export class Renderer {
     if (gap > 0.25) this.camera.userData.cut = true;     // (after a long stall, such as a hidden tab: no motion to blur)
     this.sky.update(this.frameDt);
     this.lastRender = now;
-    // the sky's light, made again (at most a few times a second) when the time of day changes
-    if (this.envOn && this.sky.envDirty && now - this.envAt > 300) {
-      this.scene.environment = this.sky.environment(this.renderer);
-      this.envAt = now;
-    }
+    this.skyLight(now);
     this.sky.follow(this.camera);
     if (this.postOn) this.post.render(this.scene, this.camera, this.frameDt ?? 1 / 60, this.subject?.root);
     else { dropPicture(); this.renderer.render(this.scene, this.camera); }

@@ -42,12 +42,13 @@ const firewall = (...a) => { try { execFileSync('netsh', ['advfirewall', ...a], 
     await win.waitForURL(/^http:\/\/127\.0\.0\.1:\d+\//, { timeout: 180000 });
     log('loaded', win.url());
     const info = await app.evaluate(({ app, Menu }) => ({
-      version: app.getVersion(), packaged: app.isPackaged, gpuSwitch: app.commandLine.hasSwitch('force_high_performance_gpu'),
+      version: app.getVersion(), packaged: app.isPackaged, gpuSwitch: app.commandLine.hasSwitch('force_high_performance_gpu'), watchdog: !app.commandLine.hasSwitch('disable-gpu-watchdog'),
       menu: Menu.getApplicationMenu().items.map((m) => [m.label, m.submenu.items.filter((i) => i.type !== 'separator').map((i) => [i.label, i.enabled])]),
     }));
     log('app', JSON.stringify(info));
     check(info.packaged, 'runs as the installed app');
     check(info.gpuSwitch, 'asks for the faster graphics chip');
+    check(!info.watchdog, 'building shaders for the first time is not taken for a hung graphics card');
     const help = info.menu.find(([label]) => label === 'Help');
     check(help && help[1].some(([label, on]) => label === 'Check for updates' && on), 'the updater is loaded (Help > Check for updates)');
     const bridge = await win.evaluate(() => window.trailbreakDesktop && Object.keys(window.trailbreakDesktop));

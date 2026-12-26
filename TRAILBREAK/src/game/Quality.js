@@ -106,6 +106,16 @@ export function startLevel(settings, gpu = '', touch = false) {
   return i >= 0 && i < chosen ? LEVELS[i] : null;
 }
 
+/**
+ * The level to start at after the graphics card was reset under the game (render/Renderer.js watchContext; at: when, ms;
+ * now): one down from what it would be for the next ten minutes' starts, whoever picked it, so it does not go round and
+ * round. Null: as it would be.
+ */
+export function afterReset(level, at, now = Date.now()) {
+  const i = LEVELS.indexOf(level);
+  return at > 0 && now - at < 600e3 && now >= at && i > 0 ? LEVELS[i - 1] : null;
+}
+
 /** Sessions after a step up that didn't hold before the game tries one again (a machine that can't isn't made to stutter for it every time). */
 export const HOLD_SESSIONS = 4;
 

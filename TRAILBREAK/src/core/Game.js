@@ -681,7 +681,7 @@ export class Game {
   }
 
   /** The garage's 3D view made ahead, with this truck in it (ui/Garage.js prewarm: on the loading screen). */
-  prewarmGarage() { this.garage?.prewarm?.({ truckId: this.truckId, code: this.build, paint: this.myColor }); }
+  prewarmGarage() { return this.garage?.prewarm?.({ truckId: this.truckId, code: this.build, paint: this.myColor }); }
 
   /** The dealer's likewise (ui/Showroom.js prewarm). */
   prewarmDealer() {

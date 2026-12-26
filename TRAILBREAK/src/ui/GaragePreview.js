@@ -1,6 +1,7 @@
 // The garage's 3D view: one truck on a concrete floor under workshop lights (or, choosing a car, in a showroom:
 // ShowroomStage), in its own small renderer. Drag to turn it around (or it turns slowly on its own), wheel or pinch
 // to come closer. Renders only when something changed.
+import { built } from '../render/Warm.js';
 import * as THREE from 'three';
 import { TruckModel } from '../render/TruckModel.js';
 import { buildShowroom } from './ShowroomStage.js';
@@ -144,12 +145,17 @@ export class GaragePreview {
     const id = this.warmId = (this.warmId || 0) + 1;
     this.warming = true;
     const done = () => { if (id === this.warmId) { this.warming = false; this.dirty = true; } };
-    try { this.renderer.compileAsync(this.scene, this.camera).then(done, done); } catch { done(); }
+    /** Settles once the shaders of what is shown are ready. */
+    this.ready = Promise.resolve();
+    try {
+      const R = this.renderer, had = new Set(R.info.programs); R.compile(this.scene, this.camera);
+      this.ready = built(R, R.info.programs.filter((p) => !had.has(p)), { most: 120000 }).then(done, done);
+    } catch { done(); }
   }
 
   /**
-   * One picture now, its shaders ready or not (Garage.prewarm, on the loading screen, where a wait costs nothing):
-   * some graphics drivers (a software renderer's, all of it) do the rest of a shader's work at its first draw, and the
+   * One picture now, on the loading screen (Garage.prewarm), once its shaders are ready (drawn before that, the whole game
+   * and its graphics process stood still until they were, for so long on a slow machine that the card was taken away): some graphics drivers (a software renderer's, all of it) do the rest of a shader's work at its first draw, and the
    * shadows' own shaders are made only then.
    */
   prime() {

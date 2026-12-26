@@ -37,6 +37,10 @@ app.commandLine.appendSwitch('force_high_performance_gpu');
 // put the whole game on the processor, a few frames a second (the installer sets Windows' own preference: installer.nsh)
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
 app.commandLine.appendSwitch('enable-gpu-rasterization');
+// Chromium ends its graphics process when it has not answered for some seconds, as hung. Building a new version's shaders for
+// the first time on a slower PC is just such a wait: the card was taken from the game while it was starting, and the game
+// started over. (A card really hung is Windows' own to reset, which it does within seconds)
+app.commandLine.appendSwitch('disable-gpu-watchdog');
 // the same id as the installer's shortcuts (package.json build.appId), so a pinned TRAILBREAK is the window's own icon
 if (process.platform === 'win32') app.setAppUserModelId('app.trailbreak.game');
 
@@ -136,8 +140,30 @@ function createWindow() {
     try { on = new URL(address).searchParams.get('server'); } catch { /* not ours */ }
     if (joined && !on) { joined = null; buildMenu(); }
   });
+  // (the page itself gone, out of memory or crashed: it left an empty window. The game again, once; twice in a minute, why)
+  win.webContents.on('render-process-gone', (_e, d) => {
+    glog(`the game's page ended: ${d.reason} (${d.exitCode})`);
+    if (quitting || d.reason === 'clean-exit' || !win) return;
+    const again = Date.now() - lastGone > 60e3; lastGone = Date.now();
+    if (again) load(localUrl());
+    else dialog.showMessageBox(win, { type: 'warning', title: 'TRAILBREAK', message: 'The game keeps stopping', detail: `Windows ended it: ${d.reason}. Close other programs, install your graphics card's newest driver, and start TRAILBREAK again. What happened is in Help > Show the graphics log.` });
+  });
+  let stuck = 0;
+  win.on('unresponsive', () => { stuck = Date.now(); glog('the game stopped answering'); });
+  win.on('responsive', () => { glog(`the game answers again${stuck ? ` after ${((Date.now() - stuck) / 1000).toFixed(0)} s` : ''}`); stuck = 0; });
   win.on('closed', () => { win = null; });
 }
+
+// ---------------------------------------------------------------- what went wrong with the graphics, kept for whoever looks into it
+let lastGone = 0;
+const graphicsLog = () => path.join(app.getPath('userData'), 'graphics.log');
+/** A line in graphics.log (Help > Show the graphics log): the last few hundred of them. */
+function glog(text) {
+  const file = graphicsLog();
+  try { if (fs.statSync(file).size > 60e3) fs.writeFileSync(file, fs.readFileSync(file, 'utf8').slice(-20e3)); } catch { /* none yet */ }
+  try { fs.appendFileSync(file, `${new Date().toISOString()} ${app.getVersion()} ${text}\n`); } catch { /* not kept */ }
+}
+app.on('child-process-gone', (_e, d) => { if (!quitting || d.reason !== 'killed') glog(`${d.type} process ended: ${d.reason} (${d.exitCode})${d.type === 'GPU' ? ': the graphics card was taken from the game' : ''}`); });
 
 function load(url) { win?.loadURL(url); }
 
@@ -261,9 +287,10 @@ ipcMain.handle('set-hosting', async (e, on) => {
 ipcMain.on('join-game', (e) => { if (fromOwnGame(e)) joinGame(); });
 // the graphics cards in this PC (their makers' ids, and which one is drawing), for the game to say when the faster one
 // isn't (src/game/Quality.js cardAdvice); and Windows' page where a player changes that
-ipcMain.handle('graphics-cards', async () => {
+async function graphicsCards() {
   try { return ((await app.getGPUInfo('basic')).gpuDevice || []).map((d) => ({ vendor: d.vendorId, device: d.deviceId, active: !!d.active })); } catch { return []; }
-});
+}
+ipcMain.handle('graphics-cards', graphicsCards);
 ipcMain.on('full-screen', (e, on) => { if (fromOwnGame(e) && win && win.isFullScreen() !== !!on) win.setFullScreen(!!on); });
 ipcMain.on('is-full-screen', (e) => { e.returnValue = !!win?.isFullScreen(); });
 ipcMain.handle('display-hz', () => { try { return (win ? screen.getDisplayMatching(win.getBounds()) : screen.getPrimaryDisplay()).displayFrequency || 60; } catch { return 60; } });
@@ -393,6 +420,7 @@ function buildMenu() {
         { type: 'separator' },
         { label: 'Check for updates', enabled: !!updates, click: () => checkForUpdatesNow() },
         { label: 'Show the update log', enabled: !!updates, click: () => shell.openPath(path.join(app.getPath('userData'), 'updates.log')) },
+        { label: 'Show the graphics log', click: () => { glog('looked at'); shell.openPath(graphicsLog()); } },
         { label: `TRAILBREAK ${app.getVersion()}`, enabled: false },
       ],
     },
@@ -431,6 +459,7 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(async () => {
     // (looked for beside the game's own start, not after it: a game that will not start can still be mended by an update)
     const open = openGame();
+    graphicsCards().then((c) => glog(`started: ${c.map((g) => `${g.vendor.toString(16)}:${g.device.toString(16)}${g.active ? ' (active)' : ''}`).join(', ') || 'no graphics card named'}`)).catch(() => {});
     watchUpdates();
     buildMenu();
     await open;

@@ -27,3 +27,23 @@ export function compilePart(gl, part, camera, scene) {
   if (at >= 0) from.splice(at, 1);
   try { gl.compile(part, camera, scene); } finally { if (at >= 0) from.splice(at, 0, part); }
 }
+
+/**
+ * Waits for shaders handed to the graphics card (three.js's programs) to be built, the page going on meanwhile. The card says
+ * when each is ready, where the browser can ask without waiting (KHR_parallel_shader_compile); where it can't, they are waited
+ * for one at a time with a breath between, and never all in one go: a page (and the graphics process with it) that stands still
+ * for a quarter of a minute is taken for hung, and the card is taken away. onReady(n, of): how many are; most: ms it waits.
+ */
+export function built(renderer, programs, { onReady = null, most = 30000, now = () => performance.now(), later = setTimeout } = {}) {
+  const gl = renderer.getContext(), asks = renderer.extensions.has('KHR_parallel_shader_compile'), t0 = now(); let left = programs.slice();
+  return new Promise((resolve) => {
+    const check = () => {
+      left = left.filter((p) => p.program !== undefined);           // (let go meanwhile)
+      if (asks) left = left.filter((p) => !p.isReady());
+      else if (left.length) gl.getProgramParameter(left.shift().program, gl.LINK_STATUS);
+      onReady?.(programs.length - left.length, programs.length);
+      if (!left.length || now() - t0 > most) resolve(); else later(check, asks ? 16 : 0);
+    };
+    check();
+  });
+}

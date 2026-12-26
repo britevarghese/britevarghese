@@ -176,20 +176,25 @@ export class Garage {
    * (a WebGL context of its own, its lights' environment, the truck's model) and the first picture's shaders stood the
    * game still for some seconds (in software).
    */
-  prewarm({ truckId, code, paint = '#b5532c' }) {
+  async prewarm({ truckId, code, paint = '#b5532c' }) {
     if (this.preview === null) {
       try { this.preview = new GaragePreview($('g-view')); } catch (e) { console.warn('garage preview', e); return; }
     }
     if (!this.preview) return;
     const base = truckBase(truckId), b = decodeBuild(base, code || ''), key = `${base.id}:${encodeBuild(b)}`;
     if (key === this.shown) return;
-    this.preview.show(truckSpec(base.id, encodeBuild(b)), paint);
-    this.shown = key; this.shownPaint = paint;
     // (the view at its size, laid out a moment unseen: resized at the first opening, its drawing buffer made again
-    // there, a third of a second in software; and its first picture drawn now)
-    const el = this.el, hidden = el.classList.contains('hidden');
+    // there, a third of a second in software. Its size before its shaders are handed over: resized after, it waited for
+    // every one of them. And its first picture drawn once they are ready)
+    const el = this.el, p = this.preview, hidden = el.classList.contains('hidden');
     if (hidden) { el.style.visibility = 'hidden'; el.classList.remove('hidden'); }
-    try { this.preview.resize(); this.preview.prime(); } finally {
+    try {
+      p.resize();
+      p.show(truckSpec(base.id, encodeBuild(b)), paint);
+      this.shown = key; this.shownPaint = paint;
+      await p.ready;
+      p.prime();
+    } finally {
       if (hidden) { el.classList.add('hidden'); el.style.visibility = ''; }
     }
   }

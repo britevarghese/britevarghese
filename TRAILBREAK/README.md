@@ -142,6 +142,11 @@ straight away, and **Help > Show the update log** has what it did. A copy that a
 once by hand puts the game in for you alone, and offers to take that copy off. The first release (0.1.0, build 1) came
 before updates: install the newest over it once by hand.
 
+**If the graphics card is reset** under the game (its driver updated, crashed or timed out), the game loads again and starts
+one graphics level lower for ten minutes; a page that crashed comes back by itself, once a minute. The app keeps what
+happened, and when, in **Help > Show the graphics log**. Chromium's own watchdog, which ends a graphics process that is only
+busy, is off (`disable-gpu-watchdog`): Windows resets a card that is really hung.
+
 **Playing with friends on the same Wi-Fi or LAN:** press **Drive** for a room, then Esc, and under *Room & invite*
 turn on **Friends on this Wi-Fi can join**. The invite link then carries this PC's network address
 (`https://192.168.x.x:47610/?room=K7QMP&map=world`) and the game carries on where it was (the room reconnects in a
@@ -1638,7 +1643,13 @@ Everything that makes off-roading off-roading is simulated, not faked:
 - **No frame waits on a shader** (`src/render/Renderer.js` `warm`, `src/render/Warm.js`, `src/game/Quality.js`): a material's shader is
   compiled by the graphics card the first time a frame draws with it, and the frame waits: a fraction of a second
   apiece on Windows, where each is translated for Direct3D. So they are compiled ahead, all handed over together
-  (the card compiles them side by side, the game not waiting where the browser allows: `KHR_parallel_shader_compile`).
+  (the card compiles them side by side, the game not waiting where the browser allows: `KHR_parallel_shader_compile`). The sky's light
+  is made before any of them (`Renderer.skyLight`): it is part of every lit material's shader, and made only by the first
+  picture, as it was up to 0.1.61, it threw away what the loading screen had compiled. 55 shaders were then compiled again
+  in that one picture, nothing moving for 19 s (in software, the desert on *high*); on a slower PC's first start after an
+  update Chromium took its graphics process for hung and ended it, and the game started over. Now 8 or 9 small ones are left
+  for it (the shadows'), 0.8 s. The loading screen waits for all the others, the page going on, and counts them (*Preparing
+  the graphics: 34 of 64*); the garage's and the dealer's views are made the same way, one after the other.
   three.js keeps a program for each state a material is drawn in, and on Medium and High the frame is drawn into
   post-processing's target, not onto the screen: its own `compileAsync`, which the loading screen used, compiles for
   the screen. On the coast at Medium that made 69 programs no frame ever drew with, and of the 126 the game does draw

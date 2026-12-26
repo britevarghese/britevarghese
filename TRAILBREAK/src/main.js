@@ -43,7 +43,7 @@ import { VoicePanel } from './ui/VoicePanel.js';
 import { HUD } from './ui/HUD.js';
 import { TouchControls, isTouchDevice } from './ui/Touch.js';
 import { idle, setPlaying } from './core/Idle.js';
-import { startLevel, ownLevel, rememberLevel, cardAdvice } from './game/Quality.js';
+import { startLevel, ownLevel, rememberLevel, cardAdvice, afterReset } from './game/Quality.js';
 
 const $ = (id) => document.getElementById(id);
 // the worlds to drive (world/maps/world.js), each its maps joined into one: the Wilds first, all off-road, and the road
@@ -283,12 +283,15 @@ async function start() {
   // the graphics level this session starts at: where the last one settled on this machine, or by its graphics card the
   // first time (game/Quality.js). Told to the renderer as soon as there is one: the shaders compiled while the world
   // is put together are compiled for the level it will be drawn at (render/Renderer.js warm)
-  let autoQuality = null, card = cardAdvice();
+  let autoQuality = null, wasReset = false, card = cardAdvice();
   const startAt = () => {
     const gl = renderer.renderer.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info');
     const gpu = String((dbg && gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) || gl.getParameter(gl.RENDERER) || '');
     if (settings.autoQuality !== false) settings.quality = ownLevel(gpu, isTouchDevice());
     autoQuality = startLevel(settings, gpu, isTouchDevice());
+    let reset = 0; try { reset = +sessionStorage.getItem('trailbreak.glReset') || 0; } catch { /* no storage */ }
+    const down = afterReset(autoQuality || settings.quality || 'high', reset);
+    if (down) { autoQuality = down; wasReset = true; }
     card = cardAdvice(gpu);
     renderer.setShadows(settings.shadows !== false);
     renderer.extra = settings.finer || 0;
@@ -418,8 +421,11 @@ async function start() {
   for (let i = 0; i < 6; i++) { game.frame(0.016); await new Promise((r) => setTimeout(r)); }   // (each pass builds the next finer ground)
   game.noRender = false;
   setLoad(0.96, 'Warming up the shaders');
-  await renderer.warm().catch((e) => console.warn('shaders', e));
-  game.prewarmGarage();                              // (the garage's own view, while a wait costs nothing: ui/Garage.js)
+  // (each waited for here, the page going on meanwhile: the first start after an update builds them all, a minute or more
+  // on a slow machine; after that they are kept on the disk)
+  await renderer.warm(undefined, undefined, null, null, (n, of) => { if (of > 12) setLoad(0.96 + 0.02 * n / of, `Preparing the graphics: ${n} of ${of}${n < of ? ' (the first start takes the longest)' : ''}`); }).catch((e) => console.warn('shaders', e));
+  setLoad(0.98, 'Opening the garage');
+  await game.prewarmGarage()?.catch((e) => console.warn('garage preview', e));   // (the garage's own view, while a wait costs nothing: ui/Garage.js)
   await game.prewarmDealer();                        // (and the dealer's)
   game.frame(0.016);
   tea?.prime(renderer.camera);
@@ -435,7 +441,8 @@ async function start() {
   if (otherMap) hud.toast(`Room ${net.room} was opened on ${M.name}, so you drive it here. For ${MAPS[otherMap].name}, leave the room code empty.`, false, 9);
   if (open) hud.toast(`Your ${(TRUCKS[settings.truck] || TRUCKS.ranger).name} starts at ${world.map.spawn.name}. Fast travel to the other bases, the rocky hills and your friends: M, then T`, false, 9);
   hud.toast('Find the survey beacons: follow the orange light beams', false, 6);
-  if (autoQuality) hud.toast(`Graphics: ${autoQuality} to start with${autoStuck ? '' : `, and up to ${settings.quality} as this machine shows it has the room`} (Esc to change)`, false, 6);
+  if (wasReset) hud.toast(`Windows reset the graphics card, so this start is a gentler one: ${autoQuality} graphics. If it happens again, install the card's newest driver`, true, 12);
+  else if (autoQuality) hud.toast(`Graphics: ${autoQuality} to start with${autoStuck ? '' : `, and up to ${settings.quality} as this machine shows it has the room`} (Esc to change)`, false, 6);
   wireMenus(game, net);
   if (isTouchDevice()) {
     const touch = new TouchControls(input);

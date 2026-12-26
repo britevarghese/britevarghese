@@ -2,7 +2,7 @@
 // session settled; the player's own pick always.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { verdict, finer, LEVELS, atLeast, cardName, strongCard, cardAdvice, ownLevel, guessLevel, startLevel, rememberLevel, HOLD_SESSIONS, drawnWith, LevelSwitch } from '../src/game/Quality.js';
+import { verdict, finer, LEVELS, atLeast, cardName, strongCard, cardAdvice, ownLevel, guessLevel, startLevel, rememberLevel, HOLD_SESSIONS, drawnWith, LevelSwitch, afterReset } from '../src/game/Quality.js';
 
 test('the first start, by the graphics card: cards made for games high, integrated graphics medium, software low', () => {
   const high = [
@@ -199,4 +199,13 @@ test('finer than the screen, a step at a time, as far as a card can use: never c
   assert.deepEqual(at(1, 1920, 1080), [1.25, 1.5, 1.8, 2, 2]);                      // (a full HD screen: up to four pixels for one)
   assert.deepEqual(at(1, 3840, 2160), [1.25, 1.25, 1.25, 1.25, 1.25]);             // (a 4K one, already past what is worth it)
   assert.deepEqual(at(1.5, 1707, 960).slice(0, 2), [1.5, 1.8]); const big = at(3, 1280, 720); assert.equal(big[0], 2); assert.ok(big.at(-1) <= 3 && big.at(-1) > 2);
+});
+
+test('after the graphics card was reset the game starts a level lower, for ten minutes', () => {
+  const t = 1e12;
+  assert.equal(afterReset('ultra', t - 5000, t), 'high');
+  assert.equal(afterReset('medium', t - 5000, t), 'low');
+  assert.equal(afterReset('low', t - 5000, t), null, 'nothing lower');
+  assert.equal(afterReset('high', 0, t), null, 'never reset');
+  assert.equal(afterReset('high', t - 700e3, t), null, 'long ago');
 });

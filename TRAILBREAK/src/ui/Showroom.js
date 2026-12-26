@@ -88,11 +88,16 @@ export class Showroom {
   async prewarm(id, code, paint) {
     const el = this.el;
     if (!el.classList.contains('hidden')) return;
-    await this.view.show(id, code, paint);
-    this.view.stop();
-    if (!this.view.preview || !el.classList.contains('hidden')) return;
+    // (laid out before the view is made: its size first, then its shaders, and its picture once they are ready)
     el.style.visibility = 'hidden'; el.classList.remove('hidden');
-    try { this.view.preview.resize(); this.view.preview.prime(); } finally { el.classList.add('hidden'); el.style.visibility = ''; }
+    try {
+      await this.view.show(id, code, paint);
+      this.view.stop();
+      const p = this.view.preview; if (!p) return;
+      p.resize();
+      await p.ready;
+      p.prime();
+    } finally { el.classList.add('hidden'); el.style.visibility = ''; }
   }
 
   close() {
