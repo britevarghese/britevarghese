@@ -18,7 +18,7 @@ function run(v, ground, seconds, ctrl, until) {
   return null;
 }
 // (the trucks with permanent four-wheel drive are tested in it; the part-time ones in two-wheel drive, as a magazine does)
-const AWD = new Set(['shepherd', 'gclass', 'cruiser']);
+const AWD = new Set(['shepherd', 'gclass', 'cruiser', 'prado']);
 
 for (const id of OFFROAD_IDS.filter((id) => truckBase(id).real)) {
   test(`${id}: 0-100 km/h and top speed near its real figures`, () => {

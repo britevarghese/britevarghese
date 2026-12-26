@@ -63,6 +63,10 @@ that with `tools/mend.py`: small holes in the paint closed, two-tone paint cut a
   (https://sketchfab.com/David_Holiday), as published under CC BY 4.0; a SketchUp model: its second skin (each face's back,
   drawn again) and its drawn edges taken off, its wheels and its pictures (number plates, the rear doors') too, its seats
   given leather and its dials the game's live ones, the trim simplified.
+- `prado.glb` (Toyota Land Cruiser Prado): "Tayota Prado 2010 3D Model" by Betier Models,
+  https://sketchfab.com/3d-models/tayota-prado-2010-3d-model-acca60013e8b4adaaa0823389525b5b2
+  (https://sketchfab.com/betier); narrowed 2.4% and raised 3% to the Prado's real size, its wheels, brakes, spare, rear axle
+  and number plates taken off, its bare cabin replaced by one the game builds, the paint and the trim simplified.
 - `rhino.glb` (Mercedes-Benz Unimog U1300L): "Unimog Truck" by Levi Giovani,
   https://sketchfab.com/3d-models/unimog-truck-72caf995b6064890b7bc62371cc79f36 (https://sketchfab.com/levigiovani);
   widened 10% to the U1300L's real track and raised 8.7 cm onto its real 12.5 R20 tyres (the model's own are smaller),

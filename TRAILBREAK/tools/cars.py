@@ -570,11 +570,13 @@ def main(src_dir, cfg_path, out_dir):
     def emit(name, t, n, u, mi, role, hu):
         # where the eye goes (the cab seen from the driver's seat, the bed from the chase camera) is kept finer than the
         # rest: cfg "gentle", boxes in the game's frame [x0, y0, z0, x1, y1, z1] with their own (lighter) reduction and
-        # clustering cell; a triangle goes to the first box its middle is in
+        # clustering cell (and "mats": only these materials, where a cut through the paint would open it); a triangle goes to
+        # the first box its middle is in
         regions = cfg.get('gentle', [])
         if regions and len(t) > 64 and role not in ('glass', 'screen', 'rim'):
             c, done = t.mean(1), np.zeros(len(t), bool)
             for gi, rg in enumerate(regions):
+                if 'mats' in rg and mi not in rg['mats']: continue
                 b = np.array(rg['box'])
                 inside = ~done & np.all((c >= b[:3]) & (c <= b[3:]), axis=1)
                 if inside.any():

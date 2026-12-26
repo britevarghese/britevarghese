@@ -9,7 +9,7 @@
 //   Hauler    the Chevrolet K20 Suburban (a real model)                 Bruiser  the Ram 2500 Power Wagon (a real model)
 //   Rhino     the Mercedes-Benz Unimog U1300L (a real model)          G 63     the Mercedes-AMG G-Class (a real model)
 //   Roxx      the Mahindra Thar Roxx, five doors (a real model)       Cybertruck  the Tesla Cybertruck Cyberbeast (a real model)
-//   Cruiser   the Toyota Land Cruiser 200 (a real model)
+//   Cruiser   the Toyota Land Cruiser 200 (a real model)               Prado    the Toyota Land Cruiser Prado (a real model)
 //
 // And the road cars (`road`, at the end): sports cars and supercars, rear- or all-wheel drive, on their own tyres.
 //
@@ -298,6 +298,37 @@ export const TRUCKS = {
     buoyancy: 0.3,
     shafts: [9500, 11000], tyreLoad: 6400, parts: 1.25, tc: true,
     style: 'cruiser', look: { coils: true, alloy: true },
+  },
+  prado: {
+    // the Toyota Land Cruiser Prado (J150, 2010) five-door: 2,790 mm wheelbase, 4,760 mm long, 1,885 mm wide, 1,605 mm track,
+    // 2,125 kg at the kerb, a ladder frame, double wishbones in front and a four-link beam axle on coils behind, permanent
+    // four-wheel drive through a Torsen centre diff that locks, a 2.566 low range, about 215 mm under it (a real model:
+    // render/TruckAssets.js). 0-100 km/h in 9.2 s, 180 km/h (the 4.0 V6 automatic's published figures)
+    id: 'prado', name: 'Toyota Land Cruiser Prado', real: { t100: 9.2, vmax: 180 },
+    blurb: 'Toyota Land Cruiser Prado (2010), the Land Cruiser\'s lighter brother: 110" wheelbase, the 4.0 V6 with 282 PS, a five-speed automatic, permanent four-wheel drive through a Torsen centre diff that locks, a 2.57 low range, wishbones in front and a beam axle on coils behind. Half a ton less than the 200: it floats where the big one digs.',
+    mass: 2210, cgHeight: 0.82, cgZ: 0.07, inertiaBox: [1.78, 1.35, 4.35],
+    axles: [
+      { z: 1.395, track: 1.605, springTrack: 1.12, rate: 36000, bump: 2500, rebound: 5000, travel: 0.23, sag: 0.1, mass: 90, steer: 0.57, brake: 3900, swayBar: 56000, ifs: true, armDrop: 0.1 },
+      { z: -1.395, track: 1.605, springTrack: 1.06, rate: 38000, bump: 2400, rebound: 4800, travel: 0.26, sag: 0.105, mass: 120, steer: 0, brake: 2500, handbrake: 3300, swayBar: 30000, diffDrop: 0.17, diffX: 0 },
+    ],
+    trans: { tcK: 9.4, drive: 'awd', split: 0.4, centre: [50, 0.25], centreLock: true },
+    stock: { tyre: 31, axle: 3.727, trans: transIndex('A750F'), fit: 33, low: 2.566 },
+    axleRatios: [3.727, 3.909, 4.3, 4.88, 5.29],
+    stockTyre: { label: '265/65 R17 A/T', radius: 0.388, width: 0.265, rim: 17, desc: 'The Prado\'s 265/65 R17 all-terrains (30.6") on alloys.' },
+    hull: [
+      { c: [0, 0.83, -0.06], h: [0.94, 0.4, 2.31], pts: 'bottom' },        // body: bumpers and side steps 0.43 m up, beltline 1.23
+      { c: [0, 0.42, 0], h: [0.44, 0.1, 1.15], pts: 'bottom' },             // belly: the skid plates 0.32 m up
+      { c: [0, 1.53, -0.83], h: [0.86, 0.31, 1.4], pts: 'top' },            // the five-door body, roof 1.84 m
+    ],
+    roofY: 1.84, cabZ: 0.05, noseZ: 2.29, rackZ: -1.0,
+    intakePos: [-0.58, 1.05, 1.65], snorkelPos: [-0.94, 1.8, 0.62],
+    winch: { fairlead: [0, 0.56, 2.29] },
+    eye: [0.38, 1.52, -0.19], hoodEye: [0, 1.4, 1.2],
+    drag: { cd: 0.42, area: 3.05 },
+    vmax: 180,
+    buoyancy: 0.3,
+    shafts: [8000, 9000], tyreLoad: 5400, parts: 1.1, tc: true,
+    style: 'prado', look: { coils: true, alloy: true },
   },
   bruiser: {
     // the Ram 2500 Power Wagon crew cab (2019-2022): 3,795 mm wheelbase, 6,070 mm long, 2,010 mm wide, three and a
