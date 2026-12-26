@@ -1713,7 +1713,7 @@ Everything that makes off-roading off-roading is simulated, not faked:
   on the loading screen is compiled for it.
 - **The first picture is drawn behind the loading screen** (`Renderer.firstDraws`, `Warm.js` `drawKinds`): a shader that is
   built is still made ready for the card the first time it draws, and its pictures and shapes are handed over then. The game
-  used to open on all of that at once: 14 s of nothing moving in software (Ultra Pro on *low*), 75 in the Windows app's window
+  used to open on all of that at once: 14 s of nothing moving in software (Ultra Pro on *low*), and longer in the app's own window
   there, with everything on the screen that says the game has begun, and on a player's laptop the graphics card was reset just then.
   Now one of each kind of thing is drawn first, 2 to 16 at a time as the card keeps up, each lot waited for (`settled`: a fence,
   the page not held), then two whole pictures (*Drawing the first picture: 38%*). The game opens at the pace it goes on at.
