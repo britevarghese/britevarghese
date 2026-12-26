@@ -1,3 +1,7 @@
+## 1.4.4
+
+- **The headscarf** sits close under the chin and falls over the shoulders in soft folds.
+
 ## 1.4.3
 
 - **Real feet:** toes, soles and sandal straps, where there were skin-coloured lumps. Trouser hems are level over them.

@@ -73,7 +73,7 @@ the game. Newly found problems go at the end of their section.
   (`sandals`: heel, arch, toes, sole, straps), women's hair is tied back over the scalp's own shape (`tied`, `_hairy`: bun or
   plait, `garland`: jasmine), the scarf is smoothed, hems are cut level (`cuff`)
 - [ ] Still a game's people, not photographs: the faces are 512-pixel pictures on about 1,300 points, cloth has no folds of its
-  own on Low, and the loose haircut and the headscarf's cape are the weakest of what's left
+  own on Low, and the loose haircut is the weakest of what's left (the headscarf has folds now, and sits under the chin: `_folds`)
 - [ ] Played as a person plays them, start to finish: the prologue, the white Dzire, the pickup at Puzhathi, Tiger, Kakkanad
   Night. The long drives and tails (Biju, the photo, forty days, the spice route) outlast the tester's patience or get held up
   at an accident; they pass in `missions.mjs`, where the driving is stood in for. The rest have only been through that

@@ -269,16 +269,16 @@ Object.assign(Wardrobe.prototype, {
       const rig = this.rig(rigId), f = rig.f, [, ey, ez] = rig.eye, B = 40, cols = B + 1, v = new THREE.Vector3(), ring = (A, i) => { const j = Math.min(A.length - 2, Math.floor(i)), t = i - j, e = t * t * (3 - 2 * t); return A[j].map((q, k) => q + (A[j + 1][k] - q) * e); };
       // round the face and back over the head: half-width, height above and below its middle, how far back, middle's height
       const H = [[2.08, 2.75, 3.5, -0.62, -0.3], [2.5, 3.75, 3.75, -1.0, -0.25], [2.9, 4.35, 3.9, -2.4, -0.1], [3.1, 4.55, 3.7, -4.1, 0], [2.85, 4.0, 3.4, -5.7, 0], [1.9, 2.7, 2.6, -6.75, 0], [0.1, 0.15, 0.15, -7.05, 0]], hr = 13;
-      const hood = loft(rig, '', hr, cols, (j, i) => { const [a, up, dn, z, y] = ring(H, j / (hr - 1) * (H.length - 1)), q = i / B * Math.PI * 2, c = Math.cos(q), s = Math.sin(q), side = Math.abs(s), w = j ? 1 + 0.018 * Math.sin(q * 9 + j) : 1; return [s * a * w * f, ey + (y + (c > 0 ? c * up : c * dn) * w) * f, ez + (z - (j < 3 ? side * 1.15 * (1 - j / 4) + (c < 0 ? -c * 0.5 : 0) : 0)) * f]; }, () => [['Head', 1]], (j, i) => [i / B, j / hr], true).geo;
+      const hood = loft(rig, '', hr, cols, (j, i) => { const [a, up, dn, z, y] = ring(H, j / (hr - 1) * (H.length - 1)), q = i / B * Math.PI * 2, c = Math.cos(q), s = Math.sin(q), side = Math.abs(s), w = j ? 1 + 0.018 * Math.sin(q * 9 + j) : 1; return [s * a * w * f, ey + (y + (c > 0 ? c * up : c * dn) * w) * f, ez + (z - (j < 3 ? side * 1.15 * (1 - j / 4) + (c < 0 ? -c * 0.5 : 0) : 0)) * f]; }, () => [['Head', 1]], (j) => [0.5 / 7, 0.2 * j / hr], true).geo;
       // and down: the neck, the shoulders
-      const D = [[2.75, 3.1, -3.1, -2.7], [2.75, 2.75, -4.4, -2.75], [3.3, 3.0, -5.6, -3.1], [4.3, 3.4, -6.5, -3.3], [5.3, 3.8, -7.7, -3.2], [5.7, 4.2, -10.0, -3.0]], dr = 12, R = Array.from({ length: dr }, () => new Float32Array(B));
+      const D = [[2.4, 2.9, -3.1, -2.7], [2.25, 2.45, -4.4, -2.75], [2.95, 2.8, -5.6, -3.1], [4.3, 3.4, -6.5, -3.3], [5.3, 3.8, -7.7, -3.2], [5.7, 4.2, -10.0, -3.0]], dr = 12, R = Array.from({ length: dr }, () => new Float32Array(B));
       const rows = Array.from({ length: dr }, (_, j) => ring(D, j / (dr - 1) * (D.length - 1))), arm = rig.names.map((n) => /Arm|Hand/.test(n));
       for (const p of over.filter(Boolean)) { const a = p.geo.attributes.position, si = p.geo.attributes.skinIndex; for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i); if (Math.abs(v.x) > 5.4 * f) continue; let aw = 0; for (let q = 0; q < 4; q++) if (arm[si.getComponent(i, q)]) aw += p.geo.attributes.skinWeight.getComponent(i, q); if (aw > 0.35) continue; const y = (v.y - ey) / f; if (y > -5 || y < -11) continue; for (let j = 0; j < dr; j++) { if (Math.abs(rows[j][2] - y) > 0.55) continue; const z = v.z - ez - rows[j][3] * f, k = Math.round((Math.atan2(v.x, z) / (Math.PI * 2) + 1) * B) % B, r = Math.min(6.4 * f, Math.hypot(v.x, z)); for (const n of [k, (k + 1) % B, (k + B - 1) % B, (k + 2) % B, (k + B - 2) % B]) R[j][n] = Math.max(R[j][n], r); } } }
       // (a smooth shape round all of it: over a sleeve's puff it stood in lumps)
       for (let j = 0; j < dr; j++) { const o = R[j].slice(); for (let k = 0; k < B; k++) for (let d = -3; d <= 3; d++) R[j][k] = Math.max(R[j][k], o[(k + d + B) % B]); for (let t = 0; t < 2; t++) { const q = R[j].slice(); for (let k = 0; k < B; k++) R[j][k] = (q[(k + 1) % B] + q[(k + B - 1) % B] + q[k] * 2) / 4; } }
       for (let k = 0; k < B; k++) { const o = R.map((q) => q[k]); for (let j = 0; j < dr; j++) R[j][k] = (Math.max(o[j], o[Math.max(0, j - 1)]) * 2 + o[Math.min(dr - 1, j + 1)] + o[Math.max(0, j - 1)]) / 4; }
       const cape = loft(rig, '', dr, cols, (j, i) => { const q = (i % B) / B * Math.PI * 2, [a, b, y, z] = rows[j], e = 1 / Math.sqrt((Math.sin(q) / a) ** 2 + (Math.cos(q) / b) ** 2) * f, t = j / (dr - 1), r = Math.max(e, R[j][i % B] + 0.6 * f) + (0.03 + 0.06 * t) * Math.sin(q * 5 + 1.3 * Math.sin(q * 2) + t) * f; return [Math.sin(q) * r, ey + (y - (Math.cos(q) > 0 ? 2.6 * t * t * Math.cos(q) ** 2 : 0)) * f, ez + z * f + Math.cos(q) * r]; },
-        ([x, y]) => { const h = (y - ey) / f, hd = smooth(-4.9, -3.4, h), nk = (1 - hd) * smooth(-7, -5.2, h), sh = (1 - hd - nk) * smooth(2.6, 5.4, Math.abs(x) / f) * 0.7; return [['Head', hd], ['Neck', nk], [x > 0 ? 'LeftShoulder' : 'RightShoulder', sh], ['Spine2', 1 - hd - nk - sh]]; }, (j, i) => [i / B, j / dr], true).geo;
+        ([x, y]) => { const h = (y - ey) / f, hd = smooth(-4.9, -3.4, h), nk = (1 - hd) * smooth(-7, -5.2, h), sh = (1 - hd - nk) * smooth(2.6, 5.4, Math.abs(x) / f) * 0.7; return [['Head', hd], ['Neck', nk], [x > 0 ? 'LeftShoulder' : 'RightShoulder', sh], ['Spine2', 1 - hd - nk - sh]]; }, (j, i) => [i / B, 0.2 + 0.8 * j / (dr - 1)], true).geo;
       return joined(`${rigId}|scarf`, [hood, cape]);
     });
   },
@@ -354,6 +354,14 @@ Object.assign(Wardrobe.prototype, {
       return loft(rig, `${rigId}|garland|${head}|${how}`, n, m, (j, i) => { const a = j / (n - 1) * Math.PI * 2, q = i / (m - 1) * Math.PI * 2, t = 0.26 * f * (1 + 0.32 * Math.sin(a * 13)), c = 1 + Math.cos(q) * t / rx, d = Math.sin(q) * t;
         return bun ? [Math.sin(a) * rx * c, yk + 0.1 * f + Math.cos(a) * ry * c, zb - 0.42 * f + d] : [Math.sin(a) * rx * c, yk - 0.75 * f + d, zb - 0.4 * f + Math.cos(a) * ry * c]; }, () => [['Head', 1]], () => [0.5, 0.5], true);
     });
+  },
+  // a scarf's cloth: soft folds running down it, deeper towards its hem (none at the top of its picture: the hood's)
+  _folds() {
+    if (this._fo) return this._fo;
+    const c = canvas(256, 128), g = c.getContext('2d'), R = rng(31); g.fillStyle = '#e6e6e6'; g.fillRect(0, 0, 256, 128);
+    for (let i = 0; i < 22; i++) { const x = (i + R() * 0.7) / 22 * 256, w = 5 + R() * 9, q = g.createLinearGradient(x - w, 0, x + w, 0), v = i & 1 ? '255,255,255' : '10,8,14', a = 0.2 + R() * 0.3; q.addColorStop(0, `rgba(${v},0)`); q.addColorStop(0.5, `rgba(${v},${a})`); q.addColorStop(1, `rgba(${v},0)`); g.fillStyle = q; g.fillRect(x - w, 0, w * 2, 128); }
+    const q = g.createLinearGradient(0, 0, 0, 128); q.addColorStop(0, 'rgba(230,230,230,1)'); q.addColorStop(0.2, 'rgba(230,230,230,1)'); q.addColorStop(0.55, 'rgba(230,230,230,0)'); g.fillStyle = q; g.fillRect(0, 0, 256, 128);
+    const t = tex(c); t.wrapS = THREE.RepeatWrapping; return (this._fo = t);
   },
   // hair combed back: fine light and dark lines along v, a sheen across them
   _strands() {
@@ -638,7 +646,7 @@ Object.assign(Wardrobe.prototype, {
     put('Lashes', W.part(rig, P.head, /Eyelash/), src(P.head, /Eyelash/), false);
     // (two balls: in some of the models both of one material)
     const two = W._mesh(P.head, /AvatarRightEyeball/); put('Eye', W.part(rig, P.head, /AvatarLeftEyeball/), src(P.head, /AvatarLeftEyeball/), false); put('Eye2', two ? W.part(rig, P.head, /AvatarRightEyeball/) : W.part(rig, P.head, /AvatarLeftEyeball/, 1), two ? src(P.head, /AvatarRightEyeball/) : src(P.head, /AvatarLeftEyeball/, 1), false);
-    if (P.scarf !== undefined) put('Scarf', W.scarf(rig, [W.part(rig, TOPS[rig][P.top.kind].from, /outfit_top/), W.part(rig, TOPS[rig][P.top.kind].body, /AvatarBody/)]), () => ({ color: P.scarf, roughness: 0.82, side: THREE.DoubleSide }));
+    if (P.scarf !== undefined) put('Scarf', W.scarf(rig, [W.part(rig, TOPS[rig][P.top.kind].from, /outfit_top/), W.part(rig, TOPS[rig][P.top.kind].body, /AvatarBody/)]), () => ({ color: P.scarf, map: W._folds(), roughness: 0.82, side: THREE.DoubleSide }));
     else if (girl) W._hairdo(P, rig, put, hair, [W.part(rig, TOPS[rig][P.top.kind].from, /outfit_top/), W.part(rig, TOPS[rig][P.top.kind].body, /AvatarBody/)]);
     if (P.glasses) { const g = girl ? 'kl_office' : P.seed & 1 ? 'nx_dj' : 'nx_casual'; put('Glasses', W.part(rig, g, /glasses/), src(g, /glasses/), false); }
     const T = TOPS[rig][P.top.kind], wrapped = P.low.kind === 'mundu' || P.low.kind === 'lungi', D = wrapped ? null : LOWS[rig][P.low.kind];
