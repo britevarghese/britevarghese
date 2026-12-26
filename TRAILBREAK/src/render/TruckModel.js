@@ -1116,7 +1116,7 @@ function chassis(P, M, spec, x) {
   const f = x.frame, front = spec.axles[0].z, rear = spec.axles[1].z;
   // frame rails and crossmembers
   P.box(M.under, [0.07, 0.15, f.z1 - f.z0], [f.x, f.y + 0.075, (f.z0 + f.z1) / 2], { r: 0.01, mirror: true });
-  for (const z of [f.z1 - 0.1, 0.6, -0.4, rear - 0.55, f.z0 + 0.1]) P.box(M.under, [2 * f.x, 0.1, 0.08], [0, f.y + 0.06, z], { r: 0.01 });
+  for (const z of [f.z1 - 0.1, 0.6, -0.4, rear - 0.55, f.z0 + 0.1]) if (z > f.z0) P.box(M.under, [2 * f.x, 0.1, 0.08], [0, f.y + 0.06, z], { r: 0.01 });
   // engine and oil pan, gearbox, transfer case (the lowest point of the belly), fuel tank
   P.box(M.satin, [0.58, 0.42, 0.78], [0, f.y + 0.32, front - 0.12], { r: 0.05 });
   P.box(M.under, [0.44, 0.14, 0.5], [0, f.y - 0.02, front - 0.05], { r: 0.03 });
