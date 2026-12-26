@@ -46,14 +46,17 @@ export class Tape {
   pick(rpm, cls) {
     const B = this.B, L = B.by[cls], n = L.length; let lo = 0, hi = n - 1;
     const r = clamp(rpm, B.min[cls], B.max[cls]); while (lo < hi) { const m = (lo + hi) >> 1; if (B.rpm[L[m]] < r) lo = m + 1; else hi = m; }
-    let w0 = lo, w1 = lo; const tol = 0.045; while (w0 > 0 && B.rpm[L[w0 - 1]] > r * (1 - tol)) w0 -= 1 + ((w0 * 0.01) | 0); while (w1 < n - 1 && B.rpm[L[w1 + 1]] < r * (1 + tol)) w1 += 1;
-    w0 = Math.max(0, w0); let best = L[lo], bc = 1e9; const N = Math.min(28, w1 - w0 + 1);
+    // (everything about as near as the nearest there is: where the revs fall between two recorded speeds only the one nearest place was left, and it went back to
+    // the same thirtieth of a second over and over: a buzz)
+    const near = Math.min(Math.abs(Math.log(B.rpm[L[lo]] / r)), lo > 0 ? Math.abs(Math.log(B.rpm[L[lo - 1]] / r)) : 9), tol = Math.max(0.045, near + 0.012), r0 = r * Math.exp(-tol), r1 = r * Math.exp(tol);
+    const find = (v) => { let a = 0, b = n; while (a < b) { const m = (a + b) >> 1; if (B.rpm[L[m]] < v) a = m + 1; else b = m; } return a; }; let w0 = find(r0), w1 = Math.max(w0, find(r1) - 1);
+    if (w0 >= n) w0 = w1 = n - 1; let best = L[lo], bc = 1e9; const N = Math.min(28, w1 - w0 + 1);
     for (let k = 0; k < N; k++) {
       const i = L[w0 + Math.floor(this.rnd() * (w1 - w0 + 1))], p = i * B.hop;
       let c = Math.abs(Math.log(B.rpm[i] / r)) * 7 - Math.min(B.run[i], 0.8) * 1.4;
       // a stretch that goes the way the car's revs are going lasts longest
       const j = Math.min(B.rpm.length - 1, i + 10); if (B.seg[j] === B.seg[i]) c += Math.min(0.8, Math.abs(Math.log(B.rpm[j] / B.rpm[i]) * B.sr / (B.hop * 10) - this.slope) * 0.6);
-      for (const q of this.last) if (Math.abs(q - p) < B.sr * 0.3) c += 0.7;
+      for (let q = 0; q < 6; q++) if (Math.abs(this.last[q] - p) < B.sr * 0.3) c += q === (this.lastI + 5) % 6 ? 1.6 : 0.8;
       if (c < bc) { bc = c; best = i; }
     }
     return best * B.hop;
@@ -69,8 +72,11 @@ export class Tape {
     let d = half / M; for (let q = 0; q < 4; q++) { const u = score(best - d), v = score(best + d); if (u > bv) { bv = u; best -= d; } if (v > bv) { bv = v; best += d; } d *= 0.5; }
     this.stats.joins++; this.stats.fit += bv; return Math.max(0, to + best);
   }
-  jump(rpm) {
-    const to = this.pick(rpm, this.cls); this.last[this.lastI++ % 6] = to;
+  jump(rpm, must = true) {
+    const to = this.pick(rpm, this.cls);
+    // (nowhere nearer to the right speed than here: on as it is, a little quicker or slower)
+    if (!must && Math.abs(Math.log(this.B.rpm[Math.min(this.B.rpm.length - 1, (to / this.B.hop) | 0)] / rpm)) > Math.abs(Math.log(this.at(this.pos) / rpm)) - 0.025) return;
+    this.last[this.lastI++ % 6] = to;
     if (this.pos < 0) { this.pos = to; this.fade = 0; return; }
     this.old = this.pos; this.pos = this.fit(this.pos, to, rpm);
     this.fadeN = this.fade = Math.round(clamp(120 / rpm, 0.014, 0.05) * this.sr); this.held = 0;
@@ -85,7 +91,7 @@ export class Tape {
     if (this.fade <= 0) {
       const i = clamp((this.pos / B.hop) | 0, 0, B.rpm.length - 1), r = B.rpm[i], q = Math.abs(Math.log(rpm / r)), end = (this.pos + 0.05 * B.sr) >= pcm.length || B.seg[Math.min(B.seg.length - 1, i + Math.ceil(0.06 * B.sr / B.hop))] !== B.seg[i];
       const out = rpm > B.max[cls] ? r < B.max[cls] * 0.93 : rpm < B.min[cls] ? r > B.min[cls] * 1.07 : q > 0.075;   // (faster than it was ever recorded: near its fastest, played quicker)
-      const least = Math.max(0.05, 240 / rpm); if (end || (this.held > least && (out || turned || B.cls[i] !== cls && !B.one)) || (out && q > 0.25)) this.jump(rpm);
+      const least = Math.max(0.05, 240 / rpm); const wrong = turned || (B.cls[i] !== cls && !B.one); if (end || (this.held > least && wrong)) this.jump(rpm); else if ((this.held > least && out) || (out && q > 0.25)) this.jump(rpm, false);
     }
     const v0 = rpm / this.at(this.pos) * k, v1 = this.fade > 0 ? rpm / this.at(this.old) * k : 0, N = pcm.length - 3; let p = this.pos, o = this.old, f = this.fade; const fn = this.fadeN;
     const rd = (x) => { if (x >= N) return 0; const i = x | 0, t = x - i, a = i > 0 ? pcm[i - 1] : 0, b = pcm[i], c = pcm[i + 1], d = pcm[i + 2]; return b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a))); };

@@ -1,12 +1,17 @@
 # Sound credits
 
-Recorded sounds from [Freesound](https://freesound.org), used under their licenses. Engine recordings were trimmed and cut into pitch-steadied seamless loops at several rpm points (the game crossfades them by rpm and throttle), and SFX clips are cut from the files listed.
+Recorded sounds from [Freesound](https://freesound.org), used under their licenses. Engine recordings were cut, evened out in loudness and marked with the speed the engine turned at (`tools/sounds/build_engines.py`); what lies beyond the recorded speeds is laid out of their own firings, and SFX clips are cut from the files listed.
 
+- Engine `swift` (Suzuki Swift): "Suzuki Swift 1.3 Sports Stock Exhaust Sound Check | HIGH REVS" by Highr Revs, https://www.youtube.com/watch?v=kAWnNJYrR6k, from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Suzuki_Swift_-_engine_and_exhaust_sound_(YouTube_kAWnNJYrR6k).opus) (CC BY 3.0, https://creativecommons.org/licenses/by/3.0/), cut.
+- Engine `pulsar` (Bajaj Pulsar): "Pulsar2.ogg", from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Pulsar2.ogg) (CC BY 3.0, https://creativecommons.org/licenses/by/3.0/; its author is named there), cut.
+- Engine `auto`: "IND_RICKSHAW_ENGINE_ONBOARD_RUN.wav" by StephenSaldanha, https://freesound.org/s/121885/ (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/), cut.
+- Engine `bullet` (Royal Enfield Bullet): "BulletJuneEdited192012.wav" by Calcuttan, https://freesound.org/s/158738/ (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/), cut.
+- Engine `diesel`: "Morasko, field road near train tracks - tractor" by maciej janasik, radio aporee, https://archive.org/details/aporee_31424_36111 (Public Domain Mark 1.0), cut.
+- Engine `bus`: "#27 bus ride down Upper Warwick Street, Liverpool" by paulinakolar, radio aporee, https://archive.org/details/aporee_70747_82489 (Public Domain Mark 1.0), cut.
 - Engine `i4_rover`: "car engine revving up to 7000 rpm (Rover 216 GSi)" by Tomlija, https://freesound.org/s/106553/ (CC BY 3.0, https://creativecommons.org/licenses/by/3.0/), trimmed.
 - Engine `v8_muscle`: "Idle and Rev - Engine.wav" by wikusv, https://freesound.org/s/232272/ (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/), trimmed.
 - Engine `v8_f360`: "Ferrari 360 Spider - engine sound" by PritzProductions, https://freesound.org/s/241083/ (CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/), trimmed.
 - Engine `v10_r8`: "Audi R8 Idling Reving Backfire.wav" by Jonas_Jocys, https://freesound.org/s/457733/ (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/), trimmed.
-- Engine `v10_lambo`: "Lamborghini Sounds" by JaimeLopes, https://freesound.org/s/564375/ (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/), trimmed.
 - Engine `v12_aston`: "Auston Martin Rapide Start Engine, Engine Revs & Stut Off.wav" by Paul368, https://freesound.org/s/320096/ (CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/), trimmed.
 - Engine `flat6_911`: "vehicle car porsche 911 revving engine motor boxer" by jerry.berumen, https://freesound.org/s/772802/ (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/), trimmed.
 - Engine `i6_bmw`: "BMWM3_01.wav" by ikbenraar, https://freesound.org/s/415276/ (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/), trimmed.

@@ -8,10 +8,23 @@ import { glide, clamp } from './Util.js';
  *   vol   how loud beside the others; low / mid / high: tone in dB (below 160 Hz, round midF, above 3 kHz)
  *   cvt   no gears: the engine is held at its best and the pulleys do the rest (scooters)
  */
-export const ENGINES = {};
+export const ENGINES = {
+  // Kerala's own
+  dzire: ['swift', {}], hatch: ['swift', { high: 1 }], sedan: ['swift', { low: 2 }], ertiga: ['swift', { low: 2, high: -1.5 }], brezza: ['i4_rover', { low: 2, high: -1 }], m800: ['swift', { map: [980, 6500], low: -3, mid: 2, midF: 1300, vol: 0.9 }],
+  auto: ['auto', { map: [2300, 6400], vol: 0.95 }], bolero: ['diesel', { map: [950, 3900], vol: 1.05 }], scorpio: ['diesel', { map: [1000, 4250], high: -3, vol: 0.95 }], thar: ['diesel', { map: [980, 4200], low: 2, high: -1 }], minitruck: ['diesel', { map: [940, 3500], low: -2, high: 2 }],
+  ksrtc: ['bus', { vol: 1.3 }], pvtbus: ['bus', { map: [660, 2650], high: 2, vol: 1.25 }], pvtbus2: ['bus', { low: 2, vol: 1.25 }], lorry: ['bus', { map: [600, 2350], low: 3, vol: 1.35 }], interceptor: ['diesel', { map: [950, 3900], vol: 1.05 }],
+  scooter: ['pulsar', { map: [1650, 7400], cvt: true, low: -3, high: -3, vol: 0.75 }], commuter: ['pulsar', { map: [1300, 8700], high: -1.5, vol: 0.8 }], streetbike: ['pulsar', { low: 2, vol: 0.9 }], bullet: ['bullet', { low: 3, vol: 1.1 }],
+  // the rest of the traffic's
+  suv: ['i6_bmw', { low: 2, high: -2 }], van: ['diesel', { map: [950, 3700], high: -2 }], truck: ['bus', { map: [620, 2600], low: 3, vol: 1.3 }], bus: ['bus', { vol: 1.3 }],
+  // the garage
+  kestrel: ['v6_delorean', { high: 1 }], hikari: ['i4_rover', { high: 2 }], brawler: ['v8_muscle', { low: 3 }], stratos: ['v12_aston', {}], bmw_m3_e30: ['i4_rover', { low: 1 }], subaru_wrx_sti_gc8: ['i4_rover', { map: [850, 6500], low: 5, mid: -3, midF: 1500 }], mazda_rx7_fd: ['i4_hayabusa', { map: [1200, 9500], low: 3, high: 1 }],
+  porsche_930_turbo: ['flat6_911', { low: 2 }], porsche_911_gt3: ['flat6_911', { high: 2 }], nissan_skyline_r34: ['i6_bmw', { high: 1 }], toyota_supra_mk4: ['i6_bmw', { low: 2 }], bmw_m4_f82: ['i6_bmw', { low: 3, high: 1 }], honda_nsx_na1: ['v6_delorean', { high: 2 }], nissan_gtr_r35: ['v6_delorean', { low: 3 }], chevrolet_corvette_c8: ['v8_muscle', { high: 1 }],
+  audi_r8_v10: ['v10_r8', {}], lamborghini_huracan_tt: ['v10_r8', { low: 3, vol: 1.05 }], ferrari_f40: ['v8_f360', { low: 1 }], mclaren_senna: ['v8_f360', { high: 2 }], lamborghini_centenario: ['v12_aston', { high: 2, vol: 1.05 }],
+  harley_iron_883: ['vtwin_harley', { low: 2 }], kawasaki_zx6r: ['i4_hayabusa', { high: 2 }], yamaha_r1: ['i4_hayabusa', { low: 2 }], bmw_s1000rr: ['i4_hayabusa', { mid: 2, midF: 1800 }], suzuki_hayabusa: ['i4_hayabusa', {}], ducati_panigale_v4r: ['i4_hayabusa', { low: 4, mid: -2 }], kawasaki_ninja_h2: ['i4_hayabusa', { mid: 3, midF: 2400 }],
+};
 
-const FALL = { sports: 'z370', tuner: 'swift', muscle: 'muscle', exotic: 'f12' };
-export const engineOf = (id, type) => ENGINES[id] || ENGINES[FALL[type]] || ENGINES.dzire || null;
+const FALL = { sports: 'suv', tuner: 'dzire', muscle: 'brawler', exotic: 'stratos' };
+export const engineOf = (id, type) => ENGINES[id] || ENGINES[FALL[type]] || ENGINES.dzire;
 
 export class EngineBank {
   constructor(ctx, base = '/assets/audio/engines/') { this.ctx = ctx; this.base = base; this.sets = new Map(); this.nodes = 0; this.ready = this._init().catch((e) => { console.warn('[Audio] recorded engines unavailable', e?.message || e); return false; }); }
