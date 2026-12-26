@@ -48,11 +48,13 @@ import { retroLights } from '../render/RoadMarkings.js';
 import { beginTerrainFrame } from '../render/Terrain.js';
 import { setHurry, idle } from './Idle.js';
 import { PerfMeter, FrameReport } from '../ui/PerfMeter.js';
-import { LevelSwitch, LEVELS, atLeast, verdict } from '../game/Quality.js';
+import { LevelSwitch, LEVELS, atLeast, verdict, coarseStep } from '../game/Quality.js';
 import { TrackMap } from '../render/TrackMap.js';
 import { Rain } from '../render/Rain.js';
 import { WEATHER_UNIFORMS } from '../render/Weather.js';
 import { Builder } from '../ui/Builder.js';
+import { previewLevel } from '../ui/GaragePreview.js';
+import { COARSE } from '../render/Renderer.js';
 import { encodeLayout, decodeLayout } from '../game/Props.js';
 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -2082,6 +2084,8 @@ export class Game {
     m.root.position.set(v.pos.x, v.pos.y, v.pos.z);
     m.root.quaternion.set(v.quat.x, v.quat.y, v.quat.z, v.quat.w);
     m.setSeatView(this.cam.mode === 'cab');
+    // (on low graphics, seen from outside, its shapes are the lighter ones it has for a way off: render/TruckModel.js detail)
+    m.detail((this.renderer.quality || this.quality()) === 'low' && this.cam.mode !== 'cab' ? 1 : 0);
     if (m.gauges && this.cam.mode === 'cab') m.updateGauges(v.dt.rpm, Math.abs(v.speed) * 3.6, v.dt.gear < 0 ? 'R' : v.dt.gear === 0 ? 'N' : String(v.dt.gear));
     m.handWheel = this.input.enabled ? ctrl.wheelTurn ?? null : null;
     // (what the man at the wheel does with his feet and the lever: an automatic's stays in D)
@@ -2295,7 +2299,7 @@ export class Game {
     // the mirrors, in whichever view, those big enough on the screen: one picture drawn a frame (every other on medium
     // graphics, none on low: polished glass)
     const q = this.renderer.quality || this.quality();       // (the level drawn: a change waits on its shaders, changeQuality)
-    if (m.mirrors && !this.noRender) {
+    if (m.mirrors && !this.noRender && !this.covered) {
       // (and the trees as their cards: their models, every near tree whichever way a mirror looks, cost a mirror's
       // picture over a million triangles a frame on high graphics)
       m.mirrors.update(this.renderer.renderer, this.scene, this.renderer.camera, atLeast(q, 'high') ? 1 : q === 'medium' ? 2 : 0, [...(this.grass.meshes || [this.grass.mesh]), this.tea?.mesh].filter(Boolean),
@@ -2303,7 +2307,7 @@ export class Game {
     }
     // (the tyres' tracks drawn into their picture before the frame that shows them)
     this.tracks?.draw(this.renderer.renderer);
-    if (!this.noRender) { this.report.gpuStart(); this.timed('drawing (processor)', () => this.renderer.render()); this.report.gpuEnd(); }
+    if (!this.noRender && !this.holds()) { this.report.gpuStart(); this.timed('drawing (processor)', () => this.renderer.render()); this.report.gpuEnd(); }
     this.perf(dt);
     I.endFrame();
   }
@@ -2351,7 +2355,22 @@ export class Game {
       this._still = this._still || { vel: new THREE.Vector3(), angVel: new THREE.Vector3() };
       this.net.sendState(dt, Object.create(v, { vel: { value: this._still.vel }, angVel: { value: this._still.angVel } }), this.netExtra(this.lightsOn || this.renderer.night));
     }
-    if (!this.noRender) this.renderer.render();
+    // (a quarter of the frames: nothing moves in it but friends, and what the menu itself changes)
+    if (!this.noRender && (this.pauseN = (this.pauseN || 0) + 1) % 4 === 1) this.renderer.render();
+  }
+
+  /** Whether a page lies over the whole of the picture: the map, the garage, the dealer. */
+  get covered() { return !!(this.mapOpen || this.garageOpen || this.dealerOpen); }
+
+  /**
+   * Whether the picture is left as it is: under a page it is drawn once more and then holds, until the page is gone or
+   * its size changes. It was drawn every frame behind the garage, dimmed to a quarter, and behind the map, where none of
+   * it is seen, all of the world beside the garage's own picture: the slowest screens of all on a slow card.
+   */
+  holds() {
+    if (!this.covered) { this.heldAt = 0; return false; }
+    if (this.heldAt === this.renderer.sized) return true;
+    this.heldAt = this.renderer.sized || 1; return false;
   }
 
   /**
@@ -2363,6 +2382,8 @@ export class Game {
   perf(dt) {
     // (autoStuck: a step up didn't hold in a session not long ago, game/Quality.js: none tried in this one)
     const p = this.perfState || (this.perfState = { t: 0, n: 0, sum: 0, fps: 60, grace: 6, slow: 0, fast: 0, upAt: -1e9, stuck: !!this.autoStuck, clock: 0 });
+    // (nothing of the world drawn: nothing to judge its graphics by)
+    if (this.heldAt) { p.t = p.n = p.sum = 0; p.slow = p.fast = 0; p.grace = Math.max(p.grace, 4); return; }
     p.t += dt; p.n++; p.sum += dt; p.clock += dt;
     if (p.t < 4) return;
     p.fps = p.n / p.sum;
@@ -2371,7 +2392,7 @@ export class Game {
     if (p.grace > 0) { p.grace -= 4; return; }
     if (this.noRender || p.stepping) return;
     const says = verdict({ fps: p.fps, hz: this.hz, gpu, draw, coming: !(this.world.complete ?? true) });
-    if (this.finer(says, gpu, p) || this.settings.autoQuality === false) return;
+    if (this.finer(says, gpu, p) || this.coarser(says, gpu, draw, p) || this.settings.autoQuality === false) return;
     const now = LEVELS.indexOf(this.quality()), chosen = LEVELS.indexOf(this.settings.quality || 'high');
     p.slow = says === 'slow' ? p.slow + 1 : 0;
     p.fast = says === 'fast' ? p.fast + 1 : 0;
@@ -2413,6 +2434,19 @@ export class Game {
     p.room = 0;
     if (!R.setExtra(n + 1)) return false;
     p.grace = 4; this.onExtra?.(n + 1); return true;
+  }
+
+  /**
+   * On 'low' there is no level below: a card still too slow for it draws fewer of the screen's pixels (Renderer.setCoarse), a
+   * step at a time, and more again once it has the room. Whoever picked the level: a coarser picture that moves. Only
+   * where the card is what is slow. True if the picture was changed, or is still to come back before a level goes up.
+   */
+  coarser(says, gpu, draw, p) {
+    const R = this.renderer, n = R.coarse || 0; if (R.quality !== 'low') { p.low = p.back = 0; return false; }
+    const to = coarseStep(p, { n, most: COARSE.length - 1, says, gpu, draw, fps: p.fps, hz: this.hz, clock: p.clock });
+    if (!R.setCoarse(to)) return n > 0;
+    p.grace = 4; this.onCoarse?.(to);
+    return true;
   }
 
   /**
@@ -2490,7 +2524,7 @@ export class Game {
 
   applyQuality() {
     const q = this.quality();
-    this.renderer.setQuality(q);
+    this.renderer.setQuality(q); previewLevel(q);
     this.effects.rich = { ultra: 1.15, high: 1, medium: 0.7, low: 0.42 }[q] ?? 1;
     this.vegetation.setDetailRange(q === 'ultra' ? 440 : q === 'high' ? 340 : q === 'medium' ? 240 : 150);
     this.terrain.split = q === 'ultra' ? 2.5 : q === 'high' ? 2.1 : q === 'medium' ? 1.8 : 1.5;

@@ -1821,6 +1821,9 @@ if (gWet > 0.0) {
       node.mesh.matrixAutoUpdate = false;
       node.mesh.updateMatrix();
       node.mesh.receiveShadow = true;
+      // (the ground after all that stands on it, and the land beyond the maps after that: the dearest thing on the screen to
+      // work out, it was drawn first, and the trees and the truck over it; the far land under the map, none of it seen)
+      node.mesh.renderOrder = this.far ? 3 : 2;
     }
     node.edge = this.clip && (x0 < -this.half || z0 < -this.half || x0 + size > this.half || z0 + size > this.half);
     node.mesh.castShadow = this.casts(node);

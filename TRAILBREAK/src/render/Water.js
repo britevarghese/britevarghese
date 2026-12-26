@@ -15,6 +15,7 @@ import { MIRROR, MIRROR_GLSL } from './Reflect.js';
 import { SURFACE } from '../physics/Surfaces.js';
 
 /** A tileable picture of ripples: the normal's x and y, and the height (made once, every map's water shares it). */
+const TILE = 96;            // squares of the water grid a side to a tile (its own mesh, drawn when in sight)
 let ripples = null;
 const rippleTexture = () => (ripples ||= makeRipples());
 function makeRipples(size = 256) {
@@ -244,7 +245,7 @@ export class Water {
     const has = (i, k) => i >= 0 && k >= 0 && i < N && k < N && L[k * N + i] > -1e8 && L[k * N + i] !== SL;
     // vertices at the grid points with a water level, and quads where all four corners have one
     const index = new Int32Array(N * N).fill(-1);
-    const pos = [], depth = [], flow = [], mud = [], fall = [], idx = [];
+    const pos = [], depth = [], flow = [], mud = [], fall = [], tiles = new Map();
     // muddy water: the bog's pools and the puddles, and wherever the ground under the water is mud (paddy fields)
     const BOG = world.map.bog, cb = BOG ? Math.cos(BOG.rot) : 1, sb = BOG ? Math.sin(BOG.rot) : 0;
     const mudUnder = !BOG;
@@ -295,7 +296,8 @@ export class Water {
         const a = index[k * N + i], b = index[k * N + i + 1], c = index[(k + 1) * N + i], e = index[(k + 1) * N + i + 1];
         if (a < 0 || b < 0 || c < 0 || e < 0) continue;
         if (depth[a] < -0.3 - high && depth[b] < -0.3 - high && depth[c] < -0.3 - high && depth[e] < -0.3 - high) continue;   // all on dry bank
-        idx.push(a, c, b, b, c, e);
+        const t = (k / TILE | 0) * 1024 + (i / TILE | 0); let q = tiles.get(t); if (!q) tiles.set(t, (q = []));
+        q.push(a, c, b, b, c, e);
       }
     }
     const g = new THREE.BufferGeometry();
@@ -308,11 +310,21 @@ export class Water {
     if (tide) g.setAttribute('aTide', new THREE.Float32BufferAttribute(Float32Array.from({ length: pos.length / 3 }, (_, i) => (pos[i * 3 + 1] === 0 ? 1 : 0)), 1));
     // (a dry river's: down and up with its flood, World.js setFlood; the pools' stay)
     this.spate = world.map.spate || null; if (this.spate) g.setAttribute('aTide', new THREE.Float32BufferAttribute(Float32Array.from({ length: pos.length / 3 }, (_, i) => (this.spate.still?.(pos[i * 3], pos[i * 3 + 2]) ? 0 : 1)), 1));
-    g.setIndex(idx);
-    g.computeBoundingSphere();
-    this.mesh = new THREE.Mesh(g, waterMaterial(this.uniforms));
-    this.mesh.receiveShadow = true;
-    this.mesh.renderOrder = 2;
+    // (drawn a tile at a time, those in sight: every one of a map's rivers and pools was, whichever way the camera looked.
+    // Their points are the one set, each tile's own list of them)
+    this.mesh = new THREE.Group(); this.mesh.name = 'water';
+    this.mesh.material = waterMaterial(this.uniforms);
+    this.tiles = [...tiles.values()].map((idx) => {
+      const t = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) t.setAttribute(k, a);
+      t.setIndex(idx);
+      const box = new THREE.Box3(), p = new THREE.Vector3(); for (const i of idx) box.expandByPoint(p.fromArray(pos, i * 3));
+      t.boundingBox = box.expandByVector(p.set(1, 8, 1));     // (a tide's or a flood's rise, and the waves)
+      t.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+      const m = new THREE.Mesh(t, this.mesh.material);
+      m.receiveShadow = true; m.renderOrder = 2;
+      this.mesh.add(m);
+      return m;
+    });
     scene.add(this.mesh);
     this.group = this.mesh;
     // a sea drawn as a sheet (world.map.sea.sheet): over the map wherever the water grid has the sea (a vertex every

@@ -95,6 +95,25 @@ export function finer(dpr, n, w = 1920, h = 1080) {
 const MOST_PIXELS = 13e6;                                  // (a 4K screen's, and half as many again)
 
 /**
+ * 'low' has no level below it: how many steps coarser than the screen it is drawn (n now, up to `most`; render/Renderer.js
+ * COARSE), a step at a time, for a card that is too slow even so, and finer again once it has the room. Only where the card
+ * is what is slow (verdict's own measure): fewer pixels do nothing for a processor. The first step for a smooth 60, the others
+ * only under 40 a second: a picture that coarse is worth it only where the game would stutter. p: what it remembers between
+ * its looks, some seconds apart; clock: s.
+ */
+export function coarseStep(p, { n, most, says, gpu = null, draw = 0, fps = 60, hz = 60, clock = 0 }) {
+  const budget = 1000 / Math.min(60, hz || 60), card = gpu === null ? draw < budget * 0.5 : gpu > budget * 0.7;
+  p.low = says === 'slow' && card && (n < 1 || fps < 40) ? (p.low || 0) + 1 : 0;
+  p.back = says === 'fast' ? (p.back || 0) + 1 : 0;
+  if (p.low >= 2 && n < most) {
+    if (clock - (p.finerAt ?? -1e9) < 40) p.coarseStuck = true;         // (it couldn't hold the finer one: not tried again)
+    p.low = p.back = 0; return n + 1;
+  }
+  if (p.back >= 4 && n > 0 && !p.coarseStuck) { p.finerAt = clock; p.low = p.back = 0; return n - 1; }
+  return n;
+}
+
+/**
  * Where this session starts: null for the chosen level itself (the player picked one, or the machine holds it), else the
  * lower level to start at. settings: { quality, autoQuality, autoStart ('' once it held the chosen level) }.
  */

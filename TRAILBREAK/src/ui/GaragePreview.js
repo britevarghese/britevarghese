@@ -28,6 +28,11 @@ function studioEnvironment(renderer) {
   return env;
 }
 
+/** How finely the trucks on the pages are drawn, with the graphics level: pixels a side for one of the screen's, and the shadow's map. */
+const SHARP = { low: [1, 1024], medium: [1.25, 2048] };
+let level = 'high';
+export const previewLevel = (q) => { level = q; };
+
 export class GaragePreview {
   /** opts.showroom: the dealer's showroom instead of the workshop floor. */
   constructor(canvas, opts = {}) {
@@ -38,7 +43,10 @@ export class GaragePreview {
     r.toneMappingExposure = 1.05;
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFShadowMap;
-    r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    r.setPixelRatio(this.sharp());
+    // (a truck stands still here, and so does its light: its shadow is drawn when the truck is another, not for every
+    // picture as the view turns)
+    r.shadowMap.autoUpdate = false; r.shadowMap.needsUpdate = true;
     const s = this.scene = new THREE.Scene();
     // (opts.bare: nothing but the truck and its shadow, to stand in front of a photograph: the lobby's)
     s.background = opts.bare ? null : new THREE.Color(0x161a1f);
@@ -50,7 +58,7 @@ export class GaragePreview {
     const sun = this.sun = new THREE.DirectionalLight(0xfff1dc, 2.4);
     sun.position.set(5, 9, 6);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.mapSize.setScalar(SHARP[level]?.[1] || 2048);
     Object.assign(sun.shadow.camera, { left: -4.5, right: 4.5, top: 4.5, bottom: -4.5, near: 1, far: 30 });
     sun.shadow.bias = -0.0005;
     sun.shadow.normalBias = 0.02;                   // (no speckles of its own shadow on the paint)
@@ -144,7 +152,7 @@ export class GaragePreview {
     this.resize();
     const id = this.warmId = (this.warmId || 0) + 1;
     this.warming = true;
-    const done = () => { if (id === this.warmId) { this.warming = false; this.dirty = true; } };
+    const done = () => { if (id === this.warmId) { this.warming = false; this.dirty = this.renderer.shadowMap.needsUpdate = true; } };
     /** Settles once the shaders of what is shown are ready. */
     this.ready = Promise.resolve();
     try {
@@ -165,8 +173,8 @@ export class GaragePreview {
     const gl = this.renderer.getContext();
     this.warming = true;                                 // (nothing else draws it meanwhile)
     this.aim();
-    try { await drawKinds(this.scene, this.camera.layers.mask, () => this.renderer.render(this.scene, this.camera), () => settled(gl)); } finally { this.warming = false; }
-    this.dirty = true;
+    try { await drawKinds(this.scene, this.camera.layers.mask, () => { this.renderer.shadowMap.needsUpdate = true; this.renderer.render(this.scene, this.camera); }, () => settled(gl)); } finally { this.warming = false; }
+    this.dirty = this.renderer.shadowMap.needsUpdate = true;
     this.frame(0);
     await settled(gl);
   }
@@ -196,9 +204,12 @@ export class GaragePreview {
     if (this.spin) { this.yaw += dt * 0.25; this.dirty = true; }
     if (!this.dirty || !this.model || this.warming) return;
     this.dirty = false;
+    if (this.renderer.getPixelRatio() !== this.sharp()) this.renderer.setPixelRatio(this.sharp());
     this.aim();
     this.renderer.render(this.scene, this.camera);
   }
+
+  sharp() { return Math.min(SHARP[level]?.[0] || 2, window.devicePixelRatio || 1); }
 
   /** The camera where the view has been turned to. */
   aim() {

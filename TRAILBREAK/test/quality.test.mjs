@@ -2,7 +2,7 @@
 // session settled; the player's own pick always.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { verdict, finer, LEVELS, atLeast, cardName, strongCard, cardAdvice, ownLevel, guessLevel, startLevel, rememberLevel, HOLD_SESSIONS, drawnWith, LevelSwitch, afterReset } from '../src/game/Quality.js';
+import { verdict, finer, LEVELS, atLeast, cardName, strongCard, cardAdvice, ownLevel, guessLevel, startLevel, rememberLevel, HOLD_SESSIONS, drawnWith, LevelSwitch, afterReset, coarseStep } from '../src/game/Quality.js';
 
 test('the first start, by the graphics card: cards made for games high, integrated graphics medium, software low', () => {
   const high = [
@@ -208,4 +208,20 @@ test('after the graphics card was reset the game starts a level lower, for ten m
   assert.equal(afterReset('low', t - 5000, t), null, 'nothing lower');
   assert.equal(afterReset('high', 0, t), null, 'never reset');
   assert.equal(afterReset('high', t - 700e3, t), null, 'long ago');
+});
+
+test('Low graphics on a card too slow for them: a coarser picture, a step at a time, and back once there is room', () => {
+  const p = {}, look = (n, o) => coarseStep(p, { n, most: 3, says: 'slow', gpu: 30, fps: 33, clock: 0, ...o });
+  assert.equal(look(0), 0, 'one slow spell may be anything'); assert.equal(look(0), 1); assert.equal(look(1), 1); assert.equal(look(1), 2);
+  // (at 45 a second it is coarse enough: no further)
+  for (let i = 0; i < 5; i++) assert.equal(look(2, { fps: 45, gpu: 21 }), 2);
+  // the processor slow, not the card: fewer pixels would do nothing
+  for (let i = 0; i < 5; i++) assert.equal(look(1, { gpu: 5, draw: 14 }), 1);
+  for (let i = 0; i < 5; i++) assert.equal(look(1, { gpu: null, draw: 14 }), 1);
+  // as far as it goes
+  for (let i = 0; i < 5; i++) assert.equal(look(3), 3);
+  // room again: finer after a while, and if that doesn't hold, coarser for good
+  const fast = { says: 'fast', gpu: 5, fps: 60, clock: 100 }; for (let i = 0; i < 3; i++) assert.equal(look(2, fast), 2); assert.equal(look(2, fast), 1);
+  assert.equal(look(1, { clock: 108 }), 1); assert.equal(look(1, { clock: 112 }), 2);
+  for (let i = 0; i < 9; i++) assert.equal(look(2, { ...fast, clock: 200 + i }), 2);
 });

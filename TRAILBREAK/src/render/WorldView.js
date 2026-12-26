@@ -168,7 +168,7 @@ export class RegionView {
     await tick();
     const wear = v.wear = now ? new RoadWear(W, v.group) : await RoadWear.create(W, v.group, tick);
     // (these never change: their arrays let go once the graphics card has them)
-    for (const m of [v.water.mesh, v.water.sea, marks.mesh, wear.mesh]) onCardOnly(m);
+    for (const m of [...v.water.tiles, v.water.sea, marks.mesh, wear.mesh]) onCardOnly(m);
     await tick();
     // (the start map's at once, on the loading screen: a little at a time is for the maps that come in while you drive)
     setGround({ snowed: (W.map.snowLine ?? 1e6) < -100 });
@@ -310,7 +310,7 @@ export class WorldView {
         v.grass.update(c, dt, push.map((w) => ({ ...w, x: w.x - v.region.cx, z: w.z - v.region.cz })));
       }),
       markDirty: (perMap) => { for (const [id, keys] of perMap) self.viewOf(id)?.grass.markDirty(keys); },
-      setQuality: (q) => each((v) => { v.grass.setQuality(q); v.stones.setQuality(q); }),
+      setQuality: (q) => each((v) => { v.grass.setQuality(q); v.stones.setQuality(q); v.roots?.setQuality(q); }),
       get meshes() { return V.map((v) => v.grass.mesh); },
       get mesh() { return null; },
     };
@@ -327,10 +327,11 @@ export class WorldView {
         // (one map's boulders sorted a frame: those due wait their turn; a map's ledges let go once it is out of reach)
         let sorted = false;
         each((v) => {
-          if (!near(v, camera, NEAR.rocks)) { v.ledges?.release(); return; }
+          if (!near(v, camera, NEAR.rocks)) { v.ledges?.release(); v.roots?.rest(); return; }
           const c = cam(v, camera);
           if (!sorted) sorted = v.rocks.update(c);
           v.ledges?.update(c);
+          v.roots?.update(c);
         });
       },
       setShadows: (on) => each((v) => { v.rocks.setShadows(on); v.roots?.setShadows(on); v.ledges?.setShadows(on); v.alcoves?.setShadows(on); v.pillars?.setShadows(on); }),
@@ -372,7 +373,7 @@ export class WorldView {
     const beyond = (x, z) => this.world.terrain(x + region.cx, z + region.cz);
     const v = await RegionView.create(region, this.renderer, { quality: this.quality, audio: this.audio, effects: this.effects, beyond, views: this.views, ...opts });
     const s = this.settings;
-    v.terrain.setQuality(s.quality); v.grass.setQuality(s.quality); v.stones.setQuality(s.quality); v.tea?.setQuality(s.quality);
+    v.terrain.setQuality(s.quality); v.grass.setQuality(s.quality); v.stones.setQuality(s.quality); v.roots?.setQuality(s.quality); v.tea?.setQuality(s.quality);
     v.terrain.split = this.far.split; v.terrain.shadows = this.far.shadows ?? true;
     if (s.detail != null) v.vegetation.setDetailRange(s.detail);
     v.vegetation.setShadows(s.shadows); v.rocks.setShadows(s.shadows); v.roots?.setShadows(s.shadows); v.tea?.setShadows(s.shadows);

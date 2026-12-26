@@ -6,6 +6,7 @@ import { WORLD_DEFS } from './world/maps/world.js';
 import { RegionsPage, LOOK, worldPicture, mapPicture, crossfade, wear } from './ui/Regions.js';
 import { showUpdates } from './ui/Updates.js';
 import { windowBar } from './ui/WindowBar.js';
+import { previewLevel } from './ui/GaragePreview.js';
 import { OpenWorld } from './world/OpenWorld.js';
 import { WorldLoader } from './world/WorldLoader.js';
 import { homeOf } from './world/homes.js';
@@ -77,6 +78,8 @@ windowBar(window.trailbreakDesktop, {
   full: settings.fullscreen !== false,
   keep: (on) => { if ((settings.fullscreen !== false) !== on) { settings.fullscreen = on; save(); } $('opt-full').checked = on; },
 });
+// the trucks on the pages drawn as finely as the game last was on this computer
+previewLevel((settings.autoQuality !== false && settings.autoStart) || settings.quality || 'high');
 // nothing on a page is picked up and carried off by a drag (style.css has the marking of text)
 addEventListener('dragstart', (e) => e.preventDefault());
 /**
@@ -303,7 +306,8 @@ async function start() {
     if (down) { autoQuality = down; wasReset = true; }
     card = cardAdvice(gpu);
     renderer.setShadows(settings.shadows !== false);
-    renderer.extra = settings.finer || 0;
+    renderer.extra = settings.finer || 0; renderer.coarse = settings.coarse || 0;
+    previewLevel(autoQuality || settings.quality || 'high');
     renderer.setQuality(autoQuality || settings.quality || 'high');
   };
   if (open) {
@@ -391,6 +395,7 @@ async function start() {
   window.game = game;                              // (handy in the console)
   game.card = card;
   game.onExtra = (n) => { settings.finer = n; save(); };
+  game.onCoarse = (n) => { settings.coarse = n; save(); };
   // (how many frames a second the screen shows: a laptop's may go down to 48 or 40 on its battery)
   const screenHz = window.trailbreakDesktop?.displayHz;
   if (screenHz) { const ask = () => screenHz().then((hz) => { if (hz >= 24) game.hz = hz; }).catch(() => {}); ask(); setInterval(ask, 15000); }

@@ -2,8 +2,10 @@
 // the track where the physics raises its bump, following the ground over the ruts and the hump, thinning out to
 // nothing under the verges, sunk in the earth to the bump's height (the ground drawn under it is without the bump,
 // render/Terrain.js: the tube is the bump the tyres climb, its top the bump's top and as wide at half its height).
-// Only on firm ground, as the physics has them (in mud they are buried). One static mesh for a map's roots: a few
-// hundred, made once.
+// Only on firm ground, as the physics has them (in mud they are buried). Made once, a mesh for each square of the map
+// (CELL m) that has any, and only those near enough to be seen are drawn: as one mesh for the whole map, up to 0.1.63,
+// all of them were, wherever the camera looked, into the picture and the sun's shadow map: 945,000 triangles a frame on
+// Ultra Pro's first map, half of everything drawn on Low graphics.
 //
 // And the trunks a graded trail has across it (world/Obstacles.js log, corduroy): each a log lying where the physics
 // climbs it, as far out of the ground, its ends sawn or broken off, its bark rubbed through where the wheels go over.
@@ -14,6 +16,8 @@ import { vnoise, hash2 } from '../world/Noise.js';
 const ACROSS = 2.2;        // m either side of the wheel line a root is followed out to (it thins to nothing by then)
 const STEP = 0.14;         // m between a root's rings
 const SIDES = 8;           // a ring's corners
+const CELL = 48;           // m: a square whose roots and logs are one mesh
+const FAR = { ultra: 260, high: 220, medium: 160, low: 100 };   // m they are drawn out to (a hand's breadth of root is under a pixel by then)
 // its colours (linear): grey-brown bark, its furrows darker; where the tyres ride over it the bark rubbed off to the
 // pale wood; moss on it out under the verges
 const BARK = [0.105, 0.08, 0.056], WOOD = [0.36, 0.25, 0.14], MOSS = [0.055, 0.07, 0.028];
@@ -22,7 +26,7 @@ const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a)
 /** The roots of a map's rough tracks, into a group: world, the map's World (world/World.js) with its worn tracks. */
 export class Roots {
   constructor(world, group) {
-    const G = world.worn, pos = [], col = [], idx = [];
+    const G = world.worn, cells = new Map(), cellAt = (x, z) => { const k = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`; let c = cells.get(k); if (!c) cells.set(k, (c = { pos: [], col: [], idx: [] })); return c; };
     const p = { x: 0, z: 0, dx: 0, dz: 0 }, ring = [];
     for (const L of G.lines) {
       if (!L.rough) continue;
@@ -54,30 +58,44 @@ export class Roots {
           }
           // a tube through each unbroken run of rings
           let run = [];
-          const flush = () => { if (run.length >= 2) tube(run, pos, col, idx); run = []; };
+          const flush = () => { if (run.length >= 2) { const m = run[run.length >> 1], c = cellAt(m.x, m.z); tube(run, c.pos, c.col, c.idx); } run = []; };
           for (const q of ring) { if (q) run.push(q); else flush(); }
           flush();
         }
       }
     }
-    for (const o of world.logs || []) log(o, pos, col, idx);
-    this.mesh = null;
-    if (!idx.length) return;
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    geo.setIndex(idx);
-    geo.computeVertexNormals();
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
-    this.mesh = new THREE.Mesh(geo, mat);
-    this.mesh.receiveShadow = true;
-    group.add(this.mesh);
+    for (const o of world.logs || []) { const c = cellAt(o.x + o.dx * o.len / 2, o.z + o.dz * o.len / 2); log(o, c.pos, c.col, c.idx); }
+    this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+    this.meshes = []; this.far = FAR.high;
+    for (const { pos, col, idx } of cells.values()) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      geo.setIndex(idx);
+      geo.computeVertexNormals();
+      geo.computeBoundingSphere();
+      const m = new THREE.Mesh(geo, this.mat);
+      m.name = 'roots'; m.receiveShadow = true; m.visible = false;
+      m.matrixAutoUpdate = false;                        // (they lie where they are made)
+      this.meshes.push(m); group.add(m);
+    }
   }
 
-  /** Whether they cast shadows (each root its shadow on the ground beside it). */
-  setShadows(on) { if (this.mesh) this.mesh.castShadow = on; }
+  /** Those near enough to be seen (camera: in the map's own frame). */
+  update(camera) {
+    const { x, z } = camera.position;
+    for (const m of this.meshes) { const s = m.geometry.boundingSphere, d = this.far + s.radius; m.visible = (s.center.x - x) ** 2 + (s.center.z - z) ** 2 < d * d; }
+  }
 
-  dispose() { if (this.mesh) { this.mesh.geometry.dispose(); this.mesh.material.dispose(); } }
+  /** None: the camera is off on another map. */
+  rest() { for (const m of this.meshes) m.visible = false; }
+
+  setQuality(q) { this.far = FAR[q] || FAR.high; }
+
+  /** Whether they cast shadows (each root its shadow on the ground beside it). */
+  setShadows(on) { for (const m of this.meshes) m.castShadow = on; }
+
+  dispose() { for (const m of this.meshes) m.geometry.dispose(); this.mat.dispose(); }
 }
 
 /**

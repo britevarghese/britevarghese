@@ -111,6 +111,9 @@ function watchContext(canvas) {
   canvas.addEventListener('webglcontextrestored', () => { if (!document.getElementById('gl-reset')?.textContent.startsWith('The graphics card keeps')) reload(); });
 }
 
+/** What 'low' draws of the screen's pixels a side, step by step (setCoarse): the last is under a third of them all. */
+export const COARSE = [0.85, 0.72, 0.62, 0.54];
+
 /** How much wider the picture is exposed by day than at night. */
 const EXPOSURE = 1.6;
 
@@ -252,13 +255,21 @@ export class Renderer {
     this.extra = n; this.renderer.setPixelRatio(to); this.resize(); return true;
   }
 
+  /** 'low' drawn n steps coarser, for a card that cannot keep up even with it (COARSE). Returns whether that is any other than it was. */
+  setCoarse(n) {
+    const to = Math.max(0, Math.min(COARSE.length - 1, n)); if (to === (this.coarse || 0)) return false;
+    this.coarse = to;
+    if (this.quality === 'low') { this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1) * COARSE[to]); this.resize(); }
+    return true;
+  }
+
   /** Graphics level: 'ultra' | 'high' | 'medium' | 'low' (resolution and shadow detail). */
   setQuality(q) {
     this.quality = q;
     const dpr = window.devicePixelRatio || 1;
     // ('ultra' draws a quarter finer than the screen and shows it scaled down, where the screen isn't that fine itself;
     // finer still where the card has the room: Game.perf, extra)
-    this.renderer.setPixelRatio(q === 'ultra' ? finer(dpr, this.extra || 0, innerWidth, innerHeight) : q === 'high' ? Math.min(dpr, 1.75) : q === 'medium' ? Math.min(dpr, 1.25) : Math.min(dpr, 1) * 0.85);
+    this.renderer.setPixelRatio(q === 'ultra' ? finer(dpr, this.extra || 0, innerWidth, innerHeight) : q === 'high' ? Math.min(dpr, 1.75) : q === 'medium' ? Math.min(dpr, 1.25) : Math.min(dpr, 1) * COARSE[this.coarse || 0]);
     // (three.js makes a shadow map over at its new size itself; let go here, it was missing for whatever drew before
     // the next frame's shadows: a mirror's picture, a frame with no land in it)
     const size = q === 'low' ? 1024 : q === 'ultra' ? 4096 : 2048;
@@ -395,6 +406,7 @@ export class Renderer {
     // (its own box, not the window: the Windows app's bar takes the top of it, ui/WindowBar.js)
     const box = this.renderer.domElement.parentElement, w = box?.clientWidth || innerWidth, h = box?.clientHeight || innerHeight;
     this.renderer.setSize(w, h, false);
+    this.sized = (this.sized || 0) + 1;                  // (the canvas is blank until it is drawn again: Game holds)
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
   }

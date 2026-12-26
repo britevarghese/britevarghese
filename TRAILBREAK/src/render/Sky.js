@@ -151,10 +151,12 @@ export class Sky {
       uCloudLit: { value: new THREE.Color() }, uCloudShade: { value: new THREE.Color() }, uStars: { value: 0 },
       uGain: SKY_GAIN, uLandOn: { value: 0 }, uLand: { value: new THREE.Color() },
     };
-    const mat = new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: frag, uniforms: this.uniforms, side: THREE.BackSide, depthWrite: false, depthTest: false });
+    const mat = new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: frag, uniforms: this.uniforms, side: THREE.BackSide, depthWrite: false });
     this.mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), mat);
     this.mesh.scale.setScalar(5000);
-    this.mesh.renderOrder = -10;
+    // (last of all that is solid, where nothing stands before it: drawn first, up to 0.1.63, its clouds were worked out for
+    // the whole screen and then covered. It lies as far off as the depth goes: vert)
+    this.mesh.renderOrder = 9;
     this.mesh.frustumCulled = false;
     scene.add(this.mesh);
     this.sunDir = new THREE.Vector3();

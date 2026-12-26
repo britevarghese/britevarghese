@@ -1717,6 +1717,19 @@ Everything that makes off-roading off-roading is simulated, not faked:
   there, with everything on the screen that says the game has begun, and on a player's laptop the graphics card was reset just then.
   Now one of each kind of thing is drawn first, 2 to 16 at a time as the card keeps up, each lot waited for (`settled`: a fence,
   the page not held), then two whole pictures (*Drawing the first picture: 38%*). The game opens at the pace it goes on at.
+- **Only what is seen is drawn, and the dearest of it last**: the ground's shader is half of a frame's work, and up to 0.1.63 it ran
+  first, for ground the trees and the truck then covered, for all of the land beyond the map, which the map then covered (15% of a
+  frame, none of it seen), and the sky for the whole screen before either. Now what stands on the ground is drawn first, then the
+  ground, the far land and the sky, each only where nothing is yet (`renderOrder`: `Terrain.js`, `Sky.js`): 27 to 29% less work a
+  frame (in software; Ultra Pro and the desert on *low*, the mangroves on *high*), the picture the same to the last pixel. The roots
+  and logs across a map's trails were one mesh, 472,000 triangles on Ultra Pro's first map, drawn twice a frame wherever the camera
+  looked; they are a mesh to each 48 m square now, the near ones drawn (`Roots.js`), and the water is cut into tiles (`Water.js`).
+- **Behind the garage, the dealer and the map nothing is drawn** (`Game.holds`): the world's last picture stays there. On *low* the
+  garage took 1,640 ms a picture in software with the world drawn behind it, and takes 124 with its own truck alone, drawn at the
+  graphics level (`GaragePreview.previewLevel`), its shadow only when the truck changes. The pause menu draws a quarter of the frames.
+- **Low graphics have somewhere lower to go** (`Quality.coarseStep`, `Renderer.setCoarse`): a card still too slow for them draws fewer of the
+  screen's pixels, a step at a time (85, 72, 62, 54% a side), and more again once it has the room. Your own truck, seen from
+  outside, has its lighter shapes there (460,000 triangles to 250,000).
 - **A change of graphics level without a freeze** (`Game.changeQuality`): between Low and the other two every shader
   is another one (the screen or the target), and the level used to change at once: the next frames compiled them all
   over again as they came to them (46 in the first four frames after, in the test above), the game stood still just
