@@ -8,6 +8,7 @@ import { SURFACE, SURFACES } from '../src/physics/Surfaces.js';
 import { CATEGORIES, optionsFor, optionAllowed, presetsFor, presetBuild, buildStats, TYRE_SIZES } from '../src/physics/Upgrades.js';
 import { flat } from './grounds.mjs';
 import { keysBend } from './drive.mjs';
+import { Pursuit } from '../src/game/Pursuit.js';
 
 const IDLE = { throttle: 0, brake: 0, steer: 0, handbrake: 0 };
 
@@ -131,4 +132,47 @@ test('on the keys, full lock at speed: a road car holds the bend its tyres grip,
       assert.ok(r.g > g, `${at}: ${r.g.toFixed(2)} g round the bend`);
     }
   }
+});
+
+// (the car rolling at a speed, everything turning as fast as it rolls)
+const rolling = (id, kmh) => {
+  const ground = flat(SURFACE.ROAD), v = new Vehicle(truckSpec(id));
+  v.damage.setLevel('cosmetic'); v.place(ground, 0, 0, 0); v.dt.start?.();
+  Pursuit.prototype.roll(v, kmh / 3.6);
+  const go = (t, c, seen) => { for (let i = 0; i < t / PHYS_DT; i++) { v.step({ throttle: 0.4, brake: 0, steer: 0, handbrake: 0, ...c }, ground); seen?.(i * PHYS_DT); } };
+  go(0.4);
+  const slid = () => { const a = Math.atan2(v.fwd.x, v.fwd.z) - Math.atan2(v.vel.x, v.vel.z); return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) * 180 / Math.PI; };
+  return { v, go, slid, turning: () => Math.abs(v.angVel.dot(v.up)) };
+};
+
+test('at 160 and 220 km/h on the keys a car turns as soon as it is asked, straightens as soon as it is let go, and never swings its tail', () => {
+  for (const id of ['c8', 'huracan', 'p930', 'm3e30', 'cybertruck', 'prado']) for (const kmh of [160, 220]) {
+    const { v, go, slid, turning } = rolling(id, kmh), at = `${id} at ${kmh} km/h`;
+    let worst = 0; const see = () => { worst = Math.max(worst, slid()); };
+    go(1.5, { steer: 1 }, see);
+    const g = turning() * v.vel.length() / 9.81;
+    assert.ok(g > (v.spec.road ? 0.75 : 0.4), `${at}: turns at ${g.toFixed(2)} g`);
+    go(1.5, { steer: 1, throttle: 1 }, see);
+    let last = 0; go(3, { steer: 0 }, (t) => { see(); if (turning() > 0.04) last = t; });
+    assert.ok(last < 1.4, `${at}: still turning ${last.toFixed(1)} s after the key is let go`);
+    assert.ok(worst < 6, `${at}: ${worst.toFixed(0)} degrees sideways`);
+  }
+});
+
+test('hard on the brakes in a fast bend, on the keys or a steering wheel, the stability control holds the tail', () => {
+  for (const id of ['c8', 'huracan', 'p930', 'sti', 'cybertruck', 'prado']) for (const wheel of [false, true]) {
+    const { v, go, slid } = rolling(id, 160);
+    // (the wheel turned for 0.8 g, a little more than some of them hold)
+    const steer = wheel ? Math.min(1, 0.8 * 9.81 * (2.6 + 0.0045 * 44 * 44) / (44 * 44) / v.axles[0].spec.steer) : 1;
+    let worst = 0;
+    for (const [t, c] of [[1.2, {}], [1.8, { throttle: 0, brake: 1 }], [1, { steer: 0, throttle: 0 }]]) go(t, { steer, analogSteer: wheel, ...c }, () => { if (v.vel.length() > 6) worst = Math.max(worst, slid()); });
+    assert.ok(worst < 14, `${id} ${wheel ? 'on a wheel' : 'on the keys'}: ${worst.toFixed(0)} degrees sideways`);
+  }
+});
+
+test('a sports car stands on wider tyres behind than in front, as the real one does, and its front lets go first', () => {
+  const [f, r] = truckSpec('c8').tyre.ends, [f2, r2] = truckSpec('r34').tyre.ends;
+  assert.ok(r.load > 1.15 * f.load && r.grip > f.grip && r.slip < f.slip, 'the Corvette: 245 in front, 305 behind');
+  assert.ok(f2.load === r2.load && f2.grip === r2.grip, 'the Skyline: the same four');
+  assert.equal(truckSpec('prado').tyre.ends, null);
 });

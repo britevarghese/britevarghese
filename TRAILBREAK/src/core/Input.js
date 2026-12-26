@@ -2,7 +2,7 @@
 //
 // Keys (see index.html's help): W/S throttle/brake, A/D steer, Space handbrake, L range, 4 4WD, X lockers, B sway bar,
 // G gearbox mode (Shift/Ctrl shift in manual; a steering wheel's paddles or H-shifter too), F winch hook, E/Q winch
-// in/out, R recover, Backspace station, C camera,
+// in/out, R recover, Backspace station, C camera, Z look back (while held),
 // H lights, M map, P tyre pressure, U garage, T call friends for a tow, Y fit the spare, K recovery boards, J events,
 // Enter chat, Esc pause,
 // F1 help, V voice chat (join; mute; or hold to talk), N the modes and races.
@@ -39,7 +39,7 @@ export class Input {
     this.down = new Set();
     this.pressed = new Set();
     this.enabled = true;
-    this.controls = { throttle: 0, brake: 0, steer: 0, handbrake: 0, analogSteer: false, winch: 0, lookX: 0, lookY: 0 };
+    this.controls = { throttle: 0, brake: 0, steer: 0, handbrake: 0, analogSteer: false, winch: 0, lookX: 0, lookY: 0, back: false };
     this.steerKey = 0;
     this.padPrev = {};
     this.device = 'keyboard';
@@ -51,13 +51,14 @@ export class Input {
     this.calib = null;           // calibrating one (calibrate())
     this.gate = 0;               // the gear an H-pattern shifter's stick is in (-1 reverse, 0 neutral), once it is used
     this.hShifter = false;
-    this.mouse = { dx: 0, dy: 0, drag: false, last: 0 };
-    this.touch = { steer: 0, throttle: 0, brake: 0, winch: 0 };   // on-screen controls (ui/Touch.js)
+    this.mouse = { dx: 0, dy: 0, drag: false, mid: false, last: 0 };
+    this.touch = { steer: 0, throttle: 0, brake: 0, winch: 0, back: false };   // on-screen controls (ui/Touch.js)
     addEventListener('keydown', (e) => this.key(e, true));
     addEventListener('keyup', (e) => this.key(e, false));
-    addEventListener('blur', () => this.down.clear());
-    addEventListener('mousedown', (e) => { if (e.target.tagName === 'CANVAS') { this.mouse.drag = true; } });
-    addEventListener('mouseup', () => { this.mouse.drag = false; });
+    addEventListener('blur', () => { this.down.clear(); this.mouse.mid = false; });
+    // (the middle button looks back while it is held; the others drag the view round)
+    addEventListener('mousedown', (e) => { if (e.target.tagName !== 'CANVAS') return; if (e.button === 1) { e.preventDefault(); this.mouse.mid = true; } else this.mouse.drag = true; });
+    addEventListener('mouseup', (e) => { if (e.button === 1) this.mouse.mid = false; else this.mouse.drag = false; });
     addEventListener('mousemove', (e) => { if (this.mouse.drag) { this.mouse.dx += e.movementX; this.mouse.dy += e.movementY; this.mouse.last = performance.now(); } });
     addEventListener('contextmenu', (e) => { if (e.target.tagName === 'CANVAS') e.preventDefault(); });
     // touch: drag on the canvas looks around
@@ -204,7 +205,7 @@ export class Input {
     if (this.pedalling) this.pedalFrom(this.pad(), dt);
     if (!this.enabled) {
       this.padPages();
-      c.throttle = c.brake = c.steer = c.handbrake = c.winch = 0;
+      c.throttle = c.brake = c.steer = c.handbrake = c.winch = 0; c.back = false;
       this.mouse.dx = this.mouse.dy = 0;
       return c;
     }
@@ -219,7 +220,7 @@ export class Input {
     let steer = this.steerKey;
     let handbrake = this.any('Space') ? 1 : 0;
     let winch = (this.any('KeyE') ? 1 : 0) - (this.any('KeyQ') ? 1 : 0) || this.touch.winch;
-    let lookX = 0, lookY = 0, analog = false, turned = null;
+    let lookX = 0, lookY = 0, analog = false, turned = null, back = this.any('KeyZ') || this.mouse.mid || this.touch.back;
 
     const pad = this.pad();
     if (pad) {
@@ -251,6 +252,7 @@ export class Input {
       throttle = Math.max(throttle, rt); brake = Math.max(brake, lt);
       if (wheel && !this.pedalling) { throttle = Math.max(throttle, this.pedal(pad, 'gas')); brake = Math.max(brake, this.pedal(pad, 'brake')); }
       if (held(0)) handbrake = 1;
+      if (held(10)) back = true;                                       // (the left stick pressed in)
       if (held(5)) winch = 1;
       if (held(4)) winch = -1;
       if (!wheel) { lookX = dz(pad.axes[2] || 0, 0.18); lookY = dz(pad.axes[3] || 0, 0.18); }
@@ -271,7 +273,7 @@ export class Input {
     }
     c.throttle = throttle; c.brake = brake; c.steer = clamp(steer, -1, 1); c.handbrake = handbrake; c.winch = winch;
     c.analogSteer = analog;
-    c.wheelTurn = turned;
+    c.wheelTurn = turned; c.back = back;
     c.lookX = lookX + this.mouse.dx * 0.005; c.lookY = lookY + this.mouse.dy * 0.004;
     c.looking = this.mouse.drag || performance.now() - this.mouse.last < 2500 || Math.abs(lookX) + Math.abs(lookY) > 0.05;
     this.mouse.dx = this.mouse.dy = 0;

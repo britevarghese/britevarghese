@@ -36,7 +36,7 @@
 
 import { V3, Quat, clamp, smoothstep, lerp } from './math.js';
 import { Damage } from './Damage.js';
-import { tyreForce, corneringStiffness, slipStiffness, gripOn } from './Tire.js';
+import { tyreForce, corneringStiffness, slipStiffness, gripOn, slipFor } from './Tire.js';
 import { Drivetrain } from './Drivetrain.js';
 import { surfaceById, SURFACES, SURFACE } from './Surfaces.js';
 import { airAt, breathShare } from './Air.js';
@@ -113,10 +113,15 @@ const PADS = {
 const PLANE = 10.35 * 0.44704, FILM_FROM = 0.5, FILM_TO = 1.6, FILM = 0.35;
 const BLD_A = 1.5, BLD_K = 1500;      // brake locking: spin (rad/s) between an axle's wheels before it brakes, Nm per rad/s past that
 const ESC_K = 1, ESC_OFF = 8, ESC_ON = 2;  // stability control: power off per unit of slide, how fast it comes off and back (1/s)
+const ESC_OUT = 0.12;                 // ... how far the tail may stand out (rad) before it is brought back whatever the wheel asks
 const ESC_YAW = 6000;                 // ... and the brake (N m) on the outer front wheel per rad/s it swings round faster than asked
 // keys / sticks: the share of the front tyres' grip the steering asks for at speed, the slip angle (in their best one)
 // it allows them on top, the share of the pull that would lift a truck's inside wheels it asks no more than, and how far
 // over to one side its weight may go (1: all of it) before the wheels turn no further in
+// (fast, see holdLine) from which speed (m/s) a key asks for a turn, and wholly; how fast the front wheels may turn then
+// (rad/s); how long the ask takes to come on (s, at 100 km/h and at 230; a key's own easing is Input.js's) and to go; how soon the car's turning is to be
+// the turn asked for (s); the most asked for, against AS_MU's; how much turn is let off (rad/s) as the rear tyres pass the slip angle that grips best
+const HOLD_FROM = 15, HOLD_TO = 27, HOLD_RATE = 2, ASK_IN = [0.12, 0.25], ASK_OUT = 0.1, TURN_T = 0.1, TAIL_K = 0.5, HOLD_MU = 1.08;
 const AS_MU = 0.9, AS_SLIP = 0.35, AS_TIP = 0.7, LTR_HOLD = 0.8;
 
 /** Ground normal by central differences. */
@@ -585,8 +590,9 @@ export class Vehicle {
     this.pedalThrottle = throttle; this.pedalBrake = brake;
     // how far each axle's tyres are into their grip sideways (1: at the slip angle that grips best on this ground), for
     // the traction and stability control
-    const ap = this.spec.tyre.alphaPeak, side = this._side || (this._side = [0, 0]);
+    const side = this._side || (this._side = [0, 0]);
     for (let k = 0; k < 2; k++) {
+      const ap = this.tyres[k].alphaPeak;
       let sa = 0, n = 0;
       for (let j = 2 * k; j < 2 * k + 2; j++) {
         const w = this.wheels[j];
@@ -643,9 +649,9 @@ export class Vehicle {
     // the pull that would lift a tall truck's inside wheels; a real steering wheel gets the whole range
     const wb = fa.zc - this.axles[1].zc;
     let muF = 0, nF = 0;
-    for (let k = 0; k < 2; k++) { const w = this.wheels[k]; if (w.contact && w.surf) { muF += gripOn(w.surf, this.spec.tyre); nF++; } }
+    for (let k = 0; k < 2; k++) { const w = this.wheels[k]; if (w.contact && w.surf) { muF += gripOn(w.surf, this.tyres[0]); nF++; } }
     const ay = Math.min(AS_MU * (nF ? muF / nF : 0.7), AS_TIP * this.tipG) * GRAVITY;
-    const turnIn = AS_SLIP * this.spec.tyre.alphaPeak * (this.wheels[0].surf?.slip ?? 1);
+    const turnIn = AS_SLIP * this.tyres[0].alphaPeak * (this.wheels[0].surf?.slip ?? 1);
     const lock = ctrl.analogSteer ? maxLock : Math.min(maxLock, Math.atan(ay * wb / Math.max(1, speed * speed)) + turnIn);
     let target = -ctrl.steer * lock;                                    // + = left
     // (the turn the driver asks for: the yaw rate these wheels would turn the truck at, for the stability control)
@@ -692,6 +698,14 @@ export class Vehicle {
         const cs = clamp(Math.atan2(this.vel.dot(left) + yaw * fa.zc, fv), -maxLock, maxLock);
         if (cs * yaw < 0) { target += (cs - target) * k; rate = Math.max(rate, 0.8 * dt); }
       }
+      // fast (from 60 km/h on, wholly from 100) a key asks for a turn and not for an angle of the wheels: see holdLine
+      const held = drifting || this.driftT > 0 || dtr.gear < 0 ? 0 : smoothstep(HOLD_FROM, HOLD_TO, speed);
+      if (held > 0) {
+        const line = this.holdLine(ctrl.steer, speed, yaw, ay, wb, dt);
+        target += (clamp(line, -maxLock, maxLock) - target) * held;
+        rate += (HOLD_RATE * dt - rate) * held;
+        this.yawAsk += (this.turnAsk - this.yawAsk) * held;
+      } else { this.askLP = ctrl.steer; this.rearLP = 0; }
     }
     this.steerAngle = (this.steerAngle || 0) + clamp(target - (this.steerAngle || 0), -rate, rate);
     // Ackermann: the inner wheel turns tighter
@@ -726,6 +740,8 @@ export class Vehicle {
       if (Math.abs(this.steerAngle) > 0.02 || Math.abs(yaw) > 0.3) {
         const want = Math.abs(speed * Math.tan(this.steerAngle)) / L;
         if (Math.abs(yaw) > want * 1.35 + 0.15) over = Math.max(over, 1);
+        // (or the brakes of the stability control at work, below)
+        if (speed > 8) over = Math.max(over, (this.escOver || 0) * 6);
       }
       // (as much off as it is past: a little slide takes a little power off, smoothly, instead of all of it in pulses)
       const aim = clamp(1 - ESC_K * over, 0.15, 1), cut = this.escCut ?? 1;
@@ -736,6 +752,7 @@ export class Vehicle {
     // ---------------------------------------------------------------- tyres: contact, load, slip
     const qx = this.quat;
     for (const w of this.wheels) {
+      const tyre = this.tyres[w.index >> 1];
       this.hubLocal(w, _p);
       this.toWorld(_p, w.hub);
       this.pointVel(w.hub, w.vHub);
@@ -890,7 +907,11 @@ export class Vehicle {
       const w = this.wheels[i];
       abs[i] = 1;
       if (brake > 0 && w.contact && Math.abs(w.vx) > 1) {
-        const lock = -Math.sign(w.vx) * w.kappa / (tyre.kappaPeak * w.surf.slip), peak = w.surf.C > 1.0001 ? 1 : 1.8;
+        const peak = w.surf.C > 1.0001 ? 1 : 1.8;
+        let lock = -Math.sign(w.vx) * w.kappa / (tyre.kappaPeak * w.surf.slip);
+        // (in a bend the rear tyres have the tail to hold as well: they are braked with what that leaves of their grip, as a
+        // modern car's cornering brake control does. Braked as hard as on the straight they let the tail go)
+        if (i >= 2 && this.spec.tc && speed > 8 && lock > 0) lock = Math.hypot(lock, side[1]);
         abs[i] = 1 - 0.9 * smoothstep(peak * 0.8, peak * 1.3, lock);
       }
     }
@@ -932,10 +953,18 @@ export class Vehicle {
     // to the way it is going and still swinging further round)
     const slideAngle = Math.atan2(this.vel.dot(left), Math.max(1, Math.abs(speed))), spin = Math.abs(slideAngle) > 0.45 && slideAngle * yaw < 0;
     if ((this.spec.tc || !ctrl.analogSteer) && speed > 8 && hand < 0.1) {
-      const ask = this.yawAsk || 0, over = Math.abs(yaw) - (yaw * ask >= 0 ? Math.abs(ask) * 1.1 + 0.06 : 0.06);
+      // (no more is asked for than the tyres hold: on a steering wheel turned too far at speed, or as it comes back. And
+      // the tail well out and still going counts as swinging round too fast, however far the wheel is turned)
+      const ask = this.yawAsk || 0, most = 1.1 * ay / Math.abs(speed), out = this.driftT > 0 ? 0 : slideAngle * yaw < 0 ? Math.max(0, Math.abs(slideAngle) - ESC_OUT) * 2.5 : 0;
+      const over = Math.max(out, Math.abs(yaw) - (yaw * ask >= 0 ? Math.min(Math.abs(ask) * 1.1, most) + 0.06 : 0.06));
+      this.escOver = Math.max(0, over);
       if (over > 0) {
-        const w = this.wheels[yaw > 0 ? 1 : 0];                         // (turning left: the right front)
-        if (w.contact) bt[w.index] += Math.min(0.85 * (w.mu || 0.8) * (w.N || 0) * r, over * ESC_YAW);
+        const o = yaw > 0 ? 1 : 0, w = this.wheels[o];                  // (turning left: the right front)
+        // (braking hard already, that wheel has no more to give: the inner front and the rears are let off, which turns it
+        // back as well and gives the rear tyres their grip sideways again)
+        const off = clamp(over * 5, 0, 0.85) * (this.driftT > 0 ? 0 : smoothstep(8, 15, speed));
+        bt[1 - o] *= 1 - off; bt[2] *= 1 - off; bt[3] *= 1 - off;
+        if (w.contact) bt[w.index] += Math.min(0.85 * (w.mu || 0.8) * (w.N || 0) * r, over * ESC_YAW * (1 + 0.04 * speed));
       }
     }
     // (wet and hot brakes, all their uses: the driver's foot, the handbrake, brake locking and the stability control)
@@ -1447,6 +1476,36 @@ export class Vehicle {
     return 1 - (1 - p.floor) * smoothstep(p.from, p.to, this.wheels[i].brakeT);
   }
 
+  /**
+   * The front wheels' angle (+ = left) that gives the turn a key or a stick asks for, at speed. The key asks for a share of
+   * the turn the tyres hold (ay, m/s^2), coming on over a moment, the longer the faster, and going as soon as it is let go.
+   * The front tyres have then to push with what carries their end round and brings the car's turning to that turn (its
+   * inertia against what the rear tyres push with now), and stand at the slip angle that gives it, off the way the front
+   * axle is going, not off the way the car points: so a tail that steps out is caught by the same rule, a car turns in and
+   * straightens without swinging past, and the fronts are never turned further than they grip. Set by its angle alone a car
+   * at 200 km/h answered a key late and swung on for a second or two after it was let go, and each correction came late.
+   */
+  holdLine(steer, speed, yaw, ay, wb, dt) {
+    const f = this.wheels[0], g = this.wheels[1], b1 = this.wheels[2], b2 = this.wheels[3], a = this.axles[0].zc, b = -this.axles[1].zc;
+    // the ask, eased in and out (and as much less as the truck's lean allows it)
+    const fast = smoothstep(HOLD_TO, 65, speed), was = this.askLP ?? 0, off = Math.abs(steer) < Math.abs(was) || steer * was < 0;
+    this.askLP = was + clamp(steer - was, -dt / (off ? ASK_OUT : ASK_IN[0] + (ASK_IN[1] - ASK_IN[0]) * fast), dt / (off ? ASK_OUT : ASK_IN[0] + (ASK_IN[1] - ASK_IN[0]) * fast));
+    let want = -this.askLP * (this.rollGov ?? 1) * ay * HOLD_MU / speed;
+    // the rear tyres near what they hold: the turn is let off, the more the further past
+    const late = this.vel.dot(this.left), tR = this.tyres[1], slipR = Math.atan2(late - yaw * b, speed) / (tR.alphaPeak * (b1.surf?.slip ?? 1));
+    want -= Math.sign(-slipR) * Math.max(0, Math.abs(slipR) - 0.8) * TAIL_K;
+    this.turnAsk = want;
+    // what the rears push sideways with (as felt over the last 40 ms), and the fronts have to
+    const push = (b1.contact ? b1.FyShape || 0 : 0) + (b2.contact ? b2.FyShape || 0 : 0);
+    this.rearLP = (this.rearLP ?? push) + (push - (this.rearLP ?? push)) * Math.min(1, dt / 0.04);
+    const need = (this.I.y * clamp((want - yaw) / TURN_T, -6, 6) + b * this.rearLP) / a;
+    // the slip angle that gives it, on this ground at the load they carry
+    const N = (f.contact ? f.N : 0) + (g.contact ? g.N : 0), surf = (f.contact ? f.surf : g.surf) || f.surf;
+    const going = Math.atan2(late + yaw * a, Math.max(5, speed));
+    if (N < 500 || !surf) return going;
+    return going + slipFor(need / N, surf, this.tyres[0]);
+  }
+
   /** The brakes' heat over dt: in, what they take from the turning wheels (bt, N m each); out, to the air and by glow. */
   brakeHeat(bt, dt) {
     for (let i = 0; i < 4; i++) {
@@ -1478,6 +1537,8 @@ export class Vehicle {
     t.rrFirm = (s.rrMul || 1) * (1 + 0.9 * d);                 // flexing carcass: drags on firm ground
     const grip = s.grip || SURFACES.map(() => 1);
     t.grip = grip.map((g, id) => g * (id === SURFACE.ROCK ? 1 + 0.16 * d : SURFACES[id].C <= 1.0001 ? 1 + 0.1 * d : 1));
+    // the front pair and the rear (a sports car's rears are wider: trucks.js tyreEnds; a truck's four are the same)
+    this.tyres = s.ends ? s.ends.map((e) => ({ ...t, loadNominal: t.loadNominal * e.load, alphaPeak: t.alphaPeak * e.slip, mu: t.mu * e.grip })) : [t, t];
   }
 
   /** Let air out (any time, nearly stopped) or pump it in (onboard compressor, or the station's air line). */

@@ -83,6 +83,12 @@ export function gripOn(surf, tyre) {
   return surf.mu * tyre.mu * (tyre.grip ? tyre.grip[surf.id] : 1);
 }
 
+/** The slip angle (rad) at which a tyre rolling free pushes sideways with F newtons per newton of load on surface surf: up to its best. */
+export function slipFor(F, surf, tyre) {
+  const k = curve(surf.C), f = Math.min(0.97, Math.abs(F) / (gripOn(surf, tyre) * (surf.C <= 1.0001 ? tyre.looseBonus : 1)));
+  return Math.sign(F) * Math.atan(Math.min(1, Math.tan(Math.asin(f) / k.C) / k.B) * tyre.alphaPeak * surf.slip);
+}
+
 /** The tyre's cornering stiffness (N per unit tan alpha) at load N on surface surf, for the low-speed damping. */
 export function corneringStiffness(N, surf, tyre) {
   const k = curve(surf.C);

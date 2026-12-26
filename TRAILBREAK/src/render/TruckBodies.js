@@ -473,11 +473,9 @@ export function u8Body(P, M, paint, top, spec) {
   for (const [z0, z1] of [[zT - 0.07, -0.3], [-0.42, -1.46], [-1.58, zB + 0.14]]) P.box(M.glass, [0.012, roof - belt - 0.1, z0 - z1], [half - 0.025, (roof + belt) / 2, (z0 + z1) / 2], { r: 0, mirror: true });
   P.box(paint, [2 * half - 0.06, roof - belt, 0.04], [0, (roof + belt) / 2, zB + 0.02], { r: 0.01 });
   P.box(M.glass, [1.5, 0.44, 0.012], [0, 1.62, zB - 0.004], { r: 0 });
-  // doors: seams, flush handles; the mirrors on their stalks
+  // doors: seams, flush handles (the mirrors on their stalks: TruckModel.buildMirrors, below)
   for (const z of [zT + 0.06, -0.38, -1.5]) P.box(M.black, [0.006, 0.66, 0.007], [half + 0.014, 0.98, z], { r: 0, mirror: true });
   for (const z of [-0.2, -1.32]) P.box(M.satin, [0.015, 0.03, 0.18], [half + 0.018, 1.2, z], { r: 0.008, mirror: true });
-  P.tube(M.black, [half - 0.02, 1.36, zT + 0.18], [half + 0.14, 1.42, zT + 0.12], 0.014, { mirror: true });
-  P.box(paint, [0.04, 0.17, 0.24], [half + 0.16, 1.44, zT + 0.1], { r: 0.02, mirror: true });
   // the front, its "time gate": a dark grille framed by a white light bar across the top and down each side, the
   // lamps tucked into the bar's top corners; a silver skid plate under the bumper
   P.box(M.black, [1.62, 0.5, 0.03], [0, 0.92, zF + 0.012], { r: 0.012 });
@@ -495,6 +493,7 @@ export function u8Body(P, M, paint, top, spec) {
   cabin(P, M, { floorY: 0.7, z0: zB + 0.12, z1: zW - 0.25, x: 0.42, w: 0.52, rear: -1.0, dashZ: zW - 0.34, dashY: 1.18 });
   P.box(M.seat, [1.6, 0.12, 0.48], [0, 0.9, -1.95], { r: 0.04 });
   return {
+    mirrors: [{ c: [half + 0.17, 1.43, zT + 0.14], w: 0.21, h: 0.14, arm: [half - 0.02, 1.35, zT + 0.24] }], rearView: { c: [0, roof - 0.2, zT - 0.02], w: 0.24, h: 0.065, arm: [0, roof - 0.07, zT + 0.02] },
     heads: [[0.7, 1.11, zF + 0.035, 0.06]],
     tails: [[0.93, 1.12, zB - 0.02, 0.05, 0.3]], reverse: [[0.93, 0.88, zB - 0.02, 0.05, 0.08]],
     bumperF: { z: zF + 0.08, y: 0.58, w: 1.9 }, bumperR: { z: zB - 0.06, y: 0.56, w: 1.9 },

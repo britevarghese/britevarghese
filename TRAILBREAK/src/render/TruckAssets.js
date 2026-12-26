@@ -299,6 +299,9 @@ function build(id, gltf, layout) {
       // (a model whose dash and seats are blocks of body paint: those too, whichever way they face)
       if (I.cutPaint) { g = cutRegions(g, I.cutPaint); if (!g) return; }
     }
+    // (what is left of a torn piece of trim, loose bits of it over the whole skin behind: taken off)
+    const loose = layout.interior?.loose?.[(o.material.name || '').split(':')[1]];
+    if (loose) { g = cutRegions(g, loose); if (!g) return; }
     // (a tail lamp with a picture of its own lens: drawn with it, lit through it)
     if (role === 'tail' && o.material.map) { parts.push({ role, geometry: g, material: o.material, picture: true, doubleSided: o.material.side === THREE.DoubleSide }); return; }
     if (OWN.has(role)) {
@@ -315,9 +318,10 @@ function build(id, gltf, layout) {
       own.get(key).push(plain);
       return;
     }
-    // (a piece of its own trim left round the cabin the game builds, that came white or like a mirror: as its plastic is)
+    // (a piece of its own trim left round the cabin the game builds, that came white or like a mirror: as its plastic is. Or a door's trim with gaps in it: as the
+    // lining of the skin behind them is, TruckModel's paint, and they don't show)
     let material = o.material;
-    const tint = cockpit?.tint?.[(material.name || '').split(':')[1]];
+    const tint = layout.interior?.tint?.[(material.name || '').split(':')[1]];
     if (tint) { material = material.clone(); material.color.set(tint); material.roughness = 0.85; material.metalness = 0; }
     parts.push({ role, side, geometry: g, material });
   });

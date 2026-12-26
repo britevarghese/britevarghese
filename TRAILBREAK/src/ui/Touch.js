@@ -20,6 +20,7 @@ export class TouchControls {
       <div class="t-steer"><button data-k="left">◀</button><button data-k="right">▶</button></div>
       <div class="t-pedals"><button data-k="brake" class="t-brake">BRAKE</button><button data-k="gas" class="t-gas">GAS</button></div>
       <div class="t-winch hidden"><button data-k="wout">OUT</button><button data-k="win">IN</button></div>
+      <button data-k="back" class="t-back" aria-label="Look back">BACK</button>
       <div class="t-buttons">${BUTTONS.map(([id, , label]) => `<button data-a="${id}">${label}</button>`).join('')}</div>`;
     document.body.appendChild(root);
     document.body.classList.add('touch');
@@ -28,7 +29,7 @@ export class TouchControls {
       const t = input.touch;
       t.steer = (held.has('right') ? 1 : 0) - (held.has('left') ? 1 : 0);
       t.throttle = held.has('gas') ? 1 : 0;
-      t.brake = held.has('brake') ? 1 : 0;
+      t.brake = held.has('brake') ? 1 : 0; t.back = held.has('back');
       t.winch = (held.has('win') ? 1 : 0) - (held.has('wout') ? 1 : 0);
     };
     for (const b of root.querySelectorAll('button[data-k]')) {

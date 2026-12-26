@@ -507,6 +507,9 @@ body.touch .help-keys, body.touch .help-keys ~ .fine:not(:last-of-type) { displa
 #minimap { width: 100%; height: 100%; border-radius: 50%; border: 3px solid rgba(255, 255, 255, .14); background: #1d2a22; box-shadow: 0 8px 26px rgba(0, 0, 0, .5), inset 0 0 0 1px rgba(0, 0, 0, .5); cursor: pointer; }
 .mm-n { position: absolute; top: 0; left: 50%; transform: translate(-50%, -50%); font: 900 17px/1 var(--display); color: #fff; background: #0e131a; border: 1px solid var(--line-2); border-radius: 50%; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; pointer-events: none; }
 #dash { position: absolute; right: 14px; bottom: 12px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+/* (from the driver's seat: smaller, out of the way of the door mirrors) */
+body.seat:not(.touch) #minimap-wrap { transform: scale(.68); transform-origin: 0 100%; }
+body.seat:not(.touch) #dash { transform: scale(.72); transform-origin: 100% 100%; }
 .dash-row { display: flex; align-items: center; gap: 10px; }
 #gauges { width: 234px; height: 207px; }
 .drive-badge { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 10px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); min-width: 62px; }
@@ -692,6 +695,7 @@ body.chat-open #chat-log { display: none; }
 #touch button.on { background: rgba(var(--glow), 0.6); border-color: rgba(255, 170, 90, .7); }
 .t-steer { position: absolute; left: 14px; bottom: 18px; display: flex; gap: 12px; }
 .t-steer button { width: 84px; height: 84px; font-size: 28px; }
+.t-back { position: absolute; left: 14px; bottom: 114px; width: 84px; height: 46px; }
 .t-pedals { position: absolute; right: 14px; bottom: 18px; display: flex; gap: 12px; align-items: flex-end; }
 .t-pedals .t-gas { width: 82px; height: 130px; }
 .t-pedals .t-brake { width: 82px; height: 92px; }
@@ -716,6 +720,7 @@ body.touch #chat-log { display: none; }
   body.touch #dash { right: auto; left: 50%; transform: translateX(-50%); bottom: 112px; }
   body.touch #drive-modes { display: none; }
   .t-steer button { width: 70px; height: 70px; }
+  .t-back { width: 70px; bottom: 98px; }
   .t-pedals .t-gas { width: 70px; height: 112px; }
   .t-pedals .t-brake { width: 70px; height: 80px; }
 }

@@ -2189,6 +2189,7 @@ export class Game {
     m.root.position.set(v.pos.x, v.pos.y, v.pos.z);
     m.root.quaternion.set(v.quat.x, v.quat.y, v.quat.z, v.quat.w);
     m.setSeatView(this.cam.mode === 'cab');
+    if (this.seated !== (this.cam.mode === 'cab')) document.body.classList.toggle('seat', (this.seated = this.cam.mode === 'cab'));
     // (on low graphics, seen from outside, its shapes are the lighter ones it has for a way off: render/TruckModel.js detail)
     m.detail((this.renderer.quality || this.quality()) === 'low' && this.cam.mode !== 'cab' ? 1 : 0);
     if (m.gauges && this.cam.mode === 'cab') m.updateGauges(v.dt.rpm, Math.abs(v.speed) * 3.6, v.dt.gear < 0 ? 'R' : v.dt.gear === 0 ? 'N' : String(v.dt.gear));
@@ -2405,13 +2406,13 @@ export class Game {
 
     this.touch?.update(this);
     // the mirrors, in whichever view, those big enough on the screen: one picture drawn a frame (every other on medium
-    // graphics, none on low: polished glass)
+    // graphics; on low from the seat alone, every other too, and not so far)
     const q = this.renderer.quality || this.quality();       // (the level drawn: a change waits on its shaders, changeQuality)
     if (m.mirrors && !this.noRender && !this.covered) {
       // (and the trees as their cards: their models, every near tree whichever way a mirror looks, cost a mirror's
       // picture over a million triangles a frame on high graphics)
-      m.mirrors.update(this.renderer.renderer, this.scene, this.renderer.camera, atLeast(q, 'high') ? 1 : q === 'medium' ? 2 : 0, [...(this.grass.meshes || [this.grass.mesh]), this.tea?.mesh].filter(Boolean),
-        (on) => { this.vegetation.cardsOnly?.(on); if (on) this.vegetation.mirrored?.(); });
+      m.mirrors.update(this.renderer.renderer, this.scene, this.renderer.camera, atLeast(q, 'high') ? 1 : q === 'medium' || (this.cam.mode === 'cab' && !this.cam.back) ? 2 : 0, [...(this.grass.meshes || [this.grass.mesh]), this.tea?.mesh].filter(Boolean),
+        (on) => { this.vegetation.cardsOnly?.(on); if (on) this.vegetation.mirrored?.(); }, { copied: !this.renderer.postOn, far: q === 'low' ? 450 : 800, car: (part) => m.inMirror(part) });
     }
     // (the tyres' tracks drawn into their picture before the frame that shows them)
     this.tracks?.draw(this.renderer.renderer);

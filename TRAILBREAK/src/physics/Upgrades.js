@@ -832,7 +832,7 @@ export function buildSpec(base, buildIn, cargo = null) {
     damping: DEFAULT_TYRE.damping * Math.sqrt(tk), loadNominal: base.tyreLoad ?? DEFAULT_TYRE.loadNominal,
     tread: b.tread, treadName: tread.name, rrMul: tread.rr, clogLoss: tread.clog, cleanSpeed: tread.clean,
     grip: SURFACE_NAMES.map((n) => tread.grip[n] || 1), film: tread.film, flot: tread.flot || 1, chains: !!tread.chains,
-    psiStock: base.stock.psi ?? 30, minPsi: wheels.minPsi, beadlock: wheels.beadlock, compressor: wheels.compressor, size: T.d, rim: T.rim,
+    ends: base.tyreEnds || null, psiStock: base.stock.psi ?? 30, minPsi: wheels.minPsi, beadlock: wheels.beadlock, compressor: wheels.compressor, size: T.d, rim: T.rim,
   };
 
   // ---- suspension: lift, travel, rate, tyre rub

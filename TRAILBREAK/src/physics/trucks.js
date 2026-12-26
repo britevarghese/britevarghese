@@ -883,8 +883,13 @@ function roadCar(c) {
     };
   };
   const zc = (roofZ[0] + roofZ[1]) / 2;
+  // (its front and rear tyres, as wide as each is: '245/35 ZR19 · 305/30 ZR20'. The wider one is built for more weight,
+  // grips a little more and turns the car at less of a slip angle, so a car with its engine behind the seats still loses its
+  // front first; and every car's rear axle is set up, by its toe and its bushes, to answer before its front: Vehicle.js)
+  const wide = T.label.match(/\d{3}(?=\/)/g).map(Number), wF = wide[0], wR = wide[1] ?? wF, mean = (wF + wR) / 2;
+  const ends = [wF, wR].map((w, k) => ({ load: +(w / mean).toFixed(3), grip: +Math.pow(w / mean, 0.15).toFixed(4), slip: k ? 0.9 : 1.05 }));
   return {
-    id: c.id, name: c.name, road: true, real: c.real, blurb: c.blurb,
+    id: c.id, name: c.name, road: true, tyreEnds: ends, real: c.real, blurb: c.blurb,
     mass: c.mass, cgHeight: c.cgHeight, cgZ: +((c.weightFront - 0.5) * wb).toFixed(3),
     inertiaBox: [+(2 * half - 0.1).toFixed(2), +(0.72 * roof).toFixed(2), +(0.88 * (zF - zR)).toFixed(2)],
     axles: [

@@ -10,6 +10,7 @@
 // normal map, so they never stretch), stronger here and nearly still there, and the river froths a little over its
 // shallow riffles.
 import * as THREE from 'three';
+import { inLengths } from './Lengths.js';
 import { SKY_GAIN } from './Sky.js';
 import { MIRROR, MIRROR_GLSL } from './Reflect.js';
 import { SURFACE } from '../physics/Surfaces.js';
@@ -418,11 +419,9 @@ export class Water {
     g.setAttribute('aMud', new THREE.Float32BufferAttribute(new Float32Array(m), 1));
     g.setAttribute('aFall', new THREE.Float32BufferAttribute(new Float32Array(m), 1));
     g.setIndex(idx);
-    g.computeBoundingSphere();
-    this.sea = new THREE.Mesh(g, this.mesh.material);
-    this.sea.renderOrder = 2;
-    this.sea.receiveShadow = true;
-    this.sea.frustumCulled = false;
+    // (in squares, those in the picture drawn: whole it was 84,000 triangles in every one, inland too)
+    this.sea = inLengths(g, this.mesh.material, 1024);
+    for (const m of this.sea.children) { m.renderOrder = 2; m.receiveShadow = true; }
     this.mesh.parent.add(this.sea);
   }
 

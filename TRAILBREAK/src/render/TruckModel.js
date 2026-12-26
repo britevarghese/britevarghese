@@ -30,6 +30,8 @@ import { Mirror, Mirrors } from './Mirrors.js';
 import { WEATHER_UNIFORMS } from './Weather.js';
 
 const GRAV = 9.81;
+/** How round the mirrors' glass is bowed (its radius, m): a door mirror's, and a little the one inside, wide enough to see who follows. */
+const DOOR_BOW = 1.6, INNER_BOW = 4;
 const IN = 0.0254;
 
 // ---------------------------------------------------------------- geometry helpers
@@ -1053,7 +1055,7 @@ function modelBody(model, asset, M, P) {
   const eye = model.spec.eye, I = L.interior || {};
   if (eye && !L.bareInside) {
     const x = Math.max(cockpit ? I.doorX + 0.1 : 0.6, (L.half || 0.9) + 0.02), top = [eye[1] - 0.12, eye[2]];
-    model.uniforms.uCabin.value.set(x, cockpit ? I.floorY - 0.1 : eye[1] - 1, cockpit ? (I.rear != null ? I.rear - 0.9 : I.sideZ[0] - 0.5) : eye[2] - (model.spec.road ? 0.7 : 1.7), cockpit ? I.cowl[1] + 0.12 : eye[2] + 0.85);
+    model.uniforms.uCabin.value.set(x, cockpit ? I.floorY - 0.1 : eye[1] - 1, cockpit ? (I.rear != null ? I.rear - 0.9 : I.sideZ[0] - 0.5) : eye[2] - (model.spec.road ? 0.7 : 1.7), cockpit ? I.cowl[1] + 0.12 : eye[2] + (I.lined ?? 0.85));
     model.uniforms.uCabinTo.value.set(0, ...top);
   }
   const mats = { paint: model.paint, glass: M.glass, screen: M.screen, head_l: model.lampMats[0], head_r: model.lampMats[1], tail: model.brakeMat, reverse: model.revMat, amber: M.amber };
@@ -1650,7 +1652,7 @@ export class TruckModel {
     }
 
     // ---- the mirrors' glass (pictures drawn in them on the player's own car)
-    if (asset?.layout.interior && spec.eye) this.buildMirrors(asset.layout.interior, spec, !!opts.mirrors);
+    if ((asset?.layout.interior || x.mirrors) && spec.eye) this.buildMirrors(asset?.layout.interior || x, spec, !!opts.mirrors);
 
     // ---- axles and wheels (CG frame; the physics moves them)
     const rStatic = R - (spec.mass * GRAV / 4) / t.stiffness;
@@ -1818,6 +1820,17 @@ export class TruckModel {
     this.level = level;
   }
 
+  /** For the pictures in its own mirrors: 'none' of it, its 'flank' (light, nobody in it, nothing under it), or itself again (null). */
+  inMirror(part) {
+    const was = this.mirrored || (this.mirrored = { on: false, level: 0, man: false, under: false }), man = this.driver?.group, under = this.under?.mesh;
+    if (part && !was.on) { Object.assign(was, { on: true, level: this.level, man: man?.visible, under: under?.visible }); }
+    if (!was.on) return;
+    this.root.visible = part !== 'none';
+    if (man) man.visible = !part && was.man; if (under) under.visible = !part && was.under;
+    if (part !== 'none') this.detail(part ? 2 : was.level);
+    if (!part) was.on = false;
+  }
+
   setPaint(hex) { this.paint.color.set(hex); }
   setLights(on) {
     this.lampMats.forEach((m, i) => { m.emissiveIntensity = this.broken?.[i] ? 0 : on ? 3.5 : 0.15; });
@@ -1931,12 +1944,12 @@ export class TruckModel {
    * its mirrors' pictures drawn (another's are polished glass).
    */
   buildMirrors(I, spec, live) {
-    const list = [], eye = new THREE.Vector3(...spec.eye);
+    const list = [], eye = new THREE.Vector3(...spec.eye), b = spec.hull?.[0], tail = (b ? b.c[2] - b.h[2] : -2.2) - 0.45;
     const back = MATS.mirrorBack ||= new THREE.MeshStandardMaterial({ color: 0x2a2a2c, roughness: 0.6, emissive: 0x2a2a2c, emissiveIntensity: 0.6 });
     // a glass (g: its middle c, size w x h, round), and for a model without that mirror (g.arm: the point on the body
     // it is bolted to) its housing too, on an arm or a stalk from there
     const add = (g, look, res, housing) => {
-      const m = new Mirror(g.w, g.h, live && res, g.round);
+      const m = new Mirror(g.w, g.h, live && res, g.round, { rim: g.rim, bow: g.c[0] ? DOOR_BOW : INNER_BOW, past: g.c[0] ? 0 : Math.max(0, (g.c[2] - tail) * 1.05 + 0.3) });
       m.aim(new THREE.Vector3(...g.c), eye, look);
       if (housing || g.arm) {
         const deep = g.arm && g.c[0] ? 0.06 : 0.032;
@@ -1945,8 +1958,9 @@ export class TruckModel {
         m.mesh.add(h);
       }
       if (g.arm) {
-        const a = new THREE.Vector3(...g.arm), d = new THREE.Vector3(...g.c).sub(a), len = d.length();
+        const a = new THREE.Vector3(...g.arm), d = new THREE.Vector3(g.c[0], g.c[1] - (g.c[0] ? g.h * 0.3 : 0), g.c[2] + (g.c[0] ? 0.055 : 0.03)).sub(a), len = d.length();
         const arm = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.026, len), back);
+        // (to the back of its housing: to its middle, it ran across the glass)
         arm.position.copy(a).addScaledVector(d, 0.5);
         arm.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d.divideScalar(len));
         this.body.add(arm);
@@ -1956,9 +1970,9 @@ export class TruckModel {
     };
     // the door mirrors: each given as the left one, the right its mirror image (but `one`: that one alone)
     const side = (p, s) => p && [s * p[0], p[1], p[2]];
-    for (const g of I.mirrors || []) if (g) for (const s of g.one ? [1] : [1, -1]) add({ ...g, c: side(g.c, s), arm: side(g.arm, s) }, new THREE.Vector3(s * 0.15, 0, -1), [160, 120]);
-    const cm = this.cockpitMirror, rv = cm ? { c: cm.position.toArray(), w: cm.w, h: cm.h } : I.rearView;
-    if (rv) add(rv, new THREE.Vector3(0, 0.02, -1), [288, 80], !!cm);
+    for (const g of I.mirrors || []) if (g) for (const s of g.one ? [1] : [1, -1]) add({ ...g, c: side(g.c, s), arm: side(g.arm, s), rim: g.glass && (s > 0 ? g.glass.l || g.glass.r?.map((p) => side(p, -1)) : g.glass.r || g.glass.l?.map((p) => side(p, -1))) }, new THREE.Vector3(s * 0.15, -0.03, -1), [192, 144]);
+    const cm = this.cockpitMirror, rv = cm ? { c: cm.position.toArray(), w: cm.w, h: cm.h } : I.rearView && { ...I.rearView, rim: I.rearView.glass };
+    if (rv) add(rv, new THREE.Vector3(0, -0.02, -1), [384, 104], !!cm);
     this.mirrors = list.length ? new Mirrors(list) : null;
   }
 
