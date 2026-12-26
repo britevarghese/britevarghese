@@ -169,11 +169,11 @@ input[type=checkbox]:checked::after { transform: translateX(16px); background: #
 .chips span { font: 600 13px/1 var(--font); padding: 7px 11px; border-radius: 20px; background: rgba(8, 12, 17, .5); border: 1px solid rgba(255, 255, 255, .2); backdrop-filter: blur(6px); }
 .map-note { max-width: 470px; font-size: 13.5px; line-height: 1.5; color: rgba(255, 255, 255, .82); margin: 14px 0 0; padding-left: 12px; border-left: 3px solid var(--accent); text-shadow: 0 1px 8px rgba(0, 0, 0, .8); }
 .map-note:empty { display: none; }
-.home-maps { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-top: 18px; max-width: 560px; }
+.home-maps { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 7px; margin-top: 18px; max-width: 600px; }
 .map-opt { position: relative; padding: 0; border-radius: 8px; overflow: hidden; aspect-ratio: 8 / 5; border: 2px solid rgba(255, 255, 255, .22); background: #10151c; }
 .map-opt img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: .72; transition: opacity .15s, transform .3s; }
 .map-opt:hover img { opacity: 1; transform: scale(1.06); }
-.map-opt b { position: absolute; inset: auto 0 0; padding: 12px 5px 4px; font: 700 clamp(10.5px, .86vw, 12.5px)/1 var(--display); letter-spacing: 0; background: linear-gradient(transparent, rgba(0, 0, 0, .85)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.map-opt b { position: absolute; inset: auto 0 0; padding: 12px 5px 4px; font: 700 clamp(10.5px, .82vw, 12.5px)/1.02 var(--display); letter-spacing: 0; background: linear-gradient(transparent, rgba(0, 0, 0, .85) 60%); overflow: hidden; }
 .map-opt.sel { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(var(--glow), .35); } .map-opt.sel img { opacity: 1; }
 .home-truck { grid-area: truck; align-self: end; display: flex; flex-direction: column; min-width: 0; padding: 0 12px 8px; }
 .truck-view { position: relative; aspect-ratio: 16 / 9.4; margin: 0 -40px -10px; }
@@ -257,7 +257,9 @@ button.primary.go b { display: block; font: 800 38px/.9 var(--display); letter-s
 .page-top { display: flex; align-items: center; gap: 16px; padding: 18px 40px 12px; }
 .page-top h2 { margin: 0; font: 800 34px/1 var(--display); font-style: normal; } .page-sub { color: rgba(255, 255, 255, .7); font-size: 14px; margin-top: 8px; }
 .page-back { width: 44px; height: 44px; padding: 0; border-radius: 50%; background: rgba(8, 12, 17, .55); } .page-back svg { width: 24px; height: 24px; margin: 0; }
-.rg-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 0 40px; min-height: 0; }
+.rg-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 0 40px; min-height: 0; }
+/* (thirteen of them in three rows of five: the two worlds of roads twice as wide) */
+.rg-tile[data-id=highway], .rg-tile[data-id=world] { grid-column: span 2; }
 .rg-tile { position: relative; padding: 0; overflow: hidden; border-radius: 14px; border: 3px solid transparent; background: #10151c; text-align: left; min-height: 0; }
 .rg-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .5s ease, filter .2s; filter: brightness(.86); } .rg-tile:hover img, .rg-tile.sel img { transform: scale(1.05); filter: none; }
 .rg-cap { position: absolute; inset: auto 0 0; padding: 60px 18px 13px; background: linear-gradient(transparent, rgba(4, 7, 10, .84)); }
@@ -270,7 +272,10 @@ button.primary.go b { display: block; font: 800 38px/.9 var(--display); letter-s
 .rg-maps { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 6px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .3) transparent; }
 .rg-map { position: relative; flex: 0 0 clamp(210px, 19vw, 300px); margin: 0; border-radius: 11px; overflow: hidden; aspect-ratio: 16 / 10; scroll-snap-align: start; background: #10151c; } .rg-map img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .rg-map figcaption { position: absolute; inset: auto 0 0; padding: 34px 13px 10px; background: linear-gradient(transparent, rgba(4, 7, 10, .9)); } .rg-map b { display: block; font: 700 20px/1 var(--display); } .rg-map figcaption span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 4px; font-size: 12.5px; line-height: 1.35; color: rgba(255, 255, 255, .84); }
-@media (max-width: 900px), (max-height: 600px) { .regions-page { overflow: auto; display: block; } .page-top { padding: 14px 18px 10px; } .rg-tiles { grid-template-columns: repeat(2, 1fr); grid-template-rows: none; grid-auto-rows: 150px; padding: 0 18px; } .rg-detail { grid-template-columns: 1fr; padding: 16px 18px; } }
+@media (max-width: 900px), (max-height: 600px) { .regions-page { overflow: auto; display: block; } .page-top { padding: 14px 18px 10px; } .rg-tiles { grid-template-columns: repeat(2, 1fr); grid-template-rows: none; grid-auto-rows: 150px; padding: 0 18px; } .rg-tile[data-id=highway] { grid-column: auto; } .rg-detail { grid-template-columns: 1fr; padding: 16px 18px; } }
+
+/* (under a thumb: nothing to press smaller than one) */
+@media (pointer: coarse) { #lobby button, #menu button, #menu select, #menu input:not([type=checkbox]):not([type=range]) { min-height: 32px; min-width: 32px; } #menu input[type=checkbox] { width: 24px; height: 24px; } .map-opt b { font-size: 11px; } }
 
 /* ---------- on the way there */
 #loading { z-index: 30; padding: 0; background: #0b0f14; align-items: flex-end; justify-content: flex-start; }

@@ -935,7 +935,7 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
       if (kept !== undefined) s = kept;
       else if (tpP[tI[idx]] && td >= tw * 0.95 && td < tw + 4) s = SURFACE.SNOW;
       // (a hard shoulder, tr.apron: tarmac past its edge lines)
-      else if (td < tw * 0.95 || (M.highway && tpA[tI[idx]] && td < tw + tpA[tI[idx]])) s = trailK(idx) === 2 || tpSf[tI[idx]] ? tpR[tI[idx]] : s === SURFACE.SNOW ? SURFACE.GRAVEL : (s === SURFACE.MUD ? SURFACE.MUD : s === SURFACE.ROCK && (sl > 0.5 || G.bedrock?.(x, z)) ? SURFACE.ROCK : SURFACE.DIRT);
+      else if (td < tw * 0.95 || (M.highway && tpA[tI[idx]] && td < tw + tpA[tI[idx]] + 0.9)) s = trailK(idx) === 2 || tpSf[tI[idx]] ? tpR[tI[idx]] : s === SURFACE.SNOW ? SURFACE.GRAVEL : (s === SURFACE.MUD ? SURFACE.MUD : s === SURFACE.ROCK && (sl > 0.5 || G.bedrock?.(x, z)) ? SURFACE.ROCK : SURFACE.DIRT);
       else if (td < tw + 1.6 && (s === SURFACE.GRASS || s === M.vergeOf) && vnoise(x / 3, z / 3, S + 78) > 0.4) s = SURFACE.DIRT;
       // (a muddy stretch: a track and its verges mud, a road's verges)
       if (td < tw + 3 && tpM[tI[idx]] && s !== SURFACE.RIVERBED && s !== SURFACE.SNOW && s !== SURFACE.ICE && s !== SURFACE.ROAD) {

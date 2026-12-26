@@ -65,7 +65,16 @@ export class RegionsPage {
       b.onclick = () => { if (this.id === id) return; this.onPick(id); this.show(id); }; b.ondblclick = () => onDrive?.(); this.tiles.append(b);
     }
     el.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) { this.hide(); onClose?.(); } if (e.target.closest('[data-drive]')) { this.hide(); onClose?.(); } });
-    this.key = (e) => { if (!this.open) return; if (e.key === 'Escape') { e.preventDefault(); this.hide(); onClose?.(); } const L = Object.keys(WORLD_DEFS), i = L.indexOf(this.id), step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 4, ArrowUp: -4 }[e.key]; if (step && L[i + step]) { e.preventDefault(); this.onPick(L[i + step]); this.show(L[i + step]); this.tiles.children[i + step].focus(); } };
+    // (up and down: the one nearest above or below, whatever width they are)
+    const beside = (dy) => {
+      const B = [...this.tiles.children], a = B.find((b) => b.dataset.id === this.id), mid = (b) => b.offsetLeft + b.offsetWidth / 2, there = B.filter((b) => (b.offsetTop - a.offsetTop) * dy > 4); if (!there.length) return null;
+      const top = dy * Math.min(...there.map((b) => b.offsetTop * dy)); return there.filter((b) => Math.abs(b.offsetTop - top) < 4).sort((x, y) => Math.abs(mid(x) - mid(a)) - Math.abs(mid(y) - mid(a)))[0].dataset.id;
+    };
+    this.key = (e) => {
+      if (!this.open) return; if (e.key === 'Escape') { e.preventDefault(); this.hide(); onClose?.(); return; }
+      const L = Object.keys(WORLD_DEFS), i = L.indexOf(this.id), to = { ArrowRight: () => L[i + 1], ArrowLeft: () => L[i - 1], ArrowDown: () => beside(1), ArrowUp: () => beside(-1) }[e.key]?.();
+      if (to) { e.preventDefault(); this.onPick(to); this.show(to); this.tiles.children[L.indexOf(to)].focus(); }
+    };
     addEventListener('keydown', this.key);
   }
 

@@ -46,7 +46,7 @@ export class RoadWear {
       yield;
       const { P, S } = roadLine(r, STEP);
       // (a runway: its length where a road has its lanes, negative)
-      const W = r.width, L = S[S.length - 1], lanes = r.runway ? -L : r.lanes, ap = r.apron || 0;
+      const W = r.width, L = S[S.length - 1], lanes = r.runway ? -L : r.lanes, ap = r.apron || 0, over = world.map.highway ? 2.6 : OVER;
       // the mud's sources along this road: its verge puddles (on their side), and a field gate every few hundred metres
       const src = [];
       if (!r.runway && r.lanes && !world.map.highway) {
@@ -75,7 +75,7 @@ export class RoadWear {
         }
         return m;
       };
-      const cols = [-(W + ap + OVER), -(W + ap), -W + 0.9, -W / 2, 0, W / 2, W - 0.9, W + ap, W + ap + OVER];
+      const cols = [-(W + ap + over), -(W + ap), -W + 0.9, -W / 2, 0, W / 2, W - 0.9, W + ap, W + ap + over];
       const base = pos.length / 3;
       for (let i = 0; i < P.length; i++) {
         const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)];
@@ -191,7 +191,9 @@ vec3 pc = vec3(0.0); float pa = 0.0, pr = 0.0;
   // red earth washed and blown onto the tarmac's edge, and beyond it the crumbled edge itself
   float dust = smoothstep(W + ap - 1.4 - 0.6 * rn(w * 0.7), edge, av) * (0.45 + 0.55 * rn(w * 2.1));
   LAY(mix(vec3(0.16, 0.085, 0.045), vec3(0.13, 0.115, 0.092), uFast), dust * mix(0.55, 0.32, uFast), 0.96);
-  LAY(mix(vec3(0.11, 0.06, 0.035), vec3(0.1, 0.086, 0.066), uFast), (1.0 - paved) * (0.65 + 0.35 * rn(w * 3.0)), 0.97);
+  LAY(mix(vec3(0.11, 0.06, 0.035), vec3(0.1, 0.086, 0.066), uFast), (1.0 - paved) * mix(0.65 + 0.35 * rn(w * 3.0), smoothstep(edge + 1.5 + 1.0 * rn(w * 0.9), edge + 0.7, av), uFast), 0.97);
+  // (a highway's: gravel, its stones light and dark)
+  LAY(vec3(0.2, 0.18, 0.15) * (0.35 + 1.3 * rn(w * 19.0)), uFast * (1.0 - paved) * smoothstep(edge + 1.4, edge + 0.4, av) * 0.6 * fine, 0.97);
   // mud carried onto the lanes: down the wheel paths, smeared along the way the traffic goes, wet and dark at its
   // source and drying paler further on
   if (vMud > 0.02) {
