@@ -78,6 +78,13 @@ the game. Newly found problems go at the end of their section.
 - [x] Running was a row of jumps: `tools/anim-run.mjs` makes the legs and hips anew; one gait clock; strides as long as their legs
 - [x] A kerb was a fall, low walls weren't there, nothing could be stood on: `player/Footing.js`; `tools/dev/moving.mjs` checks it
 - [x] Hair and clothes hang on weights of their own: `player/Sway.js`
+- [x] "Their dress looks like glitching": the cloth was worked out once a picture, from wherever the body had got to, so every picture that
+  took longer than the last was a kick; and the legs pushed single points of it out. It has steps of its own now, the body carried
+  smoothly between; 12 columns and 4 rows for 8 and 3; it goes round the legs where they are at each height, and a short hem hangs
+  straight. Shake with uneven pictures: 0.65 m/s from one to the next, now 0.26 (even ones: 0.23). 51 us a person near, 20 at 20 m
+- [x] "Two wheels up on something, the car looks detached": wheels were kept upright on a level frame while the body leaned over them, 7 cm out
+  of the bodywork, and jumped to a new height at once. Each is on its spring in the body's own frame now (`vehicles/WheelSeat.js`,
+  traffic too), your tyres meet an edge as a round thing does, and climb what they used to go through (`_under`, under 30 cm)
 - [ ] A long shirt bulges a little behind at a full run; passers-by don't put each foot on its own ground as you do; nobody but you climbs
 - [ ] Still a game's people, not photographs: the faces are 512-pixel pictures on about 1,300 points, cloth has no folds of its
   own on Low, and the loose haircut is the weakest of what's left (the headscarf has folds now, and sits under the chin: `_folds`)
