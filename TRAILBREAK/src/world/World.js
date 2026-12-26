@@ -665,10 +665,12 @@ export class World {
   /**
    * Soft mud closing over the ruts pressed in it, over dt seconds: call it a frame, with the trucks near by (keep:
    * [{ x, z }], left as they are round each: it holds a truck standing in it). The softer it is the more it runs, for a
-   * while after it was last pressed (world/Deform.js settle); firm mud, sand and snow keep their ruts.
+   * while after it was last pressed (world/Deform.js settle); dry sand runs down to as steep as it lies; firm mud and snow keep their ruts.
    */
   settle(dt, keep = []) {
-    return this.deformGrid.settle(dt, keep, this._slumpAt ||= (x, z) => (this.surfaceId(x, z) === SURFACE.MUD ? Math.min(1, Math.max(0, (this.softness(x, z) - 1.3) / 1.2)) : 0));
+    return this.deformGrid.settle(dt, keep, this._slumpAt ||= (x, z) => (this.surfaceId(x, z) === SURFACE.MUD ? Math.min(1, Math.max(0, (this.softness(x, z) - 1.3) / 1.2)) : 0),
+      // (dry sand lies no steeper than 33 degrees; damp, or rained on, it holds its walls)
+      this.wet > 0.3 ? null : (this._liesAt ||= (x, z) => (this.surfaceId(x, z) === SURFACE.SAND ? 0.16 : 0)));
   }
 
   /**

@@ -29,7 +29,7 @@ import { layBoards, digOut, stuckPair } from '../game/Boards.js';
 import { AnchorView } from '../render/AnchorView.js';
 import { pickHook } from '../game/Anchor.js';
 import { BreakView } from '../render/BreakView.js';
-import { KIND } from '../render/Effects.js';
+import { KIND, ON_GLASS } from '../render/Effects.js';
 import { Lens } from '../render/Lens.js';
 import { RouteGraph, along } from '../game/Route.js';
 import { guideOf } from '../game/Modes.js';
@@ -2103,6 +2103,7 @@ export class Game {
     if (RD && RD !== this.paletteOf) {
       this.paletteOf = RD;
       this.effects.setPalette(RD.map.dust);
+      { const d = RD.map.windDir || [0.6, 0.35], l = Math.hypot(d[0], d[1]) || 1; this.effects.wind = { x: d[0] / l * 2.4, z: d[1] / l * 2.4 }; }
       this.dustBase = RD.map.dustiness ?? 1;
       MUD_TINT.setRGB(...(RD.map.mudTint || MUD_TINT_BASE));
       DUST_TINT.setRGB(...(RD.map.dust?.[SURFACE.DIRT] || DUST_TINT_BASE));
@@ -2462,7 +2463,7 @@ export class Game {
   lensMud(dt, v, fling, over = 0) {
     const on = this.settings.lensMud !== false && this.cam.mode !== 'cab' && !this.building, Rn = this.renderer;
     Rn.lensOn = on;
-    this.effects.onGlass = on ? (this._onGlass ||= (x, y, s, c, water) => { if (water) this.renderer.lens.wet(x, y, Math.min(0.026, s)); else if (Math.random() < 0.6) this.renderer.lens.hit(x, y, s, c); }) : null;
+    this.effects.onGlass = on ? (this._onGlass ||= (x, y, s, c, what) => { const L = this.renderer.lens; if (what === ON_GLASS.WATER) L.wet(x, y, Math.min(0.026, s)); else if (what === ON_GLASS.DRY) L.dust(s, c); else if (Math.random() < 0.6) L.hit(x, y, s, c); }) : null;
     if (!on) { Rn.lens?.clean(); return; }
     Rn.lens ||= new Lens();
     if (this.lensFor !== this.cam.mode) { this.lensFor = this.cam.mode; Rn.lens.clean(); }
@@ -2486,6 +2487,7 @@ export class Game {
   applyQuality() {
     const q = this.quality();
     this.renderer.setQuality(q);
+    this.effects.rich = { ultra: 1.15, high: 1, medium: 0.7, low: 0.42 }[q] ?? 1;
     this.vegetation.setDetailRange(q === 'ultra' ? 440 : q === 'high' ? 340 : q === 'medium' ? 240 : 150);
     this.terrain.split = q === 'ultra' ? 2.5 : q === 'high' ? 2.1 : q === 'medium' ? 1.8 : 1.5;
     this.terrain.setQuality(q);

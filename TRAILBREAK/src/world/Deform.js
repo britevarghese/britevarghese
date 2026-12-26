@@ -132,9 +132,11 @@ export class DeformGrid {
    * Soupy mud runs back into the ruts pressed in it: their walls slump and their floors fill, by about half in RUN
    * seconds in the softest, then they keep (the water drained out of them, the mud has set). slump(x, z): how readily
    * it runs there (0: not at all, to 1); keep: the trucks near by ([{ x, z }]), whose ruts under them stay. A chunk every
-   * STEP seconds a turn, so a frame settles one or none. Returns how many cells moved.
+   * STEP seconds a turn, so a frame settles one or none. lies(x, z), where the ground is loose and dry (sand): the steepest it
+   * can lie, down one cell to the next (m; 0 elsewhere): a wall steeper than that runs down into the rut, at once. Returns how
+   * many cells moved.
    */
-  settle(dt, keep, slump) {
+  settle(dt, keep, slump, lies = null) {
     if (!this.fresh.size) return 0;
     // (the chunk that has waited longest for its turn)
     let key = 0, most = -1;
@@ -153,7 +155,7 @@ export class DeformGrid {
       if (!c) { this.fresh.delete(key); this.waits.delete(key); return 0; }
       // (whether any of it is soft enough, by its corners and middle: a firm chunk costs nothing)
       let soft = false;
-      for (let j = 0; j < 25 && !soft; j++) soft = slump((cx + (j % 5) / 4) * SPAN, (cz + Math.floor(j / 5) / 4) * SPAN) > 0;
+      for (let j = 0; j < 25 && !soft; j++) { const x = (cx + (j % 5) / 4) * SPAN, z = (cz + Math.floor(j / 5) / 4) * SPAN; soft = slump(x, z) > 0 || (lies !== null && lies(x, z) > 0); }
       if (!soft) { this.fresh.delete(key); this.waits.delete(key); return 0; }
       let any = false;
       const old = (this._old ||= new Float32Array(N * N)); old.set(c);
@@ -166,7 +168,13 @@ export class DeformGrid {
         for (const p of keep) if ((p.x - x) ** 2 + (p.z - z) ** 2 < KEEP * KEEP) { near = true; break; }
         if (near) continue;
         const s = slump(x, z);
-        if (s <= 0) continue;
+        if (s <= 0) {
+          const most = lies ? lies(x, z) : 0; if (most <= 0) continue;
+          // (what is too high over a cell beside it goes down into that: half of it each turn, as much as comes in from the others)
+          let n = d; for (const q of [l, r, u, b]) { const over = Math.abs(q - d) - most; if (over > 0) n += Math.sign(q - d) * over * 0.22; }
+          n = Math.max(0, n); if (Math.abs(n - d) < 1e-3) continue;
+          c[i] = n; any = true; moved++; this.markNear(cx, cz, lx, lz); continue;
+        }
         // (the walls run down into the floor; and the floor rises, the mud round it pushing in)
         const n = Math.max(0, d + ((l + r + u + b) / 4 - d) * Math.min(0.5, 0.22 * s * h) - d * 0.045 * s * h);
         if (Math.abs(n - d) < 2e-5) continue;

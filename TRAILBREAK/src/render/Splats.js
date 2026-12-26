@@ -1,5 +1,6 @@
 // What lands on the camera's glass (pure: render/Lens.js draws it, the tests drive it): splats of mud, where they land,
-// how they run, dry and go, and the film of dried spray that gathers with them; and water: a sheet of it off a big
+// how they run, dry and go, and the film of dried spray that gathers with them; dry sand and dust, that only film it, and
+// blow off again; and water: a sheet of it off a big
 // splash, streaming down and gone in a moment, and the drops it leaves, that sit, run and dry. Water washes the mud off.
 
 /** The most splats at once, the most big ones, and how long one stays (s). */
@@ -23,7 +24,7 @@ export function toEdge(x, y, r) {
 export class Splats {
   constructor() {
     this.blots = [];                 // { x, y, size, seed, t, stay, run, thick, stretch, col }
-    this.film = 0; this.due = 0; this.tint = [0.2, 0.15, 0.1];
+    this.film = 0; this.due = 0; this.tint = [0.2, 0.15, 0.1]; this.dry = 0;
     this.drops = [];                 // { x, y, size, seed, t, stay, v, tail }
     this.sheet = 0; this.slosh = 0; this.next = 0; this.dueW = 0; this.flow = 0;
   }
@@ -37,7 +38,14 @@ export class Splats {
     const k = Math.min(1, size / 0.06);
     this.blots.push({ x, y, size, seed: Math.random(), t: 0, stay: STAY[0] + (STAY[1] - STAY[0]) * (0.35 * Math.random() + 0.65 * k), run: 0, runs: k > 0.4 && Math.random() < 0.6 ? 0.3 + 0.7 * Math.random() : 0, thick: 0.86 + 0.1 * Math.random(), stretch: Math.random(), col: [...col] });
     this.film = Math.min(1, this.film + size * 1.1);
-    this.tint = col;
+    this.tint = col; this.dry = 0;
+  }
+
+  /** Dry sand or dust hits the glass, `size` across, of colour col: it doesn't stick, but for the finest of it, a dusty film round the edges. */
+  dust(size, col) {
+    const k = Math.min(1, size * 2);
+    this.film = Math.min(0.55, Math.max(this.film, Math.min(0.55, this.film + size * 0.35)));
+    this.tint = this.tint.map((t, i) => t + (col[i] - t) * k); this.dry = 1;
   }
 
   /** Clean water hits the glass at (x, y), a drop `size` in radius (a share of the picture's height): the big ones out at the sides, a few fine ones anywhere. */
@@ -88,7 +96,8 @@ export class Splats {
       if (b.runs) b.run += (b.runs * (1 + 2 * wash) - b.run) * Math.min(1, dt * (0.35 + 2 * wash)) * (b.t < b.stay * 0.4 || wash > 0 ? 1 : 0);
     }
     if (this.blots.some((b) => b.t >= b.stay)) this.blots = this.blots.filter((b) => b.t < b.stay);
-    this.film = Math.max(0, this.film - dt * (0.025 + 0.5 * wash));
+    this.dry = Math.max(0, this.dry - dt / 20);
+    this.film = Math.max(0, this.film - dt * (0.025 + 0.05 * this.dry + 0.5 * wash));
   }
 
   clean() { this.blots.length = 0; this.film = 0; this.due = 0; this.drops.length = 0; this.sheet = this.slosh = 0; this.next = 0; this.dueW = 0; }

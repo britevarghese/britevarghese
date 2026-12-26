@@ -38,7 +38,7 @@ export const ARID = {
   crossings: true, mudTracks: 0, puddles: 0, mudFields: 0, wornTracks: true, roadSurface: SURFACE.GRAVEL,
   atmosphere: { fog: 0.00034, cover: 0.95 }, air: { fog: 0.00034, cover: 0.95, sun: 1.06, sat: 1.14, fade: 230 },
   mudTint: [0.42, 0.31, 0.21],
-  dust: { ...COAST.dust, [SURFACE.SAND]: [0.72, 0.52, 0.33], [SURFACE.DIRT]: [0.72, 0.6, 0.45], [SURFACE.GRAVEL]: [0.58, 0.44, 0.31], [SURFACE.ROCK]: [0.52, 0.38, 0.27], [SURFACE.GRASS]: [0.6, 0.45, 0.3] },
+  dust: { ...COAST.dust, [SURFACE.SAND]: [0.78, 0.42, 0.18], [SURFACE.DIRT]: [0.72, 0.6, 0.45], [SURFACE.GRAVEL]: [0.58, 0.44, 0.31], [SURFACE.ROCK]: [0.52, 0.38, 0.27], [SURFACE.GRASS]: [0.6, 0.45, 0.3] },
 };
 
 /** A warm sand, redder where it is old and off the crests, over whatever else lies. */

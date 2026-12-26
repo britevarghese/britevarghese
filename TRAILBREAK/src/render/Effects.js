@@ -1,5 +1,6 @@
 // What the tyres and the hull throw up. A spinning tread flings clods and wet drops of mud along its tangent as it
-// lifts off the ground (a rolling one in mud sheds some too), sand goes up in a spray of grains, dust rolls up behind
+// lifts off the ground (a rolling one in mud sheds some too); sand goes up in thick sheets off the tread and to the side it is
+// pushed, tears into grains, blows away down the wind as dust, and runs down the slope from under the tyre; dust rolls up behind
 // a truck on dry ground. In water the tyres throw rooster tails off the tread and sheets out to the sides, a tyre
 // driving in splashes, the nose pushes a bow wave up and out, and foam and ripple rings spread on the surface behind.
 // Steam, smoke and broken glass go through here too.
@@ -12,7 +13,9 @@ import { HASH21 } from './ShaderHash.js';
 import { SURFACE } from '../physics/Surfaces.js';
 
 const MAX = 4000;
-export const KIND = { PUFF: 0, CHUNK: 1, DROP: 2, MIST: 3, RING: 4, FOAM: 5, SHARD: 6, FLAME: 8, GLOB: 9, SHEET: 10, SPLASH: 11 };
+export const KIND = { PUFF: 0, CHUNK: 1, DROP: 2, MIST: 3, RING: 4, FOAM: 5, SHARD: 6, FLAME: 8, GLOB: 9, SHEET: 10, SPLASH: 11, SAND: 12, GRAIN: 13 };
+/** What a thing in the air is where it hits the camera's glass (render/Lens.js): mud that sticks, clean water, or dry sand and dust, that only films it. */
+export const ON_GLASS = { MUD: 0, WATER: 1, DRY: 2 };
 
 const vert = /* glsl */`
 attribute vec2 corner;
@@ -51,7 +54,7 @@ void main() {
     vec3 dir = sp > 0.05 ? v / sp : camUp;
     vec3 side = normalize(cross(camFwd, dir));
     // (a gob of mud pulls out a little; a sheet of it, thrown out broad, hardly)
-    float st = kind > 10.5 ? uStretch * 0.55 : kind > 9.5 ? uStretch * 0.4 : kind > 8.5 ? uStretch * 0.75 : uStretch;
+    float st = kind > 12.5 ? uStretch * 0.8 : kind > 11.5 ? uStretch * 0.3 : kind > 10.5 ? uStretch * 0.55 : kind > 9.5 ? uStretch * 0.4 : kind > 8.5 ? uStretch * 0.75 : uStretch;
     wp = iPos + side * corner.x * size + dir * corner.y * size * (1.0 + sp * st);
   } else {
     float c = cos(rot), s = sin(rot);
@@ -147,6 +150,30 @@ void main() {
     col *= 0.78 + 0.44 * vnoise(p * 4.0 + vSeed * 7.0);
     col = col * (amb * 0.6 + uSunCol * dif * 0.6) + uSunCol * spec * 0.35;
     a *= smoothstep(edge, edge - 0.1, r);
+  } else if (vKind > 12.5) {
+    // a grain of dry sand or grit: a short matt streak, no glint in it (drawn as a drop is, it was taken for water)
+    float across = abs(p.x), along = abs(p.y), m = (1.0 - smoothstep(0.4, 1.0, across / sqrt(max(0.02, 1.0 - along * along)))) * (1.0 - smoothstep(0.55, 1.0, along));
+    if (m < 0.03) discard;
+    col = col * (amb * 0.7 + uSunCol * 0.5) * (0.8 + 0.35 * vSeed);
+    a *= m;
+  } else if (vKind > 11.5) {
+    // sand thrown up: a thick billow of it, streaked the way it flies, that thins, tears into holes and comes apart into its
+    // grains as it goes (vAge); lit as something solid while it is thick, its far side and foot in its own shade, and the sun
+    // through its thin edges
+    vec2 q = p + (vec2(vnoise(p * 1.9 + vSeed * 31.0), vnoise(p * 1.9 + vSeed * 17.0 + 5.0)) - 0.5) * 0.55;
+    float n1 = vnoise(vec2(q.x * 3.6, q.y * 1.7) + vSeed * 9.0), n2 = vnoise(vec2(q.x * 9.0, q.y * 4.0) + vSeed * 23.0), g1 = vnoise(p * vec2(34.0, 21.0) + vSeed * 51.0);
+    float rr = length(q), th = (1.0 - smoothstep(0.0, 1.0, rr)) * 1.5 + (n1 * 0.6 + n2 * 0.4 - 0.5) * 1.15 - 0.3 - 0.85 * vAge;
+    float m = smoothstep(0.0, 0.75, th) * (1.0 - smoothstep(0.7, 1.0, rr));
+    // (its edge, and the whole of it late on, grains and the gaps between them)
+    m *= mix(1.0, smoothstep(0.25, 0.7, g1 + th * 0.7), 0.25 + 0.55 * vAge);
+    if (m < 0.02) discard;
+    vec3 n = normalize(vec3(q * 0.8 + (vec2(n1, n2) - 0.5) * 1.1, sqrt(max(0.08, 1.0 - min(1.0, rr * rr)))));
+    float dif = max(0.0, 0.35 + 0.65 * dot(n, sunV)), thin = 1.0 - smoothstep(0.05, 0.5, th);
+    col *= (0.7 + 0.3 * n2 + 0.22 * g1) * mix(0.8, 1.08, thin);
+    // (the light on it off the sand round it, as warm as itself: under the sky's alone it was grey)
+    vec3 warm = mix(amb, vec3(dot(amb, vec3(0.333))) * (0.6 + 0.8 * vCol.rgb), 0.6);
+    col = col * (warm * 0.6 + uSunCol * (dif * 0.66 + 0.06)) + col * uSunCol * pow(behind, 3.0) * thin * 0.9;
+    a *= m * (1.0 - 0.45 * vAge);
   } else if (vKind > 10.5) {
     // water thrown up: clear where it is a whole thin sheet, white where it is torn and full of air, its drops each
     // a point of the sky's light; the sun through it when it is behind
@@ -257,7 +284,7 @@ const LOOSE = {
   [SURFACE.GRASS]: { clod: 14, roll: 0, drop: 0, size: [0.022, 0.05], big: 0.05, grain: 0, haze: 0 },
   [SURFACE.TEA]: { clod: 12, roll: 0, drop: 0, size: [0.022, 0.045], big: 0.03, grain: 0, haze: 0 },
   [SURFACE.GRAVEL]: { clod: 16, roll: 0, drop: 0, size: [0.014, 0.032], big: 0, grain: 8, haze: 1.6 },
-  [SURFACE.SAND]: { clod: 1.5, roll: 0, drop: 0, size: [0.008, 0.016], big: 0, grain: 34, haze: 3 },   // (dry sand: grains, hardly a lump)
+  [SURFACE.SAND]: { clod: 0, roll: 0, drop: 0, size: [0.008, 0.016], big: 0, grain: 0, haze: 0 },   // (dry sand flies as sand does: sand())
   [SURFACE.SNOW]: { clod: 16, roll: 1, drop: 0, size: [0.05, 0.11], big: 0.1, grain: 14, haze: 2.4 },
 };
 // how much spray a tyre lifts off each ground wet with rain at speed: most off a road's film of water, least off grass,
@@ -292,6 +319,10 @@ export class Effects {
     this.grav = new Float32Array(MAX);
     this.spin = new Float32Array(MAX);
     this.a0 = new Float32Array(MAX);
+    this.what = new Uint8Array(MAX);                 // (ON_GLASS)
+    this.hug = new Uint8Array(MAX);                  // (1: it runs along the ground, down the slope)
+    this.wind = { x: 0, z: 0 };                      // m/s: what dust and thrown sand drift down (the map's: core/Game.js)
+    this.rich = 1;                                   // how much of it all is drawn, by the graphics level
     this.attr = {
       iPos: new THREE.InstancedBufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage),
       iVel: new THREE.InstancedBufferAttribute(this.vel, 3).setUsage(THREE.DynamicDrawUsage),
@@ -351,7 +382,8 @@ export class Effects {
     this.misc[i * 4] = size; this.misc[i * 4 + 1] = kind; this.misc[i * 4 + 2] = Math.random() * 6.283; this.misc[i * 4 + 3] = Math.random();
     this.life[i] = life; this.maxLife[i] = life; this.age[i] = 0; this.grow[i] = grow; this.drag[i] = drag; this.grav[i] = grav;
     this.spin[i] = kind === KIND.CHUNK || kind === KIND.SHARD ? rnd(9) : kind === KIND.PUFF || kind === KIND.MIST ? rnd(0.6) : 0;
-    this.a0[i] = alpha;
+    this.a0[i] = alpha; this.hug[i] = 0;
+    this.what[i] = kind === KIND.GRAIN || kind === KIND.SAND || kind === KIND.CHUNK ? ON_GLASS.DRY : ON_GLASS.MUD;
     return i;
   }
 
@@ -374,12 +406,16 @@ export class Effects {
 
   /** A drop of water (or of muddy water), streaking as it flies: from a few millimetres to a centimetre or so across. */
   drop(x, y, z, vx, vy, vz, muddy, big = 1) {
-    return this.spawn(x, y, z, vx, vy, vz, (0.005 + 0.012 * Math.random() ** 2) * big, 0.7 + Math.random() * 0.6, muddy ? MUDDY_WATER : WATER, muddy ? 0.85 : 0.6, 0, 0.45, 9.81, KIND.DROP);
+    const i = this.spawn(x, y, z, vx, vy, vz, (0.005 + 0.012 * Math.random() ** 2) * big, 0.7 + Math.random() * 0.6, muddy ? MUDDY_WATER : WATER, muddy ? 0.85 : 0.6, 0, 0.45, 9.81, KIND.DROP);
+    if (!muddy) this.what[i] = ON_GLASS.WATER;
+    return i;
   }
 
   /** Water thrown up: a piece of a sheet of it `size` across, spreading and tearing to drops as it flies. */
   splash(x, y, z, vx, vy, vz, muddy, size = 0.25, life = 0.75) {
-    return this.spawn(x, y, z, vx, vy, vz, size * (0.7 + Math.random() * 0.6), life * (0.7 + Math.random() * 0.6), muddy ? MUDDY_SPRAY : SPRAY, muddy ? 0.9 : 0.78, size * 1.5, 0.7, 9.4, KIND.SPLASH);
+    const i = this.spawn(x, y, z, vx, vy, vz, size * (0.7 + Math.random() * 0.6), life * (0.7 + Math.random() * 0.6), muddy ? MUDDY_SPRAY : SPRAY, muddy ? 0.9 : 0.78, size * 1.5, 0.7, 9.4, KIND.SPLASH);
+    if (!muddy) this.what[i] = ON_GLASS.WATER;
+    return i;
   }
 
   /**
@@ -512,9 +548,10 @@ export class Effects {
         while (st.grain > 1) {
           st.grain -= 1;
           const th = 0.15 + Math.random() * 0.8, v = Math.min(20, tread) * (0.5 + Math.random() * 0.6);
-          this.spawn(hubX - headX * r * Math.sin(th) * dir + rnd(0.12), hubY - r * Math.cos(th), hubZ - headZ * r * Math.sin(th) * dir + rnd(0.12),
+          const i = this.spawn(hubX - headX * r * Math.sin(th) * dir + rnd(0.12), hubY - r * Math.cos(th), hubZ - headZ * r * Math.sin(th) * dir + rnd(0.12),
             fx - headX * Math.cos(th) * dir * v + sideX * rnd(0.3) * v, (Math.sin(th) * 0.8 + 0.25) * v, fz - headZ * Math.cos(th) * dir * v + sideZ * rnd(0.3) * v,
-            0.01 + Math.random() * 0.012, 0.6 + Math.random() * 0.4, c, 0.85, 0, 0.5, 9.81, KIND.DROP);
+            0.01 + Math.random() * 0.012, 0.6 + Math.random() * 0.4, c, 0.85, 0, 0.5, 9.81, KIND.GRAIN);
+          if (s === SURFACE.SNOW) this.what[i] = ON_GLASS.WATER;           // (it melts on the glass)
         }
       }
       if (L.haze && slip > 0.8 && Math.random() < dt * slip * L.haze * dry) {
@@ -523,6 +560,7 @@ export class Effects {
           0.3 + Math.random() * 0.35, 1.5 + Math.random(), c, s === SURFACE.SNOW ? 0.3 : 0.18, 1, 1.1, -0.2, KIND.PUFF);
       }
     }
+    if (s === SURFACE.SAND && !inWater) this.sand(st, w, dt, col, { slip, tread, dir, speed, sp, fx, fz, hubX, hubY, hubZ, headX, headZ, sideX, sideZ, r });
     // a tyre sunk in mud: what it ploughs into shoved out ahead of it and to both sides, in gobs and in sheets the higher
     // and broader the faster it goes and the deeper it is, and the muddy water standing in the rut with it
     const sink = w.sink || 0;
@@ -564,7 +602,8 @@ export class Effects {
       st.dust += dt * 30 * thick * rear;
       while (st.dust > 1) {
         st.dust -= 1;
-        const c = [col[0] * 1.4 + 0.12, col[1] * 1.4 + 0.1, col[2] * 1.4 + 0.08];
+        // (the finest of the sand, hardly paler than the rest of it; dirt's dust is)
+        const c = s === SURFACE.SAND ? [col[0] * 1.12 + 0.03, col[1] * 1.12 + 0.03, col[2] * 1.12 + 0.03] : [col[0] * 1.4 + 0.12, col[1] * 1.4 + 0.1, col[2] * 1.4 + 0.08];
         const out = rnd(1.4);                                             // (drifting out over the verges)
         this.spawn(hubX + rnd(0.45) - headX * r, hubY - r * 0.6, hubZ + rnd(0.45) - headZ * r,
           fx * 0.3 + sideX * out + rnd(0.5), 0.4 + Math.random() * 1.1, fz * 0.3 + sideZ * out + rnd(0.5),
@@ -648,6 +687,74 @@ export class Effects {
       }
     }
     st.wet = water;
+  }
+
+  /**
+   * Dry sand moved by one wheel this frame (st: its own tallies, col: the sand's colour). A spinning tread carries what it digs
+   * round with it and lets it go up behind: a sheet of it, as thick as it digs deep and spins hard, at the tread's own speed. One
+   * sliding sideways pushes sand ahead of its side wall and throws it that way, up over the bonnet of a truck turned hard across
+   * a dune. One rolling sunk in it ploughs a low wave out to both sides. All of it tears into grains and falls, the finest hangs
+   * and goes off down the wind; and on a slope what it breaks loose runs away downhill.
+   */
+  sand(st, w, dt, col, { slip, tread, dir, speed, sp, fx, fz, hubX, hubY, hubZ, headX, headZ, sideX, sideZ, r }) {
+    const sink = Math.min(0.3, w.sink || 0), rich = this.rich * Math.max(0.15, 1 - 1.6 * this.wet), gy = hubY - r + sink * 0.7, slide = w.vy || 0, spin = Math.min(14, Math.max(0, slip - 0.5 * Math.abs(slide)));
+    const front = (w.index ?? 0) < 2, shade = () => { const k = 0.78 + Math.random() * 0.34; return [col[0] * k, col[1] * k, col[2] * k]; };
+    // a billow and the grains that go with it, from (x, y, z): most of it falls back, a part so fine that it hangs and goes off down the wind
+    const throw_ = (x, y, z, vx, vy, vz, size, life, a = 0.85) => {
+      const fine = Math.random() < 0.3;
+      if (fine) this.spawn(x, y, z, vx * 0.7, Math.min(2.6, vy * 0.6), vz * 0.7, size * 1.5, life * 1.7, shade(), a * 0.4, size * 2.8, 2.4, 0.9, KIND.SAND);
+      else this.spawn(x, y, z, vx, Math.min(6.5, vy), vz, size, life, shade(), a, size * (1.3 + 1.3 * Math.random()), 1.15, 8, KIND.SAND);
+      for (let k = 0; k < 2; k++) this.spawn(x + rnd(0.06), y, z + rnd(0.06), vx * (0.8 + 0.5 * Math.random()) + rnd(0.6), vy * (0.8 + 0.55 * Math.random()), vz * (0.8 + 0.5 * Math.random()) + rnd(0.6), 0.004 + 0.007 * Math.random(), 0.7 + Math.random() * 0.6, shade(), 0.95, 0, 0.35, 9.81, KIND.GRAIN);
+    };
+    // off the back of the tread: from where it leaves the ground up to the arch, along its tangent
+    const dug = spin > 0.6 ? spin * (0.4 + 4 * sink) : 0, shed = Math.max(0, tread - 2.5) * (0.1 + 2.6 * sink);
+    st.grain += dt * Math.min(120, (dug * 30 + shed * 24) * rich);
+    while (st.grain > 1) {
+      st.grain -= 1;
+      const th = 0.12 + 0.85 * Math.random() ** 1.3, v = Math.min(15, tread) * (dug > shed ? 0.42 + 0.5 * Math.random() : 0.28 + 0.34 * Math.random()), side = rnd(0.2) * v;
+      throw_(hubX - headX * r * Math.sin(th) * dir + sideX * rnd(0.1), Math.max(gy, hubY - r * Math.cos(th)), hubZ - headZ * r * Math.sin(th) * dir + sideZ * rnd(0.1),
+        fx * 0.92 - headX * Math.cos(th) * dir * v + sideX * side, (Math.sin(th) * 0.95 + 0.16) * v, fz * 0.92 - headZ * Math.cos(th) * dir * v + sideZ * side, 0.14 + 0.16 * Math.random() + 0.45 * sink, 0.85 + 0.6 * Math.random());
+    }
+    // pushed sideways: a fan of it over the side the tyre slides to, the more the deeper it lies in it
+    const push = Math.max(0, Math.abs(slide) - 0.7) * (0.35 + 4 * sink) * (front ? 1 : 0.8);
+    st.sheet += dt * Math.min(110, push * 26 * rich);
+    while (st.sheet > 1) {
+      st.sheet -= 1;
+      const o = Math.sign(slide), v = Math.min(9, Math.abs(slide) * 0.75 + sp * 0.16) * (0.5 + 0.6 * Math.random()), up = 0.55 + 0.5 * Math.random(), a = rnd(0.8) * r;
+      throw_(hubX + sideX * o * 0.15 + headX * a, gy + 0.03, hubZ + sideZ * o * 0.15 + headZ * a, fx * 0.72 + sideX * o * v + rnd(0.4), v * up + 0.5, fz * 0.72 + sideZ * o * v + rnd(0.4), 0.15 + 0.15 * Math.random() + 0.4 * sink, 0.85 + 0.6 * Math.random());
+    }
+    // ploughed out to both sides by a tyre rolling sunk in it (the back ones run in the front ones' ruts)
+    st.plough += dt * Math.min(60, Math.max(0, sp - 2.5) * Math.max(0, sink - 0.03) * 60 * (front ? 1 : 0.35) * rich);
+    while (st.plough > 1) {
+      st.plough -= 1;
+      const o = Math.random() < 0.5 ? -1 : 1, v = Math.min(6, sp * 0.42) * (0.4 + 0.7 * Math.random());
+      throw_(hubX + headX * r * 0.5 * dir + sideX * o * 0.14, gy + 0.02, hubZ + headZ * r * 0.5 * dir + sideZ * o * 0.14, fx * 0.62 + sideX * o * v, v * (0.35 + 0.45 * Math.random()) + 0.3, fz * 0.62 + sideZ * o * v, 0.11 + 0.12 * Math.random() + 0.25 * sink, 0.6 + 0.4 * Math.random(), 0.75);
+    }
+    // the finest of it hanging where it was thrown, thick at first, going off down the wind
+    const busy = dug + 0.6 * push;
+    if (busy > 0.8) {
+      st.mist += dt * Math.min(16, busy * 2.2) * rich;
+      while (st.mist > 1) {
+        st.mist -= 1;
+        const c = shade(), v = Math.min(5, 0.3 * tread + 0.4 * Math.abs(slide));
+        this.spawn(hubX - headX * r * dir + rnd(0.25), hubY - r * 0.2, hubZ - headZ * r * dir + rnd(0.25), fx * 0.5 - headX * dir * v * Math.random() + rnd(0.7), 1 + 1.5 * Math.random(), fz * 0.5 - headZ * dir * v * Math.random() + rnd(0.7),
+          0.28 + 0.3 * Math.random(), 1.6 + 1.8 * Math.random(), [c[0] * 1.1 + 0.02, c[1] * 1.1 + 0.02, c[2] * 1.1 + 0.02], 0.26, 0.9, 1.1, -0.12, KIND.PUFF);
+      }
+    }
+    // and downhill: dry sand lies no steeper than about 33 degrees, and stirred on anything near it, it runs
+    const G = this.ground;
+    if (G?.terrain && busy + 0.15 * sp * sink * 10 > 0.4) {
+      const gx = (G.terrain(hubX + 0.6, hubZ) - G.terrain(hubX - 0.6, hubZ)) / 1.2, gz = (G.terrain(hubX, hubZ + 0.6) - G.terrain(hubX, hubZ - 0.6)) / 1.2, g = Math.hypot(gx, gz);
+      if (g > 0.26) {
+        st.run = (st.run || 0) + dt * Math.min(26, (g - 0.2) * 34 * Math.min(2.2, 0.5 + busy * 0.5)) * rich;
+        while (st.run > 1) {
+          st.run -= 1;
+          const v = (0.5 + 1.5 * Math.random()) * Math.min(1.6, g * 2.2), x = hubX - gx / g * (0.2 + 0.3 * Math.random()) + rnd(0.3), z = hubZ - gz / g * (0.2 + 0.3 * Math.random()) + rnd(0.3);
+          const i = this.spawn(x, G.height(x, z) + 0.05, z, -gx / g * v + rnd(0.2), 0, -gz / g * v + rnd(0.2), 0.12 + 0.16 * Math.random(), 1.1 + 1.3 * Math.random(), shade(), 0.7, 0.16, 0.25, 0, KIND.SAND);
+          this.hug[i] = 1;
+        }
+      }
+    }
   }
 
   /**
@@ -748,7 +855,7 @@ export class Effects {
   update(dt, ground, camera) {
     this.ground = ground;
     const P = this.pos, Vv = this.vel, M = this.misc, C = this.col;
-    const hasWater = !!ground?.water, cx = camera?.position.x, cy = camera?.position.y, cz = camera?.position.z, glass = this.onGlass;
+    const hasWater = !!ground?.water, cx = camera?.position.x, cy = camera?.position.y, cz = camera?.position.z, glass = this.onGlass, W = this.wind;
     // (how fast the camera goes, a jump from one view to another left out)
     if (camera && dt > 0) {
       const u = this.uniforms.uCam.value, L = this._cam ||= camera.position.clone(), k = Math.min(1, dt * 12), dx = (cx - L.x) / dt, dy = (cy - L.y) / dt, dz = (cz - L.z) / dt;
@@ -762,7 +869,9 @@ export class Effects {
       live++;
       const kind = M[i * 4 + 1];
       const k = Math.max(0, 1 - this.drag[i] * dt);
-      Vv[i * 3] *= k; Vv[i * 3 + 1] = Vv[i * 3 + 1] * k - this.grav[i] * dt; Vv[i * 3 + 2] *= k;
+      // (dust and thrown sand are slowed to the wind, not to a stop)
+      const blown = kind === KIND.SAND ? (this.hug[i] ? 0 : 0.8) : kind === KIND.PUFF ? 1 : 0, wx = W.x * blown, wz = W.z * blown;
+      Vv[i * 3] = wx + (Vv[i * 3] - wx) * k; Vv[i * 3 + 1] = Vv[i * 3 + 1] * k - this.grav[i] * dt; Vv[i * 3 + 2] = wz + (Vv[i * 3 + 2] - wz) * k;
       P[i * 3] += Vv[i * 3] * dt; P[i * 3 + 1] += Vv[i * 3 + 1] * dt; P[i * 3 + 2] += Vv[i * 3 + 2] * dt;
       M[i * 4] += this.grow[i] * dt;
       M[i * 4 + 2] += this.spin[i] * dt;
@@ -770,12 +879,13 @@ export class Effects {
       this.age[i] = 1 - t;
       // flat things fade as they spread; the rest fade out at the end of their life (and in at the start, softly)
       C[i * 4 + 3] = this.a0[i] * (kind === KIND.RING || kind === KIND.FOAM ? t * Math.min(1, (1 - t) * 12) : Math.min(1, t * 2.5));
-      // what flies into the camera hits its glass (onGlass(x, y, how big, its colour, is it clean water): render/Lens.js), and is gone
-      if (glass && (kind === KIND.GLOB || kind === KIND.SHEET || kind === KIND.DROP || kind === KIND.SPLASH)) {
+      if (this.hug[i] && ground && ((i + this._tick) & 1) === 0) P[i * 3 + 1] = ground.height(P[i * 3], P[i * 3 + 2]) + M[i * 4] * 0.3;
+      // what flies into the camera hits its glass (onGlass(x, y, how big, its colour, what it is, ON_GLASS): render/Lens.js), and is gone
+      if (glass && (kind === KIND.GLOB || kind === KIND.SHEET || kind === KIND.DROP || kind === KIND.SPLASH || kind === KIND.GRAIN || kind === KIND.SAND)) {
         const ex = P[i * 3] - cx, ey = P[i * 3 + 1] - cy, ez = P[i * 3 + 2] - cz;
         if (ex * ex + ey * ey + ez * ez < 0.8) {
           _hit.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]).project(camera);
-          if (_hit.z < 1 && _hit.z > -1 && Math.abs(_hit.x) < 1.4 && Math.abs(_hit.y) < 1.4) glass(_hit.x, _hit.y, Math.min(0.07, 0.008 + M[i * 4] * (kind === KIND.SHEET || kind === KIND.SPLASH ? 0.3 : 0.7)), [C[i * 4], C[i * 4 + 1], C[i * 4 + 2]], C[i * 4] > 0.35);
+          if (_hit.z < 1 && _hit.z > -1 && Math.abs(_hit.x) < 1.4 && Math.abs(_hit.y) < 1.4) glass(_hit.x, _hit.y, Math.min(0.07, 0.008 + M[i * 4] * (kind === KIND.SHEET || kind === KIND.SPLASH || kind === KIND.SAND ? 0.3 : 0.7)), [C[i * 4], C[i * 4 + 1], C[i * 4 + 2]], this.what[i]);
           this.life[i] = 0; C[i * 4 + 3] = 0; continue;
         }
       }

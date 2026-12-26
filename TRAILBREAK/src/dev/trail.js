@@ -15,7 +15,7 @@ import { TruckModel } from '../render/TruckModel.js';
 import { loadTruckAsset } from '../render/TruckAssets.js';
 import { truckSpec } from '../physics/trucks.js';
 import { Vehicle, PHYS_DT } from '../physics/Vehicle.js';
-import { Effects } from '../render/Effects.js';
+import { Effects, ON_GLASS } from '../render/Effects.js';
 import { TrackMap } from '../render/TrackMap.js';
 import { Lens } from '../render/Lens.js';
 import { CameraRig } from '../core/CameraRig.js';
@@ -128,7 +128,7 @@ let fx = null, tracks = null;
 window.drive = (o) => {
   const { secs = 3, throttle = 1, steer = 0, v0 = 0, low = false, dirt = 0.5, frames = 2 } = o;
   if (!fx) {
-    fx = new Effects(r.scene); fx.setPalette(region.map.dust); if (region.map.mudTint) MUD_TINT.setRGB(...region.map.mudTint);
+    fx = new Effects(r.scene); fx.setPalette(region.map.dust); { const d = region.map.windDir || [0.6, 0.35], l = Math.hypot(d[0], d[1]) || 1; fx.wind = { x: d[0] / l * 2.4, z: d[1] / l * 2.4 }; } fx.dustiness = region.map.dustiness ?? 1; if (region.map.mudTint) MUD_TINT.setRGB(...region.map.mudTint);
     r.lens = new Lens(); r.lensOn = true; r.dayOn = new THREE.Color(0.8, 0.8, 0.8);
     tracks = new TrackMap(512); tracks.warm(r.renderer); fx.onLand = (x, z, s) => tracks.splat(x, z, s);
   }
@@ -151,7 +151,7 @@ window.drive = (o) => {
     fx.hull('me', dt, v.pos.x, v.pos.y, v.pos.z, v.vel.x, v.vel.z, v.fwd.x, v.fwd.z, hb.h[0], hb.c[2] + hb.h[2] - (v.spec.cgZ || 0), v.waterDepth, world.water(v.pos.x, v.pos.z), 0, 0);
     // (the camera behind it, as the game's follows)
     cam.position.set(v.pos.x - v.fwd.x * 7, v.pos.y + 2.4, v.pos.z - v.fwd.z * 7); cam.lookAt(v.pos.x, v.pos.y + 0.8, v.pos.z); cam.updateMatrixWorld(true);
-    fx.onGlass ||= (x, y, s, c, water) => { if (water) r.lens.wet(x, y, Math.min(0.026, s)); else r.lens.hit(x, y, s, c); };
+    fx.onGlass ||= (x, y, s, c, what) => { if (what === ON_GLASS.WATER) r.lens.wet(x, y, Math.min(0.026, s)); else if (what === ON_GLASS.DRY) r.lens.dust(s, c); else r.lens.hit(x, y, s, c); };
     fx.update(dt, world, cam);
     { let k = 0, c = null; for (const w of v.wheels) if (w.contact && w.surf.name === 'mud') { c = fx.colors[w.surf.id]; k += Math.max(0, Math.abs(w.spin) - 2) * 0.03 + (w.sink || 0) * Math.max(0, Math.abs(v.speed) - 2) * 0.12; } r.lens.update(dt, Math.min(1, k), c ? [c[0] * 0.85, c[1] * 0.83, c[2] * 0.8] : undefined, 0, c ? 0 : Math.min(1, Math.max(0, Math.abs(v.speed) - 2.5) * Math.min(1, 2 * Math.max(v.waterDepth, v.wheels.reduce((s, w) => s + (w.water || 0), 0) / 4 * 0.75)) * 0.13)); }
     if (f % 12 === 0) tracks.draw(r.renderer);
