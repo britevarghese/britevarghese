@@ -9,6 +9,7 @@ const port = args.port || 3311, secs = +(args.seconds || 120), seed = +(args.see
 const TOWNS = { kannur: [98200, 211600], thalassery: [85603, 195435], mattannur: [75300, 215450], taliparamba: [99979, 227312], payyanur: [116603, 234899], iritty: [65523, 221833] };
 const list = !args.at || args.at === 'all' ? Object.entries(TOWNS) : [[args.at, args.at.split(',').map(Number)]];
 
+const BAD = [];
 const b = await launch();
 for (const [name, [x0, z0]] of list) {
   const p = await b.newPage({ viewport: { width: 320, height: 180 } });
@@ -97,9 +98,12 @@ for (const [name, [x0, z0]] of list) {
     return { start: fmt(px, pz), metres: Math.round(out.dist), legs: out.legs, climbs: out.climbs, stuck: out.stuck, stuckAt: out.stuckAt, trapped: out.trapped, through: out.through, inside: out.inside, sunk: out.sunk, high: out.high };
   }, [x0, z0, secs, seed]);
   if (res.err) { console.log(`== ${name}: ${res.err}`); await p.close(); continue; }
+  if (errs.length || ['through', 'inside', 'sunk', 'high', 'trapped'].some((k) => res[k].length) || res.metres < 60) BAD.push(name);
   console.log(`== ${name}: ${res.metres} m on foot, ${res.legs} legs, climbed over ${res.climbs}, stopped at something ${res.stuck}, trapped ${res.trapped.length} · through things ${res.through.length} · inside ${res.inside.length} · under the ground ${res.sunk.length} · over it ${res.high.length} · errors ${errs.length}`);
   for (const k of ['through', 'inside', 'sunk', 'high', 'trapped', 'stuckAt']) if (res[k].length) console.log(`   ${k}: ${res[k].join(' | ')}`);
   if (errs.length) console.log('   errors: ' + errs.slice(0, 4).join(' | '));
   await p.close();
 }
 await b.close();
+// (it always ended as if all were well, whatever it had found)
+process.exit(BAD.length ? 1 : 0);

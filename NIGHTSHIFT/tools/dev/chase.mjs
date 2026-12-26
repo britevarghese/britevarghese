@@ -9,6 +9,7 @@ const port = args.port || 3311, heat = +(args.heat || 2), secs = +(args.seconds 
 const TOWNS = { kannur: [98200, 211600], thalassery: [85603, 195435], mattannur: [75300, 215450], taliparamba: [99979, 227312], payyanur: [116603, 234899], iritty: [65523, 221833] };
 const list = !args.at || args.at === 'all' ? Object.entries(TOWNS) : [[args.at, args.at.split(',').map(Number)]];
 
+const BAD = [];
 const b = await launch();
 for (const [name, [x0, z0]] of list) {
   const p = await b.newPage({ viewport: { width: 320, height: 180 } });
@@ -62,6 +63,8 @@ for (const [name, [x0, z0]] of list) {
       if (ids.length > 2) ai.setRoute(ids.map((id) => [L.nodes[id].x, L.nodes[id].z]), false, 0); else plansFailed++;
     };
     let plansFailed = 0;
+    // (under way first: from a standstill in a corner it was caught before it had anywhere to go)
+    if (!stop) { const x1 = s.x, z1 = s.z; for (let f = 0; f < 60 * 30 && Math.hypot(s.x - x1, s.z - z1) < 60; f++) { if (!ai.route.length || ai.idx >= ai.route.length - 3) plan(); ai.update(1 / 30, G.traffic.cars); if (ai.needsReset) { ai.needsReset = false; G.resetPlayer(); ai.route = []; } ctl = { ...v.controls }; step(); if (f % 150 === 0) await sleep(5); } }
     PM.enabled = true; PM.clearAll(); PM.startPursuit(heat, 'test');
     let ended = null, dist = 0, lx = s.x, lz = s.z, yielding = 0;
     const off = [], stuck = [], gaps = [];
@@ -94,9 +97,12 @@ for (const [name, [x0, z0]] of list) {
     }
     return { ended: ended || `neither in ${secs} s`, km: +(dist / 1000).toFixed(2), units: info.size, closest: [...info.values()].map((I) => Math.round(I.minD)), spawns, off, stuck, hits, hitAt, knockBy, yielding, gaps, timeline };
   }, [x0, z0, heat, secs, stop]);
+  if (errs.length || (!stop && res.km < 0.05) || !res.units) BAD.push(name);   // (a chase in which nobody went anywhere is none)
   console.log(`== ${name} heat ${heat}${stop ? ' (standing)' : ''}: ${res.ended}, player ${res.km} km · units ${res.units}, closest [${res.closest.join(' ')}] · hits ${JSON.stringify(res.hits)} · traffic knocked ${JSON.stringify(res.knockBy)} · making way ${res.yielding} car-s · errors ${errs.length}`);
   for (const k of ['spawns', 'off', 'stuck', 'hitAt', 'gaps', 'timeline']) if (res[k].length) console.log(`   ${k}: ${res[k].join(' | ')}`);
   if (errs.length) console.log('   errors: ' + errs.slice(0, 4).join(' | '));
   await p.close();
 }
 await b.close();
+// (it always ended as if all were well, whatever it had found)
+process.exit(BAD.length ? 1 : 0);

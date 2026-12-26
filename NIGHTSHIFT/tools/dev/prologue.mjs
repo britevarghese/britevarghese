@@ -7,6 +7,7 @@ import { launch } from './pw.mjs';
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, arr) => { if (a.startsWith('--')) acc.push([a.slice(2), arr[i + 1]]); return acc; }, []));
 const port = args.port || 3311, skip = !!args.skip, pside = args.side === 'passenger';
 
+const BAD = [];
 const b = await launch();
 const p = await b.newPage({ viewport: { width: 320, height: 180 } });
 const errs = [];
@@ -119,8 +120,11 @@ const res = await p.evaluate(async ([skip, pside]) => {
 }, [skip, pside]);
 if (res.err) console.log('prologue: ' + res.err);
 else {
+  if (!res.done) BAD.push('not complete'); BAD.push(...res.probs);
   console.log(`prologue: ${res.done ? 'COMPLETE' : 'NOT complete'} in ${res.t} s · ${res.log.join(' / ')} · bag ₹${res.cash} lakh · mode ${res.mode}${res.active ? ' · still active: ' + res.active : ''}`);
   for (const m of res.probs) console.log('   ' + m);
 }
 console.log(`errors ${errs.length}${errs.length ? ': ' + errs.slice(0, 5).join(' | ') : ''}`);
 await b.close();
+// (it always ended as if all were well, whatever it had found)
+process.exit(errs.length || BAD.length ? 1 : 0);

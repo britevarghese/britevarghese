@@ -9,6 +9,7 @@ const port = args.port || 3311, minutes = +(args.minutes || 3), detail = !!args.
 const TOWNS = { kannur: [98200, 211600], thalassery: [85603, 195435], mattannur: [75300, 215450], taliparamba: [99979, 227312], payyanur: [116603, 234899], iritty: [65523, 221833] };
 const list = !args.at || args.at === 'all' ? Object.entries(TOWNS) : [[args.at, args.at.split(',').map(Number)]];
 
+const BAD = [];
 const b = await launch();
 for (const [name, [x0, z0]] of list) {
   const p = await b.newPage({ viewport: { width: 320, height: 180 } });
@@ -100,6 +101,7 @@ for (const [name, [x0, z0]] of list) {
       stuck, overlaps: sum(out.over), overTop: top(out.over), offRoad: sum(out.offRoad), offTop: top(out.offRoad), offDump: out.offDump,
       pairs: [...out.pairs.values()], crashes: sum(out.crash), crashTop: top(out.crash), staged: sum(out.staged), pedSamples: out.pedSamples, pedRoad: sum(out.pedRoad), pedTop: top(out.pedRoad) };
   }, [x0, z0, minutes, detail]);
+  if (errs.length || res.crashes > 3 || res.stuck.length > 6 || !res.maxCars) BAD.push(name);
   console.log(`== ${name}: stopped ${res.stoppedPct}% · stuck ${res.stuck.length} · overlaps ${res.overlaps} · off road ${res.offRoad} · crashes ${res.crashes} (staged ${res.staged}) · people in the road ${res.pedRoad}/${res.pedSamples} · cars ${res.maxCars} · errors ${errs.length}`);
   for (const k of ['stuck', 'overTop', 'offTop', 'crashTop', 'pedTop']) if (res[k].length) console.log(`   ${k}: ${res[k].join(' | ')}`);
   if (res.offDump.length) console.log('   offDump: ' + JSON.stringify(res.offDump));
@@ -108,3 +110,5 @@ for (const [name, [x0, z0]] of list) {
   await p.close();
 }
 await b.close();
+// (it always ended as if all were well, whatever it had found)
+process.exit(BAD.length ? 1 : 0);

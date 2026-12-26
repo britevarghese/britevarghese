@@ -9,6 +9,7 @@ const port = args.port || 3311, n = +(args.n || 12), secs = +(args.seconds || 15
 const TOWNS = { kannur: [98200, 211600], thalassery: [85603, 195435], mattannur: [75300, 215450], taliparamba: [99979, 227312], payyanur: [116603, 234899], iritty: [65523, 221833] };
 const list = !args.at || args.at === 'all' ? Object.entries(TOWNS) : [[args.at, args.at.split(',').map(Number)]];
 
+const BAD = [];
 const b = await launch();
 for (const [name, [x0, z0]] of list) {
   const p = await b.newPage({ viewport: { width: 320, height: 180 } });
@@ -119,6 +120,7 @@ for (const [name, [x0, z0]] of list) {
   }, [x0, z0, n, secs]);
   if (res.err) console.log(`== ${name}: ${res.err}`);
   else {
+    if (errs.length || res.problems.length || res.noDoor || res.left < res.entered) BAD.push(name);
     console.log(`== ${name}: ${res.tried} buildings, door found at ${res.tried - res.noDoor}, in ${res.entered}, out ${res.left} · problems ${res.problems.length} · errors ${errs.length}`);
     for (const m of res.problems) console.log('   ' + m);
   }
@@ -126,3 +128,5 @@ for (const [name, [x0, z0]] of list) {
   await p.close();
 }
 await b.close();
+// (it always ended as if all were well, whatever it had found)
+process.exit(BAD.length ? 1 : 0);

@@ -1,6 +1,7 @@
 // What someone on foot can stand on besides the ground: the top of a low wall, a step, a bench, a platform, the bonnet and the roof
 // of a car (which takes them along when it moves). Anything up to a step high is stepped onto; higher is climbed or jumped onto.
 export const STEP = 0.42;
+const INDOORS = 0.2;   // (a house's step, a mat: not up onto the bed, the sofa and the low table, as one walked)
 
 // how high each kind of vehicle is (the rest: a car's 1.48 m), and which can't be stood on
 const HIGH = { bus: 3.2, ksrtc: 3.2, pvtbus: 3.2, pvtbus2: 3.2, lorry: 3.2, truck: 3.2, traffic_truck: 2.9, van: 2.2, minitruck: 2.0, suv: 1.85, scorpio: 1.92, bolero: 1.88, thar: 1.84, ertiga: 1.69, brezza: 1.64, m800: 1.41, auto: 1.75 };
@@ -18,6 +19,7 @@ export function topOf(q, lx, lz) {
 export class Footing {
   constructor(of) { this.of = of; this.cars = []; this.solid = []; this.on = null; this._pool = []; }
 
+  get step() { return this.of.game.interiors?.active ? INDOORS : STEP; }
   // the solid things and the vehicles about, once a frame
   look() {
     const of = this.of, g = of.game, s = of.state, V = this.cars; V.length = 0; this.solid.length = 0;
@@ -33,7 +35,7 @@ export class Footing {
 
   // the highest thing one can be standing on at (x, z) without climbing, from height y; `on`: the vehicle, if it's one
   at(x, z, y, pad = 0.1, ground = this.of._ground(x, z)) {
-    let best = ground, on = null; const most = y + STEP;
+    let best = ground, on = null; const most = y + this.step;
     for (const c of this.solid) {
       if (c.off || c.h <= best || c.h > most) continue; const dx = x - c.cx, dz = z - c.cz;
       if (Math.abs(dx * c.cos - dz * c.sin) < c.hx + pad && Math.abs(dx * c.sin + dz * c.cos) < c.hz + pad) { best = c.h; on = null; }
@@ -51,7 +53,7 @@ export class Footing {
   // does it stand in the way of someone at (x, z) with their feet at y (rather than under them)?
   blocks(q, x, z, y) {
     const dx = x - q.x, dz = z - q.z, hw = q.w / 2, hl = q.l / 2, lx = Math.max(-hw, Math.min(hw, dx * q.cos - dz * q.sin)), lz = Math.max(-hl, Math.min(hl, dx * q.sin + dz * q.cos));
-    return q.y + topOf(q, lx, lz) > y + STEP;
+    return q.y + topOf(q, lx, lz) > y + this.step;
   }
 
   // standing on a vehicle: where on it

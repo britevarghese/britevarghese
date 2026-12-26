@@ -241,3 +241,5 @@ for (const id of list) {
 console.log(`summary ${results.map((r) => `${r.id}:${r.passed ? 'ok' : 'FAIL'}`).join(' ')}`);
 console.log('errors', errs.slice(0, 6));
 await b.close();
+// (it always ended as if all were well, whatever it had found)
+process.exit(errs.length || results.some((r) => !r.passed) ? 1 : 0);
