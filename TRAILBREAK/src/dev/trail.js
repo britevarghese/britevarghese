@@ -2,6 +2,7 @@
 // any of its tracks and the camera behind it, for pictures while building (a map's data from window.mapData(id) if the
 // page is given one, or with &ready=1 the file tools/maps.mjs built; else built here).
 //   trail.html?map=canyon&truck=wrangler&quality=high     then window.stand({ trail, at, view, hour, bare: no truck in it })
+import { plateOf } from '../game/plateOf.js';
 import { loadDriverAssets } from '../render/DriverAssets.js';
 import * as THREE from 'three';
 import { OpenWorld } from '../world/OpenWorld.js';
@@ -50,7 +51,7 @@ view.terrain.split = quality === 'ultra' ? 2.5 : 2.1;
 const truck = q.get('truck') || 'thar';
 await loadTruckAsset(truck);
 await loadDriverAssets(q.get('driver'));
-const spec = truckSpec(truck), car = new Vehicle(spec), model = new TruckModel(spec, q.get('paint') || '#b5532c', { driver: q.get('driver') });
+const spec = truckSpec(truck), car = new Vehicle(spec), model = new TruckModel(spec, q.get('paint') || '#b5532c', { driver: q.get('driver'), plate: plateOf(`Driver ${truck}`, worldOf(id)) });
 r.scene.add(model.root);
 const at = new THREE.Vector3(), fwd = new THREE.Vector3(), cam = r.camera;
 
