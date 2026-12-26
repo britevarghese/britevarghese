@@ -43,6 +43,7 @@ over the page for `page.screenshot`.
 | `node tools/dev/wrecked.mjs [--all]` | Every vehicle after ten crashes and four kerbs: does it still go, steer and get off the wall. No browser. |
 | `node tools/dev/ledge.mjs [--only id,id] [--all]` | Every vehicle put down across ledges of 16 to 45 cm in every way: can it get off. No browser. |
 | `node tools/dev/doorways.mjs --port N [--n 12] [--kind shop\|house\|office\|hospital\|school\|police] [--at x,z] [--out PREFIX]` | In at the doors on foot, holding nothing but forward, about inside and out again: got in, got out, never dark, feet on the floor, how long the room took to make. |
+| `node tools/dev/begin.mjs --port N` | Where one begins: a new game, old saves at two points of the story, a new story from the title, the prologue asked for in Kannur. |
 | `node tools/dev/menus.mjs --port N [--size laptop\|big\|phone] [--out DIR/]` | Every page of the menus: anything cut off, over something else, too small or in capitals; from page to page by keys. |
 | `node tools/dev/dents.mjs --port N [--only id,id] [--out DIR/]` | You run into other people's cars: do they show it, where they were hit, and only there. |
 | `node tools/dev/cost.mjs --port N [--quality low] [--at x,z]` | What a picture costs the processor: the game's own work, handing it to the graphics card, draws, triangles, and where the time goes. |

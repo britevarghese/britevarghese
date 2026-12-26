@@ -36,7 +36,7 @@ const DEFAULT_SAVE = {
 export function newer(d) {
   const S = (d.story ||= {}); S.done ||= {}; if (S.v2) return d; S.v2 = 1; if (S.done.kl_white_dzire) S.done.kl_hill_cameras = S.done.kl_hill_down = true; return d;
 }
-export const inHills = (d) => !d?.story?.done?.kl_hill_down;
+export const inHills = (d) => { const D = d?.story?.done || {}; return !D.kl_hill_down && !D.kl_pachalam_pickup; };
 
 export class SaveSystem {
   constructor() {

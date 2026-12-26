@@ -53,7 +53,7 @@ export class UIManager {
   _paused() { if (this.game.state.mode === 'map') this.game.state.mode = 'paused'; }
 
   _menuNav(items, onBack) {
-    this.focusList = items; this.focusIdx = 0; this.onBack = onBack;
+    this.focusList = items; this.focusIdx = 0; this.onBack = onBack; this.focusCols = 1;
     items.forEach((b, i) => {
       b.addEventListener('mouseenter', () => { this.focusIdx = i; this._focus(); this.game.audio?.playEvent('uiHover'); });
       b.addEventListener('click', () => this.game.audio?.playEvent('uiClick'));
@@ -66,6 +66,8 @@ export class UIManager {
   navigate(input) {
     if (this.tabs && !/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '')) { const d = input.consume('tabNext') ? 1 : input.consume('tabPrev') ? -1 : 0; if (d) { this.game.audio?.playEvent('uiClick'); this.tabs.go(d); return; } }
     if (!this.focusList.length) { if (input.consume('back') && this.onBack) this.onBack(); return; }
+    // (in a grid, up and down by a row, left and right by one)
+    const C = this.focusCols || 1, N = this.focusList.length, go = (d) => { this.focusIdx = Math.abs(d) === 1 ? (this.focusIdx + N + d) % N : this.focusIdx + d >= 0 && this.focusIdx + d < N ? this.focusIdx + d : this.focusIdx; this._focus(); this.game.audio?.playEvent('uiHover'); }; if (C > 1) { for (const [k, d] of [['up', -C], ['down', C], ['leftNav', -1], ['rightNav', 1]]) if (input.consume(k)) go(d); }
     if (input.consume('up')) { this.focusIdx = (this.focusIdx + this.focusList.length - 1) % this.focusList.length; this._focus(); this.game.audio?.playEvent('uiHover'); }
     if (input.consume('down')) { this.focusIdx = (this.focusIdx + 1) % this.focusList.length; this._focus(); this.game.audio?.playEvent('uiHover'); }
     if (input.consume('confirm')) this.focusList[this.focusIdx]?.click();

@@ -94,7 +94,7 @@ export class Story {
   }
 
   // up in the hills till the pepper sacks have gone down to Kannur (and for the prologue, whenever it's played)
-  get hills() { const A = this.active, D = this.game.save.data.story.done; if (A?.m.prologue) return true; if (A?.m.id === 'kl_hill_down') return A.i < A.m.steps.findIndex((q) => q.type === 'travel'); return !D.kl_hill_down; }
+  get hills() { const A = this.active, D = this.game.save.data.story.done; if (A?.m.prologue) return true; if (A?.m.id === 'kl_hill_down') return A.i < A.m.steps.findIndex((q) => q.type === 'travel'); return !D.kl_hill_down && !D.kl_pachalam_pickup; }
   _where() { if (!this.game.world.kerala) return; const h = this.hills; if (h === this._up) return; this._up = h; for (const id of inTheHills(h)) this._gone(id); }
   _gone(id) { const gv = this.givers[id]; if (!gv) return; gv.body.group.removeFromParent(); gv.ring.removeFromParent(); gv.beam.removeFromParent(); gv.human?.dispose?.(); delete this.givers[id]; }
   // begun again (Game.newStory)

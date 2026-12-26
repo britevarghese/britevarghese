@@ -11,6 +11,7 @@ p.on('pageerror', (e) => errs.push('[pageerror] ' + e.message)); p.on('console',
 await p.addInitScript(`localStorage.clear(); localStorage.setItem('nightshift.settings', JSON.stringify({graphics:{quality:'low',detectedQuality:'low',backend:'webgl2',timeOfDay:'day',weather:'clear'}}))`);
 await p.goto(`http://localhost:${port}/`); await p.waitForFunction(() => window.NIGHTSHIFT?.state.mode === 'menu' && window.NIGHTSHIFT.humans?.ready, null, { timeout: 300000 });
 await p.evaluate(() => { const G = window.NIGHTSHIFT; G.save.data.story.prologueOffered = true; G.play(); }); await p.waitForFunction(() => window.NIGHTSHIFT.state.mode === 'drive', null, { timeout: 180000 });
+await p.evaluate(async () => { const G = window.NIGHTSHIFT; G.player.place(98566, 209513, 5); for (let i = 0; i < 1500 && !G.world.groundKnown(98566, 209513, 160); i++) await new Promise((r) => setTimeout(r, 40)); });   // (in Kannur's middle: the game starts up in the hills)
 const res = await p.evaluate(async () => {
   const G = window.NIGHTSHIFT, T3 = await import('three'), bad = [], out = [], sleep = (ms) => new Promise((r) => setTimeout(r, ms)); G.rm.renderer.setAnimationLoop(null); G.rm.render = () => {};
   const step = (n) => { for (let i = 0; i < n; i++) { try { G._update(1 / 30); } catch (e) { console.error(e.message + ' ' + (e.stack || '').split('\n').slice(1, 4).map((q) => q.trim().replace(/http\S*\/src/, '')).join(' < ')); } G.input.endFrame(); if (G.state.mode !== 'drive') G.resume?.(); } };

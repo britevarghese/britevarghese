@@ -11,7 +11,7 @@ await p.evaluate(() => { const G = window.NIGHTSHIFT; G.save.data.story.prologue
 const R = await p.evaluate(async ([x0, z0, N]) => {
   const G = window.NIGHTSHIFT, W = G.world, L = W.layout, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), out = []; G.rm.renderer.setAnimationLoop(null); G.rm.render = () => {}; let C = {}; G.input.update = () => Object.assign(G.input.controls, { throttle: 0, brake: 0, steer: 0, handbrake: 0, nitro: false, lookX: 0, lookY: 0 }, C);
   const step = (n) => { for (let i = 0; i < n; i++) { try { G._update(1 / 30); } catch (e) { console.error(e.message); } G.input.endFrame(); if (G.state.mode !== 'drive') G.resume?.(); } };
-  G.player.place(x0, z0, 0); W.prioritize?.([{ x: x0, z: z0 }]); for (let i = 0; i < 240; i++) { step(2); await sleep(20); if (i > 90 && W.tileAt?.(x0, z0)?.ready) break; }
+  G.player.place(x0, z0, 0); W.prioritize?.([{ x: x0, z: z0 }]); for (let i = 0; i < 3000; i++) { step(2); await sleep(20); if (i > 90 && W.tileAt?.(x0, z0)?.ready && W.groundKnown(x0, z0, 150)) break; }
   G.traffic.density = 0; G.traffic.cars.slice().forEach((c) => G.traffic.remove(c)); G.police.enabled = false; G.peds.max = 0; for (const q of [...G.peds.peds]) G.peds.remove(q);
   const P = G.player.physics, s = P.s, o = {}, q = []; let n = 0, stuck = 0, walls = 0, solid = 0, T = [], D = [], seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, U0 = JSON.parse(JSON.stringify(P.under));
   for (let k = 0; k < 60000 && n < N; k++) {

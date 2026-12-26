@@ -18,7 +18,7 @@ await p.addInitScript(`if (!localStorage.getItem('t')) { localStorage.clear(); l
 await p.addInitScript(`(() => {
   window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { window.__ear = this; } abort() { this.onend?.(); } hear(t) { this.onresult({ results: [[{ transcript: t }]] }); this.onend(); } refuse() { this.onerror({ error: 'not-allowed' }); this.onend(); } }; })()`);
 await p.goto(`http://localhost:${port}/`); await p.waitForFunction(() => window.NIGHTSHIFT?.state.mode === 'menu' && window.NIGHTSHIFT.humans?.ready, null, { timeout: 300000 });
-await p.evaluate(() => { const G = window.NIGHTSHIFT, d = G.save.data.story; d.prologueOffered = true; for (const k of ['kl_prologue', 'kl_white_dzire', 'kl_pachalam_pickup', 'kl_spice_route', 'kl_tiger', 'kl_scorpio', 'kl_last_ferry', 'kl_showroom', 'kl_infopark', 'kl_sand_run', 'kl_lorry_war', 'kl_kakkanad_night', 'kl_biju']) d.done[k] = true; G.play(); });
+await p.evaluate(() => { const G = window.NIGHTSHIFT, d = G.save.data.story; d.prologueOffered = true; for (const k of ['kl_prologue', 'kl_white_dzire', 'kl_hill_cameras', 'kl_hill_down', 'kl_pachalam_pickup', 'kl_spice_route', 'kl_tiger', 'kl_scorpio', 'kl_last_ferry', 'kl_showroom', 'kl_infopark', 'kl_sand_run', 'kl_lorry_war', 'kl_kakkanad_night', 'kl_biju']) d.done[k] = true; G.play(); });
 await p.waitForFunction(() => window.NIGHTSHIFT.state.mode === 'drive', null, { timeout: 180000 });
 await p.evaluate(() => {
   const G = window.G = window.NIGHTSHIFT, W = G.world; G.rm.renderer.setAnimationLoop(null); G.police.enabled = false; window.real = G.rm.render.bind(G.rm); G.rm.render = () => {}; window.sleep = (ms) => new Promise((r) => setTimeout(r, ms)); window.errs = [];

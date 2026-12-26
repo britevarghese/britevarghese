@@ -17,6 +17,18 @@ const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) 
 const RANK = { city: 0, town: 1, suburb: 2 };
 const FARE_BASE = 30, FARE_KM = 12, TOW = 150, TRIP_MAX = 45000; // (ms of real time: tiles stream in real time, and slow frames clamp dt)
 
+// the apps' pictures, drawn on a 24 by 24 square
+const ICON = {
+  call: '<path d="M6.6 3.5 9 8.2 7 10.1c1.2 2.9 3.9 5.6 6.8 6.8l2-2 4.7 2.4v2.9c0 .8-.7 1.4-1.5 1.3C11 20.8 3.200 13 2.500 5c-.1-.8.5-1.500 1.300-1.500z" transform="translate(.6 -.2)"/>',
+  go: '<path d="M3 16.500V10a5 5 0 0 1 5-5h6.500l4.500 5.500 2 1.500v4.500"/><path d="M3 11h16M12 5v6"/><circle cx="7.500" cy="17.500" r="2"/><circle cx="17.500" cy="17.500" r="2"/><path d="M9.500 17.500h6"/>',
+  job: '<rect x="3" y="8" width="18" height="11.500" rx="1.800"/><path d="M8.500 8V6a1.500 1.500 0 0 1 1.500-1.500h4A1.500 1.500 0 0 1 15.500 6v2M3 13h18"/>',
+  shop: '<path d="M4 10v9.500h16V10M3 9.500 5 4.500h14l2 5a2.200 2.200 0 0 1-4.500.3 2.200 2.200 0 0 1-4.500 0 2.200 2.200 0 0 1-4.500 0A2.200 2.200 0 0 1 3 9.500zM10 19.500V14h4v5.500"/>',
+  fix: '<path d="M14.500 6.500a4.500 4.500 0 0 1 5.800-1.900l-2.900 2.900 1.100 2.100 2.200.5 1.200-1.500a4.500 4.500 0 0 1-6.300 4.900L8.500 20.600a2.100 2.100 0 0 1-3-3l7.100-7.100a4.500 4.500 0 0 1 1.900-4z" transform="translate(-1.200 0)"/>',
+  mask: '<path d="M5 5c4.500-1.500 9.500-1.500 14 0 .5 7-2 13-7 15.500C7 18 4.500 12 5 5z"/><path d="M8 10.500c1-.9 2.200-.9 3.200 0M12.800 10.500c1-.9 2.200-.9 3.200 0M9.300 15c1.700 1.300 3.700 1.300 5.400 0"/>',
+  radio: '<rect x="3" y="8.500" width="18" height="11" rx="1.800"/><path d="M6.500 8.500 17 4"/><circle cx="8.500" cy="14" r="2.600"/><path d="M14.500 12.500h3.500M14.500 15.500h3.500"/>',
+  cam: '<path d="M3 8.500A1.500 1.500 0 0 1 4.500 7H8l1.500-2.500h5L16 7h3.500A1.500 1.500 0 0 1 21 8.500V18a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 18z"/><circle cx="12" cy="13" r="3.700"/>',
+};
+
 export class Phone {
   constructor(game) { this.game = game; this.trip = null; this.tow = null; }
 
@@ -72,18 +84,18 @@ export class Phone {
   close() { this.game.resume(); }
   _close = () => this.close();
 
-  _screen(title, items, onBack, foot = '') {
+  _screen(title, items, onBack, foot = '', apps = false) {
     const ui = this.game.ui;
     ui.clear();
     const s = h('div', 'screen phone-screen');
-    const ph = h('div', 'phone');
+    const ph = h('div', `phone${apps ? ' apps' : ''}`);
     const now = this.game.env?.hour ?? 12, hh = Math.floor(now), mm = Math.floor((now - hh) * 60);
-    ph.appendChild(h('div', 'phone-bar', `<span>${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}</span><span>VETTA</span><span>${formatMoney(this.game.save.data.cash)}</span>`));
-    ph.appendChild(h('div', 'phone-title', title));
+    ph.appendChild(h('div', 'phone-bar', `<span>${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}</span><span>${formatMoney(this.game.save.data.cash)}</span>`));
+    if (apps) { const f = this.game.focusState; ph.appendChild(h('div', 'phone-clock', `<b>${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}</b><span>${this.game.world.districtAt?.(f.x, f.z)?.name || ''}</span>`)); } else ph.appendChild(h('div', 'phone-title', title));
     const list = h('div', 'phone-list');
     const btns = items.map((it) => {
       const b = h('button', 'phone-item' + (it.off ? ' off' : '') + (it.on ? ' on' : ''), `<b>${it.label}</b>${it.sub ? `<small>${it.sub}</small>` : ''}`);
-      if (it.icon) b.prepend(h('span', 'phone-icon', it.icon));
+      if (it.icon) b.prepend(h('span', 'phone-icon', ICON[it.icon] ? `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[it.icon]}</svg>` : it.icon));
       if (it.color) b.style.setProperty('--app', it.color);
       b.onclick = () => { if (it.off) { ui.toast(it.off, 'err', 2); return; } it.fn(); };
       list.appendChild(b);
@@ -92,36 +104,38 @@ export class Phone {
     ph.appendChild(list);
     const nav = h('div', 'phone-nav');
     const home = onBack === this._close;
-    const bk = h('button', 'phone-navb', home ? '' : '‹ BACK'); bk.onclick = () => { if (!home) { this.game.audio?.playEvent?.('uiBack'); onBack(); } }; if (home) bk.style.visibility = 'hidden';
-    const hu = h('button', 'phone-navb hang', '✕ HANG UP'); hu.onclick = () => this.close();
+    const bk = h('button', 'phone-navb', home ? '' : 'Back'); bk.onclick = () => { if (!home) { this.game.audio?.playEvent?.('uiBack'); onBack(); } }; if (home) bk.style.visibility = 'hidden';
+    const hu = h('button', 'phone-navb hang', 'Put it away'); hu.onclick = () => this.close();
     nav.append(bk, hu); ph.appendChild(nav);
-    ph.appendChild(h('div', 'phone-foot', foot || (document.documentElement.classList.contains('touch') ? 'tap an app' : '↑↓ choose · ENTER open · ESC hang up')));
+    ph.appendChild(h('div', 'phone-foot', foot || (document.documentElement.classList.contains('touch') ? 'tap an app' : 'Arrows choose, Enter opens, Esc puts it away')));
     s.appendChild(ph);
     ui.screens.appendChild(s);
     ui.current = 'phone';
-    ui._menuNav(btns, onBack);
+    ui._menuNav(btns, onBack); ui.focusCols = apps ? 3 : 1;
+    // (what the chosen app is for, under them all)
+    if (apps) { const say = ph.querySelector('.phone-foot'), tell = () => { const k = btns.findIndex((b) => b.classList.contains('sel')); say.textContent = items[k]?.off && typeof items[k].off === 'string' ? items[k].off : items[k]?.sub || ''; }; new MutationObserver(tell).observe(list, { attributes: true, subtree: true, attributeFilter: ['class'] }); tell(); }
   }
 
   home() {
     const g = this.game, busy = this._busy(), m = this._masks();
     const st = STATIONS[g.audio.radioStation];
-    this._screen('PHONE', [
-      { icon: '☎️', label: 'Contacts · വിളിക്കുക', sub: this._people().length ? `${this._people().length} people you know` : 'nobody yet', color: '#9dff6a', off: this._people().length ? null : 'You don\'t know anybody yet', fn: () => this.contacts() },
-      { icon: '🛺', label: 'Travel', sub: 'auto-rickshaw to towns · trains to cities', color: '#ffd23d', off: busy || (g.jobs?.active ? 'Not with a fare or a parcel on: drive it there' : null), fn: () => this.travel() },
-      { icon: '💼', label: 'Jobs', sub: this._jobs()?.working ? `working: ${this._jobs().kind === 'taxi' ? 'taxi fares' : 'parcels'}` : 'taxi fares · parcels', color: '#3dff9a', fn: () => this.jobs() },
-      { icon: '🏪', label: 'Business', sub: this._biz() ? `${this._biz().owned().length}/${this._biz().list.length} owned · ${formatMoney(this._biz().income())} / ${BIZ_PERIOD / 60} min` : '', color: '#3dff9a', fn: () => this.business() },
-      { icon: '🔧', label: 'Mechanic', sub: this._mechSub(), color: '#7fd3ff', off: busy, fn: () => this.mechanic() },
-      { icon: '🎭', label: 'Theyyam masks', sub: m ? `${m.count}/${m.places.length} found` : 'not here', color: '#ff6a3d', fn: () => this.masks() },
-      { icon: '📻', label: 'Radio', sub: st?.name, color: st?.color, fn: () => this.radio() },
-      { icon: '📷', label: 'Camera', sub: 'photo mode', color: '#c9a0ff', off: g.races?.active ? 'Not during a race' : null, fn: () => { g.resume(); g.photo.enter(); } },
-    ], this._close);
+    this._screen('Phone', [
+      { icon: 'call', label: 'Contacts', sub: this._people().length ? `${this._people().length} people you know` : 'nobody yet', color: '#9dff6a', off: this._people().length ? null : 'You don\'t know anybody yet', fn: () => this.contacts() },
+      { icon: 'go', label: 'Travel', sub: 'An auto to any town, a train to the cities', color: '#ffd23d', off: busy || (g.jobs?.active ? 'Not with a fare or a parcel on: drive it there' : null), fn: () => this.travel() },
+      { icon: 'job', label: 'Jobs', sub: this._jobs()?.working ? `working: ${this._jobs().kind === 'taxi' ? 'taxi fares' : 'parcels'}` : 'Taxi fares and parcels', color: '#3dff9a', fn: () => this.jobs() },
+      { icon: 'shop', label: 'Business', sub: this._biz() ? `${this._biz().owned().length}/${this._biz().list.length} owned · ${formatMoney(this._biz().income())} / ${BIZ_PERIOD / 60} min` : '', color: '#3dff9a', fn: () => this.business() },
+      { icon: 'fix', label: 'Mechanic', sub: this._mechSub(), color: '#7fd3ff', off: busy, fn: () => this.mechanic() },
+      { icon: 'mask', label: 'Masks', sub: m ? `${m.count}/${m.places.length} found` : 'not here', color: '#ff6a3d', fn: () => this.masks() },
+      { icon: 'radio', label: 'Radio', sub: st?.name, color: st?.color, fn: () => this.radio() },
+      { icon: 'cam', label: 'Camera', sub: 'Stop the world and take its picture', color: '#c9a0ff', off: g.races?.active ? 'Not during a race' : null, fn: () => { g.resume(); g.photo.enter(); } },
+    ], this._close, '', true);
   }
 
   // who you know, to talk to (ai/Minds.js, ui/TalkPanel.js): the game goes on while you're on the phone
   _people() { const M = this.game.minds; return M ? Object.keys(NAMES).filter((id) => M.knows(id)) : []; }
   contacts() {
     const g = this.game, busy = g.police?.inPursuit ? 'Not with the police on your tail' : null;
-    this._screen('CONTACTS', this._people().map((id) => { const w = g.minds.who(id); return { label: g.minds.lang === 'en' ? CAST[id].name : `${NAMES[id]} · ${CAST[id].name.replace(/^DySP |'/g, '')}`, sub: `${CAST[id].role || 'the crew'} · ${w.trust > 60 ? 'like family' : w.trust > 30 ? 'trusts you' : w.trust > 5 ? 'friendly' : w.trust > -15 ? 'careful with you' : 'cold'}`, color: CAST[id].color, off: busy, fn: () => { g.resume(); g.talk.open(id, { call: true }); } }; }), () => this.home(), 'ring somebody');
+    this._screen('Contacts', this._people().map((id) => { const w = g.minds.who(id); return { label: g.minds.lang === 'en' ? CAST[id].name : `${NAMES[id]} · ${CAST[id].name.replace(/^DySP |'/g, '')}`, sub: `${CAST[id].role || 'the crew'} · ${w.trust > 60 ? 'like family' : w.trust > 30 ? 'trusts you' : w.trust > 5 ? 'friendly' : w.trust > -15 ? 'careful with you' : 'cold'}`, color: CAST[id].color, off: busy, fn: () => { g.resume(); g.talk.open(id, { call: true }); } }; }), () => this.home(), 'ring somebody');
   }
 
   travel() {
@@ -135,7 +149,7 @@ export class Phone {
       const fare = this.trainFare(o.d);
       items.push({ icon: '🚆', label: o.name, sub: `train · ${Math.round(o.d / 1000)} km · ${formatMoney(fare)}${this.game.onFoot?.active ? '' : ' · car rides along'}`, color: '#7fd3ff', off: cash < fare ? `The ticket is ${formatMoney(fare)}` : null, fn: () => this.ride(o, fare) });
     }
-    this._screen('TRAVEL', items, () => this.home(), 'auto-rickshaw by the km · trains to the cities · BACK');
+    this._screen('Travel', items, () => this.home(), 'An auto by the kilometre, trains to the cities');
   }
 
   _masks() { const g = this.game; return g.world.index ? (g.masks ||= new Collectibles(g)) : null; }
@@ -149,7 +163,7 @@ export class Phone {
     items.push({ label: 'Taxi fares', sub: 'pick up passengers, drive them to town', color: '#ffd23d', on: J?.kind === 'taxi', off: why || (g.player?.p?.bike ? 'No room for a passenger on a bike' : null), fn: () => { g.resume(); J.begin('taxi'); } });
     items.push({ label: 'Parcel delivery', sub: 'against the clock; mind the goods', color: '#ff8a3d', on: J?.kind === 'parcel', off: why, fn: () => { g.resume(); J.begin('parcel'); } });
     items.push({ label: `${st.fares || 0} fares · ${st.parcels || 0} parcels`, sub: `earned ${formatMoney(st.earned || 0)} · best streak ${st.best || 0}`, off: 'Your record', fn: () => {} });
-    this._screen('JOBS', items, () => this.home(), 'jobs run back to back · BACK to go back');
+    this._screen('Jobs', items, () => this.home(), 'One job after another, until you stop');
   }
 
   _biz() { const g = this.game; return g.world.index ? (g.biz ||= new KeralaBusiness(g)) : null; }
@@ -162,7 +176,7 @@ export class Phone {
         fn: () => { g.setGPS(s.x, s.z); g.resume(); g.ui.toast(`GPS set: ${b.name}${own ? '' : ' (FOR SALE board by the road)'}`, '', 3); } };
     });
     const D = B?.data || {};
-    this._screen(`BUSINESS · ${formatMoney(D.earned || 0)} earned`, items, () => this.home(), 'tap one to set the GPS · buy it at its board (E)');
+    this._screen(`Business, ${formatMoney(D.earned || 0)} earned`, items, () => this.home(), 'Choose one for the way there. Buy it at its board, with E');
   }
 
   _mechSub() {
@@ -184,7 +198,7 @@ export class Phone {
       items.push({ label: 'Fix my car', sub: dmg > 0.02 ? formatMoney(cost) : 'nothing to fix', off: dmg <= 0.02 ? 'Your car is fine' : cash < cost ? `Repairs cost ${formatMoney(cost)}` : Math.hypot(v.state.vx, v.state.vz) > 2 ? 'Stop the car first' : null, fn: () => this.repair(cost) });
     }
     if (!items.length) items.push({ label: 'Nothing to do', off: 'No car to look at', fn: () => {} });
-    this._screen('RAJU · MECHANIC', items, () => this.home());
+    this._screen('Raju, mechanic', items, () => this.home());
   }
 
   masks() {
@@ -194,7 +208,7 @@ export class Phone {
     else items.push({ label: m ? 'All masks found!' : 'Drive around Kannur first', off: 'Nothing to find', fn: () => {} });
     const done = m ? Object.values(m.found).slice(-5).reverse() : [];
     for (const f of done) items.push({ label: f.place, sub: 'found', on: true, off: 'Already found', fn: () => {} });
-    this._screen(`MASKS · ${m?.count ?? 0}/${m?.places.length ?? 50}`, items, () => this.home(), 'one mask in each of 50 towns · BACK to go back');
+    this._screen(`Masks, ${m?.count ?? 0} of ${m?.places.length ?? 50}`, items, () => this.home(), 'One mask in each of 50 towns');
   }
 
   radio() {
@@ -203,7 +217,7 @@ export class Phone {
       g.settings.audio.radio = g.audio.setRadioStation(i, false) ?? i; g.settings.save?.();
       this.radio(); g.ui.focusIdx = i; g.ui._focus();
     } }));
-    this._screen('RADIO', items, () => this.home(), 'N / , change station while driving');
+    this._screen('Radio', items, () => this.home(), 'N and , change the station while you drive');
     g.ui.focusIdx = cur; g.ui._focus();
   }
 
@@ -251,7 +265,7 @@ export class Phone {
     const foot = !!g.onFoot?.active;
     const f = g.focusState;
     this.trip = { o, foot, done: o.done, t: 0, fare, t0: performance.now(), from: { x: f.x, z: f.z, yaw: f.yaw || 0 } };
-    const veil = this.veil = h('div', 'travel-veil', o.story ? `<div><span>${o.story}</span><b>${o.name}</b></div>` : `<div><span>${o.train ? '🚆 TRAIN' : foot ? '🛺 AUTO-RICKSHAW' : '🛣 DRIVING'} TO</span><b>${o.name.toUpperCase()}</b><small>${(o.d / 1000).toFixed(o.train ? 0 : 1)} km · ${formatMoney(fare)}</small></div>`);
+    const veil = this.veil = h('div', 'travel-veil', o.story ? `<div><span>${o.story}</span><b>${o.name}</b></div>` : `<div><span>${o.train ? 'By train to' : foot ? 'By auto to' : 'On the road to'}</span><b>${o.name}</b><small>${(o.d / 1000).toFixed(o.train ? 0 : 1)} km, ${formatMoney(fare)}</small></div>`);
     document.body.appendChild(veil);
     requestAnimationFrame(() => veil.classList.add('in'));
     g.state.mode = 'travel';
@@ -279,7 +293,8 @@ export class Phone {
     g.camera.position.set(o.x, (w.groundHeight?.(o.x, o.z) ?? 0) + 60, o.z + 40);
     g.camera.lookAt(o.x, 0, o.z);
     if (T.t < 1.2) return; // the fade
-    const known = w.groundKnown(o.x, o.z, 40);
+    // (the streets round it too, for a few seconds more: what drives there while they're still coming in ends up in each other)
+    const known = w.groundKnown(o.x, o.z, 40); if (known && !T.back && performance.now() - T.t0 < 14000 && !w.groundKnown(o.x, o.z, 110)) return;
     if (!known && performance.now() - T.t0 < TRIP_MAX) return;
     // (the place never came in - the connection dropped: back where you set off from, the fare returned. Not on to
     // whatever road was loaded, which could be anywhere)
@@ -302,6 +317,7 @@ export class Phone {
       }
       this._put(x, z, r.yaw);
     }
+    for (const c of [...(g.traffic?.cars || [])]) g.traffic.remove(c);   // (the traffic of where one was, or of a street half there)
     this.trip = null;
     g.state.mode = 'drive';
     g.audio.setPaused(false);
