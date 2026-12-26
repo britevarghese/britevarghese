@@ -26,12 +26,13 @@ for (const world of ['frost', 'volcano', 'dunes']) test(`${WORLD_DEFS[world].nam
   for (const { id } of WORLDS[world]) {
     const d = await generateRegionWith(id, seamsFor(id, built), { yieldEvery: 1e9 }); built.set(id, d);
     const M = regionById(id).map, W = new World({ ...d, map: M, farHeight: landform(M).farHeight });
-    for (const [n, car] of TRUCK_IDS.entries()) {
-      const v = new Vehicle(truckSpec(car, lentBuild(world, car, ''))), p = park(W, M.spawn, n % 6, []); v.place(W, p.x, p.z, M.spawn.yaw);
+    // (each from the first bay, where one who plays alone starts, and from one of the others)
+    for (const [n, car] of TRUCK_IDS.flatMap((id, k) => [[0, id], [1 + k % 5, id]])) {
+      const v = new Vehicle(truckSpec(car, lentBuild(world, car, ''))), p = park(W, M.spawn, n, []); v.place(W, p.x, p.z, M.spawn.yaw);
       for (let k = 0; k < 1 / PHYS_DT; k++) v.step({ ...I, handbrake: 1 }, W);
       const sunk = Math.max(...v.wheels.map((w) => w.sink)), x = v.pos.x, z = v.pos.z; let far = 0;
       for (let t = 0; t < 7 && far < 8; t += PHYS_DT) { v.step({ ...I, throttle: 0.8 }, W); far = Math.max(far, Math.hypot(v.pos.x - x, v.pos.z - z)); }
-      if (far < 8 || sunk > 0.16) slow.push(`${id}: ${car} ${far.toFixed(1)} m from bay ${n % 6}, ${(sunk * 100).toFixed(0)} cm deep`);
+      if (far < 8 || sunk > 0.16) slow.push(`${id}: ${car} ${far.toFixed(1)} m from bay ${n}, ${(sunk * 100).toFixed(0)} cm deep`);
     }
   }
   assert.deepEqual(slow, []);

@@ -81,7 +81,7 @@
   "radius": 0.3067,
   "width": 0.2839
  },
- "tris": 109275,
+ "tris": 109183,
  "roofMap": {
   "x0": -1.1,
   "z0": -2.4,
@@ -188,5 +188,5 @@
   "tube": 0.028,
   "cut": true
  },
- "glb": "cruiser.glb?v=b172875e00"
+ "glb": "cruiser.glb?v=393c131b93"
 }

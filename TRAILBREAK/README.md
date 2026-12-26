@@ -1100,10 +1100,31 @@ Wrangler, H1, UAZ, Ranger Raptor and Pajero) a housing is built for it, on an ar
 
 Open it from the start screen, or press U while driving (out on the trail, fitting parts takes the truck back to
 the station garage). Pick parts one by one or start from a ready-made build (Weekend trail, Rock crawler, Mud bogger,
-Overlander; a sports car has its own: see [The sports cars](#the-sports-cars)). The truck turns on a stand in front of you with its parts on it, and the numbers show what they change
+Overlander, and one made for each of the other worlds, below; a sports car has its own: see [The sports cars](#the-sports-cars)). The truck turns on a stand in front of you with its parts on it, and the numbers show what they change
 against stock: clearances, approach, departure and breakover angles, wheel travel, wading depth, the angle it tips at,
 crawl ratio, power, top speed, weight and centre of gravity. Builds are kept per truck in the browser, and your
 friends see your build.
+
+**Presets for the maps** (`PRESETS` in `physics/Upgrades.js`): the ones made for the world you are in come first, under its name; each
+of the others says whose it is. Each was driven round races of its world by a test driver who backs off and has another go but never
+winches, beside a stock truck on road pressures (seconds; or how far it got):
+
+| World | Preset | What it is | Race, truck | Stock | Preset |
+| --- | --- | --- | --- | --- | --- |
+| Frostline | Snow and ice | studded winter tyres a size up, 2" lift, rear locker | Unbroken, Thar | stuck at 58% | 389 |
+| Sunhammer | Dune runner | 35" sand tyres on beadlocks at 8 psi, the most powerful engine, both lockers | The Anvil, Thar / Land Cruiser | stuck at 65% / 66% | 140 / 103 |
+| Kaadu | Rainforest | 37" mud tyres on beadlocks, 6" long-travel, snorkel, both lockers, winch | The Wallow, Thar / Land Cruiser | stuck at 4% / 4% | 276 / 246 |
+| Norbu La | High pass | winter tyres a size up, tuned engine and deeper gears for the thin air | The Balcony, Thar | 279 | 227 |
+| Cinderback | Ash and lava | 35" all-terrains on beadlocks, both lockers, sliders | The Rift, Thar | 251 | 228 |
+| Slackwater | Tidal flats | 35" mud tyres on beadlocks, snorkel, both lockers, winch | Tiger Track, Thar | stuck at 50% | 172 |
+| Goliath | Open pit | 35" mud-terrains on beadlocks, 4:1 box, engine swap, both lockers | Rim Run, Thar | 558 | 427 |
+| Ngurumo | Safari | all-terrains a size up, snorkel, rear locker, a plain roof rack | The Korongo, Thar / Land Cruiser | 294 / 174 | 105 / 100 |
+| Inchworm Valley | Boulder line | 35" mud-terrains on beadlocks, 4:1 box, both lockers, only a 2" lift | the Inchworm, Land Cruiser at a walk | rolls at 35% | 565 |
+| Black Monsoon | Ultra Pro | 37" mud tyres on beadlocks, 6" long-travel, engine swap, both lockers, snorkel, winch | The Throat, Thar; the Slurry, Land Cruiser | stuck at 2%; 18% | 327; 153 |
+
+(The first Safari carried fuel and a spare on its roof and went over on the Escarpment; the first Boulder line stood on a 6" lift and
+went over on the Inchworm. That course still rolls trucks: of six runs in the Boulder line two got round, the Land Cruiser's.)
+Road cars have one of their own for the ice: studded tyres, a 2" lift and a limited-slip diff.
 
 Every part changes the physics, the way it does on a real truck:
 
@@ -1917,7 +1938,7 @@ powder nobody has driven.
   on all-terrains, 48 m on winter tyres, 34 m on studs, 29 m in chains. From a standstill it climbs 8% of ice on all-terrains, 16% on
   studs, 20% in chains; on packed snow 25%, 35% and 40% (`test/winter.test.mjs` keeps the order of it).
 - **Snow** lies by the wind: thin on the backs, deep in the lee (`snowland.js drifted`, `World.powderAt`). A track is packed hard, and so
-  is a camp's yard and the ground before a garage's doors: a tyre goes in a centimetre or two there, and every one of the 32 cars drives
+  is a camp's yard and the ground before a garage's doors: a tyre goes in a centimetre or two there, and every one of the 33 cars drives
   off from its place as it comes from the maker (`test/starts.test.mjs`). (Until 0.1.58 the yards lay as deep as the slopes and even
   packed snow took a tyre 20 cm in: hardly a truck, and no road car, could leave the camp.) Off the tracks a truck sinks by what its
   tyres press on the snow with: a stock Thar crosses snow three times as loose as it packs at 30 psi and is stopped by four; let down to
