@@ -8,6 +8,7 @@
 // snorkel, light bar, roof rack, rock sliders, skid plates, the winch and its rope, a hood scoop on the big-block.
 
 import * as THREE from 'three';
+import { PART_MOUNTS } from './partMounts.js';
 import { lampLens } from './Lamps.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Undercarriage } from './Undercarriage.js';
@@ -90,7 +91,7 @@ function shadowShape(g) {
   return q;
 }
 
-class PartList {
+export class PartList {
   constructor() { this.byMat = new Map(); }
   /** geometry g placed at p = [x, y, z] with rotation rot = [rx, ry, rz]; mirror: also at -x (rotation mirrored). */
   add(mat, g, p = [0, 0, 0], rot = null, mirror = false) {
@@ -751,6 +752,16 @@ function rimGeometry(r, w, beadlock) {
   });
 }
 
+/** A beadlock's ring by itself, its twenty-four bolts in it: outer face toward +x, round a rim of radius r in a tyre w wide. */
+function beadRing(r, w) {
+  return cached(`k${r.toFixed(3)}:${w.toFixed(3)}`, () => {
+    const x = w * 0.42 + 0.014, parts = [], ring = new THREE.LatheGeometry([[r * 0.95, -0.02], [r * 0.95, 0.022], [r * 0.975, 0.03], [r * 1.085, 0.028], [r * 1.11, 0.016], [r * 1.115, -0.02]].map(([a, b]) => new THREE.Vector2(a, b)), 40);
+    ring.rotateZ(-Math.PI / 2); ring.translate(x, 0, 0); parts.push(clean(ring));
+    for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2, b = new THREE.CylinderGeometry(0.0075, 0.0075, 0.012, 6); b.rotateZ(Math.PI / 2); b.translate(x + 0.034, Math.cos(a) * r * 1.03, Math.sin(a) * r * 1.03); parts.push(clean(b)); }
+    return mergeGeometries(parts);
+  });
+}
+
 /**
  * Alloy wheel (the Thar's 18" diamond-cut five twin-spoke): the barrel, five pairs of machined spokes over a dark face,
  * the centre cap and five nuts; outer face toward +x. Two geometries: the bright face and the dark parts.
@@ -1099,7 +1110,8 @@ const FLOOR = { cruiser: 0.5 };       // (a model's own cabin: its floor's heigh
 
 /** A model body keeps its own bumpers: the winch hides behind the front one, its fairlead and rope showing. */
 function fairlead(P, M, spec, x, winch) {
-  const bf = x.bumperF, fl = spec.winch.fairlead, fy = fl[1] - (spec.raise || 0), fz = Math.max(fl[2], bf.z);
+  const fl = spec.winch.fairlead, fy = fl[1] - (spec.raise || 0), fz = fl[2];      // (in the bumper's face, clear of the number plate: physics/trucks.js)
+  P.box(M.black, [0.24, 0.085, 0.2], [0, fy, fz - 0.095], { r: 0.012 });              // (the winch's cradle, behind it)
   if (winch.synthetic) {
     P.box(M.alu, [0.26, 0.09, 0.025], [0, fy, fz + 0.012], { r: 0.01 });
     P.box(M.black, [0.17, 0.03, 0.03], [0, fy, fz + 0.016], { r: 0.012 });
@@ -1108,7 +1120,9 @@ function fairlead(P, M, spec, x, winch) {
     P.cyl(M.chrome, 0.018, 0.018, 0.18, [0, fy + 0.03, fz + 0.04], { axis: 'x' });
     P.cyl(M.chrome, 0.018, 0.018, 0.18, [0, fy - 0.03, fz + 0.04], { axis: 'x' });
   }
-  P.box(M.red, [0.05, 0.08, 0.06], [0, fy - 0.06, fz + 0.07], { r: 0.012 });
+  // (the hook drawn up to it)
+  P.box(M.red, [0.045, 0.075, 0.04], [0, fy - 0.012, fz + 0.052], { r: 0.012 });
+  P.box(M.red, [0.045, 0.022, 0.05], [0, fy - 0.045, fz + 0.07], { r: 0.009 });
 }
 
 // ---------------------------------------------------------------- chassis, bumpers and the build's parts
@@ -1211,66 +1225,25 @@ function cargoParts(P, M, spec, x) {
   }
 }
 
-/** The build's add-ons (design frame, stock height: the body group is raised). */
-function buildParts(P, M, spec, x, base, lightBar) {
-  const b = spec.build || {}, raise = spec.raise || 0;
-  // snorkel: up the windscreen pillar on the passenger side to a ram head at roof height (some bodies draw their own)
-  if (spec.snorkel && !x.ownSnorkel) {
-    const [sx, sy0, sz] = spec.intake, sy = sy0 - raise, belt = spec.hull[0].c[1] + spec.hull[0].h[1] - raise;
-    P.path(M.black, [[sx + 0.08, belt - 0.02, sz + 0.42], [sx, belt + 0.08, sz + 0.16], [sx, sy - 0.08, sz + 0.02]], 0.05, { seg: 12 });
-    P.box(M.black, [0.15, 0.13, 0.22], [sx, sy, sz + 0.06], { r: 0.04 });
-    P.box(M.satin, [0.11, 0.09, 0.02], [sx, sy, sz + 0.17], { r: 0.01 });
-    P.box(M.satin, [0.03, 0.04, 0.08], [sx + 0.05, belt + 0.25, sz + 0.1], { r: 0.008 });
-  }
-  // roof rack: a tubular basket (a bed rack on the pickup), with fuel, water and a spare on the loaded one. On a model
-  // body its feet stand on the roof where the roof is (the layout's roofMap, measured by tools/racks.py), a bed rack's
-  // legs on the bed rails (bedRail), the basket level with the cab roof
-  if (b.rack) {
-    const roof = x.roofY, z0 = Math.max(x.roofZ[0] + 0.08, base.rackZ - 0.9), z1 = Math.min(x.roofZ[1] - 0.08, base.rackZ + 0.9);
-    const bed = !!spec.look?.bed, rail = bed && x.bedRail;
-    const zA = bed ? (x.bedZ ? x.bedZ[0] + 0.05 : base.rackZ - 1.0) : z0, zB = bed ? (x.bedZ ? x.bedZ[1] - 0.05 : base.rackZ + 1.0) : z1, zc = (zA + zB) / 2;
-    // the feet: on the roof, inside its edges at each end of the rack
-    const feet = !bed && x.roofMap ? [zA + 0.1, zB - 0.1].map((z) => roofFoot(x.roofMap, z)) : null;
-    const hw = rail ? rail[0] : feet ? Math.min(feet[0].x, feet[1].x) : bed ? x.half - 0.14 : Math.min(0.7, x.half - 0.08);
-    const y = bed ? roof + 0.02 : feet ? Math.max(feet[0].y, feet[1].y) + 0.09 : roof + 0.1;
-    P.path(M.black, [[hw, y, zA], [hw, y, zB], [-hw, y, zB], [-hw, y, zA], [hw, y, zA]], 0.018);
-    P.path(M.black, [[hw, y + 0.1, zA], [hw, y + 0.1, zB], [-hw, y + 0.1, zB], [-hw, y + 0.1, zA], [hw, y + 0.1, zA]], 0.014);
-    for (let i = 0; i <= 4; i++) { const z = zA + (zB - zA) * i / 4; P.tube(M.black, [hw, y, z], [-hw, y, z], 0.012); P.tube(M.black, [hw, y, z], [hw, y + 0.1, z], 0.01, { mirror: true }); }
-    if (rail) {
-      // legs straight up from clamps on the rails
-      for (const z of [zA + 0.06, zc, zB - 0.06]) {
-        P.tube(M.black, [hw, rail[1], z], [hw, y, z], 0.022, { mirror: true });
-        P.box(M.black, [0.07, 0.05, 0.1], [hw, rail[1] + 0.02, z], { r: 0.01, mirror: true });
-      }
-    } else if (bed) for (const z of [zA, zB]) P.tube(M.black, [hw + 0.08, spec.hull[0].c[1] + spec.hull[0].h[1] - raise, z], [hw, y, z], 0.022, { mirror: true });
-    else if (feet) {
-      // towers from the roof up to the basket, a pad under each
-      for (const f of feet) for (const sx of [1, -1]) {
-        const fy = roofAt(x.roofMap, sx * hw, f.z) ?? f.y;
-        P.box(M.black, [0.05, y - fy, 0.05], [sx * hw, (y + fy) / 2, f.z], { r: 0.008 });
-        P.box(M.rubber, [0.09, 0.02, 0.12], [sx * hw, fy + 0.01, f.z], { r: 0.006 });
-      }
-    } else for (const z of [zA + 0.1, zB - 0.1]) P.box(M.black, [0.06, 0.1, 0.06], [hw - 0.02, roof + 0.04, z], { r: 0.01, mirror: true });
-    if (b.rack === 2) {
-      for (let i = 0; i < 3; i++) P.box(i === 2 ? M.red : M.olive, [0.17, 0.34, 0.46], [hw - 0.15 - i * 0.2, y + 0.18, zA + 0.3], { r: 0.02 });
-      P.box(M.wood, [0.6, 0.26, 0.42], [-0.25, y + 0.14, zc + 0.15], { r: 0.015 });
-      P.box(M.red, [0.08, 0.08, 1.2], [-hw + 0.1, y + 0.06, zc], { r: 0.01 });
-      const t = spec.tyre, tg = tireGeometry(t.radius, t.width, t.tread).clone(); tg.rotateZ(Math.PI / 2);
-      P.add(M.tire, tg, [0.25, y + t.width / 2 + 0.01, zB - t.radius - 0.05]);
-    }
-  }
-  // light bar: four driving lamps on a bar across the front of the roof
-  if (spec.lightBar) {
-    // (on a model body, its brackets stand on the roof where the roof is: a curved roof falls away at the sides)
-    const z = x.roofZ[1] - 0.05, feet = [0.62, -0.62].map((sx) => (x.roofMap && roofAt(x.roofMap, sx, z - 0.04)) ?? x.roofY - 0.01);
-    const y = Math.max(...feet) + 0.13;
-    P.box(M.black, [1.3, 0.05, 0.06], [0, y, z], { r: 0.015 });
-    [0.62, -0.62].forEach((sx, i) => P.box(M.black, [0.04, y - feet[i], 0.05], [sx, (y + feet[i]) / 2, z - 0.04], { r: 0.01 }));
-    for (const lx of [0.45, 0.15, -0.15, -0.45]) {
-      P.cyl(M.black, 0.075, 0.07, 0.08, [lx, y + 0.08, z + 0.02], { axis: 'z', seg: 16 });
-      P.cyl(lightBar, 0.064, 0.064, 0.012, [lx, y + 0.08, z + 0.063], { axis: 'z', seg: 16 });
-    }
-  }
+/** Trucks whose light bar is four round driving lamps, as in their day; the others carry a slim LED one. */
+const ROUND_LAMPS = new Set(['ranger', 'hauler', 'mule', 'gecko', 'drover', 'hummer', 'rhino', 'gclass']);
+const mix = (a, b, t) => a + (b - a) * t;
+/** A height out of measured [z, height] pairs (render/partMounts.js), at z. */
+function heightAt(list, z) {
+  if (z <= list[0][0]) return list[0][1];
+  for (let i = 1; i < list.length; i++) if (z <= list[i][0]) return mix(list[i - 1][1], list[i][1], (z - list[i - 1][0]) / (list[i][0] - list[i - 1][0]));
+  return list[list.length - 1][1];
+}
+
+/**
+ * The build's add-ons (design frame, stock height: the body group is raised), each where the body has a place for it, as
+ * measured on it (render/partMounts.js); a body the game draws itself has its places in its own numbers.
+ */
+export function buildParts(P, M, spec, x, base, lightBar) {
+  const b = spec.build || {}, raise = spec.raise || 0, at = PART_MOUNTS[spec.style] || {};
+  if (spec.snorkel && !x.ownSnorkel) snorkel(P, M, spec, x, at.snorkel, raise);
+  if (b.rack) roofRack(P, M, spec, x, base, b.rack, at, raise);
+  if (spec.lightBar) roofLights(P, M, spec, x, at.brow, lightBar);
   // armour: skid plates under the engine, gearbox and tank; rock sliders along the sills
   if (b.armor) {
     const belly = spec.hull[1].c[1] - spec.hull[1].h[1] - raise;
@@ -1283,16 +1256,139 @@ function buildParts(P, M, spec, x, base, lightBar) {
     P.path(M.satin, [[xs - 0.1, y + 0.02, z0 - 0.02], [xs, y, z0 + 0.12], [xs, y, z1 - 0.12], [xs - 0.1, y + 0.02, z1 + 0.02]], 0.035, { mirror: true });
     for (let i = 0; i < 3; i++) { const z = z0 + 0.2 + (z1 - z0 - 0.4) * i / 2; P.tube(M.satin, [xs, y, z], [x.frame.x + 0.04, x.frame.y + 0.05, z], 0.022, { mirror: true }); }
   }
-  // the big-block swap gets a hood scoop; a tuned or swapped engine, dual exhaust tips
-  const eng = spec.engine?.name || '';
-  if (/big-block/.test(eng)) {
-    const hy = spec.hull[0].c[1] + spec.hull[0].h[1] - raise;
-    P.box(M.black, [0.5, 0.07, 0.62], [0, hy + 0.04, spec.axles[0].z + 0.1], { r: 0.03 });
-    P.box(M.satin, [0.42, 0.04, 0.02], [0, hy + 0.045, spec.axles[0].z + 0.42], { r: 0.008 });
+  // the big-block swap gets a hood scoop, lying along the bonnet; a tuned or swapped engine a bright tip on the exhaust the
+  // game draws (a model with its own keeps its own, and electric motors have none)
+  if (/big-block/.test(spec.engine?.name || '')) {
+    const H = at.hood, hy = H ? H[1][1] : spec.hull[0].c[1] + spec.hull[0].h[1] - raise, hz = H ? H[1][0] : spec.axles[0].z + 0.1, lean = H ? Math.atan2(H[2][1] - H[0][1], H[0][0] - H[2][0]) : 0;
+    P.box(M.black, [0.46, 0.08, 0.6], [0, hy + 0.025, hz], { r: 0.03, rot: [lean, 0, 0] });
+    P.box(M.satin, [0.38, 0.04, 0.02], [0, hy + 0.035 - Math.sin(lean) * 0.3, hz + Math.cos(lean) * 0.3], { r: 0.008, rot: [lean, 0, 0] });
   }
-  if (b.engine) P.cyl(M.chrome, 0.032, 0.032, 0.14, [-x.frame.x - 0.12, x.frame.y + 0.02, x.bumperR.z + 0.06], { axis: 'z', mirror: true });
+  if (b.engine && !x.ownChassis && !spec.engine?.electric) P.cyl(M.chrome, 0.037, 0.037, 0.16, [-x.frame.x - 0.12, (x.frame.y0 ?? x.frame.y) + 0.02, x.bumperR.z + 0.14], { axis: 'z', seg: 14 });
   // onboard air: a tank on the frame
   if (spec.tyre.compressor) P.cyl(M.alu, 0.07, 0.07, 0.5, [x.frame.x + 0.12, x.frame.y + 0.04, 0.05], { axis: 'z', seg: 14 });
+}
+
+/**
+ * A snorkel: a moulded duct lying on the wing, a pipe from it up the windscreen pillar, clamped to it, and the ram head over the
+ * roof's corner, facing ahead. On the side the truck's own stands (spec.intake). f: { wing, foot, top } measured on the body.
+ */
+function snorkel(P, M, spec, x, f, raise) {
+  const s = Math.sign(spec.intake[0]) || -1, r = 0.04;
+  if (!f) {
+    // (a body of the game's own: up its pillar as its numbers have it)
+    const [sx, sy0, sz] = spec.intake, sy = sy0 - raise, belt = spec.hull[0].c[1] + spec.hull[0].h[1] - raise;
+    f = { wing: [[-Math.abs(sx) + 0.06, belt - 0.14, sz + 0.5], [-Math.abs(sx) + 0.06, belt - 0.14, sz + 0.3]], foot: [-Math.abs(sx) + 0.05, belt, sz + 0.14], top: [-Math.abs(sx) + 0.1, sy - 0.14, sz - 0.1] };
+  }
+  const on = ([a, y, z], out) => [s * (Math.abs(a) + out), y, z], [w0, w1] = f.wing, up = (t) => f.foot.map((v, i) => mix(v, f.top[i], t));
+  // on the wing: a flat duct along it, its front end rounded off into the body
+  const long = Math.hypot(w0[0] - w1[0], w0[2] - w1[2]) + 0.12, yaw = Math.atan2((Math.abs(w0[0]) - Math.abs(w1[0])) * s, w0[2] - w1[2]);
+  P.box(M.black, [0.055, 0.12, long], on([(Math.abs(w0[0]) + Math.abs(w1[0])) / 2, (w0[1] + w1[1]) / 2, (w0[2] + w1[2]) / 2 - 0.02], 0.02), { r: 0.026, rot: [0, yaw, 0] });
+  const head = [Math.abs(f.top[0]), f.top[1] + 0.09, f.top[2] - 0.03];
+  P.path(M.black, [on([w0[0], w0[1] + 0.01, mix(w0[2], w1[2], 0.55)], 0.028), on([w1[0], w1[1] + 0.02, w1[2] - 0.05], 0.034), on(up(0.06), r + 0.002), on(up(0.5), r + 0.002), on(up(1), r + 0.002), on([head[0], head[1] + 0.02, head[2]], r + 0.002)], r, { seg: 14 });
+  // clamps to the pillar
+  for (const t of [0.3, 0.82]) { const q = up(t); P.box(M.satin, [0.05, 0.03, 0.095], on(q, 0.018), { r: 0.008 }); }
+  // the head: a mushroom of a box, its mouth ahead with a mesh in it
+  const [hx, hy, hz] = on(head, r + 0.002);
+  P.box(M.black, [0.125, 0.135, 0.17], [hx, hy + 0.055, hz + 0.02], { r: 0.035 });
+  P.box(M.satin, [0.09, 0.085, 0.016], [hx, hy + 0.06, hz + 0.105], { r: 0.008 });
+  for (const dy of [0.036, 0.06, 0.084]) P.box(M.black, [0.09, 0.007, 0.02], [hx, hy + dy, hz + 0.108], { r: 0.002 });
+}
+
+/** The lights over the windscreen: along the roof's front edge, a finger over it, following it where it curves. brow: { z, hw, y } measured. */
+function roofLights(P, M, spec, x, brow, lens) {
+  const z = brow ? brow.z : x.roofZ[1] - 0.05, hw = Math.min(brow ? brow.hw : x.half - 0.22, 0.62), Y = brow ? brow.y : Array(5).fill(x.roofY), top = Math.max(...Y);
+  const under = (px) => heightAt(Y.map((h, i) => [(i / 2 - 1) * (brow ? brow.hw : hw), h]), px);
+  const round = ROUND_LAMPS.has(spec.style), y = top + (round ? 0.035 : 0.045);
+  // its feet, down to the roof
+  for (const px of [-hw + 0.05, hw - 0.05]) { const h = under(px); P.box(M.black, [0.045, y - h + 0.02, 0.06], [px, (y + h) / 2, z], { r: 0.008 }); P.box(M.rubber, [0.07, 0.012, 0.09], [px, h + 0.006, z], { r: 0.004 }); }
+  if (round) {
+    P.tube(M.black, [-hw, y, z], [hw, y, z], 0.016);
+    const n = 4, gap = (2 * hw - 0.2) / (n - 1), r = Math.min(0.075, gap * 0.42);
+    for (let i = 0; i < n; i++) {
+      const lx = -hw + 0.1 + gap * i;
+      P.cyl(M.black, r, r * 0.72, 0.075, [lx, y + r + 0.008, z + 0.018], { axis: 'z', seg: 18 });
+      P.cyl(M.chrome, r * 1.02, r * 1.02, 0.012, [lx, y + r + 0.008, z + 0.056], { axis: 'z', seg: 18 });
+      P.cyl(lens, r * 0.88, r * 0.88, 0.014, [lx, y + r + 0.008, z + 0.06], { axis: 'z', seg: 18 });
+    }
+  } else {
+    P.box(M.black, [2 * hw, 0.062, 0.07], [0, y + 0.025, z], { r: 0.016 });
+    P.box(lens, [2 * hw - 0.07, 0.036, 0.012], [0, y + 0.026, z + 0.034], { r: 0.004 });
+    for (let i = 1; i < 6; i++) P.box(M.black, [0.012, 0.04, 0.016], [-hw + 2 * hw * i / 6, y + 0.026, z + 0.035], { r: 0.002 });
+  }
+}
+
+/**
+ * The rack: a tubular basket on the roof, its feet on it where it is (the layout's roofMap, tools/racks.py); on a road car a low one,
+ * as the 911 Dakar carries; on a pickup over the bed: on legs from its rails to a hand over a drum's height, or, where the bed is
+ * closed by a hard cover, low along the cover, sloping as it does. kind 2: loaded with fuel, water, a case, a jack and a spare.
+ */
+function roofRack(P, M, spec, x, base, kind, at, raise) {
+  const bed = !!spec.look?.bed && !!x.bedZ, covered = bed && COVERED_BED.has(spec.style), road = !!spec.road;
+  let zA, zB, hw, low = null, yA, yB, feet = null;
+  if (bed) {
+    zA = x.bedZ[0] + 0.1; zB = x.bedZ[1] - 0.05; hw = (x.bedRail ? x.bedRail[0] : x.half - 0.14) - (covered ? 0.12 : 0);
+    const rail = x.bedRail ? x.bedRail[1] : spec.hull[0].c[1] + spec.hull[0].h[1] - raise; low = (z) => (at.bed ? heightAt(at.bed, z) : rail);
+    const up = covered ? 0.1 : Math.min(0.46, x.roofY + 0.02 - rail);
+    yA = low(zA) + up; yB = (covered ? low(zB) : low(zA)) + up;
+  } else {
+    zA = Math.max(x.roofZ[0] + 0.08, base.rackZ - 0.9); zB = Math.min(x.roofZ[1] - 0.08, base.rackZ + 0.9);
+    if (spec.lightBar) zB = Math.min(zB, (at.brow ? at.brow.z : x.roofZ[1]) - 0.16);
+    feet = x.roofMap ? [zA + 0.1, zB - 0.1].map((z) => roofFoot(x.roofMap, z)) : null;
+    hw = feet ? Math.min(feet[0].x, feet[1].x) : Math.min(0.7, x.half - 0.08);
+    const up = road ? 0.045 : 0.075; yA = yB = (feet ? Math.max(feet[0].y, feet[1].y) : x.roofY) + up;
+  }
+  const y = (z) => mix(yA, yB, (z - zA) / (zB - zA)), long = zB - zA, zc = (zA + zB) / 2, lean = Math.atan2(yB - yA, long), wall = road ? 0.06 : 0.1, T = road ? 0.013 : 0.018;
+  // something standing on it: at (px, z), h over its floor, lying along it
+  const stand = (px, h, z) => [px, y(z) + h * Math.cos(lean), z - h * Math.sin(lean)], rot = [-lean, 0, 0];
+  const loop = (h) => [[hw, y(zA) + h, zA], [hw, y(zB) + h, zB], [-hw, y(zB) + h, zB], [-hw, y(zA) + h, zA], [hw, y(zA) + h, zA]];
+  P.path(M.black, loop(0), T); P.path(M.black, loop(wall), T * 0.8);
+  const n = Math.max(3, Math.round(long / 0.32));
+  for (let i = 0; i <= n; i++) { const z = mix(zA, zB, i / n); P.tube(M.black, [hw, y(z), z], [-hw, y(z), z], T * 0.7); if (i % 2 === 0) P.tube(M.black, [hw, y(z), z], [hw, y(z) + wall, z], T * 0.6, { mirror: true }); }
+  if (bed) {
+    // its legs, each on a clamp on the rail; braced on an open bed
+    const zs = [zA + 0.08, zc, zB - 0.08];
+    for (const z of zs) {
+      P.box(M.black, [0.05, y(z) - low(z), 0.05], [hw, (y(z) + low(z)) / 2, z], { r: 0.008, mirror: true });
+      P.box(M.black, [0.08, 0.03, 0.13], [hw, low(z) + 0.012, z], { r: 0.008, mirror: true });
+    }
+    if (!covered) for (const [a, c] of [[zs[0], zs[1]], [zs[2], zs[1]]]) P.tube(M.black, [hw, low(a) + 0.05, a], [hw, y(c) - 0.03, c], 0.011, { mirror: true });
+  } else if (feet) {
+    // towers from the roof up to the basket, a pad under each
+    for (const f of feet) for (const s of [1, -1]) {
+      const fy = roofAt(x.roofMap, s * hw, f.z) ?? f.y;
+      P.box(M.black, [0.045, y(f.z) - fy, 0.055], [s * hw, (y(f.z) + fy) / 2, f.z], { r: 0.008 });
+      P.box(M.rubber, [0.085, 0.016, 0.12], [s * hw, fy + 0.008, f.z], { r: 0.005 });
+    }
+  } else for (const z of [zA + 0.1, zB - 0.1]) P.box(M.black, [0.06, 0.1, 0.06], [hw - 0.02, yA - 0.05, z], { r: 0.01, mirror: true });
+  if (kind !== 2) return;
+  // the load: three cans side by side at the tail, a case strapped down before them, a jack along the side, and a spare lying ahead of
+  // it all, where there is the length for it and it is no truck's great wheel
+  // (an electric truck has no use for fuel: water, and a second case)
+  const ev = !!spec.engine?.electric;
+  for (let i = 0; i < (ev ? 2 : 3); i++) jerryCan(P, M, i === 2 ? M.red : ev ? M.alu : M.olive, (h, z, dx = 0) => stand(hw - 0.14 - i * 0.19 + dx, h, z), zA + 0.31, rot);
+  const t = spec.tyre, spare = t.radius <= 0.47 && long > 2 * t.radius + 0.95;
+  const cases = [[spare ? -hw + 0.36 : -0.12, spare ? zA + 0.27 : zB - 0.3]]; if (ev) cases.push([-hw + 0.38, zA + 0.3]);
+  for (const [cx, cz] of cases) {
+    P.box(ev ? M.black : M.alu, [0.52, 0.24, 0.4], stand(cx, 0.135, cz), { r: 0.014, rot });
+    for (const dx of [-0.16, 0.16]) P.box(ev ? M.satin : M.black, [0.035, 0.25, 0.41], stand(cx + dx, 0.136, cz), { r: 0.006, rot });
+  }
+  const jack = Math.min(1.15, long - 0.16);
+  P.box(M.red, [0.035, 0.06, jack], stand(-hw + 0.06, 0.05, zc), { r: 0.006, rot }); P.box(M.black, [0.06, 0.08, 0.12], stand(-hw + 0.065, 0.055, zc + jack * 0.3), { r: 0.01, rot });
+  if (spare) {
+    const at0 = stand(0.03, t.width / 2 + 0.012, zB - t.radius - 0.06), flat = (g) => g.rotateZ(Math.PI / 2).rotateX(-lean);
+    P.add(M.tire, flat(tireGeometry(t.radius, t.width, t.tread).clone()), at0);
+    P.add(M.steel || M.satin, flat(new THREE.CylinderGeometry(t.radius * 0.6, t.radius * 0.6, t.width * 0.5, 24).rotateZ(Math.PI / 2)), at0);
+    P.tube(M.black, stand(-hw, 0.1, zB - t.radius - 0.06), stand(hw, 0.1, zB - t.radius - 0.06), 0.008);
+  }
+}
+
+/** A twenty-litre can lying in a rack: its ribs, its three handles and its cap. put(h, z, dx): a place on the rack. */
+function jerryCan(P, M, mat, put, z, rot) {
+  P.box(mat, [0.165, 0.33, 0.44], put(0.175, z), { r: 0.028, rot });
+  for (const dy of [0.1, 0.25]) P.box(mat, [0.173, 0.03, 0.36], put(dy, z), { r: 0.008, rot });
+  for (const dx of [-0.045, 0, 0.045]) P.box(mat, [0.016, 0.022, 0.15], put(0.362, z + 0.02, dx), { r: 0.006, rot });
+  for (const dz of [-0.05, 0.09]) P.box(mat, [0.11, 0.03, 0.018], put(0.35, z + dz), { r: 0.006, rot });
+  P.box(M.black, [0.05, 0.035, 0.05], put(0.352, z - 0.15), { r: 0.012, rot });
 }
 
 /** The driver's seat (render/Seats.js), the roof's height over his head with it: the cabin the game built's, the model's own, or one a man would have there. */
@@ -1369,8 +1465,8 @@ export class TruckModel {
     const t = spec.tyre, R = t.radius, Wt = t.width;
     const base = { rackZ: spec.rackZ ?? -0.8 };
     const rimR = (t.rim || (t.size >= 37 ? 17 : 15)) * IN / 2 + 0.03;
-    const alloy = !!look.alloy && !t.beadlock;                      // the truck's alloys (beadlocks replace them)
-    const rimModel = !t.beadlock && truckAsset(spec.style)?.rim.length ? truckAsset(spec.style) : null;
+    const alloy = !!look.alloy;                                     // the truck's alloys (beadlocks are a ring bolted round them: beadRing)
+    const rimModel = truckAsset(spec.style)?.rim.length ? truckAsset(spec.style) : null;
     // the model's own rim (unit radius, face to +x), to the rim's size: a whole rim (barrel and face) across the tyre's
     // bead, centred; a rim's face alone (the spokes, as some models draw it) as modelled, out at the tyre's outer bead,
     // with a barrel behind it (stretched across the bead, a face stood out from the tyre like a spacer)
@@ -1575,6 +1671,8 @@ export class TruckModel {
           rim.add(new THREE.Mesh(ab, M.alloy), new THREE.Mesh(ad, M.alloyDark));
           rim.children.forEach((m) => { m.castShadow = true; });
         } else rim = new THREE.Mesh(rimGeometry(rimR, Wt, t.beadlock), t.beadlock ? M.bead : M.steel);
+        // (beadlocks on a wheel of the car's own: the ring bolted round its rim)
+        if (t.beadlock && rim.isGroup) { const ring = new THREE.Mesh(beadRing(rimR, Wt), M.satin); ring.castShadow = true; rim.add(ring); }
         if (side < 0) rim.rotation.y = Math.PI;              // outer face out on both sides
         // (the rim caked with the mud its tyre picks up: each wheel's own)
         rim.traverse((o) => { if (o.isMesh) { o.material = rimMaterial(o.material, tire.material.flex, rimModel ? 1 : 1 / rimR); this.rimMats.push(o.material); } });

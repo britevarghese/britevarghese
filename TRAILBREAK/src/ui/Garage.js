@@ -3,7 +3,7 @@
 // Each part is a row with a list of what fits and what it changes against the factory part; the truck turns in the
 // middle; under it, a grade for the build off-road and the numbers that matter there.
 import {
-  CATEGORIES, presetsIn, optionsFor, tyreFor, normalizeBuild, presetBuild, encodeBuild, decodeBuild, buildStats, maxTyre,
+  CATEGORIES, presetsIn, optionsFor, tyreFor, normalizeBuild, presetBuild, presetText, encodeBuild, decodeBuild, buildStats, maxTyre,
   stockBuild, LIFTS, TYRE_SIZES, partPrice, optionAllowed,
 } from '../physics/Upgrades.js';
 import { money } from '../game/Career.js';
@@ -262,9 +262,9 @@ export class Garage {
       b.className = made ? 'g-preset here' : 'g-preset';
       const of = made ? '' : (p.for || []).map((w) => WORLD_DEFS[w]?.name).filter(Boolean)[0] || '';
       b.innerHTML = `${ic(p.icon || icons[p.id] || 'chev')}<span>${esc(p.name)}${of ? `<small>${esc(of)}</small>` : ''}</span>`;
-      b.title = p.desc;
+      const desc = presetText(this.base, p); b.title = desc;
       b.dataset.id = p.id;
-      b.onclick = () => { this.focus = { name: p.name, desc: p.desc }; this.setBuild(presetBuild(this.base, p.id)); };
+      b.onclick = () => { this.focus = { name: p.name, desc }; this.setBuild(presetBuild(this.base, p.id)); };
       el.appendChild(b);
     };
     if (here.length && world) { head(`Made for ${world}`); for (const p of here) chip(p, true); head('And the others'); for (const p of rest) chip(p, false); }

@@ -64,6 +64,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0f14; col
 html { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 img, a, svg { -webkit-user-drag: none; }
 input, textarea, .can-copy { user-select: text; -webkit-user-select: text; }
+/* lists that scroll, in the pages' own dark and the world's colour: Windows drew them white */
+:root { color-scheme: dark; }
+* { scrollbar-width: thin; scrollbar-color: rgba(var(--glow), .5) rgba(255, 255, 255, .04); }
 /* the Windows app's own window (src/ui/WindowBar.js): the bar along its top, and the page below it, every part of it that
    is fixed to the window fixed to what is left of it */
 #win-bar, .win-ctl { display: none; }

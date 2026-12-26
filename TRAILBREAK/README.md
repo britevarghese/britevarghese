@@ -951,9 +951,20 @@ glass, lights its lamps and fits its own wheels and, under it, the car's own sus
 (`src/render/Undercarriage.js`: arms, knuckles, springs, dampers, axles, links, half-shafts, motors, steering, bars, one mesh
 of 16 to 35 thousand triangles whose points follow the two parts they lie between; `src/render/Bays.js` opens the flat floor
 many models are closed with around the axles, and takes out the few arms some have drawn on it), and every garage part goes on it (the
-lift raises the model, the tyres grow in its arches). `tools/racks.py` measures each body's roof and bed rails: a roof
-rack's towers and the light bar's brackets stand on the roof where it is, a bed rack's legs clamp onto the pickup's
-rails.
+lift raises the model, the tyres grow in its arches). `tools/racks.py` measures each body's roof and bed rails, and
+`tools/partmounts.cjs` where every other part goes, by rays cast at the body in a browser (`src/render/partMounts.js`):
+
+- **The rack** is a low basket on towers that stand on the roof where it is, behind the light bar. On a pickup its legs clamp onto the
+  bed's rails, braced, no higher than the cab; on the Cybertruck and the Ram, whose beds are covered, it lies along the cover, sloping
+  as it does. A sports car gets a slim one, and no cans on it; the Willys, with no roof, none. Loaded, it carries jerry cans, a case,
+  a jack and, where there is the length for it, the spare; an electric truck's water and cases, no fuel.
+- **The snorkel** lies on the wing, goes up the windscreen pillar in two clamps and ends in a ram head over the roof's corner.
+- **The light bar** follows the roof's front edge a finger above it: a slim LED bar, or four round lamps on the older trucks.
+- **The winch's** fairlead is in the bumper's face, the hook drawn up to it, clear of the number plate.
+- **Beadlocks** are a ring of bolts round the car's own wheels (they used to put plain black ones in their place).
+- A tuned engine's bright exhaust tip is only on trucks whose exhaust the game draws, and on no electric one.
+
+A ready-made build says only what that truck can take of it. `test/partsfit.test.mjs` holds every body to all this.
 
 The Hummer EV's maker drew every surface twice, one skin facing out and one in, lying in each other. Simplified apart,
 the two came through each other in patches, each in the other's shadow, so the side toward the sun looked camouflaged,
@@ -1161,7 +1172,7 @@ Every part changes the physics, the way it does on a real truck:
   bias-ply mud tyres (the most in the bog, poor on rock and tarmac), each with its own rolling resistance. A sports car
   takes summer performance tyres or track semi-slicks (the most grip on a dry road, and they let go sooner past their
   peak; hopeless on anything loose), or all-terrains.
-- **Wheels and air:** steel wheels can be aired down to 14 psi, beadlocks to 6 (a sports car's forged alloys, on
+- **Wheels and air:** the factory wheels can be aired down to 14 psi, beadlocks to 6 (a sports car's forged alloys, on
   low-profile tyres, to 26). Aired down, the footprint gets longer
   and wider, so the tyre floats over sand and mud instead of digging in, and wraps over rock; on firm ground it rolls
   harder and steers vaguely. Without a compressor you can only air back up at the station.

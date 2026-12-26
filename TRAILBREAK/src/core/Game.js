@@ -2355,8 +2355,10 @@ export class Game {
       this._still = this._still || { vel: new THREE.Vector3(), angVel: new THREE.Vector3() };
       this.net.sendState(dt, Object.create(v, { vel: { value: this._still.vel }, angVel: { value: this._still.angVel } }), this.netExtra(this.lightsOn || this.renderer.night));
     }
-    // (a quarter of the frames: nothing moves in it but friends, and what the menu itself changes)
-    if (!this.noRender && (this.pauseN = (this.pauseN || 0) + 1) % 4 === 1) this.renderer.render();
+    // (a quarter of the frames: nothing moves in it but friends, and what the menu itself changes; and at once when the
+    // window or the graphics' sharpness changed, which leaves the canvas blank until it is drawn again)
+    const R = this.renderer, due = (this.pauseN = (this.pauseN || 0) + 1) % 4 === 1;
+    if (!this.noRender && (due || this.pausedAt !== R.sized)) { this.pausedAt = R.sized; R.render(); }
   }
 
   /** Whether a page lies over the whole of the picture: the map, the garage, the dealer. */

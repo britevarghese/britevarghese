@@ -116,9 +116,9 @@ export const LIFTS = [
 ];
 
 export const WHEELS = [
-  { name: 'Steel wheels', short: 'steel', desc: 'Air down to 14 psi; air back up only at the station.', beadlock: false, compressor: false, minPsi: 14, mass: 0 },
-  { name: 'Steel wheels + onboard air', short: 'steel + air', desc: 'A compressor under the bonnet: air back up anywhere.', beadlock: false, compressor: true, minPsi: 14, mass: 9 },
-  { name: 'Beadlocks + onboard air', short: 'beadlocks', desc: 'Rings bolt the bead to the rim: crawl at 6 psi without rolling a tyre off.', beadlock: true, compressor: true, minPsi: 6, mass: 9, wheelMass: 3 },
+  { name: 'Factory wheels', short: 'factory', desc: 'Air down to 14 psi; air back up only at the station.', beadlock: false, compressor: false, minPsi: 14, mass: 0 },
+  { name: 'Factory wheels + onboard air', short: 'onboard air', desc: 'A compressor under the bonnet: air back up anywhere.', beadlock: false, compressor: true, minPsi: 14, mass: 9 },
+  { name: 'Beadlocks + onboard air', short: 'beadlocks', desc: 'Rings bolted round your wheels hold the tyre on: crawl at 6 psi without rolling a tyre off.', beadlock: true, compressor: true, minPsi: 6, mass: 9, wheelMass: 3 },
   { name: 'Forged alloys', short: 'alloys', desc: 'Light forged wheels on low-profile tyres: there is too little sidewall to air them down much.', beadlock: false, compressor: false, minPsi: 26, mass: 0, road: true },
 ];
 
@@ -186,9 +186,10 @@ export const EV_TRANS = TRANSMISSIONS.findIndex((t) => t.type === 'direct');
 /** A gearbox by its short name (TRANSMISSIONS index). */
 export const transIndex = (short) => TRANSMISSIONS.findIndex((t) => t.short === short);
 /** What a road car can take (its `only`, with its tyre sizes): a 2" lift at most (a safari build), its own treads and
- *  an all-terrain, and for the winter siped, studded or chained ones, its forged wheels, no low range, no lockers, snorkel, armour or light bar, the road gearboxes. */
+ *  an all-terrain, and for the winter siped, studded or chained ones, its forged wheels, no low range, no lockers, snorkel, armour or light bar, a low basket on its roof but no
+ *  load of cans on it, the road gearboxes. */
 export const ROAD_ONLY = {
-  lift: [0, 1], tread: [3, 4, 0, 6, 7, 8], wheels: [3], tcase: [0], diffs: [0, 1], intake: [0], winch: [0], armor: [0], lights: [0],
+  lift: [0, 1], tread: [3, 4, 0, 6, 7, 8], wheels: [3], tcase: [0], diffs: [0, 1], intake: [0], winch: [0], armor: [0], lights: [0], rack: [0, 1],
   trans: TRANSMISSIONS.map((t, i) => (t.road ? i : -1)).filter((i) => i >= 0),
 };
 
@@ -538,6 +539,14 @@ export function optionsFor(cat, truckId) {
   const base = TRUCK_BASES[truckId];
   if (cat.id === 'gears' && base?.axleRatios) return base.axleRatios.map(gearOption);
   if (cat.id === 'tyre' && base?.stockTyre) return cat.options.map((o) => (o.d === base.stock.tyre ? { ...o, name: `${o.d}" tyres (${base.stockTyre.label}, factory)`, desc: base.stockTyre.desc || o.desc } : o));
+  // (a rack is what it is on the car it goes on)
+  if (cat.id === 'rack' && base) {
+    const bed = !!base.look?.bed, ev = !!ENGINES[truckId]?.[0]?.electric;
+    return cat.options.map((o, i) => (i === 0 ? o
+      : base.road ? { ...o, name: 'Low roof basket', short: 'basket', desc: 'A low basket on the roof, as the 911 Dakar carries: a little more drag.' }
+        : i === 1 ? (bed ? { ...o, name: 'Bed rack', short: 'bed rack', desc: 'A steel rack over the bed: a little more drag.' } : { ...o, desc: 'A steel basket on the roof: a little more drag.' })
+          : { ...o, name: `${bed ? 'Bed rack' : 'Rack'}, ${ev ? 'water and cases' : 'loaded with cans'}`, desc: `${ev ? 'Water and two cases' : 'Fuel, water, a case and, where there is room, a spare'}: 75 kg, high up. Mind the side slopes.` }));
+  }
   return cat.options;
 }
 /** The trucks' stock specs, registered by trucks.js (for the options that depend on the truck). */
@@ -650,6 +659,16 @@ export function presetBuild(base, id) {
   if (eng && eng[b.engine] && peak(eng[b.engine]) < peak(eng[s.engine])) b.engine = s.engine;
   for (const cat of ['wheels', 'intake']) b[cat] = Math.max(b[cat], s[cat]);
   return normalizeBuild(base, b);
+}
+
+/** What a ready-made build is said to have, on this truck: without what the truck can't take (a snorkel on an electric one, a rack on a jeep with no roof). */
+export function presetText(base, p) {
+  const b = presetBuild(base, p.id), s = stockBuild(base), ev = !!ENGINES[base.id]?.[0]?.electric;
+  const lacks = [[/snorkel/i, b.intake !== 1], [/rack/i, !b.rack], [/light ?bar/i, !b.lights], [/winch/i, !b.winch], [/armou?r|skids?|sliders?/i, !b.armor], [/locker/i, DIFF_RANK[b.diffs] < 2], [/gears|gearing/i, b.gears === s.gears], [/4:1|crawl box/i, b.tcase !== 1], [/tuned engine|engine tuned|strongest engine|engine swap/i, b.engine === s.engine], [/gearbox/i, b.trans === s.trans]].filter(([, out]) => out);
+  const [first, ...rest] = p.desc.split(/(?<=[.:]) /), end = /[.:]$/.exec(first)?.[0] || '', said = first.slice(0, first.length - end.length).split(', ');
+  const keep = said.filter((w) => !lacks.some(([rx]) => rx.test(w))).map((w) => (ev ? w.replace(/fuel and water/i, 'water and cases').replace(/tuned engine/i, 'tuned motors').replace(/engine swap/i, 'other motors') : w));
+  if (!keep.length) return p.desc;
+  const t = keep.join(', '); return [t[0].toUpperCase() + t.slice(1) + end, ...rest].join(' ');
 }
 
 /** The biggest tyre (in) a lift makes room for: it fits at fit + lift, and up to 2" more rubs (bump stops extended). */
