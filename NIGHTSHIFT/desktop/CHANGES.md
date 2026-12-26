@@ -1,3 +1,14 @@
+## 1.8.0
+
+- **The story starts in Peravoor,** up in the hills of Kannur: the bank, the chase, Babu's workshop. Two new jobs there, *Four Cameras* and *Down the Hill*, then the pepper sacks bring you down to the city. *New story* on the title screen starts it again; your cars and money stay.
+- **Walk in at real doors.** No key to press, no black flash: shops, houses, hospitals, schools and police stations open in front of you and the room is there behind the door, with people in it. Kerala's real hospitals, schools and police stations have their own names, porches and rooms.
+- **Shops you can look into.** Every open shop front has depth: shelves, side walls and floor, not a flat picture.
+- **Mouths move when people speak,** everybody's, in time with the voice, with teeth and a tongue, and lips that go round and wide.
+- **New menus** from the title to the phone: one look, one typeface for Malayalam and English, the way back always in the same place. Q and E go from page to page.
+- **Faster on a laptop.** On Low each picture takes about a quarter less work, with a third fewer triangles.
+- Races, garages and shops for sale round Peravoor, Iritty and Kelakam.
+- Garden walls no longer run across shop fronts, and no grass grows through floors.
+
 ## 1.7.0
 
 - **It updates itself.** *Settings > Gameplay > Updates*: look for a newer version, download it while you play, one click to install. This is the last one you need to fetch by hand.

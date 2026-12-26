@@ -46,7 +46,7 @@ const isFull = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWin
     const up = await win.evaluate(() => window.vettaDesktop.update.check()); check(['failed', 'newest', 'found'].includes(up.at), `looking for updates: ${up.at}${up.why ? ', ' + up.why : ''}`);
     await win.evaluate(() => { const G = window.NIGHTSHIFT; G.save.data.cash = 123456; G.save.save(); G.toggleFullscreen(); }); check(await until(async () => !(await isFull()), 30), 'F11: a window');
     check(errors.filter((e) => !/example\.com|ERR_BLOCKED|403|Failed to load resource/.test(e)).length === 0, `no errors${errors.length ? ` but the ones asked for: ${errors.slice(0, 3).join(' | ')}` : ''}`);
-    await win.evaluate(() => { const G = window.NIGHTSHIFT; G.toMainMenu(); G.ui.showExit(); [...document.querySelectorAll('.menu-item')].find((b) => /QUIT/.test(b.textContent)).click(); }).catch(() => {}); await closed('QUIT TO WINDOWS closes it');
+    await win.evaluate(() => { const G = window.NIGHTSHIFT; G.toMainMenu(); G.ui.showExit(); [...document.querySelectorAll('.menu-item')].find((b) => /Quit/i.test(b.textContent)).click(); }).catch(() => {}); await closed('QUIT TO WINDOWS closes it');
     errors.length = 0; await start(); const back = await win.evaluate(() => window.NIGHTSHIFT.save.data.cash); check(back === 123456, `started again: the money's still there (${back})`); check(!(await isFull()), 'and in a window, as it was left'); await win.evaluate(() => window.vettaDesktop.quit()).catch(() => {}); await closed('closed');
   } finally { await app?.close().catch(() => {}); }
   log('passed'); process.exit(0);

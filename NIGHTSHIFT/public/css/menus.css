@@ -122,7 +122,7 @@ table.keys { width: 100%; border-collapse: collapse; } .keys th, .keys td { padd
 
 /* ---- behind a page: the dials, the money and the hints of the road are put away; behind a question only the hints are */
 #ui:has(#screens > .sheet) #hud, #ui:has(#screens > .garage) #hud { opacity: 0; } #ui:has(#screens > .card-screen) #hud .prompt { opacity: 0 !important; }
-@media (max-width: 700px), (max-height: 480px) { .title-screen .menu-item small, .sheet .menu-item small, .sheet .slot small, .map-legend .hint { font-size: 11px; } .menu-list { overflow-y: auto; } .menu-list .menu-item { min-height: 31px; flex: none; } }
+@media (max-width: 700px), (max-height: 480px) { .title-screen .menu-item small, .sheet .menu-item small, .sheet .slot small, .map-legend .hint { font-size: 11px !important; } .menu-list { overflow-y: auto; } .menu-list .menu-item { min-height: 31px; flex: none; } }
 
 /* ---- the phone: a handset in the corner; the apps in three columns, everything else a list */
 .phone-screen { font-size: var(--m); font-family: var(--font); letter-spacing: 0; } .phone { width: 22em; max-height: min(74vh, 46em); padding: 0.9em 1em 1.1em; border: 3px solid #2b2c28; border-radius: 2.1em; background: #10110e; box-shadow: 0 1.5em 4em rgba(0, 0, 0, 0.6); color: var(--bone); font-family: var(--font); }

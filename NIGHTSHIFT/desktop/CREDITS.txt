@@ -13,7 +13,8 @@ the game's folder:
 
 three.js (MIT): resources\game\public\vendor\three\LICENSE
 Electron (MIT) and Chromium: LICENSE.electron.txt and LICENSES.chromium.html, beside the game
-The logo's Malayalam and small capitals are drawn from Anek Malayalam (SIL Open Font License 1.1)
+The typeface, on the menus and in the logo, is Anek Malayalam and Anek Latin by Ek Type (SIL Open Font License 1.1):
+  resources\game\public\assets\fonts\OFL.txt
 
 VETTA is a free fan project. The names, makes and shapes of real cars and motorcycles belong to their makers, who have
 nothing to do with it and haven't approved it. Its people and their story are made up.
