@@ -1,5 +1,6 @@
 // NIGHTSHIFT audio - persistent spatial voices: police sirens and civilian traffic.
 
+import { EngineVoice, engineOf, drives } from './EngineBank.js';
 import { clamp, glide, createPanner, safeStop, safeDisconnect } from './Util.js';
 
 const WAIL_LOW = 650;
@@ -80,17 +81,13 @@ export class SirenVoice {
 }
 
 export class TrafficVoice {
-  /** noiseSrc: a shared looping pink-noise source node to fan out from */
-  constructor(ctx, out, noiseSrc) {
+  /** noiseSrc: a shared looping pink-noise source node to fan out from; bank: the recorded engines; it: whose car (car, p) */
+  constructor(ctx, out, noiseSrc, bank, it) {
     this.ctx = ctx;
     this.noiseSrc = noiseSrc;
     this.released = false;
     this.prevDist = null;
     this.radialVel = 0;
-    this.hum = ctx.createOscillator(); this.hum.type = 'sawtooth'; this.hum.frequency.value = 40;
-    this.hum2 = ctx.createOscillator(); this.hum2.type = 'triangle'; this.hum2.frequency.value = 80; this.hum2.detune.value = 11;
-    this.humLP = ctx.createBiquadFilter(); this.humLP.type = 'lowpass'; this.humLP.frequency.value = 260; this.humLP.Q.value = 1.5;
-    this.humGain = ctx.createGain(); this.humGain.gain.value = 0.25;
     this.tireBP = ctx.createBiquadFilter(); this.tireBP.type = 'bandpass'; this.tireBP.frequency.value = 700; this.tireBP.Q.value = 0.9;
     this.tireGain = ctx.createGain(); this.tireGain.gain.value = 0;
     this.whooshHP = ctx.createBiquadFilter(); this.whooshHP.type = 'highpass'; this.whooshHP.frequency.value = 900;
@@ -98,19 +95,14 @@ export class TrafficVoice {
     this.air = ctx.createBiquadFilter(); this.air.type = 'lowpass'; this.air.frequency.value = 8000;
     this.pan = createPanner(ctx);
     this.gain = ctx.createGain(); this.gain.gain.value = 0;
-
-    this.hum.connect(this.humLP);
-    this.hum2.connect(this.humLP);
-    this.humLP.connect(this.humGain).connect(this.air);
     noiseSrc.connect(this.tireBP); this.tireBP.connect(this.tireGain).connect(this.air);
     noiseSrc.connect(this.whooshHP); this.whooshHP.connect(this.whooshGain).connect(this.air);
     this.air.connect(this.pan).connect(this.gain).connect(out);
-    const t = ctx.currentTime;
-    this.hum.start(t); this.hum2.start(t);
-    this.nodes = [this.hum, this.hum2, this.humLP, this.humGain, this.tireBP, this.tireGain, this.whooshHP, this.whooshGain, this.air, this.pan, this.gain];
+    this.nodes = [this.tireBP, this.tireGain, this.whooshHP, this.whooshGain, this.air, this.pan, this.gain];
+    this.S = {}; const E = bank?.on && engineOf(it?.car, it?.type); if (E) { this.eng = new EngineVoice(bank, this.air); this.eng.use(E); this.P = { ...it.p, cvt: E[1].cvt }; }
   }
 
-  update(sp, speed, dt, t) {
+  update(sp, speed, dt, t, it) {
     if (this.released) return;
     speed = Math.abs(speed || 0);
     if (this.prevDist != null && dt > 0) {
@@ -118,16 +110,15 @@ export class TrafficVoice {
       this.radialVel += (clamp(v, -80, 80) - this.radialVel) * clamp(dt * 6, 0, 1);
     }
     this.prevDist = sp.dist;
-    const doppler = 343 / (343 + this.radialVel); // approaching (negative) -> higher
-    const cents = 1200 * Math.log2(clamp(doppler, 0.8, 1.25));
-    const f = 32 + speed * 1.4;
-    glide(this.hum.frequency, f, t, 0.1);
-    glide(this.hum2.frequency, f * 2, t, 0.1);
-    glide(this.hum.detune, cents, t, 0.08);
-    glide(this.hum2.detune, cents + 11, t, 0.08);
+    const doppler = clamp(343 / (343 + this.radialVel), 0.8, 1.25); // approaching (negative) -> higher
+    if (this.eng) {
+      // (a police car's engine turns as its physics has it; for the rest it follows from how they drive)
+      const S = it?.rpm ? Object.assign(this.S, { rpm: it.rpm, load: it.load }) : drives(this.S, this.P, speed, dt);
+      this.eng.drive(S.rpm * doppler, this.P.idle, this.P.redline, S.load, t, 1.5);
+    }
     const sN = clamp(speed / 30, 0, 1.4);
-    glide(this.tireGain.gain, 0.08 + sN * 0.3, t, 0.1);
-    glide(this.tireBP.frequency, 500 + sN * 500 + cents * 0.5, t, 0.1);
+    glide(this.tireGain.gain, sN * 0.34, t, 0.1);
+    glide(this.tireBP.frequency, (500 + sN * 500) * doppler, t, 0.1);
     // pass-by whoosh: rises sharply when close & fast
     const close = clamp(1 - sp.dist / 22, 0, 1);
     glide(this.whooshGain.gain, close * close * sN * 0.7, t, 0.05);
@@ -141,13 +132,11 @@ export class TrafficVoice {
     this.released = true;
     const t = this.ctx.currentTime;
     this.gain.gain.cancelScheduledValues(t);
-    this.gain.gain.setTargetAtTime(0, t, 0.1);
-    safeStop(this.hum, t + 0.6);
-    safeStop(this.hum2, t + 0.6);
-    this.hum.onended = () => {
+    this.gain.gain.setTargetAtTime(0, t, 0.1); this.eng?.end();
+    setTimeout(() => {
       try { this.noiseSrc.disconnect(this.tireBP); } catch (_) {}
       try { this.noiseSrc.disconnect(this.whooshHP); } catch (_) {}
       for (const n of this.nodes) safeDisconnect(n);
-    };
+    }, 600);
   }
 }

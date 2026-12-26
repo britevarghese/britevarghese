@@ -116,7 +116,7 @@ export class OnFoot {
 
   // a blow (or anything else) hurting the player on foot
   damage(amount, fromX, fromZ, kind = 'jab') {
-    if (!this.active || this.dead) return;
+    if (!this.active || this.dead || this.game.cheats?.on.VEERAN) return;
     const s = this.state, g = this.game;
     this.hp = Math.max(0, this.hp - amount); this.hurtT = 0;
     g.fx2.damageFlash = Math.max(g.fx2.damageFlash, 0.35 + amount / 40);
@@ -730,7 +730,7 @@ export class OnFoot {
     if (this.vy > 0 && !this.air) { this.air = true; this.airT = 0; this.peak = s.y; }
     if (!this.air && gy < s.y - STEP - 0.06) { this.air = true; this.airT = 0; this.peak = s.y; this.vy = 0; this.jumped = false; }
     if (this.air) {
-      this.airT += dt; this.vy -= 9.81 * dt; s.y += this.vy * dt; this.peak = Math.max(this.peak, s.y);
+      this.airT += dt; this.vy -= (this.game.cheats?.on.CHANDRAN ? 2 : 9.81) * dt; s.y += this.vy * dt; this.peak = Math.max(this.peak, s.y);
       if (s.y <= gy && (this.vy <= 0 || (gy > s.y + 0.02 && this.airT > 0.12))) { this._land(this.peak - gy); this.off += s.y - gy; s.y = gy; this.vy = 0; this.air = false; this.jumped = false; }
       this.lastD = 0;
     } else {
@@ -743,7 +743,7 @@ export class OnFoot {
   _land(drop) {
     if (!this.human || (!this.jumped && drop < 0.55)) return; const s = this.state, k = clamp((drop - 0.2) / 1.6, 0.22, 1);
     this.human.play('jumpLand', { rate: drop > 1.6 ? 1.7 : 2.6, fade: 0.06, most: s.speed > 2.5 ? k * 0.6 : k, from: 0.12 });
-    if (drop > 2.2) { s.vx *= 0.25; s.vz *= 0.25; this.stagger = Math.max(this.stagger || 0, 0.45); }
+    if (drop > 2.2 && !this.game.cheats?.on.CHAATTAM && !this.game.cheats?.on.CHANDRAN) { s.vx *= 0.25; s.vz *= 0.25; this.stagger = Math.max(this.stagger || 0, 0.45); }
     this.game.audio?.playFootstep?.(true, { x: s.x, y: s.y, z: s.z });
   }
 
@@ -778,7 +778,7 @@ export class OnFoot {
     if (mag > 0.05 && !this.knockT) {
       const cy = this.camYaw;
       const dx = Math.sin(cy) * fwdIn + Math.cos(cy) * sideIn, dz = Math.cos(cy) * fwdIn - Math.sin(cy) * sideIn;
-      const l = Math.hypot(dx, dz) || 1, sp = (run ? RUN : WALK) * mag;
+      const l = Math.hypot(dx, dz) || 1, sp = (run ? RUN : WALK) * mag * (g.cheats?.on.OTTAM ? 2 : 1);
       tx = dx / l * sp; tz = dz / l * sp;
       let d = Math.atan2(dx, dz) - s.yaw; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
       s.yaw += d * Math.min(1, dt * 12);
@@ -799,7 +799,7 @@ export class OnFoot {
     if (input.consume('jump') && !this.air) {
       const cl = !this.knockT && this._climbSpot();
       if (cl) { this._climb(cl); this._pose(dt); return; }
-      this.vy = 3.6; this.jumped = true;
+      this.vy = g.cheats?.on.CHAATTAM ? 11 : 3.6; this.jumped = true;
     }
     this._fall(dt);
     // a shut garden gate swings open for you

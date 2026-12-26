@@ -500,3 +500,20 @@ html.touch .talkp-row input { min-height: 2.5rem; font-size: 0.95rem; } html.tou
 html.touch .talkp-choice { padding: 0.8rem; gap: 0.45rem; width: min(560px, 92%); } html.touch .talkp-choice .talkp-chip { flex: none; font-size: 0.95rem; } html.touch .talkp-ask { font-size: 1.05rem; margin: 0; }
 
 .map-credit { position: absolute; right: 0.8rem; bottom: 0.4rem; z-index: 3; font-size: 0.72rem; color: #ffffffa8; text-shadow: 0 1px 2px #000; pointer-events: none; }
+
+/* cheat codes: the bar in the game, the page behind the pause menu */
+.cheatbar { position: absolute; left: 50%; top: max(12vh, 4.5rem); transform: translateX(-50%); width: min(560px, calc(100vw - 24px)); z-index: 70; pointer-events: auto; display: flex; flex-direction: column; gap: 0.35rem; }
+.cheatbar.hidden { display: none; }
+.cheatbar input, .cheat-in input { width: 100%; box-sizing: border-box; background: rgba(8, 11, 18, 0.88); border: 1px solid var(--line); border-left: 0.22rem solid var(--accent); color: #fff; font: 700 1.05rem/1.2 inherit; font-family: inherit; letter-spacing: 0.12em; padding: 0.7rem 0.9rem; outline: none; }
+.cheatbar input:focus, .cheat-in input:focus { border-color: var(--accent); }
+.cheatbar small { color: #dfe6ee; font-size: 0.78rem; text-shadow: 0 1px 3px #000; min-height: 1rem; }
+.cheats { width: min(860px, calc(100vw - 24px)); max-height: 92vh; box-sizing: border-box; display: flex; flex-direction: column; gap: 0.8rem; padding: 1.6rem 1.8rem; }
+.cheats h1 { margin: 0; letter-spacing: 0.3em; font-style: italic; font-size: 1.8rem; }
+.cheat-in { display: flex; gap: 0.6rem; }
+.cheat-list { overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr)); gap: 0.35rem; align-content: start; min-height: 0; flex: 1; }
+.cheat-sep, .cheat-note { grid-column: 1 / -1; color: var(--dim); font-size: 0.78rem; letter-spacing: 0.2em; margin: 0.5rem 0 0; }
+.cheat-note { letter-spacing: 0; margin: 0; }
+.cheat { position: relative; text-align: left; background: rgba(255, 255, 255, 0.04); border: 1px solid transparent; color: var(--text); padding: 0.5rem 0.7rem; cursor: pointer; font-family: inherit; }
+.cheat:hover, .cheat:focus-visible { background: rgba(255, 61, 90, 0.16); border-color: var(--accent); }
+.cheat b { display: block; letter-spacing: 0.08em; } .cheat span { display: block; color: var(--dim); font-size: 0.78rem; padding-right: 2rem; }
+.cheat i { position: absolute; right: 0.6rem; top: 0.55rem; font-style: normal; font-size: 0.7rem; color: var(--dim); } .cheat.on { border-color: #3dff9a; } .cheat.on i { color: #3dff9a; }

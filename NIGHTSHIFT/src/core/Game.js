@@ -32,7 +32,7 @@ import { Pedestrians } from '../world/Pedestrians.js';
 import { Debris } from '../world/Debris.js';
 import { Progression } from '../progression/Progression.js';
 import { Vehicle } from '../vehicles/Vehicle.js';
-import { CARS, GRIPS, tunedParams } from '../vehicles/VehicleCatalog.js';
+import { TRAFFIC_VEHICLES, CARS, GRIPS, tunedParams } from '../vehicles/VehicleCatalog.js';
 import { VehiclePhysics } from '../physics/VehiclePhysics.js';
 import { CameraController, CAMERA_MODES } from '../camera/CameraController.js';
 import { PhotoMode } from '../camera/PhotoMode.js';
@@ -50,7 +50,7 @@ import { useKeralaStory } from '../story/StoryData.js';
 import { Story } from '../story/Story.js';
 import { Empire } from '../world/Empire.js';
 import { AudioManager } from '../audio/AudioManager.js';
-import { engineSoundFor } from '../audio/EngineSynth.js';
+import { Cheats } from './Cheats.js';
 import { MapRenderer } from '../ui/MapRenderer.js';
 import { HUD } from '../ui/HUD.js';
 import { Life } from '../life/Life.js';
@@ -213,6 +213,7 @@ export class Game {
     this.phone = new Phone(this);
     this.garage = new Garage(this);
     this.net = new NetworkClient(this);
+    this.cheats = new Cheats(this);
     this.net.connect().catch(() => {});
     this._wireEvents();
     this._wireAudioUnlock();
@@ -565,7 +566,7 @@ export class Game {
 
   // (H: nx, nz: which way it was pushed, in the world; speed: how fast, m/s; half: how wide what it hit is; low: its top)
   _dentPlayer(wx, wz, strength, H = null) {
-    const s = this.player.state;
+    const s = this.player.state; if (this.cheats?.on.IRUMBU) return;
     const dx = wx - s.x, dz = wz - s.z;
     const c = Math.cos(s.yaw), sn = Math.sin(s.yaw);
     const lx = dx * c - dz * sn, lz = dx * sn + dz * c; // world -> car local (x left, z fwd)
@@ -576,6 +577,7 @@ export class Game {
   }
 
   _wasted() {
+    if (this.cheats?.on.VEERAN) { this.onFoot.heal(); return; }
     this.state.mode = 'busted';
     this.bustT = 0; this.wasted = true; this.hud.setPrompt(null);
     const bill = Math.min(this.save.data.cash ?? 0, 500);
@@ -988,7 +990,7 @@ export class Game {
     // went in slow motion: at twelve frames a second getting into a car took nine seconds. (Not if the moving-on itself is
     // what's slow: it would only get slower)
     const all = Math.min(dt, 0.15), n = this.state.mode !== 'drive' && this.state.mode !== 'cutscene' ? 1 : Math.min(3, Math.ceil(all / 0.05 - 0.01), 1 + Math.floor(0.4 * dt * 1000 / Math.max(1, this._simMs || 20)));
-    dt = Math.min(all / Math.max(1, n), 0.05);
+    dt = Math.min(all / Math.max(1, n), 0.05) * (this.state.mode === 'drive' ? this.cheats?.time || 1 : 1);
     if (this.fpsT >= 0.5) { this.fps = this.frames / this.fpsT; this.frames = 0; this.fpsT = 0; }
     // (an error in one part of the update skipped the rest of the frame, the drawing too: the picture froze for as
     // long as it kept happening. The frame is still drawn)
@@ -1197,6 +1199,7 @@ export class Game {
     const hr = this.env.hour ?? 12;
     // (half of it while the story has somebody to follow, to keep with or to race: held up in it, a tail took twice as long)
     this.traffic.density = byHour(TRAFFIC_BY_HOUR, hr) * (this.story?.follows ? 0.5 : 1); this.traffic.noPark = !!this.story?.follows;
+    if (driving) this.cheats?.update(dt);
     this.peds.timeK = byHour(PEOPLE_BY_HOUR, hr);
     if (mode === 'photo') this.photo.applyExposure();
     // (the world streams round the player, and makes the trees there solid: it kept the start's position, so the
@@ -1493,12 +1496,15 @@ export class Game {
       a.setPlayerEngine({
         rpm: s.rpm, idleRpm: p.idle, redline: p.redline, throttle: s.throttle, load: s.throttle, speed: Math.abs(s.speed), gear: s.gear,
         nitro: s.nitroActive, skid: s.drifting ? clamp(s.slip * 1.6, 0.3, 1) : this.player.physics.lastWheelspin > 0.3 ? 0.6 : (s.brake > 0.8 && Math.abs(s.speed) > 20 ? 0.5 : 0),
-        onGround: s.onGround, damage: s.damage, carType: engineSoundFor(this.player.carId, this.player.carType),
+        onGround: s.onGround, damage: s.damage, car: this.player.carId, carType: this.player.carType,
       });
     }
     if (this.nitroWas !== s.nitroActive) { a.playEvent(s.nitroActive ? 'nitroStart' : 'nitroEnd'); this.nitroWas = s.nitroActive; }
     a.setSirens([...this.police.sirenList(), ...this.incidents.sirenList()]);
-    const near = this.traffic.cars.filter((t) => t.dist < 80).sort((x, y) => x.dist - y.dist).slice(0, 6).map((t) => ({ id: t.id, position: { x: t.x, y: 0.5, z: t.z }, speed: t.v }));
+    // everybody else's engine: whoever is driving within earshot, each with the engine its kind has (a parked one is silent), and the police
+    const near = []; for (const t of this.traffic.cars) if (t.dist < 80 && t.state === 'drive' && !t.parked) near.push({ id: t.id, d: t.dist, car: t.type, type: TRAFFIC_VEHICLES[t.type]?.carType, p: TRAFFIC_VEHICLES[t.type]?.params, position: { x: t.x, y: 0.5, z: t.z }, speed: t.v });
+    for (const u of this.police.units) { const q = u.vehicle, z = q.state, d = Math.hypot(z.x - cam.position.x, z.z - cam.position.z); if (d < 90 && !u.disabled) near.push({ id: 'p' + u.id, d, car: q.carId, type: q.carType, p: q.p, rpm: z.rpm, load: z.throttle, position: { x: z.x, y: 0.5, z: z.z }, speed: Math.abs(z.speed) }); }
+    near.sort((x, y) => x.d - y.d); near.length = Math.min(near.length, 6);
     a.setTraffic(near);
     a.setEnvironment({ rain: this.env.state.rain, speed: Math.abs(s.speed), night: this.env.state.night > 0.5, district: this.world.districtAt(s.x, s.z).id });
     a.setMusicIntensity(this.police.inPursuit ? 1 : this.races.active ? 0.7 : 0.3);

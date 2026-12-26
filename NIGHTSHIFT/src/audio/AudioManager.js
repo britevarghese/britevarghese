@@ -6,6 +6,7 @@
 import { createNoiseBuffers, createImpulseResponse, makeCrunchCurve } from './Noise.js';
 import { clamp, num, glide, vec, normalize, cross, dot, spatial } from './Util.js';
 import { EngineSynth } from './EngineSynth.js';
+import { EngineBank } from './EngineBank.js';
 import { SirenVoice, TrafficVoice } from './Siren.js';
 import { MusicSynth } from './MusicSynth.js';
 import { STATIONS } from './RadioSongs.js';
@@ -218,7 +219,7 @@ export class AudioManager {
     this.engineGate.connect(this.buses.engine);
     this.carSfxGate.connect(this.buses.sfx);
     this.engine = new EngineSynth(ctx, this.buffers, this.engineGate, this.carSfxGate, this);
-    this.engine.initWorklet().then(() => this.engine.initSamples());
+    this.bank = new EngineBank(ctx); this.engine.initSamples(this.bank); this.engine.initWorklet();
     this.engine.start();
 
     // ---- traffic shared noise
@@ -545,10 +546,10 @@ export class AudioManager {
       seen.add(it.id);
       let v = this.trafficVoices.get(it.id);
       if (!v) {
-        v = new TrafficVoice(this.ctx, this.buses.traffic, this.trafficNoise);
+        v = new TrafficVoice(this.ctx, this.buses.traffic, this.trafficNoise, this.bank, it);
         this.trafficVoices.set(it.id, v);
       }
-      v.update(this._spatial(it.position, 6, 1, 160), num(it.speed, 10), dt, t);
+      v.update(this._spatial(it.position, 6, 1, 160), num(it.speed, 10), dt, t, it);
     }
     for (const [id, v] of this.trafficVoices) {
       if (!seen.has(id)) { v.release(); this.trafficVoices.delete(id); }

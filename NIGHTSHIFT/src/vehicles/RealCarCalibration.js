@@ -2,9 +2,9 @@
 // match the real-world figures. Re-run after changing VehiclePhysics or the real specs.
 export const CALIBRATION = {
   "bmw_m3_e30": {
-    "power": 0.883,
+    "power": 0.882,
     "launchG": 0.86,
-    "vmax": 1.005
+    "vmax": 1.006
   },
   "subaru_wrx_sti_gc8": {
     "power": 0.771,
@@ -12,27 +12,27 @@ export const CALIBRATION = {
     "vmax": 1.002
   },
   "mazda_rx7_fd": {
-    "power": 0.788,
+    "power": 0.787,
     "launchG": 0.89,
     "vmax": 1.017
   },
   "porsche_930_turbo": {
-    "power": 0.76,
-    "launchG": 0.64,
-    "vmax": 1.007
+    "power": 0.851,
+    "launchG": 0.6,
+    "vmax": 1.004
   },
   "nissan_skyline_r34": {
-    "power": 0.782,
+    "power": 0.781,
     "launchG": 1.11,
     "vmax": 1.002
   },
   "toyota_supra_mk4": {
-    "power": 0.892,
+    "power": 0.891,
     "launchG": 0.91,
     "vmax": 1.004
   },
   "honda_nsx_na1": {
-    "power": 0.985,
+    "power": 0.983,
     "launchG": 0.88,
     "vmax": 1.009
   },
@@ -82,7 +82,7 @@ export const CALIBRATION = {
     "vmax": 0.989
   },
   "harley_iron_883": {
-    "power": 0.809,
+    "power": 0.808,
     "launchG": 0.9,
     "vmax": 0.999
   },
@@ -117,22 +117,22 @@ export const CALIBRATION = {
     "vmax": 0.983
   },
   "sedan": {
-    "power": 0.764,
+    "power": 0.762,
     "launchG": 0.42,
     "vmax": 1.041
   },
   "hatch": {
-    "power": 0.718,
+    "power": 0.717,
     "launchG": 0.42,
     "vmax": 1.043
   },
   "suv": {
-    "power": 0.7,
+    "power": 0.699,
     "launchG": 0.42,
     "vmax": 1.02
   },
   "van": {
-    "power": 0.699,
+    "power": 0.698,
     "launchG": 0.42,
     "vmax": 1.069
   },
@@ -147,32 +147,32 @@ export const CALIBRATION = {
     "vmax": 1.264
   },
   "auto": {
-    "power": 0.46,
+    "power": 0.459,
     "launchG": 0.32,
     "vmax": 1.054
   },
   "m800": {
-    "power": 0.806,
+    "power": 0.805,
     "launchG": 0.42,
     "vmax": 1.025
   },
   "dzire": {
-    "power": 0.752,
+    "power": 0.751,
     "launchG": 0.42,
     "vmax": 1.07
   },
   "brezza": {
-    "power": 0.788,
+    "power": 0.786,
     "launchG": 0.42,
     "vmax": 1.03
   },
   "ertiga": {
-    "power": 0.748,
+    "power": 0.747,
     "launchG": 0.42,
-    "vmax": 1.069
+    "vmax": 1.07
   },
   "scorpio": {
-    "power": 0.655,
+    "power": 0.654,
     "launchG": 0.42,
     "vmax": 1.066
   },
@@ -192,14 +192,14 @@ export const CALIBRATION = {
     "vmax": 1.089
   },
   "lorry": {
-    "power": 0.333,
+    "power": 0.332,
     "launchG": 0.27,
-    "vmax": 1.328
+    "vmax": 1.329
   },
   "ksrtc": {
     "power": 0.345,
     "launchG": 0.42,
-    "vmax": 1.209
+    "vmax": 1.21
   },
   "pvtbus": {
     "power": 0.382,
@@ -212,7 +212,7 @@ export const CALIBRATION = {
     "vmax": 1.294
   },
   "scooter": {
-    "power": 0.956,
+    "power": 0.955,
     "launchG": 0.5,
     "vmax": 1.03
   },

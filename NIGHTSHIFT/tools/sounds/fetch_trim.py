@@ -14,7 +14,7 @@ os.makedirs(os.path.join(CACHE, 'engines'), exist_ok=True)  # trimmed recordings
 os.makedirs(os.path.join(OUT, 'sfx'), exist_ok=True)
 
 def get(url):
-    req = urllib.request.Request(url, headers={'User-Agent': 'nightshift-sound-import'})
+    req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0 (sound import script)'})
     with urllib.request.urlopen(req, timeout=60) as r:
         return r.read()
 

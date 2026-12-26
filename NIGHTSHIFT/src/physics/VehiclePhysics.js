@@ -206,9 +206,11 @@ export class VehiclePhysics {
     if (this.shiftTimer > 0) this.shiftTimer -= dt;
     else if (!this.reverse && s.onGround) {
       const rpmNow = wheelRpm * ratio();
+      // (gently, the next gear goes in early; off the pedal it stays in gear and the revs fall; foot down again, it changes down. It
+      // held the engine between 65 and 93 % of its red line whatever the pedal did: every car, always, at one high note)
       // shiftTime/shiftFill: manual ~0.3 s with the drive cut; dual-clutch ~0.08 s with torque fill
-      if (rpmNow > p.redline * 0.93 && s.gear < gears.length && driveIn > 0.2) { s.gear++; this.shiftTimer = p.shiftTime ?? 0.22; this.events.push({ type: 'gearUp' }); }
-      else if (s.gear > 1 && wheelRpm * gears[s.gear - 2] * p.finalDrive < p.redline * 0.72) { s.gear--; this.shiftTimer = Math.min(0.12, p.shiftTime ?? 0.12); this.events.push({ type: 'gearDown' }); }
+      if (rpmNow > p.redline * (0.36 + 0.57 * clamp((driveIn - 0.2) / 0.65, 0, 1)) && s.gear < gears.length && driveIn > 0.05) { s.gear++; this.shiftTimer = p.shiftTime ?? 0.22; this.events.push({ type: 'gearUp' }); }
+      else if (s.gear > 1 && wheelRpm * gears[s.gear - 2] * p.finalDrive < p.redline * (0.26 + 0.46 * clamp((Math.abs(driveIn) - 0.45) / 0.4, 0, 1))) { s.gear--; this.shiftTimer = Math.min(0.12, p.shiftTime ?? 0.12); this.events.push({ type: 'gearDown' }); }
     }
     let targetRpm = wheelRpm * ratio();
     // clutch slip at launch / wheelspin keeps revs up
@@ -216,7 +218,7 @@ export class VehiclePhysics {
     targetRpm = Math.max(targetRpm, p.idle + launch * p.redline * 0.55 + this.wheelspin * 1800);
     if (!s.onGround) targetRpm = lerp(s.rpm, p.idle + Math.abs(driveIn) * p.redline, 0.08);
     if (this.shiftTimer > Math.min(0.08, (p.shiftTime ?? 0.22) * 0.4)) targetRpm *= 0.97;
-    s.rpm = clamp(lerp(s.rpm, targetRpm, 1 - Math.exp(-dt * 18)), p.idle * 0.9, p.redline * 1.02);
+    s.rpm = clamp(lerp(s.rpm, targetRpm, 1 - Math.exp(-dt * (this.shiftTimer > 0 && (p.shiftTime ?? 0.22) > 0.15 ? 9 : 18))), p.idle * 0.9, p.redline * 1.02);
     // torque curve shape (normalized)
     const x = s.rpm / p.redline;
     const curve = p.pull(x);
@@ -470,7 +472,7 @@ export class VehiclePhysics {
       if (impact > 2.5) this.events.push({ type: 'landing', intensity: clamp(impact / 12, 0, 1) });
       this.airTime = 0;
     } else if (!s.onGround) this.airTime += dt;
-    this.vUp += (F - G) * dt;
+    this.vUp += (F - (F < 0.5 ? G * (this.gravK ?? 1) : G)) * dt;   // (gravK: as light as on the moon, a cheat; only in the air)
     s.y += this.vUp * dt;
     // (the last of the travel is metal: the body never goes down onto its wheels further than this)
     if (deep > CRUSH) { s.y += deep - CRUSH; if (this.vUp < Math.min(vg, 1)) this.vUp = Math.min(vg, 1); }

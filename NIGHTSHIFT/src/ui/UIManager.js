@@ -181,6 +181,7 @@ export class UIManager {
       ['CAREER', () => this.showCareer(() => this.showPause())],
       ['SETTINGS', () => this.showSettings(() => this.showPause())],
       ['RESET CAR', () => { g.resetPlayer(); g.resume(); }],
+      ['CHEAT CODES', () => g.cheats.page(this, () => this.showPause())],
     ];
     // the garage from here too, when G would open it (the only way in on a touch screen or a pad, short of driving to one)
     { const s0 = g.player?.state; if (s0 && !g.onFoot?.active && !g.police.inPursuit && !g.races.active && !g.story?.active && Math.hypot(s0.vx || 0, s0.vz || 0) < 3) items.splice(4, 0, ['GARAGE', () => { g.resume(); g.openGarage(); }]); }
