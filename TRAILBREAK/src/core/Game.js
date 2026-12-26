@@ -21,6 +21,7 @@ import { park } from '../world/homes.js';
 import { EventPlay } from '../game/EventPlay.js';
 import { Delivery } from '../game/Delivery.js';
 import { lentBuild } from '../game/Lent.js';
+import { plateOf } from '../game/plateOf.js';
 import { TrailLog, trailPay } from '../game/TrailLog.js';
 import { cargoOf } from '../game/Jobs.js';
 import { EventCourse } from '../render/EventCourse.js';
@@ -128,7 +129,7 @@ export class Game {
     this.build = this.spec.buildCode;
     this.vehicle = new Vehicle(this.spec);
     this.vehicle.damage.setLevel(this.settings.damage);
-    this.model = modelFor(this.spec, this.truckId, this.paint, { mirrors: true, driver: this.driver });
+    this.model = modelFor(this.spec, this.truckId, this.paint, { mirrors: true, driver: this.driver, plate: this.plateFor(this.name, this.truckId) });
     this.scene.add(this.model.root);
     this.renderer.subject = this.model;
     this.model.lighten();                                   // (its shadow; and it, seen from a way off)
@@ -638,7 +639,7 @@ export class Game {
     if (v.dt.drive === '4wd' && old.dt.drive === '4wd') v.dt.fourWD = old.dt.fourWD;
     const was = this.model;
     this.scene.remove(was.root);
-    this.model = modelFor(this.spec, this.truckId, this.paint, { mirrors: true, driver: this.driver });
+    this.model = modelFor(this.spec, this.truckId, this.paint, { mirrors: true, driver: this.driver, plate: this.plateFor(this.name, this.truckId) });
     this.model.setDirt(this.dirt); this.model.setDust(this.dust);
     this.scene.add(this.model.root);
     this.renderer.subject = this.model;
@@ -703,7 +704,7 @@ export class Game {
     this.input.enabled = false;
     this.audio.setMuted('menu', true);
     const code = await this.garage.open({
-      truckId: this.truckId, code: this.build, paint: this.myColor, career: this.career, nav: true, world: this.world.map.id,
+      truckId: this.truckId, code: this.build, paint: this.myColor, career: this.career, nav: true, world: this.world.map.id, who: this.name,
       players: this.net?.connected ? { n: this.remotes.size + 1, max: this.net.maxPlayers || this.remotes.size + 1 } : null,
       fitLabel: here ? 'Fit these parts' : 'Fit at station',
       note: here ? '' : 'Fitting parts will take the truck back to the station garage.',
@@ -720,6 +721,9 @@ export class Game {
     else if (go === 'dealer') this.openDealer();
     else if (go === 'settings') this.togglePause(true);
   }
+
+  /** A car's number plate here (null in a world without its own): the same to everyone who sees it. */
+  plateFor(who, truckId) { return plateOf(`${who || 'Driver'} ${truckId}`, this.world.map.id); }
 
   get myColor() { return '#' + new THREE.Color(this.paint).getHexString(); }
 
@@ -1372,7 +1376,7 @@ export class Game {
       const spec = truckSpec(s.truck, s.cfg || undefined, cargoOf(load));
       const color = MATE_COLORS[r.id % MATE_COLORS.length];
       const who = driverId(s.driver);
-      rv = { id: r.id, name: r.name, truckId: s.truck, cfg: s.cfg, load, spec, model: modelFor(spec, s.truck, s.paint, { driver: who }), color, paint: s.paint, driver: who };
+      rv = { id: r.id, name: r.name, truckId: s.truck, cfg: s.cfg, load, spec, model: modelFor(spec, s.truck, s.paint, { driver: who, plate: this.plateFor(r.name, s.truck) }), color, paint: s.paint, driver: who };
       rv.tag = nameTag(r.name, color);
       rv.model.root.add(rv.tag);
       rv.tag.position.set(0, spec.roofY + spec.raise - spec.cgHeight + 0.5, 0);
@@ -1808,7 +1812,7 @@ export class Game {
     if (rv) return rv;
     const style = r.spec.style;
     if (MODEL_BODIES.has(style) && !truckAsset(style)) { loadTruckAsset(style); return null; }
-    rv = { id: r.id, spec: r.spec, model: modelFor(r.spec, r.truckId, r.paint, { driver: 'nobody' }), driver: 'nobody', ready: false };
+    rv = { id: r.id, spec: r.spec, model: modelFor(r.spec, r.truckId, r.paint, { driver: 'nobody', plate: this.plateFor(`ride ${r.id}`, r.truckId) }), driver: 'nobody', ready: false };
     rv.model.root.visible = false; this.scene.add(rv.model.root); this.rideViews.set(r.id, rv);
     this.renderer.warm(rv.model.root).catch(() => {}).then(() => { rv.ready = true; return rv.model.lighten(); });
     return rv;

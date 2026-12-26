@@ -21,6 +21,7 @@ import { driverAssets } from './DriverAssets.js';
 import { buildCockpit, cabinWheel, cabinColumn } from './Cockpit.js';
 import { OWN_SEATS } from './Seats.js';
 import { Gauges } from './Dials.js';
+import { dropOwnPlates, makePlates } from './Plates.js';
 import { HIP_AHEAD } from '../physics/trucks.js';
 import { Mirror, Mirrors } from './Mirrors.js';
 import { WEATHER_UNIFORMS } from './Weather.js';
@@ -1324,7 +1325,7 @@ function roofFoot(map, z) {
 const UP = new THREE.Vector3(0, 1, 0);
 
 export class TruckModel {
-  /** opts.driver: who drives (game/Drivers.js), 'nobody' (yet: setDriver), or false for no one in the driver's seat (the garage). */
+  /** opts.plate: its number plate (game/plateOf.js), or null; opts.driver: who drives (game/Drivers.js), 'nobody' (yet: setDriver), or false for no one in the driver's seat (the garage). */
   constructor(spec, paintHex = 0xb5532c, opts = {}) {
     const M = shared();
     this.spec = spec;
@@ -1392,7 +1393,7 @@ export class TruckModel {
     this.layout = x;
     if (!x.ownChassis) chassis(P, M, spec, x);
     // (a road car's recovery rope goes on its tow eye: no winch bumper, no fairlead)
-    if (!spec.road) { if (x.ownBumpers) fairlead(P, M, spec, x, spec.winch || {}); else bumpers(P, M, spec, x, spec.winch || {}); }
+    if (!spec.road) { if (x.ownBumpers) { if (opts.plate !== 'off') fairlead(P, M, spec, x, spec.winch || {}); } else bumpers(P, M, spec, x, spec.winch || {}); }
     buildParts(P, M, spec, x, base, this.barMat);
     cargoParts(P, M, spec, x);
     this.lamps = [];
@@ -1432,6 +1433,11 @@ export class TruckModel {
       } else if (alloy) { const [ab, ad] = alloyGeometry(rimR, Wt); const b2 = ab.clone(), d2 = ad.clone(); for (const g of [b2, d2]) g.rotateY(Math.PI / 2); P.add(M.alloy, b2, pos); P.add(M.alloyDark, d2, pos); rg.dispose(); } else P.add(t.beadlock ? M.bead : M.steel, rg, pos);
     }
     P.build(this.body);
+    // (number plates, in a world that has its own: opts.plate, game/plateOf.js; the ones the model came with off. 'off': only that, and no winch's fairlead: for tools/plates.cjs, which measures the bare car)
+    if (opts.plate) {
+      dropOwnPlates(spec.id, this.body);
+      if (opts.plate !== 'off') this.body.add(this.plates = makePlates(spec.id, opts.plate, (m) => rimMaterial(m, { uMud: this.uniforms.uDirt, uMudTint: { value: MUD_TINT } }, 1)));
+    }
     for (const l of this.lamps) this.body.add(l);
     if (this.spareRim) this.body.add(this.spareRim);
     // this truck's own glass, so it can crack and shatter, and show the mud it picks up (glassMaterial): the windscreen
@@ -2144,7 +2150,7 @@ export class TruckModel {
     this.detail(0); this.gone = true;
     for (const L of this.light || []) for (const g of [L.mid, L.far]) if (g !== L.base && !g.userData.cached) g.dispose();
     this.mirrors?.dispose();
-    this.driver?.dispose?.();
+    this.driver?.dispose?.(); this.plates?.userData.dispose();
     this.root.traverse((o) => { if (o.geometry && !o.geometry.userData.cached) o.geometry.dispose(); });
     for (const m of [this.paint, this.top, ...this.lampMats, ...this.headMats.flat(), this.barMat, ...this.tailMats, this.revMat, this.revGlass, this.screen, ...this.glassMats]) m?.dispose();
     for (const ax of this.axles || []) for (const wm of ax.wheels) wm.tire.material.dispose();

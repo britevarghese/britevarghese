@@ -81,7 +81,7 @@ export const TRUCKS = {
     ],
     roofY: 1.98, cabZ: 0.3, noseZ: 2.06, rackZ: -0.75,
     intakePos: [-0.55, 0.95, 1.5], snorkelPos: [-0.92, 1.95, 0.5],
-    winch: { fairlead: [0, 0.72, 2.06] },
+    winch: { fairlead: [0, 0.77, 2.06] },
     // driver's eyes, the bonnet camera; hip: how far forward his hips are (z, m), in the model's own seat (its back's
     // face at hip height, measured, and 12 cm on: where it is the game's, HIP_AHEAD of his eyes, as it is built)
     eye: [0.4, 1.62, -0.2], hip: -0.15, hoodEye: [0, 1.48, 1.2],
@@ -110,7 +110,7 @@ export const TRUCKS = {
     ],
     roofY: 1.86, cabZ: 0.3, noseZ: 2.43, rackZ: -1.0,
     intakePos: [-0.55, 1.05, 1.8], snorkelPos: [-1.0, 1.85, 0.75],
-    winch: { fairlead: [0, 0.6, 2.45] },
+    winch: { fairlead: [0, 0.4, 2.45] },
     eye: [0.47, 1.6, 0.25], hip: 0.17, hoodEye: [0, 1.45, 1.5],          // driver's eyes, the bonnet camera
     drag: { cd: 0.62, area: 3.6 },
     buoyancy: 0.3,
@@ -169,7 +169,7 @@ export const TRUCKS = {
     ],
     roofY: 1.59, cabZ: 0, noseZ: 1.77, rackZ: -0.7,
     intakePos: [0.35, 0.85, 1.3], snorkelPos: [-0.85, 1.55, 0.45],
-    winch: { fairlead: [0, 0.5, 1.78] },
+    winch: { fairlead: [0, 0.41, 1.78] },
     eye: [0.41, 1.38, -0.15], hip: -0.17, hoodEye: [0, 1.25, 0.8],
     drag: { cd: 0.5, area: 2.3 },
     buoyancy: 0.34,
@@ -198,7 +198,7 @@ export const TRUCKS = {
     ],
     roofY: 1.8, cabZ: -0.3, noseZ: 2.55, rackZ: -1.95,
     intakePos: [-0.55, 1.15, 1.9], snorkelPos: [-1.0, 1.75, 0.55],
-    winch: { fairlead: [0, 0.6, 2.56] },
+    winch: { fairlead: [0, 0.55, 2.56] },
     eye: [0.42, 1.55, -0.17], hoodEye: [0, 1.45, 1.4],
     drag: { cd: 0.5, area: 3.3 },
     buoyancy: 0.28,
@@ -229,7 +229,7 @@ export const TRUCKS = {
     ],
     roofY: 1.94, cabZ: 0.1, noseZ: 2.32, rackZ: -1.0,
     intakePos: [-0.6, 1.05, 1.7], snorkelPos: [-1.0, 1.85, 0.6],
-    winch: { fairlead: [0, 0.55, 2.3] },
+    winch: { fairlead: [0, 0.43, 2.3] },
     eye: [0.41, 1.6, -0.17], hip: -0.04, hoodEye: [0, 1.42, 1.4],
     drag: { cd: 0.41, area: 3.4 },
     // (governed at 119 mph, 191 km/h: Land Rover's figure for the D350 110; 0-100 km/h in 6.4 s)
@@ -291,7 +291,7 @@ export const TRUCKS = {
     ],
     roofY: 1.9, cabZ: 0.1, noseZ: 2.36, rackZ: -1.0,
     intakePos: [-0.6, 1.1, 1.75], snorkelPos: [-0.98, 1.85, 0.7],
-    winch: { fairlead: [0, 0.58, 2.36] },
+    winch: { fairlead: [0, 0.5, 2.36] },
     eye: [0.453, 1.52, -0.04], hip: 0.1, hoodEye: [0, 1.45, 1.3],
     drag: { cd: 0.4, area: 3.3 },
     vmax: 210,
@@ -322,7 +322,7 @@ export const TRUCKS = {
     ],
     roofY: 1.84, cabZ: 0.05, noseZ: 2.29, rackZ: -1.0,
     intakePos: [-0.58, 1.05, 1.65], snorkelPos: [-0.94, 1.8, 0.62],
-    winch: { fairlead: [0, 0.56, 2.29] },
+    winch: { fairlead: [0, 0.52, 2.29] },
     eye: [0.38, 1.52, -0.19], hoodEye: [0, 1.4, 1.2],
     drag: { cd: 0.42, area: 3.05 },
     vmax: 180,
@@ -352,7 +352,7 @@ export const TRUCKS = {
     ],
     roofY: 2.0, cabZ: -0.1, noseZ: 2.87, rackZ: -2.05,
     intakePos: [-0.6, 1.3, 2.0], snorkelPos: [-1.05, 2.0, 0.95],
-    winch: { fairlead: [0, 0.75, 2.88] },
+    winch: { fairlead: [0, 0.635, 2.88] },
     eye: [0.46, 1.74, 0.5], hip: 0.53, hoodEye: [0, 1.6, 1.6],
     drag: { cd: 0.6, area: 3.7 },
     // (governed at 103 mph by Ram: Car and Driver's Hemi 2500 test; 0-60 mph in 7.2-7.7 s)
@@ -385,7 +385,7 @@ export const TRUCKS = {
     ],
     roofY: 2.55, cabZ: 1.0, noseZ: 2.57, rackZ: 1.0,
     intakePos: [-0.6, 1.2, 2.0], snorkelPos: [-0.95, 1.28, 0.4],
-    winch: { fairlead: [0, 0.8, 2.58] },
+    winch: { fairlead: [0, 0.7, 2.58] },
     eye: [0.48, 2.13, 1.1], hip: 0.81, hoodEye: [0, 1.9, 2.3],
     drag: { cd: 0.8, area: 6.2 },
     buoyancy: 0.25,
@@ -412,7 +412,7 @@ export const TRUCKS = {
     ],
     roofY: 1.93, cabZ: 0.3, noseZ: 1.88, rackZ: -0.75,
     intakePos: [0.55, 0.95, 1.35], snorkelPos: [0.88, 1.85, 0.6],        // (the snorkel up the left pillar)
-    winch: { fairlead: [0, 0.58, 1.9] },
+    winch: { fairlead: [0, 0.46, 1.9] },
     eye: [-0.38, 1.5, -0.3], hoodEye: [0, 1.38, 1.0],                   // (right-hand drive)
     drag: { cd: 0.55, area: 2.8 },
     buoyancy: 0.3,
@@ -442,7 +442,7 @@ export const TRUCKS = {
     ],
     roofY: 1.86, cabZ: 0.35, noseZ: 2.07, rackZ: -0.8,
     intakePos: [0.55, 0.95, 1.55], snorkelPos: [0.9, 1.8, 0.75],        // (the snorkel up the left pillar)
-    winch: { fairlead: [0, 0.6, 2.09] },
+    winch: { fairlead: [0, 0.47, 2.09] },
     eye: [-0.38, 1.47, -0.1], hoodEye: [0, 1.36, 1.15],                 // (right-hand drive)
     drag: { cd: 0.55, area: 3.0 },
     buoyancy: 0.3,
@@ -468,7 +468,7 @@ export const TRUCKS = {
     ],
     roofY: 1.8, cabZ: 0.3, noseZ: 2.0, rackZ: -0.75,
     intakePos: [-0.55, 1.0, 1.4], snorkelPos: [-0.9, 1.8, 0.55],
-    winch: { fairlead: [0, 0.62, 2.03] },
+    winch: { fairlead: [0, 0.49, 2.03] },
     eye: [0.37, 1.48, -0.3], hoodEye: [0, 1.36, 1.0],
     drag: { cd: 0.58, area: 3.0 },
     buoyancy: 0.3,
@@ -497,7 +497,7 @@ export const TRUCKS = {
     ],
     roofY: 1.96, cabZ: 0.45, noseZ: 2.25, rackZ: -0.9,
     intakePos: [-0.55, 1.05, 1.55], snorkelPos: [-0.95, 1.9, 0.62],
-    winch: { fairlead: [0, 0.62, 2.22] },
+    winch: { fairlead: [0, 0.55, 2.22] },
     eye: [0.38, 1.56, -0.08], hip: -0.01, hoodEye: [0, 1.45, 1.15],
     drag: { cd: 0.56, area: 3.3 },
     // (held to 100 mph, 161 km/h, on its 35-inch all-terrains)
@@ -564,7 +564,7 @@ export const TRUCKS = {
     roofY: 1.935, cabZ: -0.15, noseZ: 2.6, rackZ: -1.95,
     // (no air intake: the drive units and the battery are sealed to 32 inches of water)
     intakePos: [0.6, 0.89, 1.6], snorkelPos: [0.6, 0.89, 1.6],
-    winch: { fairlead: [0, 0.72, 2.58] },
+    winch: { fairlead: [0, 0.62, 2.58] },
     eye: [0.44, 1.68, 0.17], hip: 0.18, hoodEye: [0, 1.52, 1.25],
     drag: { cd: 0.5, area: 3.9 },
     buoyancy: 0.22,
@@ -671,7 +671,7 @@ export const TRUCKS = {
     ],
     roofY: 1.948, cabZ: -0.5, noseZ: 2.2, rackZ: -0.9,
     intakePos: [-0.6, 0.7, 1.6], snorkelPos: [-0.95, 1.9, 0.6],
-    winch: { fairlead: [0, 0.55, 2.2] },
+    winch: { fairlead: [0, 0.46, 2.2] },
     eye: [0.38, 1.66, -0.36], hoodEye: [0, 1.58, 1.3],
     drag: { cd: 0.54, area: 3.2 },
     // (governed at 210 km/h, as the W463 G 63 left the factory; 0-100 km/h in 5.4 s)

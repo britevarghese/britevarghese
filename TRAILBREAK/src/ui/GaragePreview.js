@@ -105,10 +105,10 @@ export class GaragePreview {
     canvas.addEventListener('wheel', (e) => { zoom(e.deltaY > 0 ? 1.08 : 0.93); e.preventDefault(); }, { passive: false });
   }
 
-  /** Show a truck (physics spec with a build) in a paint colour. */
-  show(spec, paint) {
+  /** Show a truck (physics spec with a build) in a paint colour (plate: with its number plate, where its world has its own). */
+  show(spec, paint, plate = null) {
     let m;
-    try { m = new TruckModel(spec, paint, { driver: this.showDriver || false }); } catch (e) { console.error('garage model:', e); return; }   // (keep the last one)
+    try { m = new TruckModel(spec, paint, { driver: this.showDriver || false, plate }); } catch (e) { console.error('garage model:', e); return; }   // (keep the last one)
     if (this.model) { this.scene.remove(this.model.root); this.model.dispose(); }
     this.model = m;
     this.scene.add(m.root);

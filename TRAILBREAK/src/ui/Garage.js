@@ -9,6 +9,7 @@ import {
 import { money } from '../game/Career.js';
 import { truckBase, truckSpec } from '../physics/trucks.js';
 import { WORLD_DEFS } from '../world/maps/world.js';
+import { plateOf } from '../game/plateOf.js';
 import { GaragePreview } from './GaragePreview.js';
 import { loadTruckAsset, truckAsset, MODEL_BODIES } from '../render/TruckAssets.js';
 
@@ -101,9 +102,10 @@ export class Garage {
    * Open the garage for a truck. Resolves with the build code to fit, or null when cancelled.
    *   truckId, code: current build; paint: hex; fitLabel: the fit button's text; note: a line by the buttons;
    *   career: the wallet; players: { n, max } in a room; nav: the side bar (in the game): picking races, map, dealer or
-   *   settings there closes the garage with navTo set to it, for the game to open; world: the world it is in, whose presets come first
+   *   settings there closes the garage with navTo set to it, for the game to open; world: the world it is in, whose
+   *   presets come first; who: whose it is, for its number plate there
    */
-  open({ truckId, code, paint = '#b5532c', fitLabel = 'Fit these parts', note = '', career = null, players = null, nav = false, world = null }) {
+  open({ truckId, code, paint = '#b5532c', fitLabel = 'Fit these parts', note = '', career = null, players = null, nav = false, world = null, who = '' }) {
     if (this.isOpen) return Promise.resolve(null);
     this.isOpen = true;
     this.base = truckBase(truckId);
@@ -112,7 +114,7 @@ export class Garage {
     this.build = decodeBuild(this.base, code || '');
     this.career = career;
     this.fitLabel = fitLabel;
-    this.stock = stockBuild(this.base); this.world = world;
+    this.stock = stockBuild(this.base); this.world = world; this.who = who;
     this.stockStats = statsOf(truckSpec(this.truckId));
     this.focus = null;
     this.navTo = null;
@@ -386,7 +388,7 @@ export class Garage {
     // builds can be the same: the Huracan's and the R8's) showed the last one's model; a new paint is only a new paint)
     const key = `${this.truckId}:${code}`;
     if (this.preview && key !== this.shown) {
-      this.preview.show(spec, this.paint); this.shown = key; this.shownPaint = this.paint;
+      this.preview.show(spec, this.paint, plateOf(`${this.who || 'Driver'} ${this.truckId}`, this.world)); this.shown = key; this.shownPaint = this.paint;
       // a model body not loaded yet: shown again when it is
       if (MODEL_BODIES.has(spec.style) && !truckAsset(spec.style)) loadTruckAsset(spec.style).then((a) => { if (a && this.isOpen) { this.shown = null; this.update(); } });
     } else if (this.preview?.model && this.paint !== this.shownPaint) {

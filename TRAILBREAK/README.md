@@ -971,6 +971,15 @@ they bite, sooner while the tyres are also turning the truck. The Bronco's ten-s
 six-speed) reads the grade: it holds its gear while a climb slows the truck, and skips straight down several gears when
 it must.
 
+### Number plates
+
+In Sunhammer, the desert, every car carries the Emirates' number plates (`src/render/Plates.js`): Dubai's, a letter and five figures
+with the city's name in Arabic and English, or Abu Dhabi's, its category in white on a red field; long or short, as the car's own
+plate space takes. The number is reckoned from the driver's name and the car (`src/game/plateOf.js`), so everybody sees the same one
+on it; mud and dust cover it as they do the car. `tools/plates.cjs` measures where they go on each car, front and back, and lists the
+plates the models came with (their makers' jokes), which come off there; the winches' fairleads moved clear of the plates. The
+lettering is drawn from outlines (`tools/plateglyphs.py`), so it needs no font.
+
 ## The sports cars
 
 Fourteen sports cars and supercars, on real 3D models (see [Credits](#credits)), for the Konkan Coast's roads and
@@ -2792,6 +2801,8 @@ desktop/                  TRAILBREAK for Windows: the app (main.js, preload.js, 
 ```
 
 ## Credits
+
+The number plates' lettering: Barlow Condensed, and three words in Noto Kufi Arabic (both SIL Open Font License 1.1).
 
 Truck models: the Mahindra Thar, "THAR 4X4" by MB_Mahesh; the Lada Niva, "Lada Niva" by Greg McKechnie; the Willys MB,
 "Willys Jeep UN" by Mateusz Woliński (jeandiz); the UAZ Hunter, "UAZ Hunter expedition" by zhe_kan; the Chevrolet K20
