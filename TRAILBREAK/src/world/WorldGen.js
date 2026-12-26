@@ -487,7 +487,7 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
   for (const [ti, tr] of M.trails.entries()) {
     const pts = trailPts[ti];
     // (a road with lanes: its width and lanes go to the renderer, for the markings)
-    trailLines.push({ name: tr.name, kind: tr.kind, points: spline(tr.points, 6), ...(tr.lanes !== undefined ? { lanes: tr.lanes, width: tr.width, ...(tr.apron ? { apron: tr.apron } : {}), ...(tr.runway ? { runway: true } : {}) } : {}), ...(tr.extend ? { extend: tr.extend } : {}), ...(tr.hard > 1 ? { hard: tr.hard } : {}) });
+    trailLines.push({ name: tr.name, kind: tr.kind, points: spline(tr.points, 6), ...(tr.lanes !== undefined ? { lanes: tr.lanes, width: tr.width, ...(tr.apron ? { apron: tr.apron } : {}), ...(tr.runway ? { runway: true } : {}), ...(tr.circuit ? { circuit: true } : {}) } : {}), ...(tr.extend ? { extend: tr.extend } : {}), ...(tr.hard > 1 ? { hard: tr.hard } : {}) });
     // (a road in the air, tr.viaduct: no bed of it on the ground, world/Highway.js)
     if (tr.viaduct) continue;
     // the trail's own grade: the ground along it, smoothed (a road more than a trail; a highway over a longer stretch,
@@ -853,10 +853,12 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
   // (in the open world, M.wornTracks: a building's pad doesn't level the bed of a track or road beside it, nor the
   // verge just off it; its yard comes up or down to the track over a bank instead. Levelled, a house's yard below a
   // track cut a step into it a truck went over the edge of)
-  const padKeep = M.wornTracks ? (idx) => (tD[idx] === 255 ? 1 : smoothstep(trailW(idx) + 0.5, trailW(idx) + 3, trailD(idx))) : () => 1;
+  // (and a highway map's roads as they are laid: a car park's level carried over the road beside it was a step in a climb)
+  const padKeep = M.wornTracks ? (idx) => (tD[idx] === 255 ? 1 : smoothstep(trailW(idx) + 0.5, trailW(idx) + 3, trailD(idx))) : M.highway ? (idx) => (tD[idx] === 255 ? 1 : smoothstep(trailW(idx) + 1, trailW(idx) + 8, trailD(idx))) : () => 1;
   for (const L of landmarks) {
     const pad = pads[L.type] || 0;
-    L.y = hAt(L.x, L.z);
+    // (a car park beside a road, however the land falls away there: level with the road)
+    L.y = L.level ? hAt(...L.level) : hAt(L.x, L.z);
     if (!pad) continue;
     const h0 = L.y;
     const ci = Math.round((L.x - GRID_ORIGIN) / RES), ck = Math.round((L.z - GRID_ORIGIN) / RES), Rr = Math.ceil((pad + 6) / RES);

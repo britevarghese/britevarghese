@@ -7,12 +7,15 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Builder, MAT } from './Builder.js';
 import { photo } from './Photos.js';
 import { LightPools } from './LightPools.js';
-import { BERM, BERM_TOP } from '../world/Highway.js';
+import { coverOf, WING } from '../world/Highway.js';
+import { Sweep, vault, facing, kerb, lean, girder, beside } from './Sweep.js';
 
 const CELL = 420, FAR = { fine: 420, plain: 2600, lamp: 1500, sign: 900 };
 const std = (color, roughness, metalness) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
 const zinc = std(0xb4babd, 0.42, 0.6), post = std(0x83898d, 0.55, 0.5), white = std(0xe4e6e4, 0.5, 0.1);
 const concrete = photo('concrete', { color: 0x9b978f, foot: 0, moss: 0.05, worn: 0.5 }), dark = photo('concrete', { color: 0x6f6d69, foot: 0, worn: 0.7 });
+// (in the tunnels: washed panels and the band over them, the doors out, what is lit green and orange day and night)
+const panel = std(0xb9beb8, 0.38, 0.05), band = std(0x1f5673, 0.45, 0.1), door = std(0x1d5a3a, 0.5, 0.2), go = std(0x0c5a2c, 0.5, 0), orange = std(0xb04a12, 0.5, 0); go.emissive.set(0x2cff7a); go.emissiveIntensity = 0.9; orange.emissive.set(0xff6a1e); orange.emissiveIntensity = 0.5;
 let tar = null, turf = null;
 /** A ground picture laid flat on what it covers: v and u in metres. */
 function groundPicture(file, size, color, rough) {
@@ -20,33 +23,12 @@ function groundPicture(file, size, color, rough) {
   t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.repeat.set(1 / size, 1 / size); m.map = t; return m;
 }
 
-/** A shape carried along a line: verts and faces gathered for one material. */
-class Sweep {
-  constructor() { this.P = []; this.N = []; this.U = []; this.I = []; }
-  /**
-   * profile: [[o, y], ...] (o m to the left of the line, y over it), each length of it a flat face looking to its right hand
-   * going along the profile; pts: [[x, y, z, tx, tz]]; back: seen from both sides.
-   */
-  add(profile, pts, { back = false } = {}) {
-    const { P, N, U, I } = this; let v = 0;
-    for (let q = 1; q < profile.length; q++) {
-      const [o0, y0] = profile[q - 1], [o1, y1] = profile[q], l = Math.hypot(o1 - o0, y1 - y0) || 1, no = (y1 - y0) / l, ny = -(o1 - o0) / l, b = P.length / 3; let s = 0;
-      pts.forEach((p, i) => {
-        if (i) s += Math.hypot(p[0] - pts[i - 1][0], p[2] - pts[i - 1][2]);
-        const lx = p[4], lz = -p[3];
-        P.push(p[0] + lx * o0, p[1] + y0, p[2] + lz * o0, p[0] + lx * o1, p[1] + y1, p[2] + lz * o1); N.push(lx * no, ny, lz * no, lx * no, ny, lz * no); U.push(v, s, v + l, s);
-        if (i) { const a = b + (i - 1) * 2; I.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); if (back) I.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
-      });
-      v += l;
-    }
-  }
-  get empty() { return !this.I.length; }
-  geometry() {
-    const g = new THREE.BufferGeometry(), n = this.P.length / 3; g.setAttribute('position', new THREE.Float32BufferAttribute(this.P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.U, 2));
-    // (what a photographed surface reads: render/Photos.js)
-    g.setAttribute('aT', new THREE.BufferAttribute(new Float32Array(n), 1)); const h = new Float32Array(n); for (let i = 0; i < n; i++) h[i] = 200; g.setAttribute('aH', new THREE.BufferAttribute(h, 1));
-    g.setIndex(this.I); g.computeBoundingSphere(); return g;
-  }
+/** What a sweep gathered, as a mesh's geometry. */
+function geometry(S) {
+  const g = new THREE.BufferGeometry(), n = S.P.length / 3; g.setAttribute('position', new THREE.Float32BufferAttribute(S.P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(S.N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(S.U, 2));
+  // (what a photographed surface reads: render/Photos.js)
+  g.setAttribute('aT', new THREE.BufferAttribute(new Float32Array(n), 1)); const h = new Float32Array(n); for (let i = 0; i < n; i++) h[i] = 200; g.setAttribute('aH', new THREE.BufferAttribute(h, 1));
+  g.setIndex(S.I); g.computeBoundingSphere(); return g;
 }
 /** Its picture's scale put into a sweep's uv (metres) for a photographed material. */
 const hung = (g, m) => { const P = m.userData.photo; if (P) { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) / P.size, u.getY(i) / P.size); } return g; };
@@ -87,21 +69,21 @@ export class HighwayView {
     const G = this.world.highway; tar ||= groundPicture('clean_asphalt_c.webp', 4, 0xffffff, 0.92); turf ||= groundPicture('grass004_c.webp', 2.6, 0xc9cdb8, 1);
     // the photographed materials' pictures asked for, by a piece of each (Builder.put)
     { const B = new Builder(); B.box(concrete, 1, 1, 1, 0, 0, 0); B.box(dark, 1, 1, 1, 0, 0, 0); }
-    yield* this.rails(G); for (const V of G.viaducts) { yield; this.bridge(V); } for (const T of G.tubes) { yield; this.tube(T); } yield; this.lamps(G.lamps); yield; this.signs(G.signs); yield; this.standing(G.signs.filter((s) => s.kind === 'chevron'));
+    yield* this.rails(G); for (const V of G.viaducts) { yield; this.bridge(V); } for (const T of G.tubes) { yield; this.tube(T); } this.streets(G.streets || []); yield; this.lamps(G.lamps); yield; this.signs(G.signs); yield; this.standing(G.signs.filter((s) => s.kind === 'chevron'));
   }
 
   // ---- the barriers, in lengths by cell
   *rails(G) {
-    const cells = new Map(), cellAt = (p) => { const k = `${Math.floor(p[0] / CELL)},${Math.floor(p[2] / CELL)}`; if (!cells.has(k)) cells.set(k, { fine: new Sweep(), plain: new Sweep(), wall: new Sweep(), fence: new Sweep(), posts: [] }); return cells.get(k); };
+    const cells = new Map(), cellAt = (p) => { const k = `${Math.floor(p[0] / CELL)},${Math.floor(p[2] / CELL)}`; if (!cells.has(k)) cells.set(k, { fine: new Sweep(), plain: new Sweep(), wall: new Sweep(), fence: new Sweep(), posts: [], stakes: [] }); return cells.get(k); };
     for (const R of G.rails) {
       const pts = withWay(R.pts), side = R.side; let i = 0;
       while (i < pts.length - 1) {
         const c = cellAt(pts[i]); let j = i + 1; while (j < pts.length - 1 && cellAt(pts[j]) === c) j++;
         const run = pts.slice(i, j + 1); // (its face looks at the road: toward -side)
-        const face = (prof) => (side > 0 ? prof.map(([o, y]) => [-o, y]) : [...prof].reverse());
+        const face = (prof) => beside(prof, side);
         if (R.kind === 'beam') { c.fine.add(face(W), run, { back: true }); c.plain.add(face([[0.04, 0.44], [0.04, 0.76]]), run, { back: true }); run.forEach((p, q) => { if (q < run.length - 1 || j === pts.length - 1) c.posts.push([p[0], p[1], p[2], Math.atan2(p[3], p[4]), side]); }); }
         else if (R.kind === 'parapet') { c.wall.add(face([[0.26, -0.5], [0.26, 0.08], [0.1, 0.34], [0.06, 1.02], [-0.14, 1.02], [-0.2, -0.5]]), run); }
-        else c.fence.add([[0.14, -0.6], [0.14, 1.05], [-0.14, 1.05], [-0.14, -0.6]].map(([o, y]) => [-o, y]), run, { back: true });
+        else { for (const y of [0.35, 0.75, 1.15]) c.fence.add([[0.03, y], [0.03, y + 0.06], [-0.03, y + 0.06], [-0.03, y], [0.03, y]], run); run.forEach((p, q) => { if (q < run.length - 1 || j === pts.length - 1) c.stakes.push([p[0], p[1], p[2], Math.atan2(p[3], p[4]), 0]); }); }
         i = j;
       }
       yield;
@@ -109,19 +91,23 @@ export class HighwayView {
     const pg = new THREE.BoxGeometry(0.1, 1.5, 0.15); pg.translate(0, 0.02, 0); const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), at = new THREE.Vector3();
     for (const c of cells.values()) {
       if (!c.fine.empty) {
-        this.part(this.mesh(c.fine.geometry(), zinc), FAR.fine); this.part(this.mesh(c.plain.geometry(), zinc, { cast: false }), FAR.plain, FAR.fine);
+        this.part(this.mesh(geometry(c.fine), zinc), FAR.fine); this.part(this.mesh(geometry(c.plain), zinc, { cast: false }), FAR.plain, FAR.fine);
         const im = new THREE.InstancedMesh(pg, post, c.posts.length); c.posts.forEach(([x, y, z, yaw, side], i) => { const lx = Math.cos(yaw), lz = -Math.sin(yaw); im.setMatrixAt(i, M.compose(at.set(x + lx * side * 0.1, y, z + lz * side * 0.1), Q.setFromAxisAngle(up, yaw), one)); }); im.computeBoundingSphere(); im.castShadow = true; this.part(im, FAR.fine);
       }
-      if (!c.wall.empty) this.part(this.mesh(hung(c.wall.geometry(), concrete), concrete), FAR.plain); if (!c.fence.empty) this.part(this.mesh(hung(c.fence.geometry(), concrete), concrete), FAR.plain); yield;
+      if (!c.wall.empty) this.part(this.mesh(hung(geometry(c.wall), concrete), concrete), FAR.plain); if (!c.fence.empty) {
+        this.part(this.mesh(geometry(c.fence), zinc, { cast: false }), FAR.fine); const sg = new THREE.CylinderGeometry(0.035, 0.035, 1.9, 6); sg.translate(0, 0.35, 0);
+        const im = new THREE.InstancedMesh(sg, post, c.stakes.length); c.stakes.forEach(([x, y, z], i) => im.setMatrixAt(i, M.compose(at.set(x, y, z), Q.identity(), one))); im.computeBoundingSphere(); this.part(im, FAR.fine);
+      }
+      yield;
     }
   }
 
   // ---- a bridge: its deck, and what carries it
   bridge(V) {
     const pts = withWay(V.pts.map(([x, z, y]) => [x, y, z])), h = V.half, S = new Sweep(), C = new Sweep(), world = this.world;
-    S.add([[h, 0], [-h, 0]], pts); this.part(this.mesh(S.geometry(), tar), FAR.plain * 2);
+    S.add([[h, 0], [-h, 0]], pts); this.part(this.mesh(geometry(S), tar), FAR.plain * 2);
     // (a box girder: the deck's edges thin, its belly narrower)
-    C.add([[-h, 0], [-h, -0.55], [-h * 0.5, -1.0], [-h * 0.42, -2.9], [h * 0.42, -2.9], [h * 0.5, -1.0], [h, -0.55], [h, 0]].reverse(), pts); this.part(this.mesh(hung(C.geometry(), concrete), concrete), FAR.plain * 2);
+    C.add(girder(h), pts); this.part(this.mesh(hung(geometry(C), concrete), concrete), FAR.plain * 2);
     const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][2] - pts[i - 1][2])); const L = cum.at(-1);
     const at = (s) => { let i = 1; while (i < pts.length - 1 && cum[i] < s) i++; const t = Math.max(0, Math.min(1, (s - cum[i - 1]) / (cum[i] - cum[i - 1] || 1))), a = pts[i - 1], b = pts[i]; return { x: a[0] + (b[0] - a[0]) * t, y: a[1] + (b[1] - a[1]) * t, z: a[2] + (b[2] - a[2]) * t, yaw: Math.atan2(b[3], b[4]) }; };
     const B = new Builder(), bed = (x, z) => world.terrain(x, z), put = (s, fn) => { const p = at(s); B.on(p.x, p.y, p.z, p.yaw, () => fn(p)); };
@@ -149,36 +135,76 @@ export class HighwayView {
     this.part(B.build({ x: 0, y: 0, z: 0 }), FAR.plain * 2);
   }
 
-  // ---- a tunnel, its cutting roofed and earthed over; or a gallery, open on the side the ground falls away
+  // ---- a tunnel through a hill, its cutting roofed and earthed over; or a gallery against the mountain, open on the side the ground falls away
   tube(T) {
-    const pts = T.pts, h = T.half, B = new Builder(), lights = [], ends = [pts[0], pts.at(-1)], world = this.world;
+    const pts = T.pts, h = T.half, B = new Builder(), lights = [], sheet = (prof, m, o = {}) => this.part(this.mesh(hung(geometry(new Sweep().add(prof, pts, o)), m), m, { cast: !!o.cast }), FAR.plain), ends = [pts[0], pts.at(-1)], way = (p) => Math.atan2(p[3], p[4]);
+    this.earth(T);
     if (T.kind === 'tunnel') {
-      const arc = []; for (let i = 0; i <= 14; i++) { const a = Math.PI * i / 14; arc.push([-Math.cos(a) * h, 2.6 + 4.1 * Math.sin(a) ** 0.8]); } const inside = [[-h, -0.4], ...arc, [h, -0.4]];
-      const S = new Sweep(); S.add(inside.slice().reverse().map(([o, y]) => [o, y]), pts); const g = S.geometry(); this.part(this.mesh(hung(g, dark), dark, { cast: false }), FAR.plain);
-      // the earth over it, down to the ground either side
-      const prof = [-1, -0.8, -0.55, -0.3, 0, 0.3, 0.55, 0.8, 1], E = new Sweep(), lines = prof.map((q) => pts.map((p) => { const o = q * (h + BERM), x = p[0] + p[4] * o, z = p[2] - p[3] * o, k = Math.min(1, (1 - Math.abs(q)) / 0.62), top = p[1] + BERM_TOP; return [x, Math.abs(q) === 1 ? world.terrain(x, z) - 0.3 : Math.max(world.terrain(x, z) + 0.05, top * k * k * (3 - 2 * k) + world.terrain(x, z) * (1 - k * k * (3 - 2 * k))), z]; }));
-      const b = 0; lines.forEach((l) => l.forEach((p) => { E.P.push(...p); E.N.push(0, 1, 0); E.U.push(p[0], p[2]); })); const n = pts.length; for (let a = 0; a < prof.length - 1; a++) for (let i = 0; i < n - 1; i++) { const q = b + a * n + i; E.I.push(q, q + 1, q + n, q + 1, q + n + 1, q + n); }
-      const e = E.geometry(); e.computeVertexNormals(); if (e.attributes.normal.getY(0) < 0) { const I = e.index; for (let i = 0; i < I.count; i += 3) { const s = I.getX(i); I.setX(i, I.getX(i + 1)); I.setX(i + 1, s); } e.computeVertexNormals(); } this.part(this.mesh(e, turf), FAR.plain);
-      // its faces: the shape of the earth less the mouth, and a ring round the mouth
+      const n = pts.length - 1, arc = vault(h).slice(1, -1);
+      // inside: the vault, and up to the height of a lorry its clean panels, a band along the top of them; a kerb to walk on; the cables' tray under the crown
+      sheet(vault(h), dark); for (const side of [-1, 1]) { sheet(facing(side, h - 0.05, 0.2, 2.55), panel); sheet(facing(side, h - 0.06, 2.4, 2.62), band); sheet(kerb(side, h - 0.62, h, 0.2), concrete); }
+      for (const p of pts) B.on(p[0], p[1], p[2], way(p), () => { for (const side of [-1, 1]) B.box(MAT.rubber, 0.03, 2.2, 0.03, side * (h - 0.05), 1.3, 0); });
+      sheet([[-0.34, 6.5], [-0.34, 6.36], [0.34, 6.36], [0.34, 6.5]], post);
+      for (let i = 2; i < n; i += 2) { const p = pts[i]; for (const o of [-2.7, 2.7]) lights.push([p[0] + p[4] * o, p[1] + 6.24, p[2] - p[3] * o, way(p)]); }
+      // two by two the fans that move its air; and by turns on either wall a way out, lit green, and a telephone, orange
+      for (let i = 12; i < n - 8; i += 20) B.on(pts[i][0], pts[i][1], pts[i][2], way(pts[i]), () => { for (const o of [-6.1, 6.1]) { B.cyl(post, 0.52, 0.52, 3.2, o, 5.2, 0, 14, Math.PI / 2); for (const e of [-1, 1]) { B.cyl(MAT.steel, 0.58, 0.58, 0.3, o, 5.2, e * 1.55, 14, Math.PI / 2); B.cyl(MAT.rubber, 0.44, 0.44, 0.04, o, 5.2, e * 1.71, 14, Math.PI / 2); B.box(MAT.steel, 0.08, 0.5, 0.08, o - 0.3, 5.86, e * 0.9); B.box(MAT.steel, 0.08, 0.5, 0.08, o + 0.3, 5.8, e * 0.9); } } });
+      for (let i = 9, k = 0; i < n - 5; i += 13, k++) { const side = k % 2 ? 1 : -1, p = pts[i], out = !(k % 4 > 1); B.on(p[0], p[1], p[2], way(p), () => { const x = side * (h - 0.12); if (out) { B.box(MAT.steel, 0.1, 2.3, 1.5, x, 1.35, 0); B.box(door, 0.1, 2.1, 1.2, x - side * 0.03, 1.27, 0); B.box(MAT.brass, 0.05, 0.05, 0.5, x - side * 0.1, 1.25, 0); } else { B.box(orange, 0.24, 1.1, 0.75, x, 1.45, 0); B.box(MAT.rubber, 0.04, 0.5, 0.45, x - side * 0.13, 1.5, 0); } B.box(out ? go : orange, 0.34, 0.42, 0.95, x - side * 0.12, 2.95, 0); }); }
       ends.forEach((p, k) => {
-        const out = new THREE.Shape(), face = lines.map((l) => l[k ? l.length - 1 : 0]); out.moveTo(-(h + BERM), face[0][1] - p[1] - 1); face.forEach((f, i) => out.lineTo(prof[i] * (h + BERM), f[1] - p[1] + 0.7)); out.lineTo(h + BERM, face.at(-1)[1] - p[1] - 1); out.lineTo(h, -1); out.lineTo(-h, -1);
-        const s = new THREE.Shape(); face.forEach((f, i) => (i ? s.lineTo(prof[i] * (h + BERM), f[1] - p[1] + 0.7) : s.moveTo(prof[i] * (h + BERM), f[1] - p[1] + 0.7))); s.lineTo(h + BERM, face.at(-1)[1] - p[1] - 1.5); s.lineTo(h, -1.5); for (const [o, y] of [...arc].reverse()) s.lineTo(o, y); s.lineTo(-h, -1.5); s.lineTo(-(h + BERM), face[0][1] - p[1] - 1.5);
-        const fg = new THREE.ExtrudeGeometry(s, { depth: 0.6, bevelEnabled: false }); delete fg.parameters; const yaw = Math.atan2(p[3], p[4]), rim = 0.55;
-        // (its frame's x is to the left of the way it runs)
-        B.on(p[0], p[1], p[2], yaw, () => { B.put(concrete, fg, 0, 0, k ? -0.1 : -0.5); for (let i = 1; i < arc.length; i++) B.beam(white, rim, 1.0, [arc[i - 1][0] * 1.02, arc[i - 1][1] + 0.2, k ? 0.5 : -0.5], [arc[i][0] * 1.02, arc[i][1] + 0.2, k ? 0.5 : -0.5], 0); });
+        // its faces: the shape of the earth less the mouth; a coping along the top; a ring round the mouth; walls that hold the cutting's sides back
+        const C = T.cover, face = C.off.map((o, i) => [o, C.rows[k ? C.rows.length - 1 : 0][i] - p[1]]), s = new THREE.Shape(); face.forEach(([o, y], i) => (i ? s.lineTo(o, y + 0.8) : s.moveTo(o, y + 0.8))); s.lineTo(face.at(-1)[0], -1.5); s.lineTo(h, -1.5); for (const [o, y] of [...arc].reverse()) s.lineTo(o, y); s.lineTo(-h, -1.5); s.lineTo(face[0][0], -1.5); s.closePath();
+        const ring = new THREE.Shape(), wide = arc.map(([o, y]) => [o * (1 + 0.75 / h), y + 0.62 * Math.max(0, (y - 2.6) / 4.1)]); ring.moveTo(-h - 0.75, -0.4); for (const [o, y] of wide) ring.lineTo(o, y); ring.lineTo(h + 0.75, -0.4); ring.lineTo(h, -0.4); for (const [o, y] of [...arc].reverse()) ring.lineTo(o, y); ring.lineTo(-h, -0.4); ring.closePath();
+        const solid = (q, depth) => { const g = new THREE.ExtrudeGeometry(q, { depth, bevelEnabled: false }); delete g.parameters; return g; }, out = k ? 1 : -1;
+        // (its frame's x is to the left of the way it runs; out: away from the tunnel)
+        B.on(p[0], p[1], p[2], way(p), () => {
+          B.put(concrete, solid(s, 0.7), 0, 0, k ? -0.1 : -0.6); B.put(white, solid(ring, 1.1), 0, 0, k ? 0.1 : -1.2);
+          for (let i = 1; i < face.length; i++) B.beam(concrete, 1.15, 0.34, [face[i - 1][0], face[i - 1][1] + 0.9, out * 0.3], [face[i][0], face[i][1] + 0.9, out * 0.3], 0);
+          for (const side of [-1, 1]) { const x = side * (h + 1.5), hi = 6.2, lo = 1.5, L = WING; const w = new THREE.Shape(); w.moveTo(0, -1.5); w.lineTo(0, hi); w.lineTo(L, lo); w.lineTo(L, -1.5); w.closePath(); const g = solid(w, 0.5); g.rotateY(-Math.PI / 2 * out); B.put(concrete, g, x + 0.25 * out, 0, out * 0.4); B.beam(concrete, 0.75, 0.24, [x, hi + 0.1, out * 0.4], [x, lo + 0.1, out * (L + 0.5)], 0); }
+          // (over the lanes that go in: a green arrow each)
+          for (const o of [3, 6.6]) { const x = out > 0 ? o : -o; B.box(MAT.rubber, 0.95, 0.95, 0.2, x, 5.35, out * 1.45); for (const [a, b] of [[[0, 0.3], [0, -0.34]], [[0, -0.34], [-0.26, -0.06]], [[0, -0.34], [0.26, -0.06]]]) B.beam(go, 0.1, 0.05, [x + a[0], 5.35 + a[1], out * 1.57], [x + b[0], 5.35 + b[1], out * 1.57], 0); }
+        });
+        this.name(T.name, `${Math.round(T.pts.length * 4 / 10) * 10} m`, p[0] + p[3] * out * 0.75, p[1] + Math.min(8.35, Math.max(...face.slice(3, -3).map((q) => q[1])) - 0.2), p[2] + p[4] * out * 0.75, way(p) + (k ? 0 : Math.PI));
       });
-      for (let i = 2; i < pts.length - 1; i += 2) { const p = pts[i]; for (const o of [-2.6, 2.6]) lights.push([p[0] + p[4] * o, p[1] + 6.28, p[2] - p[3] * o, Math.atan2(p[3], p[4])]); }
     } else {
-      const o = T.open, wall = -o, S = new Sweep(), H = 6.4, prof = [[wall * h, -0.5], [wall * h, H], [o * (h + 1.2), H - 0.5]];
-      S.add(o > 0 ? prof.map((q) => q).reverse() : prof, pts); this.part(this.mesh(hung(S.geometry(), dark), dark, { cast: false }), FAR.plain);
-      const R = new Sweep(), top = [[wall * (h + 1.6), 4.2], [wall * (h + 0.6), H + 1.1], [o * (h + 1.9), H + 0.25], [o * (h + 1.9), H - 0.55], [o * (h + 1.2), H - 0.5]]; R.add(o > 0 ? top.slice().reverse().map((q) => q) : top, pts, { back: true }); this.part(this.mesh(hung(R.geometry(), concrete), concrete), FAR.plain);
-      const P = new Sweep(), curb = [[o * (h - 0.18), -0.4], [o * (h - 0.18), 1.02], [o * (h + 0.3), 1.02], [o * (h + 0.3), -3]]; P.add(o > 0 ? curb.slice().reverse() : curb, pts, { back: true }); this.part(this.mesh(hung(P.geometry(), concrete), concrete), FAR.plain);
-      for (let i = 0; i < pts.length; i += 2) { const p = pts[i]; B.on(p[0], p[1], p[2], Math.atan2(p[3], p[4]), () => { B.box(concrete, 0.7, H + 2, 0.55, o * (h + 0.55), (H - 2) / 2 + 0.2, 0); B.beam(concrete, 0.5, 0.75, [wall * h, H - 0.4, 0], [o * (h + 1.1), H - 0.8, 0], 0); }); }
-      for (const p of ends) B.on(p[0], p[1], p[2], Math.atan2(p[3], p[4]), () => { B.box(concrete, 1.8, H + 2, 0.8, wall * (h + 0.75), H / 2, 0); });
-      for (let i = 2; i < pts.length - 1; i += 4) { const p = pts[i]; lights.push([p[0] + p[4] * wall * (h - 1.6), p[1] + H - 0.95, p[2] - p[3] * wall * (h - 1.6), Math.atan2(p[3], p[4])]); }
+      const o = T.open, wall = -o, H = 6.4;
+      sheet(lean(h, H, o), dark); sheet(facing(wall, h - 0.05, 0.9, 1.15), band); sheet(kerb(wall, h - 0.6, h, 0.2), concrete);
+      const top = [[wall * (h + 1.6), 4.2], [wall * (h + 0.6), H + 1.1], [o * (h + 1.9), H + 0.25], [o * (h + 1.9), H - 0.55], [o * (h + 1.2), H - 0.5]]; sheet(o > 0 ? top.slice().reverse() : top, concrete, { back: true, cast: true });
+      const curb = [[o * (h - 0.18), -0.4], [o * (h - 0.18), 1.02], [o * (h + 0.3), 1.02], [o * (h + 0.3), -3]]; sheet(o > 0 ? curb.slice().reverse() : curb, concrete, { back: true, cast: true });
+      for (let i = 0; i < pts.length; i += 2) { const p = pts[i]; B.on(p[0], p[1], p[2], way(p), () => { B.box(concrete, 0.7, H + 2, 0.55, o * (h + 0.55), (H - 2) / 2 + 0.2, 0); B.beam(concrete, 0.5, 0.75, [wall * h, H - 0.4, 0], [o * (h + 1.1), H - 0.8, 0], 0); B.box(concrete, 0.4, H, 0.5, wall * (h - 0.1), H / 2 - 0.2, 0); }); }
+      ends.forEach((p, k) => {
+        // (its ends: the face of the earth behind its wall, a coping on it)
+        const C = T.cover, face = C.off.map((q, i) => [q, C.rows[k ? C.rows.length - 1 : 0][i] - p[1]]).filter(([q]) => q * wall > h - 0.5).sort((a, b) => a[0] - b[0]), q = new THREE.Shape(), a = face[0], b = face.at(-1); q.moveTo(a[0], -2); face.forEach(([x, y]) => q.lineTo(x, y + 0.5)); q.lineTo(b[0], -2); q.closePath();
+        const g = new THREE.ExtrudeGeometry(q, { depth: 0.6, bevelEnabled: false }); delete g.parameters; const out = k ? 1 : -1;
+        B.on(p[0], p[1], p[2], way(p), () => { B.put(concrete, g, 0, 0, k ? -0.2 : -0.4); for (let i = 1; i < face.length; i++) B.beam(concrete, 0.9, 0.28, [face[i - 1][0], face[i - 1][1] + 0.58, out * 0.1], [face[i][0], face[i][1] + 0.58, out * 0.1], 0); B.box(white, 0.5, 1.5, 0.12, wall * (h + 0.3), 1.0, out * 0.5); });
+        if (T.name) this.name(T.name, '', p[0] + p[3] * out * 0.6, p[1] + H + 0.95, p[2] + p[4] * out * 0.6, way(p) + (k ? 0 : Math.PI));
+      });
+      for (let i = 2; i < pts.length - 1; i += 4) { const p = pts[i]; lights.push([p[0] + p[4] * wall * (h - 1.6), p[1] + H - 0.95, p[2] - p[3] * wall * (h - 1.6), way(p)]); }
     }
     for (const [x, y, z, yaw] of lights) B.on(x, y, z, yaw, () => { B.box(MAT.steel, 0.34, 0.1, 1.7, 0, 0.06, 0); B.box(MAT.tube, 0.24, 0.05, 1.6, 0, 0, 0); });
-    const g = B.build({ x: 0, y: 0, z: 0 }); this.part(g, FAR.plain);
+    this.part(B.build({ x: 0, y: 0, z: 0 }), FAR.plain);
+  }
+  /** A town's streets: tarmac from kerb to kerb, a hair over the ground. */
+  streets(list) {
+    if (!list.length) return; const S = new Sweep(), K = new Sweep();
+    for (const { half: h, pts } of list) {
+      // (across it as the ground lies: the town is on a slope)
+      const cols = [h, h / 2, 0, -h / 2, -h], at = (p, o) => this.world.terrain(p[0] + p[4] * o, p[2] - p[3] * o), b = S.P.length / 3;
+      pts.forEach((p, i) => cols.forEach((o, k) => { S.P.push(p[0] + p[4] * o, at(p, o) + 0.045, p[2] - p[3] * o); S.N.push(0, 1, 0); S.U.push(o, i * 4); if (i && k) { const a = b + (i - 1) * 5 + k - 1; S.I.push(a, a + 1, a + 5, a + 1, a + 6, a + 5); } }));
+      for (const s of [-1, 1]) K.add(s > 0 ? [[0.2, -0.2], [0.2, 0.12], [0, 0.12], [0, -0.2]] : [[0, -0.2], [0, 0.12], [-0.2, 0.12], [-0.2, -0.2]], pts.map((p) => [p[0] + p[4] * h * s, at(p, h * s) + 0.03, p[2] - p[3] * h * s, p[3], p[4]]));
+    }
+    this.part(this.mesh(geometry(S), tar, { cast: false }), FAR.plain); this.part(this.mesh(hung(geometry(K), concrete), concrete, { cast: false }), FAR.sign);
+  }
+  /** The earth on a tunnel or against a gallery (world/Highway.js coverOf). */
+  earth(T) {
+    const { off, rows } = T.cover ||= coverOf(T, (x, z) => this.world.terrain(x, z)), n = off.length, P = [], U = [], I = [];
+    T.pts.forEach((p, i) => off.forEach((o, k) => { P.push(p[0] + p[4] * o, rows[i][k], p[2] - p[3] * o); U.push(p[0] + p[4] * o, p[2] - p[3] * o); if (i && k) { const a = (i - 1) * n + k - 1, b = i * n + k - 1; I.push(a, b, a + 1, a + 1, b, b + 1); } }));
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); g.computeBoundingSphere();
+    // (a sheet, not a solid: its shade is cast by its upper side)
+    turf.shadowSide = THREE.DoubleSide; this.part(this.mesh(g, turf), FAR.plain);
+  }
+  /** A name in letters on a dark board, over a way in: its face to those who come (yaw: the way it looks). */
+  name(text, more, x, y, z, yaw) {
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 128; const q = c.getContext('2d'); q.fillStyle = '#17303f'; q.fillRect(0, 0, 1024, 128); q.strokeStyle = '#eef2ee'; q.lineWidth = 5; q.strokeRect(8, 8, 1008, 112); q.fillStyle = '#f3f5f1'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.font = '700 84px "Barlow Condensed", "Arial Narrow", Arial, sans-serif'; q.fillText(`${text.toUpperCase()}${more ? `   ${more}` : ''}`, 512, 69);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.Mesh(new THREE.BoxGeometry(9.2, 1.15, 0.12), [post, post, post, post, new THREE.MeshStandardMaterial({ map: t, roughness: 0.55 }), post]); m.position.set(x, y, z); m.rotation.y = yaw; m.castShadow = true; m.updateMatrixWorld(true); this.part(m, FAR.sign * 1.6);
   }
 
   // ---- the lamps: a tapering pole, an arm out over the road, a flat head

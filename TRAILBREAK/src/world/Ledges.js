@@ -140,6 +140,26 @@ function contour(U, G, n, L, minSlope) {
   return lines;
 }
 
+/**
+ * A block laid along its bed: every point of it at the height the bed's lip has there, on the face at that height, and its line evened out.
+ * (Traced through a grid of 2 m up a face three times as steep, its height came out up or down by a metre from one point to the next: a
+ * zigzag of a slab across the wall.)
+ */
+function lay(s, spec, L) {
+  const P = s.pts, O = s.out, n = P.length / 3;
+  for (let j = 0; j < n; j++) {
+    const x = P[3 * j], z = P[3 * j + 2], y0 = P[3 * j + 1]; let y = y0;
+    for (let i = 0; i < 4; i++) { const u = spec.bed(x, z, y); y -= (u - L) / Math.max(1e-3, spec.bed(x, z, y + 1) - u); }
+    y = Math.max(y0 - 3, Math.min(y0 + 3, y)); const d = Math.max(-1.2, Math.min(1.2, (y0 - y) / s.sl[j]));
+    P[3 * j] = x + O[2 * j] * d; P[3 * j + 1] = y; P[3 * j + 2] = z + O[2 * j + 1] * d;
+  }
+  for (let pass = 0; pass < 3; pass++) {
+    const p = P.slice(), o = O.slice(); for (let j = 1; j < n - 1; j++) { for (let c = 0; c < 3; c++) P[3 * j + c] = (p[3 * j - 3 + c] + 2 * p[3 * j + c] + p[3 * j + 3 + c]) / 4; for (let c = 0; c < 2; c++) O[2 * j + c] = (o[2 * j - 2 + c] + 2 * o[2 * j + c] + o[2 * j + 2 + c]) / 4; }
+    for (let c = 0; c < 2; c++) { O[c] = (o[c] + o[2 + c]) / 2; O[2 * n - 2 + c] = (o[2 * n - 2 + c] + o[2 * n - 4 + c]) / 2; }
+  }
+  for (let j = 0; j < n; j++) { const l = Math.hypot(O[2 * j], O[2 * j + 1]) || 1; O[2 * j] /= l; O[2 * j + 1] /= l; }
+}
+
 /** A traced line of wall cut into blocks at its joints: each a strip of points along the face, with its jut. */
 function blocks(world, pts, lv, li, bed, spec, nearTrack) {
   const base = (world.terrainBase || world.terrain).bind(world);
@@ -157,7 +177,7 @@ function blocks(world, pts, lv, li, bed, spec, nearTrack) {
   const at = (x, z, k) => hash2(Math.floor(x * 2), Math.floor(z * 2), seed + k);
   const nextJoint = (x, z) => lv.block[0] + (lv.block[1] - lv.block[0]) * at(x, z, 0);
   let cur = null, arc = 0, jointAt = nextJoint(...even[0]) * at(...even[0], 3);
-  const close = () => { if (cur && !cur.skip && cur.pts.length >= 9) { delete cur.skip; out.push(cur); } cur = null; };
+  const close = () => { if (cur && !cur.skip && cur.pts.length >= 9) { delete cur.skip; lay(cur, spec, bed + lv.at); out.push(cur); } cur = null; };
   const add = (x, z, gx, gz, sl) => { cur.pts.push(x, world.terrain(x, z), z); cur.out.push(-gx / sl, -gz / sl); cur.sl.push(sl); };
   for (let j = 0; j < even.length; j++) {
     const [x, z] = even[j];

@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { HASH21 } from './ShaderHash.js';
 import { inLengths } from './Lengths.js';
 import { roadLine, SQUARE_CLIP } from './RoadMarkings.js';
+import { SURFACE } from '../physics/Surfaces.js';
 
 const STEP = 2;                                   // (m along a road between the strip's rows)
 const OVER = 0.7;                                 // (m past the tarmac's edge it reaches, for the crumbling edge)
@@ -47,7 +48,7 @@ export class RoadWear {
       yield;
       const { P, S } = roadLine(r, STEP);
       // (a runway: its length where a road has its lanes, negative)
-      const W = r.width, L = S[S.length - 1], lanes = r.runway ? -L : r.lanes, ap = r.apron || 0, over = world.map.highway ? 2.6 : OVER;
+      const W = r.width, L = S[S.length - 1], lanes = r.runway ? -L : r.lanes, ap = r.apron || 0, air = world.highway?.viaducts.some((V) => V.name === r.name), over = air ? 0.85 : world.map.highway ? 2.6 : OVER;
       // the mud's sources along this road: its verge puddles (on their side), and a field gate every few hundred metres
       const src = [];
       if (!r.runway && r.lanes && !world.map.highway) {
@@ -85,9 +86,11 @@ export class RoadWear {
         const rx = -tz, rz = tx;                                       // (to the right, the way the road runs)
         for (const v of cols) {
           const x = P[i][0] + rx * v, z = P[i][1] + rz * v;
-          pos.push(x, H(x, z), z);
+          // (on a bridge no lower than its deck: off its edge there is only what is under it)
+          pos.push(x, air ? Math.max(H(x, z), H(P[i][0], P[i][1]) - 0.4) : H(x, z), z);
           road.push(S[i], v, W, lanes);
-          mud.push(mudAt(S[i], v));
+          // (tarmac beyond its edge, a forecourt or another road: no edge there, nor grit across the way in)
+          const e = W + ap + 3.6; mud.push(world.map.highway && Math.abs(v) >= W - 1 && world.surfaceId(P[i][0] + rx * e * Math.sign(v), P[i][1] + rz * e * Math.sign(v)) === SURFACE.ROAD ? -1 : mudAt(S[i], v));
         }
       }
       const C = cols.length;
@@ -146,14 +149,18 @@ float rf(vec2 p) { return 0.5 * rn(p) + 0.3 * rn(p * 2.07) + 0.2 * rn(p * 4.31);
 vec3 pc = vec3(0.0); float pa = 0.0, pr = 0.0;
 {
   vec2 w = vWPos.xz;
-  float s = vRoad.x, v = vRoad.y, W = vRoad.z, lanes = vRoad.w, av = abs(v);
+  // (half its width and its lanes are the same all along a road, but not to the last bit from one pixel to the next: as they came, what
+  // is told by a hash of them, whether there is a patch here, was so for one pixel and not for its neighbour, a speckle over the lane)
+  float s = vRoad.x, v = vRoad.y, W = floor(vRoad.z * 20.0 + 0.5) / 20.0, lanes = floor(vRoad.w + 0.5), av = abs(v);
   // how fine a detail still shows here (the size of a pixel on the road, m): finer detail fades out with distance
   float px = max(fwidth(s), fwidth(v));
   float fine = 1.0 - smoothstep(0.03, 0.12, px), mid = 1.0 - smoothstep(0.12, 0.5, px);
   // where the tarmac ends: a ragged, crumbling edge
   float ap = uFast * (W > 6.0 ? 2.0 : 1.2);
   float edge = W + ap + (rn(w * 1.3) - 0.5) * 0.45 + (rn(w * 4.7) - 0.5) * 0.18 * mid;
-  float paved = 1.0 - smoothstep(edge - 0.04, edge + 0.04, av);
+  // (vMud under nothing: more tarmac beyond the edge)
+  float on = smoothstep(-0.25, -0.75, vMud);
+  float paved = max(1.0 - smoothstep(edge - 0.04, edge + 0.04, av), on);
   // the asphalt's age: bleached pale by the sun in places, fresher and darker in others
   float tone = rf(w / 14.0);
   LAY(vec3(0.15, 0.142, 0.128), smoothstep(0.55, 0.85, tone) * 0.3 * paved, 0.93);
@@ -180,7 +187,10 @@ vec3 pc = vec3(0.0); float pa = 0.0, pr = 0.0;
     // cracks: across the road every so often, wandering, and a web of them along the edges, all filled with tar
     float cj = floor(s / 9.0), cs = cj * 9.0 + rh(vec2(cj, 2.0 * W)) * 9.0 + sin(v * 1.7 + cj) * 0.35;
     float across = step(rh(vec2(cj, W + 5.0)), 0.45) * (1.0 - smoothstep(0.015, 0.04, abs(s - cs))) * step(av, W - 0.3 - rh(vec2(cj, 9.0)) * W);
-    float web = (1.0 - smoothstep(0.012, 0.035, abs(rn(w * 1.9) - 0.5))) * smoothstep(W - 1.7, W - 0.7, av);
+    // (along the edges one that runs with the road, wandering, here and gone, and a short one off it now and then: a web of closed rings, as it
+    // was, looks drawn by hand)
+    float along = abs(av - (W - 0.75) - 0.7 * (rn(vec2(s * 0.21, v > 0.0 ? 3.7 : 11.2)) - 0.5) - 0.14 * (rn(vec2(s * 1.7, 5.1)) - 0.5)), off = abs(s - (floor(s / 4.0) + 0.2 + 0.6 * rh(vec2(floor(s / 4.0), v > 0.0 ? 2.0 : 6.0))) * 4.0 + 0.3 * sin(av * 3.1));
+    float web = max(1.0 - smoothstep(0.012, 0.032, along), (1.0 - smoothstep(0.012, 0.03, off)) * step(W - 1.5, av) * step(av, W + 0.3) * step(0.6, rh(vec2(floor(s / 4.0), v > 0.0 ? 8.0 : 4.0)))) * smoothstep(0.52, 0.62, rn(vec2(s * 0.045, v > 0.0 ? 1.3 : 7.9)));
     // (weathered sealant, dull: a glossier one mirrors the sky at a low angle, and the black lines read as white)
     LAY(vec3(0.002), max(across, web) * 0.7 * fine * paved, 0.75);
   } else if (lanes < -0.5) {
@@ -190,7 +200,7 @@ vec3 pc = vec3(0.0); float pa = 0.0, pr = 0.0;
     LAY(vec3(0.002), td * streak * 0.75, 0.6);
   }
   // red earth washed and blown onto the tarmac's edge, and beyond it the crumbled edge itself
-  float dust = smoothstep(W + ap - 1.4 - 0.6 * rn(w * 0.7), edge, av) * (0.45 + 0.55 * rn(w * 2.1));
+  float dust = smoothstep(W + ap - 1.4 - 0.6 * rn(w * 0.7), edge, av) * (0.45 + 0.55 * rn(w * 2.1)) * (1.0 - on);
   LAY(mix(vec3(0.16, 0.085, 0.045), vec3(0.13, 0.115, 0.092), uFast), dust * mix(0.55, 0.32, uFast), 0.96);
   LAY(mix(vec3(0.11, 0.06, 0.035), vec3(0.1, 0.086, 0.066), uFast), (1.0 - paved) * mix(0.65 + 0.35 * rn(w * 3.0), smoothstep(edge + 1.5 + 1.0 * rn(w * 0.9), edge + 0.7, av), uFast), 0.97);
   // (a highway's: gravel, its stones light and dark)

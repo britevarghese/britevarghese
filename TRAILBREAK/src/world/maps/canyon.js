@@ -59,6 +59,11 @@ const floorHalf = (s) => lerp(lerp(190, 125, smoothstep(0.02, 0.24, s)), 160, sm
 export const CREEK = { pts: [[372, 228], [384, 300], [370, 380], [400, 450]], half: 22, wall: 24, rise: 8, pool: 26 };
 export const RED_POOL = { pts: [[72, -14], [52, -150], [92, -288], [58, -414]], half: 34, wall: 32, rise: 7, pool: 38 };
 const SIDES = [CREEK, RED_POOL].map((c) => ({ ...c, len: lineLength(c.pts) }));
+// (how high a side canyon's floor stands ns m up it: rising to its pool, level round that; and the water: the creek down in its channel, the
+// pool a hand under the floor round it. It stood a third of a metre over that floor before: its water ended in the air, in straight-sided
+// triangles, and fell off to the creek in one flat step)
+const HEAD = 0.86, floorUp = (c, ns) => { const t = Math.min(ns / c.len, HEAD); return c.f0 + c.rise * t + 0.3 * fbm(ns / 12, 0.1, 2, SEED + 13) * smoothstep(HEAD, HEAD - 0.1, ns / c.len); };
+const creekUp = (c, ns) => floorUp(c, ns) - 0.2;
 /** The pools at the heads of the side canyons: [x, z, r]. */
 export const POOLS = SIDES.map((c) => [...c.pts[c.pts.length - 1], c.pool]);
 
@@ -107,7 +112,7 @@ export function canyonGround(x, z) {
     const n = lineNear(c.pts, x, z), nd = n.d, ns = n.s;
     if (nd > c.half + c.wall + 30) continue;
     // (the creek's channel down the middle: a couple of metres wide, half a metre down)
-    const t = ns / c.len, sf = c.f0 + c.rise * t + 0.3 * fbm(ns / 12, 0.1, 2, SEED + 13) - 0.55 * smoothstep(4.5, 1.5, nd);
+    const t = ns / c.len, sf = floorUp(c, ns) - 0.55 * smoothstep(4.5, 1.5, nd);
     const dd = nd + 3 * fbm(x / 20, z / 20, 2, SEED + 14);
     // (wider at the head, round the pool: a bowl a metre and a half deep under the dry fall)
     const hw = c.half + (c.pool - c.half) * smoothstep(0.82, 1, t), [px, pz] = c.pts[c.pts.length - 1];
@@ -389,16 +394,16 @@ export const CANYON = stretch({
     // low spots
     water({ K, setWater, hAt, cellOf, trailD, trailW, waterRes }) {
       for (const c of SIDES) {
-        const [px, pz] = c.pts[c.pts.length - 1], top = c.f0 + c.rise;
+        const [px, pz] = c.pts[c.pts.length - 1], top = creekUp(c, c.len);
         let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
         for (const [x, z] of c.pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
         for (let x = Math.floor((x0 - c.pool) / waterRes) * waterRes; x <= x1 + c.pool; x += waterRes) {
           for (let z = Math.floor((z0 - c.pool) / waterRes) * waterRes; z <= z1 + c.pool; z += waterRes) {
             const pd = hyp(x - px, z - pz);
-            if (pd < c.pool * 0.82) { setWater(x, z, top + 0.34); continue; }
+            if (pd < c.pool * 0.95) { setWater(x, z, top); continue; }
             // (the creek in its channel, knee deep at the middle)
             const n = lineNear(c.pts, x, z), nd = n.d, ns = n.s;
-            if (nd < 3.5) setWater(x, z, c.f0 + c.rise * ns / c.len + 0.05);
+            if (nd < 4.5) setWater(x, z, creekUp(c, ns));
           }
         }
       }

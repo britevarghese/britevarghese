@@ -7,7 +7,7 @@ import { HASH21 } from './ShaderHash.js';
 import { inLengths } from './Lengths.js';
 import { spline } from '../world/WorldGen.js';
 
-const WHITE = [0.86, 0.86, 0.82], YELLOW = [0.85, 0.62, 0.12];
+const WHITE = [0.86, 0.86, 0.82], YELLOW = [0.85, 0.62, 0.12], RED = [0.62, 0.05, 0.04];
 const STEP = 1.5;                       // (m along a road between the strips' corners)
 
 /**
@@ -86,6 +86,12 @@ export class RoadMarkings {
         // the threshold bars at each end: stripes along the runway, across most of its width
         for (let k = -6; k <= 6; k++) { if (!k) continue; const o = k * (W - 2) / 6.5; line(P, S, o, 0.7, WHITE, null, 6, 36); line(P, S, o, 0.7, WHITE, null, L - 36, L - 6); }
         continue;
+      }
+      // (a circuit's kerbs, red and white by turns, where it bends)
+      if (r.circuit) {
+        const bend = P.map((p, i) => { const a = P[Math.max(0, i - 4)], b = P[Math.min(P.length - 1, i + 4)], u = Math.atan2(p[0] - a[0], p[1] - a[1]), v = Math.atan2(b[0] - p[0], b[1] - p[1]), d = Math.atan2(Math.sin(v - u), Math.cos(v - u)); return Math.abs(d) / (4 * STEP); });
+        const near = bend.map((_, i) => { for (let q = -6; q <= 6; q++) if (bend[i + q] > 0.006) return true; return false; }), T = S.map((s) => s + 2.4); let i0 = -1;
+        for (let i = 0; i <= P.length; i++) { if (near[i] && i0 < 0) i0 = i; if (!near[i] && i0 >= 0) { for (const sgn of [1, -1]) { line(P, S, sgn * (W + 0.5), 0.5, WHITE, [2.4, 2.4], S[i0], S[i - 1]); line(P, T, sgn * (W + 0.5), 0.5, RED, [2.4, 2.4], T[i0], T[i - 1]); } i0 = -1; } }
       }
       if (!r.lanes) { for (const sgn of [1, -1]) line(P, S, sgn * (W - 0.35), 0.1, WHITE); continue; }   // (a taxiway: its edges)
       for (const sgn of [1, -1]) line(P, S, sgn * (W - 0.45), 0.08, WHITE);                          // the edge lines

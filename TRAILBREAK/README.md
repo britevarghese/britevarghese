@@ -2221,16 +2221,27 @@ Inchworm lets up some crawlers and not others: three of the four it was proved w
 ## Cape Meridian: the highways
 
 Eight kilometres a side of tarmac (`src/world/maps/meridian.js`), for the sports cars: an original map, not one out of any other
-game. A four-lane ring of twenty-one kilometres runs from the bay's long stayed bridge up the shore, through a tunnel and two
-avalanche galleries behind the mountain, down the edge of a desert and home through the south woods; across the middle go the
+game. A four-lane ring of twenty-one kilometres runs from the bay's long stayed bridge up the shore, through two avalanche
+galleries at the mountain's foot and a tunnel under a spur of it, down the edge of a desert and home through the south woods; across the middle go the
 quick two-lane roads: Summit Pass and its hairpins, the arch over the Halden's gorge, Canyon Road out through the red walls, the
-Valley Road through the farms, Forest Road, the Cape Road to the lighthouse, and the climb to the observatory. The game starts at
+Valley Road through the farms, Forest Road, and the Cape Road to the lighthouse. The game starts at
 Meridian Motors in the harbour town. A test driver on the game's own physics takes a Corvette round the ring in 5:14 without
 touching anything; the medal times come from that driver, in that car and in an E30.
 
+- **The summit**: off the pass a road of ten hairpins climbs three hundred and fifty metres up the mountain's south face to a level terrace at
+  640 m, the highest ground there is: an observatory, and a car park with its noses to the rail over all of it. The mountain is laid
+  to its two roads (`laid`, `climbed`), a hillside from one traverse to the next, so that there is a view from every bend.
+- **Viewpoints**: the summit, four car parks beside the roads, the pass and the lighthouse. Stopped at one, J (the event key; right stick
+  pressed on a pad, VIEW on a touch screen) takes the camera out over the rail and slowly across the country, what is out there named and how
+  far off it is (`src/ui/Vista.js`; a landmark's `vista`). Anything that drives brings it back.
+- **The Raceway**: two and a half kilometres on the desert floor, with pits, stands, kerbs and walls of tyres, off the highway by a road of its own.
+- **Port Meridian**: streets off the valley road with kerbs, pavements and lamps; each house on its plot, a wall and a gate to the street
+  (`src/world/Gardens.js`, the same walls for the eye and for the car).
 - **What stands along the roads** (`src/world/Highway.js` works it out from the roads and the ground, `src/render/HighwayView.js`
   draws it): crash barriers where the land falls away or a bend throws a car outward, the bridges' decks and parapets, the tunnel,
-  the lamps, the signs. The barriers are long flat things to the physics, not rows of posts: a car that meets one at an angle
+  the lamps, the signs. A tunnel goes through a hill and a gallery stands at the foot of one: the earth over them (`coverOf`) meets the slope
+  at its edges. What is swept along a road is a profile in `src/render/Sweep.js`, and a test asks of each whether it faces those who
+  see it (the first tunnel was made inside out: from within, lamps in the open sky). The barriers are long flat things to the physics, not rows of posts: a car that meets one at an angle
   slides along it and loses what the scrape costs; head on it stops.
 - **Traffic** (`src/game/Traffic.js`): ten of the game's cars, made plain (`tools/trafficcars.cjs`), nine to twenty-six at a time by
   the graphics chosen. They keep right, keep their distance, move over for a slower one, turn off on to the side roads and wait at
@@ -2239,11 +2250,16 @@ touching anything; the medal times come from that driver, in that car and in an 
 - **Police** (`src/game/Pursuit.js`): patrols stand on the verge every couple of kilometres. Over 130 km/h on the highway or 90 on the
   small roads in sight of one, or into one, and it comes after you. The longer it goes on the hotter it gets, one to five stars: more
   cars, faster ones, cars coming in ahead of you, roads blocked with a gap left in them, and from four stars spikes across the gap,
-  which flatten the tyres that cross them (Y fits the spare). They are cars on the same physics as yours (an NSX, and a
-  Skyline when it gets hot), driven along the way you took. Out of their sight for nine seconds (one star) to twenty-four (five) and you are away, and paid for it; stand still for
+  which flatten the tyres that cross them (Y fits the spare). They are cars on the same physics as yours (an NSX as it left the factory, and a
+  Skyline when it gets hot), and nothing helps them along. Out of their sight for ten seconds (one star) to twenty-four (five) and you are away, and paid for it; stand still for
   three seconds with one beside you and you are caught, and pay a fine. Being towed out of it counts for neither. They are on the
   small map, red and blue.
-- **Races**: seven on the open roads, and three with the police in them from the start (Hot Coast, Hot Flats, and Wanted, all the way
+- **There is a person in each** (`src/game/Officer.js`): a face, a name on the radio, and their own skill, nerve, temper and patience. They know what
+  they have seen, a moment late, and what the others tell them; they look ahead, not through hills, and less far in the dark and the rain.
+  They choose about once a second what to do (follow, close, box, bump, ease off, give up), misjudge a bend now and then, take fright at speed and
+  at a knock and get over it. Lose them and they drive on after you a while, then look about. Stand still and the one who caught
+  you gets out, walks to your window and says what it is about (`src/game/WindowStop.js`, `src/render/OfficerView.js`).
+- **Races**: nine on the open roads and the circuit, and three with the police in them from the start (Hot Coast, Hot Flats, and Wanted, all the way
   round at four stars), where being caught ends the run.
 - Both can be turned off in the pause menu (Traffic, Police). With friends in the room the roads are empty but for you: each player's
   game would have traffic of its own, and a friend would drive through yours.

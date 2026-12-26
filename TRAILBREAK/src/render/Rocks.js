@@ -65,7 +65,8 @@ export function rockMaterial(ground, { ledge = false } = {}) {
     Object.assign(sh.uniforms, {
       uGC: { value: ground.color }, uGN: { value: ground.normal },
       uRock: { value: L }, uMossL: { value: grass }, uScale: { value: 1 / (lay.size * 0.6) }, uGain: { value: new THREE.Vector3(...lay.gain) },
-      uFaceL: { value: face }, uRockAvg: { value: new THREE.Vector3(...avg) },
+      // (a ledge's rock is its wall's: the same picture at the same size, or it looks put on)
+      uFaceL: { value: face }, uFaceS: { value: 1 / (ground.layers[face]?.size || 8) }, uRockAvg: { value: new THREE.Vector3(...avg) },
       uSnowL: { value: snow ?? L }, uSnowG: { value: new THREE.Vector4(...(ground.layers[snow ?? L].gain), 1 / ground.layers[snow ?? L].size) },
     });
     sh.vertexShader = sh.vertexShader
@@ -96,6 +97,7 @@ uniform float uMossL;
 uniform float uScale;
 uniform vec3 uGain;
 uniform float uFaceL;
+uniform float uFaceS;
 uniform vec3 uRockAvg;
 uniform float uSnowL;
 uniform vec4 uSnowG;
@@ -124,10 +126,10 @@ vec3 gRockN;`)
   // a fractured face, photographed (the ground's cliff layer: even about a grey of 0.36), at a boulder's size: cracks and
   // broken edges over the rock's own grain and in its own colour, light parts held back
   if (uFaceL >= 0.0) {
-    float s = 0.31; vec2 fX = uX / uScale * s, fY = uY / uScale * s + 0.37, fZ = uZ / uScale * s + 0.71;
+    float s = ${ledge ? 'uFaceS' : '0.31'}; vec2 fX = uX / uScale * s, fY = uY / uScale * s + 0.37, fZ = uZ / uScale * s + 0.71;
     vec3 k = (texture(uGC, vec3(fX, uFaceL)).rgb * w.x + texture(uGC, vec3(fY, uFaceL)).rgb * w.y + texture(uGC, vec3(fZ, uFaceL)).rgb * w.z) / 0.36;
     k = min(k, vec3(1.0) + (k - 1.0) * 0.55);
-    c = mix(c, uRockAvg, 0.35) * k;
+    c = mix(c, uRockAvg, ${ledge ? '0.75' : '0.35'}) * k;
     tX = texture(uGN, vec3(fX, uFaceL)).rg * 2.0 - 1.0; tY = texture(uGN, vec3(fY, uFaceL)).rg * 2.0 - 1.0; tZ = texture(uGN, vec3(fZ, uFaceL)).rg * 2.0 - 1.0;
     tilt += (vec3(0.0, tX.y, -sx * tX.x) * w.x + vec3(tY.x, 0.0, -sy * tY.y) * w.y + vec3(sz * tZ.x, tZ.y, 0.0) * w.z) * 1.4;
   }

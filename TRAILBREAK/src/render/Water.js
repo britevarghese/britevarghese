@@ -240,6 +240,15 @@ export class Water {
         if (W[k * N + i] <= -1e8 && Math.hypot(x - p.x, z - p.z) <= R) out.set(k * N + i, Math.min(p.level, world.terrain(x, z) - 0.12));
       }
     }
+    // any other water's edge the same way: where the last of its grid points still stands in water, the next one out, under the ground there
+    // (a creek a few metres wide ended a cell short of its banks, in triangles as big as a car with the bare bed beside them)
+    for (let k = 0; k < N; k++) for (let i = 0; i < N; i++) {
+      const j = k * N + i; if (W[j] <= -1e8 || W[j] === SL) continue; const x = O + i * res, z = O + k * res; let deep = null;
+      for (let q = Math.max(0, k - 1); q <= Math.min(N - 1, k + 1); q++) for (let o = Math.max(0, i - 1); o <= Math.min(N - 1, i + 1); o++) {
+        const n = q * N + o; if (W[n] > -1e8) continue; deep ??= W[j] - world.terrain(x, z); if (deep < 0.02) break;
+        const l = Math.min(W[j], world.terrain(O + o * res, O + q * res) - 0.12), was = out.get(n); if (was === undefined || l > was) out.set(n, l);
+      }
+    }
     // (every grid point's level, the puddles' drawn out past their rims among them: looked up in a map at every point of
     // the grid, twice or more, it took a tenth of a second as each map came in)
     const L = Float64Array.from(W);
@@ -262,7 +271,8 @@ export class Water {
         depth.push(level - world.terrain(x, z));
         // downstream: down the slope of the water's surface, faster where it falls faster
         // (at the bank, from the water's side of it alone)
-        const xb = has(i + 1, k) ? 1 : 0, xa = has(i - 1, k) ? 1 : 0, zb = has(i, k + 1) ? 1 : 0, za = has(i, k - 1) ? 1 : 0;
+        // (nor is a water's edge a fall: it was drawn on down under its bank above, no more)
+        const own = (a, b) => has(a, b) && W[b * N + a] > -1e8, rim = !own(i, k), xb = !rim && own(i + 1, k) ? 1 : 0, xa = !rim && own(i - 1, k) ? 1 : 0, zb = !rim && own(i, k + 1) ? 1 : 0, za = !rim && own(i, k - 1) ? 1 : 0;
         const lx = xa + xb ? (lvl(k * N + i + xb) - lvl(k * N + i - xa)) / ((xa + xb) * res) : 0;
         const lz = za + zb ? (lvl((k + zb) * N + i) - lvl((k - za) * N + i)) / ((za + zb) * res) : 0;
         const g = Math.hypot(lx, lz), sp = g > 1e-4 ? Math.min(2.4, 0.5 + g * 220) / g : 0;

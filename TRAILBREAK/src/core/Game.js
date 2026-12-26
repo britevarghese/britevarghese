@@ -36,6 +36,7 @@ import { RouteGraph, along } from '../game/Route.js';
 import { guideOf } from '../game/Modes.js';
 import { RouteLine } from '../render/RouteLine.js';
 import { WorldMap, keyOf } from '../ui/WorldMap.js';
+import { Vista } from '../ui/Vista.js';
 import { Chat, bubbleCanvas } from '../ui/Chat.js';
 import { ModeView } from '../render/ModeView.js';
 import { Lightning } from '../render/Lightning.js';
@@ -163,6 +164,7 @@ export class Game {
       } else if (this.probeHid) { for (const o of this.probeHid) o.visible = true; this.probeHid = null; }
     };
     this.cam = new CameraRig(this.renderer.camera, this.world);
+    this.vista = new Vista(this);
     // (a highway map's traffic and police: core/Highways.js)
     this.highways = Highways.of(this, modelFor);
     if (this.career) {
@@ -2064,6 +2066,8 @@ export class Game {
       setHurry(!!this.pendingTravel || (this.world.unbuiltWithin?.(v.pos.x, v.pos.z) ?? Infinity) < 1000);
     }
     const ctrl = I.update(dt);
+    // (at a viewpoint J is for the view: before anything else hears of it)
+    if (!this.paused && !this.pageOpen && !this.mapOpen && !this.building && !this.chatOpen) this.vista.update(dt, ctrl); else if (this.vista.on) this.vista.leave();
     this.actions();
     // paused: the whole game stops where it is (our truck, its sound, the camera, the clocks); only friends' trucks
     // in an online room go on (their games aren't paused), and they see ours standing still
@@ -2282,7 +2286,7 @@ export class Game {
     this.routeLine.update(runLine || (this.guide ? this.guide.points : this.route?.points), v.pos, this.world, dt);
 
     // camera and world
-    if (this.building) this.builder.update(dt); else this.cam.update(dt, m, ctrl);
+    if (this.building) this.builder.update(dt); else { this.cam.update(dt, m, ctrl); this.vista.draw(this.renderer.camera, innerWidth, innerHeight); }
     // (a custom race's own arches show while it is run: the builder's markers step aside)
     this.builder.view.setMarkersVisible(!(this.events.run?.event.custom && this.events.run.phase !== 'finished'));
     const camPos = this.renderer.camera.position;

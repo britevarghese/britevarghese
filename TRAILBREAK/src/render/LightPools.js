@@ -11,7 +11,7 @@ export class LightPools {
     const land = world.map.farLand || [0.3, 0.27, 0.22], soil = land.map((c) => c * 0.62);
     const P = [], N = [], I = [], G = [], rings = [0, 0.14, 0.3, 0.48, 0.68, 0.86, 1], n = 28;
     for (const q of list) {
-      const b = P.length / 3; for (const r of rings) for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, x = q.x + Math.cos(a) * r * q.r, z = q.z + Math.sin(a) * r * q.r; P.push(x, world.terrain(x, z) + 0.2, z); N.push((1 - r) ** 1.4); }
+      const b = P.length / 3; for (const r of rings) for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, x = q.x + Math.cos(a) * r * q.r, z = q.z + Math.sin(a) * r * q.r; const y = world.terrain(x, z), off = q.y - y > 2.5; P.push(x, (off ? q.y : y) + 0.2, z); N.push(off ? 0 : (1 - r) ** 1.4); }
       for (let k = 0; k < rings.length - 1; k++) for (let i = 0; i < n; i++) { const p = b + k * (n + 1) + i; I.push(p, p + 1, p + n + 1, p + 1, p + n + 2, p + n + 1); }
       G.push(q.x, q.y + (q.h ?? 14.6), q.z);
     }

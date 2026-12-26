@@ -48,7 +48,9 @@ COUNTRY.m = { ...COUNTRY.i, all: [...COUNTRY.i.all, ...words('ponytail hood dung
 const LAND = { mudwater: 'n', timberfall: 'n', highfell: 'n', redledges: 'n', ashwood: 'n', taiga: 'n', pass: 'n', maw: 'm', redback: 'm', tailings: 'm', glasslake: 's', whitehorn: 's', sandsea: 'd', kettle: 'd', norbu: 'h', cinder: 'n', goliath: 'g', ngurumo: 'a', inchworm: 'n', meridian: 'n' };
 /** Which country (a letter of COUNTRY) a map is. */
 export const countryOf = (map) => LAND[map] || 'i';
-const JOBS = { ranger: 'r', mechanic: 'm', sawyer: 'w', seller: 's', picker: 'p', traveller: 't', villager: 'v', walker: 'v', waiting: 'v' }, JOB = { r: 'ranger', m: 'mechanic', w: 'sawyer', s: 'seller', p: 'picker', t: 'traveller', v: 'villager' };
+// (the police of the highways: whoever looks it in a uniform)
+COUNTRY.n.police = words('guard warden patrol');
+const JOBS = { police: 'o', ranger: 'r', mechanic: 'm', sawyer: 'w', seller: 's', picker: 'p', traveller: 't', villager: 'v', walker: 'v', waiting: 'v' }, JOB = { o: 'police', r: 'ranger', m: 'mechanic', w: 'sawyer', s: 'seller', p: 'picker', t: 'traveller', v: 'villager' };
 
 const NAMES = {
   i: [words('Anand Biju Chandran Dinesh Eknath Farhan Ganesh Hari Irfan Jayan Kiran Lakshman Mohan Naveen Omkar Prakash Rafiq Sanjay Tushar Unni Vijay Yusuf Suresh Manoj Rajan Balu Dev Nikhil Pradeep Shankar'), words('Asha Bhavna Chitra Deepa Fatima Gauri Hema Indu Jaya Kavya Lata Meera Nisha Padma Rekha Sarita Tara Uma Vidya Yamini Zainab Leela Maya Radha')],
@@ -98,6 +100,8 @@ CLOTHES.h = [words('7c2a26 9a4a22 b8862c 2f4a66 5a2f4a 3d5a48 a83a34 6a4a34 2834
 CLOTHES.g = [words('d8641e c8b42a 39485a 2f3d5a 50504c d8641e 7a5a34 34506a'), words('2f3947 26303c 3b3a36 24272c')];
 CLOTHES.a = [words('b8322a c4462e 2f5a8a d9a62e 8a6a3c 4a6a3c 7a3a6a e0d2b0 a8582a 3a6a6a'), words('6b5d48 4a4238 2f3947 7a6a52 8a7a5c')];
 const UNIFORM = { r: words('6f6a44 5b6440 7a6a48 4d5a4a 8a7b55'), rs: words('b03a26 bf6428 9c2f2a 2d5f8e 2f6a56') };
+/** The police's shirt, trousers and cap. */
+const FORCE = words('2c3f66 1b2130 1a2338');
 const WARM = words('8c2f2a 2f4f6b 3f5a3c c79136 5a5048 e2ddd2 6a3a5a 26282c 3b7d86 b55a2c'), CLOTH = words('e8dcc2 c96b2c b23a34 f0ece2 d9a62e 7d3b4a 4a6a58 d7c39a 9c5a2e'), BRIM = words('6b5636 4a4030 8a744c 5a5a44 3a3128');
 
 /**
@@ -121,7 +125,7 @@ export function genes(look) {
   g.beard = woman ? { full: 0, tash: 0, len: 0 } : M.beard ? { full: more > 0.66 ? 0.7 : 0, tash: more > 0.3 ? 0.9 : 0, len: 0.4 + 0.5 * len } : [{ full: 0, tash: 0, len: 0 }, { full: 0.42, tash: 0.42, len: 0.05 }, { full: 0.12, tash: 1, len: 0.5 + 0.5 * len }, { full: 0.25, tash: 0.85, len: 0.35, chin: 1 }, { full: 1, tash: 1, len: 0.35 + 0.65 * len }][Math.max(0, k)];
   // the clothes
   const U = CLOTHES[c], as = r(), own = [r(), r()], a = pick(U[0]), b = pick(U[1]), uni = pick(j === 'r' && warm ? UNIFORM.rs : UNIFORM.r);
-  g.up = M.keep === 'up' ? null : j === 'r' ? uni : as < 0.16 ? null : a; g.down = own[1] < 0.2 ? null : b; g.cap = j === 'r' ? uni : own[0] < 0.25 ? null : pick(warm ? WARM : c === 'd' || M.hat === 'cloth' ? CLOTH : BRIM);
+  g.up = M.keep === 'up' ? null : j === 'o' ? FORCE[0] : j === 'r' ? uni : as < 0.16 ? null : a; g.down = j === 'o' ? FORCE[1] : own[1] < 0.2 ? null : b; g.cap = j === 'o' ? FORCE[2] : j === 'r' ? uni : own[0] < 0.25 ? null : pick(warm ? WARM : c === 'd' || M.hat === 'cloth' ? CLOTH : BRIM);
   // what is on their heads, faces, necks and hands
   const h = r(), w = (g.wears = { head: null, scarf: null, gloves: null, glasses: 0, pack: null }), wool = pick(WARM), cloth = pick(CLOTH), felt = pick(BRIM), working = j === 'm' || j === 'w';
   g.bareHead = M.hat === 'helmet' && (j === 'm' ? r() < 0.75 : j === 'w' ? r() < (model === 'sawyer' ? 0.7 : 0.25) : r() < 0.9);           // (a helmet left off)
@@ -133,7 +137,7 @@ export function genes(look) {
     w.headColour = w.head === 'beanie' || w.head === 'trapper' ? wool : w.head === 'turban' || w.head === 'headcloth' ? cloth : j === 'r' ? uni : felt;
   }
   const n = [r(), r(), r(), r()], veil = M.hat === 'cloth' || M.hat === 'hood';
-  if (!veil && n[0] < (warm ? 0.7 : c === 'd' ? 0.4 : woman ? 0.22 : 0.08)) w.scarf = warm ? pick(WARM) : pick(CLOTH);
+  if (j !== 'o' && !veil && n[0] < (warm ? 0.7 : c === 'd' ? 0.4 : woman ? 0.22 : 0.08)) w.scarf = warm ? pick(WARM) : pick(CLOTH);
   if (n[1] < (warm ? 0.9 : working ? 0.35 : 0)) w.gloves = warm ? pick(words('1d1f23 3a2c20 5a2a24 2b3a4a')) : '8a6b3e';
   if (!M.glasses && n[2] < 0.14 + 0.22 * age) w.glasses = 1; else if (!M.glasses && n[2] > (c === 'd' || warm ? 0.76 : 0.92) && j !== 's') w.glasses = 2;           // (2: dark ones)
   if (j === 't' && n[3] < 0.55 && !veil) w.pack = pick(words('3f4a35 7a3b28 2d3d52 5a4a34 26292d'));

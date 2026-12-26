@@ -243,10 +243,17 @@ test('the open world: Lalghati Canyon, a broad canyon in red rock (an open floor
   assert.ok(strips.length > 20, `${strips.length} ledges`);
   for (const s of strips) {
     assert.ok(s.jut > 0 && s.thick > 0 && s.pts.length >= 9);
+    // (each along its bed, level or nearly: traced point by point up a steep face they came out as zigzags across it)
+    for (let j = 4; j < s.pts.length; j += 3) assert.ok(Math.abs(s.pts[j] - s.pts[j - 3]) < 0.45, `a ledge up or down ${Math.abs(s.pts[j] - s.pts[j - 3]).toFixed(1)} m in a metre at ${s.pts[j - 1].toFixed(0)}, ${s.pts[j + 1].toFixed(0)}`);
     for (let j = 0; j < s.pts.length; j += 3) {
       const t = w.worn.nearest(s.pts[j], s.pts[j + 2]);
       assert.ok(!t, `a ledge on a track at ${s.pts[j].toFixed(0)}, ${s.pts[j + 2].toFixed(0)}`);
     }
+  }
+  // the pools at the heads of its side canyons lie in their bowls, lower than the floor round them, and go down to their creeks without a step
+  for (const [x, z, r] of POOLS) {
+    const l = w.water(x, z); assert.ok(l > w.height(x, z) + 0.4, 'water in it'); let held = 0; for (let q = 0; q < 24; q++) { const c = Math.cos(q * Math.PI / 12), d = Math.sin(q * Math.PI / 12); let shore = false; for (let f = r * 0.6; f < r * 1.3; f += 1) shore ||= w.height(x + c * f, z + d * f) > l; if (shore) held++; }
+    assert.ok(held >= 20, `the pool at ${x}, ${z}: its water meets the ground on ${held} sides of 24`);
   }
   // its shores: stones in the shallows and at the water's edge, and slabs of bedrock stepping down into the water
   const shore = w.boulders.filter((b) => Math.abs(w.water(b.x, b.z) - w.height(b.x, b.z)) < 0.7);

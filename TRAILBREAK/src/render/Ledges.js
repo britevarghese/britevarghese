@@ -5,6 +5,7 @@
 // down the faces.
 import * as THREE from 'three';
 import { ledgeSteps, tracksOf } from '../world/Ledges.js';
+import { hash2, vnoise } from '../world/Noise.js';
 import { rockMaterial } from './Rocks.js';
 
 const CHUNK = 64;              // m square
@@ -43,12 +44,16 @@ function* build(strips, tint) {
     const shade = 0.96 + 0.08 * ((s.level * 7 + Math.floor(s.pts[0] * 0.37 + s.pts[2] * 0.21)) % 5) / 4;
     // which way the strip runs: the top's triangles wound to face up
     const tx = s.pts[3] - s.pts[0], tz = s.pts[5] - s.pts[2], flip = s.out[1] * tx - s.out[0] * tz < 0;
+    // (how each end of it goes: broken off square at a joint, or worn away to nothing along the face)
+    const e0 = hash2(Math.floor(s.pts[0] * 3), Math.floor(s.pts[2] * 3), 71) < 0.7, e1 = hash2(Math.floor(s.pts[3 * n - 3] * 3), Math.floor(s.pts[3 * n - 1] * 3), 72) < 0.7, worn = (d, w) => (w ? [0.12, 0.5, 0.8, 0.95][d] ?? 1 : [0.8, 0.95][d] ?? 1);
     const secs = [];
     for (let j = 0; j < n; j++) {
       const x = s.pts[3 * j], y = s.pts[3 * j + 1], z = s.pts[3 * j + 2], nx = s.out[2 * j], nz = s.out[2 * j + 1];
       // (the lip ragged along the block, and the block squared off a little at its ends)
-      const f = Math.min(j, n - 1 - j), end = f === 0 ? 0.82 : f === 1 ? 0.94 : 1;
-      const P = profile(s.jut * (1 + s.wave * Math.sin(j * 0.9 + s.level)) * end, s.thick * (f === 0 ? 0.9 : 1), s.sl[j]);
+      const f = Math.min(j, n - 1 - j), end = Math.min(worn(j, e0), worn(n - 1 - j, e1)), big = vnoise(x / 3.1 + y, z / 3.1, 73) - 0.5, small = vnoise(x / 1.1 - y, z / 1.1, 74) - 0.5;
+      const P = profile(s.jut * (1 + s.wave * Math.sin(j * 0.9 + s.level)) * (1 + 0.55 * big + 0.3 * small) * end, s.thick * (0.35 + 0.65 * end) * (1 + 0.35 * big), s.sl[j]);
+      // (its edges broken, not sawn)
+      P.pts.forEach((q, i) => { if (i) { const r = vnoise(x * 1.3 + i * 7.7, z * 1.3 - y, 75) - 0.5; q[0] += (i < 5 ? 0.3 : 0) * r; q[1] += (i < 3 ? 0.16 : 0.3) * s.thick * r * 0.6; } });
       // (its ends set in a hand's breadth: the crack of the joint between it and the next block)
       let px = x, pz = z;
       if (f === 0) { const k = j ? j - 1 : 1, dx = s.pts[3 * k] - x, dz = s.pts[3 * k + 2] - z, l = Math.hypot(dx, dz) || 1; px += dx / l * 0.14; pz += dz / l * 0.14; }

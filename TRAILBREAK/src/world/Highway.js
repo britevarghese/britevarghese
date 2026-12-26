@@ -88,15 +88,30 @@ export class Walls {
   }
 }
 export const WALL = { beam: 0, concrete: 1 };
-/** How far out from a tunnel's walls the earth over it comes down (m), and how high over the road its top is. */
-export const BERM = 15, BERM_TOP = 8.4;
+/** How far out from a tunnel's or a gallery's wall the earth over it meets the hill (m); the length of the walls either side of a tunnel's mouth. */
+export const BERM = 17, WING = 15;
+/**
+ * The earth over a tunnel, from one side of its cutting to the other, or on a gallery's roof and down to the slope behind it: { off: [m to the
+ * left of the road's middle, ...], rows: [[its height at each], ...] a row a station }. It meets the hill at its edges (a little under it),
+ * is nowhere lower than what it lies on, and lets rock that stands higher stand out of it.
+ */
+export function coverOf(T, ground) {
+  const h = T.half, w = h + BERM, at = (p, o) => ground(p[0] + p[4] * o, p[2] - p[3] * o), ease = (t) => t * t * (3 - 2 * t);
+  if (T.kind === 'tunnel') {
+    const off = [-1, -0.82, -0.62, -0.42, -0.2, 0, 0.2, 0.42, 0.62, 0.82, 1].map((q) => q * w), rows = T.pts.map((p) => { const a = at(p, -w), b = at(p, w); return off.map((o) => { const t = (o + w) / (2 * w), y = a + (b - a) * ease(t) + 1.2 * (1 - (o / w) ** 2); return Math.abs(o) === w ? y - 0.8 : Math.max(y, p[1] + 9.4 - 0.05 * Math.abs(o) - 0.8 * Math.max(0, Math.abs(o) - h - 1.5)); }); });
+    return { off, rows };
+  }
+  const s = -T.open, off = [-0.15 * h, 0.3 * h, h + 0.6, h + BERM * 0.3, h + BERM * 0.65, w], rows = T.pts.map((p) => { const far = at(p, s * w), y0 = p[1] + 6.9, y2 = p[1] + 7.9; return off.map((o, i) => (i === 0 ? y0 - 0.1 : i === 1 ? y0 + 0.6 : i === 5 ? far - 0.8 : y2 + (Math.max(far, y2 - 6) - y2) * ease((o - h - 0.6) / (w - h - 0.6)))); });
+  // (left to right, whichever side it is on)
+  return s > 0 ? { off, rows } : { off: off.map((o) => -o).reverse(), rows: rows.map((r) => r.reverse()) };
+}
 /** What stands on the ground a car can run into, a post each: { x, y, z, r }. */
 export const postsOf = (G) => [...G.lamps.map(([x, y, z]) => ({ x, y, z, r: 0.14 })), ...G.signs.filter((s) => s.kind === 'gantry').flatMap((s) => [-1, 1].map((k) => ({ x: s.x + Math.cos(s.yaw) * s.half * k, y: s.y, z: s.z - Math.sin(s.yaw) * s.half * k, r: 0.3 })))];
 
 // ---------------------------------------------------------------- laying it out
 /**
  * All of it for a map. trails: the map's, as the renderer has them ({ name, lanes, width, points }); ground(x, z): the land's height;
- * map.highway: { roads: { name: { rails, viaduct } }, tubes: [{ on, near: [x, z], len, kind }], lamps: [{ on, near, len }], gantries: [{ on, near, text, way }] }.
+ * map.highway: { roads: { name: { rails, viaduct } }, tubes: [{ on, near: [x, z], len, kind }], lamps: [{ on, near, len }], lampsAt: [[x, z, yaw]] (one by one, off the roads), gantries: [{ on, near, text, way }] }.
  */
 export function layHighway(map, trails, ground) {
   const D = map.highway; if (!D) return null;
@@ -123,16 +138,23 @@ export function layHighway(map, trails, ground) {
     const spine = []; for (let i = i0; i <= i1; i++) spine.push([P[i].x, top(P[i].x, P[i].z), P[i].z, P[i].tx, P[i].tz]);
     out.tubes.push({ kind: q.kind, name: q.name || '', open, half, pts: spine });
     for (const side of [-1, 1]) for (let i = i0 + 1; i <= i1; i++) { const a = aside(P[i - 1], side * half), b = aside(P[i], side * half); wall([a[0], spine[i - 1 - i0][1], a[1]], [b[0], spine[i - i0][1], b[1]], side === open ? 1.05 : 6, WALL.concrete); }
-    // (a tunnel here is a cutting roofed over and earthed up: a fence round its foot, a face at each end)
-    if (q.kind === 'tunnel') for (const side of [-1, 1]) {
-      const foot = (i) => { const [x, z] = aside(P[i], side * (half + BERM)); return [x, ground(x, z), z]; };
-      const line_ = []; for (let i = i0; i <= i1; i++) line_.push(foot(i)); run('fence', side, line_);
-      for (const i of [i0, i1]) { const a = aside(P[i], side * half), y = spine[i - i0][1]; wall([a[0], y, a[1]], foot(i), 8, WALL.concrete); }
+    // (the earth over them is only drawn: a fence along the hill keeps cars off it, as one does; a face at each end, and a tunnel's walls out from it)
+    for (const side of open ? [-open] : [-1, 1]) {
+      const edge = (i, more = 1) => { const [x, z] = aside(P[i], side * (half + BERM + more)); return [x, ground(x, z), z]; }, L = []; for (let i = i0; i <= i1; i++) L.push(edge(i)); run('fence', side, L);
+      for (const [i, out] of [[i0, -1], [i1, 1]]) {
+        const y = spine[i - i0][1], a = aside(P[i], side * half); wall([a[0], y, a[1]], edge(i), 8, WALL.concrete); if (open) continue;
+        const b = aside(P[i], side * (half + 1.5)); wall([b[0], y, b[1]], [b[0] + P[i].tx * out * WING, y, b[1] + P[i].tz * out * WING], 1.6, WALL.concrete);
+      }
     }
   }
 
+  // (a circuit: no barrier at its edge; a wall well back on the outside of each bend)
+  const tyres = (P, w) => {
+    for (const side of [-1, 1]) { let cur = []; const end = () => { if (cur.length > 5) run('beam', side, cur); cur = []; }; P.forEach((p, i) => { let k = 0; for (let q = -5; q <= 5; q++) { const o = P[i + q]; if (o && Math.abs(o.k) > Math.abs(k)) k = o.k; } const [x, z] = aside(p, side * (w + 19)); if (Math.abs(k) < 0.007 || -Math.sign(k) !== side || P.some((o) => hyp(o.x - x, o.z - z) < w + 14)) end(); else cur.push([x, ground(x, z), z]); }); end(); }
+  };
   // the barriers
   for (const t of roads) {
+    if (def(t.name).circuit) { tyres(line.get(t.name), t.width); continue; }
     const P = line.get(t.name), d = def(t.name), fast = !!d.highway, off = t.width + (t.apron || 0) + (d.viaduct ? 0.95 : fast ? 0.9 : 0.75), under = covered.get(t.name) || new Set();
     for (const side of [-1, 1]) {
       const need = P.map((p, i) => {
@@ -157,7 +179,10 @@ export function layHighway(map, trails, ground) {
     }
   }
 
+  // (a town's streets, off the map's roads: [x, z, yaw, half their width, m along])
+  out.streets = (D.streets || []).map(([x, z, yaw, half, len]) => { const n = Math.max(1, Math.round(len / 4)), tx = Math.sin(yaw), tz = Math.cos(yaw); return { half, pts: Array.from({ length: n + 1 }, (_, i) => { const px = x + tx * len * i / n, pz = z + tz * len * i / n; return [px, ground(px, pz), pz, tx, tz]; }) }; });
   // the lamps: over the bridge, through the towns, at the junctions
+  for (const [x, z, yaw] of D.lampsAt || []) out.lamps.push([x, ground(x, z), z, yaw]);
   for (const q of D.lamps || []) {
     const [i0, i1, , P] = span(q), t = roads.find((r) => r.name === q.on), every = 11; let side = 1;
     for (let i = i0; i <= i1; i += every) { if (covered.get(q.on)?.has(i)) continue; side = -side; const p = P[i], [x, z] = aside(p, side * (t.width + (t.apron || 0) + (def(q.on).viaduct ? 1.2 : 1.9))); if (!def(q.on).viaduct && meets(x, z, q.on, 12)) continue; out.lamps.push([x, def(q.on).viaduct ? viaductTop(out.viaducts, p.x, p.z) : ground(x, z), z, Math.atan2(-side * p.tz, side * p.tx)]); }
@@ -165,7 +190,7 @@ export function layHighway(map, trails, ground) {
   // the gantries over the highway, and the chevrons round the tight bends of the small roads
   for (const q of D.gantries || []) { const [, , at, P] = span(q), p = P[at], w = q.way < 0 ? -1 : 1, t = roads.find((r) => r.name === q.on); out.signs.push({ kind: 'gantry', x: p.x, y: top(p.x, p.z), z: p.z, yaw: Math.atan2(p.tx * w, p.tz * w), half: t.width + (t.apron || 0) + 1.9, text: q.text }); }
   for (const t of roads) {
-    if (def(t.name).highway) continue; const P = line.get(t.name); let last = -1e9;
+    if (def(t.name).highway || def(t.name).circuit) continue; const P = line.get(t.name); let last = -1e9;
     for (let i = 4; i < P.length - 4; i++) {
       const p = P[i]; if (Math.abs(p.k) < 0.0068 || p.s - last < 11) continue; last = p.s;
       const side = -Math.sign(p.k), [x, z] = aside(p, side * (t.width + (t.apron || 0) + 1.7)); if (meets(x, z, t.name, 14)) continue;

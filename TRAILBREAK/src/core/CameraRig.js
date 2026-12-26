@@ -38,6 +38,16 @@ export class CameraRig {
     this.nod = this.lean = null;
   }
 
+  /** Out to look at a view (V: { p: [x, y, z], yaw, sweep, down }), or back to the truck (null). */
+  lookFrom(V) { const c = this.camera; if (V) this.vista = { ...V, t: 0, turn: 0, tilt: 0, from: c.position.clone(), as: c.quaternion.clone(), fov: c.fov }; else if (this.vista) { this.vista = null; this.pos.set(1e9, 0, 0); this.nod = null; c.userData.cut = true; } }
+  /** The view: out to where it is seen from in a couple of seconds, and slowly from side to side of it; the mouse or the stick turns it. */
+  gaze(dt, controls) {
+    const V = this.vista, c = this.camera; V.t += dt; if (controls) { V.turn -= controls.lookX; V.tilt = Math.max(-0.5, Math.min(0.4, V.tilt + controls.lookY * 0.6)); }
+    const k = THREE.MathUtils.smootherstep(V.t, 0, 2.6), a = V.yaw + V.turn - V.sweep * Math.cos(Math.max(0, V.t - 1.5) * 0.11);
+    this._q.setFromAxisAngle(this._v.set(0, 1, 0), a + Math.PI).multiply(this._q2.setFromAxisAngle(this._v.set(1, 0, 0), -V.down - V.tilt));
+    c.position.copy(V.from).lerp(this._v.set(...V.p), k); c.position.y += Math.sin(Math.PI * k) * 3; c.quaternion.copy(V.as).slerp(this._q, k); c.fov = V.fov + (52 - V.fov) * k; c.near = NEAR; c.updateProjectionMatrix();
+  }
+
   /** Look back (on), or ahead again: a cut, as a glance in a mirror is. */
   lookBack(on) {
     if (on === this.back) return;
@@ -124,6 +134,7 @@ export class CameraRig {
   }
 
   update(dt, truck, controls) {
+    if (this.vista) { this.gaze(dt, controls); return; }
     const cam = this.camera;
     this.lookBack(!!controls?.back);
     const p = truck.root.position, q = truck.root.quaternion;

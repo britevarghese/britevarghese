@@ -59,7 +59,7 @@ export class Racer {
     const fast = Math.min(this.on(Math.max(0, sp) * 0.18).fast, this.on(Math.max(0, sp) * 0.6).fast + 5) * Math.sqrt(this.pace), go = Math.min(fast, slow, cap, this.off > 6 + Math.abs(this.side) ? Math.max(14, fast * 0.55) : 1e9), e = go - sp;
     c.throttle = clamp(e * 0.45 + (e > 0 ? 0.12 : 0), 0, 1); c.brake = e < -0.6 ? clamp(-e * 0.16, 0, 1) : 0; c.handbrake = 0;
     // the wheel: for a point ahead, and the turn it asks for held to
-    const look = clamp(5 + sp * 0.62, 7, 58), t = this.on(look), tx = t.x + t.tz * this.side, tz = t.z - t.tx * this.side, dx = tx - v.pos.x, dz = tz - v.pos.z, L = hyp(dx, dz) || 1;
+    const look = clamp(5 + sp * 0.62, 7, 58), t = this.on(look), away = this.side + (this.sway || 0), tx = t.x + t.tz * away, tz = t.z - t.tx * away, dx = tx - v.pos.x, dz = tz - v.pos.z, L = hyp(dx, dz) || 1;
     // (off the way it is going, not the way it points: a car a little sideways is not lost)
     const way = sp > 6 ? Math.atan2(v.vel.x, v.vel.z) : Math.atan2(v.fwd.x, v.fwd.z), al = wrap(Math.atan2(dx, dz) - way), wb = v.axles[0].zc - v.axles[1].zc, turn = Math.abs(al) > 1.4, k = 2 * (turn ? Math.sign(al) : Math.sin(al)) / L, yaw = v.angVel.dot(v.up), V = Math.max(3, sp);
     const slip = sp > 6 ? wrap(Math.atan2(v.fwd.x, v.fwd.z) - way) : 0, d = Math.atan(wb * k) + 0.0016 * k * V * V + clamp((k * V - yaw) * 0.09, -0.12, 0.12) - slip * 0.35;

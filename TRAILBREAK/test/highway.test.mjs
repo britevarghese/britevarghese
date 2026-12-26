@@ -9,7 +9,7 @@ import { landform } from '../src/world/WorldGen.js';
 import { regionById, useWorld, WORLD_DEFS } from '../src/world/maps/world.js';
 import { MERIDIAN } from '../src/world/maps/meridian.js';
 import { memoGround } from '../src/world/Memo.js';
-import { stations, aside, viaductTop } from '../src/world/Highway.js';
+import { stations, aside, viaductTop, coverOf } from '../src/world/Highway.js';
 import { Vehicle, simulate } from '../src/physics/Vehicle.js';
 import { truckSpec } from '../src/physics/trucks.js';
 import { SURFACE, SURFACES } from '../src/physics/Surfaces.js';
@@ -68,13 +68,14 @@ test('the traffic keeps to its lanes and its distance for five minutes, waits at
 
 /** A drive with the police about: what they told of, and how it ended. */
 function chase({ car = 'c8', kmh = 160, secs = 60, heat = 0, stop = Infinity, s0 = null }) {
-  const traps = trapsOn(W, NET), r = NET[0], v = new Vehicle(truckSpec(car)); v.damage.setLevel('sim'); const lat = holds(v, SURFACES[SURFACE.ROAD]), line = raceLine(r.P.map((p) => [p.x - p.tz * r.width * 0.5, p.z + p.tx * r.width * 0.5]), { lat, brake: lat * 0.6, loop: true, top: kmh / 3.6 }), i0 = Math.round(((s0 ?? traps[0].s - 600)) / 5); v.place(G, line[i0].x, line[i0].z, Math.atan2(line[i0].tx, line[i0].tz)); v.dt.start?.();
+  const traps = trapsOn(W, NET), r = NET[0], v = new Vehicle(truckSpec(car)); v.damage.setLevel('sim'); const lat = holds(v, SURFACES[SURFACE.ROAD]), line = raceLine(r.P.map((p) => [p.x - p.tz * r.width * 0.5, p.z + p.tx * r.width * 0.5]), { lat, brake: lat * 0.6, loop: true, top: kmh / 3.6 }), at0 = place(r, ((s0 ?? traps[0].s - 600) + r.L) % r.L, {}), i0 = line.reduce((b, p, i) => (Math.hypot(p.x - at0.x, p.z - at0.z) < Math.hypot(line[b].x - at0.x, line[b].z - at0.z) ? i : b), 0); v.place(G, line[i0].x, line[i0].z, Math.atan2(line[i0].tx, line[i0].tz)); v.dt.start?.();
   const told = [], D = new Racer(v, line); let t = 0, c = 0, max = 0; const P = new Pursuit({ world: G, roads: NET, spots: traps, rand: seeded(11), on: (w, m) => told.push([w, t, m]) });
   for (; t < secs; t += 1 / 60) { const near = P.units.map((u) => P.body(u)), k = D.drive(1 / 60, near.filter((b) => !b.siren), { room: 9, cap: t > stop ? 0 : kmh / 3.6 }); if (t > stop) { k.throttle = 0; k.brake = v.vel.dot(v.fwd) > 1 ? 0.7 : 0; k.hold = 1; } v.others = near.filter((b) => Math.hypot(b.x - v.pos.x, b.z - v.pos.z) < 14); c = simulate(v, k, G, 1 / 60, c, 24); if (heat && t < 0.03) P.start(heat, 'test'); const B = bodyOf(v); P.update(1 / 60, { ...B, v, body: B }, []); P.gone.length = 0; max = Math.max(max, P.units.filter((u) => u.role === 'chase').length); for (const u of P.units) assert.ok(Number.isFinite(u.v.pos.x + u.v.pos.y), 'theirs is somewhere'); }
   return { told, P, v, max, of: (w) => told.filter((q) => q[0] === w) };
 }
 test('a patrol clocks a car well over the limit and comes after it; one within it is left alone', { timeout: 120000 }, () => {
-  const fast = chase({ secs: 40 }); assert.equal(fast.of('clocked').length, 1); assert.ok(fast.of('clocked')[0][2].kmh > 140); assert.ok(fast.of('chase').length === 1 && fast.P.active, 'after it still'); assert.deepEqual(chase({ kmh: 118, secs: 40 }).told, []);
+  // (out on the flats, where there is a view: up the coast one going much faster than they like may well be out of sight in half a minute)
+  const flats = trapsOn(W, NET).find((t) => t.x > 2990 && Math.abs(t.z) < 800), s0 = flats.s - 600, fast = chase({ secs: 40, s0 }); assert.equal(fast.of('clocked').length, 1); assert.ok(fast.of('clocked')[0][2].kmh > 140); assert.ok(fast.of('chase').length === 1 && fast.P.active, `after it still: ${fast.told.map((q) => `${q[0]} ${q[1].toFixed(1)}`).join(', ')}`); assert.deepEqual(chase({ kmh: 118, secs: 40, s0 }).told, []);
 });
 test('stood still with one of them by you, you are caught and pay; they drive away', { timeout: 120000 }, () => {
   const r = chase({ secs: 75, stop: 34 }), got = r.of('caught'); assert.equal(got.length, 1); assert.ok(got[0][1] > 35 && got[0][2].fine >= 150); assert.equal(r.P.state, 'calm'); assert.ok(r.P.units.every((u) => !u.lights));
@@ -92,4 +93,87 @@ test('the hotter it is the more of them, with roadblocks and spikes; out of thei
 test('its patrols stand on the verge by the road, and the world has what the game asks of it', () => {
   const T = trapsOn(W, NET); assert.ok(T.length > 15, `${T.length} places`); for (const s of T) { let d = 1e9; for (const r of NET) for (const p of r.P) d = Math.min(d, Math.hypot(p.x - s.x, p.z - s.z) - r.width); assert.ok(d > 1 && d < 9, `${d.toFixed(1)} m from the tarmac`); }
   assert.ok(WORLD_DEFS.highway.traffic && WORLD_DEFS.highway.police); for (const k of Object.keys(CARS)) assert.ok(fs.existsSync(new URL(`../public/assets/traffic/${k}.bin`, import.meta.url)), k); assert.ok(laneAt(NET[0], 1, 1) < laneAt(NET[0], 1, 0) && laneAt(NET[0], 1, 0) < 0 && laneAt(NET[0], -1, 0) > 0, 'everyone keeps right');
+});
+
+const { Officer, LINES, heading, atWindow } = await import('../src/game/Officer.js');
+const { WindowStop, beside } = await import('../src/game/WindowStop.js');
+const { isLook } = await import('../src/game/Looks.js');
+
+test('an officer knows what they have seen, a moment late, and nothing they have not seen or been told', () => {
+  const o = new Officer(3, seeded(5)), E = { x: 0, z: 0, vx: 40, vz: 0, yaw: Math.PI / 2 }; assert.equal(o.guess(), null, 'nothing yet');
+  o.watch(1 / 60, true, E, null); assert.equal(o.guess(), null, 'not at once'); for (let i = 0; i < 90; i++) { E.x += 40 / 60; o.watch(1 / 60, true, E, null); }
+  assert.ok(Math.abs(o.known.x - (E.x - 40 * o.react)) < 2 && o.react > 0.3, 'as it was a moment ago'); assert.ok(Math.abs(o.guess().x - E.x) < 8, 'but they reckon with that');
+  // (round a corner, out of sight: they go on thinking of it where it was going, for a moment and no longer; the radio puts them right)
+  const lost = o.guess().x; for (let i = 0; i < 600; i++) { E.z += 40 / 60; o.watch(1 / 60, false, E, null); } assert.ok(o.guess().x - lost < 60 && Math.abs(o.guess().z) < 1); o.watch(1 / 60, false, E, { at: 99, x: E.x, z: E.z, vx: 0, vz: 40 }); assert.ok(Math.abs(o.guess().z - E.z) < 60);
+});
+test('officers are not alike; speed and knocks frighten them, and it passes', () => {
+  const all = Array.from({ length: 24 }, (_, n) => new Officer(n, seeded(n + 1))), spread = (f) => Math.max(...all.map(f)) - Math.min(...all.map(f)); assert.ok(spread((o) => o.skill) > 0.4 && spread((o) => o.nerve) > 0.6 && spread((o) => o.dare(true, 1)) > 8);
+  for (const o of all) { assert.ok(isLook(o.look) && o.called); assert.ok(o.dare(true, 5) * 3.6 < 275 && o.dare(true, 1) * 3.6 > 140, `${(o.dare(true, 5) * 3.6).toFixed(0)} km/h at most`); assert.ok(o.dare(false, 1) < 0.8 * o.dare(true, 1), 'slower on a small road'); }
+  const o = all[1], was = o.dare(true, 2); o.feel(1 / 60, 40, false, 5, 60); assert.ok(o.fear > 0.3 && o.stun > 0.2 && o.dare(true, 2) < was * 0.95); for (let i = 0; i < 60 * 40; i++) o.feel(1 / 60, 20, false, 0, 60); assert.ok(o.fear < 0.05 && o.stun === 0);
+});
+test('what an officer says is about the car, not about who drives it, and fits what is going on', () => {
+  for (const L of Object.values(LINES)) for (const t of L) assert.ok(!/\b(he|she|him|her|his|hers)\b/i.test(t), t); assert.equal(heading(0, -1), 'north'); assert.equal(heading(1, 0), 'east'); assert.equal(heading(0, 1), 'south');
+  const o = new Officer(0, seeded(2)), t = o.say('start', { car: 'GT-R', kmh: 180, road: 'the Bay Bridge', way: 'north' }); assert.ok(!/[{}]/.test(t), t); const w = atWindow(o, { kmh: 187, limit: 130, fine: '$300', level: 2 }); assert.equal(w.length, 3); assert.ok(w[1].includes('187 in a 130') && w[2].includes('$300'));
+});
+test('the one who caught you walks to your window, round the cars and not through them, speaks, and walks back', () => {
+  const box = (c, p, m = 0) => { const s = Math.sin(c.yaw), k = Math.cos(c.yaw), dx = p.x - c.x, dz = p.z - c.z; return Math.abs(dx * k - dz * s) < c.w + m && Math.abs(dx * s + dz * k) < c.l + m; };
+  for (const [bx, bz, turn, side] of [[0, -9, 0, 1], [2.6, -8, 0.2, 1], [-2.8, -7.5, -0.2, 1], [0, -9, 0, -1], [2.8, -1, 0, 1]]) for (const yaw of [0, 2.1]) {
+    const you = { x: 10, z: 20, yaw, w: 0.95, l: 2.3, door: 0.1, side, vx: 0, vz: 0 }, s = Math.sin(yaw), k = Math.cos(yaw), car = { x: 10 + k * bx + s * bz, z: 20 - s * bx + k * bz, yaw: yaw + turn, w: 0.9, l: 2.2, door: 0, side: -1 };
+    const S = new WindowStop(new Officer(4, seeded(7)), car, you, { kmh: 160, limit: 130, fine: '$150', level: 1 }), said = [], ev = []; let through = 0; for (let t = 0; t < 70 && S.phase !== 'gone'; t += 1 / 60) { const e = S.update(1 / 60, you); if (e) ev.push(e); if (e === 'talk') { said.push(S.line.text); const at = beside(you, side, 0.62, you.door); assert.ok(Math.hypot(S.who.x - at.x, S.who.z - at.z) < 0.6, 'at the window'); } if (box(you, S.who, -0.05) || box(car, S.who, -0.05)) through++; }
+    assert.deepEqual(ev, ['talk', 'talk', 'talk', 'done', 'in'], `${bx},${bz}: ${ev}`); assert.equal(said.length, 3); assert.equal(through, 0, `through a car at ${bx},${bz}`);
+  }
+  // (driven off before they are done: they shout, run back, and it goes on)
+  const you = { x: 0, z: 0, yaw: 0, w: 0.95, l: 2.3, door: 0.1, side: 1, vx: 0, vz: 0 }, S = new WindowStop(new Officer(4, seeded(7)), { x: 0, z: -9, yaw: 0, w: 0.9, l: 2.2, door: 0, side: -1 }, you, { kmh: 160, limit: 130, fine: null, level: 1 }), ev = []; for (let t = 0; t < 14; t += 1 / 60) { if (t > 4) { you.vz = 12; you.z += 0.2; } const e = S.update(1 / 60, you); if (e) ev.push(e); } assert.deepEqual(ev.filter((e) => e !== 'talk'), ['ran', 'in']);
+});
+
+const { PEAK, VIEWS } = await import('../src/world/maps/meridian.js');
+const { vistaAt, lay } = await import('../src/ui/Vista.js');
+const trail = (n) => stations(W.data.trails.find((t) => t.name === n).points, 4);
+
+test('the Observatory road climbs to the top of the map: a level terrace, and nothing near it as high', () => {
+  const P = trail('Observatory Road'), h = P.map((p) => W.height(p.x, p.z)); assert.ok(h.at(-1) - h[0] > 320 && Math.abs(h.at(-1) - PEAK.y) < 1, `${h[0].toFixed(0)} to ${h.at(-1).toFixed(0)} m`);
+  for (let i = 5; i < h.length; i++) assert.ok(h[i] - h[i - 5] < 0.135 * (P[i].s - P[i - 5].s) + 0.4 && h[i] > h[i - 5] - 0.6, `up, and never too steep, at ${P[i].x.toFixed(0)}, ${P[i].z.toFixed(0)}`);
+  for (let a = 0; a < 6.28; a += 0.2) for (const r of [10, 30, 50, 64]) if (r < 40 || Math.abs(a - 3.1) > 0.3) assert.ok(Math.abs(W.height(PEAK.x + Math.cos(a) * r, PEAK.z + Math.sin(a) * r) - PEAK.y) < 0.6, 'the terrace is level');
+  let most = 0; for (let x = -4000; x <= 4000; x += 40) for (let z = -4000; z <= 4000; z += 40) most = Math.max(most, W.height(x, z)); assert.ok(most < PEAK.y + 2, `the highest ground is ${most.toFixed(0)} m`);
+});
+test('the roads over the mountain run on its side: not in a trench, not up on a bank', () => {
+  for (const [n, most] of [['Summit Pass', 13], ['Observatory Road', 13]]) {
+    const P = trail(n); let deep = 0, high = 0, k = 0; for (const p of P.slice(20, -20)) { const y = W.height(p.x, p.z), a = W.terrain(...aside(p, 45)), b = W.terrain(...aside(p, -45)); k++; if (Math.min(a, b) - y > most) deep++; if (y - Math.max(a, b) > most) high++; }
+    assert.ok(deep / k < 0.05 && high / k < 0.05, `${n}: ${(100 * deep / k).toFixed(0)}% of it in a trench, ${(100 * high / k).toFixed(0)}% on a bank`);
+  }
+  // (and down on to the arch without a ramp to jump off)
+  const P = stations(W.data.trails.find((t) => t.name === 'Summit Pass').points, 2).slice(-60), y = P.map((p) => W.roadTop(p.x, p.z)); for (let i = 4; i < y.length; i++) assert.ok(y[i] <= y[i - 4] + 0.15, 'down all the way to the bridge');
+});
+test('each viewpoint: a car park level with its road, the land falling away beyond it, and its view to be looked at', () => {
+  const L = MERIDIAN.landmarks.filter((l) => l.vista); assert.ok(L.length >= 7 && VIEWS.every((v) => L.some((l) => l.name === v.name)));
+  for (const l of L.filter((q) => q.type === 'viewpoint')) {
+    const s = Math.sin(l.yaw), c = Math.cos(l.yaw), y = W.height(l.x, l.z), at = (f, o = 0) => W.height(l.x + s * f + c * o, l.z + c * f - s * o); for (const o of [-8, 0, 8]) for (const f of [-12, -6, 0, 6]) assert.ok(Math.abs(at(f, o) - y) < 0.9, `${l.name}: ${(at(f, o) - y).toFixed(1)} m at ${f}, ${o}`);
+    assert.equal(W.surfaceAt(l.x, l.z).name, 'road'); assert.ok(y - Math.min(at(40), at(70), at(110)) > 5, `${l.name}: ${(y - Math.min(at(40), at(70), at(110))).toFixed(0)} m down from it`);
+    assert.equal(vistaAt(L.map((q) => ({ ...q.vista, name: q.name })), l.x, l.z)?.name, l.name);
+  }
+  assert.equal(vistaAt(L.map((q) => q.vista), 3000, 3000), null);
+  // (their names: none over another, the famous before the rest)
+  const N = lay([{ name: 'Bay Bridge', px: 400, py: 200, d: 3000 }, { name: 'Bay View', px: 430, py: 210, d: 500, minor: true }, { name: 'The Flats', px: 900, py: 180, d: 4000 }, { name: 'Behind', px: 500, py: null, d: 10 }], 1280); assert.deepEqual(N.map((q) => q.name), ['Bay Bridge', 'The Flats']);
+});
+test('the Raceway: round and back to where it began, on the flat, off the highway by its own road', () => {
+  const P = trail('Meridian Raceway'), a = P[0], b = P.at(-1), h = P.map((p) => W.height(p.x, p.z)); assert.ok(Math.hypot(a.x - b.x, a.z - b.z) < 3 && b.s > 2200, `${b.s.toFixed(0)} m round`); assert.ok(Math.max(...h) - Math.min(...h) < 8);
+  assert.ok(P.every((p) => W.surfaceAt(p.x, p.z).name === 'road')); const R = trail('Raceway Road'); assert.ok(Math.min(...trail('Meridian Highway').map((p) => Math.hypot(p.x - R[0].x, p.z - R[0].z))) < 6); assert.equal(W.surfaceAt(R.at(-1).x, R.at(-1).z).name, 'road');
+  let near = 1e9; for (const p of R) for (const q of P) near = Math.min(near, Math.hypot(p.x - q.x, p.z - q.z)); assert.ok(near > 10, 'its paddock beside the straight, not across it');
+});
+
+test('nothing that is carried along a road is made inside out: tunnels, galleries, bridges, barriers and kerbs face those who see them', async () => {
+  const { Sweep, vault, facing, kerb, lean, girder, beside } = await import('../src/render/Sweep.js'), line = [[0, 0, 0, 0, 1], [0, 0, 10, 0, 1]];
+  // (each face looks toward `eye`, or away from it; the line runs along +z, so x is m to its left)
+  const faces = (prof, eye, toward = true) => {
+    const { P, I, N } = new Sweep().add(prof, line), at = (i) => P.slice(i * 3, i * 3 + 3); for (let i = 0; i < I.length; i += 3) {
+      const [a, b, c] = [at(I[i]), at(I[i + 1]), at(I[i + 2])], u = b.map((v, k) => v - a[k]), v = c.map((q, k) => q - a[k]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], d = n[0] * (eye[0] - a[0]) + n[1] * (eye[1] - a[1]); if (Math.hypot(...n) < 1e-9) continue;
+      assert.ok(toward ? d > -1e-9 : d < 1e-9, `a face at ${a.map((q) => q.toFixed(1))} looks the wrong way`); assert.ok(n[0] * N[I[i] * 3] + n[1] * N[I[i] * 3 + 1] > 0, 'and is lit from the side it looks to');
+    }
+  };
+  faces(vault(11), [0, 3]); for (const side of [-1, 1]) { faces(facing(side, 11, 0.2, 2.5), [0, 1]); faces(kerb(side, 10, 11, 0.2), [0, 2]); faces(lean(11, 6.4, side), [0, 2]); }
+  faces(girder(11), [0, -1.4], false); const post = [[0.2, -0.5], [0.2, 1], [-0.14, 1], [-0.2, -0.5]]; for (const side of [-1, 1]) faces(beside(post, side), [0, 0.2], false);
+  // (and the earth over them: down to the hill at its edges, clear of the traffic under it)
+  for (const T of W.highway.tubes) { const C = coverOf(T, (x, z) => W.terrain(x, z)); assert.equal(C.rows.length, T.pts.length); T.pts.forEach((p, i) => C.off.forEach((o, k) => { if (Math.abs(o) < T.half) assert.ok(C.rows[i][k] > p[1] + 6.3, `${T.name}: earth ${(C.rows[i][k] - p[1]).toFixed(1)} m over the road`); })); }
+  // (each stands where there is a hill: a tunnel under one, a gallery at the foot of one and open to the drop)
+  for (const T of W.highway.tubes) { const m = T.pts.slice(6, -6), up = (p, o) => W.terrain(p[0] + p[4] * o, p[2] - p[3] * o) - p[1], mean = (f) => m.reduce((a, p) => a + f(p), 0) / m.length; if (T.kind === 'tunnel') assert.ok(mean((p) => Math.min(up(p, 40), up(p, -40))) > 12, 'the tunnel goes through a hill'); else assert.ok(mean((p) => up(p, -T.open * 40)) > 7 && mean((p) => up(p, T.open * 40)) < -5, `${T.name || 'the pass gallery'}: ${mean((p) => up(p, -T.open * 40)).toFixed(0)} m up, ${mean((p) => up(p, T.open * 40)).toFixed(0)} m down`); }
 });

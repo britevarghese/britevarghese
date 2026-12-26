@@ -51,7 +51,8 @@ export class TouchControls {
   update(game) {
     this.winchRow.classList.toggle('hidden', !game.vehicle.winch.attached);
     const ev = this.root.querySelector('[data-a="ev"]');
-    ev.classList.toggle('hidden', !game.events?.canPress);
+    const view = !game.events?.canPress && !!(game.vista?.at || game.vista?.on); if (ev.textContent !== (view ? 'VIEW' : 'EVENT')) ev.textContent = view ? 'VIEW' : 'EVENT';
+    ev.classList.toggle('hidden', !game.events?.canPress && !view);
     const r = this.root.querySelector('[data-a="rng"]');
     const label = game.vehicle.dt.low ? 'HIGH' : 'LOW';
     if (r.textContent !== label) r.textContent = label;
