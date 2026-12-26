@@ -314,7 +314,7 @@ export class NetworkClient {
         if (r.renderer) {
           if (r.renderer.custom?.paint !== c.s.paint) r.renderer.applyCustom({ paint: c.s.paint });
           r.spin = (r.spin || 0) + sp * dt / 0.33;
-          r.renderer.sync({ x, y, z, yaw: _e.y, pitch: -_e.x, roll: _e.z, wheelOff: [0, 0, 0, 0], wheelComp: [0, 0, 0, 0], wheelSpin: r.spin, wheelSteer: 0, brake: 0, speed: sp, nitroActive: false, onGround: true, groundY: y }, dt, cam, env);
+          r.renderer.sync({ x, y, z, yaw: _e.y, pitch: -_e.x, roll: _e.z, wheelOff: null, wheelComp: [0, 0, 0, 0], wheelSpin: r.spin, wheelSteer: 0, brake: 0, speed: sp, nitroActive: false, onGround: true, groundY: y }, dt, cam, env);
         }
       }
       // name tag over the head / roof

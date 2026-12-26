@@ -18,6 +18,7 @@ const PULL = {
   bigtwin: pull(0.7, 0.8, 0.92, 0.98, 1, 1, 0.97, 0.92, 0.85, 0.76, 0.65),       // a long-stroke single or twin, a big V8
   diesel: pull(0.4, 0.5, 0.75, 0.96, 1, 1, 0.98, 0.9, 0.78, 0.62, 0.42),
 };
+const TREAD = [0.35, 0.62, 0.85].map((k) => [k, 1 - Math.sqrt(1 - k * k)]), LOW = [];   // (places round a tyre, as parts of its radius: how far along, how much higher the tread is there)
 const DROOP = 0.12, BUMP = 0.085, CRUSH = 0.17; // the springs' travel down and up from rest, and the very end of it, m
 const NO_CONTROL = Object.freeze({ throttle: 0, brake: 0, steer: 0, handbrake: 0, nitro: false });
 const TMP = [];
@@ -47,6 +48,7 @@ export class VehicleState {
 
 export class VehiclePhysics {
   constructor(params = {}, world = null) {
+    this.fine = false; this.low = [];   // (your own car's tyres: _under)
     this.p = { ...DEFAULT_PARAMS, ...params };
     this.world = world;           // {layout, collision}
     this.s = new VehicleState();
@@ -401,6 +403,16 @@ export class VehiclePhysics {
     if (this.world) this._collide(dt);
   }
 
+  // The height a tyre stands at, its middle at (x, z), rolling along (sn, cs). For your own car as a tyre does: a round thing with some
+  // width, which meets an edge before its axle is over it and climbs it, and comes off one the same way; and on low things
+  // (a kerb stone, a drain's cover, a step: under 30 cm), which it used to go through. For the others, what's under its middle
+  _under(x, z, sn, cs) {
+    const L = this.world.layout, y = this.s.y, g = L.groundHeight(x, z, y); if (!this.fine) return g;
+    const r = this.p.wheelRadius || 0.31, low = this.low, at = (a, b) => { const X = x + sn * a + cs * b, Z = z + cs * a - sn * b; let h = L.groundHeight(X, Z, y); for (const c of low) { if (c.h <= h) continue; const dx = X - c.cx, dz = Z - c.cz; if (Math.abs(dx * c.cos - dz * c.sin) < c.hx && Math.abs(dx * c.sin + dz * c.cos) < c.hz) h = c.h; } return h; };
+    let h = Math.max(at(0, 0.07), at(0, -0.07)); for (const [k, loss] of TREAD) { const e = loss * r; h = Math.max(h, at(k * r, 0) - e, at(-k * r, 0) - e); }
+    return Math.max(h, g);
+  }
+
   // The body on its wheels. Each tyre follows the ground under it; between tyre and body a spring (as stiff as the weight
   // it carries, `suspOmega` the body's own rate of bounce), a damper, a stop at each end of its travel. A wheel whose
   // spring has run out carries nothing and hangs; with all of them hanging the car flies. The body's rise, its nose-up and
@@ -408,10 +420,11 @@ export class VehiclePhysics {
   _vertical(dt, sn, cs) {
     const p = this.p, s = this.s, H = this.hubs, n = H.length, gh = this.groundH, layout = this.world?.layout;
     let mean = 0, pf = 0, rl = 0;
+    if (this.fine && this.world?.collision) { const e = p.length / 2 + 0.8, low = this.low; low.length = 0; for (const c of this.world.collision.query(s.x - e, s.z - e, s.x + e, s.z + e, LOW)) if (c.h < s.y + 0.3 && c.h > s.y - 0.6 && c.kind !== 'pole' && c.kind !== 'none' && !c.broken && !c.off) low.push(c); }
     for (let i = 0; i < n; i++) {
       const h = H[i], c = this.corners[i];
       c[0] = s.x + sn * h.f + cs * h.l; c[1] = s.z + cs * h.f - sn * h.l;
-      const g = gh[i] = layout ? layout.groundHeight(c[0], c[1], s.y) : 0;
+      const g = gh[i] = layout ? this._under(c[0], c[1], sn, cs) : 0;
       mean += g / n; pf += g * (h.f - this.fMean); rl += g * h.l;
     }
     // the ground the wheels stand on, as a plane: its slope along and across, its height under the middle
@@ -432,7 +445,7 @@ export class VehiclePhysics {
       const was = TH[i], d = gh[i] - was; TH[i] = Math.abs(d) > 1 ? gh[i] : was + d * smooth;
       const up = clamp((TH[i] - was) / dt, -7, 7), body = s.y + h.f * sP + h.l * sR, x = TH[i] - body;
       s.wheelComp[i] = x; vg += up * h.share;
-      if (gh[i] - body > deep) deep = gh[i] - body;
+      if (TH[i] - body > deep) deep = TH[i] - body;
       if (x < -HANG) continue;                                  // (hanging: the road is further down than it reaches)
       touching++;
       const v = up - (this.vUp + h.f * cP * this.pitchVel + h.l * cR * this.rollVel);
@@ -480,7 +493,9 @@ export class VehiclePhysics {
     // where each wheel is drawn, above or below its place in a car standing level at s.y: on the ground under it, or
     // hanging at the end of its spring
     const qP = Math.sin(p.bike ? this.pitchA + this.swayP * 0.5 : s.pitch), qR = p.bike ? 0 : Math.sin(s.roll);
-    for (let i = 0; i < n; i++) s.wheelOff[i] = Math.max(gh[i], s.y + H[i].f * qP + H[i].l * qR - HANG) - s.y;
+    // (as the tyre has it, not the bare ground under it, and never further up than its spring goes: at an edge it jumped up into the wing)
+    for (let i = 0; i < n; i++) { const b = H[i].f * qP + H[i].l * qR; s.wheelOff[i] = clamp(TH[i] - s.y, b - HANG, b + BUMPS + 0.05); }
+    s.sway = p.bike ? 0 : this.swayR;
     s.groundY = hg;
   }
 

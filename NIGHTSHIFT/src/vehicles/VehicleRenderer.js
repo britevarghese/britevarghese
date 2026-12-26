@@ -1,5 +1,6 @@
 // VehicleRenderer: instantiates a GLB vehicle, rigs four wheels (spin + steer + suspension travel),
 // drives head/tail/brake lights, nitro flames, police light bars, customization and damage.
+import { seatWheel } from './WheelSeat.js';
 import * as THREE from 'three';
 import { AssetManager, modelUrl } from '../assets/AssetManager.js';
 import { beamRows, lightRoad } from '../renderer/GroundBeam.js';
@@ -126,6 +127,7 @@ const plateSeed = (id) => { let h = 7; for (const ch of String(id)) h = (Math.im
 // an ambulance set out)
 const LIGHTBAR_FITS = { traffic_truck: { roof: 2.62, z: 2.45, bare: true }, kl_bolero: { roof: 1.68, door: 0.783 }, kl_ertiga: { roof: 1.62, door: 0.826 } };
 
+const _bodyQ = new THREE.Quaternion(), _axleQ = new THREE.Quaternion(), _steerQ = new THREE.Quaternion(), _seatE = new THREE.Euler(), _upY = new THREE.Vector3(0, 1, 0);
 export class VehicleRenderer {
   // opts: {lod: 'full'|'auto', headlights: 0..2 spotlights, police: bool, shadow: bool}
   constructor(lib, carId, opts = {}) {
@@ -322,11 +324,14 @@ export class VehicleRenderer {
     for (const w of W) if (w.front) { zf += w.pivot.position.z; nf++; } else { zr += w.pivot.position.z; nr++; }
     zf /= nf || 1; zr /= nr || 1;
     const t = Math.tan(st), Rc = Math.abs(t) > 1e-3 ? (zf - zr) / t : 0;
+    const bodyQ = _bodyQ.setFromEuler(_seatE.set(-(s.pitch || 0), 0, s.roll || 0, 'YXZ')), axleQ = _axleQ.setFromEuler(_seatE.set(-(s.pitch || 0), 0, (s.roll || 0) - (s.sway || 0) * 0.75, 'YXZ'));
     for (let i = 0; i < W.length; i++) {
       const w = W[i];
       if (this.bike) w.pivot.position.y = w.restY + clamp(((s.wheelOff?.[i] || 0) - w.pivot.position.z * Math.sin((s.pitch || 0) - (s.wheelie || 0))) || 0, -0.06, 0.09);
-      else w.pivot.position.y = w.restY + (s.wheelOff?.[i] || 0);
-      w.pivot.rotation.y = !w.front ? 0 : this.bike ? st * 0.6 : Rc ? Math.atan2((w.pivot.position.z - zr) * Math.sign(Rc), (Rc - w.pivot.position.x) * Math.sign(Rc)) : st;
+      else { w.x0 ??= w.pivot.position.x; w.z0 ??= w.pivot.position.z; seatWheel(w.pivot.position, bodyQ, w.x0, w.restY, w.z0, s.wheelOff ? s.wheelOff[i] ?? 0 : null); }
+      const turn = !w.front ? 0 : this.bike ? st * 0.6 : Rc ? Math.atan2((w.pivot.position.z - zr) * Math.sign(Rc), (Rc - w.pivot.position.x) * Math.sign(Rc)) : st;
+      // (the axle leans as the road under it does; in a corner the body leans on its springs and the wheels hardly at all)
+      if (this.bike) w.pivot.rotation.y = turn; else w.pivot.quaternion.copy(axleQ).multiply(_steerQ.setFromAxisAngle(_upY, turn));
       w.spin.rotation.x = ((w.front ? s.wheelSpinF : s.wheelSpin) ?? s.wheelSpin) * (this.rollR ? this.rollR / w.r : 1);
     }
   }

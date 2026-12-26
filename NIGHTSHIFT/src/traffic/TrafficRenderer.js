@@ -1,6 +1,7 @@
 // TrafficRenderer: draws all civilian vehicles with InstancedMeshes — per vehicle type and LOD,
 // one draw call per material (paint uses per-instance color), plus instanced wheels and
 // instanced light glows / headlight ground beams. Never hundreds of individual car objects.
+import { seatWheel } from '../vehicles/WheelSeat.js';
 import * as THREE from 'three';
 import { TrafficPlates } from '../vehicles/Plates.js';
 import { TrafficNames } from '../vehicles/Names.js';
@@ -659,6 +660,7 @@ TrafficRenderer.prototype._importSteps = function* (scene, src, man, max, type) 
   return entry;
 };
 
+const _seatQ = new THREE.Quaternion(), _seatE = new THREE.Euler();
 const _hq = new THREE.Quaternion(), _hs = new THREE.Quaternion(), _hm = new THREE.Matrix4(), _hl = new THREE.Matrix4(), _hp = new THREE.Vector3(), _one = new THREE.Vector3(1, 1, 1), _X = new THREE.Vector3(1, 0, 0), _Y = new THREE.Vector3(0, 1, 0), _hc = new THREE.Color();
 // the lists of types, their parts and their riders the drawing goes through each frame: made again as types come in
 TrafficRenderer.prototype._lists = function () {
@@ -681,12 +683,12 @@ TrafficRenderer.prototype._placeImported = function (T, lod, n, carM, c, lightsO
       // on the ground under it where the car has springs (c.wy: each wheel's height, the car standing level), or as part
       // of a car further off; the front ones steered, the inner more than the outer; each rolling at its own size
       const K = T.kinds[pt.kd || 0], wy = c.wy?.length === T.hubs.length ? c.wy : null, t = Math.tan(c.steer || 0), Rc = Math.abs(t) > 1e-3 ? T.wb / t : 0;
-      if (wy) _hl.makeRotationY(c.yaw).setPosition(c.x, c.y, c.z);
+      if (wy) { _hl.makeRotationY(c.yaw).setPosition(c.x, c.y, c.z); _seatQ.setFromEuler(_seatE.set(-(c.pitch || 0), 0, c.roll || 0, 'YXZ')); }   // (in their arches as the body leans: WheelSeat.js)
       for (let j = 0; j < K.hubs.length; j++) {
         const k = K.hubs[j], h = T.hubs[k];
         _hq.setFromAxisAngle(_Y, !h.front ? 0 : Rc && !T.bike ? Math.atan2((h.pos.z - T.zr) * Math.sign(Rc), (Rc - h.pos.x) * Math.sign(Rc)) : c.steer || 0).multiply(_hs.setFromAxisAngle(_X, (c.spin || 0) * (T.hubs[0].pos.y / h.pos.y)));
         if (h.side !== K.side) _hq.multiply(_hs.setFromAxisAngle(_Y, Math.PI)); // the other side's wheels are that one turned round
-        if (wy) _hm.compose(_hp.set(h.pos.x, h.pos.y + wy[k], h.pos.z), _hq, _one).premultiply(_hl);
+        if (wy) _hm.compose(T.bike ? _hp.set(h.pos.x, h.pos.y + wy[k], h.pos.z) : seatWheel(_hp, _seatQ, h.pos.x, h.pos.y, h.pos.z, wy[k]), T.bike ? _hq : _hq.premultiply(_seatQ), _one).premultiply(_hl);
         else _hm.compose(h.pos, _hq, _one).premultiply(carM);
         pt.mesh.setMatrixAt(n * K.hubs.length + j, _hm);
       }
