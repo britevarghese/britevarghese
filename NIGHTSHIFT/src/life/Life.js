@@ -140,7 +140,10 @@ export class Life {
     // (midnight: the next day. The clock set by hand, or the real one: only when it really goes round)
     if (this._h !== undefined && h < this._h - 12) { S.day = this.day + 1; this.memory.tidy(S.day); } this._h = h;
     const f = g.focusState; if (!f || g.interiors?.active) return; this.t -= dt;
-    if (this.fx === undefined || hyp(f.x - this.fx, f.z - this.fz) > 45 || (this._hv !== g.world.tiles?.size && this.t <= 0)) { this._hv = g.world.tiles?.size; this._houses(f); this.i = 0; this._out = []; }
+    // (looked at again as you go, and for a while wherever you come to: a town's houses are there some seconds after you are. Counted
+    // once, on arriving, Thalassery had nobody living in it)
+    const moved = this.fx === undefined || hyp(f.x - this.fx, f.z - this.fz) > 45, far = this.fx === undefined || hyp(f.x - this.fx, f.z - this.fz) > 300; if (far) this._new = 40; this._new = (this._new || 0) - dt; this._ht = (this._ht || 0) - dt;
+    if (moved || (this._ht <= 0 && (!this.L.length || this._new > 0 || this._hv !== g.world.tiles?.size))) { this._ht = this.L.length ? 5 : 2.5; this._hv = g.world.tiles?.size; const n = this.L.length; this._houses(f); if (moved || this.L.length !== n) { this.i = 0; this._out = []; } }
     // who's out just now: a few houses a frame
     // (as many as a third of a millisecond takes)
     const L = this.L; if (!L.length) { if (this.t <= 0) this.t = 2; return; } this._out ||= []; const t0 = performance.now(); for (let k = 0; k < 14 && this.i < L.length && (k < 1 || performance.now() - t0 < 0.35); k++, this.i++) for (const p of L[this.i].F.people) { const T = this.trip(p); if (!T) continue; if (T.s.with && p.role === 'child') T.lead = true; const old = this.out.find((q) => q.p === p); T.tries = old?.tries; this._out.push(T); }
