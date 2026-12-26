@@ -44,7 +44,7 @@ const V3 = () => new THREE.Vector3();
 export class Sway {
   // human: whose; rig: { names, inv, sway: swayBones(), u, zc, joint(name) }
   constructor(human, rig, skeleton) {
-    this.h = human; this.rig = rig; this.sk = skeleton; this.dt = 0; this.on = new Set(); const at = (n) => rig.names.indexOf(n), J = rig.J ||= {}, y = (n) => J[n] ??= new THREE.Vector3().setFromMatrixPosition(rig.inv[at(n)].clone().invert()).y / rig.u;
+    this.h = human; this.rig = rig; this.sk = skeleton; this.dt = 0; this.on = new Set(); this.act = []; const at = (n) => rig.names.indexOf(n), J = rig.J ||= {}, y = (n) => J[n] ??= new THREE.Vector3().setFromMatrixPosition(rig.inv[at(n)].clone().invert()).y / rig.u;
     this.drive = {}; for (const n of ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LeftUpLeg', 'LeftLeg', 'RightUpLeg', 'RightLeg', 'LeftFoot', 'RightFoot', 'LeftShoulder']) if (at(n) >= 0) this.drive[n] = { b: skeleton.bones[at(n)], inv: rig.inv[at(n)], m: new THREE.Matrix4() };
     const crotch = y('LeftUpLeg'), knee = y('LeftLeg'), by = {};
     this.nodes = rig.sway.map((s) => {
@@ -61,43 +61,48 @@ export class Sway {
     const update = skeleton.update; skeleton.update = () => { this.go(); update.call(skeleton); };
   }
   // what they've got on: which of it is there
-  wear(P, meshes) { const on = this.on = new Set(), has = (n) => meshes.some((m) => m.name === n); if (P.low?.kind === 'mundu' || P.low?.kind === 'lungi' || has('Skirt') || has('Saree')) on.add('skirt'); if (has('Saree')) on.add('pallu'); if (P.do === 'plait' && has('Hair')) on.add('plait'); if (P.do === 'loose' && has('Hair')) on.add('hair'); this.live = false; }
+  wear(P, meshes) { const on = this.on = new Set(), has = (n) => meshes.some((m) => m.name === n); if (P.low?.kind === 'mundu' || P.low?.kind === 'lungi' || has('Skirt') || has('Saree')) on.add('skirt'); if (has('Saree')) on.add('pallu'); if (P.do === 'plait' && has('Hair')) on.add('plait'); if (P.do === 'loose' && has('Hair')) on.add('hair'); this.live = false;
+    // (where it ends: a kurta, a mundu folded up to the knee. What's below that isn't there, and doesn't draw in round the shins)
+    let hem = 0; if (on.has('skirt')) { hem = 9; for (const m of meshes) { if (!(m.name === 'Skirt' || m.name === 'Saree' || (m.name === 'Bottom' && !has('Skirt') && !has('Saree')))) continue; const g = m.geometry, U = g.userData; if (U.hemY === undefined) { const p = g.attributes.position; let y = 1e9; for (let i = 0; i < p.count; i++) y = Math.min(y, p.getY(i)); U.hemY = y; } hem = Math.min(hem, U.hemY / this.rig.u); } }
+    this.act = this.nodes.filter((o) => on.has(o.kind)); for (const o of this.nodes) o.free = o.kind === 'skirt' && o.row > 0 && ROWS[o.row] < hem - 0.03; }
 
   go() {
     if (!this.on.size) return; const h = this.h, D = this.drive, eye = h.lib?.eye, now = h.lib?.now;
     // (once for each moment, however often it's drawn - the picture, its shadows, a mirror. By the game's clock: someone falling isn't animated)
     let dt = this.dt; this.dt = 0; if (now !== undefined) { if (this.at !== undefined) dt = Math.max(dt, now - this.at); this.at = now; } if (!(dt > 0)) { if (this.live !== undefined) return; dt = 1 / 60; } dt = Math.min(0.12, dt);
     for (const n in D) { const d = D[n]; d.m.multiplyMatrices(d.b.matrixWorld, d.inv); }
-    const S = this.nodes, size = this.size = D.Hips.m.getMaxScaleOnAxis(), skirt = this.on.has('skirt');
+    const S = this.act, size = this.size = D.Hips.m.getMaxScaleOnAxis(), skirt = this.on.has('skirt');
     // where each would lie with nothing swinging, where it hangs from, and the legs: as they are now
-    for (const o of S) { if (!this.on.has(o.kind)) continue; o.t1.set(0, 0, 0); for (const [n, w] of o.w) o.t1.addScaledVector(_a.copy(o.p).applyMatrix4(D[n].m), w); if (o.top) o.a1.copy(o.top).applyMatrix4(D[o.kind === 'skirt' ? 'Hips' : o.kind === 'pallu' ? 'Spine2' : 'Head'].m); }
+    for (const o of S) { o.t1.set(0, 0, 0); for (const [n, w] of o.w) o.t1.addScaledVector(_a.copy(o.p).applyMatrix4(D[n].m), w); if (o.top) o.a1.copy(o.top).applyMatrix4(D[o.kind === 'skirt' ? 'Hips' : o.kind === 'pallu' ? 'Spine2' : 'Head'].m); }
     const F1 = this.F1 ||= V3(), O1 = this.O1 ||= V3(); F1.setFromMatrixColumn(D.Spine2 ? D.Spine2.m : D.Hips.m, 2).normalize(); O1.setFromMatrixPosition(D.Hips.b.matrixWorld); if (skirt) this._limbs(D);
     // near enough to be seen, and not in something fast, nor just put somewhere else
     const far = eye ? Math.hypot(O1.x - eye.x, O1.z - eye.z) : 0, went = this.was ? O1.distanceTo(this.was) : 9; (this.was ||= V3()).copy(O1);
-    const start = () => { for (const o of S) { o.x.copy(o.t1); o.t0.copy(o.t1); o.a0.copy(o.a1); o.v.set(0, 0, 0); o.d.set(0, 0, 0); o.s.copy(o.t1); } (this.F0 ||= V3()).copy(F1); (this.O0 ||= V3()).copy(O1); if (skirt) for (const l of this.limb) l.p0.copy(l.p1); };
-    if (far > 32 || went > Math.max(0.3, dt * 10)) { this.live = false; start(); this._bones(D); return; }
+    const start = () => { for (const o of S) { o.x.copy(o.t1); o.t0.copy(o.t1); o.a0.copy(o.a1); o.anchor.copy(o.a1); o.v.set(0, 0, 0); o.d.set(0, 0, 0); o.s.copy(o.t1); } (this.F0 ||= V3()).copy(F1); (this.O0 ||= V3()).copy(O1); if (skirt) for (const l of this.limb) l.p0.copy(l.p1); };
+    if (far > 32 || went > Math.max(0.3, dt * 10)) { this.live = false; this.owe = 0; start(); this._bones(D); return; }
     if (!this.live) { this.live = true; start(); for (const o of S) o.v.copy(O1).sub(this.O0).divideScalar(dt); }
-    const n = Math.max(1, Math.min(9, Math.ceil(dt / STEP - 0.05))), hh = dt / n; _w.subVectors(O1, this.O0).divideScalar(dt);   // (how fast they go)
+    // (further off, every other picture; in between it goes with the body as it hangs)
+    if (far > 14 && !this.owe) { this.owe = dt; for (const o of S) o.s.copy(o.t1).add(o.d); this._bones(D); return; }
+    dt = Math.min(0.2, dt + (this.owe || 0)); this.owe = 0; const n = Math.max(1, Math.min(9, Math.ceil(dt / (far > 14 ? STEP * 3 : far > 9 ? STEP * 1.8 : STEP) - 0.05))), hh = dt / n; _w.subVectors(O1, this.O0).divideScalar(dt);   // (how fast they go)
     for (let i = 1; i <= n; i++) {
-      const e = i / n; for (const o of S) { if (!this.on.has(o.kind)) continue; o.t.lerpVectors(o.t0, o.t1, e); if (o.top) o.anchor.lerpVectors(o.a0, o.a1, e); } _f.lerpVectors(this.F0, F1, e); _o.lerpVectors(this.O0, O1, e); if (skirt) for (const l of this.limb) l.p.lerpVectors(l.p0, l.p1, e);
+      const e = i / n; for (const o of S) { o.t.lerpVectors(o.t0, o.t1, e); if (o.top) o.anchor.lerpVectors(o.a0, o.a1, e); } _f.lerpVectors(this.F0, F1, e); _o.lerpVectors(this.O0, O1, e); if (skirt) for (const l of this.limb) l.p.lerpVectors(l.p0, l.p1, e);
       this._step(hh, size, _w);
     }
     // (what's drawn follows it a fiftieth of a second behind, from the body: what little shake is left is gone)
-    const k = 1 - Math.exp(-dt * 42); for (const o of S) { if (!this.on.has(o.kind)) continue; _a.subVectors(o.x, o.t1); o.d.lerp(_a, k); o.s.copy(o.t1).add(o.d); o.t0.copy(o.t1); o.a0.copy(o.a1); }
+    const k = 1 - Math.exp(-dt * 42); for (const o of S) { _a.subVectors(o.x, o.t1); o.d.lerp(_a, k); o.s.copy(o.t1).add(o.d); o.t0.copy(o.t1); o.a0.copy(o.a1); }
     this.F0.copy(F1); this.O0.copy(O1); if (skirt) for (const l of this.limb) l.p0.copy(l.p1);
     this._bones(D);
   }
 
   _step(h, size, body) {
-    const D = this.drive, S = this.nodes, on = this.on, ground = this.h.group.position.y + 0.012, skirt = on.has('skirt');
+    const D = this.drive, S = this.act, on = this.on, ground = this.h.group.position.y + 0.012, skirt = on.has('skirt');
     for (const o of S) {
-      if (!on.has(o.kind)) continue; const v = o.v; v.y -= 9.81 * h * 0.92; v.multiplyScalar(Math.exp(-o.keep * h)); _a.copy(body).sub(v).multiplyScalar(1 - Math.exp(-1.6 * h)); v.add(_a);   // (the air holds it back; what it hangs on takes it along)
+      const v = o.v; v.y -= 9.81 * h * 0.92; v.multiplyScalar(Math.exp(-o.keep * h)); _a.copy(body).sub(v).multiplyScalar(1 - Math.exp(-1.6 * h)); v.add(_a);   // (the air holds it back; what it hangs on takes it along)
       o.l.copy(o.x); o.x.addScaledVector(v, h).lerp(o.t, 1 - Math.exp(-o.pull * h));
     }
     if (skirt) this._drape();
     for (let it = 0; it < 3; it++) {
       for (const o of S) {
-        if (!on.has(o.kind)) continue; const x = o.x, p = o.up ? o.up.x : o.anchor, L = o.len * size, give = o.kind === 'skirt' ? 1.05 : 1.015;
+        const x = o.x, p = o.up ? o.up.x : o.anchor, L = o.len * size, give = o.kind === 'skirt' ? 1.05 : 1.015;
         // no longer than it is (cloth folds up: it may be shorter)
         _a.subVectors(x, p); const d = _a.length() || 1e-4; if (d > L * give) x.copy(p).addScaledVector(_a, L * give / d); else if (d < L * 0.6) x.copy(p).addScaledVector(_a, L * 0.6 / d);
         if (o.kind !== 'skirt') {
@@ -113,11 +118,11 @@ export class Sway {
         for (let c = 0; c < COLS; c++) { const a = r[c], b = r[(c + 1) % COLS], g = this.gap[k][c] * size * (1.2 + 0.2 * k); _a.subVectors(b.x, a.x); const d = _a.length(); if (d > g) { _a.multiplyScalar((d - g) / d * 0.35); a.x.add(_a); b.x.sub(_a); } }
       }
       // and round the legs: never nearer the middle, each way, than the leg that's furthest that way
-      for (const r of this.ring) for (const o of r) { _x.subVectors(o.x, _o); const out = _x.dot(o.out) - this._reach(o.out, _x.dot(this.axis)); if (out < 0) o.x.addScaledVector(o.out, -out * 0.85); }
+      for (const r of this.ring) for (let c = 0; c < COLS; c++) { const o = r[c], d = this.out[c]; _x.subVectors(o.x, _o); const out = _x.dot(d) - this._reach(d, _x.dot(this.axis)); if (out < 0) o.x.addScaledVector(d, -out * 0.85); if (o.free) { const e = _x.subVectors(o.up.x, o.x).dot(d); if (e > 0) o.x.addScaledVector(d, e * 0.9); } }
     }
     // (last, within what cloth gives, from the waist down)
     if (skirt) for (const r of this.ring) for (const o of r) { const p = o.up ? o.up.x : o.anchor, L = o.len * size * 1.22; _a.subVectors(o.x, p); const d = _a.length(); if (d > L) o.x.copy(p).addScaledVector(_a, L / d); }
-    for (const o of S) { if (!on.has(o.kind)) continue; o.v.subVectors(o.x, o.l).divideScalar(h); _a.subVectors(o.v, body); const sp = _a.length(); if (sp > 6) o.v.copy(body).addScaledVector(_a, 6 / sp); }
+    for (const o of S) { o.v.subVectors(o.x, o.l).divideScalar(h); _a.subVectors(o.v, body); const sp = _a.length(); if (sp > 6) o.v.copy(body).addScaledVector(_a, 6 / sp); }
   }
   // the legs as five places down each, with how thick they are there
   _limbs(D) {
@@ -127,26 +132,26 @@ export class Sway {
   // which way is down the skirt (from the hips to between the shins), and which way each of its sides faces
   _drape() {
     const L = this.limb, A = this.axis ||= V3(); A.copy(L[3].p).add(L[8].p).add(L[2].p).add(L[7].p).multiplyScalar(0.25).sub(_o).normalize(); const M = this.drive.Hips.m;
-    for (const r of this.ring) for (const o of r) { const d = o.out ||= V3(); d.set(o.p.x, 0, o.p.z - this.rig.zc).transformDirection(M); d.addScaledVector(A, -d.dot(A)).normalize(); }
+    const out = this.out ||= Array.from({ length: COLS }, () => { const v = V3(); v.legs = new Float64Array(10); return v; });
+    for (let c = 0; c < COLS; c++) { const d = out[c], o = this.ring[1][c]; d.set(o.p.x, 0, o.p.z - this.rig.zc).transformDirection(M); d.addScaledVector(A, -d.dot(A)).normalize(); for (let i = 0; i < 10; i++) d.legs[i] = _c.subVectors(L[i].p, _o).dot(d) + L[i].R; }
     for (const l of L) l.w = _x.subVectors(l.p, _o).dot(A);
   }
   // how far out the legs are, that way, at so far down: each leg where it is at that height, not where its foot is (a smooth measure of
   // both: it changes hands from one leg to the other without a jump)
   _reach(d, at) {
-    const L = this.limb; let m = -9;
-    for (let i = 0; i < 10; i++) { const l = L[i]; l.o = _c.subVectors(l.p, _o).dot(d) + l.R; }
+    const L = this.limb, P = d.legs; let m = -9;
     for (let i = 0; i < 9; i++) {
-      if (i === 4) continue; const a = L[i], b = L[i + 1], w = b.w - a.w, t = Math.abs(w) < 1e-4 ? 0.5 : Math.min(1, Math.max(0, (at - a.w) / w));
+      if (i === 4) continue; const a = L[i], b = L[i + 1], ao = P[i], bo = P[i + 1]; if (ao <= m && bo <= m) continue; const w = b.w - a.w, t = Math.abs(w) < 1e-4 ? 0.5 : Math.min(1, Math.max(0, (at - a.w) / w));
       // (at that height, and at both ends of the piece: a shin held level is all at one height)
-      m = Math.max(m, a.o + (b.o - a.o) * t - Math.max(0, Math.abs(at - a.w - w * t) - a.R * 0.6) * 1.6, a.o - Math.max(0, Math.abs(at - a.w) - a.R * 0.6) * 1.6, b.o - Math.max(0, Math.abs(at - b.w) - b.R * 0.6) * 1.6);
+      m = Math.max(m, ao + (bo - ao) * t - Math.max(0, Math.abs(at - a.w - w * t) - a.R * 0.6) * 1.6, ao - Math.max(0, Math.abs(at - a.w) - a.R * 0.6) * 1.6, bo - Math.max(0, Math.abs(at - b.w) - b.R * 0.6) * 1.6);
     }
     return m;
   }
 
   // the bones: each where its weight is, turned the way the cloth runs there
   _bones(D) {
-    for (const o of this.nodes) {
-      if (!this.on.has(o.kind)) continue; const M = D[o.base].m, b = this.sk.bones[o.i], a = o.next ? o : o.up || null, c = o.next || o;
+    for (const o of this.act) {
+      const M = D[o.base].m, b = this.sk.bones[o.i], a = o.next ? o : o.up || null, c = o.next || o;
       if (a) { _a.subVectors(c.p, a.p).transformDirection(M); _b.subVectors(c.s, a.s); if (_b.lengthSq() < 1e-8) _b.copy(_a); _b.normalize(); _q.setFromUnitVectors(_a, _b); } else _q.identity();
       _m.copy(M).setPosition(0, 0, 0); b.matrixWorld.makeRotationFromQuaternion(_q).multiply(_m).setPosition(o.s);
     }
