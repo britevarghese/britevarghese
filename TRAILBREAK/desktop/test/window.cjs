@@ -81,7 +81,7 @@ async function main() {
   check(p.buttons && p.free > 0 && p.fullButton <= p.free + 1, `the window's own buttons on it, clear of the page's (${p.fullButton} of ${p.free}, ${p.w} wide)`);
   await wait(1); snap('2-window');
   await win.evaluate(() => { document.documentElement.dataset.world = 'frost'; }); await wait(1.5); snap('3-window-in-the-snow');
-  // (a menu holds the app while it is open, so it is closed from inside after a while)
+  // (a menu holds the app while it is open: closed from inside after a while, or, on Windows, when the window is next pressed)
   await app.evaluate(({ Menu }) => { setTimeout(() => Menu.getApplicationMenu().closePopup(), 9000); });
   win.click('#win-bar .wb-menu').catch(() => {}); await wait(5); snap('4-menu'); await wait(6);
   await app.evaluate(({ BrowserWindow }) => { const b = BrowserWindow.getAllWindows()[0]; b.unmaximize(); b.setSize(1000, 600); b.center(); }); await wait(2); snap('5-small-window');
