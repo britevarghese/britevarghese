@@ -5,6 +5,7 @@
 - **Wheels no longer go into kerbs.** Kerbs, footpaths, drain slabs and medians were only drawn; now tyres climb them, and lose speed doing it.
 - **Too high is a wall.** A low bumper hits a high kerb, and the floor scrapes over what it can't clear.
 - **Real damage.** Bodywork crumples where and how it was hit, as deep as at that speed. Rims bend, tyres burst and pull to one side, wheels break off their arms. Getting it repaired mends it all.
+- **Indoors you walk round the furniture,** not up onto the bed and the sofa.
 
 ## 1.5.0
 
