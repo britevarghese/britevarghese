@@ -138,6 +138,16 @@ export class Pedestrians {
   _with(p, came) {
     if (!came.mate) return; const m = this._somebody(came.mate), q = { seg: p.seg, segL: p.segL, per: p.per, t: p.t, dir: p.dir, speed: 0, lane: (p.lane || 0) + (came.mate.child ? 0.5 : 0.68), ...m }; q.x = p.x; q.z = p.z; q.mate = p; p.mate = q; p.speed = q.speed = came.mate.child ? Math.min(p.speed, 0.95 + came.mate.child * 0.03) : Math.min(p.speed, walkSpeed(q.who)); if (came.mate.child) p.umb = q.umb = 0; this.peds.push(q); this.life.arrived(q, came.mateTrip);
   }
+  // A child by the hand of whoever it's with: at their side away from the road, step for step. Its own speed, or null: it isn't
+  // (each walking by itself, a boy of six was thirty metres behind his mother by the corner)
+  _led(p, dt) {
+    const m = p.mate; if (!p.who.child || !m || m.who.child || m.down || m.flee || m.fight || p.down || p.flee || m.x === 0 || p.stand) return null;
+    // which side: away from the road; over it, the side the traffic doesn't come from first, or as they were
+    const X = m.seg?.cross, sx = Math.cos(m.yaw), sz = -Math.sin(m.yaw); let s = p.handS ?? 1; if (X && !m.crossing && !m.board) s = sx * X.nx + sz * X.nz > 0 ? -1 : 1; p.handS = s; p.handK = (p.handK ?? s) + (s - (p.handK ?? s)) * Math.min(1, dt * 2.5);
+    const x = m.x + sx * 0.5 * p.handK - Math.sin(m.yaw) * 0.06, z = m.z + sz * 0.5 * p.handK - Math.cos(m.yaw) * 0.06, dx = x - p.x, dz = z - p.z, l = hyp(dx, dz), v = p.x === 0 ? 1e9 : Math.min(l / Math.max(dt, 1e-3), 1.2 + l * 3.5), k = l > 1e-4 ? Math.min(1, v * dt / l) : 0;
+    p.x += dx * k; p.z += dz * k; p.kerb = p.crossing = p.board = p.walkTo = null; p.dodge = 0; p.wait = 0; p.hold = m.hold; p.seg = m.seg; p.segL = m.segL; p.per = m.per; p.t = m.t; p.dir = m.dir; if (m.seg) { const P = this._pos(p); p.ox = p.x - P[0]; p.oz = p.z - P[1]; }
+    const sp = dt > 0 ? Math.min(3, l * k / dt) : 0; p.ledV = (p.ledV ?? sp) + (sp - (p.ledV ?? sp)) * Math.min(1, dt * 6); p.yaw = turn(p, l > 0.7 ? Math.atan2(dx, dz) : m.yaw, dt); return p.ledV;
+  }
   // out of a door (door: { x, z, yaw }) and on to the road it's by. false: no way there
   fromDoor(came, door, life) {
     let best = null, W = null; for (const q of this.layout.pedNear?.(door.x, door.z, 45, 3) || []) { W = life.path(door, q.x, q.z); if (W) { best = q; break; } }
@@ -327,7 +337,8 @@ export class Pedestrians {
   _apart(p) { const q = p.mate; p.mate = null; if (q) q.mate = null; }
   remove(p) { const i = this.peds.indexOf(p); if (i >= 0) this._gone(p, i); }
   // out of the world: their character handed back, and nobody has to look unlike them any more
-  _gone(p, i) { this.life?.left(p); if (p.mate) this._apart(p); if (p.ring) this.manners.free(p); this._release(p); this.humans?.census.gone(p.who); this.peds.splice(i, 1); }
+  _gone(p, i) { const c = p.goesIn && p.mate?.who.child && !p.who.child ? p.mate : null; if (c) c.goT = true;   // (in at a door, and the child with them)
+    this.life?.left(p); if (p.mate) this._apart(p); if (p.ring) this.manners.free(p); this._release(p); this.humans?.census.gone(p.who); this.peds.splice(i, 1); }
 
   // (into one array kept for it: a fresh one per person per frame was garbage)
   _pos(p) {
@@ -407,9 +418,10 @@ export class Pedestrians {
       }
       if (struck) { n = this._drawDown(p, n, dt); continue; }
       let moving = true, going = -1; p.turnA = 0;   // (going: their speed, where the model has it)
+      const led = this._led(p, dt); if (led !== null) { going = led; moving = led > 0.12; p.d = d; }
       if (p.netOff > 0) p.netOff -= dt;
       if (p.kerb && (p.down || p.flee || p.fight || p.stand || p.dodge > 0)) { p.kerb = null; p.face = undefined; }
-      if (p.dodge > 0) { p.dodge -= dt; p.ox = (p.ox || 0) + p.dx * dt; p.oz = (p.oz || 0) + p.dz * dt; }
+      if (led !== null) { /* (by the hand) */ } else if (p.dodge > 0) { p.dodge -= dt; p.ox = (p.ox || 0) + p.dx * dt; p.oz = (p.oz || 0) + p.dz * dt; }
       else {
         // (back to their way, or the step aside from it they've been given: Manners.js)
         const net = !p.hold && !p.kerb && !(p.wait > 0) && !p.flee && !p.fight && !p.crossing && !p.board && !p.walkTo && dt > 0 && this.walk.does(p);
@@ -464,12 +476,13 @@ export class Pedestrians {
       if (p.kerb && !p.crossing) {
         const r = this.walk.kerb(p, dt, this.traffic, vehicles, this.rain);
         if (r) { const K = p.kerb; p.kerb = null; p.face = undefined; if (r === 'go') { p.crossing = this._way(p, K); const q = p.mate; if (q && hyp(q.x - p.x, q.z - p.z) < 4 && !q.stand && !q.flee && !q.down) { q.kerb = null; q.face = undefined; q.crossing = this._way(q, K); } } }
-      } else if (!p.fight && !p.flee && !p.crossing && !p.hold && p.seg?.cross && !p.stagger && !p.stand && !p.board && this.R() < dt * (Brain.ready && d < 60 ? 0.008 : 0.0025)) {
+      } else if (led === null && !p.fight && !p.flee && !p.crossing && !p.hold && p.seg?.cross && !p.stagger && !p.stand && !p.board && this.R() < dt * (Brain.ready && d < 60 ? 0.008 : 0.0025)) {
         const X = p.seg.cross, near = !(Brain.ready && d < 60) && (this.traffic || []).some((c) => c.state === 'drive' && c.v > 2 && hyp(c.x - p.x, c.z - p.z) < 14 + c.v * 1.5);
         if (!near) this._overRoad(p, !(Brain.ready && d < 60));
       }
       let yaw;
-      if (p.crossing) {
+      if (led !== null) yaw = p.yaw;
+      else if (p.crossing) {
         const C = p.crossing, sp = going = p.mate?.crossing ? Math.min(crossSpeed(p.who), crossSpeed(p.mate.who)) : crossSpeed(p.who); // (at their own age's pace)
         C.t += sp * dt;
         p.x = C.x + C.nx * C.t; p.z = C.z + C.nz * C.t; p.yaw = yaw = turn(p, Math.atan2(C.nx, C.nz), dt); moving = true;
@@ -507,7 +520,7 @@ export class Pedestrians {
       p.d = d;
       if (dt > 0) { p.mvx = (p.x - (p.lx0 ?? p.x)) / dt; p.mvz = (p.z - (p.lz0 ?? p.z)) / dt; if (hyp(p.mvx, p.mvz) > 7) p.mvx = p.mvz = 0; } p.lx0 = p.x; p.lz0 = p.z;
       // caught in a downpour without an umbrella: hurry off indoors
-      if (this.rain > 0.5 && !p.umb && !p.stand && !p.fight && !p.flee && !p.crossing && this.R() < dt * 0.3) { p.flee = { x: p.x, z: p.z, vx: Math.sin(p.yaw) * this._dash(p, 3.4), vz: Math.cos(p.yaw) * this._dash(p, 3.4), t: 5 }; p.speed = this._dash(p, 3.4); }
+      if (this.rain > 0.5 && led === null && !p.umb && !p.stand && !p.fight && !p.flee && !p.crossing && this.R() < dt * 0.3) { p.flee = { x: p.x, z: p.z, vx: Math.sin(p.yaw) * this._dash(p, 3.4), vz: Math.cos(p.yaw) * this._dash(p, 3.4), t: 5 }; p.speed = this._dash(p, 3.4); }
       // (an umbrella over a simple figure only where those figures are drawn; real characters hold theirs, below)
       if (p.umb && this.rain > 0.2 && !p.human && !(this.layout.pedSegment && d < 42 && this.humans?.ready) && d <= 150 && nu < this.meshUmb.instanceMatrix.count) {
         const gy = this._py(p), c = Math.cos(p.yaw), sn = Math.sin(p.yaw);

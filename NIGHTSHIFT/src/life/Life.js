@@ -157,7 +157,7 @@ export class Life {
     const T = p.trip; if (!T || !p.seg || p.crossing || p.kerb || p.walkTo || p.board || p.down || p.flee || p.fight || p.hold || T.lead) return; const to = T.to, d = hyp(to.x - p.x, to.z - p.z);
     if (!to.way && d < 34 && (T.look || 0) <= this.hour) {
       T.look = this.hour + 0.02; const W = this.path(to, p.x, p.z, to.c); if (!W) { if (d < 12 && !to.spot) { T.near = (T.near || 0) + 1; } return; } W.pop(); W.reverse();
-      const q = p.mate, last = to.spot && ['tea', 'teabreak'].includes(T.do); if (last || (to.spot && !T.back)) return; for (const o of [p, q]) if (o) { if (o.mate) o.mate = null; o.walkTo = { path: [...W, { x: to.x + (o === p ? 0 : 0.5), z: to.z }], then: null }; o.goesIn = true; } this.stats.in++; return;
+      const q = p.mate, last = to.spot && ['tea', 'teabreak'].includes(T.do); if (last || (to.spot && !T.back)) return; for (const o of [p, q]) if (o && !(o === q && q.who.child)) { if (o.mate && !o.mate.who.child) o.mate = null; o.walkTo = { path: [...W, { x: to.x + (o === p ? 0 : 0.5), z: to.z }], then: null }; o.goesIn = true; } this.stats.in++; return;
     }
     // (going away from it: round they turn, at the next chance)
     if (d > (T.d ?? 1e9) + 25 && !(T.turned > 2)) { T.turned = (T.turned || 0) + 1; T.d = d; p.dir *= -1; if (p.mate?.seg === p.seg) p.mate.dir = p.dir; } else T.d = Math.min(T.d ?? 1e9, d);
