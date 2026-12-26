@@ -10,13 +10,20 @@ import { WET_MUD } from '../src/physics/Surfaces.js';
 import { soft } from './grounds.mjs';
 
 const idle = { throttle: 0, brake: 0, steer: 0, handbrake: 0 };
-/** A mud build that has dug itself in, `t` s flat out in mud `k` times softer, then given v0 m/s: how hard the plough alone holds it back (N, along it). */
-const held = (k, t = 5, v0 = 4) => {
+/**
+ * A mud build digging itself in for `t` s flat out in mud `k` times softer: how hard the plough alone would hold it back at v0
+ * m/s (N, along it), the most of it as it goes down (its belly on the mud at last, one wheel or another hangs in the hole it
+ * dug, and which and when is chance), and how deep it got.
+ */
+const held = (k, t = 6, v0 = 4) => {
   const g = soft(SURFACE.MUD, 0, k), v = new Vehicle(truckSpec('wrangler', presetBuild(TRUCKS.wrangler, 'mudder')));
-  v.place(g, 0, 0, 0); v.dt.setFourWD(true, 0); for (let i = 0; i < t / PHYS_DT; i++) v.step({ ...idle, throttle: 0.9 }, g);
-  let F = 0; const apply = v.applyForce; v.applyForce = (f) => { F += f.z; };
-  v.vel.set(0, 0, v0); v.plough(g); v.applyForce = apply;
-  return { F, deep: v.wheels.reduce((a, w) => a + w.sink, 0) / 4, sink: Math.max(...v.wheels.map((w) => w.sink)) };
+  v.place(g, 0, 0, 0); v.dt.setFourWD(true, 0); let F = 0, sink = 0;
+  for (let i = 0; i < t / PHYS_DT; i++) {
+    v.step({ ...idle, throttle: 0.9 }, g); sink = Math.max(sink, ...v.wheels.map((w) => w.sink)); if (i % 60) continue;
+    let f = 0; const apply = v.applyForce, was = [v.vel.x, v.vel.y, v.vel.z]; v.applyForce = (q) => { f += q.z; };
+    v.vel.set(0, 0, v0); v.plough(g); v.applyForce = apply; v.vel.set(...was); if (Math.abs(f) > Math.abs(F)) F = f;
+  }
+  return { F, sink };
 };
 
 test('nothing in mud that has a bottom; in the worst of it a drag that counts, and never a wall', () => {
@@ -28,8 +35,8 @@ test('nothing in mud that has a bottom; in the worst of it a drag that counts, a
 });
 
 test('against the way it goes, whichever that is, and nothing on a truck standing still', () => {
-  assert.ok(held(14, 5, -4).F > 700, 'backing out is ploughing too');
-  assert.equal(Math.abs(held(14, 5, 0).F), 0);
+  assert.ok(held(14, 6, -4).F > 700, 'backing out is ploughing too');
+  assert.equal(Math.abs(held(14, 6, 0).F), 0);
 });
 
 test('only where it is meant: Ultra Pro, the salt lake\'s crust and the tusker\'s bath; the softest bog of the older worlds, in the rain, is under it', () => {

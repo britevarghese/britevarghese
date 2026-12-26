@@ -941,8 +941,10 @@ front and rear lockers in, all four wheels pull. Its 571 PS V8 takes it to 100 k
 
 Every truck's body is a real 3D model (see [Credits](#credits)), converted by `tools/cars.py` into the game's frame
 (scaled to the real truck's wheelbase and width, the dense ones simplified): the game paints it any colour, cracks its
-glass, lights its lamps and fits its own wheels, axles and suspension under it (leaf or coil springs and shocks that
-flex with the axles, wishbones on the independent ones, the Unimog's portal hubs), and every garage part goes on it (the
+glass, lights its lamps and fits its own wheels and, under it, the car's own suspension and drive, every part joined and moving with the wheels
+(`src/render/Undercarriage.js`: arms, knuckles, springs, dampers, axles, links, half-shafts, motors, steering, bars, one mesh
+of 16 to 35 thousand triangles whose points follow the two parts they lie between; `src/render/Bays.js` opens the flat floor
+many models are closed with around the axles, and takes out the few arms some have drawn on it), and every garage part goes on it (the
 lift raises the model, the tyres grow in its arches). `tools/racks.py` measures each body's roof and bed rails: a roof
 rack's towers and the light bar's brackets stand on the roof where it is, a bed rack's legs clamp onto the pickup's
 rails.
@@ -1225,10 +1227,51 @@ Everything that makes off-roading off-roading is simulated, not faked:
   rubber, less where there is little travel), and
   there are anti-roll bars at both ends (most 4x4s have one at the back too: 60% of the front's where a truck's spec
   gives none). The front one can be disconnected for more articulation at the cost of more lean.
-- **Suspension geometry:** the links that locate the axles (radius arms, four-links, leaves; wishbones) are angled
-  so part of a braking or driving tyre's pull reaches the body through them instead of the springs. The nose dives
-  less under the brakes (anti-dive, 35% on a beam axle, 25% on wishbones) and the tail squats less on the power
-  (anti-squat, 60% and 50%), as a real truck's do.
+- **Each car's own suspension** (`src/physics/Suspension.js`): the kind its maker built, pinned where such a one is, for
+  the physics and for the parts drawn under the car alike, so what you see moving is what you drive on.
+
+  | | Front | Back |
+  | --- | --- | --- |
+  | UAZ Hunter | beam axle on coils, two leading arms and a rod across | beam axle on three-leaf springs |
+  | Chevrolet K20, Willys MB | beam axle on leaf springs | the same (a Willys': under the axle) |
+  | Lada Niva | wishbones, the coil on the lower arm | beam axle, four links, a rod across, coils |
+  | Ranger Raptor | long forged wishbones, coil-overs with reservoirs | beam axle, four links and a Watt's linkage, coil-overs |
+  | Land Cruiser 200, Prado | wishbones on tall knuckles, coil-overs | beam axle, four links, a rod across, coils; KDSS |
+  | Defender | aluminium wishbones, air springs | integral link, air springs |
+  | Pajero | wishbones, coil-overs | links and trailing arms, coils: no beam |
+  | Ram Power Wagon, G 63 | beam axle, long radius arms, a rod across, coils | beam axle, links (the G: long arms), a rod across, coils |
+  | Unimog | portal axle on a torque tube, a rod across, coils | the same |
+  | Thar; Thar Roxx | wishbones, coil-overs | beam axle, five links; the Roxx: a Watt's linkage |
+  | Wrangler | beam axle, four arms and a track bar, coils | the same |
+  | Bronco | forged wishbones, coil-overs with reservoirs | beam axle, five links, coil-overs |
+  | Hummer H1 | A-arms, geared hubs, the brakes inboard on the diff | the same |
+  | Hummer EV, Cybertruck | short and long arms on tall knuckles, air springs, a motor between them | wishbones, air springs, a motor |
+  | Yangwang U8 | wishbones, hydraulic struts linked end to end (DiSus-P) | the same |
+  | M4 CSL; M3 (E30); 911 (930) | struts: on two links; on crescent arms; on torsion bars | five links; semi-trailing arms on coils; on torsion bars |
+  | AMG GT S, C8, Huracán, R8, NSX | aluminium double wishbones, coil-overs | the same |
+  | Senna | wishbones, dampers linked across and along, no anti-roll bars | the same |
+  | R34, R35; RX-7, Supra; STi | links; wishbones; wishbones; struts | links; wishbones of links with a trailing one; struts on two links and a trailing one |
+
+  From the pins follows how each wheel moves, worked out once for a car and a lift (`WheelPath`, `beamPath`):
+  - *Camber:* on two arms a wheel leans in 1.2 to 2.8 degrees for each 10 cm it rises (3 on a strut, 4 on a semi-trailing
+    arm), so the outer tyre stays nearer upright as the body leans; a beam axle's tyres stay square to the road. A tyre leaning
+    out of the turn holds a little less, a wide low one most, and one that leans is pulled the way it leans.
+  - *Roll centre and jacking:* as a wheel rises its footprint moves out, and by that leverage part of the road's sideways push
+    goes into the body up the arms (a roll centre 3.5 to 9 cm over the road in front, 8 to 16 at the back), the outer side
+    held up, the car lifted a little: the 911's most. A beam axle takes it at its rod, its Watt's linkage or its springs'
+    eyes, 40 to 85 cm up: it leans less for the same bars.
+  - *Steering by itself:* links that swing unequally turn a back axle up to half a degree as it twists, semi-trailing arms toe
+    their wheels in, a rod across swings the axle a few millimetres sideways. A Watt's linkage doesn't.
+  - *Springs:* air and hydraulic ones stiffen as they are squeezed; a leaf pack holds back a few per cent of its load by its
+    leaves rubbing.
+  - *Linked:* the Land Cruisers' KDSS, the Senna's and the U8's dampers hold the body in a turn and let go when one axle twists
+    against the other.
+  - *Anti-dive and anti-squat:* part of a braking or driving tyre's pull goes through the links, not the springs (20% on
+    struts, 25% on wishbones, 30% on leaves, 35 to 45% on links and radius arms in front; 50 to 60% at the back).
+
+  A lift raises the arms' pins with the frame up to 5 cm and drops them on brackets past that. The kinds are the real cars', from
+  makers' press packs, manuals, parts lists and road tests; where the pins sit is placed to fit each car's track, tyre and
+  frame, with the roll centre and camber gain such a suspension has.
 - **Measured against real trucks** (a test driver on the flat, `npm test` keeps them to it):
 
   | | Trucks (off-road) | Sports cars | Real |
@@ -1241,7 +1284,8 @@ Everything that makes off-roading off-roading is simulated, not faked:
 
   Each truck's anti-roll bars were set by driving it round a steady turn: 7.5 degrees of lean per g for the modern
   4x4s and pickups, 7 for the wide, low Hummer H1, 8.5 for the old, tall or narrow ones (the Unimog, the UAZ, the
-  Willys, the Niva). They had been leaning 8 to 10.6.
+  Willys, the Niva). They had been leaning 8 to 10.6. Set again once each car had its own roll centres: the beam-axle trucks'
+  bars came out 40 to 65% softer (the Unimog needs none, the Willys only its leaves' twist), the others' 10 to 25% stiffer.
 - **Each on its own suspension** (`src/physics/trucks.js`). Published figures where there are any: the Bronco's 222 and
   259 mm of travel (Ford), the Hummer EV's 13 inches (GMC), the H1's 3.5 up and 4.5 down (AM General), and the factory
   springs of the M3 E30, the R34 V-spec, the R35, the Supra and the C8 Z51 as owners and tuners list them, at the wheel.

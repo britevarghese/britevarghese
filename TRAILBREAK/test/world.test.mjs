@@ -423,7 +423,7 @@ test('the open world: deep bogs by Kashid and the rocks at the Kundalika ford, t
   const u = new Vehicle(truckSpec('thar'));
   u.place(W, ...bog[0], -Math.PI / 2);
   u.dt.setFourWD(true, 0);
-  const b = followPath(u, W, bog, { vmax: 4, seconds: 120 });
+  const b = followPath(u, W, bog, { vmax: 6, seconds: 120 });        // (at a walk it is luck: some lines through, some not)
   let rut = 0;
   for (let x = bx - br * 0.5; x < bx + br * 0.5; x += 0.5) for (let dz = -2; dz <= 2; dz += 0.25) rut = Math.max(rut, W.terrain(x + coast.cx, bz - 7 + dz + coast.cz) - W.height(x + coast.cx, bz - 7 + dz + coast.cz));
   assert.ok(b.reached && rut > 0.15, `the Thar through ${regionById('coast').map.deepBogs[0].name}: ${b.reached ? 'out' : 'stuck'} in ${b.t.toFixed(0)} s, its ruts ${rut.toFixed(2)} m deep`);

@@ -10,6 +10,8 @@
 import * as THREE from 'three';
 import { lampLens } from './Lamps.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { Undercarriage } from './Undercarriage.js';
+import { beamPath } from '../physics/Suspension.js';
 import { lighterSlowly, triangles } from './Lighter.js';
 import { idle } from '../core/Idle.js';
 import { geckoBody, trekkerBody, shepherdBody, droverBody, bruiserBody, rhinoBody, coupeBody, u8Body, cabin } from './TruckBodies.js';
@@ -540,6 +542,7 @@ if (uMud > 0.001) {
   return m;
 }
 
+const _path = { dx: 0, dz: 0, yaw: 0, s: 0 };
 const MATS = {};
 function shared() {
   if (MATS.black) return MATS;
@@ -1077,7 +1080,7 @@ function modelBody(model, asset, M, P) {
   }
   return {
     heads: L.heads, tails: [], reverse: [], ownLamps: true, ownBumpers: true, ownChassis: !!L.ownChassis,
-    bumperF: L.bumperF, bumperR: L.bumperR, spare: L.spare || null, wheel: L.steering || null, frame: L.frame,
+    bumperF: L.bumperF, bumperR: L.bumperR, spare: L.spare || null, wheel: L.steering || null, frame: frameUnder(L),
     wheelParts: cockpit ? [cabinWheel(L.steering.r || 0.185, cockpit.look.wheel)] : wheel, wheelColumn: cockpit ? cabinColumn(cockpit.look) : null, wheelTube: cockpit ? cockpit.look.wheel.thick || 0.0165 : 0,
     flaps: !!L.flaps, sill: L.sill, half: L.half, roofY: L.roofY ?? L.bbox[1][1], coilY: L.coilY, bedZ: L.bedZ, ownSnorkel: !!L.ownSnorkel,
     roofMap: L.roofMap || null, bedRail: L.bedRail || null,
@@ -1086,6 +1089,13 @@ function modelBody(model, asset, M, P) {
     roofZ: L.roofZ || [L.bbox[0][2] + 0.3, (L.axleZ ? L.axleZ[0] : L.bbox[1][2] - 1.2) - 1.0],
   };
 }
+
+/** A model body's frame, its rails (15 cm deep) kept under the cabin's floor: the Land Cruisers' stood up through their footwells. */
+function frameUnder(L) {
+  const f = L.frame, y = L.ownChassis ? null : L.interior?.floorY ?? FLOOR[L.id];
+  return f && y && f.y + 0.165 > y ? { ...f, y: +(y - 0.165).toFixed(3), y0: f.y, z0: f.z0 + 0.52, z1: f.z1 - 0.12 } : f;       // (its ends drawn in, up in the body there)
+}
+const FLOOR = { cruiser: 0.5 };       // (a model's own cabin: its floor's height, measured)
 
 /** A model body keeps its own bumpers: the winch hides behind the front one, its fairlead and rope showing. */
 function fairlead(P, M, spec, x, winch) {
@@ -1116,7 +1126,8 @@ function chassis(P, M, spec, x) {
   P.box(M.under, [0.75, 0.24, 0.6], [0.2, f.y + 0.06, rear + 0.48], { r: 0.04 });
   // exhaust down the passenger side, muffler, tailpipe
   const ex = -f.x - 0.12, tailZ = x.bumperR.z + 0.12;
-  P.path(M.rust, [[-0.2, f.y + 0.12, front - 0.3], [ex, f.y - 0.02, front - 0.75], [ex, f.y - 0.02, rear + 0.25], [ex, f.y + 0.02, tailZ]], 0.028);
+  const fy = f.y0 ?? f.y;
+  P.path(M.rust, [[-0.2, f.y + 0.12, front - 0.3], [ex, f.y - 0.02, front - 0.75], [ex, f.y - 0.02, rear + 0.25], [ex, fy + 0.02, tailZ]], 0.028);
   P.box(M.rust, [0.22, 0.15, 0.62], [ex, f.y - 0.02, (front + rear) / 2 + 0.1], { r: 0.06 });
   // bump stops over the axles
   for (const a of spec.axles) P.box(M.rubber, [0.07, 0.07, 0.07], [a.springTrack / 2, (x.coilY ?? f.y) - 0.04, a.z], { r: 0.015, mirror: true });
@@ -1532,55 +1543,19 @@ export class TruckModel {
 
     // ---- axles and wheels (CG frame; the physics moves them)
     const rStatic = R - (spec.mass * GRAV / 4) / t.stiffness;
-    const coilR = spec.mass > 4000 ? 0.12 : 0.085, coilWire = spec.mass > 4000 ? 0.02 : 0.013;
     this.rimMats = [];
+    const yRide = rStatic - cgY;
     this.axles = spec.axles.map((a, ai) => {
       const half = a.track / 2;
       const yStatic = rStatic - cgY, yDroop = yStatic - a.sag;
       const group = new THREE.Group();
       group.position.set(0, yStatic, a.z - cgZ);
       this.root.add(group);
-      // the beam: tube, diff and pinion; on portal axles they ride above the hubs, and a gear drop at each wheel
-      // brings the drive down to the hub
-      const heavy = a.mass > 110, tubeR = a.mass > 300 ? 0.075 : heavy ? 0.052 : 0.044, dd = a.diffDrop ?? 0.16;
-      const portal = !!look.portal, up = this.tubeUp = portal ? 0.21 : 0, rp = portal ? 0.16 : dd * 0.82, dy = rp - dd;
-      const AP = new PartList();
-      if (!a.ifs) {
-      AP.cyl(M.under, tubeR, tubeR, a.track - Wt - (portal ? 0.36 : 0.08), [0, up, 0], { axis: 'x' });
-      AP.add(M.under, new THREE.SphereGeometry(rp, 14, 10).scale(1.05, 1, 0.9), [a.diffX || 0, dy, 0]);
-      AP.cyl(M.satin, rp * 0.82, rp * 0.82, 0.03, [a.diffX || 0, dy + 0.005, ai === 0 ? rp * 0.8 : -rp * 0.8], { axis: 'z', seg: 16 });
-      AP.cyl(M.under, 0.055, 0.07, 0.16, [a.diffX || 0, up, ai === 0 ? -rp - 0.04 : rp + 0.04], { axis: 'z' });
-      if (portal) for (const sx of [1, -1]) AP.box(M.under, [0.17, up + 0.26, 0.34], [sx * (a.track / 2 - Wt / 2 - 0.13), up / 2 - 0.02, 0], { r: 0.05 });
-      for (const sx of [1, -1]) {
-        if (look.coils) {
-          AP.cyl(M.under, 0.1, 0.1, 0.03, [sx * a.springTrack / 2, up + tubeR + 0.015, 0], { seg: 16 });       // coil seat
-          AP.box(M.under, [0.06, 0.06, 0.5], [sx * (a.springTrack / 2 - 0.12), up - tubeR - 0.02, ai === 0 ? -0.25 : 0.25], { r: 0.01 });   // link
-          AP.box(M.under, [0.05, 0.05, coilR + 0.1], [sx * a.springTrack / 2, up - 0.04, (ai === 0 ? -1 : 1) * (coilR + 0.1) / 2], { r: 0.01 });   // shock mount
-        } else {
-          AP.box(M.under, [0.1, 0.03, 0.16], [sx * a.springTrack / 2, tubeR + 0.012, 0], { r: 0.005 });
-          for (const dz of [-0.05, 0.05]) AP.cyl(M.satin, 0.009, 0.009, 0.16, [sx * a.springTrack / 2, 0.0, dz]);
-          AP.box(M.under, [0.08, 0.025, 0.14], [sx * a.springTrack / 2, -tubeR - 0.02, 0], { r: 0.005 });
-        }
-      }
-      if (ai === 0) AP.cyl(M.satin, 0.018, 0.018, a.track - 0.5, [0, up - 0.02, -0.17], { axis: 'x' });
-      } else {
-        // independent: the diff bolted to the frame (at ride height: this group stays at full droop), a crossmember
-        AP.add(M.under, new THREE.SphereGeometry(0.12, 14, 10).scale(1.15, 0.95, 1), [0, a.sag, 0.02]);
-        AP.box(M.under, [a.track - Wt - 0.7, 0.07, 0.09], [0, a.sag + 0.2, -0.12], { r: 0.012 });
-      }
-      AP.build(group);
       const wheels = [1, -1].map((side) => {
         const knuckle = new THREE.Group();
         knuckle.position.set(side * half, 0, 0);
         group.add(knuckle);
-        const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.1, 16).rotateZ(Math.PI / 2), M.under);
-        drum.position.x = -side * 0.05;
-        knuckle.add(drum);
-        if (ai === 0) {
-          const kp = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.22, 10), M.under);
-          kp.position.x = -side * 0.14;
-          knuckle.add(kp);
-        }
+        knuckle.rotation.order = 'ZYX';                      // (steered on its knuckle, which its arms lean)
         const spin = new THREE.Group();
         knuckle.add(spin);
         const tire = new THREE.Mesh(tireGeometry(R, Wt, t.tread, rimR), tyreMaterial(M.tire, R));
@@ -1607,7 +1582,7 @@ export class TruckModel {
         spin.add(tire, rim, rotor);
         return { knuckle, spin, tire, rotor, tireGeo: tire.geometry, flex: tire.material.flex };
       });
-      return { group, wheels, yDroop, half, spec: a, ifs: !!a.ifs };
+      return { group, wheels, yDroop, half, spec: a, ifs: !!a.ifs, zc: a.z - cgZ };
     });
     // where the wheels stand under the body, for the fans of mud they throw up it (paintMaterial)
     this.root.updateMatrixWorld(true);
@@ -1615,47 +1590,10 @@ export class TruckModel {
       const p = this.body.worldToLocal(wm.knuckle.getWorldPosition(new THREE.Vector3()));
       this.uniforms.uArch.value[ai * 2 + s].set(p.y, p.z, R, 0);
     }));
-    // independent suspension (front, or both ends): wishbones (upper and lower each side) and the drive shafts from the
-    // diff on the frame, placed every frame between the frame and the knuckles
-    this.ifsAxles = this.axles.filter((ax) => ax.ifs);
-    if (this.ifsAxles.length) {
-      this.arms = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.022, 0.022, 1, 8).translate(0, 0.5, 0), M.under, 6 * this.ifsAxles.length);
-      this.arms.castShadow = true; this.arms.frustumCulled = false;
-      this.root.add(this.arms);
-    }
-
-    // ---- leaf springs (two halves per side) or coils, shocks (body and shaft), propshafts: placed every frame
-    const nLeaf = look.coils ? 4 : 8, nShock = 4;
-    this.coils = !!look.coils;
-    this.leaves = new THREE.InstancedMesh(look.coils ? coilGeometry(coilR, coilWire) : new THREE.BoxGeometry(0.065, 1, 0.055).translate(0, 0.5, 0), look.coils ? M.satin : M.under, nLeaf);
-    this.shockBody = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.035, 0.035, 1, 10).translate(0, 0.5, 0), b2m(spec, M), nShock);
-    this.shockRod = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 6).translate(0, 0.5, 0), M.chrome, nShock);
-    for (const m of [this.leaves, this.shockBody, this.shockRod]) { m.castShadow = true; m.frustumCulled = false; this.root.add(m); }
-    const f = x.frame, lt = spec.axles[0].travel > 0.3;
-    this.mounts = spec.axles.map((a) => {
-      const L = look.leaf ?? 0.6, up = this.tubeUp || 0, s = a.springTrack / 2, ins = a.z > 0 ? -1 : 1;
-      // coils: the spring on the axle up to a seat under the frame (or a tower beside it), the shock just inboard of it
-      // toward the middle of the truck; leaves: the shock beside the spring
-      return {
-        hanger: [s, f.y - 0.02, a.z + L], shackle: [s, f.y - 0.07, a.z - L],
-        coilTop: [s, x.coilY ?? f.y + 0.04, a.z],
-        shockTop: look.coils ? [s, f.y + 0.3 + (lt ? 0.08 : 0), a.z + ins * (coilR + 0.13)] : [s + 0.09, f.y + 0.3 + (lt ? 0.08 : 0), a.z + 0.16],
-        shockLow: look.coils ? [s, up - 0.04, ins * (coilR + 0.1)] : [s + 0.09, up - 0.06, a.z > 0 ? -0.1 : 0.1],
-      };
-    });
-    if (lt) {
-      // long-travel kit: remote reservoirs beside the shock towers
-      const RP = new PartList();
-      for (const mt of this.mounts) RP.cyl(M.alu, 0.04, 0.04, 0.22, [mt.shockTop[0] + 0.08, mt.shockTop[1] - 0.05, mt.shockTop[2]], { mirror: true });
-      RP.build(this.body);
-    }
-    this.tcase = new THREE.Vector3(0.08, f.y + 0.02 + raise - cgY, spec.axles[0].z - 1.35 - cgZ);
-    this.shafts = this.axles.map(() => {
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1, 8), M.under);
-      m.castShadow = true;
-      this.root.add(m);
-      return m;
-    });
+    // what holds them: the car's own suspension and drive, joined up under it (render/Undercarriage.js)
+    this.under = new Undercarriage(spec, this.axles.map((ax) => ({ y: yRide, z: ax.group.position.z })), x, { uMud: this.uniforms.uDirt, uMudTint: { value: MUD_TINT } });
+    this.under.geo.axles.forEach((g, i) => { if (g.inboard) for (const wm of this.axles[i].wheels) wm.rotor.visible = false; });
+    this.root.add(this.under.mesh);
     this._v = new THREE.Vector3(); this._w = new THREE.Vector3(); this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._s = new THREE.Vector3();
     this.dirt = 0;
     this.updateWheels(spec.axles.flatMap((a) => [[a.sag, 0, 0], [a.sag, 0, 0]]));
@@ -1763,6 +1701,7 @@ export class TruckModel {
     for (const L of this.light || []) { if (this.level === 0) L.near = L.o.geometry; L.o.geometry = level === 0 || (level === 1 && L.near !== L.base) ? L.near : level === 1 ? L.mid : L.far; }
     // (and its smallest parts not at all, from far off)
     for (const o of this.small || []) o.layers.mask = level === 2 ? 0 : 1;
+    this.under?.detail(level);
     this.level = level;
   }
 
@@ -1985,24 +1924,26 @@ export class TruckModel {
   /** wheels: [4] of [travel (from full droop), spin angle, steer angle] for FL, FR, RL, RR; dt: s since the last. */
   /** Each wheel's [travel, spin angle, steer] (Vehicle.wheelState), dt s on (none: a pose, the steering wheel there at once). */
   updateWheels(wheels, dt) {
+    const rise = this._rise ||= [0, 0, 0, 0], G = this.under.geo.axles;
     for (let ai = 0; ai < 2; ai++) {
-      const ax = this.axles[ai];
-      const zL = wheels[ai * 2][0], zR = wheels[ai * 2 + 1][0];
-      if (ax.ifs) {
-        // each knuckle on its own wishbones: the group stays at full droop, square to the body
-        ax.group.position.y = ax.yDroop; ax.group.rotation.z = 0;
-        ax.wheels[0].knuckle.position.y = zL; ax.wheels[1].knuckle.position.y = zR;
+      const ax = this.axles[ai], g = G[ai], zL = wheels[ai * 2][0], zR = wheels[ai * 2 + 1][0], l = rise[ai * 2] = zL - ax.spec.sag, r = rise[ai * 2 + 1] = zR - ax.spec.sag;
+      if (g.kin) {
+        // each wheel where its own arms have it, leaning and steering as they do: the group stays at full droop, square to the body
+        ax.group.position.y = ax.yDroop;
+        for (let s = 0; s < 2; s++) {
+          const kn = ax.wheels[s].knuckle, side = s ? -1 : 1, k = g.kin.at(s ? r : l);
+          kn.position.set(side * (ax.half + k.dx), s ? zR : zL, k.dz); kn.rotation.z = -side * k.camber; kn.rotation.y = ai ? side * k.toe : wheels[s][2];
+        }
       } else {
-        ax.group.position.y = ax.yDroop + (zL + zR) / 2;
-        ax.group.rotation.z = Math.atan2(zL - zR, ax.spec.track);
+        beamPath(g, l, r, _path);
+        ax.group.position.set(_path.dx, ax.yDroop + (zL + zR) / 2, ax.zc + _path.dz);
+        ax.group.rotation.set(0, _path.yaw, Math.atan2(zL - zR, ax.spec.track), 'YXZ');
+        if (ai === 0) for (let s = 0; s < 2; s++) ax.wheels[s].knuckle.rotation.y = wheels[s][2];
       }
-      for (let s = 0; s < 2; s++) {
-        const w = wheels[ai * 2 + s], wm = ax.wheels[s];
-        wm.knuckle.rotation.y = w[2];
-        wm.spin.rotation.x = w[1];
-      }
+      for (let s = 0; s < 2; s++) ax.wheels[s].spin.rotation.x = wheels[ai * 2 + s][1];
       ax.group.updateMatrix();
     }
+    if (this.level < 2) this.under.pose(rise, wheels[0][2], wheels[1][2]);
     // the steering wheel: as far as the player's own steering wheel turns (handWheel: radians); else as the driver's
     // hands turn it, after the front wheels (0.7 of a turn each way at full lock), no faster than hands can
     // (render/Hands.js HandTurn)
@@ -2015,60 +1956,6 @@ export class TruckModel {
       this.steeringWheel.rotation.z = this.handWheel ?? this.wheelTurn.to(to, dt);
     }
     if (this.driver?.group.visible) this.driver.update(this.steeringWheel.rotation.z, dt, this.feelOf(dt));
-    // leaf springs: hanger -> seat on the axle -> shackle; shocks: frame mount -> axle mount
-    const v = this._v, w = this._w;
-    let li = 0, si = 0;
-    for (let ai = 0; ai < 2; ai++) {
-      const ax = this.axles[ai], mt = this.mounts[ai], s = ax.spec.springTrack / 2;
-      for (const side of [1, -1]) {
-        const ky = ax.ifs ? ax.wheels[side > 0 ? 0 : 1].knuckle.position.y : 0;      // (independent: on that wheel's arm)
-        if (this.coils) {
-          const seat = w.set(side * s, (this.tubeUp || 0) + 0.1 + ky, 0).applyMatrix4(ax.group.matrix).clone();
-          this.bodyPoint(mt.coilTop, v, side); this.segment(this.leaves, li++, seat, v);
-        } else {
-          const seatC = w.set(side * s, 0.06, 0).applyMatrix4(ax.group.matrix).clone();
-          this.bodyPoint(mt.hanger, v, side); this.segment(this.leaves, li++, v, seatC);
-          this.bodyPoint(mt.shackle, v, side); this.segment(this.leaves, li++, seatC, v);
-        }
-        const low = w.set(side * mt.shockLow[0], mt.shockLow[1] + ky, mt.shockLow[2]).applyMatrix4(ax.group.matrix);
-        const top = this.bodyPoint(mt.shockTop, v, side);
-        const len = top.distanceTo(low);
-        this.segment(this.shockBody, si, top, low, Math.min(len, 0.34));
-        this.segment(this.shockRod, si++, low, top, Math.max(0.05, len - 0.3));
-      }
-    }
-    // the wishbones and drive shafts of independent suspension: frame -> knuckle, diff -> hub
-    let k = 0;
-    for (const ax of this.ifsAxles || []) {
-      const G = ax.group.matrix, h = ax.half, ys = ax.spec.sag;
-      for (let si2 = 0; si2 < 2; si2++) {
-        const side = si2 === 0 ? 1 : -1, yk = ax.wheels[si2].knuckle.position.y;
-        for (const [a, b] of [[[h - 0.5, ys + 0.17, 0], [h - 0.17, yk + 0.15, 0]], [[h - 0.56, ys - 0.1, 0], [h - 0.13, yk - 0.13, 0]], [[0.13, ys, 0.04], [h - 0.09, yk, 0]]]) {
-          this.segment(this.arms, k++, v.set(side * a[0], a[1], a[2]).applyMatrix4(G), w.set(side * b[0], b[1], b[2]).applyMatrix4(G));
-        }
-      }
-      this.arms.instanceMatrix.needsUpdate = true;
-    }
-    this.leaves.instanceMatrix.needsUpdate = true;
-    this.shockBody.instanceMatrix.needsUpdate = true;
-    this.shockRod.instanceMatrix.needsUpdate = true;
-    // propshafts: transfer case -> pinion
-    for (let ai = 0; ai < 2; ai++) {
-      const ax = this.axles[ai], sh = this.shafts[ai], a = ax.spec, rp = this.tubeUp ? 0.16 : (a.diffDrop ?? 0.16) * 0.82;
-      const end = this._w.set((a.diffX || 0) * 0.9, ax.ifs ? a.sag : this.tubeUp || 0, ai === 0 ? -rp - 0.1 : rp + 0.1).applyMatrix4(ax.group.matrix);
-      const st = this.tcase, len = st.distanceTo(end);
-      sh.position.copy(st).add(end).multiplyScalar(0.5);
-      sh.scale.set(1, len, 1);
-      sh.quaternion.setFromUnitVectors(UP, this._v.copy(end).sub(st).normalize());
-    }
-  }
-
-  /** Instance i of mesh m: a unit part along +y from a toward b, `len` long (default: all the way). */
-  segment(m, i, a, b, len) {
-    const d = this._s.copy(b).sub(a), full = d.length();
-    this._q.setFromUnitVectors(UP, d.multiplyScalar(1 / Math.max(full, 1e-6)));
-    this._m.compose(a, this._q, this._s.set(1, len ?? full, 1));
-    m.setMatrixAt(i, this._m);
   }
 
   /** How much mud is on the paint (0 to 1), and how wet it still is (1: fresh, 0: dried). */
@@ -2149,7 +2036,7 @@ export class TruckModel {
   dispose() {
     this.detail(0); this.gone = true;
     for (const L of this.light || []) for (const g of [L.mid, L.far]) if (g !== L.base && !g.userData.cached) g.dispose();
-    this.mirrors?.dispose();
+    this.mirrors?.dispose(); this.under.dispose();
     this.driver?.dispose?.(); this.plates?.userData.dispose();
     this.root.traverse((o) => { if (o.geometry && !o.geometry.userData.cached) o.geometry.dispose(); });
     for (const m of [this.paint, this.top, ...this.lampMats, ...this.headMats.flat(), this.barMat, ...this.tailMats, this.revMat, this.revGlass, this.screen, ...this.glassMats]) m?.dispose();
@@ -2157,19 +2044,6 @@ export class TruckModel {
     for (const m of [...this.rimMats, ...(this.spareMats || [])]) m.dispose();
     for (const p of this.shadowCasters || []) p.material.dispose();
   }
-}
-
-/** A coil spring, unit height along +y (scaled to the gap between its seats). */
-function coilGeometry(r, wire, turns = 7) {
-  const pts = [];
-  for (let i = 0; i <= turns * 14; i++) { const t = i / (turns * 14), a = t * turns * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(a) * r, t, Math.sin(a) * r)); }
-  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), turns * 14, wire, 5, false);
-}
-
-/** Shock body colour: the long-travel kit's remote-reservoir shocks are bright, stock ones black. */
-function b2m(spec, M) {
-  if (spec.axles[0].travel > 0.3) return MATS.lt || (MATS.lt = new THREE.MeshStandardMaterial({ color: 0xc8a020, roughness: 0.35, metalness: 0.6 }));
-  return spec.raise > 0.04 ? (MATS.lift || (MATS.lift = new THREE.MeshStandardMaterial({ color: 0x2e5aa8, roughness: 0.4, metalness: 0.4 }))) : M.black;
 }
 
 /** Developer preview: the three trucks parked by the station, settled by the physics. */

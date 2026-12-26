@@ -10,6 +10,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { findBulbs } from './Lamps.js';
+import { openBays } from './Bays.js';
+import { TRUCKS } from '../physics/trucks.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /** The trucks with a model body: all of them (TruckBodies.js's built-in bodies stand in while a model loads). */
@@ -298,6 +300,7 @@ function build(id, gltf, layout) {
   // (each lens lit from its bulb: the model's own, a part that glows behind it, or its middle)
   const lamps = parts.filter((p) => p.role === 'head');
   for (const p of lamps) if (p.material.transparent || (p.disc = plainDisc(p, lamps))) findBulbs(p.geometry, p.disc ? [] : lamps.filter((q) => q.side === p.side && !q.material.transparent).map((q) => q.geometry));
+  openBays(id, parts, TRUCKS[id].axles.map((a) => a.z));
   for (const p of parts) { p.geometry.computeBoundingSphere(); p.geometry.userData.cached = true; }
   // (how far the rim reaches along its axle, in its unit radius: a whole rim spans the tyre's bead; some models draw
   // only its face, the spokes, out at the tyre's outer wall)

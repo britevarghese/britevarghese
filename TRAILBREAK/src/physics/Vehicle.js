@@ -1,4 +1,5 @@
-// Vehicle: a rigid-body chassis on two solid (beam) axles, simulated at a fixed substep (PHYS_DT).
+// Vehicle: a rigid-body chassis on two axles (beams or independent wheels, each car's as its maker built it:
+// Suspension.js), simulated at a fixed substep (PHYS_DT).
 //
 // Chassis: a 6-DOF rigid body (position, orientation quaternion, linear and angular velocity, inertia tensor in
 // the body frame). Gravity, springs, tyres, hull contacts, trees, other trucks, the winch rope, water and air
@@ -13,7 +14,8 @@
 // Its links (radius arms, four-link, leaves; wishbones) are angled so that part of a braking or driving tyre's pull
 // reaches the body through them rather than the springs: the nose dives less under the brakes (anti-dive) and the
 // tail squats less on the power (anti-squat), as a real truck's do. Anti-roll bars at both ends (a 4x4's front one can
-// be disconnected for articulation).
+// be disconnected for articulation). Where the arms and rods that hold the wheels are pinned (Suspension.js) says how a
+// wheel leans, steers and moves out as it rises, and where the road's sideways push goes into the body (the roll centre).
 //
 // Tyres: the wheel is a disc. Rays from the hub at several angles around the bottom of the tyre find where the
 // ground (terrain, ruts and boulders) cuts into the tread, so a tyre meets a ledge on its front face and rolls up
@@ -38,10 +40,13 @@ import { tyreForce, corneringStiffness, slipStiffness, gripOn } from './Tire.js'
 import { Drivetrain } from './Drivetrain.js';
 import { surfaceById, SURFACES, SURFACE } from './Surfaces.js';
 import { airAt, breathShare } from './Air.js';
+import { suspensionOf, beamPath, springOf } from './Suspension.js';
 import { SUSTAIN, PLOUGH_OUT } from '../game/Anchor.js';
 
 export const PHYS_DT = 1 / 480;
 export const GRAVITY = 9.81;
+const _beam = { dx: 0, dz: 0, yaw: 0, s: 0 };
+const CAMBER_K = 0.6;      // the sideways pull of a leaning tyre: this share of its load for each radian it leans
 const _run = { x: 0, z: 0 };         // which way loose ash is running under a tyre (m/s)
 const HOT_UP = 2.6, HOT_DOWN = 14;   // s standing in lava until a truck is past saving; s it takes to cool
 const RHO_AIR = 1.2;       // (at the shore: thinner on a map that stands high, physics/Air.js)
@@ -166,8 +171,11 @@ export class Vehicle {
 
     // axles (positions in the CG frame)
     const rStatic = tyre.radius - (m * GRAVITY / 4) / tyre.stiffness;
+    // (what holds its wheels: this car's own arms, links and springs, the frame lifted over them by the build's)
+    const held = suspensionOf(spec.id, Math.max(0, (spec.raise || 0) - (spec.dR || 0)));
+    this.linked = !!held?.linked;
     const zMid = spec.axles.reduce((s, a) => s + a.z, 0) / spec.axles.length;
-    this.axles = spec.axles.map((a) => {
+    this.axles = spec.axles.map((a, i) => {
       const zc = a.z - this.cg.z;
       const half = a.track / 2;
       const yStatic = rStatic - this.cg.y;                         // hub height at static ride, CG frame
@@ -178,6 +186,7 @@ export class Vehicle {
         // spring deflection = ka * zNear + kb * zFar (a beam: the far wheel's travel tilts it; independent: its own)
         ka: ifs ? 1 : 0.5 + s / (2 * T), kb: ifs ? 0 : 0.5 - s / (2 * T),
         zL: a.sag, zR: a.sag, vL: 0, vR: 0,
+        geo: held?.axles[i] || null, kin: held?.axles[i].kin || null, bx: 0, bs: 0, yaw: 0, grow: 0, rub: 0,
         // (the rubber it comes up against at the top: its last 5 cm, less of a short travel)
         stop: Math.min(0.05, 0.45 * (a.travel - a.sag)),
         pre: 0, mountY: yDroop + a.travel + 0.12,
@@ -210,7 +219,7 @@ export class Vehicle {
     // (cg height over wheelbase); and each end's anti-roll bar (a.swayBar; a 4x4 without one at the back has one 60% as
     // stiff as the front's, as most do)
     this.axles.forEach((ax, i) => {
-      const a = ax.spec, anti = a.anti ?? (i === 0 ? (ax.ifs ? 0.25 : 0.35) : (ax.ifs ? 0.5 : 0.6));
+      const a = ax.spec, anti = a.anti ?? ax.geo?.anti ?? (i === 0 ? (ax.ifs ? 0.25 : 0.35) : (ax.ifs ? 0.5 : 0.6));
       ax.anti = (i === 0 ? -1 : 1) * anti * spec.cgHeight / span;
       ax.bar = a.swayBar ?? (i === 1 && !spec.road && spec.axles[0].swayBar ? 0.6 * spec.axles[0].swayBar : 0);
     });
@@ -222,6 +231,7 @@ export class Vehicle {
       const share = ax === fa ? shareF : 1 - shareF;
       const perSpring = sprungSet * GRAVITY * share / 2;
       ax.pre = perSpring / ax.spec.rate - ax.spec.sag;
+      if (ax.geo) Object.assign(ax, springOf(ax.geo, ax.spec.rate, perSpring));
     }
     void zMid;
 
@@ -241,6 +251,7 @@ export class Vehicle {
         dug: 0,                                                     // dug into firm earth, not yet in the ground (m)
         hub: new V3(), vHub: new V3(), fx: 0, fy: 0, kappa: 0, tanA: 0, vx: 0, vy: 0,
         cxDamp: 0, cyDamp: 0, Fshape: 0, FyShape: 0, rr: 0,
+        out: 0, lean: 0, scrub: 0,                                  // on its arms: out from where it rides (m), its top leaning out (rad), its footprint moving out as it rises (m/m)
       });
     }
     // each axle's brakes as they take heat (brakeHeat): a disc's or a drum's J per degree, its face to the air, its pads
@@ -373,7 +384,7 @@ export class Vehicle {
   hubLocal(w, out) {
     const ax = w.axle;
     const z = w.side > 0 ? ax.zL : ax.zR;
-    return out.set(w.side * ax.half, ax.yDroop + z, ax.zc);
+    return out.set(w.side * (ax.half + w.out) + ax.bx, ax.yDroop + z, ax.zc);
   }
 
   /** Tyre contact by rays around the bottom of the wheel (see the header). */
@@ -669,6 +680,17 @@ export class Vehicle {
     }
     const toe = this.damage.toe;
     this.wheels[0].steer = dl + this.kickAngle + toe; this.wheels[1].steer = dr + this.kickAngle + toe; this.wheels[2].steer = 0; this.wheels[3].steer = 0;
+    // where each wheel's arms, or each beam axle's rods and links, have it as far up as it is (Suspension.js)
+    for (let i = 0; i < 2; i++) {
+      const ax = this.axles[i], L = this.wheels[i * 2], R = this.wheels[i * 2 + 1];
+      if (ax.kin) {
+        for (const w of [L, R]) { const k = ax.kin.at((w.side > 0 ? ax.zL : ax.zR) - ax.spec.sag); w.out = k.dx; w.lean = k.camber; w.scrub = k.s; w.steer += w.side * k.toe; }
+      } else if (ax.geo) {
+        beamPath(ax.geo, ax.zL - ax.spec.sag, ax.zR - ax.spec.sag, _beam);
+        ax.bx = _beam.dx; ax.bs = _beam.s; ax.yaw = _beam.yaw;
+        if (i > 0) { L.steer += _beam.yaw; R.steer += _beam.yaw; }   // (a front one's drag link swings with it)
+      }
+    }
     // stability (a modern truck's ESC, and the driving assists): under power, the power comes off as soon as either end
     // slides past what its tyres hold (the nose ploughing on wide, or the tail stepping out and swinging round), and
     // is given back as they grip again: floored round a bend, the truck holds the line its tyres can hold instead of
@@ -695,8 +717,9 @@ export class Vehicle {
       this.pointVel(w.hub, w.vHub);
       const zDot = w.side > 0 ? w.axle.vL : w.axle.vR;
       w.vHub.addScaled(u, zDot);
-      // the wheel stands square to its beam axle, which tilts against the chassis as it articulates
-      const ax = w.axle, tilt = ax.ifs ? 0 : ax.zL - ax.zR, il = 1 / Math.sqrt(ax.T * ax.T + tilt * tilt);
+      // the wheel stands square to its beam axle, which tilts against the chassis as it articulates; or leans as its arms
+      // have it
+      const ax = w.axle, tilt = ax.ifs ? -w.side * Math.sin(w.lean) * ax.T : ax.zL - ax.zR, il = 1 / Math.sqrt(ax.T * ax.T + tilt * tilt);
       _w.set(u.x * ax.T - left.x * tilt, u.y * ax.T - left.y * tilt, u.z * ax.T - left.z * tilt).scale(il);
       w.upX = _w.x; w.upY = _w.y; w.upZ = _w.z;
       // heading of the wheel (steered), in the wheel's plane
@@ -735,6 +758,8 @@ export class Vehicle {
       // velocity of the contact point (chassis + axle travel)
       _p.set(w.cx, w.cy, w.cz);
       this.pointVel(_p, _v).addScaled(u, zDot);
+      // (and out and in with the arms, or across with the rod, as it rises)
+      _v.addScaled(left, ax.ifs ? w.side * w.scrub * zDot : ax.bs * (ax.vL + ax.vR) / 2);
       // (loose ash on a steep slope runs downhill as it is stirred, and takes the tyre with it: world/World.js runAt)
       if (w.surf.sink > 0 && ground.runAt && ground.runAt(w.cx, w.cz, _run) > 0) { const k = 0.2 + 0.8 * Math.min(1, w.slipSpeed / 2.5 + Math.abs(w.vx) * 0.12); _v.x -= _run.x * k; _v.z -= _run.z * k; }
       const vx = _v.dot(_f), vy = _v.dot(_s);
@@ -787,6 +812,13 @@ export class Vehicle {
       w.kappa = kappa; w.tanA = tanA;
       tyreForce(_tmpTyre, N, kappa, tanA, surf, tyre);
       w.Fshape = _tmpTyre.fx; w.FyShape = _tmpTyre.fy; w.slip = _tmpTyre.s; w.mu = _tmpTyre.mu;
+      // (a tyre leaning on the road is pulled the way it leans, once it rolls, and holds less leaning out of the turn: a wide
+      // low one most, its tread lifting off along one edge)
+      const lean = w.upX * w.sX + w.upY * w.sY + w.upZ * w.sZ;
+      if (surf.sink === 0) {
+        w.FyShape *= 1 - Math.min(0.3, Math.max(0, -Math.sign(w.FyShape) * lean) * (this.spec.road ? 0.9 : 0.4));
+        w.FyShape += CAMBER_K * lean * N * Math.min(1, w.mu) * Math.min(1, avx / 3) * (1 - Math.min(1, w.slip));
+      }
       if (flat) { w.Fshape *= 0.55; w.FyShape *= 0.55; w.mu *= 0.55; }
       // the film of water on a hard wet road lifting the tyre at speed (the wetter the road, the thicker)
       const film = surf.id === SURFACE.ROAD && avx > 8 ? ground.wet || 0 : 0;
@@ -986,15 +1018,29 @@ export class Vehicle {
         this.applyForce(_q, w.hub);
       }
       if (ax.ifs) {
-        // double wishbones: the lateral force reaches the body through the arms at the roll centre, just above the
-        // ground (no beam to roll)
-        _q.copy(_p).addScaled(u, 0.12);
-        this.applyForce(_c, _q);
+        // independent: the lateral force reaches the body along the arms. As the wheel rises its footprint moves out
+        // (w.scrub), so the push works on its rise too, by that leverage, and as much the other way on the body: it holds
+        // the body up on the outer side and lets it down on the inner one as if it were taken at the roll centre, and,
+        // the outer tyre pushing harder, lifts it a little (jacking)
+        const J = -lat * w.side * w.scrub;
+        if (w.side > 0) ax.QL -= J; else ax.QR -= J;
+        this.applyForce(_c, _p);
+        _q.copy(u).scale(J); this.applyForce(_q, w.hub);
       } else {
-        this.applyForce(_c, w.hub);
-        // the lateral force acts below the hub: its moment rolls the axle (load moves to the outer tyre)
-        _q.subVectors(w.hub, _p);
+        // a beam: at the height of what holds it across the car (a rod's middle, a Watt's linkage, the leaves' eyes); the
+        // rest of its moment rolls the axle (load moves to the outer tyre)
+        const g = ax.geo, up = g ? (g.across?.kind === 'rod' ? g.rc - (ax.zL + ax.zR) / 4 + ax.spec.sag / 2 : g.rc) : 0;
+        _q.copy(w.hub).addScaled(u, up); this.applyForce(_c, _q);
+        _q.sub(_p);
         ax.rollM += lat * _q.dot(u);
+        if (ax.bs !== 0) {
+          // (the rod at a slant: part of the push goes up it)
+          const J = -lat * ax.bs;
+          ax.QL -= J / 2; ax.QR -= J / 2;
+          _p.set(0, ax.yDroop + (ax.zL + ax.zR) / 2, ax.zc); this.toWorld(_p, _q);
+          _p.copy(u).scale(J); this.applyForce(_p, _q);
+          _p.set(w.cx, w.cy, w.cz);
+        }
       }
       this.applyForce(_b, _p);
 
@@ -1053,7 +1099,10 @@ export class Vehicle {
         const x = ax.ka * near + ax.kb * far, xv = ax.ka * vNear + ax.kb * vFar;
         // a broken main leaf carries about half, a blown damper damps a quarter
         const corner = ai * 2 + side, leaf = 1 - 0.5 * this.damage.springs[corner], damp = 1 - 0.75 * this.damage.shocks[corner];
-        let Fs = Math.max(0, a.rate * leaf * (x + ax.pre));
+        // (air squeezed small stiffens; a leaf pack's leaves rub on each other, whichever way it moves)
+        const more = ax.grow ? ax.grow * (x - a.sag) * (x - a.sag) : 0;
+        let Fs = Math.max(0, a.rate * leaf * (x + ax.pre) + more);
+        if (ax.rub) Fs += Fs * ax.rub * Math.tanh(xv / 0.04);
         // (its damper stiff as the body heaves and leans, its valves blowing open as a wheel is thrown up a rock or a log)
         const vv = Math.abs(xv), eased = vv < DAMP_KNEE ? xv : Math.sign(xv) * (DAMP_KNEE + (vv - DAMP_KNEE) * (xv > 0 ? FAST_BUMP : FAST_REBOUND));
         Fs += (xv > 0 ? a.bump : a.rebound) * eased * damp;
@@ -1084,7 +1133,10 @@ export class Vehicle {
       ax.QL += ax.rollM / ax.T; ax.QR -= ax.rollM / ax.T;
       // anti-roll bar (the front one unless disconnected for articulation): resists the axle rolling against the chassis
       if (ax.bar && !(ai === 0 && this.swayDisconnected)) {
-        const Fb = ax.bar * (ax.zL - ax.zR) / (ax.T * ax.T);
+        // (bars joined by oil lines from end to end, the Land Cruisers' KDSS, the Senna's and the U8's dampers in their
+        // place: they hold the body level in a turn, and let go when one axle twists against the other)
+        const twist = (ax.zL - ax.zR) / ax.T, o = this.axles[1 - ai];
+        const Fb = ax.bar * (this.linked ? (twist + (o.zL - o.zR) / o.T) / 2 : twist) / ax.T;
         ax.QL -= Fb; ax.QR += Fb;
         _p.set(ax.half, ax.mountY, ax.zc); this.toWorld(_p, _q); _a.copy(u).scale(Fb); this.applyForce(_a, _q);
         _p.set(-ax.half, ax.mountY, ax.zc); this.toWorld(_p, _q); _a.copy(u).scale(-Fb); this.applyForce(_a, _q);

@@ -100,8 +100,9 @@ export class Shared {
       for (const r of rides) {
         const i = C.folk.indexOf(r.owner), s = this.ride(r), still = once(`r${i}`, JSON.stringify([s.slice(0, 5), s[8], s[11]])), v = r.v, sp = Math.hypot(v.vel.x, v.vel.y, v.vel.z);
         const at = [v.pos.x, v.pos.y, v.pos.z], was = r.toldAt, moved = !was || Math.hypot(at[0] - was[0], at[1] - was[1], at[2] - was[2]) > 0.02;
-        const move = whole || ((moved || sp > 0.05) && (near(r.x, r.z) < 300 || this.n % 3 === 0));
-        if (move) r.toldAt = at;
+        // (and once more as it stops: told last that it still rolled, the others had it creep on a metre until the next beat)
+        const move = whole || ((moved || sp > 0.05 || r.toldSp > 0.05) && (near(r.x, r.z) < 300 || this.n % 3 === 0));
+        if (move) { r.toldAt = at; r.toldSp = sp; }
         if (still || move) trucks.push([i, still ? s : 0, move ? this.motion(r, net) : 0]);
       }
       if (folk.length || trucks.length || whole) l.push([C.id, folk, trucks, whole ? rides.map((r) => C.folk.indexOf(r.owner)) : 0]);

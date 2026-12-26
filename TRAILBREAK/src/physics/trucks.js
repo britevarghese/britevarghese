@@ -50,8 +50,8 @@
 //   pads                 'track': pads that stand a track's heat (a road car's fade later than a 4x4's: road)
 //   tc                   brake traction control on both axles (a modern truck's): the brakes hold back a wheel that
 //                        spins away from the other, with the diffs open
-//   look                 for the model: top ('hard', 'canvas', 'paint'), bed (a pickup), coils, portal, leaf (half
-//                        length of the leaf springs)
+//   look                 for the model: top ('hard', 'canvas', 'paint'), bed (a pickup)
+//   (what holds its wheels, its arms, links and springs, is in Suspension.js)
 
 import { buildSpec, decodeBuild, normalizeBuild, encodeBuild, TRUCK_BASES, EV_TRANS, ROAD_ONLY, transIndex } from './Upgrades.js';
 
@@ -67,8 +67,8 @@ export const TRUCKS = {
     blurb: 'UAZ Hunter Expedition, the Soviet army jeep\'s heir: 94" wheelbase, a ladder frame and beam axles, the 2.7 four, a five-speed and a two-speed transfer case, a bull bar, winch and side steps from the factory. Simple, tough and slow.',
     mass: 2000, cgHeight: 0.8, cgZ: 0.08, inertiaBox: [1.75, 1.35, 3.9],
     axles: [
-      { z: 1.19, track: 1.525, springTrack: 1.06, rate: 42000, bump: 2400, rebound: 4800, travel: 0.23, sag: 0.095, mass: 105, steer: 0.55, brake: 2900, swayBar: 20000, diffDrop: 0.17, diffX: -0.1 },
-      { z: -1.19, track: 1.52, springTrack: 1.06, rate: 46000, bump: 2400, rebound: 4800, travel: 0.24, sag: 0.1, mass: 110, steer: 0, brake: 1900, handbrake: 3000, diffDrop: 0.17, diffX: 0 },
+      { z: 1.19, track: 1.525, springTrack: 1.06, rate: 42000, bump: 2400, rebound: 4800, travel: 0.23, sag: 0.095, mass: 105, steer: 0.55, brake: 2900, swayBar: 12100, diffDrop: 0.17, diffX: -0.1 },
+      { z: -1.19, track: 1.52, springTrack: 1.06, rate: 46000, swayBar: 0, bump: 2400, rebound: 4800, travel: 0.24, sag: 0.1, mass: 110, steer: 0, brake: 1900, handbrake: 3000, diffDrop: 0.17, diffX: 0 },
     ],
     trans: { tcK: 10 },
     stock: { tyre: 31, axle: 4.625, trans: 3, fit: 31, low: 1.94 },
@@ -88,7 +88,7 @@ export const TRUCKS = {
     drag: { cd: 0.66, area: 3.3 },                 // (a box with a bull bar and a roof rack: 130 km/h flat out, UAZ's figure)
     buoyancy: 0.3,
     shafts: [6500, 7500], drums: 'rear', parts: 0.9,
-    style: 'ranger', look: { coils: true },
+    style: 'ranger', look: {},
   },
   hauler: {
     // the Chevrolet K20 Suburban, the square-body three-quarter-ton wagon (1973-1991): 129.5" wheelbase, 5.57 m long,
@@ -97,8 +97,8 @@ export const TRUCKS = {
     blurb: 'Chevrolet K20 Suburban, the square-body three-quarter-ton wagon: 129.5" wheelbase, the 6.6 V8, a four-speed with a 6.55 granny first, an NP205 and leaf springs on a Dana 60 and a 14-bolt. Long, heavy and strong.',
     mass: 2480, cgHeight: 0.86, cgZ: 0.2, inertiaBox: [1.85, 1.35, 5.0],
     axles: [
-      { z: 1.6445, track: 1.7, springTrack: 0.96, rate: 58000, bump: 3300, rebound: 6600, travel: 0.23, sag: 0.09, mass: 140, steer: 0.52, brake: 3500, swayBar: 45500, diffDrop: 0.19, diffX: -0.22 },
-      { z: -1.6445, track: 1.68, springTrack: 1.08, rate: 66000, bump: 3200, rebound: 6400, travel: 0.25, sag: 0.09, mass: 155, steer: 0, brake: 2300, handbrake: 3400, diffDrop: 0.2, diffX: -0.06 },
+      { z: 1.6445, track: 1.7, springTrack: 0.96, rate: 58000, bump: 3300, rebound: 6600, travel: 0.23, sag: 0.09, mass: 140, steer: 0.52, brake: 3500, swayBar: 42500, diffDrop: 0.19, diffX: -0.22 },
+      { z: -1.6445, track: 1.68, springTrack: 1.08, rate: 66000, swayBar: 0, bump: 3200, rebound: 6400, travel: 0.25, sag: 0.09, mass: 155, steer: 0, brake: 2300, handbrake: 3400, diffDrop: 0.2, diffX: -0.06 },
     ],
     trans: { tcK: 9.4 },
     stock: { tyre: 31, axle: 4.10, trans: 2, fit: 33, low: 1.96 },
@@ -115,7 +115,7 @@ export const TRUCKS = {
     drag: { cd: 0.62, area: 3.6 },
     buoyancy: 0.3,
     shafts: [11000, 12000], drums: 'rear', parts: 1.15,
-    style: 'hauler', look: { leaf: 0.72 },
+    style: 'hauler', look: {},
   },
   mule: {
     // the Willys MB (1941-1945), the jeep that went to war: 80" wheelbase, 3,360 mm long, 1,575 mm wide, 1,113 kg
@@ -123,9 +123,10 @@ export const TRUCKS = {
     id: 'mule', name: 'Willys MB',
     blurb: 'Willys MB, the original jeep: 80" wheelbase, the 2.2 Go Devil four, a three-speed stick and a two-speed transfer case, leaf springs at both ends, a ton and a bit. Light, narrow and nimble; slow, and tippy on a side slope.',
     mass: 1220, cgHeight: 0.66, cgZ: 0.06, inertiaBox: [1.45, 1.05, 3.0],
+    // (no anti-roll bars: that is its leaves, which twist as it leans)
     axles: [
-      { z: 1.016, track: 1.24, springTrack: 0.74, rate: 34000, bump: 1800, rebound: 3600, travel: 0.2, sag: 0.085, mass: 65, steer: 0.6, brake: 1900, swayBar: 10000, diffDrop: 0.14, diffX: -0.18 },
-      { z: -1.016, track: 1.23, springTrack: 0.74, rate: 33000, bump: 1700, rebound: 3400, travel: 0.22, sag: 0.09, mass: 70, steer: 0, brake: 1250, handbrake: 1900, diffDrop: 0.14, diffX: -0.05 },
+      { z: 1.016, track: 1.24, springTrack: 0.74, rate: 34000, bump: 1800, rebound: 3600, travel: 0.2, sag: 0.085, mass: 65, steer: 0.6, brake: 1900, swayBar: 2500, diffDrop: 0.14, diffX: -0.18 },
+      { z: -1.016, track: 1.23, springTrack: 0.74, rate: 33000, swayBar: 2500, bump: 1700, rebound: 3400, travel: 0.22, sag: 0.09, mass: 70, steer: 0, brake: 1250, handbrake: 1900, diffDrop: 0.14, diffX: -0.05 },
     ],
     trans: { tcK: 11.5 },
     stock: { tyre: 28, axle: 4.88, trans: 1, fit: 30, low: 1.97 },
@@ -143,7 +144,7 @@ export const TRUCKS = {
     drag: { cd: 0.72, area: 2.0 },
     buoyancy: 0.33,
     shafts: [4000, 5500], drums: 'both', parts: 0.85,
-    style: 'mule', look: { bed: true, leaf: 0.48 },
+    style: 'mule', look: { bed: true },
     // a load in the tub: its floor about 0.48 m under the rails (the model's bedRail), loaded from the front of it
     cargoY: 0.78, cargoZ: -0.93,
   },
@@ -155,8 +156,8 @@ export const TRUCKS = {
     blurb: 'Lada Niva, the Soviet small 4x4: 87" wheelbase, the 1.7 four, a five-speed, permanent four-wheel drive and a low range, independent front, coils all round, 1.3 tons. Light, nimble and stubborn; slow, and narrow on a side slope.',
     mass: 1290, cgHeight: 0.66, cgZ: 0.1, inertiaBox: [1.45, 1.1, 3.0],
     axles: [
-      { z: 1.1, track: 1.43, springTrack: 1.0, rate: 26000, bump: 1500, rebound: 3000, travel: 0.2, sag: 0.09, mass: 60, steer: 0.6, brake: 1900, swayBar: 13500, ifs: true, armDrop: 0.1 },
-      { z: -1.1, track: 1.4, springTrack: 1.0, rate: 28000, bump: 1500, rebound: 3000, travel: 0.22, sag: 0.09, mass: 75, steer: 0, brake: 1100, handbrake: 1700, diffDrop: 0.11, diffX: 0 },
+      { z: 1.1, track: 1.43, springTrack: 1.0, rate: 26000, bump: 1500, rebound: 3000, travel: 0.2, sag: 0.09, mass: 60, steer: 0.6, brake: 1900, swayBar: 24500, ifs: true, armDrop: 0.1 },
+      { z: -1.1, track: 1.4, springTrack: 1.0, rate: 28000, swayBar: 0, bump: 1500, rebound: 3000, travel: 0.22, sag: 0.09, mass: 75, steer: 0, brake: 1100, handbrake: 1700, diffDrop: 0.11, diffX: 0 },
     ],
     trans: { tcK: 12 },
     stock: { tyre: 27, axle: 4.68, trans: 3, fit: 29, low: 1.78 },
@@ -174,7 +175,7 @@ export const TRUCKS = {
     drag: { cd: 0.5, area: 2.3 },
     buoyancy: 0.34,
     shafts: [3500, 4500], drums: 'rear', tyreK: 0.8, tyreLoad: 2800, parts: 0.7,
-    style: 'gecko', look: { coils: true },
+    style: 'gecko', look: {},
   },
   trekker: {
     // the Ford Ranger Raptor (2019-2022), the desert runner: 3,220 mm wheelbase, 5,398 mm long, 2,180 mm wide, double
@@ -184,8 +185,8 @@ export const TRUCKS = {
     blurb: 'Ford Ranger Raptor: the desert-runner mid-size pickup. 127" wheelbase, the 2.0 bi-turbo diesel, a ten-speed automatic, long-travel Fox shocks on wishbones in front and coils on a Watt\'s-linked axle behind, a rear locker, 33s. Fast across the rough.',
     mass: 2410, cgHeight: 0.84, cgZ: 0.15, inertiaBox: [1.85, 1.35, 4.8],
     axles: [
-      { z: 1.61, track: 1.71, springTrack: 1.12, rate: 39000, bump: 2750, rebound: 5500, travel: 0.25, sag: 0.11, mass: 95, steer: 0.55, brake: 4200, swayBar: 66500, ifs: true, armDrop: 0.1 },
-      { z: -1.61, track: 1.71, springTrack: 1.08, rate: 38000, bump: 2400, rebound: 4700, travel: 0.29, sag: 0.125, mass: 125, steer: 0, brake: 2700, handbrake: 3400, swayBar: 39000, diffDrop: 0.15, diffX: -0.05 },
+      { z: 1.61, track: 1.71, springTrack: 1.12, rate: 39000, bump: 2750, rebound: 5500, travel: 0.25, sag: 0.11, mass: 95, steer: 0.55, brake: 4200, swayBar: 70900, ifs: true, armDrop: 0.1 },
+      { z: -1.61, track: 1.71, springTrack: 1.08, rate: 38000, bump: 2400, rebound: 4700, travel: 0.29, sag: 0.125, mass: 125, steer: 0, brake: 2700, handbrake: 3400, swayBar: 41600, diffDrop: 0.15, diffX: -0.05 },
     ],
     trans: { tcK: 8.5 },
     stock: { tyre: 33, axle: 4.10, trans: 11, fit: 35, low: 2.717, diffs: 2 },
@@ -203,7 +204,7 @@ export const TRUCKS = {
     drag: { cd: 0.5, area: 3.3 },
     buoyancy: 0.28,
     shafts: [7000, 8500], parts: 1.1, tc: true,
-    style: 'trekker', look: { bed: true, coils: true },
+    style: 'trekker', look: { bed: true },
     cargoY: 1.06, cargoZ: -1.78,                         // a load in the bed (as the Willys': its floor under the rails)
   },
   shepherd: {
@@ -215,8 +216,8 @@ export const TRUCKS = {
     blurb: 'Land Rover Defender 110 (2026): 119" wheelbase, the D350 3.0 straight-six turbo-diesel with a mild hybrid, a ZF eight-speed automatic and a two-speed transfer box, air suspension and independent at all four corners, Terrain Response, traction control and a rear limited-slip diff. Quick, quiet and very capable.',
     mass: 2430, cgHeight: 0.78, cgZ: 0.02, inertiaBox: [1.85, 1.35, 4.5],
     axles: [
-      { z: 1.511, track: 1.704, springTrack: 1.2, rate: 34000, bump: 2400, rebound: 4900, travel: 0.24, sag: 0.1, mass: 95, steer: 0.58, brake: 4000, swayBar: 67400, ifs: true, armDrop: 0.1 },
-      { z: -1.511, track: 1.7, springTrack: 1.2, rate: 38000, bump: 2500, rebound: 5000, travel: 0.26, sag: 0.1, mass: 95, steer: 0, brake: 2700, handbrake: 3400, swayBar: 47300, ifs: true, armDrop: 0.1 },
+      { z: 1.511, track: 1.704, springTrack: 1.2, rate: 34000, bump: 2400, rebound: 4900, travel: 0.24, sag: 0.1, mass: 95, steer: 0.58, brake: 4000, swayBar: 81100, ifs: true, armDrop: 0.1 },
+      { z: -1.511, track: 1.7, springTrack: 1.2, rate: 38000, bump: 2500, rebound: 5000, travel: 0.26, sag: 0.1, mass: 95, steer: 0, brake: 2700, handbrake: 3400, swayBar: 56900, ifs: true, armDrop: 0.1 },
     ],
     trans: { tcK: 9.4 },
     stock: { tyre: 31, axle: 3.31, trans: 15, fit: 33, low: 2.93, diffs: 1 },
@@ -236,7 +237,7 @@ export const TRUCKS = {
     vmax: 191,
     buoyancy: 0.3,
     shafts: [8000, 9000], tyreLoad: 5600, parts: 1.4, tc: true,
-    style: 'shepherd', look: { coils: true },
+    style: 'shepherd', look: {},
   },
   drover: {
     // the Mitsubishi Pajero (third generation, 1999-2006) long-wheelbase five-door: 2,780 mm wheelbase, 4,775 mm long,
@@ -246,8 +247,8 @@ export const TRUCKS = {
     blurb: 'Mitsubishi Pajero, the Dakar winner\'s road car: 109" wheelbase, the 3.2 DI-D turbo-diesel, a five-speed automatic, Super Select four-wheel drive with a low range, independent suspension at all four corners, traction control. Quick and comfortable on rough tracks.',
     mass: 2180, cgHeight: 0.84, cgZ: 0.08, inertiaBox: [1.8, 1.35, 4.4],
     axles: [
-      { z: 1.39, track: 1.58, springTrack: 1.1, rate: 46000, bump: 2600, rebound: 5200, travel: 0.2, sag: 0.09, mass: 90, steer: 0.55, brake: 3400, swayBar: 58500, ifs: true, armDrop: 0.1 },
-      { z: -1.39, track: 1.58, springTrack: 1.1, rate: 50000, bump: 2600, rebound: 5200, travel: 0.22, sag: 0.095, mass: 95, steer: 0, brake: 2300, handbrake: 3200, ifs: true, armDrop: 0.1 },
+      { z: 1.39, track: 1.58, springTrack: 1.1, rate: 46000, bump: 2600, rebound: 5200, travel: 0.2, sag: 0.09, mass: 90, steer: 0.55, brake: 3400, swayBar: 70400, ifs: true, armDrop: 0.1 },
+      { z: -1.39, track: 1.58, springTrack: 1.1, rate: 50000, swayBar: 42200, bump: 2600, rebound: 5200, travel: 0.22, sag: 0.095, mass: 95, steer: 0, brake: 2300, handbrake: 3200, ifs: true, armDrop: 0.1 },
     ],
     trans: { tcK: 9.6 },
     stock: { tyre: 31, axle: 4.10, trans: 14, fit: 31, low: 1.9 },
@@ -264,7 +265,7 @@ export const TRUCKS = {
     drag: { cd: 0.45, area: 3.2 },
     buoyancy: 0.3,
     shafts: [8000, 9000], tyreLoad: 5300, parts: 1.05, tc: true,
-    style: 'drover', look: { coils: true },
+    style: 'drover', look: {},
   },
   cruiser: {
     // the Toyota Land Cruiser 200 (J200, 2017): 2,850 mm wheelbase, 4,950 mm long, 1,980 mm wide, a ladder frame, double
@@ -276,8 +277,8 @@ export const TRUCKS = {
     blurb: 'Toyota Land Cruiser 200 (2017), the king of the desert: 112" wheelbase, the 5.7 V8 with 381 hp, an eight-speed automatic, permanent four-wheel drive through a Torsen centre diff that locks, a 2.62 low range, wishbones in front and a beam axle on coils behind. Heavy, strong and unbreakable: it eats dunes all day.',
     mass: 2720, cgHeight: 0.82, cgZ: 0.09, inertiaBox: [1.85, 1.35, 4.5],
     axles: [
-      { z: 1.425, track: 1.648, springTrack: 1.16, rate: 44000, bump: 2900, rebound: 5800, travel: 0.23, sag: 0.1, mass: 100, steer: 0.57, brake: 4800, swayBar: 70000, ifs: true, armDrop: 0.1 },
-      { z: -1.425, track: 1.643, springTrack: 1.08, rate: 46000, bump: 2900, rebound: 5700, travel: 0.26, sag: 0.105, mass: 135, steer: 0, brake: 3000, handbrake: 3600, swayBar: 38000, diffDrop: 0.17, diffX: 0 },
+      { z: 1.425, track: 1.648, springTrack: 1.16, rate: 44000, bump: 2900, rebound: 5800, travel: 0.23, sag: 0.1, mass: 100, steer: 0.57, brake: 4800, swayBar: 66000, ifs: true, armDrop: 0.1 },
+      { z: -1.425, track: 1.643, springTrack: 1.08, rate: 46000, bump: 2900, rebound: 5700, travel: 0.26, sag: 0.105, mass: 135, steer: 0, brake: 3000, handbrake: 3600, swayBar: 36000, diffDrop: 0.17, diffX: 0 },
     ],
     // (the Torsen: it bites as it is driven, before it is locked)
     trans: { tcK: 8.8, drive: 'awd', split: 0.4, centre: [60, 0.25], centreLock: true },
@@ -297,7 +298,7 @@ export const TRUCKS = {
     vmax: 210,
     buoyancy: 0.3,
     shafts: [9500, 11000], tyreLoad: 6400, parts: 1.25, tc: true,
-    style: 'cruiser', look: { coils: true, alloy: true },
+    style: 'cruiser', look: { alloy: true },
   },
   prado: {
     // the Toyota Land Cruiser Prado (J150, 2010) five-door: 2,790 mm wheelbase, 4,760 mm long, 1,885 mm wide, 1,605 mm track,
@@ -308,8 +309,8 @@ export const TRUCKS = {
     blurb: 'Toyota Land Cruiser Prado (2010), the Land Cruiser\'s lighter brother: 110" wheelbase, the 4.0 V6 with 282 PS, a five-speed automatic, permanent four-wheel drive through a Torsen centre diff that locks, a 2.57 low range, wishbones in front and a beam axle on coils behind. Half a ton less than the 200: it floats where the big one digs.',
     mass: 2210, cgHeight: 0.82, cgZ: 0.07, inertiaBox: [1.78, 1.35, 4.35],
     axles: [
-      { z: 1.395, track: 1.605, springTrack: 1.12, rate: 36000, bump: 2500, rebound: 5000, travel: 0.23, sag: 0.1, mass: 90, steer: 0.57, brake: 3900, swayBar: 56000, ifs: true, armDrop: 0.1 },
-      { z: -1.395, track: 1.605, springTrack: 1.06, rate: 38000, bump: 2400, rebound: 4800, travel: 0.26, sag: 0.105, mass: 120, steer: 0, brake: 2500, handbrake: 3300, swayBar: 30000, diffDrop: 0.17, diffX: 0 },
+      { z: 1.395, track: 1.605, springTrack: 1.12, rate: 36000, bump: 2500, rebound: 5000, travel: 0.23, sag: 0.1, mass: 90, steer: 0.57, brake: 3900, swayBar: 55800, ifs: true, armDrop: 0.1 },
+      { z: -1.395, track: 1.605, springTrack: 1.06, rate: 38000, bump: 2400, rebound: 4800, travel: 0.26, sag: 0.105, mass: 120, steer: 0, brake: 2500, handbrake: 3300, swayBar: 29900, diffDrop: 0.17, diffX: 0 },
     ],
     trans: { tcK: 9.4, drive: 'awd', split: 0.4, centre: [50, 0.25], centreLock: true },
     stock: { tyre: 31, axle: 3.727, trans: transIndex('A750F'), fit: 33, low: 2.566 },
@@ -328,7 +329,7 @@ export const TRUCKS = {
     vmax: 180,
     buoyancy: 0.3,
     shafts: [8000, 9000], tyreLoad: 5400, parts: 1.1, tc: true,
-    style: 'prado', look: { coils: true, alloy: true },
+    style: 'prado', look: { alloy: true },
   },
   bruiser: {
     // the Ram 2500 Power Wagon crew cab (2019-2022): 3,795 mm wheelbase, 6,070 mm long, 2,010 mm wide, three and a
@@ -338,8 +339,8 @@ export const TRUCKS = {
     blurb: 'Ram 2500 Power Wagon crew cab: 149" wheelbase, the 6.4 HEMI V8, a six-speed automatic and a 2.64 low range, lockers at both ends, a front sway bar that disconnects, coils all round, 35s. Three and a quarter tons that climb like a jeep.',
     mass: 3280, cgHeight: 0.94, cgZ: 0.27, inertiaBox: [1.95, 1.5, 5.6],
     axles: [
-      { z: 1.8975, track: 1.762, springTrack: 1.05, rate: 84000, bump: 4400, rebound: 8800, travel: 0.24, sag: 0.09, mass: 175, steer: 0.5, brake: 5600, swayBar: 49000, diffDrop: 0.19, diffX: -0.2 },
-      { z: -1.8975, track: 1.74, springTrack: 1.12, rate: 90000, bump: 4400, rebound: 8800, travel: 0.25, sag: 0.085, mass: 190, steer: 0, brake: 3600, handbrake: 5000, diffDrop: 0.2, diffX: -0.06 },
+      { z: 1.8975, track: 1.762, springTrack: 1.05, rate: 84000, bump: 4400, rebound: 8800, travel: 0.24, sag: 0.09, mass: 175, steer: 0.5, brake: 5600, swayBar: 18500, diffDrop: 0.19, diffX: -0.2 },
+      { z: -1.8975, track: 1.74, springTrack: 1.12, rate: 90000, swayBar: 11100, bump: 4400, rebound: 8800, travel: 0.25, sag: 0.085, mass: 190, steer: 0, brake: 3600, handbrake: 5000, diffDrop: 0.2, diffX: -0.06 },
     ],
     trans: { tcK: 8 },
     stock: { tyre: 35, axle: 4.10, trans: 8, fit: 37, low: 2.64, diffs: 3, psi: 45 },
@@ -359,7 +360,7 @@ export const TRUCKS = {
     vmax: 166,
     buoyancy: 0.27,
     shafts: [14000, 15000], tyreK: 1.5, tyreLoad: 8000, parts: 1.3, tc: true,
-    style: 'bruiser', look: { bed: true, coils: true },
+    style: 'bruiser', look: { bed: true },
     cargoY: 1.2, cargoZ: -1.68,                          // a load in the bed (as the Willys')
   },
   rhino: {
@@ -370,8 +371,8 @@ export const TRUCKS = {
     blurb: 'Unimog U1300L with a box body: 128" wheelbase, the OM 352 5.7 diesel six, an eight-speed box, portal axles on coils, diff locks at both ends, tyre inflation from the cab, 46 cm under the diffs. Six tons that go where nothing else can.',
     mass: 6200, cgHeight: 1.25, cgZ: 0.15, inertiaBox: [2.2, 2.2, 5.4],
     axles: [
-      { z: 1.625, track: 1.86, springTrack: 1.1, rate: 260000, bump: 12500, rebound: 25000, travel: 0.3, sag: 0.09, mass: 420, steer: 0.5, brake: 14000, swayBar: 80000, diffDrop: 0.06, plateDrop: -0.12, diffX: 0 },
-      { z: -1.625, track: 1.86, springTrack: 1.1, rate: 240000, bump: 12000, rebound: 24000, travel: 0.32, sag: 0.1, mass: 430, steer: 0, brake: 9000, handbrake: 14000, diffDrop: 0.06, plateDrop: -0.12, diffX: 0 },
+      { z: 1.625, track: 1.86, springTrack: 1.1, rate: 260000, bump: 12500, rebound: 25000, travel: 0.3, sag: 0.09, mass: 420, steer: 0.5, brake: 14000, swayBar: 0, diffDrop: 0.06, plateDrop: -0.12, diffX: 0 },
+      { z: -1.625, track: 1.86, springTrack: 1.1, rate: 240000, swayBar: 0, bump: 12000, rebound: 24000, travel: 0.32, sag: 0.1, mass: 430, steer: 0, brake: 9000, handbrake: 14000, diffDrop: 0.06, plateDrop: -0.12, diffX: 0 },
     ],
     trans: { tcK: 6 },
     stock: { tyre: 42, axle: 7.17, trans: 6, fit: 44, low: 1.0, diffs: 3, wheels: 1, intake: 1, psi: 55 },
@@ -390,7 +391,7 @@ export const TRUCKS = {
     drag: { cd: 0.8, area: 6.2 },
     buoyancy: 0.25,
     shafts: [30000, 32000], tyreK: 2.8, tyreLoad: 15000, parts: 1.8,
-    style: 'rhino', look: { top: 'paint', coils: true, portal: true },
+    style: 'rhino', look: { top: 'paint' },
   },
   thar: {
     // the 2020 Mahindra Thar LX: 3,985 mm long, 1,820 mm wide, 226 mm under the rear axle, right-hand drive
@@ -398,8 +399,8 @@ export const TRUCKS = {
     blurb: 'The new Thar: 96" wheelbase, mHawk 2.2 turbo-diesel, six-speed manual, independent front on coil-overs, a five-link rear axle with an auto-locker. Short, light and keen.',
     mass: 1850, cgHeight: 0.78, cgZ: 0.12, inertiaBox: [1.6, 1.3, 3.7],
     axles: [
-      { z: 1.225, track: 1.56, springTrack: 0.96, rate: 34000, bump: 2400, rebound: 4800, travel: 0.2, sag: 0.085, mass: 80, steer: 0.6, brake: 2800, swayBar: 40000, ifs: true },
-      { z: -1.225, track: 1.48, springTrack: 0.98, rate: 38000, bump: 2300, rebound: 4600, travel: 0.25, sag: 0.095, mass: 90, steer: 0, brake: 1800, handbrake: 2600, diffDrop: 0.16, diffX: 0 },
+      { z: 1.225, track: 1.56, springTrack: 0.96, rate: 34000, bump: 2400, rebound: 4800, travel: 0.2, sag: 0.085, mass: 80, steer: 0.6, brake: 2800, swayBar: 39900, ifs: true },
+      { z: -1.225, track: 1.48, springTrack: 0.98, rate: 38000, swayBar: 23900, bump: 2300, rebound: 4600, travel: 0.25, sag: 0.095, mass: 90, steer: 0, brake: 1800, handbrake: 2600, diffDrop: 0.16, diffX: 0 },
     ],
     trans: { tcK: 10 },
     stock: { tyre: 31, axle: 4.27, trans: 7, fit: 31, low: 2.48, diffs: 4 },
@@ -417,7 +418,7 @@ export const TRUCKS = {
     drag: { cd: 0.55, area: 2.8 },
     buoyancy: 0.3,
     shafts: [5000, 6500], drums: 'rear', parts: 1.0,
-    style: 'thar', look: { top: 'black', coils: true, alloy: true },
+    style: 'thar', look: { top: 'black', alloy: true },
   },
   roxx: {
     // the Mahindra Thar Roxx AX7L 4x4 diesel automatic (2024): the five-door Thar, 4,428 mm long, 1,870 mm wide,
@@ -428,8 +429,8 @@ export const TRUCKS = {
     blurb: 'The five-door Thar: 112" wheelbase, the mHawk 2.2 turbo-diesel at 175 PS and 370 Nm, a six-speed automatic, double wishbones in front and a five-link rear axle with an electronic locker. Longer, roomier, steadier.',
     mass: 2100, cgHeight: 0.8, cgZ: 0.1, inertiaBox: [1.7, 1.35, 4.2],
     axles: [
-      { z: 1.425, track: 1.58, springTrack: 1.0, rate: 40000, bump: 2700, rebound: 5400, travel: 0.2, sag: 0.085, mass: 85, steer: 0.58, brake: 3300, swayBar: 47500, ifs: true },
-      { z: -1.425, track: 1.58, springTrack: 1.0, rate: 44000, bump: 2600, rebound: 5200, travel: 0.25, sag: 0.095, mass: 95, steer: 0, brake: 2100, handbrake: 3000, diffDrop: 0.16, diffX: 0 },
+      { z: 1.425, track: 1.58, springTrack: 1.0, rate: 40000, bump: 2700, rebound: 5400, travel: 0.2, sag: 0.085, mass: 85, steer: 0.58, brake: 3300, swayBar: 53900, ifs: true },
+      { z: -1.425, track: 1.58, springTrack: 1.0, rate: 44000, swayBar: 32300, bump: 2600, rebound: 5200, travel: 0.25, sag: 0.095, mass: 95, steer: 0, brake: 2100, handbrake: 3000, diffDrop: 0.16, diffX: 0 },
     ],
     trans: { tcK: 10 },
     stock: { tyre: 31, axle: 4.27, trans: transIndex('6-spd auto'), fit: 31, low: 2.48, diffs: 2 },
@@ -447,7 +448,7 @@ export const TRUCKS = {
     drag: { cd: 0.55, area: 3.0 },
     buoyancy: 0.3,
     shafts: [5500, 7000], parts: 1.05, tc: true,
-    style: 'roxx', look: { top: 'black', coils: true, alloy: true },
+    style: 'roxx', look: { top: 'black', alloy: true },
   },
   wrangler: {
     // the Jeep Wrangler JK Rubicon two-door (2012-2018): 4,223 mm long with its spare, 1,873 mm wide, 259 mm under the diffs
@@ -455,8 +456,8 @@ export const TRUCKS = {
     blurb: 'Wrangler Rubicon two-door: 95" wheelbase, 3.6 V6, five-speed automatic, a 4:1 Rock-Trac low range, lockers both ends, a front sway bar that disconnects. Built for the rocks.',
     mass: 2000, cgHeight: 0.72, cgZ: 0.05, inertiaBox: [1.65, 1.3, 3.8],      // (static stability 1.11: NHTSA's figure)
     axles: [
-      { z: 1.212, track: 1.572, springTrack: 0.96, rate: 28000, bump: 2000, rebound: 3950, travel: 0.26, sag: 0.1, mass: 110, steer: 0.58, brake: 3000, swayBar: 29700, diffDrop: 0.17, diffX: -0.15 },
-      { z: -1.212, track: 1.572, springTrack: 1.04, rate: 31000, bump: 2000, rebound: 3950, travel: 0.28, sag: 0.105, mass: 105, steer: 0, brake: 2000, handbrake: 2800, swayBar: 20500, diffDrop: 0.17, diffX: 0 },
+      { z: 1.212, track: 1.572, springTrack: 0.96, rate: 28000, bump: 2000, rebound: 3950, travel: 0.26, sag: 0.1, mass: 110, steer: 0.58, brake: 3000, swayBar: 13300, diffDrop: 0.17, diffX: -0.15 },
+      { z: -1.212, track: 1.572, springTrack: 1.04, rate: 31000, bump: 2000, rebound: 3950, travel: 0.28, sag: 0.105, mass: 105, steer: 0, brake: 2000, handbrake: 2800, swayBar: 9200, diffDrop: 0.17, diffX: 0 },
     ],
     trans: { tcK: 10 },
     stock: { tyre: 33, axle: 4.10, trans: 9, fit: 33, low: 4.0, diffs: 3 },
@@ -473,7 +474,7 @@ export const TRUCKS = {
     drag: { cd: 0.58, area: 3.0 },
     buoyancy: 0.3,
     shafts: [6000, 7000], parts: 1.1, tc: true,
-    style: 'wrangler', look: { top: 'black', coils: true },
+    style: 'wrangler', look: { top: 'black' },
   },
   bronco: {
     // the Ford Bronco Badlands four-door with the Sasquatch package (2021-): 4,811 mm long, 1,928 mm wide, 295 mm under
@@ -483,8 +484,8 @@ export const TRUCKS = {
     blurb: 'Bronco Badlands four-door with the Sasquatch package: 116" wheelbase, 2.7 EcoBoost twin-turbo V6, ten-speed automatic, 35s, lockers both ends, independent front on long-travel coil-overs, a five-link rear axle.',
     mass: 2380, cgHeight: 0.77, cgZ: 0.03, inertiaBox: [1.75, 1.35, 4.3],      // (static stability 1.12)
     axles: [
-      { z: 1.475, track: 1.72, springTrack: 1.09, rate: 39000, bump: 2600, rebound: 5200, travel: 0.222, sag: 0.09, mass: 90, steer: 0.55, brake: 3400, swayBar: 43000, ifs: true },
-      { z: -1.475, track: 1.72, springTrack: 1.08, rate: 43000, bump: 2600, rebound: 5200, travel: 0.259, sag: 0.1, mass: 120, steer: 0, brake: 2300, handbrake: 3000, swayBar: 24500, diffDrop: 0.12, diffX: 0.06 },
+      { z: 1.475, track: 1.72, springTrack: 1.09, rate: 39000, bump: 2600, rebound: 5200, travel: 0.222, sag: 0.09, mass: 90, steer: 0.55, brake: 3400, swayBar: 39900, ifs: true },
+      { z: -1.475, track: 1.72, springTrack: 1.08, rate: 43000, bump: 2600, rebound: 5200, travel: 0.259, sag: 0.1, mass: 120, steer: 0, brake: 2300, handbrake: 3000, swayBar: 22700, diffDrop: 0.12, diffX: 0.06 },
     ],
     trans: { tcK: 10 },
     stock: { tyre: 35, axle: 4.70, trans: 11, fit: 35, low: 3.06, diffs: 3 },
@@ -504,7 +505,7 @@ export const TRUCKS = {
     vmax: 161,
     buoyancy: 0.3,
     shafts: [6500, 8000], parts: 1.15, tc: true,
-    style: 'bronco', look: { top: 'paint', coils: true, alloy: true },
+    style: 'bronco', look: { top: 'paint', alloy: true },
   },
   hummer: {
     // the AM General Hummer H1 Alpha hard top (2006): 3,302 mm wheelbase, 2,197 mm wide, 406 mm under the diffs (geared
@@ -514,8 +515,8 @@ export const TRUCKS = {
     blurb: 'Hummer H1 Alpha: the civilian Humvee. 130" wheelbase, 6.6 Duramax turbo-diesel V8, Allison five-speed, independent suspension at both ends on geared hubs, 16" under the diffs, 37s with tyre inflation from the cab. Three and a half tons, as wide as a lane.',
     mass: 3650, cgHeight: 0.86, cgZ: 0.1, inertiaBox: [2.0, 1.4, 4.4],
     axles: [
-      { z: 1.651, track: 1.93, springTrack: 1.3, rate: 76000, bump: 4200, rebound: 8400, travel: 0.203, sag: 0.114, mass: 160, steer: 0.52, brake: 6200, swayBar: 72500, ifs: true, armDrop: 0.07 },
-      { z: -1.651, track: 1.93, springTrack: 1.3, rate: 82000, bump: 4200, rebound: 8400, travel: 0.203, sag: 0.114, mass: 160, steer: 0, brake: 4600, handbrake: 6000, ifs: true, armDrop: 0.07 },
+      { z: 1.651, track: 1.93, springTrack: 1.3, rate: 76000, bump: 4200, rebound: 8400, travel: 0.203, sag: 0.114, mass: 160, steer: 0.52, brake: 6200, swayBar: 139500, ifs: true, armDrop: 0.07 },
+      { z: -1.651, track: 1.93, springTrack: 1.3, rate: 82000, swayBar: 0, bump: 4200, rebound: 8400, travel: 0.203, sag: 0.114, mass: 160, steer: 0, brake: 4600, handbrake: 6000, ifs: true, armDrop: 0.07 },
     ],
     trans: { tcK: 8 },
     stock: { tyre: 37, axle: 5.24, trans: 12, fit: 37, low: 2.72, diffs: 1, wheels: 1 },
@@ -535,7 +536,7 @@ export const TRUCKS = {
     vmax: 145,
     buoyancy: 0.28,
     shafts: [9000, 11000], tyreK: 1.4, tyreLoad: 9000, parts: 1.5, tc: true,
-    style: 'hummer', look: { top: 'paint', coils: true },
+    style: 'hummer', look: { top: 'paint' },
   },
   hummerev: {
     // the GMC Hummer EV pickup, Edition 1 (2022): 3,445 mm wheelbase, 5,507 mm long, 2,202 mm wide, four tons and a
@@ -546,8 +547,8 @@ export const TRUCKS = {
     blurb: 'GMC Hummer EV Edition 1: the electric supertruck. 136" wheelbase, three motors and 1,000 hp, all of its torque from a standstill, e-lockers at both ends, air suspension, 35s. Four tons, silent, very quick.',
     mass: 4110, cgHeight: 0.8, cgZ: 0, inertiaBox: [2.0, 1.25, 4.8],
     axles: [
-      { z: 1.7225, track: 1.87, springTrack: 1.32, rate: 56000, bump: 4300, rebound: 8600, travel: 0.33, sag: 0.15, mass: 145, steer: 0.55, brake: 7600, swayBar: 89000, ifs: true, armDrop: 0.08 },
-      { z: -1.7225, track: 1.87, springTrack: 1.32, rate: 58000, bump: 4300, rebound: 8600, travel: 0.33, sag: 0.15, mass: 145, steer: 0, brake: 5800, handbrake: 6400, swayBar: 59000, ifs: true, armDrop: 0.08 },
+      { z: 1.7225, track: 1.87, springTrack: 1.32, rate: 56000, bump: 4300, rebound: 8600, travel: 0.33, sag: 0.15, mass: 145, steer: 0.55, brake: 7600, swayBar: 107000, ifs: true, armDrop: 0.08 },
+      { z: -1.7225, track: 1.87, springTrack: 1.32, rate: 58000, bump: 4300, rebound: 8600, travel: 0.33, sag: 0.15, mass: 145, steer: 0, brake: 5800, handbrake: 6400, swayBar: 71000, ifs: true, armDrop: 0.08 },
     ],
     trans: { tcK: 8, efficiency: 0.94 },
     stock: { tyre: 35, tread: 1, axle: 12.5, trans: EV_TRANS, fit: 37, low: 1, diffs: 3, wheels: 0, psi: 40 },
@@ -569,7 +570,7 @@ export const TRUCKS = {
     drag: { cd: 0.5, area: 3.9 },
     buoyancy: 0.22,
     shafts: [11000, 13000], tyreK: 1.5, tyreLoad: 10000, parts: 1.6, tc: true,
-    style: 'hummerev', look: { top: 'paint', coils: true, bed: true },
+    style: 'hummerev', look: { top: 'paint', bed: true },
     cargoY: 1.26, cargoZ: -1.93,                         // a load in the bed (as the Willys')
   },
 
@@ -582,8 +583,8 @@ export const TRUCKS = {
     blurb: 'Tesla Cybertruck Cyberbeast: a stainless-steel wedge on 35s. 143" wheelbase, three motors and 845 hp, a locked front and rear for the dirt, air suspension raised for the trail. Three tons, silent, and quicker off the line than the supercars.',
     mass: 3190, cgHeight: 0.78, cgZ: 0, inertiaBox: [2.0, 1.25, 5.0],
     axles: [
-      { z: 1.8175, track: 1.772, springTrack: 1.3, rate: 52000, bump: 4000, rebound: 8000, travel: 0.305, sag: 0.145, mass: 130, steer: 0.55, brake: 6200, swayBar: 60000, ifs: true, armDrop: 0.08 },
-      { z: -1.8175, track: 1.772, springTrack: 1.3, rate: 54000, bump: 4000, rebound: 8000, travel: 0.305, sag: 0.145, mass: 135, steer: 0, brake: 4800, handbrake: 5200, ifs: true, armDrop: 0.08 },
+      { z: 1.8175, track: 1.772, springTrack: 1.3, rate: 52000, bump: 4000, rebound: 8000, travel: 0.305, sag: 0.145, mass: 130, steer: 0.55, brake: 6200, swayBar: 72200, ifs: true, armDrop: 0.08 },
+      { z: -1.8175, track: 1.772, springTrack: 1.3, rate: 54000, swayBar: 43300, bump: 4000, rebound: 8000, travel: 0.305, sag: 0.145, mass: 135, steer: 0, brake: 4800, handbrake: 5200, ifs: true, armDrop: 0.08 },
     ],
     trans: { tcK: 8, efficiency: 0.95 },
     stock: { tyre: 35, axle: 15.02, trans: EV_TRANS, fit: 37, low: 1, diffs: 3, wheels: 0, psi: 48 },
@@ -604,7 +605,7 @@ export const TRUCKS = {
     drag: { cd: 0.39, area: 3.5 },
     buoyancy: 0.22,
     shafts: [11000, 13000], tyreK: 1.4, tyreLoad: 9000, parts: 1.5, tc: true,
-    style: 'cybertruck', look: { top: 'paint', coils: true, bed: true },
+    style: 'cybertruck', look: { top: 'paint', bed: true },
     cargoY: 1.32, cargoZ: -1.78,                         // a load in the vault (as the Willys')
   },
 
@@ -619,8 +620,8 @@ export const TRUCKS = {
     blurb: 'BYD Yangwang U8: four motors, one at each wheel, 1,180 hp, and a sealed body. Drive it into deep water and it floats: its wheels paddle it along at 3 km/h and it turns on the spot, then climbs out the other side. 3.5 tons.',
     mass: 3460, cgHeight: 0.8, cgZ: 0, inertiaBox: [2.05, 1.3, 5.3],
     axles: [
-      { z: 1.525, track: 1.74, springTrack: 1.3, rate: 56000, bump: 4000, rebound: 8000, travel: 0.25, sag: 0.1, mass: 125, steer: 0.56, brake: 6400, swayBar: 70000, ifs: true, armDrop: 0.08 },
-      { z: -1.525, track: 1.74, springTrack: 1.3, rate: 58000, bump: 4000, rebound: 8000, travel: 0.25, sag: 0.1, mass: 125, steer: 0, brake: 5000, handbrake: 5400, ifs: true, armDrop: 0.08 },
+      { z: 1.525, track: 1.74, springTrack: 1.3, rate: 56000, bump: 4000, rebound: 8000, travel: 0.25, sag: 0.1, mass: 125, steer: 0.56, brake: 6400, swayBar: 84200, ifs: true, armDrop: 0.08 },
+      { z: -1.525, track: 1.74, springTrack: 1.3, rate: 58000, swayBar: 50500, bump: 4000, rebound: 8000, travel: 0.25, sag: 0.1, mass: 125, steer: 0, brake: 5000, handbrake: 5400, ifs: true, armDrop: 0.08 },
     ],
     trans: { tcK: 8, efficiency: 0.95 },
     stock: { tyre: 33, tread: 0, axle: 12.4, trans: EV_TRANS, fit: 37, low: 1, diffs: 3, wheels: 0, psi: 42 },
@@ -645,7 +646,7 @@ export const TRUCKS = {
     // and the maker's speed afloat, m/s)
     float: { depth: 0.3, tread: 6, spin: 25, push: 2.8, speed: 3 / 3.6 },
     shafts: [11000, 13000], tyreK: 1.4, tyreLoad: 9000, parts: 1.5, tc: true,
-    style: 'u8', look: { top: 'paint', coils: true, alloy: true },
+    style: 'u8', look: { top: 'paint', alloy: true },
   },
 
   gclass: {
@@ -656,8 +657,8 @@ export const TRUCKS = {
     blurb: 'Mercedes-AMG G 63: the G-Wagen with a 5.5 twin-turbo V8 (571 PS), a seven-speed automatic, permanent four-wheel drive with a low range and three diff locks, beam axles on coils. Absurdly fast for a box, and a real off-roader underneath.',
     mass: 2625, cgHeight: 0.85, cgZ: 0.09, inertiaBox: [1.75, 1.45, 4.2],
     axles: [
-      { z: 1.425, track: 1.559, springTrack: 1.0, rate: 60000, bump: 3400, rebound: 6800, travel: 0.22, sag: 0.09, mass: 130, steer: 0.55, brake: 5000, swayBar: 56500, diffDrop: 0.17, diffX: -0.1 },
-      { z: -1.425, track: 1.559, springTrack: 1.05, rate: 66000, bump: 3400, rebound: 6800, travel: 0.24, sag: 0.095, mass: 140, steer: 0, brake: 3500, handbrake: 4400, diffDrop: 0.17, diffX: 0 },
+      { z: 1.425, track: 1.559, springTrack: 1.0, rate: 60000, bump: 3400, rebound: 6800, travel: 0.22, sag: 0.09, mass: 130, steer: 0.55, brake: 5000, swayBar: 33000, diffDrop: 0.17, diffX: -0.1 },
+      { z: -1.425, track: 1.559, springTrack: 1.05, rate: 66000, swayBar: 19800, bump: 3400, rebound: 6800, travel: 0.24, sag: 0.095, mass: 140, steer: 0, brake: 3500, handbrake: 4400, diffDrop: 0.17, diffX: 0 },
     ],
     // (the centre diff open, 40:60, until it is locked: the 4WD key)
     trans: { tcK: 8.6, drive: 'awd', split: 0.4, centre: [0, 0], centreLock: true },
@@ -679,7 +680,7 @@ export const TRUCKS = {
     buoyancy: 0.3,
     // (tyreLoad: its 275/50 R20 113W XL road tyres' rated load, 1,150 kg)
     shafts: [8000, 9000], tyreLoad: 11300, parts: 1.6, tc: true,
-    style: 'gclass', look: { top: 'paint', coils: true },
+    style: 'gclass', look: { top: 'paint' },
   },
   // ---------------------------------------------------------------- road cars (`road`: see roadCar below): sports cars
   // and supercars on their own tyres and gearboxes, rear- or all-wheel drive, with their downforce. Ground clearance is
@@ -691,7 +692,7 @@ export const TRUCKS = {
     id: 'm4csl', name: 'BMW M4 CSL', real: { t100: 3.7, vmax: 307 },
     blurb: 'BMW M4 CSL: the lightest and fastest M4. The S58 3.0 twin-turbo straight-six with 550 PS, an eight-speed M Steptronic, rear-wheel drive through the Active M differential, a carbon roof and bonnet, Cup 2 R tyres. 0-100 km/h in 3.7 s, 307 km/h.',
     mass: 1700, cgHeight: 0.47, weightFront: 0.52, wheelbase: 2.857, track: [1.623, 1.625],
-    body: [-2.512, 2.319, 0.944, 0.138, 1.41, [-0.8, 0.25]], springs: [44000, 48000], travel: [0.085, 0.075, 0.09, 0.075], stiff: [109300, 73900], brakes: [3800, 2300],
+    body: [-2.512, 2.319, 0.944, 0.138, 1.41, [-0.8, 0.25]], springs: [44000, 48000], travel: [0.085, 0.075, 0.09, 0.075], stiff: [129800, 87800], brakes: [3800, 2300],
     tyre: { d: 27, label: '275/35 R19 · 285/30 R20 Cup 2 R', radius: 0.3427, width: 0.28, rim: 20, mass: 24, inertia: 1.6, desc: 'The CSL\'s Michelin Pilot Sport Cup 2 R semi-slicks, 275/35 R19 in front and 285/30 R20 behind, on forged wheels.' },
     drive: 'rwd', box: 'Steptronic', tcK: 8.2, lockup: 1300, final: 3.154, finals: [2.85, 3.154, 3.46, 3.73], tread: 4,
     eye: [0.41, 1.15, -0.24], hoodEye: [0, 1.02, 1.25], cd: 0.36, area: 2.2, aero: [0.12, 0.18], parts: 2.0,
@@ -703,7 +704,7 @@ export const TRUCKS = {
     id: 'amggt', name: 'Mercedes-AMG GT S', real: { t100: 3.8, vmax: 310 },
     blurb: 'Mercedes-AMG GT S: a long bonnet over the M178 4.0 twin-turbo V8 (510 PS), a seven-speed dual-clutch transaxle at the back, rear-wheel drive and a limited-slip diff. 0-100 km/h in 3.8 s, 310 km/h, and a V8 that crackles.',
     mass: 1645, cgHeight: 0.45, weightFront: 0.47, wheelbase: 2.63, track: [1.595, 1.63],
-    body: [-2.329, 2.201, 0.97, 0.122, 1.265, [-0.95, -0.1]], springs: [41000, 50000], travel: [0.08, 0.07, 0.085, 0.075], stiff: [98000, 71700], brakes: [3600, 2400],
+    body: [-2.329, 2.201, 0.97, 0.122, 1.265, [-0.95, -0.1]], springs: [41000, 50000], travel: [0.08, 0.07, 0.085, 0.075], stiff: [118800, 86900], brakes: [3600, 2400],
     tyre: { d: 27, label: '265/35 ZR19 · 295/30 ZR20', radius: 0.3425, width: 0.28, rim: 20, mass: 25, inertia: 1.6, desc: 'The GT S\'s Michelin Pilot Super Sports, 265/35 ZR19 in front and 295/30 ZR20 behind, on forged AMG wheels.' },
     drive: 'rwd', box: 'Speedshift', final: 3.67, finals: [3.27, 3.67, 3.92],
     eye: [0.39, 1.03, -0.5], hoodEye: [0, 0.98, 1.0], cd: 0.36, area: 2.05, aero: [0.08, 0.2], parts: 1.9,
@@ -716,7 +717,7 @@ export const TRUCKS = {
     id: 'c8', name: 'Chevrolet Corvette Stingray', real: { t100: 3.5, vmax: 312 },
     blurb: 'Corvette Stingray (C8) Z51: the first mid-engined Corvette. The LT2 6.2 pushrod V8 behind the seats with 495 hp, an eight-speed dual-clutch, rear-wheel drive and an electronic limited-slip diff. 0-100 km/h in 3.5 s, 312 km/h.',
     mass: 1730, cgHeight: 0.45, weightFront: 0.4, wheelbase: 2.722, track: [1.571, 1.571],
-    body: [-2.272, 2.41, 0.965, 0.109, 1.23, [-0.45, 0.35]], springs: [39500, 46000], travel: [0.08, 0.07, 0.085, 0.075], stiff: [95800, 76500],
+    body: [-2.272, 2.41, 0.965, 0.109, 1.23, [-0.45, 0.35]], springs: [39500, 46000], travel: [0.08, 0.07, 0.085, 0.075], stiff: [116200, 92800],
     tyre: { d: 27, label: '245/35 ZR19 · 305/30 ZR20', radius: 0.3428, width: 0.29, rim: 20, mass: 25, inertia: 1.6, desc: 'The Z51\'s Michelin Pilot Sport 4S, 245/35 ZR19 in front and 305/30 ZR20 behind.' },
     drive: 'rwd', box: 'Tremec 8', final: 5.56, finals: [5.17, 5.56, 5.88],
     eye: [0.38, 1.0, -0.17], hoodEye: [0, 0.88, 1.2], cd: 0.36, area: 2.1, aero: [0.1, 0.2], parts: 1.7,
@@ -728,7 +729,7 @@ export const TRUCKS = {
     id: 'huracan', name: 'Lamborghini Huracán', real: { t100: 3.2, vmax: 325 },
     blurb: 'Lamborghini Huracán LP 610-4: the 5.2 V10 behind the seats with 610 PS and a scream to 8,500 rpm, a seven-speed dual-clutch, all-wheel drive through a coupling to the front axle. 0-100 km/h in 3.2 s, 325 km/h.',
     mass: 1610, cgHeight: 0.44, weightFront: 0.42, wheelbase: 2.62, track: [1.633, 1.633],
-    body: [-2.083, 2.386, 0.965, 0.133, 1.17, [-0.55, 0.35]], springs: [43000, 56000], travel: [0.07, 0.065, 0.075, 0.065], stiff: [100000, 80000],
+    body: [-2.083, 2.386, 0.965, 0.133, 1.17, [-0.55, 0.35]], springs: [43000, 56000], travel: [0.07, 0.065, 0.075, 0.065], stiff: [121200, 97000],
     tyre: { d: 27, label: '245/30 R20 · 305/30 R20', radius: 0.3445, width: 0.28, rim: 20, mass: 24, inertia: 1.55, desc: 'Pirelli P Zeros, 245/30 R20 in front and 305/30 R20 behind.' },
     drive: 'awd', split: 0.3, centre: [400, 0.35], box: 'S tronic', final: 3.94, finals: [3.73, 3.94, 4.25],
     eye: [0.37, 0.98, -0.1], hip: -0.08, hoodEye: [0, 0.84, 1.15], cd: 0.39, area: 1.98, aero: [0.08, 0.16], parts: 2.4,
@@ -740,7 +741,7 @@ export const TRUCKS = {
     id: 'r8', name: 'Audi R8 V10 plus (widebody)', real: { t100: 3.2, vmax: 330 },
     blurb: 'Audi R8 V10 plus under a widebody kit: the 5.2 V10 behind the seats with 610 PS and a scream to 8,700 rpm, a seven-speed S tronic, quattro all-wheel drive. Flared arches, a splitter and deep-dish wheels on a supercar you can use every day.',
     mass: 1630, cgHeight: 0.45, weightFront: 0.4, wheelbase: 2.65, track: [1.769, 1.855],
-    body: [-2.09, 2.479, 1.106, 0.099, 1.278, [-0.55, 0.45]], springs: [40000, 54000], travel: [0.075, 0.07, 0.08, 0.07], stiff: [111100, 103200],
+    body: [-2.09, 2.479, 1.106, 0.099, 1.278, [-0.55, 0.45]], springs: [40000, 54000], travel: [0.075, 0.07, 0.08, 0.07], stiff: [131900, 122600],
     tyre: { d: 27, label: '245/30 R20 · 305/30 R20', radius: 0.338, width: 0.28, rim: 20, mass: 24, inertia: 1.55, desc: '245/30 R20 in front and 305/30 R20 behind, on deep-dish five-spoke wheels.' },
     drive: 'awd', split: 0.3, centre: [400, 0.35], box: 'S tronic', final: 3.97, finals: [3.73, 3.97, 4.25],
     eye: [0.44, 1.09, 0.06], hoodEye: [0, 1.06, 1.1], cd: 0.37, area: 2.2, aero: [0.08, 0.14], parts: 2.2,
@@ -752,7 +753,7 @@ export const TRUCKS = {
     id: 'm3e30', name: 'BMW M3 (E30)', real: { t100: 6.7, vmax: 235 },
     blurb: 'BMW M3 (E30): the touring-car homologation special. The S14 2.3 four with 200 PS and a howl to 7,250 rpm, a dog-leg five-speed, rear-wheel drive and a limited-slip diff, 1.2 tons. Light, balanced, and a joy on a twisty road.',
     mass: 1275, cgHeight: 0.5, weightFront: 0.5, wheelbase: 2.562, track: [1.379, 1.403],
-    body: [-2.269, 2.044, 0.84, 0.139, 1.336, [-1.1, 0.1]], springs: [15200, 21500], travel: [0.095, 0.085, 0.1, 0.09], stiff: [59100, 33500],
+    body: [-2.269, 2.044, 0.84, 0.139, 1.336, [-1.1, 0.1]], springs: [15200, 21500], travel: [0.095, 0.085, 0.1, 0.09], stiff: [65700, 37300],
     tyre: { d: 24, label: '205/55 VR15', radius: 0.3081, width: 0.205, rim: 15, mass: 19, inertia: 0.95, desc: 'Period 205/55 VR15 performance tyres on the M3\'s cross-spoke wheels.' },
     drive: 'rwd', box: 'dog-leg 5', final: 3.25, finals: [3.15, 3.25, 3.46, 3.73, 4.1],
     eye: [0.31, 1.13, -0.22], hoodEye: [0, 1.02, 1.0], cd: 0.37, area: 1.9, aero: [0, 0.05], parts: 1.3,
@@ -763,7 +764,7 @@ export const TRUCKS = {
     id: 'nsx', name: 'Honda NSX', real: { t100: 5.7, vmax: 270 },
     blurb: 'Honda NSX (NA1): the everyday supercar, an aluminium body tuned with Ayrton Senna. The C30A 3.0 VTEC V6 behind the seats revving to 8,000, a five-speed manual, rear-wheel drive. Light, precise and forgiving.',
     mass: 1440, cgHeight: 0.46, weightFront: 0.42, wheelbase: 2.53, track: [1.557, 1.557],
-    body: [-2.236, 2.176, 0.91, 0.104, 1.16, [-0.55, 0.15]], springs: [27000, 37000], travel: [0.09, 0.075, 0.095, 0.08], stiff: [78200, 55800],
+    body: [-2.236, 2.176, 0.91, 0.104, 1.16, [-0.55, 0.15]], springs: [27000, 37000], travel: [0.09, 0.075, 0.095, 0.08], stiff: [94800, 67700],
     tyre: { d: 24, label: '205/50 ZR15 · 225/50 ZR16', radius: 0.296, width: 0.215, rim: 16, mass: 19, inertia: 0.95, desc: '205/50 ZR15 in front and 225/50 ZR16 behind, as it came.' },
     drive: 'rwd', box: 'NSX 5', final: 4.062, finals: [3.73, 4.062, 4.235],
     eye: [-0.34, 0.95, -0.22], hoodEye: [0, 0.9, 1.25], cd: 0.34, area: 1.8, aero: [0, 0.04], parts: 1.5,
@@ -774,7 +775,7 @@ export const TRUCKS = {
     id: 'p930', name: 'Porsche 911 Turbo (930)', real: { t100: 5.5, vmax: 250 },
     blurb: 'Porsche 911 Turbo (930): the widowmaker. A 3.0 flat-six behind the rear axle with one big turbo (260 PS, all of it at once), a four-speed manual, rear-wheel drive and a whale-tail spoiler. Mind the lift-off oversteer.',
     mass: 1215, cgHeight: 0.5, weightFront: 0.38, wheelbase: 2.272, track: [1.459, 1.496],
-    body: [-2.238, 2.054, 0.887, 0.09, 1.287, [-0.8, 0.1]], springs: [19000, 31000], travel: [0.09, 0.075, 0.095, 0.08], stiff: [54700, 42500],
+    body: [-2.238, 2.054, 0.887, 0.09, 1.287, [-0.8, 0.1]], springs: [19000, 31000], travel: [0.09, 0.075, 0.095, 0.08], stiff: [58100, 45200],
     tyre: { d: 25, label: '205/55 VR16 · 225/50 VR16 P7', radius: 0.3206, width: 0.215, rim: 16, mass: 19, inertia: 1.0, desc: 'Pirelli P7s, 205/55 VR16 in front and 225/50 VR16 behind, on 16-inch Fuchs forged wheels.' },
     drive: 'rwd', box: '930 4', final: 4.222, finals: [4.0, 4.222, 4.429], diffs: 0,
     eye: [0.285, 1.09, -0.29], hoodEye: [0, 0.95, 1.0], cd: 0.39, area: 1.79, aero: [0, 0.08], parts: 1.6,
@@ -787,7 +788,7 @@ export const TRUCKS = {
     id: 'r34', name: 'Nissan Skyline GT-R (R34)', real: { t100: 4.9, vmax: 260 },
     blurb: 'Nissan Skyline GT-R (R34): Godzilla. The RB26DETT 2.6 twin-turbo straight-six (280 PS on paper, much more in the tuners\' hands), a Getrag six-speed, ATTESA E-TS all-wheel drive. Fast anywhere, in any weather.',
     mass: 1635, cgHeight: 0.5, weightFront: 0.55, wheelbase: 2.665, track: [1.421, 1.421],
-    body: [-2.351, 2.258, 0.885, 0.127, 1.343, [-0.9, 0.25]], springs: [28000, 29000], travel: [0.09, 0.075, 0.095, 0.08], stiff: [83700, 40400],
+    body: [-2.351, 2.258, 0.885, 0.127, 1.343, [-0.9, 0.25]], springs: [28000, 29000], travel: [0.09, 0.075, 0.095, 0.08], stiff: [99400, 48000],
     tyre: { d: 26, label: '245/40 ZR18', radius: 0.3243, width: 0.245, rim: 18, mass: 23, inertia: 1.25, desc: '245/40 ZR18 Bridgestone Potenzas on the GT-R\'s six-spoke wheels.' },
     drive: 'awd', split: 0.1, centre: [300, 0.45], box: 'Getrag 6', final: 3.545, finals: [3.357, 3.545, 3.9, 4.111],
     eye: [-0.35, 1.1, -0.32], hoodEye: [0, 1.05, 1.3], cd: 0.34, area: 2.0, aero: [0.05, 0.1], parts: 1.8,
@@ -799,7 +800,7 @@ export const TRUCKS = {
     id: 'r35', name: 'Nissan GT-R (R35)', real: { t100: 3.5, vmax: 310 },
     blurb: 'Nissan GT-R (R35): the supercar killer. The hand-built VR38DETT 3.8 twin-turbo V6 with 485 PS, a six-speed dual-clutch transaxle, ATTESA E-TS all-wheel drive. Heavy, and devastatingly quick off the line.',
     mass: 1815, cgHeight: 0.48, weightFront: 0.54, wheelbase: 2.78, track: [1.53, 1.53],
-    body: [-2.355, 2.28, 0.938, 0.142, 1.38, [-0.95, 0.15]], springs: [43000, 38000], travel: [0.08, 0.07, 0.085, 0.075], stiff: [104400, 58500],
+    body: [-2.355, 2.28, 0.938, 0.142, 1.38, [-0.95, 0.15]], springs: [43000, 38000], travel: [0.08, 0.07, 0.085, 0.075], stiff: [126600, 70900],
     tyre: { d: 28, label: '255/40 ZRF20 · 285/35 ZRF20', radius: 0.3721, width: 0.27, rim: 20, mass: 27, inertia: 1.8, desc: 'Run-flat Dunlop SP Sport Maxx GT600s, 255/40 ZRF20 in front and 285/35 ZRF20 behind.' },
     drive: 'awd', split: 0.1, centre: [400, 0.5], box: 'GR6', final: 3.7, finals: [3.54, 3.7, 3.92],
     eye: [0.41, 1.1, -0.4], hip: -0.26, hoodEye: [0, 1.05, 1.35], cd: 0.27, area: 2.09, aero: [0.08, 0.12], parts: 1.8,
@@ -810,7 +811,7 @@ export const TRUCKS = {
     id: 'rx7', name: 'Mazda RX-7 (FD)', real: { t100: 5.3, vmax: 250 },
     blurb: 'Mazda RX-7 (FD): the rotary. The 13B-REW twin-rotor Wankel with sequential twin turbos (255 PS) revving to 8,000, a five-speed manual, a Torsen limited-slip diff, perfect balance and 1.25 tons.',
     mass: 1325, cgHeight: 0.46, weightFront: 0.5, wheelbase: 2.425, track: [1.45, 1.45],
-    body: [-2.214, 2.051, 0.894, 0.154, 1.26, [-0.85, -0.1]], springs: [26000, 28000], travel: [0.085, 0.075, 0.09, 0.08], stiff: [67500, 37800],
+    body: [-2.214, 2.051, 0.894, 0.154, 1.26, [-0.85, -0.1]], springs: [26000, 28000], travel: [0.085, 0.075, 0.09, 0.08], stiff: [80200, 44900],
     tyre: { d: 25, label: '225/50 ZR16', radius: 0.3241, width: 0.225, rim: 17, mass: 21, inertia: 1.1, desc: '225/50 ZR16 Bridgestone Expedias on the RX-7\'s own wheels.' },
     drive: 'rwd', box: 'RX-7 5', final: 4.1, finals: [3.9, 4.1, 4.3, 4.44],
     eye: [0.34, 1.05, -0.38], hoodEye: [0, 0.91, 1.05], cd: 0.34, area: 1.9, aero: [0.02, 0.06], parts: 1.3,
@@ -822,7 +823,7 @@ export const TRUCKS = {
     id: 'senna', name: 'McLaren Senna', real: { t100: 2.8, vmax: 340 },
     blurb: 'McLaren Senna: a road-legal track car. The M840TR 4.0 twin-turbo V8 with 800 PS, a seven-speed dual-clutch, rear-wheel drive, 1.2 tons, carbon everything and 800 kg of downforce at 250 km/h. 0-100 km/h in 2.8 s, 340 km/h.',
     mass: 1385, cgHeight: 0.42, weightFront: 0.42, wheelbase: 2.67, track: [1.636, 1.616],
-    body: [-2.2, 2.573, 0.98, 0.066, 1.22, [-0.4, 0.25]], springs: [60000, 74000], travel: [0.06, 0.06, 0.065, 0.06], stiff: [116200, 99200], brakes: [3600, 2600],
+    body: [-2.2, 2.573, 0.98, 0.066, 1.22, [-0.4, 0.25]], springs: [60000, 74000], travel: [0.06, 0.06, 0.065, 0.06], stiff: [143800, 122800], brakes: [3600, 2600],
     tyre: { d: 27, label: '245/35 R19 · 315/30 R20 Trofeo R', radius: 0.338, width: 0.29, rim: 19, mass: 22, inertia: 1.4, desc: 'Pirelli P Zero Trofeo R semi-slicks, 245/35 R19 in front and 315/30 R20 behind.' },
     drive: 'rwd', box: 'SSG', final: 3.31, finals: [3.1, 3.31, 3.54], tread: 4,
     eye: [0.31, 1.03, 0.07], hip: 0.2, hoodEye: [0, 0.87, 1.18], cd: 0.5, area: 1.95, aero: [1.1, 1.6], parts: 3.0,
@@ -834,7 +835,7 @@ export const TRUCKS = {
     id: 'sti', name: 'Subaru Impreza WRX STi (GC8)', real: { t100: 4.9, vmax: 250 },
     blurb: 'Subaru Impreza WRX STi (GC8), the 1996 car: the rally car for the road. The EJ20 2.0 turbo boxer four with 280 PS and its burble, a five-speed manual, all-wheel drive through a centre diff. At home on gravel and in the wet.',
     mass: 1345, cgHeight: 0.52, weightFront: 0.58, wheelbase: 2.52, track: [1.446, 1.446],
-    body: [-2.137, 2.095, 0.846, 0.172, 1.395, [-0.95, 0.1]], springs: [27000, 22500], travel: [0.1, 0.09, 0.105, 0.095], stiff: [67800, 33500],
+    body: [-2.137, 2.095, 0.846, 0.172, 1.395, [-0.95, 0.1]], springs: [27000, 22500], travel: [0.1, 0.09, 0.105, 0.095], stiff: [78800, 38900],
     tyre: { d: 24, label: '205/55 R15', radius: 0.3028, width: 0.205, rim: 15, mass: 19, inertia: 0.95, desc: '205/55 R15 performance tyres on gold rally-style wheels.' },
     drive: 'awd', split: 0.4, centre: [300, 0.4], box: 'STi 5', final: 4.444, finals: [3.9, 4.111, 4.444],
     eye: [-0.37, 1.17, -0.3], hoodEye: [0, 1.04, 1.1], cd: 0.4, area: 2.0, aero: [0, 0.04], parts: 1.2,
@@ -847,7 +848,7 @@ export const TRUCKS = {
     id: 'supra', name: 'Toyota Supra Turbo (A80)', real: { t100: 4.9, vmax: 285 },
     blurb: 'Toyota Supra Turbo (A80): the 2JZ-GTE 3.0 twin-turbo straight-six with 326 PS (and room for a thousand), a Getrag six-speed, rear-wheel drive and a Torsen limited-slip diff. A legend of the tuning world.',
     mass: 1585, cgHeight: 0.5, weightFront: 0.53, wheelbase: 2.55, track: [1.496, 1.496],
-    body: [-2.296, 2.235, 0.906, 0.157, 1.278, [-0.95, 0.1]], springs: [27000, 26000], travel: [0.09, 0.08, 0.095, 0.085], stiff: [82800, 47000],
+    body: [-2.296, 2.235, 0.906, 0.157, 1.278, [-0.95, 0.1]], springs: [27000, 26000], travel: [0.09, 0.08, 0.095, 0.085], stiff: [98300, 55800],
     tyre: { d: 25, label: '235/45 ZR17 · 255/40 ZR17', radius: 0.3353, width: 0.245, rim: 17, mass: 22, inertia: 1.2, desc: '235/45 ZR17 in front and 255/40 ZR17 behind on the Supra\'s five-spoke wheels.' },
     drive: 'rwd', box: 'Getrag 6', final: 3.266, finals: [3.133, 3.266, 3.769],
     eye: [-0.31, 1.04, -0.27], hoodEye: [0, 1.0, 1.25], cd: 0.32, area: 1.95, aero: [0.04, 0.1], parts: 1.4,
@@ -906,7 +907,7 @@ function roadCar(c) {
     eye: c.eye, hip: c.hip, hoodEye: c.hoodEye,
     drag: { cd: c.cd, area: c.area }, aero: c.aero, pads: c.tread === 4 ? 'track' : undefined,
     buoyancy: 0.3, shafts: [3500, 4500], tyreK: 1.3, tyreLoad: 5000, parts: c.parts ?? 2, tc: true,
-    style: c.id, look: { coils: true },
+    style: c.id, look: {},
   };
 }
 // (the options that depend on the truck, Upgrades.optionsFor, look trucks up here)

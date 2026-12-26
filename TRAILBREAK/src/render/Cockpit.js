@@ -199,7 +199,10 @@ function layOut(I, S, eye, roofAt, spec) {
   // windscreen's pillars, a bulkhead as wide as the cabin stood out through its wings)
   const xF = I.fireX ?? xIn - (I.hollow ? 0.2 : 0.13), wideAt = (z) => xIn + (xF - xIn) * clamp((z - zR) / (zFire - zR), 0, 1);
   const zBack = I.rear != null ? I.rear - 0.42 : I.sideZ[0] - 0.08, carpet = L.carpet;
-  T.push(carpet, skin((u, v) => { const z = zFire - 0.17 + (zBack - zFire + 0.17) * v; return [wideAt(z) * (2 * u - 1), floor + 0.01, z]; }, 20, 24)); T.push(carpet, skin((u, v) => { const z = zFire - 0.17 + 0.17 * v ** 0.7; return [wideAt(z) * (2 * u - 1), floor + 0.01 + 0.27 * v, z]; }, 20, 6));
+  // (under a sports car's back seat the floor steps up over the back axle, which swings where it was)
+  const zPan = low && I.rear != null ? I.rear + 0.27 : -9, pan = Math.max(eye[1] - 0.8, floor + 0.12) - 0.045, under = (dy) => skin((u, v) => { const z = zFire - 0.17 + (zBack - zFire + 0.17) * v; return [wideAt(z) * (2 * u - 1), (z < zPan ? pan : floor + 0.01) - dy, z]; }, 20, 24);
+  T.push(carpet, under(0)); T.push(BLACK, under(0.012));                                  // (and from under the car, its painted steel)
+  T.push(carpet, skin((u, v) => { const z = zFire - 0.17 + 0.17 * v ** 0.7; return [wideAt(z) * (2 * u - 1), floor + 0.01 + 0.27 * v, z]; }, 20, 6));
   T.push(RUBBER, skin((u, v) => [xF * (2 * u - 1), floor + 0.27 + (yFace - floor - 0.24) * v, zFire - 0.002], 4, 4));
   for (const s of [1, -1]) T.push(L.low, skin((u, v) => { const z = zFire + (zR + 0.01 - zFire) * u, up = yFace + 0.03 + (yTop - 0.06 - yFace) * smooth(0.45, 1, u); return [s * (wideAt(z) - 0.004), floor + (up - floor) * v, z]; }, 10, 6));
   for (const s of [dx, -dx]) T.add(L.mat || RUBBER, rbox(0.38, 0.006, 0.42, 0.003), [s, floor + 0.016, zFire - 0.42]);
@@ -251,10 +254,10 @@ function layOut(I, S, eye, roofAt, spec) {
   };
   const w = Math.min(seatW, 2 * Math.min(Math.abs(dx) - 0.09, xIn - Math.abs(dx) - 0.015)); seat(dx, at, w, Q.one); seat(-dx, at, w, Q.one);
   if (I.rear != null) {
-    const rw = Math.min(2 * xIn - (I.rearIn ?? 0.14), 1.36), t1 = 0.14, l2 = 0.36, fy = new THREE.Vector3(0, Math.sin(t1), Math.cos(t1)), fz = new THREE.Vector3(0, Math.cos(t1), -Math.sin(t1)), by = new THREE.Vector3(0, Math.cos(l2), -Math.sin(l2)), bz = new THREE.Vector3(0, Math.sin(l2), Math.cos(l2)), rc = Math.min(cush + 0.03, low ? cush : 9), z0 = I.rear - 0.12, back = low ? 0.42 : 0.52;
+    const rw = Math.min(2 * xIn - (I.rearIn ?? 0.14), 1.36), t1 = 0.14, l2 = 0.36, fy = new THREE.Vector3(0, Math.sin(t1), Math.cos(t1)), fz = new THREE.Vector3(0, Math.cos(t1), -Math.sin(t1)), by = new THREE.Vector3(0, Math.cos(l2), -Math.sin(l2)), bz = new THREE.Vector3(0, Math.sin(l2), Math.cos(l2)), rc = low ? cush + 0.09 : cush + 0.03, z0 = I.rear - 0.12, back = low ? 0.42 : 0.52;
     const n = low ? 2 : 3, each = rw / n; for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * each, o2 = { A: Q.A, B: Q.B, flutes: Math.round((Q.flutes || 0) * 0.7), pleats: Q.pleats || 0, bolster: 0.02, w: each * 1.01, split: 0.7 }; pad(T, basis([x, rc - 0.055, z0], fy, fz), { ...o2, len: 0.46, d: 0.13 }); let bl = back; for (let k = 0; k < 14 && rc + by.y * bl > roofOver(x * 1.1, z0 + by.z * bl) - 0.02; k++) bl -= 0.02; pad(T, basis([x, rc - 0.04, z0 - 0.005], by, bz), { ...o2, len: bl, d: 0.12 });
       if (!low && (n < 3 || i !== 1) && rc + by.y * (bl + 0.16) < roofOver(x * 1.1, z0 + by.z * (bl + 0.16))) pad(T, basis([x, rc - 0.04 + by.y * (bl + 0.02), z0 + by.z * (bl + 0.02)], by, bz), { A: Q.head || Q.B, B: Q.head || Q.B, w: 0.24, len: 0.13, d: 0.08, bolster: 0.01 }); }
-    T.add(BLACK, rbox(rw * 0.96, Math.max(0.03, rc - 0.11 - floor), 0.36, 0.01), [0, (rc - 0.11 + floor) / 2, z0 + 0.22]);
+    T.add(BLACK, rbox(rw * 0.96, Math.max(0.03, rc - 0.11 - floor), low ? 0.04 : 0.36, 0.01), [0, (rc - 0.11 + floor) / 2, z0 + (low ? 0.38 : 0.22)]);
   }
 
   // ---- the roof lined, 3.5 cm under the panel where the layout's map has it, between where it falls to the side windows'
