@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { rng, clamp } from '../core/util.js';
 import { REF, canvas, mixHex, lin, smooth, make } from './PeoplePaint.js';
+import { swayBones, skirtWeights, palluWeights, plaitWeights, hairWeights } from './Sway.js';
 
 const clean = (n) => n.replace(/^mixamorig\d*[:_]?/i, '').replace(/_\d+$/, '');
 const pick = (R, L) => L[Math.min(L.length - 1, Math.floor(R() * L.length))];
@@ -89,8 +90,11 @@ export class Wardrobe {
     const tpl = S.clone(true), drop = []; tpl.traverse((o) => { if (o.isMesh) drop.push(o); }); for (const o of drop) o.removeFromParent();
     const at = (n) => new THREE.Vector3().setFromMatrixPosition(bones[names.indexOf(n)].matrixWorld);
     const L = at('LeftEye'), Rr = at('RightEye'), eye = L.clone().add(Rr).multiplyScalar(0.5);
-    return (this.rigs[id] = { id, ...D, model: { id: 'rig_' + id, sex: D.sex, scene: tpl, clips: {} }, names, headWorld: bones[hi].matrixWorld.clone(), frame, eye, f: L.distanceTo(Rr) / 2, u: eye.y / 1.6,
-      inv: skin.skeleton.boneInverses.map((m) => m.clone().multiply(back)), eyeLocal: this._eyeLocal(D.host) });
+    const R = this.rigs[id] = { id, ...D, model: { id: 'rig_' + id, sex: D.sex, scene: tpl, clips: {} }, names, headWorld: bones[hi].matrixWorld.clone(), frame, eye, f: L.distanceTo(Rr) / 2, u: eye.y / 1.6,
+      inv: skin.skeleton.boneInverses.map((m) => m.clone().multiply(back)), eyeLocal: this._eyeLocal(D.host) };
+    // (and the bones the clothes and the hair hang on, after the body's own: Sway.js)
+    R.zc = new THREE.Vector3().setFromMatrixPosition(R.inv[names.indexOf('Hips')].clone().invert()).z; R.sway = swayBones(R); for (const s of R.sway) { names.push(s.n); R.inv.push(new THREE.Matrix4().makeTranslation(-s.p.x, -s.p.y, -s.p.z)); }
+    return R;
   }
   // between the eyes, in the head bone's own space
   _eyeLocal(id) {
@@ -201,10 +205,8 @@ Object.assign(Wardrobe.prototype, {
         const sn = R0 && R0[0][q] ? Math.min(1, j / snug) : 1, r = (sn < 1 ? R0[0][q] + (R[j][q] - R0[0][q]) * sn * sn * (3 - 2 * sn) : R[j][q]) + clear * Math.min(1, 0.25 + j) * sn + flare * t * t + folds * (snug ? t : 0.35 + t) * Math.sin(a * nf + 1.7 * Math.sin(a * 2.3 + 0.7) + t * 0.8) + lap * (i / B) * 0.6;
         void k; return [Math.sin(a) * r * u, H(j) * u, zc + Math.cos(a) * r * u];
       };
-      const W = ([x, y]) => {
-        const h = y / u, s = smooth(-0.11, 0.11, x / u), up = (1 - smooth(crotch - 0.16, crotch + 0.02, h)) * legs, dn = (1 - smooth(knee - 0.1, knee + 0.14, h)) * 0.8, sp = photo(rigId) ? smooth(0.97, 1.09, h) * 0.8 : 0;   // (with the waist it hangs from: on the hips alone it stood off it in a ledge as they leaned)
-        return [['Hips', (1 - up) * (1 - sp)], ['Spine', (1 - up) * sp], ['LeftUpLeg', up * s * (1 - dn)], ['LeftLeg', up * s * dn], ['RightUpLeg', up * (1 - s) * (1 - dn)], ['RightLeg', up * (1 - s) * dn]];
-      };
+      // (it hangs on bones of its own, from the waist down: Sway.js. Above, with the waist: on the hips alone it stood off it in a ledge)
+      const W = ([x, y, z]) => { const sp = smooth(0.97, 1.09, y / u) * (photo(rigId) ? 0.8 : 0.3); return sp > 0 ? [['Hips', 1 - sp], ['Spine', sp]] : skirtWeights(rig, x, y, z); };
       return loft(rig, `${rigId}|wrap|${name}`, rows, cols, P, W, (j, i) => [i / B, y0 - H(j)], true);
     });
   },
@@ -253,6 +255,26 @@ Object.assign(Wardrobe.prototype, {
           (p, j) => { const t = t0 + (1 - t0) * j / (rows - 1), kn = smooth(0.22, 0.46, t); return [[S + 'UpLeg', 1 - kn], [S + 'Leg', kn]]; }, () => [0.5, 0.5], true).geo);
       }
       return joined(`${rigId}|legs${low ? '_low' : ''}`, L);
+    });
+  },
+  // a piece with other bones for its points: f(x, y, z, u, v) -> [[bone, how much], ...], or null to leave a point as it was; `k`: how much
+  // of that it takes on
+  hung(rigId, piece, name, f) {
+    return piece && cached(this, `${piece.key}|${name}`, () => {
+      const rig = this.rig(rigId), G = piece.geo.attributes, p = G.position, U = G.uv, n = p.count, si = new Uint8Array(n * 4), sw = new Float32Array(n * 4), g = new THREE.BufferGeometry();
+      for (let i = 0; i < n; i++) {
+        const M = new Map(), w = f(p.getX(i), p.getY(i), p.getZ(i), U.getX(i), U.getY(i)), k = w ? w.k ?? 1 : 0; if (k < 1) for (let q = 0; q < 4; q++) { const v = G.skinWeight.getComponent(i, q) * (1 - k); if (v > 0) { const b = G.skinIndex.getComponent(i, q); M.set(b, (M.get(b) || 0) + v); } }
+        if (w) for (const [b, v] of w) { const q = rig.names.indexOf(b); if (q >= 0 && v > 0) M.set(q, (M.get(q) || 0) + v * k); }
+        const L = [...M].sort((a, b) => b[1] - a[1]).slice(0, 4), t = L.reduce((a, q) => a + q[1], 0) || 1; L.forEach(([b, v], q) => { si[i * 4 + q] = b; sw[i * 4 + q] = v / t; });
+      }
+      for (const k in G) if (!/^skin/.test(k)) g.setAttribute(k, G[k]); g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); g.setIndex(piece.geo.index); return { key: `${piece.key}|${name}`, geo: g };
+    });
+  },
+  // the saree: its skirt, and its end hanging behind the shoulder
+  drape(rigId, piece) {
+    const r = this.rig(rigId); return this.hung(rigId, piece, 'drape', (x, y, z, a, b) => {
+      const h = y / r.u; if (b > 0.756 && a > 0.32 && a < 0.56) { const w = palluWeights(r, y); if (!w[0][0]) w.shift(); w.k = Math.min(1, w.reduce((t, q) => t + q[1], 0)) * smooth(1.32, 1.2, h); if (w.k <= 0) return null; const t = w.reduce((q, e) => q + e[1], 0) || 1; const o = w.map(([n, v]) => [n, v / t]); o.k = w.k; return o; }
+      if (h > 1) return null; const w = skirtWeights(r, x, y, z); w.k = smooth(1, 0.88, h); return w;
     });
   },
   // the foot of a neck and the slope of the shoulders, from the saree model's own head (a hair inside whatever head is put on it)
@@ -358,10 +380,9 @@ Object.assign(Wardrobe.prototype, {
         for (const p of (over || []).filter(Boolean)) { const a = p.geo.attributes.position; for (let i = 0; i < a.count; i++) { if (Math.abs(a.getX(i)) > 1.6 * f) continue; const j = Math.round((top - a.getY(i)) / len * (pr - 1)); if (j < 0 || j >= pr) continue; const z = a.getZ(i) - rad(j / (pr - 1)) - 0.34 * f; for (const k of [j - 1, j, j + 1]) if (k >= 0 && k < pr && z < cz[k]) cz[k] = z; } }
         for (let t = 0; t < 2; t++) { const o = cz.slice(); for (let j = 1; j < pr - 1; j++) cz[j] = Math.min(o[j], (o[j - 1] + o[j + 1] + o[j] * 2) / 4); }
         for (let j = 1; j < pr; j++) cz[j] = Math.min(cz[j], cz[j - 1]);   // (it hangs: straight down from wherever the back last pushed it out)
-        const chain = ['Head', 'Neck', 'Spine2', 'Spine1', 'Spine', 'Hips'].filter((b) => rig.names.includes(b)).map((b) => [b, this._joint(rigId, b).y]), om = Math.PI * 2 / (1.7 * f);
-        const wt = (y) => { if (y >= chain[0][1]) return [[chain[0][0], 1]]; for (let k = 0; k < chain.length - 1; k++) if (y >= chain[k + 1][1]) { const e = (chain[k][1] - y) / (chain[k][1] - chain[k + 1][1]); return [[chain[k][0], 1 - e], [chain[k + 1][0], e]]; } return [[chain[chain.length - 1][0], 1]]; };
+        const om = Math.PI * 2 / (1.7 * f);
         L.push(loft(rig, '', pr, pc, (j, i) => { const e = j / (pr - 1), s = e * len, q = i / (pc - 1) * Math.PI * 2, r0 = rad(e) * (1 + 0.16 * Math.cos(2 * om * s)); return [Math.sin(q) * r0 * 1.25 + 0.28 * r0 * Math.sin(om * s), top - s, cz[j] + Math.cos(q) * r0 * 0.85]; },
-          (p0) => wt(p0[1]), (j, i) => [i / (pc - 1) + j * 0.09, 0.3 + j * 0.02], true).geo);
+          (p0) => plaitWeights(rig, p0[1]), (j, i) => [i / (pc - 1) + j * 0.09, 0.3 + j * 0.02], true).geo);
       }
       return joined(`${rigId}|tied|${head}|${how}`, L);
     });
@@ -395,7 +416,7 @@ Object.assign(Wardrobe.prototype, {
   // a woman's hair: loose (the model's own), or tied back with, on some, flowers in it
   _hairdo(P, rig, put, hair, over) {
     const tied = P.do && P.do !== 'loose' ? this.tied(rig, P.head, P.do, over) : null;
-    if (!tied) { put('Hair', this.part(rig, P.hair, /haircut/), () => this._hair(this._mesh(P.hair, /haircut/)?.material, hair), false); return; }
+    const R = this.rig(rig); if (!tied) { put('Hair', this.hung(rig, this.part(rig, P.hair, /haircut/), 'loose', (x, y, z) => hairWeights(R, x, y, z)), () => this._hair(this._mesh(P.hair, /haircut/)?.material, hair), false); return; }
     put('Hair', tied, () => ({ map: this._strands(), color: new THREE.Color().setRGB(hair.r * 1.7 + 0.012, hair.g * 1.7 + 0.011, hair.b * 1.7 + 0.01, THREE.LinearSRGBColorSpace), roughness: 0.42, envMapIntensity: 0.5 }));
     if (P.flowers) put('Flowers', this.garland(rig, P.head, P.do), () => ({ color: 0xf3efdc, roughness: 0.95, side: THREE.DoubleSide }));
   },
@@ -615,7 +636,7 @@ Object.assign(Wardrobe.prototype, {
       W._hairdo(P, rig, put, hair, [pc('kl_saree', /outfit/), pc('kl_saree', /AvatarBody/)]);
       if (P.glasses) put('Glasses', pc('kl_saree_pink', /glasses/), src('kl_saree_pink', /glasses/), false);
       put('Body', pc('kl_saree', /AvatarBody/), () => ({ map: src('kl_saree', /AvatarBody/)?.map, color: as(FACES.kl_saree[2]), roughness: 0.65 }));
-      put('Saree', pc('kl_saree', /outfit/), (t) => ({ cloth: true, map: t.saree, side: THREE.DoubleSide }));
+      put('Saree', W.drape(rig, pc('kl_saree', /outfit/)), (t) => ({ cloth: true, map: t.saree, side: THREE.DoubleSide }));
       return { L, pics };
     }
     if (P.photo) return this._photo(P, L, pics, put, flat, hair);
@@ -768,6 +789,8 @@ Object.assign(Wardrobe.prototype, {
   frame(P) {
     const rig = this.rig(P.rig); if (!rig) return null;
     const root = rig.model.scene.clone(true), by = {}; root.traverse((o) => { if (o.isBone) by[clean(o.name)] ||= o; });
+    // (what hangs has bones of its own, outside the figure: Sway puts them where they are, in the world)
+    for (const w of rig.sway) { const b = by[w.n] = new THREE.Bone(); b.name = w.n; b.sway = true; b.matrixAutoUpdate = b.matrixWorldAutoUpdate = false; }
     return { rig, root, skeleton: new THREE.Skeleton(rig.names.map((n) => by[n]), rig.inv) };
   },
 });

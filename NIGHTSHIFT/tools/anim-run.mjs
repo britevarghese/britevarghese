@@ -18,8 +18,8 @@ const size = 1, len = (n) => loc[n].length() * size, thigh = len('LeftLeg'), shi
 // the chest and the hips (degrees), how far ahead of the hips the foot comes down; how high the heel comes up behind, how high the knee's foot
 // is carried forward; the hips' turn and tilt (degrees)
 const GAITS = {
-  jog: { v: 3.5, T: 0.72, duty: 0.35, hip: 0.9, bounce: 0.055, lean: 7, pelvis: 5, ahead: 0.27, heel: [-0.46, 0.40], pass: [-0.02, 0.36], drive: [0.30, 0.27], reach: [0.36, 0.185], yaw: 6, tilt: 3.5, off: -46, arms: 0.9 },
-  sprint: { v: 6.4, T: 0.58, duty: 0.25, hip: 0.89, bounce: 0.05, lean: 15, pelvis: 8, ahead: 0.30, heel: [-0.50, 0.58], pass: [-0.02, 0.50], drive: [0.40, 0.40], reach: [0.47, 0.225], yaw: 9, tilt: 4.5, off: -58, arms: 1 },
+  jog: { v: 3.5, T: 0.72, duty: 0.35, hip: 0.9, bounce: 0.055, lean: 11, pelvis: 6, ahead: 0.27, heel: [-0.46, 0.40], pass: [-0.02, 0.36], drive: [0.30, 0.27], reach: [0.36, 0.185], yaw: 6, tilt: 3.5, off: -46, arms: 0.9 },
+  sprint: { v: 6.4, T: 0.58, duty: 0.25, hip: 0.89, bounce: 0.05, lean: 20, pelvis: 9, ahead: 0.30, heel: [-0.50, 0.58], pass: [-0.02, 0.50], drive: [0.40, 0.40], reach: [0.47, 0.225], yaw: 9, tilt: 4.5, off: -58, arms: 1 },
 };
 const N = 32, ankle = 0.128, ball = V().copy(loc.LeftToeBase).applyQuaternion(rq.LeftFoot);   // (from the ankle to the ball of the foot, standing flat)
 const order = []; const add = (n) => { if (!order.includes(n)) { if (W[par[n]]) add(par[n]); order.push(n); } }; Object.keys(W).forEach(add);

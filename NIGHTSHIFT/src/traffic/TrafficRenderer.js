@@ -279,6 +279,7 @@ export class TrafficRenderer {
     r.model.traverse((o) => {
       if (!o.isMesh) return;
       if (/hair/i.test(o.name) || /hair/i.test(o.material?.name || '')) return;   // (under the helmet)
+      if (o.isSkinnedMesh) o.skeleton.update();   // (what hangs from them, where it hangs as they sit: player/Sway.js)
       const src = o.geometry, n = src.attributes.position.count;
       const g = new THREE.BufferGeometry(), pos = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) {

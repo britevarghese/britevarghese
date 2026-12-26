@@ -4,6 +4,7 @@
 // blended by speed with the playback rate matched to the ground speed, plus one-shot actions (getting
 // in and out of cars, jumping, stumbling). If the clips are missing, a procedural IK walk takes over.
 // Used for the player on foot, other players on foot, mission contacts and the nearby pedestrians.
+import { Sway } from './Sway.js';
 import * as THREE from 'three';
 import { AssetManager, modelUrl } from '../assets/AssetManager.js';
 import { clamp, lerp } from '../core/util.js';
@@ -249,7 +250,7 @@ export class Human {
     this.group = new THREE.Group();
     this.group.name = 'human_' + model.id;
     this.root = fr ? fr.root : AssetManager.clone(model.scene);
-    if (fr) { this.wardrobe = lib.wardrobe; this.skeleton = fr.skeleton; this.worn = this.wardrobe.dress(person, fr.skeleton, shadow); this.root.add(...this.worn.meshes); }
+    if (fr) { this.wardrobe = lib.wardrobe; this.skeleton = fr.skeleton; this.worn = this.wardrobe.dress(person, fr.skeleton, shadow); this.root.add(...this.worn.meshes); this.sway = new Sway(this, fr.rig, fr.skeleton); this.sway.wear(person, this.worn.meshes); }
     this.group.add(this.root);
     this.B = {};
     // a rig with no head-top bone gets one, a neck-length and a bit above the head (posing and sizing aim at it)
@@ -258,7 +259,7 @@ export class Human {
     if (head && !hasTop) { const b = new THREE.Bone(); b.name = 'HeadTop_End'; b.position.copy(head.position).multiplyScalar(1.8); head.add(b); }
     // (a model can carry more than one armature: the bones that skin its biggest mesh come first)
     let skinned = null; this.root.traverse((o) => { if (o.isSkinnedMesh && (!skinned || o.geometry.attributes.position.count > skinned.geometry.attributes.position.count)) skinned = o; });
-    for (const o of skinned?.skeleton?.bones || []) { const n = o.name.replace(/^mixamorig\d*[:_]?/i, '').replace(/_\d+$/, ''); this.B[n] ||= o; }
+    for (const o of skinned?.skeleton?.bones || []) { if (o.sway) continue; const n = o.name.replace(/^mixamorig\d*[:_]?/i, '').replace(/_\d+$/, ''); this.B[n] ||= o; }
     this.root.traverse((o) => {
       // (Ready Player Me and Mixamo rigs share bone names; Mixamo exports prefix them, e.g. mixamorig:Hips)
       if (o.isBone) { const n = o.name.replace(/^mixamorig\d*[:_]?/i, '').replace(/_\d+$/, ''); this.B[n] ||= o; o.userData.rest = o.quaternion.clone(); }
@@ -335,7 +336,7 @@ export class Human {
     this.strip();
     this.root.scale.multiplyScalar(k); this.root.position.multiplyScalar(k);
     for (const m of ['hipH', 'standH', 'thigh', 'shin', 'upper', 'fore', 'ankleH', 'hipW']) this[m] *= k;
-    this.person = who; this.worn = this.wardrobe.dress(who, this.skeleton, this.shadow); this.root.add(...this.worn.meshes);
+    this.person = who; this.worn = this.wardrobe.dress(who, this.skeleton, this.shadow); this.root.add(...this.worn.meshes); this.sway?.wear(who, this.worn.meshes);
     this.speedS = 0; this.lean = 0;
     this.eyes = this.gest = null; this.lookA = this.lookP = 0; if (this.prop) this.prop.visible = false;
     return true;
@@ -387,7 +388,7 @@ export class Human {
   // roof) then added up frame on frame while the clip held still, and the body folded double getting into a car.
   // The bones go back to the mixer's own pose before it runs)
   animate(speed, dt, airborne = false) {
-    const L = (this._bl ||= Object.values(this.B)), Q = this._bq;
+    const L = (this._bl ||= Object.values(this.B)), Q = this._bq; if (this.sway) this.sway.dt += dt;
     if (this._hpOn) { this.B.Hips.position.copy(this._hp); this._hpOn = false; }   // (as the clips had it, before the feet were put on the ground)
     if (Q) for (let i = 0; i < L.length; i++) L[i].quaternion.copy(Q[i]);
     const r = this.mixer ? this._animateClips(speed, dt, airborne) : this._animateIK(speed, dt);
@@ -605,7 +606,8 @@ export class Human {
     // (one clock for all three, the left foot coming down at its start: each on its own, they met out of step, and a run got up to
     // speed through a shuffle. Its pace is the ground's: how far one stride of what's being done goes)
     const wm = wWalk + wJog + wSprint; let far = 0; for (const [a, w] of [[A.walk, wWalk], [A.jog, wJog], [A.sprint, wSprint]]) if (a) far += w * a.userData.speed * a.getClip().duration;
-    if (wm > 0.001 && far > 0) { const stride = far / wm; if (leap) { const g = this.gait ?? 0, to = g > 0.17 && g <= 0.67 ? 0.42 : 0.92, d = ((to - g + 1.5) % 1) - 0.5; this.gait = (g + d * (1 - Math.exp(-dt * 9)) + 1) % 1; } else this.gait = ((this.gait ?? Math.random()) + clamp(v / stride, 0.45, 2.1) * dt) % 1; }
+    if (wm > 0.001 && far > 0) { const stride = far / wm * ((this.thigh + this.shin) / 0.765);   // (as long as their legs, beside those it was made for)
+      if (leap) { const g = this.gait ?? 0, to = g > 0.17 && g <= 0.67 ? 0.42 : 0.92, d = ((to - g + 1.5) % 1) - 0.5; this.gait = (g + d * (1 - Math.exp(-dt * 9)) + 1) % 1; } else this.gait = ((this.gait ?? Math.random()) + clamp(v / stride, 0.45, 2.1) * dt) % 1; }
     for (const [a, w] of [[A.walk, wWalk], [A.jog, wJog], [A.sprint, wSprint]]) if (a) { a.setEffectiveTimeScale(0); a.time = (this.gait || 0) * a.getClip().duration; setW(a, w * m, 0); }
     if (A.jumpLoop) { if (jl && !A.jumpLoop.isRunning()) { A.jumpLoop.reset().play(); } A.jumpLoop.setEffectiveWeight(jl ? 1 : 0); }
     this.mixer.update(dt);

@@ -88,7 +88,7 @@ for (const [name, [x0, z0]] of list) {
         if (out.inside.length < 12 && inBox(c, s.x, s.z, 0.05)) out.inside.push(`${(f / 30).toFixed(1)}s in ${c.kind || '?'} ${(c.hx * 2).toFixed(2)}x${(c.hz * 2).toFixed(2)} at ${fmt(s.x, s.z)}`);
       }
       if (f % 6 === 0) {
-        const gy = W.footY ? W.footY(s.x, s.z, s.y) : W.groundHeight(s.x, s.z, s.y + 2);   // (the pavement, where there is one)
+        const gy = F.footing ? F.footing.at(s.x, s.z, s.y) : W.footY ? W.footY(s.x, s.z, s.y) : W.groundHeight(s.x, s.z, s.y + 2);   // (the pavement, where there is one)
         if (s.onGround && s.y < gy - 0.15 && out.sunk.length < 8) out.sunk.push(`${(f / 30).toFixed(1)}s ${(gy - s.y).toFixed(2)} m under the ground at ${fmt(s.x, s.z)}`);
         if (s.onGround && s.y > gy + 0.4 && out.high.length < 8) out.high.push(`${(f / 30).toFixed(1)}s ${(s.y - gy).toFixed(2)} m over the ground at ${fmt(s.x, s.z)}`);
       }
