@@ -879,7 +879,7 @@ export class Game {
     H.hit(this.clock, x, z, Math.atan2(f.x, f.z), h[2] + 0.1, h[0] + 0.05, v.pos.y, (nx, nz, deep, o, vx, vz) => {
       const push = Math.min(deep, 0.25); v.pos.x += nx * push; v.pos.z += nz * push; const into = (v.vel.x - vx) * nx + (v.vel.z - vz) * nz; if (into >= 0) return;
       v.vel.x -= 1.1 * into * nx; v.vel.z -= 1.1 * into * nz;
-      if (into < -1.5 && this.clock - (this.struckT ?? -9) > 0.6) { this.struckT = this.clock; v.vel.y += 0.3; this.audio.bang(Math.min(1, -into / 9), true); this.audio.bang(Math.min(1, -into / 14), false); v.damage.hit({ x: clamp(-(nx * f.z - nz * f.x) * h[0], -h[0], h[0]), y: 0, z: clamp(-(nx * f.x + nz * f.z) * h[2], -h[2], h[2]) }, { x: 0, y: 0, z: 0 }, -into * 0.8, 'truck', v.time, 'haul truck'); }
+      if (into < -1.5 && this.clock - (this.struckT ?? -9) > 0.6) { this.struckT = this.clock; v.vel.y += 0.3; this.audio.strike('car', -into * 1.3); v.damage.hit({ x: clamp(-(nx * f.z - nz * f.x) * h[0], -h[0], h[0]), y: 0, z: clamp(-(nx * f.x + nz * f.z) * h[2], -h[2], h[2]) }, { x: 0, y: 0, z: 0 }, -into * 0.8, 'truck', v.time, 'haul truck'); }
     });
     const N = H.near(this.clock, x, z), cam = this.renderer.camera.position, far = Math.hypot(N.h.x + cx - cam.x, N.h.z + cz - cam.z); this.audio.rumble?.(Math.min(1, 14 / (far + 6)) * (0.55 + 0.45 * N.h.loaded), N.h.v);
     if (N.ahead && Math.abs(N.h.y - v.pos.y) < 8 && this.clock - (this.hootT ?? -9) > 7) { this.hootT = this.clock; this.audio.hooter(Math.min(1, 24 / (far + 8))); if (!this.toldHaul) { this.toldHaul = true; this.hud.hint('Haul truck: it will not stop. Get out of its way', 5); } }
@@ -1467,6 +1467,10 @@ export class Game {
     if (D.newDents.length) { m.applyDents(D.newDents); D.newDents.length = 0; }
     if (D.version !== this.dmgSeen) {
       if (D.glass >= 2 && !this.glassGone) this.shatter(m.root, this.spec);
+      const lit = D.lights[0] + D.lights[1], G = this.heard || (this.heard = { glass: D.glass, lit });
+      if (D.glass >= 2 && G.glass < 2) this.audio.glass(2); else if (D.glass >= 0.35 && G.glass < 0.35) this.audio.glass(1);
+      if (lit < G.lit) this.audio.glass(0.5);
+      G.glass = D.glass; G.lit = lit;
       this.glassGone = D.glass >= 2;
       m.setDamage(D.glass, D.lights, D.flat, D.toe);
       this.dmgSeen = D.version;
@@ -1734,7 +1738,7 @@ export class Game {
     L.meet(v.pos.x, v.pos.z, Math.atan2(f.x, f.z), h[2] + 0.1, h[0] + 0.05, (nx, nz, deep, kg, a) => {
       // (a body as heavy as the truck: it gives way as much as the truck does, and neither bounces)
       v.pos.x += nx * deep; v.pos.z += nz * deep; const into = v.vel.x * nx + v.vel.z * nz + Math.sin(a.yaw) * a.v * -nx + Math.cos(a.yaw) * a.v * -nz; if (into >= 0 || kg < 60) return;
-      const j = -1.05 * into * kg / (kg + m); v.vel.x += nx * j; v.vel.z += nz * j; if (into < -3 && kg > 500) { this.audio.bang(Math.min(1, -into / 9), true); this.wildlife.wild.ask(a, 3, { lean: { '#warn': 4, '#charge': 5, '#guard': 2 } }); }
+      const j = -1.05 * into * kg / (kg + m); v.vel.x += nx * j; v.vel.z += nz * j; if (into < -1.5) this.audio.strike('beast', -into); if (into < -3 && kg > 500) { this.wildlife.wild.ask(a, 3, { lean: { '#warn': 4, '#charge': 5, '#guard': 2 } }); }
     });
   }
   /** Where on the truck (its own frame, m from its middle) animal a's head comes against it. */
@@ -1742,7 +1746,7 @@ export class Game {
   /** An elephant that meant it: a shove that slides a truck, and rocks it. */
   rammed(a, t) {
     if (!t.own) return; const v = this.vehicle, m = this.spec.mass, kg = a.K.kg * a.size ** 3, k = Math.min(3.4, 5.2 * kg / (kg + m)), s = Math.sin(a.yaw), c = Math.cos(a.yaw), side = s * v.fwd.z - c * v.fwd.x;
-    v.vel.x += s * k; v.vel.z += c * k; v.vel.y += 0.5; v.angVel.x += v.fwd.x * side * -0.9; v.angVel.z += v.fwd.z * side * -0.9; this.audio.bang(1, true); this.audio.bang(0.6, false); v.damage.hit({ x: 0, y: 0, z: 0, ...this.ramAt(v, a) }, { x: 0, y: 0, z: 0 }, k * 2.2, 'ram', v.time, 'animal'); this.hud?.toast?.('You were asked to move.');
+    v.vel.x += s * k; v.vel.z += c * k; v.vel.y += 0.5; v.angVel.x += v.fwd.x * side * -0.9; v.angVel.z += v.fwd.z * side * -0.9; this.audio.strike('beast', 7); v.damage.hit({ x: 0, y: 0, z: 0, ...this.ramAt(v, a) }, { x: 0, y: 0, z: 0 }, k * 2.2, 'ram', v.time, 'animal'); this.hud?.toast?.('You were asked to move.');
   }
 
   /** The people of the world: about what they are at (render/People.js), and of the trucks about them. */

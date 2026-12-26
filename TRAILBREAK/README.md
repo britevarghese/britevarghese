@@ -344,25 +344,40 @@ turn and its sound repeats every pair of firings, so its bank is cut in pairs an
 
 | Bank | Recording | Trucks |
 | --- | --- | --- |
-| `d4` | Toyota Hilux turbo-diesel four, a VW TDI revving, and a Peugeot 1.5 BlueHDi revving to its pump's 3,900 rpm cut | Thar and Thar Roxx diesels, Pajero, the UAZ's and the Niva's diesels |
-| `d4t` | VW 1.9 TDI turbo-diesel four, the Peugeot BlueHDi above 2,700 rpm | Ranger Raptor |
+| `ls` | a Corvette C5's own V8 from its idle through full pulls to 5,900 rpm; above, a supercharged GM V8 on a dyno to 7,750 | Corvette Stingray |
+| `v8` | Chevrolet Caprice V8 (idle and holds), a Dodge Ram 1500 5.7 V8 pulling on the road, the Corvette's V8 above 1,500 rpm | K20 Suburban, the V8 swaps |
+| `v8m` | a cammed V8 at idle, the Ram's 5.7 HEMI, the Corvette's V8 above 1,500 rpm | Ram Power Wagon's 6.4 HEMI, tuned V8s, the Wrangler's 392 HEMI |
+| `v8s` | a Land Rover 5.0 V8 at idle (smooth, not a cammed one's lope), the Ram's HEMI, the Corvette's V8 above 1,500 rpm | the G 63 (and its V12), the Land Cruiser, the AMG GT, the Defender's OCTA V8, the M4 CSL's S63 swap |
+| `fv8` | a Ferrari 360's flat-plane V8, idle to 4,900 rpm; above, the GM V8 on the dyno | McLaren Senna, the Corvette Z06's flat-plane V8 |
+| `v10h` | a Lamborghini Huracán EVO itself, started, idling and driven off, to 2,400 rpm; an Audi R8's (the same V10) from there to 4,100; above, the dyno's V8, cut at every second firing | Lamborghini Huracán |
+| `v10` | Audi R8 V10, cut in pairs of firings; above 4,100 rpm the dyno's V8 | Audi R8 |
+| `m3` | a BMW M3's straight six driven hard on an airstrip: idle, pulls through the gears to 7,700 rpm, the overrun; above, a Supra's six on a dyno to 8,250 | BMW M4 CSL, Toyota Supra, Skyline GT-R (R34) |
+| `i6` | Jaguar E-type 4.2 straight six, an Acura V6, the Supra's six above 3,650 rpm | the old petrol sixes |
+| `v6` | Acura 3.2 V6, a mic at the exhaust while driving; above 3,650 rpm the Supra's six | Wrangler, the Pajero's V6, the Prado, the NSX |
+| `v6t` | a Mercedes-AMG C 43's twin-turbo V6 at the exhaust, idle to 3,750 rpm; above, the Acura and the Supra | Bronco, the GT-R (R35) |
+| `box4` | a Subaru Impreza WRX's flat four at the exhaust, cut in pairs of firings to keep its unequal pipes' burble; above 3,900 rpm a Mazda MX-5's four | Subaru Impreza STi |
+| `i4s` | a Mazda MX-5's twin-cam four with a free exhaust, revved to 6,900 rpm; a Suzuki Jimny's idle, a Rover 216 | BMW M3 (E30), Mazda RX-7 |
+| `lada` | a Lada Niva's own 1.7; above 1,800 rpm a Rover 216 GSi | Lada Niva, UAZ Hunter |
+| `flat4` | a 1965 Jeep CJ-5's Hurricane four (the Go Devil with overhead inlet valves); above 1,950 rpm the Rover | Willys MB |
+| `i4` | Suzuki Jimny four at idle, a Rover 216 GSi four revving to 6,900 rpm | the Niva's and the jeep's swaps, the Thar's and the Roxx's petrols |
+| `d4c` | a Mercedes-Benz Sprinter's 2.0 common-rail diesel at its bonnet and its exhaust, to 2,700 rpm; above, a Peugeot 1.5 BlueHDi to its pump's 3,900 rpm cut | Thar and Thar Roxx, Ranger Raptor, the Prado's diesel |
+| `d4` | Toyota Hilux turbo-diesel four, a VW TDI revving, the Peugeot | Pajero, the UAZ's diesel |
 | `d6` | Ram 5.9 Cummins turbo-diesel six (the top of the revs from the TDI) | Unimog, the Power Wagon's Cummins swap |
-| `d6m` | a modern common-rail diesel at idle (a Skoda TDI: soft injection ticks, not an old truck diesel's clatter); the revs from a six, not a four: the Acura V6 pulling on the road (it fires as evenly as a straight six), filtered to the diesel's tone, and the Supra's straight six above 3,650 rpm | Defender 110 (its D350 straight six) |
+| `d6m` | a modern common-rail diesel at idle (a Skoda TDI); the revs from a six, the Acura V6 on the road, filtered to the diesel's tone, and the Supra's six | Defender 110 (its D350 straight six) |
 | `d8` | Ford F-350 turbo-diesel V8 (the top of the revs from the TDI) | Hummer H1, the Land Cruiser's diesel |
-| `v6` | Acura 3.2 V6, a mic at the exhaust while driving; above 3,650 rpm a Toyota Supra's turbo straight six (it fires as evenly) pulling on a dyno to 8,250 | Wrangler, Bronco, the Pajero's V6, the Prado; the NSX, the GT-R (R35), the McLaren Senna's and the Corvette Z06's flat-plane V8s |
-| `v8` | Chevrolet Caprice V8 (idle and holds), a Dodge Ram 1500 5.7 V8 pulling on the road, the V6 above 2,100 rpm, and above 3,500 rpm a supercharged GM V8 pulling on a dyno to 7,750 | K20 Suburban, the V8 swaps, the Corvette Stingray |
-| `v8m` | a cammed V8 at idle, the Ram 1500's 5.7 HEMI pulling on the road, the V6 above 2,100 rpm, the supercharged GM V8 above 3,500 | Ram Power Wagon's 6.4 HEMI, tuned V8s, the Wrangler's 392 HEMI |
-| `v8s` | a Land Rover 5.0 V8 at idle (a modern V8's smooth idle, not a cammed one's lope), the Ram 1500's 5.7 HEMI pulling on the road, the V6 above 2,100 rpm, the supercharged GM V8 above 3,500 | the G 63 (and its V12), the Land Cruiser, the AMG GT, the Defender's OCTA V8, the M4 CSL's S63 swap |
-| `v10` | Audi R8 V10 (idle, the fall from 4,100 rpm, holds from 2,100 to 4,100), cut in pairs of firings; above 4,100 rpm the supercharged GM V8's dyno pull, cut at every second firing (its pair a quarter turn to the V10's fifth: played a quarter faster than recorded) | Lamborghini Huracán, Audi R8 |
-| `i6` | Jaguar E-type 4.2 straight six, the Acura V6, and above 3,650 rpm the Supra's turbo six on the dyno to 8,250 | BMW M4 CSL, Toyota Supra, Skyline GT-R (R34) |
-| `f6` | a Porsche 911 flat-six at idle and revving (each bank of three beating at half the firing rate), the Jaguar six and the Acura V6 filling the revs, the Supra's six above 3,650 rpm | Porsche 911 Turbo (930) |
-| `i4` | Suzuki Jimny four at idle, a Rover 216 GSi four revving to 6,900 rpm | Lada Niva, Willys MB, UAZ Hunter, the Thar's and the Roxx's petrols; BMW M3 (E30), Mazda RX-7, Subaru Impreza STi |
+| `f6` | a Porsche 911 flat-six at idle and revving, the Jaguar six and the Acura V6 filling the revs, the Supra's six above 3,650 rpm | Porsche 911 Turbo (930) |
 
-Most banks now have recordings up to their engines' redlines, so the top of the revs plays real firings at their own
-speed (it used to play the top two percent of a recording two to three times faster: the thin buzz at full revs).
+**A note, not a hiss.** Many of these were recorded on the road, in the wind. Three things keep that out of the engine: the cuts between firings
+are locked to the engine's own note (`locked` in `tools/sounds/track.py`: pinned to each pulse's peak they jittered, and played back the note
+came out as a hiss); each moment is averaged with the same moment of the engine's cycles before and after it (`cleaned`), so what every
+cylinder does stays and what only happened to be there goes; and what is left is held back at idle, but for a diesel's clatter. At its
+redline the K20's V8 stood 7 dB under its own hiss, and now stands 3 over it; the Huracán's at 5,500 rpm went from 12 under to 2. A recording of sharp
+pulses also used to play up to 13 dB quieter than a smooth one (the Thar beside the Prado): every engine now starts at the same level, and its size is
+added to that. (`test/engine.test.mjs` holds every car's engine to it.)
+
 Still short: the Hummer H1's diesel (its recordings reach 2,300 rpm of its 3,300) and the Power Wagon's Cummins swap
-(2,900 of 3,200): above those the top firings still play faster. No free recording of a big diesel revving higher has
-turned up yet (Freesound, Wikimedia Commons, OpenGameArt, the Internet Archive).
+(2,900 of 3,200): above those the top firings play faster than recorded. No free recording of a big diesel revving higher, of a
+Skyline's or a Supra's own engine on the road, or of a rotary has turned up yet.
 
 **The Defender's six.** Its D350 is a 3.0 straight-six diesel, but its bank used to rev on a VW 1.9 TDI four (a phone
 recording, and only to 2,900 of its 4,500 rpm): a four's buzz and clatter, like the old Defender's 2.2, not the new
@@ -374,7 +389,7 @@ the turbo is a diesel's (a lower whistle that spools up more slowly), not a twin
 (`match_donor` in the builder) had never actually run: it measured each firing over a 4,096-sample window, longer
 than the 800 samples around a firing it was given, so every span was skipped. It now measures each firing over 512
 samples and smooths over an octave (the recordings' resonances, not where the firing harmonics fall), at most 9 dB
-either way. The other banks were built before the fix and are unchanged until they are rebuilt.
+either way.
 
 Where a recording has few firings at some revs (a quick sweep through them, or none at all: the Thar's diesel has
 nothing between about 2,850 and 3,650 rpm, where it cruises at highway speed), the player holds to the revs nearest on
@@ -424,6 +439,24 @@ pulling hard, an upshift cuts the engine for a moment and the exhaust cracks (a 
 flash of flame and a puff of smoke at the tailpipe; a diesel only chuffs), and lifting off from high revs the exhaust
 crackles and pops for a moment. Without AudioWorklet the engine falls back to recorded loops crossfaded by rpm and
 throttle.
+
+A petrol engine's turbo let off in the middle of a pull blows its boost off with a sneeze of air.
+
+**Inside and out.** From the driver's seat what is outside comes through the glass and the doors: the engine's and the tyres' highs stay out and
+its low end drums in the cabin (smash the windows and most of it comes in). From outside, the open air gives a little of it back.
+
+**Strikes, crashes and scrapes** (`src/audio/Contacts.js`) are recordings too, where they were one burst of filtered noise for everything: an empty car
+body struck by hand, bonnets slammed, a film's car crash, a school bus crushed by a fork-lift truck, metal on rock, windows broken, plastic
+snapped, knocks inside an old car's body, metal dragged over concrete, sheet steel dragged and rubbed, branches, a log thrown down, a big tree
+coming down (`tools/sounds/hits.json`, built by `tools/sounds/build_hits.py`). The physics says what touched what, how fast it came together,
+how hard it presses and how fast it slides (`Touch` in `src/physics/Vehicle.js`), and the sound follows it:
+
+- A rock under the floor clanks and thuds; a wing against a trunk dents, and the faster the more it crunches, with the bark's snap in it; two
+  cars meet in metal; earth only thumps, mud hardly that. From a touch to a crash it is not one sound louder but more of them.
+- Scraping goes on as long as the body rubs: harder is louder, faster higher and brighter; stone, sheet metal, steel on steel and gravel each their
+  own, on the side it is on.
+- The springs reaching their stops knock through the body, loudest from inside. A windscreen cracks, windows shatter, a lamp goes.
+- A hard blow drowns the engine for a moment. A truck jolting on a ledge isn't a drum roll: a strike lost under the one before it isn't played.
 
 The Hummer EV and the Cybertruck have no engine to hear: their drive units whine (three orders of the motor speed, each a narrow band of
 noise round its pitch, so they sing and breathe like a real gearbox), the inverters hiss pulling hard and whistle at
@@ -2920,8 +2953,8 @@ Microsoft Rocketbox avatar library, MIT License (converted with `tools/people.mj
 `public/vendor/three/addons/libs`). The Konkan Coast's ground: elevation from SRTM 1 arc-second, courtesy of the U.S.
 Geological Survey (NASA/NGA; public domain), via the AWS Terrain Tiles (Mapzen); land cover © ESA WorldCover project
 2021 / contains modified Copernicus Sentinel data (2021) processed by the ESA WorldCover consortium, CC BY 4.0; see
-`public/assets/maps/coast/CREDITS.md`. Engine sounds: see `public/assets/audio/CREDITS.md` (Freesound, CC0, CC BY 3.0
-and 4.0; built with `tools/sounds/build_grains.py`). Ground textures: CC0 scans from Poly Haven and ambientCG, see
+`public/assets/maps/coast/CREDITS.md`. Engine, crash and scrape sounds: see `public/assets/audio/CREDITS.md` (Freesound, CC0, CC BY 3.0
+and 4.0; built with `tools/sounds/build_grains.py` and `build_hits.py`). Ground textures: CC0 scans from Poly Haven and ambientCG, see
 `public/assets/ground/CREDITS.md` (packed with `tools/ground.py`). The buildings' surfaces and the things in the yards: CC0 scans
 from Poly Haven, see `public/assets/build/CREDITS.md` and `public/assets/yard/CREDITS.md` (packed with `tools/surfaces` and `tools/yards`). Trees: grown with
 `tools/growtrees.py` out of CC0 scans from ambientCG (leaves) and Poly Haven (bark); the coconut palm, banana, bamboo, the snowy birch and

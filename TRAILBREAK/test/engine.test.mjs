@@ -4,6 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { TRUCK_IDS, truckSpec } from '../src/physics/trucks.js';
+import { ENGINES } from '../src/physics/Upgrades.js';
 
 const SR = 48000, BLOCK = 128;
 const root = new URL('..', import.meta.url).pathname;
@@ -77,6 +79,31 @@ for (const [name, cyl, idle] of [['d4', 4, 800], ['v8', 8, 650]]) {
     }
   });
 }
+
+/** The share of x's sound (40 to 1,500 Hz) that is the engine's own, its half orders' lines, over what lies between them (dB, for its width). */
+function overHiss(x, rpm) {
+  const N = 1 << 16, re = new Float64Array(N), im = new Float64Array(N); for (let i = 0; i < N; i++) re[i] = x[x.length - N + i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / N));
+  for (let i = 1, j = 0; i < N; i++) { let b = N >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { const t = re[i]; re[i] = re[j]; re[j] = t; } }
+  for (let L = 2; L <= N; L <<= 1) { const a = -2 * Math.PI / L; for (let k = 0; k < L / 2; k++) { const c = Math.cos(a * k), s = Math.sin(a * k); for (let i = k; i < N; i += L) { const j = i + L / 2, r = re[j] * c - im[j] * s, q = re[j] * s + im[j] * c; re[j] = re[i] - r; im[j] = im[i] - q; re[i] += r; im[i] += q; } } }
+  const g = rpm / 120, near = Math.min(2.5, g / 5); let S = 0, sn = 0, H = 0, hn = 0;
+  for (let i = Math.ceil(40 * N / SR); i < 1500 * N / SR; i++) { const f = i * SR / N, p = re[i] ** 2 + im[i] ** 2; if (Math.abs(f - Math.round(f / g) * g) < near) { S += p; sn++; } else { H += p; hn++; } }
+  return 10 * Math.log10(S / (H * sn / hn));
+}
+
+const BANK = { v6: 6, v6t: 6, i6: 6, m3: 6, d6: 6, d6m: 6, v8: 8, v8m: 8, v8s: 8, ls: 8, fv8: 8, d8: 8 };
+test('every car\'s engine: its own recordings, as loud as any other\'s, a note and not a hiss', () => {
+  const done = new Set();
+  for (const id of TRUCK_IDS) for (const E of [truckSpec(id).engine, ...(ENGINES[id] || [])]) {
+    const name = E.bank ?? truckSpec(id).engineBank; if (E.electric || !name || done.has(name)) continue; done.add(name);
+    const B = bank(name), cyl = E.cyl || BANK[name], at = [0.35, 0.7].map((k) => E.idleRpm + (E.redline - E.idleRpm) * k); let note = 0;
+    for (const rpm of at) {
+      const x = render(Proc, B, { idle: E.idleRpm, cyl }, () => ({ rpm, load: 1 }), 2.1); let e = 0; for (let i = SR; i < x.length; i++) e += x[i] * x[i]; const db = 10 * Math.log10(e / (x.length - SR));
+      assert.ok(Math.abs(db + 20) < 2.5, `${name} at ${rpm.toFixed(0)} rpm: ${db.toFixed(1)} dB`); note += overHiss(x, rpm) / at.length;
+    }
+    assert.ok(note > -5.5, `${name}: its note ${note.toFixed(1)} dB over the hiss`);
+  }
+  assert.ok(done.size >= 18, [...done].join(' '));
+});
 
 test('a stab of throttle and off again: no clicks', () => {
   const B = bank('d4'), cfg = { idle: 800, cyl: 4 };

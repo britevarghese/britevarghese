@@ -16,7 +16,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 sys.path.insert(0, HERE)
-from track import track, marks, coherence, follow  # noqa: E402
+from track import track, marks, coherence, follow, locked, cleaned  # noqa: E402
 
 SR = 32000                     # bank sample rate
 OUT = os.path.join(ROOT, 'public', 'assets', 'audio', 'engines')
@@ -78,6 +78,12 @@ def analyse(x, part, bank):
                 fm_k = np.r_[SR / per, SR / per[-1]]
                 t = mk / SR; f = np.convolve(np.pad(fm_k, 2, mode='edge'), np.ones(5) / 5, mode='valid')
                 sal = np.full(len(t), 2.0)
+        elif part.get('lock'):
+            # (locked to the note itself: lock is the order of the firing that sounds loudest; from the hand trace where there is one)
+            if part.get('rpmFromAnchors') and len(anchors) > 1:
+                at = np.array(anchors, float); t = np.arange(0, len(seg) / SR, 0.01); f = np.exp(np.interp(t, at[:, 0], np.log(at[:, 1])))
+            mk, fk = locked(seg, SR, t, f, part['lock'])
+            t = mk / SR; f = fk; sal = np.full(len(t), 2.0)
         elif part.get('rpmFromAnchors') and len(anchors) > 1:
             mk = anchor_marks(seg, anchors)
         else:
@@ -86,10 +92,16 @@ def analyse(x, part, bank):
         # every h-th firing starts a mark)
         if h0 > 1 and float(h0).is_integer(): mk = mk[::int(h0)]
         if len(mk) < 8: continue
+        if part.get('clean'):
+            # (what does not repeat from cycle to cycle, taken out: into the recording itself, which the bank is cut from)
+            y = cleaned(seg, mk, bank['cyl'] if h0 <= 1 else part.get('cyl', bank['cyl']), keep=part.get('hiss', 0.3))
+            n = min(200, len(y) // 4); f0 = np.ones(len(y)); f0[:n] = np.linspace(0, 1, n); f0[-n:] = np.linspace(1, 0, n)
+            seg = seg.copy(); i0 = int(mk[0]); seg[i0:i0 + len(y)] = seg[i0:i0 + len(y)] * (1 - f0) + y * f0
+            x[a + i0:a + i0 + len(y)] = seg[i0:i0 + len(y)]
         # the revs at each mark (relative to the bank's idle) and how fast they are changing
         tm = mk / SR
         fm = np.interp(tm, t, f)
-        if part.get('rpmFromAnchors') and len(anchors) > 1:
+        if part.get('rpmFromAnchors') and len(anchors) > 1 and not part.get('lock'):
             # (a recording traced finely by hand: the revs at each firing from the trace, not from a track that can
             # slip to a neighbouring harmonic for a firing or two)
             at = np.array(anchors, float)
@@ -361,7 +373,9 @@ def build(cache, name, bank):
         # (marks per engine cycle are 'cyl'; the engine recorded may fire more often: a V10's bank marks every pair
         # of firings, one from each bank of cylinders, as its sound repeats)
         **({'engineCyl': bank['engineCyl']} if bank.get('engineCyl') else {}),
-        'pos': b64(M['pos'], '<i4'), 'r': b64(np.round(M['r'], 4), '<f4'), 'g': b64(np.round(gain * ref / peak * 3, 4), '<f4'),
+        'pos': b64(M['pos'], '<i4'), 'r': b64(np.round(M['r'], 4), '<f4'), # (each firing brought to a tenth of full scale, as the game's engine expects it: a recording of sharp pulses is
+        # quiet for its peaks, and used to come out quieter still)
+        'g': b64(np.round(np.clip(gain * 0.103 * peak / ref, 0.05, 12), 4), '<f4'),
         'cls': b64(M['cls'], 'u1'), 'run': b64(M['run'], '<u2'),
         'runs': where,                                     # [recording id, from s, to s, at s in the bank]
     }

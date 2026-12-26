@@ -41,7 +41,8 @@ vec3 mirrorTap(vec2 uv, float t) {
   vec2 o = vec2(1.2, 3.2) * (0.4 + smoothstep(3.0, 50.0, t)) / vec2(textureSize(tMirror, 0));
   vec3 got = texture2D(tMirror, uv).rgb * 0.28;
   got += (texture2D(tMirror, uv + o).rgb + texture2D(tMirror, uv - o).rgb + texture2D(tMirror, uv + vec2(-o.x, o.y)).rgb + texture2D(tMirror, uv + vec2(o.x, -o.y)).rgb) * 0.18;
-  return min(got, vec3(2.0));
+  // (never less than nothing: a pixel of the last picture gone under it was mirrored, drawn, and mirrored again, a black speck that fed itself)
+  return clamp(got, vec3(0.0), vec3(2.0));
 }
 vec4 mirrored(vec3 p, vec3 r, float dist) {
   float grow = pow(160.0 / 0.3, 1.0 / uMirror);

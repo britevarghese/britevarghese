@@ -104,6 +104,51 @@ def marks(x, sr, t, ff, fold=6):
     return pos[ok].astype(np.int64)
 
 
+def locked(x, sr, t, ff, harm=1.0, bw=(14, 7, 4)):
+    """Marks locked to the engine's own note: the recording is beaten down with the tracked pitch (times harm: the
+    order that sounds loudest, 1 the firing itself, 0.5 one bank's), what is left of its phase, slowed to bw Hz, is how
+    far the track was off, and after a few goes, each narrower, the marks sit a firing apart to a fraction of a sample's
+    phase. For pulls recorded among wind and tyres, where a pulse's own peak is lost in the noise and marks pinned to it
+    jittered: played back, the note came out as a hiss. Returns the marks and the pitch at each."""
+    n = len(x); tt = np.arange(n) / sr
+    f = np.interp(tt, t, ff) * harm
+    for b in bw:
+        ph = 2 * np.pi * np.cumsum(f) / sr
+        z = x * np.exp(-1j * ph)
+        sos = butter(2, b, fs=sr, output='sos')
+        z = sosfiltfilt(sos, z.real) + 1j * sosfiltfilt(sos, z.imag)
+        off = np.unwrap(np.angle(z))
+        f = f + np.clip(np.gradient(off) * sr / (2 * np.pi), -0.06 * f, 0.06 * f)
+    cyc = np.cumsum(f) / sr / harm
+    # on the firing's pulse: the phase the envelope peaks at over the whole stretch
+    e = np.abs(sosfiltfilt(butter(4, [120, min(4000, sr / 2 - 100)], btype='band', fs=sr, output='sos'), x))
+    e = e / (np.convolve(e, np.ones(sr // 10) / (sr // 10), mode='same') + 1e-9)
+    c0 = np.angle(np.sum(e * np.exp(2j * np.pi * cyc))) / (2 * np.pi)
+    k = np.flatnonzero(np.diff(np.floor(cyc - c0)) > 0) + 1
+    return k.astype(np.int64), f[k] / harm
+
+
+def cleaned(x, mk, cyc, w=(0.12, 0.2, 0.36, 0.2, 0.12), keep=0.3):
+    """The recording between the marks with what does not repeat from one engine cycle (cyc marks) to the next taken
+    down to `keep`: wind, tyres, the hiss of the microphone. Each moment is averaged with the same moment of the cycles
+    before and after it (laid out by the marks, so the revs may move): what the engine does, every cylinder's own voice
+    in it, stays; what only happens to be there at the time does not. Returns the samples from mk[0] to mk[-1]."""
+    from scipy.interpolate import CubicSpline
+    a, b, m = int(mk[0]), int(mk[-1]), len(mk)
+    if m < cyc * 6: return x[a:b].copy()
+    per = np.diff(mk); M = int(np.ceil(per.max() * 1.1))
+    at = CubicSpline(np.arange(m), mk.astype(float))(np.arange((m - 1) * M) / M)     # (each mark's span, M samples long)
+    y = CubicSpline(np.arange(a, b + 1), x[a:b + 1])(np.clip(at, a, b))
+    L, h = cyc * M, len(w) // 2; acc = np.zeros_like(y); wt = np.zeros_like(y)
+    for j, wj in zip(range(-h, h + 1), w):
+        lo, hi = max(0, -j * L), min(len(y), len(y) - j * L)
+        if hi <= lo: continue
+        acc[lo:hi] += wj * y[lo + j * L:hi + j * L]; wt[lo:hi] += wj
+    c = acc / np.maximum(wt, 1e-9); c = c + keep * (y - c)
+    inv = np.interp(np.arange(a, b), at, np.arange(len(at)))
+    return CubicSpline(np.arange(len(c)), c)(np.clip(inv, 0, len(c) - 1))
+
+
 def coherence(x, mk, n=8, pts=64):
     """How alike neighbouring firings look between the marks (1: identical, 0: unrelated) over windows of n firings,
     and how alike the two halves of each firing are (high: the marks are two firings apart, the pitch an octave low).

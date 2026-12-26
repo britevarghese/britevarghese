@@ -237,13 +237,13 @@ const ENGINE = {
   I4_16: { name: 'I4 1.6 16-valve', idleRpm: 850, redline: 6500, limiter: 6800, inertia: 0.1, friction: [7, 0.012], bank: 'i4', turbo: 0, sound: 'i6_bmw', pitch: 1.24, mass: 12,
     torque: [[600, 70], [1000, 95], [1500, 108], [2000, 116], [2500, 122], [3000, 126], [3500, 129], [4000, 130], [4500, 129], [5000, 125], [5500, 118], [6000, 110], [6500, 99], [7000, 72]] },
   // the Lada Niva's VAZ-21214 1.7 four: 59.5 kW at 5,000 rpm, 127 Nm at 4,000
-  I4_17: { name: 'VAZ 1.7', idleRpm: 850, redline: 5500, limiter: 5800, inertia: 0.11, friction: [7, 0.012], bank: 'i4', turbo: 0, sound: 'i6_bmw', pitch: 1.12, mass: 0, cyl: 4,
+  I4_17: { name: 'VAZ 1.7', idleRpm: 850, redline: 5500, limiter: 5800, inertia: 0.11, friction: [7, 0.012], bank: 'lada', turbo: 0, sound: 'i6_bmw', pitch: 1.12, mass: 0, cyl: 4,
     torque: [[600, 70], [1000, 92], [1500, 104], [2000, 112], [2500, 118], [3000, 122], [3500, 125], [4000, 127], [4500, 124], [5000, 114], [5500, 100], [6000, 70]] },
   // the Willys MB's L134 Go Devil: a 2.2 side-valve four, 45 kW at 4,000 rpm, 142 Nm at 2,000
-  I4_22: { name: 'Go Devil 2.2', idleRpm: 600, redline: 4000, limiter: 4200, inertia: 0.16, friction: [8, 0.014], bank: 'i4', turbo: 0, sound: 'i6_bmw', pitch: 0.9, mass: 0, cyl: 4,
+  I4_22: { name: 'Go Devil 2.2', idleRpm: 600, redline: 4000, limiter: 4200, inertia: 0.16, friction: [8, 0.014], bank: 'flat4', turbo: 0, sound: 'i6_bmw', pitch: 0.9, mass: 0, cyl: 4,
     torque: [[400, 90], [800, 120], [1200, 132], [1600, 139], [2000, 142], [2500, 140], [3000, 134], [3500, 122], [4000, 107], [4400, 72]] },
   // the UAZ Hunter's ZMZ-409 2.7 four: 94 kW at 4,600 rpm, 209 Nm at 3,900; and the ZMZ-514 2.2 turbo-diesel
-  I4_27: { name: 'ZMZ 2.7', idleRpm: 750, redline: 4800, limiter: 5000, inertia: 0.17, friction: [10, 0.017], bank: 'i4', turbo: 0, sound: 'i6_bmw', pitch: 0.96, mass: 0, cyl: 4,
+  I4_27: { name: 'ZMZ 2.7', idleRpm: 750, redline: 4800, limiter: 5000, inertia: 0.17, friction: [10, 0.017], bank: 'lada', turbo: 0, sound: 'i6_bmw', pitch: 0.96, mass: 0, cyl: 4,
     torque: [[500, 118], [1000, 160], [1500, 178], [2000, 188], [2500, 196], [3000, 202], [3500, 207], [3900, 209], [4300, 204], [4600, 196], [5000, 168], [5300, 120]] },
   D22Z: { name: 'ZMZ 2.2 turbo-diesel', idleRpm: 750, redline: 4000, limiter: 4200, inertia: 0.23, friction: [14, 0.024], bank: 'd4', turbo: 1, sound: 'i6_bmw', pitch: 0.68, mass: 40, cyl: 4, diesel: true,
     torque: [[500, 110], [800, 150], [1000, 190], [1300, 245], [1600, 270], [2400, 270], [2800, 262], [3200, 245], [3600, 222], [4000, 190], [4300, 120]] },
@@ -260,11 +260,11 @@ const ENGINE = {
   I6_57D: { name: 'OM 352 5.7 diesel six', idleRpm: 650, redline: 2800, limiter: 3000, inertia: 0.75, friction: [28, 0.035], bank: 'd6', turbo: 0, sound: 'i6_bmw', pitch: 0.5, mass: 0,
     torque: [[500, 230], [800, 300], [1200, 345], [1600, 363], [2000, 355], [2400, 340], [2800, 320], [3100, 210]] },
   // the Thar's 2.2 mHawk 130: 96 kW at 3,750 rpm, 300 Nm from 1,600 to 2,800 (the turbo comes in from ~1,300)
-  D22: { name: 'mHawk 2.2 turbo-diesel', idleRpm: 800, redline: 4200, limiter: 4400, inertia: 0.24, friction: [16, 0.026], bank: 'd4', turbo: 1, sound: 'i6_bmw', pitch: 0.7, mass: 0, cyl: 4, diesel: true,
+  D22: { name: 'mHawk 2.2 turbo-diesel', idleRpm: 800, redline: 4200, limiter: 4400, inertia: 0.24, friction: [16, 0.026], bank: 'd4c', turbo: 1, sound: 'i6_bmw', pitch: 0.7, mass: 0, cyl: 4, diesel: true,
     torque: [[600, 118], [800, 150], [1000, 185], [1200, 226], [1400, 270], [1600, 300], [2200, 300], [2800, 300], [3200, 284], [3750, 246], [4000, 222], [4400, 150]] },
   // the Thar Roxx's mHawk 2.2 in its four-wheel-drive automatic's tune: 129 kW (175 PS) at 3,500 rpm, 370 Nm from 1,500
   // to 3,000
-  D22R: { name: 'mHawk 2.2 turbo-diesel (175 PS)', idleRpm: 800, redline: 4200, limiter: 4400, inertia: 0.24, friction: [16, 0.026], bank: 'd4', turbo: 1, sound: 'i6_bmw', pitch: 0.7, mass: 0, cyl: 4, diesel: true,
+  D22R: { name: 'mHawk 2.2 turbo-diesel (175 PS)', idleRpm: 800, redline: 4200, limiter: 4400, inertia: 0.24, friction: [16, 0.026], bank: 'd4c', turbo: 1, sound: 'i6_bmw', pitch: 0.7, mass: 0, cyl: 4, diesel: true,
     torque: [[600, 140], [800, 180], [1000, 228], [1200, 284], [1400, 340], [1500, 370], [3000, 370], [3500, 351], [3750, 318], [4000, 282], [4400, 180]] },
   // and the Roxx's mStallion 2.0 turbo-petrol (automatic): 130 kW (177 PS) at 5,000 rpm, 380 Nm from 1,750 to 3,000
   P20R: { name: 'mStallion 2.0 turbo-petrol (177 PS)', idleRpm: 750, redline: 5500, limiter: 5800, inertia: 0.16, friction: [10, 0.017], bank: 'i4', turbo: 2, sound: 'i6_bmw', pitch: 1.02, mass: -20, cyl: 4,
@@ -279,9 +279,9 @@ const ENGINE = {
     torque: [[600, 380], [1000, 480], [1500, 540], [2000, 575], [3000, 610], [4300, 637], [5000, 625], [6000, 557], [6400, 500], [6800, 340]] },
   // the Bronco's 2.7 EcoBoost twin-turbo V6: 246 kW at 5,250 rpm, 563 Nm at 3,100; and the Bronco Raptor's 3.0
   // EcoBoost: 312 kW at 5,750, 597 Nm at 3,500
-  V6_27T: { name: '2.7 EcoBoost V6', idleRpm: 650, redline: 5800, limiter: 6000, inertia: 0.2, friction: [13, 0.019], bank: 'v6', turbo: 2, sound: 'i6_bmw', pitch: 0.92, mass: 0,
+  V6_27T: { name: '2.7 EcoBoost V6', idleRpm: 650, redline: 5800, limiter: 6000, inertia: 0.2, friction: [13, 0.019], bank: 'v6t', turbo: 2, sound: 'i6_bmw', pitch: 0.92, mass: 0,
     torque: [[600, 240], [1000, 330], [1500, 430], [2000, 505], [2500, 545], [3100, 563], [3500, 560], [4000, 540], [4500, 505], [5250, 447], [5800, 395], [6200, 250]] },
-  V6_30T: { name: '3.0 EcoBoost V6', idleRpm: 650, redline: 6200, limiter: 6400, inertia: 0.22, friction: [14, 0.02], bank: 'v6', turbo: 2, sound: 'i6_bmw', pitch: 0.9, mass: 25,
+  V6_30T: { name: '3.0 EcoBoost V6', idleRpm: 650, redline: 6200, limiter: 6400, inertia: 0.22, friction: [14, 0.02], bank: 'v6t', turbo: 2, sound: 'i6_bmw', pitch: 0.9, mass: 25,
     torque: [[600, 260], [1000, 350], [1500, 455], [2000, 540], [2500, 580], [3500, 597], [4000, 592], [4500, 575], [5000, 552], [5750, 518], [6200, 470], [6600, 300]] },
   // the Pajero's 4M41 3.2 DI-D turbo-diesel four: 118 kW at 3,800 rpm, 373 Nm from 2,000; and its 3.8 MIVEC V6 petrol:
   // 184 kW at 6,000, 329 Nm at 2,750
@@ -295,14 +295,14 @@ const ENGINE = {
   // turbo-diesel: 130 kW at 3,400, 450 Nm from 1,600 to 2,400)
   V6_40T: { name: '4.0 VVT-i V6', idleRpm: 650, redline: 5800, limiter: 6100, inertia: 0.21, friction: [13, 0.019], bank: 'v6', turbo: 0, sound: 'i6_bmw', pitch: 0.93, mass: 0, cyl: 6,
     torque: [[600, 215], [1000, 280], [1500, 318], [2000, 342], [2500, 358], [3000, 368], [3600, 378], [4400, 387], [5000, 376], [5600, 353], [5900, 320], [6300, 210]] },
-  D28T: { name: '2.8 D-4D turbo-diesel', idleRpm: 750, redline: 4000, limiter: 4200, inertia: 0.25, friction: [15, 0.025], bank: 'd4', turbo: 1, sound: 'i6_bmw', pitch: 0.7, mass: 25, cyl: 4, diesel: true,
+  D28T: { name: '2.8 D-4D turbo-diesel', idleRpm: 750, redline: 4000, limiter: 4200, inertia: 0.25, friction: [15, 0.025], bank: 'd4c', turbo: 1, sound: 'i6_bmw', pitch: 0.7, mass: 25, cyl: 4, diesel: true,
     torque: [[600, 220], [1000, 330], [1300, 405], [1600, 450], [2400, 450], [2800, 415], [3400, 365], [3800, 310], [4000, 270], [4300, 170]] },
   D32: { name: '3.2 DI-D turbo-diesel', idleRpm: 750, redline: 4000, limiter: 4200, inertia: 0.26, friction: [15, 0.026], bank: 'd4', turbo: 1, sound: 'i6_bmw', pitch: 0.66, mass: 0, cyl: 4, diesel: true,
     torque: [[600, 170], [1000, 260], [1500, 340], [2000, 373], [2500, 373], [3000, 360], [3500, 335], [3800, 310], [4000, 290], [4300, 180]] },
   V6_38M: { name: '3.8 MIVEC V6', idleRpm: 650, redline: 6000, limiter: 6300, inertia: 0.2, friction: [12, 0.018], bank: 'v6', turbo: 0, sound: 'i6_bmw', pitch: 0.94, mass: -30,
     torque: [[600, 200], [1000, 262], [1500, 300], [2000, 318], [2750, 329], [3500, 325], [4500, 312], [5500, 298], [6000, 292], [6400, 250]] },
   // the Ranger Raptor's EcoBlue 2.0 bi-turbo diesel: 157 kW at 3,750 rpm, 500 Nm from 1,750 to 2,000
-  D20BT: { name: 'EcoBlue 2.0 bi-turbo diesel', idleRpm: 750, redline: 4200, limiter: 4400, inertia: 0.2, friction: [14, 0.024], bank: 'd4t', turbo: 2, sound: 'i6_bmw', pitch: 0.72, mass: 0, cyl: 4, diesel: true,
+  D20BT: { name: 'EcoBlue 2.0 bi-turbo diesel', idleRpm: 750, redline: 4200, limiter: 4400, inertia: 0.2, friction: [14, 0.024], bank: 'd4c', turbo: 2, sound: 'i6_bmw', pitch: 0.72, mass: 0, cyl: 4, diesel: true,
     torque: [[600, 230], [1000, 360], [1400, 460], [1750, 500], [2000, 500], [2500, 472], [3000, 445], [3750, 400], [4200, 340], [4500, 200]] },
   // the Ram HD's 6.4 HEMI V8 (the trucks' tune): 306 kW at 5,600 rpm, 582 Nm at 4,000
   V8_64HD: { name: '6.4 HEMI V8', idleRpm: 650, redline: 5800, limiter: 6100, inertia: 0.36, friction: [20, 0.026], bank: 'v8m', turbo: 0, sound: 'v8_muscle', pitch: 0.92, mass: 0, loud: 2.6, bass: 9,
@@ -337,7 +337,7 @@ const ENGINE = {
   // ---- the road cars' (makers' figures): light flywheels, high redlines
   // the M4 CSL's S58 3.0 twin-turbo straight-six: 405 kW at 6,250 rpm, 650 Nm from 2,750 to 5,950; and the M5 CS's
   // S63 4.4 twin-turbo V8: 467 kW at 6,000, 750 Nm from 1,800 to 5,950
-  S58: { name: 'S58 3.0 twin-turbo straight-six', idleRpm: 750, redline: 7200, limiter: 7400, inertia: 0.16, friction: [12, 0.02], bank: 'i6', turbo: 2, sound: 'i6_bmw', pitch: 1, mass: 0, cyl: 6, loud: 1.2, bass: 3,
+  S58: { name: 'S58 3.0 twin-turbo straight-six', idleRpm: 750, redline: 7200, limiter: 7400, inertia: 0.16, friction: [12, 0.02], bank: 'm3', turbo: 2, sound: 'i6_bmw', pitch: 1, mass: 0, cyl: 6, loud: 1.2, bass: 3,
     torque: [[700, 300], [1200, 430], [2000, 590], [2750, 650], [5950, 650], [6250, 619], [6800, 560], [7200, 505], [7600, 300]] },
   S63: { name: 'S63 4.4 twin-turbo V8', idleRpm: 700, redline: 7000, limiter: 7200, inertia: 0.2, friction: [14, 0.022], bank: 'v8s', turbo: 2, sound: 'v8_muscle', pitch: 1, mass: 45, cyl: 8, loud: 1.35, bass: 5,
     torque: [[700, 400], [1200, 560], [1800, 750], [5950, 750], [6500, 668], [7000, 600], [7400, 350]] },
@@ -349,20 +349,20 @@ const ENGINE = {
     torque: [[700, 400], [1200, 570], [1900, 700], [5500, 700], [6250, 657], [6900, 590], [7200, 540], [7600, 300]] },
   // the C8 Stingray's LT2 6.2 pushrod V8 (with the Z51's exhaust): 369 kW at 6,450 rpm, 637 Nm at 5,150; and the Z06's
   // LT6 5.5 flat-plane V8: 499 kW at 8,400, 623 Nm at 6,300
-  LT2: { name: 'LT2 6.2 V8', idleRpm: 650, redline: 6600, limiter: 6800, inertia: 0.22, friction: [16, 0.024], bank: 'v8', turbo: 0, sound: 'v8_muscle', pitch: 1, mass: 0, cyl: 8, loud: 1.4, bass: 6,
+  LT2: { name: 'LT2 6.2 V8', idleRpm: 650, redline: 6600, limiter: 6800, inertia: 0.22, friction: [16, 0.024], bank: 'ls', turbo: 0, sound: 'v8_muscle', pitch: 1, mass: 0, cyl: 8, loud: 1.4, bass: 6,
     torque: [[650, 470], [1500, 560], [2500, 590], [3500, 610], [4500, 630], [5150, 637], [6000, 600], [6450, 546], [6800, 490], [7100, 300]] },
-  LT6: { name: 'LT6 5.5 flat-plane V8', idleRpm: 900, redline: 8600, limiter: 8800, inertia: 0.15, friction: [14, 0.02], bank: 'v6', turbo: 0, sound: 'v8_muscle', pitch: 1, mass: 15, cyl: 8, loud: 1.4, bass: 3,
+  LT6: { name: 'LT6 5.5 flat-plane V8', idleRpm: 900, redline: 8600, limiter: 8800, inertia: 0.15, friction: [14, 0.02], bank: 'fv8', turbo: 0, sound: 'v8_muscle', pitch: 1, mass: 15, cyl: 8, loud: 1.4, bass: 3,
     torque: [[900, 400], [2000, 470], [3000, 510], [4500, 575], [6300, 623], [7500, 612], [8400, 567], [8800, 490], [9100, 300]] },
   // the Huracán LP 610-4's 5.2 V10: 449 kW at 8,250 rpm, 560 Nm at 6,500; and the Performante's: 470 kW at 8,000,
   // 600 Nm at 6,500
-  V10_52: { name: '5.2 V10', idleRpm: 900, redline: 8500, limiter: 8700, inertia: 0.15, friction: [14, 0.021], bank: 'v10', turbo: 0, sound: 'v8_muscle', pitch: 1, mass: 0, cyl: 10, loud: 1.35, bass: 3,
+  V10_52: { name: '5.2 V10', idleRpm: 900, redline: 8500, limiter: 8700, inertia: 0.15, friction: [14, 0.021], bank: 'v10h', turbo: 0, sound: 'v8_muscle', pitch: 1, mass: 0, cyl: 10, loud: 1.35, bass: 3,
     torque: [[900, 400], [2000, 440], [3000, 470], [4000, 500], [5000, 530], [6500, 560], [7500, 548], [8250, 520], [8700, 470], [9000, 300]] },
-  V10_52P: { name: '5.2 V10 (Performante)', idleRpm: 900, redline: 8500, limiter: 8700, inertia: 0.15, friction: [14, 0.021], bank: 'v10', turbo: 0, sound: 'v8_muscle', pitch: 1, mass: 0, cyl: 10, loud: 1.4, bass: 3,
+  V10_52P: { name: '5.2 V10 (Performante)', idleRpm: 900, redline: 8500, limiter: 8700, inertia: 0.15, friction: [14, 0.021], bank: 'v10h', turbo: 0, sound: 'v8_muscle', pitch: 1, mass: 0, cyl: 10, loud: 1.4, bass: 3,
     torque: [[900, 420], [2000, 470], [3000, 505], [4000, 540], [5000, 570], [6500, 600], [7500, 585], [8000, 561], [8700, 490], [9000, 320]] },
   // the E30 M3's S14 2.3 four: 147 kW at 6,750 rpm, 240 Nm at 4,750; and the Sport Evolution's 2.5: 175 kW at 7,000
-  S14: { name: 'S14 2.3 four', idleRpm: 900, redline: 7250, limiter: 7450, inertia: 0.11, friction: [8, 0.014], bank: 'i4', turbo: 0, sound: 'i6_bmw', pitch: 1, mass: 0, cyl: 4, loud: 1.1,
+  S14: { name: 'S14 2.3 four', idleRpm: 900, redline: 7250, limiter: 7450, inertia: 0.11, friction: [8, 0.014], bank: 'i4s', turbo: 0, sound: 'i6_bmw', pitch: 1, mass: 0, cyl: 4, loud: 1.1,
     torque: [[900, 150], [1500, 180], [2500, 205], [3500, 220], [4750, 240], [5500, 236], [6750, 208], [7250, 190], [7600, 110]] },
-  S14E: { name: 'S14 2.5 four (Sport Evolution)', idleRpm: 900, redline: 7500, limiter: 7700, inertia: 0.11, friction: [8, 0.014], bank: 'i4', turbo: 0, sound: 'i6_bmw', pitch: 1, mass: 2, cyl: 4, loud: 1.15,
+  S14E: { name: 'S14 2.5 four (Sport Evolution)', idleRpm: 900, redline: 7500, limiter: 7700, inertia: 0.11, friction: [8, 0.014], bank: 'i4s', turbo: 0, sound: 'i6_bmw', pitch: 1, mass: 2, cyl: 4, loud: 1.15,
     torque: [[900, 160], [1500, 190], [2500, 215], [3500, 230], [4750, 240], [5500, 240], [6500, 238], [7000, 239], [7500, 200], [7900, 110]] },
   // the NSX's C30A 3.0 VTEC V6: 201 kW at 7,100 rpm, 284 Nm at 5,300; and the NSX-R's C32B 3.2: 216 kW at 7,300
   C30A: { name: 'C30A 3.0 VTEC V6', idleRpm: 800, redline: 8000, limiter: 8200, inertia: 0.12, friction: [10, 0.017], bank: 'v6', turbo: 0, sound: 'i6_bmw', pitch: 1, mass: 0, cyl: 6, loud: 1.15,
@@ -377,33 +377,33 @@ const ENGINE = {
     torque: [[900, 170], [1500, 205], [2500, 250], [3000, 320], [3500, 385], [4000, 412], [4500, 405], [5500, 384], [6000, 360], [6500, 300], [6900, 160]] },
   // the R34 GT-R's RB26DETT 2.6 twin-turbo straight-six: 206 kW and 392 Nm on paper (the Japanese makers' gentlemen's
   // agreement), about 235 kW at 6,800 rpm and 440 Nm at 4,400 on a dyno; and the Nismo Z-tune's 2.8: 368 kW, 540 Nm
-  RB26: { name: 'RB26DETT 2.6 twin-turbo straight-six', idleRpm: 900, redline: 8000, limiter: 8200, inertia: 0.15, friction: [11, 0.019], bank: 'i6', turbo: 2, sound: 'i6_bmw', pitch: 1, mass: 0, cyl: 6, loud: 1.2, bass: 2,
+  RB26: { name: 'RB26DETT 2.6 twin-turbo straight-six', idleRpm: 900, redline: 8000, limiter: 8200, inertia: 0.15, friction: [11, 0.019], bank: 'm3', turbo: 2, sound: 'i6_bmw', pitch: 1, mass: 0, cyl: 6, loud: 1.2, bass: 2,
     torque: [[900, 240], [1500, 290], [2500, 360], [3500, 415], [4400, 440], [5000, 432], [6000, 375], [6800, 330], [7500, 285], [8000, 228], [8300, 130]] },
-  RB26Z: { name: 'RB26 2.8 (Nismo Z-tune)', idleRpm: 900, redline: 8000, limiter: 8200, inertia: 0.15, friction: [11, 0.019], bank: 'i6', turbo: 2, sound: 'i6_bmw', pitch: 1, mass: 10, cyl: 6, loud: 1.3, bass: 3,
+  RB26Z: { name: 'RB26 2.8 (Nismo Z-tune)', idleRpm: 900, redline: 8000, limiter: 8200, inertia: 0.15, friction: [11, 0.019], bank: 'm3', turbo: 2, sound: 'i6_bmw', pitch: 1, mass: 10, cyl: 6, loud: 1.3, bass: 3,
     torque: [[900, 250], [1500, 300], [2500, 380], [3500, 470], [4500, 525], [5200, 540], [6000, 535], [6800, 517], [7500, 470], [8000, 400], [8300, 200]] },
   // the R35 GT-R's VR38DETT 3.8 twin-turbo V6 (2008): 357 kW at 6,400 rpm, 588 Nm from 3,200 to 5,200; and the
   // Nismo's (2017): 441 kW at 6,800, 652 Nm
-  VR38: { name: 'VR38DETT 3.8 twin-turbo V6', idleRpm: 750, redline: 7000, limiter: 7200, inertia: 0.18, friction: [13, 0.021], bank: 'v6', turbo: 2, sound: 'i6_bmw', pitch: 1, mass: 0, cyl: 6, loud: 1.25, bass: 3,
+  VR38: { name: 'VR38DETT 3.8 twin-turbo V6', idleRpm: 750, redline: 7000, limiter: 7200, inertia: 0.18, friction: [13, 0.021], bank: 'v6t', turbo: 2, sound: 'i6_bmw', pitch: 1, mass: 0, cyl: 6, loud: 1.25, bass: 3,
     torque: [[750, 300], [1500, 420], [2500, 540], [3200, 588], [5200, 588], [6000, 565], [6400, 533], [6800, 480], [7200, 300]] },
-  VR38N: { name: 'VR38DETT (Nismo)', idleRpm: 750, redline: 7100, limiter: 7300, inertia: 0.18, friction: [13, 0.021], bank: 'v6', turbo: 2, sound: 'i6_bmw', pitch: 1, mass: 0, cyl: 6, loud: 1.3, bass: 3,
+  VR38N: { name: 'VR38DETT (Nismo)', idleRpm: 750, redline: 7100, limiter: 7300, inertia: 0.18, friction: [13, 0.021], bank: 'v6t', turbo: 2, sound: 'i6_bmw', pitch: 1, mass: 0, cyl: 6, loud: 1.3, bass: 3,
     torque: [[750, 320], [1500, 450], [2500, 580], [3600, 652], [5600, 652], [6400, 640], [6800, 619], [7100, 560], [7400, 320]] },
   // the FD RX-7's 13B-REW twin-rotor Wankel with sequential twin turbos: 188 kW at 6,500 rpm, 294 Nm at 5,000 (a twin
   // rotor fires as often as a four); and the Cosmo's 20B-REW three-rotor: 206 kW, 403 Nm at 1,800 (as a six)
-  R13B: { name: '13B-REW twin-rotor (sequential turbos)', idleRpm: 850, redline: 8000, limiter: 8200, inertia: 0.11, friction: [11, 0.02], bank: 'i4', turbo: 2, sound: 'i6_bmw', pitch: 1, mass: 0, cyl: 4, loud: 1.15,
+  R13B: { name: '13B-REW twin-rotor (sequential turbos)', idleRpm: 850, redline: 8000, limiter: 8200, inertia: 0.11, friction: [11, 0.02], bank: 'i4s', turbo: 2, sound: 'i6_bmw', pitch: 1, mass: 0, cyl: 4, loud: 1.15,
     torque: [[850, 140], [1500, 170], [2500, 240], [3500, 270], [4500, 280], [5000, 294], [6000, 290], [6500, 276], [7500, 230], [8000, 200], [8300, 100]] },
-  R20B: { name: '20B-REW three-rotor', idleRpm: 850, redline: 8000, limiter: 8200, inertia: 0.13, friction: [13, 0.022], bank: 'i4', turbo: 2, sound: 'i6_bmw', pitch: 1, mass: 30, cyl: 6, loud: 1.25,
+  R20B: { name: '20B-REW three-rotor', idleRpm: 850, redline: 8000, limiter: 8200, inertia: 0.13, friction: [13, 0.022], bank: 'i4s', turbo: 2, sound: 'i6_bmw', pitch: 1, mass: 30, cyl: 6, loud: 1.25,
     torque: [[850, 200], [1500, 330], [1800, 403], [3000, 400], [4500, 380], [5500, 340], [6500, 302], [7500, 250], [8000, 200], [8300, 100]] },
   // the Senna's M840TR 4.0 twin-turbo flat-plane V8: 588 kW at 7,250 rpm, 800 Nm from 5,500 to 6,700; and the Senna
   // GTR's: 607 kW
-  M840TR: { name: 'M840TR 4.0 twin-turbo V8', idleRpm: 900, redline: 8250, limiter: 8450, inertia: 0.15, friction: [14, 0.021], bank: 'v6', turbo: 2, sound: 'v8_muscle', pitch: 1, mass: 0, cyl: 8, loud: 1.45, bass: 4,
+  M840TR: { name: 'M840TR 4.0 twin-turbo V8', idleRpm: 900, redline: 8250, limiter: 8450, inertia: 0.15, friction: [14, 0.021], bank: 'fv8', turbo: 2, sound: 'v8_muscle', pitch: 1, mass: 0, cyl: 8, loud: 1.45, bass: 4,
     torque: [[900, 380], [1500, 420], [2500, 560], [3500, 680], [4500, 760], [5500, 800], [6700, 800], [7250, 774], [7750, 700], [8250, 610], [8500, 350]] },
-  M840TRG: { name: 'M840TR 4.0 twin-turbo V8 (Senna GTR)', idleRpm: 900, redline: 8250, limiter: 8450, inertia: 0.15, friction: [14, 0.021], bank: 'v6', turbo: 2, sound: 'v8_muscle', pitch: 1, mass: 0, cyl: 8, loud: 1.5, bass: 4,
+  M840TRG: { name: 'M840TR 4.0 twin-turbo V8 (Senna GTR)', idleRpm: 900, redline: 8250, limiter: 8450, inertia: 0.15, friction: [14, 0.021], bank: 'fv8', turbo: 2, sound: 'v8_muscle', pitch: 1, mass: 0, cyl: 8, loud: 1.5, bass: 4,
     torque: [[900, 380], [1500, 420], [2500, 560], [3500, 680], [4500, 760], [5500, 800], [7250, 800], [7750, 725], [8250, 640], [8500, 360]] },
   // the Impreza STi's EJ20 2.0 turbo boxer four: 206 kW at 6,500 rpm, 353 Nm at 4,000; and the 22B's EJ22 2.2: 206 kW
   // at 6,000, 363 Nm at 3,200
-  EJ20: { name: 'EJ20 2.0 turbo boxer four', idleRpm: 850, redline: 7500, limiter: 7700, inertia: 0.13, friction: [10, 0.017], bank: 'i4', turbo: 2, sound: 'i6_bmw', pitch: 1, mass: 0, cyl: 4, loud: 1.2, bass: 2,
+  EJ20: { name: 'EJ20 2.0 turbo boxer four', idleRpm: 850, redline: 7500, limiter: 7700, inertia: 0.13, friction: [10, 0.017], bank: 'box4', turbo: 2, sound: 'i6_bmw', pitch: 1, mass: 0, cyl: 4, loud: 1.2, bass: 2,
     torque: [[850, 140], [1500, 170], [2500, 250], [3000, 300], [4000, 353], [5000, 345], [6500, 302], [7000, 280], [7500, 240], [7900, 130]] },
-  EJ22: { name: 'EJ22 2.2 turbo boxer four (22B)', idleRpm: 850, redline: 7200, limiter: 7400, inertia: 0.14, friction: [10, 0.018], bank: 'i4', turbo: 2, sound: 'i6_bmw', pitch: 1, mass: 5, cyl: 4, loud: 1.25, bass: 2,
+  EJ22: { name: 'EJ22 2.2 turbo boxer four (22B)', idleRpm: 850, redline: 7200, limiter: 7400, inertia: 0.14, friction: [10, 0.018], bank: 'box4', turbo: 2, sound: 'i6_bmw', pitch: 1, mass: 5, cyl: 4, loud: 1.25, bass: 2,
     torque: [[850, 160], [1500, 200], [2500, 300], [3200, 363], [4500, 355], [5500, 340], [6000, 328], [6800, 280], [7300, 140]] },
   // the Supra's 2JZ-GTE 3.0 twin-turbo straight-six (export): 239 kW at 5,600 rpm, 427 Nm at 4,000; and a big
   // single-turbo conversion on the stock block, the tuners' favourite: about 600 kW
@@ -419,9 +419,9 @@ const ENGINE = {
     torque: [[650, 400], [1000, 520], [1500, 690], [1750, 760], [5250, 760], [5500, 729], [6000, 640], [6500, 560], [6800, 300]] },
   M279: { name: 'M279 6.0 twin-turbo V12', idleRpm: 600, redline: 6000, limiter: 6200, inertia: 0.3, friction: [20, 0.028], bank: 'v8s', turbo: 2, sound: 'v8_muscle', pitch: 1, mass: 90, cyl: 12, loud: 1.4, bass: 6,
     torque: [[600, 500], [1000, 700], [1500, 900], [2300, 1000], [4300, 1000], [5100, 867], [5600, 760], [6000, 600], [6300, 320]] },
-  JZ2: { name: '2JZ-GTE 3.0 twin-turbo straight-six', idleRpm: 750, redline: 6800, limiter: 7000, inertia: 0.17, friction: [12, 0.02], bank: 'i6', turbo: 2, sound: 'i6_bmw', pitch: 1, mass: 0, cyl: 6, loud: 1.2, bass: 3,
+  JZ2: { name: '2JZ-GTE 3.0 twin-turbo straight-six', idleRpm: 750, redline: 6800, limiter: 7000, inertia: 0.17, friction: [12, 0.02], bank: 'm3', turbo: 2, sound: 'i6_bmw', pitch: 1, mass: 0, cyl: 6, loud: 1.2, bass: 3,
     torque: [[750, 220], [1500, 280], [2500, 360], [3500, 410], [4000, 427], [4800, 425], [5600, 407], [6200, 370], [6800, 320], [7100, 160]] },
-  JZ2S: { name: '2JZ single-turbo conversion', idleRpm: 800, redline: 7800, limiter: 8000, inertia: 0.17, friction: [12, 0.02], bank: 'i6', turbo: 2, sound: 'i6_bmw', pitch: 1, mass: 15, cyl: 6, loud: 1.4, bass: 4,
+  JZ2S: { name: '2JZ single-turbo conversion', idleRpm: 800, redline: 7800, limiter: 8000, inertia: 0.17, friction: [12, 0.02], bank: 'm3', turbo: 2, sound: 'i6_bmw', pitch: 1, mass: 15, cyl: 6, loud: 1.4, bass: 4,
     torque: [[800, 220], [2000, 300], [3000, 450], [4000, 700], [5000, 880], [5500, 900], [6500, 880], [7200, 800], [7800, 700], [8200, 350]] },
 };
 /** The same engine tuned: more torque (k) above idle, a little more revs (for a diesel: more fuel, more boost); a

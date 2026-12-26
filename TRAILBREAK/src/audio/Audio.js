@@ -1,8 +1,11 @@
 // Sound: each truck's own kind of engine, rebuilt a firing at a time from real recordings (audio/engine-worklet.js,
 // banks from tools/sounds), and synthesised tyre roll on each surface, wheelspin, mud (squelching, clods slapping the
-// arches), stones pinging off the underbody, water, wind, suspension knocks
-// and bangs, the winch motor and a quiet forest. Other players' engines play from where their trucks are. Without
+// arches), stones pinging off the underbody, water, wind, the winch motor and a quiet forest. Strikes, crashes, scrapes, glass
+// and breaking things are recordings (audio/Contacts.js). From the driver's seat what is outside comes through the cabin; outside,
+// the open air answers a little. Other players' engines play from where their trucks are. Without
 // AudioWorklet (or a bank) the engine falls back to recorded loops crossfaded by rpm and throttle.
+
+import { Contacts } from './Contacts.js';
 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 
@@ -93,19 +96,19 @@ async function fetchBank(name) {
 }
 
 /** Cylinders of the engine each bank was recorded from (for the starter's compression strokes). */
-const BANK_CYL = { v6: 6, i6: 6, d6: 6, d6m: 6, v8: 8, v8m: 8, v8s: 8, d8: 8, i4: 4, d4: 4, d4t: 4, v10: 10, f6: 6 };
+const BANK_CYL = { v6: 6, v6t: 6, i6: 6, m3: 6, d6: 6, d6m: 6, v8: 8, v8m: 8, v8s: 8, ls: 8, fv8: 8, d8: 8, i4: 4, i4s: 4, box4: 4, flat4: 4, lada: 4, d4: 4, d4c: 4, v10: 10, v10h: 10, f6: 6 };
 
 /**
  * One engine from a bank: the worklet node, steered by rpm, load and a loudness, through a low-pass that opens with
- * the revs (the note is in the firings' harmonics, below a kilohertz or two; above them the recordings and the
- * overlapping firings leave a hiss that, flat out, sounded like noise rather than an engine). A big engine is louder
+ * the revs and the throttle (the note is in the firings' harmonics; what hiss is left over them, now that the recordings are
+ * cleaned of it cycle by cycle, is kept back at idle, but for a diesel's, whose clatter it is). A big engine is louder
  * (cfg.loud) and has more of its low end (cfg.bass, dB on a shelf under 140 Hz: a V8's firings thump, a big diesel
  * rumbles). The last gain is the gear changes': the throttle shut for a moment as the next gear goes in.
  */
 class GrainVoice {
   constructor(audio, bank, out, cfg) {
     const ctx = audio.ctx;
-    this.ctx = ctx; this.grain = true; this.loud = cfg.loud || 1;
+    this.ctx = ctx; this.grain = true; this.loud = cfg.loud || 1; this.diesel = !!cfg.diesel;
     this.node = new AudioWorkletNode(ctx, 'tb-engine', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1], processorOptions: { bank, config: cfg } });
     this.rpm = this.node.parameters.get('rpm'); this.load = this.node.parameters.get('load'); this.gain = this.node.parameters.get('gain');
     this.bass = ctx.createBiquadFilter(); this.bass.type = 'lowshelf'; this.bass.frequency.value = 140; this.bass.gain.value = cfg.bass || 0;
@@ -127,14 +130,14 @@ class GrainVoice {
     const rn = clamp((rpm - idle) / Math.max(1, red - idle), 0, 1.2);
     // louder with revs and with load: pulling hard is twice as loud as the overrun at the same revs (the throttle
     // opened is heard at once, before the revs climb), and brighter (the roar of the intake and the exhaust open):
-    // about 13 dB from idling to flat out at the redline
-    const L = clamp(load, 0, 1), loud = (0.55 + 0.45 * Math.pow(rn, 0.8)) * (0.5 + 0.5 * L);
+    // about 15 dB from idling to flat out at the redline
+    const L = clamp(load, 0, 1), loud = (0.42 + 0.58 * Math.pow(rn, 0.8)) * (0.45 + 0.55 * L);
     // (the revs a little smoothed: a truck's wheels hopping over ruts and rocks shook them a dozen times a second, a
     // flutter in the note no flywheel lets through)
     glide(this.rpm, rpm, t, 0.045);
     glide(this.load, L, t, 0.03);
-    glide(this.gain, 3.8 * this.loud * loud * vol, t, 0.05);
-    glide(this.tone.frequency, 1200 + 0.45 * rpm + 1300 * L, t, 0.05);
+    glide(this.gain, 2.9 * this.loud * loud * vol, t, 0.05);
+    glide(this.tone.frequency, this.diesel ? 3200 + 0.6 * rpm + 1500 * L : 1300 + 0.6 * rpm + 2600 * L, t, 0.05);
   }
 
   stop() {
@@ -216,6 +219,17 @@ class ElectricVoice {
   }
 }
 
+/** The open air's answer to a sound: the ground and what stands about give a few faint early copies of it back, then a short dying wash. */
+function openAir(ctx) {
+  const sr = ctx.sampleRate, n = Math.floor(sr * 0.8), b = ctx.createBuffer(2, n, sr);
+  for (let c = 0; c < 2; c++) {
+    const d = b.getChannelData(c); let lp = 0;
+    for (let i = 0; i < n; i++) { const t = i / sr; lp += ((Math.random() * 2 - 1) - lp) * (0.28 * Math.exp(-t * 3) + 0.04); d[i] = t < 0.03 ? 0 : lp * 0.05 * Math.exp(-t * 8.5); }
+    for (const [ms, a] of [[7, 0.22], [13, 0.13], [23, 0.1], [37, 0.08], [58, 0.06], [83, 0.045]]) { const i = Math.floor((ms + c * 2.3 + Math.random() * 1.5) * sr / 1000); for (let k = 0; k < 6; k++) d[i + k] += a * [0.2, 0.5, 0.7, 0.5, 0.3, 0.1][k] * 0.5; }
+  }
+  return b;
+}
+
 /** A looping noise through a filter, with a gain. */
 function noiseVoice(ctx, buf, out, type, freq, q = 0.8) {
   const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
@@ -254,19 +268,29 @@ export class Audio {
     // a browser that wouldn't resume the sound by itself (coming back to the tab) does on the next touch or key
     const wake = () => { if (ctx.state !== 'running' && !document.hidden) ctx.resume().catch(() => {}); };
     addEventListener('pointerdown', wake, true); addEventListener('keydown', wake, true);
-    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
-    this.master.connect(comp).connect(ctx.destination);
+    // (evened out a little, so that a crash over a big engine at full throttle still stands out of it; then held under full scale)
+    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -13; comp.ratio.value = 3; comp.attack.value = 0.006; comp.release.value = 0.2;
+    const top = ctx.createDynamicsCompressor(); top.threshold.value = -2.5; top.knee.value = 2; top.ratio.value = 20; top.attack.value = 0.001; top.release.value = 0.08;
+    this.master.connect(comp).connect(top).connect(ctx.destination);
     this.white = noiseBuffer(ctx, 2, 'white');
     this.pink = noiseBuffer(ctx, 3, 'pink');
     this.brown = noiseBuffer(ctx, 3, 'brown');
-    this.engineBus = ctx.createGain(); this.engineBus.gain.value = 0.55; this.engineBus.connect(this.master);
+    // what is outside the truck: as it is from outside, through the glass and the doors from the driver's seat (its highs
+    // kept out, its low end drumming in the cabin: update), and from outside a little of it back from the open air
+    this.outside = ctx.createGain(); this.shut = ctx.createBiquadFilter(); this.shut.type = 'lowpass'; this.shut.frequency.value = 18000; this.shut.Q.value = 0.5;
+    this.boom = ctx.createBiquadFilter(); this.boom.type = 'peaking'; this.boom.frequency.value = 95; this.boom.Q.value = 0.9; this.boom.gain.value = 0;
+    this.outside.connect(this.shut).connect(this.boom).connect(this.master);
+    this.air0 = ctx.createConvolver(); this.air0.normalize = false; this.air0.buffer = openAir(ctx); this.airG = ctx.createGain(); this.airG.gain.value = 0.5; this.air0.connect(this.airG).connect(this.master);
+    this.engineBus = ctx.createGain(); this.engineBus.gain.value = 0.44; this.engineBus.connect(this.outside);
+    this.engineAir = ctx.createGain(); this.engineAir.gain.value = 0.22; this.engineBus.connect(this.engineAir).connect(this.air0);
+    this.contacts = new Contacts(ctx, this.master, this.air0); this.contacts.load().catch((e) => console.warn('strikes and scrapes:', e));
     // tyres, surfaces, water, wind
-    this.roll = noiseVoice(ctx, this.pink, this.master, 'bandpass', 500, 0.7);
-    this.crunch = noiseVoice(ctx, this.white, this.master, 'bandpass', 2600, 1.2);
-    this.slip = noiseVoice(ctx, this.white, this.master, 'bandpass', 1400, 1.4);
-    this.squelch = noiseVoice(ctx, this.brown, this.master, 'lowpass', 280, 2.5);
-    this.water = noiseVoice(ctx, this.pink, this.master, 'bandpass', 900, 0.6);
-    this.wind = noiseVoice(ctx, this.pink, this.master, 'lowpass', 600, 0.5);
+    this.roll = noiseVoice(ctx, this.pink, this.outside, 'bandpass', 500, 0.7);
+    this.crunch = noiseVoice(ctx, this.white, this.outside, 'bandpass', 2600, 1.2);
+    this.slip = noiseVoice(ctx, this.white, this.outside, 'bandpass', 1400, 1.4);
+    this.squelch = noiseVoice(ctx, this.brown, this.outside, 'lowpass', 280, 2.5);
+    this.water = noiseVoice(ctx, this.pink, this.outside, 'bandpass', 900, 0.6);
+    this.wind = noiseVoice(ctx, this.pink, this.outside, 'lowpass', 600, 0.5);
     // rain (rainK, 0 to 1: Game sets it, and cab, whether we hear it from the driver's seat): its hiss on the ground
     // all about, and its drumming on the roof
     this.rainHiss = noiseVoice(ctx, this.pink, this.master, 'highpass', 1200, 0.4);
@@ -277,7 +301,7 @@ export class Audio {
     this.rattle = noiseVoice(ctx, this.pink, this.master, 'bandpass', 1100, 1.4);
     this.shake = 0; this.suspPrev = null;
     // the tyres on wet ground (wetK, Game's: it lingers after the rain): the hiss of the water they lift off it
-    this.swish = noiseVoice(ctx, this.pink, this.master, 'bandpass', 2400, 0.5);
+    this.swish = noiseVoice(ctx, this.pink, this.outside, 'bandpass', 2400, 0.5);
     this.wetK = 0;
     // a river running near by (riverK, 0 to 1, Game's: how fast its water runs and how near): its rush and babble over
     // the stones, brighter the faster; and where it runs fast and rough, white water, a low roar under it (roarK)
@@ -315,7 +339,7 @@ export class Audio {
     this.turboGain.connect(this.master);
     this.turboOsc.start(); this.turboOsc2.start();
     this.turboAir = noiseVoice(ctx, this.pink, this.master, 'bandpass', 2500, 1.1);
-    this.boost = 0;
+    this.boost = 0; this.lifted = 0;
     // the gearbox and transfer case singing under load (straight-cut reverse and low range louder)
     this.whineOsc = ctx.createOscillator(); this.whineOsc.type = 'triangle'; this.whineOsc.frequency.value = 400;
     this.whineF = ctx.createBiquadFilter(); this.whineF.type = 'bandpass'; this.whineF.frequency.value = 700; this.whineF.Q.value = 1.4;
@@ -328,7 +352,7 @@ export class Audio {
     this.humOsc = ctx.createOscillator(); this.humOsc.type = 'triangle'; this.humOsc.frequency.value = 120;
     const hf = ctx.createBiquadFilter(); hf.type = 'bandpass'; hf.frequency.value = 300; hf.Q.value = 0.8;
     this.humGain = ctx.createGain(); this.humGain.gain.value = 0;
-    this.humOsc.connect(hf).connect(this.humGain).connect(this.master);
+    this.humOsc.connect(hf).connect(this.humGain).connect(this.outside);
     this.humOsc.start();
     // forest ambience
     this.forest = noiseVoice(ctx, this.pink, this.master, 'highpass', 2500, 0.3);
@@ -389,7 +413,7 @@ export class Audio {
     if (spec.engine?.electric) return new ElectricVoice(this, out);
     if (spec.engineBank && await this.grainsReady) {
       const bank = await this.loadBank(spec.engineBank).catch((e) => { console.warn('engine bank', spec.engineBank, e); return null; });
-      if (bank) return new GrainVoice(this, bank, out, { idle: spec.engine.idleRpm, cyl: spec.engine.cyl || 0, loud: spec.engineLoud || 1, bass: spec.engineBass || 0 });
+      if (bank) return new GrainVoice(this, bank, out, { idle: spec.engine.idleRpm, cyl: spec.engine.cyl || 0, loud: spec.engineLoud || 1, bass: spec.engineBass || 0, diesel: !!spec.engine.diesel || spec.engineBank[0] === 'd' });
     }
     const set = await this.loadSet(spec.engineSound).catch(() => null);
     return set ? new EngineVoice(this, set, out, spec.soundPitch || 1) : null;
@@ -433,6 +457,12 @@ export class Audio {
     src.start(t, Math.random() * (buf.duration - len - 0.1)); src.stop(t + len + 0.03);
   }
 
+  /** Something struck (audio/Contacts.js strikeOf: 'car', 'stone', 'wood', 'beast' ...) at v m/s. */
+  strike(kind, v) { if (!this.ctx) return; if (!this.contacts.strike(kind, v)) { this.bang(Math.min(1, v / 9), true); if (v > 4) this.bang(Math.min(1, v / 14), false); } }
+
+  /** Glass gone: 2 the windows, 1 the windscreen cracked, 0.5 a lamp. */
+  glass(how) { if (this.ctx) this.contacts.glass(how); }
+
   bang(strength, low = true) {
     if (!this.ctx || strength < 0.05) return;
     const ctx = this.ctx, t = ctx.currentTime;
@@ -459,7 +489,7 @@ export class Audio {
       const g = ctx.createGain();
       g.gain.setValueAtTime(0, t + at); g.gain.linearRampToValueAtTime(gain, t + at + attack);
       g.gain.exponentialRampToValueAtTime(0.0008, t + at + len);
-      src.connect(f).connect(g).connect(this.master);
+      src.connect(f).connect(g).connect(this.outside);
       src.start(t + at, Math.random() * 1.5); src.stop(t + at + len + 0.05);
     };
     // the clunk of the next gear (and the driveline taking up its slack)
@@ -494,7 +524,7 @@ export class Audio {
       const g = ctx.createGain(), a = (low ? 0.6 : 0.32) * (0.4 + 0.6 * k) * (0.6 + 0.4 * big) * vol * (0.6 + 0.4 * Math.random());
       g.gain.setValueAtTime(0, t + at); g.gain.linearRampToValueAtTime(a, t + at + 0.0015);
       g.gain.exponentialRampToValueAtTime(0.0008, t + at + (low ? 0.09 : 0.03));
-      src.connect(f).connect(g).connect(this.master);
+      src.connect(f).connect(g).connect(this.outside);
       src.start(t + at, Math.random() * 1.5); src.stop(t + at + 0.15);
     }
   }
@@ -505,8 +535,8 @@ export class Audio {
    * (a water drum's dull knock). vol: 0..1, by how hard and how near.
    */
   breakSound(kind, vol, fall = 0) {
-    if (!this.ctx || vol < 0.02) return;
-    const ctx = this.ctx, t = ctx.currentTime, v = Math.min(1, vol);
+    if (!this.ctx || vol < 0.02 || (this.contacts.breaking(kind, Math.min(1, vol), fall) && kind !== 'metal')) return;
+    const ctx = this.ctx, t = ctx.currentTime, v = Math.min(1, vol) * (this.contacts.map ? 0.5 : 1);        // (a drum's ring, under the recorded blow)
     const burst = (buf, type, freq, q, gain, at, len, attack = 0.004) => {
       const src = ctx.createBufferSource(); src.buffer = buf;
       const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
@@ -543,8 +573,7 @@ export class Audio {
 
   /** The engine dies: a cough and a shudder. */
   stall() {
-    this.bang(0.7, true);
-    setTimeout(() => this.bang(0.4, true), 160);
+    if (this.contacts?.strike('stop', 3)) setTimeout(() => this.contacts.strike('stop', 1.8), 170); else { this.bang(0.7, true); setTimeout(() => this.bang(0.4, true), 160); }
   }
 
   /** A start-light beep (the countdown, a gate passed). */
@@ -668,6 +697,8 @@ export class Audio {
       const rr = dtr.rpm / idle;
       const want = T && dtr.running ? clamp((this.loadS - 0.2) / 0.7, 0, 1) * clamp((rr - 1.4) / 2.0, 0, 1) : 0;
       this.boost += (want - this.boost) * Math.min(1, dt / (want > this.boost ? (T === 1 ? 0.8 : 0.5) : 0.4));
+      // (a petrol turbo let off in the middle of a pull: the valve blows the boost off, a sneeze of air)
+      this.lifted -= dt; if (T === 2 && !e.diesel && (v.pedalThrottle ?? 1) < 0.12 && this.boost > 0.45 && this.lifted <= 0) { this.lifted = 0.8; this.grain(this.white, 'bandpass', 4200, 1700, 1.1, 0.16 * this.boost * (this.cab ? 0.6 : 1), 0.32); }
       const shaft = 0.12 + 0.88 * Math.sqrt(this.boost);
       const fW = (T === 2 ? 3000 : 2000) + shaft * (T === 2 ? 4500 : 3000);
       glide(this.turboOsc.frequency, fW, t, 0.05); glide(this.turboOsc2.frequency, fW * 1.52, t, 0.05);
@@ -738,7 +769,7 @@ export class Audio {
       glide(this.swish.f.frequency, 1600 + speed * 40, t, 0.15);
       glide(this.roll.g.gain, roll * 0.22, t);
       glide(this.roll.f.frequency, 250 + speed * 18, t);
-      glide(this.crunch.g.gain, crunch * 0.09, t);
+      glide(this.crunch.g.gain, crunch * (this.contacts.map ? 0.025 : 0.09), t);          // (under the recorded gravel: Contacts)
       glide(this.slip.g.gain, slip * 0.16, t);
       // (under the squelches, the steady slosh of the mud round the tyres)
       glide(this.squelch.g.gain, mud * 0.15, t, 0.08);
@@ -756,10 +787,14 @@ export class Audio {
       glide(this.drum.g.gain, this.shake * (this.cab ? 0.2 : 0.1), t, 0.06);
       glide(this.drum.f.frequency, 90 + speed * 3, t, 0.1);
       glide(this.rattle.g.gain, this.shake * (this.cab ? 0.05 : 0.02), t, 0.06);
-      // knocks: hull scrapes and impacts, hard landings
+      // what it strikes and scrapes (recordings: audio/Contacts.js; until they are in, or without them, a dull knock)
+      const rx = camera.matrixWorld.elements[0], rz = camera.matrixWorld.elements[2], sx = rx * v.left.x + rz * v.left.z, sz = rx * v.fwd.x + rz * v.fwd.z;
+      this.contacts.cab = this.cab; this.contacts.frame(dt, v, (x, z) => clamp((sx * x + sz * z) * 0.3, -0.7, 0.7), crunch);
       this.thumpCool -= dt;
-      const hit = Math.max(v.hullContact || 0, v.impact || 0);
-      if (hit > 0.15 && this.thumpCool <= 0) { this.bang(Math.min(1, hit), true); if (hit > 0.6) this.bang(hit * 0.6, false); this.thumpCool = 0.18; }
+      if (!this.contacts.map) {
+        const hit = Math.max(v.hullContact || 0, v.impact || 0);
+        if (hit > 0.15 && this.thumpCool <= 0) { this.bang(Math.min(1, hit), true); if (hit > 0.6) this.bang(hit * 0.6, false); this.thumpCool = 0.18; }
+      } else if ((v.feel?.bump || 0) > 0.3 && this.thumpCool <= 0) { this.contacts.strike('tyre', 1.5 + 4 * v.feel.bump); this.thumpCool = 0.22; }     // (a tyre into an edge)
       v.impact = 0;
       // winch
       const W = v.winch;
@@ -767,6 +802,13 @@ export class Audio {
       glide(this.winchGain.gain, run ? 0.05 + 0.04 * Math.min(1, W.tension / 40000) : 0, t, 0.05);
       glide(this.winchOsc.frequency, run ? (W.motor > 0 ? 150 - 50 * Math.min(1, W.tension / v.spec.winch.stallPull) : 170) : 100, t, 0.08);
     }
+    // in the driver's seat: the doors and the glass between (the windows gone, much less)
+    const open = (v?.damage?.glass || 0) >= 2;
+    glide(this.shut.frequency, this.cab ? (open ? 5200 : 1700) : 18000, t, 0.12); glide(this.boom.gain, this.cab ? 5 : 0, t, 0.12); 
+    // (a hard blow drowns the rest for a moment)
+    this.duck = Math.max((this.duck || 0) * Math.exp(-dt / 0.35), this.contacts.blow > 0.35 ? Math.min(1, this.contacts.blow) : 0); this.contacts.blow = 0;
+    glide(this.outside.gain, (this.cab ? (open ? 0.95 : 0.82) : 1) * (1 - 0.55 * this.duck), t, this.duck > 0.3 ? 0.02 : 0.12);
+    glide(this.airG.gain, this.cab ? 0.05 : 0.5, t, 0.12);
     // rain: the hiss louder the harder it falls, in the cab muffled under the drumming on the roof
     glide(this.rainHiss.g.gain, this.rainK * (this.cab ? 0.03 : 0.11), t, 0.3);
     glide(this.rainRoof.g.gain, this.rainK * (this.cab ? 0.09 : 0.015), t, 0.3);

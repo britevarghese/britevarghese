@@ -141,6 +141,25 @@ const _rut = new Float64Array(2 * RUT_N + 1);
 // digressive valving every modern damper has, so that a sharp bump is let through to the spring and not to the body
 const DAMP_KNEE = 0.25, FAST_BUMP = 0.45, FAST_REBOUND = 0.6;
 
+/**
+ * What a truck strikes and rubs against, as the ear needs it (audio/Contacts.js): each new contact with how fast it came
+ * together (hits), and what goes on touching with how hard and how fast it slides, by what it is (rubs: N s and N m, over
+ * the time since they were last taken). kind: the ground's name, 'wood' (a trunk), 'stone' (a wall), 'post' (what gives
+ * way), 'car', 'stop' (the springs out of travel); low: 0 the body, 1 its underside, 2 an axle.
+ */
+class Touch {
+  constructor() { this.hits = []; this.rubs = new Map(); this.last = new Map(); }
+  at(key, kind, low, close, F, slide, p, time) {
+    const was = this.last.get(key); this.last.set(key, time);
+    if ((was === undefined || time - was > 0.12 || time < was) && close > 0.35 && this.hits.length < 24) this.hits.push({ kind, low, v: close, x: p.x, y: p.y ?? 0, z: p.z ?? 0 });
+    const id = low === 2 ? `${kind}_` : low ? `${kind}-` : kind; let r = this.rubs.get(id); if (!r) this.rubs.set(id, r = { kind, low, J: 0, W: 0, x: 0 });
+    r.J += F * PHYS_DT; r.W += F * slide * PHYS_DT; r.x = p.x;
+    if (this.last.size > 160) this.last.clear();
+  }
+  /** Heard: start again. */
+  clear() { this.hits.length = 0; for (const r of this.rubs.values()) r.J = r.W = 0; }
+}
+
 export class Vehicle {
   constructor(spec) {
     this.spec = spec;
@@ -277,6 +296,7 @@ export class Vehicle {
       const ys = b.pts === 'bottom' ? -1 : b.pts === 'top' ? 1 : 0;
       if (ys) for (const [sx, sz] of [[0, -1], [0, 1], [-1, 0], [1, 0], [0, 0], [0.5, 0.5], [-0.5, 0.5], [0.5, -0.5], [-0.5, -0.5]]) this.hullPoints.push(new V3(c.x + sx * h.x, c.y + ys * h.y, c.z + sz * h.z));
     });
+    this.bellyY = Math.min(...this.hullPoints.map((p) => p.y)) + 0.15;      // (points under this: its underside)
     this.hullFriction = spec.hullFriction ?? 1;
     // spheres approximating the hull, for other trucks to collide with
     this.hullSpheres = [];
@@ -308,6 +328,7 @@ export class Vehicle {
     this.knock = 0;                // how fast the body or an axle struck the ground this step (closing speed, m/s)
     this.knockPeak = 0;            // the hardest since the game last read it (and zeroed it)
     this.impact = 0;
+    this.touch = new Touch();      // what it strikes and rubs against, for the ear (audio/Contacts.js)
     // what the driver feels (see feelStep): the steering wheel's kick (N m at the rim, + = pulls left), the shake of
     // the ground through the tyres (0..1+), the buzz of a rough surface, the judder of tyres spinning in mud, hard hits
     this.feel = { kick: 0, rough: 0, texture: 0, judder: 0, bump: 0 };
@@ -1127,6 +1148,7 @@ export class Vehicle {
           _a.copy(u).scale(-Fl);
           this.applyForce(_a, _q);
           this.hullContact = Math.max(this.hullContact, Fl < 0 ? -Fl / 4e4 : 0);
+          if (Fl < 0) this.touch.at(`s${corner}`, 'stop', 1, zv, -Fl, 0, _p, this.time);
         }
       }
       // geometric roll moment of the beam
@@ -1278,6 +1300,7 @@ export class Vehicle {
     this.pointVel(p, _v);
     const vn = _v.dot(n);
     this.lastClose = -vn;                                              // closing speed (for damage)
+    this.lastSlide = 0;                                                // and how fast it slides along it (for the ear)
     let Fn = k * pen - c * vn;
     if (Fn <= 0) return 0;
     Fn = Math.min(Fn, k * 0.5);                                         // cap a deep overlap
@@ -1285,7 +1308,7 @@ export class Vehicle {
     // friction (regularised Coulomb); against an upright trunk only along the ground (it rubs past, it can't be climbed)
     _b.copy(_v).addScaled(n, -vn);
     if (level) _b.y = 0;
-    const vt = _b.length();
+    const vt = this.lastSlide = _b.length();
     if (vt > 1e-4) {
       const Ft = Math.min(mu * Fn, 4000 * vt);
       _a.addScaled(_b, -Ft / vt);
@@ -1319,6 +1342,7 @@ export class Vehicle {
         this.belly = Math.min(1, this.belly + Fn / 1.5e4);
       }
       this.hullContact = Math.max(this.hullContact, Fn / 2e4);
+      if (Fn > 0) this.touch.at(k, surf.name, hp.y < this.bellyY ? 1 : 0, this.lastClose, Fn, this.lastSlide, hp, this.time);
       if (Fn > 0 && this.lastClose > this.knock) this.knock = this.lastClose;
       // soft ground (mud, sand, snow) gives under the body: it takes a far harder landing to dent or break anything
       const close = surf.maxSink > 0.15 ? this.lastClose * 0.4 : this.lastClose;
@@ -1407,6 +1431,7 @@ export class Vehicle {
         _a.addScaled(u, -along);
         this.applyForce(_a, _q);
         this.hullContact = Math.max(this.hullContact, Fn / 2e4);
+        this.touch.at(pt, surf.name, 2, -vn, Fn, vt, pt, this.time);
       }
     }
   }
@@ -1555,8 +1580,9 @@ export class Vehicle {
           const Fn = this.penalty(_p, _n, pen, kt, ct * Math.min(1, pen / 0.03), 0.25, true, _at);
           moment += Fn * Math.min(hgt, top);
           this.impact = Math.max(this.impact, Fn / 3e4);
+          _hl.copy(_p).sub(this.pos).applyQuatInv(this.quat);
+          if (Fn > 0) this.touch.at(`t${t.i ?? key}`, t.tree === false && cap === Infinity ? 'stone' : t.tree === false ? 'post' : 'wood', 0, this.lastClose, Fn, this.lastSlide, _hl, this.time);
           if (this.lastClose > 2 && cap > 2e4) {
-            _hl.copy(_p).sub(this.pos).applyQuatInv(this.quat);
             this.hitAt(_hl, _n, this.lastClose, `t${Math.round(t.x * 10)},${Math.round(t.z * 10)},${hgt}`);
           }
         }
@@ -1598,8 +1624,9 @@ export class Vehicle {
             _a.copy(_n).scale(Fn);
             this.applyForce(_a, _p);
             this.impact = Math.max(this.impact, Fn / 3e4);
+            _hl.copy(_p).sub(this.pos).applyQuatInv(this.quat);
+            this.touch.at(`o${o.id ?? ''}`, 'car', 0, -vn, Fn, Math.sqrt(Math.max(0, _w.lengthSq() - vn * vn)), _hl, this.time);
             if (-vn > 2) {
-              _hl.copy(_p).sub(this.pos).applyQuatInv(this.quat);
               this.hitAt(_hl, _n, -vn, `o${o.id ?? ''}${o.spheres.indexOf(s)}`);
             }
           }

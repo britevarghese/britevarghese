@@ -1,0 +1,50 @@
+{
+ "_about": "What a crash, a scrape and a breaking thing sound like in TRAILBREAK (audio/Contacts.js): cuts from recordings on Freesound (all CC0). from: each recording; hits: by kind, [recording, from s, to s]; loops: a steady sound laid end to end from stretches of a recording. Build: python3 -I tools/sounds/build_hits.py <cache_dir>",
+ "from": {
+  "798843": ["harrisonlace", "MTLimpt_Metal Impact Medium Bang Resonate x17", "an empty car body struck by hand"],
+  "445775": ["DDT197", "Metal thud.WAV", "a steel skip struck: a hollow knock"],
+  "329516": ["LPA134", "Hood Impact", "a car's bonnet slammed"],
+  "86236": ["nmscher", "Car_hood-Slam-hollow-metallic.aif", "a car's bonnet slammed, close"],
+  "530486": ["Rickplayer", "Metal Impact", "heavy metal struck"],
+  "675475": ["craigsmith", "S36-09 Metal foley for car crash; much crunching.wav", "a film's car crash: bodywork crushed"],
+  "451665": ["kyles", "school bus truck destroy crush smash window break metal bend wreck crunch with forklift yes a forklift because why not.flac", "a school bus crushed by a fork-lift truck"],
+  "237375": ["squareal", "Car Crash", "a crash and its debris"],
+  "592388": ["magnuswaker", "Car Crash (with Glass)", "panels thrown down, with glass"],
+  "489924": ["falcospizaetus", "MetalImpactAgainstRock07", "metal against rock"],
+  "545544": ["rsellick", "kettlebell on concrete rock stone metal drag impact.wav", "iron dropped on stone"],
+  "452587": ["kyles", "crowbar metal drag on concrete scrape and handling.wav", "a steel bar on concrete"],
+  "587928": ["thecommondanger", "BROKEN CAR WINDOW.wav", "a car's window broken"],
+  "452667": ["kyles", "window break with axe glass shatter in trailer.wav", "a window broken, its pieces falling"],
+  "806423": ["Sanderboah", "Car windshield crack", "a big pane cracking"],
+  "669657": ["not_yr", "Breaking plastic", "plastic snapped"],
+  "674024": ["mmmtoop", "230104-021_normalized_and_low_pass_inside_car_scrape.wav", "knocks and scrapes inside an old car's body"],
+  "434555": ["KieranKeegan", "Branches being snapped", "branches snapped"],
+  "584891": ["KrystianPawlowski", "big log on dirt throwing.wav", "a big log thrown down on earth"],
+  "494071": ["Kinoton", "Big Tree Fall in Forest", "a big conifer creaking, cracking and coming down"],
+  "383794": ["deleted_user_7146007", "Metal Scraping on Concrete", "metal dragged over concrete"],
+  "874460": ["FairhavenCollection", "Dumpster Scrape", "steel rubbed along a skip's side, heard from in it"],
+  "453367": ["kyles", "sheet metal pieces drag on workshop floor various3.flac", "sheet metal dragged over a floor"],
+  "675467": ["craigsmith", "S23-07 Sliding metal scrapes.wav", "metal sliding on metal"],
+  "577504": ["TRP", "car tire on gravel rear cu blyth 21 6 12.flac", "a car's tyre on a gravel road, close"]
+ },
+ "hits": {
+  "thud": [[798843, 0.0, 0.7], [798843, 1.42, 2.1], [798843, 2.82, 3.5], [798843, 6.62, 7.2], [798843, 7.9, 8.5], [445775, 0.68, 1.15], [445775, 2.64, 3.1], [445775, 4.54, 5.0]],
+  "dent": [[798843, 15.4, 16.2], [798843, 17.6, 18.4], [798843, 20.15, 20.9], [798843, 23.35, 24.0], [329516, 0.13, 1.3], [86236, 1.05, 1.75], [530486, 0.055, 0.9]],
+  "crunch": [[675475, 0.1, 0.7], [675475, 1.1, 2.0], [675475, 3.35, 3.85], [675475, 6.6, 7.5], [451665, 60.36, 61.3], [451665, 94.03, 94.8], [451665, 37.66, 38.4], [451665, 45.24, 45.8], [451665, 89.06, 89.9], [451665, 1.63, 2.2]],
+  "crash": [[237375, 0.38, 3.3], [675475, 3.78, 5.6], [592388, 0.0, 2.2], [451665, 49.21, 50.9]],
+  "clank": [[489924, 0.53, 0.695], [545544, 18.72, 19.2], [545544, 6.68, 7.0], [452587, 21.66, 21.85], [530486, 0.055, 0.45]],
+  "glass": [[587928, 0.07, 1.0], [452667, 0.29, 1.8]],
+  "crack": [[806423, 0.0, 0.7]],
+  "plastic": [[669657, 1.84, 2.05], [669657, 6.68, 6.95], [669657, 7.62, 8.0], [669657, 15.16, 15.4], [669657, 16.1, 16.35], [669657, 18.1, 18.4], [669657, 19.1, 19.3]],
+  "knock": [[674024, 0.32, 0.62], [674024, 0.66, 0.95], [674024, 1.24, 1.7], [674024, 2.68, 2.98], [674024, 3.02, 3.28], [674024, 4.46, 5.1], [674024, 8.36, 8.7], [674024, 9.4, 9.7]],
+  "snap": [[434555, 3.4, 3.7], [434555, 10.48, 10.75], [434555, 31.1, 31.4], [434555, 35.05, 35.35], [434555, 45.6, 45.9]],
+  "log": [[584891, 3.88, 4.4], [584891, 7.28, 7.75], [584891, 8.54, 8.95], [584891, 11.04, 11.4]],
+  "treefall": [[494071, 0.42, 5.8]]
+ },
+ "loops": {
+  "stone": [[383794, 3.72, 4.38], [383794, 4.85, 5.4], [383794, 6.72, 7.35], [383794, 9.35, 9.95], [383794, 10.98, 11.6], [383794, 12.3, 12.8]],
+  "sheet": [[874460, 0.05, 0.42], [453367, 20.1, 20.9], [874460, 0.8, 1.15], [453367, 23.7, 24.8], [874460, 1.95, 2.2]],
+  "steel": [[675467, 0.75, 1.55], [675467, 6.05, 6.9], [675467, 8.6, 9.5], [675467, 11.1, 11.75], [675467, 13.55, 14.2]],
+  "gravel": [[577504, 19.0, 23.5]]
+ }
+}
