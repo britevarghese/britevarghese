@@ -170,14 +170,14 @@ Object.assign(Wardrobe.prototype, {
   _joint(rigId, n) { const r = this.rig(rigId), i = r.names.indexOf(n); return new THREE.Vector3().setFromMatrixPosition(r.inv[i].clone().invert()); },
   // Cloth round the body from height y0 down to y1 (metres on a person whose eyes are at 1.6), hanging clear of what's
   // under it (`over`: those pieces). Its two halves go with the two legs, so it opens and swings as they walk
-  wrap(rigId, name, over, { y0, y1, clear = 0.012, flare = 0.03, folds = 0.006, nf = 9, rows = 12, cols = 41, lap = 0, legs = 1, snug = false }) {
+  wrap(rigId, name, over, { y0, y1, clear = 0.012, flare = 0.03, folds = 0.006, nf = 9, rows = 12, cols = 41, lap = 0, legs = 1, snug = 0 }) {
     return cached(this, `${rigId}|wrap|${name}`, () => {
       const rig = this.rig(rigId), u = rig.u, B = cols - 1, H = (j) => y0 + (y1 - y0) * (j / (rows - 1)), hip = this._joint(rigId, 'Hips'), knee = this._joint(rigId, 'LeftLeg').y / u, crotch = this._joint(rigId, 'LeftUpLeg').y / u, zc = hip.z;
       // how far out the body goes at each height and direction
       const R = Array.from({ length: rows }, () => new Float32Array(B)), v = new THREE.Vector3(), step = Math.abs(y1 - y0) / (rows - 1);
       const arm = rig.names.map((n) => /Arm|Hand|Shoulder/.test(n));
       for (const p of over) { const a = p.geo.attributes.position, si = p.geo.attributes.skinIndex, sw = p.geo.attributes.skinWeight; for (let i = 0; i < a.count; i++) { let aw = 0; for (let q = 0; q < 4; q++) if (arm[si.getComponent(i, q)]) aw += sw.getComponent(i, q); if (aw > 0.3) continue; v.fromBufferAttribute(a, i); const y = v.y / u, x = v.x / u, z = (v.z - zc) / u; if (Math.abs(x) > 0.26) continue; const jf = (y0 - y) / step, j = Math.round(jf); if (j < 0 || j >= rows || (!j && jf > 0.25)) continue; const r = Math.hypot(x, z), k = Math.round((Math.atan2(x, z) / (Math.PI * 2) + 1) * B) % B; for (const kk of [-1, 0, 1]) { const q = (k + kk + B) % B; if (r > R[j][q]) R[j][q] = r; } } }
-      // (snug: its first turns lie on what it hangs from, whatever the shape of that)
+      // (snug: its first so many turns lie on what it hangs from, whatever the shape of that)
       const R0 = snug ? R.map((r) => { const o = r.slice(); for (let t = 0; t < 6; t++) for (let k = 0; k < B; k++) if (!o[k]) o[k] = Math.max(o[(k + 1) % B], o[(k + B - 1) % B]); const q = o.slice(); for (let k = 0; k < B; k++) o[k] = (q[k] * 2 + q[(k + 1) % B] + q[(k + B - 1) % B]) / 4 - 0.005; return o; }) : null;
       // taut across the gap between the legs (an ellipse at least), smooth, and falling straight from the widest place
       for (let j = 0; j < rows; j++) {
@@ -188,7 +188,7 @@ Object.assign(Wardrobe.prototype, {
       }
       const P = (j, i) => {
         const k = i % B, t = j / (rows - 1), a = i / B * Math.PI * 2 + Math.PI * 0.12, q = Math.round((a / (Math.PI * 2)) * B) % B;
-        const sn = R0 && R0[0][q] ? Math.min(1, j / 4) : 1, r = (sn < 1 ? R0[0][q] + (R[j][q] - R0[0][q]) * sn * sn * (3 - 2 * sn) : R[j][q]) + clear * Math.min(1, 0.25 + j) * sn + flare * t * t + folds * (snug ? t : 0.35 + t) * Math.sin(a * nf + 1.7 * Math.sin(a * 2.3 + 0.7) + t * 0.8) + lap * (i / B) * 0.6;
+        const sn = R0 && R0[0][q] ? Math.min(1, j / snug) : 1, r = (sn < 1 ? R0[0][q] + (R[j][q] - R0[0][q]) * sn * sn * (3 - 2 * sn) : R[j][q]) + clear * Math.min(1, 0.25 + j) * sn + flare * t * t + folds * (snug ? t : 0.35 + t) * Math.sin(a * nf + 1.7 * Math.sin(a * 2.3 + 0.7) + t * 0.8) + lap * (i / B) * 0.6;
         void k; return [Math.sin(a) * r * u, H(j) * u, zc + Math.cos(a) * r * u];
       };
       const W = ([x, y]) => {
@@ -198,15 +198,32 @@ Object.assign(Wardrobe.prototype, {
       return loft(rig, `${rigId}|wrap|${name}`, rows, cols, P, W, (j, i) => [i / B, y0 - H(j)], true);
     });
   },
-  // the part of a piece below a height (what a hanging shirt or a kurta covers isn't there to poke through it)
-  below(rigId, piece, y) {
+  // the part of a piece below a height (what a hanging shirt or a kurta covers isn't there to poke through it; its last few cm,
+  // cut along the triangles, go in under what covers them: they stood out of a shirt's hem like a saw)
+  below(rigId, piece, y, tuck = 0.024) {
     if (!piece) return null;
-    const key = `${piece.key}|below${y}`;
+    const key = `${piece.key}|below${y}${tuck ? '' : '|out'}`;
     return cached(this, key, () => {
       const p = piece.geo.attributes.position, top = y * this.rig(rigId).u, I = piece.geo.index.array, ix = [], g = new THREE.BufferGeometry();
       for (let i = 0; i < I.length; i += 3) if (Math.min(p.getY(I[i]), p.getY(I[i + 1]), p.getY(I[i + 2])) < top) ix.push(I[i], I[i + 1], I[i + 2]);
       for (const k in piece.geo.attributes) g.setAttribute(k, piece.geo.attributes[k]);
-      g.setIndex(ix); return { key, geo: g };
+      const N = piece.geo.attributes.normal, u = this.rig(rigId).u, P = p.clone();
+      if (N) for (let i = 0; i < P.count; i++) { const k = tuck * u * smooth(top - 0.03 * u, top + 0.012 * u, p.getY(i)); if (k) P.setXYZ(i, p.getX(i) - N.getX(i) * k, p.getY(i), p.getZ(i) - N.getZ(i) * k); }
+      g.setAttribute('position', P); g.setIndex(ix); return { key, geo: g };
+    });
+  },
+  // a top whose tails, from `up` above its hem, go in under what's over them: a mundu tied over a T-shirt, the rest of a kurta (they
+  // came through the cloth, a corner here and there)
+  tails(rigId, top, up = 0.05) {
+    const key = `${top?.key}|tails${up}`;
+    return top && cached(this, key, () => {
+      const u = this.rig(rigId).u, y = this.hem(rigId, top) * u, P = top.geo.attributes.position.clone(), zc = this._joint(rigId, 'Hips').z, g = new THREE.BufferGeometry();
+      // (towards the middle of the body, not along the cloth's own normals: a hem is folded, and its inside went out)
+      for (let i = 0; i < P.count; i++) {
+        const x = P.getX(i), z = P.getZ(i) - zc, r = Math.hypot(x, z), k = 0.034 * u * (1 - smooth(y + (up - 0.024) * u, y + up * u, P.getY(i))); if (!k || Math.abs(x) > 0.24 * u || r < k * 2) continue;
+        P.setX(i, x * (1 - k / r)); P.setZ(i, zc + z * (1 - k / r));
+      }
+      for (const k in top.geo.attributes) g.setAttribute(k, k === 'position' ? P : top.geo.attributes[k]); g.setIndex(top.geo.index); return { key, geo: g };
     });
   },
   // how far down a top hangs, m on a person whose eyes are at 1.6 (at its sides and back: a front may dip)
@@ -502,18 +519,19 @@ Object.assign(Wardrobe.prototype, {
     P.top.ppc = T.ppc; P.top.fall = 0;
     put('Body', W.part(rig, T.body, /AvatarBody/), () => ({ map: src(T.body, /AvatarBody/)?.map, color: tint(FACES[T.body][2]), roughness: 0.62 }));
     const top = W.part(rig, T.from, /outfit_top/), lower = D && W.part(rig, D.from, /outfit_bottom/), hips = W.part(rig, girl ? 'kl_modern' : 'nx_green', /outfit_bottom/);
-    if (P.top.pat !== 'plain') pics.top = T.cloth;
-    put('Top', top, (t) => ({ ...(t.top ? { map: t.top } : { color: P.top.c, map: W._cloth(T.cloth) }), side: THREE.DoubleSide, ...bump(T.from, /outfit_top/) }));
     const hang = girl ? !P.bare : P.untucked && (P.top.kind === 'shirt' || P.top.kind === 'plain'), long = girl ? (P.top.len < 0.35 ? 'k1' : P.top.len < 0.75 ? 'k2' : 'k3') : T.long ? 'long' : 'hem', y1 = { k1: 0.55, k2: 0.46, k3: 0.37, hem: 0.8, long: 0.5 }[long];
+    if (P.top.pat !== 'plain') pics.top = T.cloth;
+    put('Top', hang ? W.tails(rig, top, 0.09) : wrapped ? W.tails(rig, top) : top, (t) => ({ ...(t.top ? { map: t.top } : { color: P.top.c, map: W._cloth(T.cloth) }), side: THREE.DoubleSide, ...bump(T.from, /outfit_top/) }));
     if (wrapped) {
       pics.low = null; const cloth = W.wrap(rig, P.low.fold ? 'mundu_fold' : 'mundu', [hips].filter(Boolean), { y0: 1.0, y1: P.low.fold ? 0.5 : 0.09, flare: P.low.fold ? 0.034 : 0.012, folds: P.low.fold ? 0.009 : 0.007, lap: 0.012, rows: P.low.fold ? 9 : 14, legs: P.low.fold ? 0.96 : 0.8 });
       // (from under the hem of what hangs over it: up to the waist, a T-shirt came through the cloth)
-      put('Bottom', W.below(rig, cloth, (hang ? y1 : W.hem(rig, top)) + 0.03), (t) => ({ map: t.low, side: THREE.DoubleSide }));
+      put('Bottom', W.below(rig, cloth, (hang ? y1 : W.hem(rig, top)) + 0.03, hang ? undefined : 0), (t) => ({ map: t.low, side: THREE.DoubleSide }));
       put('Legs', W.legs(rig, !P.low.fold), () => ({ color: flat, roughness: 0.65 }));
     } else put('Bottom', hang ? W.below(rig, lower, y1 + 0.025) : P.low.kind === 'loose' && P.top.kind === 'shirt' ? lower : W.below(rig, lower, W.hem(rig, top) + 0.035), () => ({ color: P.low.c, map: W._cloth(D.cloth), ...bump(D.from, /outfit_bottom/) }));
     if (hang) {
-      pics.skirt = null; P.top.fall = W.hem(rig, top) + 0.03 - y1;
-      put('Skirt', W.wrap(rig, long + (wrapped ? '_w' : ''), [top].filter(Boolean), { y0: W.hem(rig, top) + 0.03, y1, snug: true, clear: 0.004, flare: girl ? 0.03 : 0.022, folds: girl ? 0.004 : 0.002, nf: 7, rows: girl || T.long ? 12 : 8, legs: girl || T.long ? 0.85 : 1 }), (t) => ({ map: t.skirt, side: THREE.DoubleSide }));
+      const y0 = W.hem(rig, top) + 0.1;   // (from above its own hem, or where it was gathered into a belt: in one piece, straight down from the chest)
+      pics.skirt = null; P.top.fall = y0 - y1;
+      put('Skirt', W.wrap(rig, long + (wrapped ? '_w' : ''), [top, girl ? null : wrapped ? hips : lower].filter(Boolean), { y0, y1, snug: 4, clear: wrapped ? 0.02 : 0.006, flare: girl ? 0.03 : T.long ? 0.022 : 0.01, folds: girl ? 0.004 : 0.002, nf: 7, rows: girl || T.long ? 14 : 10, legs: girl || T.long ? 0.85 : 1 }), (t) => ({ map: t.skirt, side: THREE.DoubleSide }));
     }
     const shoe = P.uniform && !girl ? 'nx_casual' : P.shoe;
     if (P.foot === 'sandals') { pics.foot = null; put('Shoes', W.sandals(rig, girl ? 'kl_modern' : 'nx_hoodie'), (t) => ({ map: t.foot, roughness: 0.65 })); } else put('Shoes', W.part(rig, shoe, /outfit_shoes/), src(shoe, /outfit_shoes/), false);

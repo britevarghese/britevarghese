@@ -147,7 +147,7 @@ export class Heist {
     if (this.bag) {
       const H = this.of.human?.B?.LeftHand, on = !!H && this.of.active && this.of.body.group.visible;
       this.bag.visible = on;
-      if (on) { H.getWorldPosition(this.bag.position); this.bag.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), this.of.state.yaw + Math.PI / 2); this.bag.updateMatrixWorld(true); }
+      if (on) { this.of.human.grip?.('Left'); H.getWorldPosition(this.bag.position); this.bag.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), this.of.state.yaw + Math.PI / 2); this.bag.updateMatrixWorld(true); }
     }
   }
   _people(dt) { if (this.people && this.g.interiors.active?.type === 'bank') this.people.update(dt); }

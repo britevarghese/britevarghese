@@ -243,6 +243,7 @@ export class CrewMember {
     if (this.gun) {
       this.gun.visible = vis && this.gunOn && !this.inter.st;
       if (this.gun.visible && B.RightHand) {
+        this.human?.grip?.('Right');
         const hp = B.RightHand.getWorldPosition(_a), s = this.state;
         const dir = this.aimAt ? _b.subVectors(this.aimAt, hp).normalize() : _b.set(Math.sin(s.yaw), -1.6, Math.cos(s.yaw)).normalize();
         _m.lookAt(_o.set(0, 0, 0), dir.clone().negate(), _up);
@@ -254,6 +255,7 @@ export class CrewMember {
     if (this.bag) {
       this.bag.visible = vis && this.bagOn;
       if (this.bag.visible && B.LeftHand) {
+        this.human?.grip?.('Left');
         const hp = B.LeftHand.getWorldPosition(_a);
         this.bag.position.copy(hp);
         this.bag.quaternion.setFromAxisAngle(_up, this.state.yaw + Math.PI / 2);

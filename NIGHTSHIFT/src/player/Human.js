@@ -94,21 +94,46 @@ export class HumanLibrary {
     // (the people put together from parts share one set a skeleton, whatever their height)
     const key = /^rig_/.test(model.id) ? 'rig' : [...rest.toArray(), ...toLocal.elements].map((v) => v.toFixed(3)).join(',');
     if (model.clips[key]) return model.clips[key];
-    const A = this.anims, ref = A.hipsRest, k = rest.y / ref[1], P = new THREE.Vector3();
+    const fix = this._carry(hips), A = this.anims, ref = A.hipsRest, k = rest.y / ref[1], P = new THREE.Vector3();
     const out = {};
     for (const [name, c] of Object.entries(A.clips)) {
-      const tracks = Object.entries(c.bones).map(([b, q]) => new THREE.QuaternionKeyframeTrack(`${b}.quaternion`, c.times, q));
+      const easy = EASY[name] || 0, turns = {};
+      for (const [b, q] of Object.entries(c.bones)) turns[b] = easy && FINGER.test(b) ? openHand(b, q, easy, fix) : fix?.[b] ? carry(q, fix[b]) : q;
+      const up = AT_EASE[name] ? atEase(hips, turns, c.times.length, AT_EASE[name]) : 0;
+      const tracks = Object.entries(turns).map(([b, q]) => new THREE.QuaternionKeyframeTrack(`${b}.quaternion`, c.times, q));
       const hp = new Float32Array(c.hips.length);
       for (let i = 0; i < c.hips.length; i += 3) {
-        P.set(rest.x + (c.hips[i] - ref[0]) * k, rest.y + (c.hips[i + 1] - ref[1]) * k, rest.z + (c.hips[i + 2] - ref[2]) * k).applyMatrix4(toLocal);
+        P.set(rest.x + (c.hips[i] - ref[0]) * k, rest.y + (c.hips[i + 1] - ref[1]) * k + up, rest.z + (c.hips[i + 2] - ref[2]) * k).applyMatrix4(toLocal);
         hp[i] = P.x; hp[i + 1] = P.y; hp[i + 2] = P.z;
       }
       tracks.push(new THREE.VectorKeyframeTrack('Hips.position', c.times, hp));
       const clip = new THREE.AnimationClip(name, c.duration, tracks);
-      clip.userData = { loop: c.loop, speed: c.speed };
+      clip.userData = { loop: c.loop, speed: c.speed, up: up / rest.y };
       out[name] = clip;
     }
     return (model.clips[key] = out);
+  }
+  // For a skeleton built unlike the one the movements were made on - its shoulders and arms set at other angles - what each
+  // bone's turn has to be multiplied by, before and after, so that its limbs point where that one's do and the rest turns
+  // as much as that one's does. (Put on as they were, the realistic people stood with their shoulders up, their arms held
+  // out from their sides and the women's heads hanging.) Null for one like it
+  _carry(hips) {
+    const A = this.anims, R = A?.rest; if (!R) return null; const B = {}, W = {}, P = {}; hips.updateWorldMatrix(true, true);
+    hips.traverse((o) => { if (o.isBone) { const n = o.name.replace(/^mixamorig\d*[:_]?/i, '').replace(/_\d+$/, ''); B[n] ||= o; } });
+    const f = B.LeftForeArm?.position; if (!f || Math.abs(f.y) / (f.length() || 1) > 0.9985) return null;
+    for (const [n, o] of Object.entries(B)) { W[n] = o.getWorldQuaternion(new THREE.Quaternion()); P[n] = wpos(o, new THREE.Vector3()); }
+    // (where that skeleton's shoulders are as it stands at ease: that is this one's own shoulders let down a little)
+    const at = (n) => { const o = []; for (const b of ['Hips', 'Spine', 'Spine1', 'Spine2', ...(n ? [n] : [])]) o.push(new THREE.Quaternion().fromArray(A.clips.idle.bones[b], 0)); return o.reduce((a, q) => a.multiply(q), new THREE.Quaternion()); };
+    const child = { Shoulder: 'Arm', Arm: 'ForeArm', ForeArm: 'Hand', Hand: 'HandMiddle1', UpLeg: 'Leg', Leg: 'Foot' }, C = {}, d = new THREE.Vector3(), to = new THREE.Vector3(), ax = new THREE.Vector3(0, 0, 1), own = hips.parent.getWorldQuaternion(new THREE.Quaternion());
+    for (const [n, v] of Object.entries(R)) {
+      if (!W[n]) continue; const side = /^Left/.test(n) ? 'Left' : /^Right/.test(n) ? 'Right' : '', part = n.slice(side.length), turn = new THREE.Quaternion(), ref = new THREE.Quaternion().fromArray(v);
+      if (part === 'Shoulder') { ref.copy(at(n)); turn.setFromAxisAngle(ax, side === 'Left' ? -0.1 : 0.1); }
+      else if (child[part] && v.length > 6 && W[side + child[part]]) turn.setFromUnitVectors(d.subVectors(P[side + child[part]], P[n]).normalize(), to.set(v[4], v[5], v[6]));
+      C[n] = ref.clone().invert().multiply(turn).multiply(W[n]);
+    }
+    const out = {}, par = (n) => { for (let q = B[n].parent; q; q = q.parent) { const k = q.name.replace(/^mixamorig\d*[:_]?/i, '').replace(/_\d+$/, ''); if (C[k] && B[k] === q) return k; } return null; };
+    for (const n of Object.keys(C)) { const k = n === 'Hips' ? null : par(n); out[n] = { pre: k ? C[k].clone().invert() : own.clone().invert(), post: C[n] }; }
+    out.rest = {}; for (const n of Object.keys(B)) out.rest[n] = B[n].quaternion.toArray(); return out;
   }
   // someone new, unlike anyone about (sex: 'm' | 'f'; outfit { top, bottom }: a uniform in those colours): who they are,
   // told to the census till census.gone(who)
@@ -127,6 +152,63 @@ export class HumanLibrary {
   }
   // a man (drivers, riders, officers)
   createMan(n = 0, opts = {}) { return this.create(n, { ...opts, sex: 'm' }); }
+}
+
+const _ca = new THREE.Quaternion();
+const carry = (q, { pre, post }) => { const o = new Float32Array(q.length); for (let i = 0; i < q.length; i += 4) _ca.fromArray(q, i).premultiply(pre).multiply(post).normalize().toArray(o, i); return o; };
+// Hands at ease: the movements were all made with fists. Standing, talking, walking, sitting the fingers hang a little curled,
+// each more than the one before it (how much of the fist is taken out of a clip: EASY)
+const EASY = { idle: 1, talk: 1, walk: 1, sitIdle: 1, crouchIdle: 0.6, crouchWalk: 0.6, jog: 0.55, sprint: 0.3 }, FINGER = /Hand(Thumb|Index|Middle|Ring|Pinky)([123])$/;
+const CURL = { Index: [0.2, 0.3, 0.18], Middle: [0.28, 0.38, 0.24], Ring: [0.36, 0.46, 0.3], Pinky: [0.42, 0.5, 0.34], Thumb: [0.06, 0.14, 0.16] };
+// what a hand does round a thing: each finger's three joints, and the thumb's
+const GRIPS = { fist: [[1.15, 1.45, 0.9], [0.3, 0.5, 0.6]], glass: [[0.62, 0.85, 0.5], [0.25, 0.35, 0.3]], phone: [[0.38, 0.7, 0.5], [0.1, 0.25, 0.3]] };
+function openHand(b, q, k, fix) {
+  const [, f, i] = FINGER.exec(b), rest = fix?.rest?.[b], open = rest ? new THREE.Quaternion().fromArray(rest) : new THREE.Quaternion(), bent = new THREE.Quaternion(), a = CURL[f][i - 1];
+  if (f === 'Thumb' && !rest) open.fromArray(q, 0).slerp(new THREE.Quaternion(), 0.45); else if (f !== 'Thumb') open.multiply(bent.setFromAxisAngle(_lx, a));
+  const src = fix?.[b] ? carry(q, fix[b]) : q, o = new Float32Array(q.length); for (let j = 0; j < q.length; j += 4) _ca.fromArray(src, j).slerp(open, k).toArray(o, j); return o;
+}
+
+// People at ease. The recorded standing is a fighter's: elbows 21 degrees out and well behind the back, one foot 38 cm in front
+// of the other, chest turned, chin down. Here the arms hang by the sides with a soft elbow, the feet stand next to each other,
+// chest and face to the front; the breathing and swaying stay. Degrees from hanging straight down: out to the side, forward
+// ([left, right]: nobody stands perfectly even); `turn`, `step`: how much of the chest's turn and of the step is left
+const AT_EASE = {
+  idle: { Arm: { out: [9, 10], fwd: [-3, -6] }, ForeArm: { out: [3, 3], fwd: [9, 13] }, Hand: { out: [0, 1], fwd: [13, 17] }, turn: 0.3, step: 0.2, toes: 11 },
+  talk: { Arm: { out: [13, 14] }, ForeArm: {}, Hand: {}, turn: 0.3, step: 0.2, toes: 11 },
+  walk: { Arm: { out: [9, 9] }, ForeArm: { out: [3, 3] }, chin: -0.09 }, jog: { chin: -0.1 }, sprint: { chin: -0.12 },
+};
+// (each bone gets one turn in the world for the whole clip, or its parent's; returns how much higher the hips must be for the feet
+// to stay on the ground)
+function atEase(hips, turns, n, E) {
+  const L = [], at = {}, base = hips.parent.getWorldQuaternion(new THREE.Quaternion()), size = hips.parent.getWorldScale(new THREE.Vector3()).x, clean = (o) => o.name.replace(/^mixamorig\d*[:_]?/i, '').replace(/_\d+$/, '');
+  (function walk(o, up) { if (!o.isBone) return; const b = { n: clean(o), up, o, q: new THREE.Quaternion(), p: new THREE.Vector3() }; if (at[b.n]) return; L.push(at[b.n] = b); for (const c of o.children) walk(c, b); })(hips, null);
+  // the skeleton in the world at one frame, with (or without) the turns
+  const pose = (i, T) => { for (const b of L) { const Q = turns[b.n]; if (Q) b.q.fromArray(Q, i * 4); else b.q.copy(b.o.quaternion); b.q.premultiply(b.up ? b.up.raw : base); (b.raw ||= new THREE.Quaternion()).copy(b.q); if (T) b.q.premultiply(T[b.n]);
+    if (b.up) b.p.copy(b.o.position).multiplyScalar(size).applyQuaternion(b.up.q).add(b.up.p); else b.p.set(0, 0, 0); } };
+  const NEXT = { Arm: 'ForeArm', ForeArm: 'Hand', Hand: 'HandMiddle1', UpLeg: 'Leg', Leg: 'Foot', Foot: 'ToeBase' }, mean = {}, front = new THREE.Vector3(), rest = {};
+  for (const b of L) { b.q.copy(b.o.quaternion).premultiply(b.up ? b.up.q : base); rest[b.n] = b.q.clone().invert(); }   // (as it was made: facing the front)
+  const low = (T) => { let y = 0; for (let i = 0; i < n; i += 5) { pose(i, T); y += Math.min(at.LeftFoot.p.y, at.RightFoot.p.y) / Math.ceil(n / 5); } return y; };
+  for (let i = 0; i < n; i++) { pose(i, null);
+    for (const S of ['Left', 'Right']) for (const k in NEXT) { const a = at[S + k], b = at[S + NEXT[k]]; if (a && b) (mean[S + k] ||= new THREE.Vector3()).add(front.subVectors(b.p, a.p).normalize()); }
+    for (const k of ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head']) if (at[k]) (mean[k] ||= new THREE.Vector3()).add(front.set(0, 0, 1).applyQuaternion(_ca.copy(at[k].q).multiply(rest[k]))); }
+  const T = {}, D = Math.PI / 180, Y = new THREE.Vector3(0, 1, 0), dir = (sg, out, fwd) => new THREE.Vector3(sg * Math.tan(out), -1, Math.tan(fwd)).normalize(), turn = (a) => new THREE.Quaternion().setFromAxisAngle(Y, a);
+  if (E.turn !== undefined) {
+    for (const k of ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck']) if (mean[k]) T[k] = turn(-(1 - E.turn) * Math.atan2(mean[k].x, mean[k].z));
+  }
+  if (mean.Head && (E.turn !== undefined || E.chin)) T.Head = new THREE.Quaternion().setFromUnitVectors(mean.Head.normalize(), front.set(0, E.chin ?? -0.04, 1).normalize());
+  const fw = (v) => Math.atan2(v.z, -v.y), mid = {}; for (const k of ['UpLeg', 'Leg']) mid[k] = (fw(mean['Left' + k]) + fw(mean['Right' + k])) / 2;
+  for (const [j, S, sg] of [[0, 'Left', 1], [1, 'Right', -1]]) {
+    for (const k of ['Arm', 'ForeArm', 'Hand']) { const e = E[k], m = mean[S + k]; if (!e || !m) continue; m.normalize();
+      T[S + k] = new THREE.Quaternion().setFromUnitVectors(m, e.out ? dir(sg, e.out[j] * D, e.fwd ? e.fwd[j] * D : fw(m)) : m); }
+    if (E.step === undefined || !mean[S + 'Foot']) continue;
+    const f = mean[S + 'Foot'], yaw = sg * E.toes * D - Math.atan2(f.x, f.z); T[S + 'Foot'] = turn(yaw);
+    for (const [k, w] of [['UpLeg', 0.6], ['Leg', 0.9]]) { const m = mean[S + k].normalize(), a = mid[k] + (fw(m) - mid[k]) * E.step, want = dir(1, Math.atan2(m.x, -m.y), a), q = turn(yaw * w); T[S + k] = new THREE.Quaternion().setFromUnitVectors(m.applyQuaternion(q), want).multiply(q); }
+  }
+  for (const b of L) T[b.n] ||= b.up ? T[b.up.n] : new THREE.Quaternion();
+  const was = E.step === undefined ? 0 : low(null), now = E.step === undefined ? 0 : low(T), out = {};
+  for (const k in turns) if (at[k]) out[k] = new Float32Array(n * 4);
+  for (let i = 0; i < n; i++) { pose(i, T); for (const k in out) { const b = at[k]; _ca.copy(b.up ? b.up.q : base).invert().multiply(b.q).normalize().toArray(out[k], i * 4); } }
+  Object.assign(turns, out); return was - now;
 }
 
 // The importer closed some one-shot clips with their own first frame: sitting down ended standing up again, getting
@@ -221,6 +303,7 @@ export class Human {
     for (const [n, b] of Object.entries(B)) b.name = n;
     const clips = lib?.clipsFor(model, B.Hips);
     if (clips) {
+      this.standH += (clips.idle?.userData.up || 0) * this.hipH;
       this.mixer = new THREE.AnimationMixer(this.root);
       this.acts = {};
       for (const [n, c] of Object.entries(clips)) {
@@ -336,7 +419,7 @@ export class Human {
     this.cane.layers.mask = this.group.children[0].layers.mask; this.cane.visible = true;
     const S = (w.height || 1.65) / 1.75, G = this.gest?.name, two = G === 'namaste' || G === 'handsup' || G === 'shock';
     this.caneP = (this.caneP || 0) + (speed / 1.15) * Math.PI * 2 * dt; const m = Math.min(1, speed / 0.5), c = Math.cos(this.caneP), z = 0.2 + m * 0.11 * Math.sin(this.caneP), lift = m * 0.05 * Math.max(0, c);
-    if (!two) this._hand('Left', 0.27, 0.86, z - 0.02, S, 1, 0);
+    if (!two) { this._hand('Left', 0.27, 0.86, z - 0.02, S, 1, 0); this.grip('Left'); }
     this.cane.position.set(0.27 * S, lift, (z + m * 0.05 * c) * S); this.cane.rotation.set(-m * 0.12 * c, 0, 0); this.cane.scale.setScalar(S);
   }
   // they blink, where it can be seen: every few seconds, oftener while they talk. The lids are a doll's: a skin-coloured
@@ -450,10 +533,15 @@ export class Human {
     if (M && up) { wpos(M, _v0); wpos(W, _v1); const L = _v0.distanceTo(_v1); _v2.subVectors(_v0, _v1).normalize().multiplyScalar(1 - up); _v2.y += up; this._aim(W, M, _v2.normalize().multiplyScalar(L).add(_v1)); }
     if (k < 1) { A.quaternion.slerpQuaternions(_qa0, A.quaternion, k); F.quaternion.slerpQuaternions(_qa1, F.quaternion, k); W.quaternion.slerpQuaternions(_qa2, W.quaternion, k); A.updateWorldMatrix(false, true); }
   }
+  // the fingers round what a hand holds (a glass, a phone, a stick, a gun, a bag), k of the way: they hang open otherwise.
+  // After animate(), every frame it's held
+  grip(side, k = 1, how = 'fist') {
+    const B = this.B, C = GRIPS[how]; for (const f of ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky']) for (let i = 1; i <= 3; i++) { const b = B[side + 'Hand' + f + i]; if (!b?.userData.rest) continue; b.quaternion.slerp(_ca.copy(b.userData.rest).multiply(_lq.setFromAxisAngle(_lx, (f === 'Thumb' ? C[1] : C[0])[i - 1])), k); }
+  }
   // what's in the right hand: a phone, a glass of tea (its own mesh, made the first time)
   _prop(kind, k, ear = false) {
     if (this.prop?.userData.kind !== kind) { if (this.prop) this.group.remove(this.prop); this.prop = PROPS[kind](); this.prop.userData.kind = kind; this.group.add(this.prop); this.prop.traverse((o) => o.layers.mask = this.group.children[0].layers.mask); }
-    const P = this.prop, W = this.B.RightHand, M = this.B.RightHandMiddle1; P.visible = k > 0.4; if (!P.visible) return;
+    const P = this.prop, W = this.B.RightHand, M = this.B.RightHandMiddle1; this.grip('Right', k, kind === 'tea' ? 'glass' : 'phone'); P.visible = k > 0.4; if (!P.visible) return;
     wpos(W, _v0); if (M) _v0.lerp(wpos(M, _v1), 0.8);
     this.group.worldToLocal(_v0);
     P.position.copy(_v0); P.rotation.set(0, 0, 0);

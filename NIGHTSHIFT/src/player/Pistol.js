@@ -161,6 +161,7 @@ export class Pistol {
     const of = this.of, h = of.human;
     if (!this.armed || !h || !of.active) { this.gun.visible = false; return; }
     const B = h.B, k = this.reloadT > 0 ? 0 : this.aim;
+    h.grip?.('Right'); if (k > 0.5) h.grip?.('Left', k);
     this.aimRay(_o, _d);
     _t.copy(_o).addScaledVector(_d, 30);                         // the point the crosshair is on
     if (k > 0.01 && B.RightArm && B.RightForeArm && B.RightHand) {
