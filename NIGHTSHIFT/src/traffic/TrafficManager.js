@@ -392,7 +392,8 @@ export class TrafficManager {
     const PH = this._ph || (this._ph = []);
     PH.length = 0;
     for (let _u6 = 0; _u6 < this.cars.length; _u6++) { const c = this.cars[_u6]; if (c.phys && c.state === 'drive') PH.push(c); }
-    for (let i = 0; i < PH.length; i++) for (let j = i + 1; j < PH.length; j++) {
+    // (twice: in a row of them each push goes on to the next)
+    for (let pass = 0; pass < 2; pass++) for (let i = 0; i < PH.length; i++) for (let j = i + 1; j < PH.length; j++) {
       const a = PH[i], b = PH[j];
       const r = (a.spec.l + b.spec.l) / 2 + 1;   // (a bus and a car can touch with their centres 8 m and more apart)
       if (Math.abs(a.x - b.x) > r || Math.abs(a.z - b.z) > r) continue;
@@ -402,8 +403,9 @@ export class TrafficManager {
     // ...nor through a car stopped in its way (parked, knocked aside, a wreck): pushed back out, its speed into it gone
     for (let _u7 = 0; _u7 < PH.length; _u7++) for (let _u7b = 0; _u7b < this.cars.length; _u7b++) {
       const a = PH[_u7], o = this.cars[_u7b];
-      if (o === a || o.state === 'drive' || o.phys || Math.abs(a.x - o.x) > 9 || Math.abs(a.z - o.z) > 9) continue;
-      this._pushOut(a, o);
+      if (o === a || o.phys || o.state === 'hoisted' || Math.abs(a.x - o.x) > 9 || Math.abs(a.z - o.z) > 9) continue;
+      // (nor through one that's on its way itself, but rides its line without a body of its own, as the two-wheelers do: the car gives way, and it a little too)
+      const q = this._pushOut(a, o); if (q && o.state === 'drive' && o.path) { o.path.sample(o.s, tmp); o.lat = (o.lat || 0) + clamp((q.nx * tmp.dz - q.nz * tmp.dx) * q.best * 0.6, -0.1, 0.1); }
     }
     // collisions with dynamic vehicles
     for (let _u8 = 0; _u8 < dynamic.length; _u8++) { const v = dynamic[_u8];
@@ -709,6 +711,8 @@ export class TrafficManager {
       const both = Math.abs(aA - bA) < 1 ? (a.id > b.id ? a : b) : aA > bA ? a : b;
       const hold = a.jamHold && b.jamGo ? a : b.jamHold && a.jamGo ? b : aSeesB && !bSeesA ? a : bSeesA && !aSeesB ? b : both;
       hold.blockT = 0.5; hold.v = Math.min(hold.v, 0.5);
+      // (and one that only follows its line comes back out along it, as slowly as it went in: held where it was, it stood in the other)
+      if (!hold.phys && hold.path && hold.s > 0.5) { hold.v = 0; hold.s = Math.max(0, hold.s - 1.1 * dt); this._place(hold); }
       // (still in it after a moment: the held one backs off a couple of metres, or if it's got no room behind it the
       // other does. A bus on a tight left into a narrow street in Thalassery and the car waiting at its mouth, each in
       // the other's way, stood one in the other half a minute)
@@ -770,13 +774,14 @@ export class TrafficManager {
     for (const [ux, uz] of [[A.sn, A.cs], [A.cs, -A.sn], [B.sn, B.cs], [B.cs, -B.sn]]) {
       const ra = A.l * Math.abs(A.sn * ux + A.cs * uz) + A.w * Math.abs(A.cs * ux - A.sn * uz), rb = B.l * Math.abs(B.sn * ux + B.cs * uz) + B.w * Math.abs(B.cs * ux - B.sn * uz);
       const d = dx * ux + dz * uz, pen = ra + rb - Math.abs(d);
-      if (pen <= 0) return;
+      if (!(pen > 0)) return null;
       if (pen < best) { best = pen; nx = ux * Math.sign(d || 1); nz = uz * Math.sign(d || 1); }
     }
     const S = a.phys.s;
     S.x += nx * best; S.z += nz * best; a.x = S.x; a.z = S.z;
     const vn = S.vx * nx + S.vz * nz;
     if (vn < 0) { S.vx -= vn * nx; S.vz -= vn * nz; }
+    return { nx, nz, best };
   }
 
   _physDrive(c, dt, vDes) {

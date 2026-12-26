@@ -45,9 +45,11 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // leaves holes in it: filled from the bins either side)
 function roofTop(P) {
   if (P.roofTop) return P.roofTop;
-  const A = P.across || [];
+  const A = Array.from(P.across || []);   // (its holes too: left as holes, a seat's height came out as no number, and whoever sat there was nowhere)
   const T = A.map((y, j) => { const l = A[j - 1] ?? -9, r = A[j + 1] ?? -9; return (y ?? -9) < Math.min(l, r) - 0.1 ? Math.min(l, r) : y ?? -9; });
   let e = -1; T.forEach((y, j) => { if (y >= P.roofY - 0.3) e = j; });
+  // (nothing measured there: as high as beside it. Taken for no headroom at all, a bus's driver sat folded double)
+  for (let j = 0; j <= e; j++) if (T[j] < -5) { let l = j, r = j; while (l >= 0 && T[l] < -5) l--; while (r <= e && T[r] < -5) r++; T[j] = Math.max(T[l] ?? -9, T[r] ?? -9); if (T[j] < -5) T[j] = P.roofY; }
   return (P.roofTop = T.slice(0, e + 1));
 }
 
@@ -92,7 +94,8 @@ export function interactionProfile(v) {
         if (Math.abs(q.x) > 0.5) continue; const k = Math.round(q.z * 10); top.set(k, Math.max(top.get(k) ?? -9, q.y));
       }
     });
-    if (top.size) { const roof = Math.max(...top.values()), k = [...top.keys()].sort((a, b) => b - a).find((z) => top.get(z) > roof - 0.06); header = k / 10; }
+    // (the roof is as high as it is along at least 40 cm: by its highest point, an aerial at the back, a Dzire's began there, and its driver was put in the boot)
+    if (top.size) { const Z = [...top.keys()].sort((a, b) => b - a), at = (z) => top.get(z) ?? -9; let roof = -9; for (const z of Z) roof = Math.max(roof, Math.min(at(z), at(z - 1), at(z - 2), at(z - 3))); if (roof < 0) roof = Math.max(...top.values()); const k = Z.find((z) => at(z) > roof - 0.06 && Math.max(at(z - 1), at(z - 2)) > roof - 0.06) ?? Z[0]; header = k / 10; }
   }
   const pr = { kind, box, halfW, groundY, roofY, across };
   if (kind === 'bike') {
@@ -117,7 +120,7 @@ export function interactionProfile(v) {
   let ds = indian ? -1 : G ? (G.eye.x < -0.05 ? -1 : G.eye.x > 0.05 ? 1 : -1) : -1;
   if (kind === 'auto') {
     // the auto driver sits in the middle at the front on a bench, on handlebars
-    pr.seat = new THREE.Vector3(0, groundY + 0.78, box.max.z - 1.05);
+    pr.seat = new THREE.Vector3(0, groundY + 0.72, box.max.z - 1.05);
     // (the grips of the handlebar drawn on it: VehicleRenderer autoBars)
     const H = r.steeringGeom?.()?.bars;
     pr.bars = H ? { L: H.grip.clone(), R: H.grip.clone().setX(-H.grip.x), pivot: H.pivot, axis: H.axis } : { L: new THREE.Vector3(0.3, pr.seat.y + 0.36, pr.seat.z + 0.48), R: new THREE.Vector3(-0.3, pr.seat.y + 0.36, pr.seat.z + 0.48) };

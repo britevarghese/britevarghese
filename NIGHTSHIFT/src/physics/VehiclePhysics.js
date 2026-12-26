@@ -161,12 +161,15 @@ export class VehiclePhysics {
     // (not with the handbrake on: brake and handbrake held together at a standstill, the car crept off backwards
     // against its own handbrake. Backing already, the handbrake swings it round as before)
     const parked = c.handbrake > 0 && Math.abs(vx) < 0.8;
-    if (!this.reverse && brake > 0.1 && vx < 0.8 && throttle < 0.1 && !parked) this.reverse = true;
+    // a motorcycle has no reverse gear: the brake at a standstill holds it. Held on for a good second, with nowhere to go, the rider pushes it back
+    // with their feet, at a slow walk, the engine ticking over
+    if (p.bike) { this.heldT = brake > 0.5 && Math.abs(vx) < 0.8 && throttle < 0.1 && !parked ? (this.heldT || 0) + dt : 0; if (!this.reverse && this.heldT > 1.1) this.reverse = true; if (this.reverse && !(brake > 0.1)) this.reverse = false; }
+    else if (!this.reverse && brake > 0.1 && vx < 0.8 && throttle < 0.1 && !parked) this.reverse = true;
     if (this.reverse && (throttle > 0.1 || vx > 1.5 || parked)) this.reverse = false;
     let driveIn = throttle, brakeIn = brake;
     if (this.reverse) { driveIn = -brake; brakeIn = throttle; }
     if (vx < -0.5 && throttle > 0.1) { brakeIn = throttle; driveIn = 0; }
-    s.throttle = Math.abs(driveIn); s.brake = brakeIn; s.handbrake = c.handbrake;
+    s.throttle = p.bike && driveIn < 0 ? 0 : Math.abs(driveIn); s.brake = p.bike && driveIn < 0 ? 0 : brakeIn; s.handbrake = c.handbrake;
     // vehicle character from its weight: light sports cars bite and turn in quickly, big SUVs / vans / trucks / buses
     // build brake pressure and steering slowly
     const heft = p.bike ? 1 : clamp(Math.pow(1500 / p.mass, 0.3), 0.55, 1.25);
@@ -220,7 +223,7 @@ export class VehiclePhysics {
     }
     let targetRpm = wheelRpm * ratio();
     // clutch slip at launch / wheelspin keeps revs up
-    const launch = Math.max(0, 1 - Math.abs(vx) / 8) * Math.abs(driveIn);
+    const launch = Math.max(0, 1 - Math.abs(vx) / 8) * (p.bike ? Math.max(0, driveIn) : Math.abs(driveIn));
     targetRpm = Math.max(targetRpm, p.idle + launch * p.redline * 0.55 + this.wheelspin * 1800);
     if (!s.onGround) targetRpm = lerp(s.rpm, p.idle + Math.abs(driveIn) * p.redline, 0.08);
     if (this.shiftTimer > Math.min(0.08, (p.shiftTime ?? 0.22) * 0.4)) targetRpm *= 0.97;
@@ -233,7 +236,7 @@ export class VehiclePhysics {
     if (s.onGround) {
       // (uphill in a lower gear: more pull at a crawl, or a loaded bus stood still on a steep road)
       if (driveIn > 0) Fdrive = driveIn * power / Math.max(Math.abs(vx), Math.min(p.crawl, 9 - 6 * clamp((this.grade - 0.02) / 0.1, 0, 1)));
-      else if (driveIn < 0 && p.bike) Fdrive = driveIn * m * 1.2 * clamp((vx + 1.3) / 0.5, 0, 1); // no reverse gear: the rider paddles it back at walking pace
+      else if (driveIn < 0 && p.bike) Fdrive = driveIn * m * 0.7 * clamp((vx + 0.6) / 0.25, 0, 1); // (pushed back with the feet: 2 km/h)
       else if (driveIn < 0) Fdrive = driveIn * power * 0.45 / Math.max(Math.abs(vx), 6) * clamp((vx + 10.5) / 2, 0, 1); // reverse tops out ~36 km/h
       if (this.shiftTimer > 0) Fdrive *= p.shiftFill ?? 0.25;
       Fdrive = clamp(Fdrive, -m * G * 0.95, m * G * (p.launchG ?? 0.95) * (wantNitro ? 1.15 : 1));
@@ -526,9 +529,12 @@ export class VehiclePhysics {
     const kS = clamp((v - 3) / 6, 0, 1);
     const maxL = (p.maxLean ?? 0.84) * Math.pow(clamp((v - 2) / 10, 0, 1), 0.8);
     let leanT = s.onGround ? lerp(-Math.atan(this.ayPrev / G), clamp(this.steerIn || 0, -1, 1) * maxL, kS) : this.lean ?? 0;
-    let kSpring = 70 * clamp(1.25 - v / 80, 0.6, 1.1), lim = p.maxLean ?? 0.84;
+    // (over in about three quarters of a second, as a rider brings a real one over: at once, it threw itself on its side at every touch of the keys. Up again
+    // a little quicker, and a heavy one slower than a light one)
+    const up = Math.abs(leanT) < Math.abs(this.lean || 0); let kSpring = (up ? 30 : 21) * clamp(1.2 - v / 90, 0.65, 1.1) * clamp(Math.pow(230 / p.mass, 0.35), 0.8, 1.15), lim = p.maxLean ?? 0.84;
     if (this.down) { leanT = this.down.side * 1.42; kSpring = 30; lim = 1.45; } // falls over onto its side
     this.leanVel = (this.leanVel || 0) + (kSpring * (clamp(leanT, -lim, lim) - (this.lean || 0)) - 2 * 0.85 * Math.sqrt(kSpring) * (this.leanVel || 0)) * dt;
+    if (!this.down) this.leanVel = clamp(this.leanVel, -1.9, 1.9);   // (at most some 110 degrees a second, from one side right over to the other)
     this.lean = (this.lean || 0) + this.leanVel * dt;
     if (this.down && Math.abs(this.lean) > 1.42) { this.lean = Math.sign(this.lean) * 1.42; this.leanVel = 0; }
     const wheelieG = G * p.wheelBase * (1 - p.frontWeight) / p.cgHeight * 0.62;
@@ -541,6 +547,8 @@ export class VehiclePhysics {
 
   obb() {
     const s = this.s, p = this.p;
+    // (a bike leant over, or down on its side, with its rider: it reaches that much further to that side. By its width alone it lay in the wall it had hit)
+    if (p.bike) { const l = Math.sin(this.lean || 0), top = 1.15, h = this.down ? 0.95 : top, w = p.hx * 0.8, a = Math.min(-w, -l * h), b = Math.max(w, -l * h), m = (a + b) / 2, c = Math.cos(s.yaw), n = Math.sin(s.yaw); return { cx: s.x + c * m, cz: s.z - n * m, hx: (b - a) / 2, hz: p.hz * 0.97, cos: c, sin: n }; }
     return { cx: s.x, cz: s.z, hx: p.hx * 0.96, hz: p.hz * 0.97, cos: Math.cos(s.yaw), sin: Math.sin(s.yaw) };
   }
 

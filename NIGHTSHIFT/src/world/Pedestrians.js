@@ -287,7 +287,7 @@ export class Pedestrians {
   // a rider knocked off a two-wheeler: a person thrown from the seat with the bike's speed, tumbling to the road
   // (who: the rider)
   throwRider({ x, y, z, vx, vz, yaw, who = null }) {
-    const n0 = this.peds.length;
+    const n0 = this.peds.length; who ||= this.humans?.someone?.({}) || null;   // (nobody seen on it yet, too far off: somebody all the same)
     for (let k = 0; k < 12 && this.peds.length === n0; k++) this._spawn({ x: x + 60, z }, who);
     // (no stretch of roadside free: one at the crash itself, so the rider never just vanishes)
     if (this.peds.length === n0 && this.layout.pedSegment) {
@@ -308,7 +308,7 @@ export class Pedestrians {
 
   // a driver thrown out of their car: sprints away from the player for a few seconds, then leaves
   spawnFleeing(x, z, fromX, fromZ, who = null) {
-    const n0 = this.peds.length;
+    const n0 = this.peds.length; who ||= this.humans?.someone?.({}) || null;
     for (let k = 0; k < 12 && this.peds.length === n0; k++) this._spawn({ x: x + 60, z }, who);
     if (this.peds.length === n0) return;
     const p = this.peds[this.peds.length - 1];
@@ -327,6 +327,21 @@ export class Pedestrians {
     const X = this.layout.footY && !p.stand && p.seg?.cross; if (!X) p.ry = undefined; else if (!(p.ryT > this.manners.t)) { p.ryT = this.manners.t + 0.25; p.ry = this.layout.groundHeight(p.x + X.nx * 1.7, p.z + X.nz * 1.7); }
     const g = this._gy(p.x, p.z, p.ry ?? p.gy), y = p.gy; if (y === undefined || Math.abs(g - y) > 0.7 || p.gt === undefined) { p.gt = this.manners.t; return (p.gy = g); }
     const dt = Math.min(0.1, this.manners.t - p.gt); p.gt = this.manners.t; return (p.gy = y + (g - y) * (1 - Math.exp(-dt * 14)));
+  }
+
+  // Out of whatever they've walked into: a wall's end, a pole, an open gate, a car that has stopped there. Their line along the road goes by the map, and what stands
+  // on it was only looked at when the line was chosen
+  _outOf(p, dt) {
+    const T = (this._oq ||= []), y = this._py(p), r = 0.21; let mx = 0, mz = 0; const push = (cx, cz, cos, sin, hx, hz) => { const dx = p.x + mx - cx, dz = p.z + mz - cz, lx = dx * cos - dz * sin, lz = dx * sin + dz * cos, a = hx + r - Math.abs(lx), b = hz + r - Math.abs(lz); if (!(a > 0 && b > 0)) return; const u = a < b ? (Math.sign(lx) || 1) * a : 0, v = a < b ? 0 : (Math.sign(lz) || 1) * b; mx += u * cos + v * sin; mz += -u * sin + v * cos; };
+    if (this.collision) for (const c of this.collision.query(p.x - 0.5, p.z - 0.5, p.x + 0.5, p.z + 0.5, T)) if (c.kind !== 'none' && !c.off && !c.broken && c.h > y + 0.5 && !((c.y0 ?? -1e9) > y + 1.7) && !(c.gate && p.board)) push(c.cx, c.cz, c.cos, c.sin, c.hx, c.hz);
+    for (const c of this.traffic || []) if (Math.abs(c.x - p.x) < 7 && Math.abs(c.z - p.z) < 7 && (c.v || 0) < 1.5 && Math.abs((c.y || y) - y) < 1.5) { const s = c.spec; push(c.x, c.z, Math.cos(c.yaw), Math.sin(c.yaw), (s?.w || 1.7) / 2, (s?.l || 4.2) / 2); }
+    const l = hyp(mx, mz); if (l < 0.02) return; const k = Math.min(1, 2.4 * dt / l); mx *= k; mz *= k; p.x += mx; p.z += mz;
+    if (p.flee) { p.flee.x = p.x; p.flee.z = p.z; } else if (p.fight) { p.fight.x = p.x; p.fight.z = p.z; } else if (p.stand) { p.stand.x = p.x; p.stand.z = p.z; } else { p.ox = (p.ox || 0) + mx; p.oz = (p.oz || 0) + mz; }
+  }
+  // what a falling body meets: walls and poles, and the cars and bikes about, one lying down too (not the one just fallen off, for a moment)
+  _solidsFor(p, D) {
+    const L = (this._sq ||= []); return (x, z) => { L.length = 0; if (this.collision) this.collision.query(x - 2, z - 2, x + 2, z + 2, L); const add = (cx, cz, yaw, w, l, h) => { if (Math.abs(cx - x) < l / 2 + 2 && Math.abs(cz - z) < l / 2 + 2) L.push({ cx, cz, hx: w / 2, hz: l / 2, cos: Math.cos(yaw), sin: Math.sin(yaw), h }); };
+      if (D.t > 0.3) { for (const c of this.traffic || []) if (c.spec) { const b = c.spec.bike, g = c.y || 0; if (b && !c.riderOff && c.state === 'drive') continue; add(c.x, c.z, c.yaw, b ? 0.75 : c.spec.w || 1.7, c.spec.l || 4.2, g + (b ? 0.62 : 1.4)); } for (const v of this.vehicles || []) { const s = v.physics?.s; if (s) add(s.x, s.z, s.yaw, v.physics.p.width || 1.7, v.physics.p.length || 4.2, (s.y || 0) + (v.physics.p.bike ? 0.7 : 1.4)); } } return L; };
   }
 
   // someone inside a building (a shopkeeper behind the counter): stands there on the room's floor (fy), doesn't
@@ -375,6 +390,7 @@ export class Pedestrians {
   }
 
   update(dt, camera, vehicles, enabled = true) {
+    this.vehicles = vehicles;
     const focus = camera.position;
     this._fr = (this._fr || 0) + 1;
     if (!enabled || this.max === 0) { for (const p of this.peds) this._release(p); for (const m of [this.meshTorso, this.meshHead, this.meshHair, this.meshUmb, this.meshWrap, ...this.limbMeshes]) m.count = 0; return; }
@@ -526,6 +542,7 @@ export class Pedestrians {
         const P = this._pos(p);   // (read by index: unpacked, an iterator a person a frame)
         yaw = turn(p, p.face ?? P[2] + p.turnA, dt); p.x = P[0] + (p.ox || 0); p.z = P[1] + (p.oz || 0); p.yaw = yaw;
       }
+      if (d < 70 && dt > 0 && led === null && p.fy === undefined && !p.keeps && !p.board?.door && (p.stand ? ((this._fr + i) & 15) === 0 : true)) this._outOf(p, dt);
       p.d = d;
       if (dt > 0) { p.mvx = (p.x - (p.lx0 ?? p.x)) / dt; p.mvz = (p.z - (p.lz0 ?? p.z)) / dt; if (hyp(p.mvx, p.mvz) > 7) p.mvx = p.mvz = 0; } p.lx0 = p.x; p.lz0 = p.z;
       // caught in a downpour without an umbrella: hurry off indoors
@@ -718,8 +735,8 @@ export class Pedestrians {
     }
     if (D.rag && D.rag.h !== p.human) D.rag = null;   // (their character went back to the pool)
     if (D.rag) {
-      const R = D.rag, gh = p.fy !== undefined ? () => p.fy : (x, z) => this.layout.groundHeight?.(x, z) ?? 0, cq = this._rq || (this._rq = []);
-      R.step(dt, gh, p.fy !== undefined ? () => this.indoorColliders || [] : this.collision ? (x, z) => this.collision.query(x - 2, z - 2, x + 2, z + 2, cq) : null);
+      const R = D.rag, gh = p.fy !== undefined ? () => p.fy : (x, z) => this.layout.groundHeight?.(x, z) ?? 0;
+      R.step(dt, gh, p.fy !== undefined ? () => this.indoorColliders || [] : (D.solids ||= this._solidsFor(p, D)));
       D.x = R.hips.x; D.z = R.hips.z; D.y = R.hips.y; D.landed = R.landed;
       if (!D.thud && R.landed) { D.thud = true; bus.emit('ped:land', { x: D.x, z: D.z, speed: hyp(D.vx, D.vz) }); }
       if (R.still) D.rest += dt;

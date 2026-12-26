@@ -123,7 +123,7 @@ export class HUD {
     this.disp.nitro = lerp(this.disp.nitro, s.nitro, 1 - Math.exp(-dt * 8));
     this.speedEl.textContent = Math.round(this.disp.speed);
     this.unitEl.textContent = mph ? 'MPH' : 'KM/H';
-    this.gearEl.textContent = player.physics.reverse ? 'R' : Math.abs(s.speed) < 0.3 && s.throttle < 0.05 ? 'N' : String(s.gear);
+    this.gearEl.textContent = player.physics.reverse ? (player.p?.bike ? 'N' : 'R') : Math.abs(s.speed) < 0.3 && s.throttle < 0.05 ? 'N' : String(s.gear);
     this._drawSpeedo(player);
     this._drawMinimap(g);
     // health on foot
