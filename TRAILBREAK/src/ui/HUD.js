@@ -517,6 +517,18 @@ export class HUD {
     if (el.innerHTML !== html) el.innerHTML = html;
   }
 
+  /** The colour of the land past the maps nearest to `here`, as a map's picture has it (kept while you are within 300 m). */
+  landHere(here) {
+    const L = this._land; if (L && Math.hypot(here.x - L.x, here.z - L.z) < 300) return L.css;
+    const W = this.world, out = [0, 0, 0]; let css = '#56603f';
+    if (this.mapTr && W.regions?.length) {
+      // (out past the nearest edge of the map one is on)
+      const r = W.regionAt(here.x, here.z) || W.regions[0], dx = here.x - r.cx, dz = here.z - r.cz, wide = Math.abs(dx) > Math.abs(dz), x = wide ? r.cx + Math.sign(dx || 1) * (r.half + 60) : here.x, z = wide ? here.z : r.cz + Math.sign(dz || 1) * (r.half + 60);
+      this.mapTr.colorAt(x, z, 32, W.farHeight(x, z), 0.05, out); css = `rgb(${out.map((v) => Math.round(Math.min(1, Math.sqrt(v) * 0.92) * 255)).join(',')})`;
+    }
+    this._land = { x: here.x, z: here.z, css }; return css;
+  }
+
   // ---------------------------------------------------------------- maps
   drawMinimap(here, heading, mates, route, mode, guide = null) {
     // (px per metre; in an elimination further out, so that the circle it is closing to is on it)
@@ -527,8 +539,8 @@ export class HUD {
     g.save();
     g.clearRect(0, 0, S, S);
     g.beginPath(); g.arc(S / 2, S / 2, S / 2, 0, TAU); g.clip();
-    // (the land not on the picture yet: the open world's far land until every map is in)
-    g.fillStyle = '#56603f'; g.fillRect(0, 0, S, S);
+    // (the land not on the picture yet, till every map is in: in the colour of the country past its edge, here)
+    g.fillStyle = this.landHere(here); g.fillRect(0, 0, S, S);
     g.translate(S / 2, S / 2);
     g.rotate(-heading);
     g.save();

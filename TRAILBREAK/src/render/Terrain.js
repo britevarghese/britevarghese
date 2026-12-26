@@ -207,9 +207,9 @@ export class TerrainRenderer {
         uShade: { value: shade }, uShadeK: { value: new THREE.Vector2(1 / (2 * this.res), 1 / C.n) }, uLightD: LIGHT_DIR, uSkyGain: SKY_GAIN,
         uSplatO: { value: new THREE.Vector2(w.origin, w.origin) }, uSplatN: { value: w.N }, uSplatRes: { value: w.res }, uMapHalf: { value: this.half },
         uCentre: { value: new THREE.Vector2(...this.centre) },
-        uTexFar: { value: 320 }, uIds: { value: new THREE.Vector3(this.layerIndex.grass, this.layerIndex.rock, this.layerIndex.snow ?? this.layerIndex.rock) },
+        uFarIds: { value: new THREE.Vector4(...this.farIds()) }, uTexFar: { value: 320 }, uIds: { value: new THREE.Vector3(this.layerIndex.grass, this.layerIndex.rock, this.layerIndex.snow ?? this.layerIndex.rock) },
         // (loose sand is one even colour over its scan's: its own, the great desert's paler and brighter)
-        uSandEven: { value: new THREE.Vector3(...(G.map === 'desert' ? [0.5, 0.365, 0.235] : (this.layers[this.layerIndex.sand]?.avg || [0, 0, 0]).map((v) => v * 1.04))) },
+        uSandEven: { value: new THREE.Vector3(...(G.map === 'desert' ? [0.52, 0.355, 0.2] : (this.layers[this.layerIndex.sand]?.avg || [0, 0, 0]).map((v) => v * 1.04))) },
         uSnowLine: { value: this.snowLine + 40 }, uIce: { value: this.layerIndex.ice ?? -1 }, uSnow: { value: this.layerIndex.snow ?? -1 }, uSand: { value: w.map.loose === SURFACE.SAND ? this.layerIndex.sand ?? -1 : -1 }, uWindDir: { value: new THREE.Vector2(...(w.map.windDir || [0.86, 0.51])) }, uRelief: { value: 1 }, uTileVar: { value: 1 },
         uTea: { value: this.layerIndex.tea ?? -1 }, uTeaNear: { value: TEA_RANGE.high },
         // (a worn track's: the layers that wear, earth and mud, and the colour of the grass over its hump and verges)
@@ -384,6 +384,7 @@ uniform float uWet;
 uniform float uPond;
 uniform float uVarnish;
 uniform vec3 uIds;
+uniform vec4 uFarIds;   // the land past the map: its ground below, on the steeps and on the tops (layers), and how level (n.y) a face still is not steep
 uniform float uSnowLine;
 uniform float uIce;
 uniform float uSnow;    // the snow's layer, where there is one (uIds.z is the rock's where there is none; -1)
@@ -614,8 +615,8 @@ ${G ? `
     if (abs(vWPos.x - uCentre.x) < uMapHalf && abs(vWPos.z - uCentre.y) < uMapHalf) {
       i0 = gId(c); i1 = gId(c + ivec2(1, 0)); i2 = gId(c + ivec2(0, 1)); i3 = gId(c + ivec2(1, 1));
     } else {
-      // past the edge of the map: rock on the steeps, snow on the tops, grass below
-      i0 = n.y < 0.7 ? uIds.y : vWPos.y > uSnowLine ? uIds.z : uIds.x;
+      // past the edge of the map: rock on the steeps, snow on the tops, and below the country's own ground (map.farGround)
+      i0 = n.y < uFarIds.w ? uFarIds.y : vWPos.y > uSnowLine ? uFarIds.z : uFarIds.x;
       i1 = i0; i2 = i0; i3 = i0;
     }
     gn = 1; gL[0] = i0; gW[0] = (1.0 - f.x) * (1.0 - f.y);
@@ -946,6 +947,11 @@ ${G ? `
         churnTilt = mix(churnTilt, vec3(-sl.x, 0.0, -sl.y) * fade, sandW * (1.0 - 0.85 * max(pressed, trkSnow)));
         float grey = dot(alb, vec3(0.3333)); vec3 even = uSandEven * bleed;
         alb = mix(alb, mix(alb, even, 0.6) * (0.94 + 0.1 * smoothstep(0.0, 0.01, h0 - 0.05 * tn(wq * vec2(0.9, 0.35) + 3.0))), sandW);
+        // (a flat sheet of it a way off, too smooth for its ripples to show, read as muddy water standing there: the wind's
+        // streaks along it, lighter and darker, coarse grains left in the hollows, and its long swells across the wind)
+        { float s1 = tn(wq * vec2(0.55, 0.05) + 3.7), s2 = tn(wq * vec2(2.3, 0.16) + 11.0), s3 = tn(wq * vec2(0.11, 0.035) + 23.0), k2 = 1.0 - smoothstep(0.12, 0.5, tpx), k1 = 1.0 - smoothstep(0.6, 2.4, tpx);
+          float band = (s1 - 0.5) * 0.2 * k1 + (s2 - 0.5) * 0.17 * k2 + (s3 - 0.5) * 0.14;
+          alb *= mix(vec3(1.0), vec3(1.0 + band, 1.0 + band * 1.08, 1.0 + band * 1.25), sandW * calm * (1.0 - trkSnow)); }
         alb *= mix(vec3(1.0), vec3(0.9, 0.88, 0.86), sandW * trkSnow) * mix(vec3(1.0), vec3(0.8, 0.78, 0.76), sandW * trkRut);
         rough = mix(rough, 0.95, sandW);
       }
@@ -1327,7 +1333,7 @@ if (gWet > 0.0) {
     const li = this.layerIndex;
     // (the far rock toward a grey of its brightness: a red-brown one read pink through the haze)
     const r = avg[li.rock], lum = 0.2126 * r[0] + 0.7152 * r[1] + 0.0722 * r[2];
-    this.farRock = r.map((c) => (c * 0.45 + lum * 0.55) * 0.85); this.farGrass = avg[li.grass]; this.farSnow = avg[li.snow ?? li.rock];
+    this.farRock = r.map((c) => (c * 0.45 + lum * 0.55) * 0.85); this.farGrass = avg[this.farIds()[0]]; this.farSnow = avg[li.snow ?? li.rock];
     this.farForest = [avg[li.grass][0] * 0.55, avg[li.grass][1] * 0.68, avg[li.grass][2] * 0.55];
   }
 
@@ -1454,10 +1460,14 @@ if (gWet > 0.0) {
   }
 
   /** Past the map: the layer the shader shows (rock on the steeps, snow on the tops, grass below). */
-  farLayer(h, ny) {
-    const li = this.layerIndex;
-    return ny < 0.7 ? li.rock : h > this.snowLine + 40 ? li.snow ?? li.rock : li.grass;
-  }
+  farLayer(h, ny) { const F = this.far4 ||= this.farIds(); return ny < F[3] ? F[1] : h > this.snowLine + 40 ? F[2] : F[0]; }
+
+  /**
+   * The ground past the map (layers): what lies on the level, on the steeps and on the tops, and how level a face must be
+   * not to count as steep (its normal's y). Grass, and rock past 45 degrees; or a map's own, farGround: { low, steep }: a
+   * desert's dunes go on as sand, a volcano's plain as ash (they went on as grass, with a cliff where a dune stood steep).
+   */
+  farIds() { const li = this.layerIndex, F = this.world.map.farGround; return [li[F?.low] ?? li.grass, li.rock, li.snow ?? li.rock, F?.steep ?? 0.7]; }
 
   /**
    * The kind of ground at (x, z) (its layer's name: null past the map), with the tint over its texture there written
@@ -1493,10 +1503,10 @@ if (gWet > 0.0) {
     // which the shader draws over it, crown by crown: farCover)
     const n = vnoise(x / 400, z / 400, 905);
     const f = woods ? this.farCover(x, z, h, slope) : 0;
-    const rock = Math.min(1, Math.max(0, (slope - 1.15) * 2.5));
+    const F = this.far4 ||= this.farIds(), rock = Math.min(1, Math.max(0, (slope - 1.127 * Math.sqrt(1 / (F[3] * F[3]) - 1)) * 2.5));
     const snow = Math.min(1, Math.max(0, (h - this.snowLine - 30 - 40 * n) / 40));
     for (let c = 0; c < 3; c++) out[c] = this.farGrass[c];
-    w.farLand?.(x, z, out);
+    w.farLand?.(x, z, out, h);
     for (let c = 0; c < 3; c++) out[c] += (this.farForest[c] - out[c]) * f;
     for (let c = 0; c < 3; c++) out[c] += (this.farRock[c] - out[c]) * rock;
     for (let c = 0; c < 3; c++) out[c] += (this.farSnow[c] - out[c]) * snow;

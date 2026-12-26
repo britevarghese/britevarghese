@@ -75,7 +75,7 @@ export const INCHWORM = stretch({
   river: { points: CREEK, widthStart: 5, widthEnd: 9, depthStart: 0.3, depthEnd: 0.55, fords: [[118, -210], [96, 440], [40, -740]], cut: 1.6, minDrop: 0.012, bank: 0.3, valley: 30 },
   // (crawl: a track's rocks and ledges this many times what its grade asks for elsewhere, and nothing but them: world/Obstacles.js)
   crawl: 1.24, lines: PAINT, mudTracks: 0, puddles: 0, mudFields: 0, deepMud: 1, looseRocks: 1.4, rockFields: 0.8, rockRelief: true, tors: 0, talus: 1, crossings: true, dustiness: 0.6,
-  under: { bush: 0.6, fern: 0.3, reed: 0.25 }, farWoods: 0.5, farLand: [0.2, 0.22, 0.15], trailWoods: true, windDir: [0.5, 0.85],
+  under: { bush: 0.6, fern: 0.3, reed: 0.25 }, farWoods: 0.5, farLand: [0.27, 0.23, 0.14], farGround: { low: 'grass' }, trailWoods: true, windDir: [0.5, 0.85],
   pads: { ...WILD.pads, linesign: 0, winchpost: 0 },
   roadside: { ...WILD.roadside, markers: 60, gauges: false }, mudTint: [0.27, 0.24, 0.2],
   dust: { ...WILD.dust, [SURFACE.DIRT]: [0.52, 0.45, 0.36], [SURFACE.GRAVEL]: [0.62, 0.58, 0.52], [SURFACE.ROCK]: [0.62, 0.59, 0.55], [SURFACE.SAND]: [0.64, 0.58, 0.48] },

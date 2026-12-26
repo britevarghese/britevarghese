@@ -88,3 +88,14 @@ test('the six are whole: a start, a home, words, a card, a colour, races, jobs, 
   assert.equal(new Set(JOBS.map((j) => j.id)).size, JOBS.length); assert.equal(new Set(Object.values(WORLDS).flat().flatMap((R) => (R.map.races || []).map((r) => `${R.id} ${r.id}`))).size, Object.values(WORLDS).flat().reduce((n, R) => n + (R.map.races || []).length, 0));
   assert.ok(WORLD_DEFS.savanna.storms.last < WORLD_DEFS.savanna.storms.every / 3 && NGURUMO.spate.drop > 2.5, 'storms of its own, and a river that is mostly sand');
 });
+
+test('the land past a map with a ground of its own goes on in that ground, in the colours the map has there', async () => {
+  const { OpenWorld } = await import('../src/world/OpenWorld.js'); let n = 0;
+  for (const [w, R] of Object.entries(WORLDS)) for (const { id, map: M } of R) {
+    if (!M.farGround) continue; n++;
+    const G = JSON.parse(fs.readFileSync(new URL(`../public/assets/ground/${M.ground}.json`, import.meta.url))), L = G.layers.find((l) => l.name === M.farGround.low); assert.ok(L, `${id}: no ${M.farGround.low} in ${M.ground}`);
+    const me = { regions: [{ cx: 0, cz: 0, half: 1024, world: { map: M } }] }, avg = L.avg || [0.4, 0.3, 0.2];
+    for (const z of [-700, 13, 640]) { const past = OpenWorld.prototype.farLand.call(me, 1024.5, z, [...avg], 80), here = [...avg]; M.tint?.(1024.5, z, M.farGround.low, 80, here); past.forEach((v, i) => assert.ok(Math.abs(v - here[i]) < 1e-9 || !M.tint, `${id}: ${past} past the edge, ${here} on it`)); }
+  }
+  assert.ok(n >= 6, `${n} maps`);
+});

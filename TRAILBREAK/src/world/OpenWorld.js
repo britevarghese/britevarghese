@@ -308,12 +308,15 @@ export class OpenWorld {
 
   /**
    * The colour of the open land past the maps at (x, z), into out: the green it was given there, turned towards the
-   * colour of the maps nearest it that say what their country is (map.farLand: [r, g, b], linear).
+   * colour of the maps nearest it that say what their country is (map.farLand: [r, g, b], linear). A map whose own ground
+   * goes on past its edge (map.farGround) colours it as it does its own there (map.tint), at height h: no line between.
    */
-  farLand(x, z, out) {
-    let sum = 0, a = 0, b = 0, c = 0, k = 0;
+  farLand(x, z, out, h = 0) {
+    let sum = 0, a = 0, b = 0, c = 0, k = 0; const was = this.farC ||= [0, 0, 0];
     for (const r of this.regions) {
-      const L = r.world.map.farLand, ex = Math.max(0, Math.abs(x - r.cx) - r.half), ez = Math.max(0, Math.abs(z - r.cz) - r.half), w = 1 / (4e4 + ex * ex + ez * ez);
+      const M = r.world.map; let L = M.farLand;
+      if (M.farGround && M.tint) { was[0] = out[0]; was[1] = out[1]; was[2] = out[2]; M.tint(x - r.cx, z - r.cz, M.farGround.low, h, was); L = was; }
+      const ex = Math.max(0, Math.abs(x - r.cx) - r.half), ez = Math.max(0, Math.abs(z - r.cz) - r.half), w = 1 / (4e4 + ex * ex + ez * ez);
       sum += w;
       if (L) { a += L[0] * w; b += L[1] * w; c += L[2] * w; k += w; }
     }

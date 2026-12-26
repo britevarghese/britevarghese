@@ -88,7 +88,7 @@ export const NGURUMO = stretch({
   slick: 0.6, loose: SURFACE.SAND, powder: (x, z) => 1 + 0.6 * smoothstep(0.5, 0.8, vnoise(x / 40, z / 40, SEED + 60)), trodden: 1, deepMud: 1.5, trackSoft: 1.5,
   mudTracks: 0.05, puddles: 3, mudFields: 0, looseRocks: 1.2, rockFields: 0.2, crossings: true, dustiness: 1.45,
   deepBogs: [{ soft: 3.6, name: 'Black Cotton', on: 'Black Cotton', near: [640, 740], r: 34 }, { soft: 2.6, name: 'the Fever Wallow', on: 'Fever Road', near: [-440, 230], r: 20 }],
-  under: { bush: 0.5, fern: 0, reed: 0.35 }, farWoods: 0.12, farLand: [0.36, 0.28, 0.13], trailWoods: false, windDir: [-0.85, 0.5],
+  under: { bush: 0.5, fern: 0, reed: 0.35 }, farWoods: 0.12, farLand: [0.36, 0.28, 0.13], farGround: { low: 'grass' }, trailWoods: false, windDir: [-0.85, 0.5],
   pads: { ...WILD.pads, windpump: 6, hide: 5, boma: 20, manyatta: 0 },
   roadside: { ...WILD.roadside, markers: 170, gauges: true }, mudTint: [0.2, 0.165, 0.13],
   dust: { ...WILD.dust, [SURFACE.DIRT]: [0.56, 0.4, 0.27], [SURFACE.GRAVEL]: [0.55, 0.43, 0.31], [SURFACE.SAND]: [0.62, 0.52, 0.38], [SURFACE.GRASS]: [0.55, 0.44, 0.29], [SURFACE.MUD]: [0.2, 0.17, 0.14] },

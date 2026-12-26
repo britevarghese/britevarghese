@@ -1605,7 +1605,11 @@ Everything that makes off-roading off-roading is simulated, not faked:
   rise and the ruts under the bumper dark).
   The road paint is retroreflective, as real road paint is (glass beads in it): the centre dashes and edge lines in
   the beams shine back down the road ahead, less the further off and where the paint is worn (render/RoadMarkings.js).
-- **The land past the maps** is wooded as the map beside it is (each map's `farWoods`: the coast's open country, the
+- **The land past the maps** goes on as the map's own country: a desert's edge in dunes, a volcano's in ash, the plains' in dry grass
+  (`farGround`: which of the map's grounds, `Terrain.farIds`), in the very colours the map has there (`OpenWorld.farLand`, its `tint`), so
+  there is no line where the map ends; and the little map shows it in those colours too. (It was grass everywhere: a green hill stood at the
+  desert's edge, a cliff where a dune's steep face went on past it, and the little map was green past every map.) It
+  is wooded as the map beside it is (each map's `farWoods`: the coast's open country, the
   ghats' and Kerala's forest, the pass's and Ashwood's in between), in broad tracts with clearings and ragged edges,
   drawn crown by crown: some 8 m across, their tops in the sun and the gaps in shade, lighter and darker, yellower and
   bluer, evening out to their mean colour where a crown is under a pixel. It used to be smooth bare slopes there, grass

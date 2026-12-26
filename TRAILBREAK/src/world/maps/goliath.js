@@ -100,7 +100,7 @@ export const GOLIATH = stretch({
   station: { x: OFFICE.x, z: OFFICE.z, name: 'Goliath Site Office' }, spawn: { x: OFFICE.x + 22, z: OFFICE.z + 30, yaw: Math.PI / 2 }, dealer: 'Goliath Site Office',
   sheer: 14, baseHeight: goliathGround, roughOf: () => 0.1, tint, tintRange: 2, rockTint: true, loose: SURFACE.SAND, powder: (x, z) => 1 + 1.1 * smoothstep(0.45, 0.75, vnoise(x / 33, z / 33, SEED + 60)), trodden: 1.1,
   haul: { path: HAUL, on: 'Haul Road', trucks: 5, lane: 5 },
-  farWoods: 0.05, trailWoods: false, bareTracks: true, under: { bush: 0.25, fern: 0, reed: 0 }, farLand: [0.33, 0.21, 0.13], windDir: [0.9, 0.4], crossings: true,
+  farWoods: 0.05, trailWoods: false, bareTracks: true, under: { bush: 0.25, fern: 0, reed: 0 }, farLand: [0.33, 0.21, 0.13], farGround: { low: 'grass' }, windDir: [0.9, 0.4], crossings: true,
   mudTracks: 0.04, puddles: 1, mudFields: 0, deepMud: 1.7, rockRelief: true, tors: 0, talus: 0.5, looseRocks: 4, rockFields: 0.4, dustiness: 1.7, roadSurface: SURFACE.GRAVEL, mudTint: [0.33, 0.19, 0.13],
   pads: { ...WILD.pads, crusher: 0, conveyor: 0, shovel: 0, floodlight: 0, workshop: 24, tank: 9, wreck: 3 },
   roadside: { ...WILD.roadside, markers: 80, gauges: false },

@@ -31,7 +31,7 @@ export function dunes(x, z, seed, { len = 150, amp = 17, lee = 0.17, bend = 34 }
 /** What each of its maps starts from. */
 export const ARID = {
   ...WILD, ...TROPICAL, roadside: { ...WILD.roadside, markers: 60, gauges: false }, ground: 'desert', trees: 'dunes', farWoods: 0, trailWoods: false, bareTracks: true, build: 'adobe',
-  under: null, scrub: 0.05, litter: [0.3, 0, 0.1], treeStrength: [0.9, 0.12, 0.35, 1.2], farLand: [0.62, 0.42, 0.25], res: 1,
+  under: null, scrub: 0.05, litter: [0.3, 0, 0.1], treeStrength: [0.9, 0.12, 0.35, 1.2], farLand: [0.52, 0.29, 0.11], farGround: { low: 'sand', steep: 0.5 }, res: 1,
   pads: { ...WILD.pads, tent: 5, well: 3, mast: 6 }, windDir: WIND,
   // (loose sand is what stops a truck here, as mud is elsewhere)
   loose: SURFACE.SAND, trodden: 1.1, yard: 0.15,
@@ -41,10 +41,10 @@ export const ARID = {
   dust: { ...COAST.dust, [SURFACE.SAND]: [0.78, 0.42, 0.18], [SURFACE.DIRT]: [0.72, 0.6, 0.45], [SURFACE.GRAVEL]: [0.58, 0.44, 0.31], [SURFACE.ROCK]: [0.52, 0.38, 0.27], [SURFACE.GRASS]: [0.6, 0.45, 0.3] },
 };
 
-/** A warm sand, redder where it is old and off the crests, over whatever else lies. */
+/** A warm sand, redder where it is old and off the crests, over whatever else lies; its scrub dry straw, not a lawn. */
 export const sandTint = (seed, more) => (x, z, layer, h, c) => {
   const v = 0.94 + 0.12 * vnoise(x / 31, z / 31, seed + 30), old = smoothstep(0.35, 0.7, vnoise(x / 310, z / 310, seed + 31));
-  let k = layer === 'sand' ? [lerp(1.1, 1.14, old), lerp(0.86, 0.74, old), lerp(0.6, 0.45, old)] : layer === 'rock' ? [1.12, 0.92, 0.74] : layer === 'gravel' ? [1.12, 0.94, 0.76] : layer === 'dirt' ? [1.12, 1.0, 0.86] : [1.02, 0.86, 0.68];
+  let k = layer === 'sand' ? [lerp(1.1, 1.14, old), lerp(0.86, 0.74, old), lerp(0.6, 0.45, old)] : layer === 'rock' ? [1.12, 0.92, 0.74] : layer === 'gravel' ? [1.12, 0.94, 0.76] : layer === 'dirt' ? [1.12, 1.0, 0.86] : layer === 'grass' ? [1.42, 1.02, 0.86] : [1.02, 0.86, 0.68];
   k = more?.(x, z, layer, h, k) || k;
   for (let i = 0; i < 3; i++) c[i] *= k[i] * v;
 };
