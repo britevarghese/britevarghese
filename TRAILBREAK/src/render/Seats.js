@@ -7,6 +7,7 @@ export const OWN_SEATS = {
   senna: { y: 0.2, z: 0.078, lean: 0.36, floor: 0.137 },
   mule: { y: 0.812, z: -0.407, lean: 0.08, floor: 0.46, open: true },
   ranger: { y: 0.838, z: -0.296, lean: 0.42, floor: 0.52 },
+  cruiser: { y: 0.722, z: -0.035, lean: 0.33, floor: 0.469 },
   shepherd: { y: 0.818, z: -0.174, lean: 0.245, floor: 0.5 },
   huracan: { y: 0.406, z: -0.181, lean: 0.3, floor: 0.204 },
   rhino: { y: 1.389, z: 0.677, lean: 0.08, floor: 1.05 },

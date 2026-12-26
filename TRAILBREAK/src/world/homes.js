@@ -45,7 +45,7 @@ export const HOMES = {
 
 // the trucks' homes (a sports car's is the highway; any other the Kashid station)
 const BY_CAR = {
-  thar: 'kashid', u8: 'beach',
+  thar: 'kashid', u8: 'beach', cruiser: 'beach',
   rhino: 'bearwood', ranger: 'bearwood', hauler: 'bearwood',                 // Unimog, UAZ, K20: the logging camp
   wrangler: 'lalghati', bronco: 'lalghati', trekker: 'lalghati',             // the rock crawlers and the Raptor
   shepherd: 'ashwood', mule: 'ashwood',

@@ -20,6 +20,7 @@ import { Person } from './Person.js';
 import { driverAssets } from './DriverAssets.js';
 import { buildCockpit, cabinWheel, cabinColumn } from './Cockpit.js';
 import { OWN_SEATS } from './Seats.js';
+import { Gauges } from './Dials.js';
 import { HIP_AHEAD } from '../physics/trucks.js';
 import { Mirror, Mirrors } from './Mirrors.js';
 import { WEATHER_UNIFORMS } from './Weather.js';
@@ -992,7 +993,7 @@ function muleBody(P, M, paint, top, spec) {
 }
 
 // (a truck with a model body, render/TruckAssets.js, stands in another's built-in body until its model is loaded)
-const BUILDERS = { ranger: rangerBody, hauler: haulerBody, mule: muleBody, gecko: geckoBody, trekker: trekkerBody, shepherd: shepherdBody, drover: droverBody, bruiser: bruiserBody, rhino: rhinoBody, thar: rangerBody, roxx: rangerBody, wrangler: muleBody, bronco: droverBody, hummer: droverBody, hummerev: haulerBody, cybertruck: haulerBody, u8: u8Body };
+const BUILDERS = { ranger: rangerBody, hauler: haulerBody, mule: muleBody, gecko: geckoBody, trekker: trekkerBody, shepherd: shepherdBody, drover: droverBody, cruiser: droverBody, bruiser: bruiserBody, rhino: rhinoBody, thar: rangerBody, roxx: rangerBody, wrangler: muleBody, bronco: droverBody, hummer: droverBody, hummerev: haulerBody, cybertruck: haulerBody, u8: u8Body };
 
 /**
  * A body from a real model (render/TruckAssets.js): its meshes in the body group (the model's own shapes, shared by every
@@ -1011,6 +1012,13 @@ function modelBody(model, asset, M, P) {
     for (const m of extra) model.body.add(m);
     model.gauges = cockpit.gauges;
     model.cockpitMirror = cockpit.mirror; model.cockpitLever = cockpit.lever; model.cockpitSeat = cockpit.seat;
+  }
+  // (a cabin of the model's own whose dials are blank: the game's live ones on their plate)
+  if (L.dials) {
+    const D = L.dials, face = new THREE.Mesh(new THREE.PlaneGeometry(D.w, D.w * 0.375));
+    model.gauges = new Gauges(D, model.spec.engine?.redline);
+    face.material = new THREE.MeshBasicMaterial({ map: model.gauges.texture, toneMapped: false, color: 0xd0d0d0 });
+    face.position.set(...D.c); face.rotation.set(D.tilt || 0, Math.PI, 0); face.userData.dials = true; model.body.add(face);
   }
   // (where its cabin is, for the paint that faces into it: a built one's, or round the driver's eyes; not a truck whose own
   // inside is bare painted steel, as the Willys', the UAZ's and the Unimog's are)

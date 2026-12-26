@@ -266,6 +266,19 @@ def main(src_dir, cfg_path, out_dir):
         R += [role] * len(p['tri']); MT += [p['mat']] * len(p['tri']); HASUV += [p['uv'] is not None] * len(p['tri'])
     tris, nors, uvs = np.concatenate(T), np.concatenate(N), np.concatenate(U)
     roles, mats, hasuv = np.array(R, dtype=object), np.array(MT), np.array(HASUV)
+    # a model drawn with a second skin (SketchUp writes a face's back as a face of its own, in its back's material): the triangles of
+    # these materials ("copies") that lie corner on corner on another material's go, and what is that material's alone stays
+    if cfg.get('copies'):
+        q = np.sort((np.round(tris * 20).astype(np.int64) @ np.array([1, 100003, 10000600009])), axis=1)
+        its = np.isin(mats, cfg['copies']); rest = {tuple(r) for r in q[~its].tolist()}
+        gone = its & np.array([tuple(r) in rest for r in q.tolist()])
+        # (and of a face that is that material's on both sides, one)
+        seen = set()
+        for i in np.where(its & ~gone)[0]:
+            k = tuple(q[i].tolist())
+            if k in seen: gone[i] = True
+            seen.add(k)
+        tris, nors, uvs, roles, mats, hasuv = tris[~gone], nors[~gone], uvs[~gone], roles[~gone], mats[~gone], hasuv[~gone]
     # a body whose paint, glass and lamps are all one textured material: told apart by the texture under each
     # triangle (see-through: glass; glowing: a lamp, head or tail by which end; the paint's colour: paint)
     for tm in cfg.get('byTexture', []):
@@ -407,6 +420,27 @@ def main(src_dir, cfg_path, out_dir):
     for r in cfg.get('keepWheels', []): keep |= wl == r       # (e.g. a spare to leave on its carrier)
     tris, nors, uvs, roles, mats, hasuv = tris[keep], nors[keep], uvs[keep], roles[keep], mats[keep], hasuv[keep]
 
+    # parts to have a colour of their own, each whole where it lies inside a box (as dropParts), out of a material that has
+    # them all one (a black cabin's seats, in leather): [[material, [x0, y0, z0, x1, y1, z1], {"name", "color", "roughness", "thick"}], ...],
+    # the last that holds it deciding ({} leaves it as it was; thick: only what is at least so thick, no belts and buttons;
+    # faces: face by face instead, for a seat's cushion drawn in one with the floor)
+    if cfg.get('recolour'):
+        part = parts_of(tris, mats); n = part.max() + 1
+        plo, phi = np.full((n, 3), np.inf), np.full((n, 3), -np.inf)
+        np.minimum.at(plo, part, tris.min(1)); np.maximum.at(phi, part, tris.max(1))
+        was = np.zeros(n, dtype=np.int64); was[part] = mats
+        now = was.copy(); faces = []
+        for mk, b, look in cfg['recolour']:
+            inb = np.all((plo >= np.array(b[:3])) & (phi <= np.array(b[3:])), axis=1) & (was == mk) & ((phi - plo).min(1) >= look.get('thick', 0))
+            if look:
+                g['materials'].append({'name': look['name'], 'doubleSided': g['materials'][mk].get('doubleSided', False), 'pbrMetallicRoughness': {'metallicFactor': 0, 'roughnessFactor': look.get('roughness', 0.7),
+                                      'baseColorFactor': [((v + 0.055) / 1.055) ** 2.4 if v > 0.04045 else v / 12.92 for v in look['color']] + [1]}})
+                if look.get('faces'): faces.append((np.all((tris >= np.array(b[:3])) & (tris <= np.array(b[3:])), axis=(1, 2)) & (mats == mk), len(g['materials']) - 1))
+                else: now[inb] = len(g['materials']) - 1
+            else: now[inb] = mk
+        mats = now[part]
+        for sel, mi in faces: mats[sel] = mi
+
     c = tris.mean(1)
     # a material with more than one role by where it lies (a lamp's glowing parts: the head lamps' in front, the
     # reversing lamps' behind): [[material, role, [x0, y0, z0, x1, y1, z1]], ...] in the game's frame, the last box that
@@ -487,7 +521,8 @@ def main(src_dir, cfg_path, out_dir):
         src = g['materials'][mi] if mi >= 0 else {}
         pbr = src.get('pbrMetallicRoughness', {})
         m = {'name': f'{role}:{src.get("name", mi)}', 'pbrMetallicRoughness': {'baseColorFactor': pbr.get('baseColorFactor', [1, 1, 1, 1]),
-             'metallicFactor': pbr.get('metallicFactor', 1), 'roughnessFactor': pbr.get('roughnessFactor', 1)}, 'doubleSided': bool(src.get('doubleSided', False))}
+             'metallicFactor': pbr.get('metallicFactor', 1), 'roughnessFactor': pbr.get('roughnessFactor', 1)}, 'doubleSided': bool(src.get('doubleSided', False)) or (bool(cfg.get('copies')) and role not in ('glass', 'screen', 'rim'))}
+        # (copies: a face whose back's own was a copy of it is seen from both sides now)
         over = cfg.get('override', {}).get(str(mi), {})
         if role not in GAME_ROLES:
             if 'baseColorTexture' in pbr and 'color' not in over:

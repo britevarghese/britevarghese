@@ -58,6 +58,11 @@ that with `tools/mend.py`: small holes in the paint closed, two-tone paint cut a
   (https://sketchfab.com/rileylane); narrowed 5% to the Pajero's real width, its wheels told apart by where they are,
   its rusty red paint given the game's paint and its windows and lamps the game's glass and lamps (told apart by the
   colour of its one texture).
+- `cruiser.glb` (Toyota Land Cruiser 200): "Toyota Land Cruiser J200 2017" by David_Holiday,
+  https://sketchfab.com/3d-models/toyota-land-cruiser-j200-2017-374e85a6e18743429f6d9c0e7bbffb3c
+  (https://sketchfab.com/David_Holiday), as published under CC BY 4.0; a SketchUp model: its second skin (each face's back,
+  drawn again) and its drawn edges taken off, its wheels and its pictures (number plates, the rear doors') too, its seats
+  given leather and its dials the game's live ones, the trim simplified.
 - `rhino.glb` (Mercedes-Benz Unimog U1300L): "Unimog Truck" by Levi Giovani,
   https://sketchfab.com/3d-models/unimog-truck-72caf995b6064890b7bc62371cc79f36 (https://sketchfab.com/levigiovani);
   widened 10% to the U1300L's real track and raised 8.7 cm onto its real 12.5 R20 tyres (the model's own are smaller),

@@ -701,9 +701,9 @@ export class Effects {
     const front = (w.index ?? 0) < 2, shade = () => { const k = 0.78 + Math.random() * 0.34; return [col[0] * k, col[1] * k, col[2] * k]; };
     // a billow and the grains that go with it, from (x, y, z): most of it falls back, a part so fine that it hangs and goes off down the wind
     const throw_ = (x, y, z, vx, vy, vz, size, life, a = 0.85) => {
-      const fine = Math.random() < 0.3;
+      const fine = Math.random() < 0.3; vy = Math.min(6.2, vy);
       if (fine) this.spawn(x, y, z, vx * 0.7, Math.min(2.6, vy * 0.6), vz * 0.7, size * 1.5, life * 1.7, shade(), a * 0.4, size * 2.8, 2.4, 0.9, KIND.SAND);
-      else this.spawn(x, y, z, vx, Math.min(6.5, vy), vz, size, life, shade(), a, size * (1.3 + 1.3 * Math.random()), 1.15, 8, KIND.SAND);
+      else this.spawn(x, y, z, vx, vy, vz, size, life, shade(), a, size * (1.3 + 1.3 * Math.random()), 1.15, 8, KIND.SAND);
       for (let k = 0; k < 2; k++) this.spawn(x + rnd(0.06), y, z + rnd(0.06), vx * (0.8 + 0.5 * Math.random()) + rnd(0.6), vy * (0.8 + 0.55 * Math.random()), vz * (0.8 + 0.5 * Math.random()) + rnd(0.6), 0.004 + 0.007 * Math.random(), 0.7 + Math.random() * 0.6, shade(), 0.95, 0, 0.35, 9.81, KIND.GRAIN);
     };
     // off the back of the tread: from where it leaves the ground up to the arch, along its tangent

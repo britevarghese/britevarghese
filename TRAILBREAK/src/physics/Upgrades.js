@@ -178,6 +178,7 @@ export const TRANSMISSIONS = [
   { name: '8-speed automatic (M Steptronic)', short: 'Steptronic', type: 'auto', road: true, gears: [5.0, 3.2, 2.143, 1.72, 1.314, 1.0, 0.822, 0.64], reverse: 3.456, desc: 'The M4\'s ZF eight-speed: a torque converter that locks up at once, quick shifts, a short first.' },
   { name: '7-speed ISR', short: 'ISR', type: 'manual', dct: true, shiftTime: 0.12, road: true, gears: [3.91, 2.44, 1.81, 1.46, 1.19, 0.97, 0.83], reverse: 2.9, desc: 'Lamborghini\'s single-clutch independent-shifting-rod box: fifty milliseconds a shift, and you feel every one.' },
   { name: '7-speed automatic (7G-Tronic)', short: '7G', type: 'auto', gears: [4.38, 2.86, 1.92, 1.37, 1.0, 0.82, 0.73], reverse: 3.42, desc: 'The G 63\'s AMG seven-speed automatic: a 4.38 first through a torque converter, two overdrives.' },
+  { name: '8-speed automatic (AE80F)', short: 'AE80F', type: 'auto', gears: [4.795, 2.811, 1.844, 1.429, 1.213, 1.0, 0.817, 0.672], reverse: 3.785, desc: 'The Land Cruiser\'s eight-speed automatic: a 4.80 first through a torque converter, two overdrives.' },
 ];
 /** The electric drive units' gearbox (TRANSMISSIONS index). */
 export const EV_TRANS = TRANSMISSIONS.findIndex((t) => t.type === 'direct');
@@ -282,6 +283,12 @@ const ENGINE = {
     torque: [[600, 260], [1000, 350], [1500, 455], [2000, 540], [2500, 580], [3500, 597], [4000, 592], [4500, 575], [5000, 552], [5750, 518], [6200, 470], [6600, 300]] },
   // the Pajero's 4M41 3.2 DI-D turbo-diesel four: 118 kW at 3,800 rpm, 373 Nm from 2,000; and its 3.8 MIVEC V6 petrol:
   // 184 kW at 6,000, 329 Nm at 2,750
+  // (below: the Land Cruiser 200's 3UR-FE 5.7 V8: 284 kW at 5,600 rpm, 544 Nm at 3,600; and its 1VD-FTV 4.5 twin-turbo
+  // diesel V8: 200 kW at 3,600, 650 Nm from 1,600 to 2,600)
+  V8_57T: { name: '5.7 i-FORCE V8', idleRpm: 650, redline: 5800, limiter: 6100, inertia: 0.3, friction: [18, 0.024], bank: 'v8s', turbo: 0, sound: 'v8_muscle', pitch: 1.02, mass: 0, cyl: 8, loud: 1.2, bass: 5,
+    torque: [[600, 300], [1000, 390], [1500, 455], [2000, 492], [2500, 515], [3000, 533], [3600, 544], [4200, 540], [4800, 522], [5600, 484], [6000, 435], [6300, 280]] },
+  V8_45D: { name: '4.5 D-4D twin-turbo diesel V8', idleRpm: 650, redline: 4200, limiter: 4400, inertia: 0.42, friction: [22, 0.03], bank: 'd8', turbo: 2, sound: 'v8_muscle', pitch: 0.74, mass: 45, cyl: 8, loud: 1.2, bass: 5, diesel: true,
+    torque: [[600, 330], [1000, 480], [1300, 580], [1600, 650], [2600, 650], [3000, 610], [3600, 531], [4000, 450], [4300, 280]] },
   D32: { name: '3.2 DI-D turbo-diesel', idleRpm: 750, redline: 4000, limiter: 4200, inertia: 0.26, friction: [15, 0.026], bank: 'd4', turbo: 1, sound: 'i6_bmw', pitch: 0.66, mass: 0, cyl: 4, diesel: true,
     torque: [[600, 170], [1000, 260], [1500, 340], [2000, 373], [2500, 373], [3000, 360], [3500, 335], [3800, 310], [4000, 290], [4300, 180]] },
   V6_38M: { name: '3.8 MIVEC V6', idleRpm: 650, redline: 6000, limiter: 6300, inertia: 0.2, friction: [12, 0.018], bank: 'v6', turbo: 0, sound: 'i6_bmw', pitch: 0.94, mass: -30,
@@ -422,6 +429,7 @@ export const ENGINES = {
   gecko: [{ ...ENGINE.I4_17, short: 'stock', desc: 'Stock VAZ 1.7 four: 59.5 kW, 127 Nm. It needs revs.' }, { ...tuned(ENGINE.I4_17), short: 'tuned', desc: 'A cam, a freer exhaust and a remap: +13% torque.' }, { ...ENGINE.D22Z, short: 'diesel', desc: 'A 2.2 turbo-diesel squeezed in: 270 Nm from 1,600 rpm, more than twice the torque, 40 kg more over the front axle.' }],
   trekker: [{ ...ENGINE.D20BT, short: 'stock', desc: 'Stock EcoBlue 2.0 bi-turbo diesel: 157 kW, 500 Nm from 1,750 rpm.' }, { ...tunedBy(1.15, 100)(ENGINE.D20BT), short: 'remap', desc: 'An ECU remap: +15% torque.' }, { ...ENGINE.V6_30T, short: '3.0 V6', desc: 'The next Raptor\'s 3.0 EcoBoost twin-turbo V6 petrol: 312 kW and 597 Nm, 25 kg heavier.' }],
   shepherd: [{ ...ENGINE.D30I6, short: 'stock', desc: 'Stock D350 3.0 straight-six turbo-diesel, mild hybrid: 257 kW, 700 Nm from 1,500 to 3,000 rpm.' }, { ...tunedBy(1.12, 100)(ENGINE.D30I6), short: 'remap', desc: 'An ECU remap: +12% torque.' }, { ...ENGINE.V8_44TT, short: 'OCTA V8', desc: 'The Defender OCTA\'s 4.4 twin-turbo V8, mild hybrid: 467 kW and 750 Nm, revs to 7,000, 40 kg heavier.' }],
+  cruiser: [{ ...ENGINE.V8_57T, short: 'stock', desc: 'Stock 3UR-FE 5.7 V8: 284 kW (381 hp) at 5,600 rpm, 544 Nm at 3,600.' }, { ...tunedBy(1.12, 200)(ENGINE.V8_57T), short: 'tuned', desc: 'Headers, a freer exhaust and a remap: +12% torque.' }, { ...ENGINE.V8_45D, short: '4.5 diesel', desc: 'The 1VD-FTV 4.5 twin-turbo diesel V8: 200 kW and 650 Nm from 1,600 rpm, 45 kg more over the front axle.' }],
   drover: [{ ...ENGINE.D32, short: 'stock', desc: 'Stock 3.2 DI-D turbo-diesel four: 118 kW, 373 Nm from 2,000 rpm.' }, { ...tunedBy(1.15, 100)(ENGINE.D32), short: 'remap', desc: 'An ECU remap and a bigger intercooler: +15% torque.' }, { ...ENGINE.V6_38M, short: '3.8 V6', desc: 'The 3.8 MIVEC V6 petrol: 184 kW, revs to 6,000, 30 kg lighter.' }],
   bruiser: [{ ...ENGINE.V8_64HD, short: 'stock', desc: 'Stock 6.4 HEMI V8: 306 kW at 5,600 rpm, 582 Nm at 4,000.' }, { ...tunedBy(1.1, 200)(ENGINE.V8_64HD), short: 'tuned', desc: 'A cold-air intake, headers and a tune: +10% torque.' }, { ...ENGINE.I6_67CR, short: 'Cummins', mass: 300, desc: 'The 6.7 Cummins turbo-diesel six: 880 Nm, half as much again, and 300 kg more over the front axle.' }],
   wrangler: [{ ...ENGINE.V6_36, short: 'stock', desc: 'Stock 3.6 Pentastar V6: 213 kW at 6,400 rpm, 353 Nm at 4,800. It likes revs.' }, { ...tunedBy(1.12, 200)(ENGINE.V6_36), short: 'tuned', desc: 'A cold-air intake, an exhaust and a tune: +12% torque.' }, { ...ENGINE.V8_64, short: '392 HEMI', desc: 'The 6.4 HEMI V8 swap: 350 kW and 637 Nm, +80% torque, 60 kg heavier.' }],
@@ -540,7 +548,7 @@ export const PRICES = {
   tcase: [0, 1900],
   diffs: [0, 750, 1100, 2200, 900],
   trans: [1800, 1200, 1600, 1500, 2200, 2400, 5200, 1900, 2600, 2400, 1800, 3200, 3600, 0, 2400, 3400,  // a different gearbox swapped in
-    4200, 3800, 3600, 3400, 3200, 3000, 6500, 4000, 9500, 9000, 12000, 8500, 9000, 8800, 6800, 11000, 5200],
+    4200, 3800, 3600, 3400, 3200, 3000, 6500, 4000, 9500, 9000, 12000, 8500, 9000, 8800, 6800, 11000, 5200, 4300],
   engine: [0, 1500, 4800],
   intake: [0, 450],
   winch: [0, 1300],

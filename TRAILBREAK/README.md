@@ -337,11 +337,11 @@ turn and its sound repeats every pair of firings, so its bank is cut in pairs an
 | `d4t` | VW 1.9 TDI turbo-diesel four, the Peugeot BlueHDi above 2,700 rpm | Ranger Raptor |
 | `d6` | Ram 5.9 Cummins turbo-diesel six (the top of the revs from the TDI) | Unimog, the Power Wagon's Cummins swap |
 | `d6m` | a modern common-rail diesel at idle (a Skoda TDI: soft injection ticks, not an old truck diesel's clatter); the revs from a six, not a four: the Acura V6 pulling on the road (it fires as evenly as a straight six), filtered to the diesel's tone, and the Supra's straight six above 3,650 rpm | Defender 110 (its D350 straight six) |
-| `d8` | Ford F-350 turbo-diesel V8 (the top of the revs from the TDI) | Hummer H1 |
+| `d8` | Ford F-350 turbo-diesel V8 (the top of the revs from the TDI) | Hummer H1, the Land Cruiser's diesel |
 | `v6` | Acura 3.2 V6, a mic at the exhaust while driving; above 3,650 rpm a Toyota Supra's turbo straight six (it fires as evenly) pulling on a dyno to 8,250 | Wrangler, Bronco, the Pajero's V6; the NSX, the GT-R (R35), the McLaren Senna's and the Corvette Z06's flat-plane V8s |
 | `v8` | Chevrolet Caprice V8 (idle and holds), a Dodge Ram 1500 5.7 V8 pulling on the road, the V6 above 2,100 rpm, and above 3,500 rpm a supercharged GM V8 pulling on a dyno to 7,750 | K20 Suburban, the V8 swaps, the Corvette Stingray |
 | `v8m` | a cammed V8 at idle, the Ram 1500's 5.7 HEMI pulling on the road, the V6 above 2,100 rpm, the supercharged GM V8 above 3,500 | Ram Power Wagon's 6.4 HEMI, tuned V8s, the Wrangler's 392 HEMI |
-| `v8s` | a Land Rover 5.0 V8 at idle (a modern V8's smooth idle, not a cammed one's lope), the Ram 1500's 5.7 HEMI pulling on the road, the V6 above 2,100 rpm, the supercharged GM V8 above 3,500 | the G 63 (and its V12), the AMG GT, the Defender's OCTA V8, the M4 CSL's S63 swap |
+| `v8s` | a Land Rover 5.0 V8 at idle (a modern V8's smooth idle, not a cammed one's lope), the Ram 1500's 5.7 HEMI pulling on the road, the V6 above 2,100 rpm, the supercharged GM V8 above 3,500 | the G 63 (and its V12), the Land Cruiser, the AMG GT, the Defender's OCTA V8, the M4 CSL's S63 swap |
 | `v10` | Audi R8 V10 (idle, the fall from 4,100 rpm, holds from 2,100 to 4,100), cut in pairs of firings; above 4,100 rpm the supercharged GM V8's dyno pull, cut at every second firing (its pair a quarter turn to the V10's fifth: played a quarter faster than recorded) | Lamborghini Huracán, Audi R8 |
 | `i6` | Jaguar E-type 4.2 straight six, the Acura V6, and above 3,650 rpm the Supra's turbo six on the dyno to 8,250 | BMW M4 CSL, Toyota Supra, Skyline GT-R (R34) |
 | `f6` | a Porsche 911 flat-six at idle and revving (each bank of three beating at half the firing rate), the Jaguar six and the Acura V6 filling the revs, the Supra's six above 3,650 rpm | Porsche 911 Turbo (930) |
@@ -831,7 +831,7 @@ stock UAZ, open diffs and all, spins its wheels on a steep muddy pitch in high r
 ## The trucks
 
 Real trucks with real 3D models: the Mahindra Thar you start in and its five-door sister the Thar Roxx, the Lada Niva, the Willys MB, the UAZ Hunter, the
-Chevrolet K20 Suburban, the Mitsubishi Pajero, the Jeep Wrangler Rubicon, the Ford Bronco, the Ford Ranger Raptor, the
+Chevrolet K20 Suburban, the Mitsubishi Pajero, the Toyota Land Cruiser 200, the Jeep Wrangler Rubicon, the Ford Bronco, the Ford Ranger Raptor, the
 Ram 2500 Power Wagon, the Hummer H1, the electric GMC Hummer EV, Tesla Cybertruck and BYD Yangwang U8 (the one that floats), the Land Rover Defender 110, the Mercedes-AMG G 63 and
 the Mercedes-Benz Unimog U1300L, each built to its real numbers, from a one-ton jeep to a six-ton portal-axle truck.
 Every one takes every part in the garage.
@@ -850,7 +850,7 @@ far on round it as the bone before it reaches, at the thickness that wheel's rim
 
 The hands are at ease on it (`rimHold` in `render/Person.js`): the palm turns round the rim to the way the forearm comes, and the
 rim lies aslant across it, from the root of the forefinger to the heel under the little one, as anyone's does on a wheel that
-leans away; the elbow goes out a little where that is not enough. The wrists of all ten drivers in all 32 cars are bent 9 degrees
+leans away; the elbow goes out a little where that is not enough. The wrists of all ten drivers in the 32 cars there were then are bent 9 degrees
 at the middle and 26 at the most. (They were held square to the rim, whatever the arm did: 53 and 75, a wrist broken over the top
 of the wheel.) To take a new grip a hand loosens and slides round the rim, rather than springing open off it.
 
@@ -885,6 +885,7 @@ and the dealer show the seat empty.
 | Ford Bronco | $21,000 | the Badlands four-door with the Sasquatch package: independent front, five-link rear, lockers both ends, brake traction control | 2.95 m (116") | 2380 kg | 2.7 EcoBoost twin-turbo V6, 563 Nm | 10-speed automatic | 3.06 / 4.70 | 315/70 R17 (35") | 29 cm | 43 / 35 / 32 degrees |
 | Chevrolet K20 Suburban | $14,500 | the square-body three-quarter-ton wagon: leaf springs on a Dana 60 and a 14-bolt, an NP205 | 3.29 m (129.5") | 2480 kg | 6.6 V8, 410 Nm | 4-speed manual, 6.55:1 granny | 1.96 / 4.10 | LT235/85 R16 (32") | 17 cm | 34 / 21 / 27 degrees |
 | Mitsubishi Pajero | $16,000 | the third-generation long-wheelbase five-door: independent suspension at all four corners, Super Select four-wheel drive, traction control | 2.78 m (109") | 2180 kg | 3.2 DI-D turbo-diesel four, 373 Nm | 5-speed automatic | 1.90 / 4.10 | 265/70 R16 (31") | 27 cm | 30 / 26 / 31 degrees |
+| Toyota Land Cruiser 200 | $44,000 | the 2017 J200: a ladder frame, wishbones in front, a four-link beam axle on coils behind, permanent four-wheel drive through a Torsen centre diff that locks, traction control | 2.85 m (112") | 2720 kg | 5.7 V8, 544 Nm | 8-speed automatic | 2.62 / 3.31 | 285/60 R18 (31.5") | 20 cm | 29 / 23 / 27 degrees |
 | Ram 2500 Power Wagon | $24,000 | the crew-cab Power Wagon: coils on beam axles at both ends, lockers front and rear, a front sway bar that disconnects, traction control | 3.80 m (149") | 3280 kg | 6.4 HEMI V8, 582 Nm | 6-speed automatic | 2.64 / 4.10 | LT315/70 R17 M/T (35") | 22 cm | 32 / 25 / 29 degrees |
 | Hummer H1 | $32,000 | the H1 Alpha hard top, the civilian Humvee: independent suspension at both ends on geared hubs, tyre inflation from the cab, Torsen rear, brake traction control | 3.30 m (130") | 3650 kg | 6.6 Duramax turbo-diesel V8, 705 Nm | Allison 5-speed automatic | 2.72 / 5.24 (with the hub gears) | 37x12.50 R17 | 38 cm | 49 / 41 / 32 degrees |
 | GMC Hummer EV | $38,000 | the Edition 1 pickup, electric: three motors, e-lockers at both ends, independent suspension on air springs (at its raised Terrain height), traction control | 3.45 m (136") | 4110 kg | three electric motors, 746 kW (1,000 hp), ~1,400 Nm from a standstill | single-speed reduction | none / 12.5 | LT315/70 R17 (35") | 33 cm | 44 / 33 / 22 degrees |
@@ -1386,12 +1387,16 @@ Everything that makes off-roading off-roading is simulated, not faked:
   picture of the ground round your truck, 6 cm a pixel (12 on Low graphics), that each wheel is stamped into as it
   rolls, on the GPU; it reaches at least 32 m every way round the truck, and as you drive on, the ground left
   farther behind is wiped for the ground ahead (`src/render/TrackMap.js`). (The tread's lugs are reckoned along the
-  way the tyre rolled from the picture's corner, not the world's: kilometres out a sine of the distance in lugs had
-  no precision left, and the track was a plain dark band.)
+  far each tyre has rolled, which the picture holds with the way it was going: one lug after another round any bend.
+  Reckoned by where a point lies along the way the tyre rolled, the least change of heading swung them by several lugs,
+  and a bend up close was swirls, like the lines on a map. In dry sand the print is soft and broken, in snow it is crisp.)
 - **What the tyres throw up:** a spinning tread flings clods and wet drops of mud along its tangent at its speed round
   the hub (a rolling one sheds some in mud), and wet mud in sheets off a spinning one; a tyre sunk deep in mud shoves
-  lumps of it out ahead and to the sides, and splashes the muddy water standing in its rut; sand goes up in a spray of
-  grains; a tyre spun on grass tears up turf, lumps of the soil under it, some with the grass on top (green lumps, they
+  lumps of it out ahead and to the sides, and splashes the muddy water standing in its rut; dry sand flies as sand
+  (`Effects.sand`): a fan of grains off the tread, a sheet pushed out sideways by a tyre that slides, a bow wave ahead of
+  one that ploughs, and the fine part hanging behind in billows that drift with the wind and run off down the slope.
+  Nothing in it is water: on the camera's glass it lies as dry dust and blows off (any pale grain was taken for a clean
+  drop, and the desert rained). A rut in dry sand slumps to the 33 degrees sand lies at; damp sand holds its walls; a tyre spun on grass tears up turf, lumps of the soil under it, some with the grass on top (green lumps, they
   were, shaped like clover leaves). Each clod is a lump with a rough, uneven outline, grainy, as earth is. On dry ground the dust rolls up behind in a plume that thickens with the speed, billows up and drifts out
   over the verges, hanging in the air for seconds (most of it from the rear wheels; a damp map's earth, the taiga's,
   raises little: its `dustiness`). It used to be a few faint puffs, hardly there at 80 km/h.
@@ -2045,7 +2050,7 @@ Hunter, the K20) start at the Bearwood Timber Camp in the taiga; the rock crawle
 Ranger Raptor) at Lalghati Base in the canyon; the Defender and the Willys at the Ashwood Ranger Station; the G 63 and
 the Niva at the Pass Hut; the Thar Roxx and the Pajero at the Ponmala Forest Station in Kerala; the Power Wagon at the
 Ghat Dhaba; the Hummer H1 at the Bhimashankar Rest House; the Hummer EV and the Cybertruck at Shivapur Motors; the
-Thar at Kashid Motor Station; the U8 on Kashid beach, by the sea it can swim in; and the sports cars on the North Coast
+Thar at Kashid Motor Station; the U8 on Kashid beach, by the sea it can swim in, and the Land Cruiser on its sand; and the sports cars on the North Coast
 Highway at Korlai. Drivers who share a home each get a bay of their own, side by side or in rows: the yard is searched
 for dry, level ground clear of trees, posts, rocks and buildings, and a bay another truck is in is left to it. The same
 goes for a station you are towed back to or travel to.
@@ -2769,6 +2774,7 @@ desktop/                  TRAILBREAK for Windows: the app (main.js, preload.js, 
 Truck models: the Mahindra Thar, "THAR 4X4" by MB_Mahesh; the Lada Niva, "Lada Niva" by Greg McKechnie; the Willys MB,
 "Willys Jeep UN" by Mateusz Woliński (jeandiz); the UAZ Hunter, "UAZ Hunter expedition" by zhe_kan; the Chevrolet K20
 Suburban, "1970 Truck" by Raphael Escamilla (Raffey); the Mitsubishi Pajero, "Mitsubishi Pajero 4WD" by rileylane; the
+Toyota Land Cruiser 200, "Toyota Land Cruiser J200 2017" by David_Holiday; the
 Ford Ranger Raptor, "Ford ranger raptor" by haraldina; the Ram 2500 Power Wagon, "Dodge Ram 2500" by VanuaG; the Jeep
 Wrangler, "Jeep Wrangler 3D Model" by Suyog modak; the Ford Bronco, "Bronco Car Animation (Red)" by neshallads; the
 Hummer H1, "Hummer H1 (Retry School)" by Voxel_CG; the Land Rover Defender 110, "Land Rover Defender 110" by

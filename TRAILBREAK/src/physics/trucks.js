@@ -9,6 +9,7 @@
 //   Hauler    the Chevrolet K20 Suburban (a real model)                 Bruiser  the Ram 2500 Power Wagon (a real model)
 //   Rhino     the Mercedes-Benz Unimog U1300L (a real model)          G 63     the Mercedes-AMG G-Class (a real model)
 //   Roxx      the Mahindra Thar Roxx, five doors (a real model)       Cybertruck  the Tesla Cybertruck Cyberbeast (a real model)
+//   Cruiser   the Toyota Land Cruiser 200 (a real model)
 //
 // And the road cars (`road`, at the end): sports cars and supercars, rear- or all-wheel drive, on their own tyres.
 //
@@ -264,6 +265,39 @@ export const TRUCKS = {
     buoyancy: 0.3,
     shafts: [8000, 9000], tyreLoad: 5300, parts: 1.05, tc: true,
     style: 'drover', look: { coils: true },
+  },
+  cruiser: {
+    // the Toyota Land Cruiser 200 (J200, 2017): 2,850 mm wheelbase, 4,950 mm long, 1,980 mm wide, a ladder frame, double
+    // wishbones in front and a four-link beam axle on coils behind, permanent four-wheel drive through a Torsen centre diff,
+    // 40:60, that locks, a 2.618 low range, 226 mm under the rear diff, 32 degrees in front and 24 behind, 700 mm of water
+    // (a real model: render/TruckAssets.js). 0-60 mph in 6.7 s in a magazine's test; no maker's top speed found for the
+    // 5.7: held to the 210 km/h given for the diesel
+    id: 'cruiser', name: 'Toyota Land Cruiser 200', real: { t100: 7.1, vmax: 210 },
+    blurb: 'Toyota Land Cruiser 200 (2017), the king of the desert: 112" wheelbase, the 5.7 V8 with 381 hp, an eight-speed automatic, permanent four-wheel drive through a Torsen centre diff that locks, a 2.62 low range, wishbones in front and a beam axle on coils behind. Heavy, strong and unbreakable: it eats dunes all day.',
+    mass: 2720, cgHeight: 0.82, cgZ: 0.09, inertiaBox: [1.85, 1.35, 4.5],
+    axles: [
+      { z: 1.425, track: 1.648, springTrack: 1.16, rate: 44000, bump: 2900, rebound: 5800, travel: 0.23, sag: 0.1, mass: 100, steer: 0.57, brake: 4800, swayBar: 70000, ifs: true, armDrop: 0.1 },
+      { z: -1.425, track: 1.643, springTrack: 1.08, rate: 46000, bump: 2900, rebound: 5700, travel: 0.26, sag: 0.105, mass: 135, steer: 0, brake: 3000, handbrake: 3600, swayBar: 38000, diffDrop: 0.17, diffX: 0 },
+    ],
+    // (the Torsen: it bites as it is driven, before it is locked)
+    trans: { tcK: 8.8, drive: 'awd', split: 0.4, centre: [60, 0.25], centreLock: true },
+    stock: { tyre: 31, axle: 3.307, trans: transIndex('AE80F'), fit: 33, low: 2.618 },
+    axleRatios: [3.307, 3.909, 4.3, 4.88, 5.29],
+    stockTyre: { label: '285/60 R18 A/T', radius: 0.3996, width: 0.285, rim: 18, desc: 'The Land Cruiser\'s 285/60 R18s (31.5") on alloys.' },
+    hull: [
+      { c: [0, 0.84, -0.115], h: [0.97, 0.4, 2.44], pts: 'bottom' },       // body: bumpers and side steps 0.44 m up, beltline 1.24
+      { c: [0, 0.43, 0], h: [0.45, 0.1, 1.2], pts: 'bottom' },              // belly: the skid plates 0.33 m up
+      { c: [0, 1.55, -0.85], h: [0.9, 0.31, 1.45], pts: 'top' },            // the long roof, 1.86 m, its rails on it
+    ],
+    roofY: 1.9, cabZ: 0.1, noseZ: 2.36, rackZ: -1.0,
+    intakePos: [-0.6, 1.1, 1.75], snorkelPos: [-0.98, 1.85, 0.7],
+    winch: { fairlead: [0, 0.58, 2.36] },
+    eye: [0.453, 1.52, -0.04], hip: 0.1, hoodEye: [0, 1.45, 1.3],
+    drag: { cd: 0.4, area: 3.3 },
+    vmax: 210,
+    buoyancy: 0.3,
+    shafts: [9500, 11000], tyreLoad: 6400, parts: 1.25, tc: true,
+    style: 'cruiser', look: { coils: true, alloy: true },
   },
   bruiser: {
     // the Ram 2500 Power Wagon crew cab (2019-2022): 3,795 mm wheelbase, 6,070 mm long, 2,010 mm wide, three and a
