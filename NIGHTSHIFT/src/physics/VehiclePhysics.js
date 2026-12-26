@@ -231,7 +231,7 @@ export class VehiclePhysics {
     // torque curve shape (normalized)
     const x = s.rpm / p.redline;
     const curve = p.pull(x);
-    let power = p.powerW * curve * (1 - dmg * 0.06) * (wantNitro ? 1 + p.nitroPower : 1);
+    let power = p.powerW * curve * (1 - dmg * 0.06 * clamp(p.powerW / p.mass / 60, 0, 1)) * (wantNitro ? 1 + p.nitroPower : 1);
     let Fdrive = 0;
     if (s.onGround) {
       // (uphill in a lower gear: more pull at a crawl, or a loaded bus stood still on a steep road)

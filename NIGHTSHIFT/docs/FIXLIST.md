@@ -105,6 +105,18 @@ the game. Newly found problems go at the end of their section.
 - [x] The whole street could stop for a frame when somebody stepped off the kerb whose companion was only just out of their gate
 - [x] At a crawl a car scrapes over an edge a little more easily (getting off a kerb: 6.2 s for the slowest tenth, it was 6.9). `tools/dev/unstick.mjs`
 - [ ] A very low car can sit on its belly on a high ledge (a footpath 36 cm over the road, 1 place in 240 tried): R puts it back
+- [x] A black picture after hitting somebody (a player's photo: the small map showed only a corner of land). Where no time had gone by between two pictures, the
+  springs divided nought by nought; a vehicle that was nowhere then overlapped everything, and so was everybody it was compared with; and the character kept it till you got out. None of
+  the three can happen now, and `_guard` puts right whatever still might. `tools/dev/guard.mjs`, `physfuzz.mjs`
+- [x] After a hard crash a car did 3 km/h: a broken wheel braked it at 2 m/s2. Damage is seen, not felt, now. `tools/dev/wrecked.mjs`
+- [x] A driver's seat was measured from the underside of the bodywork (an auto's driver 21 cm too high, head out of the roof), and its windscreen by the roof's aerial (a Dzire's
+  driver sat in the boot). `tools/dev/seated.mjs`
+- [x] Somebody suddenly on foot was drawn as a trunk and a head till their face was painted
+- [x] People, two-wheelers and cars in one another, in walls and poles, most of all after an accident: 11 % of all looks, 0.3 % now. `tools/dev/inside.mjs`
+- [x] Two-wheelers reversed under power, revving; and fell over on to their side in a quarter of a second
+- [x] Engines hummed: loops of 0.8 s at one pitch, fifteen vehicles with a wrong engine, and everybody else's car a plain tone. `tools/sounds/build_engines.py`, `tools/dev/engines.mjs`
+- [x] The gearbox held the engine at 65 to 93 % of its red line whatever the pedal did
+- [ ] The engines of the sports cars are laid out of their own firings above the speeds they were recorded at; a full recording of each would be better
 - [ ] Other people's cars aren't crushed (they're drawn many at once from one shape); a tyre stands a few cm over the grass just beside a road
 - [ ] A long shirt bulges a little behind at a full run; passers-by don't put each foot on its own ground as you do; nobody but you climbs
 - [ ] Still a game's people, not photographs: the faces are 512-pixel pictures on about 1,300 points, cloth has no folds of its
