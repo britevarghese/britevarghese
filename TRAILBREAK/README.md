@@ -846,7 +846,13 @@ again they go back to a quarter to three. On the keys or a stick the wheel you s
 front wheels, 0.64 of a turn each way at full lock, and never faster than a quick shuffle round the rim (1.4 turns a
 second, getting going and stopping as arms do), though the keys swing the front wheels over in a fifth of a second; a
 steering wheel of your own spun harder than that slides through the hands. His fingers lie round the rim, each joint as
-far on round it as the bone before it reaches, at the thickness that wheel's rim has, his thumbs over the near side.
+far on round it as the bone before it reaches, at the thickness that wheel's rim has, his thumbs along the near side.
+
+The hands are at ease on it (`rimHold` in `render/Person.js`): the palm turns round the rim to the way the forearm comes, and the
+rim lies aslant across it, from the root of the forefinger to the heel under the little one, as anyone's does on a wheel that
+leans away; the elbow goes out a little where that is not enough. The wrists of all ten drivers in all 32 cars are bent 9 degrees
+at the middle and 26 at the most. (They were held square to the rim, whatever the arm did: 53 and 75, a wrist broken over the top
+of the wheel.) To take a new grip a hand loosens and slides round the rim, rather than springing open off it.
 
 He sits on his seat: his hips 3 or 4 cm down in the cushion, his back along the backrest, leant as far as it leans, his
 feet on the floor (`render/Seats.js`, measured off each model's own seat; the seats the game builds give theirs). He used

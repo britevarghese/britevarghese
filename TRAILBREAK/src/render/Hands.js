@@ -17,8 +17,8 @@
 /** Where the hands rest: a quarter to three, a little above the middle of the wheel (left, right). */
 export const REST = [0.17, Math.PI - 0.17];
 /** How far (rad) either side of its rest a hand keeps hold; past REACH_MAX going up the rim (at the top), or
- * REACH_DOWN pulling it down (a little past the bottom), it lets go even if the other hand is off. */
-export const REACH = 0.9, REACH_MAX = 1.4, REACH_DOWN = 2;
+ * REACH_DOWN pulling it down (almost at the bottom, before the palm has to turn up), it lets go even if the other hand is off. */
+export const REACH = 0.9, REACH_MAX = 1.4, REACH_DOWN = 1.6;
 /** Seconds from letting go to holding again; of a steady wheel before the hands go back to rest. */
 export const GRIP_T = 0.22, SETTLE = 0.8;
 /** s: the quickest a hand lets go and holds again. */

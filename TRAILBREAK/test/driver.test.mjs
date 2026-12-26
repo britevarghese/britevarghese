@@ -90,3 +90,20 @@ test('a driver asked for by a name this game does not know is the first one', ()
   for (const id of DRIVER_IDS) assert.equal(driverId(id), id);
   for (const id of [undefined, null, '', 'nobody', 'constructor', '__proto__', 7, {}]) assert.equal(driverId(id), FIRST_DRIVER);
 });
+
+test('hands at ease on the wheel: whichever way the wheel leans and the arms come up to it, the wrists all but straight, the palm round the rim', async () => {
+  const THREE = await import('three'), { rimHold, ik } = await import('../src/render/Person.js'), V = (x, y, z) => new THREE.Vector3(x, y, z);
+  let worst = 0; const bends = [];
+  for (const lean of [0.15, 0.4, 0.65]) for (const low of [0.1, 0.25, 0.4]) for (const far of [0.36, 0.46]) for (const at of [-0.7, -0.3, 0.17, 0.6, 1.1]) for (const sd of [1, -1]) {
+    // (a wheel leaning back by `lean`, its hub `low` under the shoulders and `far` ahead of them; the left hand's shoulder at +x)
+    const W = { hub: V(0, 0, 0), axis: V(0, Math.sin(lean), -Math.cos(lean)), up0: V(0, Math.cos(lean), Math.sin(lean)), right0: V(-1, 0, 0), R: 0.19, tube: 0.016 };
+    const a = V(sd * 0.19, low, -far), hint = V(sd * 0.5, -1, -0.22), round = sd > 0 ? at : Math.PI - at, elbow = V(0, 0, 0), f = V(0, 0, 0); let h = rimHold(W, round, sd, 0);
+    for (let k = 0; k < 6; k++) { ik(a, h.wrist, 0.28, 0.25, hint, elbow); f.subVectors(h.wrist, elbow).normalize(); h = rimHold(W, round, sd, 0, 1, f); }
+    const bend = f.angleTo(h.knuck.clone().sub(h.wrist)) / DEG; bends.push(bend); worst = Math.max(worst, bend);
+    const off = h.knuck.clone().sub(h.grip); off.addScaledVector(h.tang, -off.dot(h.tang));
+    assert.ok(off.length() < W.tube + 0.03 && off.length() > W.tube + 0.005, `the knuckles ${(off.length() * 1000).toFixed(0)} mm off the rim's middle`);
+    assert.ok(h.across.dot(h.tang) > 0.7 && Math.abs(h.across.dot(h.knuck.clone().sub(h.wrist).normalize())) < 0.25, 'the forefinger up the rim, the thumb along it');
+  }
+  bends.sort((p, q) => p - q);
+  assert.ok(worst < 46, `a wrist bent ${worst.toFixed(0)} degrees`); assert.ok(bends[bends.length >> 1] < 16, `${bends[bends.length >> 1].toFixed(0)} degrees, most of the time`);
+});

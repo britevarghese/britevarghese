@@ -35,41 +35,47 @@ export function ik(a, t, l1, l2, hint, out) {
   return out.copy(a).addScaledVector(_id, l1 * cosA).addScaledVector(_ik, l1 * Math.sqrt(1 - cosA * cosA));
 }
 
+/** rad: how far a hand at ease is cocked back off its forearm, and dips toward the little finger; how far the rim may lie aslant across the palm. */
+const COCK = 0.14, DIP = 0.16, ASLANT = 0.66;
 /**
- * Where a hand holds the rim: `at` rad round it (0 at the driver's left, pi/2 at the top), sd 1 the left hand and -1
- * the right, lifted off it by `lift` (0..1, taking a new grip). The palm round the outside of the rim, the knuckles at
- * its front edge, the fingers round behind it, the thumb along it toward the top. W: the wheel, { hub, axis (toward the
- * driver), up0 (its top, straight ahead), right0 (the driver's right), R (the rim's radius), tube (its thickness's) };
- * big: his hand's size, 1 as HAND.
+ * Where a hand holds the rim, as one at ease does: `at` rad round it (0 at the driver's left, pi/2 at the top), sd 1 the left
+ * hand and -1 the right, loosened on it by `lift` (0..1, sliding to a new grip), its forearm coming along `f` (none: straight along the
+ * column). A hand goes round a bar whichever way its arm comes: the palm turned round the rim to it, and the rim aslant across
+ * the palm, from the root of the forefinger to the heel under the little one, so the wrist stays all but straight. (Held square
+ * to the rim, palm on its outside, every wrist was bent 40 to 75 degrees: the arms come up to a wheel that leans away.) The thumb
+ * lies along it toward the top. W: the wheel, { hub, axis (toward the driver), up0 (its top, straight ahead), right0 (the driver's
+ * right), R (the rim's radius), tube (its thickness's) }; big: his hand's size, 1 as HAND. Returns the wrist, the knuckles, across
+ * (the line of the knuckles, to the forefinger) and what the fingers go round (grip, radial, axis, tang along it, round, slant; thumb: how far off the rim's middle the thumb lies).
  */
-function rimHold(W, at, sd, lift, big = 1) {
+export function rimHold(W, at, sd, lift, big = 1, f = null) {
   const radial = W.up0.clone().multiplyScalar(Math.sin(at)).addScaledVector(W.right0, -Math.cos(at));
-  const grip = W.hub.clone().addScaledVector(radial, W.R - 0.02 * lift).addScaledVector(W.axis, 0.07 * lift);
-  const tang = new THREE.Vector3().crossVectors(W.axis, radial).normalize();             // along the rim
-  // (how far off the rim's middle the middles of his fingers lie, round it; wider as the hand opens)
-  const round = W.tube + 0.0095 + 0.03 * lift;
-  const knuck = grip.clone().addScaledVector(radial, round * 1.02 + 0.004).addScaledVector(W.axis, -0.012);
-  const wrist = knuck.clone().addScaledVector(W.axis, 0.085 * big).addScaledVector(radial, 0.02 * big);
-  const thumb = W.right0.clone().multiplyScalar(Math.sin(at)).addScaledVector(W.up0, Math.cos(at)).multiplyScalar(sd)
-    .addScaledVector(radial, -0.35).addScaledVector(W.axis, 0.25);
-  return { radial, grip, tang, wrist, knuck, thumb, round, axis: W.axis };
+  const grip = W.hub.clone().addScaledVector(radial, W.R).addScaledVector(W.axis, 0.02 * lift);
+  const tang = W.right0.clone().multiplyScalar(Math.sin(at)).addScaledVector(W.up0, Math.cos(at)).multiplyScalar(sd).normalize();   // (along the rim, the thumb's way)
+  const round = W.tube + 0.0095 + 0.018 * lift;      // (how far off the rim's middle the middles of his fingers lie, round it; loosened, to slide along it)
+  const roll = f ? clamp(Math.atan2(f.dot(radial), -f.dot(W.axis)) + COCK, -0.5, 0.95) : 0.2, s = f ? Math.asin(clamp(f.dot(tang), -1, 1)) : 0;
+  const aslant = Math.sign(s) * clamp(Math.abs(s) - DIP, 0, s > 0 ? ASLANT : ASLANT * 0.6);
+  const on = radial.clone().multiplyScalar(Math.sin(roll)).addScaledVector(W.axis, -Math.cos(roll)), palm = radial.clone().multiplyScalar(-Math.cos(roll)).addScaledVector(W.axis, -Math.sin(roll));
+  const dir = on.clone().multiplyScalar(Math.cos(aslant)).addScaledVector(tang, Math.sin(aslant)), across = tang.clone().multiplyScalar(Math.cos(aslant)).addScaledVector(on, -Math.sin(aslant));
+  const knuck = grip.clone().addScaledVector(palm, -round * 1.02 - 0.004).addScaledVector(dir, 0.012);
+  const wrist = knuck.clone().addScaledVector(dir, -0.087 * big).addScaledVector(palm, -0.01 * big);
+  return { radial, grip, tang, wrist, knuck, across, round, thumb: (W.tube + 0.0095 + 0.005 * lift) * 1.13, slant: aslant * 0.55, axis: W.axis };
 }
 
 /**
  * A hand resting on the gear lever's knob (or his knee) at `at`: over it, palm down, the fingers curling round its far
  * side, the thumb on his side. sd as rimHold.
  */
-function knobHold(at, sd, big = 1) {
-  const grip = at.clone(), fwd = new THREE.Vector3(-0.25 * sd, -0.12, 1).normalize(), up = new THREE.Vector3(0, 1, 0);
+function knobHold(at, sd, big = 1, f = null) {
+  const grip = at.clone(), up = new THREE.Vector3(0, 1, 0), fwd = f ? new THREE.Vector3(f.x, clamp(f.y, -0.5, 0.1), f.z) : new THREE.Vector3(-0.25 * sd, -0.12, 1); fwd.normalize();
   const knuck = grip.clone().addScaledVector(up, 0.035).addScaledVector(fwd, 0.015);
-  const wrist = knuck.clone().addScaledVector(fwd, -0.09 * big).addScaledVector(up, 0.02);
-  return { radial: up, grip, tang: new THREE.Vector3(1, 0, 0), wrist, knuck, thumb: new THREE.Vector3(-sd, -0.3, 0.4) };
+  const wrist = knuck.clone().addScaledVector(fwd, -0.09 * big).addScaledVector(up, 0.012), across = new THREE.Vector3().crossVectors(up, fwd).multiplyScalar(-sd).normalize();
+  return { radial: up, grip, tang: across, wrist, knuck, across };
 }
 /** Between two holds, k of the way (0: a's), lifted clear on the way. */
 function between(a, b, k) {
   if (k <= 0) return a;
   const up = Math.sin(Math.PI * k) * 0.06, mix = (n, l = 0) => a[n].clone().lerp(b[n], k).add(new THREE.Vector3(0, l, -l * 0.4));
-  return { grip: mix('grip', up), knuck: mix('knuck', up), wrist: mix('wrist', up), radial: mix('radial').normalize(), tang: mix('tang').normalize(), thumb: mix('thumb') };
+  return { grip: mix('grip', up), knuck: mix('knuck', up), wrist: mix('wrist', up), radial: mix('radial').normalize(), tang: mix('tang').normalize(), across: mix('across').normalize() };
 }
 
 /** Turning bones in world space (here: the truck body's frame), and a hand round the rim. */
@@ -120,6 +126,16 @@ export class Poser {
     this._rotW(bone, _qd.setFromAxisAngle(ax, ang * share));
   }
 
+  // roll `bone` about its own axis (toward `tip`) so that the hand's line of knuckles, the little finger's to the forefinger's, lies along `dir`
+  _palm(B, S, bone, tip, dir, share = 1) {
+    const i = B[S + 'HandIndex1'], p = B[S + 'HandPinky1']; if (!i || !p) return;
+    bone.updateWorldMatrix(true, true);
+    const ax = pos(tip, new THREE.Vector3()).sub(pos(bone, _p)).normalize(), r = pos(i, new THREE.Vector3()).sub(pos(p, _p));
+    r.addScaledVector(ax, -r.dot(ax)).normalize();
+    const w = dir.clone().addScaledVector(ax, -dir.dot(ax)).normalize();
+    this._rotW(bone, _qd.setFromAxisAngle(ax, Math.atan2(ax.dot(_d.crossVectors(r, w)), r.dot(w)) * share));
+  }
+
   // turn `bone` by `a` (rad) about a world axis
   _turn(bone, axis, a) { if (bone && a) this._rotW(bone, _qd.setFromAxisAngle(axis, a)); }
 
@@ -128,21 +144,29 @@ export class Poser {
   _gripRim(B, S, h) {
     if (!B[S + 'HandMiddle1']) return;
     this._aim(B[S + 'Hand'], B[S + 'HandMiddle1'], h.knuck);
-    this._twist(B[S + 'Hand'], B[S + 'HandMiddle1'], B[S + 'HandThumb1'], h.thumb);
+    this._palm(B, S, B[S + 'Hand'], B[S + 'HandMiddle1'], h.across);
     // on the rim: each finger laid round it, joint after joint as far on as the bone between them reaches, from the
-    // knuckles outside over the far side to its tip on the inside; the thumb the other way, over the near side
+    // knuckles outside over the far side to its tip on the inside, aslant as the hand lies on it; the thumb the other way, over
+    // the near side and along it
     if (h.round) {
-      const lay = (f, from, way) => {
+      const lay = (f, from, way, slant) => {
         for (let j = from; j <= 3; j++) {
           const bone = B[S + 'Hand' + f + j], tip = B[S + 'Hand' + f + (j + 1)];
           if (!bone || !tip) break;
-          const p = pos(bone, new THREE.Vector3()), L = p.distanceTo(pos(tip, _c)), d = p.clone().sub(h.grip), along = d.dot(h.tang), r = Math.max(Math.hypot(d.dot(h.radial), d.dot(h.axis)), h.round * 0.98);
-          const a = Math.atan2(-d.dot(h.axis), d.dot(h.radial)), R1 = h.round * (f === 'Thumb' ? 1.12 : 1), c = clamp((r * r + R1 * R1 - L * L) / (2 * r * R1), -0.8, 0.999), b = a + way * Math.acos(c);
+          const p = pos(bone, new THREE.Vector3()), L0 = p.distanceTo(pos(tip, _c)), L = L0 * Math.cos(slant), d = p.clone().sub(h.grip), along = d.dot(h.tang) + L0 * Math.sin(slant), r = Math.max(Math.hypot(d.dot(h.radial), d.dot(h.axis)), h.round * 0.98);
+          const a = Math.atan2(-d.dot(h.axis), d.dot(h.radial)), R1 = f === 'Thumb' ? h.thumb : h.round, c = clamp((r * r + R1 * R1 - L * L) / (2 * r * R1), -0.8, 0.999), b = a + way * Math.acos(c);
           this._aim(bone, tip, h.grip.clone().addScaledVector(h.tang, along).addScaledVector(h.radial, Math.cos(b) * R1).addScaledVector(h.axis, -Math.sin(b) * R1));
         }
       };
-      for (const f of FINGERS) lay(f, 1, 1);
-      lay('Thumb', 2, -1);
+      for (const f of FINGERS) lay(f, 1, 1, h.slant);
+      // (the thumb brought in to the rim from its root, then laid along its near side)
+      const t1 = B[S + 'HandThumb1'], t2 = B[S + 'HandThumb2'];
+      if (t1 && t2) {
+        const p = pos(t1, new THREE.Vector3()), L = p.distanceTo(pos(t2, _c)), d = p.clone().sub(h.grip), a = Math.atan2(-d.dot(h.axis), d.dot(h.radial)) + 0.15;
+        const side = h.radial.clone().multiplyScalar(Math.cos(a)).addScaledVector(h.axis, -Math.sin(a)), near = h.grip.clone().addScaledVector(side, h.thumb * 1.1), along = (d.dot(h.tang) + 0.8 * L);
+        this._aim(t1, t2, near.addScaledVector(h.tang, along));
+      }
+      lay('Thumb', 2, -1, 0.8);
       return;
     }
     // each finger joint curls about the rim's direction, whichever way brings the fingertip round toward the rim
@@ -248,7 +272,7 @@ class Man extends Poser {
   }
 
   /**
-   * Seated in `sit` (render/Seats.js), his hands at holds: [left, right] (rimHold, knobHold); eye: the cab view's; cab:
+   * Seated in `sit` (render/Seats.js), his hands at holds: [left, right], each the hold (rimHold, knobHold) for a forearm coming along f; eye: the cab view's; cab:
    * that view, his head folded away. P: how he sits just now (render/Posture.js out).
    */
   pose(eye, holds, cab, P, sit) {
@@ -276,8 +300,9 @@ class Man extends Poser {
     // (up off the seat to the wheel, thrown up by a bump: under the roof all the same)
     const over = cab ? 0 : pos(B.Head, _p).y + this.build.eye - this.under(eye, sit, _p.z + this.build.on);
     if (over > 0) { m.position.y -= over; m.updateMatrixWorld(true); feet[0] = Math.max(0.03, feet[0] - over); }
+    const held = [];
     for (const [i, sd] of [[0, 1], [1, -1]]) {
-      const S = sd > 0 ? 'Left' : 'Right', h = holds[i];
+      const S = sd > 0 ? 'Left' : 'Right'; let h = holds[i](null);
       // the shoulder hangs, and goes forward with the reach and up with a hand held high; up too where he braces
       const sh = B[S + 'Shoulder'], a0 = pos(B[S + 'Arm'], new THREE.Vector3());
       if (sh) {
@@ -286,20 +311,27 @@ class Man extends Poser {
       }
       const a = pos(B[S + 'Arm'], new THREE.Vector3());
       const l1 = a.distanceTo(pos(B[S + 'ForeArm'], _c)), l2 = pos(B[S + 'ForeArm'], _p).distanceTo(pos(B[S + 'Hand'], _c));
-      // (the elbows heavy, hanging by his sides; out a little where he holds on hard)
-      const elbow = ik(a, h.wrist, l1, l2, new THREE.Vector3(sd * (0.3 + 0.35 * P.brace), -1, -0.22), new THREE.Vector3());
+      // (the elbows heavy, hanging by his sides; out a little where he holds on hard, or where the wrist would be bent still:
+      // where the hand holds is as its forearm comes, and that as the hand holds, so a few times over)
+      const elbow = new THREE.Vector3(), f = new THREE.Vector3(); let out = 0;
+      for (let k = 0; k < 5; k++) {
+        ik(a, h.wrist, l1, l2, new THREE.Vector3(sd * (0.3 + 0.35 * P.brace + out), -1, -0.22), elbow);
+        f.subVectors(h.wrist, elbow).normalize(); h = holds[i](f);
+        out += (clamp((f.angleTo(_d.subVectors(h.knuck, h.wrist)) - 0.3) * 1.6, 0, 0.9) - out) * 0.6;
+      }
+      held[i] = h;
       this._aim(B[S + 'Arm'], B[S + 'ForeArm'], elbow);
       this._aim(B[S + 'ForeArm'], B[S + 'Hand'], h.wrist);
       // (half the hand's roll is the forearm's: all of it at the wrist wrung the sleeve's cuff)
       this._aim(B[S + 'Hand'], B[S + 'HandMiddle1'], h.knuck);
-      this._twist(B[S + 'ForeArm'], B[S + 'Hand'], B[S + 'HandThumb1'], h.thumb, 0.5);
+      this._palm(B, S, B[S + 'ForeArm'], B[S + 'Hand'], h.across, 0.5);
       this._gripRim(B, S, h);
     }
     if (this.long[cab] === undefined) {
       // (how much too far the further hand is for a comfortable reach, and how far it is for his arms at all)
       let short = 0, k = 1;
       for (const [i, S] of [[0, 'Left'], [1, 'Right']]) {
-        const a = pos(B[S + 'Arm'], new THREE.Vector3()), e = pos(B[S + 'ForeArm'], new THREE.Vector3()), arm = a.distanceTo(e) + e.distanceTo(pos(B[S + 'Hand'], _c)), d = a.distanceTo(holds[i].wrist);
+        const a = pos(B[S + 'Arm'], new THREE.Vector3()), e = pos(B[S + 'ForeArm'], new THREE.Vector3()), arm = a.distanceTo(e) + e.distanceTo(pos(B[S + 'Hand'], _c)), d = a.distanceTo(held[i].wrist);
         short = Math.max(short, d - (cab ? 0.95 : 0.915) * arm); k = Math.max(k, d / (arm * 0.985));
       }
       const tries = (this.tries[cab] = (this.tries[cab] || 0) + 1);
@@ -356,7 +388,8 @@ export class Person {
     // the hand by the middle of the car goes to the lever, or down on his thigh
     this.near = this.side > 0 ? 1 : 0;
     this.big = assets.build.hand / HAND;
-    this.knob = knobHold(new THREE.Vector3(...(o.lever || [eye[0] - this.side * 0.12, seat.y + 0.16, seat.z + 0.42])), this.near ? -1 : 1, this.big);
+    const lever = new THREE.Vector3(...(o.lever || [eye[0] - this.side * 0.12, seat.y + 0.16, seat.z + 0.42]));
+    this.knob = (f) => knobHold(lever, this.near ? -1 : 1, this.big, f);
     this.group = new THREE.Group();
     this.man = new Man(assets.man, assets.build, !seat.open);
     this.group.add(this.man.model);
@@ -394,7 +427,7 @@ export class Person {
     const key = `${this.seat}|${n(H[0].at, 700)},${n(H[0].lift, 90)}|${n(H[1].at, 700)},${n(H[1].lift, 90)}|${n(away, 200)}` + (this.seat ? '' : `|${n(P.lean)},${n(P.nod)},${n(P.twist)},${n(P.bob, 900)}|${n(P.turn, 200)},${n(P.look, 200)},${n(P.tilt, 200)}|${n(P.brace, 30)},${n(P.breath, 6)},${n(P.gas, 20)},${n(P.brake, 20)}`);
     if (key === this.key) return;
     this.key = key;
-    const holds = H.map((h, i) => { const g = rimHold(this.W, h.at, i ? -1 : 1, h.lift, this.big); return away > 0 && i === this.hands.off ? between(g, this.knob, away) : g; });
+    const holds = H.map((h, i) => (f) => { const g = rimHold(this.W, h.at, i ? -1 : 1, h.lift, this.big, f); return away > 0 && i === this.hands.off ? between(g, this.knob(f), away) : g; });
     // posed in the body's frame: out of it meanwhile, its world the body's
     const parent = this.group.parent;
     parent?.remove(this.group);
