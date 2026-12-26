@@ -1,6 +1,7 @@
 // Garage: 3D studio showroom with turntable + customization UI. Changes are visible on the car
 // immediately (paint, finish, vinyl, wheels, spoiler, hood, bumper, tint, calipers) and
 // performance upgrades change the physics parameters.
+import { sentence } from './Frame.js';
 import * as THREE from 'three';
 import * as VP from '../core/Viewport.js';
 import { VehicleRenderer } from '../vehicles/VehicleRenderer.js';
@@ -52,11 +53,11 @@ export class Garage {
     const plat = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 3.9, 0.12, 64), new THREE.MeshStandardMaterial({ color: 0x15171c, roughness: 0.35, metalness: 0.7 }));
     plat.position.y = 0.06; s.add(plat);
     this.platform = plat;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(3.85, 0.035, 8, 96).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff3d5a, toneMapped: false }));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(3.85, 0.035, 8, 96).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xf2a71b, toneMapped: false }));
     ring.position.y = 0.12; s.add(ring);
     // light strips on the back wall
     for (let i = -3; i <= 3; i++) {
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.08, 6, 0.08), new THREE.MeshBasicMaterial({ color: i % 2 ? 0x37e2ff : 0xffffff, toneMapped: false }));
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.08, 6, 0.08), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xf2a71b : 0xfff4e2, toneMapped: false }));
       strip.position.set(i * 3.2, 3, -12); s.add(strip);
     }
     const wall = new THREE.Mesh(new THREE.PlaneGeometry(40, 14), new THREE.MeshStandardMaterial({ color: 0x0c0e12, roughness: 0.9 }));
@@ -75,7 +76,7 @@ export class Garage {
     for (let i = -2; i <= 2; i++) box(0.55, 0.05, 9, i * 1.9, 5.2, 0, 0xfff6ea, 9);
     box(0.05, 2.6, 7, 9, 2.4, 1, 0xffffff, 5); box(0.05, 2.6, 7, -9, 2.4, -1, 0xe6f0ff, 4);
     box(8, 1.6, 0.05, 0, 3, 11, 0xfff2e0, 4);
-    box(16, 0.12, 0.05, 0, 0.9, -11, 0x37e2ff, 3); box(16, 0.1, 0.05, 0, 0.5, 10.5, 0xff3d5a, 2);
+    box(16, 0.12, 0.05, 0, 0.9, -11, 0xf2a71b, 2.4); box(16, 0.1, 0.05, 0, 0.5, 10.5, 0xd92b20, 2);
     const W = this.game.rm.WGPU, o = { type: THREE.HalfFloatType, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
     const rt = W?.CubeRenderTarget ? new W.CubeRenderTarget(256, o) : new THREE.WebGLCubeRenderTarget(256, o), cam = new THREE.CubeCamera(0.1, 60, rt);
     cam.position.set(0, 1, 0); cam.update(R, room);
@@ -139,13 +140,13 @@ export class Garage {
     const left = h('div', 'garage-left');
     const right = h('div', 'garage-right');
     const P = g.progress;
-    left.innerHTML = `<h1>GARAGE</h1><div class="sub">${formatMoney(this.save.data.cash)} · DRIVER LEVEL ${P ? P.level : 1}</div>`;
+    left.innerHTML = `<h1>Garage</h1><div class="sub">${formatMoney(this.save.data.cash)}, level ${P ? P.level : 1}</div>`;
     const car = CARS[this.viewId];
     const real = !!car.real;
     const imported = real && g.lib.isImported(this.viewId);
     this.tab ||= 'cars';
     const tabs = h('div', 'gtabs');
-    for (const [id, label] of [['cars', 'CARS & BIKES'], ['custom', 'CUSTOMIZE']]) {
+    for (const [id, label] of [['cars', 'Cars and bikes'], ['custom', 'Make it yours']]) {
       const b = h('button', this.tab === id ? 'on' : '', label);
       b.onclick = () => { this.tab = id; this.render(); g.audio?.playEvent('uiClick'); };
       tabs.appendChild(b);
@@ -156,12 +157,12 @@ export class Garage {
       for (const tier of TIERS) {
         const ids = PLAYER_CAR_ORDER.filter((id) => CARS[id].tier === tier);
         if (!ids.length) continue;
-        left.appendChild(h('div', 'gtier', TIER_NAMES[tier]));
+        left.appendChild(h('div', 'gtier', sentence(TIER_NAMES[tier])));
         for (const id of ids) {
           const c = CARS[id];
           const own = this.save.owns(id), open = !P || P.isUnlocked(id);
-          const status = own ? (id === this.save.data.currentCar ? '<span class="st drive">DRIVING</span>' : '<span class="st own">OWNED</span>')
-            : open ? `<span class="st price">${c.price ? formatMoney(c.price) : 'FREE'}</span>` : `<span class="st lock">🔒 ${P.unlockText(id)}</span>`;
+          const status = own ? (id === this.save.data.currentCar ? '<span class="st drive">You drive this</span>' : '<span class="st own">Yours</span>')
+            : open ? `<span class="st price">${c.price ? formatMoney(c.price) : 'Free'}</span>` : `<span class="st lock">${sentence(P.unlockText(id))}</span>`;
           const row = h('button', 'carrow' + (id === this.viewId ? ' on' : '') + (!own && !open ? ' locked' : ''), `<span class="brand">${c.brand}</span><span class="mdl">${c.model}${c.year ? ` <em>${c.year}</em>` : ''}</span>${status}`);
           row.onclick = async () => { this.viewId = id; await this._loadCar(); this.render(); g.audio?.playEvent('uiClick'); };
           left.appendChild(row);
@@ -169,7 +170,7 @@ export class Garage {
       }
     } else if (this.owned) {
       const c = this.custom;
-      const cat = (title) => { const d = h('div', 'gcat', `<h3>${title}</h3>`); left.appendChild(d); return d; };
+      const cat = (title) => { const d = h('div', 'gcat', `<h3>${sentence(title)}</h3>`); left.appendChild(d); return d; };
       const swatches = (parent, colors, cur, fn) => {
         const w = h('div', 'swatches');
         for (const col of colors) {
@@ -181,19 +182,19 @@ export class Garage {
       };
       const choices = (parent, names, cur, fn) => {
         const o = h('div', 'opt');
-        names.forEach((n, i) => { const b = h('button', i === cur || n === cur ? 'on' : '', typeof n === 'string' ? n.toUpperCase() : n); b.onclick = () => fn(typeof cur === 'string' ? n : i); o.appendChild(b); });
+        names.forEach((n, i) => { const b = h('button', i === cur || n === cur ? 'on' : '', typeof n === 'string' ? sentence(n.toUpperCase()) : n); b.onclick = () => fn(typeof cur === 'string' ? n : i); o.appendChild(b); });
         parent.appendChild(o);
       };
-      swatches(cat(`PAINT · ${formatMoney(PAINT_COST)}`), real ? ['factory', ...PAINTS] : PAINTS, c.paint, (v) => this.setCustom('paint', v, PAINT_COST));
+      swatches(cat(`Paint, ${formatMoney(PAINT_COST)}`), real ? ['factory', ...PAINTS] : PAINTS, c.paint, (v) => this.setCustom('paint', v, PAINT_COST));
       choices(cat('FINISH'), FINISHES, c.finish, (v) => this.setCustom('finish', v, PAINT_COST));
       if (!imported) {
         swatches(cat('SECONDARY COLOR'), PAINTS, c.paint2, (v) => this.setCustom('paint2', v, PAINT_COST));
-        choices(cat(`VINYL · ${formatMoney(VINYL_COST)}`), VINYLS, c.vinyl, (v) => this.setCustom('vinyl', v, VINYL_COST));
-        choices(cat(`WHEELS · ${formatMoney(WHEEL_COST)}`), RIM_NAMES, c.wheel, (v) => this.setCustom('wheel', v, WHEEL_COST));
+        choices(cat(`Vinyl, ${formatMoney(VINYL_COST)}`), VINYLS, c.vinyl, (v) => this.setCustom('vinyl', v, VINYL_COST));
+        choices(cat(`Wheels, ${formatMoney(WHEEL_COST)}`), RIM_NAMES, c.wheel, (v) => this.setCustom('wheel', v, WHEEL_COST));
         swatches(cat('WHEEL COLOR'), ['#c0c4ca', '#2a2c30', '#b08d57', '#e8e8ea', '#b3121f', '#1f4fd6', '#f2c200', '#101012'], c.wheelColor, (v) => this.setCustom('wheelColor', v, 300));
-        choices(cat(`SPOILER · ${formatMoney(PART_COST)}`), SPOILER_NAMES, c.spoiler, (v) => this.setCustom('spoiler', v, PART_COST));
-        choices(cat(`HOOD · ${formatMoney(PART_COST)}`), HOOD_NAMES, c.hood, (v) => this.setCustom('hood', v, PART_COST));
-        choices(cat(`BUMPERS · ${formatMoney(PART_COST)}`), BUMPER_NAMES, c.bumper, (v) => this.setCustom('bumper', v, PART_COST));
+        choices(cat(`Spoiler, ${formatMoney(PART_COST)}`), SPOILER_NAMES, c.spoiler, (v) => this.setCustom('spoiler', v, PART_COST));
+        choices(cat(`Hood, ${formatMoney(PART_COST)}`), HOOD_NAMES, c.hood, (v) => this.setCustom('hood', v, PART_COST));
+        choices(cat(`Bumpers, ${formatMoney(PART_COST)}`), BUMPER_NAMES, c.bumper, (v) => this.setCustom('bumper', v, PART_COST));
       }
       if (!car.bike) choices(cat('WINDOW TINT'), ['Light', 'Medium', 'Dark', 'Limo'], Math.round(c.tint * 3), (v) => this.setCustom('tint', v / 3, 200));
       if (!imported || this.car?.caliperMat) swatches(cat('BRAKE CALIPERS'), ['#c01818', '#f2c200', '#1f4fd6', '#101012', '#1f9d55', '#ff6a00'], c.caliper, (v) => this.setCustom('caliper', v, 250));
@@ -203,21 +204,21 @@ export class Garage {
     // right: identity, real specs, ratings, upgrades, credits
     const params = tunedParams(this.viewId, this.upgrades);
     const base = ratings(car.params), now = ratings(params);
-    right.innerHTML = `<div class="car-class">${TIER_NAMES[car.tier] || car.class}</div><div class="car-brand">${car.brand}${car.year ? ` · ${car.year}` : ''}</div><div class="car-title">${car.model}</div><div class="car-blurb">${car.blurb}</div>`;
+    right.innerHTML = `<div class="car-brand">${car.brand}${car.year ? `, ${car.year}` : ''}</div><div class="car-title">${car.model}</div><div class="car-class">${sentence(TIER_NAMES[car.tier] || car.class)}</div><div class="car-blurb">${car.blurb}</div>`;
     if (car.spec) {
       const sp = car.spec;
-      right.appendChild(h('div', 'specs', [[`${Math.round(sp.kw * 1.341)} HP`, 'POWER'], [`${sp.kg} KG`, 'WEIGHT'], car.bike ? [`${Math.round(sp.seat * 1000)} MM`, 'SEAT'] : [sp.drive, 'DRIVE'], [`${sp.t100.toFixed(1)} S`, '0-100 KM/H'], [`${sp.vmax} KM/H`, 'TOP SPEED']].map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')));
+      right.appendChild(h('div', 'specs', [[`${Math.round(sp.kw * 1.341)} hp`, 'Power'], [`${sp.kg} kg`, 'Weight'], car.bike ? [`${Math.round(sp.seat * 1000)} mm`, 'Seat'] : [sp.drive, 'Drive'], [`${sp.t100.toFixed(1)} s`, '0 to 100'], [`${sp.vmax} km/h`, 'Top speed']].map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')));
     }
-    for (const [k, l] of [['speed', 'TOP SPEED'], ['accel', 'ACCELERATION'], ['handling', 'HANDLING'], ['braking', 'BRAKING']]) {
+    for (const [k, l] of [['speed', 'Top speed'], ['accel', 'Acceleration'], ['handling', 'Handling'], ['braking', 'Braking']]) {
       right.appendChild(h('div', 'meter', `<div class="t"><span>${l}</span><span>${now[k].toFixed(1)}</span></div><div class="b" style="position:relative"><div class="f" style="width:${Math.max(4, base[k] * 10)}%"></div><div class="f2" style="position:absolute;top:0;height:100%;left:${base[k] * 10}%;width:${Math.max(0, (now[k] - base[k]) * 10)}%"></div></div>`));
     }
-    if (!car.spec) right.appendChild(h('div', 'meter', `<div class="t"><span>TOP SPEED (EST)</span><span>${Math.round(params.maxSpeed * 3.6)} KM/H · ${Math.round(params.enginePower * 1.341)} HP · ${params.drive}</span></div>`));
+    if (!car.spec) right.appendChild(h('div', 'meter', `<div class="t"><span>About</span><span>${Math.round(params.maxSpeed * 3.6)} km/h, ${Math.round(params.enginePower * 1.341)} hp, ${params.drive}</span></div>`));
     if (this.owned) {
-      right.appendChild(h('h3', '', '<span style="font-size:.8rem;letter-spacing:.3em;color:var(--dim)">PERFORMANCE</span>'));
+      right.appendChild(h('h3', '', 'Tuning'));
       for (const k of UPGRADE_KEYS) {
         const lv = this.upgrades[k] || 0;
-        const row = h('div', 'upg', `<div>${UPGRADE_NAMES[k]} <span style="color:var(--dim);font-size:.75rem">${UPGRADE_LEVELS[lv]}</span><div class="lv">${[1, 2, 3].map((i) => `<i class="${i <= lv ? 'on' : ''}"></i>`).join('')}</div></div>`);
-        const b = h('button', 'btn', lv >= 3 ? 'MAX' : formatMoney(UPGRADE_COST[lv + 1]));
+        const row = h('div', 'upg', `<div>${UPGRADE_NAMES[k]} <span class="now">${sentence(UPGRADE_LEVELS[lv])}</span><div class="lv">${[1, 2, 3].map((i) => `<i class="${i <= lv ? 'on' : ''}"></i>`).join('')}</div></div>`);
+        const b = h('button', 'btn', lv >= 3 ? 'All there is' : formatMoney(UPGRADE_COST[lv + 1]));
         b.disabled = lv >= 3;
         b.onclick = () => {
           if (!this._charge(UPGRADE_COST[lv + 1], UPGRADE_NAMES[k])) return;
@@ -240,25 +241,25 @@ export class Garage {
     const open = !P || P.isUnlocked(this.viewId);
     if (!this.owned) {
       if (open) {
-        const buy = h('button', 'btn primary', `BUY ${car.price ? formatMoney(car.price) : 'FREE'}`);
+        const buy = h('button', 'btn primary', `${car.price ? `Buy for ${formatMoney(car.price)}` : 'Take it, it is free'}`);
         buy.onclick = () => {
           if (this.save.buyCar(this.viewId, car.price, real)) { g.audio?.playEvent('purchase'); g.ui.toast(`${car.name} purchased`, 'cash'); bus.emit('progress:carBought', { id: this.viewId }); this.render(); }
           else g.ui.toast('Not enough cash', 'err');
         };
         bottom.appendChild(buy);
       } else {
-        const lock = h('button', 'btn locked', `🔒 LOCKED · ${P.unlockText(this.viewId)}`);
+        const lock = h('button', 'btn locked', `Not yet: ${sentence(P.unlockText(this.viewId))}`);
         lock.disabled = true;
         bottom.appendChild(lock);
       }
     } else if (this.viewId !== this.save.data.currentCar) {
-      const use = h('button', 'btn primary', 'DRIVE THIS CAR');
+      const use = h('button', 'btn primary', 'Drive this one');
       use.onclick = () => { this.save.data.currentCar = this.viewId; this.save.save(); this.render(); g.ui.toast(`${car.name} selected`); };
       bottom.appendChild(use);
     }
-    const repair = h('button', 'btn', 'REPAIR · $0');
+    const repair = h('button', 'btn', 'Repair, free');
     repair.onclick = () => { g.player?.physics && (g.player.state.damage = 0); g.player?.renderer.repair(); g.ui.toast('Car repaired'); };
-    const done = h('button', 'btn', 'BACK');
+    const done = h('button', 'btn', document.documentElement.classList.contains('touch') ? 'Back' : '<kbd>Esc</kbd>Back');
     done.onclick = () => g.closeGarage();
     bottom.append(repair, done);
     s.append(left, right, bottom);

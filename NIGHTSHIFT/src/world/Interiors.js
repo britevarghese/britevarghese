@@ -6,16 +6,18 @@
 // door, a store room behind), offices and sheds.
 // The lighting is baked into the vertices (tube light falloff, ambient occlusion, daylight from the windows) and
 // mixed in the shader by the time of day, so going in adds no lights and recompiles nothing.
+import { placeRooms, fit as placeFit } from './PlaceRooms.js';
 import { shopFit } from './ShopRooms.js';
 import { shopOf } from '../kerala/ShopSigns.js';
 import * as THREE from 'three';
+import { cut, openTo, wiper } from './Doorway.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { roomTexture, seedRoom, dress, kindOf, softBox, turned, drape, leaves } from './RoomTex.js';
 
 const WALL = 0.1, DOOR_W = 0.95, DOOR_H = 2.1;
 export const INDOOR = 3;   // render layer: inside, the camera sees only the room and the player (a garden tree or a
                            // neighbour's wall standing into the footprint stays outside)
-const _c = new THREE.Color();
+const _c = new THREE.Color(), _m4 = new THREE.Matrix4(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector4();
 const hex = (h) => _c.set(h).clone();
 
 // a floor of 60 cm vitrified tiles (or red oxide), grout lines in the texture, tinted per building
@@ -77,6 +79,9 @@ function litMaterial(opts, { stuff = null, look = null } = {}) {
   return m;
 }
 
+// who works there, and what they wear: police in khaki, nurses in white, a doctor's coat, teachers as they please
+const KHAKI = { top: 0xa08a5a, bottom: 0x8c7a52 }, STAFF = { police: { sex: 'm', age: 41, outfit: KHAKI, job: 'constable' }, inspector: { sex: 'm', age: 49, outfit: KHAKI, job: 'police inspector' }, hospital: { sex: 'f', age: 34, outfit: { top: 0xf3f6f6, bottom: 0xe6ecee }, job: 'nurse' }, ward: { sex: 'f', age: 29, outfit: { top: 0xf3f6f6, bottom: 0xe6ecee }, job: 'nurse' }, doctor: { sex: 'm', age: 52, outfit: { top: 0xf6f8f8, bottom: 0x2a2f3a }, job: 'doctor' }, class: { age: 44, job: 'school teacher' } };
+
 export class Interiors {
   constructor(game) {
     this.game = game;
@@ -131,10 +136,72 @@ export class Interiors {
     return best;
   }
 
+  // ------------------------------------------------------------------ in by walking
+  /** The nearest way in from here: a shop that's open, a house's or an office's own door. { c, side, t, x, z, d, key, open: { w, h, leaf, color } } */
+  _wayIn(x, z, R = 7) {
+    const W = this.game.world, col = W.collision, tmp = this._wtmp ||= []; if (!col) return null; col.query(x - R, z - R, x + R, z + R, tmp); let best = null, bd = R; const seen = new Set();
+    for (const c of tmp) {
+      const B = c.bld; if (!B || seen.has(c) || this.custom?.get(c) || c.off) continue; seen.add(c); const see = (e, n, k, make) => {
+        const wx = -(B.E0 + e), wz = B.N0 + n, d = Math.hypot(wx - x, wz - z); if (d >= bd) return; const dx = wx - c.cx, dz = wz - c.cz, lx = dx * c.cos - dz * c.sin, lz = dx * c.sin + dz * c.cos, ox = Math.abs(lx) - c.hx, oz = Math.abs(lz) - c.hz, side = ox > oz ? (lx > 0 ? 'x+' : 'x-') : lz > 0 ? 'z+' : 'z-', o = make(); if (!o) return;
+        const half = side[0] === 'x' ? c.hz : c.hx, t = side[0] === 'x' ? lz : lx; if (half < o.w / 2 + 0.25) return; bd = d; best = { c, side, t: Math.max(o.w / 2 + 0.2 - half, Math.min(half - o.w / 2 - 0.2, t)), wall: side[0] === 'x' ? Math.abs(lx) : Math.abs(lz), x: wx, z: wz, d, key: k, open: o }; };
+      if (B.shops?.length) for (const [e, n, i, wide, shut] of B.shops) { if (!shut) see(e, n, `${Math.round(wide * 100)}:${i}:${Math.round(e * 10)}:${Math.round(n * 10)}`, () => ({ w: Math.max(1.3, Math.min(2.9, wide - 0.7)), h: 2.16, leaf: false })); }
+      else if (B.door && B.doorE !== undefined) see(B.doorE, B.doorN, `h${Math.round(c.cx)}:${Math.round(c.cz)}`, () => ({ w: B.house ? 1.36 : 1.5, h: 2.2, leaf: true, color: B.doorC && `#${_c.setRGB(...B.doorC).getHexString()}` }));
+    }
+    // (hospitals, schools, police stations: kerala/Places.js)
+    for (const T of W.tiles?.values() || []) for (const E of T.entrances || []) { const d = Math.hypot(E.x - x, E.z - z); if (d < bd) { bd = d; best = { c: E.room, E, side: 'z+', t: 0, wall: E.room.hz, x: E.x, z: E.z, d, key: E.key, open: { w: E.w, h: E.h, leaf: true, color: E.door, glass: E.glass } }; } }
+    return best;
+  }
+  // the room behind it, its front wall where the street's wall stands (the building's box can reach a little past it)
+  _roomFor(D) {
+    const IN = 0.05; if (D.E) return [this._inset(D.c, IN), { c: D.c, side: D.side, t: 0, open: D.open }];
+    const door = { c: D.c, side: D.side, t: D.t, open: D.open }; let [c, d] = D.c.bld.shop ? this._shop(D.c, door) : [D.c, door]; const x = D.side[0] === 'x', sg = D.side[1] === '+' ? 1 : -1, over = (x ? D.c.hx : D.c.hz) - D.wall;
+    if (Math.abs(over) > 0.015 && Math.abs(over) < 1.2) { const p = this._toWorld(c, x ? -sg * over / 2 : 0, x ? 0 : -sg * over / 2); c = { ...c, of: c.of || c, cx: p[0], cz: p[1], [x ? 'hx' : 'hz']: (x ? c.hx : c.hz) - over / 2 }; }
+    return [this._inset(c, IN), { ...d, open: D.open }];
+  }
+  // (its walls a little inside the street's: in the same place, the two flickered through each other)
+  _inset(c, m) { return { ...c, of: c.of || c, hx: c.hx - m, hz: c.hz - m }; }
+  // the walls of the whole building as they are to whoever's before it: a gap where the way in is (its box is one solid block)
+  _shell(c, D) {
+    if (D.E) return D.E.shell;
+    const out = [], T = 0.16, slab = (x0, x1, z0, z1) => { if (x1 - x0 < 0.02 || z1 - z0 < 0.02) return; const p = this._toWorld(c, (x0 + x1) / 2, (z0 + z1) / 2); out.push({ cx: p[0], cz: p[1], hx: (x1 - x0) / 2, hz: (z1 - z0) / 2, cos: c.cos, sin: c.sin, angle: c.angle, h: c.h, kind: 'interior' }); }, X = D.side[0] === 'x' ? D.wall : c.hx, Z = D.side[0] === 'z' ? D.wall : c.hz;
+    for (const sd of ['x+', 'x-', 'z+', 'z-']) { const x = sd[0] === 'x', sg = sd[1] === '+' ? 1 : -1, at = sg * (sd === D.side ? D.wall : x ? c.hx : c.hz), lo = Math.min(at, at - sg * T), hi = Math.max(at, at - sg * T), half = x ? c.hz : c.hx; for (const [a, b] of sd === D.side ? [[-half, D.t - D.open.w / 2], [D.t + D.open.w / 2, half]] : [[-half, half]]) { if (x) slab(lo, hi, a, b); else slab(a, b, lo, hi); } } void X; void Z; return out;
+  }
+  /** Coming up to a door: the room's made ready behind it, a few milliseconds at a time, and the wall opened on to it. */
+  _come(dt, s) {
+    const near = this.ready || this.making; this._look = (this._look || 0) - dt;
+    if (this._look <= 0) { this._look = 0.15; const D = this._wayIn(s.x, s.z, near ? 8 : 6.5); if (D && !this._no?.has(D.key) && (!near || (D.key !== near.D.key && D.d < near.D.d2 - 1.2))) { this._shut(); this.making = { D, it: this._steps(...this._roomFor(D)) }; } if (this.ready || this.making) { const N = (this.ready || this.making).D; N.d2 = Math.hypot(N.x - s.x, N.z - s.z); if (N.d2 > 11) this._shut(); } }
+    if (this.making) { const t0 = performance.now(); let q; try { do q = this.making.it.next(); while (!q.done && performance.now() - t0 < 4); } catch (e) { console.error(`the room at ${this.making.D.key}: ${e.message}`); (this._no ||= new Set()).add(this.making.D.key); this.making = null; return; } if (q.done) { const D = this.making.D; this.making = null; this._stand(q.value, D); } }
+    const A = this.ready; if (!A) return; A.k = Math.min(1, A.k + dt / 0.35); openTo(A.k); this._leaves(A, dt, s);
+    if (this.beyond(s.x, s.z, A) < -0.12) this._in(A);
+  }
+  // doors swing for whoever's before them, and to again behind them
+  _leaves(A, dt, s) { if (!A.leaves?.length) return; const D = A.D, d = Math.hypot(D.x - s.x, D.z - s.z), want = d < 2.1 || (this.active === A && d < 2.6) ? 1 : 0; if (want !== A.want) { if (A.want !== undefined) this.game.audio?.playEvent('doorOpen', { intensity: 0.7, position: { x: D.x, y: A.floor + 1, z: D.z } }); A.want = want; } A.swing = (A.swing || 0) + (want - (A.swing || 0)) * Math.min(1, dt * 5.5); for (const l of A.leaves) l.m.rotation.y = l.base + l.s * A.swing * 1.5; }
+  _stand(g, D) {
+    const c = D.c, B = c.bld; Object.assign(g, { D, k: 0, of: c, skip: D.E ? D.E.skip : [c], shell: this._shell(c, D) }); this.ready = g; if (D.E) { D.E.open = true; if (D.E.front) D.E.front.door.visible = false; } if (D.E) g.title = D.E.place.name || undefined; this.game.scene.add(g.group); g.group.traverse((o) => { o.layers.enable(0); o.layers.enable(INDOOR); }); this.game.onFoot.body.group.traverse((o) => o.layers.enable(INDOOR)); this.game.scene.traverse((o) => { if (o.isLight) o.layers.enable(INDOOR); });
+    this._folk(g, c, B); const x = D.side[0] === 'x', w = D.open.w, a = c.angle + (x ? Math.PI / 2 : 0), i = this._toWorld(c, x ? Math.sign(D.side === 'x+' ? 1 : -1) * D.wall : D.t, x ? D.t : (D.side === 'z+' ? 1 : -1) * D.wall);
+    // (the opening's own frame: x along the wall. The whole floor of the room in it, for the ground that comes up through a floor)
+    const cos = Math.cos(a), sin = Math.sin(a), q = [g.c.cx - i[0], g.c.cz - i[1]], mid = [q[0] * cos - q[1] * sin, q[0] * sin + q[1] * cos]; cut({ x: i[0], y: g.floor, z: i[1], cos, sin, w, h: D.open.h, foot: [mid[0], mid[1], x ? g.c.hz : g.c.hx, x ? g.c.hx : g.c.hz] });
+  }
+  _in(A) { this.active = A; this.colliders = A.colliders; if (this.game.peds) this.game.peds.indoorColliders = A.colliders; const t = A.title; if (t && this._said !== t) { this._said = t; this.game.ui?.toast?.(t, '', 1.6); } }
+  _out() { this.active = null; this.colliders = []; if (this.game.peds) this.game.peds.indoorColliders = null; if (this.game.env) this.game.env.indoorLamp = 0; this.game.rm.post?.ao?.indoor?.(false); }
+  _shut() { this.making = null; const A = this.ready; if (!A) return; if (this.active === A) this._out(); this.ready = null; openTo(0); this._put(A); this._view = null; }
+  _put(A) { if (A.D?.E) { A.D.E.open = false; if (A.D.E.front) A.D.E.front.door.visible = true; } this._show([]); for (const p of A.folk || []) this.game.peds?.remove(p); this.game.scene.remove(A.group); A.group.traverse((o) => { if (o.isMesh) o.geometry.dispose(); }); A.dispose?.(); }
+
+  /** Each picture, once the camera's where it will be: what's drawn. Outside, the street, with the room through its door. Inside, the room, and the street through the door if that's in sight. */
+  view(cam) {
+    const A = this.active || this.ready; if (!A || !A.D) { if (this._wipe?.visible) this._wipe.visible = false; return; }
+    const c = A.c, dx = cam.position.x - c.cx, dz = cam.position.z - c.cz, lx = dx * c.cos - dz * c.sin, lz = dx * c.sin + dz * c.cos, inside = Math.abs(lx) < c.hx - 0.02 && Math.abs(lz) < c.hz - 0.02 && cam.position.y < A.ceil + 0.3; let how = 'street';
+    if (inside) { how = 'room'; cam.updateMatrixWorld(); _m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse.copy(cam.matrixWorld).invert()); const D = A.D, w = D.open.w / 2, ux = D.side[0] === 'x' ? c.sin : c.cos, uz = D.side[0] === 'x' ? c.cos : -c.sin; let x0 = 9, x1 = -9, y0 = 9, y1 = -9, behind = 0; for (const a of [-w, w]) for (const y of [0, D.open.h]) { _v3.set(D.x + ux * a, A.floor + y, D.z + uz * a); const q = _v4.set(_v3.x, _v3.y, _v3.z, 1).applyMatrix4(_m4); if (q.w <= 0.05) { behind++; continue; } x0 = Math.min(x0, q.x / q.w); x1 = Math.max(x1, q.x / q.w); y0 = Math.min(y0, q.y / q.w); y1 = Math.max(y1, q.y / q.w); } if (behind < 4 && (behind || (x0 < 1 && x1 > -1 && y0 < 1 && y1 > -1))) how = 'both'; }
+    if (!this._wipe) { this._wipe = wiper(); this._wipe.layers.enable(INDOOR); this.game.scene.add(this._wipe); } this._base ??= cam.layers.mask;
+    if (how !== this._view) { cam.layers.mask = how === 'room' ? 1 << INDOOR : this._base | (1 << INDOOR); this._wipe.visible = how === 'both'; this._view = how; }
+    if (how === 'both') { const U = this._wipe.material.uniforms; U.uEye.value.copy(cam.position); _m4.extractRotation(cam.matrixWorld).multiply(cam.projectionMatrixInverse); U.uInv.value.copy(_m4); }
+    const late = how === 'both' ? 1000 : 0, L = [A.group, this.game.onFoot.body.group, ...(A.folk || []).map((p) => p.human?.group)]; if (late !== this._late || L.length !== this._lateN || this._lateT-- <= 0) { this._late = late; this._lateN = L.length; this._lateT = 20; for (const g of L) g?.traverse((o) => { if (o.isMesh) o.renderOrder = late; }); }
+  }
+
   // ------------------------------------------------------------------ enter / leave
   // (builder: a layout of its own for this building, e.g. the story's bank: Bank.js)
   enter(door, builder = null) {
-    if (this.active) return;
+    if (this.active) return; this._shut();
     const cu = !builder && this.custom?.get(door.c);
     if (cu) { builder = cu.builder; door = { ...door, side: cu.side, t: cu.t }; }
     const c = door.c, B = c.bld;
@@ -146,19 +213,7 @@ export class Interiors {
     this._mask = this.game.camera.layers.mask;
     this.game.camera.layers.set(INDOOR);
     c.off = true;                                  // its outer box no longer pushes the player out
-    const P = this.game.peds;
-    // whoever is in here: the keeper of the shop, the people of the house, customers at the tables
-    g.folk = [];
-    // (a house's own people, those who are at home at this hour, each at what they'd be doing: life/Life.js)
-    const own = g.type === 'house' && this.game.life?.on ? this.game.life.inside(c) : null; if (own && g.spots) g.people = this._athome(own, g.spots);
-    if (P?.spawnIndoor) for (const q of [...(g.keeper ? [{ x: g.keeper[0], z: g.keeper[1], yaw: g.keeper[2], keeper: true }] : []), ...(g.people || [])]) {
-      const k = this._toWorld(g.c, q.x, q.z), p = P.spawnIndoor(k[0], B.floor, k[1], q.yaw + c.angle, q.lives || null); if (!p) continue;
-      if (q.keeper) { if (p.stand) p.stand.trade = g.trade?.type; g.person = p; }
-      if (q.pot && /^(cook|tiffin)/.test(q.lives?.do || 'cook')) { const w = this._toWorld(g.c, q.pot.x, q.pot.z); p.stand.pot = { x: w[0], y: B.floor + q.pot.y, z: w[1] }; }
-      if (q.sit) p.stand.sit = q.sit; if (q.quiet) p.greeted = true;
-      g.folk.push(p);
-    }
-    g.person ||= g.folk[0];
+    const P = this.game.peds; this._folk(g, c, B);
     if (P) P.indoorColliders = g.colliders;
     this.active = g;
     this.colliders = g.colliders;
@@ -170,6 +225,22 @@ export class Interiors {
     this.game.ui?.toast?.(g.title || { house: 'Home', shop: 'Shop', office: 'Office', shed: 'Shed' }[g.type] || 'Inside', '', 1.2);
   }
 
+  _folk(g, c, B) {
+    const P = this.game.peds;
+    // whoever is in here: the keeper of the shop, the people of the house, customers at the tables
+    g.folk = [];
+    // (a house's own people, those who are at home at this hour, each at what they'd be doing: life/Life.js)
+    const own = g.type === 'house' && this.game.life?.on ? this.game.life.inside(c) : null; if (own && g.spots) g.people = this._athome(own, g.spots);
+    if (P?.spawnIndoor) for (const q of [...(g.keeper ? [{ x: g.keeper[0], z: g.keeper[1], yaw: g.keeper[2], keeper: true, as: STAFF[B.place?.kind] }] : []), ...(g.people || [])]) {
+      const k = this._toWorld(g.c, q.x, q.z), p = P.spawnIndoor(k[0], B.floor, k[1], q.yaw + c.angle, q.lives || null, q.as || null); if (!p) continue;
+      if (q.keeper) { if (p.stand) p.stand.trade = g.trade?.type; g.person = p; }
+      if (q.pot && /^(cook|tiffin)/.test(q.lives?.do || 'cook')) { const w = this._toWorld(g.c, q.pot.x, q.pot.z); p.stand.pot = { x: w[0], y: B.floor + q.pot.y, z: w[1] }; }
+      if (q.sit) p.stand.sit = q.sit; if (q.quiet) p.greeted = true;
+      g.folk.push(p);
+    }
+    g.person ||= g.folk[0];
+  }
+
   // who's in and where: whoever's cooking in the kitchen, the rest on the sofa and the chairs, or standing about. In bed: not to be seen
   _athome(own, S) {
     const out = [], cook = /^(cook|tiffin)/, sits = [...S.sits], stands = [...S.stands]; own.sort((a, b) => cook.test(b.do) - cook.test(a.do));
@@ -178,7 +249,7 @@ export class Interiors {
 
   leave() {
     const A = this.active;
-    if (!A) return;
+    if (!A) return; if (A.D) { const f = this.game.onFoot.state, p = this._toWorld(A.of, ...(A.D.side === 'x+' ? [A.of.hx + 0.85, A.D.t] : A.D.side === 'x-' ? [-A.of.hx - 0.85, A.D.t] : A.D.side === 'z+' ? [A.D.t, A.of.hz + 0.85] : [A.D.t, -A.of.hz - 0.85])); f.x = p[0]; f.z = p[1]; this._out(); return; }
     const c = A.c, f = this.game.onFoot, s = f.state;
     const p = this._toWorld(c, ...A.outside);
     s.x = p[0]; s.z = p[1]; s.vx = s.vz = 0;
@@ -190,7 +261,7 @@ export class Interiors {
 
   dispose() {
     const A = this.active;
-    if (!A) return;
+    if (!A) return; if (A.D) { this._shut(); return; }
     (A.c.of || A.c).off = false;
     this._show([]);
     for (const p of A.folk || (A.person ? [A.person] : [])) this.game.peds?.remove(p);
@@ -212,7 +283,7 @@ export class Interiors {
   }
 
   // how far (x, z) is out past the walls of the building one is in (less than nothing: inside them)
-  beyond(x, z) { const c = this.active?.c; if (!c) return -Infinity; const dx = x - c.cx, dz = z - c.cz; return Math.max(Math.abs(dx * c.cos - dz * c.sin) - c.hx, Math.abs(dx * c.sin + dz * c.cos) - c.hz); }
+  beyond(x, z, A = this.active) { const c = A?.c; if (!c) return -Infinity; const dx = x - c.cx, dz = z - c.cz; return Math.max(Math.abs(dx * c.cos - dz * c.sin) - c.hx, Math.abs(dx * c.sin + dz * c.cos) - c.hz); }
 
   // the player near the way out (the inside of the door they came in by)
   nearExit(x, z) {
@@ -220,6 +291,14 @@ export class Interiors {
     if (!A || A.barred) return false;
     const p = this._toWorld(A.c, ...A.exit);
     return Math.hypot(x - p[0], z - p[1]) < 1.15;
+  }
+
+  // (without the opening: up against the door, and one's in)
+  _stepIn(s) { this._look = (this._look || 0) - 1; if (this._look > 0) return; this._look = 6; const D = this._wayIn(s.x, s.z, 1.5); if (!D || this._not === D.key) { if (!D) this._not = null; return; } const c = D.c, x = D.side[0] === 'x', dx = s.x - c.cx, dz = s.z - c.cz, along = x ? dx * c.sin + dz * c.cos : dx * c.cos - dz * c.sin, off = Math.abs(x ? dx * c.cos - dz * c.sin : dx * c.sin + dz * c.cos) - D.wall; if (off < 0.55 && Math.abs(along - D.t) < D.open.w / 2) { this._not = D.key; this.blink(() => { this.enter({ c, side: D.side, t: D.t }); if (this.active) this.active.open = true; }); } }
+
+  _lit(A, env) {
+    const night = env?.night ?? 0, day = 1 - night, lamps = A.type === 'shop' || A.type === 'office' || A.c.bld.place ? 0.3 + 0.7 * night : Math.min(1, 0.25 + night * 1.2);
+    for (const m of [this.mat, this.floorMat, this.notes]) { m.userData.u.uDay.value = 0.22 + 0.78 * day; m.userData.u.uLamp.value = lamps; } this.glass.color.setRGB(0.07 + 0.68 * day, 0.09 + 0.72 * day, 0.16 + 0.72 * day); this.glow.color.setScalar(lamps > 0.5 ? 1 : 0.45); return lamps;
   }
 
   // a black blink while the door is used; `fn` runs at the dark moment
@@ -243,22 +322,20 @@ export class Interiors {
       this.fadeEl.style.opacity = o.toFixed(3);
       if (P.t > 0.6) { this.pending = null; this.fadeEl.style.opacity = '0'; }
     }
+    // (on foot by a door: the room behind it. WebGL only: with WebGPU one goes in by walking up to it, and it's dark for a moment)
+    { const F = this.game.onFoot, s = F.state, walk = F.active && !this.pending && !F.seq && !F.inter?.busy; if (!this.active && walk && this.game.world.kerala) { if (!this.game.rm?.look) this._come(dt, s); else this._stepIn(s); } else if (!F.active && (this.ready || this.making)) this._shut(); if (this.active?.D) { const A = this.active; this._leaves(A, dt, s); if (F.active && this.beyond(s.x, s.z, A) > 0.12) { this._out(); A.D.d2 = 1; } } }
     const A = this.active;
-    if (!A) return;
+    if (!A) { if (this.ready) this._lit(this.ready, env); return; }   // (its lamps and daylight, seen in at the door)
     // out past its walls, whichever way: outside, then. (Only the rooms are drawn while one's inside, and only F at the door
     // counted as leaving: out through the bank's open door at a run - "Get out of the bank" - and there was nothing in the
     // world but the crew, the bank's front room, and black)
-    if (this.game.onFoot.active && !this.pending && this.beyond(this.game.onFoot.state.x, this.game.onFoot.state.z) > 0.7) { this.leave(); return; }
+    if (!A.D && this.game.onFoot.active && !this.pending && this.beyond(this.game.onFoot.state.x, this.game.onFoot.state.z) > 0.7) { this.leave(); return; }
     // left some other way (respawn, a loaded save, back in a car): gone
     if (Math.hypot(this.game.onFoot.state.x - A.c.cx, this.game.onFoot.state.z - A.c.cz) > 60 || !this.game.onFoot.active) { this.dispose(); return; }
-    const night = env?.night ?? 0, day = 1 - night;
-    const lamps = A.type === 'shop' || A.type === 'office' ? 0.3 + 0.7 * night : Math.min(1, 0.25 + night * 1.2);
-    for (const m of [this.mat, this.floorMat, this.notes]) { m.userData.u.uDay.value = 0.22 + 0.78 * day; m.userData.u.uLamp.value = lamps; }
-    this.glass.color.setRGB(0.07 + 0.68 * day, 0.09 + 0.72 * day, 0.16 + 0.72 * day);
+    const lamps = this._lit(A, env);
     // the player is lit by the room: the sky light turns into tube light (same light, nothing recompiles)
     if (this.game.env) this.game.env.indoorLamp = lamps;
-    this.glow.color.setScalar(lamps > 0.5 ? 1 : 0.45);
-    for (const f of this.fans) f.rotation.y += dt * 9;
+    for (const f of A.fans || this.fans) f.rotation.y += dt * 9;
     // whoever is in here (their character comes from the crowd's pool) is drawn on the indoor layer
     this._show((A.folk || (A.person ? [A.person] : [])).map((p) => p.human).filter(Boolean));
     this.game.rm.post?.ao?.indoor?.(true);
@@ -288,23 +365,25 @@ export class Interiors {
       party: { [a + '+']: half - (m + hw) > on, [a + '-']: half + (m - hw) > on, [door.side[0] + (s > 0 ? '-' : '+')]: deep - hd > on } }, { ...door, t: Math.max(0.85 - hw, Math.min(hw - 0.85, door.t - m)) }];
   }
 
-  _build(c, door) {
+  _build(c, door) { const it = this._steps(c, door); let q; while (!(q = it.next()).done); return q.value; }
+  *_steps(c, door) {
     const B = c.bld;
     let s = B.seed || 1;
     const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
     const pick = (a) => a[Math.floor(rnd() * a.length) % a.length];
     const W = c.hx - WALL, D = c.hz - WALL, H = B.ceil - B.floor;
     const trade = c.trade || null, party = c.party || {};
-    const type = B.shop ? 'shop' : B.kind === 2 ? 'shed' : B.kind === 4 ? 'office' : 'house';
+    const type = B.place ? B.place.kind : B.shop ? 'shop' : B.kind === 2 ? 'shed' : B.kind === 4 ? 'office' : 'house';
     // ---- the entry door on the inside of the wall they walked up to
     const side = door.side, t = door.t;
     const sideNorm = { 'x+': [-1, 0], 'x-': [1, 0], 'z+': [0, -1], 'z-': [0, 1] }[side]; // inward
     const dpos = side === 'x+' ? [W, t] : side === 'x-' ? [-W, t] : side === 'z+' ? [t, D] : [t, -D];
-    const doorways = [{ axis: side[0], at: side[0] === 'x' ? dpos[0] : dpos[1], c: t, outer: true }];
+    const O = door.open || null, DW = O ? O.w : DOOR_W, wings = [];   // (O: the way in stands open to the street: how wide, how high, leaves to it or none)
+    const doorways = [{ axis: side[0], at: side[0] === 'x' ? dpos[0] : dpos[1], c: t, outer: true, w: DW }];
     // ---- rooms: split the floor plan while the rooms are big
     const rooms = [];
     let keeper = null, spots = null;
-    const limit = type === 'shop' ? 7.5 : type === 'office' ? 6.5 : type === 'shed' ? 99 : 4.3;
+    const limit = type === 'shop' ? 7.5 : type === 'office' ? 6.5 : type === 'shed' ? 99 : B.place ? 6.2 : 4.3;
     const near = (r, axis, v) => doorways.some((d) => d.axis !== axis && Math.abs(d.c - v) < DOOR_W / 2 + 0.45 &&
       (d.axis === 'x' ? d.at >= r.x0 - 0.02 && d.at <= r.x1 + 0.02 : d.at >= r.z0 - 0.02 && d.at <= r.z1 + 0.02));
     const parts = [];
@@ -347,6 +426,7 @@ export class Interiors {
       if (big && k && big === k && others.length > 1) { big.type = 'bed'; others[1].type = 'kitchen'; }
     } else if (type === 'shop') { entry.type = 'shop'; others.forEach((r) => { r.type = 'store'; }); }
     else if (type === 'office') { entry.type = 'office'; others.forEach((r, i) => { r.type = i === 0 && area(r) < 9 ? 'bath' : 'office'; }); }
+    else if (B.place) entry.type = placeRooms(type, others, area);
     else { entry.type = 'shed'; others.forEach((r) => { r.type = 'store'; }); }
     for (const r of rooms) r.light = [(r.x0 + r.x1) / 2, H - 0.35, (r.z0 + r.z1) / 2];
 
@@ -396,7 +476,7 @@ export class Interiors {
     };
     // ... one that isn't a box: round (true), a cushion ('soft'), folds of cloth ('drape'), turned on a wheel ('pot', 'lamp'...)
     const shaped = (shape, x, y, z, w, h, d, color, rot, kind, r) => {
-      const g = shape === true ? new THREE.CylinderGeometry(w / 2, w / 2, h, 16) : shape === 'soft' ? softBox(w, h, d, r) : shape === 'drape' ? drape(w, h, d) : shape === 'leaves' ? leaves(w, h) : turned(shape, w, h);
+      const g = shape === true ? new THREE.CylinderGeometry(w / 2, w / 2, h, 16) : shape === 'soft' ? softBox(w, h, d, r) : shape === 'drape' ? drape(w, h, d) : shape === 'leaves' ? leaves(w, h) : shape === 'ball' ? new THREE.IcosahedronGeometry(0.5, 1).scale(w, h, d) : turned(shape, w, h);
       dress(g, kind || kindOf(color)); if (rot) g.rotateY(rot); g.translate(x, y + h / 2, z); bake(g, typeof color === 'string' ? hex(color) : color); geos.push(g);
       if (shape === 'drape') { const b = g.clone(), I2 = b.index.array; for (let k = 0; k < I2.length; k += 3) { const t = I2[k]; I2[k] = I2[k + 1]; I2[k + 1] = t; } geos.push(b); }   // (and its other side)
     };
@@ -423,7 +503,7 @@ export class Interiors {
     for (const [axis, at, a0, a1, sd] of outer) {
       // openings along this wall: the door and the windows (a window every ~3.2 m, clear of partitions)
       const ops = [];
-      if (sd === side) ops.push({ c: t, w: DOOR_W + 0.1, y0: 0, y1: DOOR_H + 0.05, door: true });
+      if (sd === side) ops.push(O ? { c: t, w: O.w, y0: 0, y1: O.h, door: true } : { c: t, w: DOOR_W + 0.1, y0: 0, y1: DOOR_H + 0.05, door: true });
       const L = a1 - a0, nwin = type === 'shed' || party[sd] ? 0 : Math.floor(L / 3.2);
       for (let k = 0; k < nwin; k++) {
         const cc = a0 + (k + 0.5) * (L / nwin), w = type === 'shop' ? 1.5 : 1.2;
@@ -451,12 +531,21 @@ export class Interiors {
       seg(cur, a1 + WALL, 0, H);
       // wall solid
       const mc = (a0 + a1) / 2, hl = (a1 - a0) / 2 + WALL;
-      if (axis === 'x') solid(at + Math.sign(at) * WALL / 2, mc, WALL / 2 + 0.02, hl, H); else solid(mc, at + Math.sign(at) * WALL / 2, hl, WALL / 2 + 0.02, H);
+      for (const [b0, b1] of O && sd === side ? [[mc - hl, t - O.w / 2], [t + O.w / 2, mc + hl]] : [[mc - hl, mc + hl]]) { const m = (b0 + b1) / 2, q = (b1 - b0) / 2; if (q < 0.02) continue; if (axis === 'x') solid(at + Math.sign(at) * WALL / 2, m, WALL / 2 + 0.02, q, H); else solid(m, at + Math.sign(at) * WALL / 2, q, WALL / 2 + 0.02, H); }
       // fill the openings: the door (closed, wooden panels in a frame), windows (glass, wooden frame, steel grill)
       for (const o of ops) {
         const P = (along, out) => (axis === 'x' ? [at + Math.sign(at) * out, along] : [along, at + Math.sign(at) * out]);
         const rot = axis === 'x' ? Math.PI / 2 : 0;
-        if (o.door) {
+        if (o.door && O) {
+          // (its frame, the sill, and the leaves, which swing in: hinged at the frame, each a mesh of its own)
+          const fc = O.leaf ? hex(O.color || wood).multiplyScalar(0.8) : hex('#8d9296'); for (const sgn of [-1, 1]) { const q = P(o.c + sgn * (O.w / 2 - 0.03), WALL * 0.5 + 0.03); box(q[0], 0, q[1], 0.06, O.h, WALL + 0.13, fc, rot, geos, 1, O.leaf ? 'wood' : 'metal'); }
+          { const q = P(o.c, WALL * 0.5 + 0.03); box(q[0], O.h - 0.06, q[1], O.w, 0.06, WALL + 0.13, fc, rot, geos, 1, O.leaf ? 'wood' : 'metal'); box(q[0], -0.02, q[1], O.w, 0.035, WALL + 0.18, '#8c8880', rot, geos, 1, 'plaster'); }
+          if (O.leaf) for (const sgn of [-1, 1]) {   // (a hospital's: glass in metal)
+            const w = O.w / 2 - 0.065, hh = O.h - 0.09, col = hex(O.color || wood), L = [], put = (x, y, w0, h0, d0, z0, k) => { const g = new THREE.BoxGeometry(w0, h0, d0); dress(g, O.glass ? 'metal' : 'wood'); g.translate(x, y, z0); const q = P(o.c, -0.4); g.translate(q[0], 0, q[1]); bake(g, col.clone().multiplyScalar(k)); g.translate(-q[0], 0, -q[1]); L.push(g.index ? g.toNonIndexed() : g); };
+            if (O.glass) { for (const x of [0.03, w - 0.03]) put(-sgn * x, hh / 2 + 0.02, 0.06, hh, 0.045, 0, 1); for (const y of [0.05, 1.02, hh - 0.03]) put(-sgn * w / 2, y, w, 0.07, 0.045, 0, 1); } else { put(-sgn * w / 2, hh / 2 + 0.02, w, hh, 0.045, 0, 1); } if (!O.glass) for (const [y, ph] of [[0.2, 0.27], [0.5, 0.22], [0.8, 0.27]]) for (const f of [-1, 1]) put(-sgn * w / 2, hh * y + 0.02, w * 0.68, hh * ph, 0.012, f * 0.027, 0.86); put(-sgn * (w - 0.07), 1.02, 0.03, 0.2, 0.09, 0, 1.7);
+            for (const g of L) for (const k of Object.keys(g.attributes)) if (!['position', 'color', 'light', 'uv', 'kind'].includes(k)) g.deleteAttribute(k); const m = new THREE.Mesh(mergeGeometries(L, false), this.mat), q = P(o.c + sgn * (O.w / 2 - 0.06), WALL * 0.45); if (O.glass) { const gl = new THREE.Mesh(new THREE.BoxGeometry(w - 0.1, hh - 0.1, 0.012).translate(-sgn * w / 2, hh / 2 + 0.02, 0), this.pane ||= new THREE.MeshStandardMaterial({ name: 'doorGlass', color: 0x9fb8bc, roughness: 0.08, transparent: true, opacity: 0.22, depthWrite: false })); m.add(gl); } m.position.set(q[0], 0, q[1]); m.rotation.y = rot; wings.push({ m, base: rot, s: sgn * (axis === 'x' ? Math.sign(at) : -Math.sign(at)) });
+          }
+        } else if (o.door) {
           const [x, z] = P(o.c, WALL * 0.5);
           box(x, 0, z, DOOR_W, DOOR_H, 0.05, wood, rot);
           const [fx, fz] = P(o.c, 0.02);
@@ -503,11 +592,12 @@ export class Interiors {
       { const q = p.axis === 'x' ? [p.at, p.dc] : [p.dc, p.at]; box(q[0], DOOR_H - 0.06, q[1], DOOR_W + 0.1, 0.07, WALL + 0.06, '#5a3c26', rot); }
     }
 
+    yield;
     // ---- furniture
     // keep-out zones (local AABBs): in front of every doorway, both sides
     const taken = [];
     for (const d of doorways) {
-      const half = DOOR_W / 2 + 0.25, deep = 1.0;
+      const half = (d.w || DOOR_W) / 2 + 0.25, deep = 1.0;
       if (d.axis === 'x') taken.push([d.at - deep, d.at + deep, d.c - half, d.c + half]); else taken.push([d.c - half, d.c + half, d.at - deep, d.at + deep]);
     }
     const hit = (L, b) => L.some((o) => b[0] < o[1] && b[1] > o[0] && b[2] < o[3] && b[3] > o[2]);
@@ -630,9 +720,9 @@ export class Interiors {
     const fabric = () => hex(pick(['#7a3a2a', '#3a4a6a', '#6a6a4a', '#8a5a3a', '#4a2a3a']));
     const plastic = () => hex(pick(['#f2f2ee', '#c83030', '#2a5ab0', '#3a8a4a']));
 
-    const sits = [], cooks = [];   // the seats there are; where one stands to cook
+    const sits = [], cooks = [], staff = [];   // the seats there are; where one stands to cook
     for (const r of rooms) {
-      const big = area(r) > 10;
+      yield; const big = area(r) > 10;
       switch (r.type) {
         case 'living': { place(r, I.rug(), 'centre') && place(r, I.coffee(), 'centre'); const so = place(r, I.sofa(fabric())); place(r, I.tv()); place(r, I.showcase()); place(r, I.nila()); place(r, I.chair(plastic())); if (rnd() < 0.7) place(r, I.plant()); if (big) place(r, I.chair(plastic())); if (so) sits.push(...so.seats); break; }
         case 'bed': place(r, I.bed()); place(r, I.almirah()); if (rnd() < 0.7) place(r, I.hooks()); if (big) place(r, I.desk()) && place(r, I.chair(plastic())); break;
@@ -646,7 +736,7 @@ export class Interiors {
           const ct = place({ x0: mx - 1.6, x1: mx + 1.6, z0: mz - 1.6, z1: mz + 1.6 }, I.shopCounter(), 'centre', Math.atan2(-sideNorm[0], -sideNorm[1]));
           // (by what the board over the door says)
           const fit = trade ? shopFit(trade.front, trade.type, { rnd, pick, hex, wood, ...I }) : Array.from({ length: 8 }, () => [() => I.shelf(true), 'wall']);
-          for (const [it, where] of fit) { const q = place(r, it(), where); if (q?.seats?.length) sits.push(...q.seats); }
+          for (const [it, where] of fit) { yield; const q = place(r, it(), where); if (q?.seats?.length) sits.push(...q.seats); }
           // the shopkeeper behind it, facing the door
           if (ct) { const vx = ct.x - dpos[0], vz = ct.z - dpos[1], l = Math.hypot(vx, vz) || 1; keeper = [ct.x + vx / l * 0.75, ct.z + vz / l * 0.75, Math.atan2(-vx, -vz)]; }
           place(r, I.chair(plastic()));
@@ -654,14 +744,16 @@ export class Interiors {
         }
         case 'office': { for (let k = 0; k < Math.max(1, Math.floor(area(r) / 9)); k++) { if (!place(r, I.office())) break; } place(r, I.cabinet()); place(r, I.cabinet()); place(r, I.chair(plastic())); place(r, I.chair(plastic())); if (big) place(r, I.office(), 'centre'); break; }
         case 'store': place(r, I.shelf(rnd() < 0.5)); place(r, I.crates()); place(r, I.sacks()); place(r, I.crates()); break;
+        case 'reception': case 'ward': case 'doctor': case 'class': case 'staff': case 'charge': case 'inspector': case 'cell': { const L = placeFit(r.type, I, { hex, pick, rnd, wood }, Math.atan2(-sideNorm[0], -sideNorm[1])) || []; for (let k = 0; k < L.length; k++) { const [it, where, turned] = L[k]; yield; const mx = (r.x0 + r.x1) / 2, mz = (r.z0 + r.z1) / 2, q = place(turned !== undefined && where === 'centre' ? { x0: Math.max(r.x0, mx - 2), x1: Math.min(r.x1, mx + 2), z0: Math.max(r.z0, mz - 1.8), z1: Math.min(r.z1, mz + 1.8) } : r, it(), where, turned ?? null); if (q?.seats?.length) sits.push(...q.seats); if (q && !k && r === entry && r.type !== 'class') { const vx = q.x - dpos[0], vz = q.z - dpos[1], l = Math.hypot(vx, vz) || 1; keeper = [q.x + vx / l * 0.8, q.z + vz / l * 0.8, Math.atan2(-vx, -vz)]; } if (q && !k && STAFF[r.type] && rnd() < 0.8) { const f = r.type === 'class' ? 0.95 : -0.55; staff.push({ x: q.x + Math.sin(q.rot || 0) * f, z: q.z + Math.cos(q.rot || 0) * f, yaw: (q.rot || 0) + (f > 0 ? 0 : 0), quiet: true, as: STAFF[r.type] }); } } break; }
         case 'shed': place(r, I.bike()); place(r, I.crates()); place(r, I.sacks()); place(r, I.shelf(false)); place(r, I.crates()); break;
       }
       // on the walls: a tube light (every room), a clock, a calendar, a photo
-      place(r, I.tube());
+      yield; place(r, I.tube());
       place(r, I.switches());
       if (r.type !== 'bath' && r.type !== 'store') { place(r, I.clock()); if (rnd() < 0.8) place(r, I.calendar()); if (type === 'house' && rnd() < 0.7) place(r, I.photo()); }
     }
 
+    yield;
     // ---- who's in. At home, more often than not somebody on the sofa and somebody in the kitchen, never nobody at all but
     // for one house in six; at the tables of a hotel or a tea shop, whoever is eating. (By the hour's own dice, not the
     // building's: the same house has other people in at other times)
@@ -672,7 +764,8 @@ export class Interiors {
         const c0 = cooks.map((q) => q.alts.find(clear)).find(Boolean), s0 = sits.length && U() < 0.75 ? sits[Math.floor(U() * sits.length)] : null;
         if (s0) people.push({ ...s0 }); if (c0 && (!s0 || U() < 0.6)) people.push({ x: c0.x, z: c0.z, yaw: c0.yaw, quiet: people.length > 0 });
         if (!people.length) for (let k = 0; k < 40; k++) { const q = { x: entry.x0 + 0.5 + U() * (entry.x1 - entry.x0 - 1), z: entry.z0 + 0.5 + U() * (entry.z1 - entry.z0 - 1) }; if (clear(q) && Math.hypot(q.x - dpos[0], q.z - dpos[1]) > 1.5) { people.push({ ...q, yaw: Math.atan2(dpos[0] - q.x, dpos[1] - q.z) }); break; } }
-      } else if (type === 'shop') for (const q of sits) if (people.length < 4 && U() < 0.4) people.push({ ...q, quiet: true });
+      } else if (type === 'shop' || B.place) for (const q of sits) if (people.length < 4 && U() < 0.4) people.push({ ...q, quiet: true });
+      if (B.place) people.push(...staff.filter((q) => q.x > -W + 0.3 && q.x < W - 0.3 && q.z > -D + 0.3 && q.z < D - 0.3));
     }
 
     // ---- meshes
@@ -685,14 +778,14 @@ export class Interiors {
       const g = mergeGeometries(norm, false);
       if (g) { const m = new THREE.Mesh(g, mat); m.frustumCulled = false; group.add(m); }
     };
-    merge(geos, this.mat, ['position', 'color', 'light', 'uv', 'kind']);
+    yield; merge(geos, this.mat, ['position', 'color', 'light', 'uv', 'kind']); yield; for (const l of wings) group.add(l.m);
     merge(floorGeos, this.floorMat, ['position', 'color', 'light', 'uv']);
     merge(glassGeos, this.glass, ['position', 'uv']);
     merge(tvGeos, this.tv, ['position', 'uv']);
     merge(glowGeos, this.glow, ['position']);
     merge(screenGeos, this.screen, ['position']);
     // ceiling fans: a down-rod, a motor and three blades, turning
-    this.fans = [];
+    const fans = [];
     for (const r of rooms) {
       if (r.type === 'bath' || r.type === 'store' || area(r) < 6) continue;
       const fan = new THREE.Group();
@@ -703,7 +796,7 @@ export class Interiors {
       const g = mergeGeometries(parts.map((q) => { const o = q.index ? q.toNonIndexed() : q; o.deleteAttribute('normal'); return o; }), false);
       fan.add(new THREE.Mesh(g, this.mat));
       fan.position.set(r.light[0], H, r.light[2]);
-      group.add(fan); this.fans.push(fan);
+      group.add(fan); fans.push(fan);
     }
     group.traverse((o) => { o.castShadow = false; o.receiveShadow = false; });
     // where the player appears (just inside the door, facing in) and leaves (just outside, facing out)
@@ -713,6 +806,6 @@ export class Interiors {
     const exit = [dpos[0] + sideNorm[0] * 0.4, dpos[1] + sideNorm[1] * 0.4];
     const outLocal = side === 'x+' ? [c.hx + 0.85, t] : side === 'x-' ? [-c.hx - 0.85, t] : side === 'z+' ? [t, c.hz + 0.85] : [t, -c.hz - 0.85];
     const spawnYaw = Math.atan2(sideNorm[0], sideNorm[1]), outYaw = Math.atan2(-sideNorm[0], -sideNorm[1]);
-    return { c, group, colliders, people, spots, floor: B.floor, ceil: B.ceil, type, rooms, spawn, spawnYaw, exit, outside: outLocal, outYaw, keeper, trade, title: trade ? `${trade.name} ${trade.type}` : undefined };
+    return { c, group, colliders, people, spots, fans, leaves: wings, open: !!O, way: O && { side, t, w: O.w, h: O.h }, floor: B.floor, ceil: B.ceil, type, rooms, spawn, spawnYaw, exit, outside: outLocal, outYaw, keeper, trade, title: trade ? `${trade.name} ${trade.type}` : undefined };
   }
 }

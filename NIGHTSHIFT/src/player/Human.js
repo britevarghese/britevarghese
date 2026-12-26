@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { AssetManager, modelUrl } from '../assets/AssetManager.js';
 import { clamp, lerp } from '../core/util.js';
 import { Wardrobe, Census, person, castPerson } from './People.js';
-import { giveJaw } from './Jaw.js';
+import { giveJaw, giveMaw } from './Jaw.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const _p = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _k = new THREE.Vector3();
@@ -473,11 +473,15 @@ export class Human {
       const has = o.material.map?.image && o.geometry.attributes.uv ? at.length && colourAt(o, at) : o.material.color.clone(); if (!has) return; const to = hr ? new THREE.Color(hair) : want, f = (a, b) => Math.min(1.6, Math.max(0.08, a / Math.max(0.004, b))), m = o.material.clone(); m.userData = { ...m.userData, own: true }; m.color.setRGB(m.color.r * f(to.r, has.r), m.color.g * f(to.g, has.g), m.color.b * f(to.b, has.b)); o.material = m;
     });
   }
-  // the mouth, as far open as what they're saying is loud (mouth: 0..1, set each frame by audio/Voice.js; quick to open,
-  // a little slower to shut)
+  // the mouth, as far open as what they're saying is loud (mouth: 0..1, wide: -1 lips round .. 1 drawn wide, set each frame by audio/Voice.js; quick to
+  // open, a little slower to shut)
   _mouth(dt) {
-    const J = this.B.Jaw, ax = J?.userData.axis; if (!ax) { this.mouth = 0; return; } const to = this.mouth || 0, a = this.jawA || 0;
-    this.jawA = to < 0.01 && a < 0.01 ? 0 : a + (to - a) * (1 - Math.exp(-dt * (to > a ? 32 : 18))); J.quaternion.setFromAxisAngle(_ax.fromArray(ax), this.jawA * 0.13);
+    const J = this.B.Jaw, D = J?.userData, ax = D?.axis; if (!ax) { this.mouth = 0; return; } const to = this.mouth || 0, a = this.jawA || 0, on = to > 0.01 || a > 0.01;
+    this.jawA = on ? a + (to - a) * (1 - Math.exp(-dt * (to > a ? 34 : 22))) : 0; this.lipW = on ? (this.lipW || 0) + ((this.wide || 0) - (this.lipW || 0)) * (1 - Math.exp(-dt * 16)) : 0; J.quaternion.setFromAxisAngle(_ax.fromArray(ax), this.jawA * 0.155);
+    // the corners of the lips: half the way down with the jaw, out or in; and what's inside, while there's something to see
+    const M = D.maw; if (!M) return; for (const [n, s] of [['LipL', 1], ['LipR', -1]]) { const L = this.B[n]; if (!L) continue; const p0 = (L.userData.p0 ||= L.position.toArray()), w = this.lipW * M.f, o = (w > 0 ? 0.17 : 0.3) * w * s, d = -(this.jawA * 0.24) * M.f, z = (w < 0 ? -0.34 : -0.06) * w; L.position.set(p0[0] + M.x[0] * o + M.y[0] * d + M.z[0] * z, p0[1] + M.x[1] * o + M.y[1] * d + M.z[1] * z, p0[2] + M.x[2] * o + M.y[2] * d + M.z[2] * z); }
+    if (!this.maw && on) { this.maw = giveMaw(J, this.B.Head, this.root?.children?.find?.((o) => o.isMesh) || this.group); this.root.traverse((o) => { if (o.isSkinnedMesh && /Teeth/i.test(o.material?.name || '')) o.visible = false; }); }
+    if (this.maw && this.mawOn !== on) { this.mawOn = on; for (const o of this.maw) o.visible = on; }
   }
   // with the head: a nod, a shake of it, a laugh
   nod(name, t = 1.3) { this.hd = { name, t, a: 0 }; }

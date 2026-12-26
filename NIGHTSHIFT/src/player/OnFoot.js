@@ -499,7 +499,8 @@ export class OnFoot {
   _statics(x0, z0, x1, z1, tmp) {
     this.game.world.collision.query(x0, z0, x1, z1, tmp);
     const I = this.game.interiors;
-    if (I?.active) { for (let i = tmp.length - 1; i >= 0; i--) if (tmp[i].off) tmp.splice(i, 1); for (const c of I.colliders) tmp.push(c); }
+    const A = I?.active || I?.ready; if (A?.D) { for (let i = tmp.length - 1; i >= 0; i--) if (A.skip.includes(tmp[i])) tmp.splice(i, 1); for (const c of A.shell) tmp.push(c); for (const c of A.colliders) tmp.push(c); }
+    else if (I?.active) { for (let i = tmp.length - 1; i >= 0; i--) if (tmp[i].off) tmp.splice(i, 1); for (const c of I.colliders) tmp.push(c); }
     return tmp;
   }
 
@@ -817,6 +818,7 @@ export class OnFoot {
     if (step !== this.lastStep && v > 0.6 && s.onGround) { this.lastStep = step; g.audio?.playFootstep?.(v > 3, { x: s.x, y: s.y, z: s.z }); }
     // inside a building: the way out
     const I = g.interiors;
+    if (I?.active?.D) { g.hud.setPrompt(null); return; }   // (out as one came in: by walking)
     if (I?.active) {
       const out = I.nearExit(s.x, s.z);
       g.hud.setPrompt(out ? 'press <span class="key">F</span> / <span class="key">Y</span> to go outside' : null);
@@ -829,7 +831,7 @@ export class OnFoot {
     const near = this.nearestVehicle(); this._prepare(near?.kind === 'traffic' ? near.ref : null, dt);
     const what = { traffic: `steal this ${vehicleWord(near?.ref.type)}`, police: 'steal the police car', rival: 'take their car', remote: `take ${g.net?.names.get(near?.ref.owner) || 'their'}'s ${vehicleWord(near?.ref.carId)}` }[near?.kind] || 'get in';
     // or a building: walk up to a wall
-    let door = !near && I ? I.doorAt(s.x, s.z, s.yaw) : null;
+    let door = !near && I ? I.doorAt(s.x, s.z, s.yaw) : null; if (door && !I.custom?.get(door.c)) door = null;   // (all others are walked in by: Interiors._come)
     if (door && this.pistol.armed && !I.custom?.get(door.c)) door = null;
     const dWord = door ? (I.custom?.get(door.c)?.word || (door.c.bld.shop ? 'go into the shop' : door.c.bld.kind === 4 ? 'go inside' : door.c.bld.kind === 2 ? 'go into the shed' : 'go into the house')) : '';
     g.hud.setPrompt(near ? `press <span class="key">F</span> / <span class="key">Y</span> to ${g.net?.pendingTake && near.kind === 'remote' ? 'wait...' : what}` : door ? `press <span class="key">F</span> / <span class="key">Y</span> to ${dWord}` : null);

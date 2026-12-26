@@ -1,6 +1,7 @@
 // Cheat codes. The ` key (left of 1), or CHEAT CODES in the pause menu: type a code - in Manglish or in English - and Enter. The
 // page lists them all, and a click does what typing does. Off while somebody else is in the world with you, and what changes your car or
 // takes you elsewhere waits till a mission or a race is over. Nothing here (nor anything else in the game) can hurt a child.
+import { sheet } from '../ui/Frame.js';
 import * as THREE from 'three';
 import { CARS, TRAFFIC_VEHICLES } from '../vehicles/VehicleCatalog.js';
 import { Vehicle } from '../vehicles/Vehicle.js';
@@ -139,12 +140,12 @@ export class Cheats {
 
   // ---- the page behind the pause menu
   page(ui, back) {
-    ui.clear(); const s = h('div', 'screen center dim-bg'), box = h('div', 'panel cheats'); box.append(h('h1', '', 'CHEAT CODES'));
-    const row = h('form', 'cheat-in'), inp = h('input'); Object.assign(inp, { type: 'text', maxLength: 40, autocomplete: 'off', placeholder: 'Type a code, a car or a town' }); const go = h('button', 'btn primary', 'ENTER'); go.type = 'submit'; row.append(inp, go); this.note = h('div', 'cheat-said', 'Click one, or type it'); box.append(row, this.note);
-    const list = h('div', 'cheat-list'), draw = () => { list.replaceChildren(); let gr = ''; for (const c of this.all()) { if (c.group !== gr) { gr = c.group; list.append(h('div', 'cheat-sep', gr.toUpperCase())); } const b = h('button', `cheat${c.toggle && this.on[c.code] ? ' on' : ''}`); b.type = 'button'; b.append(h('b', '', c.code), h('span', '', c.what)); if (c.toggle) b.append(h('i', '', this.on[c.code] ? 'ON' : 'OFF')); b.onclick = () => use(c); list.append(b); } list.append(h('div', 'cheat-sep', 'TOWNS'), h('p', 'cheat-note', `Type a town's name to go there: ${this.towns.slice(0, 9).map((t) => t.name).join(', ')}…`)); };
+    ui.clear(); ui._paused?.(); const { box } = sheet(ui, 'cheats', { sub: '', cls: 'cheats', back, keys: [['`', 'type one while you play']] });
+    const row = h('form', 'cheat-in'), inp = h('input', 'field'); Object.assign(inp, { type: 'text', maxLength: 40, autocomplete: 'off', placeholder: 'A code, a car or a town' }); const go = h('button', 'btn primary', 'Use it'); go.type = 'submit'; row.append(inp, go); this.note = h('div', 'cheat-said', 'Type one, or press it below.'); box.append(row, this.note);
+    const list = h('div', 'cheat-list'), draw = () => { list.replaceChildren(); let gr = ''; for (const c of this.all()) { if (c.group !== gr) { gr = c.group; list.append(h('h2', 'cheat-sep', gr)); } const b = h('button', `cheat${c.toggle && this.on[c.code] ? ' on' : ''}`); b.type = 'button'; b.append(h('b', '', c.code), h('span', '', c.what)); if (c.toggle) b.append(h('i', '', this.on[c.code] ? 'On' : 'Off')); b.onclick = () => use(c); list.append(b); } list.append(h('h2', 'cheat-sep', 'Towns'), h('p', 'cheat-note', `Type a town's name to go there: ${this.towns.slice(0, 9).map((t) => t.name).join(', ')}…`)); };
     // (what puts you somewhere or into something is seen at once: back to the game)
     const use = (c) => { const leave = c.car || c.town || c.code === 'JAYAM' || c.code === 'KUTTAM'; if (leave) this.g.resume(); this.enter(c.code); if (!leave) draw(); };
     row.addEventListener('submit', (e) => { e.preventDefault(); const c = this.find(inp.value); if (!c) { this.enter(inp.value || '?'); inp.select(); return; } inp.value = ''; use(c); }); row.addEventListener('keydown', (e) => { if (e.code !== 'Escape') e.stopPropagation(); });
-    const x = h('button', 'btn', 'BACK'); x.onclick = back; draw(); box.append(list, h('div', 'hint', 'In the game: press ` (left of 1), type a code, Enter'), x); s.append(box); ui.screens.append(s); ui.current = 'cheats'; ui._menuNav([x], back); if (!document.documentElement.classList.contains('touch')) inp.focus({ preventScroll: true });
+    draw(); box.append(list); ui._menuNav([], back); if (!document.documentElement.classList.contains('touch')) inp.focus({ preventScroll: true });
   }
 }

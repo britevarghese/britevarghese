@@ -97,7 +97,7 @@ export class Talk {
       if (!p && !rude) { const L = living('hi', T).filter((l) => !l.need.includes('known')); if (L.length) { p = L[0].say; gesture = q.age > 40 ? 'namaste' : 'wave'; } }
       if (p) return this._line(p, { suggest: this.w.hurt ? [SAY.sorry, SAY.how, SAY.bye] : [SAY.doing, any([SAY.family, SAY.plans, SAY.how]), SAY.who], mood, gesture });
     }
-    const set = rude ? 'hi_rude' : k === 'indoor' ? (M.game.peds.manners.you.indoor === 'home' ? 'home' : 'shop') : STREET[k] && Math.random() < 0.8 ? k : now.rain > 0.3 ? 'rain' : now.hour > 21 || now.hour < 4 ? 'night' : q.age > 63 ? 'hi_old' : q.age < 25 ? 'hi_young' : 'hi';
+    const set = rude ? 'hi_rude' : k === 'indoor' ? ({ home: 'home', police: 'hi', hospital: 'hi', school: 'hi' }[M.game.peds.manners.you.indoor] || 'shop') : STREET[k] && Math.random() < 0.8 ? k : now.rain > 0.3 ? 'rain' : now.hour > 21 || now.hour < 4 ? 'night' : q.age > 63 ? 'hi_old' : q.age < 25 ? 'hi_young' : 'hi';
     return this._line(any(STREET[set]), { suggest: open('street'), gesture: rude ? 'annoyed' : q.age > 40 ? 'namaste' : 'wave' });
   }
 

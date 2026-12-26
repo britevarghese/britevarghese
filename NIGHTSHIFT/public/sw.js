@@ -3,7 +3,7 @@
 //   code (html / js / css / json): network first, cached copy when offline
 //   assets (models, textures, audio, vendor libs): served from the cache, refreshed in the background
 const CACHE = 'nightshift-v1';
-self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/css/nightshift.css', '/manifest.webmanifest']).catch(() => {}))); });
+self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/css/nightshift.css', '/css/menus.css', '/assets/fonts/anek-latin.woff2', '/assets/fonts/anek-malayalam.woff2', '/manifest.webmanifest']).catch(() => {}))); });
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);
   await self.clients.claim();

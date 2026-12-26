@@ -1,5 +1,6 @@
 // UIManager: main menu, pause, settings, world map, event briefing, results, toasts and the
 // F3 developer overlay. Keyboard, mouse and gamepad navigation for every menu.
+import { h, sheet, card, bar, sentence } from './Frame.js';
 import { hasUpdates, updatesRow, updateState, onUpdate, lookForUpdate } from './Updates.js';
 import { before, open as openSave, pack, put, sum } from '../core/SaveFile.js';
 import { MAP_SCALE } from './MapRenderer.js';
@@ -20,7 +21,6 @@ import { REPLAY_CAMS } from '../replay/Replay.js';
 import { STORY, STORY_CHAPTERS, CAST } from '../story/StoryData.js';
 import { PROPERTIES, JOBS, INCOME_PERIOD } from '../world/Empire.js';
 
-const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
 
 export class UIManager {
   constructor(game) {
@@ -46,7 +46,11 @@ export class UIManager {
     while (this.toasts.children.length > 3) this.toasts.firstChild.remove();
   }
 
-  clear() { this.screens.innerHTML = ''; this.current = null; this.focusList = []; }
+  clear() { this.screens.innerHTML = ''; this.current = null; this.focusList = []; this.tabs = null; }
+  /** Is there a game going on behind the menu? (else it's the title) */
+  get inGame() { const m = this.game.state.mode; return m === 'paused' || m === 'map' || m === 'drive' || m === 'results' || m === 'brief'; }
+  // (a page of the menus opened from the map, or the map from a page: the game is paused either way)
+  _paused() { if (this.game.state.mode === 'map') this.game.state.mode = 'paused'; }
 
   _menuNav(items, onBack) {
     this.focusList = items; this.focusIdx = 0; this.onBack = onBack;
@@ -56,10 +60,11 @@ export class UIManager {
     });
     this._focus();
   }
-  _focus() { this.focusList.forEach((b, i) => b.classList.toggle('sel', i === this.focusIdx)); }
+  _focus() { this.focusList.forEach((b, i) => { b.classList.toggle('sel', i === this.focusIdx); if (i === this.focusIdx && this.focusIdx) b.scrollIntoView?.({ block: 'nearest' }); }); }
 
   // called each frame with the input manager while a menu is open
   navigate(input) {
+    if (this.tabs && !/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '')) { const d = input.consume('tabNext') ? 1 : input.consume('tabPrev') ? -1 : 0; if (d) { this.game.audio?.playEvent('uiClick'); this.tabs.go(d); return; } }
     if (!this.focusList.length) { if (input.consume('back') && this.onBack) this.onBack(); return; }
     if (input.consume('up')) { this.focusIdx = (this.focusIdx + this.focusList.length - 1) % this.focusList.length; this._focus(); this.game.audio?.playEvent('uiHover'); }
     if (input.consume('down')) { this.focusIdx = (this.focusIdx + 1) % this.focusList.length; this._focus(); this.game.audio?.playEvent('uiHover'); }
@@ -70,85 +75,61 @@ export class UIManager {
   // ------------------------------------------------------------------ main menu
   showMainMenu() {
     this.clear();
-    const g = this.game;
-    const s = h('div', 'screen menu-main');
-    s.innerHTML = `<img class="logo" src="/icons/logo.svg" alt="VETTA: Kannur Nights"><div class="tag">${this.game.world?.kerala ? 'KERALA · GOD\'S OWN COUNTRY' : 'PORT HALVERN · AFTER DARK'}</div>`;
-    const list = h('div', 'menu-list');
+    const g = this.game, d = g.save.data, KL = !!g.world?.kerala, L = g.progress?.info || { level: 1, into: 0, need: 1 }, f = g.focusState, begun = d.story?.prologueOffered || d.cash !== undefined && Object.keys(d.story?.done || {}).length > 0;
+    const at = KL && f ? g.world.districtAt?.(f.x, f.z)?.name : null, s = h('div', 'screen title-screen'), left = h('div', 'title-left'), list = h('div', 'menu-list');
+    left.append(h('div', '', `<img class="logo" src="/icons/logo.svg" alt="VETTA: Kannur Nights">`), list);
     const items = [
-      ['PLAY', 'Free roam the city — races, pursuits, cash', () => g.play()],
-      ['LOAD GAME', 'Carry on from a saved game', () => this.showSlots('load', () => this.showMainMenu())],
-      ['CAREER', 'Driver level, missions and car unlocks', () => this.showCareer(() => this.showMainMenu())],
-      ['GARAGE', 'Cars, paint, parts & performance', () => g.openGarage()],
-      ['MAP', 'City map, events and safehouses', () => this.showMap(true)],
-      ['SETTINGS', 'Graphics, gameplay, audio', () => this.showSettings(() => this.showMainMenu())],
-      ...(window.nightshiftInstall ? [['INSTALL APP', 'Install VETTA: opens full screen, loads faster', async () => { const p = window.nightshiftInstall; window.nightshiftInstall = null; await p.prompt(); this.showMainMenu(); }]] : []),
-      ...(['found', 'ready'].includes(updateState().at) ? [['UPDATE', `Version ${updateState().version} is out: this one is ${window.vettaDesktop.version}`, () => this.showSettings(() => this.showMainMenu(), 1)]] : []),
-      ['EXIT', 'Leave VETTA', () => this.showExit()],
+      [begun ? 'Continue' : 'Play', begun ? `${at || (KL ? 'Kannur' : 'Port Halvern')}, ${formatMoney(d.cash)}` : KL ? 'Kannur, after dark' : 'Port Halvern, after dark', () => g.play()],
+      ['Load game', 'Another saved game, or a file', () => this.showSlots('load', () => this.showMainMenu())],
+      ['Garage', 'Cars and bikes, paint, parts', () => g.openGarage()],
+      ['Map', '', () => this.showMap(true)],
+      ['Progress', '', () => this.showCareer(() => this.showMainMenu())],
+      ['Settings', '', () => this.showSettings(() => this.showMainMenu())],
+      ...(window.nightshiftInstall ? [['Install', 'As an app of its own', async () => { const p = window.nightshiftInstall; window.nightshiftInstall = null; await p.prompt(); this.showMainMenu(); }]] : []),
+      ...(['found', 'ready'].includes(updateState().at) ? [['Update', `Version ${updateState().version} is out`, () => this.showSettings(() => this.showMainMenu(), 1)]] : []),
+      ['Exit', '', () => this.showExit()],
     ];
-    const btns = items.map(([t, sub, fn]) => { const b = h('button', 'menu-item', `${t}<small>${sub}</small>`); b.onclick = fn; list.appendChild(b); return b; });
-    s.appendChild(list);
-    const d = g.save.data;
-    const L = g.progress?.info || { level: 1, into: 0, need: 1 };
-    s.appendChild(h('div', 'menu-stats', `<div class="v">${formatMoney(d.cash)}</div><div class="l">CASH</div><div class="v" style="margin-top:.8rem">${L.level}</div><div class="l">DRIVER LEVEL</div><div class="xpline"><i style="width:${L.need ? Math.round(L.into / L.need * 100) : 100}%"></i></div><div class="v" style="margin-top:.8rem">${d.raceWins}</div><div class="l">RACE WINS</div>`));
-    const adv = g.quality.advice(g.rm.backend);
-    if (adv && adv.level !== 'info') {
-      const n = h('div', 'gpu-notice ' + adv.level, `<b>${adv.title}</b><span>${adv.text}</span>`);
-      s.appendChild(n);
-    }
-    s.appendChild(h('div', 'menu-foot', `${g.quality.gpu.name} · ${g.rm.backend.toUpperCase()} · ${QUALITY_LABELS[g.quality.level]} ${document.documentElement.classList.contains('touch') ? '· touch controls: stick to steer / walk, pedals on the right, drag to look' : '· W/S throttle-brake · A/D steer · SPACE handbrake · SHIFT nitrous · V camera · F get in/out · M map · I replay · F2 photo · ESC pause'}`));
-    this.screens.appendChild(s);
-    this.current = 'menu';
-    this._menuNav(btns, null);
+    const btns = items.map(([t, sub, fn], i) => { const b = h('button', `menu-item${i ? '' : ' first'}`, `<span>${t}</span>${sub ? `<small>${sub}</small>` : ''}`); b.type = 'button'; b.onclick = fn; list.append(b); return b; });
+    s.append(left);
+    // what's next, and how far you are
+    const right = h('div', 'title-right'), next = Object.entries(g.story?.available?.() || {})[0], C = KL ? this.completion() : null;
+    if (next) { const [gid, m] = next, c = CAST[gid]; right.append(h('div', 'title-card', `<div class="eyebrow">Next in the story</div><h2>${m.title}</h2><p>${c ? `${c.name} is waiting for you.` : ''}</p>`)); }
+    right.append(h('div', 'title-me', `<div><b>${formatMoney(d.cash)}</b><span>Cash</span></div><div><b>${L.level}</b><span>Level</span>${bar(L.need ? L.into / L.need : 1)}</div>${C ? `<div><b>${C.pct}%</b><span>Done</span>${bar(C.pct / 100)}</div>` : ''}`));
+    const adv = g.quality.advice(g.rm.backend); if (adv && adv.level !== 'info') right.append(h('div', 'gpu-notice ' + adv.level, `<b>${adv.title}</b><span>${adv.text}</span>`));
+    s.append(right);
+    const touch = document.documentElement.classList.contains('touch'), V = window.vettaDesktop?.version;
+    s.append(h('div', 'title-foot', `${touch ? '<span>Left thumb steers or walks, the pedals are on the right, drag to look</span>' : [['W A S D', 'drive, walk'], ['F', 'get in, get out'], ['E', 'talk, take a job'], ['M', 'map'], ['T', 'phone'], ['Esc', 'pause']].map(([k, w]) => `<span><kbd>${k}</kbd>${w}</span>`).join('')}<span class="ver">${V ? `Version ${V}` : ''}</span>`));
+    this.screens.append(s); this.current = 'menu'; this._menuNav(btns, null);
     // (the installed game: is there a newer one? The menu says so as soon as it's known)
     if (hasUpdates()) { this._offUpd?.(); this._offUpd = onUpdate((u) => { if (u.at === 'found' && this.current === 'menu') this.showMainMenu(); }); setTimeout(() => lookForUpdate(g.settings.gameplay.updates !== false), 4000); }
   }
 
   showExit() {
-    this.clear();
-    const s = h('div', 'screen center dim-bg');
-    const box = h('div', 'panel pause-box', `<h1>EXIT</h1><p style="color:var(--dim);line-height:1.5">Progress and settings are saved automatically.${window.vettaDesktop ? '' : '<br>You can close this browser tab now.'}</p>`);
-    const back = h('button', 'menu-item', 'BACK');
-    back.onclick = () => this.showMainMenu();
+    this.clear(); const D = window.vettaDesktop, g = this.game, { box } = sheet(this, 'exit', { title: D ? 'Leave VETTA?' : 'That is all for now', sub: `Your progress and settings are saved.${D ? '' : ' You can close this browser tab.'}`, cls: 'ask', bare: true });
+    const back = h('button', 'menu-item', '<span>Stay</span>'), full = h('button', 'menu-item', `<span>${D ? 'Quit to Windows' : 'Leave full screen'}</span>`); back.onclick = () => this.showMainMenu();
     // (the installed game closes itself; a browser's tab is the player's to close)
-    const D = window.vettaDesktop, full = h('button', 'menu-item', D ? 'QUIT TO WINDOWS' : 'EXIT FULLSCREEN');
-    full.onclick = () => { if (D) { this.game.save.save(); D.quit(); return; } document.exitFullscreen?.().catch(() => {}); this.showMainMenu(); };
-    box.append(back, full);
-    s.appendChild(box);
-    this.screens.appendChild(s);
-    this.game.save.save();
-    this.current = 'exit';
-    this._menuNav([back, full], () => this.showMainMenu());
+    full.onclick = () => { if (D) { g.save.save(); D.quit(); return; } document.exitFullscreen?.().catch(() => {}); this.showMainMenu(); };
+    box.append(back, full); g.save.save(); this._menuNav([back, full], () => this.showMainMenu());
   }
 
   // ------------------------------------------------------------------ save / load
   showSlots(kind, onBack) {
-    this.clear();
-    const g = this.game, slots = g.saveSlots();
-    const s = h('div', 'screen center dim-bg');
-    const box = h('div', 'panel pause-box', `<h1>${kind === 'save' ? 'SAVE GAME' : 'LOAD GAME'}</h1>`);
-    const when = (t) => new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-    const btns = slots.map((sl, i) => {
-      const label = sl ? `SLOT ${i + 1}<small>${sl.place || 'Kerala'} · ${formatMoney(sl.cash || 0)} · level ${sl.level || 1} · ${when(sl.t)}</small>` : `SLOT ${i + 1}<small>empty</small>`;
-      const b = h('button', 'menu-item', label);
+    this.clear(); this._paused();
+    const g = this.game, slots = g.saveSlots(), inGame = this.inGame, { box } = sheet(this, 'slots', { title: kind === 'save' ? 'Save' : 'Load', sub: kind === 'save' ? 'Your progress, car, place, time and weather. The game also saves by itself.' : 'You carry on where that game was saved.', cls: 'slots', back: onBack });
+    const when = (t) => new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }), all = [];
+    if (inGame) { const sw = h('div', 'opt two'); for (const [k, t] of [['save', 'Save'], ['load', 'Load']]) { const b = h('button', k === kind ? 'on' : '', t); b.type = 'button'; b.onclick = () => this.showSlots(k, onBack); sw.append(b); } box.append(sw); }
+    const grid = h('div', 'slot-grid'); box.append(grid);
+    slots.forEach((sl, i) => {
+      const b = h('button', `slot menu-item${sl ? '' : ' empty'}`, sl ? `<em>${i + 1}</em><span>${sl.place || 'Kerala'}</span><small>${formatMoney(sl.cash || 0)}, level ${sl.level || 1}<br>${when(sl.t)}</small>` : `<em>${i + 1}</em><span>Empty</span><small>${kind === 'save' ? 'Save here' : 'Nothing saved here'}</small>`); b.type = 'button';
       if (kind === 'load' && !sl) b.disabled = true;
-      b.onclick = () => {
-        if (kind === 'save') { const ok = g.saveSlot(i); this.toast(ok ? `Saved to slot ${i + 1}` : 'Could not save (browser storage is full or blocked)', '', 2.5); this.showSlots('save', onBack); }
-        else g.loadSlot(i);
-      };
-      box.appendChild(b);
-      return b;
+      b.onclick = () => { if (kind === 'save') { const ok = g.saveSlot(i); this.toast(ok ? `Saved in place ${i + 1}` : 'Could not save: this browser\'s storage is full or blocked', ok ? '' : 'err', 2.5); this.showSlots('save', onBack); } else g.loadSlot(i); };
+      grid.append(b); all.push(b);
     });
     // (to another computer, or from the browser into the installed game)
-    const file = h('button', 'menu-item', kind === 'save' ? 'SAVE TO A FILE<small>to take it to another computer, or into the Windows app</small>' : 'OPEN A FILE<small>progress saved on another computer, or in the browser</small>'); file.onclick = () => (kind === 'save' ? this.saveFile() : this.openFile(onBack)); box.appendChild(file); btns.push(file);
-    const kept = kind === 'load' && before(); if (kept) { const b = h('button', 'menu-item', `GO BACK<small>to what was here before the file you opened: ${this._sum(kept)}</small>`); b.onclick = () => this.askFile(kept, onBack); box.appendChild(b); btns.push(b); }
-    const back = h('button', 'menu-item', 'BACK');
-    back.onclick = onBack;
-    box.appendChild(back);
-    box.appendChild(h('div', 'hint', kind === 'save' ? 'Saves your progress, car, position, time of day and weather. (Progress is also saved automatically.)' : 'Loading puts you back where that game was saved.'));
-    s.appendChild(box);
-    this.screens.appendChild(s);
-    this.current = 'slots';
-    this._menuNav([...btns.filter((b) => !b.disabled), back], onBack);
+    const line = (t, sub, fn) => { const b = h('button', 'menu-item line', `<span>${t}</span><small>${sub}</small>`); b.type = 'button'; b.onclick = fn; box.append(b); all.push(b); };
+    if (kind === 'save') line('Save to a file', 'To take it to another computer, or into the Windows app', () => this.saveFile()); else line('Open a file', 'Progress saved on another computer, or in the browser', () => this.openFile(onBack));
+    const kept = kind === 'load' && before(); if (kept) line('Go back', `To what was here before the file you opened: ${this._sum(kept)}`, () => this.askFile(kept, onBack));
+    this._menuNav(all.filter((b) => !b.disabled), onBack);
   }
 
   _sum(d) { const q = sum(d); return `${formatMoney(q.cash)} · ${q.missions} mission${q.missions === 1 ? '' : 's'} done${q.slots ? ` · ${q.slots} saved game${q.slots === 1 ? '' : 's'}` : ''}`; }
@@ -162,61 +143,44 @@ export class UIManager {
   }
   // (nothing's replaced without being asked, and it can be gone back on)
   askFile(d, onBack) {
-    this.clear(); this.game.save.save(); const s = h('div', 'screen center dim-bg'), box = h('div', 'panel pause-box', `<h1>USE THIS PROGRESS?</h1><p style="color:var(--dim);line-height:1.6">In the file: <b style="color:var(--text)">${this._sum(d)}</b><br>Here now: <b style="color:var(--text)">${this._sum(JSON.parse(pack()))}</b><br><br>The file takes the place of what's here. What's here is kept: Load game &gt; Go back.</p>`);
-    const yes = h('button', 'menu-item', 'USE IT'), no = h('button', 'menu-item', 'LEAVE IT AS IT IS'); no.onclick = () => this.showSlots('load', onBack);
+    this.clear(); this.game.save.save(); const no0 = () => this.showSlots('load', onBack), { box } = sheet(this, 'slots', { title: 'Use this progress?', cls: 'ask', bare: true }); box.append(h('p', '', `In the file: <b>${this._sum(d)}</b><br>Here now: <b>${this._sum(JSON.parse(pack()))}</b><br>What's here now is kept: Load game, Go back.`));
+    const yes = h('button', 'menu-item', '<span>Use it</span>'), no = h('button', 'menu-item', '<span>Leave it as it is</span>'); no.onclick = no0;
     yes.onclick = () => { if (!put(d)) { this.toast('There is no room for it in this browser\'s storage. Nothing was changed.', 'err', 5); return; } this.game.save.save = () => {}; this.game.saveSlot = () => false; location.reload(); };
-    box.append(yes, no); s.appendChild(box); this.screens.appendChild(s); this.current = 'slots'; this._menuNav([no, yes], () => this.showSlots('load', onBack));
+    box.append(no, yes); this._menuNav([no, yes], no0);
   }
 
   // ------------------------------------------------------------------ pause
   showPause() {
-    this.clear();
-    const g = this.game;
-    const s = h('div', 'screen center dim-bg');
-    const box = h('div', 'panel pause-box', '<h1>PAUSED</h1>');
-    const items = [
-      ['RESUME', () => g.resume()],
-      ['SAVE GAME', () => this.showSlots('save', () => this.showPause())],
-      ['LOAD GAME', () => this.showSlots('load', () => this.showPause())],
-      ['MAP', () => this.showMap(false)],
-      ...(g.phone?.available ? [['PHONE', () => { g.resume(); g.phone.open(); }]] : []),
-      ['PHOTO MODE', () => g.photo.enter()],
-      ['INSTANT REPLAY', () => { if (!g.replay.enter()) this.showPause(); }],
-      ['CAREER', () => this.showCareer(() => this.showPause())],
-      ['SETTINGS', () => this.showSettings(() => this.showPause())],
-      ['RESET CAR', () => { g.resetPlayer(); g.resume(); }],
-      ['CHEAT CODES', () => g.cheats.page(this, () => this.showPause())],
-    ];
+    this.clear(); this._paused();
+    const g = this.game, d = g.save.data, KL = !!g.world.kerala, f = g.focusState, { box } = sheet(this, 'pause', { cls: 'pause-box', back: () => g.resume(), keys: [['F2', 'photo'], ['M', 'map']] }), list = h('div', 'menu-list'), side = h('div', 'pause-side');
+    box.append(list, side);
+    const items = [['Resume', () => g.resume()], ...(g.phone?.available ? [['Phone', () => { g.resume(); g.phone.open(); }]] : [])];
     // the garage from here too, when G would open it (the only way in on a touch screen or a pad, short of driving to one)
-    { const s0 = g.player?.state; if (s0 && !g.onFoot?.active && !g.police.inPursuit && !g.races.active && !g.story?.active && Math.hypot(s0.vx || 0, s0.vz || 0) < 3) items.splice(4, 0, ['GARAGE', () => { g.resume(); g.openGarage(); }]); }
-    if (g.races.active) items.push(['QUIT EVENT', () => { g.races.abort(); g.resume(); }]);
+    { const s0 = g.player?.state; if (s0 && !g.onFoot?.active && !g.police.inPursuit && !g.races.active && !g.story?.active && Math.hypot(s0.vx || 0, s0.vz || 0) < 3) items.push(['Garage', () => { g.resume(); g.openGarage(); }]); }
+    items.push(['Photo mode', () => g.photo.enter()], ['Instant replay', () => { if (!g.replay.enter()) this.showPause(); }], ['Put the car back on the road', () => { g.resetPlayer(); g.resume(); }]);
+    if (g.races.active) items.push(['Quit the race', () => { g.races.abort(); g.resume(); }]);
     // the story's prologue: skip it while it plays, or play it (again) from here
-    if (g.story?.active?.m?.prologue) items.push(['SKIP PROLOGUE', () => { g.resume(); g.story.skipPrologue(); }]);
-    else if (g.world.kerala && g.story?.prologue && !g.story.active && !g.races.active && !g.police.inPursuit) items.push([g.story.done[g.story.prologue.id] ? 'REPLAY PROLOGUE' : 'PLAY PROLOGUE', () => { g.resume(); g.story.startPrologue(); }]);
-    items.push(['TOGGLE FULLSCREEN', () => g.toggleFullscreen()]);
-    items.push(['MAIN MENU', () => g.toMainMenu()]);
-    const btns = items.map(([t, fn]) => { const b = h('button', 'menu-item', t); b.onclick = fn; box.appendChild(b); return b; });
-    box.appendChild(h('div', 'hint', (document.documentElement.classList.contains('touch') ? '' : 'ESC resume · ') + 'physics, traffic and police are frozen while paused'));
-    s.appendChild(box);
-    this.screens.appendChild(s);
-    this.current = 'pause';
+    if (g.story?.active?.m?.prologue) items.push(['Skip the prologue', () => { g.resume(); g.story.skipPrologue(); }]);
+    else if (KL && g.story?.prologue && !g.story.active && !g.races.active && !g.police.inPursuit) items.push([g.story.done[g.story.prologue.id] ? 'Play the prologue again' : 'Play the prologue', () => { g.resume(); g.story.startPrologue(); }]);
+    items.push(['Full screen on or off', () => g.toggleFullscreen()], ['Main menu', () => g.toMainMenu()]);
+    const btns = items.map(([t, fn], i) => { const b = h('button', `menu-item${i ? '' : ' first'}`, `<span>${t}</span>`); b.type = 'button'; b.onclick = fn; list.append(b); return b; });
+    // what's going on: the job in hand or the next one, and how you stand
+    const A = g.story?.active, next = !A && Object.entries(g.story?.available?.() || {})[0], obj = document.querySelector('.story-obj')?.textContent?.trim();
+    if (A) side.append(h('div', 'title-card', `<div class="eyebrow">What you're doing</div><h2>${A.m.title}</h2>${obj ? `<p>${obj}</p>` : ''}`));
+    else if (g.races.active) side.append(h('div', 'title-card', `<div class="eyebrow">In a race</div><h2>${g.races.active.def?.name || ''}</h2>`));
+    else if (next) { const [gid, m] = next, c = CAST[gid]; side.append(h('div', 'title-card', `<div class="eyebrow">Next in the story</div><h2>${m.title}</h2><p>${c ? `Look for ${c.name}: the mark on the map.` : ''}</p>`)); }
+    const L = g.progress?.info || { level: 1, into: 0, need: 1 }, C = KL ? this.completion() : null, at = f && g.world.districtAt?.(f.x, f.z)?.name, hr = g.env?.hour ?? 0;
+    side.append(h('div', 'title-me', `<div><b>${formatMoney(d.cash)}</b><span>Cash</span></div><div><b>${L.level}</b><span>Level</span>${bar(L.need ? L.into / L.need : 1)}</div>${C ? `<div><b>${C.pct}%</b><span>Done</span>${bar(C.pct / 100)}</div>` : ''}`));
+    side.append(h('p', 'pause-where', `${at ? `${at}, ` : ''}${String(Math.floor(hr)).padStart(2, '0')}:${String(Math.floor((hr % 1) * 60)).padStart(2, '0')}. Everything stands still while you are here.`));
     this._menuNav(btns, () => g.resume());
   }
 
   // ------------------------------------------------------------------ story
   showStoryFail(m, reason) {
-    this.clear();
-    const g = this.game;
-    g.state.mode = 'results'; g.audio.setPaused(true);
-    const s = h('div', 'screen center dim-bg');
-    const box = h('div', 'panel brief', `<div class="type">STORY · ${m.title.toUpperCase()}</div><h1 style="color:#ff3d5a">MISSION FAILED</h1><p>${reason}</p>`);
-    const row = h('div', 'row2');
-    const retry = h('button', 'btn primary', 'RETRY'); retry.onclick = () => { this.clear(); g.state.mode = 'drive'; g.audio.setPaused(false); document.getElementById('hud').classList.remove('hidden'); g.story.retry(m); };
-    const quit = h('button', 'btn', 'CONTINUE'); quit.onclick = () => g.resume();
-    row.append(retry, quit); box.appendChild(row);
-    s.appendChild(box); this.screens.appendChild(s);
-    this.current = 'results';
-    this._menuNav([retry, quit], () => g.resume());
+    this.clear(); const g = this.game; g.state.mode = 'results'; g.audio.setPaused(true); const { box } = card(this, 'results', { eyebrow: m.title, title: 'Mission failed', cls: 'brief bad' }); box.append(h('p', '', reason));
+    const row = h('div', 'row2'), retry = h('button', 'btn primary', 'Try again'), quit = h('button', 'btn', 'Leave it for now'); quit.onclick = () => g.resume();
+    retry.onclick = () => { this.clear(); g.state.mode = 'drive'; g.audio.setPaused(false); document.getElementById('hud').classList.remove('hidden'); g.story.retry(m); };
+    row.append(retry, quit); box.append(row); this._menuNav([retry, quit], () => g.resume());
   }
 
   // ------------------------------------------------------------------ photo mode
@@ -224,7 +188,7 @@ export class UIManager {
     this.clear();
     const o = pm.opts;
     const s = h('div', 'photo-ui');
-    const panel = h('div', 'panel photo-panel', '<h2>PHOTO MODE</h2>');
+    const panel = h('div', 'panel photo-panel', '<h2>Photo mode</h2>');
     const row = (label, key, min, max, step, fmt, onInput) => {
       const r = h('div', 'photo-row');
       const val = h('span', 'photo-val', fmt(o[key]));
@@ -233,25 +197,25 @@ export class UIManager {
       r.append(h('label', '', label), val, inp);
       panel.appendChild(r);
     };
-    row('LENS', 'fov', 15, 100, 1, (v) => `${Math.round(18 / Math.tan((v * Math.PI) / 360))} mm`);
-    row('EXPOSURE', 'ev', -2, 2, 0.1, (v) => `${v > 0 ? '+' : ''}${v.toFixed(1)} EV`);
-    row('ROLL', 'roll', -30, 30, 1, (v) => `${v}°`);
-    row('MOTION BLUR', 'blur', 0, 1, 0.05, (v) => `${Math.round(v * 100)}%`);
-    row('VIGNETTE', 'vignette', 0, 1, 0.05, (v) => `${Math.round(v * 100)}%`);
-    row('TIME', 'hour', 0, 23.9, 0.1, (v) => `${String(Math.floor(v)).padStart(2, '0')}:${String(Math.floor((v % 1) * 60)).padStart(2, '0')}`, (v) => pm.setHour(v));
+    row('Lens', 'fov', 15, 100, 1, (v) => `${Math.round(18 / Math.tan((v * Math.PI) / 360))} mm`);
+    row('Exposure', 'ev', -2, 2, 0.1, (v) => `${v > 0 ? '+' : ''}${v.toFixed(1)} EV`);
+    row('Tilt', 'roll', -30, 30, 1, (v) => `${v}°`);
+    row('Motion blur', 'blur', 0, 1, 0.05, (v) => `${Math.round(v * 100)}%`);
+    row('Dark corners', 'vignette', 0, 1, 0.05, (v) => `${Math.round(v * 100)}%`);
+    row('Time of day', 'hour', 0, 23.9, 0.1, (v) => `${String(Math.floor(v)).padStart(2, '0')}:${String(Math.floor((v % 1) * 60)).padStart(2, '0')}`, (v) => pm.setHour(v));
     const fl = h('div', 'photo-filters');
     for (const [id, f] of Object.entries(FILTERS)) {
-      const b = h('button', 'photo-filter' + (o.filter === id ? ' on' : ''), f.label);
+      const b = h('button', 'photo-filter' + (o.filter === id ? ' on' : ''), sentence(f.label));
       b.onclick = () => { o.filter = id; fl.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); b.blur(); };
       fl.appendChild(b);
     }
     panel.appendChild(fl);
-    const shot = h('button', 'menu-item photo-shot', 'SAVE PHOTO');
+    const shot = h('button', 'btn primary photo-shot', 'Save photo');
     shot.onclick = () => { pm.capture(); shot.blur(); };
-    const back = h('button', 'menu-item', 'EXIT');
+    const back = h('button', 'btn', 'Leave');
     back.onclick = () => pm.exit();
     panel.append(shot, back);
-    panel.appendChild(h('div', 'hint', 'DRAG orbit · RIGHT-DRAG pan · WHEEL zoom · WASD/QE move · ENTER save · H hide · ESC exit'));
+    panel.appendChild(h('div', 'hint', 'Drag to turn, right-drag to move, wheel to zoom. W A S D, Q E also move. Enter saves, H hides this, Esc leaves.'));
     s.appendChild(panel);
     s.appendChild(h('div', 'photo-flash'));
     this.screens.appendChild(s);
@@ -261,10 +225,10 @@ export class UIManager {
   showReplay(r) {
     this.clear();
     const s = h('div', 'replay-ui');
-    s.innerHTML = `<div class="replay-badge"><i></i>REPLAY</div>
+    s.innerHTML = `<div class="replay-badge"><i></i>Replay</div>
       <div class="replay-bar panel"><div class="replay-row"><button class="replay-btn" data-a="play"></button><div class="replay-track"><i></i></div><span class="replay-time"></span></div>
-      <div class="replay-row small"><button class="replay-btn" data-a="cam"></button><button class="replay-btn" data-a="speed"></button><button class="replay-btn" data-a="photo">PHOTO</button><button class="replay-btn" data-a="exit">EXIT</button></div>
-      <div class="hint">ENTER/H play-pause · ←/→ scrub · ↑/↓ speed · V camera · F2 photo · ESC back to driving</div></div>`;
+      <div class="replay-row small"><button class="replay-btn" data-a="cam"></button><button class="replay-btn" data-a="speed"></button><button class="replay-btn" data-a="photo">Photo</button><button class="replay-btn" data-a="exit">Leave</button></div>
+      <div class="hint">Enter plays and stops, ← → move along, ↑ ↓ change the speed, V the camera, F2 takes a photo, Esc goes back</div></div>`;
     const act = { play: () => { r.playing = !r.playing; }, cam: () => { r.cam = (r.cam + 1) % REPLAY_CAMS.length; r.track = null; }, speed: () => { r.speedIdx = (r.speedIdx + 3) % 4; }, photo: () => r.toPhoto(), exit: () => r.exit(true) };
     s.querySelectorAll('.replay-btn').forEach((b) => { b.onclick = () => { act[b.dataset.a](); b.blur(); this.updateReplay(r); }; });
     const track = s.querySelector('.replay-track');
@@ -280,8 +244,8 @@ export class UIManager {
     s.querySelector('.replay-track i').style.width = `${(f * 100).toFixed(1)}%`;
     s.querySelector('.replay-time').textContent = `${(r.t - r.t0).toFixed(1)} / ${(r.t1 - r.t0).toFixed(1)} s`;
     const cam = REPLAY_CAMS[r.cam];
-    s.querySelector('[data-a=cam]').textContent = cam === 'AUTO' ? `CAM: AUTO (${r.shot || ''})` : `CAM: ${cam}`;
-    s.querySelector('[data-a=speed]').textContent = `SPEED ${r.speedLabel}`;
+    s.querySelector('[data-a=cam]').textContent = cam === 'AUTO' ? `Camera: by itself${r.shot ? ` (${sentence(r.shot)})` : ''}` : `Camera: ${sentence(cam)}`;
+    s.querySelector('[data-a=speed]').textContent = `Speed ${r.speedLabel}`;
     s.querySelector('[data-a=play]').textContent = r.playing ? '❚❚' : '▶';
   }
 
@@ -303,106 +267,68 @@ export class UIManager {
     const B = g.biz, biz = B?.list.length ? B.owned().length / B.list.length : Object.keys(g.save.data.biz?.owned || {}).length / 10;
     return { pct: Math.floor((story * 0.45 + races * 0.2 + masks * 0.15 + jobs * 0.1 + biz * 0.1) * 100), story, races, masks, jobs, biz };
   }
-  _keralaCareer(box, list) {
-    const g = this.game, C = this.completion(), rc = g.save.data.racesCompleted || {}, J = g.save.data.jobs || {};
-    box.insertBefore(h('div', 'career-next', `COMPLETION · <b>${C.pct}%</b> · story ${Math.round(C.story * 100)}% · races ${Math.round(C.races * 100)}% · masks ${Math.round(C.masks * 100)}% · jobs ${Math.round(C.jobs * 100)}% · businesses ${Math.round(C.biz * 100)}%`), box.querySelector('.career-next') || null);
-    const evs = g.races?.events || [];
-    list.appendChild(h('div', 'chapter', `<span>RACES · ${evs.filter((e) => rc[e.def.id] != null).length}/${evs.length}</span><span>the yellow markers on the map · E to enter</span>`));
-    for (const e of evs) {
-      const t = rc[e.def.id], f = g.focusState, km = Math.hypot(e.start.x - f.x, e.start.z - f.z) / 1000;
-      list.appendChild(h('div', 'mission' + (t != null ? ' done' : ''), `<div class="mt"><b>${t != null ? '✓ ' : ''}${e.def.name}</b><span>${t != null ? `BEST ${formatTime(t)}` : `${(RACE_TYPE_NAMES[e.def.type] || e.def.type).toUpperCase()} · ${km < 10 ? km.toFixed(1) : Math.round(km)} km`}</span></div><div class="md">${e.def.desc}</div>`));
-    }
-    const B = g.biz;
-    if (B) {
-      list.appendChild(h('div', 'chapter', `<span>BUSINESSES · ${B.owned().length}/${B.list.length}</span><span>${formatMoney(B.income())} every 5 min · earned ${formatMoney(B.data.earned || 0)}</span>`));
-      for (const b of B.list) { const own = B.owns(b.id); list.appendChild(h('div', 'mission' + (own ? ' done' : ''), `<div class="mt"><b>${own ? '✓ ' : ''}${b.name}</b><span>${own ? 'OWNED' : formatMoney(b.price)} · ${formatMoney(b.income)} / 5 min</span></div><div class="md">${b.blurb}</div>`)); }
-    }
-    list.appendChild(h('div', 'chapter', `<span>JOBS · ${(J.fares || 0) + (J.parcels || 0)} DONE</span><span>phone (T) · Jobs</span>`));
-    list.appendChild(h('div', 'mission' + ((J.fares || 0) >= 10 && (J.parcels || 0) >= 10 ? ' done' : ''), `<div class="mt"><b>Taxi fares ${J.fares || 0} · parcels ${J.parcels || 0}</b><span>earned ${formatMoney(J.earned || 0)} · best streak ${J.best || 0}</span></div><div class="md">Ten of each count toward completion.</div>`));
-    { const BT = g.save.data.boat; list.appendChild(h('div', 'mission', `<div class="mt"><b>Buoy runs</b><span>${BT?.runs || 0} finished${BT?.best?.pace ? ` · fastest ${(BT.best.pace * 3.6).toFixed(0)} km/h over ${BT.best.n} buoys` : ''}</span></div><div class="md">Take a boat at the water's edge (E) and press E again out on open water.</div>`)); }
-    list.appendChild(h('div', 'mission', `<div class="mt"><b>Street events</b><span>${g.save.data.events || 0} thieves stopped</span></div><div class="md">Chain snatchers and stolen autos turn up while you drive about: E to give chase.</div>`));
+  // a section of the progress page: its name, how far, a word about it; and one thing in it
+  _sec(list, name, far = '', note = '', off = false) { list.append(h('div', `chapter${off ? ' locked' : ''}`, `<h2>${name}</h2>${far ? `<b>${far}</b>` : ''}${note ? `<span>${note}</span>` : ''}`)); }
+  _thing(list, { name, right = '', text = '', foot = '', done = false, open = false, last = false, part = null }) { list.append(h('div', `mission${done ? ' done' : ''}${open ? ' open' : ''}${last ? ' finale' : ''}`, `<div class="mt"><b>${name}</b><span>${done && !right ? 'Done' : right}</span></div>${text ? `<div class="md">${text}</div>` : ''}${part !== null && !done ? bar(part) : ''}${foot ? `<div class="mr">${foot}</div>` : ''}`)); }
+  _keralaCareer(list) {
+    const g = this.game, rc = g.save.data.racesCompleted || {}, J = g.save.data.jobs || {}, evs = g.races?.events || [], f = g.focusState, B = g.biz, BT = g.save.data.boat;
+    this._sec(list, 'Races', `${evs.filter((e) => rc[e.def.id] != null).length} of ${evs.length}`, 'The yellow marks on the map. E takes you in.');
+    for (const e of evs) { const t = rc[e.def.id], km = Math.hypot(e.start.x - f.x, e.start.z - f.z) / 1000; this._thing(list, { name: e.def.name, done: t != null, right: t != null ? `Best ${formatTime(t)}` : `${sentence(RACE_TYPE_NAMES[e.def.type] || e.def.type)}, ${km < 10 ? km.toFixed(1) : Math.round(km)} km away`, text: e.def.desc }); }
+    if (B) { this._sec(list, 'Businesses', `${B.owned().length} of ${B.list.length}`, `${formatMoney(B.income())} every 5 minutes, ${formatMoney(B.data.earned || 0)} earned so far`); for (const b of B.list) { const own = B.owns(b.id); this._thing(list, { name: b.name, done: own, right: own ? `Yours, ${formatMoney(b.income)} every 5 minutes` : `${formatMoney(b.price)}, brings ${formatMoney(b.income)} every 5 minutes`, text: b.blurb }); } }
+    this._sec(list, 'Jobs', `${(J.fares || 0) + (J.parcels || 0)} done`, 'On your phone (T), under Jobs');
+    this._thing(list, { name: 'Taxi fares and parcels', done: (J.fares || 0) >= 10 && (J.parcels || 0) >= 10, right: `${formatMoney(J.earned || 0)} earned, best run ${J.best || 0}`, text: `${J.fares || 0} fares, ${J.parcels || 0} parcels. Ten of each count towards finishing the game.` });
+    this._thing(list, { name: 'Buoy runs', right: `${BT?.runs || 0} finished${BT?.best?.pace ? `, fastest ${(BT.best.pace * 3.6).toFixed(0)} km/h over ${BT.best.n} buoys` : ''}`, text: 'Take a boat at the water\'s edge (E), and press E again out on open water.' });
+    this._thing(list, { name: 'Thieves', right: `${g.save.data.events || 0} stopped`, text: 'Chain snatchers and stolen autos turn up while you drive about. E gives chase.' });
   }
 
   showCareer(onBack) {
-    this.clear();
-    const g = this.game, P = g.progress;
-    const L = P.info;
-    const s = h('div', 'screen center dim-bg');
-    const box = h('div', 'panel career');
-    box.appendChild(h('h1', '', 'CAREER'));
-    box.appendChild(h('div', 'career-head', `<div class="lvbig">LEVEL ${L.level}</div><div class="xpline big"><i style="width:${L.need ? Math.round(L.into / L.need * 100) : 100}%"></i></div><div class="xptext">${L.need ? `${L.into.toLocaleString()} / ${L.need.toLocaleString()} XP to level ${L.level + 1}` : 'MAX LEVEL'} · race payouts x${P.rewardMult.toFixed(2)}</div>`));
-    if (g.masks?.enabled) { const n = g.masks.count, hn = g.masks.hint(); box.appendChild(h('div', 'career-next', `THEYYAM MASKS · <b>${n}/50</b> found${hn ? ` · one is hidden somewhere in <b>${hn.name}</b> (${hn.km.toFixed(1)} km)` : ' · all found!'}`)); }
-    // next car unlocks by level
-
-    const list = h('div', 'career-list');
-    if (g.world.kerala) this._keralaCareer(box, list);
+    this.clear(); this._paused();
+    const g = this.game, P = g.progress, L = P.info, KL = !!g.world.kerala, { box } = sheet(this, 'career', { cls: 'career', back: onBack }), side = h('div', 'career-side'), list = h('div', 'career-list'); box.append(side, list);
+    side.append(h('div', 'career-head', `<div class="lvbig"><b>${L.level}</b><span>Level</span></div>${bar(L.need ? L.into / L.need : 1, 'big')}<p>${L.need ? `${(L.need - L.into).toLocaleString()} more to level ${L.level + 1}` : 'As high as it goes'}. Races pay ${P.rewardMult.toFixed(2)} times.</p>`));
+    if (KL) { const C = this.completion(); side.append(h('div', 'career-far', `<div class="lvbig"><b>${C.pct}%</b><span>Done</span></div>${[['Story', C.story], ['Races', C.races], ['Masks', C.masks], ['Jobs', C.jobs], ['Businesses', C.biz]].map(([n, v]) => `<div class="far"><span>${n}</span>${bar(v)}<em>${Math.round(v * 100)}%</em></div>`).join('')}`)); }
+    if (g.masks?.enabled) { const n = g.masks.count, hn = g.masks.hint(); side.append(h('p', 'career-next', `<b>${n} of 50</b> Theyyam masks found.${hn ? ` One is hidden somewhere in ${hn.name}, ${hn.km.toFixed(1)} km from here.` : ' All of them!'}`)); }
+    // story campaign
+    const sd = g.save.data.story?.done || {}, avail = g.story?.available() || {};
+    const story = () => { for (const ch of STORY_CHAPTERS) {
+      const ms = STORY.filter((m) => (m.chapter ?? 1) === ch.id), n = ms.filter((m) => sd[m.id]).length; if (!ms.length) continue; let dark = 0; this._sec(list, `${ch.id}. ${sentence(ch.name)}`, `${n} of ${ms.length}`, 'Story');
+      for (const m of ms) { const done = !!sd[m.id], next = Object.values(avail).includes(m), c = CAST[m.giver]; if (!done && !next) { dark++; continue; } this._thing(list, { name: m.title, done, open: next, last: !!(m.finale || m.chapterEnd), right: done ? 'Done' : c ? `Ready: see ${c.name}` : 'Ready', foot: m.reward ? `${formatMoney(m.reward.cash || 0)}, ${(m.reward.xp || 0).toLocaleString()} points` : '' }); }
+      if (dark) this._thing(list, { name: n || dark < ms.length ? `${dark} more to come` : `${dark} to come`, right: '' });
+    } };
+    if (KL) { story(); this._keralaCareer(list); }
     else {
       // empire: properties and odd jobs
-      const E = g.empire, owned = PROPERTIES.filter((p) => E.owns(p.id));
-      const perCycle = owned.reduce((a, p) => a + (p.income || 0), 0);
-      list.appendChild(h('div', 'chapter', `<span>EMPIRE · ${owned.length}/${PROPERTIES.length} PROPERTIES</span><span>${formatMoney(perCycle)} / ${INCOME_PERIOD / 60} min · earned ${formatMoney(E.data.earned || 0)}</span>`));
-      for (const p of PROPERTIES) {
-        const own = E.owns(p.id);
-        list.appendChild(h('div', 'mission' + (own ? ' done' : ''), `<div class="mt"><b>${own ? '✓ ' : ''}${p.name}</b><span>${own ? 'OWNED' : formatMoney(p.price)}</span></div><div class="md">${p.kind === 'safehouse' ? 'Safehouse · respawn, rest & save' : `Business · ${formatMoney(p.income)} every ${INCOME_PERIOD / 60} min`} · ${p.blurb}</div>`));
-      }
-      const jd = E.data.jobs || {};
-      list.appendChild(h('div', 'mission', `<div class="mt"><b>Odd jobs</b><span>${JOBS.map((j) => `${j.label} ${jd[j.id] || 0}`).join(' · ')}</span></div><div class="md">Taxi fares, courier runs and car exports: the yellow, green and orange stands on the map.</div>`));
-    }
-    // story campaign
-    const sd = g.save.data.story?.done || {};
-    const avail = g.story?.available() || {};
-    for (const ch of STORY_CHAPTERS) {
-      const ms = STORY.filter((m) => (m.chapter || 1) === ch.id);
-      const n = ms.filter((m) => sd[m.id]).length;
-      list.appendChild(h('div', 'chapter', `<span>STORY ${ch.id} · ${ch.name.toUpperCase()}</span><span>${n}/${ms.length}</span>`));
-      for (const m of ms) {
-        const complete = !!sd[m.id], next = Object.values(avail).includes(m), c = CAST[m.giver];
-        list.appendChild(h('div', 'mission' + (complete ? ' done' : '') + (m.finale || m.chapterEnd ? ' finale' : ''), `<div class="mt"><b>${complete ? '✓ ' : ''}${complete || next ? m.title : '???'}</b><span>${complete ? 'COMPLETE' : next ? `<span style="color:${c.color}">AVAILABLE · ${c.name}</span>` : 'LOCKED'}</span></div><div class="mr">${complete || next ? `${formatMoney(m.reward.cash)} · ${m.reward.xp.toLocaleString()} XP` : ''}</div>`));
-      }
+      const E = g.empire, owned = PROPERTIES.filter((p) => E.owns(p.id)), per = owned.reduce((a, p) => a + (p.income || 0), 0), jd = E.data.jobs || {};
+      this._sec(list, 'Properties', `${owned.length} of ${PROPERTIES.length}`, `${formatMoney(per)} every ${INCOME_PERIOD / 60} minutes, ${formatMoney(E.data.earned || 0)} earned so far`);
+      for (const p of PROPERTIES) { const own = E.owns(p.id); this._thing(list, { name: p.name, done: own, right: own ? 'Yours' : formatMoney(p.price), text: `${p.kind === 'safehouse' ? 'A place to rest and save' : `${formatMoney(p.income)} every ${INCOME_PERIOD / 60} minutes`}. ${p.blurb}` }); }
+      this._thing(list, { name: 'Odd jobs', right: JOBS.map((j) => `${j.label} ${jd[j.id] || 0}`).join(', '), text: 'Taxi fares, courier runs and car exports: the yellow, green and orange stands on the map.' }); story();
     }
     const done = g.save.data.missions;
     for (const ch of CHAPTERS) {
-      const open = P.chapterOpen(ch.id);
-      const ms = MISSIONS.filter((m) => m.chapter === ch.id);
-      const n = ms.filter((m) => done[m.id]?.done).length;
-      list.appendChild(h('div', 'chapter' + (open ? '' : ' locked'), `<span>CHAPTER ${ch.id} · ${ch.name.toUpperCase()}</span><span>${open ? `${n}/${ms.length}` : `🔒 LEVEL ${ch.level} OR FINISH CHAPTER ${ch.id - 1}`}</span>`));
-      if (!open) continue;
-      for (const m of ms) {
-        const complete = !!done[m.id]?.done;
-        const prog = P.progressOf(m);
-        const pct = Math.round((prog / m.target) * 100);
-        const val = m.unit ? `${Math.floor(prog)}/${m.target} ${m.unit}` : `${Math.floor(prog)}/${m.target}`;
-        list.appendChild(h('div', 'mission' + (complete ? ' done' : '') + (m.finale ? ' finale' : ''), `<div class="mt"><b>${complete ? '✓ ' : ''}${m.name}</b><span>${complete ? 'COMPLETE' : val}</span></div><div class="md">${m.desc}</div><div class="mbar"><i style="width:${complete ? 100 : pct}%"></i></div><div class="mr">${P.rewardText(m.reward)}</div>`));
-      }
+      const open = P.chapterOpen(ch.id), ms = MISSIONS.filter((m) => m.chapter === ch.id), n = ms.filter((m) => done[m.id]?.done).length;
+      this._sec(list, `Driver, part ${ch.id}: ${sentence(ch.name)}`, open ? `${n} of ${ms.length}` : '', open ? '' : `Opens at level ${ch.level}, or when part ${ch.id - 1} is finished`, !open); if (!open) continue;
+      for (const m of ms) { const c = !!done[m.id]?.done, prog = P.progressOf(m); this._thing(list, { name: m.name, done: c, last: !!m.finale, right: c ? 'Done' : `${Math.floor(prog)} of ${m.target}${m.unit ? ` ${m.unit}` : ''}`, text: m.desc, part: prog / m.target, foot: P.rewardText(m.reward) }); }
     }
-    box.appendChild(list);
-    const back = h('button', 'menu-item', 'BACK');
-    back.onclick = () => onBack();
-    box.appendChild(back);
-    s.appendChild(box);
-    this.screens.appendChild(s);
-    this.current = 'career';
-    this._menuNav([back], onBack);
+    list.tabIndex = 0; this.focusList = []; this.onBack = onBack; list.focus({ preventScroll: true });
   }
 
   // ------------------------------------------------------------------ settings
   showSettings(onBack, at) {
-    this.clear(); if (at !== undefined) this._settingsTab = at;
+    this.clear(); this._paused(); if (at !== undefined) this._settingsTab = at;
     const g = this.game;
-    const S = g.settings;
-    const s = h('div', 'screen center dim-bg');
-    const box = h('div', 'panel settings');
-    box.appendChild(h('h1', '', 'SETTINGS'));
+    const S = g.settings, { box } = sheet(this, 'settings', { cls: 'settings', back: onBack });
     const tabs = h('div', 'tabs');
     const body = h('div', 'set-body');
-    const tabNames = ['GRAPHICS', 'GAMEPLAY', 'AUDIO', 'MULTIPLAYER', 'CONTROLS'];
+    const tabNames = ['Graphics', 'Gameplay', 'Sound', 'Playing together', 'Controls'];
     let tab = this._settingsTab || 0;
+    const WORD = { WEBGL2: 'WebGL 2', webgl2: 'WebGL 2', WEBGPU: 'WebGPU', webgpu: 'WebGPU', fxaa: 'FXAA', msaa: 'MSAA', 'KM/H': 'km/h', MPH: 'mph', 'മലയാളം + ENGLISH': 'മലയാളം + English' }, plain = (t) => WORD[t] || sentence(String(t).toUpperCase() === String(t).toLowerCase() ? t : String(t).toUpperCase());
     const opt = (label, desc, section, key, values, labels, after) => {
       const row = h('div', 'row');
       row.appendChild(h('div', '', `<label>${label}</label>${desc ? `<div class="desc">${desc}</div>` : ''}`));
       const o = h('div', 'opt');
+      // (on or off: a switch. Anything else: all there is to choose from, side by side)
+      if (values.length === 2 && values[0] === true && values[1] === false && (!labels || labels[0] === 'ON')) { const on = S.data[section][key] === true, b = h('button', `switch${on ? ' on' : ''}`, '<i></i>'); b.type = 'button'; b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', on); b.setAttribute('aria-label', label); b.onclick = () => { S.set(section, key, !on); after?.(!on); render(); }; row.append(b); body.append(row); return; }
       values.forEach((v, i) => {
-        const b = h('button', S.data[section][key] === v ? 'on' : '', labels ? labels[i] : String(v).toUpperCase());
+        const b = h('button', S.data[section][key] === v ? 'on' : '', plain(labels ? labels[i] : String(v)));
         b.onclick = () => { S.set(section, key, v); after?.(v); render(); };
         o.appendChild(b);
       });
@@ -419,14 +345,15 @@ export class UIManager {
     };
     const render = () => {
       tabs.innerHTML = ''; body.innerHTML = '';
+      { const reset = h('button', 'tab reset', 'Reset everything'); reset.type = 'button'; reset.onclick = () => { if (reset.dataset.sure) { S.reset(); g.applyGraphicsSettings(); render(); } else { reset.dataset.sure = '1'; reset.textContent = 'Sure? Press again'; } }; queueMicrotask(() => tabs.append(reset)); }
       tabNames.forEach((n, i) => { const b = h('button', 'tab' + (i === tab ? ' on' : ''), n); b.onclick = () => { tab = i; this._settingsTab = i; render(); }; tabs.appendChild(b); });
       const apply = () => g.applyGraphicsSettings();
       if (tab === 0) {
         const det = S.graphics.detectedQuality ? ` (detected: ${QUALITY_LABELS[S.graphics.detectedQuality]})` : '';
         // the detected graphics card, and what AUTO chose for it
         const Q = g.quality, gpuRow = h('div', 'row');
-        gpuRow.appendChild(h('div', '', `<label>Graphics card</label><div class="desc"><b>${Q.gpu.name || 'Unknown'}</b> · ${g.rm.backend.toUpperCase()} · AUTO runs it at <b>${QUALITY_LABELS[S.graphics.detectedQuality || Q.guessLevel()]}</b></div>`));
-        const redo = h('button', 'btn', 'DETECT AGAIN');
+        gpuRow.appendChild(h('div', '', `<label>Graphics card</label><div class="desc"><b>${Q.gpu.name || 'Unknown'}</b>, ${plain(g.rm.backend)}. Auto runs it at <b>${QUALITY_LABELS[S.graphics.detectedQuality || Q.guessLevel()]}</b></div>`));
+        const redo = h('button', 'btn', 'Detect again');
         redo.onclick = () => { S.graphics.quality = 'auto'; S.graphics.detectedQuality = null; S.graphics.detectedGpu = null; S.save(); location.reload(); };
         gpuRow.appendChild(redo);
         body.appendChild(gpuRow);
@@ -439,15 +366,15 @@ export class UIManager {
         body.appendChild(advRow);
         // what the picture costs on this card: measured here, on demand (see Game.measureEffects)
         const costRow = h('div', 'row'), costTxt = h('div', '', '<label>What it costs on this card</label><div class="desc">Times a frame of the picture as it is set now, and how much of it the ambient occlusion, the car reflections, the grass and the clouds are.</div>');
-        const measure = h('button', 'btn', 'MEASURE');
+        const measure = h('button', 'btn', 'Measure');
         measure.onclick = async () => {
-          measure.disabled = true; measure.textContent = 'MEASURING...';
+          measure.disabled = true; measure.textContent = 'Measuring…';
           try {
             const m = await g.measureEffects(), ms = (v) => `${v.toFixed(v < 10 ? 1 : 0)} ms`;
             const parts = [['ao', 'ambient occlusion'], ['reflections', 'car reflections'], ['grass', 'grass'], ['clouds', 'clouds']].filter(([k]) => m[k] != null).map(([k, n]) => `${n} ${ms(m[k])}`);
             costTxt.querySelector('.desc').innerHTML = `<b>${ms(m.frame)}</b> a frame of drawing (room for ${Math.round(1000 / Math.max(0.5, m.frame))} fps)${parts.length ? ' · of which ' + parts.join(', ') : ''}. 60 fps needs under 16 ms with the rest of the game in it.`;
           } catch (e) { costTxt.querySelector('.desc').textContent = 'Could not be measured here.'; }
-          measure.disabled = false; measure.textContent = 'MEASURE';
+          measure.disabled = false; measure.textContent = 'Measure';
         };
         costRow.appendChild(costTxt); costRow.appendChild(measure);
         body.appendChild(costRow);
@@ -491,7 +418,7 @@ export class UIManager {
         const row = h('div', 'row');
         row.appendChild(h('div', '', '<label>Player name</label><div class="desc">Shown above your car to other players</div>'));
         const inp = h('input'); inp.type = 'text'; inp.maxLength = 20; inp.placeholder = net?.name || 'Driver'; inp.value = S.gameplay.playerName || '';
-        inp.style.cssText = 'background:#0d0f14;color:#fff;border:1px solid #2a3040;border-radius:6px;padding:.45rem .6rem;font:inherit;width:12rem';
+        inp.className = 'field';
         inp.onkeydown = inp.onkeyup = (e) => e.stopPropagation(); // typing must not drive the car
         inp.onchange = () => { S.set('gameplay', 'playerName', inp.value.replace(/[<>]/g, '').trim().slice(0, 20)); net?.rename(); };
         row.appendChild(inp);
@@ -502,7 +429,7 @@ export class UIManager {
         const plRow = h('div', 'row'); plRow.append(h('label', '', 'Players'), plEl);
         body.append(stRow, plRow);
         const refresh = () => {
-          const st = { connected: `<span style="color:var(--ok)">CONNECTED</span> as <b>${net.name}</b> · ${net.online} in the city`, connecting: 'CONNECTING...', off: window.vettaDesktop ? 'You are playing on your own: the installed game is offline' : 'OFF on this server (start it with --multiplayer or set multiplayer.enabled in config.json)', disconnected: 'DISCONNECTED · retrying', error: 'CANNOT CONNECT' }[net?.status] || 'OFF';
+          const st = { connected: `<span style="color:var(--ok)">Connected</span> as <b>${net.name}</b>, ${net.online} in the city`, connecting: 'Connecting…', off: window.vettaDesktop ? 'You are playing on your own: the installed game is offline' : 'Off on this server (start it with --multiplayer or set multiplayer.enabled in config.json)', disconnected: 'Lost the connection, trying again', error: 'Cannot connect' }[net?.status] || 'Off';
           stEl.innerHTML = st;
           plRow.style.display = net?.connected ? '' : 'none';
           if (net?.connected) plEl.textContent = [`${net.name} (you)`, ...[...net.remotes.values()].map((r) => r.name), ...[...net.names.entries()].filter(([id]) => id !== net.id && !net.remotes.has(id)).map(([, n]) => n)].filter((v, i, a) => a.indexOf(v) === i).join(' · ');
@@ -510,14 +437,14 @@ export class UIManager {
         refresh();
         clearInterval(this._netTimer);
         this._netTimer = setInterval(() => { if (!stEl.isConnected) { clearInterval(this._netTimer); return; } refresh(); }, 500);
-        body.appendChild(h('div', 'row', `<label>How to play together</label><div class="desc" style="max-width:26rem">Everyone opens the same server address (the host's LAN / Radmin / online URL). Other players show up with their name tag and on the map. Get out with F and take any car: traffic, stopped police cruisers, street rivals, or a car another player left parked. Traffic and police are your own.</div>`));
+        body.appendChild(h('div', 'row', `<label>How to play together</label><div class="desc">Everyone opens the same server address (the host's LAN / Radmin / online URL). Other players show up with their name tag and on the map. Get out with F and take any car: traffic, stopped police cruisers, street rivals, or a car another player left parked. Traffic and police are your own.</div>`));
       } else {
         // a steering wheel: what the browser sees, kept up to date (a controller shows only once it is used, and on a
         // page that isn't secure none ever does), its wheel and pedals (learnt once: SET UP WHEEL), and its buttons. A
         // budget wheel may show up as any controller (D-Input) or as an Xbox pad (X-Input): any one can be set up
-        opt('Controller', 'Auto knows most steering wheels by name (Logitech, Thrustmaster, Fanatec, Moza, Nitho...) or by not being a gamepad. Pick STEERING WHEEL if yours is taken for a gamepad', 'gameplay', 'controller', ['auto', 'wheel', 'gamepad'], ['AUTO', 'STEERING WHEEL', 'GAMEPAD']);
+        opt('Controller', 'Auto knows most steering wheels by name (Logitech, Thrustmaster, Fanatec, Moza, Nitho...) or by not being a gamepad. Pick Steering wheel if yours is taken for a gamepad', 'gameplay', 'controller', ['auto', 'wheel', 'gamepad'], ['AUTO', 'STEERING WHEEL', 'GAMEPAD']);
         const wr = h('div', 'row'), wd = h('div', '', '<label>Steering wheel</label><div class="desc"></div>'), desc = wd.querySelector('.desc');
-        const su = h('button', 'btn', 'SET UP WHEEL');
+        const su = h('button', 'btn', 'Set up');
         wr.append(wd, su);
         body.appendChild(wr);
         const esc = (t) => String(t).replace(/[<>&]/g, '');
@@ -528,17 +455,17 @@ export class UIManager {
           // (the row is built before the panel is on the page: stop only once it has been shown and then taken away)
           if (!wr.isConnected) { if (seen) clearInterval(this._wheelTimer); return; }
           seen = true;
-          let html, label = 'SET UP WHEEL';
+          let html, label = 'Set up';
           if (controllersBlocked()) {
-            target = 'https'; label = 'OPEN HTTPS';
-            html = `<b style="color:var(--gold)">This page can't see a wheel or gamepad.</b> Browsers give controllers only to secure pages: open <b>${esc(secureUrl())}</b> (the same address with https; the first time, the browser warns about the certificate: Advanced &gt; Proceed), or http://localhost on the PC running the server. OPEN HTTPS takes your progress and settings along`;
+            target = 'https'; label = 'Open https';
+            html = `<b style="color:var(--gold)">This page can't see a wheel or gamepad.</b> Browsers give controllers only to secure pages: open <b>${esc(secureUrl())}</b> (the same address with https; the first time, the browser warns about the certificate: Advanced &gt; Proceed), or http://localhost on the PC running the server. Open https takes your progress and settings along`;
           } else {
             const pads = gamepads().filter(Boolean), W = g.input.wheel, isW = (p) => !!W && p.index === W.index;
             const pad = pads.find(isW) || pads[0];
             target = pad?.id || null;
             html = pads.length
               ? pads.map((p) => `<b>${esc(p.id.replace(/\s*\(.*$/, '')) || 'Controller'}</b> · ${isW(p) ? 'used as a wheel' : 'used as a gamepad'} · ${profileFor(S, p) ? 'wheel and pedals set' : 'wheel and pedals not set up yet'}`).join('<br>')
-                + `. Pedals not working? SET UP WHEEL, then turn the wheel and press each pedal when asked (the ${TEST} shows what each one moves). ${TAIL}`
+                + `. Pedals not working? Set it up, then turn the wheel and press each pedal when asked (the ${TEST} shows what each one moves). ${TAIL}`
               : `<b>None seen yet.</b> A browser shows a controller only once it is used: press a button or a pedal on the wheel with this window in front. Still nothing? Open the ${TEST}: it shows what the browser sees and what to check. ${TAIL}`;
           }
           if (html !== shown) { desc.innerHTML = html; shown = html; }
@@ -552,55 +479,35 @@ export class UIManager {
         clearInterval(this._wheelTimer);
         this._wheelTimer = setInterval(refresh, 500);
         setTimeout(refresh, 0);
-        body.insertAdjacentHTML('beforeend', `<div class="row"><label>On a steering wheel</label><div>Pedals · cross / A handbrake · triangle / Y get in / out · right paddle nitrous · left paddle horn · Options / Menu pause · Share / View map · R3 / RSB camera</div></div>`);
-        body.insertAdjacentHTML('beforeend', `<div class="row"><label>Throttle / Brake-Reverse</label><div>W / S · RT / LT</div></div>
-          <div class="row"><label>Steer</label><div>A / D · Left stick</div></div>
-          <div class="row"><label>Handbrake (drift)</label><div>SPACE · A</div></div>
-          <div class="row"><label>Nitrous</label><div>SHIFT · RB</div></div>
-          <div class="row"><label>Camera</label><div>V · Y</div></div>
-          <div class="row"><label>Look around / look back</label><div>Right mouse drag · C · Right stick / X</div></div>
-          <div class="row"><label>Map</label><div>M · View</div></div>
-          <div class="row"><label>Start event / enter garage</label><div>E · A (when stopped in a marker)</div></div>
-          <div class="row"><label>Reset car</label><div>R · LB</div></div>
-          <div class="row"><label>Horn</label><div>H · R3</div></div>
-          <div class="row"><label>Pause</label><div>ESC · Start</div></div>
-          <div class="row"><label>Developer stats</label><div>F3</div></div>
-          <div class="row"><label>Fullscreen</label><div>F11</div></div>`);
+        const K = (...L) => L.map((k) => `<kbd>${k}</kbd>`).join(' '), lines = [['Throttle, brake and reverse', K('W', 'S'), 'RT, LT', 'Pedals'], ['Steer', K('A', 'D'), 'Left stick', 'The wheel'], ['Handbrake', K('Space'), 'A', 'A or cross'], ['Nitrous', K('Shift'), 'RB', 'Right paddle'], ['Get in, get out', K('F'), 'Y', 'Y or triangle'], ['Talk, take a job, go in', K('E'), 'X', ''], ['Camera', K('V'), 'Right stick, pressed', 'R3 or RSB'], ['Look around', 'Mouse', 'Right stick', ''], ['Look back', K('C'), 'X, driving', ''],
+          ['Map', K('M'), 'View', 'Share or View'], ['Phone', K('T'), 'Up', ''], ['Garage', K('G'), '', ''], ['Put the car back', K('R'), 'LB', ''], ['Horn', K('H'), 'Left stick, pressed', 'Left paddle'], ['Photo', K('F2'), '', ''], ['Replay', K('I'), '', ''], ['Pause', K('Esc'), 'Start', 'Options or Menu'], ['Full screen', K('F11'), '', ''], ['Next page of the menus', K('Q', 'E'), 'LB, RB', '']];
+        body.insertAdjacentHTML('beforeend', `<table class="keys"><thead><tr><th></th><th>Keyboard</th><th>Controller</th><th>Steering wheel</th></tr></thead><tbody>${lines.map(([w, a, b, c]) => `<tr><th>${w}</th><td>${a}</td><td>${b}</td><td>${c}</td></tr>`).join('')}</tbody></table>`);
       }
     };
     render();
     box.append(tabs, body);
-    const foot = h('div', 'set-foot');
-    const reset = h('button', 'btn', 'RESET DEFAULTS'); reset.onclick = () => { S.reset(); g.applyGraphicsSettings(); render(); };
-    const back = h('button', 'btn primary', 'BACK'); back.onclick = () => onBack();
-    foot.append(reset, back);
-    box.appendChild(foot);
-    s.appendChild(box);
-    this.screens.appendChild(s);
-    this.current = 'settings';
     this.focusList = []; this.onBack = onBack;
   }
 
   // ------------------------------------------------------------------ world map
   showMap(fromMenu) {
     this.clear();
-    const g = this.game;
-    const s = h('div', 'screen map-screen');
+    const g = this.game, away = () => (fromMenu ? this.showMainMenu() : g.closeMap());
+    const { root: s, box: mapBox } = sheet(this, 'map', { cls: 'map-screen', back: away, keys: [['Click', 'show the way there'], ['Wheel', 'closer, further']] });
     const canvas = h('canvas'); canvas.id = 'worldmap';
     const KL0 = !!g.world.kerala;
-    const legend = h('div', 'map-legend panel', KL0 ? `<h2>KERALA</h2><div style="color:var(--dim)">${g.world.districtAt(g.focusState.x, g.focusState.z).name}</div>` : '<h2>PORT HALVERN</h2>');
-    legend.style.padding = '1.4rem';
+    const legend = h('div', 'map-legend panel', KL0 ? `<h2>${g.world.districtAt(g.focusState.x, g.focusState.z).name}</h2>` : '<h2>Port Halvern</h2>');
     if (!KL0) legend.innerHTML += `<div><span class="dot" style="background:#fff"></span>You</div><div><span class="dot" style="background:#ffc53d"></span>Race events</div><div><span class="dot" style="background:#3d7bff"></span>Police escape</div><div><span class="dot" style="background:#3dff9a"></span>Safehouses</div><div><span class="dot" style="background:#ff9a3d"></span>Shops</div><div><span class="dot" style="background:#ff3040"></span>Police</div><div><span class="dot" style="background:#b98cff"></span>Story missions</div><div><span class="dot" style="background:#3dff9a"></span>Property for sale</div><div><span class="dot" style="background:#37e2ff"></span>Your property</div><div><span class="dot" style="background:#ffd23d"></span>Odd jobs</div>`;
     const list = h('div', 'map-events');
-    if (KL0) s.appendChild(h('div', 'map-credit', 'Map data © OpenStreetMap contributors (ODbL) · heights: NASA SRTM'));
+    if (KL0) mapBox.appendChild(h('div', 'map-credit', 'Map data © OpenStreetMap contributors (ODbL) · heights: NASA SRTM'));
     // friends in the session: click to track them on the GPS (click again to stop)
     const net = g.net;
     if (net?.connected && net.remotes.size) {
-      list.appendChild(h('div', '', `<b style="color:var(--text)">PLAYERS HERE (${net.remotes.size})</b>`));
+      list.appendChild(h('div', '', `<b style="color:var(--text)">Players here: ${net.remotes.size}</b>`));
       for (const r of net.remotes.values()) {
         const ps = g.focusState, col = friendColor(r.id), d = h('div', 'friend-row', `<b style="color:${col}">● ${r.name}</b> <span style="color:var(--dim)">${(Math.hypot(r.x - ps.x, r.z - ps.z) / 1000).toFixed(1)} km${r.foot ? ' · on foot' : ''}</span>`);
-        const bt = h('button', 'friend-btn', g.gps?.friend === r.id ? 'STOP' : 'TRACK'), fd = h('button', 'friend-btn', 'FIND');
-        bt.onclick = (e) => { e.stopPropagation(); g.trackFriend(r.id); bt.textContent = g.gps?.friend === r.id ? 'STOP' : 'TRACK'; };
+        const bt = h('button', 'friend-btn', g.gps?.friend === r.id ? 'Stop' : 'Follow'), fd = h('button', 'friend-btn', 'Find');
+        bt.onclick = (e) => { e.stopPropagation(); g.trackFriend(r.id); bt.textContent = g.gps?.friend === r.id ? 'Stop' : 'Follow'; };
         fd.onclick = (e) => { e.stopPropagation(); this._mapFocus?.(r.x, r.z); };   // (centre the map on them)
         d.onclick = () => this._mapFocus?.(r.x, r.z);
         const bb = h('span', 'friend-btns'); bb.append(bt, fd); d.append(bb);
@@ -610,54 +517,45 @@ export class UIManager {
     // Kerala: what there is to do first (story, races within 40 km, businesses), then the cities and towns, nearest first;
     // click one for GPS
     if (KL0) {
-      const ps = g.focusState, km = (x, z) => Math.hypot(x - ps.x, z - ps.z) / 1000, row = (html, x, z, name) => { const d = h('div', '', html); d.onclick = () => { g.setGPS(x, z); this.toast(`GPS set: ${name}`); }; list.appendChild(d); };
+      const ps = g.focusState, km = (x, z) => Math.hypot(x - ps.x, z - ps.z) / 1000, row = (html, x, z, name) => { const d = h('div', '', html); d.onclick = () => { g.setGPS(x, z); this.toast(`The way to ${name}`); }; list.appendChild(d); };
       legend.innerHTML += '<div class="map-key"><span class="dot" style="background:#ffc53d"></span>Races <span class="dot" style="background:#3dff9a"></span>For sale <span class="dot" style="background:#37e2ff"></span>Yours <span class="dot" style="background:#b98cff"></span>Story</div>';
-      if (!g.story?.active) for (const [gid, m] of Object.entries(g.story?.available() || {})) { const gv = g.story._giver(gid), c = CAST[gid]; row(`<b style="color:${c.color}">STORY · ${m.title}</b> <span style="color:var(--dim)">${c.name} · ${km(gv.x, gv.z).toFixed(1)} km</span>`, gv.x, gv.z, c.name); }
+      if (!g.story?.active) for (const [gid, m] of Object.entries(g.story?.available() || {})) { const gv = g.story._giver(gid), c = CAST[gid]; row(`<b style="color:${c.color}">${m.title}</b> <span style="color:var(--dim)">${c.name} · ${km(gv.x, gv.z).toFixed(1)} km</span>`, gv.x, gv.z, c.name); }
       for (const ev of g.races.events.filter((e) => km(e.start.x, e.start.z) < 40).sort((a, b) => km(a.start.x, a.start.z) - km(b.start.x, b.start.z))) row(`<b style="color:#ffc53d">${g.save.data.racesCompleted[ev.def.id] != null ? '✓ ' : ''}${ev.def.name}</b> <span style="color:var(--dim)">${RACE_TYPE_NAMES[ev.def.type]} · ${km(ev.start.x, ev.start.z).toFixed(1)} km</span> <span style="color:var(--ok)">${formatMoney(ev.def.reward)}</span>`, ev.start.x, ev.start.z, ev.def.name);
       for (const b of g.biz?.list || []) { const own = g.biz.owns(b.id), sp = g.biz.spot(b); row(`<b style="color:${own ? '#37e2ff' : '#3dff9a'}">${b.name}</b> <span style="color:var(--dim)">${own ? 'yours' : 'for sale'} · ${km(sp.x, sp.z).toFixed(1)} km</span> <span style="color:var(--ok)">${own ? formatMoney(b.income) + ' / 5 min' : formatMoney(b.price)}</span>`, sp.x, sp.z, b.name); }
-      list.appendChild(h('div', 'map-sep', 'TOWNS'));
+      list.appendChild(h('div', 'map-sep', 'Towns'));
       const places = g.keralaOverview.index.places.filter((p) => p[0] === 'city' || p[0] === 'town').map((p) => ({ kind: p[0], name: p[1], x: -p[3], z: p[4] }));
       places.sort((a, b) => Math.hypot(a.x - ps.x, a.z - ps.z) - Math.hypot(b.x - ps.x, b.z - ps.z));
       for (const p of places.slice(0, 40)) {
         const d = h('div', '', `<b style="color:${p.kind === 'city' ? '#ffcf4a' : '#d8e0d8'}">${p.name}</b> <span style="color:var(--dim)">${p.kind} · ${(Math.hypot(p.x - ps.x, p.z - ps.z) / 1000).toFixed(1)} km</span>`);
-        d.onclick = () => { g.setGPS(p.x, p.z); this.toast(`GPS set: ${p.name}`); };
+        d.onclick = () => { g.setGPS(p.x, p.z); this.toast(`The way to ${p.name}`); };
         list.appendChild(d);
       }
     }
     if (!KL0) for (const [gid, m] of Object.entries(g.story?.available() || {})) {
       const gv = g.story._giver(gid), c = CAST[gid];
-      const d = h('div', '', `<b style="color:${c.color}">STORY · ${m.title}</b> <span style="color:var(--dim)">${c.name}</span>`);
-      d.onclick = () => { g.setGPS(gv.x, gv.z); this.toast(`GPS set: ${c.name}`); };
+      const d = h('div', '', `<b style="color:${c.color}">${m.title}</b> <span style="color:var(--dim)">${c.name}</span>`);
+      d.onclick = () => { g.setGPS(gv.x, gv.z); this.toast(`The way to ${c.name}`); };
       list.appendChild(d);
     }
     if (!KL0) for (const j of JOBS) {
       const d = h('div', '', `<b style="color:${j.color}">JOB · ${j.label}</b> <span style="color:var(--dim)">${j.name}</span>`);
-      d.onclick = () => { g.setGPS(j.x, j.z); this.toast(`GPS set: ${j.name}`); };
+      d.onclick = () => { g.setGPS(j.x, j.z); this.toast(`The way to ${j.name}`); };
       list.appendChild(d);
     }
     if (!KL0) for (const p of PROPERTIES) {
       const own = g.empire.owns(p.id);
-      const d = h('div', '', `<b style="color:${own ? '#37e2ff' : '#3dff9a'}">${own ? 'OWNED' : 'FOR SALE'} · ${p.name}</b> <span style="color:var(--dim)">${p.kind === 'safehouse' ? 'safehouse' : `+${formatMoney(p.income)}/${INCOME_PERIOD / 60} min`}</span>${own ? '' : ` <span style="color:var(--ok)">${formatMoney(p.price)}</span>`}`);
-      d.onclick = () => { g.setGPS(p.x, p.z); this.toast(`GPS set: ${p.name}`); };
+      const d = h('div', '', `<b style="color:${own ? '#37e2ff' : '#3dff9a'}">${p.name}</b> <span style="color:var(--dim)">${p.kind === 'safehouse' ? 'safehouse' : `+${formatMoney(p.income)}/${INCOME_PERIOD / 60} min`}</span>${own ? '' : ` <span style="color:var(--ok)">${formatMoney(p.price)}</span>`}`);
+      d.onclick = () => { g.setGPS(p.x, p.z); this.toast(`The way to ${p.name}`); };
       list.appendChild(d);
     }
     if (!KL0) for (const ev of g.races.events) {
       const d = h('div', '', `<b>${ev.def.name}</b> <span style="color:var(--dim)">${RACE_TYPE_NAMES[ev.def.type]}</span> <span style="color:var(--ok)">${formatMoney(ev.def.reward)}</span>`);
-      d.onclick = () => { g.setGPS(ev.start.x, ev.start.z); this.toast(`GPS set: ${ev.def.name}`); };
-      list.appendChild(d);
-    }
-    // (Kerala's businesses are listed above, with the story and the races)
-    for (const b of []) {
-      const own = g.biz.owns(b.id), sp = g.biz.spot(b);
-      const d = h('div', '', `<b style="color:${own ? '#37e2ff' : '#3dff9a'}">${b.name}</b> <span style="color:var(--dim)">${own ? 'YOURS' : 'FOR SALE'}</span> <span style="color:var(--ok)">${own ? formatMoney(b.income) + ' / 5 min' : formatMoney(b.price)}</span>`);
-      d.onclick = () => { g.setGPS(sp.x, sp.z); this.toast(`GPS set: ${b.name}`); };
+      d.onclick = () => { g.setGPS(ev.start.x, ev.start.z); this.toast(`The way to ${ev.def.name}`); };
       list.appendChild(d);
     }
     legend.appendChild(list);
-    legend.appendChild(h('div', 'hint', document.documentElement.classList.contains('touch') ? 'Pinch to zoom · drag to move · tap the map or a place to set GPS' : 'Scroll to zoom · drag to move · click the map or a place to set GPS · M / ESC to close'));
-    s.append(canvas, legend);
-    this.screens.appendChild(s);
-    this.current = 'map';
+    if (document.documentElement.classList.contains('touch')) legend.append(h('div', 'hint', 'Pinch to zoom, drag to move, tap a place for the way there'));
+    mapBox.append(canvas, legend); void s;
     // view: zoom about the cursor (wheel), pan by dragging; Kerala opens zoomed in on you
     const V = { z: 1, x: 0, y: 0, init: false };
     const KLv = !!g.world.kerala, MAXZ = KLv ? 60 : 6;
@@ -808,43 +706,24 @@ export class UIManager {
       g.setGPS(x, z);
     });
     this.focusList = [];
-    this.onBack = () => (fromMenu ? this.showMainMenu() : g.closeMap());
+    this.onBack = away;
   }
 
   // ------------------------------------------------------------------ event briefing / results
   showBriefing(ev) {
     this.clear();
-    const g = this.game;
-    const d = ev.def;
-    const s = h('div', 'screen center dim-bg');
-    const best = g.save.data.racesCompleted[d.id];
-    const box = h('div', 'panel brief', `<div class="type">${RACE_TYPE_NAMES[d.type]}</div><h1>${d.name}</h1><p>${d.desc}</p>
-      <div>${d.opponents ? `Opponents: ${d.opponents}<br>` : ''}${d.laps ? `Laps: ${d.laps}<br>` : ''}${d.timeLimit ? `Time limit: ${d.timeLimit}s<br>` : ''}${d.target ? `Target: ${d.type === 'speedrun' ? d.target + ' km/h total' : d.target + ' s'}<br>` : ''}Reward: <span class="reward">${formatMoney(d.reward)}</span> · REP +${d.rep}${best ? `<br>Best: ${formatTime(best)}` : ''}</div>`);
-    const row = h('div', 'row2');
-    const go = h('button', 'btn primary', 'START EVENT'); go.onclick = () => g.startEvent(ev);
-    const back = h('button', 'btn', 'CANCEL'); back.onclick = () => g.resume();
-    row.append(go, back);
-    box.appendChild(row);
-    s.appendChild(box);
-    this.screens.appendChild(s);
-    this.current = 'brief';
-    this._menuNav([go, back], () => g.resume());
+    const g = this.game, d = ev.def, best = g.save.data.racesCompleted[d.id], { box } = card(this, 'brief', { eyebrow: sentence(RACE_TYPE_NAMES[d.type]), title: d.name, cls: 'brief' }); box.append(h('p', '', d.desc));
+    const F = [d.opponents && ['Against', d.opponents], d.laps && ['Laps', d.laps], d.timeLimit && ['Time', `${d.timeLimit} s`], d.target && ['To beat', d.type === 'speedrun' ? `${d.target} km/h in all` : `${d.target} s`], ['Prize', formatMoney(d.reward)], best != null && ['Your best', formatTime(best)]].filter(Boolean); box.append(h('dl', 'facts', F.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')));
+    const row = h('div', 'row2'), go = h('button', 'btn primary', 'Start'), back = h('button', 'btn', 'Not now'); go.onclick = () => g.startEvent(ev); back.onclick = () => g.resume(); row.append(go, back); box.append(row); this._menuNav([go, back], () => g.resume());
   }
 
   showResults(r) {
     this.clear();
-    const g = this.game;
-    const s = h('div', 'screen center');
-    const title = r.failed ? 'FAILED' : r.win ? (r.def.type === 'sprint' || r.def.type === 'circuit' ? '1ST PLACE' : 'COMPLETE') : r.position ? `${r.position}${['', 'ST', 'ND', 'RD'][r.position] || 'TH'} PLACE` : 'FINISHED';
-    const box = h('div', 'panel brief', `<div class="type">${r.typeName}</div><h1>${title}</h1><p>${r.def.name}<br>${r.detail || ''}</p>
-      <div>Time: ${formatTime(r.time)}<br>Cash: <span class="reward">+${formatMoney(r.reward)}</span>${g.progress && g.progress.rewardMult > 1.001 && r.reward ? ` <small style="color:var(--dim)">(level bonus x${g.progress.rewardMult.toFixed(2)})</small>` : ''}<br>XP: <span class="reward">+${(r.xp || 0).toLocaleString()}</span>${r.levelUp ? ` · <b style="color:var(--accent2)">LEVEL ${r.levelUp}!</b>` : ''}</div>`);
-    if (g.progress) { const L = g.progress.info; box.appendChild(h('div', '', `<div class="xpline big"><i style="width:${L.need ? Math.round(L.into / L.need * 100) : 100}%"></i></div><small style="color:var(--dim);letter-spacing:.15em">LEVEL ${L.level} · ${L.need ? `${(L.need - L.into).toLocaleString()} XP TO NEXT` : 'MAX'}</small>`)); }
-    const ok = h('button', 'btn primary', 'CONTINUE'); ok.onclick = () => g.resume();
-    const row = h('div', 'row2'); row.appendChild(ok); box.appendChild(row);
-    s.appendChild(box);
-    this.screens.appendChild(s);
-    this.current = 'results';
-    this._menuNav([ok], () => g.resume());
+    const g = this.game, title = r.failed ? 'Not this time' : r.win ? (r.def.type === 'sprint' || r.def.type === 'circuit' ? 'First place' : 'Done') : r.position ? `${['', 'First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth'][r.position] || `Number ${r.position}`} place` : 'Finished';
+    const { box } = card(this, 'results', { eyebrow: r.def.name, title, cls: `brief ${r.failed ? 'bad' : r.win ? 'good' : ''}` }); if (r.detail) box.append(h('p', '', r.detail));
+    const F = [['Time', formatTime(r.time)], ['Cash', `+${formatMoney(r.reward)}${g.progress && g.progress.rewardMult > 1.001 && r.reward ? ` <small>level ${g.progress.level}: ${g.progress.rewardMult.toFixed(2)} times</small>` : ''}`], ['Points', `+${(r.xp || 0).toLocaleString()}`]]; box.append(h('dl', 'facts', F.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')));
+    if (g.progress) { const L = g.progress.info; box.append(h('div', 'lvl-line', `${bar(L.need ? L.into / L.need : 1, 'big')}<small>Level ${L.level}${L.need ? `, ${(L.need - L.into).toLocaleString()} points to the next` : ''}</small>`)); }
+    const ok = h('button', 'btn primary', 'Go on'), row = h('div', 'row2'); ok.onclick = () => g.resume(); row.append(ok); box.append(row); this._menuNav([ok], () => g.resume());
   }
 
   // ------------------------------------------------------------------ dev overlay

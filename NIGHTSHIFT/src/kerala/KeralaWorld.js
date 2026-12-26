@@ -2,7 +2,9 @@
 // elevation (tools/kerala/build_tiles.py -> public/assets/world/kerala). Implements the parts of the
 // WorldManager interface the game relies on (layout.groundHeight, collision, districtAt, update, ...).
 // Coordinates: x = -east, z = north (metres) from Marine Drive, Kochi.
-import { shopTextures } from './ShopSigns.js';
+import { PlaceFronts } from './Places.js';
+import { opens } from '../world/Doorway.js';
+import { shopTextures, deepFronts } from './ShopSigns.js';
 import { nearTo } from '../core/Near.js';
 import * as THREE from 'three';
 import { IS_MOBILE } from '../core/QualityManager.js';
@@ -168,6 +170,7 @@ export class KeralaWorld {
     this.lights.setDynamicCount(preset?.streetLights || 0);
     this.root = new THREE.Group(); this.root.name = 'kerala';
     scene.add(this.root);
+    this.places = new PlaceFronts(scene, !!(preset?.shadows && preset.shadows !== 'off'));
     // materials the tiles share
     M.klRoad = keralaRoadMaterial(M.road);
     for (const f of M.facades || []) if (f.userData.gradeUv) f.userData.gradeUv.value = 1; // weathering from the base up
@@ -191,6 +194,8 @@ export class KeralaWorld {
     M.klTeaSign = new THREE.MeshLambertMaterial({ name: 'klTeaSign', map: teaSignTexture() });
     M.klStop = new THREE.MeshLambertMaterial({ name: 'klStop', vertexColors: true });
     M.klLedge = new THREE.MeshStandardMaterial({ name: 'klLedge', color: 0xd6d0c4, roughness: 0.95, side: THREE.DoubleSide });
+    if (!M.look && M.klBoards) deepFronts(M.klBoards);
+    if (!M.look) for (const m of [...(M.facades || []), M.klBoards, M.klStop, M.klLedge]) opens(m);   // (where one goes in: world/Doorway.js)
     M.klRoofFlat = new THREE.MeshStandardMaterial({ name: 'klRoofFlat', color: 0x8d8a82, roughness: 0.95 });
     M.klLineWhite = new THREE.MeshStandardMaterial({ name: 'klLineW', color: 0xc6c4ba, roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     M.klLineYellow = new THREE.MeshStandardMaterial({ name: 'klLineY', color: 0xc89a1c, roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
@@ -210,7 +215,7 @@ export class KeralaWorld {
     M.klSand = new THREE.MeshStandardMaterial({ name: 'klSand', vertexColors: true, transparent: true, depthWrite: false, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -3, side: THREE.DoubleSide });
     this.palmGeo = palmGeometry();
     M.klTank = new THREE.MeshStandardMaterial({ name: 'klTank', color: 0x1a1c1e, roughness: 0.6 });
-    this.tankGeo = (() => { const g = new THREE.CylinderGeometry(0.62, 0.62, 1.25, 10).translate(0, 0.62 + 0.25, 0); g.deleteAttribute('uv'); return g.toNonIndexed(); })();
+    this.tankGeo = (() => { const g = new THREE.CylinderGeometry(0.62, 0.62, 1.25, 8).translate(0, 0.62 + 0.25, 0); g.deleteAttribute('uv'); g.setIndex([...g.index.array].slice(0, 8 * 9)); return g.toNonIndexed(); })();   // (its side and its lid; nobody sees a tank from below: forty triangles each came to a quarter of a million)
     this.palmMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     this.trees = new KeralaTrees(scene, preset);
     this.trees.warm = (list) => this._warmList(list);
@@ -1043,6 +1048,7 @@ export class KeralaWorld {
     // (tiles stream round the player; the camera can be elsewhere for a moment: the origin, before the first shot)
     const p = camera.position, f = this.focus || p, tx = Math.floor(-f.x / TILE), tz = Math.floor(f.z / TILE);
     this._signals(dt, p);
+    this.places.update(dt, camera, this.tiles.values(), envState?.night || 0);
     if (tx !== this._ctx || tz !== this._ctz) {
       this._ctx = tx; this._ctz = tz;
       // queue what's missing, nearest first; drop what's far away

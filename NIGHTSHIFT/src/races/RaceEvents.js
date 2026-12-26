@@ -118,4 +118,4 @@ export const KERALA_RACES = [
   },
 ];
 
-export const RACE_TYPE_NAMES = { sprint: 'SPRINT', circuit: 'CIRCUIT', checkpoint: 'CHECKPOINT', speedrun: 'SPEED RUN', timetrial: 'TIME TRIAL', escape: 'POLICE ESCAPE' };
+export const RACE_TYPE_NAMES = { sprint: 'Sprint', circuit: 'Circuit', checkpoint: 'Checkpoints', speedrun: 'Speed run', timetrial: 'Time trial', escape: 'Police escape' };

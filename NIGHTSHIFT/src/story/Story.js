@@ -379,7 +379,7 @@ export class Story {
     const c = CAST[speaker] || { name: speaker, color: '#fff' }, L = this._words(text, ml); this.speech = this.game.voice.say([L], { who: speaker, name: (this.lang !== 'en' && L[1] && NAMES[speaker]) || c.name, color: c.color, phone, mouth: () => this._body(speaker, phone) });
   }
   // whoever's saying it, if they're here to be seen
-  _body(who, phone = false) { const cs = this.cs; return who === 'you' ? this.game.onFoot.human : phone ? null : cs?.guest?.id === who ? cs.guest.human : this.riders?.[who]?.human || this.givers[who]?.human || null; }
+  _body(who, phone = false) { const cs = this.cs; return who === 'you' ? this.game.onFoot.human : phone ? null : cs?.guest?.id === who ? cs.guest.human : this.active?.script?.body?.(who) || this.riders?.[who]?.human || this.givers[who]?.human || null; }
   _words(text, ml = null) { ml = this.game.world.kerala ? ml || ML[text] || null : null; return [ml, ml, text]; }
   // (somebody's in the middle of saying something, or about to)
   get speaking() { return !!(this.speech && !this.speech.over) || !!this.queue?.length; }

@@ -144,7 +144,7 @@ export class Talk {
   }
   // something called out, the same way
   call(what, p) { return this.ml && SHOUT[what] ? this._ml(any(SHOUT[what], this.R)) : { text: this.shout(what, p) }; }
-  greet(p, S) { return this.ml ? this._ml(any(STREET[S.kind === 'home' ? 'home' : S.heat ? 'heat' : 'shop'], this.R)) : { text: this.toYou(p, 0, S) }; }
+  greet(p, S) { return this.ml ? this._ml(any(STREET[S.kind === 'home' ? 'home' : S.heat ? 'heat' : /^(police|hospital|school)$/.test(S.kind) ? 'hi' : 'shop'], this.R)) : { text: this.toYou(p, 0, S) }; }
   chat(kind, rain) {
     const L = kind === 'watch' ? WATCH : rain > 0.3 && !this.west && this.R() < 0.3 ? RAIN : this.west ? CHATS_W : CHATS;
     let c = any(L, this.R); for (let k = 0; k < 8 && this.last.includes(c); k++) c = any(L, this.R);

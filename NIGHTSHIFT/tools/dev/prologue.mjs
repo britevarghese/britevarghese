@@ -26,7 +26,10 @@ const res = await p.evaluate(async ([skip, pside]) => {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   let ctl = { throttle: 0, brake: 0, steer: 0, handbrake: 1, use: false };
   G.input.update = () => Object.assign(G.input.controls, ctl, { lookX: 0, lookY: 0, lookBack: false });
-  const step = (n = 1) => { for (let i = 0; i < n; i++) { try { G._update(1 / 30); } catch (e) { console.error(e.stack?.slice(0, 400)); } G.input.endFrame(); } };
+  // (and does each one's mouth go with what they say, those who are there to be seen?)
+  const LIPS = {}, said = []; { const say = G.voice.say.bind(G.voice); G.voice.say = (parts, o) => { const s = say(parts, o); if (o?.who && !o.phone && s) said.push({ s, who: o.who, max: 0, body: false, n: 0 }); return s; }; }
+  const lips = () => { for (const q of said) { if (q.done) continue; const h = q.s.over ? null : q.s.o?.mouth?.(); if (h) { q.body = true; q.max = Math.max(q.max, h.jawA || 0); q.n++; } if (q.s.over) { q.done = true; const L = (LIPS[q.who] ||= { lines: 0, body: 0, open: 0, still: [] }); L.lines++; if (q.body) { L.body++; if (q.max > 0.25) L.open++; else L.still.push(`${(q.s.parts?.[0]?.[2] || q.s.parts?.[0]?.[0] || '').slice(0, 40)} (${q.n} looks, ${q.max.toFixed(2)})`); } } } };
+  const step = (n = 1) => { for (let i = 0; i < n; i++) { try { G._update(1 / 30); } catch (e) { console.error(e.stack?.slice(0, 400)); } G.input.endFrame(); lips(); } };
   const press = (a) => G.input.pressed.add(a);
   const fmt = (x, z) => `${x.toFixed(1)},${z.toFixed(1)}`;
   const log = [], probs = [];
@@ -116,13 +119,14 @@ const res = await p.evaluate(async ([skip, pside]) => {
   }
   if (last) log.push(`${last} ${(t - t0).toFixed(0)} s`);
   const done = !!G.save.data.story.done.kl_prologue;
-  return { log, probs, done, t: Math.round(t), active: S.active?.m?.id || null, mode: G.state.mode, cash: Math.round(H.cash * 10) / 10 };
+  return { lips: LIPS, log, probs, done, t: Math.round(t), active: S.active?.m?.id || null, mode: G.state.mode, cash: Math.round(H.cash * 10) / 10 };
 }, [skip, pside]);
 if (res.err) console.log('prologue: ' + res.err);
 else {
   if (!res.done) BAD.push('not complete'); BAD.push(...res.probs);
   console.log(`prologue: ${res.done ? 'COMPLETE' : 'NOT complete'} in ${res.t} s · ${res.log.join(' / ')} · bag ₹${res.cash} lakh · mode ${res.mode}${res.active ? ' · still active: ' + res.active : ''}`);
   for (const m of res.probs) console.log('   ' + m);
+  let lines = 0, body = 0, open = 0; for (const [who, L] of Object.entries(res.lips)) { lines += L.lines; body += L.body; open += L.open; console.log(`   ${who}: ${L.lines} lines, there to be seen for ${L.body}, mouth moved for ${L.open}${L.still.length ? ' · NOT for: ' + L.still.slice(0, 4).join('; ') : ''}`); } if (!open || open < body) BAD.push(`mouths: ${open} of ${body}`); else console.log(`   mouths went with ${open} of ${lines} lines, all that were to be seen`);
 }
 console.log(`errors ${errs.length}${errs.length ? ': ' + errs.slice(0, 5).join(' | ') : ''}`);
 await b.close();

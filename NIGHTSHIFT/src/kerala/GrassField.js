@@ -7,6 +7,7 @@
 // ground that grows things - never a road or its verge, water, a building's footprint - on the terrain's height, and
 // shrink to nothing toward the square's edge so none pops in. They take the ground's light (normals straight up),
 // lean with a slow wind, and are one draw call.
+import { opens } from '../world/Doorway.js';
 import * as THREE from 'three';
 import { C, TILE } from './KeralaTile.js';
 import { cutoutTexture } from '../renderer/Textures.js';
@@ -99,7 +100,7 @@ export class GrassField {
         // (a street lamp's light: its pool is a layer laid on the ground, and the tufts stood up through it black)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * vec3(2.6, 1.45, 0.55) * vLamp * uLamp;');
     };
-    if (!gpu) mat.customProgramCacheKey = () => 'klGrassField';
+    if (!gpu) { mat.customProgramCacheKey = () => 'klGrassField'; opens(mat, true); }   // (none on the floor of a house one goes in to)
     const mesh = this.mesh = new THREE.InstancedMesh((this.geo = tuftGeometry()), mat, N * N * k);
     mesh.name = 'grassField'; mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.castShadow = false;
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);

@@ -5,8 +5,10 @@
 // Frames: tile data is in metres east (e) / north (n) of the tile's south-west corner. The game's +X is west,
 // so a tile's group sits at (x = -E0, z = N0) and its local vertices are (x = -e, z = n). Every mesh stays in
 // local coordinates (small floats) wherever the tile is in the state.
+import { placesOf, addEntrance } from './Places.js';
+import { opens } from '../world/Doorway.js';
 import { addShops, ONE, TWO } from './ShopSigns.js';
-import { addPorch, addGate, inPorch } from './Porches.js';
+import { addPorch, addGate, inPorch, layPorch } from './Porches.js';
 import * as THREE from 'three';
 import { mergeFast as mergeGeometries } from '../core/MergeFast.js';   // (three's, with a fast path: see there)
 
@@ -390,6 +392,7 @@ export class KeralaTile {
     this.data = data;
     this.district = data.d;
     this.names = data.n || [];
+    this.poi = data.p || [];   // (hospitals, schools, police stations...: Places.js)
     const hq = typeof data.h === 'string' ? b64ToInt16(data.h) : data.h;
     this.h = new Float32Array(GRID * GRID);
     for (let i = 0; i < hq.length; i++) this.h[i] = hq[i] / 4;
@@ -2289,6 +2292,7 @@ export class KeralaTile {
       };
       mat.customProgramCacheKey = () => 'klTerrain';
       M.look?.terrainLook(mat, M.terrainDetail, this.canalMask);
+      if (!M.look) opens(mat, true);   // (the hill inside a house one goes in to)
     }
     const m = new THREE.Mesh(g, mat);
     m.receiveShadow = true;
@@ -3985,10 +3989,11 @@ export class KeralaTile {
       if (this._due()) { yield 'tile:buildings+hide'; this._ys = performance.now(); }
       sift(bi);
     }
+    const places = placesOf(this, pre, hidden);   // (a hospital, a school, a police station: which building it is)
     // a house's walls, sunshades, roof and solid box (what the rest of it needs handed on), and then its details
     const shell = (bi) => {
       const b = list[bi];
-      const kind = b[0], H = b[1] / 10;
+      const place = places.get(bi) || null, kind = place && (b[0] < 3 || b[0] === 5) ? 0 : b[0], H = place ? Math.max(b[1] / 10, 3.6) : b[1] / 10, nCol = this.colliders.length;
       const ring = pre[bi].ring;
       if (ring.length < 3) return null;
       const area = pre[bi].area;
@@ -4016,7 +4021,7 @@ export class KeralaTile {
       const KF = opts.keralaFacade ?? 6;
       let ce = 0, cn = 0; for (const [e, nn] of ring) { ce += e; cn += nn; } ce /= n; cn /= n;
       // town blocks fronting a road: shops on the ground floor
-      const shop = opts.keralaShop !== undefined && H >= 5 && (kind === 4 || kind === 0 || kind === 3) && (kind === 4 || rnd() < 0.8)
+      const shop = !place && opts.keralaShop !== undefined && H >= 5 && (kind === 4 || kind === 0 || kind === 3) && (kind === 4 || rnd() < 0.8)
         && this.nearRoad(ce, cn, Math.sqrt(area) * 0.6 + 8, kind === 4 ? 8 : 5);
       const fac = kind === 5 ? 3 : kind === 6 || kind === 7 || kind === 8 ? KF + 6 : shop ? opts.keralaShop + (rnd() < 0.5 ? 0 : 1) : kind === 4 && H > 12 ? (rnd() < 0.5 ? 6 : 1) : KF + 1 + Math.floor(rnd() * 8);
       // each building its own shade of its paint: fresh or faded, a little to one side or the other of the colour, now
@@ -4150,11 +4155,11 @@ export class KeralaTile {
         if (kind >= 6 && kind <= 10) (this.landmarks ||= []).push({ cx: box.cx, cz: box.cz, hx: box.hx, hz: box.hz, cos: box.cos, sin: box.sin, angle: box.angle, h: box.h, bld: { kind } });
         if (fill > 0.86 && ring.length <= 6) {
           // a plain box of a building can be walked into: Interiors builds its ground floor on demand
-          if (kind !== 5 && kind < 6 && area > 24) {
-            let fl = g0; for (const [e, nn] of ring) fl = Math.max(fl, this.heightAt(e, nn));
-            fl = Math.max(fl, this.heightAt(ce, cn)) + 0.06;
+          if (kind !== 5 && kind < 6 && area > 24 && !place) {
+            // (the floor at the door's own level: at the highest ground inside it, it was up to a metre over the step)
+            const fl = g0 + (shop ? 0.14 : 0.05);
             const ceil = Math.min(fl + 3.0, top - 0.12);
-            if (ceil - fl > 2.45) box.bld = { floor: fl, ceil, kind, house, shop, seed: (bi * 2654435761 ^ this.tx * 97 ^ this.tz * 31) >>> 0 };
+            if (ceil - fl > 2.45) box.bld = { floor: fl, ceil, kind, house, shop, E0: this.E0, N0: this.N0, seed: (bi * 2654435761 ^ this.tx * 97 ^ this.tz * 31) >>> 0 };
           }
           this.colliders.push(box); if (box.bld) bldBox = box;
         }
@@ -4166,11 +4171,12 @@ export class KeralaTile {
           this.colliders.push({ cx: -(this.E0 + me), cz: this.N0 + mn, hx: 0.3, hz: L / 2 + 0.15, cos: Math.cos(ang), sin: Math.sin(ang), angle: ang, h: top, kind: 'building', minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 });
         }
       }
-      return { ring, n, base, g0, top, wallTop, H, area, house, tiled, shop, street, hs, kind, ce, cn, floorH, floors, bays, box: bldBox };
+      return { ring, n, base, g0, top, wallTop, H, area, house, tiled, shop, street, hs, kind, ce, cn, floorH, floors, bays, box: bldBox, place, cols: place && this.colliders.slice(nCol) };
     };
     const finish = (B) => {
       const { ring, n, g0, wallTop, kind } = B;
-      if (opts.details ?? opts.ledges) this._details(D, B, rnd);
+      if (B.place) placed.push(B);
+      if (opts.details ?? opts.ledges) { this._details(D, B, rnd); if (B.house && !B.shop && B.area <= 650) plots.push(B); }
       // festival lights: strings of bulbs along the eaves (and a second row lower down on the bigger ones) of every
       // church (warm white), temple (orange and yellow chains) and mosque (green and white), lit after dark
       if (kind >= 6 && kind <= 8 && opts.festive !== false) {
@@ -4188,6 +4194,8 @@ export class KeralaTile {
         }
       }
     };
+    const plots = [], placed = [];
+    yield* this.bxSteps(() => { if (!this._due()) return false; this._ys = performance.now(); return true; });   // (the outlines, for doors and garden walls)
     for (let bi = 0; bi < N; bi++) {
       if (this._due()) { yield 'tile:buildings+main'; this._ys = performance.now(); }
       const B = hidden[bi] ? null : shell(bi);
@@ -4195,6 +4203,9 @@ export class KeralaTile {
       if (this._due()) { yield 'tile:buildings+main'; this._ys = performance.now(); }
       finish(B);
     }
+    // (the garden walls last, when it's known where every door and shop front is: one ran straight across a shop's)
+    for (const B of placed) addEntrance(this, B, C, B.cols, TILE);
+    for (const B of plots) { if (this._due()) { yield 'tile:buildings+main'; this._ys = performance.now(); } this._compound(D, B, rnd); }
     yield 'tile:bmerge';
     const out = [];
     // (merged in batches of ~40k vertices, a pause between: one merge of a whole tile's walls of a kind took a tenth of
@@ -4286,6 +4297,7 @@ export class KeralaTile {
       let h = Math.imul(Math.round(ce * 7) ^ Math.round(cn * 13), 0x9e3779b1) >>> 0; const R = () => ((h = (Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) + 0x9e3779b9) >>> 0) / 4294967296);
       const next = (two) => (two ? (D.nb[1] = (D.nb[1] + 27) % TWO) : (D.nb[0] = (D.nb[0] + 45) % ONE));
       const list = B.box?.bld ? (B.box.bld.shops = []) : null;
+      for (const [i, L] of edges) if (L > 2.2 && bays[i] && street[i]) { const [e1, n1] = ring[i], [e2, n2] = ring[(i + 1) % n]; for (let a = 0, k = Math.max(1, Math.round(L / 7)); a < k; a++) { const f = (a + 0.5) / k; layPorch(this, { e: e1 + (e2 - e1) * f, n: n1 + (n2 - n1) * f, ue: (e2 - e1) / L, un: (n2 - n1) / L, hw: L / k / 2, d: 1.6, y: -1e9, sw: 0, sl: 0, slope: 0, rise: 0, way: 4.5, wide: L / k / 2 }); } }   // (room to walk up to it)
       for (const [i, L] of edges) {
         if (L > 2.2 && bays[i] && street[i]) addShops(D.boards[C0], ...ring[i], ...ring[(i + 1) % n], bays[i], g0, floorH, next, R, Math.min(hs[i], hs[(i + 1) % n]) - 0.15, list);
       }
@@ -4313,7 +4325,7 @@ export class KeralaTile {
         const r = rnd();
         const fe = e1 + (e2 - e1) * t + un * 1.2, fn = n1 + (n2 - n1) * t - ue * 1.2;
         if (r < 0.4 && this.onRoad(fe, fn, 0.4, -1, 9)) continue;
-        if (r < 0.25) place(D.props.crate, i, t + (rnd() - 0.5) * 0.5 / nbays, this.heightAt(e1 + (e2 - e1) * t + un, n1 + (n2 - n1) * t - ue) + 0.01, 0.9 + rnd() * 0.5);
+        if (r < 0.25) place(D.props.crate, i, t + (rnd() < 0.5 ? -1 : 1) * Math.max(0.2, 0.5 - 0.42 / bw) / nbays, this.heightAt(e1 + (e2 - e1) * t + un, n1 + (n2 - n1) * t - ue) + 0.01, 0.9 + rnd() * 0.5);
         else if (r < 0.4) place(D.props.chair, i, t + (rnd() - 0.5) * 0.5 / nbays, this.heightAt(e1 + (e2 - e1) * t + un, n1 + (n2 - n1) * t - ue) + 0.01, 1.2 + rnd() * 0.6);
         else if (r < 0.48) {
           // scooters park nose-in to the shop, at right angles to the wall
@@ -4326,6 +4338,10 @@ export class KeralaTile {
         }
       }
     }
+  }
+
+  _compound(D, B, rnd) {
+    const { ring, area, ce, cn, shop, house } = B, C0 = Math.min(3, Math.max(0, Math.floor(ce / 500))) + 4 * Math.min(3, Math.max(0, Math.floor(cn / 500)));
     // Compound wall round the house plot. Kerala homes nearly all stand in a walled compound: a 1.2-1.8 m wall of
     // plastered brick or laterite along the plot line, pillars and a steel gate to the road, the house set back
     // ~3 m (the building rules' front yard). The plot is the house's own rectangle grown by a yard on each side
@@ -4397,7 +4413,7 @@ export class KeralaTile {
         const own = D.wallCells.get(cell(pe, pn)), shared = own !== undefined && own !== B;
         // (and clear of a junction's corners: the corner plot's wall is set back there, so a car turning into the
         // side road has room to swing round)
-        const ok = !inHouse && !shared && !inPorch(this, pe, pn, 0.15) && !blocked(pe, pn) && !this.onRoad(pe, pn, 0.7, -1, 9) && !(gate >= 0 && Math.abs(d - gate) < 1.44) && !this._nearJunction?.(pe, pn, 3, 3);
+        const ok = !inHouse && !shared && !inPorch(this, pe, pn, 0.15) && !inPorch(this, pe, pn, 0, true, B.porch?.P) && !blocked(pe, pn) && !this.inBuilding(pe, pn, 0.12) && !this.onRoad(pe, pn, 0.7, -1, 9) && !(gate >= 0 && Math.abs(d - gate) < 1.44) && !this._nearJunction?.(pe, pn, 3, 3);
         if (ok) { if (own === undefined) D.wallCells.set(cell(pe, pn), B); last = [pe, pn]; r1 = d;
           // (joined up over the step, if that keeps off the road: stood as separate slabs with a metre's gap between)
           if (step && ![0.25, 0.5, 0.75].some((f) => this.onRoad(step[0] + (pe - step[0]) * f, step[1] + (pn - step[1]) * f, 0.6, -1, 9))) P.push([step, last, r, d]);

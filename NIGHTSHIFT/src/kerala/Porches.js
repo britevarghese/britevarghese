@@ -68,7 +68,7 @@ const put = (F, e, n, y, ue, un, sx, sy, sz, c, k = 1) => {
 // one building's: B as KeralaTile makes it. D.porch: 16 squares of { door, slab, flat, tiled } lists
 export function addPorch(tile, D, B, C, TILE) {
   const { ring, n, g0, area, house, tiled, shop, kind, ce, cn, bays } = B;
-  if (shop || kind === 5 || kind >= 6 || area < 24) return;
+  if (shop || kind === 5 || kind >= 6 || area < 24 || B.place) return;
   let h = Math.imul(Math.round(ce * 11) ^ Math.imul(Math.round(cn * 7), 0x2545f491), 0x9e3779b1) >>> 0; const R = () => ((h = (Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) + 0x9e3779b9) >>> 0) / 4294967296);
   const inside = (e, q) => e > 0.5 && q > 0.5 && e < TILE - 0.5 && q < TILE - 0.5;
   const bad = (e, q) => { if (!inside(e, q)) return true; const c = tile.classAt(e, q); return c === C.water || c === C.sea || tile.onRoad(e, q, 0.45, -1, 9); };
@@ -81,8 +81,8 @@ export function addPorch(tile, D, B, C, TILE) {
     const ue = (e2 - e1) / L, un = (n2 - n1) / L, j = Math.floor(nb / 2), c = ((j + 0.5) / nb) * L, pe = e1 + ue * c, pn = n1 + un * c;
     if (tile.heightAt(pe + un, pn - ue) > g0 + 0.45 || !inside(pe + un * 2, pn - ue * 2) || tile.classAt(pe + un * 1.2, pn - ue * 1.2) === C.building && tile.classAt(pe + un * 2.2, pn - ue * 2.2) === C.building) continue;   // (the ground above the floor there, or a neighbour's wall)
     let d = 30; for (let q = 2; q <= 18; q += 4) if (tile.onRoad(pe + un * q, pn - ue * q, 1.5, -1, 9)) { d = q; break; }
-    let way = 5; for (let q = 1; q < 5; q += 0.5) { const a = pe + un * q, b = pn - ue * q; if (tile.classAt(a, b) === C.building || wall(a, b)) { way = q; break; } }
-    const score = d * 2 - Math.min(L, 14) + (way < 3 ? 60 : way < 5 ? 12 : 0); if (!best || score < best.score) best = { score, d, i, L, ue, un, c, pe, pn };
+    let way = 5; for (let q = 1; q < 5; q += 0.5) { const a = pe + un * q, b = pn - ue * q; if (tile.classAt(a, b) === C.building || wall(a, b) || (q < 2.2 && tile.inBuilding(a, b, 0.05))) { way = q; break; } }
+    const score = d * 2 - Math.min(L, 14) + (way < 1.6 ? 200 : way < 3 ? 60 : way < 5 ? 12 : 0); if (!best || score < best.score) best = { score, d, i, L, ue, un, c, pe, pn };
   }
   if (!best) return;
   const { d: road, L, ue, un, c, pe, pn } = best, S = D.porch[Math.min(3, Math.max(0, Math.floor(ce / 500))) + 4 * Math.min(3, Math.max(0, Math.floor(cn / 500)))];
@@ -94,7 +94,7 @@ export function addPorch(tile, D, B, C, TILE) {
   if (B.box) {
     // (a building that can be gone into: in by this door - Interiors.doorAt)
     const c = B.box, x = -(tile.E0 + pe) - c.cx, z = tile.N0 + pn - c.cz, nx = -un * c.cos + ue * c.sin, nz = -un * c.sin - ue * c.cos;
-    c.bld.door = Math.abs(nx) > Math.abs(nz) ? { side: nx > 0 ? 'x+' : 'x-', t: x * c.sin + z * c.cos } : { side: nz > 0 ? 'z+' : 'z-', t: x * c.cos - z * c.sin };
+    c.bld.doorE = pe; c.bld.doorN = pn; c.bld.doorC = [wood.r * shade, wood.g * shade, wood.b * shade]; c.bld.door = Math.abs(nx) > Math.abs(nz) ? { side: nx > 0 ? 'x+' : 'x-', t: x * c.sin + z * c.cos } : { side: nz > 0 ? 'z+' : 'z-', t: x * c.cos - z * c.sin };
   }
   // as deep and as wide as there is room for: the sit-out, or a landing to the door; the steps down from it
   const out = (q, s = 0) => [pe + un * q + ue * s, pn - ue * q + un * s], low = (q, s) => Math.min(tile.heightAt(...out(q, s)), tile.heightAt(...out(q, -s)));
@@ -114,15 +114,21 @@ export function addPorch(tile, D, B, C, TILE) {
       B.porch.out = d + sl;
       const P = { e: pe, n: pn, ue, un, hw: w / 2, d, y, sw: sw / 2, sl, slope: ns ? (drop - rise) / sl : 0, rise }; if (made) made.P = P;
       B.porch.P = P;
-      const M = tile._porch ||= new Map(), r = Math.max(w / 2, 1.6) + 0.2, far = d + sl + 8;
-      const E = [0, far].flatMap((q) => [-r, r].map((s) => out(q, s))), a0 = Math.floor(Math.min(...E.map((q) => q[0])) / 4), a1 = Math.floor(Math.max(...E.map((q) => q[0])) / 4), b0 = Math.floor(Math.min(...E.map((q) => q[1])) / 4), b1 = Math.floor(Math.max(...E.map((q) => q[1])) / 4);
-      for (let a = a0; a <= a1; a++) for (let b = b0; b <= b1; b++) { const q = a * 4096 + b, l = M.get(q); if (l) l.push(P); else M.set(q, [P]); }
+      P.way = d + sl + 2; layPorch(tile, P);
       const ang = Math.atan2(-ue, un), solid = (q, s, hx, hz, top) => { const [e, m] = out(q, s); const k = { cx: -(tile.E0 + e), cz: tile.N0 + m, hx, hz, cos: Math.cos(ang), sin: Math.sin(ang), angle: ang, h: top, kind: 'barrier', porch: true, minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 }; tile.colliders.push(k); made?.cols.push(k); };
       solid(d / 2, 0, d / 2, w / 2, y);
       if (deep) for (const s of [-1, 1]) solid(d * 0.47, s * w * 0.472, d * 0.47, 0.07, y + 0.57);
     }
     return;
   }
+}
+
+// P = { e, n, ue, un: the middle of the door and along the wall; hw, d, y: the floor before it, half as wide, how deep, how high; sw, sl, slope, rise: its steps, half as wide, how
+// far out, how steep, each how high; way: how far out from the wall nothing else may stand } known to the tile by the 4 m squares it's in
+export function layPorch(tile, P) {
+  const M = tile._porch ||= new Map(), r = Math.max(P.hw, 1.6) + 0.2, far = P.d + P.sl + 8, out = (q, s) => [P.e + P.un * q + P.ue * s, P.n - P.ue * q + P.un * s];
+  const E = [0, far].flatMap((q) => [-r, r].map((s) => out(q, s))), a0 = Math.floor(Math.min(...E.map((q) => q[0])) / 4), a1 = Math.floor(Math.max(...E.map((q) => q[0])) / 4), b0 = Math.floor(Math.min(...E.map((q) => q[1])) / 4), b1 = Math.floor(Math.max(...E.map((q) => q[1])) / 4);
+  for (let a = a0; a <= a1; a++) for (let b = b0; b <= b1; b++) { const q = a * 4096 + b, l = M.get(q); if (l) l.push(P); else M.set(q, [P]); }
 }
 
 // a building given another front (the story's bank): its door, porch and steps taken away. c: its collider
@@ -148,11 +154,12 @@ export function porchY(tile, e, n, y) {
 }
 
 // a post, a trunk, a garden wall at (e, n) would stand in one (way: or on the path from its gate)
-export function inPorch(tile, e, n, m = 0, way = false) {
+export function inPorch(tile, e, n, m = 0, way = false, not = null) {
   for (const P of tile._porch?.get(Math.floor(e / 4) * 4096 + Math.floor(n / 4)) || []) {
+    if (P === not) continue;
     const de = e - P.e, dn = n - P.n, s = Math.abs(de * P.ue + dn * P.un), q = de * P.un - dn * P.ue;
     if (q > -m && q < P.d + P.sl + 0.75 + m && s < P.hw + m) return true;
-    if (way && P.way && q > 0 && q < P.way && s < 1.7) return true;
+    if (way && P.way && q > 0 && q < P.way && s < Math.max(1.7, P.wide || 0)) return true;
   }
   return false;
 }

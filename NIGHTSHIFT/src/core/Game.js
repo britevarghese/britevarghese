@@ -44,6 +44,7 @@ import { PoliceManager } from '../police/PoliceManager.js';
 import { RaceManager } from '../races/RaceManager.js';
 import { StreetRivals } from '../races/StreetRivals.js';
 import { OnFoot } from '../player/OnFoot.js';
+import { stillMatrices } from '../renderer/StillMatrices.js';
 import { Interiors } from '../world/Interiors.js';
 import { KeralaGarages } from '../kerala/KeralaGarages.js';
 import { KeralaBoats } from '../kerala/KeralaBoats.js';
@@ -103,6 +104,7 @@ const KIND_SOUND = { building: 'wall', wall: 'wall', barrier: 'barrier', rail: '
 
 export class Game {
   constructor({ settings, save, quality, rm, assets, lib, preset }) {
+    stillMatrices();
     Object.assign(this, { settings, save, quality, rm, assets, lib, preset });
     this.state = new GameState();
     this.safehouses = SAFEHOUSES;
@@ -1077,7 +1079,8 @@ export class Game {
       if (input.consume('horn')) { const s = this.player.state; this.audio.playEvent('horn', { position: { x: s.x, y: 0.5, z: s.z } }); if (!onFoot) this.peds?.manners.horn(s.x, s.z, s.yaw); }
     } else if (mode === 'paused' || mode === 'map' || mode === 'brief' || mode === 'results' || mode === 'menu') {
       if (mode === 'map' && (input.consume('map') || input.consume('pause'))) this.closeMap();
-      else if ((mode === 'paused' || mode === 'brief' || mode === 'results') && input.consume('pause')) this.resume();
+      else if ((mode === 'paused' || mode === 'brief' || mode === 'results') && input.consume('pause')) { if (mode === 'paused' && this.ui.current !== 'pause' && this.ui.onBack) { this.audio?.playEvent('uiBack'); this.ui.onBack(); } else this.resume(); }   // (one step back; from the first page, back to the game)
+      else if (mode === 'menu' && this.ui.current !== 'menu' && this.ui.onBack && input.consume('pause')) { this.audio?.playEvent('uiBack'); this.ui.onBack(); }
       else if (mode === 'paused' && input.consume('photo')) this.photo.enter();
       else this.ui.navigate(input);
     }
@@ -1317,6 +1320,7 @@ export class Game {
       this.rm.probe.off = !!this.env.indoors; this.rm.probe.place(f.x, f.y ?? 0, f.z, H); }
     if (this._noDraw) { this._hudDt = (this._hudDt || 0) + dt; return; }
     { const t = performance.now(); if (this._frT) this._simMs = lerp(this._simMs ?? 20, Math.min(200, t - this._frT), 0.05); }
+    this.interiors.view(this.camera);
     this.rm.render(this.scene, this.camera, dt); this._drawn = true;
     if (mode === 'photo') this.photo.afterRender();
     // UI

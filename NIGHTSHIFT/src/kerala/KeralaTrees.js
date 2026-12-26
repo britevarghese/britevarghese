@@ -435,7 +435,8 @@ export class KeralaTrees {
   // show for one (and the low settings get them too, close by); without, further
   _reach() {
     const D = Math.min(1, this.density);
-    this.modelR = this.imp?.ready ? 16 + 50 * D : this.density >= 0.7 ? 45 + 45 * D : 0;
+    this.modelR = this.imp?.ready ? 16 + 50 * D * (D < 0.8 ? D : 1) :   // (on the low settings nearer still: their trunks and leaves alone were a sixth of all there was to draw)
+      this.density >= 0.7 ? 45 + 45 * D : 0;
   }
 
   // load the real tree models (call once the asset manager exists), and from them make the shrubs, the rubber trees and

@@ -38,6 +38,12 @@ export class Heist {
 
   // ------------------------------------------------------------------ small helpers
   say(speaker, text) { this.story._say([[speaker, text]], false); }
+  // whoever that is, in the car and in the bank: their mouths go with what they say (they didn't: only your own did)
+  body(who) {
+    const c = this.crew?.find((q) => q.id === who); if (c) return c.human; if (who === 'babu') return this.babu?.human || this.story.givers.babu?.human || null;
+    const L = this.people?.list; if (!L) return null; if (who === 'manager' || who === 'guard') return this.people[who]?.human || null; if (who !== 'customer') return null;
+    const e = this.g.camera.position; return (L.filter((p) => p.role === 'customer').sort((a, b) => Math.hypot(a.x - e.x, a.z - e.z) - Math.hypot(b.x - e.x, b.z - e.z))[0])?.human || null;
+  }
   obj(html) { this.story._objective(html); }
   meter(label, k, danger) { this.story._meter(label, k, danger); }
   go(phase) { this.phase = phase; this.t = 0; this['_' + phase + 'Start']?.(); }
