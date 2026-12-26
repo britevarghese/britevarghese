@@ -1024,7 +1024,7 @@ export class Game {
     if (driving || mode === 'cutscene') this.talk?.update(dt);
     if (driving) this.minds?.update(dt);
     this.host?.update(dt, driving);
-    if (this.humans) this.humans.eye = this.camera.position;   // (near enough to see them blink)
+    if (this.humans) { this.humans.eye = this.camera.position; this.humans.now = (this.humans.now || 0) + dt; }   // (near enough to see them blink; and the clock their clothes swing by)
     // global actions
     const cine = driving && this.story?.cinema?.active ? this.story.cinema : null;
     if (this.police) { const ic = this.input.controls, q = this.player?.state; this.police.fighting = !!q && !this.onFoot?.active && Math.max(ic.throttle || 0, ic.brake || 0) > 0.4 && !(ic.handbrake > 0.5); }
