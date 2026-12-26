@@ -22,10 +22,10 @@ await p.screenshot({ path: out + '-drive.png' });
 await p.evaluate(() => { const G = window.NIGHTSHIFT; G.input.pressed.add('pause'); });
 await p.waitForTimeout(1500);
 await p.screenshot({ path: out + '-pause.png' });
-console.log('pause items: ' + await p.evaluate(() => [...document.querySelectorAll('.pause-box .menu-item')].map((b) => b.textContent).join(', ')));
-await p.evaluate(() => { const b = [...document.querySelectorAll('.pause-box .menu-item')].find((x) => x.textContent === 'GARAGE'); b?.click(); });
+console.log('pause items: ' + await p.evaluate(() => [...document.querySelectorAll('.sh-pause .menu-item')].map((b) => b.textContent).join(', ')));
+await p.evaluate(() => { const b = [...document.querySelectorAll('.sh-pause .menu-item')].find((x) => /^Garage/.test(x.textContent)); b?.click(); });
 await p.waitForTimeout(5000);
-console.log('after GARAGE: mode ' + await p.evaluate(() => window.NIGHTSHIFT.state.mode));
+console.log('after Garage: mode ' + await p.evaluate(() => window.NIGHTSHIFT.state.mode));
 await p.screenshot({ path: out + '-garage.png' });
 // the touch layer: what's on screen
 const t = await p.evaluate(() => [...document.querySelectorAll('body *')].filter((e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 20 && r.height > 20 && s.display !== 'none' && s.visibility !== 'hidden' && +s.opacity > 0.05 && (e.id || e.className) && r.right > 0 && r.bottom > 0; }).map((e) => { const r = e.getBoundingClientRect(); return `${e.tagName.toLowerCase()}${e.id ? '#' + e.id : ''}${typeof e.className === 'string' && e.className ? '.' + e.className.split(' ').slice(0, 2).join('.') : ''} ${r.x | 0},${r.y | 0} ${r.width | 0}x${r.height | 0}`; }).slice(0, 60));

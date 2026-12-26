@@ -120,8 +120,9 @@ controller, what to check when nothing appears, and a report to copy.
   calls, MISSION PASSED / FAILED and retry. Progress shows in *Career* and on the map.
   Chapter 3, *Empire*, has you buy Club Neon as a front, protect your businesses, pull a vault
   job and race Vex for the city.
-- **Kannur Nights (Kerala):** the story in three chapters, 20 missions, in Malayalam with English beneath (or either alone:
-  *Settings > Gameplay*). A bank job in Kathakali masks, SI Mathew's hawala, Biju's airport money; and in chapter 3, *The
+- **Kannur Nights (Kerala):** the story in three chapters, 22 missions, in Malayalam with English beneath (or either alone:
+  *Settings > Gameplay*). It starts in Peravoor, up in the hills of Kannur, and comes down to the city in a pickup full of pepper
+  sacks. A bank job in Kathakali masks, SI Mathew's hawala, Biju's airport money; and in chapter 3, *The
   Betrayal*, somebody in the crew has been talking to the police: you find out who by asking them, decide what becomes of
   them, and choose how it ends.
 - **Talking:** stop at anybody in the street, or at one of the story's people, or ring them (phone, *Contacts*), and say what
@@ -132,6 +133,8 @@ controller, what to check when nothing appears, and a report to copy.
 - **Lives:** every house has its own family, always the same one, and each of them a day of their own by the clock: cooking, the walk to school,
   work, the market, prayers, tea, homework, bed. They remember what passes between you, each in your save, and tell their families
   (`src/life`). Children can't be hurt by anything in the game
+- **Doors:** walk in at any open shop, house, hospital, school or police station: no key to press. The doors swing open, the room is there
+  behind them, and people are in it. The hospitals, schools and police stations are the real ones, where the map has them, by name
 - **Voices:** everybody speaks aloud, in Malayalam, each of the story's people in a voice of their own, with their mouth moving
   and one small subtitle, a phrase at a time, exactly as long as it's being said. On the phone they sound like a phone; in the
   street they're heard from where they stand. *Settings > Gameplay* turns voices or subtitles off or changes the subtitles'
@@ -215,7 +218,7 @@ controller, what to check when nothing appears, and a report to copy.
 - **Street events:** every few minutes of driving round Kerala something happens near you: a chain snatcher on a
   scooter ("Kallan! Kallan!") or a stolen auto-rickshaw. Press E within a few seconds to give chase and ram the thief
   off the road for a reward.
-- **Businesses:** ten for sale round Kannur, from a $15,000 thattukada (night food cart) in Kannur to a $350,000
+- **Businesses:** twelve for sale, from Peravoor and Kelakam in the hills to Kannur and the coast, from a $15,000 thattukada (night food cart) in Kannur to a $350,000
   beach resort at Thottada: a green FOR SALE board by the road in each town, E to buy. They pay every 5 minutes
   of play; the Talap auto stand makes taxi fares pay 50% more and the Thavakkara couriers do the same for parcels.
   The phone's *Business* app lists them and sets the GPS.

@@ -186,10 +186,17 @@ export class Heist {
     const ax = -oz, az = ox;                                                                              // along the road
     const P = interactionProfile(car), dS = P.seat, pS = this.pp?.seat || new THREE.Vector3(-dS.x, dS.y, dS.z);
     const y0 = site.floor;
+    // (where the first shot can come down from: through no house and with the bank in sight. It was always the same way, and in Peravoor a building stands there)
+    const from = (A, O, H) => (k) => [fr.x + ox * O * (1 - 0.27 * k) + ax * A * (1 - 0.37 * k), y0 + H - (H - Math.min(H, 6)) * k, fr.z + oz * O * (1 - 0.27 * k) + az * A * (1 - 0.37 * k)], hits = [];
+    const inside = (x, y, z, m) => { hits.length = 0; g.world.collision.query(x - 2, z - 2, x + 2, z + 2, hits); return hits.some((c) => { if (c.off || c === site.c || c.h < y - m) return false; const dx = x - c.cx, dz = z - c.cz; return Math.abs(dx * c.cos - dz * c.sin) < c.hx + m && Math.abs(dx * c.sin + dz * c.cos) < c.hz + m; }); };
+    let way = null, least = Infinity; for (const [i, [A, O, H]] of [[38, 30, 11], [-38, 30, 11], [38, 20, 11], [-38, 20, 11], [38, 13, 10], [-38, 13, 10], [38, 9, 8], [-38, 9, 8], [28, 8, 6.5], [-28, 8, 6.5], [20, 7, 5]].entries()) {
+      const w = from(A, O, H); let bad = i * 0.4; for (const k of [0, 0.25, 0.5, 0.75, 1]) { const [x, y, z] = w(k); if (inside(x, y, z, 1.6)) bad += 20; else if (inside(x, y0 + 1.5, z, 0.6)) bad += 4; for (let t = 0.1; t < 0.6; t += 0.1) if (inside(x + (fr.x + ox * 4 - x) * t, y0 + 1.5, z + (fr.z + oz * 4 - z) * t, 0.1)) bad += 0.8;   // (nor over a flat roof: the street)
+         for (let t = 0.06; t < 0.94; t += 0.06) if (inside(x + (fr.x + ox * 4 - x) * t, y + (y0 + 2 - y) * t, z + (fr.z + oz * 4 - z) * t, 0.1)) bad += 1; } if (bad < least) { least = bad; way = w; }
+    }
     const shots = [
       // 1. down the street at the rooftops, easing down toward the bank (it began 46 m up and came down out of the sky:
       // the game seemed to open with the car falling from above)
-      { dur: 6, cam: { pos: (k, o) => o.set(fr.x + ox * (30 - 8 * k) + ax * (38 - 14 * k), y0 + 11 - 5 * k, fr.z + oz * (30 - 8 * k) + az * (38 - 14 * k)), look: (k, o) => o.set(fr.x + ox * 8, y0 + 2, fr.z + oz * 8), fov: 52 },
+      { dur: 6, cam: { pos: (k, o) => o.set(...way(k)), look: (k, o) => o.set(fr.x + ox * 8, y0 + 2, fr.z + oz * 8), fov: 52 },
         on: [[0.4, () => titleCard(this.story, 'VETTA', 'Peravoor, Kannur &nbsp;·&nbsp; 10:20 AM', 5.4)]] },
       // 2. across the road at the bank's board, the Scorpio waiting down the road
       { dur: 4.2, cam: { pos: (k, o) => o.set(fr.x + ox * 11.5 + ax * (5 - 3 * k), y0 + 1.5, fr.z + oz * 11.5 + az * (5 - 3 * k)), look: (k, o) => o.set(fr.x + ax * (1.5 - 3 * k), y0 + 2.4 - 0.9 * k, fr.z + az * (1.5 - 3 * k)), fov: 46 } },

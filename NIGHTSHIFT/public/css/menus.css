@@ -122,3 +122,4 @@ table.keys { width: 100%; border-collapse: collapse; } .keys th, .keys td { padd
 
 /* ---- behind a page: the dials, the money and the hints of the road are put away; behind a question only the hints are */
 #ui:has(#screens > .sheet) #hud, #ui:has(#screens > .garage) #hud { opacity: 0; } #ui:has(#screens > .card-screen) #hud .prompt { opacity: 0 !important; }
+@media (max-width: 700px), (max-height: 480px) { .title-screen .menu-item small, .sheet .menu-item small, .sheet .slot small, .map-legend .hint { font-size: 11px; } .menu-list { overflow-y: auto; } .menu-list .menu-item { min-height: 31px; flex: none; } }

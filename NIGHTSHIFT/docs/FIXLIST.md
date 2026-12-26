@@ -10,7 +10,22 @@ the game. Newly found problems go at the end of their section.
 - [x] There was no app: a Windows installer with the whole game in it, that plays with no internet (`desktop/`), built, installed
   and played on a Windows machine before each release (`.github/workflows/vetta-windows.yml`)
 - [x] The map didn't say whose data it is: OpenStreetMap's credit is on it now
+- [x] The installed game didn't update: *Settings > Gameplay > Updates* looks, fetches and installs (1.7.0)
 - [ ] The app isn't signed: Windows says it doesn't know it, the first time
+
+## Doors, faces, menus, and where it begins (1.8.0)
+- [x] Going in was "press F" and a black flash, and the shops' fronts were flat pictures. One walks in now: the wall is open where the door is, the room stands
+  behind it, made a few milliseconds at a time as you come up (`src/world/Doorway.js`, `Interiors.js`). Hospitals, schools and police stations have porches,
+  boards, rooms and staff of their own (`src/kerala/Places.js`, `src/world/PlaceRooms.js`). Every other shop is seen into too: its picture stands on the walls of a
+  room 2.3 m deep (`deepFronts`). `tools/dev/doorways.mjs` walks in and out of them all
+- [x] A garden wall ran across a shop's front, and through the corner of another: walls were laid by a map with 2 m squares, each before the next house was known
+- [x] Mouths didn't move. In the whole of the opening nobody's but your own had been joined to their voice; elsewhere the jaw opened 2 degrees; and most of the
+  heads had nothing behind the lips, so an open mouth was a hole one looked through. They have an inside, teeth and a tongue now, open as loud as the voice is,
+  and the lips go wide and round with the vowels (`src/player/Jaw.js`)
+- [x] The menus: one frame for every page, one typeface, sentences instead of capitals; where one is, what's next and the way back always in the same place
+  (`src/ui/Frame.js`; `tools/dev/menus.mjs` looks at each at three sizes)
+- [x] The first line of the story was about Ernakulam. It starts in Peravoor now, bank, chase and Babu's workshop, with two jobs there before it comes down to the city.
+  Whoever's further on goes on where they were; *New story* on the title starts it again
 
 ## From the first player's own laptop (Low, a small graphics chip, at a quarter to midnight)
 - [x] Running out through the bank's open door left you standing in a black nothing, the crew hanging in the air: leaving only
