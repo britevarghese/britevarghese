@@ -258,14 +258,19 @@ function paintSkirt(P, size) {
 function drape(g, R, k, a, n) {
   for (let i = 0; i < n * 2; i++) { const x = (i / (n * 2) + (R() - 0.5) * 0.05) * k, w = (0.015 + R() * 0.03) * k, q = g.createLinearGradient(x - w, 0, x + w, 0), v = i & 1 ? '255,255,255' : '20,16,24', al = a * (0.5 + R() * 0.7); q.addColorStop(0, `rgba(${v},0)`); q.addColorStop(0.5, `rgba(${v},${al})`); q.addColorStop(1, `rgba(${v},0)`); g.fillStyle = q; g.fillRect(x - w, 0, w * 2, k); }
 }
-// a foot in a sandal: heel to toe across, up the foot from the bottom
+// a foot in a sandal (People.js, sandals): in the left half the foot from above - its heel at the top, its toes at the bottom, the
+// big toe to the left - then the colour of the sole, then that of the straps
 function paintSandal(P) {
-  const c = canvas(64), g = c.getContext('2d'), sole = mixHex(P.shoes, 0x0a0808, 0.45), skin = (P.tone[0] << 16) | (P.tone[1] << 8) | P.tone[2];
-  g.fillStyle = css(skin); g.fillRect(0, 0, 64, 64);
-  g.fillStyle = 'rgba(60,24,16,0.18)'; for (let i = 0; i < 5; i++) g.fillRect(56 + i * 0.1, 14 + i * 3, 8, 1);
-  g.fillStyle = css(sole); g.fillRect(0, 0, 64, 10);
-  g.fillStyle = css(P.shoes);
-  if (P.skinR % 3) { g.beginPath(); g.moveTo(50, 40); g.lineTo(26, 10); g.lineTo(34, 10); g.lineTo(54, 34); g.lineTo(54, 40); g.fill(); g.fillRect(48, 22, 6, 42); } else { g.fillRect(40, 8, 10, 56); g.fillRect(8, 40, 7, 24); g.fillRect(18, 8, 5, 40); }
+  const c = canvas(128), g = c.getContext('2d'), rubber = P.skinR % 5 === 0, sole = rubber ? 0xcfcabb : mixHex(P.shoes, 0x0a0808, 0.5), strap = rubber ? 0x24468f : P.shoes, skin = (Math.round(P.tone[0] * 0.963) << 16) | (Math.round(P.tone[1] * 0.953) << 8) | Math.round(P.tone[2] * 0.944);   // (the legs' colour: People.js, flat)
+  g.fillStyle = css(skin); g.fillRect(0, 0, 64, 128);
+  // (darker and redder at its edges and towards the toes, as feet are)
+  let q = g.createLinearGradient(0, 0, 64, 0); for (const [a, b] of [[0, 0.3], [0.22, 0], [0.78, 0], [1, 0.3]]) q.addColorStop(a, `rgba(70,26,16,${b})`); g.fillStyle = q; g.fillRect(0, 0, 64, 128);
+  q = g.createLinearGradient(0, 84, 0, 128); q.addColorStop(0, 'rgba(90,30,20,0)'); q.addColorStop(1, 'rgba(90,30,20,0.22)'); g.fillStyle = q; g.fillRect(0, 84, 64, 44);
+  // the toes: the gaps between them, and their nails
+  const T = [0, 18, 31, 43, 54, 64];
+  g.fillStyle = 'rgba(40,14,8,0.62)'; for (let i = 1; i < 5; i++) g.fillRect(T[i] - 1, 100, 2, 28);
+  g.fillStyle = 'rgba(255,226,212,0.3)'; for (let i = 0; i < 5; i++) { const w = (T[i + 1] - T[i]) * 0.5; g.fillRect((T[i] + T[i + 1]) / 2 - w / 2, i ? 116 : 113, w, i ? 6 : 9); }
+  g.fillStyle = css(sole); g.fillRect(64, 0, 32, 128); g.fillStyle = css(strap); g.fillRect(96, 0, 32, 128);
   return c;
 }
 

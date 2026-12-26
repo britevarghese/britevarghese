@@ -243,6 +243,14 @@ Object.assign(Wardrobe.prototype, {
       return joined(`${rigId}|legs${low ? '_low' : ''}`, L);
     });
   },
+  // a body without the bits of ankle it shows between trouser and shoe (the feet in sandals bring their own, in their own colour)
+  noAnkles(rigId, piece) {
+    return piece && cached(this, `${piece.key}|noankle`, () => { const y = this._joint(rigId, 'LeftFoot').y + 0.3 * this.rig(rigId).u, p = piece.geo.attributes.position, I = piece.geo.index.array, ix = [], g = new THREE.BufferGeometry(); for (let i = 0; i < I.length; i += 3) if (Math.max(p.getY(I[i]), p.getY(I[i + 1]), p.getY(I[i + 2])) > y) ix.push(I[i], I[i + 1], I[i + 2]); for (const k in piece.geo.attributes) g.setAttribute(k, piece.geo.attributes[k]); g.setIndex(ix); return { key: `${piece.key}|noankle`, geo: g }; });
+  },
+  // trouser legs cut level above the ankle (their own ends were shaped to go into shoes: ragged over a sandal)
+  cuff(rigId, piece) {
+    return piece && cached(this, `${piece.key}|cuff`, () => { const y = this._joint(rigId, 'LeftFoot').y + 0.025 * this.rig(rigId).u, g = new THREE.BufferGeometry(), P = piece.geo.attributes.position.clone(); for (let i = 0; i < P.count; i++) if (P.getY(i) < y) P.setY(i, y); for (const k in piece.geo.attributes) g.setAttribute(k, k === 'position' ? P : piece.geo.attributes[k]); g.setIndex(piece.geo.index); return { key: `${piece.key}|cuff`, geo: g }; });
+  },
   // a shirt with its sleeves cut above the elbow
   cutSleeves(rigId, top) {
     const key = top.key + '|cut';
@@ -258,7 +266,7 @@ Object.assign(Wardrobe.prototype, {
   // lying over the shoulders (outside whatever's worn there)
   scarf(rigId, over) {
     return cached(this, `${rigId}|scarf`, () => {
-      const rig = this.rig(rigId), f = rig.f, [, ey, ez] = rig.eye, B = 32, cols = B + 1, v = new THREE.Vector3(), ring = (A, i) => { const j = Math.min(A.length - 2, Math.floor(i)), t = i - j, e = t * t * (3 - 2 * t); return A[j].map((q, k) => q + (A[j + 1][k] - q) * e); };
+      const rig = this.rig(rigId), f = rig.f, [, ey, ez] = rig.eye, B = 40, cols = B + 1, v = new THREE.Vector3(), ring = (A, i) => { const j = Math.min(A.length - 2, Math.floor(i)), t = i - j, e = t * t * (3 - 2 * t); return A[j].map((q, k) => q + (A[j + 1][k] - q) * e); };
       // round the face and back over the head: half-width, height above and below its middle, how far back, middle's height
       const H = [[2.08, 2.75, 3.5, -0.62, -0.3], [2.5, 3.75, 3.75, -1.0, -0.25], [2.9, 4.35, 3.9, -2.4, -0.1], [3.1, 4.55, 3.7, -4.1, 0], [2.85, 4.0, 3.4, -5.7, 0], [1.9, 2.7, 2.6, -6.75, 0], [0.1, 0.15, 0.15, -7.05, 0]], hr = 13;
       const hood = loft(rig, '', hr, cols, (j, i) => { const [a, up, dn, z, y] = ring(H, j / (hr - 1) * (H.length - 1)), q = i / B * Math.PI * 2, c = Math.cos(q), s = Math.sin(q), side = Math.abs(s), w = j ? 1 + 0.018 * Math.sin(q * 9 + j) : 1; return [s * a * w * f, ey + (y + (c > 0 ? c * up : c * dn) * w) * f, ez + (z - (j < 3 ? side * 1.15 * (1 - j / 4) + (c < 0 ? -c * 0.5 : 0) : 0)) * f]; }, () => [['Head', 1]], (j, i) => [i / B, j / hr], true).geo;
@@ -266,25 +274,141 @@ Object.assign(Wardrobe.prototype, {
       const D = [[2.75, 3.1, -3.1, -2.7], [2.75, 2.75, -4.4, -2.75], [3.3, 3.0, -5.6, -3.1], [4.3, 3.4, -6.5, -3.3], [5.3, 3.8, -7.7, -3.2], [5.7, 4.2, -10.0, -3.0]], dr = 12, R = Array.from({ length: dr }, () => new Float32Array(B));
       const rows = Array.from({ length: dr }, (_, j) => ring(D, j / (dr - 1) * (D.length - 1))), arm = rig.names.map((n) => /Arm|Hand/.test(n));
       for (const p of over.filter(Boolean)) { const a = p.geo.attributes.position, si = p.geo.attributes.skinIndex; for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i); if (Math.abs(v.x) > 5.4 * f) continue; let aw = 0; for (let q = 0; q < 4; q++) if (arm[si.getComponent(i, q)]) aw += p.geo.attributes.skinWeight.getComponent(i, q); if (aw > 0.35) continue; const y = (v.y - ey) / f; if (y > -5 || y < -11) continue; for (let j = 0; j < dr; j++) { if (Math.abs(rows[j][2] - y) > 0.55) continue; const z = v.z - ez - rows[j][3] * f, k = Math.round((Math.atan2(v.x, z) / (Math.PI * 2) + 1) * B) % B, r = Math.min(6.4 * f, Math.hypot(v.x, z)); for (const n of [k, (k + 1) % B, (k + B - 1) % B, (k + 2) % B, (k + B - 2) % B]) R[j][n] = Math.max(R[j][n], r); } } }
-      const cape = loft(rig, '', dr, cols, (j, i) => { const q = (i % B) / B * Math.PI * 2, [a, b, y, z] = rows[j], e = 1 / Math.sqrt((Math.sin(q) / a) ** 2 + (Math.cos(q) / b) ** 2) * f, t = j / (dr - 1), r = Math.max(e, R[j][i % B] + 0.6 * f) + (0.05 + 0.13 * t) * Math.sin(q * 8 + 1.3 * Math.sin(q * 3) + t) * f; return [Math.sin(q) * r, ey + (y - (Math.cos(q) > 0 ? 1.1 * t * Math.cos(q) : 0)) * f, ez + z * f + Math.cos(q) * r]; },
+      // (a smooth shape round all of it: over a sleeve's puff it stood in lumps)
+      for (let j = 0; j < dr; j++) { const o = R[j].slice(); for (let k = 0; k < B; k++) for (let d = -3; d <= 3; d++) R[j][k] = Math.max(R[j][k], o[(k + d + B) % B]); for (let t = 0; t < 2; t++) { const q = R[j].slice(); for (let k = 0; k < B; k++) R[j][k] = (q[(k + 1) % B] + q[(k + B - 1) % B] + q[k] * 2) / 4; } }
+      for (let k = 0; k < B; k++) { const o = R.map((q) => q[k]); for (let j = 0; j < dr; j++) R[j][k] = (Math.max(o[j], o[Math.max(0, j - 1)]) * 2 + o[Math.min(dr - 1, j + 1)] + o[Math.max(0, j - 1)]) / 4; }
+      const cape = loft(rig, '', dr, cols, (j, i) => { const q = (i % B) / B * Math.PI * 2, [a, b, y, z] = rows[j], e = 1 / Math.sqrt((Math.sin(q) / a) ** 2 + (Math.cos(q) / b) ** 2) * f, t = j / (dr - 1), r = Math.max(e, R[j][i % B] + 0.6 * f) + (0.03 + 0.06 * t) * Math.sin(q * 5 + 1.3 * Math.sin(q * 2) + t) * f; return [Math.sin(q) * r, ey + (y - (Math.cos(q) > 0 ? 2.6 * t * t * Math.cos(q) ** 2 : 0)) * f, ez + z * f + Math.cos(q) * r]; },
         ([x, y]) => { const h = (y - ey) / f, hd = smooth(-4.9, -3.4, h), nk = (1 - hd) * smooth(-7, -5.2, h), sh = (1 - hd - nk) * smooth(2.6, 5.4, Math.abs(x) / f) * 0.7; return [['Head', hd], ['Neck', nk], [x > 0 ? 'LeftShoulder' : 'RightShoulder', sh], ['Spine2', 1 - hd - nk - sh]]; }, (j, i) => [i / B, j / dr], true).geo;
       return joined(`${rigId}|scarf`, [hood, cape]);
     });
   },
-  // sandals: the shoe's own shape, its picture laid along the foot (sole, bare foot, straps: paintSandal)
-  sandals(rigId, model) {
-    return cached(this, `${rigId}|sandal|${model}`, () => {
-      const p = this.part(rigId, model, /Outfit_Footwear|Shoes/i); if (!p) return null;
-      const g = new THREE.BufferGeometry(), a = p.geo.attributes.position, b = new THREE.Box3().setFromBufferAttribute(a), uv = new Float32Array(a.count * 2), pos = new Float32Array(a.array), mid = {}; for (const s of [1, -1]) { let x = 0, n = 0; for (let i = 0; i < a.count; i++) if (a.getX(i) * s > 0) { x += a.getX(i); n++; } mid[s] = x / n; }
-      for (let i = 0; i < a.count; i++) {
-        const y = (a.getY(i) - b.min.y) / (b.max.y - b.min.y), z = (a.getZ(i) - b.min.z) / (b.max.z - b.min.z), s = a.getX(i) > 0 ? 1 : -1;
-        uv[i * 2] = z; uv[i * 2 + 1] = y;
-        // (a foot is lower and narrower than a shoe)
-        if (y > 0.16) { pos[i * 3] = mid[s] + (a.getX(i) - mid[s]) * 0.86; pos[i * 3 + 1] = b.min.y + (a.getY(i) - b.min.y) * (z > 0.4 ? 0.82 : 0.96); }
+  // Which of a head's points lie under the hair painted on it: where its picture is much darker than its cheeks (or by where
+  // they are, if the picture can't be read)
+  _hairy(rigId, head, H) {
+    return cached(this, `${rigId}|hairy|${head}`, () => {
+      const rig = this.rig(rigId), f = rig.f, [, ey, ez] = rig.eye, P = H.geo.attributes.position, U = H.geo.attributes.uv, n = P.count, is = new Uint8Array(n);
+      const img = this._mesh(head === 'kl_saree_pink' ? 'kl_saree' : head, /AvatarHead/)?.material?.map?.image; let px = null, w = 0, h = 0;
+      try { if (img && U) { w = Math.min(256, img.width); h = Math.min(256, img.height); const c = canvas(w, h), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, w, h); px = x.getImageData(0, 0, w, h).data; } } catch { px = null; }
+      const lum = (i, up) => { const a = U.getX(i), b = up ? 1 - U.getY(i) : U.getY(i), k = (Math.min(h - 1, Math.floor((b - Math.floor(b)) * h)) * w + Math.min(w - 1, Math.floor((a - Math.floor(a)) * w))) * 4; return px[k] * 0.3 + px[k + 1] * 0.5 + px[k + 2] * 0.2; };
+      const X = (i) => Math.abs(P.getX(i)) / f, Y = (i) => (P.getY(i) - ey) / f, Z = (i) => (P.getZ(i) - ez) / f;
+      // (the picture may be held either way up: the way that finds the crown of the head under hair is the right one)
+      const where = (i) => { const x = X(i), y = Y(i), z = Z(i); return !(y < -3.4 || (y < 1.3 && z > -2.2) || (x > 2.2 && z > -4.3 && z < -1.6 && y < 1.1)); };   // (not the neck; the face and brows; the ears)
+      let best = null;
+      if (px) for (const up of [false, true]) {
+        const L = []; for (let i = 0; i < n; i++) if (Z(i) > -1.2 && Y(i) > -2 && Y(i) < -0.6 && X(i) > 0.8 && X(i) < 2.4) L.push(lum(i, up)); L.sort((a, b) => a - b); const ref = L[L.length >> 1] || 0; if (ref < 20) continue;
+        const o = new Uint8Array(n); let got = 0, crown = 0, of = 0; for (let i = 0; i < n; i++) { if (!where(i)) continue; o[i] = lum(i, up) < ref * 0.6 ? 1 : 0; got += o[i]; if (Y(i) > 2.9) { of++; crown += o[i]; } }
+        if (of && crown / of > 0.7 && (!best || got > best.got)) best = { o, got };
       }
-      for (const k of ['normal', 'skinIndex', 'skinWeight']) g.setAttribute(k, p.geo.attributes[k]);
-      g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(p.geo.index);
-      return { key: `${rigId}|sandal|${model}`, geo: g };
+      if (best) is.set(best.o); else for (let i = 0; i < n; i++) if (where(i)) is[i] = Y(i) > 2.2 + 0.7 * Math.min(Z(i), 0.5) ? 1 : 0;
+      return { key: '', is };
+    }).is;
+  },
+  // A woman's hair tied back, as most wear it here: a cap of hair over the scalp - the head's own shape where its picture shows
+  // hair, a little off it, thicker towards the back - gathered at the nape into a bun ('bun') or a plait down the back ('plait':
+  // behind whatever `over` is worn there). Its picture (_strands): the hairs run along v, from the brow to the knot
+  tied(rigId, head, how, over) {
+    return cached(this, `${rigId}|tied|${head}|${how}`, () => {
+      const rig = this.rig(rigId), f = rig.f, [, ey, ez] = rig.eye, H = this.part(rigId, head, /AvatarHead/); if (!H || !H.geo.index) return null;
+      const G = H.geo, P = G.attributes.position, N = G.attributes.normal, n = P.count, I = G.index.array, is = this._hairy(rigId, head, H).slice(), L = [];
+      // (a head's picture has seams, the same place there twice: one number for each place)
+      const id = new Int32Array(n), seen = new Map(), nx = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { const k = `${Math.round(P.getX(i) / f * 300)},${Math.round(P.getY(i) / f * 300)},${Math.round(P.getZ(i) / f * 300)}`; if (!seen.has(k)) seen.set(k, i); const c = id[i] = seen.get(k); nx[c * 3] += N.getX(i); nx[c * 3 + 1] += N.getY(i); nx[c * 3 + 2] += N.getZ(i); if (!is[i]) is[c] = 0; }
+      // how many steps each is in from the hair's edge
+      const dep = new Uint8Array(n); for (let i = 0; i < n; i++) dep[i] = is[id[i]] ? 9 : 0;
+      for (let t = 0; t < 4; t++) for (let i = 0; i < I.length; i += 3) { const a = id[I[i]], b = id[I[i + 1]], c = id[I[i + 2]], m = Math.min(dep[a], dep[b], dep[c]) + 1; if (dep[a] > m) dep[a] = m; if (dep[b] > m) dep[b] = m; if (dep[c] > m) dep[c] = m; }
+      // where it's tied: at the back of the head, a little under the eyes' height
+      const yk = ey - 1.0 * f; let zb = 1e9; for (let i = 0; i < n; i++) if (Math.abs(P.getX(i)) < 1.5 * f && Math.abs(P.getY(i) - yk) < 0.7 * f) zb = Math.min(zb, P.getZ(i));
+      const F0 = new THREE.Vector3(0, ey + 2.3 * f, ez + 0.3 * f), K = new THREE.Vector3(0, yk, zb), A = K.clone().sub(F0).normalize(), C = F0.clone().add(K).multiplyScalar(0.5), e2 = new THREE.Vector3(1, 0, 0).cross(A), v = new THREE.Vector3();
+      const at = new Map(), pos = [], uv = [], si = [], sw = [], ix = [], SI = G.attributes.skinIndex, SW = G.attributes.skinWeight;
+      const add = (i) => { const c = id[i]; if (at.has(c)) return at.get(c); const k = pos.length / 3; at.set(c, k);
+        v.set(nx[c * 3], nx[c * 3 + 1], nx[c * 3 + 2]).normalize(); const z = (P.getZ(c) - ez) / f, th = (0.04 + 0.27 * Math.min(1, (dep[c] - 1) / 2) * (1 + 0.5 * smooth(-1, -4.5, z))) * f;
+        pos.push(P.getX(c) + v.x * th, P.getY(c) + v.y * th, P.getZ(c) + v.z * th);
+        v.set(pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2]).sub(C); uv.push(0.5 + Math.atan2(v.x, v.dot(e2)) / (Math.PI * 2), Math.acos(clamp(-v.normalize().dot(A), -1, 1)) / Math.PI);
+        for (let q = 0; q < 4; q++) { si.push(SI.getComponent(c, q)); sw.push(SW.getComponent(c, q)); } return k; };
+      for (let i = 0; i < I.length; i += 3) if (dep[id[I[i]]] && dep[id[I[i + 1]]] && dep[id[I[i + 2]]]) ix.push(add(I[i]), add(I[i + 1]), add(I[i + 2]));
+      if (ix.length < 30) return null;
+      const cap = new THREE.BufferGeometry(); cap.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); cap.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2)); cap.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint8Array(si), 4)); cap.setAttribute('skinWeight', new THREE.BufferAttribute(new Float32Array(sw), 4)); cap.setIndex(ix); cap.computeVertexNormals(); L.push(cap);
+      if (how === 'bun') {
+        const rx = 1.5 * f, ry = 1.35 * f, rz = 1.15 * f, zc = zb - 0.5 * f, br = 8, bc = 15;
+        L.push(loft(rig, '', br, bc, (j, i) => { const a = j / (br - 1) * Math.PI, q = i / (bc - 1) * Math.PI * 2; return [-rx * Math.sin(a) * Math.sin(q), yk + 0.1 * f + ry * Math.sin(a) * Math.cos(q), zc + rz * Math.cos(a)]; }, () => [['Head', 1]], (j, i) => [0.3 + 0.4 * j / (br - 1), i / (bc - 1) * 3], true).geo);
+      } else {
+        // the plait: down the back, clear of what's worn there, its strands crossing over each other
+        const len = 14 * f, pr = 29, pc = 9, top = yk - 0.1 * f, zt = zb - 0.4 * f, rad = (e) => (0.62 - 0.3 * e - 0.2 * smooth(0.9, 1, e)) * f, cz = new Float32Array(pr).fill(zt);
+        for (const p of (over || []).filter(Boolean)) { const a = p.geo.attributes.position; for (let i = 0; i < a.count; i++) { if (Math.abs(a.getX(i)) > 1.6 * f) continue; const j = Math.round((top - a.getY(i)) / len * (pr - 1)); if (j < 0 || j >= pr) continue; const z = a.getZ(i) - rad(j / (pr - 1)) - 0.34 * f; for (const k of [j - 1, j, j + 1]) if (k >= 0 && k < pr && z < cz[k]) cz[k] = z; } }
+        for (let t = 0; t < 2; t++) { const o = cz.slice(); for (let j = 1; j < pr - 1; j++) cz[j] = Math.min(o[j], (o[j - 1] + o[j + 1] + o[j] * 2) / 4); }
+        for (let j = 1; j < pr; j++) cz[j] = Math.min(cz[j], cz[j - 1]);   // (it hangs: straight down from wherever the back last pushed it out)
+        const chain = ['Head', 'Neck', 'Spine2', 'Spine1', 'Spine', 'Hips'].filter((b) => rig.names.includes(b)).map((b) => [b, this._joint(rigId, b).y]), om = Math.PI * 2 / (1.7 * f);
+        const wt = (y) => { if (y >= chain[0][1]) return [[chain[0][0], 1]]; for (let k = 0; k < chain.length - 1; k++) if (y >= chain[k + 1][1]) { const e = (chain[k][1] - y) / (chain[k][1] - chain[k + 1][1]); return [[chain[k][0], 1 - e], [chain[k + 1][0], e]]; } return [[chain[chain.length - 1][0], 1]]; };
+        L.push(loft(rig, '', pr, pc, (j, i) => { const e = j / (pr - 1), s = e * len, q = i / (pc - 1) * Math.PI * 2, r0 = rad(e) * (1 + 0.16 * Math.cos(2 * om * s)); return [Math.sin(q) * r0 * 1.25 + 0.28 * r0 * Math.sin(om * s), top - s, cz[j] + Math.cos(q) * r0 * 0.85]; },
+          (p0) => wt(p0[1]), (j, i) => [i / (pc - 1) + j * 0.09, 0.3 + j * 0.02], true).geo);
+      }
+      return joined(`${rigId}|tied|${head}|${how}`, L);
+    });
+  },
+  // jasmine in the hair: a string of it round the bun, or round the top of the plait
+  garland(rigId, head, how) {
+    return cached(this, `${rigId}|garland|${head}|${how}`, () => {
+      const rig = this.rig(rigId), f = rig.f, [, ey] = rig.eye, H = this.part(rigId, head, /AvatarHead/); if (!H) return null;
+      const P = H.geo.attributes.position, yk = ey - 1.0 * f; let zb = 1e9; for (let i = 0; i < P.count; i++) if (Math.abs(P.getX(i)) < 1.5 * f && Math.abs(P.getY(i) - yk) < 0.7 * f) zb = Math.min(zb, P.getZ(i));
+      const bun = how === 'bun', rx = bun ? 1.62 * f : 0.95 * f, ry = bun ? 1.47 * f : 0.72 * f, n = 33, m = 7;
+      return loft(rig, `${rigId}|garland|${head}|${how}`, n, m, (j, i) => { const a = j / (n - 1) * Math.PI * 2, q = i / (m - 1) * Math.PI * 2, t = 0.26 * f * (1 + 0.32 * Math.sin(a * 13)), c = 1 + Math.cos(q) * t / rx, d = Math.sin(q) * t;
+        return bun ? [Math.sin(a) * rx * c, yk + 0.1 * f + Math.cos(a) * ry * c, zb - 0.42 * f + d] : [Math.sin(a) * rx * c, yk - 0.75 * f + d, zb - 0.4 * f + Math.cos(a) * ry * c]; }, () => [['Head', 1]], () => [0.5, 0.5], true);
+    });
+  },
+  // hair combed back: fine light and dark lines along v, a sheen across them
+  _strands() {
+    if (this._st) return this._st;
+    const c = canvas(256, 64), g = c.getContext('2d'), R = rng(77); g.fillStyle = '#c4c4c4'; g.fillRect(0, 0, 256, 64);
+    for (let i = 0; i < 520; i++) { g.fillStyle = R() < 0.5 ? `rgba(0,0,0,${0.12 + R() * 0.3})` : `rgba(255,255,255,${0.1 + R() * 0.3})`; g.fillRect(R() * 256, 0, 0.5 + R() * 1.3, 64); }
+    const q = g.createLinearGradient(0, 0, 0, 64); q.addColorStop(0, 'rgba(255,255,255,0)'); q.addColorStop(0.3, 'rgba(255,255,255,0.22)'); q.addColorStop(0.45, 'rgba(255,255,255,0)'); q.addColorStop(1, 'rgba(0,0,0,0.25)'); g.fillStyle = q; g.fillRect(0, 0, 256, 64);
+    const t = tex(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return (this._st = t);
+  },
+  // a woman's hair: loose (the model's own), or tied back with, on some, flowers in it
+  _hairdo(P, rig, put, hair, over) {
+    const tied = P.do && P.do !== 'loose' ? this.tied(rig, P.head, P.do, over) : null;
+    if (!tied) { put('Hair', this.part(rig, P.hair, /haircut/), () => this._hair(this._mesh(P.hair, /haircut/)?.material, hair), false); return; }
+    put('Hair', tied, () => ({ map: this._strands(), color: new THREE.Color().setRGB(hair.r * 1.7 + 0.012, hair.g * 1.7 + 0.011, hair.b * 1.7 + 0.01, THREE.LinearSRGBColorSpace), roughness: 0.42, envMapIntensity: 0.5 }));
+    if (P.flowers) put('Flowers', this.garland(rig, P.head, P.do), () => ({ color: 0xf3efdc, roughness: 0.95, side: THREE.DoubleSide }));
+  },
+  // Feet in sandals, made here: heel, arch, ball and toes on a sole, the ankle going up into the trouser leg, and straps over
+  // the foot (kind 'v': a chappal's, from between the toes back to both sides; 'x': two bands across). They stand where the
+  // model's own shoes stand, and are as long. Their picture (PeoplePaint, paintSandal): the foot from above in its left half,
+  // the big toe to the left and the toes at the bottom; then the sole's colour; then the straps'
+  sandals(rigId, model, kind = 'v') {
+    return cached(this, `${rigId}|sandal|${model}|${kind}`, () => {
+      const p = this.part(rigId, model, /Outfit_Footwear|Shoes/i); if (!p) return null;
+      const rig = this.rig(rigId), u = rig.u, a = p.geo.attributes.position, L = [];
+      const at = (T, t) => { let k = 0; while (k < T.length - 2 && t > T[k + 1][0]) k++; const e = clamp((t - T[k][0]) / (T[k + 1][0] - T[k][0]), 0, 1); return T[k][1] + (T[k + 1][1] - T[k][1]) * e * e * (3 - 2 * e); };
+      // half its width and its height along its length (heel 0, toes 1), as parts of that length
+      const WID = [[0, 0.03], [0.05, 0.1], [0.2, 0.125], [0.45, 0.145], [0.7, 0.185], [0.84, 0.175], [0.95, 0.13], [1, 0.04]], TOP = [[0, 0.1], [0.06, 0.2], [0.24, 0.27], [0.42, 0.2], [0.62, 0.12], [0.78, 0.08], [0.94, 0.062], [1, 0.02]];
+      for (const [S, s] of [['Left', 1], ['Right', -1]]) {
+        let z0 = 1e9, z1 = -1e9, y0 = 1e9; for (let i = 0; i < a.count; i++) if (a.getX(i) * s > 0) { z0 = Math.min(z0, a.getZ(i)); z1 = Math.max(z1, a.getZ(i)); y0 = Math.min(y0, a.getY(i)); }
+        let xh = 0, nh = 0, xf = 0, nf = 0; for (let i = 0; i < a.count; i++) { const x = a.getX(i), z = a.getZ(i); if (x * s <= 0) continue; if (z < z0 + (z1 - z0) * 0.3) { xh += x; nh++; } else if (z > z1 - (z1 - z0) * 0.3) { xf += x; nf++; } }
+        const A = this._joint(rigId, S + 'Foot'), len = (z1 - z0) * 0.95, ts = 0.045 * len, ys = y0 + ts, zh = z0 + 0.02 * len, toe = rig.names.includes(S + 'ToeBase'); xh /= nh || 1; xf /= nf || 1;
+        const xc = (t) => xh + (xf - xh) * t, zt = (t, sn) => zh + len * t * (1 - 0.1 * smooth(0.7, 1, t) * Math.max(0, s * sn)), pw = (v, e) => Math.sign(v) * Math.abs(v) ** e;
+        const wt = (t) => { const k = toe ? smooth(0.62, 0.8, t) : 0; return [[S + 'Foot', 1 - k], [S + 'ToeBase', k]]; };
+        // the top of the foot at a place along it and across it (l: -1 its inner edge, 1 its outer one), lifted by `up`
+        const on = (t, l, up) => { const w = at(WID, t) * len, c = Math.sqrt(Math.max(0, 1 - l * l)); return [xc(t) + s * l * w, ys + at(TOP, t) * len * c ** 0.7 + up, zt(t, s * l)]; };
+        const nr = 15, nc = 17;
+        L.push(loft(rig, '', nr, nc, (j, i) => { const t = j / (nr - 1), q = i / (nc - 1) * Math.PI * 2, c = Math.cos(q), sn = Math.sin(q); return [xc(t) + at(WID, t) * len * pw(sn, 0.8), ys + (c > 0 ? at(TOP, t) * len * c ** 0.7 : 0), zt(t, sn)]; },
+          (p0, j) => wt(j / (nr - 1)), (j, i) => [0.25 + 0.235 * s * Math.sin(i / (nc - 1) * Math.PI * 2), j / (nr - 1)], true).geo);
+        // the ankle, from inside the trouser leg down into the foot
+        const top = A.y + 0.11 * u, ar = 5, ac = 13;
+        L.push(loft(rig, '', ar, ac, (j, i) => { const k = j / (ar - 1), q = i / (ac - 1) * Math.PI * 2, y = top + (ys + 0.1 * len - top) * k, e = k ** 0.7, rx = 0.026 * u + (0.125 * len - 0.026 * u) * e, rz = 0.028 * u + (0.155 * len - 0.028 * u) * e; return [A.x + Math.sin(q) * rx, y, A.z - 0.012 * len * e + Math.cos(q) * rz]; },
+          (p0) => { const k = smooth(A.y - 0.03 * u, A.y + 0.05 * u, p0[1]); return [[S + 'Foot', 1 - k], [S + 'Leg', k]]; }, () => [0.25, 0.3], true).geo);
+        // the sole
+        const sr = 13, sc = 9;
+        L.push(loft(rig, '', sr, sc, (j, i) => { const t = j / (sr - 1), q = i / (sc - 1) * Math.PI * 2, sn = Math.sin(q); return [xc(t) + at(WID, t) * len * 1.08 * pw(sn, 0.5), y0 + ts * (0.5 + 0.5 * pw(Math.cos(q), 0.5)), zh - 0.015 * len + (zt(t, sn) - zh) * 1.04]; },
+          (p0, j) => wt(j / (sr - 1)), () => [0.625, 0.5], true).geo);
+        // the straps: a flattened tube along a path over the foot
+        const band = (path, n, rw, rh) => { const P3 = (e) => new THREE.Vector3(...path(e)), up = new THREE.Vector3(0, 1, 0), d = new THREE.Vector3(), sd = new THREE.Vector3(), u2 = new THREE.Vector3(), cols = 7;
+          L.push(loft(rig, '', n, cols, (j, i) => { const e = j / (n - 1), c = P3(e), q = i / (cols - 1) * Math.PI * 2; d.subVectors(P3(Math.min(1, e + 0.03)), P3(Math.max(0, e - 0.03))).normalize(); sd.crossVectors(d, up).normalize(); u2.crossVectors(sd, d);
+            return [c.x + sd.x * Math.cos(q) * rw + u2.x * Math.sin(q) * rh, c.y + sd.y * Math.cos(q) * rw + u2.y * Math.sin(q) * rh, c.z + sd.z * Math.cos(q) * rw + u2.z * Math.sin(q) * rh]; },
+            (p0) => wt(clamp((p0[2] - zh) / len, 0, 1)), () => [0.875, 0.5], true).geo); };
+        if (kind === 'v') for (const side of [-1, 1]) band((e) => on(0.8 - 0.4 * e, -0.36 + (side * 1.04 + 0.36) * e, 0.012 * len), 8, 0.022 * len, 0.011 * len);
+        else for (const [t, w] of [[0.73, 0.05], [0.46, 0.06]]) band((e) => on(t, -1.04 + 2.08 * e, 0.01 * len), 9, w * len, 0.009 * len);
+      }
+      return joined(`${rigId}|sandal|${model}|${kind}`, L);
     });
   },
 });
@@ -386,6 +510,8 @@ export function person(seed, { sex, outfit = null, age, rigs = null, west = fals
   P.gait = { pace: (0.88 + R() * 0.28) * (1 - old * 0.25), phase: R() };
   P.temper = R(); P.chatty = R(); P.brave = R() * (s === 'm' ? 0.8 : 0.5) * (1 - old * 0.7);
   P.name = P.scarf !== undefined ? pick(R, VEILED) : pick(R, west ? (s === 'm' ? MEN_W : WOMEN_W) : s === 'm' ? MEN : WOMEN); P.initial = INITIALS[Math.floor(R() * INITIALS.length)];
+  // how a woman wears her hair: plaited, in a bun or loose, some with jasmine in it (from the seed alone: nothing else of her moves)
+  if (P.rig === 'girl' || P.rig === 'woman') { const h = (k) => (((seed | 0) * k) % 1 + 1) % 1, a = h(0.6180339887), old = P.rig === 'woman' || P.age > 45; P.do = P.uniform ? 'bun' : a < (old ? 0.48 : 0.22) ? 'bun' : a < (old ? 0.86 : 0.76) ? 'plait' : 'loose'; P.flowers = !P.uniform && P.do !== 'loose' && h(0.7548776662) < (old ? 0.3 : 0.2); }
   return P;
 }
 
@@ -454,7 +580,7 @@ Object.assign(Wardrobe.prototype, {
       put('Skin', pc(P.head, /AvatarHead/), () => ({ map: src(P.head === 'kl_saree_pink' ? 'kl_saree' : P.head, /AvatarHead/)?.map, color: tone, roughness: 0.6 }));
       put('Lashes', pc(P.head, /Eyelash/), src(P.head, /Eyelash/), false);
       for (const e of [/AvatarLeftEyeball_/, /AvatarRightEyeball_/]) put('Eye', pc('kl_saree', e), src('kl_saree', e), false);
-      put('Hair', pc(P.hair, /haircut/), () => W._hair(src(P.hair, /haircut/), hair), false);
+      W._hairdo(P, rig, put, hair, [pc('kl_saree', /outfit/), pc('kl_saree', /AvatarBody/)]);
       if (P.glasses) put('Glasses', pc('kl_saree_pink', /glasses/), src('kl_saree_pink', /glasses/), false);
       put('Body', pc('kl_saree', /AvatarBody/), () => ({ map: src('kl_saree', /AvatarBody/)?.map, color: tone, roughness: 0.65 }));
       put('Saree', pc('kl_saree', /outfit/), (t) => ({ map: t.saree, roughness: 0.7, side: THREE.DoubleSide }));
@@ -496,7 +622,7 @@ Object.assign(Wardrobe.prototype, {
       pics.skirt = null;
       put('Skirt', W.wrap(rig, long + (wrapped ? '_w' : ''), under, { y0: isGirl(rig) ? 1.09 : 1.03, y1, clear: wrapped ? 0.022 : 0.008, flare: isGirl(rig) ? 0.022 : 0.022, folds: isGirl(rig) ? 0.004 : 0.002, nf: 7, rows: isGirl(rig) ? 12 : 8, legs: isGirl(rig) ? 0.85 : 1 }), (t) => ({ map: t.skirt, side: THREE.DoubleSide }));
     }
-    if (P.foot === 'sandals') { pics.foot = null; put('Shoes', W.sandals(rig, P.shoe), (t) => ({ map: t.foot, roughness: 0.65 })); } else put('Shoes', W.part(rig, P.shoe, /Outfit_Footwear|Shoes/), () => ({ color: P.shoes, roughness: 0.6 }));
+    if (P.foot === 'sandals') { pics.foot = null; put('Shoes', W.sandals(rig, P.shoe, P.skinR % 3 ? 'v' : 'x'), (t) => ({ map: t.foot, roughness: 0.65 })); } else put('Shoes', W.part(rig, P.shoe, /Outfit_Footwear|Shoes/), () => ({ color: P.shoes, roughness: 0.6 }));
     return { L, pics };
   },
   // hair of a colour: its picture is brown and dark already, so the colour's laid on by how far it is from that (black on
@@ -513,12 +639,12 @@ Object.assign(Wardrobe.prototype, {
     // (two balls: in some of the models both of one material)
     const two = W._mesh(P.head, /AvatarRightEyeball/); put('Eye', W.part(rig, P.head, /AvatarLeftEyeball/), src(P.head, /AvatarLeftEyeball/), false); put('Eye2', two ? W.part(rig, P.head, /AvatarRightEyeball/) : W.part(rig, P.head, /AvatarLeftEyeball/, 1), two ? src(P.head, /AvatarRightEyeball/) : src(P.head, /AvatarLeftEyeball/, 1), false);
     if (P.scarf !== undefined) put('Scarf', W.scarf(rig, [W.part(rig, TOPS[rig][P.top.kind].from, /outfit_top/), W.part(rig, TOPS[rig][P.top.kind].body, /AvatarBody/)]), () => ({ color: P.scarf, roughness: 0.82, side: THREE.DoubleSide }));
-    else if (girl) put('Hair', W.part(rig, P.hair, /haircut/), () => W._hair(src(P.hair, /haircut/), hair), false);
+    else if (girl) W._hairdo(P, rig, put, hair, [W.part(rig, TOPS[rig][P.top.kind].from, /outfit_top/), W.part(rig, TOPS[rig][P.top.kind].body, /AvatarBody/)]);
     if (P.glasses) { const g = girl ? 'kl_office' : P.seed & 1 ? 'nx_dj' : 'nx_casual'; put('Glasses', W.part(rig, g, /glasses/), src(g, /glasses/), false); }
     const T = TOPS[rig][P.top.kind], wrapped = P.low.kind === 'mundu' || P.low.kind === 'lungi', D = wrapped ? null : LOWS[rig][P.low.kind];
     P.top.ppc = T.ppc; P.top.fall = 0;
-    put('Body', W.part(rig, T.body, /AvatarBody/), () => ({ map: src(T.body, /AvatarBody/)?.map, color: tint(FACES[T.body][2]), roughness: 0.62 }));
-    const top = W.part(rig, T.from, /outfit_top/), lower = D && W.part(rig, D.from, /outfit_bottom/), hips = W.part(rig, girl ? 'kl_modern' : 'nx_green', /outfit_bottom/);
+    put('Body', P.foot === 'sandals' ? W.noAnkles(rig, W.part(rig, T.body, /AvatarBody/)) : W.part(rig, T.body, /AvatarBody/), () => ({ map: src(T.body, /AvatarBody/)?.map, color: tint(FACES[T.body][2]), roughness: 0.62 }));
+    const top = W.part(rig, T.from, /outfit_top/), lower0 = D && W.part(rig, D.from, /outfit_bottom/), lower = P.foot === 'sandals' ? W.cuff(rig, lower0) : lower0, hips = W.part(rig, girl ? 'kl_modern' : 'nx_green', /outfit_bottom/);
     const hang = girl ? !P.bare : P.untucked && (P.top.kind === 'shirt' || P.top.kind === 'plain'), long = girl ? (P.top.len < 0.35 ? 'k1' : P.top.len < 0.75 ? 'k2' : 'k3') : T.long ? 'long' : 'hem', y1 = { k1: 0.55, k2: 0.46, k3: 0.37, hem: 0.8, long: 0.5 }[long];
     if (P.top.pat !== 'plain') pics.top = T.cloth;
     put('Top', hang ? W.tails(rig, top, 0.09) : wrapped ? W.tails(rig, top) : top, (t) => ({ ...(t.top ? { map: t.top } : { color: P.top.c, map: W._cloth(T.cloth) }), side: THREE.DoubleSide, ...bump(T.from, /outfit_top/) }));
@@ -534,7 +660,7 @@ Object.assign(Wardrobe.prototype, {
       put('Skirt', W.wrap(rig, long + (wrapped ? '_w' : ''), [top, girl ? null : wrapped ? hips : lower].filter(Boolean), { y0, y1, snug: 4, clear: wrapped ? 0.02 : 0.006, flare: girl ? 0.03 : T.long ? 0.022 : 0.01, folds: girl ? 0.004 : 0.002, nf: 7, rows: girl || T.long ? 14 : 10, legs: girl || T.long ? 0.85 : 1 }), (t) => ({ map: t.skirt, side: THREE.DoubleSide }));
     }
     const shoe = P.uniform && !girl ? 'nx_casual' : P.shoe;
-    if (P.foot === 'sandals') { pics.foot = null; put('Shoes', W.sandals(rig, girl ? 'kl_modern' : 'nx_hoodie'), (t) => ({ map: t.foot, roughness: 0.65 })); } else put('Shoes', W.part(rig, shoe, /outfit_shoes/), src(shoe, /outfit_shoes/), false);
+    if (P.foot === 'sandals') { pics.foot = null; put('Shoes', W.sandals(rig, girl ? 'kl_modern' : 'nx_hoodie', P.skinR % 3 ? 'v' : 'x'), (t) => ({ map: t.foot, roughness: 0.65 })); } else put('Shoes', W.part(rig, shoe, /outfit_shoes/), src(shoe, /outfit_shoes/), false);
     return { L, pics };
   },
   _frameOf(rig) { return { f: rig.f, u: rig.u, eye: rig.eye.toArray() }; },
