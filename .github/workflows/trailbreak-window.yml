@@ -1,6 +1,6 @@
 # TRAILBREAK's window on a real Windows: it opens over the whole screen, its bar and buttons are in the game's colours, and
 # dragging on it marks nothing (TRAILBREAK/desktop/test/window.cjs), with pictures of the screen. The app as it is in the
-# repository, not installed: a few minutes. Publishes nothing.
+# repository, not installed: a few minutes. Publishes nothing. (No graphics card there: drawn in software.)
 name: TRAILBREAK window check
 
 on:
