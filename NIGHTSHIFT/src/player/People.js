@@ -489,7 +489,9 @@ const jitter = (R, h, a) => { const c = new THREE.Color(h), q = {}; c.getHSL(q);
 // someone, from a number: the same number is always the same person.
 //   sex 'm' | 'f' (else either); role: 'driver', 'police', 'staff'...; outfit { top, bottom }: a uniform in those colours
 //   (west: Port Halvern's people: no mundus, kurtas or churidars, all sorts of skin and hair; plain: no patterns, for a rider)
-export function person(seed, { sex, outfit = null, age, rigs = null, west = false } = {}) {
+// (faith: 'h', 'm', 'c', where it's known: who wears a scarf, a bindi, sandal paste. child: how old, if they are one; school: on their way
+// there, in its colours)
+export function person(seed, { sex, outfit = null, age, rigs = null, west = false, faith = null, child = 0, school = false } = {}) {
   const R = rng(Math.imul((seed | 0) ^ 0x5bd1e995, 0x2545f491) >>> 0); for (let i = 0; i < 3; i++) R();
   const g = R() < 0.6 ? 'm' : 'f', s = sex || g, P = { seed, sex: s };
   P.age = age ?? Math.round(s === 'm' ? 19 + R() ** 1.3 * 54 : 18 + R() ** 1.4 * 50);
@@ -498,9 +500,10 @@ export function person(seed, { sex, outfit = null, age, rigs = null, west = fals
   if (rigs) P.rig = rigs[P.rig] || P.rig;
   if (outfit && s === 'f') P.rig = 'girl';
   if (west) P.rig += '0';
+  if (child && s === 'f') P.rig = rigs?.girl || 'girl';
   P.photo = photo(P.rig);
   // the face
-  P.head = pick(R, HEADS[P.rig]);
+  P.head = pick(R, HEADS[P.rig]); if (child && s === 'm' && P.photo) P.head = seed & 1 ? 'nx_suit' : 'nx_stout';
   const n = () => clamp((R() + R() + R() - 1.5) * 1.25, -1, 1);   // (mostly in the middle, now and then a long way out)
   P.face = { noseW: n(), noseL: n(), noseP: n(), bridge: n(), mouthW: n(), lips: n(), jaw: n(), chinY: n(), chinZ: n(), cheek: n(), cheekY: n(), brow: n(), headW: n(), headH: n(), headD: n(), eyeY: n() };
   const ti = weigh(R, TONES.map((_, i) => i), west ? TONE_WEST : TONE_W), T0 = TONES[ti], T1 = TONES[Math.min(TONES.length - 1, ti + 1)], tk = R();
@@ -523,8 +526,10 @@ export function person(seed, { sex, outfit = null, age, rigs = null, west = fals
     P.mark = R() < 0.42 ? 'bindi' : R() < 0.15 ? 'sandal' : null;
     P.bindi = pick(R, [0x8a1020, 0xb01424, 0x1a1012, 0x5a1030]);
     P.lip = R() * 0.5; if (west) P.mark = null;
-    if (P.rig === 'girl' && !outfit && R() < 0.36) { P.scarf = jitter(R, pick(R, SCARVES), 0.3); P.mark = null; }
+    if (faith && faith !== 'h') P.mark = null;
+    if (P.rig === 'girl' && !outfit && (faith ? faith === 'm' && !(child && child < 11) && R() < 0.94 : R() < 0.36)) { P.scarf = jitter(R, pick(R, SCARVES), 0.3); P.mark = null; }
   }
+  if (faith && faith !== 'h' && s === 'm') P.mark = null;
   P.brows = { w: 0.7 + R() * 0.9, arch: R(), tilt: n(), gap: n(), len: 0.85 + R() * 0.25 };
   P.skinR = Math.floor(R() * 1e9);
   // the body
@@ -559,6 +564,13 @@ export function person(seed, { sex, outfit = null, age, rigs = null, west = fals
   // how they are
   P.gait = { pace: (0.88 + R() * 0.28) * (1 - old * 0.25), phase: R() };
   P.temper = R(); P.chatty = R(); P.brave = R() * (s === 'm' ? 0.8 : 0.5) * (1 - old * 0.7);
+  // a child: small, slight, a round face without a hair on it; in the school's colours on a school day
+  if (child) {
+    P.height = (0.76 + child * 0.059) * (0.97 + R() * 0.06) - (s === 'f' ? Math.max(0, child - 12) * 0.018 : 0); P.girth = -0.35 + R() * 0.4; P.belly = 0; P.broad = -1; P.beard = 'none'; P.grey = 0; P.recede = 0; P.glasses = R() < 0.07; P.mark = null; if (P.photo && s === 'm') P.hair = P.head;
+    P.face.chinY = -0.7; P.face.jaw = -0.6; P.face.noseL = -0.6; P.face.noseW = -0.4; P.face.cheek = 0.7; P.brows.w = 0.6;
+    if (school) { const two = seed % 3; if (s === 'm') { P.top = { kind: 'half', c: [0xe9eef4, 0xbfd4ea, 0xf1ead2][two], c2: 0xffffff, pat: 'plain', k: 0.5 }; P.low = { kind: 'slacks', c: [0x1f2c4d, 0x2a3440, 0x4a2f22][two], pat: 'plain' }; } else { P.top = { ...P.top, c: [0xdfe7f1, 0xc3d6ea, 0xeee6cc][two], c2: [0x1f2c4d, 0x2a3440, 0x6a2030][two], pat: 'plain' }; P.low = { ...P.low, c: [0x1f2c4d, 0x2a3440, 0x6a2030][two], pat: 'plain' }; } P.bag = [0x8a1c22, 0x1b4f8a, 0x2c6a3a, 0x3a3a40, 0xa8551c][seed % 5]; }
+    P.child = child;
+  }
   P.name = P.scarf !== undefined ? pick(R, VEILED) : pick(R, west ? (s === 'm' ? MEN_W : WOMEN_W) : s === 'm' ? MEN : WOMEN); P.initial = INITIALS[Math.floor(R() * INITIALS.length)];
   // how a woman wears her hair: plaited, in a bun or loose, some with jasmine in it (from the seed alone: nothing else of her moves)
   if (P.rig === 'girl' || P.rig === 'woman') { const h = (k) => (((seed | 0) * k) % 1 + 1) % 1, a = h(0.6180339887), old = P.rig === 'woman' || P.age > 45; P.do = P.uniform ? 'bun' : a < (old ? 0.48 : 0.22) ? 'bun' : a < (old ? 0.86 : 0.76) ? 'plait' : 'loose'; P.flowers = !P.uniform && P.do !== 'loose' && h(0.7548776662) < (old ? 0.3 : 0.2); }

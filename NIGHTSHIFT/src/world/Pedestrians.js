@@ -80,11 +80,11 @@ export class Pedestrians {
 
   // somebody new (or `who`, somebody there already: a driver, a rider), as someone on foot
   _somebody(who = null, opts = {}) {
-    const R = this.R, H = this.humans;
+    const R = this.R, H = this.humans; const T = !who && !opts.outfit && this.life?.on ? this.life.stranger(opts) : null; if (T) who = this.life.look(T.p);   // (nobody without a home to go to)
     who = who ? (H?.census.add(who), who) : H ? H.someone(opts) : person(Math.floor(R() * 1e9), opts);
     const hex = (t) => (t[0] << 16) | (t[1] << 8) | t[2], k = who.low.kind;
     return {
-      who, shirt: who.top.c, pants: who.low.c, skin: hex(who.tone), hair: who.hair === 'bald' ? -1 : mixHex(who.hairCol, 0xbdbbb8, who.grey * 0.92), shoes: who.shoes,
+      ...(T ? { trip: T } : {}), who, shirt: who.top.c, pants: who.low.c, skin: hex(who.tone), hair: who.hair === 'bald' ? -1 : mixHex(who.hairCol, 0xbdbbb8, who.grey * 0.92), shoes: who.shoes,
       // (how far down the cloth round the legs comes)
       wrap: k === 'saree' ? 0.86 : k === 'mundu' || k === 'lungi' ? (who.low.fold ? 0.44 : 0.84) : /^girl/.test(who.rig) && !who.bare ? 0.46 : 0, wrapC: k === 'leggings' ? who.top.c : who.low.c,
       build: 1 + who.girth * 0.12 + who.belly * 0.08, scale: who.height / 1.78, brave: who.brave,
@@ -105,11 +105,14 @@ export class Pedestrians {
         const u = t < L ? t / L : 2 - t / L, dx = g.ax + (g.bx - g.ax) * u - focus.x, dz = g.az + (g.bz - g.az) * u - focus.z, d = hyp(dx, dz);
         if (d < 95 && dx * this._fx + dz * this._fz > d * 0.55) return;
       }
-      const q = this._somebody(who), a = q.who.age, lane = this._lane(g, L);
+      // (in Kerala everybody lives somewhere: whoever's way it is, just now. Nobody's, and nobody comes: life/Life.js)
+      const alive = !who && this.life?.on, u0 = t < L ? t / L : 2 - t / L, came = alive ? this.life.walker(g.ax + (g.bx - g.ax) * u0, g.az + (g.bz - g.az) * u0, R, g.lane) : null; if (alive && !came) return;
+      const q = this._somebody(came ? came.who : who), a = q.who.age, lane = this._lane(g, L);
       // (most of them on their way towards where you are: they come by, and the streets round you aren't left to those who stand about)
       const mx = (g.ax + g.bx) / 2 - focus.x, mz = (g.az + g.bz) / 2 - focus.z, to = (g.bx - g.ax) * mx + (g.bz - g.az) * mz < 0 ? 1 : -1, dir = (R() < 0.78 ? to : -to) * (t < L ? 1 : -1);
       const p = { seg: g, segL: L, per: L * 2, t, dir, speed: walkSpeed(q.who), lane, ...q }; this.peds.push(p);
       if (who) return;
+      if (came) { p.dir = ((g.bx - g.ax) * (came.trip.to.x - (g.ax + g.bx) / 2) + (g.bz - g.az) * (came.trip.to.z - (g.az + g.bz) / 2) >= 0 ? 1 : -1) * (t < L ? 1 : -1); this.life.arrived(p, came.trip); this._with(p, came); return; }
       // (late for something: at a trot, some of the younger ones. Two who are out together, side by side)
       if (R() < (a < 45 ? 0.07 : a < 63 ? 0.03 : 0)) p.hurryK = 0.35 + R() * 0.6;
       else if (R() < 0.24 && this.peds.length < this.max) {
@@ -129,6 +132,21 @@ export class Pedestrians {
     if (R() > weight) return;
     const q = this._somebody(who);
     this.peds.push({ b, x0, x1, z0, z1, per, t: R() * per, dir: R() < 0.5 ? 1 : -1, speed: walkSpeed(q.who), ...q });
+  }
+
+  // whoever's with them, by their side: a child by the hand on the way to school
+  _with(p, came) {
+    if (!came.mate) return; const m = this._somebody(came.mate), q = { seg: p.seg, segL: p.segL, per: p.per, t: p.t, dir: p.dir, speed: 0, lane: (p.lane || 0) + (came.mate.child ? 0.5 : 0.68), ...m }; q.x = p.x; q.z = p.z; q.mate = p; p.mate = q; p.speed = q.speed = came.mate.child ? Math.min(p.speed, 0.95 + came.mate.child * 0.03) : Math.min(p.speed, walkSpeed(q.who)); if (came.mate.child) p.umb = q.umb = 0; this.peds.push(q); this.life.arrived(q, came.mateTrip);
+  }
+  // out of a door (door: { x, z, yaw }) and on to the road it's by. false: no way there
+  fromDoor(came, door, life) {
+    let best = null, W = null; for (const q of this.layout.pedNear?.(door.x, door.z, 45, 3) || []) { W = life.path(door, q.x, q.z); if (W) { best = q; break; } }
+    if (!W) return false; const p = { t: 0, per: 1, dir: 1, speed: 0, ...this._somebody(came.who) }; p.speed = walkSpeed(p.who); p.x = door.x; p.z = door.z; p.yaw = door.yaw; p.board = { path: W, seg: best.g }; this.peds.push(p); life.arrived(p, came.trip);
+    if (came.mate) { this._with(p, came); const q = p.mate; q.seg = null; q.x = door.x + Math.cos(door.yaw) * 0.5; q.z = door.z - Math.sin(door.yaw) * 0.5; q.yaw = door.yaw; q.board = { path: W.map((o) => ({ x: o.x + 0.4, z: o.z + 0.1 })), seg: best.g }; } return true;
+  }
+  // on to a walk along the road, the way their own way goes
+  _join(p, g) {
+    const dx = g.bx - g.ax, dz = g.bz - g.az, L = hyp(dx, dz) || 1, u = Math.max(0.02, Math.min(L - 0.02, ((p.x - g.ax) * dx + (p.z - g.az) * dz) / L)), to = p.trip?.to, f = !to || dx * (to.x - p.x) + dz * (to.z - p.z) >= 0; p.seg = g; p.segL = L; p.per = 2 * L; p.lane ??= p.mate?.lane !== undefined ? 0 : 0; p.dir = 1; p.t = f ? u : 2 * L - u; p.was = undefined; const P = this._pos(p); p.ox = p.x - P[0]; p.oz = p.z - P[1];
   }
 
   // onto another stretch where they are, and on the way they were going
@@ -192,7 +210,7 @@ export class Pedestrians {
       // (not till the ground in front of it is built: the road there isn't known)
       if (this.layout.groundKnown && !this.layout.groundKnown(sp.x, sp.z, 20)) continue;
       if (performance.now() - t0 > 3) return true;
-      const R = this.R, n = sp.kind === 'tea' ? 2 + Math.floor(R() * 3) : 1 + Math.floor(R() * 3);
+      const R = this.R, live = this.life?.on ? this.life.at(sp.kind, sp, sp.kind === 'tea' ? 4 : 3) : null, n = live ? live.length : sp.kind === 'tea' ? 2 + Math.floor(R() * 3) : 1 + Math.floor(R() * 3);
       const members = [];
       // the road side of the stall / the shelter; tea drinkers stand round in a loose ring. Between it and the road,
       // never in it: a tea stall's ring was put 3.6 m out in front of it whatever the room, its drinkers standing
@@ -203,9 +221,9 @@ export class Pedestrians {
       const front = sp.kind === 'tea' ? Math.min(3.6, Math.max(1.3, edge - 1.6)) : Math.min(1.1, Math.max(0.6, edge - 0.5));
       const cx = sp.x + fx * front, cz = sp.z + fz * front;
       for (let i = 0; i < n; i++) {
-        this._spawnLook();
+        this._spawnLook(live ? this.life.look(live[i].p) : null);
         const p = this.peds[this.peds.length - 1];
-        if (!p || members.includes(p)) continue;
+        if (!p || members.includes(p)) continue; if (live) this.life.arrived(p, live[i]);
         const a = (i / n) * Math.PI * 2 + R(), r = sp.kind === 'tea' ? 0.9 + R() * 0.4 : 0.5 + R() * 1.6;
         // (a bus queue along the road, not across it: spread on the world's axes, people stood in a north-south road)
         const u = (R() - 0.5) * 3, w = (R() - 0.5) * 1.2;
@@ -226,8 +244,9 @@ export class Pedestrians {
       }
       // the one whose stall it is, behind the counter: talks with the customers, and stays when others run
       if (sp.kind === 'tea') {
-        this._spawnLook(null, { age: 27 + Math.round(R() * 38) });
-        const p = this.peds[this.peds.length - 1];
+        const own = this.life?.on ? this.life.keeper(sp.key) : null; if (own && (this.life.is(own) || !this.life.open())) { this.groups.set(sp.key, { members, x: sp.x, z: sp.z }); continue; }
+        this._spawnLook(own ? this.life.look(own) : null, { age: 27 + Math.round(R() * 38) });
+        const p = this.peds[this.peds.length - 1]; if (own) this.life.arrived(p, { p: own, do: 'work', s: { do: 'work' }, from: sp, to: sp });
         if (p && !members.includes(p)) {
           p.umb = 0; p.seg = p.cross = null; p.keeps = p.stand = { x: sp.x + fz * 0.15 + fx * 0.35, z: sp.z - fx * 0.15 + fz * 0.35, yaw: sp.yaw, talk: true, spot: sp.key, kind: 'vendor' };
           p.x = p.stand.x; p.z = p.stand.z; p.yaw = sp.yaw; members.push(p);
@@ -296,9 +315,9 @@ export class Pedestrians {
 
   // someone inside a building (a shopkeeper behind the counter): stands there on the room's floor (fy), doesn't
   // run off through the walls when frightened
-  spawnIndoor(x, y, z, yaw) {
-    this._spawnLook();
-    const p = this.peds[this.peds.length - 1];
+  spawnIndoor(x, y, z, yaw, lives = null) {
+    this._spawnLook(lives?.who || null);
+    const p = this.peds[this.peds.length - 1]; if (lives) this.life.arrived(p, lives.trip);
     p.x = x; p.z = z; p.yaw = yaw; p.fy = y; p.umb = 0; p.seg = null;
     p.home = p.stand = { x, z, yaw, talk: false, kind: 'indoor' }; p.d = 3;
     return p;
@@ -308,7 +327,7 @@ export class Pedestrians {
   _apart(p) { const q = p.mate; p.mate = null; if (q) q.mate = null; }
   remove(p) { const i = this.peds.indexOf(p); if (i >= 0) this._gone(p, i); }
   // out of the world: their character handed back, and nobody has to look unlike them any more
-  _gone(p, i) { if (p.mate) this._apart(p); if (p.ring) this.manners.free(p); this._release(p); this.humans?.census.gone(p.who); this.peds.splice(i, 1); }
+  _gone(p, i) { this.life?.left(p); if (p.mate) this._apart(p); if (p.ring) this.manners.free(p); this._release(p); this.humans?.census.gone(p.who); this.peds.splice(i, 1); }
 
   // (into one array kept for it: a fresh one per person per frame was garbage)
   _pos(p) {
@@ -373,6 +392,8 @@ export class Pedestrians {
         const s = v.physics.s, P = v.physics.p;
         const dx = p.x - s.x, dz = p.z - s.z, dd = hyp(dx, dz);
         const sp = hyp(s.vx, s.vz);
+        // (a child is never where a car is: well out of its way before it comes. Nothing in this game can hurt one)
+        if (p.who.child) { if (dd < 5 + sp * 0.5 && sp > 2 && !p.dodge) { const k = 1 / (dd || 1); p.dodge = 0.7; p.dx = dx * k * 4; p.dz = dz * k * 4; } continue; }
         if (dd < 8 && sp > 1.5) {
           const c = Math.cos(s.yaw), sn = Math.sin(s.yaw);
           const lx = dx * c - dz * sn, lz = dx * sn + dz * c; // car frame: x left, z forward
@@ -417,14 +438,19 @@ export class Pedestrians {
           this._speaks(p, p.talking ?? p.stand.talk);
           if (p.stand.kneel && !p.human.shot) p.human.play('crouchIdle', { hold: true, fade: 0.5 });
           const hg = p.human.group; hg.position.set(p.x, this._py(p), p.z); hg.rotation.set(0, p.yaw, 0); hg.updateMatrixWorld(true); p.human.animate(0, dt);
+          // (at the stove: one hand on the pot, the other stirring, now and then a taste)
+          const K = p.stand.pot; if (K && !p.talking && !p.chat) { const t = (p.potT = (p.potT || 0) + dt), w = t % 14 < 11.5 ? 1 : 0, s = Math.sin(p.yaw), c = Math.cos(p.yaw); p.potK = (p.potK ?? w) + (w - (p.potK ?? w)) * Math.min(1, dt * 4); p.human.reach('Right', K.x - c * 0.03 + Math.cos(t * 4.2) * 0.055, K.y + 0.07, K.z + s * 0.03 + Math.sin(t * 4.2) * 0.055, p.potK); p.human.reach('Left', K.x + c * 0.17, K.y - 0.03, K.z - s * 0.17, 0.9 * p.potK); }
           continue;
         }
       }
-      if (p.walkTo && !p.board) p.board = { x: p.walkTo.x, z: p.walkTo.z, then: p.walkTo.then }, p.walkTo = null;
+      if (p.walkTo && !p.board) p.board = { x: p.walkTo.x, z: p.walkTo.z, then: p.walkTo.then, path: p.walkTo.path }, p.walkTo = null;
       if (p.board) {
+        // (one place after another: the gate, the road. A shut gate opens for them)
+        const B = p.board; if (B.path && (B.x === undefined || (B.path.length && hyp(B.x - p.x, B.z - p.z) < 0.45))) { const q = B.path.shift(); B.x = q.x; B.z = q.z; } if (B.path) this.life?.game.world.pushGate?.(p.x, p.z, dt);
         const dx = p.board.x - p.x, dz = p.board.z - p.z, l = hyp(dx, dz);
         // walking over to something: get on the bus (gone), or stand there (an onlooker)
-        if (l < (p.board.door ? 0.5 : 1.2)) {
+        if (l < (p.board.door || p.board.path ? 0.5 : 1.2) && !p.board.path?.length) {
+          if (p.board.seg) { const g = p.board.seg; p.board = null; this._join(p, g); continue; }
           if (p.board.then) { p.stand = p.board.then; p.board = null; p.ox = p.oz = 0; continue; }
           this._gone(p, i); continue;
         }
@@ -645,7 +671,7 @@ export class Pedestrians {
     const loss = 80 / (m + 80) * 0.9;
     s.vx *= 1 - loss; s.vz *= 1 - loss;
     if (p.human) { p.human.clearAction(0.05); p.human.play(sp > 5 ? 'death' : 'hit', { hold: true, rate: sp > 5 ? 1.5 : 1, fade: 0.08 }); if (sp <= 5) p.down.pending = 'death'; }
-    bus.emit('ped:hit', { x: p.x, z: p.z, speed: sp, vehicle: v });
+    bus.emit('ped:hit', { x: p.x, z: p.z, speed: sp, vehicle: v, ped: p });
     void ax; void az;
   }
 
@@ -768,7 +794,7 @@ export class Pedestrians {
     let best = null, bs = Infinity;
     const fx = Math.sin(yaw), fz = Math.cos(yaw);
     for (const p of this.peds) {
-      if (p.down) continue;
+      if (p.down || p.who.child) continue;
       const dx = p.x - x, dz = p.z - z, d = hyp(dx, dz);
       if (d > range || d < 0.05) continue;
       const dot = (dx * fx + dz * fz) / d;
@@ -782,7 +808,7 @@ export class Pedestrians {
   // a blow from the player (or anyone at fromX/fromZ): hurts, staggers, knocks down; the victim and the
   // people around react. kind: 'jab' | 'cross' | 'kick'
   damage(p, amount, fromX, fromZ, kind = 'jab') {
-    if (!p || p.down) return false;
+    if (!p || p.down || p.who.child) return false;
     p.hp = (p.hp ?? 100) - amount;
     p.stand = null; p.board = null;
     const dx = p.x - fromX, dz = p.z - fromZ, l = hyp(dx, dz) || 1;
@@ -817,7 +843,7 @@ export class Pedestrians {
   // shot (by the player): a head shot or a second body shot puts them down, falling away from the shot;
   // otherwise they stagger and run. Everyone within earshot scatters.
   shoot(p, dx, dz, head = false) {
-    if (!p || p.down) return false;
+    if (!p || p.down || p.who.child) return false;
     p.hp = (p.hp ?? 100) - (head ? 200 : 55 + this.R() * 15);
     p.stand = null; p.board = null; p.fight = null;
     if (p.hp <= 0) {
@@ -843,7 +869,7 @@ export class Pedestrians {
     const h2 = dx * dx + dz * dz;
     if (h2 < 1e-6) return null;
     for (const p of this.peds) {
-      if (p.down || p.x === 0) continue;
+      if (p.down || p.x === 0 || p.who.child) continue;
       const px = p.x - ox, pz = p.z - oz, t = (px * dx + pz * dz) / h2;
       if (t < 0.3 || t > maxT || (best && t > best.t)) continue;
       const cx = ox + dx * t - p.x, cz = oz + dz * t - p.z;

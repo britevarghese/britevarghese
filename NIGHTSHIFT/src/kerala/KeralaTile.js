@@ -4146,6 +4146,8 @@ export class KeralaTile {
         // a rectangle-ish footprint gets its oriented box; an L, a wedge or a curved terrace gets a thin solid
         // slab along each wall instead (its box would cover the yard and the road beside it)
         const box = this._obb(ring, top), fill = area / (4 * box.hx * box.hz / 0.9216);
+        // (the real churches, temples, mosques, schools and hospitals: where people are off to. life/Life.js)
+        if (kind >= 6 && kind <= 10) (this.landmarks ||= []).push({ cx: box.cx, cz: box.cz, hx: box.hx, hz: box.hz, cos: box.cos, sin: box.sin, angle: box.angle, h: box.h, bld: { kind } });
         if (fill > 0.86 && ring.length <= 6) {
           // a plain box of a building can be walked into: Interiors builds its ground floor on demand
           if (kind !== 5 && kind < 6 && area > 24) {

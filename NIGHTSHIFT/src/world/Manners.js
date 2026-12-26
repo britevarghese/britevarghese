@@ -125,7 +125,7 @@ export class Manners {
       if ((r.gap -= dt) > 0) return true;
       if (r.w && !r.w.done && !r.w.bad && r.gap > -4) return true;
       if (!r.m.includes(r.a) || !r.m.includes(r.b)) { r.w = null; r.told = false; r.gap = 1; return true; }
-      r.lines = (r.w && this.talk.taken(r.w, this._scene(r.a))) || this.talk.lines(r.kind, this.P.rain); r.w = null; r.told = false; r.i = 0; r.left = 0; r.who = null;
+      r.lines = (r.w && this.talk.taken(r.w, this._scene(r.a))) || (this.talk.ml && this.P.life?.on && ['meet', 'walk'].includes(r.kind) ? this.P.life.chat(r.a, r.b, () => this.R())?.map((p) => this.talk._ml(p)) : null) || this.talk.lines(r.kind, this.P.rain); r.w = null; r.told = false; r.i = 0; r.left = 0; r.who = null;
     }
     if ((r.left -= dt) > 0) { this._listen(r); return true; }
     if (r.who) { r.who.talking = false; r.who = null; r.left = 0.25 + this.R() * 0.6; r.i++; if (r.i >= r.lines.length) { r.lines = null; r.rounds++; r.gap = r.kind === 'meet' ? 0.6 : r.kind === 'walk' ? 3 + this.R() * 9 : 4 + this.R() * 12; } return true; }
@@ -304,6 +304,7 @@ export class Manners {
   _scene(p) { const y = this.you || { hour: 12, night: 0 }; return { hour: y.hour, rain: this.P.rain, night: y.night, heat: y.heat, place: y.place, kind: p.stand?.kind === 'indoor' ? y.indoor : p.stand?.kind, trade: p.stand?.trade }; }
   // you stop and talk with them (ui/TalkPanel.js): they turn to you, and stay as long as the two of you are at it
   meet(p, panel) {
+    if (p.who.child && p.mate && !p.mate.who.child) p = p.mate;   // (whoever has the child by the hand answers)
     const you = this.you; if (!p.chat && p.ring?.kind === 'meet') this._part(p.ring); else if (p.ring && p.ring.who === p) { p.ring.who = null; p.ring.lines = null; p.ring.gap = 6; }
     p.chat = { t: 6, say: 0, end: false }; p.hold = true; p.wait = 0; p.saidT = 40; this.look(p, you.x, you.y + 1.6, you.z, 1, 4);
     panel.open(null, { ped: p, on: {

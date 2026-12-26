@@ -91,6 +91,15 @@ the game. Newly found problems go at the end of their section.
   side on be a wall, and bumpers and floor (measured from each model) scrape or hit. `tools/dev/kerb.mjs`: 39 vehicles, 36 ways each
 - [x] "Make sure the damage is realistic": no imported car was ever dented (they have no part called 'body'). Crushed the way they're hit now,
   about half a centimetre for each km/h; rims bend, tyres burst, arms break by how hard the wheel was hit; damage grows with the square of the speed
+- [x] "People should have memory ... each should be unique ... they can do their normal human life ... a family so need to prepare food at home
+  or they have a kid they need to go to school": `src/life`. `Town.js`: the family of each house, made from the house's own place on the
+  map, so always the same; `Day.js`: everybody's day by the hour, by age, work, faith, the weekday and what's going on at home (an exam, a
+  fever, a wedding, somebody coming from the Gulf: each lasts some days and moves on); `Life.js`: they're where that day has them - in the
+  street, at the stall, at the stop, in the kitchen - and go to the real schools, temples, mosques, churches and hospitals of the map;
+  `Memory.js`: what each remembers of you, in the save (500 people at most, small things fading). What they say (`story/Living.js`) is
+  true of them just then. `tools/dev/lives.mjs` checks all of it, through a day and after the game's been closed and opened
+- [x] No children: they can't be hurt by anything (`who.child`), and are only about at a child's hours
+- [ ] Autos' and KSRTC drivers are still made up as they come; people don't visit each other's houses by name; nobody ages or marries for good
 - [ ] Other people's cars aren't crushed (they're drawn many at once from one shape); a tyre stands a few cm over the grass just beside a road
 - [ ] A long shirt bulges a little behind at a full run; passers-by don't put each foot on its own ground as you do; nobody but you climbs
 - [ ] Still a game's people, not photographs: the faces are 512-pixel pictures on about 1,300 points, cloth has no folds of its

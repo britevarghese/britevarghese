@@ -1,3 +1,12 @@
+## 1.6.0
+
+- **Everybody has a life.** Each house in Kerala has its family: names, ages, jobs, children, grandparents, somebody in the Gulf. The same people live there every day.
+- **They live it by the clock.** They cook at dawn, walk the children to the real school nearby, go to work, shop, pray, have tea, fetch the children, make supper and sleep. You see them come out at their own doors and gates, and go in where they were going.
+- **They remember you,** each on their own, kept in your save. Tell someone your name, help them, or knock them down, and they'll know you tomorrow. Their family will too.
+- **Ask them anything about their life:** where they're off to, their children, yesterday, what's next, the news at home. What they say is what they're really doing.
+- **Go into a house** and its own family is there: whoever cooks is cooking, and at night they're asleep.
+- **Children,** in school uniform with their bags. Nothing in the game can hurt a child.
+
 ## 1.5.1
 
 - **Clothes flow.** Mundus, sarees, kurtas and hair no longer shake: they swing smoothly, spread with the stride, and fall straight when people stop.

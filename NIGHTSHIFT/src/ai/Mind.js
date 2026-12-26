@@ -7,6 +7,7 @@ import { Ear, latin, sound } from './Ear.js';
 import { LIFE } from '../story/Lives.js';
 import { ANY, FOLK, LIFE_OF, NAME_ML, SAY, TURNS } from '../story/Folk.js';
 import { VOICES, STREET, TRADE, DANGER, DANGER_SAY, about } from '../story/Voices.js';
+import { living } from '../story/Living.js';
 
 const any = (L) => L[Math.floor(Math.random() * L.length)], clamp = (x, a, b) => Math.max(a, Math.min(b, x)), isMl = (s) => /[\u0d00-\u0d7f]/.test(s);
 // what each thing you say does to how they feel [mood, trust], and what goes with their answer [mood shown, hands]
@@ -51,10 +52,15 @@ export function lifeOf(who) {
 
 // what belongs to one of them only: the lorry, the dog, the wife's name. Said to them, that's what it's about
 const OWN = { leena: { 'token|queue|ക്യൂ|ടോക്കൺ': 'parents', 'chess|ചെസ്സ്': 'sport', 'muscat|മസ്കറ്റ്|insurance|ഇൻഷുറൻസ്': 'gulf', 'obituar|ചരമ': 'sleep' }, babu: { 'prema|പ്രേമ': 'marry', 'benz|bharat|ബെൻസ്|ഭാരത്': 'animal', 'paint|പെയിന്റ്|board|ബോർഡ്': 'dream' }, firoz: { 'ramla|റംല': 'marry', 'sharjah|ഷാർജ': 'past', 'maths|കണക്ക്|ulcer|അൾസർ': 'fear' }, sajan: { 'bullet|ബുള്ളറ്റ്': 'car', 'kunhiraman|കുഞ്ഞിരാമൻ': 'parents', 'gulikan|ഗുളികൻ|chenda|ചെണ്ട|drum': 'festival', 'tower|ടവർ': 'past', 'porotta|പൊറോട്ട': 'food' }, anitha: { 'husband|ഭർത്താവ്|ernakulam|എറണാകുള': 'marry', 'swift|സ്വിഫ്റ്റ്|brezza': 'car', 'pappad\\w*|പപ്പടം': 'past' }, rajan: { 'lakshmi|ലക്ഷ്മി': 'past', 'eyes?\\b|കണ്ണ്|night|രാത്രി': 'fear', 'sand|മണൽ|river|പുഴ': 'wrong' }, shibu: { 'skyline|സ്കൈലൈൻ': 'car', 'talap|തളാപ്പ്|clutch|ക്ലച്ച്': 'race', 'senna|സെന്ന|f1': 'sport', 'loan|ലോൺ|emi': 'secret' }, nandini: { 'transfer|സ്ഥലംമാറ്റ': 'past', 'resign|രാജി': 'leave', 'thrissur|തൃശ്ശൂർ|pooram|പൂരം': 'festival' }, unni: { 'radio|റേഡിയോ|ice plant|forty days|നാൽപ്പത്': 'past', 'college|കോളേജ്': 'dream' }, biju: { 'ten rupee|പത്ത് രൂപ': 'secret' } };
+// what somebody in the street has lived, by what they're asked about (story/Living.js)
+const LIVED = { family: 'kin', child: 'child', doing: 'doing', plans: 'plans', yesterday: 'yesterday', news: 'house', food: 'cook', robot: 'human', home: 'home', marry: 'marry', job: 'job', work: null };
+// (what they've said already is kept in the save by a short mark of it, not word by word)
+const mark = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = (Math.imul(h, 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
 export class Mind {
   // who: one of the story's people, or null and ped: somebody in the street. w: what's kept of you (trust, what they know,
   // what they've said). ctx(): the hour, the rain, the police... ; done, flags: the story so far
-  constructor({ who = null, ped = null, w, ctx, done = {}, flags = {}, trust = null }) {
+  constructor({ who = null, ped = null, w, ctx, done = {}, flags = {}, trust = null, live = null }) {
+    this.live = live; this.sk = ped ? mark : (s) => s;
     this.who = who; this.ped = ped; this.w = w; this.ctx = ctx; this.done = done; this.flags = flags; this._trust = trust || ((by) => { w.trust = clamp((w.trust || 0) + by, -100, 100); });
     w.said ||= {}; w.know ||= {}; this.mood = clamp((w.mood || 0) * 0.5, -1, 1); this.topic = null; this.pending = null; this.n = 0; this.gave = {}; this.asked = 0; this.quiet = 0; this.used = [];
     if (ped) { const p = ped.who; this.life = lifeOf(p); this.tags = [p.age < 28 ? 'y' : p.age > 62 ? 'o' : '', p.sex === 'f' ? 'f' : 'm', p.temper < 0.16 ? 'r' : ''].filter(Boolean); }
@@ -67,9 +73,11 @@ export class Mind {
       const V = VOICES[this.who], own = (LIFE[this.who]?.lines[k] || []).filter(can); L = [...old(V, k === 'job' ? 'work' : k), ...own.filter((l) => l.min <= T)]; shut = own.some((l) => l.min > T);
       if (!L.length && k === 'work') L = old(V, 'work');
     } else {
+      // (their own life first, and what it is just now: life/Life.js. Of what's said for anybody, only what fits with it)
+      const T = this.live?.(), true_ = T && LIVED[k] ? living(LIVED[k], T).map((l) => ({ say: l.say, min: -999, done: [], not: [], tag: null })) : []; if (true_.length && ['family', 'child', 'doing', 'plans', 'yesterday', 'robot', 'marry'].includes(k) || (T && k === 'job' && true_.length)) return { L: true_, shut: false }; if (T && k === 'parents' && T.has('o') === false && T.has('child')) return { L: living('kin', T).map((l) => ({ say: l.say, min: -999, done: [], not: [], tag: null })), shut: false };
       const own = (FOLK.lines[k] || []).filter((l) => !l.tag || this.tags.includes(l.tag)), mine = own.filter((l) => l.tag), p = this.ped.who; L = mine.length && (mine.some((l) => l.tag === 'r') || k !== 'joke') ? [...mine, ...own.filter((l) => !l.tag)] : own;
       if (k === 'job' || k === 'who') { const t = TRADE[p.job]; if (t) { const say = k === 'who' ? [`ഞാൻ ${NAME_ML[p.name] || p.name}. ${t[0]}`, `I'm ${p.name}. ${t[1]}`] : t; if (k === 'who') { const i = `ഞാൻ ${NAME_ML[p.name] || p.name}.`; say.k = [[i, i, `I'm ${p.name}.`], [t[0], ...t]]; } L = [{ say, min: -999, done: [], not: [] }]; } }
-      const S = { how: 'how', thanks: 'thanks', sorry: 'sorry', rude: 'rude', bye: 'bye', place: 'place', news: 'news', police: 'police', hi: 'hi' }[k]; if (S) L = [...L, ...old(STREET, S)]; if (!this.shuf) this.shuf = (p.seed ?? 0) % 7; if (L.length > 1 && !mine.length) L = [...L.slice(this.shuf % L.length), ...L.slice(0, this.shuf % L.length)];
+      const S = { how: 'how', thanks: 'thanks', sorry: 'sorry', rude: 'rude', bye: 'bye', place: 'place', news: 'news', police: 'police', hi: 'hi' }[k]; if (S) L = [...L, ...old(STREET, S)]; if (!this.shuf) this.shuf = (p.seed ?? 0) % 7; if (L.length > 1 && !mine.length) L = [...L.slice(this.shuf % L.length), ...L.slice(0, this.shuf % L.length)]; if (true_.length) L = [...true_, ...(k === 'home' ? [] : L)];
     }
     return { L, shut };
   }
@@ -81,9 +89,9 @@ export class Mind {
   }
   // their next line on a subject. null: none left
   next(k, fresh = true) {
-    const { L, shut } = this.bank(k); let i = L.findIndex((l) => !(this.w.said[l.say[1]] > 0)); if (i < 0 && !fresh) return null;
+    const { L, shut } = this.bank(k); let i = L.findIndex((l) => !(this.w.said[this.sk(l.say[1])] > 0)); if (i < 0 && !fresh) return null;
     if (i < 0) { const here = L.filter((l) => !this.used.includes(l.say[1])); if (!here.length) return shut && !this.gave.closed ? ((this.gave.closed = 1), { say: any(TURNS.closed), shut: true }) : null; i = L.indexOf(any(here)); }
-    const l = L[i]; this.w.said[l.say[1]] = 1; this.used.push(l.say[1]); return { say: l.say.k ? l.say : this.fill(l.say), more: L.some((q) => !(this.w.said[q.say[1]] > 0)) || shut };
+    const l = L[i]; this.w.said[this.sk(l.say[1])] = 1; this.used.push(l.say[1]); return { say: l.say.k ? l.say : this.fill(l.say), more: L.some((q) => !(this.w.said[this.sk(q.say[1])] > 0)) || shut };
   }
 
   // ---- understanding
@@ -133,7 +141,7 @@ export class Mind {
     if (!opt.leave && !opt.suggest && this.n > 1 && this.n - this.asked > 2 && !bad && say[1].length < 150 && !/\?\s*$/.test(say[1]) && Math.random() < 0.5) { const q = this._ask(); if (q) { say[0] += ` ${q.say[0]}`; say[1] += ` ${q.say[1]}`; say.k.push([q.say[0], ...q.say]); this.asked = this.n; this.pending = q; opt.suggest = [SAY.yes, SAY.no]; } }
     return this._out(say, main, opt);
   }
-  _ask() { const A = (this.who ? LIFE[this.who]?.asks : FOLK.asks) || [], L = A.filter((a) => a.min <= (this.w.trust || 0) && (!a.tag || this.tags?.includes(a.tag)) && !this.w.said[a.say[1]]); if (!L.length) return null; const a = any(L); this.w.said[a.say[1]] = 1; return a; }
+  _ask() { const A = (this.who ? LIFE[this.who]?.asks : FOLK.asks) || [], L = A.filter((a) => a.min <= (this.w.trust || 0) && (!a.tag || this.tags?.includes(a.tag)) && !this.w.said[this.sk(a.say[1])]); if (!L.length) return null; const a = any(L); this.w.said[this.sk(a.say[1])] = 1; return a; }
   _yesno(text, top, P) {
     // (plainly about something else: it's no answer)
     if (top.p > 0.6 && !ANSWER.has(top.is)) return null;
@@ -163,7 +171,7 @@ export class Mind {
   // what you might say next: more on this, then what they've most to tell about and you haven't asked
   _offer(is, more) {
     const out = []; if (this.w.hurt) out.push('sorry'); if (more) out.push(any(['why', 'more', 'really']));
-    const own = this.who ? Object.keys(LIFE[this.who]?.lines || {}).filter((k) => SAY[k] && k !== is) : ['family', 'home', 'dream', 'fear', 'news', 'place', 'food', 'past', 'weather', 'festival', 'bank', 'advice', 'joke', 'song', 'gulf', 'sport', 'job', 'age', 'film', 'animal'], left = own.filter((k) => !(this.gave[`o${k}`]) && !['rude', 'threat', 'sex', 'love', 'bye', 'sorry', 'yes', 'no', 'gun', 'lie', 'robot', 'drink', 'lend', 'sad', 'scared', 'happy', 'praise', 'politics'].includes(k) && this.bank(k).L.some((l) => !(this.w.said[l.say[1]] > 0)) && (k !== 'traitor' && k !== 'photo' || (this.done.kl_biju && !this.done.kl_father)));
+    const own = this.who ? Object.keys(LIFE[this.who]?.lines || {}).filter((k) => SAY[k] && k !== is) : [...(this.live?.() ? ['doing', 'plans', 'yesterday', ...(this.live().has('nokids') ? [] : ['child'])] : []), 'family', 'home', 'dream', 'fear', 'news', 'place', 'food', 'past', 'weather', 'festival', 'bank', 'advice', 'joke', 'song', 'gulf', 'sport', 'job', 'age', 'film', 'animal'], left = own.filter((k) => !(this.gave[`o${k}`]) && !['rude', 'threat', 'sex', 'love', 'bye', 'sorry', 'yes', 'no', 'gun', 'lie', 'robot', 'drink', 'lend', 'sad', 'scared', 'happy', 'praise', 'politics'].includes(k) && this.bank(k).L.some((l) => !(this.w.said[this.sk(l.say[1])] > 0)) && (k !== 'traitor' && k !== 'photo' || (this.done.kl_biju && !this.done.kl_father)));
     while (out.length < 2 && left.length) { const k = left.splice(Math.floor(Math.random() * left.length), 1)[0]; out.push(k); this.gave[`o${k}`] = 1; } out.push(this.n > 3 || !left.length ? 'bye' : left.length ? any(left) : 'bye'); return [...new Set(out)].slice(0, 3).map((k) => SAY[k]);
   }
   _out(say, is, { more = false, leave = false, mood = null, gesture = null, suggest = null } = {}) {
@@ -172,4 +180,4 @@ export class Mind {
   }
 }
 // how alike two things to say are, in what they mean (0..1): which of the answers offered is nearest to what was typed
-export function alike(a, b) { const A = Ear.hear(a, 78), B = new Map(Ear.hear(b, 78).map((m) => [m.is, m.p])); let d = 0, x = 0, y = 0; for (const m of A) { const q = B.get(m.is) || 0; d += m.p * q; x += m.p * m.p; y += q * q; } return x && y ? d / Math.sqrt(x * y) : 0; }
+export function alike(a, b) { const A = Ear.hear(a, 99), B = new Map(Ear.hear(b, 99).map((m) => [m.is, m.p])); let d = 0, x = 0, y = 0; for (const m of A) { const q = B.get(m.is) || 0; d += m.p * q; x += m.p * m.p; y += q * q; } return x && y ? d / Math.sqrt(x * y) : 0; }

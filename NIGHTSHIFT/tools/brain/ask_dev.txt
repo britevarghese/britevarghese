@@ -207,3 +207,16 @@ else: ആനയ്ക്ക് എത്ര കാലുണ്ട്
 else: the fridge is making ice cubes
 else: jksdfh sdkjfh
 else: capital of Germany
+doing: ഇത്ര രാവിലെ എങ്ങോട്ടാ പോകുന്നത്
+doing: engottaa ithra dhruthiyil
+doing: so where are you heading now
+doing: what are you doing out here
+plans|doing: ഇനി എന്തൊക്കെയാ പരിപാടി
+plans: innu vaikunneram entha plan
+plans: what will you do after this
+child: മക്കളൊക്കെ എന്ത് ചെയ്യുന്നു
+child: ethra kuttikala ningalkku
+child|family: how's your daughter doing at school
+yesterday: ഇന്നലെ എവിടെയായിരുന്നു നിങ്ങൾ
+yesterday: innale entha cheythathu
+yesterday: how did yesterday go

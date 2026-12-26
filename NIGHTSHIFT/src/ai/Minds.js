@@ -7,6 +7,7 @@ import { Ear } from './Ear.js';
 import { Mind, alike } from './Mind.js';
 import { jobOf } from '../world/StreetTalk.js';
 import { bus } from '../core/EventBus.js';
+import { living } from '../story/Living.js';
 
 const any = (L) => L[Math.floor(Math.random() * L.length)], clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 // whom you know, once this mission is behind you
@@ -59,10 +60,10 @@ export class Minds {
 export class Talk {
   constructor(M, who, { scene = null, call = false, ped = null } = {}) {
     this.M = M; this.who = who; this.scene = scene; this.call = call; this.ped = ped; this.n = 0; this.turned = 0; this.told = false; this.tree = scene ? TALKS[scene] : null; this.at = 'start';
-    // (somebody in the street is remembered for as long as they're about)
-    const w = this.w = ped ? (ped.who.mind ||= { trust: 0, talks: 0, said: {}, know: {} }) : M.who(who);
+    // (somebody in the street has a home, a day and a memory of their own, kept in the save: life/Life.js)
+    const life = ped && M.game.life?.on && ped.who.mine ? M.game.life : null; this.life = life; const w = this.w = ped ? (life?.mind(ped.who) || (ped.who.mind ||= { trust: 0, talks: 0, said: {}, know: {} })) : M.who(who);
     if (ped) { if (ped.keeps && !ped.who.job) ped.who.job = 'stall'; jobOf(ped.who, false); }
-    this.mind = new Mind({ who: ped ? null : who, ped, w, ctx: () => M.now(), done: M.done, flags: M.flags, trust: (by) => this._trust(by) });
+    this.mind = new Mind({ who: ped ? null : who, ped, w, ctx: () => M.now(), done: M.done, flags: M.flags, trust: (by) => this._trust(by), live: life ? () => life.tags(ped.who) : null });
     this.mind.tell = (friend, whom) => { if (M.knows(friend) && M.knows(whom)) { const f = M.who(friend); f.heard = whom; f.trust = clamp(f.trust - 2, -100, 100); } };
   }
   get rude() { return this.w.wronged || 0; }
@@ -85,7 +86,17 @@ export class Talk {
     }
     const q = this.ped.who, k = this.ped.stand?.kind, rude = q.temper < 0.16, met = q.met; q.met = true;
     if (r) return this._line(r[0], { suggest: this.mind.pending ? [SAY.yes, SAY.no] : open('street'), mood: r[1].mood || 'wary', gesture: now.armed ? 'handsup' : 'none' });
-    if (met) return this._line(any(STREET.again), { suggest: this.mind._offer('hi', false), mood: 'warm' });
+    if (met && !this.life) return this._line(any(STREET.again), { suggest: this.mind._offer('hi', false), mood: 'warm' });
+    // a child by themselves: a word, and on their way
+    if (this.life && q.child) { const p = any(living('hi', this.life.tags(q)).filter((l) => l.need.includes('child')))?.say || living('doing', this.life.tags(q))[0]?.say; if (p) return this._line(p, { leave: true, mood: 'warm', gesture: 'wave' }); }
+    // what's between you comes first; then what they're at
+    if (this.life) {
+      const T = this.life.tags(q), m = this.life.first(q), one = (k, S) => living(k, S)[0]?.say; let p = null, mood = 'calm', gesture = 'none';
+      if (m) { const own = m.own ? 'own' : 'kin', K = ['hit', 'ran', 'shot'].includes(m.k) ? living('mem', new Set([m.k, own])) : m.own ? living('mem', new Set([m.k])) : []; p = K[0]?.say; if (p) { const bad = !['helped', 'lift', 'sorry', 'paid'].includes(m.k); mood = ['crash', 'gun', 'rude'].includes(m.k) ? 'wary' : bad ? 'angry' : 'warm'; gesture = bad ? 'annoyed' : 'nod'; if (bad && !['crash', 'gun'].includes(m.k)) { this.w.hurt = true; this.mind.mood = -0.42; } this.w.ev.forEach((e) => { if (e[0] === m.k && !bad) e[1] -= 60; }); } }
+      if (!p && w.talks > 1) { T.add('known'); const L = living('hi', T).filter((l) => l.need.includes('known')); p = L.length ? any(L).say : null; mood = 'warm'; gesture = 'wave'; }
+      if (!p && !rude) { const L = living('hi', T).filter((l) => !l.need.includes('known')); if (L.length) { p = L[0].say; gesture = q.age > 40 ? 'namaste' : 'wave'; } }
+      if (p) return this._line(p, { suggest: this.w.hurt ? [SAY.sorry, SAY.how, SAY.bye] : [SAY.doing, any([SAY.family, SAY.plans, SAY.how]), SAY.who], mood, gesture });
+    }
     const set = rude ? 'hi_rude' : k === 'indoor' ? (M.game.peds.manners.you.indoor === 'home' ? 'home' : 'shop') : STREET[k] && Math.random() < 0.8 ? k : now.rain > 0.3 ? 'rain' : now.hour > 21 || now.hour < 4 ? 'night' : q.age > 63 ? 'hi_old' : q.age < 25 ? 'hi_young' : 'hi';
     return this._line(any(STREET[set]), { suggest: open('street'), gesture: rude ? 'annoyed' : q.age > 40 ? 'namaste' : 'wave' });
   }
@@ -102,6 +113,7 @@ export class Talk {
       const r = this.mind.reply(said); return this._heard({ ...r, leave: false, suggest: N.opts.map(([l, go]) => ({ ml: l[0], en: l[1], to: go })) });
     }
     if (N && to && this.tree[to]) return this._node(to);
-    return this._heard(this.mind.reply(said));
+    const r = this.mind.reply(said); if (this.life) { const q = this.ped.who, k = this.mind.gave || {}; for (const [is, as] of [['threat', 'threat'], ['rude', 'rude'], ['sex', 'rude'], ['sorry', 'sorry']]) if (k[is] && !this[`_n${is}`]) { this[`_n${is}`] = true; this.life.note(q, as); } if (!this._nt) { this._nt = true; this.life.note(q, 'talk'); } }
+    return this._heard(r);
   }
 }

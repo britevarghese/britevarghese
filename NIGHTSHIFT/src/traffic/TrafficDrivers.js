@@ -102,13 +102,16 @@ export class TrafficDrivers {
     let P = this.who.get(c);
     if (!P) {
       const work = /auto|lorry|truck|bus|ksrtc/.test(c.type);
-      P = this.game.humans.someone({ sex: c.drv?.sex ?? (!work && Math.random() < 0.16 ? 'f' : 'm'), age: c.drv?.age, outfit: c.type === 'auto' || c.type === 'ksrtc' ? KHAKI : null });
+      // (in Kerala somebody with a home and a family too, unless they're in a driver's khaki: life/Life.js)
+      const life = this.game.life?.on && c.type !== 'auto' && c.type !== 'ksrtc' ? this.game.life : null, T = life?.stranger({ sex: c.drv?.sex ?? (!work && Math.random() < 0.16 ? 'f' : 'm'), age: c.drv?.age });
+      if (T) { P = life.look(T.p); life.about.set(T.p.id, { trip: T, driver: true }); this.game.humans.census.add(P); }
+      else P = this.game.humans.someone({ sex: c.drv?.sex ?? (!work && Math.random() < 0.16 ? 'f' : 'm'), age: c.drv?.age, outfit: c.type === 'auto' || c.type === 'ksrtc' ? KHAKI : null });
       this.who.set(c, P);
     }
     return P;
   }
   // (thrown out of it by a car thief: on foot from now on)
-  leave(c) { const P = this.who.get(c); this.who.delete(c); return P || null; }
+  leave(c) { const P = this.who.get(c), life = this.game.life, m = P?.mine; this.who.delete(c); if (m) { life.about.delete(m.id); life.robbed(m); } return P || null; }
   // their character: an idle one dressed as them, or a new one (null while their face is still being painted)
   _take(c) {
     const H = this.game.humans, P = this.driverOf(c);
@@ -146,7 +149,7 @@ export class TrafficDrivers {
     this._fr = (this._fr || 0) + 1;
     for (const [c, h] of this.on) if (!keep.has(c)) { this._put(h); this.on.delete(c); }
     // (cars gone from the road: their drivers with them)
-    if (H && this._fr % 90 === 0 && this.who.size) { const here = new Set(cars); for (const [c, P] of this.who) if (!here.has(c)) { this.who.delete(c); H.census.gone(P); } }
+    if (H && this._fr % 90 === 0 && this.who.size) { const here = new Set(cars); for (const [c, P] of this.who) if (!here.has(c)) { this.who.delete(c); H.census.gone(P); if (P.mine && this.game.life?.about.get(P.mine.id)?.driver) this.game.life.about.delete(P.mine.id); } }
     let made = 0;
     for (const c of want) {
       let h = this.on.get(c);

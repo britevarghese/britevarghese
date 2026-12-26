@@ -165,7 +165,7 @@ export function addGate(tile, D, g, ue, un, r, sq, room = 9) {
   const y = tile.heightAt(g[0], g[1]) - 0.05, x = -g[0], z = g[1], f = (k) => (r * k) % 1, sheet = f(17) < 0.4 ? 'gate2' : 'gate', tint = f(41);
   _X.set(-ue, 0, un); _Z.set(-un, 0, -ue);
   const m = new THREE.Matrix4().makeBasis(_X, _Y, _Z).setPosition(x, y, z); if (m.determinant() < 0) { _X.negate(); m.makeBasis(_X, _Y, _Z).setPosition(x, y, z); }
-  D.props.post.push([m, sq]); D.tint.post.push(f(29));
+  D.props.post.push([m, sq]); D.tint.post.push(f(29)); (tile.gateways ||= []).push({ x: -tile.E0 + x, z: tile.N0 + z, nx: _Z.x, nz: _Z.z });   // (the way in and out: life/Life.js)
   const solid = (px, pz, hx, hz, a, h) => { const k = { cx: -tile.E0 + px, cz: tile.N0 + pz, hx, hz, cos: Math.cos(a), sin: Math.sin(a), angle: a, h: y + h, kind: 'barrier', gate: true, minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 }; tile.colliders.push(k); return k; };
   const count = D.gateN ||= { gate: new Uint32Array(16), gate2: new Uint32Array(16) };
   const shut = r > 0.8, one = r > 0.62;

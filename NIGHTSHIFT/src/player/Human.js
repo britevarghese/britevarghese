@@ -10,6 +10,7 @@ import { AssetManager, modelUrl } from '../assets/AssetManager.js';
 import { clamp, lerp } from '../core/util.js';
 import { Wardrobe, Census, person, castPerson } from './People.js';
 import { giveJaw } from './Jaw.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const _p = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _k = new THREE.Vector3();
 const _q = new THREE.Quaternion(), _qp = new THREE.Quaternion(), _qd = new THREE.Quaternion();
@@ -56,6 +57,8 @@ function colourAt(o, at) {
 // Loads the people models listed in the manifest (low priority, after the city is up).
 // Everybody met in the street, in a car, behind a counter is put together there and then, and no two are the same
 // (People.js); the whole models are the player and the story's own characters
+// a school bag: a soft box with a pocket and two straps
+let _bag = null; const BAG = () => (_bag ||= (() => { const b = (x, y, z, X, Y, Z) => { const g = new THREE.BoxGeometry(x, y, z, 3, 4, 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const u = p.getX(i) / x * 2, v = p.getY(i) / y * 2, w = p.getZ(i) / z * 2, k = 1 - 0.1 * (u * u * v * v + v * v * w * w + u * u * w * w); p.setXYZ(i, p.getX(i) * k + X, p.getY(i) * k + Y, p.getZ(i) * k + Z); } g.computeVertexNormals(); return g; }; return mergeGeometries([b(0.25, 0.32, 0.12, 0, 0, 0), b(0.19, 0.13, 0.045, 0, -0.07, -0.075), b(0.03, 0.27, 0.012, 0.07, 0.02, 0.192), b(0.03, 0.27, 0.012, -0.07, 0.02, 0.192), b(0.03, 0.014, 0.16, 0.07, 0.155, 0.115), b(0.03, 0.014, 0.16, -0.07, 0.155, 0.115)]); })());
 export class HumanLibrary {
   // Kerala: the player's own look first, then the Kerala crowd instead of the city set
   constructor(assets, manifest, { kerala = false } = {}) {
@@ -338,8 +341,14 @@ export class Human {
     for (const m of ['hipH', 'standH', 'thigh', 'shin', 'upper', 'fore', 'ankleH', 'hipW']) this[m] *= k;
     this.person = who; this.worn = this.wardrobe.dress(who, this.skeleton, this.shadow); this.root.add(...this.worn.meshes); this.sway?.wear(who, this.worn.meshes);
     this.speedS = 0; this.lean = 0;
-    this.eyes = this.gest = null; this.lookA = this.lookP = 0; if (this.prop) this.prop.visible = false;
+    this.eyes = this.gest = null; this.lookA = this.lookP = 0; if (this.prop) this.prop.visible = false; this._small();
     return true;
+  }
+  // a child's head is a quarter bigger for its body than a grown-up's, less as they grow; and the bag they carry to school
+  _small() {
+    const w = this.person, H = this.B.Head, S = this.B.Spine2; if (!H || !w) return; const k = w.child ? 1.3 - Math.min(16, w.child) * 0.014 : 1; if (this._headK !== k) { H.scale.setScalar(k); this._headK = k; }
+    if (this.bag) { this.bag.removeFromParent(); this.bag = null; } if (!w.bag || !S) return;
+    const m = new THREE.Mesh(BAG(), new THREE.MeshStandardMaterial({ color: w.bag, roughness: 0.85 })); this.root.updateWorldMatrix(true, true); const s = 1 / S.getWorldScale(_p).x, q = w.height / 1.2; m.scale.setScalar(s * q); m.castShadow = this.shadow; const up = this.root.getWorldQuaternion(new THREE.Quaternion()), at = S.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(up); m.quaternion.copy(at); m.position.set(0, -0.02, -0.135).multiplyScalar(s * q).applyQuaternion(at); S.add(m); this.bag = m;
   }
   // (what they wore, and its pictures on the graphics card, let go)
   strip() { if (this.worn) { this.wardrobe.undress(this.worn); this.worn = null; } }

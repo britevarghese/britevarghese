@@ -75,7 +75,8 @@ export class Voice {
   // the list of what's been spoken (undefined till it's come, null if there's none)
   load() { return (this._load ||= fetch(`${DIR}index.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((I) => (this.index = I))); }
   // whose voices to look for a line in: one of the cast's own, or the street's (the younger first or the older)
-  static whose({ who = null, sex = 'm', age = 40 } = {}) { if (who) return [who]; const s = sex === 'f' ? 'f' : 'm', a = age < 45 ? 1 : 2; return [`${s}${a}`, `${s}${3 - a}`]; }
+  static whose({ who = null, sex = 'm', age = 40 } = {}) { if (who) return [who]; const s = sex === 'f' || age < 12 ? 'f' : 'm', a = age < 45 ? 1 : 2;   // (a small child's is a light one, boy or girl)
+    return [`${s}${a}`, `${s}${3 - a}`]; }
   find(text, voices) { const I = this.index; if (!I || !text) return null; const k = key(text); for (const v of voices) { const l = I[v]?.lines[k]; if (l) return { id: `${v}|${k}`, file: I[v].file, from: l[0], len: l[1], ends: l.slice(2).map((x) => x / 100), secs: l[l.length - 1] / 100 }; } return null; }
   // how long somebody takes to say it
   secs(parts, o) { const s = new Speech(this, parts, { ...o, voice: o.voice || Voice.whose(o) }); return s.cues ? s.secs : null; }
@@ -92,7 +93,7 @@ export class Voice {
   // parts: [[as it was spoken, Malayalam, English], ...]. who: one of the cast, or { sex, age, seed } of somebody in the street;
   // name, color: for the subtitle; phone; at(): where they are; mouth(): their body (player/Human.js), its lips moved with it; how: 2 to you, 1 aloud, 0.5 to each other. -> a Speech
   say(parts, o = {}) {
-    this.load(); const street = !!o.at, q = { how: 2, ...o, voice: Voice.whose(o) }, M = MOODS[o.mood]; if (!o.who) q.rate = (0.95 + (hash(o.seed ?? o.name) % 100) / 1000) * (o.age > 68 ? 0.95 : 1); if (o.how < 1 && !o.onair) q.loud = 0.8; if (M) { q.rate = (q.rate || 1) * M[0]; q.loud = (q.loud ?? 1) * M[1]; }
+    this.load(); const street = !!o.at, q = { how: 2, ...o, voice: Voice.whose(o) }, M = MOODS[o.mood]; if (!o.who) q.rate = (0.95 + (hash(o.seed ?? o.name) % 100) / 1000) * (o.age > 68 ? 0.95 : o.age < 16 ? 1.3 - o.age * 0.014 : 1); if (o.how < 1 && !o.onair) q.loud = 0.8; if (M) { q.rate = (q.rate || 1) * M[0]; q.loud = (q.loud ?? 1) * M[1]; }
     const s = new Speech(this, parts, q); if (o.onair) { this.air?.stop(); this.air = s; return s; } if (!street) { this.main?.stop(); this.main = s; } else { this.street = this.street.filter((x) => { if (x.o.id === undefined || x.o.id !== o.id) return true; x.stop(); return false; }); if (this.street.length > 2) { const w = this.street.reduce((a, b) => (b.o.how < a.o.how ? b : a)); if (w.o.how <= q.how) { w.stop(); this.street = this.street.filter((x) => x !== w); } } this.street.push(s); }
     if (!parts.some((p) => p[1])) this._device(parts.map((p) => p[2]).join(' '), o); return s;
   }

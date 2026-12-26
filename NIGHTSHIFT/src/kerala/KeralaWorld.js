@@ -134,7 +134,7 @@ export class KeralaWorld {
       inTunnel: () => false,
       roadAt: () => null,
       offRoad: (x, z) => W.offRoad(x, z),
-      pedSegment: (focus, R) => W.pedSegment(focus, R),
+      pedSegment: (focus, R) => W.pedSegment(focus, R), pedNear: (x, z, most, n) => W.pedNear(x, z, most, n),
       standSpots: (x, z, r) => W.standSpots(x, z, r),
       onCarriageway: (x, z, m) => W.onCarriageway(x, z, m),
       offCarriageway: (x, z, m) => W.offCarriageway(x, z, m),
@@ -739,6 +739,13 @@ export class KeralaWorld {
       if (g && this.pedWalkClear(g)) { const h = this._pedTrim(g, R() < 0.5); if (h) return h; }
     }
     return null;
+  }
+
+  // the walks along the roads nearest to (x, z), the nearest first: [{ g, x, z, d }...] (for somebody coming out at their door)
+  pedNear(x, z, most = 45, n = 4) {
+    const L = []; for (const l of this.lanes.lanesNear(x, z, 0, most + 20)) { if (l.edge.cls < 3 || l.edge.cls > 7 || l.laneIndex !== 0 || l.pts.length < 2) continue; let bi = -1, bd = most + 6; for (let i = 0; i < l.pts.length - 1; i++) { const a = l.pts[i], b = l.pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], u = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))), d = hyp(a[0] + dx * u - x, a[1] + dz * u - z); if (d < bd) { bd = d; bi = i; } } if (bi >= 0) L.push([bd, l, bi]); }
+    L.sort((a, b) => a[0] - b[0]); const out = []; for (const [, l, i] of L.slice(0, 6)) { let g = this._pedSegAt(l, i); g = g && this._pedTrim(g, true); if (!g) continue; const dx = g.bx - g.ax, dz = g.bz - g.az, q = dx * dx + dz * dz; if (q < 9) continue; const u = Math.max(0.04, Math.min(0.96, ((x - g.ax) * dx + (z - g.az) * dz) / q)), X = g.ax + dx * u, Z = g.az + dz * u, d = hyp(X - x, Z - z); if (d < most) out.push({ g, x: X, z: Z, d }); }
+    return out.sort((a, b) => a.d - b.d).slice(0, n);
   }
 
   // a walk along the road's edge (a pedSegment) that stays off every carriageway

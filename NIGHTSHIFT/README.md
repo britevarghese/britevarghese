@@ -129,6 +129,9 @@ controller, what to check when nothing appears, and a report to copy.
   inside the game, in the page, with nothing to install, no key and no service: a small trained network understands what you
   mean; what they answer comes from the life they've been given, how far they trust you, the mood you've put them in and
   what they remember of you. They ask things back, take offence, forgive, tell their friends, and ring you now and then.
+- **Lives:** every house has its own family, always the same one, and each of them a day of their own by the clock: cooking, the walk to school,
+  work, the market, prayers, tea, homework, bed. They remember what passes between you, each in your save, and tell their families
+  (`src/life`). Children can't be hurt by anything in the game
 - **Voices:** everybody speaks aloud, in Malayalam, each of the story's people in a voice of their own, with their mouth moving
   and one small subtitle, a phrase at a time, exactly as long as it's being said. On the phone they sound like a phone; in the
   street they're heard from where they stand. *Settings > Gameplay* turns voices or subtitles off or changes the subtitles'
@@ -265,6 +268,7 @@ src/audio/Voice.js        people speaking: the recorded lines, played and subtit
 src/audio/RadioHost.js    who talks on the air, and when; src/story/Radio.js: what they say
 src/player/Jaw.js         the bone their mouths open with
 src/core/SaveFile.js      progress to a file and back
+src/life/                 who lives where, how their days go, what they remember
 tools/voice/              what's said by whom, and how it was spoken (its own README)
 desktop/                  the Windows app (Electron): its own README
 tools/brand/              the name's logo and icons, drawn by logo.py and icons.mjs

@@ -697,3 +697,39 @@
 {ശരി|സെരി|ആ ശരി|ശരി ശരി|ഓക്കേ ശരി}{|.|..}
 == fear
 {എന്താ|} {ഇങ്ങനെ ടെൻഷൻ|ഇത്ര ടെൻഷൻ|ടെൻഷനടിച്ചിരിക്കുന്നത്|ഒരു ടെൻഷൻ|മുഖം വാടിയിരിക്കുന്നല്ലോ}
+# ---- about the life they're living just now
+== doing
+{എങ്ങോട്ടാ|എങ്ങോട്ടാ പോകുന്നത്|എവിടെ പോവാ|എവിടേക്കാ|എങ്ങോട്ട് പോവാ} {|ഈ നേരത്ത്|ഇത്ര തിരക്കിട്ട്|ഇപ്പോ|രാവിലെതന്നെ}
+{എന്താ|എന്ത്} {|ഇപ്പോ|ഇവിടെ} {ചെയ്യുന്നത്|ചെയ്യുവാ|ചെയ്യുകയാ|പരിപാടി|പണി}
+{നീ|നിങ്ങൾ|} {എവിടെ പോകുകയാ|എന്തെടുക്കുവാ|എന്താ ചെയ്തുകൊണ്ടിരിക്കുന്നത്|എവിടുന്നാ വരുന്നത്|എവിടെ പോയതാ}
+{എന്തിനാ|എന്തിനാണ്} {ഇറങ്ങിയത്|പോകുന്നത്|വന്നത്} {|ഇവിടെ|ഈ വഴിക്ക്}
+{എന്താ ഇപ്പോ പരിപാടി|ഇപ്പോ എന്താ പരിപാടി|എന്തെടുക്കുവാ അവിടെ}
+{where are you|where're you|where you} {going|off to|heading|headed|walking to} {|now|so early|in such a hurry|today}
+{what are you|what're you|whatcha} {doing|up to|busy with} {|now|here|right now|out here|at the moment}
+{where are you coming from|where have you been|what brings you here|are you busy|what are you working on}
+{on your way somewhere|going somewhere|off somewhere} {|nice}
+== plans
+{ഇനി|പിന്നെ} {എന്താ|എന്ത്} {പരിപാടി|ചെയ്യും|ചെയ്യാൻ പോകുന്നത്|പ്ലാൻ}
+{ഇന്ന്|നാളെ|വൈകുന്നേരം|രാത്രി|ഞായറാഴ്ച} {എന്താ പരിപാടി|എന്ത് ചെയ്യും|എന്താ പ്ലാൻ|എവിടെയെങ്കിലും പോകുന്നുണ്ടോ}
+{ഇത്|അത്|പണി} കഴിഞ്ഞ് {എന്താ|എങ്ങോട്ടാ|എന്ത് ചെയ്യും}
+{ഇന്നത്തെ|നാളത്തെ|ബാക്കി} {പരിപാടി|പ്ലാൻ} {എന്താ|എന്തൊക്കെയാ}
+{what are you doing|what will you do|what are you going to do} {next|later|after this|tonight|tomorrow|this evening|on Sunday}
+{what's next|what comes next|what are your plans|any plans|got any plans|what's the plan} {|for today|for tonight|for tomorrow|for you}
+{what's the rest of your day like|what else have you got to do today|how will you spend the day}
+== child
+{പിള്ളേര്|കുട്ടികൾ|മക്കൾ|കുട്ടി} {ഉണ്ടോ|എത്ര പേരാ|എന്ത് ചെയ്യുന്നു|എന്ത് പഠിക്കുന്നു|എന്ത് പറയുന്നു|സുഖമാണോ|സ്കൂളിൽ പോകുന്നുണ്ടോ}
+{മോള്|മോൻ|മോനും മോളും|കൊച്ചുമക്കൾ} {എന്ത് ചെയ്യുന്നു|എങ്ങനെയുണ്ട്|ഏത് ക്ലാസ്സിലാ|എവിടെയാ പഠിക്കുന്നത്|സുഖമല്ലേ}
+{എത്ര|എത്രയാ} {മക്കളാ|കുട്ടികളാ|പിള്ളേരാ}
+പിള്ളേരൊക്കെ {എന്ത് പറയുന്നു|സുഖമായിരിക്കുന്നോ|വലുതായോ}
+{do you have|have you got|got} {children|kids|any children|any kids|a son|a daughter}
+{how are|how're} {your children|the children|your kids|the kids|the little ones}
+{how's|how is} {your son|your daughter|your boy|your girl|your kid|the baby}
+{how many children|how many kids} {|do you have|have you got}
+{which class is|what class is|where does} your {son|daughter|child} {in|go to school}
+{tell me about your|what do your} {children|kids}
+== yesterday
+{ഇന്നലെ|ഇന്നലെ രാത്രി|കഴിഞ്ഞ ദിവസം} {എന്ത് ചെയ്തു|എങ്ങനെയുണ്ടായിരുന്നു|എവിടെയായിരുന്നു|എന്തായിരുന്നു പരിപാടി|എന്തൊക്കെ നടന്നു}
+{ഇന്നലത്തെ ദിവസം|ഇന്നലെയൊക്കെ} {എങ്ങനെ|എങ്ങനെയുണ്ടായിരുന്നു}
+{what did you do|where were you|what happened|what were you doing} {yesterday|last night|the other day}
+{how was} {yesterday|your day yesterday|last night|your yesterday|last evening}
+{did you do anything|did you go anywhere|anything happen} {yesterday|last night}

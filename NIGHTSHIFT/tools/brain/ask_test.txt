@@ -219,3 +219,16 @@ else: ഒരു മേശയ്ക്ക് എത്ര കാലുണ്ട�
 else: my umbrella is yellow
 else: what is seven times eight
 else: wqeqwe zxczxc
+doing: ചേച്ചി എങ്ങോട്ടാ ഈ വെയിലത്ത്
+doing: evidekka povunne
+doing: you look busy, what are you up to
+doing: where are you walking to at this hour
+plans: നാളെ എന്തെങ്കിലും പരിപാടിയുണ്ടോ
+plans: ini entha cheyyan pokunne
+plans: got anything planned for this evening
+child: മോൾ ഏത് ക്ലാസ്സിലാ പഠിക്കുന്നത്
+child: pillerokke sughamano
+child: are your children well
+yesterday: ഇന്നലെ രാത്രി എന്തായിരുന്നു വിശേഷം
+yesterday: innale engane undayirunnu
+yesterday: what were you up to yesterday

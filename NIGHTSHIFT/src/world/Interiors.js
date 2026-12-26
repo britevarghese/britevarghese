@@ -149,9 +149,12 @@ export class Interiors {
     const P = this.game.peds;
     // whoever is in here: the keeper of the shop, the people of the house, customers at the tables
     g.folk = [];
+    // (a house's own people, those who are at home at this hour, each at what they'd be doing: life/Life.js)
+    const own = g.type === 'house' && this.game.life?.on ? this.game.life.inside(c) : null; if (own && g.spots) g.people = this._athome(own, g.spots);
     if (P?.spawnIndoor) for (const q of [...(g.keeper ? [{ x: g.keeper[0], z: g.keeper[1], yaw: g.keeper[2], keeper: true }] : []), ...(g.people || [])]) {
-      const k = this._toWorld(g.c, q.x, q.z), p = P.spawnIndoor(k[0], B.floor, k[1], q.yaw + c.angle); if (!p) continue;
+      const k = this._toWorld(g.c, q.x, q.z), p = P.spawnIndoor(k[0], B.floor, k[1], q.yaw + c.angle, q.lives || null); if (!p) continue;
       if (q.keeper) { if (p.stand) p.stand.trade = g.trade?.type; g.person = p; }
+      if (q.pot && /^(cook|tiffin)/.test(q.lives?.do || 'cook')) { const w = this._toWorld(g.c, q.pot.x, q.pot.z); p.stand.pot = { x: w[0], y: B.floor + q.pot.y, z: w[1] }; }
       if (q.sit) p.stand.sit = q.sit; if (q.quiet) p.greeted = true;
       g.folk.push(p);
     }
@@ -165,6 +168,12 @@ export class Interiors {
     s.yaw = g.spawnYaw + c.angle; f.camYaw = s.yaw; f.camPitch = 0.12;
     f.camPos.set(s.x - Math.sin(s.yaw) * 1.5, s.y + 1.7, s.z - Math.cos(s.yaw) * 1.5);
     this.game.ui?.toast?.(g.title || { house: 'Home', shop: 'Shop', office: 'Office', shed: 'Shed' }[g.type] || 'Inside', '', 1.2);
+  }
+
+  // who's in and where: whoever's cooking in the kitchen, the rest on the sofa and the chairs, or standing about. In bed: not to be seen
+  _athome(own, S) {
+    const out = [], cook = /^(cook|tiffin)/, sits = [...S.sits], stands = [...S.stands]; own.sort((a, b) => cook.test(b.do) - cook.test(a.do));
+    for (const q of own) { if (q.do === 'sleep' || q.do === 'nap' || out.length > 4) continue; const kt = stands.findIndex((o) => o.kitchen), k = cook.test(q.do) && (S.cooks.length || kt >= 0) ? S.cooks.shift() || stands.splice(kt, 1)[0] : (!cook.test(q.do) && !(q.who.child > 0 && q.who.child < 9) && sits.shift()) || stands.shift(); if (k) out.push({ ...k, lives: q, quiet: out.length > 0 }); } return out;
   }
 
   leave() {
@@ -294,7 +303,7 @@ export class Interiors {
     const doorways = [{ axis: side[0], at: side[0] === 'x' ? dpos[0] : dpos[1], c: t, outer: true }];
     // ---- rooms: split the floor plan while the rooms are big
     const rooms = [];
-    let keeper = null;
+    let keeper = null, spots = null;
     const limit = type === 'shop' ? 7.5 : type === 'office' ? 6.5 : type === 'shed' ? 99 : 4.3;
     const near = (r, axis, v) => doorways.some((d) => d.axis !== axis && Math.abs(d.c - v) < DOOR_W / 2 + 0.45 &&
       (d.axis === 'x' ? d.at >= r.x0 - 0.02 && d.at <= r.x1 + 0.02 : d.at >= r.z0 - 0.02 && d.at <= r.z1 + 0.02));
@@ -627,7 +636,7 @@ export class Interiors {
       switch (r.type) {
         case 'living': { place(r, I.rug(), 'centre') && place(r, I.coffee(), 'centre'); const so = place(r, I.sofa(fabric())); place(r, I.tv()); place(r, I.showcase()); place(r, I.nila()); place(r, I.chair(plastic())); if (rnd() < 0.7) place(r, I.plant()); if (big) place(r, I.chair(plastic())); if (so) sits.push(...so.seats); break; }
         case 'bed': place(r, I.bed()); place(r, I.almirah()); if (rnd() < 0.7) place(r, I.hooks()); if (big) place(r, I.desk()) && place(r, I.chair(plastic())); break;
-        case 'kitchen': { const k = place(r, I.counter()); if (k) cooks.push({ x: k.x + Math.sin(k.rot) * 0.72, z: k.z + Math.cos(k.rot) * 0.72, yaw: k.rot + Math.PI, r }); place(r, I.fridge()); place(r, I.vessels()); place(r, I.cylinder()); if (big) place(r, I.table(false), 'centre'); break; }
+        case 'kitchen': { const k = place(r, I.counter()); if (k) { const s = Math.sin(k.rot), c0 = Math.cos(k.rot), at = (u, v) => [k.x + c0 * u + s * v, k.z - s * u + c0 * v], pot = at(-0.72, 0.28); /* (before the stove, at the left end; or as near it as there's room) */ const S = [[-0.62, 0.95], [-0.4, 0.95], [-0.62, 1.1], [-0.1, 0.95], [0.3, 0.95], [-0.3, 1.2], [0.6, 1]].map(([u, v]) => { const q = at(u, v); return { x: q[0], z: q[1], yaw: Math.atan2(pot[0] - q[0], pot[1] - q[1]), r, pot: u < 0 ? { x: pot[0], y: 1.13, z: pot[1] } : null }; }); cooks.push({ ...S[0], alts: S }); } place(r, I.fridge()); place(r, I.vessels()); place(r, I.cylinder()); if (big) place(r, I.table(false), 'centre'); break; }
         case 'dining': place(r, I.table(true), 'centre'); place(r, I.basin()); place(r, I.fridge()); place(r, I.showcase()); break;
         case 'bath': place(r, I.toilet()); place(r, I.bucket()); place(r, I.basin()); break;
         case 'shop': {
@@ -658,8 +667,9 @@ export class Interiors {
     // building's: the same house has other people in at other times)
     {
       const U = Math.random, clear = (q) => q && !floorTaken.some((b) => q.x > b[0] - 0.14 && q.x < b[1] + 0.14 && q.z > b[2] - 0.14 && q.z < b[3] + 0.14) && !doorways.some((d) => Math.hypot(q.x - (d.axis === 'x' ? d.at : d.c), q.z - (d.axis === 'x' ? d.c : d.at)) < 0.6);
+      if (type === 'house') { const stands = []; for (let k = 0; k < 90 && stands.length < 4; k++) { const r = (k < 30 && !stands.length && rooms.find((o) => o.type === 'kitchen')) || rooms[k % rooms.length]; if (r.type === 'bath' || r.type === 'store') continue; const q = { x: r.x0 + 0.5 + U() * (r.x1 - r.x0 - 1), z: r.z0 + 0.5 + U() * (r.z1 - r.z0 - 1) }; if (clear(q) && Math.hypot(q.x - dpos[0], q.z - dpos[1]) > 1.6 && !stands.some((o) => Math.hypot(o.x - q.x, o.z - q.z) < 0.9)) stands.push({ ...q, kitchen: r.type === 'kitchen', yaw: Math.atan2(dpos[0] - q.x, dpos[1] - q.z) }); } spots = { cooks: cooks.map((q) => q.alts.find(clear)).filter(Boolean), sits: sits.slice(), stands }; }
       if (type === 'house' && U() < 0.84) {
-        const c0 = cooks.find(clear), s0 = sits.length && U() < 0.75 ? sits[Math.floor(U() * sits.length)] : null;
+        const c0 = cooks.map((q) => q.alts.find(clear)).find(Boolean), s0 = sits.length && U() < 0.75 ? sits[Math.floor(U() * sits.length)] : null;
         if (s0) people.push({ ...s0 }); if (c0 && (!s0 || U() < 0.6)) people.push({ x: c0.x, z: c0.z, yaw: c0.yaw, quiet: people.length > 0 });
         if (!people.length) for (let k = 0; k < 40; k++) { const q = { x: entry.x0 + 0.5 + U() * (entry.x1 - entry.x0 - 1), z: entry.z0 + 0.5 + U() * (entry.z1 - entry.z0 - 1) }; if (clear(q) && Math.hypot(q.x - dpos[0], q.z - dpos[1]) > 1.5) { people.push({ ...q, yaw: Math.atan2(dpos[0] - q.x, dpos[1] - q.z) }); break; } }
       } else if (type === 'shop') for (const q of sits) if (people.length < 4 && U() < 0.4) people.push({ ...q, quiet: true });
@@ -703,6 +713,6 @@ export class Interiors {
     const exit = [dpos[0] + sideNorm[0] * 0.4, dpos[1] + sideNorm[1] * 0.4];
     const outLocal = side === 'x+' ? [c.hx + 0.85, t] : side === 'x-' ? [-c.hx - 0.85, t] : side === 'z+' ? [t, c.hz + 0.85] : [t, -c.hz - 0.85];
     const spawnYaw = Math.atan2(sideNorm[0], sideNorm[1]), outYaw = Math.atan2(-sideNorm[0], -sideNorm[1]);
-    return { c, group, colliders, people, floor: B.floor, ceil: B.ceil, type, rooms, spawn, spawnYaw, exit, outside: outLocal, outYaw, keeper, trade, title: trade ? `${trade.name} ${trade.type}` : undefined };
+    return { c, group, colliders, people, spots, floor: B.floor, ceil: B.ceil, type, rooms, spawn, spawnYaw, exit, outside: outLocal, outYaw, keeper, trade, title: trade ? `${trade.name} ${trade.type}` : undefined };
   }
 }

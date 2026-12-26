@@ -220,6 +220,10 @@ export const TURNS = {
 // what you might say, for each meaning: what's offered to tap
 export const SAY = Object.fromEntries(`
 how|സുഖമാണോ?|Are you well?
+doing|എന്താ ഇപ്പോ പരിപാടി?|What are you up to?
+plans|ഇനി എന്താ പരിപാടി?|What are you doing next?
+child|പിള്ളേരൊക്കെ എന്ത് പറയുന്നു?|How are your children?
+yesterday|ഇന്നലെ എങ്ങനെയുണ്ടായിരുന്നു?|How was yesterday?
 who|നിങ്ങളെപ്പറ്റി പറ.|Tell me about yourself.
 name|പേരെന്താ?|What's your name?
 age|എത്ര വയസ്സായി?|How old are you?
