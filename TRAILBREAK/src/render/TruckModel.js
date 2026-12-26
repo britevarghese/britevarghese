@@ -313,6 +313,8 @@ float gBlade = 0.0;
   float fine = 1.0 - smoothstep(0.004, 0.012, length(fwidth(vLocal)));
   m = max(m, smoothstep(0.74, 0.8, sp) * clamp(uDirt * 2.4 * (1.0 - smoothstep(0.8, 1.9, vLocal.y)) - 0.25, 0.0, 1.0) * fine * 0.8);
 #ifdef MUD_SCREEN
+  // (its own mud and no other: the paint's, thick low down, took a windscreen made about its own middle for all of it low, and blacked it out)
+  m = 0.0;
   {
     vec2 P = vScrUv * uPane;
     float L = min(0.92 * uPane.y, 0.46 * uPane.x), h = vScrUv.y;
@@ -1596,7 +1598,9 @@ export class TruckModel {
         }
       };
       each((v) => { if (v.y > all.max.y - 0.1) topZ = Math.max(topZ, v.z); });
-      each((v) => { if (v.y > all.max.y - 0.9 && v.z < topZ + 0.6) box.expandByPoint(v); });
+      // (a long flat one runs farther ahead of its top edge than most: only that edge was found, and with a pane a centimetre high the least mud, and
+      // none, covered all of it: black from inside)
+      for (const ahead of [0.6, 1, 1.6]) { box.makeEmpty(); each((v) => { if (v.y > all.max.y - 0.9 && v.z < topZ + ahead) box.expandByPoint(v); }); if (box.max.y - box.min.y > 0.25) break; }
       if (box.isEmpty()) box.copy(all);
       const W = box.max.x - box.min.x || 1, H = box.max.y - box.min.y || 1;
       this.uniforms.uPane.value.set(W, Math.hypot(H, box.max.z - box.min.z));
@@ -1949,7 +1953,7 @@ export class TruckModel {
     // a glass (g: its middle c, size w x h, round), and for a model without that mirror (g.arm: the point on the body
     // it is bolted to) its housing too, on an arm or a stalk from there
     const add = (g, look, res, housing) => {
-      const m = new Mirror(g.w, g.h, live && res, g.round, { rim: g.rim, bow: g.c[0] ? DOOR_BOW : INNER_BOW, past: g.c[0] ? 0 : Math.max(0, (g.c[2] - tail) * 1.05 + 0.3) });
+      const m = new Mirror(g.w, g.h, live && res, g.round, { rim: g.rim, bow: g.c[0] ? DOOR_BOW : INNER_BOW, past: g.c[0] ? 0.05 : Math.max(0, (g.c[2] - tail) * 1.05 + 0.3) });
       m.aim(new THREE.Vector3(...g.c), eye, look);
       if (housing || g.arm) {
         const deep = g.arm && g.c[0] ? 0.06 : 0.032;

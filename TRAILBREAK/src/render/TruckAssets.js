@@ -205,6 +205,23 @@ function cutRegions(g, regions, skin = null) {
   return g;
 }
 const E1 = new THREE.Vector3(), E2 = new THREE.Vector3();
+/**
+ * A trim with pieces missing out of it, backed: sheets of the same stuff a few millimetres behind it, on both sides of the car, so that what shows in
+ * the gaps is more of the same and not the skin of the door, or the sky. sheets: [rows of points [x, y, z] (the left side's), ...].
+ */
+function backed(g, sheets) {
+  const P = [], I = [], n0 = g.attributes.position.count;
+  for (const rows of sheets) for (const s of [1, -1]) {
+    const b = n0 + P.length / 3, w = rows[0].length; for (const row of rows) for (const [x, y, z] of row) P.push(x * s, y, z);
+    // (wound to face the middle of the car)
+    const [a, q, c] = [rows[0][0], rows[0][1], rows[1][0]], n = E1.set(q[0] - a[0], q[1] - a[1], q[2] - a[2]).cross(E2.set(c[0] - a[0], c[1] - a[1], c[2] - a[2])), turn = (n.x < 0) === (s > 0);
+    for (let k = 0; k + 1 < rows.length; k++) for (let i = 0; i + 1 < w; i++) { const e = b + k * w + i; if (turn) I.push(e, e + 1, e + w, e + 1, e + w + 1, e + w); else I.push(e, e + w, e + 1, e + 1, e + w, e + w + 1); }
+  }
+  const more = new THREE.BufferGeometry(); more.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); more.setIndex(I.map((i) => i - n0)); more.computeVertexNormals();
+  const out = new THREE.BufferGeometry(), m = P.length / 3;
+  for (const [name, a] of Object.entries(g.attributes)) { const k = a.itemSize, d = new Float32Array((n0 + m) * k); for (let i = 0; i < n0; i++) for (let c = 0; c < k; c++) d[i * k + c] = a.getComponent(i, c); const from = more.attributes[name]; if (from) d.set(from.array, n0 * k); out.setAttribute(name, new THREE.BufferAttribute(d, k)); }
+  const was = g.index ? g.index.array : Uint32Array.from({ length: n0 }, (_, i) => i), all = new Uint32Array(was.length + I.length); all.set(was); all.set(I, was.length); out.setIndex(new THREE.BufferAttribute(all, 1)); return out;
+}
 
 /**
  * A model's body skins that face into its cabin (the inside of the doors, the pillars, the roof: modelled as a second
@@ -264,7 +281,7 @@ function plainDisc(p, lamps) {
 }
 
 function build(id, gltf, layout) {
-  const own = new Map(), parts = [], rim = [];
+  const own = new Map(), parts = [], rim = [], filled = new Set();
   const dish = layout.steering?.cut ? wheelDish(layout.steering) : null;
   // a model whose cockpit is unfinished: it comes out, and the game builds one (render/Cockpit.js), its wheel too
   const cockpit = layout.interior?.replace ? layout.interior : null;
@@ -300,8 +317,11 @@ function build(id, gltf, layout) {
       if (I.cutPaint) { g = cutRegions(g, I.cutPaint); if (!g) return; }
     }
     // (what is left of a torn piece of trim, loose bits of it over the whole skin behind: taken off)
-    const loose = layout.interior?.loose?.[(o.material.name || '').split(':')[1]];
+    const loose = layout.interior?.loose?.[o.material.name] || layout.interior?.loose?.[(o.material.name || '').split(':')[1]];
     if (loose) { g = cutRegions(g, loose); if (!g) return; }
+    // (and one with gaps in it backed, once)
+    const fill = layout.interior?.fill?.[(o.material.name || '').split(':')[1]];
+    if (fill && role.startsWith('trim') && !filled.has(fill)) { filled.add(fill); g = backed(g, fill); }
     // (a tail lamp with a picture of its own lens: drawn with it, lit through it)
     if (role === 'tail' && o.material.map) { parts.push({ role, geometry: g, material: o.material, picture: true, doubleSided: o.material.side === THREE.DoubleSide }); return; }
     if (OWN.has(role)) {
@@ -322,7 +342,7 @@ function build(id, gltf, layout) {
     // lining of the skin behind them is, TruckModel's paint, and they don't show)
     let material = o.material;
     const tint = layout.interior?.tint?.[(material.name || '').split(':')[1]];
-    if (tint) { material = material.clone(); material.color.set(tint); material.roughness = 0.85; material.metalness = 0; }
+    if (tint) { material = material.clone(); material.color.set(tint); material.roughness = 0.85; material.metalness = 0; material.roughnessMap = material.metalnessMap = null; }
     parts.push({ role, side, geometry: g, material });
   });
   // (where the doors' skins are, for the cockpit built in: its door cards stand inside them)

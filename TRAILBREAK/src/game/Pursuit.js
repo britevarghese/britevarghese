@@ -71,10 +71,11 @@ export class Pursuit {
       this.crumbs.push([E.x, E.z, this.watched]); if (this.crumbs.length > 130) this.crumbs.shift(); }
     if ((this.next -= dt) <= 0) { this.next = 0.4; this.here = this.road(E.x, E.z, E.vx, E.vz); this.muster(E); }
     if (this.state === 'calm') this.watch(dt, E, sp); else if (this.active) this.chase(dt, E, sp);
-    // their cars: the nearest first, as many as there is time for (one with no time for it stays as it is, out of sight)
+    // their cars: the nearest first, as many as there is time for (one with no time for it stays as it is, out of sight; but never the two nearest you: on a
+    // busy computer the one behind you stood still in the road)
     for (const u of this.units) { u.x = u.v.pos.x; u.z = u.v.pos.z; u.d = hyp(u.x - E.x, u.z - E.z); }
-    this.units.sort((a, b) => a.d - b.d); let spent = 0; const all = this.units.map((u) => this.body(u));
-    for (const u of this.units) { if (u.asleep && !(u.d < 9 && sp > 0.5) && !(u.nudged > 0)) { u.ctrl = { throttle: 0, brake: 0, steer: 0 }; continue; } if (u.asleep && u.d < 9) u.nudged = 2; u.nudged = Math.max(0, (u.nudged || 0) - dt); spent += u.cost; if (spent > ms && u.d > 60) continue; this.run(u, dt, E, sp, all, others); }
+    this.units.sort((a, b) => a.d - b.d); let spent = 0, k = 0; const all = this.units.map((u) => this.body(u));
+    for (const u of this.units) { if (u.asleep && !(u.d < 9 && sp > 0.5) && !(u.nudged > 0)) { u.ctrl = { throttle: 0, brake: 0, steer: 0 }; continue; } if (u.asleep && u.d < 9) u.nudged = 2; u.nudged = Math.max(0, (u.nudged || 0) - dt); spent += u.cost; if (++k > 2 && spent > ms && u.d > 60) continue; this.run(u, dt, E, sp, all, others); }
     for (const b of this.blocks) this.spike(b, E);
     for (let i = this.units.length - 1; i >= 0; i--) { const u = this.units[i]; if (this.idle(u, E, sp)) { this.units.splice(i, 1); this.gone.push(u); } }
   }

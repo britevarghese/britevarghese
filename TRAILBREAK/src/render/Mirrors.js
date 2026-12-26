@@ -26,8 +26,9 @@ const glass = () => (GLASS ||= new THREE.MeshStandardMaterial({ color: 0xc4c7ca,
 export class Mirror {
   /** w, h: the glass's size (m); res: its picture's [width, height] in pixels (none: polished glass only); round: a
    * round glass, w across. rim: points on the glass's own rim (in the frame aim() places it in): its shape, w and h then its
-   * extent; bow: how round it is bowed (its radius, m; none: flat); past: its picture starts this far behind it (m: the
-   * rear-view mirror's past the car's tail, seats and all). */
+   * extent; bow: how round it is bowed (its radius, m; none: flat); past: its picture starts this far behind it (m: a door
+   * mirror's a hand's breadth, or the model's own glass, standing a little askew of the one the picture is for, comes out before it and covers
+   * half of it; the rear-view mirror's past the car's tail, seats and all). */
   constructor(w, h, res, round = false, { rim = null, bow = 0, past = 0 } = {}) {
     this.w = w; this.h = h; this.rim = rim; this.bow = bow; this.past = past; this.res = res;
     this.rt = res ? new THREE.WebGLRenderTarget(res[0], res[1], { type: THREE.HalfFloatType, samples: 4 }) : null;

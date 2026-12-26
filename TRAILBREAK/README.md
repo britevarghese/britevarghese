@@ -1163,15 +1163,19 @@ wheel for the gear lever and to rest, works the pedals and breathes.
 drawn from where the eye looking at it (the camera's) is reflected behind its glass (through the glass's own
 rectangle, so the whole picture lands on it), set as a driver sets them. They are small pictures, drawn one mirror a
 frame (every other frame on medium graphics), and only for a glass big enough on the screen to show one (the driver's
-seat, the bonnet; a door mirror close by in the chase view). A glass smaller than that, every mirror on low graphics,
-and other players' cars' mirrors are polished glass giving back the sky and the world round the truck, not a dark pane
-(`src/render/Mirrors.js`). The
+seat, the bonnet; a door mirror close by in the chase view). On low graphics they work from the driver's seat: each is drawn into a
+corner of the screen before the frame is and copied from there, so that no shader has to be built for them on the road. A glass smaller than
+that, and other players' cars' mirrors, are polished glass giving back the sky and the world round the truck, not a dark pane
+(`src/render/Mirrors.js`). The picture is on glass of the mirror's own outline, bowed a little as real ones are
+(`tools/mirrorglass.cjs` measures it). The
 door mirrors' glass was found in each model (the part standing out from the side ahead of the door, its face turned
 back). `python3 -I tools/cockpits/interiors.py .` measures every car (`cabmeasure.py`, `mirrors.py`) and writes its
 `layout.interior` into `tools/cars/<id>.json` and `public/assets/trucks/<id>.json`. Every 4x4 has them too
 (`tools/cockpits/truckmirrors.py`, the glass measured off each model the same way): the Unimog its two on each side,
 the Willys its one round mirror on a stalk, and where a model has none (the Thar's mirrors, the rear-view mirror of the
-Wrangler, H1, UAZ, Ranger Raptor and Pajero) a housing is built for it, on an arm or a stalk.
+Wrangler, H1, UAZ, Ranger Raptor and Pajero) a housing is built for it, on an arm or a stalk. A model's own trim with
+pieces missing (the GT-R's door and pillars) is cut away or backed with sheets of the same stuff: `loose`, `fill` and `tint` in its
+`interior`.
 
 ## The garage
 
