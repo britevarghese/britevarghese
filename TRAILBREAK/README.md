@@ -155,7 +155,8 @@ busy, is off (`disable-gpu-watchdog`): Windows resets a card that is really hung
 
 **Playing with friends on the same Wi-Fi or LAN:** press **Drive** for a room, then Esc, and under *Room & invite*
 turn on **Friends on this Wi-Fi can join**. The invite link then carries this PC's network address
-(`https://192.168.x.x:47610/?room=K7QMP&map=world`) and the game carries on where it was (the room reconnects in a
+(`https://192.168.x.x:47610/?room=K7QMP&map=world`: that of the Wi-Fi or the cable, not a virtual machine's or a VPN's; there is no
+link before that, as nobody else could open it) and the game carries on where it was (the room reconnects in a
 moment). The first time, Windows asks whether TRAILBREAK may use the network: allow it on private networks. Friends
 open the link in their own TRAILBREAK (**Join a friend's game**, under the lobby's buttons), where they drive their own
 trucks, builds and career on your game (their game plays on your PC's server; it checks one answers first), or in a
@@ -172,8 +173,9 @@ the window):
 - **Help:** this README, the credits and licences of the trucks, sounds and textures, Check for updates, and the update log.
 
 The game is served at `http://127.0.0.1:47610`, or the next free port above it if another program has that one. Your
-career, trucks and settings are kept with the app, apart from the browser version's, and come with you into a friend's
-game you join from the app.
+career, trucks, own maps and settings are kept with the app, apart from the browser version's, and come with you into a friend's
+game you join from the app. They are in a file as well (`%APPDATA%\TRAILBREAK\saves.json`, the one before it beside it as
+`saves.json.old`), so a start on another port has them too (`src/core/Saves.js`).
 Uninstall from **Settings > Apps** (your saves stay unless you delete `%APPDATA%\TRAILBREAK`).
 
 **How the installer is built:** `desktop/` is the app ([Electron](https://www.electronjs.org/) running `server.js` in
@@ -220,7 +222,10 @@ and press **Drive**.
   `config.json`). A link keeps working after a server restart: the room is created again by whoever arrives first.
 - **Quick match:** **Quick match: play online** puts you in a public room with other players looking for a game on
   the map you picked (the fullest one with a seat free), or opens one that the next to look will join. Rooms started
-  with a code stay private: only their link gets in.
+  with a code stay private: only their link gets in. (Not in the Windows app on your own PC's game: nobody else looks for one there.)
+- **A connection that drops** keeps your seat for a minute: the game is back in it by itself, with the room's weather and map as they
+  are and your truck's damage, and a race you were in goes on. The others drive through your truck meanwhile. Somebody who is paused, parked
+  or gone for long in the middle of a race is put out of it, so that nobody waits on them (`server/rooms.js`).
 - **Alone:** **Drive alone (offline)** needs no connection after the page has loaded. Your beacon progress on each
   map is kept in the browser.
 - **Steering wheel or gamepad on another PC:** browsers only give controllers to secure pages, so open
@@ -314,13 +319,17 @@ its centre coupling. A part-time truck's transfer case can't do that; the game a
 all four wheels in 4WD. The gearbox holds its gear while the rear wheels are locked, and the stability control stays
 out of the way until you let go. Slower than a walk, Space is every brake and holds the truck where it is.
 
+**The pages by keys or gamepad.** On any page over the game (the pause menu, the garage, the dealer, Modes & races, Controls) Tab, the
+arrows, the cross or the stick go from one thing to the next, Enter, Space or A press it, Esc or B go back; the driving keys do nothing
+there, and the truck waits on its brake. On a phone the Controls page lists the buttons on the screen instead of the keys.
+
 **Chat** (in a room): Enter, or the chat button beside the mic, opens the room chat: everything said since you
 joined, a line to type in (Enter sends, Esc closes) and quick phrases to send with a tap (Follow me, Need a tow!,
 Race?, GG...). While it is closed the latest lines float up beside the minimap, the button counts what you haven't
 read, and what a friend says shows in a bubble over their truck for a few seconds.
 
 **Voice chat** (in a room): press V, or the mic button under the players list, to join it; the browser asks for the
-microphone once. Then V mutes and unmutes you, or, with push-to-talk picked in the pause menu, you talk while you hold V
+microphone once (joined by itself, because you were in it last time, your microphone starts muted). Then V mutes and unmutes you, or, with push-to-talk picked in the pause menu, you talk while you hold V
 (or the button). The pause menu's Voice chat panel has the rest: open mic or push-to-talk, mute your mic, mute
 everyone, the voices' volume, and for each player a mute and a volume, with how they are connected. The players list
 shows a mic beside everyone in the voice chat, green while they talk. Each pair of players links directly (WebRTC,
@@ -769,7 +778,7 @@ launch off them, logs bump, containers stop you, mud pits rut. **Test drive** pu
 and checkpoints it is a race (**Race it**, or in Modes & races, with medals from its length). The map you are
 building is kept in the browser as you go (one per map), **My maps** keeps copies under a name, and **Share** gives
 a link that opens your map for anyone (`?map=ashwood&layout=...`). In a room your friends see it as you build it,
-and can build on it too; whoever joins later gets the room's map (src/game/Props.js, src/ui/Builder.js,
+and can build on it too, at the same time (what each changes goes onto what the room has: src/game/Together.js), and your own map there is put by under My maps; whoever joins later gets the room's map (src/game/Props.js, src/ui/Builder.js,
 src/render/PropView.js).
 
 The **Modes & races** list (Esc, N) has them all, grouped: free roam, the party modes, the checkpoint races and the
@@ -1795,6 +1804,19 @@ Everything that makes off-roading off-roading is simulated, not faked:
   travel round the bases, the map, pause, Modes & races, the garage, the dealer, buying and changing trucks, fitting
   parts, loads on and off, events and party modes, rain, night, the views, a drive) and watches the page's thread
   with a heartbeat, each action's longest hold. The worst it found, and what they are now (drawn in software):
+  - **A new map's trees, as it comes in: 2.7 to 4.9 s of the graphics card's time in one go, now a picture at a time.** Each set of trees is
+    photographed from eight sides, twice, for its far pictures (`render/Vegetation.js` bake): eighty pictures and more of whole trees were
+    handed to the card at once, in the middle of driving, and nothing moved until they were done (measured drawn by the processor; the
+    pictures are the same to the pixel).
+  - **Somebody getting into a truck, or pulling up in one:** their skin, hair and clothes were half a dozen shaders built as they were first
+    drawn, the picture waiting for each (a second or so on a laptop with Windows). They are made ready first, and then shown
+    (`core/Game.js` takeSeat, readyTruck); a shadow's own shaders and a speech bubble's are made behind the loading screen
+    (`render/Kinds.js`), and a truck's pictures go to the card a few at a time (`render/Textures.js`).
+  - **The map, open:** all its tracks (29,000 points on the biggest world) were stroked four times over every frame, and a route set on it was
+    drawn whole on the little map twelve times a second for the rest of the drive. Now the ground and the tracks are drawn once for a view and
+    kept, and only what is in view of a line is drawn at all (`ui/WorldMap.js`, `ui/mapLines.js`).
+  - **Cars looked at in the dealer** are let go of again (`render/TruckAssets.js`): ten of them left 420 MB on the card, now 19.
+  - **One frame that goes wrong** is not the end of the game any more: it goes on with the next.
   - **Modes & races (N), the first opening: 4.8 s, now 0.1 s.** The map builder's card has a picture of the map
     round the station: it was made by drawing the open world's map into a canvas and encoding a JPEG of it
     (`toDataURL`), the map read back from the graphics card and the JPEG made as the game waited. It is cut and
@@ -2897,6 +2919,7 @@ tools/konkan.py           the Konkan Coast's ground from open data (fetch, bake 
                           its roads (routed over it)
 tools/routeroads.mjs      the new country's roads, routed over its ground
 tools/maps.mjs            builds the maps the installed game comes with
+src/ui/PageKeys.js        the pages from the keyboard and a gamepad
 tools/mind/               the language model the people think with: what it learns from, its teaching, its packing; tools/drives.mjs proves where they can drive to
 src/render/               Renderer, Sky, Terrain (LOD patches), WorldView (the open world: each map's renderers, the
                           far land), Vegetation, Tea (the estates' rows of bushes), Rocks,

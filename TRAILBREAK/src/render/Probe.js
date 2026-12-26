@@ -60,8 +60,9 @@ export class Probe {
     s.getWorldPosition(this.cam.position);
     this.cam.position.y += 0.9;
     this.cam.updateMatrixWorld(true);
-    const shown = this.shown;
-    for (let i = 0; i < this.meshes.length; i++) { const m = this.meshes[i]; shown[i] = m.visible; m.visible = false; }
+    // (all of the truck as it is now: another driver in it, or the trim put in for the driver's seat, was drawn into the paint's picture)
+    const shown = this.shown, was = this.meshes; was.length = 0; shown.length = 0;
+    s.traverse((o) => { if (o.isMesh || o.isSprite || o.isLine) { was.push(o); shown.push(o.visible); o.visible = false; } });
     const target = gl.getRenderTarget(), shadows = gl.shadowMap.autoUpdate;
     gl.shadowMap.autoUpdate = false;           // (the last frame's shadows serve)
     gl.setRenderTarget(this.rt, this.face);

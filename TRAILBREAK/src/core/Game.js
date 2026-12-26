@@ -20,7 +20,7 @@ import { BEACON_RADIUS, MAP_HALF } from '../world/maps/index.js';
 import { park } from '../world/homes.js';
 import { EventPlay } from '../game/EventPlay.js';
 import { Delivery } from '../game/Delivery.js';
-import { lentBuild } from '../game/Lent.js';
+import { lentBuild, ownBuild } from '../game/Lent.js';
 import { plateOf } from '../game/plateOf.js';
 import { TrailLog, trailPay } from '../game/TrailLog.js';
 import { cargoOf } from '../game/Jobs.js';
@@ -47,6 +47,7 @@ import { seeThrough } from '../render/Vegetation.js';
 import { retroLights } from '../render/RoadMarkings.js';
 import { beginTerrainFrame } from '../render/Terrain.js';
 import { setHurry, idle } from './Idle.js';
+import { warmTextures } from '../render/Textures.js';
 import { PerfMeter, FrameReport } from '../ui/PerfMeter.js';
 import { LevelSwitch, LEVELS, atLeast, verdict, coarseStep } from '../game/Quality.js';
 import { TrackMap } from '../render/TrackMap.js';
@@ -288,6 +289,8 @@ export class Game {
       // (its roads joined to the satnav's the next time it plots a route: built at once for every map that came in, the
       // whole world's roads each time, it held a frame up as each map came in)
       this.satnavStale = true;
+      // (in the idle time once they are all in, so that the first place picked on the map doesn't wait for it)
+      if (this.world.complete) idle(8).then(() => this.satnav);
       if (this.route) this.route.stale = true;
       // (its part of the maps drawn a slice at a time, then the full map made again with it)
       Promise.resolve(this.hud.drawRegion?.(region)).then(() => this.worldMap.refresh());
@@ -479,7 +482,11 @@ export class Game {
   }
 
   /** (the route to where we just fast-travelled to is done with) */
-  arrivedAt(item) { if (this.route && this.route.target.key === keyOf(item)) this.route = null; }
+  arrivedAt(item) {
+    if (this.route && this.route.target.key === keyOf(item)) this.route = null;
+    // (R's dry ground is here from now on, not where it last drove, kilometres back)
+    const v = this.vehicle; this.drySpots = [{ x: v.pos.x, z: v.pos.z, yaw: Math.atan2(v.fwd.x, v.fwd.z) }];
+  }
 
   /** A clear, dry, level spot to put the truck down near (x, z), facing it (or (fx, fz)); or null. */
   spotNear(x, z, r0 = 8, fx = x, fz = z) {
@@ -503,11 +510,14 @@ export class Game {
   /** Modes & races (N, or the pause menu): a card for each mode, race and event, with a way to its start line. */
   openEvents() {
     const el = document.getElementById('events'), list = document.getElementById('ev-list');
+    if (this.eventsOpen) return;
     if (this.paused) this.togglePause(false);
+    this.eventsOpen = true;
     this.input.enabled = false;
     this.audio.setMuted('menu', true);
     const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
     const close = () => {
+      this.eventsOpen = false; this.pageShut(); this.closePage = null;
       el.classList.add('hidden'); window.removeEventListener('keydown', onKey, true);
       this.audio.setMuted('menu', false); this.input.enabled = !this.paused && !this.chatOpen; this.renderer.renderer.domElement.focus();
     };
@@ -543,6 +553,7 @@ export class Game {
     list.dataset.sec = 'all';
     document.getElementById('ev-close').onclick = close;
     window.addEventListener('keydown', onKey, true);
+    this.closePage = close;
     el.classList.remove('hidden');
     list.scrollTop = 0;
   }
@@ -623,19 +634,22 @@ export class Game {
   /**
    * Fit a build (a 14-character code): a new truck in the same place, or at the station garage; with the load it
    * carries (this.cargo: game/Delivery.js). keep: the same truck rebuilt where it stands for a load going on or coming
-   * off, its damage and its tyres' air as they were.
+   * off, its damage and its tyres' air as they were. mend: a truck fresh from the workshop; else what is broken stays broken, whatever
+   * is fitted (parts for a race, or picked away from the station, were a free repair).
    */
-  applyBuild(code, toGarage = false, keep = false) {
+  applyBuild(code, toGarage = false, keep = false, mend = false) {
     const old = this.vehicle;
     const pose = { x: old.pos.x, z: old.pos.z, yaw: Math.atan2(old.fwd.x, old.fwd.z) };
     this.spec = truckSpec(this.truckId, code, this.cargo);
     this.build = this.spec.buildCode;
     const v = this.vehicle = new Vehicle(this.spec);
     v.damage.setLevel(this.settings.damage);
-    if (keep) {
-      v.damage = old.damage; v.damage.spec = this.spec;
-      v.psi = old.psi; v.psiTarget = old.psiTarget;
-    }
+    const D = old.damage, same = old.spec.id === this.spec.id;
+    if (same && !mend) { v.damage = D; D.spec = this.spec; }
+    if (keep) { v.psi = old.psi; v.psiTarget = old.psiTarget; }
+    // (the box as its driver has it, and the lockers in as they were, where the build has them still)
+    if (same && !v.dt.direct && !old.dt.auto) { v.dt.auto = false; if (old.dt.gear > 0) v.dt.selectGear?.(1, 0); }
+    if (keep) { if (old.dt.lockRear) v.dt.setLocker('rear', true, 0); if (old.dt.lockFront) v.dt.setLocker('front', true, 0); if (old.dt.lockCentre) v.dt.setCentreLock(true, 0); }
     // (the range and the front axle as they were, when both trucks shift them: a road car drives as it's built)
     if (v.dt.t.low > 1 && old.dt.t.low > 1) v.dt.low = old.dt.low;
     if (v.dt.drive === '4wd' && old.dt.drive === '4wd') v.dt.fourWD = old.dt.fourWD;
@@ -647,6 +661,8 @@ export class Game {
     this.renderer.subject = this.model;
     this.model.lighten();
     this.attachLights();
+    // (and it looks it: its dents, its glass, its lamps and its flat tyres on the new model too)
+    if (v.damage.dents.length) this.model.applyDents(v.damage.dents); v.damage.newDents.length = 0; this.dmgSeen = undefined; this.heard = null; this.glassGone = v.damage.glass >= 2;
     // (the new model takes up its shaders before the old one lets go of its own: let go first, the ones both draw with
     // (all of them, for the same truck with a load on) were thrown away and compiled again, the next frame waiting)
     this.fitBarLight();
@@ -658,7 +674,8 @@ export class Game {
     if (this.net) this.net.warp++;
     if (keep) return;
     this.audio.setLocalEngine(this.spec).catch(() => {});
-    this.onBuild?.(this.truckId, this.build);
+    // (kept without the tyres a world has lent it: repaired or fitted on Frostline, they came home with it for good)
+    this.onBuild?.(this.truckId, ownBuild(this.world.map.id, this.truckId, this.build, this.settings.builds?.[this.truckId] || ''));
     this.hud.toast(`${this.spec.name}: ${buildSummary(this.spec, this.spec.build)}`, false, 5);
   }
 
@@ -683,11 +700,12 @@ export class Game {
   }
 
   /** The garage's 3D view made ahead, with this truck in it (ui/Garage.js prewarm: on the loading screen). */
-  prewarmGarage() { return this.garage?.prewarm?.({ truckId: this.truckId, code: this.build, paint: this.myColor }); }
+  /** (On low graphics neither is: a graphics card short of room has a car's pictures once, and the page waits a moment the first time it opens.) */
+  prewarmGarage() { if (this.quality() === 'low') return undefined; return this.garage?.prewarm?.({ truckId: this.truckId, code: this.build, paint: this.myColor }); }
 
   /** The dealer's likewise (ui/Showroom.js prewarm). */
   prewarmDealer() {
-    if (!this.career) return Promise.resolve();
+    if (!this.career || this.quality() === 'low') return Promise.resolve();
     return showroomFor(document.getElementById('showroom')).prewarm(this.truckId, this.settings.builds?.[this.truckId] || '', this.myColor)
       .catch((e) => console.warn('dealer view', e));
   }
@@ -705,23 +723,33 @@ export class Game {
     this.garageOpen = true;
     this.input.enabled = false;
     this.audio.setMuted('menu', true);
+    this.closePage = () => this.garage.shut?.();
     const code = await this.garage.open({
       truckId: this.truckId, code: this.build, paint: this.myColor, career: this.career, nav: true, world: this.world.map.id, who: this.name,
       players: this.net?.connected ? { n: this.remotes.size + 1, max: this.net.maxPlayers || this.remotes.size + 1 } : null,
       fitLabel: here ? 'Fit these parts' : 'Fit at station',
       note: here ? '' : 'Fitting parts will take the truck back to the station garage.',
     });
-    this.garageOpen = false;
+    this.garageOpen = false; this.pageShut(); this.closePage = null;
     this.audio.setMuted('menu', false);
     this.input.enabled = !this.paused && !this.chatOpen;
     this.renderer.renderer.domElement.focus();
-    if (code && code !== this.build) this.applyBuild(code, !here);
+    // (away from the station: the tow truck takes it in, and what is broken is mended with the parts, for the bill)
+    if (code && code !== this.build) { const bill = here ? null : this.takenIn(); this.applyBuild(code, !here, false, true); if (bill) this.hud.toast(bill, false, 6); }
     // the side bar: another screen
     const go = this.garage.navTo;
     if (go === 'races') this.openEvents();
     else if (go === 'map') { if (!this.mapOpen) this.toggleMap(); }
     else if (go === 'dealer') this.openDealer();
     else if (go === 'settings') this.togglePause(true);
+  }
+
+  /** What the station charges for a truck brought in to it from where it stands: the tow truck, when it is far, and the repairs. Said, or ''. */
+  takenIn() {
+    const G = this.garageSpot, p = this.vehicle.pos, D = this.vehicle.damage, C = this.career, far = G && Math.hypot(p.x - G.x, p.z - G.z) > 250;
+    if (!C) return '';
+    const tow = far ? C.charge(TOW_FEE, 'Tow truck to the station') : 0, mend = D.any ? C.charge(D.cost, 'Workshop repairs') : 0;
+    return [tow && `Tow truck to the station: ${money(tow)}`, mend && `Repairs: ${money(mend)}`].filter(Boolean).join('. ');
   }
 
   /** A car's number plate here (null in a world without its own): the same to everyone who sees it. */
@@ -731,13 +759,14 @@ export class Game {
 
   /** The dealer: the showroom (ui/Showroom.js); buy a car, or swap to one you own (delivered to the station garage). */
   openDealer() {
-    if (!this.career) return;
+    if (!this.career || this.dealerOpen) return;
     const C = this.career;
     if (this.paused) this.togglePause(false);
     this.dealerOpen = true;
     this.input.enabled = false;
     this.audio.setMuted('menu', true);
     const S = showroomFor(document.getElementById('showroom'));
+    this.closePage = () => S.close();
     S.open({
       title: this.dealerName || `${(this.mapName || 'Offroad').split(' ')[0]} Motors`, about: 'Drag to turn it round, scroll to come closer.',
       current: this.truckId, paint: this.myColor, builds: this.settings.builds || {},
@@ -749,7 +778,7 @@ export class Game {
         if (!C.canAfford(price)) return { label: `Need ${money(price)}`, enabled: false, note: `You have ${money(C.money)}: survey beacons, win events and tow friends out to earn it.` };
         return { label: `Buy for ${money(price)}`, enabled: true, run: () => { if (C.buyTruck(id)) { this.hud.toast(`You bought the ${name}: it waits at the station garage`, false, 5); S.look(id); } }, note: `You have ${money(C.money)}.` };
       },
-      onClose: () => { this.dealerOpen = false; this.audio.setMuted('menu', false); this.input.enabled = !this.paused && !this.chatOpen; this.renderer.renderer.domElement.focus(); },
+      onClose: () => { this.dealerOpen = false; this.pageShut(); this.closePage = null; this.audio.setMuted('menu', false); this.input.enabled = !this.paused && !this.chatOpen; this.renderer.renderer.domElement.focus(); },
     });
   }
 
@@ -765,12 +794,17 @@ export class Game {
       const timer = setInterval(say, 300);
       await loadTruckAsset(id).finally(() => clearInterval(timer));
     }
+    // (its pictures on the card before it stands there)
+    const A = truckAsset(id);
+    if (A) { const pics = new Set(); for (const p of [...A.parts, ...A.rim]) if (p.material) for (const k in p.material) if (p.material[k]?.isTexture) pics.add(p.material[k]); await warmTextures(this.renderer.renderer, pics, () => idle(6)).catch(() => {}); }
     if (this.switchingTo !== id) return;               // (another was picked meanwhile)
     this.switchingTo = null;
     if (this.delivery.carrying) this.delivery.drop();  // (the load stays with the truck it was on)
+    // (the one left behind is brought in, and mended, for the bill: a swap and back was a free repair and a free tow)
+    const bill = this.takenIn(); if (bill) this.hud.toast(`The ${TRUCKS[this.truckId]?.name || 'truck'} you leave: ${bill}`, false, 6);
     this.truckId = id;
     const own = this.settings.builds?.[id] || '', lent = lentBuild(this.world.map.id, id, own);
-    this.applyBuild(lent, true);
+    this.applyBuild(lent, true, false, true);
     if (lent !== own) { this.onBuild?.(id, own || truckSpec(id).buildCode); this.sayLent(); }   // (its own build kept, not the lent tyres)
   }
 
@@ -904,9 +938,11 @@ export class Game {
     if (this.tide || this.floodK > 0) this.drySpots = this.drySpots.filter((s) => !(this.world.water(s.x, s.z) > this.world.height(s.x, s.z) + 0.25));
     for (let i = this.drySpots.length - 1; i >= 0; i--) {
       const sp = this.drySpots[i];
-      if (Math.hypot(sp.x - p.x, sp.z - p.z) > 12) return sp;
+      const d = Math.hypot(sp.x - p.x, sp.z - p.z);
+      if (d > 12 && d < 400) return sp;
     }
-    return this.drySpots[0] || null;
+    // (none near by: somewhere clear and dry round about, rather than one from before it was carried here)
+    return this.spotNear(p.x, p.z, 12) || this.drySpots[0] || null;
   }
 
   /** Remember where the truck drives on firm, dry ground (for 'back to dry ground'). */
@@ -915,7 +951,7 @@ export class Game {
     this.dryT += dt;
     // (lava under the wheels: told at once; burnt out, brought back to the track: physics/Vehicle.js heatStep)
     if (v.heat > 0.06 && v.lavaNear < 6 && !this.toldHot) { this.toldHot = true; this.hud.hint('LAVA! Off it, now', 2.5); } else if (!(v.heat > 0.02)) this.toldHot = false;
-    if (v.heat >= 1) { v.heat = 0; this.recover('dry'); this.hud.hint('Burnt out. Back on the track, on new tyres', 4); return; }
+    if (v.heat >= 1) { v.heat = 0; this.recover('dry'); v.damage.flat.fill(false); v.damage.version++; this.hud.hint('Burnt out. Back on the track, on new tyres', 4); return; }
     if (this.dryT < 1 || v.lavaNear < 5 || !v.settled || v.up.y < 0.92 || Math.abs(v.speed) < 1.2 || v.waterDepth > 0.02 || v.flooded) return;
     for (const w of v.wheels) if (w.water > 0.05 || (w.surf.sink > 0 && w.sink > 0.12)) return;
     this.dryT = 0;
@@ -1066,7 +1102,7 @@ export class Game {
     // (the builder has its keys to itself: ui/Builder.js)
     if (this.building) { I.pressed.clear(); return; }
     // the horn, for as long as it is held
-    { const on = !this.chatOpen && !this.paused && I.any('KeyO'); if (on !== !!this.hooting) { this.hooting = on; this.audio.horn(on); } }
+    { const on = !this.chatOpen && !this.paused && !this.pageOpen && I.any('KeyO'); if (on !== !!this.hooting) { this.hooting = on; this.audio.horn(on); } }
     // voice chat: V joins it, then mutes and unmutes (push-to-talk: talk while it's held), paused or not
     if (this.voicePanel) {
       const V = this.voice;
@@ -1074,11 +1110,18 @@ export class Game {
       else if (I.consume('voice') && !this.chatOpen) this.voicePanel.key();
     }
     if (I.consume('perf')) this.showPerf(!this.meter?.on);
+    // (the Esc that shut a page is that page's: it doesn't open the pause menu as well)
+    if (performance.now() - (this.shutAt ?? -1e9) < 250) I.consume('pause');
+    // a page has the keys to itself: M opened the map under the garage, Backspace there had the truck towed
+    if (this.helpOpen) { if (I.consume('pause') || I.consume('help')) this.onHelp?.(); I.pressed.clear(); return; }
+    if (this.garageOpen || this.dealerOpen || this.eventsOpen) { if (I.consume('pause')) this.closePage?.(); I.pressed.clear(); return; }
     if (I.consume('pause')) { if (this.chatOpen) this.closeChat(); else if (this.mapOpen) this.toggleMap(); else this.togglePause(); }
     if (this.paused) return;
     // a controller steering as a gamepad might be a wheel the browser took for an Xbox pad: say how to make it one
     if (I.device === 'gamepad' && !this.padHinted) { this.padHinted = true; this.hud.hint('Using a steering wheel? Calibrate it in the pause menu (Esc): its whole turn becomes the whole lock', 6); }
     if (this.mapOpen) { if (I.consume('map')) this.toggleMap(); return; }
+    // (the line lost its place to a click on what was said: Enter goes back to it, and nothing typed drives)
+    if (this.chatOpen) { if (I.consume('chat')) this.chat.input.focus(); I.pressed.clear(); return; }
     if (I.consume('chat') && this.net?.connected) this.openChat();
     if (I.consume('map')) this.toggleMap();
     if (I.consume('modes')) this.openEvents();
@@ -1185,10 +1228,19 @@ export class Game {
     this.hud.hint(next < v.psi ? `Airing down to ${next} psi` : `Airing up to ${next} psi`, 2.5);
   }
 
+  /** A page over the game that isn't the pause menu: the truck waits on its brake behind it. */
+  get pageOpen() { return !!(this.garageOpen || this.dealerOpen || this.eventsOpen || this.helpOpen); }
+  get helpOpen() { return !document.getElementById('help')?.classList.contains('hidden'); }
+  /** Out of whatever page is on top (a gamepad's B). */
+  back() { if (this.helpOpen) this.onHelp?.(); else if (this.closePage) this.closePage(); else if (this.mapOpen) this.toggleMap(); else if (this.paused) this.togglePause(false); }
+  /** A page has just been shut (by Esc, it may be: that key is spent). */
+  pageShut() { this.shutAt = performance.now(); }
+
   togglePause(force) {
     this.paused = force ?? !this.paused;
     document.getElementById('menu').classList.toggle('hidden', !this.paused);
     this.input.enabled = !this.paused && !this.chatOpen;
+    if (this.paused) document.getElementById('resume').focus({ preventScroll: true }); else this.renderer.renderer.domElement.focus();
     this.audio.setMuted('pause', this.paused);           // paused, all quiet
     this.onPause?.(this.paused);
   }
@@ -1209,7 +1261,8 @@ export class Game {
   shareLayout(L) {
     if (!this.net?.connected) return;
     clearTimeout(this.layoutT);
-    this.layoutT = setTimeout(() => this.net?.send({ t: 'layout', code: encodeLayout({ ...L, map: this.world.map.id }) }), 700);
+    // (with the rev it was made from, where the server keeps count: made on an older map than the room's, it comes back to be put onto it)
+    this.layoutT = setTimeout(() => { const n = this.net; n?.send({ t: 'layout', code: encodeLayout({ ...this.builder.layout, map: this.world.map.id }), ...(n.layoutRev === null ? {} : { base: n.layoutRev }) }); }, 700);
   }
 
   /**
@@ -1226,11 +1279,15 @@ export class Game {
         const w = await this.net.reconnect();
         for (const id of w.beacons || []) if (!this.found.has(id)) { this.found.add(id); this.landmarks.setFound(id, true); }
         for (const k2 of w.broken || []) this.world.breakKey(k2, 0, 1, 0, true);
-        // (a race the room had is gone with the old connection: a run under way goes on as our own)
-        this.events.race = null;
-        this.events.welcome(w.race);
-        if (w.layout) this.takeLayout(w.layout, null);
+        // (a server started again knows nothing of the room: what was found and knocked down, told it)
+        if (!w.beacons?.length && !w.broken?.length) this.net.send({ t: 'had', beacons: [...this.found], broken: (this.world.brokenKeys?.() || []).slice(0, 6000) });
+        // (with our seat kept, a race we were in is still ours; else it is gone with the old connection: a run under way goes on as our own)
+        if (!(w.race && this.events.race?.id === w.race.id && w.race.racers.some((r) => r.id === this.net.id))) { this.events.race = null; this.events.welcome(w.race); }
+        if (this.net.layoutRev !== null) { const L = w.layout ? decodeLayout(w.layout) : null; if (!w.layout) this.builder.agreed = []; this.builder.meet(L?.props || []); }
+        else if (w.layout) this.takeLayout({ code: w.layout });
         else if (this.builder?.layout?.props?.length) this.shareLayout(this.builder.layout);
+        if (w.weather) this.setWeather(w.weather, false, true); else if (this.weather !== 'clear') this.net.send({ t: 'weather', w: this.weather });
+        this.dmgSentObj = null;                          // (our dents told again)
         this.voice?.rejoined();
         this.hud.toast(`Back in room ${this.net.room}`, false, 4);
         this.chat.system(`Reconnected to room ${this.net.room}`);
@@ -1243,11 +1300,19 @@ export class Game {
   }
 
   /** A friend's layout (or the room's, joining): the same props here. */
-  takeLayout(code, by) {
-    const L = decodeLayout(code);
+  takeLayout(m, by) {
+    const L = m.code ? decodeLayout(m.code) : { name: '', props: [] };
     if (!L || (L.map && L.map !== this.world.map.id)) return;
-    this.builder.load(L, false);
-    if (by) this.hud.hint(`${by} is building: the map changed`, 2.5);
+    // (a server that keeps count: what we are changing meanwhile goes onto it, game/Together.js; an older one: theirs in place of ours)
+    if (Number.isInteger(m.rev)) this.builder.meet(L.props, m.stale || m.id === this.net?.id ? undefined : L.name, !m.stale && m.id === this.net?.id); else if (m.id !== this.net?.id) this.builder.load(L, false);
+    if (by && m.id !== this.net?.id) this.hud.hint(`${by} is building: the map changed`, 2.5);
+  }
+
+  /** The room's map on joining it: ours is put by, and theirs drawn (none there yet and nobody here: ours is the room's). */
+  joinLayout(w, alone) {
+    const L = w.layout && decodeLayout(w.layout), B = this.builder, fits = L && (!L.map || L.map === this.world.map.id);
+    B.agreed = fits ? L.props : [];
+    if (fits) B.borrow(L, 'before a room', false); else if (alone && B.layout.props.length && !this.net.public) this.shareLayout(B.layout);
   }
 
   /** What a friend said, in a bubble over their truck for a few seconds. */
@@ -1390,7 +1455,7 @@ export class Game {
       root.visible = false;
       this.scene.add(root);
       const seated = driverAssets(who) ? Promise.resolve() : this.seatMate(rv, who);
-      seated.then(() => this.renderer.warm(root)).catch(() => {}).then(() => {
+      seated.then(() => this.readyTruck(root)).then(() => {
         root.visible = true;
         if (was) { this.scene.remove(was.root); was.dispose(); }
         return rv.model.lighten();
@@ -1406,11 +1471,31 @@ export class Game {
     return rv;
   }
 
+  /** A truck on its way in: its shaders, then its pictures a few at a time (all at once, by the first frame it showed in, was 50 MB and more). Settles when it can be shown. */
+  async readyTruck(root) {
+    await this.renderer.warm(root).catch(() => {});
+    await warmTextures(this.renderer.renderer, root, () => idle(6)).catch((e) => console.warn('truck pictures', e));
+  }
+
+  /**
+   * Somebody new at a wheel (their model loaded): in the seat unseen, their shaders and pictures made ready in the background, and then
+   * there. Put there and drawn at once, the next picture waited for the graphics card to build what they are drawn with (skin, hair, cloth: half a
+   * dozen shaders, a second or so each on a laptop with Windows): the game stood still as a driver of the place got into their truck, or
+   * came along the track.
+   */
+  async takeSeat(model, who) {
+    model.setDriver(who);
+    const d = model.driver; if (!d) return;
+    d.waiting = true; d.group.visible = false;
+    await this.readyTruck(d.group);
+    d.waiting = false; d.group.visible = true;
+  }
+
   /** Somebody of the place at the wheel of their truck (their look: game/Looks.js), once they are made, or 'nobody'; whoever sat there is let go of. */
   seatRider(rv, who) {
     const turn = (rv.turn = (rv.turn || 0) + 1), was = rv.sat; rv.driver = who; rv.sat = null;
     if (who === 'nobody') rv.model.setDriver(who);
-    else loadDriverAssets(who).then((A) => { if (rv.turn !== turn) { if (A) dropLook(who); return; } rv.sat = A ? who : null; rv.model.setDriver(who); });
+    else loadDriverAssets(who).then((A) => { if (rv.turn !== turn) { if (A) dropLook(who); return; } rv.sat = A ? who : null; this.takeSeat(rv.model, who); });
     if (was) { if (who !== 'nobody') rv.model.setDriver('nobody'); dropLook(was); }
   }
 
@@ -1418,7 +1503,7 @@ export class Game {
   async seatMate(rv, who) {
     rv.driver = who;
     await loadDriverAssets(who);
-    if (rv.driver === who) rv.model.setDriver(who);
+    if (rv.driver === who) await this.takeSeat(rv.model, who);
   }
 
   /** Another driver at our wheel (game/Drivers.js): in the seat once the model has come. */
@@ -1426,8 +1511,7 @@ export class Game {
     this.driver = driverId(id);
     await loadDriverAssets(this.driver);
     if (this.driver !== driverId(id)) return;                          // (another was picked meanwhile)
-    this.model.setDriver(this.driver);
-    this.renderer.warm(this.model.root).catch(() => {});
+    await this.takeSeat(this.model, this.driver);
   }
 
   /**
@@ -1557,6 +1641,11 @@ export class Game {
   }
 
   towHome() {
+    // (the tow truck takes the truck, not its load: sent for half way, it took both on to the yard the load was bound for)
+    if (this.delivery?.carrying && !this.events?.racing) {
+      if (!(performance.now() - (this.towAsked ?? -1e9) < 5000)) { this.towAsked = performance.now(); this.hud.hint('The tow truck won\'t take the load: press again to leave it here and be towed', 5); return; }
+      this.towAsked = undefined; this.delivery.drop();
+    }
     if (this.events?.racing) this.events.giveUp('Towed off the course: the run is over');
     if (this.brokenDown) { this.towToWorkshop(); return; }
     const S = this.stationSpot, p = this.vehicle.pos;
@@ -1611,7 +1700,7 @@ export class Game {
     if (!D.any) return false;
     const bill = D.cost;
     const paid = this.career ? this.career.charge(bill, 'Workshop repairs') : 0;
-    this.applyBuild(this.build, false);
+    this.applyBuild(this.build, false, false, true);
     this.hud.toast(this.career
       ? `Repaired at the station workshop: ${money(paid)}${this.career.money < 0 ? ' (on credit: you owe the workshop)' : ''}`
       : `Repaired at the station workshop (parts and labour about ${money(bill)})`, false, 6);
@@ -1654,7 +1743,9 @@ export class Game {
         const s = this.net.sample(r);
         if (!s) continue;
         live.add(r.id);
-        const rv = this.remoteView(r);
+        // (one friend's truck that can't be made or drawn is left out, not the whole picture: tried again now and then)
+        if (r.badT > 0) { r.badT -= dt; continue; }
+        let rv; try { rv = this.remoteView(r); } catch (e) { console.error(`${r.name}'s truck`, e); r.badT = 10; continue; }
         rv.state = s;
         if (!this.met.has(r.id)) this.meet(r.id, rv, s);
         const root = rv.model.root;
@@ -1676,7 +1767,7 @@ export class Game {
         const dist = root.position.distanceTo(this.renderer.camera.position);
         rv.tag.visible = dist < 450;
         rv.model.detailAt(dist);
-        if (rv.model.driver) rv.model.driver.group.visible = dist < 90;      // (too small to see further off: not posed)
+        if (rv.model.driver) rv.model.driver.group.visible = dist < 90 && !rv.model.driver.waiting;      // (too small to see further off: not posed)
         rv.tag.scale.set(3.2 * Math.max(1, dist / 30), 0.8 * Math.max(1, dist / 30), 1);
         if (rv.bubble) {
           const k = Math.max(1, dist / 24), B = rv.bubble.userData;
@@ -1687,16 +1778,19 @@ export class Game {
           rv.bubble.visible = rv.tag.visible;
           if (rv.bubbleT <= 0) this.dropBubble(rv);
         }
-        others.push({ pos: root.position, quat: root.quaternion, vel: this._v.set(s.vel[0], s.vel[1], s.vel[2]).clone(), spheres: rv.spheres });
+        // (their line has gone: the truck stands where it was last seen, with nobody to move it, and is driven through)
+        if (rv.away !== !!r.away) { rv.away = !!r.away; rv.tag.material.opacity = rv.away ? 0.45 : 1; }
+        if (!rv.away) others.push({ pos: root.position, quat: root.quaternion, vel: this._v.set(s.vel[0], s.vel[1], s.vel[2]).clone(), spheres: rv.spheres });
         // their winch on us: pulled toward their fairlead (if they called for a tow, we are their anchor). We see their
         // truck and their rope a moment late (net.lead): both brought on to now, as they go, the rope's pull is worked
         // out here from where our truck is (physics/Vehicle.js)
         const w = s.winch;
-        if (w && w.to === this.net.id) {
+        if (w && w.to === this.net.id && !rv.away) {
           const lead = this.net.leadOf(r), vel = new THREE.Vector3(...s.vel);
           const target = new THREE.Vector3(...w.f).applyQuaternion(root.quaternion).add(root.position).addScaledVector(vel, lead);
           const len = Math.max(0.6, (s.winchLen || w.len) + (s.winchRate || 0) * lead);
-          pulls.push({ local: new THREE.Vector3(...w.a), target, targetVel: vel, len, rope: rv.spec.winch, tension: w.ten, anchorMe: !!s.help, by: rv.name });
+          // (a rope pulls no further than it is long: one still hooked to where we were, before a respawn or a fast travel, yanked us after it across the map)
+          if (target.distanceTo(this.vehicle.pos) < len + 12) pulls.push({ local: new THREE.Vector3(...w.a), target, targetVel: vel, len, rope: rv.spec.winch, tension: w.ten, anchorMe: !!s.help, by: rv.name });
         }
         // a friend calling for a tow
         if (s.help && !rv.help) {
@@ -1706,7 +1800,8 @@ export class Game {
           this.hud.toast(`${r.name} needs a tow! ${d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km'} ${dir} (red ! on the compass)`, true, 8);
           this.audio.chirp?.();
         }
-        if (rv.help && W0.attached && W0.kind === 'truck' && W0.target === rv.id) rv.towedAt = performance.now();
+        // (towed is moved: hooked up and pulled some way, not hooked and let go again)
+        if (rv.help && W0.attached && W0.kind === 'truck' && W0.target === rv.id) { rv.towFrom ||= root.position.clone(); if (rv.towFrom.distanceTo(root.position) > 3) rv.towedAt = performance.now(); } else if (!rv.help) rv.towFrom = null;
         if (rv.help && !s.help && rv.towedAt && performance.now() - rv.towedAt < 20000 && this.career
           && performance.now() - (rv.rewardAt || -1e9) > 180000) {
           rv.rewardAt = performance.now();
@@ -1783,7 +1878,7 @@ export class Game {
       const who = r.rider?.look || 'nobody';
       if (rv.driver !== who) this.seatRider(rv, who);
       if (rv.model.driver && rv.model.driver.says) rv.model.driver.says(r.line?.text || null);
-      if (rv.model.driver) rv.model.driver.group.visible = d < 90;
+      if (rv.model.driver) rv.model.driver.group.visible = d < 90 && !rv.model.driver.waiting;
       rv.model.detailAt(d);
       rv.model.setLights(!!r.rider && (this.lightsOn || this.renderer.night || this.rainK > 0.3 || r.toot > 0)); rv.model.setBrake(!!r.rider && (c.brake > 0.1 || c.hold > 0.3)); rv.model.setReverse(!!r.rider && b.vel.x * b.fwd.x + b.vel.z * b.fwd.z < -0.3);
       if (b.damage.newDents.length) rv.model.applyDents(b.damage.newDents.splice(0));
@@ -1820,7 +1915,7 @@ export class Game {
     if (MODEL_BODIES.has(style) && !truckAsset(style)) { loadTruckAsset(style); return null; }
     rv = { id: r.id, spec: r.spec, model: modelFor(r.spec, r.truckId, r.paint, { driver: 'nobody', plate: this.plateFor(`ride ${r.id}`, r.truckId) }), driver: 'nobody', ready: false };
     rv.model.root.visible = false; this.scene.add(rv.model.root); this.rideViews.set(r.id, rv);
-    this.renderer.warm(rv.model.root).catch(() => {}).then(() => { rv.ready = true; return rv.model.lighten(); });
+    this.readyTruck(rv.model.root).then(() => { rv.ready = true; return rv.model.lighten(); });
     return rv;
   }
 
@@ -1934,10 +2029,11 @@ export class Game {
     if (m.t === 'beacon') this.markFound(m.id, m.by === this.name ? null : m.by);
     else if (m.t === 'join') { this.hud.toast(`${m.name} joined`); this.chat.system(`${m.name} joined the room`); }
     else if (m.t === 'leave') { this.hud.toast(`${m.name} left`); this.chat.system(`${m.name} left`); this.events.onLeave(m.id); }
-    else if (m.t === 'layout') { if (m.id !== this.net?.id) this.takeLayout(m.code, m.name); }
+    else if (m.t === 'away') { this.chat.system(m.on ? `${m.name} lost the connection: their seat is kept a minute` : `${m.name} is back`); if (!m.on) this.dmgSentObj = null; }
+    else if (m.t === 'layout') this.takeLayout(m, m.name);
     else if (m.t === 'weather' && m.w !== this.weather) {
       this.setWeather(m.w, false);
-      this.hud.toast(m.w === 'rain' ? `${m.name || 'A friend'} brought the rain: the ground goes slick, the mud soft` : `${m.name || 'A friend'} cleared the sky`, false, 4);
+      if (m.id !== this.net?.id) this.hud.toast(m.w === 'rain' ? `${m.name || 'A friend'} brought the rain: the ground goes slick, the mud soft` : `${m.name || 'A friend'} cleared the sky`, false, 4);
     }
     else if (m.t === 'chat') {
       const mine = m.id === this.net?.id, rv = this.remotes.get(m.id);
@@ -1977,7 +2073,7 @@ export class Game {
     c.wheelAssist = this.settings.assist && c.analogSteer;
     if (c.wheelAssist) c.analogSteer = false;
     if (!this.settings.assist) c.analogSteer = true;
-    if (this.garageOpen || this.mapOpen || this.building) { c.throttle = 0; c.brake = 0; c.handbrake = 1; c.steer = 0; c.winch = 0; }
+    if (this.pageOpen || this.mapOpen || this.building) { c.throttle = 0; c.brake = 0; c.handbrake = 1; c.steer = 0; c.winch = 0; }
     W.motor = W.attached ? c.winch : 0;
 
     this.updateRemotes(dt);
@@ -2016,6 +2112,7 @@ export class Game {
     }
     this.events.control(c);
     this.timed('your truck', () => { this.carry = simulate(v, c, this.world, dt, this.carry); });
+    if (v.winch.ranOut) { v.winch.ranOut = false; this.hud.hint(`The winch line ran out at ${Math.round(v.winch.maxLen)} m and let go`, 3); }
     if (v.winch.pulledOut) {
       v.winch.pulledOut = false;
       this.hud.hint('The spare ploughed out of the soft ground: bury it where the ground is firmer (F), or winch to a tree', 5);
@@ -2232,7 +2329,7 @@ export class Game {
     // (a dry river comes down once enough has fallen, and goes back into its sand as the ruts dry)
     if (this.spated ??= this.world.maps().some((m) => m.map.spate)) {
       const f = smooth01((this.pondK - 0.4) / 0.45); if (Math.abs(f - (this.floodK ?? -1)) > 0.004 || (f === 0) !== (this.floodK === 0)) { if (f > 0.02 && !(this.floodK > 0.02) && raining) this.hud.hint('The river is coming down: get out of the bed', 5); this.floodK = f; this.world.setFlood(f); }
-      this.bolt ??= new Lightning(this.scene, this.renderer); this.bolt.update(dt, this.renderer.camera, this.stormK, (x, z) => this.world.terrain(x, z), (d) => this.audio.thunder(d));
+      this.bolt ??= new Lightning(this.scene, this.renderer);
     }
     const U = WEATHER_UNIFORMS;
     U.uRain.value = this.rainK; U.uRainT.value += dt; U.uWet.value = this.wetK; U.uPond.value = this.pondK;
@@ -2245,6 +2342,8 @@ export class Game {
     this.rainFx.update(dt, this.renderer.camera, fall, this.stormK);
     // (the open world's air where the camera is: the taiga's fog and grey sky come on as you drive in; and the rain's)
     if (this.world.airAt) this.renderer.setAir(this.rainAir(this.world.airAt(camPos.x, camPos.z)));
+    // (a stroke lights up the land over what the air gives it: before that was set, it never showed)
+    if (this.bolt) this.bolt.update(dt, this.renderer.camera, this.stormK, (x, z) => this.world.terrain(x, z), (d) => this.audio.thunder(d));
 
     this.checkBeacons();
     this.checkTrail(dt);
@@ -2353,15 +2452,19 @@ export class Game {
     if (this.rides && this.net?.connected && this.remotes.size) { this.updateRides(dt); this.updatePeople(dt); }
     this.voice?.update();
     this.updateRemoteRopes();
+    // (a race with friends runs on by the room's clock, paused or not)
+    if (this.events.inRace && this.events.racing) this.events.update(dt);
     if (this.net) {
       // our truck as it stands, told as still (it keeps its speed for when the game goes on)
       const v = this.vehicle;
       this._still = this._still || { vel: new THREE.Vector3(), angVel: new THREE.Vector3() };
-      this.net.sendState(dt, Object.create(v, { vel: { value: this._still.vel }, angVel: { value: this._still.angVel } }), this.netExtra(this.lightsOn || this.renderer.night));
+      this.net.sendState(dt, Object.create(v, { vel: { value: this._still.vel }, angVel: { value: this._still.angVel } }), { ...this.netExtra(this.lightsOn || this.renderer.night), idle: 1 });
     }
     // (a quarter of the frames: nothing moves in it but friends, and what the menu itself changes; and at once when the
     // window or the graphics' sharpness changed, which leaves the canvas blank until it is drawn again)
     const R = this.renderer, due = (this.pauseN = (this.pauseN || 0) + 1) % 4 === 1;
+    // (the sun where the menu's slider puts it: its shadows go with it)
+    if (due) R.updateSun(this.model.root.position);
     if (!this.noRender && (due || this.pausedAt !== R.sized)) { this.pausedAt = R.sized; R.render(); }
   }
 
@@ -2406,7 +2509,10 @@ export class Game {
     let failed = false;
     if (p.slow >= 2 && now > 0) {
       to = now - 1;
-      if (p.clock - p.upAt < 30) p.stuck = failed = true;   // (it couldn't hold the level it went back up to)
+      // (it couldn't hold the level it went back up to: at once, or again and again, in the open and not in the woods. Up and down it went all day,
+      // each time with its shaders and its message)
+      if (p.upAt > 0) p.ups = (p.ups || 0) + 1;
+      if (p.clock - p.upAt < 30 || p.ups >= 2) p.stuck = failed = true;
     } else if (p.fast >= 3 && now < chosen && !p.stuck && (this.world.complete ?? true)) { to = now + 1; p.upAt = p.clock; }
     // (a step up only once the open world's maps are all in: tried while they came in, a slow spell that was theirs
     // counted against the level, and it was given up on for sessions to come)

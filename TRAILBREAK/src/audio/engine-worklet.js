@@ -93,6 +93,8 @@ class EngineProcessor extends AudioWorkletProcessor {
     for (let i = 0; i < 4; i++) this.pool.push({ c: 0, L: 1, R: 1, q: 1, amp: 0 });
     this.cand = new Int32Array(64);
     this.port.onmessage = (e) => {
+      // (let go of: a processor that always says it goes on is kept for the life of the game, its bank with it, 4 MB a V8)
+      if (e.data?.stop) { this.over = true; this.bank = null; return; }
       const d = e.data;
       if (d.bank) this.setBank(d.bank);
       if (d.config) Object.assign(this.cfg, d.config);
@@ -286,6 +288,7 @@ class EngineProcessor extends AudioWorkletProcessor {
   }
 
   process(inputs, outputs, params) {
+    if (this.over) return false;
     const out = outputs[0][0];
     if (!out) return true;
     const n = out.length;

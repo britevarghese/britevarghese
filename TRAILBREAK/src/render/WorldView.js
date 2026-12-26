@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { TerrainRenderer } from './Terrain.js';
 import { loadGround } from './Ground.js';
+import { warmTextures } from './Textures.js';
 import { Vegetation } from './Vegetation.js';
 import { Grass } from './Grass.js';
 import { Stones } from './Stones.js';
@@ -31,7 +32,7 @@ import { SURFACE } from '../physics/Surfaces.js';
 import { HaulerView } from './HaulerView.js';
 import { LineMarks } from './LineMarks.js';
 import { idle } from '../core/Idle.js';
-import { Shades } from './LandShade.js';
+import { Shades, shadeOf } from './LandShade.js';
 
 // how near (m) the camera must come to a map's square for each of its things to be kept up to date
 const NEAR = { grass: 160, tea: 400, rocks: 700, veg: 2600, breaks: 300 };
@@ -59,43 +60,6 @@ function onCardOnly(mesh) {
   for (const a of [...Object.values(g.attributes), g.index]) a?.onUpload(function release() { this.array = null; });
 }
 
-/**
- * A map's textures onto the graphics card before it is shown, a few ms of them at a time between frames, and a ground's
- * texture arrays some 8 MB of layers at a time (tick: a promise of the next turn). Uploaded by the first frame that drew the map, a
- * set of ground textures it was the first to use (ten layers, some 45 MB with their normals) held that frame up. The
- * textures are those its materials' shaders take (after compileAsync: their uniforms, onBeforeCompile's too).
- */
-export async function warmTextures(gl, group, tick) {
-  const P = gl.properties, all = new Set();
-  const take = (v) => { if (v?.isTexture) all.add(v); else if (Array.isArray(v)) for (const x of v) if (x?.isTexture) all.add(x); };
-  group.traverse((o) => {
-    for (const m of [].concat(o.material || [])) { const u = P.get(m).uniforms; if (u) for (const k in u) take(u[k]?.value); }
-  });
-  let t0 = performance.now();
-  const breathe = async () => { if (performance.now() - t0 > 4) { await tick(); t0 = performance.now(); } };
-  for (const t of all) {
-    // (on the card already, or not ready to go: a picture still loading)
-    if (t.isRenderTargetTexture || !t.image || t.version === 0 || t.image.complete === false || P.get(t).__version === t.version) continue;
-    if (t.isDataArrayTexture && t.image.data && t.image.depth > 1) {
-      // some 8 MB of its layers an upload (the first makes room for them all; each has the card make the mipmaps of the
-      // whole array again: a layer at a time, that was ten times over); what it does once on the card, once they all are
-      const done = t.onUpdate, per = Math.max(1, Math.floor(8e6 / (t.image.data.byteLength / t.image.depth)));
-      t.onUpdate = null;
-      for (let i = 0; i < t.image.depth; i += per) {
-        for (let k = i; k < Math.min(t.image.depth, i + per); k++) t.addLayerUpdate(k);
-        if (i) t.needsUpdate = true;
-        gl.initTexture(t);
-        await tick(); t0 = performance.now();
-      }
-      t.onUpdate = done;
-      done?.(t);
-    } else {
-      gl.initTexture(t);
-      await breathe();
-    }
-  }
-}
-
 /** A camera seen from a map's own frame (its position less the map's centre). */
 class LocalCamera {
   constructor(cx, cz) { this.cx = cx; this.cz = cz; this.camera = new THREE.PerspectiveCamera(); this.last = new Float64Array(32).fill(NaN); }
@@ -120,7 +84,7 @@ class LocalCamera {
 /** One map of the world, drawn. */
 export class RegionView {
   /** slice: how long (ms) its ground's colours may hold up a frame (the start map's, on the loading screen: all of it). */
-  static async create(region, renderer, { quality = 'high', audio = null, effects = null, onProgress, slice = 6, beyond = null, views = [] } = {}) {
+  static async create(region, renderer, { quality = 'high', audio = null, effects = null, onProgress, slice = 6, beyond = null, views = [], sun = null } = {}) {
     const M = region.map, ground = await groundOf(M.ground, quality);
     // (a stretch next to a map with ground textures of another set: its own give way to those towards their seam; and
     // the colour of its land comes round to each neighbour's, its average just past the edge)
@@ -182,6 +146,8 @@ export class RegionView {
     await photosReady();                                              // (what they are made of: render/Photos.js)
     await tick();
     await v.terrain.ready(onProgress, slice);
+    // (its hills' shade worked out before it is seen, a slice at a time: render/LandShade.js)
+    if (sun?.lengthSq() > 0) for (const S = shadeOf(W); ;) { S.update(sun, true); if (!S.job) break; await tick(); }
     // (its coarsest ground, made ahead a step at a time: the first frame that draws it doesn't wait on it)
     await v.terrain.prebuild(tick);
     v.vegetation = await Vegetation.create(region.world, v.host);
@@ -190,6 +156,8 @@ export class RegionView {
     v.stones = new Stones(region.world, v.terrain, v.group);
     await tick();
     v.vegetation.setOrigin(region.cx, region.cz);
+    // (a felled tree is drawn with shaders of its own, the same for every kind: made now with the rest, not as the first one goes over)
+    v.vegetation.fallenOf(v.vegetation.commonest);
     await loadYard(renderer.quality);
     v.breakView = new BreakView(v.group, region.world, v.vegetation, v.localEffects, audio);
     // its shaders compiled before it is shown, in the background where the browser can (no stall as it comes in);
@@ -200,7 +168,7 @@ export class RegionView {
     const level = () => renderer.warming || renderer.quality;
     const q = level();
     await renderer.warm(v.group, q).catch((e) => console.warn('shaders', e));
-    // and its pictures on the graphics card, a few at a time (render/WorldView.js warmTextures)
+    // and its pictures on the graphics card, a few at a time (render/Textures.js warmTextures)
     if (slice !== Infinity) await warmTextures(renderer.renderer, v.group, tick);
     if (level() !== q) await renderer.warm(v.group).catch((e) => console.warn('shaders', e));   // (the level changed meanwhile)
     v.group.remove(stand);
@@ -371,7 +339,7 @@ export class WorldView {
   async add(region, opts = {}) {
     // (past its edge, the ground as the world has it: a neighbour's where one is in, else the far land's)
     const beyond = (x, z) => this.world.terrain(x + region.cx, z + region.cz);
-    const v = await RegionView.create(region, this.renderer, { quality: this.quality, audio: this.audio, effects: this.effects, beyond, views: this.views, ...opts });
+    const v = await RegionView.create(region, this.renderer, { quality: this.quality, audio: this.audio, effects: this.effects, beyond, views: this.views, sun: this.shades.d, ...opts });
     const s = this.settings;
     v.terrain.setQuality(s.quality); v.grass.setQuality(s.quality); v.stones.setQuality(s.quality); v.roots?.setQuality(s.quality); v.tea?.setQuality(s.quality);
     v.terrain.split = this.far.split; v.terrain.shadows = this.far.shadows ?? true;

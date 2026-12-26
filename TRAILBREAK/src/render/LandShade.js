@@ -61,10 +61,10 @@ export class LandShade {
     const h = this.h, p = k * n + i, u = a - i, v = b - k; return (h[p] * (1 - u) + h[p + 1] * u) * (1 - v) + (h[p + n] * (1 - u) + h[p + n + 1] * u) * v;
   }
 
-  /** The sun toward d (a unit vector): worked out again once it has moved a third of a degree, a slice a frame (all at once the first time). */
-  update(d) {
+  /** The sun toward d (a unit vector): worked out again once it has moved a third of a degree, a slice a frame (all at once the first time, but on a map joining a world being driven: slowly). */
+  update(d, slowly = false) {
     if (!this.job && this.sun && this.sun.dot(d) > 0.99998) return;
-    const first = !this.sun; if (!this.job) { this.sun = d.clone(); this.job = this.steps(d.x, d.y, d.z); }
+    const first = !this.sun && !slowly; if (!this.job) { this.sun = d.clone(); this.job = this.steps(d.x, d.y, d.z); }
     const t = performance.now(); while (first || performance.now() - t < SLICE) if (this.job.next().done) { this.job = null; break; }
   }
 

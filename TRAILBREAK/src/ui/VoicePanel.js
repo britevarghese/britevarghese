@@ -46,9 +46,12 @@ export class VoicePanel {
   }
 
   async join(quiet = false) {
+    // (joined by itself, as last time: with the microphone off until its owner says so. A room could be hearing you before you knew)
+    if (quiet) this.v.setSelfMuted(true);
     await this.v.join();
     this.s.voice.auto = true; this.save();
-    if (!quiet || this.v.micNote) this.hint(this.v.micNote || (this.v.mode === 'ptt' ? 'Voice chat: hold V (or the mic button) to talk' : 'Voice chat on: V mutes your microphone'), 4);
+    if (quiet && !this.v.micNote) this.hint(this.v.mode === 'ptt' ? 'You are in the voice chat, your microphone muted: Esc to turn it on' : 'You are in the voice chat, your microphone muted: V turns it on', 6);
+    else this.hint(this.v.micNote || (this.v.mode === 'ptt' ? 'Voice chat: hold V (or the mic button) to talk' : 'Voice chat on: V mutes your microphone'), 4);
   }
 
   leave() { this.v.leave(); this.s.voice.auto = false; this.save(); this.hint('Left the voice chat', 2); }
@@ -83,8 +86,8 @@ export class VoicePanel {
     const list = v.others;
     const html = list.length ? list.map((p) => {
       const state = !p.voice ? 'not in voice chat' : [LINK[p.link], !p.mic ? 'no microphone' : p.mute ? 'mic muted' : ''].filter(Boolean).join(' · ');
-      return `<div class="v-peer" data-id="${p.id}"><span class="vic">${micIcon(!p.voice || !p.mic || p.mute)}</span><b>${esc(p.name)}</b><span class="dim">${esc(state)}</span>
-        <label><input type="checkbox" data-mute ${p.muted ? 'checked' : ''}> Mute</label><input type="range" data-vol min="0" max="2" step="0.05" value="${p.vol}" aria-label="${esc(p.name)}'s volume"></div>`;
+      return `<div class="v-peer" data-id="${Number(p.id) || 0}"><span class="vic">${micIcon(!p.voice || !p.mic || p.mute)}</span><b>${esc(p.name)}</b><span class="dim">${esc(state)}</span>
+        <label><input type="checkbox" data-mute ${p.muted ? 'checked' : ''}> Mute</label><input type="range" data-vol min="0" max="2" step="0.05" value="${Number(p.vol) || 0}" aria-label="${esc(p.name)}'s volume"></div>`;
     }).join('') : '<div class="v-alone"><svg class="ic"><use href="#i-people"/></svg>You\'re the only driver in this room.</div>';
     // (rebuilt only when it changes: not under a slider being dragged)
     const key = list.map((p) => `${p.id}${p.name}${p.voice}${p.mic}${p.mute}${p.muted}${p.link}`).join('|') + joined;

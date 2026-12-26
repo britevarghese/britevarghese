@@ -125,9 +125,10 @@ export class WorldLoader {
   /**
    * Build (or fetch) every map, the start one first (after the ones it is laid onto, built but kept back): onRegion(id,
    * data) for each as it is ready, one at a time, the start map's first, then of those ready the best scored. Resolves
-   * when they are all in.
+   * when they are all in; one that can't be had is tried once more, then left out: onLost(id, error) (the start map's: there is
+   * nothing to start on).
    */
-  async load(start, onRegion) {
+  async load(start, onRegion, onLost = (id, e) => { throw e; }) {
     this.start = start;
     this.startScore = this.startScore.bind(this);
     const version = await buildVersion().catch((e) => { console.warn('world version', e); return null; });
@@ -140,7 +141,8 @@ export class WorldLoader {
     const build = (id) => {
       if (!builds.has(id)) builds.set(id, (async () => {
         for (const n of needs(id)) await build(n);
-        const data = await this.inWorker(id, seamsFor(id, done), version && `${id}@${version}`, early.has(id), files[id] ? { url: `/assets/world/${id}.world?v=${version}`, here: local } : null);
+        const make = () => this.inWorker(id, seamsFor(id, done), version && `${id}@${version}`, early.has(id), files[id] ? { url: `/assets/world/${id}.world?v=${version}`, here: local } : null);
+        const data = await make().catch(async (e) => { console.warn(`map ${id}, again`, e); await new Promise((r) => { setTimeout(r, 1500); }); return make(); });
         const R = regionById(id);
         await R.map.load?.();
         data.map = R.map; data.farHeight = landform(R.map).farHeight;
@@ -169,6 +171,7 @@ export class WorldLoader {
     };
     // the start map first; the rest as there are workers free (each stretch after the maps either side)
     first = join(start);
-    await Promise.all([first, ...REGIONS.filter((R) => R.id !== start).map((R) => join(R.id))]);
+    const own = (id, p) => p.catch((e) => onLost(id, e));
+    await Promise.all([own(start, first), ...REGIONS.filter((R) => R.id !== start).map((R) => own(R.id, join(R.id)))]);
   }
 }

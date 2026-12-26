@@ -32,6 +32,7 @@ import { photosReady } from './render/Photos.js';
 import { loadYard } from './render/Yard.js';
 import { Effects, Rope } from './render/Effects.js';
 import { MUD_TINT } from './render/TruckModel.js';
+import { kinds } from './render/Kinds.js';
 import { loadTruckAsset } from './render/TruckAssets.js';
 import { loadDriverAssets } from './render/DriverAssets.js';
 import { DRIVERS, DRIVER_IDS, FIRST_DRIVER, driverId } from './game/Drivers.js';
@@ -44,6 +45,8 @@ import { Voice } from './net/Voice.js';
 import { VoicePanel } from './ui/VoicePanel.js';
 import { HUD } from './ui/HUD.js';
 import { TouchControls, isTouchDevice } from './ui/Touch.js';
+import { PageKeys } from './ui/PageKeys.js';
+import { keepSaves } from './core/Saves.js';
 import { idle, setPlaying } from './core/Idle.js';
 import { startLevel, ownLevel, rememberLevel, cardAdvice, afterReset } from './game/Quality.js';
 
@@ -52,7 +55,12 @@ const $ = (id) => document.getElementById(id);
 // world from the coast to the snow
 const MAPS = WORLD_DEFS, MAP_IDS = Object.keys(MAPS), DEFAULT_MAP = MAP_IDS[0];
 const PAINTS = ['#b5532c', '#3d6b8c', '#6b7d3e', '#c9a227', '#8c2f2f', '#e6e1d3', '#2f4f3a', '#4a4a4a'];
+const PAINT_NAMES = ['Rust orange', 'Steel blue', 'Olive green', 'Mustard yellow', 'Dark red', 'Cream', 'Forest green', 'Graphite'];
 const STORE = 'trailbreak.settings';
+// (the Windows app: the saves are in a file as well, and the newer of the two is what the game starts with. Before anything reads them)
+let keepNow = null;
+try { keepNow = keepSaves(window.trailbreakDesktop, localStorage); } catch { /* storage blocked */ }
+addEventListener('pagehide', () => keepNow?.());
 
 const settings = Object.assign({ name: '', map: DEFAULT_MAP, truck: 'thar', driver: FIRST_DRIVER, paint: PAINTS[0], hour: 16.5, weather: 'clear', shadows: true, sound: true, assist: true, rumble: true, fullscreen: true, quality: 'high', autoQuality: true, damage: 'cosmetic', builds: {} }, (() => {
   try { return JSON.parse(localStorage.getItem(STORE) || '{}'); } catch { return {}; }
@@ -87,16 +95,19 @@ addEventListener('dragstart', (e) => e.preventDefault());
  * app joins a friend's game this way, so this page, and with it your own career, trucks and settings, stays your own.
  */
 const SERVER = (() => { const v = new URLSearchParams(location.search).get('server'); return v && /^wss?:\/\/[a-z0-9.\-[\]:]+$/i.test(v) ? v.toLowerCase() : null; })();
+/** The Windows app playing on this PC's own server (not a friend's, nor an online one). */
+const OWN_PC = !!window.trailbreakDesktop && !SERVER;
 const garage = new Garage();
 // the career: money, the trucks and parts owned (players from before careers keep their truck and its parts)
 const career = new Career({ truck: settings.truck, builds: settings.builds });
 if (!career.ownsTruck(settings.truck)) settings.truck = career.trucks[0];
 
 // ---------------------------------------------------------------- lobby
-function lobby() {
-  const params = new URLSearchParams(location.search);
+/** again: come back to after a room that couldn't be joined, { room: the code asked for }. */
+function lobby(again = null) {
+  const params = new URLSearchParams(location.search), off = new AbortController(), heard = { signal: off.signal };   // (its listeners go when it does)
   $('name').value = settings.name || '';
-  $('room').value = (params.get('room') || '').toUpperCase();
+  $('room').value = (again?.room ?? params.get('room') ?? '').toUpperCase();
   // the maps (an invite link, or the address after a game in a room, names its room and that room's map)
   const linkRoom = (params.get('room') || '').toUpperCase(), linkMap = MAP_IDS.includes(params.get('map')) ? params.get('map') : null;
   if (linkMap) settings.map = linkMap;
@@ -127,11 +138,11 @@ function lobby() {
     $('map-note').textContent = !code ? M.note || ''
       : code === linkRoom && linkMap && id === linkMap ? `Room ${code} drives ${MAPS[linkMap].name}. Pick another region to open a new room there.`
         : 'Joining a room: you drive the region it was opened on.';
-    $('go-sub').textContent = code ? `Join room ${code}` : 'Friends can join you';
+    $('go-sub').textContent = code ? `Join room ${code}` : OWN_PC ? 'On your own, or let friends on your Wi-Fi in (Esc)' : 'Friends can join you';
   };
   const regions = new RegionsPage($('regions'), { onPick: pick, onClose: () => $('open-regions').focus() });
   $('open-regions').onclick = () => regions.show(settings.map);
-  $('room').addEventListener('input', showMaps);
+  $('room').addEventListener('input', showMaps, heard);
   showMaps();
   // the picked truck in 3D, with its build and paint
   const view = new TruckView($('truck-view'), { bare: true });
@@ -176,12 +187,13 @@ function lobby() {
     showBuild();
   };
   const paintsEl = $('paints');
-  for (const p of PAINTS) {
+  paintsEl.innerHTML = '';
+  for (const [i, p] of PAINTS.entries()) {
     const b = document.createElement('button');
     b.className = 'paint' + (settings.paint === p ? ' sel' : '');
     b.style.background = p;
-    b.title = p;
-    b.onclick = () => { settings.paint = p; for (const c of paintsEl.children) c.classList.remove('sel'); b.classList.add('sel'); showView(); };
+    b.title = PAINT_NAMES[i]; b.setAttribute('aria-label', PAINT_NAMES[i]);
+    b.onclick = () => { settings.paint = p; save(); for (const c of paintsEl.children) c.classList.remove('sel'); b.classList.add('sel'); showView(); };
     paintsEl.appendChild(b);
   }
   // who is at the wheel
@@ -201,14 +213,16 @@ function lobby() {
       fullscreen();                                   // (inside the click: the only time a browser allows it)
       settings.name = ($('name').value.trim() || 'Driver').slice(0, 20);
       save();
+      off.abort();
       view.dispose(); regions.hide(); regions.dispose();  // the game wants the GPU
       resolve({ online, quick, room: quick ? '' : $('room').value.trim().toUpperCase(), map: settings.map });
     };
     $('go').onclick = () => go(true);
     $('quick').onclick = () => go(true, true);
+    // (the app's server is this PC's own: nobody else looks for a game on it)
+    $('quick').classList.toggle('hidden', OWN_PC);
     $('solo').onclick = () => go(false);
-    $('room').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(true); });
-    $('name').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(true); });
+    for (const id of ['room', 'name']) $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') go(true); }, heard);
   });
 }
 
@@ -256,9 +270,9 @@ function setLoad(f, label) {
 // ---------------------------------------------------------------- start
 async function start() {
   const audio = new Audio();
-  let net = null, welcome = null, mapId = settings.map;
+  let net = null, welcome = null, mapId = settings.map, again = null;
   for (;;) {
-    const choice = await lobby();
+    const choice = await lobby(again);
     mapId = choice.map;
     audio.start().catch(() => {});                  // inside the click: browsers allow sound to start here
     if (!choice.online) break;
@@ -269,8 +283,7 @@ async function start() {
       break;
     } catch (e) {
       $('lobby-msg').textContent = `${e.message} You can still drive alone.`;
-      net = null;
-      $('paints').innerHTML = '';                     // (the lobby lays its paints out again)
+      net = null; again = { room: choice.room };      // (the code stays: without it the next Drive opened an empty room of its own)
     }
   }
   let otherMap = null;
@@ -322,7 +335,7 @@ async function start() {
     renderer.setAtmosphere(S.atmosphere);
     effects.setPalette(S.dust);
     if (S.mudTint) MUD_TINT.setRGB(...S.mudTint);
-    const view = await WorldView.create(world, renderer, { quality: settings.quality, audio, effects });
+    const view = await WorldView.create(world, renderer, { quality: autoQuality || settings.quality, audio, effects });
     // (the loading bar: the start map and those built before it, each its share)
     const early = WorldLoader.before(start), part = new Map();
     loader = new WorldLoader({ onProgress: (id, f, label) => {
@@ -331,17 +344,24 @@ async function start() {
       let sum = 0; for (const v of part.values()) sum += v;
       setLoad(0.02 + 0.6 * sum / early.size, early.size > 1 && id !== start ? `${world.regionDef(id).map.name}: ${label}` : label);
     } });
-    let started;
-    const first = new Promise((r) => { started = r; });
+    let started, failed;
+    const first = new Promise((ok, fail) => { started = ok; failed = fail; });
     world.loading = loader.load(start, async (id, data) => {
       // (the others once the game is under way: the start map's loading screen is for it alone)
       if (id !== start) await live;
-      const region = world.add(id, data);
+      const region = world.add(id, id === start ? data : await World.make(data, () => idle(6)));
       if (region.id === start) setLoad(0.64, 'Painting the ground');
       else await idle();
-      await view.add(region, region.id === start ? { onProgress: (f) => setLoad(0.64 + f * 0.16), slice: Infinity } : {});
+      const draw = () => view.add(region, region.id === start ? { onProgress: (f) => setLoad(0.64 + f * 0.16), slice: Infinity } : {});
+      // (a file that didn't come, a card short of room for a moment: once more. It was left ground to drive on with nothing drawn there)
+      await draw().catch(async (e) => { console.warn(`drawing ${id}, again`, e); await new Promise((r) => { setTimeout(r, 2000); }); return draw(); });
       if (region.id === start) started(); else game?.regionIn(region);
-    }).catch((e) => { console.error('the open world', e); game?.hud.toast(`Part of the world could not be built: ${e.message}`, true, 8); });
+    }, (id, e) => {
+      console.error(`the open world: ${id}`, e);
+      if (id === start) { failed(e); return; }
+      if (!world.byId.has(id)) world.missing = (world.missing || 0) + 1;
+      live.then(() => game?.hud.toast(`${world.regionDef(id).map.name} could not be loaded: it is left out this time`, true, 8));
+    }).catch((e) => { console.error('the open world', e); failed(e); });
     await first;
     ({ terrain, vegetation, grass, tea, rocks, water, landmarks, breakView } = view);
     world.view = view;
@@ -353,7 +373,7 @@ async function start() {
     renderer = new Renderer($('app'));
     startAt();
     renderer.setAtmosphere(M.atmosphere);
-    const ground = await loadGround(M.ground, settings.quality).catch((e) => { console.warn('ground textures', e); return null; });
+    const ground = await loadGround(M.ground, autoQuality || settings.quality).catch((e) => { console.warn('ground textures', e); return null; });
     terrain = new TerrainRenderer(world, renderer.scene, { ground, onProgress: (f) => setLoad(0.64 + f * 0.16) });
     setLoad(0.82, 'Growing the trees');
     await new Promise((r) => setTimeout(r, 0));
@@ -407,14 +427,15 @@ async function start() {
   // a map from a link (?layout=, the builder's SHARE), else the room's (whoever built in it), onto this map
   const linkLayout = new URLSearchParams(location.search).get('layout');
   if (net) {
-    net.onEvent = (m) => game.onNet(m);
     for (const id of welcome.beacons || []) game.found.add(id);
     for (const k of welcome.broken || []) world.breakKey(k, 0, 1, 0, true);   // (what friends have knocked down here)
     game.events.welcome(welcome.race);
-    if (welcome.layout && !linkLayout) game.takeLayout(welcome.layout, null);
+    if (!linkLayout) game.joinLayout(welcome, !net.remotes.size);
     // (the room's weather; a room without one yet takes this player's)
     if (welcome.weather) game.setWeather(welcome.weather, false, true);
     else if (game.weather !== 'clear') net.send({ t: 'weather', w: game.weather });
+    // (and then what has happened there while the map was loading, which is on top of what it was as we came in)
+    net.onEvent = (m) => game.onNet(m);
   } else {
     try { for (const id of JSON.parse(localStorage.getItem(soloBeaconsKey(M)) || '[]')) { game.found.add(id); landmarks.setFound(id, true); } } catch { /* none */ }
   }
@@ -422,7 +443,7 @@ async function start() {
   if (linkLayout) {
     const L = decodeLayout(linkLayout);
     if (L && (!L.map || L.map === M.id)) {
-      game.builder.load(L, !!net);
+      game.builder.borrow(L, 'before a link', !!net);
       hud.toast(`${L.name ? `"${L.name}"` : 'A map'} from a link: ${L.props.length} props${game.events.byId.has('custom') ? '. Modes & races (N): the race on it' : ''}. Esc > Map builder to build on it`, true, 8);
     }
     const url = new URL(location.href); url.searchParams.delete('layout'); history.replaceState(null, '', url);
@@ -435,6 +456,8 @@ async function start() {
   game.noRender = true;
   for (let i = 0; i < 6; i++) { game.frame(0.016); await new Promise((r) => setTimeout(r)); }   // (each pass builds the next finer ground)
   game.noRender = false;
+  // (and one of each kind of drawing that otherwise first turns up in the middle of play: render/Kinds.js)
+  const specks = kinds(game.model.root.position); renderer.scene.add(specks);
   setLoad(0.96, 'Warming up the shaders');
   // (each waited for here, the page going on meanwhile: the first start after an update builds them all, a minute or more
   // on a slow machine; after that they are kept on the disk)
@@ -448,6 +471,7 @@ async function start() {
   await renderer.firstDraws((n, of) => setLoad(0.98 + 0.015 * n / of, `Drawing the first picture: ${Math.round(100 * n / of)}%`)).catch((e) => console.warn('first draws', e));
   setLoad(0.995, 'Drawing the first picture');
   game.frame(0.016); await renderer.settled();
+  renderer.scene.remove(specks);
   tea?.prime(renderer.camera);
   game.frame(0.016); await renderer.settled();
   terrain.budget = 6;
@@ -470,12 +494,17 @@ async function start() {
     game.touch = touch;
   }
 
-  let last = performance.now();
+  new PageKeys(input, () => game.back());
+  let last = performance.now(), bad = 0, told = false;
   const loop = (now) => {
+    requestAnimationFrame(loop);                      // (first: one frame that goes wrong isn't the end of the game)
     const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
     last = now;
-    game.frame(dt);
-    requestAnimationFrame(loop);
+    try { game.frame(dt); bad = Math.max(0, bad - 0.2); } catch (e) {
+      input.endFrame();
+      if (bad < 20 || Math.round(bad) % 600 === 0) console.error('frame', e);
+      if (++bad > 60 && !told) { told = true; try { hud.toast(`Something keeps going wrong (${e.message}). If the picture stands still: Esc > Home page, and drive again`, true, 15); } catch { /* the page is no better */ } }
+    }
   };
   requestAnimationFrame(loop);
   window.__ready = true;
@@ -493,8 +522,8 @@ function wireLanHost(D, showLink, game) {
   const show = (n) => {
     box.classList.toggle('hidden', !!n.joined);
     on.checked = n.hosting;
-    note.textContent = !n.hosting ? 'Tick it and the link above takes friends on your Wi-Fi or LAN straight to this room.'
-      : n.inviteBase ? 'Send them the link: they open it in their TRAILBREAK (Join a friend\'s game, in its lobby) or in a browser. If Windows asks, allow TRAILBREAK on private networks.'
+    note.textContent = !n.hosting ? 'Nobody else can reach this PC yet. Tick it for a link that takes friends on your Wi-Fi or LAN straight to this room.'
+      : n.inviteBase ? 'Send them the link: they open it in their TRAILBREAK (Join a friend\'s game, on its home page) or in a browser. If Windows asks, allow TRAILBREAK on private networks.' + (n.addresses?.length > 1 ? ` If it doesn't open for them, put ${n.addresses.slice(1, 3).join(' or ')} in place of ${n.addresses[0]}.` : '')
         : 'This PC is on no network: connect it to one, and the link will carry its address.';
     showLink();
   };
@@ -521,7 +550,10 @@ function wireMenus(game, net) {
       // (on a friend's game, its own address: https on the same port as its server)
       const link = new URL((SERVER && SERVER.replace(/^wss?:/, 'https:')) || (D?.network ? D.network().inviteBase : D?.inviteBase) || location.href);
       link.search = `?room=${net.room}&map=${game.world.map.id}`;
-      $('invite-link').value = link.toString();
+      // (this PC's own address opens nothing on a friend's: no link until they are let in)
+      const shut = OWN_PC && !!D?.network && !D.network().inviteBase;
+      $('invite-link').value = shut ? '' : link.toString(); $('invite-link').placeholder = shut ? 'Tick the box below for a link' : '';
+      $('copy-link').disabled = shut;
     };
     showLink();
     if (D?.network && D.setHosting && !SERVER) wireLanHost(D, showLink, game);
@@ -532,7 +564,12 @@ function wireMenus(game, net) {
     };
     $('pause-sub').textContent = 'Your truck waits with the handbrake on: the room drives on';
   }
-  $('to-lobby').onclick = () => { location.href = location.pathname; };
+  // (the way back to the front page: another region, another truck, on your own or with others)
+  const home = $('to-lobby'), homeText = home.querySelector('span'); let sure = 0;
+  home.onclick = () => {
+    if (performance.now() - sure < 4000) { location.href = location.pathname; return; }
+    sure = performance.now(); homeText.textContent = 'Leave this drive?'; setTimeout(() => { homeText.textContent = 'Home page'; }, 4000);
+  };
   // the time of day, and its name: 17:30 · Evening
   const todName = () => {
     const h = s.hour, name = h < 6.5 ? 'Dawn' : h < 11 ? 'Morning' : h < 14 ? 'Midday' : h < 17 ? 'Afternoon' : h < 19.5 ? 'Evening' : 'Dusk';
@@ -604,6 +641,7 @@ function wireMenus(game, net) {
   const I = game.input;
   I.shifters = s.shifters ||= {};
   I.wheelCal = s.wheelCal ||= {};
+  I.pedals = s.wheelPedals ||= {};
   I.wheelRot = s.wheelRot ||= {};
   const wheelUI = () => {
     // (any controller can be calibrated: many wheels pass themselves off as an Xbox pad, and steer like a thumbstick
@@ -622,7 +660,12 @@ function wireMenus(game, net) {
       b.classList.toggle('learn', learning);
       b.textContent = learning ? 'Pull the paddle…' : `Gear ${k}: ${S ? 'button ' + (S[k] + 1) : '–'}`;
     }
+    for (const k of ['gas', 'brake']) {
+      const b = $('wheel-' + k), on = I.pedalling?.which === k; b.disabled = !pad; b.classList.toggle('learn', on);
+      b.textContent = on ? 'Press it, let it go…' : `${k === 'gas' ? 'Throttle' : 'Brake'}: ${pad && I.pedals[pad.id]?.[k] ? 'set' : 'set pedal'}`;
+    }
   };
+  for (const k of ['gas', 'brake']) $('wheel-' + k).onclick = () => { if (I.pedalling) I.pedalling = null; else I.learnPedal(k, () => { save(); wheelUI(); }); wheelUI(); };
   for (const k of ['up', 'down']) $('wheel-' + k).onclick = () => { I.learn(k, () => { save(); wheelUI(); }); wheelUI(); };
   $('wheel-rot').onchange = () => { const any = I.pad(); if (any) { I.wheelRot[any.id] = Number($('wheel-rot').value); save(); } };
   $('wheel-cal').onclick = (e) => {
@@ -640,7 +683,7 @@ function wireMenus(game, net) {
   };
   addEventListener('gamepadconnected', wheelUI);
   addEventListener('gamepaddisconnected', wheelUI);
-  game.onPause = (on) => { if (on) wheelUI(); else if (I.calib) I.cancelCalibrate(); };
+  game.onPause = (on) => { if (on) wheelUI(); else { I.pedalling = null; if (I.calib) I.cancelCalibrate(); } };
   wheelUI();
   $('opt-full').checked = s.fullscreen !== false;
   $('opt-full').onchange = () => {
@@ -660,7 +703,7 @@ function wireMenus(game, net) {
   $('menu-dealer').onclick = () => game.openDealer();
   $('menu-events').onclick = () => game.openEvents();
   $('menu-build').onclick = () => { game.togglePause(false); game.builder.open(); };
-  const help = (on) => $('help').classList.toggle('hidden', !on);
+  const help = (on) => { $('help').classList.toggle('hidden', !on); if (on) $('close-help').focus({ preventScroll: true }); else { game.pageShut(); if (game.paused) $('show-help').focus({ preventScroll: true }); else game.renderer.renderer.domElement.focus(); } };
   $('show-help').onclick = () => help(true);
   $('close-help').onclick = () => help(false);
   game.onHelp = () => help($('help').classList.contains('hidden'));
@@ -683,6 +726,11 @@ showUpdates(window.trailbreakDesktop, {
 
 start().catch((e) => {
   console.error(e);
+  $('lobby').classList.add('hidden');
   $('loading').classList.remove('hidden');
-  $('load-label').textContent = `Something went wrong: ${e.message}`;
+  $('load-label').textContent = `The game could not start: ${e.message}`;
+  $('load-tip').textContent = 'Try again; if it keeps happening, restart the PC or phone, and see that the graphics card has its newest driver.';
+  $('load-back').classList.remove('hidden');
+  $('load-back').onclick = () => { location.reload(); };
+  $('load-back').focus();
 });

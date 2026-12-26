@@ -74,9 +74,15 @@ class Updates {
     this.later(wait);
   }
 
-  /** Look for a newer release now (and download it if there is one). */
-  async check() {
-    if (this.busy || ['ready', 'installing'].includes(this.state.status)) return this.state;
+  /** Look for a newer release now (and download it if there is one). Asked while it is looking already: that look's answer. */
+  check() {
+    if (this.looking) return this.looking;
+    if (this.busy || ['ready', 'installing'].includes(this.state.status)) return Promise.resolve(this.state);
+    const look = this.looking = this.look();
+    return look.finally(() => { if (this.looking === look) this.looking = null; });
+  }
+
+  async look() {
     this.clear();
     this.set({ status: 'checking', why: '' });
     try {

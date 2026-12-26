@@ -143,7 +143,7 @@ class GrainVoice {
   stop() {
     const t = this.ctx.currentTime;
     glide(this.gain, 0, t, 0.05);
-    setTimeout(() => { try { this.node.disconnect(); this.bass.disconnect(); this.tone.disconnect(); this.post.disconnect(); this.node.port.close(); } catch { /* gone */ } }, 500);
+    setTimeout(() => { try { this.node.disconnect(); this.bass.disconnect(); this.tone.disconnect(); this.post.disconnect(); this.node.port.postMessage({ stop: true }); this.node.port.close(); } catch { /* gone */ } }, 500);
   }
 }
 
@@ -825,17 +825,19 @@ export class Audio {
     for (const r of remotes) {
       seen.add(r.id);
       let rv = this.remote.get(r.id);
+      // (another truck, another engine)
+      if (rv && rv.spec !== r.spec && (rv.spec.id !== r.spec.id || rv.spec.buildCode !== r.spec.buildCode)) { rv.voice?.stop(); rv.panner?.disconnect(); this.remote.delete(r.id); rv = null; }
       if (!rv) {
-        rv = { voice: null, panner: null, loading: false };
-        this.remote.set(r.id, rv);
+        rv = { voice: null, panner: null, loading: false, spec: r.spec };
+        this.remote.set(r.id, rv); const mine = rv;
         rv.loading = true;
         const pan = this.ctx.createPanner();
         pan.panningModel = 'equalpower'; pan.distanceModel = 'inverse'; pan.refDistance = 7; pan.maxDistance = 600; pan.rolloffFactor = 1.2;
         pan.connect(this.engineBus);
         rv.panner = pan;
         this.makeVoice(r.spec, pan).then((voice) => {
-          if (!this.remote.has(r.id)) { voice?.stop(); return; }
-          rv.voice = voice;
+          if (this.remote.get(r.id) !== mine) { voice?.stop(); return; }
+          mine.voice = voice;
         }).catch(() => {});
       }
       if (rv.voice) {

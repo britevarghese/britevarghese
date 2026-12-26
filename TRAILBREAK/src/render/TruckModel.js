@@ -16,7 +16,7 @@ import { beamPath } from '../physics/Suspension.js';
 import { lighterSlowly, triangles } from './Lighter.js';
 import { idle } from '../core/Idle.js';
 import { geckoBody, trekkerBody, shepherdBody, droverBody, bruiserBody, rhinoBody, coupeBody, u8Body, cabin } from './TruckBodies.js';
-import { truckAsset } from './TruckAssets.js';
+import { truckAsset, holdAsset, dropAsset, onAssetGone } from './TruckAssets.js';
 import { Driver } from './Driver.js';
 import { HandTurn, WHEEL_LOCK } from './Hands.js';
 import { Person } from './Person.js';
@@ -375,6 +375,7 @@ material.roughness = mix(material.roughness, mix(0.95, 0.32, uDirtWet), gMud);`)
 
 /** Cracked safety glass: a web of cracks from a few impact points over the dark tint (alpha carries both). */
 let CRACKS = null;
+const PLAIN = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); PLAIN.colorSpace = THREE.SRGBColorSpace; PLAIN.needsUpdate = true;
 function crackTexture() {
   if (CRACKS) return CRACKS;
   const S = 512, c = document.createElement('canvas');
@@ -1494,7 +1495,7 @@ export class TruckModel {
     this.lampMats = [this.lightMat, this.lightMat.clone()];           // left (+x), right
     this.headMats = [[], []];                                         // a model body's own head lamps, left and right
     const asset = truckAsset(spec.style);
-    this.modelBody = !!asset;
+    this.modelBody = !!asset; if (asset) { holdAsset(asset.id); this.holds = asset.id; }
     // (a body of its own until the model comes: a road car's a generic coupe, another truck's a wagon)
     const x = asset ? modelBody(this, asset, M, P) : (BUILDERS[spec.style] || (spec.road ? coupeBody : droverBody))(P, M, this.paint, this.top, spec);
     this.layout = x;
@@ -1554,6 +1555,8 @@ export class TruckModel {
     const screens = this.body.children.filter((m) => m.isMesh && (m.material === M.screen || (M.screen.userData.both && m.material === M.screen.userData.both)) && wide(m));
     if (screens.length) {
       this.screen = glassMaterial(M.screen, this.uniforms, true);
+      // (a picture on it from the start, plain white: with none, the one of the cracks made it another shader, built as it cracked)
+      this.screen.map = PLAIN;
       // (drawn from both sides, so its mud shows from the cab: unless it is a slab with an inside face of its own)
       const slab = screens.some((m) => {
         const n = m.geometry.attributes.normal;
@@ -1862,13 +1865,12 @@ export class TruckModel {
     this.toe = toe || 0;
     if (this.screen) {
       const crack = glass >= 0.35;
-      if (crack && !this.screen.map) {
+      if (crack && this.screen.map !== CRACKS) {
         this.screen.map = crackTexture();
         this.screen.color.set(0xffffff);
         this.screen.opacity = 1;
-        this.screen.needsUpdate = true;
-      } else if (!crack && this.screen.map) {
-        this.screen.map = null; this.screen.color.set(0x1a262b); this.screen.opacity = 0.38; this.screen.needsUpdate = true;
+      } else if (!crack && this.screen.map === CRACKS && CRACKS) {
+        this.screen.map = PLAIN; this.screen.color.set(0x1a262b); this.screen.opacity = 0.38;
       }
     }
     for (const gm of this.glassMeshes) gm.visible = glass < 2;
@@ -2132,6 +2134,7 @@ export class TruckModel {
   }
 
   dispose() {
+    if (this.gone) return;
     this.detail(0); this.gone = true;
     for (const L of this.light || []) for (const g of [L.mid, L.far]) if (g !== L.base && !g.userData.cached) g.dispose();
     this.mirrors?.dispose(); this.under.dispose();
@@ -2141,8 +2144,17 @@ export class TruckModel {
     for (const ax of this.axles || []) for (const wm of ax.wheels) wm.tire.material.dispose();
     for (const m of [...this.rimMats, ...(this.spareMats || [])]) m.dispose();
     for (const p of this.shadowCasters || []) p.material.dispose();
+    if (this.holds) dropAsset(this.holds);
   }
 }
+
+// (a model body let go of: the shapes made from it, its shadow's and its lighter ones)
+onAssetGone((A) => {
+  for (const p of [...A.parts, ...A.rim]) {
+    const L = LIGHT.get(p.geometry); if (L) for (const k in L) L[k]?.dispose?.();
+    for (const [key, g] of SHADOW_BODIES) if (key.includes(p.geometry.uuid)) { g?.dispose(); SHADOW_BODIES.delete(key); }
+  }
+});
 
 /** Developer preview: the three trucks parked by the station, settled by the physics. */
 export async function preview(world, r) {

@@ -117,7 +117,8 @@ export class Delivery {
     }
     A.vel = [v.vel.x, v.vel.y, v.vel.z];
     // water over the bed floor (a load's centre sits a quarter metre above it: Upgrades.js)
-    const floor = (g.spec.cargo?.y ?? 1.1) - 0.25;
+    // (as high over the ground as it stands; the water's depth is told from the truck's underside: Vehicle.js)
+    const floor = (g.spec.cargo?.y ?? 1.1) - 0.25 - (g.spec.hull ? g.spec.hull[0].c[1] - g.spec.hull[0].h[1] : 0);
     if (c.wet && v.waterDepth > floor) {
       A.cond = Math.max(0, A.cond - dt / SOAK);
       if (A.said !== 'wet') { A.said = 'wet'; g.hud.toast(`The water's over the bed floor: the ${c.name} is getting soaked!`, true, 4); }

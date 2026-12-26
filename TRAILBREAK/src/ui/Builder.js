@@ -10,6 +10,7 @@
 // friends see it as you build it (and can build on it too).
 import * as THREE from 'three';
 import { PROP_TYPES, PROP_IDS, MAX_PROPS, reach, encodeLayout, decodeLayout, oldCoastAside } from '../game/Props.js';
+import { same, changes, onto, nothing } from '../game/Together.js';
 import { PropView } from '../render/PropView.js';
 import { escapeHtml } from './HUD.js';
 
@@ -48,6 +49,7 @@ export class Builder {
     this.store = this.loadStore();
     this.layout = this.store.current[this.map] || { v: 1, map: this.map, name: '', props: [] };
     this.layout.map = this.map;
+    this.agreed = null;          // the props the room and we last agreed on (game/Together.js), in a room
     this.buildUI();
     this.apply(false);
   }
@@ -71,21 +73,55 @@ export class Builder {
     if (share) this.g.shareLayout?.(this.layout);
   }
 
-  /** Replace the layout (a link, MY MAPS, a friend's): the world follows. */
-  load(L, share = true) {
+  /** What is being built here kept under MY MAPS before another takes its place (a room's, a link's), unless it is there already. */
+  keepOwn(why) {
+    const L = this.layout; if (!L.props.length || this.store.saved.some((s) => s.map === this.map && same(s.props, L.props))) return;
+    const name = `${(L.name || 'My map').slice(0, 24)} (${why})`.slice(0, 40);
+    this.store.saved.push({ map: this.map, name, props: JSON.parse(JSON.stringify(L.props)), at: Date.now() }); this.saveStore();
+    this.g.hud?.toast?.(`Your own map here is kept in the builder, under My maps: "${name}"`, false, 7);
+  }
+
+  /** A room's or a link's map in place of ours, which is kept (keepOwn). */
+  borrow(L, why, share) { if (!same(L.props || [], this.layout.props)) this.keepOwn(why); this.load(L, share); }
+
+  /**
+   * The room's map as it stands (props R, by whoever): what we changed since we last agreed goes onto it, and the room is told if that
+   * makes it another. In the middle of dragging a prop it waits till that is put down. ours: it is what we sent, come back: what we have changed
+   * is what is different from it.
+   */
+  meet(R, name, ours = false) {
+    if (ours) this.agreed = R;
+    if (this.dragging) { this.met = [R, name]; return; }
+    const was = this.agreed || [], mine = changes(was, this.layout.props), theirs = changes(was, R), sel = this.layout.props[this.sel];
+    this.agreed = R;
+    const props = nothing(mine) ? R.map((p) => ({ ...p })) : onto(R, mine, MAX_PROPS);
+    if (name !== undefined && nothing(mine)) { this.layout.name = name; if (this.nameEl) this.nameEl.value = name; }
+    // (undo goes back over what we did, not over what they did)
+    if (!nothing(theirs)) this.history = this.history.map((h) => { const o = JSON.parse(h); o.props = onto(o.props, theirs, MAX_PROPS); return JSON.stringify(o); });
+    const more = !same(props, R);
+    if (!same(props, this.layout.props)) {
+      this.layout.props = props; this.sel = sel ? props.findIndex((p) => p.type === sel.type && p.x === sel.x && p.z === sel.z) : -1;
+      this.apply(false); this.view.select(this.sel);
+    }
+    if (more) this.g.shareLayout?.(this.layout);
+  }
+
+  /** Replace the layout (a link, MY MAPS, a friend's): the world follows. undoable: Ctrl+Z brings the one before back. */
+  load(L, share = true, undoable = false) {
+    if (undoable) this.snapshot(); else this.history = [];
     this.layout = { v: 1, map: this.map, name: L.name || '', props: (L.props || []).filter((p) => PROP_TYPES[p.type]).slice(0, MAX_PROPS).map((p) => ({ type: p.type, x: p.x, z: p.z, yaw: p.yaw || 0 })) };
-    this.sel = -1; this.history = [];
+    this.sel = -1;
     if (this.nameEl) this.nameEl.value = this.layout.name;
     this.apply(share);
   }
 
-  snapshot() { this.history.push(JSON.stringify(this.layout.props)); if (this.history.length > 60) this.history.shift(); }
-  undo() { const h = this.history.pop(); if (!h) return; this.layout.props = JSON.parse(h); this.sel = -1; this.apply(); this.view.select(-1); }
+  snapshot() { this.history.push(JSON.stringify({ name: this.layout.name, props: this.layout.props })); if (this.history.length > 60) this.history.shift(); }
+  undo() { const h = this.history.pop(); if (!h) return; Object.assign(this.layout, JSON.parse(h)); if (this.nameEl) this.nameEl.value = this.layout.name; this.sel = -1; this.apply(); this.view.select(-1); }
 
   place(type, x, z, yaw) {
     if (this.layout.props.length >= MAX_PROPS) { this.g.hud.hint(`That's the most a map takes (${MAX_PROPS})`, 2); return; }
-    if (type === 'start') { const k = this.layout.props.findIndex((p) => p.type === 'start'); if (k >= 0) { this.snapshot(); this.layout.props.splice(k, 1); } }
-    else this.snapshot();
+    this.snapshot();
+    if (type === 'start') { const k = this.layout.props.findIndex((p) => p.type === 'start'); if (k >= 0) this.layout.props.splice(k, 1); }
     // a checkpoint faces on from the last one (or the start)
     if (type === 'checkpoint') {
       const prev = [...this.layout.props].reverse().find((p) => p.type === 'checkpoint' || p.type === 'start');
@@ -139,6 +175,7 @@ export class Builder {
     g.hud.show(true);
     g.touch?.show(true);
     g.input.enabled = !g.paused && !g.chatOpen && !g.mapOpen;
+    g.pageShut?.();                                      // (the Esc that left it isn't the pause menu's as well)
     this.bind(false);
     g.audio.setMuted?.('menu', false);
     g.cam.heading = null;
@@ -285,7 +322,7 @@ export class Builder {
   up(e) {
     const p = this.ptrs.get(e.pointerId);
     this.ptrs.delete(e.pointerId);
-    if (this.dragging) { this.dragging = false; this.apply(); this.view.select(this.sel); return; }
+    if (this.dragging) { this.dragging = false; this.apply(); this.view.select(this.sel); const m = this.met; this.met = null; if (m) this.meet(...m); return; }
     if (!p || this.moved || this.ptrs.size || p.button !== 0) return;
     const pt = this.groundAt(e.clientX, e.clientY);
     if (!pt) return;
@@ -354,9 +391,13 @@ export class Builder {
   /** SHARE: a link that opens this map, built, for anyone. */
   share() {
     const code = encodeLayout({ ...this.layout, map: this.map });
-    const url = `${location.origin}${location.pathname}?map=${this.map}&layout=${code}`;
+    // (in the Windows app this page's own address is this PC's alone: the one friends reach it at, once they are let in)
+    const N = window.trailbreakDesktop?.network?.(), own = new URLSearchParams(location.search).get('server');
+    const base = own ? own.replace(/^ws/i, 'http').replace(/^http:/i, 'https:') : N ? N.inviteBase : `${location.origin}${location.pathname}`;
+    const url = `${(base || '').replace(/\/$/, '')}/?map=${this.map}&layout=${code}`;
     const box = $('b-sharebox');
     box.classList.remove('hidden');
+    if (!base) { box.innerHTML = '<b>Share this map</b><p class="dim">Friends can\'t open it yet: tick <b>Friends on this Wi-Fi can join</b> in the Esc menu first, then share it.</p><button class="ghost small" id="b-shareclose">Close</button>'; $('b-shareclose').onclick = () => box.classList.add('hidden'); return; }
     box.innerHTML = `<b>Share this map</b><p class="dim">Anyone who opens the link drives your map${this.layout.props.length ? ` (${this.layout.props.length} props)` : ''}.</p>
       <div class="invite-row"><input readonly value="${escapeHtml(url)}"><button class="primary small" id="b-copy">Copy</button></div><button class="ghost small" id="b-shareclose">Close</button>`;
     const inp = box.querySelector('input');
@@ -372,20 +413,24 @@ export class Builder {
     const mine = this.store.saved.filter((s) => s.map === this.map);
     box.innerHTML = `<b>My maps on ${escapeHtml(this.world.map.name)}</b>
       <div class="b-maps">${mine.map((s, i) => `<div class="b-maprow"><span>${escapeHtml(s.name || 'Untitled')} <small>${s.props.length} props</small></span><button class="ghost small" data-load="${i}">Open</button><button class="ghost small" data-drop="${i}">Delete</button></div>`).join('') || '<p class="dim">None kept yet.</p>'}</div>
+      <input id="b-askname" class="hidden" maxlength="40" aria-label="A name for this map">
       <div class="invite-row"><button class="primary small" id="b-keep">Keep this one${this.layout.name ? ` as "${escapeHtml(this.layout.name)}"` : ''}</button><button class="ghost small" id="b-new">Start a new, empty one</button><button class="ghost small" id="b-mapsclose">Close</button></div>`;
     box.onclick = (e) => {
       const l = e.target.closest('[data-load]'), d = e.target.closest('[data-drop]');
-      if (l) { this.load(mine[+l.dataset.load]); box.classList.add('hidden'); }
+      if (l) { this.load(mine[+l.dataset.load], true, true); box.classList.add('hidden'); }
       else if (d) { this.store.saved.splice(this.store.saved.indexOf(mine[+d.dataset.drop]), 1); this.saveStore(); this.showMaps(); }
     };
     $('b-keep').onclick = () => {
-      if (!this.layout.name) { const n = prompt('A name for this map:', 'My course'); if (!n) return; this.layout.name = n.trim().slice(0, 40); this.nameEl.value = this.layout.name; }
+      // (asked for here, not in a box of the browser's: the Windows app has none)
+      const ask = $('b-askname'); if (!this.layout.name && ask.classList.contains('hidden')) { ask.classList.remove('hidden'); ask.value = 'My course'; ask.focus(); ask.select(); return; }
+      if (!this.layout.name) { const n = ask.value.trim().slice(0, 40); if (!n) return; this.layout.name = n; this.nameEl.value = n; }
       const k = this.store.saved.findIndex((s) => s.map === this.map && s.name === this.layout.name);
       const copy = { map: this.map, name: this.layout.name, props: JSON.parse(JSON.stringify(this.layout.props)), at: Date.now() };
       if (k >= 0) this.store.saved[k] = copy; else this.store.saved.push(copy);
       this.saveStore(); this.apply(false); this.showMaps();
     };
-    $('b-new').onclick = () => { this.snapshot(); this.load({ name: '', props: [] }); box.classList.add('hidden'); };
+    $('b-askname').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') $('b-keep').click(); });
+    $('b-new').onclick = () => { this.load({ name: '', props: [] }, true, true); box.classList.add('hidden'); this.g.hud.hint('An empty map: Ctrl+Z (or Undo) brings the last one back', 3); };
     $('b-mapsclose').onclick = () => box.classList.add('hidden');
   }
 

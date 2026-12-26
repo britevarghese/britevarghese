@@ -46,6 +46,7 @@ export class Input {
     this.shifters = {};          // a wheel's paddles as the player set them: { [pad id]: { up, down } } (the settings')
     this.learning = null;        // waiting for a button to pull: { which: 'up' | 'down', done }
     this.wheelCal = {};          // a steering wheel's travel as the player calibrated it: { [pad id]: { axis, lo, mid, hi } }
+    this.pedals = {};            // its pedals as the player set them (learnPedal): { [pad id]: { gas, brake: { axis, rest, full } } }
     this.wheelRot = {};          // how far a steering wheel turns lock to lock, as the player set it (degrees): { [pad id]: deg }
     this.calib = null;           // calibrating one (calibrate())
     this.gate = 0;               // the gear an H-pattern shifter's stick is in (-1 reverse, 0 neutral), once it is used
@@ -73,14 +74,19 @@ export class Input {
 
   key(e, isDown) {
     const tag = e.target?.tagName;
+    // (let go of anywhere is let go of: W held as the chat opened and released over its line stayed down, and the truck drove itself)
+    if (!isDown) this.down.delete(e.code);
     if ((tag === 'INPUT' || tag === 'TEXTAREA') && e.code !== 'Escape' && e.code !== 'Enter') return;
-    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Backspace', 'F1', 'F3', 'Tab', 'Slash'].includes(e.code) && tag !== 'INPUT') e.preventDefault();
+    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Backspace', 'F1', 'F3', 'Tab', 'Slash'].includes(e.code) && tag !== 'INPUT' && !this.onPage(e)) e.preventDefault();
     if (isDown) {
       if (!this.down.has(e.code) && KEY_ACTIONS[e.code]) this.pressed.add(KEY_ACTIONS[e.code]);
       this.down.add(e.code);
       this.device = 'keyboard';
-    } else this.down.delete(e.code);
+    }
   }
+
+  /** A key for a page over the game (the pause menu, the garage, a list): Tab, the arrows and Space do there what they do on any page. */
+  onPage(e) { return !this.enabled && !!e.target?.closest?.('.screen, #garage, #showroom, #events, #builder, #worldmap') && e.code !== 'Backspace' && e.code !== 'F1' && e.code !== 'F3'; }
 
   any(...codes) { for (const c of codes) if (this.down.has(c)) return true; return false; }
   consume(action) { const had = this.pressed.has(action); this.pressed.delete(action); return had; }
@@ -143,6 +149,29 @@ export class Input {
     }
   }
 
+  /**
+   * Set a pedal ('gas' or 'brake'): press it all the way and let it go. A pedal set's pedals are axes of the wheel's, each resting at one end (most at 1, pressed
+   * -1), and which is which no two makes agree on: only those a browser shows as an Xbox pad's triggers were read, and with the others there was steering and
+   * no throttle. done(pedal) once it has gone down and come back.
+   */
+  learnPedal(which, done) { this.pedalling = { which, done, lo: null, hi: null, last: null, still: 0 }; }
+
+  pedalFrom(pad, dt) {
+    const K = this.pedalling; if (!pad || !this.isWheel(pad)) return;
+    const ax = pad.axes.map((a) => a || 0), steer = this.wheelCal[pad.id]?.axis ?? 0, other = this.pedals[pad.id]?.[K.which === 'gas' ? 'brake' : 'gas']?.axis;
+    if (!K.lo) { K.lo = ax.slice(); K.hi = ax.slice(); K.last = ax.slice(); }
+    let axis = -1, most = 0.6; ax.forEach((a, i) => { K.lo[i] = Math.min(K.lo[i], a); K.hi[i] = Math.max(K.hi[i], a); if (i !== steer && i !== other && K.hi[i] - K.lo[i] > most) { most = K.hi[i] - K.lo[i]; axis = i; } });
+    if (axis < 0) { K.last = ax; return; }
+    // (let go: still for half a second at one end. An axis not touched yet can read 0, the middle, where no pedal rests)
+    const v = ax[axis], end = Math.min(v - K.lo[axis], K.hi[axis] - v) < 0.08 * most && Math.abs(v) > 0.2; K.still = end && Math.abs(v - K.last[axis]) < 0.01 ? K.still + Math.min(0.1, dt) : 0; K.last = ax;
+    if (K.still < 0.5) return;
+    const up = K.hi[axis] - v < v - K.lo[axis];
+    (this.pedals[pad.id] ||= {})[K.which] = { axis, rest: v, full: up ? K.lo[axis] : K.hi[axis] }; this.pedalling = null; K.done?.(this.pedals[pad.id][K.which]);
+  }
+
+  /** How far down a pedal set so is, 0 to 1 (a little play at the top, all of it a little short of the floor). */
+  pedal(pad, which) { const P = this.pedals[pad.id]?.[which]; return P ? clamp(((pad.axes[P.axis] || 0) - P.rest) / (P.full - P.rest) * 1.06 - 0.03, 0, 1) : 0; }
+
   /** A wheel's shifters: its layout's, with the paddles the player set. */
   shiftersFor(pad) { return { ...wheelShifters(pad), ...(this.shifters[pad.id] || {}) }; }
 
@@ -172,7 +201,9 @@ export class Input {
     const c = this.controls;
     if (this.learning) this.learnFrom(this.pad());
     if (this.calib) this.calibFrom(this.pad(), dt);
+    if (this.pedalling) this.pedalFrom(this.pad(), dt);
     if (!this.enabled) {
+      this.padPages();
       c.throttle = c.brake = c.steer = c.handbrake = c.winch = 0;
       this.mouse.dx = this.mouse.dy = 0;
       return c;
@@ -218,6 +249,7 @@ export class Input {
       }
       const rt = pad.buttons[7]?.value || 0, lt = pad.buttons[6]?.value || 0;
       throttle = Math.max(throttle, rt); brake = Math.max(brake, lt);
+      if (wheel && !this.pedalling) { throttle = Math.max(throttle, this.pedal(pad, 'gas')); brake = Math.max(brake, this.pedal(pad, 'brake')); }
       if (held(0)) handbrake = 1;
       if (held(5)) winch = 1;
       if (held(4)) winch = -1;
@@ -244,6 +276,17 @@ export class Input {
     c.looking = this.mouse.drag || performance.now() - this.mouse.last < 2500 || Math.abs(lookX) + Math.abs(lookY) > 0.05;
     this.mouse.dx = this.mouse.dy = 0;
     return c;
+  }
+
+  /** On a page the pad's Start and Back still open and close (Game.actions), B is back, and the stick, the cross and A go round it (ui/PageKeys.js). */
+  padPages() {
+    const pad = this.pad(); if (!pad) return;
+    const S = this.isWheel(pad) ? this.shiftersFor(pad) : null;
+    for (const [i, action] of [[9, 'pause'], [8, 'map'], [1, 'back'], [0, 'ok'], [12, 'up'], [13, 'down'], [14, 'left'], [15, 'right']]) {
+      if (S && (i === S.up || i === S.down || S.gates?.includes(i))) continue;
+      const p = !!pad.buttons[i]?.pressed; if (p && !this.padPrev[i]) { if (i > 7 && i < 10) this.pressed.add(action); else this.onNav?.(action); } this.padPrev[i] = p;
+    }
+    if (!S) for (const [a, neg, pos] of [[0, 'left', 'right'], [1, 'up', 'down']]) { const v = pad.axes[a] || 0, k = `ax${a}`, on = Math.abs(v) > 0.6; if (on && !this.padPrev[k]) this.onNav?.(v < 0 ? neg : pos); this.padPrev[k] = on; }
   }
 
   endFrame() { this.pressed.clear(); }

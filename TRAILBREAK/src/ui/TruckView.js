@@ -67,6 +67,7 @@ export class TruckView {
 
   start() {
     if (this.raf || !this.preview || this.disposed) return;
+    this.preview.wake();
     let last = performance.now();
     const loop = (now) => {
       this.raf = requestAnimationFrame(loop);
@@ -87,5 +88,7 @@ export class TruckView {
     this.preview.dispose();
     this.preview.renderer.forceContextLoss();
     this.preview = null; this.shown = '';
+    // (a canvas whose context was let go never gives another: a fresh one in its place, for the front page come back to)
+    this.canvas.replaceWith?.(this.canvas.cloneNode(false));
   }
 }

@@ -252,7 +252,7 @@ export class Damage {
       if (this.oil) this.engine = Math.max(floor, this.engine - dt * this.oil * (0.2 + load) * this.k.wear);
       // upside down: oil and fuel starve and it stops (cosmetic: it keeps running)
       this.upside = upY < -0.25 && !this.k.runs ? this.upside + dt : 0;
-      if (this.upside > 1.5) { dtr.stall(); this.upside = 0; this.say('Engine stalled upside down: right the truck and restart it (E)'); }
+      if (this.upside > 1.5) { dtr.stall(); this.upside = 0; this.say('Engine stalled upside down: right the truck (R), and the throttle starts it again'); }
       if (this.engine <= 0) { dtr.stall(); this.say('Engine seized: it needs a tow to the station', 'bad'); }
     }
   }

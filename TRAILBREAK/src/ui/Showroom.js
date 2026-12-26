@@ -97,6 +97,7 @@ export class Showroom {
       p.resize();
       await p.ready;
       await p.prime();
+      p.rest();
     } finally { el.classList.add('hidden'); el.style.visibility = ''; }
   }
 
@@ -104,6 +105,7 @@ export class Showroom {
     if (this.el.classList.contains('hidden')) return;
     this.el.classList.add('hidden');
     this.view.stop();
+    this.restT = setTimeout(() => { if (this.el.classList.contains('hidden')) this.view.preview?.rest(); }, 15000);
     this.o?.onClose?.();
   }
 
@@ -166,7 +168,8 @@ export class Showroom {
     }
     let on = null;
     box.querySelectorAll('.sr-c').forEach((c) => { c.classList.toggle('on', c.dataset.id === this.id); if (c.dataset.id === this.id) on = c; });
-    if (on && scroll) on.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+    // (along the rail alone: on a phone the page itself scrolled down to it, past the car)
+    if (on && scroll) { const r = on.parentElement; r.scrollTo({ left: on.offsetLeft - r.offsetLeft - (r.clientWidth - on.offsetWidth) / 2, behavior: 'smooth' }); }
   }
 
   /** Mark another car as the one in use (its card says so). */

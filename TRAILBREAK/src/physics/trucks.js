@@ -918,7 +918,8 @@ export const TRUCK_IDS = Object.keys(TRUCKS);
 /** The road cars, and the off-road trucks. */
 export const ROAD_IDS = TRUCK_IDS.filter((id) => TRUCKS[id].road);
 export const OFFROAD_IDS = TRUCK_IDS.filter((id) => !TRUCKS[id].road);
-export const truckBase = (id) => TRUCKS[id] || TRUCKS.ranger;
+// (its own only: 'constructor' is on every object, and a truck of that name from somebody in the room stopped everyone's game)
+export const truckBase = (id) => (Object.hasOwn(TRUCKS, id) ? TRUCKS[id] : TRUCKS.ranger);
 
 /** The physics spec for a truck and a build (object, 14-character code, or nothing for stock), cached per build. */
 const cache = new Map();

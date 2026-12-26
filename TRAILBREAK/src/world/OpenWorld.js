@@ -68,6 +68,9 @@ function moveEvent(e, cx, cz) {
   return out;
 }
 
+/** A map's own races, laid out once (their courses are found on its tracks: a twentieth of a second and more on the biggest). */
+const racesOf = (world) => (world.racesHere ||= racesFor(world));
+
 export class OpenWorld {
   /** home: where this driver's truck starts ({ x, z, yaw, name }: world/homes.js), else the start map's own spawn. */
   constructor(def = WORLD, home = null) {
@@ -183,7 +186,7 @@ export class OpenWorld {
     const R = REGIONS.find((q) => q.id === id), index = REGIONS.indexOf(R), [cx, cz] = R.at;
     const world = data instanceof World ? data : new World(data);
     if (this.wet || this.pond) world.setWet(this.wet, this.pond);
-    for (const e of racesFor(world)) world.firm(e.start.x, e.start.z);   // (before it is drawn: the ground looks as it drives)
+    for (const e of racesOf(world)) world.firm(e.start.x, e.start.z);   // (before it is drawn: the ground looks as it drives)
     const region = { id, index, cx, cz, half: world.half, world, map: world.map };
     this.regions.push(region);
     this.regions.sort((a, b) => a.index - b.index);
@@ -208,7 +211,8 @@ export class OpenWorld {
   }
 
   /** Is every map built? */
-  get complete() { return this.regions.length === REGIONS.length; }
+  /** All in (missing: those that could not be built, which are not waited for). */
+  get complete() { return this.regions.length + (this.missing || 0) >= REGIONS.length; }
   /** Every map of the world, in yet or not: [{ id, map, cx, cz, half }]. */
   maps() { return REGIONS.map((R) => ({ id: R.id, map: R.map, cx: R.at[0], cz: R.at[1], half: gridOf(R.map).half })); }
   /** How many maps the world has in all. */
@@ -413,7 +417,7 @@ export class OpenWorld {
    * party modes its own: 'elimination-kerala').
    */
   eventsOf(region) {
-    const W = region.world, list = [...eventsFor(W), ...racesFor(W), ...modesFor(W)];
+    const W = region.world, list = [...eventsFor(W), ...racesOf(W), ...modesFor(W)];
     return list.map((e) => {
       const out = moveEvent(e, region.cx, region.cz);
       if (e.mode) { out.id = `${e.id}-${region.id}`; out.name = `${e.name} · ${region.map.short || region.map.name}`; }

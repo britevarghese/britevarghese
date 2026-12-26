@@ -127,6 +127,7 @@
       <p id="load-tip" class="load-tip"></p>
       <div class="bar"><div id="load-bar"></div></div>
       <p id="load-label">Preparing...</p>
+      <button id="load-back" class="primary hidden">Back to the home page</button>
     </div>
   </section>
 
@@ -260,8 +261,7 @@
             <div id="lan-host" class="lan-host hidden"><label><input id="lan-on" type="checkbox"> Friends on this Wi-Fi can join</label><p id="lan-note"></p></div>
           </div>
           <div id="room-solo" class="room-solo">
-            <p>You're driving alone, offline. To drive with friends, open the lobby and press <b>Drive</b> or <b>Quick match</b>: you get a room and a link to send them.</p>
-            <button id="to-lobby" class="small">Open the lobby</button>
+            <p>You're driving alone, offline. To drive with friends, go to the home page and press <b>Drive</b>: you get a room and a link to send them.</p>
           </div>
         </section>
         <section class="p-panel p-voice">
@@ -318,6 +318,8 @@
               <option value="180">180°</option><option value="270">270°</option><option value="360">360°</option><option value="540">540°</option><option value="720">720°</option><option value="900">900°</option><option value="1080">1080°</option></select></label>
             <button id="wheel-up" class="ghost" disabled title="A steering wheel's gear paddles: click, then pull that paddle on the wheel">Gear up</button>
             <button id="wheel-down" class="ghost" disabled title="A steering wheel's gear paddles: click, then pull that paddle on the wheel">Gear down</button>
+            <button id="wheel-gas" class="ghost" disabled title="Pedals that do nothing: click, press the throttle all the way down and let it go">Throttle</button>
+            <button id="wheel-brake" class="ghost" disabled title="Pedals that do nothing: click, press the brake all the way down and let it go">Brake</button>
           </div>
           <div id="wheel-cal-box" class="p-wheel-cal hidden">
             <span id="wheel-cal-text">Turn the wheel all the way left, then all the way right, then let it back to the centre</span>
@@ -333,6 +335,7 @@
             <button id="menu-dealer"><svg class="ic"><use href="#i-cart"/></svg>Vehicle dealer</button>
             <button id="respawn"><svg class="ic"><use href="#i-home"/></svg>Return to station</button>
             <button id="show-help"><svg class="ic"><use href="#i-pad"/></svg>Controls</button>
+            <button id="to-lobby" title="Another region, another truck, on your own or with others"><svg class="ic"><use href="#i-peaks"/></svg><span>Home page</span></button>
             <button id="menu-quit" class="hidden"><svg class="ic"><use href="#i-power"/></svg><span>Quit game</span></button>
           </div>
         </div>
@@ -426,7 +429,27 @@
   <section id="help" class="screen hidden">
     <div class="menu-card wide">
       <h2>Controls</h2>
-      <div class="help-cols">
+      <div class="help-cols help-touch">
+        <dl>
+          <dt>◀ ▶</dt><dd>Steer</dd>
+          <dt>GAS / BRAKE</dt><dd>Throttle and brake (hold BRAKE when stopped to reverse)</dd>
+          <dt>LOW / HIGH</dt><dd>Low range, for mud, rocks and steep hills (nearly stopped)</dd>
+          <dt>Drag the picture</dt><dd>Look around</dd>
+        </dl>
+        <dl>
+          <dt>CAM</dt><dd>The next camera</dd>
+          <dt>WINCH</dt><dd>Hook the winch to a tree or a friend, or unhook it; IN and OUT then pull and pay out</dd>
+          <dt>RESET</dt><dd>Back on its wheels, or back to dry ground when stuck</dd>
+          <dt>LOCK</dt><dd>Diff lockers, if fitted</dd>
+          <dt>AIR</dt><dd>Tyre pressure: down for sand and mud, up for the road</dd>
+          <dt>HELP</dt><dd>Call your friends for a tow</dd>
+          <dt>MAP</dt><dd>Map: tap a place to set a route; fast travel</dd>
+          <dt>EVENT</dt><dd>At a start line: start the race</dd>
+          <dt>MODES</dt><dd>Races, party modes and deliveries</dd>
+          <dt>☰</dt><dd>Pause, garage, settings</dd>
+        </dl>
+      </div>
+      <div class="help-cols help-keys">
         <dl>
           <dt>W / S</dt><dd>Throttle / brake (hold S when stopped to reverse)</dd>
           <dt>A / D</dt><dd>Steer</dd>

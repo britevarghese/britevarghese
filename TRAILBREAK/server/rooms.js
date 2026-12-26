@@ -1,17 +1,22 @@
 'use strict';
+const crypto = require('crypto');
 /*
  * Private rooms for TRAILBREAK. Each group of friends drives in its own room, joined by a short code
  * (the shared link is https://host/?room=CODE). A room is created by the first player who asks for its code,
  * so a link keeps working after a server restart.
  *
  * Protocol (JSON text frames over /ws):
- *   client -> server  {t:'hello', name, room?, map?, quick?, truck?, paint?}
+ *   client -> server  {t:'hello', name, room?, map?, quick?, truck?, paint?, seat?}
+ *                       seat: the one this player had in that room (its welcome's), back after a lost connection: the same
+ *                       id, damage and place in the race, the old connection let go of. A lost connection's seat is kept
+ *                       SEAT_KEEP ms (room {t:'away', id, on:1}; back: {t:'away', id, on:0}); one closed properly is free at once
  *                       map: the map a new room is opened on (one who joins an open room drives its map)
  *                       quick: true (and no room): a quick match, into the fullest public room on that map with a
  *                       seat free, or a new public room (rooms opened by code stay private: only their link gets in)
- *   server -> client  {t:'welcome', id, room, map, public, tickRate, maxPlayers, players:[{id,name}], beacons:[id...]}
+ *   server -> client  {t:'welcome', id, room, map, public, tickRate, maxPlayers, players:[{id,name}], beacons:[id...], seat}
  *   client -> server  {t:'state', s:{p:[x,y,z], q:[x,y,z,w], v:[x,y,z], w:[x,y,z], wh:[[susp, spin, steer] x4],
  *                       rpm, thr, brk, lights, truck, cfg, paint, driver, warp, winch, load, ts (when it was taken, server clock ms)}}
+ *                       idle: 1 when the game is paused
  *                       cfg: the truck's build (garage parts), a short [0-9a-z] code; help: 1 when calling for a tow
  *                       load: a delivery's load on board, "<kind>:<count>" ("cement:8"), or '' (game/Jobs.js)
  *                       winch: null, or {to:'tree'|<player id>, a:[x,y,z] (tree: world anchor; player: point in
@@ -21,7 +26,11 @@
  *   client -> server  {t:'beacon', id}         -> room {t:'beacon', id, by}  (shared survey progress)
  *   client -> server  {t:'chat', text}         -> room {t:'chat', id, name, text}
  *   client -> server  {t:'layout', code}       -> room {t:'layout', id, name, code}   (the map builder's props, a share
- *                       code, src/game/Props.js; the room keeps the last one for whoever joins: welcome's layout)
+ *                       code, src/game/Props.js; the room keeps the last one for whoever joins: welcome's layout). With
+ *                       base (the rev of the layout it was made from: welcome's layoutRev, each layout's rev): taken only if
+ *                       that is still the room's, and answered to its sender too; else the room's comes back, stale: 1, for
+ *                       their changes to be made on it (src/game/Together.js), so that two building at once both keep theirs
+ *   client -> server  {t:'had', beacons, broken}   what the room had, told to one made anew after a server restart
  *   client -> server  {t:'weather', w}         -> room {t:'weather', id, name, w}   ('clear' or 'rain': the same sky and
  *                       ground for everyone in the room; kept for whoever joins: welcome's weather)
  *   client -> server  {t:'brk', k, d, v}       -> room {t:'brk', k, d, v}    (a tree or a roadside thing knocked down:
@@ -63,21 +72,27 @@
 const MAX_SPEED = 70;          // m/s (250 km/h: far above any truck here)
 const MAX_TELEPORT = 50;       // m between consecutive accepted updates without an announced warp
 const MAX_COORD = 1e5;
-const MAX_MSG_RATE = 60;       // messages per second per client (soft limit)
+const MAX_MSG_RATE = 60;       // truck states a second per client (more are old news, come in a burst after a stall: dropped)
+const MAX_OTHER_RATE = 200;    // everything else (a finish, a chat line, a broken tree: never dropped for the states about it)
 const MAX_VOICE_RATE = 40;     // relayed voice frames per second per client (25 when talking)
 const MAX_VOICE_FRAME = 1400;  // bytes
 const MAX_RTC = 16000;         // characters of a connection offer
 const WARP_COOLDOWN = 400;     // ms between accepted teleports
 const EMPTY_ROOM_TTL = 30 * 60 * 1000;
 const MAX_ROOMS = 500;
-const BEACON_COUNT = 500;      // beacon ids are 0..499 (the open world's: its map's place in it times 100, and its own)
+const MAX_OPENED = 40, OPENED_IN = 10 * 60 * 1000;   // rooms one address may open, and in how long
+const SEAT_KEEP = 60 * 1000;   // ms a player whose connection was lost keeps their seat
+const SEAT_SPARE = 15 * 1000;  // ms after which it goes to somebody who finds the room full
+const BACKED = 64 * 1024;      // bytes waiting for a player whose line is slow: no more positions till they are through
+const BEACON_COUNT = 5000;     // beacon ids are 0..4999 (the open world's: its map's place in it times 100, and its own)
 const MAX_BROKEN = 6000;       // trees and roadside things a room remembers as knocked down
 const BREAK_RX = /^(?:[a-z]{1,10}:)?[to]\d{1,7}$/;   // (in the open world, with its map: 'kerala:t123')
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // no 0/O, 1/I
 const CODE_RX = /^[A-HJ-NP-Z2-9]{4,8}$/;
 const RACE_LEAD = 15000;       // ms from opening a race to the start: time for friends to join
 const RACE_MAX = 27 * 60 * 1000;   // ms after the start a race is called (the events' own limits: 10 min, the longest 26¼)
-const EVENT_RX = /^[a-z]{2,16}$/;
+const RACE_GONE = 30 * 1000, RACE_PAUSED = 60 * 1000, RACE_STILL = 6 * 60 * 1000;   // ms: a racer not heard from, paused, or parked so long is out
+const EVENT_RX = /^[a-z][a-z0-9-]{1,47}$/;     // (a party mode's carries its map: 'elimination-mudwater')
 const LAYOUT_RX = /^[A-Za-z0-9_-]{0,24000}$/;   // a layout's share code (base64url)
 const MAP_RX = /^[a-z]{2,16}$/;
 const DEFAULT_MAP = 'ashwood';
@@ -85,6 +100,8 @@ const CAMP_RX = /^[a-z]{2,16}:\d{1,2}$/;       // a camp of people: its map, and
 const MAX_CAMPS = 200, MAX_FOLK = 24000;       // camps a room keeps the keepers of; characters of a keeper's word
 const FOLK_QUIET = 6000;       // ms: a keeper not heard from for so long can lose a camp to another
 
+/** A truck's or a driver's name for the game's tables: plain letters and figures, and nothing every object has by itself ('constructor'). */
+function cleanId(s, fallback) { return typeof s === 'string' && /^[a-z0-9]{1,16}$/.test(s) && !(s in {}) ? s : fallback; }
 function isNum(n) { return typeof n === 'number' && Number.isFinite(n); }
 function vec(a, n) { return Array.isArray(a) && a.length === n && a.every(isNum); }
 function cleanStr(s, max, fallback) {
@@ -140,28 +157,58 @@ class Room {
     this.weather = null;           // 'clear' or 'rain', as the last player to change it left it
     this.camps = new Map();        // the people's camps: which -> { id: who lives them out (0: nobody), free, at: last heard }
     this.broken = new Set();       // what has been knocked down here (World keys), for whoever joins
+    this.layoutRev = 0;            // how many times the layout has changed
     this.nextId = 1;
-    this.emptySince = Date.now();
+    this.madeAt = this.emptySince = Date.now();
+    this.onEmpty = null;
   }
 
   get size() { return this.players.size; }
 
-  add(player) {
-    player.id = this.nextId++;
+  /** Whether there is anything in it worth keeping for whoever comes back to it. */
+  get worth() { return !!(this.beacons.size || this.broken.size || this.layout || this.race); }
+
+  /** Who had this seat here, or null. */
+  seated(seat) { if (typeof seat === 'string' && seat.length > 8) for (const p of this.players.values()) if (p.seat === seat) return p; return null; }
+
+  /** A place in a full room: that of the player longest gone without a word. True if there was one. */
+  makeRoom(now = Date.now()) {
+    let old = null; for (const p of this.players.values()) if (p.away && now - p.away > SEAT_SPARE && (!old || p.away < old.away)) old = p;
+    if (old) this.remove(old); return !!old;
+  }
+
+  /** was: the player whose seat it takes (seated). */
+  add(player, was = null) {
+    if (was) {
+      // (the old connection, if the server hasn't noticed it is dead, let go of: it was 45 s before it did, the room full meanwhile or its ghost in the way)
+      for (const k of ['id', 'seat', 's', 'dmg', 'lastWarp']) player[k] = was[k];
+      if (player.s) player.s = { ...player.s, v: [0, 0, 0] };
+      was.room = null; was.ws.terminate?.();
+    } else { player.id = this.nextId++; player.seat = crypto.randomBytes(12).toString('hex'); }
     this.players.set(player.id, player);
     this.emptySince = 0;
     this.send(player, {
-      t: 'welcome', id: player.id, room: this.code, map: this.map, public: this.public ? 1 : 0, tickRate: this.tickRate, maxPlayers: this.maxPlayers, time: Date.now(),
-      players: [...this.players.values()].filter((p) => p !== player).map((p) => ({ id: p.id, name: p.name, ...(p.dmg ? { dmg: p.dmg } : {}), ...(p.voice ? { voice: 1, mic: p.mic ? 1 : 0, mute: p.mute ? 1 : 0 } : {}) })),
+      t: 'welcome', id: player.id, seat: player.seat, room: this.code, map: this.map, public: this.public ? 1 : 0, tickRate: this.tickRate, maxPlayers: this.maxPlayers, time: Date.now(),
+      players: [...this.players.values()].filter((p) => p !== player).map((p) => ({ id: p.id, name: p.name, ...(p.away ? { away: 1 } : {}), ...(p.dmg ? { dmg: p.dmg } : {}), ...(p.voice ? { voice: 1, mic: p.mic ? 1 : 0, mute: p.mute ? 1 : 0 } : {}) })),
       beacons: [...this.beacons.keys()],
       race: this.race ? { id: this.race.id, at: this.race.at, racers: this.racerList() } : null,
       folk: [...this.camps].filter(([, C]) => C.id).map(([c, C]) => [c, C.id, C.free ? 1 : 0]),
-      ...(this.layout ? { layout: this.layout } : {}),
+      layoutRev: this.layoutRev, ...(this.layout ? { layout: this.layout } : {}),
       ...(this.weather ? { weather: this.weather } : {}),
       ...(this.broken.size ? { broken: [...this.broken] } : {}),
     });
-    this.broadcast({ t: 'join', id: player.id, name: player.name }, player);
-    this.log(`[room ${this.code}] ${player.name} (#${player.id}) joined, ${this.size}/${this.maxPlayers}`);
+    this.broadcast(was ? { t: 'away', id: player.id, name: player.name, on: 0 } : { t: 'join', id: player.id, name: player.name }, player);
+    this.log(`[room ${this.code}] ${player.name} (#${player.id}) ${was ? 'is back' : 'joined'}, ${this.size}/${this.maxPlayers}`);
+  }
+
+  /** A player's connection gone: closed properly, or lost (their seat kept a while). */
+  lost(player, now = Date.now()) {
+    if (this.players.get(player.id) !== player || player.away) return;
+    player.away = now; player.voice = player.mic = false; player.driving = false;
+    if (player.s) player.s = { ...player.s, v: [0, 0, 0], w: [0, 0, 0] };
+    this.broadcast({ t: 'away', id: player.id, name: player.name, on: 1 });
+    for (const C of this.camps.values()) if (C.id === player.id) C.free = true;
+    this.log(`[room ${this.code}] ${player.name} (#${player.id}) lost the connection`);
   }
 
   remove(player) {
@@ -173,19 +220,26 @@ class Room {
     const me = this.race?.racers.get(player.id);
     if (me && me.time === undefined) { me.time = null; this.checkRace(); }
     this.log(`[room ${this.code}] ${player.name} (#${player.id}) left, ${this.size}/${this.maxPlayers}`);
+    if (this.size === 0) this.onEmpty?.();
   }
 
   handle(player, msg) {
     switch (msg.t) {
       case 'state': {
         player.driving = true;
-        const s = this.validate(player, msg.s);
-        if (s) { player.s = s; player.lastUpdate = Date.now(); }
+        const s = this.validate(player, msg.s), now = Date.now();
+        if (!s) return;
+        player.s = s; player.lastUpdate = now;
+        // (for a race: whether it is paused, and when it last got anywhere)
+        player.pausedAt = msg.s.idle ? player.pausedAt || now : 0;
+        const q = player.stillAt; if (!q || Math.hypot(q[0] - s.p[0], q[2] - s.p[2]) > 4) { player.stillAt = s.p; player.movedAt = now; }
         return;
       }
       case 'beacon': {
         const id = msg.id;
         if (!Number.isInteger(id) || id < 0 || id >= BEACON_COUNT || this.beacons.has(id)) return;
+        if (Date.now() - (player.lastBeacon || 0) < 1000) return;              // (they stand kilometres apart)
+        player.lastBeacon = Date.now();
         this.beacons.set(id, player.name);
         this.broadcast({ t: 'beacon', id, by: player.name });
         this.log(`[room ${this.code}] ${player.name} surveyed beacon ${id} (${this.beacons.size} found)`);
@@ -222,16 +276,24 @@ class Room {
         if (now - (player.lastWeather || 0) < 1000) return;
         player.lastWeather = now;
         this.weather = msg.w;
-        this.broadcast({ t: 'weather', id: player.id, name: player.name, w: msg.w }, player);
+        this.broadcast({ t: 'weather', id: player.id, name: player.name, w: msg.w });          // (to who changed it as well: of two at once, the last is everybody's)
         return;
       }
       case 'layout': {
         if (typeof msg.code !== 'string' || !LAYOUT_RX.test(msg.code)) return;
-        const now = Date.now();
-        if (now - (player.lastLayout || 0) < 300) return;
+        const now = Date.now(), known = Number.isInteger(msg.base);
+        if (known && msg.base !== this.layoutRev) { this.send(player, { t: 'layout', id: 0, name: '', code: this.layout || '', rev: this.layoutRev, stale: 1 }); return; }
+        if (!known && now - (player.lastLayout || 0) < 300) return;
         player.lastLayout = now;
-        this.layout = msg.code || null;
-        this.broadcast({ t: 'layout', id: player.id, name: player.name, code: msg.code }, player);
+        this.layout = msg.code || null; this.layoutRev++;
+        this.broadcast({ t: 'layout', id: player.id, name: player.name, code: msg.code, rev: this.layoutRev }, known ? null : player);
+        return;
+      }
+      case 'had': {
+        // (a server started again knows nothing of the room: whoever is back first tells it, while it is new)
+        if (this.beacons.size || this.broken.size || Date.now() - this.madeAt > 120000) return;
+        for (const id of Array.isArray(msg.beacons) ? msg.beacons.slice(0, 2000) : []) if (Number.isInteger(id) && id >= 0 && id < BEACON_COUNT) this.beacons.set(id, player.name);
+        for (const k of Array.isArray(msg.broken) ? msg.broken.slice(0, MAX_BROKEN) : []) if (typeof k === 'string' && BREAK_RX.test(k)) this.broken.add(k);
         return;
       }
       case 'ping':
@@ -300,7 +362,8 @@ class Room {
     } else if (msg.k === 'done') {
       const me = r?.racers.get(player.id);
       if (!me || me.time !== undefined) return;
-      me.time = isNum(msg.time) && msg.time > 0 && msg.time < 3600 && now >= r.at ? round(msg.time, 100) : null;
+      // (no quicker than the clock here has run since the start, but for what a message may take)
+      me.time = isNum(msg.time) && msg.time > 0 && msg.time < 3600 && now >= r.at ? round(Math.max(msg.time, (now - r.at) / 1000 - 5), 100) : null;
       this.broadcast({ t: 'ev', k: 'done', id: r.id, pid: player.id, name: player.name, time: me.time });
       this.checkRace(now);
     }
@@ -310,6 +373,14 @@ class Room {
   checkRace(now = Date.now()) {
     const r = this.race;
     if (!r) return;
+    // whoever isn't driving any more is out: gone quiet, in the pause menu, or parked. One paused player used to hold the race
+    // open for the rest of the room, and in Elimination to outlast it
+    if (now > r.at + RACE_GONE) for (const [id, x] of r.racers) {
+      if (x.time !== undefined) continue;
+      const p = this.players.get(id), since = (t) => now - Math.max(t || 0, r.at);
+      if (p && since(p.lastUpdate) < RACE_GONE && !(p.pausedAt && since(p.pausedAt) > RACE_PAUSED) && since(p.movedAt) < RACE_STILL) continue;
+      x.time = null; this.broadcast({ t: 'ev', k: 'done', id: r.id, pid: id, name: x.name, time: null });
+    }
     const all = [...r.racers.values()].every((x) => x.time !== undefined);
     if (!all && now < r.at + RACE_MAX) return;
     this.race = null;
@@ -373,26 +444,28 @@ class Room {
       thr: isNum(s.thr) ? round(clamp(s.thr, 0, 1), 100) : 0,
       brk: s.brk ? 1 : 0,
       lights: s.lights ? 1 : 0,
-      truck: cleanStr(s.truck, 24, prev ? prev.truck : 'ranger'),
+      truck: cleanId(s.truck, prev ? prev.truck : 'ranger'),
       cfg: typeof s.cfg === 'string' && /^[0-9a-z]{1,24}$/.test(s.cfg) ? s.cfg : (prev ? prev.cfg : ''),
       help: s.help ? 1 : 0,
       paint: /^#[0-9a-fA-F]{6}$/.test(s.paint) ? s.paint : (prev ? prev.paint : '#b5532c'),
-      driver: typeof s.driver === 'string' && /^[a-z]{1,12}$/.test(s.driver) ? s.driver : '',
+      driver: cleanId(s.driver, ''),
       warp,
       winch,
       load: typeof s.load === 'string' && /^[a-z]{1,12}:[0-9]{1,2}$/.test(s.load) ? s.load : '',
     };
   }
 
-  tick() {
-    if (this.race) this.checkRace();
+  tick(now = Date.now()) {
+    for (const p of [...this.players.values()]) if (p.away && now - p.away > SEAT_KEEP) this.remove(p);
+    if (this.race) this.checkRace(now);
     if (this.size === 0) return;
     const players = [];
     for (const p of this.players.values()) if (p.s) players.push({ id: p.id, name: p.name, s: p.s });
     // only to those driving: one still loading the map (it joins first, then loads) has no use for them, and twenty a
     // second piled up for it to work through as it started
     const data = JSON.stringify({ t: 'snapshot', time: Date.now(), players });
-    for (const p of this.players.values()) if (p.driving) p.ws.send(data);
+    // (nor one whose line can't keep up: the newest will do when it has)
+    for (const p of this.players.values()) if (p.driving && !(p.ws.waiting > BACKED)) p.ws.send(data);
   }
 
   /** A voice frame to relay (binary [1, seq hi, seq lo, audio...]): to everyone else in voice, with who said it. */
@@ -419,6 +492,7 @@ class Lobby {
     this.log = log;
     this.rand = rand;
     this.rooms = new Map();
+    this.opened = new Map();       // address -> when it opened rooms, of late
     this.timer = null;
     this.sweepTimer = null;
   }
@@ -439,6 +513,15 @@ class Lobby {
   /** Drop rooms that have been empty for a while (their beacon progress goes with them). */
   sweep(now = Date.now()) {
     for (const [code, r] of this.rooms) if (r.size === 0 && r.emptySince && now - r.emptySince > EMPTY_ROOM_TTL) this.rooms.delete(code);
+    for (const [a, L] of this.opened) if (!L.some((t) => now - t < OPENED_IN)) this.opened.delete(a);
+  }
+
+  /** Whether an address may open another room (its first of many keeps the rest of the world out of them no longer). */
+  mayOpen(who, now = Date.now()) {
+    if (!who) return true;
+    const L = (this.opened.get(who) || []).filter((t) => now - t < OPENED_IN); this.opened.set(who, L);
+    if (L.length >= MAX_OPENED) return false;
+    L.push(now); return true;
   }
 
   get playerCount() { let n = 0; for (const r of this.rooms.values()) n += r.size; return n; }
@@ -453,32 +536,36 @@ class Lobby {
 
   /** The room with a code, opened on `map` if it doesn't exist yet, or if nobody is in it (whoever comes back to an
    *  empty room opens it again, on their map: the beacons found and any race were the old map's). */
-  room(code, map = DEFAULT_MAP) {
+  room(code, map = DEFAULT_MAP, who = '') {
     let r = this.rooms.get(code);
     if (r && r.size === 0 && r.map !== map) { this.rooms.delete(code); r = null; }
     if (!r) {
       if (this.rooms.size >= MAX_ROOMS) { this.sweep(); if (this.rooms.size >= MAX_ROOMS) return null; }
+      if (!this.mayOpen(who)) return null;
       r = new Room(code, { tickRate: this.tickRate, maxPlayers: this.maxPlayers, log: this.log, map });
       this.rooms.set(code, r);
+      // (left with nothing in it to come back to, it is gone at once: opened again by its code as it was)
+      const R = r; r.onEmpty = () => { if (!R.worth && this.rooms.get(code) === R) this.rooms.delete(code); };
     }
     return r;
   }
 
   /** A quick match on `map`: the fullest public room there with a seat free, or a new public one. */
-  quickRoom(map = DEFAULT_MAP) {
+  quickRoom(map = DEFAULT_MAP, who = '') {
     let best = null;
     for (const r of this.rooms.values()) {
       if (!r.public || r.map !== map || r.size === 0 || r.size >= r.maxPlayers) continue;
       if (!best || r.size > best.size) best = r;
     }
     if (best) return best;
-    const r = this.room(this.newCode(), map);
+    const r = this.room(this.newCode(), map, who);
     if (r) r.public = true;
     return r;
   }
 
   addConnection(ws) {
-    const player = { id: 0, ws, name: null, room: null, s: null, lastUpdate: 0, msgWindowStart: Date.now(), msgCount: 0 };
+    const player = { id: 0, ws, name: null, room: null, s: null, lastUpdate: 0, msgWindowStart: Date.now(), msgCount: 0, stateCount: 0 };
+    const from = String(ws.req?.headers?.['x-forwarded-for'] || '').split(',')[0].trim() || ws.remoteAddress || '', who = /^(::1|127\.|::ffff:127\.)/.test(from) ? '' : from;
     const send = (obj) => ws.send(JSON.stringify(obj));
 
     ws.on('message', (data, isBinary) => {
@@ -489,11 +576,12 @@ class Lobby {
         if (++player.voiceCount <= MAX_VOICE_RATE && player.room) player.room.voiceFrame(player, data);
         return;
       }
-      if (now - player.msgWindowStart > 1000) { player.msgWindowStart = now; player.msgCount = 0; }
-      if (++player.msgCount > MAX_MSG_RATE) return;
+      if (now - player.msgWindowStart > 1000) { player.msgWindowStart = now; player.msgCount = player.stateCount = 0; }
+      if (typeof data === 'string' && data.startsWith('{"t":"state"') ? ++player.stateCount > MAX_MSG_RATE : ++player.msgCount > MAX_OTHER_RATE) return;
       let msg;
       try { msg = JSON.parse(data); } catch { return send({ t: 'error', msg: 'bad json' }); }
       if (!msg || typeof msg.t !== 'string') return;
+      if (msg.t === 'state' && !player.room) return;
 
       if (msg.t === 'hello') {
         if (player.room) return;
@@ -503,23 +591,25 @@ class Lobby {
           return ws.close(1008, 'bad room code');
         }
         const map = typeof msg.map === 'string' && MAP_RX.test(msg.map) ? msg.map : DEFAULT_MAP;
-        const room = msg.quick === true && !asked ? this.quickRoom(map) : this.room(asked || this.newCode(), map);
+        const room = msg.quick === true && !asked ? this.quickRoom(map, who) : this.room(asked || this.newCode(), map, who);
         const code = room?.code;
         if (!room) { send({ t: 'error', msg: 'The server is busy. Try again later.' }); return ws.close(1013, 'busy'); }
-        if (room.size >= room.maxPlayers) {
+        const was = asked ? room.seated(msg.seat) : null;
+        if (!was && room.size >= room.maxPlayers && !room.makeRoom()) {
           send({ t: 'error', msg: `Room ${code} is full (${room.maxPlayers} drivers).` });
           return ws.close(1013, 'room full');
         }
         player.name = cleanStr(msg.name, 20, 'Driver');
         player.room = room;
-        room.add(player);
+        room.add(player, was);
         return;
       }
       if (player.room) player.room.handle(player, msg);
     });
 
-    ws.on('close', () => { if (player.room) player.room.remove(player); });
+    // (1006: not closed but lost, a page left or a game shut says so)
+    ws.on('close', (code) => { if (!player.room) return; if (code === 1006) player.room.lost(player); else player.room.remove(player); });
   }
 }
 
-module.exports = { Lobby, Room, normalizeCode, randomCode, MAX_SPEED, MAX_TELEPORT, BEACON_COUNT, RACE_LEAD };
+module.exports = { Lobby, Room, normalizeCode, randomCode, MAX_SPEED, MAX_TELEPORT, BEACON_COUNT, RACE_LEAD, SEAT_KEEP };

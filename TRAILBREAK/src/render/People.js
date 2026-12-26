@@ -11,7 +11,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { Poser, ik, pos } from './Person.js';
 import { loadDriverAssets, dropLook } from './DriverAssets.js';
 import { Expression } from './Expression.js';
-import { warmTextures } from './WorldView.js';
+import { warmTextures } from './Textures.js';
 import { folkOf, footing, onPorch, Bystander, Company } from '../game/Folk.js';
 import { placeOf, spoken } from '../game/Mind.js';
 import { bubbleCanvas } from '../ui/Chat.js';

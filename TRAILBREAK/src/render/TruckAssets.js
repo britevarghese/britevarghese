@@ -24,6 +24,35 @@ const loading = new Map();             // id -> Promise<asset | null>
 const loaded = new Map();              // id -> asset
 const progress = new Map();            // id -> the share of its model come down, while it loads
 
+// Let go of again: a car's model is some 40 MB of pictures here and 50 on the graphics card, and every one looked at in the dealer
+// stayed for good, 1.7 GB of them for the lot. Those of trucks standing somewhere stay (TruckModel holds them), and the few looked
+// at last.
+const held = new Map();                // id -> how many trucks are built on it
+const asked = new Map();               // id -> when it was last asked for (ms)
+const SPARE = (globalThis.navigator?.deviceMemory || 8) < 8 ? 2 : 4, FRESH = 8000, gone = [];
+let sweepT = null;
+export const holdAsset = (id) => { if (loaded.has(id)) held.set(id, (held.get(id) || 0) + 1); };
+export const dropAsset = (id) => { const n = held.get(id); if (!n) return; if (n > 1) held.set(id, n - 1); else { held.delete(id); asked.set(id, Date.now()); sweep(); } };
+/** fn(asset): called when a model is let go of, with what was made from it to let go of too. */
+export const onAssetGone = (fn) => gone.push(fn);
+/** The models kept: { loaded, held } ids. */
+export const assetsKept = () => ({ loaded: [...loaded.keys()], held: [...held.keys()] });
+
+/** The models no truck is built on, but the last few asked for and any asked for just now (its truck is about to be), let go of. */
+export function sweep(now = Date.now()) {
+  const idle = [...loaded.keys()].filter((id) => !held.has(id)).sort((a, b) => (asked.get(b) || 0) - (asked.get(a) || 0)).slice(SPARE);
+  let wait = false;
+  for (const id of idle) {
+    if (now - (asked.get(id) || 0) < FRESH) { wait = true; continue; }
+    const A = loaded.get(id); loaded.delete(id); loading.delete(id); asked.delete(id);
+    for (const fn of gone) fn(A);
+    const pictures = new Set();
+    for (const p of [...A.parts, ...A.rim]) { p.geometry.dispose(); if (p.material) { for (const k in p.material) if (p.material[k]?.isTexture) pictures.add(p.material[k]); p.material.dispose(); } }
+    for (const t of pictures) { t.dispose(); t.image?.close?.(); }
+  }
+  if (wait && !sweepT) { sweepT = setTimeout(() => { sweepT = null; sweep(); }, FRESH + 500); sweepT.unref?.(); }
+}
+
 /** A loaded body, or null (not loaded yet, or the truck has none). */
 export const truckAsset = (id) => loaded.get(id) || null;
 
@@ -33,6 +62,7 @@ export const truckAssetProgress = (id) => progress.get(id) ?? null;
 /** Load a truck's model body (resolves null for a truck without one, or when it can't be had). */
 export function loadTruckAsset(id, base = '/assets/trucks/') {
   if (!MODEL_BODIES.has(id)) return Promise.resolve(null);
+  asked.set(id, Date.now());
   if (loaded.has(id)) return Promise.resolve(loaded.get(id));
   if (!loading.has(id)) {
     // the layout first (it names the model by its content, so a cached old one is never used)
@@ -41,7 +71,7 @@ export function loadTruckAsset(id, base = '/assets/trucks/') {
       .then((layout) => new GLTFLoader().loadAsync(base + (layout.glb || id + '.glb'), (e) => { if (e.total) progress.set(id, Math.min(1, e.loaded / e.total)); }).then((gltf) => [gltf, layout]))
       .then(([gltf, layout]) => {
       const asset = build(id, gltf, layout);
-      loaded.set(id, asset);
+      loaded.set(id, asset); sweep();
       return asset;
     }).catch((e) => { console.warn(`truck body ${id}:`, e); loading.delete(id); return null; })
       .finally(() => progress.delete(id)));

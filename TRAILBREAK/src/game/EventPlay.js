@@ -57,7 +57,10 @@ export class EventPlay {
 
   /** The clock events run on: the game's own (simulated) time, so a slow frame doesn't add to a run's time. */
   get now() { return this.simT; }
-  serverNow() { return Date.now() + (this.g.net?.offset ?? 0); }
+  /** The room's clock (ms). (By the one the offset was reckoned from: the wall's, put right in the middle of a session or after a sleep, set a countdown off by as much.) */
+  serverNow() { const n = this.g.net; return n && n.offset !== null ? n.time : Date.now(); }
+  /** The clock our run is on: alone the game's own; against friends the room's, so that nobody's stops, paused or on a slow computer. */
+  get runNow() { const r = this.run; return r && this.inRace && this.race.id === r.event.id ? r.startAt + (this.serverNow() - this.race.at) / 1000 : this.now; }
   /** A server clock time (ms) on our clock (s). */
   toLocal(atMs) { return this.now + (atMs - this.serverNow()) / 1000; }
   get racing() { return !!this.run && (this.run.phase === 'countdown' || this.run.phase === 'running'); }
@@ -102,10 +105,12 @@ export class EventPlay {
   begin(e) {
     const g = this.g;
     if (this.racing) return;
+    if (this.loaded()) return;
     this.closeResult();
     if (this.friendsHere()) {
-      if (this.race) { g.hud.hint('A race is already on in this room', 3); return; }
-      g.net.send({ t: 'ev', k: 'open', id: e.id });
+      // (lined up for it all the same, it isn't held there: the truck stayed on its brakes for good)
+      if (this.race) { this.hold = false; g.hud.hint('A race is already on in this room: this one can start when it is over', 4); return; }
+      g.net.send({ t: 'ev', k: 'open', id: e.id }); this.openT = 5;
       g.hud.hint('Opening the race...', 2);
       return;
     }
@@ -117,9 +122,12 @@ export class EventPlay {
   }
 
   /** From the Events list: go to an event's start line (the marshals' trailer brings you), and start it. */
+  /** A load on board: no trailer takes the truck to a start line with it (it was a way round the drive). True if so, and said. */
+  loaded() { if (!this.g.delivery?.carrying) return false; this.hold = false; this.g.hud.hint('Not with a load on: deliver it first, or give the job up (Modes & races, N)', 4); return true; }
+
   goTo(id) {
     const e = this.byId.get(id);
-    if (!e || this.racing) return;
+    if (!e || this.racing || this.loaded()) return;
     this.picked = e;
     this.lineUp(e, 0);
     this.hold = false;
@@ -189,6 +197,8 @@ export class EventPlay {
     if (!now && on && (F?.job === on || A?.job === on)) { if (F) F.idle = 0; if (A) A.idle = 0; return; }
     if (this.run || this.race || (this.panel.result && !this.panel.result.classList.contains('hidden'))) { if (F) F.idle = 0; if (A) A.idle = 0; return; }
     const S = F || A; if ((S.idle += dt) < 1.5) return;
+    // (put on standing still: changed under way, the truck stopped dead)
+    if (F && !now && Math.abs(g.vehicle.speed) > 1) return;
     this.fit = this.aired = null;
     if (F && F.truck === g.truckId) { g.applyBuild(F.was); g.onBuild?.(g.truckId, F.own); g.hud.toast('Your own build is back on', false, 3); }
     if (A && A.truck === g.truckId) {
@@ -260,6 +270,8 @@ export class EventPlay {
   resetToCheckpoint() {
     const run = this.run, g = this.g, v = g.vehicle;
     if (!run || run.phase !== 'running') return false;
+    // (on the way up a hill to hold, over on its side: back on its wheels where it lies, not at the bottom again)
+    if (run instanceof HillRun && v.up.y < 0.5 && !(v.waterDepth > 0.6)) { g.recover('flip'); return true; }
     const e = run.event, last = run.gate > 0 ? e.gates[run.gate - 1] : null, next = e.gates[run.gate];
     const at = last || this.gridOf(e)[0];
     let yaw = last?.dir ? Math.atan2(last.dir[0], last.dir[1]) : at.yaw ?? e.start.yaw;
@@ -298,11 +310,12 @@ export class EventPlay {
     const knock = v.hullPeak, strike = v.knockPeak;
     v.hullPeak = 0; v.knockPeak = 0;
     this.giveUpT = Math.max(0, this.giveUpT - dt);
+    if (this.openT > 0 && (this.openT -= dt) <= 0 && !run) { this.hold = false; g.hud.hint('The race could not be opened: try again in a moment', 4); }
     if (this.resultT > 0 && (this.resultT -= dt) <= 0) this.closeResult();
     if (run) {
-      const r = run.update(this.now, v.pos, knock, run instanceof HillRun ? this.othersAt() : strike);
+      const r = run.update(this.runNow, v.pos, knock, run instanceof HillRun ? this.othersAt() : strike);
       if (run.phase === 'countdown') {
-        const left = run.countdown(this.now);
+        const left = run.countdown(this.runNow);
         const n = Math.ceil(left);
         if (n <= COUNTDOWN && n !== this.lastCount) { this.lastCount = n; g.audio.beep?.(660, 0.18); }
       } else if (this.hold) {
@@ -322,7 +335,7 @@ export class EventPlay {
     if (!this.run && this.resultT <= 0 && this.promptT <= 0 && Math.abs(g.vehicle.speed) < 3) {
       const e = this.startHere();
       if (e && e !== this.prompted) {
-        const best = g.career?.best(e.id);
+        const best = g.career?.best(e.key || e.id);
         g.hud.hint(`${e.name}: J to ${this.friendsHere() ? 'open a race' : 'start'} · gold ${fmt(e.par.gold)}${best ? ` · your best ${fmt(best.time)}` : ''}`, 5);
         this.promptT = 6;
       }
@@ -346,7 +359,7 @@ export class EventPlay {
     if (run) {
       const e = run.event, n = e.gates.length, laps = e.laps || 1;
       set(P.name, e.name + (this.inRace ? ` · ${this.race.racers.length} trucks` : ''));
-      const best = this.g.career?.best(e.id);
+      const best = this.g.career?.best(e.key || e.id);
       set(P.best, best ? `BEST ${clock(best.time)}` : `GOLD ${clock(e.par.gold)}`);
       P.el.classList.toggle('danger', run instanceof ZoneRun && run.outside && run.phase === 'running');
       if (run instanceof ZoneRun || run instanceof HillRun) {
@@ -363,7 +376,7 @@ export class EventPlay {
       const isMode = run instanceof ZoneRun || run instanceof HillRun;
       P.cp?.parentElement.classList.toggle('mode', isMode);
       if (run.phase === 'countdown') {
-        const left = run.countdown(this.now);
+        const left = run.countdown(this.runNow);
         set(P.time, '0:00.0');
         if (!isMode || left > COUNTDOWN + 0.6) set(P.info, left > COUNTDOWN + 0.6 ? `Lined up. Starts in ${Math.ceil(left)} s${this.inRace ? ': friends press J to join' : ''}` : `Gold ${fmt(e.par.gold)} · silver ${fmt(e.par.silver)} · bronze ${fmt(e.par.bronze)}`);
         if (left <= COUNTDOWN) count = String(Math.ceil(left));
@@ -415,13 +428,13 @@ export class EventPlay {
     // a hill someone else held: our time is where we'd stand (the match so far and the hold we still needed), for the
     // race's table, not a time of ours: no medal or best for it (quick to lose, it came out a gold)
     const lost = run instanceof HillRun && run.held < HOLD;
-    const medal = lost ? null : medalFor(e, time), before = g.career?.best(e.id);
+    const medal = lost ? null : medalFor(e, time), before = g.career?.best(e.key || e.id);
     const prize = runPrize(e, medal, before?.medal);
     const pb = !lost && (!before || (e.higher ? time > before.time : time < before.time));
     if (g.career) {
       if (prize.medal) g.career.add(prize.medal, `${MEDAL_NAME[medal]}: ${e.name}`);
       g.career.add(prize.finish, `Finished the ${e.name}`);
-      if (!lost) g.career.record(e.id, { time, medal }, !!e.higher);
+      if (!lost) g.career.record(e.key || e.id, { time, medal }, !!e.higher);
     }
     if (this.inRace) {
       g.net.send({ t: 'ev', k: 'done', time });
@@ -463,6 +476,9 @@ export class EventPlay {
       // (a race with a time of the tide: the whole room's sea is put to it, whoever is racing)
       if (e.tide !== undefined) this.g.tideFor(e.tide, m.at / 1000);
       this.race = { id: m.id, at: m.at, racers: m.racers, times: new Map() };
+      this.openT = 0;
+      const late = this.serverNow() > m.at;                          // (told of it afterwards: the map was still loading)
+      if (late) return;
       if (m.by === me) {
         if (this.racing) this.giveUp('You left your run for the race');
         this.lineUp(e, 0);
@@ -486,6 +502,7 @@ export class EventPlay {
       } else if (m.pid !== me) g.chat.system(`${m.name} joined the ${e?.name || 'race'}`);
     } else if (m.k === 'done' && this.race) {
       this.race.times.set(m.pid, m.time);
+      if (m.pid === me && m.time === null && this.racing) { this.run.phase = 'out'; this.run = null; this.hold = false; g.course?.setActive(null); g.hud.toast('You are out of the race: paused, away or parked too long', true, 6); }
       if (m.pid !== me) g.chat.system(Number.isFinite(m.time) ? `${m.name} ${e?.kind === 'zone' ? `is out after ${fmt(m.time)}` : e?.kind === 'hill' ? `: ${fmt(m.time)}` : `finished: ${fmt(m.time)}`}` : `${m.name} gave up`);
       if (m.pid !== me) this.othersDone(Number.isFinite(m.time) ? m.time : null);
     } else if (m.k === 'end') {
@@ -576,7 +593,7 @@ export class EventPlay {
     const truckName = `Your ${g.spec.name}`, fmtLen = (m) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`);
     const ready = (R) => (R ? `<span class="mc-ready r-${R.state}">${ic(R.state === 'ready' || R.state === 'air' ? 'shield' : 'wrench')}<b>${escapeHtml(truckName)}:</b> ${escapeHtml(R.say)}</span>` : '');
     const eventCard = (e) => {
-      const best = g.career?.best(e.id), medal = best?.medal, race = !!e.race;
+      const best = g.career?.best(e.key || e.id), medal = best?.medal, race = !!e.race;
       const R = this.readyFor(e);
       const edge = e.kind === 'zone' ? 'red' : e.kind === 'hill' ? 'yellow' : race ? 'orange' : 'purple';
       const icon = e.kind === 'zone' ? 'target' : e.kind === 'hill' ? 'crown' : race ? 'flag' : 'timer';
@@ -589,7 +606,7 @@ export class EventPlay {
       if (e.mode) feats.push(feat('people', friends ? 'Against your friends' : 'Solo: against the clock'));
       if (e.par) feats.push(feat('trophy', e.higher ? `Gold: last ${fmt(e.par.gold)}` : `Gold ${fmt(e.par.gold)}`));
       if (best) feats.push(feat('timer', `Your best ${fmt(best.time)}`));
-      if (e.par) feats.push(feat('cash', `Gold pays ${money(runPrize(e, 'gold', null).medal)}`));
+      if (e.par && !e.custom) feats.push(feat('cash', `Gold pays ${money(runPrize(e, 'gold', null).medal)}`));
       return card({
         sec: e.mode ? 'party' : race ? 'race' : 'event', edge, icon, title: escapeHtml(e.name), tag, image: pic(e), feats,
         medal: medal ? `<em class="tag medal ${medal}">${MEDAL_NAME[medal]}</em>` : '',
@@ -609,7 +626,7 @@ export class EventPlay {
   /** From the list: line up for an event now (with friends here: open it for them to join). */
   startNow(id, fit = false) {
     const e = this.byId.get(id);
-    if (!e || this.racing) return;
+    if (!e || this.racing || this.loaded()) return;
     this.picked = e;
     if (fit) this.fitFor(e);
     this.lineUp(e, 0);

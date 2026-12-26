@@ -10,6 +10,9 @@ contextBridge.exposeInMainWorld('trailbreakDesktop', {
   // how the game stands on the network now ({ hosting, inviteBase, addresses, joined }), and when that changes
   network: () => ipcRenderer.sendSync('network'),
   onNetwork: (cb) => { ipcRenderer.on('network-changed', (_e, state) => cb(state)); },
+  // the game's saves in a file beside the page's own ({ at, data }, or null), and writing them there (src/core/Saves.js)
+  saves: () => ipcRenderer.sendSync('saves'),
+  keepSaves: (s) => ipcRenderer.send('keep-saves', s),
   // host this game for friends on the same network, or stop (resolves with the new state); open the "Join a game" window
   setHosting: (on) => ipcRenderer.invoke('set-hosting', !!on),
   join: () => ipcRenderer.send('join-game'),

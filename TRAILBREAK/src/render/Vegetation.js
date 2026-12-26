@@ -5,6 +5,9 @@
 
 import * as THREE from 'three';
 import { shadeOf, SHADE_GLSL, NO_SHADE } from './LandShade.js';
+import { settled } from './Warm.js';
+import { warmTextures } from './Textures.js';
+import { idle } from '../core/Idle.js';
 
 /**
  * The species of each map's trees: kinds (one model each), how the world's tree
@@ -95,7 +98,7 @@ const TREE_COLOR_GLSL = `vec3 treeColor(float r1, float r2) {
   float t = 0.84 + r2 * 0.3, w = fract(r1 * 7.13 + r2 * 3.71);
   return t * vec3(0.93 + 0.14 * w, 1.0, 1.04 - 0.16 * w);
 }`;
-const FAR = 2400;
+const FAR = 2400, CARDS = 5e7;
 const NO_SNOW = { value: 1e6 }, NO_ORIGIN = { value: new THREE.Vector3() };
 // each species is pictured from VIEWS bearings round it, and a far tree's card shows the picture from the bearing the
 // camera has on it, turned as its model is (so the card is the model as it stands, not one side of it for every tree)
@@ -556,13 +559,15 @@ export class Vegetation {
       return done;
     });
     await Promise.all(ready).catch((e) => console.warn('tree pictures: shaders', e));
-    // then the pictures, all at once
+    // (what they are drawn with, on the card a few at a time: render/Textures.js)
+    const pics = new Set(); for (const m of mats.flat(2)) for (const k in m) if (m[k]?.isTexture) pics.add(m[k]);
+    await warmTextures(gl, pics, () => idle(6)).catch((e) => console.warn('tree pictures', e));
+    // then the pictures, one at a time, each waited for: a set of trees from every side is a hundred and more, whole trees each at some 600
+    // by 1,200. In one go, as a map came in while the game was being driven, it was more than a second's work for a laptop's graphics (eleven
+    // drawn by the processor), nothing moving until it was done, and Windows takes the card away from a game that asks that much at once
     const scene = new THREE.Scene();
     scene.add(light());
-    const prevClear = gl.getClearColor(new THREE.Color()), prevAlpha = gl.getClearAlpha(), prevAuto = gl.autoClear, prevTarget2 = gl.getRenderTarget();
-    gl.autoClear = false;
-    gl.toneMapping = THREE.NoToneMapping;
-    const tiles = [];
+    const tiles = [], clear = new THREE.Color();
     // (each picture taken SHARP times as large and shrunk into its place: every pixel as much tree as the tree covers of
     // it. Taken at its own size a pixel was all trunk or none, and a rainforest giant's slanting foot came out in steps)
     const SHARP = 3, quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
@@ -576,46 +581,53 @@ export class Vegetation {
     }));
     quad.material.uniforms.at = { value: new THREE.Vector2() }; quad.frustumCulled = false;
     const flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-    passes.forEach((pass, p) => {
+    /** A piece of it, the game's own drawing left as it was after. */
+    const piece = async (colour, draw) => {
+      const target = gl.getRenderTarget(), tone = gl.toneMapping, auto = gl.autoClear, alpha = gl.getClearAlpha(), shadows = gl.shadowMap.autoUpdate; gl.getClearColor(clear); const was = clear.clone();
+      gl.autoClear = false; gl.toneMapping = THREE.NoToneMapping; gl.shadowMap.autoUpdate = false; gl.setClearColor(colour, 0);
+      try { draw(); } finally { gl.setRenderTarget(target); gl.setClearColor(was, alpha); gl.autoClear = auto; gl.toneMapping = tone; gl.shadowMap.autoUpdate = shadows; }
+      await settled(gl.getContext()); await idle(6);
+    };
+    for (const [p, pass] of passes.entries()) {
       const big = new THREE.WebGLRenderTarget(TW * SHARP, TH * SHARP, { colorSpace: pass.rt.texture.colorSpace, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
-      quad.material.uniforms.big.value = big.texture;
-      gl.setRenderTarget(pass.rt);
-      gl.setClearColor(new THREE.Color(...pass.clear), 0);
-      gl.clear(true, true, true);
-      kinds.forEach((name, k) => {
-        const a = assets[name], r = a.radius * 1.04;
+      const back = new THREE.Color(...pass.clear), rt = pass.rt, last = kinds.length - 1;
+      // (its smaller copies made once, by the last picture into it: a set for every picture was the most of the work)
+      rt.texture.generateMipmaps = false;
+      await piece(back, () => { gl.setRenderTarget(rt); gl.clear(true, true, true); });
+      for (const [k, name] of kinds.entries()) {
+        const a = assets[name], r = a.radius * 1.04, tree = new THREE.Group();
         const cam = new THREE.OrthographicCamera(-r, r, 1.01, -0.01, 0.1, 10);
         cam.updateProjectionMatrix();
-        a.groups.forEach((gr, g) => scene.add(new THREE.Mesh(gr.geometry, mats[p][k][g])));
+        a.groups.forEach((gr, g) => tree.add(new THREE.Mesh(gr.geometry, mats[p][k][g])));
         // (bearing v: the camera at v / VIEWS of a turn round the model, from +z toward +x; a row of the atlas each)
         for (let v = 0; v < VIEWS; v++) {
           const b = v / VIEWS * Math.PI * 2;
           cam.position.set(5 * Math.sin(b), 0, 5 * Math.cos(b));
           cam.lookAt(0, 0, 0);
-          gl.setRenderTarget(big);
-          gl.clear(true, true, true);
-          gl.render(scene, cam);
-          // (the target's own viewport, in its pixels: the renderer's would be scaled by the screen's pixel ratio)
-          quad.material.uniforms.at.value.set(k * TW, v * TH);
-          pass.rt.viewport.set(k * TW, v * TH, TW, TH);
-          pass.rt.scissor.set(k * TW, v * TH, TW, TH);
-          pass.rt.scissorTest = true;
-          gl.setRenderTarget(pass.rt);
-          gl.render(quad, flat);
+          await piece(back, () => {
+            scene.add(tree);
+            gl.setRenderTarget(big);
+            gl.clear(true, true, true);
+            gl.render(scene, cam);
+            scene.remove(tree);
+            // (the target's own viewport, in its pixels: the renderer's would be scaled by the screen's pixel ratio)
+            quad.material.uniforms.big.value = big.texture; quad.material.uniforms.at.value.set(k * TW, v * TH);
+            rt.viewport.set(k * TW, v * TH, TW, TH);
+            rt.scissor.set(k * TW, v * TH, TW, TH);
+            rt.scissorTest = true;
+            if (k === last && v === VIEWS - 1) rt.texture.generateMipmaps = true;
+            gl.setRenderTarget(rt);
+            gl.render(quad, flat);
+            rt.viewport.set(0, 0, rt.width, rt.height);
+            rt.scissor.set(0, 0, rt.width, rt.height);
+            rt.scissorTest = false;
+          });
         }
-        pass.rt.viewport.set(0, 0, pass.rt.width, pass.rt.height);
-        pass.rt.scissor.set(0, 0, pass.rt.width, pass.rt.height);
-        pass.rt.scissorTest = false;
-        for (let i = scene.children.length - 1; i >= 0; i--) if (scene.children[i].isMesh) scene.remove(scene.children[i]);
-        if (pass.rt === colorRT) tiles[k] = { u0: k / N, u1: (k + 1) / N, r };
-      });
+        if (rt === colorRT) tiles[k] = { u0: k / N, u1: (k + 1) / N, r };
+      }
       big.dispose();
-    });
+    }
     quad.geometry.dispose(); quad.material.dispose();
-    gl.setRenderTarget(prevTarget2);
-    gl.setClearColor(prevClear, prevAlpha);
-    gl.autoClear = prevAuto;
-    gl.toneMapping = prevTone;
     // (the materials let go together, their shaders with them, once every picture is taken)
     for (const m of mats.flat(2)) m.dispose();
     return { colorRT, normalRT, tiles };
@@ -683,9 +695,12 @@ vRightW = rightW; vToCamW = toCam; vTint = treeColor(aYaw / 6.283, (aTile.z - 0.
 // the camera's bearing on the tree in the model's own turn, in pictures (0 .. VIEWS)
 vView = fract((atan(toCam.x, toCam.z) - aYaw) / 6.2831853) * ${VIEWS.toFixed(1)};
 float dCam = length(aOffset.xz - uLod);
+// (every tree a card, in a mirror's or the paint's picture of the woods, CARDS: how far off it is then from that picture's own camera)
+bool cards = abs(uLod.x - ${CARDS.toFixed(1)}) < 1.0;
+if (cards) dCam = length(aOffset.xz + uOrigin.xz - cameraPosition.xz);
 // (where on the tree, in metres, each with an offset of its own; and across its crown and up it, -1 to 1)
 vLeafP = vec4(position.x * aSize.x + aYaw * 31.0, position.y * aSize.y, position.x, position.y * 2.0 - 1.0);
-vFade = aNear > 0.0 ? smoothstep(aNear * ${(1 - BAND).toFixed(3)}, aNear, dCam) : 1.0;
+vFade = aNear > 0.0 && !cards ? smoothstep(aNear * ${(1 - BAND).toFixed(3)}, aNear, dCam) : 1.0;
 vHigh = aOffset.y + uOrigin.y + position.y * aSize.y;
 vSunlit = sunReach(vHigh, aOffset.xz);
 vec3 transformed = aOffset + uOrigin + rightW * position.x * aSize.x + vec3(0.0, position.y * aSize.y, 0.0);`);
@@ -965,6 +980,9 @@ if (vFade <= 0.0 || dCam > ${FAR.toFixed(1)}) gl_Position = vec4(0.0, 0.0, -2.0,
     return { kind: k, x: T.x[i], y: T.y[i] - 0.12, z: T.z[i], ht, wd: ht * (0.88 + r2 * 0.24) * this.widthOf[k], yaw: r1 * 6.283, tint: 0.84 + r2 * 0.3, color: treeColor(r1, r2) };
   }
 
+  /** The kind there are most of. */
+  get commonest() { const n = this.kinds.map(() => 0); for (const k of this.kindOf) n[k]++; return n.indexOf(Math.max(...n)); }
+
   /** Instanced models of a species for the fallen trees (no wind, no fading out): { meshes, matrix, color, cap }. */
   fallenOf(k, cap = 24) {
     this.fallen ||= [];
@@ -1028,7 +1046,7 @@ if (vFade <= 0.0 || dCam > ${FAR.toFixed(1)}) gl_Position = vec4(0.0, 0.0, -2.0,
     if (on) {
       if (this.shownModels) return;
       this.lodWas = (this.lodWas || new THREE.Vector2()).copy(this.uniforms.uLod.value);
-      this.uniforms.uLod.value.set(1e9, 1e9);
+      this.uniforms.uLod.value.set(CARDS, CARDS);
       this.shownModels = [];
       for (const nkk of this.near) for (const m of [...nkk.meshes, ...nkk.far.meshes]) if (m.visible) { m.visible = false; this.shownModels.push(m); }
     } else if (this.shownModels) {

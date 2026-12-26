@@ -112,7 +112,8 @@ test("the weather: a player's rain goes to the room, and to whoever joins later;
   a.msg({ t: 'weather', w: 'rain' });
   assert.equal(b.last('weather').w, 'rain');
   assert.equal(b.last('weather').name, 'Ana');
-  assert.equal(a.last('weather'), null, 'not back to whoever changed it');
+  // (back to its sender too: two who change it at once end with the same weather, the server's last)
+  assert.equal(a.last('weather').w, 'rain');
   const c = join(lobby, 'Cal', room);
   assert.equal(c.last('welcome').weather, 'rain');
   b.msg({ t: 'weather', w: 'snow' });

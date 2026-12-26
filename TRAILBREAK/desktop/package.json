@@ -29,6 +29,7 @@
       "main.js",
       "preload.js",
       "updates.js",
+      "lan.js",
       "join.html",
       "package.json",
       "build/icon.png"

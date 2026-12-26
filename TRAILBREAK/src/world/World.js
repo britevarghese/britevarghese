@@ -70,7 +70,24 @@ export function currentSpeed(depth, slope) {
 const HOLE_SOFT = 1.7, TRACK_SOFT = 1.45, SOFT_CELL = 64;
 
 export class World {
-  constructor(data) {
+  /**
+   * slowly: only begun, for a map joining a world that is being driven: what is left is done a piece at a time by whoever asked for it
+   * (`building`, World.make). All at once it held a frame up for a tenth of a second and more.
+   */
+  constructor(data, slowly = false) {
+    const steps = this.setUp(data);
+    if (slowly) this.building = steps; else while (!steps.next().done);
+  }
+
+  /** A world made a few ms at a time, turn() awaited between. */
+  static async make(data, turn, slice = 4) {
+    const w = new World(data, true);
+    for (let t0 = performance.now(); !w.building.next().done;) if (performance.now() - t0 > slice) { await turn(); t0 = performance.now(); }
+    w.building = null;
+    return w;
+  }
+
+  * setUp(data) {
     this.data = data;
     this.map = data.map || mapById();
     this.farHeight = data.farHeight;
@@ -81,16 +98,20 @@ export class World {
     this.W = data.water; this.WN = data.waterN; this.WR = data.waterRes;
     this.deformGrid = new DeformGrid();
     this.lava = lavaField(this.map.lava);
+    yield;
     // (a map on tidal water: every point of its grid at mean level, 0, stands `tide` m higher or lower as it comes and goes)
     this.tidal = !!this.map.tide; this.tide = 0;
     // (a dry river, map.spate: { drop, still(x, z) }: its water stands `low` m under where a flood brings it, setFlood; not the still pools')
     if (this.map.spate) { const Q = this.dry = new Uint8Array(this.W.length), still = this.map.spate.still || (() => false); for (let i = 0; i < Q.length; i++) if (this.W[i] !== NO_WATER && !still(this.origin + (i % this.WN) * this.WR, this.origin + Math.floor(i / this.WN) * this.WR)) Q[i] = 1; } this.low = this.map.spate?.drop || 0;
     // (a map whose tracks are worn: their ruts, hump and potholes, finer than the grid; world/Worn.js)
     this.worn = this.map.wornTracks ? new WornTracks(this.map, this.half).setObstacles(data.obstacles) : null;
+    yield;
     this.rough = !!this.worn?.lines.some((l) => l.rough || l.obs?.some((o) => o.k === 'hole'));
     // (its deep mud, deepAt: [x, z, r, how many times softer than mud, how much of r is as soft as its heart])
     this.deepBogs = data.deepBogs?.length ? data.deepBogs : null;
+    yield;
     this.softSpots(data);
+    yield;
     // (the recovery boards a truck has laid on it, game/Boards.js: firm, gripping ground over the mud, setBoards)
     this.boards = [];
     // (the grounds as they are now: dry, or wet with the rain, setWet; and the rain standing in the ruts)
@@ -105,12 +126,15 @@ export class World {
     this.props = []; this.paints = []; this.propCells = new Map();
     // the young trees (joining the map's own) and the roadside things, once the ground is there to stand them on (an
     // open world's map has them already, placed off the main thread: world/worldWorker.js)
+    yield;
     growYoung(data, this);
+    yield;
     this.roadside = data.roadside ?? placeRoadside(data, this);
     this.trees = data.trees;
     this.boulders = data.boulders;
     this.beacons = data.beacons;
     this.landmarks = data.landmarks;
+    yield;
     { const D = decksOf(data.landmarks, (x, z) => this.terrainBase(x, z)); this.decks = D.length ? D : null; }
     this.lake = data.lake;
     this.trails = data.trails;
@@ -118,16 +142,20 @@ export class World {
     // obstacles: trees, wall posts, then the roadside things' posts, bucketed by cell (counting sort into flat arrays);
     // each with what it takes to break (N m at its foot; Infinity: nothing does), how tall it stands, and the unit it
     // breaks with (-1: a wall's)
-    const T = data.trees, P = data.posts, road = this.roadside.map((it) => placedObstacles(it, (x, z) => this.terrain(x, z)));
+    yield;
+    const T = data.trees, P = data.posts, road = [];
+    for (const it of this.roadside) { road.push(placedObstacles(it, (x, z) => this.terrain(x, z))); if (road.length % 24 === 0) yield; }
     const n = T.count + P.length + road.reduce((a, l) => a + l.length, 0);
     this.ob = { x: new Float32Array(n), y: new Float32Array(n), z: new Float32Array(n), r: new Float32Array(n), cap: new Float32Array(n), top: new Float32Array(n), unit: new Int32Array(n) };
     const ob = this.ob;
     for (let i = 0; i < T.count; i++) { ob.x[i] = T.x[i]; ob.y[i] = T.y[i]; ob.z[i] = T.z[i]; ob.r[i] = T.r[i]; ob.cap[i] = trunkCap(this.map, T.type[i], T.r[i]); ob.top[i] = T.h[i]; ob.unit[i] = i; }
+    yield;
     P.forEach((p, k) => { const i = T.count + k; ob.x[i] = p.x; ob.y[i] = p.y; ob.z[i] = p.z; ob.r[i] = p.r; ob.cap[i] = Infinity; ob.top[i] = 6; ob.unit[i] = -1; });
     let i = T.count + P.length;
     road.forEach((list, j) => { for (const o of list) { ob.x[i] = o.x; ob.y[i] = o.y; ob.z[i] = o.z; ob.r[i] = o.r; ob.cap[i] = o.cap; ob.top[i] = o.top; ob.unit[i] = T.count + j; i++; } });
     this.broken = new Uint8Array(T.count + this.roadside.length);
     this.breaks = [];
+    yield;
     const HALF = this.half;
     this.obN = Math.ceil(HALF * 2 / OB_CELL);
     const cellOf = (x, z) => Math.min(this.obN - 1, Math.max(0, Math.floor((z + HALF) / OB_CELL))) * this.obN + Math.min(this.obN - 1, Math.max(0, Math.floor((x + HALF) / OB_CELL)));
@@ -135,6 +163,7 @@ export class World {
     for (let k = 0; k < n; k++) counts[cellOf(ob.x[k], ob.z[k]) + 1]++;
     for (let c = 1; c < counts.length; c++) counts[c] += counts[c - 1];
     this.obStart = counts;
+    yield;
     this.obIdx = new Uint32Array(n);
     const fill = counts.slice();
     for (let k = 0; k < n; k++) this.obIdx[fill[cellOf(ob.x[k], ob.z[k])]++] = k;
@@ -144,8 +173,10 @@ export class World {
     // boulders: each listed in every cell its footprint touches
     this.boN = Math.ceil(HALF * 2 / BO_CELL);
     this.boCells = new Map();
-    this.boulders.forEach((b, i) => {
-      const R = Math.max(b.rx, b.rz);
+    yield;
+    for (let i = 0; i < this.boulders.length; i++) {
+      if (i % 200 === 199) yield;
+      const b = this.boulders[i], R = Math.max(b.rx, b.rz);
       b.cos = Math.cos(b.yaw); b.sin = Math.sin(b.yaw);
       b.shape = shapeOf(i, b);
       // (on bare rock in relief, seated on it: from where the generator set it, so a world made twice over the same
@@ -159,7 +190,8 @@ export class World {
         if (!list) { list = []; this.boCells.set(key, list); }
         list.push(i);
       }
-    });
+    }
+    yield;
     this.layLogs();
   }
 

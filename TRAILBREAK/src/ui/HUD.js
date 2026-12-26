@@ -2,6 +2,7 @@
 // players, a rotating minimap and the full map, toasts, hints and chat.
 import { micIcon } from './VoicePanel.js';
 import { idle } from '../core/Idle.js';
+import { inView, trace } from './mapLines.js';
 import { gradeOf } from '../game/TrailLog.js';
 import { heightGrid, splatTree, sketchMap, SLICE, SLICE_MS } from './MapPaint.js';
 import { spline } from '../world/WorldGen.js';
@@ -98,7 +99,7 @@ export class HUD {
       splatTree(img.data, iw, ih, (T.x[t] + region.cx - B.x0) / step - i0, (T.z[t] + region.cz - B.z0) / step - k0, Math.max(0.6, (T.h[t] * 0.16) / step));
       if ((t & 2047) === 2047) await breathe();
     }
-    x.putImageData(img, i0, k0);
+    x.putImageData(img, i0, k0); c.painted = (c.painted || 0) + 1;   // (the big map draws it again: ui/WorldMap.js)
     (this.paintedIn ||= new Set()).add(region.id);         // (its sketch is done with: sketchMaps)
     const px = (v) => (v - B.x0) / step, pz = (v) => (v - B.z0) / step;
     // its roads and tracks, a turn each (the canvas draws what it is asked at the next frame that shows the picture, all
@@ -113,7 +114,7 @@ export class HUD {
       x.stroke();
       if (t.points.length > 200) await idle(SLICE_MS);
     }
-    x.setLineDash([]);
+    x.setLineDash([]); c.painted++;
     x.fillStyle = '#3a2a1e';
     for (const L of this.world.landmarks) if (L.region === region.id) x.fillRect(px(L.x) - 1.5, pz(L.z) - 1.5, 3, 3);
     this.whenPainted(region.id).done();
@@ -160,7 +161,7 @@ export class HUD {
         x.stroke();
         if (t.points.length > 200) await idle(SLICE_MS);
       }
-      if (!this.paintedIn?.has(R.id)) c.getContext('2d').drawImage(p, i0, k0);
+      if (!this.paintedIn?.has(R.id)) { c.getContext('2d').drawImage(p, i0, k0); c.painted = (c.painted || 0) + 1; }
       await idle(SLICE_MS);
     }
   }
@@ -209,6 +210,7 @@ export class HUD {
     x.globalCompositeOperation = 'destination-over';
     x.drawImage(c, 0, 0, S * k, S * k);
     x.restore();
+    this.mapImage.painted = (this.mapImage.painted || 0) + 1;
   }
 
   /** The valley as a picture: ground colours with hill shading, water, trails, buildings. */
@@ -558,8 +560,8 @@ export class HUD {
     g.scale(scale / k, scale / k);
     // the satnav's route
     if (route?.points?.length > 1) {
-      g.beginPath();
-      route.points.forEach(([x, z], i) => { const px = (x - here.x) * k, pz = (z - here.z) * k; if (i) g.lineTo(px, pz); else g.moveTo(px, pz); });
+      const R = (S / 2) * k / scale;
+      g.beginPath(); g.save(); g.translate(-R, -R); trace(g, inView(route.points, (x, z) => [(x - here.x) * k + R, (z - here.z) * k + R], 2 * R, 2 * R, 8)); g.restore();
       g.lineJoin = 'round'; g.lineCap = 'round';
       g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineWidth = 6.5 * k / scale; g.stroke();
       g.strokeStyle = '#3fb6ff'; g.lineWidth = 3.6 * k / scale; g.stroke();

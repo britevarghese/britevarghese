@@ -17,6 +17,7 @@ const https = require('https');
 const net = require('net');
 const fs = require('fs');
 const path = require('path');
+const { pipeline } = require('stream');
 const os = require('os');
 const zlib = require('zlib');
 const { attachWebSocketServer } = require('./server/ws');
@@ -235,7 +236,7 @@ function serveStatic(req, res, pathname) {
     stat = fs.statSync(file);
     if (stat.isDirectory()) {
       if (!pathname.endsWith('/')) {
-        res.writeHead(301, { Location: pathname + '/' });
+        res.writeHead(301, { Location: pathname.replace(/^\/[\/\\.]*(?=\/)/, '') + '/' });       // (never to '//somewhere-else/')
         return res.end();
       }
       file = path.join(file, 'index.html');
@@ -305,9 +306,8 @@ function serveStatic(req, res, pathname) {
   headers['Content-Length'] = stat.size === 0 ? 0 : end - start + 1;
   res.writeHead(status, headers);
   if (req.method === 'HEAD' || stat.size === 0) return res.end();
-  const stream = fs.createReadStream(file, { start, end });
-  stream.on('error', () => res.destroy());
-  stream.pipe(res);
+  // (the file closed whichever end goes first: one given up on half way stayed open for good, two hundred of them and no more files opened)
+  pipeline(fs.createReadStream(file, { start, end }), res, () => {});
 }
 
 // ---------------------------------------------------------------- HTTP server

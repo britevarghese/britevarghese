@@ -22,6 +22,7 @@ const net = require('net');
 const http = require('http');
 const https = require('https');
 const { Updates } = require('./updates.js');
+const lan = require('./lan.js');
 
 /** Where the game's files are: next to the app once installed (resources/game), the repository's when run from it. */
 const GAME = app.isPackaged ? path.join(process.resourcesPath, 'game') : path.join(__dirname, '..');
@@ -103,11 +104,7 @@ async function startServer(lan) {
 }
 
 /** The addresses friends on this PC's networks can reach it at. */
-function lanAddresses() {
-  const out = [];
-  for (const list of Object.values(os.networkInterfaces())) for (const a of list || []) if (a.family === 'IPv4' && !a.internal) out.push(a.address);
-  return out;
-}
+function lanAddresses() { return lan.lanAddresses(os.networkInterfaces()); }
 
 // ---------------------------------------------------------------- the window
 const localUrl = () => `http://127.0.0.1:${port}/`;
@@ -301,6 +298,20 @@ function playOwn() {
 
 // the page asks how it stands on the network (preload.js): hosting, the address its invite links should carry
 ipcMain.on('network', (e) => { e.returnValue = networkState(); });
+// the game's saves in a file too (src/core/Saves.js): written whole beside the old one and then put in its place, so that a PC switched off
+// half way leaves the last good one
+const savesFile = () => path.join(app.getPath('userData'), 'saves.json');
+ipcMain.on('saves', (e) => {
+  e.returnValue = null;
+  if (!fromOwnGame(e)) return;
+  for (const f of [savesFile(), `${savesFile()}.old`]) try { const s = JSON.parse(fs.readFileSync(f, 'utf8')); if (s && Number.isFinite(s.at) && s.data) { e.returnValue = s; return; } } catch { /* none, or cut short */ }
+});
+ipcMain.on('keep-saves', (e, s) => {
+  if (!fromOwnGame(e) || !s || !Number.isFinite(s.at) || typeof s.data !== 'object') return;
+  const f = savesFile(), text = JSON.stringify(s);
+  if (text.length > 20e6) return;
+  try { fs.writeFileSync(`${f}.new`, text); if (fs.existsSync(f)) fs.renameSync(f, `${f}.old`); fs.renameSync(`${f}.new`, f); } catch (err) { console.warn('saves', err); }
+});
 ipcMain.on('invite-base', (e) => { e.returnValue = networkState().inviteBase; });
 // the game's own Esc menu hosts for the network, or stops; its lobby opens the "Join a game" window (this PC's game only)
 ipcMain.handle('set-hosting', async (e, on) => {
@@ -380,7 +391,8 @@ async function checkForUpdatesNow() {
   if (u.status === 'ready') show('info', `TRAILBREAK ${u.next} is ready`, 'It installs when you close the game, or now with Game > Restart and update.');
   else if (u.status === 'downloading') show('info', `TRAILBREAK ${u.next} is downloading`, 'The home page and the Esc menu show how far it is. You can close the game: it finishes by itself.');
   else if (u.status === 'failed') show('warning', 'Could not get the update', `The reason: ${u.why}. It tries again by itself in a few minutes.`);
-  else show('info', `This is the newest TRAILBREAK (${u.version})`);
+  else if (u.status === 'newest') show('info', `This is the newest TRAILBREAK (${u.version})`);
+  else show('info', 'Still looking for a newer TRAILBREAK', 'The home page and the Esc menu say what it finds.');
 }
 
 /** Close, install and open again. */

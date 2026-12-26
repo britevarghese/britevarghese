@@ -133,7 +133,7 @@ export class Voice {
 
   leave() {
     if (!this.joined) return;
-    this.joined = false;
+    this.joined = false; this.announced = false;        // (joined again, it is told again: nobody heard who came back)
     this.net.send({ t: 'voice', on: 0 });
     for (const p of this.peers.values()) { this.unlink(p); p.gain?.disconnect(); p.gain = null; p.an = null; }
     this.mic?.getTracks().forEach((t) => t.stop());

@@ -2,6 +2,8 @@
 // ShowroomStage), in its own small renderer. Drag to turn it around (or it turns slowly on its own), wheel or pinch
 // to come closer. Renders only when something changed.
 import { built, drawKinds, settled } from '../render/Warm.js';
+import { texturesOf, warmTextures, freeTextures } from '../render/Textures.js';
+import { idle } from '../core/Idle.js';
 import * as THREE from 'three';
 import { TruckModel } from '../render/TruckModel.js';
 import { buildShowroom } from './ShowroomStage.js';
@@ -118,8 +120,9 @@ export class GaragePreview {
   show(spec, paint, plate = null) {
     let m;
     try { m = new TruckModel(spec, paint, { driver: this.showDriver || false, plate }); } catch (e) { console.error('garage model:', e); return; }   // (keep the last one)
-    if (this.model) { this.scene.remove(this.model.root); this.model.dispose(); }
-    this.model = m;
+    // (another car: the last one's pictures come off this view's card once the new one's are on it)
+    if (this.model) { this.stale = new Set([...(this.stale || []), ...texturesOf(this.renderer, this.model.root)]); this.scene.remove(this.model.root); this.model.dispose(); }
+    this.model = m; this.resting = false;
     this.scene.add(m.root);
     m.root.position.set(0, spec.cgHeight, spec.cgZ || 0);
     m.updateWheels(spec.axles.flatMap((a, i) => [[a.sag, 0.3, i === 0 ? 0.28 : 0], [a.sag, 0.3, i === 0 ? 0.28 : 0]]));
@@ -152,7 +155,18 @@ export class GaragePreview {
     this.resize();
     const id = this.warmId = (this.warmId || 0) + 1;
     this.warming = true;
-    const done = () => { if (id === this.warmId) { this.warming = false; this.dirty = this.renderer.shadowMap.needsUpdate = true; } };
+    // (nothing drawn here yet: said, instead of an empty floor for as long as a slow card takes over the shaders)
+    if (!this.drawn && !this.waitEl && this.canvas.parentElement) { const w = this.waitEl = document.createElement('div'); w.className = 'tv-wait'; w.textContent = 'Getting the truck ready…'; this.canvas.parentElement.appendChild(w); }
+    const done = async () => {
+      if (id !== this.warmId || !this.model) return;
+      // (its pictures a few at a time, not all of them by the first drawing: 50 MB and more, the page standing still)
+      try {
+        const now = texturesOf(this.renderer, this.model.root); await warmTextures(this.renderer, now, () => idle(6));
+        if (id !== this.warmId || !this.model) return;
+        if (this.stale) { for (const t of now) this.stale.delete(t); freeTextures(this.renderer, this.stale); this.stale = null; }
+      } catch (e) { console.warn('garage pictures', e); }
+      this.warming = false; this.dirty = this.renderer.shadowMap.needsUpdate = true;
+    };
     /** Settles once the shaders of what is shown are ready. */
     this.ready = Promise.resolve();
     try {
@@ -178,6 +192,14 @@ export class GaragePreview {
     this.frame(0);
     await settled(gl);
   }
+
+  /** Out of sight for a while: its car's pictures off the card (the same car is on it for the game already). They go up again as it is drawn. */
+  rest() {
+    if (!this.model || this.warming || this.resting) return;
+    this.resting = true; freeTextures(this.renderer, texturesOf(this.renderer, this.model.root));
+  }
+  /** In sight again (its pictures first, then it is drawn). */
+  wake() { if (!this.resting) { this.dirty = true; return; } this.resting = false; this.warm(); }
 
   /** Frame the whole truck, whatever the shape of the view: its bounding sphere in the narrower field of view. */
   fit() {
@@ -207,6 +229,7 @@ export class GaragePreview {
     if (this.renderer.getPixelRatio() !== this.sharp()) this.renderer.setPixelRatio(this.sharp());
     this.aim();
     this.renderer.render(this.scene, this.camera);
+    this.drawn = true; this.waitEl?.remove(); this.waitEl = null;
   }
 
   sharp() { return Math.min(SHARP[level]?.[0] || 2, window.devicePixelRatio || 1); }
@@ -223,6 +246,7 @@ export class GaragePreview {
   }
 
   dispose() {
+    this.waitEl?.remove();
     if (this.model) { this.scene.remove(this.model.root); this.model.dispose(); this.model = null; }
     this.stage?.reflect(null);
     this.scene.environment?.dispose();

@@ -125,8 +125,8 @@ export class Garage {
     $('g-drive').textContent = `${axles}x${axles}`;
     $('g-class').textContent = spec0.mass < 1700 ? 'Light 4x4' : spec0.mass < 2300 ? 'Mid-size 4x4' : spec0.mass < 3000 ? 'Full-size 4x4' : 'Heavy off-road';
     $('g-fit-t').textContent = fitLabel;
-    $('g-note').textContent = note;
-    $('g-note').parentElement.classList.toggle('hidden', !note);
+    this.note = note; this.asked = false; this.was = encodeBuild(this.build);
+    this.say('');
     $('g-money').classList.toggle('hidden', !career);
     if (career) $('g-money-t').textContent = Math.round(career.money).toLocaleString('en-US');
     $('g-online').classList.toggle('hidden', !players);
@@ -136,6 +136,7 @@ export class Garage {
     if (!this.preview) {
       try { this.preview = new GaragePreview($('g-view')); } catch (e) { console.warn('garage preview', e); }
     }
+    clearTimeout(this.restT); this.preview?.wake();
     this.wireView();
     this.renderPresets();
     this.renderParts();
@@ -153,11 +154,16 @@ export class Garage {
         this.isOpen = false;
         this.navTo = navTo;
         cancelAnimationFrame(this.raf);
+        this.restT = setTimeout(() => { if (!this.isOpen) this.preview?.rest(); }, 15000);
         this.el.classList.add('hidden');
         removeEventListener('keydown', onKey, true);
+        this.shut = null;
         resolve(val);
       };
-      const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(null); } };
+      // (parts picked and not fitted: said once before they are left behind)
+      const leave = (nav = null) => { if (!this.asked && encodeBuild(this.build) !== this.was) { this.asked = true; this.say(`The parts you picked aren't on yet: "${this.fitLabel}" puts them on. Again to leave without them.`); return; } done(null, nav); };
+      this.shut = () => leave();
+      const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); leave(); } };
       addEventListener('keydown', onKey, true);
       $('g-fit').onclick = () => {
         // the parts not yet owned are bought now
@@ -165,8 +171,8 @@ export class Garage {
         done(encodeBuild(this.build));
       };
       $('g-cancel').onclick = () => done(null);
-      $('g-close').onclick = () => done(null);
-      for (const b of $('g-nav').querySelectorAll('[data-nav]')) b.onclick = () => done(null, b.dataset.nav);
+      $('g-close').onclick = () => leave();
+      for (const b of $('g-nav').querySelectorAll('[data-nav]')) b.onclick = () => leave(b.dataset.nav);
     });
   }
 
@@ -194,6 +200,7 @@ export class Garage {
       this.shown = key; this.shownPaint = paint;
       await p.ready;
       await p.prime();
+      p.rest();                                        // (its shaders are what took the time: they stay)
     } finally {
       if (hidden) { el.classList.add('hidden'); el.style.visibility = ''; }
     }
@@ -201,8 +208,10 @@ export class Garage {
 
   /** A line by the buttons (what just happened). */
   say(text) {
-    $('g-note').textContent = text;
-    $('g-note').parentElement.classList.toggle('hidden', !text);
+    // (what it was opened with, that fitting takes the truck to the station, stays said)
+    const all = [text, this.note].filter(Boolean).join(' ');
+    $('g-note').textContent = all;
+    $('g-note').parentElement.classList.toggle('hidden', !all);
   }
 
   /** The view's buttons: turning by itself, zoom, a picture, and the angles. */
@@ -339,7 +348,7 @@ export class Garage {
   }
 
   setBuild(b, note = '') {
-    this.build = normalizeBuild(this.base, b);
+    this.build = normalizeBuild(this.base, b); this.asked = false;
     this.say(note);
     this.update();
   }

@@ -36,7 +36,10 @@ export class NetClient {
     this.public = false;
     this.mapAsk = map || '';
     this.map = null;                   // the room's map (the one it was opened on)
-    this.onEvent = onEvent || (() => {});
+    this.waiting = [];                 // what the room told while nobody was listening (the map still loading): told when somebody is
+    this.onEvent = onEvent || null;
+    this.seat = '';                    // ours in the room: shown on coming back after a lost connection, it is ours still (server/rooms.js)
+    this.layoutRev = null;             // how many times the room's layout has changed (null: a server that doesn't say)
     this.ws = null;
     this.id = 0;
     this.room = null;
@@ -50,6 +53,11 @@ export class NetClient {
     this.ping = 0;
   }
 
+  get onEvent() { return this.listener; }
+  /** Who hears what happens in the room. What happened before anybody did (friends knocking trees down, rain, a race opened, the connection lost) comes first. */
+  set onEvent(fn) { this.listener = fn; if (fn) for (const m of this.waiting.splice(0)) fn(m); }
+  tell(m) { if (this.listener) this.listener(m); else if (!(m.t === 'folk' && m.k === 's') && m.t !== 'correction' && this.waiting.length < 4000) this.waiting.push(m); }
+
   url() {
     if (this.server) return `${this.server}/ws`;
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -59,18 +67,19 @@ export class NetClient {
   connect() {
     return new Promise((resolve, reject) => {
       let settled = false;
-      const ws = this.ws = new WebSocket(this.url());
+      const ws = this.ws = new WebSocket(this.url()), mine = () => this.ws === ws;
       ws.binaryType = 'arraybuffer';                  // (voice through the server: net/Voice.js)
       const fail = (msg) => { if (!settled) { settled = true; reject(new Error(msg)); } };
       const timer = setTimeout(() => { fail('The server did not answer.'); try { ws.close(); } catch { /* closed */ } }, 8000);
-      ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', name: this.name, room: this.roomAsk, map: this.mapAsk, ...(this.quick ? { quick: true } : {}) }));
+      ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', name: this.name, room: this.roomAsk, map: this.mapAsk, ...(this.quick ? { quick: true } : {}), ...(this.seat ? { seat: this.seat } : {}) }));
       ws.onerror = () => fail('Could not reach the server.');
       ws.onclose = () => {
         clearTimeout(timer);
+        if (!mine()) { fail('The connection closed.'); return; }                   // (an old one of ours, let go of: it isn't news)
         const was = this.connected;
         this.connected = false;
         fail(this.lastError || 'The connection closed.');
-        if (was) this.onEvent({ t: 'disconnected' });
+        if (was) this.tell({ t: 'disconnected' });
       };
       ws.onmessage = (e) => {
         if (typeof e.data !== 'string') { this.onBinary?.(e.data); return; }
@@ -78,16 +87,17 @@ export class NetClient {
         try { m = JSON.parse(e.data); } catch { return; }
         if (m.t === 'welcome') {
           clearTimeout(timer);
-          this.id = m.id; this.room = m.room; this.tickRate = m.tickRate; this.maxPlayers = m.maxPlayers; this.map = m.map || null; this.public = !!m.public; this.folk = Array.isArray(m.folk) ? m.folk : null;
+          this.id = m.id; this.room = m.room; this.tickRate = m.tickRate; this.maxPlayers = m.maxPlayers; this.map = m.map || null; this.public = !!m.public; this.seat = m.seat || ''; this.layoutRev = Number.isInteger(m.layoutRev) ? m.layoutRev : null; this.folk = Array.isArray(m.folk) ? m.folk : null;
           if (Number.isFinite(m.time)) this.offset = m.time - clock();      // (the snapshots refine it: none come while the map loads)
           this.connected = true;
-          for (const p of m.players) { const r = this.remote(p.id, p.name); if (p.dmg) r.dmg = p.dmg; r.voice = p.voice; r.mic = p.mic; r.mute = p.mute; }
+          for (const p of m.players) { const r = this.remote(p.id, p.name); if (p.dmg) r.dmg = p.dmg; r.voice = p.voice; r.mic = p.mic; r.mute = p.mute; r.away = !!p.away; }
           settled = true;
           resolve(m);
+          clearInterval(this.pingTimer);
           this.pingTimer = setInterval(() => this.send({ t: 'ping', time: performance.now() }), 2000);
           return;
         }
-        if (m.t === 'error') { this.lastError = m.msg; this.onEvent(m); return; }
+        if (m.t === 'error') { this.lastError = m.msg; this.tell(m); return; }
         this.handle(m);
       };
     });
@@ -120,15 +130,17 @@ export class NetClient {
         break;
       }
       case 'damage': if (m.id !== this.id) this.remote(m.id).dmg = m.d; break;
-      case 'join': this.remote(m.id, m.name); this.onEvent(m); break;
-      case 'leave': this.remotes.delete(m.id); this.onEvent(m); break;
+      case 'join': this.remote(m.id, m.name); this.tell(m); break;
+      case 'leave': this.remotes.delete(m.id); this.tell(m); break;
+      case 'away': this.remote(m.id, m.name).away = !!m.on; this.tell(m); break;
       case 'pong': this.ping = performance.now() - m.echo; break;
-      case 'correction': this.onEvent(m); break;
+      case 'correction': this.tell(m); break;
       case 'folk':
         // (whose each camp is, kept from the start: the game may still be loading its map)
         if (m.k === 'own' && this.folk) { this.folk = this.folk.filter(([c]) => c !== m.c); if (m.id) this.folk.push([m.c, m.id, m.free ? 1 : 0]); }
-        this.onEvent(m); break;
-      default: this.onEvent(m);
+        this.tell(m); break;
+      case 'layout': if (Number.isInteger(m.rev)) this.layoutRev = m.rev; this.tell(m); break;
+      default: this.tell(m);
     }
   }
 
@@ -191,8 +203,9 @@ export class NetClient {
       out.winchRate = wb && Number.isFinite(wb.rate) ? wb.rate : same ? (wb.len - wa.len) / Math.max(1e-3, b.t - a.t) : 0;
     } else {
       // late: carry on along the last velocity for a moment
-      const dt = Math.min(MAX_EXTRAP, Math.max(0, t - a.t));
-      for (let i = 0; i < 3; i++) { out.pos[i] = sa.p[i] + sa.v[i] * dt; out.vel[i] = sa.v[i]; }
+      // (and then it stands: one still said to be doing 15 m/s where it stood dented whoever touched it)
+      const late = Math.max(0, t - a.t), dt = Math.min(MAX_EXTRAP, late), on = late > MAX_EXTRAP * 2 ? 0 : 1;
+      for (let i = 0; i < 3; i++) { out.pos[i] = sa.p[i] + sa.v[i] * dt; out.vel[i] = sa.v[i] * on; }
       for (let i = 0; i < 4; i++) out.quat[i] = sa.q[i];
       for (let w = 0; w < 4; w++) for (let k = 0; k < 3; k++) out.wh[w][k] = sa.wh[w][k];
       out.rpm = sa.rpm; out.thr = sa.thr;
@@ -218,7 +231,7 @@ export class NetClient {
       v: [v.vel.x, v.vel.y, v.vel.z], w: [v.angVel.x, v.angVel.y, v.angVel.z],
       wh: [0, 1, 2, 3].map((i) => v.wheelState(i)),
       rpm: v.dt.rpm, thr: v.dt.throttle, brk: v.pedalBrake > 0.1 ? 1 : 0,
-      truck: extra.truck, cfg: extra.cfg || '', help: extra.help ? 1 : 0, paint: extra.paint, driver: extra.driver, lights: extra.lights ? 1 : 0, warp: this.warp,
+      truck: extra.truck, cfg: extra.cfg || '', help: extra.help ? 1 : 0, paint: extra.paint, driver: extra.driver, lights: extra.lights ? 1 : 0, warp: this.warp, ...(extra.idle ? { idle: 1 } : {}),
       winch: extra.winch || null, load: extra.load || '',
     };
     this.send({ t: 'state', s });

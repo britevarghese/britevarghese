@@ -6,6 +6,7 @@
 // can be fast-travelled to (not in the middle of a run); the fast travel list (T) has your friends and every base,
 // one tap each.
 import { placeNames } from './mapNames.js';
+import { inView, trace } from './mapLines.js';
 import { escapeHtml } from './HUD.js';
 import { kindOf } from '../game/EventPlay.js';
 import { GRADES } from '../world/Obstacles.js';
@@ -296,9 +297,19 @@ export class WorldMap {
   }
 
   // ---------------------------------------------------------------- drawing
-  draw() {
-    if (!this.isOpen) return;
-    const g = this.g, s = this.hooks.state(), v = this.view, dpr = this.dpr, Z = v.zoom;
+  /**
+   * The ground, the roads and trails and their names, as the view has them: drawn once for a view, onto a canvas of its own, and kept till the
+   * view, the picture or what is shown changes. All of it was drawn again every frame the map was open, every point of every trail (29,000
+   * of them on the biggest world) stroked four times over in dashes: more than a small graphics card gets done in a frame, so they piled up
+   * behind it, and the map, and the click that set a route on it, stood still.
+   */
+  still() {
+    const v = this.view, L = this.layers, key = [v.x, v.z, v.zoom, this.w, this.h, this.dpr, L.names, this.world.data.trails.length, this.image.painted || 0].join();
+    if (key === this.stillKey) return this.stillCv;
+    this.stillKey = key;
+    const c = (this.stillCv ||= document.createElement('canvas')), dpr = this.dpr, Z = v.zoom;
+    if (c.width !== this.cv.width || c.height !== this.cv.height) { c.width = this.cv.width; c.height = this.cv.height; }
+    const g = c.getContext('2d');
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.fillStyle = '#0c1117'; g.fillRect(0, 0, this.w, this.h);
     // the ground
@@ -306,32 +317,48 @@ export class WorldMap {
     g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
     g.drawImage(this.image, ox, oy, size, size);
     // roads and trails: a dark casing, then the road light and the trails dashed
-    const lw = Math.max(1, Math.min(2.2, Z * 1.6));
+    const lw = Math.max(1, Math.min(2.2, Z * 1.6)), shown = [];
+    for (const t of this.world.data.trails) { const P = this.seen(t.points); if (P.length) shown.push([t, P]); }
+    g.lineJoin = 'round'; g.lineCap = 'round';
     for (const pass of [0, 1]) {
-      for (const t of this.world.data.trails) {
+      for (const [t, runs] of shown) {
         const road = t.kind === 'road';
-        g.beginPath();
-        t.points.forEach(([x, z], k) => { const [sx, sy] = this.toScreen(x, z); if (k) g.lineTo(sx, sy); else g.moveTo(sx, sy); });
+        g.beginPath(); trace(g, runs);
         if (pass === 0) { g.strokeStyle = 'rgba(20,16,12,0.55)'; g.lineWidth = (road ? 4.6 : 3.4) * lw; g.setLineDash([]); }
         // (a graded trail in its grade's colour: world/maps/grades.js)
         else { g.strokeStyle = road ? '#efe4c6' : GRADES[t.hard]?.color || '#c99a62'; g.lineWidth = (road ? 2.6 : 1.7) * lw; g.setLineDash(road ? [] : [6 * lw, 4 * lw]); }
-        g.lineJoin = 'round'; g.lineCap = 'round';
         g.stroke();
       }
     }
     g.setLineDash([]);
     // their names, along them
-    this.tags = []; this.taken = []; this.along = new Set();
-    if (this.layers.names && Z > 0.55) {
-      g.font = `600 ${Math.round(11 + Math.min(3, Z))}px ${getComputedStyle(document.body).fontFamily}`;
+    this.named = []; this.along = new Set(); this.taken = this.named;
+    if (L.names && Z > 0.55) {
+      g.font = `600 ${Math.round(11 + Math.min(3, Z))}px ${this.font}`;
       g.textAlign = 'center'; g.textBaseline = 'middle';
-      for (const t of this.world.data.trails) this.label(g, t);
+      for (const [t] of shown) this.label(g, t);
     }
+    return c;
+  }
+
+  /** The stretches of a line of points that are in view, on the screen: [[x, y, x, y, ...], ...], no two points closer than a pixel and a half. */
+  seen(points) { return inView(points, (x, z) => this.toScreen(x, z), this.w, this.h); }
+
+  draw() {
+    if (!this.isOpen) return;
+    // (a tenth of a second is often enough for what moves on it by itself; at once when it is dragged, or something on it is picked)
+    const at = performance.now(); if (!this.dirty && at - (this.drawnAt || 0) < 100) return; this.drawnAt = at;
+    const g = this.g, s = this.hooks.state(), v = this.view, dpr = this.dpr, Z = v.zoom;
+    this.font ||= getComputedStyle(document.body).fontFamily;
+    const still = this.still();
+    g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(still, 0, 0);
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.tags = []; this.taken = this.named.slice();
     // the route
     if (s.route?.points?.length > 1) {
+      const way = this.seen(s.route.points);
       for (const pass of [0, 1]) {
-        g.beginPath();
-        s.route.points.forEach(([x, z], k) => { const [sx, sy] = this.toScreen(x, z); if (k) g.lineTo(sx, sy); else g.moveTo(sx, sy); });
+        g.beginPath(); trace(g, way);
         g.strokeStyle = pass ? '#3fb6ff' : 'rgba(255,255,255,0.9)'; g.lineWidth = pass ? 4 : 7.5; g.lineJoin = 'round'; g.lineCap = 'round';
         g.stroke();
       }
@@ -347,7 +374,7 @@ export class WorldMap {
     }
     if (md?.hill) { const [hx, hy] = this.toScreen(md.hill.x, md.hill.z); g.strokeStyle = '#ffc04a'; g.lineWidth = 3; g.beginPath(); g.arc(hx, hy, Math.max(8, md.hill.r * Z), 0, TAU); g.stroke(); }
     this.hits.length = 0;
-    const F = getComputedStyle(document.body).fontFamily;
+    const F = this.font;
     // houses: dots
     if (this.layers.places && Z > 0.8) for (const H of this.houses) { const [x, y] = this.toScreen(H.x, H.z); g.fillStyle = '#6b4a35'; g.fillRect(x - 2.5, y - 2.5, 5, 5); }
     const showNames = Z > 0.75;

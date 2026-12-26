@@ -7,7 +7,7 @@ import { GRADES } from '../world/Obstacles.js';
 /** What a world is like at a glance: the kind of ground there, what to fit, and (kaadu, the plains) who lives there. */
 export const LOOK = {
   wilds: { kind: 'Bog, forest, slickrock, fell', chips: ['Mud', 'Rock', 'Fords', 'Snow on top'], fit: 'Mud-terrain or all-terrain' },
-  ultra: { short: 'Monsoon', kind: 'Hill forest in the rains', chips: ['Bottomless mud', 'Clay', 'Always raining'], fit: 'Mud tyres, a lift and a winch' },
+  ultra: { kind: 'Hill forest in the rains', chips: ['Bottomless mud', 'Clay', 'Always raining'], fit: 'Mud tyres, a lift and a winch' },
   frost: { kind: 'Ice and deep snow', chips: ['Ice', 'Powder', 'Glacier', 'Blizzards'], fit: 'Winter tyres, studs or chains' },
   dunes: { kind: 'Dunes, salt and stone', chips: ['Dunes', 'Salt flat', 'Wadi', 'Sandstorms'], fit: 'Sand tyres, let down to 12 psi' },
   kaadu_forest: { kind: 'Living rainforest', chips: ['Wild animals', 'River', 'Clay', 'Bamboo'], fit: 'All-terrain or mud-terrain',
@@ -15,11 +15,11 @@ export const LOOK = {
   himal: { short: 'Norbu La', kind: 'Himalayan high pass', chips: ['Cliff roads', 'Hairpins', 'Landslides', 'Thin air'], fit: 'All-terrain, and a turbo if you have one' },
   volcano: { short: 'Cinderback', kind: 'Live volcano', chips: ['Running ash', 'Lava', 'Hot springs', 'Ashfall'], fit: 'All-terrain, let down to 15 psi' },
   tidal: { short: 'Slackwater', kind: 'Mangroves and the tide', chips: ['Tide in and out', 'Grey mud', 'Plank bridges', 'Crocodiles'], fit: 'Mud-terrain, a snorkel, and a watch' },
-  mine: { short: 'The Pit', kind: 'Working open-pit mine', chips: ['Haul trucks', 'Ten steps down', 'Dust', 'Floodlit nights'], fit: 'All-terrain or rock tyres' },
+  mine: { short: 'Goliath', kind: 'Working open-pit mine', chips: ['Haul trucks', 'Ten steps down', 'Dust', 'Floodlit nights'], fit: 'All-terrain or rock tyres' },
   savanna: { short: 'Ngurumo', kind: 'Plains and a dry river', chips: ['Herds and lions', 'Tall grass', 'Black cotton soil', 'Thunderstorms'], fit: 'All-terrain; mud tyres when it rains',
     sights: [['lions', 'Lions', 'The Kopje pride: three cubs, and their father asleep on the warm side of the rock.'], ['giraffes', 'Giraffes', 'They see you from two kilometres off and go on chewing.'], ['zebras', 'Zebras', 'With the gnu, for the company: more eyes, more ears.'], ['gnu', 'Gnu', 'They go where it has rained, and they all go at once.'], ['buffalo', 'Buffalo', 'The old bulls do not run from anything. Nor for anything.']] },
   crawl: { short: 'Inchworm', kind: 'Granite, at walking pace', chips: ['Boulders', 'Ledges', 'Seven painted lines', 'Low range'], fit: 'Rock tyres at 10 psi, lockers, a lift' },
-  world: { short: 'Coast', kind: 'Coast, hills and passes', chips: ['Roads', 'Towns', 'Ghats', 'Every kind of trail'], fit: 'Anything with wheels' },
+  world: { short: 'Coast to Snow', kind: 'Coast, hills and passes', chips: ['Roads', 'Towns', 'Ghats', 'Every kind of trail'], fit: 'Anything with wheels' },
 };
 const PICS = 'assets/ui/regions/';
 /** The photograph of a world (large), or of one of its maps. */
@@ -75,7 +75,7 @@ export class RegionsPage {
     this.about.innerHTML = `<h3>${esc(M.name)}</h3><p>${esc(M.blurb)}</p>
       <dl><div><dt>Maps</dt><dd>${s.maps}</dd></div><div><dt>Track</dt><dd>${Math.round(s.km)} km</dd></div><div><dt>Races</dt><dd>${s.races}</dd></div><div><dt>Hardest</dt><dd>${esc(GRADES[s.hard]?.name || 'Easy')}</dd></div></dl>
       ${L.fit ? `<p class="rg-fit"><svg class="ic"><use href="#i-tyre"/></svg><span><small>What to fit</small>${esc(L.fit)}</span></p>` : ''}
-      <button class="primary big" data-drive>Choose ${esc(M.short || M.name)}</button>`;
+      <button class="primary big" data-drive>Choose ${esc(M.name)}</button>`;
     this.maps.innerHTML = WORLDS[id].map(({ id: m, map }) => `<figure class="rg-map"><img src="${mapPicture(m)}" alt="" loading="lazy" draggable="false"><figcaption><b>${esc(map.name)}</b><span>${esc(map.blurb || '')}</span></figcaption></figure>`).join('')
       + (L.sights || []).map(([pic, name, text]) => `<figure class="rg-map"><img src="${PICS}sight-${pic}.webp" alt="" loading="lazy" draggable="false"><figcaption><b>${esc(name)}</b><span>${esc(text)}</span></figcaption></figure>`).join('');
     this.maps.scrollLeft = 0;

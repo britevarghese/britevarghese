@@ -131,9 +131,11 @@ export function customRace(L, terrain) {
   for (let k = 1; k < pts.length; k++) length += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
   const gates = cps.map((p, i) => ({ x: p.x, z: p.z, r: 7, near: 7, dir: [Math.sin(p.yaw), Math.cos(p.yaw)], lap: 1, cp: i + 1, finish: i === cps.length - 1, y: terrain(p.x, p.z) }));
   const t = (v) => Math.max(5, Math.round(length / v));
+  // (its best time is kept for this course: another built here is another's)
+  let h = 0; for (const [x, z] of pts) h = (Math.imul(h ^ Math.round(x * 10), 16777619) ^ Math.round(z * 10)) >>> 0;
   // (lined up facing the first checkpoint)
   const yaw = Math.atan2(cps[0].x - start.x, cps[0].z - start.z);
-  return { id: 'custom', kind: 'rally', race: true, custom: true, name: L.name || 'Custom race', desc: `Your own course: ${cps.length} checkpoint${cps.length > 1 ? 's' : ''}, ${Math.round(length)} m.`,
+  return { id: 'custom', key: `custom:${L.map || ''}:${h.toString(36)}`, kind: 'rally', race: true, custom: true, name: L.name || 'Custom race', desc: `Your own course: ${cps.length} checkpoint${cps.length > 1 ? 's' : ''}, ${Math.round(length)} m.`,
     laps: 1, cps: cps.length - 1, start: { x: start.x, z: start.z, yaw }, gates, line: pts, length, par: { gold: t(11), silver: t(8.5), bronze: t(6) }, prize: 0.5 };
 }
 

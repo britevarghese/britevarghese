@@ -8,7 +8,7 @@ import { racesFor } from '../src/game/Races.js';
 import { EventRun, gridFor } from '../src/game/Events.js';
 import { noSpurs, racesFor as laid } from '../src/game/Races.js';
 
-const EVENT_RX = /^[a-z]{2,16}$/;           // (server/rooms.js: what a race's id may be)
+const EVENT_RX = /^[a-z][a-z0-9-]{1,47}$/;  // (server/rooms.js: what a race's id may be)
 
 for (const [map, ids] of [['ashwood', ['bogcircuit', 'eastford', 'pinecrest', 'meadows', 'mirrorlake', 'gorgerun']], ['kerala', ['estaterally', 'paddyrally', 'anapara']], ['coast', ['konkanloop', 'coastsprint', 'ghatrally', 'plateausprint']]]) {
   test(`${map}: the checkpoint races`, async () => {

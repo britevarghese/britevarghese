@@ -172,7 +172,7 @@ export function payOf(job) {
 
 /** A friend's load from their state ("cement:8", net/NetClient.js): { m, kind, count } for truckSpec, or null. */
 export function cargoOf(load) {
-  const [kind, n] = typeof load === 'string' ? load.split(':') : [], c = CARGO[kind], count = Number(n);
+  const [kind, n] = typeof load === 'string' ? load.split(':') : [], c = Object.hasOwn(CARGO, kind) ? CARGO[kind] : null, count = Number(n);
   return c && Number.isInteger(count) && count >= 1 && count <= 30 ? { m: Math.round(c.each * count), kind, count } : null;
 }
 

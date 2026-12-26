@@ -10,6 +10,7 @@ const { EventEmitter } = require('events');
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const OP = { CONT: 0x0, TEXT: 0x1, BIN: 0x2, CLOSE: 0x8, PING: 0x9, PONG: 0xA };
 const MAX_PAYLOAD = 1 << 20; // 1 MiB per message
+const MAX_WAITING = 8 * 1024 * 1024;   // bytes waiting for one client before it is given up
 
 function encodeFrame(opcode, payload) {
   const len = payload.length;
@@ -142,8 +143,14 @@ class WebSocketConnection extends EventEmitter {
     else this.emit('message', data, true);
   }
 
+  /** Bytes sent that its line hasn't taken yet. */
+  get waiting() { return this.socket.writableLength || 0; }
+
   _write(buf) {
-    if (!this.socket.destroyed && this.socket.writable) this.socket.write(buf);
+    if (this.socket.destroyed || !this.socket.writable) return;
+    // (a client that has stopped reading: let go of, not kept for)
+    if (this.waiting > MAX_WAITING) { this.terminate(); return; }
+    this.socket.write(buf);
   }
 
   send(data) {

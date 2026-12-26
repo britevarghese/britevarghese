@@ -1664,7 +1664,7 @@ export class Vehicle {
     this.toWorld(W.fairlead, _p);
     _d.subVectors(W.anchor, _p);
     const dist = _d.length();
-    if (dist > W.maxLen + 4) { this.detachWinch(); return; }
+    if (dist > W.maxLen + 4) { this.detachWinch(); this.winch.ranOut = true; return; }
     _d.scale(1 / Math.max(dist, 1e-6));
     this.pointVel(_p, _v);
     const anchorVel = W.anchorVel || _w.set(0, 0, 0);
@@ -1853,8 +1853,11 @@ export class Vehicle {
   }
 }
 
-/** Advance a vehicle by frameDt with fixed substeps; returns the leftover time to carry into the next frame. */
-export function simulate(vehicle, ctrl, ground, frameDt, carry = 0, maxSteps = 40) {
+/**
+ * Advance a vehicle by frameDt with fixed substeps; returns the leftover time to carry into the next frame. (A frame is at most a tenth
+ * of a second, main.js: 48 steps. With fewer, a slow computer's race clock ran on while its truck stood still.)
+ */
+export function simulate(vehicle, ctrl, ground, frameDt, carry = 0, maxSteps = 50) {
   let t = carry + frameDt, n = 0;
   while (t >= PHYS_DT && n < maxSteps) { vehicle.step(ctrl, ground); t -= PHYS_DT; n++; }
   if (n >= maxSteps) t = 0;

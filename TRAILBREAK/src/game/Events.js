@@ -111,7 +111,8 @@ export const medalRank = (m) => Math.max(0, MEDALS.indexOf(m ?? null));
 export function runPrize(event, medal, before) {
   const k = event.prize ?? 1;
   const up = medalRank(medal) > medalRank(before) ? MEDAL_PRIZE[medal] - (MEDAL_PRIZE[before] || 0) : 0;
-  return { medal: Math.round(up * k), finish: Math.round(FINISH_PRIZE * k) };
+  // (a course of your own making: made short enough, its gold would pay for ever)
+  return { medal: event.custom ? 0 : Math.round(up * k), finish: Math.round(FINISH_PRIZE * k) };
 }
 
 /**

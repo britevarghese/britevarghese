@@ -164,12 +164,17 @@ export class Career {
   /** Record a result { time, medal } (higher: the more the better); returns true if it is a personal best. */
   record(eventId, result, higher = false) {
     const b = this.d.best[eventId];
-    if (b && (higher ? b.time >= result.time : b.time <= result.time)) return false;
-    this.d.best[eventId] = { time: result.time, medal: result.medal || (b && b.medal) || null };
+    // (the best medal is kept with the best time, whichever run it was in: a quick run without one left a gold after it unrecorded, to be paid again)
+    const medal = RANK[result.medal] > (RANK[b?.medal] || 0) ? result.medal : b?.medal || null, slower = b && (higher ? b.time >= result.time : b.time <= result.time);
+    if (slower && medal === b.medal) return false;
+    this.d.best[eventId] = { time: slower ? b.time : result.time, medal, ...(eventId.startsWith('custom:') ? { at: Date.now() } : {}) };
+    // (of courses of one's own making, the latest thirty)
+    const own = Object.keys(this.d.best).filter((k) => k.startsWith('custom:')); if (own.length > 30) for (const k of own.sort((a, c) => (this.d.best[a].at || 0) - (this.d.best[c].at || 0)).slice(0, own.length - 30)) delete this.d.best[k];
     this.save();
-    return true;
+    return !slower;
   }
 }
 
+const RANK = { bronze: 1, silver: 2, gold: 3 };
 /** $1,234 (and -$1,234). */
 export const money = (n) => `${n < 0 ? '-' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
