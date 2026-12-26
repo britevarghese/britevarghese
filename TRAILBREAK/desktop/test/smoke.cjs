@@ -128,7 +128,7 @@ const firewall = (...a) => { try { execFileSync('netsh', ['advfirewall', ...a], 
     check(await until(async () => !(await full()), 30), 'and out of it again when asked');
     // all of the game is on this PC: its maps read from the disk, none built here, and nothing fetched from elsewhere
     const maps = await win.evaluate(() => ({ from: window.game.maps.from, files: Object.keys(window.game.maps.files).length }));
-    check(maps.files === 32, `the maps came with the installer (${maps.files})`);
+    check(maps.files === 33, `the maps came with the installer (${maps.files})`);
     check(Object.keys(maps.from).length > 0 && Object.values(maps.from).every((f) => f === 'installed'), `read from the disk, none built here (${JSON.stringify(maps.from)})`);
     check(outside.size === 0, `played with no internet, and nothing asked of it${outside.size ? `: ${[...outside].join(', ')}` : ''}`);
     check(errors.length === 0, `no errors in the page${errors.length ? `: ${errors.slice(0, 3).join(' | ')}` : ''}`);
