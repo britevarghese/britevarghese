@@ -35,7 +35,9 @@ async function main() {
   const start = async () => {
     const app = await _electron.launch({
       executablePath: exe || require('electron'), timeout: 180000,
-      args: [...(process.platform === 'linux' ? ['--no-sandbox'] : []), '--use-angle=swiftshader', '--enable-unsafe-swiftshader', `--user-data-dir=${data}`, ...(exe ? [] : [path.join(__dirname, '..')])],
+      // (on Windows the window put together without the graphics card, which a runner has none of: a copy of the screen
+      // held nothing of it otherwise)
+      args: [...(process.platform === 'linux' ? ['--no-sandbox'] : ['--disable-gpu-compositing']), '--use-angle=swiftshader', '--enable-unsafe-swiftshader', `--user-data-dir=${data}`, ...(exe ? [] : [path.join(__dirname, '..')])],
     });
     const win = await app.firstWindow({ timeout: 180000 });
     win.setDefaultTimeout(120000);
@@ -80,8 +82,8 @@ async function main() {
   await wait(1); snap('2-window');
   await win.evaluate(() => { document.documentElement.dataset.world = 'frost'; }); await wait(1.5); snap('3-window-in-the-snow');
   // (a menu holds the app while it is open, so it is closed from inside after a while)
-  await app.evaluate(({ Menu }) => { setTimeout(() => Menu.getApplicationMenu().closePopup(), 6000); });
-  win.click('#win-bar .wb-menu').catch(() => {}); await wait(3); snap('4-menu'); await wait(5);
+  await app.evaluate(({ Menu }) => { setTimeout(() => Menu.getApplicationMenu().closePopup(), 9000); });
+  win.click('#win-bar .wb-menu').catch(() => {}); await wait(5); snap('4-menu'); await wait(6);
   await app.evaluate(({ BrowserWindow }) => { const b = BrowserWindow.getAllWindows()[0]; b.unmaximize(); b.setSize(1000, 600); b.center(); }); await wait(2); snap('5-small-window');
   await app.close();
 

@@ -52,9 +52,13 @@ const firewall = (...a) => { try { execFileSync('netsh', ['advfirewall', ...a], 
     const help = info.menu.find(([label]) => label === 'Help');
     check(help && help[1].some(([label, on]) => label === 'Check for updates' && on), 'the updater is loaded (Help > Check for updates)');
     const bridge = await win.evaluate(() => window.trailbreakDesktop && Object.keys(window.trailbreakDesktop));
-    check(bridge && ['inviteBase', 'onUpdates', 'answerJoin', 'network', 'setHosting', 'join', 'graphicsCards', 'graphicsSettings', 'displayHz', 'fullScreen', 'onFullScreen'].every((k) => bridge.includes(k)), `the page's desktop bridge (${bridge})`);
+    check(bridge && ['inviteBase', 'onUpdates', 'answerJoin', 'network', 'setHosting', 'join', 'graphicsCards', 'graphicsSettings', 'displayHz', 'fullScreen', 'onFullScreen', 'barColour', 'windowMenu', 'minimize', 'quit'].every((k) => bridge.includes(k)), `the page's desktop bridge (${bridge})`);
     const lan = await win.evaluate(() => window.trailbreakDesktop.network());
     check(lan && lan.hosting === false && lan.joined === null, `on this PC alone to start with (${JSON.stringify(lan)})`);
+
+    // it opens over the whole screen (desktop/test/window.cjs looks at its window closer)
+    const wide = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isFullScreen());
+    check(await wide(), 'it opens over the whole screen');
 
     // the updater reads the latest release (latest.yml) as the installed game does
     if (!process.env.SMOKE_NO_UPDATES) {
@@ -86,6 +90,8 @@ const firewall = (...a) => { try { execFileSync('netsh', ['advfirewall', ...a], 
     const joining = await win.evaluate(() => document.getElementById('joining').textContent.replace(/\s+/g, ' ').trim());
     check(joining.includes(`127.0.0.1:${own.port}`), `the lobby says whose game it joins (${joining})`);
     check((await win.evaluate(() => document.getElementById('room').value)) === 'SMKTST', 'the room from the link');
+    await win.waitForFunction(() => document.documentElement.classList.contains('win-bar'), null, { timeout: 60000 });
+    check(!(await wide()), 'and in a window, with the game\'s own bar on it, for a player who left it so');
     await shoot(win, 'lobby.png');
     // (drawn in software a frame can take seconds at full size, and the game moves on a frame at a time: the window's
     // smallest size draws a few times quicker)

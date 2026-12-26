@@ -131,6 +131,12 @@ steps down only when the graphics are what is slow: the time the card and the ha
 another program, or a map coming in, no longer costs you quality, and a laptop's screen that shows 48 a second on its battery
 is not taken for a slow PC (`src/game/Quality.js`). Pick a level yourself in the pause menu and it stays there.
 
+**The window:** the game opens over the whole screen, and opens again the way you left it. **F11**, the button in the front
+page's corner and *Full screen* in the pause menu put it in a window and back. In a window it has a title bar of its own, in
+the game's colours: the app's menu, full screen, and Windows' minimise, maximise and close buttons in the colour of the region
+picked (`src/ui/WindowBar.js`). Over the whole screen the same buttons are on the front page, and the pause menu has **Quit
+game** (pressed twice). Dragging the mouse over a page marks none of its text and picks up none of its pictures.
+
 **Updates:** the game keeps itself up to date. When it starts, and every hour while it runs, it looks for a newer
 release here and downloads it while you play (only what changed, where it can). The home page and the Esc menu show the
 version you have, how far a download is, and **Restart and update** once one is there; or it installs when you close the
@@ -157,7 +163,7 @@ browser, where the certificate warning is this PC's own certificate (*Advanced >
 next time it starts, until you turn it off. **Join a friend's game** also takes an online server's address, such as
 your [Render](#host-it-online-render) one.
 
-Press **Alt** for the app's menu (it has no letter shortcuts, so Ctrl+W, a downshift while you hold W, never closes
+Press **Alt**, or the button at the left of the title bar, for the app's menu (it has no letter shortcuts, so Ctrl+W, a downshift while you hold W, never closes
 the window):
 
 - **Game:** Play on this PC, Full screen, Reload the game, Quit (and Restart and update, when one has downloaded).
@@ -1705,6 +1711,12 @@ Everything that makes off-roading off-roading is simulated, not faked:
   of a scene: the truck's headlamps twice, and its shaders made for lamps that aren't there. `Warm.js` has each
   counted once.) The session's level is told to the renderer before the world is put together, so what is compiled
   on the loading screen is compiled for it.
+- **The first picture is drawn behind the loading screen** (`Renderer.firstDraws`, `Warm.js` `drawKinds`): a shader that is
+  built is still made ready for the card the first time it draws, and its pictures and shapes are handed over then. The game
+  used to open on all of that at once: 14 s of nothing moving in software (Ultra Pro on *low*), 75 in the Windows app's window
+  there, with everything on the screen that says the game has begun, and on a player's laptop the graphics card was reset just then.
+  Now one of each kind of thing is drawn first, 2 to 16 at a time as the card keeps up, each lot waited for (`settled`: a fence,
+  the page not held), then two whole pictures (*Drawing the first picture: 38%*). The game opens at the pace it goes on at.
 - **A change of graphics level without a freeze** (`Game.changeQuality`): between Low and the other two every shader
   is another one (the screen or the target), and the level used to change at once: the next frames compiled them all
   over again as they came to them (46 in the first four frames after, in the test above), the game stood still just

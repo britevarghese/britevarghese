@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { compilePart, built } from '../src/render/Warm.js';
+import { compilePart, built, drawKinds, kindsIn, settled } from '../src/render/Warm.js';
 
 /** A scene graph's node, as far as three.js's compile goes. */
 function node(name, props = {}, kids = []) {
@@ -114,4 +114,44 @@ test('the shaders built on the loading screen are the ones the game draws with: 
   assert.ok(warm.indexOf('this.skyLight()') > 0 && warm.indexOf('this.skyLight()') < warm.indexOf('compilePart('));
   const M = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), at = (t) => { const i = M.indexOf(t); assert.ok(i > 0, t); return i; };
   assert.ok(at('await renderer.warm(') < at('await game.prewarmGarage()') && at('await game.prewarmGarage()') < at('await game.prewarmDealer()') && at('await game.prewarmDealer()') < at("setLoad(1, 'Ready')"));
+});
+
+// the first pictures (drawKinds): a slow card was handed everything it had never drawn in one go, as the game appeared
+const thing = (over = {}) => ({ isMesh: true, layers: { mask: 1 }, material: { uuid: 'a', visible: true }, geometry: { drawRange: { count: Infinity } }, frustumCulled: true, ...over });
+const sceneOf = (list) => ({ traverse: (f) => list.forEach(f), traverseVisible: (f) => list.filter((o) => o.visible !== false).forEach(f) });
+
+test('one of each kind of thing: by material, and by what makes another shader of it', () => {
+  const m = (uuid) => ({ uuid, visible: true });
+  const list = [thing(), thing(), thing({ castShadow: true }), thing({ material: m('b') }), thing({ material: m('b'), isInstancedMesh: true, count: 0 }), thing({ material: m('b'), isInstancedMesh: true, count: 9 }),
+    thing({ material: m('c'), visible: false }), thing({ material: m('d'), layers: { mask: 0 } }), thing({ material: m('e'), geometry: { drawRange: { count: 0 } } }), thing({ material: [m('a'), m('b')] }), { isLight: true, layers: { mask: 1 } }];
+  assert.deepEqual(kindsIn(sceneOf(list)).map((o) => list.indexOf(o)), [0, 2, 3, 5, 9]);
+});
+
+test('each kind is drawn once, a few at a time, and the scene is left as it was', async () => {
+  const list = Array.from({ length: 41 }, (_, i) => thing({ material: { uuid: `m${i}`, visible: true }, layers: { mask: i % 2 ? 33 : 1 }, frustumCulled: i % 3 > 0 })), light = { isLight: true, layers: { mask: 1 } };
+  const scene = sceneOf([...list, light]), lots = [], drawn = new Map(), steps = [];
+  const draw = () => {
+    const now = list.filter((o) => o.layers.mask);
+    assert.ok(now.every((o) => o.frustumCulled === false), 'behind the camera too');
+    assert.equal(light.layers.mask, 1, 'the lights stay: without them every shader is another one');
+    lots.push(now.length); for (const o of now) drawn.set(o, (drawn.get(o) || 0) + 1);
+  };
+  let k = 0;                                           // (quick at first, then slow)
+  assert.equal(await drawKinds(scene, 1, draw, async () => (k++ < 3 ? 5 : 400), { onStep: (n, of) => steps.push([n, of]) }), 41);
+  assert.ok([...drawn.values()].every((n) => n === 1) && drawn.size === 41, 'each once');
+  assert.deepEqual(lots.slice(0, 6), [2, 4, 8, 16, 8, 3], 'more at a time while the card is quick, fewer when it is not');
+  assert.deepEqual(steps.at(-1), [41, 41]);
+  list.forEach((o, i) => { assert.equal(o.layers.mask, i % 2 ? 33 : 1); assert.equal(o.frustumCulled, i % 3 > 0); });
+  // a draw that fails leaves nothing hidden
+  await assert.rejects(drawKinds(scene, 1, () => { throw new Error('lost'); }, async () => 0), /lost/);
+  list.forEach((o, i) => { assert.equal(o.layers.mask, i % 2 ? 33 : 1); assert.equal(o.frustumCulled, i % 3 > 0); });
+});
+
+test('waiting for the card holds nothing up, and ends when the card is lost or never answers', async () => {
+  const card = (says, lost = false) => ({ SYNC_GPU_COMMANDS_COMPLETE: 1, TIMEOUT_EXPIRED: 2, CONDITION_SATISFIED: 3, fenceSync: () => ({}), flush() {}, deleteSync() { this.let = (this.let || 0) + 1; }, isContextLost: () => lost, clientWaitSync: () => says() });
+  let t = 0, waits = 0; const o = { now: () => t, later: (f, ms) => { t += ms; waits++; queueMicrotask(f); } };
+  let n = 0; const a = card(() => (++n > 5 ? 3 : 2));
+  assert.equal(await settled(a, o), 20); assert.equal(waits, 5); assert.equal(a.let, 1);
+  t = 0; assert.equal(await settled(card(() => 2, true), o), 0);
+  t = 0; assert.ok(await settled(card(() => 2), { ...o, most: 1000 }) >= 1000);
 });
