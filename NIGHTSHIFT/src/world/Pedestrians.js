@@ -98,7 +98,7 @@ export class Pedestrians {
       const g = this.layout.pedSegment(focus, R);
       if (!g) return;
       const L = hyp(g.bx - g.ax, g.bz - g.az);
-      if (L < 6 || (L < 14 && this.layout.pedOnward && !this.layout.pedOnward(g, true) && !this.layout.pedOnward(g, false))) return;   // (a scrap of a walk with no way on: they paced up and down it)
+      if (L < 6 || (L < 14 && !g.here && this.layout.pedOnward && !this.layout.pedOnward(g, true) && !this.layout.pedOnward(g, false))) return;   // (a scrap of a walk with no way on: they paced up and down it)
       const t = R() * L * 2;
       // (nobody appears out of nothing on an empty pavement ahead of you: behind you, or well up the road)
       if (!who && !(this._freshT > 0) && this._fx !== undefined) {
@@ -292,7 +292,7 @@ export class Pedestrians {
     // (no stretch of roadside free: one at the crash itself, so the rider never just vanishes)
     if (this.peds.length === n0 && this.layout.pedSegment) {
       const ps = this.layout.pedSegment, fx = Math.sin(yaw || 0), fz = Math.cos(yaw || 0);
-      this.layout.pedSegment = () => ({ ax: x - fx * 4, az: z - fz * 4, bx: x + fx * 4, bz: z + fz * 4, kerala: true });
+      this.layout.pedSegment = () => ({ ax: x - fx * 4, az: z - fz * 4, bx: x + fx * 4, bz: z + fz * 4, kerala: true, here: true });
       try { this._spawn({ x, z }, who); } finally { this.layout.pedSegment = ps; }
     }
     if (this.peds.length === n0) return;
