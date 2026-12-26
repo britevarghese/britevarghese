@@ -8,5 +8,5 @@ const _v = new THREE.Vector3(), _u = new THREE.Vector3();
 export function seatWheel(out, q, x, y, z, off, most = 0.14, least = -0.17) {
   _v.set(x, y, z).applyQuaternion(q); _u.set(0, 1, 0).applyQuaternion(q);
   const t = off == null ? 0 : Math.min(most, Math.max(least, (off + y + 0.07 * Math.hypot(_u.x, _u.z) - _v.y) / Math.max(0.5, _u.y)));   // (a tilted tyre stands on its shoulder)
-  return out.copy(_v).addScaledVector(_u, t);
+  seatWheel.up = t; return out.copy(_v).addScaledVector(_u, t);   // (up: how far it's pushed up its spring)
 }

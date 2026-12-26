@@ -130,6 +130,7 @@ export class KeralaWorld {
       edgeBetween: () => null,
       edges: [], blocks: [], ringSamples: [], nodeMap: new Map(),
       groundHeight: (x, z, y) => W.groundHeight(x, z, y),
+      tyreY: (x, z, y, out) => W.tyreY(x, z, y, out),
       inTunnel: () => false,
       roadAt: () => null,
       offRoad: (x, z) => W.offRoad(x, z),
@@ -611,6 +612,13 @@ export class KeralaWorld {
       if (p > h || this.onCarriageway(x, z, 0.05) || t.onRoad(e, n, 0.05, -1, 9)) h = Math.max(h, p); else { const g = Math.max(t.heightAt(e, n), p); if (h - g < 0.45) h = g; }   // (more than that: a bridge's edge, a bank)
     }
     return t._porch ? Math.max(h, porchY(t, e, n, y)) : h;
+  }
+
+  // where a tyre at (x, z) stands, a car at height y: the road, or the kerb, footpath, drain cover or median one sees on it (wheels
+  // went into every one of them to the rim). out.paved: whether it's one of those
+  tyreY(x, z, y, out) {
+    const h = this.groundHeight(x, z, y); if (out) out.paved = false; const t = this.tileAt(x, z); if (!t?._pv) return h;
+    const p = t.paveAt(-x - t.E0, z - t.N0, Math.max(h, y ?? h) + 0.4); if (!(p > h + 0.015)) return h; if (out) out.paved = true; return p;
   }
 
   // someone on foot at (x, z): the gate they're at opens for them

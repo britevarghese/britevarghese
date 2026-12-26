@@ -6,6 +6,7 @@
 // Positive steer input = right; positive δ (wheel angle) = left (ISO convention).
 import { clamp, lerp, sign, approach } from '../core/util.js';
 import { obbOverlap, contactPoint } from './Collision.js';
+import { meetEdge, bodywork, hurtOf, knock, liftCorner, crashDamage, SQUASH } from './Contact.js';
 
 const G = 9.81;
 // What an engine gives from idling to its red line, as a share of its best: its pull (torque) at each tenth of the revs,
@@ -18,7 +19,8 @@ const PULL = {
   bigtwin: pull(0.7, 0.8, 0.92, 0.98, 1, 1, 0.97, 0.92, 0.85, 0.76, 0.65),       // a long-stroke single or twin, a big V8
   diesel: pull(0.4, 0.5, 0.75, 0.96, 1, 1, 0.98, 0.9, 0.78, 0.62, 0.42),
 };
-const TREAD = [0.35, 0.62, 0.85].map((k) => [k, 1 - Math.sqrt(1 - k * k)]), LOW = [];   // (places round a tyre, as parts of its radius: how far along, how much higher the tread is there)
+const LOW = [];
+const TOP = 0.015;   // (a wheel at the end of its travel up: any further, it came out through the wing)
 const DROOP = 0.12, BUMP = 0.085, CRUSH = 0.17; // the springs' travel down and up from rest, and the very end of it, m
 const NO_CONTROL = Object.freeze({ throttle: 0, brake: 0, steer: 0, handbrake: 0, nitro: false });
 const TMP = [];
@@ -48,7 +50,8 @@ export class VehicleState {
 
 export class VehiclePhysics {
   constructor(params = {}, world = null) {
-    this.fine = false; this.low = [];   // (your own car's tyres: _under)
+    // (fine: your own car, whose tyres, bumpers and floor meet every edge: Contact.js. low: the low solid things about it)
+    this.fine = false; this.low = []; this.edges = []; this.struckAt = []; this.clock = 0; this.hurt = hurtOf({ s: {} });
     this.p = { ...DEFAULT_PARAMS, ...params };
     this.world = world;           // {layout, collision}
     this.s = new VehicleState();
@@ -61,8 +64,12 @@ export class VehiclePhysics {
     this.rearGripMul = 1; this.reverse = false; this.wheelspin = 0;
     this.events = [];
     this.lastImpact = 0;
-    this.setHubs(null);
+    this.setHubs(null); this.setUnder(null);
   }
+
+  // how high its bumpers and its floor are over the road, standing (the model's own, or what's usual)
+  setUnder(u) { const p = this.p, g = clamp(p.wheelRadius * 0.5, 0.13, 0.3); this.under = u || { front: { z: p.length / 2 - 0.05, h: g }, rear: { z: -p.length / 2 + 0.05, h: g + 0.03 }, mid: g }; this.clear = Math.max(0.1, Math.min(this.under.front.h, 0.45)); }
+  hurtOf() { hurtOf(this); }
 
   // Where the wheels are: [{ f (metres ahead of the middle), l (to the left) }, ...], front left, front right, rear left,
   // rear right, then any more (a lorry's other axles); two for a motorcycle, front and rear. The model's own, or without
@@ -111,7 +118,7 @@ export class VehiclePhysics {
     s.x = x; s.z = z; s.yaw = yaw;
     s.y = y ?? (this.world ? this.world.layout.groundHeight(x, z) : 0);
     s.vx = s.vy = s.vz = 0; s.yawRate = 0; this.vUp = 0; s.speed = 0; s.gear = 1;
-    this.pitchVel = this.rollVel = this.swayP = this.swayPV = this.swayR = this.swayRV = 0; this.load = 1; this.tyreH = null; // (stood on its wheels at the next step)
+    this.pitchVel = this.rollVel = this.swayP = this.swayPV = this.swayR = this.swayRV = 0; this.load = 1; this.tyreH = null; this.edges.length = 0; // (stood on its wheels at the next step)
     s.onGround = true; this.airTime = 0;
     this.down = null; this.lean = 0; this.leanVel = 0;
     // (put down where the map isn't built yet - a saved game far off, a teleport - it stood on whatever was there, the
@@ -139,7 +146,9 @@ export class VehiclePhysics {
     let vy = s.vx * lx + s.vz * lz;   // left
     let r = s.yawRate;
     const speed = Math.hypot(vx, vy);
-    const dmg = s.damage;
+    const dmg = s.damage; this.clock += dt;
+    if (s.hurt && dmg === 0) { s.hurt = null; hurtOf(this); }   // (mended, wheels and all)
+    const hurt = this.hurt;
 
     // ---------------------------------------------------------------- inputs
     let throttle = c.throttle, brake = c.brake;
@@ -166,7 +175,7 @@ export class VehiclePhysics {
     // bikes steer by leaning at speed: the bars barely turn, arcs widen as the speed builds (GTA-like)
     let maxLock = p.steeringAngle * lerp(1, p.bike ? 0.16 : 0.34, speedK * (2 - speedK));
     if (this.driftMode) maxLock *= 1 + clamp(slipAngle * 1.1, 0, 0.7); // room to counter-steer a slide
-    const targetDelta = -c.steer * maxLock;
+    const targetDelta = -c.steer * maxLock + hurt.pull * clamp(vx / 8, -1, 1);   // (a burst tyre pulls to its side)
     // steering rack speed: quick when parking, calmer at speed (prevents twitchy yaw overshoot)
     this.delta = approach(this.delta, targetDelta, lerp(3.4, 0.9, speedK) * heft * dt);
     const delta = this.delta;
@@ -211,7 +220,7 @@ export class VehiclePhysics {
     // torque curve shape (normalized)
     const x = s.rpm / p.redline;
     const curve = p.pull(x);
-    let power = p.powerW * curve * (1 - dmg * 0.35) * (wantNitro ? 1 + p.nitroPower : 1);
+    let power = p.powerW * curve * (1 - dmg * 0.35 - Math.max(0, dmg - 0.8) * 1.5) * (wantNitro ? 1 + p.nitroPower : 1);
     let Fdrive = 0;
     if (s.onGround) {
       // (uphill in a lower gear: more pull at a crawl, or a loaded bus stood still on a steep road)
@@ -223,7 +232,7 @@ export class VehiclePhysics {
     }
     // engine braking + rolling resistance + aero drag
     const moving = Math.abs(vx) > 0.05 ? sign(vx) : 0;
-    let Fresist = -p.cd * vx * Math.abs(vx) - 0.013 * m * G * moving;
+    let Fresist = -p.cd * vx * Math.abs(vx) - (0.013 * G + hurt.drag * Math.min(1, Math.abs(vx) / 2)) * m * moving;
     if (driveIn === 0 && s.onGround) Fresist -= moving * m * 0.9 * (s.rpm / p.redline);
     // grass, dirt and rock: soft ground drags hard at speed (roughly 130-150 km/h flat out) and grips less
     const off = s.onGround && !p.bike && this.world?.layout?.offRoad?.(s.x, s.z);
@@ -246,7 +255,7 @@ export class VehiclePhysics {
     const mu = p.grip * (1 - dmg * 0.15) * (1 - 0.15 * (this.offRoadK ?? 0)) * (1 - wet * (p.bike ? 0.24 : 0.17));
     // nose-heavy cars (FWD hatchbacks, SUVs, vans) push wide; tail-heavy ones turn in eagerly
     const understeer = p.bike ? 0 : clamp((p.frontWeight - 0.5) * 0.8, -0.05, 0.12);
-    const muF = mu * 1.02 * (1 - understeer), muR = mu * this.rearGripMul;
+    const muF = mu * 1.02 * (1 - understeer) * hurt.front, muR = mu * this.rearGripMul * hurt.rear;
     let Fyf = 0, Fyr = 0;
     const vxa = Math.max(Math.abs(vx), 1.0);
     // (the steer angle as the floored speed sees it: rolling round at full lock below 1 m/s read as the front tyres
@@ -403,16 +412,6 @@ export class VehiclePhysics {
     if (this.world) this._collide(dt);
   }
 
-  // The height a tyre stands at, its middle at (x, z), rolling along (sn, cs). For your own car as a tyre does: a round thing with some
-  // width, which meets an edge before its axle is over it and climbs it, and comes off one the same way; and on low things
-  // (a kerb stone, a drain's cover, a step: under 30 cm), which it used to go through. For the others, what's under its middle
-  _under(x, z, sn, cs) {
-    const L = this.world.layout, y = this.s.y, g = L.groundHeight(x, z, y); if (!this.fine) return g;
-    const r = this.p.wheelRadius || 0.31, low = this.low, at = (a, b) => { const X = x + sn * a + cs * b, Z = z + cs * a - sn * b; let h = L.groundHeight(X, Z, y); for (const c of low) { if (c.h <= h) continue; const dx = X - c.cx, dz = Z - c.cz; if (Math.abs(dx * c.cos - dz * c.sin) < c.hx && Math.abs(dx * c.sin + dz * c.cos) < c.hz) h = c.h; } return h; };
-    let h = Math.max(at(0, 0.07), at(0, -0.07)); for (const [k, loss] of TREAD) { const e = loss * r; h = Math.max(h, at(k * r, 0) - e, at(-k * r, 0) - e); }
-    return Math.max(h, g);
-  }
-
   // The body on its wheels. Each tyre follows the ground under it; between tyre and body a spring (as stiff as the weight
   // it carries, `suspOmega` the body's own rate of bounce), a damper, a stop at each end of its travel. A wheel whose
   // spring has run out carries nothing and hangs; with all of them hanging the car flies. The body's rise, its nose-up and
@@ -420,11 +419,11 @@ export class VehiclePhysics {
   _vertical(dt, sn, cs) {
     const p = this.p, s = this.s, H = this.hubs, n = H.length, gh = this.groundH, layout = this.world?.layout;
     let mean = 0, pf = 0, rl = 0;
-    if (this.fine && this.world?.collision) { const e = p.length / 2 + 0.8, low = this.low; low.length = 0; for (const c of this.world.collision.query(s.x - e, s.z - e, s.x + e, s.z + e, LOW)) if (c.h < s.y + 0.3 && c.h > s.y - 0.6 && c.kind !== 'pole' && c.kind !== 'none' && !c.broken && !c.off) low.push(c); }
+    if (this.fine && this.world?.collision) { const e = p.length / 2 + 0.8, low = this.low; low.length = 0; for (const c of this.world.collision.query(s.x - e, s.z - e, s.x + e, s.z + e, LOW)) if (c.h < s.y + this.clear + 0.07 && c.h > s.y - 0.6 && c.kind !== 'pole' && c.kind !== 'none' && !c.broken && !c.off) low.push(c); }
     for (let i = 0; i < n; i++) {
       const h = H[i], c = this.corners[i];
       c[0] = s.x + sn * h.f + cs * h.l; c[1] = s.z + cs * h.f - sn * h.l;
-      const g = gh[i] = layout ? this._under(c[0], c[1], sn, cs) : 0;
+      const g = gh[i] = !layout ? 0 : this.fine ? meetEdge(this, i, c[0], c[1], sn, cs, dt) : layout.tyreY ? layout.tyreY(c[0], c[1], s.y) : layout.groundHeight(c[0], c[1], s.y);
       mean += g / n; pf += g * (h.f - this.fMean); rl += g * h.l;
     }
     // the ground the wheels stand on, as a plane: its slope along and across, its height under the middle
@@ -438,14 +437,15 @@ export class VehiclePhysics {
     const kp = w2 * 1.3, cp = 2 * Math.min(0.7, p.zeta * 1.25) * Math.sqrt(kp), z = 2 * p.zeta * w, BUMPS = p.bump, HANG = p.droop;
     const sP = Math.sin(this.pitchA), cP = Math.cos(this.pitchA), sR = Math.sin(this.rollA), cR = Math.cos(this.rollA), TH = this.tyreH;
     const smooth = 1 - Math.exp(-dt * 55), wasGround = s.onGround;
-    let F = 0, Tp = 0, Tr = 0, touching = 0, deep = 0, vg = 0;
+    let F = 0, Tp = 0, Tr = 0, touching = 0, deep = 0, vg = 0, hard = false;
     for (let i = 0; i < n; i++) {
       const h = H[i];
       // (a tyre rolls over a sharp edge, it is not thrown up it in an instant)
-      const was = TH[i], d = gh[i] - was; TH[i] = Math.abs(d) > 1 ? gh[i] : was + d * smooth;
+      const was = TH[i], d = gh[i] - was; TH[i] = Math.abs(d) > 1 ? gh[i] : this.fine ? Math.max(was + d * smooth, gh[i] - SQUASH) : was + d * smooth;
       const up = clamp((TH[i] - was) / dt, -7, 7), body = s.y + h.f * sP + h.l * sR, x = TH[i] - body;
       s.wheelComp[i] = x; vg += up * h.share;
       if (TH[i] - body > deep) deep = TH[i] - body;
+      if (this.fine && x > BUMPS + TOP) hard = true;
       if (x < -HANG) continue;                                  // (hanging: the road is further down than it reaches)
       touching++;
       const v = up - (this.vUp + h.f * cP * this.pitchVel + h.l * cR * this.rollVel);
@@ -456,7 +456,7 @@ export class VehiclePhysics {
       a *= h.share; F += a; Tp += a * h.f; Tr += a * h.l;
     }
     // the bumpers: over a crest, or where a slope steepens, the nose or tail would dig into the road. They scrape and ride over
-    if (layout && !p.bike) for (let k = 0; k < 2; k++) {
+    if (layout && !p.bike && !this.fine) for (let k = 0; k < 2; k++) {
       const f = (k ? -1 : 1) * (p.length / 2 - 0.1), x = layout.groundHeight(s.x + sn * f, s.z + cs * f, s.y) - 0.16 - (s.y + f * sP);
       if (x > 0 && x < 1) {
         const a = Math.max(0, w2 * 4 * x - z * 0.6 * (this.vUp + f * this.pitchVel));
@@ -474,6 +474,8 @@ export class VehiclePhysics {
     s.y += this.vUp * dt;
     // (the last of the travel is metal: the body never goes down onto its wheels further than this)
     if (deep > CRUSH) { s.y += deep - CRUSH; if (this.vUp < Math.min(vg, 1)) this.vUp = Math.min(vg, 1); }
+    // (your own car: the corner whose wheel is at the end of its travel goes up with it, and doesn't go down onto it)
+    if (hard) for (let i = 0; i < n; i++) { const h = H[i], over = TH[i] - (s.y + h.f * Math.sin(this.pitchA) + h.l * Math.sin(this.rollA)) - BUMPS - TOP; if (over > 0) { liftCorner(this, h.f, h.l, over); if (this.vUp < 0.6) this.vUp = Math.min(0.6, this.vUp + over * 12); } }
     // nose up and lean: the springs' own turning force (their arm chosen so the body rocks at the rate the car was tuned to)
     const Ip = w2 * this.ff / kp, Ir = this.ll > 1e-4 ? w2 * this.ll / kp : 0, own = z * kp / w2;   // (own: the dampers' share of the damping)
     let aP = Tp / Ip, aR = Ir ? Tr / Ir : 0;
@@ -494,8 +496,9 @@ export class VehiclePhysics {
     // hanging at the end of its spring
     const qP = Math.sin(p.bike ? this.pitchA + this.swayP * 0.5 : s.pitch), qR = p.bike ? 0 : Math.sin(s.roll);
     // (as the tyre has it, not the bare ground under it, and never further up than its spring goes: at an edge it jumped up into the wing)
-    for (let i = 0; i < n; i++) { const b = H[i].f * qP + H[i].l * qR; s.wheelOff[i] = clamp(TH[i] - s.y, b - HANG, b + BUMPS + 0.05); }
+    for (let i = 0; i < n; i++) { const b = H[i].f * qP + H[i].l * qR; s.wheelOff[i] = clamp(TH[i] - s.y, b - HANG, b + BUMPS + TOP); }
     s.sway = p.bike ? 0 : this.swayR;
+    if (this.fine && layout && !p.bike) { bodywork(this, dt, sn, cs); }
     s.groundY = hg;
   }
 
@@ -539,7 +542,7 @@ export class VehiclePhysics {
     const list = this.world.collision.query(s.x - ext, s.z - ext, s.x + ext, s.z + ext, TMP);
     for (const c of list) {
       if (c.kind === 'none' || c.broken) continue;
-      if (c.h < s.y + 0.25 && c.kind !== 'pole') continue; // drove over it (e.g. low barriers when airborne)
+      if (c.h < s.y + (this.fine ? this.clear + 0.07 : 0.25) && c.kind !== 'pole') continue; // drove over it (e.g. low barriers when airborne)
       const hit = obbOverlap(box, c);
       if (!hit) continue;
       if (c.breakable && this._tryBreak(c, hit, box)) continue;
@@ -602,7 +605,8 @@ export class VehiclePhysics {
     s.yawRate += clamp(torque * p.mass / p.inertia * 0.35, -3, 3);
     const impact = -vn;
     if (impact > 1.2) {
-      s.damage = clamp(s.damage + Math.max(0, impact - 4) * 0.006, 0, 1);
+      s.damage = clamp(s.damage + (this.fine ? crashDamage(impact) * (kind === 'pole' || kind === 'tree' ? 1.2 : 1) : Math.max(0, impact - 4) * 0.006), 0, 1);
+      if (this.fine) knock(this, cx, cz, impact);
       this.events.push({ type: 'collision', kind, intensity: clamp(impact / 25, 0, 1), x: cx, z: cz, nx, nz, speed: impact });
     }
   }
@@ -628,8 +632,9 @@ export class VehiclePhysics {
     const tb = ((cz - B.s.z) * nx - (cx - B.s.x) * nz) * j / B.p.inertia * 0.5;
     A.s.yawRate += clamp(ta, -2.5, 2.5); B.s.yawRate -= clamp(tb, -2.5, 2.5);
     const impact = -vn;
-    A.s.damage = clamp(A.s.damage + Math.max(0, impact - 5) * 0.004 * (mb / tot) * 2, 0, 1);
-    B.s.damage = clamp(B.s.damage + Math.max(0, impact - 5) * 0.004 * (ma / tot) * 2, 0, 1);
+    // (your own: as much as running into a wall at the speed the hit changed it by)
+    A.s.damage = clamp(A.s.damage + (A.fine ? crashDamage(impact * 1.15 * mb / tot) : Math.max(0, impact - 5) * 0.004 * (mb / tot) * 2), 0, 1);
+    B.s.damage = clamp(B.s.damage + (B.fine ? crashDamage(impact * 1.15 * ma / tot) : Math.max(0, impact - 5) * 0.004 * (ma / tot) * 2), 0, 1);
     return { impact, x: cx, z: cz, nx, nz };
   }
 }

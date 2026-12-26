@@ -127,7 +127,8 @@ const plateSeed = (id) => { let h = 7; for (const ch of String(id)) h = (Math.im
 // an ambulance set out)
 const LIGHTBAR_FITS = { traffic_truck: { roof: 2.62, z: 2.45, bare: true }, kl_bolero: { roof: 1.68, door: 0.783 }, kl_ertiga: { roof: 1.62, door: 0.826 } };
 
-const _bodyQ = new THREE.Quaternion(), _axleQ = new THREE.Quaternion(), _steerQ = new THREE.Quaternion(), _seatE = new THREE.Euler(), _upY = new THREE.Vector3(0, 1, 0);
+const _dv = new THREE.Vector3(), _dw = new THREE.Vector3(), _du = new THREE.Vector3(), _dq = new THREE.Quaternion(); const _bodyQ = new THREE.Quaternion(), _axleQ = new THREE.Quaternion(), _steerQ = new THREE.Quaternion(), _seatE = new THREE.Euler(), _upY = new THREE.Vector3(0, 1, 0);
+const UNDER = new Map();
 export class VehicleRenderer {
   // opts: {lod: 'full'|'auto', headlights: 0..2 spotlights, police: bool, shadow: bool}
   constructor(lib, carId, opts = {}) {
@@ -315,6 +316,19 @@ export class VehicleRenderer {
   // where the wheels are, for the physics: metres ahead of the middle and to the left
   hubs() { return this.wheels.map((w) => ({ f: w.pivot.position.z, l: this.bike ? 0 : w.pivot.position.x })); }
 
+  // how high its bodywork is over the road, standing: the front bumper's lower edge, the back one's, the floor between the axles
+  // (measured on the model once: the lowest of it in seven strips across, the middle one of those seven - not a pipe or a tow hook)
+  under() {
+    if (this.bike || !this._lod0 && !this.lod0) return null; if (UNDER.has(this.carId)) return UNDER.get(this.carId);
+    const root = this._lod0 || this.lod0, m = new THREE.Matrix4(), inv = new THREE.Matrix4(), v = _dv, H = this.wheels.map((w) => [w.pivot.position.z, w.r || 0.31]), zf = Math.max(...H.map((h) => h[0])), zr = Math.min(...H.map((h) => h[0])), r = Math.max(...H.map((h) => h[1]));
+    this.body.updateWorldMatrix(true, true); inv.copy(this.body.matrixWorld).invert(); let x0 = 9, x1 = -9, z0 = 9, z1 = -9; const P = [];
+    root.traverse((o) => { if (!o.isMesh || o.visible === false) return; for (let q = o; q && q !== root; q = q.parent) if (/wheel|tyre|tire|rim|caliper|shadow/i.test(q.name)) return; const p = o.geometry.attributes.position; m.multiplyMatrices(inv, o.matrixWorld); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m); if (v.y > 1.1) continue; P.push(v.x, v.y, v.z); if (v.x < x0) x0 = v.x; if (v.x > x1) x1 = v.x; if (v.z < z0) z0 = v.z; if (v.z > z1) z1 = v.z; } });
+    const low = (a, b, n = 3) => { const B = new Array(7).fill(9); for (let i = 0; i < P.length; i += 3) if (P[i + 2] > a && P[i + 2] < b) { const k = Math.floor((P[i] - x0) / (x1 - x0) * 7); if (k >= 0 && k < 7) B[k] = Math.min(B[k], P[i + 1]); } return B.sort((p, q) => p - q)[n]; };
+    const f = low(Math.max(zf + r * 1.1, z1 - 0.45), z1 + 1), b = low(z0 - 1, Math.min(zr - r * 1.1, z0 + 0.45)), mid = Math.min(0.5, low(zr + r * 1.2, zf - r * 1.2, 1)),   // (the sills, where a model has no floor of its own)
+       ok = (h, d) => (h < 1 ? clamp(h, 0.09, 0.9) : d);
+    const U = P.length < 90 ? null : { front: { z: z1 - 0.06, h: ok(f, 0.2) }, rear: { z: z0 + 0.06, h: ok(b, 0.22) }, mid: ok(mid, 0.18) }; UNDER.set(this.carId, U); return U;
+  }
+
   // the wheels as the physics has them: each on the ground under it (or hanging from its spring in the air), the front
   // ones steered - the inner more than the outer, all of them about one point on the back axle's line - and every one
   // turning as fast as its own size rolls
@@ -323,15 +337,20 @@ export class VehicleRenderer {
     let zf = 0, nf = 0, zr = 0, nr = 0;
     for (const w of W) if (w.front) { zf += w.pivot.position.z; nf++; } else { zr += w.pivot.position.z; nr++; }
     zf /= nf || 1; zr /= nr || 1;
-    const t = Math.tan(st), Rc = Math.abs(t) > 1e-3 ? (zf - zr) / t : 0;
+    const t = Math.tan(st), Rc = Math.abs(t) > 1e-3 ? (zf - zr) / t : 0, hurt = s.hurt || null;
+    if (hurt !== this._hurt || (hurt && hurt.n !== this._hurtN)) { this._hurt = hurt; this._hurtN = hurt?.n; W.forEach((w, i) => this._burst(w, !!hurt?.w[i]?.flat)); }
     const bodyQ = _bodyQ.setFromEuler(_seatE.set(-(s.pitch || 0), 0, s.roll || 0, 'YXZ')), axleQ = _axleQ.setFromEuler(_seatE.set(-(s.pitch || 0), 0, (s.roll || 0) - (s.sway || 0) * 0.75, 'YXZ'));
     for (let i = 0; i < W.length; i++) {
-      const w = W[i];
+      const w = W[i]; let tuck = 0;
       if (this.bike) w.pivot.position.y = w.restY + clamp(((s.wheelOff?.[i] || 0) - w.pivot.position.z * Math.sin((s.pitch || 0) - (s.wheelie || 0))) || 0, -0.06, 0.09);
-      else { w.x0 ??= w.pivot.position.x; w.z0 ??= w.pivot.position.z; seatWheel(w.pivot.position, bodyQ, w.x0, w.restY, w.z0, s.wheelOff ? s.wheelOff[i] ?? 0 : null); }
+      else { w.x0 ??= w.pivot.position.x; w.z0 ??= w.pivot.position.z; seatWheel(w.pivot.position, bodyQ, w.x0, w.restY, w.z0, s.wheelOff ? s.wheelOff[i] ?? 0 : null); tuck = Math.max(0, seatWheel.up - 0.03); if (tuck) w.pivot.position.addScaledVector(_du.set(-Math.sign(w.x0), 0, 0).applyQuaternion(bodyQ), tuck * 0.45); }
       const turn = !w.front ? 0 : this.bike ? st * 0.6 : Rc ? Math.atan2((w.pivot.position.z - zr) * Math.sign(Rc), (Rc - w.pivot.position.x) * Math.sign(Rc)) : st;
       // (the axle leans as the road under it does; in a corner the body leans on its springs and the wheels hardly at all)
       if (this.bike) w.pivot.rotation.y = turn; else w.pivot.quaternion.copy(axleQ).multiply(_steerQ.setFromAxisAngle(_upY, turn));
+      // (pushed up into its arch it leans in under the wing, as its arms make it: it came out through the metal)
+      if (tuck) w.pivot.quaternion.multiply(_steerQ.setFromEuler(_seatE.set(0, 0, Math.sign(w.x0) * tuck * 1.1, 'YXZ')));
+      // (a bent rim wobbles as it turns; a wheel off its arm leans in at the top and points outwards)
+      const u = hurt?.w[i]; if (u && !this.bike) { const sd = Math.sign(w.x0) || 1, a = w.spin.rotation.x, b = u.bend * 0.05; w.pivot.quaternion.multiply(_steerQ.setFromEuler(_seatE.set(0, Math.cos(a) * b + (u.broken ? sd * 0.1 : 0), Math.sin(a) * b + (u.broken ? sd * 0.2 : 0), 'YXZ'))); }
       w.spin.rotation.x = ((w.front ? s.wheelSpinF : s.wheelSpin) ?? s.wheelSpin) * (this.rollR ? this.rollR / w.r : 1);
     }
   }
@@ -665,45 +684,68 @@ export class VehicleRenderer {
   setTrafficLook(colorHex) { if (this.mats.paint) this.mats.paint.color.set(colorHex); }
 
   // ------------------------------------------------------------------ damage
-  enableDents() {
-    if (this.dentable) return;
-    this.dentable = true;
-    const body = this.lod0.getObjectByName('body');
-    this.bodyParts = [];
-    body?.traverse((o) => {
-      if (!o.isMesh) return;
-      o.geometry = o.geometry.clone();
-      // give each part its own position buffer so dents are per-vehicle
-      o.geometry.setAttribute('position', o.geometry.attributes.position.clone());
-      this.bodyParts.push({ mesh: o, orig: o.geometry.attributes.position.array.slice() });
+  enableDents() { this.dentable = true; }
+  // its own copy of the shapes, made at the first hit (an imported model has no part called 'body': none of those was ever dented).
+  // Everything but the wheels and the people in it
+  _dentParts() {
+    this.bodyParts = []; const root = this.lod0?.getObjectByName('body') || this._lod0 || this.lod0; if (!root) return;
+    const each = (f) => { root.traverse(f); this.plates?.traverse(f); };   // (its number plates too)
+    each((o) => {
+      if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh) return; for (let q = o; q && q !== root; q = q.parent) if (/wheel|tyre|tire|caliper|shadow|driver|rider/i.test(q.name)) return;
+      const g = new THREE.BufferGeometry(), G = o.geometry, P = G.attributes.position, a = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) { a[i * 3] = P.getX(i); a[i * 3 + 1] = P.getY(i); a[i * 3 + 2] = P.getZ(i); }
+      for (const [k, v] of Object.entries(G.attributes)) if (k !== 'position') g.setAttribute(k, v); if (G.index) g.setIndex(G.index); for (const r of G.groups) g.addGroup(r.start, r.count, r.materialIndex);
+      g.setAttribute('position', new THREE.BufferAttribute(a, 3)); if (G.drawRange.count < Infinity) g.setDrawRange(G.drawRange.start, G.drawRange.count); g.userData = G.userData; g.boundingSphere = G.boundingSphere?.clone() ?? null; g.boundingBox = G.boundingBox?.clone() ?? null;
+      this.bodyParts.push({ mesh: o, orig: a.slice(), whole: G, own: g });
     });
   }
-  // local impact point (car space) and strength 0..1
-  dent(localX, localZ, strength) {
-    const R = 0.55 + strength * 0.4;
-    const depth = 0.05 + strength * 0.12;
+  // The bodywork crushed where it was hit, as deep as so hard a hit crushes a real one (about half a centimetre for each km/h): pressed in the way the hit came, most at the skin and less behind it, creased, a
+  // bonnet's or a wing's edge pushed up. (It was a bowl of the same size at every hit, always towards the middle of the car.)
+  // (localX, localZ): where, in the car's own frame. H: nx, nz: which way it's pushed (the same frame); speed: how fast it was hit,
+  // m/s; half: how wide what it hit is (a pole 0.2, a wall 9); low: the top of something low, over the road
+  dent(localX, localZ, strength, H = null) {
+    const R0 = Math.hypot(localX, localZ) || 1; let nx = H?.nx ?? -localX / R0, nz = H?.nz ?? -localZ / R0; const l0 = Math.hypot(nx, nz) || 1; nx /= l0; nz /= l0; if (nx * localX + nz * localZ > 0) { nx = -nx; nz = -nz; }
+    const side = Math.abs(nx) > 0.7, C = clamp(((H?.speed ?? strength * 25) - 2) * (side ? 0.012 : 0.018), 0, side ? 0.2 : 0.4), half = H?.half ?? 0.7; if (C < 0.012) return;
+    const zone = Math.max(0.3, C * 2.8), most = side ? 0.24 : 0.5, tx = -nz, tz = nx, t0 = localX * tx + localZ * tz, top = H?.low ?? 9, v = _dv;
+    const M = (this._partM ||= new Map()); let near = Infinity; const wide = (t) => { const o = Math.abs(t - t0) - half; return o <= 0 ? 1 : o >= 0.4 ? 0 : 0.5 + 0.5 * Math.cos(o / 0.4 * Math.PI); };
+    if (!this.dentable) return; if (!this.bodyParts) this._dentParts();
+    this.body.updateWorldMatrix(true, true);
+    for (const part of this.bodyParts || []) { let m = M.get(part.mesh); if (!m) { m = new THREE.Matrix4().copy(this.body.matrixWorld).invert().multiply(part.mesh.matrixWorld); m.back = m.clone().invert(); M.set(part.mesh, m); } const p = part.own.attributes.position; for (let i = 0; i < p.count; i += 3) { v.fromBufferAttribute(p, i).applyMatrix4(m); if (v.y > top + 0.1 || wide(v.x * tx + v.z * tz) < 0.5) continue; near = Math.min(near, v.x * nx + v.z * nz); } }
+    if (!Number.isFinite(near)) return;
     for (const part of this.bodyParts || []) {
-      const pos = part.mesh.geometry.attributes.position;
-      let moved = false;
+      const m = M.get(part.mesh), g = part.own, pos = g.attributes.position; let moved = false;
       for (let i = 0; i < pos.count; i++) {
-        const x = pos.getX(i), z = pos.getZ(i), y = pos.getY(i);
-        const d = Math.hypot(x - localX, z - localZ);
-        if (d > R || y < 0.2) continue;
-        const k = (1 - d / R) ** 2 * depth;
-        const l = Math.hypot(x, z) || 1;
-        const nx = x - x / l * k, nz = z - z / l * k;
-        const ox = part.orig[i * 3], oz = part.orig[i * 3 + 2];
-        if (Math.hypot(nx - ox, nz - oz) < 0.16) { pos.setXYZ(i, nx, y - k * 0.3, nz); moved = true; }
+        v.fromBufferAttribute(pos, i).applyMatrix4(m); const p = v.x * nx + v.z * nz - near; if (p > zone) continue;
+        let k = wide(v.x * tx + v.z * tz); if (k <= 0) continue; if (v.y > top) k *= Math.max(0, 1 - (v.y - top) / 0.25); if (k <= 0) continue;
+        const q = Math.max(0, p / zone), by = C * k * Math.pow(1 - q, 1.25), a = v.y * 11 + (v.x * tx + v.z * tz) * 12, crease = Math.sin(a) * 0.55 + Math.sin(a * 2.1 + v.x * 5) * 0.2; if (by < 0.002) continue;
+        const d = by * (1 + 0.24 * crease), x = v.x + nx * d + tx * by * 0.12 * crease, z = v.z + nz * d + tz * by * 0.12 * crease, y = v.y + (v.y > 0.55 && !side ? C * 0.3 * k * Math.sin(Math.PI * q) * (0.6 + 0.4 * crease) : -by * 0.12);
+        _dw.fromArray(part.orig, i * 3).applyMatrix4(m); if (Math.hypot(x - _dw.x, z - _dw.z) > most) continue;
+        v.set(x, y, z).applyMatrix4(m.back); pos.setXYZ(i, v.x, v.y, v.z); moved = true;
       }
-      if (moved) { pos.needsUpdate = true; part.mesh.geometry.computeVertexNormals(); }
+      if (moved) { pos.needsUpdate = true; if (g.attributes.normal === part.whole.attributes.normal) g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(pos.count * 3), 3)); this._creased(part, g); part.mesh.geometry = g; }
     }
-    if (strength > 0.45 && localZ > 1.2) this.lightsBroken[localX > 0 ? 0 : 1] = true;
+    if (C > 0.13 && localZ > 1.2 && top > 0.6) { if (half > 2) this.lightsBroken = [true, true]; else this.lightsBroken[localX > 0 ? 0 : 1] = true; }
+  }
+  // a burst tyre: what's outside its rim sunk onto it, all round, and spread a little (and as it was, mended)
+  _burst(w, on) {
+    if (!!w.burst === on) return; w.burst = on; const g = this.group; g.updateWorldMatrix(true, true); const inv = new THREE.Matrix4().copy(w.spin.matrixWorld).invert(), m = new THREE.Matrix4(), v = _dv;
+    for (const root of w.lods ? w.lods.map((l) => l[0]) : [w.spin]) root?.traverse((o) => {
+      if (!o.isMesh) return; if (!on) { if (o.userData.whole) { o.geometry.dispose(); o.geometry = o.userData.whole; delete o.userData.whole; } return; }
+      m.multiplyMatrices(inv, o.matrixWorld); const back = m.clone().invert(), G = o.geometry.clone(), p = G.attributes.position = o.geometry.attributes.position.clone(), rim = w.r * 0.74, k = 1 - 0.04 / (w.r - rim); let any = false;
+      for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m); const r = Math.hypot(v.y, v.z); if (r <= rim) continue; const q = (rim + (r - rim) * k) / r; v.y *= q; v.z *= q; v.x *= 1.12; v.applyMatrix4(back); p.setXYZ(i, v.x, v.y, v.z); any = true; }
+      if (any) { o.userData.whole = o.geometry; o.geometry = G; } else G.dispose();
+    });
+  }
+  // the normals of what's been moved: turned as the metal round each point turned, so what's smooth stays smooth and an edge an edge
+  // (worked out afresh, every point split at a seam of the picture showed as a facet)
+  _creased(part, g) {
+    const P = g.attributes.position, N0 = part.whole.attributes.normal, N = g.attributes.normal, n = P.count; if (!N0) { g.computeVertexNormals(); return; }
+    const I = g.index, A = part._fa ||= new Float32Array(n * 3), B = new Float32Array(n * 3), O = part.orig, Q = P.array, face = (S, D) => { D.fill(0); const m = I ? I.count : n; for (let k = 0; k + 2 < m; k += 3) { const a = (I ? I.getX(k) : k) * 3, b = (I ? I.getX(k + 1) : k + 1) * 3, c = (I ? I.getX(k + 2) : k + 2) * 3, ux = S[b] - S[a], uy = S[b + 1] - S[a + 1], uz = S[b + 2] - S[a + 2], vx = S[c] - S[a], vy = S[c + 1] - S[a + 1], vz = S[c + 2] - S[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; for (const q of [a, b, c]) { D[q] += x; D[q + 1] += y; D[q + 2] += z; } } };
+    if (!part._fd) { face(O, A); part._fd = true; } face(Q, B); const q = _dq, a = _dv, b = _dw, v = _du;
+    for (let i = 0; i < n; i++) { a.fromArray(A, i * 3); b.fromArray(B, i * 3); v.fromBufferAttribute(N0, i); if (a.lengthSq() > 1e-16 && b.lengthSq() > 1e-16) { q.setFromUnitVectors(a.normalize(), b.normalize()); v.applyQuaternion(q); } N.setXYZ(i, v.x, v.y, v.z); }
+    N.needsUpdate = true;
   }
   repair() {
-    for (const part of this.bodyParts || []) {
-      const pos = part.mesh.geometry.attributes.position;
-      pos.array.set(part.orig); pos.needsUpdate = true; part.mesh.geometry.computeVertexNormals();
-    }
+    for (const part of this.bodyParts || []) { part.mesh.geometry = part.whole; part.own.dispose(); } this.bodyParts = null;
     this.lightsBroken = [false, false];
     this.setDamageLook(0);
   }
@@ -1121,7 +1163,7 @@ export class VehicleRenderer {
   dispose() {
     this.rider?.dispose();
     this.group.removeFromParent();
-    for (const part of this.bodyParts || []) part.mesh.geometry.dispose();
+    for (const part of this.bodyParts || []) part.own.dispose();
     // and the rest of its own: the headlight beam, exhaust flames, shadow blob (its canvas too), tyre shadows, light
     // bar, the rims' and tyres' paints - left on the GPU for every police car, responder, rival or story car gone.
     // Not what's shared: the library model's shapes, paints and pictures, and the module's own

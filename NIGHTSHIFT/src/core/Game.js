@@ -438,7 +438,7 @@ export class Game {
         this.audio.playEvent('collision', { intensity: clamp(e.impact / 20, 0, 1), type: 'traffic', position: { x: e.x, y: 0.5, z: e.z } });
         this.camCtl.addShake(clamp(e.impact / 25, 0, 0.8));
         this.input.rumble(0.8, 0.5, 200);
-        this._dentPlayer(e.x, e.z, clamp(e.impact / 25, 0, 1));
+        this._dentPlayer(e.x, e.z, clamp(e.impact / 25, 0, 1), { nx: e.nx, nz: e.nz, speed: e.impact * 0.7, half: 0.8 });
         if (e.impact > 6) this.progress.chain.crash();
         // a real smash, not a scrape, and the player's doing (not a car that ran into them)
         if (e.impact > 13 && this._atFault(s, e.car.x, e.car.z, e.car.v * Math.sin(e.car.yaw), e.car.v * Math.cos(e.car.yaw))) this.police.reportInfraction('hitCivilian', 1, 45);
@@ -561,12 +561,14 @@ export class Game {
     addEventListener('keydown', unlock, { once: false });
   }
 
-  _dentPlayer(wx, wz, strength) {
+  // (H: nx, nz: which way it was pushed, in the world; speed: how fast, m/s; half: how wide what it hit is; low: its top)
+  _dentPlayer(wx, wz, strength, H = null) {
     const s = this.player.state;
     const dx = wx - s.x, dz = wz - s.z;
     const c = Math.cos(s.yaw), sn = Math.sin(s.yaw);
     const lx = dx * c - dz * sn, lz = dx * sn + dz * c; // world -> car local (x left, z fwd)
-    this.player.renderer.dent(lx, lz, strength);
+    if (H && (H.nx || H.nz)) { const nx = H.nx * c - H.nz * sn, nz = H.nx * sn + H.nz * c; H = { ...H, nx, nz }; } else if (H) { H = { ...H }; delete H.nx; delete H.nz; }
+    this.player.renderer.dent(lx, lz, strength, H);
     this.player.renderer.setDamageLook(s.damage);
     this.fx2.damageFlash = Math.max(this.fx2.damageFlash, strength * 0.6);
   }
@@ -1113,7 +1115,7 @@ export class Game {
           this.fx.impact(hit.x, 0.7, hit.z, hit.nx, hit.nz, clamp(hit.impact / 20, 0, 1));
           this.audio.playEvent('collision', { intensity: clamp(hit.impact / 20, 0, 1), type: 'heavy', position: { x: hit.x, y: 0.5, z: hit.z } });
           this.camCtl.addShake(clamp(hit.impact / 25, 0, 0.7));
-          this._dentPlayer(hit.x, hit.z, clamp(hit.impact / 25, 0, 1));
+          this._dentPlayer(hit.x, hit.z, clamp(hit.impact / 25, 0, 1), { nx: hit.nx, nz: hit.nz, speed: hit.impact * 0.6, half: 0.8 });
           // a light bump (in a queue, parking) gets a warning; a second within 20 s, or a real hit, a pursuit
           // (the police car drove into the player: its fault, an apology, nothing more)
           const vs2 = v.physics?.s || v.state;
@@ -1343,9 +1345,19 @@ export class Game {
         this.fx.impact(e.x, 0.6, e.z, e.nx, e.nz, e.intensity, s.vx, s.vz);
         this.camCtl.addShake(e.intensity * 0.8);
         this.input.rumble(e.intensity, e.intensity, 150);
-        if (e.intensity > 0.15) this._dentPlayer(e.x, e.z, e.intensity);
+        if (e.speed > 2.6) this._dentPlayer(e.x, e.z, e.intensity, { nx: e.nx, nz: e.nz, speed: e.speed, half: e.kind === 'pole' || e.kind === 'tree' ? 0.18 : 9, low: e.low });
         if (e.intensity > 0.3) this.progress.chain.crash();
         if (e.speed > 6.5) this._bikeCrash(); // ~23 km/h into something solid
+      } else if (e.type === 'kerb') {
+        // a wheel into a kerb's edge: a knock through the car, sparks off the rim, a bang when the tyre goes
+        if (e.speed < 1.2) continue; const k = e.intensity;
+        this.audio.playEvent(e.did === 'flat' || e.did === 'broken' ? 'collision' : 'landing', { intensity: clamp(0.15 + k, 0, 1), type: e.did ? 'heavy' : 'light', position: { x: e.x, y: 0.3, z: e.z } });
+        this.camCtl.addShake(k * 0.7); this.input.rumble(k, k * 0.6, 120); if (e.speed > 4.5) this.fx.impact(e.x, 0.12, e.z, e.nx, e.nz, k * 0.6, s.vx, s.vz);
+        if (e.did === 'flat') this.ui.toast('TYRE BURST', 'err', 2.2); else if (e.did === 'broken') this.ui.toast('WHEEL BROKEN', 'err', 2.2);
+        if (e.speed > 9) this._bikeCrash();
+      } else if (e.type === 'scrape') {
+        if (!(this.scrapeT > 0)) this.audio.playEvent('collision', { intensity: 0.12, type: 'light', position: { x: e.x, y: 0.2, z: e.z } });
+        this.scrapeT = 0.22; this.scrapeSpeed = e.speed; this.fx.impact(e.x, 0.05, e.z, 0, 0, 0.12, s.vx, s.vz);
       }
     }
     void dt;
