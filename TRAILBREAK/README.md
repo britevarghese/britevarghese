@@ -61,7 +61,7 @@ Barlow Condensed.
   paint. Its name, what kind of ground it is and a word of advice are on the left, with the other worlds small beneath; on
   the right Drive (a room for your friends), the room code, Quick match and Drive alone; along the top Regions, Trucks and
   Garage, your money and your name; under the truck its paint and its driver.
-- **Regions:** the twelve worlds as twelve pictures. Pick one and under it are what it is like, how many maps, kilometres
+- **Regions:** the thirteen worlds as thirteen pictures. Pick one and under it are what it is like, how many maps, kilometres
   of track and races it has, its hardest grade, what to fit, and a photograph of each of its maps (in Kaadu and Ngurumo, of the
   animals too). The arrow keys go from one to the next, Esc goes back. (`src/ui/Regions.js`; the photographs are taken by
   `tools/regionpics.cjs` from the list in `tools/regionpics.json`, so a map that changes can have its picture taken again.)
@@ -113,7 +113,7 @@ server, so it plays offline and keeps its saves between launches.
    Resume goes back.
 
 **One file, and all of it is on your PC.** `TRAILBREAK-Setup-…exe` is the only file there is to download. It holds the whole game: every truck, sound and picture, the people's minds, and all
-32 maps ready built (`tools/maps.mjs` builds them where the installer is made; some 815 MB on your disk). Before 0.1.41 the maps
+33 maps ready built (`tools/maps.mjs` builds them where the installer is made; some 925 MB on your disk). Before 0.1.41 the maps
 were the one thing that wasn't: each PC built them for itself the first time, and again after an update that changed them.
 Playing needs no internet; it is only for updates and for playing with friends elsewhere. What earlier versions had built
 and kept is cleared away.
@@ -2215,6 +2215,36 @@ rock and with a board at its foot: white, green, blue, yellow, red, black, and *
 ledges and boulders are a quarter as big again as the same grade's elsewhere, and closer together (`crawl`,
 `src/world/Obstacles.js`). Stock trucks do the first four; red wants lockers, black a crawler's build, and
 Inchworm lets up some crawlers and not others: three of the four it was proved with, the last time. Low range, 10 psi, one wheel at a time.
+
+## Cape Meridian: the highways
+
+Eight kilometres a side of tarmac (`src/world/maps/meridian.js`), for the sports cars: an original map, not one out of any other
+game. A four-lane ring of twenty-one kilometres runs from the bay's long stayed bridge up the shore, through a tunnel and two
+avalanche galleries behind the mountain, down the edge of a desert and home through the south woods; across the middle go the
+quick two-lane roads: Summit Pass and its hairpins, the arch over the Halden's gorge, Canyon Road out through the red walls, the
+Valley Road through the farms, Forest Road, the Cape Road to the lighthouse, and the climb to the observatory. The game starts at
+Meridian Motors in the harbour town. A test driver on the game's own physics takes a Corvette round the ring in 5:14 without
+touching anything; the medal times come from that driver, in that car and in an E30.
+
+- **What stands along the roads** (`src/world/Highway.js` works it out from the roads and the ground, `src/render/HighwayView.js`
+  draws it): crash barriers where the land falls away or a bend throws a car outward, the bridges' decks and parapets, the tunnel,
+  the lamps, the signs. The barriers are long flat things to the physics, not rows of posts: a car that meets one at an angle
+  slides along it and loses what the scrape costs; head on it stops.
+- **Traffic** (`src/game/Traffic.js`): ten of the game's cars, made plain (`tools/trafficcars.cjs`), nine to twenty-six at a time by
+  the graphics chosen. They keep right, keep their distance, move over for a slower one, turn off on to the side roads and wait at
+  the end of them, and pull over for a siren. One that is hit slides and spins as its weight and yours say, and stands there with its
+  hazards on.
+- **Police** (`src/game/Pursuit.js`): patrols stand on the verge every couple of kilometres. Over 130 km/h on the highway or 90 on the
+  small roads in sight of one, or into one, and it comes after you. The longer it goes on the hotter it gets, one to five stars: more
+  cars, faster ones, cars coming in ahead of you, roads blocked with a gap left in them, and from four stars spikes across the gap,
+  which flatten the tyres that cross them (Y fits the spare). They are cars on the same physics as yours, driven along the way you
+  took. Out of their sight for nine seconds (one star) to twenty-four (five) and you are away, and paid for it; stand still for
+  three seconds with one beside you and you are caught, and pay a fine. Being towed out of it counts for neither. They are on the
+  small map, red and blue.
+- **Races**: seven on the open roads, and three with the police in them from the start (Hot Coast, Hot Flats, and Wanted, all the way
+  round at four stars), where being caught ends the run.
+- Both can be turned off in the pause menu (Traffic, Police). With friends in the room the roads are empty but for you: each player's
+  game would have traffic of its own, and a friend would drive through yours.
 
 ## The open world
 

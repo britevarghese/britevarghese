@@ -160,6 +160,9 @@ class Touch {
   clear() { this.hits.length = 0; for (const r of this.rubs.values()) r.J = r.W = 0; }
 }
 
+/** Where a body meets a wall: its corners and the middles of its sides, in its half-size. */
+const WALL_POINTS = [[1, 1], [-1, 1], [1, -1], [-1, -1], [1, 0], [-1, 0], [1, 0.55], [-1, 0.55]];
+
 export class Vehicle {
   constructor(spec) {
     this.spec = spec;
@@ -1178,6 +1181,7 @@ export class Vehicle {
       }
     }
     if (ground.treesNear) this.treeContacts(ground);
+    if (ground.wallsNear) this.wallContacts(ground);
     if (this.others.length) this.otherContacts();
     if (this.hullContact > this.hullPeak) this.hullPeak = this.hullContact;   // (the frame's hardest, for the game)
     if (this.knock > this.knockPeak) this.knockPeak = this.knock;
@@ -1601,6 +1605,34 @@ export class Vehicle {
       }
       // too much for it: it goes (and stops pushing back from the next step)
       if (moment > 0 && cap < Infinity && ground.strike) ground.strike(t.i, moment, this.vel.x, this.vel.z);
+    }
+  }
+
+  /**
+   * Crash barriers and walls (world/Highway.js): long flat things a car slides along. Each corner of the body at bumper height (and the middle of each
+   * side) against the face it is on: pushed out square to it, stiffly, rubbed along it a little. (Rows of posts, as the
+   * buildings' walls are, catch a car at every post.)
+   */
+  wallContacts(ground) {
+    const p = this.pos, b = this.boxes[0], reach = b.h.z + b.h.x + 1.2, W = (this._walls ||= []); let n = 0;
+    // (looked up a hundred times a second: at 300 km/h that is under a metre)
+    if (!this._wallT || this.time - this._wallT > 0.01 || this.time < this._wallT) {
+      this._wallT = this.time || 1e-9; ground.wallsNear(p.x, p.z, reach, (...a) => { W[n++] = a; }); W.length = n;
+    }
+    if (!W.length) return;
+    const k = this.mass * 620, c = this.mass * 20;
+    for (const [x0, z0, x1, z1, y0, y1, h, kind] of W) {
+      const l = Math.hypot(x1 - x0, z1 - z0) || 1, ux = (x1 - x0) / l, uz = (z1 - z0) / l, side = (p.x - x0) * uz - (p.z - z0) * ux > 0 ? 1 : -1, nx = uz * side, nz = -ux * side;
+      for (const q of WALL_POINTS) {
+        _hl.set(b.c.x + b.h.x * q[0], b.c.y - b.h.y * 0.35, b.c.z + b.h.z * q[1]); this.toWorld(_hl, _p);
+        const s = (_p.x - x0) * ux + (_p.z - z0) * uz; if (s < 0 || s > l) continue;
+        const pen = 0.12 - ((_p.x - x0) * nx + (_p.z - z0) * nz), foot = y0 + (y1 - y0) * s / l; if (pen <= 0 || pen > 1.6 || _p.y > foot + h + 0.25 || _p.y < foot - 1.2) continue;
+        _n.set(nx, 0, nz); _at.copy(_p); _at.y = p.y + (_p.y - p.y) * 0.3;
+        const Fn = this.penalty(_p, _n, pen, k, c * Math.min(1, pen / 0.03), 0.16, true, _at); if (!Fn) continue;
+        this.impact = Math.max(this.impact, Fn / 3e4);
+        this.touch.at(`w${Math.round(x0)}`, kind ? 'stone' : 'car', 0, this.lastClose, Fn, this.lastSlide, _hl, this.time);
+        if (this.lastClose > 2) this.hitAt(_hl, _n, this.lastClose, `w${q[0]}${q[1]}`);
+      }
     }
   }
 

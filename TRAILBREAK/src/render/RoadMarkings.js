@@ -54,7 +54,7 @@ export class RoadMarkings {
     if (!roads.length) return;
     const pos = [], col = [], idx = [];
     // (past the map's square, where a road runs on over a seam, the height at its edge: the rest isn't drawn)
-    const E = world.half, H = (x, z) => world.terrain(Math.max(-E, Math.min(E, x)), Math.max(-E, Math.min(E, z))) + 0.035;
+    const E = world.half, H = (x, z) => world.roadTop(Math.max(-E, Math.min(E, x)), Math.max(-E, Math.min(E, z))) + 0.035;
     // one line: offset o (m, + to the right of the way it runs), half-width hw, colour, dashes (dash, gap: m) or solid,
     // over [s0, s1] of its length
     const line = (P, S, o, hw, c, dash = null, s0 = 0, s1 = Infinity) => {

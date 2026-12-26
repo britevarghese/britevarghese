@@ -592,6 +592,9 @@ export class HUD {
       if (n && n.r > 0 && (n.r < z.r - 1)) { const [nx, ny] = at(n.x, n.z); g.setLineDash([5, 4]); g.strokeStyle = 'rgba(255,255,255,0.8)'; g.lineWidth = 1.5; g.beginPath(); g.arc(nx, ny, n.r * scale, 0, TAU); g.stroke(); g.setLineDash([]); }
       g.restore();
     }
+    // the police about: a blue light, red and blue in turn while they are after you; spikes and roadblocks
+    for (const p of mode?.police || []) put(p.x, p.z, (px, py) => { const f = p.on && performance.now() % 500 < 250; g.fillStyle = f ? '#ff3b30' : '#3f7dff'; g.strokeStyle = '#fff'; g.lineWidth = 1.2; g.beginPath(); g.arc(px, py, p.on ? 5 : 4, 0, TAU); g.fill(); g.stroke(); });
+    for (const p of mode?.spikes || []) put(p.x, p.z, (px, py) => { g.strokeStyle = '#ff5a3a'; g.lineWidth = 3; g.beginPath(); g.moveTo(px - 5, py - 5); g.lineTo(px + 5, py + 5); g.moveTo(px + 5, py - 5); g.lineTo(px - 5, py + 5); g.stroke(); });
     if (mode?.hill) put(mode.hill.x, mode.hill.z, (px, py, edge) => { g.strokeStyle = '#ffc04a'; g.lineWidth = 3; g.beginPath(); g.arc(px, py, edge ? 6 : Math.max(5, mode.hill.r * scale), 0, TAU); g.stroke(); });
     // event start lines (flags), and the next gate of a run
     for (const e of this.eventMarks?.starts || []) put(e.x, e.z, (px, py, edge) => { if (!edge) flag(g, px, py, 1); });

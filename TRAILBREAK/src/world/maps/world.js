@@ -36,6 +36,7 @@ import { SLACK_REGIONS, SLACK_DEF } from './slackwater.js';
 import { GOLIATH_REGIONS, GOLIATH_DEF } from './goliath.js';
 import { NGURUMO_REGIONS, NGURUMO_DEF } from './ngurumo.js';
 import { INCHWORM_REGIONS, INCHWORM_DEF } from './inchworm.js';
+import { MERIDIAN_REGIONS, MERIDIAN_DEF } from './meridian.js';
 
 export { seamPairs };
 
@@ -441,12 +442,12 @@ const ROAD_REGIONS = [
 // (each one's trails with how hard they are, world/maps/grades.js: their obstacles)
 for (const R of ROAD_REGIONS) R.map = rated(R.id, R.map);
 for (const R of WILD_REGIONS) R.map = rated(R.id, R.map);
-for (const R of [...ULTRA_REGIONS, ...FROST_REGIONS, ...DUNES_REGIONS, ...KAADU_REGIONS, ...NORBU_REGIONS, ...CINDER_REGIONS, ...SLACK_REGIONS, ...GOLIATH_REGIONS, ...NGURUMO_REGIONS, ...INCHWORM_REGIONS]) R.map = rated(R.id, R.map);
+for (const R of [...ULTRA_REGIONS, ...FROST_REGIONS, ...DUNES_REGIONS, ...KAADU_REGIONS, ...NORBU_REGIONS, ...CINDER_REGIONS, ...SLACK_REGIONS, ...GOLIATH_REGIONS, ...NGURUMO_REGIONS, ...INCHWORM_REGIONS, ...MERIDIAN_REGIONS]) R.map = rated(R.id, R.map);
 /**
  * The game's worlds, each its maps: the Wilds (world/maps/wilds.js), all off-road, where everyone starts; Ultra Pro
  * (world/maps/ultra.js), the hardest; and the road world here, from the coast to the snow. One is driven at a time, picked in the lobby (useWorld): REGIONS is its maps.
  */
-export const WORLDS = { wilds: WILD_REGIONS, ultra: ULTRA_REGIONS, frost: FROST_REGIONS, dunes: DUNES_REGIONS, kaadu_forest: KAADU_REGIONS, himal: NORBU_REGIONS, volcano: CINDER_REGIONS, tidal: SLACK_REGIONS, mine: GOLIATH_REGIONS, savanna: NGURUMO_REGIONS, crawl: INCHWORM_REGIONS, world: ROAD_REGIONS };
+export const WORLDS = { wilds: WILD_REGIONS, ultra: ULTRA_REGIONS, frost: FROST_REGIONS, dunes: DUNES_REGIONS, kaadu_forest: KAADU_REGIONS, himal: NORBU_REGIONS, volcano: CINDER_REGIONS, tidal: SLACK_REGIONS, mine: GOLIATH_REGIONS, savanna: NGURUMO_REGIONS, crawl: INCHWORM_REGIONS, highway: MERIDIAN_REGIONS, world: ROAD_REGIONS };
 export let REGIONS = ROAD_REGIONS;
 /** Take up a world (its id): REGIONS and all that is worked out from it are that world's from here on. */
 export function useWorld(id) { if (WORLDS[id]) REGIONS = WORLDS[id]; return REGIONS; }
@@ -485,4 +486,4 @@ export const WORLD = {
 };
 
 /** The worlds to drive, by id, the first the one everyone starts in. */
-export const WORLD_DEFS = { wilds: WILDS, ultra: ULTRA, frost: FROST, dunes: DUNES, kaadu_forest: KAADU_DEF, himal: NORBU_DEF, volcano: CINDER_DEF, tidal: SLACK_DEF, mine: GOLIATH_DEF, savanna: NGURUMO_DEF, crawl: INCHWORM_DEF, world: WORLD };
+export const WORLD_DEFS = { wilds: WILDS, ultra: ULTRA, frost: FROST, dunes: DUNES, kaadu_forest: KAADU_DEF, himal: NORBU_DEF, volcano: CINDER_DEF, tidal: SLACK_DEF, mine: GOLIATH_DEF, savanna: NGURUMO_DEF, crawl: INCHWORM_DEF, highway: MERIDIAN_DEF, world: WORLD };

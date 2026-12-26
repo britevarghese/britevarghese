@@ -118,7 +118,7 @@ export function racesFor(world) {
         gates.push({ x: p.x, z: p.z, r, near: r, dir: dirAt(m, s), lap, cp: c, finish: c === cps + 1 });
       }
     }
-    for (const g of gates) g.y = world.terrain(g.x, g.z);
+    for (const g of gates) g.y = world.roadTop ? world.roadTop(g.x, g.z) : world.terrain(g.x, g.z);
     // the start: a circuit's grid just behind its line; a rally's at its first point, facing down the course
     const d0 = dirAt(m, 0);
     const start = spec.kind === 'circuit'

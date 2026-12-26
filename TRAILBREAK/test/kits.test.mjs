@@ -14,7 +14,7 @@ import { placeOf } from '../src/game/Jobs.js';
 const e = (id) => ({ id });
 
 test('every race, delivery and King of the Hill of the off-road worlds has been measured', () => {
-  const ids = Object.keys(WORLDS).filter((w) => w !== 'world').flatMap((w) => [...(WORLD_DEFS[w].races || []), ...WORLDS[w].flatMap((r) => [...(r.map.races || []), ...(r.map.events || [])])].map((r) => r.id).concat(jobsIn(w).map((j) => j.id), WORLDS[w].filter((r) => r.map.modes?.hill).map((r) => `kingofhill-${r.id}`)));
+  const ids = Object.keys(WORLDS).filter((w) => w !== 'world' && w !== 'highway').flatMap((w) => [...(WORLD_DEFS[w].races || []), ...WORLDS[w].flatMap((r) => [...(r.map.races || []), ...(r.map.events || [])])].map((r) => r.id).concat(jobsIn(w).map((j) => j.id), WORLDS[w].filter((r) => r.map.modes?.hill).map((r) => `kingofhill-${r.id}`)));
   assert.deepEqual(ids.filter((id) => !NEEDS.has(id)), []);
   assert.deepEqual([...NEEDS.keys()].filter((id) => !ids.includes(id)), [], 'and nothing is left of what is gone');
 });

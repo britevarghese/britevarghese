@@ -25,7 +25,8 @@ export async function buildMap(id, dir) {
   const read = (n) => { const b = fs.readFileSync(path.join(dir, `${n}.world`)); return unpackMap(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
   const d = await generateRegionWith(id, seamsFor(id, new Map(needs(id).map((n) => [n, read(n)]))), { yieldEvery: 1e9 }), R = regionById(id);
   await R.map.load?.();
-  d.roadside = new World({ ...d, map: R.map, farHeight: landform(R.map).farHeight }).roadside;
+  const W = new World({ ...d, map: R.map, farHeight: landform(R.map).farHeight });
+  d.roadside = W.roadside; if (W.highway) d.highway = W.highway;
   delete d.map; delete d.farHeight;
   const parts = packMap(d), file = path.join(dir, `${id}.world`), f = fs.openSync(`${file}.part`, 'w'); let size = 0;
   for (const p of parts) { fs.writeSync(f, p); size += p.length; }

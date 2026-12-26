@@ -154,6 +154,7 @@ function paintMaterial(hex, uniforms) {
     sh.uniforms.uCabin = uniforms.uCabin; sh.uniforms.uCabinTo = uniforms.uCabinTo;
     sh.uniforms.uDust = uniforms.uDust;
     sh.uniforms.uDustTint = { value: DUST_TINT };
+    if (uniforms.uLivery) { sh.uniforms.uLivery = uniforms.uLivery; sh.uniforms.uLiveryBox = uniforms.uLiveryBox; }
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vLocal;\nvarying vec3 vLocalN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLocal = position;\nvLocalN = normal;');
@@ -170,6 +171,10 @@ uniform vec3 uCabinTo;     // (its middle, at the driver's eyes)
 varying vec3 vLocalN;
 uniform float uDust;
 uniform vec3 uDustTint;
+#ifdef POLICE
+uniform sampler2D uLivery;
+uniform vec4 uLiveryBox;   // half its length, the foot and the top of its words, where its driver sits
+#endif
 float gMud = 0.0;
 float gDust = 0.0;
 float gLined = 0.0;
@@ -178,6 +183,13 @@ float dn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(dh(i), dh(i + vec3(1,0,0)), f.x), mix(dh(i + vec3(0,1,0)), dh(i + vec3(1,1,0)), f.x), f.y),
              mix(mix(dh(i + vec3(0,0,1)), dh(i + vec3(1,0,1)), f.x), mix(dh(i + vec3(0,1,1)), dh(i + vec3(1,1,1)), f.x), f.y), f.z); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
+#ifdef POLICE
+  // a patrol car's paint (render/Livery.js): its sides from the sheet, whichever side read from nose to tail or back; its bonnet and
+  // boot dark, its roof white
+  { float s = vLocalN.x > 0.0 ? 0.5 - vLocal.z / (2.0 * uLiveryBox.x) : 0.5 + vLocal.z / (2.0 * uLiveryBox.x); vec2 u = vec2(clamp(s, 0.002, 0.998), clamp((vLocal.y - uLiveryBox.y) / (uLiveryBox.z - uLiveryBox.y), 0.01, 0.99));
+    vec3 c = texture2D(uLivery, u).rgb, topC = vLocal.z > uLiveryBox.w + 0.75 || vLocal.z < uLiveryBox.w - 1.35 ? vec3(0.005, 0.016, 0.068) : vec3(0.85, 0.88, 0.9);
+    diffuseColor.rgb = mix(topC, c, smoothstep(0.35, 0.6, abs(vLocalN.x))); }
+#endif
 {
   // mud thrown up by the tyres: in a fan round each wheel arch, longest behind it, and thick along the sills and low
   // at the ends; in splashes with crisp edges (it is mud, not a shadow), running down where it is wet; above it,

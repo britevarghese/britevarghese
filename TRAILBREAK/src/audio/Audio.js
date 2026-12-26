@@ -611,6 +611,29 @@ export class Audio {
     for (const hz of [147, 185, 220]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz; o.connect(f); o.start(t); o.stop(t + 1.7); }
   }
 
+  /** Sirens: up to three of them ({ id, d: m off, dx, dz: the way to it, v: m/s it comes nearer }), each wailing on its own, higher as it comes and lower as it goes; yelping close by. */
+  sirens(list, camera) {
+    const ctx = this.ctx; if (!ctx) return; const t = ctx.currentTime, S = (this._sirens ||= []);
+    while (S.length < Math.min(3, list.length)) { const o = ctx.createOscillator(), q = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain(), p = ctx.createStereoPanner(); o.type = 'sawtooth'; q.type = 'square'; f.type = 'bandpass'; f.Q.value = 0.8; g.gain.value = 0; const qg = ctx.createGain(); qg.gain.value = 0.25; o.connect(f); q.connect(qg).connect(f); f.connect(g).connect(p).connect(this.master); o.start(); q.start(); S.push({ o, q, f, g, p }); }
+    const right = camera ? camera.matrixWorld.elements : null;
+    S.forEach((s, i) => {
+      const L = list[i]; if (!L) { s.g.gain.setTargetAtTime(0, t, 0.08); return; } const near = L.d < 45, T = near ? 0.36 : 4.4, a = ((t + L.id * 1.37) % T) / T, up = near ? (a < 0.6 ? a / 0.6 : 1 - (a - 0.6) / 0.4) : a < 0.42 ? a / 0.42 : 1 - (a - 0.42) / 0.58, hz = (620 + 820 * up * (2 - up)) * (343 / (343 - Math.max(-90, Math.min(90, L.v))));
+      s.o.frequency.setTargetAtTime(hz, t, 0.012); s.q.frequency.setTargetAtTime(hz * 1.005, t, 0.012); s.f.frequency.setTargetAtTime(700 + 2600 / (1 + L.d / 60), t, 0.05); s.g.gain.setTargetAtTime((this.cab ? 0.1 : 0.17) / (1 + (L.d / 26) ** 1.3), t, 0.06); s.p.pan.setTargetAtTime(right ? Math.max(-0.8, Math.min(0.8, L.dx * right[0] + L.dz * right[2])) : 0, t, 0.08);
+    });
+  }
+
+  /** Cars going by: up to three ({ d, dx, dz, v as sirens', s: how fast it goes, big: a lorry }): their tyres and the air they push, higher coming than going. */
+  passing(list, camera) {
+    const ctx = this.ctx; if (!ctx) return; const t = ctx.currentTime, S = (this._passing ||= []);
+    while (S.length < Math.min(3, list.length)) { const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), o = ctx.createOscillator(), og = ctx.createGain(), g = ctx.createGain(), p = ctx.createStereoPanner(); n.buffer = this.pink; n.loop = true; f.type = 'bandpass'; f.Q.value = 0.6; o.type = 'triangle'; og.gain.value = 0.16; g.gain.value = 0; n.connect(f).connect(g); o.connect(og).connect(g); g.connect(p).connect(this.master); n.start(t, Math.random() * 2); o.start(); S.push({ n, f, o, g, p }); }
+    const right = camera ? camera.matrixWorld.elements : null;
+    S.forEach((s, i) => {
+      const L = list[i]; if (!L) { s.g.gain.setTargetAtTime(0, t, 0.1); return; } const k = 343 / (343 - Math.max(-90, Math.min(90, L.v))), go = Math.min(1, L.s / 30);
+      s.f.frequency.setTargetAtTime((L.big ? 420 : 760) * (0.6 + 0.6 * go) * k, t, 0.05); s.n.playbackRate.setTargetAtTime(0.85 * k, t, 0.05); s.o.frequency.setTargetAtTime((L.big ? 58 : 92) * (0.7 + 0.5 * go) * k, t, 0.05);
+      s.g.gain.setTargetAtTime((this.cab ? 0.35 : 0.6) * (0.12 + 0.88 * go * go) * (L.big ? 1.5 : 1) / (1 + (L.d / 7) ** 2), t, 0.05); s.p.pan.setTargetAtTime(right ? Math.max(-0.9, Math.min(0.9, L.dx * right[0] + L.dz * right[2])) : 0, t, 0.06);
+    });
+  }
+
   /** Thunder from d metres off: near, a crack and then the roll; far, only the roll, low and long. */
   thunder(d) {
     const ctx = this.ctx; if (!ctx) return; const t = ctx.currentTime, near = Math.max(0, 1 - d / 900), vol = Math.min(1, 520 / (d + 260));

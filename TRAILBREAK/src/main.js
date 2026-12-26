@@ -456,6 +456,8 @@ async function start() {
   game.noRender = true;
   for (let i = 0; i < 6; i++) { game.frame(0.016); await new Promise((r) => setTimeout(r)); }   // (each pass builds the next finer ground)
   game.noRender = false;
+  // (the cars of a highway map's traffic, and its police: core/Highways.js)
+  if (game.highways) { setLoad(0.955, 'Putting the traffic on the roads'); await game.highways.ready().catch((e) => console.warn('traffic', e)); }
   // (and one of each kind of drawing that otherwise first turns up in the middle of play: render/Kinds.js)
   const specks = kinds(game.model.root.position); renderer.scene.add(specks);
   setLoad(0.96, 'Warming up the shaders');
@@ -484,7 +486,8 @@ async function start() {
     : net.public ? `Quick match in ${M.name}: ${others ? `${others} other driver${others > 1 ? 's' : ''} here` : 'you are the first here: others looking for a game will join you'}. Enter to chat`
     : `Room ${net.room} (${M.name}): press Esc for the invite link`, false, 7);
   if (otherMap) hud.toast(`Room ${net.room} was opened on ${M.name}, so you drive it here. For ${MAPS[otherMap].name}, leave the room code empty.`, false, 9);
-  if (open) hud.toast(`Your ${(TRUCKS[settings.truck] || TRUCKS.ranger).name} starts at ${world.map.spawn.name}. Fast travel to the other bases, the rocky hills and your friends: M, then T`, false, 9);
+  if (world.def.traffic) hud.toast(`Your ${(TRUCKS[settings.truck] || TRUCKS.ranger).name} is at ${world.map.spawn.name}. The highway is up the road; over 130 on it, a patrol that sees you comes after you`, false, 9);
+  else if (open) hud.toast(`Your ${(TRUCKS[settings.truck] || TRUCKS.ranger).name} starts at ${world.map.spawn.name}. Fast travel to the other bases, the rocky hills and your friends: M, then T`, false, 9);
   hud.toast('Find the survey beacons: follow the orange light beams', false, 6);
   if (wasReset) hud.toast(`Windows reset the graphics card, so this start is a gentler one: ${autoQuality} graphics. If it happens again, install the card's newest driver`, true, 12);
   else if (autoQuality) hud.toast(`Graphics: ${autoQuality} to start with${autoStuck ? '' : `, and up to ${settings.quality} as this machine shows it has the room`} (Esc to change)`, false, 6);
@@ -631,6 +634,8 @@ function wireMenus(game, net) {
   };
   $('opt-folk').checked = s.folkTalk !== false;
   $('opt-wild').checked = s.wildTalk !== false;
+  $('opt-traffic').checked = s.traffic !== false; $('opt-police').checked = s.police !== false; $('highway-row').classList.toggle('hidden', !game.highways);
+  $('opt-traffic').onchange = () => { s.traffic = $('opt-traffic').checked; save(); }; $('opt-police').onchange = () => { s.police = $('opt-police').checked; if (!s.police) game.highways?.pursuit.clear(); save(); };
   $('opt-wild').onchange = () => { s.wildTalk = $('opt-wild').checked; if (game.wildlife) game.wildlife.talk = s.wildTalk; save(); };
   $('opt-folk').onchange = () => { s.folkTalk = $('opt-folk').checked; if (game.people) game.people.talk = s.folkTalk; save(); };
   $('opt-lens').checked = s.lensMud !== false;

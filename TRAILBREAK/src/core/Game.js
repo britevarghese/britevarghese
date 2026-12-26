@@ -41,6 +41,7 @@ import { ModeView } from '../render/ModeView.js';
 import { Lightning } from '../render/Lightning.js';
 import { tideAt } from '../world/Tide.js';
 import { windowGlow } from '../render/Builder.js';
+import { Highways } from './Highways.js';
 import { CampLights } from '../render/CampLights.js';
 import { burn, yardQuality } from '../render/Yard.js';
 import { seeThrough } from '../render/Vegetation.js';
@@ -162,6 +163,8 @@ export class Game {
       } else if (this.probeHid) { for (const o of this.probeHid) o.visible = true; this.probeHid = null; }
     };
     this.cam = new CameraRig(this.renderer.camera, this.world);
+    // (a highway map's traffic and police: core/Highways.js)
+    this.highways = Highways.of(this, modelFor);
     if (this.career) {
       this.career.onChange = (amount, why) => this.hud.money(this.career.money, amount, why);
       this.hud.money(this.career.money);
@@ -315,7 +318,7 @@ export class Game {
   /** The party mode in play, for the maps: the zone (and where it is going) or the hill. */
   modeMarks() {
     const run = this.events.run;
-    if (!run || run.phase === 'finished') return null;
+    if (!run || run.phase === 'finished') return this.highways?.on ? this.highways.marks() : null;
     if (run.event.kind === 'zone') return { zone: run.zone };
     if (run.event.kind === 'hill') return { hill: run.event.hill };
     return null;
@@ -2078,6 +2081,7 @@ export class Game {
 
     this.updateRemotes(dt);
     if (this.rides) this.timed("the people's trucks", () => this.updateRides(dt));
+    if (this.highways) this.timed('the traffic and the police', () => this.highways.update(dt));
     this.voice?.update();
     // winching a friend out: hold our own truck on the brakes (as you'd put it in park); winching to a tree, or
     // winching ourselves out of trouble on a friend's truck, roll free. A friend in trouble winching on us: hold still.
@@ -2351,6 +2355,7 @@ export class Game {
     // sound
     const remotes = [...this.remotes.values()].filter((r) => r.state).map((r) => ({ id: r.id, spec: r.spec, pos: r.model.root.position, rpm: r.state.rpm, thr: r.state.thr }));
     for (const r of this.rides?.all || []) if (r.rider && r.state !== 'there' && Math.hypot(r.x - v.pos.x, r.z - v.pos.z) < 260) remotes.push({ id: r.id, spec: r.spec, pos: r.v.pos, rpm: r.rpm, thr: r.ctrl?.throttle || 0 });
+    this.highways?.heard(remotes);
     this.audio.rainK = this.rainK; this.audio.cab = this.cam.mode === 'cab'; this.audio.wetK = this.wetK;
     this.hearRiver(dt);
     this.audio.update(dt, v, this.renderer.camera, remotes);

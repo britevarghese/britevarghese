@@ -31,6 +31,7 @@ import { DeformGrid } from '../world/Deform.js';
 import { SURFACE } from '../physics/Surfaces.js';
 import { HaulerView } from './HaulerView.js';
 import { LineMarks } from './LineMarks.js';
+import { HighwayView } from './HighwayView.js';
 import { idle } from '../core/Idle.js';
 import { Shades, shadeOf } from './LandShade.js';
 
@@ -142,6 +143,7 @@ export class RegionView {
     v.lava = M.lava ? new LavaView(W, v.group, v.landmarks.glows) : null;
     v.plumes = M.plumes?.length ? new Plumes(M.plumes, W, v.group, M.windDir) : null;
     if (M.lines) v.lines = new LineMarks(W, v.group);
+    if (W.highway) v.highway = now ? new HighwayView(W, v.group) : await HighwayView.create(W, v.group, tick);
     v.haulers = W.haulers ? new HaulerView(W.haulers, v.group, M.windDir) : null;
     await photosReady();                                              // (what they are made of: render/Photos.js)
     await tick();
@@ -306,7 +308,7 @@ export class WorldView {
     };
     this.water = { update: (camera, dt, horizon) => each((v) => v.water.update(cam(v, camera), dt, horizon)) };
     this.landmarks = {
-      update: (camera, dt) => each((v) => { const c = cam(v, camera); v.landmarks.update(c, dt); v.lava?.update(dt, renderer.dark || 0); v.plumes?.update(dt, airOf(renderer, camera)); v.haulers?.update(v.region.world.clock ?? 0, c, renderer.dark || 0, airOf(renderer, camera)?.light); if (v.breakView.group.visible) v.breakView.yard.update(c.position); }),
+      update: (camera, dt) => each((v) => { const c = cam(v, camera); v.landmarks.update(c, dt); v.highway?.update(c.position); v.lava?.update(dt, renderer.dark || 0); v.plumes?.update(dt, airOf(renderer, camera)); v.haulers?.update(v.region.world.clock ?? 0, c, renderer.dark || 0, airOf(renderer, camera)?.light); if (v.breakView.group.visible) v.breakView.yard.update(c.position); }),
       glowsNear: (x, z, r, out) => { for (const v of V) if (v.landmarks && v.away(x, z) < r) v.landmarks.glowsNear(x, z, r, out, v.region.cx, v.region.cz); return out; },
       setFound: (id, on) => {
         const R = REGIONS[Math.floor(id / BEACON_STRIDE)];

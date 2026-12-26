@@ -45,7 +45,7 @@ COUNTRY.a = { all: words('fitter hood curls hivis guard anorak clerk trader uncl
   skin: [0.8, 1], hair: words('0a0808 0c0a09 100d0b'), eyes: words('2b1608 241307 1d0f06'), beard: [0.42, 0.3, 0.1, 0.12, 0.06] };
 // (the wet hills of Black Monsoon: people from all over)
 COUNTRY.m = { ...COUNTRY.i, all: [...COUNTRY.i.all, ...words('ponytail hood dungarees fitter')], skin: [0.15, 0.85], ranger: words('guard warden patrol trader') };
-const LAND = { mudwater: 'n', timberfall: 'n', highfell: 'n', redledges: 'n', ashwood: 'n', taiga: 'n', pass: 'n', maw: 'm', redback: 'm', tailings: 'm', glasslake: 's', whitehorn: 's', sandsea: 'd', kettle: 'd', norbu: 'h', cinder: 'n', goliath: 'g', ngurumo: 'a', inchworm: 'n' };
+const LAND = { mudwater: 'n', timberfall: 'n', highfell: 'n', redledges: 'n', ashwood: 'n', taiga: 'n', pass: 'n', maw: 'm', redback: 'm', tailings: 'm', glasslake: 's', whitehorn: 's', sandsea: 'd', kettle: 'd', norbu: 'h', cinder: 'n', goliath: 'g', ngurumo: 'a', inchworm: 'n', meridian: 'n' };
 /** Which country (a letter of COUNTRY) a map is. */
 export const countryOf = (map) => LAND[map] || 'i';
 const JOBS = { ranger: 'r', mechanic: 'm', sawyer: 'w', seller: 's', picker: 'p', traveller: 't', villager: 'v', walker: 'v', waiting: 'v' }, JOB = { r: 'ranger', m: 'mechanic', w: 'sawyer', s: 'seller', p: 'picker', t: 'traveller', v: 'villager' };

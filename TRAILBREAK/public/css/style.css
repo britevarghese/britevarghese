@@ -57,6 +57,7 @@
 :root[data-world=mine] { --accent: #f2b52a; --accent-hi: #ffd777; --accent-lo: #a86c04; --glow: 235, 165, 35; --accent-grad: linear-gradient(180deg, #d0900f 0%, #9c6605 100%); }
 :root[data-world=savanna] { --accent: #e6b45c; --accent-hi: #f7d59a; --accent-lo: #94601a; --glow: 220, 160, 70; --accent-grad: linear-gradient(180deg, #b97c28 0%, #875514 100%); }
 :root[data-world=crawl] { --accent: #f07ac0; --accent-hi: #ffb0dc; --accent-lo: #9c2c70; --glow: 225, 100, 175; --accent-grad: linear-gradient(180deg, #c84695 0%, #922a68 100%); }
+:root[data-world=highway] { --accent: #4a9dff; --accent-hi: #a5ceff; --accent-lo: #1b4fa8; --glow: 60, 130, 245; --accent-grad: linear-gradient(180deg, #2f7de0 0%, #1a4fa6 100%); }
 :root[data-world=world] { --accent: #3fd0bb; --accent-hi: #8ceadc; --accent-lo: #12796b; --glow: 50, 190, 170; --accent-grad: linear-gradient(180deg, #1f9f8d 0%, #10705f 100%); }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0f14; color: var(--ink); font-family: var(--font); }
@@ -426,6 +427,18 @@ body.touch .help-keys, body.touch .help-keys ~ .fine:not(:last-of-type) { displa
   overflow: hidden; border-radius: 10px; background: linear-gradient(180deg, rgba(10, 14, 19, .82), rgba(10, 14, 19, .55)); border: 1px solid var(--line);
   mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
 }
+#hud.pursued #objective { display: none; }
+#hud.pursued #toasts { top: 150px; }
+/* the police after you (core/Highways.js): red and blue in turn, the bar how near you are to being caught, or away */
+#pursuit { position: absolute; top: 74px; left: 50%; transform: translateX(-50%); min-width: 300px; padding: 8px 16px 10px; background: rgba(8, 12, 18, .78); border-radius: 10px; border: 1px solid rgba(255, 255, 255, .14); text-align: center; pointer-events: none; }
+#pursuit .pu-top { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; font: 600 13px/1.2 var(--display); color: var(--ink-dim); }
+#pursuit .pu-what { font: 800 20px/1.1 var(--display); letter-spacing: .06em; color: #fff; }
+#pursuit .pu-stars { color: #ffc43d; letter-spacing: .08em; min-width: 74px; text-align: left; } #pursuit .pu-n { min-width: 74px; text-align: right; }
+#pursuit .pu-bar { height: 5px; margin-top: 7px; border-radius: 3px; background: rgba(255, 255, 255, .14); overflow: hidden; } #pursuit .pu-bar i { display: block; height: 100%; width: 0; background: #4aa3ff; transition: width .15s linear; }
+#pursuit[data-state=chase] { animation: pursuit 1s steps(1) infinite; } #pursuit[data-state=bust] .pu-bar i { background: #ff4a3a; } #pursuit[data-state=bust] .pu-what, #pursuit[data-state=caught] .pu-what { color: #ff6a5a; } #pursuit[data-state=away] .pu-what { color: #8fe08a; } #pursuit[data-state=away] .pu-bar i { background: #6cc76a; } #pursuit[data-state=caught] .pu-bar i { background: #ff4a3a; }
+@keyframes pursuit { 0%, 100% { border-color: rgba(255, 64, 52, .85); box-shadow: 0 0 16px rgba(255, 64, 52, .35); } 50% { border-color: rgba(64, 120, 255, .9); box-shadow: 0 0 16px rgba(64, 120, 255, .4); } }
+@media (prefers-reduced-motion: reduce) { #pursuit[data-state=chase] { animation: none; } }
+@media (max-width: 900px) { #pursuit { top: 58px; min-width: 230px; padding: 6px 12px 8px; } #pursuit .pu-what { font-size: 16px; } }
 #compass-strip { position: absolute; inset: 0; white-space: nowrap; }
 .cs-scale, .cs-marks { position: absolute; top: 0; left: 0; height: 100%; width: 0; }
 .cs-scale { will-change: transform; }

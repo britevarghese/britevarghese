@@ -47,7 +47,8 @@ self.onmessage = async ({ data: { id, seams, key, file } }) => {
       // when the map comes in (World does this once, on the data)
       const R = regionById(id);
       await R.map.load?.();
-      d.roadside = new World({ ...d, map: R.map, farHeight: landform(R.map).farHeight }).roadside;
+      const W = new World({ ...d, map: R.map, farHeight: landform(R.map).farHeight });
+      d.roadside = W.roadside; if (W.highway) d.highway = W.highway;
       delete d.map; delete d.farHeight;
       keep = true;
     }

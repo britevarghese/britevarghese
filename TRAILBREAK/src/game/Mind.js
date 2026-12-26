@@ -29,6 +29,7 @@ export const PLACES = {
   goliath: { land: 'rock', HILL: ['Tip Head', 'the East Tip', 'the Old Ramp'], BOG: ['the Sump'], SPOT: ['the shovel', 'the crusher', 'Bench Six', 'the haul road'], HOME: 'the Site Office' },
   ngurumo: { land: 'rock', FORD: ['the Crossing'], HILL: ['Simba Kopje', 'the Escarpment'], BOG: ['Black Cotton', 'the Fever Wallow'], SPOT: ['the waterhole', 'the Korongo', 'the baobabs', 'the Hide'], HOME: 'Ngurumo Camp' },
   inchworm: { land: 'rock', FORD: ['the creek'], HILL: ['the headwall', 'the big dome'], BOG: ['the Notch'], SPOT: ['the Green Line', 'the Red Line', 'the slickrock', 'the climbers\' hut'], HOME: 'Inchworm Camp' },
+  meridian: { land: 'coast', HILL: ['Summit View', 'the Observatory'], BOG: ['the lake shore'], SPOT: ['Bay Bridge', 'the lighthouse', 'the Flats', 'Halden Arch', 'the Long Straight Diner'], HOME: 'Port Meridian' },
   taiga: { land: 'wood', FORD: ['Bearwood Ford', 'Deep Ford'], HILL: ['Lookout Hill'], BOG: ['Blackwater Bog', 'the Mud Pit'], SPOT: ['the Log Landing', 'the Boulder Field'], HOME: 'Bearwood' },
   ashwood: { land: 'wood', FORD: ['Summit Ford', 'East Ford'], HILL: ['Corrie Summit', 'North Spire'], BOG: ['Cattail Bog'], SPOT: ['Mirror Lake', 'the Alder Mine', 'the Rock Garden'], HOME: 'Ashwood' },
   canyon: { land: 'rock', FORD: ['the Lal Shallows'], HILL: ['the Rim Lookout', 'the Chimneys'], BOG: ['the Mud Flats'], SPOT: ['Hidden Pool', 'Red Pool'], HOME: 'Lalghati' },

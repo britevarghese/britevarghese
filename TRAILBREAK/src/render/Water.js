@@ -90,6 +90,7 @@ uniform sampler2D uRipple;
 uniform vec4 uSilt;
 uniform float uSkyGain;
 uniform float uPeat;
+uniform float uSea;
 varying float vDepth;
 varying vec2 vFlow;
 varying float vMud;
@@ -158,7 +159,8 @@ normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz);`)
   // there it is their dark green (a pool seen across the ground was a pale sheet of the bright horizon)
   vec3 wR = reflect(normalize(vWPos - cameraPosition), wN);
   wR.y = max(wR.y, 0.015);
-  reflectedLight.indirectSpecular *= mix(vec3(0.24, 0.29, 0.2), vec3(1.0), smoothstep(0.03, 0.35, wR.y)) * uSkyGain;
+  // (the open sea has nothing round it but sky)
+  reflectedLight.indirectSpecular *= mix(mix(vec3(0.24, 0.29, 0.2), vec3(1.9, 2.0, 2.1), uSea * smoothstep(3.0, 9.0, vDepth)), vec3(1.0), smoothstep(0.03, 0.35, wR.y)) * uSkyGain;
   // (and in a canyon, a map with silt, what it mirrors low down is its red walls more than the sky, and even overhead
   // the walls round it take much of the sky: a pool in their shade stays red-brown, not a grey sheet of the sky)
   reflectedLight.indirectSpecular *= mix(vec3(1.0), uSilt.rgb / max(uSilt.r, 0.01) * 0.8, uSilt.w * (1.0 - 0.5 * smoothstep(0.05, 0.6, wR.y)));
@@ -220,7 +222,7 @@ export class Water {
   *build(world, scene) {
     const silt = world.map.water?.silt;
     const tide = this.tide = world.map.tide || null, high = tide ? tide.range / 2 : 0; this.world = world;
-    this.uniforms = { uTime: { value: 0 }, uTide: { value: 0 }, uRipple: { value: rippleTexture() }, uSkyGain: SKY_GAIN, uSilt: { value: new THREE.Vector4(...(silt || [0, 0, 0]), silt ? 1 : 0) }, uPeat: { value: world.map.water?.peat ?? 0 }, ...MIRROR };
+    this.uniforms = { uTime: { value: 0 }, uTide: { value: 0 }, uSea: { value: world.map.sea ? 1 : 0 }, uRipple: { value: rippleTexture() }, uSkyGain: SKY_GAIN, uSilt: { value: new THREE.Vector4(...(silt || [0, 0, 0]), silt ? 1 : 0) }, uPeat: { value: world.map.water?.peat ?? 0 }, ...MIRROR };
     const d = world.data, N = d.waterN, res = d.waterRes, O = d.origin, W = d.water;
     // (a map whose sea is drawn as a sheet of its own: the sea's cells left out of the water grid's mesh)
     const SL = world.map.sea?.sheet ? world.map.sea.level : null;

@@ -476,6 +476,7 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
   // is shallow); and a paved road's own: the shoulder its bed blends into the land over, and whether it is laid
   // level across (a highway's tarmac) and crosses the river on a bridge
   const tpH = [], tpW = [], tpK = [], tpX = [], tpZ = [], tpF = [], tpP = [], tpS = [], tpL = [], tpB = [], tpR = [], tpSf = [];
+  const tpA = [];                                   // (its hard shoulder, m)
   // (and whether it is on a muddy stretch of its track: M.mudTracks, with their own draws)
   const tpM = [], RT = rng(S + 347);
   // (a point every grid cell along each trail: on a big map's roads more of them than 16 bits count)
@@ -486,7 +487,9 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
   for (const [ti, tr] of M.trails.entries()) {
     const pts = trailPts[ti];
     // (a road with lanes: its width and lanes go to the renderer, for the markings)
-    trailLines.push({ name: tr.name, kind: tr.kind, points: spline(tr.points, 6), ...(tr.lanes !== undefined ? { lanes: tr.lanes, width: tr.width, ...(tr.runway ? { runway: true } : {}) } : {}), ...(tr.extend ? { extend: tr.extend } : {}), ...(tr.hard > 1 ? { hard: tr.hard } : {}) });
+    trailLines.push({ name: tr.name, kind: tr.kind, points: spline(tr.points, 6), ...(tr.lanes !== undefined ? { lanes: tr.lanes, width: tr.width, ...(tr.apron ? { apron: tr.apron } : {}), ...(tr.runway ? { runway: true } : {}) } : {}), ...(tr.extend ? { extend: tr.extend } : {}), ...(tr.hard > 1 ? { hard: tr.hard } : {}) });
+    // (a road in the air, tr.viaduct: no bed of it on the ground, world/Highway.js)
+    if (tr.viaduct) continue;
     // the trail's own grade: the ground along it, smoothed (a road more than a trail; a highway over a longer stretch,
     // tr.smooth points). A bridge's deck stands clear of the river under it.
     let hs = pts.map(([x, z]) => {
@@ -599,7 +602,7 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
       tpH.push(fh[p]); tpW.push(tr.width); tpK.push(tr.kind === 'road' ? 2 : 1); tpX.push(fp[p][0]); tpZ.push(fp[p][1]); tpF.push(tr.ford);
       tpS.push(shoulder); tpL.push(tr.level ? 1 : 0.97); tpB.push(!!tr.bridge);
       // (a road's surface: the map's, or its own: tr.surface)
-      tpR.push(tr.surface ?? M.roadSurface ?? SURFACE.GRAVEL); tpSf.push(tr.surface !== undefined); tpM.push(0); tpP.push(tr.bank || 0);
+      tpR.push(tr.surface ?? M.roadSurface ?? SURFACE.GRAVEL); tpSf.push(tr.surface !== undefined); tpM.push(0); tpP.push(tr.bank || 0); tpA.push(tr.apron || 0);
     }
     const Rr = Math.ceil((tr.width + shoulder) / RES);
     for (let p = 0; p < fp.length; p++) {
@@ -611,7 +614,8 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
           const dx = GRID_ORIGIN + i * RES - px;
           const q = Math.min(254, Math.round(Math.sqrt(dx * dx + dz * dz) * 10));
           const idx = k * N + i;
-          if (q < tD[idx]) { tD[idx] = q; tI[idx] = base + p; }
+          // (a highway's own width is its own: a side road comes up to it, not into it)
+          if (q < tD[idx] && !(M.highway && tD[idx] < 255 && tpW[tI[idx]] > 8 && !tr.highway && tD[idx] < (tpW[tI[idx]] + tpA[tI[idx]] + 0.6) * 10)) { tD[idx] = q; tI[idx] = base + p; }
         }
       }
     }
@@ -704,6 +708,15 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
   const trailW = (idx) => (tD[idx] === 255 ? 0 : tpW[tI[idx]]);
   const trailK = (idx) => (tD[idx] === 255 ? 0 : tpK[tI[idx]]);
   Object.assign(ctx, { trailD, trailW, trailK });
+  // (on a highway map a road's height between two of its points, not the nearer one's: steps of a hand at 250 km/h)
+  const between = (p, idx) => {
+    const i = idx % N, x = GRID_ORIGIN + i * RES, z = GRID_ORIGIN + (idx - i) / N * RES; let h = tpH[p], best = 1e9;
+    for (const q of [p - 1, p]) {
+      if (q < 0 || q + 1 >= tpH.length) continue; const vx = tpX[q + 1] - tpX[q], vz = tpZ[q + 1] - tpZ[q], l2 = vx * vx + vz * vz; if (l2 > 4 * RES * RES || l2 < 1e-6) continue;       // (the next road's)
+      const t = clamp(((x - tpX[q]) * vx + (z - tpZ[q]) * vz) / l2, 0, 1), d = hyp(x - tpX[q] - vx * t, z - tpZ[q] - vz * t); if (d < best) { best = d; h = tpH[q] + (tpH[q + 1] - tpH[q]) * t; }
+    }
+    return h;
+  };
   for (let idx = 0; idx < N * N; idx++) {
     if (tD[idx] === 255) continue;
     const d = tD[idx] / 10, p = tI[idx], width = tpW[p];
@@ -714,7 +727,7 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
     const worn = M.wornTracks && tpK[p] === 1;
     const sh = worn ? lerp(Math.min(3, tpS[p]), tpS[p], smoothstep(0.5, 2, Math.abs(H[idx] - tpH[p]))) : tpS[p];
     const w = d <= width ? 1 : smoothstep(width + sh, width, d);
-    let h = lerp(H[idx], tpH[p], w * tpL[p]);
+    let h = lerp(H[idx], M.highway ? between(p, idx) : tpH[p], w * tpL[p]);
     if (worn) h -= (0.1 + 0.15 * vnoise(tpX[p] / 21, tpZ[p] / 21, S + 361)) * smoothstep(width + 0.8, width * 0.6, d);
     else if (tpK[p] === 1 && d < width) h -= 0.07 * Math.exp(-(((d - 0.8) / 0.22) ** 2));       // two-track ruts
     // (deeper in the mud: a track's ruts, a road's verges)
@@ -921,7 +934,8 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
       const kept = td < tw * 0.95 && trailK(idx) === 1 && !tpSf[tI[idx]] ? G.track?.(s, sl, x, z) : undefined;
       if (kept !== undefined) s = kept;
       else if (tpP[tI[idx]] && td >= tw * 0.95 && td < tw + 4) s = SURFACE.SNOW;
-      else if (td < tw * 0.95) s = trailK(idx) === 2 || tpSf[tI[idx]] ? tpR[tI[idx]] : s === SURFACE.SNOW ? SURFACE.GRAVEL : (s === SURFACE.MUD ? SURFACE.MUD : s === SURFACE.ROCK && (sl > 0.5 || G.bedrock?.(x, z)) ? SURFACE.ROCK : SURFACE.DIRT);
+      // (a hard shoulder, tr.apron: tarmac past its edge lines)
+      else if (td < tw * 0.95 || (M.highway && tpA[tI[idx]] && td < tw + tpA[tI[idx]])) s = trailK(idx) === 2 || tpSf[tI[idx]] ? tpR[tI[idx]] : s === SURFACE.SNOW ? SURFACE.GRAVEL : (s === SURFACE.MUD ? SURFACE.MUD : s === SURFACE.ROCK && (sl > 0.5 || G.bedrock?.(x, z)) ? SURFACE.ROCK : SURFACE.DIRT);
       else if (td < tw + 1.6 && (s === SURFACE.GRASS || s === M.vergeOf) && vnoise(x / 3, z / 3, S + 78) > 0.4) s = SURFACE.DIRT;
       // (a muddy stretch: a track and its verges mud, a road's verges)
       if (td < tw + 3 && tpM[tI[idx]] && s !== SURFACE.RIVERBED && s !== SURFACE.SNOW && s !== SURFACE.ICE && s !== SURFACE.ROAD) {

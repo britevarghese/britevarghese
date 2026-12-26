@@ -15,6 +15,7 @@ import { TIDAL_BUILD, TIDAL_FOR, drawTide } from './build/tidal.js';
 import { tideAt } from '../world/Tide.js';
 import { MINE_BUILD } from './build/mine.js';
 import { BUSH_BUILD, BUSH_FOR } from './build/bush.js';
+import { HIGHWAY_BUILD, HIGHWAY_FOR } from './build/highway.js';
 import { CRAWL_BUILD } from './build/crawl.js';
 import { LightPools } from './LightPools.js';
 
@@ -87,7 +88,7 @@ function adobe(B, x, z, W, D, H, r, broken = false) {
   for (let u = -W / 2 + 0.7; u < W / 2 - 0.4; u += 0.92) for (const s of [-1, 1]) B.pole(mat.log, 0.075, 0.07, [x + u, H - 0.28, z + s * (D / 2 - 0.1)], [x + u, H - 0.3, z + s * (D / 2 + 0.34 + 0.05 * r(u * 7))], 7);
 }
 /** What a map puts up for the usual buildings, by its style (map.build). */
-const STYLE = { adobe: { station: 'mudstation', cabin: 'mudhouse' }, himal: HIMAL_FOR, field: FIELD_FOR, tidal: TIDAL_FOR, bush: BUSH_FOR };
+const STYLE = { adobe: { station: 'mudstation', cabin: 'mudhouse' }, himal: HIMAL_FOR, field: FIELD_FOR, tidal: TIDAL_FOR, bush: BUSH_FOR, highway: HIGHWAY_FOR };
 /** An earthenware jar, r its belly's radius. */
 function jar(B, x, y, z, r) {
   const g = new THREE.LatheGeometry([[0, 0], [0.55, 0], [0.9, 0.5], [1, 1.0], [0.8, 1.6], [0.42, 1.95], [0.46, 2.2], [0.36, 2.2], [0.3, 1.95]].map(([a, b]) => new THREE.Vector2(a * r, b * r)), 14); delete g.parameters;
@@ -95,7 +96,7 @@ function jar(B, x, y, z, r) {
 }
 
 const BUILD = {
-  ...HIMAL_BUILD, ...FIELD_BUILD, ...TIDAL_BUILD, ...MINE_BUILD, ...BUSH_BUILD, ...CRAWL_BUILD,
+  ...HIMAL_BUILD, ...FIELD_BUILD, ...TIDAL_BUILD, ...MINE_BUILD, ...BUSH_BUILD, ...CRAWL_BUILD, ...HIGHWAY_BUILD,
   // the ranger station: log walls on a slate footing, a deep porch on peeled posts, a green sheet roof, a stone chimney
   station(L) {
     const B = new Builder(), F = 0.42;

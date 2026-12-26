@@ -23,7 +23,7 @@ const SETTLE_MS = 6000, SETTLE_FRAMES = 12, BUDGET = 400;
   page.on('pageerror', (e) => console.log('[pageerror]', e.message));
   await page.goto(base);
   await page.evaluate(([paint, map]) => localStorage.setItem('trailbreak.settings', JSON.stringify({
-    name: 'Pictures', map, truck: 'thar', paint, hour: 16.5, weather: 'clear', fullscreen: false, quality: 'high', autoQuality: false, sound: false, wildsDefault: 1,
+    name: 'Pictures', map, truck: map === 'highway' ? 'c8' : 'thar', paint, hour: 16.5, weather: 'clear', fullscreen: false, quality: 'high', autoQuality: false, sound: false, wildsDefault: 1,
   })), [PAINT, map]);
   await page.reload();
   await page.waitForSelector('#solo', { state: 'visible', timeout: 180000 });

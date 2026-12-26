@@ -138,6 +138,13 @@ export const JOBS = [
     desc: 'Six cylinders up the valley road. The easiest money in Inchworm.' },
   { id: 'dome-diesel', title: 'Diesel for the Dome mast', from: { station: 'inchworm' }, to: { region: 'inchworm', type: 'mast' }, cargo: 'diesel', count: 1, km: 2.2,
     desc: 'One drum up the valley, then over bare slickrock and up the back of the Dome. It grips better than it looks; the drum does not.' },
+  // the highways'
+  { id: 'light-diesel', title: 'Diesel for Meridian Light', from: { station: 'meridian' }, to: { region: 'meridian', type: 'lighthouse' }, cargo: 'diesel', count: 2, km: 2.4,
+    desc: 'Two drums out along the Cape Road to the lighthouse. It turns by itself these days, but it still drinks.' },
+  { id: 'observatory-gas', title: 'Gas for the Observatory', from: { station: 'meridian' }, to: { region: 'meridian', type: 'observatory' }, cargo: 'gas', count: 6, km: 8,
+    desc: 'Six cylinders over the bridge and up Summit Pass to the people who sleep all day. Mind the hairpins.' },
+  { id: 'diner-tea', title: 'Tea for the Long Straight', from: { station: 'meridian' }, to: { region: 'meridian', type: 'diner', name: 'the Long Straight Diner' }, cargo: 'tea', count: 8, km: 6,
+    desc: 'Eight sacks across the whole of the valley to the diner on the Flats. They are down to coffee.' },
 ];
 
 /** The jobs there are in a world (its id). */

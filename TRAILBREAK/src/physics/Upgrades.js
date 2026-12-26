@@ -641,10 +641,10 @@ export const PRESETS = [
 /** A road car's ready-made builds (the off-road ones would only bottom it out). */
 export const ROAD_PRESETS = [
   { id: 'stock', name: 'Stock', desc: 'As it left the factory.', make: (b) => b },
-  { id: 'track', name: 'Track day', desc: 'Semi-slick tyres, a limited-slip diff and the engine tuned.', make: (b) => ({ ...b, tread: 4, diffs: 1, engine: 1 }) },
+  { id: 'track', for: ['highway'], name: 'Track day', desc: 'Semi-slick tyres, a limited-slip diff and the engine tuned.', make: (b) => ({ ...b, tread: 4, diffs: 1, engine: 1 }) },
   { id: 'safari', for: ['dunes', 'savanna', 'volcano', 'mine', 'wilds'], name: 'Safari', desc: 'Raised 2" on all-terrain tyres, a roof rack: a supercar for the gravel, as the 911 Dakar and the Huracán Sterrato are.', make: (b) => ({ ...b, lift: 1, tread: 0, rack: 1 }) },
   { id: 'ice', for: ['frost', 'himal'], icon: 'mountain', name: 'Ice', desc: 'Raised 2" on studded winter tyres, a limited-slip diff: a rally car for the frozen lake.', make: (b) => ({ ...b, lift: 1, tread: treadIndex('studs'), diffs: 1 }) },
-  { id: 'max', name: 'Flat out', desc: 'The strongest engine, semi-slicks and a limited-slip diff.', make: (b) => ({ ...b, tread: 4, diffs: 1, engine: 2 }) },
+  { id: 'max', for: ['highway'], name: 'Flat out', desc: 'The strongest engine, semi-slicks and a limited-slip diff.', make: (b) => ({ ...b, tread: 4, diffs: 1, engine: 2 }) },
 ];
 /** The ready-made builds for a truck (or a road car). */
 export const presetsFor = (base) => (base?.road ? ROAD_PRESETS : PRESETS);

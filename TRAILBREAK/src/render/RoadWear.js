@@ -41,15 +41,15 @@ export class RoadWear {
     const verge = (world.data.puddles || []).filter((p) => p.verge);
     const pos = [], road = [], mud = [], idx = [];
     // (past the map's square, where a road runs on over a seam, the height at its edge: the rest isn't drawn)
-    const E = world.half, H = (x, z) => world.terrain(Math.max(-E, Math.min(E, x)), Math.max(-E, Math.min(E, z))) + 0.04;
+    const E = world.half, H = (x, z) => world.roadTop(Math.max(-E, Math.min(E, x)), Math.max(-E, Math.min(E, z))) + 0.04;
     for (const r of roads) {
       yield;
       const { P, S } = roadLine(r, STEP);
       // (a runway: its length where a road has its lanes, negative)
-      const W = r.width, L = S[S.length - 1], lanes = r.runway ? -L : r.lanes;
+      const W = r.width, L = S[S.length - 1], lanes = r.runway ? -L : r.lanes, ap = r.apron || 0;
       // the mud's sources along this road: its verge puddles (on their side), and a field gate every few hundred metres
       const src = [];
-      if (!r.runway && r.lanes) {
+      if (!r.runway && r.lanes && !world.map.highway) {
         for (const p of verge) {
           let best = Infinity, bi = 0;
           for (let i = 0; i < P.length; i += 2) { const d = Math.hypot(P[i][0] - p.x, P[i][1] - p.z); if (d < best) { best = d; bi = i; } }
@@ -75,7 +75,7 @@ export class RoadWear {
         }
         return m;
       };
-      const cols = [-(W + OVER), -W, -W + 0.9, -W / 2, 0, W / 2, W - 0.9, W, W + OVER];
+      const cols = [-(W + ap + OVER), -(W + ap), -W + 0.9, -W / 2, 0, W / 2, W - 0.9, W + ap, W + ap + OVER];
       const base = pos.length / 3;
       for (let i = 0; i < P.length; i++) {
         const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)];
@@ -110,6 +110,8 @@ export class RoadWear {
     const half = world.half;
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.uHalf = { value: half };
+      // (a highway's hard shoulder, m to a m of half its width; and its edges: grit, not red earth)
+      sh.uniforms.uFast = { value: world.map.highway ? 1 : 0 };
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', `#include <common>
 attribute vec4 road;
@@ -128,6 +130,7 @@ ${SQUARE_CLIP}`)
         .replace('#include <common>', `#include <common>
 varying vec2 vSq;
 uniform float uHalf;
+uniform float uFast;
 varying vec4 vRoad;
 varying float vMud;
 varying vec3 vWPos;
@@ -147,7 +150,8 @@ vec3 pc = vec3(0.0); float pa = 0.0, pr = 0.0;
   float px = max(fwidth(s), fwidth(v));
   float fine = 1.0 - smoothstep(0.03, 0.12, px), mid = 1.0 - smoothstep(0.12, 0.5, px);
   // where the tarmac ends: a ragged, crumbling edge
-  float edge = W + (rn(w * 1.3) - 0.5) * 0.45 + (rn(w * 4.7) - 0.5) * 0.18 * mid;
+  float ap = uFast * (W > 6.0 ? 2.0 : 1.2);
+  float edge = W + ap + (rn(w * 1.3) - 0.5) * 0.45 + (rn(w * 4.7) - 0.5) * 0.18 * mid;
   float paved = 1.0 - smoothstep(edge - 0.04, edge + 0.04, av);
   // the asphalt's age: bleached pale by the sun in places, fresher and darker in others
   float tone = rf(w / 14.0);
@@ -158,9 +162,9 @@ vec3 pc = vec3(0.0); float pa = 0.0, pr = 0.0;
     // each lane's wheel paths, polished darker and smoother by the tyres, and an oil-dripped strip down its middle
     float lw = 2.0 * W / lanes;
     lp = mod(v + W, lw) - 0.5 * lw;
-    wheel = exp(-pow((abs(lp) - 0.85) / 0.36, 2.0)) * paved;
+    wheel = exp(-pow((abs(lp) - 0.85) / 0.36, 2.0)) * paved * step(av, W);
     LAY(vec3(0.004), wheel * 0.3, 0.55);
-    float oil = exp(-pow(lp / 0.3, 2.0)) * (0.45 + 0.55 * rn(vec2(s * 0.6, v * 2.0))) * paved;
+    float oil = exp(-pow(lp / 0.3, 2.0)) * (0.45 + 0.55 * rn(vec2(s * 0.6, v * 2.0))) * paved * step(av, W);
     LAY(vec3(0.003, 0.003, 0.004), oil * 0.24, 0.38);
     // repair patches: most of a lane's width of fresher, darker tar (inside the painted lines, which were put back over
     // it), its cut edges wandering a little and their seams sealed with a thin black band
@@ -185,9 +189,9 @@ vec3 pc = vec3(0.0); float pa = 0.0, pr = 0.0;
     LAY(vec3(0.002), td * streak * 0.75, 0.6);
   }
   // red earth washed and blown onto the tarmac's edge, and beyond it the crumbled edge itself
-  float dust = smoothstep(W - 1.4 - 0.6 * rn(w * 0.7), edge, av) * (0.45 + 0.55 * rn(w * 2.1));
-  LAY(vec3(0.16, 0.085, 0.045), dust * 0.55, 0.96);
-  LAY(vec3(0.11, 0.06, 0.035), (1.0 - paved) * (0.65 + 0.35 * rn(w * 3.0)), 0.97);
+  float dust = smoothstep(W + ap - 1.4 - 0.6 * rn(w * 0.7), edge, av) * (0.45 + 0.55 * rn(w * 2.1));
+  LAY(mix(vec3(0.16, 0.085, 0.045), vec3(0.13, 0.115, 0.092), uFast), dust * mix(0.55, 0.32, uFast), 0.96);
+  LAY(mix(vec3(0.11, 0.06, 0.035), vec3(0.1, 0.086, 0.066), uFast), (1.0 - paved) * (0.65 + 0.35 * rn(w * 3.0)), 0.97);
   // mud carried onto the lanes: down the wheel paths, smeared along the way the traffic goes, wet and dark at its
   // source and drying paler further on
   if (vMud > 0.02) {

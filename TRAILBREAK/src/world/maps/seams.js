@@ -106,7 +106,7 @@ export function graded(specs, own = {}) {
     prepare(c) {
       own.prepare?.(c);
       const { M, K, coarseAt, res, half } = c;
-      K.seams = M.seams || []; K.half = half; K.beds = [];
+      K.seams = M.seams || []; K.half = half; K.beds = []; K.fast = !!M.highway;
       const ground = (x, z) => onSeams(K.seams, half, x, z, coarseAt(x, z));
       for (const sp of specs) {
         const tr = M.trails.find((t) => t.name === sp.road);
@@ -128,19 +128,23 @@ export function graded(specs, own = {}) {
         const gr = sp.grade * 0.95, step = arc.map((a, i) => (i ? (a - arc[i - 1]) * gr : 0));
         const cut = limitGrade(hs, step, Math.min), fill = limitGrade(hs, step, Math.max);
         hs = hs.map((_, i) => (cut[i] + fill[i]) / 2);
-        // its ends held: everything within the grade of them
+        // (a fast road, sp.ease: the kinks where its grade begins and ends rounded over so many metres)
+        if (sp.ease) for (let pass = 0; pass < 2; pass++) { const w = Math.round(sp.ease / res), c = new Float64Array(n + 1); for (let i = 0; i < n; i++) c[i + 1] = c[i] + hs[i]; hs = hs.map((_, i) => { const q = Math.min(w, i, n - 1 - i); return (c[i + q + 1] - c[i - q]) / (2 * q + 1); }); }
+        // its ends held: everything within the grade of them (on a highway map level till it is off the road it joins, or the bridge)
         (sp.ends || []).forEach((e, j) => {
           if (!e) return;
           const ie = j ? n - 1 : 0, [ex, ez] = pts[ie];
-          let P;
+          let P, hold = 0;
           if (e === 'ground') P = ground(ex, ez);
+          else if (typeof e === 'number') { P = e; hold = 14; }                                    // (at so many metres: a bridge's end)
           else {
             const o = K.beds.find((b) => b.name === e.road);
             if (!o) return;
             let bd = Infinity;
             for (let i = 0; i < o.pts.length; i++) { const d = hyp(o.pts[i][0] - ex, o.pts[i][1] - ez); if (d < bd) { bd = d; P = o.hs[i]; } }
+            if (M.highway) hold = o.bed + 9;
           }
-          for (let i = 0; i < n; i++) { const r = gr * Math.abs(arc[i] - arc[ie]); hs[i] = clamp(hs[i], P - r, P + r); }
+          for (let i = 0; i < n; i++) { const r = gr * Math.max(0, Math.abs(arc[i] - arc[ie]) - hold); hs[i] = clamp(hs[i], P - r, P + r); }
         });
         // the corridor: each cell's distance from the line and the line's height there
         const bed = tr.width + 4, reach = bed + 90;
@@ -149,16 +153,21 @@ export function graded(specs, own = {}) {
         x0 = Math.max(-half, Math.floor((x0 - reach) / res) * res); z0 = Math.max(-half, Math.floor((z0 - reach) / res) * res);
         x1 = Math.min(half, x1 + reach); z1 = Math.min(half, z1 + reach);
         const nx = Math.round((x1 - x0) / res) + 1, nz = Math.round((z1 - z0) / res) + 1;
-        const D = new Float32Array(nx * nz).fill(1e9), P = new Float32Array(nx * nz), r = Math.ceil(reach / res);
+        const D = new Float32Array(nx * nz).fill(1e9), P = new Float32Array(nx * nz), r = Math.ceil(reach / res), at = M.highway ? new Int32Array(nx * nz) : null;
         for (let p = 0; p < n; p++) {
           const [px, pz] = pts[p], ci = Math.round((px - x0) / res), ck = Math.round((pz - z0) / res);
           for (let k = Math.max(0, ck - r); k <= Math.min(nz - 1, ck + r); k++) {
             const dz = z0 + k * res - pz;
             for (let i = Math.max(0, ci - r); i <= Math.min(nx - 1, ci + r); i++) {
               const dx = x0 + i * res - px, d = Math.sqrt(dx * dx + dz * dz), o = k * nx + i;
-              if (d < D[o]) { D[o] = d; P[o] = hs[p]; }
+              if (d < D[o]) { D[o] = d; P[o] = hs[p]; if (at) at[o] = p; }
             }
           }
+        }
+        // (on a highway map the height between two of its points, not the nearer one's: at 250 km/h the steps were a washboard)
+        if (at) for (let o = 0; o < D.length; o++) {
+          if (D[o] > bed + 6) continue; const p = at[o], cx = x0 + (o % nx) * res, cz = z0 + Math.floor(o / nx) * res; let best = 1e9;
+          for (const q of [p - 1, p]) { if (q < 0 || q >= n - 1) continue; const [ax, az] = pts[q], vx = pts[q + 1][0] - ax, vz = pts[q + 1][1] - az, t = clamp(((cx - ax) * vx + (cz - az) * vz) / (vx * vx + vz * vz || 1), 0, 1), d = hyp(cx - ax - vx * t, cz - az - vz * t); if (d < best) { best = d; P[o] = hs[q] + (hs[q + 1] - hs[q]) * t; } }
         }
         K.beds.push({ name: sp.road, pts, hs, x0, z0, nx, nz, res, D, P, bed, reach });
       }
@@ -166,6 +175,7 @@ export function graded(specs, own = {}) {
     fine(x, z, h, K) {
       if (own.fine) h = own.fine(x, z, h, K);
       if (K.seams.length) h = onSeams(K.seams, K.half, x, z, h);
+      let main = 0;                                                               // (how far this is on the first road's bed: on a highway map nothing is cut into that)
       for (const b of K.beds) {
         const i = Math.round((x - b.x0) / b.res), k = Math.round((z - b.z0) / b.res);
         if (i < 0 || k < 0 || i >= b.nx || k >= b.nz) continue;
@@ -175,6 +185,7 @@ export function graded(specs, own = {}) {
         let w = d <= b.bed ? 1 : smoothstep(b.bed + bank, b.bed, d);
         // (on a seam the neighbour's ground stands as it is: its own road is there)
         if (K.seams.length) w *= smoothstep(0, 24, seamDist(K.seams, K.half, x, z));
+        if (K.fast) { if (b === K.beds[0]) main = smoothstep(b.bed + 9, b.bed, d); else w *= 1 - main; }
         h = lerp(h, p, w);
       }
       return h;

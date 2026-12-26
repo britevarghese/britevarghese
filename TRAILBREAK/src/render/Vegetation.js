@@ -78,6 +78,12 @@ export const TREE_SETS = {
     open: { pine: 0.16, pine2: 0.16, birch: 0.12, oak: 0.06, fir: 0.1 }, near: { oak: 0.8 },
     kindOf: (t, h, r) => (t === 0 ? (r < 0.5 ? 2 : 0) : t === 1 ? 1 : t === 2 ? 5 : t === 3 ? 3 : 4),
   },
+  // the highway country (world/maps/meridian.js): pine and fir, oak and birch, palms by the sea, thorn and cactus in the desert
+  meridian: {
+    kinds: ['pine', 'fir', 'oak', 'birch', 'snag', 'coconut', 'acacia', 'thor', 'pine2'],
+    open: { pine: 0.16, pine2: 0.16, birch: 0.12, oak: 0.06, fir: 0.1, acacia: 0.06 }, near: { oak: 0.8 }, crown: { coconut: 0.86, acacia: 0.72, thor: 0.35 }, width: { coconut: 0.95 }, skip: { thor: [4] },
+    kindOf: (t, h, r) => (t === 0 && r < 0.5 ? 8 : t),
+  },
   canyon: {
     kinds: ['acacia', 'thor', 'deadtree'],
     kindOf: (t) => t,

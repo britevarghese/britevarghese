@@ -52,5 +52,7 @@
   "sight-giraffes": {"map": "ngurumo", "hour": 9, "wild": {"kind": "giraffe", "secs": 25, "m": 8, "up": 1.8, "look": 2.4, "fov": 60, "lead": "leader"}},
   "sight-zebras": {"map": "ngurumo", "hour": 9, "wild": {"kind": "zebra", "secs": 25, "m": 6.5, "up": 1.4, "look": 0.8, "fov": 48}, "crop": [0.1, 0.1, 0.9, 0.9]},
   "sight-gnu": {"map": "ngurumo", "hour": 9, "wild": {"kind": "gnu", "herd": 1, "secs": 25, "m": 6, "up": 1.4, "look": 0.8, "fov": 50}},
-  "sight-buffalo": {"map": "ngurumo", "hour": 9, "wild": {"kind": "buffalo", "secs": 25, "m": 5, "up": 1.5, "look": 1.0, "fov": 50, "lead": "male"}}
+  "sight-buffalo": {"map": "ngurumo", "hour": 9, "wild": {"kind": "buffalo", "secs": 25, "m": 5, "up": 1.5, "look": 1.0, "fov": 50, "lead": "male"}},
+  "highway": {"map": "meridian", "wide": 1, "hour": 17.2, "cam": [-2352, 905, 171, 3.2, 1.5, 48]},
+  "map-meridian": {"map": "meridian", "trail": 0, "at": 0.62, "hour": 16, "truck": "c8", "view": "chase", "back": 8, "up": 2.4}
 }

@@ -351,6 +351,9 @@ export class OpenWorld {
   }
 
   // ---------------------------------------------------------------- what stands on it
+  /** Barriers and walls within r of (x, z) (world/Highway.js): the map's they are on. */
+  wallsNear(x, z, r, fn) { const R = this.regionAt(x, z); if (R?.world.walls) R.world.walls.near(x - R.cx, z - R.cz, r, R.cx || R.cz ? (a, b, c, d, ...q) => fn(a + R.cx, b + R.cz, c + R.cx, d + R.cz, ...q) : fn); }
+
   /** Trunks and posts within r of (x, z), from every map they may be in (reuses its result objects, as World's). */
   treesNear(x, z, rad, out) {
     out.length = 0;

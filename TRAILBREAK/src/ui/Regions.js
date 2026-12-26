@@ -19,6 +19,7 @@ export const LOOK = {
   savanna: { short: 'Ngurumo', kind: 'Plains and a dry river', chips: ['Herds and lions', 'Tall grass', 'Black cotton soil', 'Thunderstorms'], fit: 'All-terrain; mud tyres when it rains',
     sights: [['lions', 'Lions', 'The Kopje pride: three cubs, and their father asleep on the warm side of the rock.'], ['giraffes', 'Giraffes', 'They see you from two kilometres off and go on chewing.'], ['zebras', 'Zebras', 'With the gnu, for the company: more eyes, more ears.'], ['gnu', 'Gnu', 'They go where it has rained, and they all go at once.'], ['buffalo', 'Buffalo', 'The old bulls do not run from anything. Nor for anything.']] },
   crawl: { short: 'Inchworm', kind: 'Granite, at walking pace', chips: ['Boulders', 'Ledges', 'Seven painted lines', 'Low range'], fit: 'Rock tyres at 10 psi, lockers, a lift' },
+  highway: { short: 'Cape Meridian', kind: 'Highways, coast to desert', chips: ['Four-lane ring', 'Traffic', 'Police pursuits', 'Mountain pass'], fit: 'A sports car; the presets Track day or Flat out' },
   world: { short: 'Coast to Snow', kind: 'Coast, hills and passes', chips: ['Roads', 'Towns', 'Ghats', 'Every kind of trail'], fit: 'Anything with wheels' },
 };
 const PICS = 'assets/ui/regions/';

@@ -13,7 +13,7 @@ export class LightPools {
     for (const q of list) {
       const b = P.length / 3; for (const r of rings) for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, x = q.x + Math.cos(a) * r * q.r, z = q.z + Math.sin(a) * r * q.r; P.push(x, world.terrain(x, z) + 0.2, z); N.push((1 - r) ** 1.4); }
       for (let k = 0; k < rings.length - 1; k++) for (let i = 0; i < n; i++) { const p = b + k * (n + 1) + i; I.push(p, p + 1, p + n + 1, p + 1, p + n + 2, p + n + 1); }
-      G.push(q.x, q.y + 14.6, q.z);
+      G.push(q.x, q.y + (q.h ?? 14.6), q.z);
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(N.flatMap((k) => soil.map((c) => c * k)), 3)); g.setIndex(I);
     this.sheet = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 })); this.sheet.renderOrder = 2; this.sheet.name = 'pools of light'; parent.add(this.sheet);

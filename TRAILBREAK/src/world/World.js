@@ -25,6 +25,7 @@
 // `breaks` for the game to draw, sound and share with the room ({ key, x, y, z, dx, dz, v, local, quiet }).
 
 import { decksOf, deckTop } from './Decks.js';
+import { layHighway, indexed, viaductTop, postsOf, Walls } from './Highway.js';
 import { Haulers } from './Haulers.js';
 import { lavaField } from './Lava.js';
 import { SURFACES, SURFACE, WET_MUD, WET_SURFACES, RIVER_ROCK, LOG_WOOD, LOG_WET, wetSurfaces } from '../physics/Surfaces.js';
@@ -136,6 +137,14 @@ export class World {
     this.landmarks = data.landmarks;
     yield;
     { const D = decksOf(data.landmarks, (x, z) => this.terrainBase(x, z)); this.decks = D.length ? D : null; }
+    // (a highway map's barriers, bridges, tunnels, lamps and signs: made with the map off the main thread, world/worldWorker.js)
+    if (this.map.highway) {
+      yield;
+      const G = this.highway = data.highway ?? layHighway(this.map, data.trails, (x, z) => this.terrainBase(x, z));
+      for (const V of G.viaducts) if (!V.at) indexed(V);
+      if (G.viaducts.length) this.viaducts = G.viaducts;
+      this.walls = new Walls(G.walls);
+    }
     this.lake = data.lake;
     this.trails = data.trails;
 
@@ -143,7 +152,7 @@ export class World {
     // each with what it takes to break (N m at its foot; Infinity: nothing does), how tall it stands, and the unit it
     // breaks with (-1: a wall's)
     yield;
-    const T = data.trees, P = data.posts, road = [];
+    const T = data.trees, P = this.highway ? [...data.posts, ...postsOf(this.highway)] : data.posts, road = [];
     for (const it of this.roadside) { road.push(placedObstacles(it, (x, z) => this.terrain(x, z))); if (road.length % 24 === 0) yield; }
     const n = T.count + P.length + road.reduce((a, l) => a + l.length, 0);
     this.ob = { x: new Float32Array(n), y: new Float32Array(n), z: new Float32Array(n), r: new Float32Array(n), cap: new Float32Array(n), top: new Float32Array(n), unit: new Int32Array(n) };
@@ -364,6 +373,7 @@ export class World {
     if (this.deformGrid.chunks.size) h -= this.deformGrid.get(x, z);
     if (this.logCells) { const t = this.logTop(x, z); if (t > h) h = t; }
     if (this.decks) { const t = deckTop(this.decks, x, z); if (t > h) h = t; }
+    if (this.viaducts) { const t = viaductTop(this.viaducts, x, z); if (t > h) h = t; }
     const b = this.boulderTop(x, z);
     if (b > h) h = b;
     if (this.props.length) { const q = this.propAt(x, z); if (q && q.top > h) h = q.top; }
@@ -399,6 +409,7 @@ export class World {
     if (this.boards.length && boardsTop(this.boards, x, z) >= this.height(x, z) - 0.005) return SURFACES[SURFACE.ROAD];
     if (this.props.length) { const q = this.propAt(x, z); if (q && q.top > this.terrain(x, z) - 0.02) return S[PROP_TYPES[q.p.type].surface]; }
     const t = this.terrain(x, z), top = this.boulderTop(x, z);
+    if (this.viaducts && viaductTop(this.viaducts, x, z) > t - 0.02) return S[SURFACE.ROAD];
     if (this.decks && deckTop(this.decks, x, z) > t - 0.02) return this.wet > 0.3 ? LOG_WET : LOG_WOOD;
     // (a log across the trail, where it stands out of the ground, or a rut dug down to it)
     if (this.logCells) { const l = this.logTop(x, z); if (l > top && l > t - this.deformGrid.get(x, z) - 0.02) return this.wet > 0.3 || this.shoreLevel(x, z) > l - 0.3 ? LOG_WET : LOG_WOOD; }
@@ -603,6 +614,7 @@ export class World {
     // (under a log the ground is carried by it: nothing presses it)
     if (this.logCells && this.logTop(x, z) > -Infinity) return 0;
     if (this.decks && deckTop(this.decks, x, z) > -Infinity) return 0;
+    if (this.viaducts && viaductTop(this.viaducts, x, z) > -Infinity) return 0;
     for (let n = 0; n < this.paints.length; n++) if (paintAt(this.paints[n], x, z)) return S[PROP_TYPES[this.paints[n].type].surface][key] || 0;
     const fx = (x - this.origin) / this.res, fz = (z - this.origin) / this.res, i = Math.floor(fx), k = Math.floor(fz), tx = fx - i, tz = fz - k;
     // (a map's deep mud, softness: its ruts the deeper, as the square root of how much softer it is; and in the rain)
@@ -718,6 +730,12 @@ export class World {
     const s = this.surfaceId(x, z);
     return s === SURFACE.MUD || s === SURFACE.RIVERBED ? out : this.worn.across(x, z, ax, az, n, step, out, this.wearAt);
   }
+
+  /** The ground, or the road carried over it (world/Highway.js): what is painted on a road lies on this. */
+  roadTop(x, z) { const t = this.terrain(x, z); return this.viaducts ? Math.max(t, viaductTop(this.viaducts, x, z)) : t; }
+
+  /** Barriers and walls within r of (x, z) (world/Highway.js Walls.near). */
+  wallsNear(x, z, r, fn) { this.walls?.near(x, z, r, fn); }
 
   /** Trunks and posts within r of (x, z) (reuses its result objects: copy what you keep). */
   treesNear(x, z, r, out) {
