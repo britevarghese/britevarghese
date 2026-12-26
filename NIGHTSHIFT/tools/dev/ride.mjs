@@ -21,7 +21,7 @@ const res = await p.evaluate(async ([minutes, seed, start, steal, car]) => {
     await G.lib.load([car]); for (let i = 0; i < 100 && !G.lib.has(car); i++) await sleep(100);
     G.save.data.currentCar = car; G.save.data.cars[car] ||= structuredClone(G.save.data.cars[G.player.carId]); G.spawnPlayer();
   }
-  const step = () => { try { G._update(1 / 30); } catch (e) { console.error(e.message); } G.input.endFrame(); };
+  const step = () => { try { G._update(1 / 30); } catch (e) { console.error(e.message + ' ' + (e.stack || '').split('\n').slice(1, 4).map((q) => q.trim().replace(/http\S*\/src/, '')).join(' < ')); } G.input.endFrame(); };
   G.police.enabled = false; G.traffic.enabled = false; G.traffic.clear();
   G.player.place(start[0], start[1], 0); W.prioritize?.([{ x: start[0], z: start[1] }]);
   let placed = false;

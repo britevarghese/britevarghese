@@ -22,7 +22,7 @@ await p.evaluate(async ([x0, z0]) => {
   const { VehicleRenderer } = await import('/src/vehicles/VehicleRenderer.js'), { CARS } = await import('/src/vehicles/VehicleCatalog.js');
   G.rm.renderer.setAnimationLoop(null); window.__real = G.rm.render.bind(G.rm); G.rm.render = () => {};
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  window.__step = (n = 1) => { for (let i = 0; i < n; i++) { try { G._update(1 / 30); } catch (e) { console.error(e.message); } G.input.endFrame(); } };
+  window.__step = (n = 1) => { for (let i = 0; i < n; i++) { try { G._update(1 / 30); } catch (e) { console.error(e.message + ' ' + (e.stack || '').split('\n').slice(1, 4).map((q) => q.trim().replace(/http\S*\/src/, '')).join(' < ')); } G.input.endFrame(); } };
   G.input.update = () => Object.assign(G.input.controls, { throttle: 0, brake: 0, steer: 0, handbrake: 1, lookX: 0, lookY: 0, lookBack: false });
   G.police.enabled = false; if (G.rivals) G.rivals.update = () => {};
   G.player.place(x0, z0, 0); W.prioritize?.([{ x: x0, z: z0 }]);

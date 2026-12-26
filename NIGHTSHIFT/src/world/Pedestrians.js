@@ -145,7 +145,7 @@ export class Pedestrians {
     // which side: away from the road; over it, the side the traffic doesn't come from first, or as they were
     const X = m.seg?.cross, sx = Math.cos(m.yaw), sz = -Math.sin(m.yaw); let s = p.handS ?? 1; if (X && !m.crossing && !m.board) s = sx * X.nx + sz * X.nz > 0 ? -1 : 1; p.handS = s; p.handK = (p.handK ?? s) + (s - (p.handK ?? s)) * Math.min(1, dt * 2.5);
     const x = m.x + sx * 0.5 * p.handK - Math.sin(m.yaw) * 0.06, z = m.z + sz * 0.5 * p.handK - Math.cos(m.yaw) * 0.06, dx = x - p.x, dz = z - p.z, l = hyp(dx, dz), v = p.x === 0 ? 1e9 : Math.min(l / Math.max(dt, 1e-3), 1.2 + l * 3.5), k = l > 1e-4 ? Math.min(1, v * dt / l) : 0;
-    p.x += dx * k; p.z += dz * k; p.kerb = p.crossing = p.board = p.walkTo = null; p.dodge = 0; p.wait = 0; p.hold = m.hold; p.seg = m.seg; p.segL = m.segL; p.per = m.per; p.t = m.t; p.dir = m.dir; if (m.seg) { const P = this._pos(p); p.ox = p.x - P[0]; p.oz = p.z - P[1]; }
+    p.x += dx * k; p.z += dz * k; p.kerb = p.crossing = p.board = p.walkTo = null; p.dodge = 0; p.wait = 0; p.hold = m.hold; if (m.seg) { p.seg = m.seg; p.segL = m.segL; p.per = m.per; p.t = m.t; p.dir = m.dir; const P = this._pos(p); p.ox = p.x - P[0]; p.oz = p.z - P[1]; }
     const sp = dt > 0 ? Math.min(3, l * k / dt) : 0; p.ledV = (p.ledV ?? sp) + (sp - (p.ledV ?? sp)) * Math.min(1, dt * 6); p.yaw = turn(p, l > 0.7 ? Math.atan2(dx, dz) : m.yaw, dt); return p.ledV;
   }
   // out of a door (door: { x, z, yaw }) and on to the road it's by. false: no way there
@@ -169,7 +169,8 @@ export class Pedestrians {
   // the way over: from where they are to their own line on the far side (from the line along the edge it's X.len; one who
   // walks a step or two back from the road stopped that much short of the far edge, twice over: in the road)
   _way(p, X) {
-    const g = p.seg, out = -((p.x - g.ax) * X.nx + (p.z - g.az) * X.nz);
+    const g = p.seg; if (!g) return null;   // (only just out of their gate: no line along the road yet)
+    const out = -((p.x - g.ax) * X.nx + (p.z - g.az) * X.nz);
     return { x: p.x, z: p.z, nx: X.nx, nz: X.nz, len: X.len + Math.max(-0.5, Math.min(3, out)) + Math.min(p.lane || 0, g.wide ?? 9), t: 0 };
   }
   // over the road from here: to the edge of it, with their friend (false: nowhere to walk on the far side)
@@ -181,7 +182,7 @@ export class Pedestrians {
     if (this.layout.pedWalkClear && !this.layout.pedWalkClear({ ax: g.ax + ox, az: g.az + oz, bx: g.bx + ox, bz: g.bz + oz })) return false;
     p.overT = this.manners.t + 45; if (p.mate) p.mate.overT = p.overT;   // (not over and back again)
     if (now) { p.crossing = this._way(p, X); return true; }
-    this.walk.toKerb(p, X); const q = p.mate; if (q && !q.kerb && !q.crossing && hyp(q.x - p.x, q.z - p.z) < 3) { if (q.seg !== p.seg && q.seg) this._onto(q, p.seg); this.walk.toKerb(q, X); q.kerb.ask = 1e9; }   // (they go when their friend goes)
+    this.walk.toKerb(p, X); const q = p.mate; if (q?.seg && !q.kerb && !q.crossing && !q.fight && !q.board && hyp(q.x - p.x, q.z - p.z) < 3) { if (q.seg !== p.seg && q.seg) this._onto(q, p.seg); this.walk.toKerb(q, X); q.kerb.ask = 1e9; }   // (they go when their friend goes)
     return true;
   }
   // at the end of their piece of the road: on along the next (else, as they always did, back the way they came)
@@ -337,7 +338,7 @@ export class Pedestrians {
   _apart(p) { const q = p.mate; p.mate = null; if (q) q.mate = null; }
   remove(p) { const i = this.peds.indexOf(p); if (i >= 0) this._gone(p, i); }
   // out of the world: their character handed back, and nobody has to look unlike them any more
-  _gone(p, i) { const c = p.goesIn && p.mate?.who.child && !p.who.child ? p.mate : null; if (c) c.goT = true;   // (in at a door, and the child with them)
+  _gone(p, i) { const c = p.mate?.who.child && !p.who.child ? p.mate : null; if (c) c.goT = true;   // (in at a door, off up the road: and the child with them, never left behind)
     this.life?.left(p); if (p.mate) this._apart(p); if (p.ring) this.manners.free(p); this._release(p); this.humans?.census.gone(p.who); this.peds.splice(i, 1); }
 
   // (into one array kept for it: a fresh one per person per frame was garbage)
@@ -475,7 +476,7 @@ export class Pedestrians {
       // crossing the road: wait for a gap, walk straight over, carry on along the far side
       if (p.kerb && !p.crossing) {
         const r = this.walk.kerb(p, dt, this.traffic, vehicles, this.rain);
-        if (r) { const K = p.kerb; p.kerb = null; p.face = undefined; if (r === 'go') { p.crossing = this._way(p, K); const q = p.mate; if (q && hyp(q.x - p.x, q.z - p.z) < 4 && !q.stand && !q.flee && !q.down) { q.kerb = null; q.face = undefined; q.crossing = this._way(q, K); } } }
+        if (r) { const K = p.kerb; p.kerb = null; p.face = undefined; if (r === 'go') { p.crossing = this._way(p, K); const q = p.mate; if (q?.seg && hyp(q.x - p.x, q.z - p.z) < 4 && !q.stand && !q.flee && !q.down && !q.fight && !q.board) { q.kerb = null; q.face = undefined; q.crossing = this._way(q, K); } } }
       } else if (led === null && !p.fight && !p.flee && !p.crossing && !p.hold && p.seg?.cross && !p.stagger && !p.stand && !p.board && this.R() < dt * (Brain.ready && d < 60 ? 0.008 : 0.0025)) {
         const X = p.seg.cross, near = !(Brain.ready && d < 60) && (this.traffic || []).some((c) => c.state === 'drive' && c.v > 2 && hyp(c.x - p.x, c.z - p.z) < 14 + c.v * 1.5);
         if (!near) this._overRoad(p, !(Brain.ready && d < 60));
@@ -513,6 +514,9 @@ export class Pedestrians {
         p.x = f.x; p.z = f.z; p.yaw = yaw = turn(p, Math.atan2(f.vx, f.vz), dt); moving = true;
       } else if (p.stand || p.board) {
         yaw = p.yaw; moving = !!p.board;
+      } else if (!p.seg && !p.b && p.x0 === undefined) {
+        // (nowhere to walk along: they stand where they are, and go when nobody's looking. It stopped the whole street)
+        p.stand = { x: p.x, z: p.z, yaw: p.yaw, talk: false, kind: 'waits' }; yaw = p.yaw; moving = false; if (d > 25) p.goT = true;
       } else {
         const P = this._pos(p);   // (read by index: unpacked, an iterator a person a frame)
         yaw = turn(p, p.face ?? P[2] + p.turnA, dt); p.x = P[0] + (p.ox || 0); p.z = P[1] + (p.oz || 0); p.yaw = yaw;

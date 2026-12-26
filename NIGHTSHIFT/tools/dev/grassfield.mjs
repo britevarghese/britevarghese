@@ -19,7 +19,7 @@ const res = await p.evaluate(async () => {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   let ctl = { throttle: 0, brake: 1, steer: 0, handbrake: 1 };
   G.input.update = () => Object.assign(G.input.controls, ctl, { lookX: 0, lookY: 0, lookBack: false });
-  const step = () => { try { G._update(1 / 30); } catch (e) { console.error(e.message); } G.input.endFrame(); };
+  const step = () => { try { G._update(1 / 30); } catch (e) { console.error(e.message + ' ' + (e.stack || '').split('\n').slice(1, 4).map((q) => q.trim().replace(/http\S*\/src/, '')).join(' < ')); } G.input.endFrame(); };
   G.police.enabled = false;
   const s = G.player.state;
   for (let i = 0; i < 3000; i++) { step(); if (i % 10 === 0) await sleep(2); if (i > 200 && i % 30 === 0 && W.groundKnown(s.x, s.z, 80) && !GF.pending) break; }

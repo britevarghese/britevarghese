@@ -24,7 +24,7 @@ const STOPS = args.stops ? JSON.parse(args.stops) : [[98200, 211600], [85603, 19
 for (let lap = 0; lap < LAPS; lap++) for (const [x0, z0] of STOPS) {
   const r = await p.evaluate(async ([x0, z0]) => {
     const G = window.NIGHTSHIFT, W = G.world, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-    const step = () => { try { G._update(1 / 30); } catch (e) { console.error(e.message); } G.input.endFrame(); };
+    const step = () => { try { G._update(1 / 30); } catch (e) { console.error(e.message + ' ' + (e.stack || '').split('\n').slice(1, 4).map((q) => q.trim().replace(/http\S*\/src/, '')).join(' < ')); } G.input.endFrame(); };
     G.player.place(x0, z0, 0); W.prioritize?.([{ x: x0, z: z0 }]);
     const tx = Math.floor(-x0 / 2000), tz = Math.floor(z0 / 2000), near = (t) => Math.max(Math.abs(t.tx - tx), Math.abs(t.tz - tz)) <= 2;
     let i = 0;

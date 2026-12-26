@@ -82,7 +82,7 @@ for (const [name, [x0, z0]] of list) {
   const res = await p.evaluate(async ([x0, z0, radius]) => {
     const G = window.NIGHTSHIFT, W = G.world; G.rm.renderer.setAnimationLoop(null); G.rm.render = () => {};
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-    const step = () => { try { G._update(1 / 30); } catch (e) { console.error(e.message); } G.input.endFrame(); };
+    const step = () => { try { G._update(1 / 30); } catch (e) { console.error(e.message + ' ' + (e.stack || '').split('\n').slice(1, 4).map((q) => q.trim().replace(/http\S*\/src/, '')).join(' < ')); } G.input.endFrame(); };
     G.police.enabled = false; G.traffic.enabled = false;
     G.player.place(x0, z0, 0); W.prioritize?.([{ x: x0, z: z0 }]);
     // every tile the radius reaches built

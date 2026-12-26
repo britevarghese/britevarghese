@@ -13,7 +13,7 @@ await p.goto(`http://localhost:${port}/`); await p.waitForFunction(() => window.
 await p.evaluate(() => { const G = window.NIGHTSHIFT; G.save.data.story.prologueOffered = true; G.play(); }); await p.waitForFunction(() => window.NIGHTSHIFT.state.mode === 'drive', null, { timeout: 180000 });
 const res = await p.evaluate(async () => {
   const G = window.NIGHTSHIFT, T3 = await import('three'), bad = [], out = [], sleep = (ms) => new Promise((r) => setTimeout(r, ms)); G.rm.renderer.setAnimationLoop(null); G.rm.render = () => {};
-  const step = (n) => { for (let i = 0; i < n; i++) { try { G._update(1 / 30); } catch (e) { console.error(e.message); } G.input.endFrame(); if (G.state.mode !== 'drive') G.resume?.(); } };
+  const step = (n) => { for (let i = 0; i < n; i++) { try { G._update(1 / 30); } catch (e) { console.error(e.message + ' ' + (e.stack || '').split('\n').slice(1, 4).map((q) => q.trim().replace(/http\S*\/src/, '')).join(' < ')); } G.input.endFrame(); if (G.state.mode !== 'drive') G.resume?.(); } };
   G.player.place(98200, 211600, 0); G.world.prioritize?.([{ x: 98200, z: 211600 }]); for (let i = 0; i < 260; i++) { step(2); await sleep(25); if (i > 60 && G.world.tileAt?.(98200, 211600)?.ready && i % 10 === 0 && G.world.groundHeight(98200, 211600) > 0) { if (i > 140) break; } }
   { const n = G.traffic.graph.nearest(98200, 211600, (l) => l.edge?.cls <= 7); void n; }
   G.traffic.density = 0; G.traffic.cars.slice().forEach((c) => G.traffic.remove(c)); G.police.enabled = false; step(30); G.onFoot.exit(); for (let i = 0; i < 200 && !G.onFoot.active; i++) step(1); step(40); if (!G.onFoot.active) return { out: ['never got out of the car'], bad: ['not on foot'] };
