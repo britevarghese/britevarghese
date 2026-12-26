@@ -64,7 +64,11 @@ the game. Newly found problems go at the end of their section.
   now, and anywhere it takes them longer while you're still trying to get out of it
 - [x] The police Bolero did a hundred in five seconds behind a hatchback: it goes a third harder than what it's after
 
-- [ ] Sandals read as bare feet, and now and then a corner of a shirt comes through a mundu
+- [x] Everybody stood with their shoulders up, arms out from their sides and fists closed: the movements were recorded for another
+  skeleton, in a fighter's stance. Carried over to each skeleton now (`_carry`), and standing, talking and walking eased
+  (`atEase`: elbows 21 degrees out are 9, one foot 38 cm ahead of the other is 8); fingers hang open, and close round what's held
+- [x] A corner of a shirt came through a mundu, trousers through a shirt's hem, and a kurta had a ledge at the waist
+- [ ] Sandals read as bare feet from a distance
 - [ ] Played as a person plays them, start to finish: the prologue, the white Dzire, the pickup at Puzhathi, Tiger, Kakkanad
   Night. The long drives and tails (Biju, the photo, forty days, the spice route) outlast the tester's patience or get held up
   at an accident; they pass in `missions.mjs`, where the driving is stood in for. The rest have only been through that

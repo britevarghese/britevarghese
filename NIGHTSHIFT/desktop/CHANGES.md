@@ -1,3 +1,9 @@
+## 1.4.2
+
+- **People stand like people:** arms by their sides, shoulders down, hands open and soft, feet together. They stood like boxers.
+- **Hands close round what they hold:** a glass of tea, a phone, a walking stick.
+- **Shirts and kurtas hang in one piece,** and over the mundu, with nothing poking through.
+
 ## 1.4.1
 
 - **The bank job works to the end:** no more black nothing outside the door, and it's morning when it says it's morning.

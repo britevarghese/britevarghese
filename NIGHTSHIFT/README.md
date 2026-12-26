@@ -186,7 +186,7 @@ controller, what to check when nothing appears, and a report to copy.
 - **People:** the player on foot, other players, mission contacts and the pedestrians nearest the
   camera are rigged, textured characters (photo-real Indian men and women, CC BY 4.0, credits in
   `public/assets/models/humans/CREDITS.md`) animated with motion-captured clips (Quaternius'
-  CC0 Universal Animation Library, retargeted by `tools/import-anims.mjs`): idle, walk, jog and
+  CC0 Universal Animation Library, retargeted by `tools/import-anims.mjs`, `tools/anim-rest.mjs`): idle, walk, jog and
   sprint blended by speed, jumps and landings, stumbling when clipped by a car. Getting in and out
   of a car is choreographed: walk to the door, pull it open, step in and sit down; getting out, swing
   the legs out, stand up and push the door shut (move to skip that last part). Every real car's front
