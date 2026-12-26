@@ -415,7 +415,7 @@ export class RaceManager {
       } else { o.v.controls.throttle = 0; o.v.controls.brake = 0.6; o.v.controls.steer = 0; }
       o.prev = { x: o.v.state.x, z: o.v.state.z };
       if (!o.gliding) o.v.update(dt);
-      VehiclePhysics.resolvePair(game.player.physics, o.v.physics);
+      game.bumped(o.v, VehiclePhysics.resolvePair(game.player.physics, o.v.physics));
     }
     for (let i = 0; i < race.opponents.length; i++) for (let j = i + 1; j < race.opponents.length; j++) VehiclePhysics.resolvePair(race.opponents[i].v.physics, race.opponents[j].v.physics);
     this._syncOpponents(dt);

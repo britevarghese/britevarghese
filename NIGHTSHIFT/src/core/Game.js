@@ -23,6 +23,7 @@ import { KeralaWorld, START } from '../kerala/KeralaWorld.js';
 import { Collectibles } from '../world/Collectibles.js';
 import { KeralaPolice } from '../kerala/KeralaPolice.js';
 import { SkinnedRider } from '../vehicles/Rider.js';
+import { Crushed, dentVehicle } from '../traffic/Crushed.js';
 import { Incidents } from '../world/Incidents.js';
 import { KeralaMap, KeralaOverview } from '../kerala/KeralaMap.js';
 // the world is the real Kerala (streamed OpenStreetMap tiles); the old Port Halvern map is still there as ?world=halvern
@@ -229,6 +230,7 @@ export class Game {
       const types = Object.keys(TYPE_SPECS).filter((t) => !!TYPE_SPECS[t].kl === !!this.world.kerala && this.lib.has(t));
       if (!types.length) return;
       this.trafficRenderer = new TrafficRenderer(this.scene, this.lib, types, Math.max(12, Math.ceil(this.preset.traffic * 0.8)) + 24, (o) => this.warm(o));
+      this.trafficRenderer.crushed = new Crushed(this);
       this.trafficRenderer.ground = (x, z, y) => this.world.layout.groundHeight(x, z, y);
       this.traffic.setRenderer(this.trafficRenderer);
       this.traffic.enabled = true;
@@ -441,7 +443,7 @@ export class Game {
         this.audio.playEvent('collision', { intensity: clamp(e.impact / 20, 0, 1), type: 'traffic', position: { x: e.x, y: 0.5, z: e.z } });
         this.camCtl.addShake(clamp(e.impact / 25, 0, 0.8));
         this.input.rumble(0.8, 0.5, 200);
-        this._dentPlayer(e.x, e.z, clamp(e.impact / 25, 0, 1), { nx: e.nx, nz: e.nz, speed: e.impact * 0.7, half: 0.8 });
+        this._dentPlayer(e.x, e.z, clamp(e.impact / 25, 0, 1), { nx: e.nx, nz: e.nz, speed: e.impact * 0.7, half: 0.8 }); this.trafficRenderer?.crushed?.hit(e.car, e.x, e.z, e.nx, e.nz, e.impact * 0.7);
         if (e.impact > 6) this.progress.chain.crash();
         // a real smash, not a scrape, and the player's doing (not a car that ran into them)
         if (e.impact > 13 && this._atFault(s, e.car.x, e.car.z, e.car.v * Math.sin(e.car.yaw), e.car.v * Math.cos(e.car.yaw))) this.police.reportInfraction('hitCivilian', 1, 45);
@@ -449,6 +451,7 @@ export class Game {
       }
     });
     // pedestrians struck by a vehicle (Pedestrians._hit): body thud, a jolt, and the police care
+    bus.on('traffic:bump', (e) => { for (const c of e.cars) this.trafficRenderer?.crushed?.hit(c, e.x, e.z, e.nx, e.nz, e.impact * 0.6); });
     bus.on('traffic:riderThrown', (e) => this.peds?.throwRider({ ...e, who: this.trafficRenderer?.riderOf(e.car) }));
     bus.on('ped:hit', (e) => {
       const k = clamp(e.speed / 22, 0.15, 1);
@@ -564,6 +567,8 @@ export class Game {
     addEventListener('keydown', unlock, { once: false });
   }
 
+  // you and another car with a model of its own have run into each other: a mark on both
+  bumped(v, h) { if (!(h?.impact > 7)) return; dentVehicle(v, h); this._dentPlayer(h.x, h.z, clamp(h.impact / 25, 0, 1), { nx: h.nx, nz: h.nz, speed: h.impact * 0.6, half: 0.8 }); }
   // (H: nx, nz: which way it was pushed, in the world; speed: how fast, m/s; half: how wide what it hit is; low: its top)
   _dentPlayer(wx, wz, strength, H = null) {
     const s = this.player.state; if (this.cheats?.on.IRUMBU) return;
@@ -1119,7 +1124,7 @@ export class Game {
       this.onFoot.updateParked(dt, this.camera.position, this.env.state);
       this.interiors.update(dt, this.env.state);
       this.env.indoors = !!this.interiors.active;
-      for (const v of this.onFoot.parked) if (Math.abs(v.state.x - player.state.x) < 8 && Math.abs(v.state.z - player.state.z) < 8) VehiclePhysics.resolvePair(player.physics, v.physics);
+      for (const v of this.onFoot.parked) if (Math.abs(v.state.x - player.state.x) < 8 && Math.abs(v.state.z - player.state.z) < 8) { const h = VehiclePhysics.resolvePair(player.physics, v.physics); this.bumped(v, h); }
       this._drown(dt);
       const dynamic = [player, ...this.onFoot.parked, ...this.police.vehicles(), ...this.races.vehicles(), ...this.rivals.vehicles(), ...this.story.vehicles(), ...this.net.trafficObstacles(), ...this.incidents.vehicles()];
       const fwd = { x: Math.sin(player.state.yaw), z: Math.cos(player.state.yaw) };
@@ -1135,7 +1140,7 @@ export class Game {
           this.fx.impact(hit.x, 0.7, hit.z, hit.nx, hit.nz, clamp(hit.impact / 20, 0, 1));
           this.audio.playEvent('collision', { intensity: clamp(hit.impact / 20, 0, 1), type: 'heavy', position: { x: hit.x, y: 0.5, z: hit.z } });
           this.camCtl.addShake(clamp(hit.impact / 25, 0, 0.7));
-          this._dentPlayer(hit.x, hit.z, clamp(hit.impact / 25, 0, 1), { nx: hit.nx, nz: hit.nz, speed: hit.impact * 0.6, half: 0.8 });
+          this._dentPlayer(hit.x, hit.z, clamp(hit.impact / 25, 0, 1), { nx: hit.nx, nz: hit.nz, speed: hit.impact * 0.6, half: 0.8 }); dentVehicle(v, hit);
           // a light bump (in a queue, parking) gets a warning; a second within 20 s, or a real hit, a pursuit
           // (the police car drove into the player: its fault, an apology, nothing more)
           const vs2 = v.physics?.s || v.state;

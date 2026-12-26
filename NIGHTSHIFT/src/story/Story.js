@@ -1017,7 +1017,7 @@ export class Story {
         if (ai.needsReset) g.recoverAI(v, ai);
         v.update(dt);
         if (inCar) {
-          const hit = VehiclePhysics.resolvePair(P.physics, v.physics);
+          const hit = VehiclePhysics.resolvePair(P.physics, v.physics); g.bumped(v, hit);
           if (hit && st.type === 'ram' && hit.impact > 3.2 && (s.hitCd || 0) <= 0) {
             s.hits++; s.hitCd = 0.6;
             v.state.damage = Math.min(1, v.state.damage + 0.22);

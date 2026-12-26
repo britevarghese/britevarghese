@@ -2,6 +2,7 @@
 // each with a day of their own (Day.js), and are where that day has them - on the way to school with a child by the hand, at the
 // tea stall with a friend, at a stop waiting for the bus to work, in the kitchen at noon. You see them come out at their own door
 // and go in at it. Somebody you've met is the same person tomorrow, at the same house, and remembers (Memory.js).
+import { Ways } from './Ways.js';
 import { family, hash, dice } from './Town.js';
 import { plan, nowAt, nextAt, going, OUT, HOLY } from './Day.js';
 import { Memory } from './Memory.js';
@@ -13,7 +14,7 @@ const hyp = (a, b) => Math.sqrt(a * a + b * b), KIND = { church: 6, temple: 7, m
 const NEAR = 280;   // how far round about the houses' people are followed, m
 
 export class Life {
-  constructor(game) {
+  constructor(game) { this.ways = new Ways(this);
     this.game = game; this.memory = new Memory(game.save); this.homes = new Map(); this.L = []; this.about = new Map(); this.out = []; this.t = 0; this.far = 0; this.who = new Map(); this.stats = { out: 0, in: 0, met: 0 };
     // what's done to them, or in front of them
     const D = () => this.day, h = () => this.hour, mine = (p) => p?.who?.mine;
@@ -148,15 +149,19 @@ export class Life {
     // (as many as a third of a millisecond takes)
     const L = this.L; if (!L.length) { if (this.t <= 0) this.t = 2; return; } this._out ||= []; const t0 = performance.now(); for (let k = 0; k < 14 && this.i < L.length && (k < 1 || performance.now() - t0 < 0.35); k++, this.i++) for (const p of L[this.i].F.people) { const T = this.trip(p); if (!T) continue; if (T.s.with && p.role === 'child') T.lead = true; const old = this.out.find((q) => q.p === p); T.tries = old?.tries; this._out.push(T); }
     if (this.i >= L.length) { this.stats.rounds = (this.stats.rounds || 0) + 1; this.out = this._out; this._out = []; this.i = 0; this.stats.list = this.out.length; }
+    this.ways.step(0.45);
     if (this.t > 0) return; this.t = 0.6; const P = g.peds; if (!P) return;
+    // (the houses near you that have no way straight out: one looked for, a house at a time)
+    { const n = this.L.length; for (let k = 0; k < 6 && n; k++) { const o = this.L[this._wi = ((this._wi ?? -1) + 1) % n]; if (o.d > 130) { this._wi = -1; break; } if (o.way !== undefined) continue; const d = this.door(o.c); o.way = (P.layout.pedNear?.(d.x, d.z, 45, 3) || []).some((q) => this.path(d, q.x, q.z)) ? 'straight' : 'round'; if (o.way === 'round') this.ways.of(d, o.c); break; } }
     for (const p of [...P.peds]) { this._on(p, P); if (p.keeps && p.trip && !this.open() && p.d > 30) P.remove(p); }   // (shut for the night)
     this._leave(P, f);
   }
   // somebody on their way: there yet?
   _on(p, P) {
     const T = p.trip; if (!T || !p.seg || p.crossing || p.kerb || p.walkTo || p.board || p.down || p.flee || p.fight || p.hold || T.lead) return; const to = T.to, d = hyp(to.x - p.x, to.z - p.z);
-    if (!to.way && d < 34 && (T.look || 0) <= this.hour) {
-      T.look = this.hour + 0.02; const W = this.path(to, p.x, p.z, to.c); if (!W) { if (d < 12 && !to.spot) { T.near = (T.near || 0) + 1; } return; } W.pop(); W.reverse();
+    const far = to.c && !to.spot ? this.ways.done.get(this.ways.key(to)) : null, by = far && hyp(p.x - far.end.x, p.z - far.end.z) < 4;
+    if (!to.way && (d < 34 || by) && (T.look || 0) <= this.hour) {
+      T.look = this.hour + 0.02; const W = this.path(to, p.x, p.z, to.c) || (by ? [...far.path, { x: p.x, z: p.z }] : null); if (!W) { if (d < 12 && !to.spot) { T.near = (T.near || 0) + 1; } return; } W.pop(); W.reverse();
       const q = p.mate, last = to.spot && ['tea', 'teabreak'].includes(T.do); if (last || (to.spot && !T.back)) return; for (const o of [p, q]) if (o && !(o === q && q.who.child)) { if (o.mate && !o.mate.who.child) o.mate = null; o.walkTo = { path: [...W, { x: to.x + (o === p ? 0 : 0.5), z: to.z }], then: null }; o.goesIn = true; } this.stats.in++; return;
     }
     // (going away from it: round they turn, at the next chance)

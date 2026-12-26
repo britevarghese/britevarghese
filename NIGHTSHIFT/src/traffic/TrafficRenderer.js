@@ -355,6 +355,7 @@ export class TrafficRenderer {
     for (const c of cars) {
       const T = this.types[c.type];
       if (!T) continue;
+      if (c.crush && this.crushed?.place(c, this.tick, camera)) { c.drawn = this.tick; continue; }   // (one that's been in a crash: Crushed.js)
       const lod = c.lod === 0 || T.lods.length < 2 ? 0 : 1;
       const n = T._cnt[lod];
       if (n >= this.max) continue;
@@ -463,7 +464,7 @@ export class TrafficRenderer {
     }
     // (riders of bikes long gone)
     if (this._who && this.tick % 300 === 0) for (const [id, r] of this._who) if (this.tick - r.seen > 1200) { this._who.delete(id); this._riderSrc.humans.census.gone(r.who); }
-    this.plates.end(night); this.names?.end(night);
+    this.plates.end(night); this.names?.end(night); this.crushed?.after(this.tick, 0.016);
     this.tires.count = wi; this.rims.count = wi;
     this.tires.instanceMatrix.needsUpdate = true; this.rims.instanceMatrix.needsUpdate = true;
     this.headGlow.count = gi; this.tailGlow.count = ti;

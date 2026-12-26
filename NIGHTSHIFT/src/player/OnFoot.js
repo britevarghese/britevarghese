@@ -462,10 +462,10 @@ export class OnFoot {
     const P = this.prep; if (P?.c === c) { if (!P.v && c && (P.t += (this.state.speed || 0) < 3.4 ? dt : 0) > 0.3 && !this.inter.busy)   /* (slowing down by it, not running past: it's a moment's work) */ { P.v = this._make(c); if (P.v) this.game.warm?.(P.v.renderer.group); } return; }
     if (P?.v) P.v.dispose(); this.prep = c ? { c, t: 0, v: null } : null;
   }
-  _make(c) {
+  _make(c, opts = {}) {
     const g = this.game, def = TRAFFIC_VEHICLES[c.type];
     if (!def || !g.lib.has(c.type)) return null;
-    const v = new Vehicle({ carId: c.type, params: { ...def.params }, world: g.world, lib: g.lib, role: 'player', carType: def.carType, renderOpts: { headlights: g.preset.headlightSpots, shadow: g.preset.shadows !== 'off', lodDistance: 1e9, plate: c.plate ?? plateFor(c.type, c.id) } });
+    const v = new Vehicle({ carId: c.type, params: { ...def.params }, world: g.world, lib: g.lib, role: 'player', carType: def.carType, renderOpts: { headlights: g.preset.headlightSpots, shadow: g.preset.shadows !== 'off', lodDistance: 1e9, plate: c.plate ?? plateFor(c.type, c.id), ...opts } });
     // (a vehicle in its own painted livery, an auto, a bus, keeps it: its traffic 'colour' is only an untinted white)
     const col = c.spec?.livery || def.livery ? 'factory' : '#' + new THREE.Color(c.color ?? 0x888888).getHexString();
     // (nor does one whose paint is part of its picture: that is given the colour this one had)
@@ -477,10 +477,10 @@ export class OnFoot {
     return v;
   }
   _jack(c) {
-    const g = this.game, def = TRAFFIC_VEHICLES[c.type], v = (this.prep?.c === c && this.prep.v) || this._make(c); if (!v) return null;
+    const g = this.game, def = TRAFFIC_VEHICLES[c.type], crushed = g.trafficRenderer?.crushed?.take(c), v = crushed || (this.prep?.c === c && this.prep.v) || this._make(c); if (!v) return null; const dmg = crushed?.state.damage || 0;
     if (this.prep) { if (this.prep.v && this.prep.v !== v) this.prep.v.dispose(); this.prep = null; }
     g.scene.add(v.renderer.group);
-    v.place(c.x, c.z, c.yaw);
+    v.place(c.x, c.z, c.yaw); if (dmg) v.state.damage = dmg;
     v.stolen = true;
     g.traffic.remove(c);
     // (whoever was at the wheel, and nobody else)

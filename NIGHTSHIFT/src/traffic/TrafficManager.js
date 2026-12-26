@@ -397,7 +397,8 @@ export class TrafficManager {
       const a = PH[i], b = PH[j];
       const r = (a.spec.l + b.spec.l) / 2 + 1;   // (a bus and a car can touch with their centres 8 m and more apart)
       if (Math.abs(a.x - b.x) > r || Math.abs(a.z - b.z) > r) continue;
-      if (VehiclePhysics.resolvePair(a.phys, b.phys)) for (const c of [a, b]) { c.x = c.phys.s.x; c.z = c.phys.s.z; c.yaw = c.phys.s.yaw; }
+      const bump = VehiclePhysics.resolvePair(a.phys, b.phys); if (bump?.impact > 7) bus.emit('traffic:bump', { cars: [a, b], ...bump });
+      if (bump) for (const c of [a, b]) { c.x = c.phys.s.x; c.z = c.phys.s.z; c.yaw = c.phys.s.yaw; }
     }
     this._separate(dt, dynamic);
     // ...nor through a car stopped in its way (parked, knocked aside, a wreck): pushed back out, its speed into it gone
@@ -698,7 +699,7 @@ export class TrafficManager {
   _separate(dt, dynamic) {
     // (the physics-driven ones by the player too: pushed apart only to touching, two nose to nose in a junction each
     // waited on the other for good - a private bus and an Ertiga at Valiyannur, half a minute; one is held now)
-    const K = this.cars.filter((c) => c.state === 'drive' && c.dist < 160);
+    const K = this.cars.filter((c) => c.state === 'drive' && c.dist < 160), now = this._sepT = (this._sepT || 0) + dt;
     for (let i = 0; i < K.length; i++) for (let j = i + 1; j < K.length; j++) {
       const a = K[i], b = K[j], r = ((a.spec.l || 4.5) + (b.spec.l || 4.5)) / 2;
       if (Math.abs(a.x - b.x) > r || Math.abs(a.z - b.z) > r) continue;
@@ -709,10 +710,12 @@ export class TrafficManager {
       // later one waited regardless, and in Thalassery a car on its turn and one held at the junction's mouth, each
       // waiting on the other, stood one in the other for minutes)
       const both = Math.abs(aA - bA) < 1 ? (a.id > b.id ? a : b) : aA > bA ? a : b;
-      const hold = a.jamHold && b.jamGo ? a : b.jamHold && a.jamGo ? b : aSeesB && !bSeesA ? a : bSeesA && !aSeesB ? b : both;
+      let hold = a.jamHold && b.jamGo ? a : b.jamHold && a.jamGo ? b : aSeesB && !bSeesA ? a : bSeesA && !aSeesB ? b : both;
+      // (the same one till they're apart: chosen afresh each time, first one gave way and then the other, and neither came out; after six seconds without getting anywhere, the other)
+      const P = a.sep?.o === b ? a.sep : (a.sep = { o: b, who: hold, t: 0, last: 0 }); if (now - P.last > 1) { P.who = hold; P.t = 0; } P.last = now; if ((P.t += dt) > 6) { P.t = 0; P.who = P.who === a ? b : a; } hold = P.who;
       hold.blockT = 0.5; hold.v = Math.min(hold.v, 0.5);
       // (and one that only follows its line comes back out along it, as slowly as it went in: held where it was, it stood in the other)
-      if (!hold.phys && hold.path && hold.s > 0.5) { hold.v = 0; hold.s = Math.max(0, hold.s - 1.1 * dt); this._place(hold); }
+      if (!hold.phys && hold.path && hold.s > 0.5) { hold.v = 0; hold.s = Math.max(0, hold.s - 1.8 * dt); this._place(hold); }
       // (still in it after a moment: the held one backs off a couple of metres, or if it's got no room behind it the
       // other does. A bus on a tight left into a narrow street in Thalassery and the car waiting at its mouth, each in
       // the other's way, stood one in the other half a minute)

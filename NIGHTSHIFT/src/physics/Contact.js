@@ -65,14 +65,14 @@ export function meetEdge(V, i, x, z, sn, cs, dt) {
   if (E.H - E.g < 0.04 || h - stand < 0.004) { if (E.on && E.H - stand < 0.03) E.on = 0; if (!E.on) return h - flat; }
   if (E.on === 1) return h - flat;                         // (on its way up)
   if (step < 0.05) { E.on = 0; return h - flat; }
-  const [nx, nz, roll] = facing(V, x, z, sn, cs, E), vn = closing(V, x, z, nx, nz), up = Math.max(0, step - SQUASH), c = (r - up) / r, wall = c < (vn < 2 ? 0.02 : vn < 4 ? 0.02 + (vn - 2) * 0.09 : 0.2) || (roll < 0.17 && step > 0.07);
+  const [nx, nz, roll] = facing(V, x, z, sn, cs, E), vn = closing(V, x, z, nx, nz), up = Math.max(0, step - SQUASH), c = (r - up) / r, wall = !V.freeing && (c < (vn < 2 ? 0.02 : vn < 4 ? 0.02 + (vn - 2) * 0.09 : 0.2) || (roll < 0.17 && step > 0.07));
   if (wall) {
     // (as a wall is: it goes no further that way, and stays down)
     if (vn > 0) { push(V, x, z, nx, nz, vn * 1.04 * massAt(V, x, z, nx, nz)); const back = Math.min(0.2, vn * dt + 0.003); s.x += nx * back; s.z += nz * back; }
-    if (vn > 1) struck(V, i, x, z, nx, nz, vn, E.H - E.g, true);
+    if (vn > 1) struck(V, i, x, z, nx, nz, vn, E.H - E.g, true); V.heldAt = V.clock;
     E.on = 0; return E.g - flat;
   }
-  if (vn > 0.15) {
+  if (vn > 0.15 && !V.freeing) {
     const t2 = (1 - c * c) / (c * c), part = Math.min(0.5, 0.13 / V.hubs.length * t2);   // (its wheel, brake and arm: a thirtieth of the car, thrown up at tan(a) of its speed)
     push(V, x, z, nx, nz, vn * part * V.p.mass, 1.2); struck(V, i, x, z, nx, nz, vn * Math.sqrt(1 - c * c), E.H - E.g, false);
   }
@@ -109,6 +109,20 @@ export function hurtOf(V) {
 // what a hit at so many m/s does to the car as a whole: nothing at a walking pace, a twelfth of it at 50 km/h, a third at 90
 export const crashDamage = (v) => 0.0007 * Math.max(0, v - 3) ** 2;
 
+// ---- stuck
+// A low car can come to sit where its wheels can neither climb out nor back: across a drain's wall, nose over a high pavement. Whoever's at the wheel tries: forward, back.
+// Held both ways, at one place (or its floor on the thing, wheels off the ground), it heaves itself off at a walking pace the way it's driven, over whatever it's caught on.
+// (Only low things: a wall, a house, a car is one still.)
+export function unstick(V, dt, go) {
+  const s = V.s, K = V.stuck ||= { x: s.x, z: s.z, f: 0, r: 0, up: 0, left: 0 }, held = V.clock - (V.heldAt ?? -9) < 0.25, sp = Math.hypot(s.vx, s.vz);
+  if (Math.hypot(s.x - K.x, s.z - K.z) > 1.6 && !V.freeing) { K.x = s.x; K.z = s.z; K.f = K.r = K.up = 0; }
+  if (go && sp < 1.2 && (held || !s.onGround)) { if (go > 0) K.f += dt; else K.r += dt; if (!s.onGround || V.hubs.some((h, i) => s.wheelComp[i] < -V.p.droop)) K.up += dt; }
+  if (!V.freeing) { if ((K.f > 0.7 && K.r > 0.7) || K.up > 1.6) { V.freeing = true; K.left = 1; } else return; }
+  // (free again: on the ground, held by nothing for half a second, or nobody's trying)
+  K.left -= held || !s.onGround ? 0 : dt * 2; if (held) K.left = 1; if (!go) K.left -= dt; if (K.left <= 0) { V.freeing = false; K.x = s.x; K.z = s.z; K.f = K.r = K.up = 0; return; }
+  if (!go) return; const sn = Math.sin(s.yaw), cs = Math.cos(s.yaw), v = s.vx * sn + s.vz * cs, a = clamp(go * 1.5 - v, -3 * dt, 3 * dt); if (a * go > 0) { s.vx += sn * a; s.vz += cs * a; }
+}
+
 // ---- bumpers and floor
 // a corner of the body lifted by so much: it rises, noses and leans as its weight is spread
 function lift(V, f, l, by) { const k = by / (1 + f * f / 1.9 + l * l / 0.4); V.s.y += k; V.pitchA = clamp(V.pitchA + k * f / 1.9, -0.75, 0.75); V.rollA = clamp(V.rollA + k * l / 0.4, -0.6, 0.6); }
@@ -122,9 +136,9 @@ export function bodywork(V, dt, sn, cs) {
     for (const l of [-w, 0, w]) { const e = floorAt(V, s.x + sn * z + cs * l, s.z + cs * z - sn * l) - (s.y + z * sP + l * sR + h); if (e > pen) { pen = e; pl = l; thing = V.onThing; } }
     if (pen < 0.004 || pen > 1.2) continue;
     const X = s.x + sn * z + cs * pl, Z = s.z + cs * z - sn * pl, on = v * dir;
-    if (pen > (on < 2.6 ? CRAWL : on < 4 ? CRAWL - (CRAWL - GIVE) * (on - 2.6) / 1.4 : GIVE) && thing && on > 0.05 && floorAt(V, X, Z) - floorAt(V, X - sn * 0.25 * dir, Z - cs * 0.25 * dir) > Math.max(0.05, pen * 0.4)) {
+    if (!V.freeing && pen > (on < 2.6 ? CRAWL : on < 4 ? CRAWL - (CRAWL - GIVE) * (on - 2.6) / 1.4 : GIVE) && thing && on > 0.05 && floorAt(V, X, Z) - floorAt(V, X - sn * 0.25 * dir, Z - cs * 0.25 * dir) > Math.max(0.05, pen * 0.4)) {
       // too high for it: as into a wall, low down
-      const nx = -sn * dir, nz = -cs * dir; push(V, X, Z, nx, nz, on * 1.06 * massAt(V, X, Z, nx, nz)); const back = Math.min(0.25, on * dt + 0.004); s.x += nx * back; s.z += nz * back;
+      V.heldAt = V.clock; const nx = -sn * dir, nz = -cs * dir; push(V, X, Z, nx, nz, on * 1.06 * massAt(V, X, Z, nx, nz)); const back = Math.min(0.25, on * dt + 0.004); s.x += nx * back; s.z += nz * back;
       if (on > 1.2) { s.damage = clamp(s.damage + crashDamage(on) * 0.8, 0, 1); V.events.push({ type: 'collision', kind: 'kerb', low: h + pen + 0.1, intensity: clamp(on / 25, 0, 1), x: X, z: Z, nx, nz, speed: on }); }
       continue;
     }
@@ -136,6 +150,7 @@ export function bodywork(V, dt, sn, cs) {
     lift(V, z, l, Math.min(e, 0.02)); if (V.vUp < 0) V.vUp *= 0.5; if (e > 0.012) { scrape = Math.max(scrape, e); sx = s.x + cs * l; sz = s.z - sn * l; }
   }
   if (scrape > 0) {
+    V.heldAt = V.clock; if (V.freeing) return;
     // (metal on stone: it drags, and leaves its mark)
     const sp = Math.hypot(s.vx, s.vz), k = sp > 0.2 ? Math.max(0, 1 - (sp < 3 ? 1.2 : Math.min(5, 1.2 + (sp - 3) * 1.3)) * dt / sp) : 1;   // (hard at speed; at a crawl it slides off: it held the car as if glued)
     s.vx *= k; s.vz *= k;

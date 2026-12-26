@@ -6,7 +6,7 @@
 // Positive steer input = right; positive δ (wheel angle) = left (ISO convention).
 import { clamp, lerp, sign, approach } from '../core/util.js';
 import { obbOverlap, contactPoint } from './Collision.js';
-import { meetEdge, bodywork, hurtOf, knock, liftCorner, crashDamage, SQUASH } from './Contact.js';
+import { meetEdge, bodywork, unstick, hurtOf, knock, liftCorner, crashDamage, SQUASH } from './Contact.js';
 
 const G = 9.81;
 // What an engine gives from idling to its red line, as a share of its best: its pull (torque) at each tenth of the revs,
@@ -118,7 +118,7 @@ export class VehiclePhysics {
     s.x = x; s.z = z; s.yaw = yaw;
     s.y = y ?? (this.world ? this.world.layout.groundHeight(x, z) : 0);
     s.vx = s.vy = s.vz = 0; s.yawRate = 0; this.vUp = 0; s.speed = 0; s.gear = 1;
-    this.pitchVel = this.rollVel = this.swayP = this.swayPV = this.swayR = this.swayRV = 0; this.load = 1; this.tyreH = null; this.edges.length = 0; // (stood on its wheels at the next step)
+    this.pitchVel = this.rollVel = this.swayP = this.swayPV = this.swayR = this.swayRV = 0; this.load = 1; this.stuck = null; this.freeing = false; this.tyreH = null; this.edges.length = 0; // (stood on its wheels at the next step)
     s.onGround = true; this.airTime = 0;
     this.down = null; this.lean = 0; this.leanVel = 0;
     // (put down where the map isn't built yet - a saved game far off, a teleport - it stood on whatever was there, the
@@ -409,6 +409,7 @@ export class VehiclePhysics {
     s.slip = slipAngle;
 
     // ---------------------------------------------------------------- vertical / suspension
+    this.goes = c.throttle > 0.4 ? 1 : c.brake > 0.4 ? -1 : 0;
     this._vertical(dt, sn, cs);
 
     // ---------------------------------------------------------------- wheels (visual)
@@ -510,7 +511,7 @@ export class VehiclePhysics {
     // (as the tyre has it, not the bare ground under it, and never further up than its spring goes: at an edge it jumped up into the wing)
     for (let i = 0; i < n; i++) { const b = H[i].f * qP + H[i].l * qR; s.wheelOff[i] = clamp(TH[i] - s.y, b - HANG, b + BUMPS + TOP); }
     s.sway = p.bike ? 0 : this.swayR;
-    if (this.fine && layout && !p.bike) { bodywork(this, dt, sn, cs); }
+    if (this.fine && layout && !p.bike) { bodywork(this, dt, sn, cs); unstick(this, dt, (this.goes ?? 0)); }
     s.groundY = hg;
   }
 

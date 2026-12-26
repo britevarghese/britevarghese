@@ -154,6 +154,7 @@ export class Pedestrians {
   // out of a door (door: { x, z, yaw }) and on to the road it's by. false: no way there
   fromDoor(came, door, life) {
     let best = null, W = null; for (const q of this.layout.pedNear?.(door.x, door.z, 45, 3) || []) { W = life.path(door, q.x, q.z); if (W) { best = q; break; } }
+    if (!W) { const w = life.ways.of(door); if (w) { W = w.path.map((o) => ({ ...o })); best = { g: w.seg }; } }   // (round the houses)
     if (!W) return false; const p = { t: 0, per: 1, dir: 1, speed: 0, ...this._somebody(came.who) }; p.speed = walkSpeed(p.who); p.x = door.x; p.z = door.z; p.yaw = door.yaw; p.board = { path: W, seg: best.g }; this.peds.push(p); life.arrived(p, came.trip);
     if (came.mate) { this._with(p, came); const q = p.mate; q.seg = null; q.x = door.x + Math.cos(door.yaw) * 0.5; q.z = door.z - Math.sin(door.yaw) * 0.5; q.yaw = door.yaw; q.board = { path: W.map((o) => ({ x: o.x + 0.4, z: o.z + 0.1 })), seg: best.g }; } return true;
   }
@@ -286,15 +287,16 @@ export class Pedestrians {
 
   // a rider knocked off a two-wheeler: a person thrown from the seat with the bike's speed, tumbling to the road
   // (who: the rider)
+  // no stretch of roadside free: one just here, so nobody ever simply vanishes
+  _here(x, z, yaw, who, n0) {
+    if (this.peds.length !== n0 || !this.layout.pedSegment) return; const ps = this.layout.pedSegment, own = Object.hasOwn(this.layout, 'pedSegment'), fx = Math.sin(yaw || 0), fz = Math.cos(yaw || 0);
+    this.layout.pedSegment = () => ({ ax: x - fx * 4, az: z - fz * 4, bx: x + fx * 4, bz: z + fz * 4, kerala: true, here: true });
+    try { this._spawn({ x, z }, who); } finally { if (own) this.layout.pedSegment = ps; else delete this.layout.pedSegment; }
+  }
   throwRider({ x, y, z, vx, vz, yaw, who = null }) {
     const n0 = this.peds.length; who ||= this.humans?.someone?.({}) || null;   // (nobody seen on it yet, too far off: somebody all the same)
     for (let k = 0; k < 12 && this.peds.length === n0; k++) this._spawn({ x: x + 60, z }, who);
-    // (no stretch of roadside free: one at the crash itself, so the rider never just vanishes)
-    if (this.peds.length === n0 && this.layout.pedSegment) {
-      const ps = this.layout.pedSegment, fx = Math.sin(yaw || 0), fz = Math.cos(yaw || 0);
-      this.layout.pedSegment = () => ({ ax: x - fx * 4, az: z - fz * 4, bx: x + fx * 4, bz: z + fz * 4, kerala: true, here: true });
-      try { this._spawn({ x, z }, who); } finally { this.layout.pedSegment = ps; }
-    }
+    this._here(x, z, yaw, who, n0);
     if (this.peds.length === n0) return;
     const p = this.peds[this.peds.length - 1], sp = hyp(vx, vz);
     p.x = x; p.z = z; p.umb = 0; p.d = 0;
@@ -310,6 +312,7 @@ export class Pedestrians {
   spawnFleeing(x, z, fromX, fromZ, who = null) {
     const n0 = this.peds.length; who ||= this.humans?.someone?.({}) || null;
     for (let k = 0; k < 12 && this.peds.length === n0; k++) this._spawn({ x: x + 60, z }, who);
+    this._here(x, z, 0, who, n0);
     if (this.peds.length === n0) return;
     const p = this.peds[this.peds.length - 1];
     const dx = x - fromX, dz = z - fromZ, l = hyp(dx, dz) || 1;

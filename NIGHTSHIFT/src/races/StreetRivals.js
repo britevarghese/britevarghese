@@ -238,7 +238,7 @@ export class StreetRivals {
       if (r.ai.idx >= r.ai.route.length - 2) { if ((r.retryT = (r.retryT || 0) - dt) <= 0 && !this._newCruise(r)) r.retryT = 1; }
       else if ((r.cruiseT = (r.cruiseT || 0) - dt) <= 0 && r.ai.remaining(90) < 90) { r.cruiseT = 2; this._newCruise(r, true); }
       v.update(dt);
-      VehiclePhysics.resolvePair(g.player.physics, v.physics);
+      g.bumped(v, VehiclePhysics.resolvePair(g.player.physics, v.physics));
       v.sync(dt, g.camera.position, g.env.state);
       r.glow.material.opacity = (0.55 + 0.3 * Math.sin(t * 2.4 + i)) * (0.45 + 0.55 * g.env.state.night);
       r.tag.visible = d < 140;
