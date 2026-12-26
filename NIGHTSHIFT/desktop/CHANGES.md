@@ -1,3 +1,9 @@
+## 1.4.3
+
+- **Real feet:** toes, soles and sandal straps, where there were skin-coloured lumps. Trouser hems are level over them.
+- **Women's hair:** most wear it tied back now, in a bun or a plait down the back, some with jasmine in it. Before, every woman had the same loose cut.
+- **A smoother headscarf,** hanging lower in front.
+
 ## 1.4.2
 
 - **People stand like people:** arms by their sides, shoulders down, hands open and soft, feet together. They stood like boxers.

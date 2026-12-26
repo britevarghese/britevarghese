@@ -68,7 +68,12 @@ the game. Newly found problems go at the end of their section.
   skeleton, in a fighter's stance. Carried over to each skeleton now (`_carry`), and standing, talking and walking eased
   (`atEase`: elbows 21 degrees out are 9, one foot 38 cm ahead of the other is 8); fingers hang open, and close round what's held
 - [x] A corner of a shirt came through a mundu, trousers through a shirt's hem, and a kurta had a ledge at the waist
-- [ ] Sandals read as bare feet from a distance
+- [x] "Unfinished, not realistic humans": sandals were a shoe's shape painted as a foot (lumps); every woman wore the same loose
+  wig; the headscarf stood in lumps; trouser legs ended ragged; the body showed pale bands at the ankles. Feet are made here now
+  (`sandals`: heel, arch, toes, sole, straps), women's hair is tied back over the scalp's own shape (`tied`, `_hairy`: bun or
+  plait, `garland`: jasmine), the scarf is smoothed, hems are cut level (`cuff`)
+- [ ] Still a game's people, not photographs: the faces are 512-pixel pictures on about 1,300 points, cloth has no folds of its
+  own on Low, and the loose haircut and the headscarf's cape are the weakest of what's left
 - [ ] Played as a person plays them, start to finish: the prologue, the white Dzire, the pickup at Puzhathi, Tiger, Kakkanad
   Night. The long drives and tails (Biju, the photo, forty days, the spice route) outlast the tester's patience or get held up
   at an accident; they pass in `missions.mjs`, where the driving is stood in for. The rest have only been through that
