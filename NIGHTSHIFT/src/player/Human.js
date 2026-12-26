@@ -120,7 +120,9 @@ export class HumanLibrary {
   _carry(hips) {
     const A = this.anims, R = A?.rest; if (!R) return null; const B = {}, W = {}, P = {}; hips.updateWorldMatrix(true, true);
     hips.traverse((o) => { if (o.isBone) { const n = o.name.replace(/^mixamorig\d*[:_]?/i, '').replace(/_\d+$/, ''); B[n] ||= o; } });
-    const f = B.LeftForeArm?.position; if (!f || Math.abs(f.y) / (f.length() || 1) > 0.9985) return null;
+    // (told by where the arm sits on the shoulder bone: at its very end on that one. By the elbow, which is nearly so on the women's
+    // too, they were taken for the same, and every woman stood with her shoulders pulled back and her head hanging forward)
+    const f = B.LeftArm?.position; if (!f || Math.abs(f.y) / (f.length() || 1) > 0.9985) return null;
     for (const [n, o] of Object.entries(B)) { W[n] = o.getWorldQuaternion(new THREE.Quaternion()); P[n] = wpos(o, new THREE.Vector3()); }
     // (where that skeleton's shoulders are as it stands at ease: that is this one's own shoulders let down a little)
     const at = (n) => { const o = []; for (const b of ['Hips', 'Spine', 'Spine1', 'Spine2', ...(n ? [n] : [])]) o.push(new THREE.Quaternion().fromArray(A.clips.idle.bones[b], 0)); return o.reduce((a, q) => a.multiply(q), new THREE.Quaternion()); };
@@ -171,11 +173,12 @@ function openHand(b, q, k, fix) {
 // People at ease. The recorded standing is a fighter's: elbows 21 degrees out and well behind the back, one foot 38 cm in front
 // of the other, chest turned, chin down. Here the arms hang by the sides with a soft elbow, the feet stand next to each other,
 // chest and face to the front; the breathing and swaying stay. Degrees from hanging straight down: out to the side, forward
-// ([left, right]: nobody stands perfectly even); `turn`, `step`: how much of the chest's turn and of the step is left
+// ([left, right]: nobody stands perfectly even); `step`: how much of the step is left; `back`: how far the hips, the back, the neck
+// and the shoulders are straightened to how the body was made (upright, ears over the shoulders)
 const AT_EASE = {
-  idle: { Arm: { out: [9, 10], fwd: [-3, -6] }, ForeArm: { out: [3, 3], fwd: [9, 13] }, Hand: { out: [0, 1], fwd: [13, 17] }, turn: 0.3, step: 0.2, toes: 11 },
-  talk: { Arm: { out: [13, 14] }, ForeArm: {}, Hand: {}, turn: 0.3, step: 0.2, toes: 11 },
-  walk: { Arm: { out: [9, 9] }, ForeArm: { out: [3, 3] }, chin: -0.09 }, jog: { chin: -0.1 }, sprint: { chin: -0.12 },
+  idle: { Arm: { out: [9, 10], fwd: [-3, -6] }, ForeArm: { out: [3, 3], fwd: [9, 13] }, Hand: { out: [0, 1], fwd: [13, 17] }, back: 0.85, step: 0.2, toes: 11 },
+  talk: { Arm: { out: [13, 14] }, ForeArm: {}, Hand: {}, back: 0.75, step: 0.2, toes: 11 },
+  walk: { Arm: { out: [9, 9] }, ForeArm: { out: [3, 3] }, back: 0.6, chin: -0.09 }, jog: { chin: -0.1 }, sprint: { chin: -0.12 },
 };
 // (each bone gets one turn in the world for the whole clip, or its parent's; returns how much higher the hips must be for the feet
 // to stay on the ground)
@@ -185,21 +188,25 @@ function atEase(hips, turns, n, E) {
   // the skeleton in the world at one frame, with (or without) the turns
   const pose = (i, T) => { for (const b of L) { const Q = turns[b.n]; if (Q) b.q.fromArray(Q, i * 4); else b.q.copy(b.o.quaternion); b.q.premultiply(b.up ? b.up.raw : base); (b.raw ||= new THREE.Quaternion()).copy(b.q); if (T) b.q.premultiply(T[b.n]);
     if (b.up) b.p.copy(b.o.position).multiplyScalar(size).applyQuaternion(b.up.q).add(b.up.p); else b.p.set(0, 0, 0); } };
-  const NEXT = { Arm: 'ForeArm', ForeArm: 'Hand', Hand: 'HandMiddle1', UpLeg: 'Leg', Leg: 'Foot', Foot: 'ToeBase' }, mean = {}, front = new THREE.Vector3(), rest = {};
+  const NEXT = { Arm: 'ForeArm', ForeArm: 'Hand', Hand: 'HandMiddle1', UpLeg: 'Leg', Leg: 'Foot', Foot: 'ToeBase' }, mean = {}, off = {}, front = new THREE.Vector3(), rest = {}, BACK = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'LeftShoulder', 'RightShoulder'];
   for (const b of L) { b.q.copy(b.o.quaternion).premultiply(b.up ? b.up.q : base); rest[b.n] = b.q.clone().invert(); }   // (as it was made: facing the front)
   const low = (T) => { let y = 0; for (let i = 0; i < n; i += 5) { pose(i, T); y += Math.min(at.LeftFoot.p.y, at.RightFoot.p.y) / Math.ceil(n / 5); } return y; };
   for (let i = 0; i < n; i++) { pose(i, null);
     for (const S of ['Left', 'Right']) for (const k in NEXT) { const a = at[S + k], b = at[S + NEXT[k]]; if (a && b) (mean[S + k] ||= new THREE.Vector3()).add(front.subVectors(b.p, a.p).normalize()); }
-    for (const k of ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head']) if (at[k]) (mean[k] ||= new THREE.Vector3()).add(front.set(0, 0, 1).applyQuaternion(_ca.copy(at[k].q).multiply(rest[k]))); }
+    if (at.Head) (mean.Head ||= new THREE.Vector3()).add(front.set(0, 0, 1).applyQuaternion(_ca.copy(at.Head.q).multiply(rest.Head)));
+    // (how each is turned from how it was made, on the whole)
+    for (const k of BACK) if (at[k]) { _ca.copy(at[k].q).multiply(rest[k]); const m = (off[k] ||= new THREE.Quaternion(0, 0, 0, 0)), g = m.dot(_ca) < 0 ? -1 : 1; m.set(m.x + _ca.x * g, m.y + _ca.y * g, m.z + _ca.z * g, m.w + _ca.w * g); } }
   const T = {}, D = Math.PI / 180, Y = new THREE.Vector3(0, 1, 0), dir = (sg, out, fwd) => new THREE.Vector3(sg * Math.tan(out), -1, Math.tan(fwd)).normalize(), turn = (a) => new THREE.Quaternion().setFromAxisAngle(Y, a);
-  if (E.turn !== undefined) {
-    for (const k of ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck']) if (mean[k]) T[k] = turn(-(1 - E.turn) * Math.atan2(mean[k].x, mean[k].z));
+  if (E.back) for (const k of BACK) if (off[k]) {
+    const sh = /Shoulder/.test(k), q = off[k].normalize().invert(); if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w);
+    T[k] = new THREE.Quaternion().slerp(q, sh ? Math.min(1, E.back + 0.2) : E.back); if (sh) T[k].premultiply(new THREE.Quaternion().setFromAxisAngle(front.set(0, 0, 1), k === 'LeftShoulder' ? -0.09 : 0.09));
   }
-  if (mean.Head && (E.turn !== undefined || E.chin)) T.Head = new THREE.Quaternion().setFromUnitVectors(mean.Head.normalize(), front.set(0, E.chin ?? -0.04, 1).normalize());
+  if (mean.Head && (E.step !== undefined || E.chin)) T.Head = new THREE.Quaternion().setFromUnitVectors(mean.Head.normalize(), front.set(0, E.chin ?? -0.04, 1).normalize());
   const fw = (v) => Math.atan2(v.z, -v.y), mid = {}; for (const k of ['UpLeg', 'Leg']) mid[k] = (fw(mean['Left' + k]) + fw(mean['Right' + k])) / 2;
   for (const [j, S, sg] of [[0, 'Left', 1], [1, 'Right', -1]]) {
     for (const k of ['Arm', 'ForeArm', 'Hand']) { const e = E[k], m = mean[S + k]; if (!e || !m) continue; m.normalize();
       T[S + k] = new THREE.Quaternion().setFromUnitVectors(m, e.out ? dir(sg, e.out[j] * D, e.fwd ? e.fwd[j] * D : fw(m)) : m); }
+    if (E.step === undefined && E.back) for (const k of ['UpLeg', 'Leg', 'Foot']) T[S + k] = new THREE.Quaternion();   // (the legs go on as they were)
     if (E.step === undefined || !mean[S + 'Foot']) continue;
     const f = mean[S + 'Foot'], yaw = sg * E.toes * D - Math.atan2(f.x, f.z); T[S + 'Foot'] = turn(yaw);
     for (const [k, w] of [['UpLeg', 0.6], ['Leg', 0.9]]) { const m = mean[S + k].normalize(), a = mid[k] + (fw(m) - mid[k]) * E.step, want = dir(1, Math.atan2(m.x, -m.y), a), q = turn(yaw * w); T[S + k] = new THREE.Quaternion().setFromUnitVectors(m.applyQuaternion(q), want).multiply(q); }

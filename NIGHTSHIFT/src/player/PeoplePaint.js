@@ -13,7 +13,7 @@ const G2 = (v) => { const q = v * v; return q > 12 ? 0 : Math.exp(-q); };
 // same two functions of the place, so the shirt stays on the chest and the hair on the head
 function shape(P, rig, src, nor, out) {
   const F = P.face, f = rig.f, u = rig.u, [ex, ey, ez] = rig.eye;
-  const g = P.girth, belly = P.belly, wide = P.broad, man = P.sex === 'm';
+  const g = P.girth, belly = P.belly, wide = P.broad, man = P.sex === 'm', photo = P.photo || P.rig === 'woman';
   for (let i = 0; i < src.length; i += 3) {
     let x = src[i] - ex, y = src[i + 1], z = src[i + 2];
     const X = x / f, Y = (y - ey) / f, Z = (z - ez) / f, A = Math.abs(X), sg = Math.sign(X);
@@ -34,7 +34,7 @@ function shape(P, rig, src, nor, out) {
       // mouth and lips
       const mo = G2(X / 1.3) * G2((Y + 2.25) / 0.5) * fr; dx += X * 0.15 * F.mouthW * mo; dz += 0.1 * F.lips * mo;
       // the eyelids: how open the eyes are
-      const ld = G2((A - 1) / 0.62) * fr; { const up = ld * G2((Y - 0.3) / 0.24); dy -= ((P.photo ? (man ? 0.03 : 0.12) : man ? 0.2 : 0.27) + 0.08 * F.eyeY) * up; dz += 0.04 * up; } dy += (P.photo ? 0.02 : man ? 0.06 : 0.1) * ld * G2((Y + 0.3) / 0.2);
+      const ld = G2((A - 1) / 0.62) * fr; { const up = ld * G2((Y - 0.3) / 0.24); dy -= ((photo ? (man ? 0.03 : 0.12) : man ? 0.2 : 0.27) + 0.08 * F.eyeY) * up; dz += 0.04 * up; } dy += (photo ? 0.02 : man ? 0.06 : 0.1) * ld * G2((Y + 0.3) / 0.2);
       // brow
       dz += 0.15 * F.brow * G2((Y - 0.8) / 0.45) * G2(X / 2) * fr;
     }
@@ -136,6 +136,15 @@ function paintPhoto(P, pic, size) {
   const c = canvas(size), g = c.getContext('2d', { willReadFrequently: true }), R = rng(P.skinR), k = size / 512, cx = 256;
   g.drawImage(pic, 0, 0, size, size);
   const old = smooth(40, 70, P.age), ref = P.ref || REF, un = (h, a = 1) => `rgba(${[16, 8, 0].map((s, i) => Math.min(255, Math.round(((h >> s) & 255) * ref[i] / Math.max(30, P.tone[i]))))},${a})`;
+  // a woman's: no hair before her ears nor under them (it was for the loose cut that lay over it: tied back, it was a beard)
+  if (P.sex === 'f') {
+    const D = g.getImageData(0, 0, size, size), d = D.data;
+    for (let j = 0, i = 0; j < size; j++) for (let q = 0; q < size; q++, i += 4) {
+      const x = Math.abs(q / k - cx), y = j / k; if (y < 200 || y > 334 || x < 70 || x > 164) continue; const l = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11;
+      const w = smooth(200, 216, y) * smooth(70, 84, x) * Math.max((1 - smooth(110, 122, x)) * (1 - smooth(306, 334, y)), (1 - smooth(150, 164, x)) * (1 - smooth(238, 254, y))) * (1 - smooth(95, 165, l)); if (w > 0.02) for (let e = 0; e < 3; e++) d[i + e] += (ref[e] * 0.86 - d[i + e]) * w;
+    }
+    g.putImageData(D, 0, 0);
+  }
   // greying, hair by hair: what's dark and not an eye, a nostril or the lips
   // (and black where it's not: some of the photographs' hair is a washed-out grey, on a man of twenty)
   {
@@ -144,8 +153,8 @@ function paintPhoto(P, pic, size) {
     const out = (x, y, X, Y, rx, ry) => { const q = ((x - X) / rx) ** 2 + ((y - Y) / ry) ** 2; return q < 0.7 ? 0 : q < 1.2 ? (q - 0.7) / 0.5 : 1; };
     for (let j = 0, i = 0; j < size; j++) for (let q = 0; q < size; q++, i += 4) {
       const r = d[i], l = r * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11, dark = 1 - smooth(52, 104, l + Math.max(0, r - d[i + 2] - 40) * 0.5); if (dark < 0.02) continue;
-      const x = q / k, y = j / k, X = Math.abs(x - cx); if (x < 70 && y > 452 || x > 442 && y > 452) continue;
-      const m = dark * out(X, y, 43, 340, 33, 24) * out(X, y, 0, 248, 40, 13) * out(X, y, 0, 283, 22, 10) * (y > 358 && y < 392 && X < 90 ? 0.55 : 1); if (m < 0.02) continue;
+      const x = q / k, y = j / k, X = Math.abs(x - cx); if (y > 452 + Math.min(x, 512 - x) * 0.75) continue;   // (the inside of the mouth, in the corners - not the crown beside it: grey hair had a dark patch there)
+      const m = dark * out(X, y, 136, 288, 30, 48) * out(X, y, 43, 340, 33, 24) * out(X, y, 0, 248, 40, 13) * out(X, y, 0, 283, 22, 10) * (y > 358 && y < 392 && X < 90 ? 0.55 : 1); if (m < 0.02) continue;
       if (blk > 0.02 && (y > 262 || l < 60)) { const w = m * blk, k2 = 0.35 + l / 95; for (let e = 0; e < 3; e++) d[i + e] += (Math.min(255, hc[e] * ref[e] / Math.max(30, P.tone[e]) * k2) - d[i + e]) * w; }
       if (P.grey < 0.04) continue; const w = Math.min(1, m * P.grey * (0.72 + 0.5 * row[(q * 7 + j) % size]) * (y < 262 ? 1.12 : 1)), s = 0.55 + l / 150; for (let e = 0; e < 3; e++) d[i + e] += (Math.min(255, to[e] * s) - d[i + e]) * w * 0.86;
     }
@@ -154,7 +163,7 @@ function paintPhoto(P, pic, size) {
   // under a woman's hair the scalp's the colour of it (a parting that shows, not a bare patch)
   if (P.sex === 'f') {
     const D = g.getImageData(0, 0, size, size), d = D.data, h = mixHex(P.hairCol, 0xc9c7c4, P.grey * 0.9), to = [16, 8, 0].map((s, i) => Math.min(255, ((h >> s) & 255) * ref[i] / Math.max(30, P.tone[i]) + 8));
-    for (let j = 0, i = 0; j < size; j++) for (let q = 0; q < size; q++, i += 4) { const x = Math.abs(q / k - cx), y = j / k; if (y < 228 || (x < 70 || x > 186) && y > 452 && x > 186) continue; const o = (x / 112) ** 2 + ((y - 318) / 122) ** 2; if (o < 1) continue; const l = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11, w = Math.min(1, (o - 1) * 5) * (1 - smooth(118, 158, l)); if (w > 0.02) for (let e = 0; e < 3; e++) d[i + e] += (to[e] - d[i + e]) * w * 0.92; }
+    for (let j = 0, i = 0; j < size; j++) for (let q = 0; q < size; q++, i += 4) { const x = Math.abs(q / k - cx), y = j / k; if (y < 222 || (x < 150 && y < 318) || y > 452 + (256 - x) * 0.75) continue; const o = (x / 112) ** 2 + ((y - 318) / 122) ** 2; if (o < 1 || ((x - 136) / 30) ** 2 + ((y - 288) / 48) ** 2 < 1) continue; const l = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11, w = Math.min(1, (o - 1) * 5) * (1 - smooth(118, 158, l)) * smooth(222, 246, y) * Math.max(smooth(150, 164, x), smooth(318, 338, y)), n = 0.66 + 0.2 * Math.min(1.4, l / 62); if (w > 0.02) for (let e = 0; e < 3; e++) d[i + e] += (Math.min(255, to[e] * n) - d[i + e]) * w * 0.92; }
     g.putImageData(D, 0, 0);
   }
   g.scale(k, k); g.lineCap = 'round';
@@ -275,7 +284,7 @@ function paintSandal(P) {
 }
 
 // everything of a person's own: want { pics: { name: how }, geos: { key: [positions, normals] } } -> the same names, done
-const PAINT = { face: (P, pic, size) => (P.photo && pic ? paintPhoto : paintFace)(P, pic, size), top: (P, pic, size) => paintTop(P, pic, size), saree: (P, pic, size) => paintSaree(P, size), low: (P, pic, size) => paintLower(P, size), skirt: (P, pic, size) => paintSkirt(P, size), foot: (P) => paintSandal(P) };
+const PAINT = { face: (P, pic, size) => ((P.photo || P.rig === 'woman') && pic ? paintPhoto : paintFace)(P, pic, size), top: (P, pic, size) => paintTop(P, pic, size), saree: (P, pic, size) => paintSaree(P, size), low: (P, pic, size) => paintLower(P, size), skirt: (P, pic, size) => paintSkirt(P, size), foot: (P) => paintSandal(P) };
 export function make(P, rig, want, pic, size) {
   const pics = {}, geos = {};
   for (const [name, base] of Object.entries(want.pics)) pics[name] = PAINT[name](P, pic?.[base], size);

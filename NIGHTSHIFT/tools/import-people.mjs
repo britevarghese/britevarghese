@@ -27,8 +27,9 @@ const LIST = [
   { id: 'nx_party', uid: '58027d132f814952adc9c8a9ee09d8b1', title: 'Indian Man In Party Wear', keep: ['outfit'], split: true },
   { id: 'nx_shades', uid: '6d5f8515232f426cae4cdbd1ae6997ea', title: 'Indian Man , Sunglasses', keep: ['outfit_top'], headless: true },
 ];
-// how many triangles a piece is worth
-const TRIS = { AvatarHead: 4000, AvatarEyelashes: 460, AvatarLeftEyeball: 240, AvatarRightEyeball: 240, AvatarBody: 1700, AvatarTeethLower: 320, AvatarTeethUpper: 320, outfit_top: 2600, outfit_bottom: 1900, outfit_shoes: 1100, outfit: 6200, glasses: 700 };
+// how many triangles a piece is worth, at most, and how far (of the person's height) its surface may move for it: 1.2 % was 2 cm, and
+// every hem, collar and fold came out torn
+const TRIS = { AvatarHead: 6500, AvatarEyelashes: 460, AvatarLeftEyeball: 240, AvatarRightEyeball: 240, AvatarBody: 3400, AvatarTeethLower: 320, AvatarTeethUpper: 320, outfit_top: 8000, outfit_bottom: 3600, outfit_shoes: 1400, outfit: 14000, glasses: 700 };
 const SIZE = { AvatarHead: 768, AvatarBody: 512, AvatarLeftEyeball: 256, AvatarRightEyeball: 256, AvatarTeethLower: 128, AvatarTeethUpper: 128, glasses: 128 };
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), cache = path.join(ROOT, '.cache/humans'), out = path.join(ROOT, 'public/assets/models/humans');
@@ -58,7 +59,7 @@ for (const h of LIST) {
     for (const p of mesh.listPrimitives()) {
       const mat = p.getMaterial(), name = mat.getName(); if (!wanted.has(name)) { p.dispose(); continue; }
       for (const s of ['TANGENT', 'TEXCOORD_1', 'COLOR_0']) p.setAttribute(s, null); weldPrimitive(p);
-      const before = p.getIndices().getCount() / 3; n0 += before; const err = /lash|glasses/i.test(name) ? 0.08 : /Head/.test(name) ? 0.004 : 0.012;
+      const before = p.getIndices().getCount() / 3; n0 += before; const err = /lash|glasses/i.test(name) ? 0.08 : /shoes/.test(name) ? 0.006 : 0.0016;
       if (before > TRIS[name]) simplifyPrimitive(p, { simplifier: MeshoptSimplifier, ratio: TRIS[name] / before, error: err }); n1 += p.getIndices().getCount() / 3;
       if (/Eyeball|Body|Head/.test(name) === false) mat.setMetallicFactor(0);
       if (name === 'AvatarHead' || name === 'AvatarBody') { mat.setMetallicFactor(0); }
