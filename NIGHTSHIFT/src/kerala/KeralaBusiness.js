@@ -6,11 +6,13 @@ import * as THREE from 'three';
 import { bus } from '../core/EventBus.js';
 import { formatMoney } from '../core/util.js';
 import { markerBeam, markerRing } from '../world/MarkerBeam.js';
-import { START } from './KeralaWorld.js';
+import { KANNUR } from './KeralaWorld.js';
 
 export const BIZ_PERIOD = 300; // seconds of play between payouts
 
 export const BUSINESSES = [
+  { id: 'pepper', place: 'Peravoor', name: 'Peravoor Pepper Traders', price: 20000, income: 500, blurb: 'Black gold by the sack, weighed on a scale older than the shop.' },
+  { id: 'homestay', place: 'Kelakam', name: 'Kelakam Homestay', price: 55000, income: 1050, blurb: 'Four rooms, a river and a rooster who doesn\'t know what time it is.' },
   { id: 'thattukada', place: 'Kannur', name: 'Kannur Thattukada', price: 15000, income: 400, blurb: 'A night food cart: porotta, beef fry and omelettes till 2 am.' },
   { id: 'auto_stand', place: 'Talap', name: 'Talap Auto Stand', price: 60000, income: 1100, boost: 'taxi', blurb: 'Twenty autos and one very loud union. Taxi fares pay 50% more.' },
   { id: 'courier', place: 'Thavakkara', name: 'Thavakkara Couriers', price: 70000, income: 1200, boost: 'parcel', blurb: 'Vans, bikes and a ledger nobody reads. Parcel runs pay 50% more.' },
@@ -39,7 +41,7 @@ export class KeralaBusiness {
   constructor(game) {
     this.game = game;
     const P = game.world.index?.places || [];
-    const at = (name) => { const p = P.filter((q) => q[1] === name).sort((a, b) => Math.hypot(-a[3] - START.x, a[4] - START.z) - Math.hypot(-b[3] - START.x, b[4] - START.z))[0]; return p ? { x: -p[3], z: p[4] } : null; };
+    const at = (name) => { const p = P.filter((q) => q[1] === name).sort((a, b) => Math.hypot(-a[3] - KANNUR.x, a[4] - KANNUR.z) - Math.hypot(-b[3] - KANNUR.x, b[4] - KANNUR.z))[0]; return p ? { x: -p[3], z: p[4] } : null; };
     this.list = BUSINESSES.map((b) => ({ ...b, c: at(b.place) })).filter((b) => b.c);
     this.marks = new Map();   // id -> { group, spot, owned }
     this.t = 0; this.tries = {};

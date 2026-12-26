@@ -32,7 +32,8 @@ const KEEP = IS_MOBILE ? 2 : 3;
 const NONE = [];
 
 // where the game starts: Kannur town (Caltex junction, by the old bus stand), the home of the story
-export const START = { x: 98566, z: 209513, name: 'Kannur' };
+// (the story begins in Peravoor, up in the hills of Kannur district, and comes down to the city; what's counted from the city - its races, shops, masks - from KANNUR)
+export const START = { x: 59600, z: 212274, name: 'Peravoor' }, KANNUR = { x: 98566, z: 209513, name: 'Kannur' };
 
 // Water: live, not a flat sheet. Waves drawn in the shader (several trains of different size and speed, the
 // surface gently heaving with them), crests a lighter green, the sky's colour reflected at low angles; the same for

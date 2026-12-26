@@ -308,8 +308,8 @@ export let STORY = [
 // moved onto the nearest road when it's needed). useKeralaStory() swaps these in for Port Halvern's.
 const KL_CAST = {
   you: { name: 'You', color: '#ffffff' },
-  babu: { name: 'Babu', role: 'Mechanic, Thavakkara', color: '#ffb03d', model: 'kl_kurta_dhoti', look: { jacket: 0xe8e2d0, jeans: 0xf2efe6, skin: 0x7a4e30, hair: 0x9a9a9a }, place: 'Thavakkara' },
-  leena: { name: 'Leena', role: 'Crew boss', color: '#ff4d8d', model: 'kl_modern', tone: 0xa9754e, hair: 0x1c130f, look: { jacket: 0x121214, jeans: 0x1a1a22, skin: 0x9a6a48, hair: 0x0a0a0a }, place: 'Talap' },
+  babu: { name: 'Babu', role: 'Mechanic, Thavakkara', hill: 'Manathana', hillRole: 'Mechanic, Manathana', color: '#ffb03d', model: 'kl_kurta_dhoti', look: { jacket: 0xe8e2d0, jeans: 0xf2efe6, skin: 0x7a4e30, hair: 0x9a9a9a }, place: 'Thavakkara' },
+  leena: { name: 'Leena', role: 'Crew boss', hill: 'Peravoor', hillRole: 'Crew boss', color: '#ff4d8d', model: 'kl_modern', tone: 0xa9754e, hair: 0x1c130f, look: { jacket: 0x121214, jeans: 0x1a1a22, skin: 0x9a6a48, hair: 0x0a0a0a }, place: 'Talap' },
   firoz: { name: 'Firoz', role: 'Fixer, Azhikode', color: '#3dc8ff', model: 'kl_kurta_brown', look: { jacket: 0x5a4632, jeans: 0x2a2a2c, skin: 0x6a4228, hair: 0x0a0a0a }, place: 'Azhikode' },
   shibu: { name: "'Tiger' Shibu", role: 'Racer, Pallipram', color: '#ff3df0', model: 'nx_hoodie', look: { jacket: 0xd86a1a, jeans: 0x1a1a22, skin: 0x6a4228, hair: 0x0a0a0a }, place: 'Pallipram' },
   mathew: { name: 'SI Mathew', color: '#ff6a3d' },
@@ -327,7 +327,7 @@ const KL_CAST = {
 const KL_CHAPTERS = [{ id: 0, name: 'Prologue' }, { id: 1, name: 'Kannur Nights' }, { id: 2, name: 'Airport Money' }, { id: 3, name: 'The Betrayal' }];
 
 const KL_STORY = [
-  // the prologue (Heist.js): a bank job in Kannur with Leena and Sajan, a police chase, Babu's workshop. Started on a
+  // the prologue (Heist.js): a bank job in Peravoor, up in the hills, with Leena and Sajan, a police chase, Babu's workshop at Manathana. Started on a
   // new story (or from the pause menu), never offered by a contact
   {
     id: 'kl_prologue', giver: 'leena', title: 'The Kayal Job', script: 'heist', prologue: true, chapter: 0, requires: ['kl_prologue_manual'],
@@ -337,20 +337,55 @@ const KL_STORY = [
     id: 'kl_white_dzire', giver: 'babu', title: 'The White Dzire',
     intro: [
       ['babu', 'You came. Good. The Scorpio is green now, with a Mangalore number. Nobody is asking about it.'],
-      ['babu', 'Now, work. A white Dzire is parked near Caltex junction. The owner took my money for a gearbox and vanished.'],
+      ['babu', 'Now, work. A white Dzire is parked near Thondiyil junction. The owner took my money for a gearbox and vanished.'],
       ['babu', 'Bring it to my workshop. Every dent comes out of your share, ketto.'],
       ['you', 'This is the honest work Leena talked about?'],
       ['babu', 'It is my money. That makes it honest.'],
     ],
     steps: [
-      { type: 'steal', vehicle: 'dzire', paint: '#f2f2f0', at: 'Caltex', text: 'Take the <b>white Dzire</b> parked at Caltex.' },
+      { type: 'steal', vehicle: 'dzire', paint: '#f2f2f0', at: 'Thondiyil', text: 'Take the <b>white Dzire</b> parked at Thondiyil.' },
       { type: 'deliver', to: 'giver', maxDamage: 0.55, text: "Bring the Dzire to <b>Babu's workshop</b>. Don't wreck it." },
     ],
     outro: [['babu', "Not one scratch. Okay, okay. Leena called for you. Go, she's waiting."]],
     reward: { cash: 3000, xp: 600 },
   },
   {
-    id: 'kl_pachalam_pickup', giver: 'leena', title: 'Puzhathi Pickup', requires: ['kl_white_dzire'],
+    id: 'kl_hill_cameras', giver: 'leena', title: 'Four Cameras', requires: ['kl_white_dzire'],
+    intro: [
+      ['leena', 'There are four cameras on this road. Four shops. All four of them saw a black Scorpio.'],
+      ['leena', 'The shopkeepers want five hundred each for the old boxes. In the morning the police will ask for them free.'],
+      ['you', 'And if they are asking already?'],
+      ['leena', 'Then drive faster than they ask.'],
+    ],
+    steps: [
+      { type: 'collect', points: ['Thondiyil', 'Manathana', 'Perumpunna', 'Kunithalamukku'], time: 840, label: 'CAMERAS', text: 'Get the four shops\' <b>camera boxes</b> before the police do.' },
+      { type: 'goto', to: 'giver', stop: true, text: 'Bring the boxes to <b>Leena</b> in Peravoor.' },
+    ],
+    outro: [['leena', 'Four boxes. Babu says they will do to hold a door open. Eat something. Tonight we go down.']],
+    reward: { cash: 4000, xp: 700 },
+  },
+  {
+    // (the pepper from the hills hides the money; and with it the whole story comes down to the city: from the journey on, everybody's there)
+    id: 'kl_hill_down', giver: 'leena', title: 'Down the Hill', requires: ['kl_hill_cameras'],
+    intro: [
+      ['leena', 'Peravoor is a good place. But here everybody knows everybody. By Sunday they will know us too.'],
+      ['leena', 'Tonight we go down to Kannur. Thirty-two lakhs, in pepper sacks. The pickup is at Nedumpoil.'],
+      ['you', 'And if they open a sack?'],
+      ['leena', 'They will sneeze. You will drive.'],
+    ],
+    steps: [
+      { type: 'steal', vehicle: 'minitruck', paint: '#e8e2d0', at: 'Nedumpoil', text: 'Get the <b>pickup with the pepper sacks</b> at Nedumpoil.' },
+      { type: 'call', lines: [['babu', 'Listen, driver! The police are checking on the road. My brother-in-law sells tea there. They have a list!']] },
+      { type: 'lose', heat: 2, text: 'Lose the <b>police</b>.' },
+      { type: 'goto', to: 'Kakkayangad', inVehicle: true, text: 'Take the pickup out by <b>Kakkayangad</b>.' },
+      { type: 'travel', to: 'Kannur', name: 'Kannur', card: 'Two hours down the hill road' },
+      { type: 'goto', to: 'giver', stop: true, inVehicle: true, text: 'Take the sacks to <b>Leena</b> in Talap.' },
+    ],
+    outro: [['leena', 'This is Talap. An upper floor, two doors. Babu has his brother\'s shed in Thavakkara.'], ['babu', 'New workshop, old kettle. The tea is the same. Come whenever you like.']],
+    reward: { cash: 6000, xp: 1100 },
+  },
+  {
+    id: 'kl_pachalam_pickup', giver: 'leena', title: 'Puzhathi Pickup', requires: ['kl_hill_down'],
     intro: [
       ['leena', "'Kathakali gang robs Kayal Bank.' Front page of every paper. They have the masks and nothing else."],
       ['leena', 'But Sajan came back from Thalassery too soon. Somebody knew him at the Puzhathi railway gate and called the police.'],
@@ -661,10 +696,12 @@ const KL_STORY = [
 ];
 
 // switch the story to Kerala: the cast's spots come from the map's place list ({ x: -E, z: N })
+/** Where the story's people are: up in Peravoor and Manathana, or down in the city. -> who that moved */
+export function inTheHills(on) { const L = []; for (const [id, c] of Object.entries(KL_CAST)) if (c.up) { const to = on ? c.up : c.city; if (c.spot !== to) L.push(id); c.spot = to; c.role = on ? c.hillRole : c.cityRole; } return L; }
 export function useKeralaStory(places, home = { x: 0, z: 0 }) {
   // (a name used more than once: the one nearest the story's home town)
   const at = (name) => { const p = (places || []).filter((q) => q[1] === name).sort((a, b) => Math.hypot(-a[3] - home.x, a[4] - home.z) - Math.hypot(-b[3] - home.x, b[4] - home.z))[0]; return p ? { x: -p[3], z: p[4] } : null; };
-  for (const c of Object.values(KL_CAST)) if (c.place) c.spot = at(c.place) || { x: home.x, z: home.z };
+  for (const c of Object.values(KL_CAST)) if (c.place) { c.city = c.spot = at(c.place) || { x: home.x, z: home.z }; c.cityRole = c.role; if (c.hill) c.up = at(c.hill) || c.city; }
   CAST = KL_CAST; STORY = KL_STORY; STORY_CHAPTERS = KL_CHAPTERS; money.rupees = true;
   return at;
 }

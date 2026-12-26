@@ -1,6 +1,6 @@
 // PROLOGUE: "The Kayal Job" - how the story begins, the GTA way: a crew, a bank, a chase.
 //
-// Kannur, 10:20 on a weekday morning. A black Scorpio parked down the road from Kayal Mercantile Bank: you at the
+// Peravoor, in the hills of Kannur, 10:20 on a weekday morning. A black Scorpio parked down the road from Kayal Mercantile Bank: you at the
 // wheel (the driver), Leena beside you (she plans it), Sajan in the back (he carries the guns). The Onam bonus
 // cash came in last night. The cold open plays in the car; then you walk to the bank with them, pull on the
 // Kathakali masks at the door and go in. Sajan's shot into the ceiling, everyone down; the old guard thinks about
@@ -8,7 +8,7 @@
 // second key (two keys, as in every Indian bank); the door swings; you fill the bag rack by rack. Someone presses
 // the silent alarm: the bell, a clock running down. Out of the door with the bag, police jeeps coming up the road,
 // Sajan splits off through the market, Leena into the car beside you: lose the police, then drive to Babu's
-// workshop at Thavakkara, where the car disappears and the story proper begins (Babu's first job).
+// workshop at Manathana, where the car disappears and the story proper begins (Babu's first job).
 //
 // Everyone in it is a real character, kept in step with the player: the crew walk with you, take up their places
 // in the bank, get into the car with you and sit there through the chase talking, and the cutscenes stage them
@@ -190,14 +190,14 @@ export class Heist {
       // 1. down the street at the rooftops, easing down toward the bank (it began 46 m up and came down out of the sky:
       // the game seemed to open with the car falling from above)
       { dur: 6, cam: { pos: (k, o) => o.set(fr.x + ox * (30 - 8 * k) + ax * (38 - 14 * k), y0 + 11 - 5 * k, fr.z + oz * (30 - 8 * k) + az * (38 - 14 * k)), look: (k, o) => o.set(fr.x + ox * 8, y0 + 2, fr.z + oz * 8), fov: 52 },
-        on: [[0.4, () => titleCard(this.story, 'VETTA', 'Kannur, Kerala &nbsp;·&nbsp; 10:20 AM', 5.4)]] },
+        on: [[0.4, () => titleCard(this.story, 'VETTA', 'Peravoor, Kannur &nbsp;·&nbsp; 10:20 AM', 5.4)]] },
       // 2. across the road at the bank's board, the Scorpio waiting down the road
       { dur: 4.2, cam: { pos: (k, o) => o.set(fr.x + ox * 11.5 + ax * (5 - 3 * k), y0 + 1.5, fr.z + oz * 11.5 + az * (5 - 3 * k)), look: (k, o) => o.set(fr.x + ax * (1.5 - 3 * k), y0 + 2.4 - 0.9 * k, fr.z + az * (1.5 - 3 * k)), fov: 46 } },
       // 3. through the windscreen on a long lens: the two of them in front, Sajan in the dark behind
       { dur: 6.4, cam: { pos: (k, o) => this.carPt(-dS.x * 0.6 - 0.06 * k, dS.y + 0.8, P.box.max.z - 0.1 - 0.35 * k, o), look: this.cp(dS.x * 0.05, dS.y + 0.6, dS.z - 0.2), fov: 34 },
         enter: () => this.seeIn(true), exit: () => this.seeIn(false),
         on: [[0.3, () => { this.of.inter.gaze = this.headOf(L); }], [3.4, () => { L.look = this.headOf(S); this.of.inter.gaze = null; }]],
-        lines: [[0.2, 'leena', 'Kayal Mercantile Bank. Opens at ten. The Onam bonus cash came in from Ernakulam last night.'], [3.6, 'sajan', 'One guard. Sixty-two, ex-army. Asleep after his tea.']] },
+        lines: [[0.2, 'leena', 'Kayal Mercantile Bank, Peravoor. Opens at ten. The Onam bonus cash came up from Kannur last night.'], [3.6, 'sajan', 'One guard. Sixty-two, ex-army. Asleep after his tea.']] },
       // 4. on Leena, from the middle of the dash (off her eyeline: she's looking at you)
       { dur: 6.2, cam: { pos: this.cp(dS.x * 0.05, dS.y + 0.63, dS.z + 0.5), look: this.head(L, 0.03), fov: 50 },
         enter: () => { L.look = this.headOf('you'); S.look = this.headOf(L); },
@@ -509,7 +509,7 @@ export class Heist {
     if (g.police.state === 'idle' && this.t > 3) {
       this.leena.look = null;
       this.say('leena', 'Okay. Okay. We lost them.');
-      this.say('leena', "Babu's workshop, Thavakkara. He'll make this car disappear.");
+      this.say('leena', "Babu's workshop, at Manathana. He'll make this car disappear.");
       this.go('drive');
     }
     if (g.player !== this.car && !this.of.active) this.car = g.player;
@@ -532,7 +532,7 @@ export class Heist {
   _driveStart() {
     const gv = this.story._giver('babu');
     this.babu = gv;
-    this.obj("Drive to <b>Babu's workshop</b> in Thavakkara.");
+    this.obj("Drive to <b>Babu's workshop</b> at Manathana.");
     this.target = { x: gv.lane.x, z: gv.lane.z, gps: true };
     this.g.setGPS(gv.lane.x, gv.lane.z);
   }
@@ -543,7 +543,7 @@ export class Heist {
     if (d < 25 && sp > 3) this.meter('STOP HERE', 1 - d / 25, false);
     if (d < 11 && sp < 2.5) { this.meter(null); this.go('outro'); return; }
     if (g.police.state !== 'idle') this.obj("Lose the <b>police</b> first: you can't lead them to Babu.");
-    else this.obj("Drive to <b>Babu's workshop</b> in Thavakkara.");
+    else this.obj("Drive to <b>Babu's workshop</b> at Manathana.");
     if (g.police.state !== 'idle' && d < 30) this.target = null;
   }
 
@@ -596,7 +596,7 @@ export class Heist {
     const still = (key, look) => ({ pos: (k, o) => o.copy(C[key]), look, fov: 44 });
     const shots = [
       { dur: 4.6, cam: { pos: (k, o) => o.copy(first).add(_w.set(0, -0.3 * k, 0)), look: (k, o) => o.copy(M0), fov: 52 },
-        lines: [[0.4, 'babu', 'Police sirens all the way from Fort Road, and you bring them to my workshop?']] },
+        lines: [[0.4, 'babu', 'Police sirens all the way from the bus stand, and you bring them to my workshop?']] },
       { dur: 4.4, enter: stage, cam: still('onLeena', this.head(this.leena, 0.04)),
         lines: [[0.2, 'leena', 'Nobody followed us, Babu. Make the Scorpio disappear.']] },
       { dur: 4.2, cam: still('onBabu', babuHead(0.04)),

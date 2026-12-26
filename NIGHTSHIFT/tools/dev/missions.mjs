@@ -36,7 +36,7 @@ for (const id of list) {
     let ctl = { throttle: 0, brake: 0, steer: 0, handbrake: 1 };
     G.input.update = () => Object.assign(G.input.controls, ctl, { lookX: 0, lookY: 0, lookBack: false });
     let hook = null;   // (run before each frame: the player's car driven by an AI, tailing)
-    const step = (n = 1) => { for (let i = 0; i < n; i++) { hook?.(); try { G._update(1 / 30); } catch (e) { console.error(e?.stack || e); } G.input.endFrame(); if (G.state.mode !== 'drive' && G.state.mode !== 'cutscene') G.resume?.(); } };   // (an outro face to face plays out)
+    const step = (n = 1) => { for (let i = 0; i < n; i++) { hook?.(); try { G._update(1 / 30); } catch (e) { console.error(e?.stack || e); } G.input.endFrame(); if (!['drive', 'cutscene', 'travel'].includes(G.state.mode)) G.resume?.(); } };   // (an outro face to face plays out)
     const fmt = (x, z) => `${x.toFixed(0)},${z.toFixed(0)}`;
     // the tiles at a place built, and a lane there (they're built round the player: the player's car taken there)
     const load = async (x, z) => {
@@ -135,7 +135,7 @@ for (const id of list) {
           if (trace && Math.round(t * 3) % 15 === 0) log.push(`  ${t.toFixed(0)}s at ${fmt(f.x, f.z)} target ${T ? fmt(T.x, T.z) : '-'} d ${T ? Math.hypot(f.x - T.x, f.z - T.z).toFixed(0) : '-'}${s.reTarget ? ' re' : ''}${inCar() ? '' : ' on foot'}${G.player === A.vehicle ? ' (its car)' : ''} v ${Math.hypot(f.vx || 0, f.vz || 0).toFixed(1)}`);
           if (T && Math.hypot(f.x - T.x, f.z - T.z) > 8 && !info.went) {
             if (Math.hypot(f.x - T.x, f.z - T.z) > 1200) await load(T.x, T.z);
-            tp(T.x, T.z); info.went = true; info.wentT = t;
+            tp(T.x, T.z); info.went = true; info.wentT = t; if ((info.tries = (info.tries || 0) + 1) > 2 && Math.hypot(G.player.state.x - T.x, G.player.state.z - T.z) > 8) { G.player.place(T.x, T.z, T.yaw || 0); G.camCtl.snap(G.player); }   // (its lane isn't the nearest one: on the mark itself)
           }
           if (info.went && t - info.wentT > 3 && T && Math.hypot(f.x - T.x, f.z - T.z) > 9) { info.went = false; }   // (moved on: the target was worked out again)
         } else if (st.type === 'steal') {

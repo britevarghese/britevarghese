@@ -3,7 +3,7 @@
 //   ml+en  Malayalam, the English small beneath it      ml  Malayalam only      en  English only
 export const ML = {
   // ---- the prologue: The Kayal Job
-  'Kayal Mercantile Bank. Opens at ten. The Onam bonus cash came in from Ernakulam last night.': 'കായൽ മെർക്കന്റൈൽ ബാങ്ക്. പത്തുമണിക്ക് തുറക്കും. ഓണം ബോണസിന്റെ കാശ് ഇന്നലെ രാത്രി എറണാകുളത്തുനിന്ന് എത്തി.',
+  'Kayal Mercantile Bank, Peravoor. Opens at ten. The Onam bonus cash came up from Kannur last night.': 'കായൽ മെർക്കന്റൈൽ ബാങ്ക്, പേരാവൂര്. പത്തുമണിക്ക് തുറക്കും. ഓണം ബോണസിന്റെ കാശ് ഇന്നലെ രാത്രി കണ്ണൂരീന്ന് എത്തി.',
   'One guard. Sixty-two, ex-army. Asleep after his tea.': 'ഒറ്റ സെക്യൂരിറ്റി. അറുപത്തിരണ്ട് വയസ്സ്, പഴയ പട്ടാളക്കാരനാ. ചായ കുടിച്ചാൽ പിന്നെ ഉറക്കാ.',
   'Nobody gets hurt. In, strongroom, out. Four minutes.': 'ഒരാൾക്കും ഒന്നും പറ്റരുത്. അകത്ത്, സ്ട്രോങ് റൂം, പുറത്ത്. നാല് മിനിറ്റ്.',
   "I'm the driver. I stay in the car.": 'ഞാൻ ഡ്രൈവറാ. ഞാൻ വണ്ടിയിൽ ഇരുന്നോളാം.',
@@ -33,8 +33,8 @@ export const ML = {
   'Left! Go left!': 'ഇടത്തോട്ട്! ഇടത്തോട്ട് എടുക്ക്!',
   "I think we lost them... Keep going, don't stop.": 'രക്ഷപ്പെട്ടെന്നാ തോന്നുന്നേ... വിട്ടോ, നിർത്തണ്ട.',
   'Okay. Okay. We lost them.': 'ഓക്കേ. ഓക്കേ. അവര് പോയി.',
-  "Babu's workshop, Thavakkara. He'll make this car disappear.": 'താവക്കരയിലെ ബാബുവേട്ടന്റെ വർക്ക്‌ഷോപ്പ്. ഈ വണ്ടി പിന്നെ ആരും കാണില്ല.',
-  'Police sirens all the way from Fort Road, and you bring them to my workshop?': 'ഫോർട്ട് റോഡ് മുതൽ പോലീസിന്റെ സൈറൺ കേൾക്കുന്നുണ്ട്, എന്നിട്ട് നേരെ ന്റെ വർക്ക്‌ഷോപ്പിലേക്കാ വരുന്നേ?',
+  "Babu's workshop, at Manathana. He'll make this car disappear.": 'മണത്തണയിലെ ബാബുവേട്ടന്റെ വർക്ക്‌ഷോപ്പ്. ഈ വണ്ടി പിന്നെ ആരും കാണില്ല.',
+  'Police sirens all the way from the bus stand, and you bring them to my workshop?': 'ബസ് സ്റ്റാൻഡ് മുതൽ പോലീസിന്റെ സൈറൺ കേൾക്കുന്നുണ്ട്, എന്നിട്ട് നേരെ ന്റെ വർക്ക്‌ഷോപ്പിലേക്കാ വരുന്നേ?',
   'Nobody followed us, Babu. Make the Scorpio disappear.': 'ആരും പിന്നാലെ വന്നിട്ടില്ല ബാബുവേട്ടാ. സ്കോർപിയോ ഒന്ന് കാണാതാക്കണം.',
   'By evening it will be another colour, another number. Another car.': 'വൈകുന്നേരം ആവുമ്പഴേക്ക് വേറെ കളർ, വേറെ നമ്പർ. വേറൊരു വണ്ടി.',
   "Thirty-two lakhs. Sajan called: he's in Thalassery. His share goes to him.": 'മുപ്പത്തിരണ്ട് ലക്ഷം. സജൻ വിളിച്ചു, അവൻ തലശ്ശേരിയിലുണ്ട്. അവന്റെ പങ്ക് അവന്.',
@@ -42,9 +42,22 @@ export const ML = {
   'Yours keeps. Lie low for a while. Babu has honest work for you.': 'നിന്റേത് അവിടെ ഇരിക്കട്ടെ. കുറച്ചുനാൾ ഒതുങ്ങി നിൽക്ക്. ബാബുവേട്ടന്റടുത്ത് നേരായ പണിയുണ്ട്.',
   '...Mostly honest.': '...ഏറെക്കുറെ നേരായ പണി.',
   'Come tomorrow. There is a white Dzire that needs finding.': 'നാളെ വാ. ഒരു വെള്ള ഡിസയർ കണ്ടുപിടിക്കാനുണ്ട്.',
+  // ---- Four Cameras; Down the Hill
+  'There are four cameras on this road. Four shops. All four of them saw a black Scorpio.': 'ഈ റോഡിൽ നാല് ക്യാമറയുണ്ട്. നാല് കടകൾ. നാലും ഒരു കറുത്ത സ്കോർപിയോ കണ്ടിട്ടുണ്ട്.',
+  'The shopkeepers want five hundred each for the old boxes. In the morning the police will ask for them free.': 'പഴയ പെട്ടിക്ക് കടക്കാർക്ക് അഞ്ഞൂറ് വീതം മതി. രാവിലെ പോലീസ് വന്നാൽ വെറുതെ ചോദിക്കും.',
+  'And if they are asking already?': 'അവര് ഇപ്പഴേ ചോദിക്കുന്നുണ്ടെങ്കിലോ?',
+  'Then drive faster than they ask.': 'എന്നാ അവര് ചോദിക്കുന്നതിനേക്കാൾ വേഗം ഓടിച്ചോ.',
+  'Four boxes. Babu says they will do to hold a door open. Eat something. Tonight we go down.': 'നാല് പെട്ടി. വാതിലിന് തട വെക്കാൻ കൊള്ളാമെന്നാ ബാബുവേട്ടൻ പറയുന്നേ. എന്തെങ്കിലും കഴിക്ക്. ഇന്ന് രാത്രി നമ്മള് ഇറങ്ങും.',
+  'Peravoor is a good place. But here everybody knows everybody. By Sunday they will know us too.': 'പേരാവൂര് നല്ല നാടാ. പക്ഷേ ഇവിടെ എല്ലാവർക്കും എല്ലാവരെയും അറിയാം. ഞായറാഴ്ചയാവുമ്പഴേക്ക് നമ്മളെയും അറിയും.',
+  'Tonight we go down to Kannur. Thirty-two lakhs, in pepper sacks. The pickup is at Nedumpoil.': 'ഇന്ന് രാത്രി നമ്മള് കണ്ണൂരിലേക്ക് ഇറങ്ങും. മുപ്പത്തിരണ്ട് ലക്ഷം, കുരുമുളക് ചാക്കിൽ. വണ്ടി നെടുംപൊയിലിലുണ്ട്.',
+  'And if they open a sack?': 'അവര് ചാക്ക് തുറന്നാലോ?',
+  'They will sneeze. You will drive.': 'അവര് തുമ്മും. നീ വണ്ടി വിടും.',
+  'Listen, driver! The police are checking on the road. My brother-in-law sells tea there. They have a list!': 'കേട്ടോ ഡ്രൈവറേ! റോഡിൽ പോലീസ് ചെക്കിങ്ങുണ്ട്. ന്റെ അളിയൻ അവിടെ ചായ വിൽക്കുന്നുണ്ട്. അവരുടെ കൈയിൽ ലിസ്റ്റുണ്ട്!',
+  "This is Talap. An upper floor, two doors. Babu has his brother's shed in Thavakkara.": 'ഇതാ തളാപ്പ്. മുകളിലത്തെ നില, രണ്ട് വാതിൽ. ബാബുവേട്ടന് താവക്കരയിൽ ഏട്ടന്റെ ഷെഡ്ഡുണ്ട്.',
+  'New workshop, old kettle. The tea is the same. Come whenever you like.': 'പുതിയ വർക്ക്‌ഷോപ്പ്, പഴയ കെറ്റിൽ. ചായ അതുതന്നെ. എപ്പോ വേണേലും വാ.',
   // ---- The White Dzire
   'You came. Good. The Scorpio is green now, with a Mangalore number. Nobody is asking about it.': 'വന്നല്ലേ. നന്നായി. സ്കോർപിയോ ഇപ്പോ പച്ചയാ, മംഗലാപുരം നമ്പറും. ആരും ചോദിച്ചിട്ടില്ല.',
-  'Now, work. A white Dzire is parked near Caltex junction. The owner took my money for a gearbox and vanished.': 'ഇനി പണി. കാൽടെക്സ് ജംഗ്ഷനിൽ ഒരു വെള്ള ഡിസയർ കിടപ്പുണ്ട്. ഗിയർബോക്സിന്റെ കാശും വാങ്ങി മുങ്ങിയതാ ഓൻ.',
+  'Now, work. A white Dzire is parked near Thondiyil junction. The owner took my money for a gearbox and vanished.': 'ഇനി പണി. തൊണ്ടിയിൽ ജംഗ്ഷനിൽ ഒരു വെള്ള ഡിസയർ കിടപ്പുണ്ട്. ഗിയർബോക്സിന്റെ കാശും വാങ്ങി മുങ്ങിയതാ ഓൻ.',
   'Bring it to my workshop. Every dent comes out of your share, ketto.': 'അത് ഇങ്ങോട്ട് കൊണ്ടുവാ. ഓരോ ചളുക്കിനും കാശ് നിന്റെ പങ്കീന്ന് പോകും, കേട്ടോ.',
   'This is the honest work Leena talked about?': 'ഇതാണോ ലീന പറഞ്ഞ നേരായ പണി?',
   'It is my money. That makes it honest.': 'ന്റെ കാശല്ലേ. അപ്പോ അത് നേര് തന്നെ.',
@@ -206,7 +219,13 @@ export const ML = {
 
 // what's to be done, over the map (its places marked as in the English)
 export const TODO = {
-  'Take the <b>white Dzire</b> parked at Caltex.': 'കാൽടെക്സിൽ കിടക്കുന്ന <b>വെള്ള ഡിസയർ</b> എടുക്കുക.',
+  "Drive to <b>Babu's workshop</b> at Manathana.": 'മണത്തണയിലെ <b>ബാബുവിന്റെ വർക്ക്‌ഷോപ്പിലേക്ക്</b> വിടുക.',
+  "Get the four shops' <b>camera boxes</b> before the police do.": 'പോലീസ് എത്തുന്നതിനുമുമ്പ് നാല് കടകളിലെ <b>ക്യാമറപ്പെട്ടികൾ</b> എടുക്കുക.',
+  'Bring the boxes to <b>Leena</b> in Peravoor.': 'പെട്ടികൾ പേരാവൂരിൽ <b>ലീനയ്ക്ക്</b> കൊടുക്കുക.',
+  'Get the <b>pickup with the pepper sacks</b> at Nedumpoil.': 'നെടുംപൊയിലിൽനിന്ന് <b>കുരുമുളക് വണ്ടി</b> എടുക്കുക.',
+  'Take the pickup out by <b>Kakkayangad</b>.': 'വണ്ടി <b>കാക്കയങ്ങാട്</b> വഴി പുറത്തെത്തിക്കുക.',
+  'Take the sacks to <b>Leena</b> in Talap.': 'ചാക്കുകൾ തളാപ്പിൽ <b>ലീനയ്ക്ക്</b> എത്തിക്കുക.',
+  'Take the <b>white Dzire</b> parked at Thondiyil.': 'തൊണ്ടിയിൽ കിടക്കുന്ന <b>വെള്ള ഡിസയർ</b> എടുക്കുക.',
   "Bring the Dzire to <b>Babu's workshop</b>. Don't wreck it.": 'ഡിസയർ <b>ബാബുവിന്റെ വർക്ക്‌ഷോപ്പിൽ</b> എത്തിക്കുക. ഇടിക്കരുത്.',
   'Pick up <b>Sajan</b> at Puzhathi.': 'പുഴാതിയിൽ നിന്ന് <b>സജനെ</b> കൂട്ടുക.',
   'Lose the <b>police</b>.': '<b>പോലീസിനെ</b> വെട്ടിക്കുക.',
@@ -251,7 +270,7 @@ export const NAMES = { you: 'ഡ്രൈവർ', babu: 'ബാബു', leena: '
 
 // the missions' names
 export const TITLES = {
-  kl_prologue: 'കായൽ ബാങ്ക്', kl_white_dzire: 'വെള്ള ഡിസയർ', kl_pachalam_pickup: 'പുഴാതി ഗേറ്റ്', kl_spice_route: 'സ്പൈസ് റൂട്ട്', kl_tiger: 'കടുവയുടെ വാൽ', kl_scorpio: 'കറുത്ത സ്കോർപിയോ', kl_last_ferry: 'അവസാന ബോട്ട്',
+  kl_prologue: 'കായൽ ബാങ്ക്', kl_white_dzire: 'വെള്ള ഡിസയർ', kl_hill_cameras: 'നാല് ക്യാമറകൾ', kl_hill_down: 'മലയിറക്കം', kl_pachalam_pickup: 'പുഴാതി ഗേറ്റ്', kl_spice_route: 'സ്പൈസ് റൂട്ട്', kl_tiger: 'കടുവയുടെ വാൽ', kl_scorpio: 'കറുത്ത സ്കോർപിയോ', kl_last_ferry: 'അവസാന ബോട്ട്',
   kl_showroom: 'ഷോറൂം കണ്ടീഷൻ', kl_infopark: 'എയർപോർട്ട് ഷട്ടിൽ', kl_sand_run: 'മണൽവണ്ടി', kl_lorry_war: 'ലോറിയുദ്ധം', kl_kakkanad_night: 'ചിറക്കൽ രാത്രി', kl_biju: 'കറുത്ത പണം, വെള്ള സ്കോർപിയോ',
   kl_photo: 'ആ ഫോട്ടോ', kl_forty_days: 'നാൽപ്പത് ദിവസം', kl_father: 'ഒരച്ഛൻ', kl_crime_branch: 'ക്രൈംബ്രാഞ്ച്', kl_tiger_word: 'കടുവയുടെ വാക്ക്', kl_convoy: 'മണലിനടിയിൽ', kl_theyyam: 'തെയ്യത്തിന്റെ രാത്രി',
 };

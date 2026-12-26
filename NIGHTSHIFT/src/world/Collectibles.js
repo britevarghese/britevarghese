@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { bus } from '../core/EventBus.js';
 import { formatMoney } from '../core/util.js';
-import { START } from '../kerala/KeralaWorld.js';
+import { KANNUR } from '../kerala/KeralaWorld.js';
 
 export const MASK_COUNT = 50;
 const MIN_SPACING = 2000, RADIUS = 32000;
@@ -68,7 +68,7 @@ export class Collectibles {
     const w = game.world;
     this.enabled = !!(w.kerala && w.index?.places);
     game.save.data.masks ??= {};
-    this.places = this.enabled ? maskPlaces(w.index.places, START) : [];
+    this.places = this.enabled ? maskPlaces(w.index.places, KANNUR) : [];
     this.spots = new Map();   // id -> { x, y, z, mesh }
     this.pingT = 0;
     if (!this.enabled) return;

@@ -5,7 +5,10 @@ import * as THREE from 'three';
 import { markerBeam, markerRing } from '../world/MarkerBeam.js';
 
 const KANNUR = [98566, 209513];
+const HILLS = [59600, 212274];
 const GARAGES = [
+  ['Peravoor', 'Peravoor Motors', HILLS],
+  ['Iritty', 'Iritty Auto Works', HILLS],
   ['Thavakkara', 'Thavakkara Motors', KANNUR],
   ['Caltex', 'Caltex Auto Works', KANNUR],
   ['Chala', 'Chala Garage', KANNUR],

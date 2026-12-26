@@ -43,8 +43,20 @@ export const RACE_EVENTS = [
 // the nearest junction). Routes are planned when the race starts, on the roads loaded around it; targets and
 // time limits come from the route's length. Every place is within ~3 km of the start (the map loaded round it).
 const KANNUR = [98566, 209513];
+const PERAVOOR = [59600, 212274];
 export const KERALA_RACES = [
-  // Kannur (where the game starts)
+  // Peravoor, in the hills (where the story starts)
+  {
+    id: 'kl_peravoor_sprint', name: 'Manathana Sprint', type: 'sprint', opponents: 2, reward: 3000, rep: 90, near: PERAVOOR,
+    desc: 'From Peravoor town past Thondiyil to Manathana. Narrow, green, and somebody is always drying pepper on the road.',
+    places: ['Peravoor', 'Thondiyil', 'Manathana'],
+  },
+  {
+    id: 'kl_peravoor_trial', name: 'Perumpunna Time Trial', type: 'timetrial', reward: 2500, rep: 80, near: PERAVOOR,
+    desc: 'Alone against the clock from Thondiyil through Peravoor and up to Perumpunna. The hill keeps its own time.',
+    places: ['Thondiyil', 'Peravoor', 'Perumpunna'],
+  },
+  // Kannur
   {
     id: 'kl_caltex', name: 'Caltex Sprint', type: 'sprint', opponents: 3, reward: 4000, rep: 120, near: KANNUR,
     desc: 'From Caltex junction past the bus stand to Thavakkara and Talap, then out to Puzhathi. Buses pull out without looking.',

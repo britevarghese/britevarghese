@@ -32,6 +32,12 @@ const DEFAULT_SAVE = {
   missions: {},
 };
 
+// The story now begins in Peravoor, with two jobs there before it comes down to Kannur: whoever's further on already has them behind them
+export function newer(d) {
+  const S = (d.story ||= {}); S.done ||= {}; if (S.v2) return d; S.v2 = 1; if (S.done.kl_white_dzire) S.done.kl_hill_cameras = S.done.kl_hill_down = true; return d;
+}
+export const inHills = (d) => !d?.story?.done?.kl_hill_down;
+
 export class SaveSystem {
   constructor() {
     const s = Storage.load('save', null);
@@ -41,7 +47,7 @@ export class SaveSystem {
     // saves from before the real starter car: still sitting in the placeholder Kestrel -> into the real starter, once
     if (s && (s.version || 1) < 3 && s.currentCar === 'kestrel' && CARS[STARTER_CAR]) this.data.currentCar = STARTER_CAR;
     if (!CARS[this.data.currentCar]) this.data.currentCar = CARS[STARTER_CAR] ? STARTER_CAR : 'kestrel';
-    this.data.version = 3;
+    this.data.version = 3; newer(this.data);
     // open world: every car and bike is in everyone's garage from the start
     for (const [id, car] of Object.entries(CARS)) {
       if (!this.data.cars[id]) this.data.cars[id] = { custom: { ...DEFAULT_CUSTOM, ...(car.real ? { paint: 'factory', ...car.look } : {}) }, upgrades: { ...DEFAULT_UPGRADES } };
@@ -84,7 +90,7 @@ export class SaveSystem {
   restore(data) {
     const d = this.data;
     for (const k of Object.keys(d)) if (!(k in data)) { if (k in DEFAULT_SAVE) d[k] = structuredClone(DEFAULT_SAVE[k]); else delete d[k]; }
-    Object.assign(d, structuredClone(data));
+    Object.assign(d, structuredClone(data)); newer(d);
     this.save();
   }
 }

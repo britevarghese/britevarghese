@@ -247,11 +247,11 @@ export class Phone {
   ride(o, fare) {
     const g = this.game;
     g.ui.clear();
-    g.save.addCash(-fare, 'auto-rickshaw');
+    if (fare) g.save.addCash(-fare, 'auto-rickshaw');
     const foot = !!g.onFoot?.active;
     const f = g.focusState;
-    this.trip = { o, foot, t: 0, fare, t0: performance.now(), from: { x: f.x, z: f.z, yaw: f.yaw || 0 } };
-    const veil = this.veil = h('div', 'travel-veil', `<div><span>${o.train ? '🚆 TRAIN' : foot ? '🛺 AUTO-RICKSHAW' : '🛣 DRIVING'} TO</span><b>${o.name.toUpperCase()}</b><small>${(o.d / 1000).toFixed(o.train ? 0 : 1)} km · ${formatMoney(fare)}</small></div>`);
+    this.trip = { o, foot, done: o.done, t: 0, fare, t0: performance.now(), from: { x: f.x, z: f.z, yaw: f.yaw || 0 } };
+    const veil = this.veil = h('div', 'travel-veil', o.story ? `<div><span>${o.story}</span><b>${o.name}</b></div>` : `<div><span>${o.train ? '🚆 TRAIN' : foot ? '🛺 AUTO-RICKSHAW' : '🛣 DRIVING'} TO</span><b>${o.name.toUpperCase()}</b><small>${(o.d / 1000).toFixed(o.train ? 0 : 1)} km · ${formatMoney(fare)}</small></div>`);
     document.body.appendChild(veil);
     requestAnimationFrame(() => veil.classList.add('in'));
     g.state.mode = 'travel';
@@ -290,8 +290,8 @@ export class Phone {
     }
     if (T.back) {
       this._put(T.from.x, T.from.z, T.from.yaw);
-      g.save.addCash(T.fare, 'refund');
-      g.ui.toast(`No way through to ${o.name} just now: fare refunded`, 'err', 4);
+      if (T.fare) g.save.addCash(T.fare, 'refund');
+      g.ui.toast(`No way through to ${o.name} just now${T.fare ? ': fare refunded' : ''}`, 'err', 4);
     }
     const r = T.back ? null : w.roadSpot(o.x, o.z, 5) || w.roadSpot(o.x, o.z, 7);
     if (r) {
@@ -311,6 +311,7 @@ export class Phone {
     g.audio?.playEvent?.('checkpoint');
     const veil = this.veil; this.veil = null;
     veil?.classList.remove('in'); setTimeout(() => veil?.remove(), 900);
-    if (!T.back) g.hud?.message?.(o.name.toUpperCase(), r?.name ? `${r.name}` : 'welcome', 3);
+    if (!T.back && !T.o.done) g.hud?.message?.(o.name.toUpperCase(), r?.name ? `${r.name}` : 'welcome', 3);
+    T.done?.(!T.back);
   }
 }

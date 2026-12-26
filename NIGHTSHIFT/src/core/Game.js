@@ -19,7 +19,8 @@ import { ReflectionProbe } from '../renderer/ReflectionProbe.js';
 import { carEnv } from '../vehicles/CarMaterials.js';
 import { Effects } from '../renderer/Effects.js';
 import { WorldManager } from '../world/WorldManager.js';
-import { KeralaWorld, START } from '../kerala/KeralaWorld.js';
+import { inHills } from './SaveSystem.js';
+import { KeralaWorld, START, KANNUR } from '../kerala/KeralaWorld.js';
 import { Collectibles } from '../world/Collectibles.js';
 import { KeralaPolice } from '../kerala/KeralaPolice.js';
 import { SkinnedRider } from '../vehicles/Rider.js';
@@ -170,7 +171,7 @@ export class Game {
         return out;
       };
     }
-    if (KERALA) await this.world.preload(new THREE.Vector3(START.x, 0, START.z), (k) => progress(0.36 + k * 0.04, `Loading ${START.name}...`));
+    if (KERALA) { const S0 = this.startSpot; await this.world.preload(new THREE.Vector3(S0.x, 0, S0.z), (k) => progress(0.36 + k * 0.04, `Loading ${S0.name}...`)); }
     this.spawnPlayer();
     // nearby roads & buildings first, then the rest streams in during play
     progress(0.4, 'Loading nearby streets...');
@@ -190,7 +191,7 @@ export class Game {
     this.rivals = new StreetRivals(this);
     this.onFoot = new OnFoot(this);
     this.interiors = new Interiors(this);   // walk into buildings
-    const placeAt = this.world.kerala ? useKeralaStory(this.world.index?.places, START) : null;   // Kerala's story at real places
+    const placeAt = this.world.kerala ? useKeralaStory(this.world.index?.places, KANNUR) : null;   // Kerala's story at real places
     this.story = new Story(this);
     this.story.placeAt = placeAt;
     this.empire = new Empire(this);
@@ -267,6 +268,9 @@ export class Game {
   // whoever the world revolves around: the character on foot, or the car being driven
   get focusState() { return this.onFoot?.active ? this.onFoot.state : this.player.state; }
 
+  // where one is put down: Peravoor while the story is up there, then Kannur
+  get startSpot() { return inHills(this.save.data) ? START : KANNUR; }
+
   // ------------------------------------------------------------------ player
   spawnPlayer(at) {
     this.boatRide?.clear();
@@ -281,7 +285,7 @@ export class Game {
     this.player.renderer.applyCustom(data.custom);
     this.player.renderer.enableDents();
     this.scene.add(this.player.renderer.group);
-    const spot = at || (this.world.kerala ? (this.world.roadSpot(START.x, START.z, 4) || { x: START.x, z: START.z, yaw: 0 }) : this._laneSpot(SAFEHOUSES[0].x, SAFEHOUSES[0].z));
+    const spot = at || (this.world.kerala ? ((S0) => this.world.roadSpot(S0.x, S0.z, 4) || { x: S0.x, z: S0.z, yaw: 0 })(this.startSpot) : this._laneSpot(SAFEHOUSES[0].x, SAFEHOUSES[0].z));
     this.player.place(spot.x, spot.z, spot.yaw);
     this.player.state.nitro = 1;
     if (this.onFoot?.human && !car.bike) this.onFoot.inter.seatInstant(this.player); // at the wheel
@@ -666,6 +670,7 @@ export class Game {
     this.audio.setPaused(false);
     const SD = this.save.data.story;
     if (this.world.kerala && this.story.prologue && !SD.done[this.story.prologue.id] && !SD.prologueOffered && !Object.keys(SD.done).length && !this.story.active) this.story.startPrologue();
+    else if (this.world.kerala && inHills(this.save.data) && !SD.toldHills && Math.hypot(this.player.state.x - START.x, this.player.state.z - START.z) > 6000) { SD.toldHills = 1; this.ui.showHills(() => this.toHills()); }
     else if (this.world.kerala) this.ui.toast(document.documentElement.classList.contains('touch')
       ? 'Kerala is yours to explore: every car is in your garage (pause menu). 🚗 gets you in and out of cars (or onto a bike), 👊 to fight on foot, 🗺 for the map.'
       : 'Kerala is yours to explore: every car is in your garage (G). F gets you in and out of cars (or onto a bike), Q to fight on foot, M for the map.', '', 9);
@@ -673,6 +678,10 @@ export class Game {
     if (this.world.kerala && !this.settings.gameplay.phoneTold) { this.settings.gameplay.phoneTold = true; this.settings.save?.(); setTimeout(() => { if (this.state.mode === 'drive' && !this.story.active) this.ui.toast(document.documentElement.classList.contains('touch') ? '📱 is your phone: rides and trains, taxi and parcel jobs, businesses to buy, the mechanic. At the water\'s edge, ! takes a boat.' : 'T is your phone: rides and trains, taxi and parcel jobs, businesses to buy, the mechanic. At the water\'s edge, E takes a boat.', '', 10); else { this.settings.gameplay.phoneTold = false; this.settings.save?.(); } }, 11000); }
     else this.ui.toast(Object.keys(this.save.data.story?.done || {}).length ? 'Story missions: follow the coloured markers on the minimap. Buy property at the green markers, earn cash at the odd-job stands. F gets you in and out of cars.' : 'Port Halvern is yours to explore: every car is in your garage (G). Tully has work for you (orange marker); green markers are property for sale, and the stands on the map pay for taxi fares, courier runs and car exports. F gets you in and out of cars.', '', 9);
   }
+  // up to Peravoor, where the story begins (then: what to do once there)
+  toHills(then = null) { this.state.mode = 'drive'; this.phone.ride({ name: START.name, x: START.x, z: START.z, d: 0, story: 'Kannur district, up in the hills', done: (ok) => ok && then?.() }, 0); }
+  // the story from its beginning: cars, money and what one's found stay
+  newStory() { this.story.abort(); this.save.data.story = { done: {}, v2: 1, toldHills: 1 }; this.story.fresh(); this.save.save(); this.play(); }
   pause() {
     if (this.state.mode !== 'drive') return;
     this.state.mode = 'paused';
@@ -985,7 +994,7 @@ export class Game {
     const F = Number.isFinite, ok = (s) => F(s.x) && F(s.y) && F(s.z) && F(s.yaw) && F(s.vx) && F(s.vz), of = this.onFoot, p = this.player; if (!p) return; let hit = null; const G0 = (this._good ||= {});
     const keep = (k, s) => { const g = (G0[k] ||= {}); g.x = s.x; g.y = s.y; g.z = s.z; g.yaw = s.yaw; };
     const X = p.physics; if (ok(p.state) && F(X.vUp + X.pitchA + X.rollA + X.axPrev + X.ayPrev + (X.delta || 0) + p.state.pitch + p.state.roll + p.state.yawRate + p.state.rpm + p.state.damage)) keep('car', p.state);
-    else { hit = 'your vehicle'; const g = G0.car || this._laneSpot(START.x, START.z); X.mend(); const d = p.state.damage; X.place(g.x, g.z, g.yaw || 0); p.state.damage = d; const I = of?.inter?.st; if (I) for (const k of ['T', 't', 'pv', 'pl']) if (I[k] !== undefined && !F(I[k])) I[k] = k === 'pv' || k === 'pl' ? undefined : 0; }
+    else { hit = 'your vehicle'; const g = G0.car || this._laneSpot(this.startSpot.x, this.startSpot.z); X.mend(); const d = p.state.damage; X.place(g.x, g.z, g.yaw || 0); p.state.damage = d; const I = of?.inter?.st; if (I) for (const k of ['T', 't', 'pv', 'pl']) if (I[k] !== undefined && !F(I[k])) I[k] = k === 'pv' || k === 'pl' ? undefined : 0; }
     if (of?.active) { if (ok(of.state) && F(of.vy) && F(of.off)) keep('foot', of.state); else { hit = 'you'; const g = G0.foot || p.state; Object.assign(of.state, { x: g.x, y: g.y, z: g.z, yaw: g.yaw || 0, vx: 0, vz: 0, speed: 0 }); of.vy = of.off = 0; of.air = false; of.knockT = 0; if (!F(of.camYaw)) of.camYaw = g.yaw || 0; of._rx = undefined; of.footing.on = null; } } else if (of && ok(p.state)) keep('foot', p.state);
     // (the character sits in the car by what was added to where it sat a moment ago: once broken, it stayed so, unseen, until you got out)
     if (of && (hit || this._tick % 3 === 0)) { const g = of.body.group, h = of.human; if (!F(g.position.x + g.position.y + g.position.z + g.quaternion.x + g.quaternion.w)) { hit ||= 'your body'; g.position.set(0, 0, 0); g.quaternion.identity(); } if (h?.mend?.()) hit ||= 'your body'; const w = of.inter?.sway; if (w && !F(w.x + w.z + w.vx + w.vz)) w.x = w.z = w.vx = w.vz = 0; if (!of.active && !ok(of.state)) { const s = p.state; Object.assign(of.state, { x: s.x, y: s.y, z: s.z, yaw: s.yaw, vx: 0, vz: 0, speed: 0 }); of.vy = of.off = 0; if (!F(of.camYaw)) of.camYaw = s.yaw; if (!F(of.camPos.x + of.camPos.y)) of.camPos.copy(this.camera.position); } }

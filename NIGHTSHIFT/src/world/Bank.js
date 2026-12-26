@@ -113,7 +113,7 @@ function signTexture() {
   x.fillStyle = '#ffffff'; x.font = '700 64px system-ui, "Segoe UI", Arial, sans-serif'; x.textBaseline = 'middle';
   x.fillText('KAYAL MERCANTILE BANK', 170, 66);
   x.fillStyle = '#e8c040'; x.font = '600 30px system-ui, "Segoe UI", Arial, sans-serif';
-  x.fillText('KANNUR BRANCH  ·  ESTD. 1956  ·  GOLD LOAN · SAVINGS · NRI', 172, 122);
+  x.fillText('PERAVOOR BRANCH  ·  ESTD. 1956  ·  GOLD LOAN · SAVINGS · NRI', 172, 122);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
 }

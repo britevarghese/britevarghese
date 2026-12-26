@@ -8,7 +8,8 @@ const LIVES = {
 leena: `
 name: ലീന. ബാക്കി പേര് ബാങ്കിന്റെ രേഖയിലുണ്ട്.|Leena. The rest of the name is in the bank's records.
 age: മുപ്പത്തിനാല്. അച്ഛൻ മരിച്ച ദിവസം ഇരുപത്തിയേഴ്. അതിനുശേഷം ഞാൻ എണ്ണാറില്ല.|Thirty-four. Twenty-seven the day my father died. I stopped counting after that.
-home: ജനിച്ചത് പയ്യന്നൂർ. ഇപ്പോ തളാപ്പിൽ ഒരു മുകളിലത്തെ നില. രണ്ട് വാതിലുള്ള വീടേ ഞാൻ എടുക്കൂ.|Born in Payyanur. Now an upper floor in Talap. I only rent houses with two doors.
+home!kl_hill_down: ജനിച്ചത് പയ്യന്നൂർ. ഇപ്പോ പേരാവൂരിൽ, ബസ് സ്റ്റാൻഡിന് മുകളിൽ ഒരു മുറി. രണ്ട് വാതിലുണ്ട്.|Born in Payyanur. Now a room over the bus stand in Peravoor. It has two doors.
+home@kl_hill_down: ജനിച്ചത് പയ്യന്നൂർ. ഇപ്പോ തളാപ്പിൽ ഒരു മുകളിലത്തെ നില. രണ്ട് വാതിലുള്ള വീടേ ഞാൻ എടുക്കൂ.|Born in Payyanur. Now an upper floor in Talap. I only rent houses with two doors.
 parents: അമ്മ ചേച്ചീടെ കൂടെയാ, മസ്കറ്റിൽ. അച്ഛനെപ്പറ്റി... ഇന്ന് വേണ്ട.|My mother is with my sister, in Muscat. My father... not today.
 parents>15: അച്ഛൻ ഒരു സ്കൂൾ ക്ലാർക്കായിരുന്നു. മുപ്പത് കൊല്ലത്തെ സമ്പാദ്യം ഒരു ബാങ്കിലിട്ടു. ബാങ്ക് പൂട്ടി.|My father was a school clerk. He put thirty years of savings in one bank. The bank closed.
 parents>30: മൂന്ന് ദിവസം ആ ക്യൂവിൽ നിന്നു അച്ഛൻ. മൂന്നാം ദിവസം വീണു. കൈയിൽ ടോക്കൺ ഉണ്ടായിരുന്നു. നമ്പർ നാനൂറ്റിപ്പന്ത്രണ്ട്.|He stood in that queue for three days. On the third he fell. He had a token in his hand. Number four hundred and twelve.
@@ -56,7 +57,8 @@ traitor!kl_photo: എന്തിനാ ചോദിക്കുന്നത്?
 traitor@kl_father: ആ ചോർച്ച അടഞ്ഞു. അത്രേ ഞാൻ അറിയേണ്ടൂ.|That leak is closed. That's all I need to know.
 traitor@kl_photo!kl_father: ആ യാർഡിൽ കാലുകുത്തിയ ആറുപേരിൽ ഒരാൾ. ഞാനത് ഉറക്കെ പറയില്ല.|One of the six who've stood in that yard. I won't say it aloud.
 photo: ആ പെയിന്റ് നനഞ്ഞതായിരുന്നു. അപ്പോ അന്ന് വൈകുന്നേരം അവിടെയുണ്ടായിരുന്ന ഒരാൾ.|The paint was wet. So it was somebody who was there that very evening.
-meet: ഞാൻ തളാപ്പിലുണ്ട്. വരുമ്പോൾ ഒരേ വഴി രണ്ടുവട്ടം വരരുത്.|I'm in Talap. Don't come by the same road twice.
+meet!kl_hill_down: പേരാവൂര് ബസ് സ്റ്റാൻഡിന് മുകളിൽ. വരുമ്പോൾ ഒരേ വഴി രണ്ടുവട്ടം വരരുത്.|Over the bus stand in Peravoor. Don't come by the same road twice.
+meet@kl_hill_down: ഞാൻ തളാപ്പിലുണ്ട്. വരുമ്പോൾ ഒരേ വഴി രണ്ടുവട്ടം വരരുത്.|I'm in Talap. Don't come by the same road twice.
 sex: അത് ഞാൻ കേട്ടില്ലെന്ന് വെക്കുന്നു. ഒരു തവണ.|I'll pretend I didn't hear that. Once.
 gun: ആയുധം പേടിയുള്ളവരുടെ പ്ലാനാ. എനിക്ക് പ്ലാനുണ്ട്.|A gun is a frightened person's plan. I have a plan.
 politics: ഞാൻ വോട്ട് ചെയ്യും. ആർക്കെന്ന് പെട്ടിയോട് മാത്രം പറയും.|I vote. I tell only the box for whom.
@@ -88,7 +90,8 @@ tea: ആ, അത് നല്ല ചോദ്യം! ഇരിക്ക്, വ�
 drink: ബ്രേക്ക് ഓയിലല്ലാതെ ഇവിടെ ഒരു കുപ്പീമില്ല.|There's no bottle here but brake fluid.
 praise: ഓ, പൊക്കല്ലേ. പൊക്കാൻ ഇവിടെ ജാക്കിയുണ്ട്.|Oh, don't lift me up. I've a jack for that.
 help: പറ, എന്ത് പറ്റി? വണ്ടിക്കാണോ, നിനക്കാണോ? രണ്ടിനും ഇവിടെ സ്ഥലമുണ്ട്.|Tell me, what's happened? To the car or to you? There's room here for both.
-place: താവക്കര പണ്ട് മുഴുവൻ വയലായിരുന്നു. ഇപ്പോ മുഴുവൻ ഹോൺ.|Thavakkara used to be all paddy fields. Now it's all horns.
+place!kl_hill_down: പേരാവൂരില് രണ്ട് സാധനേ ഉള്ളൂ. മഴയും കുരുമുളകും. മഴയ്ക്ക് കാശ് വേണ്ട.|Peravoor has only two things, rain and pepper. The rain is free.
+place@kl_hill_down: താവക്കര പണ്ട് മുഴുവൻ വയലായിരുന്നു. ഇപ്പോ മുഴുവൻ ഹോൺ.|Thavakkara used to be all paddy fields. Now it's all horns.
 weather: മഴക്കാലത്ത് ബ്രേക്കിന്റെ പണി കൂടും. ദൈവം വർക്ക്‌ഷോപ്പുകാരെ മറക്കൂല.|In the rains there's more brake work. God doesn't forget mechanics.
 time: ചായേടെ സമയം. അതെപ്പഴും ആണ്.|Tea time. It always is.
 sport: പണ്ട് വോളിബോൾ. ഇപ്പോ സ്പാനർ വീണാ എടുക്കാൻ കുനിയുന്നതാ ന്റെ കളി.|Volleyball, once. Now bending for a dropped spanner is my sport.

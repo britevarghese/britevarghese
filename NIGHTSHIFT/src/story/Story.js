@@ -2,12 +2,13 @@
 // drive up and press E. A letterboxed cutscene with subtitles plays, then objectives run one after the
 // other (see StoryData.js for the step types). Fail -> MISSION FAILED with retry; pass -> MISSION PASSED,
 // cash + XP, and the next mission unlocks. Progress is saved.
+import { START } from '../kerala/KeralaWorld.js';
 import * as THREE from 'three';
 import { ML, TODO, NAMES, TITLES, shown } from './Malayalam.js';
 import { bus } from '../core/EventBus.js';
 import { markerBeam, markerRing } from '../world/MarkerBeam.js';
 import { clamp, formatMoney } from '../core/util.js';
-import { CAST, STORY, STORY_CHAPTERS } from './StoryData.js';
+import { CAST, STORY, STORY_CHAPTERS, inTheHills } from './StoryData.js';
 import { buildCharacter } from '../player/OnFoot.js';
 import { Vehicle } from '../vehicles/Vehicle.js';
 import { AIDriver } from '../vehicles/AIDriver.js';
@@ -92,8 +93,15 @@ export class Story {
     this.arrow.visible = false; g.scene.add(this.arrow);
   }
 
+  // up in the hills till the pepper sacks have gone down to Kannur (and for the prologue, whenever it's played)
+  get hills() { const A = this.active, D = this.game.save.data.story.done; if (A?.m.prologue) return true; if (A?.m.id === 'kl_hill_down') return A.i < A.m.steps.findIndex((q) => q.type === 'travel'); return !D.kl_hill_down; }
+  _where() { if (!this.game.world.kerala) return; const h = this.hills; if (h === this._up) return; this._up = h; for (const id of inTheHills(h)) this._gone(id); }
+  _gone(id) { const gv = this.givers[id]; if (!gv) return; gv.body.group.removeFromParent(); gv.ring.removeFromParent(); gv.beam.removeFromParent(); gv.human?.dispose?.(); delete this.givers[id]; }
+  // begun again (Game.newStory)
+  fresh() { this.flags && Object.keys(this.flags).forEach((k) => delete this.flags[k]); this.queue = []; this._up = null; this._where(); }
+
   _giver(id) {
-    if (this.givers[id]) return this.givers[id];
+    this._where(); if (this.givers[id]) return this.givers[id];
     const c = CAST[id], g = this.game;
     // Kerala: not until the roads round them have loaded (until then just the spot, for the map)
     if (g.world.kerala) {
@@ -144,6 +152,8 @@ export class Story {
     // where the player's car goes on retry
     return (this.givers[id] = { id, x, y, z, body, ring, beam, lane });
   }
+
+  _ride(st, s) { const p = this.placeAt?.(st.to), f = this.game.focusState; this._objective(null); this._meter(null); if (!p) { s.there = true; return; } this.game.phone.ride({ name: st.name || st.to, x: p.x, z: p.z, d: Math.hypot(p.x - f.x, p.z - f.z), story: st.card || 'On the road', done: (ok) => { if (ok) s.there = true; else { s.shut = true; s.t = 0; } } }, 0); }
 
   _resolve(loc, m) {
     if (loc === 'giver' || loc?.who) { const gv = this._giver(loc.who || m.giver); return { x: gv.lane.x, z: gv.lane.z, yaw: gv.lane.yaw }; }
@@ -679,6 +689,7 @@ export class Story {
     const g = this.game, s = A.st, m = A.m;
     this._meter(null);
     switch (st.type) {
+      case 'travel': { this._ride(st, s); break; }
       case 'goto': case 'deliver': {
         s.target = this._resolve(st.to, m);
         if (st.type === 'deliver') A.vehicle ||= g.player;
@@ -891,6 +902,8 @@ export class Story {
     if (lost === 'left') { this.fail(`You left ${CAST[s.lostR.id]?.name || 'him'} behind.`); return; }
     if (lost) arrowOn = lost;
     else switch (st.type) {
+      // (hours of road in a few seconds of dark; the way shut for the moment, tried again)
+      case 'travel': { if (s.there) { this._next(); return; } if (s.shut && s.t > 6) { s.shut = false; this._ride(st, s); } break; }
       case 'goto': case 'deliver': {
         target = s.target;
         if (st.type === 'deliver' && A.vehicle) {
@@ -1217,6 +1230,7 @@ export class Story {
     const g = this.game;
     if (m.script) { g.police.clearAll(); if (g.onFoot.dead) g.onFoot.heal(); this.start(m, true); return; }
     const gv = this._giver(m.giver);
+    if (g.world.kerala && Math.hypot(gv.x - g.focusState.x, gv.z - g.focusState.z) > 5000) { const c = CAST[m.giver].spot; g.phone.ride({ name: 'Peravoor', x: c.x, z: c.z, d: 0, story: 'Back where it began', done: (ok) => ok && this.retry(m) }, 0); return; }   // (failed at the far end of a journey)
     if (g.onFoot.active) g.onFoot.enter({ kind: 'own', ref: g.player });
     g.police.clearAll();
     g.player.state.damage = 0; g.player.renderer.repair?.();
@@ -1239,8 +1253,9 @@ export class Story {
   // the prologue (Kerala): played at the start of a new story, or from the pause menu
   get prologue() { return STORY.find((m) => m.prologue); }
   startPrologue(skipIntro = false) {
-    const m = this.prologue;
+    const m = this.prologue, g = this.game;
     if (!m || this.active) return false;
+    if (g.world.kerala && Math.hypot(g.focusState.x - START.x, g.focusState.z - START.z) > 1500) { g.toHills(() => this.startPrologue(skipIntro)); return true; }   // (it's Peravoor's bank)
     this.game.save.data.story.prologueOffered = true;
     this.start(m, skipIntro);
     return true;

@@ -79,7 +79,8 @@ export class UIManager {
     const at = KL && f ? g.world.districtAt?.(f.x, f.z)?.name : null, s = h('div', 'screen title-screen'), left = h('div', 'title-left'), list = h('div', 'menu-list');
     left.append(h('div', '', `<img class="logo" src="/icons/logo.svg" alt="VETTA: Kannur Nights">`), list);
     const items = [
-      [begun ? 'Continue' : 'Play', begun ? `${at || (KL ? 'Kannur' : 'Port Halvern')}, ${formatMoney(d.cash)}` : KL ? 'Kannur, after dark' : 'Port Halvern, after dark', () => g.play()],
+      [begun ? 'Continue' : 'Play', begun ? `${at || (KL ? 'Kannur' : 'Port Halvern')}, ${formatMoney(d.cash)}` : KL ? 'Peravoor, Kannur' : 'Port Halvern, after dark', () => g.play()],
+      ...(begun && KL ? [['New story', 'From the beginning, in Peravoor', () => this.showNewStory(() => this.showMainMenu())]] : []),
       ['Load game', 'Another saved game, or a file', () => this.showSlots('load', () => this.showMainMenu())],
       ['Garage', 'Cars and bikes, paint, parts', () => g.openGarage()],
       ['Map', '', () => this.showMap(true)],
@@ -715,6 +716,14 @@ export class UIManager {
     const g = this.game, d = ev.def, best = g.save.data.racesCompleted[d.id], { box } = card(this, 'brief', { eyebrow: sentence(RACE_TYPE_NAMES[d.type]), title: d.name, cls: 'brief' }); box.append(h('p', '', d.desc));
     const F = [d.opponents && ['Against', d.opponents], d.laps && ['Laps', d.laps], d.timeLimit && ['Time', `${d.timeLimit} s`], d.target && ['To beat', d.type === 'speedrun' ? `${d.target} km/h in all` : `${d.target} s`], ['Prize', formatMoney(d.reward)], best != null && ['Your best', formatTime(best)]].filter(Boolean); box.append(h('dl', 'facts', F.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')));
     const row = h('div', 'row2'), go = h('button', 'btn primary', 'Start'), back = h('button', 'btn', 'Not now'); go.onclick = () => g.startEvent(ev); back.onclick = () => g.resume(); row.append(go, back); box.append(row); this._menuNav([go, back], () => g.resume());
+  }
+
+  // (a story begun before it began in Peravoor, or not begun at all: they're waiting up there)
+  showHills(go) { this._ask('The story', 'It starts in Peravoor', 'Babu and Leena are waiting up in the hills of Kannur, forty kilometres from here. Your cars and your money come along.', [['Take me there', go], ['Stay here for now', () => this.game.resume()]]); this.game.state.mode = 'brief'; }
+  showNewStory(back) { this._ask('New story', 'From the beginning?', 'The story starts again in Peravoor, with the bank. Your cars, your money and everything you have found stay as they are.', [['Start again', () => this.game.newStory()], ['No, go back', back]]); }
+  _ask(eyebrow, title, text, L) {
+    this.clear(); const { box } = card(this, 'brief', { eyebrow, title, cls: 'brief' }), row = h('div', 'row2'); box.append(h('p', '', text));
+    const B = L.map(([t, fn], i) => { const b = h('button', `btn${i ? '' : ' primary'}`, t); b.type = 'button'; b.onclick = () => { this.clear(); fn(); }; row.append(b); return b; }); box.append(row); this._menuNav(B, L[1][1]);
   }
 
   showResults(r) {
