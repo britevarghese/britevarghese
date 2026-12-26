@@ -100,6 +100,11 @@ the game. Newly found problems go at the end of their section.
   true of them just then. `tools/dev/lives.mjs` checks all of it, through a day and after the game's been closed and opened
 - [x] No children: they can't be hurt by anything (`who.child`), and are only about at a child's hours
 - [ ] Autos' and KSRTC drivers are still made up as they come; people don't visit each other's houses by name; nobody ages or marries for good
+- [x] What somebody remembered of the last time you spoke was written in two ways into the same place (the day of the game, the clock on the wall), so now and then they talked as if you'd never met. Kept apart
+- [x] A child follows whoever has its hand step for step, and in at the door; if that person is knocked down or runs, it waits, and never walks the street alone
+- [x] The whole street could stop for a frame when somebody stepped off the kerb whose companion was only just out of their gate
+- [x] At a crawl a car scrapes over an edge a little more easily (getting off a kerb: 6.2 s for the slowest tenth, it was 6.9). `tools/dev/unstick.mjs`
+- [ ] A very low car can sit on its belly on a high ledge (a footpath 36 cm over the road, 1 place in 240 tried): R puts it back
 - [ ] Other people's cars aren't crushed (they're drawn many at once from one shape); a tyre stands a few cm over the grass just beside a road
 - [ ] A long shirt bulges a little behind at a full run; passers-by don't put each foot on its own ground as you do; nobody but you climbs
 - [ ] Still a game's people, not photographs: the faces are 512-pixel pictures on about 1,300 points, cloth has no folds of its

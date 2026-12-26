@@ -8,11 +8,12 @@ export const WEIGH = { hit: [40, 60], ran: [55, 90], shot: [80, 200], robbed: [4
 export class Memory {
   constructor(save) { this.save = save; }
   get D() { const d = this.save.data; return (d.folk ||= {}); }
-  // somebody's page: { trust, talks, said, know, ev, last }. `make` false: null if they've none
+  // somebody's page: { trust, talks, said, know, ev, day }. `make` false: null if they've none
   of(id, make = true) { const D = this.D; let w = D[id]; if (!w) { if (!make) return null; w = D[id] = { trust: 0, talks: 0, said: {}, know: {}, ev: [] }; } w.said ||= {}; w.know ||= {}; w.ev ||= []; return w; }
   // something happened to them, or in front of them. x: with what, or whom
   note(id, k, day, hour, x = null) {
-    const w = this.of(id), last = w.ev[w.ev.length - 1]; w.last = day; if (last && last[0] === k && last[1] === day && Math.abs(last[2] - hour) < 0.5) { last[3] = (last[3] || 1) + 1; return w; }
+    const w = this.of(id), last = w.ev[w.ev.length - 1]; w.day = day;   // (w.last is the mind's own: when you last spoke, by the clock on the wall)
+    if (last && last[0] === k && last[1] === day && Math.abs(last[2] - hour) < 0.5) { last[3] = (last[3] || 1) + 1; return w; }
     w.ev.push([k, day, Math.round(hour * 10) / 10, 1, ...(x ? [x] : [])]); if (w.ev.length > EACH) { let i = 0, low = 1e9; w.ev.forEach((e, j) => { const v = this.worth(e, day); if (v < low) { low = v; i = j; } }); w.ev.splice(i, 1); }
     const by = { hit: -25, ran: -35, shot: -60, robbed: -35, threat: -15, gun: -6, crash: -4, helped: 15, paid: 8, lift: 10, rude: -6, sorry: 5 }[k]; if (by) w.trust = Math.max(-100, Math.min(100, (w.trust || 0) + by)); return w;
   }
@@ -23,7 +24,7 @@ export class Memory {
   }
   // too many pages: the least worth keeping go (not a friend's, nor of somebody you've hurt)
   tidy(day) {
-    const D = this.D, ids = Object.keys(D); if (ids.length <= MOST) return 0; const v = (w) => Math.abs(w.trust || 0) * 0.6 + Math.min(40, (w.talks || 0) * 6) + (w.know?.name ? 25 : 0) + (w.ev || []).reduce((s, e) => s + this.worth(e, day), 0) - Math.max(0, day - (w.last ?? day)) * 0.5;
+    const D = this.D, ids = Object.keys(D); if (ids.length <= MOST) return 0; const v = (w) => Math.abs(w.trust || 0) * 0.6 + Math.min(40, (w.talks || 0) * 6) + (w.know?.name ? 25 : 0) + (w.ev || []).reduce((s, e) => s + this.worth(e, day), 0) - Math.max(0, day - (w.day ?? day)) * 0.5;
     const drop = ids.map((id) => [v(D[id]), id]).sort((a, b) => a[0] - b[0]).slice(0, ids.length - MOST + 40); for (const [, id] of drop) delete D[id]; return drop.length;
   }
 }

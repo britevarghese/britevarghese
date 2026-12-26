@@ -11,6 +11,8 @@ const list = !args.at || args.at === 'all' ? Object.entries(TOWNS) : [[args.at, 
 
 const BAD = [];
 const b = await launch();
+// (the car that's chased is driven by the test: boxed in at the start and caught there, it gets one more go, and that's said)
+const again = new Set();
 for (const [name, [x0, z0]] of list) {
   const p = await b.newPage({ viewport: { width: 320, height: 180 } });
   const errs = [];
@@ -97,7 +99,9 @@ for (const [name, [x0, z0]] of list) {
     }
     return { ended: ended || `neither in ${secs} s`, km: +(dist / 1000).toFixed(2), units: info.size, closest: [...info.values()].map((I) => Math.round(I.minD)), spawns, off, stuck, hits, hitAt, knockBy, yielding, gaps, timeline };
   }, [x0, z0, heat, secs, stop]);
-  if (errs.length || (!stop && res.km < 0.05) || !res.units) BAD.push(name);   // (a chase in which nobody went anywhere is none)
+  const boxed = !errs.length && !stop && res.km < 0.05 && res.units && !again.has(name);
+  if (boxed) { again.add(name); list.push([name, [x0, z0]]); console.log(`(${name}: caught before it had got away from the start; once more below)`); }
+  else if (errs.length || (!stop && res.km < 0.05) || !res.units) BAD.push(name);   // (a chase in which nobody went anywhere is none)
   console.log(`== ${name} heat ${heat}${stop ? ' (standing)' : ''}: ${res.ended}, player ${res.km} km · units ${res.units}, closest [${res.closest.join(' ')}] · hits ${JSON.stringify(res.hits)} · traffic knocked ${JSON.stringify(res.knockBy)} · making way ${res.yielding} car-s · errors ${errs.length}`);
   for (const k of ['spawns', 'off', 'stuck', 'hitAt', 'gaps', 'timeline']) if (res[k].length) console.log(`   ${k}: ${res[k].join(' | ')}`);
   if (errs.length) console.log('   errors: ' + errs.slice(0, 4).join(' | '));

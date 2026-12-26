@@ -8,7 +8,8 @@ import { clamp } from '../core/util.js';
 export const SQUASH = 0.025;             // how far a tyre gives at an edge
 const HALF = 0.085;                      // half its width
 const AT = [0.25, 0.5, 0.7, 0.85, 0.97]; // places ahead and behind, as parts of its radius
-const GIVE = 0.07;                       // how much too low a bumper can be and still ride up over it, scraping
+const GIVE = 0.07, CRAWL = 0.2;          // how much too low a bumper can be and still ride up over it, scraping: at speed, and at a crawl
+// (a low car between two footpaths was shut in for good: slowly, it heaves itself over what it would crash into)
 const _on = { paved: false };
 
 // how high it is at a place, for wheels and bodywork: the road or the ground, the paving on it, low solid things
@@ -64,7 +65,7 @@ export function meetEdge(V, i, x, z, sn, cs, dt) {
   if (E.H - E.g < 0.04 || h - stand < 0.004) { if (E.on && E.H - stand < 0.03) E.on = 0; if (!E.on) return h - flat; }
   if (E.on === 1) return h - flat;                         // (on its way up)
   if (step < 0.05) { E.on = 0; return h - flat; }
-  const [nx, nz, roll] = facing(V, x, z, sn, cs, E), vn = closing(V, x, z, nx, nz), up = Math.max(0, step - SQUASH), c = (r - up) / r, wall = c < 0.2 || (roll < 0.17 && step > 0.07);
+  const [nx, nz, roll] = facing(V, x, z, sn, cs, E), vn = closing(V, x, z, nx, nz), up = Math.max(0, step - SQUASH), c = (r - up) / r, wall = c < (vn < 2 ? 0.02 : vn < 4 ? 0.02 + (vn - 2) * 0.09 : 0.2) || (roll < 0.17 && step > 0.07);
   if (wall) {
     // (as a wall is: it goes no further that way, and stays down)
     if (vn > 0) { push(V, x, z, nx, nz, vn * 1.04 * massAt(V, x, z, nx, nz)); const back = Math.min(0.2, vn * dt + 0.003); s.x += nx * back; s.z += nz * back; }
@@ -117,7 +118,7 @@ export function bodywork(V, dt, sn, cs) {
     for (const l of [-w, 0, w]) { const e = floorAt(V, s.x + sn * z + cs * l, s.z + cs * z - sn * l) - (s.y + z * sP + l * sR + h); if (e > pen) { pen = e; pl = l; thing = V.onThing; } }
     if (pen < 0.004 || pen > 1.2) continue;
     const X = s.x + sn * z + cs * pl, Z = s.z + cs * z - sn * pl, on = v * dir;
-    if (pen > GIVE && thing && on > 0.05 && floorAt(V, X, Z) - floorAt(V, X - sn * 0.25 * dir, Z - cs * 0.25 * dir) > Math.max(0.05, pen * 0.4)) {
+    if (pen > (on < 2.6 ? CRAWL : on < 4 ? CRAWL - (CRAWL - GIVE) * (on - 2.6) / 1.4 : GIVE) && thing && on > 0.05 && floorAt(V, X, Z) - floorAt(V, X - sn * 0.25 * dir, Z - cs * 0.25 * dir) > Math.max(0.05, pen * 0.4)) {
       // too high for it: as into a wall, low down
       const nx = -sn * dir, nz = -cs * dir; push(V, X, Z, nx, nz, on * 1.06 * massAt(V, X, Z, nx, nz)); const back = Math.min(0.25, on * dt + 0.004); s.x += nx * back; s.z += nz * back;
       if (on > 1.2) { s.damage = clamp(s.damage + crashDamage(on) * 0.8, 0, 1); V.events.push({ type: 'collision', kind: 'kerb', low: h + pen + 0.1, intensity: clamp(on / 25, 0, 1), x: X, z: Z, nx, nz, speed: on }); }
@@ -132,7 +133,8 @@ export function bodywork(V, dt, sn, cs) {
   }
   if (scrape > 0) {
     // (metal on stone: it drags, and leaves its mark)
-    const sp = Math.hypot(s.vx, s.vz), k = sp > 0.2 ? Math.max(0, 1 - 5 * dt / sp) : 1; s.vx *= k; s.vz *= k;
+    const sp = Math.hypot(s.vx, s.vz), k = sp > 0.2 ? Math.max(0, 1 - (sp < 3 ? 1.2 : Math.min(5, 1.2 + (sp - 3) * 1.3)) * dt / sp) : 1;   // (hard at speed; at a crawl it slides off: it held the car as if glued)
+    s.vx *= k; s.vz *= k;
     if (sp > 2 && V.clock - (V.scrapedAt ?? -9) > 0.2) { V.scrapedAt = V.clock; s.damage = clamp(s.damage + 0.0004 * sp, 0, 1); V.events.push({ type: 'scrape', x: sx, z: sz, speed: sp }); }
   }
 }
