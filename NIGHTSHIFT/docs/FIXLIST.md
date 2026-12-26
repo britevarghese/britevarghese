@@ -117,7 +117,11 @@ the game. Newly found problems go at the end of their section.
 - [x] Engines hummed: loops of 0.8 s at one pitch, fifteen vehicles with a wrong engine, and everybody else's car a plain tone. `tools/sounds/build_engines.py`, `tools/dev/engines.mjs`
 - [x] The gearbox held the engine at 65 to 93 % of its red line whatever the pedal did
 - [ ] The engines of the sports cars are laid out of their own firings above the speeds they were recorded at; a full recording of each would be better
-- [ ] Other people's cars aren't crushed (they're drawn many at once from one shape); a tyre stands a few cm over the grass just beside a road
+- [x] Other people's cars dent where they're hit: one that's been in a crash gets a model of its own (`src/traffic/Crushed.js`). `tools/dev/dents.mjs`
+- [x] A low car sat across a ledge for good: tried both ways, it heaves itself off. `tools/dev/ledge.mjs`: 11,231 of 11,232 ways (an auto across a wall 45 cm high stays)
+- [x] Nobody came out of a door in the middle of Thalassery: the houses stand behind others, and only what's straight ahead of a door was tried. `src/life/Ways.js` looks round them
+- [x] The Thar: one fused lump with no windscreen, crumpled further by the importer. Another model (MB_Mahesh's)
+- [ ] On Low, all but the two or three nearest cars show their far model from close by: a middle one is wanted
 - [ ] A long shirt bulges a little behind at a full run; passers-by don't put each foot on its own ground as you do; nobody but you climbs
 - [ ] Still a game's people, not photographs: the faces are 512-pixel pictures on about 1,300 points, cloth has no folds of its
   own on Low, and the loose haircut is the weakest of what's left (the headscarf has folds now, and sits under the chin: `_folds`)

@@ -349,9 +349,9 @@ export function processCar(doc, car, opt = {}) {
     for (const side of ['L', 'R']) {
       const sg = side === 'L' ? 1 : -1;
       const wf = W['F' + side], wr = W['R' + side];
-      const zf = wf.z - wf.r * 1.12 - 0.05;                     // hinge line, just behind the front arch
+      const DZ = car.import?.doorZ, zf = DZ ? DZ[0] : wf.z - wf.r * 1.12 - 0.05;   // hinge line, just behind the front arch (doorZ: [front edge, length], where the model has its own)
       const gap = zf - (wr.z + wr.r * 1.1);
-      const len = Math.min(1.3, Math.max(0.8, gap * (car.import?.doorFrac || 0.66)));
+      const len = DZ ? DZ[1] : Math.min(1.3, Math.max(0.8, gap * (car.import?.doorFrac || 0.66)));
       const y0 = Math.max(0.16, wf.y - wf.r * 0.45), belt = H0 * 0.6, top = H0 - 0.05;
       // the side's outer skin where the door is (not mirrors or flared haunches elsewhere)
       let half = 0;

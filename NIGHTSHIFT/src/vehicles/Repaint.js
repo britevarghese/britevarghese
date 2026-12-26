@@ -11,8 +11,6 @@ export const REPAINT = {
   streetbike: { hue: [195, 250], sat: 0.35, val: 0.02, mats: /^paint/ },
   lorry: { hue: [8, 38], sat: 0.55, val: 0.3, mats: /Surface(7|13|14|15)SG/ },
   pvtbus: { hue: [44, 64], sat: 0.6, val: 0.5, plain: true },
-  // (black all over, its body panels told from the hard top and the bumpers only by being metal; the grille stays black)
-  thar: { metal: true, but: (x, y, z) => z > 1.3 && Math.abs(x) < 0.52 && y > 0.6 && y < 1.12 },
 };
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };

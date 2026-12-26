@@ -24,6 +24,7 @@ import draco3d from 'draco3dgltf';
 import { CARS, TRAFFIC_MODELS } from '../src/vehicles/VehicleCatalog.js';
 import { processCar } from './carimport/process.mjs';
 import { stampModels } from './carimport/stamp.mjs';
+import { PREP } from './carimport/prep.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -149,6 +150,7 @@ for (const car of targets) {
     const src = await resolveSource(car);
     const doc = await io.read(src);
     await doc.transform(metalRough()); // older models store colour as specular-glossiness: convert it, or the textures are lost
+    PREP[car.id]?.(doc);
     const { log, info, windowUV } = processCar(doc, car, { verbose: true, budget: car.budget, materials: args.includes('--materials') });
     if (windowUV?.tris.length) await seeThrough(doc, windowUV);
     doc.createExtension(EXTTextureWebP).setRequired(true);

@@ -1,5 +1,6 @@
 // UIManager: main menu, pause, settings, world map, event briefing, results, toasts and the
 // F3 developer overlay. Keyboard, mouse and gamepad navigation for every menu.
+import { hasUpdates, updatesRow, updateState, onUpdate, lookForUpdate } from './Updates.js';
 import { before, open as openSave, pack, put, sum } from '../core/SaveFile.js';
 import { MAP_SCALE } from './MapRenderer.js';
 import { friendColor } from '../networking/NetworkClient.js';
@@ -81,6 +82,7 @@ export class UIManager {
       ['MAP', 'City map, events and safehouses', () => this.showMap(true)],
       ['SETTINGS', 'Graphics, gameplay, audio', () => this.showSettings(() => this.showMainMenu())],
       ...(window.nightshiftInstall ? [['INSTALL APP', 'Install VETTA: opens full screen, loads faster', async () => { const p = window.nightshiftInstall; window.nightshiftInstall = null; await p.prompt(); this.showMainMenu(); }]] : []),
+      ...(['found', 'ready'].includes(updateState().at) ? [['UPDATE', `Version ${updateState().version} is out: this one is ${window.vettaDesktop.version}`, () => this.showSettings(() => this.showMainMenu(), 1)]] : []),
       ['EXIT', 'Leave VETTA', () => this.showExit()],
     ];
     const btns = items.map(([t, sub, fn]) => { const b = h('button', 'menu-item', `${t}<small>${sub}</small>`); b.onclick = fn; list.appendChild(b); return b; });
@@ -97,6 +99,8 @@ export class UIManager {
     this.screens.appendChild(s);
     this.current = 'menu';
     this._menuNav(btns, null);
+    // (the installed game: is there a newer one? The menu says so as soon as it's known)
+    if (hasUpdates()) { this._offUpd?.(); this._offUpd = onUpdate((u) => { if (u.at === 'found' && this.current === 'menu') this.showMainMenu(); }); setTimeout(() => lookForUpdate(g.settings.gameplay.updates !== false), 4000); }
   }
 
   showExit() {
@@ -382,8 +386,8 @@ export class UIManager {
   }
 
   // ------------------------------------------------------------------ settings
-  showSettings(onBack) {
-    this.clear();
+  showSettings(onBack, at) {
+    this.clear(); if (at !== undefined) this._settingsTab = at;
     const g = this.game;
     const S = g.settings;
     const s = h('div', 'screen center dim-bg');
@@ -466,6 +470,7 @@ export class UIManager {
         opt('Working mirrors', 'Rear-view and door mirrors in the first-person car view (costs some frame rate)', 'graphics', 'mirrors', [true, false], ['ON', 'OFF']);
         opt('FPS counter', 'F3 shows full developer stats', 'graphics', 'showFps', [true, false], ['ON', 'OFF']);
       } else if (tab === 1) {
+        if (hasUpdates()) { body.appendChild(updatesRow(() => g.save.save())); opt('Look for updates', 'When the game starts, if there is internet. Nothing about you is sent', 'gameplay', 'updates', [true, false], ['ON', 'OFF']); }
         slider('Camera sensitivity', 'gameplay', 'cameraSensitivity', 0.2, 2, 0.05);
         opt('Mouse look', 'Click the game to capture the mouse and look around freely (Esc frees it); off: hold the right button to look', 'gameplay', 'mouseCapture', [true, false], ['CAPTURE', 'RIGHT-DRAG']);
         slider('Steering sensitivity', 'gameplay', 'steeringSensitivity', 0.4, 1.8, 0.05);

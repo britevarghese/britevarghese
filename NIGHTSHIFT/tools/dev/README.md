@@ -41,6 +41,9 @@ over the page for `page.screenshot`.
 | `node tools/dev/kerb.mjs [--only id,id] [--all]` | Every vehicle against an edge 8, 16, 22 and 35 cm high, square on, with its left wheels, and slantwise, at 8, 25 and 50 km/h, no browser, 3 seconds: does a tyre or the bumper go in, what speed it keeps, what breaks |
 | `node tools/dev/unstick.mjs --port N [--at x,z] [--n 60]` | Can a car always get away? Low, ordinary and high cars put down at random across a town's kerbs, medians and footpaths, driven as somebody stuck would: how long six metres take, the damage, and where it can't. |
 | `node tools/dev/wrecked.mjs [--all]` | Every vehicle after ten crashes and four kerbs: does it still go, steer and get off the wall. No browser. |
+| `node tools/dev/ledge.mjs [--only id,id] [--all]` | Every vehicle put down across ledges of 16 to 45 cm in every way: can it get off. No browser. |
+| `node tools/dev/dents.mjs --port N [--only id,id] [--out DIR/]` | You run into other people's cars: do they show it, where they were hit, and only there. |
+| `node tools/dev/cost.mjs --port N [--quality low] [--at x,z]` | What a picture costs the processor: the game's own work, handing it to the graphics card, draws, triangles, and where the time goes. |
 | `node tools/dev/physfuzz.mjs [--secs N] [--seed N]` | Random driving at any frame rate against anything: nothing may become no number, shoot off or sink. No browser. |
 | `node tools/dev/guard.mjs --port N` | A place that is no number put into everything, one after another: all is put right, and there's a picture. |
 | `node tools/dev/seated.mjs --port N [--part a\|b] [--only id,id] [--out DIR/name]` | Everybody on their seat, head under the roof: you in every vehicle (a), the traffic's drivers and thrown riders (b). |

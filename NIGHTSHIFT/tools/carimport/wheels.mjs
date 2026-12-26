@@ -24,11 +24,11 @@ const FIX = {
     for (const [q, r, x0, x1] of [['F', 0.385, 0.57, 1.115], ['R', 0.385, 0.66, 1.02]]) { M.take(q + 'L', r, x0, x1); M.cut(q + 'R', r, -x1, -x0); }
     M.straighten('FL', -20.6); for (const q of ['F', 'R']) { M.thin(q + 'L', 0.7, 0.12); M.turned(q + 'L', q + 'R'); } M.lift();
   },
-  // (the front pair was modelled steered and came apart: the rear wheels are whole)
+  // (its tyres are made of pieces, and were left on the body; there's nothing in it to sit on)
   kl_thar: (M) => {
-    M.take('RL', 0.41, 0.44, 0.93); M.at('RR', [-0.76, 0.407, -1.069]); M.cut('RR', 0.41, -0.93, -0.44);
-    for (const [q, x0, x1] of [['FL', 0.42, 0.93], ['FR', -0.93, -0.42]]) { M.at(q, [Math.sign(x0) * 0.76, 0.407, 1.285]); M.cut(q, 0.425, x0, x1); }
-    M.copy('RL', 'FL'); M.turned('RL', 'FR'); M.turned('RL', 'RR');
+    for (const [q, x0, x1] of [['FL', 0.6, 1.02], ['FR', -1.02, -0.6], ['RL', 0.58, 0.98], ['RR', -0.98, -0.58]]) M.take(q, 0.45, x0, x1, /tyre|rim/);
+    M.boxes('seat_cloth', [0.028, 0.028, 0.03], 0.9, [...[-0.36, 0.36].flatMap((x) => [[[x, 0.8, -0.06], [0.24, 0.08, 0.25], -6], [[x, 1.1, -0.36], [0.23, 0.31, 0.07], 12], [[x, 1.45, -0.44], [0.13, 0.08, 0.05], 10]]), [[0, 0.82, -1.02], [0.56, 0.08, 0.22]], [[0, 1.1, -1.27], [0.56, 0.26, 0.06], 8]]);
+    M.boxes('dash_plastic', [0.02, 0.02, 0.022], 0.7, [[[0, 0.97, 0.64], [0.69, 0.12, 0.17]], [[-0.36, 1.08, 0.62], [0.19, 0.05, 0.1]], [[0, 0.78, 0.2], [0.09, 0.14, 0.4]]]); M.lift();
   },
   // (five axles, two of them steering; twin tyres on the three at the back. The importer kept one wheel of each of two
   // rear axles and simplified the rest into crumpled discs)
@@ -60,10 +60,11 @@ class Model {
   wheel(q, at) { const d = this.doc, w = d.createNode('wheel_' + q).setTranslation(at).addChild(d.createNode('spin')).addChild(d.createNode('fixed')); this.lod.addChild(w); }
   at(q, at) { this.node(q).setTranslation(at); }
   // the triangles wholly inside the wheel's cylinder, out of the body: dropped, or handed to the wheel
-  _cylinder(q, r, x0, x1, keep) {
+  _cylinder(q, r, x0, x1, keep, only = null) {
     const h = this.hub(q), out = []; let n = 0;
     this.lod.traverse((nd) => { const me = nd.getMesh(); if (!me || !inBody(nd)) return; const M = nd.getWorldMatrix();
       for (const p of me.listPrimitives()) {
+        if (only && !only.test(p.getMaterial()?.getName() || '')) continue;
         const A = p.getAttribute('POSITION'), N = A.getCount(), I = p.getIndices()?.getArray() || Uint32Array.from({ length: N }, (_, i) => i), e = [], ok = new Uint8Array(N);
         for (let i = 0; i < N; i++) { A.getElement(i, e); const v = pt(M, e); ok[i] = v[0] >= x0 && v[0] <= x1 && Math.hypot(v[1] - h[1], v[2] - h[2]) <= r ? 1 : 0; }
         const mine = [], rest = [];
@@ -86,7 +87,7 @@ class Model {
     }
     return np.setIndices(this.doc.createAccessor().setType(Accessor.Type.SCALAR).setBuffer(this.buf).setArray(src.length < 65535 ? Uint16Array.from(ix) : Uint32Array.from(ix)));
   }
-  take(q, r, x0, x1) { const { out, n } = this._cylinder(q, r, x0, x1, true), s = spinOf(this.node(q)); out.forEach((p, i) => s.addChild(this.doc.createNode('spin_t' + i).setMesh(this.doc.createMesh().addPrimitive(p)))); this.log.push(`${this.lod.getName()} ${q}: ${n} triangles from the body`); }
+  take(q, r, x0, x1, only) { const { out, n } = this._cylinder(q, r, x0, x1, true, only), s = spinOf(this.node(q)); out.forEach((p, i) => s.addChild(this.doc.createNode('spin_t' + i).setMesh(this.doc.createMesh().addPrimitive(p)))); this.log.push(`${this.lod.getName()} ${q}: ${n} triangles from the body`); }
   cut(q, r, x0, x1) { const { n } = this._cylinder(q, r, x0, x1, false); this.log.push(`${this.lod.getName()} ${q}: ${n} broken triangles dropped`); }
   _clear(w) { for (const g of w.listChildren()) for (const c of g.listChildren()) c.dispose(); }
   copy(from, to) { const src = spinOf(this.node(from)).listChildren(), w = this.node(to); this._clear(w); const s = spinOf(w); for (const c of src) s.addChild(this.doc.createNode(c.getName()).setMesh(c.getMesh()).setMatrix(c.getMatrix())); this.log.push(`${this.lod.getName()} ${to}: the ${from} wheel`); }
@@ -109,6 +110,15 @@ class Model {
     this.log.push(`${this.lod.getName()} ${q}: straightened ${(a * 57.3).toFixed(1)} deg`); void h;
   }
   low(q) { let lo = 9; for (const p of this.points(q)) if (p[1] < lo) lo = p[1]; return lo; }
+  // boxes with round edges, of one material, on the body (seats and a dashboard where the model has none): [middle, half size, tilt back (degrees)]
+  boxes(name, rgb, rough, list) {
+    const n = this.lod.getName() === 'lod0' ? 7 : 3, P = [], N = [], T = [], I = [];
+    for (const [c, h, tilt = 0] of list) { const r = Math.min(...h) * 0.8, ct = Math.cos(-tilt / 57.3), st = Math.sin(-tilt / 57.3); for (const [a, b, d, sg] of [[0, 1, 2, 1], [0, 1, 2, -1], [1, 2, 0, 1], [1, 2, 0, -1], [2, 0, 1, 1], [2, 0, 1, -1]]) { const base = P.length / 3; for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) {
+      const f = (k, H) => { const u = k / n * 2 - 1, q = (H - r) / H; return Math.sign(u) * (Math.abs(u) < 0.5 ? Math.abs(u) * 2 * q : q + (Math.abs(u) - 0.5) * 2 * (1 - q)); }, v = [0, 0, 0]; v[a] = f(i, h[a]) * h[a]; v[b] = f(j, h[b]) * h[b]; v[d] = sg * h[d]; const k = v.map((q, w) => Math.max(-(h[w] - r), Math.min(h[w] - r, q))), m = v.map((q, w) => q - k[w]), l = Math.hypot(...m) || 1, nn = m.map((q) => q / l), p = k.map((q, w) => q + nn[w] * r);
+      P.push(c[0] + p[0], c[1] + p[1] * ct - p[2] * st, c[2] + p[1] * st + p[2] * ct); N.push(nn[0], nn[1] * ct - nn[2] * st, nn[1] * st + nn[2] * ct); T.push(0, 0); } for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const o = base + i * (n + 1) + j; if (sg > 0) I.push(o, o + n + 1, o + 1, o + 1, o + n + 1, o + n + 2); else I.push(o, o + 1, o + n + 1, o + 1, o + n + 2, o + n + 1); } } }
+    const acc = (t, arr) => this.doc.createAccessor().setType(t).setBuffer(this.buf).setArray(arr), R = this.doc.getRoot(), m = R.listMaterials().find((q) => q.getName() === name) || this.doc.createMaterial(name).setBaseColorFactor([...rgb, 1]).setMetallicFactor(0).setRoughnessFactor(rough);
+    const p = this.doc.createPrimitive().setMaterial(m).setAttribute('POSITION', acc('VEC3', Float32Array.from(P))).setAttribute('NORMAL', acc('VEC3', Float32Array.from(N))).setAttribute('TEXCOORD_0', acc('VEC2', Float32Array.from(T))).setIndices(acc('SCALAR', Uint16Array.from(I))); this.lod.addChild(this.doc.createNode(name).setMesh(this.doc.createMesh(name).addPrimitive(p))); this.log.push(`${this.lod.getName()}: ${name}, ${list.length} pieces`);
+  }
   // everything on the body turned nose-up by a about the ground at z0, and raised
   _body(a, z0, up, wheels) {
     const c = Math.cos(a), s = Math.sin(a), L = mul([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, up, z0, 1], mul([1, 0, 0, 0, 0, c, -s, 0, 0, s, c, 0, 0, 0, 0, 1], [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, -z0, 1]));

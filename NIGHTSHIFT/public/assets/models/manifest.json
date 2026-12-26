@@ -5286,52 +5286,52 @@
       "imported": true,
       "name": "Mahindra Thar",
       "length": 3.985,
-      "width": 1.976,
-      "height": 1.81,
+      "width": 1.996,
+      "height": 1.879,
       "wheels": [
         {
           "id": "FL",
-          "x": 0.76,
-          "y": 0.387,
-          "z": 1.285,
-          "r": 0.387,
-          "w": 0.453
+          "x": 0.811,
+          "y": 0.419,
+          "z": 1.364,
+          "r": 0.419,
+          "w": 0.292
         },
         {
           "id": "FR",
-          "x": -0.76,
-          "y": 0.387,
-          "z": 1.285,
-          "r": 0.387,
-          "w": 0.453
+          "x": -0.851,
+          "y": 0.422,
+          "z": 1.359,
+          "r": 0.422,
+          "w": 0.355
         },
         {
           "id": "RL",
-          "x": 0.76,
-          "y": 0.387,
-          "z": -1.069,
-          "r": 0.387,
-          "w": 0.453
+          "x": 0.765,
+          "y": 0.417,
+          "z": -1.027,
+          "r": 0.417,
+          "w": 0.288
         },
         {
           "id": "RR",
-          "x": -0.76,
-          "y": 0.387,
-          "z": -1.069,
-          "r": 0.387,
-          "w": 0.453
+          "x": -0.804,
+          "y": 0.422,
+          "z": -1.034,
+          "r": 0.422,
+          "w": 0.308
         }
       ],
       "tris": {
-        "lod0": 78493,
-        "lod1": 21116
+        "lod0": 100562,
+        "lod1": 9569
       },
       "source": {
         "site": "Sketchfab",
-        "uid": "b044bb5c930b4924ad0f752080fedeb9",
-        "title": "Mahendra Thar 3 Door",
-        "author": "doraemondt200",
-        "url": "https://sketchfab.com/3d-models/b044bb5c930b4924ad0f752080fedeb9",
+        "uid": "66ee970b18014c98a1750064b65657b0",
+        "title": "THAR 4X4",
+        "author": "MB_Mahesh",
+        "url": "https://sketchfab.com/3d-models/66ee970b18014c98a1750064b65657b0",
         "license": "CC-BY-4.0"
       }
     },
@@ -5920,7 +5920,7 @@
     "cars/kl_scooter.glb": "a53b7da26d",
     "cars/kl_scorpio.glb": "83878f607a",
     "cars/kl_streetbike.glb": "e4beb46d36",
-    "cars/kl_thar.glb": "0aee2113ed",
+    "cars/kl_thar.glb": "472baa3c07",
     "cars/lamborghini_centenario.glb": "ff5f9a2fe3",
     "cars/lamborghini_huracan_tt.glb": "92a3535bec",
     "cars/mazda_rx7_fd.glb": "4cea2d5b82",
