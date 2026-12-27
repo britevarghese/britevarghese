@@ -1642,6 +1642,18 @@ The insides of shops and houses:
 - [ ] An auto put across a wall 45 cm high stays there (1 way of 11,232): R puts it back
 - [ ] WebGPU: a doorway can blink black for one picture as one walks through. WebGL2, the default, doesn't
 
+## Buses, trains, planes, drivers, places of worship, grounds, the river (1.10 to 1.13)
+
+- [x] Buses by a timetable, railways and the metro, four airports, trained drivers and pilots, real churches, temples and mosques, 5,700 sports grounds, 2,450 river landings (see `desktop/CHANGES.md`)
+- [x] Gestures came in one jump: a blend of two poses wrote over its own target (`Human.js`, `mixQ`)
+- [x] People waiting for the metro stood outside its wall (kept "off the road" that runs under it); a check of its own now (`tools/dev/platform.mjs`)
+- [ ] Where the railway was put through (669 map tiles, 37,182 km ridden): steps over 20 / 30 / 50 cm 63 / 10 / 3, before it 23 / 1 / 0; low bridges 13, before it none. The worst: steps at (-4160, 7488), (-41892, 82199), (-44666, 72726),
+  (149872, 302091), low bridges at (-43523, -114781), (-11909, -65997), (-10002, 16409)
+- [ ] Traffic still touches now and then in tight jams (3.5 times in 10 km, at walking pace); Mattannur's centre stands still a fifth of the time
+- [ ] Places of worship and matches have no sounds of their own yet: bells, singing, the crowd. The call to prayer only with a real recording one may use
+- [ ] A landing seen from the river: the steps are wide slabs where the bank is very flat
+- [ ] The long buildings beside Thalassery's tracks look like houses; a station takes 30 to 45 ms to build in one go
+
 ## Multiplayer
 - [x] A friend who joined got disconnected after a while, and in Kerala nobody saw anybody anyway:
   - every position sent from Kerala was thrown away by the server, as outside the world (its limit was 100 km from the
