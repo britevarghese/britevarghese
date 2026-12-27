@@ -25,7 +25,7 @@ import { KeralaRouter } from './KeralaRouter.js';
 import { KeralaTrees } from './KeralaTrees.js';
 import { KeralaTea } from './KeralaTea.js';
 import { GrassField } from './GrassField.js';
-import { porchGeometries, porchY, clearPorch, pushGates } from './Porches.js';
+import { porchGeometries, porchY, clearPorch, pushGates, pavedAt } from './Porches.js';
 import { Villas } from './Villas.js';
 import { NearProps } from './NearProps.js';
 const hyp = (a, b) => Math.sqrt(a * a + b * b);   // (Math.hypot returned a fresh boxed number each call: garbage every frame)
@@ -653,7 +653,7 @@ export class KeralaWorld {
   }
 
   // someone on foot at (x, z): the gate they're at opens for them
-  pushGate(x, z, dt) { const m = pushGates(this.tileAt(x, z), x, z, dt); if (m) this.nearProps?.again(); return m === 'start'; }
+  pushGate(x, z, dt, car) { const m = pushGates(this.tileAt(x, z), x, z, dt, car); if (m) this.nearProps?.again(); return m === 'start'; }
 
   // a car taken out of its car porch: not there any more, nor when one comes back
   takeCar(c) { c.gone = true; this.taken.add(`${Math.round(c.x)},${Math.round(c.z)}`); if (c.col) { c.col.h = -1e9; c.col.hx = c.col.hz = 0; } }
@@ -702,10 +702,10 @@ export class KeralaWorld {
     return best;
   }
 
-  // open country (paddy, groves, forest, sand) rather than a road or a town street
+  // open country (paddy, groves, forest, sand) rather than a road or a town street, or somebody's paved yard and the way out of it
   offRoad(x, z) {
     const t = this.tileAt(x, z);
-    if (!t?.cls) return false;
+    if (!t?.cls || (t._porch && pavedAt(t, -x - t.E0, z - t.N0))) return false;
     const c = t.classAt(-x - t.E0, z - t.N0);
     if (c === C.road || c === C.town || c === C.commercial || c === C.industrial) return false;
     for (const o of this._edgeTiles(t, x, z)) if (o.onRoad(-x - o.E0, z - o.N0, 0.3)) return false;
@@ -716,6 +716,7 @@ export class KeralaWorld {
   soilAt(x, z) {
     const t = this.tileAt(x, z); if (!t?.cls) return 0; if (t.ready) { const k = t.roadKind(-x - t.E0, z - t.N0); if (k >= 0) return k * 0.75; }
     for (const o of this._edgeTiles(t, x, z)) if (o.ready) { const k = o.roadKind(-x - o.E0, z - o.N0); if (k >= 0) return k * 0.75; }
+    if (t._porch) { const k = pavedAt(t, -x - t.E0, z - t.N0); if (k) return k === 1 ? 0 : 0.6; }
     const c = t.classAt(-x - t.E0, z - t.N0); return c === C.building || c === C.commercial || c === C.industrial ? 0 : c === C.town ? 0.8 : 1;
   }
 

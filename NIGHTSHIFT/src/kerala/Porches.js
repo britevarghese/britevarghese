@@ -49,7 +49,7 @@ export function porchGeometries(kit) {
   // a yard's gate: its two pillars, and a leaf hinged at 0, 1.28 m along x - bars with a rail of rings, or sheet steel
   k = kit();
   // (plastered, faced with split stone to breast height, a granite cap, a lantern on it)
-  for (const x of [-1.5, 1.5]) {
+  for (const x of [0]) {   /* (one pillar: a gate for a car stands wider than one for people) */
     box(x, 0.88, 0, 0.42, 1.75, 0.42, 0xf2efe8); let q = 5; const R = () => ((q = (q * 16807) % 2147483647) / 2147483647); for (let i = 0; i < 12; i++) { const y = 0.05 + i * 0.105, a = -0.225 + 0.18 + R() * 0.12; for (const [u, v] of [[-0.225, a], [a, 0.225]]) for (const s of [-1, 1]) { const c = [0x8d7a62, 0xa3917a, 0x6f675c, 0xb3a48c][Math.floor(R() * 4)], w = v - u - 0.012, d = 0.012 + R() * 0.02; box(x + (u + v) / 2, y + 0.05, s * (0.21 + d / 2), w, 0.094, d, c); box(x + s * (0.21 + d / 2), y + 0.05, (u + v) / 2, d, 0.094, w, c); } }
     box(x, 1.785, 0, 0.54, 0.07, 0.54, 0x3c3b3a); box(x, 1.84, 0, 0.16, 0.04, 0.16, 0x1c1c1c); box(x, 1.96, 0, 0.13, 0.2, 0.13, 0xffe2a8); for (const s of [-1, 1]) for (const t of [-1, 1]) box(x + s * 0.075, 1.96, t * 0.075, 0.018, 0.22, 0.018, 0x1c1c1c); box(x, 2.09, 0, 0.2, 0.03, 0.2, 0x1c1c1c); box(x, 2.125, 0, 0.1, 0.04, 0.1, 0x1c1c1c);
   }
@@ -124,7 +124,7 @@ export function addPorch(tile, D, B, C, TILE) {
       P.way = d + sl + 2; if (B.home) { const Y = yardOf(tile, B, P, { L, c, out, bad, building: (e, q) => tile.classAt(e, q) === C.building && tile.inBuilding(e, q, 0.05) || tile.inBuilding(e, q, 0.05), wall, g0 }); P.yard = { a: Y.a, b: Y.b, z1: Y.z1 }; if (B.home.car) B.porch.out = Math.max(B.porch.out, B.home.car.z + 0.4); } layPorch(tile, P);
       const ang = Math.atan2(-ue, un), solid = (q, s, hx, hz, top) => { const [e, m] = out(q, s); const k = { cx: -(tile.E0 + e), cz: tile.N0 + m, hx, hz, cos: Math.cos(ang), sin: Math.sin(ang), angle: ang, h: top, kind: 'barrier', porch: true, minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 }; tile.colliders.push(k); made?.cols.push(k); };
       solid(d / 2, 0, d / 2, w / 2, y);
-      if (B.home?.car) { const K = B.home.car; for (const s of [K.a + 0.14, K.b - 0.14]) solid(K.z - 0.1, s, 0.15, 0.15, g0 + 2.7); if (B.home.parked) { solid(B.home.parked.z, B.home.parked.s, 2.0, 0.85, g0 + K.y0 + 1.45); B.home.parked.col = tile.colliders[tile.colliders.length - 1]; } }
+      if (B.home?.car) { const K = B.home.car; for (const s of [K.a + 0.14, K.b - 0.14]) solid(K.z - 0.1, s, 0.15, 0.15, g0 + 2.7); if (B.home.parked) { solid(B.home.parked.z, B.home.parked.s, B.home.parked.hz, B.home.parked.hx, g0 + K.y0 + 1.45); B.home.parked.col = tile.colliders[tile.colliders.length - 1]; } }
       if (deep) for (const s of [-1, 1]) solid(d * 0.47, s * w * 0.472, d * 0.47, 0.07, y + 0.57);
     }
     return;
@@ -134,7 +134,7 @@ export function addPorch(tile, D, B, C, TILE) {
 // P = { e, n, ue, un: the middle of the door and along the wall; hw, d, y: the floor before it, half as wide, how deep, how high; sw, sl, slope, rise: its steps, half as wide, how
 // far out, how steep, each how high; way: how far out from the wall nothing else may stand } known to the tile by the 4 m squares it's in
 export function layPorch(tile, P) {
-  const M = tile._porch ||= new Map(), r = Math.max(P.hw, 1.6, P.yard ? Math.max(-P.yard.a, P.yard.b) : 0) + 0.2, far = P.d + P.sl + 8, out = (q, s) => [P.e + P.un * q + P.ue * s, P.n - P.ue * q + P.un * s];
+  const M = tile._porch ||= new Map(), r = Math.max(P.hw, 1.6, P.yard ? Math.max(-P.yard.a, P.yard.b) : 0) + 0.2, far = P.yard ? 16 : P.d + P.sl + 8, out = (q, s) => [P.e + P.un * q + P.ue * s, P.n - P.ue * q + P.un * s];
   const E = [0, far].flatMap((q) => [-r, r].map((s) => out(q, s))), a0 = Math.floor(Math.min(...E.map((q) => q[0])) / 4), a1 = Math.floor(Math.max(...E.map((q) => q[0])) / 4), b0 = Math.floor(Math.min(...E.map((q) => q[1])) / 4), b1 = Math.floor(Math.max(...E.map((q) => q[1])) / 4);
   for (let a = a0; a <= a1; a++) for (let b = b0; b <= b1; b++) { const q = a * 4096 + b, l = M.get(q); if (l) l.push(P); else M.set(q, [P]); }
 }
@@ -143,7 +143,7 @@ export function layPorch(tile, P) {
 export function clearPorch(c) {
   const Q = c.bld?.porch; if (!Q) return false;
   for (const [k, sq, o] of Q.at) Q.tile.near?.[k]?.[sq]?.fill(0, o, o + 9);
-  for (const k of Q.tile.parkedCars || []) if (Q.cols.includes(k.col)) k.gone = true;   // (and the car that stood in its car porch: at the bank's door F took it, and nobody ever got in)
+  for (const k of Q.tile.parkedCars || []) if (Q.cols.includes(k.col)) k.gone = true;   // (and the car that stood in its car porch)
   for (const k of Q.cols) { k.h = -1e9; k.hx = k.hz = 0; }
   if (Q.P) Q.P.hw = Q.P.sw = -1;
   c.bld.porch = c.bld.door = null; return true;
@@ -162,6 +162,15 @@ export function porchY(tile, e, n, y) {
   return best;
 }
 
+// is (e, n) on a yard's paving (1), or on the way a car goes between its gate and the road (2)
+export function pavedAt(tile, e, n) {
+  for (const P of tile._porch?.get(Math.floor(e / 4) * 4096 + Math.floor(n / 4)) || []) {
+    if (!P.yard) continue; const de = e - P.e, dn = n - P.n, t = de * P.ue + dn * P.un, q = de * P.un - dn * P.ue; if (q < 0) continue;
+    if (q < P.yard.z1 + 0.3 && t > P.yard.a && t < P.yard.b) return 1; if (P.drive && q < P.drive.z1 && t > P.drive.a - 0.3 && t < P.drive.b + 0.3) return 2;
+  }
+  return 0;
+}
+
 // a post, a trunk, a garden wall at (e, n) would stand in one (way: or on the path from its gate)
 export function inPorch(tile, e, n, m = 0, way = false, not = null) {
   for (const P of tile._porch?.get(Math.floor(e / 4) * 4096 + Math.floor(n / 4)) || []) {
@@ -169,45 +178,47 @@ export function inPorch(tile, e, n, m = 0, way = false, not = null) {
     const de = e - P.e, dn = n - P.n, s = Math.abs(de * P.ue + dn * P.un), q = de * P.un - dn * P.ue;
     if (q > -m && q < P.d + P.sl + 0.75 + m && s < P.hw + m) return true;
     if (way && P.way && q > 0 && q < P.way && s < Math.max(1.7, P.wide || 0)) return true;
+    if (way && P.drive && q > 0 && q < P.drive.z1) { const t = de * P.ue + dn * P.un; if (t > P.drive.a - m && t < P.drive.b + m) return true; }   // (nor in a car's way out at the gate)
     if (way && P.yard && q > 0 && q < P.yard.z1 + 0.3) { const t = de * P.ue + dn * P.un; if (t > P.yard.a - m && t < P.yard.b + m) return true; }
   }
   return false;
 }
 
-const _X = new THREE.Vector3(), _Y = new THREE.Vector3(0, 1, 0), _Z = new THREE.Vector3(), _A = new THREE.Vector3(), _B = new THREE.Vector3();
+const _S = new THREE.Vector3(), _X = new THREE.Vector3(), _Y = new THREE.Vector3(0, 1, 0), _Z = new THREE.Vector3(), _A = new THREE.Vector3(), _B = new THREE.Vector3();
 // a yard's gate at g ([e, n] of the tile), (ue, un) along the wall, the road on its (un, -ue) side: standing open, one leaf
 // open, or shut (r: 0..1, the house's own number). Its leaves and pillars are solid, as they stand
 // (room: metres between it and the porch steps: where its leaves can't stand open into the yard they're folded back to the wall)
-export function addGate(tile, D, g, ue, un, r, sq, room = 9) {
+// (car: in line with a car porch and wide enough for a car. inn: metres in from the gate where one turns to the door, via: before the door, clear of the car: the way on foot, life/Life.js)
+export function addGate(tile, D, g, ue, un, r, sq, room = 9, car = null) {
   const y = tile.heightAt(g[0], g[1]) - 0.05, x = -g[0], z = g[1], f = (k) => (r * k) % 1, sheet = f(17) < 0.4 ? 'gate2' : 'gate', tint = f(41);
   _X.set(-ue, 0, un); _Z.set(-un, 0, -ue);
   const m = new THREE.Matrix4().makeBasis(_X, _Y, _Z).setPosition(x, y, z); if (m.determinant() < 0) { _X.negate(); m.makeBasis(_X, _Y, _Z).setPosition(x, y, z); }
-  D.props.post.push([m, sq]); D.tint.post.push(f(29)); (tile.gateways ||= []).push({ x: -tile.E0 + x, z: tile.N0 + z, nx: _Z.x, nz: _Z.z });   // (the way in and out: life/Life.js)
+  const hp = car ? 2 : 1.5, wd = car ? 1.38 : 1; for (const s of [-1, 1]) { D.props.post.push([m.clone().setPosition(x + _X.x * s * hp, y, z + _X.z * s * hp), sq]); D.tint.post.push(f(29)); } (tile.gateways ||= []).push({ x: -tile.E0 + x, z: tile.N0 + z, nx: _Z.x, nz: _Z.z, inn: car ? 0.8 : 1.7, via: car && { x: -tile.E0 - car.via[0], z: tile.N0 + car.via[1] } });   // (the way in and out: life/Life.js)
   const solid = (px, pz, hx, hz, a, h) => { const k = { cx: -tile.E0 + px, cz: tile.N0 + pz, hx, hz, cos: Math.cos(a), sin: Math.sin(a), angle: a, h: y + h, kind: 'barrier', gate: true, minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 }; tile.colliders.push(k); return k; };
   const count = D.gateN ||= { gate: new Uint32Array(16), gate2: new Uint32Array(16) };
   const shut = r > 0.8, one = r > 0.62;
   for (const s of [-1, 1]) {
-    const open = shut || (one && s > 0) ? 0 : room < 1.9 ? 2.75 : 1.25 + f(s > 0 ? 53 : 67) * 0.45, hx = x + _X.x * s * 1.29, hz = z + _X.z * s * 1.29;
+    const open = shut || (one && s > 0) ? 0 : room < 1.9 * wd ? 2.75 : (car ? 1.5 : 1.25) + f(s > 0 ? 53 : 67) * (car ? 0.25 : 0.45), hx = x + _X.x * s * (hp - 0.21), hz = z + _X.z * s * (hp - 0.21);
     _A.copy(_X).multiplyScalar(-s * Math.cos(open)).addScaledVector(_Z, -Math.sin(open)); _B.crossVectors(_A, _Y);
-    D.props[sheet].push([new THREE.Matrix4().makeBasis(_A, _Y, _B).setPosition(hx, y, hz), sq]); D.tint[sheet].push(tint);
-    const col = solid(hx + _A.x * 0.64, hz + _A.z * 0.64, 0.05, 0.64, Math.atan2(_A.x, _A.z), 1.5), o = 15 * count[sheet][sq]++;
+    D.props[sheet].push([new THREE.Matrix4().makeBasis(_A, _Y, _B).scale(_S.set(wd, 1, 1)).setPosition(hx, y, hz), sq]); D.tint[sheet].push(tint);
+    const col = solid(hx + _A.x * 0.64 * wd, hz + _A.z * 0.64 * wd, 0.05, 0.64 * wd, Math.atan2(_A.x, _A.z), 1.5), o = 15 * count[sheet][sq]++;
     // (a shut leaf can be pushed open: see pushGates)
-    if (!open) (tile.gates ||= []).push({ x: -tile.E0 + x, z: tile.N0 + z, y, k: sheet, sq, o, col, s, X: [_X.x, _X.z], Z: [_Z.x, _Z.z], to: room < 1.9 ? 2.75 : 1.45, a: 0 });
-    solid(x + _X.x * s * 1.5, z + _X.z * s * 1.5, 0.21, 0.21, Math.atan2(_X.x, _X.z), 1.9);
+    if (!open) (tile.gates ||= []).push({ x: -tile.E0 + x, z: tile.N0 + z, y, k: sheet, sq, o, col, s, X: [_X.x, _X.z], Z: [_Z.x, _Z.z], to: room < 1.9 * wd ? 2.75 : 1.45, a: 0, wd });
+    solid(x + _X.x * s * hp, z + _X.z * s * hp, 0.21, 0.21, Math.atan2(_X.x, _X.z), 1.9);
   }
 }
 
 // shut gates swing open, into the yard, for whoever walks up to them on foot (within 1.5 m); opened, a leaf is in nobody's
-// way. true while one is moving: 'start' the moment it is pushed
-export function pushGates(tile, x, z, dt) {
+// way. true while one is moving: 'start' the moment it is pushed. (car: [fx, fz], the way a car is going: a gate it goes toward, not one it goes past)
+export function pushGates(tile, x, z, dt, car = null) {
   let moved = false;
   for (const G of tile?.gates || []) {
     if (G.a >= G.to) continue;
-    if (!G.a) { const dx = x - G.x, dz = z - G.z; if (dx * dx + dz * dz > 2.25) continue; G.col.h = -1e9; moved = 'start'; }
+    if (!G.a) { const dx = x - G.x, dz = z - G.z; if (dx * dx + dz * dz > (car ? 5.3 : 2.25) || (car && Math.abs(car[0] * G.Z[0] + car[1] * G.Z[1]) < 0.62)) continue; G.col.h = -1e9; moved = 'start'; }
     G.a = Math.min(G.to, G.a + dt * (0.5 + 2.2 * Math.sin(Math.min(1, G.a / G.to) * Math.PI))); moved ||= true;
     const A = tile.near?.[G.k]?.[G.sq]; if (!A) continue;
     const c = Math.cos(G.a), s = Math.sin(G.a), ax = -G.s * c * G.X[0] - s * G.Z[0], az = -G.s * c * G.X[1] - s * G.Z[1];
-    A[G.o] = ax; A[G.o + 2] = az; A[G.o + 6] = -az; A[G.o + 8] = ax;   // (its own axes: along the leaf, up, across it)
+    A[G.o] = ax * G.wd; A[G.o + 2] = az * G.wd; A[G.o + 6] = -az; A[G.o + 8] = ax;   // (its own axes: along the leaf, up, across it)
   }
   return moved;
 }

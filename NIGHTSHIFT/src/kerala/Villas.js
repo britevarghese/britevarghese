@@ -8,6 +8,9 @@ const hyp = (a, b) => Math.sqrt(a * a + b * b), R0 = (s) => { let h = (s >>> 0) 
 // how far each preset draws them, and with everything on them
 const REACH = { veryLow: [55, 0, 0], low: [80, 0, 34], medium: [125, 26, 70], high: [190, 60, 120], ultra: [260, 95, 170] };
 
+// (cars Kerala's traffic has, so their models are there; a Polo stood in some, never loaded: nothing to see and one walked into it). Length, width
+const CARS_AT_HOME = [['dzire', 4.0, 1.735], ['brezza', 4.0, 1.79], ['m800', 3.34, 1.44], ['ertiga', 4.4, 1.735], ['scorpio', 4.66, 1.92], ['thar', 3.99, 1.82], ['dzire', 4.0, 1.735]];
+
 /** Is this footprint a home's? Its walls square to each other, of a size, not a sliver. area: m2; floors. Gives { style, seed, wall, tile, u: [ue, un], r: [a0, a1, b0, b1] its rectangle along u and across it } or null */
 export function homeOf(ring, area, floors, tiled, seed) {
   const n = ring.length; if (area < 42 || area > 420 || n > 12 || floors > 3) return null; let L0 = 0, ue = 1, un = 0; for (let i = 0; i < n; i++) { const [e1, n1] = ring[i], [e2, n2] = ring[(i + 1) % n], l = hyp(e2 - e1, n2 - n1); if (l > L0) { L0 = l; ue = (e2 - e1) / l; un = (n2 - n1) / l; } }
@@ -29,7 +32,7 @@ export function yardOf(tile, B, P, { L, c, out, bad, building, wall, g0 }) {
   const H = B.home, R = R0(H.seed ^ 0x5bd1e995), Y = { a: -Math.max(1.5, P.sw + 0.35), b: Math.max(1.5, P.sw + 0.35), z1: P.d + P.sl + 2.2 }; H.yard = Y; if (R() < 0.12) return Y;
   const order = R() < 0.5 ? [1, -1] : [-1, 1], x0 = -c, x1 = L - c; for (const side of order) for (const w of [3.3, 2.9]) {
     const near = P.hw + 0.18, a = side > 0 ? near : -near - w, b = a + w, z = 4.9; if (side > 0 ? b > x1 + 1.6 : a < x0 - 1.6) continue; let ok = true, lo = 1e9, hi = -1e9; for (let q = 0.6; q <= z + 1.7 && ok; q += 1.05) for (const s of [a - 0.1, (a + b) / 2, b + 0.1]) { const p = out(q, s); if (bad(...p) || building(...p) || wall(...p)) { ok = false; break; } const h = tile.heightAt(...p) - g0; if (q <= z + 0.6) { lo = Math.min(lo, h); hi = Math.max(hi, h); } } if (!ok || hi - lo > 0.75 || hi > -0.02 || lo < -1.6) continue;
-    H.car = { a, b, side, z, y0: (lo + hi) / 2 }; Y.a = Math.min(Y.a, a - 0.15); Y.b = Math.max(Y.b, b + 0.15); Y.z1 = Math.max(Y.z1, z + 1.2); if (R() < 0.5) H.parked = { type: ['dzire', 'brezza', 'm800', 'ertiga', 'scorpio', 'thar', 'hatch'][Math.floor(R() * 7)], color: Math.floor(R() * 12), s: (a + b) / 2, z: 2.75, back: R() < 0.6 }; return Y;
+    H.car = { a, b, side, z, y0: (lo + hi) / 2 }; Y.a = Math.min(Y.a, a - 0.15); Y.b = Math.max(Y.b, b + 0.15); Y.z1 = Math.max(Y.z1, z + 1.2); if (R() < 0.5) { const [type, l, m] = CARS_AT_HOME[Math.floor(R() * CARS_AT_HOME.length)]; H.parked = { type, hz: l / 2, hx: m / 2, color: Math.floor(R() * 12), s: (a + b) / 2, z: Math.max(2.75, l / 2 + 0.4), back: R() < 0.6 }; } return Y;
   } return Y;
 }
 

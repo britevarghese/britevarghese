@@ -134,7 +134,7 @@ export class Life {
   // the way on foot between a door and a place by the road: straight, or out at the yard's gate. [{ x, z }...], or null
   path(door, x, z, skip = null) {
     if (this.clear(door.x, door.z, x, z, skip)) return [{ x, z }]; const W = this.game.world, G = []; for (const t of W.tiles?.values() || []) if (t.gateways && Math.abs(-(t.E0 + 1000) - door.x) < 1100 && Math.abs(t.N0 + 1000 - door.z) < 1100) for (const g of t.gateways) { const d = hyp(g.x - door.x, g.z - door.z); if (d < 26) G.push([d + hyp(g.x - x, g.z - z), g]); }
-    G.sort((a, b) => a[0] - b[0]); for (const [, g] of G.slice(0, 4)) { const s = (door.x - g.x) * g.nx + (door.z - g.z) * g.nz > 0 ? 1 : -1, a = { x: g.x + g.nx * s * 1.7, z: g.z + g.nz * s * 1.7 }, b = { x: g.x - g.nx * s * 1.3, z: g.z - g.nz * s * 1.3 }; if (this.clear(door.x, door.z, a.x, a.z, skip) && this.clear(a.x, a.z, b.x, b.z, skip, true) && this.clear(b.x, b.z, x, z, skip)) return [a, b, { x, z }]; } return null;
+    G.sort((a, b) => a[0] - b[0]); for (const [, g] of G.slice(0, 4)) { const s = (door.x - g.x) * g.nx + (door.z - g.z) * g.nz > 0 ? 1 : -1, k = g.inn || 1.7, v = g.via, a = { x: g.x + g.nx * s * k, z: g.z + g.nz * s * k }, b = { x: g.x - g.nx * s * 1.3, z: g.z - g.nz * s * 1.3 }; if (!this.clear(a.x, a.z, b.x, b.z, skip, true) || !this.clear(b.x, b.z, x, z, skip)) continue; if (this.clear(door.x, door.z, a.x, a.z, skip)) return [a, b, { x, z }]; if (v && this.clear(door.x, door.z, v.x, v.z, skip) && this.clear(v.x, v.z, a.x, a.z, skip)) return [v, a, b, { x, z }]; } return null;
   }
 
   // ---- as time goes by

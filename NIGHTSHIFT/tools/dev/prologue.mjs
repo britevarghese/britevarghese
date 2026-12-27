@@ -45,7 +45,8 @@ const res = await p.evaluate(async ([skip, pside]) => {
     if (!S.active || S.active.script !== H) break;
     const ph = H.phase;
     if (ph !== last) { if (last) log.push(`${last} ${(t - t0).toFixed(0)} s`); last = ph; t0 = t; }
-    if (t - t0 > (lim[ph] || 120)) { probs.push(`'${ph}' never ended (${(t - t0).toFixed(0)} s)${H.target ? ` · target ${fmt(H.target.x, H.target.z)}, player ${fmt(F.state.x, F.state.z)}${F.active ? '' : ' (in the car)'}` : ''}`); break; }
+    if (t - t0 > (lim[ph] || 120)) { if (F.active) { const n = F.nearestVehicle(), o = n?.ref, q = I.doorAt(F.state.x, F.state.z, F.state.yaw); probs.push(`F there: ${n ? `takes a car (${n.kind} ${o.type || o.carId || ''} at ${fmt(o.x ?? o.state?.x, o.z ?? o.state?.z)}${o.home ? `, gone ${!!o.home.gone}` : ''})` : q ? `the door (${q.side}, ${I.custom?.has(q.c) ? 'its own room' : 'any door'})` : 'nothing'}, pending ${!!I.pending}, active ${!!I.active}, climbing ${!!F.climb}, seq ${!!F.seq}, busy ${!!F.inter?.busy}`); }
+      probs.push(`'${ph}' never ended (${(t - t0).toFixed(0)} s)${H.target ? ` · target ${fmt(H.target.x, H.target.z)}, player ${fmt(F.state.x, F.state.z)}${F.active ? '' : ' (in the car)'}` : ''}`); break; }
     if (skip && (H.cinema?.active || S.cinema?.active)) { press('back'); await tick(2); continue; }
     if (ph === 'approach' && F.active && !I.active) {
       // up to the door, facing in, and F (the door is what the bank is built behind)

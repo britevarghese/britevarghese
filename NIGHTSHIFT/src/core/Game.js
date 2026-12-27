@@ -762,9 +762,9 @@ export class Game {
     if (this._pkT <= 0 || !this._pk) {
       this._pkT = 0.5;
       const all = this.world.planner.parked, near = [];
-      const q = this.preset.shadows, most = q === "off" || !q ? (this.preset.textureSize > 256 ? 7 : 4) : q === "high" ? 30 : 16, reach = most < 8 ? 70 : most < 20 ? 110 : 170; for (const c of all) { const d = Math.hypot(c.x - cp.x, c.z - cp.z); if (d < reach && !c.gone) near.push([d, c]); }
+      const q = this.preset.shadows, most = q === "off" || !q ? (this.preset.textureSize > 256 ? 7 : 4) : q === "high" ? 30 : 16, reach = most < 8 ? 70 : most < 20 ? 110 : 170; for (const c of all) { const d = Math.hypot(c.x - cp.x, c.z - cp.z); if (d < reach && !c.gone && this.lib.has(c.type)) near.push([d, c]); }
       near.sort((a, b) => a[0] - b[0]);
-      this._pk = near.slice(0, most).map(([d, c]) => (c._r ||= { home: c, type: c.type, x: c.x, y: this.world.layout.groundHeight(c.x, c.z), z: c.z, yaw: c.rot, pitch: 0, roll: 0, color: new THREE.Color(TRAFFIC_COLORS[c.color % TRAFFIC_COLORS.length]), brake: 0, spin: 0, lod: 0, dist: d, parked: true }));
+      this._pk = near.slice(0, most).map(([d, c]) => (c._r ||= { home: c, type: c.type, x: c.x, y: this.world.layout.groundHeight(c.x, c.z), z: c.z, yaw: c.rot, pitch: 0, roll: 0, color: new THREE.Color((TYPE_SPECS[c.type]?.colors || TRAFFIC_COLORS)[c.color % (TYPE_SPECS[c.type]?.colors || TRAFFIC_COLORS).length]), brake: 0, spin: 0, lod: 0, dist: d, parked: true }));
     }
     for (const r of this._pk) { r.dist = Math.hypot(r.x - cp.x, r.z - cp.z); r.lod = r.dist < this.preset.carLod1Distance ? 0 : 1; }
     return this._pk;
@@ -1149,6 +1149,8 @@ export class Game {
       this._drown(dt);
       const dynamic = [player, ...this.onFoot.parked, ...this.police.vehicles(), ...this.races.vehicles(), ...this.rivals.vehicles(), ...this.story.vehicles(), ...this.net.trafficObstacles(), ...this.incidents.vehicles()];
       const fwd = { x: Math.sin(player.state.yaw), z: Math.cos(player.state.yaw) };
+      // (a yard's shut gate swings open for the car one drives up to it, forward or back)
+      if (!this.onFoot.active && this.world.kerala && player.state.speed < 9) { const s = player.state, k = s.vx * fwd.x + s.vz * fwd.z < -0.2 ? -1 : 1, l = (player.p.length || 4.2) / 2 + 1.1; if (this.world.pushGate?.(s.x + fwd.x * l * k, s.z + fwd.z * l * k, dt, [fwd.x, fwd.z])) this.audio?.playEvent('doorOpen', { intensity: 0.8, position: { x: s.x + fwd.x * l * k, y: s.y + 1, z: s.z + fwd.z * l * k } }); }
       this.traffic.camera = this.camera; this.traffic.afoot = this.onFoot.active; this.traffic.parkedCars = this.onFoot.parked;   // (cars with nobody in them)
       const fs = this.focusState;
       if (this.world.kerala) { this.traffic.buses = this.peds.buses = this.buses; this.buses.update(dt, fs); this.traffic.trains = this.peds.trains = this.world.trains = this.trains; this.trains.update(dt, fs, this.camera); this.flights.update(dt, fs, this.camera); }

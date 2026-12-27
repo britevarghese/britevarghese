@@ -4238,7 +4238,8 @@ export class KeralaTile {
     for (const B of placed) addEntrance(this, B, C, B.cols, TILE);
     for (const B of plots) { if (this._due()) { yield 'tile:buildings+main'; this._ys = performance.now(); } this._compound(D, B, rnd); }
     // (the homes' plans, now that it's known where their doors and gates are)
-    this.villas = []; for (const B of homes) { if (this._due()) { yield 'tile:buildings+homes'; this._ys = performance.now(); } const Q = B.porch; if (!Q) continue; const V = planOf(this, B), x = -(this.E0 + Q.e), z = this.N0 + Q.n; this.villas.push({ tile: this, V, at: { e: Q.e, n: Q.n, ue: Q.ue, un: Q.un, y: B.g0 }, ox: x, oz: z, x: x + Q.un * 4, z: z + Q.ue * 4, r: Math.max(V.w[1] - V.w[0], V.z[1] - V.z[0]) / 2, box: B.box, plain: Q.plain }); if (B.home.parked) { const K = B.home.parked, [e, n] = [Q.e + Q.un * K.z + Q.ue * K.s, Q.n - Q.ue * K.z + Q.un * K.s], out = Math.atan2(-Q.un, -Q.ue); (this.parkedCars ||= []).push({ col: K.col, type: K.type, color: K.color, x: -(this.E0 + e), z: this.N0 + n, rot: K.back ? out : out + Math.PI }); } }
+    this.villas = []; for (const B of homes) { if (this._due()) { yield 'tile:buildings+homes'; this._ys = performance.now(); } const Q = B.porch; if (!Q) continue; const V = planOf(this, B), x = -(this.E0 + Q.e), z = this.N0 + Q.n; this.villas.push({ tile: this, V, at: { e: Q.e, n: Q.n, ue: Q.ue, un: Q.un, y: B.g0 }, ox: x, oz: z, x: x + Q.un * 4, z: z + Q.ue * 4, r: Math.max(V.w[1] - V.w[0], V.z[1] - V.z[0]) / 2, box: B.box, plain: Q.plain }); if (B.home.parked && !this._wayOut(B)) { const c = B.home.parked.col; if (c) { c.h = -1e9; c.hx = c.hz = 0; } B.home.parked = null; } if (B.home.parked) { const K = B.home.parked, [e, n] = [Q.e + Q.un * K.z + Q.ue * K.s, Q.n - Q.ue * K.z + Q.un * K.s], out = Math.atan2(-Q.un, -Q.ue); (this.parkedCars ||= []).push({ col: K.col, type: K.type, color: K.color, x: -(this.E0 + e), z: this.N0 + n, rot: K.back ? out : out + Math.PI, out, way: B.home.gate || 0 }); } }
+    this._wayM = null;
     yield 'tile:bmerge';
     const out = [];
     // (merged in batches of ~40k vertices, a pause between: one merge of a whole tile's walls of a kind took a tenth of
@@ -4374,6 +4375,13 @@ export class KeralaTile {
     }
   }
 
+  // can the car in this house's car porch get out to the road: no other plot's wall, house or pole before its gate. (Where there is one the porch stands empty: nobody's car got in there either)
+  _wayOut(B) {
+    const C = B.home.car, Q = B.porch; if (!C || !Q) return false; const M = this._wayM ||= (() => { const m = new Map(); for (const c of this.colliders) if ((c.kind === 'barrier' && !c.porch && !(c.gate && c.hx < 0.1)) || c.kind === 'pole') { const r = Math.max(c.hx, c.hz), a0 = Math.floor((c.cx - r) / 16), a1 = Math.floor((c.cx + r) / 16), b0 = Math.floor((c.cz - r) / 16), b1 = Math.floor((c.cz + r) / 16); for (let a = a0; a <= a1; a++) for (let b = b0; b <= b1; b++) { const k = a * 65536 + b, l = m.get(k); if (l) l.push(c); else m.set(k, [c]); } } return m; })();
+    const far = (B.home.gate || 7) + 1.5; for (let q = 1; q <= far; q += 0.3) for (let s = C.a + 0.6; s <= C.b - 0.55; s += 0.4) { const e = Q.e + Q.un * q + Q.ue * s, n = Q.n - Q.ue * q + Q.un * s; if (q > 1.5 && this.inBuilding(e, n, 0.05)) return false; const x = -(this.E0 + e), z = this.N0 + n; for (const c of M.get(Math.floor(x / 16) * 65536 + Math.floor(z / 16)) || []) { const dx = x - c.cx, dz = z - c.cz; if (Math.abs(dx * c.cos - dz * c.sin) < c.hx && Math.abs(dx * c.sin + dz * c.cos) < c.hz) return false; } }
+    return true;
+  }
+
   _compound(D, B, rnd) {
     const { ring, area, ce, cn, shop, house } = B, C0 = Math.min(3, Math.max(0, Math.floor(ce / 500))) + 4 * Math.min(3, Math.max(0, Math.floor(cn / 500)));
     // Compound wall round the house plot. Kerala homes nearly all stand in a walled compound: a 1.2-1.8 m wall of
@@ -4394,13 +4402,15 @@ export class KeralaTile {
     sides.forEach(([sa, sb, da, db], k) => { for (let d = 2; d <= 16; d += 2) { const p = W2(sa + da * d, sb + db * d); if (this.onRoad(p[0], p[1], 0.5, -1, 9)) { if (d < fd) { fd = d; front = k; } break; } } });
     const yard = [1.4 + rnd() * 1.2, 1.4 + rnd() * 1.2, 1.6 + rnd() * 1.4, 1.6 + rnd() * 1.4].map((m, k) => (k === front ? 3 + rnd() * 3 : m));
     // (the front is the side its door is on: the gate straight before the door, and room for its porch and steps)
-    let doorAt = null;
+    // (a house with a car porch: a gate wide enough for the car, in line with it. It was a gate for people before the door, and no car could ever have come in or out)
+    let doorAt = null; const car = (B.porch && B.home?.car) || null, HG = car ? 1.95 : 1.45;
     if (B.porch) {
       const Q = B.porch, oa = Q.un * ux - Q.ue * uy, ob = -Q.un * uy - Q.ue * ux, k = sides.reduce((m, s, i) => (s[2] * oa + s[3] * ob > sides[m][2] * oa + sides[m][3] * ob ? i : m), 0), deep = front >= 0 ? yard[front] : 4;
       if (front >= 0 && k !== front) yard[front] = 2;
       front = k; doorAt = [(Q.e - ce) * ux + (Q.n - cn) * uy, -(Q.e - ce) * uy + (Q.n - cn) * ux];
       const [sa, sb, da, db] = sides[k], in0 = (sa - doorAt[0]) * da + (sb - doorAt[1]) * db;   // (how far in from the plot's side the door's wall is)
-      yard[k] = Math.max(deep, Q.out + 1.5 - in0);
+      yard[k] = Math.max(deep, Q.out + 1.5 - in0, car ? car.z + 1.6 - in0 : 0);
+      if (car) { const at = (s) => { const e = Q.e + Q.ue * s - ce, n = Q.n + Q.un * s - cn; return [e * ux + n * uy, -e * uy + n * ux]; }; for (const s of [car.a - 0.75, car.b + 0.75]) { const [a, b] = at(s); yard[0] = Math.max(yard[0], a - a1); yard[1] = Math.max(yard[1], a0 - a); yard[2] = Math.max(yard[2], b - b1); yard[3] = Math.max(yard[3], b0 - b); } doorAt = at((car.a + car.b) / 2); }   /* (the plot takes in all of the car porch) */
     }
     const A0 = a0 - yard[1], A1 = a1 + yard[0], B0 = b0 - yard[3], B1 = b1 + yard[2];
     const corners = [[A1, B0], [A1, B1], [A0, B1], [A0, B0]];      // sides: +a, +b, -a, -b
@@ -4428,13 +4438,13 @@ export class KeralaTile {
     const blocked = (e, nn) => { if (e < 0.5 || nn < 0.5 || e > TILE - 0.5 || nn > TILE - 0.5) return true; const c = this.classAt(e, nn); return c === C.building || c === C.water || c === C.sea; };
     for (let i = 0; i < 4; i++) {
       const [pa, pb] = corners[i], [qa, qb] = corners[(i + 1) % 4], L = hyp(qa - pa, qb - pb), isFront = sideOf[i] === front;
-      const gate = isFront && L > 5 ? (doorAt ? Math.max(1.9, Math.min(L - 1.9, ((doorAt[0] - pa) * (qa - pa) + (doorAt[1] - pb) * (qb - pb)) / L)) : L / 2) : -1;
+      const gate = isFront && L > 5 ? (doorAt ? Math.max(HG + 0.45, Math.min(L - HG - 0.45, ((doorAt[0] - pa) * (qa - pa) + (doorAt[1] - pb) * (qb - pb)) / L)) : L / 2) : -1;
       let run = null, last = null, kRun = 0, r0 = 0, r1 = 0;
       const P = [], end = () => { if (run && last !== run) P.push([run, last, r0, r1]); run = null; };
       // (to the corner itself: the last step fell short of it, up to a metre, and the plot's corners stood open)
       const nd = Math.max(1, Math.ceil(L - 0.05));
       // (and right up to the gate's pillars: it stopped at the last whole step, a gap of up to a metre beside each)
-      const at = Array.from({ length: nd + 1 }, (_, q) => (q / nd) * L); if (gate >= 0) { at.push(gate - 1.45, gate + 1.45); at.sort((a, b) => a - b); }
+      const at = Array.from({ length: nd + 1 }, (_, q) => (q / nd) * L); if (gate >= 0) { at.push(gate - HG, gate + HG); at.sort((a, b) => a - b); }
       for (const d of at) {
         const t = d / L;
         let a = pa + (qa - pa) * t, b = pb + (qb - pb) * t, pe = ce + ux * a - uy * b, pn = cn + uy * a + ux * b, k = 0;
@@ -4449,7 +4459,7 @@ export class KeralaTile {
         const own = D.wallCells.get(cell(pe, pn)), shared = own !== undefined && own !== B;
         // (and clear of a junction's corners: the corner plot's wall is set back there, so a car turning into the
         // side road has room to swing round)
-        const ok = !inHouse && !shared && !inPorch(this, pe, pn, 0.15) && !inPorch(this, pe, pn, 0, true, B.porch?.P) && !blocked(pe, pn) && !this.inBuilding(pe, pn, 0.12) && !this.onRoad(pe, pn, 0.7, -1, 9) && !(gate >= 0 && Math.abs(d - gate) < 1.44) && !this._nearJunction?.(pe, pn, 3, 3);
+        const ok = !inHouse && !shared && !inPorch(this, pe, pn, 0.15) && !inPorch(this, pe, pn, 0, true, B.porch?.P) && !blocked(pe, pn) && !this.inBuilding(pe, pn, 0.12) && !this.onRoad(pe, pn, 0.7, -1, 9) && !(gate >= 0 && Math.abs(d - gate) < HG - 0.01) && !this._nearJunction?.(pe, pn, 3, 3);
         if (ok) { if (own === undefined) D.wallCells.set(cell(pe, pn), B); last = [pe, pn]; r1 = d;
           // (joined up over the step, if that keeps off the road: stood as separate slabs with a metre's gap between)
           if (step && ![0.25, 0.5, 0.75].some((f) => this.onRoad(step[0] + (pe - step[0]) * f, step[1] + (pn - step[1]) * f, 0.6, -1, 9))) P.push([step, last, r, d]);
@@ -4460,7 +4470,7 @@ export class KeralaTile {
       // (a length of under 1.6 m by itself, neither at a corner nor by the gate, isn't built: a slab standing in the grass)
       for (let k = 0; k < P.length;) {
         let m = k; while (m + 1 < P.length && P[m + 1][2] - P[m][3] < 1.3) m++;
-        const s0 = P[k][2], s1 = P[m][3], by = s0 < 0.1 || s1 > L - 0.1 || (gate >= 0 && Math.min(Math.abs(s0 - gate), Math.abs(s1 - gate)) < 2.8);
+        const s0 = P[k][2], s1 = P[m][3], by = s0 < 0.1 || s1 > L - 0.1 || (gate >= 0 && Math.min(Math.abs(s0 - gate), Math.abs(s1 - gate)) < HG + 1.35);
         if (by || s1 - s0 >= 1.6) for (let q = k; q <= m; q++) piece(P[q][0], P[q][1], P[q][2] < 0.1 ? T : 0, P[q][3] > L - 0.1 ? T : 0);
         k = m + 1;
       }
@@ -4469,13 +4479,13 @@ export class KeralaTile {
         let k = 1, g = W2(ga, gb);
         const de = (qa - pa) * ux - (qb - pb) * uy, dn = (qa - pa) * uy + (qb - pb) * ux, l = hyp(de, dn) || 1, ue = de / l, un = dn / l;
         // (both its ends off the road, not only its middle: where a lane runs by at a slant, one end stood 0.6 m out in it)
-        const inRoad = (g) => [0, 1.6, -1.6].some((q) => this.onRoad(g[0] + ue * q, g[1] + un * q, 0.4, -1, 9));
+        const inRoad = (g) => [0, HG + 0.15, -HG - 0.15].some((q) => this.onRoad(g[0] + ue * q, g[1] + un * q, 0.4, -1, 9));
         for (let s2 = 0; s2 < 16 && inRoad(g); s2++) { k *= 0.93; g = W2(ga * k, gb * k); }
         if (!blocked(...g) && !inRoad(g) && !this._nearJunction?.(g[0], g[1], 3, 3)) {
           const Q = B.porch, way = Q ? (g[0] - Q.e) * Q.un - (g[1] - Q.n) * Q.ue : 9;
-          if (Q?.P) Q.P.way = Math.min(8, way + 2.5);   // (no tree in the way in)
+          if (Q?.P) { Q.P.way = Math.min(8, way + 2.5); if (car) Q.P.drive = { a: car.a - 0.2, b: car.b + 0.2, z1: Math.min(way + 6, 16) }; }   // (no tree in the way in)
           if (B.home?.yard && way > 2) { B.home.yard.z1 = Math.min(way - 0.25, 13); if (Q?.P?.yard) Q.P.yard.z1 = B.home.yard.z1; B.home.gate = way; }
-          addGate(this, D, g, ue, un, Q?.r ?? 0.9, C0, Q ? way - Q.out : 9);
+          const vz = car ? Math.max(car.z + 0.75, Math.min(way - 0.8, car.z + 1.6)) : 0; addGate(this, D, g, ue, un, Q?.r ?? 0.9, C0, car ? way - car.z - 0.1 : Q ? way - Q.out : 9, car && { via: [Q.e + Q.un * vz, Q.n - Q.ue * vz] });
         }
       }
     }
