@@ -36,6 +36,9 @@ const GRID = 32;
 const V = GRID + 1;
 // m in from an open edge of a map's square that the far land is still drawn (sunk under the map's ground: holeSink)
 const HOLE_BAND = 12;
+// m: no patch of the far land along a map's edge larger than this (its points 16 m apart): with them 64 m apart it went across a dip in a ridge there as a
+// bridge does, the sky under it
+const EDGE_SIZE = 512, EDGE_FAR = 2600;
 const ROOT = 8192;              // (a 2 km map's quadtree: the map and the far land round it; a big map's is wider)
 const MIN = 16;
 const FINE = 8;                 // (rutted ground close up)
@@ -52,6 +55,15 @@ const POOL = 48;                // sets of a patch's vertex arrays kept for the 
 // and at least one; a patch the ground can't be drawn without is built whatever it costs. A frame that built a patch of
 // fine ground cost tens of ms each, several a frame driving fast: the game stuttered)
 let buildUntil = Infinity, builtThisFrame = 0;
+// ms a frame the far land has for what a map newly come in has made stale (TerrainRenderer.mend)
+const MEND_MS = 2;
+/**
+ * The far land under a map's square, sunk below the map's own ground (the more the further in): it is drawn a little way in from the square's edge where
+ * nothing lies beyond it (HOLE_BAND, the shader), so that where the map's ground and the far land each leave a pixel to the other along the edge (on a
+ * crest seen from afar, by a hair either side of the line), it shows the land, not the sky. By the graphics card, so that it is so from the moment the map
+ * comes in: made into the patches, it was not until each was made again, and its old surface hung in the sky over the map's edge.
+ */
+const SINK_GLSL = (n) => `for (int i = 0; i < ${n}; i++) { vec4 h = uHoles[i]; vec2 q = (modelMatrix * vec4(position, 1.0)).xz; if (q.x > h.x && q.x < h.z && q.y > h.y && q.y < h.w) transformed.y -= 0.5 + 1.5 * min(min(q.x - h.x, h.z - q.x), min(q.y - h.y, h.w - q.y)); }`;
 export function beginTerrainFrame(ms) { buildUntil = performance.now() + ms; builtThisFrame = 0; }
 const mayBuild = () => builtThisFrame === 0 || performance.now() < buildUntil;
 const timeLeft = () => performance.now() < buildUntil;
@@ -73,8 +85,8 @@ const PLAIN = {
 // walls and the tread's lugs are printed (m), how much smoother it is left (pressed mud shines), and how much it is
 // crushed grass (browner, not just darker)
 const TRACK_LOOK = {
-  grass: [0.42, 0.008, 0, 1], forest: [0.4, 0.01, 0, 0.5], dirt: [0.4, 0.014, 0.15, 0], gravel: [0.2, 0.004, 0, 0],
-  mud: [0.45, 0.022, 0.45, 0], sand: [0.16, 0.016, 0, 0], snow: [0.17, 0.05, 0.3, 0], pebbles: [0.2, 0.004, 0, 0],
+  grass: [0.42, 0.012, 0, 1], forest: [0.4, 0.018, 0, 0.5], dirt: [0.36, 0.027, 0.15, 0], gravel: [0.2, 0.008, 0, 0],
+  mud: [0.42, 0.042, 0.45, 0], sand: [0.16, 0.02, 0, 0], snow: [0.17, 0.05, 0.3, 0], pebbles: [0.2, 0.004, 0, 0],
   tea: [0.3, 0.008, 0, 0.5],
   // (rock and road take no print, only the mud a tyre carries out of a mud hole)
   rock: [0.3, 0.003, 0, 0], road: [0.35, 0.002, 0, 0],
@@ -276,7 +288,10 @@ varying vec3 vTint;
 varying vec4 vWet;     // (how wet, the water standing in its rut, how soft its mud, how deep the rut: 1 at RUT_FULL)
 varying float vCover;
 varying vec4 vTrk;
-varying float vBaseY;`)
+varying float vBaseY;
+${NH ? `uniform vec4 uHoles[${NH}];` : ''}`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+${NH ? SINK_GLSL(NH) : ''}`)
         .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
 vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
 vWNormal = objectNormal;
@@ -326,7 +341,9 @@ float gBlades(vec2 p, vec3 v, vec3 n, float px) {
 // churned mud's relief (m): rounded lumps with creases between them, a stride across and a hand's (f1), fingers' (f2)
 float gLump(vec2 q, float f1, float f2) {
   float a = 2.0 * tn(q * 1.55) - 1.0, b = 2.0 * tn(q * 4.3 + 7.3) - 1.0;
-  return (0.07 * (1.0 - a * a) + 0.022 * (1.0 - b * b)) * f1 + 0.008 * tn(q * 12.0) * f2;
+  float c = smoothstep(0.5, 0.85, tn(q * 9.1 + 21.0));
+  // (and crumbs and grit in it: with none it was a satin sheet laid over the ground)
+  return (0.07 * (1.0 - a * a) + 0.022 * (1.0 - b * b)) * f1 + (0.008 * tn(q * 12.0) + 0.012 * c * c * (0.6 + 0.8 * tn(q * 31.0)) + 0.0045 * tn(q * 43.0)) * f2;
 }
 // snow as the wind leaves it (m): long low drifts lying along the wind, sharp little ridges cut across them (sastrugi:
 // steep to the wind, a tail behind), and its grain; q in the wind's own frame, along it and across
@@ -778,6 +795,21 @@ ${G ? `
         float drained = 1.0 - smoothstep(0.976, 0.995, normalize(vWNormal).y);
         rough = mix(rough, mix(0.72, 0.95, drained), inRut * soft * fade);
         trkSnow = ws * fade * (1.0 - smoothstep(vTrk.w - 0.1, vTrk.w + 0.5, au + (tn(vec2(s * 0.7, au)) - 0.5) * 0.8)); trkRut = ws * fade * inRut * (0.75 + 0.25 * tread * treadA);
+        // (close to, more than paint: the prints of all the tyres before pressed in the floors, lane beside lane, each its own way worn; crumbs of
+        // earth along the ruts' edges and loose on the crown between them)
+        if (uRelief > 0.0 && px < 0.1 && wd + wm > 0.02 && abs(det) > 1e-10) {
+          vec2 gs = vec2(dsx * dpy.y - dsy * dpx.y, dsy * dpx.x - dsx * dpy.x) / det; gs /= max(length(gs), 1e-4);
+          float ew = (wd * (1.0 - 0.45 * drained * wd) + wm) * fade, f3 = 1.0 - smoothstep(0.012, 0.05, px), es = max(0.012, px);
+          if (f3 > 0.0 && inRut > 0.02) {
+            float p0 = gPacked(s, u, f3), ps = gPacked(s + es, u, f3) - p0, pu = gPacked(s, u + es, f3) - p0, k = inRut * ew * smoothstep(0.25, 0.6, tn(vec2(s * 0.11, 31.0 + sign(u) * 3.0)) + 0.18);
+            trkTilt -= (vec3(gs.x, 0.0, gs.y) * ps + vec3(gu.x, 0.0, gu.y) * pu) / es * 0.95 * k; alb *= 1.0 - 0.2 * k * f3 * (1.0 - smoothstep(0.003, 0.016, p0));
+          }
+          float lip = (1.0 - smoothstep(0.0, 0.2, abs(r - ${(RUT + 0.05).toFixed(3)}))) * (1.0 - 0.7 * verge0), cl = (0.75 * lip + 0.18 * (1.0 - inRut) * (1.0 - verge0)) * ew, fc = 1.0 - smoothstep(0.03, 0.1, px);
+          if (cl * fc > 0.02) {
+            float c0 = gClots(vWPos.xz, fc, f3), cx = gClots(vWPos.xz + vec2(es, 0.0), fc, f3) - c0, cz = gClots(vWPos.xz + vec2(0.0, es), fc, f3) - c0;
+            trkTilt -= vec3(cx, 0.0, cz) / es * cl; alb *= 1.0 - 0.16 * cl * fc * (1.0 - smoothstep(0.0, 0.012, c0));
+          }
+        }
         // the hump's grass in clumps; the verge's to a ragged edge
         float clump = tn(vec2(s * 0.6, u * 0.9) + 4.7) * 0.6 + tn(vWPos.xz * 3.3) * 0.4;
         float hump = (1.0 - smoothstep(${(GAUGE - RUT - 0.12).toFixed(3)} - aa, ${(GAUGE - RUT).toFixed(3)} + aa, au)) * smoothstep(0.32, 0.55, clump);
@@ -807,18 +839,22 @@ ${G ? `
     // tyre tracks (render/TrackMap.js): the ground the tyres have just rolled over, pressed darker (grass crushed browner,
     // mud smoothed and wet), the lugs of the tread printed in it across the way they rolled (smeared where they spun),
     // the track's walls and the lugs lit as relief; gone where a pixel is too coarse to show them
-    vec3 tyreTilt = vec3(0.0), spoil = vec3(0.0); float trkPress = 0.0;
+    vec3 tyreTilt = vec3(0.0), spoil = vec3(0.0); float trkPress = 0.0, spoilW = 1.0;
     float tpx = max(length(fwidth(vWPos.xz)), 1e-3);
     if (vWPos.x > uTrkWin.x && vWPos.z > uTrkWin.y && vWPos.x < uTrkWin.z && vWPos.z < uTrkWin.w && tpx < 0.3) {
       vec2 tuv = vWPos.xz / uTrkSpan;
       vec4 tm = texture(uTrkMap, tuv);
       // (its edge crisp: the picture's pixels are 6 cm, and filtered they soften a track's edge to a blur)
       float st = smoothstep(0.06, 0.3, tm.r) * min(1.0, tm.r * 1.5) * (1.0 - smoothstep(0.1, 0.3, tpx));
-      // (snow shoved up in a low bank along either side of it, broken into lumps)
-      if (uSnow >= 0.0 && uRelief > 0.0 && tpx < 0.12) {
+      // (what it shoved aside in a low bank along either side of it, broken into lumps: the most of snow and mud, a little of dry earth)
+      if (uRelief > 0.0 && tpx < 0.12) {
         float q = 0.13 / uTrkSpan, ra = texture(uTrkMap, tuv + vec2(q, 0.0)).r, rb = texture(uTrkMap, tuv - vec2(q, 0.0)).r, rc = texture(uTrkMap, tuv + vec2(0.0, q)).r, rd = texture(uTrkMap, tuv - vec2(0.0, q)).r;
         float by = max(max(ra, rb), max(rc, rd)) * (1.0 - st); vec2 to = vec2(rb - ra, rd - rc); float tl = length(to);
-        if (by > 0.05 && tl > 0.05) { spoil = vec3(to.x, 0.0, to.y) / tl * by * (0.45 + 0.7 * tn(vWPos.xz * 7.0)) * (1.0 - smoothstep(0.05, 0.12, tpx)); }
+        if (by > 0.05 && tl > 0.05) { spoil = vec3(to.x, 0.0, to.y) / tl * by * (0.45 + 0.7 * tn(vWPos.xz * 7.0)) * (1.0 - smoothstep(0.05, 0.12, tpx));
+          float sk = 0.0; for (int j = 0; j < 4; j++) { if (j >= gn) break; sk += uTrkL[int(gL[j])].y * max(0.0, hs[j] - top + 0.16); }
+          spoil *= min(1.0, sk / sum * 20.0);
+          // (fresh from under the crust, it is darker than what it lies on; snow's is not)
+          alb *= 1.0 - (uSnow >= 0.0 ? 0.0 : 0.22) * min(1.0, length(spoil)) * smoothstep(0.3, 0.6, tn(vWPos.xz * 11.0)); }
       }
       if (st > 0.02) {
         vec4 L = vec4(0.0);
@@ -859,7 +895,7 @@ ${G ? `
           vec4 soil = gColor(uIds2.x, uLay[int(uIds2.x)].x);
           alb = mix(alb, soil.rgb * uGain[int(uIds2.x)] * 0.7, torn);
         }
-        rough = mix(rough, rough * (1.0 - L.z), st);
+        rough = mix(rough, rough * (1.0 - L.z), st); trkTilt *= 1.0 - 0.75 * st;
         float ps = 0.0; for (int j = 0; j < 4; j++) { if (j >= gn) break; if (gL[j] == uSnow) ps += max(0.0, hs[j] - top + 0.16) / sum; }
         alb *= mix(vec3(1.0), vec3(0.9, 0.99, 1.1), st * ps); trkPress = st * ps;
         gTrkWet = max(gTrkWet, st * L.z * (1.0 - ps));
@@ -923,8 +959,10 @@ ${G ? `
         tilt *= 1.0 - 0.72 * sl;
         float up = smoothstep(0.02, 0.085, h0);
         alb = mix(alb, uMudAvg * (0.72 + 0.5 * up), 0.62 * sl);
-        rough = mix(rough, 0.5 - 0.14 * up, sl);
-        gTrkWet = max(gTrkWet, sl * (0.62 + 0.3 * (1.0 - up)));
+        // (it shines where the water stands in it, down between its lumps; their backs are gritty and duller, drained)
+        float grit = mix(0.5, tn(vWPos.xz * 57.0), 1.0 - smoothstep(0.008, 0.03, tpx)), low = 1.0 - smoothstep(0.012, 0.055, h0);
+        rough = mix(rough, mix(0.66 + 0.24 * (grit - 0.5), 0.36, low), sl); alb *= 1.0 + 0.3 * (grit - 0.5) * sl;
+        gTrkWet = max(gTrkWet, sl * (0.36 + 0.5 * low));
         gTrkPool = max(gTrkPool, (1.0 - smoothstep(0.018, 0.034, h0)) * smoothstep(0.55, 0.95, vWet.z) * smoothstep(0.5, 0.75, tn(vWPos.xz * 0.21 + 41.0)) * mudW * f1);
       }
     }
@@ -962,7 +1000,7 @@ ${G ? `
             churnTilt -= vec3(cx, 0.0, cz) / ec * cl; alb *= mix(vec3(1.0), vec3(0.9, 0.94, 1.0), cl * fc * smoothstep(0.012, 0.0, c0) * 0.5);
           }
         }
-        gSnow = snowW * tex; churnTilt *= 1.0 - 0.8 * trkPress; churnTilt += spoil * snowW;
+        gSnow = snowW * tex; churnTilt *= 1.0 - 0.8 * trkPress; churnTilt += spoil * snowW; spoilW = 1.0 - snowW;
         // (glitter: here and there a grain that lies just so; another every step you take)
         if (dist < 40.0) {
           vec2 gc = floor(vWPos.xz * 85.0); vec3 vd = normalize(cameraPosition - vWPos);
@@ -999,6 +1037,7 @@ ${G ? `
         gIce = iceW * tex * (1.0 - 0.6 * cr);
       }
     }
+    churnTilt += spoil * spoilW;
     diffuseColor.rgb = mix(diffuseColor.rgb, alb * vTint, tex);
     gRough = mix(0.95, rough, tex);
     gH = mix(0.5, hgt / sum, tex);
@@ -1189,6 +1228,8 @@ normal = normalize((viewMatrix * vec4(gNW, 0.0)).xyz);
 // (dry earth, turf and stone are rough to their own depth, their grains shading each other: at a low look they give
 // back little of the sky's glare a smooth sheet as rough would. With it red earth looked washed in pale blue, wine red)
 reflectedLight.indirectSpecular *= mix(0.3, 1.0, max(smoothstep(0.75, 0.4, gRough), max(gWet, gIce)));
+// (and of the sun itself: wet mud glints from a thousand small wet faces turned every way, it is no satin sheet; the water standing in it is a mirror)
+{ float w = max(gSilt, 0.6 * gWet) * (1.0 - gPool); reflectedLight.directSpecular *= 1.0 - 0.78 * w; reflectedLight.indirectSpecular *= 1.0 - 0.3 * w; }
 reflectedLight.directSpecular += gSpark * reflectedLight.directDiffuse * 7.0;
 #if NUM_DIR_LIGHTS > 0
 // snow isn't lit on its skin: light goes some centimetres in, about from grain to grain, and out again beside where it went in. So its light side runs
@@ -1279,6 +1320,12 @@ if (gWet > 0.0) {
     while (this.layerIndex[name] === undefined && FALLBACK[name]) name = FALLBACK[name];
     if (name === 'grass' && this.layerIndex.forest !== undefined && canopy(x, z) + 0.7 * (vnoise(x / 7, z / 7, 907) - 0.5) + 0.6 * (vnoise(x / 2.2, z / 2.2, 908) - 0.5) > 1.15) return this.layerIndex.forest;
     return this.layerIndex[name] ?? 0;
+  }
+
+  /** The colour a kind of ground (a surface's id) is drawn in at (x, z), linear, into out; null where this map has none of it. */
+  earthAt(s, x, z, out) {
+    const L = this.layerIndex[LAYER_OF[s]], a = L === undefined ? null : this.layers[L]?.avg; if (!a) return null;
+    this.tintAt(L, x, z, this.world.terrain ? this.world.terrain(x, z) : 0, 0, out); for (let c = 0; c < 3; c++) out[c] *= a[c]; return out;
   }
 
   /**
@@ -1629,23 +1676,7 @@ if (gWet > 0.0) {
   /** The ground's height at (x, z): the map's (without a worn track's wear: base), or past it the land beyond. */
   heightAt(x, z, base = false) {
     if (Math.abs(x) <= this.half && Math.abs(z) <= this.half) return base && this.world.terrainBase ? this.world.terrainBase(x, z) : this.world.terrain(x, z);
-    return (this.beyond ? this.beyond(x, z) : this.world.farHeight(x, z)) - (this.far ? this.holeSink(x, z) : 0);
-  }
-
-  /**
-   * The far land under a map's square, sunk below the map's own ground (the more the further in): it is drawn a little
-   * way in from the square's edge where nothing lies beyond it (HOLE_BAND, the shader), so that where the map's ground
-   * and the far land each leave a pixel to the other along the edge (on a crest seen from afar, by a hair either side
-   * of the line), it shows the land, not the sky.
-   */
-  holeSink(x, z) {
-    let s = 0;
-    for (let i = 0; i < this.holes.length; i++) {
-      const H = this.holes[i], hx0 = H[0], hz0 = H[1], hx1 = H[2], hz1 = H[3];
-      if (!(x > hx0 && x < hx1 && z > hz0 && z < hz1)) continue;
-      s = Math.max(s, 0.5 + 1.5 * Math.min(x - hx0, hx1 - x, z - hz0, hz1 - z));
-    }
-    return s;
+    return this.beyond ? this.beyond(x, z) : this.world.farHeight(x, z);
   }
 
   /**
@@ -1960,6 +1991,13 @@ if (gWet > 0.0) {
   /** Does a patch cast the sun's shadow: a near one, of a map's own ground. */
   casts(n) { return this.shadows && !this.far && !n.edge && n.size / GRID <= 4; }
 
+  /** A patch of the far land that a map's edge runs through or along. */
+  onEdge(n) {
+    const x0 = n.x0, z0 = n.z0, x1 = x0 + n.size, z1 = z0 + n.size;
+    for (const [a, b, c, d] of this.holes) if (c > a && x0 <= c && x1 >= a && z0 <= d && z1 >= b && !(x0 > a && x1 < c && z0 > b && z1 < d)) return true;
+    return false;
+  }
+
   /** A patch none of which is drawn: in the open world, wholly off its map's square, or (the far land) on a map's. */
   skip(n) {
     const x0 = n.x0, z0 = n.z0, x1 = x0 + n.size, z1 = z0 + n.size;
@@ -1968,8 +2006,24 @@ if (gWet > 0.0) {
     return false;
   }
 
+  /**
+   * The far land's patches a map come in has made stale (setHole), nearest first, each step of them in a little time of its own each frame, before all
+   * else. (They waited their turn after the ground being built round the camera, and while it drove on that turn never came.)
+   */
+  mend(camPos) {
+    const near = (n) => Math.max(0, Math.abs(camPos.x - n.x0 - n.size / 2) - n.size / 2) + Math.max(0, Math.abs(camPos.z - n.z0 - n.size / 2) - n.size / 2);
+    let next = this.mending?.dirty && this.mending.used >= this.frame - 3 ? this.mending : null;
+    if (!next) { let d = Infinity; for (const n of this.cache.values()) if (n.dirty && n.built && n.used >= this.frame - 3) { const e = near(n); if (e < d) { d = e; next = n; } } }
+    this.mending = next; if (!next) return;
+    if (this.job && this.job.node !== next) this.job = null;
+    const until = buildUntil, built = builtThisFrame; buildUntil = performance.now() + MEND_MS; this.grow(next); buildUntil = until; builtThisFrame = built;
+  }
+
   update(camPos, dir = null) {
     this.frame++;
+    // (and what is left to build of it has a little time each frame too, whatever the maps' own ground has used: driving, that used it all, and the far
+    // land stayed as coarse as it was made)
+    if (this.far) { this.mend(camPos); if (!this.mending) buildUntil = Math.max(buildUntil, performance.now() + MEND_MS); }
     const visible = [], dirty = [];
     let budget = this.budget;
     // (behind the camera, the ground is left coarse: a patch more than 80 m off and more than about 120 degrees round
@@ -1983,6 +2037,7 @@ if (gWet > 0.0) {
         const rx = cx - camPos.x, rz = cz - camPos.z;
         if ((rx * hx + rz * hz) / ((Math.hypot(rx, rz) || 1) * hl) < -0.5) return false;
       }
+      if (this.far && n.size > EDGE_SIZE && d < EDGE_FAR && this.onEdge(n)) return true;
       return (n.size > MIN || (n.size > FINE && this.fine && this.rutted(n))) && d < n.size * this.split * 0.5;
     };
     const visit = (n) => {

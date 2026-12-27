@@ -1680,6 +1680,18 @@ Everything that makes off-roading off-roading is simulated, not faked:
     night, cut off at the top as a headlamp is; by day with the sun high or behind you the pass is not drawn.
   - *Boughs under snow* (tools/snowtrees.py): needles white with frost at their tips and a cushion of snow along each twig. White on top, dark needles underneath. They were
     painted in smooth lumps on both sides, and a spruce close by looked like camouflage cloth. On a car the snow is a crust with a crumbled edge that stands off the paint.
+- **Close to, on every map.** What a survey of all 33 found weak, put right:
+  - *What the tyres throw* (render/Effects.js): dry earth and gravel fly as sand does, soft billows and fine grains, few lumps, and those low (a test
+    holds them under 3.4 m; they went over the roof, popcorn against the sky). All of it, the mud on the paint and on the camera's glass too, has the hue
+    of the ground drawn under the tyre (`colourOf`, Terrain.js `earthAt`), and is in the shade where it flies through shade (the sun's shadow map).
+  - *Tracks* (render/Terrain.js, Medium and up): in earth and mud the prints of the tyres before stand in relief in the worn ruts, with crumbs along
+    their edges; a fresh print is deeper and pushes up a broken lip on every soft ground. Wet mud is gritty on its lumps and shines in its hollows only.
+  - *Tarmac* (render/RoadWear.js): the stones in it, hairlines where it is old, seams and tar that stand proud; no dust off a clean sealed road.
+  - *Logs and roots* (render/Roots.js) in furrowed bark, split wood grain, rings on a sawn end; *loose stones* (render/Stones.js) each their own shade,
+    speckled, dust on them; *pines* (tools/growtrees.py `needles`) in separate brushes with dark feet and light tips.
+  - *The far land* meets a map's edge without the sky showing under it: made fine along the edge (points 16 m apart, not 64), sunk under the map by the
+    graphics card the moment it comes in, and mended before other ground is built. A map of two countries says where the other lies past its edge
+    (`farPart`: behind Cape Meridian's desert stood green hills).
 - **Buildings of real wood, stone and iron** (render/Builder.js, render/Photos.js, render/Landmarks.js,
   render/KeralaBuildings.js): fifteen surfaces photographed from the real thing (weathered logs and planks, cedar
   shingles, corrugated iron, clay tiles, slate, laterite, limewash), each laid at its true size with the grain along the

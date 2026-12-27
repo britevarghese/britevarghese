@@ -28,6 +28,11 @@ uniform vec3 uCam;         // how fast the camera goes: what flies is blurred al
 uniform vec4 uLampAt;      // our headlamps: where (between the two), and how bright (0: off); which way
 uniform vec3 uLampDir;
 varying vec3 vLamp;        // what they light it with
+uniform highp sampler2DShadow uSunMap;   // the sun's shadow map (render/Renderer.js), its frame, and whether there is one
+uniform mat4 uSunMat;
+uniform float uSunOn;
+varying float vSun;        // how much of the sun reaches it
+float sunAt(vec3 q) { vec4 c = uSunMat * vec4(q, 1.0); vec3 k = c.xyz / c.w; return k.x < 0.0 || k.y < 0.0 || k.z < 0.0 || k.x > 1.0 || k.y > 1.0 || k.z > 1.0 ? 1.0 : textureLod(uSunMap, k, 0.0); }
 varying vec2 vUv;
 varying vec4 vCol;
 varying float vKind;
@@ -69,6 +74,8 @@ void main() {
   // (what comes within a stride of the camera is gone: it hits the glass, render/Lens.js, or passes by, a blur)
   vCol.a *= smoothstep(0.35, 1.1, distance(wp, cameraPosition));
   vWorld = wp;
+  // (in the shade of a wood or a wall it is in the shade: lit as in the open, mud and spray flew there as white sparks. Three points of it, for a soft edge)
+  vSun = uSunOn > 0.5 ? (sunAt(iPos) + sunAt(iPos + vec3(0.22, 0.18, -0.15)) + sunAt(iPos + vec3(-0.2, 0.3, 0.17))) / 3.0 : 1.0;
   // (a cloud thins to nothing where it comes down to the ground; cut off by it, each had a straight edge across the road)
   vHigh = (kind < 0.5 || (kind > 2.5 && kind < 3.5) || (kind > 11.5 && kind < 12.5) || kind > 13.5) ? (wp.y - iFoot) / clamp(size * 0.5, 0.05, 0.6) : 1e3;
   vLamp = vec3(0.0);
@@ -94,6 +101,7 @@ varying float vSeed;
 varying vec3 vWorld;
 varying float vAge;
 varying float vHigh;
+varying float vSun;
 varying vec3 vLamp;
 #include <common>
 #include <fog_pars_fragment>
@@ -116,12 +124,13 @@ float mudTh(vec2 q, float sheet) {
   float n2 = vnoise(vec2(q.x * 9.0, q.y * 2.4) + vSeed * 23.0);
   float core = body * 0.9 + (n1 * 0.4 + n2 * 0.6) * 1.1 - 0.92 - 2.6 * vAge;
   // (what they come apart into: drops of two sizes, one in a cell here and there, thinning out toward its edge)
-  float m = core, thin = length(q);
+  // (in a few loose strings along its way, most of the cells empty: one in every cell, it flew as a disc of dots)
+  float m = core, thin = length(q), strung = smoothstep(0.42, 0.7, vnoise(vec2(q.x * 3.2 + 0.7 * n1, q.y * 0.9) + vSeed * 41.0));
   for (int i = 0; i < 2; i++) {
-    float f = i == 0 ? 5.2 : 10.5;
-    vec2 g = q * vec2(f, f * 0.72) + vSeed * 19.0 + float(i) * 7.7, c = floor(g), j = vec2(h21(c + 3.1), h21(c + 8.7));
-    float rd = 0.12 + 0.26 * h21(c + 5.9), here = step(h21(c + 12.4) + 0.5 * thin * thin, 0.72) * (1.0 - smoothstep(0.7, 0.95, thin));
-    m = max(m, (1.0 - length((fract(g) - 0.3 - 0.4 * j) * vec2(1.0, 0.7)) / rd) * 0.6 * here);
+    float f = i == 0 ? 4.3 : 9.1;
+    vec2 g = (q + (vec2(n1, n2) - 0.5) * 0.35) * vec2(f, f * 0.5) + vSeed * 19.0 + float(i) * 7.7, c = floor(g), j = vec2(h21(c + 3.1), h21(c + 8.7));
+    float rd = (0.07 + 0.3 * h21(c + 5.9) * h21(c + 2.2)) * (1.0 - 0.35 * vAge), here = step(h21(c + 12.4) + 0.5 * thin * thin, 0.16 + 0.44 * strung) * (1.0 - smoothstep(0.6, 0.9, thin));
+    m = max(m, (1.0 - length((fract(g) - 0.3 - 0.4 * j) * vec2(1.0, 0.8)) / rd) * 0.6 * here);
   }
   return m;
 }
@@ -145,7 +154,7 @@ void main() {
   float r = length(p);
   vec3 col = vCol.rgb;
   float a = vCol.a;
-  vec3 amb = mix(uGround, uSky, 0.62) + vLamp;
+  vec3 sunC = uSunCol * vSun, amb = mix(uGround, uSky, 0.62) * mix(0.72, 1.0, vSun) + vLamp;
   vec3 sunV = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz);
   vec3 viewDir = normalize(vWorld - cameraPosition);
   float behind = max(0.0, dot(viewDir, uSunDir));
@@ -164,7 +173,7 @@ void main() {
     col *= 0.78 + 0.44 * vnoise(p * 4.0 + vSeed * 7.0);
     // (a lump of snow is light all through: lit round its shaded side as well, and glowing with the sun behind it. Shaded as earth is, they flew as grey stones)
     float white = smoothstep(0.55, 0.8, min(vCol.r, min(vCol.g, vCol.b)));
-    col = mix(col * (amb * 0.6 + uSunCol * dif * 0.6), vCol.rgb * (0.88 + 0.2 * vnoise(p * 4.0 + vSeed * 7.0)) * (amb * 0.95 + uSunCol * (0.2 + 0.38 * dif + 0.3 * pow(behind, 2.0))), white) + uSunCol * spec * 0.35;
+    col = mix(col * (amb * 0.6 + sunC * dif * 0.6), vCol.rgb * (0.88 + 0.2 * vnoise(p * 4.0 + vSeed * 7.0)) * (amb * 0.95 + sunC * (0.2 + 0.38 * dif + 0.3 * pow(behind, 2.0))), white) + sunC * spec * 0.35;
     a *= smoothstep(edge, edge - 0.1, r);
   } else if (vKind > 13.5) {
     // powder snow in the air: a cloud of crystals finer than can be told apart, thick where it leaves the tyre, drawn out into veils and gone;
@@ -178,34 +187,35 @@ void main() {
     if (m < 0.01) discard;
     vec3 n = normalize(vec3(q * 0.8 + (vec2(n1, n2) - 0.5) * 0.9, sqrt(max(0.1, 1.0 - min(1.0, rr * rr)))));
     float dif = 0.5 + 0.5 * dot(n, sunV), thin = 1.0 - smoothstep(0.08, 0.6, th);
-    col = col * (amb * mix(vec3(0.86, 0.93, 1.05), vec3(1.0), dif) * 0.98 + uSunCol * (0.16 + 0.34 * dif)) + uSunCol * (pow(behind, 4.0) * (0.25 + 0.45 * thin) + pow(behind, 24.0) * 0.6 * thin);
+    col = col * (amb * mix(vec3(0.86, 0.93, 1.05), vec3(1.0), dif) * 0.98 + sunC * (0.16 + 0.34 * dif)) + sunC * (pow(behind, 4.0) * (0.25 + 0.45 * thin) + pow(behind, 24.0) * 0.6 * thin);
     float px = length(fwidth(p)); vec2 gc = floor(p * 38.0), gj = fract(p * 38.0) - 0.3 - 0.4 * vec2(h21(gc + 2.7), h21(gc + 6.1));
-    col += (uSunCol * 0.7 + amb * 0.3) * step(0.975, h21(gc + floor(vAge * 9.0) + vSeed * 91.0)) * (1.0 - smoothstep(0.02, 0.17, length(gj))) * (1.0 - smoothstep(0.006, 0.016, px));
+    col += (sunC * 0.7 + amb * 0.3) * step(0.975, h21(gc + floor(vAge * 9.0) + vSeed * 91.0)) * (1.0 - smoothstep(0.02, 0.17, length(gj))) * (1.0 - smoothstep(0.006, 0.016, px));
     a *= m * (1.0 - 0.5 * vAge);
   } else if (vKind > 12.5) {
     // a grain of dry sand or grit: a short matt streak, no glint in it (drawn as a drop is, it was taken for water)
     float across = abs(p.x), along = abs(p.y), m = (1.0 - smoothstep(0.4, 1.0, across / sqrt(max(0.02, 1.0 - along * along)))) * (1.0 - smoothstep(0.55, 1.0, along));
     if (m < 0.03) discard;
-    col = col * (amb * 0.7 + uSunCol * 0.5) * (0.8 + 0.35 * vSeed);
+    col = col * (amb * 0.7 + sunC * 0.5) * (0.8 + 0.35 * vSeed);
     a *= m;
   } else if (vKind > 11.5) {
-    // sand thrown up: a thick billow of it, streaked the way it flies, that thins, tears into holes and comes apart into its
-    // grains as it goes (vAge); lit as something solid while it is thick, its far side and foot in its own shade, and the sun
-    // through its thin edges
-    vec2 q = p + (vec2(vnoise(p * 1.9 + vSeed * 31.0), vnoise(p * 1.9 + vSeed * 17.0 + 5.0)) - 0.5) * 0.55;
-    float n1 = vnoise(vec2(q.x * 3.6, q.y * 1.7) + vSeed * 9.0), n2 = vnoise(vec2(q.x * 9.0, q.y * 4.0) + vSeed * 23.0), g1 = vnoise(p * vec2(34.0, 21.0) + vSeed * 51.0);
-    float rr = length(q), th = (1.0 - smoothstep(0.0, 1.0, rr)) * 1.5 + (n1 * 0.6 + n2 * 0.4 - 0.5) * 1.15 - 0.3 - 0.85 * vAge;
-    float m = smoothstep(0.0, 0.75, th) * (1.0 - smoothstep(0.7, 1.0, rr));
-    // (its edge, and the whole of it late on, grains and the gaps between them)
-    m *= mix(1.0, smoothstep(0.25, 0.7, g1 + th * 0.7), 0.25 + 0.55 * vAge);
-    if (m < 0.02) discard;
-    vec3 n = normalize(vec3(q * 0.8 + (vec2(n1, n2) - 0.5) * 1.1, sqrt(max(0.08, 1.0 - min(1.0, rr * rr)))));
-    float dif = max(0.0, 0.35 + 0.65 * dot(n, sunV)), thin = 1.0 - smoothstep(0.05, 0.5, th);
-    col *= (0.7 + 0.3 * n2 + 0.22 * g1) * mix(0.8, 1.08, thin);
+    // sand or dry earth thrown up: a billow of it, streaked the way it flies, thick where it leaves the tyre, thinning into veils and coming apart into
+    // its grains (vAge); lit as something solid while it is thick, its far side and foot in its own shade, the sun through its thin edges. (Cut
+    // sharp at its edge, it flew as torn leaves)
+    vec2 q = p + (vec2(vnoise(p * 1.7 + vSeed * 31.0), vnoise(p * 1.7 + vSeed * 17.0 + 5.0)) - 0.5) * 0.7;
+    float n1 = vnoise(vec2(q.x * 3.1, q.y * 1.5) + vSeed * 9.0 - vAge * 0.5), n2 = vnoise(vec2(q.x * 8.0, q.y * 3.6) + vSeed * 23.0 - vAge), rr = length(q), px = length(fwidth(p));
+    float g1 = mix(0.5, vnoise(p * vec2(34.0, 21.0) + vSeed * 51.0), 1.0 - smoothstep(0.02, 0.06, px)), g2 = mix(0.5, vnoise(p * vec2(71.0, 47.0) + vSeed * 13.0), 1.0 - smoothstep(0.01, 0.03, px));
+    float th = (1.0 - smoothstep(0.0, 1.0, rr)) * 1.4 + (n1 * 0.6 + n2 * 0.4 - 0.5) * 1.2 - 0.26 - 0.7 * vAge;
+    float m = smoothstep(-0.08, 1.15, th); m = m * (0.6 + 0.4 * m) * (1.0 - smoothstep(0.55, 1.0, length(p)));
+    // (grains in it, and the more of it only grains the older it is)
+    m *= mix(1.0, smoothstep(0.12, 0.85, g1 * 0.6 + g2 * 0.4 + th * 0.35), 0.35 + 0.55 * vAge);
+    if (m < 0.012) discard;
+    vec3 n = normalize(vec3(q * 0.8 + (vec2(n1, n2) - 0.5) * 1.0, sqrt(max(0.1, 1.0 - min(1.0, rr * rr)))));
+    float dif = max(0.0, 0.4 + 0.6 * dot(n, sunV)), thin = 1.0 - smoothstep(0.05, 0.55, th);
+    col *= (0.8 + 0.2 * n2 + 0.16 * (g1 + g2 - 0.5)) * mix(0.84, 1.08, thin);
     // (the light on it off the sand round it, as warm as itself: under the sky's alone it was grey)
     vec3 warm = mix(amb, vec3(dot(amb, vec3(0.333))) * (0.6 + 0.8 * vCol.rgb), 0.6);
-    col = col * (warm * 0.6 + uSunCol * (dif * 0.66 + 0.06)) + col * uSunCol * pow(behind, 3.0) * thin * 0.9;
-    a *= m * (1.0 - 0.45 * vAge);
+    col = col * (warm * 0.62 + sunC * (dif * 0.62 + 0.08)) + col * sunC * pow(behind, 3.0) * thin * 0.9;
+    a *= m * (1.0 - 0.4 * vAge);
   } else if (vKind > 10.5) {
     // water thrown up: clear where it is a whole thin sheet, white where it is torn and full of air, its drops each
     // a point of the sky's light; the sun through it when it is behind
@@ -214,7 +224,7 @@ void main() {
     float torn = smoothstep(0.0, 0.16, web) * (1.0 - 0.55 * smoothstep(0.2, 0.6, web)), m = max(torn * 0.55, beads * (0.55 + 0.45 * vAge));
     if (m < 0.03) discard;
     float edge = smoothstep(0.0, 0.1, web) * (1.0 - smoothstep(0.1, 0.3, web)), lum = 0.7 + 0.45 * max(edge, beads);
-    col = col * (amb * 0.95 + uSunCol * 0.38) * lum + uSunCol * (pow(behind, 4.0) * 0.55 * m + 0.35 * beads * step(0.8, vnoise(p * 13.0 + vSeed * 3.0)) * smoothstep(0.06, 0.4, dot(col, vec3(0.333))));
+    col = col * (amb * 0.95 + sunC * 0.38) * lum + sunC * (pow(behind, 4.0) * 0.55 * m + 0.35 * beads * step(0.8, vnoise(p * 13.0 + vSeed * 3.0)) * smoothstep(0.06, 0.4, dot(col, vec3(0.333))));
     a *= m;
   } else if (vKind > 8.5) {
     // wet mud in the air: a gob of it, lopsided and pulled out along its way with a tail behind it (GLOB), or a sheet
@@ -236,7 +246,7 @@ void main() {
     vec3 up = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
     float sky = 0.5 + 0.5 * dot(n, up);
     // (thin, the sun comes through it, brown)
-    col = col * (mix(uGround, uSky, sky) * 0.62 + uSunCol * (dif * 0.42 + 0.08 + 0.3 * rim * behind)) + uSunCol * spec * mix(0.06, 0.05, sheet) + uSky * 0.018 * smoothstep(0.55, 1.0, sky);
+    col = col * (mix(uGround, uSky, sky) * 0.62 + sunC * (dif * 0.42 + 0.08 + 0.3 * rim * behind)) + sunC * spec * mix(0.06, 0.05, sheet) + uSky * 0.018 * smoothstep(0.55, 1.0, sky);
     // (gritty: soil in it, not oil)
     col *= 0.76 + 0.48 * vnoise(p * 9.0 + vSeed * 41.0);
     a *= smoothstep(cut, cut + e, th);
@@ -248,7 +258,7 @@ void main() {
     float g = (1.0 - across) * (1.0 - across);
     // (a dark one is mud, wet, not water: it glints, but the light doesn't come through it)
     float clear = smoothstep(0.06, 0.4, dot(col, vec3(0.333)));
-    col = col * (amb * 0.8 + uSunCol * 0.42) + uSunCol * mix(0.05, 1.0, clear) * (0.2 * g + 0.25 * pow(behind, 6.0));
+    col = col * (amb * 0.8 + sunC * 0.42) + sunC * mix(0.05, 1.0, clear) * (0.2 * g + 0.25 * pow(behind, 6.0));
     a *= m;
   } else if (vKind < 0.5 || (vKind > 2.5 && vKind < 3.5)) {
     // dust, steam, smoke and spray mist: a soft volume, lit by the sky, the sun through it when it is behind
@@ -257,7 +267,7 @@ void main() {
     float m = 1.3 * exp(-r * r * 3.2) * (1.0 - smoothstep(0.45, 1.0, r));
     m *= 0.75 + 0.5 * vnoise(p * 2.2 + vSeed * 9.0);
     float mist = step(2.5, vKind);
-    col = col * (amb * 0.85 + uSunCol * 0.3) + uSunCol * pow(behind, 5.0) * (0.18 + 0.3 * mist);
+    col = col * (amb * 0.85 + sunC * 0.3) + sunC * pow(behind, 5.0) * (0.18 + 0.3 * mist);
     a *= m;
   } else if (vKind > 3.5 && vKind < 4.5) {
     // a ripple ring spreading on the water: a thin rim catching a little more of the sky than the water round it,
@@ -265,7 +275,7 @@ void main() {
     if (r > 1.0) discard;
     float m = (1.0 - smoothstep(0.0, 0.05, abs(r - 0.86))) * smoothstep(0.25, 0.6, vnoise(p * 5.0 + vSeed * 5.0));
     if (m < 0.02) discard;
-    col = mix(col, uSky, 0.7) * 0.9 + uSunCol * 0.05;
+    col = mix(col, uSky, 0.7) * 0.9 + sunC * 0.05;
     a *= m * 0.45;
   } else if (vKind > 4.5 && vKind < 5.5) {
     // foam: white, broken up into patches and bubbles, thinning at its edge
@@ -275,7 +285,7 @@ void main() {
     float cell = abs(vnoise(p * 5.3 + vSeed * 13.0) - 0.5) + 0.7 * abs(vnoise(p * 12.0 + vSeed * 17.0) - 0.5);
     float m = smoothstep(0.42, 0.66, n + 0.32 - r * 0.5 - 0.28 * vAge) * (1.0 - smoothstep(0.55, 1.0, r)) * mix(1.0, 1.0 - smoothstep(0.06, 0.3, cell), 0.35 + 0.6 * vAge);
     if (m < 0.02) discard;
-    col = col * (amb * 0.9 + uSunCol * 0.45);
+    col = col * (amb * 0.9 + sunC * 0.45);
     a *= m;
   } else if (vKind > 7.5 && vKind < 8.5) {
     // a flash of flame from the exhaust: alight by itself, white-hot at the core, orange out to a ragged edge
@@ -289,7 +299,7 @@ void main() {
     float m = 1.0 - smoothstep(0.35, 0.9, max(abs(p.x), abs(p.y)));
     if (m < 0.02) discard;
     float glint = step(0.82, fract(sin(vSeed * 91.7 + vWorld.y * 3.0) * 43758.5));
-    col = col * amb * 0.8 + uSunCol * (0.25 + 0.8 * glint);
+    col = col * amb * 0.8 + sunC * (0.25 + 0.8 * glint);
     a *= m;
   }
   gl_FragColor = vec4(col, a * smoothstep(0.0, 1.0, vHigh));
@@ -312,10 +322,10 @@ const wetMud = (c) => { const g = (c[0] + c[1] + c[2]) / 3; for (let i = 0; i < 
 const LOOSE = {
   [SURFACE.MUD]: { clod: 110, roll: 8, drop: 0.5, size: [0.01, 0.034], big: 0.05, grain: 0, haze: 0, sheet: 0.13, wet: true },
   [SURFACE.RIVERBED]: { clod: 18, roll: 0.6, drop: 0.35, size: [0.018, 0.04], big: 0, grain: 0, haze: 0 },
-  [SURFACE.DIRT]: { clod: 18, roll: 0, drop: 0, size: [0.022, 0.05], big: 0.05, grain: 10, haze: 2.4 },
-  [SURFACE.GRASS]: { clod: 14, roll: 0, drop: 0, size: [0.022, 0.05], big: 0.05, grain: 0, haze: 0 },
-  [SURFACE.TEA]: { clod: 12, roll: 0, drop: 0, size: [0.022, 0.045], big: 0.03, grain: 0, haze: 0 },
-  [SURFACE.GRAVEL]: { clod: 16, roll: 0, drop: 0, size: [0.014, 0.032], big: 0, grain: 8, haze: 1.6 },
+  [SURFACE.DIRT]: { clod: 9, roll: 0, drop: 0, size: [0.007, 0.03], big: 0.025, grain: 15, haze: 2.4, throws: 0.5 },   // (throws: how much of it flies as fine earth: sand())
+  [SURFACE.GRASS]: { clod: 12, roll: 0, drop: 0, size: [0.01, 0.036], big: 0.03, grain: 8, haze: 0, throws: 0.12 },
+  [SURFACE.TEA]: { clod: 11, roll: 0, drop: 0, size: [0.01, 0.034], big: 0.02, grain: 6, haze: 0 },
+  [SURFACE.GRAVEL]: { clod: 13, roll: 0, drop: 0, size: [0.006, 0.022], big: 0, grain: 13, haze: 1.6, throws: 0.25 },
   [SURFACE.SAND]: { clod: 0, roll: 0, drop: 0, size: [0.008, 0.016], big: 0, grain: 0, haze: 0 },   // (dry sand flies as sand does: sand())
   [SURFACE.SNOW]: { clod: 5, roll: 0.16, drop: 0, size: [0.008, 0.032], big: 0.02, grain: 0, haze: 0 },   // (a few lumps of it; the rest is powder: snow())
 };
@@ -332,7 +342,9 @@ const rnd = (a = 1) => (Math.random() * 2 - 1) * a;
 const FLAME = [1.0, 0.48, 0.1], EXHAUST_SMOKE = [0.3, 0.3, 0.31];
 const lerp = (a, b, t) => a + (b - a) * t;
 
-const _hit = new THREE.Vector3();
+// (a shadow map of one pixel, for when there is none: nothing at all bound where a shadow map belongs is an error to the graphics driver, and nothing is drawn)
+const NO_SHADE = new THREE.DepthTexture(1, 1); NO_SHADE.compareFunction = THREE.LessEqualCompare; NO_SHADE.needsUpdate = true;
+const _hit = new THREE.Vector3(), _earth = [0, 0, 0];
 /** What is a cloud, by kind: thinned out where it touches the ground. */
 const SOFT = []; for (const k of [KIND.PUFF, KIND.MIST, KIND.SAND, KIND.POWDER]) SOFT[k] = 1;
 export class Effects {
@@ -372,6 +384,7 @@ export class Effects {
     this.uniforms = {
       uStretch: { value: 0.09 }, uCam: { value: new THREE.Vector3() },
       uSunDir: { value: new THREE.Vector3(0.3, 0.8, 0.2).normalize() },
+      uSunMap: { value: NO_SHADE }, uSunMat: { value: new THREE.Matrix4() }, uSunOn: { value: 0 },
       uLampAt: { value: new THREE.Vector4() }, uLampDir: { value: new THREE.Vector3(0, 0, 1) },
       uSunCol: { value: new THREE.Color(1, 1, 1) },
       uSky: { value: new THREE.Color(0.75, 0.82, 0.92) },
@@ -394,12 +407,34 @@ export class Effects {
     this.colors = { ...COLORS };
     this.dustiness = 1;            // how much dust the map's dry ground raises (a wet map's little)
     this.wet = 0;                  // how wet the ground is with rain (core/Game.js wetK): the spray off the tyres
-    this.ground = null;
+    this.ground = null; this.earth = null; this.clock = 0;
+  }
+
+  /**
+   * The colour of what flies off a kind of ground at (x, z): the map's own for it (setPalette), as light as that is, but of the hue of the ground
+   * drawn there (this.earth, core/Game.js): a red road's mud flew grey, and stuck grey on the glass. st: the wheel's, asked again every half second.
+   */
+  colourOf(s, x, z, st) {
+    const p = this.colors[s] || this.colors[SURFACE.DIRT]; if (!this.earth || s === SURFACE.SNOW || s === SURFACE.ICE || s === SURFACE.ROAD) return p;
+    if (st.of === s && st.base === p && st.asked > this.clock - 0.5) return st.hue;
+    st.of = s; st.base = p; st.asked = this.clock; return (st.hue = this.hueOf(p, s, x, z));
+  }
+
+  /** Colour p as light as it is, in the hue of ground s as it is drawn at (x, z) (a third of its own kept). */
+  hueOf(p, s, x, z) {
+    const e = this.earth?.(s, x, z, _earth); if (!e) return p;
+    const lum = (c) => 0.3 * c[0] + 0.55 * c[1] + 0.15 * c[2], k = Math.min(3, Math.max(0.4, lum(p) / Math.max(0.01, lum(e))));
+    return [0, 1, 2].map((c) => p[c] * 0.35 + e[c] * k * 0.65);
   }
 
   /** A map's own colours of dust and mud thrown up from each ground (Kerala's red laterite; by surface id, the rest
    * the defaults). */
   setPalette(p = {}) { this.colors = { ...COLORS, ...p }; }
+
+  /** The sun's shadow map, for what flies through the shade; light: the sun (null, or no shadows drawn: all of it lit). */
+  setShade(light) {
+    const u = this.uniforms, d = light?.castShadow ? light.shadow.map?.depthTexture : null, on = !!d?.compareFunction; u.uSunOn.value = on ? 1 : 0; u.uSunMap.value = on ? d : NO_SHADE; if (on) u.uSunMat.value.copy(light.shadow.matrix);
+  }
 
   /** Our headlamps, for what flies through their light: where between them, which way they shine, how bright (0: off). */
   setLamp(at, dir, k) { const u = this.uniforms; u.uLampAt.value.set(at.x, at.y, at.z, k); u.uLampDir.value.copy(dir); }
@@ -546,7 +581,7 @@ export class Effects {
     if (!st) { st = { clod: 0, grain: 0, dust: 0, tail: 0, sheet: 0, wet: 0, plough: 0, mist: 0, fling: 0, sink: 0, slap: 0 }; this.acc.set(key, st); }
     if (!w.contact) { st.wet = 0; return; }
     const s = w.surf?.id ?? SURFACE.GRASS;
-    const col = LOOSE[s]?.wet ? wetMud(this.colors[s]) : this.colors[s] || this.colors[SURFACE.DIRT];
+    const own = this.colourOf(s, hubX, hubZ, st), col = LOOSE[s]?.wet ? wetMud(own) : own;
     const slip = w.slipSpeed || 0;
     const tread = Math.abs((w.omega || 0) * r);                        // the tread's speed round the hub
     const dir = Math.sign(w.omega || speed || 1);
@@ -563,8 +598,10 @@ export class Effects {
       const soggy = this.wet > 0.45 && (s === SURFACE.DIRT || s === SURFACE.GRASS || s === SURFACE.TEA), dry = s === SURFACE.SNOW ? 1 : Math.max(0, 1 - 1.8 * this.wet);
       while (st.clod > 1) {
         st.clod -= 1;
-        const th = (slip > 0.5 ? 0.2 : 0.6) + Math.random() * 0.95;        // where it leaves: up the back of the tyre
-        const v = Math.min(20, tread) * (0.6 + Math.random() * 0.45);
+        // (where it leaves: up the back of the tyre, the most of it low, before the wheel arch; the lumps slower than the tread, the air and their own weight
+        // hold them. They flew over the roof, popcorn against the sky)
+        const th = 0.12 + (L.wet ? 0.95 : 0.75) * Math.random() ** 1.6;
+        const v = (L.wet ? Math.min(13, tread) * (0.35 + Math.random() * 0.55) : Math.min(11, tread) * (0.35 + Math.random() * 0.5)) * (1 - 0.42 * th);
         const bx = hubX - headX * r * Math.sin(th) * dir + rnd(0.1), by = hubY - r * Math.cos(th), bz = hubZ - headZ * r * Math.sin(th) * dir + rnd(0.1);
         const ux = -headX * Math.cos(th) * dir, uy = Math.sin(th) * 0.9 + 0.2, uz = -headZ * Math.cos(th) * dir;
         const out = rnd(0.22) * v;
@@ -590,13 +627,13 @@ export class Effects {
       // sand, dry dirt, gravel and snow: a spray of grains with the clods, and a haze where the tyre digs
       if (L.grain && slip > 0.8) {
         st.grain += dt * Math.min(200, slip * L.grain) * (soggy ? dry : 1);
-        const c = [col[0] * 1.1, col[1] * 1.1, col[2] * 1.1];
+        const dk = 0.92 - 0.3 * Math.min(1, this.wet * 2), c = [col[0] * dk, col[1] * dk, col[2] * dk];
         while (st.grain > 1) {
           st.grain -= 1;
           const th = 0.15 + Math.random() * 0.8, v = Math.min(20, tread) * (0.5 + Math.random() * 0.6);
           const i = this.spawn(hubX - headX * r * Math.sin(th) * dir + rnd(0.12), hubY - r * Math.cos(th), hubZ - headZ * r * Math.sin(th) * dir + rnd(0.12),
             fx - headX * Math.cos(th) * dir * v + sideX * rnd(0.3) * v, (Math.sin(th) * 0.8 + 0.25) * v, fz - headZ * Math.cos(th) * dir * v + sideZ * rnd(0.3) * v,
-            0.01 + Math.random() * 0.012, 0.6 + Math.random() * 0.4, c, 0.85, 0, 0.5, 9.81, KIND.GRAIN);
+            0.003 + 0.008 * Math.random() ** 2, 0.6 + Math.random() * 0.4, c, 0.9, 0, 0.5, 9.81, KIND.GRAIN);
           if (s === SURFACE.SNOW) this.what[i] = ON_GLASS.WATER;           // (it melts on the glass)
         }
       }
@@ -607,7 +644,7 @@ export class Effects {
       }
     }
     if (s === SURFACE.SNOW && !inWater) this.snow(st, w, dt, col, { slip, tread, dir, speed, sp, fx, fz, hubX, hubY, hubZ, headX, headZ, sideX, sideZ, r });
-    if (s === SURFACE.SAND && !inWater) this.sand(st, w, dt, col, { slip, tread, dir, speed, sp, fx, fz, hubX, hubY, hubZ, headX, headZ, sideX, sideZ, r });
+    if ((s === SURFACE.SAND || L?.throws && this.wet < 0.35 && slip > 0.8) && !inWater) this.sand(st, w, dt, s === SURFACE.GRASS ? this.colors[SURFACE.DIRT] : col, { part: s === SURFACE.SAND ? 1 : L.throws, slip, tread, dir, speed, sp, fx, fz, hubX, hubY, hubZ, headX, headZ, sideX, sideZ, r });
     // a tyre sunk in mud: what it ploughs into shoved out ahead of it and to both sides, in gobs and in sheets the higher
     // and broader the faster it goes and the deeper it is, and the muddy water standing in the rut with it
     const sink = w.sink || 0;
@@ -644,7 +681,7 @@ export class Effects {
     // map's earth, the taiga's, raises little: dustiness). It used to be a few faint puffs, gone at a glance.
     const dry = s === SURFACE.DIRT || s === SURFACE.GRAVEL || s === SURFACE.SAND || s === SURFACE.ROAD;
     if (dry && sp > 3 && !inWater && this.dustiness > 0) {
-      const thick = Math.min(1, (sp - 3) / 14) * this.dustiness * (s === SURFACE.ROAD ? 0.35 : s === SURFACE.GRAVEL ? 0.7 : 1);
+      const thick = Math.min(1, (sp - 3) / 14) * this.dustiness * (s === SURFACE.ROAD ? 0.05 : s === SURFACE.GRAVEL ? 0.7 : 1);
       const rear = (w.index ?? 2) >= 2 ? 1 : 0.45;
       st.dust += dt * 30 * thick * rear;
       while (st.dust > 1) {
@@ -792,8 +829,8 @@ export class Effects {
    * a dune. One rolling sunk in it ploughs a low wave out to both sides. All of it tears into grains and falls, the finest hangs
    * and goes off down the wind; and on a slope what it breaks loose runs away downhill.
    */
-  sand(st, w, dt, col, { slip, tread, dir, speed, sp, fx, fz, hubX, hubY, hubZ, headX, headZ, sideX, sideZ, r }) {
-    const sink = Math.min(0.3, w.sink || 0), rich = this.rich * Math.max(0.15, 1 - 1.6 * this.wet), gy = hubY - r + sink * 0.7, slide = w.vy || 0, spin = Math.min(14, Math.max(0, slip - 0.5 * Math.abs(slide)));
+  sand(st, w, dt, col, { part = 1, slip, tread, dir, speed, sp, fx, fz, hubX, hubY, hubZ, headX, headZ, sideX, sideZ, r }) {
+    const sink = Math.min(0.3, w.sink || 0), rich = this.rich * Math.max(0.15, 1 - 1.6 * this.wet) * part, gy = hubY - r + sink * 0.7, slide = w.vy || 0, spin = Math.min(14, Math.max(0, slip - 0.5 * Math.abs(slide)));
     const front = (w.index ?? 0) < 2, shade = () => { const k = 0.78 + Math.random() * 0.34; return [col[0] * k, col[1] * k, col[2] * k]; };
     // a billow and the grains that go with it, from (x, y, z): most of it falls back, a part so fine that it hangs and goes off down the wind
     const throw_ = (x, y, z, vx, vy, vz, size, life, a = 0.85) => {
@@ -839,7 +876,7 @@ export class Effects {
     }
     // and downhill: dry sand lies no steeper than about 33 degrees, and stirred on anything near it, it runs
     const G = this.ground;
-    if (G?.terrain && busy + 0.15 * sp * sink * 10 > 0.4) {
+    if (part === 1 && G?.terrain && busy + 0.15 * sp * sink * 10 > 0.4) {
       const gx = (G.terrain(hubX + 0.6, hubZ) - G.terrain(hubX - 0.6, hubZ)) / 1.2, gz = (G.terrain(hubX, hubZ + 0.6) - G.terrain(hubX, hubZ - 0.6)) / 1.2, g = Math.hypot(gx, gz);
       if (g > 0.26) {
         st.run = (st.run || 0) + dt * Math.min(26, (g - 0.2) * 34 * Math.min(2.2, 0.5 + busy * 0.5)) * rich;
@@ -958,6 +995,7 @@ export class Effects {
       if (dx * dx + dy * dy + dz * dz < 6400) { u.x += (dx - u.x) * k; u.y += (dy - u.y) * k; u.z += (dz - u.z) * k; }
       L.copy(camera.position);
     }
+    this.clock += dt;
     let live = 0;
     for (let i = 0; i < MAX; i++) {
       if (this.life[i] <= 0) { C[i * 4 + 3] = 0; continue; }

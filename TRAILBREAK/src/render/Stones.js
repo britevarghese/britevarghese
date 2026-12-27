@@ -5,6 +5,7 @@
 // treads those it rolls over into the ground (tread): it never stands with one inside it.
 import * as THREE from 'three';
 import { GAUGE, RUT } from '../world/Worn.js';
+import { HASH21 } from './ShaderHash.js';
 
 const CHUNK = 8, SPACING = 0.42, PER = 19;                    // m; the grid they are scattered from; numbers a stone
 /** How far out (m) they are drawn, by graphics level (none on 'low': under a pixel or two past that). */
@@ -27,12 +28,34 @@ function stoneGeometry() {
   return g;
 }
 
+/** Stone close to: speckled, chipped, dust on its back, dark where it sits in the ground. */
+function stoneMaterial() {
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0 });
+  m.customProgramCacheKey = () => 'stones';
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vStone; varying float vStoneOf;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvStone = position; vStoneOf = 0.0;\n#ifdef USE_INSTANCING\nvStoneOf = fract(instanceMatrix[3][0] * 7.31 + instanceMatrix[3][2] * 3.17) * 61.0;\n#endif');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vStone; varying float vStoneOf;
+${HASH21}
+float sn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x), mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y); }
+float gStoneH = 0.0;`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+{ vec2 q = vStone.xz * 1.0 + vStone.y * vec2(0.7, -0.6) + vStoneOf; float px = length(fwidth(q)), f = 1.0 - smoothstep(0.08, 0.35, px);
+  float a = mix(0.5, sn(q * 2.7), 1.0 - smoothstep(0.2, 0.8, px)), b = mix(0.5, sn(q * 9.0), f), c = mix(0.5, sn(q * 23.0), 1.0 - smoothstep(0.03, 0.14, px));
+  diffuseColor.rgb *= (0.62 + 0.4 * a + 0.26 * b + 0.18 * c) * mix(0.5, 1.0, smoothstep(-0.05, 0.4, vStone.y)); gStoneH = (0.12 * a + 0.05 * b + 0.018 * c) * 0.04; }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+{ vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1); vec3 g = sign(det) * (dFdx(gStoneH) * r1 + dFdy(gStoneH) * r2); normal = normalize(abs(det) * normal - g); }`);
+  };
+  return m;
+}
+
 export class Stones {
   /** world: the map's; terrain: its ground, as drawn; group: the map's, where it stands in the world. */
   constructor(world, terrain, group) {
     this.world = world; this.terrain = terrain; this.range = RANGE.high; this.chunks = new Map(); this.at = null;
     this.first = new Map();              // chunk -> the number its first stone is drawn under (those near by, all of them drawn)
-    this.mesh = new THREE.InstancedMesh(stoneGeometry(), new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0 }), CAP);
+    this.mesh = new THREE.InstancedMesh(stoneGeometry(), stoneMaterial(), CAP);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 3), 3).setUsage(THREE.DynamicDrawUsage);
     this.top = this.mesh.geometry.boundingBox.max.y;           // how high a stone stands over its middle, in its own height
@@ -46,7 +69,7 @@ export class Stones {
   chunk(cx, cz) {
     const key = cx * 65536 + cz, had = this.chunks.get(key);
     if (had) return had;
-    const T = this.terrain, w = this.world, out = [], n = Math.round(CHUNK / SPACING), tint = [0, 0, 0], rock = T.layerIndex.rock ?? 0, avg = T.layers[rock]?.avg || [0.3, 0.28, 0.25];
+    const T = this.terrain, w = this.world, out = [], n = Math.round(CHUNK / SPACING), tint = [0, 0, 0], under = [0, 0, 0], rock = T.layerIndex.rock ?? 0, avg = T.layers[rock]?.avg || [0.3, 0.28, 0.25];
     const names = T.layers.map((l) => l.name), q4 = new THREE.Quaternion(), e = new THREE.Euler(), m = new THREE.Matrix4(), P = new THREE.Vector3(), S = new THREE.Vector3();
     for (let k = 0; k < n; k++) for (let i = 0; i < n; i++) {
       const gi = i + cx * n, gk = k + cz * n, x = (gi + hash(gi, gk, 1)) * SPACING, z = (gk + hash(gi, gk, 2)) * SPACING;
@@ -67,9 +90,10 @@ export class Stones {
       e.set((hash(gi, gk, 5) - 0.5) * 0.7, hash(gi, gk, 6) * 6.283, (hash(gi, gk, 7) - 0.5) * 0.7);
       m.compose(P.set(x, y, z), q4.setFromEuler(e), S.set(s * (0.8 + 0.6 * hash(gi, gk, 8)), s, s * (0.8 + 0.5 * hash(gi, gk, 9))));
       T.tintAt(rock, x, z, y, 0, tint);
-      const shade = 0.62 + 0.6 * hash(gi, gk, 10);
+      // (each its own: a pale one, a dark one, one the colour of the ground whose dust lies on it; all alike and clean, they were sprinkled on)
+      const shade = 0.6 + 0.75 * hash(gi, gk, 10), li = T.layerIndex[L], g = T.layers[li]?.avg, dusty = g ? 0.15 + 0.5 * hash(gi, gk, 11) ** 1.5 : 0; if (g) T.tintAt(li, x, z, y, 0, under);
       for (let c = 0; c < 16; c++) out.push(m.elements[c]);
-      for (let c = 0; c < 3; c++) out.push(Math.min(1, avg[c] * tint[c] * shade));
+      for (let c = 0; c < 3; c++) out.push(Math.min(1, avg[c] * tint[c] * shade * (1 - dusty) + (g ? g[c] * under[c] * dusty : 0)));
     }
     const a = new Float32Array(out);
     this.chunks.set(key, a);

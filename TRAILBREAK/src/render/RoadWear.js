@@ -148,7 +148,7 @@ float rf(vec2 p) { return 0.5 * rn(p) + 0.3 * rn(p * 2.07) + 0.2 * rn(p * 4.31);
 // layers laid over one another: colour (linear), how much of the ground under it covers, roughness
 #define LAY(c, k, r) { float k_ = clamp(k, 0.0, 1.0); pc = (c) * k_ + pc * (1.0 - k_); pr = (r) * k_ + pr * (1.0 - k_); pa = k_ + pa * (1.0 - k_); }`)
         .replace('#include <color_fragment>', `#include <color_fragment>
-vec3 pc = vec3(0.0); float pa = 0.0, pr = 0.0;
+vec3 pc = vec3(0.0); float pa = 0.0, pr = 0.0, gRoadH = 0.0;   // (gRoadH: how it stands, m, for its relief)
 {
   vec2 w = vWPos.xz;
   // (half its width and its lanes are the same all along a road, but not to the last bit from one pixel to the next: as they came, what
@@ -168,6 +168,19 @@ vec3 pc = vec3(0.0); float pa = 0.0, pr = 0.0;
   LAY(vec3(0.15, 0.142, 0.128), smoothstep(0.55, 0.85, tone) * 0.3 * paved, 0.93);
   LAY(vec3(0.006), smoothstep(0.42, 0.12, tone) * 0.22 * paved, 0.86);
   float wheel = 0.0, lp = 0.0;
+  // close to: the stones in it, chips a centimetre across, light and dark, standing out of the tar where the traffic has not polished them down; the
+  // blotches they make together a little further off; and where it is old, hairlines opening in it
+  float f0 = 1.0 - smoothstep(0.004, 0.016, px), f1 = 1.0 - smoothstep(0.014, 0.06, px), chip = 0.5, hair = 0.0;
+  if (f1 > 0.0) {
+    float blot = rn(w * 23.0) * 0.6 + rn(w * 51.0) * 0.4; LAY(vec3(0.024 + 0.12 * blot * blot), f1 * 0.42 * paved, 0.92);
+    float old = smoothstep(0.42, 0.7, tone); hair = (1.0 - smoothstep(0.0, 0.018 + 2.0 * px, abs(rn(w * 1.3 + 0.5 * rn(w * 4.0)) - 0.5))) * smoothstep(0.45, 0.7, rn(w * 0.31 + 7.0)) * old * fine * paved;
+    LAY(vec3(0.006), hair * 0.6, 0.95);
+  }
+  if (f0 > 0.0) {
+    chip = rn(w * 88.0) * 0.65 + rn(w * 171.0) * 0.35; float light = rh(floor(w * 88.0));
+    LAY(mix(vec3(0.012), mix(vec3(0.1, 0.098, 0.094), vec3(0.27, 0.255, 0.23), light * light), smoothstep(0.42, 0.72, chip)), f0 * 0.5 * paved, 0.9);
+  }
+  gRoadH = (chip * 0.0022 * f0 - hair * 0.004) * paved;
   if (lanes > 0.5) {
     // each lane's wheel paths, polished darker and smoother by the tyres, and an oil-dripped strip down its middle
     float lw = 2.0 * W / lanes;
@@ -195,6 +208,7 @@ vec3 pc = vec3(0.0); float pa = 0.0, pr = 0.0;
     float web = max(1.0 - smoothstep(0.012, 0.032, along), (1.0 - smoothstep(0.012, 0.03, off)) * step(W - 1.75, av) * step(av, W - 0.5) * step(0.6, rh(vec2(floor(s / 4.0), v > 0.0 ? 8.0 : 4.0)))) * smoothstep(0.52, 0.62, rn(vec2(s * 0.045, v > 0.0 ? 1.3 : 7.9)));
     // (weathered sealant, dull: a glossier one mirrors the sky at a low angle, and the black lines read as white)
     LAY(vec3(0.002), max(across, web) * 0.7 * fine * paved, 0.75);
+    gRoadH = gRoadH * (1.0 - 0.55 * wheel) + (max(across, web) * 0.0035 + has * smoothstep(-0.02, 0.03, dP) * 0.006) * fine * paved;
   } else if (lanes < -0.5) {
     // a runway: the rubber the tyres leave where they touch down, black streaks down its middle
     float L = -lanes, td = max(1.0 - smoothstep(60.0, 260.0, abs(s - 140.0)), 1.0 - smoothstep(60.0, 260.0, abs(s - (L - 140.0))));
@@ -223,7 +237,9 @@ vec3 pc = vec3(0.0); float pa = 0.0, pr = 0.0;
 diffuseColor.rgb = pc / max(pa, 1e-4);
 diffuseColor.a = pa;`)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-roughnessFactor = pr / max(pa, 1e-4);`);
+roughnessFactor = pr / max(pa, 1e-4);`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+{ vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1); vec3 g = sign(det) * (dFdx(gRoadH) * r1 + dFdy(gRoadH) * r2); normal = normalize(abs(det) * normal - g); }`);
     };
     this.mesh = inLengths(g, mat);
     for (const m of this.mesh.children) m.renderOrder = 1;

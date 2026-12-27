@@ -313,12 +313,14 @@ export class OpenWorld {
   /**
    * The colour of the open land past the maps at (x, z), into out: the green it was given there, turned towards the
    * colour of the maps nearest it that say what their country is (map.farLand: [r, g, b], linear). A map whose own ground
-   * goes on past its edge (map.farGround) colours it as it does its own there (map.tint), at height h: no line between.
+   * goes on past its edge (map.farGround) colours it as it does its own there (map.tint), at height h: no line between. One that is of two countries
+   * says where the other lies, past its edge too (map.farPart: { at(x, z): how much of it, 0 to 1, color }): behind a desert stood green hills.
    */
   farLand(x, z, out, h = 0) {
     let sum = 0, a = 0, b = 0, c = 0, k = 0; const was = this.farC ||= [0, 0, 0];
     for (const r of this.regions) {
-      const M = r.world.map; let L = M.farLand;
+      const M = r.world.map; let L = M.farLand; const P = M.farPart, d = P ? P.at(x - r.cx, z - r.cz) : 0;
+      if (d > 0) { for (let i = 0; i < 3; i++) was[i] = out[i] + (P.color[i] - out[i]) * d; L = was; }
       if (M.farGround && M.tint) { was[0] = out[0]; was[1] = out[1]; was[2] = out[2]; M.tint(x - r.cx, z - r.cz, M.farGround.low, h, was); L = was; }
       const ex = Math.max(0, Math.abs(x - r.cx) - r.half), ez = Math.max(0, Math.abs(z - r.cz) - r.half), w = 1 / (4e4 + ex * ex + ez * ez);
       sum += w;
@@ -340,7 +342,7 @@ export class OpenWorld {
     let s = 0, wsum = 0;
     for (let i = 0; i < this.regions.length; i++) {
       const t = Math.min(1, Math.max(0, (D[i] - dmin - 1500) / 1500)), w = (1 - t * t * (3 - 2 * t)) / (1 + D[i] * D[i]);
-      s += (this.regions[i].world.map.farWoods ?? 0.65) * w; wsum += w;
+      const M = this.regions[i].world.map, P = M.farPart; s += (M.farWoods ?? 0.65) * (P ? 1 - P.at(x - this.regions[i].cx, z - this.regions[i].cz) : 1) * w; wsum += w;
     }
     return wsum > 0 ? s / wsum : 0.65;
   }

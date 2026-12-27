@@ -38,7 +38,7 @@ float thick(vec2 p) {
   vec2 dir = vec2(cos(s), sin(s)), q = p; q += dir * dot(q, dir) * -0.35 * st;
   float r = length(q), fingers = n2(vec2(a * 2.2 + s, 1.3 + s)) * 0.5 + n2(vec2(a * 6.0 + s, 7.7)) * 0.3;
   // (not one round blot: two or three run together, their edges ragged at every size)
-  float rag = (n2(p * 9.0 + s) - 0.5) * 0.34 + (n2(p * 23.0 - s) - 0.5) * 0.2;
+  float rag = (n2(p * 8.0 + s) - 0.5) * 0.3 + (n2(p * 19.0 - s) - 0.5) * 0.1;
   float t = 1.0 - r / (0.2 + 0.36 * fingers) + rag;
   for (int i = 0; i < 3; i++) {
     float k = float(i), b = 6.2832 * h(vec2(k + 21.0, s));
@@ -65,12 +65,14 @@ void main() {
   // (crumbling: in flakes, the thin edge of it first)
   float grain = n2(vP * 7.0 + vSeed * 31.0) * 0.6 + n2(vP * 17.0 + vSeed * 7.0) * 0.4;
   t -= smoothstep(0.55, 1.0, age) * (0.15 + 1.1 * grain);
-  float soft = 0.2, a = smoothstep(0.0, soft, t);
+  // (so near the lens it is out of focus: its edge is a gradient, not a cut; and there it is thin, the light comes through it in its own brown)
+  float soft = 0.46, a = smoothstep(-0.02, soft, t); a *= a * (3.0 - 2.0 * a) * 0.3 + 0.7;
   if (a < 0.01) discard;
   vec2 g = vec2(thick(vP + vec2(0.03, 0.0)), thick(vP + vec2(0.0, 0.03))) - thick(vP);
-  vec3 n = normalize(vec3(-g * 9.0 * (1.0 - smoothstep(0.15, 0.75, t)), 1.0));
+  vec3 n = normalize(vec3(-g * 7.0 * (1.0 - smoothstep(0.2, 0.9, t)), 1.0));
   float up = 0.62 + 0.38 * n.y + 0.12 * n.x, shine = pow(max(0.0, dot(n, normalize(vec3(-0.35, 0.72, 0.6)))), 40.0) * (1.0 - dry);
-  vec3 c = vCol * mix(0.55, 1.55, dry) * (0.78 + 0.4 * grain) * up * uLight + uLight * shine * 0.22;
+  float deep = smoothstep(0.05, 0.8, t), grit = n2(vP * 31.0 + vSeed * 11.0);
+  vec3 c = vCol * mix(0.6, 1.55, dry) * (0.7 + 0.35 * grain + 0.25 * grit) * mix(1.5, 0.92, deep) * up * uLight + uLight * shine * 0.16;
   gl_FragColor = vec4(pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)), a * vIs.z);
 }`;
 // the film: specks and smears of dried spray, thicker toward the corners

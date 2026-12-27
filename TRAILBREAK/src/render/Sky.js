@@ -73,7 +73,7 @@ void main() {
   // high thin cloud, ice drawn out in streaks by the wind up there, the last thing the sun lights in the evening
   if (uFine > 0.5 && h > 0.0) {
     vec2 q = d.xz / (h + 0.16) * 0.075 + vec2(uTime * 0.0006, 0.0); q = vec2(q.x * 0.82 + q.y * 0.57, q.y * 0.82 - q.x * 0.57);
-    float w = texture2D(uNoise, q * vec2(1.1, 1.6) + 0.13).r, f = texture2D(uNoise, vec2(q.x * 1.3, q.y * 7.0 + w * 1.4)).r * 0.6 + texture2D(uNoise, vec2(q.x * 4.1, q.y * 23.0 + w * 3.0) + 0.4).r * 0.4;
+    float w = texture2D(uNoise, q * vec2(1.1, 1.6) + 0.13).r, f = texture2D(uNoise, vec2(q.x * 1.3, q.y * 7.0 + w * 0.42)).r * 0.6 + texture2D(uNoise, vec2(q.x * 4.1, q.y * 23.0 + w * 0.9) + 0.4).r * 0.4;
     float ci = smoothstep(0.42, 0.8, f) * smoothstep(0.36, 0.7, w) * smoothstep(0.02, 0.2, h);
     col = mix(col, mix(uCloudLit, uCloudLit * 0.7 + uSunColor * 0.5, pow(s, 3.0)), ci * 0.55);
   }

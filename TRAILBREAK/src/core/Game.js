@@ -2244,13 +2244,14 @@ export class Game {
     if (this.barLight) this.barLight.intensity = lights ? 160 : 0;
     // (what flies through their light catches it)
     { const n = lights ? (v.damage.lights[0] ? 1 : 0) + (v.damage.lights[1] ? 1 : 0) : 0; this.effects.setLamp(this._retroP, this._retroD, n * 1.1); }
+    this.effects.setShade(this.renderer.renderer.shadowMap.enabled ? this.renderer.sun : null);
     this.lightAir(lights);
     // (the open world: the mud and dust the tyres throw up, and leave on the paint and the tyres, the colour of the
     // ground of the map the truck is in: the taiga's dark peat, the coast's red laterite)
     const RD = this.world.regionDefAt?.(v.pos.x, v.pos.z);
     if (RD && RD !== this.paletteOf) {
       this.paletteOf = RD;
-      this.effects.setPalette(RD.map.dust);
+      this.effects.setPalette(RD.map.dust); this.effects.earth = this.world.view?.earthAt || null;
       { const d = RD.map.windDir || [0.6, 0.35], l = Math.hypot(d[0], d[1]) || 1; this.effects.wind = { x: d[0] / l * 2.4, z: d[1] / l * 2.4 }; }
       this.dustBase = RD.map.dustiness ?? 1;
       MUD_TINT.setRGB(...(RD.map.mudTint || MUD_TINT_BASE));
@@ -2266,6 +2267,11 @@ export class Game {
       // (a river's bed under its water is stones and silt the water carries off, not mud to pick up)
       if (MUDDY.has(w.surf.name) && !((w.water || 0) > 0.12 && w.surf.name !== 'mud')) mud += Math.abs(v.speed) * 0.02 + w.slipSpeed * 0.03;
       raise += (DUST_RAISE[w.surf.id] || 0) / 4;
+      // (what sticks to the paint is of the ground it came from: its mud's hue, its dust's)
+      if (w.index === 2 && RD && v.time - (this._hueT ?? -9) > 0.7) {
+        this._hueT = v.time; const s = w.surf.id, m = RD.map, to = (C, p, k) => { const h = this.effects.hueOf(p, s, v.pos.x, v.pos.z); C.setRGB(C.r + (h[0] - C.r) * k, C.g + (h[1] - C.g) * k, C.b + (h[2] - C.b) * k); };
+        if (s === SURFACE.MUD) to(MUD_TINT, m.mudTint || MUD_TINT_BASE, 0.3); else if (s === SURFACE.DIRT || s === SURFACE.SAND || s === SURFACE.GRAVEL) to(DUST_TINT, m.dust?.[s] || DUST_TINT_BASE, 0.12);
+      }
     }
     soil(this, dt, mud, raise, v.speed, Math.max(v.waterDepth, (v.wheels[0].water || 0) * 0.6), this.effects.dustiness ?? 1, this.rainK);
     m.setDirt(this.dirt, this.dirtWet); m.setDust(this.dust);

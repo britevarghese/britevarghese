@@ -151,28 +151,39 @@ def feathery(rng, S, tone=(0.045, 0.085, 0.022), n=9):
 
 
 def needles(rng, S, tone, tuft=False, length=0.075, n=8):
-    """Conifer boughs: needles along twigs (or, for a pine, in brushes at the twigs' ends)."""
+    """Conifer boughs: needles along twigs (or, for a pine, in brushes at the twigs' ends).
+
+    Each needle dark at its foot, down among the others, and light at its tip; each brush, each twig its own shade, those underneath in the shade of
+    those on top; and air between them. (Packed as thick and as even as they were, a few metres off they ran together into solid pads: a pine by the
+    road was hung with maple leaves cut out of green felt.)"""
     P = Spray(S); jobs = []; wood = (0.075, 0.05, 0.032)
-    def twig(x, y, a, L, z, w):
-        m = max(4, int(L * 60)); px, py = x, y
+    def twig(x, y, a, L, z, w, own=1.0):
+        m = max(5, int(L * (52 if tuft else 60))); px, py = x, y; from_ = 0.42 if tuft else 0.0
         for i in range(m):
-            t = (i + 1) / m; a += rng.normal(0, 0.03); nx, ny = px - math.sin(a) * L / m, py + math.cos(a) * L / m; jobs.append((z - 0.1, px, py, nx, ny, w * (1 - 0.7 * t), wood))
-            if not tuft or t > 0.55:
-                for _ in range(9 if tuft else 5):
-                    s = 1 if rng.random() < 0.5 else -1; b = a + s * (0.25 + 0.75 * rng.random()) * (1.1 if tuft else 1.25) * (1 - 0.35 * t); l = length * (0.7 + 0.5 * rng.random()) * (1 - 0.3 * t if not tuft else 0.85 + 0.3 * t); q = rng.random()
-                    jobs.append((z + q, px, py, px - math.sin(b) * l, py + math.cos(b) * l, 0.0017, np.asarray(tint(rng, tone, 0.2)) * (0.45 + 0.75 * (z + q) / 3)))
+            t = (i + 1) / m; a += rng.normal(0, 0.03); nx, ny = px - math.sin(a) * L / m, py + math.cos(a) * L / m; jobs.append((z - 0.1, px, py, nx, ny, w * (1 - 0.7 * t), w * (1 - 0.7 * t), wood))
+            if t > from_:
+                u = (t - from_) / (1 - from_)
+                for _ in range(4):
+                    s = 1 if rng.random() < 0.5 else -1
+                    # (a brush: the needles stand out wide low down on it and close forward round its tip)
+                    b = a + s * ((0.22 + 0.95 * rng.random() ** 0.8) * (1.15 - 0.6 * u) if tuft else (0.3 + 0.75 * rng.random()) * (1.2 - 0.4 * t)); l = length * (0.62 + 0.55 * rng.random()) * (0.9 + 0.25 * u if tuft else 1 - 0.3 * t); q = rng.random()
+                    c = np.asarray(tint(rng, tone, 0.24)) * own * (0.3 + 0.95 * (z + q) / (2.4 if tuft else 3.2)) * (0.78 + 0.44 * u); mx, my = px - math.sin(b) * l * 0.45, py + math.cos(b) * l * 0.45
+                    jobs.append((z + q, px, py, mx, my, 0.0018, 0.0018, c * 0.55)); jobs.append((z + q + 0.01, mx, my, px - math.sin(b) * l, py + math.cos(b) * l, 0.0018, 0.0011, c * np.asarray((1.45, 1.35, 1.15))))
             px, py = nx, ny
+        if tuft and z > 0: jobs.append((z + 1.2, px, py, px - math.sin(a) * 0.012, py + math.cos(a) * 0.012, 0.003, 0.0018, (0.2, 0.15, 0.075)))   # (its bud)
         return px, py, a
+    shade = lambda: float(np.clip(rng.normal(1.0, 0.24), 0.55, 1.6)); n2 = n + 3 if tuft else n
     for d in range(2 if tuft else 3):
         twig(0.5, 0.0, rng.normal(0, 0.04), 0.93, d, 0.0055)
-        for i in range(n):
-            u = (i + 0.35) / n * 0.86 + 0.03
+        for i in range(n2):
+            u = (i + 0.35 + 0.5 * d * tuft) / n2 * 0.86 + 0.03
             for s in (-1, 1):
-                L = (0.43 * math.sin(math.pi * min(1, 0.3 + 0.70 * u)) + 0.05) * (0.85 + 0.25 * rng.random()); a = s * (1.05 - 0.42 * u) + rng.normal(0, 0.08); x, y = 0.5, u + rng.normal(0, 0.012)
-                twig(x, y, a, L, d, 0.003)
-                for v in ((0.5,) if tuft else (0.35, 0.62)): twig(x - math.sin(a) * L * v, y + math.cos(a) * L * v, a - s * 0.6, L * 0.42, d, 0.002)
+                L = (0.43 * math.sin(math.pi * min(1, 0.3 + 0.70 * u)) + 0.05) * ((0.6 + 0.5 * rng.random()) if tuft else (0.85 + 0.25 * rng.random())); a = s * (1.05 - 0.42 * u) + rng.normal(0, 0.1); x, y = 0.5, u + rng.normal(0, 0.012); own = shade()
+                twig(x, y, a, L, d, 0.003, own)
+                for v in ((0.38, 0.66) if tuft else (0.35, 0.62)):
+                    k = s if not tuft or rng.random() < 0.6 else -s; twig(x - math.sin(a) * L * v, y + math.cos(a) * L * v, a - k * 0.62, L * (0.46 if tuft else 0.42), d, 0.002, own * shade())
     jobs.sort(key=lambda j: j[0])
-    for _, x0, y0, x1, y1, w, c in jobs: P.line(x0, y0, x1, y1, w, w * 0.6, c)
+    for _, x0, y0, x1, y1, w0, w1, c in jobs: P.line(x0, y0, x1, y1, w0, w1, c)
     return P.done()
 
 

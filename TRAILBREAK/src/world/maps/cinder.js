@@ -97,7 +97,9 @@ const powder = (x, z) => 1.25 + 1.5 * smoothstep(0.4, 0.75, vnoise(x / 42, z / 4
 const moss = (x, z) => smoothstep(0.04, 0.26, fbm(x / 130, z / 130, 3, SEED + 61)) * smoothstep(560, 760, hyp(x - CONE.x, z - CONE.z)) * smoothstep(60, 110, nearFlow(x, z).d > 1e8 ? 200 : nearFlow(x, z).d);
 const tint = (x, z, layer, h, c) => {
   const v = 0.86 + 0.28 * vnoise(x / 22, z / 22, SEED + 30), r = hyp(x - CONE.x, z - CONE.z), red = smoothstep(210, 130, r) * (0.55 + 0.45 * vnoise(x / 17, z / 17, SEED + 31)) + CONES.reduce((k, m) => Math.max(k, smoothstep(m.r * 0.75, m.r * 0.3, hyp(x - m.x, z - m.z)) * 0.8), 0);
-  let k = layer === 'grass' ? [0.74, 0.8, 0.62] : layer === 'sand' ? [1, 0.98, 0.98] : [1, 0.97, 0.95];
+  // (moss on ash: a dark olive, thin and black between its cushions; lit as a meadow is it lay on the black land in lime-green pools)
+  const cushion = layer === 'grass' ? 0.55 + 0.75 * vnoise(x / 6.5, z / 6.5, SEED + 62) * (0.6 + 0.8 * vnoise(x / 31, z / 31, SEED + 63)) : 1;
+  let k = layer === 'grass' ? [0.32 * cushion, 0.33 * cushion, 0.22 * cushion] : layer === 'sand' ? [1, 0.98, 0.98] : [1, 0.97, 0.95];
   // (round the vents the ash is burnt red; on the hot ground the stone is bleached, and yellow with sulphur, and rust)
   if (layer !== 'grass') k = k.map((q, i) => lerp(q, q * [2.6, 1.25, 0.95][i], clamp(red, 0, 1)));
   const o = inHot(x, z); if (o < 1.3) {

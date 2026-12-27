@@ -319,6 +319,8 @@ export class WorldView {
       },
       setShadows: (on) => each((v) => { v.rocks.setShadows(on); v.roots?.setShadows(on); v.ledges?.setShadows(on); v.alcoves?.setShadows(on); v.pillars?.setShadows(on); }),
     };
+    /** The colour of a kind of ground as it is drawn at (x, z), or null (render/Effects.js: what the tyres throw is of it). */
+    this.earthAt = (s, x, z, out) => { for (const v of V) { const r = v.region; if (Math.abs(x - r.cx) <= r.half && Math.abs(z - r.cz) <= r.half) return v.terrain.earthAt(s, x - r.cx, z - r.cz, out); } return null; };
     this.ice = {
       /** The nearest lake's mirror drawn (on: 'ultra'), or none; what the ice gives back where there is nothing to look in is nothing (low graphics). */
       reflect: (gl, scene, camera, on, hide, around, shown = true) => { let done = false; each((v) => { if (!v.ice) return; v.ice.mesh.visible = shown; if (!shown || !on || done) v.ice.reflect(gl, scene, camera, false); else done = v.ice.reflect(gl, scene, camera, true, hide, around); }); return done; },

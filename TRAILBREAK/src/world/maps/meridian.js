@@ -265,7 +265,7 @@ export const MERIDIAN = stretch({
   blurb: 'Eight kilometres of tarmac country: a four-lane ring of twenty-one kilometres by the sea, behind a mountain and down a desert, and the fast small roads across the middle.',
   station: { x: T0.x, z: T0.z, name: 'Meridian Motors' }, vistaTown: 'Port Meridian', spawn: { x: T0.x + 8, z: T0.z + 26, yaw: -Math.PI / 2 }, dealer: 'Meridian Motors',
   baseHeight: meridianGround, roughOf: (h, x, z) => (arid(x, z) > 0.5 ? 0.08 : 0.16), tint, tintRange: 3, rockTint: true, snowLine: 455, snowLineAt: snowAt, roadSurface: SURFACE.ROAD,
-  mudFields: 0, mudTracks: 0, puddles: 0, rockFields: 0.06, looseRocks: 0, crossings: true, wornTracks: false, rockRelief: false, sandBed: true, deepBogs: null, boulderMax: 1800, farWoods: 0.4, trailWoods: false,
+  mudFields: 0, mudTracks: 0, puddles: 0, rockFields: 0.06, looseRocks: 0, crossings: true, wornTracks: false, rockRelief: false, sandBed: true, deepBogs: null, boulderMax: 1800, farWoods: 0.4, farPart: { at: arid, color: [0.5, 0.34, 0.2] }, trailWoods: false,
   sea: { level: SEA, sheet: true },
   river: { points: HALDEN, widthStart: 7, widthEnd: 24, depthStart: 0.7, depthEnd: 1.5, fords: [], cut: 1.2, minDrop: 0.004, bank: 0.16, valley: 40 },
   pads: { ...HIGHLAND.pads, villa: 11, station: 15, petrol: 24, diner: 16, observatory: 0, viewpoint: 15, pits: 0, stand: 0, startline: 0, lighthouse: 8, turbine: 5, harbour: 0, warehouse: 16 },

@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { WornTracks, GAUGE } from '../world/Worn.js';
 import { vnoise, hash2 } from '../world/Noise.js';
+import { HASH21 } from './ShaderHash.js';
 
 const ACROSS = 2.2;        // m either side of the wheel line a root is followed out to (it thins to nothing by then)
 const STEP = 0.14;         // m between a root's rings
@@ -23,10 +24,52 @@ const FAR = { ultra: 260, high: 220, medium: 160, low: 100 };   // m they are dr
 const BARK = [0.105, 0.08, 0.056], WOOD = [0.36, 0.25, 0.14], MOSS = [0.055, 0.07, 0.028];
 const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
+/**
+ * Bark and wood close to (the attribute bark: metres round it and along it, and how far it is rubbed through to the wood, 2 on a sawn end): the bark in
+ * long plates with furrows between them, the wood in its grain, split by the weather and brown with the mud the tyres carry on to it, an end in its rings.
+ * All worked out, no picture: a log a hand from the wheel was one smooth grey tube.
+ */
+function barkMaterial() {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+  m.customProgramCacheKey = () => 'bark';
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 bark;\nvarying vec3 vBark;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBark = bark;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vBark;
+${HASH21}
+float bn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x), mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y); }
+// how proud it stands (0 to 1) at q (m round, m along)
+float barkH(vec2 q) {
+  vec2 w = q + vec2(bn(q * vec2(7.0, 2.6)) - 0.5, bn(q * vec2(5.0, 3.1) + 9.0) - 0.5) * vec2(0.07, 0.2);
+  float a = abs(bn(vec2(w.x * 24.0, w.y * 2.6)) - 0.5) * 2.0, b = abs(bn(vec2(w.x * 57.0 + 7.0, w.y * 8.0)) - 0.5) * 2.0;
+  return smoothstep(0.02, 0.4, a) * (0.62 + 0.38 * smoothstep(0.0, 0.5, b));
+}
+float woodH(vec2 q) { float c = abs(bn(vec2(q.x * 46.0, q.y * 0.9)) - 0.5) * 2.0; return (0.6 * bn(vec2(q.x * 95.0, q.y * 2.4)) + 0.4 * bn(vec2(q.x * 230.0, q.y * 6.0))) * smoothstep(0.0, 0.1, c); }
+float endH(vec2 q) { float r = length(q) + 0.012 * bn(q * 14.0), a = atan(q.y, q.x); return (0.5 + 0.5 * sin(r * 620.0)) * (1.0 - 0.8 * (1.0 - smoothstep(0.0, 0.05, abs(bn(vec2(a * 2.2, r * 3.0)) - 0.5)))); }
+float gBarkD = 0.0;`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+{
+  float px = length(fwidth(vBark.xy)), nr = 1.0 - smoothstep(0.004, 0.02, px), nw = 1.0 - smoothstep(0.0015, 0.007, px), rub = min(vBark.z, 1.0);
+  if (vBark.z > 1.5) { float h = endH(vBark.xy); diffuseColor.rgb *= mix(1.0, 0.66 + 0.5 * h, nw); gBarkD = h * 0.0008 * nw; }
+  else {
+    float hb = nr > 0.0 ? barkH(vBark.xy) : 0.62, hw = nr > 0.0 ? woodH(vBark.xy) : 0.5;
+    diffuseColor.rgb *= mix(mix(1.0, 0.42 + 0.95 * hb, nr), mix(1.0, 0.62 + 0.75 * hw, nr), rub);
+    // (mud carried on to it: in the grain, and in smears along the way the wheels go)
+    float mud = smoothstep(0.0, 0.5, rub) * smoothstep(0.18, 0.66, bn(vBark.yx * vec2(3.1, 9.0)) * 0.65 + bn(vBark.xy * 21.0) * 0.35 + 0.18 * (1.0 - hw));
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.42, 0.36, 0.3), 0.85 * mud);
+    gBarkD = mix(hb * 0.009, hw * 0.0016, rub) * nr;
+  }
+}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+{ vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1); vec3 g = sign(det) * (dFdx(gBarkD) * r1 + dFdy(gBarkD) * r2); normal = normalize(abs(det) * normal - g); }`);
+  };
+  return m;
+}
+
 /** The roots of a map's rough tracks, into a group: world, the map's World (world/World.js) with its worn tracks. */
 export class Roots {
   constructor(world, group) {
-    const G = world.worn, cells = new Map(), cellAt = (x, z) => { const k = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`; let c = cells.get(k); if (!c) cells.set(k, (c = { pos: [], col: [], idx: [] })); return c; };
+    const G = world.worn, cells = new Map(), cellAt = (x, z) => { const k = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`; let c = cells.get(k); if (!c) cells.set(k, (c = { pos: [], col: [], idx: [], bark: [] })); return c; };
     const p = { x: 0, z: 0, dx: 0, dz: 0 }, ring = [];
     for (const L of G.lines) {
       if (!L.rough) continue;
@@ -58,19 +101,20 @@ export class Roots {
           }
           // a tube through each unbroken run of rings
           let run = [];
-          const flush = () => { if (run.length >= 2) { const m = run[run.length >> 1], c = cellAt(m.x, m.z); tube(run, c.pos, c.col, c.idx); } run = []; };
+          const flush = () => { if (run.length >= 2) { const m = run[run.length >> 1], c = cellAt(m.x, m.z); tube(run, c.pos, c.col, c.idx, c.bark); } run = []; };
           for (const q of ring) { if (q) run.push(q); else flush(); }
           flush();
         }
       }
     }
-    for (const o of world.logs || []) { const c = cellAt(o.x + o.dx * o.len / 2, o.z + o.dz * o.len / 2); log(o, c.pos, c.col, c.idx); }
-    this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+    for (const o of world.logs || []) { const c = cellAt(o.x + o.dx * o.len / 2, o.z + o.dz * o.len / 2); log(o, c.pos, c.col, c.idx, c.bark); }
+    this.mat = barkMaterial();
     this.meshes = []; this.far = FAR.high;
-    for (const { pos, col, idx } of cells.values()) {
+    for (const { pos, col, idx, bark } of cells.values()) {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      geo.setAttribute('bark', new THREE.Float32BufferAttribute(bark, 3));
       geo.setIndex(idx);
       geo.computeVertexNormals();
       geo.computeBoundingSphere();
@@ -103,7 +147,7 @@ export class Roots {
  * end, its cut ends pale; the bark furrowed, gone to pale wood under the wheels, mossy towards its ends.
  */
 const LOG_SIDES = 16;
-function log(o, pos, col, idx) {
+function log(o, pos, col, idx, bark) {
   const R = (k) => hash2(k, o.seed, 811), N = 22, base = pos.length / 3, tone = 0.8 + 0.4 * R(4), end = [], seed = o.seed;
   for (let k = 0; k <= N; k++) {
     const t = o.len * k / N, u = o.u0 + t, x = o.x + o.dx * t, z = o.z + o.dz * t, y = o.y + o.dy * t, rr = o.r0 + (o.r1 - o.r0) * k / N;
@@ -114,8 +158,10 @@ function log(o, pos, col, idx) {
     for (let j = 0; j < LOG_SIDES; j++) {
       const a = j / LOG_SIDES * Math.PI * 2, cs = Math.cos(a), sn = Math.sin(a), ridge = vnoise(j + seed, k * 0.5, 812), q = rr * (1 - 0.07 * ridge * (1 - worn));
       pos.push(x + ax * cs * q, y + sn * q, z + az * cs * q);
-      const up = Math.max(0, sn), t1 = tone * (0.6 + 0.4 * up) * (1.15 - 0.6 * ridge), rub = worn * sstep(0.35, 0.9, sn) * 0.9, green = moss * sstep(0.1, 0.8, sn) * 0.7;
+      const up = Math.max(0, sn), t1 = tone * (0.6 + 0.4 * up) * (1.15 - 0.6 * ridge), rub = worn * sstep(0.35, 0.9, sn) * 0.72, green = moss * sstep(0.1, 0.8, sn) * 0.7;
       for (let c = 0; c < 3; c++) col.push((BARK[c] * t1 * (1 - rub) + WOOD[c] * tone * rub) * (1 - green) + MOSS[c] * green);
+      // (round it the short way from its foot, both sides alike there, so that no seam shows)
+      bark.push(Math.abs(((j + LOG_SIDES / 4) % LOG_SIDES) / LOG_SIDES - 0.5) * Math.PI * 2 * rr + seed % 97, t + seed % 53, rub);
     }
   }
   for (let k = 0; k < N; k++) for (let j = 0; j < LOG_SIDES; j++) {
@@ -125,8 +171,8 @@ function log(o, pos, col, idx) {
   // (its ends: the sawn wood, corners of its own so its edge is sharp)
   for (const e of [0, 1]) {
     const from = base + (e ? N * LOG_SIDES : 0), at = pos.length / 3, [x, y, z] = end[e];
-    pos.push(x, y, z); for (let c = 0; c < 3; c++) col.push(WOOD[c] * 0.8 * tone);
-    for (let j = 0; j < LOG_SIDES; j++) { for (let c = 0; c < 3; c++) pos.push(pos[(from + j) * 3 + c]); for (let c = 0; c < 3; c++) col.push(WOOD[c] * tone * (0.9 + 0.2 * hash2(j, seed, 813))); }
+    pos.push(x, y, z); bark.push(0, 0, 2); for (let c = 0; c < 3; c++) col.push(WOOD[c] * 0.8 * tone);
+    for (let j = 0; j < LOG_SIDES; j++) { const an = j / LOG_SIDES * Math.PI * 2; bark.push(Math.cos(an) * end[e][3], Math.sin(an) * end[e][3], 2); for (let c = 0; c < 3; c++) pos.push(pos[(from + j) * 3 + c]); for (let c = 0; c < 3; c++) col.push(WOOD[c] * tone * (0.9 + 0.2 * hash2(j, seed, 813))); }
     for (let j = 0; j < LOG_SIDES; j++) { const a = at + 1 + j, b = at + 1 + (j + 1) % LOG_SIDES; if (e) idx.push(at, a, b); else idx.push(at, b, a); }
   }
 }
@@ -136,12 +182,13 @@ function log(o, pos, col, idx) {
  * bark ridged and furrowed along it (each corner drawn in a little, never out: its top no higher than the ground's
  * bump).
  */
-function tube(rings, pos, col, idx) {
-  const n = rings.length, base = pos.length / 3;
+function tube(rings, pos, col, idx, bark) {
+  const n = rings.length, base = pos.length / 3; let far = 0;
   for (let k = 0; k < n; k++) {
     const a = rings[Math.max(0, k - 1)], b = rings[Math.min(n - 1, k + 1)], q = rings[k];
     // (round the way along: one way across it level, the other up)
     let tx = b.x - a.x, ty = b.y - a.y, tz = b.z - a.z;
+    if (k) far += Math.hypot(q.x - a.x, q.z - a.z);
     const tl = Math.hypot(tx, ty, tz) || 1; tx /= tl; ty /= tl; tz /= tl;
     let nx = -tz, nz = tx;
     const nl = Math.hypot(nx, nz) || 1; nx /= nl; nz /= nl;
@@ -157,6 +204,7 @@ function tube(rings, pos, col, idx) {
       const up = Math.max(0, sn), k2 = q.tone * (0.62 + 0.38 * up) * (1.08 - 0.4 * ridge);
       const rub = q.worn * sstep(0.25, 0.85, sn) * 0.85, green = q.moss * sstep(0, 0.6, sn) * 0.6;
       for (let c = 0; c < 3; c++) col.push((BARK[c] * k2 * (1 - rub) + WOOD[c] * q.tone * rub) * (1 - green) + MOSS[c] * green);
+      bark.push(Math.abs(((j + SIDES / 4) % SIDES) / SIDES - 0.5) * Math.PI * 2 * q.r + q.c % 61, far, rub);
     }
   }
   for (let k = 0; k < n - 1; k++) {
