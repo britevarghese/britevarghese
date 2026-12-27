@@ -477,14 +477,14 @@ export class Renderer {
     const gap = (now - (this.lastRender ?? now)) / 1000;
     this.frameDt = Math.min(0.1, gap);
     if (gap > 0.25) this.camera.userData.cut = true;     // (after a long stall, such as a hidden tab: no motion to blur)
-    this.sky.update(this.frameDt);
+    this.sky.update(this.frozen ? 0 : this.frameDt);      // (ui/PhotoMode.js: the clouds stand still as well)
     this.lastRender = now;
     this.skyLight(now);
     this.sky.follow(this.camera);
     if (this.postOn) this.post.render(this.scene, this.camera, this.frameDt ?? 1 / 60, this.subject?.root);
     else { dropPicture(); this.renderer.render(this.scene, this.camera); }
     // mud on the camera's glass, over it all (render/Lens.js: the game says when there is any to see)
-    if (this.lensOn && this.lens) this.lens.draw(this.renderer, this.dayOn ||= new THREE.Color());
+    if (this.lensOn && this.lens && !this.frozen) this.lens.draw(this.renderer, this.dayOn ||= new THREE.Color());
     // a face of the world round the player's truck, for its reflections (after the frame: its shadows are drawn)
     if (this.probeOn && this.subject) {
       this.probe ||= new Probe();

@@ -285,7 +285,32 @@ Without the Blueprint: **New > Web Service** with this repository, branch `claud
 | Modes & races: party modes, checkpoint races, events | N | |
 | Pause, invite link, settings | Esc | Start |
 | Controls | F1 | |
+| Photo mode: the game stands still and the camera is yours ([more](#photo-mode-the-replay-and-the-ghost)) | F2 | |
+| Replay: the last two minutes from the cameras beside the track | F4 | |
 | Frame rate (how the game is running on this machine: frames a second, the longest wait for a frame and the late ones in the last ten seconds, the graphics level, what a frame draws, the maps still loading); also in the pause menu, and kept | F3 | |
+
+### Photo mode, the replay and the ghost
+
+**Photo mode** (F2, or the pause menu; `src/ui/PhotoMode.js`): the game stops where it is and the camera is yours. W S A D fly it, E and Q raise and
+lower it, Shift hurries, a drag turns it, the wheel zooms, H hides the panel, Enter takes the picture. On the panel: seven looks, the blur behind the
+car, how far off it is sharp (your car, or whatever you click), tilt, the hour of the day, headlights, light, contrast, colour, and five shapes (the
+screen, cinema, square, portrait, phone). The picture has nothing of the game's on it, is as sharp as your screen whatever the graphics level, and goes
+into Pictures > TRAILBREAK in the Windows app, into the downloads in a browser.
+
+The blur is a real lens's: the same moment drawn from up to 96 points of its opening, all turned to agree at the distance it is set to, and added up as
+light (`src/core/FreeCam.js`, `src/render/Darkroom.js`). So it is the same on Low as on Ultra and needs no more of the graphics card than the game
+does, only a second or two of holding still; the bar under the button shows how far it has come.
+
+**The replay** (F4, the pause menu, or after a race; `src/ui/Replay.js`): the last two minutes again, from cameras set out beside the way as television
+would (`src/game/Director.js`: on the bank of a bend, low by the wheels, a long lens from far off, over the trees, going on ahead; each tried first for
+whether it sees the car past the ground and the trunks), or from the car's own. Space stops it, the arrows go five seconds back or on, 1 2 3 are a
+quarter, half and full speed, C the next camera, F2 photographs the moment, and Save video plays from there into a file (Videos > TRAILBREAK). Friends'
+trucks, the people's, the police and the traffic are in it (`src/game/Recorder.js`: where everyone was, thirty times a second, in one ring of numbers
+made once); the animals and the people on foot stand as they are now.
+
+**The ghost** (`src/game/Ghost.js`, `src/render/GhostView.js`): in a race alone your quickest run so far goes along as a car of glass, the one it was
+driven in, and each checkpoint says how far ahead of it or behind you are. A run is kept in some 160 characters a second, the sixty latest races of them.
+Off in the pause menu (Ghost in races).
 
 **The map** (M, the MAP button, or a tap on the minimap) works like Forza's: drag to move about, the wheel, a pinch
 or + and - to zoom, the buttons to centre on your truck and to show or hide the events, beacons, places, trail names

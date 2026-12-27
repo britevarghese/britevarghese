@@ -108,6 +108,9 @@ export class Contacts {
     return true;
   }
 
+  /** Nothing scraping, no gravel under the tyres (the replay). */
+  still() { const t = this.ctx.currentTime; for (const L of [...Object.values(this.loops), this.roll]) if (L) { L.g.gain.setTargetAtTime(0, t, 0.05); L.is = 0; } }
+
   /**
    * A frame of a truck's contacts (v.touch, and start it again). side(x, z): how far to the right of us a point of the truck is
    * (-1 to 1); crunch: how much gravel its tyres roll over (0 to 1), speed m/s.

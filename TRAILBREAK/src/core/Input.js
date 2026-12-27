@@ -5,14 +5,14 @@
 // in/out, R recover, Backspace station, C camera, Z look back (while held),
 // H lights, M map, P tyre pressure, U garage, T call friends for a tow, Y fit the spare, K recovery boards, J events,
 // Enter chat, Esc pause,
-// F1 help, V voice chat (join; mute; or hold to talk), N the modes and races.
+// F1 help, F2 photo mode, F4 replay, V voice chat (join; mute; or hold to talk), N the modes and races.
 
 const KEY_ACTIONS = {
   KeyL: 'range', Digit4: '4wd', Numpad4: '4wd', KeyX: 'locks', KeyB: 'sway', KeyG: 'gearMode',
   ShiftLeft: 'shiftUp', ShiftRight: 'shiftUp', ControlLeft: 'shiftDown', ControlRight: 'shiftDown',
   KeyF: 'hook', KeyR: 'recover', Backspace: 'respawn', KeyC: 'camera', KeyH: 'lights', KeyM: 'map',
   Enter: 'chat', Escape: 'pause', F1: 'help', Slash: 'help', KeyP: 'air', KeyU: 'garage', KeyT: 'tow', KeyY: 'spare', KeyK: 'boards', KeyJ: 'event',
-  KeyV: 'voice', KeyN: 'modes', F3: 'perf',
+  KeyV: 'voice', KeyN: 'modes', F2: 'photo', F3: 'perf', F4: 'replay',
 };
 const WHEEL_RX = /wheel|racing|driving force|\bG2[5-9]\b|\bG9[0-9]{2}\b|DFGT|momo|thrustmaster|\bT1[5-9]0\b|\bT2[0-9]{2}\b|\bT3[0-9]{2}\b|\bTMX\b|T-GT|fanatec|\bCSL\b|clubsport|podium|moza|simucube|simagic|\bPXN\b|cammus|nitho|steering/i;
 
@@ -78,7 +78,7 @@ export class Input {
     // (let go of anywhere is let go of: W held as the chat opened and released over its line stayed down, and the truck drove itself)
     if (!isDown) this.down.delete(e.code);
     if ((tag === 'INPUT' || tag === 'TEXTAREA') && e.code !== 'Escape' && e.code !== 'Enter') return;
-    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Backspace', 'F1', 'F3', 'Tab', 'Slash'].includes(e.code) && tag !== 'INPUT' && !this.onPage(e)) e.preventDefault();
+    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Backspace', 'F1', 'F2', 'F3', 'F4', 'Tab', 'Slash'].includes(e.code) && tag !== 'INPUT' && !this.onPage(e)) e.preventDefault();
     if (isDown) {
       if (!this.down.has(e.code) && KEY_ACTIONS[e.code]) this.pressed.add(KEY_ACTIONS[e.code]);
       this.down.add(e.code);

@@ -67,6 +67,7 @@
     <symbol id="i-360" viewBox="0 0 24 24"><path fill="currentColor" d="M12 7C6.48 7 2 9.24 2 12c0 2.24 2.94 4.13 7 4.77V20l4-4-4-4v2.73c-3.15-.56-5-1.9-5-2.73 0-1.06 3.04-3 8-3s8 1.94 8 3c0 .73-1.46 1.89-4 2.53v2.05c3.53-.77 6-2.53 6-4.58 0-2.76-4.48-5-10-5z"/></symbol>
     <symbol id="i-zoomin" viewBox="0 0 24 24"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14zm2.5-4h-2v2H9v-2H7V9h2V7h1v2h2v1z"/></symbol>
     <symbol id="i-zoomout" viewBox="0 0 24 24"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14zM7 9h5v1H7z"/></symbol>
+    <symbol id="i-film" viewBox="0 0 24 24"><path fill="currentColor" d="M4 6h10a2 2 0 0 1 2 2v2.4l4-2.4a.7.7 0 0 1 1 .6v6.8a.7.7 0 0 1-1 .6l-4-2.4V16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/></symbol>
     <symbol id="i-camera" viewBox="0 0 24 24"><circle cx="12" cy="13" r="3.2" fill="currentColor"/><path fill="currentColor" d="M9 2 7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z"/></symbol>
     <symbol id="i-chev" viewBox="0 0 24 24"><path fill="currentColor" d="M8.59 16.59 13.17 12 8.59 7.41 10 6l6 6-6 6z"/></symbol>
     <symbol id="i-chevl" viewBox="0 0 24 24"><path fill="currentColor" d="M15.41 16.59 10.83 12l4.58-4.59L14 6l-6 6 6 6z"/></symbol>
@@ -293,6 +294,7 @@
             <label><input id="opt-assist" type="checkbox" checked> Steering assist</label>
             <label title="Gamepad rumble and phone vibration, and the picture trembling a little over rough ground (never from the driver's seat)"><input id="opt-rumble" type="checkbox" checked> Vibration</label>
             <label title="Mud and water the tyres throw hit the camera, round the edges of the picture"><input id="opt-lens" type="checkbox" checked> Mud and water on the screen</label>
+            <label title="In a race alone, your own best run goes along as a pale car: see where you win time and where you lose it"><input id="opt-ghost" type="checkbox" checked> Ghost in races</label>
             <span id="highway-row" class="hidden"><label title="Other cars on the highways"><input id="opt-traffic" type="checkbox"> Traffic</label><label title="Patrol cars that come after you for speeding"><input id="opt-police" type="checkbox"> Police</label></span>
             <label title="The people at the camps and villages think for themselves (a small language model on this computer): what they say is shown over their heads"><input id="opt-folk" type="checkbox" checked> People's talk</label>
             <label title="The animals of the rainforest think for themselves (a small language model of their own, on this computer): what they are thinking is shown over their heads"><input id="opt-wild" type="checkbox" checked>Animals' thoughts</label>
@@ -333,6 +335,8 @@
           <div class="pa-grid">
             <button id="menu-garage"><svg class="ic"><use href="#i-car"/></svg>Garage</button>
             <button id="menu-events"><svg class="ic"><use href="#i-flag"/></svg>Races &amp; modes</button>
+            <button id="menu-replay" title="The last two minutes again, from the cameras beside the track (F4)"><svg class="ic"><use href="#i-loop"/></svg>Replay</button>
+            <button id="menu-photo" title="Stop the moment, fly the camera round it and save a picture (F2)"><svg class="ic"><use href="#i-camera"/></svg>Photo mode</button>
             <button id="menu-build"><svg class="ic"><use href="#i-map"/></svg>Map builder</button>
             <button id="menu-dealer"><svg class="ic"><use href="#i-cart"/></svg>Vehicle dealer</button>
             <button id="respawn"><svg class="ic"><use href="#i-home"/></svg>Return to station</button>
@@ -482,6 +486,8 @@
           <dt>N</dt><dd>Modes &amp; races: party modes, checkpoint races, events, deliveries</dd>
           <dt>Enter</dt><dd>Chat (or the chat button): quick phrases, history</dd>
           <dt>V</dt><dd>Voice chat: join, then mute and unmute (push to talk: hold it)</dd>
+          <dt>F2</dt><dd>Photo mode: stop the moment, fly the camera, blur the background, change the light, save the picture</dd>
+          <dt>F4</dt><dd>Replay: the last two minutes from the cameras beside the track, slowed down, photographed or saved as a video</dd>
           <dt>F3</dt><dd>Frame rate: how the game is running on this machine</dd>
           <dt>Esc</dt><dd>Pause, invite link, settings</dd>
         </dl>

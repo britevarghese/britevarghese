@@ -8,6 +8,7 @@ import { racesFor } from './Races.js';
 import { modesFor, ZoneRun, HillRun, HOLD, guideOf, arrowTo } from './Modes.js';
 import { customRace } from './Props.js';
 import { money } from './Career.js';
+import { Ghosts, Tape, unpack, at as ghostAt, gap, gapText } from './Ghost.js';
 import { escapeHtml } from '../ui/HUD.js';
 import { modePic } from './ModePics.js';
 
@@ -41,6 +42,8 @@ export class EventPlay {
     this.grids = new Map();
     this.simT = 0;
     this.run = null;               // our EventRun
+    this.ghosts = new Ghosts(game.career?.storage);   // our best runs, to race against (game/Ghost.js), the one out now and this run's own tape
+    this.ghost = null; this.tape = null;
     this.race = null;              // the room's race: { id, at (server ms), racers: [{ id, name }], times: Map(id -> s | null) }
     this.hold = false;             // lined up: the truck stays on its brakes
     this.giveUpT = 0;
@@ -52,7 +55,7 @@ export class EventPlay {
     const tap = (el, fn) => el?.addEventListener('click', (e) => { e.preventDefault(); e.currentTarget.blur(); fn(); this.g.renderer.renderer.domElement.focus(); });
     tap(this.panel.restart, () => this.restart());
     tap(this.panel.leave, () => this.leave());
-    this.panel.result?.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) this.closeResult(); else if (e.target.closest('[data-again]')) this.again(); });
+    this.panel.result?.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) this.closeResult(); else if (e.target.closest('[data-again]')) this.again(); else if (e.target.closest('[data-replay]')) { this.closeResult(); this.g.replay.enter(Infinity); } });
   }
 
   /** The clock events run on: the game's own (simulated) time, so a slow frame doesn't add to a run's time. */
@@ -172,10 +175,21 @@ export class EventPlay {
     this.lastEvent = e;
     this.hold = true;
     this.lastCount = null;
+    this.callGhost(this.run instanceof EventRun && !(this.run instanceof ZoneRun) && !(this.run instanceof HillRun) ? e : null);
     this.airFor(e); this.gearFor(e);
     this.giveUpT = 0;
     this.g.course?.setActive(e, 0);
   }
+
+  // ---------------------------------------------------------------- the ghost
+  /** Our best run of this race so far comes along (alone, and unless switched off), and this one is taped; e null: neither. */
+  callGhost(e) {
+    const G = e && !this.inRace && this.g.settings.ghost !== false ? this.ghosts.best(e.key || e.id) : null; this.tape = e && !this.inRace ? new Tape() : null; this.gapNow = null; this.ghost = null; this.g.ghostView?.show(null);
+    if (G) try { this.ghost = { ...G, path: unpack(G), s: {} }; this.g.dressGhost(G); } catch (err) { console.warn('ghost', err); this.ghost = null; }
+  }
+  /** Where they both are now, t s from the start. */
+  runGhost(t) { const v = this.g.vehicle; if (t >= 0) this.tape?.add(t, v.pos, v.quat); if (this.ghost) this.g.ghostView?.show(ghostAt(this.ghost.path, Math.max(0, t), this.ghost.s), this.g.renderer.camera.position); }
+  dropGhost() { this.ghost = this.tape = this.gapNow = null; this.g.ghostView?.show(null); }
 
   // ---------------------------------------------------------------- a truck fit for the race
   /** How our truck stands for a race (game/Kits.js), or null. */
@@ -256,7 +270,7 @@ export class EventPlay {
     if (!run || this.inRace) return false;
     const e = run.event;
     run.phase = 'out';
-    this.run = null;
+    this.run = null; this.dropGhost();
     this.lineUp(e, 0);
     this.startRun(e, this.now + COUNTDOWN + 0.6);
     this.g.hud.hint('Restarted', 1.2);
@@ -292,7 +306,7 @@ export class EventPlay {
     if (this.inRace) this.g.net.send({ t: 'ev', k: 'done', time: null });
     this.g.hud.toast(why, false, 4);
     this.g.course?.setActive(null);
-    this.run = null;
+    this.run = null; this.dropGhost();
   }
 
   // ---------------------------------------------------------------- each frame
@@ -314,6 +328,7 @@ export class EventPlay {
     if (this.resultT > 0 && (this.resultT -= dt) <= 0) this.closeResult();
     if (run) {
       const r = run.update(this.runNow, v.pos, knock, run instanceof HillRun ? this.othersAt() : strike);
+      this.runGhost(this.runNow - run.startAt);
       if (run.phase === 'countdown') {
         const left = run.countdown(this.runNow);
         const n = Math.ceil(left);
@@ -323,6 +338,7 @@ export class EventPlay {
         this.goT = 0.9;
         g.audio.beep?.(1320, 0.45);
       }
+      if (r === 'gate' || r === 'finish') { const d = gap(this.ghost, run.splits.length - 1, run.time); this.gapNow = d; if (d !== null && r === 'gate') g.hud.hint(`${gapText(d)} ${d < 0 ? 'ahead of' : 'behind'} your best run`, 1.8); }
       if (r === 'gate') { g.audio.beep?.(990, 0.1, 0.08); g.course?.setActive(run.event, run.gate); }
       else if (r === 'touch') { g.hud.hint(`${run.event.touch === 'hard' ? 'Hard knock' : 'Touched'}: +${touchPenalty(run.event)} s`, 1.5); g.audio.bang?.(0.4, false); }
       else if (r === 'finish') this.finished();
@@ -360,7 +376,7 @@ export class EventPlay {
       const e = run.event, n = e.gates.length, laps = e.laps || 1;
       set(P.name, e.name + (this.inRace ? ` · ${this.race.racers.length} trucks` : ''));
       const best = this.g.career?.best(e.key || e.id);
-      set(P.best, best ? `BEST ${clock(best.time)}` : `GOLD ${clock(e.par.gold)}`);
+      const d = this.gapNow; set(P.best, Number.isFinite(d) ? `${gapText(d)} TO YOUR BEST` : best ? `BEST ${clock(best.time)}` : `GOLD ${clock(e.par.gold)}`); P.best?.classList.toggle('ahead', Number.isFinite(d) && d < 0); P.best?.classList.toggle('behind', Number.isFinite(d) && d >= 0);
       P.el.classList.toggle('danger', run instanceof ZoneRun && run.outside && run.phase === 'running');
       if (run instanceof ZoneRun || run instanceof HillRun) {
         this.drawMode(run);
@@ -431,6 +447,9 @@ export class EventPlay {
     const medal = lost ? null : medalFor(e, time), before = g.career?.best(e.key || e.id);
     const prize = runPrize(e, medal, before?.medal);
     const pb = !lost && (!before || (e.higher ? time > before.time : time < before.time));
+    // (the quickest run there is a tape of is the ghost: one from before there were any is raced from the next on)
+    if (this.tape && !(run instanceof ZoneRun) && !(run instanceof HillRun)) this.ghosts.keep(e.key || e.id, { time, truck: g.truckId, cfg: g.build || '', splits: run.splits, tape: this.tape });
+    this.dropGhost();
     if (g.career) {
       if (prize.medal) g.career.add(prize.medal, `${MEDAL_NAME[medal]}: ${e.name}`);
       g.career.add(prize.finish, `Finished the ${e.name}`);
@@ -459,7 +478,7 @@ export class EventPlay {
       <div class="ev-r-pb">${pb ? (before ? `Personal best! (was ${fmt(before.time)})` : e.mode ? 'Your first go at it' : 'Your first time on this course') : before ? `Your best: ${fmt(before.time)}` : ''}</div>` : ''}
       ${lines.length ? `<div class="ev-r-prize">${lines.join(' · ')}</div>` : ''}
       ${rows}
-      <div class="ev-r-actions"><button data-again class="primary">Again (J)</button><button data-close class="ghost">Close</button></div>`;
+      <div class="ev-r-actions"><button data-again class="primary">Again (J)</button>${this.g.film?.length > 8 ? '<button data-replay class="ghost">Replay</button>' : ''}<button data-close class="ghost">Close</button></div>`;
     el.classList.remove('hidden');
     this.g.hud.clearHint?.();
     this.resultT = table ? 20 : 14;

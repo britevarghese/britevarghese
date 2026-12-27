@@ -312,6 +312,16 @@ ipcMain.on('keep-saves', (e, s) => {
   if (text.length > 20e6) return;
   try { fs.writeFileSync(`${f}.new`, text); if (fs.existsSync(f)) fs.renameSync(f, `${f}.old`); fs.renameSync(`${f}.new`, f); } catch (err) { console.warn('saves', err); }
 });
+// a picture from photo mode into Pictures > TRAILBREAK, a video of the replay into Videos > TRAILBREAK: known by its first bytes, under the name the
+// game gives it and nothing of a path in that, and never over a file that is there
+const MEDIA = [['jpg', 'pictures', 'Pictures', (d) => d[0] === 0xff && d[1] === 0xd8], ['mp4', 'videos', 'Videos', (d) => d.toString('latin1', 4, 8) === 'ftyp'], ['webm', 'videos', 'Videos', (d) => d.readUInt32BE(0) === 0x1a45dfa3]];
+ipcMain.handle('save-media', async (e, name, bytes) => {
+  if (!fromOwnGame(e) || !(bytes instanceof Uint8Array) || bytes.length < 12 || bytes.length > 1e9) return null;
+  const data = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length), file = path.basename(String(name)).replace(/[^\w.-]+/g, '-').slice(-120), kind = MEDIA.find(([ext, , , is]) => new RegExp(`^\\w.*\\.${ext}$`, 'i').test(file) && is(data));
+  if (!kind) return null;
+  const dir = path.join(app.getPath(kind[1]), 'TRAILBREAK');
+  try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, file), data, { flag: 'wx' }); return `${kind[2]} > TRAILBREAK > ${file}`; } catch (err) { console.warn('media', err); return null; }
+});
 ipcMain.on('invite-base', (e) => { e.returnValue = networkState().inviteBase; });
 // the game's own Esc menu hosts for the network, or stops; its lobby opens the "Join a game" window (this PC's game only)
 ipcMain.handle('set-hosting', async (e, on) => {

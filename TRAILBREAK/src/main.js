@@ -650,6 +650,8 @@ function wireMenus(game, net) {
   $('opt-traffic').onchange = () => { s.traffic = $('opt-traffic').checked; save(); }; $('opt-police').onchange = () => { s.police = $('opt-police').checked; if (!s.police) game.highways?.pursuit.clear(); save(); };
   $('opt-wild').onchange = () => { s.wildTalk = $('opt-wild').checked; if (game.wildlife) game.wildlife.talk = s.wildTalk; save(); };
   $('opt-folk').onchange = () => { s.folkTalk = $('opt-folk').checked; if (game.people) game.people.talk = s.folkTalk; save(); };
+  $('opt-ghost').checked = s.ghost !== false;
+  $('opt-ghost').onchange = () => { s.ghost = $('opt-ghost').checked; save(); };
   $('opt-lens').checked = s.lensMud !== false;
   $('opt-lens').onchange = () => { s.lensMud = $('opt-lens').checked; save(); };
   $('opt-rumble').checked = s.rumble;
@@ -719,6 +721,8 @@ function wireMenus(game, net) {
   $('menu-garage').onclick = () => game.openGarage();
   $('menu-dealer').onclick = () => game.openDealer();
   $('menu-events').onclick = () => game.openEvents();
+  $('menu-replay').onclick = () => { game.togglePause(false); if (!game.replay.enter()) game.hud.hint('Nothing to replay yet: drive a little first', 2.5); };
+  $('menu-photo').onclick = () => { game.togglePause(false); game.photo.enter(); };
   $('menu-build').onclick = () => { game.togglePause(false); game.builder.open(); };
   const help = (on) => { $('help').classList.toggle('hidden', !on); if (on) $('close-help').focus({ preventScroll: true }); else { game.pageShut(); if (game.paused) $('show-help').focus({ preventScroll: true }); else game.renderer.renderer.domElement.focus(); } };
   $('show-help').onclick = () => help(true);

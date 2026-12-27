@@ -37,8 +37,12 @@ import { guideOf } from '../game/Modes.js';
 import { RouteLine } from '../render/RouteLine.js';
 import { WorldMap, keyOf } from '../ui/WorldMap.js';
 import { Vista } from '../ui/Vista.js';
+import { PhotoMode } from '../ui/PhotoMode.js';
+import { Replay } from '../ui/Replay.js';
+import { Recorder } from '../game/Recorder.js';
 import { Chat, bubbleCanvas } from '../ui/Chat.js';
 import { ModeView } from '../render/ModeView.js';
+import { GhostView, shapeOf } from '../render/GhostView.js';
 import { Lightning } from '../render/Lightning.js';
 import { tideAt } from '../world/Tide.js';
 import { windowGlow } from '../render/Builder.js';
@@ -166,8 +170,11 @@ export class Game {
     };
     this.cam = new CameraRig(this.renderer.camera, this.world);
     this.vista = new Vista(this);
+    this.photo = new PhotoMode(this);
+    // (the last two minutes, kept for the replay: ui/Replay.js; and a highway's traffic)
+    this.film = new Recorder(); this.replay = new Replay(this);
     // (a highway map's traffic and police: core/Highways.js)
-    this.highways = Highways.of(this, modelFor);
+    this.highways = Highways.of(this, modelFor); this.roadFilm = this.highways ? new Recorder({ slots: 16, own: false }) : null;
     if (this.career) {
       this.career.onChange = (amount, why) => this.hud.money(this.career.money, amount, why);
       this.hud.money(this.career.money);
@@ -224,7 +231,7 @@ export class Game {
     this.delivery = new Delivery(this);
     if (this.lent) setTimeout(() => this.sayLent(), 5000);
     this.course = new EventCourse(this.scene, this.world, this.events.events);
-    this.modeView = new ModeView(this.scene, this.world);
+    this.modeView = new ModeView(this.scene, this.world); this.ghostView = new GhostView(this.scene);
     // (the recovery boards, when they are down: K)
     this.boardsView = new BoardsView(this.scene); this.boards = null;
     this.anchorView = new AnchorView(this.scene); this.anchor = null;
@@ -1158,6 +1165,8 @@ export class Game {
     if (I.consume('map')) this.toggleMap();
     if (I.consume('modes')) this.openEvents();
     if (I.consume('help')) this.onHelp?.();
+    if (I.consume('photo') && this.photo.enter()) { I.pressed.clear(); return; }
+    if (I.consume('replay')) { if (this.replay.enter()) { I.pressed.clear(); return; } if (this.film.length <= 4) this.hud.hint('Nothing to replay yet: drive a little first', 2.5); }
     if (I.consume('camera')) this.hud.hint(`Camera: ${this.cam.next()}`, 1.2);
     if (I.consume('lights')) { this.lightsOn = !this.lightsOn; this.hud.hint(this.lightsOn ? 'Headlights on' : 'Headlights off', 1.2); }
     if (I.consume('range')) {
@@ -2093,6 +2102,9 @@ export class Game {
       setHurry(!!this.pendingTravel || (this.world.unbuiltWithin?.(v.pos.x, v.pos.z) ?? Infinity) < 1000);
     }
     const ctrl = I.update(dt);
+    // (the picture being taken: the game stands still, the camera is the player's: ui/PhotoMode.js)
+    if (this.photo.on) { this.photo.frame(dt, ctrl); I.endFrame(); return; }
+    if (this.replay.on) { this.replay.frame(dt, ctrl); I.endFrame(); return; }
     // (at a viewpoint J is for the view: before anything else hears of it)
     if (!this.paused && !this.pageOpen && !this.mapOpen && !this.building && !this.chatOpen) this.vista.update(dt, ctrl); else if (this.vista.on) this.vista.leave();
     this.actions();
@@ -2229,21 +2241,10 @@ export class Game {
     { const g = v.dt.gear, back = g < 0; m.pedals = Object.assign(m.pedals || {}, { gas: back ? ctrl.brake || 0 : ctrl.throttle || 0, brake: back ? ctrl.throttle || 0 : ctrl.brake || 0, gear: v.dt.manual ? g : Math.sign(g) }); }
     m.updateWheels([0, 1, 2, 3].map((i) => v.wheelState(i)), dt);
     m.flexTyres(v.wheels, dt);
-    const night = this.renderer.night;
-    windowGlow(this.renderer.dark || 0);                             // (the villages' lit windows)
-    const lights = this.lightsOn || night;
-    m.setLights(lights);
+    const lights = this.lampsOn();
     m.setBrake(v.pedalBrake > 0.1);
     this.hotBrakes(dt, m);
     m.setReverse(v.dt.gear < 0);
-    this.heads.forEach((h, i) => { h.intensity = lights && v.damage.lights[i] ? 150 : 0; });
-    this.farBeam.intensity = lights ? 115 * ((v.damage.lights[0] ? 1 : 0) + (v.damage.lights[1] ? 1 : 0)) : 0;
-    // (the road paint shining back in them)
-    this.farBeam.getWorldPosition(this._retroP ||= new THREE.Vector3());
-    retroLights(this._retroP, (this._retroD ||= new THREE.Vector3()).set(v.fwd.x, 0, v.fwd.z).normalize(), this.farBeam.intensity / 230 * 2.5);
-    if (this.barLight) this.barLight.intensity = lights ? 160 : 0;
-    // (what flies through their light catches it)
-    { const n = lights ? (v.damage.lights[0] ? 1 : 0) + (v.damage.lights[1] ? 1 : 0) : 0; this.effects.setLamp(this._retroP, this._retroD, n * 1.1); }
     this.effects.setShade(this.renderer.renderer.shadowMap.enabled ? this.renderer.sun : null);
     this.lightAir(lights);
     // (the open world: the mud and dust the tyres throw up, and leave on the paint and the tyres, the colour of the
@@ -2326,18 +2327,7 @@ export class Game {
     // (a custom race's own arches show while it is run: the builder's markers step aside)
     this.builder.view.setMarkersVisible(!(this.events.run?.event.custom && this.events.run.phase !== 'finished'));
     const camPos = this.renderer.camera.position;
-    beginTerrainFrame(this.terrain.budget > 100 ? 1e6 : 4);       // (the ground built a few ms a frame, render/Terrain.js; all there is round the start before the game shows, main.js)
-    this.terrain.update(camPos, this.renderer.camera.getWorldDirection(this._viewDir || (this._viewDir = new THREE.Vector3())));
-    seeThrough(camPos, this.cam.look, !this.building && this.cam.orbit ? 1 : 0);
-    this.vegetation.update(this.renderer.camera, dt);
-    this.rocks.update(this.renderer.camera);
-    this.grass.update(this.renderer.camera, dt, this.grassPush());
-    this.tea?.update(this.renderer.camera);
-    this.water.update(this.renderer.camera, dt, this.renderer.sky.state.horizon);
-    this.landmarks.update(this.renderer.camera, dt);
-    if (!this.world.view) this.breakView.yard.update(this.renderer.camera.position);
-    yardQuality(this.renderer.quality);
-    { const dark = this.renderer.dark || 0; this.lampT = (this.lampT || 0) + dt; this.lamps.update(this.renderer.camera.position, (x, z, r, out) => this.landmarks.glowsNear(x, z, r, out), dark, burn(this.lampT, dark, this.rainK), this.lampT, dt); }
+    this.drawLand(dt);
     this.updatePeople(dt); this.updateWild(dt);
     this.course.update(dt);
     this.modeView.update(this.events.run, v.pos, dt);
@@ -2454,14 +2444,78 @@ export class Game {
       m.mirrors.update(this.renderer.renderer, this.scene, this.renderer.camera, atLeast(q, 'high') ? 1 : q === 'medium' || (this.cam.mode === 'cab' && !this.cam.back) ? 2 : 0, [...(this.grass.meshes || [this.grass.mesh]), this.tea?.mesh].filter(Boolean),
         (on) => { this.vegetation.cardsOnly?.(on); if (on) this.vegetation.mirrored?.(); }, { copied: !this.renderer.postOn, far: q === 'low' ? 450 : 800, car: (part) => m.inMirror(part) });
     }
-    // (a frozen lake: its picture from under the ice on 'ultra', what the last picture shows on 'medium' and 'high', nothing on 'low')
-    if (!this.noRender && !this.covered) this.world.view?.ice?.reflect(this.renderer.renderer, this.scene, this.renderer.camera, q === 'ultra', [...(this.grass.meshes || [this.grass.mesh]), this.tea?.mesh].filter(Boolean),
-      (on) => { this.vegetation.cardsOnly?.(on); if (on) this.vegetation.mirrored?.(); }, this.renderer.postOn);
+    this.reflect(q);
     // (the tyres' tracks drawn into their picture before the frame that shows them)
     this.tracks?.draw(this.renderer.renderer);
     if (!this.noRender && !this.holds()) { this.report.gpuStart(); this.timed('drawing (processor)', () => this.renderer.render()); this.report.gpuEnd(); }
     this.perf(dt);
+    this.keepFilm(dt);
     I.endFrame();
+  }
+
+  /** This moment on the replay's film (game/Recorder.js): our truck, those near it, and the traffic. */
+  keepFilm(dt) {
+    const F = this.film, v = this.vehicle, p = v.pos, near = (q) => Math.hypot(q.x - p.x, q.z - p.z) < 260, wheels = (b) => [0, 1, 2, 3].map((i) => b.wheelState(i));
+    const kept = F.tick(dt, () => {
+      const L = [{ id: 'me', model: this.model, spec: this.spec, pos: p, quat: v.quat, wh: wheels(v), thr: v.dt.throttle, rpm: v.dt.rpm, lit: this.lightsOn || this.renderer.night, brake: v.pedalBrake > 0.1, back: v.dt.gear < 0, speed: v.speed }];
+      for (const r of this.remotes.values()) { const s = r.state, root = r.model.root; if (s && root.visible && near(root.position)) L.push({ id: `r${r.id}`, model: r.model, spec: r.spec, pos: root.position, quat: root.quaternion, wh: s.wh, thr: s.thr, rpm: s.rpm, lit: s.lights, brake: s.brk, speed: Math.hypot(s.vel[0], s.vel[2]) }); }
+      for (const r of this.rides?.all || []) { const rv = this.rideViews.get(r.id); if (rv?.model.root.visible && near(rv.model.root.position)) L.push({ id: `p${r.id}`, model: rv.model, spec: r.spec, pos: r.v.pos, quat: r.v.quat, wh: r.wh || wheels(r.v), thr: r.rider ? r.ctrl?.throttle : 0, rpm: r.rider ? r.rpm : 0, lit: !!r.rider && (this.lightsOn || this.renderer.night), brake: r.ctrl?.brake > 0.1, speed: r.speed }); }
+      for (const u of this.highways?.pursuit.units || []) { const V = this.highways.views.get(u.id); if (V?.model.root.visible && near(u)) L.push({ id: `u${u.id}`, model: V.model, spec: u.spec, pos: u.v.pos, quat: u.v.quat, wh: wheels(u.v), thr: u.ctrl.throttle, rpm: u.v.dt.rpm, lit: this.lightsOn || this.renderer.night, speed: u.v.speed }); }
+      return L;
+    });
+    if (!this.roadFilm) return;
+    if (kept && F.count === 1) this.roadFilm.clear();
+    this.roadFilm.tick(dt, () => (this.highways.traffic?.cars || []).filter(near).slice(0, 16).map((c) => ({ id: c.id ?? c, model: c, pos: c.pos, quat: c.quat, brake: c.brake > 0.1 })));
+  }
+
+  /** The truck's own lamps, and the villages' windows, by the hour and the switch (H): whether they are lit. */
+  lampsOn() {
+    const m = this.model, v = this.vehicle;
+    const night = this.renderer.night;
+    windowGlow(this.renderer.dark || 0);                             // (the villages' lit windows)
+    const lights = this.lightsOn || night;
+    m.setLights(lights);
+    this.heads.forEach((h, i) => { h.intensity = lights && v.damage.lights[i] ? 150 : 0; });
+    this.farBeam.intensity = lights ? 115 * ((v.damage.lights[0] ? 1 : 0) + (v.damage.lights[1] ? 1 : 0)) : 0;
+    // (the road paint shining back in them)
+    this.farBeam.getWorldPosition(this._retroP ||= new THREE.Vector3());
+    retroLights(this._retroP, (this._retroD ||= new THREE.Vector3()).set(v.fwd.x, 0, v.fwd.z).normalize(), this.farBeam.intensity / 230 * 2.5);
+    if (this.barLight) this.barLight.intensity = lights ? 160 : 0;
+    // (what flies through their light catches it)
+    { const n = lights ? (v.damage.lights[0] ? 1 : 0) + (v.damage.lights[1] ? 1 : 0) : 0; this.effects.setLamp(this._retroP, this._retroD, n * 1.1); }
+    return lights;
+  }
+
+  /** The land and what stands on it, as the camera sees it from where it is now; dt s on (0: as it stands), ms: the time there is for building ground. */
+  drawLand(dt, ms = 4) {
+    const camPos = this.renderer.camera.position;
+    beginTerrainFrame(this.terrain.budget > 100 ? 1e6 : ms);       // (the ground built a few ms a frame, render/Terrain.js; all there is round the start before the game shows, main.js)
+    this.terrain.update(camPos, this.renderer.camera.getWorldDirection(this._viewDir || (this._viewDir = new THREE.Vector3())));
+    seeThrough(camPos, this.cam.look, !this.building && !this.photo.on && this.cam.orbit ? 1 : 0);
+    this.vegetation.update(this.renderer.camera, dt);
+    this.rocks.update(this.renderer.camera);
+    this.grass.update(this.renderer.camera, dt, this.grassPush());
+    this.tea?.update(this.renderer.camera);
+    this.water.update(this.renderer.camera, dt, this.renderer.sky.state.horizon);
+    this.landmarks.update(this.renderer.camera, dt);
+    if (!this.world.view) this.breakView.yard.update(this.renderer.camera.position);
+    yardQuality(this.renderer.quality);
+    { const dark = this.renderer.dark || 0; this.lampT = (this.lampT || 0) + dt; this.lamps.update(this.renderer.camera.position, (x, z, r, out) => this.landmarks.glowsNear(x, z, r, out), dark, burn(this.lampT, dark, this.rainK), this.lampT, dt); }
+  }
+
+  /** What mirrors the world: the ice of a lake (q: the graphics level drawn). */
+  reflect(q = this.renderer.quality || this.quality()) {
+    // (a frozen lake: its picture from under the ice on 'ultra', what the last picture shows on 'medium' and 'high', nothing on 'low')
+    if (!this.noRender && !this.covered) this.world.view?.ice?.reflect(this.renderer.renderer, this.scene, this.renderer.camera, q === 'ultra', [...(this.grass.meshes || [this.grass.mesh]), this.tea?.mesh].filter(Boolean),
+      (on) => { this.vegetation.cardsOnly?.(on); if (on) this.vegetation.mirrored?.(); }, this.renderer.postOn);
+  }
+
+  /** The ghost in the shape of the truck its run was driven in (G: { truck, cfg }): ours as it stands if it is the same, else that one made for it in the background. */
+  dressGhost(G) {
+    const V = this.ghostView, key = `${G.truck}:${G.cfg}`; if (V.key === key) return; V.strip(); V.key = key;
+    const put = (m) => { const g = shapeOf(m); V.wear(key, g); this.renderer.warm(V.group).catch(() => {}); };
+    if (G.truck === this.truckId && G.cfg === (this.build || '')) { put(this.model); return; }
+    const spec = truckSpec(G.truck, G.cfg || undefined); (MODEL_BODIES.has(spec.style) && !truckAsset(spec.style) ? loadTruckAsset(spec.style) : Promise.resolve()).then(() => idle(12)).then(() => { if (V.key !== key) return; const m = modelFor(spec, G.truck, '#888888', { driver: 'nobody' }); put(m); m.dispose(); }).catch((e) => console.warn('ghost', e));
   }
 
   /** What the room hears about us beside the truck's motion: which truck, its build, paint, lights and winch line. */
@@ -2495,10 +2549,21 @@ export class Game {
 
   /** A frame while paused: friends' trucks (and voice) go on, ours stands still for them, and the picture holds. */
   pausedFrame(dt) {
+    this.aside(dt);
+    // (a quarter of the frames: nothing moves in it but friends, and what the menu itself changes; and at once when the
+    // window or the graphics' sharpness changed, which leaves the canvas blank until it is drawn again)
+    const R = this.renderer, due = (this.pauseN = (this.pauseN || 0) + 1) % 4 === 1;
+    // (the sun where the menu's slider puts it: its shadows go with it)
+    if (due) R.updateSun(this.model.root.position);
+    if (!this.noRender && (due || this.pausedAt !== R.sized)) { this.pausedAt = R.sized; R.render(); }
+  }
+
+  /** What goes on while our own game stands still: friends' trucks (moved: whether they are seen to go on), the room, the voices. */
+  aside(dt, moved = true) {
     this.report?.pause();
-    this.updateRemotes(dt);
+    if (moved) this.updateRemotes(dt);
     // (the people go on too while friends are about: those of a camp that lives here live for all of them)
-    if (this.rides && this.net?.connected && this.remotes.size) { this.updateRides(dt); this.updatePeople(dt); }
+    if (moved && this.rides && this.net?.connected && this.remotes.size) { this.updateRides(dt); this.updatePeople(dt); }
     this.voice?.update();
     this.updateRemoteRopes();
     // (a race with friends runs on by the room's clock, paused or not)
@@ -2509,12 +2574,6 @@ export class Game {
       this._still = this._still || { vel: new THREE.Vector3(), angVel: new THREE.Vector3() };
       this.net.sendState(dt, Object.create(v, { vel: { value: this._still.vel }, angVel: { value: this._still.angVel } }), { ...this.netExtra(this.lightsOn || this.renderer.night), idle: 1 });
     }
-    // (a quarter of the frames: nothing moves in it but friends, and what the menu itself changes; and at once when the
-    // window or the graphics' sharpness changed, which leaves the canvas blank until it is drawn again)
-    const R = this.renderer, due = (this.pauseN = (this.pauseN || 0) + 1) % 4 === 1;
-    // (the sun where the menu's slider puts it: its shadows go with it)
-    if (due) R.updateSun(this.model.root.position);
-    if (!this.noRender && (due || this.pausedAt !== R.sized)) { this.pausedAt = R.sized; R.render(); }
   }
 
   /** Whether a page lies over the whole of the picture: the map, the garage, the dealer. */

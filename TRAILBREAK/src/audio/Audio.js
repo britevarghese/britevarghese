@@ -371,6 +371,15 @@ export class Audio {
     this.applyVolume();
   }
 
+  /** Our own truck's sounds let die away (the replay: there it is heard as the others are, from where it is: ui/Replay.js). */
+  ownQuiet() {
+    if (!this.ctx) return; const t = this.ctx.currentTime, off = (g) => { if (g) glide(g, 0, t, 0.08); };
+    if (this.engine) this.driveVoice(this.engine, this.engineSpec || { engine: { idleRpm: 800, redline: 6000 } }, 0, 0, 0);
+    for (const k of ['starterGain', 'pinionGain', 'turboGain', 'whineGain', 'humGain', 'winchGain']) off(this[k]?.gain);
+    for (const k of ['turboAir', 'air', 'swish', 'roll', 'crunch', 'slip', 'squelch', 'water', 'wind', 'drum', 'rattle']) off(this[k]?.g?.gain);
+    this.contacts?.still?.();
+  }
+
   applyVolume() { if (this.master) this.master.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.05); }
 
   onVisibility() {

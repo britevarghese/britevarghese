@@ -13,6 +13,8 @@ contextBridge.exposeInMainWorld('trailbreakDesktop', {
   // the game's saves in a file beside the page's own ({ at, data }, or null), and writing them there (src/core/Saves.js)
   saves: () => ipcRenderer.sendSync('saves'),
   keepSaves: (s) => ipcRenderer.send('keep-saves', s),
+  // a picture taken in photo mode, or a video of the replay, kept in the player's Pictures or Videos (src/ui/PhotoMode.js keepFile): resolves with where, or null
+  saveMedia: (name, bytes) => ipcRenderer.invoke('save-media', String(name), bytes),
   // host this game for friends on the same network, or stop (resolves with the new state); open the "Join a game" window
   setHosting: (on) => ipcRenderer.invoke('set-hosting', !!on),
   join: () => ipcRenderer.send('join-game'),
