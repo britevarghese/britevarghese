@@ -51,6 +51,7 @@ const EVENT_ROUTING = {
   uiBack: { bus: 'ui', reverb: 0, gap: 0.03 },
   purchase: { bus: 'ui', reverb: 0.1, gap: 0.1 },
   farHorn: { bus: 'env', reverb: 0.8, gap: 1 },
+  trainHorn: { bus: 'traffic', reverb: 0.7, gap: 2 },
   dog: { bus: 'env', reverb: 0.7, gap: 1 },
   distantSiren: { bus: 'env', reverb: 0.9, gap: 2 },
   alarmBell: { bus: 'sfx', reverb: 0.35, gap: 0.5 },

@@ -472,6 +472,8 @@ const R = {
   },
 
   // ---- ambient far-away events (environment bus) ----
+  // a locomotive's two horns, low and high, once long
+  trainHorn(s, t) { const f = s.filter('lowpass', 1500, 0.8); f.connect(s.out); for (const [q, a] of [[296, 0.5], [370, 0.45], [592, 0.16], [741, 0.12]]) s.tone('sawtooth', q, t, 0.09, a, 1.9, q * 0.985, f); s.noiseHit('pink', 'bandpass', 900, 0.8, t, 0.08, 0.1, 1.6); },
   farHorn(s, t) {
     R.horn(s, t, { duration: rand(0.3, 0.9), pitch: rand(0.85, 1.15) });
   },

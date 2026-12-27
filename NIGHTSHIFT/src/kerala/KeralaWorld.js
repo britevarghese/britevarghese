@@ -606,6 +606,7 @@ export class KeralaWorld {
       const rs = t.roadSurface(e, n, y), ed = t._rsStrip ? -Infinity : this._edgeRoadY(t, x, z, y, e, n);
       h = Math.max(h, ed > -Infinity ? ed : rs); if (t.rails?.runs.length) { const b = t.rails.bedAt(e, n, y); if (b > h) h = b; }
     }
+    if (this.trains?.st.size) { const f = this.trains.floorAt(x, z, y); if (f > h) h = f; }   // (a station's platforms, its bridge)
     this._lastH = h;
     return t._bg ? h + t.bumpAt(x, z) : h;
   }
@@ -888,6 +889,7 @@ export class KeralaWorld {
       for (const b of t.teaShops || []) if (hyp(b.x - x, b.z - z) < r) out.push({ kind: 'tea', ...b, key: `t${Math.round(b.x)},${Math.round(b.z)}` });
       if (t.stopsSet) for (const b of t.busStops || []) if (hyp(b.x - x, b.z - z) < r) out.push({ kind: 'bus', x: b.x, z: b.z, yaw: b.yaw, name: b.name, id: b.id, key: `b${Math.round(b.x)},${Math.round(b.z)}` });
     }
+    if (this.trains?.st.size) out.push(...this.trains.spots(x, z, r));
     return out;
   }
 

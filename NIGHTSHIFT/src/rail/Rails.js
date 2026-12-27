@@ -24,7 +24,7 @@ function fine(T) {
     const m = (j, la, lb) => { if (j === 0) return [(at(1, 0) - at(0, 0)) / l, (at(1, 1) - at(0, 1)) / l]; if (j === n - 1) return [(at(j, 0) - at(j - 1, 0)) / l, (at(j, 1) - at(j - 1, 1)) / l]; const a = [(at(j, 0) - at(j - 1, 0)) / la, (at(j, 1) - at(j - 1, 1)) / la], b = [(at(j + 1, 0) - at(j, 0)) / lb, (at(j + 1, 1) - at(j, 1)) / lb], q = lb / (la + lb), x = a[0] * q + b[0] * (1 - q), z = a[1] * q + b[1] * (1 - q), w = hyp(x, z) || 1; return [x / w, z / w]; }, m0 = m(i, l0, l), m1 = m(i + 1, l, l1);
     for (let j = i ? 1 : 0; j <= k; j++) { const u = j / k, u2 = u * u, u3 = u2 * u, a = 2 * u3 - 3 * u2 + 1, b = (u3 - 2 * u2 + u) * l, c = 3 * u2 - 2 * u3, d = (u3 - u2) * l; push(at(i, 0) * a + m0[0] * b + at(i + 1, 0) * c + m1[0] * d, at(i, 1) * a + m0[1] * b + at(i + 1, 1) * c + m1[1] * d, at(i, 2) + (at(i + 1, 2) - at(i, 2)) * u); }
   }
-  T.X = Float64Array.from(out); T.len = s; T.P = null; return T;
+  T.X = Float64Array.from(out); T.len = s; return T;
 }
 export const track = (id) => fine(TRACKS[id]);
 // how much the rails give way to a road that crosses them on the level, s along the track

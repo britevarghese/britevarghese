@@ -167,7 +167,7 @@ for x, y, t in R.st:
     nm = (t.get('name:en') or t.get('name') or '').replace(' Railway Station', '').replace(' railway station', '').strip()
     nm = re.sub(r'\s*[(].*', '', re.sub(r'(?i) (raiway|railway) station.*| - west entry', '', nm)).strip()
     if any(math.hypot(q['x'] - x, q['y'] - y) < 400 and q['metro'] == (t.get('station') in ('subway', 'light_rail') or t.get('subway') == 'yes') for q in S) or nm in ('Canara Bank',): continue
-    if nm: S.append(dict(x=x, y=y, name=nm, ml=(t.get('name:ml') or '').replace(' റെയിൽവേ സ്റ്റേഷൻ', '').replace(' തീവണ്ടിനിലയം', ''), code=t.get('ref') or t.get('railway:ref') or '', metro=t.get('station') in ('subway', 'light_rail') or t.get('subway') == 'yes', halt=t.get('railway') == 'halt'))
+    if nm: S.append(dict(x=x, y=y, name=nm, ml=(t.get('name:ml') or '').replace(' റെയിൽവേ സ്റ്റേഷൻ', '').replace(' തീവണ്ടിനിലയം', ''), code=t.get('ref') or t.get('railway:ref') or '', hi=t.get('name:hi') or '', metro=t.get('station') in ('subway', 'light_rail') or t.get('subway') == 'yes', halt=t.get('railway') == 'halt'))
 def find(name, metro):
     k = name.lower().split()[0]; L = [s for s in S if s['metro'] == metro and s['name'].lower().startswith(k)]
     full = [s for s in L if all(w in s['name'].lower() for w in name.lower().replace('junction', 'j').split())]; return (full or L or [None])[0]
@@ -224,6 +224,17 @@ for name, a, via, b in LINES:
 
 # ---- which stations each has, and how far along
 BIG = ['Kasaragod', 'Kanhangad', 'Payyanur', 'Kannur', 'Thalassery', 'Vatakara', 'Vadakara', 'Quilandi', 'Koyilandy', 'Kozhikode', 'Tirur', 'Kuttippuram', 'Shoranur', 'Ottappalam', 'Palakkad', 'Thrissur', 'Aluva', 'Ernakulam', 'Kottayam', 'Changanassery', 'Tiruvalla', 'Thiruvalla', 'Chengannur', 'Kayamkulam', 'Kollam', 'Varkala', 'Thiruvananthapuram', 'Alappuzha', 'Cherthala', 'Guruvayur', 'Punalur', 'Angamali', 'Angamaly', 'Nilambur']
+# (names the map has in English only; and in Hindi, as on the boards: the two scripts are laid out alike, letter for letter)
+ML = {'Thalassery': 'തലശ്ശേരി', 'Valapattanam': 'വളപട്ടണം', 'Kannur South': 'കണ്ണൂർ സൗത്ത്', 'Etakkot': 'എടക്കാട്', 'Dharmadam': 'ധർമ്മടം', 'Mahé': 'മാഹി', 'Chirakkal': 'ചിറക്കൽ', 'Pappinisseri': 'പാപ്പിനിശ്ശേരി', 'Kannapuram': 'കണ്ണപുരം', 'Payangadi': 'പഴയങ്ങാടി', 'Elimala': 'ഏഴിമല', 'Payyanur': 'പയ്യന്നൂർ',
+      'Trikaripur': 'തൃക്കരിപ്പൂർ', 'Cheruvattur': 'ചെറുവത്തൂർ', 'Nileshwar': 'നീലേശ്വരം', 'Kanhangad': 'കാഞ്ഞങ്ങാട്', 'Kasaragod': 'കാസർകോട്', 'Kumbala': 'കുമ്പള', 'Vadakara': 'വടകര', 'Payyoli': 'പയ്യോളി', 'Quilandi': 'കൊയിലാണ്ടി', 'Ferok': 'ഫറോക്ക്', 'Parappanangadi': 'പരപ്പനങ്ങാടി', 'Tanur': 'താനൂർ', 'Tirur': 'തിരൂർ', 'Kuttippuram': 'കുറ്റിപ്പുറം',
+      'Pattambi': 'പട്ടാമ്പി', 'Shoranur Junction': 'ഷൊർണൂർ ജംഗ്ഷൻ', 'Ottappalam': 'ഒറ്റപ്പാലം', 'Palakkad Junction': 'പാലക്കാട് ജംഗ്ഷൻ', 'Thrissur': 'തൃശൂർ', 'Irinjalakuda': 'ഇരിങ്ങാലക്കുട', 'Chalakudi': 'ചാലക്കുടി', 'Aluva': 'ആലുവ', 'Ernakulam Town': 'എറണാകുളം ടൗൺ', 'Ernakulam Junction': 'എറണാകുളം ജംഗ്ഷൻ', 'Kottayam': 'കോട്ടയം', 'Alappuzha': 'ആലപ്പുഴ',
+      'Kayamkulam Junction': 'കായംകുളം ജംഗ്ഷൻ', 'Kollam Junction': 'കൊല്ലം ജംഗ്ഷൻ', 'Guruvayur': 'ഗുരുവായൂർ', 'Nilambur Road': 'നിലമ്പൂർ റോഡ്', 'Punalur': 'പുനലൂർ', 'Jagannath Temple Gate': 'ജഗന്നാഥ ടെമ്പിൾ ഗേറ്റ്'}
+CHILLU = {'ൺ': 'ണ', 'ൻ': 'ന', 'ർ': 'ര', 'ൽ': 'ല', 'ൾ': 'ള', 'ൿ': 'ക', 'റ്റ': 'ട്ട', '\u200c': '', '\u200d': ''}
+def hindi(q):
+    for a, b in CHILLU.items(): q = q.replace(a, b)
+    q = ''.join(chr(ord(c) - 0x400) if 0xd00 <= ord(c) <= 0xd7f else c for c in q); return re.sub('\u094d(?= |$)', '', q)
+for s in S:
+    s['ml'] = s['ml'] or ML.get(s['name'], ''); s['hi'] = s['hi'] if s['hi'] and all(ord(c) >= 0x900 or c in ' .-' for c in s['hi']) else hindi(s['ml'])
 for s in S: s['big'] = 2 if any(s['name'].startswith(b) for b in BIG) and 'South' not in s['name'].replace('Ernakulam South', '') and not s['halt'] else 0 if s['halt'] else 1
 for r in routes:
     r['stops'] = [[], []]
@@ -253,6 +264,6 @@ pl = []
 for q, t in R.plat:
     A_ = np.array(q); c = A_.mean(0); d = min((np.hypot(*(XY[i] - c).T).min(), i) for i in range(len(XY)))
     if d[0] < 400: pl.append([1 if t.get('subway') == 'yes' or P[d[1]][1] == 2 else 0, t.get('ref') or '', np.round(np.concatenate([[(-A_[0][0], A_[0][1])], np.diff(np.stack([-A_[:, 0], A_[:, 1]], 1), axis=0)]) * 10).astype(int).ravel().tolist()])
-out = dict(v=1, stations=[[round(-s['x'], 1), round(s['y'], 1), s['name'], s['ml'], s['code'], 3 if s['metro'] else s['big']] for s in S], tracks=tr, platforms=pl,
+out = dict(v=1, stations=[[round(-s['x'], 1), round(s['y'], 1), s['name'], s['ml'], s['code'], 3 if s['metro'] else s['big'], s['hi']] for s in S], tracks=tr, platforms=pl,
            lines=[[r['name'], 1 if r['metro'] else 0, [[(i + 1) * d for i, d in w] for w in r['ways']], [[v for k, s in w for v in (k, round(s))] for w in r['stops']], [round(v) for v in r['len']]] for r in routes])
 f = os.path.join(OUT, 'rails.json'); json.dump(out, open(f, 'w'), separators=(',', ':'), ensure_ascii=False); say(os.path.getsize(f) // 1024, 'KB')

@@ -231,11 +231,11 @@ export class Pedestrians {
     spots.sort((a, b) => hyp(a.x - focus.x, a.z - focus.z) - hyp(b.x - focus.x, b.z - focus.z));
     const t0 = performance.now();
     for (const sp of spots) {
-      if (this.groups.has(sp.key) || this.peds.length >= this.max + 12) continue;
+      if (this.groups.has(sp.key) || this.peds.length >= this.max + (sp.kind === 'train' ? 26 : 12)) continue;
       // (not till the ground in front of it is built: the road there isn't known)
       if (this.layout.groundKnown && !this.layout.groundKnown(sp.x, sp.z, 20)) continue;
       if (performance.now() - t0 > 3) return true;
-      const R = this.R, live = this.life?.on ? this.life.at(sp.kind, sp, sp.kind === 'tea' ? 4 : this.buses?.ready ? this.buses.crowd(sp) : 3) : null, n = live ? live.length : sp.kind === 'tea' ? 2 + Math.floor(R() * 3) : 1 + Math.floor(R() * 3);
+      const R = this.R, live = this.life?.on ? this.life.at(sp.kind, sp, sp.kind === 'tea' ? 4 : sp.kind === 'train' ? this.trains.crowd(sp) : this.buses?.ready ? this.buses.crowd(sp) : 3) : null, n = live ? live.length : sp.kind === 'tea' ? 2 + Math.floor(R() * 3) : 1 + Math.floor(R() * 3);
       const members = [];
       // the road side of the stall / the shelter; tea drinkers stand round in a loose ring. Between it and the road,
       // never in it: a tea stall's ring was put 3.6 m out in front of it whatever the room, its drinkers standing
@@ -243,7 +243,7 @@ export class Pedestrians {
       const fx = Math.sin(sp.yaw), fz = Math.cos(sp.yaw), onRd = this.layout.onCarriageway;
       let edge = 9;
       if (onRd) for (let d = 0.5; d < 9; d += 0.25) if (onRd(sp.x + fx * d, sp.z + fz * d, 0.3)) { edge = d; break; }
-      const front = sp.kind === 'tea' ? Math.min(3.6, Math.max(1.3, edge - 1.6)) : Math.min(1.1, Math.max(0.6, edge - 0.5));
+      const front = sp.kind === 'train' ? 0 : sp.kind === 'tea' ? Math.min(3.6, Math.max(1.3, edge - 1.6)) : Math.min(1.1, Math.max(0.6, edge - 0.5));
       const cx = sp.x + fx * front, cz = sp.z + fz * front;
       for (let i = 0; i < n; i++) {
         this._spawnLook(live ? this.life.look(live[i].p) : null);
@@ -251,7 +251,7 @@ export class Pedestrians {
         if (!p || members.includes(p)) continue; if (live) this.life.arrived(p, live[i]);
         const a = (i / n) * Math.PI * 2 + R(), r = sp.kind === 'tea' ? 0.9 + R() * 0.4 : 0.5 + R() * 1.6;
         // (a bus queue along the road, not across it: spread on the world's axes, people stood in a north-south road)
-        const u = (R() - 0.5) * 3, w = (R() - 0.5) * 1.2;
+        const u = (R() - 0.5) * (sp.kind === 'train' ? 5 : 3), w = (R() - 0.5) * (sp.kind === 'train' ? 0.7 : 1.2);
         let x = sp.kind === 'tea' ? cx + Math.cos(a) * r : cx + fz * u + fx * w, z = sp.kind === 'tea' ? cz + Math.sin(a) * r : cz - fx * u + fz * w;
         if (onRd) for (let k = 0; k < 14 && onRd(x, z, 0.2); k++) { x -= fx * 0.3; z -= fz * 0.3; }
         // (an arm's length from the others there: two at a bus stop could stand in each other)
@@ -263,7 +263,7 @@ export class Pedestrians {
           const s = f > 2.5 && ff < 2.65 ? -1.7 : l; x = sp.x + fz * (s + j) + fx * ff; z = sp.z - fx * (s + j) + fz * ff;
         }
         p.seg = null; p.cross = null;
-        p.stand = { x, z, yaw: sp.kind === 'tea' ? Math.atan2(cx - x, cz - z) : sp.yaw, talk: sp.kind === 'tea' || R() < 0.3, spot: sp.key, kind: sp.kind };
+        p.stand = { x, z, yaw: sp.kind === 'tea' ? Math.atan2(cx - x, cz - z) : sp.yaw, talk: sp.kind === 'tea' || R() < 0.3, spot: sp.key, kind: sp.kind, way: sp.way };
         p.x = x; p.z = z; p.yaw = p.stand.yaw;
         members.push(p);
       }
@@ -297,6 +297,19 @@ export class Pedestrians {
   }
 
   // one of them walks to the bus's door and gets on; somebody gets off there, and goes their way along the road
+  // more come on to the platform as others leave by train: along it, from out of sight or from its far end
+  _platform(focus) {
+    for (const sp of this.layout.standSpots?.(focus.x, focus.z, 110) || []) {
+      if (sp.kind !== 'train' || !this.groups?.has(sp.key)) continue; let have = 0; for (const p of this.peds) if (p.stand?.spot === sp.key || p.board?.then?.spot === sp.key) have++; if (have >= this.trains.crowd(sp) || this.peds.length >= this.max + 24) continue;
+      const S = sp.st.sides().find((e) => e.on.Y === sp.way)?.strip; if (!S) continue; const far = S.filter((p) => hyp((p.lo[0] + p.hi[0]) / 2 - focus.x, (p.lo[1] + p.hi[1]) / 2 - focus.z) > 48).sort((a, b) => Math.abs(a.s) - Math.abs(b.s))[0]; if (!far) continue; const T = this.life?.on ? this.life.stranger({}) : null, p = { t: 0, per: 1, dir: 1, speed: 0, ...this._somebody(T ? this.life.look(T.p) : null) }; p.speed = walkSpeed(p.who); p.x = (far.lo[0] + far.hi[0]) / 2; p.z = (far.lo[1] + far.hi[1]) / 2; p.gy = far.y; p.yaw = 0;
+      const u = (this.R() - 0.5) * 5, x = sp.x + Math.cos(sp.yaw) * u, z = sp.z - Math.sin(sp.yaw) * u; p.board = { x, z, then: { x, z, yaw: sp.yaw, talk: this.R() < 0.3, spot: sp.key, kind: 'train', way: sp.way } }; this.peds.push(p); if (T) this.life.arrived(p, T); return;
+    }
+  }
+  // off a train: out on to the platform and away, if there's a way off it on foot; else to wait there for the next one
+  offTrain(d, came) {
+    if (this.peds.length >= this.max + 30) return false; const p = { t: 0, per: 1, dir: 1, speed: 0, ...this._somebody(came.who || null) }; p.speed = walkSpeed(p.who); p.x = d.x; p.z = d.z; p.gy = d.c.y + 0.8; p.yaw = d.yaw; const out = { x: d.x + Math.sin(d.yaw) * 1.6, z: d.z + Math.cos(d.yaw) * 1.6 }; let W = null, g = null; for (const q of this.life?.path && this.layout.pedNear?.(d.x, d.z, 90, 3) || []) { W = this.life.path(out, q.x, q.z); if (W) { g = q.g; break; } }
+    if (W) p.board = { path: [out, ...W.map((o) => ({ ...o }))], seg: g }; else { const a = (this.R() < 0.5 ? -1 : 1) * (2 + this.R() * 5), x = out.x + Math.cos(d.yaw) * a, z = out.z - Math.sin(d.yaw) * a; p.board = { path: [out, { x, z }], then: { x, z, yaw: d.yaw + Math.PI, talk: this.R() < 0.4, spot: 'off', kind: 'train', way: null } }; } this.peds.push(p); if (came.trip && this.life?.on) this.life.arrived(p, came.trip); return true;
+  }
   boards(p, door) { p._was = p.stand; p.board = { x: door.x, z: door.z, door: true }; p.stand = null; }
   alight(door, came, wait = 0) {
     if (this.peds.length >= this.max + 14) return false; const q = this.layout.pedNear?.(door.x, door.z, 26, 4)?.[0]; if (!q) return false; const p = { t: 0, per: 1, dir: 1, speed: 0, ...this._somebody(came.who || null) }; p.speed = walkSpeed(p.who); const k = 0.5 + wait * 0.35; p.x = door.x + Math.sin(door.yaw) * k; p.z = door.z + Math.cos(door.yaw) * k; p.yaw = door.yaw;
@@ -430,7 +443,7 @@ export class Pedestrians {
       // the nearest first, back for the rest next frame: a town's dozen tea stalls and bus stops all at once, as it
       // came into range, was up to 90 ms)
       if (this.groups) for (const [k, g] of this.groups) if (hyp(g.x - focus.x, g.z - focus.z) > 200) this.groups.delete(k);
-      this._grpT = this._spawnGroups(focus) ? 0 : 1.5; if (this.buses?.ready) this._queue(focus);
+      this._grpT = this._spawnGroups(focus) ? 0 : 1.5; if (this.buses?.ready) this._queue(focus); if (this.trains?.st.size) this._platform(focus);
     }
     this.manners.update(dt);
     let nu = 0;

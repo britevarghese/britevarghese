@@ -7,6 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const SEATS = {
   pvtbus: { y: 1.0, x: [-0.72, -0.34, 0.34, 0.7], z: [-4.12, -3.32, -2.42, -1.82, -1.16, -0.52, 0.14, 0.8, 1.4, 2.08], floor: 0.6, stand: [-3.2, 2.9] },
   pvtbus2: { y: 1.86, x: [-0.85, -0.45, 0.45, 0.83], z: [-3.5, -2.45, -1.45, -0.45, 0.45, 1.45, 2.4], floor: 1.1, stand: [-3, 3.2] },
+  icf: { y: 1.74, x: [-1.22, -0.92, 0.92, 1.22], z: Array.from({ length: 10 }, (_, i) => -8.55 + i * 1.9).flatMap((z) => [z - 0.62, z + 0.62]), floor: 1.3, stand: [-10.3, 10.3], crew: false },
 };
 const SKIN = [0x8a5a3c, 0x9c6a48, 0x7a4c32, 0xb07c58, 0x6a4028, 0xa87450], KHAKI = 0x9c8354;
 const CLOTH = [0xe8e4da, 0xd8dde4, 0x6d8fb3, 0x9b3b3b, 0x2f5d50, 0xc98a2e, 0x7a3f6e, 0xb8443f, 0x3f5b8c, 0xe0c9a0, 0x58724a, 0xd06b7c, 0x4a4f58, 0xf0ede4, 0x1f6f78, 0xc4b08a], HAIR = [0x14110f, 0x1a1512, 0x100e0d, 0x14110f, 0x8f8a84, 0x17130f], SCARF = [0x2b2b30, 0x6a3f5a, 0x355a6a, 0x8c7a5a, 0x4a5a3a];
@@ -33,7 +34,7 @@ export class Riders {
   add(c, M, d) {
     const S = SEATS[c.type]; if (!S || !c.line || d > 130) return; const n = c.nOn ?? 0; if (!n) return; const all = S.x.length * S.z.length, sit = Math.min(n, all); if (!c.seats || c.seats.length !== all) { c.seats = Array.from({ length: all }, (_, i) => i).sort((a, b) => r(c.id, a) - r(c.id, b)); }
     // (the conductor, in khaki, near the front door)
-    for (let i = -1; i < sit; i++) { const k = i < 0 ? 999 : c.seats[i], x = i < 0 ? 0.15 : S.x[k % S.x.length], z = i < 0 ? S.z[S.z.length - 1] - 0.3 : S.z[Math.floor(k / S.x.length)]; this._one(c, M, k, x, i < 0 ? S.floor + 0.88 : S.y, z, i < 0); }
+    for (let i = S.crew === false ? 0 : -1; i < sit; i++) { const k = i < 0 ? 999 : c.seats[i], x = i < 0 ? 0.15 : S.x[k % S.x.length], z = i < 0 ? S.z[S.z.length - 1] - 0.3 : S.z[Math.floor(k / S.x.length)]; this._one(c, M, k, x, i < 0 ? S.floor + 0.88 : S.y, z, i < 0); }
     if (d < 70) for (let i = 0; i < Math.min(12, n - all); i++) { const z = S.stand[0] + (S.stand[1] - S.stand[0]) * ((i + r(c.id, 300 + i) * 0.6) / 12); this._one(c, M, 400 + i, (i & 1 ? 0.13 : -0.13), S.floor + 0.88, z, false, r(c.id, 500 + i) < 0.5 ? 1.4 : -1.4); }
   }
   _one(c, M, k, x, y, z, khaki, yaw = 0) {

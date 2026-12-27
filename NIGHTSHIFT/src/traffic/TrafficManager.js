@@ -1252,6 +1252,8 @@ export class TrafficManager {
     }
     c.honk -= dt;
     // --- buses call at the stops on their lane; autos pull over now and then in town ---
+    // --- a level crossing with its gates down ---
+    if (this.trains?.gates.length) { const d = this.trains.gateAhead(c.x, c.z, fx, fz) - c.spec.l / 2; if (d < gap && d < 55) { gap = Math.max(0.1, d); leadV = 0; c.why = 'gate'; c.whyCar = null; c.stuckT = 0; } }
     const call = c.line ? this.buses?.stopOn(c, path) : null;
     if (call) {
       for (let _i8 = 0; _i8 < 1; _i8++) { const st = call.at;
