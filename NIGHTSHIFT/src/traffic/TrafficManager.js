@@ -379,7 +379,7 @@ export class TrafficManager {
       if (c.state === 'drive') { c.stuckT = c.v < 0.3 && !c.dwell ? (c.stuckT || 0) + dt : 0;
         // (a parked one that has held somebody up for a while: its driver comes out and moves it)
         if (c.stuckT > 16 && c.whyCar?.state === 'parked') { const o = c.whyCar; o.state = 'drive'; o.parked = false; o.v = 0; o.stuckT = 0; o.latT = 0; c.stuckT = 0; }
-        if ((c.stuckT > 25 && dm > 45 && !this._inView(c)) || (c.stuckT > 40 && this._behindCam(c))) { this.remove(c); continue; } }
+        if ((c.stuckT > 25 && dm > 45 && !this._inView(c)) || (c.stuckT > 40 && this._behindCam(c)) || (c.jamOff && !this._inView(c))) { this.remove(c); continue; } }
       if (c.path?.dead || dm > 310 || behind || (c.state === 'wreck' && dm > 120) || (onRoad > max + 4 && dm > 200) || (onRoad > max + 2 && dm > 110 && c.state === 'drive' && !this._inView(c))) this.remove(c);  // (the roads empty out as night falls)
     }
     // sort occupancy
@@ -751,19 +751,23 @@ export class TrafficManager {
   }
 
   // an officer clearing a jam waves c on past o, which he's holding: is o's body in c's next few metres? Then it backs
-  // off, if it's got room, and c waits for that - and after 5 s goes by regardless, so that a jam always clears.
+  // off, if it's got room, and c waits for that. No room: those behind it back off first, or c gives way itself; after 24 s
+  // one of the two goes that nobody is looking at, and only after 45 s does c go by regardless, so that a jam always clears.
+  // (It did that after 5 s, and in Peravoor two cars stood 1.4 m inside each other)
   // (Waved on, a car took no notice of the held ones at all, and drove through them on Mattannur's narrow street)
   _inWay(c, o, dt, dynamic) {
     const reach = (c.spec.l + o.spec.l) / 2 + 3.5;
-    if (Math.abs(c.x - o.x) > reach || Math.abs(c.z - o.z) > reach || (c.jamWait || 0) > 5) return false;
+    if (Math.abs(c.x - o.x) > reach || Math.abs(c.z - o.z) > reach || c.jamThru) return false;
     const P = this._pointAhead(c, 3.2, _pb), dx = P.x - c.x, dz = P.z - c.z, G = _ghost;
     G.spec = c.spec; G.yaw = hyp(dx, dz) > 0.5 ? Math.atan2(dx, dz) : c.yaw;
     let hit = false;
     for (let k = 1; k <= 3 && !hit; k++) { G.x = c.x + dx * k / 3; G.z = c.z + dz * k / 3; hit = this._overlap(G, o); }
     // (o behind its middle already: it's past)
     if (!hit || (o.x - c.x) * Math.sin(c.yaw) + (o.z - c.z) * Math.cos(c.yaw) < 0) return false;
-    if (c.v < 0.5) c.jamWait = (c.jamWait || 0) + dt;
+    if (c.v < 0.5) { c.jamWait = (c.jamWait || 0) + dt; c.jamAll = (c.jamAll || 0) + dt; }
     if (!(o.backT > 0) && !o.spec.bike && this._clearBehind(o, 3.2, dynamic)) o.backT = 2.4;
+    else if (c.jamWait > 5 && !(o.backT > 0) && !(c.backT > 0)) { c.jamWait = 1.5; this._waveBack(o, dynamic, 4); if (!(o.backT > 0) && !c.spec.bike && this._clearBehind(c, 3.2, dynamic)) c.backT = 2.4; }
+    if (c.jamAll > 24) { const g = !this._inView(o) ? o : !this._inView(c) ? c : null; if (g) { g.jamOff = true; c.jamAll = 12; } else if (c.jamAll > 45) c.jamThru = true; }
     return true;
   }
 
@@ -1325,7 +1329,7 @@ export class TrafficManager {
       }
     }
     // (told to wait by an officer clearing a jam)
-    if (!c.jamGo) c.jamWait = 0;
+    if (!c.jamGo) { c.jamWait = c.jamAll = 0; c.jamThru = false; }
     if (c.jamHold) { gap = Math.min(gap, 0.4); leadV = 0; c.why = 'officer'; c.whyCar = null; }
     // --- IDM ---
     let v0 = path.speed * c.speedFactor;

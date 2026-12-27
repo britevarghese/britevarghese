@@ -1616,8 +1616,31 @@ the game. Newly found problems go at the end of their section.
 - [x] A flat roof was read off its corner points as 30 cm lower than it is (Thar, Stratos, G-Class): heads bent, backs laid flat
 - [x] Yours: feet through an auto's front panel on to its wheel; a lorry's and a Thar's wheel only drawn in first person; an auto's
   driver's eyes over the top of the windscreen; a van's driver with the hands through the roof
-- [ ] Getting out of a car on a slope in Mattannur and Payyanur (75258,215453 and 116629,234897): the feet are 16-25 cm under the ground
-  for about half a second. The same in 1.8.0
+- [x] Getting out of a car on a slope in Mattannur and Payyanur (75258,215453 and 116629,234897): the feet were 16-25 cm under the ground
+  for about half a second: the height was taken inside the wall one ran along, before being pushed out of it
+
+## A tour of the whole game, and real goods in the shops (1.9.0)
+What a drive and a walk through Kannur, Thalassery, Payyanur and Peravoor by day, by night and in the rain turned up:
+- [x] Shop fronts sunk into a rising street up to their boards (Peravoor); boards sticking out blank, their brackets in the air
+- [x] FOR SALE boards cut off at both ends; the column of light over them wide enough to fill the street
+- [x] Nights nearly black away from the lamps, bare ground black beside lit walls
+- [x] The money, the clock and the place's name lost against the sky; big messages all in capitals; a prompt over what's being said
+- [x] Bamboo like flat green coins from a little way off; far cars with smudges round their doors
+- [x] A new player in Kerala welcomed to Port Halvern
+- [x] The camera behind a bus or a lorry as near as behind a car: nothing to see but its back
+- [x] The police sent to where the car was left, not to the player on foot half a town away
+- [x] Memory from town to town: checked over twelve visits, it levels off after the third
+- [x] Missing: lamps by hand and main beam (L), indicators (Z, X), something to eat, a doctor, papers for a car at the police station (B)
+- [x] A jam an officer clears: after 5 s the car waved on drove through the one held (Peravoor: 1.4 m inside each other, for a minute). Those
+  behind back off in a line now, or it gives way itself
+- [x] Passers-by with one foot in the air at a kerb; auto and KSRTC drivers without a home or a day of their own
+The insides of shops and houses:
+- [x] Goods were coloured boxes ("jewellery": orange discs). About ninety things made as themselves (`src/world/Wares.js`, `WaresShop.js`), in glass
+  cases, on lit walls and racks, by trade; a dressing table, steel, a cooker, a mixie, schoolbags and shoes at home
+- [x] They can be bought, stolen, asked for, tried on, worn, carried, sold on (`src/world/Loot.js`, `src/player/Wear.js`)
+- [ ] The G-Class in the traffic has no front seats in its model: its driver is behind dark glass, on nothing
+- [ ] An auto put across a wall 45 cm high stays there (1 way of 11,232): R puts it back
+- [ ] WebGPU: a doorway can blink black for one picture as one walks through. WebGL2, the default, doesn't
 
 ## Multiplayer
 - [x] A friend who joined got disconnected after a while, and in Kerala nobody saw anybody anyway:

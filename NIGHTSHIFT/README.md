@@ -82,6 +82,8 @@ Saves live in each player's browser.
 | Look around / look back | Right-mouse drag / C | Right stick / X |
 | Get out of / into a car (any car on the street) | F | Y |
 | On foot: walk / sprint / jump (at a wall: climb it) | W A S D / SHIFT / SPACE | Left stick / RB / A |
+| In a shop: buy or ask / try on / take | B / Y / G | |
+| Lights: automatic, main beam, off / indicators | L / Z X | |
 | Start mission, event or rival challenge / enter garage | E (in the marker) | X |
 | Boat (Kerala): take one at the water's edge / buoy run on open water / go ashore | E / E / E or F | X / X / X or Y |
 | Map | M | View |
@@ -207,6 +209,9 @@ controller, what to check when nothing appears, and a report to copy.
   number of engine cycles long); the game crossfades the two loops nearest the rpm and blends on/off
   by throttle, so the note is continuous with no splices. Crashes layer recorded metal impacts,
   breaking glass and falling debris. The RX-7's rotary keeps the physical synth model.
+- **Shops and houses:** walk in anywhere. Look at a thing: B buys it, Y tries it on or takes it in your hands, G puts it in your pocket. Or ask at
+  the counter (B), or in words (E). Whoever sees you take something shouts and rings the police; a jeweller's cases have an alarm. What's yours
+  is in the phone's *Bag*: wear it, use it, or sell it in a shop of the same trade.
 - **Phone:** press T for the phone. **Travel**: an auto-rickshaw to any town around Kannur, priced by the km (on foot
   or in your car), or a train to Kerala's cities: Kozhikode, Thrissur, Kochi, Alappuzha, Thiruvananthapuram (your car
   rides along, so Kochi's races are a ticket away). **Mechanic** brings your car to you when you've left it behind ($150), or fixes it where it

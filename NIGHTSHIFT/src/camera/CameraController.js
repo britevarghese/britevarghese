@@ -91,11 +91,14 @@ export class CameraController {
   }
   addShake(a) { this.shake = Math.min(1.5, this.shake + a); }
 
+  // how much further back, and higher, for a vehicle longer and taller than a car: [m, m]. (A bus filled the whole view with its back)
+  _big(vehicle) { if (vehicle.physics?.p?.bike) return [0, 0]; const L = vehicle.p?.length || 4.4; if (vehicle.renderer?.body) this._rearZ(vehicle.renderer); return [Math.max(0, L - 4.95) * 0.82, Math.max(0, (vehicle.renderer?._topY || 1.5) - 1.95)]; }
+
   snap(vehicle) {
     const s = vehicle.state;
     this.heading = s.yaw;
-    const m = CAMERA_MODES[1];
-    this.pos.set(s.x - Math.sin(s.yaw) * m.dist, s.y + m.height, s.z - Math.cos(s.yaw) * m.dist);
+    const m = CAMERA_MODES[1], [bl, bh] = this._big(vehicle), d = m.dist + bl;
+    this.pos.set(s.x - Math.sin(s.yaw) * d, s.y + m.height + bh, s.z - Math.cos(s.yaw) * d);
     this.look.set(s.x, s.y + 1, s.z);
     this.off = null; this.baseY = s.y; this.hVel = 0; this.gLag = 0; this.clear = 1;
   }
@@ -206,10 +209,10 @@ export class CameraController {
     this.gLag = damp(this.gLag || 0, clamp(ax * 0.07, -0.55, 0.7), 3.5, dt);
     // bikes: a closer, lower chase that ignores wheelies (the bike pitches, not the view)
     const bike = !!vehicle.physics?.p.bike;
-    const dist = mode.dist * (bike ? 0.72 : 1) * (1 + 0.08 * ease) + this.gLag + nitro * 0.45;
+    const [bl, bh] = this._big(vehicle), dist = mode.dist * (bike ? 0.72 : 1) * (1 + 0.08 * ease) + bl + this.gLag + nitro * 0.45;
     this.pitchLag = damp(this.pitchLag, bike ? 0 : s.pitch, 6, dt);
     // looking up or down swings the camera over the car on a sphere (down: higher, up: lower toward the road)
-    const h0 = mode.height * (bike ? 0.8 : 1), d3 = Math.hypot(dist, h0), pch = clamp(Math.atan2(h0, dist) + this.orbitY * 0.9, 0.02, 1.25);
+    const h0 = mode.height * (bike ? 0.8 : 1) + bh * 0.9, d3 = Math.hypot(dist, h0), pch = clamp(Math.atan2(h0, dist) + this.orbitY * 0.9, 0.02, 1.25);
     const flat = d3 * Math.cos(pch);
     const height = d3 * Math.sin(pch) - this.pitchLag * 1.6 + (s.onGround ? 0 : 0.35);
     // desired offset from the car, smoothed (no lag at constant velocity)
@@ -236,9 +239,9 @@ export class CameraController {
       const t = clamp((1 - gap) / 0.8, 0, 1); if (up > 0 && t > 0) this.pos.y += up * t * t * (3 - 2 * t);
     }
     { const need = this._carLift(this.pos.x, this.pos.y, this.pos.z, lookBack ? null : (this._from ||= new THREE.Vector3()).set(s.x, s.y + 1.25, s.z)); /* (out of its body at once; to see over it, in its own time) */ const up = this.inside ? 14 : clamp(2 + (need - (this.lift || 0)) * 0.6, 2, 4); this.lift = damp(this.lift || 0, need, need > (this.lift || 0) ? up : 2, dt); this.pos.y += this.lift; }
-    const lookAhead = 3 + 8 * ease;
+    const lookAhead = 3 + 8 * ease + bl * 0.5;
     const lh = this.heading + (lookBack ? Math.PI : 0);
-    _t.set(s.x + Math.sin(lh) * lookAhead, this.baseY + mode.look + 0.35 + (s.onGround ? 0 : 0.25), s.z + Math.cos(lh) * lookAhead);
+    _t.set(s.x + Math.sin(lh) * lookAhead, this.baseY + mode.look + bh * 0.55 + 0.35 + (s.onGround ? 0 : 0.25), s.z + Math.cos(lh) * lookAhead);
     // looking around: the view turns about the car itself, not a point down the road ahead of it
     if (orb > 0) { _t.x += (s.x - _t.x) * orb; _t.z += (s.z - _t.z) * orb; }
     if (cut) this.look.copy(_t); else this.look.lerp(_t, 1 - Math.exp(-dt * (14 + 16 * orb)));
