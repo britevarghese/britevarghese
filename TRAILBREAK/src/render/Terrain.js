@@ -446,6 +446,8 @@ vec2 gPT, gPX, gPZ, gDTx, gDTy, gDXx, gDXy, gDZx, gDZy;
 float gwT, gwX, gwZ, gSX, gSZ;
 // (how far off the pixel is for the ground's textures to be mixed with themselves over a larger tile: gColor)
 float gFar;
+float gFarT;          // the same for the ground seen from above: from nearer by where its cells don't break the tile up
+float gPatch = 0.5;   // which of the two sizes of tile lies here, in patches some metres across
 // (the cells the tile seen from above is turned and shifted in, about this point: gTop)
 vec3 gHW;
 vec2 gHR[3], gHO[3];
@@ -519,15 +521,23 @@ vec4 gColor2(float L, float sc) {
 }
 #endif
 vec4 gColor(float L, float sc) {
-  vec4 ct = gwT > 0.0 ? gTop(uGC, L, sc) * gwT : vec4(0.0), cs = vec4(0.0);
+  // (big: how far the ground seen from above is the larger tile's here, see below; where it is all that one's, the small
+  // one is not read)
+  float big = gwT > 0.0 ? smoothstep(0.1, 0.8, gFarT * (1.0 - gVar) * (0.32 + 0.68 * gPatch)) : 0.0;
+  vec4 ct = gwT > 0.0 && big < 1.0 ? gTop(uGC, L, sc) * gwT : vec4(0.0), cs = vec4(0.0);
   if (gwX > 0.0) cs += textureGrad(uGC, vec3(gPX * sc, L), gDXx * sc, gDXy * sc) * gwX;
   if (gwZ > 0.0) cs += textureGrad(uGC, vec3(gPZ * sc, L), gDZx * sc, gDZy * sc) * gwZ;
   // farther off, the same ground over a tile three and a half times the size, turned and shifted, mixed in: a few
   // metres across, the tile repeats dozens of times in view out there, and its repeats lined up into a pattern (on a
   // rock face, rows of scales); from above, not where its cells already break the pattern up (gTop)
+  // (from above in patches, here the one, there the other: half and half all over, the small tile's rows still showed, a
+  // gravel plain ruled like a ploughed field at Low and Medium, which have no cells)
+  if (big > 0.0) {
+    float s2 = sc * 0.29;
+    ct = mix(ct, textureGrad(uGC, vec3(gTurn * gPT * s2 + 0.37, L), gTurn * gDTx * s2, gTurn * gDTy * s2) * gwT, big);
+  }
   if (gFar > 0.0) {
-    float s2 = sc * 0.29, ft = gFar * (1.0 - gVar);
-    if (gwT > 0.0 && ft > 0.0) ct = mix(ct, (ct + textureGrad(uGC, vec3(gTurn * gPT * s2 + 0.37, L), gTurn * gDTx * s2, gTurn * gDTy * s2) * gwT) * 0.5, ft);
+    float s2 = sc * 0.29;
     vec4 f = vec4(0.0);
     if (gwX > 0.0) f += textureGrad(uGC, vec3(gTurn * gPX * s2 + 0.37, L), gTurn * gDXx * s2, gTurn * gDXy * s2) * gwX;
     if (gwZ > 0.0) f += textureGrad(uGC, vec3(gTurn * gPZ * s2 + 0.37, L), gTurn * gDZx * s2, gTurn * gDZy * s2) * gwZ;
@@ -601,6 +611,7 @@ float gBare = 0.0;
 ${G ? `
   float tex = 1.0 - smoothstep(uTexFar * 0.55, uTexFar, dist);
   gFar = smoothstep(14.0, 45.0, dist);
+  gFarT = max(gFar, (1.0 - uTileVar) * smoothstep(8.0, 24.0, dist));
 #ifdef SEAM
   { vec2 lp = vWPos.xz - uCentre; gSeamW = 1.0 - smoothstep(0.0, uSeam.w, uSeam.z - mix(lp.y, lp.x, uSeam.x) * uSeam.y); }
 #endif
@@ -631,7 +642,8 @@ ${G ? `
     // further than the physics blends one ground into the next, a cell, world/World.js maxSinkAt; and not at the map's
     // edge, where the next map's ground has to meet it as it is)
     vec2 lpw = vWPos.xz - uCentre, qw = vWPos.xz / (2.3 * uSplatRes);
-    vec2 warp = (vec2(tn(qw), tn(qw.yx + 17.3)) - 0.5) * 1.2;
+    vec2 wn = vec2(tn(qw), tn(qw.yx + 17.3)), warp = (wn - 0.5) * 1.2;
+    gPatch = smoothstep(0.36, 0.64, 0.5 * (wn.x + wn.y));
     if (dist < 80.0) { vec2 q2 = vWPos.xz / uSplatRes; warp += (vec2(tn(q2 + 5.1), tn(q2.yx + 9.7)) - 0.5) * 0.7 * (1.0 - smoothstep(35.0, 80.0, dist)); }
     // (and a finer one yet, a hand or two across: grass thins out into earth in tufts and bare spots, not at a line)
     if (dist < 45.0) { vec2 q3 = vWPos.xz * 2.3; warp += (vec2(tn(q3 + 2.7), tn(q3.yx + 6.1)) - 0.5) * 0.55 * (1.0 - smoothstep(20.0, 45.0, dist)); }

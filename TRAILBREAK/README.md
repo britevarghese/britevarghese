@@ -1692,6 +1692,8 @@ Everything that makes off-roading off-roading is simulated, not faked:
   - *The far land* meets a map's edge without the sky showing under it: made fine along the edge (points 16 m apart, not 64), sunk under the map by the
     graphics card the moment it comes in, and mended before other ground is built. A map of two countries says where the other lies past its edge
     (`farPart`: behind Cape Meridian's desert stood green hills).
+  - *Low and Medium* (render/Terrain.js `gColor`): a ground's tile seen again and again in rows, a gravel plain like a ploughed field, is broken up in
+    patches of two sizes of it; where the large one covers the small one that is not read, so it costs nothing.
 - **Buildings of real wood, stone and iron** (render/Builder.js, render/Photos.js, render/Landmarks.js,
   render/KeralaBuildings.js): fifteen surfaces photographed from the real thing (weathered logs and planks, cedar
   shingles, corrugated iron, clay tiles, slate, laterite, limewash), each laid at its true size with the grain along the
