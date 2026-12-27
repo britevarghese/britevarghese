@@ -240,7 +240,7 @@ export class Pedestrians {
       // the road side of the stall / the shelter; tea drinkers stand round in a loose ring. Between it and the road,
       // never in it: a tea stall's ring was put 3.6 m out in front of it whatever the room, its drinkers standing
       // in the road 1.6 m from the lane's middle
-      const fx = Math.sin(sp.yaw), fz = Math.cos(sp.yaw), onRd = this.layout.onCarriageway;
+      const fx = Math.sin(sp.yaw), fz = Math.cos(sp.yaw), onRd = sp.kind === 'train' ? null : this.layout.onCarriageway;   // (a platform of the metro is over the road: kept off it, people were put out through its wall, into the air)
       let edge = 9;
       if (onRd) for (let d = 0.5; d < 9; d += 0.25) if (onRd(sp.x + fx * d, sp.z + fz * d, 0.3)) { edge = d; break; }
       const front = sp.kind === 'train' ? 0 : sp.kind === 'tea' ? Math.min(3.6, Math.max(1.3, edge - 1.6)) : Math.min(1.1, Math.max(0.6, edge - 0.5));
@@ -310,7 +310,8 @@ export class Pedestrians {
   // off a train: out on to the platform and away, if there's a way off it on foot; else to wait there for the next one
   offTrain(d, came) {
     if (this.peds.length >= this.max + 30) return false; const p = { t: 0, per: 1, dir: 1, speed: 0, ...this._somebody(came.who || null) }; p.speed = walkSpeed(p.who); p.x = d.x; p.z = d.z; p.gy = d.c.y + 0.8; p.yaw = d.yaw; const out = { x: d.x + Math.sin(d.yaw) * 1.6, z: d.z + Math.cos(d.yaw) * 1.6 }; let W = null, g = null; for (const q of this.life?.path && this.layout.pedNear?.(d.x, d.z, 90, 3) || []) { W = this.life.path(out, q.x, q.z); if (W) { g = q.g; break; } }
-    if (W) p.board = { path: [out, ...W.map((o) => ({ ...o }))], seg: g }; else { const a = (this.R() < 0.5 ? -1 : 1) * (2 + this.R() * 5), x = out.x + Math.cos(d.yaw) * a, z = out.z - Math.sin(d.yaw) * a; p.board = { path: [out, { x, z }], then: { x, z, yaw: d.yaw + Math.PI, talk: this.R() < 0.4, spot: 'off', kind: 'train', way: null } }; } this.peds.push(p); if (came.trip && this.life?.on) this.life.arrived(p, came.trip); return true;
+    if (W) p.board = { path: [out, ...W.map((o) => ({ ...o }))], seg: g }; else { let a = (this.R() < 0.5 ? -1 : 1) * (2 + this.R() * 5); const on = (q) => this.trains.floorAt(out.x + Math.cos(d.yaw) * q, out.z - Math.sin(d.yaw) * q, d.c.y + 1.2) > d.c.y + 0.4; if (!on(a + Math.sign(a)) && !on((a = -a) + Math.sign(a))) a = 0;   // (not past the platform's end)
+      const x = out.x + Math.cos(d.yaw) * a, z = out.z - Math.sin(d.yaw) * a; p.board = { path: [out, { x, z }], then: { x, z, yaw: d.yaw + Math.PI, talk: this.R() < 0.4, spot: 'off', kind: 'train', way: null } }; } this.peds.push(p); if (came.trip && this.life?.on) this.life.arrived(p, came.trip); return true;
   }
   boards(p, door) { p._was = p.stand; p.board = { x: door.x, z: door.z, door: true }; p.stand = null; }
   alight(door, came, wait = 0) {

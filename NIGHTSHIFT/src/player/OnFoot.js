@@ -537,7 +537,7 @@ export class OnFoot {
       const c = Math.cos(v.yaw), sn = Math.sin(v.yaw), lx = (x - v.x) * c - (z - v.z) * sn, lz = (x - v.x) * sn + (z - v.z) * c;
       if (Math.abs(lx) < v.w / 2 + 0.15 && Math.abs(lz) < v.l / 2 + 0.15) return true;
     }
-    return false;
+    return !!g.trains?.on?.size && g.trains.inCoach(x, z, y);
   }
 
   _free(x, z) {
