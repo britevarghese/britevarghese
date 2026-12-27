@@ -17,7 +17,7 @@ void villa(inout vec3 col) {
   else if (k == 2) { mid = 1.0 - smoothstep(0.07, 0.24, fp);   /* Mangalore tiles: 24 cm by 31, two flutes each, every course lying on the one below it */
     float rw = q.y / 0.31, r = floor(rw), fr = fract(rw), cx = q.x / 0.24 + 0.5 * mod(r, 2.0), c = floor(cx), fc = fract(cx), h = mHash(vec2(c, r) + sd), old = mFbm(q * 0.35 + sd); float fl = abs(sin(fc * 6.2832)); 
     col *= mix(1.0, 0.66 + 0.68 * h, 0.35 + 0.65 * mid); col = mix(col, col * vec3(0.5, 0.47, 0.45), smoothstep(0.45, 0.8, old) * (0.25 + 0.6 * p)); col = mix(col, vec3(0.075, 0.085, 0.035), smoothstep(0.66, 0.86, mFbm(q * 1.1 + 40.0) + 0.12 * (1.0 - fr)) * p * 0.8);
-    float lap = 1.0 - smoothstep(0.0, 0.1 + fp * 2.0, fr), jn = 1.0 - smoothstep(0.0, 0.06 + fp * 3.0, min(fc, 1.0 - fc)); col *= mix(0.86, (1.0 - 0.72 * lap) * (1.0 - 0.4 * jn) * (0.74 + 0.4 * fl), mid); rH = ((1.0 - fr) * 0.03 + fl * 0.016 - jn * 0.01) * mid; rR = 0.78 - 0.1 * h; }
+    float lap = 1.0 - smoothstep(0.0, 0.1 + fp * 2.0, fr), jn = 1.0 - smoothstep(0.0, 0.06 + fp * 3.0, min(fc, 1.0 - fc)); col *= mix(0.86, (1.0 - 0.72 * lap * (1.0 - smoothstep(0.03, 0.2, fp) * 0.5)) * (1.0 - 0.4 * jn) * (0.74 + 0.4 * fl), mid); rH = ((1.0 - fr) * 0.026 + fl * 0.014 - jn * 0.009) * (1.0 - smoothstep(0.018, 0.06, fp)); rR = 0.93 - 0.08 * h; }
   else if (k == 3) {   /* a window: q across it and up it, 0..1; p: whose curtains, and whether anybody's in */
     float r1 = fract(p * 7.31 + sd * 0.137), r2 = fract(p * 13.7 + sd * 0.311), r3 = fract(p * 29.3 + sd * 0.71), open = r1 < 0.25 ? 0.0 : 0.16 + 0.34 * r2, d = min(q.x, 1.0 - q.x), cur = 1.0 - smoothstep(open - 0.012, open + 0.012, d); if (r1 < 0.12) cur = 1.0; float fold = 0.5 + 0.5 * sin(q.x * 95.0 + 5.0 * mNoise(vec2(q.x * 9.0, sd)) + r2 * 6.0);
     vec3 cc = r3 < 0.4 ? vec3(0.62, 0.56, 0.44) : r3 < 0.7 ? vec3(0.66, 0.65, 0.62) : r3 < 0.85 ? vec3(0.36, 0.28, 0.2) : vec3(0.3, 0.38, 0.4); vec3 room = vec3(0.030, 0.026, 0.022) * (0.6 + 1.4 * q.y); col = mix(room, cc * (0.34 + 0.4 * fold), cur * 0.92);
@@ -32,7 +32,7 @@ void villa(inout vec3 col) {
   else if (k == 6) { rR = 0.34; rM = 0.75; }
   else if (k == 7) { float g = mNoise(mod(q, 64.0) * 130.0), g2 = mNoise(q * 61.0); col *= mix(1.0, 0.5 + 1.2 * smoothstep(0.5, 0.9, g) + 0.35 * g2, near * 0.85 + 0.1); rR = 0.36; }
   else if (k == 8) { if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > 0.3) discard; rR = 0.03; col = vec3(0.35, 0.42, 0.43); }
-  else if (k == 9) { float m = abs(q.x) * 2.0; col *= (0.4 + 0.6 * q.y) * (0.72 + 0.4 * m); col = mix(col, col * vec3(1.5, 1.35, 0.7), smoothstep(0.85, 1.0, q.y) * 0.5); rR = 0.5; }
+  else if (k == 9) { float m = abs(q.x) * 2.0; col *= (0.4 + 0.6 * q.y) * (0.72 + 0.4 * m); col = mix(col, col * vec3(1.5, 1.35, 0.7), smoothstep(0.85, 1.0, q.y) * 0.5); rR = 0.82; }
   else if (k == 10) { rE = col * (0.02 + 5.0 * uGlow); rR = 0.3; }
   else if (k == 12) {   /* lattice: pierced screens and carved rails; p the pattern's size */
     float s = 0.09 + 0.1 * p; vec2 g = fract(q / s) - 0.5; float hole = 1.0 - smoothstep(0.31, 0.34 + fp / s, max(length(g), (abs(g.x) + abs(g.y)) * 0.86)); if (hole > 0.5 && fp < s * 0.35) discard; col *= 1.0 - 0.55 * hole; rR = 0.6; }

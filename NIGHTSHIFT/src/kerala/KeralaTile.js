@@ -4405,8 +4405,8 @@ export class KeralaTile {
     const A0 = a0 - yard[1], A1 = a1 + yard[0], B0 = b0 - yard[3], B1 = b1 + yard[2];
     const corners = [[A1, B0], [A1, B1], [A0, B1], [A0, B0]];      // sides: +a, +b, -a, -b
     const sideOf = [0, 2, 1, 3];                                  // corner edge i -> index in `sides`
-    const laterite = rnd() < 0.35, j = 0.85 + rnd() * 0.2;
-    const top0 = laterite ? [0.24 * j, 0.09 * j, 0.045 * j] : [0.36 * j, 0.35 * j, 0.32 * j], low = laterite ? [0.12, 0.05, 0.03] : [0.08, 0.09, 0.05];
+    const hm = B.home, laterite = rnd() < (hm ? (hm.style === 'trad' ? 0.45 : 0.12) : 0.35), j = 0.85 + rnd() * 0.2;
+    const top0 = hm && !laterite ? [16, 8, 0].map((q) => ((hm.wall >> q & 255) / 255) ** 2.2 * 0.78) : laterite ? [0.24 * j, 0.09 * j, 0.045 * j] : [0.36 * j, 0.35 * j, 0.32 * j], low = laterite ? [0.12, 0.05, 0.03] : [0.08, 0.09, 0.05];
     const W = D.walls[C0], HW = 1.25 + rnd() * 0.4, T = 0.1;
     if (!D.wallCells) D.wallCells = new Map();   // (whose wall stands there: a neighbour's is shared)
     const cell = (e, nn) => Math.round(e * 2) * 100003 + Math.round(nn * 2);
@@ -4485,8 +4485,8 @@ export class KeralaTile {
     const out = [], cc = (c) => [(c % 4) * 500 + 250, Math.floor(c / 4) * 500 + 250];
     const geo = { ac: opts.acGeo, pipe: opts.pipeGeo, balc: opts.balconyGeo, post: opts.porchGeo?.post, gate: opts.porchGeo?.gate, gate2: opts.porchGeo?.gate2, awning: opts.awningGeo, ...opts.signGeo, crate: opts.crateGeo, chair: opts.chairGeo, scooter: opts.scooterGeo };
     // awnings in faded tarpaulin blues, greens, reds and tin; scooters in the usual paints
-    const GATE = [0x2a4a6a, 0x1c1e22, 0x24503a, 0x5a2420, 0x8a8e92, 0x4a3626, 0xd0d0cc, 0x1f3a8a, 0x3a3e44];
-    const PAL = { post: [0xffffff, 0xf4ead0, 0xe8e0d0, 0xf0d8b8, 0xd8dde0, 0xc89a80], gate: GATE, gate2: GATE, awning: [0x2d5f8a, 0x2f7a4a, 0x9a3a2a, 0x8a8e94, 0xc89a2a, 0x3a4a9a, 0x8a8e94], scooter: [0xe8e8e8, 0x1a1a1a, 0x8a1a1a, 0x2a3a6a, 0x9a9a9a, 0x5a6a5a], sign: [0xc81e1e, 0x1e5ac8, 0xe8c020, 0x1e8a3a, 0xe8e8e8, 0xd85a1a] };
+    const GATE = [0x1e1f21, 0x2a2b2d, 0x38393b, 0x1e1f21, 0x5a5148, 0xb8b4aa, 0x24322a];
+    const PAL = { post: [0xffffff, 0xfaf5ea, 0xf2ebdc], gate: GATE, gate2: [0x8a5228, 0x7a4420, 0x9a6234, 0x6a3a1c, 0x4a4c4e, 0x8a5228], awning: [0x2d5f8a, 0x2f7a4a, 0x9a3a2a, 0x8a8e94, 0xc89a2a, 0x3a4a9a, 0x8a8e94], scooter: [0xe8e8e8, 0x1a1a1a, 0x8a1a1a, 0x2a3a6a, 0x9a9a9a, 0x5a6a5a], sign: [0xc81e1e, 0x1e5ac8, 0xe8c020, 0x1e8a3a, 0xe8e8e8, 0xd85a1a] };
     const col = new THREE.Color();
     this.scooterSpots = D.props.scooter.map(([m, c], i) => [m, c, D.tint.scooter[i]]);
     // (each kind's places in the tile's 16 squares, 15 numbers a thing: NearProps draws those round the camera)
