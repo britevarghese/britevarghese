@@ -1239,7 +1239,7 @@ export class Game {
     const fsv = this.onFoot.active ? (this._fsv ||= new THREE.Vector3()).set(this.onFoot.state.x, this.onFoot.state.y, this.onFoot.state.z) : player.renderer.group.position;
     this.env.viewVel = this.focusState; // rain streaks follow your speed
     this.env.update(simulate ? dt : 0, fsv, false, this.camera.position);
-    this.world.wet = this.env.state.wetness || 0; this.world.rainNow = this.env.state.rain || 0; this.world.night = this.env.state.night || 0; this.traffic.rain = this.env.state.rain || 0; this.peds.rain = this.env.state.rain || 0;
+    this.world.wet = this.env.state.wetness || 0; this.world.rainNow = this.env.state.rain || 0; this.world.night = this.env.state.night || 0; this.world.hour = this.env.hour; this.traffic.rain = this.env.state.rain || 0; this.peds.rain = this.env.state.rain || 0;
     // the day's rhythm: busy at the morning and evening rush, quiet in the small hours (traffic and people)
     const hr = this.env.hour ?? 12;
     // (half of it while the story has somebody to follow, to keep with or to race: held up in it, a tail took twice as long)

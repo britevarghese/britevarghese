@@ -14,6 +14,7 @@ import { placesOf, addEntrance } from './Places.js';
 import { opens } from '../world/Doorway.js';
 import { addShops, ONE, TWO } from './ShopSigns.js';
 import { addPorch, addGate, inPorch, layPorch } from './Porches.js';
+import { homeOf, farRoof, planOf } from './Villas.js';
 import * as THREE from 'three';
 import { mergeFast as mergeGeometries } from '../core/MergeFast.js';   // (three's, with a fast path: see there)
 
@@ -4029,6 +4030,8 @@ export class KeralaTile {
       const colW = 3.2, floorH = 3.1, floors = Math.max(1, Math.round(H / floorH));
       const house = kind === 1 || kind === 2 || (kind === 0 && H < 8.5);
       const tiled = house && area < 320 && rnd() < 0.62;
+      // (a home, square and with room for it: near by it's drawn as Kerala builds them. Villas.js)
+      let home = house && !place && opts.homes !== false ? homeOf(ring, area, floors, tiled, (Math.imul(bi + 1, 0x9e3779b1) ^ Math.imul(this.tx, 73856093) ^ Math.imul(this.tz, 19349663)) >>> 0) : null;
       // flat roofs have a parapet round the terrace (below the next row's window sills)
       // walls: each side starts at a bay boundary and holds a whole number of window bays (the texture is
       // 8 bays x 8 floors), so windows are never cut at the corners; sides too short for a window get plain wall
@@ -4049,11 +4052,12 @@ export class KeralaTile {
       // town blocks fronting a road: shops on the ground floor
       const shop = !place && opts.keralaShop !== undefined && H >= 5 && (kind === 4 || kind === 0 || kind === 3) && (kind === 4 || rnd() < 0.8)
         && this.nearRoad(ce, cn, Math.sqrt(area) * 0.6 + 8, kind === 4 ? 8 : 5);
-      const fac = kind === 5 ? 3 : kind === 6 || kind === 7 || kind === 8 ? KF + 6 : shop ? opts.keralaShop + (rnd() < 0.5 ? 0 : 1) : kind === 4 && H > 12 ? (rnd() < 0.5 ? 6 : 1) : KF + 1 + Math.floor(rnd() * 8);
+      if (shop) home = null;
+      const fac = home ? KF + 6 : kind === 5 ? 3 : kind === 6 || kind === 7 || kind === 8 ? KF + 6 : shop ? opts.keralaShop + (rnd() < 0.5 ? 0 : 1) : kind === 4 && H > 12 ? (rnd() < 0.5 ? 6 : 1) : KF + 1 + Math.floor(rnd() * 8);
       // each building its own shade of its paint: fresh or faded, a little to one side or the other of the colour, now
       // and then a strong one (eight paints between them all, whole rows of houses were the same)
       const hr = ((h) => () => ((h = (Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) + 0x9e3779b9) >>> 0) / 4294967296))((Math.imul(bi + 1, 0x9e3779b1) ^ Math.imul(this.tx, 0x85ebca6b) ^ Math.imul(this.tz, 0xc2b2ae35)) >>> 0); hr();
-      const paint = fac >= KF && kind !== 6 && kind !== 7 && kind !== 8 ? hr() : -1, v0 = 0.74 + 0.26 * Math.sqrt(hr()), bold = paint > 0.82 ? 0.3 : 0.12, tone = [0, 0, 0].map(() => (paint < 0 ? 255 : Math.round(255 * v0 * (1 - bold * hr()))));
+      const paint = fac >= KF && kind !== 6 && kind !== 7 && kind !== 8 ? hr() : -1, v0 = 0.74 + 0.26 * Math.sqrt(hr()), bold = paint > 0.82 ? 0.3 : 0.12, tone = home ? [16, 8, 0].map((q) => home.wall >> q & 255) : [0, 0, 0].map(() => (paint < 0 ? 255 : Math.round(255 * v0 * (1 - bold * hr()))));
       const shade = (g, col) => { const k = g.attributes.position.count, a = new Uint8Array(k * 3); for (let i = 0; i < k * 3; i++) a[i] = col[i % 3]; g.setAttribute('color', new THREE.BufferAttribute(a, 3, true)); };
       // the shops are on the sides a street sees (across an empty plot too); on the others the ground floor is as the
       // floors above it, windows in a plain wall (all four sides were shopfronts, on to the neighbours' back gardens)
@@ -4070,7 +4074,7 @@ export class KeralaTile {
       // third of the houses round Kannur have over a metre of slope under them, and stood with their windows in the hill.
       // Shops are at the level of the street they're on
       if (shop) { let f = -Infinity; for (let i = 0; i < n; i++) if (street[i]) f = Math.max(f, hs[i], hs[(i + 1) % n]); high = Math.min(high, f); }
-      const g0 = Math.max(base, Math.min(high, base + 2.8)), top = g0 + floors * floorH, wallTop = tiled ? top : top + 0.8;
+      const g0 = Math.max(base, Math.min(high, base + 2.8)), top = g0 + floors * floorH, wallTop = tiled || home ? top : top + 0.8;
       base -= 0.4;
       const under = []; for (let i = 0; i < n; i++) if (Math.min(hs[i], hs[(i + 1) % n]) < g0 - 0.36) under.push(i);
       const nv = (n + under.length) * 4, pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = [], vt = (wallTop - g0) / (floorH * 8);
@@ -4096,7 +4100,7 @@ export class KeralaTile {
         for (let k = n * 12; k < a.length; k++) a[k] = c[k % 3];
       }
       push(fac, wg);
-      if (!tiled) {
+      if (!tiled && !home) {
         // the parapet's inner face, in plain wall from the texture
         const ip = [], iu = [], ii = [];
         let u2 = 0;
@@ -4115,7 +4119,7 @@ export class KeralaTile {
       }
       // a concrete sunshade (chajja) over every window, exactly where the texture paints it: 2.58-2.69 m above
       // each floor, the window's width plus a hand each side, 0.55 m deep; drawn near the camera only
-      if (kind !== 5 && kind < 6 && opts.ledges) {
+      if (kind !== 5 && kind < 6 && opts.ledges && !home) {
         for (let i = 0; i < n; i++) {
           const nb = bays[i];
           if (!nb) continue;
@@ -4133,9 +4137,10 @@ export class KeralaTile {
         }
       }
       // roof
+      const hip = home && farRoof(home, top); if (hip) { fastNormals(hip); const a = hr(), w = 0.72 + hr() * 0.2; home.tile = home.style === 'malabar' ? [0x5c3222, 0x67392a][a < 0.5 ? 0 : 1] : [0x7e4632, 0x864a34, 0x743e2d, 0x7b4a38][Math.floor(a * 4)]; shade(hip, (home.style === 'malabar' ? [0.62, 0.58, 0.55] : [0.9, 0.82, 0.78]).map((q) => Math.round(255 * q * w))); roofsTile.push(hip); }
       const contour = ring.map(([e, nn]) => new THREE.Vector2(-e, nn));
       const tris = THREE.ShapeUtils.triangulateShape(contour, []);
-      if (tiled) {
+      if (hip) ; else if (tiled && !home) {
         // hip roof: eaves ring, ridge ring pulled in toward the centre and raised; tile courses run along the
         // eaves (u: metres round the eaves, v: metres up the slope)
         const rise = Math.min(2.6, 0.9 + Math.sqrt(area) * 0.12), k = 0.42, ov = 0.45;
@@ -4197,12 +4202,12 @@ export class KeralaTile {
           this.colliders.push({ cx: -(this.E0 + me), cz: this.N0 + mn, hx: 0.3, hz: L / 2 + 0.15, cos: Math.cos(ang), sin: Math.sin(ang), angle: ang, h: top, kind: 'building', minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 });
         }
       }
-      return { ring, n, base, g0, top, wallTop, H, area, house, tiled, shop, street, hs, kind, ce, cn, floorH, floors, bays, box: bldBox, place, cols: place && this.colliders.slice(nCol) };
+      return { home, ring, n, base, g0, top, wallTop, H, area, house, tiled, shop, street, hs, kind, ce, cn, floorH, floors, bays, box: bldBox, place, cols: place && this.colliders.slice(nCol) };
     };
     const finish = (B) => {
       const { ring, n, g0, wallTop, kind } = B;
       if (B.place) placed.push(B);
-      if (opts.details ?? opts.ledges) { this._details(D, B, rnd); if (B.house && !B.shop && B.area <= 650) plots.push(B); }
+      if (opts.details ?? opts.ledges) { this._details(D, B, rnd); if (B.house && !B.shop && B.area <= 650) plots.push(B); if (B.home) homes.push(B); }
       // festival lights: strings of bulbs along the eaves (and a second row lower down on the bigger ones) of every
       // church (warm white), temple (orange and yellow chains) and mosque (green and white), lit after dark
       if (kind >= 6 && kind <= 8 && opts.festive !== false) {
@@ -4220,7 +4225,7 @@ export class KeralaTile {
         }
       }
     };
-    const plots = [], placed = [];
+    const plots = [], placed = [], homes = [];
     yield* this.bxSteps(() => { if (!this._due()) return false; this._ys = performance.now(); return true; });   // (the outlines, for doors and garden walls)
     for (let bi = 0; bi < N; bi++) {
       if (this._due()) { yield 'tile:buildings+main'; this._ys = performance.now(); }
@@ -4232,6 +4237,8 @@ export class KeralaTile {
     // (the garden walls last, when it's known where every door and shop front is: one ran straight across a shop's)
     for (const B of placed) addEntrance(this, B, C, B.cols, TILE);
     for (const B of plots) { if (this._due()) { yield 'tile:buildings+main'; this._ys = performance.now(); } this._compound(D, B, rnd); }
+    // (the homes' plans, now that it's known where their doors and gates are)
+    this.villas = []; for (const B of homes) { if (this._due()) { yield 'tile:buildings+homes'; this._ys = performance.now(); } const Q = B.porch; if (!Q) continue; const V = planOf(this, B), x = -(this.E0 + Q.e), z = this.N0 + Q.n; this.villas.push({ tile: this, V, at: { e: Q.e, n: Q.n, ue: Q.ue, un: Q.un, y: B.g0 }, ox: x, oz: z, x: x + Q.un * 4, z: z + Q.ue * 4, r: Math.max(V.w[1] - V.w[0], V.z[1] - V.z[0]) / 2, box: B.box, plain: Q.plain }); if (B.home.parked) { const K = B.home.parked, [e, n] = [Q.e + Q.un * K.z + Q.ue * K.s, Q.n - Q.ue * K.z + Q.un * K.s], out = Math.atan2(-Q.un, -Q.ue); (this.parkedCars ||= []).push({ type: K.type, color: K.color, x: -(this.E0 + e), z: this.N0 + n, rot: K.back ? out : out + Math.PI }); } }
     yield 'tile:bmerge';
     const out = [];
     // (merged in batches of ~40k vertices, a pause between: one merge of a whole tile's walls of a kind took a tenth of
@@ -4284,7 +4291,7 @@ export class KeralaTile {
     };
     const edges = []; for (let i = 0; i < n; i++) { const [e1, n1] = ring[i], [e2, n2] = ring[(i + 1) % n]; edges.push([i, hyp(e2 - e1, n2 - n1)]); }
     // AC units (flats, shops, offices; the odd better-off house), on the pier between two windows
-    if ((!house && rnd() < 0.6) || (house && floors >= 2 && rnd() < 0.2)) {
+    if (!B.home) if ((!house && rnd() < 0.6) || (house && floors >= 2 && rnd() < 0.2)) {
       const k = 1 + Math.floor(rnd() * Math.min(4, floors));
       for (let j = 0; j < k; j++) {
         const i = Math.floor(rnd() * n), nb = bays[i];
@@ -4295,12 +4302,12 @@ export class KeralaTile {
       }
     }
     // downpipe from the terrace at a corner
-    if (!tiled && rnd() < 0.6) {
+    if (!tiled && !B.home && rnd() < 0.6) {
       const [i, L] = edges[Math.floor(rnd() * n)];
       if (L > 1.5) place(D.props.pipe, i, 0.3 / L, base, 0.08, 1, wallTop - base);
     }
     // balcony on the long side of a two-storey house
-    if (house && floors >= 2 && rnd() < 0.55) {
+    if (house && !B.home && floors >= 2 && rnd() < 0.55) {
       const [i, L] = edges.reduce((a, b) => (b[1] > a[1] ? b : a)), nb = bays[i];
       if (L > 4 && nb) { const j = Math.floor(nb / 2); place(D.props.balc, i, (j + 0.5) / nb, g0 + floorH - 0.05, 0, Math.min(3.6, (L / nb) * 0.95)); }
     }
@@ -4467,6 +4474,7 @@ export class KeralaTile {
         if (!blocked(...g) && !inRoad(g) && !this._nearJunction?.(g[0], g[1], 3, 3)) {
           const Q = B.porch, way = Q ? (g[0] - Q.e) * Q.un - (g[1] - Q.n) * Q.ue : 9;
           if (Q?.P) Q.P.way = Math.min(8, way + 2.5);   // (no tree in the way in)
+          if (B.home?.yard && way > 2) { B.home.yard.z1 = Math.min(way - 0.25, 13); if (Q?.P?.yard) Q.P.yard.z1 = B.home.yard.z1; B.home.gate = way; }
           addGate(this, D, g, ue, un, Q?.r ?? 0.9, C0, Q ? way - Q.out : 9);
         }
       }

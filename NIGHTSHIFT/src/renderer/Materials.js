@@ -272,6 +272,8 @@ export function keralaRoadMaterial(base, fine = true) {
 const FINE_V = (sh) => { sh.vertexShader = 'varying vec3 vWPos;\nvarying vec2 vFine;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vFine = transformed.xz + mod(modelMatrix[3].xz, 8000.0);'); };
 const RELIEF = `
   { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1) * faceDirection; vec3 grad = sign(det) * (dFdx(rH) * r1 + dFdy(rH) * r2); normal = normalize(abs(det) * normal - grad + normal * 1e-10); }`;
+// (for the other makers of ground and walls: kerala/VillaKit.js)
+export const GROUND_NOISE = MACRO_GLSL.replace('varying vec3 vWPos;', '').replace('uniform float uMacro, uWet, uPuddles;', ''), groundNoise = noiseU, RELIEF_GLSL = RELIEF;
 // red earth and what lies on it: ground (vec3), its height; q the place, near/mid how much of the fine and the middling can be seen, wet 0..1
 const EARTH = `
   vec3 earth(vec2 q, float near, float mid, float wet, float packed, inout float hh, inout float rr) {

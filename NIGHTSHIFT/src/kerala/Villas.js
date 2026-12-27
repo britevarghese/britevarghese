@@ -1,0 +1,75 @@
+// Kerala's houses in the world: which of a tile's buildings are homes with room for it, in what manner each is built (VillaPlans.js), its yard and car porch; from afar its walls and its roof as part of the
+// tile, near by the whole house, drawn up beside the game (VillaWorker.js) as one comes within reach and let go behind.
+import * as THREE from 'three';
+import { villaMaterial, villaGeometry } from './VillaMaterial.js';
+import { PALETTES, build } from './VillaPlans.js';
+
+const hyp = (a, b) => Math.sqrt(a * a + b * b), R0 = (s) => { let h = (s >>> 0) || 1; const f = () => ((h = (Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) + 0x9e3779b9) >>> 0) / 4294967296); f(); f(); return f; };
+// how far each preset draws them, and with everything on them
+const REACH = { veryLow: [55, 0, 0], low: [80, 0, 34], medium: [125, 26, 70], high: [190, 60, 120], ultra: [260, 95, 170] };
+
+/** Is this footprint a home's? Its walls square to each other, of a size, not a sliver. area: m2; floors. Gives { style, seed, wall, tile, u: [ue, un], r: [a0, a1, b0, b1] its rectangle along u and across it } or null */
+export function homeOf(ring, area, floors, tiled, seed) {
+  const n = ring.length; if (area < 42 || area > 420 || n > 12 || floors > 3) return null; let L0 = 0, ue = 1, un = 0; for (let i = 0; i < n; i++) { const [e1, n1] = ring[i], [e2, n2] = ring[(i + 1) % n], l = hyp(e2 - e1, n2 - n1); if (l > L0) { L0 = l; ue = (e2 - e1) / l; un = (n2 - n1) / l; } }
+  for (let i = 0; i < n; i++) { const [e1, n1] = ring[i], [e2, n2] = ring[(i + 1) % n], l = hyp(e2 - e1, n2 - n1); if (l < 1.2) continue; const c = Math.abs(((e2 - e1) * ue + (n2 - n1) * un) / l); if (c > 0.08 && c < 0.9968) return null; }
+  let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9; for (const [e, q] of ring) { const a = e * ue + q * un, b = -e * un + q * ue; a0 = Math.min(a0, a); a1 = Math.max(a1, a); b0 = Math.min(b0, b); b1 = Math.max(b1, b); } const w = a1 - a0, d = b1 - b0; if (Math.min(w, d) < 4.6 || area / (w * d) < 0.72) return null;
+  const R = R0(seed), q = R(), style = tiled ? (q < 0.66 ? 'trad' : q < 0.8 ? 'malabar' : 'gulf') : q < 0.68 ? 'modern' : 'gulf', P = PALETTES[style]; return { style, seed, wall: R() < 0.86 ? P[Math.floor(R() * P.length)] : [0xf3dfd0, 0xdfe9dc, 0xf3e9b9, 0xd9e3ec, 0xeed9c0][Math.floor(R() * 5)], age: R() ** 1.6 * 0.85, u: [ue, un], r: [a0, a1, b0, b1] };
+}
+
+/** its roof from afar: four slopes over the rectangle with their eaves (tile's own coordinates: x = -e, z = n) */
+export function farRoof(H, top) {
+  if (H.style !== 'trad' && H.style !== 'malabar') return null; const [ue, un] = H.u, ov = 0.9, [a0, a1, b0, b1] = [H.r[0] - ov, H.r[1] + ov, H.r[2] - ov, H.r[3] + ov], w = a1 - a0, d = b1 - b0, t = Math.tan((H.style === 'trad' ? 30 : 25) * Math.PI / 180), h = Math.min(w, d) / 2, long = w >= d, y = top - 0.08, yR = y + h * t, at = (a, b, q) => [-(a * ue - b * un), q, a * un + b * ue], m = (b0 + b1) / 2, k = (a0 + a1) / 2;
+  const A = at(a0, b0, y), B = at(a1, b0, y), C = at(a1, b1, y), D = at(a0, b1, y), R1 = long ? at(a0 + h, m, yR) : at(k, b0 + h, yR), R2 = long ? at(a1 - h, m, yR) : at(k, b1 - h, yR), P = [], U = [], I = [], sl = h / Math.cos(Math.atan(t)), face = (p, q, r, s, l, i0, i1) => { const o = P.length / 3; P.push(...p, ...q, ...r, ...s); U.push(0, 0, l / 3.2, 0, i1 / 3.2, sl / 2.4, i0 / 3.2, sl / 2.4); I.push(o, o + 1, o + 2, o, o + 2, o + 3); };
+  if (long) { face(A, B, R2, R1, w, h, w - h); face(C, D, R1, R2, w, h, w - h); face(B, C, R2, R2, d, h, h); face(D, A, R1, R1, d, h, h); } else { face(B, C, R2, R1, d, h, d - h); face(D, A, R1, R2, d, h, d - h); face(A, B, R1, R1, w, h, h); face(C, D, R2, R2, w, h, h); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); return g;
+}
+
+/** The yard before a door at P (Porches.js): a car porch on one side of the sit-out where there's room for one, and what's paved. out(q, s): the place q out from the wall and s along it; bad(e, n): on a road, in water, off the tile */
+export function yardOf(tile, B, P, { L, c, out, bad, building, wall, g0 }) {
+  const H = B.home, R = R0(H.seed ^ 0x5bd1e995), Y = { a: -Math.max(1.5, P.sw + 0.35), b: Math.max(1.5, P.sw + 0.35), z1: P.d + P.sl + 2.2 }; H.yard = Y; if (R() < 0.12) return Y;
+  const order = R() < 0.5 ? [1, -1] : [-1, 1], x0 = -c, x1 = L - c; for (const side of order) for (const w of [3.3, 2.9]) {
+    const near = P.hw + 0.18, a = side > 0 ? near : -near - w, b = a + w, z = 4.9; if (side > 0 ? b > x1 + 1.6 : a < x0 - 1.6) continue; let ok = true, lo = 1e9, hi = -1e9; for (let q = 0.6; q <= z + 1.7 && ok; q += 1.05) for (const s of [a - 0.1, (a + b) / 2, b + 0.1]) { const p = out(q, s); if (bad(...p) || building(...p) || wall(...p)) { ok = false; break; } const h = tile.heightAt(...p) - g0; if (q <= z + 0.6) { lo = Math.min(lo, h); hi = Math.max(hi, h); } } if (!ok || hi - lo > 0.75 || hi > -0.02 || lo < -1.6) continue;
+    H.car = { a, b, side, z, y0: (lo + hi) / 2 }; Y.a = Math.min(Y.a, a - 0.15); Y.b = Math.max(Y.b, b + 0.15); Y.z1 = Math.max(Y.z1, z + 1.2); if (R() < 0.5) H.parked = { type: ['dzire', 'brezza', 'm800', 'ertiga', 'scorpio', 'thar', 'hatch'][Math.floor(R() * 7)], color: Math.floor(R() * 12), s: (a + b) / 2, z: 2.75, back: R() < 0.6 }; return Y;
+  } return Y;
+}
+
+/** The whole plan of a house for the draughtsman, plain numbers only: it goes to another thread. B: the building as KeralaTile has it, with its porch */
+export function planOf(tile, B) {
+  const H = B.home, Q = B.porch, { ue, un } = Q, pts = B.ring.map(([e, n]) => [(e - Q.e) * ue + (n - Q.n) * un, (e - Q.e) * un - (n - Q.n) * ue]), w = [1e9, -1e9], z = [1e9, -1e9]; for (const [a, b] of pts) { w[0] = Math.min(w[0], a); w[1] = Math.max(w[1], a); z[0] = Math.min(z[0], b); z[1] = Math.max(z[1], b); }
+  const out = (q, s) => [Q.e + un * q + ue * s, Q.n - ue * q + un * s], free = (q, s) => !tile.inBuilding(...out(q, s), 0.05), m = (a, b, k) => a + (b - a) * k, side = (f) => [0.12, 0.5, 0.88].every(f) ? 0.95 : 0.22, ov = [side((k) => free(m(z[0], z[1], k), w[0] - 1.15)), side((k) => free(m(z[0], z[1], k), w[1] + 1.15)), side((k) => free(z[0] - 1.15, m(w[0], w[1], k))), side((k) => free(z[1] + 1.15, m(w[0], w[1], k)))];
+  const P = Q.P, T = 0.29, ns = P ? Math.round(P.sl / T) : 0, porch = P ? { hw: P.hw, d: P.d, sw: P.sw, ns, rise: P.rise || 0.16, floor: true } : { hw: 0.85, d: 0.45, sw: 0.8, ns: 0, rise: 0.16, floor: false }, C = H.car, Y = H.yard || { a: -1.4, b: 1.4, z1: 3 };
+  return { style: H.style, seed: H.seed, floors: B.floors, wall: H.wall, age: H.age, w, z, pts, front: Q.i, base: Math.min(...B.hs) - B.g0, roof: true, ov, balcony: B.floors > 1 && porch.d >= 1.2 && porch.hw > 1.25, porch, car: C ? { a: C.a, b: C.b, side: C.side, z: C.z, y0: C.y0 } : null, yard: Y.z1 > porch.d + 0.6 ? { a: Y.a, b: Y.b, z0: Math.max(0.2, porch.d - 0.02), z1: Y.z1 } : null };
+}
+// the ground round it, every two metres, from its own floor
+function gridOf(v) {
+  const V = v.V, Q = v.at, t = v.tile, Y = V.yard || { a: -2, b: 2, z1: 2 }, x0 = Math.min(V.w[0], Y.a) - 1.6, x1 = Math.max(V.w[1], Y.b) + 1.6, z0 = -0.6, z1 = Math.max(Y.z1, V.z[1] + 1.5) + 0.8, nx = Math.max(2, Math.ceil((x1 - x0) / 2) + 1), nz = Math.max(2, Math.ceil((z1 - z0) / 2) + 1), dx = (x1 - x0) / (nx - 1), dz = (z1 - z0) / (nz - 1), h = new Float32Array(nx * nz);
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const s = x0 + dx * i, q = z0 + dz * j; h[j * nx + i] = t.heightAt(Q.e + Q.un * q + Q.ue * s, Q.n - Q.ue * q + Q.un * s) - Q.y; } return { x0, z0, dx, dz, nx, nz, h };
+}
+
+export class Villas {
+  constructor(world, scene, preset, look) {
+    this.world = world; this.scene = scene; this.look = look; this.group = new THREE.Group(); this.group.name = 'villas'; scene.add(this.group); this.fine = (preset?.textureSize || 0) > 256; this.mat = villaMaterial(this.fine, look); this.setPreset(preset); this.here = new Map(); this.wait = new Map(); this.done = []; this.t = 0; this.id = 0; this.stats = { made: 0, tris: 0, ms: 0 };
+    try { const w = this.worker = new Worker(new URL('./VillaWorker.js', import.meta.url), { type: 'module' }); w.onmessage = (e) => this.done.push(e.data); w.onerror = (e) => { console.warn('[Villas] built on the main thread:', e.message || 'no worker'); this.worker = null; for (const [id, q] of this.wait) { q.v.asked = null; this.wait.delete(id); } }; } catch { this.worker = null; }
+  }
+  setPreset(p) { this.reach = REACH[p?.level] || ((p?.textureSize || 0) <= 256 ? REACH.low : p?.shadows === 'high' ? ((p?.shadowMapSize || 0) > 2048 ? REACH.ultra : REACH.high) : REACH.medium); this.shadows = !!(p?.shadows && p.shadows !== 'off'); if (this.here) for (const v of this.here.values()) if (v.mesh) v.mesh.castShadow = this.shadows; }
+  _want(d) { const [R, a, b] = this.reach; return d < a ? 2 : d < b ? 1 : 0; }
+  update(dt, p) {
+    const U = this.mat.userData.u, W = this.world, n = W.night || 0, h = W.hour ?? 20, late = h < 5 ? 0.12 : h < 6.5 ? 0.35 : h > 23 ? 0.3 : h > 22 ? 0.65 : 1; U.uWet.value = W.wet || 0; U.uGlow.value = Math.max(0, Math.min(1, (n - 0.28) / 0.3)); U.uNight.value = late;
+    // what's come back from the draughtsman: one hung up a picture, two while there's a queue
+    for (let k = this.done.length > 6 ? 3 : 1; k > 0 && this.done.length; k--) this._hang(this.done.shift());
+    if ((this.t -= dt) > 0) return; this.t = 0.3; const R = this.reach[0], keep = R + 22, near = []; for (const t of W.tiles.values()) { if (!t.villas || !t.group || Math.abs(-p.x - t.E0 - 1000) > 1000 + R || Math.abs(p.z - t.N0 - 1000) > 1000 + R) continue; for (const v of t.villas) { const dx = v.x - p.x, dz = v.z - p.z, d = hyp(dx, dz) - v.r; v.d = d; if (d < R && !v.off) near.push(v); } }
+    for (const [k, v] of this.here) if (v.d > keep || v.off || !v.tile.group || W.tiles.get(W.key(v.tile.tx, v.tile.tz)) !== v.tile) this._drop(k, v); near.sort((a, b) => a.d - b.d);
+    for (const v of near) { if (this.wait.size >= 4) break; const l = this._want(v.d), cur = v.mesh ? v.lod : -1; if (v.asked !== null && v.asked !== undefined) continue; if (l === cur || (v.mesh && l < cur && this._want(v.d - 14) >= cur)) continue; this._ask(v, l); }
+  }
+  _ask(v, lod) { const id = ++this.id; v.V.grid ||= gridOf(v); v.asked = lod; if (this.worker) { this.wait.set(id, { v, lod }); this.worker.postMessage({ id, V: v.V, lod }); } else { this.wait.set(id, { v, lod }); const B = build(v.V, lod); this.done.push({ id, mesh: B.mesh, lamp: B.lamp, tris: B.tris }); } }
+  _hang(m) {
+    const q = this.wait.get(m.id); if (!q) return; this.wait.delete(m.id); const { v, lod } = q; v.asked = null; if (m.error) { console.error('[Villas] ' + m.error); v.off = true; return; } if (!v.tile.group || v.off) return; const t0 = performance.now(), g = villaGeometry(m.mesh, m.lamp);
+    if (v.mesh) { const o = v.mesh.geometry; v.mesh.geometry = g; o.dispose(); } else { const M = v.mesh = new THREE.Mesh(g, this.mat), Q = v.at; M.name = 'villa'; M.castShadow = this.shadows; M.receiveShadow = true; M.matrixAutoUpdate = false; M.matrix.makeBasis(new THREE.Vector3(-Q.ue, 0, Q.un), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-Q.un, 0, -Q.ue)).scale(new THREE.Vector3(0.001, 0.001, 0.001)).setPosition(v.ox, Q.y, v.oz); M.updateMatrixWorld(true); this.group.add(M); this.here.set(v, v); this._plain(v, false); }
+    v.lod = lod; this.stats.made++; this.stats.tris += m.tris; this.stats.ms = Math.max(this.stats.ms, performance.now() - t0);
+  }
+  // the plain door, floor and steps the tile has there, away while the real ones stand
+  _plain(v, on) { let any = false; for (const [k, sq, o] of v.plain || []) { const A = v.tile.near?.[k]?.[sq]; if (!A) continue; any = true; if (on) { if (v.saved?.has(k + sq + '_' + o)) A.set(v.saved.get(k + sq + '_' + o), o); } else { (v.saved ||= new Map()).set(k + sq + '_' + o, A.slice(o, o + 9)); A.fill(0, o, o + 9); } } if (any) this.world.nearProps?.again(); }
+  _drop(k, v) { this.here.delete(k); if (v.mesh) { v.mesh.removeFromParent(); v.mesh.geometry.dispose(); v.mesh = null; } if (!v.off && v.tile.group) this._plain(v, true); v.saved = null; }
+  /** a house whose front the story has given another shape: plain again */
+  away(c) { for (const t of this.world.tiles.values()) for (const v of t.villas || []) if (v.box === c) { v.off = true; if (v.mesh) this._drop(v, v); return true; } return false; }
+}

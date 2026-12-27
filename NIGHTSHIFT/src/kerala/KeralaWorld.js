@@ -26,6 +26,7 @@ import { KeralaTrees } from './KeralaTrees.js';
 import { KeralaTea } from './KeralaTea.js';
 import { GrassField } from './GrassField.js';
 import { porchGeometries, porchY, clearPorch, pushGates } from './Porches.js';
+import { Villas } from './Villas.js';
 import { NearProps } from './NearProps.js';
 const hyp = (a, b) => Math.sqrt(a * a + b * b);   // (Math.hypot returned a fresh boxed number each call: garbage every frame)
 
@@ -158,7 +159,7 @@ export class KeralaWorld {
       pedAcross: (g, x, z) => W.pedAcross(g, x, z),
       pedOnward: (g, fwd, x, z) => W.pedOnward(g, fwd, x, z),
     };
-    this.planner = { colliders: [], props: [], parked: [], buildings: [] };
+    this.planner = { colliders: [], props: [], buildings: [], get parked() { const L = []; for (const t of W.tiles.values()) if (t.parkedCars && t.group) for (const c of t.parkedCars) L.push(c); return L; } };   // (parked: the cars standing in their car porches)
     this.chunks = {
       nearKeys: [], nearPos: new THREE.Vector3(),
       preload: (pos, r, cb) => this.preload(pos, cb),
@@ -239,10 +240,11 @@ export class KeralaWorld {
     this.nearProps.setup({ ac: this.acGeo, pipe: this.pipeGeo, balc: this.balconyGeo, awning: this.awningGeo, crate: this.crateGeo, chair: this.chairGeo, scooter: this.scooterGeo, ...this.porchGeo }, M.klStop, !!(preset?.shadows && preset.shadows !== 'off'));
     this.nearProps.setup(this.signGeo, M.klBlades, !!(preset?.shadows && preset.shadows !== 'off'));
     this.grassField = new GrassField(this, scene, preset, opts.look || null);
+    this.villas = new Villas(this, scene, preset, opts.look || null); M.klVilla = this.villas.mat; if (!M.look) opens(M.klVilla);
     this.queue = [];
   }
 
-  setPreset(p) { this.preset = p; this.nearProps?.setShadows(!!(p.shadows && p.shadows !== 'off')); this.trees?.setPreset(p); this.grassField?.setPreset(p); if (this.lights.dyn.length !== (p.streetLights || 0)) this.lights.setDynamicCount(p.streetLights || 0); }
+  setPreset(p) { this.preset = p; this.nearProps?.setShadows(!!(p.shadows && p.shadows !== 'off')); this.trees?.setPreset(p); this.grassField?.setPreset(p); this.villas?.setPreset(p); if (this.lights.dyn.length !== (p.streetLights || 0)) this.lights.setDynamicCount(p.streetLights || 0); }
 
   _opts() {
     const p = this.preset || {};
@@ -653,7 +655,7 @@ export class KeralaWorld {
   // someone on foot at (x, z): the gate they're at opens for them
   pushGate(x, z, dt) { const m = pushGates(this.tileAt(x, z), x, z, dt); if (m) this.nearProps?.again(); return m === 'start'; }
 
-  clearPorch(c) { if (clearPorch(c)) this.nearProps?.again(); }
+  clearPorch(c) { this.villas?.away(c); if (clearPorch(c)) this.nearProps?.again(); }
 
   // distance to a speed breaker ahead of (x, z) along (fx, fz), or -1
   bumpAhead(x, z, fx, fz, range = 30) {
@@ -1118,6 +1120,7 @@ export class KeralaWorld {
     this.teaBushes?.update(dt, camera, this);
     this.grassField?.update(dt, this.focus || p);
     this.nearProps?.update(p, this.tiles, this.detailOff);
+    this.villas?.update(dt, p);
     this._treeColliders(this.focus || p);
     // the Kerala road follows the shared road's wet / dry look
     const R = this.M?.klRoad, B = this.M?.road;

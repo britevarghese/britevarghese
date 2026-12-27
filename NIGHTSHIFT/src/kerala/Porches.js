@@ -4,6 +4,8 @@
 // (porchY). Before this every building was windows all round, with no way in to be seen.
 import * as THREE from 'three';
 
+import { yardOf } from './Villas.js';
+
 const TREAD = 0.29, hyp = (a, b) => Math.sqrt(a * a + b * b);
 const DOOR = [0x6b3f22, 0x7a4a28, 0x54301a, 0x8a5a34, 0x4a2c1c, 0x2f5a4a, 0x3a5a7a, 0xd8d2c4, 0x6a2a20, 0x9a6a3c].map((h) => new THREE.Color(h));
 const FLOOR = [0x8a3526, 0x7c2f22, 0x9a4030, 0x3c3a3a, 0x9c978c, 0x8f8a80, 0xbfb294, 0x6e5a4a].map((h) => new THREE.Color(h));
@@ -86,10 +88,10 @@ export function addPorch(tile, D, B, C, TILE) {
   }
   if (!best) return;
   const { d: road, L, ue, un, c, pe, pn } = best, S = D.porch[Math.min(3, Math.max(0, Math.floor(ce / 500))) + 4 * Math.min(3, Math.max(0, Math.floor(cn / 500)))];
-  B.porch = { e: pe, n: pn, ue, un, out: 0.5, r: R() };
+  B.porch = { e: pe, n: pn, ue, un, i: best.i, out: 0.5, r: R(), plain: [] };
   const wood = DOOR[Math.floor(R() * R() * DOOR.length)], floor = FLOOR[Math.floor(R() * FLOOR.length)], paint = PAINT[Math.floor(R() * PAINT.length)], shade = 0.86 + R() * 0.14;
   put(S.door, pe, pn, g0 - 0.01, ue, un, house ? 1 : 1.12, 1, 1, wood, shade);
-  const made = B.box ? (B.box.bld.porch = { tile, at: [], cols: [], P: null }) : null, sq = D.porch.indexOf(S), note = (k) => { if (made) made.at.push([k, sq, S[k].n - 15]); };
+  const made = B.box ? (B.box.bld.porch = { tile, at: [], cols: [], P: null }) : null, sq = D.porch.indexOf(S), note = (k) => { const q = [k, sq, S[k].n - 15]; B.porch.plain.push(q); if (made) made.at.push(q); };
   note('door');
   if (B.box) {
     // (a building that can be gone into: in by this door - Interiors.doorAt)
@@ -114,9 +116,10 @@ export function addPorch(tile, D, B, C, TILE) {
       B.porch.out = d + sl;
       const P = { e: pe, n: pn, ue, un, hw: w / 2, d, y, sw: sw / 2, sl, slope: ns ? (drop - rise) / sl : 0, rise }; if (made) made.P = P;
       B.porch.P = P;
-      P.way = d + sl + 2; layPorch(tile, P);
+      P.way = d + sl + 2; if (B.home) { const Y = yardOf(tile, B, P, { L, c, out, bad, building: (e, q) => tile.classAt(e, q) === C.building && tile.inBuilding(e, q, 0.05) || tile.inBuilding(e, q, 0.05), wall, g0 }); P.yard = { a: Y.a, b: Y.b, z1: Y.z1 }; if (B.home.car) B.porch.out = Math.max(B.porch.out, B.home.car.z + 0.4); } layPorch(tile, P);
       const ang = Math.atan2(-ue, un), solid = (q, s, hx, hz, top) => { const [e, m] = out(q, s); const k = { cx: -(tile.E0 + e), cz: tile.N0 + m, hx, hz, cos: Math.cos(ang), sin: Math.sin(ang), angle: ang, h: top, kind: 'barrier', porch: true, minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 }; tile.colliders.push(k); made?.cols.push(k); };
       solid(d / 2, 0, d / 2, w / 2, y);
+      if (B.home?.car) { const K = B.home.car; for (const s of [K.a + 0.14, K.b - 0.14]) solid(K.z - 0.1, s, 0.15, 0.15, g0 + 2.7); if (B.home.parked) solid(B.home.parked.z, B.home.parked.s, 2.0, 0.85, g0 + K.y0 + 1.45); }
       if (deep) for (const s of [-1, 1]) solid(d * 0.47, s * w * 0.472, d * 0.47, 0.07, y + 0.57);
     }
     return;
@@ -126,7 +129,7 @@ export function addPorch(tile, D, B, C, TILE) {
 // P = { e, n, ue, un: the middle of the door and along the wall; hw, d, y: the floor before it, half as wide, how deep, how high; sw, sl, slope, rise: its steps, half as wide, how
 // far out, how steep, each how high; way: how far out from the wall nothing else may stand } known to the tile by the 4 m squares it's in
 export function layPorch(tile, P) {
-  const M = tile._porch ||= new Map(), r = Math.max(P.hw, 1.6) + 0.2, far = P.d + P.sl + 8, out = (q, s) => [P.e + P.un * q + P.ue * s, P.n - P.ue * q + P.un * s];
+  const M = tile._porch ||= new Map(), r = Math.max(P.hw, 1.6, P.yard ? Math.max(-P.yard.a, P.yard.b) : 0) + 0.2, far = P.d + P.sl + 8, out = (q, s) => [P.e + P.un * q + P.ue * s, P.n - P.ue * q + P.un * s];
   const E = [0, far].flatMap((q) => [-r, r].map((s) => out(q, s))), a0 = Math.floor(Math.min(...E.map((q) => q[0])) / 4), a1 = Math.floor(Math.max(...E.map((q) => q[0])) / 4), b0 = Math.floor(Math.min(...E.map((q) => q[1])) / 4), b1 = Math.floor(Math.max(...E.map((q) => q[1])) / 4);
   for (let a = a0; a <= a1; a++) for (let b = b0; b <= b1; b++) { const q = a * 4096 + b, l = M.get(q); if (l) l.push(P); else M.set(q, [P]); }
 }
@@ -160,6 +163,7 @@ export function inPorch(tile, e, n, m = 0, way = false, not = null) {
     const de = e - P.e, dn = n - P.n, s = Math.abs(de * P.ue + dn * P.un), q = de * P.un - dn * P.ue;
     if (q > -m && q < P.d + P.sl + 0.75 + m && s < P.hw + m) return true;
     if (way && P.way && q > 0 && q < P.way && s < Math.max(1.7, P.wide || 0)) return true;
+    if (way && P.yard && q > 0 && q < P.yard.z1 + 0.3) { const t = de * P.ue + dn * P.un; if (t > P.yard.a - m && t < P.yard.b + m) return true; }
   }
   return false;
 }
