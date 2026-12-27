@@ -4,6 +4,12 @@
 import * as THREE from 'three';
 import { clamp, lerp, smoothstep, damp, rng } from '../core/util.js';
 import { moonTex, cloudTex, cloudNoise, radialGlow } from './Textures.js';
+import { Atmosphere } from './Atmosphere.js';
+import { AIR } from './Haze.js';
+
+let AIRS = null;
+/** the real sky read in, before the first Environment is made (without it: the painted one) */
+export const loadSky = () => Atmosphere.load().then((a) => (AIRS = a)).catch((e) => console.warn('[Environment]', e.message));
 
 // keyframes by hour
 // (colours as the screen shows them: a sun of '#ff8a50' is, in light, four parts red to one green - deeper than a setting
@@ -46,7 +52,7 @@ export class Environment {
     this.targetWeather = 'clear';
     this.rain = 0; this.cloud = 0.15; this.wetness = 0;
     this.listeners = [];
-    this.state = { night: 1 };
+    this.state = { night: 1 }; this.air = AIRS;
     this._colors = { skyTop: new THREE.Color(), skyHor: new THREE.Color(), glow: new THREE.Color(), sun: new THREE.Color(), hemiS: new THREE.Color(), hemiG: new THREE.Color(), fog: new THREE.Color() };
 
     // lights
@@ -111,12 +117,22 @@ export class Environment {
   }
 
   // ------------------------------------------------------------------ sky
+  // The dome the real sky is painted on: rows closer together toward the horizon, where it changes fastest, the picture's rows with them
+  _airDome() {
+    const W = 48, H = 28, P = [], T = [], I = []; for (let j = 0; j <= H; j++) { const v = j / H, el = j === 0 ? -0.35 : Math.PI / 2 * ((j - 1) / (H - 1)) ** 2; for (let i = 0; i <= W; i++) { const a = i / W * Math.PI * 2; P.push(Math.cos(a) * Math.cos(el) * 4000, Math.sin(el) * 4000, Math.sin(a) * Math.cos(el) * 4000); T.push(i / W + 0.5 / 128, ((j === 0 ? 0 : (j - 1) / (H - 1)) * 63 + 0.5) / 64); } }
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const a = j * (W + 1) + i, b = a + W + 1; I.push(a, a + 1, b, b, a + 1, b + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setIndex(I);
+    const w = 128, h = 64, t = this.skyTex = new THREE.DataTexture(new Uint16Array(w * h * 4).fill(0x3c00), w, h, THREE.RGBAFormat, THREE.HalfFloatType); t.wrapS = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
+    this.skyMat = new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide, fog: false, depthWrite: false }); this.sky = new THREE.Mesh(g, this.skyMat);
+  }
   _buildSky() {
+    if (this.air) this._airDome(); else {
     const geo = new THREE.SphereGeometry(4000, 48, 24);
     const col = new Float32Array(geo.attributes.position.count * 3);
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     this.skyMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false });
     this.sky = new THREE.Mesh(geo, this.skyMat);
+    }
     this.sky.renderOrder = -10;
     this.sky.frustumCulled = false;
     this.scene.add(this.sky);
@@ -136,7 +152,7 @@ export class Environment {
     const sg = new THREE.BufferGeometry();
     sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
     sg.setAttribute('color', new THREE.BufferAttribute(sc, 3));
-    this.starMat = new THREE.PointsMaterial({ size: 1.5, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 1, fog: false, depthWrite: false });
+    this.starMat = new THREE.PointsMaterial({ size: 1.5, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 1, fog: false, depthWrite: false, blending: THREE.AdditiveBlending });
     this.stars = new THREE.Points(sg, this.starMat);
     this.stars.frustumCulled = false; this.stars.renderOrder = -9;
     this.scene.add(this.stars);
@@ -218,7 +234,33 @@ export class Environment {
     this.scene.add(this.clouds);
   }
 
+  // The light of this hour, from the real sky: the sun's and the shade's, the colours the clouds, the water and the haze take theirs from; the night's own (KEYS) as the last of the dusk goes
+  _physical(C, sunDir, night, t, a, b) {
+    const A = this.air, el = Math.asin(clamp(sunDir.y, -1, 1)) * 180 / Math.PI, lid = smoothstep(0.4, 0.9, this.cloud), P = this.phys ||= { kN: 0, sunI: 0, v: [0, 0, 0], w: [0, 0, 0] }; A.set(el, lid, this.rain, this.cloud);
+    for (const k of ['skyTop', 'skyHor', 'glow', 'sun', 'hemiS', 'hemiG', 'fog']) C[k].set(KEYS[0][k]);   // (the night's: how much of it, by how far down the sun is)
+    const kN = P.kN = smoothstep(-3.2, -9.5, el), kD = P.kD = 1 - kN, v = P.v, mix = (c, r, g, b, k = 1) => { c.r = c.r * kN + r * k * kD; c.g = c.g * kN + g * k * kD; c.b = c.b * kN + b * k * kD; };
+    A.look(62, 1.6, 0.3, v, 0.3); mix(C.skyTop, v[0], v[1], v[2]); A.look(2.2, 1.7, 0, v); mix(C.skyHor, v[0], v[1], v[2]); A.look(3, 0, 0.93, v); mix(C.glow, v[0], v[1], v[2]);
+    // (its strength and its colour apart, as a light is given; low by the horizon it goes under before the moon's takes over)
+    const S = A.sun, m = Math.max(S[0], S[1], S[2], 1e-6), up = smoothstep(0.045, 0.085, sunDir.y); P.sunI = m * up; if (el > -4) C.sun.setRGB(S[0] / m, S[1] / m, S[2] / m);
+    // the shade: what the sky sends down, and from below what the lit ground sends up again (earth and green: a sixth of it)
+    const E = A.sky, s = Math.max(0, sunDir.y), g = [0.17, 0.15, 0.095]; for (let c = 0; c < 3; c++) P.w[c] = (S[c] * s + E[c]) * g[c]; P.E = E; mix(C.hemiS, E[0], E[1], E[2], 0.5); mix(C.hemiG, P.w[0], P.w[1], P.w[2], 0.8);
+    A.look(1.3, 1.5, 0, v, 1); mix(C.fog, v[0], v[1], v[2], 0.92);
+    // the haze's own glow toward the sun
+    const cur = A.cur, k = kD * (1 - lid) * 0.92; for (let c = 0; c < 3; c++) AIR.sun[c] = cur[3 + 6 * 4 + c] * A.gain[c] * k; AIR.dir[0] = sunDir.x; AIR.dir[1] = Math.max(0.02, sunDir.y); AIR.dir[2] = sunDir.z; AIR.sun[3] = 1;
+  }
+  // ...and the whole of it, as a picture for the dome (made again when the sun has moved a tenth of a degree or the weather has turned)
+  _paintAir(C, sunDir) {
+    const A = this.air, D = this.skyTex.image.data, W = 128, H = 64, saz = Math.atan2(sunDir.z, sunDir.x), se = Math.asin(clamp(sunDir.y, -1, 1)), ss = Math.sin(se), sc = Math.cos(se), v = [0, 0, 0], kN = this.phys.kN, kD = 1 - kN, half = THREE.DataUtils.toHalfFloat, n = this.state.night, K = KEYS[0], top = c1.set(K.skyTop), hor = c2.set(K.skyHor), dim = 1 - this.cloud * 0.3;
+    for (let j = 0; j < H; j++) { const e = Math.PI / 2 * (j / (H - 1)) ** 2, E = e * 180 / Math.PI, sy = Math.sin(e), cy = Math.cos(e), up = smoothstep(0, 0.5, sy) ** 0.8, pol = n * smoothstep(0.25, 0, sy) * 0.5, nr = (hor.r + (top.r - hor.r) * up + 0.09 * pol) * dim, ng = (hor.g + (top.g - hor.g) * up + 0.055 * pol) * dim, nb = (hor.b + (top.b - hor.b) * up + 0.035 * pol) * dim;
+      for (let i = 0; i <= W / 2; i++) {   // (the same either side of the sun)
+        const d = i / W * Math.PI * 2; if (kD > 0.002) A.look(E, d, cy * sc * Math.cos(d) + sy * ss, v); else v[0] = v[1] = v[2] = 0; const r = half(Math.min(60, v[0] * kD + nr * kN)), g = half(Math.min(60, v[1] * kD + ng * kN)), b = half(Math.min(60, v[2] * kD + nb * kN));
+        for (const q of i === 0 || i === W / 2 ? [i] : [i, W - i]) { const o = (j * W + q) * 4; D[o] = r; D[o + 1] = g; D[o + 2] = b; } } }
+    this.sky.rotation.y = -saz; this.skyTex.needsUpdate = true;
+    const R = (this.state.mirror ||= { sunward: new THREE.Color(), away: new THREE.Color(), top: new THREE.Color(), dir: new THREE.Vector2() }), sl = Math.hypot(sunDir.x, sunDir.z) || 1; R.dir.set(sunDir.x / sl, sunDir.z / sl);
+    const set = (c, el, az, cos, r) => { A.look(el, az, cos, v); c.setRGB(v[0] * kD + r.r * kN, v[1] * kD + r.g * kN, v[2] * kD + r.b * kN); }; set(R.sunward, 5, 0.5, 0.8, hor); set(R.away, 5, 2.7, -0.8, hor); set(R.top, 55, 1.6, 0.4, top);
+  }
   _paintSky(C, sunDir) {
+    if (this.air) { this._paintAir(C, sunDir); return; }
     const geo = this.sky.geometry;
     const pos = geo.attributes.position, col = geo.attributes.color;
     const v = new THREE.Vector3(), c = new THREE.Color();
@@ -271,11 +313,32 @@ export class Environment {
     const sh = U.uShade.value.copy(C.hemiS).lerp(C.skyTop, 0.25), sl = sh.r * 0.3 + sh.g * 0.59 + sh.b * 0.11;
     sh.lerp(_grey.setRGB(sl, sl, sl), 0.5).multiplyScalar((0.66 - 0.2 * this.rain) * (1 - 0.3 * cover));
     sh.r += 0.03 * night; sh.g += 0.019 * night; sh.b += 0.014 * night;
-    U.uGlow.value.copy(C.glow).multiplyScalar(0.42 * day * (1 - 0.7 * oc) * smoothstep(-0.22, -0.02, sunDir.y));
+    U.uGlow.value.copy(C.glow).multiplyScalar(0.42 * (this.air ? this.phys.kD : day) * (1 - 0.7 * oc) * smoothstep(-0.22, -0.02, sunDir.y));
+    // (by the real sky: the sun's own light on them - a mile up, less of it lost on the way - and the sky's; the lid's grey from below)
+    if (this.air) { const A = this.air, P = this.phys, k = P.kD, T = A.T, E = A.sky, gl = A.gain, hi = smoothstep(-3.5, 6, Math.asin(clamp(sunDir.y, -1, 1)) * 57.3), L = U.uLit.value, H = U.uShade.value, g = (E[0] * 0.3 + E[1] * 0.59 + E[2] * 0.11) / Math.PI;
+      const li = [0, 1, 2].map((c) => ((T[c] * 0.72 + 0.28 * hi * [0.8, 0.62, 0.45][c]) * gl[c] * 0.2 * (1 - oc) + E[c] / Math.PI * 1.15)), sd = [0, 1, 2].map((c) => (E[c] * 0.55 / Math.PI + g * 0.4) * (1 - 0.35 * this.rain));
+      L.setRGB(L.r * (1 - k) + li[0] * k, L.g * (1 - k) + li[1] * k, L.b * (1 - k) + li[2] * k); H.setRGB(H.r * (1 - k) + sd[0] * k, H.g * (1 - k) + sd[1] * k, H.b * (1 - k) + sd[2] * k); hor.copy(C.skyHor); U.uGlow.value.multiplyScalar(0.6); }
   }
 
   // ------------------------------------------------------------------ reflection cubemap
-  _paintEnvMap(C, sunDir) {
+  // The surroundings by the real sky: bright as they are (not cut off at white, as a drawn picture is), the lit ground below, a belt of trees round the horizon. One side a frame, all six swapped in together
+  _paintAirMap(sunDir, now) {
+    const key = `${Math.round(Math.asin(clamp(sunDir.y, -1, 1)) * 57.3 / 1.5)}:${Math.round(this.cloud * 8)}:${Math.round(this.rain * 4)}:${Math.round(this.state.night * 12)}:${this.preset.envMapSize}`, J = this._mapJob; if (!J && key === this.envCanvasKey) return;
+    if (!J) { this._mapJob = { key, f: 0, faces: [] }; } const j = this._mapJob, n = Math.min(64, this.preset.envMapSize), A = this.air, P = this.phys, saz = Math.atan2(sunDir.z, sunDir.x), se = Math.asin(clamp(sunDir.y, -1, 1)), ss = Math.sin(se), sc = Math.cos(se), v = [0, 0, 0], half = THREE.DataUtils.toHalfFloat, kD = P.kD, kN = P.kN, N = this.state.night, K = KEYS[0], top = c1.set(K.skyTop), hor = c2.set(K.skyHor), S = A.sun, E = A.sky, sy0 = Math.max(0, sunDir.y);
+    const gr = [0.17, 0.15, 0.095].map((a, c) => (S[c] * sy0 + E[c]) * a / Math.PI * kD + [0.012, 0.011, 0.012][c] * kN), tr = [0.055, 0.075, 0.03].map((a, c) => (S[c] * 0.35 + E[c]) * a / Math.PI * kD + [0.006, 0.006, 0.008][c] * kN);
+    do { const f = j.f++, D = new Uint16Array(n * n * 4); let s = 77 + f * 131; const R = () => ((s = (s * 16807) % 2147483647) / 2147483647), lamps = N > 0.3 ? Array.from({ length: 9 }, () => [R() * n, n * (0.42 + R() * 0.07), n * (0.012 + R() * 0.02), R() < 0.7 ? [2.2, 1.45, 0.8] : [1.2, 1.6, 2.2]]) : [];
+      for (let y = 0, o = 0; y < n; y++) for (let x = 0; x < n; x++, o += 4) { /* (three mirrors the x of a drawn cube: the way each point of it stands for) */ const a = (x + 0.5) / n * 2 - 1, b = 1 - (y + 0.5) / n * 2, d = f === 0 ? [-1, b, -a] : f === 1 ? [1, b, a] : f === 2 ? [-a, 1, -b] : f === 3 ? [-a, -1, b] : f === 4 ? [-a, b, 1] : [a, b, -1], l = Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]), Y = d[1] / l, az = Math.atan2(d[2], d[0]); let r, g, bl;
+        const tree = 0.075 + 0.045 * Math.sin(az * 5 + 1) + 0.03 * Math.sin(az * 13) + 0.02 * Math.sin(az * 31 + 2);
+        if (Y < -0.03) { r = gr[0]; g = gr[1]; bl = gr[2]; } else if (Y < tree) { r = tr[0]; g = tr[1]; bl = tr[2]; }
+        else { const el = Math.asin(Math.min(1, Y)); let q = az - saz; q = Math.abs(Math.atan2(Math.sin(q), Math.cos(q))); A.look(el * 57.2958, q, Math.cos(el) * sc * Math.cos(q) + Y * ss, v, 0.8); const u = smoothstep(0, 0.5, Y) ** 0.8, p = N * smoothstep(0.25, 0, Y) * 0.5; r = v[0] * kD + (hor.r + (top.r - hor.r) * u + 0.09 * p) * kN; g = v[1] * kD + (hor.g + (top.g - hor.g) * u + 0.055 * p) * kN; bl = v[2] * kD + (hor.b + (top.b - hor.b) * u + 0.035 * p) * kN; }
+        for (const [lx, ly, lr, c] of f === 2 || f === 3 ? [] : lamps) { const q = Math.max(0, 1 - Math.sqrt((x - lx) ** 2 + (y - ly) ** 2) / (lr * 2.2)); if (q > 0) { const w = q * q * N * 1.6; r += c[0] * w; g += c[1] * w; bl += c[2] * w; } }
+        D[o] = half(r); D[o + 1] = half(g); D[o + 2] = half(bl); D[o + 3] = 0x3c00; }
+      const t = new THREE.DataTexture(D, n, n, THREE.RGBAFormat, THREE.HalfFloatType); t.needsUpdate = true; j.faces.push(t); } while (now && j.f < 6);
+    if (j.f < 6) return; this._mapJob = null; this.envCanvasKey = j.key; const cube = new THREE.CubeTexture(j.faces); cube.type = THREE.HalfFloatType; cube.format = THREE.RGBAFormat; cube.colorSpace = THREE.LinearSRGBColorSpace; cube.minFilter = cube.magFilter = THREE.LinearFilter; cube.generateMipmaps = false; cube.needsUpdate = true;
+    this.envMap?.dispose(); this.envMap = cube; this.scene.environment = cube;
+  }
+  _paintEnvMap(C, sunDir, now = false) {
+    if (this.air) { this._paintAirMap(sunDir, now || !this.envMap); this.scene.environmentIntensity = lerp(this.look ? 0.6 : 0.92, 1.6, this.phys.kN); return; }
     const n = this.preset.envMapSize;
     const night = this.state.night;
     const key = `${n}:${Math.round(night * 10)}:${Math.round(this.hour)}:${Math.round(this.cloud * 4)}`;
@@ -457,9 +520,9 @@ export class Environment {
     const sunDir = new THREE.Vector3(Math.cos(sunAng) * (this._east ?? 1), Math.sin(sunAng) * 0.78, this._across ?? 0.5).normalize();
     const moonDir = new THREE.Vector3(-0.4, 0.55, -0.7).normalize();
     const lightDir = night > 0.6 ? moonDir : sunDir.y > 0.05 ? sunDir : moonDir;
-    const cloudDim = 1 - this.cloud * 0.55;
+    const cloudDim = 1 - this.cloud * 0.55, air = this.air; if (air) this._physical(C, sunDir, night, t, a, b); const P = this.phys;
     this.sun.color.copy(C.sun);
-    this.sun.intensity = lerp(a.sunI, b.sunI, t) * cloudDim;
+    this.sun.intensity = lerp(a.sunI, b.sunI, t) * cloudDim; if (air) { if (lightDir === sunDir) this.sun.intensity = P.sunI; else { this.sun.color.set('#93a9dc'); this.sun.intensity = KEYS[0].sunI * smoothstep(0.25, 1, P.kN) * cloudDim; } }
     this.sun.position.copy(focus).addScaledVector(lightDir, 200);
     this.sun.target.position.copy(focus);
     this.hemi.color.copy(C.hemiS); this.hemi.groundColor.copy(C.hemiG);
@@ -467,9 +530,10 @@ export class Environment {
     // (between tall buildings most of the light in the shade has come off the sunlit walls across the street, not
     // straight from the sky: lit by the sky alone, Port Halvern's streets were navy blue at noon)
     if (this.haze === undefined || this.haze <= 1) { const k = (1 - night) * (1 - this.rain * 0.7); this.hemi.color.lerp(_bounce, 0.6 * k); this.hemi.intensity *= 1 + 0.75 * k; }
-    const fogC = C.fog.clone().lerp(new THREE.Color(0x3a4048), this.rain * (1 - night) * 0.5);
+    if (air) this.hemi.intensity = lerp(this.look ? 1.2 : 2, KEYS[0].hemiI * (0.75 + 0.25 * cloudDim), P.kN) + (this.flash || 0) * 2.5;
+    const fogC = C.fog.clone(); if (!air) fogC.lerp(new THREE.Color(0x3a4048), this.rain * (1 - night) * 0.5);
     // tropical humidity (Kerala): a pale haze by day
-    if (this.haze > 1) fogC.lerp(new THREE.Color(0xc2ccd0), Math.min(0.45, (this.haze - 1) * 0.3) * (1 - night));
+    if (this.haze > 1 && !air) fogC.lerp(new THREE.Color(0xc2ccd0), Math.min(0.45, (this.haze - 1) * 0.3) * (1 - night));
     this.scene.fog.color.copy(fogC);
     const vd = this.preset.viewDistance;
     // long-range atmosphere: the far city (CityImpostor) and the landscape fill in past the streamed chunks,
@@ -479,13 +543,13 @@ export class Environment {
     this.renderer.toneMappingExposure = lerp(a.exp, b.exp, t) * (this.renderer.toneMapping === THREE.AgXToneMapping || this.renderer.toneMapping === THREE.CustomToneMapping ? 1 + 0.3 * night : 1);
     this.sky.position.copy(focus); this.stars.position.copy(focus);
     // (the stars come out as the dusk goes, not with the sun still colouring the horizon)
-    this.starMat.opacity = clamp(night * 2.2 - 1.1, 0, 1) * (1 - this.cloud * 0.9);
+    this.starMat.opacity = (air ? P.kN ** 2 : clamp(night * 2.2 - 1.1, 0, 1)) * (1 - this.cloud * 0.9);
     this.moon.position.copy(focus).addScaledVector(moonDir, 15000);
     this.moon.material.opacity = clamp(night, 0, 1) * (1 - this.cloud * 0.7);
     this.sunSprite.position.copy(focus).addScaledVector(sunDir, 15000);
     this.sunSprite.material.opacity = clamp(1 - night * 1.5, 0, 1) * (sunDir.y > -0.05 ? 1 : 0) * cloudDim;
     // (the clouds' light is the sun's until night has fallen - from under the horizon at dusk - then the moon's)
-    if (this.cloudU) this._updateClouds(dt, C, focus, viewPos || focus, night > 0.6 ? moonDir : sunDir, sunDir, lerp(a.sunI, b.sunI, t), night);
+    if (this.cloudU) this._updateClouds(dt, C, focus, viewPos || focus, night > 0.6 ? moonDir : sunDir, sunDir, air ? 0 : lerp(a.sunI, b.sunI, t), night);
     else {
       this.clouds.position.set(focus.x, 1500, focus.z);
       this.cloudMat.map.offset.x += dt * 0.0008; this.cloudMat.map.offset.y += dt * 0.0003;
@@ -493,9 +557,12 @@ export class Environment {
       this.cloudMat.color.copy(C.skyHor).lerp(new THREE.Color(night > 0.5 ? 0x1a1c24 : 0xcfd6e0), 0.5).multiplyScalar(night > 0.5 ? 0.9 : 1);
     }
 
+    if (air) this.renderer.toneMappingExposure = lerp(1.02, KEYS[0].exp * (this.renderer.toneMapping === THREE.AgXToneMapping || this.renderer.toneMapping === THREE.CustomToneMapping ? 1.3 : 1), P.kN);
+    // (the sky's picture: when the sun's a tenth of a degree on, or the weather another)
+    const sk = air ? `${Math.round(sunDir.y * 570)}:${Math.round(this.cloud * 100)}:${Math.round(this.rain * 50)}:${Math.round(night * 100)}` : '', fresh = !air || force || sk !== this._skyKey; if (air && this._mapJob) this._paintEnvMap(C, sunDir);
     if (changed) {
-      this._paintSky(C, sunDir);
-      this._paintEnvMap(C, sunDir);
+      if (fresh) { this._skyKey = sk; this._paintSky(C, sunDir); }
+      this._paintEnvMap(C, sunDir, force);
       for (const fn of this.listeners) fn(this.state, this);
     }
 

@@ -473,6 +473,7 @@ export class OnFoot {
     v.renderer.applyCustom({ paint: own ? 'factory' : col, finish: 'gloss', wheel: 0, tint: 0.2 });
     if (own) repaint(c.type, Object.values(v.renderer.mats), c.color);
     { const m = nameMesh(c.type, c.name); if (m) v.renderer.body.add(m); }
+    { const D = c.dirt, w = g.env?.state.wetness || 0; if (D && v.renderer.grime) v.renderer.grime.uDirt.value.set(D[0] * (1 - w * 0.75), D[1] + w * D[2], w, D[3]); }   // (as dirty as it was)
     v.renderer.enableDents?.();
     return v;
   }

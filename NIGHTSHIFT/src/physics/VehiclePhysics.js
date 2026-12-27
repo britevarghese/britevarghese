@@ -78,7 +78,7 @@ export class VehiclePhysics {
   setHubs(hubs) {
     const p = this.p, hw = p.trackWidth / 2;
     this.hubs = (hubs?.length >= 2 ? hubs : p.bike ? [{ f: p.a, l: 0 }, { f: -p.b, l: 0 }] : [{ f: p.a, l: hw }, { f: p.a, l: -hw }, { f: -p.b, l: hw }, { f: -p.b, l: -hw }]).map((h) => ({ f: h.f, l: h.l, share: 0 }));
-    const H = this.hubs, n = H.length;
+    const H = this.hubs, n = H.length; this.softW = null;
     let S1 = 0, S2 = 0; for (const h of H) { S1 += h.f; S2 += h.f * h.f; }
     const det = n * S2 - S1 * S1;
     let sum = 0; for (const h of H) { h.share = det > 1e-6 ? Math.max(0.03, (S2 - S1 * h.f) / det) : 1 / n; sum += h.share; }
@@ -249,6 +249,8 @@ export class VehiclePhysics {
     const off = s.onGround && !p.bike && this.world?.layout?.offRoad?.(s.x, s.z);
     this.offRoadK = approach(this.offRoadK ?? 0, off ? 1 : 0, dt * 4);
     if (this.offRoadK > 0) Fresist -= moving * m * this.offRoadK * (0.7 + 0.5 * Math.min(1, Math.abs(vx) / 8) + 0.0032 * vx * vx);
+    // what each wheel runs on, one of them looked up at a time: for the dust, the mud and the tracks (Grime.js, Ground.js)
+    { const Y = this.world?.layout, S = this.softW ||= this.hubs.map(() => 0), i = this.softI = ((this.softI ?? 0) + 1) % S.length; if (Y?.soilAt || Y?.offRoad) { const c = this.corners[i]; S[i] = !s.onGround ? 0 : Y.soilAt ? Y.soilAt(c[0], c[1]) : Y.offRoad(c[0], c[1]) ? 1 : 0; } let q = 0; for (let j = 0; j < S.length; j++) q += S[j]; s.soft = q / S.length; }
     // brakes
     let Fbrake = 0;
     if (s.onGround && this.brakeS > 0.001) Fbrake = -moving * this.brakeS * p.brakingForce;

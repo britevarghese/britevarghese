@@ -12,6 +12,7 @@ import { Rider, SkinnedRider } from './Rider.js';
 import { FPDriver } from './Driver.js';
 import { fitSteeringWheel, detachSteeringWheel } from './SteeringWheel.js';
 import { prepareCar, dressCarMaterial, cloneCarMaterial, carEnv } from './CarMaterials.js';
+import { newGrime, addGrime, placeOnCar, soil } from './Grime.js';
 import { plateMesh, plateFor, plateLamp } from './Plates.js';
 
 const glowRed = () => radialGlow('rgba(255,60,50,1)', 'rgba(255,20,20,0.3)');
@@ -173,6 +174,7 @@ export class VehicleRenderer {
     this._tuneMaterials();
     this.body.add(lod0);
     if (lod1) { lod1.visible = false; this.body.add(lod1); }
+    placeOnCar(this.body);   // (where each corner of it is on the car: what the dirt on it goes by)
     this.markers = {};
     // marker positions in body space (stand-ins are scaled, so store scaled copies)
     lod0.traverse((o) => { if (!o.isMesh && o.name && !this.markers[o.name]) this.markers[o.name] = this.standIn ? { name: o.name, position: o.position.clone().multiply(this.scaleV) } : o; });
@@ -189,12 +191,19 @@ export class VehicleRenderer {
     this._lights();
     this._shadowBlob();
     if (opts.police) this._policeLights(opts.police === 'ambulance' || opts.police === 'fire');
+    this._soilable();
     this.variants = {};
     lod0.traverse((o) => { const m = /^(spoiler|hood|bumper)_(\d)/.exec(o.name); if (m) (this.variants[m[1]] ||= []).push({ o, v: +m[2] }); });
     this.applyCustom({ spoiler: 0, hood: 0, bumper: 0 });
     this.brake = 0; this.night = 1; this.nitro = 0; this.lightsBroken = [false, false];
     this.damageApplied = 0;
     this.dentable = false;
+  }
+
+  // dust and mud on it (Grime.js): one layer over everything it's made of, its own
+  _soilable() {
+    const G = this.grime = newGrime(), W = this.wheels, z = (f) => { const L = W.filter((w) => w.front === f); return L.length ? L.reduce((a, w) => a + w.pivot.position.z, 0) / L.length : f ? 1.3 : -1.3; }; if (W?.length) G.uAxle.value.set(z(true), z(false), W[0].restY ?? 0.32, this.bike ? 0.05 : Math.max(...W.map((w) => Math.abs(w.pivot.position.x))));
+    for (const root of [this.body, ...W.map((w) => w.pivot)]) root.traverse((o) => { if (o.isMesh && !o.isSkinnedMesh && o.geometry?.attributes.aCar) for (const m of [].concat(o.material)) addGrime(m, G); });
   }
 
   _tuneImported() {
@@ -1050,6 +1059,7 @@ export class VehicleRenderer {
       this.body.position.y = 0;
     }
     this._syncWheels(s);
+    if (dt > 0 && this.grime) soil(this.grime.uDirt.value, dt, Math.sqrt(s.vx * s.vx + s.vz * s.vz) || 0, s.soft || 0, env?.wetness || 0, env?.rain || 0);
     // distance LOD
     if (this.lod1 && camPos) {
       const d = Math.hypot(camPos.x - s.x, camPos.z - s.z);

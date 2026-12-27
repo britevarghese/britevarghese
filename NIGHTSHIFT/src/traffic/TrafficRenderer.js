@@ -14,6 +14,7 @@ import { clamp } from '../core/util.js';
 import { person } from '../player/People.js';
 import { REF, lin } from '../player/PeoplePaint.js';
 import { dressCarMaterial, cloneCarMaterial, carEnv } from '../vehicles/CarMaterials.js';
+import { addGrime, usual } from '../vehicles/Grime.js';
 import { takesPaint, splitPaint, plainPaint, asPaint } from '../vehicles/Repaint.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -483,7 +484,7 @@ export class TrafficRenderer {
 // untextured material, and the few textured materials as they are. Each wheel's spinning part is
 // instanced 4x per car (hub position, steer, spin).
 TrafficRenderer.prototype._importSteps = function* (scene, src, man, max, type) {
-  const entry = { imported: true, lods: [], hubs: [] };
+  const entry = { imported: true, lods: [], hubs: [], grime: { uAxle: { value: new THREE.Vector4(1.3, -1.3, 0.32, 0.72) } } };
   const root0 = src.getObjectByName('lod0');
   root0.updateMatrixWorld(true);
   const inv = new THREE.Matrix4();
@@ -628,6 +629,7 @@ TrafficRenderer.prototype._importSteps = function* (scene, src, man, max, type) 
       mesh.count = 0; mesh.visible = false; mesh.frustumCulled = false;
       mesh.castShadow = lodName === 'lod0' && !opts.wheel && !/glass|lens/.test(opts.kind); mesh.receiveShadow = false;
       if (opts.color) mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
+      if (mat.isMeshStandardMaterial) { addGrime(mat, entry.grime); mesh.geometry.setAttribute('aDirt', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4)); opts.dirt = mesh.geometry.attributes.aDirt; }
       scene.add(mesh);
       parts.push({ mesh, ...opts });
     };
@@ -654,7 +656,7 @@ TrafficRenderer.prototype._importSteps = function* (scene, src, man, max, type) 
     entry.kinds[kd].hubs.push(entry.hubs.length);
     entry.hubs.push({ id, pos: h.position.clone(), front: id[0] === 'F', side: id.length > 1 && id.endsWith('R') ? -1 : 1 });
   }
-  { const m = (c) => { const L = entry.hubs.filter((h) => h.front === c); return L.reduce((a, h) => a + h.pos.z, 0) / (L.length || 1); }; entry.zr = m(false); entry.wb = m(true) - entry.zr; }
+  { const m = (c) => { const L = entry.hubs.filter((h) => h.front === c); return L.reduce((a, h) => a + h.pos.z, 0) / (L.length || 1); }; entry.zr = m(false); entry.wb = m(true) - entry.zr; entry.grime.uAxle.value.set(m(true), m(false), entry.hubs[0]?.pos.y ?? 0.32, Math.max(0.05, ...entry.hubs.map((h) => Math.abs(h.pos.x)))); }
   const hl = root0.getObjectByName('light_head_L')?.position, tl = root0.getObjectByName('light_tail_L')?.position;
   entry.bike = entry.hubs.length === 2 && entry.hubs.some((h) => h.id === 'R');
   entry.head = hl ? hl.clone() : new THREE.Vector3(0.7, 0.7, (man?.length || 4.6) / 2 - 0.1);
@@ -679,9 +681,12 @@ TrafficRenderer.prototype._lists = function () {
 };
 
 TrafficRenderer.prototype._placeImported = function (T, lod, n, carM, c, lightsOn) {
-  const parts = T.lods[lod];
+  const parts = T.lods[lod], D = c.dirt ||= usual(c.type, c.id ?? n), wet = this.wet || 0, dx = D[0] * (1 - wet * 0.75), dy = D[1] + wet * D[2];
   for (let pi = 0; pi < parts.length; pi++) {
     const pt = parts[pi];
+    if (pt.dirt) {   // (its dust and mud: written only where another car, or another weather, has come into this place)
+      const A = pt.dirt.array, k = pt.wheel ? T.kinds[pt.kd || 0].hubs.length : 1, w = pt.wheel ? -0.01 - D[3] : D[3], q = n * k * 4; if (A[q + 3] !== Math.fround(w) || Math.abs(A[q] - dx) > 0.01 || Math.abs(A[q + 1] - dy) > 0.01 || Math.abs(A[q + 2] - wet) > 0.03) { for (let j = 0; j < k; j++) { A[q + j * 4] = dx; A[q + j * 4 + 1] = dy; A[q + j * 4 + 2] = wet; A[q + j * 4 + 3] = w; } pt.dirt.needsUpdate = true; }
+    }
     if (pt.wheel) {
       // (a plain loop: a closure for each wheel part of each car, every frame, before)
       // on the ground under it where the car has springs (c.wy: each wheel's height, the car standing level), or as part

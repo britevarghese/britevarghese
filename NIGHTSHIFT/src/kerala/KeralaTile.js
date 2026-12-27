@@ -3878,6 +3878,13 @@ export class KeralaTile {
   }
 
   // on a drawn road's surface (its own half-width plus margin), optionally ignoring one road (by index)
+  // what a wheel at (e, n) runs on: 0 tar (or a rail crossing's), 1 an earth road, -1 no road
+  roadKind(e, n) {
+    if (!this.onRoad(e, n)) return -1; const G = 25, L = this._rg.get(((Math.floor(e / G)) * 1000 + Math.floor(n / G)) | 0); let k = 0, best = 1e9; if (L) for (let j = 0; j < L.length; j += 6) {
+      const r = this.roads[L[j + 5] | 0]; if (r.flags & 4) continue; const ax = L[j], az = L[j + 1], dx = L[j + 2] - ax, dz = L[j + 3] - az, t = Math.max(0, Math.min(1, ((e - ax) * dx + (n - az) * dz) / (dx * dx + dz * dz || 1))), ue = ax + dx * t - e, un = az + dz * t - n, d = ue * ue + un * un; if (d < best) { best = d; k = r.dirt ? 1 : 0; }
+    }
+    return k;
+  }
   onRoad(e, n, margin = 0, skip = -1, maxCls = 8) {
     if (!this._rg) this.nearRoad(e, n, 1);
     if (maxCls === 8 && skip === -1 && this.rails?.runs.length && this.rails.near(e, n, Math.max(0.3, 2.3 + margin), GROUND)) return true;

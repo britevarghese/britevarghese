@@ -1299,6 +1299,7 @@ export class Game {
     this.debris.update(simulate ? dt : 0);
     if (this.trafficRenderer) {
       const moving = this.replay.active ? this.replay.trafficList : this.traffic.renderList;
+      this.trafficRenderer.wet = this.env.state.wetness || 0;
       this.trafficRenderer.update(moving.concat(this._parkedNear(dt)), this.camera, this.env.state.night, this.world.lights);
       // the drivers in the cars just drawn (none in a replay's: its cars are new objects every frame)
       this.trafficDrivers.update(dt, this.replay.active ? [] : moving);

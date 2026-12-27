@@ -142,7 +142,7 @@ export class KeralaWorld {
       tyreY: (x, z, y, out) => W.tyreY(x, z, y, out),
       inTunnel: () => false,
       roadAt: () => null,
-      offRoad: (x, z) => W.offRoad(x, z),
+      offRoad: (x, z) => W.offRoad(x, z), soilAt: (x, z) => W.soilAt(x, z),
       pedSegment: (focus, R) => W.pedSegment(focus, R), pedNear: (x, z, most, n) => W.pedNear(x, z, most, n),
       standSpots: (x, z, r) => W.standSpots(x, z, r),
       playGrounds: (x, z, r) => { const L = []; for (const t of W.tiles.values()) if (t.ready && t.gro) for (const g of t.gro.all) { const d = hyp(g.x - x, g.z - z); if (g.ready && d < r + Math.max(g.hl, g.hw)) L.push([d, g]); } return L.sort((a, b) => a[0] - b[0]).map((e) => e[1]); }, floodlights: (on, dark = 0) => { const m = W.M?.grounds; if (m) { m.lamp.emissiveIntensity = on ? 5 : 0; m.lit.color.setScalar(on ? 1 + dark * 5 : 1); } },
@@ -702,6 +702,13 @@ export class KeralaWorld {
     if (c === C.road || c === C.town || c === C.commercial || c === C.industrial) return false;
     for (const o of this._edgeTiles(t, x, z)) if (o.onRoad(-x - o.E0, z - o.N0, 0.3)) return false;
     return true;
+  }
+
+  // how much of what's under a wheel comes up with it: 0 tar and paving, 0.75 an earth road, 1 open ground
+  soilAt(x, z) {
+    const t = this.tileAt(x, z); if (!t?.cls) return 0; if (t.ready) { const k = t.roadKind(-x - t.E0, z - t.N0); if (k >= 0) return k * 0.75; }
+    for (const o of this._edgeTiles(t, x, z)) if (o.ready) { const k = o.roadKind(-x - o.E0, z - o.N0); if (k >= 0) return k * 0.75; }
+    const c = t.classAt(-x - t.E0, z - t.N0); return c === C.building || c === C.commercial || c === C.industrial ? 0 : c === C.town ? 0.8 : 1;
   }
 
   inWater(x, z) {

@@ -1,0 +1,36 @@
+// The sky over Kerala, worked out once: how sunlight scatters in the air (Rayleigh), in the haze of a humid coast (Mie) and is taken by the ozone, once and - the light that has been scattered before -
+// many times over (after Hillaire 2020, 'A Scalable and Production Ready Sky and Atmosphere'). For each height of the sun a small picture of the whole sky, what is left of the sun's own light, and how
+// much light the sky sends down. All of it relative to the sunlight outside the atmosphere. Read by src/renderer/Atmosphere.js.
+//   node tools/sky/bake.mjs [out.bin]
+import fs from 'node:fs';
+const EL = 32, AZ = 16, SU = 48, RG = 6360e3, RT = 6460e3, sunEl = (k) => -12 + 102 * (k / (SU - 1)) ** 1.8, viewEl = (j) => 90 * (j / (EL - 1)) ** 2;
+const bR = [5.802e-6, 13.558e-6, 33.1e-6], AOD = 0.15, HM = 1300, bM = [0.86, 1, 1.2].map((k) => k * AOD / HM * 0.94), aM = [0.86, 1, 1.2].map((k) => k * AOD / HM * 0.06), bO = [0.650e-6, 1.881e-6, 0.085e-6], ALB = [0.13, 0.15, 0.09], exp = Math.exp, PI = Math.PI;
+const dens = (h) => [exp(-h / 8000), exp(-h / HM), Math.max(0, 1 - Math.abs(h - 25000) / 15000)];
+const hitTop = (r, mu) => -r * mu + Math.sqrt(Math.max(0, r * r * (mu * mu - 1) + RT * RT)), hitGround = (r, mu) => { const d = r * r * (mu * mu - 1) + RG * RG; return mu < 0 && d >= 0 ? -r * mu - Math.sqrt(d) : -1; };
+// what's left of the light after its way out to space from height h, at an angle mu to the zenith
+const TH = 64, TM = 256, TT = new Float64Array(TH * TM * 3), muOf = (i) => -0.2 + 1.2 * (i / (TM - 1)) ** 1.5, hOf = (i) => (RT - RG) * (i / (TH - 1)) ** 2;
+for (let a = 0; a < TH; a++) for (let b = 0; b < TM; b++) { const r = RG + hOf(a) + 1, mu = muOf(b), D = hitTop(r, mu), N = 60; let o = [0, 0, 0], up = 0; for (let i = 0; i < N; i++) { const t0 = D * (i / N) ** 2, t1 = D * ((i + 1) / N) ** 2, t = (t0 + t1) / 2, h = Math.sqrt(r * r + t * t + 2 * r * mu * t) - RG; if (h < 0) { up = 1; break; } const q = dens(h); for (let c = 0; c < 3; c++) o[c] += (t1 - t0) * (q[0] * bR[c] + q[1] * (bM[c] + aM[c]) + q[2] * bO[c]); } for (let c = 0; c < 3; c++) TT[(a * TM + b) * 3 + c] = up ? 0 : exp(-o[c]); }
+const T = (h, mu, out) => { const x = Math.min(TM - 1.001, Math.max(0, ((mu + 0.2) / 1.2)) ** (1 / 1.5) * (TM - 1)), y = Math.min(TH - 1.001, Math.sqrt(Math.max(0, h) / (RT - RG)) * (TH - 1)), i = x | 0, j = y | 0, u = x - i, v = y - j; for (let c = 0; c < 3; c++) { const g = (a, b) => TT[(a * TM + b) * 3 + c]; out[c] = (g(j, i) * (1 - u) + g(j, i + 1) * u) * (1 - v) + (g(j + 1, i) * (1 - u) + g(j + 1, i + 1) * u) * v; } return out; };
+// the light that has been scattered more than once, the same from all sides
+const PH = 24, PM = 48, PS = new Float64Array(PH * PM * 3), t3 = [0, 0, 0], t4 = [0, 0, 0];
+for (let a = 0; a < PH; a++) for (let b = 0; b < PM; b++) {
+  const r = RG + hOf(a * (TH - 1) / (PH - 1)) + 2, ms = -0.3 + 1.3 * b / (PM - 1), sx = Math.sqrt(Math.max(0, 1 - ms * ms)), L = [0, 0, 0], F = [0, 0, 0], ND = 8;
+  for (let i = 0; i < ND; i++) for (let k = 0; k < ND; k++) { const mu = 1 - 2 * (i + 0.5) / ND, ph = 2 * PI * (k + 0.5) / ND, st = Math.sqrt(1 - mu * mu), dx = st * Math.cos(ph), g = hitGround(r, mu), D = g > 0 ? g : hitTop(r, mu), N = 24; let tr = [1, 1, 1];
+    for (let n = 0; n < N; n++) { const t0 = D * (n / N) ** 1.5, t1 = D * ((n + 1) / N) ** 1.5, dt = t1 - t0, t = (t0 + t1) / 2, px = dx * t, py = r + mu * t, pz = st * Math.sin(ph) * t, R = Math.hypot(px, py, pz), h = R - RG, q = dens(h), m = (px * sx + py * ms) / R; T(h, m, t3); for (let c = 0; c < 3; c++) { const s = q[0] * bR[c] + q[1] * bM[c], e = s + q[1] * aM[c] + q[2] * bO[c], T1 = exp(-e * dt), w = (1 - T1) / Math.max(e, 1e-12); L[c] += tr[c] * w * s * t3[c] / (4 * PI) / (ND * ND); F[c] += tr[c] * w * s / (ND * ND); tr[c] *= T1; } }
+    if (g > 0) { const px = dx * D, py = r + mu * D, m = (px * sx + py * ms) / RG; T(0, m, t3); for (let c = 0; c < 3; c++) L[c] += tr[c] * t3[c] * Math.max(0, m) * ALB[c] / PI / (ND * ND); } }
+  for (let c = 0; c < 3; c++) PS[(a * PM + b) * 3 + c] = L[c] / (1 - F[c]);
+}
+const psi = (h, ms, out) => { const x = Math.min(PM - 1.001, Math.max(0, (ms + 0.3) / 1.3 * (PM - 1))), y = Math.min(PH - 1.001, Math.sqrt(Math.max(0, h) / (RT - RG)) * (PH - 1)), i = x | 0, j = y | 0, u = x - i, v = y - j; for (let c = 0; c < 3; c++) { const g = (a, b) => PS[(a * PM + b) * 3 + c]; out[c] = (g(j, i) * (1 - u) + g(j, i + 1) * u) * (1 - v) + (g(j + 1, i) * (1 - u) + g(j + 1, i + 1) * u) * v; } return out; };
+// one look into the sky: A everything but the haze's own glow round the sun; B that glow, before how it goes by the angle from the sun
+function look(el, az, se) {
+  const r = RG + 30, mu = Math.sin(el), st = Math.cos(el), ms0 = Math.sin(se), sx = Math.cos(se), dx = st * Math.cos(az), dz = st * Math.sin(az), cos = dx * sx + mu * ms0, pR = 3 / (16 * PI) * (1 + cos * cos), D = hitTop(r, Math.max(mu, 1e-4)), N = 90, A = [0, 0, 0], B = [0, 0, 0], tr = [1, 1, 1];
+  for (let n = 0; n < N; n++) { const t0 = D * (n / N) ** 2.4, t1 = D * ((n + 1) / N) ** 2.4, dt = t1 - t0, t = (t0 + t1) / 2, px = dx * t, py = r + mu * t, pz = dz * t, R = Math.hypot(px, py, pz), h = R - RG, q = dens(h), m = (px * sx + py * ms0) / R; T(h, m, t3); psi(h, m, t4); for (let c = 0; c < 3; c++) { const sR = q[0] * bR[c], sM = q[1] * bM[c], e = sR + sM + q[1] * aM[c] + q[2] * bO[c], T1 = exp(-e * dt), w = tr[c] * (1 - T1) / Math.max(e, 1e-12); A[c] += w * (sR * pR * t3[c] + (sR + sM) * t4[c]); B[c] += w * sM * t3[c]; tr[c] *= T1; } }
+  return [A, B];
+}
+const phM = (cos, g = 0.76) => 3 / (8 * PI) * ((1 - g * g) * (1 + cos * cos)) / ((2 + g * g) * (1 + g * g - 2 * g * cos) ** 1.5);
+const head = new Float32Array(4 + SU * 6), px = new Uint8Array(SU * AZ * EL * 8); head.set([EL, AZ, SU, AOD]);
+const rgbe = (v, o) => { const m = Math.max(...v); if (m < 1e-9) return; const e = Math.ceil(Math.log2(m)), k = 255 / 2 ** e; for (let c = 0; c < 3; c++) px[o + c] = Math.min(255, Math.round(v[c] * k)); px[o + 3] = e + 128; };
+for (let k = 0; k < SU; k++) { const se = sunEl(k) * PI / 180; T(30, Math.sin(se), t3); head.set(t3, 4 + k * 6); const E = [0, 0, 0]; let W = 0;
+  for (let i = 0; i < AZ; i++) for (let j = 0; j < EL; j++) { const el = viewEl(j) * PI / 180, az = PI * i / (AZ - 1), [A, B] = look(el, az, se), o = ((k * AZ + i) * EL + j) * 8; rgbe(A, o); rgbe(B, o + 4); const p = phM(Math.cos(el) * Math.cos(az) * Math.cos(se) + Math.sin(el) * Math.sin(se)), e0 = viewEl(Math.max(0, j - 0.5)) * PI / 180, e1 = viewEl(Math.min(EL - 1, j + 0.5)) * PI / 180, w = (Math.sin(e1) ** 2 - Math.sin(e0) ** 2) / 2 * (i === 0 || i === AZ - 1 ? 0.5 : 1); W += w; for (let c = 0; c < 3; c++) E[c] += (A[c] + B[c] * p) * w; }
+  head.set(E.map((v) => v * PI / (2 * W)), 4 + k * 6 + 3); if (k % 5 === 0 || k === SU - 1) console.log(`sun ${sunEl(k).toFixed(1)}°: sun ${[...head.slice(4 + k * 6, 7 + k * 6)].map((v) => v.toFixed(3))}  sky's light ${[...head.slice(7 + k * 6, 10 + k * 6)].map((v) => v.toFixed(3))}  overhead ${look(PI / 2, 0, se)[0].map((v) => v.toFixed(4))}  low down away from it ${look(0.03, PI, se)[0].map((v) => v.toFixed(4))}`); }
+const out = process.argv[2] || new URL('../../public/assets/sky/kerala.sky', import.meta.url).pathname; fs.writeFileSync(out, Buffer.concat([Buffer.from(head.buffer), Buffer.from(px.buffer)])); console.log(out, fs.statSync(out).size, 'bytes');
