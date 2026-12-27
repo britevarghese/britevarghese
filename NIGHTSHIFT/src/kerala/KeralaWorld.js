@@ -14,7 +14,7 @@ import { CollisionWorld } from '../physics/Collision.js';
 import { KeralaTile, TILE, C, ROAD_HALF, decodeBinary, ledgeGeometry } from './KeralaTile.js';
 import * as TX from '../renderer/Textures.js';
 import { KERALA_FACADE, KERALA_SHOP, waterNormal } from '../renderer/Textures.js';
-import { keralaRoadMaterial, addSurfaceGrain } from '../renderer/Materials.js';
+import { keralaRoadMaterial, addSurfaceGrain, lateriteMaterial, vergeMaterial, wornPaint } from '../renderer/Materials.js';
 import { KeralaLaneGraph } from './KeralaLanes.js';
 import { loadBuses } from '../traffic/Buses.js';
 import { loadRails, railMaterials } from '../rail/Rails.js';
@@ -182,7 +182,7 @@ export class KeralaWorld {
     scene.add(this.root);
     this.places = new PlaceFronts(scene, !!(preset?.shadows && preset.shadows !== 'off'));
     // materials the tiles share
-    M.klRoad = keralaRoadMaterial(M.road);
+    const fine = (preset?.textureSize || 0) > 256; M.klRoad = keralaRoadMaterial(M.road, fine && !M.look);
     for (const f of M.facades || []) if (f.userData.gradeUv) f.userData.gradeUv.value = 1; // weathering from the base up
     M.terrainDetail = TX.groundDetail().map;
     if ((preset?.textureSize || 0) > 256) { const t = M.terrainDetail.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(TILE / 2.4, TILE / 2.4); M.terrainBump = t; }
@@ -219,8 +219,8 @@ export class KeralaWorld {
     M.klAO = new THREE.MeshBasicMaterial({ name: 'klAO', vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
     M.klBridge = new THREE.MeshStandardMaterial({ name: 'klBridge', color: 0x8f8c84, roughness: 0.92, side: THREE.DoubleSide });
     M.klShoulder = new THREE.MeshStandardMaterial({ name: 'klShoulder', color: 0xffffff, vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
-    if ((preset?.textureSize || 0) > 256) addSurfaceGrain(M.klShoulder, { stain: 0, bump: 2 });   // (trodden earth and gravel, not a painted strip)
-    M.klDirtRoad = new THREE.MeshStandardMaterial({ name: 'klDirt', color: 0x7a5c46, roughness: 1 });
+    if ((preset?.textureSize || 0) > 256) vergeMaterial(M.klShoulder);   // (trodden earth and gravel, not a painted strip)
+    M.klDirtRoad = lateriteMaterial(fine); wornPaint(M.klLineWhite); wornPaint(M.klLineYellow, 0.4);
     M.klWater = waterMaterial(); opts.look?.waterLook(M.klWater, M.klWater.userData.u, WAVES);
     // the surf: breakers and lace running in on the beaches; the sand they leave dark (KeralaTile._beach)
     M.klSurf = new THREE.MeshStandardMaterial({ name: 'klSurf', map: surfTexture(), color: 0xf2f6f4, vertexColors: true, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, side: THREE.DoubleSide });
@@ -1118,7 +1118,8 @@ export class KeralaWorld {
     this._treeColliders(this.focus || p);
     // the Kerala road follows the shared road's wet / dry look
     const R = this.M?.klRoad, B = this.M?.road;
-    if (R && B) { R.userData.u.uWet.value = this.wet || 0; R.roughness = B.roughness; R.color.copy(B.color); R.envMapIntensity = B.envMapIntensity; if (R.roughnessMap !== B.roughnessMap) { R.roughnessMap = B.roughnessMap; R.needsUpdate = true; } }
+    if (R) { const u = R.userData.u, w = this.wet || 0; u.uWet.value = w; u.uRainK.value = this.rainNow || 0; u.uTime.value = (u.uTime.value + dt) % 1000; for (const m of [this.M.klDirtRoad, this.M.klShoulder]) if (m?.userData.u?.uWet) m.userData.u.uWet.value = w; }
+    if (R && B && this.M.look) { R.roughness = B.roughness; R.color.copy(B.color); R.envMapIntensity = B.envMapIntensity; if (R.roughnessMap !== B.roughnessMap) { R.roughnessMap = B.roughnessMap; R.needsUpdate = true; } }
     // streetlights come on at dusk
     if (this.M?.klLamp) { const nt = this.night || 0, on = Math.max(0, Math.min(1, (nt - 0.3) / 0.4)); this.M.klLamp.emissiveIntensity = on * 3.2; this.M.klLampPool.opacity = on * 0.5; this.M.klLampPool.visible = on > 0.01; }
     if (this.M?.klKerb) this.M.klKerb.roughness = 0.92 - 0.55 * (this.wet || 0);

@@ -8,14 +8,17 @@ import { lerp } from '../core/util.js';
 // World-space surface breakup for big tiled ground materials (road, sidewalk): a second rotated sample of
 // the albedo blended in by noise hides the texture repeat, low-frequency tone/roughness variation reads as
 // age and resurfacing, and (roads) rain collects in world-space puddles instead of a repeating pattern.
+let NT = null;
+const noiseU = () => { if (!NT) { const n = 256, D = new Uint8Array(n * n); let q = 40503; for (let i = 0; i < D.length; i++) { q = (q * 16807) % 2147483647; D[i] = (q >> 11) & 255; } NT = new THREE.DataTexture(D, n, n, THREE.RedFormat); NT.wrapS = NT.wrapT = THREE.RepeatWrapping; NT.minFilter = NT.magFilter = THREE.LinearFilter; NT.unpackAlignment = 1; NT.needsUpdate = true; } return { value: NT }; };
 const MACRO_GLSL = `
   varying vec3 vWPos;
   uniform float uMacro, uWet, uPuddles;
-  float mHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-  float mNoise(vec2 p) {
-    vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(mHash(i), mHash(i + vec2(1, 0)), f.x), mix(mHash(i + vec2(0, 1)), mHash(i + vec2(1, 1)), f.x), f.y);
-  }
+  // (the numbers it's made of read from a small picture of them: one look for a noise where four sines were worked out, over every pixel of the road)
+  uniform sampler2D uN;
+  float mHash(vec2 p) { return texelFetch(uN, ivec2(mod(p, 256.0)), 0).r; }
+  float mNoise(vec2 p) { vec2 i = floor(p), f = p - i; return texture2D(uN, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 256.0).r; }
+  // (as a height, which a slope is worked out from: a card reads between two points of a picture in 256 steps, and those came out as facets)
+  float mNoiseH(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0); return mix(mix(mHash(i), mHash(i + vec2(1, 0)), f.x), mix(mHash(i + vec2(0, 1)), mHash(i + vec2(1, 1)), f.x), f.y); }
   float mSq(float x) { return x * x; }   // (pow() of a negative number isn't one, on some cards)
 float mFbm(vec2 p) { return mNoise(p) * 0.55 + mNoise(p * 2.13 + 3.1) * 0.3 + mNoise(p * 4.37 + 7.7) * 0.15; }
 `;
@@ -24,7 +27,7 @@ function addMacro(mat, { macro = 0.12, puddles = 0 } = {}) {
   mat.userData.macro = uniforms;
   mat.customProgramCacheKey = () => 'macro' + (puddles > 0 ? 'P' : '');
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, uniforms);
+    Object.assign(sh.uniforms, uniforms, { uN: noiseU() });
     sh.vertexShader = 'varying vec3 vWPos;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = MACRO_GLSL + sh.fragmentShader
       .replace('#include <map_fragment>', `
@@ -74,7 +77,7 @@ function addFacadeGrade(mat, def = null) {
   mat.userData.gradeUv = gradeUv; mat.userData.floorsH = floorsH;
   mat.customProgramCacheKey = () => 'facadeGrade' + (deep ? (def.shop ? 'DS' : 'D') : '');
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uGradeUv = gradeUv; sh.uniforms.uFloorsH = floorsH;
+    sh.uniforms.uN = noiseU(); sh.uniforms.uGradeUv = gradeUv; sh.uniforms.uFloorsH = floorsH;
     sh.vertexShader = 'varying vec3 vWPos;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     const std = mat.isMeshStandardMaterial;
     if (deep && std) sh.vertexShader = 'varying vec3 vWNf;\n' + sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n  vWNf = mat3(modelMatrix) * objectNormal;');
@@ -108,7 +111,7 @@ export function addSurfaceGrain(mat, { stain = 0.5, bump = 1 } = {}) {
   mat.userData.grain = uniforms;
   mat.customProgramCacheKey = () => 'grain';
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, uniforms);
+    Object.assign(sh.uniforms, uniforms, { uN: noiseU() });
     // (vFine: see keralaRoadMaterial. Relief worked out from places a centimetre and a half apart came out in facets)
     sh.vertexShader = 'varying vec3 vWPos;\nvarying vec2 vFine;\nvarying vec3 vWN;\n' + sh.vertexShader
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n  vWN = normalize(mat3(modelMatrix) * objectNormal);')
@@ -154,42 +157,43 @@ export function addSurfaceGrain(mat, { stain = 0.5, bump = 1 } = {}) {
   return mat;
 }
 
-// Kerala's roads: the ribbon's uv runs across the road (u 0..1) and along it (v * 7 m). On top of the shared
-// asphalt: polished, oil-darkened tyre tracks in each lane, repair patches, hairline cracks, the odd pothole
-// (full of water in the rain), ragged edges where the tarmac crumbles into the laterite verge, puddles in the
-// ruts. uWear: how hard the road is used (highways polish more, lanes crack and crumble more).
-export function keralaRoadMaterial(base) {
-  const u = { uWet: { value: 0 }, uMacro: { value: 0.16 }, uPuddles: { value: 1 } };
-  const m = new THREE.MeshStandardMaterial({ name: 'klRoad', map: base.map, normalMap: base.normalMap, normalScale: base.normalScale?.clone(), roughnessMap: base.roughnessMap, roughness: 1, metalness: 0, envMapIntensity: 0.4 });
+// Kerala's roads: the ribbon's uv runs across the road (u 0..1) and along it (v * 7 m). Old tarmac as it is up close: grey stone chippings standing out of the black binder, worn smooth and pale where the
+// wheels run, an oily strip between them, repair patches with a lip, cracks and crazed plates, the odd pothole; red laterite dust blown on in tongues from the verge and lying in every hollow. All of it with
+// a height of its own (rH, metres), so a low sun rakes across it, and each thing as rough as it is: the wheel tracks shine a little toward the light, dust doesn't. In the rain dark and glossy, the water
+// standing in the ruts and the low places. fine: with the relief (not on the low presets).
+export function keralaRoadMaterial(base, fine = true) {
+  const u = { uWet: { value: 0 }, uMacro: { value: 0.16 }, uPuddles: { value: 1 }, uTime: { value: 0 }, uRainK: { value: 0 } };
+  const m = new THREE.MeshStandardMaterial({ name: 'klRoad', map: base.map, normalMap: fine ? null : base.normalMap, normalScale: base.normalScale?.clone(), roughness: 1, metalness: 0, envMapIntensity: 0.85 });
   m.userData.u = u;
-  m.customProgramCacheKey = () => 'klRoad';
+  m.customProgramCacheKey = () => 'klRoad' + (fine ? 'F' : '');
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, u);
+    Object.assign(sh.uniforms, u, { uN: noiseU() });
     // (vFine: where on the ground, exactly. A hundred and more kilometres from the origin a float holds a place only to a
     // centimetre and a half, and the stone and the cracks, finer than that, came out as a faint square grid half a metre
     // across over the whole road. From the tile's own corner, and the tile's place among four, it's a tenth of a millimetre)
     sh.vertexShader = 'attribute float junc;\nvarying float vJunc;\nvarying vec3 vWPos;\nvarying vec2 vFine;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vJunc = junc; vFine = transformed.xz + mod(modelMatrix[3].xz, 8000.0);');
-    sh.fragmentShader = 'varying float vJunc;\nvarying vec2 vFine;\n' + MACRO_GLSL + sh.fragmentShader
+    sh.fragmentShader = `${fine ? '#define ROAD_FINE\n' : ''}uniform float uTime, uRainK;\nvarying float vJunc;\nvarying vec2 vFine;\nfloat rH = 0.0, rR = 0.9, rPd = 0.0;\n` + MACRO_GLSL + sh.fragmentShader
       .replace('#include <map_fragment>', `
   float mN1 = mFbm(vWPos.xz * 0.06), mN2 = mFbm(vWPos.xz * 0.012 + 11.0);
-  float ru = vMapUv.x, along = vMapUv.y * 7.0;
+  float ru = vMapUv.x, along = vMapUv.y * 7.0, fp = max(length(dFdx(vFine)), length(dFdy(vFine))), junc = smoothstep(0.2, 0.8, vJunc);
+  float kNear = 1.0 - smoothstep(0.004, 0.016, fp), kMid = 1.0 - smoothstep(0.03, 0.16, fp);
   // ragged, crumbling edges: the verge shows through (not inside junctions, where the strips overlap)
-  float edge = mix(min(ru, 1.0 - ru) - 0.07 * mFbm(vec2(along * 0.45, ru * 9.0) + 3.0), 0.5, smoothstep(0.2, 0.8, vJunc));
+  float e0 = min(ru, 1.0 - ru), edge = mix(e0 - 0.07 * mFbm(vec2(along * 0.45, ru * 9.0) + 3.0), 0.5, junc);
   if (edge < 0.004) discard;
   vec4 mA = texture2D(map, vMapUv);
   vec4 mB = texture2D(map, mat2(0.8, -0.6, 0.6, 0.8) * vMapUv * 0.71 + vec2(0.37, 0.13));
   diffuseColor *= mix(mA, mB, smoothstep(0.3, 0.7, mN1));
-  diffuseColor.rgb *= (1.0 - uMacro) + uMacro * 1.6 * mN2 + (mN1 - 0.5) * uMacro * 0.5;
-  // tyre tracks (two per lane) polished darker; an oily drip line between them
-  float tr = 0.0;
-  tr += exp(-mSq((ru - 0.16) / 0.05)) + exp(-mSq((ru - 0.34) / 0.05)) + exp(-mSq((ru - 0.66) / 0.05)) + exp(-mSq((ru - 0.84) / 0.05));
-  float oil = (exp(-mSq((ru - 0.25) / 0.035)) + exp(-mSq((ru - 0.75) / 0.035))) * smoothstep(0.35, 0.75, mFbm(vec2(along * 0.35, ru * 2.0) + 9.0));
-  diffuseColor.rgb *= 1.0 - 0.09 * tr - 0.16 * oil;
-  // repair patches: squarish, fresher (darker) or old and greyed
-  vec2 cell = floor(vFine / 4.0), fc = fract(vFine / 4.0);
-  float pr = mHash(cell + 7.3);
-  float inPatch = step(0.83, pr) * step(0.12, fc.x) * step(fc.x, 0.88 - 0.4 * mHash(cell + 1.7)) * step(0.15, fc.y) * step(fc.y, 0.9 - 0.4 * mHash(cell + 4.1));
-  diffuseColor.rgb *= mix(1.0, pr > 0.92 ? 0.72 : 1.14, inPatch);
+  // the older the paler: the black goes out of tarmac in a few years of sun
+  float old = smoothstep(0.2, 0.75, mN2 * 0.75 + mN1 * 0.3), vM = mNoise(vFine * 0.9 + 7.0);
+  diffuseColor.rgb *= mix(0.92, 1.42, old) * (0.86 + 0.28 * vM) * (0.93 + 0.14 * mN1);
+  // tyre tracks (two per lane), and the oily drip line between them
+  float tr = exp(-mSq((ru - 0.16) / 0.05)) + exp(-mSq((ru - 0.34) / 0.05)) + exp(-mSq((ru - 0.66) / 0.05)) + exp(-mSq((ru - 0.84) / 0.05)); tr *= (1.0 - junc) * (0.6 + 0.4 * mN1 + 0.25 * vM);
+  float oil = (exp(-mSq((ru - 0.25) / 0.035)) + exp(-mSq((ru - 0.75) / 0.035))) * smoothstep(0.35, 0.75, mFbm(vec2(along * 0.35, ru * 2.0) + 9.0)) * (1.0 - junc);
+  diffuseColor.rgb *= 1.0 + 0.1 * tr - 0.3 * oil;
+  // repair patches: squarish, fresher (darker) or old and greyed, a sealed lip round them
+  vec2 cell = floor(vFine / 4.0), fc = fract(vFine / 4.0), pa = vec2(0.12, 0.15), pb = vec2(0.88 - 0.4 * mHash(cell + 1.0), 0.9 - 0.4 * mHash(cell + 4.0));
+  float pr = mHash(cell + 7.0); vec2 pe = min(fc - pa, pb - fc); float pd0 = min(pe.x, pe.y) * 4.0 + (mNoise(vFine * 5.0) - 0.5) * 0.05, inPatch = step(0.83, pr) * smoothstep(0.0, 0.02 + fp, pd0), lip = step(0.83, pr) * (1.0 - smoothstep(0.015, 0.05 + fp, abs(pd0)));
+  diffuseColor.rgb *= mix(1.0, pr > 0.92 ? 0.5 : 1.16, inPatch) * (1.0 - 0.45 * lip * kMid);
   // hairline cracks (and crazing at the edges)
   vec2 cw = vFine + 0.35 * vec2(mFbm(vFine * 1.7), mFbm(vFine * 1.7 + 40.0));
   float ck = abs(mFbm(cw * 0.42 + 21.0) - 0.5), cr = mFbm(vWPos.xz * 0.05 + 2.0) + (0.1 - min(edge, 0.1)) * 3.0;
@@ -201,27 +205,110 @@ export function keralaRoadMaterial(base) {
     for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 o = vec2(float(i), float(j)), r = o + vec2(mHash(gi + o), mHash(gi + o + 17.0)) - gf; float dd = dot(r, r); if (dd < d1) { d2 = d1; d1 = dd; } else d2 = min(d2, dd); }
     float gap = sqrt(d2) - sqrt(d1); crack = max(crack, (1.0 - smoothstep(0.02, 0.05 + fwidth(gap), gap)) * cz * 0.8);
   }
-  diffuseColor.rgb *= 1.0 - 0.3 * crack;
-  // the stone in it: chippings a centimetre or so across, seen close to
-  { float cd = 1.0 - smoothstep(6.0, 26.0, distance(cameraPosition, vWPos)); if (cd > 0.01) { vec2 gp = mod(vFine, 64.0); float st = mNoise(gp * 74.0) * 0.6 + mNoise(gp * 31.0 + 5.0) * 0.4; diffuseColor.rgb *= 1.0 + (st - 0.5) * 0.55 * cd * (1.0 - 0.6 * uWet); } }
+  crack *= 1.0 - inPatch; diffuseColor.rgb *= 1.0 - 0.55 * crack;
+  // potholes: rare bowls, down to the stone and the red earth under it
+  float phN = mFbm(vFine * 0.55 + 31.0), ph = smoothstep(0.78, 0.88, phN) * step(0.72, mHash(floor(vFine / 9.0) + 2.0));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.085, 0.055) * (0.6 + 0.8 * mNoise(vFine * 9.0)), ph * 0.85);
+  // the stone in it: chippings a centimetre or so across, seen close to; most of them bare where the wheels have worn the black off
+  float stn = 0.5;
+  if (kNear > 0.01) { vec2 gp = mod(vFine, 64.0); ${fine ? 'stn = mNoiseH(gp * 96.0) * 0.62 + mNoiseH(gp * 41.0 + 5.0) * 0.38;' : 'stn = mNoise(gp * 74.0) * 0.6 + mNoise(gp * 31.0 + 5.0) * 0.4;'}
+    float bare = smoothstep(0.52 - 0.1 * tr, 0.74, stn); diffuseColor.rgb *= mix(1.0, mix(0.62, 1.5, bare), kNear * (1.0 - 0.45 * inPatch) * (1.0 - 0.5 * uWet)); }
   // (tarmac is a warm grey: the sky's light alone made it blue)
-  diffuseColor.rgb *= vec3(1.06, 1.0, 0.92);
-  // dust blown on near the verge
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.26, 0.19, 0.13), (1.0 - smoothstep(0.0, 0.07, edge)) * 0.5 * (1.0 - uWet));
-  // potholes: rare dark bowls
-  float ph = smoothstep(0.8, 0.86, mFbm(vFine * 0.55 + 31.0)) * step(0.72, mHash(floor(vFine / 9.0) + 2.0));
-  diffuseColor.rgb *= 1.0 - 0.5 * ph;
-  float kPot = ph, kTrack = tr;`)
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-  roughnessFactor *= (0.92 + 0.16 * mN1) * (1.0 - 0.12 * kTrack);
+  diffuseColor.rgb *= vec3(1.07, 1.0, 0.91);
+  // laterite dust: tongues of it from the verge, a film where no wheel sweeps, the cracks full of it. Wet, it's a brown stain
+  float tong = 0.03 + 0.15 * mFbm(vec2(along * 0.22, step(0.5, ru) * 9.0) + 17.0) + 0.05 * mNoise(vec2(along * 1.7, ru * 6.0)), dust = mix(1.0 - smoothstep(tong * 0.25, tong, edge), 0.0, junc) * (0.45 + 0.75 * mNoise(vFine * 3.1));
+  dust = clamp(dust * 0.85 + smoothstep(0.5, 0.8, mN1) * 0.1 * (1.0 - min(1.0, tr)) + crack * 0.3 + (stn < 0.5 ? 0.1 * kNear * (1.0 - min(1.0, tr)) : 0.0) * smoothstep(0.3, 0.7, vM), 0.0, 0.9);
+  diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.225, 0.143, 0.092) * (0.8 + 0.4 * vM), vec3(0.085, 0.05, 0.03), uWet), dust * (1.0 - 0.55 * uWet));
+  rR = mix(mix(0.9, 0.66, min(1.0, tr) * 0.8 + 0.1 * stn), 0.5, oil * 0.8); rR = mix(rR, 0.97, dust);
+  // water: a film over it all, standing in the potholes, along the ruts and in the low spots
   if (uWet > 0.0) {
-    // standing water: in the potholes, along the ruts, in the low spots
-    float pd = max(kPot, smoothstep(0.6, 0.7, mFbm(vWPos.xz * 0.09 + 5.0)) * (0.6 + 0.4 * kTrack)) * uWet;
-    roughnessFactor = mix(roughnessFactor, 0.03, pd);
-    diffuseColor.rgb *= 1.0 - pd * 0.35;
-  }`);
+    rPd = max(ph, smoothstep(0.55, 0.66, mFbm(vWPos.xz * 0.09 + 5.0) + 0.05 * tr + 0.06 * (mNoise(vFine * 1.3) - 0.5) + 0.1 * crack)) * uWet;
+    diffuseColor.rgb *= mix(1.0, 0.5, uWet) * (1.0 - rPd * 0.45); rR = mix(mix(rR, 0.36 + 0.16 * dust - 0.06 * min(1.0, tr), uWet * 0.92), 0.025, rPd);
+  }
+  #ifdef ROAD_FINE
+  rH = (stn * 0.0022 * kNear * (1.0 - 0.5 * inPatch) + (mNoiseH(vFine * 1.6) * 0.007 + mNoiseH(vFine * 5.3 + 3.0) * 0.0028) * kMid - 0.0035 * crack * kMid + 0.004 * lip * kMid - 0.045 * ph + dust * mNoiseH(vFine * 14.0) * 0.003 * kMid) * (1.0 - rPd);
+  // (rain falling into the standing water: rings going out, each from its own place at its own time)
+  if (rPd > 0.3 && uRainK > 0.05 && fp < 0.03) for (int k = 0; k < 2; k++) { vec2 rp = vFine * (3.3 + float(k) * 1.9) + float(k) * 11.0, ri = floor(rp), rf = fract(rp) - 0.5; float rt = fract(uTime * 1.35 + mHash(ri + float(k) * 31.0)); vec2 rc = rf - 0.24 * (vec2(mHash(ri + 3.0), mHash(ri + 8.0)) * 2.0 - 1.0); float rd = length(rc) - rt * 0.42; rH += rPd * uRainK * 0.0012 * (1.0 - rt) * sin(clamp(rd * 60.0, -6.283, 6.283)) * (1.0 - smoothstep(0.0, 0.105, abs(rd))); }
+  #endif`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * rR;')
+      .replace('#include <normal_fragment_maps>', `${fine ? '' : '#include <normal_fragment_maps>\n'}
+  #ifdef ROAD_FINE
+  { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1) * faceDirection; vec3 grad = sign(det) * (dFdx(rH) * r1 + dFdy(rH) * r2); normal = normalize(abs(det) * normal - grad + normal * 1e-10); }
+  #endif`);
   };
   return m;
+}
+
+// What the ground shaders share: the place on the ground to a tenth of a millimetre (vFine: see keralaRoadMaterial), and a relief worked out from a height rH
+const FINE_V = (sh) => { sh.vertexShader = 'varying vec3 vWPos;\nvarying vec2 vFine;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vFine = transformed.xz + mod(modelMatrix[3].xz, 8000.0);'); };
+const RELIEF = `
+  { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1) * faceDirection; vec3 grad = sign(det) * (dFdx(rH) * r1 + dFdy(rH) * r2); normal = normalize(abs(det) * normal - grad + normal * 1e-10); }`;
+// red earth and what lies on it: ground (vec3), its height; q the place, near/mid how much of the fine and the middling can be seen, wet 0..1
+const EARTH = `
+  vec3 earth(vec2 q, float near, float mid, float wet, float packed, inout float hh, inout float rr) {
+    float a = mFbm(q * 0.35 + 3.0), b = mNoiseH(q * 2.1), c = mNoiseH(mod(q, 64.0) * 9.0), g = mNoiseH(mod(q, 64.0) * 47.0);
+    vec3 col = mix(vec3(0.165, 0.086, 0.047), vec3(0.262, 0.163, 0.105), clamp(a * 0.7 + b * 0.35 + packed * 0.3 - 0.1, 0.0, 1.0)) * (0.82 + 0.36 * mix(0.5, c, mid)) * (0.86 + 0.28 * mix(0.5, g, near));
+    hh += b * 0.011 * mid * (1.0 - 0.5 * packed) + c * 0.0045 * mid * (1.0 - 0.6 * packed) + g * 0.0012 * near;
+    // gravel: laterite nodules and road stone, a thumb's width down to a grain, more of it where nothing rolls
+    vec2 sq = mod(q, 64.0) * 18.0, si = floor(sq), sf = fract(sq) - 0.5; float r0 = mHash(si + 3.0), sz = 0.14 + 0.3 * mHash(si + 11.0); vec2 so = (vec2(mHash(si + 5.0), mHash(si + 23.0)) - 0.5) * 0.5; float sd = length((sf - so) * vec2(1.0, 0.75 + 0.6 * mHash(si + 29.0)));
+    float st = step(0.7 + 0.2 * packed + 0.3 * smoothstep(0.35, 0.7, a), r0) * (1.0 - smoothstep(sz * 0.8, sz, sd)) * mid * mid; vec3 sc = mix(vec3(0.15, 0.07, 0.042), vec3(0.3, 0.265, 0.225), step(0.68, mHash(si + 41.0))) * (0.7 + 0.6 * mHash(si + 47.0));
+    col = mix(col, sc, st); hh += st * 0.006 * sqrt(max(0.0, 1.0 - sd / sz)) * sz * 2.0;
+    col *= mix(1.0, 0.38, wet); rr = mix(mix(0.97, 0.88, packed), 0.5, wet * 0.8);
+    return col;
+  }
+  // grass coming up through it, in tufts: how much there is here
+  float weeds(vec2 q, float want, float near) { float t = mFbm(q * 1.3 + 50.0) * 0.6 + mNoise(q * 5.1) * 0.25 + mNoise(mod(q, 64.0) * 31.0) * 0.15; return smoothstep(1.0 - want, 1.0 - want + 0.13, t); }
+  vec3 blade(vec2 q, float near) { float n = mNoise(mod(q, 64.0) * vec2(83.0, 29.0)), m = mFbm(q * 0.6 + 8.0); return mix(vec3(0.04, 0.062, 0.016), vec3(0.135, 0.165, 0.05), n * 0.6 + m * 0.4) * mix(1.0, 0.7 + 0.6 * n, near); }
+  // fallen leaves: jack, mango, rubber - brown and yellow, each its own way round
+  float leaf(vec2 q, float want, out vec3 lc) { vec2 p = mod(q, 64.0) * 4.6, i = floor(p), f = fract(p) - 0.5; float r = mHash(i + 71.0); lc = mix(vec3(0.16, 0.085, 0.035), vec3(0.4, 0.27, 0.07), mHash(i + 83.0) * mHash(i + 89.0)); if (r > want) return 0.0; float a = mHash(i + 97.0) * 6.283; vec2 o = f - (vec2(mHash(i + 101.0), mHash(i + 103.0)) - 0.5) * 0.45; o = vec2(o.x * cos(a) + o.y * sin(a), -o.x * sin(a) + o.y * cos(a)); float l = 0.22 + 0.13 * mHash(i + 107.0), w = 0.36 * l * (1.0 - o.x * o.x / (l * l)); lc *= 0.8 + 0.5 * smoothstep(0.0, 0.012, abs(o.y)); return step(abs(o.x), l) * (1.0 - smoothstep(w * 0.85, w + 0.004, abs(o.y))); }
+`;
+
+/** An earth road as Kerala's plantations and back lanes have them: two wheel tracks trodden pale and hard, grass and gravel up the middle, soft shoulders running out into the grass; in the rain red mud, with water standing in the ruts */
+export function lateriteMaterial(fine = true) {
+  const m = new THREE.MeshStandardMaterial({ name: 'klDirt', color: 0x7a5c46, roughness: 1 }), u = m.userData.u = { uWet: { value: 0 } }; m.customProgramCacheKey = () => 'klEarth' + (fine ? 'F' : '');
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, u, { uN: noiseU() }); FINE_V(sh); sh.vertexShader = 'varying vec2 vRoad;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vRoad = uv;');
+    sh.fragmentShader = 'varying vec2 vRoad;\nvarying vec2 vFine;\nfloat rH = 0.0, rR = 0.95;\n' + MACRO_GLSL.replace('uMacro, uWet, uPuddles', 'uWet') + EARTH + sh.fragmentShader.replace('#include <map_fragment>', `
+  { float fp = max(length(dFdx(vFine)), length(dFdy(vFine))), near = 1.0 - smoothstep(0.004, 0.016, fp), mid = 1.0 - smoothstep(0.03, 0.14, fp), ru = vRoad.x, al = vRoad.y * 7.0;
+    ru += (mNoise(vec2(al * 0.16, 3.0)) - 0.5) * 0.09; float e = min(vRoad.x, 1.0 - vRoad.x) - 0.09 * mFbm(vec2(al * 0.6, vRoad.x * 7.0)) - 0.035 * mNoise(vFine * 6.0); if (e < 0.0) discard;
+    float tr = exp(-mSq((ru - 0.27) / 0.085)) + exp(-mSq((ru - 0.73) / 0.085)); tr *= 0.75 + 0.4 * mNoise(vec2(al * 0.4, 9.0));
+    vec3 c = earth(vFine, near, mid, uWet, tr, rH, rR); rH -= tr * 0.05 * mid + tr * 0.012 * sin(al * 9.0 + mNoise(vFine) * 5.0) * 0.12;
+    float want = 0.5 * exp(-mSq((ru - 0.5) / 0.11)) + 0.66 * (1.0 - smoothstep(0.02, 0.17, e)); want *= 0.65 + 0.8 * mFbm(vWPos.xz * 0.04 + 7.0); float g = weeds(vFine, clamp(want, 0.0, 0.8), near); c = mix(c, blade(vFine, near), g); rH += g * 0.009 * mid * mid * mNoiseH(mod(vFine, 64.0) * 23.0); rR = mix(rR, 0.85, g);
+    vec3 lc; float lf = near > 0.0 || mid > 0.0 ? leaf(vFine, 0.05 + 0.1 * (1.0 - min(1.0, tr)), lc) * mid : 0.0; c = mix(c, lc * mix(1.0, 0.6, uWet), lf); rH += lf * 0.006;
+    if (uWet > 0.0) { float pd = smoothstep(0.5, 0.62, mFbm(vec2(al * 0.23, step(0.5, ru) * 7.0) + 13.0)) * smoothstep(0.35, 0.75, tr) * uWet; c = mix(c, vec3(0.1, 0.052, 0.026), pd * 0.75); rR = mix(rR, 0.04, pd); rH *= 1.0 - pd; }
+    diffuseColor.rgb = c; }`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * rR;').replace('#include <normal_fragment_maps>', fine ? RELIEF : '');
+  };
+  return m;
+}
+
+/** The strip beside the tar: trodden earth the colour the tile gives it (vertex colours), with gravel, weeds that take over toward its outer side, leaves lying about */
+export function vergeMaterial(m) {
+  const u = m.userData.u = { uWet: { value: 0 } }; m.customProgramCacheKey = () => 'klVerge';
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, u, { uN: noiseU() }); FINE_V(sh);
+    sh.fragmentShader = 'varying vec2 vFine;\nfloat rH = 0.0, rR = 0.95;\n' + MACRO_GLSL.replace('uMacro, uWet, uPuddles', 'uWet') + EARTH + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+  { float fp = max(length(dFdx(vFine)), length(dFdy(vFine))), near = 1.0 - smoothstep(0.004, 0.016, fp), mid = 1.0 - smoothstep(0.03, 0.14, fp);
+    vec3 v = diffuseColor.rgb; float lum = dot(v, vec3(0.3, 0.55, 0.15)); vec3 c = earth(vFine, near, mid, uWet, 0.35, rH, rR); c = mix(c, c * v / max(lum, 0.02) * 0.9, 0.5) * clamp(lum / 0.2, 0.6, 1.35);   /* (its own shade kept) */
+    float g = weeds(vFine, clamp(0.18 + 0.62 * mFbm(vWPos.xz * 0.05 + 2.0), 0.0, 0.78), near); c = mix(c, blade(vFine, near), g); rH += g * 0.009 * mid * mid * mNoiseH(mod(vFine, 64.0) * 23.0);
+    vec3 lc; float lf = leaf(vFine, 0.12, lc) * mid; c = mix(c, lc * mix(1.0, 0.6, uWet), lf); rH += lf * 0.006; diffuseColor.rgb = c; }`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * rR;').replace('#include <normal_fragment_maps>', RELIEF);
+  };
+  return m;
+}
+
+// Road paint as it wears: chipped off the stone in flecks, thin where the wheels cross it, grey with tyre dirt, red with dust along its edges. On the lines' own geometry, laid over the road: where it's gone the road shows
+export function wornPaint(mat, amount = 0.5) {
+  mat.customProgramCacheKey = () => 'wornPaint'; const a = { value: amount };
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { uN: noiseU(), uWorn: a });
+    sh.vertexShader = 'varying vec3 vWPos;\nvarying vec2 vFine;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vFine = transformed.xz + mod(modelMatrix[3].xz, 8000.0);');
+    sh.fragmentShader = 'uniform float uWorn;\nvarying vec2 vFine;\n' + MACRO_GLSL.replace('uniform float uMacro, uWet, uPuddles;', '') + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+  { float fp = max(length(dFdx(vFine)), length(dFdy(vFine))), far = smoothstep(0.01, 0.05, fp), tired = smoothstep(0.25, 0.8, mFbm(vWPos.xz * 0.07 + 5.0)); vec2 q = mod(vFine, 64.0);
+    float w = mNoise(q * 2.6) * 0.42 + mNoise(q * 11.0 + 3.0) * 0.3 + mNoise(q * 63.0) * 0.28, th = 1.0 - uWorn * (0.32 + 0.62 * tired);
+    if (far < 1.0 && w > mix(th, 1.0, far)) discard;
+    float dirt = mNoise(q * 1.1 + 9.0) * 0.5 + mNoise(q * 7.0) * 0.3 + 0.2 * tired;
+    diffuseColor.rgb *= mix(vec3(1.0), vec3(0.62, 0.58, 0.52), dirt * 0.75) * (1.0 - far * uWorn * tired * 0.45) * (0.94 + 0.12 * mNoise(q * 90.0)); }`);
+  };
+  return mat;
 }
 
 const _tmpC = new THREE.Color();
