@@ -1608,6 +1608,17 @@ the game. Newly found problems go at the end of their section.
   junction out of Chirakkal (not seen again in a traced run). Street life round a stopped player car in Kannur and
   Thalassery after these: nothing stuck, no overlaps, no crashes
 
+## Drivers' hands (1.8.1)
+- [x] An autorickshaw's handlebar stood 21 cm too high, measured from the underside of its bodywork and not from the road: its
+  driver's arms were dead straight and the open hands hung in the air. At its height now, the hands closed round the grips
+- [x] Most drivers, and you, sat too far from the wheel: arms at their limit (174 degrees at the elbow) and still short of it. The seat goes
+  up to the wheel as one does it oneself; the wrist, not the palm, used to be put on the rim
+- [x] A flat roof was read off its corner points as 30 cm lower than it is (Thar, Stratos, G-Class): heads bent, backs laid flat
+- [x] Yours: feet through an auto's front panel on to its wheel; a lorry's and a Thar's wheel only drawn in first person; an auto's
+  driver's eyes over the top of the windscreen; a van's driver with the hands through the roof
+- [ ] Getting out of a car on a slope in Mattannur and Payyanur (75258,215453 and 116629,234897): the feet are 16-25 cm under the ground
+  for about half a second. The same in 1.8.0
+
 ## Multiplayer
 - [x] A friend who joined got disconnected after a while, and in Kerala nobody saw anybody anyway:
   - every position sent from Kerala was thrown away by the server, as outside the world (its limit was 100 km from the

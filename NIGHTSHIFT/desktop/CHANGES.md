@@ -1,3 +1,11 @@
+## 1.8.1
+
+- **Auto drivers hold the handlebar.** It stood 21 cm too high and their open hands hung in the air over it, arms like sticks. It's at its real height now: elbows bent, both hands closed round the grips.
+- **So does everybody else.** Drivers of cars, jeeps, buses and lorries, and you, sit near enough to the wheel to hold it. A lorry and a Thar have a steering wheel to be seen from outside.
+- **You in an auto:** your feet stay on the floor (they went out through the front), and from the driver's seat you see the road, the handlebar and your hands, not the top of the windscreen.
+- The bank in Peravoor has its own front from end to end; its board hung over two shops' names.
+- The title screen tells a new player about the bank job, the one *Play* begins with.
+
 ## 1.8.0
 
 - **The story starts in Peravoor,** up in the hills of Kannur: the bank, the chase, Babu's workshop. Two new jobs there, *Four Cameras* and *Down the Hill*, then the pepper sacks bring you down to the city. *New story* on the title screen starts it again; your cars and money stay.

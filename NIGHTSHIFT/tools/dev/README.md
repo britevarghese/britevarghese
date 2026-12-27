@@ -49,7 +49,7 @@ over the page for `page.screenshot`.
 | `node tools/dev/cost.mjs --port N [--quality low] [--at x,z]` | What a picture costs the processor: the game's own work, handing it to the graphics card, draws, triangles, and where the time goes. |
 | `node tools/dev/physfuzz.mjs [--secs N] [--seed N]` | Random driving at any frame rate against anything: nothing may become no number, shoot off or sink. No browser. |
 | `node tools/dev/guard.mjs --port N` | A place that is no number put into everything, one after another: all is put right, and there's a picture. |
-| `node tools/dev/seated.mjs --port N [--part a\|b] [--only id,id] [--out DIR/name]` | Everybody on their seat, head under the roof: you in every vehicle (a), the traffic's drivers and thrown riders (b). |
+| `node tools/dev/seated.mjs --port N [--part a\|b] [--only id,id] [--out DIR/name]` | Everybody on their seat, head under the roof, elbows bent, both hands closed on the wheel or the bar, feet inside: you in every vehicle (a), the traffic's drivers and thrown riders (b). |
 | `node tools/dev/inside.mjs --port N [--part street\|bike] [--throws 0]` | Is anybody, or any vehicle, inside something: a busy street with accidents, and your own bike ridden into things. |
 | `node tools/dev/engines.mjs [--port N] [--wav DIR]` | The sound of every vehicle's engine: right note, no hum, no clicks; with a port, playing in the game. |
 | `node tools/dev/cheats.mjs --port N [--part a\|b]` | Every cheat code entered. |
