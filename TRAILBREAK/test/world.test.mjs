@@ -486,7 +486,7 @@ test('the open world: the satnav finds the way from the coast to Ashwood by road
   const r = g.route(3940, -712, 7090, -3800);
   assert.ok(r.length > 6000 && r.onTrail > r.length * 0.97, `${(r.length / 1000).toFixed(1)} km, ${(r.onTrail / 1000).toFixed(1)} km of it on roads and tracks`);
   assert.deepEqual(hillFaults(W), []);
-  // (every delivery's place is one a truck gets to by road: the Pass Hut and the dam stand up a bank from theirs)
+  // (every delivery's place is one a truck gets to by road: the dam stands up a bank from its)
   const at = W.data.trails.flatMap((t) => t.points.map((q) => [q.x ?? q[0], q.z ?? q[1]]));
   for (const j of jobsIn('world')) {
     const a = placeOf(j.from), b = placeOf(j.to), way = g.route(a.x, a.z, b.x, b.z);

@@ -356,7 +356,10 @@ export const CANYON = stretch({
      * The ditch along the foot of the walls filled: cut into beds, a wall's lowest came out up to four metres under the floor before it, a moat all
      * along the canyon that a truck went into and couldn't leave. No ground here lies lower than the floor within a few metres of it.
      */
-    last(ctx) { footed(ctx, wallness, (idx) => ctx.riverD(idx) < ctx.riverHalf(idx) + 5); },
+    // (but in its alcoves, whose floors are cut level with the canyon's under their roofs)
+    // (no stone in the way into an alcove, nor in it)
+    clear: (x, z) => wayIn(x, z) || !!inAlcove(x, z, 1.1),
+    last(ctx) { const caves = alcoveSites(); footed(ctx, (K, x, z) => (caves.some((A) => hyp(A.x - x, A.z - z) < Math.max(A.W, A.D) + 9) ? 0 : wallness(K, x, z)), (idx) => ctx.riverD(idx) < ctx.riverHalf(idx) + 5); },
     fine(x, z, h, K) {
       h = bedded(x, z, h, wallness(K, x, z));
       // the alcoves cut into the walls' feet: a floor level with the canyon's, a bank round its edge up to the roof

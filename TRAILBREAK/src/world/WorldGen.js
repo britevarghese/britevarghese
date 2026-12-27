@@ -1366,9 +1366,9 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
   for (const [name, x, z, r] of M.ease || []) easeStep({ H, N, RES, O: GRID_ORIGIN, tr: M.trails.find((t) => t.name === name), x, z, r });
   // (no loose stone on a made road)
   const road = (b) => { const o = cellOf(b.x, b.z); return surf[o] === SURFACE.ROAD || tD[o] !== 255 && tpK[tI[o]] === 2 && trailD(o) < trailW(o) + b.rx * 0.6; };
-  // (nor one stuck to the face of a cliff: it lies at its foot or not at all)
+  // (nor one stuck to the face of a cliff: it lies at its foot or not at all; nor where a map keeps its ground clear, G.clear)
   const sheer = (b) => { const r = Math.max(0.8, b.rx), at = (x, z) => between4(H, N, RES, GRID_ORIGIN, x, z); return Math.hypot(at(b.x + r, b.z) - at(b.x - r, b.z), at(b.x, b.z + r) - at(b.x, b.z - r)) / (2 * r) > 1.15; };
-  for (let i = boulders.length - 1; i >= 0; i--) if (seat[i] !== null && (road(boulders[i]) || sheer(boulders[i]))) { boulders.splice(i, 1); seat.splice(i, 1); }
+  for (let i = boulders.length - 1; i >= 0; i--) if (seat[i] !== null && (road(boulders[i]) || sheer(boulders[i]) || G.clear?.(boulders[i].x, boulders[i].z))) { boulders.splice(i, 1); seat.splice(i, 1); }
   settle({ H, N, RES, O: GRID_ORIGIN, trees, boulders, seat });
 
   // ---- beacons, building colliders (rows of posts along the walls)

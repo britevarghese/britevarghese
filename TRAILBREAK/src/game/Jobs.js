@@ -151,7 +151,7 @@ export const JOBS = [
 export const jobsIn = (worldId) => JOBS.filter((j) => worldOf(j.from.station || j.from.region) === worldId);
 
 /** Stations that stand up a bank from their road, with no way up it for a truck: they load and unload down on the road, this far from them (m). */
-const KERB = { pass: [-60, -2], glen: [61, 0] };
+const KERB = { glen: [61, 0] };
 
 /** A job's place, in the world: { x, z, name, r (how close to stop), region }. */
 export function placeOf(p) {
