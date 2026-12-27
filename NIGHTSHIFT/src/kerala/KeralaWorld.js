@@ -56,6 +56,8 @@ const RIP = [[6.1, 0.42, 0.2], [13.7, -0.3, 0.5], [97, 0.8, 0.3]];
 function waterMaterial() {
   const u = { uHorS: { value: new THREE.Color(0x9fb4c0) }, uHorA: { value: new THREE.Color(0x9fb4c0) }, uTop: { value: new THREE.Color(0x4f7fb0) }, uSun: { value: new THREE.Vector2(1, 0) }, uOrigin: { value: new THREE.Vector2() }, uPh: { value: WAVES.map(() => 0) }, uRip: { value: waterNormal() }, uR0: { value: new THREE.Vector2() }, uR1: { value: new THREE.Vector2() }, uR2: { value: new THREE.Vector2() } };
   const m = new THREE.MeshStandardMaterial({ name: 'klWater', color: 0x1b4a52, roughness: 0.14, metalness: 0, transparent: true, opacity: 0.93 });
+  // (it says of itself that it mirrors, in the alpha it leaves: AirPass; the least of what's there and its own 0.92 to 0.985)
+  Object.assign(m, { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquationAlpha: THREE.MinEquation, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor });
   m.userData.u = u;
   const n = WAVES.length, f = (v) => v.toFixed(4);
   const GLSL = `
@@ -79,12 +81,13 @@ function waterMaterial() {
         { vec3 wV = normalize((vec4(normalize(vViewPosition), 0.0) * viewMatrix).xyz), wR = reflect(-wV, wN); float wF = 0.02 + 0.85 * pow(1.0 - clamp(dot(wN, wV), 0.09, 1.0), 5.0), wE = abs(wR.y) + 0.06;
           vec3 wK = mix(mix(uHorA, uHorS, smoothstep(-0.6, 0.55, dot(wR.xz / max(length(wR.xz), 1e-3), uSun))), uTop, pow(smoothstep(0.0, 0.5, wE), 0.8));
           diffuseColor.rgb *= 1.0 - wF; diffuseColor.a = mix(diffuseColor.a, 1.0, wF); totalEmissiveRadiance += wK * wF; }`)
+      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragColor.a = clamp(gl_FragColor.a, 0.925, 0.985);')
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
         #ifdef RE_IndirectSpecular
           radiance = vec3(0.0);
         #endif`);
   };
-  m.customProgramCacheKey = () => 'klWaterLive4';
+  m.customProgramCacheKey = () => 'klWaterLive5';
   return m;
 }
 // the waves at time t about origin (x, z): each train's phase there (mod 2 pi, in doubles)

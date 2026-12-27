@@ -10,6 +10,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import { AOPass } from './AOPass.js';
+import { AirPass, ShutterPass, MIRROR, keepAlpha } from './AirPass.js';
 import { FILM_GRADE as GRADE } from './RendererManager.js';
 
 const SpeedShader = {
@@ -93,6 +94,8 @@ const SpeedShader = {
 const _v2 = new THREE.Vector2();
 
 // ambient occlusion by quality level (preset.ao): taps a pixel, and the fraction of the resolution it's worked out at
+// the haze's beams, the mirrors on wet ground, the shutter: steps along a line of sight, share of the resolution; taps of the blur
+const AIR_LEVELS = { low: { steps: 11, scale: 0.34, mirror: 0.4, taps: 7 }, high: { steps: 18, scale: 0.5, mirror: 0.5, taps: 11 } };
 const AO_LEVELS = { low: { taps: 8, scale: 0.5, strength: 0.8 }, high: { taps: 12, scale: 0.5, strength: 0.85 }, ultra: { taps: 16, scale: 0.75, strength: 0.85 } };
 
 // 512x512 tileable droplet normal map: rg = surface normal (0.5 = flat), b = coverage
@@ -131,7 +134,7 @@ export class PostFX {
     const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: preset.antialias === 'msaa' ? 4 : 0 });
     // ambient occlusion reads the scene's depth: kept as a texture beside the colour
     const ao = AO_LEVELS[preset.ao];
-    if (ao) { rt.depthTexture = new THREE.DepthTexture(size.x, size.y); rt.depthTexture.minFilter = rt.depthTexture.magFilter = THREE.NearestFilter; }
+    if (ao || preset.post !== 'off') { rt.depthTexture = new THREE.DepthTexture(size.x, size.y); rt.depthTexture.minFilter = rt.depthTexture.magFilter = THREE.NearestFilter; }
     this.composer = new EffectComposer(renderer, rt);
     this.composer.addPass(new RenderPass(scene, camera));
     this.camera = camera;
@@ -140,6 +143,7 @@ export class PostFX {
     this.time = 0;
     this.short = preset.post === 'off';
     if (this.short) { this.composer.addPass(new OutputPass()); this._fxaa(preset); return; }
+    { const A = AIR_LEVELS[preset.post] || AIR_LEVELS.low; this.air = new AirPass(camera, A); this.composer.addPass(this.air); this.shutter = new ShutterPass(camera, { taps: A.taps, scale: 0.5 }); this.composer.addPass(this.shutter); MIRROR.value = 1; this.keep = keepAlpha(renderer); }
     const bloomRes = new THREE.Vector2(size.x, size.y).multiplyScalar(preset.post === 'high' ? 0.5 : 0.35);
     this.bloom = new UnrealBloomPass(bloomRes, preset.post === 'high' ? 0.6 : 0.45, 0.5, 0.9);
     // what glows is light, not what a headlamp happens to fall on: a white pole in the beams is several times brighter
@@ -169,12 +173,14 @@ export class PostFX {
     this.time += dt;
     if (this.short) { this.composer.render(dt); return; }
     const u = this.speed.uniforms;
-    const blur = this.preset.motionBlur ? fx.speed : 0;
+    // (the road's own streaks are the shutter's now, pixel by pixel; the whole frame pulled outward is left for the nitro)
+    const blur = this.preset.motionBlur ? (fx.nitro || 0) * 0.3 : 0, V = fx.view, depth = this.composer.readBuffer.depthTexture;
+    this.air.depth = this.shutter.depth = depth; this.air.view = V?.air || null; this.shutter.boxes = V?.boxes || null; this.shutter.dt = dt; this.shutter.enabled = !!this.preset.motionBlur && !fx.still;
     u.uBlur.value = blur;
     // camera motion blur from turning the view (mouse look, a swinging chase camera): where the point now at the
     // screen centre was last frame, as a screen-space slide; only fast turns smear, at most a few percent of the frame
     const cam = this.camera, P = u.uPan.value;
-    if (cam && this.preset.motionBlur && dt > 0) {
+    if (cam && this.preset.motionBlur && dt > 0 && !this.shutter) {
       cam.getWorldDirection(_d);
       if (this._prevDir) {
         _q.copy(cam.quaternion).invert();
@@ -212,7 +218,8 @@ export class PostFX {
     // by day only what is brighter than white paint in the sun blooms (the sun on chrome, a lamp left on): with the
     // sun as strong as it is, a threshold under 1 had every white wall and road line glowing. After dark, as it was.
     this.bloom.threshold = 0.9 + 1.9 * (fx.daylight ?? 0);
+    this.composer.passes[0].render = this._scene ||= ((r, f) => (...q) => { this.keep.set(true); f(...q); this.keep.set(false); })(null, this.composer.passes[0].render.bind(this.composer.passes[0]));
     this.composer.render(dt);
   }
-  dispose() { this.composer.dispose(); this.ao?.dispose(); }
+  dispose() { this.composer.dispose(); this.ao?.dispose(); this.air?.dispose(); this.shutter?.dispose(); if (this.air) MIRROR.value = 0; }
 }

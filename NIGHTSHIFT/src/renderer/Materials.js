@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import * as TX from './Textures.js';
 import { carEnv } from '../vehicles/CarMaterials.js';
 import { lerp } from '../core/util.js';
+import { MIRROR, mirrorA } from './AirPass.js';
 
 // World-space surface breakup for big tiled ground materials (road, sidewalk): a second rotated sample of
 // the albedo blended in by noise hides the texture repeat, low-frequency tone/roughness variation reads as
@@ -167,12 +168,12 @@ export function keralaRoadMaterial(base, fine = true) {
   m.userData.u = u;
   m.customProgramCacheKey = () => 'klRoad' + (fine ? 'F' : '');
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, u, { uN: noiseU() });
+    Object.assign(sh.uniforms, u, { uN: noiseU(), uMirror: MIRROR });
     // (vFine: where on the ground, exactly. A hundred and more kilometres from the origin a float holds a place only to a
     // centimetre and a half, and the stone and the cracks, finer than that, came out as a faint square grid half a metre
     // across over the whole road. From the tile's own corner, and the tile's place among four, it's a tenth of a millimetre)
     sh.vertexShader = 'attribute float junc;\nvarying float vJunc;\nvarying vec3 vWPos;\nvarying vec2 vFine;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vJunc = junc; vFine = transformed.xz + mod(modelMatrix[3].xz, 8000.0);');
-    sh.fragmentShader = `${fine ? '#define ROAD_FINE\n' : ''}uniform float uTime, uRainK;\nvarying float vJunc;\nvarying vec2 vFine;\nfloat rH = 0.0, rR = 0.9, rPd = 0.0;\n` + MACRO_GLSL + sh.fragmentShader
+    sh.fragmentShader = `${fine ? '#define ROAD_FINE\n' : ''}uniform float uTime, uRainK, uMirror;\nvarying float vJunc;\nvarying vec2 vFine;\nfloat rH = 0.0, rR = 0.9, rPd = 0.0;\n` + MACRO_GLSL + sh.fragmentShader
       .replace('#include <map_fragment>', `
   float mN1 = mFbm(vWPos.xz * 0.06), mN2 = mFbm(vWPos.xz * 0.012 + 11.0);
   float ru = vMapUv.x, along = vMapUv.y * 7.0, fp = max(length(dFdx(vFine)), length(dFdy(vFine))), junc = smoothstep(0.2, 0.8, vJunc);
@@ -234,7 +235,9 @@ export function keralaRoadMaterial(base, fine = true) {
       .replace('#include <normal_fragment_maps>', `${fine ? '' : '#include <normal_fragment_maps>\n'}
   #ifdef ROAD_FINE
   { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1) * faceDirection; vec3 grad = sign(det) * (dFdx(rH) * r1 + dFdy(rH) * r2); normal = normalize(abs(det) * normal - grad + normal * 1e-10); }
-  #endif`);
+  #endif`)
+      .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+  { float mir = uWet * mix(0.42 * (1.0 - 0.6 * dust), 1.0, rPd); ${mirrorA('mir')} }`);
   };
   return m;
 }
@@ -267,16 +270,16 @@ const EARTH = `
 export function lateriteMaterial(fine = true) {
   const m = new THREE.MeshStandardMaterial({ name: 'klDirt', color: 0x7a5c46, roughness: 1 }), u = m.userData.u = { uWet: { value: 0 } }; m.customProgramCacheKey = () => 'klEarth' + (fine ? 'F' : '');
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, u, { uN: noiseU() }); FINE_V(sh); sh.vertexShader = 'varying vec2 vRoad;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vRoad = uv;');
-    sh.fragmentShader = 'varying vec2 vRoad;\nvarying vec2 vFine;\nfloat rH = 0.0, rR = 0.95;\n' + MACRO_GLSL.replace('uMacro, uWet, uPuddles', 'uWet') + EARTH + sh.fragmentShader.replace('#include <map_fragment>', `
+    Object.assign(sh.uniforms, u, { uN: noiseU(), uMirror: MIRROR }); FINE_V(sh); sh.vertexShader = 'varying vec2 vRoad;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vRoad = uv;');
+    sh.fragmentShader = 'uniform float uMirror;\nvarying vec2 vRoad;\nvarying vec2 vFine;\nfloat rH = 0.0, rR = 0.95, rPd = 0.0;\n' + MACRO_GLSL.replace('uMacro, uWet, uPuddles', 'uWet') + EARTH + sh.fragmentShader.replace('#include <map_fragment>', `
   { float fp = max(length(dFdx(vFine)), length(dFdy(vFine))), near = 1.0 - smoothstep(0.004, 0.016, fp), mid = 1.0 - smoothstep(0.03, 0.14, fp), ru = vRoad.x, al = vRoad.y * 7.0;
     ru += (mNoise(vec2(al * 0.16, 3.0)) - 0.5) * 0.09; float e = min(vRoad.x, 1.0 - vRoad.x) - 0.09 * mFbm(vec2(al * 0.6, vRoad.x * 7.0)) - 0.035 * mNoise(vFine * 6.0); if (e < 0.0) discard;
     float tr = exp(-mSq((ru - 0.27) / 0.085)) + exp(-mSq((ru - 0.73) / 0.085)); tr *= 0.75 + 0.4 * mNoise(vec2(al * 0.4, 9.0));
     vec3 c = earth(vFine, near, mid, uWet, tr, rH, rR); rH -= tr * 0.05 * mid + tr * 0.012 * sin(al * 9.0 + mNoise(vFine) * 5.0) * 0.12;
     float want = 0.5 * exp(-mSq((ru - 0.5) / 0.11)) + 0.66 * (1.0 - smoothstep(0.02, 0.17, e)); want *= 0.65 + 0.8 * mFbm(vWPos.xz * 0.04 + 7.0); float g = weeds(vFine, clamp(want, 0.0, 0.8), near); c = mix(c, blade(vFine, near), g); rH += g * 0.009 * mid * mid * mNoiseH(mod(vFine, 64.0) * 23.0); rR = mix(rR, 0.85, g);
     vec3 lc; float lf = near > 0.0 || mid > 0.0 ? leaf(vFine, 0.05 + 0.1 * (1.0 - min(1.0, tr)), lc) * mid : 0.0; c = mix(c, lc * mix(1.0, 0.6, uWet), lf); rH += lf * 0.006;
-    if (uWet > 0.0) { float pd = smoothstep(0.5, 0.62, mFbm(vec2(al * 0.23, step(0.5, ru) * 7.0) + 13.0)) * smoothstep(0.35, 0.75, tr) * uWet; c = mix(c, vec3(0.1, 0.052, 0.026), pd * 0.75); rR = mix(rR, 0.04, pd); rH *= 1.0 - pd; }
-    diffuseColor.rgb = c; }`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * rR;').replace('#include <normal_fragment_maps>', fine ? RELIEF : '');
+    if (uWet > 0.0) { float pd = smoothstep(0.5, 0.62, mFbm(vec2(al * 0.23, step(0.5, ru) * 7.0) + 13.0)) * smoothstep(0.35, 0.75, tr) * uWet; rPd = pd; c = mix(c, vec3(0.1, 0.052, 0.026), pd * 0.75); rR = mix(rR, 0.04, pd); rH *= 1.0 - pd; }
+    diffuseColor.rgb = c; }`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * rR;').replace('#include <normal_fragment_maps>', fine ? RELIEF : '').replace('#include <dithering_fragment>', `#include <dithering_fragment>\n  { ${mirrorA('rPd')} }`);
   };
   return m;
 }
