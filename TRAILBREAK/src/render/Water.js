@@ -173,7 +173,8 @@ normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz);`)
   vec3 diff = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
   vec3 spec = reflectedLight.directSpecular + reflectedLight.indirectSpecular;
   float a = 1.0 - (1.0 - wA) * (1.0 - R);
-  gl_FragColor = vec4(diff * wA * (1.0 - R) + spec, a);
+  // (a puddle's edge thins out to nothing over its last few centimetres: its mirror stopped at a hard line there, a pale shape with corners)
+  gl_FragColor = vec4(diff * wA * (1.0 - R) + spec, a) * mix(1.0, smoothstep(-0.015, 0.05, vDepth), vMud);
 }`)
       .replace('#include <fog_fragment>', `#ifdef USE_FOG
   gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor * gl_FragColor.a, fogAmount());

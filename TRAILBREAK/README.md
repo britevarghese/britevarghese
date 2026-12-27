@@ -1562,7 +1562,9 @@ Everything that makes off-roading off-roading is simulated, not faked:
   and runs above. Once it lands in their arcs the wipers come on and sweep while it keeps coming, each sweep clearing
   two arcs but for a smear the washers rinse off in a few seconds. The mud they push piles up at the ends of their
   sweep, and outside their arcs it stays until water washes it off. From the cab the mud on the glass is dark
-  against the light and the wipers' blades sweep across. On dry ground (earth, gravel, sand: hardly on grass or
+  against the light and the wipers' blades sweep across. Which of a car's glass is its windscreen is told by where it is
+  and which way it faces (`windscreenOf`, `src/render/TruckAssets.js`), however far back it lies: a GT-R's was half taken
+  for a side window, with a row of teeth where the halves met, and a Cybertruck's wholly. On dry ground (earth, gravel, sand: hardly on grass or
   tarmac) dust settles over the paint and the glass the faster you drive, a film the paint shows through, paler than
   the earth it rose from (the map's own, the coast's red laterite), thickest low down, round the wheel arches and on
   the back, where the wake sucks it in, and thickening over a kilometre or so of dusty track; water washes it off and
@@ -1672,7 +1674,8 @@ Everything that makes off-roading off-roading is simulated, not faked:
   water, in clumps and drifts; none within 2.5 m of a track's middle. A map says how thick each grows (`under`: none in
   the red deserts, no reeds in the paddies or the sea). Out to 80 m on High (110 on Ultra, 52 on Medium, 32 on Low),
   each to a distance of its own. They sway in the wind, lean away from the wheels going by and stay pressed flat where
-  a tyre has been. Making them as you drive takes 0.1 ms a frame on average, 1.5 ms at most is spent starting new ones,
+  a tyre has been. Under a car they stand no higher
+  than its belly (`src/render/Belly.js`): they came up through a low one's floor. Making them as you drive takes 0.1 ms a frame on average, 1.5 ms at most is spent starting new ones,
   and only those within 40 m are drawn into the shadow maps.
 - **Water that mirrors what stands round it** (`src/render/Water.js`, `src/render/Reflect.js`): the banks, the dead
   trees and the reeds, the truck wading in, the bright sky between them. The last frame's picture and its depth are
@@ -2844,7 +2847,8 @@ rainforest's giants on their buttresses, the rubber and the canyon's flat acacia
 - **Full a way off.** A leaf's picture is half gaps, and shrunk it thinned to dark specks against the sky; now it is filled
   out by as much as it is shrunk. The pictures that stand for far trees let through only the sky the crowns do; none runs into
   the next one's in the sheet they are kept on (a dark dash hung over every far spruce), and a thin trunk stays as the tree
-  shrinks (the desert's and the plains' acacias were crowns with nothing under them).
+  shrinks (the desert's and the plains' acacias were crowns with nothing under them), its wood from the one nearest picture,
+  a copy sharper than the leaves: from both, a fork was filled in.
 
 `public/trees.html` shows them side by side: `row(['mango', 'peepal'], { h: 14 })`.
 

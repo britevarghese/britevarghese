@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { plantsIn, CHUNK, PER, KINDS } from '../world/Plants.js';
 import { TRACK_UNIFORMS, TRACK_GLSL } from './TrackMap.js';
 import { lookOver } from './View.js';
+import { BELLY_GLSL } from './Belly.js';
 
 /** How far out (m) they are drawn, by graphics level, and what share of them. */
 const RANGE = { ultra: 110, high: 80, medium: 52, low: 32 }, SHARE = { ultra: 1, high: 1, medium: 0.8, low: 0.55 };
@@ -175,7 +176,7 @@ export class Undergrowth {
     this.group = new THREE.Group(); scene.add(this.group);
     if (!this.under) return;
     const { map, shape } = models(), U = grass.uniforms;
-    this.uniforms = { uTime: U.uTime, uSunDirW: U.uSunDirW, uSunColor: U.uSunColor, uPush: U.uPush, uCentre: U.uCentre, uFar: { value: this.range }, ...TRACK_UNIFORMS };
+    this.uniforms = { uTime: U.uTime, uSunDirW: U.uSunDirW, uSunColor: U.uSunColor, uPush: U.uPush, uBody: U.uBody, uBelly: U.uBelly, uLean: U.uLean, uCentre: U.uCentre, uFar: { value: this.range }, ...TRACK_UNIFORMS };
     for (const k of KINDS) {
       if (!this.under[k === 'thicket' ? 'bush' : k] && !(k === 'bush' && this.under.heather)) continue;
       const m = this.meshes[k] = new THREE.InstancedMesh(shape[k], this.material(map, k), CAP[k]);
@@ -203,6 +204,7 @@ uniform float uTime;
 uniform float uFar;
 uniform float uSway;
 uniform vec4 uPush[6];
+${BELLY_GLSL}
 uniform vec2 uCentre;
 uniform highp sampler2D uTrkMap;
 uniform vec4 uTrkWin;
@@ -244,6 +246,7 @@ if (dist < 45.0) {
 }
 mp.xz += away * flat_ * 0.55 * position.y * tall;
 mp.y = mix(mp.y, root.y + 0.03 + 0.12 * position.y * tall, flat_ * 0.9);
+mp.y = min(mp.y, max(bellyAt(mp.xz), root.y + 0.01));
 vec4 mvPosition = viewMatrix * vec4(mp.x + uCentre.x, mp.y, mp.z + uCentre.y, 1.0);
 gl_Position = projectionMatrix * mvPosition;`)
         .replace('#include <worldpos_vertex>', 'vec4 worldPosition = vec4(mp.x + uCentre.x, mp.y, mp.z + uCentre.y, 1.0);');

@@ -16,6 +16,7 @@ import { tn } from '../world/Bedrock.js';
 import { TRACK_UNIFORMS, TRACK_GLSL } from './TrackMap.js';
 import { Undergrowth } from './Undergrowth.js';
 import { lookOver } from './View.js';
+import { BELLY_GLSL } from './Belly.js';
 
 const CHUNK = 8;
 const SPACING = 0.6;                     // tuft grid (m)
@@ -116,7 +117,7 @@ export class Grass {
     this.uniforms = {
       uTime: uniforms?.uTime || { value: 0 }, uSunDirW: uniforms?.uSunDirW || { value: new THREE.Vector3(0, 1, 0) },
       uSunColor: uniforms?.uSunColor || { value: new THREE.Color(1, 1, 1) },
-      uRange: { value: this.range }, uPush: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 0, 0)) },
+      uRange: { value: this.range }, uPush: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 0, 0)) }, uBody: { value: new THREE.Vector4() }, uBelly: { value: new THREE.Vector4() }, uLean: { value: 0 },
       uCentre: { value: new THREE.Vector2(...centre) },
       ...TRACK_UNIFORMS,
     };
@@ -149,6 +150,7 @@ attribute vec3 aTint;
 uniform float uTime;
 uniform float uRange;
 uniform vec4 uPush[6];
+${BELLY_GLSL}
 uniform vec2 uCentre;
 uniform highp sampler2D uTrkMap;
 uniform vec4 uTrkWin;
@@ -213,6 +215,7 @@ for (int i = 0; i < 6; i++) {
     transformed.y = mix(transformed.y, aPos.y + aT * 0.03, f * 0.85);
   }
 }
+transformed.y = min(transformed.y, max(bellyAt(transformed.xz), aPos.y + 0.01 * aT));
 // (all of it so far in the map's own frame: out to where the map stands in the open world)
 transformed.xz += uCentre;
 vT = aT;
@@ -332,7 +335,7 @@ normal = normalize(vNormal);`)
     this.at = null;
   }
 
-  /** wheels: [{x, z, r}] that press the grass flat. */
+  /** wheels: [{x, z, r}] that press the grass flat; and their .body, what stands over it (bellyOf). */
   update(camera, dt, wheels = []) {
     const U = this.uniforms;
     if (this.ownTime) U.uTime.value += dt;                      // (otherwise the trees' clock drives the wind)
@@ -340,6 +343,8 @@ normal = normalize(vNormal);`)
       const q = U.uPush.value[i], w = wheels[i];
       if (w) q.set(w.x, w.z, w.r, 1); else q.set(0, 0, 0, 0);
     }
+    const b = wheels.body;
+    if (b) { U.uBody.value.set(b.x, b.z, b.fx, b.fz); U.uBelly.value.set(b.hw, b.hl, b.y, b.pitch); U.uLean.value = b.lean; } else U.uBelly.value.set(0, 0, 0, 0);
     this.under.update(camera);
     const cam = camera.position;
     const cx = Math.floor(cam.x / CHUNK), cz = Math.floor(cam.z / CHUNK);

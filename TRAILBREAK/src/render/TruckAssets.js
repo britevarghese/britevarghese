@@ -280,6 +280,27 @@ function plainDisc(p, lamps) {
   return !p.material.map && Math.min(c.r, c.g, c.b) > 0.7 && !lamps.some((q) => q.side === p.side && q.material.transparent);
 }
 
+/**
+ * A car's glass in two: [its windscreen's, the rest] (either null). tools/cars.py told a windscreen by how upright it stands, and a low car's lies back
+ * further than that: most of theirs, and all of a Cybertruck's, went with the side windows, and no mud, rain or wipers showed on it. Here by where it is
+ * and how it faces: up in front of the roof, forward and up, across the car.
+ */
+export function windscreenOf(g, layout) {
+  const pos = g.attributes.position, idx = g.index, count = idx ? idx.count : pos.count, top = layout.roofY, front = layout.roofZ?.[1]; if (top === undefined || front === undefined) return [null, g];
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), own = [], rest = [];
+  for (let t = 0; t < count; t += 3) {
+    const v = [0, 1, 2].map((k) => (idx ? idx.getX(t + k) : t + k)); a.fromBufferAttribute(pos, v[0]); b.fromBufferAttribute(pos, v[1]); c.fromBufferAttribute(pos, v[2]);
+    n.crossVectors(b.clone().sub(a), c.clone().sub(a)).normalize(); if (n.y < 0) n.negate(); const y = (a.y + b.y + c.y) / 3, z = (a.z + b.z + c.z) / 3;
+    (n.y > 0.2 && n.z > 0.24 && Math.abs(n.x) < 0.8 && y > top - 0.62 && z > front - 0.15 && z < front + 1.4 ? own : rest).push(...v);
+  }
+  const part = (list) => {
+    if (!list.length) return null; const map = new Map(), out = new THREE.BufferGeometry(), index = list.map((v) => { if (!map.has(v)) map.set(v, map.size); return map.get(v); });
+    for (const [name, at] of Object.entries(g.attributes)) { const d = new Float32Array(map.size * at.itemSize); for (const [v, k] of map) for (let q = 0; q < at.itemSize; q++) d[k * at.itemSize + q] = at.getComponent(v, q); out.setAttribute(name, new THREE.BufferAttribute(d, at.itemSize)); }
+    out.setIndex(index); return out;
+  };
+  return own.length ? [part(own), part(rest)] : [null, g];
+}
+
 function build(id, gltf, layout) {
   const own = new Map(), parts = [], rim = [], filled = new Set();
   const dish = layout.steering?.cut ? wheelDish(layout.steering) : null;
@@ -325,17 +346,20 @@ function build(id, gltf, layout) {
     // (a tail lamp with a picture of its own lens: drawn with it, lit through it)
     if (role === 'tail' && o.material.map) { parts.push({ role, geometry: g, material: o.material, picture: true, doubleSided: o.material.side === THREE.DoubleSide }); return; }
     if (OWN.has(role)) {
-      const plain = new THREE.BufferGeometry();
-      plain.setAttribute('position', g.attributes.position);
-      plain.setAttribute('normal', g.attributes.normal);
-      plain.setIndex(g.index);
-      // (what the model's maker drew double-sided, a panel seen from inside as well as out, stays so in the game's
-      // own materials: kept apart from the rest of its role)
-      // (and lamps' see-through glass from their solid lenses: what the model has behind it shows, in the game's glass)
-      const clear = (role === 'tail' || role === 'reverse') && o.material.opacity < 0.95 ? '~' : '';
-      const key = o.material.side === THREE.DoubleSide ? role + clear + '|both' : role + clear;
-      if (!own.has(key)) own.set(key, []);
-      own.get(key).push(plain);
+      const take = (g, role) => {
+        const plain = new THREE.BufferGeometry();
+        plain.setAttribute('position', g.attributes.position);
+        plain.setAttribute('normal', g.attributes.normal);
+        plain.setIndex(g.index);
+        // (what the model's maker drew double-sided, a panel seen from inside as well as out, stays so in the game's
+        // own materials: kept apart from the rest of its role)
+        // (and lamps' see-through glass from their solid lenses: what the model has behind it shows, in the game's glass)
+        const clear = (role === 'tail' || role === 'reverse') && o.material.opacity < 0.95 ? '~' : '';
+        const key = o.material.side === THREE.DoubleSide ? role + clear + '|both' : role + clear;
+        if (!own.has(key)) own.set(key, []);
+        own.get(key).push(plain);
+      };
+      if (role === 'glass') { const [front, rest] = windscreenOf(g, layout); if (front) take(front, 'screen'); if (rest) take(rest, 'glass'); } else take(g, role);
       return;
     }
     // (a piece of its own trim left round the cabin the game builds, that came white or like a mirror: as its plastic is. Or a door's trim with gaps in it: as the

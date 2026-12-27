@@ -59,6 +59,7 @@ import { Builder } from '../ui/Builder.js';
 import { previewLevel } from '../ui/GaragePreview.js';
 import { COARSE } from '../render/Renderer.js';
 import { encodeLayout, decodeLayout } from '../game/Props.js';
+import { bellyOf } from '../render/Belly.js';
 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 // (the white the rain's drops lighten toward, from the colour of the air)
@@ -1716,7 +1717,7 @@ export class Game {
   grassPush() {
     const out = this._push || (this._push = []);
     out.length = 0;
-    const v = this.vehicle, r = v.spec.tyre.radius;
+    const v = this.vehicle, r = v.spec.tyre.radius; out.body = bellyOf(v, this._belly || (this._belly = {}));
     for (const w of v.wheels) if (w.contact) out.push({ x: w.hub.x, z: w.hub.z, r: r * 1.4, cx: w.cx, cz: w.cz, hx: w.headX, hz: w.headZ, R: r, half: v.tyre.footW * 0.5 });
     for (const rv of this.remotes.values()) {
       if (out.length >= 6) break;

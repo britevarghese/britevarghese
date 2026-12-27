@@ -296,6 +296,14 @@ function settle({ H, N, RES, O, trees, boulders, seat }) {
   }
   for (const k of ['x', 'y', 'z', 'r', 'h', 'type']) trees[k].length = n;
   boulders.forEach((b, i) => { if (seat[i] !== null) b.y = at(b.x, b.z) + seat[i]; });
+  // (one of a stack with neither ground nor another under it, its own having gone from a cliff's face, is gone too)
+  const cells = new Map(), cell = (x, z) => Math.floor(x / 8) * 100003 + Math.floor(z / 8); for (const b of boulders) { const c = cell(b.x, b.z); if (!cells.has(c)) cells.set(c, []); cells.get(c).push(b); }
+  const held = (b) => {
+    const foot = b.y - b.ry; for (const [u, v] of [[0, 0], [0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]]) if (foot - at(b.x + u * b.rx, b.z + v * b.rz) < 0.3) return true;
+    for (let i = -8; i <= 8; i += 8) for (let k = -8; k <= 8; k += 8) for (const q of cells.get(cell(b.x + i, b.z + k)) || []) if (q !== b && q.y < b.y && q.y + q.ry > foot - 0.35 && hyp(q.x - b.x, q.z - b.z) < (q.rx + b.rx) * 0.85) return true; return false;
+  };
+  // (and so on up it: the one that stood on that one next)
+  for (let gone = true; gone;) { gone = false; for (let i = boulders.length - 1; i >= 0; i--) if (seat[i] === null && !held(boulders[i])) { const b = boulders[i], L = cells.get(cell(b.x, b.z)); L.splice(L.indexOf(b), 1); boulders.splice(i, 1); seat.splice(i, 1); gone = true; } }
 }
 
 /** Generate a map's world (map: its id or definition; the default map without one). */
