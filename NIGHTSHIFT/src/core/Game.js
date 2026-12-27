@@ -1141,7 +1141,7 @@ export class Game {
       if (this.onFoot.active && driving) { this.onFoot.update(dt, pin); this.boatRide?.update(dt, pin); }
       else if (this.onFoot.inter.st) this.onFoot.inter.update(dt, pin); // at the wheel (or finishing getting in)
       this.onFoot.updateParked(dt, this.camera.position, this.env.state);
-      if (!this.onFoot.onBus) this.interiors.update(dt, this.env.state);
+      if (!this.onFoot.onBus || this.interiors.pending) this.interiors.update(dt, this.env.state);
       this.env.indoors = !!this.interiors.active;
       for (const v of this.onFoot.parked) if (Math.abs(v.state.x - player.state.x) < 8 && Math.abs(v.state.z - player.state.z) < 8) { const h = VehiclePhysics.resolvePair(player.physics, v.physics); this.bumped(v, h); }
       this._drown(dt);

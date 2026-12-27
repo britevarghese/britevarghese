@@ -614,7 +614,7 @@ export class KeralaTrees {
     }
     const rails = tile.rails?.runs.length ? tile.rails : null, open = (r) => !r.T.tunnel;
     const onRoad = (e, n) => {
-      if (rails && rails.near(e, n, 6.5, open)) return true;   // (clear of the railway)
+      if (rails && (rails.near(e, n, 6.5, open) || rails.atStation(e, n))) return true;   // (clear of the railway)
       const L = RG.get((Math.floor(e / G) * 1000 + Math.floor(n / G)) | 0); if (!L) return false;
       for (let j = 0; j < L.length; j += 5) {
         const ax = L[j], az = L[j + 1], dx = L[j + 2] - ax, dz = L[j + 3] - az, l2 = dx * dx + dz * dz || 1;

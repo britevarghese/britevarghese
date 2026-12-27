@@ -57,7 +57,7 @@ export class Trains {
     for (const [id, T] of this.on) {
       this._pos(T.G, now - T.dep, T); const n = T.make.length; let seen = false; for (let i = 0; i < n; i++) { const c = T.cars[i], S = this.stock[c.type], s = T.s + c.at; if (s - S.bogie < 1 || s + S.bogie > T.Y.len - 1) { c.off = true; continue; } onLine(T.Y, s + S.bogie, _a); onLine(T.Y, s - S.bogie, _b); c.off = false; c.x = (_a.x + _b.x) / 2; c.z = (_a.z + _b.z) / 2; c.y = (_a.y + _b.y) / 2 + RAIL; const dx = _a.x - _b.x, dz = _a.z - _b.z, dy = _a.y - _b.y, l = hyp(dx, dz) || 1; c.yaw = Math.atan2(dx, dz); c.d = hyp(c.x - cx, c.z - cz); if (c.d > SEE) continue; seen = true; if (c.d < ld) { ld = c.d; loud = T; this._lc = c; }
         _e.set(-Math.atan2(dy, l) * (c.back ? -1 : 1), c.yaw + (c.back ? Math.PI : 0), 0, 'YXZ'); _m.compose(_v.set(c.x, c.y, c.z), _q.setFromEuler(_e), _one); const M = this.M[c.type], k = C[c.type]; if (k < M[0].instanceMatrix.count) { for (const m of M) m.setMatrixAt(k, _m); C[c.type] = k + 1; } if (S.open && c.d < 130) this.people.add(c, _m, c.d); }
-      if (!seen && T.age++ > 3) { this.on.delete(id); if (this.riding?.T === T) this.leave(true); continue; }
+      if (seen) T.age = 0; else if ((T.age += dt) > 5) { this.on.delete(id); if (this.riding?.T === T) this.leave(true); continue; }
       if (T.stop >= 0 && T.stood !== T.stop && T.v === 0) { T.stood = T.stop; this._arrived(T); } else if (T.v > 1) T.stood = -1;
     }
     for (const id in this.M) for (const m of this.M[id]) { m.count = C[id]; m.visible = m.count > 0; if (m.visible) m.instanceMatrix.needsUpdate = true; } this.people.end(); this._gates(dt, now); this._sound(dt, loud, ld, camera); this._hits(dt); const nt = g.env?.state?.night ?? 0; this.mats.lamp.emissiveIntensity = nt > 0.3 ? 2.4 : 0;
@@ -69,6 +69,8 @@ export class Trains {
   _make(id, Y, k, kind, G, dep, now) {
     const make = MAKE[kind], cars = []; let len = 0; for (const t of make) len += this.stock[t.replace('-', '')].len; let at = len / 2; make.forEach((t, i) => { const back = t.endsWith('-'), type = t.replace('-', ''), S = this.stock[type]; cars.push({ i, id: mix(k * 31 + i, Y.L.id) % 100000, type, back, at: at - S.len / 2, half: S.len / 2, line: true, nOn: S.open ? Math.round((8 + 32 * this._full()) * (0.6 + frac(mix(k, i)) * 0.6)) : 0, seats: null, d: 1e9 }); at -= S.len; });
     const T = { id, Y, k, kind, G, dep, make, cars, len, age: 0, stood: -1, s: 0, v: 0, stop: -1, name: this.nameOf(Y, k, kind) }; this._pos(G, now - dep, T);
+    // (not till some of it's in sight)
+    { const f = this.game.camera.position; let d = 1e9; for (let e = -len / 2; e <= len / 2; e += 100) { onLine(Y, clamp(T.s + e, 0, Y.len), _a); d = Math.min(d, hyp(_a.x - f.x, _a.z - f.z)); } if (d > SEE - 40) return; }
     // (on a single track two can't pass: the later one doesn't run)
     for (const o of this.on.values()) if (o.Y !== Y && this._clash(T, o, now)) { this.skip.add(id); this.stats.clash++; return; } this.on.set(id, T); this.stats.trains++;
   }
@@ -84,9 +86,9 @@ export class Trains {
     return out.sort((a, b) => a.t - b.t).slice(0, n);
   }
   // the edge of a platform a train stands at: which strip, which side
-  _side(q, Y) { return q.sides().find((e) => e.on.Y === Y) || null; }
+  _side(q, Y) { const L = q.sides().filter((e) => e.on.Y === Y); return L.sort((a, b) => b.by.length - a.by.length)[0] || null; }
   // where people wait: near the middle of each platform a train stops at
-  spots(x, z, r) { const out = []; for (const q of this.st.values()) { if (hyp(q.x - x, q.z - z) > r + 120) continue; for (const [i, e] of q.sides().entries()) { const L = e.strip, near = L.filter((p) => Math.abs(p.s) < (q.kind === 2 ? 62 : 30) && p.w > 2.4); for (let j = 1; j < near.length; j += q.kind === 2 ? 3 : 4) { const p = near[j], v = p[e.side], sg = e.side === 'lo' ? 1 : -1, sx = v[0] + p.rx * sg * 1.5, sz = v[1] + p.rz * sg * 1.5; if (hyp(sx - x, sz - z) < r) out.push({ kind: 'train', x: sx, z: sz, yaw: Math.atan2(-p.rx * sg, -p.rz * sg), name: q.name, key: `r${q.k}:${i}:${j}`, way: e.on.Y, st: q, y: p.y }); } } } return out; }
+  spots(x, z, r) { const out = []; for (const q of this.st.values()) { if (hyp(q.x - x, q.z - z) > r + 120) continue; for (const [i, e] of q.sides().entries()) { const near = e.by.filter((p) => Math.abs(p.s - e.m.s) < (q.kind === 2 ? 62 : 30) && p.w > 2.4); for (let j = 1; j < near.length; j += q.kind === 2 ? 3 : 4) { const p = near[j], v = p[e.side], sg = e.side === 'lo' ? 1 : -1, sx = v[0] + p.rx * sg * 1.5, sz = v[1] + p.rz * sg * 1.5; if (hyp(sx - x, sz - z) < r) out.push({ kind: 'train', x: sx, z: sz, yaw: Math.atan2(-p.rx * sg, -p.rz * sg), name: q.name, key: `r${q.k}:${i}:${j}`, way: e.on.Y, st: q, y: p.y }); } } } return out; }
   crowd(sp) { const k = sp.st.kind === 2 ? 3.2 : sp.st.kind === 1 ? 1.6 : 0.9; return Math.round(k * this._full() * (0.55 + frac(mix(sp.x | 0, sp.z | 0)) * 0.9)); }
   // a train has come in: those waiting for one that way get on at the nearest door, others get off
   _arrived(T) {
