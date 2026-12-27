@@ -6,9 +6,18 @@ import * as THREE from 'three';
 import { MeshBasicNodeMaterial, MeshLambertNodeMaterial } from 'three/webgpu';
 import {
   Fn, Loop, select, uv, vec2, vec3, vec4, float, int, uniform, texture, rtt, getViewPosition, screenCoordinate, floor,
-  positionWorld, positionLocal, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, modelViewMatrix, modelWorldMatrix,
+  positionWorld, positionLocal, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, modelViewMatrix, modelWorldMatrix, fog as fogTSL,
   normalView, normalViewGeometry, attribute, diffuseColor, materialColor, positionGeometry, normalize, cross, dot, abs, max, min, mix, clamp, smoothstep, exp, pow, sqrt, sin, cos, fract, length, distance, mod, varying, fwidth, reflect
 } from 'three/tsl';
+
+// The air (Haze.js): bright toward a low sun, thinner higher up, mist on the low ground. AIR: its numbers; fog: the scene's, for its colour and thickness
+export function hazeFog(AIR, F) {
+  const u = (get, v) => uniform(v).onFrameUpdate(get), col = uniform(F.color), den = u(() => F.density, 0), sun = uniform(new THREE.Vector3()).onFrameUpdate(({ }, self) => self.value.set(AIR.sun[0], AIR.sun[1], AIR.sun[2])), dir = uniform(new THREE.Vector3(0, 1, 0)).onFrameUpdate(({ }, self) => self.value.set(AIR.dir[0], AIR.dir[1], AIR.dir[2]));
+  const my = u(() => AIR.mist[0], 0), md = u(() => Math.max(1, AIR.mist[1]), 12), mk = u(() => AIR.mist[2], 0), w = positionWorld.sub(cameraPosition), D = max(length(w), 0.01), rise = (h) => select(abs(h).lessThan(0.01), float(1), exp(h.negate()).oneMinus().div(h));
+  const f = den.mul(D).mul(rise(clamp(w.y.div(900), -1, 6))), od = f.mul(0.35).add(f.mul(f).mul(0.6)).add(mk.mul(exp(clamp(cameraPosition.y.sub(my).div(md), -1.5, 20).negate())).mul(rise(clamp(w.y.div(md), -8, 30))).mul(max(D.sub(14), 0)));
+  const c = dot(w, dir).div(D), q = max(float(1.5776).sub(c.mul(1.52)), 0.02), ph = min(c.mul(c).add(1).mul(0.01956).div(q.mul(sqrt(q))), 1.1);
+  return fogTSL(col.add(sun.mul(ph)), exp(od.negate()).oneMinus());
+}
 
 // ---------------------------------------------------------------------------------------------- the cloud dome
 // (uniforms: the same names and values Environment._updateClouds writes)

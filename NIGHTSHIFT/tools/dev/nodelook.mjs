@@ -20,7 +20,9 @@ ${GL ? `import { PostFX } from '/src/renderer/PostFX.js';
 const look = null;` : `import * as WGPU from 'three/webgpu';
 import * as look from '/src/renderer/NodeLook.js';
 import { PostFXGPU } from '/src/renderer/PostFXGPU.js';`}
-import { Environment } from '/src/renderer/Environment.js';
+import { Environment, loadSky } from '/src/renderer/Environment.js';
+import { installHaze } from '/src/renderer/Haze.js';
+installHaze(); await loadSky();   // (as main.js has it)
 import { GrassField } from '/src/kerala/GrassField.js';
 import { C } from '/src/kerala/KeralaTile.js';
 import { PRESETS } from '/src/core/QualityManager.js';

@@ -63,7 +63,7 @@ export class Environment {
     this._configureShadow();
     scene.add(this.sun, this.sun.target);
     // fog
-    scene.fog = new THREE.FogExp2(0x0a0e16, 0.002);
+    scene.fog = new THREE.FogExp2(0x0a0e16, 0.002); if (this.air && look?.hazeFog) scene.fogNode = look.hazeFog(AIR, scene.fog);
     this._buildSky();
     this._buildRain();
     this.envCanvasKey = '';
