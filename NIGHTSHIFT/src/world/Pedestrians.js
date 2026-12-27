@@ -299,7 +299,7 @@ export class Pedestrians {
   // one of them walks to the bus's door and gets on; somebody gets off there, and goes their way along the road
   boards(p, door) { p._was = p.stand; p.board = { x: door.x, z: door.z, door: true }; p.stand = null; }
   alight(door, came, wait = 0) {
-    if (this.peds.length >= this.max + 6) return false; const q = this.layout.pedNear?.(door.x, door.z, 26, 4)?.[0]; if (!q) return false; const p = { t: 0, per: 1, dir: 1, speed: 0, ...this._somebody(came.who || null) }; p.speed = walkSpeed(p.who); const k = 0.5 + wait * 0.35; p.x = door.x + Math.sin(door.yaw) * k; p.z = door.z + Math.cos(door.yaw) * k; p.yaw = door.yaw;
+    if (this.peds.length >= this.max + 14) return false; const q = this.layout.pedNear?.(door.x, door.z, 26, 4)?.[0]; if (!q) return false; const p = { t: 0, per: 1, dir: 1, speed: 0, ...this._somebody(came.who || null) }; p.speed = walkSpeed(p.who); const k = 0.5 + wait * 0.35; p.x = door.x + Math.sin(door.yaw) * k; p.z = door.z + Math.cos(door.yaw) * k; p.yaw = door.yaw;
     p.wasOff = this.manners.t + 90; if (came.trip) p.trip = came.trip; p.board = { path: [{ x: door.x + Math.sin(door.yaw) * (1.2 + wait * 0.5), z: door.z + Math.cos(door.yaw) * (1.2 + wait * 0.5) }, { x: q.x, z: q.z }], seg: q.g }; this.peds.push(p); if (came.trip && this.life?.on) this.life.arrived(p, came.trip); return true;
   }
 

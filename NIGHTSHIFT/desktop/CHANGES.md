@@ -1,3 +1,11 @@
+## 1.10.0
+
+- **Buses that go somewhere.** They run on their own lines between Kerala's towns, by a timetable, over the real roads, and call at the real stops: 14,142 of them on nearly 3,000 lines. Which bus comes when is worked out from the size of the places, not copied from a printed timetable.
+- **Stops with their names** on the shelter, or on a post where there's no room for one. Stand at one and you're told what comes next and when.
+- **People travel for their own reasons.** One goes to work, another to college, a family somewhere together. They wait on the side their bus goes from, get on the one that passes their place, and get off near home. You see them in their seats, and the conductor standing.
+- **Ride along.** E at the door; pay the fare; E again to get off at the next stop.
+- **Bus drivers think ahead:** in the kerb lane for a stop, in the right lane for a turn, and they wait for whoever's nearly at the door.
+
 ## 1.9.1
 
 - **Buses drive, they don't jump.** Each time one came near you it was set down leaning, the KSRTC bus by up to 27 degrees and 31 cm in the air, and fell on to its wheels. So were 20 other models, the Thar, the Scorpio and the Skyline among them. All 39 stand level now, at the coast and up in the hills.
