@@ -708,6 +708,12 @@ export class HUD {
     setTimeout(() => { d.style.transition = 'opacity .4s'; d.style.opacity = '0'; setTimeout(() => d.remove(), 450); }, time * 1000);
   }
 
+  /** A badge won (game/Logbook.js). */
+  badge({ name, text, icon }) {
+    const d = document.createElement('div'); d.className = 'toast won'; d.innerHTML = `<svg class="ic"><use href="#i-${icon}"/></svg><div><small>Badge</small><b>${escapeHtml(name)}</b><span>${escapeHtml(text)}</span></div>`; this.toastsEl.appendChild(d);
+    while (this.toastsEl.children.length > 4) this.toastsEl.firstChild.remove(); setTimeout(() => { d.style.transition = 'opacity .4s'; d.style.opacity = '0'; setTimeout(() => d.remove(), 450); }, 7000);
+  }
+
   /** Onto a graded trail (game/TrailLog.js): its name, its grade and what it asks for; done: driven end to end. */
   trail({ name, hard, len, done = false, pay = 0, driven = false }) {
     const G = gradeOf(hard), d = document.createElement('div');

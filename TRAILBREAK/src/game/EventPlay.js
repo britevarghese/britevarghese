@@ -453,6 +453,7 @@ export class EventPlay {
     if (g.career) {
       if (prize.medal) g.career.add(prize.medal, `${MEDAL_NAME[medal]}: ${e.name}`);
       g.career.add(prize.finish, `Finished the ${e.name}`);
+      g.feats?.did('race'); if (medal) g.feats?.did('medal'); if (medal === 'gold' && before?.medal !== 'gold') g.feats?.did('gold');
       if (!lost) g.career.record(e.key || e.id, { time, medal }, !!e.higher);
     }
     if (this.inRace) {

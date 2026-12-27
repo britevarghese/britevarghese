@@ -40,6 +40,9 @@ import { Vista } from '../ui/Vista.js';
 import { PhotoMode } from '../ui/PhotoMode.js';
 import { Replay } from '../ui/Replay.js';
 import { Recorder } from '../game/Recorder.js';
+import { Feats } from './Feats.js';
+import { Rescues } from './Rescues.js';
+import { logbookHtml } from '../ui/LogbookPage.js';
 import { Chat, bubbleCanvas } from '../ui/Chat.js';
 import { ModeView } from '../render/ModeView.js';
 import { GhostView, shapeOf } from '../render/GhostView.js';
@@ -231,6 +234,9 @@ export class Game {
     this.delivery = new Delivery(this);
     if (this.lent) setTimeout(() => this.sayLent(), 5000);
     this.course = new EventCourse(this.scene, this.world, this.events.events);
+    // (skills, speed cameras and the logbook)
+    this.feats = new Feats(this);
+    this.rescues = new Rescues(this, modelFor);
     this.modeView = new ModeView(this.scene, this.world); this.ghostView = new GhostView(this.scene);
     // (the recovery boards, when they are down: K)
     this.boardsView = new BoardsView(this.scene); this.boards = null;
@@ -286,6 +292,7 @@ export class Game {
     if (!this.knownRegions.has(region.id)) {
       this.knownRegions.add(region.id);
       this.trailLog?.add(region.id, region.world.worn, region.half);
+      this.feats?.map(region);
       const ev = this.world.eventsOf(region);
       this.events.add(ev);
       this.course.addStarts(ev.filter((e) => this.events.byId.get(e.id) === e));
@@ -341,6 +348,8 @@ export class Game {
       me: { x: v.pos.x, z: v.pos.z, heading: Math.atan2(v.fwd.x, -v.fwd.z) },
       mates: [...this.remotes.values()].filter((r) => r.state).map((r) => ({ kind: 'friend', id: r.id, name: r.name, color: r.color, help: !!r.help, x: r.model.root.position.x, z: r.model.root.position.z })),
       events: this.events.events.map((e) => ({ kind: 'event', event: e, name: e.name, x: e.start.x, z: e.start.z, best: this.career?.best(e.id)?.time })),
+      ...(this.rescues.mark ? { sos: { kind: 'sos', ...this.rescues.mark } } : {}),
+      cameras: this.feats.cams.list.map((c) => ({ kind: 'camera', id: c.key, name: `Speed camera, ${c.on}`, x: c.wx, z: c.wz, stars: this.feats.kept[c.key]?.stars || 0, best: this.feats.kept[c.key]?.v, asks: c.stars })),
       beacons: this.world.beacons.map((b) => ({ kind: 'beacon', id: b.id, name: b.name, x: b.x, z: b.z, found: this.found.has(b.id) })),
       trails: this.trailHeads(),
       route: this.route,
@@ -374,6 +383,7 @@ export class Game {
       this.hud.trail({ ...ev.finish, done: true, pay: ev.pay });
       this.audio.chirp?.();
       this.career?.add(ev.pay, `Trail driven: ${ev.finish.name}`);
+      this.feats.did('trail');
       this.career?.save();
       const n = L.tally;
       if (n.n === n.total && this.world.complete) this.hud.toast(`All ${n.total} trails driven, end to end. Nothing left to prove!`, true, 8);
@@ -543,14 +553,15 @@ export class Game {
     });
     list.onclick = (e) => {
       const go = e.target.closest('[data-go]'), start = e.target.closest('[data-start]'), free = e.target.closest('[data-free]'), build = e.target.closest('[data-build]');
-      const job = e.target.closest('[data-job]'), jobDrop = e.target.closest('[data-jobdrop]');
-      if (!go && !start && !free && !build && !job && !jobDrop) return;
+      const job = e.target.closest('[data-job]'), jobDrop = e.target.closest('[data-jobdrop]'), sos = e.target.closest('[data-sos]');
+      if (!go && !start && !free && !build && !job && !jobDrop && !sos) return;
       close();
       if (go) this.events.goTo(go.dataset.go);
       else if (start) this.events.startNow(start.dataset.start, !!start.dataset.fit);
       else if (build) this.builder.open();
       else if (job) this.delivery.take(job.dataset.job, !!job.dataset.fit);
       else if (jobDrop) this.delivery.drop();
+      else if (sos) this.rescues.ask(sos.dataset.sos === 'drop');
     };
     // the side: a section of the list, or the garage, or the settings (the pause menu)
     for (const b of el.querySelectorAll('.nav-i')) {
@@ -569,6 +580,15 @@ export class Game {
     this.closePage = close;
     el.classList.remove('hidden');
     list.scrollTop = 0;
+  }
+
+  /** The logbook's page (ui/LogbookPage.js). */
+  openLogbook() {
+    const el = document.getElementById('logbook'); if (this.logOpen || !el) return; if (this.paused) this.togglePause(false);
+    this.logOpen = true; this.input.enabled = false; this.audio.setMuted('menu', true);
+    const onKey = (e) => { if (e.key === 'Escape' || e.code === 'KeyI') { e.preventDefault(); e.stopPropagation(); close(); } };
+    const close = () => { this.logOpen = false; this.pageShut(); this.closePage = null; el.classList.add('hidden'); window.removeEventListener('keydown', onKey, true); this.audio.setMuted('menu', false); this.input.enabled = !this.paused && !this.chatOpen; this.renderer.renderer.domElement.focus(); };
+    const list = document.getElementById('lb-list'); list.innerHTML = logbookHtml(this.feats, this.career); list.scrollTop = 0; document.getElementById('lb-close').onclick = close; window.addEventListener('keydown', onKey, true); this.closePage = close; el.classList.remove('hidden');
   }
 
   /**
@@ -1153,7 +1173,7 @@ export class Game {
     if (performance.now() - (this.shutAt ?? -1e9) < 250) I.consume('pause');
     // a page has the keys to itself: M opened the map under the garage, Backspace there had the truck towed
     if (this.helpOpen) { if (I.consume('pause') || I.consume('help')) this.onHelp?.(); I.pressed.clear(); return; }
-    if (this.garageOpen || this.dealerOpen || this.eventsOpen) { if (I.consume('pause')) this.closePage?.(); I.pressed.clear(); return; }
+    if (this.garageOpen || this.dealerOpen || this.eventsOpen || this.logOpen) { if (I.consume('pause')) this.closePage?.(); I.pressed.clear(); return; }
     if (I.consume('pause')) { if (this.chatOpen) this.closeChat(); else if (this.mapOpen) this.toggleMap(); else this.togglePause(); }
     if (this.paused) return;
     // a controller steering as a gamepad might be a wheel the browser took for an Xbox pad: say how to make it one
@@ -1164,6 +1184,7 @@ export class Game {
     if (I.consume('chat') && this.net?.connected) this.openChat();
     if (I.consume('map')) this.toggleMap();
     if (I.consume('modes')) this.openEvents();
+    if (I.consume('logbook')) { this.openLogbook(); return; }
     if (I.consume('help')) this.onHelp?.();
     if (I.consume('photo') && this.photo.enter()) { I.pressed.clear(); return; }
     if (I.consume('replay')) { if (this.replay.enter()) { I.pressed.clear(); return; } if (this.film.length <= 4) this.hud.hint('Nothing to replay yet: drive a little first', 2.5); }
@@ -1219,7 +1240,7 @@ export class Game {
     }
     if (I.consume('spare')) this.fitSpare();
     if (I.consume('boards')) this.toggleBoards();
-    if (I.consume('event')) this.events.press();
+    if (I.consume('event') && !this.rescues.press()) this.events.press();
     if (I.consume('hook')) this.toggleHook();
     // (in a run: R back to the last checkpoint, Backspace restarts it)
     if (I.consume('recover')) { if (!this.events.resetToCheckpoint()) this.recover(); }
@@ -1270,7 +1291,7 @@ export class Game {
   }
 
   /** A page over the game that isn't the pause menu: the truck waits on its brake behind it. */
-  get pageOpen() { return !!(this.garageOpen || this.dealerOpen || this.eventsOpen || this.helpOpen); }
+  get pageOpen() { return !!(this.garageOpen || this.dealerOpen || this.eventsOpen || this.logOpen || this.helpOpen); }
   get helpOpen() { return !document.getElementById('help')?.classList.contains('hidden'); }
   /** Out of whatever page is on top (a gamepad's B). */
   back() { if (this.helpOpen) this.onHelp?.(); else if (this.closePage) this.closePage(); else if (this.mapOpen) this.toggleMap(); else if (this.paused) this.togglePause(false); }
@@ -1380,6 +1401,10 @@ export class Game {
     return out.set(f.x, f.y, f.z).applyQuaternion(this._q.set(v.quat.x, v.quat.y, v.quat.z, v.quat.w)).add(this._v2.set(v.pos.x, v.pos.y, v.pos.z));
   }
 
+  /** The trucks the winch can be hooked to: friends', and that of somebody who called for help (core/Rescues.js). */
+  towees() { const R = this.rescues?.towee; return R ? [...this.remotes.values(), R] : [...this.remotes.values()]; }
+  towee(id) { return this.remotes.get(id) || (this.rescues?.towee?.id === id ? this.rescues.towee : null); }
+
   toggleHook() {
     const v = this.vehicle, W = v.winch;
     if (W.attached) {
@@ -1399,7 +1424,7 @@ export class Game {
       const score = d * (1 + 2.5 * (1 - cos));
       if (score < bd) { bd = score; best = cand; }
     };
-    for (const r of this.remotes.values()) {
+    for (const r of this.towees()) {
       if (!r.state) continue;
       // their nearer recovery point, front or rear
       let hook = null, p = null, pd = Infinity;
@@ -1847,6 +1872,7 @@ export class Game {
           && performance.now() - (rv.rewardAt || -1e9) > 180000) {
           rv.rewardAt = performance.now();
           this.career.add(RESCUE_FEE, `Towed ${rv.name} out`);
+          this.feats.did('rescue');
           this.hud.toast(`You towed ${rv.name} out: ${money(RESCUE_FEE)} recovery fee`, false, 5);
         }
         rv.help = !!s.help;
@@ -2046,6 +2072,7 @@ export class Game {
       if (!paid.includes(key)) {
         paid.push(key);
         this.career.add(by ? BOUNTY_SHARE : BOUNTY, by ? `Share of ${by}'s survey bounty (${b.name})` : `Survey bounty: ${b.name}`);
+        if (!by) this.feats?.did('beacon');
       }
     }
     if (n === total) this.hud.toast(`Every beacon in ${this.world.map.name} is surveyed. Great work!`, true, 8);
@@ -2125,6 +2152,7 @@ export class Game {
     this.updateRemotes(dt);
     if (this.rides) this.timed("the people's trucks", () => this.updateRides(dt));
     if (this.highways) this.timed('the traffic and the police', () => this.highways.update(dt));
+    this.timed('a rescue call', () => this.rescues.update(dt));
     this.voice?.update();
     // winching a friend out: hold our own truck on the brakes (as you'd put it in park); winching to a tree, or
     // winching ourselves out of trouble on a friend's truck, roll free. A friend in trouble winching on us: hold still.
@@ -2144,10 +2172,10 @@ export class Game {
     }
     // a truck we're winching toward moves: follow its tow point (brought on to now: we see it a moment late)
     if (W.attached && W.kind === 'truck') {
-      const rv = this.remotes.get(W.target);
+      const rv = this.towee(W.target);
       if (rv?.state) {
         W.anchorVel = new THREE.Vector3(...rv.state.vel);
-        W.anchor.copy(new THREE.Vector3().copy(W.anchorLocal).applyQuaternion(rv.model.root.quaternion).add(rv.model.root.position).addScaledVector(W.anchorVel, this.net.leadOf(this.net.remotes.get(W.target))));
+        W.anchor.copy(new THREE.Vector3().copy(W.anchorLocal).applyQuaternion(rv.model.root.quaternion).add(rv.model.root.position).addScaledVector(W.anchorVel, this.remotes.has(W.target) ? this.net.leadOf(this.net.remotes.get(W.target)) : 0));
       }
     } else W.anchorVel = null;
 
@@ -2317,6 +2345,7 @@ export class Game {
     this.updateRoute(dt);
     this.followGuide(dt);
     this.delivery.update(dt);
+    this.feats.update(dt);
     // the line on the ground: a run's course while it is on, else the satnav's route
     const runLine = this.events.run && this.events.run.phase !== 'finished' ? this.events.run.event.line : null;
     this.routeLine.color(this.guide?.urgent ? 0xff5a3a : 0x3fb6ff);
@@ -2341,7 +2370,7 @@ export class Game {
       const a = this.fairleadWorld(new THREE.Vector3());
       const b = new THREE.Vector3(W.anchor.x, W.anchor.y, W.anchor.z);
       // (on a friend's truck: to its hook as it is drawn, not where the winch reckons it is by now)
-      const rv = W.kind === 'truck' ? this.remotes.get(W.target) : null;
+      const rv = W.kind === 'truck' ? this.towee(W.target) : null;
       if (rv) b.copy(W.anchorLocal).applyQuaternion(rv.model.root.quaternion).add(rv.model.root.position);
       this.rope.update(a, b, W.len - a.distanceTo(b));
     } else this.rope.update(null);
@@ -2408,7 +2437,7 @@ export class Game {
     this.hud.update(dt);
     this.hudT += dt; this.miniT += dt;
     const heading = Math.atan2(v.fwd.x, -v.fwd.z);
-    const mates = [...this.remotes.values()].filter((r) => r.state).map((r) => ({ id: r.id, x: r.model.root.position.x, z: r.model.root.position.z, color: r.color, name: r.name, help: !!r.help }));
+    const mates = [...this.remotes.values()].filter((r) => r.state).map((r) => ({ id: r.id, x: r.model.root.position.x, z: r.model.root.position.z, color: r.color, name: r.name, help: !!r.help })), sos = this.rescues.mark, seen = sos ? [...mates, sos] : mates;
     if (this.hudT > 1 / 30) {
       this.hudT = 0;
       this.hud.drawGauges(v);
@@ -2417,13 +2446,13 @@ export class Game {
       if (this.nearGarage(14) && Math.abs(v.speed) < 1 && this.garageHintT > 8) { this.garageHintT = 0; this.hud.hint('Station garage: press U to fit parts', 4); }
       this.hud.drawWinch(v, this.hookName);
       this.updateStuckPanel();
-      this.hud.drawCompass(heading, v.pos, mates, this.route, this.guide);
+      this.hud.drawCompass(heading, v.pos, seen, this.route, this.guide);
     }
     if (this.miniT > 1 / 12) {
       this.miniT = 0;
       if (this.chat.available !== !!this.net?.connected) this.chat.setAvailable(!!this.net?.connected);
       const run = this.events.run, courseLine = run && run.phase !== 'finished' && run.event.line;
-      this.hud.drawMinimap(v.pos, heading, mates, courseLine ? { points: courseLine } : this.guide ? this.guide : this.route, this.modeMarks(), this.guide);
+      this.hud.drawMinimap(v.pos, heading, seen, courseLine ? { points: courseLine } : this.guide ? this.guide : this.route, this.modeMarks(), this.guide);
       this.hud.drawObjective(v.pos, this.route, this.delivery.objective(this.route), this.trailOn());
       const vp = this.voicePanel;
       const list = [{ name: this.name, color: this.myColor, me: true, help: this.helpOn, tag: this.events.tagFor(this.net?.id), voice: vp?.stateOf(null) },
@@ -2461,6 +2490,7 @@ export class Game {
       for (const r of this.remotes.values()) { const s = r.state, root = r.model.root; if (s && root.visible && near(root.position)) L.push({ id: `r${r.id}`, model: r.model, spec: r.spec, pos: root.position, quat: root.quaternion, wh: s.wh, thr: s.thr, rpm: s.rpm, lit: s.lights, brake: s.brk, speed: Math.hypot(s.vel[0], s.vel[2]) }); }
       for (const r of this.rides?.all || []) { const rv = this.rideViews.get(r.id); if (rv?.model.root.visible && near(rv.model.root.position)) L.push({ id: `p${r.id}`, model: rv.model, spec: r.spec, pos: r.v.pos, quat: r.v.quat, wh: r.wh || wheels(r.v), thr: r.rider ? r.ctrl?.throttle : 0, rpm: r.rider ? r.rpm : 0, lit: !!r.rider && (this.lightsOn || this.renderer.night), brake: r.ctrl?.brake > 0.1, speed: r.speed }); }
       for (const u of this.highways?.pursuit.units || []) { const V = this.highways.views.get(u.id); if (V?.model.root.visible && near(u)) L.push({ id: `u${u.id}`, model: V.model, spec: u.spec, pos: u.v.pos, quat: u.v.quat, wh: wheels(u.v), thr: u.ctrl.throttle, rpm: u.v.dt.rpm, lit: this.lightsOn || this.renderer.night, speed: u.v.speed }); }
+      { const C = this.rescues.call, rv = this.rescues.towee, b = C?.B.v; if (rv && near(b.pos)) L.push({ id: 'sos', model: rv.model, spec: rv.spec, pos: b.pos, quat: b.quat, wh: wheels(b), speed: b.speed }); }
       return L;
     });
     if (!this.roadFilm) return;

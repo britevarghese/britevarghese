@@ -37,7 +37,7 @@ export class Skills {
     for (const k in this.tired) this.tired[k] = Math.max(0, this.tired[k] - dt / 45);
     // (put somewhere else: none of it goes on)
     if (this.was && hyp(p.x - this.was.x, p.z - this.was.z) > 5 + speed * dt * 3) { const t = this.t; this.reset(); this.t = t; } const step = this.was ? hyp(p.x - this.was.x, p.z - this.was.z) : 0; (this.was ||= {}).x = p.x; this.was.z = p.z;
-    const crash = (v.impact || 0) > 1.2 || (up < 0.2);
+    const crash = (v.impact || 0) > 2.4 || (up < 0.2);                 // (the hull against something with 70 kN, or over on its side)
     // a jump: all four off, and down again the right way up
     const A = this.air; if (on === 0 && !(v.waterDepth > 0.3) && up > -0.2) { if (!A) this.air = { t: 0, x: p.x, z: p.z, top: p.y, y: p.y, v: speed }; else { A.t += dt; A.top = Math.max(A.top, p.y); if (A.land) A.land = 0; } }
     else if (A) { A.land = (A.land || 0) + dt; if (A.land > 0.3 || up < 0.35) { if (A.t > 0.32 && up >= 0.35 && A.v > 3) this.done('jump', A.far ?? hyp(p.x - A.x, p.z - A.z), out); this.air = null; } else A.far ??= hyp(p.x - A.x, p.z - A.z); }

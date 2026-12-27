@@ -295,6 +295,7 @@
             <label title="Gamepad rumble and phone vibration, and the picture trembling a little over rough ground (never from the driver's seat)"><input id="opt-rumble" type="checkbox" checked> Vibration</label>
             <label title="Mud and water the tyres throw hit the camera, round the edges of the picture"><input id="opt-lens" type="checkbox" checked> Mud and water on the screen</label>
             <label title="In a race alone, your own best run goes along as a pale car: see where you win time and where you lose it"><input id="opt-ghost" type="checkbox" checked> Ghost in races</label>
+            <label title="Now and then somebody who is stuck or broken down calls for help on the radio (while you drive alone)"><input id="opt-rescues" type="checkbox" checked> Rescue calls</label>
             <span id="highway-row" class="hidden"><label title="Other cars on the highways"><input id="opt-traffic" type="checkbox"> Traffic</label><label title="Patrol cars that come after you for speeding"><input id="opt-police" type="checkbox"> Police</label></span>
             <label title="The people at the camps and villages think for themselves (a small language model on this computer): what they say is shown over their heads"><input id="opt-folk" type="checkbox" checked> People's talk</label>
             <label title="The animals of the rainforest think for themselves (a small language model of their own, on this computer): what they are thinking is shown over their heads"><input id="opt-wild" type="checkbox" checked>Animals' thoughts</label>
@@ -335,6 +336,7 @@
           <div class="pa-grid">
             <button id="menu-garage"><svg class="ic"><use href="#i-car"/></svg>Garage</button>
             <button id="menu-events"><svg class="ic"><use href="#i-flag"/></svg>Races &amp; modes</button>
+            <button id="menu-log" title="Today's challenges, your records and badges (I)"><svg class="ic"><use href="#i-trophy"/></svg>Logbook</button>
             <button id="menu-replay" title="The last two minutes again, from the cameras beside the track (F4)"><svg class="ic"><use href="#i-loop"/></svg>Replay</button>
             <button id="menu-photo" title="Stop the moment, fly the camera round it and save a picture (F2)"><svg class="ic"><use href="#i-camera"/></svg>Photo mode</button>
             <button id="menu-build"><svg class="ic"><use href="#i-map"/></svg>Map builder</button>
@@ -349,6 +351,17 @@
     </div>
   </section>
 
+  <!-- the logbook (ui/LogbookPage.js fills it) -->
+  <section id="logbook" class="screen hidden modes-screen">
+    <div class="modes-card">
+      <header class="modes-head">
+        <div><h2>Log<em>book</em></h2><p>What you have driven, how far, how high and how fast. Three new things to do every day.</p></div>
+        <button id="lb-close" class="round-btn" aria-label="Close (Esc)" title="Close (Esc)"><svg class="ic"><use href="#i-close"/></svg></button>
+      </header>
+      <div id="lb-list" class="lb-list"></div>
+    </div>
+  </section>
+
   <!-- events -->
   <section id="events" class="screen hidden modes-screen">
     <nav class="side-nav" aria-label="Modes and races">
@@ -358,7 +371,7 @@
       <button class="nav-i" data-sec="party"><svg class="ic"><use href="#i-people"/></svg>Party modes</button>
       <button class="nav-i" data-sec="race"><svg class="ic"><use href="#i-trophy"/></svg>Races</button>
       <button class="nav-i" data-sec="event"><svg class="ic"><use href="#i-timer"/></svg>Events</button>
-      <button class="nav-i" data-sec="job"><svg class="ic"><use href="#i-weight"/></svg>Deliveries</button>
+      <button class="nav-i" data-sec="job"><svg class="ic"><use href="#i-weight"/></svg>Rescues &amp; jobs</button>
       <button class="nav-i" data-nav="garage"><svg class="ic"><use href="#i-car"/></svg>Garage</button>
       <button class="nav-i" data-nav="settings"><svg class="ic"><use href="#i-gear"/></svg>Settings</button>
       <div class="nav-motto"><svg class="logo-peaks"><use href="#i-peaks"/></svg><span>Explore</span><span>Drive</span><span>Conquer</span></div>
@@ -486,6 +499,7 @@
           <dt>N</dt><dd>Modes &amp; races: party modes, checkpoint races, events, deliveries</dd>
           <dt>Enter</dt><dd>Chat (or the chat button): quick phrases, history</dd>
           <dt>V</dt><dd>Voice chat: join, then mute and unmute (push to talk: hold it)</dd>
+          <dt>I</dt><dd>Logbook: today's challenges, your records, speed cameras and badges</dd>
           <dt>F2</dt><dd>Photo mode: stop the moment, fly the camera, blur the background, change the light, save the picture</dd>
           <dt>F4</dt><dd>Replay: the last two minutes from the cameras beside the track, slowed down, photographed or saved as a video</dd>
           <dt>F3</dt><dd>Frame rate: how the game is running on this machine</dd>

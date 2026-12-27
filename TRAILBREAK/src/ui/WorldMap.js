@@ -219,13 +219,15 @@ export class WorldMap {
       sub += ` · ${kindOf(e)}${e.race ? ` · ${e.gates.length} checkpoints` : ''}`;
       body = `${escapeHtml(e.desc || '')}<div class="mc-par"><span class="g">Gold ${fmtT(e.par.gold)}</span><span class="s">Silver ${fmtT(e.par.silver)}</span><span class="b">Bronze ${fmtT(e.par.bronze)}</span></div>${best ? `<div class="mc-best">Your best: ${fmtT(best)}</div>` : ''}<div class="mc-dim">Drive to the start line and press J (EVENT) to start.</div>`;
     } else if (item.kind === 'place') { sub = 'Place'; body = escapeHtml(item.desc || ''); }
+    else if (item.kind === 'camera') { sub = 'Speed camera'; body = `Stars at ${item.asks.map((v) => `${v} km/h`).join(', ')}.${item.best ? `<div class="mc-best">Your best: ${item.best} km/h ${'★★★'.slice(0, item.stars)}${'☆☆☆'.slice(item.stars)}</div>` : ' You have not been past it yet.'}`; }
     else if (item.kind === 'beacon') { sub = 'Survey beacon'; body = item.found ? 'Surveyed.' : 'Not found yet: drive into its orange light beam.'; }
     else if (item.kind === 'trail') {
       const G = gradeOf(item.hard);
       sub = `Trail · ${fmtD(item.len)}`;
       body = `<div class="mc-grade"><i style="color:${G.color}">${'◆'.repeat(item.hard)}</i> <b>${G.name}</b></div>${G.note}
         <div class="mc-par"><span>${item.done ? 'In your trail log' : item.progress > 0.01 ? `${Math.round(item.progress * 100)}% driven` : `Drive all of it: $${item.pay.toLocaleString('en-US')}`}</span></div>`;
-    } else if (item.kind === 'friend') { sub = 'Friend'; body = item.help ? `${escapeHtml(item.name)} needs a tow!` : 'Driving here.'; }
+    } else if (item.kind === 'sos') { sub = 'Rescue call'; body = `${escapeHtml(item.name)} is waiting for help.`; }
+    else if (item.kind === 'friend') { sub = 'Friend'; body = item.help ? `${escapeHtml(item.name)} needs a tow!` : 'Driving here.'; }
     else { title = 'Waypoint'; sub = `${Math.round(item.x)}, ${Math.round(item.z)}`; body = 'A spot of your own to drive to.'; }
     const why = this.travelWhy(item, s);
     C.innerHTML = `<div class="mc-head"><b>${escapeHtml(title)}</b><span>${escapeHtml(sub)} · ${fmtD(d)} away</span><button class="mc-x" aria-label="Close">✕</button></div>
@@ -381,7 +383,9 @@ export class WorldMap {
     if (this.layers.places) for (const P of this.places) this.badge(g, P, P.icon, P.always ? '#e8893a' : '#3b4a40', P.always || showNames ? P.name : null, P.always ? 1 : 5);
     if (this.layers.events) for (const e of s.events) this.badge(g, e, 'flag', '#f3ead7', e.name, 2, '#1c241f');
     if (this.layers.trails && Z > 0.16) for (const t of s.trails || []) this.badge(g, t, t.done ? 'tick' : 'trail', GRADES[t.hard].color, showNames && !this.along.has(t.name) ? t.name : null, 3);
+    if (this.layers.places && Z > 0.16) for (const c of s.cameras || []) this.badge(g, c, 'camera', c.stars >= 3 ? '#d9a21b' : '#3f4a57', showNames ? '★★★'.slice(0, c.stars) + '☆☆☆'.slice(c.stars) : null, 6);
     if (this.layers.beacons) for (const b of s.beacons) this.badge(g, b, 'diamond', b.found ? '#7cc36a' : '#e8893a', showNames ? b.name : null, 4);
+    if (s.sos) this.badge(g, s.sos, 'truck', s.sos.color, `${s.sos.name}: needs help`, 0, null, true);
     if (this.layers.friends) for (const m of s.mates) this.badge(g, m, 'truck', m.color, m.help ? `${m.name}: needs a tow` : m.name, 0, null, m.help);
     this.setNames(g, F);
     // the waypoint pin
@@ -478,7 +482,7 @@ export class WorldMap {
 
 /** A stable identity for a map item, to tell whether the route goes to it. */
 export function keyOf(item) {
-  return item.kind === 'event' ? item.event.id : item.kind === 'beacon' ? item.id : item.kind === 'trail' ? item.key : item.kind === 'friend' ? item.id : item.kind === 'place' ? `${item.type}@${Math.round(item.x)},${Math.round(item.z)}` : `${Math.round(item.x)},${Math.round(item.z)}`;
+  return item.kind === 'event' ? item.event.id : item.kind === 'beacon' || item.kind === 'camera' ? item.id : item.kind === 'trail' ? item.key : item.kind === 'friend' ? item.id : item.kind === 'place' ? `${item.type}@${Math.round(item.x)},${Math.round(item.z)}` : `${Math.round(item.x)},${Math.round(item.z)}`;
 }
 
 /** The waypoint pin. */
@@ -515,6 +519,8 @@ function glyph(g, icon, x, y, ink) {
     case 'bus': g.strokeRect(-5, -5, 10, 9); P([-5, 0], [5, 0]); g.stroke(); g.beginPath(); g.arc(-3, 5.5, 1.3, 0, TAU); g.arc(3, 5.5, 1.3, 0, TAU); g.fill(); break;
     // (a trail: a track winding up; driven: a tick)
     case 'trail': P([-5, 6], [-1, 3], [-4, 0], [2, -2], [-1, -6]); g.lineWidth = 2; g.stroke(); break;
+    // (a speed camera: a box with its lens, on a post)
+    case 'camera': g.fillRect(-5, -6, 10, 7.5); P([0, 2], [0, 7]); g.lineWidth = 2; g.stroke(); g.fillStyle = 'rgba(20,26,32,0.9)'; g.beginPath(); g.arc(0, -2.3, 2.2, 0, TAU); g.fill(); break;
     case 'tick': P([-5, 0], [-1.5, 4], [5, -4]); g.lineWidth = 2.4; g.stroke(); break;
     case 'flag': {
       P([-4, 7], [-4, -7]); g.stroke();

@@ -105,7 +105,7 @@ export class Highways {
     else if (what === 'block') H.toast(m.spikes ? `Roadblock ahead, ${Math.round(m.m / 50) * 50} m: spikes in the gap` : `Roadblock ahead, ${Math.round(m.m / 50) * 50} m: look for the gap`, true, 4);
     else if (what === 'passed') H.toast('Through the roadblock', false, 2); else if (what === 'spikes') g.audio.breakSound?.('plastic', 1); else if (what === 'wreck') H.toast(`Patrol car out: ${m.n}`, false, 2.4); else if (what === 'evade') H.toast('They have lost sight of you', false, 2.4); else if (what === 'seen') H.toast('They have seen you', false, 2.2);
     else if (what === 'gone') H.toast('They have given up on you', false, 3);
-    else if (what === 'away') { C?.add(m.pay, 'Got away from the police'); H.toast(`Got away: ${STARS(m.level)} in ${Math.floor(m.secs / 60)}:${String(Math.floor(m.secs % 60)).padStart(2, '0')}${m.wrecks ? `, ${m.wrecks} of them wrecked` : ''}${C ? `. ${money(m.pay)}` : ''}`, true, 6); this.finish = { how: 'away', till: this.t + 5 }; g.audio.beep?.(880, 0.12, 0.1); }
+    else if (what === 'away') { C?.add(m.pay, 'Got away from the police'); g.feats?.did('escape'); H.toast(`Got away: ${STARS(m.level)} in ${Math.floor(m.secs / 60)}:${String(Math.floor(m.secs % 60)).padStart(2, '0')}${m.wrecks ? `, ${m.wrecks} of them wrecked` : ''}${C ? `. ${money(m.pay)}` : ''}`, true, 6); this.finish = { how: 'away', till: this.t + 5 }; g.audio.beep?.(880, 0.12, 0.1); }
     else if (what === 'caught') { const paid = C ? C.charge(m.fine, 'Fine: caught by the police') : 0; if (this.staged) g.events.giveUp?.('Caught: the run is over'); H.toast(`Caught.${C ? ` The fine is ${money(paid)}.` : ''}`, true, 4); this.finish = { how: 'caught', till: this.t + 5 }; this.pull(m, C ? money(paid) : null); }
   }
 

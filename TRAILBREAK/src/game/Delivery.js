@@ -83,7 +83,7 @@ export class Delivery {
     g.setCargo(null);
     this.active = null;
     if (g.route?.target.kind === 'job') g.clearRoute();
-    g.career?.add(pay, `Delivery: ${A.job.title}`);
+    g.career?.add(pay, `Delivery: ${A.job.title}`); g.feats?.did('job');
     const lost = Math.round((1 - A.cond) * 100);
     g.hud.toast(lost < 1 ? `Delivered: ${A.job.title}. ${money(pay)}` : `Delivered: ${A.job.title}, ${lost}% of the load damaged. ${money(pay)}`, true, 7);
   }
@@ -158,6 +158,6 @@ export class Delivery {
             : `<button class="mc-btn b-teal" data-job="${job.id}">${ic('play')}Take the job</button>`,
       });
     });
-    return group('job', 'weight', 'Deliveries', 'haul a load across the map: stop at the pickup to load, at the drop to unload') + list.join('');
+    return group('job', 'weight', 'Rescues and deliveries', 'pull somebody out, or haul a load across the map: stop at the pickup to load, at the drop to unload') + (this.g.rescues?.card({ card, ic, feat }) || '') + list.join('');
   }
 }

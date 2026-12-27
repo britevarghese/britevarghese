@@ -285,6 +285,7 @@ Without the Blueprint: **New > Web Service** with this repository, branch `claud
 | Modes & races: party modes, checkpoint races, events | N | |
 | Pause, invite link, settings | Esc | Start |
 | Controls | F1 | |
+| Logbook: today's challenges, records, speed cameras, badges ([more](#skills-speed-cameras-and-the-logbook)) | I | |
 | Photo mode: the game stands still and the camera is yours ([more](#photo-mode-the-replay-and-the-ghost)) | F2 | |
 | Replay: the last two minutes from the cameras beside the track | F4 | |
 | Frame rate (how the game is running on this machine: frames a second, the longest wait for a frame and the late ones in the last ten seconds, the graphics level, what a frame draws, the maps still loading); also in the pause menu, and kept | F3 | |
@@ -621,6 +622,30 @@ colour it's known in).
   $1,150,000 McLaren Senna (see [The sports cars](#the-sports-cars)); the garage prices every part and bills only for parts you
   haven't bought for that truck (once bought, a part is yours to fit and take off again). Repairs and the tow truck cost
   money, and can run you into the red (down to -$5,000): a truck is never left broken.
+
+### Skills, speed cameras and the logbook
+
+**Skills** (`src/game/Skills.js`) are seen wherever they happen, with nothing set out for them: a jump of 4 m or more, a drift held for 14 m, a run on two
+wheels, a slope of 25 degrees climbed, a ford half a metre deep, traffic passed by a hand's breadth. Each has points, more for each that follows on the
+last (up to five times), fewer for the same one over and over; they are paid when a few quiet seconds have passed and lost in a crash.
+
+**Speed cameras** (`src/game/cameras.js`, `src/render/CameraPosts.js`): 59 yellow boxes on posts by the straightest of the roads and tracks, on every
+map but the deepest mud and ice. One, two and three stars pay $100, $250 and $600, each once. What each asks for was found by driving it
+(`tools/traps.mjs`): three cars, both ways, on the game's physics, so one star can be had in a slow car and three only in a quick one. They are on the
+map (M), and go over when they are hit.
+
+**The logbook** (I, or the pause menu; `src/game/Logbook.js`, `src/ui/LogbookPage.js`) keeps how far you have driven and in what, the best of every skill
+and your top speed, the cameras' stars and 25 badges; and three challenges a day, the same three for everybody all day long, new ones at midnight, each
+paid ($400 to $1,200) and $1,500 more for all three. It is kept with the career, in the browser or the app's saves.
+
+### Rescue calls
+
+Now and then, while you drive alone, somebody of the country calls on the radio (`src/game/Rescue.js`, `src/core/Rescues.js`): off the track and in to
+the axles, or beside it with no fuel, a flat battery or a tyre down. J takes the call and the satnav leads there; Modes & races (N) has one whenever you
+want it. Out of fuel and the like, you stop beside them and lend a hand. Stuck, their truck is really stuck: a truck on the game's physics, driven into
+the soft by its own wheels until it stays there (a place it drives out of again is no call). When you come, its driver has let the tyres down and dug;
+stand on firm ground as far off as the rope goes, hook on (F), pull (E), and they go with it on the throttle. Of 15 tried on three maps, 11 were out in
+one pull of a 42 kN winch and the others wanted a second. It pays $260 to $900. Off in the pause menu.
 
 ### Deliveries
 

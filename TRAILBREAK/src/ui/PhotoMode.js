@@ -171,7 +171,7 @@ export class PhotoMode {
     const g = this.g, p = g.vehicle.pos, place = g.world.regionDefAt?.(p.x, p.z)?.map.name || g.world.map.name, name = photoName(g.spec.name, place);
     this.last = new Promise((done) => out.toBlob(async (blob) => {
       try { done(await keepFile(blob, name)); } catch (e) { console.warn('photo', e); done(null); }
-    }, 'image/jpeg', 0.95)).then((where) => { this.say(where ? `Saved: ${where}` : 'The picture could not be saved', 5); this.taken = (this.taken || 0) + 1; g.onPhoto?.(name); return where && { where, name, w, h }; });
+    }, 'image/jpeg', 0.95)).then((where) => { this.say(where ? `Saved: ${where}` : 'The picture could not be saved', 5); this.taken = (this.taken || 0) + 1; if (where) g.feats?.did('photo'); return where && { where, name, w, h }; });
     return this.last;
   }
 

@@ -1,7 +1,7 @@
 // The pages over the game (the pause menu, the garage, the dealer, Modes & races, Controls, the map builder's lists) from the keyboard and a gamepad:
 // the arrows, the cross or the stick go to the nearest thing that way, A (or Enter, Space) presses it, B goes back. A slider or a list
 // takes left and right itself. (Tab works as on any page: core/Input.js leaves it alone here.)
-const PAGES = ['help', 'garage', 'showroom', 'events', 'regions', 'menu'];
+const PAGES = ['help', 'garage', 'showroom', 'events', 'logbook', 'regions', 'menu'];
 const CAN = 'button, select, textarea, input:not([type=hidden]), a[href], [tabindex="0"]';
 
 /** The page on top, or null. */
