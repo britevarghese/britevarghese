@@ -607,7 +607,7 @@ export class KeralaWorld {
       const rs = t.roadSurface(e, n, y), ed = t._rsStrip ? -Infinity : this._edgeRoadY(t, x, z, y, e, n);
       h = Math.max(h, ed > -Infinity ? ed : rs); if (t.rails?.runs.length) { const b = t.rails.bedAt(e, n, y); if (b > h) h = b; }
     }
-    { const f = fieldY(x, z); if (f > h) h = f; }   // (an airport's tarmac and grass)
+    { const f = fieldY(x, z); if (f > h && f - h < 0.22) h = f; }   // (an airport's tarmac and grass)
     if (this.trains?.st.size) { const f = this.trains.floorAt(x, z, y); if (f > h) h = f; }   // (a station's platforms, its bridge)
     this._lastH = h;
     return t._bg ? h + t.bumpAt(x, z) : h;

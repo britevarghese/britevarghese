@@ -88,3 +88,4 @@ Physics metric meanings: `t100` 0-100 km/h s; `brake100m` stopping distance; `st
 - `flow.mjs --at x,z --minutes 4 --seed N`: how fast a town's traffic goes, how much of it stands, and where it jams.
 - `buses.mjs --at x,z --part run|ride`: do the buses keep to their lines, call at the stops, come on time, take people and set them down; then a ride on one.
 - `trains.mjs --at x,z --part run|ride|look --out PREFIX`: a station and its trains: platforms, times, people on and off, gates; then a ride to the next one, with pictures.
+- `flights.mjs --code CNN|COK|CCJ|TRV --part look|ride --out PREFIX`: an airport: is every visit smooth and on the tarmac; pictures of each part of one; then a flight to another airport. `pilots.mjs`: 2,000 landings by the trained pilots, no browser.

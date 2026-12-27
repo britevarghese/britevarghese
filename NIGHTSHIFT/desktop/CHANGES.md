@@ -1,3 +1,11 @@
+## 1.12.0
+
+- **Airports.** Kannur up on its hill, Kochi, Kozhikode and Thiruvananthapuram, with their real runways, taxiways and stands, terminals with their names, jet bridges, towers and lights. Kannur's hill is levelled as it really was, by up to 23 metres.
+- **Flights by the clock:** an A320 or an ATR 72 comes in, rolls out, taxies to its stand; people walk over from the terminal; it's pushed back and takes off. (The three airlines are made up, and so are the times.)
+- **Trained pilots.** Every landing is flown by a small neural network built into the game. It learned in a flight simulator with wind and gusts; over 2,000 test landings it came down safely 99.7 times in a hundred.
+- **Fly yourself somewhere:** at the terminal's doors E buys the ticket, H picks the city. Doze once you're up, and get off in Kochi.
+- No more grass growing between the rails.
+
 ## 1.11.0
 
 - **Trains.** Kerala's real railways, every track of them, and trains to 181 stations: Kannur, Thalassery, Payyanur, Kozhikode, Shoranur, Ernakulam, down to Parassala. Blue coaches with open windows and people at them, red ones, Vande Bharat, goods trains, behind WAP-7 and WAP-4 locomotives, under the wires.

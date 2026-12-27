@@ -7,6 +7,7 @@
 // ground that grows things - never a road or its verge, water, a building's footprint - on the terrain's height, and
 // shrink to nothing toward the square's edge so none pops in. They take the ground's light (normals straight up),
 // lean with a slow wind, and are one draw call.
+import { inField } from '../air/Field.js';
 import { opens } from '../world/Doorway.js';
 import * as THREE from 'three';
 import { C, TILE } from './KeralaTile.js';
@@ -147,9 +148,10 @@ export class GrassField {
     for (let t = 0; t < K; t++) {
       const x = x0 + hash(i, j, t * 5) * CELL, z = z0 + hash(i, j, t * 5 + 1) * CELL;
       const T = W.tileAt(x, z);
-      const grow = T?.ready ? GROW[T.classAt(-x - T.E0, z - T.N0)] || 0 : 0;   // (none between the rails: below)
+      const grow = T?.ready ? GROW[T.classAt(-x - T.E0, z - T.N0)] || 0 : 0;
       // (2.4 m clear of the carriageway: its verge, kerb and drain are earth and stone)
-      if (hash(i, j, t * 5 + 2) >= grow || !W.offCarriageway(x, z, 2.4)) { mesh.setMatrixAt(base + t, ZERO); continue; }
+      if (hash(i, j, t * 5 + 2) >= grow || !W.offCarriageway(x, z, 2.4) || (T.rails?.runs.length && T.rails.near(-x - T.E0, z - T.N0, 3.4)) || inField(x, z, 1)) {   // (nor between the rails, nor on an airfield)
+        mesh.setMatrixAt(base + t, ZERO); continue; }
       const h = hash(i, j, t * 5 + 3), sc = 0.7 + h * 0.6;
       _p.set(x - O.x, W.groundHeight(x, z) - 0.02, z - O.z);
       _q.setFromAxisAngle(_up, hash(i, j, t * 5 + 4) * Math.PI * 2);
