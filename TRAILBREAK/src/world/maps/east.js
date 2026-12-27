@@ -58,7 +58,7 @@ export const GLEN = stretch({
   load: () => COAST.load(), baseHeight: glenGround, roughOf: (h) => clamp((h - 60) / 200, 0.2, 0.9),
   ...HIGHLAND, farWoods: 0.7, lake: KOYNA,
   trails: trailsOf('glen', GLEN_ROUTES),
-  landmarks: [{ type: 'cabin', x: -170, z: 440, yaw: 0.2 }, { type: 'flag', x: 200, z: 548, yaw: 0 }],
+  landmarks: [{ type: 'cabin', x: -170, z: 440, yaw: 0.2 }, { type: 'flag', x: 197, z: 540, yaw: 0 }],
   beacons: [{ id: 0, name: 'Koyna Dam', x: 330, z: 566 }, { id: 1, name: 'Glen Head', x: 170, z: -880 }, { id: 2, name: 'Koyna Gap', x: -560, z: -600 }],
   races: [
     { id: 'koyna', kind: 'rally', name: 'Koyna Lakeside', desc: 'Down through the Koyna gap and along the lake under the pines to the dam.',
@@ -131,6 +131,7 @@ const inQuarry = (x, z) => Math.hypot(x - QUARRY.x, z - QUARRY.z) < QUARRY.r + 4
 export const FOREST_ROUTES = {
   'Bhimashankar Road': { via: [[-256, 1024], [-330, 560], [-120, 120], [40, -380], [120, -760], [150, -1024]], kind: 'road', width: 3.6, lanes: 2, grade: 0.08, smooth: 30, cut: 6, shoulder: 8, level: true, extend: [8, 8] },
   'Bhor Quarry Road': { via: [[-120, 120], [90, 240], [210, 285], [450, 220]], kind: 'road', width: 3.2, grade: 0.14, cut: 5, shoulder: 5, surface: SURFACE.GRAVEL },
+  'Cairn Saddle Track': { via: [[336, -130, 'Bhor Quarry Road'], [534, -126], [666, -144], [780, -200]], kind: 'trail', width: 2.3, grade: 0.34, routeGrade: 0.34 },
 };
 
 export const FOREST = stretch({
@@ -138,8 +139,8 @@ export const FOREST = stretch({
   station: { x: -230, z: 330, name: 'Bhimashankar Rest House' }, spawn: { x: -210, z: 310, yaw: 0 }, dealer: 'Konkan Motors',
   load: () => COAST.load(), baseHeight: forestGround, roughOf: (h) => clamp((h - 60) / 220, 0.25, 0.9),
   ...TROPICAL, farWoods: 0.75, mudFields: 4, deepBogs: [{ soft: 2.4, name: 'Jungle Wallow' }], rockFields: 2.5, mudTracks: 0.5, wornTracks: true, rockRelief: true, looseRocks: 5,
-  trails: trailsOf('forest', FOREST_ROUTES),
-  landmarks: [{ type: 'bungalow', x: -255, z: 360, yaw: 1.2 }, { type: 'mine', x: 330, z: 255, yaw: -1.2 }, { type: 'chaistall', x: -200, z: 300, yaw: -0.5 }],
+  pads: { ...COAST.pads, bungalow: 9, mine: 4 }, trails: trailsOf('forest', FOREST_ROUTES),
+  landmarks: [{ type: 'bungalow', x: -255, z: 360, yaw: 1.2 }, { type: 'mine', x: 312, z: 264, yaw: 0 }, { type: 'chaistall', x: -200, z: 300, yaw: -0.5 }, { type: 'lookout', name: 'Cairn Saddle', x: 792, z: -208, yaw: 1.2 }],
   beacons: [{ id: 0, name: 'Bhor Quarry', x: 470, z: 215 }, { id: 1, name: 'Bhimashankar Temple', x: -110, z: 80 }, { id: 2, name: 'Cairn Saddle', x: 780, z: -200 }],
   races: [
     { id: 'bhimashankar', kind: 'rally', name: 'Bhimashankar Jungle Road', desc: 'Through the evergreen jungle down the valley from the rest house to the head of Koyna Glen.',

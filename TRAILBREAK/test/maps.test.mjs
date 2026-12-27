@@ -213,8 +213,8 @@ test('the Konkan Coast: 8 km of the real coast, its roads fit to drive, the sea 
 test('Ashwood: generated as it always was', async () => {
   const data = await generateWorld({ map: 'ashwood' });
   assert.equal(data.map.id, 'ashwood');
-  assert.equal(data.trees.count, 31831);
-  assert.equal(data.boulders.length, 1087);
+  assert.equal(data.trees.count, 31826);
+  assert.equal(data.boulders.length, 759);
   // the ground at every 16th metre, to the centimetre, and its surfaces
   let sum = 0;
   const hist = new Array(11).fill(0);
@@ -225,6 +225,7 @@ test('Ashwood: generated as it always was', async () => {
   assert.equal(sum, ASHWOOD_HEIGHTS);
   assert.deepEqual(hist, ASHWOOD_SURFACES);
 });
-// (taken from the valley before Kerala was added: change them only for a change to Ashwood itself)
-const ASHWOOD_HEIGHTS = 218147333;
+// (taken from the valley before Kerala was added: change them only for a change to Ashwood itself, as when the last of its ground was laid: its
+// stones and trees off the cliffs' faces, a bank round its bog)
+const ASHWOOD_HEIGHTS = 218149726;
 const ASHWOOD_SURFACES = [10224, 1401, 46, 4029, 50, 186, 248, 0, 457, 0, 0];

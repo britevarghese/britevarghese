@@ -163,3 +163,48 @@ export function stretch(def) {
     half: def.half ?? 1024, res: def.res ?? 2, coarse: def.coarse ?? 4, waterRes: def.waterRes ?? 2,
   };
 }
+
+/**
+ * For a map whose walls are cut into beds (gen.fine): the ground at their feet brought back up to the floor before them where the lowest bed was cut
+ * under it. wallness(K, x, z): how much of a wall the ground is; wet(idx): the river's own bed, left as it is.
+ */
+export function footed({ H, N, K, W, origin, res, half, waterN, waterRes, coarseAt, offTrack }, wallness, wet = () => false) {
+  const R = 9, near = [0, 1, 2, 3, 4, 5, 6, 7].map((a) => [Math.cos(a * Math.PI / 4) * R, Math.sin(a * Math.PI / 4) * R]);
+  for (let k = 1; k < N - 1; k++) for (let i = 1; i < N - 1; i++) {
+    const x = origin + i * res, z = origin + k * res, o = k * N + i; if (wallness(K, x, z) <= 0.02 || wet(o)) continue;
+    let floor = coarseAt(x, z); for (const [a, b] of near) floor = Math.min(floor, coarseAt(x + a, z + b)); const up = floor - 0.15 - H[o]; if (up <= 0 || up > 5) continue;
+    // (not beside a track, whose bed is laid; nor where the map's edge was brought to its neighbour's ground, far off its own)
+    const w = smoothstep(0.5, 4, offTrack(o)) * smoothstep(30, 90, half - Math.max(Math.abs(x), Math.abs(z))) * smoothstep(5, 4, up); if (w <= 0) continue;
+    // (a pool or a creek against the wall keeps its bed)
+    const l = W[Math.round((z - origin) / waterRes) * waterN + Math.round((x - origin) / waterRes)]; H[o] += w * (l > -1e8 ? Math.max(0, Math.min(up, l - 0.4 - H[o])) : up);
+  }
+}
+
+/** Along a road from s0 to s1 m of a place on it: [[x, z, s], ...] every `step` m, s counted from there. */
+export function reach(points, [x, z], s0, s1, step = 2) {
+  const cum = [0]; for (let i = 1; i < points.length; i++) cum.push(cum[i - 1] + hyp(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]));
+  let at = 0, least = Infinity;
+  for (let i = 1; i < points.length; i++) { const [ax, az] = points[i - 1], dx = points[i][0] - ax, dz = points[i][1] - az, l = dx * dx + dz * dz || 1, t = clamp(((x - ax) * dx + (z - az) * dz) / l, 0, 1), d = hyp(ax + dx * t - x, az + dz * t - z); if (d < least) { least = d; at = cum[i - 1] + Math.sqrt(l) * t; } }
+  const out = []; for (let s = s0, i = 1; s <= s1 + 1e-6; s += step) { const a = clamp(at + s, 0, cum[cum.length - 1]); while (i < cum.length - 1 && cum[i] < a) i++; const t = (a - cum[i - 1]) / (cum[i] - cum[i - 1] || 1); out.push([lerp(points[i - 1][0], points[i][0], t), lerp(points[i - 1][1], points[i][1], t), s]); }
+  return out;
+}
+/**
+ * A road's bridges (a map's landmarks of type 'roadbridge': { x, z, line: its middle from end to end (reach), half: the road's half-width, up: its deck
+ * over the water, m }): the road brought up onto each, its deck level over the river, down to the banks one in twenty. What is drawn round it
+ * (its sides, its bays, its parapets) is render/Landmarks.js's. For a map's gen.last.
+ */
+export function bridged({ H, N, W, surf, origin, res, waterN, waterRes, landmarks }, points) {
+  for (const L of landmarks) {
+    if (L.type !== 'roadbridge') continue; let level = -Infinity;
+    for (const [x, z] of L.line) { const l = W[Math.round((z - origin) / waterRes) * waterN + Math.round((x - origin) / waterRes)]; if (l > level) level = l; }
+    const S = Math.abs(L.line[0][2]), deck = level + L.up, line = reach(points(L), [L.x, L.z], -S - 44, S + 44, 1), flat = L.half + 1.9, up = new Map(); L.y = deck;
+    for (const [x, z, s] of line) {
+      const top = deck - Math.max(0, Math.abs(s) - S) * 0.05, over = Math.abs(s) <= S, R = flat + (over ? 0 : 5), n = Math.ceil(R / res), ci = Math.round((x - origin) / res), ck = Math.round((z - origin) / res);
+      for (let k = ck - n; k <= ck + n; k++) for (let i = ci - n; i <= ci + n; i++) {
+        const d = hyp(origin + i * res - x, origin + k * res - z); if (d > R) continue; const h = top - Math.max(0, d - flat) * 0.6, o = k * N + i; if (h > (up.get(o) ?? -Infinity)) up.set(o, h);
+      }
+    }
+    for (const [o, h] of up) { if (h > H[o]) H[o] = h; }
+    for (const [x, z] of line) { const n = Math.ceil(L.half / res), ci = Math.round((x - origin) / res), ck = Math.round((z - origin) / res); for (let k = ck - n; k <= ck + n; k++) for (let i = ci - n; i <= ci + n; i++) if (hyp(origin + i * res - x, origin + k * res - z) < L.half) surf[k * N + i] = SURFACE.ROAD; }
+  }
+}

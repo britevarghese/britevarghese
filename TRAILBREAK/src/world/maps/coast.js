@@ -257,7 +257,7 @@ export const BEACONS = [
   B(6, 'Airstrip Apron', fromRunway(APRON.u + 30, APRON.v + 20).map(Math.round)),
   B(7, 'Plateau Crossing', beside(PLATEAU_RD, 1300, 10)),
   B(8, 'South Ghat Foot', beside(SOUTH_GHAT, 900, 9)),
-  B(9, 'Paddy Valley', beside(SOUTH_GHAT, 2200, -10)),
+  B(9, 'Paddy Valley', beside(SOUTH_GHAT, 2012, -10)),
   B(10, 'South Plateau', beside(SOUTH_GHAT, plateauS + 1500, 9)),
   B(11, 'North Headland', beside(COAST_RD, 1500, 10)),
   B(12, 'Rocky Point', beside(COAST_RD, 3600, -12)),

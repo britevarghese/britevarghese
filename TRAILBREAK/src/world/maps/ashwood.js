@@ -112,9 +112,10 @@ export const LANDMARKS = [
   { type: 'firetower', x: -770, z: -58, yaw: 0.4 },
   { type: 'mine', x: 785, z: -282, yaw: -1.0 },
   { type: 'lookout', x: -212, z: -790, yaw: 0.2 },
-  { type: 'mast', x: 262, z: -718, yaw: 0 },
+  { type: 'mast', x: 245, z: -743, yaw: 0 },
   { type: 'cabin', x: -462, z: 468, yaw: 2.6 },
   { type: 'cabin', x: 330, z: 822, yaw: -0.6 },
+  { type: 'cabin', name: 'Mirror Lake Cabin', x: -514, z: 806, yaw: 0.8 },
 ];
 
 export const SPAWN = { x: -58, z: 450, yaw: Math.atan2(-50, -100) };   // facing up the Summit Trail (north-north-west)

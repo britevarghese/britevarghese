@@ -65,7 +65,7 @@ export const redbackGround = (x, z) => {
 
 export const REDBACK_ROUTES = {
   'Timber Drag': track([[-1024, 180], [-840, 190], [-700, 120], [CAMP.x, CAMP.z + 34], [-400, 60], [-300, -20], [-140, 60], [40, 40], [200, 20], [360, -40], [540, -160], [660, -330], [650, -500], [LANDING.x, LANDING.z + 30]], { width: 2.3, routeGrade: 0.18, extend: [8, 0], ford: 0.55 }),
-  'Seven Gullies': climb([[-660, 200], [-630, 262], ...SEVEN], { width: 2.2, smooth: 5, cut: 0.7, grade: 0.62 }),
+  'Seven Gullies': climb([[-700, 120, 'Timber Drag'], [-684, 160], [-660, 200], [-630, 262], ...SEVEN], { width: 2.2, smooth: 5, cut: 0.7, grade: 0.62 }),
   'Grease Pole': climb([[200, 20, 'Timber Drag'], [214, -30], [236, -80], [268, -124], [300, -166], [TOP.x - 8, TOP.z + 12]], { width: 2.4, grade: 0.6 }),
   'Rope Hill': climb([[-300, -300], [-240, -345], [-188, -384], [-142, -414], [-98, -444], [ROPE.x, ROPE.z]], { width: 2.4, grade: 0.95, smooth: 5, cut: 0.6 }),
   'Rope Hill Foot': track([[-300, -20, 'Timber Drag'], [-380, -160], [-300, -300]], { wander: 3 }),
@@ -104,6 +104,7 @@ function lie(x, z, h, sl, s) {
 }
 
 export const REDBACK = stretch({
+  ease: [['Seven Gullies', 396, 303, 7]],
   ...SOAKED, id: 'redback', name: 'Redback', short: 'Redback', seed: SEED, water: { peat: 0.35 },
   blurb: 'Red clay hills in the rains: gullies, landslides, and climbs no tyre holds.',
   station: { x: CAMP.x, z: CAMP.z, name: 'Redback Camp' }, spawn: { x: CAMP.x + 6, z: CAMP.z + 28, yaw: Math.PI / 2 }, dealer: 'Redback Camp',

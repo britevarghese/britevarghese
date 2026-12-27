@@ -139,7 +139,7 @@ export const TAIGA = stretch({
     { type: 'logs', x: 30, z: 405, yaw: 0.3 }, { type: 'logs', x: 44, z: 388, yaw: 0.28 }, { type: 'logs', x: 215, z: 462, yaw: -0.2 },
     { type: 'cabin', x: 222, z: 380, yaw: 1.2 }, { type: 'cabin', x: 236, z: 412, yaw: 1.35 },
     { type: 'flag', x: 160, z: 450, yaw: 0 },
-    { type: 'firetower', x: LOOKOUT.x, z: LOOKOUT.z, yaw: 0.4 },
+    { type: 'firetower', x: LOOKOUT.x + 8, z: LOOKOUT.z + 8, yaw: 0.4 },
     { type: 'logs', x: LANDING.x - 18, z: LANDING.z + 14, yaw: 1.4 }, { type: 'logs', x: LANDING.x + 16, z: LANDING.z + 18, yaw: 1.5 }, { type: 'logs', x: LANDING.x - 4, z: LANDING.z - 22, yaw: 1.3 },
     { type: 'cabin', x: LANDING.x - 30, z: LANDING.z - 10, yaw: 0.2 },
     { type: 'logs', x: CUTTING.x + 22, z: CUTTING.z - 8, yaw: 0.6 }, { type: 'logs', x: CUTTING.x - 24, z: CUTTING.z + 6, yaw: 0.5 },

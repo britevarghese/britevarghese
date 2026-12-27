@@ -10,7 +10,8 @@
 import { SURFACE } from '../../physics/Surfaces.js';
 import { COAST } from './coast.js';
 import { graded } from './seams.js';
-import { clamp, lerp, smoothstep, hyp, gauss, fbm, vnoise, lineNear, lineD, plant, tropic, TROPIC, TROPICAL, stretch, trailsOf, fields } from './country.js';
+import { clamp, lerp, smoothstep, hyp, gauss, fbm, vnoise, lineNear, lineD, plant, tropic, TROPIC, TROPICAL, stretch, trailsOf, fields, reach, bridged } from './country.js';
+import { ROADS } from './countryRoads.js';
 
 /** The Deccan's centre in the world (a 4 km square south of the ghat and Kerala). */
 /** Its rallies' par times (seconds): a careful driver in three stock trucks, gold about the best of them. */
@@ -97,12 +98,12 @@ export const TOWN_HOUSES = (() => {
   return out.filter((h) => [GARAGE, SHELTER].every((g) => Math.hypot(g.x - h.x, g.z - h.z) > 9));
 })();
 // farmhouses out among the fields
-const FARMS = [[-120, -1100], [1050, -1650], [1500, -1120], [-250, -620], [900, -820], [1750, -820], [-700, -300], [330, -500]];
+const FARMS = [[-120, -1100], [1050, -1650], [1500, -1120], [-250, -620], [900, -820], [1750, -820], [-700, -300], [330, -500], [1816, -1572], [1792, -1524]];
 
 export const DECCAN_ROUTES = {
-  'Deccan Expressway': { via: [[-160, -1660], [200, -1460], [600, -1300], [1000, -1250], [1400, -1180], [1950, -1120]], kind: 'road', width: 7.4, lanes: 4, grade: 0.05, smooth: 60, cut: 8, shoulder: 10, level: true, verge: { puddles: 2 } },
+  'Deccan Expressway': { via: [[-160, -1660], [200, -1460], [600, -1300], [1000, -1250], [1400, -1180], [1950, -1120], [2048, -1112]], kind: 'road', width: 7.4, lanes: 4, grade: 0.05, smooth: 60, cut: 8, shoulder: 10, level: true, extend: [0, 8], verge: { puddles: 2 } },
   'Shivapur Ghat Road': { via: [[-2048, -1092], [-1600, -1020], [-1100, -900], [-600, -1000], [-150, -1080], [180, -1080]], kind: 'road', width: 3.6, lanes: 2, grade: 0.08, smooth: 30, cut: 6, shoulder: 8, level: true, extend: [8, 0] },
-  'Kerala Ghat Road': { via: [[1229, -2048], [1229, -1800], [1205, -1560], [1000, -1460], [800, -1420], [700, -1360]], kind: 'road', width: 3.6, lanes: 2, grade: 0.09, smooth: 26, cut: 7, shoulder: 8, level: true, extend: [8, 0] },
+  'Kerala Ghat Road': { via: [[1229, -2048], [1229, -1800], [1205, -1560], [1000, -1460], [800, -1420], [740, -1340], [694, -1284, 'Deccan Expressway']], kind: 'road', width: 3.6, lanes: 2, grade: 0.09, smooth: 26, cut: 7, shoulder: 8, level: true, extend: [8, 0] },
   'Kundalika Track': { via: [[-264, -2048], [-240, -1850], [-160, -1660]], kind: 'trail', width: 2.4, extend: [8, 0] },
   'Shivsagar Lake Road': { via: [[1000, -1250], [1080, -980], [1150, -560], [1450, -400], [1800, -460], [1960, -700], [1880, -960], [1600, -1060], [1400, -1180]], kind: 'road', width: 3.4, lanes: 2, grade: 0.06, smooth: 30, cut: 4, shoulder: 6 },
   'Tamhini Road': { via: [[530, -930], [620, -620], [760, -250], [850, 200], [950, 700], [1050, 1200], [980, 1600], [900, 1880]], kind: 'road', width: 3.4, lanes: 2, grade: 0.09, smooth: 26, cut: 6, shoulder: 6,
@@ -116,10 +117,12 @@ export const DECCAN_ROUTES = {
   ...Object.fromEntries(STREETS.map(([name, pts]) => [name, { points: pts, kind: 'road', width: 3.4, grade: 0.06, shoulder: 3 }])),
 };
 
+// where its roads cross it on bridges: the road, there, half the bridge's length
+const BRIDGES = [['Deccan Expressway', 206.5, -1477.7, 21], ['Kerala Ghat Road', 788.2, -1392.4, 21]];
 /** The Deccan's river: the Konkan Ghat's carried on, falling gently east along the valley. */
 function deccanRiver(level0) {
   return {
-    points: RIVER_PTS, widthStart: 24, widthEnd: 30, depthStart: 2.2, depthEnd: 2.4, fords: [[1000, -1300]],
+    points: RIVER_PTS, widthStart: 24, widthEnd: 30, depthStart: 2.2, depthEnd: 2.4, fords: [[997, -1361]],
     levelAt: (s) => level0 - 21 * s, valleyAt: () => [200, 60],
   };
 }
@@ -134,15 +137,17 @@ export const DECCAN = stretch({
     { type: 'garage', ...GARAGE, yaw: 0, style: 'kerala' }, { type: 'busstop', ...SHELTER, yaw: 0 },
     ...TOWN_HOUSES, ...FARMS.map(([x, z], i) => ({ type: 'house', x, z, yaw: (i * 1.3) % Math.PI, style: 'kerala' })),
     { type: 'flag', x: 1505, z: -395, yaw: 0 }, { type: 'lookout', x: 900, z: 1900, yaw: Math.PI },
+    // (the river under the expressway and under the road down from Kerala)
+    ...BRIDGES.map(([road, x, z, S]) => ({ type: 'roadbridge', road, x, z, yaw: 0, half: DECCAN_ROUTES[road].width, up: 1.6, line: reach(ROADS.deccan[road], [x, z], -S, S) })),
   ],
   beacons: [
     { id: 0, name: 'Shivapur Square', x: 455, z: -1030 }, { id: 1, name: 'Shivsagar Lake', x: 1500, z: -420 },
     { id: 2, name: 'Mustard Fields', x: 1300, z: -1560 }, { id: 3, name: 'Tamhini Viewpoint', x: 910, z: 1860 },
-    { id: 4, name: 'Kundalika Bend', x: -260, z: -1700 },
+    { id: 4, name: 'Kundalika Bend', x: -234, z: -1716 },
   ],
   races: [
     { id: 'deccanghat', kind: 'rally', name: 'Deccan Ghat Descent', desc: 'Off Kerala\'s ridge through the gap in the escarpment and down the bends to the expressway on the valley floor.',
-      trail: 'Kerala Ghat Road', from: [1229, -2000], to: [700, -1360], cps: 5, r: 12, par: PAR.deccanghat, prize: 1.2 },
+      trail: 'Kerala Ghat Road', from: [1229, -2000], to: [714, -1325], cps: 5, r: 12, par: PAR.deccanghat, prize: 1.2 },
     { id: 'tamhini', kind: 'rally', name: 'Tamhini Road', desc: 'From Shivapur south over the farmland plateau and its fields, the long way to the world\'s southern edge.',
       trail: 'Tamhini Road', from: [530, -930], to: [900, 1880], cps: 8, r: 12, par: PAR.tamhini, prize: 1.5 },
   ],
@@ -154,6 +159,8 @@ export const DECCAN = stretch({
     { road: 'Shivsagar Lake Road', grade: 0.06, ends: [{ road: 'Deccan Expressway' }, { road: 'Deccan Expressway' }] },
     { road: 'Tamhini Road', grade: 0.09, ends: [null, null] },
   ], {
+    last(ctx) { bridged(ctx, (L) => ROADS.deccan[L.road]); },
+    walls: { roadbridge: (L, wall) => { const o = L.half + 0.45; for (const s of [-1, 1]) for (let i = 1; i < L.line.length; i++) { const [ax, az] = L.line[i - 1], [bx, bz] = L.line[i], l = Math.hypot(bx - ax, bz - az), nx = (bz - az) / l * s * o, nz = -(bx - ax) / l * s * o; wall(L, ax + nx - L.x, az + nz - L.z, bx + nx - L.x, bz + nz - L.z, 0.25); } } },
     detail: (x, z) => (fieldAt(x, z, 20) ? 0.25 : 0.8),
     surface(x, z, h, sl, s) {
       if (s === SURFACE.ROCK || s === SURFACE.SAND || s === SURFACE.MUD) return s;

@@ -454,6 +454,28 @@ const BUILD = {
     B.box(mat.dark, 1.0, 1.6, 0.95, cx, gc + 5.6, cz);
     return B.build(L);
   },
+  // a road's bridge over a river (world/maps/country.js bridged): its road is the ground's own; round it a footpath each side on the edge of the deck, a
+  // parapet between that and the road, its ends painted, the deck's side with its bays open over the water, round-nosed piers between them
+  roadbridge(L) {
+    const B = new Builder(), P = L.line.map(([x, z]) => [x - L.x, z - L.z]), n = P.length, warn = [mat.yellow, mat.dark];
+    const dir = P.map((_, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; });
+    for (const s of [-1, 1]) {
+      const at = (i, o) => [P[i][0] + dir[i][1] * s * o, P[i][1] - dir[i][0] * s * o];
+      for (let i = 1; i < n; i++) {
+        const run = (m, o, w, h, y, more = 0.03) => { const a = at(i - 1, o), b = at(i, o); B.box(m, w, h, Math.hypot(b[0] - a[0], b[1] - a[1]) + more, (a[0] + b[0]) / 2, y, (a[1] + b[1]) / 2, Math.atan2(b[0] - a[0], b[1] - a[1])); };
+        run(mat.concrete, L.half + 0.45, 0.26, 1.0, 0.32); run(i % 2 ? mat.white : mat.concrete, L.half + 0.45, 0.36, 0.1, 0.86);          // parapet and coping
+        run(mat.concrete, L.half + 2.0, 3.2, 0.36, 0.02); run(mat.concrete, L.half + 3.55, 0.2, 0.7, -0.02); run(mat.concrete, L.half + 0.1, 0.9, 0.4, -0.185);                                  // footpath, the deck's edge
+        const a = at(i, L.half + 3.5); if (i < n - 1) for (const y of [0.55, 1.0]) { const b = at(i - 1, L.half + 3.5); B.pole(mat.steel, 0.028, 0.028, [b[0], y, b[1]], [a[0], y, a[1]], 6, 0); }
+        if (i < n - 1) B.box(mat.concrete, 0.13, 1.0, 0.13, a[0], 0.6, a[1], Math.atan2(dir[i][0], dir[i][1]));
+        // (a pier every third length, solid at the banks; the bays between them dark under the deck)
+        const bank = i < 3 || i > n - 3; run(bank ? mat.concrete : mat.dark, L.half + (bank ? 3.47 : 3.25), 0.3, 4.4, -2.5, 0.06);
+        if (!bank && i % 3 === 0) { const q = at(i, L.half + 3.4), ry = Math.atan2(dir[i][0], dir[i][1]); B.box(mat.concrete, 0.7, 4.2, 0.7, q[0], -2.4, q[1], ry); B.cyl(mat.concrete, 0.35, 0.35, 4.2, ...((e) => [e[0], -2.4, e[1]])(at(i, L.half + 3.75)), 12); }
+      }
+      // the parapet's ends: a block with warning stripes
+      for (const i of [0, n - 1]) { const q = at(i, L.half + 0.45), ry = Math.atan2(dir[i][0], dir[i][1]); for (let k = 0; k < 5; k++) B.box(warn[k % 2], 0.42, 0.24, 0.42, q[0], 0.02 + k * 0.24, q[1], ry); }
+    }
+    return B.build(L);
+  },
   // a wind turbine: a tapering white tower on its concrete plinth, the nacelle, and its three blades on a hub that
   // turns (render/Landmarks.js update); all of them facing into the wind, a red light on top for aircraft
   turbine(L) {

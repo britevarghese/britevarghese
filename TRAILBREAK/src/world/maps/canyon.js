@@ -24,7 +24,7 @@ import { landform, spline } from '../WorldGen.js';
 import { ridged, rng } from '../Noise.js';
 import { graded } from './seams.js';
 import { alcoveAt, alcoveBank, ALCOVE_RAMP } from '../Alcoves.js';
-import { clamp, lerp, smoothstep, gauss, hyp, fbm, vnoise, lineNear, lineLength, along, plant, desert, DESERT, TROPICAL, stretch, trailsOf } from './country.js';
+import { footed, clamp, lerp, smoothstep, gauss, hyp, fbm, vnoise, lineNear, lineLength, along, plant, desert, DESERT, TROPICAL, stretch, trailsOf } from './country.js';
 
 /** The canyon's centre in the world (a 2 km square west of the taiga, north of Chalkewadi and the Table Land). */
 export const CANYON_AT = [2976, -6844];
@@ -135,7 +135,7 @@ export const CANYON_ROUTES = {
   // shallows at the bend and on north along its east bank; its waypoints on the floor beside the river)
   'Gorge Track': { via: [[1024, 336], [949, 342], [880, 335], [801, 309], [736, 284], [673, 265], [607, 241], [558, 241], [488, 247], [404, 224], [340, 194],
     [274, 155], [213, 119], [159, 88], [98, 53], [47, 29], [-22, 16], [-92, 11], [-170, -14], [-232, -46], [-300, -160], [-329, -254], [-366, -376],
-    [-379, -499], [-354, -625], [-312, -759], [-283, -860]], kind: 'trail', width: 3.0, extend: [8, 0] },
+    [-379, -499], [-354, -625], [-312, -759], [-307, -809]], kind: 'trail', width: 3.0, extend: [8, 0] },
   // (a shelf cut along the canyon's south wall from the floor, round the bend and up the west wall to the rim, 1.1 km
   // at 9%: its waypoints where the wall stands at the height it has climbed to; wide enough for two trucks to pass)
   'Ledge Road': { via: [[404, 224], [382, 254], [321, 286], [245, 260], [212, 228], [175, 203], [133, 183], [111, 183], [72, 160], [36, 133], [-7, 132],
@@ -144,9 +144,9 @@ export const CANYON_ROUTES = {
   // (along the plateau back from the rim, from the top of the shelf round the bend to the lookout)
   'Rim Track': { via: [[-530, -190], [-570, -90], [-550, 50], [-440, 160], [-300, 210], [-160, 240], [-60, 260], [60, 270], [LOOKOUT.x, LOOKOUT.z + 34]], kind: 'trail', width: 2.8 },
   // (off the rim track down the ramp of fallen rock in the escarpment to the bench, past the mud flats to the Chimneys)
-  'Chimneys Road': { via: [[-60, 260], [RAMP_TOP.x, RAMP_TOP.z], [-150, 600], [-170, 690], [-300, 760], [-450, 790]], kind: 'trail', width: 2.8, routeGrade: 0.2 },
+  'Chimneys Road': { via: [[-60, 260], [RAMP_TOP.x, RAMP_TOP.z], [-150, 600], [-170, 690], [-300, 760], [-450, 790], [-441, 700]], kind: 'trail', width: 2.8, routeGrade: 0.2 },
   // (up beside the creek, across the floor and up the side canyon to the Hidden Pool)
-  'Hidden Creek Track': { via: [[404, 224], [394, 262], [400, 330], [388, 400], [420, 436]], kind: 'trail', width: 2.8 },
+  'Hidden Creek Track': { via: [[404, 224], [394, 262], [400, 330], [388, 400], [402, 424]], kind: 'trail', width: 2.8 },
   // (across the river at the ford and up the box canyon beside its creek to the Red Pool)
   'Red Pool Track': { via: [[47, 29], [62, -8], [68, -150], [106, -280], [82, -376]], kind: 'trail', width: 2.8, routeGrade: 0.3 },
   // (out over the bare rock of the plateau south of the rim: up its ledges and off them again, along the top of the
@@ -336,7 +336,7 @@ export const CANYON = stretch({
   ],
   beacons: [
     { id: 0, name: 'Lalghati Base', x: BASE.x - 30, z: BASE.z - 34 }, { id: 1, name: 'Hidden Creek', x: 404, z: 330 },
-    { id: 2, name: 'Hidden Pool', x: 424, z: 430 }, { id: 3, name: 'Red Pool', x: 80, z: -362 },
+    { id: 2, name: 'Hidden Pool', x: 403, z: 426 }, { id: 3, name: 'Red Pool', x: 80, z: -362 },
     { id: 4, name: 'Rim Lookout', x: LOOKOUT.x + 14, z: LOOKOUT.z + 20 }, { id: 5, name: 'Lal Shallows', x: -262, z: -120 },
     { id: 6, name: 'The Chimneys', x: -440, z: 690 }, { id: 7, name: 'Mud Flats', x: -40, z: 690 },
     { id: 8, name: 'North Bar', x: -300, z: -790 },
@@ -352,6 +352,11 @@ export const CANYON = stretch({
   gen: graded([], {
     prepare({ K, coarseAt }) { K.coarseAt = coarseAt; },
     // the walls in beds (bedded above)
+    /**
+     * The ditch along the foot of the walls filled: cut into beds, a wall's lowest came out up to four metres under the floor before it, a moat all
+     * along the canyon that a truck went into and couldn't leave. No ground here lies lower than the floor within a few metres of it.
+     */
+    last(ctx) { footed(ctx, wallness, (idx) => ctx.riverD(idx) < ctx.riverHalf(idx) + 5); },
     fine(x, z, h, K) {
       h = bedded(x, z, h, wallness(K, x, z));
       // the alcoves cut into the walls' feet: a floor level with the canyon's, a bank round its edge up to the roof
@@ -400,10 +405,11 @@ export const CANYON = stretch({
         for (let x = Math.floor((x0 - c.pool) / waterRes) * waterRes; x <= x1 + c.pool; x += waterRes) {
           for (let z = Math.floor((z0 - c.pool) / waterRes) * waterRes; z <= z1 + c.pool; z += waterRes) {
             const pd = hyp(x - px, z - pz);
-            if (pd < c.pool * 0.95) { setWater(x, z, top); continue; }
+            if (pd < c.pool * 0.86) { setWater(x, z, top); continue; }
             // (the creek in its channel, knee deep at the middle)
             const n = lineNear(c.pts, x, z), nd = n.d, ns = n.s;
-            if (nd < 4.5) setWater(x, z, creekUp(c, ns));
+            // (where it comes down over the river's bank, a run of water on the bank and not a shelf of it in the air)
+            if (nd < 4.5) setWater(x, z, Math.min(creekUp(c, ns), hAt(x, z) + 0.45));
           }
         }
       }

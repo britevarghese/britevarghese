@@ -34,7 +34,7 @@ export const TRAIL_HARD = {
   // (the open pit, world/maps/goliath.js)
   goliath: { 'Rim Track': 2, 'Bench Six': 4, 'Old Ramp': 5, 'Shot Rock': 4, 'Tip Head': 3, 'Belt Road': 2, 'East Tip': 3, 'The Sump': 4 },
   // (the plains, world/maps/ngurumo.js: as they are dry)
-  ngurumo: { 'Camp Road': 1, 'Plains Road': 2, 'Simba Track': 3, 'The Crossing': 2, 'Black Cotton': 3, 'Fever Road': 3, 'Baobab Track': 2, 'Escarpment': 5, 'The Korongo': 4 },
+  ngurumo: { 'Camp Road': 1, 'Plains Road': 2, 'Simba Track': 3, 'The Crossing': 2, 'Black Cotton': 3, 'Fever Road': 3, 'Baobab Track': 2, 'Escarpment': 5, 'The Korongo': 4, 'Korongo Way Out': 2 },
   // (the crawling valley, world/maps/inchworm.js: its rock is bigger than these numbers mean elsewhere, map.crawl)
   inchworm: { 'Valley Road': 1, 'Cedar Loop': 2, 'Green Line': 2, 'Blue Line': 3, Slickrock: 3, 'Red Line': 4, 'Black Line': 5, Inchworm: 6 },
   coast: { 'Ridge Track': 2 },
@@ -42,7 +42,8 @@ export const TRAIL_HARD = {
   kerala: { 'Kurinji Jeep Track': 2, 'High Range Track': 3, 'North Peak Track': 4, 'Thoovanam Top Track': 3, 'Anapara Track': 3, 'Paddy and Rubber Track': 2, 'Reservoir Track': 2, 'Monsoon Nala': 4 },
   pass: { 'Cairn Ridge Trail': 4 },
   ashwood: { 'Summit Trail': 2, 'Mirror Lake Trail': 2, 'Bog Loop': 3, 'Rock Garden Trail': 4, 'Pinecrest Trail': 3, 'Ridge Run': 3, 'Gorge Track': 4, 'South Meadows': 2, 'Crag Staircase': 5, 'Windfall Trail': 4 },
-  borli: { 'Supegaon Lake Track': 2 },
+  borli: { 'Supegaon Lake Track': 2, 'Borli Ridge Track': 3 },
+  forest: { 'Cairn Saddle Track': 3 },
   tableland: { 'Ridge Track': 3 },
   windfarm: { 'West Ridge Track': 2 },
   glen: { 'Pinecrest Trail': 3, 'Glen Head Track': 3 },

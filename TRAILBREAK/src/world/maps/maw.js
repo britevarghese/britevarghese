@@ -100,6 +100,7 @@ function lie(x, z, h, sl, s) {
 }
 
 export const MAW = stretch({
+  ease: [['Breaker Hill', 3, 395, 4], ['Breaker Hill', 13, 431, 4]],
   ...SOAKED, mudBed: true, id: 'maw', name: 'The Maw', short: 'The Maw', seed: SEED, water: { peat: 0.9 },
   blurb: 'A drowned basin half a kilometre across: the deepest mud there is, dead trees, a sunken log road.',
   station: { x: CAMP.x, z: CAMP.z, name: 'Last Dry Camp' }, spawn: { x: CAMP.x + 8, z: CAMP.z + 28, yaw: 0.6 }, dealer: 'Last Dry Camp',

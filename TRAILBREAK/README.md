@@ -2498,7 +2498,8 @@ own features made on top of it; the roads through them are routed over the groun
   curtain walls with merlons, standing on the ground all along, round bastions at the corners and along both sides,
   gateways at either end with the road through them, and the gable of its ruined church inside; the lighthouse
   stands at the tip. The bazaar behind Revdanda beach, and the creek's mud flats.
-- **Borli Valley** (1.8 km): a broad valley under a wooded ridge, Supegaon lake in it.
+- **Borli Valley** (1.8 km): a broad valley under a wooded ridge, Supegaon lake in it, a hamlet at the end of its lane and a
+  track up to the lookout on the ridge.
 - **The Table Land** (1.8 km): a laterite ridge, and on it a mesa, sheer-sided and flat-topped, a gravel road up onto
   it and a track round its top; the coast highway goes through the ridge at Devkund Gap.
 - **Chalkewadi** (1.8 km): the high ridges over the coast's north-east corner, bare to the wind, and along their
@@ -2812,6 +2813,21 @@ their own size and four times it, one over the other, so there is always a crack
 dark with damp and moss. A mountain's side has the same at forty and at a hundred and forty metres, for its buttresses
 and clefts. Boulders are cracked the same way. Earth and tarmac no longer hang on walls too steep for them to lie on.
 
+### On the ground
+
+A map is laid down in layers, and what a later one did to the ground left some of what stood on it behind. The builder's last
+step (`src/world/WorldGen.js`, after everything is set out, so that nothing is set out differently for it) puts that right on
+every map: trees and stones down on the ground under them (they were set at the height of the nearest point of its grid, on a
+steep slope a metre and more out), none on the face of a cliff and no stone on a road; each puddle no higher than its rim; a bank
+where a pool or a bog would stand open-sided over lower land; the ditch along the foot of the canyon's walls filled; and a map's
+own `ease`: a ramp where one track dropped a metre and a half onto another. A road that meets a river has a bridge over it
+(`roadbridge`: the Deccan's two were driven through half a metre of water, one of them four lanes wide). Tarred roads are whole to
+past their edge lines, an earth shoulder beside them, and narrow lanes have the same edge.
+
+Every track leads somewhere: Borli Lane to a hamlet, Borli Ridge and Cairn Saddle to lookouts of their own, the Supegaon track
+back to the coast highway, the Korongo out of its river to the camp. `test/laid.test.mjs` holds every built map to all this: what
+stands on it, water, steps, where tracks end, whether a truck can come to each of its places, and that maps meet at their edges.
+
 ### The trees
 
 The pines, firs, spruces, birches and oaks of the north, the mango, the peepal with its roots hung to the ground, the
@@ -2826,7 +2842,9 @@ rainforest's giants on their buttresses, the rubber and the canyon's flat acacia
 - **Light in the crown.** Every leaf knows how much hangs over it and outside it, so a crown is light at its skin and dark
   within; each head of leaves is lit as a round thing; and the sun comes through the leaves.
 - **Full a way off.** A leaf's picture is half gaps, and shrunk it thinned to dark specks against the sky; now it is filled
-  out by as much as it is shrunk. The pictures that stand for far trees let through only the sky the crowns do.
+  out by as much as it is shrunk. The pictures that stand for far trees let through only the sky the crowns do; none runs into
+  the next one's in the sheet they are kept on (a dark dash hung over every far spruce), and a thin trunk stays as the tree
+  shrinks (the desert's and the plains' acacias were crowns with nothing under them).
 
 `public/trees.html` shows them side by side: `row(['mango', 'peepal'], { h: 14 })`.
 

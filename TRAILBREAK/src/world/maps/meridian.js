@@ -268,7 +268,7 @@ export const MERIDIAN = stretch({
   mudFields: 0, mudTracks: 0, puddles: 0, rockFields: 0.06, looseRocks: 0, crossings: true, wornTracks: false, rockRelief: false, sandBed: true, deepBogs: null, boulderMax: 1800, farWoods: 0.4, trailWoods: false,
   sea: { level: SEA, sheet: true },
   river: { points: HALDEN, widthStart: 7, widthEnd: 24, depthStart: 0.7, depthEnd: 1.5, fords: [], cut: 1.2, minDrop: 0.004, bank: 0.16, valley: 40 },
-  pads: { ...HIGHLAND.pads, villa: 11, station: 15, petrol: 24, diner: 16, observatory: 0, viewpoint: 15, pits: 0, stand: 0, startline: 0, lighthouse: 8, turbine: 0, harbour: 0, warehouse: 16 },
+  pads: { ...HIGHLAND.pads, villa: 11, station: 15, petrol: 24, diner: 16, observatory: 0, viewpoint: 15, pits: 0, stand: 0, startline: 0, lighthouse: 8, turbine: 5, harbour: 0, warehouse: 16 },
   roadside: null, under: { bush: 0.35, fern: 0.25, reed: 0.3 }, mudTint: [0.24, 0.18, 0.12], windDir: [0.9, 0.3], dustiness: 0.8,
   dust: { [SURFACE.DIRT]: [0.5, 0.4, 0.29], [SURFACE.GRAVEL]: [0.52, 0.45, 0.37], [SURFACE.SAND]: [0.66, 0.52, 0.37], [SURFACE.ROAD]: [0.4, 0.39, 0.38], [SURFACE.GRASS]: [0.42, 0.36, 0.24], [SURFACE.MUD]: [0.24, 0.18, 0.12], [SURFACE.ROCK]: [0.5, 0.45, 0.4] },
   atmosphere: { fog: 0.00016, cover: 0.34 }, air: { fog: 0.00016, cover: 0.34, sun: 1.08, sat: 1.08, fade: 260 },
@@ -296,7 +296,7 @@ export const MERIDIAN = stretch({
     { type: 'lighthouse', name: 'Meridian Light', x: -3085, z: 1762, yaw: 0, vista: { x: -3096, z: 1762, up: 27, yaw: -1.2, sweep: 1.3, down: 0.12, near: 60 } }, { type: 'observatory', name: 'the Observatory', x: PEAK.x + 26, z: PEAK.z - 6, yaw: -Math.PI / 2, rim: [PEAK.x, PEAK.z, PEAK.r - 5], vista: { x: PEAK.x - 6, z: PEAK.z + PEAK.r - 3, up: 5, yaw: -0.25, sweep: 1.35, down: 0.16, near: 105 } }, ...VIEWS.map((v) => ({ type: 'viewpoint', name: v.name, x: viewAt(v).x, z: viewAt(v).z, yaw: viewAt(v).yaw, level: viewAt(v).road, vista: { x: viewAt(v).x + 10 * Math.sin(viewAt(v).yaw), z: viewAt(v).z + 10 * Math.cos(viewAt(v).yaw), up: 3.6, yaw: viewAt(v).yaw, sweep: 0.85, down: 0.1, near: 32 } })),
     { type: 'pits', name: 'the Raceway pits', x: PADDOCK[0] + 8, z: PADDOCK[1] + 20, yaw: -Math.PI / 2 }, { type: 'startline', x: 2815, z: 1480, yaw: 0 }, { type: 'stand', x: 2786, z: 1500, yaw: Math.PI / 2 }, { type: 'stand', x: 2786, z: 1440, yaw: Math.PI / 2 }, { type: 'stand', x: 2146, z: 1800, yaw: Math.PI / 2 }, { type: 'lookout', name: 'Summit View', x: -626, z: -1262, yaw: 2.9, vista: { x: -622, z: -1240, up: 7, yaw: 0.05, sweep: 0.9, down: 0.12, near: 40 } }, { type: 'mast', name: 'the Cape mast', x: -2600, z: 1700, yaw: 0 },
     { type: 'warehouse', x: -1905, z: 1120, yaw: 0.1 }, { type: 'warehouse', x: -1850, z: 1118, yaw: 0.1 },
-    ...[[3560, -420], [3640, -180], [3560, 60], [3650, 900], [3570, 1130], [3480, 1400], [3620, -700]].map(([x, z], i) => ({ type: 'turbine', x, z, yaw: -1.2 + 0.05 * i })),
+    ...[[3560, -420], [3667, -177], [3560, 60], [3650, 900], [3570, 1130], [3489, 1409], [3620, -700]].map(([x, z], i) => ({ type: 'turbine', x, z, yaw: -1.2 + 0.05 * i })),
   ],
   beacons: [
     { id: 0, name: 'Bay Bridge', x: -2338, z: -34 }, { id: 1, name: 'Meridian Light', x: -3036, z: 1746 }, { id: 2, name: 'Summit View', x: -644, z: -1272 }, { id: 3, name: 'The Observatory', x: PEAK.x + 30, z: PEAK.z + 40 }, { id: 4, name: 'Halden Arch', x: 612, z: -842 },

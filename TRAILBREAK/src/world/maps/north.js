@@ -108,7 +108,8 @@ const borliTint = (x, z, layer, h, c) => {
 export const BORLI_ROUTES = {
   'North Coast Highway': { via: [[-910, -760], [-600, -640], [-300, -540], [0, -570], [400, -560], [910, -510]], kind: 'road', width: 3.8, lanes: 2, grade: 0.07, smooth: 30, cut: 6, shoulder: 8, level: true, extend: [8, 8] },
   'Borli Lane': { via: [[-150, -545], [-110, -260], [-80, 60], [20, 350], [150, 640]], kind: 'road', width: 3.0, grade: 0.1, cut: 4, shoulder: 5 },
-  'Supegaon Lake Track': { via: [[-80, 60], [330, 120], [380, -200], [330, -430]], kind: 'trail', width: 2.2 },
+  'Supegaon Lake Track': { via: [[-80, 60], [330, 120], [380, -200], [330, -430], [352, -556, 'North Coast Highway']], kind: 'trail', width: 2.2 },
+  'Borli Ridge Track': { via: [[-80, 60, 'Borli Lane'], [-290, 60], [-460, 62], [-545, 115], [-640, 120]], kind: 'trail', width: 2.3, grade: 0.34, routeGrade: 0.34 },
 };
 
 export const BORLI = stretch({
@@ -120,8 +121,11 @@ export const BORLI = stretch({
   landmarks: [
     { type: 'chaistall', x: -160, z: -95, yaw: -Math.PI / 2 },
     { type: 'busstop', x: -165, z: -520, yaw: 0 },
+    // (the hamlet at the lane's end)
+    { type: 'house', x: 168, z: 628, yaw: -1.3 }, { type: 'house', x: 134, z: 652, yaw: 1.7 }, { type: 'house', x: 172, z: 664, yaw: -1.8 }, { type: 'house', x: 126, z: 682, yaw: 1.2 }, { type: 'chaistall', x: 157, z: 652, yaw: -1.6 },
+    { type: 'lookout', name: 'Borli Ridge', x: -652, z: 128, yaw: 1.5 },
   ],
-  beacons: [{ id: 0, name: 'Supegaon Lake', x: 360, z: 110 }, { id: 1, name: 'Borli Ridge', x: -640, z: 120 }],
+  beacons: [{ id: 0, name: 'Supegaon Lake', x: 360, z: 110 }, { id: 1, name: 'Borli Ridge', x: -640, z: 120 }, { id: 2, name: 'Borli Wadi', x: 146, z: 634 }],
   gen: graded([{ road: 'North Coast Highway', grade: 0.07, smooth: 40, ends: ['ground', 'ground'] }, { road: 'Borli Lane', grade: 0.1, ends: [{ road: 'North Coast Highway' }, null] }], {
     surface(x, z, h, sl, s) {
       if (s === SURFACE.ROCK) return s;
@@ -182,7 +186,7 @@ export const TABLE_ROUTES = {
 
 export const TABLELAND = stretch({
   id: 'tableland', deepBogs: [{ soft: 2.3, name: 'Table Land Mire' }], name: 'Table Land', short: 'Table Land', seed: TABLE_SEED, half: HALF, mudFields: 4, rockFields: 2.5, mudTracks: 0.5, wornTracks: true, rockRelief: true, looseRocks: 5,
-  station: { x: 140, z: -470, name: 'Devkund Dhaba' }, spawn: { x: 160, z: -455, yaw: Math.PI / 2 }, dealer: 'Konkan Motors',
+  station: { x: 140, z: -470, name: 'Devkund Dhaba' }, spawn: { x: 162, z: -461, yaw: Math.PI / 2 }, dealer: 'Konkan Motors',
   load: () => COAST.load(), baseHeight: tableGround, roughOf: (h) => clamp((h - 40) / 200, 0.2, 0.8),
   ...TROPICAL, farWoods: 0.4,
   trails: trailsOf('tableland', TABLE_ROUTES),
@@ -239,7 +243,7 @@ function turbines() {
 export const WIND_ROUTES = {
   'North Coast Highway': { via: [[-910, -520], [-400, -470], [0, -440], [400, -480], [910, -520]], kind: 'road', width: 3.8, lanes: 2, grade: 0.07, smooth: 30, cut: 6, shoulder: 8, level: true, extend: [8, 8] },
   'Turbine Track': { via: [[300, -465], [420, 0], [400, 230], [640, 590], [880, 820]], kind: 'trail', width: 2.6, grade: 0.22 },
-  'West Ridge Track': { via: [[-600, -485], [-640, 100], [-760, 560], [-560, 650], [-330, 690]], kind: 'trail', width: 2.4, grade: 0.24 },
+  'West Ridge Track': { via: [[-598, -432, 'North Coast Highway'], [-640, 100], [-760, 560], [-560, 650], [-330, 690]], kind: 'trail', width: 2.4, grade: 0.24 },
 };
 
 export const WINDFARM = stretch({
@@ -248,7 +252,7 @@ export const WINDFARM = stretch({
   load: () => COAST.load(), baseHeight: windGround, roughOf: (h) => clamp((h - 40) / 220, 0.2, 0.8),
   ...TROPICAL, farWoods: 0.35,
   trails: trailsOf('windfarm', WIND_ROUTES),
-  landmarks: [...turbines(), { type: 'garage', x: 330, z: -535, yaw: 0 }],
+  landmarks: [...turbines(), { type: 'garage', x: 330, z: -535, yaw: 0 }, { type: 'lookout', name: 'West Ridge End', x: -318, z: 700, yaw: 0.6 }, { type: 'lookout', name: 'Chalkewadi End', x: 890, z: 834, yaw: 2.4 }],
   beacons: [{ id: 0, name: 'Chalkewadi Ridge', x: 700, z: 640 }, { id: 1, name: 'West Ridge', x: -520, z: 610 }],
   races: [
     { id: 'turbineridge', kind: 'rally', name: 'Turbine Ridge', desc: 'From the gate up the windfarm track onto Chalkewadi\'s bare crest, and along it under the turning blades.',

@@ -52,7 +52,7 @@ export const WHITEHORN_ROUTES = {
   'Glacier Road': track([[160, 470, 'Whitehorn Pass'], [-40, 450], [-200, 430], [-330, 330], [-372, 190], [-378, 40], [-330, -120], [-256, -262], [-170, -356]], { bank: 0.45, width: 3.4, wander: 2, routeGrade: 0.19, grade: 0.13, cut: 10, shoulder: 10 }),
   'Blue Wall': climb([[-300, 470], [-318, 410], [-330, 362], [-350, 300], [-372, 190, 'Glacier Road']], { width: 2.8, natural: false, grade: 0.3, cut: 9, shoulder: 9, smooth: 6 }),
   'Wall Foot Track': track([[-200, 430, 'Glacier Road'], [-240, 500], [-300, 470]], { bank: 0.22, wander: 2 }),
-  'Crevasse Field': climb([[-470, 60], [-430, 44], [-380, 34], [-330, 14], [-280, 2], [-226, -20], [-150, -30], [-60, 0]], { width: 2.4, natural: false, grade: 0.3, cut: 6, shoulder: 6, smooth: 4 }),
+  'Crevasse Field': climb([[-378, 40, 'Glacier Road'], [-330, 14], [-280, 2], [-226, -20], [-150, -30], [-60, 0]], { width: 2.4, natural: false, grade: 0.3, cut: 6, shoulder: 6, smooth: 4 }),
   'Hut Track': track([[-60, 0, 'Crevasse Field'], [-30, 110], [70, 175], [HUT.x + 6, HUT.z + 34, 'Whitehorn Pass']], { bank: 0.22, wander: 0, routeGrade: 0.2, grade: 0.22, cut: 4 }),
   'Summit Ridge': track([[540, 20, 'Whitehorn Pass'], [SECOND.x + 10, SECOND.z + 8], [340, -396], [180, -430], [TOP.x + 8, TOP.z + 4]], { bank: 0.2, width: 2.3, wander: 1, routeGrade: 0.21, grade: 0.27, cut: 5 }),
   'Summit Drop': track([[TOP.x + 8, TOP.z + 4], [-170, -356, 'Glacier Road']], { width: 2.6, wander: 1, routeGrade: 0.27, grade: 0.32, cut: 5, bank: 0.3 }),
@@ -93,7 +93,7 @@ export const WHITEHORN = stretch({
   landmarks: [
     { type: 'station', x: HUT.x, z: HUT.z, yaw: 0, sign: 'WHITEHORN HUT' }, { type: 'garage', x: HUT.x - 28, z: HUT.z + 2, yaw: 0 }, { type: 'cabin', x: HUT.x + 34, z: HUT.z - 14, yaw: -0.6 },
     { type: 'flag', x: HUT.x + 14, z: HUT.z + 8, yaw: 0 }, { type: 'logs', x: HUT.x - 50, z: HUT.z + 14, yaw: 0.8 },
-    { type: 'mast', name: 'Whitehorn Top', x: TOP.x - 8, z: TOP.z - 12, yaw: 0.4 }, { type: 'lookout', name: 'East Horn', x: SECOND.x + 14, z: SECOND.z - 12, yaw: 2.4 },
+    { type: 'mast', name: 'Whitehorn Top', x: TOP.x - 8, z: TOP.z - 12, yaw: 0.4 }, { type: 'lookout', name: 'East Horn', x: SECOND.x + 2, z: SECOND.z - 16, yaw: 2.4 }, { type: 'lookout', name: 'the Head of the Pass', x: 849, z: -426, yaw: 0.7 },
   ],
   beacons: [
     { id: 0, name: 'Whitehorn Top', x: TOP.x + 4, z: TOP.z + 6 }, { id: 1, name: 'East Horn', x: SECOND.x + 6, z: SECOND.z + 6 }, { id: 2, name: 'Blue Wall', x: -332, z: 354 }, { id: 3, name: 'Mid Glacier', x: -376, z: 60 },

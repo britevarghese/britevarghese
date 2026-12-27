@@ -59,6 +59,9 @@ export const norbuGround = (x, z) => {
     h = Math.max(h, face);
     if (back) { const e = inTso(x, z); if (e < 1.6) h = lerp(h, TSO_Y + 5 * smoothstep(1, 1.6, e), smoothstep(1.6, 1.05, e)); }
     h -= 5 * slide(x, z) * smoothstep(0.1, 0.6, slide(x, z));
+    // (where the ridge comes down onto the head of the stream: up from its bed as a rock face, not in one step of a hundred and seventy metres, a wall
+    // as straight as a dam's all along its line)
+    h = lerp(h, Math.min(h, L + 5 + 1.55 * Math.max(0, d - 14) + 10 * (rough - 0.4) * smoothstep(14, 60, d)), smoothstep(S0 + 430, S0 + 250, s));
   } else h = h < 420 ? h : 420 + (h - 420) * 0.75 + 30 * (rough - 0.4) * smoothstep(420, 520, h);
   h += rim(x, z, { west: 150, east: 90, north: 130, south: 0 }, 820) * (0.6 + 0.7 * rough) * smoothstep(60, 200, d);
   // (past the map: the great ones, white the year round)

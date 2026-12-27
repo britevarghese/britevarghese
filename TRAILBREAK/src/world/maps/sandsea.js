@@ -81,7 +81,7 @@ export const SANDSEA = stretch({
   landmarks: [
     { type: 'station', x: CAMP.x, z: CAMP.z, yaw: 0, sign: 'LAST WELL' }, { type: 'garage', x: CAMP.x - 34, z: CAMP.z + 4, yaw: 0 }, { type: 'cabin', x: CAMP.x + 34, z: CAMP.z - 16, yaw: -0.5 }, { type: 'cabin', x: CAMP.x + 52, z: CAMP.z + 6, yaw: -1.3 },
     { type: 'tent', x: CAMP.x - 14, z: CAMP.z + 66, yaw: 2.9 }, { type: 'tent', x: CAMP.x + 14, z: CAMP.z + 74, yaw: 3.3 }, { type: 'well', name: 'the well', x: CAMP.x - 34, z: CAMP.z + 52, yaw: 0 }, { type: 'flag', x: CAMP.x + 15, z: CAMP.z + 9, yaw: 0 },
-    { type: 'cabin', name: 'the Old Well', x: RUIN.x + 14, z: RUIN.z - 14, yaw: 0.6, ruin: true }, { type: 'cabin', x: RUIN.x - 14, z: RUIN.z - 24, yaw: 0.2, ruin: true }, { type: 'cabin', x: RUIN.x + 34, z: RUIN.z + 8, yaw: 1.2, ruin: true }, { type: 'well', x: RUIN.x - 8, z: RUIN.z + 2, yaw: 0 },
+    { type: 'cabin', name: 'the Old Well', x: RUIN.x + 14, z: RUIN.z - 14, yaw: 0.6, ruin: true }, { type: 'cabin', x: RUIN.x - 14, z: RUIN.z - 24, yaw: 0.2, ruin: true }, { type: 'cabin', x: RUIN.x + 34, z: RUIN.z + 8, yaw: 1.2, ruin: true }, { type: 'well', x: RUIN.x + 1, z: RUIN.z + 2, yaw: 0 },
     { type: 'tent', x: 836, z: 372, yaw: 0.4 }, { type: 'tent', x: 858, z: 356, yaw: 0.9 },
   ],
   beacons: [

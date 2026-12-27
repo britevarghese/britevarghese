@@ -324,7 +324,7 @@ function ghatRiverOut() {
 
 /** The Konkan Ghat: from the Kashid ghat at the coast's edge to the pass into Kerala. */
 export const GHAT = {
-  id: 'ghat', name: 'Konkan Ghat', short: 'Ghat',
+  id: 'ghat', name: 'Konkan Ghat', short: 'Ghat', ease: [['Kundalika South', 770, 899, 6]],
   seed: GHAT_SEED, station: { x: -150, z: 64, name: 'Ghat Dhaba' }, spawn: { x: -130, z: 80, yaw: Math.PI / 2 }, dealer: 'Konkan Motors',
   half: 1024, res: 1, coarse: 4, waterRes: 2, farWoods: 0.9,
   load: () => COAST.load(), baseHeight: ghatGround, roughOf: (h) => clamp((h - 40) / 200, 0.2, 0.8),
@@ -380,7 +380,7 @@ export const passGround = (x, z) => {
  * pass road below the hut, whose bank is too steep to drive.) */
 export const PASS = {
   id: 'pass', name: 'Ashwood Pass', short: 'Pass',
-  seed: PASS_SEED, station: { x: 110, z: -60, name: 'Pass Hut' }, spawn: { x: 50, z: -56, yaw: 2.91 }, dealer: 'Ashwood 4x4 Sales',
+  seed: PASS_SEED, station: { x: 60, z: -58, name: 'Pass Hut' }, spawn: { x: 50, z: -56, yaw: 2.91 }, dealer: 'Ashwood 4x4 Sales',
   half: 1024, res: 1, coarse: 4, waterRes: 2, farWoods: 0.6,
   // (its woods thinner than Ashwood's, open alpine meadow between them; fields of mud on its trail)
   woods: 0.55, mudFields: 4, deepBogs: [{ soft: 2.3, name: 'Pass Hut Slough' }], rockFields: 3, mudTracks: 0.5, wornTracks: true, rockRelief: true, looseRocks: 5,
@@ -398,7 +398,7 @@ export const PASS = {
     ...trailsOf('pass', PASS_SPURS),
   ],
   beacons: [{ id: 0, name: 'Ashwood Pass', x: 30, z: 40 }, { id: 1, name: 'Cairn Ridge', x: -405, z: -60 }],
-  landmarks: [{ type: 'cabin', x: 128, z: -72, yaw: 1.3 }, { type: 'flag', x: 96, z: -30, yaw: 0 }],
+  landmarks: [{ type: 'cabin', x: 67, z: -65, yaw: -1.45, level: [53, -62] }, { type: 'flag', x: 63, z: -56, yaw: 0, level: [54, -56] }],
   events: [], modes: null,
   races: [
     { id: 'passclimb', kind: 'rally', name: 'Ashwood Pass Climb', desc: 'From the floor of Ashwood Valley up the pass road to the saddle, two hundred metres higher.',

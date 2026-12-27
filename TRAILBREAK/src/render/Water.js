@@ -230,6 +230,9 @@ export class Water {
     const puddles = d.puddles.filter((p) => p.level !== undefined);
     // a puddle's surface drawn on out past its basin's rim (the ground hides it beyond its shore): drawn only over the
     // grid points that have its water it was a square, its sides cut straight across the water a cell inside the shore
+    // (the ground as it lies, without the ruts and holes worn in it since: taken with them, a puddle's edge beside a rut hung down into it, a pale sheet
+    // on a slant)
+    const lie = world.terrainBase ? (x, z) => Math.max(world.terrain(x, z), world.terrainBase(x, z)) : (x, z) => world.terrain(x, z);
     const out = new Map();
     for (const p of puddles) {
       const R = p.r + 1.5 * res, i0 = Math.ceil((p.x - R - O) / res), i1 = Math.floor((p.x + R - O) / res), k0 = Math.ceil((p.z - R - O) / res), k1 = Math.floor((p.z + R - O) / res);
@@ -237,7 +240,7 @@ export class Water {
         // (and where the ground past the rim falls away again, as in a bog's dish, down under it: level, it stood out over
         // the lower ground as a flat sheet with straight sides)
         const x = O + i * res, z = O + k * res;
-        if (W[k * N + i] <= -1e8 && Math.hypot(x - p.x, z - p.z) <= R) out.set(k * N + i, Math.min(p.level, world.terrain(x, z) - 0.12));
+        if (W[k * N + i] <= -1e8 && Math.hypot(x - p.x, z - p.z) <= R) out.set(k * N + i, Math.min(p.level, lie(x, z) - 0.12));
       }
     }
     // any other water's edge the same way: where the last of its grid points still stands in water, the next one out, under the ground there
@@ -246,7 +249,7 @@ export class Water {
       const j = k * N + i; if (W[j] <= -1e8 || W[j] === SL) continue; const x = O + i * res, z = O + k * res; let deep = null;
       for (let q = Math.max(0, k - 1); q <= Math.min(N - 1, k + 1); q++) for (let o = Math.max(0, i - 1); o <= Math.min(N - 1, i + 1); o++) {
         const n = q * N + o; if (W[n] > -1e8) continue; deep ??= W[j] - world.terrain(x, z); if (deep < 0.02) break;
-        const l = Math.min(W[j], world.terrain(O + o * res, O + q * res) - 0.12), was = out.get(n); if (was === undefined || l > was) out.set(n, l);
+        const l = Math.min(W[j], lie(O + o * res, O + q * res) - 0.12), was = out.get(n); if (was === undefined || l > was) out.set(n, l);
       }
     }
     // (every grid point's level, the puddles' drawn out past their rims among them: looked up in a map at every point of

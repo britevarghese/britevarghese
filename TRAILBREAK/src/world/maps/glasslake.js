@@ -48,7 +48,7 @@ export const GLASS_ROUTES = {
   'Shore Road': track([[CAMP.x + 34, CAMP.z + 20], [-700, 260], [-560, 420], [-330, 500], [-60, 520], [200, 480], [420, 400], [580, 260], [650, 110], [VILLAGE.x - 30, VILLAGE.z + 26]], { bank: 0.65, width: 2.6, wander: 3, routeGrade: 0.13, cut: 2.2 }),
   'The Ring': climb(RING, { bank: 0.4, width: 4.2, smooth: 12, natural: false, grade: 0.2 }),
   'Ring Link': track([[-330, 10, 'Ice Road'], [-300, 90], [-228, 160, 'The Ring']], { bank: 0.25, width: 2.6, wander: 1 }),
-  'Pressure Ridge': climb([[-330, 10, 'Ice Road'], [-360, -60], ...BUCKLE.slice(6, -4), [410, -150], [480, -170]], { width: 2.2, smooth: 4, grade: 0.5 }),
+  'Pressure Ridge': climb([[-330, 10, 'Ice Road'], [-360, -60], ...BUCKLE.slice(6, -4), [410, -150], [480, -170], [530, -184, "Trapper's Trail"]], { width: 2.2, smooth: 4, grade: 0.5 }),
   "Trapper's Trail": track([[-640, 70, 'Ice Road'], [-690, -90], [-660, -260], [-520, -390], [-390, -430], [-200, -490], [40, -480], [210, -440], [400, -380], [520, -250], [600, -120], [VILLAGE.x - 40, VILLAGE.z - 30]], { bank: 0.22, width: 2, wander: 5, routeGrade: 0.2 }),
   'Overflow': climb([[-390, -430, "Trapper's Trail"], [-440, -440], ...OVERFLOW.slice().reverse().filter((p) => p[1] < -450 && p[1] > -850), [-500, -900], [-420, -930]], { width: 2.4, smooth: 5, natural: false, grade: 0.35 }),
   'Frostbite': track([[210, -440, "Trapper's Trail"], [FROST.x - 8, FROST.z + 8]], { bank: 0.22, width: 2.6, wander: 1, routeGrade: 0.24, grade: 0.3, cut: 4 }),
@@ -82,7 +82,7 @@ export const GLASSLAKE = stretch({
     { type: 'cabin', x: CAMP.x - 10, z: CAMP.z - 30, yaw: 1.9 }, { type: 'flag', x: CAMP.x + 14, z: CAMP.z - 14, yaw: 0 }, { type: 'logs', x: CAMP.x - 26, z: CAMP.z + 50, yaw: 0.4 },
     { type: 'cabin', name: 'the Trapper\'s', x: VILLAGE.x, z: VILLAGE.z, yaw: -1.7 }, { type: 'cabin', x: VILLAGE.x + 10, z: VILLAGE.z + 44, yaw: -1.4 }, { type: 'cabin', x: VILLAGE.x + 30, z: VILLAGE.z - 34, yaw: -2.1 }, { type: 'garage', x: VILLAGE.x + 34, z: VILLAGE.z + 8, yaw: -Math.PI / 2 },
     { type: 'lookout', name: 'Frostbite Top', x: FROST.x + 12, z: FROST.z - 10, yaw: 0.4 },
-    ...[[-250, -46, 0.4], [-222, -22, 2.1], [-262, -8, 1.2], [30, -118, 0.9], [66, -138, 2.6], [250, -98, 1.7], [286, -78, 0.2], [-120, 70, 2.9], [120, 250, 0.6]].map(([x, z, yaw]) => ({ type: 'icehut', x, z, yaw })),
+    ...[[-250, -46, 0.4], [-222, -22, 2.1], [-255, -2, 1.2], [30, -118, 0.9], [66, -138, 2.6], [250, -98, 1.7], [286, -78, 0.2], [-120, 70, 2.9], [120, 250, 0.6]].map(([x, z, yaw]) => ({ type: 'icehut', x, z, yaw })),
   ],
   beacons: [
     { id: 0, name: 'Mid Ice', x: 110, z: -84 }, { id: 1, name: 'The Ring', x: -60, z: 243 }, { id: 2, name: 'The Buckle', x: -40, z: 26 }, { id: 3, name: 'Frostbite Top', x: FROST.x - 4, z: FROST.z + 2 },

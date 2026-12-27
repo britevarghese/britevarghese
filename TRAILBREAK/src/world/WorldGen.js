@@ -221,9 +221,83 @@ const WALLS = {
   },
 };
 // how far round a building the ground is levelled for it (m)
-const PADS = { station: 11, garage: 8, mine: 10, firetower: 7, lookout: 7, cabin: 7, turbine: 7 };
+const PADS = { station: 11, garage: 8, mine: 10, firetower: 7, lookout: 7, cabin: 7, turbine: 7, mast: 4, seismo: 2.5, flag: 1.5 };
 
 // ---------------------------------------------------------------- the generator
+/** The ground between a grid's points at (x, z), as it is drawn and driven. */
+const between4 = (H, N, res, O, x, z) => {
+  const fx = Math.min(N - 1.001, Math.max(0, (x - O) / res)), fz = Math.min(N - 1.001, Math.max(0, (z - O) / res)), i = Math.floor(fx), k = Math.floor(fz), u = fx - i, v = fz - k, o = k * N + i;
+  return (H[o] * (1 - u) + H[o + 1] * u) * (1 - v) + (H[o + N] * (1 - u) + H[o + N + 1] * u) * v;
+};
+/**
+ * Each puddle no higher than the lowest place in its rim as the ground is now: a track or a bank laid across it since had left some with their water
+ * hanging out over the low side, a pale sheet on edge. One with nothing left to hold is gone.
+ */
+function settlePuddles({ H, N, RES, W, WATER_N, WATER_RES, O, puddles, NO_WATER }) {
+  const at = (x, z) => between4(H, N, RES, O, x, z);
+  for (let q = puddles.length - 1; q >= 0; q--) {
+    const p = puddles[q]; if (p.level === undefined) continue; let spill = Infinity, low = at(p.x, p.z);
+    for (let a = 0; a < 24; a++) { const c = Math.cos(a * Math.PI / 12), s = Math.sin(a * Math.PI / 12); let top = -Infinity; for (let r = 0.2; r <= 1.6; r += 0.15) { const h = at(p.x + c * p.r * r, p.z + s * p.r * r); if (r < 0.7) low = Math.min(low, h); top = Math.max(top, h); } spill = Math.min(spill, top); }
+    const level = Math.min(p.level, spill - 0.02), dry = level < low + 0.04; if (!dry && level > p.level - 0.02) continue;
+    const was = Math.fround(p.level), n = Math.ceil((p.r + 2 * WATER_RES) / WATER_RES), ci = Math.round((p.x - O) / WATER_RES), ck = Math.round((p.z - O) / WATER_RES);
+    for (let k = Math.max(0, ck - n); k <= Math.min(WATER_N - 1, ck + n); k++) for (let i = Math.max(0, ci - n); i <= Math.min(WATER_N - 1, ci + n); i++) if (Math.fround(W[k * WATER_N + i]) === was) W[k * WATER_N + i] = dry ? NO_WATER : level;
+    if (dry) puddles.splice(q, 1); else p.level = level;
+  }
+}
+/**
+ * A bank where water would stand over lower ground beside it: a pool, a bog or a pond laid at one level on land that falls away had an open side, its
+ * water a wall up to two metres high there with the dry ground at its foot. The ground just outside is brought up a hand's breadth over it and
+ * falls off outward, one in four. (Not down a hillside stream's fall, nor round what is built at the water, nor at the map's edge, which is the next one's too.)
+ */
+function holdWater({ H, N, RES, W, WATER_N, WATER_RES, O, HALF, landmarks, offTrack }) {
+  const dry = (j) => W[j] <= -1e8, at = (x, z) => between4(H, N, RES, O, x, z), bank = [];
+  for (let k = 1; k < WATER_N - 1; k++) for (let i = 1; i < WATER_N - 1; i++) {
+    const j = k * WATER_N + i; if (!dry(j)) continue; let top = -Infinity, low = Infinity;
+    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const n = j + b * WATER_N + a; if (dry(n)) continue; const l = W[n]; low = Math.min(low, l); if (l > top && l - at(O + (i + a) * WATER_RES, O + (k + b) * WATER_RES) > 0.05) top = l; }
+    if (top === -Infinity || top - low > 0.5) continue;
+    const x = O + i * WATER_RES, z = O + k * WATER_RES, need = top + 0.12 - at(x, z); if (need < 0.2 || need > 2.6 || Math.abs(x) > HALF - 16 || Math.abs(z) > HALF - 16) continue;
+    if (landmarks.some((L) => Math.abs(L.x - x) < 9 && Math.abs(L.z - z) < 9)) continue; bank.push([x, z, top + 0.12, need]);
+  }
+  if (!bank.length) return 0; const up = new Map();
+  for (const [x, z, top, need] of bank) {
+    const R = 1.5 + need * 4, c = Math.round((x - O) / RES), e = Math.round((z - O) / RES), n = Math.ceil(R / RES);
+    for (let k = e - n; k <= e + n; k++) for (let i = c - n; i <= c + n; i++) {
+      if (i < 1 || k < 1 || i > N - 2 || k > N - 2) continue; const px = O + i * RES, pz = O + k * RES, d = Math.hypot(px - x, pz - z), wet = !dry(Math.round((pz - O) / WATER_RES) * WATER_N + Math.round((px - O) / WATER_RES));
+      const h = top - Math.max(0, d - (wet ? 0.3 : 1.2)) * (wet ? 0.9 : 0.25), o = k * N + i; if (h > H[o] && h > (up.get(o) ?? -Infinity)) up.set(o, h);
+    }
+  }
+  // (a track down into the water keeps its way in)
+  for (const [o, h] of up) H[o] = lerp(H[o], h, smoothstep(-0.5, 1.5, offTrack(o))); return bank.length;
+}
+/**
+ * A step across a track's bed made a ramp (a map's `ease`: [track, x, z, r], over r m either side of there): where one track's end came down onto
+ * another's bed, or onto a river's, it stood a metre and a half over it, a drop straight down.
+ */
+function easeStep({ H, N, RES, O, tr, x, z, r }) {
+  const P = spline(tr.points, 6); let b = 0; P.forEach((p, i) => { if (hyp(p[0] - x, p[1] - z) < hyp(P[b][0] - x, P[b][1] - z)) b = i; });
+  const p = P[Math.max(0, b - 1)], q = P[Math.min(P.length - 1, b + 1)], l = hyp(q[0] - p[0], q[1] - p[1]), ux = (q[0] - p[0]) / l, uz = (q[1] - p[1]) / l;
+  const h0 = between4(H, N, RES, O, x - ux * r, z - uz * r), h1 = between4(H, N, RES, O, x + ux * r, z + uz * r), R = Math.ceil((r + 4) / RES), ci = Math.round((x - O) / RES), ck = Math.round((z - O) / RES);
+  for (let k = ck - R; k <= ck + R; k++) for (let i = ci - R; i <= ci + R; i++) {
+    const dx = O + i * RES - x, dz = O + k * RES - z, s = dx * ux + dz * uz, t = Math.abs(dx * uz - dz * ux); if (Math.abs(s) > r) continue;
+    H[k * N + i] = lerp(H[k * N + i], lerp(h0, h1, (s + r) / (2 * r)), smoothstep(tr.width + 3, tr.width + 0.8, t));
+  }
+}
+/**
+ * What grows and lies on the ground set down on it: on the ground under it, not at the height of the grid's nearest point (on a slope a metre out of the
+ * ground or down in it, on a cliff ten). seat: how each rock sits (its middle over the ground, m), null for one of a stack. A tree on the
+ * face of a cliff is taken away.
+ */
+function settle({ H, N, RES, O, trees, boulders, seat }) {
+  const at = (x, z) => between4(H, N, RES, O, x, z); let n = 0;
+  for (let i = 0; i < trees.x.length; i++) {
+    const x = trees.x[i], z = trees.z[i], a = at(x - 0.5, z), b = at(x + 0.5, z), c = at(x, z - 0.5), d = at(x, z + 0.5); if (Math.hypot(b - a, d - c) > 1.6) continue;
+    // (its foot at the lower side of the slope it stands on)
+    const y = Math.min(at(x, z), (Math.min(a, b, c, d) + at(x, z)) / 2); for (const k of ['x', 'z', 'r', 'h', 'type']) trees[k][n] = trees[k][i]; trees.y[n] = y; n++;
+  }
+  for (const k of ['x', 'y', 'z', 'r', 'h', 'type']) trees[k].length = n;
+  boulders.forEach((b, i) => { if (seat[i] !== null) b.y = at(b.x, b.z) + seat[i]; });
+}
+
 /** Generate a map's world (map: its id or definition; the default map without one). */
 export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 64 } = {}) {
   const M = map && typeof map === 'object' ? map : mapById(map);
@@ -477,6 +551,7 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
   // level across (a highway's tarmac) and crosses the river on a bridge
   const tpH = [], tpW = [], tpK = [], tpX = [], tpZ = [], tpF = [], tpP = [], tpS = [], tpL = [], tpB = [], tpR = [], tpSf = [];
   const tpA = [];                                   // (its hard shoulder, m)
+  const tpT = [];                                   // (tarred, of a country road)
   // (and whether it is on a muddy stretch of its track: M.mudTracks, with their own draws)
   const tpM = [], RT = rng(S + 347);
   // (a point every grid cell along each trail: on a big map's roads more of them than 16 bits count)
@@ -487,7 +562,7 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
   for (const [ti, tr] of M.trails.entries()) {
     const pts = trailPts[ti];
     // (a road with lanes: its width and lanes go to the renderer, for the markings)
-    trailLines.push({ name: tr.name, kind: tr.kind, points: spline(tr.points, 6), ...(tr.lanes !== undefined ? { lanes: tr.lanes, width: tr.width, ...(tr.apron ? { apron: tr.apron } : {}), ...(tr.runway ? { runway: true } : {}), ...(tr.circuit ? { circuit: true } : {}) } : {}), ...(tr.extend ? { extend: tr.extend } : {}), ...(tr.hard > 1 ? { hard: tr.hard } : {}) });
+    trailLines.push({ name: tr.name, kind: tr.kind, points: spline(tr.points, 6), ...(tr.lanes === undefined && tr.kind === 'road' && (tr.surface ?? M.roadSurface) === SURFACE.ROAD ? { tar: tr.width } : {}), ...(tr.lanes !== undefined ? { lanes: tr.lanes, width: tr.width, ...(tr.apron ? { apron: tr.apron } : {}), ...(tr.runway ? { runway: true } : {}), ...(tr.circuit ? { circuit: true } : {}) } : {}), ...(tr.extend ? { extend: tr.extend } : {}), ...(tr.hard > 1 ? { hard: tr.hard } : {}) });
     // (a road in the air, tr.viaduct: no bed of it on the ground, world/Highway.js)
     if (tr.viaduct) continue;
     // the trail's own grade: the ground along it, smoothed (a road more than a trail; a highway over a longer stretch,
@@ -602,7 +677,7 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
       tpH.push(fh[p]); tpW.push(tr.width); tpK.push(tr.kind === 'road' ? 2 : 1); tpX.push(fp[p][0]); tpZ.push(fp[p][1]); tpF.push(tr.ford);
       tpS.push(shoulder); tpL.push(tr.level ? 1 : 0.97); tpB.push(!!tr.bridge);
       // (a road's surface: the map's, or its own: tr.surface)
-      tpR.push(tr.surface ?? M.roadSurface ?? SURFACE.GRAVEL); tpSf.push(tr.surface !== undefined); tpM.push(0); tpP.push(tr.bank || 0); tpA.push(tr.apron || 0);
+      tpR.push(tr.surface ?? M.roadSurface ?? SURFACE.GRAVEL); tpSf.push(tr.surface !== undefined); tpM.push(0); tpP.push(tr.bank || 0); tpA.push(tr.apron || 0); tpT.push(!M.highway && tr.kind === 'road' && tr.lanes !== 0 && (tr.surface ?? M.roadSurface) === SURFACE.ROAD);
     }
     const Rr = Math.ceil((tr.width + shoulder) / RES);
     for (let p = 0; p < fp.length; p++) {
@@ -937,7 +1012,8 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
       if (kept !== undefined) s = kept;
       else if (tpP[tI[idx]] && td >= tw * 0.95 && td < tw + 4) s = SURFACE.SNOW;
       // (a hard shoulder, tr.apron: tarmac past its edge lines)
-      else if (td < tw * 0.95 || (M.highway && tpA[tI[idx]] && td < tw + tpA[tI[idx]] + 0.9)) s = trailK(idx) === 2 || tpSf[tI[idx]] ? tpR[tI[idx]] : s === SURFACE.SNOW ? SURFACE.GRAVEL : (s === SURFACE.MUD ? SURFACE.MUD : s === SURFACE.ROCK && (sl > 0.5 || G.bedrock?.(x, z)) ? SURFACE.ROCK : SURFACE.DIRT);
+      // (and a tarred road's laid a little past its edge, so that the ground's own torn edge is out under the shoulder render/RoadWear.js paints, not in over its lines)
+      else if (td < tw * 0.95 || (M.highway && tpA[tI[idx]] && td < tw + tpA[tI[idx]] + 0.9) || (tpT[tI[idx]] && td < tw + 0.35 + RES * 0.35)) s = trailK(idx) === 2 || tpSf[tI[idx]] ? tpR[tI[idx]] : s === SURFACE.SNOW ? SURFACE.GRAVEL : (s === SURFACE.MUD ? SURFACE.MUD : s === SURFACE.ROCK && (sl > 0.5 || G.bedrock?.(x, z)) ? SURFACE.ROCK : SURFACE.DIRT);
       else if (td < tw + 1.6 && (s === SURFACE.GRASS || s === M.vergeOf) && vnoise(x / 3, z / 3, S + 78) > 0.4) s = SURFACE.DIRT;
       // (a muddy stretch: a track and its verges mud, a road's verges)
       if (td < tw + 3 && tpM[tI[idx]] && s !== SURFACE.RIVERBED && s !== SURFACE.SNOW && s !== SURFACE.ICE && s !== SURFACE.ROAD) {
@@ -1273,6 +1349,27 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
       }
     }
   }
+
+  // ---- the last of the ground, now that all is set out on it (so that nothing is set out differently for it), and everything set down on that
+  // (how high each rock sits over the grid's point by it, as it was set: kept)
+  const seat = boulders.map((b) => (b.block === undefined && b.pillar === undefined ? b.y - hAt(b.x, b.z) : null));
+  // (how far off a track's bed the ground is, m: none of this raises a step beside one, or in it)
+  ctx.offTrack = (idx) => (tD[idx] === 255 ? 25 : trailD(idx) - trailW(idx));
+  // (a tarred road whole where a gravel one or a track comes onto it: that one's surface was laid across half of it)
+  for (let p = 0; p < tpX.length; p++) {
+    if (!tpT[p]) continue; const r = tpW[p] + 0.35 + RES * 0.35, n = Math.ceil(r / RES), ci = Math.round((tpX[p] - GRID_ORIGIN) / RES), ck = Math.round((tpZ[p] - GRID_ORIGIN) / RES);
+    for (let k = Math.max(0, ck - n); k <= Math.min(N - 1, ck + n); k++) for (let i = Math.max(0, ci - n); i <= Math.min(N - 1, ci + n); i++) if (hyp(GRID_ORIGIN + i * RES - tpX[p], GRID_ORIGIN + k * RES - tpZ[p]) < r) surf[k * N + i] = SURFACE.ROAD;
+  }
+  G.last?.(ctx);
+  settlePuddles({ H, N, RES, W, WATER_N, WATER_RES, O: GRID_ORIGIN, puddles, NO_WATER });
+  if (!M.tide) holdWater({ H, N, RES, W, WATER_N, WATER_RES, O: GRID_ORIGIN, HALF, landmarks, offTrack: ctx.offTrack });
+  for (const [name, x, z, r] of M.ease || []) easeStep({ H, N, RES, O: GRID_ORIGIN, tr: M.trails.find((t) => t.name === name), x, z, r });
+  // (no loose stone on a made road)
+  const road = (b) => { const o = cellOf(b.x, b.z); return surf[o] === SURFACE.ROAD || tD[o] !== 255 && tpK[tI[o]] === 2 && trailD(o) < trailW(o) + b.rx * 0.6; };
+  // (nor one stuck to the face of a cliff: it lies at its foot or not at all)
+  const sheer = (b) => { const r = Math.max(0.8, b.rx), at = (x, z) => between4(H, N, RES, GRID_ORIGIN, x, z); return Math.hypot(at(b.x + r, b.z) - at(b.x - r, b.z), at(b.x, b.z + r) - at(b.x, b.z - r)) / (2 * r) > 1.15; };
+  for (let i = boulders.length - 1; i >= 0; i--) if (seat[i] !== null && (road(boulders[i]) || sheer(boulders[i]))) { boulders.splice(i, 1); seat.splice(i, 1); }
+  settle({ H, N, RES, O: GRID_ORIGIN, trees, boulders, seat });
 
   // ---- beacons, building colliders (rows of posts along the walls)
   const beacons = BEACONS.map((b) => ({ ...b, y: hAt(b.x, b.z) }));

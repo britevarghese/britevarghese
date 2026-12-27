@@ -55,6 +55,8 @@ export const NGURUMO_ROUTES = {
   'Camp Road': track([[-1024, 640], [-900, 610], [-770, 540], C0], { width: 2.8, routeGrade: 0.1, extend: [8, 0] }),
   'Plains Road': track([[...C0, 'Camp Road'], [-500, 390], [-400, 330], [-240, 160], [-100, 60], [110, 0], [280, 70], [450, 40], [570, -30], [720, -40], [860, -160]], { width: 2.6, wander: 3, routeGrade: 0.14, ford: 0.4 }),
   'Simba Track': track([[-100, 60, 'Plains Road'], [-120, -90], [-20, -270], [100, -380], [180, -384], [268, -380], [350, -428], [420, -500], [470, -400], [430, -270], [470, -130], [570, -30, 'Plains Road']], { width: 2.2, wander: 3, routeGrade: 0.24, ford: 0.4 }),
+  // (out of the river again where its run ends, and round to the camp)
+  'Korongo Way Out': track([[-167, 794, 'The Korongo'], [-300, 770], [-420, 690], [-520, 600], [...C0, 'Camp Road']], { width: 2.4, wander: 3, routeGrade: 0.2 }),
   'The Crossing': track([[...C0, 'Camp Road'], [-480, 540], [-330, 500], [-160, 430], [-10, 420], [130, 440], [260, 520]], { width: 2.4, wander: 3, routeGrade: 0.18, ford: 0.4 }),
   'Black Cotton': track([[260, 520, 'The Crossing'], [390, 580], [500, 680], [640, 740], [780, 700], [800, 560], [700, 440], [560, 340], [480, 180], [450, 40, 'Plains Road']], { width: 2.4, wander: 4, routeGrade: 0.2 }),
   'Fever Road': track([[-400, 330, 'Plains Road'], [-440, 230], [-390, 130], [-300, 120], [-220, 210], [-250, 330], [-330, 500, 'The Crossing']], { width: 2.1, wander: 4, routeGrade: 0.2 }),
@@ -98,7 +100,7 @@ export const NGURUMO = stretch({
   landmarks: [
     { type: 'station', x: CAMP.x, z: CAMP.z, yaw: 0, sign: 'NGURUMO CAMP' }, { type: 'garage', x: CAMP.x - 34, z: CAMP.z - 2, yaw: 0 }, { type: 'cabin', x: CAMP.x + 30, z: CAMP.z - 16, yaw: -0.5 }, { type: 'cabin', x: CAMP.x + 34, z: CAMP.z - 36, yaw: -0.4 }, { type: 'cabin', x: CAMP.x + 14, z: CAMP.z - 27, yaw: -0.1 }, { type: 'flag', x: CAMP.x + 16, z: CAMP.z + 10, yaw: 0 },
     { type: 'windpump', name: 'the windpump', x: -270, z: 296, yaw: 0.4 }, { type: 'windpump', name: 'East Pump', x: 690, z: -78, yaw: -0.8 }, { type: 'boma', name: 'the manyatta', x: -806, z: 64, yaw: 1.4 }, { type: 'hide', name: 'the Hide', x: -296, z: 158, yaw: 0.35 },
-    { type: 'lookout', name: 'Simba Kopje', x: SIMBA[0] + 4, z: SIMBA[1] - 6, yaw: 0.4 }, { type: 'mast', name: 'the Escarpment mast', x: 276, z: -858, yaw: 0.2 }, { type: 'cabin', name: "the rangers' post", x: 880, z: -140, yaw: -1.2 },
+    { type: 'lookout', name: 'Simba Kopje', x: SIMBA[0] + 4, z: SIMBA[1] - 6, yaw: 0.4 }, { type: 'mast', name: 'the Escarpment mast', x: 274, z: -873, yaw: 0.2 }, { type: 'cabin', name: "the rangers' post", x: 880, z: -140, yaw: -1.2 },
   ],
   beacons: [
     { id: 0, name: 'The Waterhole', x: -258, z: 252 }, { id: 1, name: 'Simba Kopje', x: SIMBA[0] - 48, z: SIMBA[1] + 56 }, { id: 2, name: 'The Crossing', x: 30, z: 424 }, { id: 3, name: 'Black Cotton', x: 640, z: 716 },

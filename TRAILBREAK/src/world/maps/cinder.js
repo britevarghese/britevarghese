@@ -109,6 +109,7 @@ const tint = (x, z, layer, h, c) => {
 };
 
 export const CINDER = stretch({
+  ease: [['Little Sister', -255, -606, 6], ['Little Sister', -232, -624, 6]],
   ...WILD, id: 'cinder', name: 'Cinderback', short: 'Cinderback', seed: SEED, res: 1, ground: 'volcano', trees: 'granite', young: null, build: 'field',
   blurb: 'A live volcano: a cone of ash that runs away under the tyres, a lake of lava in the top, and a river of it to cross.',
   // (metres above the sea at y = 0: it stands on high ground, its rim at 2,300)
@@ -117,7 +118,7 @@ export const CINDER = stretch({
   sward: () => 0.34, sheer: 13, baseHeight: cinderGround, roughOf: () => 0.16, tint, tintRange: 6.4, rockTint: true, loose: SURFACE.SAND, powder, trodden: 0.7, yard: 0.15, runs: 3.4, lava: LAVA,
   farWoods: 0, trailWoods: false, bareTracks: true, under: null, litter: [0, 0, 0.1], farLand: [0.1, 0.095, 0.09], farGround: { low: 'sand', steep: 0.55 }, windDir: [0.8, 0.6],
   crossings: true, mudTracks: 0, puddles: 0, mudFields: 0, rockRelief: true, tors: 0, talus: 0.6, looseRocks: 6, rockFields: 1.2, dustiness: 1.5,
-  pads: { ...WILD.pads, mast: 4, seismo: 0 },
+  pads: { ...WILD.pads, mast: 4 },
   atmosphere: { fog: 0.0005, cover: 0.5 }, air: { fog: 0.0005, cover: 0.5, sun: 1.0, sat: 1.02, fade: 230 },
   roadside: { ...WILD.roadside, markers: 80, gauges: false }, mudTint: [0.2, 0.18, 0.17],
   dust: { ...WILD.dust, [SURFACE.SAND]: [0.16, 0.15, 0.15], [SURFACE.DIRT]: [0.2, 0.18, 0.17], [SURFACE.GRAVEL]: [0.2, 0.18, 0.17], [SURFACE.ROCK]: [0.22, 0.2, 0.19], [SURFACE.GRASS]: [0.22, 0.21, 0.16], [SURFACE.MUD]: [0.3, 0.28, 0.25] },
@@ -127,7 +128,7 @@ export const CINDER = stretch({
   trails: trailsOf('cinder', CINDER_ROUTES),
   landmarks: [
     { type: 'station', x: HUT.x, z: HUT.z, yaw: 0, sign: 'CINDERBACK STATION' }, { type: 'garage', x: HUT.x - 34, z: HUT.z + 2, yaw: 0 }, { type: 'cabin', x: HUT.x - 26, z: HUT.z - 26, yaw: 0.4 }, { type: 'cabin', x: HUT.x + 26, z: HUT.z - 22, yaw: -0.3 }, { type: 'flag', x: HUT.x + 15, z: HUT.z + 9, yaw: 0 },
-    { type: 'mast', name: 'the West Rim mast', x: CONE.x - 133, z: CONE.z + 6, yaw: 0.3 }, { type: 'seismo', x: -276, z: 474, yaw: 0.4 }, { type: 'seismo', x: 500, z: 520, yaw: 1 }, { type: 'seismo', x: -560, z: -420, yaw: 2 }, { type: 'seismo', x: 566, z: -520, yaw: 0 }, { type: 'cabin', name: 'the North Hut', x: 40, z: -742, yaw: 0.1 },
+    { type: 'mast', name: 'the West Rim mast', x: CONE.x - 133, z: CONE.z + 6, yaw: 0.3 }, { type: 'seismo', x: -276, z: 474, yaw: 0.4 }, { type: 'seismo', x: 500, z: 520, yaw: 1 }, { type: 'seismo', x: -589, z: -457, yaw: 2 }, { type: 'seismo', x: 570, z: -509, yaw: 0 }, { type: 'seismo', name: 'the Breach', x: 203, z: -121, yaw: 0.8 }, { type: 'cabin', name: 'the North Hut', x: 40, z: -742, yaw: 0.1 },
   ],
   beacons: [
     { id: 0, name: 'The Rim', x: CONE.x - 118, z: CONE.z - 52 }, { id: 1, name: 'The Breach', x: CONE.x + 90, z: CONE.z - 92 }, { id: 2, name: 'The Rift', x: 20, z: 556 }, { id: 3, name: 'The Clinkers', x: -596, z: 52 },

@@ -727,9 +727,14 @@ if (ign(gl_FragCoord.xy) < 1.0 - vFade) discard;
 // and sky in the other keeps the leaf's colour, at half its cover; picking one or the other pixel by pixel left the
 // crowns dotted wherever the two differ)
 float vLow = floor(vView), vW = vView - vLow;
-vec2 uvA = vec2(vMapUv.x, (vLow + vMapUv.y) / ${VIEWS.toFixed(1)}), uvB = vec2(vMapUv.x, (mod(vLow + 1.0, ${VIEWS.toFixed(1)}) + vMapUv.y) / ${VIEWS.toFixed(1)});`)
+// (never read past the picture's own edges: shrunk, each runs into the next one's in the sheet, and over a far spruce's tip hung the skirts of
+// the one above it there, a dark dash in the sky over every treetop. shrunk: one pixel of its small copy, as a share of its height; a
+// picture is twice as tall as wide)
+float shrunk = max(max(fwidth(vLeafP.z) * 0.25, fwidth(vMapUv.y)), 1e-5), upIt = clamp(vMapUv.y, min(0.5, shrunk), max(0.5, 1.0 - shrunk));
+vec2 uvA = vec2(vMapUv.x, (vLow + upIt) / ${VIEWS.toFixed(1)}), uvB = vec2(vMapUv.x, (mod(vLow + 1.0, ${VIEWS.toFixed(1)}) + upIt) / ${VIEWS.toFixed(1)});`)
         .replace('#include <map_fragment>', `vec4 tA = texture2D(map, uvA), tB = texture2D(map, uvB);
 float wA = tA.a * (1.0 - vW), wB = tB.a * vW;
+float inside = clamp(((1.0 - abs(vLeafP.z)) * 0.5 / (2.0 * shrunk) - 0.5) * 2.0, 0.0, 1.0); wA *= inside; wB *= inside;
 diffuseColor *= vec4((tA.rgb * wA + tB.rgb * wB) / max(wA + wB, 1e-4), wA + wB);`)
         .replace('#include <color_fragment>', `#include <color_fragment>
 diffuseColor.rgb *= vTint;
@@ -749,7 +754,10 @@ if (leaf > 0.0) {
   diffuseColor.rgb *= mix(1.0, mix(0.45 + 0.95 * ln(q0 + 41.7), 0.9, 0.6 * even), leaf);
 }`)
         // (as much of the pixel as the leaves cover, not all or none of it)
-        .replace('#include <alphatest_fragment>', `diffuseColor.a = smoothstep(0.18, 0.72, diffuseColor.a);
+        .replace('#include <alphatest_fragment>', `// (a trunk thinner than a pixel of its picture is kept, faint as it gets, and no wider than it is while it is thicker: cut off where the leaves
+// are, an acacia's was gone at eighty metres and its crown hung in the air)
+float slim = min(0.3, 0.0048 / shrunk);
+diffuseColor.a = smoothstep(mix(slim * 0.9, 0.18, leaf), mix(slim * 1.8, 0.72, leaf), diffuseColor.a);
 if (diffuseColor.a < 0.12) discard;`)
         .replace('#include <normal_fragment_begin>', `
 vec3 nT = normalize((nA.xyz * 2.0 - 1.0) * wA + (nB.xyz * 2.0 - 1.0) * wB + vec3(0.0, 0.0, 1e-4));

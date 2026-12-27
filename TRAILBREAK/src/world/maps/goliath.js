@@ -91,7 +91,7 @@ const tint = (x, z, layer, h, c) => {
   for (const [px, pz, r] of PILES) if (hyp(x - px, z - pz) < r + 3) k = [0.5, 0.4, 0.4];
   for (let i = 0; i < 3; i++) c[i] *= k[i] * v;
 };
-const LAMPS = [[OFFICE.x + 30, OFFICE.z + 44], [CRUSHER.x - 84, CRUSHER.z + 56], [CRUSHER.x + 34, CRUSHER.z - 44], at(0.5, 1.045), at(-0.6, 1.045), at(-1.7, 1.045), at(-2.7, 1.045), at(-3.7, 1.045), at(-4.9, 1.045), [SHOVEL.x - 34, SHOVEL.z + 26], [SHOVEL.x + 52, SHOVEL.z + 34], at(1.2, 0.27), at(-2.4, 0.68), at(-0.9, 0.66), [720, 560], [860, 640]];
+const LAMPS = [[OFFICE.x + 30, OFFICE.z + 44], [CRUSHER.x - 84, CRUSHER.z + 56], [CRUSHER.x + 34, CRUSHER.z - 44], at(0.5, 1.045), at(-0.6, 1.045), at(-1.7, 1.045), at(-2.7, 1.045), at(-3.7, 1.045), at(-4.9, 1.045), [SHOVEL.x - 34, SHOVEL.z + 26], [SHOVEL.x + 52, SHOVEL.z + 34], at(1.2, 0.27), [-179, -258], [314, -285], [720, 560], [860, 640]];
 
 export const GOLIATH = stretch({
   ...WILD, id: 'goliath', name: 'Goliath', short: 'Goliath', seed: SEED, res: 1, ground: 'mine', trees: 'savanna', young: null, build: 'field',

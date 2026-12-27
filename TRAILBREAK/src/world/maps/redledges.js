@@ -11,7 +11,7 @@ import { SURFACE } from '../../physics/Surfaces.js';
 import { COAST } from './coast.js';
 import { graded } from './seams.js';
 import { hash2, rng } from '../Noise.js';
-import { stretch, trailsOf, lineLength, gauss, plant, desert, DESERT, TROPICAL } from './country.js';
+import { footed, stretch, trailsOf, lineLength, gauss, plant, desert, DESERT, TROPICAL } from './country.js';
 import { WILD, oval, nearTo, rim, track, unmade, clamp, lerp, smoothstep, fbm, ridged, rounded, vnoise, hyp } from './wildland.js';
 
 const SEED = 7530;
@@ -150,6 +150,7 @@ export const REDLEDGES = stretch({
     prepare({ K, coarseAt }) { K.coarseAt = coarseAt; },
     // (the pan as level as a lake dries)
     detail: (x, z) => (inPan(x, z) < 1.05 ? 0.05 : inFins(x, z) < 1 ? 0.35 : 1),
+    last(ctx) { footed(ctx, (K, x, z) => (inDunes(x, z) < 1.1 || inPan(x, z) < 1.4 || inFins(x, z) < 0.95 ? 0 : wallness(K, x, z))); },
     fine(x, z, h, K) { return inDunes(x, z) < 1.1 || inPan(x, z) < 1.4 || inFins(x, z) < 0.95 ? h : bedded(x, z, h, wallness(K, x, z)); },
     surface(x, z, h, sl, s, idx, ctx) {
       if (inPan(x, z) < 1.12) return SURFACE.DIRT;
