@@ -7,6 +7,8 @@ export const AIR = {
   dir: new Float32Array([0, 1, 0, 900]),     // toward it; w: metres up for the haze to thin to a third
   mist: new Float32Array([0, 12, 0, 0]),     // the mist's floor (m over the sea), how deep it is, how thick, -
 };
+// the sky as wet ground mirrors it (Environment keeps it; the road's and the tracks' shaders read it): low down toward the sun, away from it, overhead; which way the sun is
+export const SKYM = { uHorS: { value: new THREE.Color(0.5, 0.5, 0.5) }, uHorA: { value: new THREE.Color(0.5, 0.5, 0.5) }, uTop: { value: new THREE.Color(0.2, 0.3, 0.5) }, uSun2: { value: new THREE.Vector2(1, 0) } };
 const PARS = '\n\tuniform vec4 airSun, airDir, airMist;\n\tvarying vec3 vAirW;';
 export function installHaze() {
   const S = THREE.ShaderChunk; if (S.fog_pars_vertex.includes('vAirW')) return;

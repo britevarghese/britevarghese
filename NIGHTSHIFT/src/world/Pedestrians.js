@@ -346,6 +346,11 @@ export class Pedestrians {
     this._bodyNow(p); if (p.human) { p.human.group.position.y = p.down.y - 0.75; p.human.group.updateMatrixWorld(true); }
   }
 
+  // a driver who has got out by themselves, after a crash: stands by their car, then goes to the side of the road (to: { x, z }) and looks at it
+  spawnOut(x, z, who, to, at) {
+    const n0 = this.peds.length; for (let k = 0; k < 12 && this.peds.length === n0; k++) this._spawn({ x: x + 60, z }, who); this._here(x, z, 0, who, n0); if (this.peds.length === n0) return null;
+    const p = this.peds[this.peds.length - 1]; p.x = x; p.z = z; p.yaw = Math.atan2(at.x - x, at.z - z); p.seg = null; p.crossing = null; p.flee = null; this._bodyNow(p); p.stand = null; p.walkTo = { x: to.x, z: to.z, then: { x: to.x, z: to.z, yaw: Math.atan2(at.x - to.x, at.z - to.z), talk: true, kind: 'watch' } }; return p;
+  }
   // a driver thrown out of their car: sprints away from the player for a few seconds, then leaves
   spawnFleeing(x, z, fromX, fromZ, who = null) {
     const n0 = this.peds.length; who ||= this.humans?.someone?.({}) || null;

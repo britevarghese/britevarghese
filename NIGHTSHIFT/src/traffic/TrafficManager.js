@@ -1512,16 +1512,18 @@ export class TrafficManager {
     // (a parked car only by a real knock, as a moving one: brushed going by at a walking pace, one turned into a wreck
     // in the street, waited behind by the next car along)
     if (res.impact > 1.5 || (c.state !== 'drive' && c.state !== 'parked')) {
-      if (c.state === 'drive' || c.state === 'parked') { const i = c.path.cars.indexOf(c); if (i >= 0) c.path.cars.splice(i, 1); }
+      if (c.state === 'drive' || c.state === 'parked') { this._manned(c, c.s2.vx - fx * (c.v || 0), c.s2.vz - fz * (c.v || 0)); const i = c.path.cars.indexOf(c); if (i >= 0) c.path.cars.splice(i, 1); }
       c.state = 'knocked'; c.knockT = 0; c.brake = 1;
       this._unseat(c, c.s2.vx, c.s2.vz);
     }
     return res;
   }
 
+  // whoever's at the wheel is still there after the blow (they were gone from their seat the moment it was hit), thrown about by it: jolt, how the car was knocked, in its own frame
+  _manned(c, dvx, dvz) { c.manned = c.state === 'drive'; const sn = Math.sin(c.yaw), cs = Math.cos(c.yaw); c.jolt = { t: 0, z: dvx * sn + dvz * cs, x: dvx * cs - dvz * sn }; }
   // something (an incident) shunts this car: off its lane, sliding with this velocity and spin
   knock(c, vx, vz, yawRate = 0) {
-    if (c.state === 'drive' || c.state === 'parked') { const i = c.path?.cars.indexOf(c) ?? -1; if (i >= 0) c.path.cars.splice(i, 1); }
+    if (c.state === 'drive' || c.state === 'parked') { this._manned(c, vx - Math.sin(c.yaw) * (c.v || 0), vz - Math.cos(c.yaw) * (c.v || 0)); const i = c.path?.cars.indexOf(c) ?? -1; if (i >= 0) c.path.cars.splice(i, 1); }
     c.state = 'knocked'; c.knockT = 0; c.brake = 1;
     c.s2.x = c.x; c.s2.z = c.z; c.s2.vx = vx; c.s2.vz = vz; c.s2.yawRate = yawRate;
     this._unseat(c, vx, vz);

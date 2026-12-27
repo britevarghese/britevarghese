@@ -41,7 +41,7 @@ const SpeedShader = {
       float lane = step(0.72, rand(vec2(floor(q.x * 5.0), 3.0)));
       vec4 b = texture2D(tDrops, q + vec2(0.0, uTime * (0.05 + lane * 0.12) + uRainSpeed * uTime * 1.2));
       float m1 = a.b * vis, m2 = b.b * mix(0.25, 1.0, lane);
-      vec2 n = (a.rg - 0.5) * m1 + (b.rg - 0.5) * m2;
+      m2 *= lane; vec2 n = (a.rg - 0.5) * m1 + (b.rg - 0.5) * m2;
       return vec3(n, clamp(m1 + m2, 0.0, 1.0));
     }
     void main(){
@@ -203,7 +203,7 @@ export class PostFX {
     u.uFlash.value = fx.damageFlash;
     u.uTime.value = this.time % 100;
     u.uGray.value = fx.busted;
-    u.uRain.value = fx.lensRain || 0;
+    u.uRain.value = (fx.lensRain || 0) * 0.4;   // (a few beads on the glass; more of them hid what the rain does to the street)
     u.uRainSpeed.value = Math.min(1, fx.lensWind || 0);
     const ph = fx.photo;
     // (the everyday grade: the contrast and colour the film curve takes out, put back; a photo filter works on top)

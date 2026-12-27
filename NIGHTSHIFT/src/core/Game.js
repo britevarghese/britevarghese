@@ -187,7 +187,7 @@ export class Game {
     this.world.props.rebuild(this.world.chunks.nearKeys, preset.props);
     this.world.lights.rebuild(this.world.chunks.nearKeys, this.world.chunks.nearPos);
     progress(0.92, 'Starting systems...');
-    this.fx = new Effects(this.scene, preset);
+    this.fx = new Effects(this.scene, preset, !this.rm.look);
     this.fx.setGround((x, z, y) => this.world.layout.groundHeight(x, z, y));
     // ~1 in 7 manholes vents steam (deterministic by position)
     this.fx.setSteamSources(this.world.planner.props.filter((q) => q.type === 'manhole' && ((Math.floor(q.x * 7.31 + q.z * 3.17) % 7) + 7) % 7 === 0));
@@ -1295,7 +1295,7 @@ export class Game {
     for (const u of this.police.units) if (u.vehicle.state.drifting) this.fx.vehicle(u.vehicle, dt, this.env.state);
     if (simulate) this.fx.rainSplashes(dt, camPos, this.env.state.rain);
     if (simulate) this.fx.ambient(dt, camPos, this.env.state);
-    this.fx.setLight(this.env.state.night);
+    this.fx.setLight(this.env.state.night); this.fx.setAir(this.env); if (simulate) this.fx.traffic(this.traffic.renderList || [], camPos, dt, this.env.state);
     this.fx.update(simulate ? dt : 0, this.camera);
     this.debris.update(simulate ? dt : 0);
     if (this.trafficRenderer) {

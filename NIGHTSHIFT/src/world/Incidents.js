@@ -102,6 +102,11 @@ export class Incidents {
     inc.watchers = near;
   }
 
+  _out(inc, c) {
+    const g = this.game, P = g.peds, who = g.trafficDrivers?.leave(c, true); c.manned = false; if (!who || !P?.spawnOut) return; const W = g.world, sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), s = W.kerala ? -1 : 1, w = (c.spec?.w || 1.8) / 2 + 0.45, x = c.x + cs * s * w, z = c.z - sn * s * w;
+    let to = null; for (let k = 0; k < 16 && !to; k++) { const a = c.yaw + s * Math.PI / 2 + (k % 2 ? -1 : 1) * k * 0.2, r = 3 + (k >> 2), q = { x: c.x + Math.sin(a) * r, z: c.z + Math.cos(a) * r }; if (P.manners?._room?.(q.x, q.z)) to = q; } const p = P.spawnOut(x, z, who, to || { x, z }, c); if (p) (inc.watchers ||= []).push(p);
+  }
+
   _update(inc, dt) {
     const g = this.game;
     inc.t += dt;
@@ -110,6 +115,8 @@ export class Incidents {
     if (inc.t < 90 && (inc.wet || 0) < 9 && Math.random() < dt * 6) { const c = inc.cars[0]; g.fx?.smoke?.emit(c.x + Math.sin(c.yaw) * c.spec.l * 0.35, c.y + 1, c.z + Math.cos(c.yaw) * c.spec.l * 0.35, 0.3, 1.2, 0.2, 1.2, 2.5, 3, 0.7); }
     if (!inc.called && inc.t > inc.callAt) { inc.called = true; this._dispatch(inc); bus.emit('incident:reported', { x: inc.x, z: inc.z }); }
     if (inc.todo?.length) this._send(inc);
+    // its driver sits there a while, then gets out and stands at the side of the road
+    if (inc.t > 6) for (const c of inc.cars) if (c.manned && c.state === 'wreck' && !c.spec?.bus) this._out(inc, c);
     for (const r of inc.responders) this._drive(r, inc, dt);
     // the police on scene: an officer out in the road waving the traffic past the wrecks
     const pol = inc.responders.find((r) => r.kind === 'police' && r.arrived);

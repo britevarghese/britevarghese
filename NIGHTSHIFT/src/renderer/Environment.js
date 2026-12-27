@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { clamp, lerp, smoothstep, damp, rng } from '../core/util.js';
 import { moonTex, cloudTex, cloudNoise, radialGlow } from './Textures.js';
 import { Atmosphere } from './Atmosphere.js';
-import { AIR } from './Haze.js';
+import { AIR, SKYM } from './Haze.js';
 
 let AIRS = null;
 /** the real sky read in, before the first Environment is made (without it: the painted one) */
@@ -257,7 +257,7 @@ export class Environment {
         for (const q of i === 0 || i === W / 2 ? [i] : [i, W - i]) { const o = (j * W + q) * 4; D[o] = r; D[o + 1] = g; D[o + 2] = b; } } }
     this.sky.rotation.y = -saz; this.skyTex.needsUpdate = true;
     const R = (this.state.mirror ||= { sunward: new THREE.Color(), away: new THREE.Color(), top: new THREE.Color(), dir: new THREE.Vector2() }), sl = Math.hypot(sunDir.x, sunDir.z) || 1; R.dir.set(sunDir.x / sl, sunDir.z / sl);
-    const set = (c, el, az, cos, r) => { A.look(el, az, cos, v); c.setRGB(v[0] * kD + r.r * kN, v[1] * kD + r.g * kN, v[2] * kD + r.b * kN); }; set(R.sunward, 5, 0.5, 0.8, hor); set(R.away, 5, 2.7, -0.8, hor); set(R.top, 55, 1.6, 0.4, top);
+    const set = (c, el, az, cos, r) => { A.look(el, az, cos, v); c.setRGB(v[0] * kD + r.r * kN, v[1] * kD + r.g * kN, v[2] * kD + r.b * kN); }; set(R.sunward, 5, 0.5, 0.8, hor); set(R.away, 5, 2.7, -0.8, hor); set(R.top, 55, 1.6, 0.4, top); SKYM.uHorS.value.copy(R.sunward); SKYM.uHorA.value.copy(R.away); SKYM.uTop.value.copy(R.top); SKYM.uSun2.value.copy(R.dir);
   }
   _paintSky(C, sunDir) {
     if (this.air) { this._paintAir(C, sunDir); return; }
@@ -458,7 +458,7 @@ export class Environment {
     const pos = this.rainLines.geometry.attributes.position.array;
     const count = Math.min(d.n, Math.ceil(d.n * Math.min(1, this.rain * 1.1)));
     const bottom = cam.y - 5, top = bottom + B.h;
-    const EXPO = 0.055; // s: how far a drop travels while the "shutter" is open (motion-blur length)
+    const EXPO = 0.036; // s: how far a drop travels while the "shutter" is open (motion-blur length)
     for (let i = 0; i < count; i++) {
       let y = d.y[i] - d.v[i] * dt;
       let x = d.x[i] + w.x * dt, z = d.z[i] + w.z * dt;
@@ -573,7 +573,7 @@ export class Environment {
     const vis = this.rain > 0.02 && !this.indoors;   // no rain falling in a room
     this.rainGroup.visible = vis;
     if (vis) {
-      this.rainMat.opacity = Math.min(0.85, 0.3 + this.rain * 0.5) * (night > 0.5 ? 0.9 : 1);
+      this.rainMat.opacity = (0.13 + this.rain * 0.17) * (night > 0.5 ? 0.8 : 1);
       this._updateRain(dt, viewPos || focus, this.viewVel);
     }
     this.state.rain = this.rain; this.state.wetness = this.wetness; this.state.cloud = this.cloud;

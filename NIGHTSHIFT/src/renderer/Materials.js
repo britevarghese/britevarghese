@@ -5,6 +5,7 @@ import * as TX from './Textures.js';
 import { carEnv } from '../vehicles/CarMaterials.js';
 import { lerp } from '../core/util.js';
 import { MIRROR, mirrorA } from './AirPass.js';
+import { SKYM } from './Haze.js';
 
 // World-space surface breakup for big tiled ground materials (road, sidewalk): a second rotated sample of
 // the albedo blended in by noise hides the texture repeat, low-frequency tone/roughness variation reads as
@@ -168,12 +169,12 @@ export function keralaRoadMaterial(base, fine = true) {
   m.userData.u = u;
   m.customProgramCacheKey = () => 'klRoad' + (fine ? 'F' : '');
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, u, { uN: noiseU(), uMirror: MIRROR });
+    Object.assign(sh.uniforms, u, { uN: noiseU(), uMirror: MIRROR, ...SKYM });
     // (vFine: where on the ground, exactly. A hundred and more kilometres from the origin a float holds a place only to a
     // centimetre and a half, and the stone and the cracks, finer than that, came out as a faint square grid half a metre
     // across over the whole road. From the tile's own corner, and the tile's place among four, it's a tenth of a millimetre)
     sh.vertexShader = 'attribute float junc;\nvarying float vJunc;\nvarying vec3 vWPos;\nvarying vec2 vFine;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vJunc = junc; vFine = transformed.xz + mod(modelMatrix[3].xz, 8000.0);');
-    sh.fragmentShader = `${fine ? '#define ROAD_FINE\n' : ''}uniform float uTime, uRainK, uMirror;\nvarying float vJunc;\nvarying vec2 vFine;\nfloat rH = 0.0, rR = 0.9, rPd = 0.0;\n` + MACRO_GLSL + sh.fragmentShader
+    sh.fragmentShader = `${fine ? '#define ROAD_FINE\n' : ''}uniform float uTime, uRainK, uMirror;\nuniform vec3 uHorS, uHorA, uTop;\nuniform vec2 uSun2;\nfloat kMir = 0.0;\nvarying float vJunc;\nvarying vec2 vFine;\nfloat rH = 0.0, rR = 0.9, rPd = 0.0;\n` + MACRO_GLSL + sh.fragmentShader
       .replace('#include <map_fragment>', `
   float mN1 = mFbm(vWPos.xz * 0.06), mN2 = mFbm(vWPos.xz * 0.012 + 11.0);
   float ru = vMapUv.x, along = vMapUv.y * 7.0, fp = max(length(dFdx(vFine)), length(dFdy(vFine))), junc = smoothstep(0.2, 0.8, vJunc);
@@ -237,7 +238,15 @@ export function keralaRoadMaterial(base, fine = true) {
   { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1) * faceDirection; vec3 grad = sign(det) * (dFdx(rH) * r1 + dFdy(rH) * r2); normal = normalize(abs(det) * normal - grad + normal * 1e-10); }
   #endif`)
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
-  { float mir = uWet * mix(0.42 * (1.0 - 0.6 * dust), 1.0, rPd); ${mirrorA('mir')} }`);
+  { ${mirrorA('kMir')} }`)
+      // wet: what it shows of the sky, the film by its rough, broken shine, the standing water like glass; the houses and the trees in it are the picture's own (AirPass)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  if (uWet > 0.0) { kMir = uWet * mix(0.42 * (1.0 - 0.6 * dust), 1.0, rPd); vec3 wV = normalize(cameraPosition - vWPos), wN = normalize((vec4(normal, 0.0) * viewMatrix).xyz), wR = reflect(-wV, wN); float wF = 0.02 + 0.98 * pow(1.0 - clamp(dot(wN, wV), 0.0, 1.0), 5.0), wE = abs(wR.y) + 0.05 * (1.0 - rPd);
+    vec3 wK = mix(mix(uHorA, uHorS, smoothstep(-0.6, 0.55, dot(wR.xz / max(length(wR.xz), 1e-3), uSun2))), uTop, pow(smoothstep(0.0, 0.5, wE), 0.8)); totalEmissiveRadiance += wK * wF * kMir * mix(0.55, 1.0, uMirror); diffuseColor.rgb *= 1.0 - wF * kMir; }`)
+      .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+  #ifdef RE_IndirectSpecular
+  radiance *= 1.0 - kMir;
+  #endif`);
   };
   return m;
 }
@@ -291,8 +300,8 @@ export function vergeMaterial(m) {
     Object.assign(sh.uniforms, u, { uN: noiseU() }); FINE_V(sh);
     sh.fragmentShader = 'varying vec2 vFine;\nfloat rH = 0.0, rR = 0.95;\n' + MACRO_GLSL.replace('uMacro, uWet, uPuddles', 'uWet') + EARTH + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
   { float fp = max(length(dFdx(vFine)), length(dFdy(vFine))), near = 1.0 - smoothstep(0.004, 0.016, fp), mid = 1.0 - smoothstep(0.03, 0.14, fp);
-    vec3 v = diffuseColor.rgb; float lum = dot(v, vec3(0.3, 0.55, 0.15)); vec3 c = earth(vFine, near, mid, uWet, 0.35, rH, rR); c = mix(c, c * v / max(lum, 0.02) * 0.9, 0.5) * clamp(lum / 0.2, 0.6, 1.35);   /* (its own shade kept) */
-    float g = weeds(vFine, clamp(0.18 + 0.62 * mFbm(vWPos.xz * 0.05 + 2.0), 0.0, 0.78), near); c = mix(c, blade(vFine, near), g); rH += g * 0.009 * mid * mid * mNoiseH(mod(vFine, 64.0) * 23.0);
+    vec3 v = diffuseColor.rgb; float lum = dot(v, vec3(0.3, 0.55, 0.15)), gv = clamp((v.g - max(v.r, v.b)) * 11.0, 0.0, 1.0); vec3 c = earth(vFine, near, mid, uWet, 0.35, rH, rR) * clamp(lum / 0.17, 0.65, 1.3);   /* (where the tile has it green, more grows on it; its own shade kept) */
+    float g = weeds(vFine, clamp(0.16 + 0.55 * mFbm(vWPos.xz * 0.05 + 2.0) + 0.3 * gv, 0.0, 0.86), near); c = mix(c, blade(vFine, near), g); rH += g * 0.009 * mid * mid * mNoiseH(mod(vFine, 64.0) * 23.0);
     vec3 lc; float lf = leaf(vFine, 0.12, lc) * mid; c = mix(c, lc * mix(1.0, 0.6, uWet), lf); rH += lf * 0.006; diffuseColor.rgb = c; }`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * rR;').replace('#include <normal_fragment_maps>', RELIEF);
   };
   return m;

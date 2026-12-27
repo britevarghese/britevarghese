@@ -112,7 +112,8 @@ export class TrafficDrivers {
     return P;
   }
   // (thrown out of it by a car thief: on foot from now on)
-  leave(c) { const P = this.who.get(c), life = this.game.life, m = P?.mine; this.who.delete(c); if (m) { life.about.delete(m.id); life.robbed(m); } return P || null; }
+  // (calm: got out by themselves, after a crash)
+  leave(c, calm = false) { const P = this.who.get(c), life = this.game.life, m = P?.mine; c.manned = false; this.who.delete(c); if (m) { life.about.delete(m.id); if (!calm) life.robbed(m); } return P || null; }
   // their character: an idle one dressed as them, or a new one (null while their face is still being painted)
   _take(c) {
     const H = this.game.humans, P = this.driverOf(c);
@@ -145,7 +146,7 @@ export class TrafficDrivers {
   update(dt, cars = []) {
     const g = this.game, H = g.humans, R = g.trafficRenderer;
     const K = H?.ready && R ? Math.min(8, Math.round((g.preset.people ?? 8) * 0.75)) : 0;
-    const want = K ? cars.filter((c) => c.drawn === R.tick && c.dist < 60 && !c.spec?.bike && (c.state === 'drive' || c.pulled) && this._seatOf(c.type)).sort((a, b) => a.dist - b.dist).slice(0, K) : [];
+    const want = K ? cars.filter((c) => c.drawn === R.tick && c.dist < 60 && !c.spec?.bike && (c.state === 'drive' || c.pulled || (c.manned && (c.state === 'knocked' || c.state === 'wreck'))) && this._seatOf(c.type)).sort((a, b) => a.dist - b.dist).slice(0, K) : [];
     const keep = new Set(want);
     this._fr = (this._fr || 0) + 1;
     for (const [c, h] of this.on) if (!keep.has(c)) { this._put(h); this.on.delete(c); }
@@ -164,6 +165,8 @@ export class TrafficDrivers {
       _m.compose(_p.set(c.x, c.y, c.z), _q, _one);
       _seat.copy(this._seatOf(c.type)).applyMatrix4(_m);
       h.group.quaternion.copy(_q);
+      // (just been hit: thrown against the belt and back, about the hips)
+      const J = c.jolt; if (J && J.t < 1.1) { J.t += dt; const w = Math.exp(-J.t * 4.2) * Math.sin(Math.min(J.t * 13, 9.4)), lim = (v) => Math.max(-0.42, Math.min(0.42, v)); h.group.quaternion.multiply(_qt.setFromEuler(_e.set(lim(-J.z * 0.045) * w, 0, lim(J.x * 0.045) * w))); }
       // (posed every third frame, with the time since - at once when it's just sat down: sitting still at the wheel,
       // each driver's every clip ran every frame, a third of all the animating the game did)
       let posed = false;
