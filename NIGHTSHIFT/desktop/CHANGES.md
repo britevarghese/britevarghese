@@ -1,6 +1,6 @@
 ## 1.9.0
 
-- **Real things in every shop and house.** The jeweller has kasumala, palakka and jhumkas in gold under lit glass; the mobile shop phones with their screens on; the textile shop saris, shirts and rolls of cloth. Shoes, spectacles, medicines, cakes, tools, helmets, cameras, umbrellas: every trade its own. At home a dressing table with a jewel box, steel on the kitchen wall, a cooker, a mixie, shoes at the door.
+- **Real things in every shop and house.** The jeweller has kasumala, palakka and jhumkas in gold behind clear, lit glass; the mobile shop phones with their screens on; the textile shop saris, shirts and rolls of cloth. Shoes, spectacles, medicines, cakes, tools, helmets, cameras, umbrellas: every trade its own. At home a dressing table with a jewel box, steel on the kitchen wall, a cooker, a mixie, shoes at the door.
 - **Buy it, or ask for it.** Look at a thing and press B. Or go to the counter and say what you'd like to see, by a tap or in words, Malayalam or English.
 - **Try it on.** The shopkeeper gives it to you and you see yourself with it: a necklace, a watch, bangles, glasses, a helmet, shoes, a shirt. Anything else you hold in your hands. Pay (B), give it back (Y)...
 - **...or run.** Walk out with it on, or pocket it (G): if somebody sees you they shout and ring the police, and a jeweller's cases have an alarm. The shop remembers your face. Caught, you lose what you stole.
