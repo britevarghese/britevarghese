@@ -5,6 +5,8 @@
 //   RADIO          pick a station
 //   CAMERA         photo mode
 // The game is paused while the phone is open (mode 'paused', ui.current 'phone'); a ride runs in mode 'travel'.
+import { GOODS, SOLD } from '../world/Goods.js';
+import { HOLDS } from '../world/Loot.js';
 import { CAST } from '../story/StoryData.js';
 import { NAMES } from '../story/Malayalam.js';
 import { STATIONS } from '../audio/RadioSongs.js';
@@ -22,6 +24,7 @@ const ICON = {
   call: '<path d="M6.6 3.5 9 8.2 7 10.1c1.2 2.9 3.9 5.6 6.8 6.8l2-2 4.7 2.4v2.9c0 .8-.7 1.4-1.5 1.3C11 20.8 3.200 13 2.500 5c-.1-.8.5-1.500 1.300-1.500z" transform="translate(.6 -.2)"/>',
   go: '<path d="M3 16.500V10a5 5 0 0 1 5-5h6.500l4.500 5.500 2 1.500v4.500"/><path d="M3 11h16M12 5v6"/><circle cx="7.500" cy="17.500" r="2"/><circle cx="17.500" cy="17.500" r="2"/><path d="M9.500 17.500h6"/>',
   job: '<rect x="3" y="8" width="18" height="11.500" rx="1.800"/><path d="M8.500 8V6a1.500 1.500 0 0 1 1.500-1.500h4A1.500 1.500 0 0 1 15.500 6v2M3 13h18"/>',
+  bag: '<path d="M5 8.500h14l1 11.500H4zM8.500 8.500V7a3.500 3.500 0 0 1 7 0v1.500"/>',
   shop: '<path d="M4 10v9.500h16V10M3 9.500 5 4.500h14l2 5a2.200 2.200 0 0 1-4.500.3 2.200 2.200 0 0 1-4.500 0 2.200 2.200 0 0 1-4.500 0A2.200 2.200 0 0 1 3 9.500zM10 19.500V14h4v5.500"/>',
   fix: '<path d="M14.500 6.500a4.500 4.500 0 0 1 5.800-1.900l-2.900 2.900 1.100 2.100 2.200.5 1.200-1.500a4.500 4.500 0 0 1-6.300 4.900L8.500 20.600a2.100 2.100 0 0 1-3-3l7.100-7.100a4.500 4.500 0 0 1 1.900-4z" transform="translate(-1.200 0)"/>',
   mask: '<path d="M5 5c4.500-1.500 9.500-1.500 14 0 .5 7-2 13-7 15.500C7 18 4.500 12 5 5z"/><path d="M8 10.500c1-.9 2.200-.9 3.200 0M12.800 10.500c1-.9 2.200-.9 3.200 0M9.300 15c1.700 1.300 3.700 1.300 5.400 0"/>',
@@ -124,11 +127,19 @@ export class Phone {
       { icon: 'go', label: 'Travel', sub: 'An auto to any town, a train to the cities', color: '#ffd23d', off: busy || (g.jobs?.active ? 'Not with a fare or a parcel on: drive it there' : null), fn: () => this.travel() },
       { icon: 'job', label: 'Jobs', sub: this._jobs()?.working ? `working: ${this._jobs().kind === 'taxi' ? 'taxi fares' : 'parcels'}` : 'Taxi fares and parcels', color: '#3dff9a', fn: () => this.jobs() },
       { icon: 'shop', label: 'Business', sub: this._biz() ? `${this._biz().owned().length}/${this._biz().list.length} owned · ${formatMoney(this._biz().income())} / ${BIZ_PERIOD / 60} min` : '', color: '#3dff9a', fn: () => this.business() },
+      { icon: 'bag', label: 'Bag', sub: `${g.loot?.bag.length || 0} things in it`, color: '#ffb528', fn: () => this.bag() },
       { icon: 'fix', label: 'Mechanic', sub: this._mechSub(), color: '#7fd3ff', off: busy, fn: () => this.mechanic() },
       { icon: 'mask', label: 'Masks', sub: m ? `${m.count}/${m.places.length} found` : 'not here', color: '#ff6a3d', fn: () => this.masks() },
       { icon: 'radio', label: 'Radio', sub: st?.name, color: st?.color, fn: () => this.radio() },
       { icon: 'cam', label: 'Camera', sub: 'Stop the world and take its picture', color: '#c9a0ff', off: g.races?.active ? 'Not during a race' : null, fn: () => { g.resume(); g.photo.enter(); } },
     ], this._close, '', true);
+  }
+
+  // what you've bought and what you've taken (world/Loot.js): food and medicine to use, the rest to sell in a shop that deals in it
+  bag() {
+    const g = this.game, L = g.loot, by = new Map(); for (const q of L.bag) { const k = `${q.w}|${q.s}`, e = by.get(k); if (e) e.n++; else by.set(k, { q, n: 1 }); }
+    const well = !g.onFoot?.active ? 'Get out of the car first' : g.onFoot.hp >= 100 ? 'You are well already' : null, items = [...by.values()].map(({ q, n }) => { const w = GOODS[q.w]; return { label: `${w.name}${n > 1 ? ` × ${n}` : ''} · ${w.ml}`, sub: `${formatMoney(w.price)}${q.s ? ' · stolen' : ''}${w.hp ? ` · health +${w.hp}` : ` · sells at ${SOLD[w.trade] || 'a trader\'s'}`}`, color: q.s ? '#ff6a3d' : '#ffb528', off: w.hp ? well : null, fn: () => { if (L.use(q)) this.bag(); } }; });
+    if (!items.length) items.push({ label: 'Nothing in it', sub: 'Buy something in a shop, or take it', off: 'Buy something in a shop, or take it', fn: () => {} }); this._screen(`Bag · ${L.bag.length} of ${HOLDS}`, items, () => this.home());
   }
 
   // who you know, to talk to (ai/Minds.js, ui/TalkPanel.js): the game goes on while you're on the phone

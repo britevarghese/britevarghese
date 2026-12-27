@@ -203,6 +203,11 @@ export const TRADE = {
 };
 // what people call to each other, or at you, on the spot
 export const SHOUT = {
+  thief: [['കള്ളൻ! കള്ളൻ! പിടിക്കൂ!', 'Thief! Thief! Catch him!'], ['അയ്യോ! കടയിൽ കള്ളൻ കയറി!', 'Aiyo! There is a thief in the shop!'], ['എടാ! അതവിടെ വെക്കടാ!', 'Hey! Put that back!'], ['നിൽക്കടാ അവിടെ! ഞാൻ പോലീസിനെ വിളിക്കും!', 'Stop right there! I will call the police!']],
+  housethief: [['അയ്യോ! വീട്ടിൽ കള്ളൻ!', 'Aiyo! A thief in the house!'], ['ആരാ ഇത്? അത് ഞങ്ങളുടേതാ! അവിടെ വെക്ക്!', 'Who is this? That is ours! Put it down!'], ['കള്ളൻ! നാട്ടുകാരേ, ഓടി വരണേ!', 'Thief! Neighbours, come running!']],
+  police: [['ഹലോ, പോലീസ് സ്റ്റേഷനല്ലേ? ഇവിടെ മോഷണം നടന്നു. വേഗം വരണം!', 'Hello, is that the police station? There has been a theft here. Come quickly!'], ['പോലീസാണോ? കള്ളൻ ഇപ്പോ ഇറങ്ങി ഓടി. വേഗം വാ!', 'Police? The thief has just run out. Come fast!']],
+  again: [['നീയോ! അന്ന് ഇവിടുന്ന് എടുത്തോണ്ട് ഓടിയത് നീയല്ലേ!', 'You! It was you who ran off with our things that day!']],
+  nobill: [['ബില്ലില്ലേ? സാരമില്ല. ഞാനൊന്നും ചോദിക്കുന്നില്ല.', 'No bill? Never mind. I ask nothing.']],
   // (the officer clearing a jam, to you, whose car is in the middle of it; and to its driver who's walked off)
   move: [['നിങ്ങളോടാ! ആ വണ്ടി ഒന്ന് മാറ്റിയിട്!', 'You there! Move that car!'], ['വണ്ടി നടുറോഡിലാണോ ഇടുന്നേ? മാറ്റ് മാറ്റ്!', 'Is the middle of the road a place to stop? Move it, move it!']],
   whose: [['ഈ വണ്ടി ആരുടെയാ? ഒന്ന് മാറ്റിയിടണം!', 'Whose car is this? It has to be moved!']],

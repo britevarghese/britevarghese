@@ -7,7 +7,10 @@
 // The lighting is baked into the vertices (tube light falloff, ambient occlusion, daylight from the windows) and
 // mixed in the shader by the time of day, so going in adds no lights and recompiles nothing.
 import { placeRooms, fit as placeFit } from './PlaceRooms.js';
-import { shopFit } from './ShopRooms.js';
+import { shopFit, SHOP_PAINT } from './ShopRooms.js';
+import { ware, matteMaterial, shineMaterial, paneMaterial } from './Wares.js';
+import './WaresShop.js';
+import { GOODS } from './Goods.js';
 import { shopOf } from '../kerala/ShopSigns.js';
 import * as THREE from 'three';
 import { cut, openTo, wiper } from './Doorway.js';
@@ -63,6 +66,7 @@ function newsTexture() {
   g.fillStyle = '#c01c24'; g.fillRect(0, 112, 256, 20); g.fillStyle = '#fff'; g.font = '700 14px "Nirmala UI","Noto Sans Malayalam",sans-serif'; g.fillText('മലബാർ വാർത്ത · LIVE', 8, 127);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
+const _gm = new THREE.Matrix4(), _gp = new THREE.Vector3(), _gq = new THREE.Quaternion(), _gs = new THREE.Vector3(), _gy = new THREE.Vector3(0, 1, 0);
 function litMaterial(opts, { stuff = null, look = null } = {}) {
   const m = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, ...opts });
   m.userData.u = { uDay: { value: 1 }, uLamp: { value: 1 } };
@@ -182,10 +186,22 @@ export class Interiors {
     // (the opening's own frame: x along the wall. The whole floor of the room in it, for the ground that comes up through a floor)
     const cos = Math.cos(a), sin = Math.sin(a), q = [g.c.cx - i[0], g.c.cz - i[1]], mid = [q[0] * cos - q[1] * sin, q[0] * sin + q[1] * cos]; cut({ x: i[0], y: g.floor, z: i[1], cos, sin, w, h: D.open.h, foot: [mid[0], mid[1], x ? g.c.hz : g.c.hx, x ? g.c.hx : g.c.hz] });
   }
+  // each kind of ware in the room in one draw (or two: what shines and what doesn't). { ware, v, what (GOODS), x, y, z (the world), o: which way it's reached from, at: where in which mesh }
+  *_goods(wares, group, c, floor) {
+    const kinds = new Map(), out = []; for (const w of wares) { const k = `${w.ware}|${w.v}`; if (!kinds.has(k)) kinds.set(k, []); kinds.get(k).push(w); }
+    let t0 = performance.now(); for (const L of kinds.values()) {
+      const w = ware(L[0].ware, L[0].v), M = []; if (performance.now() - t0 > 2) { yield; t0 = performance.now(); }
+      for (const [g, m] of [[w.matte, matteMaterial()], [w.shine, shineMaterial()]]) if (g) { const o = new THREE.InstancedMesh(g, m, L.length); o.userData.shared = true; o.frustumCulled = false; group.add(o); M.push(o); }
+      L.forEach((q, i) => { _gm.compose(_gp.set(q.x, q.y, q.z), _gq.setFromAxisAngle(_gy, q.rot), _gs.setScalar(q.s)); for (const o of M) o.setMatrixAt(i, _gm); const what = !q.fix && GOODS[q.ware]; if (what) { const [x, z] = this._toWorld(c, q.x, q.z), a = q.o + c.angle; out.push({ ware: q.ware, v: q.v, what, x, y: floor + q.y, z, o: [Math.sin(a), Math.cos(a)], M, i, m: _gm.clone(), n: out.length }); } });
+    }
+    return out;
+  }
+  // one of them held up a little, as it's looked at (1), as it was (0), gone (-1)
+  raise(g, k) { _gm.copy(g.m); if (k < 0) _gm.scale(_gs.setScalar(1e-5)); else if (k) { _gm.scale(_gs.setScalar(1 + 0.1 * k)); _gm.elements[13] += 0.012 * k; } for (const o of g.M) { o.setMatrixAt(g.i, _gm); o.instanceMatrix.needsUpdate = true; } }
   _in(A) { this.active = A; this.colliders = A.colliders; if (this.game.peds) this.game.peds.indoorColliders = A.colliders; const t = A.title; if (t && this._said !== t) { this._said = t; this.game.ui?.toast?.(t, '', 1.6); } }
   _out() { this.active = null; this.colliders = []; if (this.game.peds) this.game.peds.indoorColliders = null; if (this.game.env) this.game.env.indoorLamp = 0; this.game.rm.post?.ao?.indoor?.(false); }
   _shut() { this.making = null; const A = this.ready; if (!A) return; if (this.active === A) this._out(); this.ready = null; openTo(0); this._put(A); this._view = null; }
-  _put(A) { if (A.D?.E) { A.D.E.open = false; if (A.D.E.front) A.D.E.front.door.visible = true; } this._show([]); for (const p of A.folk || []) this.game.peds?.remove(p); this.game.scene.remove(A.group); A.group.traverse((o) => { if (o.isMesh) o.geometry.dispose(); }); A.dispose?.(); }
+  _put(A) { if (A.D?.E) { A.D.E.open = false; if (A.D.E.front) A.D.E.front.door.visible = true; } this._show([]); for (const p of A.folk || []) this.game.peds?.remove(p); this.game.scene.remove(A.group); A.group.traverse((o) => { if (o.isInstancedMesh) o.dispose(); else if (o.isMesh) o.geometry.dispose(); }); A.dispose?.(); }
 
   /** Each picture, once the camera's where it will be: what's drawn. Outside, the street, with the room through its door. Inside, the room, and the street through the door if that's in sight. */
   view(cam) {
@@ -268,7 +284,7 @@ export class Interiors {
     if (this.game.peds) this.game.peds.indoorColliders = null;
     this.game.camera.layers.mask = this._mask ?? 1;
     this.game.scene.remove(A.group);
-    A.group.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
+    A.group.traverse((o) => { if (o.isInstancedMesh) o.dispose(); else if (o.isMesh) o.geometry.dispose(); });
     A.dispose?.();
     this.active = null; this.colliders = []; this.fans = [];
     if (this.game.env) this.game.env.indoorLamp = 0;
@@ -298,7 +314,7 @@ export class Interiors {
 
   _lit(A, env) {
     const night = env?.night ?? 0, day = 1 - night, lamps = A.type === 'shop' || A.type === 'office' || A.c.bld.place ? 0.3 + 0.7 * night : Math.min(1, 0.25 + night * 1.2);
-    for (const m of [this.mat, this.floorMat, this.notes]) { m.userData.u.uDay.value = 0.22 + 0.78 * day; m.userData.u.uLamp.value = lamps; } this.glass.color.setRGB(0.07 + 0.68 * day, 0.09 + 0.72 * day, 0.16 + 0.72 * day); this.glow.color.setScalar(lamps > 0.5 ? 1 : 0.45); return lamps;
+    { const k = Math.min(1.15, 0.3 + 0.62 * day + 0.5 * lamps); matteMaterial().color.setScalar(k); shineMaterial().color.setScalar(k * 0.78); } for (const m of [this.mat, this.floorMat, this.notes]) { m.userData.u.uDay.value = 0.22 + 0.78 * day; m.userData.u.uLamp.value = lamps; } this.glass.color.setRGB(0.07 + 0.68 * day, 0.09 + 0.72 * day, 0.16 + 0.72 * day); this.glow.color.setScalar(lamps > 0.5 ? 1 : 0.45); return lamps;
   }
 
   // a black blink while the door is used; `fn` runs at the dark moment
@@ -431,8 +447,8 @@ export class Interiors {
     for (const r of rooms) r.light = [(r.x0 + r.x1) / 2, H - 0.35, (r.z0 + r.z1) / 2];
 
     // ---- palette
-    const paint = type === 'house' ? pick(['#e9dfc4', '#d9e6d0', '#e6d2c8', '#cfe0e6', '#efe6b8', '#e4d6ea']) : type === 'shed' ? '#9a958c' : pick(['#ecebe4', '#e2e6e0']);
-    const floorTint = type === 'shed' ? '#7c766c' : type === 'house' ? pick(['#ffffff', '#f4e4d0', '#b8584a', '#d8d0c0']) : pick(['#ffffff', '#e8e0d4']);
+    const own = trade && (SHOP_PAINT[{ Opticals: 'medical', 'Umbrella Mart': 'fancy', Chips: 'bakery', 'Cool Bar': 'tea' }[trade.type] || trade.front]); const paint = own?.wall || (type === 'house' ? pick(['#e9dfc4', '#d9e6d0', '#e6d2c8', '#cfe0e6', '#efe6b8', '#e4d6ea']) : type === 'shed' ? '#9a958c' : pick(['#ecebe4', '#e2e6e0']));
+    const floorTint = own?.floor || (type === 'shed' ? '#7c766c' : type === 'house' ? pick(['#ffffff', '#f4e4d0', '#b8584a', '#d8d0c0']) : pick(['#ffffff', '#e8e0d4']));
     const wood = pick(['#6b4428', '#7a5232', '#5a3a22']);
 
     // ---- geometry: boxes with colour and baked light
@@ -605,7 +621,7 @@ export class Interiors {
     const free = (b, decor) => b[0] >= -W - 0.01 && b[1] <= W + 0.01 && b[2] >= -D - 0.01 && b[3] <= D + 0.01 && !hit(taken, b) && !hit(decor ? wallTaken : floorTaken, b);
     // an item is a list of parts in item space: x across, z out from its back (0..d), y up; placed with its back
     // to a wall of the room (or in the middle), turned to face into the room
-    const todo = [];
+    const todo = [], wares = [], paneGeos = [];   // (wares: things made as themselves, Wares.js; panes: glass one sees through)
     const place = (r, item, where = 'wall', turned = null) => {
       const { w, d, h, parts: P, solidH = h, decor = false } = item;
       const tries = [];
@@ -638,6 +654,7 @@ export class Interiors {
         if (decor) wallTaken.push(bb); else { floorTaken.push(bb); if (h > 1.5) wallTaken.push([bb[0], bb[1], bb[2], bb[3]]); }
         const oz = T.c ? -d / 2 : 0;
         for (const q of P) {
+          if (q.ware) { const [ax, ay, az] = q.at, z2 = az + oz; wares.push({ ware: q.ware, v: q.v || 0, x: T.x + ax * cs + z2 * sn, y: ay, z: T.z - ax * sn + z2 * cs, rot: T.rot + (q.rot || 0), s: q.s || 1, fix: q.fix, o: T.rot }); continue; }
           const px = q[0], pz = q[2] + oz;
           const lx = T.x + px * cs + pz * sn, lz = T.z - px * sn + pz * cs;
           todo.push(q, lx, lz, T.rot);   // (made afterwards, a few at a time: a tray of tomatoes is a hundred things)
@@ -652,6 +669,7 @@ export class Interiors {
 
     // the furniture catalogue: [x, y, z(centre), w, h, d, colour, list?, shape?, what it's made of?, how round?]
     const kinded = (c, k) => { c.kind = k; return c; };
+    const T1 = (ware, x, y, z, v = 0, rot = 0, fix = false, s = 1) => ({ ware, at: [x, y, z], v, rot, fix, s }), some = (n) => Math.floor(rnd() * n), may = (p, ...L) => (rnd() < p ? L : []);
     // (small things to eat and wash with sold over the counter: not where they sell beds)
     const PACKETS = !trade || ['Stores', 'Bakery', 'Fancy', 'Tea Stall', 'Traders', 'Cool Bar', 'Chips', 'Hotel', 'Restaurant', 'Medicals', 'Agencies'].includes(trade.type);
     const I = {
@@ -661,21 +679,21 @@ export class Interiors {
         ...[-0.85, 0.85].flatMap((x) => [[x, 0, 0.1, 0.06, 0.1, 0.06, wood], [x, 0, 0.8, 0.06, 0.1, 0.06, wood]])] }; },
       tv: () => ({ w: 1.4, d: 0.45, h: 1.2, solidH: 0.6, parts: [[0, 0.06, 0.22, 1.4, 0.44, 0.42, wood], [0, 0.5, 0.22, 1.44, 0.03, 0.45, wood], ...[-0.46, 0, 0.46].flatMap((x) => [[x, 0.1, 0.435, 0.42, 0.36, 0.012, wood], [x + 0.14, 0.27, 0.445, 0.09, 0.014, 0.02, '#c8ccd0']]), [-0.64, 0, 0.22, 0.05, 0.06, 0.36, wood], [0.64, 0, 0.22, 0.05, 0.06, 0.36, wood],
         [0, 0.53, 0.2, 0.4, 0.03, 0.2, '#141416'], [0, 0.55, 0.19, 0.06, 0.08, 0.04, '#141416'], [0, 0.62, 0.19, 1.06, 0.62, 0.04, '#101010', 0, 'soft', 'plain', 0.015], [0, 0.635, 0.2115, 1.0, 0.565, 0.004, '#000', tvGeos], [0.56, 0.53, 0.24, 0.13, 0.2, 0.13, '#b8743a', 0, 'vase'], [-0.52, 0.53, 0.26, 0.2, 0.03, 0.15, '#1c1d20']] }),
-      chair: (col) => ({ w: 0.5, d: 0.5, h: 0.85, solidH: 0.3, parts: [[0, 0.42, 0.25, 0.48, 0.05, 0.46, col], [0, 0.45, 0.03, 0.48, 0.42, 0.04, col], [-0.21, 0, 0.05, 0.04, 0.44, 0.04, col], [0.21, 0, 0.05, 0.04, 0.44, 0.04, col], [-0.21, 0, 0.45, 0.04, 0.44, 0.04, col], [0.21, 0, 0.45, 0.04, 0.44, 0.04, col]] }),
+      chair: () => ({ w: 0.56, d: 0.56, h: 0.87, solidH: 0.36, parts: [T1('chair', 0, 0, 0.3, some(5), 0, true)] }),
       showcase: () => { const P = [[0, 0, 0.21, 1.2, 0.8, 0.42, wood], [0, 0.8, 0.02, 1.2, 1.0, 0.03, wood], [-0.585, 0.8, 0.2, 0.03, 1.0, 0.38, wood], [0.585, 0.8, 0.2, 0.03, 1.0, 0.38, wood], [0, 1.77, 0.2, 1.24, 0.04, 0.42, wood], [0, 1.28, 0.2, 1.14, 0.02, 0.34, wood], [0, 0.12, 0.425, 0.012, 0.6, 0.006, '#2a1a10'], [-0.06, 0.42, 0.43, 0.02, 0.1, 0.02, '#c8ccd0'], [0.06, 0.42, 0.43, 0.02, 0.1, 0.02, '#c8ccd0'], [0, 0.8, 0.39, 0.03, 1.0, 0.02, wood]];
-        for (const y of [0.82, 1.3]) for (let x = -0.45; x < 0.5; x += 0.22) { const k = rnd(); if (k < 0.3) P.push([x, y, 0.18, 0.13, 0.16 + rnd() * 0.12, 0.13, pick(['#b8743a', '#3a6a8a', '#e8e0d0', '#8a2a2a']), 0, 'vase']); else if (k < 0.55) P.push([x, y, 0.1, 0.19, 0.19, 0.015, pick(['#f0ece0', '#c8ccd0']), 0, 'soft', 'plain', 0.007]); else if (k < 0.8) for (let q = 0; q < 4; q++) P.push([x - 0.06 + q * 0.04, y, 0.16, 0.034, 0.2 + rnd() * 0.05, 0.17, pick(['#2a4a8a', '#8a2a2a', '#2a6a4a', '#5a3a6a', '#d08030']), 0, null, 'spine']); else P.push([x, y, 0.18, 0.1, 0.2, 0.1, '#c89a3a', 0, 'lamp', 'steel']); }
+        for (const y of [0.82, 1.3]) for (let x = -0.45; x < 0.5; x += 0.22) { const k = rnd(); if (k < 0.3) P.push([x, y, 0.18, 0.13, 0.16 + rnd() * 0.12, 0.13, pick(['#b8743a', '#3a6a8a', '#e8e0d0', '#8a2a2a']), 0, 'vase']); else if (k < 0.55) P.push([x, y, 0.1, 0.19, 0.19, 0.015, pick(['#f0ece0', '#c8ccd0']), 0, 'soft', 'plain', 0.007]); else if (k < 0.8) for (let q = 0; q < 4; q++) P.push([x - 0.06 + q * 0.04, y, 0.16, 0.034, 0.2 + rnd() * 0.05, 0.17, pick(['#2a4a8a', '#8a2a2a', '#2a6a4a', '#5a3a6a', '#d08030']), 0, null, 'spine']); else P.push(T1(...pick([['radio', x + 0.02, y, 0.2], ['camera', x, y, 0.2], ['teddy', x, y, 0.19, some(4)], ['flowers', x, y, 0.18, some(4)], ['toycar', x, y, 0.2, some(4), 0.8], y > 1 ? ['nila', x, y, 0.18, 0, 0, false, 0.9] : ['globe', x, y, 0.2]]))); }
         return { w: 1.24, d: 0.44, h: 1.82, parts: P }; },
       bed: () => { const sh = kinded(hex(pick(['#b03a48', '#3a6aa0', '#d8a850', '#5a8a5a', '#8a6aa0'])), 'sheet'); return { w: 1.65, d: 2.08, h: 1.0, solidH: 0.55, parts: [[0, 0.12, 1.05, 1.62, 0.18, 2.0, wood], [0, 0, 0.04, 1.65, 1.0, 0.07, wood], [0, 0.4, 0.085, 1.3, 0.45, 0.02, wood], [0, 0.1, 2.05, 1.65, 0.42, 0.05, wood], ...[-0.77, 0.77].flatMap((x) => [[x, 0, 0.12, 0.08, 0.14, 0.08, wood], [x, 0, 1.98, 0.08, 0.14, 0.08, wood]]),
         [0, 0.29, 1.05, 1.54, 0.2, 1.92, '#efeadf', 0, 'soft', 'cloth', 0.07], [0, 0.33, 1.3, 1.6, 0.19, 1.42, sh, 0, 'soft', 'sheet', 0.07], [-0.38, 0.46, 0.33, 0.62, 0.15, 0.4, '#f6f3ea', 0, 'soft', 'cloth', 0.075], [0.38, 0.46, 0.33, 0.62, 0.15, 0.4, '#f6f3ea', 0, 'soft', 'cloth', 0.075]] }; },
       almirah: () => { const col = kinded(hex(pick(['#5a6a5a', '#7a8088', '#4a5a6a', '#8a7a68'])), 'metal'); return { w: 0.95, d: 0.55, h: 1.95, parts: [[0, 0.05, 0.27, 0.95, 1.9, 0.53, col], [-0.235, 0.1, 0.54, 0.455, 1.8, 0.012, col], [0.235, 0.1, 0.54, 0.455, 1.8, 0.012, col], [0, 0.1, 0.545, 0.012, 1.8, 0.006, '#1a1a1a'], [0.235, 0.75, 0.549, 0.34, 1.02, 0.006, '#ffffff', 0, null, 'mirror'], [0.05, 1.0, 0.565, 0.03, 0.2, 0.03, '#c8ccd0'], [0, 0, 0.27, 0.9, 0.05, 0.5, '#333'],
         [-0.2, 1.95, 0.27, 0.5, 0.22, 0.4, pick(['#5a2a2a', '#2a3a5a', '#4a4a4a']), 0, 'soft', 'cloth', 0.04]] }; },
       desk: () => ({ w: 1.2, d: 0.6, h: 0.75, parts: [[0, 0.72, 0.3, 1.2, 0.04, 0.6, wood], [-0.56, 0, 0.3, 0.05, 0.72, 0.56, wood], [0.56, 0, 0.3, 0.05, 0.72, 0.56, wood], [0.36, 0.5, 0.3, 0.36, 0.22, 0.54, wood], [0.36, 0.6, 0.575, 0.1, 0.016, 0.02, '#c8ccd0'], [0.1, 0.76, 0.34, 0.3, 0.008, 0.38, '#ffffff', 0, null, 'paper'],
-        ...[0, 1, 2].map((k) => [-0.36 + rnd() * 0.02, 0.76 + k * 0.035, 0.2, 0.18, 0.034, 0.24, pick(['#2a4a8a', '#8a2a2a', '#2a6a4a', '#d8b040'])]), [0.45, 0.76, 0.14, 0.09, 0.11, 0.09, '#3a5a7a', 0, true], ...[0, 1, 2].map((k) => [0.435 + k * 0.014, 0.8, 0.135 + (k % 2) * 0.02, 0.008, 0.14, 0.008, pick(['#c83030', '#e0b030', '#1c1c1c'])])] }),
+        ...[0, 1, 2].map((k) => [-0.36 + rnd() * 0.02, 0.76 + k * 0.035, 0.2, 0.18, 0.034, 0.24, pick(['#2a4a8a', '#8a2a2a', '#2a6a4a', '#d8b040'])]), [0.45, 0.76, 0.14, 0.09, 0.11, 0.09, '#3a5a7a', 0, true], ...[0, 1, 2].map((k) => [0.435 + k * 0.014, 0.8, 0.135 + (k % 2) * 0.02, 0.008, 0.14, 0.008, pick(['#c83030', '#e0b030', '#1c1c1c'])]), ...may(0.45, T1('laptop', 0.14, 0.77, 0.3, some(3))), ...may(0.6, T1('schoolbag', -0.3, 0, 0.35, some(4), 0.3)), ...may(0.35, T1('globe', -0.1, 0.76, 0.16))] }),
       office: () => ({ w: 1.4, d: 0.7, h: 1.1, parts: [[0, 0.72, 0.35, 1.4, 0.04, 0.7, '#8a7458'], [-0.66, 0, 0.35, 0.05, 0.72, 0.66, '#5a5a5a'], [0.66, 0, 0.35, 0.05, 0.72, 0.66, '#5a5a5a'], [0, 0.76, 0.12, 0.5, 0.32, 0.03, '#111'], [0, 0.78, 0.13, 0.46, 0.28, 0.01, '#000', screenGeos], [0, 0.76, 0.42, 0.42, 0.02, 0.14, '#2a2a2a']] }),
       cabinet: () => ({ w: 0.5, d: 0.6, h: 1.35, parts: [[0, 0, 0.3, 0.5, 1.35, 0.6, '#7c8288'], [0, 0.3, 0.61, 0.2, 0.03, 0.02, '#ccc'], [0, 0.75, 0.61, 0.2, 0.03, 0.02, '#ccc'], [0, 1.15, 0.61, 0.2, 0.03, 0.02, '#ccc']] }),
       counter: () => { const P = [[0, 0, 0.3, 2.2, 0.82, 0.56, '#cfc8ba', 0, null, 'plaster'], [0, 0.82, 0.3, 2.24, 0.04, 0.62, '#3a3a40', 0, null, 'granite'], [0, 0.88, 0.006, 2.2, 0.6, 0.012, '#eef4f4', 0, null, 'tile'], ...[-0.82, -0.28, 0.28, 0.82].flatMap((x) => [[x, 0.08, 0.585, 0.5, 0.68, 0.014, wood], [x + 0.18, 0.5, 0.6, 0.016, 0.12, 0.02, '#c8ccd0']]),
           // the stove, two burners, something on the boil
-          [-0.55, 0.86, 0.3, 0.66, 0.05, 0.38, '#c8ccd0', 0, null, 'metal'], ...[-0.72, -0.38].flatMap((x) => [[x, 0.91, 0.28, 0.17, 0.025, 0.17, '#141414', 0, true], [x, 0.885, 0.495, 0.045, 0.03, 0.03, '#1c1c1c', 0, true]]), [-0.72, 0.935, 0.28, 0.25, 0.17, 0.25, '#c8ccd0', 0, 'pot'], [-0.72, 1.1, 0.28, 0.19, 0.05, 0.19, '#c8ccd0', 0, 'lid'], [-0.38, 0.935, 0.28, 0.26, 0.09, 0.26, '#b8bcc0', 0, 'bowl'],
+          [-0.55, 0.86, 0.3, 0.66, 0.05, 0.38, '#c8ccd0', 0, null, 'metal'], ...[-0.72, -0.38].flatMap((x) => [[x, 0.91, 0.28, 0.17, 0.025, 0.17, '#141414', 0, true], [x, 0.885, 0.495, 0.045, 0.03, 0.03, '#1c1c1c', 0, true]]), [-0.72, 0.935, 0.28, 0.25, 0.17, 0.25, '#c8ccd0', 0, 'pot'], [-0.72, 1.1, 0.28, 0.19, 0.05, 0.19, '#c8ccd0', 0, 'lid'], T1('cooker', -0.38, 0.935, 0.26, 0, 0.5), T1('mixie', 0.98, 0.86, 0.24, some(3)), T1('spices', -0.05, 0.86, 0.1, 0, 0, true, 0.8),
           // the sink and its tap
           [0.62, 0.835, 0.32, 0.5, 0.032, 0.38, '#9aa0a8', 0, null, 'metal'], [0.62, 0.86, 0.1, 0.03, 0.26, 0.03, '#c8ccd0', 0, true], [0.62, 1.1, 0.18, 0.026, 0.026, 0.18, '#c8ccd0']];
         for (let k = 0; k < 5; k++) P.push([-0.06 + k * 0.085, 0.86, 0.11, 0.075, 0.12, 0.075, pick(['#d8a040', '#a83a24', '#e8d8a0', '#5a3418', '#8a9a4a']), 0, true], [-0.06 + k * 0.085, 0.98, 0.11, 0.078, 0.018, 0.078, '#b02828', 0, true]);
@@ -685,8 +703,8 @@ export class Interiors {
         for (const y of [0.45, 0.87, 1.29]) for (let x = -0.36; x < 0.42; x += 0.17 + rnd() * 0.07) { const k = rnd(), w = 0.13 + rnd() * 0.07; P.push(k < 0.45 ? [x, y, 0.15, w, 0.12 + rnd() * 0.12, w, '#c8ccd0', 0, 'pot'] : k < 0.65 ? [x, y, 0.15, w + 0.04, 0.07, w, '#b8bcc0', 0, 'bowl'] : k < 0.85 ? [x, y, 0.15, 0.1, 0.17 + rnd() * 0.06, 0.1, '#c8ccd0', 0, true] : [x, y, 0.15, w, 0.18, w, '#a86a3a', 0, 'pot']); }
         P.push([-0.2, 0.03, 0.17, 0.3, 0.3, 0.3, '#b8683a', 0, 'pot'], [0.2, 0.03, 0.17, 0.26, 0.26, 0.26, '#a86a3a', 0, 'pot']); return { w: 1.0, d: 0.32, h: 1.62, parts: P }; },
       table: (n) => ({ w: 1.4, d: 0.85, h: 0.77, parts: [[0, 0.73, 0.42, 1.4, 0.04, 0.85, wood], [-0.64, 0, 0.08, 0.05, 0.73, 0.05, wood], [0.64, 0, 0.08, 0.05, 0.73, 0.05, wood], [-0.64, 0, 0.77, 0.05, 0.73, 0.05, wood], [0.64, 0, 0.77, 0.05, 0.73, 0.05, wood],
-        ...(n ? [-0.35, 0.35].flatMap((x) => [[x, 0.42, -0.25, 0.42, 0.04, 0.42, '#f0f0ee'], [x, 0.44, -0.47, 0.42, 0.4, 0.03, '#f0f0ee'], [x, 0.42, 1.1, 0.42, 0.04, 0.42, '#f0f0ee'], [x, 0.44, 1.32, 0.42, 0.4, 0.03, '#f0f0ee']]) : [])] }),
-      coffee: () => ({ w: 1.0, d: 0.55, h: 0.44, parts: [[0, 0.38, 0.27, 1.0, 0.035, 0.55, wood], [0, 0.12, 0.27, 0.84, 0.02, 0.42, wood], ...[-0.44, 0.44].flatMap((x) => [[x, 0, 0.06, 0.05, 0.38, 0.05, wood], [x, 0, 0.48, 0.05, 0.38, 0.05, wood]]), [0.2, 0.415, 0.27, 0.34, 0.006, 0.42, '#ffffff', 0, null, 'paper'], [-0.26, 0.415, 0.2, 0.065, 0.1, 0.065, '#c8ccd0', 0, true], [-0.26, 0.5, 0.2, 0.058, 0.006, 0.058, '#7a4420', 0, true], [-0.12, 0.415, 0.36, 0.17, 0.05, 0.17, '#e8e4da', 0, 'bowl']] }),
+        ...(n ? [...[-0.35, 0.35].flatMap((x) => [T1('chair', x, 0, -0.16, n === true ? 4 : 0, 0, true), T1('chair', x, 0, 1.0, n === true ? 4 : 0, Math.PI, true)]), T1('tumblers', -0.42, 0.77, 0.5, 0, 0, true), T1('steelset', 0.36, 0.77, 0.45), ...(rnd() < 0.6 ? [T1('bananas', 0.02, 0.77, 0.4, some(3))] : [T1('flowers', 0.02, 0.77, 0.42, some(4))])] : [])] }),
+      coffee: () => ({ w: 1.0, d: 0.55, h: 0.44, parts: [[0, 0.38, 0.27, 1.0, 0.035, 0.55, wood], [0, 0.12, 0.27, 0.84, 0.02, 0.42, wood], ...[-0.44, 0.44].flatMap((x) => [[x, 0, 0.06, 0.05, 0.38, 0.05, wood], [x, 0, 0.48, 0.05, 0.38, 0.05, wood]]), [0.2, 0.415, 0.27, 0.34, 0.006, 0.42, '#ffffff', 0, null, 'paper'], [-0.26, 0.415, 0.2, 0.065, 0.1, 0.065, '#c8ccd0', 0, true], [-0.26, 0.5, 0.2, 0.058, 0.006, 0.058, '#7a4420', 0, true], [-0.12, 0.415, 0.36, 0.17, 0.05, 0.17, '#e8e4da', 0, 'bowl'], ...may(0.6, T1('phone', 0.4, 0.415, 0.3, some(5), 0.4)), ...may(0.5, T1('flowers', 0, 0.415, 0.16, some(4)))] }),
       rug: () => ({ w: 2.0, d: 1.4, h: 0.01, parts: [[0, 0, 0.7, 2.0, 0.012, 1.4, pick(['#7a2a2a', '#3a4a6a', '#8a6a3a', '#3a5a4a']), 0, null, 'rug']] }),
       toilet: () => ({ w: 0.45, d: 0.7, h: 0.8, parts: [[0, 0, 0.42, 0.36, 0.38, 0.5, '#f4f4f4', 0, 'soft', 'plain', 0.1], [0, 0.37, 0.42, 0.42, 0.05, 0.54, '#ffffff', 0, 'soft', 'plain', 0.024], [0, 0.4, 0.1, 0.42, 0.36, 0.18, '#f4f4f4', 0, 'soft', 'plain', 0.04], [0, 0.76, 0.1, 0.06, 0.02, 0.06, '#c8ccd0', 0, true]] }),
       bucket: () => ({ w: 0.45, d: 0.45, h: 0.4, solidH: 0, parts: [[0, 0, 0.22, 0.36, 0.34, 0.36, pick(['#2a5aa8', '#c83030', '#3a9a5a']), 0, 'bowl'], [0.24, 0, 0.32, 0.15, 0.13, 0.15, '#e8c040', 0, 'bowl'], [0, 0.85, 0.03, 0.06, 0.06, 0.08, '#c0c4c8']] }),
@@ -704,7 +722,16 @@ export class Interiors {
       shopCounter: () => ({ w: 2.0, d: 0.65, h: 1.16, solidH: 1.0, parts: [[0, 0, 0.32, 2.0, 0.92, 0.62, '#7a5a3a'], [0, 0.92, 0.32, 2.06, 0.04, 0.68, '#3a3a40'], [0, 0.2, 0.638, 1.8, 0.55, 0.012, '#4a3626', 0, null, 'wood'], ...(PACKETS ? [[0, 0.47, 0.6, 1.76, 0.012, 0.1, '#d8d4c8']] : [-0.6, 0, 0.6].map((x) => [x, 0.24, 0.648, 0.5, 0.47, 0.012, '#7a5a3a'])), ...Array.from({ length: PACKETS ? 13 : 0 }, (_, k) => [-0.78 + k * 0.13, k % 2 ? 0.24 : 0.49, 0.66, 0.11, 0.17, 0.03, pick(['#c83a2a', '#e8b030', '#2a7ac8', '#3aa04a', '#e87a2a', '#8a3aa0']), 0, null, 'pack']), // (the till, its keys and its little screen; jars of sweets with their lids; the bill book and a pen)
         [0.6, 0.96, 0.3, 0.36, 0.09, 0.34, '#2a2c30'], [0.6, 1.05, 0.2, 0.3, 0.012, 0.16, '#c8ccd0'], [0.6, 1.05, 0.36, 0.3, 0.1, 0.05, '#1c1d20'], [0.6, 1.08, 0.388, 0.2, 0.05, 0.004, '#8ad0a0'],
         ...(PACKETS ? [-0.82, -0.62, -0.42] : []).flatMap((x) => { const q = pick(['#d8a040', '#c83a3a', '#e8d090', '#8a4a20', '#5a9a4a', '#e88aa0']); return [[x, 0.96, 0.42, 0.14, 0.17, 0.14, q, undefined, true], [x, 1.13, 0.42, 0.13, 0.03, 0.13, '#b02828', undefined, true]]; }), [0.05, 0.96, 0.24, 0.16, 0.02, 0.22, '#e8e4d4'], [0.05, 0.98, 0.24, 0.15, 0.004, 0.03, '#2a4a8a'], [0.18, 0.96, 0.24, 0.012, 0.01, 0.14, '#1a3a9a']] }),
-      crates: () => { const parts = []; for (let k = 0; k < 4; k++) parts.push([-0.5 + (k % 2) * 0.55, Math.floor(k / 2) * 0.4, 0.3, 0.5, 0.4, 0.5, pick(['#8a6a40', '#a07a4a', '#6a5034'])]); return { w: 1.1, d: 0.6, h: 0.8, parts }; },
+      // a dressing table: a mirror, and what's kept before it
+      dresser: () => ({ w: 0.95, d: 0.45, h: 1.7, solidH: 0.8, parts: [[0, 0.68, 0.22, 0.95, 0.035, 0.44, wood], [-0.33, 0, 0.22, 0.26, 0.68, 0.42, wood], [0.33, 0, 0.22, 0.26, 0.68, 0.42, wood], ...[-0.33, 0.33].flatMap((x) => [0.12, 0.4].flatMap((y) => [[x, y, 0.434, 0.22, 0.24, 0.01, wood], [x, y + 0.11, 0.444, 0.07, 0.014, 0.018, '#c8a050']])), [0, 0.715, 0.03, 0.72, 0.98, 0.04, wood], [0, 0.755, 0.052, 0.64, 0.9, 0.004, '#ffffff', 0, null, 'mirror'], ...may(0.75, T1('jewelbox', -0.28, 0.715, 0.24, 0, 0.15)), T1('perfume', 0.02, 0.715, 0.3, some(4)), T1('perfume', 0.1, 0.715, 0.22, some(4), 0.4), ...may(0.7, T1('glassb', 0.3, 0.715, 0.3, some(4))), ...may(0.4, T1('watch', 0.18, 0.715, 0.34, some(3)))] }),
+      // shelves on the kitchen's wall with the steel on them
+      steels: () => ({ decor: true, w: 1.25, d: 0.32, h: 2.1, solidH: 0, parts: [...[1.42, 1.78].flatMap((y) => [[0, y, 0.15, 1.24, 0.025, 0.28, wood], [-0.5, y - 0.1, 0.03, 0.03, 0.1, 0.04, wood], [0.5, y - 0.1, 0.03, 0.03, 0.1, 0.04, wood]]), T1('pots', -0.34, 1.445, 0.15, some(3), 0, false, 0.95), T1('steelset', 0.3, 1.445, 0.15), T1('jar', -0.5, 1.805, 0.14, some(8), 0, false, 0.9), T1('jar', -0.34, 1.805, 0.14, some(8), 0, false, 0.9), T1('oil', -0.2, 1.805, 0.14, some(3)), T1('pots', 0.22, 1.805, 0.15, some(3), 0.4, false, 0.85)] }),
+      // what's left at the door
+      footwear: () => ({ w: 0.75, d: 0.32, h: 0.5, solidH: 0.3, parts: [[-0.36, 0, 0.15, 0.03, 0.46, 0.3, wood], [0.36, 0, 0.15, 0.03, 0.46, 0.3, wood], [0, 0.05, 0.15, 0.7, 0.02, 0.29, wood], [0, 0.26, 0.15, 0.7, 0.02, 0.29, wood], [0, 0.45, 0.15, 0.76, 0.02, 0.32, wood], T1('chappal', -0.2, 0.07, 0.16, some(4), 0, false, 0.95), T1(pick(['ladies', 'sneaker']), 0.08, 0.07, 0.16, some(3), 0, false, 0.95), T1('leather', -0.12, 0.28, 0.16, some(3), 0, false, 0.95), T1('chappal', 0.16, 0.28, 0.16, some(4), 0, false, 0.95), ...may(0.6, T1('helmet', -0.18, 0.47, 0.15, some(5), 0.3))] }),
+      pooja: () => ({ decor: true, w: 0.42, d: 0.12, h: 2.0, solidH: 0, parts: [[0, 1.48, 0.05, 0.42, 0.02, 0.1, wood], { ware: 'pooja', at: [0, 1.5, 0.05], v: 0, rot: 0, s: 0.95, fix: true }] }),
+      corner: () => ({ w: 0.42, d: 0.36, h: 0.9, solidH: 0, parts: [T1('bat', -0.08, 0, 0.12, 0, 0.1), T1('football', 0.1, 0, 0.2, some(2)), ...may(0.6, T1('umbrella', -0.17, 0, 0.1, some(6)))] }),
+      larder: () => { const it = I.shelf(false), Y = [0, 1, 2, 3].map((k) => 0.47 + k * 0.5), P = it.parts; P.push(T1('rice', -0.55, 0.06, 0.24, some(3)), T1('rice', -0.3, 0.06, 0.24, some(3)), T1('pots', 0.3, 0.06, 0.24, some(3)), T1('jar', -0.6, Y[0], 0.24, some(8)), T1('jar', -0.42, Y[0], 0.24, some(8)), T1('oil', -0.24, Y[0], 0.24, some(3)), T1('oil', -0.14, Y[0], 0.24, some(3)), T1('coconut', 0.15, Y[0], 0.2), T1('coconut', 0.3, Y[0], 0.26), T1('coconut', 0.45, Y[0], 0.2), T1('steelset', -0.4, Y[1], 0.24), T1('eggs', 0.35, Y[1], 0.22), T1('tfan', -0.45, Y[2], 0.22, some(3), 0, false, 0.95), T1('iron', 0.05, Y[2], 0.24), T1('torch', 0.3, Y[2], 0.24, 0, 0.5)); return it; },
+      crates: () => (rnd() < 0.5 ? { w: 1.1, d: 0.5, h: 0.78, parts: [T1('crate', -0.27, 0, 0.23, some(3), 0, true), T1('crate', 0.27, 0, 0.23, some(3), 0.06, true), T1('crate', -0.1, 0.385, 0.23, some(3), -0.08, true), ...[-0.2, 0, -0.1].map((x, k) => T1('coconut', x, 0.42, 0.17 + k * 0.07))] } : { w: 1.0, d: 0.45, h: 0.95, parts: [0, 1, 2, 3, 4].map((k) => T1('carton', k < 4 ? -0.24 + (k % 2) * 0.47 : -0.02, Math.floor(k / 2) * 0.302, 0.21, k % 3, (rnd() - 0.5) * 0.12, true)) }),
       sacks: () => ({ w: 1.2, d: 0.7, h: 0.7, parts: [[-0.3, 0, 0.35, 0.56, 0.36, 0.66, '#d8ccb0', 0, 'soft', 'jute', 0.12], [0.3, 0, 0.35, 0.56, 0.36, 0.66, '#d0c4a4', 0, 'soft', 'jute', 0.12], [0, 0.33, 0.35, 0.6, 0.34, 0.62, '#e0d4b8', 0, 'soft', 'jute', 0.12]] }),
       cylinder: () => ({ w: 0.36, d: 0.36, h: 0.62, solidH: 0, parts: [[0, 0, 0.18, 0.32, 0.6, 0.32, '#b02020', 0, 'gas', 'metal'], [0, 0.55, 0.18, 0.2, 0.06, 0.2, '#8a1818', 0, true, 'metal']] }),
       bike: () => ({ w: 0.6, d: 1.8, h: 1.0, solidH: 0.8, parts: [[0, 0, 0.3, 0.1, 0.55, 0.55, '#1a1a1a'], [0, 0, 1.5, 0.1, 0.55, 0.55, '#1a1a1a'], [0, 0.4, 0.9, 0.28, 0.35, 1.0, pick(['#b02020', '#203a80', '#1a1a1a'])], [0, 0.75, 1.05, 0.26, 0.1, 0.6, '#151515'], [0, 0.75, 0.35, 0.6, 0.04, 0.04, '#333']] }),
@@ -725,18 +752,18 @@ export class Interiors {
     for (const r of rooms) {
       yield; const big = area(r) > 10;
       switch (r.type) {
-        case 'living': { place(r, I.rug(), 'centre') && place(r, I.coffee(), 'centre'); const so = place(r, I.sofa(fabric())); place(r, I.tv()); place(r, I.showcase()); place(r, I.nila()); place(r, I.chair(plastic())); if (rnd() < 0.7) place(r, I.plant()); if (big) place(r, I.chair(plastic())); if (so) sits.push(...so.seats); break; }
-        case 'bed': place(r, I.bed()); place(r, I.almirah()); if (rnd() < 0.7) place(r, I.hooks()); if (big) place(r, I.desk()) && place(r, I.chair(plastic())); break;
-        case 'kitchen': { const k = place(r, I.counter()); if (k) { const s = Math.sin(k.rot), c0 = Math.cos(k.rot), at = (u, v) => [k.x + c0 * u + s * v, k.z - s * u + c0 * v], pot = at(-0.72, 0.28); /* (before the stove, at the left end; or as near it as there's room) */ const S = [[-0.62, 0.95], [-0.4, 0.95], [-0.62, 1.1], [-0.1, 0.95], [0.3, 0.95], [-0.3, 1.2], [0.6, 1]].map(([u, v]) => { const q = at(u, v); return { x: q[0], z: q[1], yaw: Math.atan2(pot[0] - q[0], pot[1] - q[1]), r, pot: u < 0 ? { x: pot[0], y: 1.13, z: pot[1] } : null }; }); cooks.push({ ...S[0], alts: S }); } place(r, I.fridge()); place(r, I.vessels()); place(r, I.cylinder()); if (big) place(r, I.table(false), 'centre'); break; }
+        case 'living': { place(r, I.rug(), 'centre') && place(r, I.coffee(), 'centre'); const so = place(r, I.sofa(fabric())); place(r, I.tv()); place(r, I.showcase()); const nila = place(r, I.nila()); place(r, I.chair(plastic())); if (rnd() < 0.7) place(r, I.plant()); if (r === entry) place(r, I.footwear()); if (nila) place(r, I.pooja()); if (rnd() < 0.5) place(r, I.corner()); if (big) place(r, I.chair(plastic())); if (so) sits.push(...so.seats); break; }
+        case 'bed': place(r, I.bed()); place(r, I.almirah()); place(r, I.dresser()); if (rnd() < 0.7) place(r, I.hooks()); if (big) place(r, I.desk()) && place(r, I.chair(plastic())); break;
+        case 'kitchen': { const k = place(r, I.counter());  if (k) { const s = Math.sin(k.rot), c0 = Math.cos(k.rot), at = (u, v) => [k.x + c0 * u + s * v, k.z - s * u + c0 * v], pot = at(-0.72, 0.28); /* (before the stove, at the left end; or as near it as there's room) */ const S = [[-0.62, 0.95], [-0.4, 0.95], [-0.62, 1.1], [-0.1, 0.95], [0.3, 0.95], [-0.3, 1.2], [0.6, 1]].map(([u, v]) => { const q = at(u, v); return { x: q[0], z: q[1], yaw: Math.atan2(pot[0] - q[0], pot[1] - q[1]), r, pot: u < 0 ? { x: pot[0], y: 1.13, z: pot[1] } : null }; }); cooks.push({ ...S[0], alts: S }); } place(r, I.fridge()); place(r, I.vessels()); if (type === 'house') place(r, I.steels()); place(r, I.cylinder()); if (big) place(r, I.table(false), 'centre'); break; }
         case 'dining': place(r, I.table(true), 'centre'); place(r, I.basin()); place(r, I.fridge()); place(r, I.showcase()); break;
         case 'bath': place(r, I.toilet()); place(r, I.bucket()); place(r, I.basin()); break;
         case 'shop': {
           // the counter: across the room a step in from the door - before anything else: after the
           // tables or the beds there was no room for it in some shops, and nobody to keep them
           const mx = (r.x0 + r.x1) / 2, mz = (r.z0 + r.z1) / 2;
-          const ct = place({ x0: mx - 1.6, x1: mx + 1.6, z0: mz - 1.6, z1: mz + 1.6 }, I.shopCounter(), 'centre', Math.atan2(-sideNorm[0], -sideNorm[1]));
           // (by what the board over the door says)
-          const fit = trade ? shopFit(trade.front, trade.type, { rnd, pick, hex, wood, ...I }) : Array.from({ length: 8 }, () => [() => I.shelf(true), 'wall']);
+          const fit = trade ? shopFit(trade.front, trade.type, { rnd, pick, hex, wood, pane: paneGeos, glow: glowGeos, ...I }) : Array.from({ length: 8 }, () => [() => I.shelf(true), 'wall']);
+          const ct = place({ x0: mx - 1.6, x1: mx + 1.6, z0: mz - 1.6, z1: mz + 1.6 }, fit.counter?.() || I.shopCounter(), 'centre', Math.atan2(-sideNorm[0], -sideNorm[1]));
           for (const [it, where] of fit) { yield; const q = place(r, it(), where); if (q?.seats?.length) sits.push(...q.seats); }
           // the shopkeeper behind it, facing the door
           if (ct) { const vx = ct.x - dpos[0], vz = ct.z - dpos[1], l = Math.hypot(vx, vz) || 1; keeper = [ct.x + vx / l * 0.75, ct.z + vz / l * 0.75, Math.atan2(-vx, -vz)]; }
@@ -744,7 +771,7 @@ export class Interiors {
           break;
         }
         case 'office': { for (let k = 0; k < Math.max(1, Math.floor(area(r) / 9)); k++) { if (!place(r, I.office())) break; } place(r, I.cabinet()); place(r, I.cabinet()); place(r, I.chair(plastic())); place(r, I.chair(plastic())); if (big) place(r, I.office(), 'centre'); break; }
-        case 'store': place(r, I.shelf(rnd() < 0.5)); place(r, I.crates()); place(r, I.sacks()); place(r, I.crates()); break;
+        case 'store': if (type === 'house') { place(r, I.larder()); if (rnd() < 0.4) place(r, I.corner()); } else place(r, I.shelf(rnd() < 0.5)); place(r, I.crates()); place(r, I.sacks()); place(r, I.crates()); break;
         case 'reception': case 'ward': case 'doctor': case 'class': case 'staff': case 'charge': case 'inspector': case 'cell': { const L = placeFit(r.type, I, { hex, pick, rnd, wood }, Math.atan2(-sideNorm[0], -sideNorm[1])) || []; for (let k = 0; k < L.length; k++) { const [it, where, turned] = L[k]; yield; const mx = (r.x0 + r.x1) / 2, mz = (r.z0 + r.z1) / 2, q = place(turned !== undefined && where === 'centre' ? { x0: Math.max(r.x0, mx - 2), x1: Math.min(r.x1, mx + 2), z0: Math.max(r.z0, mz - 1.8), z1: Math.min(r.z1, mz + 1.8) } : r, it(), where, turned ?? null); if (q?.seats?.length) sits.push(...q.seats); if (q && !k && r === entry && r.type !== 'class') { const vx = q.x - dpos[0], vz = q.z - dpos[1], l = Math.hypot(vx, vz) || 1; keeper = [q.x + vx / l * 0.8, q.z + vz / l * 0.8, Math.atan2(-vx, -vz)]; } if (q && !k && STAFF[r.type] && rnd() < 0.8) { const f = r.type === 'class' ? 0.95 : -0.55; staff.push({ x: q.x + Math.sin(q.rot || 0) * f, z: q.z + Math.cos(q.rot || 0) * f, yaw: (q.rot || 0) + (f > 0 ? 0 : 0), quiet: true, as: STAFF[r.type] }); } } break; }
         case 'shed': place(r, I.bike()); place(r, I.crates()); place(r, I.sacks()); place(r, I.shelf(false)); place(r, I.crates()); break;
       }
@@ -797,6 +824,9 @@ export class Interiors {
     yield* merge(tvGeos, this.tv, ['position', 'uv']);
     yield* merge(glowGeos, this.glow, ['position']);
     yield* merge(screenGeos, this.screen, ['position']); yield;
+    // the goods, each kind drawn in one go; a glass case's panes after them
+    const goods = yield* this._goods(wares, group, c, B.floor);
+    yield* merge(paneGeos, paneMaterial(), ['position']);
     // ceiling fans: a down-rod, a motor and three blades, turning
     const fans = [];
     for (const r of rooms) {
@@ -819,6 +849,6 @@ export class Interiors {
     const exit = [dpos[0] + sideNorm[0] * 0.4, dpos[1] + sideNorm[1] * 0.4];
     const outLocal = side === 'x+' ? [c.hx + 0.85, t] : side === 'x-' ? [-c.hx - 0.85, t] : side === 'z+' ? [t, c.hz + 0.85] : [t, -c.hz - 0.85];
     const spawnYaw = Math.atan2(sideNorm[0], sideNorm[1]), outYaw = Math.atan2(-sideNorm[0], -sideNorm[1]);
-    return { c, group, colliders, people, spots, fans, leaves: wings, open: !!O, way: O && { side, t, w: O.w, h: O.h }, floor: B.floor, ceil: B.ceil, type, rooms, spawn, spawnYaw, exit, outside: outLocal, outYaw, keeper, trade, title: trade ? `${trade.name} ${trade.type}` : undefined };
+    return { c, group, colliders, people, spots, fans, leaves: wings, open: !!O, way: O && { side, t, w: O.w, h: O.h }, floor: B.floor, ceil: B.ceil, type, rooms, spawn, spawnYaw, exit, outside: outLocal, outYaw, keeper, trade, goods, title: trade ? `${trade.name} ${trade.type}` : undefined };
   }
 }

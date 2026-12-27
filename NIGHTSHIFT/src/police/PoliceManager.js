@@ -412,7 +412,7 @@ export class PoliceManager {
     const game = this.game;
     const player = game.player;
     if (!player || !this.enabled) return;
-    const p = player.state;
+    const p = game.focusState;   // (you, wherever the car is: on foot half a town from it, they went to the car)
     const pSpeed = Math.hypot(p.vx, p.vz);
     const rules = HEAT_RULES[Math.max(1, this.heat)];
 

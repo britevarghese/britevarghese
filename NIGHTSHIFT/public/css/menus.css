@@ -150,3 +150,7 @@ table.keys { width: 100%; border-collapse: collapse; } .keys th, .keys td { padd
 .sigs i { width: 0; height: 0; border: 0.42rem solid transparent; } .sigs i.l { border-right: 0.62rem solid #37e07a; } .sigs i.r { border-left: 0.62rem solid #37e07a; } .sigs.l i.l, .sigs.r i.r { opacity: 1; }
 .sigs b { width: 0.75rem; height: 0.6rem; border-radius: 0.1rem 0.5rem 0.5rem 0.1rem; background: #4aa3ff; } .sigs.hb b { opacity: 1; }
 .counter .menu-item { width: 100%; margin: 0 0 0.35em; display: flex; align-items: baseline; justify-content: space-between; gap: 1em; } .counter .menu-item small { white-space: nowrap; margin: 0; } .counter .menu-item.off { opacity: 0.45; }
+.counter .menu-item small { color: #d9d2c0; opacity: 1; } .counter .menu-item:focus small, .counter .menu-item.sel small, .counter .menu-item.focus small { color: inherit; }
+
+/* (what's said, over the line that says what one can do) */
+#app:has(.prompt:not(.hidden)):not(:has(.story-ui.cine)) .spoken { bottom: calc(22vh + 6.6rem); } html.touch #app:has(.prompt:not(.hidden)):not(:has(.story-ui.cine)) .spoken { bottom: calc(34vh + 6.2rem); }

@@ -95,7 +95,7 @@ export class HUD {
       this.prompt.dataset.act = act || '';
       if (!this.prompt._tap) {
         this.prompt._tap = true; this.prompt.style.pointerEvents = 'auto';
-        this.prompt.addEventListener('pointerdown', (e) => { const a = this.prompt.dataset.act; if (a) { e.preventDefault(); window.NIGHTSHIFT?.input?.pressed.add(a); } });
+        this.prompt.addEventListener('pointerdown', (e) => { const a = e.target.closest?.('[data-act]')?.dataset.act || this.prompt.dataset.act; if (a) { e.preventDefault(); window.NIGHTSHIFT?.input?.pressed.add(a); } });
       }
     }
     if (this.prompt.innerHTML !== html) this.prompt.innerHTML = html;

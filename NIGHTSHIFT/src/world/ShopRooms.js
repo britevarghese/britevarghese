@@ -16,8 +16,11 @@ export const SHOP_SAYS = {
   'Fish Stall': ['Mackerel and sardine, this morning\'s.', 'Shall I clean it for you?'], Printers: ['Wedding cards, or a notice?'], Computers: ['Printout, or repair?', 'Did you save it first?'], Handlooms: ['Kannur bedsheets, the real ones. Feel this.'],
 };
 
+// the walls of some trades aren't left the grey of every other shop: { wall, floor }
+export const SHOP_PAINT = { gold: { wall: '#f3dfb8', floor: '#fff6e8' }, cloth: { wall: '#efe0d2' }, medical: { wall: '#e4f0ec', floor: '#ffffff' }, mobile: { wall: '#dfe8f2', floor: '#ffffff' }, bakery: { wall: '#f6e4c4' }, fancy: { wall: '#f2dce4' }, hotel: { wall: '#e8e4c0' }, tea: { wall: '#c8dcd4' }, saloon: { wall: '#dce8ea', floor: '#ffffff' }, shoes: { wall: '#ece4d8' }, books: { wall: '#e6e8d4' }, studio: { wall: '#d8d4e0' }, office: { wall: '#e4e6dc' }, tailor: { wall: '#e8d8d0' }, electric: { wall: '#e8e6d0' }, fish: { wall: '#d4e6ec', floor: '#ffffff' }, veg: { wall: '#dce8cc' } };
+
 // the things that stand in a shop of sort `front`: [what, how often, 'wall' or 'centre'], in the order they're placed
-export function shopFit(front, type, { rnd, pick, hex, wood, chair, shelf, crates, sacks, fridge, desk, cabinet, sofa, bed, almirah, showcase, basin }) {
+export function shopFit(front, type, { rnd, pick, hex, wood, chair, shelf, crates, sacks, fridge, desk, cabinet, sofa, bed, almirah, showcase, basin, pane, glow }) {
   const range = (a, b) => a + rnd() * (b - a);
   // a rack 1.6 m wide: put(k, y) fills shelf k, whose board is at y
   const rack = (put, col = STEEL, n = 4) => {
@@ -30,7 +33,6 @@ export function shopFit(front, type, { rnd, pick, hex, wood, chair, shelf, crate
   const folded = (P, y, room, cols) => { for (let x = -0.56; x < 0.7; x += 0.37) { const n = Math.floor(range(2, room / 0.055)); for (let k = 0; k < n; k++) P.push([x, y + k * 0.055, 0.23, 0.33, 0.05, 0.32, pick(cols), undefined, 'soft', rnd() < 0.4 ? 'fold' : 'cloth', 0.02]); } };
   const CLOTH = ['#a82038', '#e0a030', '#2a6a4a', '#304a90', '#f0e8d8', '#7a2a6a', '#d86a3a', '#4a8a9a', '#d8c090', '#202428'];
   // a glass case at waist height with what's in it; lit
-  const glass = (fill, col = wood) => { const P = [[0, 0, 0.3, 1.8, 0.45, 0.6, col], [0, 0.45, 0.02, 1.8, 0.6, 0.03, '#d8d8d4'], [0, 1.05, 0.3, 1.84, 0.03, 0.62, '#c8d4d8'], [0, 0.75, 0.24, 1.72, 0.015, 0.4, '#d8e4e8'], [-0.9, 0.45, 0.3, 0.03, 0.62, 0.6, '#9aa4a8'], [0.9, 0.45, 0.3, 0.03, 0.62, 0.6, '#9aa4a8']]; for (const y of [0.46, 0.77]) for (let x = -0.78; x < 0.8; x += 0.2) fill(P, x, y); return { w: 1.86, d: 0.62, h: 1.08, parts: P }; };
   // a table with a bench either side, a steel tumbler or two on it
   const eat = () => { const P = [[0, 0.73, 0.75, 1.15, 0.04, 0.62, '#d8d4c8'], [-0.5, 0, 0.75, 0.05, 0.73, 0.5, STEEL], [0.5, 0, 0.75, 0.05, 0.73, 0.5, STEEL]]; for (const z of [0.2, 1.3]) P.push([0, 0.42, z, 1.1, 0.05, 0.28, wood], [-0.45, 0, z, 0.05, 0.42, 0.24, wood], [0.45, 0, z, 0.05, 0.42, 0.24, wood]); for (const [x, z] of [[-0.3, 0.62], [0.25, 0.88]]) if (rnd() < 0.7) P.push([x, 0.77, z, 0.07, 0.11, 0.07, '#c8ccd0', undefined, true]);
     // (a meal on a leaf: rice, a curry or two, a pappadam)
@@ -52,45 +54,87 @@ export function shopFit(front, type, { rnd, pick, hex, wood, chair, shelf, crate
   const pc = () => { const d = desk(); d.parts = d.parts.filter((p) => p[1] < 0.75).concat([[0, 0.76, 0.18, 0.5, 0.34, 0.04, '#121316'], [0, 0.79, 0.205, 0.45, 0.27, 0.005, '#2a5a9a'], [0, 0.76, 0.42, 0.4, 0.02, 0.14, '#d8d8d4'], [0.46, 0.3, 0.3, 0.18, 0.4, 0.42, '#1c1e22']]); d.h = 1.1; return d; };
   const screen = () => ({ w: 2.0, d: 0.7, h: 2.2, solidH: 0.4, parts: [[0, 0, 0.05, 1.9, 2.2, 0.03, pick(['#5a7aa8', '#8a9aa8', '#7a5a4a'])], [0, 0.0, 0.36, 1.9, 0.012, 0.6, '#8a94a0'], [-0.92, 0, 0.56, 0.04, 1.8, 0.04, '#1a1a1c'], [-0.92, 1.7, 0.56, 0.42, 0.42, 0.12, '#f4f4f0']] });
   const box = (cols) => rack((P, y, room) => row(P, y, 0.09, 0.2, 0.1, room - 0.1, 0.3, cols));
-  const medicine = () => rack((P, y) => { row(P, y, 0.05, 0.1, 0.07, 0.15, 0.16, ['#f4f4f0', '#e8f0f4', '#cfe4d4', '#f0d8d4', '#d8e0f4', '#f4ecc8', '#ffffff'], ['#c83a2a', '#2a7ac8', '#2a9a5a'], 'med'); }, '#e4e8e6', 6);
-  const cloth = () => rack((P, y, room) => folded(P, y, room, CLOTH), wood, 4);
   const books = () => rack((P, y, room) => { for (let x = -0.73; x < 0.72;) { const w = range(0.02, 0.05); P.push([x + w / 2, y, 0.2, w * 0.92, range(0.2, Math.min(0.3, room)), 0.2, pick(['#2a4a8a', '#8a2a2a', '#2a6a4a', '#d8c8a0', '#e8e4da', '#5a3a6a', '#d08030', '#303438']), undefined, null, 'spine']); x += w; } }, wood, 5);
-  const shoes = () => rack((P, y) => { for (let x = -0.58; x < 0.7; x += 0.39) { const c = pick(['#e8e4da', '#b83a2a', '#2a4a8a', '#d89a3a']); P.push([x, y, 0.22, 0.34, 0.11, 0.3, c]); if (rnd() < 0.7) { const s = pick(['#2a1c14', '#6a4428', '#16181c', '#a03a3a']); for (const q of [-0.07, 0.07]) P.push([x + q, y + 0.11, 0.24, 0.085, 0.06, 0.25, s]); } } }, STEEL, 5);
   const tins = () => rack((P, y) => { for (let x = -0.62; x < 0.7; x += range(0.2, 0.28)) { const c = pick(['#2a5ab0', '#c83030', '#e0a020', '#3a8a4a', '#e8e8e4']); P.push([x, y, 0.22, 0.18, 0.2, 0.18, '#d4d6d8', undefined, true], [x, y + 0.05, 0.22, 0.186, 0.1, 0.186, c, undefined, true]); } });
-  const jars = () => rack((P, y) => { for (let x = -0.64; x < 0.7; x += 0.19) { P.push([x, y, 0.22, 0.15, 0.2, 0.15, pick(['#d8a040', '#c87830', '#e8d090', '#8a4a20', '#e0b060', '#b03a30']), undefined, true], [x, y + 0.2, 0.22, 0.13, 0.03, 0.13, pick(['#c83030', '#2a7a4a', '#e8e4da']), undefined, true]); } }, wood, 5);
   const spool = () => rack((P, y) => { for (let x = -0.6; x < 0.7; x += 0.27) if (rnd() < 0.5) P.push([x, y, 0.22, 0.22, 0.1, 0.22, pick(['#c83030', '#2a2a2c', '#e0b030', '#2a7a4a', '#2a5ab0']), undefined, true]); else P.push([x, y, 0.22, 0.22, range(0.14, 0.3), 0.26, pick(['#e8e4da', '#f0c030', '#2a5ab0', '#d8dce0'])]); });
-  const CAKE = ['#f4e4c0', '#6a3a20', '#e8b0a8', '#d89a50', '#f8f4ec', '#c8783a'], cakes = () => glass((P, x, y) => { const c = pick(CAKE); P.push([x, y, 0.28, 0.14, range(0.05, 0.11), 0.24, c]); if (rnd() < 0.4) P.push([x, y + 0.1, 0.28, 0.03, 0.03, 0.03, '#c02030']); });
-  const gold = () => glass((P, x, y) => { P.push([x, y, 0.28, 0.17, 0.02, 0.32, '#6a1020'], [x, y + 0.02, 0.24, 0.1, 0.02, 0.1, '#e8b830', undefined, true], [x, y + 0.02, 0.38, 0.12, 0.015, 0.03, '#f0c848']); }, '#5a3018');
-  const phones = () => glass((P, x, y) => { P.push([x, y, 0.28, 0.08, 0.13, 0.02, '#14161a'], [x, y + 0.01, 0.292, 0.07, 0.11, 0.004, pick(['#3a7ac8', '#c84a8a', '#4aa87a', '#e0a030'])]); }, '#d8dce0');
-  const frames = () => glass((P, x, y) => { const c = pick(['#1a1a1c', '#7a3a1a', '#b08a30', '#3a4a7a']); for (const q of [-0.035, 0.035]) P.push([x + q, y + 0.02, 0.3, 0.05, 0.035, 0.01, c]); P.push([x, y + 0.045, 0.3, 0.12, 0.01, 0.012, c]); }, '#e8e8e4');
+  // ---- cases and shelves with the things themselves in them (Wares.js): w(name, x, y, z, which, turned)
+  const w = (ware, x, y, z, v = 0, rot = 0, sc = 1) => ({ ware, at: [x, y, z], v, rot, s: sc }), jit = (a) => (rnd() - 0.5) * a, vary = (n) => Math.floor(rnd() * n);
+  // set out along a shelf: L is a list of [ware, how wide, how many sorts], taken in turn (or by chance: mix)
+  const along = (P, y, L, { z = 0.24, half = 0.72, gap = 0.03, turn = 0.12, mix = false, k0 = vary(9), full = 1 } = {}) => { for (let x = -half, k = k0; ; k++) { const [n, wd, sorts = 1] = mix ? pick(L) : L[k % L.length]; if (x + wd > half + 0.01) break; if (rnd() < full) P.push(w(n, x + wd / 2, y, z + jit(0.02), k % sorts, jit(turn))); x += wd + gap; } };
+  // a counter case: a cabinet, and over it glass on four sides with a glass shelf in it and a lamp along the top
+  const FRAME = '#b8a068', caseOf = (low, high, { col = '#5a3018', bed = '#6a1020', frame = FRAME, wide = 1.8 } = {}) => { const W2 = wide / 2, P = [[0, 0.05, 0.3, wide, 0.45, 0.58, col], [0, 0, 0.3, wide - 0.06, 0.06, 0.5, '#1c1410'], [0, 0.12, 0.592, wide - 0.14, 0.31, 0.01, '#' + hex(col).multiplyScalar(0.72).getHexString()], [0, 0.5, 0.3, wide - 0.04, 0.014, 0.55, bed], [0, 1.085, 0.3, wide, 0.02, 0.6, frame], [0, 1.076, 0.55, wide - 0.1, 0.008, 0.02, '#ffffff', glow]];
+    for (const x of [-1, 1]) for (const z of [0.018, 0.582]) P.push([x * (W2 - 0.012), 0.5, z, 0.022, 0.59, 0.022, frame]); P.push([0, 0.5, 0.594, wide - 0.05, 0.58, 0.004, '#fff', pane], [-W2 + 0.006, 0.5, 0.3, 0.004, 0.58, 0.55, '#fff', pane], [W2 - 0.006, 0.5, 0.3, 0.004, 0.58, 0.55, '#fff', pane], [0, 0.785, 0.21, wide - 0.05, 0.006, 0.32, '#fff', pane], [0, 0.783, 0.37, wide - 0.05, 0.01, 0.006, '#cfe4e8'], [0, 0.5, 0.012, wide - 0.04, 0.58, 0.012, '#e8e4dc']); low(P, 0.515); high(P, 0.792); return { w: wide, d: 0.62, h: 1.1, parts: P }; };
+  // a tall lit one against the wall: velvet behind, glass shelves, glass doors
+  const tall = (fill, { col = '#5a3018', back = '#f0e4cc', n = 4, wide = 1.6, y0 = 0.62 } = {}) => { const W2 = wide / 2, P = [[0, 0, 0.21, wide, y0 - 0.04, 0.42, col], [0, 0.08, 0.425, wide - 0.12, y0 - 0.2, 0.01, '#' + hex(col).multiplyScalar(0.72).getHexString()], [0, y0 - 0.04, 0.21, wide + 0.02, 0.04, 0.44, col], [0, y0, 0.012, wide, 2.12 - y0, 0.02, back], [0, 2.08, 0.21, wide + 0.04, 0.1, 0.45, col], [0, 2.068, 0.36, wide - 0.1, 0.01, 0.03, '#ffffff', glow]], step = (2.06 - y0) / n;
+    for (const x of [-1, 1]) P.push([x * (W2 - 0.015), y0, 0.21, 0.03, 2.08 - y0, 0.42, col]); for (let k = 0; k < n; k++) { const y = y0 + k * step; if (k) P.push([0, y - 0.008, 0.2, wide - 0.06, 0.006, 0.34, '#fff', pane], [0, y - 0.008, 0.371, wide - 0.06, 0.008, 0.006, '#cfe4e8']); fill(P, y, k); } for (const x of [-1, 1]) P.push([x * W2 / 2, y0, 0.415, W2 - 0.04, 2.06 - y0, 0.004, '#fff', pane], [x * 0.03, 1.2, 0.422, 0.012, 0.16, 0.012, '#d8b860']); return { w: wide + 0.04, d: 0.45, h: 2.18, parts: P }; };
+  // an open rack of the things, each shelf by put(P, y, k)
+  const shelves = (fill, col = STEEL, n = 5) => rack((P, y) => fill(P, y, Math.round(y / (1.95 / n))), col, n);
+  const J = { neck: [['kasumala', 0.2, 2], ['palakka', 0.2, 2], ['mullamottu', 0.2, 2], ['chain', 0.2, 3], ['pearls', 0.2, 2]], small: [['bangles', 0.19, 2], ['jhumka', 0.09, 2], ['rings', 0.21, 2], ['jhumka', 0.09, 2], ['belt', 0.35, 2]] };
+  const goldCase = () => caseOf((P, y) => { along(P, y, J.small, { z: 0.4, half: 0.84, turn: 0 }); along(P, y, [['bangles', 0.19, 2], ['rings', 0.21, 2]], { z: 0.17, half: 0.84, turn: 0 }); }, (P, y) => along(P, y, [['watch', 0.08, 3], ['jhumka', 0.09, 2], ['rings', 0.21, 2], ['jhumka', 0.09, 2]], { z: 0.21, half: 0.82, turn: 0 }));
+  const goldWall = () => tall((P, y, k) => along(P, y, k === 3 ? J.small : J.neck, { z: 0.2, half: 0.72, turn: 0.1 }));
+  const phoneCase = () => caseOf((P, y) => { along(P, y, [['phone', 0.085, 5]], { z: 0.42, half: 0.84, gap: 0.035, turn: 0.1 }); along(P, y, [['phone', 0.085, 5]], { z: 0.2, half: 0.84, gap: 0.06, turn: 0.1 }); }, (P, y) => along(P, y, [['phone', 0.085, 5], ['phone', 0.085, 5], ['watch', 0.08, 3]], { z: 0.21, half: 0.82, turn: 0.1 }), { col: '#e4e8ec', bed: '#f4f6f8', frame: '#c4c8cc' });
+  const specCase = () => tall((P, y) => along(P, y, [['specs', 0.15, 6]], { z: 0.2, half: 0.7, gap: 0.04, turn: 0.08 }), { col: '#e8e6e0', back: '#dfe8ea', n: 6 });
+  const laptops = () => { const d = desk(); d.parts = d.parts.filter((p) => p[1] < 0.75); d.parts.push(w('laptop', -0.32, 0.762, 0.3, vary(3)), w('laptop', 0.3, 0.762, 0.3, vary(3), 0.15)); d.h = 1.05; return d; };
+  const doll = () => ({ w: 0.62, d: 0.55, h: 1.5, solidH: 1.2, parts: [w('draped', 0, 0, 0.27, vary(9), jit(0.5))] });
+  const saris = () => shelves((P, y) => { along(P, y, [['sari', 0.28, 9]], { z: 0.22, half: 0.73, gap: 0.02, turn: 0.04, k0: vary(9) }); along(P, y + 0.0475, [['sari', 0.28, 9]], { z: 0.22, half: 0.73, gap: 0.02, turn: 0.04, k0: vary(9) }); along(P, y + 0.095, [['sari', 0.28, 9]], { z: 0.22, half: 0.73, gap: 0.02, turn: 0.06, full: 0.7 }); }, wood, 6);
+  const shirts = () => shelves((P, y, k) => { const L = k % 3 === 2 ? [['mundu', 0.27, 1]] : [['shirt', 0.25, 7]]; for (let j = 0; j < 4; j++) along(P, y + j * (k % 3 === 2 ? 0.053 : 0.034), L, { z: 0.21, half: 0.73, gap: 0.035, turn: 0.03, full: j > 2 ? 0.6 : 1 }); }, wood, 6);
+  const bolts = () => ({ w: 0.75, d: 0.6, h: 1.0, parts: [[0, 0, 0.3, 0.72, 0.12, 0.56, wood], ...Array.from({ length: 10 }, (_, k) => w('bolt', 0, 0.12 + Math.floor(k / 3) * 0.1, 0.13 + (k % 3) * 0.12 + (Math.floor(k / 3) % 2) * 0.05, vary(8), Math.PI))] });
+  const shoeWall = () => shelves((P, y, k) => along(P, y, [['sneaker', 0.2, 5], ['leather', 0.2, 3], ['chappal', 0.2, 4], ['ladies', 0.2, 4], ['sneaker', 0.2, 5]], { z: 0.2, half: 0.74, gap: 0.04, turn: 0.1, k0: k * 3 + vary(3) }), STEEL, 6);
+  const drugs = () => shelves((P, y, k) => { if (k % 2) { row(P, y, 0.05, 0.1, 0.07, 0.15, 0.16, ['#f4f4f0', '#e8f0f4', '#cfe4d4', '#f0d8d4', '#d8e0f4', '#f4ecc8', '#ffffff'], ['#c83a2a', '#2a7ac8', '#2a9a5a'], 'med'); } else along(P, y, [['syrup', 0.06, 3], ['syrup', 0.06, 3], ['tablets', 0.08, 4], ['tablets', 0.08, 4], ['thermo', 0.07, 1]], { z: 0.3, half: 0.74, gap: 0.02, turn: 0.2 }); }, '#e4e8e6', 6);
+  const aid = () => shelves((P, y, k) => { if (k < 2) along(P, y, [['firstaid', 0.25, 1], ['syrup', 0.06, 3], ['syrup', 0.06, 3], ['syrup', 0.06, 3]], { half: 0.74, gap: 0.03 }); else along(P, y, [['tablets', 0.08, 4], ['syrup', 0.06, 3], ['thermo', 0.07, 1]], { z: 0.26, half: 0.74, gap: 0.025, turn: 0.2 }); }, '#e4e8e6', 5);
+  const sweets = () => caseOf((P, y) => { along(P, y, [['cake', 0.26, 4], ['puffs', 0.25, 2], ['bun', 0.23, 1]], { z: 0.3, half: 0.84, gap: 0.03, turn: 0.06 }); }, (P, y) => along(P, y, [['laddu', 0.21, 3], ['jalebi', 0.21, 1], ['laddu', 0.21, 3]], { z: 0.2, half: 0.82, gap: 0.03 }), { col: '#e8e0d0', bed: '#f4f0e8', frame: '#c8ccd0' });
+  const jarsW = () => shelves((P, y, k) => along(P, y, [['jar', 0.14, 8]], { z: 0.22, half: 0.74, gap: 0.02, turn: 1, k0: k * 5 + vary(3) }), wood, 5);
+  const breads = () => shelves((P, y, k) => along(P, y, k % 2 ? [['bread', 0.12, 1], ['bun', 0.23, 1]] : [['jar', 0.14, 8], ['bread', 0.12, 1]], { z: 0.24, half: 0.74, gap: 0.03 }), wood, 5);
+  const drinks = () => shelves((P, y, k) => { for (const z of [0.14, 0.24, 0.34]) along(P, y, [['soda', 0.066, 5]], { z, half: 0.74, gap: 0.012, turn: 1, k0: k * 2, full: z > 0.3 ? 0.8 : 1 }); }, STEEL, 5);
+  const store = () => shelves((P, y, k) => { if (k === 0) along(P, y, [['rice', 0.22, 3]], { z: 0.24, half: 0.74, gap: 0.02 }); else if (k === 2) along(P, y, [['oil', 0.075, 3], ['oil', 0.075, 3], ['soap', 0.09, 3]], { z: 0.28, half: 0.74, gap: 0.015, turn: 0.1 }); else if (k === 4) along(P, y, [['jar', 0.14, 8], ['soda', 0.066, 5], ['soda', 0.066, 5]], { half: 0.74 }); else row(P, y, 0.09, 0.2, 0.12, 0.28, 0.3, ['#c83a2a', '#e8b030', '#2a7ac8', '#3aa04a', '#f0f0f0', '#8a3aa0', '#e87a2a']); }, STEEL, 5);
+  const kitchen = () => shelves((P, y, k) => along(P, y, k === 0 ? [['pots', 0.48, 2]] : k === 4 ? [['eggs', 0.3, 1], ['steelset', 0.42, 1]] : [['cooker', 0.25, 1], ['steelset', 0.42, 1], ['pots', 0.48, 2]], { half: 0.74, gap: 0.02 }), STEEL, 5);
+  const tools = () => shelves((P, y, k) => along(P, y, k < 2 ? [['paint', 0.165, 6]] : k === 2 ? [['drill', 0.09, 3], ['lock', 0.06, 2], ['lock', 0.06, 2], ['hammer', 0.31, 1]] : k === 3 ? [['spanner', 0.25, 1], ['hammer', 0.31, 1]] : [['paint', 0.165, 6], ['wire', 0.16, 5]], { z: 0.24, half: 0.74, gap: 0.02 }), STEEL, 5);
+  const electric = () => shelves((P, y, k) => along(P, y, k === 0 ? [['tfan', 0.33, 3], ['mixie', 0.24, 3]] : k === 1 ? [['mixie', 0.24, 3], ['iron', 0.11, 1], ['iron', 0.11, 1]] : k === 2 ? [['bulb', 0.07, 2], ['torch', 0.07, 1], ['bulb', 0.07, 2]] : k === 3 ? [['wire', 0.16, 5]] : [['switchb', 0.16, 1], ['radio', 0.24, 1]], { half: 0.74, gap: 0.03 }), STEEL, 5);
+  const spares = () => shelves((P, y, k) => along(P, y, k === 0 ? [['battery', 0.21, 2]] : k === 1 || k === 4 ? [['helmet', 0.25, 5]] : k === 2 ? [['headlamp', 0.19, 1], ['mirrorc', 0.18, 1]] : [['spanner', 0.25, 1], ['wire', 0.16, 5], ['torch', 0.07, 1]], { half: 0.74, gap: 0.03 }), STEEL, 5);
+  const wheels = () => ({ w: 1.7, d: 0.55, h: 1.75, parts: [...[-0.8, 0.8].flatMap((x) => [[x, 0, 0.12, 0.04, 1.75, 0.04, STEEL], [x, 0, 0.46, 0.04, 1.75, 0.04, STEEL]]), ...[0.16, 0.36].flatMap((z) => [0.1, 0.92].map((y) => [0, y, z, 1.6, 0.035, 0.035, STEEL])), ...[0.135, 0.955].flatMap((y) => [-0.66, -0.44, -0.22, 0, 0.22, 0.44, 0.66].filter(() => rnd() < 0.9).map((x) => w('tyre', x, y, 0.27, vary(2), Math.PI / 2)))] });
+  const gifts = () => shelves((P, y, k) => along(P, y, k === 0 ? [['handbag', 0.28, 5]] : k === 1 ? [['teddy', 0.21, 4], ['football', 0.23, 2]] : k === 2 ? [['toycar', 0.09, 4], ['bus', 0.1, 1], ['toycar', 0.09, 4], ['flowers', 0.14, 4]] : k === 3 ? [['glassb', 0.21, 4]] : [['perfume', 0.06, 4], ['perfume', 0.06, 4], ['handbag', 0.28, 5]], { half: 0.74, gap: 0.03, turn: 0.3 }), STEEL, 5);
+  const brollies = () => ({ w: 1.1, d: 0.42, h: 1.0, solidH: 0.6, parts: [[0, 0, 0.2, 1.08, 0.08, 0.38, wood], [0, 0.42, 0.2, 1.08, 0.025, 0.03, wood], [-0.52, 0, 0.2, 0.03, 0.44, 0.36, wood], [0.52, 0, 0.2, 0.03, 0.44, 0.36, wood], ...Array.from({ length: 11 }, (_, k) => w('umbrella', -0.45 + k * 0.09, 0.08, 0.14 + (k % 2) * 0.13, k % 6, rnd() * 6))] });
+  const canopies = () => ({ decor: true, w: 1.5, d: 0.55, h: 2.3, solidH: 0, parts: [-0.42, 0.42].flatMap((x, k) => [{ ware: 'openumb', at: [x, 1.5 + k * 0.06, 0.34], v: 1 + (k + vary(2)) % 3, rot: 0, s: 0.75, fix: true }, [x, 1.9, 0.44, 0.006, 1.2, 0.006, '#d8d4c8']]) });
+  const barbers = () => ({ decor: true, w: 1.3, d: 0.24, h: 1.9, solidH: 0, parts: [...[1.05, 1.42].map((y) => [0, y, 0.11, 1.28, 0.022, 0.2, '#e8ecee']), ...[1.072, 1.442].flatMap((y, k) => [-0.52, -0.38, -0.24, -0.1, 0.04, 0.18, 0.32, 0.46].map((x, i) => w((i + k) % 3 === 2 ? 'soap' : (i + k) % 3 ? 'oil' : 'perfume', x, y, 0.11, (i + k) % 3)))] });
+  const writing = () => shelves((P, y, k) => along(P, y, k === 0 ? [['schoolbag', 0.3, 4]] : k === 1 ? [['globe', 0.2, 1], ['pens', 0.08, 1], ['pens', 0.08, 1], ['football', 0.23, 2]] : [['pens', 0.08, 1], ['globe', 0.2, 1], ['pens', 0.08, 1]], { half: 0.74, gap: 0.04 }), wood, 4);
+  const cams = () => caseOf((P, y) => along(P, y, [['camera', 0.16, 1]], { z: 0.36, half: 0.8, gap: 0.06, turn: 0.2 }), (P, y) => along(P, y, [['camera', 0.16, 1]], { z: 0.2, half: 0.78, gap: 0.12, turn: 0.2 }), { col: '#3a3c40', bed: '#c8ccd0', frame: '#9aa0a4' });
+  const stand = () => ({ w: 0.7, d: 0.7, h: 1.4, solidH: 1.2, parts: [{ ware: 'tripod', at: [0, 0, 0.35], fix: true, rot: Math.PI }] });
+  const fruit = () => ({ w: 1.5, d: 0.7, h: 1.2, solidH: 0.7, parts: [[0, 0, 0.35, 1.5, 0.46, 0.65, '#8a6a40'], [0, 0.46, 0.35, 1.5, 0.03, 0.68, '#a5825a'], ...[-0.6, -0.36, -0.12].flatMap((x) => [w('coconut', x, 0.49, 0.2, vary(2)), w('coconut', x + 0.04, 0.49, 0.42, vary(2))]), w('bananas', 0.18, 0.49, 0.25, 0), w('bananas', 0.4, 0.49, 0.3, 1, 0.4), w('bananas', 0.62, 0.49, 0.22, 2, -0.3), w('pineapple', 0.2, 0.49, 0.52), w('pineapple', 0.38, 0.49, 0.54), w('pineapple', 0.56, 0.49, 0.5)] });
+  const urn = () => ({ w: 0.9, d: 0.55, h: 1.5, solidH: 0.95, parts: [[0, 0, 0.27, 0.9, 0.82, 0.52, '#7a5a3a'], [0, 0.82, 0.27, 0.94, 0.03, 0.56, '#c8ccd0'], w('samovar', -0.22, 0.85, 0.24), { ware: 'tumblers', at: [0.2, 0.85, 0.32], fix: true }] });
+  const paper = () => { const d = desk(); d.parts = d.parts.filter((p) => p[1] < 0.75); d.parts.push(w('printer', -0.28, 0.762, 0.24), w('laptop', 0.28, 0.762, 0.3, vary(3))); d.h = 1.1; return d; };
+  const agency = (what) => shelves((P, y, k) => along(P, y, what, { half: 0.74, gap: 0.12, turn: 0.4, k0: k }), wood, 4);
+  const cartons = () => ({ w: 1.0, d: 0.45, h: 0.95, parts: [0, 1, 2, 3, 4].map((k) => ({ ware: 'carton', at: [k < 4 ? -0.24 + (k % 2) * 0.47 : -0.02, Math.floor(k / 2) * 0.302, 0.21], v: k % 3, rot: jit(0.12), fix: true })) });
   const Q = [], put = (it, n = 1, where = 'wall') => { for (let k = 0; k < n; k++) Q.push([it, where]); }, sit = (n) => put(() => chair(pick(['#f2f2ee', '#c83030', '#2a5ab0', '#3a8a4a'])), n);
   const key = type === 'Opticals' ? 'optic' : type === 'Travels' || type === 'Printers' || type === 'Agencies' ? 'office' : type === 'Cool Bar' ? 'cool' : type === 'Chips' ? 'chips' : front;
+  // the counter in some trades is a glass case itself, with the till and the book on it
+  const desked = (c) => { c.parts.push([0.55, 1.1, 0.3, 0.3, 0.09, 0.3, '#16181e'], [0.55, 1.19, 0.22, 0.24, 0.07, 0.08, '#16181e'], [0.55, 1.2, 0.262, 0.17, 0.04, 0.004, '#8ac8a0'], [0, 1.1, 0.32, 0.2, 0.014, 0.15, '#ffffff', 0, null, 'paper']); c.solidH = 1.05; c.h = 1.26; return c; };
+  Q.counter = key === 'gold' ? () => desked(goldCase()) : key === 'mobile' && type !== 'Computers' ? () => desked(phoneCase()) : key === 'bakery' ? () => desked(sweets()) : null;
   switch (key) {
-    case 'bakery': put(cakes, 2); put(jars, 2); put(fridge); put(cakes); put(() => shelf(true)); break;
-    case 'cool': put(fridge, 2); put(jars, 2); put(eat, 2); put(() => tray(['orange', 'apple', 'lime', 'mango'])); break;
-    case 'chips': put(cakes); put(jars, 4); put(() => open(['#e8c040', '#d8a030'])); put(eat); break;
-    case 'medical': put(medicine, 6); put(fridge); put(() => board(0.6, 0.8, 1.2, ['#f4f8f6', '#2a9a5a'])); sit(1); break;
-    case 'cloth': put(cloth, 6); put(rail, 2); put(mirror, 1); sit(2); break;
-    case 'hotel': put(eat, 6); put(basin); put(fridge); put(cakes); put(menu); break;
-    case 'tea': put(eat, 3); put(jars, 2); put(cakes); put(menu); break;
-    case 'gold': put(gold, 4); put(mirror, 2); put(almirah); sit(3); break;
-    case 'mobile': if (type === 'Computers') { put(pc, 3); sit(2); put(() => box(['#e8e8e4', '#d8dce0', '#2a3a5a', '#c8b48a']), 2); } else { put(phones, 3); put(() => box(['#f0f0f0', '#2a2a2c', '#3a7ac8', '#e8e0d0', '#c83a2a']), 2); sit(2); } put(() => board(0.6, 0.85, 1.1, ['#2a5ab0', '#ffffff'])); break;
-    case 'hardware': if (type === 'Auto Spares') { put(() => box(['#c8a040', '#2a4a8a', '#c83030', '#e8e4da']), 4); put(tyres, 2); put(tins, 2); } else { put(tins, 4); put(spool, 2); put(crates); put(sacks); } break;
-    case 'office': put(pc, 2); put(cabinet, 2); sit(3); if (type === 'Agencies') { put(crates, 2); put(() => box(['#c8a878', '#b89868', '#d8b888']), 2); } else put(() => board(0.9, 0.65, 1.2, [type === 'Travels' ? '#3a8ac0' : '#f0e4d0', type === 'Travels' ? '#f0e8c0' : '#a02a4a'])); break;
-    case 'fancy': if (type === 'Umbrella Mart') { put(rail, 2); put(() => box(['#1c1c20', '#2a3a6a', '#7a2030', '#2a5a4a']), 4); } else { put(() => box(['#e84a8a', '#4ac0d8', '#f0d040', '#8a4ad0', '#f08030', '#60c860']), 5); put(phones); put(mirror); } break;
-    case 'sacks': put(() => open(['#f4ecd8', '#b03020', '#d8a020', '#5a3a20', '#e8d8b0', '#2a2420']), 3); put(sacks, 3); put(jars, 2); break;
-    case 'veg': put(() => tray(['tomato', 'onion', 'brinjal', 'beans', 'cabbage', 'cucumber', 'potato', 'carrot', 'lime']), 5); put(crates, 2); put(sacks); break;
+    case 'bakery': put(sweets, 2); put(jarsW); put(breads); put(fridge); put(sweets); put(drinks); break;
+    case 'cool': put(fridge, 2); put(drinks); put(eat, 2); put(fruit); put(jarsW); break;
+    case 'chips': put(sweets); put(jarsW, 3); put(() => open(['#e8c040', '#d8a030'])); put(eat); break;
+    case 'medical': put(aid); put(drugs, 4); put(fridge); put(() => board(0.6, 0.8, 1.2, ['#f4f8f6', '#2a9a5a'])); sit(1); break;
+    case 'cloth': put(doll, 2); put(saris, 2); put(shirts, 2); put(rail); put(bolts); put(mirror, 1); put(saris); sit(2); break;
+    case 'hotel': put(eat, 6); put(basin); put(fridge); put(sweets); put(menu); put(urn); break;
+    case 'tea': put(urn); put(eat, 3); put(jarsW); put(sweets); put(menu); put(fruit); break;
+    case 'gold': put(goldWall, 3); put(goldCase, 3); put(mirror, 2); put(goldWall); sit(3); break;
+    case 'mobile': if (type === 'Computers') { put(laptops, 2); put(pc); put(paper); sit(2); put(() => box(['#e8e8e4', '#d8dce0', '#2a3a5a', '#c8b48a']), 2); } else { put(phoneCase, 3); put(laptops); put(() => box(['#f0f0f0', '#2a2a2c', '#3a7ac8', '#e8e0d0', '#c83a2a']), 2); sit(2); } put(() => board(0.6, 0.85, 1.1, ['#2a5ab0', '#ffffff'])); break;
+    case 'hardware': if (type === 'Auto Spares') { put(spares, 3); put(wheels); put(() => box(['#c8a040', '#2a4a8a', '#c83030', '#e8e4da'])); put(tins); put(cartons); } else { put(tools, 3); put(tins); put(spool, 2); put(cartons); put(sacks); } break;
+    case 'office': if (type === 'Printers') put(paper, 2); else put(pc, 2); if (type === 'Travels') put(() => agency([['bus', 0.1, 1], ['globe', 0.2, 1]])); put(cabinet, 2); sit(3); if (type === 'Agencies') { put(cartons, 3); put(() => box(['#c8a878', '#b89868', '#d8b888']), 2); } else put(() => board(0.9, 0.65, 1.2, [type === 'Travels' ? '#3a8ac0' : '#f0e4d0', type === 'Travels' ? '#f0e8c0' : '#a02a4a'])); break;
+    case 'fancy': if (type === 'Umbrella Mart') { put(brollies, 5); put(canopies, 3); put(() => box(['#1c1c20', '#2a3a6a', '#7a2030', '#2a5a4a']), 2); } else { put(gifts, 4); put(() => box(['#e84a8a', '#4ac0d8', '#f0d040', '#8a4ad0', '#f08030', '#60c860'])); put(brollies); put(mirror); } break;
+    case 'sacks': put(() => open(['#f4ecd8', '#b03020', '#d8a020', '#5a3a20', '#e8d8b0', '#2a2420']), 3); put(sacks, 2); put(jarsW); put(store); break;
+    case 'veg': put(() => tray(['tomato', 'onion', 'brinjal', 'beans', 'cabbage', 'cucumber', 'potato', 'carrot', 'lime']), 4); put(fruit, 2); put(cartons); put(sacks); break;
     case 'fish': put(() => tray(['fish', 'fish', 'redfish'], '#d8e4e8', '#e8f0f4'), 4); put(crates, 2); put(basin); break;
-    case 'tailor': put(machine, 2); put(rail, 2); put(cloth, 2); put(mirror); sit(1); break;
-    case 'studio': put(screen); put(pc); put(() => board(0.7, 0.55, 1.35, ['#6a4a2a', '#c8a878']), 3); put(mirror); sit(2); break;
-    case 'optic': put(frames, 3); put(() => board(0.55, 0.9, 1.05, ['#f8f8f4', '#1a1a1c'])); put(mirror, 2); sit(2); put(cabinet); break;
-    case 'electric': put(spool, 4); put(() => box(['#e8e4da', '#f0c030', '#2a5ab0', '#d8dce0']), 2); break;
-    case 'shoes': put(shoes, 6); sit(2); put(() => mirror(0.5)); break;
-    case 'books': put(books, 6); put(() => heap(['#e8e4da', '#d8c8a0', '#c0d0e0'], wood)); break;
+    case 'tailor': put(machine, 2); put(rail, 2); put(bolts); put(doll); put(shirts); put(mirror); sit(1); break;
+    case 'studio': put(screen); put(stand); put(cams); put(paper); put(() => board(0.7, 0.55, 1.35, ['#6a4a2a', '#c8a878']), 3); put(mirror); sit(2); break;
+    case 'optic': put(specCase, 3); put(() => board(0.55, 0.9, 1.05, ['#f8f8f4', '#1a1a1c'])); put(mirror, 2); sit(2); put(cabinet); break;
+    case 'electric': put(electric, 4); put(spool); put(() => box(['#e8e4da', '#f0c030', '#2a5ab0', '#d8dce0'])); break;
+    case 'shoes': put(shoeWall, 5); sit(2); put(() => mirror(0.5)); break;
+    case 'books': put(writing, 2); put(books, 4); put(() => heap(['#e8e4da', '#d8c8a0', '#c0d0e0'], wood)); break;
     case 'wood': put(() => sofa(hex(pick(['#7a3a2a', '#3a4a6a', '#6a6a4a'])))); put(bed); put(almirah, 2); put(showcase, 2); put(desk); sit(2); break;
-    case 'tyres': put(tyres, 6); put(tins); put(crates); break;
-    case 'saloon': put(barber, 3); put(mirror, 3); put(basin); sit(2); break;
-    default: put(() => shelf(true), 7); put(sacks); sit(1);
+    case 'tyres': put(wheels, 3); put(tyres, 2); put(spares); put(cartons); break;
+    case 'saloon': put(barber, 3); put(barbers, 2); put(mirror, 2); put(basin); sit(2); break;
+    default: put(store, 4); put(kitchen); put(() => shelf(true), 2); put(sacks); sit(1);
   }
   return Q;
 }

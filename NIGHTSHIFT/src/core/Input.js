@@ -14,7 +14,7 @@ const KEYMAP = {
   lookBack: ['KeyC'],
 };
 const ACTIONS = {
-  camera: ['KeyV'], map: ['KeyM'], pause: ['Escape', 'KeyP'], reset: ['KeyR'], horn: ['KeyH'], lights: ['KeyL'], sigLeft: ['KeyZ'], sigRight: ['KeyX'], buy: ['KeyB'],
+  camera: ['KeyV'], map: ['KeyM'], pause: ['Escape', 'KeyP'], reset: ['KeyR'], horn: ['KeyH'], lights: ['KeyL'], sigLeft: ['KeyZ'], sigRight: ['KeyX'], buy: ['KeyB'], take: ['KeyG'],
   dev: ['F3'], photo: ['F2'], replay: ['KeyI'], enter: ['KeyF'], jump: ['Space'], fullscreen: ['F11'], confirm: ['Enter'], back: ['Backspace'], tabPrev: ['KeyQ'], tabNext: ['KeyE'], event: ['KeyE'], garage: ['KeyG'], attack: ['KeyQ'], weapon: ['Digit1'], reload: ['KeyR'], sockets: ['F7'], envStats: ['F8'], envDetail: ['F9'], envWeather: ['F4'],
   up: ['ArrowUp'], down: ['ArrowDown'], leftNav: ['ArrowLeft'], rightNav: ['ArrowRight'],
   radioNext: ['KeyN', 'Period'], radioPrev: ['Comma'], phone: ['KeyT'],
