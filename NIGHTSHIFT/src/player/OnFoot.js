@@ -764,8 +764,7 @@ export class OnFoot {
     if (fighting) {
       s.vx = damp(s.vx, 0, 8, dt); s.vz = damp(s.vz, 0, 8, dt);
       s.x += s.vx * dt; s.z += s.vz * dt;
-      this.footing.look(); this._fall(dt);
-      this._resolve();
+      this.footing.look(); this._resolve(); this._fall(dt);
       s.speed = Math.hypot(s.vx, s.vz);
       this._pose(dt);
       g.hud.setPrompt(null);
@@ -802,10 +801,12 @@ export class OnFoot {
       if (cl) { this._climb(cl); this._pose(dt); return; }
       this.vy = g.cheats?.on.CHAATTAM ? 11 : 3.6; this.jumped = true;
     }
+    // (out of the walls first, and then up or down to what's under the feet: taken where one had tried to go, inside the wall, the height was the garden's
+    // behind it, and whoever ran along it had their feet up to 25 cm in the pavement for as long as they did)
+    this._resolve();
     this._fall(dt);
     // a shut garden gate swings open for you
     if (!g.interiors?.active && g.world.pushGate?.(s.x, s.z, dt)) g.audio?.playEvent('doorOpen', { intensity: 0.8, position: { x: s.x, y: s.y + 1, z: s.z } });
-    this._resolve();
     if (this.knockT) { this.knockT = Math.max(0, this.knockT - dt); if (!this.knockT) this.knockT = 0; }
     s.speed = Math.hypot(s.vx, s.vz);
     if (this.human) {
