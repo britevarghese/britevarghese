@@ -196,7 +196,8 @@ export async function loadTrees(set = TREE_SETS.ashwood, base = 'assets/trees/')
       g.computeBoundingSphere();
       return {
         // (round: how far its leaves are lit as one round crown, not as each hangs)
-        kind: gr.kind, geometry: g, alphaCutoff: gr.alphaCutoff || 0, round: info.round ?? 0.62, grown: gr.ao !== undefined,
+        // (snowed: snow painted on it, 1 lying on its boughs, 2 rime all round its twigs)
+        kind: gr.kind, geometry: g, snowed: gr.kind !== 'leaf' ? 0 : /snowbough/.test(gr.map || '') ? 1 : /snowbirch/.test(gr.map || '') ? 2 : 0, alphaCutoff: gr.alphaCutoff || 0, round: info.round ?? 0.62, grown: gr.ao !== undefined,
         map: gr.map ? await tex(gr.map, true) : null, normalMap: gr.normalMap ? await tex(gr.normalMap, false) : null,
       };
     }));
@@ -206,6 +207,15 @@ export async function loadTrees(set = TREE_SETS.ashwood, base = 'assets/trees/')
 }
 
 // ---------------------------------------------------------------- shaders
+/**
+ * A bough with snow painted on it, seen from below: dark needles, a little rime at most. (The snow lies on top: drawn on both faces of the card, a
+ * spruce by the road was a cloth of white and green stripes from its foot to its tip.) p: where in the world; gives how white the point is.
+ */
+const UNDER_GLSL = /* glsl */`float snowUnder(inout vec3 c, vec3 p) {
+  float white = smoothstep(0.08, 0.34, min(c.r, c.b)); vec3 n = cross(dFdx(p), dFdy(p)); float l = length(n);
+  float under = l > 0.0 ? smoothstep(0.28, -0.22, n.y / l) : 0.0;
+  c = mix(c, vec3(0.017, 0.034, 0.024) * (0.55 + 0.9 * white), white * under * 0.93); white *= 1.0 - under; c *= 1.0 + 0.4 * white; return white;
+}`;
 /** Wind, a soft rounded crown and light through the leaves, added to a standard material. */
 export function treeMaterial(group, uniforms, radius, impostorBake = false, crownY = 0.62, fade = null) {
   const leaf = group.kind === 'leaf';
@@ -225,7 +235,7 @@ export function treeMaterial(group, uniforms, radius, impostorBake = false, crow
     sh.uniforms.uCrownY = { value: crownY };
     sh.uniforms.uRound = { value: group.round ?? 0.62 };
     sh.uniforms.uLod = uniforms.uLod;
-    sh.uniforms.uSnowY = uniforms.uSnowY || NO_SNOW;
+    sh.uniforms.uSnowY = uniforms.uSnowY || NO_SNOW; sh.uniforms.uSnowed = { value: group.snowed || 0 };
     if (fade) sh.uniforms.uFade = fade;
     Object.assign(sh.uniforms, uniforms.shade || NO_SHADE); sh.uniforms.uOrigin = uniforms.origin || NO_ORIGIN;
     if (!impostorBake) Object.assign(sh.uniforms, SEE);
@@ -275,18 +285,23 @@ ${leaf && !impostorBake ? '  transformed += normal * sin(uTime * 6.0 + dot(posit
   vSunlit = sunReach(vSeeW.y, vSeeW.xz - uOrigin.xz);
   vAO = ao;
 }`);
-    sh.fragmentShader = sh.fragmentShader
+    sh.fragmentShader = (`#define HARD_SHADE\n` + sh.fragmentShader)
       .replace('#include <common>', `#include <common>
 uniform vec3 uSunDirW;
 uniform vec3 uSunColor;
 varying float vAO;
 varying float vSunlit;
+float gAO, gSunlit;
 varying float vFade;
 varying vec3 vSeeW;
 uniform float uSnowY;
+${leaf ? `uniform float uSnowed;\nfloat gWhite = 0.0;\n${UNDER_GLSL}` : ''}
 ${impostorBake ? '' : 'uniform vec3 uSeeA;\nuniform vec3 uSeeB;\nuniform float uSeeR;'}
 ${IGN}`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+// (held to what they can be: at the edge of a leaf smaller than a pixel they are read a way outside it, and a shade of less than none made the
+// pixel blacker than black, a dot no light laid on it could lift)
+gAO = clamp(vAO, 0.0, 1.0); gSunlit = clamp(vSunlit, 0.0, 1.0);
 float keep = vFade;
 ${impostorBake ? '' : `if (uSeeR > 0.0) {
   // in the way from the camera to the truck: wider by the camera, where a twig fills the view
@@ -297,7 +312,8 @@ ${impostorBake ? '' : `if (uSeeR > 0.0) {
 }`}
 if (ign(gl_FragCoord.xy) >= keep) discard;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-diffuseColor.rgb *= vAO;
+${leaf ? 'if (uSnowed > 1.5) gWhite = smoothstep(0.05, 0.2, min(diffuseColor.r, diffuseColor.b)); else if (uSnowed > 0.5) gWhite = snowUnder(diffuseColor.rgb, vSeeW);' : ''}
+diffuseColor.rgb *= gAO;
 ${leaf ? `{
   // (shrunk, a leaf's picture is half gaps, and thinned away to specks a little way off: filled out by as much as it is shrunk)
   vec2 d = fwidth(vMapUv * vec2(textureSize(map, 0)));
@@ -314,18 +330,19 @@ normal = normalize(vNormal);` : '#include <normal_fragment_begin>')
 #include <lights_physical_fragment>`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 // (in the shade of the hills: render/LandShade.js)
-reflectedLight.directDiffuse *= vSunlit; reflectedLight.directSpecular *= vSunlit;
+reflectedLight.directDiffuse *= gSunlit; reflectedLight.directSpecular *= gSunlit;
 ${leaf ? `{
   // sunlight through the leaves when looking toward the sun
   vec3 sunV = normalize((viewMatrix * vec4(uSunDirW, 0.0)).xyz);
   float back = pow(max(0.0, dot(normalize(vViewPosition), sunV)), 3.0);
-  reflectedLight.indirectDiffuse += diffuseColor.rgb * uSunColor * back * 0.55 * vAO * vSunlit;
+  reflectedLight.indirectDiffuse += diffuseColor.rgb * uSunColor * back * 0.55 * (1.0 - 0.6 * gWhite) * gAO * gSunlit;
   // (and some of it comes through whichever way they're seen, passed on from leaf to leaf: without it the shaded side
   // of a crown was black against the sky)
-  reflectedLight.indirectDiffuse += diffuseColor.rgb * uSunColor * vec3(0.145, 0.165, 0.075) * sqrt(vAO) * vSunlit;
+  // (not the snow on them: a leaf lets green light through, snow hardly any, and blue. It was tinted tan)
+  reflectedLight.indirectDiffuse += diffuseColor.rgb * uSunColor * mix(vec3(0.145, 0.165, 0.075), vec3(0.035, 0.04, 0.05), gWhite) * sqrt(gAO) * gSunlit;
   // (a leaf mirrors the sky no more than its waxy face does, and most are turned other ways: with a smooth card's sheen
   // the crowns came out silvery)
-  reflectedLight.indirectSpecular *= 0.3 * vAO; reflectedLight.directSpecular *= 0.5;
+  reflectedLight.indirectSpecular *= 0.3 * gAO; reflectedLight.directSpecular *= 0.5;
 }` : ''}`);
   };
   return mat;
@@ -341,18 +358,20 @@ function bakeColorMaterial(group, asset) {
   const mat = new THREE.MeshBasicMaterial({ map: group.map, alphaTest: leaf ? Math.max(0.3, group.alphaCutoff) : 0, side: leaf ? THREE.DoubleSide : THREE.FrontSide });
   mat.customProgramCacheKey = () => `treebake ${leaf ? 1 : 0}`;
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uCrownB = { value: crownBottom(asset) };
+    sh.uniforms.uCrownB = { value: crownBottom(asset) }; sh.uniforms.uSnowed = { value: group.snowed || 0 };
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
 attribute float ao;
 uniform float uCrownB;
-varying float vAO;`)
+varying float vAO;
+varying vec3 vBakeW;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
+vBakeW = (modelMatrix * vec4(position, 1.0)).xyz;
 vAO = ${leaf ? 'ao'
     : 'mix(0.85, 1.0, clamp(position.y * 3.0, 0.0, 1.0)) * mix(0.82, 1.0, smoothstep(uCrownB - 0.12, uCrownB + 0.06, position.y))'};`);
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vAO;')
-      .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= vAO;');
+    sh.fragmentShader = (`#define HARD_SHADE\n` + sh.fragmentShader)
+      .replace('#include <common>', `#include <common>\nvarying float vAO;\nvarying vec3 vBakeW;\n${leaf ? `uniform float uSnowed;\n${UNDER_GLSL}` : ''}`)
+      .replace('#include <map_fragment>', `#include <map_fragment>\n${leaf ? 'if (uSnowed > 0.5 && uSnowed < 1.5) snowUnder(diffuseColor.rgb, vBakeW);' : ''}\ndiffuseColor.rgb *= vAO;`);
   };
   return mat;
 }
@@ -738,7 +757,8 @@ vec2 uvA = vec2(vMapUv.x, (vLow + upIt) / ${VIEWS.toFixed(1)}), uvB = vec2(vMapU
 float across = fwidth(vLeafP.z) * 0.5; vec2 woodX = dFdx(vec2(vMapUv.x, vMapUv.y / ${VIEWS.toFixed(1)})) * 0.5, woodY = dFdy(vec2(vMapUv.x, vMapUv.y / ${VIEWS.toFixed(1)})) * 0.5;
 float wA = tA.a * (1.0 - vW), wB = tB.a * vW;
 float inside = clamp(((1.0 - abs(vLeafP.z)) * 0.5 / (2.0 * shrunk) - 0.5) * 2.0, 0.0, 1.0); wA *= inside; wB *= inside;
-diffuseColor *= vec4((tA.rgb * wA + tB.rgb * wB) / max(wA + wB, 1e-4), wA + wB);`)
+// (a little of both whatever their cover: where only the sharper copy below still shows wood, a trunk had single pixels of no colour at all, black)
+diffuseColor *= vec4((tA.rgb * (wA + 0.002) + tB.rgb * (wB + 0.002)) / (wA + wB + 0.004), wA + wB);`)
         .replace('#include <color_fragment>', `#include <color_fragment>
 diffuseColor.rgb *= vTint;
 // the crown leaf by leaf, as the model's is: the picture's needles run together into solid pads as it shrinks, so the

@@ -250,7 +250,7 @@ mp.y = min(mp.y, max(bellyAt(root.xz, 0.35 * tall), root.y + 0.01));
 vec4 mvPosition = viewMatrix * vec4(mp.x + uCentre.x, mp.y, mp.z + uCentre.y, 1.0);
 gl_Position = projectionMatrix * mvPosition;`)
         .replace('#include <worldpos_vertex>', 'vec4 worldPosition = vec4(mp.x + uCentre.x, mp.y, mp.z + uCentre.y, 1.0);');
-      sh.fragmentShader = sh.fragmentShader
+      sh.fragmentShader = (`#define HARD_SHADE\n` + sh.fragmentShader)
         .replace('#include <common>', '#include <common>\nuniform vec3 uSunDirW;\nuniform vec3 uSunColor;\nvarying float vUp;')
         // (both sides of a leaf lit as the plant is there, not flipped on the back)
         .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);')

@@ -10,6 +10,7 @@
 //     from the driver's seat). The truck is found pixel by pixel: it is drawn again on its own, its distance in a
 //     mask, and only what is the truck there stays sharp: the ground beside it, and grass or dust in front of it,
 //     streak as the rest of the world does
+//   light in the air: the headlamps' beams, and the sun's through the trees (render/Beams.js; 'high' and up)
 //   bloom: the brightest light (the sun, its glints on paint, chrome and water, lamps at night) glows into what is
 //     around it
 //   exposure: as an eye or a camera does, a little wider in a dark wood and narrower on open sand, over a second or so,
@@ -21,6 +22,7 @@ import { compilePart } from './Warm.js';
 import { atLeast } from '../game/Quality.js';
 import { DEPTH_GLSL, depthTerms } from './Depth.js';
 import { keepPicture, dropPicture, MIRROR_STEPS } from './Reflect.js';
+import { BEAMS, BEAMS_ON, beamUniforms, lightAir } from './Beams.js';
 
 const TRI = new THREE.BufferGeometry();                // (one triangle over the whole screen)
 TRI.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
@@ -267,6 +269,7 @@ float occlusion() {
   }
   return s / w;
 }
+${BEAMS_ON}
 void main() {
   vec3 c = texture2D(tColor, vUv).rgb;
   float gain = uExposure * clamp(exp((uKey - texture2D(tAdapt, vec2(0.5)).r) * uAdapt), 0.75, 1.6);
@@ -275,6 +278,8 @@ void main() {
     float bright = dot(c, vec3(0.2126, 0.7152, 0.0722)) * gain;
     c *= mix(1.0, occlusion(), uAO * (1.0 - 0.5 * smoothstep(0.12, 0.7, bright)));
   }
+  c = max(c, vec3(0.0));   // (no light is less than none)
+  if (uAir > 0.0) c += airLight(depthAt(texture2D(tDepth, vUv).r, uDepth));
   c += texture2D(tBloom, vUv).rgb * uBloom;
   c = max(c * gain, 0.0);
   // contrast about mid grey (before the curve, so the highlights still roll off), the tints by brightness, colour
@@ -314,6 +319,9 @@ export class Post {
     const small = (format, w, h) => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, format, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     this.aoRT = [small(THREE.RGFormat, 1, 1), small(THREE.RGFormat, 1, 1)];
     this.adaptRT = [small(THREE.RedFormat, 1, 1), small(THREE.RedFormat, 1, 1)];
+    // the light in the air, at half the size; air: what there is to light it this frame (Game: the lamps, the haze, the sun)
+    this.airRT = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+    this.air = null;
     this.adaptOn = false;                    // (whether last frame's is one to ease from)
     const quad = (frag, uniforms, defines = {}, extra = {}) => {
       const m = new THREE.Mesh(TRI, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: frag, uniforms, defines, depthTest: false, depthWrite: false, ...extra }));
@@ -329,9 +337,11 @@ export class Post {
     this.up = quad(UP, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uWeight: { value: 0.6 } },
       {}, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation });
     this.ao = quad(AO, { tDepth: { value: this.depth }, uDepth: { value: new THREE.Vector3(1, 0, 0) }, uInvP: { value: new THREE.Vector2() }, uTexel: { value: new THREE.Vector2() } }, { AO_SAMPLES: 14 });
+    this.beams = quad(BEAMS, beamUniforms(this.depth), { STEPS: 6, SHAFT: 12 });
     this.aoBlur = quad(AO_BLUR, { tSrc: { value: null }, uStep: { value: new THREE.Vector2() } });
     this.adapt = quad(ADAPT, { tSrc: { value: null }, tPrev: { value: null }, uK: { value: 1 }, uJit: { value: new THREE.Vector2(0.5, 0.5) } });
     this.grade = quad(GRADE, {
+      tAir: { value: this.airRT.texture }, uAir: { value: 0 },
       tAO: { value: this.aoRT[0].texture }, tDepth: { value: this.depth }, tAdapt: { value: null }, uAO: { value: 1 }, uAOTexel: { value: new THREE.Vector2(1, 1) },
       uDepth: { value: new THREE.Vector3(1, 0, 0) }, uKey: { value: -2.2 }, uAdapt: { value: 0.45 },
       tColor: { value: null }, tBloom: { value: this.mips[0].texture }, uBloom: { value: 0.08 }, uExposure: { value: 1 },
@@ -362,6 +372,8 @@ export class Post {
     if (m.defines.SAMPLES !== n) { m.defines.SAMPLES = n; m.needsUpdate = true; }
     const a = atLeast(q, 'high') ? 14 : 8, o = this.ao.material;
     if (o.defines.AO_SAMPLES !== a) { o.defines.AO_SAMPLES = a; o.needsUpdate = true; }
+    const s = q === 'ultra' ? 12 : 6, l = this.beams.material;
+    if (l.defines.STEPS !== s) { l.defines.STEPS = s; l.defines.SHAFT = s * 2; l.needsUpdate = true; }
   }
 
   setSize(w, h) {
@@ -372,7 +384,7 @@ export class Post {
     this.sceneRT.setSize(w, h);
     this.blurRT.setSize(w, h);
     this.maskRT.setSize(w, h);
-    for (const t of this.aoRT) t.setSize(Math.max(1, w >> 1), Math.max(1, h >> 1));
+    for (const t of [...this.aoRT, this.airRT]) t.setSize(Math.max(1, w >> 1), Math.max(1, h >> 1));
     let mw = w, mh = h;
     for (const m of this.mips) { mw = Math.max(1, mw >> 1); mh = Math.max(1, mh >> 1); m.setSize(mw, mh); }
   }
@@ -449,6 +461,7 @@ export class Post {
     gl.shadowMap.autoUpdate = false;
     gl.autoClear = false;
     this.occlude(camera);
+    this.lightAir(camera, dt);
     this.meter(dt);
     let src = this.sceneRT.texture;
     if (moving) {
@@ -500,6 +513,15 @@ export class Post {
     this.grade.material.uniforms.uAOTexel.value.set(1 / a.width, 1 / a.height);
   }
 
+  /** The light in the air between the camera and what the picture shows (none by day with the sun behind, or below 'high': the pass isn't drawn). */
+  lightAir(camera, dt) {
+    const gl = this.gl, B = this.beams.material.uniforms, P = camera.projectionMatrix.elements, G = this.grade.material.uniforms;
+    G.uAir.value = 0;
+    if (!this.air || !atLeast(this.quality, 'high') || !lightAir(B, this.air, camera, dt)) return;
+    depthTerms(gl, camera, B.uDepth.value); B.uInvP.value.set(1 / P[0], 1 / P[5]); B.uTexel.value.set(1 / this.size.x, 1 / this.size.y);
+    gl.setRenderTarget(this.airRT); gl.render(this.beams, ORTHO); G.uAir.value = 1;
+  }
+
   /** How bright the picture is, eased over about a second (at once after a cut to another view or the first time). */
   meter(dt) {
     const gl = this.gl, M = this.adapt.material.uniforms, [now, last] = this.adaptRT;
@@ -521,7 +543,7 @@ export class Post {
   warm(scene, camera, subject, q = this.quality) {
     const gl = this.gl, was = gl.getRenderTarget();
     this.setBlur(q);                                       // (the level's own blur: back to the one drawn, below)
-    for (const [mesh, rt] of [[this.blur, this.blurRT], [this.down, this.mips[0]], [this.up, this.mips[0]], [this.grade, null], [this.ao, this.aoRT[0]], [this.aoBlur, this.aoRT[0]], [this.adapt, this.adaptRT[0]]]) {
+    for (const [mesh, rt] of [[this.blur, this.blurRT], [this.down, this.mips[0]], [this.up, this.mips[0]], [this.grade, null], [this.ao, this.aoRT[0]], [this.aoBlur, this.aoRT[0]], [this.beams, this.airRT], [this.adapt, this.adaptRT[0]]]) {
       gl.setRenderTarget(rt);
       gl.compile(mesh, ORTHO);
     }
@@ -576,10 +598,10 @@ export class Post {
   }
 
   dispose() {
-    for (const t of [this.sceneRT, this.blurRT, this.maskRT, ...this.mips, ...this.aoRT, ...this.adaptRT]) t.dispose();
+    for (const t of [this.sceneRT, this.blurRT, this.maskRT, ...this.mips, ...this.aoRT, this.airRT, ...this.adaptRT]) t.dispose();
     this.maskMat.dispose();
     this.depth.dispose();
-    for (const q of [this.blur, this.down, this.up, this.grade, this.ao, this.aoBlur, this.adapt]) q.material.dispose();
+    for (const q of [this.blur, this.down, this.up, this.grade, this.ao, this.aoBlur, this.beams, this.adapt]) q.material.dispose();
   }
 }
 

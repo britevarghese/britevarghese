@@ -1655,6 +1655,31 @@ Everything that makes off-roading off-roading is simulated, not faked:
   - Colours are less heavy than they were (the saturation of the picture 0.95, from 1.1), and dry earth, turf and leaves
     give back a third of the sky's sheen a smooth sheet as rough would: with all of it red earth was washed wine red and
     the far trees came out silvery.
+- **Snow, ice, soft shade and light in the air.** What each graphics level draws of it:
+
+  | | Low | Medium | High | Ultra |
+  | --- | --- | --- | --- | --- |
+  | Powder off the tyres, light glowing in the snow | yes | yes | yes | yes |
+  | Tread and broken spoil pressed into the snow, finer clouds | | yes | yes | yes |
+  | A frozen lake's mirror | | from the last picture | from the last picture | a second picture |
+  | Shadows that soften with height | | | 9 points | 16 points |
+  | Headlight beams, the sun's rays | | | 6 steps | 12 steps |
+
+  - *Snow* (render/Terrain.js): grain and wind-blown ridges by noise; a tyre presses its tread into it and leaves a crumbled lip beside the track;
+    what the sun sends in comes out again bluish round the shade's edge, and packed snow is bluer than fresh.
+  - *Powder* (render/Effects.js `snow`): each wheel throws a plume behind it, a fan to its side and, where the snow is deep, a bow wave: clouds of
+    powder with ice crystals glinting in them, and few lumps. It grows with the wheel's speed and how deep it stands, catches the headlights, and
+    does not splash on the camera's glass as water does. Any cloud (haze, dust, powder) thins to nothing where it meets the ground,
+    instead of being cut off by it in a straight edge.
+  - *A frozen lake* (render/Ice.js) is a mirror where the wind has blown it clean, less where it is cracked or milky, and most looked at low. On Ultra
+    the world is drawn a second time, at half the size, from as far under the ice as the camera is over it, only while a lake is in sight.
+  - *Soft shadows* (render/Renderer.js `sunSoft`): the sun is a disc, so a shadow is sharp at the foot of what casts it and a blur from the crown of a
+    tall tree. How high the thing is that shuts out the light is asked at four heights, then the shadow map is looked at over as wide a disc.
+  - *Light in the air* (render/Beams.js): along each line of sight, how much of the headlamps' light the haze sends to the eye (a bright core and a
+    wide spill; other cars' lamps too, six at most), and a low sun's rays between the trunks. Strong in the cold, in rain and in fog, faint on a clear warm
+    night, cut off at the top as a headlamp is; by day with the sun high or behind you the pass is not drawn.
+  - *Boughs under snow* (tools/snowtrees.py): needles white with frost at their tips and a cushion of snow along each twig. White on top, dark needles underneath. They were
+    painted in smooth lumps on both sides, and a spruce close by looked like camouflage cloth. On a car the snow is a crust with a crumbled edge that stands off the paint.
 - **Buildings of real wood, stone and iron** (render/Builder.js, render/Photos.js, render/Landmarks.js,
   render/KeralaBuildings.js): fifteen surfaces photographed from the real thing (weathered logs and planks, cedar
   shingles, corrugated iron, clay tiles, slate, laterite, limewash), each laid at its true size with the grain along the

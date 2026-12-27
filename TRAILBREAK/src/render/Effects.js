@@ -13,9 +13,9 @@ import { HASH21 } from './ShaderHash.js';
 import { SURFACE } from '../physics/Surfaces.js';
 
 const MAX = 4000;
-export const KIND = { PUFF: 0, CHUNK: 1, DROP: 2, MIST: 3, RING: 4, FOAM: 5, SHARD: 6, FLAME: 8, GLOB: 9, SHEET: 10, SPLASH: 11, SAND: 12, GRAIN: 13 };
-/** What a thing in the air is where it hits the camera's glass (render/Lens.js): mud that sticks, clean water, or dry sand and dust, that only films it. */
-export const ON_GLASS = { MUD: 0, WATER: 1, DRY: 2 };
+export const KIND = { PUFF: 0, CHUNK: 1, DROP: 2, MIST: 3, RING: 4, FOAM: 5, SHARD: 6, FLAME: 8, GLOB: 9, SHEET: 10, SPLASH: 11, SAND: 12, GRAIN: 13, POWDER: 14 };
+/** What a thing in the air is where it hits the camera's glass (render/Lens.js): mud that sticks, clean water, dry sand and dust, that only films it, or nothing at all (powder snow). */
+export const ON_GLASS = { MUD: 0, WATER: 1, DRY: 2, NONE: 3 };
 
 const vert = /* glsl */`
 attribute vec2 corner;
@@ -25,13 +25,18 @@ attribute vec4 iCol;
 attribute vec4 iMisc;
 uniform float uStretch;
 uniform vec3 uCam;         // how fast the camera goes: what flies is blurred along its way past it
+uniform vec4 uLampAt;      // our headlamps: where (between the two), and how bright (0: off); which way
+uniform vec3 uLampDir;
+varying vec3 vLamp;        // what they light it with
 varying vec2 vUv;
 varying vec4 vCol;
 varying float vKind;
 varying float vSeed;
 varying vec3 vWorld;
 attribute float iAge;
+attribute float iFoot;
 varying float vAge;
+varying float vHigh;     // how far over the ground, for what is soft: 0 on it, 1 where it is as thick as it is
 #include <common>
 #include <fog_pars_vertex>
 #include <logdepthbuf_pars_vertex>
@@ -54,7 +59,7 @@ void main() {
     vec3 dir = sp > 0.05 ? v / sp : camUp;
     vec3 side = normalize(cross(camFwd, dir));
     // (a gob of mud pulls out a little; a sheet of it, thrown out broad, hardly)
-    float st = kind > 12.5 ? uStretch * 0.8 : kind > 11.5 ? uStretch * 0.3 : kind > 10.5 ? uStretch * 0.55 : kind > 9.5 ? uStretch * 0.4 : kind > 8.5 ? uStretch * 0.75 : uStretch;
+    float st = kind > 13.5 ? uStretch * 0.5 : kind > 12.5 ? uStretch * 0.8 : kind > 11.5 ? uStretch * 0.3 : kind > 10.5 ? uStretch * 0.55 : kind > 9.5 ? uStretch * 0.4 : kind > 8.5 ? uStretch * 0.75 : uStretch;
     wp = iPos + side * corner.x * size + dir * corner.y * size * (1.0 + sp * st);
   } else {
     float c = cos(rot), s = sin(rot);
@@ -64,6 +69,13 @@ void main() {
   // (what comes within a stride of the camera is gone: it hits the glass, render/Lens.js, or passes by, a blur)
   vCol.a *= smoothstep(0.35, 1.1, distance(wp, cameraPosition));
   vWorld = wp;
+  // (a cloud thins to nothing where it comes down to the ground; cut off by it, each had a straight edge across the road)
+  vHigh = (kind < 0.5 || (kind > 2.5 && kind < 3.5) || (kind > 11.5 && kind < 12.5) || kind > 13.5) ? (wp.y - iFoot) / clamp(size * 0.5, 0.05, 0.6) : 1e3;
+  vLamp = vec3(0.0);
+  if (uLampAt.w > 0.0) {
+    vec3 w = wp - uLampAt.xyz; float r = max(length(w), 0.4), ca = dot(w / r, uLampDir), sp = smoothstep(0.35, 1.0, ca);
+    vLamp = vec3(1.0, 0.9, 0.72) * uLampAt.w * (0.3 * sp * sp + smoothstep(0.9, 0.995, ca)) / (1.0 + 0.035 * r * r);
+  }
   vec4 mvPosition = viewMatrix * vec4(wp, 1.0);
   gl_Position = projectionMatrix * mvPosition;
   #include <logdepthbuf_vertex>
@@ -81,6 +93,8 @@ varying float vKind;
 varying float vSeed;
 varying vec3 vWorld;
 varying float vAge;
+varying float vHigh;
+varying vec3 vLamp;
 #include <common>
 #include <fog_pars_fragment>
 #include <logdepthbuf_pars_fragment>
@@ -131,7 +145,7 @@ void main() {
   float r = length(p);
   vec3 col = vCol.rgb;
   float a = vCol.a;
-  vec3 amb = mix(uGround, uSky, 0.62);
+  vec3 amb = mix(uGround, uSky, 0.62) + vLamp;
   vec3 sunV = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz);
   vec3 viewDir = normalize(vWorld - cameraPosition);
   float behind = max(0.0, dot(viewDir, uSunDir));
@@ -148,8 +162,26 @@ void main() {
     float wet = 1.0 - smoothstep(0.12, 0.35, dot(col, vec3(0.333)));
     float spec = pow(max(0.0, dot(reflect(-sunV, n), vec3(0.0, 0.0, 1.0))), 22.0) * wet;
     col *= 0.78 + 0.44 * vnoise(p * 4.0 + vSeed * 7.0);
-    col = col * (amb * 0.6 + uSunCol * dif * 0.6) + uSunCol * spec * 0.35;
+    // (a lump of snow is light all through: lit round its shaded side as well, and glowing with the sun behind it. Shaded as earth is, they flew as grey stones)
+    float white = smoothstep(0.55, 0.8, min(vCol.r, min(vCol.g, vCol.b)));
+    col = mix(col * (amb * 0.6 + uSunCol * dif * 0.6), vCol.rgb * (0.88 + 0.2 * vnoise(p * 4.0 + vSeed * 7.0)) * (amb * 0.95 + uSunCol * (0.2 + 0.38 * dif + 0.3 * pow(behind, 2.0))), white) + uSunCol * spec * 0.35;
     a *= smoothstep(edge, edge - 0.1, r);
+  } else if (vKind > 13.5) {
+    // powder snow in the air: a cloud of crystals finer than can be told apart, thick where it leaves the tyre, drawn out into veils and gone;
+    // light goes in and about in it, so it is white all through, a breath of blue in its shade, and alight with the sun behind it. Close to, its
+    // crystals catch the light one by one
+    vec2 q = p + (vec2(vnoise(p * 1.7 + vSeed * 31.0), vnoise(p * 1.7 + vSeed * 17.0 + 5.0)) - 0.5) * 0.7;
+    float n1 = vnoise(q * vec2(2.6, 1.7) + vSeed * 9.0 - vAge * 0.6), n2 = vnoise(q * vec2(6.4, 4.2) + vSeed * 23.0 - vAge), n3 = vnoise(p * vec2(17.0, 13.0) + vSeed * 51.0), rr = length(q);
+    float th = (1.0 - smoothstep(0.0, 1.0, rr)) * 1.35 + (n1 * 0.5 + n2 * 0.32 + n3 * 0.18 - 0.5) * 1.25 - 0.28 - 0.55 * vAge;
+    // (thin at its edges a long way in: with a rim to it each cloud was a ball of cotton)
+    float m = smoothstep(-0.05, 1.45, th); m = m * (0.55 + 0.45 * m) * (1.0 - smoothstep(0.55, 1.0, length(p)));
+    if (m < 0.01) discard;
+    vec3 n = normalize(vec3(q * 0.8 + (vec2(n1, n2) - 0.5) * 0.9, sqrt(max(0.1, 1.0 - min(1.0, rr * rr)))));
+    float dif = 0.5 + 0.5 * dot(n, sunV), thin = 1.0 - smoothstep(0.08, 0.6, th);
+    col = col * (amb * mix(vec3(0.86, 0.93, 1.05), vec3(1.0), dif) * 0.98 + uSunCol * (0.16 + 0.34 * dif)) + uSunCol * (pow(behind, 4.0) * (0.25 + 0.45 * thin) + pow(behind, 24.0) * 0.6 * thin);
+    float px = length(fwidth(p)); vec2 gc = floor(p * 38.0), gj = fract(p * 38.0) - 0.3 - 0.4 * vec2(h21(gc + 2.7), h21(gc + 6.1));
+    col += (uSunCol * 0.7 + amb * 0.3) * step(0.975, h21(gc + floor(vAge * 9.0) + vSeed * 91.0)) * (1.0 - smoothstep(0.02, 0.17, length(gj))) * (1.0 - smoothstep(0.006, 0.016, px));
+    a *= m * (1.0 - 0.5 * vAge);
   } else if (vKind > 12.5) {
     // a grain of dry sand or grit: a short matt streak, no glint in it (drawn as a drop is, it was taken for water)
     float across = abs(p.x), along = abs(p.y), m = (1.0 - smoothstep(0.4, 1.0, across / sqrt(max(0.02, 1.0 - along * along)))) * (1.0 - smoothstep(0.55, 1.0, along));
@@ -260,7 +292,7 @@ void main() {
     col = col * amb * 0.8 + uSunCol * (0.25 + 0.8 * glint);
     a *= m;
   }
-  gl_FragColor = vec4(col, a);
+  gl_FragColor = vec4(col, a * smoothstep(0.0, 1.0, vHigh));
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -285,7 +317,7 @@ const LOOSE = {
   [SURFACE.TEA]: { clod: 12, roll: 0, drop: 0, size: [0.022, 0.045], big: 0.03, grain: 0, haze: 0 },
   [SURFACE.GRAVEL]: { clod: 16, roll: 0, drop: 0, size: [0.014, 0.032], big: 0, grain: 8, haze: 1.6 },
   [SURFACE.SAND]: { clod: 0, roll: 0, drop: 0, size: [0.008, 0.016], big: 0, grain: 0, haze: 0 },   // (dry sand flies as sand does: sand())
-  [SURFACE.SNOW]: { clod: 16, roll: 1, drop: 0, size: [0.05, 0.11], big: 0.1, grain: 14, haze: 2.4 },
+  [SURFACE.SNOW]: { clod: 5, roll: 0.16, drop: 0, size: [0.008, 0.032], big: 0.02, grain: 0, haze: 0 },   // (a few lumps of it; the rest is powder: snow())
 };
 // how much spray a tyre lifts off each ground wet with rain at speed: most off a road's film of water, least off grass,
 // whose blades hold it (none off mud, which throws its own, nor snow and sand, which soak it up)
@@ -301,6 +333,8 @@ const FLAME = [1.0, 0.48, 0.1], EXHAUST_SMOKE = [0.3, 0.3, 0.31];
 const lerp = (a, b, t) => a + (b - a) * t;
 
 const _hit = new THREE.Vector3();
+/** What is a cloud, by kind: thinned out where it touches the ground. */
+const SOFT = []; for (const k of [KIND.PUFF, KIND.MIST, KIND.SAND, KIND.POWDER]) SOFT[k] = 1;
 export class Effects {
   constructor(scene) {
     const g = new THREE.InstancedBufferGeometry();
@@ -312,6 +346,7 @@ export class Effects {
     this.col = new Float32Array(MAX * 4);
     this.misc = new Float32Array(MAX * 4);           // size, kind, rotation, seed
     this.age = new Float32Array(MAX);
+    this.foot = new Float32Array(MAX).fill(-1e6);    // the ground (or the water) under it
     this.life = new Float32Array(MAX);
     this.maxLife = new Float32Array(MAX);
     this.grow = new Float32Array(MAX);
@@ -329,6 +364,7 @@ export class Effects {
       iCol: new THREE.InstancedBufferAttribute(this.col, 4).setUsage(THREE.DynamicDrawUsage),
       iMisc: new THREE.InstancedBufferAttribute(this.misc, 4).setUsage(THREE.DynamicDrawUsage),
       iAge: new THREE.InstancedBufferAttribute(this.age, 1).setUsage(THREE.DynamicDrawUsage),
+      iFoot: new THREE.InstancedBufferAttribute(this.foot, 1).setUsage(THREE.DynamicDrawUsage),
     };
     for (const [k, a] of Object.entries(this.attr)) g.setAttribute(k, a);
     g.instanceCount = MAX;
@@ -336,6 +372,7 @@ export class Effects {
     this.uniforms = {
       uStretch: { value: 0.09 }, uCam: { value: new THREE.Vector3() },
       uSunDir: { value: new THREE.Vector3(0.3, 0.8, 0.2).normalize() },
+      uLampAt: { value: new THREE.Vector4() }, uLampDir: { value: new THREE.Vector3(0, 0, 1) },
       uSunCol: { value: new THREE.Color(1, 1, 1) },
       uSky: { value: new THREE.Color(0.75, 0.82, 0.92) },
       uGround: { value: new THREE.Color(0.32, 0.3, 0.24) },
@@ -364,6 +401,9 @@ export class Effects {
    * the defaults). */
   setPalette(p = {}) { this.colors = { ...COLORS, ...p }; }
 
+  /** Our headlamps, for what flies through their light: where between them, which way they shine, how bright (0: off). */
+  setLamp(at, dir, k) { const u = this.uniforms; u.uLampAt.value.set(at.x, at.y, at.z, k); u.uLampDir.value.copy(dir); }
+
   /** The sun and the sky to light the particles by (render/Renderer.js). */
   setLight(sunDir, sunColor, sunIntensity, sky, ground, hemiIntensity) {
     const u = this.uniforms;
@@ -382,9 +422,15 @@ export class Effects {
     this.misc[i * 4] = size; this.misc[i * 4 + 1] = kind; this.misc[i * 4 + 2] = Math.random() * 6.283; this.misc[i * 4 + 3] = Math.random();
     this.life[i] = life; this.maxLife[i] = life; this.age[i] = 0; this.grow[i] = grow; this.drag[i] = drag; this.grav[i] = grav;
     this.spin[i] = kind === KIND.CHUNK || kind === KIND.SHARD ? rnd(9) : kind === KIND.PUFF || kind === KIND.MIST ? rnd(0.6) : 0;
-    this.a0[i] = alpha; this.hug[i] = 0;
+    this.a0[i] = alpha; this.hug[i] = 0; this.foot[i] = SOFT[kind] ? this.footAt(x, y, z) : -1e6;
     this.what[i] = kind === KIND.GRAIN || kind === KIND.SAND || kind === KIND.CHUNK ? ON_GLASS.DRY : ON_GLASS.MUD;
     return i;
+  }
+
+  /** The ground or water under what floats at (x, y, z); none (-1e6) where that is over it: in a tunnel, under a bridge. */
+  footAt(x, y, z) {
+    const g = this.ground; if (!g?.height) return -1e6;
+    const h = Math.max(g.height(x, z), g.water ? g.water(x, z) : -1e6); return h > y + 0.8 || !(h > -1e6) ? -1e6 : h;
   }
 
   /**
@@ -560,6 +606,7 @@ export class Effects {
           0.3 + Math.random() * 0.35, 1.5 + Math.random(), c, s === SURFACE.SNOW ? 0.3 : 0.18, 1, 1.1, -0.2, KIND.PUFF);
       }
     }
+    if (s === SURFACE.SNOW && !inWater) this.snow(st, w, dt, col, { slip, tread, dir, speed, sp, fx, fz, hubX, hubY, hubZ, headX, headZ, sideX, sideZ, r });
     if (s === SURFACE.SAND && !inWater) this.sand(st, w, dt, col, { slip, tread, dir, speed, sp, fx, fz, hubX, hubY, hubZ, headX, headZ, sideX, sideZ, r });
     // a tyre sunk in mud: what it ploughs into shoved out ahead of it and to both sides, in gobs and in sheets the higher
     // and broader the faster it goes and the deeper it is, and the muddy water standing in the rut with it
@@ -687,6 +734,55 @@ export class Effects {
       }
     }
     st.wet = water;
+  }
+
+  /**
+   * Snow off a tyre: off the back of its tread a plume of powder and crystals, the more the faster it turns and the deeper it lies in it; a fan
+   * over the side it slides to; what it ploughs through turned out to both sides; and behind the car the finest of it, sucked up in its wake,
+   * hanging in the light. Snow driven hard gives little, and that fine; fresh snow flies in sheets.
+   */
+  snow(st, w, dt, col, { slip, tread, dir, sp, fx, fz, hubX, hubY, hubZ, headX, headZ, sideX, sideZ, r }) {
+    const sink = Math.min(0.35, w.sink || 0), rich = this.rich, gy = hubY - r + sink * 0.7, slide = w.vy || 0, front = (w.index ?? 0) < 2, spin = Math.min(16, Math.max(0, slip - 0.5 * Math.abs(slide)));
+    const white = () => { const k = 0.88 + Math.random() * 0.1; return [col[0] * k, col[1] * k, col[2] * k]; };
+    const crystal = (x, y, z, vx, vy, vz) => { const i = this.spawn(x, y, z, vx, vy, vz, 0.003 + 0.007 * Math.random() ** 2, 0.7 + Math.random() * 0.7, white(), 0.95, 0, 0.5, 9.81, KIND.GRAIN); this.what[i] = Math.random() < 0.12 ? ON_GLASS.WATER : ON_GLASS.NONE; };   // (here and there one melts on the glass)
+    const cloud = (x, y, z, vx, vy, vz, size, life, a) => {
+      // (a part that falls back where it was thrown, a part so fine that the air holds it)
+      const fine = Math.random() < 0.45, i = fine ? this.spawn(x, y, z, vx * 0.75, Math.min(2.4, vy * 0.6), vz * 0.75, size * 1.4, life * 1.9, white(), a * 0.42, size * 3, 1.9, 0.5, KIND.POWDER)
+        : this.spawn(x, y, z, vx, Math.min(6, vy), vz, size, life, white(), a, size * (2.2 + 1.8 * Math.random()), 1.3, 6, KIND.POWDER);
+      this.what[i] = ON_GLASS.NONE;
+      for (let k = 0; k < 3; k++) crystal(x + rnd(0.08), y, z + rnd(0.08), vx * (0.75 + 0.55 * Math.random()) + rnd(0.7), vy * (0.8 + 0.6 * Math.random()), vz * (0.75 + 0.55 * Math.random()) + rnd(0.7));
+    };
+    const dug = spin > 0.5 ? spin * (0.5 + 3 * sink) : 0, shed = Math.max(0, tread - 3) * (0.2 + 2.4 * sink) * (front ? 0.55 : 1);
+    st.grain += dt * Math.min(110, (dug * 26 + shed * 18) * rich);
+    while (st.grain > 1) {
+      st.grain -= 1;
+      const th = 0.12 + 0.85 * Math.random() ** 1.3, v = Math.min(16, tread) * (dug > shed ? 0.4 + 0.5 * Math.random() : 0.22 + 0.32 * Math.random()), side = rnd(0.22) * v;
+      cloud(hubX - headX * r * Math.sin(th) * dir + sideX * rnd(0.1), Math.max(gy, hubY - r * Math.cos(th)), hubZ - headZ * r * Math.sin(th) * dir + sideZ * rnd(0.1),
+        fx * 0.86 - headX * Math.cos(th) * dir * v + sideX * side, (Math.sin(th) * 0.8 + 0.12) * v, fz * 0.86 - headZ * Math.cos(th) * dir * v + sideZ * side, 0.1 + 0.1 * Math.random() + 0.4 * sink, 0.75 + 0.6 * Math.random(), 0.8);
+    }
+    const push = Math.max(0, Math.abs(slide) - 0.6) * (0.45 + 3.4 * sink) * (front ? 1 : 0.85);
+    st.sheet += dt * Math.min(80, push * 22 * rich);
+    while (st.sheet > 1) {
+      st.sheet -= 1;
+      const o = Math.sign(slide), v = Math.min(9, Math.abs(slide) * 0.7 + sp * 0.18) * (0.5 + 0.6 * Math.random()), a = rnd(0.8) * r;
+      cloud(hubX + sideX * o * 0.15 + headX * a, gy + 0.03, hubZ + sideZ * o * 0.15 + headZ * a, fx * 0.7 + sideX * o * v + rnd(0.4), v * (0.45 + 0.5 * Math.random()) + 0.5, fz * 0.7 + sideZ * o * v + rnd(0.4), 0.14 + 0.15 * Math.random() + 0.35 * sink, 0.9 + 0.6 * Math.random(), 0.75);
+    }
+    st.plough += dt * Math.min(60, Math.max(0, sp - 2) * Math.max(0, sink - 0.02) * 52 * (front ? 1 : 0.35) * rich);
+    while (st.plough > 1) {
+      st.plough -= 1;
+      const o = Math.random() < 0.5 ? -1 : 1, v = Math.min(7, sp * 0.4) * (0.4 + 0.7 * Math.random());
+      cloud(hubX + headX * r * 0.5 * dir + sideX * o * 0.14, gy + 0.02, hubZ + headZ * r * 0.5 * dir + sideZ * o * 0.14, fx * 0.62 + sideX * o * v, v * (0.35 + 0.5 * Math.random()) + 0.3, fz * 0.62 + sideZ * o * v, 0.12 + 0.14 * Math.random() + 0.25 * sink, 0.7 + 0.5 * Math.random(), 0.7);
+    }
+    // the wake: at speed the air behind the car lifts the finest of it, and it hangs there, going off down the wind
+    if (!front && sp > 5) {
+      st.mist += dt * Math.min(15, (sp - 5) * (0.32 + 2.2 * sink) + dug * 0.8 + push * 0.6) * rich;
+      while (st.mist > 1) {
+        st.mist -= 1; const k = Math.min(1, sp / 25);
+        const i = this.spawn(hubX - headX * (0.6 + Math.random()) * dir + sideX * rnd(0.6), gy + 0.15 + 0.4 * Math.random(), hubZ - headZ * (0.6 + Math.random()) * dir + sideZ * rnd(0.6), fx * (0.25 + 0.3 * Math.random()) + rnd(0.9), 0.5 + 1.5 * Math.random() * k, fz * (0.25 + 0.3 * Math.random()) + rnd(0.9),
+          0.35 + 0.35 * Math.random(), 1.6 + 1.5 * Math.random(), white(), 0.2 + 0.14 * k, 1.3 + 0.8 * k, 1.3, 0.12, KIND.POWDER);
+        this.what[i] = ON_GLASS.NONE;
+      }
+    }
   }
 
   /**
@@ -877,11 +973,12 @@ export class Effects {
       M[i * 4 + 2] += this.spin[i] * dt;
       const t = Math.max(0, this.life[i] / this.maxLife[i]);
       this.age[i] = 1 - t;
+      if (SOFT[kind] && ((i + this._tick) & 7) === 0) this.foot[i] = this.footAt(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]);
       // flat things fade as they spread; the rest fade out at the end of their life (and in at the start, softly)
       C[i * 4 + 3] = this.a0[i] * (kind === KIND.RING || kind === KIND.FOAM ? t * Math.min(1, (1 - t) * 12) : Math.min(1, t * 2.5));
       if (this.hug[i] && ground && ((i + this._tick) & 1) === 0) P[i * 3 + 1] = ground.height(P[i * 3], P[i * 3 + 2]) + M[i * 4] * 0.3;
       // what flies into the camera hits its glass (onGlass(x, y, how big, its colour, what it is, ON_GLASS): render/Lens.js), and is gone
-      if (glass && (kind === KIND.GLOB || kind === KIND.SHEET || kind === KIND.DROP || kind === KIND.SPLASH || kind === KIND.GRAIN || kind === KIND.SAND)) {
+      if (glass && (kind === KIND.GLOB || kind === KIND.SHEET || kind === KIND.DROP || kind === KIND.SPLASH || kind === KIND.GRAIN || kind === KIND.SAND) && this.what[i] !== ON_GLASS.NONE) {
         const ex = P[i * 3] - cx, ey = P[i * 3 + 1] - cy, ez = P[i * 3 + 2] - cz;
         if (ex * ex + ey * ey + ez * ez < 0.8) {
           _hit.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]).project(camera);

@@ -229,7 +229,7 @@ vGrass = base * aTint * (0.92 + 0.16 * fract(aSize.z * 37.0)) * 1.3;`)
 vec4 mvPosition = viewMatrix * vec4(transformed, 1.0);
 gl_Position = projectionMatrix * mvPosition;`)
         .replace('#include <worldpos_vertex>', `vec4 worldPosition = vec4(transformed, 1.0);`);
-      sh.fragmentShader = sh.fragmentShader
+      sh.fragmentShader = (`#define HARD_SHADE\n` + sh.fragmentShader)
         .replace('#include <common>', `#include <common>
 uniform vec3 uSunDirW;
 uniform vec3 uSunColor;

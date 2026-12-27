@@ -15,50 +15,68 @@ W, H, SS = 1024, 512, 2
 
 
 def bough(rng, load):
-    """A bough from its foot at the left to its tip at the right, seen from above; load: how much snow lies on it, 0-1."""
+    """A bough from its foot at the left to its tip at the right, seen from above; load: how much snow lies on it, 0-1.
+
+    The snow lies along the twigs, where the needles hold it: a cushion on each, broken where some has slid off, its edge as ragged as the needles
+    it lies on; and round it the needles are white with frost, from their tips in. (It was painted in smooth lumps: a spruce of it close to looked
+    like camouflage cloth.)"""
     w, h = W * SS, H * SS
-    green, snow = Image.new('RGBA', (w, h)), Image.new('L', (w, h))
-    dg, ds = ImageDraw.Draw(green), ImageDraw.Draw(snow)
-    needles = []
-    def twig(x, y, a, length, thick):
-        n = max(3, int(length / (9 * SS))); px, py = x, y
+    green, cushion, frost = Image.new('RGBA', (w, h)), Image.new('L', (w, h)), Image.new('RGBA', (w, h))
+    dg, dc, df = ImageDraw.Draw(green), ImageDraw.Draw(cushion), ImageDraw.Draw(frost)
+    needles, twigs = [], []
+    def twig(x, y, a, length, thick, deep=1.0):
+        n = max(4, int(length / (7 * SS))); px, py, on = x, y, rng.random()
         for i in range(n):
-            t = (i + 1) / n; a += rng.normal(0, 0.035)
+            t = (i + 1) / n; a += rng.normal(0, 0.03); on = min(1, max(0, on + rng.normal(0, 0.3)))
             nx, ny = px + math.cos(a) * length / n, py + math.sin(a) * length / n
-            dg.line([px, py, nx, ny], fill=(74, 56, 42, 255), width=max(2, int(thick * (1 - 0.7 * t))))
-            for k in range(11):
+            twigs.append((px, py, nx, ny, max(2, int(thick * (1 - 0.7 * t)))))
+            here = load * (0.45 + 0.85 * on) * (1.05 - 0.45 * t) * deep
+            for k in range(17):
                 q = rng.random(); bx, by = px + (nx - px) * q, py + (ny - py) * q
-                s = 1 if k & 1 else -1; na = a + s * (0.62 + 0.35 * rng.random()); nl = (19 + 11 * rng.random()) * SS * (1 - 0.35 * t)
-                needles.append((bx, by, bx + math.cos(na) * nl, by + math.sin(na) * nl))
-            if rng.random() < load * (1.02 - 0.42 * t):
-                r = (7 + 9 * rng.random()) * SS * (1 - 0.45 * t) * (0.6 + 0.6 * load)
-                ds.ellipse([nx - r * 1.35, ny - r, nx + r * 1.35, ny + r], fill=255)
+                s = 1 if k & 1 else -1; na = a + s * (0.45 + 0.55 * rng.random()); nl = (17 + 12 * rng.random()) * SS * (1 - 0.35 * t)
+                needles.append((bx, by, bx + math.cos(na) * nl, by + math.sin(na) * nl, here, rng.random()))
+            if here > 0.34 + 0.25 * rng.random():
+                r = (3.5 + 6.5 * rng.random()) * SS * (0.5 + 0.7 * here) * (1 - 0.35 * t)
+                dc.line([px, py, nx, ny], fill=255, width=int(r * 2)); dc.ellipse([nx - r, ny - r, nx + r, ny + r], fill=255)
             px, py = nx, ny
     mid = h / 2
-    twig(0, mid, 0, w * 0.985, 9 * SS)
-    k = 0
-    for u in np.linspace(0.035, 0.93, 25):
+    twig(0, mid, 0, w * 0.985, 8 * SS)
+    for u in np.linspace(0.035, 0.93, 27):
         for s in (-1, 1):
             uu = u + 0.018 * s + rng.normal(0, 0.006)
             length = h * 0.56 * min(1, 0.45 + uu * 2.6) * (1 - uu ** 2.2) ** 0.8 * (0.86 + 0.24 * rng.random())
             a = s * (1.02 - 0.42 * uu)
-            twig(uu * w, mid, a, length, 5 * SS)
-            # side twiglets, forward along it
-            for v in (0.35, 0.6, 0.8):
+            twig(uu * w, mid, a, length, 4 * SS)
+            for v in (0.3, 0.5, 0.68, 0.84):
                 x, y = uu * w + math.cos(a) * length * v, mid + math.sin(a) * length * v
-                twig(x, y, a - s * 0.55, length * 0.36 * (1.1 - v), 3 * SS)
-            k += 1
-    for x0, y0, x1, y1 in needles:
-        c = rng.random(); col = (int(26 + 30 * c), int(47 + 36 * c), int(37 + 20 * c), 255)
-        dg.line([x0, y0, x1, y1], fill=col, width=2 * SS)
-    # the snow, run together in lumps, bluer and greyer towards its edges, where it rounds over
-    m = snow.filter(ImageFilter.GaussianBlur(5 * SS)); a = np.asarray(m, float) / 255
-    lump = np.asarray(Image.fromarray((rng.random((h // 24, w // 24)) * 255).astype('uint8')).resize((w, h), Image.BICUBIC), float) / 255
-    k = np.clip((a + 0.22 * (lump - 0.5) - 0.4) * 5, 0, 1); deep = np.clip((np.asarray(snow.filter(ImageFilter.GaussianBlur(11 * SS)), float) / 255 - 0.35) * 2, 0, 1)
-    g = np.asarray(green, float); out = np.zeros((h, w, 4))
-    col = np.stack([168 + 62 * deep, 182 + 52 * deep, 203 + 38 * deep], -1) * (0.93 + 0.1 * lump[..., None])
-    out[..., :3] = g[..., :3] * (1 - k[..., None]) + col * k[..., None]
-    out[..., 3] = np.maximum(g[..., 3], k * 255)
+                twig(x, y, a - s * 0.55, length * 0.36 * (1.1 - v), 2.5 * SS, 0.9)
+    # the needles underneath first, in their own shade, those on top last and lightest, new growth here and there yellower
+    needles.sort(key=lambda q: q[5])
+    for k, (x0, y0, x1, y1, on, c) in enumerate(needles):
+        if k == len(needles) // 3:
+            for q in twigs: dg.line(q[:4], fill=(78, 60, 46, 255), width=q[4])
+        l = 0.5 + 0.75 * c; new = 1 if rng.random() < 0.08 else 0
+        dg.line([x0, y0, x1, y1], fill=(int((28 + 16 * new) * l), int((52 + 14 * new) * l), int((40 - 8 * new) * l), 255), width=max(1, round((1.2 + 0.7 * rng.random()) * SS)))
+        # (frost: the outer part of it white, the more the more snow lies there)
+        if rng.random() < on * 0.85:
+            f0 = 0.15 + 0.5 * rng.random(); g = int(176 + 56 * rng.random() * (0.6 + 0.4 * c))
+            df.line([x0 + (x1 - x0) * f0, y0 + (y1 - y0) * f0, x1, y1], fill=(g - 12, g - 4, g + 8, 255), width=max(1, round((0.8 + 0.8 * rng.random()) * SS)))
+    # the cushions: their edges torn by the needles, a grain in them, bluer and greyer where they round over
+    def noise(n, sd):
+        a = np.random.default_rng(sd).random((max(2, h // n), max(2, w // n))) * 255
+        return np.asarray(Image.fromarray(a.astype('uint8')).resize((w, h), Image.BICUBIC), float) / 255
+    fine, small, broad, grain = noise(5, 1), noise(13, 2), noise(46, 3), noise(3, 4)
+    a = np.asarray(cushion.filter(ImageFilter.GaussianBlur(3.2 * SS)), float) / 255
+    k = np.clip((a + 0.42 * (fine - 0.5) + 0.5 * (small - 0.5) + 0.35 * (broad - 0.5) - 0.44) * 4.2, 0, 1) * np.clip((a - 0.05) * 12, 0, 1)
+    top = np.asarray(cushion.filter(ImageFilter.GaussianBlur(6 * SS)), float) / 255
+    hgt = np.asarray(Image.fromarray((np.clip(top * 0.75 + 0.25 * small, 0, 1) * 255).astype('uint8')).filter(ImageFilter.GaussianBlur(1.5 * SS)), float) / 255
+    gy, gx = np.gradient(hgt); shade = np.clip(0.5 - (gx + gy) * 22, 0, 1); deep = np.clip((top - 0.25) * 1.9, 0, 1)
+    lit = np.clip(0.42 + 0.4 * deep + 0.3 * (shade - 0.5) + 0.16 * (grain - 0.5), 0, 1)
+    col = np.stack([160 + 74 * lit, 175 + 62 * lit, 198 + 46 * lit], -1)
+    g = np.asarray(green, float); fr = np.asarray(frost, float); fa = fr[..., 3:4] / 255 * 0.92
+    out = np.zeros((h, w, 4)); base = g[..., :3] * (1 - fa) + fr[..., :3] * fa
+    out[..., :3] = base * (1 - k[..., None]) + col * k[..., None]
+    out[..., 3] = np.maximum(np.maximum(g[..., 3], fr[..., 3]), k * 255)
     return shrink(out)
 
 
@@ -162,7 +180,7 @@ def write(out, name, radius, groups):
 
 def main(out):
     rng = np.random.default_rng(7)
-    pic = np.concatenate([bough(rng, 0.36), bough(rng, 0.56)], 0)
+    pic = np.concatenate([bough(rng, 0.56), bough(rng, 0.8)], 0)
     Image.fromarray(pic).save(os.path.join(out, 'snowbough_color.webp'), quality=88, method=6)
     Image.fromarray(twigs(np.random.default_rng(12))).save(os.path.join(out, 'snowbirch_1_color.webp'), quality=88, method=6)
     B = {'map': 'spruce_0_color.webp', 'mapSize': [256, 512], 'normalMap': 'spruce_0_normal.webp'}; F = {'map': 'snowbough_color.webp', 'mapSize': [W, 2 * H], 'alphaCutoff': 0.35}

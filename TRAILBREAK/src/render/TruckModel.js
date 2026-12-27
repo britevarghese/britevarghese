@@ -180,6 +180,7 @@ uniform vec4 uLiveryBox;   // half its length, the foot and the top of its words
 float gMud = 0.0;
 float gDust = 0.0;
 float gLined = 0.0;
+float gCake = 0.0;    // how thick what lies on the paint stands (m), for its relief
 float dh(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 float dn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(dh(i), dh(i + vec3(1,0,0)), f.x), mix(dh(i + vec3(0,1,0)), dh(i + vec3(1,1,0)), f.x), f.y),
@@ -205,10 +206,15 @@ float dn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   }
   vec3 q = vLocal + 0.09 * vec3(dn(vLocal * 4.0), dn(vLocal * 4.0 + 7.0), dn(vLocal * 4.0 + 13.0));
   float splash = dn(q * 9.0) * 0.55 + dn(q * 26.0) * 0.3 + dn(q * 71.0) * 0.15;
+  // (snow, where that is what the tyres throw: a white crust, its edge crumbled as fine as can be seen; it packs on whatever looks back, where the wake
+  // drops it, and lies on ledges)
+  float snowy = smoothstep(0.3, 0.5, min(uMudTint.r, min(uMudTint.g, uMudTint.b))), near_ = 1.0 - smoothstep(0.002, 0.007, length(fwidth(vLocal)));
+  if (snowy > 0.0) splash = mix(splash, splash * 0.8 + 0.2 * mix(0.5, dn(q * 190.0) * 0.6 + dn(q * 420.0) * 0.4, near_), snowy);
   float runs = dn(vec3(vLocal.x * 38.0, vLocal.y * 2.5, vLocal.z * 38.0));
   // (and where its edge runs wanders up and down along the truck, not a tide line)
   float big = dn(vLocal * 1.7 + 5.0);
-  float raw = uDirt * (1.0 * lowness + 1.15 * fan) - (1.0 - splash) * 0.8 + (big - 0.5) * 0.5 + (runs - 0.5) * 0.3 * uDirtWet;
+  float raw = uDirt * (1.0 * lowness + 1.15 * fan) - (1.0 - splash) * 0.8 + (big - 0.5) * 0.5 + (runs - 0.5) * 0.3 * uDirtWet * (1.0 - snowy)
+    + snowy * min(uDirt * 1.6, 1.0) * (0.34 * smoothstep(0.35, 0.9, -vLocalN.z) * (1.0 - smoothstep(0.7, 1.25, vLocal.y)) + 0.3 * smoothstep(0.6, 0.9, vLocalN.y) * (1.0 - smoothstep(0.75, 1.0, vLocal.y)));
   float m = smoothstep(0.0, 0.1, raw);
   float sp = dn(vLocal * 48.0 + 3.1) * 0.65 + dn(vLocal * 131.0) * 0.35;
   float fine = 1.0 - smoothstep(0.004, 0.012, length(fwidth(vLocal)));
@@ -218,6 +224,8 @@ float dn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   m *= 1.0 - uSeat * (1.0 - smoothstep(1.0, 1.25, length(vViewPosition)));
   // fresh mud is wet, dark and shining; as it dries it goes pale and dull, paler in patches and where it is thin
   vec3 mudC = mix(uMudTint * (1.3 + 0.35 * splash - 0.3 * smoothstep(0.1, 0.5, raw)), uMudTint * (0.72 + 0.2 * splash), uDirtWet);
+  mudC = mix(mudC, uMudTint * (0.86 + 0.2 * splash + 0.1 * smoothstep(0.02, 0.4, raw)), snowy);
+  gCake = m * (0.35 + 0.65 * smoothstep(0.0, 0.35, raw)) * (0.004 + 0.008 * splash) * mix(0.45, 1.0, snowy);
   // dust, under the mud: a film of what the tyres raise on dry ground settled over the paint, the paint showing
   // through it; thicker low down, round the wheel arches and on the back (the wake sucks it in behind the truck), in
   // drifts and streaks, and paler than the earth it rose from
@@ -239,6 +247,12 @@ float dn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   gMud = m;
 }`)
       // mud and dust dull the shine (wet mud shines a little itself)
+      // (and it stands off the paint: lit as something laid on it)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+if (gCake > 0.0 || gMud > 0.0) {
+  vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1), k = 1.0 - smoothstep(0.004, 0.02, length(sx) + length(sy));
+  if (k > 0.0) { vec3 g = sign(det) * (dFdx(gCake) * r1 + dFdy(gCake) * r2) * k; normal = normalize(abs(det) * normal - g); }
+}`)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
 material.clearcoat *= (1.0 - gMud * (1.0 - 0.35 * uDirtWet)) * (1.0 - 0.85 * gDust);
 material.roughness = mix(mix(material.roughness, 0.8, gDust), mix(0.95, 0.42, uDirtWet), gMud);

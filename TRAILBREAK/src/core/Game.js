@@ -619,6 +619,32 @@ export class Game {
   }
 
   /**
+   * What lights the air this frame (render/Beams.js): our lamps, and those of the cars near by with theirs on; how much there is in the air to light
+   * up (the cold's ice crystals, rain, falling snow, a sandstorm; least on a clear warm night); and the sun, low through the trees.
+   */
+  lightAir(on) {
+    const R = this.renderer, P = R.post; if (!P || !R.postOn) return;
+    const A = P.air ||= { lamps: [], haze: 0.4, noise: null, sun: { dir: null, color: null, k: 0 } }, list = A.lamps; list.length = 0;
+    // (in daylight a lamp's beam can't be told from the air round it)
+    const shown = 0.1 + 0.9 * (R.dark || 0);
+    const lampsOf = (model, spec, works, power, bar) => {
+      const h = model.layout?.heads?.[0]; if (!h || !spec) return; const raise = spec.raise || 0, root = model.root, e = root.matrixWorld.elements; root.updateMatrixWorld();
+      const at = (x, y, z, wide, reach, p, down) => {
+        const n = Math.hypot(1, down), dy = -down / n, dz = 1 / n; list.push({ x: e[0] * x + e[4] * y + e[8] * z + e[12], y: e[1] * x + e[5] * y + e[9] * z + e[13], z: e[2] * x + e[6] * y + e[10] * z + e[14], dx: e[4] * dy + e[8] * dz, dy: e[5] * dy + e[9] * dz, dz: e[6] * dy + e[10] * dz, wide, reach, power: p });
+      };
+      for (const s of [0, 1]) if (works?.[s] !== false && works?.[s] !== 0) at((s ? -1 : 1) * h[0], h[1] + raise - spec.cgHeight, h[2] - (spec.cgZ || 0) + 0.05, 0.9, 85, power * 9 * shown, 0.02);
+      if (bar && model.layout.roofY) at(0, model.layout.roofY + 0.2 + raise - spec.cgHeight, model.layout.roofZ[1] - (spec.cgZ || 0), 0.95, 105, power * 10 * shown, 0.05);
+    };
+    if (on) lampsOf(this.model, this.spec, this.vehicle.damage.lights, 1, !!this.barLight);
+    const c = R.camera.position;
+    for (const rv of this.remotes.values()) { const m = rv.model; if (m?.lightsOn && m.root.visible && m.root.position.distanceToSquared(c) < 130 * 130) lampsOf(m, rv.spec || m.spec, null, 1, false); }
+    this.highways?.lampsNear?.(c, 130, (x, y, z, dx, dz) => list.push({ x, y, z, dx, dy: -0.02, dz, wide: 0.9, reach: 60, power: 5 * shown }));
+    const M = this.world.regionDefAt?.(c.x, c.z)?.map || this.world.map, cold = (M.snowLine ?? 1e6) < -100 ? 0.32 : 0;
+    A.haze = 0.07 + cold + Math.min(0.4, (R.fog?.density || 0) * 900) + this.stormK * (this.storm === 'rain' ? 0.5 : 1.1); A.noise = R.sky.uniforms.uNoise.value;
+    const d = R.sky.sunDir; A.sun.dir = d; A.sun.color = R.sun.color; A.sun.k = R.moon ? 0 : clamp(R.sun.intensity / 3.2, 0, 1) * clamp((0.62 - d.y) / 0.5, 0, 1) * clamp((d.y + 0.03) / 0.06, 0, 1) * (0.55 + cold + 0.5 * this.stormK);
+  }
+
+  /**
    * A light bar fitted or taken off is a lamp more or fewer in the scene, and every lit material's shader is another one
    * for it. So the scene keeps the lamps it had (the new one out, or a dark one in the old one's place) until those for
    * its new count are compiled, a part of the scene at a time in the background: at most the bar lights up a moment late.
@@ -2216,6 +2242,9 @@ export class Game {
     this.farBeam.getWorldPosition(this._retroP ||= new THREE.Vector3());
     retroLights(this._retroP, (this._retroD ||= new THREE.Vector3()).set(v.fwd.x, 0, v.fwd.z).normalize(), this.farBeam.intensity / 230 * 2.5);
     if (this.barLight) this.barLight.intensity = lights ? 160 : 0;
+    // (what flies through their light catches it)
+    { const n = lights ? (v.damage.lights[0] ? 1 : 0) + (v.damage.lights[1] ? 1 : 0) : 0; this.effects.setLamp(this._retroP, this._retroD, n * 1.1); }
+    this.lightAir(lights);
     // (the open world: the mud and dust the tyres throw up, and leave on the paint and the tyres, the colour of the
     // ground of the map the truck is in: the taiga's dark peat, the coast's red laterite)
     const RD = this.world.regionDefAt?.(v.pos.x, v.pos.z);
@@ -2419,6 +2448,9 @@ export class Game {
       m.mirrors.update(this.renderer.renderer, this.scene, this.renderer.camera, atLeast(q, 'high') ? 1 : q === 'medium' || (this.cam.mode === 'cab' && !this.cam.back) ? 2 : 0, [...(this.grass.meshes || [this.grass.mesh]), this.tea?.mesh].filter(Boolean),
         (on) => { this.vegetation.cardsOnly?.(on); if (on) this.vegetation.mirrored?.(); }, { copied: !this.renderer.postOn, far: q === 'low' ? 450 : 800, car: (part) => m.inMirror(part) });
     }
+    // (a frozen lake: its picture from under the ice on 'ultra', what the last picture shows on 'medium' and 'high', nothing on 'low')
+    if (!this.noRender && !this.covered) this.world.view?.ice?.reflect(this.renderer.renderer, this.scene, this.renderer.camera, q === 'ultra', [...(this.grass.meshes || [this.grass.mesh]), this.tea?.mesh].filter(Boolean),
+      (on) => { this.vegetation.cardsOnly?.(on); if (on) this.vegetation.mirrored?.(); }, this.renderer.postOn);
     // (the tyres' tracks drawn into their picture before the frame that shows them)
     this.tracks?.draw(this.renderer.renderer);
     if (!this.noRender && !this.holds()) { this.report.gpuStart(); this.timed('drawing (processor)', () => this.renderer.render()); this.report.gpuEnd(); }

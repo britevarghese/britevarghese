@@ -36,6 +36,7 @@ uniform float uDisc;
 uniform sampler2D uNoise;
 uniform float uTime;
 uniform float uCover;
+uniform float uFine;
 uniform vec3 uCloudLit;
 uniform vec3 uCloudShade;
 uniform float uStars;
@@ -44,9 +45,13 @@ uniform float uGain;       // the dome's own brightness against the light it giv
 uniform vec3 uLand;
 varying vec3 vDir;
 
+// (uFine, all but 'low': their edges turned over in billows, two sizes of them more, each a rounded head like the one it sits on)
 float cloudAt(vec2 p) {
-  float n = texture2D(uNoise, p * 0.9).r * 0.55 + texture2D(uNoise, p * 2.3 + 0.37).r * 0.28 + texture2D(uNoise, p * 5.9 + 0.71).r * 0.17;
-  return smoothstep(uCover, uCover + 0.32, n);
+  float a = texture2D(uNoise, p * 0.9).r, b = texture2D(uNoise, p * 2.3 + 0.37).r, c = texture2D(uNoise, p * 5.9 + 0.71).r;
+  if (uFine < 0.5) return smoothstep(uCover, uCover + 0.32, a * 0.55 + b * 0.28 + c * 0.17);
+  vec2 q = p + (vec2(b, c) - 0.5) * 0.03;
+  float d = 1.0 - abs(2.0 * texture2D(uNoise, q * 13.3 + 0.19).r - 1.0), e = 1.0 - abs(2.0 * texture2D(uNoise, q * 30.7 + 0.53).r - 1.0);
+  return smoothstep(uCover, uCover + 0.27, a * 0.53 + b * 0.27 + c * 0.14 + (d - 0.62) * 0.11 + (e - 0.62) * 0.055 + 0.03);
 }
 float hash3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 
@@ -65,6 +70,13 @@ void main() {
     float tw = 0.75 + 0.25 * sin(uTime * 3.0 + st * 40.0);
     col += vec3(0.9, 0.93, 1.0) * smoothstep(0.9975, 1.0, st) * smoothstep(0.45, 0.2, length(fract(q) - 0.5)) * uStars * tw * smoothstep(0.0, 0.2, h);
   }
+  // high thin cloud, ice drawn out in streaks by the wind up there, the last thing the sun lights in the evening
+  if (uFine > 0.5 && h > 0.0) {
+    vec2 q = d.xz / (h + 0.16) * 0.075 + vec2(uTime * 0.0006, 0.0); q = vec2(q.x * 0.82 + q.y * 0.57, q.y * 0.82 - q.x * 0.57);
+    float w = texture2D(uNoise, q * vec2(1.1, 1.6) + 0.13).r, f = texture2D(uNoise, vec2(q.x * 1.3, q.y * 7.0 + w * 1.4)).r * 0.6 + texture2D(uNoise, vec2(q.x * 4.1, q.y * 23.0 + w * 3.0) + 0.4).r * 0.4;
+    float ci = smoothstep(0.42, 0.8, f) * smoothstep(0.36, 0.7, w) * smoothstep(0.02, 0.2, h);
+    col = mix(col, mix(uCloudLit, uCloudLit * 0.7 + uSunColor * 0.5, pow(s, 3.0)), ci * 0.55);
+  }
   // clouds: a layer 2 km up, out to the horizon
   if (h > 0.0) {
     vec2 p = d.xz / (h + 0.06) * 0.11 + vec2(uTime * 0.0021, uTime * 0.0007);
@@ -73,6 +85,8 @@ void main() {
       vec2 toSun = normalize(uSunDir.xz + 1e-4) * 0.035;
       float thick = cloudAt(p + toSun) * 0.6 + cloudAt(p + toSun * 2.2) * 0.4;
       float lit = clamp(1.15 - thick * 0.95, 0.0, 1.0);
+      // (their bellies in their own shade)
+      if (uFine > 0.5) lit *= mix(1.0, 0.8, smoothstep(0.45, 1.0, c));
       vec3 cc = mix(uCloudShade, uCloudLit, lit);
       // light through the thin edges toward the sun
       cc += uSunColor * pow(s, 6.0) * (1.0 - c) * 1.4;
@@ -147,7 +161,7 @@ export class Sky {
     this.uniforms = {
       uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uGround: { value: new THREE.Color() },
       uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunColor: { value: new THREE.Color() }, uSunSize: { value: 900 },
-      uDisc: { value: 1 }, uNoise: { value: noiseTexture() }, uTime: { value: 0 }, uCover: { value: 0.47 },
+      uDisc: { value: 1 }, uNoise: { value: noiseTexture() }, uTime: { value: 0 }, uCover: { value: 0.47 }, uFine: { value: 1 },
       uCloudLit: { value: new THREE.Color() }, uCloudShade: { value: new THREE.Color() }, uStars: { value: 0 },
       uGain: SKY_GAIN, uLandOn: { value: 0 }, uLand: { value: new THREE.Color() },
     };

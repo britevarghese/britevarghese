@@ -59,11 +59,50 @@ THREE.ShaderChunk.lights_pars_begin = THREE.ShaderChunk.lights_pars_begin + '\n#
 THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replaceAll('frustumTest = inFrustum && shadowCoord.z <= 1.0;', 'frustumTest = inFrustum && shadowCoord.z <= 1.0 && shadowCoord.z >= 0.0;');
 THREE.ShaderChunk.shadowmap_pars_fragment += `
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1
+  // the sun is a disc, not a point: a shadow is sharp where the thing that casts it stands on the ground, and the softer the higher above it that is,
+  // the crowns of a wood a blur on the road ('high' and up: the wide map's shadowRadius says how many points, 0 to 4 none). How high: whether the light
+  // is still shut out so many metres up toward the sun, a few heights asked at once; then the shadow map looked at over as wide a disc as the sun's
+  // light spreads from there
+  float sunSoft( sampler2DShadow map, float bias, vec4 co, float perM, float texel, float count ) {
+    #if defined( SHADOWMAP_TYPE_PCF )
+    #ifdef USE_REVERSED_DEPTH_BUFFER
+      const float UP = 1.0;
+    #else
+      const float UP = - 1.0;
+    #endif
+    vec3 p = co.xyz / co.w; p.z -= UP * bias;
+    float phi = interleavedGradientNoise( gl_FragCoord.xy ) * 6.2832; const float M = 1.0 / 590.0;
+    vec2 a = vec2( cos( phi ), sin( phi ) ), b = vec2( - a.y, a.x );
+    float h = 0.15, o;
+    o = 1.0 - 0.5 * ( textureLod( map, vec3( p.xy + a * 0.035 * perM, p.z + UP * 1.0 * M ), 0.0 ) + textureLod( map, vec3( p.xy - a * 0.035 * perM, p.z + UP * 1.0 * M ), 0.0 ) ); h += 1.6 * o;
+    o = 1.0 - 0.5 * ( textureLod( map, vec3( p.xy + b * 0.12 * perM, p.z + UP * 3.5 * M ), 0.0 ) + textureLod( map, vec3( p.xy - b * 0.12 * perM, p.z + UP * 3.5 * M ), 0.0 ) ); h += 4.5 * o;
+    o = 1.0 - 0.5 * ( textureLod( map, vec3( p.xy + ( a + b ) * 0.18 * perM, p.z + UP * 9.0 * M ), 0.0 ) + textureLod( map, vec3( p.xy - ( a + b ) * 0.18 * perM, p.z + UP * 9.0 * M ), 0.0 ) ); h += 9.0 * o;
+    o = 1.0 - 0.5 * ( textureLod( map, vec3( p.xy + ( a - b ) * 0.3 * perM, p.z + UP * 20.0 * M ), 0.0 ) + textureLod( map, vec3( p.xy - ( a - b ) * 0.3 * perM, p.z + UP * 20.0 * M ), 0.0 ) ); h += 14.0 * o;
+    float r = clamp( h * 0.02, 1.2 * texel / perM, 0.55 ), lit = 0.0;
+    p.z += UP * r * 0.55 * M;                     // (over so wide a disc a slope would shade itself)
+    int n = int( count );
+    for ( int i = 0; i < 16; i ++ ) { if ( i >= n ) break; lit += textureLod( map, vec3( p.xy + vogelDiskSample( i, n, phi ) * r * perM, p.z ), 0.0 ); }
+    return lit / count;
+    #else
+    return 1.0;
+    #endif
+  }
   float sunShadow() {
     vec3 p = vDirectionalShadowCoord[ 1 ].xyz / vDirectionalShadowCoord[ 1 ].w;
     float edge = max( abs( p.x - 0.5 ), abs( p.y - 0.5 ) ) * 2.0;
     bool inNear = directionalLightShadows[ 1 ].shadowIntensity > 0.0 && edge < 1.0 && p.z <= 1.0 && p.z >= 0.0;
     float wide = 1.0;
+    #ifndef HARD_SHADE
+    if ( directionalLightShadows[ 0 ].shadowRadius > 4.0 ) {
+      float n = directionalLightShadows[ 0 ].shadowRadius;
+      if ( !inNear || edge > 0.8 ) {
+        vec3 q = vDirectionalShadowCoord[ 0 ].xyz / vDirectionalShadowCoord[ 0 ].w;
+        if ( q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0 && q.z <= 1.0 && q.z >= 0.0 ) wide = mix( 1.0, sunSoft( directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowBias, vDirectionalShadowCoord[ 0 ], 1.0 / 140.0, 1.0 / directionalLightShadows[ 0 ].shadowMapSize.x, n ), directionalLightShadows[ 0 ].shadowIntensity );
+      }
+      if ( !inNear ) return wide;
+      return mix( sunSoft( directionalShadowMap[ 1 ], directionalLightShadows[ 1 ].shadowBias, vDirectionalShadowCoord[ 1 ], 1.0 / 40.0, 1.0 / directionalLightShadows[ 1 ].shadowMapSize.x, n ), wide, smoothstep( 0.8, 1.0, edge ) );
+    }
+    #endif
     if ( !inNear || edge > 0.8 ) wide = getShadow( directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize, directionalLightShadows[ 0 ].shadowIntensity, directionalLightShadows[ 0 ].shadowBias, directionalLightShadows[ 0 ].shadowRadius, vDirectionalShadowCoord[ 0 ] );
     if ( !inNear ) return wide;
     float near = getShadow( directionalShadowMap[ 1 ], directionalLightShadows[ 1 ].shadowMapSize, directionalLightShadows[ 1 ].shadowIntensity, directionalLightShadows[ 1 ].shadowBias, directionalLightShadows[ 1 ].shadowRadius, vDirectionalShadowCoord[ 1 ] );
@@ -279,6 +318,8 @@ export class Renderer {
     // the same (a shader's shadow sampler with none to read fails the draw, and the land with it): a token one of a
     // few texels, drawn once
     this.cascades = CASCADES && q !== 'low';
+    // (soft shadows: in so many points, by the shaders all the levels share; the leaves, blades and small plants keep the plain ones: HARD_SHADE)
+    this.sun.shadow.radius = !this.cascades ? 1 : q === 'ultra' ? 16 : q === 'high' ? 9 : 1;
     this.sunNear.castShadow = CASCADES && this.renderer.shadowMap.enabled;
     const near = this.sunNear.shadow;
     near.intensity = this.cascades ? 1 : 0;
@@ -286,6 +327,7 @@ export class Renderer {
     near.mapSize.setScalar(this.cascades ? size : 16);
     if (!this.cascades) near.needsUpdate = true;
     this.postOn = drawnWith(q, { post: !!this.post }).post;
+    if (this.sky.uniforms.uFine.value !== +(q !== 'low')) { this.sky.uniforms.uFine.value = +(q !== 'low'); this.sky.envDirty = true; }
     if (this.postOn) this.post.setQuality(q);
     this.probeOn = !!this.post && atLeast(q, 'high');
     if (!this.probeOn) this.probe?.detach();

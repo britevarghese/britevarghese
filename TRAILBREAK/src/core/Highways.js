@@ -64,6 +64,14 @@ export class Highways {
     this.halted(dt, B); this.draw(dt); this.show(); this.noise();
   }
 
+  /** The headlamps of the traffic within far m of (c), for the light in the air (render/Beams.js): put(x, y, z, the way they shine). */
+  lampsNear(c, far, put) {
+    for (const v of this.traffic?.cars || []) {
+      const dx = v.x - c.x, dz = v.z - c.z; if (dx * dx + dz * dz > far * far) continue; const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw), l = v.l || 2;
+      put(v.x + fx * l, (v.pos?.y ?? 0) + 0.15, v.z + fz * l, fx, fz);
+    }
+  }
+
   draw(dt) {
     const g = this.game, cam = g.renderer.camera, dark = g.renderer.dark || 0, lit = g.lightsOn || g.renderer.night || g.rainK > 0.3; this.view.update(this.traffic.cars, cam, Math.max(dark, g.rainK > 0.3 ? 0.4 : 0), this.t);
     this.strips.forEach((s, i) => {

@@ -23,6 +23,7 @@ import { WornTracks, GAUGE, RUT, VERGE_OUT, RIPPLE, RIPPLE_H } from '../world/Wo
 import { BEDROCK_GLSL, tn } from '../world/Bedrock.js';
 import { vnoise } from '../world/Noise.js';
 import { TEA_ROW, TEA_RANGE } from './Tea.js';
+import { CRACK_GLSL } from './Ice.js';
 import { TRACK_UNIFORMS, TRACK_GLSL, LUG } from './TrackMap.js';
 import { BLADES } from './Grass.js';
 import { WEATHER_UNIFORMS } from './Weather.js';
@@ -73,7 +74,7 @@ const PLAIN = {
 // crushed grass (browner, not just darker)
 const TRACK_LOOK = {
   grass: [0.42, 0.008, 0, 1], forest: [0.4, 0.01, 0, 0.5], dirt: [0.4, 0.014, 0.15, 0], gravel: [0.2, 0.004, 0, 0],
-  mud: [0.45, 0.022, 0.45, 0], sand: [0.16, 0.016, 0, 0], snow: [0.14, 0.022, 0, 0], pebbles: [0.2, 0.004, 0, 0],
+  mud: [0.45, 0.022, 0.45, 0], sand: [0.16, 0.016, 0, 0], snow: [0.17, 0.05, 0.3, 0], pebbles: [0.2, 0.004, 0, 0],
   tea: [0.3, 0.008, 0, 0.5],
   // (rock and road take no print, only the mud a tyre carries out of a mud hole)
   rock: [0.3, 0.003, 0, 0], road: [0.35, 0.002, 0, 0],
@@ -331,7 +332,20 @@ float gLump(vec2 q, float f1, float f2) {
 // steep to the wind, a tail behind), and its grain; q in the wind's own frame, along it and across
 float gDrift(vec2 q, float f1, float f2) {
   float a = tn(q * vec2(0.09, 0.3)), b = tn(q * vec2(0.55, 1.7) + vec2(tn(q * 0.35) * 1.6, 3.1)), r = 1.0 - abs(2.0 * b - 1.0);
-  return 0.26 * a * a + 0.055 * r * r * smoothstep(0.35, 0.75, tn(q * 0.17 + 9.1)) * f1 + 0.01 * tn(q * vec2(5.0, 9.0)) * f1 + 0.0035 * tn(q * 26.0) * f2;
+  // (and close to, the crust's own grain, coarse as sugar)
+  return 0.26 * a * a + 0.0016 * tn(q * 74.0) * f2 * f2 + 0.055 * r * r * smoothstep(0.35, 0.75, tn(q * 0.17 + 9.1)) * f1 + 0.01 * tn(q * vec2(5.0, 9.0)) * f1 + 0.0035 * tn(q * 26.0) * f2;
+}
+// lumps and crumbs of it lying loose (m): what a plough and tyres have turned up, a fist's (f1) and a walnut's (f2)
+float gClots(vec2 q, float f1, float f2) {
+  float a = smoothstep(0.58, 0.8, tn(q * 6.3 + 3.7)), b = smoothstep(0.6, 0.82, tn(q * 14.0 + 11.3));
+  return 0.03 * a * a * (0.7 + 0.6 * tn(q * 21.0)) * f1 + 0.013 * b * f2;
+}
+// snow driven hard (m; s along the track, u across it): the prints of all the tyres before, lane beside lane, each its own way worn, and scraped
+// along between them
+float gPacked(float s, float u, float f2) {
+  float lane = floor(u / 0.21), h = th(vec2(lane, 7.0)), on = smoothstep(0.3, 0.6, tn(vec2(s * 0.23 + h * 31.0, lane * 1.7)));
+  float ph = fract(s / (0.1 + 0.05 * h) + h * 9.0 + abs(fract(u / 0.21) - 0.5) * 0.9), lug = smoothstep(0.1, 0.3, ph) * (1.0 - smoothstep(0.55, 0.75, ph));
+  return (0.011 * lug * on + 0.006 * tn(vec2(s * 0.8, u * 19.0))) * f2 + 0.02 * tn(vec2(s * 0.5, u * 3.1));
 }
 // blown sand (m): ripples a hand apart across the wind, wandering and forking, long low swells under them; q as gDrift's
 float gRipple(vec2 q, float f1, float f2) {
@@ -341,12 +355,7 @@ float gRipple(vec2 q, float f1, float f2) {
 }
 // a lake's ice: how near (x, z) is to one of its cracks (1 on it): long wandering lines where the sheet has worked, two
 // sizes of them, the finer between the greater
-float gCrack(vec2 q) {
-  vec2 w = q + 5.0 * (vec2(tn(q * 0.11), tn(q * 0.11 + 31.7)) - 0.5) + 0.7 * (vec2(tn(q * 0.9 + 5.0), tn(q * 0.9 + 19.0)) - 0.5);
-  float a = abs(tn(w * 0.045 + 3.0) - 0.5), b = abs(tn(w * vec2(0.13, 0.17) + 60.0) - 0.5), c = abs(tn(w * 0.42 + 90.0) - 0.5);
-  return max(max(1.0 - smoothstep(0.0, 0.007, a), 0.75 * (1.0 - smoothstep(0.0, 0.011, b))), 0.4 * (1.0 - smoothstep(0.0, 0.016, c)));
-}
-${G ? `
+${CRACK_GLSL}${G ? `
 #define NLAYERS ${this.layers.length}
 uniform highp sampler2DArray uGC;
 uniform highp sampler2DArray uGN;
@@ -561,6 +570,7 @@ float gTrkPool = 0.0;
 float gTrkWet = 0.0;
 float gSpark = 0.0;  // the glitter of snow's grains the sun finds (taken by its light, below)
 float gIce = 0.0;    // how much of it is ice, bare and smooth
+float gSnow = 0.0;   // ... and snow: light goes into it and comes out again about where it went in (taken by its light, below)
 float gSilt = 0.0;   // how much of the ground here is mud
 float gMudOff = 0.0;             // how much of this is mud seen from a way off
 float gBare = 0.0;
@@ -711,6 +721,7 @@ ${G ? `
     // a line. In earth and mud only (the rock and the gravel show as they are), out to where it is under a pixel.
     vec3 trkTilt = vec3(0.0);
     float trkSnow = 0.0, trkRut = 0.0;   // (snow driven hard: how much of a track it is here, and of its two ruts)
+    vec2 trkS = vec2(0.0), trkU = vec2(0.0);   // (which way the track runs there, and across it)
     if (vTrk.x < 8.0 && vTrk.z > 0.002) {
       float wd = 0.0, wm = 0.0, ws = 0.0;
       for (int j = 0; j < 4; j++) {
@@ -736,7 +747,7 @@ ${G ? `
         vec2 dpx = dFdx(vWPos.xz), dpy = dFdy(vWPos.xz);
         float dux = dFdx(u), duy = dFdy(u), det = dpx.x * dpy.y - dpx.y * dpy.x;
         vec2 gu = abs(det) > 1e-10 ? vec2(dux * dpy.y - duy * dpx.y, duy * dpx.x - dux * dpy.x) / det : vec2(0.0);
-        gu /= max(length(gu), 1e-4);
+        gu /= max(length(gu), 1e-4); trkU = gu; trkS = vec2(gu.y, -gu.x);
         trkTilt = -vec3(gu.x, 0.0, gu.y) * dHdu * fade * soft * (1.0 - smoothstep(0.08, 0.3, px));
         // the washboard on its bare earth (world/Worn.js ripple, the physics' own): ripples across it, lit as relief
         // (their slopes a little steeper to the eye than they are, a tenth, as a low sun's shadows make them look) and
@@ -796,13 +807,19 @@ ${G ? `
     // tyre tracks (render/TrackMap.js): the ground the tyres have just rolled over, pressed darker (grass crushed browner,
     // mud smoothed and wet), the lugs of the tread printed in it across the way they rolled (smeared where they spun),
     // the track's walls and the lugs lit as relief; gone where a pixel is too coarse to show them
-    vec3 tyreTilt = vec3(0.0);
+    vec3 tyreTilt = vec3(0.0), spoil = vec3(0.0); float trkPress = 0.0;
     float tpx = max(length(fwidth(vWPos.xz)), 1e-3);
     if (vWPos.x > uTrkWin.x && vWPos.z > uTrkWin.y && vWPos.x < uTrkWin.z && vWPos.z < uTrkWin.w && tpx < 0.3) {
       vec2 tuv = vWPos.xz / uTrkSpan;
       vec4 tm = texture(uTrkMap, tuv);
       // (its edge crisp: the picture's pixels are 6 cm, and filtered they soften a track's edge to a blur)
       float st = smoothstep(0.06, 0.3, tm.r) * min(1.0, tm.r * 1.5) * (1.0 - smoothstep(0.1, 0.3, tpx));
+      // (snow shoved up in a low bank along either side of it, broken into lumps)
+      if (uSnow >= 0.0 && uRelief > 0.0 && tpx < 0.12) {
+        float q = 0.13 / uTrkSpan, ra = texture(uTrkMap, tuv + vec2(q, 0.0)).r, rb = texture(uTrkMap, tuv - vec2(q, 0.0)).r, rc = texture(uTrkMap, tuv + vec2(0.0, q)).r, rd = texture(uTrkMap, tuv - vec2(0.0, q)).r;
+        float by = max(max(ra, rb), max(rc, rd)) * (1.0 - st); vec2 to = vec2(rb - ra, rd - rc); float tl = length(to);
+        if (by > 0.05 && tl > 0.05) { spoil = vec3(to.x, 0.0, to.y) / tl * by * (0.45 + 0.7 * tn(vWPos.xz * 7.0)) * (1.0 - smoothstep(0.05, 0.12, tpx)); }
+      }
       if (st > 0.02) {
         vec4 L = vec4(0.0);
         for (int j = 0; j < 4; j++) { if (j >= gn) break; L += uTrkL[int(gL[j])] * max(0.0, hs[j] - top + 0.16); }
@@ -843,7 +860,9 @@ ${G ? `
           alb = mix(alb, soil.rgb * uGain[int(uIds2.x)] * 0.7, torn);
         }
         rough = mix(rough, rough * (1.0 - L.z), st);
-        gTrkWet = max(gTrkWet, st * L.z);
+        float ps = 0.0; for (int j = 0; j < 4; j++) { if (j >= gn) break; if (gL[j] == uSnow) ps += max(0.0, hs[j] - top + 0.16) / sum; }
+        alb *= mix(vec3(1.0), vec3(0.9, 0.99, 1.1), st * ps); trkPress = st * ps;
+        gTrkWet = max(gTrkWet, st * L.z * (1.0 - ps));
       }
     }
     // churned mud: a mud hole or field that trucks have been through before, old ruts crossing it, each pair one
@@ -929,6 +948,21 @@ ${G ? `
         alb *= mix(vec3(1.0), vec3(0.8, 0.82, 0.85) * (0.92 + 0.16 * tn(vWPos.xz * 1.9)), trkSnow * snowW) * mix(vec3(1.0), vec3(0.74, 0.8, 0.88), trkRut * snowW);
         churnTilt *= 1.0 - 0.7 * trkSnow;
         rough = mix(rough, mix(0.72, 0.42, trkRut), snowW);
+        if (uRelief > 0.0) {
+          // (driven snow, close to: the prints of those before, crumbs along the edges, loose lumps where the plough's bank begins)
+          float edge = trkSnow * (1.0 - trkSnow) * 4.0, f3 = 1.0 - smoothstep(0.012, 0.045, tpx), worn = trkSnow * snowW;
+          if (worn > 0.02 && f3 > 0.0 && dot(trkS, trkS) > 0.5) {
+            float s = vTrk.y, u = vTrk.x, es = max(0.012, tpx), p0 = gPacked(s, u, f3), ps = gPacked(s + es, u, f3) - p0, pu = gPacked(s, u + es, f3) - p0;
+            vec2 g = (trkS * ps * sign(dot(trkS, vec2(dFdx(s) * dFdx(vWPos.x) + dFdy(s) * dFdy(vWPos.x), dFdx(s) * dFdx(vWPos.z) + dFdy(s) * dFdy(vWPos.z)))) + trkU * pu) / es;
+            churnTilt -= vec3(g.x, 0.0, g.y) * 0.9 * worn * (1.0 - pressed * 0.4); alb *= 1.0 - 0.1 * worn * f3 * (1.0 - smoothstep(0.004, 0.018, p0));
+          }
+          float cl = (0.25 * (1.0 - trkSnow) * pressed + edge * 0.9 + 0.12) * snowW, fc = 1.0 - smoothstep(0.03, 0.1, tpx);
+          if (cl * fc > 0.02) {
+            float ec = max(0.012, tpx), c0 = gClots(vWPos.xz, fc, f3), cx = gClots(vWPos.xz + vec2(ec, 0.0), fc, f3) - c0, cz = gClots(vWPos.xz + vec2(0.0, ec), fc, f3) - c0;
+            churnTilt -= vec3(cx, 0.0, cz) / ec * cl; alb *= mix(vec3(1.0), vec3(0.9, 0.94, 1.0), cl * fc * smoothstep(0.012, 0.0, c0) * 0.5);
+          }
+        }
+        gSnow = snowW * tex; churnTilt *= 1.0 - 0.8 * trkPress; churnTilt += spoil * snowW;
         // (glitter: here and there a grain that lies just so; another every step you take)
         if (dist < 40.0) {
           vec2 gc = floor(vWPos.xz * 85.0); vec3 vd = normalize(cameraPosition - vWPos);
@@ -1156,6 +1190,19 @@ normal = normalize((viewMatrix * vec4(gNW, 0.0)).xyz);
 // back little of the sky's glare a smooth sheet as rough would. With it red earth looked washed in pale blue, wine red)
 reflectedLight.indirectSpecular *= mix(0.3, 1.0, max(smoothstep(0.75, 0.4, gRough), max(gWet, gIce)));
 reflectedLight.directSpecular += gSpark * reflectedLight.directDiffuse * 7.0;
+#if NUM_DIR_LIGHTS > 0
+// snow isn't lit on its skin: light goes some centimetres in, about from grain to grain, and out again beside where it went in. So its light side runs
+// over softly into its shade, which keeps a little of it, a crest with the sun behind it glows, and what has gone the furthest through comes out bluest
+if (gSnow > 0.01) {
+  vec3 sunC = directionalLights[0].color * diffuseColor.rgb * RECIPROCAL_PI, V = normalize(vWPos - cameraPosition);
+  float nl = dot(gNW, uLightD), full = dot(sunC, vec3(0.333)) * max(nl, 0.0), got = dot(reflectedLight.directDiffuse, vec3(0.333));
+  // (how much of the sun comes to it here past what stands before it: told by what it got where it faces it)
+  float lit = mix(0.7, clamp(got / max(full, 1e-4), 0.0, 1.0), smoothstep(0.02, 0.16, nl));
+  float round_ = clamp((nl + 0.4) / 1.4, 0.0, 1.0); round_ *= round_;
+  float through = pow(max(dot(V, uLightD), 0.0), 4.0) * pow(1.0 - clamp(dot(gNW, -V), 0.0, 1.0), 2.0) * (1.0 - smoothstep(0.55, 0.9, uLightD.y));
+  reflectedLight.directDiffuse += gSnow * lit * sunC * (max(0.0, round_ - max(nl, 0.0)) * vec3(0.86, 0.96, 1.08) * 0.8 + through * vec3(1.0, 0.95, 0.9) * 0.55);
+}
+#endif
 ${G && !this.far && w.H ? `// (the shade of the hills, all over the map)
 { vec2 at = vWPos.xz - uCentre; if (max(abs(at.x), abs(at.y)) < uMapHalf) { float reach = sunReach(vWPos.y, at); reflectedLight.directDiffuse *= reach; reflectedLight.directSpecular *= reach; } }
 ` : ''}${G ? `// a wall the sun only grazes: the shadow map, a hand across to a pixel, can't tell which of it is lit, and a low sun left

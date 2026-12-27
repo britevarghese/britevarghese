@@ -8,6 +8,7 @@ import { loadGround } from './Ground.js';
 import { warmTextures } from './Textures.js';
 import { Vegetation } from './Vegetation.js';
 import { Grass } from './Grass.js';
+import { Ice } from './Ice.js';
 import { Stones } from './Stones.js';
 import { Tea } from './Tea.js';
 import { Rocks } from './Rocks.js';
@@ -132,6 +133,8 @@ export class RegionView {
     });
     v.water = slice === Infinity ? new Water(W, v.group, { holes }) : await Water.create(W, v.group, { holes }, tick);
     await tick();
+    // (a frozen lake's mirror: render/Ice.js)
+    v.ice = Ice.of(W, v.group, region.cx, region.cz);
     const now = slice === Infinity;
     const marks = v.marks = now ? new RoadMarkings(W, v.group) : await RoadMarkings.create(W, v.group, tick);
     await tick();
@@ -315,6 +318,10 @@ export class WorldView {
         });
       },
       setShadows: (on) => each((v) => { v.rocks.setShadows(on); v.roots?.setShadows(on); v.ledges?.setShadows(on); v.alcoves?.setShadows(on); v.pillars?.setShadows(on); }),
+    };
+    this.ice = {
+      /** The nearest lake's mirror drawn (on: 'ultra'), or none; what the ice gives back where there is nothing to look in is nothing (low graphics). */
+      reflect: (gl, scene, camera, on, hide, around, shown = true) => { let done = false; each((v) => { if (!v.ice) return; v.ice.mesh.visible = shown; if (!shown || !on || done) v.ice.reflect(gl, scene, camera, false); else done = v.ice.reflect(gl, scene, camera, true, hide, around); }); return done; },
     };
     this.water = { update: (camera, dt, horizon) => each((v) => v.water.update(cam(v, camera), dt, horizon)) };
     this.landmarks = {
