@@ -1654,6 +1654,25 @@ The insides of shops and houses:
 - [ ] A landing seen from the river: the steps are wide slabs where the bank is very flat
 - [ ] The long buildings beside Thalassery's tracks look like houses; a station takes 30 to 45 ms to build in one go
 
+## As one sees it: light, ground, air, houses (1.14)
+
+The user sent an AI-made rally reel that names one rendering technique after another, and then ten photographs of real Kerala houses.
+
+- **Light** (`Atmosphere.js`, `tools/sky/bake.mjs`): sun, sky, shade and the haze's colour all come from one calculation of how sunlight passes through humid air (Rayleigh, Mie, ozone, many times scattered), stored for 48 heights of the sun. What an eye makes of it (it opens up toward dusk, and gets used to a light's colour, not all the way) is in `Atmosphere.set`. The night's own colours are still by hand (`KEYS[0]`).
+- **Haze** (`Haze.js`) is three's own fog shader rewritten before any material is made: bright toward a low sun, thinner higher up, mist on the low ground at daybreak and after rain. An update of three.js has to be checked against it (`installHaze`, `installSoftSun` return false if they no longer fit).
+- **Ground** (`Materials.js`): tar with stone, tracks, patches, cracks, dust; earth roads; verges; worn paint; weathered plaster. All their noise is read from one small picture.
+- **Wheels**: dirt on every vehicle (`Grime.js`), dust, clods and spray (`Spray.js`), tracks (`Tracks.js`). From further off than 1.7 cm a pixel a car's dirt is only a gradient: most of its triangles are smaller than a pixel, and each paid for the whole calculation four times (a town on Low: 365 ms against 103).
+- **Camera** (Medium and up, WebGL: `AirPass.js`): beams through the haze by the shadow map, headlamp beams, mirrors on wet ground and water, a shutter by each pixel's own movement (cars keep sharp by their boxes: `AirView.js`).
+- **Houses** (`VillaKit.js`, `VillaPlans.js`, `VillaMaterial.js`, `Villas.js`, `VillaWorker.js`): four manners on real footprints, drawn up in a worker when one comes within 55 to 260 m by preset.
+- **After a crash** the other driver was gone from their seat a third of a second later: they were only drawn while their car's state was 'drive'.
+
+Open:
+- WebGPU has the light, the haze and the houses in simpler dress, but not the dirt, the new ground, the tracks, the beams or the mirrors.
+- Low and Very Low have no shadows, no beams, no mirrors but the sky's in wet tar.
+- Number plates stay clean on a muddy car (one picture for all of them).
+- Houses with crooked outlines, terraces and blocks of flats keep the old look (roughly one house in twenty by the map's data in Kannur's outskirts, more in the old towns); from beyond their reach all are plain walls and a roof.
+- A car parked in a car porch stands level on a sloping yard.
+
 ## Multiplayer
 - [x] A friend who joined got disconnected after a while, and in Kerala nobody saw anybody anyway:
   - every position sent from Kerala was thrown away by the server, as outside the world (its limit was 100 km from the
