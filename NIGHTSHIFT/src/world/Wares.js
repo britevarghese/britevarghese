@@ -88,5 +88,6 @@ export function matteMaterial() {
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = (i + 0.5) / N * 2 - 1, y = 1 - (j + 0.5) / N * 2, r = Math.min(1, Math.hypot(x, y)), k = r > 0 ? Math.min(1, 1 / Math.max(r, 1)) : 1, z = Math.sqrt(Math.max(0, 1 - r * r)); const l = Math.max(0, x * k * -0.28 + y * k * 0.66 + z * 0.7), v = Math.min(1, 0.3 + 0.24 * (y * k * 0.5 + 0.5) + 0.52 * l), o = (j * N + i) * 4, q = Math.round(255 * v ** (1 / 2.2)); I.data[o] = I.data[o + 1] = I.data[o + 2] = q; I.data[o + 3] = 255; }
   g.putImageData(I, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return (_soft = new THREE.MeshMatcapMaterial({ name: 'matte', matcap: t, vertexColors: true, side: THREE.DoubleSide, fog: false }));
 }
+// (a dark, thin film: from Medium up the light is added up before the picture's developed, and a pale one hid the gold behind it in milk)
 let _pane = null;
-export const paneMaterial = () => (_pane ||= new THREE.MeshBasicMaterial({ name: 'pane', color: 0xe8f4f8, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+export const paneMaterial = () => (_pane ||= new THREE.MeshBasicMaterial({ name: 'pane', color: 0x59666b, transparent: true, opacity: 0.085, depthWrite: false, side: THREE.DoubleSide, fog: false }));
