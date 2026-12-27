@@ -215,7 +215,7 @@ for (int i = 0; i < 6; i++) {
     transformed.y = mix(transformed.y, aPos.y + aT * 0.03, f * 0.85);
   }
 }
-transformed.y = min(transformed.y, max(bellyAt(transformed.xz), aPos.y + 0.01 * aT));
+transformed.y = min(transformed.y, max(bellyAt(aPos.xz, wid * 0.6), aPos.y + 0.01 * aT));
 // (all of it so far in the map's own frame: out to where the map stands in the open world)
 transformed.xz += uCentre;
 vT = aT;

@@ -84,8 +84,12 @@ class LocalCamera {
 
 /** One map of the world, drawn. */
 export class RegionView {
-  /** slice: how long (ms) its ground's colours may hold up a frame (the start map's, on the loading screen: all of it). */
-  static async create(region, renderer, { quality = 'high', audio = null, effects = null, onProgress, slice = 6, beyond = null, views = [], sun = null } = {}) {
+  /**
+   * slice: how long (ms) its ground's colours may hold up a frame (the start map's, on the loading screen: all of it). onStage(name, f): which
+   * part of it is being made, and how far that is where it can say (the loading screen's: ui/LoadBar.js).
+   */
+  static async create(region, renderer, { quality = 'high', audio = null, effects = null, onStage = () => {}, slice = 6, beyond = null, views = [], sun = null } = {}) {
+    onStage('lay');
     const M = region.map, ground = await groundOf(M.ground, quality);
     // (a stretch next to a map with ground textures of another set: its own give way to those towards their seam; and
     // the colour of its land comes round to each neighbour's, its average just past the edge)
@@ -138,6 +142,7 @@ export class RegionView {
     // (the start map's at once, on the loading screen: a little at a time is for the maps that come in while you drive)
     setGround({ snowed: (W.map.snowLine ?? 1e6) < -100 });
     smallPhotos(renderer.quality === 'low');
+    onStage('build');
     v.landmarks = slice === Infinity ? new Landmarks(W, v.group) : await Landmarks.create(W, v.group, tick);
     // (what burns there, and what rises: render/LavaView.js, Plumes.js)
     v.lava = M.lava ? new LavaView(W, v.group, v.landmarks.glows) : null;
@@ -147,12 +152,15 @@ export class RegionView {
     v.haulers = W.haulers ? new HaulerView(W.haulers, v.group, M.windDir) : null;
     await photosReady();                                              // (what they are made of: render/Photos.js)
     await tick();
-    await v.terrain.ready(onProgress, slice);
+    onStage('paint', 0);
+    await v.terrain.ready((f) => onStage('paint', f), slice);
     // (its hills' shade worked out before it is seen, a slice at a time: render/LandShade.js)
     if (sun?.lengthSq() > 0) for (const S = shadeOf(W); ;) { S.update(sun, true); if (!S.job) break; await tick(); }
     // (its coarsest ground, made ahead a step at a time: the first frame that draws it doesn't wait on it)
     await v.terrain.prebuild(tick);
-    v.vegetation = await Vegetation.create(region.world, v.host);
+    onStage('trees');
+    v.vegetation = await Vegetation.create(region.world, v.host, (f) => onStage('trees', f));
+    onStage('plant');
     await tick();
     v.grass = new Grass(region.world, v.terrain, v.group, ground, v.vegetation.uniforms, { centre: [region.cx, region.cz] });
     v.stones = new Stones(region.world, v.terrain, v.group);
@@ -169,7 +177,8 @@ export class RegionView {
     // (for the graphics level drawn, or the one being stepped to: render/Renderer.js warm)
     const level = () => renderer.warming || renderer.quality;
     const q = level();
-    await renderer.warm(v.group, q).catch((e) => console.warn('shaders', e));
+    onStage('shaders');
+    await renderer.warm(v.group, q, null, null, slice === Infinity ? (n, of) => onStage('shaders', n / of) : null).catch((e) => console.warn('shaders', e));
     // and its pictures on the graphics card, a few at a time (render/Textures.js warmTextures)
     if (slice !== Infinity) await warmTextures(renderer.renderer, v.group, tick);
     if (level() !== q) await renderer.warm(v.group).catch((e) => console.warn('shaders', e));   // (the level changed meanwhile)

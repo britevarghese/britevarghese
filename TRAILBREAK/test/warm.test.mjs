@@ -113,7 +113,7 @@ test('the shaders built on the loading screen are the ones the game draws with: 
   const R = readFileSync(new URL('../src/render/Renderer.js', import.meta.url), 'utf8'), warm = R.slice(R.indexOf('  async warm('), R.indexOf('  /** The sky\'s light on everything'));
   assert.ok(warm.indexOf('this.skyLight()') > 0 && warm.indexOf('this.skyLight()') < warm.indexOf('compilePart('));
   const M = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), at = (t) => { const i = M.indexOf(t); assert.ok(i > 0, t); return i; };
-  assert.ok(at('await renderer.warm(') < at('await game.prewarmGarage()') && at('await game.prewarmGarage()') < at('await game.prewarmDealer()') && at('await game.prewarmDealer()') < at("setLoad(1, 'Ready')"));
+  assert.ok(at('await renderer.warm(') < at('await game.prewarmGarage()') && at('await game.prewarmGarage()') < at('await game.prewarmDealer()') && at('await game.prewarmDealer()') < at('loadBar.done()'));
 });
 
 // the first pictures (drawKinds): a slow card was handed everything it had never drawn in one go, as the game appeared

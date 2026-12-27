@@ -1773,6 +1773,11 @@ Everything that makes off-roading off-roading is simulated, not faked:
   of a scene: the truck's headlamps twice, and its shaders made for lamps that aren't there. `Warm.js` has each
   counted once.) The session's level is told to the renderer before the world is put together, so what is compiled
   on the loading screen is compiled for it.
+- **The loading screen says how far it is, 0 to 100%** (`src/ui/LoadBar.js`): each part of the load (the map read, its rocks,
+  camps, ground, trees and grass, the shaders, your truck, the traffic, the garage, the first pictures) is worth as much
+  of the hundred as it takes of the time. How long that is, it learns: each load's times are kept, by map and graphics
+  level, for the next. A part that can count (shaders, pictures, the ground's rows) moves the number by its count, any
+  other by the clock. It never goes back, and says 100% only when the game is there.
 - **The first picture is drawn behind the loading screen** (`Renderer.firstDraws`, `Warm.js` `drawKinds`): a shader that is
   built is still made ready for the card the first time it draws, and its pictures and shapes are handed over then. The game
   used to open on all of that at once: 14 s of nothing moving in software (Ultra Pro on *low*), and longer in the app's own window

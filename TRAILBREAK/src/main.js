@@ -46,6 +46,7 @@ import { VoicePanel } from './ui/VoicePanel.js';
 import { HUD } from './ui/HUD.js';
 import { TouchControls, isTouchDevice } from './ui/Touch.js';
 import { PageKeys } from './ui/PageKeys.js';
+import { LoadBar } from './ui/LoadBar.js';
 import { keepSaves } from './core/Saves.js';
 import { idle, setPlaying } from './core/Idle.js';
 import { startLevel, ownLevel, rememberLevel, cardAdvice, afterReset } from './game/Quality.js';
@@ -262,10 +263,15 @@ const TIPS = [
   'Winter tyres, studs, snow chains and sand tyres are in the garage, under Suspension and tyres.',
   'O sounds the horn. In the rainforest, somebody may answer.',
 ];
-function setLoad(f, label) {
-  $('load-bar').style.width = `${Math.round(f * 100)}%`;
+// (the loading screen's number and bar: ui/LoadBar.js)
+let loadBar = null;
+function showLoad(n) { $('load-pct').textContent = `${n}%`; $('load-bar').style.width = `${n}%`; $('load-gauge').setAttribute('aria-valuenow', n); }
+/** What is being done now, and how far it is (0..1) where it can say. */
+function setLoad(stage, label, f) {
+  loadBar.stage(stage, f);
   if (label) $('load-label').textContent = label;
 }
+const VIEW_STAGES = { lay: 'Laying the rocks and the rivers', build: 'Putting up the camps', paint: 'Painting the ground', trees: 'Growing the trees', plant: 'Sowing the grass', shaders: 'Preparing the graphics' };
 
 // ---------------------------------------------------------------- start
 async function start() {
@@ -302,7 +308,10 @@ async function start() {
 
   $('lobby').classList.add('hidden');
   $('loading').classList.remove('hidden');
-  setLoad(0.02, 'Surveying the valley');
+  // (each map's and graphics level's times its own)
+  const kind = () => `${mapId}/${autoQuality || settings.quality || 'high'}`;
+  loadBar = new LoadBar(showLoad, { as: `${mapId}/${settings.autoStart || settings.quality || 'high'}` }).run();
+  setLoad('read', 'Surveying the valley');
   let world, renderer, terrain, vegetation, rocks, grass, tea, water, landmarks, effects, breakView = null, game = null, loader = null, goLive;
   const live = new Promise((r) => { goLive = r; });
   // the graphics level this session starts at: where the last one settled on this machine, or by its graphics card the
@@ -322,6 +331,7 @@ async function start() {
     renderer.extra = settings.finer || 0; renderer.coarse = settings.coarse || 0;
     previewLevel(autoQuality || settings.quality || 'high');
     renderer.setQuality(autoQuality || settings.quality || 'high');
+    loadBar.kind(kind());
   };
   if (open) {
     // the open world: its maps built in workers (or taken from storage), the map of the truck's home first (after the
@@ -342,7 +352,7 @@ async function start() {
       if (!early.has(id) || game) return;
       part.set(id, f);
       let sum = 0; for (const v of part.values()) sum += v;
-      setLoad(0.02 + 0.6 * sum / early.size, early.size > 1 && id !== start ? `${world.regionDef(id).map.name}: ${label}` : label);
+      setLoad('read', label === 'Ready' ? null : id !== start ? `${world.regionDef(id).map.name}: ${label}` : label, sum / early.size);
     } });
     let started, failed;
     const first = new Promise((ok, fail) => { started = ok; failed = fail; });
@@ -350,9 +360,8 @@ async function start() {
       // (the others once the game is under way: the start map's loading screen is for it alone)
       if (id !== start) await live;
       const region = world.add(id, id === start ? data : await World.make(data, () => idle(6)));
-      if (region.id === start) setLoad(0.64, 'Painting the ground');
-      else await idle();
-      const draw = () => view.add(region, region.id === start ? { onProgress: (f) => setLoad(0.64 + f * 0.16), slice: Infinity } : {});
+      if (region.id !== start) await idle();
+      const draw = () => view.add(region, region.id === start ? { onStage: (s, f) => setLoad(s, VIEW_STAGES[s], f), slice: Infinity } : {});
       // (a file that didn't come, a card short of room for a moment: once more. It was left ground to drive on with nothing drawn there)
       await draw().catch(async (e) => { console.warn(`drawing ${id}, again`, e); await new Promise((r) => { setTimeout(r, 2000); }); return draw(); });
       if (region.id === start) started(); else game?.regionIn(region);
@@ -366,18 +375,19 @@ async function start() {
     ({ terrain, vegetation, grass, tea, rocks, water, landmarks, breakView } = view);
     world.view = view;
   } else {
-    const data = await generateWorld({ map: M, onProgress: (f, label) => setLoad(0.02 + f * 0.6, label) });
+    const data = await generateWorld({ map: M, onProgress: (f, label) => setLoad('read', label, f) });
     world = new World(data);
-    setLoad(0.64, 'Painting the ground');
+    setLoad('paint', VIEW_STAGES.paint);
     await new Promise((r) => setTimeout(r, 0));
     renderer = new Renderer($('app'));
     startAt();
     renderer.setAtmosphere(M.atmosphere);
     const ground = await loadGround(M.ground, autoQuality || settings.quality).catch((e) => { console.warn('ground textures', e); return null; });
-    terrain = new TerrainRenderer(world, renderer.scene, { ground, onProgress: (f) => setLoad(0.64 + f * 0.16) });
-    setLoad(0.82, 'Growing the trees');
+    terrain = new TerrainRenderer(world, renderer.scene, { ground, onProgress: (f) => setLoad('paint', null, f) });
+    setLoad('trees', VIEW_STAGES.trees);
     await new Promise((r) => setTimeout(r, 0));
-    vegetation = await Vegetation.create(world, renderer);
+    vegetation = await Vegetation.create(world, renderer, (f) => setLoad('trees', null, f));
+    setLoad('plant', VIEW_STAGES.plant);
     rocks = new Rocks(world, renderer.scene, ground);
     grass = new Grass(world, terrain, renderer.scene, ground, vegetation.uniforms);
     tea = M.tea ? new Tea(world, renderer.scene) : null;
@@ -391,7 +401,7 @@ async function start() {
   }
   if (!open && M.mudTint) MUD_TINT.setRGB(...M.mudTint);
   const rope = new Rope(renderer.scene);
-  setLoad(0.9, 'Warming up the engine');
+  setLoad('engine', 'Warming up the engine');
   // (a model body, and the driver: loaded before the truck is built)
   await Promise.all([loadTruckAsset(settings.truck), loadDriverAssets(settings.driver)]);
   const hud = new HUD(world, terrain);
@@ -451,33 +461,35 @@ async function start() {
   // build the patches around the start before the first frame (not drawn), then compile the shaders they need, all at
   // once where the browser can (KHR_parallel_shader_compile: one by one, each waited on, they held the loading screen
   // for most of its time on a slow graphics chip)
+  setLoad('ground', 'Putting your truck on the ground');
   await renderer.settled();                            // (what the maps painted so far, still on its way through the card)
   terrain.budget = 400;
   game.noRender = true;
   for (let i = 0; i < 6; i++) { game.frame(0.016); await new Promise((r) => setTimeout(r)); }   // (each pass builds the next finer ground)
   game.noRender = false;
   // (the cars of a highway map's traffic, and its police: core/Highways.js)
-  if (game.highways) { setLoad(0.955, 'Putting the traffic on the roads'); await game.highways.ready().catch((e) => console.warn('traffic', e)); }
+  if (game.highways) { setLoad('traffic', 'Putting the traffic on the roads'); await game.highways.ready().catch((e) => console.warn('traffic', e)); }
   // (and one of each kind of drawing that otherwise first turns up in the middle of play: render/Kinds.js)
   const specks = kinds(game.model.root.position); renderer.scene.add(specks);
-  setLoad(0.96, 'Warming up the shaders');
+  setLoad('warm', 'Preparing the graphics');
   // (each waited for here, the page going on meanwhile: the first start after an update builds them all, a minute or more
   // on a slow machine; after that they are kept on the disk)
-  await renderer.warm(undefined, undefined, null, null, (n, of) => { if (of > 12) setLoad(0.96 + 0.02 * n / of, `Preparing the graphics: ${n} of ${of}${n < of ? ' (the first start takes the longest)' : ''}`); }).catch((e) => console.warn('shaders', e));
-  setLoad(0.98, 'Opening the garage');
+  await renderer.warm(undefined, undefined, null, null, (n, of) => { setLoad('warm', of > 12 ? `Preparing the graphics: ${n} of ${of}${n < of ? ' (the first start takes the longest)' : ''}` : null, n / Math.max(1, of)); }).catch((e) => console.warn('shaders', e));
+  setLoad('garage', 'Opening the garage');
   await game.prewarmGarage()?.catch((e) => console.warn('garage preview', e));   // (the garage's own view, while a wait costs nothing: ui/Garage.js)
   await game.prewarmDealer();                        // (and the dealer's)
   // the first pictures, behind the loading screen: one of each kind of thing at a time, then two whole ones, each waited for.
   // The game used to open on them, a slow card taking them all in one go and nothing moving till it had (and Windows
   // took the card away)
-  await renderer.firstDraws((n, of) => setLoad(0.98 + 0.015 * n / of, `Drawing the first picture: ${Math.round(100 * n / of)}%`)).catch((e) => console.warn('first draws', e));
-  setLoad(0.995, 'Drawing the first picture');
+  await renderer.firstDraws((n, of) => setLoad('first', 'Drawing the first picture', n / of)).catch((e) => console.warn('first draws', e));
+  setLoad('last', 'Drawing the first picture');
   game.frame(0.016); await renderer.settled();
   renderer.scene.remove(specks);
   tea?.prime(renderer.camera);
   game.frame(0.016); await renderer.settled();
   terrain.budget = 6;
-  setLoad(1, 'Ready');
+  loadBar.done(); $('load-label').textContent = 'Ready';
+  await new Promise((r) => { setTimeout(r, 200); });   // (100% seen, before it goes)
   $('loading').classList.add('hidden');
   hud.show(true);
   renderer.renderer.domElement.focus();
@@ -733,6 +745,7 @@ start().catch((e) => {
   console.error(e);
   $('lobby').classList.add('hidden');
   $('loading').classList.remove('hidden');
+  loadBar?.stop(); $('loading').classList.add('failed');
   $('load-label').textContent = `The game could not start: ${e.message}`;
   $('load-tip').textContent = 'Try again; if it keeps happening, restart the PC or phone, and see that the graphics card has its newest driver.';
   $('load-back').classList.remove('hidden');

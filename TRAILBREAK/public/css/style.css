@@ -284,9 +284,11 @@ button.primary.go b { display: block; font: 800 38px/.9 var(--display); letter-s
 .load-card { position: relative; width: min(760px, 100%); padding: 0 48px 44px; }
 #loading h2 { margin: 6px 0 10px; font: 800 clamp(52px, 8vw, 122px)/.86 var(--display); font-style: normal; text-transform: uppercase; text-shadow: 0 4px 30px rgba(0, 0, 0, .5); }
 .load-tip { margin: 0 0 20px; max-width: 560px; min-height: 48px; font-size: 16px; line-height: 1.5; color: #fff; text-shadow: 0 1px 10px rgba(0, 0, 0, .8); }
-#load-label { margin: 9px 0 0; font-size: 13.5px; color: rgba(255, 255, 255, .78); }
+.load-line { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin: 0 0 10px; }
+#load-label { margin: 0 0 4px; font-size: 14px; color: rgba(255, 255, 255, .82); text-shadow: 0 1px 10px rgba(0, 0, 0, .8); }
+#load-pct { flex: none; font: 800 56px/.8 var(--display); font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 2px 18px rgba(0, 0, 0, .6); } .failed #load-pct, .failed #load-gauge { display: none; }
 .bar { height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .1); overflow: hidden; }
-#load-bar { height: 100%; width: 0; background: var(--accent-grad); transition: width .2s; box-shadow: 0 0 12px rgba(var(--glow), .6); }
+#load-bar { height: 100%; width: 0; background: var(--accent-grad); transition: width .25s linear; box-shadow: 0 0 12px rgba(var(--glow), .6); }
 
 #help { padding: 0; align-items: stretch; background: linear-gradient(90deg, rgba(6, 9, 13, .95), rgba(6, 9, 13, .82)); }
 #help .menu-card { max-width: none; max-height: none; border: 0; border-radius: 0; background: none; box-shadow: none; padding: 26px 48px; } #help h2 { font: 800 clamp(44px, 5vw, 70px)/.9 var(--display); text-transform: uppercase; margin-bottom: 20px; }

@@ -246,7 +246,7 @@ if (dist < 45.0) {
 }
 mp.xz += away * flat_ * 0.55 * position.y * tall;
 mp.y = mix(mp.y, root.y + 0.03 + 0.12 * position.y * tall, flat_ * 0.9);
-mp.y = min(mp.y, max(bellyAt(mp.xz), root.y + 0.01));
+mp.y = min(mp.y, max(bellyAt(root.xz, 0.35 * tall), root.y + 0.01));
 vec4 mvPosition = viewMatrix * vec4(mp.x + uCentre.x, mp.y, mp.z + uCentre.y, 1.0);
 gl_Position = projectionMatrix * mvPosition;`)
         .replace('#include <worldpos_vertex>', 'vec4 worldPosition = vec4(mp.x + uCentre.x, mp.y, mp.z + uCentre.y, 1.0);');

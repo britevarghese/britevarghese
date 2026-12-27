@@ -125,8 +125,8 @@
       <p id="load-kind" class="kicker"></p>
       <h2></h2>
       <p id="load-tip" class="load-tip"></p>
-      <div class="bar"><div id="load-bar"></div></div>
-      <p id="load-label">Preparing...</p>
+      <div class="load-line"><p id="load-label" role="status">Preparing...</p><b id="load-pct" aria-hidden="true">0%</b></div>
+      <div class="bar" id="load-gauge" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="load-bar"></div></div>
       <button id="load-back" class="primary hidden">Back to the home page</button>
     </div>
   </section>

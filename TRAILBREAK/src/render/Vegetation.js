@@ -438,7 +438,8 @@ function bakeNormalMaterial(group, open = 0.15) {
 // ---------------------------------------------------------------- the forest
 export class Vegetation {
   /** world: the generated world; renderer: render/Renderer.js (for the impostor pictures and the sun). */
-  static async create(world, renderer) {
+  /** onProgress(f): how far its trees' pictures are, the most of the work the first time a set is wanted. */
+  static async create(world, renderer, onProgress = null) {
     const set = TREE_SETS[world.map.trees] || TREE_SETS.ashwood;
     // (each set's models loaded once: the open world's maps that grow the same set share them)
     if (!LOADED.has(set)) LOADED.set(set, loadTrees(set).catch((e) => { LOADED.delete(set); throw e; }));
@@ -447,7 +448,7 @@ export class Vegetation {
     const gl = renderer.renderer;
     if (!BAKED.has(gl)) BAKED.set(gl, new Map());
     const B = BAKED.get(gl);
-    if (!B.has(set)) B.set(set, Vegetation.bake(gl, set.kinds, trees, set.open).catch((e) => { B.delete(set); throw e; }));
+    if (!B.has(set)) B.set(set, Vegetation.bake(gl, set.kinds, trees, set.open, onProgress).catch((e) => { B.delete(set); throw e; }));
     const baked = await B.get(set);
     return new Vegetation(world, renderer, trees, set, baked);
   }
@@ -538,7 +539,7 @@ export class Vegetation {
    * species' own disposed after it, the shaders were compiled again for every species, at its first draw, the game
    * waiting on each: seconds held up as a map with another set of trees came in.
    */
-  static async bake(gl, kinds, assets, open = {}) {
+  static async bake(gl, kinds, assets, open = {}, onProgress = null) {
     // (a picture 192 x 384 where the graphics card takes a texture tall enough for all the bearings, else 128 x 256)
     const TW = gl.capabilities.maxTextureSize >= 384 * VIEWS ? 192 : 128, TH = TW * 2;
     const N = kinds.length, W = TW * N, H = TH * VIEWS;
@@ -630,6 +631,7 @@ export class Vegetation {
           });
         }
         if (rt === colorRT) tiles[k] = { u0: k / N, u1: (k + 1) / N, r };
+        onProgress?.((p * N + k + 1) / (passes.length * N));
       }
       big.dispose();
     }

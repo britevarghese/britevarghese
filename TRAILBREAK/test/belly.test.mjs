@@ -1,7 +1,8 @@
 // Grass beneath a car goes no higher than its underside (render/Belly.js): where that is, the way it is told to the grass.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bellyOf } from '../src/render/Belly.js';
+import { readFileSync } from 'node:fs';
+import { bellyOf, BELLY_GLSL } from '../src/render/Belly.js';
 import { V3, Quat } from '../src/physics/math.js';
 
 const car = (heading, pitch) => {
@@ -23,5 +24,9 @@ test('under a car, whichever way it faces and leans, its underside; beside it no
     }
     for (const x of [1.2, -1.2]) { const p = new V3(x, -0.32, 0).applyQuat(c.quat).add(c.pos); assert.equal(under(b, p.x, p.z), Infinity); }
   }
+});
+test('a tuft half under the sill goes down whole: it is asked for by its root and how wide it is', () => {
+  const G = readFileSync(new URL('../src/render/Grass.js', import.meta.url), 'utf8'), U = readFileSync(new URL('../src/render/Undergrowth.js', import.meta.url), 'utf8');
+  assert.match(BELLY_GLSL, /uBelly\.y \+ r && abs\(l\) < uBelly\.x \+ r/); assert.match(G, /bellyAt\(aPos\.xz, wid \* 0\.6\)/); assert.match(U, /bellyAt\(root\.xz, /);
 });
 test('on its roof there is no underside over the grass', () => { const c = car(0.4, 0); c.up.y = -1; assert.equal(bellyOf(c), null); });
