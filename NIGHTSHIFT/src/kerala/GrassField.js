@@ -147,7 +147,7 @@ export class GrassField {
     for (let t = 0; t < K; t++) {
       const x = x0 + hash(i, j, t * 5) * CELL, z = z0 + hash(i, j, t * 5 + 1) * CELL;
       const T = W.tileAt(x, z);
-      const grow = T?.ready ? GROW[T.classAt(-x - T.E0, z - T.N0)] || 0 : 0;
+      const grow = T?.ready ? GROW[T.classAt(-x - T.E0, z - T.N0)] || 0 : 0;   // (none between the rails: below)
       // (2.4 m clear of the carriageway: its verge, kerb and drain are earth and stone)
       if (hash(i, j, t * 5 + 2) >= grow || !W.offCarriageway(x, z, 2.4)) { mesh.setMatrixAt(base + t, ZERO); continue; }
       const h = hash(i, j, t * 5 + 3), sc = 0.7 + h * 0.6;

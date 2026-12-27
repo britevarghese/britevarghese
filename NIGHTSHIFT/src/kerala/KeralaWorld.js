@@ -16,6 +16,7 @@ import { KERALA_FACADE, KERALA_SHOP, waterNormal } from '../renderer/Textures.js
 import { keralaRoadMaterial, addSurfaceGrain } from '../renderer/Materials.js';
 import { KeralaLaneGraph } from './KeralaLanes.js';
 import { loadBuses } from '../traffic/Buses.js';
+import { loadRails, railMaterials } from '../rail/Rails.js';
 import { KeralaRouter } from './KeralaRouter.js';
 import { KeralaTrees } from './KeralaTrees.js';
 import { KeralaTea } from './KeralaTea.js';
@@ -160,7 +161,7 @@ export class KeralaWorld {
 
   async loadIndex() {
     if (this.index) return this.index;
-    const [r] = await Promise.all([fetch(BASE + 'index.json'), loadBuses(BASE)]); this.index = await r.json();   // (and the bus stops, before the first lanes are laid: they go on them)
+    const [r] = await Promise.all([fetch(BASE + 'index.json'), loadBuses(BASE), loadRails(BASE)]); this.index = await r.json();   // (and the bus stops, before the first lanes are laid: they go on them)
     this.tileSet = new Map(this.index.tiles.map((t) => [`${t[0]},${t[1]}`, t]));
     return this.index;
   }
@@ -192,7 +193,7 @@ export class KeralaWorld {
     // festival bulbs on temples, churches and mosques: glowing points, faded in after dark (KeralaLights.update)
     M.klFestive = new THREE.PointsMaterial({ name: 'klFestive', size: 0.32, sizeAttenuation: true, vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
     M.klLampPool = new THREE.MeshBasicMaterial({ name: 'klLampPool', color: 0xffc070, map: TX.lampPool(), vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
-    this.stopGeo = busStopGeometry();
+    this.stopGeo = busStopGeometry(); M.rail = railMaterials();
     [this.teaGeo, this.teaSignGeo] = teaStallGeometry();
     M.klTeaSign = new THREE.MeshLambertMaterial({ name: 'klTeaSign', map: teaSignTexture() });
     M.klStop = new THREE.MeshLambertMaterial({ name: 'klStop', vertexColors: true });
@@ -603,7 +604,7 @@ export class KeralaWorld {
       // held there instead, at the end's level, a 0.26 m step where a road climbing at 15 % crossed the edge in
       // Mattannur. A run-on is only what's left when neither has a strip there - see KeralaTile.roadSurface)
       const rs = t.roadSurface(e, n, y), ed = t._rsStrip ? -Infinity : this._edgeRoadY(t, x, z, y, e, n);
-      h = Math.max(h, ed > -Infinity ? ed : rs);
+      h = Math.max(h, ed > -Infinity ? ed : rs); if (t.rails?.runs.length) { const b = t.rails.bedAt(e, n, y); if (b > h) h = b; }
     }
     this._lastH = h;
     return t._bg ? h + t.bumpAt(x, z) : h;

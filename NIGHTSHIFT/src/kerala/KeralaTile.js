@@ -5,6 +5,7 @@
 // Frames: tile data is in metres east (e) / north (n) of the tile's south-west corner. The game's +X is west,
 // so a tile's group sits at (x = -E0, z = N0) and its local vertices are (x = -e, z = n). Every mesh stays in
 // local coordinates (small floats) wherever the tile is in the state.
+import { TileRails } from '../rail/Rails.js';
 import { placesOf, addEntrance } from './Places.js';
 import { opens } from '../world/Doorway.js';
 import { addShops, ONE, TWO } from './ShopSigns.js';
@@ -191,7 +192,7 @@ function pastRow(R, e, n, i, s) { const k = i * 6; return s * ((e - R[k]) * R[k 
 function pastPiece(t, l2, at) { return ((at & 1) && t < 0 && t * t * l2 > 0.04) || ((at & 2) && t > 1 && (t - 1) * (t - 1) * l2 > 0.04); }
 const MQ = new Float64Array(6 * 20);   // (KeralaTile._mouthY's own, kept from call to call)
 // (m2: a building smaller than this on a service road gives way to it; a bigger one, the road stops at)
-const SMALL_HOUSE = 130;
+const SMALL_HOUSE = 130, GROUND = (r) => !r.T.bridge && !r.T.tunnel && r.T.kind !== 2;   // (tracks that lie on the ground)
 // a road's lowest level: the sea and the backwaters stand at 0.25 m
 const ROAD_FLOOR = 0.75;
 // land-use / class raster codes (R channel of the class canvas)
@@ -582,7 +583,7 @@ export class KeralaTile {
     const g = new THREE.Group();
     g.name = `kl_${this.tx}_${this.tz}`;
     g.position.set(-this.E0, 0, this.N0);
-    this.group = g;
+    this.group = g; this.rails = new TileRails(this);   // (the railway through it: rail/Rails.js)
     yield* this._cutService(d);
     yield* this._joinGaps();
     yield* this._rasters(d, opts);
@@ -593,6 +594,7 @@ export class KeralaTile {
     yield 'tile:rasters';
     this._refine(opts.terrainN || 129);
     yield* this._gradeRoads();
+    if (this.rails.runs.length) { yield 'tile:rails+grade'; this.rails.grade(); }
     this.h0r = null;
     yield 'tile:carve';
     yield* this._carveSteps();
@@ -607,6 +609,7 @@ export class KeralaTile {
     yield 'tile:terrain';
     for (const m of yield* this._roads(M)) g.add(m);
     yield 'tile:roads';
+    if (this.rails.runs.length && M.rail) { for (const m of yield* this.rails.build(M.rail, () => { if (!this._due()) return false; this._ys = performance.now(); return true; })) g.add(m); yield 'tile:rails'; }
     for (const m of yield* this._street(M, opts)) g.add(m);
     yield 'tile:street';
     for (const m of yield* this._buildings(M, d, opts)) g.add(m);   // (walls, houses and poles keep off junction corners)
@@ -1157,6 +1160,7 @@ export class KeralaTile {
       if (o.pts.some(([e, n]) => mine.has(`${Math.round(e)},${Math.round(n)}`))) continue;
       for (let i = 1; i < r.pts.length; i++) for (let j = 1; j < o.pts.length; j++) seg(r.pts[i - 1], r.pts[i], o.pts[j - 1], o.pts[j]);
     }
+    for (const c of this.rails?.crossings(r.pts) || []) if (!c.r.T.bridge) cross.push([c.e, c.n]);   // (nor a railway: the flyovers over it stood at its level)
     return cross;
   }
 
@@ -3406,6 +3410,7 @@ export class KeralaTile {
       for (const [k, v] of RG) RG.set(k, Float64Array.from(v));
       this._rd = roadGaps(this.roads);
     }
+    if (maxCls > 8 && this.rails?.runs.length && this.rails.near(e, n, dist + 1.4, GROUND)) return true;   // (nothing's planted or built on the railway either)
     if (roadGap4(this._rd, e, n) >= Math.max(1, dist * 4)) return false;
     const G = 25, R = Math.ceil(dist / G);
     for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) {
@@ -3857,12 +3862,14 @@ export class KeralaTile {
         if (!dup) out.push(ax, az, bx, bz, hw);
       }
     }
+    if (this.rails?.runs.length) this.rails.segs(e0, n0, e1, n1, 3 + margin, out);
     return out;
   }
 
   // on a drawn road's surface (its own half-width plus margin), optionally ignoring one road (by index)
   onRoad(e, n, margin = 0, skip = -1, maxCls = 8) {
     if (!this._rg) this.nearRoad(e, n, 1);
+    if (maxCls === 8 && skip === -1 && this.rails?.runs.length && this.rails.near(e, n, Math.max(0.3, 2.3 + margin), GROUND)) return true;
     if (roadGap4(this._rd, e, n) >= Math.max(1, margin * 4)) return false;   // (0 there: on a road or beside it, or a margin inside its edge asked for)
     const G = 25;
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
@@ -4545,6 +4552,7 @@ export class KeralaTile {
   }
 
   dispose() {
+    this.rails?.drop();
     this.group?.traverse((o) => {
       if (o.isInstancedMesh) o.dispose();
       if (o.geometry && o.name !== 'treesFar' && o.name !== 'palmsFar' && o.name !== 'detail_scooterReal') o.geometry.dispose();
