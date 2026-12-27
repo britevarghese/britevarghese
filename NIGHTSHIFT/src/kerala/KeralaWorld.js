@@ -477,7 +477,8 @@ export class KeralaWorld {
     // tea stalls and bus shelters stand clear of every carriageway (a junction's other road, a wide highway): set back
     // from the road until the whole footprint, bench included, is off it, or dropped
     t.teaShops = yield* this._setBackSteps(t, t.teaShops, 1.4, 1.9);
-    t.busStops = yield* this._setBackSteps(t, t.busStops, 1.9, 0.9);
+    // (no room for a shelter: a post with the stop's name, as at many a real one)
+    { const all = t.busStops || []; t.busStops = yield* this._setBackSteps(t, all.map((b) => ({ ...b })), 1.9, 0.9); const posts = yield* this._setBackSteps(t, all.filter((b) => !t.busStops.some((q) => q.lane === b.lane && q.s === b.s)), 0.3, 0.3); if (t.busStops) for (const b of posts || []) t.busStops.push({ ...b, post: true }); t.stopsSet = true; }
     // tea stalls
     if (t.teaShops?.length && this.teaGeo) {
       const im = new THREE.InstancedMesh(this.teaGeo, this.M.klStop, t.teaShops.length), sg = new THREE.InstancedMesh(this.teaSignGeo, this.M.klTeaSign, t.teaShops.length); for (const m of [im, sg]) nearTo(m, t.teaShops[0].x, t.teaShops[0].z);
@@ -494,11 +495,12 @@ export class KeralaWorld {
     }
     // bus shelters at the stops the lane graph placed
     if (t.busStops?.length && this.stopGeo) {
-      const im = nearTo(new THREE.InstancedMesh(this.stopGeo, this.M.klStop, t.busStops.length), t.busStops[0].x, t.busStops[0].z), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
-      t.busStops.forEach((b, i) => { im.setMatrixAt(i, m4.compose(v.set(b.x, this.groundHeight(b.x, b.z), b.z), q.setFromAxisAngle(up, b.yaw), one)); });
+      const SH = t.busStops.filter((b) => !b.post), PO = t.busStops.filter((b) => b.post), im = nearTo(new THREE.InstancedMesh(this.stopGeo, this.M.klStop, Math.max(1, SH.length)), t.busStops[0].x, t.busStops[0].z), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
+      SH.forEach((b, i) => { im.setMatrixAt(i, m4.compose(v.set(b.x, this.groundHeight(b.x, b.z), b.z), q.setFromAxisAngle(up, b.yaw), one)); }); im.count = SH.length;
+      if (PO.length) { const pm = nearTo(new THREE.InstancedMesh(this.postGeo ||= busPostGeometry(), this.M.klStop, PO.length), t.busStops[0].x, t.busStops[0].z); PO.forEach((b, i) => { pm.setMatrixAt(i, m4.compose(v.set(b.x, this.groundHeight(b.x, b.z), b.z), q.setFromAxisAngle(up, b.yaw), one)); }); pm.position.set(0, 0, 0); pm.computeBoundingSphere(); pm.name = 'busPosts'; pm.castShadow = true; pm.updateMatrix(); im.add(pm); }
       im.computeBoundingSphere(); im.name = 'busStops'; im.castShadow = true;
-      this.root.add(im); t.stopMesh = im;
-      for (const b of t.busStops) { const c = { cx: b.x, cz: b.z, hx: 1.8, hz: 0.6, cos: Math.cos(b.yaw), sin: Math.sin(b.yaw), angle: b.yaw, h: 99, kind: 'building', minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 }; t.colliders.push(c); this.collision.add(c); }
+      this.root.add(im); t.stopMesh = im; const bd = stopBoards(t.busStops, (b) => this.groundHeight(b.x, b.z), im.position); bd.name = 'busBoards'; im.add(bd); t.stopBoards = bd;
+      for (const b of t.busStops) { const c = { cx: b.x, cz: b.z, hx: b.post ? 0.07 : 1.8, hz: b.post ? 0.07 : 0.6, cos: Math.cos(b.yaw), sin: Math.sin(b.yaw), angle: b.yaw, h: 99, kind: 'building', minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 }; t.colliders.push(c); this.collision.add(c); }
     }
     // nothing solid in a lane, across tile borders too (a road on the next tile can run past this tile's walls):
     // this tile's colliders against every loaded road, and the neighbours' border colliders against this tile's roads
@@ -557,7 +559,8 @@ export class KeralaWorld {
 
   _unloadTile(k, t) {
     this.lanes.removeTile(t);
-    if (t.stopMesh) { t.stopMesh.removeFromParent(); t.stopMesh.dispose(); t.stopMesh = null; }
+    if (t.stopBoards) { t.stopBoards.geometry.dispose(); t.stopBoards.material.map?.dispose(); t.stopBoards.material.dispose(); t.stopBoards = null; }
+    if (t.stopMesh) { for (const c of t.stopMesh.children) if (c.isInstancedMesh) c.dispose(); t.stopMesh.removeFromParent(); t.stopMesh.dispose(); t.stopMesh = null; }
     for (const m of t.teaMeshes || []) { m.removeFromParent(); m.dispose(); }
     t.teaMeshes = null;
     for (const c of t.colliders) this.collision.remove(c);
@@ -882,7 +885,7 @@ export class KeralaWorld {
     for (const t of this.tiles.values()) {
       if (Math.abs(-(t.E0 + TILE / 2) - x) > TILE / 2 + r || Math.abs(t.N0 + TILE / 2 - z) > TILE / 2 + r) continue;
       for (const b of t.teaShops || []) if (hyp(b.x - x, b.z - z) < r) out.push({ kind: 'tea', ...b, key: `t${Math.round(b.x)},${Math.round(b.z)}` });
-      for (const b of t.busStops || []) if (hyp(b.x - x, b.z - z) < r) out.push({ kind: 'bus', x: b.x, z: b.z, yaw: b.yaw, name: b.name, id: b.id, key: `b${Math.round(b.x)},${Math.round(b.z)}` });
+      if (t.stopsSet) for (const b of t.busStops || []) if (hyp(b.x - x, b.z - z) < r) out.push({ kind: 'bus', x: b.x, z: b.z, yaw: b.yaw, name: b.name, id: b.id, key: `b${Math.round(b.x)},${Math.round(b.z)}` });
     }
     return out;
   }
@@ -1319,6 +1322,22 @@ function poleGeometry() {
 }
 
 // a roadside bus shelter: concrete posts, a sloping sheet roof, a back wall and a bench (local +z faces the road)
+// the names over a tile's bus shelters, in Malayalam and English as KSRTC and the panchayats paint them: one picture, one draw
+const BOARD = [['#f3c81c', '#1a1a1a'], ['#0d4f9e', '#ffffff'], ['#f4f2ea', '#b01018'], ['#0e6b3a', '#ffffff']];
+function stopBoards(L, ground, at) {
+  const n = L.length, W = 1024, h = 64, rows = Math.max(1, Math.ceil(n / 2)), H = Math.max(64, THREE.MathUtils.ceilPowerOfTwo(rows * h)), cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d'), pos = [], nor = [], uv = [], idx = []; g.textBaseline = 'middle'; g.textAlign = 'center';
+  L.forEach((b, i) => {
+    const x = (i & 1) * 512, y = (i >> 1) * h, [bg, fg] = BOARD[((b.id ?? i) * 7 + 3) % BOARD.length], ml = b.ml || '', en = (b.name || 'BUS STOP').toUpperCase(); g.fillStyle = bg; g.fillRect(x, y, 512, h); g.strokeStyle = fg; g.lineWidth = 3; g.strokeRect(x + 4, y + 4, 504, h - 8); g.fillStyle = fg;
+    if (ml) { g.font = 'bold 27px "Anek Malayalam", "Noto Sans Malayalam", "Nirmala UI", Kartika, sans-serif'; g.fillText(ml, x + 256, y + 21, 480); g.font = 'bold 22px Arial, sans-serif'; g.fillText(en, x + 256, y + 47, 480); } else if (b.name) { g.font = 'bold 34px Arial, sans-serif'; g.fillText(en, x + 256, y + h / 2 + 2, 480); } else { g.font = 'bold 27px "Anek Malayalam", "Noto Sans Malayalam", "Nirmala UI", Kartika, sans-serif'; g.fillText('ബസ് സ്റ്റോപ്പ്', x + 256, y + 21, 480); g.font = 'bold 22px Arial, sans-serif'; g.fillText('BUS STOP', x + 256, y + 47, 480); }
+    const s = Math.sin(b.yaw), c = Math.cos(b.yaw), Y = ground(b), o = pos.length / 3; for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const lx = u * (b.post ? 0.6 : 1.62), lz = b.post ? 0.05 : 0.562; pos.push(b.x - at.x + c * lx + s * lz, Y + (b.post ? 2.3 : 2.24) + v * (b.post ? 0.17 : 0.2), b.z - at.z - s * lx + c * lz); nor.push(s, 0, c); uv.push((x + (u + 1) * 256) / W, 1 - (y + (1 - v) * h / 2) / H); } idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
+  });
+  const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); G.setIndex(idx); const T = new THREE.CanvasTexture(cv); T.colorSpace = THREE.SRGBColorSpace; T.anisotropy = 8; return new THREE.Mesh(G, new THREE.MeshStandardMaterial({ map: T, roughness: 0.6 }));
+}
+function busPostGeometry() {
+  const parts = [], add = (g, hex) => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); const c = new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); parts.push(g); };
+  for (const x of [-0.5, 0.5]) add(new THREE.CylinderGeometry(0.03, 0.03, 2.5, 8).translate(x, 1.25, 0), 0xb8b4a8); add(new THREE.BoxGeometry(1.26, 0.4, 0.04).translate(0, 2.3, 0.02), 0xe8e4d8); add(new THREE.CylinderGeometry(0.1, 0.12, 0.14, 8).translate(-0.5, 0.05, 0), 0x9a968c); add(new THREE.CylinderGeometry(0.1, 0.12, 0.14, 8).translate(0.5, 0.05, 0), 0x9a968c);
+  const g = mergeGeometries(parts); g.computeVertexNormals(); return g;
+}
 function busStopGeometry() {
   const parts = [];
   const add = (g, hex) => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); const c = new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); parts.push(g); };
@@ -1327,7 +1346,7 @@ function busStopGeometry() {
   add(new THREE.BoxGeometry(3.3, 1.6, 0.08).translate(0, 1.2, -0.5), 0xd8d0c0);                       // back wall
   add(new THREE.BoxGeometry(2.6, 0.08, 0.38).translate(0, 0.46, -0.28), 0x8a6a4a);                     // bench
   add(new THREE.BoxGeometry(2.6, 0.42, 0.08).translate(0, 0.23, -0.1), 0xa09888);
-  add(new THREE.BoxGeometry(1.2, 0.32, 0.04).translate(-1.1, 2.15, 0.52), 0x1d4e9e);                   // sign board
+  add(new THREE.BoxGeometry(3.3, 0.42, 0.05).translate(0, 2.24, 0.53), 0xe8e4d8);                      // sign board, its name on it (stopBoards)
   const g = mergeGeometries(parts); g.computeVertexNormals();
   return g;
 }

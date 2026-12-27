@@ -71,14 +71,14 @@ export class Buses {
   }
   // those on it: how many get off at each stop to come (more in the towns than out on the road). Who they are is seen when they do
   _fill(c) { const L = c.line, h = this.game.env?.hour ?? 12, n = Math.round((8 + 34 * busy(h)) * (0.5 + frac(mix(c.lk, L.id)) * 0.7) * (L.local ? 0.6 : 1)), S = this._stops(c, c.ls + c.ldir * 30); c.riders = new Map(); if (!S.length) return; for (let i = 0; i < n; i++) { const j = Math.min(S.length - 1, Math.floor(Math.pow(Math.random(), 1.6) * S.length)); c.riders.set(S[j].i, (c.riders.get(S[j].i) || 0) + 1); } }
-  aboard(c) { let n = 0; for (const v of c.riders?.values() || []) n += v; return n + (c.known?.length || 0); }
+  aboard(c) { let n = this.riding?.c === c ? 1 : 0; for (const v of c.riders?.values() || []) n += v; return n; }
   // the stops it's still to come to from s on, in order: { i, id, s, name }
   _stops(c, s = c.ls) { const L = c.line, D = c.ldir, out = []; for (let j = 0; j < L.st.length; j++) { const i = D > 0 ? j : L.st.length - 1 - j, q = L.st[i]; if ((q.s - s) * D > 0) out.push({ i, id: q.id, s: q.s, name: stopName(q.id) }); } return out; }
   _keep(k, c, dt) {
     const T = this.game.traffic; if (!T.cars.includes(c)) { this.on.delete(k); if (this.riding?.c === c) this.leave(true); if (c.lineEnd) this.off.add(k); else this._note(k, c); return; } if (c.state !== 'drive') { c.line2 = c.line; return; }
     // (it's still rolling the last metre as they set off for its door; and it waits for whoever's nearly there)
     if (c.getting?.length) { const d = this._door(c); c.getting = c.getting.filter((p) => p.board?.door && this.game.peds.peds.includes(p) && !p.down); for (const p of c.getting) { p.board.x = d.x; p.board.z = d.z; } if (c.dwell > 0 && c.dwell < 1.2 && c.getting.length && (c.held = (c.held || 0) + dt) < 14) c.dwell = 1.2; if (!(c.dwell > 0)) { for (const p of c.getting) p.board = null, p.stand = p._was || null; c.getting = null; c.held = 0; } }
-    if ((c.lt -= dt) <= 0) { c.lt = 0.3; const L = c.line, D = c.ldir, q = this._along(L, c.x, c.z, c.ls - 60, c.ls + 90); if (q.d < 45) { if ((q.s - c.ls) * D > -25) c.ls = q.s; c.astray = 0; } else if ((c.astray = (c.astray || 0) + 0.3) > 14) { const w = this._along(L, c.x, c.z); if (w.d < 40) { c.ls = w.s; c.astray = 0; } else if (c.astray > 30 && this.riding?.c !== c) { this.stats.lost++; c.lineEnd = true; c.jamOff = true; } }
+    if ((c.lt -= dt) <= 0) { c.lt = 0.3; c.nOn = this.aboard(c); const L = c.line, D = c.ldir, q = this._along(L, c.x, c.z, c.ls - 60, c.ls + 90); if (q.d < 45) { if ((q.s - c.ls) * D > -25) c.ls = q.s; c.astray = 0; } else if ((c.astray = (c.astray || 0) + 0.3) > 14) { const w = this._along(L, c.x, c.z); if (w.d < 40) { c.ls = w.s; c.astray = 0; } else if (c.astray > 30 && this.riding?.c !== c) { this.stats.lost++; c.lineEnd = true; c.jamOff = true; } }
       // (the end of the line: everybody off, and it goes out of service, out of sight)
       if ((D > 0 ? L.len - c.ls : c.ls) < 12 && !c.lineEnd) { c.lineEnd = true; c.jamOff = true; if (this.riding?.c === c) this.leave(); } }
   }

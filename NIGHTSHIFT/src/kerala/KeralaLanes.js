@@ -387,7 +387,7 @@ export class KeralaLaneGraph {
       near.sort((a, b) => a.d - b.d); const A = near[0]; if (!A) continue; const B = near.find((n) => n !== A && n.dx * A.dx + n.dz * A.dz < -0.8 && n.d < A.d + 16);
       for (const n of [A, B]) {
         if (!n) continue; const l = n.l; if (l.stops?.some((s0) => Math.abs(s0 - n.s) < 60)) continue; (l.stops ||= []).push(n.s); (l.stopIds ||= []).push(q.id); l.sample(n.s, tmpS); const ox = tmpS.dz, oz = -tmpS.dx;   // (left of travel)
-        t.busStops.push({ x: tmpS.x + ox * 3.4, z: tmpS.z + oz * 3.4, yaw: Math.atan2(-ox, -oz), lane: l, s: n.s, id: q.id, name: q.name });
+        t.busStops.push({ x: tmpS.x + ox * 3.4, z: tmpS.z + oz * 3.4, yaw: Math.atan2(-ox, -oz), lane: l, s: n.s, id: q.id, name: q.name, ml: q.ml });
       }
     }
     if (due()) yield 'world:lanes+';

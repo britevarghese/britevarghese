@@ -33,6 +33,7 @@ function splitGroups(geo) {
 }
 
 function letGo() { this.array = null; }
+import { Riders } from './Riders.js';
 export class TrafficRenderer {
   constructor(scene, lib, types, maxPerType = 40, warm = null) {
     this.scene = scene; this.warm = warm;
@@ -347,7 +348,7 @@ export class TrafficRenderer {
     for (let i = 0; i < RA.length; i++) { const R = RA[i]._rc; for (let j = 0; j < R.length; j++) { R[j][0] = 0; R[j][1] = 0; } }
     let wi = 0, gi = 0, ti = 0, bi = 0, ii = 0;
     const tNow = performance.now() / 1000;
-    this.plates.begin(); this.names?.begin();
+    this.plates.begin(); this.names?.begin(); this.seated?.begin();
     this.tick = (this.tick || 0) + 1;     // (each car drawn is marked with it: the seated drivers go only in those)
     const lightsOnAll = night > 0.35; lightRoad(this.beams.material);
     const cq = camera.quaternion, bo = this.beams.position, BP = this.beams.geometry.attributes.position.array;
@@ -369,7 +370,7 @@ export class TrafficRenderer {
       if (c.dist < 90) {
         const along = (camera.position.x - c.x) * Math.sin(c.yaw) + (camera.position.z - c.z) * Math.cos(c.yaw);
         if (c.dist < 60) this.plates.add(c, T.key, _m, along);
-        this.names?.add(c, _m, along);
+        this.names?.add(c, _m, along); if (c.line) (this.seated ||= new Riders(this.scene, this.near)).add(c, _m, Math.sqrt((c.x - camera.position.x) ** 2 + (c.z - camera.position.z) ** 2));
       }
       const RD = this.riders?.[c.type];
       if (RD && !c.parked && !c.riderOff && c.dist < 220) {
@@ -464,7 +465,7 @@ export class TrafficRenderer {
     }
     // (riders of bikes long gone)
     if (this._who && this.tick % 300 === 0) for (const [id, r] of this._who) if (this.tick - r.seen > 1200) { this._who.delete(id); this._riderSrc.humans.census.gone(r.who); }
-    this.plates.end(night); this.names?.end(night); this.crushed?.after(this.tick, 0.016);
+    this.plates.end(night); this.names?.end(night); this.seated?.end(); this.crushed?.after(this.tick, 0.016);
     this.tires.count = wi; this.rims.count = wi;
     this.tires.instanceMatrix.needsUpdate = true; this.rims.instanceMatrix.needsUpdate = true;
     this.headGlow.count = gi; this.tailGlow.count = ti;
