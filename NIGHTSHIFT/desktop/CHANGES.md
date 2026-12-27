@@ -1,3 +1,16 @@
+## 1.9.0
+
+- **Real things in every shop and house.** The jeweller has kasumala, palakka and jhumkas in gold under lit glass; the mobile shop phones with their screens on; the textile shop saris, shirts and rolls of cloth. Shoes, spectacles, medicines, cakes, tools, helmets, cameras, umbrellas: every trade its own. At home a dressing table with a jewel box, steel on the kitchen wall, a cooker, a mixie, shoes at the door.
+- **Buy it, or ask for it.** Look at a thing and press B. Or go to the counter and say what you'd like to see, by a tap or in words, Malayalam or English.
+- **Try it on.** The shopkeeper gives it to you and you see yourself with it: a necklace, a watch, bangles, glasses, a helmet, shoes, a shirt. Anything else you hold in your hands. Pay (B), give it back (Y)...
+- **...or run.** Walk out with it on, or pocket it (G): if somebody sees you they shout and ring the police, and a jeweller's cases have an alarm. The shop remembers your face. Caught, you lose what you stole.
+- **A bag on the phone.** Wear what's yours, eat it, or sell it in a shop of the same trade; without a bill you get less.
+- **More to do at a counter:** meals and tea, first aid, a doctor at the hospital, papers for a stolen car at the police station.
+- **Lights and indicators:** L for the main beam, Z and X to indicate.
+- **The police come to you,** not to where you left the car.
+- Nights you can see in, a camera that keeps its distance behind a bus, readable boards over the shops, and money and clock that don't vanish against the sky.
+- Walking up to a building no longer makes the game catch its breath.
+
 ## 1.8.1
 
 - **Auto drivers hold the handlebar.** It stood 21 cm too high and their open hands hung in the air over it, arms like sticks. It's at its real height now: elbows bent, both hands closed round the grips.
