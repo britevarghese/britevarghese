@@ -1,3 +1,13 @@
+## 1.11.0
+
+- **Trains.** Kerala's real railways, every track of them, and trains to 181 stations: Kannur, Thalassery, Payyanur, Kozhikode, Shoranur, Ernakulam, down to Parassala. Blue coaches with open windows and people at them, red ones, Vande Bharat, goods trains, behind WAP-7 and WAP-4 locomotives, under the wires.
+- **They run by the clock,** an express to the big stations, a passenger train to every halt. (The times are worked out from the distances, not the railway's printed timetable.)
+- **Stations** with platforms, roofs, benches, a bridge over the lines and the yellow board in Malayalam, Hindi and English. Families, workers and students wait, get on, and get off.
+- **Ride one:** E at an open door, F to doze till the next station, E to get off.
+- **Level crossings:** the gates come down, the horn sounds, the traffic waits. You'd better too.
+- **Kochi Metro** from Aluva to Thrippunithura, 25 stations up on its viaduct, stairs down to the pavement.
+- Bus and auto drivers look in the mirror before they pull out, and no longer spring back a step as they set off.
+
 ## 1.10.0
 
 - **Buses that go somewhere.** They run on their own lines between Kerala's towns, by a timetable, over the real roads, and call at the real stops: 14,142 of them on nearly 3,000 lines. Which bus comes when is worked out from the size of the places, not copied from a printed timetable.

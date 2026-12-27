@@ -546,6 +546,8 @@ export class Pedestrians {
         p.x = C.x + C.nx * C.t; p.z = C.z + C.nz * C.t; p.yaw = yaw = turn(p, Math.atan2(C.nx, C.nz), dt); moving = true;
         if (C.t >= C.len) {
           // the walk now runs along the far side, heading back the other way
+          // (no road of their own any more - they'd stopped at something in between: on to the nearest one)
+          if (!p.seg) { p.crossing = null; const q = this.layout.pedNear?.(p.x, p.z, 40, 1)?.[0]; if (q) this._join(p, q.g); else p.goT = true; continue; }
           const g = p.seg, ox = C.nx * C.len, oz = C.nz * C.len;
           const o = this.layout.pedAcross?.(g.lane ? g : g.to || g, p.x, p.z);
           if (o) {

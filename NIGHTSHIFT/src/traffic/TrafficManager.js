@@ -1047,10 +1047,13 @@ export class TrafficManager {
     // (held at a police check until the officer waves it on: KeralaPolice releases it)
     if (c.ckHold) c.dwell = Math.max(c.dwell, 0.5);
     if (c.dwell > 0) {
-      c.dwell -= dt; c.v = Math.max(0, c.v - 6 * dt); c.brake = 1;
-      c.lat = lerp(c.lat, c.latT || 0, 1 - Math.exp(-dt * 1.5));
-      this._advance(c, c.v * dt);
-      if (c.dwell <= 0) { c.pulled = false; c.latT = 0; c.dwell = 0; }
+      c.dwell -= dt;
+      // (one with a body of its own stands on its brakes: moved along its lane as if it had none, it sprang back to where its body was as it set off, 0.4 to 1 m)
+      if (c.phys && c.dist < 80) { c.acc = c.v > 0.12 ? -3.6 : 0; c.gapNow = c.v > 0.4 ? 9 : 0.5; this._physDrive(c, dt, 0); c.prevYaw = c.yaw; }
+      else { c.phys = c.wy = null; c.v = Math.max(0, c.v - 6 * dt); c.brake = 1; c.lat = lerp(c.lat, c.latT || 0, 1 - Math.exp(-dt * 1.5)); this._advance(c, c.v * dt); }
+      // (a look in the mirror before pulling out: not into whoever's just coming by. One bus pulled out into another alongside it, and the two were one bus till they were thrown apart)
+      if (c.dwell <= 0 && c.pulled && (c.mirror = (c.mirror || 0) + dt) < 25) { for (const L of [path, ...(path.siblings || [])]) if ((L === path || (L.laneIndex || 0) < 2) && L.cars.some((o) => o !== c && o.v > 0.8 && o.s > c.s - c.spec.l / 2 - 7 - o.v * 2.2 && o.s < c.s + (c.spec.l + o.spec.l) / 2 + 2)) { if (L === path || c.lat > -0.6) { c.dwell = 0.3; break; } } }
+      if (c.dwell <= 0) { c.pulled = false; c.latT = 0; c.dwell = 0; c.mirror = 0; }
       return;
     }
     if (!c.next && path.kind === 'lane' && path.length - c.s < 40) c.next = this._chooseNext(path, c);
