@@ -39,7 +39,7 @@ export class Puffs {
   }
   get count() { return this.n; }
   /** lit: the sun's light and the sky's as they are now (colours in light, not on the screen); sun: toward it; lamp: what lamps round about give after dark */
-  light(sunC, sunI, sky, skyI, sun, night) { const c = this.color, L = this.U.uLit.value, S = this.U.uShade.value; this.sun = sun; S.setRGB(sky.r * skyI * 0.2 + 0.012 * night, sky.g * skyI * 0.2 + 0.009 * night, sky.b * skyI * 0.2 + 0.007 * night).multiply(c); L.setRGB(sunC.r * sunI * 0.17, sunC.g * sunI * 0.17, sunC.b * sunI * 0.17).multiply(c).add(S).add(_c.copy(c).multiplyScalar(0.03 * night)); }
+  light(sunC, sunI, sky, skyI, sun, night) { const c = this.color, L = this.U.uLit.value, S = this.U.uShade.value; this.sun = sun; S.setRGB(sky.r * skyI * 0.27 + 0.012 * night, sky.g * skyI * 0.27 + 0.009 * night, sky.b * skyI * 0.27 + 0.007 * night).multiply(c); L.setRGB(sunC.r * sunI * 0.115, sunC.g * sunI * 0.115, sunC.b * sunI * 0.115).multiply(c).add(S).add(_c.copy(c).multiplyScalar(0.03 * night)); }
   setLight() {}
   dispose() { this.mesh.removeFromParent(); this.geo.dispose(); this.mat.dispose(); }
 }

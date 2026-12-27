@@ -157,8 +157,8 @@ export class Effects {
     this.preset = preset; this.gl = gl;
     const k = preset.particles, pool = (n, col, o) => (gl ? new Puffs(scene, n, col, o) : new SmokePool(scene, n, col));
     this.smoke = pool(Math.floor(260 * k) + 40, 0xd8dce0, { opacity: 0.3 });
-    this.dust = pool(Math.floor(420 * k) + 60, gl ? 0xb98558 : 0x8a7a66, { opacity: 0.36, rise: 0.22, drag: 1.15, thin: 0.9 });
-    this.mist = gl ? new Puffs(scene, Math.floor(420 * k) + 60, 0xe4eaee, { opacity: 0.2, rise: -0.5, drag: 2.2, thin: 1 }) : this.smoke;
+    this.dust = pool(Math.floor(420 * k) + 60, gl ? 0xb59a80 : 0x8a7a66, { opacity: 0.27, rise: 0.22, drag: 1.15, thin: 0.9 });
+    this.mist = gl ? new Puffs(scene, Math.floor(420 * k) + 60, 0xe4eaee, { opacity: 0.27, rise: -0.35, drag: 1.7, thin: 0.9 }) : this.smoke;
     this.dark = pool(Math.floor(80 * k) + 20, 0x202020, { opacity: 0.4, rise: 0.7 });
     this.bits = new Bits(scene, Math.floor(160 * k) + 20); this.tracks = gl ? new Tracks(scene, Math.floor(2600 * Math.max(0.35, k))) : null;
     this.sparks = new SparkPool(scene, Math.floor(220 * k) + 30);
@@ -237,11 +237,11 @@ export class Effects {
     if (!on || (speed < 2 && slip < 0.2)) return; const go = (rate) => { let n = rate * dt * K; n = Math.floor(n) + (R() < n % 1 ? 1 : 0); return Math.min(6, n); };
     // dry earth: a cloud that hangs behind the car; and a trace of it off any road's dusty edge
     const dry = Math.max(0, 1 - wet * 1.6);
-    for (let n = go(dry * S * (5 + 34 * v + 46 * slip)); n > 0; n--) this.dust.emit(x + r() * 0.35, y + 0.14 + R() * 0.12, z + r() * 0.35, s.vx * 0.16 + sn * back * 1.3 + r() * 1.3, 0.35 + R() * 0.9 * (0.5 + v), s.vz * 0.16 + cs * back * 1.3 + r() * 1.3, 0.34 + 0.3 * v + 0.3 * slip, 1.7 + R() * 1.6, 3.6 + 2.6 * v, 0.75 + 0.5 * R());
+    for (let n = go(dry * S * (S > 0.9 ? 0.45 : 1) * (5 + 34 * v + 46 * slip)); n > 0; n--) this.dust.emit(x + r() * 0.35, y + 0.14 + R() * 0.12, z + r() * 0.35, s.vx * 0.16 + sn * back * 1.3 + r() * 1.3, 0.35 + R() * 0.9 * (0.5 + v), s.vz * 0.16 + cs * back * 1.3 + r() * 1.3, 0.34 + 0.3 * v + 0.3 * slip, 1.7 + R() * 1.6, 3.6 + 2.6 * v, 0.75 + 0.5 * R());
     // pebbles, and in the wet clods of mud, off a wheel that digs
     for (let n = go(S * (slip * 34 + v * (wet > 0.35 ? 15 : 3.5))); n > 0; n--) { const h = 1.2 + R() * 3.4 * (0.4 + slip + v * 0.6), b = -(0.12 + 0.3 * R()); this.bits.emit(x, y + 0.12, z, s.vx * 0.35 + sn * back * (1.5 + 3 * R() * (slip + v)) + r() * 2 + s.vx * b, h, s.vz * 0.35 + cs * back * (1.5 + 3 * R() * (slip + v)) + r() * 2 + s.vz * b, wet > 0.35 ? 0.012 + 0.03 * R() * R() : 0.008 + 0.014 * R(), 1.1 + R() * 1.4, wet > 0.35 ? [0x3a1d10, 0x4a2814, 0x2c170d][Math.floor(R() * 3)] : [0x7a4a2c, 0x8b6a4c, 0x5f3520][Math.floor(R() * 3)]); }
     // wet tar: the fine spray that hangs behind it, thicker with the square of the speed, and the drops thrown out aside
-    if (S < 0.5 && wet > 0.25 && speed > 5) { const q = wet * v * v; for (let n = go(q * 60); n > 0; n--) this.mist.emit(x + r() * 0.3, y + 0.16 + R() * 0.2, z + r() * 0.3, s.vx * 0.42 + r() * 1.6 + cs * side * 0.6, 0.8 + R() * 1.5, s.vz * 0.42 + r() * 1.6 - sn * side * 0.6, 0.4 + 0.5 * v, 0.55 + R() * 0.75, 2.6, 0.55 + 0.7 * R()); for (let n = go(q * 40); n > 0; n--) this.splash.emit(x, y + 0.08, z, s.vx * 0.5 + r() * 3 + cs * side * 2.6, 1 + R() * 2.2, s.vz * 0.5 + r() * 3 - sn * side * 2.6, 0.32, 0.03, 0x55606a); }
+    if (S < 0.5 && wet > 0.25 && speed > 5) { const q = wet * v * v; for (let n = go(q * 95); n > 0; n--) this.mist.emit(x + r() * 0.3, y + 0.16 + R() * 0.2, z + r() * 0.3, s.vx * 0.42 + r() * 1.6 + cs * side * 0.6, 0.8 + R() * 1.5, s.vz * 0.42 + r() * 1.6 - sn * side * 0.6, 0.5 + 0.55 * v, 0.7 + R() * 0.9, 3, 0.6 + 0.7 * R()); for (let n = go(q * 40); n > 0; n--) this.splash.emit(x, y + 0.08, z, s.vx * 0.5 + r() * 3 + cs * side * 2.6, 1 + R() * 2.2, s.vz * 0.5 + r() * 3 - sn * side * 2.6, 0.32, 0.03, 0x55606a); }
   }
   // The others' wheels, near by: the spray behind a lorry in the rain, the dust a bus draws off the edge of the road
   traffic(list, cam, dt, env) {
