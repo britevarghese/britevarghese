@@ -74,7 +74,7 @@ export class KeralaBusiness {
     group.position.set(at.x, at.y, at.z);
     const ring = markerRing(2.9, col);
     ring.position.y = 0.06;
-    const beam = markerBeam(new THREE.CylinderGeometry(1, 1, 60, 14, 1, true).translate(0, 30, 0), new THREE.Color(col), 0.18, { near: 8, far: 30 });
+    const beam = markerBeam(new THREE.CylinderGeometry(0.3, 0.3, 60, 14, 1, true).translate(0, 30, 0), new THREE.Color(col), 0.14, { near: 8, far: 30 });
     const tex = signTex(owned ? [b.name.toUpperCase(), `OWNED · ${formatMoney(b.income)} / ${BIZ_PERIOD / 60} min`] : [`FOR SALE · ${formatMoney(b.price)}`, b.name], owned ? '#37e2ff' : '#3dff9a');
     const board = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, toneMapped: false }));
     board.position.y = 2.6; board.rotation.y = at.face;

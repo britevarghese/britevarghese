@@ -102,10 +102,11 @@ export class TrafficDrivers {
     let P = this.who.get(c);
     if (!P) {
       const work = /auto|lorry|truck|bus|ksrtc/.test(c.type);
-      // (in Kerala somebody with a home and a family too, unless they're in a driver's khaki: life/Life.js)
+      // (in Kerala somebody with a home and a family too: life/Life.js. In a driver's khaki they're made first, and given one after)
       const life = this.game.life?.on && c.type !== 'auto' && c.type !== 'ksrtc' ? this.game.life : null, T = life?.stranger({ sex: c.drv?.sex ?? (!work && Math.random() < 0.16 ? 'f' : 'm'), age: c.drv?.age });
       if (T) { P = life.look(T.p); life.about.set(T.p.id, { trip: T, driver: true }); this.game.humans.census.add(P); }
       else P = this.game.humans.someone({ sex: c.drv?.sex ?? (!work && Math.random() < 0.16 ? 'f' : 'm'), age: c.drv?.age, outfit: c.type === 'auto' || c.type === 'ksrtc' ? KHAKI : null });
+      if (!T && !P.mine && this.game.life?.on) { const L = this.game.life, Q = L.adopt(P); if (Q) { Q.p.job = c.type === 'auto' ? 'auto driver' : 'bus driver'; L.about.set(Q.p.id, { trip: Q, driver: true }); } }
       this.who.set(c, P);
     }
     return P;

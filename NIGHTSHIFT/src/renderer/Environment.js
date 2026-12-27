@@ -9,15 +9,15 @@ import { moonTex, cloudTex, cloudNoise, radialGlow } from './Textures.js';
 // (colours as the screen shows them: a sun of '#ff8a50' is, in light, four parts red to one green - deeper than a setting
 // sun ever is on the ground; the roads went purple under it, and the roofs blood red)
 const KEYS = [
-  { h: 0, skyTop: '#02040b', skyHor: '#1e1c28', glow: '#4a2c1a', sun: '#8fa8e0', sunI: 0.62, hemiS: '#33456a', hemiG: '#46331f', hemiI: 2.0, fog: '#0c1119', exp: 1.5, night: 1 },
-  { h: 5.2, skyTop: '#060a18', skyHor: '#2a2436', glow: '#5a3020', sun: '#8fa8e0', sunI: 0.45, hemiS: '#30425f', hemiG: '#241d18', hemiI: 1.6, fog: '#141824', exp: 1.4, night: 0.9 },
+  { h: 0, skyTop: '#02040b', skyHor: '#1e1c28', glow: '#4a2c1a', sun: '#8fa8e0', sunI: 0.62, hemiS: '#4a5470', hemiG: '#46331f', hemiI: 2.0, fog: '#0c1119', exp: 1.5, night: 1 },
+  { h: 5.2, skyTop: '#060a18', skyHor: '#2a2436', glow: '#5a3020', sun: '#8fa8e0', sunI: 0.45, hemiS: '#434e68', hemiG: '#241d18', hemiI: 1.6, fog: '#141824', exp: 1.4, night: 0.9 },
   { h: 6.5, skyTop: '#3a5a8a', skyHor: '#e8a070', glow: '#ff9a50', sun: '#ffbf8c', sunI: 2.6, hemiS: '#8aa0c0', hemiG: '#3a3028', hemiI: 0.74, fog: '#9a8a88', exp: 1.18, night: 0.35 },
   { h: 9, skyTop: '#3a6ab0', skyHor: '#b8cce0', glow: '#fff0d0', sun: '#ffedcf', sunI: 5.2, hemiS: '#bccbe0', hemiG: '#7a6a56', hemiI: 0.88, fog: '#a8b8c8', exp: 1.3, night: 0 },
   { h: 13, skyTop: '#2e62b0', skyHor: '#c0d4e8', glow: '#ffffff', sun: '#fff3e0', sunI: 6.3, hemiS: '#c2d0e2', hemiG: '#806e58', hemiI: 0.84, fog: '#b0c0d0', exp: 1.33, night: 0 },
   { h: 17, skyTop: '#3a5c98', skyHor: '#e0c0a0', glow: '#ffc080', sun: '#ffd0a0', sunI: 4.4, hemiS: '#b0b8d0', hemiG: '#6a5440', hemiI: 0.84, fog: '#b0a8a0', exp: 1.22, night: 0.05 },
   { h: 18.6, skyTop: '#2a2c58', skyHor: '#ee8458', glow: '#ff7a3c', sun: '#ffb680', sunI: 1.6, hemiS: '#7583a8', hemiG: '#352d28', hemiI: 0.78, fog: '#6a5c62', exp: 1.19, night: 0.5 },
-  { h: 19.8, skyTop: '#0a0e24', skyHor: '#3a2a40', glow: '#a04830', sun: '#9ab0e0', sunI: 0.55, hemiS: '#384669', hemiG: '#2a221c', hemiI: 1.65, fog: '#161826', exp: 1.42, night: 0.9 },
-  { h: 24, skyTop: '#02040b', skyHor: '#1e1c28', glow: '#4a2c1a', sun: '#8fa8e0', sunI: 0.62, hemiS: '#33456a', hemiG: '#46331f', hemiI: 2.0, fog: '#0c1119', exp: 1.5, night: 1 },
+  { h: 19.8, skyTop: '#0a0e24', skyHor: '#3a2a40', glow: '#a04830', sun: '#9ab0e0', sunI: 0.55, hemiS: '#4a5470', hemiG: '#2a221c', hemiI: 1.65, fog: '#161826', exp: 1.42, night: 0.9 },
+  { h: 24, skyTop: '#02040b', skyHor: '#1e1c28', glow: '#4a2c1a', sun: '#8fa8e0', sunI: 0.62, hemiS: '#4a5470', hemiG: '#46331f', hemiI: 2.0, fog: '#0c1119', exp: 1.5, night: 1 },
 ];
 export const TIME_PRESETS = { morning: 7.2, day: 13, evening: 18.7, night: 23.3 };
 
