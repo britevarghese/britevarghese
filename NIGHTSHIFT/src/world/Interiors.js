@@ -310,6 +310,14 @@ export class Interiors {
   }
 
   // (without the opening: up against the door, and one's in)
+  // the story's own building (the bank): in by walking at its door as anywhere else. (Only F had let one in there: walking, one stood before a shut wall)
+  _storyIn(s) {
+    if (!((this.game.input?.controls.throttle || 0) > 0.3)) return false;
+    for (const [c, cu] of this.custom) {
+      if (!cu.walk?.() || !cu.side) continue; const x = cu.side[0] === 'x', sg = cu.side[1] === '+' ? 1 : -1, dx = s.x - c.cx, dz = s.z - c.cz, lx = dx * c.cos - dz * c.sin, lz = dx * c.sin + dz * c.cos, off = sg * (x ? lx : lz) - (x ? c.hx : c.hz), along = (x ? lz : lx) - cu.t, fx = Math.sin(s.yaw), fz = Math.cos(s.yaw), to = -sg * (x ? fx * c.cos - fz * c.sin : fx * c.sin + fz * c.cos);
+      if (off > 0.75 || off < -0.6 || Math.abs(along) > 1.3 || to < 0.6) continue; this.blink(() => { if (!this.active) this.enter({ c, side: cu.side, t: cu.t }); }); return true;
+    } return false;
+  }
   _stepIn(s) { this._look = (this._look || 0) - 1; if (this._look > 0) return; this._look = 6; const D = this._wayIn(s.x, s.z, 1.5); if (!D || this._not === D.key) { if (!D) this._not = null; return; } const c = D.c, x = D.side[0] === 'x', dx = s.x - c.cx, dz = s.z - c.cz, along = x ? dx * c.sin + dz * c.cos : dx * c.cos - dz * c.sin, off = Math.abs(x ? dx * c.cos - dz * c.sin : dx * c.sin + dz * c.cos) - D.wall; if (off < 0.55 && Math.abs(along - D.t) < D.open.w / 2) { this._not = D.key; this.blink(() => { this.enter({ c, side: D.side, t: D.t }); if (this.active) this.active.open = true; }); } }
 
   _lit(A, env) {
@@ -339,7 +347,7 @@ export class Interiors {
       if (P.t > 0.6) { this.pending = null; this.fadeEl.style.opacity = '0'; }
     }
     // (on foot by a door: the room behind it. WebGL only: with WebGPU one goes in by walking up to it, and it's dark for a moment)
-    { const F = this.game.onFoot, s = F.state, walk = F.active && !this.pending && !F.seq && !F.inter?.busy; if (!this.active && walk && this.game.world.kerala) { if (!this.game.rm?.look) this._come(dt, s); else this._stepIn(s); } else if (!F.active && (this.ready || this.making)) this._shut(); if (this.active?.D) { const A = this.active; this._leaves(A, dt, s); if (F.active && this.beyond(s.x, s.z, A) > 0.12) { this._out(); A.D.d2 = 1; } } }
+    { const F = this.game.onFoot, s = F.state, walk = F.active && !this.pending && !F.seq && !F.inter?.busy; if (!this.active && walk && this.game.world.kerala) { if (this.custom?.size && this._storyIn(s)) { /* (in) */ } else if (!this.game.rm?.look) this._come(dt, s); else this._stepIn(s); } else if (!F.active && (this.ready || this.making)) this._shut(); if (this.active?.D) { const A = this.active; this._leaves(A, dt, s); if (F.active && this.beyond(s.x, s.z, A) > 0.12) { this._out(); A.D.d2 = 1; } } }
     const A = this.active;
     if (!A) { if (this.ready) this._lit(this.ready, env); return; }   // (its lamps and daylight, seen in at the door)
     // out past its walls, whichever way: outside, then. (Only the rooms are drawn while one's inside, and only F at the door

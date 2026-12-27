@@ -50,7 +50,7 @@ const res = await p.evaluate(async ([skip, pside]) => {
     if (ph === 'approach' && F.active && !I.active) {
       // up to the door, facing in, and F (the door is what the bank is built behind)
       const site = H.site, d = Math.hypot(F.state.x - site.door.x, F.state.z - site.door.z);
-      if (d > 4) to(site.door.x + (site.front.x - site.door.x) * 0.6 / Math.max(0.01, Math.hypot(site.front.x - site.door.x, site.front.z - site.door.z)), site.door.z + (site.front.z - site.door.z) * 0.6 / Math.max(0.01, Math.hypot(site.front.x - site.door.x, site.front.z - site.door.z)));
+      if (d > 1.2) to(site.door.x + (site.front.x - site.door.x) * 0.6 / Math.max(0.01, Math.hypot(site.front.x - site.door.x, site.front.z - site.door.z)), site.door.z + (site.front.z - site.door.z) * 0.6 / Math.max(0.01, Math.hypot(site.front.x - site.door.x, site.front.z - site.door.z)));
       F.state.yaw = Math.atan2(site.front.x - F.state.x, site.front.z - F.state.z);   // (facing the wall: the door's in it)
       if (I.doorAt(F.state.x, F.state.z, F.state.yaw)) press('enter');
       await tick(10); continue;
