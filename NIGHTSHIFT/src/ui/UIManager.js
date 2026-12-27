@@ -486,7 +486,7 @@ export class UIManager {
         this._wheelTimer = setInterval(refresh, 500);
         setTimeout(refresh, 0);
         const K = (...L) => L.map((k) => `<kbd>${k}</kbd>`).join(' '), lines = [['Throttle, brake and reverse', K('W', 'S'), 'RT, LT', 'Pedals'], ['Steer', K('A', 'D'), 'Left stick', 'The wheel'], ['Handbrake', K('Space'), 'A', 'A or cross'], ['Nitrous', K('Shift'), 'RB', 'Right paddle'], ['Get in, get out', K('F'), 'Y', 'Y or triangle'], ['Talk, take a job, go in', K('E'), 'X', ''], ['Camera', K('V'), 'Right stick, pressed', 'R3 or RSB'], ['Look around', 'Mouse', 'Right stick', ''], ['Look back', K('C'), 'X, driving', ''],
-          ['Map', K('M'), 'View', 'Share or View'], ['Phone', K('T'), 'Up', ''], ['Garage', K('G'), '', ''], ['Put the car back', K('R'), 'LB', ''], ['Horn', K('H'), 'Left stick, pressed', 'Left paddle'], ['Photo', K('F2'), '', ''], ['Replay', K('I'), '', ''], ['Pause', K('Esc'), 'Start', 'Options or Menu'], ['Full screen', K('F11'), '', ''], ['Next page of the menus', K('Q', 'E'), 'LB, RB', '']];
+          ['Map', K('M'), 'View', 'Share or View'], ['Phone', K('T'), 'Up', ''], ['Garage', K('G'), '', ''], ['Put the car back', K('R'), 'LB', ''], ['Horn', K('H'), 'Left stick, pressed', 'Left paddle'], ['Lights: by themselves, main beam, off', K('L'), '', ''], ['Indicate left, right', `${K('Z')} ${K('X')}`, '', ''], ['At a counter: what they have', K('B'), '', ''], ['Photo', K('F2'), '', ''], ['Replay', K('I'), '', ''], ['Pause', K('Esc'), 'Start', 'Options or Menu'], ['Full screen', K('F11'), '', ''], ['Next page of the menus', K('Q', 'E'), 'LB, RB', '']];
         body.insertAdjacentHTML('beforeend', `<table class="keys"><thead><tr><th></th><th>Keyboard</th><th>Controller</th><th>Steering wheel</th></tr></thead><tbody>${lines.map(([w, a, b, c]) => `<tr><th>${w}</th><td>${a}</td><td>${b}</td><td>${c}</td></tr>`).join('')}</tbody></table>`);
       }
     };
@@ -724,6 +724,12 @@ export class UIManager {
   }
 
   // (a story begun before it began in Peravoor, or not begun at all: they're waiting up there)
+  // what they have at a counter (world/Counter.js): [{ label, sub, off, fn }]
+  showCounter(title, sub, items, back) {
+    this.clear(); const { box } = card(this, 'counter', { eyebrow: title, title: sub, cls: 'brief counter' }), all = items.map((o) => { const b = h('button', 'menu-item', `<span>${o.label}</span><small>${o.sub}</small>`); b.type = 'button'; b.disabled = o.off; if (o.off) b.classList.add('off'); b.onclick = () => o.fn(); box.append(b); return b; });
+    const no = h('button', 'btn', items.length ? 'Nothing, thank you' : 'Go on'), row = h('div', 'row2'); no.type = 'button'; no.onclick = back; row.append(no); box.append(row); this._menuNav([...all.filter((b) => !b.disabled), no], back);
+  }
+
   showHills(go) { this._ask('The story', 'It starts in Peravoor', 'Babu and Leena are waiting up in the hills of Kannur, forty kilometres from here. Your cars and your money come along.', [['Take me there', go], ['Stay here for now', () => this.game.resume()]]); this.game.state.mode = 'brief'; }
   showNewStory(back) { this._ask('New story', 'From the beginning?', 'The story starts again in Peravoor, with the bank. Your cars, your money and everything you have found stay as they are.', [['Start again', () => this.game.newStory()], ['No, go back', back]]); }
   _ask(eyebrow, title, text, L) {

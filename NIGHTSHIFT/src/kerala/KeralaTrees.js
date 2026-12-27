@@ -520,13 +520,22 @@ export class KeralaTrees {
       const crown = thin(leaf.geometry, 6, 1.75); crown.translate(-c.x, -c.y, -c.z); { const k = 2.1 / Math.max(e.x, e.z); crown.scale(k, 2.3 / e.y, k); } crown.translate(0, 8.4, 0);
       const trunk = new THREE.CylinderGeometry(0.09, 0.19, 8.2, 7, 1).toNonIndexed().translate(0, 4.05, 0);
       this._addModel(KIND.rubber, [{ geometry: crown, material: bare }, { geometry: trunk, material: (wood || leaf).raw }]);
+      // (a clump of bamboo: a plume of small leaves round the upper half of every culm. Its painted leaves ran together into green blobs a little way off)
+      const plumes = [], culms = []; let sd = 777; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647), tuft = thin(leaf.geometry, 16, 1.25); tuft.translate(-c.x, -c.y, -c.z); { const k = 1 / Math.max(e.x, e.z); tuft.scale(k * 0.95, 2.1 / e.y, k * 0.95); }
+      for (let k = 0; k < 12; k++) {
+        const a = rnd() * 6.283, lean = 0.12 + rnd() * 0.3, h = 7 + rnd() * 4, put = (g) => g.rotateZ(-lean).rotateY(a).translate(Math.cos(a) * 0.3, 0, -Math.sin(a) * 0.3);
+        culms.push(put(new THREE.CylinderGeometry(0.03, 0.06, h, 6, 1, true).toNonIndexed().translate(0, h / 2, 0)));
+        plumes.push(put(tuft.clone().rotateY(rnd() * 6.283).translate(0, h * 0.72, 0)));
+      }
+      const blade = leaf.raw.clone(); blade.color.set(0.86, 1, 0.5); const cane = (wood || leaf).raw.clone(); cane.color.set(1.5, 1.6, 0.75);
+      this._addModel(KIND.bamboo, [{ geometry: mergeGeometries(plumes), material: blade }, { geometry: mergeGeometries(culms), material: cane }]);
     }
     const imp = this.imp = new TreeImpostors(this.U, this.density < 0.7 ? 128 : 256);
-    const rows = [KIND.palm, KIND.broad, KIND.banana, KIND.areca, KIND.bush, KIND.rubber].filter((k) => this.models[k]);
+    const rows = [KIND.palm, KIND.broad, KIND.banana, KIND.areca, KIND.bush, KIND.rubber, KIND.bamboo].filter((k) => this.models[k]);
     imp.bake(renderer, rows.map((k) => ({ key: k, parts: this.models[k].map((p) => ({ geometry: p.geometry, material: p.raw })) })));
     const far = imp.material('far'), mid = imp.material('mid'), warm = [];
     for (const [m, k] of [[mid, KIND.palm], [far, KIND.broad]]) { const t = new THREE.InstancedMesh(imp.geometry(k), m, 1); t.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3), 3); warm.push(t); }
-    for (const k of [KIND.bush, KIND.rubber]) if (this.models[k]) warm.push(...this._standIns(this.models[k]));
+    for (const k of [KIND.bush, KIND.rubber, KIND.bamboo]) if (this.models[k]) warm.push(...this._standIns(this.models[k]));
     const go = () => {
       this.loGeo = [imp.geometry(KIND.palm), imp.geometry(KIND.broad)]; this.loMat = far;
       for (const m of this.farMeshes || []) { m.geometry = this.loGeo[m.name === 'palmsFar' ? 0 : 1]; m.material = far; }

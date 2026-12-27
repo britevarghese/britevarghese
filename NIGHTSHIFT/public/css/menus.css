@@ -139,3 +139,14 @@ table.keys { width: 100%; border-collapse: collapse; } .keys th, .keys td { padd
 /* ---- talking */
 .talkp, .spoken, .story-obj, .talkp-choice, .story-title { font-family: var(--font); } .talkp { color: var(--bone); } .talkp-log { border-radius: 5px; background: rgba(13, 14, 12, 0.88); } .talkp-chip, .talkp-row input, .talkp-b { border: 0; border-radius: 5px; background: rgba(17, 18, 15, 0.9); color: var(--bone); } .talkp-chip { font-weight: 550; } .talkp-chip:hover, .talkp-chip:focus-visible, .talkp-chip.sel { background: var(--turmeric); color: var(--ink); } .talkp-b.on { background: var(--lacquer); } .talkp-trust i { background: var(--turmeric); } .talkp-choice { border: 0; border-radius: 6px; background: rgba(13, 14, 12, 0.94); }
 .phone-item small::first-letter, .phone-foot::first-letter { text-transform: uppercase; }
+.center-msg { font-size: 4rem; } .center-msg .sub { font-size: 1.5rem; font-weight: 500; letter-spacing: 0.01em; margin-top: 0.3rem; }
+.center-msg.small { font-size: 2.4rem; letter-spacing: 0; }
+/* to be read against a noon sky as well as at night: the money, the clock, where one is */
+.top-right .cash, .top-right .clock, .top-right .lvl, .district { text-shadow: 0 0 2px rgba(0, 0, 0, 0.85), 0 1px 3px rgba(0, 0, 0, 0.8), 0 0 12px rgba(0, 0, 0, 0.45); }
+.top-right .cash { font-size: 1.7rem; color: #8ff0a4; } .top-right .clock { font-size: 1.2rem; color: #f4efe3; } .top-right .lvl { font-size: 0.95rem; color: #f4efe3; }
+.top-right .xpbar { background: rgba(0, 0, 0, 0.4); } .district { font-size: 1.15rem; color: #f4efe3; }
+/* the indicators' arrows and the main beam's lamp, over the speed */
+.sigs { position: absolute; left: 0; right: 0; top: 23%; display: flex; justify-content: center; align-items: center; gap: 1.5rem; pointer-events: none; } .sigs i, .sigs b { opacity: 0; }
+.sigs i { width: 0; height: 0; border: 0.42rem solid transparent; } .sigs i.l { border-right: 0.62rem solid #37e07a; } .sigs i.r { border-left: 0.62rem solid #37e07a; } .sigs.l i.l, .sigs.r i.r { opacity: 1; }
+.sigs b { width: 0.75rem; height: 0.6rem; border-radius: 0.1rem 0.5rem 0.5rem 0.1rem; background: #4aa3ff; } .sigs.hb b { opacity: 1; }
+.counter .menu-item { width: 100%; margin: 0 0 0.35em; display: flex; align-items: baseline; justify-content: space-between; gap: 1em; } .counter .menu-item small { white-space: nowrap; margin: 0; } .counter .menu-item.off { opacity: 0.45; }

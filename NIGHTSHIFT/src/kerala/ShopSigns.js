@@ -176,7 +176,7 @@ export function deepFronts(m) {
 // floor at g0, its storey fh high: a front in each bay between pillars, its board over it, a step along the foot of it.
 // next(two): the next board's number. Into A: { p, n, u } (loose triangles). low: the lowest ground along it; list: gets where each shop's
 // middle is, which board it has (shopOf) and how wide it is, for its room
-export function addShops(A, e1, n1, e2, n2, bays, g0, fh, next, R, low = g0, list = null) {
+export function addShops(A, e1, n1, e2, n2, bays, g0, fh, next, R, low = g0, list = null, ground = null) {
   const L = Math.hypot(e2 - e1, n2 - n1) || 1, ox = -(n2 - n1) / L, oz = -(e2 - e1) / L, bw = L / bays, tx = -(e2 - e1) / L, tz = (n2 - n1) / L;
   const X0 = -e1, Z0 = n1, yb = g0 + fh * 0.755, y1 = g0 + fh * 0.998, paint = swatchUV(Math.floor(R() * 8)), step = swatchUV(8 + Math.floor(R() * 4));
   const vert = (a, y, d, nx, ny, nz, u, v) => { A.p.push3(X0 + tx * a + ox * d, y, Z0 + tz * a + oz * d); A.n.push3(nx * 127, ny * 127, nz * 127); A.u.push2(u, v); };
@@ -188,8 +188,11 @@ export function addShops(A, e1, n1, e2, n2, bays, g0, fh, next, R, low = g0, lis
   const pw = Math.min(0.13, bw * 0.05), hs = 0.14;
   box(0, L, Math.min(g0 - 0.3, low), g0 + hs, 0.34, step, true, false);   // (down to the ground where the street falls away)
   for (let b = 0; b <= bays; b++) box(Math.max(0, b * bw - pw), Math.min(L, b * bw + pw), g0 + hs, yb + 0.02, 0.13, paint, false, false);
+  // (where the hill comes up against the wall there's no shop, only plastered wall: they stood in the ground to their boards)
+  const sunk = (b) => !!ground && b < bays && ground((b + 0.5) / bays) > g0 + 0.7;
   for (let b = 0; b < bays;) {
-    const two = bays - b > 1 && bw < 4.4 && R() < 0.38, s = two ? 2 : 1, k = next(two), uv = boardUV(k, two), trade = FRONTS.indexOf(FRONT_OF[tradeOf(two ? k + ONE : k)]), shut = R() < 0.17;
+    if (sunk(b)) { const a0 = Math.max(0, b * bw - 0.02), a1 = Math.min(L, (b + 1) * bw + 0.02); face(a0, a1, g0, y1, 0.15, paint); end(a0, g0, y1, 0.15, -1, paint); end(a1, g0, y1, 0.15, 1, paint); flat(a0, a1, y1, 0.15, 1, paint); b++; continue; }
+    const two = bays - b > 1 && bw < 4.4 && !sunk(b + 1) && R() < 0.38, s = two ? 2 : 1, k = next(two), uv = boardUV(k, two), trade = FRONTS.indexOf(FRONT_OF[tradeOf(two ? k + ONE : k)]), shut = R() < 0.17;
     if (list) { const m = (b + s / 2) / bays; list.push([e1 + (e2 - e1) * m, n1 + (n2 - n1) * m, two ? k + ONE : k, s * bw, shut ? 1 : 0]); }
     const a0 = b * bw + 0.03, a1 = (b + s) * bw - 0.03, edge = [uv[0] + 0.002, uv[1] + 0.0012];
     face(a0, a1, yb, y1, 0.16, uv); end(a0, yb, y1, 0.16, -1, edge); end(a1, yb, y1, 0.16, 1, edge); flat(a0, a1, yb, 0.16, -1, edge); flat(a0, a1, y1, 0.16, 1, edge);
@@ -198,3 +201,34 @@ export function addShops(A, e1, n1, e2, n2, bays, g0, fh, next, R, low = g0, lis
   }
 }
 export { ONE, TWO };
+
+// The boards that stick out from the wall between two shops, to be read along the street: eight of them, a picture and a word on either side, on two
+// brackets from the wall. (They were blank squares of colour that hung in the air.) { geo: [8], mat }
+const BLADES = [['#0f7a3c', '#fff', 'cross', 'മെഡിക്കൽസ്', 'MEDICALS'], ['#f2c12e', '#8a1a1a', 'cup', 'ചായക്കട', 'TEA · SNACKS'], ['#1d4e9e', '#fff', 'phone', 'മൊബൈൽ', 'MOBILES'], ['#8a1a2a', '#f6dc8a', 'ring', 'ജ്വല്ലറി', '916 GOLD'],
+  ['#fff8ea', '#1f3a8a', 'page', 'ഫോട്ടോസ്റ്റാറ്റ്', 'XEROX · DTP'], ['#d8531e', '#fff', 'plate', 'ഹോട്ടൽ', 'MEALS READY'], ['#5a2a7a', '#fff', 'shirt', 'തയ്യൽക്കട', 'TAILORS'], ['#0f6f78', '#fff', 'loaf', 'ബേക്കറി', 'BAKERY']];
+let _blades = null;
+export function bladeSigns(small = false) {
+  if (_blades) return _blades; const N = small ? 128 : 256, cv = document.createElement('canvas'); cv.width = N * 4; cv.height = N * 2; const c = cv.getContext('2d'); c.scale(N / 256, N / 256);
+  BLADES.forEach(([bg, fg, pic, ml, en], i) => {
+    const x = (i % 4) * 256, y = (i >> 2) * 256, X = x + 128; c.fillStyle = '#3a3c40'; c.fillRect(x, y, 256, 256); c.fillStyle = bg; c.fillRect(x + 9, y + 9, 238, 238); c.strokeStyle = fg; c.globalAlpha = 0.55; c.lineWidth = 3; c.strokeRect(x + 17, y + 17, 222, 222); c.globalAlpha = 1;
+    c.fillStyle = fg; c.strokeStyle = fg; c.lineWidth = 9; c.lineCap = c.lineJoin = 'round'; const B = () => c.beginPath();
+    if (pic === 'cross') { c.fillRect(X - 14, y + 34, 28, 88); c.fillRect(X - 44, y + 64, 88, 28); }
+    else if (pic === 'cup') { B(); c.moveTo(X - 36, y + 62); c.lineTo(X + 30, y + 62); c.lineTo(X + 20, y + 118); c.lineTo(X - 26, y + 118); c.closePath(); c.fill(); B(); c.arc(X + 34, y + 84, 15, -1.4, 1.6); c.stroke(); c.lineWidth = 5; for (const k of [-16, 4]) { B(); c.moveTo(X + k, y + 52); c.quadraticCurveTo(X + k + 9, y + 43, X + k, y + 33); c.stroke(); } }
+    else if (pic === 'phone') { c.fillRect(X - 26, y + 32, 52, 92); c.fillStyle = bg; c.fillRect(X - 20, y + 42, 40, 64); B(); c.arc(X, y + 115, 4, 0, 7); c.fill(); }
+    else if (pic === 'ring') { B(); c.arc(X, y + 88, 32, 0, 7); c.stroke(); B(); c.moveTo(X - 16, y + 46); c.lineTo(X, y + 28); c.lineTo(X + 16, y + 46); c.lineTo(X, y + 60); c.closePath(); c.fill(); }
+    else if (pic === 'page') { c.lineWidth = 6; c.strokeRect(X - 32, y + 34, 64, 86); for (let k = 0; k < 4; k++) c.fillRect(X - 20, y + 50 + k * 16, k === 3 ? 24 : 40, 6); }
+    else if (pic === 'plate') { B(); c.arc(X, y + 78, 36, 0, 7); c.fill(); c.fillStyle = bg; B(); c.arc(X, y + 78, 25, 0, 7); c.fill(); c.fillStyle = fg; B(); c.arc(X, y + 78, 14, 0, 7); c.fill(); c.fillRect(X - 62, y + 40, 6, 78); c.fillRect(X + 56, y + 40, 6, 78); }
+    else if (pic === 'shirt') { B(); c.moveTo(X - 18, y + 36); c.lineTo(X + 18, y + 36); c.lineTo(X + 54, y + 60); c.lineTo(X + 38, y + 80); c.lineTo(X + 28, y + 73); c.lineTo(X + 28, y + 122); c.lineTo(X - 28, y + 122); c.lineTo(X - 28, y + 73); c.lineTo(X - 38, y + 80); c.lineTo(X - 54, y + 60); c.closePath(); c.fill(); }
+    else { B(); c.ellipse(X, y + 82, 54, 32, 0, 0, 7); c.fill(); c.strokeStyle = bg; c.lineWidth = 6; for (const k of [-24, 0, 24]) { B(); c.moveTo(X + k - 8, y + 66); c.lineTo(X + k + 8, y + 96); c.stroke(); } }
+    c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'bold 42px "Nirmala UI","Noto Sans Malayalam",Kartika,Arial,sans-serif'; c.fillText(ml, X, y + 164, 206); c.font = 'bold 28px Arial'; c.fillText(en, X, y + 210, 206);
+    c.fillStyle = 'rgba(40,30,20,0.12)'; for (let k = 0; k < 5; k++) c.fillRect(x + 20 + ((k * 97 + i * 31) % 210), y + 12, 2 + k % 3, 90 + ((k * 53) % 130));
+  });
+  const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+  const geo = BLADES.map((_, i) => {
+    const P = [], T = [], M = [], u0 = (i % 4) / 4, v0 = 1 - ((i >> 2) + 1) / 2, put = (g, cell) => { g = g.toNonIndexed(); const uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) { T.push(u0 + (cell ? uv.getX(k) : 0.015) * 0.25, v0 + (cell ? uv.getY(k) : 0.5) * 0.5); } P.push(...g.attributes.position.array); M.push(...g.attributes.normal.array); };
+    put(new THREE.BoxGeometry(0.1, 0.8, 0.8).translate(0, 0, 0.6), false); for (const s of [1, -1]) put(new THREE.PlaneGeometry(0.8, 0.8).rotateY(s * Math.PI / 2).translate(s * 0.0515, 0, 0.6), true);
+    for (const y of [0.27, -0.27]) put(new THREE.BoxGeometry(0.035, 0.035, 0.3).translate(0, y, 0.1), false); put(new THREE.BoxGeometry(0.09, 0.72, 0.02).translate(0, 0, 0.01), false);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(M, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); return g;
+  });
+  return (_blades = { geo, mat: new THREE.MeshStandardMaterial({ name: 'klBlades', map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.5, envMapIntensity: 0.4 }) });
+}

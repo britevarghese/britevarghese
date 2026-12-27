@@ -4,7 +4,7 @@
 // Coordinates: x = -east, z = north (metres) from Marine Drive, Kochi.
 import { PlaceFronts } from './Places.js';
 import { opens } from '../world/Doorway.js';
-import { shopTextures, deepFronts } from './ShopSigns.js';
+import { shopTextures, deepFronts, bladeSigns } from './ShopSigns.js';
 import { nearTo } from '../core/Near.js';
 import * as THREE from 'three';
 import { IS_MOBILE } from '../core/QualityManager.js';
@@ -181,6 +181,7 @@ export class KeralaWorld {
     // (Kerala's walls carry each building's own shade of its paint: KeralaTile._buildings)
     for (let i = KERALA_FACADE; i < (M.facades?.length || 0); i++) M.facades[i].vertexColors = true;
     { const t = shopTextures((preset?.textureSize || 0) <= 256); M.klBoards = new THREE.MeshStandardMaterial({ name: 'klBoards', map: t.map, emissiveMap: t.glow, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.55, envMapIntensity: 0.4 }); }
+    { const S = bladeSigns((preset?.textureSize || 0) <= 256); M.klBlades = S.mat; this.signGeo = Object.fromEntries(S.geo.map((g, i) => ['sign' + i, g])); }
     M.klPole = new THREE.MeshLambertMaterial({ name: 'klPole', color: 0x9a968c });
     M.klWire = new THREE.LineBasicMaterial({ name: 'klWire', color: 0x1a1a1a, transparent: true, opacity: 0.75, depthWrite: false });   // (not in the depth the ambient occlusion reads: a hair-line has no surface)
     this.poleGeo = poleGeometry();
@@ -222,7 +223,8 @@ export class KeralaWorld {
     this.trees.warm = (list) => this._warmList(list);
     this.teaBushes = new KeralaTea(scene);
     this.nearProps = new NearProps(scene);
-    this.nearProps.setup({ ac: this.acGeo, pipe: this.pipeGeo, balc: this.balconyGeo, awning: this.awningGeo, sign: this.signGeo, crate: this.crateGeo, chair: this.chairGeo, scooter: this.scooterGeo, ...this.porchGeo }, M.klStop, !!(preset?.shadows && preset.shadows !== 'off'));
+    this.nearProps.setup({ ac: this.acGeo, pipe: this.pipeGeo, balc: this.balconyGeo, awning: this.awningGeo, crate: this.crateGeo, chair: this.chairGeo, scooter: this.scooterGeo, ...this.porchGeo }, M.klStop, !!(preset?.shadows && preset.shadows !== 'off'));
+    this.nearProps.setup(this.signGeo, M.klBlades, !!(preset?.shadows && preset.shadows !== 'off'));
     this.grassField = new GrassField(this, scene, preset, opts.look || null);
     this.queue = [];
   }
@@ -937,7 +939,7 @@ export class KeralaWorld {
     return [
       `env · tiles ${tiles}  detail ${this.detailOff ? 'OFF' : 'on'}  wet ${(this.wet || 0).toFixed(2)}  night ${(this.night || 0).toFixed(2)}  rain ${(env.rain || 0).toFixed(2)}`,
       `env · kerbs ${((n['kerbs tris'] || 0) / 1000).toFixed(0)}k tris  walls ${((n['compound tris'] || 0) / 1000).toFixed(0)}k  ao ${((n['ao tris'] || 0) / 1000).toFixed(0)}k  breakers ${n.bumps || 0}  zebras ${n.zebras || 0}  colliders ${n.colliders || 0}`,
-      `env · ac ${n.ac || 0}  awnings ${n.awning || 0}  signs ${n.sign || 0}  scooters ${n.scooter || 0}  gates ${n.gate || 0}  lamps ${n.lampHeads || 0}  transformers ${n.transformers || 0}`,
+      `env · ac ${n.ac || 0}  awnings ${n.awning || 0}  signs ${[0, 1, 2, 3, 4, 5, 6, 7].reduce((q, i) => q + (n['sign' + i] || 0), 0)}  scooters ${n.scooter || 0}  gates ${n.gate || 0}  lamps ${n.lampHeads || 0}  transformers ${n.transformers || 0}`,
       `env · near plants: palm ${tr[0] || 0} broad ${tr[1] || 0} banana ${tr[2] || 0} bush ${tr[3] || 0} areca ${tr[4] || 0} rubber ${tr[5] || 0} bamboo ${tr[6] || 0} grass ${tr[7] || 0}  smoothed pts ${smooth}`,
     ];
   }
@@ -1181,12 +1183,6 @@ function detailGeometries() {
   k.add(new THREE.BoxGeometry(1, 0.03, 1.35).rotateX(0.22).translate(0, 0, 0.66), 0xffffff);
   k.add(new THREE.BoxGeometry(1, 0.22, 0.02).translate(0, -0.25, 1.32), 0xdddddd);
   const awningGeo = k.done();
-  // projecting signboard on a bracket, lit-box style: coloured panel with a pale inner face
-  k = kit();
-  k.add(new THREE.BoxGeometry(0.05, 0.05, 0.4).translate(0, 0.42, 0.2), 0x4a4a4a);
-  k.add(new THREE.BoxGeometry(0.12, 0.75, 0.9).translate(0, 0, 0.75), 0xffffff);
-  for (const x of [-0.065, 0.065]) k.add(new THREE.BoxGeometry(0.01, 0.42, 0.66).translate(x, 0, 0.75), 0xf4ecd8);
-  const signGeo = k.done();
   // stack of produce crates (bananas / vegetables) out front
   k = kit();
   for (const [x, y, c] of [[-0.3, 0, 0x8a6a3a], [0.3, 0, 0x2a7a3a], [0, 0.32, 0x9a4a2a]]) { k.add(new THREE.BoxGeometry(0.55, 0.3, 0.4).translate(x, y + 0.15, 0), c); k.add(new THREE.BoxGeometry(0.5, 0.08, 0.36).translate(x, y + 0.31, 0), [0xd8c040, 0x5a9a3a, 0xc85a2a][(x > 0) + (y > 0) * 2] ?? 0xd8c040); }
@@ -1209,7 +1205,7 @@ function detailGeometries() {
   k.add(new THREE.BoxGeometry(0.62, 0.04, 0.04).translate(0, 0.92, 0.46), 0x2a2a2a);     // handlebar
   k.add(new THREE.BoxGeometry(0.18, 0.12, 0.08).translate(0, 0.86, 0.56), 0xe8e8e0);     // headlamp cowl
   const scooterGeo = k.done();
-  return { porchGeo: porchGeometries(kit), acGeo, pipeGeo, balconyGeo, awningGeo, signGeo, crateGeo, chairGeo, scooterGeo };
+  return { porchGeo: porchGeometries(kit), acGeo, pipeGeo, balconyGeo, awningGeo, crateGeo, chairGeo, scooterGeo };
 }
 
 const SCOOTER_PAL = [0xe8e8e8, 0x1a1a1a, 0x8a1a1a, 0x2a3a6a, 0x9a9a9a, 0x5a6a5a, 0xc8a020];

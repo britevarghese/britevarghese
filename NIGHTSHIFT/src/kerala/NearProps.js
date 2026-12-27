@@ -5,7 +5,7 @@
 // thousand doors were drawn for the thirty to be seen.
 import * as THREE from 'three';
 
-export const NEAR = { ac: 170, pipe: 130, balc: 330, post: 260, gate: 230, gate2: 230, awning: 260, sign: 260, crate: 110, chair: 110, scooter: 60, door: 240, slab: 330, flat: 330, tiled: 330 };
+export const NEAR = { ac: 170, pipe: 130, balc: 330, post: 260, gate: 230, gate2: 230, awning: 260, sign0: 200, sign1: 200, sign2: 200, sign3: 200, sign4: 200, sign5: 200, sign6: 200, sign7: 200, crate: 110, chair: 110, scooter: 60, door: 240, slab: 330, flat: 330, tiled: 330 };
 const STEP = 12;   // metres the camera goes before they're picked out again
 
 export class NearProps {

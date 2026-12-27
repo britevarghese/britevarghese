@@ -327,7 +327,7 @@ export class Phone {
     g.audio?.playEvent?.('checkpoint');
     const veil = this.veil; this.veil = null;
     veil?.classList.remove('in'); setTimeout(() => veil?.remove(), 900);
-    if (!T.back && !T.o.done) g.hud?.message?.(o.name.toUpperCase(), r?.name ? `${r.name}` : 'welcome', 3);
+    if (!T.back && !T.o.done) g.hud?.message?.(o.name, r?.name ? `${r.name}` : 'welcome', 3);
     T.done?.(!T.back);
   }
 }

@@ -330,6 +330,7 @@ export class Materials {
     const lit = Math.max(0, night);
     for (const m of this.facades) m.emissiveIntensity = 0.012 + lit * 0.8;
     if (this.klBoards) this.klBoards.emissiveIntensity = lit * 0.5;
+    if (this.klBlades) this.klBlades.emissiveIntensity = lit * 0.75;
     for (const m of this.facadesFar) m.emissiveIntensity = 0.012 + lit * 0.8;
     this.storefront.emissiveIntensity = 0.03 + lit * 0.6;
     this.neon.color.setScalar(0.35 + night * 1.6);

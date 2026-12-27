@@ -83,11 +83,37 @@ export class Manners {
     this.talk.write(dt); this._gather(dt);
     for (let i = this.rings.length - 1; i >= 0; i--) if (!this._ring(this.rings[i], dt)) { const r = this.rings[i]; for (const p of [...r.m]) this.free(p); this.rings.splice(i, 1); }
     this._pass(dt);
+    this._clear(dt);
     this._alone(dt);
     this._you(dt);
     this._help(dt);
     // where everyone's eyes are, in the end
     for (const p of N) if (p.human) { const e = p.eyes; if (e) p.human.lookAt(e.x, e.y, e.z); else p.human.lookAt(null); }
+  }
+
+  // Nobody in anybody else, nor in a wall: whoever is nearer than two people can be steps aside, each half of it, no faster than one does; whoever's path cuts
+  // a house's corner or a gatepost goes round it. (Those on their way over the road, up to a door, running or fighting keep their line: the other makes room)
+  _clear(dt) {
+    const N = this.near, P = this.P, free = (p) => !p.stand?.sit && !p.flee && !p.fight && !p.board && !p.crossing && !p.walkTo && !p.ledBy && p.fy === undefined, most = 0.9 * dt;
+    for (let i = 0; i < N.length; i++) {
+      const p = N[i]; if (p.d > 48 || p.fy !== undefined) continue; const a = free(p);
+      for (let j = i + 1; j < N.length; j++) {
+        const q = N[j]; if (q.fy !== undefined || p.mate === q || q.mate === p || Math.abs(q.x - p.x) > 0.42 || Math.abs(q.z - p.z) > 0.42) continue; const b = free(q); if (!a && !b) continue;
+        let dx = q.x - p.x, dz = q.z - p.z, d = hyp(dx, dz), over = 0.42 - d; if (over <= 0 || (p.stand?.sit && q.stand?.sit)) continue;
+        if (d < 0.03) { dx = Math.cos(p.yaw || 0); dz = -Math.sin(p.yaw || 0); d = 1; }   // (in the very same place: one to the left, one to the right)
+        const k = Math.min(most, over * (a && b ? 0.5 : 1)) / d; dx *= k; dz *= k;
+        if (a && this._room(p.x - dx * 4, p.z - dz * 4, 0.2)) { p.ox = (p.ox || 0) - dx; p.oz = (p.oz || 0) - dz; }
+        if (b && this._room(q.x + dx * 4, q.z + dz * 4, 0.2)) { q.ox = (q.ox || 0) + dx; q.oz = (q.oz || 0) + dz; }
+      }
+      // (a third of them each time)
+      if (!a || !P.collision || (i + (this._ck | 0)) % 3 || p.stand) continue; const cq = this._cq || (this._cq = []), y = P._py(p);
+      for (const c of P.collision.query(p.x - 0.3, p.z - 0.3, p.x + 0.3, p.z + 0.3, cq)) {
+        if (c.off || c.broken || c.kind === 'none' || (c.h ?? 99) < y + 0.5 || (c.y0 ?? -1e9) > y + 1.6) continue;
+        const dx = p.x - c.cx, dz = p.z - c.cz, lx = dx * c.cos - dz * c.sin, lz = dx * c.sin + dz * c.cos, ex = c.hx + 0.2 - Math.abs(lx), ez = c.hz + 0.2 - Math.abs(lz); if (ex <= 0 || ez <= 0) continue;
+        const m = Math.min(ex, ez, 1.4 * dt * 3), ux = ex < ez ? Math.sign(lx) || 1 : 0, uz = ex < ez ? 0 : Math.sign(lz) || 1; p.ox = (p.ox || 0) + (ux * c.cos + uz * c.sin) * m; p.oz = (p.oz || 0) + (-ux * c.sin + uz * c.cos) * m;
+      }
+    }
+    this._ck = ((this._ck | 0) + 1) % 3;
   }
 
   // ---------------------------------------------------------------------------------- talking in a ring

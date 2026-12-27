@@ -1021,7 +1021,7 @@ export class Story {
         if (st.type !== 'race' && !s.moving) {
           if (dStart < (st.type === 'ram' ? 90 : st.type === 'escort' ? 45 : 70)) {
             s.moving = true;
-            if (st.type === 'ram') g.hud.message('HE SPOTTED YOU', '', 1.4, true);
+            if (st.type === 'ram') g.hud.message('He spotted you', '', 1.4, true);
             if (st.type === 'escort' && st.heat) g.police.startPursuit(st.heat, 'convoy');
           } else this._meter(st.waitText || (st.type === 'tail' ? 'GET CLOSE TO THE VAN' : st.type === 'escort' ? 'MEET THE CONVOY' : 'FIND THE TARGET'), 0, false);
         }
@@ -1062,7 +1062,7 @@ export class Story {
           if (atEnd) { this._next(); return; }
         } else if (st.type === 'ram') {
           this._meter(`DAMAGE ${s.hits}/${st.hits}`, s.hits / st.hits, false);
-          if (s.hits >= st.hits && !s.stopped) { s.stopped = true; g.hud.message('TARGET DOWN', '', 1.6, true); s.doneT = 1.2; }
+          if (s.hits >= st.hits && !s.stopped) { s.stopped = true; g.hud.message('Target down', '', 1.6, true); s.doneT = 1.2; }
           if (s.stopped) { s.doneT -= dt; if (s.doneT <= 0) { this._next(); return; } }
           else if (atEnd) { this.fail('It got away.'); return; }
           else if (d > 420) { this.fail('It got away.'); return; }
@@ -1190,7 +1190,7 @@ export class Story {
       this._cleanup(true);
       g.save.addCash(pay, 'job');
       g.progress?.addXp(Math.round(pay / 12), 'job');
-      g.hud.message('JOB COMPLETE', `${m.title} · ${formatMoney(pay)}`, 3.5);
+      g.hud.message('Job complete', `${m.title} · ${formatMoney(pay)}`, 3.5);
       g.audio.playEvent('checkpoint');
       g.empire.jobDone(m, true);
       bus.emit('job:pass', { kind: m.job.kind, pay });
@@ -1204,11 +1204,11 @@ export class Story {
     if (r.cash) g.save.addCash(Math.round(r.cash * (g.progress?.rewardMult || 1)), 'story');
     if (r.xp) g.progress?.addXp(r.xp, 'story');
     g.save.save();
-    g.hud.message('MISSION PASSED', `${m.title.toUpperCase()} · ${formatMoney(r.cash || 0)} · +${(r.xp || 0).toLocaleString()} XP`, 4.5);
+    g.hud.message('Mission passed', `${m.title} · ${formatMoney(r.cash || 0)} · +${(r.xp || 0).toLocaleString()} XP`, 4.5);
     g.audio.playEvent('raceFinish');
     if (outro.length && !said) this._say(outro.map(([w, t]) => [w, t, !this._here(w)]), true);
     if (m.after) this._say(this._told(m.after), true);
-    if (m.chapterEnd) { const nc = STORY_CHAPTERS.find((c) => c.id === m.chapterEnd + 1); setTimeout(() => g.hud.message(`CHAPTER ${m.chapterEnd} COMPLETE`, nc ? `NEXT: ${nc.name.toUpperCase()}` : '', 4), 5000); }
+    if (m.chapterEnd) { const nc = STORY_CHAPTERS.find((c) => c.id === m.chapterEnd + 1); setTimeout(() => g.hud.message(`Chapter ${m.chapterEnd} complete`, nc ? `Next: ${nc.name}` : '', 4), 5000); }
     if (m.finale) setTimeout(() => g.ui.toast(`STORY COMPLETE — ${g.world.kerala ? 'Kannur' : 'Port Halvern'} is yours. The city is still open for business.`, 'cash', 8), 4800);
     else { const nx = STORY.find((x) => !this.done[x.id] && (x.requires || []).every((q) => this.done[q])); if (nx) setTimeout(() => g.ui.toast(`New mission from ${CAST[nx.giver].name}: ${nx.title} (see the minimap)`, '', 6), 4800); }
     bus.emit('story:pass', { id: m.id });
@@ -1217,9 +1217,9 @@ export class Story {
   fail(reason) {
     const g = this.game, m = this.active?.m;
     if (!m) return;
-    if (m.job) { this._cleanup(true); g.hud.message('JOB FAILED', reason, 3.5); g.audio.playEvent('busted'); g.empire.jobDone(m, false); return; }
+    if (m.job) { this._cleanup(true); g.hud.message('Job failed', reason, 3.5); g.audio.playEvent('busted'); g.empire.jobDone(m, false); return; }
     this._cleanup(false);
-    g.hud.message('MISSION FAILED', reason, 4);
+    g.hud.message('Mission failed', reason, 4);
     g.audio.playEvent('busted');
     this.lastFailed = m;
     setTimeout(() => { if (g.state.mode === 'drive' && !this.active) g.ui.showStoryFail(m, reason); }, reason === 'BUSTED' || reason === 'WASTED' ? 5200 : 2200);   // (after the 4.5 s on the ground or in custody)
@@ -1244,7 +1244,7 @@ export class Story {
     const g = this.game, m = this.active?.m;
     if (!m?.job) return;
     this._cleanup(true);
-    g.hud.message('JOB ENDED', reason, 2.5);
+    g.hud.message('Job ended', reason, 2.5);
     g.empire.jobDone(m, false);
   }
 

@@ -56,8 +56,8 @@ function sign(lines, color) {
   x.fillStyle = 'rgba(8,10,14,0.82)'; x.fillRect(0, 0, 512, 160);
   x.fillStyle = color; x.fillRect(0, 0, 512, 10);
   x.textAlign = 'center';
-  x.fillStyle = color; x.font = '700 44px Segoe UI, Arial'; x.fillText(lines[0], 256, 68);
-  x.fillStyle = '#fff'; x.font = '600 36px Segoe UI, Arial'; x.fillText(lines[1] || '', 256, 122);
+  x.fillStyle = color; x.font = '700 44px Segoe UI, Arial'; x.fillText(lines[0], 256, 68, 476);
+  x.fillStyle = '#fff'; x.font = '600 36px Segoe UI, Arial'; x.fillText(lines[1] || '', 256, 122, 476);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false, toneMapped: false }));
   s.scale.set(3.6, 1.125, 1);
@@ -114,7 +114,7 @@ export class Empire {
     m.signKey = key;
     if (m.sign) { m.grp.remove(m.sign); m.sign.material.map.dispose(); m.sign.material.dispose(); }
     const color = m.isJob ? it.color : own ? '#37e2ff' : '#3dff9a';
-    m.sign = sign(m.isJob ? [it.label, it.name] : own ? [it.name, it.kind === 'safehouse' ? 'SAFEHOUSE' : 'YOUR BUSINESS'] : ['FOR SALE', `${it.name} · ${formatMoney(it.price)}`], color);
+    m.sign = sign(m.isJob ? [it.label, it.name] : own ? [it.name, it.kind === 'safehouse' ? 'SAFEHOUSE' : 'YOUR BUSINESS'] : [`FOR SALE · ${formatMoney(it.price)}`, it.name], color);
     m.sign.position.y = 3.2;
     m.grp.add(m.sign);
     const c = new THREE.Color(m.isJob ? it.color : own ? COL.owned : COL.sale);
@@ -183,7 +183,7 @@ export class Empire {
     this.data.owned[id] = { at: Date.now() };
     g.save.addCash(0, 'property');
     g.save.save();
-    g.hud.message('PROPERTY PURCHASED', `${p.name.toUpperCase()} · ${formatMoney(p.price)}`, 4);
+    g.hud.message('Property purchased', `${p.name} · ${formatMoney(p.price)}`, 4);
     g.audio?.playEvent('purchase');
     g.ui.toast(p.kind === 'safehouse' ? `${p.name} is yours. You'll wake up here after a bust; rest here to save.` : `${p.name} is yours: ${formatMoney(p.income)} lands in your account every ${INCOME_PERIOD / 60} minutes.${p.boost ? ` ${p.blurb.split('. ').pop()}` : ''}`, 'cash', 7);
     bus.emit('empire:buy', { id });
@@ -195,7 +195,7 @@ export class Empire {
     if (env.mode === 'cycle') env.hour = (env.hour + 6) % 24;
     g.player.state.damage = 0; g.player.renderer.repair?.();
     g.save.save();
-    g.hud.message('GAME SAVED', `${p.name.toUpperCase()} · RESTED 6 HOURS`, 3);
+    g.hud.message('Game saved', `${p.name} · rested 6 hours`, 3);
   }
 
   // respawn point after a bust: the nearest safehouse you own
@@ -267,7 +267,7 @@ export class Empire {
       m.pay = (story) => Math.round(Math.max(3000, car.price * 0.09 * (1 - (story.active?.vehicle?.state.damage || 0))) * this.boost('export'));
     }
     g.story.start(m);
-    if (kind !== 'export' || !this.streak) g.hud.message(job.label, kind === 'taxi' && this.streak ? `FARE ${this.streak + 1}` : '', 2);
+    if (kind !== 'export' || !this.streak) g.hud.message(job.label, kind === 'taxi' && this.streak ? `Fare ${this.streak + 1}` : '', 2);
     return m;
   }
 

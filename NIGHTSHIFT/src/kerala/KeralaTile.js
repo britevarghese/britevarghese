@@ -3885,7 +3885,7 @@ export class KeralaTile {
     const byMat = new Map(), roofsTile = [], roofsFlat = [], tanks = [], bulbs = { p: [], c: [] };
     // (the sunshades: 7 numbers each, in 250 m chunks - their meshes are made when the camera comes near: see ledgeGeometry)
     const ledges = Array.from({ length: 64 }, () => new Floats());
-    const D = { props: { ac: [], pipe: [], balc: [], post: [], gate: [], gate2: [], awning: [], sign: [], crate: [], chair: [], scooter: [] }, tint: { post: [], gate: [], gate2: [], awning: [], scooter: [], sign: [] }, walls: [], ao: [] };
+    const D = { props: { ac: [], pipe: [], balc: [], post: [], gate: [], gate2: [], awning: [], sign0: [], sign1: [], sign2: [], sign3: [], sign4: [], sign5: [], sign6: [], sign7: [], crate: [], chair: [], scooter: [] }, tint: { post: [], gate: [], gate2: [], awning: [], scooter: [] }, walls: [], ao: [] };
     D.boards = Array.from({ length: 16 }, () => ({ p: new Floats(), n: new Floats(), u: new Floats() })); D.nb = [Math.abs(this.tx * 41 + this.tz * 67), Math.abs(this.tx * 23 + this.tz * 31)];
     D.porch = Array.from({ length: 16 }, () => ({ door: new Floats(), slab: new Floats(), flat: new Floats(), tiled: new Floats() }));
     for (let c = 0; c < 16; c++) { D.walls.push({ p: new Floats(), c: new Floats() }); D.ao.push({ p: new Floats(), c: new Floats() }); }
@@ -4299,7 +4299,7 @@ export class KeralaTile {
       const list = B.box?.bld ? (B.box.bld.shops = []) : null;
       for (const [i, L] of edges) if (L > 2.2 && bays[i] && street[i]) { const [e1, n1] = ring[i], [e2, n2] = ring[(i + 1) % n]; for (let a = 0, k = Math.max(1, Math.round(L / 7)); a < k; a++) { const f = (a + 0.5) / k; layPorch(this, { e: e1 + (e2 - e1) * f, n: n1 + (n2 - n1) * f, ue: (e2 - e1) / L, un: (n2 - n1) / L, hw: L / k / 2, d: 1.6, y: -1e9, sw: 0, sl: 0, slope: 0, rise: 0, way: 4.5, wide: L / k / 2 }); } }   // (room to walk up to it)
       for (const [i, L] of edges) {
-        if (L > 2.2 && bays[i] && street[i]) addShops(D.boards[C0], ...ring[i], ...ring[(i + 1) % n], bays[i], g0, floorH, next, R, Math.min(hs[i], hs[(i + 1) % n]) - 0.15, list);
+        if (L > 2.2 && bays[i] && street[i]) addShops(D.boards[C0], ...ring[i], ...ring[(i + 1) % n], bays[i], g0, floorH, next, R, Math.min(hs[i], hs[(i + 1) % n]) - 0.15, list, (t) => { const [e1, n1] = ring[i], [e2, n2] = ring[(i + 1) % n]; return this.heightAt(e1 + (e2 - e1) * t + (n2 - n1) / L * 0.8, n1 + (n2 - n1) * t - (e2 - e1) / L * 0.8); });
       }
     }
     // shopfronts on the sides facing a road: a sloping awning per bay, a projecting sign, and the clutter out
@@ -4321,7 +4321,7 @@ export class KeralaTile {
             const tr = rnd(); if (front < yb + 0.15) { place(D.props.awning, i, t, yb + 2.2, 0, bw * 0.96); D.tint.awning.push(tr); }
           }
         }
-        if (b > 0 && floors >= 2 && rnd() < 0.3) { place(D.props.sign, i, b / nbays, yb + 3.5, 0); D.tint.sign.push(rnd()); }
+        if (b > 0 && floors >= 2 && rnd() < 0.3 && this.heightAt(e1 + (e2 - e1) * b / nbays + un, n1 + (n2 - n1) * b / nbays - ue) < yb + 0.7) place(D.props['sign' + Math.floor(rnd() * 8)], i, b / nbays, yb + 3.55, 0);
         const r = rnd();
         const fe = e1 + (e2 - e1) * t + un * 1.2, fn = n1 + (n2 - n1) * t - ue * 1.2;
         if (r < 0.4 && this.onRoad(fe, fn, 0.4, -1, 9)) continue;
@@ -4446,7 +4446,7 @@ export class KeralaTile {
 
   *_detailMeshes(D, M, opts) {
     const out = [], cc = (c) => [(c % 4) * 500 + 250, Math.floor(c / 4) * 500 + 250];
-    const geo = { ac: opts.acGeo, pipe: opts.pipeGeo, balc: opts.balconyGeo, post: opts.porchGeo?.post, gate: opts.porchGeo?.gate, gate2: opts.porchGeo?.gate2, awning: opts.awningGeo, sign: opts.signGeo, crate: opts.crateGeo, chair: opts.chairGeo, scooter: opts.scooterGeo };
+    const geo = { ac: opts.acGeo, pipe: opts.pipeGeo, balc: opts.balconyGeo, post: opts.porchGeo?.post, gate: opts.porchGeo?.gate, gate2: opts.porchGeo?.gate2, awning: opts.awningGeo, ...opts.signGeo, crate: opts.crateGeo, chair: opts.chairGeo, scooter: opts.scooterGeo };
     // awnings in faded tarpaulin blues, greens, reds and tin; scooters in the usual paints
     const GATE = [0x2a4a6a, 0x1c1e22, 0x24503a, 0x5a2420, 0x8a8e92, 0x4a3626, 0xd0d0cc, 0x1f3a8a, 0x3a3e44];
     const PAL = { post: [0xffffff, 0xf4ead0, 0xe8e0d0, 0xf0d8b8, 0xd8dde0, 0xc89a80], gate: GATE, gate2: GATE, awning: [0x2d5f8a, 0x2f7a4a, 0x9a3a2a, 0x8a8e94, 0xc89a2a, 0x3a4a9a, 0x8a8e94], scooter: [0xe8e8e8, 0x1a1a1a, 0x8a1a1a, 0x2a3a6a, 0x9a9a9a, 0x5a6a5a], sign: [0xc81e1e, 0x1e5ac8, 0xe8c020, 0x1e8a3a, 0xe8e8e8, 0xd85a1a] };

@@ -766,6 +766,14 @@ export class VehicleRenderer {
    * markers were guesses on models without a named steering wheel (eyes inside the dash or behind the
    * seats); this works for any closed car. Bikes and open cars keep their marker.
    */
+  // indicators (signal: 1 left, -1 right, 2 both): an amber lamp at the corners on that side, 1.4 times a second; off by itself when the turn's made
+  _signals(dt, s, facing, dist) {
+    if (!this.ind) { const map = radialGlow('rgba(255,190,60,1)', 'rgba(255,130,0,0.35)'); this.ind = []; for (const [L, e] of [[this.headFlares, 1], [this.tailFlares, -1]]) for (const f of L) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: 0xffa020, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })), x = f.position.x; m.position.copy(f.position); m.position.x = Math.abs(x) < 0.12 ? 0 : x * 1.1; m.userData = { side: Math.sign(x) || 1, end: e }; m.visible = false; this.body.add(m); this.ind.push(m); if (Math.abs(x) < 0.12) { m.position.x = 0.17; const n = m.clone(); n.material = m.material.clone(); n.position.x = -0.17; n.userData = { side: -1, end: e }; this.body.add(n); this.ind.push(n); } } }
+    this.signalT = (this.signalT || 0) + dt; let d = s.yaw - (this.signalYaw ?? s.yaw); while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
+    if (this.signal !== 2 && ((Math.abs(d) > 0.9 && Math.abs(s.wheelSteer || 0) < 0.06) || this.signalT > 40)) this.signal = 0;
+    this.signalOn = !!this.signal && this.signalT % 0.72 < 0.38; const z = clamp(0.22 + dist * 0.016, 0.22, 1.3);
+    for (const m of this.ind) { const k = clamp((m.userData.end * facing + 0.35) / 0.6, 0, 1); m.visible = this.signalOn && (this.signal === 2 || m.userData.side === this.signal) && k > 0.02; if (m.visible) { m.material.opacity = k; m.scale.setScalar(z); } }
+  }
   // the road under its wheels, in the body's own frame
   _road() {
     let y = this._box.min.y; const inv = new THREE.Matrix4().copy(this.body.matrixWorld).invert(), p = new THREE.Vector3();
@@ -1060,12 +1068,13 @@ export class VehicleRenderer {
     const night = env?.night ?? 1;
     this.night = night;
     if (this.plates) plateLamp(night > 0.35 ? 1 : 0);
-    const hOn = night > 0.35 || (env?.rain > 0.5);
+    // (the driver's own choice, if they've made one: lampMode 'high' or 'off')
+    const high = this.lampMode === 'high', hOn = high || (this.lampMode !== 'off' && (night > 0.35 || (env?.rain > 0.5)));
     const braking = s.brake > 0.1 && Math.abs(s.speed) > 0.5;
     this.brake = lerp(this.brake, braking ? 1 : 0, 0.4);
     const m = this.mats;
     // other drivers' lamp lenses glow less than the player's own (oncoming glare)
-    for (let i = 0; i < this.headMats.length; i++) this.headMats[i].emissiveIntensity = hOn ? (this.opts.headlights ? 3.2 : 1.8) : this.lampDay;
+    for (let i = 0; i < this.headMats.length; i++) this.headMats[i].emissiveIntensity = hOn ? (this.opts.headlights ? 3.2 : 1.8) * (high ? 1.7 : 1) : this.lampDay;
     for (let i = 0; i < this.tailMats.length; i++) this.tailMats[i].emissiveIntensity = (hOn ? 1.4 : 0.04) + this.brake * (hOn ? 4 : 1.6);
     // lamp flares: only when the lamp faces the viewer, sized by distance (no giant blobs up close)
     let facing = 1, dist = 20;
@@ -1106,8 +1115,10 @@ export class VehicleRenderer {
       // on/off by intensity, never by visibility (a changing light count recompiles every shader)
       const on = hOn && !this.lightsBroken[this.spots.length === 1 ? 0 : i];
       sp.userData.base ??= sp.intensity;
-      sp.intensity = on ? sp.userData.base * glare : 0;
+      sp.intensity = on ? sp.userData.base * glare * (high ? 1.6 : 1) : 0;
+      if (high !== !!sp.userData.high) { const u = sp.userData; u.dist ??= sp.distance; u.ty ??= sp.target.position.y; u.high = high; sp.distance = u.dist * (high ? 1.8 : 1); sp.target.position.y = u.ty + (high ? 1.1 : 0); }   // (main beam: further, and up)
     }
+    if (this.signal || this.signalOn) this._signals(dt, s, facing, dist);
     // nitro flames
     this.nitro = lerp(this.nitro, s.nitroActive ? 1 : 0, 0.3);
     for (const f of this.flames) {

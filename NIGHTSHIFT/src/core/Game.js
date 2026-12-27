@@ -46,6 +46,7 @@ import { RaceManager } from '../races/RaceManager.js';
 import { StreetRivals } from '../races/StreetRivals.js';
 import { OnFoot } from '../player/OnFoot.js';
 import { stillMatrices } from '../renderer/StillMatrices.js';
+import { Counter } from '../world/Counter.js';
 import { Interiors } from '../world/Interiors.js';
 import { KeralaGarages } from '../kerala/KeralaGarages.js';
 import { KeralaBoats } from '../kerala/KeralaBoats.js';
@@ -191,6 +192,7 @@ export class Game {
     this.rivals = new StreetRivals(this);
     this.onFoot = new OnFoot(this);
     this.interiors = new Interiors(this);   // walk into buildings
+    this.counter = new Counter(this);       // and what one can have there
     const placeAt = this.world.kerala ? useKeralaStory(this.world.index?.places, KANNUR) : null;   // Kerala's story at real places
     this.story = new Story(this);
     this.story.placeAt = placeAt;
@@ -314,7 +316,7 @@ export class Game {
     if (!of.active) { const ps = this.player.physics.s; ps.vx *= k; ps.vz *= k; }
     if (this.sinkT > 2.5) {
       this.sinkT = 0;
-      this.hud.message('SUNK', of.active ? 'out of the water' : 'your car went into the water', 2.5);
+      this.hud.message('Sunk', of.active ? 'out of the water' : 'your car went into the water', 2.5);
       const spot = this._laneSpot(s.x, s.z);
       if (of.active) { s.x = spot.x + Math.cos(spot.yaw) * 4; s.z = spot.z - Math.sin(spot.yaw) * 4; s.y = W.groundHeight(s.x, s.z); s.vx = s.vz = 0; }
       else this.resetPlayer();
@@ -500,15 +502,15 @@ export class Game {
       const big = /bus|ksrtc|lorry|truck/.test(e.type || ''), small = /auto|scooter|commuter|bike|bullet/.test(e.type || ''), r = Math.random();
       this.audio.playEvent('horn', { position: { x: e.x, y: 0.5, z: e.z }, pitch: (big ? 0.68 : small ? 1.32 : 1) * (0.95 + r * 0.1), duration: big ? 0.5 + r * 0.7 : small ? 0.12 + r * 0.15 : 0.2 + r * 0.3 });
     });
-    bus.on('police:pursuit', (e) => { this.hud.message('PURSUIT', `${e.reason?.toUpperCase?.() || ''} · HEAT ${e.heat}`, 2.2, true); this.audio.playEvent('heatUp'); });
-    bus.on('police:heat', (e) => { this.hud.message(`HEAT ${e.heat}`, '', 2, true); this.audio.playEvent('heatUp'); });
+    bus.on('police:pursuit', (e) => { this.hud.message('Pursuit', `${e.reason || ''} · heat ${e.heat}`, 2.2, true); this.audio.playEvent('heatUp'); });
+    bus.on('police:heat', (e) => { this.hud.message(`Heat ${e.heat}`, '', 2, true); this.audio.playEvent('heatUp'); });
     bus.on('police:roadblock', () => this.ui.toast('ROADBLOCK REPORTED AHEAD', 'err', 3));
     bus.on('police:intercept', () => this.ui.toast('Units moving to intercept', '', 2));
     bus.on('police:cooldown', () => this.ui.toast('Out of sight — COOLDOWN', '', 2));
     bus.on('police:spotted', () => this.ui.toast('SPOTTED!', 'err', 1.5));
     bus.on('police:disabled', () => { this.ui.toast(`POLICE UNIT DISABLED +${formatMoney(500)}`, 'cash', 2); });
     bus.on('police:escaped', (e) => {
-      this.hud.message('ESCAPED', `BOUNTY ${formatMoney(e.reward)}`, 3.5);
+      this.hud.message('Escaped', `Bounty ${formatMoney(e.reward)}`, 3.5);
       this.audio.playEvent('escaped');
       this.save.addCash(e.reward, 'escape');
       this.save.addRep(Math.round(e.heat * 60));
@@ -522,10 +524,10 @@ export class Game {
     bus.on('race:go', () => { this.hud.message('GO!', '', 1); this.audio.playEvent('countdown', { final: true }); });
     bus.on('race:checkpoint', (e) => {
       this.audio.playEvent('checkpoint');
-      if (e.speed) this.hud.message(`${Math.round(e.speed)} KM/H`, 'SPEEDTRAP', 1.2, true);
-      else if (e.bonus) this.hud.message(`+${e.bonus}s`, `CHECKPOINT ${e.gate}/${e.total}`, 1.2, true);
+      if (e.speed) this.hud.message(`${Math.round(e.speed)} km/h`, 'Speed trap', 1.2, true);
+      else if (e.bonus) this.hud.message(`+${e.bonus}s`, `Checkpoint ${e.gate}/${e.total}`, 1.2, true);
     });
-    bus.on('race:lap', (e) => this.hud.message(`LAP ${e.lap}/${e.laps}`, '', 1.5, true));
+    bus.on('race:lap', (e) => this.hud.message(`Lap ${e.lap}/${e.laps}`, '', 1.5, true));
     bus.on('race:finished', (r) => {
       this.audio.playEvent('raceFinish');
       if (r.reward) { r.reward = Math.round(r.reward * this.progress.rewardMult); this.save.addCash(r.reward, 'race'); }
@@ -534,7 +536,7 @@ export class Game {
       const best = this.save.data.racesCompleted[r.def.id];
       if (!r.failed && !r.def.street && (!best || r.time < best)) this.save.data.racesCompleted[r.def.id] = r.time;
       this.save.save();
-      this.hud.message(r.failed ? 'FAILED' : r.win ? 'WINNER' : 'FINISHED', r.detail || '', 2.2);
+      this.hud.message(r.failed ? 'Failed' : r.win ? 'Winner' : 'Finished', r.detail || '', 2.2);
       setTimeout(() => { if (this.state.mode === 'drive') { this.state.mode = 'results'; this.ui.showResults(r); this.audio.setPaused(true); } }, 1800);
     });
     bus.on('race:aborted', () => this.ui.toast('Event abandoned'));
@@ -542,12 +544,12 @@ export class Game {
     // progression announcements
     bus.on('progress:level', (e) => {
       const cars = e.unlocked.map((id) => CARS[id]?.name).filter(Boolean);
-      this.hud.message(`LEVEL ${e.level}`, cars.length ? `NEW CAR UNLOCKED · ${cars.join(' · ').toUpperCase()}` : 'DRIVER LEVEL UP', 3.2);
+      this.hud.message(`Level ${e.level}`, cars.length ? `New car unlocked · ${cars.join(' · ')}` : 'Driver level up', 3.2);
       for (const n of cars) this.ui.toast(`UNLOCKED: ${n} — buy it in the GARAGE`, 'cash', 5);
       this.audio?.playEvent('raceFinish');
     });
     bus.on('mission:complete', ({ mission, reward }) => {
-      this.hud.message('MISSION COMPLETE', mission.name.toUpperCase(), 3);
+      this.hud.message('Mission complete', mission.name, 3);
       this.ui.toast(`${mission.name}: ${this.progress.rewardText(reward)}`, 'cash', 5);
       if (reward.car) this.ui.toast(reward.gift ? `${CARS[reward.car]?.name} is waiting in your garage` : `UNLOCKED: ${CARS[reward.car]?.name} — buy it in the GARAGE`, 'cash', 6);
       this.audio?.playEvent('checkpoint');
@@ -592,7 +594,7 @@ export class Game {
     this.state.mode = 'busted';
     this.bustT = 0; this.wasted = true; this.hud.setPrompt(null);
     const bill = Math.min(this.save.data.cash ?? 0, 500);
-    this.hud.message('WASTED', `HOSPITAL BILL ${formatMoney(bill)}`, 4.5);
+    this.hud.message('Wasted', `Hospital bill ${formatMoney(bill)}`, 4.5);
     this.audio.playEvent('busted');
     this.camCtl.cinematic = { t: 0, r: 6, h: 3 };
     this.save.addCash(-bill);
@@ -603,7 +605,7 @@ export class Game {
   _busted(e) {
     this.state.mode = 'busted'; this.hud.setPrompt(null);
     this.bustT = 0;
-    this.hud.message('BUSTED', `POLICE ARREST · FINE ${formatMoney(e.fine)}`, 4.5);
+    this.hud.message('Busted', `Police arrest · Fine ${formatMoney(e.fine)}`, 4.5);
     this.audio.playEvent('busted');
     this.camCtl.cinematic = { t: 0, r: 9, h: 3.5 };
     this.save.addCash(-e.fine);
@@ -671,12 +673,12 @@ export class Game {
     const SD = this.save.data.story;
     if (this.world.kerala && this.story.prologue && !SD.done[this.story.prologue.id] && !SD.prologueOffered && !Object.keys(SD.done).length && !this.story.active) this.story.startPrologue();
     else if (this.world.kerala && inHills(this.save.data) && !SD.toldHills && Math.hypot(this.player.state.x - START.x, this.player.state.z - START.z) > 6000) { SD.toldHills = 1; this.ui.showHills(() => this.toHills()); }
-    else if (this.world.kerala) this.ui.toast(document.documentElement.classList.contains('touch')
+    else if (this.world.kerala) (SD.told = (SD.told || 0) + 1) < 3 && this.ui.toast(document.documentElement.classList.contains('touch')
       ? 'Kerala is yours to explore: every car is in your garage (pause menu). 🚗 gets you in and out of cars (or onto a bike), 👊 to fight on foot, 🗺 for the map.'
       : 'Kerala is yours to explore: every car is in your garage (G). F gets you in and out of cars (or onto a bike), Q to fight on foot, M for the map.', '', 9);
     // (the phone is how the rest is found: once per save, a little after the first toast)
     if (this.world.kerala && !this.settings.gameplay.phoneTold) { this.settings.gameplay.phoneTold = true; this.settings.save?.(); setTimeout(() => { if (this.state.mode === 'drive' && !this.story.active) this.ui.toast(document.documentElement.classList.contains('touch') ? '📱 is your phone: rides and trains, taxi and parcel jobs, businesses to buy, the mechanic. At the water\'s edge, ! takes a boat.' : 'T is your phone: rides and trains, taxi and parcel jobs, businesses to buy, the mechanic. At the water\'s edge, E takes a boat.', '', 10); else { this.settings.gameplay.phoneTold = false; this.settings.save?.(); } }, 11000); }
-    else this.ui.toast(Object.keys(this.save.data.story?.done || {}).length ? 'Story missions: follow the coloured markers on the minimap. Buy property at the green markers, earn cash at the odd-job stands. F gets you in and out of cars.' : 'Port Halvern is yours to explore: every car is in your garage (G). Tully has work for you (orange marker); green markers are property for sale, and the stands on the map pay for taxi fares, courier runs and car exports. F gets you in and out of cars.', '', 9);
+    else if (!this.world.kerala) this.ui.toast(Object.keys(this.save.data.story?.done || {}).length ? 'Story missions: follow the coloured markers on the minimap. Buy property at the green markers, earn cash at the odd-job stands. F gets you in and out of cars.' : 'Port Halvern is yours to explore: every car is in your garage (G). Tully has work for you (orange marker); green markers are property for sale, and the stands on the map pay for taxi fares, courier runs and car exports. F gets you in and out of cars.', '', 9);
   }
   // up to Peravoor, where the story begins (then: what to do once there)
   toHills(then = null) { this.state.mode = 'drive'; this.phone.ride({ name: START.name, x: START.x, z: START.z, d: 0, story: 'Kannur district, up in the hills', done: (ok) => ok && then?.() }, 0); }
@@ -1085,6 +1087,7 @@ export class Game {
         this.ui.toast(`View: ${name} · V to change`, '', 1.2);
       }
       if (input.consume('reset') && !onFoot) this.resetPlayer();
+      if (!onFoot) { if (input.consume('lights')) this._lamps(); for (const [k, d] of [['sigLeft', 1], ['sigRight', -1]]) if (input.consume(k)) this._indicate(d); }
       if (input.consume('horn')) { const s = this.player.state; this.audio.playEvent('horn', { position: { x: s.x, y: 0.5, z: s.z } }); if (!onFoot) this.peds?.manners.horn(s.x, s.z, s.yaw); }
     } else if (mode === 'paused' || mode === 'map' || mode === 'brief' || mode === 'results' || mode === 'menu') {
       if (mode === 'map' && (input.consume('map') || input.consume('pause'))) this.closeMap();
@@ -1195,7 +1198,8 @@ export class Game {
         if (Math.hypot(this.gps.x - fs.x, this.gps.z - fs.z) < 25) { this.gps = null; if (!this.jobs?.active) this.ui.toast('Destination reached'); }
         else if ((this.gps.t += dt) > 1) { this.gps.t = 0; if (!this._along(fs) && (this.gps.lost = (this.gps.lost || 0) + 1) > 2) this.setGPS(this.gps.x, this.gps.z); }
       }
-      if (driving) { if (!this.world.kerala) this.empire.late(); this.story.late(); this.biz?.late(); this.streetEvents?.late(); }
+      if (driving) { if (!this.world.kerala) this.empire.late(); this.story.late(); this.biz?.late(); this.streetEvents?.late(); this.counter.update(this.input); this.counter.late(); }
+      { const on = !!this.player.renderer.signalOn; if (on !== this._sigOn) { this._sigOn = on; if (driving && !this.onFoot?.active) this.audio.playEvent('uiHover', { intensity: 0.5 }); } }
       this._people(dt, driving, input);
       if (driving) this.replay.record(dt);
       this.net.update(dt);
@@ -1457,6 +1461,11 @@ export class Game {
     const axis = Math.abs(s.vx) > Math.abs(s.vz) ? 'x' : 'z';
     if (this.world.signalState(n.id, axis) === 'red') this.police.reportInfraction('redLight', 1, 40);
   }
+
+  // your lights: by themselves (at night, in rain), main beam, off
+  _lamps() { const r = this.player.renderer, L = ['auto', 'high', 'off'], k = L[(L.indexOf(r.lampMode || 'auto') + 1) % 3]; r.lampMode = k; this.audio.playEvent('uiHover'); this.ui.toast({ auto: 'Lights: by themselves, at night and in rain', high: 'Lights: main beam', off: 'Lights: off' }[k], '', 1.6); }
+  // indicators: that way, or off again; both ways at once are the hazard lights. They go off by themselves once the turn's made
+  _indicate(d) { const v = this.player, r = v.renderer, now = r.signal || 0; r.signal = now === d || now === 2 ? 0 : now === -d ? 2 : d; r.signalYaw = v.state.yaw; r.signalT = 0; r.signalMade = false; }
 
   _interactions() {
     const s = this.player.state;

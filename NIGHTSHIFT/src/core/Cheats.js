@@ -126,7 +126,7 @@ export class Cheats {
   go(t) {
     const g = this.g, no = this._busy(); if (no) { g.ui.toast(no, 'err', 2.5); return false; }
     if (g.onFoot.active) g.onFoot.enter({ kind: 'own', ref: g.player }, true);
-    g.police.clearAll(); g.player.place(t.x, t.z, 0); g.world.prioritize?.([{ x: t.x, z: t.z }]); this.trip = { ...t, t: 0 }; g.hud.message(t.name.toUpperCase(), '', 2.5); return true;
+    g.police.clearAll(); g.player.place(t.x, t.z, 0); g.world.prioritize?.([{ x: t.x, z: t.z }]); this.trip = { ...t, t: 0 }; g.hud.message(t.name, '', 2.5); return true;
   }
   update(dt) {
     const g = this.g, on = this.on;

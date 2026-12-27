@@ -284,12 +284,12 @@ export class KeralaPolice {
       const a = along(ps.x, ps.z), sp = Math.hypot(ps.vx, ps.vz);
       if (!K.player && a > -70 && a < -12 && across(ps.x, ps.z) < 8 && sp > 1 && K.phase === 'idle') {
         K.player = 'waved'; K.phase = 'wave'; K.car = 'player';
-        g.hud.message('POLICE CHECK', 'pull over by the barricade and stop', 3);
+        g.hud.message('Police check', 'pull over by the barricade and stop', 3);
       }
-      if (K.player === 'waved' && sp < 0.8 && Math.hypot(ps.x - K.x, ps.z - K.z) < 30) { K.player = 'stopped'; K.phase = 'walkTo'; g.hud.message('POLICE CHECK', 'documents, please', 2.5); }
+      if (K.player === 'waved' && sp < 0.8 && Math.hypot(ps.x - K.x, ps.z - K.z) < 30) { K.player = 'stopped'; K.phase = 'walkTo'; g.hud.message('Police check', 'documents, please', 2.5); }
       if (K.player === 'waved' && a > 4) {
         K.player = 'ran'; K.phase = 'idle'; K.car = null; K.next = 10;
-        g.hud.message('POLICE CHECK', 'you drove through a police check', 3);
+        g.hud.message('Police check', 'you drove through a police check', 3);
         g.police?.startPursuit?.(1, 'ignored a police check');
       }
     }
@@ -324,7 +324,7 @@ export class KeralaPolice {
     else if (K.phase === 'walkTo') {
       if (K.car === 'player' && (!driving || Math.hypot(ps.vx, ps.vz) > 3 || Math.hypot(ps.x - K.x, ps.z - K.z) > 45)) {   // (drove off before he got there)
         K.player = 'ran'; K.car = null; K.phase = 'walkBack';
-        g.hud.message('POLICE CHECK', 'you drove off from a police check', 3); g.police?.startPursuit?.(1, 'drove off from a police check');
+        g.hud.message('Police check', 'you drove off from a police check', 3); g.police?.startPursuit?.(1, 'drove off from a police check');
       } else if (!win) K.phase = 'walkBack';
       else if (this._walk(ch, win[0], win[1], dt)) { K.phase = 'check'; K.t = 0; ch.play('talk', { hold: true }); }
     }
@@ -333,12 +333,12 @@ export class KeralaPolice {
       K.t += dt;
       if (K.car === 'player' && (!driving || Math.hypot(ps.vx, ps.vz) > 3)) {   // (drove off mid-check)
         K.player = 'ran'; K.car = null; K.phase = 'walkBack'; ch.clearAction();
-        g.hud.message('POLICE CHECK', 'you drove off from a police check', 3); g.police?.startPursuit?.(1, 'drove off from a police check');
+        g.hud.message('Police check', 'you drove off from a police check', 3); g.police?.startPursuit?.(1, 'drove off from a police check');
       } else if (K.t > (K.car === 'player' ? 5 : 7)) {
         ch.clearAction();
         if (K.car === 'player') {
-          if (g.player?.stolen) { g.hud.message('STOLEN VEHICLE', 'the officer knows this car: it was reported stolen', 3.5); g.police?.startPursuit?.(2, 'stolen car'); }
-          else g.hud.message('DOCUMENTS OK', 'licence, RC and insurance in order: drive safe', 3);
+          if (g.player?.stolen) { g.hud.message('Stolen vehicle', 'the officer knows this car: it was reported stolen', 3.5); g.police?.startPursuit?.(2, 'stolen car'); }
+          else g.hud.message('Documents OK', 'licence, RC and insurance in order: drive safe', 3);
           K.player = 'done';
         } else if (tc) { tc.ckHold = false; tc.dwell = 1.2; }
         K.phase = 'release'; K.t = 0;
@@ -367,7 +367,7 @@ export class KeralaPolice {
     if (!cop) return;
     cop.group.position.set(from[0], W.footY(from[0], from[1]), from[1]);
     this.jam = { x: cx, z: cz, spot, from, cop, phase: 'walkIn', t: 0, turn: 0, clear: 0, ref: best.yaw, cars: new Set() };
-    if (Math.hypot(cx - focus.x, cz - focus.z) < 150) g.hud.message('TRAFFIC POLICE', 'an officer is coming to clear the jam', 2.5);
+    if (Math.hypot(cx - focus.x, cz - focus.z) < 150) g.hud.message('Traffic police', 'an officer is coming to clear the jam', 2.5);
   }
 
   _runJam(dt, focus) {

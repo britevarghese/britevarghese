@@ -79,13 +79,18 @@ for (const id of ids) {
       }
       const P = Float32Array.from(pos), [J] = MeshoptSimplifier.simplify(Uint32Array.from(I), P, 3, 0, err, bike ? ['ErrorAbsolute'] : ['ErrorAbsolute', 'Prune']);
       if (!J.length) continue;
+      // (the new triangles round each point: their normals, as long as they're large)
+      const round = new Map(); for (let t = 0; t < J.length; t += 3) { const e = (a, b) => [0, 1, 2].map((c) => pos[b * 3 + c] - pos[a * 3 + c]), u = e(J[t], J[t + 1]), w = e(J[t], J[t + 2]), nn = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; for (let c = 0; c < 3; c++) { let L = round.get(J[t + c]); if (!L) round.set(J[t + c], L = []); L.push(nn); } }
       const keep = new Map(), oP = [], oN = [], oT = [], oI = [];
       for (let t = 0; t < J.length; t += 3) {
         const q = [J[t], J[t + 1], J[t + 2]], e = (a, b) => [0, 1, 2].map((c) => pos[b * 3 + c] - pos[a * 3 + c]), u = e(q[0], q[1]), w = e(q[0], q[2]), nn = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...nn); if (l < 1e-9) continue;
         const fit = (i) => (g.N[i * 3] * nn[0] + g.N[i * 3 + 1] * nn[1] + g.N[i * 3 + 2] * nn[2]) / l;
         const c = q.map((p) => { let b = of[p][0], bf = -9; for (const i of of[p]) { const x = fit(i); if (x > bf) { bf = x; b = i; } } return b; });
         // (a corner whose every normal looks away from its new, larger triangle takes the triangle's own)
-        for (let k2 = 0; k2 < 3; k2++) { const i = c[k2], flat = fit(i) < 0.35, key = flat ? `${i}/${t}` : i; let o = keep.get(key); if (o === undefined) { keep.set(key, o = oP.length / 3); oP.push(...pos.slice(pid[i] * 3, pid[i] * 3 + 3)); oN.push(...(flat ? nn.map((v) => v / l) : g.N.slice(i * 3, i * 3 + 3))); oT.push(g.T[i * 2], g.T[i * 2 + 1]); } oI.push(o); }
+        // (and one that looks more than some 20 degrees aside - a door's rolled edge, whose own small faces are gone - the mean of the large faces round it that lie as this one
+        // does: the whole door was shaded from its edge, a smudge across every panel)
+        for (let k2 = 0; k2 < 3; k2++) { const i = c[k2], f0 = fit(i), flat = f0 < 0.35; if (!flat && f0 < 0.94) { const m = [0, 0, 0]; for (const r of round.get(q[k2])) { const L = Math.hypot(...r); if (L > 1e-9 && (r[0] * nn[0] + r[1] * nn[1] + r[2] * nn[2]) / (L * l) > 0.8) { m[0] += r[0]; m[1] += r[1]; m[2] += r[2]; } } const L = Math.hypot(...m) || 1, v = m.map((z) => z / L), kk = `${q[k2]}~${v.map((z) => Math.round(z * 30))}`; let o = keep.get(kk); if (o === undefined) { keep.set(kk, o = oP.length / 3); oP.push(...pos.slice(q[k2] * 3, q[k2] * 3 + 3)); oN.push(...v); oT.push(g.T[i * 2], g.T[i * 2 + 1]); } oI.push(o); continue; }
+          const key = flat ? `${i}/${t}` : i; let o = keep.get(key); if (o === undefined) { keep.set(key, o = oP.length / 3); oP.push(...pos.slice(pid[i] * 3, pid[i] * 3 + 3)); oN.push(...(flat ? nn.map((v) => v / l) : g.N.slice(i * 3, i * 3 + 3))); oT.push(g.T[i * 2], g.T[i * 2 + 1]); } oI.push(o); }
       }
       made.push({ m, oP, oN, oT, oI, tex: g.tex }); n += oI.length / 3;
     } return n; };

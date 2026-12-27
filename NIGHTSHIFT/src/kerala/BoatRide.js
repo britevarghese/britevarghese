@@ -175,7 +175,7 @@ export class BoatRide {
     g.scene.add(group);
     const par = Math.round(C.len / 10 + 5);
     this.run = { pts: C.pts, i: 0, t: 0, par, group, len: C.len };
-    g.hud.message('BUOY RUN', `${C.pts.length} buoys · par ${par} s`, 2.5);
+    g.hud.message('Buoy run', `${C.pts.length} buoys · par ${par} s`, 2.5);
     g.audio?.playEvent?.('countdown', { final: true });
     if (!this.meter) {
       this.meter = document.createElement('div'); this.meter.className = 'story-meter job-meter';
@@ -211,7 +211,7 @@ export class BoatRide {
     R.group.removeFromParent();
     R.group.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); });
     this.meter?.classList.add('hidden');
-    if (!done) { if (why) g.hud.message('BUOY RUN OVER', why, 2.5); return; }
+    if (!done) { if (why) g.hud.message('Buoy run over', why, 2.5); return; }
     const D = (g.save.data.boat ??= { runs: 0, best: {} }), n = R.pts.length, pace = R.len / R.t;
     const under = R.t <= R.par, pay = (150 + 40 * n) * (under ? 2 : 1), bestPace = D.best.pace || 0;
     D.runs++;
@@ -219,7 +219,7 @@ export class BoatRide {
     g.save.addCash(pay, 'boat');
     g.progress?.addXp?.(under ? 120 : 60, 'boat');
     g.audio?.playEvent?.('raceFinish');
-    g.hud.message(under ? 'UNDER PAR!' : 'RUN COMPLETE', `${R.t.toFixed(1)} s (par ${R.par}) · ${formatMoney(pay)}${pace > bestPace && bestPace ? ' · your fastest yet' : ''}`, 4);
+    g.hud.message(under ? 'Under par!' : 'Run complete', `${R.t.toFixed(1)} s (par ${R.par}) · ${formatMoney(pay)}${pace > bestPace && bestPace ? ' · your fastest yet' : ''}`, 4);
     g.save.save?.();
   }
 

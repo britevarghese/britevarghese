@@ -32,8 +32,8 @@ function signTex(lines, color) {
   x.fillStyle = 'rgba(8,10,14,0.85)'; x.fillRect(0, 0, 512, 160);
   x.fillStyle = color; x.fillRect(0, 0, 512, 10);
   x.textAlign = 'center';
-  x.fillStyle = color; x.font = '700 42px Segoe UI, Arial'; x.fillText(lines[0], 256, 66);
-  x.fillStyle = '#fff'; x.font = '600 32px Segoe UI, Arial'; x.fillText(lines[1] || '', 256, 120);
+  x.fillStyle = color; x.font = '700 42px Segoe UI, Arial'; x.fillText(lines[0], 256, 66, 476);   // (never wider than the board: a long name lost both its ends)
+  x.fillStyle = '#fff'; x.font = '600 32px Segoe UI, Arial'; x.fillText(lines[1] || '', 256, 120, 476);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
@@ -75,7 +75,7 @@ export class KeralaBusiness {
     const ring = markerRing(2.9, col);
     ring.position.y = 0.06;
     const beam = markerBeam(new THREE.CylinderGeometry(1, 1, 60, 14, 1, true).translate(0, 30, 0), new THREE.Color(col), 0.18, { near: 8, far: 30 });
-    const tex = signTex(owned ? [b.name.toUpperCase(), `OWNED · ${formatMoney(b.income)} / ${BIZ_PERIOD / 60} min`] : ['FOR SALE', `${b.name} · ${formatMoney(b.price)}`], owned ? '#37e2ff' : '#3dff9a');
+    const tex = signTex(owned ? [b.name.toUpperCase(), `OWNED · ${formatMoney(b.income)} / ${BIZ_PERIOD / 60} min`] : [`FOR SALE · ${formatMoney(b.price)}`, b.name], owned ? '#37e2ff' : '#3dff9a');
     const board = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, toneMapped: false }));
     board.position.y = 2.6; board.rotation.y = at.face;
     const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.1, 0.1), new THREE.MeshStandardMaterial({ color: 0x444444 }));
@@ -132,7 +132,7 @@ export class KeralaBusiness {
     g.save.addCash(-b.price, 'business');
     this.data.owned[id] = Date.now();
     g.audio?.playEvent?.('purchase');
-    g.hud?.message?.('BUSINESS BOUGHT', `${b.name} · ${formatMoney(b.income)} every ${BIZ_PERIOD / 60} min${b.boost ? ` · ${b.boost === 'taxi' ? 'taxi fares' : 'parcel runs'} pay 50% more` : ''}`, 4);
+    g.hud?.message?.('Business bought', `${b.name} · ${formatMoney(b.income)} every ${BIZ_PERIOD / 60} min${b.boost ? ` · ${b.boost === 'taxi' ? 'taxi fares' : 'parcel runs'} pay 50% more` : ''}`, 4);
     g.progress?.addXp?.(Math.round(b.price / 200), 'business');
     g.save.save?.();
     bus.emit('business:bought', { id });

@@ -165,7 +165,7 @@ export class Collectibles {
     g.save.addCash(cash, '');
     g.progress?.addXp?.(xp, 'mask');
     g.audio?.playEvent?.('purchase');
-    g.hud?.message?.(`THEYYAM MASK ${n}/${MASK_COUNT}`, `${p.name.toUpperCase()} · ${formatMoney(cash)} · +${xp} XP`, 3);
+    g.hud?.message?.(`Theyyam mask ${n} of ${MASK_COUNT}`, `${p.name} · ${formatMoney(cash)} · +${xp} XP`, 3);
     const bonus = MILESTONES[n];
     if (bonus) {
       g.save.addCash(bonus, '');

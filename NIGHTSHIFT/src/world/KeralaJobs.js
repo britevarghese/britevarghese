@@ -115,12 +115,12 @@ export class KeralaJobs {
       }
       this._mark(at.x, at.z, 0.9);
       this._say(`Pick up <b>${job.who}</b> near ${place.name}.`);
-      g.hud?.message?.('TAXI FARE', `${job.who} · near ${place.name}`, 2.5);
+      g.hud?.message?.('Taxi fare', `${job.who} · near ${place.name}`, 2.5);
     } else {
       job.shop = rnd(SHOPS); job.goods = GOODS[SHOPS.indexOf(job.shop)];
       this._mark(at.x, at.z, 0.9);
       this._say(`Collect <b>${job.goods}</b> from ${job.shop} near ${place.name}.`);
-      g.hud?.message?.('PARCEL RUN', `${job.shop} · near ${place.name}`, 2.5);
+      g.hud?.message?.('Parcel run', `${job.shop} · near ${place.name}`, 2.5);
     }
     g.setGPS(at.x, at.z);
     g.audio?.playEvent?.('uiClick');
@@ -179,7 +179,7 @@ export class KeralaJobs {
     g.save.addCash(base, job.kind);
     g.progress?.addXp?.(job.kind === 'taxi' ? 60 : 70, 'job');
     g.audio?.playEvent?.('purchase');
-    g.hud?.message?.(job.kind === 'taxi' ? 'FARE COMPLETE' : 'DELIVERED', `${formatMoney(base)} · ${sub}${this.streak > 1 ? ` · streak ${this.streak}` : ''}`, 3.5);
+    g.hud?.message?.(job.kind === 'taxi' ? 'Fare complete' : 'Delivered', `${formatMoney(base)} · ${sub}${this.streak > 1 ? ` · streak ${this.streak}` : ''}`, 3.5);
     g.save.save?.();
     bus.emit('job:done', { kind: job.kind, pay: base, streak: this.streak });
     this._clear();
@@ -190,7 +190,7 @@ export class KeralaJobs {
 
   _fail(text) {
     const g = this.game;
-    g.hud?.message?.('JOB FAILED', text, 3);
+    g.hud?.message?.('Job failed', text, 3);
     g.audio?.playEvent?.('busted');
     this.streak = 0;
     this._clear();

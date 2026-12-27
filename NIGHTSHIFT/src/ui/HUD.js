@@ -25,10 +25,12 @@ export class HUD {
     const sp = h('div', 'speedo');
     this.spCanvas = h('canvas'); this.spCanvas.id = 'speedo-canvas';
     this.speedEl = h('div', 'speed-digits', '0');
-    this.unitEl = h('div', 'speed-unit', 'KM/H');
+    this.unitEl = h('div', 'speed-unit', 'km/h');
     this.gearEl = h('div', 'gear', 'N');
     this.nosEl = h('div', 'nos-label', 'NOS');
-    sp.append(this.spCanvas, this.speedEl, this.unitEl, this.gearEl, this.nosEl);
+    // (which way one's indicating, and the main beam)
+    this.sigEl = h('div', 'sigs', '<i class="l"></i><b></b><i class="r"></i>');
+    sp.append(this.spCanvas, this.speedEl, this.unitEl, this.gearEl, this.nosEl, this.sigEl);
     // top
     this.topCenter = h('div', 'top-center');
     this.topRight = h('div', 'top-right', '<div class="cash">$0</div><div class="clock">--:--</div><div class="lvl"><span class="lv">LV 1</span><span class="xpbar"><i></i></span></div>');
@@ -122,7 +124,8 @@ export class HUD {
     this.disp.rpm = lerp(this.disp.rpm, s.rpm, 1 - Math.exp(-dt * 14));
     this.disp.nitro = lerp(this.disp.nitro, s.nitro, 1 - Math.exp(-dt * 8));
     this.speedEl.textContent = Math.round(this.disp.speed);
-    this.unitEl.textContent = mph ? 'MPH' : 'KM/H';
+    this.unitEl.textContent = mph ? 'mph' : 'km/h';
+    { const r = g.player?.renderer, on = r?.signalOn ? r.signal : 0, k = `sigs${on === 1 || on === 2 ? ' l' : ''}${on === -1 || on === 2 ? ' r' : ''}${r?.lampMode === 'high' ? ' hb' : ''}`; if (this.sigEl.className !== k) this.sigEl.className = k; }
     this.gearEl.textContent = player.physics.reverse ? (player.p?.bike ? 'N' : 'R') : Math.abs(s.speed) < 0.3 && s.throttle < 0.05 ? 'N' : String(s.gear);
     this._drawSpeedo(player);
     this._drawMinimap(g);

@@ -500,7 +500,7 @@ export class Interiors {
     const windows = [];   // { axis, at, c, w } for furniture to keep clear of
     const outer = [['x', -W, -D, D, 'x-'], ['x', W, -D, D, 'x+'], ['z', -D, -W, W, 'z-'], ['z', D, -W, W, 'z+']];
     const wallColor = (x, z) => (roomOf(x, z).type === 'bath' ? hex('#e6f0f4') : hex(paint)), wallKind = (x, z) => (roomOf(x, z).type === 'bath' ? 'tile' : 'plaster');
-    for (const [axis, at, a0, a1, sd] of outer) {
+    for (const [axis, at, a0, a1, sd] of outer) { yield;   // (a wall a picture)
       // openings along this wall: the door and the windows (a window every ~3.2 m, clear of partitions)
       const ops = [];
       if (sd === side) ops.push(O ? { c: t, w: O.w, y0: 0, y1: O.h, door: true } : { c: t, w: DOOR_W + 0.1, y0: 0, y1: DOOR_H + 0.05, door: true });
@@ -577,7 +577,7 @@ export class Interiors {
       }
     }
     // partitions with their doorways (door frame, lintel above)
-    for (const p of parts) {
+    for (const p of parts) { yield;
       const segs = [[p.a0 - WALL, p.dc - DOOR_W / 2, 0, H], [p.dc + DOOR_W / 2, p.a1 + WALL, 0, H], [p.dc - DOOR_W / 2, p.dc + DOOR_W / 2, DOOR_H, H]];
       for (const [b0, b1, y0, y1] of segs) {
         if (b1 - b0 < 0.01) continue;
@@ -605,6 +605,7 @@ export class Interiors {
     const free = (b, decor) => b[0] >= -W - 0.01 && b[1] <= W + 0.01 && b[2] >= -D - 0.01 && b[3] <= D + 0.01 && !hit(taken, b) && !hit(decor ? wallTaken : floorTaken, b);
     // an item is a list of parts in item space: x across, z out from its back (0..d), y up; placed with its back
     // to a wall of the room (or in the middle), turned to face into the room
+    const todo = [];
     const place = (r, item, where = 'wall', turned = null) => {
       const { w, d, h, parts: P, solidH = h, decor = false } = item;
       const tries = [];
@@ -639,7 +640,7 @@ export class Interiors {
         for (const q of P) {
           const px = q[0], pz = q[2] + oz;
           const lx = T.x + px * cs + pz * sn, lz = T.z - px * sn + pz * cs;
-          if (q[8]) shaped(q[8], lx, q[1], lz, q[3], q[4], q[5], q[6], T.rot, q[9], q[10]); else box(lx, q[1], lz, q[3], q[4], q[5], q[6], T.rot, q[7] || geos, 1, q[9]);
+          todo.push(q, lx, lz, T.rot);   // (made afterwards, a few at a time: a tray of tomatoes is a hundred things)
         }
         if (solidH > 0.35) solid(cx, cz, ex, ez, solidH);
         // (where one sits on it: [x, z, which way round, how high])
@@ -754,6 +755,11 @@ export class Interiors {
     }
 
     yield;
+    for (let i = 0, t0 = performance.now(); i < todo.length; i += 4) {
+      const q = todo[i], lx = todo[i + 1], lz = todo[i + 2], rot = todo[i + 3]; if (q[8]) shaped(q[8], lx, q[1], lz, q[3], q[4], q[5], q[6], rot, q[9], q[10]); else box(lx, q[1], lz, q[3], q[4], q[5], q[6], rot, q[7] || geos, 1, q[9]);
+      if (performance.now() - t0 > 2) { yield; t0 = performance.now(); }
+    }
+    yield;
     // ---- who's in. At home, more often than not somebody on the sofa and somebody in the kitchen, never nobody at all but
     // for one house in six; at the tables of a hotel or a tea shop, whoever is eating. (By the hour's own dice, not the
     // building's: the same house has other people in at other times)
@@ -772,18 +778,25 @@ export class Interiors {
     const group = new THREE.Group();
     group.position.set(c.cx, B.floor, c.cz);
     group.rotation.y = c.angle;
-    const merge = (list, mat, keep) => {
-      if (!list.length) return;
-      const norm = list.map((q) => { const o = q.index ? q.toNonIndexed() : q; for (const k of Object.keys(o.attributes)) if (!keep.includes(k)) o.deleteAttribute(k); return o; });
-      const g = mergeGeometries(norm, false);
-      if (g) { const m = new THREE.Mesh(g, mat); m.frustumCulled = false; group.add(m); }
+    // (everything of one material in one mesh, a few thousand points at a time: done in one go it was the one step that held a picture up, 20 ms of it for a house)
+    const merge = function* (list, mat, keep) {
+      if (!list.length) return; let n = 0; for (const q of list) n += q.index ? q.index.count : q.attributes.position.count;
+      const g = new THREE.BufferGeometry(), out = keep.map((k) => { const a = list[0].attributes[k]; return { k, s: a.itemSize, to: new a.array.constructor(n * a.itemSize), norm: a.normalized }; });
+      let at = 0, t0 = performance.now();
+      for (const q of list) {
+        const ix = q.index?.array, m = ix ? ix.length : q.attributes.position.count;
+        for (const { k, s, to } of out) { const from = q.attributes[k].array; if (!ix) to.set(m * s === from.length ? from : from.subarray(0, m * s), at * s); else for (let v = 0, o = at * s; v < m; v++) { let f = ix[v] * s; for (let e = 0; e < s; e++) to[o++] = from[f++]; } }
+        at += m; if (performance.now() - t0 > 2) { yield; t0 = performance.now(); }
+      }
+      for (const { k, s, to, norm } of out) g.setAttribute(k, new THREE.BufferAttribute(to, s, norm));
+      const m = new THREE.Mesh(g, mat); m.frustumCulled = false; group.add(m);
     };
-    yield; merge(geos, this.mat, ['position', 'color', 'light', 'uv', 'kind']); yield; for (const l of wings) group.add(l.m);
-    merge(floorGeos, this.floorMat, ['position', 'color', 'light', 'uv']);
-    merge(glassGeos, this.glass, ['position', 'uv']);
-    merge(tvGeos, this.tv, ['position', 'uv']);
-    merge(glowGeos, this.glow, ['position']);
-    merge(screenGeos, this.screen, ['position']);
+    yield; yield* merge(geos, this.mat, ['position', 'color', 'light', 'uv', 'kind']); for (const l of wings) group.add(l.m);
+    yield; yield* merge(floorGeos, this.floorMat, ['position', 'color', 'light', 'uv']);
+    yield* merge(glassGeos, this.glass, ['position', 'uv']);
+    yield* merge(tvGeos, this.tv, ['position', 'uv']);
+    yield* merge(glowGeos, this.glow, ['position']);
+    yield* merge(screenGeos, this.screen, ['position']); yield;
     // ceiling fans: a down-rod, a motor and three blades, turning
     const fans = [];
     for (const r of rooms) {
