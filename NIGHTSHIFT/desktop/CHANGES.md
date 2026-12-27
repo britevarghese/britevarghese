@@ -1,3 +1,9 @@
+## 1.9.1
+
+- **Buses drive, they don't jump.** Each time one came near you it was set down leaning, the KSRTC bus by up to 27 degrees and 31 cm in the air, and fell on to its wheels. So were 20 other models, the Thar, the Scorpio and the Skyline among them. All 39 stand level now, at the coast and up in the hills.
+- **No more judder.** What drives near you moves by the same amount in every picture; two vehicles that touch part slowly instead of springing apart.
+- **The bank job:** walk in at the bank's door as at any other. It had needed F.
+
 ## 1.9.0
 
 - **Real things in every shop and house.** The jeweller has kasumala, palakka and jhumkas in gold behind clear, lit glass; the mobile shop phones with their screens on; the textile shop saris, shirts and rolls of cloth. Shoes, spectacles, medicines, cakes, tools, helmets, cameras, umbrellas: every trade its own. At home a dressing table with a jewel box, steel on the kitchen wall, a cooker, a mixie, shoes at the door.

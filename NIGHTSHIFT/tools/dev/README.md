@@ -82,3 +82,7 @@ Physics metric meanings: `t100` 0-100 km/h s; `brake100m` stopping distance; `st
 (`response90` s to 90% steady yaw rate, `overshootPct`, `latG`, `slip` body slip angle rad, `speedKept` km/h after 4 s);
 `turnRadius` m at 25 km/h full lock; `slalomMaxSlip`/`liftOffMaxSlip` stability; `drift` handbrake-entry metrics;
 `powerSlideMaxSlip` full throttle + 0.7 steer from 50 km/h.
+
+- `lean.mjs`: does every model stand level when it's set down, at 21, 110 and 800 m above the sea? No browser needed.
+- `smooth.mjs --at x,z --types ksrtc,pvtbus,thar`: follows vehicles picture by picture and counts jumps, height jerks, judder and snaps back to the lane.
+- `flow.mjs --at x,z --minutes 4 --seed N`: how fast a town's traffic goes, how much of it stands, and where it jams.
