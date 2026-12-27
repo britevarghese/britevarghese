@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { HASH21 } from './ShaderHash.js';
 
 let kit = null, loading = null, quality = 'high';
-const FAR = { low: [9, 80], medium: [14, 120], high: [22, 170], ultra: [34, 230] };       // m: the light shapes from here on; nothing from there on
+const FAR = { low: [9, 80], medium: [14, 120], high: [22, 170], ultra: [34, 230], max: [60, 340] };       // m: the light shapes from here on; nothing from there on
 
 function sheet(file, srgb, small) {
   const t = new THREE.Texture(); t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 4;

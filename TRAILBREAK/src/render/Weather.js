@@ -2,10 +2,11 @@
 // land's, the glass's (render/TruckModel.js) and the rain's own (render/Rain.js), as TrackMap.js shares its tracks.
 // uRain: how hard it rains (0 dry to 1); uRainT: the rain's clock (s), for the rings the drops make on standing water;
 // uWet: how wet the ground is (it lingers after the rain, core/Game.js wetK); uPond: how full of the rain its ruts and
-// hollows are (pondK).
+// hollows are (pondK); uFine: whether what is only seen close to is drawn too, the rain's drops on paint ('max' graphics).
 export const WEATHER_UNIFORMS = {
   uRain: { value: 0 },
   uRainT: { value: 0 },
   uWet: { value: 0 },
   uPond: { value: 0 },
+  uFine: { value: 0 },
 };

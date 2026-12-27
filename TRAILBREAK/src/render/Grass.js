@@ -23,7 +23,7 @@ const SPACING = 0.6;                     // tuft grid (m)
 const VARIANTS = 4;                      // pictures of blades side by side in the texture
 
 /** Range (m) of the grass by graphics level. */
-const RANGE = { ultra: 58, high: 44, medium: 32, low: 24 };
+const RANGE = { max: 84, ultra: 58, high: 44, medium: 32, low: 24 };
 /** How far the tufts are drawn now (m), for the ground's shader to go on from. */
 export const BLADES = { uBlades: { value: RANGE.high } };
 
@@ -104,14 +104,7 @@ export class Grass {
     this.ground = ground;
     this.range = RANGE.high;
     this.chunks = new Map();
-    this.cap = Math.ceil(Math.PI * (RANGE.ultra + CHUNK * 1.5) ** 2 / (SPACING * SPACING));
-    const g = this.geometry = tuftGeometry();
-    this.aPos = new THREE.InstancedBufferAttribute(new Float32Array(this.cap * 4), 4).setUsage(THREE.DynamicDrawUsage);   // x, y, z, turn
-    this.aSize = new THREE.InstancedBufferAttribute(new Float32Array(this.cap * 4), 4).setUsage(THREE.DynamicDrawUsage);  // height, width, hash, -
-    this.aTint = new THREE.InstancedBufferAttribute(new Float32Array(this.cap * 3), 3).setUsage(THREE.DynamicDrawUsage);
-    g.setAttribute('aPos', this.aPos);
-    g.setAttribute('aSize', this.aSize);
-    g.setAttribute('aTint', this.aTint);
+    const g = this.geometry = tuftGeometry(); this.cap = 0; this.room(RANGE.ultra);
     g.instanceCount = 0;
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
     this.uniforms = {
@@ -383,5 +376,14 @@ normal = normalize(vNormal);`)
     this.aPos.needsUpdate = true; this.aSize.needsUpdate = true; this.aTint.needsUpdate = true;
   }
 
-  setQuality(q) { this.range = RANGE[q] || RANGE.high; this.uniforms.uRange.value = BLADES.uBlades.value = this.range; this.mesh.visible = true; this.under.setQuality(q); }
+  /** Buffers for as many tufts as there can be out to range m (made anew only when it takes more: 'max'). */
+  room(range) {
+    const cap = Math.ceil(Math.PI * (range + CHUNK * 1.5) ** 2 / (SPACING * SPACING)), g = this.geometry; if (cap <= this.cap) return; if (this.cap) g.dispose(); this.cap = cap;
+    const buf = (n) => new THREE.InstancedBufferAttribute(new Float32Array(cap * n), n).setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('aPos', (this.aPos = buf(4)));    // x, y, z, turn
+    g.setAttribute('aSize', (this.aSize = buf(4)));  // height, width, hash, -
+    g.setAttribute('aTint', (this.aTint = buf(3))); this.at = null;
+  }
+
+  setQuality(q) { this.range = RANGE[q] || RANGE.high; this.room(this.range); this.uniforms.uRange.value = BLADES.uBlades.value = this.range; this.mesh.visible = true; this.under.setQuality(q); }
 }

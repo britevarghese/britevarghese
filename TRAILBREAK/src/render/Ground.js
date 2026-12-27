@@ -52,7 +52,7 @@ export async function loadGround(map = 'ashwood', quality = 'high') {
     t.minFilter = THREE.LinearMipmapLinearFilter;
     t.magFilter = THREE.LinearFilter;
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.anisotropy = 8;
+    t.anisotropy = quality === 'max' ? 16 : 8;
     t.unpackAlignment = 1;
     t.needsUpdate = true;
     // (once the graphics card has the pixels they aren't needed here, where they would hold 40-50 MB a set)

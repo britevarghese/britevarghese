@@ -124,9 +124,10 @@ performance** (yours is left as it is if you have set one), and the app asks for
 names the card the game is drawing with, and says so, with a button to Windows' setting, if it is the slower one or no
 card at all (Windows' own software drawing, which is very slow: a missing graphics driver).
 
-**Graphics: Automatic** draws all your card can. Any card made for games goes up to **Ultra**, where everything is drawn; a
-strong one starts there, the others go up once they are seen to have the room (graphics built into the processor go up to
-High). What a card has left at Ultra goes into a finer picture, up to four pixels drawn for each on a full HD screen. It
+**Graphics: Automatic** draws all your card can. Any card made for games goes up to **Ultra**; a strong one starts there, the
+others go up once they are seen to have the room (graphics built into the processor go up to High). A strong card (an RTX 3060, an
+RX 6700 or an Apple Max chip, and up) that draws Ultra in well under half the time there is for a frame goes on up to **Maximum**
+([what it draws](#maximum-graphics)). What a card has left at the top goes into a finer picture, up to four pixels drawn for each on a full HD screen. It
 steps down only when the graphics are what is slow: the time the card and the handing over of a frame take is measured, so
 another program, or a map coming in, no longer costs you quality, and a laptop's screen that shows 48 a second on its battery
 is not taken for a slow PC (`src/game/Quality.js`). Pick a level yourself in the pause menu and it stays there.
@@ -1705,7 +1706,39 @@ Everything that makes off-roading off-roading is simulated, not faked:
   - Colours are less heavy than they were (the saturation of the picture 0.95, from 1.1), and dry earth, turf and leaves
     give back a third of the sky's sheen a smooth sheet as rough would: with all of it red earth was washed wine red and
     the far trees came out silvery.
-- **Snow, ice, soft shade and light in the air.** What each graphics level draws of it:
+- <a id="maximum-graphics"></a>**Maximum graphics** (`max`), above Ultra, for strong graphics cards: about twice Ultra's work, and none of it on any other level.
+  - *Light that comes back off things* (render/Bounce.js): round each point the horizon is followed out to 4 m in what the picture shows. What stands over
+    it shuts out that much of the sky, and sends the light it shows itself: red earth glows under a car's sills and on the shaded side of a stone.
+    The other levels have the dark where things meet, and not the light.
+  - *The smallest shadows*, which no shadow map has: under a pebble, a blade of grass, a tyre's lugs. A ray goes from each point toward the sun through
+    the picture's depth, a hand's breadth near the camera and a pace farther off, and takes away the sun's light alone: every solid
+    material leaves in the picture's alpha how much of its light is the sun's (render/Renderer.js).
+  - *Ground with depth* (render/Terrain.js `gGoDown`), out to 26 m: the look is followed down through the heights in the ground's own pictures (4 cm in gravel,
+    7 in rock), so a stone hides what lies behind it, and from there up to the sun, so the cracks and the gaps lie in shade.
+  - *Puddles that mirror* what stands round them, as the lakes do (render/Reflect.js), and wet tarmac a dim smear of it: on the other levels the ground gives back the sky alone.
+  - *Rain on the paint* (render/TruckModel.js `beads`, `runs`): beads on the bonnet and the roof, drops that fill, let go and run down the doors with a wet
+    trail behind them, each a small lens in the lacquer.
+  - *Farther and finer*:
+
+    | | High | Ultra | Maximum |
+    | --- | --- | --- | --- |
+    | Blades of grass | 44 m | 58 m | 84 m |
+    | Bushes, ferns, reeds | 80 m | 110 m | 150 m |
+    | Loose stones | 28 m | 38 m | 60 m |
+    | Trees in full | 160 m | 200 m | 320 m |
+    | Animals in full, in sight | 36, 330 m | 55, 450 m | 90, 620 m |
+    | The truck's reflections, a side | 128 | 128 | 256 |
+    | Edges looked at, times over | 4 | 4 | 8 where the card can |
+    | Light in the air, steps | 6 | 12 | 20 |
+    | People about at once | 9 | 12 | 16 |
+
+- **Headlamps that light the road, not the bonnet**, on every level: a headlamp throws most of its light far ahead, and as light from a point it glared plain
+  white on whatever was within ten metres. Half as much falls at 5 m, two thirds at 10, nine tenths at 50 (render/Renderer.js `SPOT_FALL`), and the
+  light in the air is a long shaft down the road, no white cloud over the car (render/Beams.js).
+- **Low graphics by day:** the car's glass shut out two thirds of the light there where the other levels' shuts out four tenths, and from the driver's seat an
+  afternoon was dusk: now as much on each (render/TruckModel.js `glassMaterial`). And the eye opens in the shade there too: Low has no picture of its own to
+  measure, so it is told by the crowns overhead, the cloud, the height of the sun and whether one looks out from a cab (render/Eye.js).
+- **Snow, ice, soft shade and light in the air.** What each graphics level draws of it (Maximum: as Ultra, or more):
 
   | | Low | Medium | High | Ultra |
   | --- | --- | --- | --- | --- |

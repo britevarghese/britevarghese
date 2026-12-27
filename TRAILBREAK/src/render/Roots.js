@@ -18,7 +18,7 @@ const ACROSS = 2.2;        // m either side of the wheel line a root is followed
 const STEP = 0.14;         // m between a root's rings
 const SIDES = 8;           // a ring's corners
 const CELL = 48;           // m: a square whose roots and logs are one mesh
-const FAR = { ultra: 260, high: 220, medium: 160, low: 100 };   // m they are drawn out to (a hand's breadth of root is under a pixel by then)
+const FAR = { max: 360, ultra: 260, high: 220, medium: 160, low: 100 };   // m they are drawn out to (a hand's breadth of root is under a pixel by then)
 // its colours (linear): grey-brown bark, its furrows darker; where the tyres ride over it the bark rubbed off to the
 // pale wood; moss on it out under the verges
 const BARK = [0.105, 0.08, 0.056], WOOD = [0.36, 0.25, 0.14], MOSS = [0.055, 0.07, 0.028];

@@ -18,7 +18,7 @@ import { TruckView } from './ui/TruckView.js';
 import { showroomFor } from './ui/Showroom.js';
 import { Career, TRUCK_PRICES, money } from './game/Career.js';
 import { Renderer } from './render/Renderer.js';
-import { TerrainRenderer } from './render/Terrain.js';
+import { TerrainRenderer, RELIEF } from './render/Terrain.js';
 import { loadGround } from './render/Ground.js';
 import { Vegetation } from './render/Vegetation.js';
 import { Grass } from './render/Grass.js';
@@ -49,7 +49,7 @@ import { PageKeys } from './ui/PageKeys.js';
 import { LoadBar } from './ui/LoadBar.js';
 import { keepSaves } from './core/Saves.js';
 import { idle, setPlaying } from './core/Idle.js';
-import { startLevel, ownLevel, rememberLevel, cardAdvice, afterReset } from './game/Quality.js';
+import { startLevel, ownLevel, rememberLevel, cardAdvice, afterReset, levelName } from './game/Quality.js';
 
 const $ = (id) => document.getElementById(id);
 // the worlds to drive (world/maps/world.js), each its maps joined into one: the Wilds first, all off-road, and the road
@@ -323,6 +323,7 @@ async function start() {
     const gpu = String((dbg && gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) || gl.getParameter(gl.RENDERER) || '');
     if (settings.autoQuality !== false) settings.quality = ownLevel(gpu, isTouchDevice());
     autoQuality = startLevel(settings, gpu, isTouchDevice());
+    RELIEF.on = settings.quality === 'max';               // (the ground's shader made with its depth from the start, where it may be drawn)
     let reset = 0; try { reset = +sessionStorage.getItem('trailbreak.glReset') || 0; } catch { /* no storage */ }
     const down = afterReset(autoQuality || settings.quality || 'high', reset);
     if (down) { autoQuality = down; wasReset = true; }
@@ -602,7 +603,7 @@ function wireMenus(game, net) {
   $('opt-sound').checked = s.sound;
   $('opt-sound').onchange = () => { s.sound = $('opt-sound').checked; game.audio.setEnabled(s.sound); save(); };
   // (Automatic: all this machine can draw, held to what it holds; what that is just now beside it)
-  const autoOption = $('opt-quality').querySelector('option[value=auto]'), drawn = () => { autoOption.textContent = `Automatic${s.autoQuality !== false ? ` (now ${game.quality()})` : ''}`; };
+  const autoOption = $('opt-quality').querySelector('option[value=auto]'), drawn = () => { autoOption.textContent = `Automatic${s.autoQuality !== false ? ` (now ${levelName(game.quality())})` : ''}`; };
   $('opt-quality').value = s.autoQuality === false ? s.quality || 'high' : 'auto';
   $('opt-quality').onfocus = drawn; drawn();
   $('opt-quality').onchange = () => {

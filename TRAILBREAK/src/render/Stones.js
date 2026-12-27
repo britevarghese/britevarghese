@@ -9,8 +9,8 @@ import { HASH21 } from './ShaderHash.js';
 
 const CHUNK = 8, SPACING = 0.42, PER = 19;                    // m; the grid they are scattered from; numbers a stone
 /** How far out (m) they are drawn, by graphics level (none on 'low': under a pixel or two past that). */
-const RANGE = { ultra: 38, high: 28, medium: 18, low: 0 };
-const CAP = 9000;
+const RANGE = { max: 60, ultra: 38, high: 28, medium: 18, low: 0 };
+const CAP = 18000;
 // how likely a stone is on each ground: lying about, and along the edges of a track's ruts
 const THICK = { gravel: [0.3, 0.42], pebbles: [0.2, 0.3], rock: [0.07, 0.16], dirt: [0.05, 0.24], mud: [0.012, 0.05], sand: [0.02, 0.07], forest: [0.012, 0.1], grass: [0, 0.03] };
 const hash = (x, z, s) => { const h = Math.sin(x * 91.7 + z * 263.3 + s * 57.1) * 43758.5453; return h - Math.floor(h); };

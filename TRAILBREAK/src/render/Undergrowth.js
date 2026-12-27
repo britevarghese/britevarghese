@@ -14,7 +14,7 @@ import { lookOver } from './View.js';
 import { BELLY_GLSL } from './Belly.js';
 
 /** How far out (m) they are drawn, by graphics level, and what share of them. */
-const RANGE = { ultra: 110, high: 80, medium: 52, low: 32 }, SHARE = { ultra: 1, high: 1, medium: 0.8, low: 0.55 };
+const RANGE = { max: 150, ultra: 110, high: 80, medium: 52, low: 32 }, SHARE = { max: 1, ultra: 1, high: 1, medium: 0.8, low: 0.55 };
 /** The most of each kind there can be. */
 const CAP = { bush: 4200, thicket: 1800, fern: 4200, reed: 3600 };
 const CASTS = 40;                                              // m out to which they cast shadows

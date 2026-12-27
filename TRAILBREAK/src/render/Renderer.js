@@ -2,6 +2,7 @@
 // graphics the frame goes through post-processing (render/Post.js: motion blur, bloom, a filmic grade).
 import * as THREE from 'three';
 import { Sky, LIGHT_DIR } from './Sky.js';
+import { WEATHER_UNIFORMS } from './Weather.js';
 import { Post, SATURATION } from './Post.js';
 import { Probe } from './Probe.js';
 import { dropPicture } from './Reflect.js';
@@ -44,6 +45,21 @@ THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
   #endif
   gl_FragColor.rgb = mix(gl_FragColor.rgb, fogC, fogAmount());
 #endif`;
+// (what is drawn solid into the post-processing's picture leaves in its alpha how much of its light comes straight from the lamps and the sun: the
+// smallest shadows are of that alone, and what things shut out or send back is of the rest: render/Bounce.js. As 2 to 3: a leaf's or a blade's alpha, 0 to 1,
+// is its own shape. The world's scene only, by its two suns: what is drawn elsewhere for its own shape needs its alpha as it is)
+THREE.ShaderChunk.opaque_fragment += `
+#if defined( OPAQUE ) && ! defined( TONE_MAPPING ) && ( defined( STANDARD ) || defined( LAMBERT ) || defined( PHONG ) )
+#if NUM_DIR_LIGHTS > 1
+  gl_FragColor.a = 2.0 + clamp( dot( reflectedLight.directDiffuse + reflectedLight.directSpecular, vec3( 0.2126, 0.7152, 0.0722 ) ) / max( dot( outgoingLight, vec3( 0.2126, 0.7152, 0.0722 ) ), 1e-4 ), 0.0, 1.0 );
+#endif
+#endif`;
+// The cars' lamps (the only spot lights): a headlamp isn't a bulb, it sends most of its light far down the road and little of it at what is close by; as light
+// from a point, a bank or a tree ten metres ahead glared plain white and the road beyond was black. As if from a little behind the car: half as much
+// at 5 m, two thirds at 10, nine tenths at 50
+const SPOT_FALL = 'getDistanceAttenuation( lightDistance, spotLight.distance, spotLight.decay )';
+if (THREE.ShaderChunk.lights_pars_begin.includes(SPOT_FALL)) THREE.ShaderChunk.lights_pars_begin = THREE.ShaderChunk.lights_pars_begin.replace(SPOT_FALL, 'getDistanceAttenuation( lightDistance + 0.07 * spotLight.distance, spotLight.distance, spotLight.decay )');
+else console.warn('lamps: three.js\'s light chunk has changed; their near light is as it was');
 // (lit materials know the sun: the first directional light)
 THREE.ShaderChunk.lights_pars_begin = THREE.ShaderChunk.lights_pars_begin + '\n#if NUM_DIR_LIGHTS > 0\n#define FOG_SUN\n#endif\n';
 
@@ -152,6 +168,9 @@ function watchContext(canvas) {
 
 /** What 'low' draws of the screen's pixels a side, step by step (setCoarse): the last is under a third of them all. */
 export const COARSE = [0.85, 0.72, 0.62, 0.54];
+
+/** The pixels a side of each face of the picture the player's truck reflects (render/Probe.js). */
+const PROBE = { high: 128, ultra: 128, max: 256 };
 
 /** How much wider the picture is exposed by day than at night. */
 const EXPOSURE = 1.6;
@@ -273,8 +292,8 @@ export class Renderer {
     // broad daylight the ground, the woods and the hills were murky under a bright sky.) From sunset on it goes over to
     // the night's, which is as it was
     const day = Math.min(1, Math.max(0, (s.el + 8) / 16)), skyGain = 1 / (1 + (EXPOSURE - 1) * day);
-    this.exposure = 1 / skyGain;
-    this.renderer.toneMappingExposure = this.exposure;                 // ('low': no post-processing)
+    this.exposure = 1 / skyGain; this.el = s.el;
+    this.renderer.toneMappingExposure = this.exposure * this.wide();   // ('low': no post-processing)
     if (this.post) { const g = this.post.grade.material.uniforms; g.uExposure.value = this.exposure; g.uAdapt.value = 0.45 * Math.max(day, 0.3); }        // (and at night a little, as eyes grow used to the dark)
     this.sky.uniforms.uGain.value = skyGain;
     this.fog.color.copy(s.fog).multiplyScalar(this.sky.uniforms.uGain.value);
@@ -289,7 +308,7 @@ export class Renderer {
   /** 'ultra' drawn n steps finer (Quality.js finer). Returns whether that is any finer or coarser than it was. */
   setExtra(n) {
     const dpr = window.devicePixelRatio || 1, was = this.renderer.getPixelRatio(), to = finer(dpr, n, innerWidth, innerHeight);
-    if (this.quality !== 'ultra') { this.extra = n; return false; }
+    if (!atLeast(this.quality, 'ultra')) { this.extra = n; return false; }
     if (Math.abs(to - was) < 0.02) return false;
     this.extra = n; this.renderer.setPixelRatio(to); this.resize(); return true;
   }
@@ -308,10 +327,10 @@ export class Renderer {
     const dpr = window.devicePixelRatio || 1;
     // ('ultra' draws a quarter finer than the screen and shows it scaled down, where the screen isn't that fine itself;
     // finer still where the card has the room: Game.perf, extra)
-    this.renderer.setPixelRatio(q === 'ultra' ? finer(dpr, this.extra || 0, innerWidth, innerHeight) : q === 'high' ? Math.min(dpr, 1.75) : q === 'medium' ? Math.min(dpr, 1.25) : Math.min(dpr, 1) * COARSE[this.coarse || 0]);
+    this.renderer.setPixelRatio(atLeast(q, 'ultra') ? finer(dpr, this.extra || 0, innerWidth, innerHeight) : q === 'high' ? Math.min(dpr, 1.75) : q === 'medium' ? Math.min(dpr, 1.25) : Math.min(dpr, 1) * COARSE[this.coarse || 0]);
     // (three.js makes a shadow map over at its new size itself; let go here, it was missing for whatever drew before
     // the next frame's shadows: a mirror's picture, a frame with no land in it)
-    const size = q === 'low' ? 1024 : q === 'ultra' ? 4096 : 2048;
+    const size = q === 'low' ? 1024 : atLeast(q, 'ultra') ? 4096 : 2048;
     this.sun.shadow.mapSize.set(size, size);
     // the near cascade on 'high' and 'medium': on 'low', the one wide map. Its sun casts at every level (the shaders
     // are the same ones: above); on 'low' its shadow has no strength and its map isn't drawn. A map it must have all
@@ -319,7 +338,7 @@ export class Renderer {
     // few texels, drawn once
     this.cascades = CASCADES && q !== 'low';
     // (soft shadows: in so many points, by the shaders all the levels share; the leaves, blades and small plants keep the plain ones: HARD_SHADE)
-    this.sun.shadow.radius = !this.cascades ? 1 : q === 'ultra' ? 16 : q === 'high' ? 9 : 1;
+    this.sun.shadow.radius = !this.cascades ? 1 : atLeast(q, 'ultra') ? 16 : q === 'high' ? 9 : 1;
     this.sunNear.castShadow = CASCADES && this.renderer.shadowMap.enabled;
     const near = this.sunNear.shadow;
     near.intensity = this.cascades ? 1 : 0;
@@ -330,6 +349,7 @@ export class Renderer {
     if (this.sky.uniforms.uFine.value !== +(q !== 'low')) { this.sky.uniforms.uFine.value = +(q !== 'low'); this.sky.envDirty = true; }
     if (this.postOn) this.post.setQuality(q);
     this.probeOn = !!this.post && atLeast(q, 'high');
+    WEATHER_UNIFORMS.uFine.value = q === 'max' ? 1 : 0;
     if (!this.probeOn) this.probe?.detach();
     this.resize();
   }
@@ -472,6 +492,18 @@ export class Renderer {
     this.onSun?.(focus, SUN_WAY.set(d.x, Math.max(0.15, d.y), d.z));
   }
 
+  /** How wide the eye is open without post-processing, 'low' (render/Eye.js; with it, it measures its own picture). */
+  wide() { return this.postOn ? 1 : this.eye || 1; }
+
+  /** The eye going over to `to`, over a second and a half. */
+  adapt(to, dt) { this.eye = (this.eye ?? to) + (to - (this.eye ?? to)) * (1 - Math.exp(-Math.min(dt || 0, 0.2) * 1.4)); this.renderer.toneMappingExposure = (this.exposure || 1) * this.wide(); }
+
+  /** What there is to come back off things, for 'max' (render/Bounce.js): the sun's way, and the light the sky gives a surface that is all white. */
+  tellLight() {
+    const B = (this.post.bounce ||= { sun: new THREE.Vector3(), sky: [1, 1, 1], small: 1, back: 1 }), H = this.hemi, F = this.fog.color, e = this.scene.environmentIntensity * 0.85, k = H.intensity / Math.PI;
+    B.sun.copy(LIGHT_DIR.value); for (const [i, c] of ['r', 'g', 'b'].entries()) B.sky[i] = (H.color[c] * 0.7 + H.groundColor[c] * 0.3) * k + F[c] * e; B.small = Math.max(0, 1 - 1.4 * (this.dark || 0));
+  }
+
   render() {
     const now = performance.now();
     const gap = (now - (this.lastRender ?? now)) / 1000;
@@ -481,13 +513,16 @@ export class Renderer {
     this.lastRender = now;
     this.skyLight(now);
     this.sky.follow(this.camera);
+    if (this.postOn && this.quality === 'max') this.tellLight();
     if (this.postOn) this.post.render(this.scene, this.camera, this.frameDt ?? 1 / 60, this.subject?.root);
     else { dropPicture(); this.renderer.render(this.scene, this.camera); }
     // mud on the camera's glass, over it all (render/Lens.js: the game says when there is any to see)
     if (this.lensOn && this.lens && !this.frozen) this.lens.draw(this.renderer, this.dayOn ||= new THREE.Color());
     // a face of the world round the player's truck, for its reflections (after the frame: its shadows are drawn)
     if (this.probeOn && this.subject) {
-      this.probe ||= new Probe();
+      const sharp = PROBE[this.quality] || 128;
+      if (this.probe && this.probe.size !== sharp) { this.probe.dispose(); this.probe = null; }
+      this.probe ||= new Probe(sharp);
       if (this.probe.model !== this.subject) this.probe.attach(this.subject, this.scene.environmentIntensity);
       // (probeAround(on): the game's leaving out of its picture what is too small to tell in it, Game)
       this.probeAround?.(true);

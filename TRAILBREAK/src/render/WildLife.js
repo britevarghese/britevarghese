@@ -9,7 +9,7 @@ import { WildView } from './WildView.js';
 import { bubbleCanvas } from '../ui/Chat.js';
 import { wildVoice } from '../audio/WildSounds.js';
 
-const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), SEE = { low: 150, medium: 230, high: 330, ultra: 450 }, KEEP = 'trailbreak.wild.';
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), SEE = { low: 150, medium: 230, high: 330, ultra: 450, max: 620 }, KEEP = 'trailbreak.wild.';
 const COAT = { elephant: [0.86, 0.3], gaur: [0.9, 0.3], boar: [0.85, 0.4], buffalo: [0.9, 0.45] };
 const _v = new THREE.Vector3();
 /** What each deed asks of the body (Body.js REST), t s into it: a is the animal, o the pose to come to. */

@@ -23,6 +23,7 @@ import { atLeast } from '../game/Quality.js';
 import { DEPTH_GLSL, depthTerms } from './Depth.js';
 import { keepPicture, dropPicture, MIRROR_STEPS } from './Reflect.js';
 import { BEAMS, BEAMS_ON, beamUniforms, lightAir } from './Beams.js';
+import { RAYS, SPREAD, COMPOSE, tellBounce } from './Bounce.js';
 
 const TRI = new THREE.BufferGeometry();                // (one triangle over the whole screen)
 TRI.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
@@ -294,6 +295,12 @@ void main() {
   gl_FragColor = vec4(srgb(c) + (ign(gl_FragCoord.xy + fract(uTime) * 61.0) - 0.5) / 255.0, 1.0);
 }`;
 
+/**
+ * How many times over a pixel's edges are looked at on 'max': eight, if the card can (most) and the picture has no more than some four million pixels: finer
+ * than that its edges are smooth with four, and eight would take a gigabyte of the card's memory.
+ */
+export const edgesFor = (pixels, most) => (pixels <= 4.2e6 ? Math.max(4, Math.min(8, most)) : 4);
+
 const LEVELS = 5;
 /** The colour in the picture (a map's air takes some of it: Renderer.setAir). */
 export const SATURATION = 0.95;
@@ -348,6 +355,11 @@ export class Post {
       uContrast: { value: 1.05 }, uSat: { value: SATURATION }, uShadows: { value: new THREE.Vector3(0.985, 0.995, 1.02) },
       uHighs: { value: new THREE.Vector3(1.015, 1.0, 0.98) }, uVignette: { value: 0.26 }, uTime: { value: 0 },
     });
+    // the light that comes back off things and the smallest shadows, for 'max' (render/Bounce.js): its targets are made when it is first wanted; bounce: what there is to light it (Renderer)
+    this.bounce = null; this.raysRT = null; this.litRT = null; const v2 = () => ({ value: new THREE.Vector2() }), v3 = (...a) => ({ value: new THREE.Vector3(...a) });
+    this.rays = quad(RAYS, { tDepth: { value: this.depth }, tColor: { value: null }, uDepth: v3(1, 0, 0), uInvP: v2(), uTexel: v2() }, { SLICES: 2, TAPS: 9 });
+    this.spread = quad(SPREAD, { tSrc: { value: null }, tDepth: { value: this.depth }, uDepth: v3(1, 0, 0), uStep: v2() });
+    this.compose = quad(COMPOSE, { tColor: { value: null }, tDepth: { value: this.depth }, tRays: { value: null }, uDepth: v3(1, 0, 0), uInvP: v2(), uTexel: v2(), uRayTexel: v2(), uSunV: v3(0, 1, 0), uSky: v3(1, 1, 1), uSmall: { value: 1 }, uBack: { value: 1 } }, { STEPS: 14 });
     // (looked in while the next is drawn: not where the driver draws straight into the very textures, a headset's)
     this.mirrors = !gl.extensions.has('WEBGL_multisampled_render_to_texture');
     this.size = new THREE.Vector2(1, 1);
@@ -361,8 +373,8 @@ export class Post {
   /** 'high': 4x multisampling and a long blur; 'medium': 2x and a shorter one. */
   setQuality(q) {
     this.quality = q;
-    const samples = atLeast(q, 'high') ? 4 : 2;
-    if (this.sceneRT.samples !== samples) { this.sceneRT.samples = samples; this.sceneRT.dispose(); dropPicture(); }
+    this.sampling();
+    if (q !== 'max' && this.litRT) { for (const t of [...this.raysRT, this.litRT]) t.dispose(); this.raysRT = this.litRT = null; }
     this.setBlur(q);
   }
 
@@ -372,19 +384,30 @@ export class Post {
     if (m.defines.SAMPLES !== n) { m.defines.SAMPLES = n; m.needsUpdate = true; }
     const a = atLeast(q, 'high') ? 14 : 8, o = this.ao.material;
     if (o.defines.AO_SAMPLES !== a) { o.defines.AO_SAMPLES = a; o.needsUpdate = true; }
-    const s = q === 'ultra' ? 12 : 6, l = this.beams.material;
+    const s = q === 'max' ? 20 : q === 'ultra' ? 12 : 6, l = this.beams.material;
     if (l.defines.STEPS !== s) { l.defines.STEPS = s; l.defines.SHAFT = s * 2; l.needsUpdate = true; }
   }
+
+  /** How many times over each pixel's edges are looked at, for the level and the picture's size. */
+  sampling() {
+    const q = this.quality, samples = q === 'max' ? edgesFor(this.size.x * this.size.y, this.edges()) : atLeast(q, 'high') ? 4 : 2;
+    if (this.sceneRT.samples !== samples) { this.sceneRT.samples = samples; this.sceneRT.dispose(); dropPicture(); }
+  }
+
+  /** The most the card can, for such pictures. */
+  edges() { const g = this.gl.getContext(); try { return Math.max(4, Math.min(8, g.getInternalformatParameter(g.RENDERBUFFER, g.RGBA16F, g.SAMPLES)?.[0] || 4)); } catch { return 4; } }
 
   setSize(w, h) {
     w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h));
     if (this.size.x === w && this.size.y === h) return;
     this.size.set(w, h);
+    if (this.quality) this.sampling();
     dropPicture();
     this.sceneRT.setSize(w, h);
     this.blurRT.setSize(w, h);
     this.maskRT.setSize(w, h);
-    for (const t of [...this.aoRT, this.airRT]) t.setSize(Math.max(1, w >> 1), Math.max(1, h >> 1));
+    for (const t of [...this.aoRT, this.airRT, ...(this.raysRT || [])]) t.setSize(Math.max(1, w >> 1), Math.max(1, h >> 1));
+    this.litRT?.setSize(w, h);
     let mw = w, mh = h;
     for (const m of this.mips) { mw = Math.max(1, mw >> 1); mh = Math.max(1, mh >> 1); m.setSize(mw, mh); }
   }
@@ -460,10 +483,12 @@ export class Post {
     const shadowAuto = gl.shadowMap.autoUpdate, autoClear = gl.autoClear;
     gl.shadowMap.autoUpdate = false;
     gl.autoClear = false;
-    this.occlude(camera);
+    let src = this.sceneRT.texture; const back = this.quality === 'max' && this.bounce;
+    if (back) src = this.shine(camera); else this.occlude(camera);
+    this.grade.material.uniforms.uAO.value = back ? 0 : 1;
     this.lightAir(camera, dt);
     this.meter(dt);
-    let src = this.sceneRT.texture;
+    u.tColor.value = src;
     if (moving) {
       this.drawMask(scene, camera, subject);
       gl.setRenderTarget(this.blurRT);
@@ -513,6 +538,15 @@ export class Post {
     this.grade.material.uniforms.uAOTexel.value.set(1 / a.width, 1 / a.height);
   }
 
+  /** The picture with the light that comes back off things and the smallest shadows in it ('max': render/Bounce.js), as a texture. */
+  shine(camera) {
+    const gl = this.gl, P = camera.projectionMatrix.elements, w = Math.max(1, this.size.x >> 1), h = Math.max(1, this.size.y >> 1);
+    if (!this.litRT) { const half = () => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); this.raysRT = [half(), half()]; this.litRT = new THREE.WebGLRenderTarget(this.size.x, this.size.y, { type: THREE.HalfFloatType, depthBuffer: false }); }
+    const [a, b] = this.raysRT, A = this.rays.material.uniforms, S = this.spread.material.uniforms, C = this.compose.material.uniforms; for (const U of [A, S, C]) depthTerms(gl, camera, U.uDepth.value); for (const U of [A, C]) { U.uInvP.value.set(1 / P[0], 1 / P[5]); U.uTexel.value.set(1 / this.size.x, 1 / this.size.y); U.tColor.value = this.sceneRT.texture; }
+    gl.setRenderTarget(a); gl.render(this.rays, ORTHO); S.tSrc.value = a.texture; S.uStep.value.set(1 / w, 0); gl.setRenderTarget(b); gl.render(this.spread, ORTHO); S.tSrc.value = b.texture; S.uStep.value.set(0, 1 / h); gl.setRenderTarget(a); gl.render(this.spread, ORTHO);
+    C.tRays.value = a.texture; C.uRayTexel.value.set(1 / w, 1 / h); tellBounce(C, camera, this.bounce); gl.setRenderTarget(this.litRT); gl.render(this.compose, ORTHO); return this.litRT.texture;
+  }
+
   /** The light in the air between the camera and what the picture shows (none by day with the sun behind, or below 'high': the pass isn't drawn). */
   lightAir(camera, dt) {
     const gl = this.gl, B = this.beams.material.uniforms, P = camera.projectionMatrix.elements, G = this.grade.material.uniforms;
@@ -543,7 +577,7 @@ export class Post {
   warm(scene, camera, subject, q = this.quality) {
     const gl = this.gl, was = gl.getRenderTarget();
     this.setBlur(q);                                       // (the level's own blur: back to the one drawn, below)
-    for (const [mesh, rt] of [[this.blur, this.blurRT], [this.down, this.mips[0]], [this.up, this.mips[0]], [this.grade, null], [this.ao, this.aoRT[0]], [this.aoBlur, this.aoRT[0]], [this.beams, this.airRT], [this.adapt, this.adaptRT[0]]]) {
+    for (const [mesh, rt] of [[this.blur, this.blurRT], [this.down, this.mips[0]], [this.up, this.mips[0]], [this.grade, null], [this.ao, this.aoRT[0]], [this.aoBlur, this.aoRT[0]], [this.beams, this.airRT], [this.adapt, this.adaptRT[0]], ...(q === 'max' ? [[this.rays, this.aoRT[0]], [this.spread, this.aoRT[0]], [this.compose, this.blurRT]] : [])]) {
       gl.setRenderTarget(rt);
       gl.compile(mesh, ORTHO);
     }

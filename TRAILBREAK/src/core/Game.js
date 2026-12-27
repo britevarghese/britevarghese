@@ -58,7 +58,8 @@ import { beginTerrainFrame } from '../render/Terrain.js';
 import { setHurry, idle } from './Idle.js';
 import { warmTextures } from '../render/Textures.js';
 import { PerfMeter, FrameReport } from '../ui/PerfMeter.js';
-import { LevelSwitch, LEVELS, atLeast, verdict, coarseStep } from '../game/Quality.js';
+import { eyeFor, shadeAhead } from '../render/Eye.js';
+import { LevelSwitch, LEVELS, atLeast, verdict, coarseStep, levelName, roomForMax } from '../game/Quality.js';
 import { TrackMap } from '../render/TrackMap.js';
 import { Rain } from '../render/Rain.js';
 import { WEATHER_UNIFORMS } from '../render/Weather.js';
@@ -2406,6 +2407,8 @@ export class Game {
     this.rainFx.update(dt, this.renderer.camera, fall, this.stormK);
     // (the open world's air where the camera is: the taiga's fog and grey sky come on as you drive in; and the rain's)
     if (this.world.airAt) this.renderer.setAir(this.rainAir(this.world.airAt(camPos.x, camPos.z)));
+    // ('low' has no picture of its own to measure: how wide the eye opens is told by the shade it is in, render/Eye.js)
+    if (!this.renderer.postOn) { const d = this._viewDir || { x: 0, z: 1 }, l = Math.hypot(d.x, d.z) || 1; this.renderer.adapt(eyeFor({ shade: shadeAhead((x, z) => this.crownsAt(x, z), camPos.x, camPos.z, d.x / l, d.z / l), cab: this.cam.mode === 'cab', sun: this.renderer.air?.sun ?? 1, el: this.renderer.el ?? 45 }), dt); }
     // (a stroke lights up the land over what the air gives it: before that was set, it never showed)
     if (this.bolt) this.bolt.update(dt, this.renderer.camera, this.stormK, (x, z) => this.world.terrain(x, z), (d) => this.audio.thunder(d));
 
@@ -2498,6 +2501,13 @@ export class Game {
     this.roadFilm.tick(dt, () => (this.highways.traffic?.cars || []).filter(near).slice(0, 16).map((c) => ({ id: c.id ?? c, model: c, pos: c.pos, quat: c.quat, brake: c.brake > 0.1 })));
   }
 
+  /** How much of the sky the trees shut out over (x, z): 0 to 1. */
+  crownsAt(x, z) {
+    const V = this.world.view?.views; if (!V) return this.terrain.shadeAt?.(x, z) || 0;
+    for (const v of V) { const T = v.terrain, a = x - v.region.cx, b = z - v.region.cz; if (T && Math.abs(a) < T.half && Math.abs(b) < T.half) return T.shadeAt(a, b); }
+    return 0;
+  }
+
   /** The truck's own lamps, and the villages' windows, by the hour and the switch (H): whether they are lit. */
   lampsOn() {
     const m = this.model, v = this.vehicle;
@@ -2536,7 +2546,7 @@ export class Game {
   /** What mirrors the world: the ice of a lake (q: the graphics level drawn). */
   reflect(q = this.renderer.quality || this.quality()) {
     // (a frozen lake: its picture from under the ice on 'ultra', what the last picture shows on 'medium' and 'high', nothing on 'low')
-    if (!this.noRender && !this.covered) this.world.view?.ice?.reflect(this.renderer.renderer, this.scene, this.renderer.camera, q === 'ultra', [...(this.grass.meshes || [this.grass.mesh]), this.tea?.mesh].filter(Boolean),
+    if (!this.noRender && !this.covered) this.world.view?.ice?.reflect(this.renderer.renderer, this.scene, this.renderer.camera, atLeast(q, 'ultra'), [...(this.grass.meshes || [this.grass.mesh]), this.tea?.mesh].filter(Boolean),
       (on) => { this.vegetation.cardsOnly?.(on); if (on) this.vegetation.mirrored?.(); }, this.renderer.postOn);
   }
 
@@ -2651,7 +2661,7 @@ export class Game {
       // each time with its shaders and its message)
       if (p.upAt > 0) p.ups = (p.ups || 0) + 1;
       if (p.clock - p.upAt < 30 || p.ups >= 2) p.stuck = failed = true;
-    } else if (p.fast >= 3 && now < chosen && !p.stuck && (this.world.complete ?? true)) { to = now + 1; p.upAt = p.clock; }
+    } else if (p.fast >= 3 && now < chosen && !p.stuck && (this.world.complete ?? true) && (LEVELS[now + 1] !== 'max' || roomForMax(gpu, 1000 / Math.min(60, this.hz || 60), this.renderer.extra))) { to = now + 1; p.upAt = p.clock; }
     // (a step up only once the open world's maps are all in: tried while they came in, a slow spell that was theirs
     // counted against the level, and it was given up on for sessions to come)
     if (to === now) return;
@@ -2659,28 +2669,30 @@ export class Game {
     const level = LEVELS[to];
     p.stepping = true;
     p.slow = 0; p.fast = 0;
-    this.changeQuality(level, () => { this.autoQuality = level; }).then((done) => {
+    // ('max' starts at its plain size: the finer picture 'ultra' was given is that card's room, needed now)
+    this.changeQuality(level, () => { this.autoQuality = level; if (level === 'max' && this.renderer.extra) { this.renderer.extra = 0; this.onExtra?.(0); } }).then((done) => {
       p.stepping = false;
       p.slow = 0; p.fast = 0; p.grace = 8; p.t = 0; p.n = 0; p.sum = 0;
       if (!done) return;
-      if (level !== 'ultra' && this.renderer.extra) { this.renderer.extra = 0; this.onExtra?.(0); }
+      if (!atLeast(level, 'ultra') && this.renderer.extra) { this.renderer.extra = 0; this.onExtra?.(0); }
       this.onAutoQuality?.(level, failed);                   // (kept for the next session's start: game/Quality.js)
-      this.hud.toast(to < now ? `Graphics set to ${level} to keep it smooth (Esc to change)` : `Graphics up to ${level}: this ${this.card?.kind === 'card' ? 'graphics card' : 'machine'} has the room`, false, 5);
+      this.hud.toast(to < now ? `Graphics set to ${levelName(level)} to keep it smooth (Esc to change)` : `Graphics up to ${levelName(level)}: this ${this.card?.kind === 'card' ? 'graphics card' : 'machine'} has the room`, false, 5);
     });
   }
 
   /**
-   * At 'ultra' there is no level above: what room the card has left goes into a finer picture (Renderer.setExtra), a step at a
+   * At the top ('max', or 'ultra' for a card that doesn't hold that) there is no level above: what room the card has left goes into a finer picture (Renderer.setExtra), a step at a
    * time while the next would still leave it some, and back a step when it has none (before any level is given up). Only
    * where the browser tells the card's time. True if the picture was changed.
    */
   finer(says, gpu, p) {
     const R = this.renderer, n = R.extra || 0, budget = 1000 / Math.min(60, this.hz || 60);
-    if (R.quality !== 'ultra' || gpu === null) { p.room = 0; return false; }
+    if (!atLeast(R.quality, 'ultra') || gpu === null) { p.room = 0; return false; }
     if (n > 0 && (says === 'slow' || gpu > budget * 0.85)) { p.room = -8; if (R.setExtra(n - 1)) { p.grace = 4; p.slow = 0; this.onExtra?.(n - 1); return true; } return false; }
     // (the next step is some 1.44 times the pixels)
     p.room = says === 'fast' && gpu * 1.44 < budget * 0.6 && (this.world.complete ?? true) ? (p.room || 0) + 1 : Math.min(0, p.room || 0);
-    if (p.room < 3 || n >= 4) return false;
+    // (where 'max' is to be tried, its room is kept for that)
+    if (p.room < 3 || n >= 4 || (R.quality === 'ultra' && this.settings.quality === 'max' && !p.stuck)) return false;
     p.room = 0;
     if (!R.setExtra(n + 1)) return false;
     p.grace = 4; this.onExtra?.(n + 1); return true;
@@ -2775,9 +2787,9 @@ export class Game {
   applyQuality() {
     const q = this.quality();
     this.renderer.setQuality(q); previewLevel(q);
-    this.effects.rich = { ultra: 1.15, high: 1, medium: 0.7, low: 0.42 }[q] ?? 1;
-    this.vegetation.setDetailRange(q === 'ultra' ? 440 : q === 'high' ? 340 : q === 'medium' ? 240 : 150);
-    this.terrain.split = q === 'ultra' ? 2.5 : q === 'high' ? 2.1 : q === 'medium' ? 1.8 : 1.5;
+    this.effects.rich = { max: 1.4, ultra: 1.15, high: 1, medium: 0.7, low: 0.42 }[q] ?? 1;
+    this.vegetation.setDetailRange(q === 'max' ? 720 : q === 'ultra' ? 440 : q === 'high' ? 340 : q === 'medium' ? 240 : 150);
+    this.terrain.split = q === 'max' ? 3.4 : q === 'ultra' ? 2.5 : q === 'high' ? 2.1 : q === 'medium' ? 1.8 : 1.5;
     this.terrain.setQuality(q);
     this.grass.setQuality(q); this.wildlife?.setQuality(q);
     this.tea?.setQuality(q);

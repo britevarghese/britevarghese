@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Rig } from '../game/wild/Body.js';
 
 const BONES = 32, WIDE = BONES * 3, ROOM = 48;
-const LOD = { low: [16, 55], medium: [24, 80], high: [36, 115], ultra: [55, 170] };
+const LOD = { low: [16, 55], medium: [24, 80], high: [36, 115], ultra: [55, 170], max: [90, 260] };
 
 const SKIN = /* glsl */`
 uniform highp sampler2D uPose;

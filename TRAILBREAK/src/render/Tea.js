@@ -15,7 +15,7 @@ const CHUNK = 24;
 export const TEA_ROW = 0.6;                      // m of rise between rows (also the terrain's stripes)
 const TOP = 0.92, HALF = 0.56;                   // a bush's height and half-width
 /** How far (m) the hedges reach, by graphics level, and where they turn simple. */
-const RANGE = { high: 150, medium: 110, low: 70 };
+const RANGE = { max: 210, high: 150, medium: 110, low: 70 };
 const NEAR = 55;
 const STEEP = 0.84;                              // the steepest ground planted (rise over run)
 // the colours of the leaves: mature, flush, shade (linear)

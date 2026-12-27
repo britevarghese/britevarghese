@@ -8,7 +8,9 @@
 // and steps up if it runs smoothly, so the start is smooth either way. A player who picks a level themselves gets it,
 // always.
 
-export const LEVELS = ['low', 'medium', 'high', 'ultra'];
+export const LEVELS = ['low', 'medium', 'high', 'ultra', 'max'];
+/** As a player reads it. */
+export const levelName = (q) => (q === 'max' ? 'Maximum' : q);
 /** Whether a level draws all that `least` does. */
 export const atLeast = (level, least) => LEVELS.indexOf(level) >= LEVELS.indexOf(least);
 
@@ -64,10 +66,16 @@ export function guessLevel(gpu = '', touch = false) {
 }
 
 /**
- * The level the game goes up to where the player has not picked one: all there is ('ultra') on a graphics card made for
- * games, 'high' on graphics built into the processor. Whether the card holds it is seen, not guessed (verdict).
+ * The level the game goes up to where the player has not picked one: all there is ('max') on a strong graphics card, 'ultra' on
+ * the others made for games, 'high' on graphics built into the processor. Whether the card holds it is seen, not guessed (verdict).
  */
-export const ownLevel = (gpu = '', touch = false) => (!touch && guessLevel(gpu) === 'high' ? 'ultra' : 'high');
+export const ownLevel = (gpu = '', touch = false) => (touch || guessLevel(gpu) !== 'high' ? 'high' : strongCard(gpu) ? 'max' : 'ultra');
+
+/**
+ * Whether a card that holds 'ultra' smoothly has the room for 'max', about twice the work: gpu, its ms a frame now (null: not
+ * told, then it is tried and seen); budget, the ms there are; extra: how many steps finer 'ultra' is drawn (finer), which 'max' starts without.
+ */
+export const roomForMax = (gpu, budget, extra = 0) => gpu === null || gpu / 1.44 ** extra < budget * 0.42;
 
 /**
  * What the last few seconds say of the graphics level: 'slow' (too much for this machine), 'fast' (it holds, with room for
@@ -120,6 +128,8 @@ export function coarseStep(p, { n, most, says, gpu = null, draw = 0, fps = 60, h
 export function startLevel(settings, gpu = '', touch = false) {
   if (settings.autoQuality === false) return null;
   const chosen = LEVELS.indexOf(settings.quality || 'high');
+  // (it held all there was, when that was 'ultra': 'max' is gone up to from there, not started at)
+  if (settings.autoStart === '' && settings.quality === 'max' && settings.autoTop !== 'max') return 'ultra';
   const at = settings.autoStart === undefined ? (!touch && strongCard(gpu) ? 'ultra' : guessLevel(gpu, touch)) : settings.autoStart;
   const i = LEVELS.indexOf(at);
   return i >= 0 && i < chosen ? LEVELS[i] : null;
@@ -144,13 +154,14 @@ export const HOLD_SESSIONS = 4;
  */
 export function rememberLevel(settings, level, stuck = false) {
   settings.autoStart = level === (settings.quality || 'high') ? '' : level;
+  if (settings.autoStart === '') settings.autoTop = level;
   if (stuck) settings.autoHold = HOLD_SESSIONS;
 }
 
 /**
  * What a graphics level draws with that a material's shader is compiled for (three.js keeps a program for each state a
  * material is drawn in): post, the frame drawn into post-processing's target and not onto the screen (the tone curve
- * is then the last pass's, not each material's own). 'medium', 'high' and 'ultra' draw so, 'low' doesn't: between 'low'
+ * is then the last pass's, not each material's own). 'medium' and all above it draw so, 'low' doesn't: between 'low'
  * and the others every shader is another one, and among the others none is. has: whether the browser can draw into
  * post-processing's targets at all (where it can't, every level draws onto the screen).
  */

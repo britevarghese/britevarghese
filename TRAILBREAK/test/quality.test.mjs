@@ -2,7 +2,8 @@
 // session settled; the player's own pick always.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { verdict, finer, LEVELS, atLeast, cardName, strongCard, cardAdvice, ownLevel, guessLevel, startLevel, rememberLevel, HOLD_SESSIONS, drawnWith, LevelSwitch, afterReset, coarseStep } from '../src/game/Quality.js';
+import { readFileSync } from 'node:fs';
+import { verdict, finer, LEVELS, atLeast, cardName, strongCard, cardAdvice, ownLevel, guessLevel, startLevel, rememberLevel, HOLD_SESSIONS, drawnWith, LevelSwitch, afterReset, coarseStep, levelName, roomForMax } from '../src/game/Quality.js';
 
 test('the first start, by the graphics card: cards made for games high, integrated graphics medium, software low', () => {
   const high = [
@@ -141,12 +142,12 @@ test('the graphics card by its own name, out of all the browser calls it', () =>
 });
 
 test('ultra: above high, what a card made for games goes up to until the player picks', () => {
-  assert.deepEqual(LEVELS, ['low', 'medium', 'high', 'ultra']);
+  assert.deepEqual(LEVELS, ['low', 'medium', 'high', 'ultra', 'max']);
   assert.ok(atLeast('ultra', 'high') && atLeast('high', 'high') && !atLeast('medium', 'high'));
   for (const n of ['NVIDIA GeForce RTX 3060', 'NVIDIA GeForce RTX 4070 Laptop GPU', 'NVIDIA GeForce RTX 5080']) assert.ok(strongCard(ang('NVIDIA', n)), n);
   for (const n of ['AMD Radeon RX 6800 XT', 'AMD Radeon RX 7900 XTX', 'AMD Radeon RX 9070']) assert.ok(strongCard(ang('AMD', n)), n);
   for (const n of ['NVIDIA GeForce GTX 1650', 'NVIDIA GeForce RTX 3050', 'NVIDIA GeForce RTX 2060', 'AMD Radeon RX 580', 'AMD Radeon RX 6600', 'AMD Radeon(TM) Graphics', 'Intel(R) UHD Graphics 620', '']) assert.ok(!strongCard(ang('x', n)), n);
-  assert.equal(ownLevel(ang('NVIDIA', 'NVIDIA GeForce RTX 4070')), 'ultra');
+  assert.equal(ownLevel(ang('NVIDIA', 'NVIDIA GeForce RTX 4070')), 'max');
   // (any card made for games may go up to it, from 'high', once it is seen to have the room; graphics in the processor may not)
   assert.equal(ownLevel(ang('NVIDIA', 'NVIDIA GeForce GTX 1650')), 'ultra'); assert.equal(startLevel({ quality: 'ultra' }, ang('NVIDIA', 'NVIDIA GeForce GTX 1650')), 'high');
   assert.equal(startLevel({ quality: 'ultra' }, ang('NVIDIA', 'NVIDIA GeForce RTX 4070')), null, 'a strong one starts there');
@@ -157,6 +158,29 @@ test('ultra: above high, what a card made for games goes up to until the player 
   assert.equal(startLevel({ quality: 'ultra', autoStart: '' }, rtx), null);
   assert.equal(startLevel({ quality: 'ultra', autoStart: 'high' }, rtx), 'high');
   assert.equal(startLevel({ quality: 'ultra', autoQuality: false }, 'llvmpipe'), null, 'the player picked it');
+});
+
+test('maximum: gone up to from ultra by a strong card that has the room, never started at before it has held', () => {
+  const rtx = ang('NVIDIA', 'NVIDIA GeForce RTX 4080 Laptop GPU'), s = { quality: ownLevel(rtx) };
+  assert.equal(s.quality, 'max'); assert.ok(atLeast('max', 'ultra') && !atLeast('ultra', 'max'));
+  assert.equal(startLevel(s, rtx), 'ultra', 'the first time');
+  // (an installed game that has held 'ultra', which was all there was)
+  assert.equal(startLevel({ quality: 'max', autoStart: '' }, rtx), 'ultra');
+  rememberLevel(s, 'max'); assert.equal(startLevel(s, rtx), null, 'it held: started at from then on');
+  rememberLevel(s, 'ultra', true); assert.equal(startLevel(s, rtx), 'ultra');
+  assert.equal(startLevel({ quality: 'max', autoQuality: false }, 'llvmpipe'), null, 'the player picked it');
+  assert.equal(afterReset('max', 1000, 2000), 'ultra');
+  // about twice the work of 'ultra': only where that leaves the frame time to spare, reckoned without the finer picture 'ultra' was given
+  assert.ok(roomForMax(6, 1000 / 60)); assert.ok(!roomForMax(9, 1000 / 60)); assert.ok(roomForMax(9, 1000 / 60, 1)); assert.ok(roomForMax(null, 1000 / 60));
+  assert.equal(levelName('max'), 'Maximum'); assert.equal(levelName('ultra'), 'ultra');
+});
+
+test('every table of the graphics levels knows maximum, and gives it no less than ultra', () => {
+  const dir = new URL('../src/', import.meta.url), seen = [];
+  for (const f of ['render/Grass.js', 'render/Undergrowth.js', 'render/Stones.js', 'render/Roots.js', 'render/People.js', 'render/WildLife.js', 'render/WildView.js', 'render/Yard.js', 'render/Reflect.js', 'core/Highways.js', 'core/Game.js']) {
+    for (const [, body] of readFileSync(new URL(f, dir), 'utf8').matchAll(/\{([^{}]*\bultra: [^{}]*)\}/g)) { const T = Function(`return {${body}}`)(), a = [T.max].flat(), b = [T.ultra].flat(); assert.ok(T.max !== undefined && b.every((v, i) => a[i] >= v), `${f}: ${body}`); seen.push(f); }
+  }
+  assert.ok(new Set(seen).size >= 11, `tables found in ${new Set(seen).size} files`);
 });
 
 test('which card draws the game, and what to do when it is not the PC\'s best', () => {

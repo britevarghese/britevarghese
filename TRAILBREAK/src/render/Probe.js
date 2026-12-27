@@ -1,4 +1,4 @@
-// Reflections on the player's truck (graphics 'high'): a small cube map of the world round it, drawn again a face a
+// Reflections on the player's truck (graphics 'high' and up; twice as sharp on 'max'): a small cube map of the world round it, drawn again a face a
 // frame (all six in a tenth of a second), so the paint, the glass and the chrome show the road, the trees and the sky
 // going by, not the sky alone. three.js prefilters it for rough and shiny surfaces (PMREM) when a turn is complete.
 // It is the environment of the truck's own materials only: what other trucks share (and the garage's preview, which
@@ -7,6 +7,7 @@ import * as THREE from 'three';
 
 export class Probe {
   constructor(size = 128) {
+    this.size = size;
     this.rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType });
     this.cam = new THREE.CubeCamera(0.4, 900, this.rt);
     this.face = 0;

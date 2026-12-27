@@ -28,9 +28,15 @@ import { TRACK_UNIFORMS, TRACK_GLSL, LUG } from './TrackMap.js';
 import { BLADES } from './Grass.js';
 import { WEATHER_UNIFORMS } from './Weather.js';
 import { LIGHT_DIR, SKY_GAIN } from './Sky.js';
+import { MIRROR, MIRROR_GLSL } from './Reflect.js';
 import { shadeOf, SHADE_GLSL } from './LandShade.js';
 import { atLeast } from '../game/Quality.js';
 import { idle } from '../core/Idle.js';
+
+/** Whether the ground's shader is made with depth in it from the start (main.js: on a computer that may draw 'max'; elsewhere only once 'max' is picked). */
+export const RELIEF = { on: false };
+/** How deep each ground's own relief goes (m), for that. */
+const DEEP = { gravel: 0.04, pebbles: 0.055, rock: 0.07, dirt: 0.04, forest: 0.035, mud: 0.03, grass: 0.025, sand: 0.014, snow: 0.012, ice: 0.004, road: 0.007, cliff: 0, crag: 0 };
 
 const GRID = 32;
 const V = GRID + 1;
@@ -213,7 +219,8 @@ export class TerrainRenderer {
       if (!this.far && w.H) Object.assign(uniforms, shadeOf(w).uniforms);
       Object.assign(uniforms, {
         uGC: { value: G.color }, uGN: { value: G.normal }, uSplat: { value: splat },
-        uLay: { value: this.layers.map((l) => new THREE.Vector4(1 / l.size, l.rough, l.heightW, 0)) },
+        uLay: { value: this.layers.map((l) => new THREE.Vector4(1 / l.size, l.rough, l.heightW, DEEP[l.name] ?? 0.02)) },
+        uDeep: { value: 0 }, ...MIRROR,
         uGain: { value: this.layers.map((l) => new THREE.Vector3(...l.gain)) },
         uBare: { value: bare }, uBareK: { value: 1 / (tone.n * 4 * this.res) },
         uAvgB: { value: this.layers.map((l) => new THREE.Vector4(...l.avg, BLEED[l.name] || 0)) },
@@ -271,6 +278,7 @@ export class TerrainRenderer {
     this.uniforms = uniforms;
     // (three.js keys its compiled shaders by this function's text: the open world's terrains differ in what is written
     // into theirs, their layers and the far land's holes)
+    if (G && RELIEF.on && !this.far) mat.defines = { ...mat.defines, DEEP_GROUND: 1 };
     mat.customProgramCacheKey = () => `terrain ${G ? this.layers.length : 0} ${NH} ${this.blend ? 1 : 0}`;
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, uniforms);
@@ -418,6 +426,10 @@ uniform vec3 uSandEven; // (the colour it evens out to)
 uniform float uSand;    // (a desert's sand: blown in ripples; -1: none)
 uniform vec2 uWindDir;
 uniform float uRelief;
+#ifdef DEEP_GROUND
+uniform float uDeep; float gTar = 0.0;
+${MIRROR_GLSL}
+#endif
 uniform float uBlades;
 uniform float uTileVar;
 uniform float uTea;
@@ -545,6 +557,48 @@ vec4 gColor(float L, float sc) {
   }
   return ct + cs;
 }
+#ifdef DEEP_GROUND
+// the ground with depth ('max', out to uDeep m): its pictures know how high each point of them stands, and here the look at it is followed down through
+// those heights to where it meets them, so a stone hides what lies behind it and shifts against it as the camera goes by; and from there the sun's
+// ray up again, so it lies in the shade of the stones round it. The heights: 0 (the top) to 1 (the bottom), times the ground's own depth
+float gDeepL[2], gDeepW[2], gDeepS[2], gDeepM[2]; vec3 gDeepC; float gSunIn = 1.0, gDown = 0.0;
+float gDeepAt(vec2 o) {
+  float h = 0.0;
+  for (int k = 0; k < 2; k++) {
+    if (gDeepW[k] <= 0.0) continue;
+    float sc = gDeepS[k], a = 0.0, s = 0.0, s2 = 0.0; vec2 uv = (gPT + o) * sc, dx = gDTx * sc, dy = gDTy * sc;
+    if (gVar < 1.0) a = textureGrad(uGC, vec3(uv, gDeepL[k]), dx, dy).a;
+    if (gVar > 0.0) {
+      float v = 0.0;
+      for (int j = 0; j < 3; j++) { if (gDeepC[j] < 0.015) continue; mat2 R = mat2(gHR[j].x, gHR[j].y, -gHR[j].y, gHR[j].x); v += textureGrad(uGC, vec3(R * uv + gHO[j], gDeepL[k]), R * dx, R * dy).a * gDeepC[j]; s += gDeepC[j]; s2 += gDeepC[j] * gDeepC[j]; }
+      // (where two of its turned copies run into one another their heights evened out, and lay there a flat band round every cell: kept as far from the mean as in either)
+      a = mix(a, clamp(gDeepM[k] + (v - gDeepM[k] * s) / max(sqrt(s2), 1e-6), 0.0, 1.0), gVar);
+    }
+    h += a * gDeepW[k];
+  }
+  return 1.0 - h;
+}
+void gGoDown(vec3 see, float dist, float jit) {
+  gDeepC = gHW / max(gHW.x + gHW.y + gHW.z, 1e-9);
+  // (the two grounds that lie here most)
+  int a = 0, b = -1; for (int j = 1; j < 4; j++) { if (j >= gn) break; if (gW[j] > gW[a]) a = j; } for (int j = 0; j < 4; j++) { if (j >= gn) break; if (j != a && (b < 0 || gW[j] > gW[b])) b = j; }
+  gDeepL[0] = gL[a]; gDeepW[0] = gW[a]; gDeepL[1] = b < 0 ? 0.0 : gL[b]; gDeepW[1] = b < 0 || gW[b] < 0.12 ? 0.0 : gW[b];
+  float all = gDeepW[0] + gDeepW[1], deep = 0.0; for (int k = 0; k < 2; k++) { gDeepW[k] /= all; vec4 lay = uLay[int(gDeepL[k])]; gDeepS[k] = lay.x; gDeepM[k] = gDeepW[k] > 0.0 ? textureLod(uGC, vec3(gPT * lay.x, gDeepL[k]), 7.0).a : 0.0; deep += lay.w * gDeepW[k]; }
+  deep *= smoothstep(uDeep, uDeep * 0.6, dist); if (deep < 0.002) return;
+  // how far along the ground the look goes for each metre it goes down (not without end where it only grazes it)
+  vec2 way = vec2(see.x, -see.z) / max(-see.y, 0.22) * deep; int N = 6 + int(10.0 * (1.0 - smoothstep(0.25, 0.8, -see.y)));
+  float st = 1.0 / float(N), d = 0.0, h = gDeepAt(vec2(0.0)), d0 = 0.0, h0 = h;
+  for (int i = 0; i < 16; i++) { if (i >= N || d >= h) break; d0 = d; h0 = h; d += st; h = gDeepAt(way * d); }
+  float k = clamp((h0 - d0) / max((h0 - d0) + (d - h), 1e-4), 0.0, 1.0); d = mix(d0, d, k); vec2 at = way * d; float fade = smoothstep(uDeep, uDeep * 0.6, dist); gDown = clamp((d - 1.0 + gDeepM[0] * gDeepW[0] + gDeepM[1] * gDeepW[1]) * 2.0, 0.0, 1.0) * fade;
+  // up to the sun
+  if (uLightD.y > 0.03) {
+    vec2 up = vec2(uLightD.x, -uLightD.z) / max(uLightD.y, 0.2) * deep; float shut = 0.0;
+    for (int i = 1; i <= 6; i++) { float t = (float(i) - 0.6 * jit) / 6.0 * d; shut = max(shut, (d - t - gDeepAt(at + up * t)) * (1.0 - 0.5 * t / max(d, 1e-3))); }
+    gSunIn = 1.0 - smoothstep(0.02, 0.2, shut) * 0.85 * fade;
+  }
+  gPT += at;
+}
+#endif
 // a rock face photographed (the ground's cliff and crag layers: even about a grey of 0.36), as it is seen from the side:
 // its light and dark about 1 (rgb) and its height (a), s: one over how many metres it covers, wx: how far the face looks
 // along x (0: along z), tl: its tilt added, kn times. dx, dy: how the place changes over a pixel.
@@ -672,6 +726,11 @@ ${G ? `
         if (max(rk, sheer) > 0.0) { for (int j = 0; j < 4; j++) { if (j >= gn) break; if (gL[j] != uIds.y) { float g = gW[j] * face * max(smoothstep(0.0, 0.25, rk), sheer); gW[j] -= g; all += g; } } for (int j = 0; j < 4; j++) { if (j >= gn) break; if (gL[j] == uIds.y) gW[j] += all; } }
       }
     }
+#ifdef DEEP_GROUND
+    for (int j = 0; j < 4; j++) { if (j >= gn) break; if (gL[j] == uRoadL) gTar += gW[j]; }
+    // (seen from above, and near: gGoDown)
+    if (uDeep > 0.0 && dist < uDeep && gwT > 0.6) gGoDown((vWPos - cameraPosition) / dist, dist, fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))));
+#endif
     // blend by height: where one ground's relief stands higher it shows through
     vec4 cs[4];
     float hs[4];
@@ -1243,6 +1302,9 @@ reflectedLight.indirectSpecular *= mix(0.3, 1.0, max(smoothstep(0.75, 0.4, gRoug
 // (and of the sun itself: wet mud glints from a thousand small wet faces turned every way, it is no satin sheet; the water standing in it is a mirror)
 { float w = max(gSilt, 0.6 * gWet) * (1.0 - gPool); reflectedLight.directSpecular *= 1.0 - 0.78 * w; reflectedLight.indirectSpecular *= 1.0 - 0.3 * w; }
 reflectedLight.directSpecular += gSpark * reflectedLight.directDiffuse * 7.0;
+#ifdef DEEP_GROUND
+{ float k = max(gPool, gSnow), s = mix(gSunIn, 1.0, k), o = 1.0 - 0.5 * gDown * (1.0 - k); reflectedLight.directDiffuse *= s; reflectedLight.directSpecular *= s; reflectedLight.indirectDiffuse *= o; reflectedLight.indirectSpecular *= o; }
+#endif
 #if NUM_DIR_LIGHTS > 0
 // snow isn't lit on its skin: light goes some centimetres in, about from grain to grain, and out again beside where it went in. So its light side runs
 // over softly into its shade, which keeps a little of it, a crest with the sun behind it glows, and what has gone the furthest through comes out bluest
@@ -1283,7 +1345,18 @@ if (gWet > 0.0) {
   // (the film of water on mud is full of its silt: it gives the sky back browner than it is. Clear, the blue of it over
   // the mud's red brown came out purple)
   reflectedLight.indirectSpecular *= mix(vec3(1.0), vec3(1.0, 0.94, 0.78), gSilt * (1.0 - 0.6 * gPool));
-}`);
+}
+#ifdef DEEP_GROUND
+// ('max': standing water shows what stands round it, the banks, the trees, the truck, as a lake does (render/Reflect.js), and wet tarmac a dim
+// smear of it)
+if (uMirror > 0.0 && uDeep > 0.0) {
+  float m = max(smoothstep(0.12, 0.6, gPool), 0.6 * clamp(gTar, 0.0, 1.0) * smoothstep(0.3, 0.9, gWet)), far = distance(vWPos, cameraPosition); m *= 1.0 - smoothstep(60.0, 90.0, far);
+  if (m > 0.02) {
+    vec3 V = normalize(cameraPosition - vWPos), N = normalize(mix(vec3(0.0, 1.0, 0.0), gNW, 0.35)); vec4 h = mirrored(vWPos + vec3(0.0, 0.02, 0.0), reflect(-V, N), far);
+    reflectedLight.indirectSpecular = mix(reflectedLight.indirectSpecular, h.rgb * (0.02 + 0.98 * pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 5.0)), h.a * m);
+  }
+}
+#endif`);
     };
     return mat;
   }
@@ -1291,8 +1364,9 @@ if (gWet > 0.0) {
   /** Graphics level: how far out the ground is textured, and whether close up its relief is lit. */
   setQuality(q) {
     if (!this.uniforms.uTexFar) return;
-    this.uniforms.uTexFar.value = q === 'ultra' ? 420 : q === 'high' ? 320 : q === 'medium' ? 240 : 150;
+    this.uniforms.uTexFar.value = q === 'max' ? 620 : q === 'ultra' ? 420 : q === 'high' ? 320 : q === 'medium' ? 240 : 150;
     this.uniforms.uRelief.value = q === 'low' ? 0 : 1;
+    const D = this.uniforms.uDeep; if (D && !this.far) { D.value = q === 'max' ? 26 : 0; if (D.value && this.material && !this.material.defines?.DEEP_GROUND) { this.material.defines = { ...this.material.defines, DEEP_GROUND: 1 }; this.material.needsUpdate = true; } }
     this.uniforms.uTileVar.value = atLeast(q, 'high') ? 1 : 0;
     this.fine = q !== 'low';
     this.uniforms.uTeaNear.value = TEA_RANGE[q] || TEA_RANGE.high;
@@ -1324,6 +1398,12 @@ if (gWet > 0.0) {
       const i = Math.floor(fx), k = Math.floor(fz), tx = fx - i, tz = fz - k;
       return (g[k * n + i] * (1 - tx) + g[k * n + i + 1] * tx) * (1 - tz) + (g[(k + 1) * n + i] * (1 - tx) + g[(k + 1) * n + i + 1] * tx) * tz;
     } };
+  }
+
+  /** How much of the sky the crowns shut out over (x, z), in the map's own frame: 0 to 1. */
+  shadeAt(x, z) {
+    const I = this.shadeTex?.image; if (!I?.data) return 0;
+    const CS = 2 * this.res, i = Math.round((x + this.half) / CS), k = Math.round((z + this.half) / CS); return i < 0 || k < 0 || i >= I.width || k >= I.height ? 0 : I.data[k * I.width + i] / 255;
   }
 
   /** Texture layer of a cell: its surface's, or the forest floor where trees stand on grass. */

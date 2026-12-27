@@ -18,7 +18,7 @@ import { bubbleCanvas } from '../ui/Chat.js';
 import { idle } from '../core/Idle.js';
 
 const LOAD = 190, GONE = 320, SHOW = 130, SHADOW = 45;  // m: loaded from, let go of beyond, drawn within, casting a shadow within
-const MOST = { low: 5, medium: 7, high: 9, ultra: 12 };  // the nearest so many at once, by the graphics level
+const MOST = { low: 5, medium: 7, high: 9, ultra: 12, max: 16 };  // the nearest so many at once, by the graphics level
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x), smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
 const V = () => new THREE.Vector3(), _a = V(), _b = V(), _c = V(), _t = V(), _h = V(), _q = new THREE.Quaternion();

@@ -156,6 +156,7 @@ function paintMaterial(hex, uniforms) {
     sh.uniforms.uCabin = uniforms.uCabin; sh.uniforms.uCabinTo = uniforms.uCabinTo;
     sh.uniforms.uDust = uniforms.uDust;
     sh.uniforms.uDustTint = { value: DUST_TINT };
+    for (const k of ['uRain', 'uRainT', 'uWet', 'uFine']) sh.uniforms[k] = WEATHER_UNIFORMS[k];
     if (uniforms.uLivery) { sh.uniforms.uLivery = uniforms.uLivery; sh.uniforms.uLiveryBox = uniforms.uLiveryBox; }
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vLocal;\nvarying vec3 vLocalN;')
@@ -181,10 +182,25 @@ float gMud = 0.0;
 float gDust = 0.0;
 float gLined = 0.0;
 float gCake = 0.0;    // how thick what lies on the paint stands (m), for its relief
+uniform float uRain, uRainT, uWet, uFine;
 float dh(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 float dn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(dh(i), dh(i + vec3(1,0,0)), f.x), mix(dh(i + vec3(0,1,0)), dh(i + vec3(1,1,0)), f.x), f.y),
-             mix(mix(dh(i + vec3(0,0,1)), dh(i + vec3(1,0,1)), f.x), mix(dh(i + vec3(0,1,1)), dh(i + vec3(1,1,1)), f.x), f.y), f.z); }`)
+             mix(mix(dh(i + vec3(0,0,1)), dh(i + vec3(1,0,1)), f.x), mix(dh(i + vec3(0,1,1)), dh(i + vec3(1,1,1)), f.x), f.y), f.z); }
+// rain on waxed paint: beads, each a small dome, over what lies level (P: m across the panel), and on what stands, others that hang, fill and run down
+// it in a wandering line with a wet trail behind. xy: how the water's skin leans there; z: how much of it is water
+vec3 beads(vec2 P, float size, float share) {
+  vec2 g = P / size, i = floor(g); vec3 o = vec3(0.0);
+  for (int k = 0; k < 9; k++) { vec2 c = i + vec2(float(k % 3) - 1.0, float(k / 3) - 1.0); float a = dh(vec3(c, 1.0)); if (a > share) continue;
+    float r = 0.16 + 0.3 * dh(vec3(c, 5.0)) * dh(vec3(c, 9.0)) + 0.06; vec2 d = (g - c - 0.25 - 0.5 * vec2(dh(vec3(c, 2.0)), dh(vec3(c, 3.0)))) / r; float q = dot(d, d); if (q < 1.0) o = vec3(d * (0.35 + 0.65 * q), 1.0 - q * q * q); }
+  return o;
+}
+vec3 runs(vec2 P, float t) {
+  float w = 0.034, c = floor(P.x / w), a = dh(vec3(c, 7.0, 1.0)), pace = 0.03 + 0.11 * a, len = 0.35 + 0.5 * dh(vec3(c, 8.0, 1.0)), y = P.y + t * pace + a * 9.0, n = floor(y / len), at = fract(y / len) * len;
+  if (dh(vec3(c, n, 4.0)) > 0.35 + 0.5 * uRain) return vec3(0.0);
+  float x = (P.x / w - c - 0.5) * w - (dn(vec3(P.y * 26.0, c, 3.0)) - 0.5) * 0.014, r = 0.0024 + 0.0016 * a; vec2 d = vec2(x, at - r * 1.6) / vec2(r, r * 1.5); float q = dot(d, d); if (q < 1.0) return vec3(d * (0.35 + 0.65 * q), 1.0 - q * q);
+  float e = x / (r * 0.55), up = smoothstep(0.24, 0.0, at) * step(r, at); return abs(e) < 1.0 ? vec3(e * 0.45 * up, 0.0, up * (1.0 - e * e)) : vec3(0.0);
+}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 #ifdef POLICE
   // a patrol car's paint (render/Livery.js): its sides from the sheet, whichever side read from nose to tail or back; its bonnet and
@@ -253,7 +269,20 @@ if (gCake > 0.0 || gMud > 0.0) {
   vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1), k = 1.0 - smoothstep(0.004, 0.02, length(sx) + length(sy));
   if (k > 0.0) { vec3 g = sign(det) * (dFdx(gCake) * r1 + dFdy(gCake) * r2) * k; normal = normalize(abs(det) * normal - g); }
 }`)
+      .replace('#include <clearcoat_normal_fragment_maps>', `#include <clearcoat_normal_fragment_maps>
+float gDrop = 0.0;
+{ float wetP = uFine * max(uRain, smoothstep(0.35, 0.9, uWet)), px = length(fwidth(vLocal)), bare = 1.0 - max(gMud, gLined), seen = (1.0 - smoothstep(0.004, 0.0105, px)) * bare, seenR = (1.0 - smoothstep(0.007, 0.018, px)) * bare;
+  if (wetP > 0.02 && seenR > 0.0) {
+    // (from the truck's own frame to the camera's: the one turn that takes the surface here from the one to the other)
+    vec3 lx = dFdx(vLocal), ly = dFdy(vLocal), vx = dFdx(-vViewPosition), vy = dFdy(-vViewPosition), nl = normalize(cross(lx, ly)), nv = normalize(cross(vx, vy)); lx = normalize(lx); vx = normalize(vx);
+    mat3 V = mat3(vx, cross(nv, vx), nv), L = mat3(lx, cross(nl, lx), nl); float flat_ = smoothstep(0.35, 0.65, abs(nl.y)); vec3 lean = vec3(0.0), b;
+    if (flat_ > 0.0) { b = beads(vLocal.xz, 0.0125, 0.3 + 0.55 * wetP) ; vec3 s = beads(vLocal.xz + 3.7, 0.0052, 0.6 * wetP); if (b.z <= 0.0) b = vec3(s.xy, s.z * 0.8); lean += vec3(b.x, 0.0, b.y) * flat_ * seen; gDrop = b.z * flat_ * seen; }
+    if (flat_ < 1.0) { bool side = abs(nl.x) > abs(nl.z); vec2 P = vec2(side ? vLocal.z : vLocal.x, vLocal.y); b = runs(P, uRainT) * seenR; if (b.z <= 0.0) { b = beads(P + 1.3, 0.0085, 0.42 * wetP) * seen; b.z *= 0.8; } lean += (side ? vec3(0.0, b.y, b.x) : vec3(b.x, b.y, 0.0)) * (1.0 - flat_); gDrop = max(gDrop, b.z * (1.0 - flat_)); }
+    vec3 t = V * (transpose(L) * lean); clearcoatNormal = normalize(clearcoatNormal + t * 0.85); normal = normalize(normal + t * 0.3);
+  }
+}`)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+material.clearcoatRoughness = mix(material.clearcoatRoughness, 0.03, gDrop); material.diffuseContribution *= 1.0 - 0.22 * gDrop;
 material.clearcoat *= (1.0 - gMud * (1.0 - 0.35 * uDirtWet)) * (1.0 - 0.85 * gDust);
 material.roughness = mix(mix(material.roughness, 0.8, gDust), mix(0.95, 0.42, uDirtWet), gMud);
 // (lined inside: cloth and soft plastic, no lacquer on it)
@@ -397,7 +426,13 @@ float gBlade = 0.0;
 #ifdef USE_CLEARCOAT
 material.clearcoat *= 1.0 - gMud * (1.0 - 0.5 * uDirtWet);
 #endif
-material.roughness = mix(material.roughness, mix(0.95, 0.32, uDirtWet), gMud);`);
+material.roughness = mix(material.roughness, mix(0.95, 0.32, uDirtWet), gMud);`)
+      // (drawn straight onto the screen, 'low', what shows through is taken down as the screen's own numbers are, not as light is: a pane that shuts out
+      // four tenths of the light shut out two thirds, and from the driver's seat an afternoon was dusk. As much of it as shuts out the same)
+      .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+#if defined( TONE_MAPPING ) && NUM_DIR_LIGHTS > 1
+gl_FragColor.a = 1.0 - pow( clamp( 1.0 - gl_FragColor.a, 0.0, 1.0 ), 0.4545 );
+#endif`);
   };
   mat.customProgramCacheKey = () => (screen ? 'glass mud screen' : 'glass mud');
   return mat;

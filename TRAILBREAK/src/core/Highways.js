@@ -10,7 +10,7 @@ import { TrafficView, loadTraffic } from '../render/TrafficView.js';
 import { dress, spikeStrip } from '../render/Livery.js';
 import { loadTruckAsset } from '../render/TruckAssets.js';
 
-const N = { low: [9, 2], medium: [14, 3], high: [20, 4], ultra: [26, 5] }, money = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
+const N = { low: [9, 2], medium: [14, 3], high: [20, 4], ultra: [26, 5], max: [30, 6] }, money = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
 const STARS = (n) => '★★★★★'.slice(0, n) + '☆☆☆☆☆'.slice(0, 5 - n);
 
 export class Highways {

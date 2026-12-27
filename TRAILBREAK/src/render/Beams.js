@@ -63,6 +63,8 @@ void main() {
       full *= mix(1.0, 0.14, smoothstep(0.0, 0.3, dot(vec3(uTurn[0].y, uTurn[1].y, uTurn[2].y), w - d)));
       // (seen from behind, a beam is faint; coming at you it blinds)
       float at = max(dot(w, -v), 0.0);
+      // (least of it right before the lamp, where light from a point would be without end: the beam is a long shaft down the road, not a white cloud over the bonnet)
+      full *= 1.6 * r * r / ((r + 6.0) * (r + 6.0));
       sum += full * end * end * (0.35 + 1.1 * smoothstep(0.35, 0.72, wisp)) * (0.55 + 2.2 * at * at * at) * exp(-0.12 * max(0.0, p.y - uEye.y - 1.0));
     }
     got += uCol[i].rgb * sum * (B - A) / (D * float(STEPS));

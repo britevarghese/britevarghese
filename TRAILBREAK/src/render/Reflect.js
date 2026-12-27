@@ -10,7 +10,7 @@ import { DEPTH_GLSL, depthTerms } from './Depth.js';
 export const MIRROR = {
   tMirror: { value: null }, tMirrorZ: { value: null }, uMirrorVP: { value: new THREE.Matrix4() }, uMirrorDepth: { value: new THREE.Vector3(1, 0, 0) }, uMirror: { value: 0 },
 };
-export const MIRROR_STEPS = { low: 0, medium: 10, high: 16, ultra: 22 };
+export const MIRROR_STEPS = { low: 0, medium: 10, high: 16, ultra: 22, max: 24 };
 
 /** The picture just drawn is the next frame's to look in. */
 export function keepPicture(gl, rt, camera, steps) {
