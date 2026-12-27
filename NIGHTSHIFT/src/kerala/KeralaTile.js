@@ -7,6 +7,9 @@
 // local coordinates (small floats) wherever the tile is in the state.
 import { TileRails } from '../rail/Rails.js';
 import { levelField, ownBuilding } from '../air/Field.js';
+import { TileWorship } from '../places/InTile.js';
+import { TileGrounds, levelGrounds } from '../places/Grounds.js';
+import { TileGhats } from '../places/River.js';
 import { placesOf, addEntrance } from './Places.js';
 import { opens } from '../world/Doorway.js';
 import { addShops, ONE, TWO } from './ShopSigns.js';
@@ -398,7 +401,7 @@ export class KeralaTile {
     const hq = typeof data.h === 'string' ? b64ToInt16(data.h) : data.h;
     this.h = new Float32Array(GRID * GRID);
     for (let i = 0; i < hq.length; i++) this.h[i] = hq[i] / 4;
-    levelField(this, this.h, GRID);   // (an airport's flat ground, made after the survey: air/Field.js)
+    levelField(this, this.h, GRID); levelGrounds(this, this.h, GRID);   // (an airport's flat ground, made after the survey: air/Field.js)
     // (the graded surface, a bridge's deck and the strip as drawn come later in the build: there from the start, empty,
     // so a road keeps one shape - each added later gave the roads new shapes as a tile was built, and the lookups the
     // build leans on, onRoad first, were thrown out of their fast code again and again)
@@ -614,7 +617,9 @@ export class KeralaTile {
     if (this.rails.runs.length && M.rail) { for (const m of yield* this.rails.build(M.rail, () => { if (!this._due()) return false; this._ys = performance.now(); return true; })) g.add(m); yield 'tile:rails'; }
     for (const m of yield* this._street(M, opts)) g.add(m);
     yield 'tile:street';
+    if (M.grounds) { this.gro = new TileGrounds(this); for (const m of yield* this.gro.build(M.grounds, opts.shadows, () => { if (!this._due()) return false; this._ys = performance.now(); return true; })) g.add(m); }   // (stadiums, pitches, playgrounds: places/Grounds.js)
     for (const m of yield* this._buildings(M, d, opts)) g.add(m);   // (walls, houses and poles keep off junction corners)
+    if (M.worship) { this.riv = new TileGhats(this); for (const m of this.riv.build(M.worship.paint, opts.shadows)) g.add(m); }   // (the landings on the rivers: places/River.js)
     yield 'tile:buildings';
     for (const m of yield* this._poles(M, opts)) g.add(m);
     this._nearJunction = null;
@@ -1135,7 +1140,7 @@ export class KeralaTile {
   _refine(N) {
     const S = TILE / (N - 1);
     this.h0r = this.h0 ? _resample(this.h0, N) : null;
-    this.h = _resample(this.h, N); this.gn = N; this.gs = S; if (levelField(this, this.h, N) && this.h0r) levelField(this, this.h0r, N);
+    this.h = _resample(this.h, N); this.gn = N; this.gs = S; if (levelField(this, this.h, N) && this.h0r) levelField(this, this.h0r, N); if (levelGrounds(this, this.h, N) && this.h0r) levelGrounds(this, this.h0r, N);
   }
 
   // Roads are built into the hillside as real ones are: along each road the ground takes a smoothed profile of
@@ -3917,7 +3922,7 @@ export class KeralaTile {
       pre.push({ ring, area: Math.abs(a) / 2, ce: ce / (ring.length || 1), cn: cn / (ring.length || 1) });
     }
     const inside = (R, e, n) => { let c = false; for (let i = 0, j = R.length - 1; i < R.length; j = i++) { const [xi, yi] = R[i], [xj, yj] = R[j]; if ((yi > n) !== (yj > n) && e < ((xj - xi) * (n - yi)) / (yj - yi) + xi) c = !c; } return c; };
-    const BG = new Map(), hidden = new Uint8Array(N); for (let bi = 0; bi < N; bi++) if (ownBuilding(-(this.E0 + pre[bi].ce), this.N0 + pre[bi].cn)) hidden[bi] = 1;   // (an airport's terminal, hangars and tower: its own)
+    const BG = new Map(), hidden = new Uint8Array(N); for (let bi = 0; bi < N; bi++) if (ownBuilding(-(this.E0 + pre[bi].ce), this.N0 + pre[bi].cn) || this.gro?.at(-(this.E0 + pre[bi].ce), this.N0 + pre[bi].cn, -0.5)) hidden[bi] = 1;   // (an airport's terminal, hangars and tower: its own)
     // (a house at a time in a plain function: the build's generator, which stops and starts again hundreds of times a
     // tile, seldom gets to run as the browser's fast code, and every sum in it is a new number on the heap)
     // how far a footprint has to go to stand clear of some pieces of road ([e, n, how deep it still is in one])
@@ -4000,6 +4005,7 @@ export class KeralaTile {
       if (this._due()) { yield 'tile:buildings+hide'; this._ys = performance.now(); }
       sift(bi);
     }
+    if (M.worship) { this.wor = new TileWorship(this); yield* this.wor.lay(pre, hidden, list, roofsTile, bulbs, () => { if (!this._due()) return false; this._ys = performance.now(); return true; }); }   // (churches, temples, mosques: places/InTile.js)
     const places = placesOf(this, pre, hidden);   // (a hospital, a school, a police station: which building it is)
     // a house's walls, sunshades, roof and solid box (what the rest of it needs handed on), and then its details
     const shell = (bi) => {
@@ -4245,6 +4251,7 @@ export class KeralaTile {
       g.setAttribute('color', new THREE.Float32BufferAttribute(bulbs.c, 3));
       const pts = new THREE.Points(g, M.klFestive); pts.name = 'festive'; pts.renderOrder = 2; out.push(pts);
     }
+    if (this.wor) { yield 'tile:worship+'; out.push(...this.wor.build(M.worship, opts.shadows)); }
     yield 'tile:bdetail';
     if (opts.details ?? opts.ledges) out.push(...(yield* this._detailMeshes(D, M, opts)));
     return out;
@@ -4391,6 +4398,8 @@ export class KeralaTile {
     const piece = (a, b, x0 = 0, x1 = 0) => {
       let de = b[0] - a[0], dn = b[1] - a[1], L = hyp(de, dn);
       if (L < 0.5) return;
+      // (never across the way to a church, a temple or a mosque, nor over a pitch or a landing on the river: up to it, and on beyond it)
+      { const no = (u) => { const x = -(this.E0 + a[0] + de * u), z = this.N0 + a[1] + dn * u; return !!(this.wor?.all.length && this.wor.keep(x, z) || this.gro?.near.length && this.gro.at(x, z, 0.6)); }, k = Math.max(2, Math.ceil(L / 0.8)); let hit = 0; for (let q = 0; q <= k; q++) if (no(q / k)) hit++; if (hit > k) return; if (hit) { if (L < 1.4) return; const m = [a[0] + de / 2, a[1] + dn / 2]; piece(a, m, x0, 0); piece(m, b, 0, x1); return; } }
       if (x0 || x1) { a = [a[0] - de / L * x0, a[1] - dn / L * x0]; b = [b[0] + de / L * x1, b[1] + dn / L * x1]; de = b[0] - a[0]; dn = b[1] - a[1]; L = hyp(de, dn); }
       const ne = -dn / L * T, nn = de / L * T, ya = this.heightAt(a[0], a[1]) - 0.1, yb = this.heightAt(b[0], b[1]) - 0.1;
       // (each face p1 p2 p3 p4, two triangles; the first two corners in c1, the others in c2)
@@ -4564,7 +4573,7 @@ export class KeralaTile {
     });
     this.group?.removeFromParent();
     // (the canals' mask too: a 1024 x 1024 texture a tile with any waterway, left on the GPU for every tile let go)
-    this.canalMask?.dispose(); this.canalMask = null;
+    this.canalMask?.dispose(); this.canalMask = null; this.wor?.dispose(); this.gro?.dispose(); this.riv?.dispose();
     this.cls = null; this.visCanvas = null; this.trees = null; this._rg = null; this._rd = null; this._overC = null; this._deckC = null; this._kinC = null; this._bg = null; this.bumps = [];
   }
 }

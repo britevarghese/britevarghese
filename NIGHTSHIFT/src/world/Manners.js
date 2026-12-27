@@ -42,7 +42,7 @@ export class Manners {
   _with(p, hands, t) {
     if (!hands || !p.human) return;
     if (HEAD[hands]) { p.human.nod?.(hands, HEAD[hands]); return; }
-    if (hands === 'phone' || hands === 'call') { if (p.stand?.kind !== 'tea') this._gest(p, hands, Math.max(2.2, t)); return; }
+    if (hands === 'phone' || hands === 'call') { if (p.stand?.kind !== 'tea' && !p.stand?.pray && !p.stand?.play) this._gest(p, hands, Math.max(2.2, t)); return; }
     if (hands === 'point') { const a = (p.face ?? p.yaw) + (this.R() < 0.5 ? 0.5 : -0.5), y = this._headY(p) - 0.4; this._gest(p, 'point', Math.min(2.2, t), [p.x + Math.sin(a) * 20, y, p.z + Math.cos(a) * 20]); return; }
     this._gest(p, hands, Math.min(2, t));
   }
@@ -261,7 +261,7 @@ export class Manners {
       // (the young at their phone, the old at the road)
       const ph = { y: 0.68, a: 0.5, m: 0.28, o: 0.07 }[band(p.who.age)];
       if (!p.stand) { p.idleK = k < ph ? 'phone' : 'about'; p.idleT = p.wait; } else { p.idleK = k < ph ? 'phone' : k < ph + (1 - ph) * 0.6 ? 'road' : k < ph + (1 - ph) * 0.72 ? 'call' : 'about'; p.idleT = p.idleK === 'road' ? 2.5 + this.R() * 4 : 7 + this.R() * 14; }
-      if (p.idleK === 'phone' || p.idleK === 'call') this._gest(p, p.idleK, p.idleT + 0.3);
+      if ((p.idleK === 'phone' || p.idleK === 'call') && !p.stand?.pray && !p.stand?.play) this._gest(p, p.idleK, p.idleT + 0.3);
       else { const a = p.yaw + (this.R() < 0.5 ? 1 : -1) * (0.7 + this.R() * 0.5); p.lx = p.x + Math.sin(a) * 25; p.lz = p.z + Math.cos(a) * 25; p.ly = this._headY(p) - 0.8; }
     }
   }

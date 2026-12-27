@@ -43,6 +43,8 @@ export class Life {
     if (this.homes.size > 1500) for (const [id, h] of this.homes) if (hyp(h.x - f.x, h.z - f.z) > 900 && !h.F.people.some((p) => this.about.has(p.id))) this.homes.delete(id);
   }
   // just outside a building's door: where, and which way is out
+  // one of those on their way to pray in the place there (`do` holy at o: places/Prayer.js), by their day's plan
+  pray(holy, o) { for (const T of this.out) if (T.do === 'worship' && !this.about.has(T.p.id) && T.to && hyp(T.to.x - o.x, T.to.z - o.z) < 60) return T; return null; }
   door(c) {
     if (c._out) return c._out; const D = c.bld.door, at = (side, t) => { const k = side[1] === '+' ? 1 : -1, l = side[0] === 'x' ? [k * (c.hx + 0.9), t] : [t, k * (c.hz + 0.9)], n = side[0] === 'x' ? [k, 0] : [0, k]; return { x: c.cx + l[0] * c.cos + l[1] * c.sin, z: c.cz - l[0] * c.sin + l[1] * c.cos, yaw: Math.atan2(n[0] * c.cos + n[1] * c.sin, -n[0] * c.sin + n[1] * c.cos), side, t }; };
     if (D) return (c._out = at(D.side, D.t));

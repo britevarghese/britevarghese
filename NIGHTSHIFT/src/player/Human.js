@@ -59,6 +59,8 @@ function colourAt(o, at) {
 // (People.js); the whole models are the player and the story's own characters
 // a school bag: a soft box with a pocket and two straps
 let _bag = null; const BAG = () => (_bag ||= (() => { const b = (x, y, z, X, Y, Z) => { const g = new THREE.BoxGeometry(x, y, z, 3, 4, 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const u = p.getX(i) / x * 2, v = p.getY(i) / y * 2, w = p.getZ(i) / z * 2, k = 1 - 0.1 * (u * u * v * v + v * v * w * w + u * u * w * w); p.setXYZ(i, p.getX(i) * k + X, p.getY(i) * k + Y, p.getZ(i) * k + Z); } g.computeVertexNormals(); return g; }; return mergeGeometries([b(0.25, 0.32, 0.12, 0, 0, 0), b(0.19, 0.13, 0.045, 0, -0.07, -0.075), b(0.03, 0.27, 0.012, 0.07, 0.02, 0.192), b(0.03, 0.27, 0.012, -0.07, 0.02, 0.192), b(0.03, 0.014, 0.16, 0.07, 0.155, 0.115), b(0.03, 0.014, 0.16, -0.07, 0.155, 0.115)]); })());
+// (from what it was, a, to what it is now, u of the way: three's own slerpQuaternions writes over its target first when that's the one it's called on, and gives back a, till u is 1 - every gesture then came in one jump)
+const _mq = new THREE.Quaternion(), mixQ = (q, a, u) => { _mq.copy(q); q.copy(a).slerp(_mq, u); };
 export class HumanLibrary {
   // Kerala: the player's own look first, then the Kerala crowd instead of the city set
   constructor(assets, manifest, { kerala = false } = {}) {
@@ -248,6 +250,7 @@ function trimClips(A) {
 const seg = (x, a, b) => clamp((x - a) / (b - a), 0, 1);
 function setW(a, w, rate) { if (!a) return; a.setEffectiveWeight(w); if (rate) a.setEffectiveTimeScale(rate); }
 
+const _pax = new THREE.Vector3(), _pw = new THREE.Vector3(), _pk = new THREE.Vector3(), _pf = new THREE.Vector3(), _pq = new THREE.Quaternion(), _pr = new THREE.Quaternion();
 export class Human {
   // (person: someone put together from parts, see People.js; else a whole model as it is)
   constructor(model, { shadow = true, height, lib, idle = 'idle', outfit = null, person = null, skin = null, hair } = {}) {
@@ -573,12 +576,25 @@ export class Human {
     this._aim(A, F, ik(a, T, l1, l2, _h, _v1)); this._aim(F, W, T);
     const M = B[side + 'HandMiddle1'];
     if (M && up) { wpos(M, _v0); wpos(W, _v1); const L = _v0.distanceTo(_v1); _v2.subVectors(_v0, _v1).normalize().multiplyScalar(1 - up); _v2.y += up; this._aim(W, M, _v2.normalize().multiplyScalar(L).add(_v1)); }
-    if (k < 1) { A.quaternion.slerpQuaternions(_qa0, A.quaternion, k); F.quaternion.slerpQuaternions(_qa1, F.quaternion, k); W.quaternion.slerpQuaternions(_qa2, W.quaternion, k); A.updateWorldMatrix(false, true); }
+    if (k < 1) { mixQ(A.quaternion, _qa0, k); mixQ(F.quaternion, _qa1, k); mixQ(W.quaternion, _qa2, k); A.updateWorldMatrix(false, true); }
   }
   // the fingers round what a hand holds (a glass, a phone, a stick, a gun, a bag), k of the way: they hang open otherwise.
   // After animate(), every frame it's held
   grip(side, k = 1, how = 'fist') {
     const B = this.B, C = GRIPS[how]; for (const f of ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky']) for (let i = 1; i <= 3; i++) { const b = B[side + 'Hand' + f + i]; if (!b?.userData.rest) continue; b.quaternion.slerp(_ca.copy(b.userData.rest).multiply(_lq.setFromAxisAngle(_lx, (f === 'Thumb' ? C[1] : C[0])[i - 1])), k); }
+  }
+  // a posture over what the clips do (places/Prayer.js): C: hips' height and place, how far the trunk is bent forward, knees, feet, hands (the left one's, the right mirrored), the head; for someone 1.75 m
+  // tall; on: how far it's taken up. After animate()
+  posture(C, on = 1) {
+    const B = this.B, H = B.Hips; if (!H || !B.LeftUpLeg || !B.LeftLeg || !B.LeftFoot) return; const S = (this.person?.height || 1.72) / 1.75, E = this.group.matrixWorld.elements, ax = _pax.set(E[0], E[1], E[2]).normalize();
+    if (!this._hpOn) (this._hp ||= new THREE.Vector3()).copy(H.position); this._hpOn = true; const at = this.group.localToWorld(_pw.set(0, C.hy * S, C.hz * S)); H.parent.worldToLocal(at); H.position.lerp(at, on);
+    const tilt = (b, a) => { if (!b || Math.abs(a) < 0.002) return; b.updateWorldMatrix(true, false); b.getWorldQuaternion(_pq).premultiply(_pr.setFromAxisAngle(ax, a)); b.parent.getWorldQuaternion(_qp).invert(); b.quaternion.copy(_qp.multiply(_pq)); b.updateWorldMatrix(false, true); };
+    tilt(H, C.bend * 0.62 * on); const sp = [B.Spine, B.Spine1, B.Spine2].filter(Boolean); for (const b of sp) tilt(b, C.bend * 0.38 * on / sp.length); tilt(B.Neck, C.head * 0.4 * on); tilt(B.Head, C.head * 0.6 * on);
+    for (const side of ['Left', 'Right']) {
+      const s = side === 'Left' ? 1 : -1, U = B[side + 'UpLeg'], L = B[side + 'Leg'], F = B[side + 'Foot'], T = B[side + 'ToeBase'], knee = this.group.localToWorld(_pk.set(s * C.k[0] * S, C.k[1] * S, C.k[2] * S)), foot = this.group.localToWorld(_pf.set(s * C.f[0] * S, C.f[1] * S, C.f[2] * S));
+      _qa0.copy(U.quaternion); _qa1.copy(L.quaternion); this._aim(U, L, knee); this._aim(L, F, foot); if (T) { wpos(F, _pw); const q = 1 - C.toe; this._aim(F, T, _pk.set(_pw.x + E[8] * (0.12 * q - 0.03 * C.toe), _pw.y - 0.05 * q - 0.12 * C.toe, _pw.z + E[10] * (0.12 * q - 0.03 * C.toe))); } if (on < 1) { mixQ(U.quaternion, _qa0, on); mixQ(L.quaternion, _qa1, on); U.updateWorldMatrix(false, true); }
+      this._hand(side, s * C.h[0], C.h[1], C.h[2], S, on, C.join ? 1 : C.toe && C.bend > 1 ? 0.02 : 0);
+    }
   }
   // a hand to a place in the world, k of the way
   reach(side, x, y, z, k) { if (k < 0.01) return; const p = this.group.worldToLocal(_v4.set(x, y, z)); this._hand(side, p.x, p.y, p.z, 1, k, 0.15); }

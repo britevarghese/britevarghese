@@ -3,6 +3,9 @@
 // ones nearest the camera (preset.people: 4-16) are realistic rigged characters (player/Human.js, dressed as that person
 // and undressed when they walk away); the rest are low-poly figures in the same colours, rendered
 // with a handful of InstancedMeshes (torso/head, legs, arms). Distance LOD: limbs only near the camera.
+import { Prayer } from '../places/Prayer.js';
+import { Play } from '../places/Play.js';
+import { River } from '../places/River.js';
 import { Near } from '../core/Near.js';
 import { Ragdoll } from './Ragdoll.js';
 import { Manners } from './Manners.js';
@@ -305,6 +308,7 @@ export class Pedestrians {
       const u = (this.R() - 0.5) * 5, x = sp.x + Math.cos(sp.yaw) * u, z = sp.z - Math.sin(sp.yaw) * u; p.board = { x, z, then: { x, z, yaw: sp.yaw, talk: this.R() < 0.3, spot: sp.key, kind: 'train', way: sp.way } }; this.peds.push(p); if (T) this.life.arrived(p, T); return;
     }
   }
+  walkSpeedOf(w) { return walkSpeed(w); }
   // across an apron, between the terminal and a plane: there, and in
   walkOver(from, path) { if (this.peds.length >= this.max + 24) return false; const T = this.life?.on ? this.life.stranger({}) : null, p = { t: 0, per: 1, dir: 1, speed: 0, ...this._somebody(T ? this.life.look(T.p) : null) }; p.speed = walkSpeed(p.who); p.x = from.x; p.z = from.z; p.yaw = Math.atan2(path[0].x - from.x, path[0].z - from.z); p.board = { path: path.map((q) => ({ ...q })) }; this.peds.push(p); if (T) this.life.arrived(p, T); return true; }
   // off a train: out on to the platform and away, if there's a way off it on foot; else to wait there for the next one
@@ -441,6 +445,7 @@ export class Pedestrians {
     // (people going by, however many stand about at the stalls)
     let nWalk = 0; for (const p of this.peds) if (p.seg) nWalk++;
     if ((this.peds.length < want || (nWalk < want * 0.6 && this.peds.length < this.max + 8)) && this.R() < 0.6 * (1 - this.rain * 0.6)) this._spawn(focus);
+    if (this.layout.prayPlaces) { (this.prayers ||= new Prayer(this)).update(dt, focus); (this.play ||= new Play(this, this.scene)).update(dt, focus); (this.river ||= new River(this, this.scene)).update(dt, focus); this.river.sweep(); }
     if (this.layout.standSpots && (this._grpT = (this._grpT || 0) - dt) <= 0) {
       // groups far away break up; new ones form at the spots near the camera (a few milliseconds' worth at a time,
       // the nearest first, back for the rest next frame: a town's dozen tea stalls and bus stops all at once, as it
@@ -498,6 +503,7 @@ export class Pedestrians {
       }
       // standing about (chatting, waiting for the bus) or walking over to board a bus
       if (p.stand && !p.fight && !p.flee && !p.down) {
+        if (p.stand.pray) this.prayers.mind(p, dt);
         const sit = p.stand.sit; if (sit) p.ox = p.oz = 0;   // (seated: nobody pushes them off it, and only the head turns to you)
         p.x = p.stand.x + (p.ox || 0); p.z = p.stand.z + (p.oz || 0); p.yaw = sit ? p.stand.yaw : turn(p, p.face ?? p.stand.yaw, dt); p.d = d;
         if (p.human && sit) {
@@ -510,9 +516,10 @@ export class Pedestrians {
         if (p.human) {
           this._speaks(p, p.talking ?? p.stand.talk);
           if (p.stand.kneel && !p.human.shot) p.human.play('crouchIdle', { hold: true, fade: 0.5 });
-          const hg = p.human.group; hg.position.set(p.x, this._py(p), p.z); hg.rotation.set(0, p.yaw, 0); hg.updateMatrixWorld(true); p.human.animate(0, dt);
+          const hg = p.human.group; hg.position.set(p.x, this._py(p) + (p.stand.up || 0), p.z); hg.rotation.set(0, p.yaw, 0); hg.updateMatrixWorld(true); p.human.animate(p.stand.v || 0, dt);
           // (at the stove: one hand on the pot, the other stirring, now and then a taste)
           const K = p.stand.pot; if (K && !p.talking && !p.chat) { const t = (p.potT = (p.potT || 0) + dt), w = t % 14 < 11.5 ? 1 : 0, s = Math.sin(p.yaw), c = Math.cos(p.yaw); p.potK = (p.potK ?? w) + (w - (p.potK ?? w)) * Math.min(1, dt * 4); p.human.reach('Right', K.x - c * 0.03 + Math.cos(t * 4.2) * 0.055, K.y + 0.07, K.z + s * 0.03 + Math.sin(t * 4.2) * 0.055, p.potK); p.human.reach('Left', K.x + c * 0.17, K.y - 0.03, K.z - s * 0.17, 0.9 * p.potK); }
+          if (p.stand.pray) this.prayers.pose(p, dt); else if (p.stand.river) this.river.pose(p, dt); else if (p.stand.play) this.play.pose(p);
           continue;
         }
       }
@@ -583,7 +590,7 @@ export class Pedestrians {
         const P = this._pos(p);   // (read by index: unpacked, an iterator a person a frame)
         yaw = turn(p, p.face ?? P[2] + p.turnA, dt); p.x = P[0] + (p.ox || 0); p.z = P[1] + (p.oz || 0); p.yaw = yaw;
       }
-      if (d < 70 && dt > 0 && led === null && p.fy === undefined && !p.keeps && !p.board?.door && (p.stand ? ((this._fr + i) & 15) === 0 : true)) this._outOf(p, dt);
+      if (d < 70 && dt > 0 && led === null && p.fy === undefined && !p.keeps && !p.board?.door && !p.board?.free && !p.stand?.pray && !p.stand?.play && (p.stand ? ((this._fr + i) & 15) === 0 : true)) this._outOf(p, dt);
       p.d = d;
       if (dt > 0) { p.mvx = (p.x - (p.lx0 ?? p.x)) / dt; p.mvz = (p.z - (p.lz0 ?? p.z)) / dt; if (hyp(p.mvx, p.mvz) > 7) p.mvx = p.mvz = 0; } p.lx0 = p.x; p.lz0 = p.z;
       // caught in a downpour without an umbrella: hurry off indoors

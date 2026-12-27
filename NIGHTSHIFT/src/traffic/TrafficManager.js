@@ -1,7 +1,8 @@
 // TrafficManager: lightweight civilian traffic AI on the lane graph. Intelligent-driver-model
 // car following, traffic lights, turns, lane changes, reaction to the player (brake, honk,
 // get knocked), distance-based spawning/despawning and simplified far-traffic updates.
-import { Brain, pedal, pace, gapWanted, KIND } from '../ai/Brain.js';
+import { Brain, pace, gapWanted, nerveOf, KIND } from '../ai/Brain.js';
+import { foot, edge, WIN, NEAR, CELL, ALAT, VTOP } from '../ai/Driver.js';
 import * as THREE from 'three';
 import { LaneGraph } from './LaneGraph.js';
 import { clamp, lerp, rng } from '../core/util.js';
@@ -45,7 +46,7 @@ export const TYPE_SPECS = {
   pvtbus2: { bus: true, w: 2.5, l: 10.6, mass: 10500, weight: 0, kl: true, bigRoads: true, colors: [0x1f6fd0, 0xc81e1e, 0x1a9a4a, 0xf0f0f0, 0xe07a10, 0x7a2ab0, 0xe8c020] },   // (its model's front end is broken: kept out of the traffic)
 };
 export const TRAFFIC_COLORS = [0x9aa0a8, 0x2a2d33, 0xe8e8e6, 0x5a1a1a, 0x1c2e4a, 0x3a3f36, 0xb8b0a0, 0x6a6e74, 0x0e0f11, 0x8a2a1a, 0x2a4a6a, 0xd8d0c0];
-const _dir = new THREE.Vector3(), _pa = { x: 0, z: 0 }, _pb = { x: 0, z: 0 }, _ghost = { x: 0, z: 0, yaw: 0, spec: null }, _ghost2 = { x: 0, z: 0, yaw: 0, spec: { w: 1.8, l: 4.4 } };
+const _hd = new Float64Array(24), _kp = new Float64Array(24), _dir = new THREE.Vector3(), _pa = { x: 0, z: 0 }, _pb = { x: 0, z: 0 }, _ghost = { x: 0, z: 0, yaw: 0, spec: null }, _ghost2 = { x: 0, z: 0, yaw: 0, spec: { w: 1.8, l: 4.4 } };
 const KL_WEIGHT = Object.values(TYPE_SPECS).reduce((a, s) => a + (s.kl ? s.weight : 0), 0);
 const BUS_COLORS = [0xd8b020, 0x2a6ab0, 0xe0e0e0], DUST = new THREE.Color(0x9c8a6e);
 
@@ -66,7 +67,7 @@ class TrafficCar {
     const u = Math.random(), hired = /auto|lorry|truck|bus|ksrtc/.test(type), a = hired ? 25 + u * 34 : sp.bike ? 19 + u ** 1.6 * 46 : 23 + u ** 1.3 * 55;
     this.drv = { age: Math.round(a), sex: !hired && Math.random() < (type === 'scooter' ? 0.4 : sp.bike ? 0 : 0.16) ? 'f' : 'm', seed: Math.floor(Math.random() * 1e9) }; this.kind = sp.bike ? KIND.bike : /auto/.test(type) ? KIND.auto : /bus|ksrtc/.test(type) ? KIND.bus : /lorry|truck/.test(type) ? KIND.lorry : KIND.car;
     this.speedFactor = (sp.bike ? 1.1 : 0.955) * pace(this.drv);
-    this.thinkT = Math.random() * 0.2; this.netA = 0; this.g1 = this.g2 = 60; this.dv1 = this.dv2 = 0; this.turnM = 0.8; this.turnT = 0;
+    this.thinkT = Math.random() * 0.2; this.netA = this.aS = 0; this.vE = 30; this.g1 = this.g2 = 60; this.dv1 = this.dv2 = 0; this.turnM = 0.8; this.turnT = 0;
     this.honk = 0; this.laneChangeCD = 3 + Math.random() * 5;
     this.knockT = 0; this.nearMissDone = false;
     // (everything the driving gives a car, given here: added as they came - each a new shape, and a fraction stored in
@@ -174,7 +175,7 @@ export class TrafficManager {
       const car = this._own(new TrafficCar(this.nextId++, type, 0xffffff), tmp.x, tmp.z);
       car.path = lane; car.s = s; car.v = lane.speed * 0.7;
       lane.cars.push(car);
-      this._place(car);
+      this._place(car); this._suits(car);
       this.cars.push(car);
       return car;
     }
@@ -185,7 +186,7 @@ export class TrafficManager {
   addBus(type, lane, s, kind) {
     if (!this.renderer?.types?.[type]) return null; lane.sample(s, tmp); const x = tmp.x, z = tmp.z; if (this.cars.some((c) => Math.abs(c.x - x) < 11 && Math.abs(c.z - z) < 11) || (this.dyn || EMPTY).some((v) => hyp(v.physics.s.x - x, v.physics.s.z - z) < 25)) return null;
     const c = this._own(new TrafficCar(this.nextId++, type, 0xffffff), x, z), P = TYPE_SPECS.pvtbus.colors; if (type !== 'ksrtc') c.color.setHex(kind === 'town' ? P[4 + (c.id & 1)] : kind === 'limited' ? P[6 + (c.id & 1)] : P[c.id & 3]);
-    c.path = lane; c.s = s; c.v = lane.speed * 0.6; lane.cars.push(c); this._place(c); this.cars.push(c); return c;
+    c.path = lane; c.s = s; c.v = lane.speed * 0.6; lane.cars.push(c); this._place(c); this._suits(c); this.cars.push(c); return c;
   }
   // what makes it this one and no other: a colour that no other of its kind near by has (as far as there are any left), a
   // little more or less faded and dusty than the next, and a number nobody else has
@@ -513,6 +514,15 @@ export class TrafficManager {
     return path.sample(s, _ax);
   }
 
+  // (put on the road at a speed that suits what's ahead there, as if it had been driving all along)
+  _suits(c) { this._read(c); for (let i = 0; i < 6; i++) c.v = Math.min(c.v, Math.sqrt(c.vc[i] ** 2 + 3.4 * NEAR[i])); }
+  // the road over the next 80 m as its driver reads it: c.vc, how fast one goes comfortably round the sharpest bend in each stretch of it; c.vE, how fast at the very most now
+  _read(c) {
+    const V = (c.vc ||= new Float32Array(6)), n = WIN[5][1] + 2; let px = 0, pz = 0; for (let i = 0; i <= n; i++) { const P = this._pointAhead(c, i * CELL, _pb); if (i) { const dx = P.x - px, dz = P.z - pz; _hd[i - 1] = dx * dx + dz * dz > 0.7 ? Math.atan2(dx, dz) : i > 1 ? _hd[i - 2] : c.yaw; } px = P.x; pz = P.z; }
+    // (over two or three of its pieces: a small kink in the map's line is driven as a gentle bend, a corner as a corner)
+    for (let i = 0; i < n - 1; i++) { let d = _hd[Math.min(n - 1, i + 1)] - (i ? _hd[i - 1] : _hd[0]); while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; d = Math.abs(d); _kp[i] = d / (i ? (3 - Math.min(1, Math.max(0, (d - 0.4) / 0.5))) * CELL : CELL); }
+    for (let w = 0; w < 6; w++) { let k = ALAT / (VTOP * VTOP); for (let i = WIN[w][0]; i < WIN[w][1]; i++) k = Math.max(k, _kp[i]); V[w] = Math.sqrt(ALAT / k); } c.vE = edge(V);
+  }
   _pointAhead(c, ahead, out) {
     let path = c.path, s = c.s + ahead;
     if (s > path.length) {
@@ -1076,8 +1086,10 @@ export class TrafficManager {
       // a bike filtering out (or riding by the kerb) slips past cars that leave it room
       if (bike && !o.spec.bike && o.state === 'drive') {
         const g0 = o.s - c.s - (o.spec.l + c.spec.l) / 2;
-        if (c.filterT > 0 && g0 > -o.spec.l) continue;
-        if (g0 < 18 && o.v < c.v + 0.5 && path.speed > 6) { c.filterT = 3 + this.R() * 2; continue; }
+        // (past it where it is now, not where a car usually is: one that had itself moved over had riders in its side. No room there, or somebody coming: behind it)
+        const side = (o.lat ?? 0) + (o.spec.w + c.spec.w) / 2 + 0.25, fits = side < Math.min(2, passRoom(path, c) + 0.2);
+        if (c.filterT > 0 && g0 > -o.spec.l) { if (fits && (c.lat > side - 0.2 || g0 > 1.5 + c.v * 0.7)) { c.latT = Math.max(c.latT, side); continue; } if (!fits) c.filterT = 0; }
+        else if (g0 < 18 && o.v < c.v + 0.5 && path.speed > 6 && fits && this._oncomingClear(c, Math.max(6, g0) + o.spec.l + 10)) { c.filterT = 3 + this.R() * 2; continue; }
       }
       // pulled over at the kerb (a bus at its stop, an auto, a parked car): swing out round it - or, pulling in itself,
       // in behind it (out round it, its own pulling in held it to the kerb line: autos arriving in a narrow Kannur
@@ -1357,14 +1369,14 @@ export class TrafficManager {
       // (at the stop line, by the signal pole: a bus or a lorry by its nose - from its middle, a bus waiting at red in
       // Kannur stood with its front 3 m into the junction. A car, an auto or a bike where it did)
       const distToStop = path.length - c.s - Math.max(c.spec.l / 2, 2.2) + 2.2 - Math.max(sigX ? 0.5 : -Infinity, (sigL.stopBack ?? 1) - sigX);
-      const canStop = c.v * c.v / (2 * 4.5) < distToStop + 2;
+      const canStop = c.v * c.v / (2 * 3.2) + c.v * 0.3 < distToStop + 1;
       if ((st === 'red' || (st === 'yellow' && canStop)) && distToStop > -1) {
         if (distToStop < gap) { gap = distToStop; leadV = 0; c.why = 'signal'; c.whyCar = null; }
       }
     }
     // (told to wait by an officer clearing a jam)
     if (!c.jamGo) { c.jamWait = c.jamAll = 0; c.jamThru = false; }
-    if (c.jamHold) { gap = Math.min(gap, 0.4); leadV = 0; c.why = 'officer'; c.whyCar = null; }
+    if (c.jamHold) { gap = Math.min(gap, 0.4 + c.v * c.v / 5); leadV = 0; c.why = 'officer'; c.whyCar = null; }
     // --- IDM ---
     let v0 = path.speed * c.speedFactor;
     if (c.blockT <= 0) c.heldT = 0;
@@ -1372,8 +1384,10 @@ export class TrafficManager {
     if (c.passSlow > 0) { c.passSlow -= dt; v0 = Math.min(v0, 7); }
     if (c.yieldT > 0) v0 = Math.min(v0, 2.5);   // (making way for a siren)
     if (c.squeezeT > 0) { c.squeezeT -= dt; v0 = Math.min(v0, 2.5); }   // (by one coming the other way, close)
-    if (path.kind === 'connector' && path.turn !== 'straight') v0 = Math.min(v0, 7.5);
-    if (c.next && c.next.kind === 'connector' && c.next.turn !== 'straight') {
+    // (the bends and turns: whoever drives reads them off the road ahead, see _read; the rules below are only for the moment the networks aren't loaded yet)
+    const reads = Brain.ready && !!c.drv;
+    if (!reads && path.kind === 'connector' && path.turn !== 'straight') v0 = Math.min(v0, 7.5);
+    if (!reads && c.next && c.next.kind === 'connector' && c.next.turn !== 'straight') {
       const d = path.length - c.s;
       v0 = Math.min(v0, Math.sqrt(7.5 * 7.5 + 2 * 3 * Math.max(0, d)));
     }
@@ -1383,7 +1397,7 @@ export class TrafficManager {
     // physics round the player: taken at the 7.5 m/s every turn gets, a 90-degree right turn 5 m long, a car ran
     // 7 m wide through the verge to a wall
     const physNear = this.world.kerala && !bike && c.dist < 90 && TRAFFIC_VEHICLES[c.type]?.params;
-    if ((bike && c.dist < 160) || physNear) {
+    if (!reads && ((bike && c.dist < 160) || physNear)) {
       let px = 0, pz = 0, ph = null;
       for (let i = 0, d = 0; d <= 44; i++, d += 4) {
         const P = this._pointAhead(c, d, _pb);
@@ -1417,12 +1431,15 @@ export class TrafficManager {
     const sStar = s0 + Math.max(0, c.v * T + c.v * dv / (2 * Math.sqrt(a * b)));
     const g = Math.max(0.1, gap);
     let acc;
-    if (Brain.ready) {
-      // the foot on the pedal is the model's, five times a second, by what they saw a moment before; never more than would
-      // still let them stop short of what's ahead now, braking hard
-      if ((c.thinkT -= dt) <= 0) { c.thinkT = Math.max(0, c.thinkT + 0.2); c.netA = pedal(c.drv, c.kind, c.v, v0, c.g2, c.dv2, c.netA, rain); c.g2 = c.g1; c.dv2 = c.dv1; c.g1 = gap; c.dv1 = dv; }
-      const K = c.kind[0], sS = 1.5 + rain * 0.5 + Math.max(0, c.v * (0.6 + rain * 0.4) + c.v * dv / (2 * Math.sqrt(K * 6)));
-      acc = clamp(Math.min(c.netA, K * (1.25 - Math.pow(c.v / Math.max(v0, 0.1), 4) - (sS / g) ** 2)), -9, K);
+    if (reads) {
+      // the foot on the pedals is the trained driver's (ai/Driver.js), five times a second, by the road ahead and what they saw a moment before; it's never let faster than it could still stop short of what's
+      // ahead now, braking hard, nor round a bend the tyres don't hold
+      const K = c.kind[0]; if ((c.thinkT -= dt) <= 0) {
+        c.thinkT = Math.max(0, c.thinkT + 0.2); this._read(c); const w = c.whyCar, la = w && w.state === 'drive' && leadV > 0 && Number.isFinite(w.acc) ? w.acc : 0; if (c.gW !== w || c.g1 === undefined || Math.abs(c.g1 - gap) > 12) { c.g1 = gap; c.dv1 = dv; c.la1 = la; c.gW = w; }
+        c.netA = foot(c.v, v0, c.vc, Math.min(c.g1, gap), c.dv1, c.la1, c.netA || 0, c.drv.age, nerveOf(c.drv), K, rain); c.g1 = gap; c.dv1 = dv; c.la1 = la;
+      }
+      c.aS = (c.aS || 0) + (c.netA - (c.aS || 0)) * (1 - Math.exp(-dt * 4.6)); const sS = 1.5 + rain * 0.5 + Math.max(0, c.v * (0.6 + rain * 0.4) + c.v * dv / (2 * Math.sqrt(K * 6)));
+      acc = clamp(Math.min(c.aS, K * (1.25 - Math.pow(c.v / Math.max(c.vE, 0.1), 4) - (sS / g) ** 2)), -9, K); if (acc < c.aS) c.aS = Math.max(acc, -5);
     } else acc = clamp(a * (1 - Math.pow(c.v / Math.max(v0, 0.1), 4) - (sStar / g) ** 2), -9, a);
     c.acc = acc; c.gapNow = gap;
     c.v = Math.max(0, c.v + acc * dt);
@@ -1449,7 +1466,10 @@ export class TrafficManager {
       } else c.laneChangeCD = wantL ? 0.6 : 1.5;
     }
     // (across the lane only as it rolls: standing in a queue, cars slid sideways into one another)
-    { const to = lerp(c.lat, c.latT || 0, 1 - Math.exp(-dt * (c.spec.bike ? 3 : 1.3))), most = c.v * dt * (c.spec.bike ? 0.8 : 0.36); c.lat += clamp(to - c.lat, -most, most); if (c.skew) c.skew = Math.abs(c.skew) < 0.01 ? 0 : c.skew * Math.exp(-dt * c.v * 0.3); }
+    { let to = lerp(c.lat, c.latT || 0, 1 - Math.exp(-dt * (c.spec.bike ? 3 : 1.3)));
+      // (a look over the shoulder first: not into whoever's alongside)
+      if (Math.abs(to - c.lat) > 1e-4) for (let k = 0; k < path.cars.length; k++) { const o = path.cars[k]; if (o === c || Math.abs(o.s - c.s) > (o.spec.l + c.spec.l) / 2 + 0.4) continue; const ol = o.lat ?? 0, need = (o.spec.w + c.spec.w) / 2 + 0.15; if (ol > c.lat) to = Math.min(to, Math.max(c.lat, ol - need)); else to = Math.max(to, Math.min(c.lat, ol + need)); }
+      const most = c.v * dt * (c.spec.bike ? 0.8 : 0.36); c.lat += clamp(to - c.lat, -most, most); if (c.skew) c.skew = Math.abs(c.skew) < 0.01 ? 0 : c.skew * Math.exp(-dt * c.v * 0.3); }
     if (c.kinT > 0) c.kinT -= dt;
     if (this.world.kerala && !c.spec.bike && c.dist < 70 && !(c.kinT > 0) && TRAFFIC_VEHICLES[c.type]?.params) { this._physDrive(c, dt, c.v); c.prevYaw = c.yaw; return; }
     if (c.phys) { this._fromHere(c); c.phys = c.wy = null; }            // left the player's surroundings: back on the lane

@@ -2,6 +2,7 @@
 // elevation (tools/kerala/build_tiles.py -> public/assets/world/kerala). Implements the parts of the
 // WorldManager interface the game relies on (layout.groundHeight, collision, districtAt, update, ...).
 // Coordinates: x = -east, z = north (metres) from Marine Drive, Kochi.
+import { worshipMaterials } from '../places/Worship.js';
 import { PlaceFronts } from './Places.js';
 import { opens } from '../world/Doorway.js';
 import { shopTextures, deepFronts, bladeSigns } from './ShopSigns.js';
@@ -18,6 +19,8 @@ import { KeralaLaneGraph } from './KeralaLanes.js';
 import { loadBuses } from '../traffic/Buses.js';
 import { loadRails, railMaterials } from '../rail/Rails.js';
 import { loadAirports, fieldY } from '../air/Field.js';
+import { loadGrounds, groundMaterials } from '../places/Grounds.js';
+import { loadGhats } from '../places/River.js';
 import { KeralaRouter } from './KeralaRouter.js';
 import { KeralaTrees } from './KeralaTrees.js';
 import { KeralaTea } from './KeralaTea.js';
@@ -142,6 +145,9 @@ export class KeralaWorld {
       offRoad: (x, z) => W.offRoad(x, z),
       pedSegment: (focus, R) => W.pedSegment(focus, R), pedNear: (x, z, most, n) => W.pedNear(x, z, most, n),
       standSpots: (x, z, r) => W.standSpots(x, z, r),
+      playGrounds: (x, z, r) => { const L = []; for (const t of W.tiles.values()) if (t.ready && t.gro) for (const g of t.gro.all) { const d = hyp(g.x - x, g.z - z); if (g.ready && d < r + Math.max(g.hl, g.hw)) L.push([d, g]); } return L.sort((a, b) => a[0] - b[0]).map((e) => e[1]); }, floodlights: (on) => { const l = W.M?.grounds?.lamp; if (l) l.emissiveIntensity = on ? 5 : 0; },
+      netMap: () => W.M?.grounds?.net.map, ghats: (x, z, r) => { const L = []; for (const t of W.tiles.values()) if (t.ready && t.riv) for (const o of t.riv.all) if (hyp(o.x - x, o.z - z) < r) L.push(o); return L.sort((a, b) => hyp(a.x - x, a.z - z) - hyp(b.x - x, b.z - z)); },
+      prayPlaces: (x, z, r) => { const L = []; for (const t of W.tiles.values()) if (t.ready && t.wor) for (const o of t.wor.all) { const d = hyp(o.x - x, o.z - z); if (d < r + Math.max(o.W, o.D) / 2) L.push([d, o]); } return L.sort((a, b) => a[0] - b[0]).map((e) => e[1]); },
       onCarriageway: (x, z, m) => W.onCarriageway(x, z, m),
       offCarriageway: (x, z, m) => W.offCarriageway(x, z, m),
       groundKnown: (x, z, m) => W.groundKnown(x, z, m),
@@ -162,7 +168,7 @@ export class KeralaWorld {
 
   async loadIndex() {
     if (this.index) return this.index;
-    const [r] = await Promise.all([fetch(BASE + 'index.json'), loadBuses(BASE), loadRails(BASE), loadAirports(BASE)]); this.index = await r.json();   // (and the bus stops, before the first lanes are laid: they go on them)
+    const [r] = await Promise.all([fetch(BASE + 'index.json'), loadBuses(BASE), loadRails(BASE), loadAirports(BASE), loadGrounds(BASE + 'grounds.json'), loadGhats(BASE + 'ghats.json')]); this.index = await r.json();   // (and the bus stops, before the first lanes are laid: they go on them)
     this.tileSet = new Map(this.index.tiles.map((t) => [`${t[0]},${t[1]}`, t]));
     return this.index;
   }
@@ -192,9 +198,10 @@ export class KeralaWorld {
     // sodium / LED streetlamps: the head glows and throws a pool of light on the road after dark
     M.klLamp = new THREE.MeshStandardMaterial({ name: 'klLamp', color: 0x9a9a90, emissive: 0xffd9a0, emissiveIntensity: 0, roughness: 0.4 });
     // festival bulbs on temples, churches and mosques: glowing points, faded in after dark (KeralaLights.update)
-    M.klFestive = new THREE.PointsMaterial({ name: 'klFestive', size: 0.32, sizeAttenuation: true, vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+    { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), q = g.createRadialGradient(16, 16, 0, 16, 16, 16); q.addColorStop(0, '#fff'); q.addColorStop(0.35, 'rgba(255,255,255,0.85)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 32, 32); this._dot = new THREE.CanvasTexture(c); }   // (a flame's or a bulb's round glow)
+    M.klFestive = new THREE.PointsMaterial({ map: this._dot, name: 'klFestive', size: 0.32, sizeAttenuation: true, vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
     M.klLampPool = new THREE.MeshBasicMaterial({ name: 'klLampPool', color: 0xffc070, map: TX.lampPool(), vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
-    this.stopGeo = busStopGeometry(); M.rail = railMaterials();
+    this.stopGeo = busStopGeometry(); M.rail = railMaterials(); M.worship = worshipMaterials(); M.grounds = groundMaterials();
     [this.teaGeo, this.teaSignGeo] = teaStallGeometry();
     M.klTeaSign = new THREE.MeshLambertMaterial({ name: 'klTeaSign', map: teaSignTexture() });
     M.klStop = new THREE.MeshLambertMaterial({ name: 'klStop', vertexColors: true });
@@ -627,6 +634,8 @@ export class KeralaWorld {
       // (the smallest lanes too, a carriageway to nobody else: people sank a foot into them)
       if (p > h || this.onCarriageway(x, z, 0.05) || t.onRoad(e, n, 0.05, -1, 9)) h = Math.max(h, p); else { const g = Math.max(t.heightAt(e, n), p); if (h - g < 0.45) h = g; }   // (more than that: a bridge's edge, a bank)
     }
+    if (t.riv?.fl.length) h = Math.max(h, t.riv.floorAt(x, z, y));
+    if (t.wor?.fl.length) h = Math.max(h, t.wor.floorAt(x, z, y));   // (a church's floor, a temple's court, their steps)
     return t._porch ? Math.max(h, porchY(t, e, n, y)) : h;
   }
 
