@@ -123,14 +123,26 @@ for ids, Q, br, hw in R.road:
                 if i in bridge: up += 1; X.append((at, 'under', hw))
                 elif br: X.append((at, 'over', hw))
                 else: level += 1; X.append((at, 'level', hw))
+# (a road the map takes over the rails with neither a bridge nor a shared point: by a bridge of the railway's, under it; else on the level)
+BP = [i for i, p in enumerate(P) if i in bridge]; bt = cKDTree(np.concatenate([XY[i] for i in BP])); X = [(at, 'under' if how == 'level' and bt.query(at)[0] < 70 else how, hw) for at, how, hw in X]
+rat = {n: R.at[n] for p in P if p[1] != 2 for n in p[0]}
+for ids, Q, br, hw in R.road:
+    for n in ids:
+        if n in rat: X.append((rat[n], 'level', hw))
 say('crossings', collections.Counter(q[1] for q in X))
+need = {}
 for at, how, hw in X:
-    if how == 'level': continue
+    if how == 'level':
+        g = ground(*at)
+        if g is not None:
+            for j in T.query_ball_point(at, 14):
+                if P[own[j]][1] != 2 and W[j] < 6: Z0[j] = max(1.6, g + 0.15); W[j] = 12.0
+        continue
     g = ground(*at)
     if g is None: continue
     for j in T.query_ball_point(at, 24):
         if P[own[j]][1] == 2: continue
-        if how == 'under': Z0[j] = max(Z0[j], g + 5.9); W[j] = 6.0
+        if how == 'under': Z0[j] = max(Z0[j], g + 5.6); W[j] = 60.0; need[j] = max(need.get(j, -99), g + 5.0)
         else: Z0[j] = min(Z0[j], g + 0.2); W[j] = max(W[j], 3.0)
 rows, cols, vals, rhs, m = [], [], [], [], 0
 def eq(ix, co, b, w):
@@ -152,12 +164,21 @@ for c, L in at_end.items():
 n2 = 0
 for a, b in T.query_pairs(9.0):   # (tracks side by side lie level)
     if own[a] != own[b] and (P[own[a]][1] == 2) == (P[own[b]][1] == 2): eq([a, b], [1, -1], 0, 40); n2 += 1
-A = coo_matrix((vals, (rows, cols)), shape=(m, len(pts))).tocsr(); b = np.array(rhs); z = spsolve((A.T @ A).tocsc(), A.T @ b); say('heights solved,', n2, 'pairs side by side')
+A = coo_matrix((vals, (rows, cols)), shape=(m, len(pts))).tocsr(); b = np.array(rhs); z = spsolve((A.T @ A).tocsc(), A.T @ b)
+# (held up over the roads beneath it, as hard as it takes)
+pull = {}
+for _ in range(5):
+    low = [j for j, h in need.items() if z[j] < h]
+    if not low: break
+    for j in low: pull[j] = pull.get(j, 100.0) * 6
+    J = np.array(list(pull)); w2 = np.array([pull[j] for j in J]); C = coo_matrix((w2, (J, J)), shape=(len(pts), len(pts))).tocsc(); rhs2 = A.T @ b; rhs2 = np.asarray(rhs2).copy(); np.add.at(rhs2, J, w2 * np.array([need[j] + 0.1 for j in J])); z = spsolve((A.T @ A).tocsc() + C, rhs2)
+print('      still under 5 m over a road beneath:', sum(1 for j, h in need.items() if z[j] < h - 0.3), 'of', len(need)); say('heights solved,', n2, 'pairs side by side')
 g_all = np.array([ground(*p) if ground(*p) is not None else np.nan for p in pts]); d = z - g_all; ok = ~np.isnan(d); print('      over the ground: median %.1f m, 5 %% under %.1f, 95 %% under %.1f' % (np.median(d[ok]), *np.percentile(d[ok], [5, 95])))
 sl = []
 for idx, q in first:
     if len(q) > 2: sl.extend(abs(np.diff(z[idx]) / np.diff(q)))
 print('      slopes: median %.2f %%, 95 %% under %.2f %%, most %.1f %%' % tuple(100 * np.array([np.median(sl), np.percentile(sl, 95), max(sl)])))
+print('      over 4 %%: %d of %d pieces' % (sum(1 for v in sl if v > 0.04), len(sl)))
 
 # ---- the lines trains run on
 LINES = [('Mangaluru - Thiruvananthapuram', 'Manjeshwar', ['Kannur', 'Kozhikode', 'Shoranur Junction', 'Thrissur', 'Ernakulam Town', 'Kottayam', 'Kayamkulam Junction', 'Kollam Junction'], 'Parassala'),
