@@ -19,7 +19,7 @@ export class Puffs {
       sh.fragmentShader = 'varying vec4 vHow; varying vec2 vQ; uniform vec3 uLit, uShade, uSunV; uniform float uThin;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
         float r2 = dot(vQ, vQ); if (r2 > 1.0) discard; vec4 pf = texture2D(map, vMapUv), pg = texture2D(map, vMapUv * 0.55 + vec2(fract(vHow.w * 3.7), fract(vHow.w * 7.3)) * 0.45);
         float dn = pf.a * (0.45 + 0.9 * pg.r); dn = smoothstep(uThin * vHow.z * 0.62, uThin * vHow.z * 0.62 + 0.5, dn);
-        vec3 nn = vec3(vQ, sqrt(max(0.0, 1.0 - r2))); float wr = clamp(dot(nn, uSunV) * 0.5 + 0.5, 0.0, 1.0); diffuseColor.rgb = mix(uShade, uLit, wr * wr) * (0.86 + 0.28 * pg.r); diffuseColor.a = dn * vHow.x;`);
+        vec3 nn = vec3(vQ, sqrt(max(0.0, 1.0 - r2))); float wr = clamp(dot(nn, uSunV) * 0.5 + 0.5, 0.0, 1.0); diffuseColor.rgb = mix(uShade, uLit, 0.34 + 0.66 * wr) * (0.86 + 0.28 * pg.r); diffuseColor.a = dn * vHow.x;`);
     };
     m.customProgramCacheKey = () => 'puffs'; this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 6; scene.add(this.mesh);
   }

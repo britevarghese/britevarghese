@@ -46,3 +46,18 @@ export function installHaze() {
 		#endif`);
 }
 export const HEMI_REST = 0.3;
+
+// The sun isn't a point: half a degree across, more with the haze round it, so a shadow is sharp at the foot of what throws it and softer the further off that is - a palm's crown lies on the road as blots with
+// soft edges, its trunk's foot as a line. The shadow map can only be asked 'is anything before this?', so it's asked twice: whether something is right there, a narrow look, and whether something stands well
+// off toward the sun (three metres and more), a wide one. Where the preset gives the shadows a softness of more than 1.5 (High and up); else as three has it.
+export function installSoftSun() {
+  const S = THREE.ShaderChunk, a = 'float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;\n\t\t\t\tshadow = ('; if (S.shadowmap_pars_fragment.includes('softSun') || !S.shadowmap_pars_fragment.includes(a)) return false;
+  S.shadowmap_pars_fragment = S.shadowmap_pars_fragment.replace(a, `float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;
+				if ( shadowRadius > 1.5 ) { /* softSun */
+					float near5 = 0.0, off5 = 0.0, wide = 0.0, zo = shadowCoord.z - 0.0076;
+					for ( int k = 0; k < 4; k ++ ) { vec2 o = vogelDiskSample( k, 4, phi ) * texelSize.x * 1.15; near5 += texture( shadowMap, vec3( shadowCoord.xy + o, shadowCoord.z ) ); off5 += texture( shadowMap, vec3( shadowCoord.xy + o, zo ) ); }
+					for ( int k = 0; k < 9; k ++ ) wide += texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( k, 9, phi + 1.7 ) * texelSize.x * shadowRadius * 2.3, zo ) );
+					float close = clamp( ( off5 - near5 ) * 0.25, 0.0, 1.0 ); shadow = min( 1.0 - close, wide / 9.0 );
+				} else shadow = (`); return true;
+}
+

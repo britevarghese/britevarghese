@@ -71,19 +71,31 @@ const DEEP = (def) => { const x0 = (1 - def.winW) / 2, y0 = 0.55 * (1 - def.winH
   }`; };
 const deepTex = (chunk) => THREE.ShaderChunk[chunk].replace(/texture2D\( (\w+), v\w+Uv \)/g, 'textureGrad( $1, fUv, fDx, fDy )');
 
+// A painted house after some monsoons: black-green runs down from every ledge and from the coping, the paint gone chalky in patches and off altogether here and there (grey cement under it), red earth splashed up
+// its foot by the rain off the eaves, moss over that. How much of it, by the house: some were painted last month. fH: the plaster's own unevenness, in metres, for a relief under a low sun
+const WEATHERED = (def) => `
+    { float al = vMapUv.x * ${(8 * def.colW).toFixed(2)} + vWPos.y * 0.0, fl = h / ${def.floorH.toFixed(3)}, up = fract(fl), agd = smoothstep(0.22, 0.78, blk2 * 0.7 + blk * 0.35), wfp = max(fwidth(al), fwidth(h)), wn = 1.0 - smoothstep(0.02, 0.09, wfp); vec2 wq = vec2(al, h);
+      float win = 0.0; { vec2 g8 = fract(vMapUv * 8.0); win = step(${((1 - def.winW) / 2 - 0.02).toFixed(3)}, g8.x) * step(g8.x, ${(1 - (1 - def.winW) / 2 + 0.02).toFixed(3)}) * step(${(0.55 * (1 - def.winH) - 0.02).toFixed(3)}, g8.y) * step(g8.y, ${(0.55 * (1 - def.winH) + def.winH + 0.02).toFixed(3)}); }
+      float w1 = mFbm(wq * 0.55 + 17.0), run = smoothstep(0.52, 0.86, mNoise(vec2(al * 3.3, h * 0.17 + 5.0)) * 0.7 + mNoise(vec2(al * 11.0, h * 0.4)) * 0.4) * (0.35 + 0.65 * smoothstep(0.15, 0.95, up));
+      vec3 c0 = diffuseColor.rgb; float soil = run * (0.22 + 0.55 * agd) * (1.0 - win);
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.36, 0.4, 0.34), soil);
+      float chalk = smoothstep(0.45, 0.75, w1) * agd; diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.8 + 0.09, chalk * 0.45 * (1.0 - win));
+      float bareN = mFbm(wq * 0.9 + 31.0) * 0.75 + mNoise(wq * 7.0) * 0.25, off = smoothstep(0.74, 0.77, bareN + 0.1 * agd - 0.05 * smoothstep(1.0, 4.0, h)) * (1.0 - win); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.27, 0.255, 0.235) * (0.7 + 0.6 * mNoise(wq * 19.0)), off * 0.85 * wn);
+      float sp = (1.0 - smoothstep(0.12, 0.75 + 0.5 * mNoise(vec2(al * 1.9, 3.0)), h + (mNoise(wq * 8.0) - 0.5) * 0.4)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.105, 0.062), sp * (0.34 + 0.3 * agd)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.062, 0.03), (1.0 - smoothstep(0.0, 0.34, h)) * smoothstep(0.42, 0.7, w1) * 0.75);
+      diffuseColor.rgb *= mix(1.0, 0.93 + 0.14 * mNoise(mod(wq, 64.0) * 43.0), wn * (1.0 - win)); fH = (mFbm(wq * 2.3) * 0.006 + mNoise(mod(wq, 64.0) * 21.0) * 0.0011 - off * 0.004) * wn * (1.0 - win); }`;
 function addFacadeGrade(mat, def = null) {
   const deep = !!def?.plaster;
   // Kerala's buildings stand on terrain: their height above the base comes from the facade uv (v = height /
   // 8 floors of the texture), not from world y
   const gradeUv = { value: 0 }, floorsH = { value: 24.8 };
   mat.userData.gradeUv = gradeUv; mat.userData.floorsH = floorsH;
-  mat.customProgramCacheKey = () => 'facadeGrade' + (deep ? (def.shop ? 'DS' : 'D') : '');
+  mat.customProgramCacheKey = () => 'facadeGrade' + (def?.plaster ? 'W' + def.colW + '_' + def.floorH : '') + (deep ? (def.shop ? 'DS' : 'D') : '');
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uN = noiseU(); sh.uniforms.uGradeUv = gradeUv; sh.uniforms.uFloorsH = floorsH;
     sh.vertexShader = 'varying vec3 vWPos;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     const std = mat.isMeshStandardMaterial;
     if (deep && std) sh.vertexShader = 'varying vec3 vWNf;\n' + sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n  vWNf = mat3(modelMatrix) * objectNormal;');
-    sh.fragmentShader = 'uniform float uGradeUv, uFloorsH;\n' + MACRO_GLSL.replace('uniform float uMacro, uWet, uPuddles;', '') + sh.fragmentShader.replace('#include <map_fragment>', `${deep && std ? DEEP(def) + '\n' + deepTex('map_fragment') + '\n  diffuseColor.rgb *= mix(1.0, 0.5, fReveal) * fTop;' : '#include <map_fragment>'}
+    sh.fragmentShader = 'uniform float uGradeUv, uFloorsH;\nfloat fH = 0.0;\n' + MACRO_GLSL.replace('uniform float uMacro, uWet, uPuddles;', '') + sh.fragmentShader.replace('#include <map_fragment>', `${deep && std ? DEEP(def) + '\n' + deepTex('map_fragment') + '\n  diffuseColor.rgb *= mix(1.0, 0.5, fReveal) * fTop;' : '#include <map_fragment>'}
   {
     float blk = mNoise(vWPos.xz * 0.018 + 3.0), blk2 = mNoise(vWPos.xz * 0.018 + 41.0);
     diffuseColor.rgb *= 0.86 + 0.26 * blk;
@@ -96,10 +108,11 @@ function addFacadeGrade(mat, def = null) {
     float grime = (1.0 - smoothstep(0.0, 3.2, h)) * (0.55 + 0.45 * mFbm(vec2(vWPos.x + vWPos.z, h) * vec2(0.9, 3.0)));
     diffuseColor.rgb *= 1.0 - 0.28 * grime;
     diffuseColor.rgb *= mix(0.62, 1.0, smoothstep(0.0, 1.4, h));
+    ${def?.plaster ? WEATHERED(def) : ''}
   }`);
     if (deep && std) {
       sh.fragmentShader = 'varying vec3 vWNf;\n' + sh.fragmentShader;
-      for (const c of ['roughnessmap_fragment', 'metalnessmap_fragment', 'emissivemap_fragment', 'normal_fragment_maps']) sh.fragmentShader = sh.fragmentShader.replace(`#include <${c}>`, deepTex(c));
+      for (const c of ['roughnessmap_fragment', 'metalnessmap_fragment', 'emissivemap_fragment', 'normal_fragment_maps']) sh.fragmentShader = sh.fragmentShader.replace(`#include <${c}>`, deepTex(c) + (c === 'normal_fragment_maps' && def.plaster ? '\n  { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1) * faceDirection; vec3 gr = sign(det) * (dFdx(fH) * r1 + dFdy(fH) * r2); normal = normalize(abs(det) * normal - gr + normal * 1e-10); }' : ''));
     }
   };
   return mat;

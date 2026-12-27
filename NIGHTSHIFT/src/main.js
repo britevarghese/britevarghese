@@ -1,6 +1,6 @@
 // NIGHTSHIFT bootstrap: detect hardware → create renderer (WebGPU/WebGL2) → load critical
 // assets first (player car, nearby roads/buildings) → show the game while the rest streams in.
-import { installHaze } from './renderer/Haze.js';
+import { installHaze, installSoftSun } from './renderer/Haze.js';
 import { loadSky } from './renderer/Environment.js';
 import * as THREE from 'three';
 import './renderer/SkinPrecision.js'; // (before anything renders: skinned characters far from the origin)
@@ -51,7 +51,7 @@ async function boot() {
   $('load-foot').textContent = `${quality.gpu.name} · ${QUALITY_LABELS[level]}`;
   setProgress(0.03, 'Starting renderer...');
 
-  installHaze(); const sky = loadSky();   // (before any material is made; read while the renderer starts)
+  installHaze(); installSoftSun(); const sky = loadSky();   // (before any material is made; read while the renderer starts)
   const rm = new RendererManager($('app'), settings);
   rm.preferWebGPU = quality.kind === 'integrated' && !!quality.gpu.adapterDedicated;
   if (rm.preferWebGPU) console.info(`[Quality] WebGL is on ${quality.gpu.name}; WebGPU reaches ${quality.gpu.adapter}: using WebGPU`);

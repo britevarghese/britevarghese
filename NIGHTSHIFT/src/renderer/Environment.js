@@ -152,7 +152,7 @@ export class Environment {
     const sg = new THREE.BufferGeometry();
     sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
     sg.setAttribute('color', new THREE.BufferAttribute(sc, 3));
-    this.starMat = new THREE.PointsMaterial({ size: 1.5, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 1, fog: false, depthWrite: false, blending: THREE.AdditiveBlending });
+    this.starMat = new THREE.PointsMaterial({ size: 1.25, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 1, fog: false, depthWrite: false, blending: THREE.AdditiveBlending });
     this.stars = new THREE.Points(sg, this.starMat);
     this.stars.frustumCulled = false; this.stars.renderOrder = -9;
     this.scene.add(this.stars);
@@ -546,7 +546,7 @@ export class Environment {
     { const h = this.hour, dawn = smoothstep(4.2, 5.8, h) * (1 - smoothstep(7.1, 9, h)), late = smoothstep(22.5, 25, h) + (1 - smoothstep(3.5, 5, h)), M = (this.mist ||= [0, 9, 0]), want = 0.0042 * dawn + 0.0012 * Math.min(1, late) + 0.0022 * this.wetness * (1 - this.rain) * (0.4 + 0.6 * (1 - Math.min(1, sunDir.y * 2))) + 0.0012 * this.rain; M[0] = (this.mistFloor ?? focus.y - 2) - 1; M[1] = 8 + 5 * dawn; M[2] = this.air ? (this.haze > 1 ? want : want * 0.3) * (this.fogK > 1.5 ? 2.2 : 1) : 0; AIR.mist[0] = M[0]; AIR.mist[1] = M[1]; AIR.mist[2] = this.indoors ? 0 : M[2]; }
     this.sky.position.copy(focus); this.stars.position.copy(focus);
     // (the stars come out as the dusk goes, not with the sun still colouring the horizon)
-    this.starMat.opacity = (air ? P.kN ** 2 : clamp(night * 2.2 - 1.1, 0, 1)) * (1 - this.cloud * 0.9);
+    this.starMat.opacity = (air ? 0.42 * P.kN ** 2 : clamp(night * 2.2 - 1.1, 0, 1)) * (1 - this.cloud * 0.9);
     this.moon.position.copy(focus).addScaledVector(moonDir, 15000);
     this.moon.material.opacity = clamp(night, 0, 1) * (1 - this.cloud * 0.7);
     this.sunSprite.position.copy(focus).addScaledVector(sunDir, 15000);
