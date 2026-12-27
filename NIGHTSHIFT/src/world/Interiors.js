@@ -187,12 +187,12 @@ export class Interiors {
     const cos = Math.cos(a), sin = Math.sin(a), q = [g.c.cx - i[0], g.c.cz - i[1]], mid = [q[0] * cos - q[1] * sin, q[0] * sin + q[1] * cos]; cut({ x: i[0], y: g.floor, z: i[1], cos, sin, w, h: D.open.h, foot: [mid[0], mid[1], x ? g.c.hz : g.c.hx, x ? g.c.hx : g.c.hz] });
   }
   // each kind of ware in the room in one draw (or two: what shines and what doesn't). { ware, v, what (GOODS), x, y, z (the world), o: which way it's reached from, at: where in which mesh }
-  *_goods(wares, group, c, floor) {
+  *_goods(wares, group, c, floor, rooms) {
     const kinds = new Map(), out = []; for (const w of wares) { const k = `${w.ware}|${w.v}`; if (!kinds.has(k)) kinds.set(k, []); kinds.get(k).push(w); }
     let t0 = performance.now(); for (const L of kinds.values()) {
       const w = ware(L[0].ware, L[0].v), M = []; if (performance.now() - t0 > 2) { yield; t0 = performance.now(); }
       for (const [g, m] of [[w.matte, matteMaterial()], [w.shine, shineMaterial()]]) if (g) { const o = new THREE.InstancedMesh(g, m, L.length); o.userData.shared = true; o.frustumCulled = false; group.add(o); M.push(o); }
-      L.forEach((q, i) => { _gm.compose(_gp.set(q.x, q.y, q.z), _gq.setFromAxisAngle(_gy, q.rot), _gs.setScalar(q.s)); for (const o of M) o.setMatrixAt(i, _gm); const what = !q.fix && GOODS[q.ware]; if (what) { const [x, z] = this._toWorld(c, q.x, q.z), a = q.o + c.angle; out.push({ ware: q.ware, v: q.v, what, x, y: floor + q.y, z, o: [Math.sin(a), Math.cos(a)], M, i, m: _gm.clone(), n: out.length }); } });
+      L.forEach((q, i) => { _gm.compose(_gp.set(q.x, q.y, q.z), _gq.setFromAxisAngle(_gy, q.rot), _gs.setScalar(q.s)); for (const o of M) o.setMatrixAt(i, _gm); const what = !q.fix && GOODS[q.ware]; if (what) { const [x, z] = this._toWorld(c, q.x, q.z), a = q.o + c.angle; out.push({ ware: q.ware, v: q.v, what, x, y: floor + q.y, z, o: [Math.sin(a), Math.cos(a)], M, i, m: _gm.clone(), n: out.length, room: rooms.find((r) => q.x > r.x0 - 0.1 && q.x < r.x1 + 0.1 && q.z > r.z0 - 0.1 && q.z < r.z1 + 0.1)?.type }); } });
     }
     return out;
   }
@@ -825,7 +825,7 @@ export class Interiors {
     yield* merge(glowGeos, this.glow, ['position']);
     yield* merge(screenGeos, this.screen, ['position']); yield;
     // the goods, each kind drawn in one go; a glass case's panes after them
-    const goods = yield* this._goods(wares, group, c, B.floor);
+    const goods = yield* this._goods(wares, group, c, B.floor, rooms);
     yield* merge(paneGeos, paneMaterial(), ['position']);
     // ceiling fans: a down-rod, a motor and three blades, turning
     const fans = [];

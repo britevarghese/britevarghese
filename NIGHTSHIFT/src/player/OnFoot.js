@@ -878,24 +878,26 @@ export class OnFoot {
     // aiming: in close over the right shoulder
     const A = this.pistol.aim;
     const inside = this.game.interiors?.active;
-    const dist = (inside ? 2.3 : this.camDist * (s.speed > 3 ? 1.15 : 1)) * (1 - 0.55 * A);
+    // (looking at oneself with something on, world/Loot.js: [how high, how far]; over once one walks off)
+    if (this.look && (s.speed > 0.7 || A > 0.1)) { this.look = null; this.camYaw = s.yaw; } const look = this.look, eye = look ? look[0] : 1.4;
+    const dist = look ? look[1] : (inside ? 2.3 : this.camDist * (s.speed > 3 ? 1.15 : 1)) * (1 - 0.55 * A);
     const cp = Math.cos(this.camPitch), fx = Math.sin(this.camYaw), fz = Math.cos(this.camYaw), Rx = -fz, Rz = fx;   // the heading, its right
-    const tx = s.x - fx * dist * cp, tz = s.z - fz * dist * cp, ty = Math.max(s.y + 0.4, s.y + 1.55 + Math.sin(this.camPitch) * dist);
+    const tx = s.x - fx * dist * cp, tz = s.z - fz * dist * cp, ty = Math.max(s.y + (look ? 0.25 : 0.4), s.y + (look ? eye : 1.55) + Math.sin(this.camPitch) * dist);
     // not inside a building, nor behind a pole or a tree's trunk: pulled in toward the character at once (the line to
     // it looked along every quarter metre), easing back out once it's clear
     let k = 1;
     const N = Math.max(6, Math.ceil(dist / 0.25));
     for (let i = 1; i <= N; i++) {
       const f = i / N;
-      if (!this._camFree(s.x + (tx - s.x) * f, s.z + (tz - s.z) * f, s.y + 1.4 + (ty - s.y - 1.4) * f)) { k = Math.max(0.2, (i - 1) / N); break; }
+      if (!this._camFree(s.x + (tx - s.x) * f, s.z + (tz - s.z) * f, s.y + eye + (ty - s.y - eye) * f)) { k = Math.max(0.2, (i - 1) / N); break; }
     }
     this.camK = k < (this.camK ?? 1) ? k : Math.min(k, (this.camK ?? 1) + dt * 0.9);
     k = this.camK;
     // in close (a room, against a wall) it goes over the right shoulder and looks on past it, so the character
     // doesn't fill the view (aiming: further over, down the sights)
     // (in a room always a little: it is the room one has come to see, not one's own back)
-    const near = Math.max(clamp((2.1 - dist * cp * k) / 1.4, 0, 1), inside ? 0.55 : 0);
-    const bx = s.x + (tx - s.x) * k, bz = s.z + (tz - s.z) * k, by = s.y + 1.4 + (ty - s.y - 1.4) * k + 0.08 * near;
+    const near = look ? 0 : Math.max(clamp((2.1 - dist * cp * k) / 1.4, 0, 1), inside ? 0.55 : 0);
+    const bx = s.x + (tx - s.x) * k, bz = s.z + (tz - s.z) * k, by = s.y + eye + (ty - s.y - eye) * k + 0.08 * near;
     let sh = Math.max(0.55 * A, (inside ? 0.68 : 0.4) * near);
     // (not into a wall at the side: over the other shoulder, in a room, if there's space there; else closer in. The side kept
     // while it serves)
@@ -907,8 +909,8 @@ export class OnFoot {
     cam.position.copy(this.camPos);
     // the view looks past the character along the camera's own heading (the crosshair is the screen centre)
     const ahead = 30 * A + 1.8 * near * (1 - A);
-    cam.lookAt(s.x + Rx * sh + fx * ahead, s.y + 1.45 - Math.sin(this.camPitch) * ahead, s.z + Rz * sh + fz * ahead);
-    cam.fov = damp(cam.fov, A > 0.5 ? 46 : inside ? 66 : s.speed > 3 ? 62 : 58, A > 0.5 ? 8 : 3, dt); cam.near = 0.1;
+    cam.lookAt(s.x + Rx * sh + fx * ahead, s.y + (look ? eye : 1.45) - Math.sin(this.camPitch) * ahead, s.z + Rz * sh + fz * ahead);
+    cam.fov = damp(cam.fov, look ? 40 : A > 0.5 ? 46 : inside ? 66 : s.speed > 3 ? 62 : 58, A > 0.5 ? 8 : 3, dt); cam.near = 0.1;
     cam.updateProjectionMatrix();
   }
 

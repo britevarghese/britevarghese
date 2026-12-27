@@ -143,6 +143,7 @@ export class Talk {
     this.last.push(c); if (this.last.length > 9) this.last.shift(); return c.map((p) => this._ml(p));
   }
   // something called out, the same way
+  shouts(what) { return SHOUT[what]; }
   call(what, p) { return this.ml && SHOUT[what] ? this._ml(any(SHOUT[what], this.R)) : { text: this.shout(what, p) }; }
   greet(p, S) { return this.ml ? this._ml(any(STREET[S.kind === 'home' ? 'home' : S.heat ? 'heat' : /^(police|hospital|school)$/.test(S.kind) ? 'hi' : 'shop'], this.R)) : { text: this.toYou(p, 0, S) }; }
   chat(kind, rain) {

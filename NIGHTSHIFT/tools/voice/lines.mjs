@@ -2,7 +2,7 @@
 // only what's new is spoken.)   node tools/voice/lines.mjs [--count] > lines.json
 import fs from 'node:fs'; import { fileURLToPath } from 'node:url'; import path from 'node:path';
 import { key, phrases } from '../../src/audio/phrases.js'; import { ML } from '../../src/story/Malayalam.js'; import * as V from '../../src/story/Voices.js'; import * as D from '../../src/story/StoryData.js';
-import { LIFE } from '../../src/story/Lives.js'; import { ANY, FOLK, LIFE_OF, NAME_ML, SAY, TURNS } from '../../src/story/Folk.js'; import { FRIENDS, TO, clock } from '../../src/ai/Mind.js';
+import { LIFE } from '../../src/story/Lives.js'; import { GOODS, canISee } from '../../src/world/Goods.js'; import { ANY, FOLK, LIFE_OF, NAME_ML, SAY, TURNS } from '../../src/story/Folk.js'; import { FRIENDS, TO, clock } from '../../src/ai/Mind.js';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..'), out = new Map();
 // (numbers as they're read out; quotes and what's put in from the player aren't)
 const NUM = { 14416: 'ഒന്ന്, നാല്, നാല്, ഒന്ന്, ആറ്' }, spoken = (t) => t.replace(/\{x\}[.,!?…]*\s*/g, '').replace(/,\s*(?=[.!?]|$)/g, '').replace(/\d+/g, (n) => NUM[n] || n).replace(/\s*&\s*/g, ' ആൻഡ് ').replace(/["“”]/g, '').replace(/\s+/g, ' ').trim();
@@ -29,6 +29,7 @@ const who = (tag) => (tag === 'f' ? WOMEN : tag === 'm' ? MEN : tag === 'y' ? ['
 const each = (t, tag) => { const g = /\{(home|kin|love|worry|hope|time)\}/.exec(t)?.[1]; if (g === 'kin') { for (const [b, L] of Object.entries(LIFE_OF.kin)) for (const q of L) for (const v of b === 'y' || b === 'a' ? ['m1', 'f1'] : ['m2', 'f2']) add(v, t.replace('{kin}', q[0])); } else if (g === 'time') { for (let h = 0; h < 24; h++) for (const v of who(tag)) add(v, t.replace('{time}', clock(h)[0])); } else if (g) { for (const q of LIFE_OF[g]) for (const v of who(tag)) add(v, t.replace(`{${g}}`, q[0])); } else if (!/\{name\}/.test(t)) for (const v of who(tag)) add(v, t); };
 for (const L of Object.values(FOLK.lines)) for (const l of L) each(l.say[0], l.tag); for (const a of FOLK.asks) for (const p of [a.say, a.yes, a.no]) each(p[0], a.tag);
 for (const [k, L] of Object.entries(V.STREET)) for (const p of L) each(p[0], k === 'hi_old' ? 'o' : k === 'hi_young' ? 'y' : null); for (const p of Object.values(V.TRADE)) each(p[0]); for (const L of [...Object.values(V.SHOUT), ...Object.values(V.ROAD)]) for (const p of L) each(p[0]);
+for (const w of Object.values(GOODS)) add('you', canISee(w)[0]);   // (asked for over the counter)
 for (const G of [V.CHATS, V.WATCH, V.RAIN]) for (const c of G) for (const p of c) each(p[0]); for (const L of Object.values(ANY.lines)) for (const l of L) each(l.say[0]); for (const [k, L] of Object.entries(TURNS)) if (k !== 'heardrude') for (const p of L) each(p[0]);
 const NM = fs.readFileSync(path.join(ROOT, 'src/player/People.js'), 'utf8'), list = (n) => (0, eval)(new RegExp(`const ${n} = (\\[[^\\]]*\\])`).exec(NM)[1]); for (const [L, vs] of [[list('MEN'), MEN], [list('WOMEN'), WOMEN]]) for (const n of L) { if (!NAME_ML[n]) throw new Error('no Malayalam for ' + n); for (const v of vs) add(v, `ഞാൻ ${NAME_ML[n]}.`); }
 for (const v of [...CAST, ...ALL]) add(v, V.DANGER[0]);

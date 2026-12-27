@@ -39,7 +39,7 @@ export class TalkPanel {
     this.log.replaceChildren(); this.chips.replaceChildren(); this.mic.classList.toggle('hidden', !this.voice.hears);
     this.el.classList.toggle('call', call || !!ped); this.el.classList.remove('hidden', 'all'); document.documentElement.classList.add('talking');
     document.exitPointerLock?.();
-    this._heard(T.first());
+    const f = T.first(); if (ped) f.suggest = this.game.loot?.chips(ped, f.suggest) || f.suggest; this._heard(f);
     if (!call && !document.documentElement.classList.contains('touch')) setTimeout(() => { if (this.open_ === T) this.inp.focus({ preventScroll: true }); }, 60);
     return T;
   }
@@ -66,6 +66,8 @@ export class TalkPanel {
     const w = h('div', 'talkp-line them wait'); w.append(h('b', '', this.name), h('span', '', '…')); w.firstChild.style.color = this.color; this.log.append(w); this.log.scrollTop = this.log.scrollHeight;
     // (what you chose, you say; what you typed is out as soon as it's typed)
     const said = chip && this.lang ? new Promise((ok) => { const s = this.voice.say([[chip.ml, chip.ml, chip.en]], { who: 'you', end: ok, mouth: () => this.game.onFoot.human }); setTimeout(ok, (s.secs || 2) * 1000 + 1500); }) : new Promise((ok) => setTimeout(ok, 350));
+    // (in a shop, to whoever keeps it: what one would like to see. World/Loot.js)
+    const shop = T.ped && this.game.loot?.asked(chip ? chip.en : text, T.ped, chip); if (shop) { await said; if (this.open_ !== T) return; this._heard({ ml: shop.ml, en: shop.en, mood: 'calm', gesture: 'none', told: [], leave: !!shop.o, suggest: shop.o ? [] : this.game.loot.chips(T.ped, []) }); if (shop.o) this.wants = shop.o; return; }
     const [r] = await Promise.all([T.reply(text, chip?.to), said]);
     if (this.open_ === T) this._heard(r);
   }
@@ -80,7 +82,7 @@ export class TalkPanel {
   close() {
     const T = this.open_; if (!T) return; this.open_ = null; this.voice.hush(); this.voice.stop(); this.mic.classList.remove('on'); this.inp.value = ''; this.inp.blur();
     this.el.classList.add('hidden'); this.el.classList.remove('over'); document.documentElement.classList.remove('talking'); this.endT = 0; this.speech = null;
-    if (!T.ped) this.game.save.save(); const on = this.on; this.on = {}; on.close?.(T);
+    if (!T.ped) this.game.save.save(); const on = this.on; this.on = {}; on.close?.(T); if (this.wants) { const o = this.wants; this.wants = null; this.game.loot.bring(o); }
   }
   update(dt) {
     if (!this.open_) return;

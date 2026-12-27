@@ -726,7 +726,7 @@ export class UIManager {
   // (a story begun before it began in Peravoor, or not begun at all: they're waiting up there)
   // what they have at a counter (world/Counter.js): [{ label, sub, off, fn }]
   showCounter(title, sub, items, back) {
-    this.clear(); const { box } = card(this, 'counter', { eyebrow: title, title: sub, cls: 'brief counter' }), all = items.map((o) => { const b = h('button', 'menu-item', `<span>${o.label}</span><small>${o.sub}</small>`); b.type = 'button'; b.disabled = o.off; if (o.off) b.classList.add('off'); b.onclick = () => o.fn(); box.append(b); return b; });
+    this.clear(); const { box } = card(this, 'counter', { eyebrow: title, title: sub, cls: `brief counter${items.length > 6 ? ' many' : ''}` }), all = items.map((o) => { const b = h('button', 'menu-item', `<span>${o.label}</span><small>${o.sub}</small>`); b.type = 'button'; b.disabled = o.off; if (o.off) b.classList.add('off'); b.onclick = () => o.fn(); box.append(b); return b; });
     const no = h('button', 'btn', items.length ? 'Nothing, thank you' : 'Go on'), row = h('div', 'row2'); no.type = 'button'; no.onclick = back; row.append(no); box.append(row); this._menuNav([...all.filter((b) => !b.disabled), no], back);
   }
 

@@ -156,6 +156,11 @@ export class HumanLibrary {
     h.own = typeof which !== 'object';   // (leaves the census with its character; someone made elsewhere, when they do)
     return h;
   }
+  // a plain long-sleeved shirt in a colour and the trousers with it, as one of the street's men wears them (player/Wear.js cuts them to your figure): { meshes, dispose() }
+  shirtFor(hex) {
+    if (!this.wardrobe) return null; const who = person(7, { ...this.place, sex: 'm', age: 30, outfit: { top: hex, bottom: 0x2b3038 } }), h = new Human(null, { person: who, lib: this, shadow: false });
+    h.group.updateMatrixWorld(true); const meshes = h.worn.meshes.filter((o) => o.name === 'Top' || o.name === 'Bottom' || o.name === 'Skirt'); if (!meshes.length) { h.dispose(); return null; } return { meshes, dispose: () => h.dispose() };
+  }
   // a man (drivers, riders, officers)
   createMan(n = 0, opts = {}) { return this.create(n, { ...opts, sex: 'm' }); }
 }
@@ -411,6 +416,7 @@ export class Human {
     for (let i = 0; i < L.length; i++) S[i].copy(L[i].quaternion);
     if (this.person?.age > 58 && !this.shot) this._years(speed, dt); else if (this.cane?.visible) this.cane.visible = false;
     if (this.eyes || this.gest || this.hd || this.lookA || this.lookP) this._manner(dt);
+    if (this.carry) this._carry();
     if (this.mouth || this.jawA) this._mouth(dt);
     this._lids(dt);
     return r;
@@ -545,6 +551,13 @@ export class Human {
       } break;
       default:
     }
+  }
+  // what's in the hands (player/Wear.js): something small in one, anything bigger between both, a stick of a thing down at the side
+  _carry() {
+    const C = this.carry, m = C.mesh, S = (this.person?.height || 1.72) / 1.75; m.visible = !C.off; if (C.off) return;
+    if (C.how === 'two') { const z = 0.17 + C.d / 2 + (C.d < 0.12 ? 0.05 : 0), y = 1.1, w = Math.min(0.3, C.w / 2 + 0.012), up = Math.min(0.06, C.h * 0.2); this._hand('Right', -w, y - up, z, S, 1, 0.1); this._hand('Left', w, y - up, z, S, 1, 0.1); this.grip('Right', 0.35, 'phone'); this.grip('Left', 0.35, 'phone'); m.position.set(-C.cx, (y - C.cy) * S, z * S - C.cz); m.rotation.set(0, 0, 0); return; }
+    if (C.how === 'one') this._hand('Right', -0.12, 1.2, 0.33, S, 1, 0.45); else this._hand('Right', -0.3, 0.96, 0.12, S, 1, 0); this.grip('Right', 1, C.how === 'one' ? 'phone' : 'fist');
+    const W = this.B.RightHand, M = this.B.RightHandMiddle1; wpos(W, _v0); if (M) _v0.lerp(wpos(M, _v1), 0.8); this.group.worldToLocal(_v0); if (C.how === 'one') { m.position.set(_v0.x - C.cx + 0.02, _v0.y - C.cy + C.h * 0.28, _v0.z - C.cz + 0.03); m.rotation.set(0, 0, 0); } else if (C.how === 'cane') { m.position.set(_v0.x, _v0.y + 0.05, _v0.z); m.rotation.set(0, 0, Math.PI); } else { m.position.set(_v0.x, _v0.y - 0.72, _v0.z); m.rotation.set(0, 0, 0); }
   }
   // one hand to a place in character space; `up`: how far the fingers turn upwards; blended k over what the arm was doing
   _hand(side, x, y, z, S, k, up) {

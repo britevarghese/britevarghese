@@ -207,6 +207,12 @@ export const SHOUT = {
   housethief: [['അയ്യോ! വീട്ടിൽ കള്ളൻ!', 'Aiyo! A thief in the house!'], ['ആരാ ഇത്? അത് ഞങ്ങളുടേതാ! അവിടെ വെക്ക്!', 'Who is this? That is ours! Put it down!'], ['കള്ളൻ! നാട്ടുകാരേ, ഓടി വരണേ!', 'Thief! Neighbours, come running!']],
   police: [['ഹലോ, പോലീസ് സ്റ്റേഷനല്ലേ? ഇവിടെ മോഷണം നടന്നു. വേഗം വരണം!', 'Hello, is that the police station? There has been a theft here. Come quickly!'], ['പോലീസാണോ? കള്ളൻ ഇപ്പോ ഇറങ്ങി ഓടി. വേഗം വാ!', 'Police? The thief has just run out. Come fast!']],
   again: [['നീയോ! അന്ന് ഇവിടുന്ന് എടുത്തോണ്ട് ഓടിയത് നീയല്ലേ!', 'You! It was you who ran off with our things that day!']],
+  showme: [['എന്താ കാണിക്കേണ്ടത്?', 'What shall I show you?']],
+  here: [['ഇതാ, ഇട്ടു നോക്കൂ.', 'Here, try it on.'], ['ഇതാ, നോക്കിക്കോളൂ.', 'Here, have a look.']],
+  suits: [['അസ്സലായിട്ടുണ്ട്!', 'It looks splendid on you!'], ['നിങ്ങൾക്ക് നന്നായി ചേരുന്നുണ്ട്.', 'It suits you very well.']],
+  notthat: [['അത് ഇവിടെ ഇല്ലല്ലോ.', "We don't have that here."]],
+  door: [['അതുംകൊണ്ട് എങ്ങോട്ടാ? കാശ് തന്നിട്ട് പോ!', 'Where are you going with that? Pay first!']],
+  unpaid: [['എടാ! കാശ് തന്നിട്ടില്ല! നിൽക്കടാ!', "Hey! You haven't paid! Stop!"], ['കള്ളൻ! അതുംകൊണ്ട് ഓടുന്നു! പിടിക്കൂ!', 'Thief! He is running off with it! Catch him!']],
   nobill: [['ബില്ലില്ലേ? സാരമില്ല. ഞാനൊന്നും ചോദിക്കുന്നില്ല.', 'No bill? Never mind. I ask nothing.']],
   // (the officer clearing a jam, to you, whose car is in the middle of it; and to its driver who's walked off)
   move: [['നിങ്ങളോടാ! ആ വണ്ടി ഒന്ന് മാറ്റിയിട്!', 'You there! Move that car!'], ['വണ്ടി നടുറോഡിലാണോ ഇടുന്നേ? മാറ്റ് മാറ്റ്!', 'Is the middle of the road a place to stop? Move it, move it!']],

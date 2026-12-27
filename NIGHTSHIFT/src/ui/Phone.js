@@ -138,7 +138,7 @@ export class Phone {
   // what you've bought and what you've taken (world/Loot.js): food and medicine to use, the rest to sell in a shop that deals in it
   bag() {
     const g = this.game, L = g.loot, by = new Map(); for (const q of L.bag) { const k = `${q.w}|${q.s}`, e = by.get(k); if (e) e.n++; else by.set(k, { q, n: 1 }); }
-    const well = !g.onFoot?.active ? 'Get out of the car first' : g.onFoot.hp >= 100 ? 'You are well already' : null, items = [...by.values()].map(({ q, n }) => { const w = GOODS[q.w]; return { label: `${w.name}${n > 1 ? ` × ${n}` : ''} · ${w.ml}`, sub: `${formatMoney(w.price)}${q.s ? ' · stolen' : ''}${w.hp ? ` · health +${w.hp}` : ` · sells at ${SOLD[w.trade] || 'a trader\'s'}`}`, color: q.s ? '#ff6a3d' : '#ffb528', off: w.hp ? well : null, fn: () => { if (L.use(q)) this.bag(); } }; });
+    const well = !g.onFoot?.active ? 'Get out of the car first' : g.onFoot.hp >= 100 ? 'You are well already' : null, items = [...by.values()].map(({ q, n }) => { const w = GOODS[q.w]; return { label: `${w.name}${n > 1 ? ` × ${n}` : ''} · ${w.ml}`, sub: `${formatMoney(w.price)}${q.s ? ' · stolen' : ''}${w.hp ? ` · health +${w.hp}` : ` · sells at ${SOLD[w.trade] || 'a trader\'s'} · ${q.on ? (L.wearable(q.w) ? 'on you: take it off' : 'in your hands: put it away') : L.wearable(q.w) ? 'put it on' : 'take it in your hands'}`}`, color: q.s ? '#ff6a3d' : '#ffb528', off: w.hp ? well : null, fn: () => { if (w.hp) { if (L.use(q)) this.bag(); } else { L.toggle(q); this.bag(); } } }; });
     if (!items.length) items.push({ label: 'Nothing in it', sub: 'Buy something in a shop, or take it', off: 'Buy something in a shop, or take it', fn: () => {} }); this._screen(`Bag · ${L.bag.length} of ${HOLDS}`, items, () => this.home());
   }
 

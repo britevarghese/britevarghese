@@ -17,5 +17,7 @@ export const GOODS = {
   globe: G('Globe', 'ഗ്ലോബ്', 700, 'books'), pens: G('Pens', 'പേന', 60, 'books'), schoolbag: G('School bag', 'സ്കൂൾ ബാഗ്', 950, 'books'),
   steelset: G('Steel plates', 'സ്റ്റീൽ പാത്രങ്ങൾ', 1300, 'stores'), pots: G('Cooking pots', 'പാത്രങ്ങൾ', 1600, 'stores'), cooker: G('Pressure cooker', 'പ്രഷർ കുക്കർ', 2200, 'stores'), nila: G('Nilavilakku', 'നിലവിളക്ക്', 5200, 'gold'), samovar: G('Samovar', 'സമാവർ', 8500, 'gold'),
 };
+// how one asks for it over the counter
+export const canISee = (w) => [`${w.ml} ഒന്ന് കാണിക്കാമോ?`, `Can I see the ${w.name.toLowerCase()}?`];
 // where each trade's things are taken back
 export const SOLD = { gold: 'a jeweller\'s', mobile: 'a mobile shop', optic: 'an optician\'s', shoes: 'a shoe shop', cloth: 'a textile shop', hardware: 'a hardware shop', electric: 'an electrical shop', auto: 'an auto spares shop', fancy: 'a fancy store', books: 'a book stall', stores: 'a store', medical: 'the medicals' };
