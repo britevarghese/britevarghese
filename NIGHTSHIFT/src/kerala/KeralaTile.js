@@ -2567,7 +2567,9 @@ export class KeralaTile {
     }
     // (extra: a wider margin; minC: only where that many road ends meet, a real junction rather than one road's
     // two pieces meeting)
+    const RL = this.rails?.runs.length ? this.rails : null;
     const nearJ = this._nearJunction = (e, n, extra = 0, minC = 2) => {
+      if (RL && RL.near(e, n, 3.6, GROUND)) return true;   // (a railway across it: no kerb, drain or wall there)
       const ge = Math.floor(e / 16), gn = Math.floor(n / 16);
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
         const L = JG.get((ge + a) * 1000 + gn + b); if (!L) continue;

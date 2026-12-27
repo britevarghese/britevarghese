@@ -264,7 +264,7 @@ export class Pedestrians {
         }
         p.seg = null; p.cross = null;
         p.stand = { x, z, yaw: sp.kind === 'tea' ? Math.atan2(cx - x, cz - z) : sp.yaw, talk: sp.kind === 'tea' || R() < 0.3, spot: sp.key, kind: sp.kind, way: sp.way };
-        p.x = x; p.z = z; p.yaw = p.stand.yaw;
+        p.x = x; p.z = z; p.yaw = p.stand.yaw; if (sp.y !== undefined) p.gy = sp.y;   // (up on a platform)
         members.push(p);
       }
       // the one whose stall it is, behind the counter: talks with the customers, and stays when others run

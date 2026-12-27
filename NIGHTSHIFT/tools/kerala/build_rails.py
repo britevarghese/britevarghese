@@ -96,7 +96,8 @@ for i, (p, x) in enumerate(zip(P, XY)):
             node[nid] = len(pts)
         idx.append(len(pts)); g = ground(*xs[j]); out = g is None; pts.append(xs[j]); own.append(i)
         # (half a metre of bank at the least, and never under 2.4 m over the sea; over water and in a tunnel the ground doesn't count)
-        Z0.append(max(2.4, (g if g is not None else 5) + 0.6)); W.append(1e-3 if out or p[2] else 1.0)
+        # (the metro on its viaduct, over the streets)
+        Z0.append(max(2.4, (g if g is not None else 5) + (10.6 if p[1] == 2 else 0.6))); W.append(1e-3 if out or (p[2] and p[1] != 2) else 0.4 if p[1] == 2 else 1.0)
     first.append((np.array(idx), q))
 pts = np.array(pts); Z0 = np.array(Z0); W = np.array(W); own = np.array(own); say(len(pts), 'places along them')
 # where roads go under and over them
