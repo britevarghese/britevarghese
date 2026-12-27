@@ -212,6 +212,16 @@ export class Pedestrians {
     }
     return 0;
   }
+  // the queue at each bus stop near by: as many as its buses draw at this hour. Somebody coming by whose way it is stops and waits; the bus takes them (traffic/Buses.js), and others come
+  _queue(focus) {
+    for (const sp of this.layout.standSpots?.(focus.x, focus.z, 130) || []) {
+      if (sp.kind !== 'bus' || !this.groups?.has(sp.key)) continue; let have = 0; for (const p of this.peds) if (p.stand?.spot === sp.key || p.board?.then?.spot === sp.key) have++; if (have >= this.buses.crowd(sp)) continue;
+      let best = null, bd = 34; for (const p of this.peds) { if (!p.seg || p.stand || p.board || p.mate || p.crossing || p.kerb || p.fight || p.flee || p.down || p.hold || p.chat || p.who?.child || p.wasOff > this.manners.t) continue; const d = hyp(p.x - sp.x, p.z - sp.z) - (p.trip?.s?.bus && !p.trip.back ? 25 : 0); if (d < bd) { bd = d; best = p; } } if (!best) continue;
+      const fx = Math.sin(sp.yaw), fz = Math.cos(sp.yaw), onRd = this.layout.onCarriageway; let u = (this.R() - 0.5) * 3.4, w = 0.75 + this.R() * 0.5; let x = sp.x + fz * u + fx * w, z = sp.z - fx * u + fz * w; if (onRd) for (let k = 0; k < 14 && onRd(x, z, 0.2); k++) { x -= fx * 0.3; z -= fz * 0.3; }
+      for (let k = 1; k < 9 && this.peds.some((o) => o !== best && hyp((o.stand?.x ?? o.x) - x, (o.stand?.z ?? o.z) - z) < 0.62); k++) { const s = (k % 2 ? 1 : -1) * k * 0.35; x += fz * s; z -= fx * s; }
+      best.ride = undefined; best.board = { x, z, then: { x, z, yaw: sp.yaw, talk: this.R() < 0.25, spot: sp.key, kind: 'bus' } };
+    }
+  }
   // people standing about: chatting at tea stalls, waiting at bus stops (Kerala's roadside life)
   // (true: there were more to form, left for the next frame)
   _spawnGroups(focus) {
@@ -225,7 +235,7 @@ export class Pedestrians {
       // (not till the ground in front of it is built: the road there isn't known)
       if (this.layout.groundKnown && !this.layout.groundKnown(sp.x, sp.z, 20)) continue;
       if (performance.now() - t0 > 3) return true;
-      const R = this.R, live = this.life?.on ? this.life.at(sp.kind, sp, sp.kind === 'tea' ? 4 : 3) : null, n = live ? live.length : sp.kind === 'tea' ? 2 + Math.floor(R() * 3) : 1 + Math.floor(R() * 3);
+      const R = this.R, live = this.life?.on ? this.life.at(sp.kind, sp, sp.kind === 'tea' ? 4 : this.buses?.ready ? this.buses.crowd(sp) : 3) : null, n = live ? live.length : sp.kind === 'tea' ? 2 + Math.floor(R() * 3) : 1 + Math.floor(R() * 3);
       const members = [];
       // the road side of the stall / the shelter; tea drinkers stand round in a loose ring. Between it and the road,
       // never in it: a tea stall's ring was put 3.6 m out in front of it whatever the room, its drinkers standing
@@ -280,9 +290,17 @@ export class Pedestrians {
   // a bus has stopped at (x, z): the people waiting there get on - at its door, on the kerb side by the front (walking
   // to its middle, half a bus's width out in the road, they stepped out into the carriageway to it)
   busArrived(x, z, car = null) {
+    if (car?.line) return;   // (on a line: those it takes where they're going, traffic/Buses.js)
     let bx = x, bz = z;
     if (car) { const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw), w = car.spec?.w ?? 2.5, l = car.spec?.l ?? 10; bx += fz * (w / 2 + 0.3) + fx * (l / 2 - 1.8); bz += -fx * (w / 2 + 0.3) + fz * (l / 2 - 1.8); }
     for (const p of this.peds) if (p.stand?.kind === 'bus' && hyp(p.x - x, p.z - z) < 14) { p.board = { x: bx, z: bz, door: true }; p.stand = null; }
+  }
+
+  // one of them walks to the bus's door and gets on; somebody gets off there, and goes their way along the road
+  boards(p, door) { p._was = p.stand; p.board = { x: door.x, z: door.z, door: true }; p.stand = null; }
+  alight(door, came, wait = 0) {
+    if (this.peds.length >= this.max + 6) return false; const q = this.layout.pedNear?.(door.x, door.z, 26, 4)?.[0]; if (!q) return false; const p = { t: 0, per: 1, dir: 1, speed: 0, ...this._somebody(came.who || null) }; p.speed = walkSpeed(p.who); const k = 0.5 + wait * 0.35; p.x = door.x + Math.sin(door.yaw) * k; p.z = door.z + Math.cos(door.yaw) * k; p.yaw = door.yaw;
+    p.wasOff = this.manners.t + 90; if (came.trip) p.trip = came.trip; p.board = { path: [{ x: door.x + Math.sin(door.yaw) * (1.2 + wait * 0.5), z: door.z + Math.cos(door.yaw) * (1.2 + wait * 0.5) }, { x: q.x, z: q.z }], seg: q.g }; this.peds.push(p); if (came.trip && this.life?.on) this.life.arrived(p, came.trip); return true;
   }
 
   // a rider knocked off a two-wheeler: a person thrown from the seat with the bike's speed, tumbling to the road
@@ -412,7 +430,7 @@ export class Pedestrians {
       // the nearest first, back for the rest next frame: a town's dozen tea stalls and bus stops all at once, as it
       // came into range, was up to 90 ms)
       if (this.groups) for (const [k, g] of this.groups) if (hyp(g.x - focus.x, g.z - focus.z) > 200) this.groups.delete(k);
-      this._grpT = this._spawnGroups(focus) ? 0 : 1.5;
+      this._grpT = this._spawnGroups(focus) ? 0 : 1.5; if (this.buses?.ready) this._queue(focus);
     }
     this.manners.update(dt);
     let nu = 0;

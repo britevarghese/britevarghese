@@ -750,6 +750,7 @@ export class OnFoot {
 
   update(dt, input) {
     if (this.boat) { this.boat.ride(dt, input); return; } // aboard a boat (kerala/BoatRide.js)
+    if (this.onBus) return;                               // on a bus (traffic/Buses.js)
     if (this.inter.busy) { this.inter.update(dt, input); return; }
     if (this.seq) { this._updateSeq(dt, input); return; }
     if (this.climb) { this._updateClimb(dt); return; }
@@ -865,7 +866,9 @@ export class OnFoot {
   }
 
   // third-person camera: mouse / right stick orbit, eases in behind while walking
+  ride(on) { this.onBus = on; this.body.group.visible = !on; if (!on) { this.camPos.set(this.state.x - Math.sin(this.camYaw) * 3, this.state.y + 2, this.state.z - Math.cos(this.camYaw) * 3); } }
   updateCamera(dt, input, cam) {
+    if (this.onBus && this.game.buses?.carry(dt, input, cam)) return;
     const s = this.state, ic = input.controls;
     if (ic.mouseLook || Math.abs(ic.lookX) > 0.01 || Math.abs(ic.lookY) > 0.01) {
       this.camYaw -= ic.lookX * (ic.mouseLook ? 1 : dt * 3);

@@ -15,6 +15,7 @@ import * as TX from '../renderer/Textures.js';
 import { KERALA_FACADE, KERALA_SHOP, waterNormal } from '../renderer/Textures.js';
 import { keralaRoadMaterial, addSurfaceGrain } from '../renderer/Materials.js';
 import { KeralaLaneGraph } from './KeralaLanes.js';
+import { loadBuses } from '../traffic/Buses.js';
 import { KeralaRouter } from './KeralaRouter.js';
 import { KeralaTrees } from './KeralaTrees.js';
 import { KeralaTea } from './KeralaTea.js';
@@ -159,7 +160,7 @@ export class KeralaWorld {
 
   async loadIndex() {
     if (this.index) return this.index;
-    this.index = await (await fetch(BASE + 'index.json')).json();
+    const [r] = await Promise.all([fetch(BASE + 'index.json'), loadBuses(BASE)]); this.index = await r.json();   // (and the bus stops, before the first lanes are laid: they go on them)
     this.tileSet = new Map(this.index.tiles.map((t) => [`${t[0]},${t[1]}`, t]));
     return this.index;
   }
@@ -881,7 +882,7 @@ export class KeralaWorld {
     for (const t of this.tiles.values()) {
       if (Math.abs(-(t.E0 + TILE / 2) - x) > TILE / 2 + r || Math.abs(t.N0 + TILE / 2 - z) > TILE / 2 + r) continue;
       for (const b of t.teaShops || []) if (hyp(b.x - x, b.z - z) < r) out.push({ kind: 'tea', ...b, key: `t${Math.round(b.x)},${Math.round(b.z)}` });
-      for (const b of t.busStops || []) if (hyp(b.x - x, b.z - z) < r) out.push({ kind: 'bus', x: b.x, z: b.z, yaw: b.yaw, key: `b${Math.round(b.x)},${Math.round(b.z)}` });
+      for (const b of t.busStops || []) if (hyp(b.x - x, b.z - z) < r) out.push({ kind: 'bus', x: b.x, z: b.z, yaw: b.yaw, name: b.name, id: b.id, key: `b${Math.round(b.x)},${Math.round(b.z)}` });
     }
     return out;
   }

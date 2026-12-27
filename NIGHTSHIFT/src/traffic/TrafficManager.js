@@ -138,7 +138,7 @@ export class TrafficManager {
     let total = 0;
     const kl = !!this.world.kerala;
     const big = lane.edge.cls !== undefined ? lane.edge.cls <= 4 : lane.edge.type.lanes > 1;
-    const types = Object.entries(TYPE_SPECS).filter(([t, s]) => !!s.kl === kl && (!s.bigRoads || big) && (!(s.needs || s.kl) || this.renderer?.types?.[t]));
+    const types = Object.entries(TYPE_SPECS).filter(([t, s]) => !!s.kl === kl && !(s.bus && this.buses) && (!s.bigRoads || big) && (!(s.needs || s.kl) || this.renderer?.types?.[t]));
     for (const [, s] of types) total += s.weight;
     // (while the models are still coming in: not the whole street full of the one or two that are here, the rest later)
     const all = kl ? KL_WEIGHT : total;
@@ -181,6 +181,12 @@ export class TrafficManager {
     return null;
   }
 
+  // a bus on its line (Buses.js), put on its lane; null: no room there
+  addBus(type, lane, s, kind) {
+    if (!this.renderer?.types?.[type]) return null; lane.sample(s, tmp); const x = tmp.x, z = tmp.z; if (this.cars.some((c) => Math.abs(c.x - x) < 11 && Math.abs(c.z - z) < 11) || (this.dyn || EMPTY).some((v) => hyp(v.physics.s.x - x, v.physics.s.z - z) < 25)) return null;
+    const c = this._own(new TrafficCar(this.nextId++, type, 0xffffff), x, z), P = TYPE_SPECS.pvtbus.colors; if (type !== 'ksrtc') c.color.setHex(kind === 'town' ? P[4 + (c.id & 1)] : kind === 'limited' ? P[6 + (c.id & 1)] : P[c.id & 3]);
+    c.path = lane; c.s = s; c.v = lane.speed * 0.6; lane.cars.push(c); this._place(c); this.cars.push(c); return c;
+  }
   // what makes it this one and no other: a colour that no other of its kind near by has (as far as there are any left), a
   // little more or less faded and dusty than the next, and a number nobody else has
   _own(car, x, z) {
@@ -372,6 +378,7 @@ export class TrafficManager {
       for (let _u2 = 0; _u2 < foci.length; _u2++) { const f = foci[_u2]; dm = Math.min(dm, hyp(c.x - f.x, c.z - f.z)); }
       // cars left well behind are recycled so the budget stays around (and ahead of) the player
       const behind = forward && dm === d && d > 150 && ((c.x - focus.x) * forward.x + (c.z - focus.z) * forward.z) / d < -0.4 && onRoad >= max * 0.8;
+      if (c.keep) { c.stuckT = 0; continue; }   // (you're on it)
       if (c.incident) continue; // an accident scene stays until it is cleared
       // gridlock relief: a car stuck for a long while out of the player's sight quietly goes (another spawns)
       // (and one stuck longer still, behind the camera or well off to its side even if near: queued for minutes
@@ -379,7 +386,8 @@ export class TrafficManager {
       if (c.state === 'drive') { c.stuckT = c.v < 0.3 && !c.dwell ? (c.stuckT || 0) + dt : 0;
         // (a parked one that has held somebody up for a while: its driver comes out and moves it)
         if (c.stuckT > 16 && c.whyCar?.state === 'parked') { const o = c.whyCar; o.state = 'drive'; o.parked = false; o.v = 0; o.stuckT = 0; o.latT = 0; c.stuckT = 0; }
-        if ((c.stuckT > 25 && dm > 45 && !this._inView(c)) || (c.stuckT > 40 && this._behindCam(c)) || (c.jamOff && !this._inView(c))) { this.remove(c); continue; } }
+        if ((c.stuckT > 25 && dm > 45 && !this._inView(c)) || (c.stuckT > 40 && this._behindCam(c)) || (c.jamOff && !this._inView(c))) { if (!c.line || c.jamOff || c.stuckT > 60) { this.remove(c); continue; } } }
+      if (c.line && c.state === 'drive' && !c.path?.dead) { if (dm > 350) this.remove(c); continue; }   // (a bus is where its timetable has it, whoever else there's room for)
       if (c.path?.dead || dm > 310 || behind || (c.state === 'wreck' && dm > 120) || (onRoad > max + 4 && dm > 200) || (onRoad > max + 2 && dm > 110 && c.state === 'drive' && !this._inView(c))) this.remove(c);  // (the roads empty out as night falls)
     }
     // sort occupancy
@@ -929,6 +937,7 @@ export class TrafficManager {
     const opts = path.next;
     if (!opts.length) return null;
     if (opts.length === 1) return opts[0];
+    if (c?.line && this.buses) return this.buses.choose(c, path, opts);
     const R = this.R, D = c?.dest;
     const endOf = (o) => { const q = (o.to || o).pts; return q[q.length - 1]; };
     const d0 = D ? hyp(path.pts[path.pts.length - 1][0] - D.x, path.pts[path.pts.length - 1][1] - D.z) : 0;
@@ -1243,17 +1252,18 @@ export class TrafficManager {
     }
     c.honk -= dt;
     // --- buses call at the stops on their lane; autos pull over now and then in town ---
-    if (c.spec.bus && path.stops && c.lastStop !== path) {
-      for (let _i8 = 0; _i8 < path.stops.length; _i8++) { const st = path.stops[_i8];
+    const call = c.line ? this.buses?.stopOn(c, path) : null;
+    if (call) {
+      for (let _i8 = 0; _i8 < 1; _i8++) { const st = call.at;
         const d = st - c.s;
-        if (d < -1 || d > 80) continue;
+        if (d < -3 || d > 80) continue;
         // (not one that something's already standing at: a KSRTC bus pulled in at a stop onto the private bus there,
         // out round it as round a parked car and back in to the kerb into it, and stood in it. By it, and on)
         // (nor a car parked there: a private bus pulled in onto a Scorpio. And its pull to the kerb let go, or it
         // can't swing out round what's there)
         if (path.cars.some((o) => o !== c && (o.pulled || o.state === 'parked') && Math.abs(o.s - st) < (o.spec.l + c.spec.l) / 2 + 1)) { if (c.latT < 0) c.latT = 0; continue; }
         if (d + 2 < gap) { gap = Math.max(0.1, d + 2); leadV = 0; c.why = 'busstop'; c.whyCar = null; c.latT = -Math.min(1.1, kerbRoom(path)); }
-        if (d < 3.2 && c.v < 1.2) { c.dwell = 8 + this.R() * 10; c.pulled = true; c.lastStop = path; bus.emit('traffic:busStop', { car: c, x: c.x, z: c.z }); }
+        if (d < 3.2 && c.v < 2.8) { c.pulled = true; c.lastStop = path; c.dwell = this.buses.arrived(c, call.j); bus.emit('traffic:busStop', { car: c, x: c.x, z: c.z, stop: call.id }); }
       }
     }
     // arrived (within 70 m of where it was going, on a street it can stop in): pull in to the kerb, and once the
@@ -1417,8 +1427,9 @@ export class TrafficManager {
     c.brake = acc < -0.8 || c.v < 0.3 ? 1 : 0;
     // --- lane changes on multi-lane edges ---
     c.laneChangeCD -= dt;
-    if (path.kind === 'lane' && path.siblings?.length && c.laneChangeCD < 0 && gap < 25 && leadV < c.v * 0.9 + 1 && path.length - c.s > 40 && c.s > 10) {
-      const target = path.siblings[Math.floor(this.R() * path.siblings.length)];
+    const wantL = c.line && this.buses && path.kind === 'lane' && path.siblings?.length && c.laneChangeCD < 0 && path.length - c.s > 14 && c.s > 4 ? this.buses.lane(c, path) : null;   // (a bus: where its line goes on, or for its stop)
+    if (wantL || (!c.line && path.kind === 'lane' && path.siblings?.length && c.laneChangeCD < 0 && gap < 25 && leadV < c.v * 0.9 + 1 && path.length - c.s > 40 && c.s > 10)) {
+      const target = wantL || path.siblings[Math.floor(this.R() * path.siblings.length)];
       // (the place on it right beside: by its share of the length, on a bend it came out up to 1.8 m ahead or behind)
       path.sample(c.s, tmp); let ns = c.s * target.length / path.length; { const x = tmp.x - tmp.dz * c.lat, z = tmp.z + tmp.dx * c.lat; for (let k = 0; k < 3; k++) { target.sample(ns, tmp); ns = clamp(ns + clamp((x - tmp.x) * tmp.dx + (z - tmp.z) * tmp.dz, -6, 6), 0, target.length); } }
       const free = !target.cars.some((o) => Math.abs(o.s - ns) < 16);
@@ -1429,8 +1440,8 @@ export class TrafficManager {
         c.lat = (ox - tmp.x) * rx + (oz - tmp.z) * rz + c.lat;
         const i = path.cars.indexOf(c); if (i >= 0) path.cars.splice(i, 1);
         c.path = target; c.s = ns; target.cars.push(c); c.next = null; c.trail = null;
-        c.laneChangeCD = 6 + this.R() * 8;
-      } else c.laneChangeCD = 1.5;
+        c.laneChangeCD = wantL ? 2 : 6 + this.R() * 8;
+      } else c.laneChangeCD = wantL ? 0.6 : 1.5;
     }
     // (across the lane only as it rolls: standing in a queue, cars slid sideways into one another)
     { const to = lerp(c.lat, c.latT || 0, 1 - Math.exp(-dt * (c.spec.bike ? 3 : 1.3))), most = c.v * dt * (c.spec.bike ? 0.8 : 0.36); c.lat += clamp(to - c.lat, -most, most); if (c.skew) c.skew = Math.abs(c.skew) < 0.01 ? 0 : c.skew * Math.exp(-dt * c.v * 0.3); }

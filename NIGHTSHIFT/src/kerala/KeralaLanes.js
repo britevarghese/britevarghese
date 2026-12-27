@@ -2,6 +2,7 @@
 // interface as LaneGraph so TrafficManager drives on them unchanged. India keeps LEFT: each direction's lanes
 // sit to the left of the centre line. Lanes join where roads meet (OSM way ends, and tile seams, which share
 // exact coordinates); a road that just ends gets a U-turn. Lanes come and go with their tiles.
+import { stopsOfTile } from '../traffic/Buses.js';
 import { Path } from '../traffic/LaneGraph.js';
 import { TILE, ROAD_HALF } from './KeralaTile.js';
 // (not Math.hypot: its result is a new boxed number every call - a lane at a time, a thousand lanes a look)
@@ -377,21 +378,17 @@ export class KeralaLaneGraph {
     }
     unoverlap(mine);
     if (due()) yield 'world:lanes+';
-    // bus stops: on the kerb lane of town roads, about one in five road pieces (both directions, as in Kerala)
+    // bus stops: the real ones (traffic/Buses.js), each on the kerb lane by it, and one across the road for the buses the other way
+    // (most are mapped once, on one side). { x, z, yaw, lane, s, id, name }
     t.busStops = [];
-    const tmpS = {};
-    for (const l of mine) {
-      if (l.laneIndex !== 0 || l.edge.cls > 4 || l.edge.cls < 1 || l.length < 70) continue;
-      l.sample(l.length * 0.55, tmpS);
-      const h = Math.abs(Math.round(tmpS.x * 0.37) * 73856093 ^ Math.round(tmpS.z * 0.37) * 19349663) % 100;
-      if (h > 22) continue;
-      const cl = t.classAt?.(-tmpS.x - t.E0, tmpS.z - t.N0);
-      if (cl === 1 || cl === 3 || cl >= 20) continue; // not out in the paddy, the forest or on water
-      const s0 = l.length * 0.55;
-      l.stops = [s0];
-      // the shelter: on the kerb side (left of travel), facing the road
-      const ox = tmpS.dz, oz = -tmpS.dx;  // left of travel
-      t.busStops.push({ x: tmpS.x + ox * 3.4, z: tmpS.z + oz * 3.4, yaw: Math.atan2(-ox, -oz), lane: l, s: s0 });
+    const tmpS = {}, K = mine.filter((l) => l.laneIndex === 0 && l.edge.cls >= 1 && l.edge.cls <= 7 && l.length > 30);
+    for (const q of stopsOfTile(Math.round(t.E0 / 2000), Math.round(t.N0 / 2000))) {
+      const near = []; for (const l of K) { const b = l._bb ||= box(l); if (q.x < b[0] - 40 || q.x > b[1] + 40 || q.z < b[2] - 40 || q.z > b[3] + 40) continue; let bd = 34, bs = -1, dx = 0, dz = 0, left = 0; for (let s0 = 8; s0 < l.length - 6; s0 += 4) { l.sample(s0, tmpS); const d = hyp(tmpS.x - q.x, tmpS.z - q.z); if (d < bd) { bd = d; bs = s0; dx = tmpS.dx; dz = tmpS.dz; left = (q.x - tmpS.x) * dz - (q.z - tmpS.z) * dx; } } if (bs >= 0) near.push({ l, d: bd + (left < 0 ? 4 : 0) + l.edge.cls * 1.5, s: bs, dx, dz }); }
+      near.sort((a, b) => a.d - b.d); const A = near[0]; if (!A) continue; const B = near.find((n) => n !== A && n.dx * A.dx + n.dz * A.dz < -0.8 && n.d < A.d + 16);
+      for (const n of [A, B]) {
+        if (!n) continue; const l = n.l; if (l.stops?.some((s0) => Math.abs(s0 - n.s) < 60)) continue; (l.stops ||= []).push(n.s); (l.stopIds ||= []).push(q.id); l.sample(n.s, tmpS); const ox = tmpS.dz, oz = -tmpS.dx;   // (left of travel)
+        t.busStops.push({ x: tmpS.x + ox * 3.4, z: tmpS.z + oz * 3.4, yaw: Math.atan2(-ox, -oz), lane: l, s: n.s, id: q.id, name: q.name });
+      }
     }
     if (due()) yield 'world:lanes+';
     // tea stalls (chaya kada) by town and village roads, set back on the verge
@@ -570,3 +567,4 @@ export class KeralaLaneGraph {
     return best;
   }
 }
+function box(l) { const b = [1e9, -1e9, 1e9, -1e9]; for (const [x, z] of l.pts) { b[0] = Math.min(b[0], x); b[1] = Math.max(b[1], x); b[2] = Math.min(b[2], z); b[3] = Math.max(b[3], z); } return b; }

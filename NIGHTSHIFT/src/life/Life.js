@@ -113,7 +113,7 @@ export class Life {
   // who's at this stall or stop now: up to n of them. (Those whose day has them there; a stall's own keeper)
   at(kind, spot, n) {
     const L = []; for (const T of this.out) { if (L.length >= n) break; if (this.about.has(T.p.id) || T.p.role === 'child') continue; const tea = kind === 'tea' ? ['tea', 'teabreak'].includes(T.do) : !!T.s.bus && !T.back || T.do === 'tocollege'; if (tea && T.to.spot && hyp(T.to.x - spot.x, T.to.z - spot.z) < 260) L.push(T); }
-    while (L.length < Math.min(n, kind === 'bus' ? 1 : 0) && this.hour > 6 && this.hour < 20.5) { const F = this.visitor(Math.floor(Math.random() * 420)), p = F.people.find((q) => q.age > 18 && !this.about.has(q.id)); if (!p) break; L.push({ p, do: 'errand', s: { do: 'errand' }, from: spot, to: spot, away: true }); } return L;
+    while (L.length < (kind === 'bus' ? n : 0) && this.hour > 6 && this.hour < 20.5) { const F = this.visitor(Math.floor(Math.random() * 420)), p = F.people.find((q) => q.age > 18 && !this.about.has(q.id)); if (!p) break; L.push({ p, do: 'errand', s: { do: 'errand' }, from: spot, to: spot, away: true }); /* (a family often goes together) */ const q = L.length < n && Math.random() < 0.35 && F.people.find((o) => o !== p && o.age > 18 && !this.about.has(o.id)); if (q) L.push({ p: q, do: 'errand', s: { do: 'errand' }, from: spot, to: spot, away: true }); } return L;
   }
   // (open from six to nine)
   open() { return this.hour > 6.1 && this.hour < 21; }

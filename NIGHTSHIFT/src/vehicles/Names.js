@@ -9,7 +9,7 @@ const AUTO = ['Amma', 'അമ്മ', 'Ponnu', 'Devika', 'Safa', 'Chithira', '�
 const BUS = ['Sagara', 'Kadathanadan', 'Malabar Queen', 'Sree Lakshmi', 'Asian', 'Thejas', 'Royal Star', 'Parvathy', 'Kingfisher', 'Al Noor', 'St. Thomas', 'Monsoon'];
 const LORRY = ['Sree Bhadra', 'Good Luck', 'King of Road', 'Annapoorna', 'Al Madeena', 'Holy Family', 'Bharath', 'Kaveri', 'Sea Queen', 'Three Brothers'];
 const BACK = ['Sound Horn', 'Horn Please', 'Keep Distance', 'Stop · Go Slow'];
-const TO = ['KANNUR', 'THALASSERY', 'PAYYANUR', 'IRITTY', 'TALIPARAMBA', 'MATTANNUR', 'KOZHIKODE', 'KASARAGOD'];
+const TO = Array(10).fill('');   // (boards written as they're needed: where that bus is going, boardFor)
 const ALL = [...AUTO, ...BUS, ...LORRY, ...BACK, ...TO], at = { auto: 0, bus: AUTO.length, lorry: AUTO.length + BUS.length, back: AUTO.length + BUS.length + LORRY.length, to: AUTO.length + BUS.length + LORRY.length + BACK.length };
 
 // where they go: [what, width, height, x, y, z, lean] in the vehicle's own space, in front (f) and behind (r)
@@ -25,7 +25,13 @@ const LIST = { auto: ['auto', AUTO.length], minitruck: ['auto', AUTO.length], pv
 export const nameRange = (type) => { const L = LIST[type]; return L ? [at[L[0]], L[1]] : null; };
 export const nameFor = (type, seed) => { const R = nameRange(type); return R ? R[0] + (((Math.imul((seed | 0) + 3, 2246822519) >>> 9) & 0xffff) % R[1]) : -1; };
 // the strip of a part: its name, or by the name what the other boards say
-const strip = (what, i) => (what === 'name' ? i : what === 'back' ? at.back + (i % BACK.length) : i >= at.to ? i : at.to + (i * 5 + 3) % TO.length);
+const strip = (what, i, c) => (what === 'name' ? i : what === 'back' ? at.back + (i % BACK.length) : c?.board ?? (i >= at.to ? i : at.to));
+// the board for a place: written on one of the strips kept for it, the one longest not asked for (or already there)
+const said = new Map(); let turn = 0;
+export function boardFor(text) {
+  const t = text.toUpperCase().slice(0, 18); let q = said.get(t); if (q) { q.t = ++turn; return q.i; } let i = at.to + said.size; if (said.size >= TO.length) { let old = null, k = null; for (const [n, w] of said) if (!old || w.t < old.t) { old = w; k = n; } i = old.i; said.delete(k); }
+  said.set(t, { i, t: ++turn }); const tx = texture(), g = tx.image.getContext('2d'), x = (i & 1) * SW, y = (i >> 1) * SH, [bg, fg] = [['#f3c81c', '#121212'], ['#f4f2ea', '#b01018']][i & 1]; g.save(); g.fillStyle = bg; g.fillRect(x, y, SW, SH); g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 50px Arial, sans-serif'; g.fillText(t, x + SW / 2, y + SH / 2 + 2, SW - 30); g.restore(); tx.needsUpdate = true; return i;
+}
 
 let _tex = null;
 function texture() {
@@ -72,11 +78,11 @@ export class TrafficNames {
   begin() { this.n = 0; }
   // c: the vehicle; M: its matrix; along: how far ahead of its middle the camera is
   add(c, M, along) {
-    const F = this.fits[c.type]; if (!F || c.parked && c.type === 'ksrtc') return;
+    const F = this.fits[c.type]; if (!F || c.type === 'ksrtc' && (c.parked || c.board == null)) return;
     const i = (c.name ??= nameFor(c.type, c.id)); if (i < 0) return;
     for (const [q, P] of F[along > 0 ? 0 : 1]) {
       if (this.n >= this.cap) return;
-      const r = rect(strip(q[0], i), q[1], q[2], this._r), A = this.rects.array, o = this.n * 4; A[o] = r[0]; A[o + 1] = r[1]; A[o + 2] = r[2]; A[o + 3] = r[3];
+      if (q[0] === 'to' && c.board == null) continue; const r = rect(strip(q[0], i, c), q[1], q[2], this._r), A = this.rects.array, o = this.n * 4; A[o] = r[0]; A[o + 1] = r[1]; A[o + 2] = r[2]; A[o + 3] = r[3];
       this.mesh.setMatrixAt(this.n++, _w.multiplyMatrices(M, P));
     }
   }
