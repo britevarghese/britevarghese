@@ -2987,6 +2987,8 @@ export class KeralaTile {
           quad(K, V(A, P.y - 0.95), V(A, ta), V(B, tb), V(B, P.y - 0.95), [0.2, 0.18, 0.15], stone);
           quad(K, V(B, P.y - 0.95), V(B, tb), V(A, ta), V(A, P.y - 0.95), [0.2, 0.18, 0.15], stone);
           quad(K, V(A, ta), V(A, ta + 0.04), V(B, tb + 0.04), V(B, tb), cope);
+          // (and behind it a strip of the bank just under the ground: the ground is cut open to two metres exactly, the wall stands where the map has it, and one saw the sky between the two)
+          { const d = this.canalBedAt(mid[0] + ux * 0.7, mid[1] + uz * 0.7) > -1e8 ? -1 : 1, o = (Q, w) => [Q[0] + ux * d * w, Q[1] + uz * d * w], A1 = o(A, 0.42), B1 = o(B, 0.42), A2 = o(A, 3), B2 = o(B, 3), ya = this.heightAt(...A2) - 0.03, yb = this.heightAt(...B2) - 0.03, bank = [0.105, 0.135, 0.05]; for (const [p, q2, r2, s2, c] of [[V(A, ta + 0.04), V(A1, ta + 0.04), V(B1, tb + 0.04), V(B, tb + 0.04), cope], [V(A1, ta - 0.05), V(A2, ya), V(B2, yb), V(B1, tb - 0.05), bank]]) { quad(K, p, q2, r2, s2, c); quad(K, s2, r2, q2, p, c); } }
         }
       }
       // the bed: the outline triangulated, 0.9 m under the water

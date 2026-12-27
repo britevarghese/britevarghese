@@ -1467,6 +1467,9 @@ export class TrafficManager {
     }
     // (across the lane only as it rolls: standing in a queue, cars slid sideways into one another)
     { let to = lerp(c.lat, c.latT || 0, 1 - Math.exp(-dt * (c.spec.bike ? 3 : 1.3)));
+      // (keeps left for whoever comes the other way close by, as far as the road lets it)
+      let lim = Infinity; if (c.lat > -0.5) for (let k = 0; k < this.cars.length; k++) { const o = this.cars[k]; if (o === c || o.path === path || o.state !== 'drive') continue; const dx = o.x - c.x, dz = o.z - c.z; if (dx > 22 || dx < -22 || dz > 22 || dz < -22) continue; const ah = dx * fx + dz * fz, sd = -dx * fz + dz * fx; if (ah < -(o.spec.l + c.spec.l) / 2 || ah > 5 + (c.v + o.v) * 1.1 || sd < 0.3 || sd > 5) continue; if (Math.sin(o.yaw) * fx + Math.cos(o.yaw) * fz > -0.9 || Math.abs((o.y || 0) - (c.y || 0)) > 2) continue; lim = Math.min(lim, c.lat + sd - (o.spec.w + c.spec.w) / 2 - 0.2); }
+      if (lim < c.lat || lim < to) to = Math.min(to, lerp(c.lat, Math.max(lim, bike ? -0.9 : -kerbRoom(path)), 1 - Math.exp(-dt * 3.5)));
       // (a look over the shoulder first: not into whoever's alongside)
       if (Math.abs(to - c.lat) > 1e-4) for (let k = 0; k < path.cars.length; k++) { const o = path.cars[k]; if (o === c || Math.abs(o.s - c.s) > (o.spec.l + c.spec.l) / 2 + 0.4) continue; const ol = o.lat ?? 0, need = (o.spec.w + c.spec.w) / 2 + 0.15; if (ol > c.lat) to = Math.min(to, Math.max(c.lat, ol - need)); else to = Math.max(to, Math.min(c.lat, ol + need)); }
       const most = c.v * dt * (c.spec.bike ? 0.8 : 0.36); c.lat += clamp(to - c.lat, -most, most); if (c.skew) c.skew = Math.abs(c.skew) < 0.01 ? 0 : c.skew * Math.exp(-dt * c.v * 0.3); }

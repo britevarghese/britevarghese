@@ -145,7 +145,7 @@ export class KeralaWorld {
       offRoad: (x, z) => W.offRoad(x, z),
       pedSegment: (focus, R) => W.pedSegment(focus, R), pedNear: (x, z, most, n) => W.pedNear(x, z, most, n),
       standSpots: (x, z, r) => W.standSpots(x, z, r),
-      playGrounds: (x, z, r) => { const L = []; for (const t of W.tiles.values()) if (t.ready && t.gro) for (const g of t.gro.all) { const d = hyp(g.x - x, g.z - z); if (g.ready && d < r + Math.max(g.hl, g.hw)) L.push([d, g]); } return L.sort((a, b) => a[0] - b[0]).map((e) => e[1]); }, floodlights: (on) => { const l = W.M?.grounds?.lamp; if (l) l.emissiveIntensity = on ? 5 : 0; },
+      playGrounds: (x, z, r) => { const L = []; for (const t of W.tiles.values()) if (t.ready && t.gro) for (const g of t.gro.all) { const d = hyp(g.x - x, g.z - z); if (g.ready && d < r + Math.max(g.hl, g.hw)) L.push([d, g]); } return L.sort((a, b) => a[0] - b[0]).map((e) => e[1]); }, floodlights: (on, dark = 0) => { const m = W.M?.grounds; if (m) { m.lamp.emissiveIntensity = on ? 5 : 0; m.lit.color.setScalar(on ? 1 + dark * 5 : 1); } },
       netMap: () => W.M?.grounds?.net.map, ghats: (x, z, r) => { const L = []; for (const t of W.tiles.values()) if (t.ready && t.riv) for (const o of t.riv.all) if (hyp(o.x - x, o.z - z) < r) L.push(o); return L.sort((a, b) => hyp(a.x - x, a.z - z) - hyp(b.x - x, b.z - z)); },
       prayPlaces: (x, z, r) => { const L = []; for (const t of W.tiles.values()) if (t.ready && t.wor) for (const o of t.wor.all) { const d = hyp(o.x - x, o.z - z); if (d < r + Math.max(o.W, o.D) / 2) L.push([d, o]); } return L.sort((a, b) => a[0] - b[0]).map((e) => e[1]); },
       onCarriageway: (x, z, m) => W.onCarriageway(x, z, m),
@@ -614,6 +614,7 @@ export class KeralaWorld {
       const rs = t.roadSurface(e, n, y), ed = t._rsStrip ? -Infinity : this._edgeRoadY(t, x, z, y, e, n);
       h = Math.max(h, ed > -Infinity ? ed : rs); if (t.rails?.runs.length) { const b = t.rails.bedAt(e, n, y); if (b > h) h = b; }
     }
+    if (t?.gro?.all.length) { const f = t.gro.floorAt(x, z); if (f > h && f - h < 1.75 && !t.onRoad(e, n, 0.3, -1, 9)) h = f; }   // (a court or a pitch: level, whatever the land does)
     { const f = fieldY(x, z); if (f > h && f - h < 0.22) h = f; }   // (an airport's tarmac and grass)
     if (this.trains?.st.size) { const f = this.trains.floorAt(x, z, y); if (f > h) h = f; }   // (a station's platforms, its bridge)
     this._lastH = h;
@@ -634,7 +635,7 @@ export class KeralaWorld {
       // (the smallest lanes too, a carriageway to nobody else: people sank a foot into them)
       if (p > h || this.onCarriageway(x, z, 0.05) || t.onRoad(e, n, 0.05, -1, 9)) h = Math.max(h, p); else { const g = Math.max(t.heightAt(e, n), p); if (h - g < 0.45) h = g; }   // (more than that: a bridge's edge, a bank)
     }
-    if (t.riv?.fl.length) h = Math.max(h, t.riv.floorAt(x, z, y));
+    if (t.riv?.fl.length) { const f = t.riv.floorAt(x, z, y); if (f > -1e8) h = t.riv.over ? f : Math.max(h, f); }
     if (t.wor?.fl.length) h = Math.max(h, t.wor.floorAt(x, z, y));   // (a church's floor, a temple's court, their steps)
     return t._porch ? Math.max(h, porchY(t, e, n, y)) : h;
   }
