@@ -6,6 +6,7 @@
 // so a tile's group sits at (x = -E0, z = N0) and its local vertices are (x = -e, z = n). Every mesh stays in
 // local coordinates (small floats) wherever the tile is in the state.
 import { TileRails } from '../rail/Rails.js';
+import { levelField, ownBuilding } from '../air/Field.js';
 import { placesOf, addEntrance } from './Places.js';
 import { opens } from '../world/Doorway.js';
 import { addShops, ONE, TWO } from './ShopSigns.js';
@@ -397,6 +398,7 @@ export class KeralaTile {
     const hq = typeof data.h === 'string' ? b64ToInt16(data.h) : data.h;
     this.h = new Float32Array(GRID * GRID);
     for (let i = 0; i < hq.length; i++) this.h[i] = hq[i] / 4;
+    levelField(this, this.h, GRID);   // (an airport's flat ground, made after the survey: air/Field.js)
     // (the graded surface, a bridge's deck and the strip as drawn come later in the build: there from the start, empty,
     // so a road keeps one shape - each added later gave the roads new shapes as a tile was built, and the lookups the
     // build leans on, onRoad first, were thrown out of their fast code again and again)
@@ -1133,7 +1135,7 @@ export class KeralaTile {
   _refine(N) {
     const S = TILE / (N - 1);
     this.h0r = this.h0 ? _resample(this.h0, N) : null;
-    this.h = _resample(this.h, N); this.gn = N; this.gs = S;
+    this.h = _resample(this.h, N); this.gn = N; this.gs = S; if (levelField(this, this.h, N) && this.h0r) levelField(this, this.h0r, N);
   }
 
   // Roads are built into the hillside as real ones are: along each road the ground takes a smoothed profile of
@@ -3915,7 +3917,7 @@ export class KeralaTile {
       pre.push({ ring, area: Math.abs(a) / 2, ce: ce / (ring.length || 1), cn: cn / (ring.length || 1) });
     }
     const inside = (R, e, n) => { let c = false; for (let i = 0, j = R.length - 1; i < R.length; j = i++) { const [xi, yi] = R[i], [xj, yj] = R[j]; if ((yi > n) !== (yj > n) && e < ((xj - xi) * (n - yi)) / (yj - yi) + xi) c = !c; } return c; };
-    const BG = new Map(), hidden = new Uint8Array(N);
+    const BG = new Map(), hidden = new Uint8Array(N); for (let bi = 0; bi < N; bi++) if (ownBuilding(-(this.E0 + pre[bi].ce), this.N0 + pre[bi].cn)) hidden[bi] = 1;   // (an airport's terminal, hangars and tower: its own)
     // (a house at a time in a plain function: the build's generator, which stops and starts again hundreds of times a
     // tile, seldom gets to run as the browser's fast code, and every sum in it is a new number on the heap)
     // how far a footprint has to go to stand clear of some pieces of road ([e, n, how deep it still is in one])

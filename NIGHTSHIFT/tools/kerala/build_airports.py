@@ -5,7 +5,7 @@
 #   python3 tools/kerala/build_airports.py [kerala.osm.pbf]      (after build_tiles.py)      -> public/assets/world/kerala/airports.json
 #
 # Data (c) OpenStreetMap contributors, ODbL.
-import collections, heapq, json, math, os, sys, time
+import base64, collections, heapq, json, math, os, sys, time
 import numpy as np, osmium
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')); PBF = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, '.cache/osm/kerala.osm.pbf'); OUT = os.path.join(ROOT, 'public/assets/world/kerala')
 ORIGIN = (76.2786, 9.9816); R_LAT = 110574.0; R_LON = 111320.0; TILE = 2000; GRID = 33
@@ -77,6 +77,37 @@ for code, (name, ml, cx, cz, city) in AP.items():
     if len(S) < 3 and term:   # (none mapped: noses to the terminal, 48 m apart along its side to the apron)
         P = np.array(max(term, key=lambda q: area(q[0]))[0]); c = np.mean(P, 0); ac = np.mean([np.mean(a, 0) for a in aprons], 0) if aprons else A + d * L / 2; side = np.sign((ac - c) @ n) or 1; ex = (P - c) @ d; lo, hi = ex.min(), ex.max(); far = ((P - c) @ n * side).max(); m = max(2, min(5, int((hi - lo + 40) / 48)))
         for i in range(m): p = c + d * ((lo + hi) / 2 + (i - (m - 1) / 2) * 48) + n * side * (far + 26); S.append((26, p.tolist(), (-n * side).tolist(), []))
+    # (the map's lines often stop short of one another: joined where one can roll straight across, on apron, taxiway or runway all the way)
+    SEG = np.array([(*P[i - 1], *P[i]) for P in taxi for i in range(1, len(P))])
+    def paved(Q):
+        q = Q - A; a_, c_ = q @ d, q @ n; ok = (abs(c_) < 29) & (a_ > -55) & (a_ < L + 55); v = SEG[:, 2:] - SEG[:, :2]; l2 = np.maximum((v * v).sum(1), 1e-9)
+        w = Q[:, None, :] - SEG[None, :, :2]; u = np.clip((w * v).sum(2) / l2, 0, 1); ok |= (np.hypot(*np.moveaxis(w - u[..., None] * v, 2, 0)).min(1) < 13)
+        for P in aprons:
+            c = np.zeros(len(Q), bool)
+            for i in range(len(P)): a0, b0 = P[i - 1], P[i]; c ^= ((a0[1] > Q[:, 1]) != (b0[1] > Q[:, 1])) & (Q[:, 0] < (b0[0] - a0[0]) * (Q[:, 1] - a0[1]) / (b0[1] - a0[1] or 1e-9) + a0[0])
+            ok |= c
+        return ok
+    for i, (_, p, v, _I) in enumerate(S): at[('stand', i)] = (p[0] - v[0] * 62, p[1] - v[1] * 62)
+    rw = list(range(0, int(L), 60))   # (and the runway, along its middle)
+    for i_, q in enumerate(rw):
+        at[('r', q)] = tuple(A + d * q)
+        if i_: G[('r', q)].append((('r', q - 60), 60.0)); G[('r', q - 60)].append((('r', q), 60.0))
+    for _ in range(12):   # (piece by piece: the nearest two places of two pieces that can be joined)
+        comp, k_ = {}, 0
+        for i in at:
+            if i in comp: continue
+            comp[i] = k_; st_ = [i]
+            while st_:
+                for j, _l in G[st_.pop()]:
+                    if j not in comp: comp[j] = k_; st_.append(j)
+            k_ += 1
+        ids = list(at); XYn = np.array([at[i] for i in ids]); cm = np.array([comp[i] for i in ids]); D2 = np.hypot(XYn[:, None, 0] - XYn[None, :, 0], XYn[:, None, 1] - XYn[None, :, 1]); D2[cm[:, None] == cm[None, :]] = 1e9; I2, J2 = np.nonzero(np.triu(D2 < 420)); o_ = np.argsort(D2[I2, J2])[:1600]; seen = set(); new = 0
+        for q in o_:
+            i, j = I2[q], J2[q]; key = (min(cm[i], cm[j]), max(cm[i], cm[j]))
+            if key in seen: continue
+            l = D2[i, j]; m_ = max(1, int(l / 10)); line_ = XYn[i] + (XYn[j] - XYn[i]) * np.linspace(0, 1, m_ + 1)[:, None]
+            if paved(line_).all(): G[ids[i]].append((ids[j], l * 1.4)); G[ids[j]].append((ids[i], l * 1.4)); seen.add(key); new += 1
+        if not new: break
     # the ways: by the taxiways' own net, from where it leaves the runway to by the stand
     on = {i for i, p in at.items() if abs((np.array(p) - A) @ n) < 26 and -30 < (np.array(p) - A) @ d < L + 30}
     def way(src, goal):   # (dijkstra; src: {node: cost})
@@ -99,5 +130,17 @@ for code, (name, ml, cx, cz, city) in AP.items():
             f = (lambda i: along(i)) if end == 0 else (lambda i: L - along(i)); src = {i: abs(f(i) - 1700) * 0.6 for i in on if f(i) > 1250} or {i: L - f(i) for i in on}; a = way(src, p); s2 = {i: f(i) * 1.0 for i in on if f(i) < L * 0.45} or {i: f(i) for i in on}; b = way(s2, p); r.append([r1(a) if a else None, r1(b[::-1]) if b else None])
         routes.append(dict(at=[round(p[0], 1), round(p[1], 1)], yaw=round(math.atan2(v[0], v[1]), 3), ways=r))
     say('  ', len(taxi), 'taxiways,', len(aprons), 'aprons,', len(term), 'terminals,', len(S), 'stands,', sum(1 for r in routes for w in r['ways'] for q in w if q), 'ways to them')
-    out.append(dict(code=code, name=name, ml=ml, city=city, a=[round(float(v), 1) for v in A], b=[round(float(v), 1) for v in B], h0=round(h0, 2), k=round(k, 6), taxi=[r1(P) for P in taxi], aprons=[r1(P) for P in aprons], term=[[r1(P), q] for P, q in term], cargo=[r1(P) for P in cargo], hangars=[r1(P) for P in hang], tower=[r1(P) for P in tower], bridges=[r1(P) for P in bridges], stands=routes))
+    # how far every place is from what's paved or built there, on a 20 m grid (a byte, two metres each): the ground's flat to there and eases out beyond (Airports.js)
+    segs = [(A - d * 60, B + d * 60, 75.0)] + [(np.array(P[i - 1]), np.array(P[i]), 26.0) for P in taxi for i in range(1, len(P))]; polys = [(np.array(P), 24.0) for P in aprons + [q[0] for q in term] + cargo + hang + tower]
+    allp = np.concatenate([np.array([s_[0], s_[1]]) for s_ in segs] + [q[0] for q in polys]); x0, z0 = np.floor(allp.min(0) / 20) * 20 - 520; x1, z1 = np.ceil(allp.max(0) / 20) * 20 + 520; gw, gh = int((x1 - x0) / 20) + 1, int((z1 - z0) / 20) + 1
+    GX, GZ = np.meshgrid(x0 + 20 * np.arange(gw), z0 + 20 * np.arange(gh)); Dm = np.full(GX.shape, 1e9)
+    def seg(a, b): v = b - a; l2 = max(1e-9, float(v @ v)); u = np.clip(((GX - a[0]) * v[0] + (GZ - a[1]) * v[1]) / l2, 0, 1); return np.hypot(a[0] + u * v[0] - GX, a[1] + u * v[1] - GZ)
+    for a, b, w in segs: Dm = np.minimum(Dm, seg(a, b) - w)
+    for q, w in polys:
+        inn = np.zeros(GX.shape, bool); e = np.full(GX.shape, 1e9)
+        for i in range(len(q)):
+            a, b = q[i - 1], q[i]; e = np.minimum(e, seg(a, b)); c = (a[1] > GZ) != (b[1] > GZ); inn ^= c & (GX < (b[0] - a[0]) * (GZ - a[1]) / np.where(b[1] == a[1], 1e-9, b[1] - a[1]) + a[0])
+        Dm = np.minimum(Dm, np.where(inn, -w, e - w))
+    zone = dict(x0=float(x0), z0=float(z0), w=gw, h=gh, d=base64.b64encode(np.clip(np.maximum(Dm, 0) / 2, 0, 255).astype(np.uint8).tobytes()).decode())
+    out.append(dict(zone=zone, code=code, name=name, ml=ml, city=city, a=[round(float(v), 1) for v in A], b=[round(float(v), 1) for v in B], h0=round(h0, 2), k=round(k, 6), taxi=[r1(P) for P in taxi], aprons=[r1(P) for P in aprons], term=[[r1(P), q] for P, q in term], cargo=[r1(P) for P in cargo], hangars=[r1(P) for P in hang], tower=[r1(P) for P in tower], bridges=[r1(P) for P in bridges], stands=routes))
 f = os.path.join(OUT, 'airports.json'); json.dump(out, open(f, 'w'), separators=(',', ':'), ensure_ascii=False); say(os.path.getsize(f) // 1024, 'KB')

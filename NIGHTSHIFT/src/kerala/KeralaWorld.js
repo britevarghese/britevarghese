@@ -17,6 +17,7 @@ import { keralaRoadMaterial, addSurfaceGrain } from '../renderer/Materials.js';
 import { KeralaLaneGraph } from './KeralaLanes.js';
 import { loadBuses } from '../traffic/Buses.js';
 import { loadRails, railMaterials } from '../rail/Rails.js';
+import { loadAirports, fieldY } from '../air/Field.js';
 import { KeralaRouter } from './KeralaRouter.js';
 import { KeralaTrees } from './KeralaTrees.js';
 import { KeralaTea } from './KeralaTea.js';
@@ -161,7 +162,7 @@ export class KeralaWorld {
 
   async loadIndex() {
     if (this.index) return this.index;
-    const [r] = await Promise.all([fetch(BASE + 'index.json'), loadBuses(BASE), loadRails(BASE)]); this.index = await r.json();   // (and the bus stops, before the first lanes are laid: they go on them)
+    const [r] = await Promise.all([fetch(BASE + 'index.json'), loadBuses(BASE), loadRails(BASE), loadAirports(BASE)]); this.index = await r.json();   // (and the bus stops, before the first lanes are laid: they go on them)
     this.tileSet = new Map(this.index.tiles.map((t) => [`${t[0]},${t[1]}`, t]));
     return this.index;
   }
@@ -606,6 +607,7 @@ export class KeralaWorld {
       const rs = t.roadSurface(e, n, y), ed = t._rsStrip ? -Infinity : this._edgeRoadY(t, x, z, y, e, n);
       h = Math.max(h, ed > -Infinity ? ed : rs); if (t.rails?.runs.length) { const b = t.rails.bedAt(e, n, y); if (b > h) h = b; }
     }
+    { const f = fieldY(x, z); if (f > h) h = f; }   // (an airport's tarmac and grass)
     if (this.trains?.st.size) { const f = this.trains.floorAt(x, z, y); if (f > h) h = f; }   // (a station's platforms, its bridge)
     this._lastH = h;
     return t._bg ? h + t.bumpAt(x, z) : h;

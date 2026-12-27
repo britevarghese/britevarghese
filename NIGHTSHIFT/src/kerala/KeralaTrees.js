@@ -9,6 +9,7 @@
 // (public/assets/models/props/tree_*.glb, tools/import-props.mjs), on the same instance matrices; shrubs and rubber
 // trees are made from the broadleaf's own leaves. Once those are in, pictures of them (TreeImpostors) stand for them
 // everywhere further off, in place of the generated plants and the distant lumps.
+import { inField } from '../air/Field.js';
 import * as THREE from 'three';
 import { mergeFast as mergeGeometries } from '../core/MergeFast.js';   // (three's, with a fast path: see there)
 import { TILE, C, ROAD_HALF } from './KeralaTile.js';
@@ -614,6 +615,7 @@ export class KeralaTrees {
     }
     const rails = tile.rails?.runs.length ? tile.rails : null, open = (r) => !r.T.tunnel;
     const onRoad = (e, n) => {
+      if (inField(-(tile.E0 + e), tile.N0 + n, 24)) return true;   // (nor on an airfield)
       if (rails && (rails.near(e, n, 6.5, open) || rails.atStation(e, n))) return true;   // (clear of the railway)
       const L = RG.get((Math.floor(e / G) * 1000 + Math.floor(n / G)) | 0); if (!L) return false;
       for (let j = 0; j < L.length; j += 5) {

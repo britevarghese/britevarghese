@@ -305,6 +305,8 @@ export class Pedestrians {
       const u = (this.R() - 0.5) * 5, x = sp.x + Math.cos(sp.yaw) * u, z = sp.z - Math.sin(sp.yaw) * u; p.board = { x, z, then: { x, z, yaw: sp.yaw, talk: this.R() < 0.3, spot: sp.key, kind: 'train', way: sp.way } }; this.peds.push(p); if (T) this.life.arrived(p, T); return;
     }
   }
+  // across an apron, between the terminal and a plane: there, and in
+  walkOver(from, path) { if (this.peds.length >= this.max + 24) return false; const T = this.life?.on ? this.life.stranger({}) : null, p = { t: 0, per: 1, dir: 1, speed: 0, ...this._somebody(T ? this.life.look(T.p) : null) }; p.speed = walkSpeed(p.who); p.x = from.x; p.z = from.z; p.yaw = Math.atan2(path[0].x - from.x, path[0].z - from.z); p.board = { path: path.map((q) => ({ ...q })) }; this.peds.push(p); if (T) this.life.arrived(p, T); return true; }
   // off a train: out on to the platform and away, if there's a way off it on foot; else to wait there for the next one
   offTrain(d, came) {
     if (this.peds.length >= this.max + 30) return false; const p = { t: 0, per: 1, dir: 1, speed: 0, ...this._somebody(came.who || null) }; p.speed = walkSpeed(p.who); p.x = d.x; p.z = d.z; p.gy = d.c.y + 0.8; p.yaw = d.yaw; const out = { x: d.x + Math.sin(d.yaw) * 1.6, z: d.z + Math.cos(d.yaw) * 1.6 }; let W = null, g = null; for (const q of this.life?.path && this.layout.pedNear?.(d.x, d.z, 90, 3) || []) { W = this.life.path(out, q.x, q.z); if (W) { g = q.g; break; } }
