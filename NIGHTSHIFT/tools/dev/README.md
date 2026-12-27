@@ -94,4 +94,4 @@ Physics metric meanings: `t100` 0-100 km/h s; `brake100m` stopping distance; `st
 - `prayers.mjs [--kind 6,7,8] [--hour h] [--poses 1]`: churches, temples, mosques: are they there, can one walk in, do people pray. `worship.mjs`: them by themselves. `grounds.mjs --kind stadium|football|...|river`: a ground or a landing and who's on it. `games.mjs`: ten minutes of each game, no browser.
 - Looks, in seconds, without the game's world: `skies.mjs` (the light at any hours), `surfaces.mjs` (tar, verge, earth road, walls, tracks; `--post high` through the whole image chain), `dirtycars.mjs`, `villas.mjs` (every manner of house, by day and at dusk).
 - In the game: `look.mjs --scenes village,evening,rain,night` (from behind the wheel, the same places each time), `homes.mjs` (how many of a tile's houses are drawn in full, and pictures from their yards), `afterhit.mjs` (is everybody still in their seat after a crash), `drawcost.mjs [--parts 1]` (what a picture costs to draw, and which part of it; for comparing versions).
-
+- `porchcar.mjs [--at x,z] [--n 3]`: the cars in people's car porches: walk up, F, drive out at the gate; gone from the porch then.

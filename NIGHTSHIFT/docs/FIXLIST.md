@@ -1664,6 +1664,8 @@ The user sent an AI-made rally reel that names one rendering technique after ano
 - **Wheels**: dirt on every vehicle (`Grime.js`), dust, clods and spray (`Spray.js`), tracks (`Tracks.js`). From further off than 1.7 cm a pixel a car's dirt is only a gradient: most of its triangles are smaller than a pixel, and each paid for the whole calculation four times (a town on Low: 365 ms against 103).
 - **Camera** (Medium and up, WebGL: `AirPass.js`): beams through the haze by the shadow map, headlamp beams, mirrors on wet ground and water, a shutter by each pixel's own movement (cars keep sharp by their boxes: `AirView.js`).
 - **Houses** (`VillaKit.js`, `VillaPlans.js`, `VillaMaterial.js`, `Villas.js`, `VillaWorker.js`): four manners on real footprints, drawn up in a worker when one comes within 55 to 260 m by preset.
+- **Gates** are in line with the car porch and 3.6 m wide where there is one (`KeralaTile._compound`), else 2.6 m before the door. Where no car could get in the porch stands empty (`_wayOut`).
+- **A door the story sends one to** comes before any car standing by it: F before the bank took an Ertiga that was held up there, and there was no getting in.
 - **After a crash** the other driver was gone from their seat a third of a second later: they were only drawn while their car's state was 'drive'.
 
 Open:
@@ -1672,6 +1674,7 @@ Open:
 - Number plates stay clean on a muddy car (one picture for all of them).
 - Houses with crooked outlines, terraces and blocks of flats keep the old look (roughly one house in twenty by the map's data in Kannur's outskirts, more in the old towns); from beyond their reach all are plain walls and a roof.
 - A car parked in a car porch stands level on a sloping yard.
+- One parked car in ten to twenty can't be driven straight out (another tile's wall, a pole); a Maruti 800 doesn't climb a 15 cm kerb backwards from standing.
 
 ## Multiplayer
 - [x] A friend who joined got disconnected after a while, and in Kerala nobody saw anybody anyway:
