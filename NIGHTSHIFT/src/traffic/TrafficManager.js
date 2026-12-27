@@ -404,7 +404,10 @@ export class TrafficManager {
       const a = PH[i], b = PH[j];
       const r = (a.spec.l + b.spec.l) / 2 + 1;   // (a bus and a car can touch with their centres 8 m and more apart)
       if (Math.abs(a.x - b.x) > r || Math.abs(a.z - b.z) > r) continue;
-      const bump = VehiclePhysics.resolvePair(a.phys, b.phys); if (bump?.impact > 7) bus.emit('traffic:bump', { cars: [a, b], ...bump });
+      const A = a.phys.s, B = b.phys.s, ax = A.x, az = A.z, bx = B.x, bz = B.z, bump = VehiclePhysics.resolvePair(a.phys, b.phys);
+      // (out of each other at a walking pace: all at once, a car's nose in its side moved a whole bus 60 cm in one picture)
+      if (bump) for (const [q, x, z] of [[A, ax, az], [B, bx, bz]]) { const d = hyp(q.x - x, q.z - z), most = 1.6 * dt + 0.01; if (d > most) { q.x = x + (q.x - x) * most / d; q.z = z + (q.z - z) * most / d; } }
+      if (bump?.impact > 7) bus.emit('traffic:bump', { cars: [a, b], ...bump });
       if (bump) for (const c of [a, b]) { c.x = c.phys.s.x; c.z = c.phys.s.z; c.yaw = c.phys.s.yaw; }
     }
     this._separate(dt, dynamic);
