@@ -32,14 +32,11 @@ export class Vehicle {
 
   place(x, z, yaw) { this.physics.place(x, z, yaw); }
 
-  // fixed-step simulation with accumulator; returns events emitted by physics
+  // the simulation in steps no longer than fixedDt, as many as fill this picture exactly; returns events emitted by physics.
+  // (In fixed steps with the rest left over, a picture held now two of them, now three: at 45 a second it juddered)
   update(dt) {
-    this.acc = Math.min(this.acc + dt, 0.1);
-    const h = this.fixedDt;
-    while (this.acc >= h) {
-      this.physics.step(h, this.controls);
-      this.acc -= h;
-    }
+    const t = Math.min(dt, 0.1), n = t > 0 ? Math.max(1, Math.ceil(t / this.fixedDt - 1e-4)) : 0;
+    for (let i = 0; i < n; i++) this.physics.step(t / n, this.controls);
     const ev = this.physics.events;
     this.physics.events = [];
     return ev;

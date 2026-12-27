@@ -432,6 +432,7 @@ export class TrafficManager {
         }
       }
     }
+    this._ease(dt);
     // build render list
     const list = this.renderList;
     list.length = 0;
@@ -466,6 +467,7 @@ export class TrafficManager {
       c.next = null;
       if (!nxt) { c.s = c.path.length; c.v = 0; break; }
       const i = c.path.cars.indexOf(c); if (i >= 0) c.path.cars.splice(i, 1);
+      if (c.spec.l > 7) c.trail = [c.path, ...(c.trail || [])].slice(0, 4);   // (where its back axle still is: _axle)
       c.path = nxt; nxt.cars.push(c);
       c.nearMissDone = false;
     }
@@ -473,14 +475,29 @@ export class TrafficManager {
   }
 
   // A point `ahead` metres further along the car's way (into the next path when this one ends), with its lane offset
+  // One on its rails that's set somewhere else from one picture to the next (back on its lane after a crash, off the physics, pushed
+  // out of another) goes there over half a second, not in one picture: what's left of the way is carried along and let go of
+  _ease(dt) {
+    for (const c of this.cars) {
+      if (c.state !== 'drive' || c.dist > 170 || c.bk || !(dt > 0)) { c.ez = null; continue; } const E = c.ez, x = c.x, z = c.z, yaw = c.yaw; if (!E) { c.ez = { x, z, yaw, ox: 0, oz: 0, oy: 0 }; continue; }
+      if (c.phys) { E.ox = E.oz = E.oy = 0; } else {
+        const sp = c.v * dt, dx = x - E.x, dz = z - E.z, d = hyp(dx, dz); let dy = yaw - E.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
+        if (d < 8 && d > sp + 0.06 + c.v * dt * 0.5) { E.ox -= dx - Math.sin(yaw) * sp; E.oz -= dz - Math.cos(yaw) * sp; } if (Math.abs(dy) > 0.05 + c.v * dt * 0.25 && Math.abs(dy) < 1.6) E.oy -= dy;
+        const k = Math.exp(-dt * 3.2); E.ox *= k; E.oz *= k; E.oy *= k; if (Math.abs(E.ox) + Math.abs(E.oz) + Math.abs(E.oy) < 0.004) E.ox = E.oz = E.oy = 0; else { c.x += E.ox; c.z += E.oz; c.yaw += E.oy; }
+      }
+      E.x = x; E.z = z; E.yaw = yaw;
+    }
+  }
+
   // the point on a car's way d metres from its place along it (before it, d < 0: back along the start of its path,
   // straight on behind it), into _ax
   _axle(c, d) {
     let path = c.path, s = c.s + d;
-    if (s > path.length) {
-      const n = c.next || path.next?.[0];
-      if (n) { s = Math.min(s - path.length, n.length); path = n; } else s = path.length;
-    }
+    // (on through as many pieces as it takes: a turn can be 1.3 m long, and a lorry's front axle waited at the end of it until its middle was there, then swung 25 degrees in one picture)
+    for (let k = 0; k < 6 && s > path.length; k++) { const n = (path === c.path && c.next) || path.next?.[0]; if (!n || n.dead) { s = path.length; break; } s -= path.length; path = n; }
+    s = Math.min(s, path.length);
+    // (and back along the way it came)
+    if (s < 0 && c.trail) for (const q of c.trail) { if (q.dead) break; s += q.length; path = q; if (s >= 0) break; }
     if (s < 0) { path.sample(0, _ax); _ax.x += _ax.dx * s; _ax.z += _ax.dz * s; return _ax; }
     return path.sample(s, _ax);
   }
@@ -812,7 +829,7 @@ export class TrafficManager {
       const A = axlesOf(c.type); if (A) P.setHubs(A.hubs);
       P.place(c.x, c.z, c.yaw, c.y);
       P.s.vx = Math.sin(c.yaw) * c.v; P.s.vz = Math.cos(c.yaw) * c.v;
-      c.phys = P; c.ctl = { throttle: 0, brake: 0, steer: 0, handbrake: 0, nitro: false }; c.pacc = 0;
+      c.phys = P; c.ctl = { throttle: 0, brake: 0, steer: 0, handbrake: 0, nitro: false };
     }
     const P = c.phys, s = P.s, k = c.ctl;
     // progress along the lane: the forward part of the real velocity
@@ -832,8 +849,7 @@ export class TrafficManager {
     k.handbrake = 0;
     if (vDes < 0.3 && sp < 0.8 && acc <= 0.05) { k.throttle = 0; k.brake = 0; k.handbrake = 1; }  // held at a stop (braking there would reverse)
     if (c.backT > 0) { c.backT -= dt; k.throttle = 0; k.handbrake = 0; k.steer = 0; k.brake = along > -1.1 ? 0.45 : 0; }   // (backing off, see _drive)
-    c.pacc = Math.min(c.pacc + dt, 0.1);
-    while (c.pacc >= 1 / 60) { P.step(1 / 60, k); c.pacc -= 1 / 60; }
+    { const t = Math.min(dt, 0.1), n = Math.max(1, Math.ceil(t * 60 - 1e-3)); for (let i = 0; i < n; i++) P.step(t / n, k); }   // (as many steps as fill this picture exactly: see Vehicle.update)
     P.events.length = 0;
     c.x = s.x; c.z = s.z; c.y = s.y; c.yaw = s.yaw; c.pitch = s.pitch; c.roll = s.roll; c.wy = s.wheelOff;   // (its wheels where its springs have them)
     c.steer = s.wheelSteer ?? k.steer * 0.5;
@@ -1400,7 +1416,8 @@ export class TrafficManager {
     c.laneChangeCD -= dt;
     if (path.kind === 'lane' && path.siblings?.length && c.laneChangeCD < 0 && gap < 25 && leadV < c.v * 0.9 + 1 && path.length - c.s > 40 && c.s > 10) {
       const target = path.siblings[Math.floor(this.R() * path.siblings.length)];
-      const ns = c.s * target.length / path.length;
+      // (the place on it right beside: by its share of the length, on a bend it came out up to 1.8 m ahead or behind)
+      path.sample(c.s, tmp); let ns = c.s * target.length / path.length; { const x = tmp.x - tmp.dz * c.lat, z = tmp.z + tmp.dx * c.lat; for (let k = 0; k < 3; k++) { target.sample(ns, tmp); ns = clamp(ns + clamp((x - tmp.x) * tmp.dx + (z - tmp.z) * tmp.dz, -6, 6), 0, target.length); } }
       const free = !target.cars.some((o) => Math.abs(o.s - ns) < 16);
       if (free) {
         path.sample(c.s, tmp); const ox = tmp.x, oz = tmp.z;
@@ -1408,7 +1425,7 @@ export class TrafficManager {
         const rx = -tmp.dz, rz = tmp.dx;
         c.lat = (ox - tmp.x) * rx + (oz - tmp.z) * rz + c.lat;
         const i = path.cars.indexOf(c); if (i >= 0) path.cars.splice(i, 1);
-        c.path = target; c.s = ns; target.cars.push(c); c.next = null;
+        c.path = target; c.s = ns; target.cars.push(c); c.next = null; c.trail = null;
         c.laneChangeCD = 6 + this.R() * 8;
       } else c.laneChangeCD = 1.5;
     }
