@@ -84,7 +84,7 @@ export class VehiclePhysics {
     let sum = 0; for (const h of H) { h.share = det > 1e-6 ? Math.max(0.03, (S2 - S1 * h.f) / det) : 1 / n; sum += h.share; }
     let ff = 0, ll = 0; this.fMean = S1 / n; let vf = 0;
     for (const h of H) { h.share /= sum; ff += h.share * h.f * h.f; ll += h.share * h.l * h.l; vf += (h.f - this.fMean) ** 2; }
-    this.ff = ff; this.ll = ll; this.varF = vf; this.varL = H.reduce((a, h) => a + h.l * h.l, 0);
+    this.ff = ff; this.ll = ll; this.varF = vf; this.lMean = H.reduce((a, h) => a + h.l, 0) / n; this.varL = H.reduce((a, h) => a + (h.l - this.lMean) ** 2, 0);
     this.corners = H.map(() => [0, 0]); this.groundH = H.map(() => 0); this.tyreH = null;
     const s = this.s; s.wheelComp = H.map(() => 0); s.wheelOff = H.map(() => 0);
   }
@@ -436,10 +436,12 @@ export class VehiclePhysics {
       const h = H[i], c = this.corners[i];
       c[0] = s.x + sn * h.f + cs * h.l; c[1] = s.z + cs * h.f - sn * h.l;
       const g = gh[i] = !layout ? 0 : this.fine ? meetEdge(this, i, c[0], c[1], sn, cs, dt) : layout.tyreY ? layout.tyreY(c[0], c[1], s.y) : layout.groundHeight(c[0], c[1], s.y);
-      mean += g / n; pf += g * (h.f - this.fMean); rl += g * h.l;
+      mean += g / n; pf += g * (h.f - this.fMean); rl += g * (h.l - this.lMean);
     }
-    // the ground the wheels stand on, as a plane: its slope along and across, its height under the middle
-    const tp = clamp(pf / this.varF, -0.7, 0.7), tr = this.varL > 1e-4 ? clamp(rl / this.varL, -0.6, 0.6) : 0, hg = mean - tp * this.fMean;
+    // the ground the wheels stand on, as a plane: its slope along and across, its height under the middle. (Across, about the middle of
+    // the wheels, not of the model: in 21 models those aren't the same, by 3.4 cm in the KSRTC bus's, and that times the height over the
+    // sea, 21 m in Kannur, had it set down leaning 27 degrees with its body 31 cm up, each time one came near)
+    const tp = clamp(pf / this.varF, -0.7, 0.7), tr = this.varL > 1e-4 ? clamp(rl / this.varL, -0.6, 0.6) : 0, hg = mean - tp * this.fMean - tr * this.lMean;
     const w = p.suspOmega, w2 = w * w;
     if (!this.tyreH) { // just put down: standing on its wheels, at rest
       this.tyreH = gh.slice(); s.y = Math.abs(s.y - hg) < 1.5 ? hg : s.y; this.pitchA = Math.atan(tp); this.rollA = Math.atan(tr); this.vUp = this.pitchVel = this.rollVel = 0; this.load = 1;
