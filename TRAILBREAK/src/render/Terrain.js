@@ -527,15 +527,15 @@ vec4 gColor(float L, float sc) {
   vec4 ct = gwT > 0.0 && big < 1.0 ? gTop(uGC, L, sc) * gwT : vec4(0.0), cs = vec4(0.0);
   if (gwX > 0.0) cs += textureGrad(uGC, vec3(gPX * sc, L), gDXx * sc, gDXy * sc) * gwX;
   if (gwZ > 0.0) cs += textureGrad(uGC, vec3(gPZ * sc, L), gDZx * sc, gDZy * sc) * gwZ;
-  // farther off, the same ground over a tile three and a half times the size, turned and shifted, mixed in: a few
-  // metres across, the tile repeats dozens of times in view out there, and its repeats lined up into a pattern (on a
-  // rock face, rows of scales); from above, not where its cells already break the pattern up (gTop)
-  // (from above in patches, here the one, there the other: half and half all over, the small tile's rows still showed, a
-  // gravel plain ruled like a ploughed field at Low and Medium, which have no cells)
+  // farther off, the same ground over a tile three and a half times the size, turned and shifted: a few metres across,
+  // the tile repeats dozens of times in view out there, and its repeats lined up into a pattern. Seen from above the two
+  // lie in patches (gPatch), here the one, there the other: half and half all over, the small tile's rows still showed, a
+  // gravel plain ruled like a ploughed field; and not where cells already break the pattern up (gTop, at High)
   if (big > 0.0) {
     float s2 = sc * 0.29;
     ct = mix(ct, textureGrad(uGC, vec3(gTurn * gPT * s2 + 0.37, L), gTurn * gDTx * s2, gTurn * gDTy * s2) * gwT, big);
   }
+  // (on a face half and half: the repeats made rows of scales of it)
   if (gFar > 0.0) {
     float s2 = sc * 0.29;
     vec4 f = vec4(0.0);
