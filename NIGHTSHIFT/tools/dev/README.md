@@ -90,3 +90,5 @@ Physics metric meanings: `t100` 0-100 km/h s; `brake100m` stopping distance; `st
 - `trains.mjs --at x,z --part run|ride|look --out PREFIX`: a station and its trains: platforms, times, people on and off, gates; then a ride to the next one, with pictures.
 - `flights.mjs --code CNN|COK|CCJ|TRV --part look|ride --out PREFIX`: an airport: is every visit smooth and on the tarmac; pictures of each part of one; then a flight to another airport. `pilots.mjs`: 2,000 landings by the trained pilots, no browser.
 - `platform.mjs --at x,z`: does everybody waiting or getting off at a station stand on its platform?
+- `skill.mjs --at x,z --seed n`: how well the traffic drives: hard braking, bends too fast, contacts, near misses with people, per 10 km. Runs differ a lot: compare several of each. `drivers.mjs`: the trained driver by itself, no browser.
+- `prayers.mjs [--kind 6,7,8] [--hour h] [--poses 1]`: churches, temples, mosques: are they there, can one walk in, do people pray. `worship.mjs`: them by themselves. `grounds.mjs --kind stadium|football|...|river`: a ground or a landing and who's on it. `games.mjs`: ten minutes of each game, no browser.

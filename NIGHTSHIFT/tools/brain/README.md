@@ -10,6 +10,8 @@ road, how they drive and ride, and what they say to each other and to you. It ru
 | `cross` | step off the kerb now, or wait for the next gap | twice a second at the kerb |
 | `turn` | turn across the traffic now, or wait | while waiting to turn |
 | `drive` | the foot on the pedal, from what they saw a moment ago | 5 times a second each |
+| `driver.py` | (its own small network, `src/ai/DriveNet.js`; since 1.13 the one that drives) the foot on the pedal, from the road's next 80 m and what's ahead | 5 times a second each |
+| `pilot.py` | (its own, `src/air/PilotNet.js`) an airliner's approach and landing | once a flight |
 | `talk` | what they talk about, and every word of it, with a nod or a wave of the hand where it goes | about a word a frame |
 
 Each is told who the person is: age, man or woman, how bold; the talking also their work, temper, the hour and the rain.

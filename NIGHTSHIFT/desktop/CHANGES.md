@@ -1,3 +1,13 @@
+## 1.13.0
+
+- **Drivers who read the road.** Everybody who drives now has a trained neural network at the pedals, built into the game. It sees the bends of the next 80 metres, what's ahead and whether that is braking, red lights, somebody crossing; it learned to drive in a simulator. In the game, over the same distance: half as much hard braking, a third as many bends taken too fast, and hardly ever close to somebody on foot. They look over their shoulder before moving sideways and keep left for whoever comes the other way.
+- **Temples, mosques and churches**, the real ones where the map has them, by their own names, and open: walk in. The nalambalam with its rows of lamps, the sreekovil, the flag mast; the arcade, the dome and the minarets, or the old Malabar mosque with its tiled roofs; the curved white front, the bell towers, the pews and the altar.
+- **People go to pray** at their hours: at lamp-lighting, at the five prayers, at Sunday mass. They leave their shoes outside.
+- **Stadiums and grounds**: 5,700 of them, from Kannur's Jawahar Stadium and Kaloor to the village turf. Football with real ball play, volleyball, cricket; children on the swings and the slide; people watching; floodlights in the evening.
+- **Life at the river**: 2,450 landings with their steps. People bathe, beat their washing clean on the stones, fish with a rod, and cast the net.
+- Waving, folding hands, taking out a phone: hands now move there, they don't jump.
+- Metro and railway platforms: nobody stands outside the wall any more, no grass on them; the camera stays out of the coaches. River banks no longer have holes in them.
+
 ## 1.12.0
 
 - **Airports.** Kannur up on its hill, Kochi, Kozhikode and Thiruvananthapuram, with their real runways, taxiways and stands, terminals with their names, jet bridges, towers and lights. Kannur's hill is levelled as it really was, by up to 23 metres.

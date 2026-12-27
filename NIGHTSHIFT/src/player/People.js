@@ -434,7 +434,7 @@ Object.assign(Wardrobe.prototype, {
       for (const [S, s] of [['Left', 1], ['Right', -1]]) {
         let z0 = 1e9, z1 = -1e9, y0 = 1e9; for (let i = 0; i < a.count; i++) if (a.getX(i) * s > 0) { z0 = Math.min(z0, a.getZ(i)); z1 = Math.max(z1, a.getZ(i)); y0 = Math.min(y0, a.getY(i)); }
         let xh = 0, nh = 0, xf = 0, nf = 0; for (let i = 0; i < a.count; i++) { const x = a.getX(i), z = a.getZ(i); if (x * s <= 0) continue; if (z < z0 + (z1 - z0) * 0.3) { xh += x; nh++; } else if (z > z1 - (z1 - z0) * 0.3) { xf += x; nf++; } }
-        const A = this._joint(rigId, S + 'Foot'), len = (z1 - z0) * 0.95, ts = 0.045 * len, ys = y0 + ts, zh = z0 + 0.02 * len, toe = rig.names.includes(S + 'ToeBase'); xh /= nh || 1; xf /= nf || 1;
+        const A = this._joint(rigId, S + 'Foot'), len = (z1 - z0) * 0.95, ts = kind === 'bare' ? 0.004 : 0.045 * len, ys = y0 + ts, zh = z0 + 0.02 * len, toe = rig.names.includes(S + 'ToeBase'); xh /= nh || 1; xf /= nf || 1;
         const xc = (t) => xh + (xf - xh) * t, zt = (t, sn) => zh + len * t * (1 - 0.1 * smooth(0.7, 1, t) * Math.max(0, s * sn)), pw = (v, e) => Math.sign(v) * Math.abs(v) ** e;
         const wt = (t) => { const k = toe ? smooth(0.62, 0.8, t) : 0; return [[S + 'Foot', 1 - k], [S + 'ToeBase', k]]; };
         // the top of the foot at a place along it and across it (l: -1 its inner edge, 1 its outer one), lifted by `up`
@@ -446,6 +446,7 @@ Object.assign(Wardrobe.prototype, {
         const top = A.y + 0.11 * u, ar = 5, ac = 13;
         L.push(loft(rig, '', ar, ac, (j, i) => { const k = j / (ar - 1), q = i / (ac - 1) * Math.PI * 2, y = top + (ys + 0.1 * len - top) * k, e = k ** 0.7, rx = 0.026 * u + (0.125 * len - 0.026 * u) * e, rz = 0.028 * u + (0.155 * len - 0.028 * u) * e; return [A.x + Math.sin(q) * rx, y, A.z - 0.012 * len * e + Math.cos(q) * rz]; },
           (p0) => { const k = smooth(A.y - 0.03 * u, A.y + 0.05 * u, p0[1]); return [[S + 'Foot', 1 - k], [S + 'Leg', k]]; }, () => [0.25, 0.3], true).geo);
+        if (kind === 'bare') continue;   // (without shoes: in a temple, at the river)
         // the sole
         const sr = 13, sc = 9;
         L.push(loft(rig, '', sr, sc, (j, i) => { const t = j / (sr - 1), q = i / (sc - 1) * Math.PI * 2, sn = Math.sin(q); return [xc(t) + at(WID, t) * len * 1.08 * pw(sn, 0.5), y0 + ts * (0.5 + 0.5 * pw(Math.cos(q), 0.5)), zh - 0.015 * len + (zt(t, sn) - zh) * 1.04]; },
@@ -687,7 +688,7 @@ Object.assign(Wardrobe.prototype, {
       pics.skirt = null;
       put('Skirt', W.wrap(rig, long + (wrapped ? '_w' : ''), under, { y0: isGirl(rig) ? 1.09 : 1.03, y1, clear: wrapped ? 0.022 : 0.008, flare: isGirl(rig) ? 0.022 : 0.022, folds: isGirl(rig) ? 0.004 : 0.002, nf: 7, rows: isGirl(rig) ? 12 : 8, legs: isGirl(rig) ? 0.85 : 1 }), (t) => ({ map: t.skirt, side: THREE.DoubleSide }));
     }
-    if (P.foot === 'sandals') { pics.foot = null; put('Shoes', W.sandals(rig, P.shoe, P.skinR % 3 ? 'v' : 'x'), (t) => ({ map: t.foot, roughness: 0.65 })); } else put('Shoes', W.part(rig, P.shoe, /Outfit_Footwear|Shoes/), () => ({ color: P.shoes, roughness: 0.6 }));
+    if (P.foot === 'sandals' || P.foot === 'bare') { pics.foot = null; put('Shoes', W.sandals(rig, P.shoe, P.foot === 'bare' ? 'bare' : P.skinR % 3 ? 'v' : 'x'), (t) => ({ map: t.foot, roughness: 0.65 })); } else put('Shoes', W.part(rig, P.shoe, /Outfit_Footwear|Shoes/), () => ({ color: P.shoes, roughness: 0.6 }));
     return { L, pics };
   },
   // hair of a colour: its picture is brown and dark already, so the colour's laid on by how far it is from that (black on
@@ -709,8 +710,8 @@ Object.assign(Wardrobe.prototype, {
     const T = TOPS[rig][P.top.kind], wrapped = P.low.kind === 'mundu' || P.low.kind === 'lungi', D = wrapped ? null : LOWS[rig][P.low.kind];
     P.top.ppc = T.ppc; P.top.fall = 0;
     const body = W.part(rig, T.body, /AvatarBody/);
-    put('Body', P.foot === 'sandals' ? W.noAnkles(rig, body) : body, () => ({ map: src(T.body, /AvatarBody/)?.map, color: tint(FACES[T.body][2]), roughness: 0.62 }));
-    const top = W.part(rig, T.from, /outfit_top/), lower0 = D && W.part(rig, D.from, /outfit_bottom/), lower = P.foot === 'sandals' ? W.cuff(rig, lower0) : lower0, hips = W.part(rig, girl ? 'kl_modern' : 'nx_green', /outfit_bottom/);
+    put('Body', P.foot !== 'shoes' ? W.noAnkles(rig, body) : body, () => ({ map: src(T.body, /AvatarBody/)?.map, color: tint(FACES[T.body][2]), roughness: 0.62 }));
+    const top = W.part(rig, T.from, /outfit_top/), lower0 = D && W.part(rig, D.from, /outfit_bottom/), lower = P.foot !== 'shoes' ? W.cuff(rig, lower0) : lower0, hips = W.part(rig, girl ? 'kl_modern' : 'nx_green', /outfit_bottom/);
     const hang = girl ? !P.bare : P.untucked && (P.top.kind === 'shirt' || P.top.kind === 'plain'), long = girl ? (P.top.len < 0.35 ? 'k1' : P.top.len < 0.75 ? 'k2' : 'k3') : T.long ? 'long' : 'hem', y1 = { k1: 0.55, k2: 0.46, k3: 0.37, hem: 0.8, long: 0.5 }[long];
     if (P.top.pat !== 'plain') pics.top = T.cloth;
     put('Top', hang ? W.tails(rig, top, 0.09) : wrapped ? W.tails(rig, top) : top, (t) => ({ cloth: true, ...(t.top ? { map: t.top } : { color: P.top.c, map: W._cloth(T.cloth) }), side: THREE.DoubleSide, ...bump(T.from, /outfit_top/) }));
@@ -726,7 +727,7 @@ Object.assign(Wardrobe.prototype, {
       put('Skirt', W.wrap(rig, long + (wrapped ? '_w' : ''), [top, girl ? null : wrapped ? hips : lower].filter(Boolean), { y0, y1, snug: 4, clear: wrapped ? 0.02 : 0.006, flare: girl ? 0.03 : T.long ? 0.022 : 0.01, folds: girl ? 0.004 : 0.002, nf: 7, rows: girl || T.long ? 14 : 10, legs: girl || T.long ? 0.85 : 1 }), (t) => ({ cloth: true, map: t.skirt, side: THREE.DoubleSide }));
     }
     const shoe = P.uniform && !girl ? 'nx_casual' : P.shoe;
-    if (P.foot === 'sandals') { pics.foot = null; put('Shoes', W.sandals(rig, girl ? 'kl_modern' : 'nx_hoodie', P.skinR % 3 ? 'v' : 'x'), (t) => ({ map: t.foot, roughness: 0.65 })); } else put('Shoes', W.part(rig, shoe, /outfit_shoes/), src(shoe, /outfit_shoes/), false);
+    if (P.foot === 'sandals' || P.foot === 'bare') { pics.foot = null; put('Shoes', W.sandals(rig, girl ? 'kl_modern' : 'nx_hoodie', P.foot === 'bare' ? 'bare' : P.skinR % 3 ? 'v' : 'x'), (t) => ({ map: t.foot, roughness: 0.65 })); } else put('Shoes', W.part(rig, shoe, /outfit_shoes/), src(shoe, /outfit_shoes/), false);
     return { L, pics };
   },
   _frameOf(rig) { return { f: rig.f, u: rig.u, eye: rig.eye.toArray() }; },
