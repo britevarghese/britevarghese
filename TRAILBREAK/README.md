@@ -520,6 +520,10 @@ far as the front tyres grip on that ground (on a road, about 0.65 g of cornering
 manage), but no further, so the nose doesn't plough on wide, and no further than a tall truck can take: it asks well
 short of the pull that would lift the inside wheels, and stops turning in once the weight has gone over onto the
 outside ones, so the Unimog and the Willys stay on their wheels with the steering snapped to full lock at 80 km/h.
+From 100 km/h on a key asks for a bend of the car's way, not only a swing of its nose: the nose leads while the tyres
+still take up the load, and comes back as early when the key is let go, so a sports car at 250 km/h is round in a bend
+in under a second and straight again in about one (it took a second and a half, and two). Its wings count: a McLaren
+Senna, 800 kg heavier on the road at 250, corners there at 1.8 g, a Skyline at what it does at 100.
 When the tail slides out, it steers into the slide for you, towards where the front wheels are going, and lets go as
 the car comes back, so a rear-engined Porsche 930 holds a fast bend instead of spinning. You can turn it off in the
 pause menu. With it on, every truck also gets stability control, as the modern trucks have anyway: floored round a

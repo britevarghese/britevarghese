@@ -121,7 +121,7 @@ const ESC_YAW = 6000;                 // ... and the brake (N m) on the outer fr
 // (fast, see holdLine) from which speed (m/s) a key asks for a turn, and wholly; how fast the front wheels may turn then
 // (rad/s); how long the ask takes to come on (s, at 100 km/h and at 230; a key's own easing is Input.js's) and to go; how soon the car's turning is to be
 // the turn asked for (s); the most asked for, against AS_MU's; how much turn is let off (rad/s) as the rear tyres pass the slip angle that grips best
-const HOLD_FROM = 15, HOLD_TO = 27, HOLD_RATE = 2, ASK_IN = [0.12, 0.25], ASK_OUT = 0.1, TURN_T = 0.1, TAIL_K = 0.5, HOLD_MU = 1.08;
+const HOLD_FROM = 15, HOLD_TO = 27, HOLD_RATE = 2, ASK_IN = [0.12, 0.25], ASK_OUT = 0.1, TURN_T = 0.1, TAIL_K = 0.5, HOLD_MU = 1.08, LEAD = 1;
 const AS_MU = 0.9, AS_SLIP = 0.35, AS_TIP = 0.7, LTR_HOLD = 0.8;
 
 /** Ground normal by central differences. */
@@ -650,7 +650,9 @@ export class Vehicle {
     const wb = fa.zc - this.axles[1].zc;
     let muF = 0, nF = 0;
     for (let k = 0; k < 2; k++) { const w = this.wheels[k]; if (w.contact && w.surf) { muF += gripOn(w.surf, this.tyres[0]); nF++; } }
-    const ay = Math.min(AS_MU * (nF ? muF / nF : 0.7), AS_TIP * this.tipG) * GRAVITY;
+    // (and as much more as its wings press it down at this speed, by the end they do least for: tyres pushed twice as hard onto the road don't quite
+    // hold twice as much)
+    const wings = this.wings(speed), ay = Math.min(AS_MU * (nF ? muF / nF : 0.7) * Math.pow(wings, 0.85), AS_TIP * this.tipG * wings) * GRAVITY;
     const turnIn = AS_SLIP * this.tyres[0].alphaPeak * (this.wheels[0].surf?.slip ?? 1);
     const lock = ctrl.analogSteer ? maxLock : Math.min(maxLock, Math.atan(ay * wb / Math.max(1, speed * speed)) + turnIn);
     let target = -ctrl.steer * lock;                                    // + = left
@@ -705,7 +707,7 @@ export class Vehicle {
         target += (clamp(line, -maxLock, maxLock) - target) * held;
         rate += (HOLD_RATE * dt - rate) * held;
         this.yawAsk += (this.turnAsk - this.yawAsk) * held;
-      } else { this.askLP = ctrl.steer; this.rearLP = 0; }
+      } else { this.askLP = ctrl.steer; this.rearLP = 0; this.betaWas = this.pathLP = undefined; }
     }
     this.steerAngle = (this.steerAngle || 0) + clamp(target - (this.steerAngle || 0), -rate, rate);
     // Ackermann: the inner wheel turns tighter
@@ -955,7 +957,7 @@ export class Vehicle {
     if ((this.spec.tc || !ctrl.analogSteer) && speed > 8 && hand < 0.1) {
       // (no more is asked for than the tyres hold: on a steering wheel turned too far at speed, or as it comes back. And
       // the tail well out and still going counts as swinging round too fast, however far the wheel is turned)
-      const ask = this.yawAsk || 0, most = 1.1 * ay / Math.abs(speed), out = this.driftT > 0 ? 0 : slideAngle * yaw < 0 ? Math.max(0, Math.abs(slideAngle) - ESC_OUT) * 2.5 : 0;
+      const ask = this.yawAsk || 0, most = Math.max(1.1 * ay / Math.abs(speed), ctrl.analogSteer ? 0 : Math.abs(this.yawAsk || 0)), out = this.driftT > 0 ? 0 : slideAngle * yaw < 0 ? Math.max(0, Math.abs(slideAngle) - ESC_OUT) * 2.5 : 0;
       const over = Math.max(out, Math.abs(yaw) - (yaw * ask >= 0 ? Math.min(Math.abs(ask) * 1.1, most) + 0.06 : 0.06));
       this.escOver = Math.max(0, over);
       if (over > 0) {
@@ -1476,6 +1478,13 @@ export class Vehicle {
     return 1 - (1 - p.floor) * smoothstep(p.from, p.to, this.wheels[i].brakeT);
   }
 
+  /** How many times its own weight presses it onto the road at a speed, with its wings: at the end where they add least. */
+  wings(speed) {
+    const A = this.spec.aero; if (!A || speed < 10) return 1;
+    const q = 0.5 * 1.2 * speed * speed, a = this.axles[0].zc, b = -this.axles[1].zc, W = this.mass * GRAVITY / (a + b);
+    return 1 + Math.max(0, Math.min(q * A[0] / (W * b), q * A[1] / (W * a)));
+  }
+
   /**
    * The front wheels' angle (+ = left) that gives the turn a key or a stick asks for, at speed. The key asks for a share of
    * the turn the tyres hold (ay, m/s^2), coming on over a moment, the longer the faster, and going as soon as it is let go.
@@ -1491,8 +1500,15 @@ export class Vehicle {
     const fast = smoothstep(HOLD_TO, 65, speed), was = this.askLP ?? 0, off = Math.abs(steer) < Math.abs(was) || steer * was < 0;
     this.askLP = was + clamp(steer - was, -dt / (off ? ASK_OUT : ASK_IN[0] + (ASK_IN[1] - ASK_IN[0]) * fast), dt / (off ? ASK_OUT : ASK_IN[0] + (ASK_IN[1] - ASK_IN[0]) * fast));
     let want = -this.askLP * (this.rollGov ?? 1) * ay * HOLD_MU / speed;
+    const late = this.vel.dot(this.left);
+    // the way it is going comes round later than its nose does: the tyres push sideways only once the car stands at an angle to it. So the nose leads by
+    // as much as the bend still lacks, and as the key is let go it comes back by as much as there is too much of it (at 250 km/h a key was answered
+    // in a second and a half without it, and the car went on turning for two after)
+    const beta = Math.atan2(late, Math.max(5, speed)), path = yaw + clamp((beta - (this.betaWas ?? beta)) / dt, -2, 2); this.betaWas = beta;
+    this.pathLP = (this.pathLP ?? path) + (path - (this.pathLP ?? path)) * Math.min(1, dt / 0.05);
+    want += LEAD * smoothstep(1, 1.5, this.tipG) * (want - this.pathLP);
     // the rear tyres near what they hold: the turn is let off, the more the further past
-    const late = this.vel.dot(this.left), tR = this.tyres[1], slipR = Math.atan2(late - yaw * b, speed) / (tR.alphaPeak * (b1.surf?.slip ?? 1));
+    const tR = this.tyres[1], slipR = Math.atan2(late - yaw * b, speed) / (tR.alphaPeak * (b1.surf?.slip ?? 1));
     want -= Math.sign(-slipR) * Math.max(0, Math.abs(slipR) - 0.8) * TAIL_K;
     this.turnAsk = want;
     // what the rears push sideways with (as felt over the last 40 ms), and the fronts have to

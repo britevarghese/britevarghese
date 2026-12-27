@@ -159,6 +159,25 @@ test('at 160 and 220 km/h on the keys a car turns as soon as it is asked, straig
   }
 });
 
+test('at 250 km/h a sports car answers a key within a second, its way and not only its nose, and goes straight again as soon; its wings turn it too', () => {
+  const pull = (id, kmh) => {
+    const { v, go, slid } = rolling(id, kmh), G = []; let px = v.vel.x, pz = v.vel.z, worst = 0, key = 0;
+    // (the key as the game eases it, core/Input.js; the pull averaged over 50 ms)
+    const part = (t, want) => { const from = G.length; for (let i = 0; i < t * 60; i++) {
+      key += Math.max(-(want ? 3.6 : 7) / 60, Math.min((want ? 3.6 : 7) / 60, want - key));
+      go(1 / 60, { steer: key }, () => { G.push(((v.vel.x - px) * -pz + (v.vel.z - pz) * px) / PHYS_DT / Math.hypot(px, pz) / 9.81); px = v.vel.x; pz = v.vel.z; worst = Math.max(worst, slid()); });
+    } return G.slice(from).map((_, i, A) => { let q = 0, n = 0; for (let j = Math.max(0, i - 12); j <= Math.min(A.length - 1, i + 12); j++) { q += Math.abs(A[j]); n++; } return q / n; }); };
+    const on = part(3, 1), full = on.slice(-240).reduce((a, b) => a + b, 0) / 240, off = part(2, 0);
+    return { full, worst, soon: on.findIndex((g) => g > 0.85 * full) * PHYS_DT, gone: off.findLastIndex((g) => g > 0.2 * full) * PHYS_DT };
+  };
+  for (const id of ['huracan', 'c8', 'r35', 'm4csl', 'senna']) {
+    const r = pull(id, 250), at = `${id}: ${r.full.toFixed(2)} g, there in ${r.soon.toFixed(2)} s, gone in ${r.gone.toFixed(2)} s, ${r.worst.toFixed(0)} degrees sideways`;
+    assert.ok(r.full > 0.9 && r.soon < 0.95 && r.gone < 1.1 && r.worst < 7, at);
+  }
+  // (800 kg of downforce on 1.4 t of McLaren; next to nothing on the Skyline)
+  assert.ok(pull('senna', 250).full > 1.35 * pull('senna', 100).full && pull('r34', 250).full < 1.15 * pull('r34', 100).full);
+});
+
 test('hard on the brakes in a fast bend, on the keys or a steering wheel, the stability control holds the tail', () => {
   for (const id of ['c8', 'huracan', 'p930', 'sti', 'cybertruck', 'prado']) for (const wheel of [false, true]) {
     const { v, go, slid } = rolling(id, 160);
