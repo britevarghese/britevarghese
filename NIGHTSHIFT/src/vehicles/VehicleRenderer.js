@@ -22,8 +22,10 @@ const BEAM_ROWS = 8;   // (of the headlights' light on the road, 34 m of it from
 // 0.35-0.65 m in from the front): the column raked back through the dash, the bar ~10 cm over the shelf, swept back
 // to rubber grips ~0.6 m apart. pivot / axis: the column (up, towards the driver), about which the bar turns as the
 // front wheel; grip / out: the left grip's middle and the bar's direction there, out to its end (mirrored for the right)
-function autoBars(box) {
-  const pivot = new THREE.Vector3(0, box.min.y + 1.07, box.max.z - 0.63), axis = new THREE.Vector3(0, 0.9, -0.42).normalize();
+// (road: how high the road is in there. It was taken from the underside of the bodywork, which is 21 cm over it, and the bar
+// stood level with the driver's chin, held at with straight arms)
+function autoBars(box, road) {
+  const pivot = new THREE.Vector3(0, road + 1.02, box.max.z - 0.63), axis = new THREE.Vector3(0, 0.9, -0.42).normalize();
   const c = pivot.clone().addScaledVector(axis, 0.03);                       // the bar's clamp
   const bend = new THREE.Vector3(0.18, 0, 0), end = new THREE.Vector3(0.36, -0.03, -0.085);
   const out = end.clone().sub(bend).normalize();
@@ -764,6 +766,12 @@ export class VehicleRenderer {
    * markers were guesses on models without a named steering wheel (eyes inside the dash or behind the
    * seats); this works for any closed car. Bikes and open cars keep their marker.
    */
+  // the road under its wheels, in the body's own frame
+  _road() {
+    let y = this._box.min.y; const inv = new THREE.Matrix4().copy(this.body.matrixWorld).invert(), p = new THREE.Vector3();
+    for (const w of this.wheels || []) if (w.pivot?.parent && w.r) y = Math.min(y, p.setFromMatrixPosition(w.pivot.matrixWorld).applyMatrix4(inv).y - w.r);
+    return y;
+  }
   cockpitEye() {
     if (this._eye !== undefined) return this._eye;
     this._cockpitEye();
@@ -782,13 +790,15 @@ export class VehicleRenderer {
     // the passengers, a lorry driver's in the chassis under the load.) Its own wheel, found later, has the last word
     const cab = FRONT_CAB[this.carId];
     if (this._eye && cab && this._probe && this._box) {
-      const B = this._box, x = -0.62, y = B.min.y + seatEye, probe = this._probe;
+      const B = this._box, x = tm && !/^kl_/.test(tm.id) ? 0.65 : -0.62, y = B.min.y + seatEye, probe = this._probe;   // (Port Halvern's drive on the other side)
       const d = probe(x, y, B.max.z + 1, 0, 0, -1);
       this._eye.set(x, y, d !== null ? B.max.z + 1 - d - cab : Math.max(this._eye.z, B.max.z - 1.6));
       const y0 = B.min.y + 1.9, f = probe(x, y0, this._eye.z, 0, -1, 0), c = probe(x, y0, this._eye.z, 0, 1, 0);
       if (f !== null) this._eye.y = THREE.MathUtils.clamp(y0 - f + 1.3, y - 0.6, y + 0.1);
       if (c !== null) this._eye.y = Math.min(this._eye.y, y0 + c - 0.3);        // (clear of the ceiling)
-    } else if (this._eye && seatEye && this._box) {
+      if (this.carId === 'truck') this._eye.set(0.65, 2.16, 2.16);   // (where its own wheel is before one)
+    } else if (this._eye && this.carId === 'van') this._eye.set(0.42, 1.73, 1.08);   // (its roof goes on over the load: the eyes were put right under it)
+    else if (this._eye && seatEye && this._box) {
       this._eye.y = Math.min(this._eye.y, this._box.min.y + seatEye, this._cabin ? this._cabin.roof - 0.5 : Infinity);
     }
     return this._eye;
@@ -796,7 +806,7 @@ export class VehicleRenderer {
 
   // first person looks down a little more from a bus's or a lorry's high seat, and over an auto's handlebars close in
   // front: the wheel or the bars and the hands low in view
-  cockpitPitch() { return FRONT_CAB[this.carId] ? 0.1 : this.carId === 'auto' ? 0.14 : 0; }
+  cockpitPitch() { return FRONT_CAB[this.carId] ? 0.1 : this.carId === 'auto' ? 0.17 : 0; }
 
   _cockpitEye() {
     const mk = this.markers.eye_cockpit;
@@ -814,7 +824,7 @@ export class VehicleRenderer {
       for (const o of meshes) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); tb.copy(o.geometry.boundingBox).applyMatrix4(M.multiplyMatrices(inv, o.matrixWorld)); box.union(tb); }
       this._box = box;
       // an autorickshaw: the driver sits in the middle at the front on a bench, the handlebars before him
-      if (this.carId === 'auto') { this._eye = new THREE.Vector3(0, box.min.y + 1.42, box.max.z - 1.0); return this._eye; }
+      if (this.carId === 'auto') { this._eye = new THREE.Vector3(0, this._road() + 1.45, box.max.z - 1.13); return this._eye; }   // (from the road, too: from the bodywork's underside the eyes were over the windscreen's top edge)
       const rc = new THREE.Raycaster(), O = new THREE.Vector3(), D = new THREE.Vector3();
       const cast = (ox, oy, oz, dx, dy, dz) => {
         O.set(ox, oy, oz).applyMatrix4(body.matrixWorld);
@@ -882,7 +892,7 @@ export class VehicleRenderer {
     if (this._steer !== undefined) return this._steer;
     const eye = this.cockpitEye();
     // an autorickshaw: handlebars (the model has none: ours, over the dash)
-    if (this.carId === 'auto' && eye && this._box) return (this._steer = { eye, bars: autoBars(this._box), rim: false, fit: false });
+    if (this.carId === 'auto' && eye && this._box) return (this._steer = { eye, bars: autoBars(this._box, this._road()), rim: false, fit: false });
     if (!eye || this.bike || !this._probe) return (this._steer = null);
     let hub = null;
     for (let a = 0.45; a <= 0.95 && !hub; a += 0.05) {                       // pitch down, radians

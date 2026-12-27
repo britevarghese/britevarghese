@@ -111,9 +111,9 @@ function signTexture() {
   x.fillRect(90, 44, 4, 38); x.beginPath(); x.moveTo(94, 46); x.lineTo(120, 76); x.lineTo(94, 76); x.closePath(); x.fill();
   x.strokeStyle = '#0d3a7a'; x.lineWidth = 5; for (const y of [110, 120]) { x.beginPath(); x.moveTo(50, y); for (let k = 0; k <= 8; k++) x.lineTo(50 + k * 10.5, y + (k % 2 ? -5 : 5)); x.stroke(); }
   x.fillStyle = '#ffffff'; x.font = '700 64px system-ui, "Segoe UI", Arial, sans-serif'; x.textBaseline = 'middle';
-  x.fillText('KAYAL MERCANTILE BANK', 170, 66);
+  x.fillText('KAYAL MERCANTILE BANK', 170, 66, 826);   // (no wider than the board, whatever the font)
   x.fillStyle = '#e8c040'; x.font = '600 30px system-ui, "Segoe UI", Arial, sans-serif';
-  x.fillText('PERAVOOR BRANCH  ·  ESTD. 1956  ·  GOLD LOAN · SAVINGS · NRI', 172, 122);
+  x.fillText('PERAVOOR BRANCH  ·  ESTD. 1956  ·  GOLD LOAN · SAVINGS · NRI', 172, 122, 822);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
 }
@@ -142,7 +142,9 @@ export function dressBank(game, site) {
     new THREE.MeshStandardMaterial({ color: 0x082a5a, roughness: 0.6 }), new THREE.MeshStandardMaterial({ color: 0x082a5a, roughness: 0.6 }),
     new THREE.MeshStandardMaterial({ color: 0x082a5a, roughness: 0.6 }), new THREE.MeshStandardMaterial({ color: 0x082a5a, roughness: 0.6 }),
     new THREE.MeshStandardMaterial({ map: signTexture(), roughness: 0.45, emissive: 0x202020, emissiveMap: null }), new THREE.MeshStandardMaterial({ color: 0x082a5a })]);
-  put(sign, 0, 2.62, 0.06);
+  // (the whole ground floor is the bank's: a blue band from end to end behind the board. It hung over the middle of two shops' signs, half a name to be read on either side)
+  put(new THREE.Mesh(new THREE.BoxGeometry(len / 0.96 + 0.08, 0.95, 0.34), new THREE.MeshStandardMaterial({ color: 0x0b3a7e, roughness: 0.55 })), 0, 2.61, 0.13);   // (deep enough for a wall that's not quite in line with its box)
+  put(sign, 0, 2.62, 0.3);
   // glass double doors in a steel frame, push bars
   const steel = new THREE.MeshStandardMaterial({ color: 0x9aa0a8, metalness: 0.7, roughness: 0.35 });
   const glass = new THREE.MeshStandardMaterial({ color: 0x9fc4d4, metalness: 0.2, roughness: 0.08, transparent: true, opacity: 0.45 });

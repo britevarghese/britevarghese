@@ -120,10 +120,10 @@ export function interactionProfile(v) {
   let ds = indian ? -1 : G ? (G.eye.x < -0.05 ? -1 : G.eye.x > 0.05 ? 1 : -1) : -1;
   if (kind === 'auto') {
     // the auto driver sits in the middle at the front on a bench, on handlebars
-    pr.seat = new THREE.Vector3(0, groundY + 0.72, box.max.z - 1.05);
+    pr.seat = new THREE.Vector3(0, groundY + 0.72, box.max.z - 1.11);
     // (the grips of the handlebar drawn on it: VehicleRenderer autoBars)
     const H = r.steeringGeom?.()?.bars;
-    pr.bars = H ? { L: H.grip.clone(), R: H.grip.clone().setX(-H.grip.x), pivot: H.pivot, axis: H.axis } : { L: new THREE.Vector3(0.3, pr.seat.y + 0.36, pr.seat.z + 0.48), R: new THREE.Vector3(-0.3, pr.seat.y + 0.36, pr.seat.z + 0.48) };
+    pr.bars = H ? { L: H.grip.clone(), R: H.grip.clone().setX(-H.grip.x), pivot: H.pivot, axis: H.axis, H } : { L: new THREE.Vector3(0.3, pr.seat.y + 0.36, pr.seat.z + 0.48), R: new THREE.Vector3(-0.3, pr.seat.y + 0.36, pr.seat.z + 0.48) };
     r.ensureSteeringWheel?.();
     ds = -1;
   } else if (G) {
@@ -143,10 +143,14 @@ export function interactionProfile(v) {
   // sanity: seat height by class, and the seat inside the front door's opening (eye probes on tall cabins
   // can land on the rear seats)
   // (a mini-truck's cab is a car's height, not a lorry's: its driver was sat on the roof)
-  const H = v.carId === 'minitruck' ? [0.55, 1.0] : { car: [0.42, 0.72], suv: [0.66, 1.0], truck: [1.3, 1.75], bus: [1.0, 1.6], auto: [0.7, 0.85] }[kind];
+  const H = v.carId === 'minitruck' ? [0.55, 1.0] : v.carId === 'van' ? [0.8, 0.98] : v.carId === 'truck' ? [1.3, 1.45] : { car: [0.42, 0.72], suv: [0.66, 1.0], truck: [1.3, 1.75], bus: [1.0, 1.6], auto: [0.7, 0.85] }[kind];
   S.y = clamp(S.y, groundY + H[0], groundY + H[1]);
   // a seated driver's head (with hair) is ~0.86 m above the hips: low supercars sit you right down on the floor
-  if (kind === 'car' || kind === 'suv') S.y = Math.max(groundY + (kind === 'car' ? 0.26 : 0.5), Math.min(S.y, roofY - 0.9));
+  if (kind === 'car' || kind === 'suv') S.y = Math.max(groundY + (kind === 'car' ? 0.2 : 0.5), Math.min(S.y, roofY - 0.9));
+  // the roof's outside over (x, z): a ray from above; null for an open car
+  const roofOver = (x, z) => { const d = (kind === 'car' || kind === 'suv') ? r._probe?.(x, roofY + 0.5, z, 0, -1, 0) ?? null : null, y = d === null ? null : roofY + 0.5 - d; return y !== null && y > groundY + 0.9 && y > S.y + 0.6 ? y : null; }, roofAt = (z) => roofOver(S.x, z);
+  // (measured where the driver's head is: a flat roof has hardly a point in its middle, and read off its points it was 30 cm too low: heads bent, backs laid flat, arms too short for the wheel)
+  if (kind === 'car' || kind === 'suv') { const T = roofTop(pr); for (const o of [-0.15, 0, 0.15]) { const y = roofOver(S.x + o, S.z - 0.08); if (y !== null) for (let j = 0; j < T.length; j++) if (Math.abs(j * 0.05 - Math.abs(S.x + o)) <= 0.08) T[j] = Math.max(T[j], y); } }
   // and under the roof right over the seat: the box's top can be a wing or an aerial (the 930's is 1.65 m, its roof
   // over the driver 1.23 m, and his head stood out through it), and a curved roof is lower over the seat than in
   // the middle (the Huracan's hair showed). A seated head with its hair is ~0.9 m over the hips
@@ -154,7 +158,7 @@ export function interactionProfile(v) {
     const T = roofTop(pr), a = Math.abs(S.x);
     let over = null;
     for (let j = 0; j < T.length; j++) if (Math.abs(j * 0.05 - a) <= 0.12) over = Math.min(over ?? 9, T[j]);
-    if (over !== null) S.y = Math.min(S.y, Math.max(groundY + (kind === 'car' ? 0.26 : 0.5), over - 0.93));
+    if (over !== null) S.y = Math.min(S.y, Math.max(groundY + (kind === 'car' ? 0.2 : 0.5), over - 0.93));
   }
   // the model's driver's eye is trusted when it sits where a driver's eyes are: 0.2-1.05 m behind the windscreen
   // header. Otherwise (estimated markers on some imports) the hips go to the back of the front door's opening,
@@ -168,16 +172,27 @@ export function interactionProfile(v) {
   }
   // and never ahead of the windscreen
   if (header !== null && kind === 'car' && S.z > header - 0.2) S.z = header - 0.32;
+  // (lots of room over the head: a soft top's few points had read as a low roof, and a Thar's driver sat with the sill at the chin)
+  { const y = roofAt(S.z); if (G && y !== null && y - S.y > 1.05) { S.y = Math.max(S.y, Math.min(G.eye.y - 0.66, y - 0.98, groundY + H[1] + 0.1)); const T = roofTop(pr), a = Math.abs(S.x); for (let j = 0; j < T.length; j++) if (Math.abs(j * 0.05 - a) <= 0.25) T[j] = Math.max(T[j], y); } }
+  // (a wheel of our own: at the height of the arms, not of the eyes; and nearer in a low car, where one lies back under the roof)
+  if (G && !G.rim && (kind === 'car' || kind === 'suv')) { const low = kind === 'car' && (roofAt(S.z) ?? 9) - S.y < 1.06; G.hub.y = Math.min(G.hub.y, S.y + (low ? 0.38 : 0.4)); if (low) G.hub.z = Math.min(G.hub.z, S.z + 0.3); pr.wheel.hub.y = G.hub.y; pr.wheel.hub.z = G.hub.z; r._ownWheel?.position.copy(G.hub); }
   // (a bus's flat wheel sits low, nearly in the driver's lap)
   if (kind !== 'auto' && (!pr.wheel || Math.abs(pr.wheel.hub.z - S.z - 0.58) > 0.3 || pr.wheel.hub.y < S.y + (kind === 'bus' ? 0.05 : 0.2))) {
     // a wheel where a driver's hands would find it (and draw one if the model has none there)
     const axis = new THREE.Vector3(0, 0.42, -1).normalize(), up0 = new THREE.Vector3(0, 1, 0).projectOnPlane(axis).normalize();
     pr.wheel = { hub: new THREE.Vector3(S.x, S.y + (kind === 'bus' || kind === 'truck' ? 0.5 : 0.42), S.z + 0.58), axis, up0, right0: new THREE.Vector3().crossVectors(up0, axis).normalize(), R: kind === 'bus' ? 0.24 : 0.18 };
     pr.ownWheel = true;
+    if (G && !G.rim) { G.hub.copy(pr.wheel.hub); G.axis.copy(axis); G.up0.copy(up0); G.right0.copy(pr.wheel.right0); G.R = pr.wheel.R; }
   }
+  // the wheel is there in every view: a lorry's and a Thar's driver, seen from outside, held on to nothing
+  if (G && !G.rim) r.ensureSteeringWheel?.();
+  // how far up the seat goes: the hips 36 cm short of the wheel's middle. Where the roof comes down on the way, the seat goes down with it
+  if (pr.wheel) { pr.lies = kind === 'car' && (roofAt(S.z) ?? 9) - S.y < 0.97; pr.most = clamp(pr.wheel.hub.z - S.z - 0.36, 0, 0.3); const y = pr.most > 0.02 ? roofAt(S.z + pr.most + 0.04) : null; pr.dip = y === null ? 0 : clamp(S.y + 0.93 - y, 0, 0.12); }
   pr.floorY = S.y - (kind === 'bus' || kind === 'truck' ? 0.44 : kind === 'auto' ? 0.4 : 0.3);
   const ahead = pr.wheel ? pr.wheel.hub.z + 0.42 : S.z + 0.62;
   pr.pedals = { L: new THREE.Vector3(S.x + 0.13, pr.floorY + 0.06, ahead), R: new THREE.Vector3(S.x - 0.11, pr.floorY + 0.1, ahead + 0.04) };
+  // (an autorickshaw: flat on its floor, short of the front panel. They went out through it and stood on the front wheel)
+  if (kind === 'auto') { pr.floorY = groundY + 0.23; pr.pedals = { L: new THREE.Vector3(0.14, pr.floorY + 0.1, S.z + 0.25), R: new THREE.Vector3(-0.14, pr.floorY + 0.1, S.z + 0.27) }; }
   // the driver's door: the model's own hinge, or a typical one
   const d = r.doors?.[ds];
   pr.door = d ? { side: ds, hinge: d.hinge.clone(), len: d.len, real: true } : { side: ds, hinge: new THREE.Vector3(ds * halfW, groundY + 0.6, S.z + 0.72), len: kind === 'auto' ? 0 : 1.0, real: false };
@@ -231,6 +246,22 @@ export function showSockets(v, on) {
 function gripPoint(W, ang, steer, out) {
   const a = ang - steer * 2.6;
   return out.copy(W.hub).addScaledVector(W.up0, Math.cos(a) * W.R).addScaledVector(W.right0, -Math.sin(a) * W.R);
+}
+
+// How a hand is closed round something: `at` the middle of the palm's hold, `bar` the way it runs, out to the little finger's side,
+// `up` from it to the palm, `fwd` the way the fingers go over it (the wrist is behind). All in the vehicle's frame, square to one
+// another. barGrip: a handlebar's grip (H: grip, pivot, axis, out), turned about its column; rimGrip: a steering wheel's rim at clock
+// angle a (W: hub, axis to the driver, up0 / up, right0 / right, R), s the side of the hand
+const HAND_BACK = 0.078, HAND_UP = 0.034, _gq = new THREE.Quaternion();
+export function barGrip(H, s, turn) {
+  _gq.setFromAxisAngle(H.axis, turn); const at = H.grip.clone().setX(s * Math.abs(H.grip.x)).sub(H.pivot).applyQuaternion(_gq).add(H.pivot);
+  const bar = (H.out ? H.out.clone().setX(Math.abs(H.out.x)) : H.end.clone().setX(Math.abs(H.end.x) - H.bend).normalize()); bar.x *= s; bar.applyQuaternion(_gq).normalize();
+  const up = new THREE.Vector3(0, 1, 0).addScaledVector(bar, -bar.y).normalize(), fwd = new THREE.Vector3().crossVectors(bar, up).multiplyScalar(s);
+  return { at, bar, up, fwd };
+}
+export function rimGrip(W, a, s) {
+  const U = W.up0 || W.up, X = W.right0 || W.right, up = U.clone().multiplyScalar(Math.cos(a)).addScaledVector(X, -Math.sin(a)), fwd = W.axis.clone().negate();
+  return { at: W.hub.clone().addScaledVector(up, W.R), bar: U.clone().multiplyScalar(-Math.sin(a) * s).addScaledVector(X, -Math.cos(a) * s), up, fwd };
 }
 
 // ------------------------------------------------------------------------------------------- body IK
@@ -293,6 +324,32 @@ export class BodyIK {
     this.aim(B[mid], B[end], target, w);
   }
   arm(side, target, hint, w) { const S = side > 0 ? 'Left' : 'Right'; this.limb(S + 'Arm', S + 'ForeArm', S + 'Hand', target, hint, w, this.len.upper, this.len.fore); }
+  // a hand closed round G (barGrip / rimGrip, in the world by now): the wrist behind it, the knuckles over it, turned till the little
+  // finger is the outer one, the fingers shut. (It was the wrist that was put there: open hands stood in the air beyond the wheel)
+  hold(side, G, hint, w = 1) {
+    if (w <= 0.001) return; const B = this.h.B, S = side > 0 ? 'Left' : 'Right', H = B[S + 'Hand'], M = B[S + 'HandMiddle1'], I = B[S + 'HandIndex1'], P = B[S + 'HandPinky1'];
+    this.arm(side, new THREE.Vector3().copy(G.at).addScaledVector(G.fwd, -HAND_BACK).addScaledVector(G.up, HAND_UP), hint, w); if (!H || !M) return;
+    this.aim(H, M, new THREE.Vector3().copy(G.at).addScaledVector(G.fwd, 0.012).addScaledVector(G.up, HAND_UP + 0.002), w);
+    if (I && P) {
+      const o = wpos(H, new THREE.Vector3()), along = wpos(M, new THREE.Vector3()).sub(o).normalize(), k = wpos(P, new THREE.Vector3()).sub(wpos(I, o)); k.addScaledVector(along, -k.dot(along)).normalize();
+      const want = G.bar.clone().addScaledVector(along, -G.bar.dot(along)).normalize(); this.turn(H, _gq.setFromAxisAngle(along, Math.atan2(along.dot(o.crossVectors(k, want)), k.dot(want)) * w));
+    }
+    this.h.grip?.(S, w); H.updateWorldMatrix(false, true);
+  }
+  // the back off the backrest, so much further forward at the neck (14 cm at the most), the head as upright as it was
+  lean(m) {
+    const B = this.h.B; if (!(m > 0.005) || !B.Spine || !B.Neck) return; const q = B.Neck.getWorldQuaternion(new THREE.Quaternion());
+    this.aim(B.Spine, B.Neck, wpos(B.Neck, _a).addScaledVector(this.h.group.getWorldDirection(_c), Math.min(m, 0.14)).clone());
+    B.Neck.quaternion.copy(B.Neck.parent.getWorldQuaternion(_lq3).invert().multiply(q)); B.Neck.updateWorldMatrix(false, true);
+  }
+  // both hands on, leaning after a grip that a full lock takes out of reach
+  holdBoth(L, R, hl, hr, w = 1) { if (w > 0.5) this.lean(Math.max(this.short(1, L, 0.98), this.short(-1, R, 0.98))); this.hold(1, L, hl, w); this.hold(-1, R, hr, w); }
+  // how much nearer the shoulder has to come for the arm to reach G with a bend in the elbow (about 125 degrees; k: of its length), m
+  short(side, G, k = 0.89) {
+    const a = wpos(this.h.B[side > 0 ? 'LeftArm' : 'RightArm'], _a), t = _b.copy(G.at).addScaledVector(G.fwd, -HAND_BACK).addScaledVector(G.up, HAND_UP).sub(a), L = (this.len.upper + this.len.fore) * k;
+    // (level, along the way the body faces: what's left of the reach after what's to the side and below)
+    const f = this.h.group.getWorldDirection(_c), z = t.dot(f), rest = L * L - (t.lengthSq() - z * z); return z - Math.sqrt(Math.max(rest, 0.01));
+  }
   leg(side, target, hint, w) { const S = side > 0 ? 'Left' : 'Right'; this.limb(S + 'UpLeg', S + 'Leg', S + 'Foot', target, hint, w, this.len.thigh, this.len.shin); }
 }
 
@@ -768,20 +825,24 @@ export class VehicleInteraction {
   _seatedPose(dt, wHands) {
     const st = this.st, v = st.v, P = st.P, s = v.state;
     const steer = s.wheelSteer || 0;
-    const hips = _hp.copy(P.seat); hips.x += this.sway.x * 0.35;
+    const hips = _hp.copy(P.seat); hips.x += this.sway.x * 0.35; hips.z += st.fwd || 0; if (P.dip && st.fwd) hips.y -= P.dip * Math.min(1, st.fwd / P.most);
     this._poseLocal(dt, hips, 0, (ik) => {
       // feet on the pedals (the right foot presses with the throttle / brake)
       const thr = P.passenger ? 0 : v.controls?.throttle || 0, brk = P.passenger ? 0 : v.controls?.brake || 0;
       ik.leg(1, this._toWorld(v, P.pedals.L), this._hint(v, 0.15, 0.5, 1), 1);
       ik.leg(-1, this._toWorld(v, _a.copy(P.pedals.R).add(_k.set(brk > 0.1 ? 0.12 : 0, -0.03 * Math.max(thr, brk), 0.04 * Math.max(thr, brk)))), this._hint(v, -0.15, 0.5, 1), 1);
+      if (P.kind === 'auto') for (const [S, q] of [['Left', P.pedals.L], ['Right', P.pedals.R]]) if (this.human.B[S + 'ToeBase']) ik.aim(this.human.B[S + 'Foot'], this.human.B[S + 'ToeBase'], this._toWorld(v, _a.set(q.x * 1.15, q.y - 0.065, q.z + 0.13)).clone(), 1);
       // the torso sways with the car (forward under braking, back under acceleration, out in the turns)
       ik.aim(this.human.B.Spine, this.human.B.Neck, wpos(this.human.B.Neck, _a).add(this._dirW(v, -this.sway.x, 0, this.sway.z, _b)), 1);
       if (!P.bars) this._clearRoof(ik, v, P, 1, true);
+      if (P.wheel) this._near(ik, v, dt, (s) => rimGrip(P.wheel, s * 1.25, s), P.most, P.lies); else if (P.bars?.H) this._near(ik, v, dt, (s) => barGrip(P.bars.H, s, 0), 0.1);
       // hands on the wheel, turning with it (ten to two), or on the bars
       if (P.wheel) {
-        for (const side of [1, -1]) ik.arm(side, this._toWorld(v, gripPoint(P.wheel, side * 1.05, steer, _a)), this._hint(v, side * 0.6, -0.8, -0.2), wHands);
+        const G = (s) => this._gripW(v, rimGrip(P.wheel, s * 1.25 - steer * 2.6, s)); ik.holdBoth(G(1), G(-1), this._hint(v, 0.6, -0.8, -0.2), this._hint(v, -0.6, -0.8, -0.2), wHands);
       } else if (P.bars) {
         const turn = steer * 0.5, B = P.bars;
+        if (B.H) { ik.holdBoth(this._gripW(v, barGrip(B.H, 1, steer)), this._gripW(v, barGrip(B.H, -1, steer)), this._hint(v, 0.7, -0.7, -0.2), this._hint(v, -0.7, -0.7, -0.2), wHands); }
+        else
         for (const side of [1, -1]) {
           const g = _a.copy(B[side > 0 ? 'L' : 'R']);
           // (our handlebar turns about its column with the front wheel: the grips with it)
@@ -794,6 +855,16 @@ export class VehicleInteraction {
       if (gz) this._look(ik, gz, 0.8);
       else this._look(ik, this._toWorld(v, _c.set(P.seat.x - steer * 5, P.seat.y + 0.6, P.seat.z + 12), _c), 0.55);
     });
+  }
+
+  // a grip in the vehicle's frame, out into the world
+  _gripW(v, G) { this._toWorld(v, G.at, G.at); for (const k of ['bar', 'up', 'fwd']) this._dirW(v, G[k].x, G[k].y, G[k].z, G[k]); return G; }
+  // the seat moved up till the arms have a bend at the wheel (`most`: as near as a seat goes), smoothly, and the back off the backrest
+  // for what's still missing: arms as straight as sticks didn't reach it
+  _near(ik, v, dt, at, most, lies = false) {
+    const st = this.st; if (!st) return; const d = Math.max(ik.short(1, this._gripW(v, at(1))), ik.short(-1, this._gripW(v, at(-1)))), now = st.fwd || 0;
+    const want = clamp(now + d, 0, Math.max(0, most)); st.fwd = st.near ? now + (want - now) * Math.min(1, dt * 5) : want; st.near = true;
+    if (!lies) ik.lean(d - (want - now) - 0.02);   // (not up into a low car's roof)
   }
 
   // -------------------------------------------------------------- posing helpers

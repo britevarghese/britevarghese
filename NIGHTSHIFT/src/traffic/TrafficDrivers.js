@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TRAFFIC_MODELS } from '../vehicles/VehicleCatalog.js';
-import { BodyIK } from '../vehicles/Interaction.js';
+import { BodyIK, barGrip, rimGrip } from '../vehicles/Interaction.js';
 
 const _m = new THREE.Matrix4(), _inv = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _one = new THREE.Vector3(1, 1, 1);
 const _seat = new THREE.Vector3(), _hip = new THREE.Vector3();
@@ -15,14 +15,14 @@ const CAB_Z = { minitruck: 1.0, lorry: 3.15, ksrtc: 4.55, pvtbus2: 4.45, bolero:
 // too slow to do in traffic): the eyes, the wheel's middle, the way it faces, its radius; own: the model has none, one is
 // drawn; shut: its windows are painted on, nobody to be seen. (By the markers a Scorpio's driver sat in the third row,
 // a Dzire's under the dash, and nobody's hands were on the wheel)
-const CABS = {
-  auto: { eye: [0, 1.4, 0.15], bars: { pivot: [0, 1.283, 0.684], axis: [0, 0.906, -0.423], c: [0, 1.31, 0.672], bend: 0.18, end: [0.36, -0.03, -0.085], grip: [0.306, 1.289, 0.612] } },
+export const CABS = {
+  auto: { eye: [0, 1.4, 0.15], bars: { pivot: [0, 1.02, 0.684], axis: [0, 0.906, -0.423], c: [0, 1.047, 0.672], bend: 0.18, end: [0.36, -0.03, -0.085], grip: [0.306, 1.026, 0.612] } },
   m800: { eye: [-0.291, 1.154, -0.176], hub: [-0.291, 0.795, 0.531], axis: [0, 0.608, -0.794], R: 0.17 },
   dzire: { eye: [-0.329, 1.272, -0.202], hub: [-0.329, 0.964, 0.349], axis: [-0.006, 0.425, -0.905], R: 0.152 },
   brezza: { eye: [-0.332, 1.4, -0.272], hub: [-0.332, 1.084, 0.325], axis: [-0.018, 0.405, -0.914], R: 0.13 },
   ertiga: { eye: [-0.324, 1.31, 0.046], hub: [-0.324, 1.012, 0.634], axis: [0.006, 0.505, -0.863], R: 0.15 },
-  scorpio: { eye: [-0.372, 1.552, 0.083], hub: [-0.372, 1.147, 0.68], axis: [-0.002, 0.424, -0.906], R: 0.138 },
-  thar: { eye: [-0.399, 1.608, -0.195], hub: [-0.399, 1.308, 0.305], axis: [0, 0.387, -0.922], R: 0.175, own: true },
+  scorpio: { eye: [-0.372, 1.552, 0.083], hub: [-0.372, 1.147, 0.68], axis: [-0.002, 0.424, -0.906], R: 0.138, dip: 0.05 },
+  thar: { eye: [-0.399, 1.608, -0.195], hub: [-0.399, 1.25, 0.305], axis: [0, 0.387, -0.922], R: 0.175, own: true },
   minitruck: { eye: [-0.391, 1.48, 0.795], hub: [-0.391, 1.03, 1.215], axis: [0, 0.751, -0.661], R: 0.19, own: true },
   bolero: { shut: true }, ksrtc: { shut: true },
   lorry: { eye: [-0.62, 2.597, 2.913], hub: [-0.62, 2.147, 3.333], axis: [0, 0.751, -0.661], R: 0.23, own: true },
@@ -119,17 +119,17 @@ export class TrafficDrivers {
     const i = this.pool.findIndex((h) => h.person.rig === P.rig);
     let h = i >= 0 ? this.pool.splice(i, 1)[0] : null;
     if (h) h.wear(P); else h = H.create(P, { shadow: false });
-    if (h) { h.play('drive', { hold: true, fade: 0 }); h._ik = new BodyIK(h); }
+    if (h) { h.play('drive', { hold: true, fade: 0 }); h._ik = new BodyIK(h); h._fwd = h._low = 0; }
     return h;
   }
-  // the hands on the wheel at ten to two, or on the bars; the wheel that's drawn turns, and they with it (_m: the car)
-  _hands(c, h, C) {
-    const st = c.steer || 0, ik = h._ik;
-    for (const s of [1, -1]) {
-      if (C.bars) _t.copy(C.bars.grip).setX(s * C.bars.grip.x).sub(C.bars.pivot).applyQuaternion(_qt.setFromAxisAngle(C.bars.axis, st)).add(C.bars.pivot).add(_k.set(0, 0.03, -0.07));
-      else { const a = s * 1.05 - (C.own ? st * 2.6 : 0); _t.copy(C.hub).addScaledVector(C.up, Math.cos(a) * C.R).addScaledVector(C.right, -Math.sin(a) * C.R).addScaledVector(C.axis, 0.035).addScaledVector(C.up, -0.05); }
-      ik.arm(s, _t.applyMatrix4(_m), _h.set(s * 0.6, -0.8, -0.2).applyQuaternion(_q), 1);
-    }
+  // the hands closed round the wheel a little above its middle, or round the bars; the wheel that's drawn turns, and they
+  // with it (_m: the car). `reach`: only how far forward the body has to come for the arms to keep a bend, wheel straight
+  _hands(c, h, C, reach = false) {
+    const st = reach ? 0 : c.steer || 0, ik = h._ik, two = [1, -1].map((s) => {
+      const G = C.bars ? barGrip(C.bars, s, st) : rimGrip(C, s * 1.25 - (C.own ? st * 2.6 : 0), s); G.at.applyMatrix4(_m); for (const k of ['bar', 'up', 'fwd']) G[k].applyQuaternion(_q); return G;
+    });
+    if (reach) return Math.max(ik.short(1, two[0]), ik.short(-1, two[1]));
+    ik.holdBoth(two[0], two[1], _h.set(0.6, -0.8, -0.2).applyQuaternion(_q).clone(), _h.set(-0.6, -0.8, -0.2).applyQuaternion(_q).clone()); return 0;
   }
   _put(h) { h._wheel?.removeFromParent(); h._wheel = null; h.group.removeFromParent(); h.strip(); if (this.pool.length < 4) this.pool.push(h); else h.dispose(); }
 
@@ -176,8 +176,11 @@ export class TrafficDrivers {
       const C = CABS[c.type]; if (!C) continue;
       // (a tall one sits lower: the eyes no higher than the cab has them)
       if (posed && h.B.Head) h._low = Math.max(0, h.B.Head.getWorldPosition(_hip).applyMatrix4(_inv.copy(_m).invert()).y - (C.eye.y - 0.06));
-      if (h._low) { h.group.position.y -= h._low; h.group.updateMatrixWorld(true); }
-      if (posed) this._hands(c, h, C);
+      if (h._low) h.group.position.y -= h._low;
+      // (and up to the wheel, as one moves the seat: they sat where the arms, dead straight, didn't reach it)
+      if (h._fwd) { h.group.position.addScaledVector(_k.set(0, 0, 1).applyQuaternion(_q), h._fwd); if (C.dip) h.group.position.y -= C.dip * Math.min(1, h._fwd / 0.15); }   // (dip: the roof comes down on the way, and the seat with it)
+      if (h._low || h._fwd) h.group.updateMatrixWorld(true);
+      if (posed) { const d = this._hands(c, h, C, true); const f = Math.max(0, Math.min(d, (C.bars ? 0.1 : C.hub.z - this._seatOf(c.type).z - 0.36) - (h._fwd || 0))); if (f > 0.004) { h._fwd = (h._fwd || 0) + f; h.group.position.addScaledVector(_k.set(0, 0, 1).applyQuaternion(_q), f); h.group.updateMatrixWorld(true); } h._ik.lean(d - f - 0.02); this._hands(c, h, C); }
       if (C.own || C.bars) {
         const w = h._wheel ??= this._wheel(c.type, C);
         w.position.copy(C.bars ? C.bars.pivot : C.hub).applyMatrix4(_m);
