@@ -34,7 +34,10 @@ const F_HEAD = `varying vec3 vCar; varying vec4 vDirt; uniform highp sampler3D u
 float gDust = 0.0, gMud = 0.0, gH = 0.0;
 void grime(inout vec4 col, float glass) {
   if (vDirt.x + vDirt.y < 0.004) return;
-  vec3 p = vCar + vec3(vDirt.w * 1.7, 0.0, vDirt.w * 2.9), cn = normalize(cross(dFdx(vCar), dFdy(vCar)) + 1e-9); float px = length(fwidth(vCar));
+  float px = length(fwidth(vCar));
+  /* (from a way off, where a pixel is a centimetre and a half of the car and more: only how dirty it is, how high up. Most of a car's triangles are smaller than a pixel, and each had the whole of what follows worked out four times) */
+  if (px > 0.017) { float b0 = max(1.0, uAxle.z / 0.31), y0 = (vCar.y - (uAxle.z - 0.3) * 1.3) / b0, l0 = 1.0 - clamp((y0 - 0.14) / 0.78, 0.0, 1.0), t0 = clamp((uAxle.y - 0.1 - vCar.z) * 1.4, 0.0, 1.0) * (1.0 - clamp((y0 - 0.3) * 0.85, 0.0, 1.0)), r0 = l0 * l0 * 0.75 + t0 * 0.7 + 0.08; gDust = min(0.9, vDirt.x * (0.12 + r0) * 0.95) * mix(1.0, 0.62, glass); gMud = clamp(vDirt.y * (r0 * 1.35 - 0.12), 0.0, 0.85) * mix(1.0, 0.8, glass); col.rgb = mix(col.rgb, vec3(0.33, 0.195, 0.11), gDust * 0.88); col.rgb = mix(col.rgb, mix(vec3(0.21, 0.11, 0.055), vec3(0.1, 0.047, 0.022), vDirt.z), gMud); col.a = max(col.a, max(gDust * 0.66, gMud * 0.9)); return; }
+  vec3 p = vCar + vec3(vDirt.w * 1.7, 0.0, vDirt.w * 2.9), cn = normalize(cross(dFdx(vCar), dFdy(vCar)) + 1e-9);
   vec4 n1 = texture(uNoise3, p * 0.62), n2 = texture(uNoise3, p * 2.3 + 0.37), n3 = texture(uNoise3, p * 7.1 + 0.71);
   float big = max(1.0, uAxle.z / 0.31), y = (vCar.y - (uAxle.z - 0.3) * 1.3) / big + (n1.g - 0.5) * 0.14, ax = abs(vCar.x), low = 1.0 - smoothstep(0.14, 0.92, y);
   float tail = smoothstep(uAxle.y - 0.18, uAxle.y - 0.8, vCar.z) * (1.0 - smoothstep(0.3, 1.5, y));

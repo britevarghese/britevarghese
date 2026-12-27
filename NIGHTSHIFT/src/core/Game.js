@@ -762,9 +762,9 @@ export class Game {
     if (this._pkT <= 0 || !this._pk) {
       this._pkT = 0.5;
       const all = this.world.planner.parked, near = [];
-      for (const c of all) { const d = Math.hypot(c.x - cp.x, c.z - cp.z); if (d < 170) near.push([d, c]); }
+      const q = this.preset.shadows, most = q === "off" || !q ? (this.preset.textureSize > 256 ? 7 : 4) : q === "high" ? 30 : 16, reach = most < 8 ? 70 : most < 20 ? 110 : 170; for (const c of all) { const d = Math.hypot(c.x - cp.x, c.z - cp.z); if (d < reach && !c.gone) near.push([d, c]); }
       near.sort((a, b) => a[0] - b[0]);
-      this._pk = near.slice(0, 36).map(([d, c]) => (c._r ||= { type: c.type, x: c.x, y: this.world.layout.groundHeight(c.x, c.z), z: c.z, yaw: c.rot, pitch: 0, roll: 0, color: new THREE.Color(TRAFFIC_COLORS[c.color % TRAFFIC_COLORS.length]), brake: 0, spin: 0, lod: 0, dist: d, parked: true }));
+      this._pk = near.slice(0, most).map(([d, c]) => (c._r ||= { home: c, type: c.type, x: c.x, y: this.world.layout.groundHeight(c.x, c.z), z: c.z, yaw: c.rot, pitch: 0, roll: 0, color: new THREE.Color(TRAFFIC_COLORS[c.color % TRAFFIC_COLORS.length]), brake: 0, spin: 0, lod: 0, dist: d, parked: true }));
     }
     for (const r of this._pk) { r.dist = Math.hypot(r.x - cp.x, r.z - cp.z); r.lod = r.dist < this.preset.carLod1Distance ? 0 : 1; }
     return this._pk;

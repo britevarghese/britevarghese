@@ -235,6 +235,7 @@ export class OnFoot {
     for (const u of g.police?.units || []) { const vs = u.vehicle.state; if (Math.hypot(vs.vx, vs.vz) < 2) consider('police', u, vs.x, vs.z, 0.9); }
     if (!g.story?.active) for (const r of g.rivals?.rivals || []) { const vs = r.v.state; if (Math.hypot(vs.vx, vs.vz) < 2) consider('rival', r, vs.x, vs.z, 0.9); }
     for (const c of g.traffic?.cars || []) if (TRAFFIC_VEHICLES[c.type]) consider('traffic', c, c.x, c.z, c.spec?.w ? c.spec.w * 0.5 : 0.9);
+    for (const c of g._pk || []) if (c.home && !c.home.gone && c.dist < 30 && TRAFFIC_VEHICLES[c.type]) consider('home', c, c.x, c.z, 0.9);   // (standing in its car porch)
     return best;
   }
 
@@ -245,6 +246,7 @@ export class OnFoot {
     if (target.kind === 'remote') { g.net.requestTake(target.ref); return false; } // the server hands it over (enterTaken)
     let v;
     if (target.kind === 'own') v = g.player;
+    else if (target.kind === 'home') { v = this._fromPorch(target.ref); if (!v) return false; this._park(g.player); }
     else if (target.kind === 'parked') {
       v = target.ref;
       this.parked.splice(this.parked.indexOf(v), 1);
@@ -476,6 +478,11 @@ export class OnFoot {
     { const D = c.dirt, w = g.env?.state.wetness || 0; if (D && v.renderer.grime) v.renderer.grime.uDirt.value.set(D[0] * (1 - w * 0.75), D[1] + w * D[2], w, D[3]); }   // (as dirty as it was)
     v.renderer.enableDents?.();
     return v;
+  }
+  // somebody's car out of its car porch: no driver to throw out, but whoever sees it will tell
+  _fromPorch(c) {
+    const g = this.game, def = TRAFFIC_VEHICLES[c.type], v = this._make(c); if (!v) return null; g.scene.add(v.renderer.group); v.place(c.x, c.z, c.yaw); v.stolen = true; c.home.gone = true; if (c.home.col) c.home.col.h = -1e9; g._pkT = 0; g._pk = g._pk?.filter((q) => q !== c);
+    g.audio?.playEvent('collision', { intensity: 0.1, type: 'light', position: { x: c.x, y: 0.5, z: c.z } }); g.police?.reportInfraction('carjack', 1, 35); g.ui.toast(`Stole a ${def.name}`, '', 2); bus.emit('player:carjack', { type: c.type }); return v;
   }
   _jack(c) {
     const g = this.game, def = TRAFFIC_VEHICLES[c.type], crushed = g.trafficRenderer?.crushed?.take(c), v = crushed || (this.prep?.c === c && this.prep.v) || this._make(c); if (!v) return null; const dmg = crushed?.state.damage || 0;
@@ -832,7 +839,7 @@ export class OnFoot {
     }
     // enter a vehicle
     const near = this.nearestVehicle(); this._prepare(near?.kind === 'traffic' ? near.ref : null, dt);
-    const what = { traffic: `steal this ${vehicleWord(near?.ref.type)}`, police: 'steal the police car', rival: 'take their car', remote: `take ${g.net?.names.get(near?.ref.owner) || 'their'}'s ${vehicleWord(near?.ref.carId)}` }[near?.kind] || 'get in';
+    const what = { traffic: `steal this ${vehicleWord(near?.ref.type)}`, home: `steal this ${vehicleWord(near?.ref.type)}`, police: 'steal the police car', rival: 'take their car', remote: `take ${g.net?.names.get(near?.ref.owner) || 'their'}'s ${vehicleWord(near?.ref.carId)}` }[near?.kind] || 'get in';
     // or a building: walk up to a wall
     let door = !near && I ? I.doorAt(s.x, s.z, s.yaw) : null; if (door && !I.custom?.get(door.c)) door = null;   // (all others are walked in by: Interiors._come)
     if (door && this.pistol.armed && !I.custom?.get(door.c)) door = null;

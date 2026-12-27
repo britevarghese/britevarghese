@@ -124,7 +124,7 @@ export function addPorch(tile, D, B, C, TILE) {
       P.way = d + sl + 2; if (B.home) { const Y = yardOf(tile, B, P, { L, c, out, bad, building: (e, q) => tile.classAt(e, q) === C.building && tile.inBuilding(e, q, 0.05) || tile.inBuilding(e, q, 0.05), wall, g0 }); P.yard = { a: Y.a, b: Y.b, z1: Y.z1 }; if (B.home.car) B.porch.out = Math.max(B.porch.out, B.home.car.z + 0.4); } layPorch(tile, P);
       const ang = Math.atan2(-ue, un), solid = (q, s, hx, hz, top) => { const [e, m] = out(q, s); const k = { cx: -(tile.E0 + e), cz: tile.N0 + m, hx, hz, cos: Math.cos(ang), sin: Math.sin(ang), angle: ang, h: top, kind: 'barrier', porch: true, minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 }; tile.colliders.push(k); made?.cols.push(k); };
       solid(d / 2, 0, d / 2, w / 2, y);
-      if (B.home?.car) { const K = B.home.car; for (const s of [K.a + 0.14, K.b - 0.14]) solid(K.z - 0.1, s, 0.15, 0.15, g0 + 2.7); if (B.home.parked) solid(B.home.parked.z, B.home.parked.s, 2.0, 0.85, g0 + K.y0 + 1.45); }
+      if (B.home?.car) { const K = B.home.car; for (const s of [K.a + 0.14, K.b - 0.14]) solid(K.z - 0.1, s, 0.15, 0.15, g0 + 2.7); if (B.home.parked) { solid(B.home.parked.z, B.home.parked.s, 2.0, 0.85, g0 + K.y0 + 1.45); B.home.parked.col = tile.colliders[tile.colliders.length - 1]; } }
       if (deep) for (const s of [-1, 1]) solid(d * 0.47, s * w * 0.472, d * 0.47, 0.07, y + 0.57);
     }
     return;
