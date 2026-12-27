@@ -481,7 +481,7 @@ export class OnFoot {
   }
   // somebody's car out of its car porch: no driver to throw out, but whoever sees it will tell
   _fromPorch(c) {
-    const g = this.game, def = TRAFFIC_VEHICLES[c.type], v = this._make(c); if (!v) return null; g.scene.add(v.renderer.group); v.place(c.x, c.z, c.yaw); v.stolen = true; c.home.gone = true; if (c.home.col) c.home.col.h = -1e9; g._pkT = 0; g._pk = g._pk?.filter((q) => q !== c);
+    const g = this.game, def = TRAFFIC_VEHICLES[c.type], v = this._make(c); if (!v) return null; g.scene.add(v.renderer.group); v.place(c.x, c.z, c.yaw); v.stolen = true; if (g.world.takeCar) g.world.takeCar(c.home); else c.home.gone = true; g._pkT = 0; g._pk = g._pk?.filter((q) => q !== c);
     g.audio?.playEvent('collision', { intensity: 0.1, type: 'light', position: { x: c.x, y: 0.5, z: c.z } }); g.police?.reportInfraction('carjack', 1, 35); g.ui.toast(`Stole a ${def.name}`, '', 2); bus.emit('player:carjack', { type: c.type }); return v;
   }
   _jack(c) {

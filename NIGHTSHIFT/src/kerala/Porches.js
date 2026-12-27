@@ -143,6 +143,7 @@ export function layPorch(tile, P) {
 export function clearPorch(c) {
   const Q = c.bld?.porch; if (!Q) return false;
   for (const [k, sq, o] of Q.at) Q.tile.near?.[k]?.[sq]?.fill(0, o, o + 9);
+  for (const k of Q.tile.parkedCars || []) if (Q.cols.includes(k.col)) k.gone = true;   // (and the car that stood in its car porch: at the bank's door F took it, and nobody ever got in)
   for (const k of Q.cols) { k.h = -1e9; k.hx = k.hz = 0; }
   if (Q.P) Q.P.hw = Q.P.sw = -1;
   c.bld.porch = c.bld.door = null; return true;

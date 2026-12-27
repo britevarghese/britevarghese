@@ -159,7 +159,7 @@ export class KeralaWorld {
       pedAcross: (g, x, z) => W.pedAcross(g, x, z),
       pedOnward: (g, fwd, x, z) => W.pedOnward(g, fwd, x, z),
     };
-    this.planner = { colliders: [], props: [], buildings: [], get parked() { const L = []; for (const t of W.tiles.values()) if (t.parkedCars && t.group) for (const c of t.parkedCars) L.push(c); return L; } };   // (parked: the cars standing in their car porches)
+    this.planner = { colliders: [], props: [], buildings: [], get parked() { const L = []; for (const t of W.tiles.values()) if (t.parkedCars && t.group) for (const c of t.parkedCars) { if (!c.gone && W.taken.size && W.taken.has(`${Math.round(c.x)},${Math.round(c.z)}`)) W.takeCar(c); if (!c.gone) L.push(c); } return L; } }; this.taken = new Set();   // (parked: the cars standing in their car porches)
     this.chunks = {
       nearKeys: [], nearPos: new THREE.Vector3(),
       preload: (pos, r, cb) => this.preload(pos, cb),
@@ -654,6 +654,9 @@ export class KeralaWorld {
 
   // someone on foot at (x, z): the gate they're at opens for them
   pushGate(x, z, dt) { const m = pushGates(this.tileAt(x, z), x, z, dt); if (m) this.nearProps?.again(); return m === 'start'; }
+
+  // a car taken out of its car porch: not there any more, nor when one comes back
+  takeCar(c) { c.gone = true; this.taken.add(`${Math.round(c.x)},${Math.round(c.z)}`); if (c.col) { c.col.h = -1e9; c.col.hx = c.col.hz = 0; } }
 
   clearPorch(c) { this.villas?.away(c); if (clearPorch(c)) this.nearProps?.again(); }
 
