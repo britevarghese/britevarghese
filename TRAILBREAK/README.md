@@ -1659,8 +1659,8 @@ Everything that makes off-roading off-roading is simulated, not faked:
 
   | | Low | Medium | High | Ultra |
   | --- | --- | --- | --- | --- |
-  | Powder off the tyres, light glowing in the snow | yes | yes | yes | yes |
-  | Tread and broken spoil pressed into the snow, finer clouds | | yes | yes | yes |
+  | Powder off the tyres, light glowing in the snow, snow on the boughs, tread in the tracks | yes | yes | yes | yes |
+  | Broken spoil beside the tracks, finer clouds | | yes | yes | yes |
   | A frozen lake's mirror | | from the last picture | from the last picture | a second picture |
   | Shadows that soften with height | | | 9 points | 16 points |
   | Headlight beams, the sun's rays | | | 6 steps | 12 steps |

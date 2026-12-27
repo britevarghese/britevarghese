@@ -48,15 +48,16 @@ ${CRACK_GLSL}
 ${MIRROR_GLSL}
 void main() {
   #include <logdepthbuf_fragment>
-  float px = length(fwidth(vW.xz)), m = texture2D(uMask, (vW.xz - uAt.xy) * uAt.z + uAt.w).r;
-  m = smoothstep(0.52, 0.86, m + (tn(vW.xz * 1.7) - 0.5) * 0.3 * (1.0 - smoothstep(0.3, 1.0, px)));
+  float px = length(fwidth(vW.xz)), m = texture2D(uMask, (vW.xz - uAt.xy) * uAt.z + uAt.w, 1.6).r;
+  // (gone by degrees and raggedly over the last strides to the snow, as the ice there is: where it ended with the ground's grid there was a ruled line)
+  m = smoothstep(0.3, 0.95, m + ((tn(vW.xz * 0.8) - 0.5) * 0.35 + (tn(vW.xz * 2.7) - 0.5) * 0.25) * (1.0 - smoothstep(0.4, 1.5, px)) * step(m, 0.995));
   if (m < 0.01) discard;
   vec3 to = cameraPosition - vW; float dist = length(to); vec3 V = to / dist;
   float cr = gCrack(vW.xz) * (1.0 - smoothstep(0.05, 0.6, px) * 0.7), milk = smoothstep(0.5, 0.82, tn(vW.xz * 0.06 + 12.0)) * 0.55 + 0.25 * smoothstep(0.55, 0.9, tn(vW.xz * 0.7));
   // (ice is never quite flat: a long swell in it, and close to, the ripples it froze with)
   vec2 p = vW.xz; float f1 = 1.0 - smoothstep(0.1, 0.7, px), a = tn(p * 0.45), b = tn(p * 2.6 + 7.0);
   vec2 g = vec2(tn((p + vec2(0.2, 0.0)) * 0.45) - a, tn((p + vec2(0.0, 0.2)) * 0.45) - a) * 0.10 + vec2(tn((p + vec2(0.06, 0.0)) * 2.6 + 7.0) - b, tn((p + vec2(0.0, 0.06)) * 2.6 + 7.0) - b) * 0.06 * f1;
-  float F = mix(0.05, 0.92, pow(1.0 - clamp(V.y, 0.0, 1.0), 3.0)) * (1.0 - 0.8 * cr) * (1.0 - 0.6 * milk), sure = 0.0; vec3 got = vec3(0.0);
+  float F = mix(0.06, 0.95, pow(1.0 - clamp(V.y, 0.0, 1.0), 2.2)) * (1.0 - 0.8 * cr) * (1.0 - 0.45 * milk), sure = 0.0; vec3 got = vec3(0.0);
   if (uPlane > 0.5) {
     vec4 q = uPlaneVP * vec4(vW, 1.0); vec2 uv = q.xy / q.w * 0.5 + 0.5 + g * vec2(0.5, 1.0);
     // (rubbed and scratched, it smears what it shows, up and down the most)
@@ -87,6 +88,19 @@ export function lakeOf(W) {
   return tiles.length > 400 ? { y, tiles, step } : null;
 }
 
+/**
+ * Where that ice is a mirror, a cell of the ground's grid each (255 or 0): bare and level, and level all round it. (Where it climbs to a bank's foot or up
+ * the shore the ground comes up through the flat sheet, and the mirror has to be gone by then: it was cut off there in a ruled line.)
+ */
+export function mirrorOf({ N, S, H }, y) {
+  const mask = new Uint8Array(N * N), up = y + 0.1, down = y - 0.35;
+  for (let k = 1; k < N - 1; k++) for (let i = 1; i < N - 1; i++) {
+    const o = k * N + i; if (S[o] !== SURFACE.ICE || H[o] > up || H[o] < down) continue;
+    if (H[o - 1] < up && H[o + 1] < up && H[o - N] < up && H[o + N] < up && H[o - N - 1] < up && H[o - N + 1] < up && H[o + N - 1] < up && H[o + N + 1] < up) mask[o] = 255;
+  }
+  return mask;
+}
+
 export class Ice {
   /** W: a map's ground; group: its view's, at (cx, cz) in the world. */
   static of(W, group, cx = 0, cz = 0) { const L = lakeOf(W); return L ? new Ice(W, group, cx, cz, L) : null; }
@@ -96,7 +110,7 @@ export class Ice {
     const v = (i, k) => { const o = k * N + i; let n = at.get(o); if (n === undefined) { n = P.length / 3; at.set(o, n); P.push(origin + i * res, Math.min(Math.max(H[o], y - 0.12), y + 0.06) + 0.012, origin + k * res); } return n; };
     for (let t = 0; t < tiles.length; t += 2) { const i = tiles[t], k = tiles[t + 1], a = v(i, k), b = v(i + step, k), c = v(i, k + step), d = v(i + step, k + step); I.push(a, c, b, b, c, d); }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setIndex(I); geo.computeBoundingBox(); geo.computeBoundingSphere();
-    const mask = new Uint8Array(N * N); for (let o = 0; o < mask.length; o++) mask[o] = S[o] === SURFACE.ICE && Math.abs(H[o] - y) < 0.35 ? 255 : 0;
+    const mask = mirrorOf(W, y);
     const tex = this.mask = new THREE.DataTexture(mask, N, N, THREE.RedFormat); tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.unpackAlignment = 1; tex.needsUpdate = true;
     this.uniforms = { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...MIRROR, uMask: { value: tex }, uAt: { value: new THREE.Vector4(origin + cx, origin + cz, 1 / (N * res), 0.5 / N) }, tPlane: { value: null }, uPlaneVP: { value: new THREE.Matrix4() }, uPlane: { value: 0 } };
     this.mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: frag, uniforms: this.uniforms, transparent: true, depthWrite: false, fog: true, toneMapped: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 }));

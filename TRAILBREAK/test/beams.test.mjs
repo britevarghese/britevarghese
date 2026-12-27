@@ -15,7 +15,7 @@ register('data:text/javascript,' + encodeURIComponent(`
   export async function load(u, c, next) { return next(u, u.startsWith(three) ? { ...c, format: 'module' } : c); }`), import.meta.url);
 const THREE = await import('three');
 const { lightAir, beamUniforms, LAMPS, BEAMS } = await import('../src/render/Beams.js');
-const { lakeOf } = await import('../src/render/Ice.js');
+const { lakeOf, mirrorOf } = await import('../src/render/Ice.js');
 const { Effects, KIND, ON_GLASS } = await import('../src/render/Effects.js');
 const { SURFACE } = await import('../src/physics/Surfaces.js');
 
@@ -44,6 +44,7 @@ test('a lake is where a map\'s ice lies level; ice on a slope, or none, is no la
   assert.equal(lakeOf(W), null);
   for (let k = 100; k < 300; k++) for (let i = 100; i < 300; i++) { const o = k * N + i; S[o] = SURFACE.ICE; H[o] = 5 + 0.03 * Math.sin(i / 9); if (i > 195 && i < 205) { S[o] = SURFACE.SNOW; H[o] = 5.8; } }
   const L = lakeOf(W); assert.ok(L && Math.abs(L.y - 5) < 0.2, `level ${L?.y}`); assert.ok(L.tiles.length / 2 > 2300 && L.tiles.length / 2 < 2700, `${L.tiles.length / 2} tiles of 4 m`);
+  const M = mirrorOf(W, L.y), at = (i, k) => M[k * N + i]; assert.equal(at(150, 200), 255); assert.equal(at(200, 200), 0, 'the bank'); assert.equal(at(195, 200), 0, 'the ice at its foot'); assert.equal(at(193, 200), 255); assert.equal(at(100, 200), 0, 'by the shore');
   for (let k = 100; k < 300; k++) for (let i = 100; i < 300; i++) H[k * N + i] = i * 0.3; assert.equal(lakeOf(W), null, 'a glacier');
 });
 
