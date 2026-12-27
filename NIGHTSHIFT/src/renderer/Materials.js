@@ -73,6 +73,10 @@ const deepTex = (chunk) => THREE.ShaderChunk[chunk].replace(/texture2D\( (\w+), 
 
 // A painted house after some monsoons: black-green runs down from every ledge and from the coping, the paint gone chalky in patches and off altogether here and there (grey cement under it), red earth splashed up
 // its foot by the rain off the eaves, moss over that. How much of it, by the house: some were painted last month. fH: the plaster's own unevenness, in metres, for a relief under a low sun
+const WEATHERED_LITE = (def) => `
+    { float al = vMapUv.x * ${(8 * def.colW).toFixed(2)}, agd = smoothstep(0.22, 0.78, blk2 * 0.7 + blk * 0.35); vec2 g8 = fract(vMapUv * 8.0); float win = step(${((1 - def.winW) / 2 - 0.02).toFixed(3)}, g8.x) * step(g8.x, ${(1 - (1 - def.winW) / 2 + 0.02).toFixed(3)}) * step(${(0.55 * (1 - def.winH) - 0.02).toFixed(3)}, g8.y) * step(g8.y, ${(0.55 * (1 - def.winH) + def.winH + 0.02).toFixed(3)});
+      float run = smoothstep(0.4, 0.8, mNoise(vec2(al * 3.3, h * 0.17 + 5.0))) * (0.35 + 0.65 * smoothstep(0.15, 0.95, fract(h / ${def.floorH.toFixed(3)}))) * (0.2 + 0.5 * agd) * (1.0 - win); diffuseColor.rgb *= mix(vec3(1.0), vec3(0.38, 0.42, 0.36), run);
+      if (h < 1.6) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.105, 0.062), (1.0 - smoothstep(0.12, 0.75 + 0.5 * mNoise(vec2(al * 1.9, 3.0)), h)) * (0.34 + 0.3 * agd)); }`;
 const WEATHERED = (def) => `
     { float al = vMapUv.x * ${(8 * def.colW).toFixed(2)} + vWPos.y * 0.0, fl = h / ${def.floorH.toFixed(3)}, up = fract(fl), agd = smoothstep(0.22, 0.78, blk2 * 0.7 + blk * 0.35), wfp = max(fwidth(al), fwidth(h)), wn = 1.0 - smoothstep(0.02, 0.09, wfp); vec2 wq = vec2(al, h);
       float win = 0.0; { vec2 g8 = fract(vMapUv * 8.0); win = step(${((1 - def.winW) / 2 - 0.02).toFixed(3)}, g8.x) * step(g8.x, ${(1 - (1 - def.winW) / 2 + 0.02).toFixed(3)}) * step(${(0.55 * (1 - def.winH) - 0.02).toFixed(3)}, g8.y) * step(g8.y, ${(0.55 * (1 - def.winH) + def.winH + 0.02).toFixed(3)}); }
@@ -89,7 +93,7 @@ function addFacadeGrade(mat, def = null) {
   // 8 floors of the texture), not from world y
   const gradeUv = { value: 0 }, floorsH = { value: 24.8 };
   mat.userData.gradeUv = gradeUv; mat.userData.floorsH = floorsH;
-  mat.customProgramCacheKey = () => 'facadeGrade' + (def?.plaster ? 'W' + def.colW + '_' + def.floorH : '') + (deep ? (def.shop ? 'DS' : 'D') : '');
+  mat.customProgramCacheKey = () => 'facadeGrade' + (def?.plaster ? (mat.normalMap ? 'W' : 'w') + def.colW + '_' + def.floorH : '') + (deep ? (def.shop ? 'DS' : 'D') : '');
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uN = noiseU(); sh.uniforms.uGradeUv = gradeUv; sh.uniforms.uFloorsH = floorsH;
     sh.vertexShader = 'varying vec3 vWPos;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
@@ -108,11 +112,11 @@ function addFacadeGrade(mat, def = null) {
     float grime = (1.0 - smoothstep(0.0, 3.2, h)) * (0.55 + 0.45 * mFbm(vec2(vWPos.x + vWPos.z, h) * vec2(0.9, 3.0)));
     diffuseColor.rgb *= 1.0 - 0.28 * grime;
     diffuseColor.rgb *= mix(0.62, 1.0, smoothstep(0.0, 1.4, h));
-    ${def?.plaster ? WEATHERED(def) : ''}
+    ${def?.plaster ? (mat.normalMap ? WEATHERED : WEATHERED_LITE)(def) : ''}
   }`);
     if (deep && std) {
       sh.fragmentShader = 'varying vec3 vWNf;\n' + sh.fragmentShader;
-      for (const c of ['roughnessmap_fragment', 'metalnessmap_fragment', 'emissivemap_fragment', 'normal_fragment_maps']) sh.fragmentShader = sh.fragmentShader.replace(`#include <${c}>`, deepTex(c) + (c === 'normal_fragment_maps' && def.plaster ? '\n  { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1) * faceDirection; vec3 gr = sign(det) * (dFdx(fH) * r1 + dFdy(fH) * r2); normal = normalize(abs(det) * normal - gr + normal * 1e-10); }' : ''));
+      for (const c of ['roughnessmap_fragment', 'metalnessmap_fragment', 'emissivemap_fragment', 'normal_fragment_maps']) sh.fragmentShader = sh.fragmentShader.replace(`#include <${c}>`, deepTex(c) + (c === 'normal_fragment_maps' && def.plaster && mat.normalMap ? '\n  { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1) * faceDirection; vec3 gr = sign(det) * (dFdx(fH) * r1 + dFdy(fH) * r2); normal = normalize(abs(det) * normal - gr + normal * 1e-10); }' : ''));
     }
   };
   return mat;
@@ -203,14 +207,14 @@ export function keralaRoadMaterial(base, fine = true) {
   diffuseColor.rgb *= mix(0.92, 1.42, old) * (0.86 + 0.28 * vM) * (0.93 + 0.14 * mN1);
   // tyre tracks (two per lane), and the oily drip line between them
   float tr = exp(-mSq((ru - 0.16) / 0.05)) + exp(-mSq((ru - 0.34) / 0.05)) + exp(-mSq((ru - 0.66) / 0.05)) + exp(-mSq((ru - 0.84) / 0.05)); tr *= (1.0 - junc) * (0.6 + 0.4 * mN1 + 0.25 * vM);
-  float oil = (exp(-mSq((ru - 0.25) / 0.035)) + exp(-mSq((ru - 0.75) / 0.035))) * smoothstep(0.35, 0.75, mFbm(vec2(along * 0.35, ru * 2.0) + 9.0)) * (1.0 - junc);
+  float oil = (exp(-mSq((ru - 0.25) / 0.035)) + exp(-mSq((ru - 0.75) / 0.035))) * smoothstep(0.35, 0.75, ${fine ? 'mFbm' : 'mNoise'}(vec2(along * 0.35, ru * 2.0) + 9.0)) * (1.0 - junc);
   diffuseColor.rgb *= 1.0 + 0.1 * tr - 0.3 * oil;
   // repair patches: squarish, fresher (darker) or old and greyed, a sealed lip round them
   vec2 cell = floor(vFine / 4.0), fc = fract(vFine / 4.0), pa = vec2(0.12, 0.15), pb = vec2(0.88 - 0.4 * mHash(cell + 1.0), 0.9 - 0.4 * mHash(cell + 4.0));
   float pr = mHash(cell + 7.0); vec2 pe = min(fc - pa, pb - fc); float pd0 = min(pe.x, pe.y) * 4.0 + (mNoise(vFine * 5.0) - 0.5) * 0.05, inPatch = step(0.83, pr) * smoothstep(0.0, 0.02 + fp, pd0), lip = step(0.83, pr) * (1.0 - smoothstep(0.015, 0.05 + fp, abs(pd0)));
   diffuseColor.rgb *= mix(1.0, pr > 0.92 ? 0.5 : 1.16, inPatch) * (1.0 - 0.45 * lip * kMid);
   // hairline cracks (and crazing at the edges)
-  vec2 cw = vFine + 0.35 * vec2(mFbm(vFine * 1.7), mFbm(vFine * 1.7 + 40.0));
+  vec2 cw = vFine + 0.35 * ${fine ? 'vec2(mFbm(vFine * 1.7), mFbm(vFine * 1.7 + 40.0))' : 'vec2(mNoise(vFine * 1.7), mNoise(vFine * 1.7 + 40.0))'};
   float ck = abs(mFbm(cw * 0.42 + 21.0) - 0.5), cr = mFbm(vWPos.xz * 0.05 + 2.0) + (0.1 - min(edge, 0.1)) * 3.0;
   float crack = (1.0 - smoothstep(0.0, 0.0045 + fwidth(ck), ck)) * smoothstep(0.5, 0.68, cr) * (0.35 + 0.65 * mNoise(vFine * 2.3));
   // where the surface has given way (the worn edges, a tired patch): the crazed plates of old tarmac
@@ -226,12 +230,12 @@ export function keralaRoadMaterial(base, fine = true) {
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.085, 0.055) * (0.6 + 0.8 * mNoise(vFine * 9.0)), ph * 0.85);
   // the stone in it: chippings a centimetre or so across, seen close to; most of them bare where the wheels have worn the black off
   float stn = 0.5;
-  if (kNear > 0.01) { vec2 gp = mod(vFine, 64.0); ${fine ? 'stn = mNoiseH(gp * 96.0) * 0.62 + mNoiseH(gp * 41.0 + 5.0) * 0.38;' : 'stn = mNoise(gp * 74.0) * 0.6 + mNoise(gp * 31.0 + 5.0) * 0.4;'}
+  if (kNear > 0.01) { vec2 gp = mod(vFine, 64.0); ${fine ? 'stn = mNoiseH(gp * 96.0) * 0.62 + mNoiseH(gp * 41.0 + 5.0) * 0.38;' : 'stn = mNoise(gp * 62.0);'}
     float bare = smoothstep(0.52 - 0.1 * tr, 0.74, stn); diffuseColor.rgb *= mix(1.0, mix(0.62, 1.5, bare), kNear * (1.0 - 0.45 * inPatch) * (1.0 - 0.5 * uWet)); }
   // (tarmac is a warm grey: the sky's light alone made it blue)
   diffuseColor.rgb *= vec3(1.07, 1.0, 0.91);
   // laterite dust: tongues of it from the verge, a film where no wheel sweeps, the cracks full of it. Wet, it's a brown stain
-  float tong = 0.03 + 0.15 * mFbm(vec2(along * 0.22, step(0.5, ru) * 9.0) + 17.0) + 0.05 * mNoise(vec2(along * 1.7, ru * 6.0)), dust = mix(1.0 - smoothstep(tong * 0.25, tong, edge), 0.0, junc) * (0.45 + 0.75 * mNoise(vFine * 3.1));
+  float tong = 0.03 + 0.15 * ${fine ? 'mFbm' : 'mNoise'}(vec2(along * 0.22, step(0.5, ru) * 9.0) + 17.0) + 0.05 * mNoise(vec2(along * 1.7, ru * 6.0)), dust = mix(1.0 - smoothstep(tong * 0.25, tong, edge), 0.0, junc) * (0.45 + 0.75 * mNoise(vFine * 3.1));
   dust = clamp(dust * 0.85 + smoothstep(0.5, 0.8, mN1) * 0.1 * (1.0 - min(1.0, tr)) + crack * 0.3 + (stn < 0.5 ? 0.1 * kNear * (1.0 - min(1.0, tr)) : 0.0) * smoothstep(0.3, 0.7, vM), 0.0, 0.9);
   diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.225, 0.143, 0.092) * (0.8 + 0.4 * vM), vec3(0.085, 0.05, 0.03), uWet), dust * (1.0 - 0.55 * uWet));
   rR = mix(mix(0.9, 0.66, min(1.0, tr) * 0.8 + 0.1 * stn), 0.5, oil * 0.8); rR = mix(rR, 0.97, dust);

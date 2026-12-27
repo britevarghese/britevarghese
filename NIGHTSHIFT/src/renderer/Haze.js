@@ -13,25 +13,26 @@ const PARS = '\n\tuniform vec4 airSun, airDir, airMist;\n\tvarying vec3 vAirW;';
 export function installHaze() {
   const S = THREE.ShaderChunk; if (S.fog_pars_vertex.includes('vAirW')) return;
   S.fog_pars_vertex = S.fog_pars_vertex.replace('varying float vFogDepth;', 'varying float vFogDepth;\n\tvarying vec3 vAirW;');
-  S.fog_vertex = S.fog_vertex.replace('vFogDepth = - mvPosition.z;', 'vFogDepth = - mvPosition.z;\n\tvAirW = transpose( mat3( viewMatrix ) ) * mvPosition.xyz;');
+  S.fog_vertex = S.fog_vertex.replace('vFogDepth = - mvPosition.z;', 'vFogDepth = - mvPosition.z;\n\tvAirW = mvPosition.xyz * mat3( viewMatrix );');
   S.fog_pars_fragment = S.fog_pars_fragment.replace('varying float vFogDepth;', 'varying float vFogDepth;' + PARS);
   S.fog_fragment = `#ifdef USE_FOG
-	#ifdef FOG_EXP2
-		float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
-	#else
-		float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
-	#endif
 	vec3 airC = fogColor;
 	#ifdef FOG_EXP2
+	float fogFactor;
 	if ( airSun.w > 0.0 ) {
-		float aD = length( vAirW ); vec3 aV = vAirW / max( aD, 0.001 );
-		float aH = clamp( vAirW.y / airDir.w, -1.0, 6.0 ), aF = fogDensity * aD * ( abs( aH ) < 0.01 ? 1.0 : ( 1.0 - exp( - aH ) ) / aH );
-		float aO = aF * 0.35 + aF * aF * 0.6;
-		if ( airMist.z > 0.0 ) { float mH = vAirW.y / airMist.y, mI = abs( mH ) < 0.01 ? 1.0 : ( 1.0 - exp( - clamp( mH, -8.0, 30.0 ) ) ) / clamp( mH, -8.0, 30.0 ); aO += airMist.z * exp( - clamp( ( cameraPosition.y - airMist.x ) / airMist.y, -1.5, 20.0 ) ) * mI * max( 0.0, aD - 14.0 ); }
-		fogFactor = 1.0 - exp( - aO );
-		float aC = dot( aV, airDir.xyz ), aP = min( 1.1, 0.01956 * ( 1.0 + aC * aC ) / pow( max( 1.5776 - 1.52 * aC, 0.02 ), 1.5 ) );
-		airC += airSun.rgb * aP;
-	}
+		// (nothing to speak of within twenty metres, unless there's mist)
+		float aS = dot( vAirW, vAirW ); fogFactor = 0.0;
+		if ( aS > 484.0 || airMist.z > 0.0 ) {
+			float aD = sqrt( aS ), aF = fogDensity * aD, aH = vAirW.y / airDir.w; if ( abs( aH ) > 0.02 ) { aH = clamp( aH, -1.0, 6.0 ); aF *= ( 1.0 - exp( - aH ) ) / aH; }
+			float aO = aF * 0.35 + aF * aF * 0.6;
+			if ( airMist.z > 0.0 ) { float mH = clamp( vAirW.y / airMist.y, -8.0, 30.0 ), mI = abs( mH ) < 0.01 ? 1.0 : ( 1.0 - exp( - mH ) ) / mH; aO += airMist.z * exp( - clamp( ( cameraPosition.y - airMist.x ) / airMist.y, -1.5, 20.0 ) ) * mI * max( 0.0, aD - 14.0 ); }
+			fogFactor = 1.0 - exp( - aO );
+			float aC = dot( vAirW, airDir.xyz ) / aD, aQ = max( 1.5776 - 1.52 * aC, 0.02 );
+			airC += airSun.rgb * min( 1.1, 0.01956 * ( 1.0 + aC * aC ) / ( aQ * sqrt( aQ ) ) );
+		}
+	} else fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
+	#else
+		float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
 	#endif
 	gl_FragColor.rgb = mix( gl_FragColor.rgb, airC, fogFactor );
 #endif`;
