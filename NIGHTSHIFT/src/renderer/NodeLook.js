@@ -233,3 +233,14 @@ export function ambientOcclusion(scenePass, camera, { taps = 12, scale = 0.5, ra
     dispose() { for (const t of [a, b, c]) t.renderTarget?.dispose(); },
   };
 }
+
+// Kerala's houses (VillaMaterial.js), each surface in its colour and shine: planks and courses of tile by their joints, glass dark or lit, the lamp by the door on what's near it. The finer grain is WebGL's
+export function villaLook(m, u) {
+  const c0 = attribute('aC', 'vec4').rgb, c = c0.mul(c0), D = attribute('aD', 'vec4'), k = floor(D.x.add(0.5)), p = D.y.div(255), q = attribute('aQ', 'vec2').div(1000), is = (n) => abs(k.sub(n)).lessThan(0.5), glow = uniform(0).onFrameUpdate(() => u.uGlow.value), night = uniform(0).onFrameUpdate(() => u.uNight.value), wet = uniform(0).onFrameUpdate(() => u.uWet.value);
+  const line = (x, w) => smoothstep(w, w + 0.06, min(fract(x), fract(x).oneMinus())), r1 = fract(p.mul(7.31).add(D.z.mul(0.137))), fold = sin(q.x.mul(95)).mul(0.5).add(0.5), cur = smoothstep(0.24, 0.26, min(q.x, q.x.oneMinus())).oneMinus();
+  const tile = c.mul(mix(float(0.45), float(1), line(q.y.div(0.31), 0.04))).mul(mix(float(0.75), float(1), line(q.x.div(0.24), 0.04))), wood = c.mul(mix(float(0.5), float(1), line(q.y.div(0.13), 0.03))), stone = c.mul(mix(float(0.45), float(0.8), line(q.y.div(0.085), 0.08))), paver = c.mul(mix(float(0.55), float(1), line(q.y.div(0.15), 0.03))).mul(wet.mul(-0.4).add(1)), glass = mix(vec3(0.03, 0.026, 0.022), vec3(0.6, 0.55, 0.45).mul(fold.mul(0.4).add(0.34)), cur);
+  m.colorNode = select(is(2), tile, select(is(14), wood, select(is(11), wood, select(is(4), stone, select(is(5), paver, select(is(3), glass, c))))));
+  m.roughnessNode = select(is(3), float(0.08), select(is(7), float(0.36), select(is(1), float(0.5), select(is(6), float(0.35), float(0.86))))); m.metalnessNode = select(is(6), float(0.7), float(0));
+  const L = attribute('aL', 'vec4'), d = L.xyz.sub(positionGeometry.div(1000)), near = L.w.mul(glow).mul(4.2).div(dot(d, d).add(0.55)), lit = select(r1.greaterThan(night.mul(-0.58).add(1)), glow, float(0));
+  m.emissiveNode = select(is(10), c.mul(glow.mul(5).add(0.02)), select(is(3), vec3(1, 0.62, 0.28).mul(lit).mul(0.85), c.mul(vec3(1, 0.63, 0.32)).mul(near))); return m;
+}

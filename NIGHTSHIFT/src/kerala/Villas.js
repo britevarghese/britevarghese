@@ -64,7 +64,7 @@ export class Villas {
   }
   _ask(v, lod) { const id = ++this.id; v.V.grid ||= gridOf(v); v.asked = lod; if (this.worker) { this.wait.set(id, { v, lod }); this.worker.postMessage({ id, V: v.V, lod }); } else { this.wait.set(id, { v, lod }); const B = build(v.V, lod); this.done.push({ id, mesh: B.mesh, lamp: B.lamp, tris: B.tris }); } }
   _hang(m) {
-    const q = this.wait.get(m.id); if (!q) return; this.wait.delete(m.id); const { v, lod } = q; v.asked = null; if (m.error) { console.error('[Villas] ' + m.error); v.off = true; return; } if (!v.tile.group || v.off) return; const t0 = performance.now(), g = villaGeometry(m.mesh, m.lamp);
+    const q = this.wait.get(m.id); if (!q) return; this.wait.delete(m.id); const { v, lod } = q; v.asked = null; if (m.error) { console.error('[Villas] ' + m.error); v.off = true; return; } if (!v.tile.group || v.off) return; const t0 = performance.now(), g = villaGeometry(m.mesh, m.lamp, !!this.look);
     if (v.mesh) { const o = v.mesh.geometry; v.mesh.geometry = g; o.dispose(); } else { const M = v.mesh = new THREE.Mesh(g, this.mat), Q = v.at; M.name = 'villa'; M.castShadow = this.shadows; M.receiveShadow = true; M.matrixAutoUpdate = false; M.matrix.makeBasis(new THREE.Vector3(-Q.ue, 0, Q.un), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-Q.un, 0, -Q.ue)).scale(new THREE.Vector3(0.001, 0.001, 0.001)).setPosition(v.ox, Q.y, v.oz); M.updateMatrixWorld(true); this.group.add(M); this.here.set(v, v); v.hid = false; this._plain(v, false); }
     v.lod = lod; this.stats.made++; this.stats.tris += m.tris; this.stats.ms = Math.max(this.stats.ms, performance.now() - t0);
   }

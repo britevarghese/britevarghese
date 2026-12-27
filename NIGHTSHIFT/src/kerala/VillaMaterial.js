@@ -21,7 +21,7 @@ void villa(inout vec3 col) {
   else if (k == 3) {   /* a window: q across it and up it, 0..1; p: whose curtains, and whether anybody's in */
     float r1 = fract(p * 7.31 + sd * 0.137), r2 = fract(p * 13.7 + sd * 0.311), r3 = fract(p * 29.3 + sd * 0.71), open = r1 < 0.25 ? 0.0 : 0.16 + 0.34 * r2, d = min(q.x, 1.0 - q.x), cur = 1.0 - smoothstep(open - 0.012, open + 0.012, d); if (r1 < 0.12) cur = 1.0; float fold = 0.5 + 0.5 * sin(q.x * 95.0 + 5.0 * mNoise(vec2(q.x * 9.0, sd)) + r2 * 6.0);
     vec3 cc = r3 < 0.4 ? vec3(0.62, 0.56, 0.44) : r3 < 0.7 ? vec3(0.66, 0.65, 0.62) : r3 < 0.85 ? vec3(0.36, 0.28, 0.2) : vec3(0.3, 0.38, 0.4); vec3 room = vec3(0.030, 0.026, 0.022) * (0.6 + 1.4 * q.y); col = mix(room, cc * (0.34 + 0.4 * fold), cur * 0.92);
-    float lit = step(0.42, r2 * 0.6 + r1 * 0.4) * uGlow; vec3 warm = r3 < 0.8 ? vec3(1.0, 0.62, 0.28) : vec3(0.8, 0.9, 1.0); rE = warm * lit * mix(0.55 + 0.75 * smoothstep(0.1, 0.95, q.y), (0.5 + 0.35 * fold) * 0.95, cur); rR = 0.05; }
+    float lit = step(1.0 - 0.58 * uNight, r2 * 0.6 + r1 * 0.4) * uGlow;   /* (fewer of them the later it is) */ vec3 warm = r3 < 0.8 ? vec3(1.0, 0.62, 0.28) : vec3(0.8, 0.9, 1.0); rE = warm * lit * mix(0.55 + 0.75 * smoothstep(0.1, 0.95, q.y), (0.5 + 0.35 * fold) * 0.95, cur); rR = 0.05; }
   else if (k == 4) {   /* ledge stone: thin courses of split stone, each its own length, colour and depth */
     float y = q.y / 0.085, r = floor(y + 0.0), fy = fract(y), l = 0.2 + 0.26 * mHash(vec2(r, 5.0 + sd)), x = q.x / l + mHash(vec2(r, 9.0)) * 7.0, c = floor(x), fx = fract(x), h = mHash(vec2(c, r + 13.0)), h2 = mHash(vec2(c + 31.0, r)); vec3 st = mix(mix(vec3(0.42, 0.33, 0.23), vec3(0.5, 0.45, 0.37), h), vec3(0.27, 0.25, 0.23), step(0.72, h2)); col = st * col * 1.9 * (0.72 + 0.5 * mNoise(q * 21.0 + h * 9.0) * mid + 0.1);
     float jt = max(1.0 - smoothstep(0.03, 0.13 + fp * 8.0, min(fy, 1.0 - fy)), 1.0 - smoothstep(0.01, 0.045 + fp * 4.0, min(fx, 1.0 - fx))); col *= 1.0 - 0.7 * jt * mid; rH = (h2 * 0.022 + mNoiseH(q * 23.0) * 0.008) * (1.0 - jt) * mid; rR = 0.86; }
@@ -54,7 +54,9 @@ export function villaMaterial(fine = true, look = null) {
 }
 
 /** the arrays Kit.done() gives, as a mesh's geometry (in millimetres: the mesh is scaled by a thousandth). lamp: [x, y, z, how strong], the light by the door */
-export function villaGeometry(A, lamp) {
-  const g = new THREE.InstancedBufferGeometry(); g.instanceCount = 1; g.setAttribute('position', new THREE.BufferAttribute(A.P, 4)); g.setAttribute('normal', new THREE.BufferAttribute(A.N, 4, true)); g.setAttribute('aQ', new THREE.BufferAttribute(A.U, 2)); g.setAttribute('aC', new THREE.BufferAttribute(A.C, 4, true)); g.setAttribute('aD', new THREE.BufferAttribute(A.D, 4));
+// (floats: for the renderer that takes no whole numbers for places - WebGPU's)
+export function villaGeometry(A, lamp, floats = false) {
+  if (floats) { const n = A.P.length / 4, P = new Float32Array(n * 3); for (let i = 0; i < n; i++) { P[i * 3] = A.P[i * 4]; P[i * 3 + 1] = A.P[i * 4 + 1]; P[i * 3 + 2] = A.P[i * 4 + 2]; } A = { ...A, P, U: Float32Array.from(A.U), D: Float32Array.from(A.D) }; }
+  const g = new THREE.InstancedBufferGeometry(); g.instanceCount = 1; g.setAttribute('position', new THREE.BufferAttribute(A.P, floats ? 3 : 4)); g.setAttribute('normal', new THREE.BufferAttribute(A.N, 4, true)); g.setAttribute('aQ', new THREE.BufferAttribute(A.U, 2)); g.setAttribute('aC', new THREE.BufferAttribute(A.C, 4, true)); g.setAttribute('aD', new THREE.BufferAttribute(A.D, 4));
   g.setAttribute('aL', new THREE.InstancedBufferAttribute(new Float32Array(lamp || [0, 0, 0, 0]), 4)); g.setIndex(new THREE.BufferAttribute(A.I, 1)); const lo = new THREE.Vector3(...A.lo), hi = new THREE.Vector3(...A.hi); g.boundingBox = new THREE.Box3(lo, hi); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere()); return g;
 }

@@ -230,8 +230,8 @@ export function keralaRoadMaterial(base, fine = true) {
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.085, 0.055) * (0.6 + 0.8 * mNoise(vFine * 9.0)), ph * 0.85);
   // the stone in it: chippings a centimetre or so across, seen close to; most of them bare where the wheels have worn the black off
   float stn = 0.5;
-  if (kNear > 0.01) { vec2 gp = mod(vFine, 64.0); ${fine ? 'stn = mNoiseH(gp * 96.0) * 0.62 + mNoiseH(gp * 41.0 + 5.0) * 0.38;' : 'stn = mNoise(gp * 62.0);'}
-    float bare = smoothstep(0.52 - 0.1 * tr, 0.74, stn); diffuseColor.rgb *= mix(1.0, mix(0.62, 1.5, bare), kNear * (1.0 - 0.45 * inPatch) * (1.0 - 0.5 * uWet)); }
+  if (kNear > 0.01) { vec2 gp = mod(vFine, 64.0); ${fine ? 'stn = mNoiseH(gp * 118.0) * 0.6 + mNoiseH(gp * 57.0 + 5.0) * 0.4;' : 'stn = mNoise(gp * 62.0);'}
+    float bare = smoothstep(0.5 - 0.1 * tr, 0.8, stn); diffuseColor.rgb *= mix(1.0, mix(0.8, 1.27, bare) * (0.9 + 0.2 * mNoise(gp * 173.0)), kNear * (1.0 - 0.45 * inPatch) * (1.0 - 0.5 * uWet)); }
   // (tarmac is a warm grey: the sky's light alone made it blue)
   diffuseColor.rgb *= vec3(1.07, 1.0, 0.91);
   // laterite dust: tongues of it from the verge, a film where no wheel sweeps, the cracks full of it. Wet, it's a brown stain
