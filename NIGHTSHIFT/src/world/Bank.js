@@ -435,8 +435,9 @@ export function buildBank(I, c, door, opts = {}) {
   colliders.push(vaultCol);
   // (and standing open it's in the way as well: people went through the steel, and somebody's arm came out of it)
   // (on its way round too: whoever stands behind it is pushed along)
-  const vaultOpenCol = { hx: vdW / 2, hz: 0.08, h: B.floor + 2.0, kind: 'interior' }, vHinge = (() => { const [hx, hz] = L(vdu - vdW / 2, wb - vt / 2 - 0.02); return { x: hx, z: hz, at: toWorld(c, hx, hz) }; })();
-  const swing = (k) => { const th = rotUW + Math.PI - k * VAULT_SWING, p = toWorld(c, vHinge.x + Math.cos(th) * vdW / 2, vHinge.z - Math.sin(th) * vdW / 2), a = c.angle + th; return Object.assign(vaultOpenCol, { cx: p[0], cz: p[1], cos: Math.cos(a), sin: Math.sin(a), angle: a }); };
+  // (its outer part: by the hinge it's the doorway's own edge, and one caught on that going in)
+  const vaultOpenCol = { hx: vdW * 0.36, hz: 0.07, h: B.floor + 2.0, kind: 'interior' }, vHinge = (() => { const [hx, hz] = L(vdu - vdW / 2, wb - vt / 2 - 0.02); return { x: hx, z: hz, at: toWorld(c, hx, hz) }; })();
+  const swing = (k) => { const th = rotUW + Math.PI - k * VAULT_SWING, p = toWorld(c, vHinge.x + Math.cos(th) * vdW * 0.64, vHinge.z - Math.sin(th) * vdW * 0.64), a = c.angle + th; return Object.assign(vaultOpenCol, { cx: p[0], cz: p[1], cos: Math.cos(a), sin: Math.sin(a), angle: a }); };
   swing(1);
 
   // ---- the manager's cabin: a solid base to 1 m, glass above, the door; his desk, his chair, two visitor chairs
@@ -543,10 +544,11 @@ export function buildBank(I, c, door, opts = {}) {
     const by = (L, x, z, r) => L.some((q) => { const dx = x - q.cx, dz = z - q.cz; return Math.abs(dx * q.cos - dz * q.sin) < q.hx + r && Math.abs(dx * q.sin + dz * q.cos) < q.hz + r; }), free = (m, r) => !by(colliders, m.x, m.z, r) && !by([vaultOpenCol], m.x, m.z, r);
     // (can one still walk from the counter's gap to the strongroom with them there? A grid of steps of 12 cm)
     const w0 = wc + cDepth + 0.05, W = Math.ceil((wb - vt - w0) / 0.12), N = Math.ceil(U * 2 / 0.12), open = new Uint8Array(W * N); for (let b = 0; b < W; b++) for (let a = 0; a < N; a++) { const m = M(-U + (a + 0.5) * 0.12, w0 + (b + 0.5) * 0.12); open[b * N + a] = free(m, 0.27) ? 1 : 0; }
-    const cell = (u, w) => Math.min(W - 1, Math.max(0, Math.floor((w - w0) / 0.12))) * N + Math.min(N - 1, Math.max(0, Math.floor((u + U) / 0.12))), sat = [...marks.cashiers, marks.clerk], way = (L) => { const from = cell((gate[0] + gate[1]) / 2, w0 + 0.45), to = cell(vdu, wb - vt - 0.35), seen = new Uint8Array(W * N), Q = [from]; seen[from] = 1; while (Q.length) { const c0 = Q.pop(); if (Math.abs(c0 % N - to % N) + Math.abs(Math.floor(c0 / N) - Math.floor(to / N)) < 3) return true; for (const d of [1, -1, N, -N]) { const c1 = c0 + d; if (c1 < 0 || c1 >= W * N || seen[c1] || !open[c1] || (Math.abs(d) === 1 && Math.floor(c1 / N) !== Math.floor(c0 / N))) continue; const u = -U + (c1 % N + 0.5) * 0.12, w = w0 + (Math.floor(c1 / N) + 0.5) * 0.12; if (L.some((o) => Math.hypot(o.u - u, o.w - w) < 0.62) || sat.some((o) => Math.hypot(o.u - u, o.w - w) < 0.48)) continue; seen[c1] = 1; Q.push(c1); } } return false; };
-    const C = []; for (let w = wb - vt - 0.45; w > w0 + 0.35; w -= 0.2) for (let u = -U + 0.4; u < U - 0.4; u += 0.2) { const m = M(u, w, 0, 1); if (Math.abs(u - vdu) < 0.75 && w > wb - vt - 1.3) continue; if (free(m, 0.34) && Math.hypot(u - vdu + vdW / 2, w - wb + vt / 2) > 1.4 && !by([vaultOpenCol], m.x, m.z, 0.48)) C.push(m); } C.sort((a, b) => Math.hypot(a.u - vdu, a.w - wb + vt) - Math.hypot(b.u - vdu, b.w - wb + vt));
-    const spots = []; for (const m of C) { if (spots.length > 1) break; if (spots.every((o) => Math.hypot(o.x - m.x, o.z - m.z) > 0.95) && way([...spots, m])) spots.push(m); }
-    marks.vaultAside = spots; marks.vaultWatch = C.find((m) => Math.hypot(m.u - vdu, m.w - wb + vt) > 1.4 && spots.every((o) => Math.hypot(o.x - m.x, o.z - m.z) > 0.8) && way([...spots, m])) || marks.staffMid;
+    const cell = (u, w) => Math.min(W - 1, Math.max(0, Math.floor((w - w0) / 0.12))) * N + Math.min(N - 1, Math.max(0, Math.floor((u + U) / 0.12))), sat = [...marks.cashiers, marks.clerk], way = (L, more = 0) => { const from = cell((gate[0] + gate[1]) / 2, w0 + 0.45), to = cell(vdu, wb - vt - 0.35), seen = new Uint8Array(W * N), Q = [from]; seen[from] = 1; while (Q.length) { const c0 = Q.pop(); if (Math.abs(c0 % N - to % N) + Math.abs(Math.floor(c0 / N) - Math.floor(to / N)) < 3) return true; for (const d of [1, -1, N, -N]) { const c1 = c0 + d; if (c1 < 0 || c1 >= W * N || seen[c1] || !open[c1] || (Math.abs(d) === 1 && Math.floor(c1 / N) !== Math.floor(c0 / N))) continue; const u = -U + (c1 % N + 0.5) * 0.12, w = w0 + (Math.floor(c1 / N) + 0.5) * 0.12; if (L.some((o) => Math.hypot(o.u - u, o.w - w) < 0.62 + more) || sat.some((o) => Math.hypot(o.u - u, o.w - w) < 0.48)) continue; seen[c1] = 1; Q.push(c1); } } return false; };
+    const C = []; for (let w = wb - vt - 0.45; w > w0 + 0.35; w -= 0.2) for (let u = -U + 0.4; u < U - 0.4; u += 0.2) { const m = M(u, w, 0, 1); if (Math.abs(u - vdu) < 0.78 && w > wb - vt - 1.3) continue; if (free(m, 0.34) && Math.hypot(u - vdu + vdW / 2, w - wb + vt / 2) > 1.4 && !by([vaultOpenCol], m.x, m.z, 0.48)) C.push(m); } C.sort((a, b) => Math.hypot(a.u - vdu, a.w - wb + vt) - Math.hypot(b.u - vdu, b.w - wb + vt));
+    // (with room to spare if there is any: past a man on his knees and the edge of the steel door there were 38 cm, and one stood there for good)
+    let spots = [], room = 0; for (const more of [0.3, 0.2, 0.1, 0]) { const L = []; for (const m of C) { if (L.length > 1) break; if (Math.hypot(m.u - vdu, m.w - wb + vt) > 0.95 + more && L.every((o) => Math.hypot(o.x - m.x, o.z - m.z) > 0.95) && way([...L, m], more)) L.push(m); } if (L.length > spots.length) { spots = L; room = more; } if (L.length > 1) break; }
+    marks.vaultAside = spots; marks.vaultWatch = C.find((m) => Math.hypot(m.u - vdu, m.w - wb + vt) > 1.4 && spots.every((o) => Math.hypot(o.x - m.x, o.z - m.z) > 0.8) && way([...spots, m], room)) || marks.staffMid; marks.vaultRoom = [spots.length, room];
   }
   // the doorway stands open: a solid thing across it while the job's on (setDoor), nothing once it's time to go
   const doorCol = (() => { const n = colliders.length; solidUW(-0.9, 0.9, -0.22, -0.02, H); return colliders.splice(n, 1)[0]; })();
@@ -567,7 +569,7 @@ export function setDoor(layout, barred) { const i = layout.colliders.indexOf(lay
 // open the strongroom door (k 0..1 of the swing; past half way its collider goes)
 // (is somebody there out of its way?)
 export function vaultClear(layout, x, z) { const h = layout.vault.hinge; return !h || Math.hypot(x - h[0], z - h[1]) > 1.35; }
-const VAULT_SWING = 1.85;   // how far the strongroom's door swings open
+const VAULT_SWING = 2.15;   // how far the strongroom's door swings open
 export function setVault(layout, k) {
   const V = layout.vault;
   V.open = k;

@@ -83,7 +83,7 @@ export class Pedestrians {
 
   // somebody new (or `who`, somebody there already: a driver, a rider), as someone on foot
   _somebody(who = null, opts = {}) {
-    const R = this.R, H = this.humans; const T = !this.life?.on ? null : !who ? this.life.stranger(opts) : !who.mine && !who.cast ? this.life.adopt(who) : null; if (T && !who) who = this.life.look(T.p);   // (nobody without a home to go to)
+    const R = this.R, H = this.humans; const T = !this.life?.on ? null : !who ? this.life.stranger(opts) : !who.mine && !who.cast ? this.life.adopt(who) : who.mine ? this.life.errand(who.mine) : null; if (T && !who) who = this.life.look(T.p);   // (nobody without a home to go to)
     who = who ? (H?.census.add(who), who) : H ? H.someone(opts) : person(Math.floor(R() * 1e9), opts);
     const hex = (t) => (t[0] << 16) | (t[1] << 8) | t[2], k = who.low.kind;
     return {

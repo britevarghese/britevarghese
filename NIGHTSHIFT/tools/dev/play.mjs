@@ -12,7 +12,8 @@ import { launch } from './pw.mjs';
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, arr) => { if (a.startsWith('--')) acc.push([a.slice(2), arr[i + 1]]); return acc; }, []));
 const port = args.port || 3311, out = args.out || '/tmp/play', only = args.only ? args.only.split(',') : null, fps = +(args.dt || 30), every = +(args.every || 7), quality = args.quality || 'low', W0 = +(args.w || 640), H0 = +(args.h || 360), hop = +(args.hop || 900);
 const b = await launch(), p = await b.newPage({ viewport: { width: W0, height: H0 } }), p2 = await b.newPage({ viewport: { width: 1600, height: 1000 } });
-const errs = []; p.on('pageerror', (e) => errs.push('[pageerror] ' + e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 300)); });
+await p.addInitScript(() => { const e = console.error; console.error = (...q) => e.apply(console, /NaN/.test(String(q[0])) ? [String(q[0]).slice(0, 90) + ' | ' + new Error().stack.split('\n').slice(2, 14).map((l) => l.trim().replace(/https?:\/\/[^/]*\//, '')).join(' < ')] : q); });
+const errs = []; p.on('pageerror', (e) => errs.push('[pageerror] ' + e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 1500)); });
 await p.addInitScript(`localStorage.clear(); localStorage.setItem('nightshift.settings', JSON.stringify({graphics:{quality:'${quality}',detectedQuality:'${quality}',backend:'webgl2'${args.time ? `,timeOfDay:'${args.time}'` : ''}}}))`);
 await p.goto(`http://localhost:${port}/`);
 await p.waitForFunction(() => window.NIGHTSHIFT?.state.mode === 'menu' && window.NIGHTSHIFT.humans?.ready, null, { timeout: 300000 });
@@ -121,7 +122,7 @@ const ids = await p.evaluate(async ([fps, hop]) => {
       const g = W.groundHeight(cam.x, cam.z, cam.y); for_('cg', cam.y < g - 0.05, 0.3, () => note('camera under the ground', `${(g - cam.y).toFixed(2)} m at ${cam.x.toFixed(0)},${cam.z.toFixed(0)}`));
       for_('cw', !!col(cam.x, cam.z, cam.y, (c) => c.bld || c.kind === 'wall'), 0.4, () => note(cine ? 'camera in a wall in a cutscene' : 'camera in a wall', `${cam.x.toFixed(0)},${cam.z.toFixed(0)}`));
       if (F.active && !F.inter?.busy && !F.seq && !F.climb) { const s = F.state, y = W.footY(s.x, s.z, s.y); for_('fy', Math.abs(s.y - y) > 0.35 && s.onGround !== false, 0.7, () => note('player off the ground', (s.y - y).toFixed(2))); for_('fw', !!col(s.x, s.z, s.y + 0.5, (c) => c.bld), 0.5, () => note('player in a wall')); }
-      if (!F.active) { const s = G.player.state, y = W.groundHeight(s.x, s.z, s.y + 0.5); for_('cy', y - s.y > 0.5, 0.6, () => note('the car in the ground', (y - s.y).toFixed(2))); for_('cu', Math.abs(s.roll || 0) > 1.4, 2, () => note('the car on its side')); }
+      if (!F.active) { const s = G.player.state, y = W.groundHeight(s.x, s.z, s.y + 0.5); for_('cy', y - s.y > 0.5, 0.6, () => note('the car in the ground', (y - s.y).toFixed(2))); for_('cu', Math.abs(s.roll || 0) > 1.4, 2, () => note('the car on its side')); B.queue(s); }
     }
     const C = B.cast(), near = C.filter(([, , s]) => H(s.x - cam.x, s.z - cam.z) < 45);
     for (const [id, h, s] of near) {
@@ -133,7 +134,15 @@ const ids = await p.evaluate(async ([fps, hop]) => {
     for (let i = 0; i < near.length; i++) for (let j = i + 1; j < near.length; j++) { const a = near[i][2], c = near[j][2]; for_(near[i][0] + near[j][0], H(a.x - c.x, a.z - c.z) < 0.28, 0.6, () => note(`${near[i][0]} and ${near[j][0]} in one place`)); }
     const k = B.where(); if (k !== B.wk) { B.wk = k; B.stT = 0; B.far = 0; B.flee = null; B.outing = false; B.pai = null; B.snap ||= 'step ' + k; } else if (G.state.mode !== 'travel') B.stT += 5 * dt;
     if (S.target) B.far = Math.max(B.far || 0, H(S.target.x - G.focusState.x, S.target.z - G.focusState.z));   /* (4 km through the evening's traffic take their time) */
-    if (B.stT > (B.lim || (/tail|escort|collect/.test(k) ? 520 : 260 + (B.far || 0) * 0.12)) && !cine) { note(`step ${k} never ends`, JSON.stringify({ you: [Math.round(G.focusState.x), Math.round(G.focusState.z)], target: S.target && [Math.round(S.target.x), Math.round(S.target.z)], prompt: prompt().slice(0, 60), foot: F.active })); B.giveUp = true; }
+    if (B.stT > (B.lim || (/tail|escort|collect/.test(k) ? 520 : 260 + (B.far || 0) * 0.12)) && !cine) { note(`step ${k} never ends`, JSON.stringify({ you: [Math.round(G.focusState.x), Math.round(G.focusState.z)], target: S.target && [Math.round(S.target.x), Math.round(S.target.z)], prompt: prompt().slice(0, 60), foot: F.active, ...(G.phone?.trip && { trip: { t: +G.phone.trip.t.toFixed(1), ms: Math.round(performance.now() - G.phone.trip.t0), back: !!G.phone.trip.back, to: [G.phone.trip.o.x, G.phone.trip.o.z], known: [40, 110].map((m) => W.groundKnown(G.phone.trip.o.x, G.phone.trip.o.z, m)), cam: cam.toArray().map((q) => Math.round(q)), tiles: [...W.tiles.values()].filter((t) => H(-(t.E0 + 1000) - G.phone.trip.o.x, t.N0 + 1000 - G.phone.trip.o.z) < 2300).map((t) => `${t.tx},${t.tz}:${t.ready ? 'ready' : JSON.stringify(Object.fromEntries(Object.entries(t).filter(([, v]) => typeof v !== 'object' && typeof v !== 'function').slice(0, 24)))}`) } }) })); B.giveUp = true; }
+  };
+  // you've stood in one place at the wheel for most of a minute: who's in front of you, who's in front of them, and why
+  B.queue = (s) => {
+    if (G.state.mode !== 'drive' || H(s.x - (B.qx ?? 1e9), s.z - (B.qz ?? 1e9)) > 9) { B.qx = s.x; B.qz = s.z; B.qt = B.t; return; } if (B.t - B.qt < 45) return; B.qt = B.t - 25;
+    const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw), T = G.traffic, say = (c) => `${c.spec?.id || c.kind || '?'}${c.keep ? '(kept)' : ''} ${c.state} v${(c.v || 0).toFixed(1)} lat${(c.lat || 0).toFixed(1)} ${c.why || '-'} ${(c.stuckT || 0).toFixed(0)}s at ${c.x?.toFixed(0)},${c.z?.toFixed(0)}`;
+    const near = T.cars.filter((c) => H(c.x - s.x, c.z - s.z) < 90).map((c) => [(c.x - s.x) * fx + (c.z - s.z) * fz, (c.x - s.x) * fz - (c.z - s.z) * fx, c]).filter(([a, l]) => a > 0 && Math.abs(l) < 7).sort((a, b) => a[0] - b[0]);
+    const first = near.find(([, l]) => Math.abs(l) < 2.6)?.[2], L = []; let o = first; while (o && L.length < 16 && !L.includes(o)) { L.push(o); o = o.whyCar; }
+    (B.queues ||= []).push(`${B.t.toFixed(0)}s you at ${s.x.toFixed(0)},${s.z.toFixed(0)} yaw ${s.yaw.toFixed(2)} | ahead: ${near.slice(0, 9).map(([a, l, c]) => `${a.toFixed(0)}m/${l.toFixed(1)} ${say(c)}`).join(' ; ')} || waits for: ${L.map(say).join(' > ')}${o ? (o.spec || o.kind ? ' > ' + (L.includes(o) ? 'a ring to ' : '') + say(o) : ' > ?') : ''}`);
   };
   // things on the screen that lie over each other
   B.layout = () => { const L = [], add = (n, e) => { if (!e) return; const c = getComputedStyle(e); if (c.display === 'none' || c.visibility === 'hidden' || +c.opacity < 0.3 || !e.textContent.trim()) return; for (let q = e.parentElement; q; q = q.parentElement) { const d = getComputedStyle(q); if (d.display === 'none' || d.visibility === 'hidden' || +d.opacity < 0.3) return; } const r = document.createRange(); r.selectNodeContents(e); const R = r.getBoundingClientRect(); if (R.width > 4 && R.height > 4) L.push([n, R, e.textContent.trim().slice(0, 40)]); };
@@ -153,7 +162,7 @@ const ids = await p.evaluate(async ([fps, hop]) => {
     const off = B.think; let k = 0; B.think = () => { const me = F.active ? F.state : G.player.state, d = H(g.x - me.x, g.z - me.z), pr = prompt(); if (/E \/|press E/.test(pr) && !/garage/i.test(pr) && d < 16 && spd() < 1) { B.ctl = F.active ? { ...IDLE } : { ...HELD }; press('event'); } else if (!F.active) { if (H(L.x - me.x, L.z - me.z) > 13) B.drive(L.x, L.z, { stop: 3 }); else B.outOfCar(); } else B.walk(g.x, g.z, { near: 1.6 }); };
     for (k = 0; k < 75 * fps && !S.active && !S.cs; k++) { one(); if (k % 12 === 0) await sleep(2); } B.think = off; B.pai = null;
     if (!S.active && !S.cs) { const why = `never offered: ${prompt().slice(0, 80)} · ${H(g.x - G.focusState.x, g.z - G.focusState.z).toFixed(1)} m from ${m.giver}, on foot ${F.active}, ${spd().toFixed(1)} m/s, ${H(L.x - G.player.state.x, L.z - G.player.state.z).toFixed(1)} m from the stop, gear ${G.player.state.gear}, ahead ${G.traffic.cars?.filter?.((c) => H(c.x - G.player.state.x, c.z - G.player.state.z) < 12).length}`; S.start(m, true); note('MISSION NOT OFFERED', why); } const got = S.active?.m.id || S.cs?.m?.id; B.began = true; return got && got !== id ? `another began: ${got}` : ''; };
-  B.finish = () => { const r = { notes: B.notes.map((n) => ({ ...n, for: +(n.to - n.at).toFixed(1) })), resets: B.resets }; if (S.active) fail0('over'); if (I.active) I.leave(); return r; };
+  B.finish = () => { const r = { notes: B.notes.map((n) => ({ ...n, for: +(n.to - n.at).toFixed(1) })), resets: B.resets, queues: B.queues || [] }; B.queues = []; B._qn = 0; if (S.active) fail0('over'); if (I.active) I.leave(); return r; };
   return SD.STORY.filter((m) => !m.job && (m.prologue || !m.script)).map((m) => m.id);
 }, [fps, hop]);
 const list = (only ? ids.filter((i) => only.includes(i)) : ids), bad = [];
@@ -162,6 +171,7 @@ for (const id of list) {
   for (let k = 0; k < 220; k++) {
     try { r = await p.evaluate(([s, id]) => BOT.run(s, id), [every, id]); } catch (e) { late = 'run: ' + e.message.slice(0, 200); break; }
     const buf = await p.screenshot({ type: 'jpeg', quality: 82 }); shots.push([buf.toString('base64'), `${r.t}s ${r.where} ${r.snap}`]); if (args.full) (await import('node:fs')).writeFileSync(`${out}-${id}-${String(k).padStart(3, '0')}.jpg`, buf);
+    for (const q of await p.evaluate(() => { const Q = BOT.queues || [], n = BOT._qn || 0; BOT._qn = Q.length; return Q.slice(n); })) console.log('     queue ' + q.slice(0, 2400)); if (k % 10 === 9) console.log(`     (${id} ${r.t} s, ${r.where}, ${Math.round((Date.now() - T0) / 1000)} s by the clock)`);   /* (told as it happens: a run cut off by its time limit had told nothing) */
     if (r.up || (!r.active && k > 1)) break;
   }
   const f = await p.evaluate(() => BOT.finish()).catch(() => ({ notes: [] }));

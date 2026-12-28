@@ -103,6 +103,8 @@ export class Life {
   stranger({ sex = null, age = null } = {}) {
     for (let i = 0; i < 90; i++) { const F = this.visitor(Math.floor(Math.random() * 420)), p = F.people.find((q) => q.age > 18 && !this.about.has(q.id) && (!sex || i > 32 || q.sex === sex) && (!age || i > 24 || Math.abs(q.age - age) < 9)); if (!p) continue; const h = { x: this.fx || 0, z: this.fz || 0, way: true }; return { p, do: 'errand', s: { do: 'errand' }, from: h, to: h, away: true, back: true }; } return null;
   }
+  // (somebody with a life who gets out, or down, with nothing said about where they're off to: on the way they were on, or about something of their own)
+  errand(p) { const t = this.about.get(p.id)?.trip; if (t?.p === p && t.s) return t; const h = { x: this.fx || 0, z: this.fz || 0, way: true }; return { p, do: 'errand', s: { do: 'errand' }, from: h, to: h, away: true }; }
   // somebody there already who has no life yet (a rider thrown off their scooter, a driver in khaki): one of their own, with the face they have
   adopt(who) { const T = this.stranger({ sex: who.sex, age: who.age }); if (!T) return null; T.p._who = who; T.p._school = false; Object.defineProperty(who, 'mine', { value: T.p, enumerable: false, configurable: true }); who.name = T.p.name; who.age = T.p.age; who.temper = T.p.temper; return T; }
   // a family from somewhere else in the district
