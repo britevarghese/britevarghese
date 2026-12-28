@@ -830,6 +830,9 @@ export class Game {
     }
     return { turn: 0, d: Math.min(900, d) };
   }
+  // (the way being followed already leads there: kept. Missions asked for it afresh every two and a half seconds, a stutter each
+  // time, and now and then it had changed its mind and wanted one back the way one had come)
+  keepGPS(x, z) { const P = this.gps; if (P && !P.friend && P.route?.length > 1 && this.world.kerala && Math.hypot(P.x - x, P.z - z) < 8 && !(P.long && (P.kept = (P.kept || 0) + 1) > 6)) return; this.setGPS(x, z); }
   setGPS(x, z) {
     const L = this.world.layout;
     const s = this.player.state;
@@ -1053,7 +1056,7 @@ export class Game {
     // global actions
     const cine = driving && this.story?.cinema?.active ? this.story.cinema : null;
     if (this.police) { const ic = this.input.controls, q = this.player?.state; this.police.fighting = !!q && !this.onFoot?.active && Math.max(ic.throttle || 0, ic.brake || 0) > 0.4 && !(ic.handbrake > 0.5); }
-    markers.off = !!cine || mode === 'cutscene' || !!this.story?.active?.script?.cinema?.active;
+    markers.night = this.env.state.night || 0; markers.off = !!cine || mode === 'cutscene' || !!this.story?.active?.script?.cinema?.active;
     if (cine) {
       if (input.consume('pause') || input.consume('back')) cine.skip();
       for (const a of ['map', 'enter', 'photo', 'replay', 'camera', 'reset', 'horn', 'weapon', 'attack', 'jump', 'event']) input.consume(a);
@@ -1096,7 +1099,7 @@ export class Game {
       this.state.time += dt;
       // races may override controls during countdown
       this.races.update(dt);
-      this.klGarages?.update(this.camera.position);
+      this.klGarages?.update(this.camera.position, !!this.story?.active?.script);
       this.boats?.update(dt, this.camera.position);
       this.klPolice?.update(dt, this.player.state); this.klPolice?.sync(dt, this.camera.position);
       this.story.update(dt, input, driving);

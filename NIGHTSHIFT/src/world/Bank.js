@@ -433,6 +433,8 @@ export function buildBank(I, c, door, opts = {}) {
   const [vdx, vdz] = L(vdu, wb - vt / 2), vdp = toWorld(c, vdx, vdz);
   const vaultCol = { cx: vdp[0], cz: vdp[1], hx: along ? vt / 2 + 0.05 : vdW / 2, hz: along ? vdW / 2 : vt / 2 + 0.05, cos: c.cos, sin: c.sin, angle: c.angle, h: B.floor + 2.0, kind: 'interior' };
   colliders.push(vaultCol);
+  // (and standing open it's in the way as well: people went through the steel, and somebody's arm came out of it)
+  const vaultOpenCol = (() => { const [hx, hz] = L(vdu - vdW / 2, wb - vt / 2 - 0.02), th = rotUW + Math.PI - VAULT_SWING, p = toWorld(c, hx + Math.cos(th) * vdW / 2, hz - Math.sin(th) * vdW / 2), a = c.angle + th; return { cx: p[0], cz: p[1], hx: vdW / 2, hz: 0.08, cos: Math.cos(a), sin: Math.sin(a), angle: a, h: B.floor + 2.0, kind: 'interior' }; })();
 
   // ---- the manager's cabin: a solid base to 1 m, glass above, the door; his desk, his chair, two visitor chairs
   const cu0 = U - Cw, cdoor = cu0 + 0.7;
@@ -441,6 +443,9 @@ export function buildBank(I, c, door, opts = {}) {
   { const g = new THREE.PlaneGeometry(Cw - 0.95, 1.15); g.rotateY(rotUW); const [lx, lz] = L((cdoor + 0.45 + U) / 2, wb); g.translate(lx, 1.6, lz); glassGeos.push(g); }
   { const g = new THREE.PlaneGeometry(DEP - wb, 1.15); g.rotateY(rotUW + Math.PI / 2); const [lx, lz] = L(cu0, (wb + DEP) / 2); g.translate(lx, 1.6, lz); glassGeos.push(g); }
   boxUW((cu0 + U) / 2, wb, 2.15, Cw, 0.06, 0.08, '#8a7458'); boxUW(cu0, (wb + DEP) / 2, 2.15, 0.08, 0.06, DEP - wb, '#8a7458');
+  // (posts between the panes: the rail alone hung in the air, the glass hardly to be seen)
+  for (const u of [cu0, cdoor - 0.48, cdoor + 0.48, (cdoor + 0.48 + U) / 2, U - 0.04]) boxUW(u, wb, u > cdoor - 0.6 && u < cdoor + 0.6 ? 0 : 1.0, 0.06, u > cdoor - 0.6 && u < cdoor + 0.6 ? 2.15 : 1.15, 0.08, '#8a7458');
+  for (let w = wb + 0.9; w < DEP - 0.2; w += 0.9) boxUW(cu0, w, 1.0, 0.08, 1.15, 0.06, '#8a7458');
   const mU = U - Cw / 2 + 0.15, mW = DEP - 0.75;
   boxUW(mU, mW - 0.55, 0.74, 1.3, 0.04, 0.7, '#6a4428'); boxUW(mU, mW - 0.55, 0, 1.2, 0.72, 0.6, '#5a3a22'); solidUW(mU - 0.65, mU + 0.65, mW - 0.9, mW - 0.2, 0.78);
   boxUW(mU - 0.3, mW - 0.4, 0.78, 0.42, 0.28, 0.04, '#141414');
@@ -532,11 +537,11 @@ export function buildBank(I, c, door, opts = {}) {
   };
   // (the two with the keys, once it's open: out of the way of whoever comes through the door, where there's room to get down; and where one stands to watch them)
   {
-    const in_ = (x, z, r) => colliders.some((q) => { const dx = x - q.cx, dz = z - q.cz; return Math.abs(dx * q.cos - dz * q.sin) < q.hx + r && Math.abs(dx * q.sin + dz * q.cos) < q.hz + r; }), free = (m, r) => !in_(m.x, m.z, r);
+    const by = (L, x, z, r) => L.some((q) => { const dx = x - q.cx, dz = z - q.cz; return Math.abs(dx * q.cos - dz * q.sin) < q.hx + r && Math.abs(dx * q.sin + dz * q.cos) < q.hz + r; }), free = (m, r) => !by(colliders, m.x, m.z, r) && !by([vaultOpenCol], m.x, m.z, r);
     // (can one still walk from the counter's gap to the strongroom with them there? A grid of steps of 12 cm)
     const w0 = wc + cDepth + 0.05, W = Math.ceil((wb - vt - w0) / 0.12), N = Math.ceil(U * 2 / 0.12), open = new Uint8Array(W * N); for (let b = 0; b < W; b++) for (let a = 0; a < N; a++) { const m = M(-U + (a + 0.5) * 0.12, w0 + (b + 0.5) * 0.12); open[b * N + a] = free(m, 0.27) ? 1 : 0; }
     const cell = (u, w) => Math.min(W - 1, Math.max(0, Math.floor((w - w0) / 0.12))) * N + Math.min(N - 1, Math.max(0, Math.floor((u + U) / 0.12))), sat = [...marks.cashiers, marks.clerk], way = (L) => { const from = cell((gate[0] + gate[1]) / 2, w0 + 0.45), to = cell(vdu, wb - vt - 0.35), seen = new Uint8Array(W * N), Q = [from]; seen[from] = 1; while (Q.length) { const c0 = Q.pop(); if (Math.abs(c0 % N - to % N) + Math.abs(Math.floor(c0 / N) - Math.floor(to / N)) < 3) return true; for (const d of [1, -1, N, -N]) { const c1 = c0 + d; if (c1 < 0 || c1 >= W * N || seen[c1] || !open[c1] || (Math.abs(d) === 1 && Math.floor(c1 / N) !== Math.floor(c0 / N))) continue; const u = -U + (c1 % N + 0.5) * 0.12, w = w0 + (Math.floor(c1 / N) + 0.5) * 0.12; if (L.some((o) => Math.hypot(o.u - u, o.w - w) < 0.62) || sat.some((o) => Math.hypot(o.u - u, o.w - w) < 0.48)) continue; seen[c1] = 1; Q.push(c1); } } return false; };
-    const C = []; for (let w = wb - vt - 0.45; w > w0 + 0.35; w -= 0.2) for (let u = -U + 0.4; u < U - 0.4; u += 0.2) { const m = M(u, w, 0, 1); if (Math.abs(u - vdu) < 0.75 && w > wb - vt - 1.3) continue; if (free(m, 0.34)) C.push(m); } C.sort((a, b) => Math.hypot(a.u - vdu, a.w - wb + vt) - Math.hypot(b.u - vdu, b.w - wb + vt));
+    const C = []; for (let w = wb - vt - 0.45; w > w0 + 0.35; w -= 0.2) for (let u = -U + 0.4; u < U - 0.4; u += 0.2) { const m = M(u, w, 0, 1); if (Math.abs(u - vdu) < 0.75 && w > wb - vt - 1.3) continue; if (free(m, 0.34) && !by([vaultOpenCol], m.x, m.z, 0.48)) C.push(m); } C.sort((a, b) => Math.hypot(a.u - vdu, a.w - wb + vt) - Math.hypot(b.u - vdu, b.w - wb + vt));
     const spots = []; for (const m of C) { if (spots.length > 1) break; if (spots.every((o) => Math.hypot(o.x - m.x, o.z - m.z) > 0.95) && way([...spots, m])) spots.push(m); }
     marks.vaultAside = spots; marks.vaultWatch = C.find((m) => Math.hypot(m.u - vdu, m.w - wb + vt) > 1.4 && spots.every((o) => Math.hypot(o.x - m.x, o.z - m.z) > 0.8) && way([...spots, m])) || marks.staffMid;
   }
@@ -548,7 +553,7 @@ export function buildBank(I, c, door, opts = {}) {
   return {
     c, group, colliders, floor: B.floor, ceil: B.ceil, type: 'bank', title: 'Kayal Mercantile Bank', rooms: [],
     spawn, spawnYaw: Math.atan2(nx, nz), exit, outside: outLocal, outYaw: Math.atan2(onx, onz),
-    marks, cash, vault: { pivot: vaultPivot, collider: vaultCol, open: 0 }, doorCol, open: true, U, DEP, wc, wb,
+    marks, cash, vault: { pivot: vaultPivot, collider: vaultCol, opened: vaultOpenCol, open: 0 }, doorCol, open: true, U, DEP, wc, wb,
     tick: null, dispose: null,
   };
 }
@@ -557,14 +562,16 @@ export function buildBank(I, c, door, opts = {}) {
 export function setDoor(layout, barred) { const i = layout.colliders.indexOf(layout.doorCol); if (barred && i < 0) layout.colliders.push(layout.doorCol); else if (!barred && i >= 0) layout.colliders.splice(i, 1); layout.barred = barred; }
 
 // open the strongroom door (k 0..1 of the swing; past half way its collider goes)
+const VAULT_SWING = 1.85;   // how far the strongroom's door swings open
 export function setVault(layout, k) {
   const V = layout.vault;
   V.open = k;
   V.pivot.rotation.y = V.pivot.userData.r0 ?? (V.pivot.userData.r0 = V.pivot.rotation.y);
-  V.pivot.rotation.y = V.pivot.userData.r0 - k * 1.85;
+  V.pivot.rotation.y = V.pivot.userData.r0 - k * VAULT_SWING;
   const col = V.collider, I = layout.colliders, i = I.indexOf(col);
   if (k > 0.45 && i >= 0) I.splice(i, 1);
   if (k <= 0.45 && i < 0) I.push(col);
+  const j = V.opened ? I.indexOf(V.opened) : 0; if (k >= 1 && j < 0) I.push(V.opened); if (k < 1 && V.opened && j >= 0) I.splice(j, 1);
 }
 
 // ------------------------------------------------------------------------------------------------ the people

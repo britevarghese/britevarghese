@@ -47,6 +47,8 @@ export class Heist {
   }
   obj(html) { this.story._objective(html); }
   meter(label, k, danger) { this.story._meter(label, k, danger); }
+  // (what F is for on the way in: the bank, not the car they've just got out of)
+  get noCar() { return this.phase === 'approach'; }
   go(phase) { this.phase = phase; this.t = 0; this['_' + phase + 'Start']?.(); }
   get of() { return this.g.onFoot; }
   // a point in the car's own frame, in the world now (x left, y up, z forward)

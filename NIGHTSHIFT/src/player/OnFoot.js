@@ -845,7 +845,7 @@ export class OnFoot {
     }
     // enter a vehicle
     // (a door the story sends one to comes before any car that happens to stand by it: with an Ertiga held up before the bank, F took the Ertiga, and there was no getting in)
-    const sent = I?.custom?.size ? I.doorAt(s.x, s.z, s.yaw) : null, to = sent && I.custom.get(sent.c), near = to && (!to.walk || to.walk()) ? null : this.nearestVehicle(); this._prepare(near?.kind === 'traffic' ? near.ref : null, dt);
+    const sent = I?.custom?.size ? I.doorAt(s.x, s.z, s.yaw) : null, to = sent && I.custom.get(sent.c), near = to && (!to.walk || to.walk()) || g.story?.active?.script?.noCar ? null : this.nearestVehicle(); this._prepare(near?.kind === 'traffic' ? near.ref : null, dt);
     const what = { traffic: `steal this ${vehicleWord(near?.ref.type)}`, home: `steal this ${vehicleWord(near?.ref.type)}`, police: 'steal the police car', rival: 'take their car', remote: `take ${g.net?.names.get(near?.ref.owner) || 'their'}'s ${vehicleWord(near?.ref.carId)}` }[near?.kind] || 'get in';
     // or a building: walk up to a wall
     let door = !near && I ? I.doorAt(s.x, s.z, s.yaw) : null; if (door && !I.custom?.get(door.c)) door = null;   // (all others are walked in by: Interiors._come)

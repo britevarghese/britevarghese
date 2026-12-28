@@ -32,7 +32,7 @@ export class KeralaGarages {
     }
     this.group = new THREE.Group();
     scene.add(this.group);
-    const beam = new THREE.CylinderGeometry(2.2, 2.2, 90, 16, 1, true).translate(0, 45, 0);
+    const beam = new THREE.CylinderGeometry(0.9, 0.9, 60, 16, 1, true).translate(0, 30, 0);
     for (const g of this.list) {
       const m = new THREE.Group();
       m.add(markerBeam(beam, 0x3dff9a, 0.16), markerRing(7, 0x3dff9a, 0.7));
@@ -41,7 +41,8 @@ export class KeralaGarages {
     }
   }
 
-  update(cam) {
+  // (busy: a robbery's on, nobody's looking for a garage)
+  update(cam, busy = false) {
     for (const g of this.list) {
       const d = Math.hypot(g.x - cam.x, g.z - cam.z);
       if (!g.snapped && d < 1200) {
@@ -49,7 +50,7 @@ export class KeralaGarages {
         const s = this.world.roadSpot?.(g.x, g.z, 6);
         if (s && Math.hypot(s.x - g.x, s.z - g.z) < 400) { g.x = s.x; g.z = s.z; g.heading = s.yaw; g.snapped = true; }
       }
-      g.marker.visible = d < 700;
+      g.marker.visible = d < 700 && !busy;
       if (g.marker.visible) g.marker.position.set(g.x, this.world.layout.groundHeight(g.x, g.z, 999) + 0.08, g.z);
     }
   }

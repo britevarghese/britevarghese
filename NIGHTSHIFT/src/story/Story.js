@@ -843,7 +843,7 @@ export class Story {
     if (!p) return;
     this.dest.visible = true; this.arrow.visible = false;
     this.dest.position.set(p.x, this._groundY(p.x, p.z), p.z);
-    if (!s.gpsT || s.gpsT <= 0) { g.setGPS(p.x, p.z); s.gpsT = 2.5; }
+    if (!s.gpsT || s.gpsT <= 0) { g.keepGPS(p.x, p.z); s.gpsT = 2.5; }
     s.gpsT -= dt;
     this.target = { x: p.x, z: p.z };
   }
@@ -1079,7 +1079,7 @@ export class Story {
     if (target) {
       this.dest.position.set(target.x, this._groundY(target.x, target.z), target.z);
       this.dest.children[1].material.opacity = 0.6 + Math.sin(performance.now() / 250) * 0.25;
-      if ((!s.gpsT || s.gpsT <= 0 || s.gpsTo !== target) && Math.hypot(target.x - g.focusState.x, target.z - g.focusState.z) > 27) { g.setGPS(target.x, target.z); s.gpsT = 2.5; s.gpsTo = target; }
+      if ((!s.gpsT || s.gpsT <= 0 || s.gpsTo !== target) && Math.hypot(target.x - g.focusState.x, target.z - g.focusState.z) > 27) { g.keepGPS(target.x, target.z); s.gpsT = 2.5; s.gpsTo = target; }
       s.gpsT -= dt;
     }
     this.arrow.visible = !!arrowOn;

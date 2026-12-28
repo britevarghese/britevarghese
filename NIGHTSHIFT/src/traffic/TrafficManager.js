@@ -1190,6 +1190,13 @@ export class TrafficManager {
       let g = g0 - (stopT > 1 ? 2.5 : 0);
       const round = stopT > 3 && (this._goRound(c, path, s.x, s.z, s.yaw, P.width || 1.8, P.length || 4.4, ahead, g) || this._roundJunction(c, path, v, s, P.width || 1.8, P.length || 4.4, ahead, g, stopT, dynamic, this.parkedCars?.includes(v) || (this.afoot && v === this.yours)));
       if (round === 'by') continue;
+      // (you're backing toward it, or stand across the road turning round: it gives you room, whoever's behind it first. A lorry
+      // stood a hand's breadth off the back bumper on a lane between two walls, and there was no turning round there at all)
+      if (v === this.yours && g0 < 4 && c.v < 0.5 && !(c.backT > 0)) {
+        const lv = s.vx * Math.sin(s.yaw) + s.vz * Math.cos(s.yaw), al = Math.sin(s.yaw) * fx + Math.cos(s.yaw) * fz, toward = lv * al < -0.25 || Math.abs(al) < 0.9 || ((v.state?.gear ?? 0) < 0 && Math.abs(lv) < 0.3 && stopT > 0.5);
+        c.roomT = toward ? (c.roomT || 0) + dt : Math.max(0, (c.roomT || 0) - dt * 0.3);
+        if (c.roomT > 0.7) { if (this._clearBehind(c, 4, dynamic)) { c.backT = 2.8; c.roomT = 0; } else if (c.roomT > 1.5) { this._waveBack(c, dynamic, 3); c.roomT = 0.7; } }
+      }
       if (round === 'out') {
         g = g0 + 1.7;   // (up to half a metre off its back, steering out as it comes)
         // (already right up against it and not out: nothing left to steer in. It backs off a couple of metres and tries

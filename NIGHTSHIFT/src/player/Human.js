@@ -363,9 +363,11 @@ export class Human {
   }
   // somebody right before the camera isn't drawn for as long as they are there: their hair or a raised hand filled the picture
   _clear() {
-    const E = Human.eye, e = this.group.matrixWorld.elements; let off = false; if (E.near && this !== E.me && Math.abs(e[12] - E.x) < 1.6 && Math.abs(e[14] - E.z) < 1.6) { const at = (b, r) => { if (!b) return false; const m = b.matrixWorld.elements; return Math.hypot(m[12] - E.x, m[13] - E.y, m[14] - E.z) < r; }, B = this.B, r = this._away ? 0.12 : 0; off = at(B.Head, 0.72 + r) || at(B.Spine2 || B.Spine1, 0.6 + r) || at(B.Hips, 0.45 + r) || at(B.LeftHand, 0.46 + r) || at(B.RightHand, 0.46 + r); }
+    const E = Human.eye, e = this.group.matrixWorld.elements; let off = false; if (E.near && this !== E.me && Math.abs(e[12] - E.x) < 1.6 && Math.abs(e[14] - E.z) < 1.6) { const at = (b, r) => { if (!b) return false; const m = b.matrixWorld.elements; return Math.hypot(m[12] - E.x, m[13] - E.y, m[14] - E.z) < r; }, B = this.B, r = this._away ? 0.12 : 0; off = at(B.Head, 0.72 + r) || at(B.Spine2 || B.Spine1, 0.6 + r) || at(B.Hips, 0.45 + r) || at(B.LeftHand, 0.46 + r) || at(B.RightHand, 0.46 + r) || (!!E.me && !!B.Head && this._before(E, B.Head, E.me.B?.Head, 0.3 + r)); }
     if (off !== !!this._away) { this._away = off; this.root.visible = !off; }
   }
+  // (right before the camera, and between it and you: after a cut it was Leena's hair one saw, not oneself)
+  _before(E, head, my, r) { if (!my) return false; const h = head.matrixWorld.elements, m = my.matrixWorld.elements, ax = m[12] - E.x, ay = m[13] - E.y, az = m[14] - E.z, L = ax * ax + ay * ay + az * az || 1, bx = h[12] - E.x, by = h[13] - E.y, bz = h[14] - E.z, t = (bx * ax + by * ay + bz * az) / L; return t > 0 && t < 0.9 && Math.hypot(bx - ax * t, by - ay * t, bz - az * t) < r; }
   // eyes, lashes and teeth are a pixel at ten metres: not drawn there; never in the shadows
   _detail() {
     const e = this.group.matrixWorld.elements, E = Human.eye, d = Math.hypot(e[12] - E.x, e[13] - E.y, e[14] - E.z), k = d < 9 * E.zoom ? 0 : d < 34 ? 1 : 2; if (k === this._far) return; this._far = k;
@@ -687,7 +689,8 @@ export class Human {
     // (in the air on the run, the stride waits with the legs apart, as it is between two steps; from standing, they hang)
     const leap = airborne && v > 2.2 && !this.shot, jl = airborne && A.jumpLoop && !this.shot && !leap, m = k * (jl ? 0 : 1);
     // (plain functions, not two closures made for every person every frame)
-    setW(A[this.idleName], wIdle * m, 0);
+    // (whoever stands talking and says something, too: the same movement twice, and its share set to nothing here: they stood there with their arms straight out, as the model is made)
+    { const I = A[this.idleName], f = F.length ? F.find((q) => q.a === I) : null; setW(I, wIdle * m + (f ? f.w * f.w * (3 - 2 * f.w) * (f.most ?? 1) : 0), 0); }
     // (one clock for all three, the left foot coming down at its start: each on its own, they met out of step, and a run got up to
     // speed through a shuffle. Its pace is the ground's: how far one stride of what's being done goes)
     const wm = wWalk + wJog + wSprint; let far = 0; for (const [a, w] of [[A.walk, wWalk], [A.jog, wJog], [A.sprint, wSprint]]) if (a) far += w * a.userData.speed * a.getClip().duration;

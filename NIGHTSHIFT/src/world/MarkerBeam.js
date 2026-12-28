@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 
 // (off in a scene: the film's shots of the town had the light columns of every shop and mission standing in them)
-export const markers = { off: false };
+export const markers = { off: false, night: 0 };
 let _fade = null;
 const _p = new THREE.Vector3(), _c = new THREE.Vector3();
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -29,7 +29,7 @@ export function markerBeam(geo, color, opacity, { near = 9, far = 32 } = {}) {
   m.name = 'marker_beam';
   m.onBeforeRender = (renderer, scene, cam) => {
     _p.setFromMatrixPosition(m.matrixWorld); _c.setFromMatrixPosition(cam.matrixWorld);
-    mat.opacity = markers.off ? 0 : opacity * smooth(near, far, Math.hypot(_c.x - _p.x, _c.z - _p.z));
+    mat.opacity = markers.off ? 0 : opacity * (0.45 + 0.55 * markers.night) * smooth(near, far, Math.hypot(_c.x - _p.x, _c.z - _p.z));   // (by day, before a bright wall or the sky, a column of glare)
   };
   return m;
 }
