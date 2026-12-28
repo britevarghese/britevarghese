@@ -160,18 +160,27 @@ export function cupGun(human, dir, arm, k = 1) {
 const _gm = new THREE.Matrix4();
 
 
-// a dark canvas holdall with two handles
+// a canvas holdall: rings of a rounded oblong from its bottom up, [height, how much of the full size]
+const sack = (rows, l = 0.31, w = 0.15) => { const N = 32, P = [], I = []; for (const [y, k, kw = k] of rows) for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), p = 0.42; P.push(Math.sign(c) * Math.abs(c) ** p * l * k, y, Math.sign(s) * Math.abs(s) ** p * w * kw); } for (let r = 0; r + 1 < rows.length; r++) for (let i = 0; i < N; i++) { const a = r * N + i, b = r * N + (i + 1) % N; I.push(a, a + N, b, b, a + N, b + N); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g; };
+const canvas = (color, side = THREE.FrontSide) => new THREE.MeshStandardMaterial({ color, roughness: 0.94, side }), webbing = () => new THREE.MeshStandardMaterial({ color: 0x14130f, roughness: 0.85 });
+const handle = (mat, z, tip, h = 0.15) => { const c = new THREE.CatmullRomCurve3([[-0.1, -0.06, z], [-0.095, 0.02, z], [-0.05, h * 0.86, z + tip * 0.8], [0, h, z + tip], [0.05, h * 0.86, z + tip * 0.8], [0.095, 0.02, z], [0.1, -0.06, z]].map((p) => new THREE.Vector3(...p))); return new THREE.Mesh(new THREE.TubeGeometry(c, 22, 0.0075, 6), mat); };
+// shut, carried by its handles (they're at the origin). userData.fill(f): how full it is, 0 to 1: it hangs flat when there's nothing in it
 export function makeBag(color = 0x1c2230) {
-  const cloth = new THREE.MeshStandardMaterial({ color, roughness: 0.92 });
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.36, 4, 10).rotateZ(Math.PI / 2), cloth);
-  body.scale.set(1, 1, 0.82); body.position.y = -0.24; g.add(body);
-  const strap = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.012, 4, 12, Math.PI), new THREE.MeshStandardMaterial({ color: 0x101010, roughness: 0.8 }));
-  strap.position.y = -0.1; g.add(strap);
-  const zip = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.012, 0.02), new THREE.MeshStandardMaterial({ color: 0x8a8a8a, metalness: 0.6, roughness: 0.4 }));
-  zip.position.y = -0.095; g.add(zip);
+  const g = new THREE.Group(), body = new THREE.Group(), cl = canvas(color, THREE.DoubleSide), web = webbing(); g.add(body);
+  body.add(new THREE.Mesh(sack([[0, 0.02], [0, 0.86], [0.02, 0.95], [0.08, 1.01], [0.15, 1.02], [0.21, 0.97, 0.9], [0.25, 0.92, 0.62], [0.268, 0.88, 0.26], [0.272, 0.86, 0.06]]), cl));
+  const zip = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.006, 0.014), new THREE.MeshStandardMaterial({ color: 0x8f8f8c, metalness: 0.7, roughness: 0.35 })); zip.position.y = 0.274; body.add(zip);
+  for (const x of [-0.1, 0.1]) { const b = new THREE.Mesh(sack([[0.004, 1.012], [0.08, 1.022], [0.15, 1.03], [0.205, 0.985, 0.915]], 0.31, 0.1512), web); b.scale.x = 0.055; b.position.x = x; body.add(b); }
+  const H = [handle(web, 0.055, -0.05), handle(web, -0.055, 0.05)]; for (const h of H) { h.position.y = 0.245; body.add(h); }
+  g.userData.fill = (f) => { const k = Math.max(0, Math.min(1, f)); body.scale.set(0.96 + 0.04 * k, 0.74 + 0.26 * k, 0.5 + 0.5 * k); body.position.y = -0.39 * body.scale.y; }; g.userData.fill(0);
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   return g;
+}
+// the same one stood open on the floor, its mouth pulled wide: what's in it can be seen
+export function makeOpenBag(color = 0x1c2230) {
+  const g = new THREE.Group(), cl = canvas(color, THREE.DoubleSide), inside = canvas(new THREE.Color(color).multiplyScalar(0.45), THREE.DoubleSide), web = webbing();
+  g.add(new THREE.Mesh(sack([[0.002, 0.02], [0.002, 0.88], [0.02, 0.96], [0.1, 1.03], [0.19, 1.02], [0.238, 1.0, 1.03], [0.247, 1.03, 1.12], [0.238, 1.06, 1.24], [0.215, 1.07, 1.3]]), cl), new THREE.Mesh(sack([[0.24, 0.985, 1.0], [0.18, 0.99, 0.97], [0.05, 0.95, 0.92], [0.03, 0.02]]), inside));
+  for (const s of [-1, 1]) { const h = handle(web, 0, 0, 0.13); h.rotation.x = s * 2.35; h.position.set(0, 0.225, s * 0.185); g.add(h); }
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); return g;
 }
 
 // ------------------------------------------------------------------------------------------------ poses

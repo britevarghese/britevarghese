@@ -165,7 +165,7 @@ export class Pistol {
     }
     of.recoil = Math.max(0, (of.recoil || 0) - 0.25);
     // the gun in the right hand: along the aim when raised, pointing down and ahead when lowered
-    const s = of.state; _b.subVectors(_t, B.RightHand.getWorldPosition(_a)).normalize(); this.gun.visible = holdGun(h, this.gun, k > 0.01 ? _b.clone() : null, k);
+    const s = of.state; _b.subVectors(_t, B.RightHand.getWorldPosition(_a)).normalize(); this.gun.visible = !this.stowed && holdGun(h, this.gun, k > 0.01 ? _b.clone() : null, k); if (this.stowed) { this.stowed(h); return; }   /* (in the belt for as long as the hand has something else to do) */
     // (the left one round the right, from below)
     if (k > 0.05 && B.LeftHand && h.handTo) { const d = _b.clone(), left = new THREE.Vector3().crossVectors(UP, d).normalize(); cupGun(h, d, (at) => I.arm(1, at, new THREE.Vector3().addScaledVector(left, 0.6).addScaledVector(UP, -1).normalize(), k), k); }
     this.gun.updateMatrixWorld(true);

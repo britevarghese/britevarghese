@@ -5,6 +5,7 @@
 //               broken (a fraction of the pay).
 // Jobs run back to back: finish one and the next is offered a few seconds later, the pay rising with the streak. The
 // phone stops them; so does getting busted, a story job, or leaving the car too long.
+import { Thing } from './Things.js';
 import * as THREE from 'three';
 import { bus } from '../core/EventBus.js';
 import { formatMoney, clamp } from '../core/util.js';
@@ -118,6 +119,7 @@ export class KeralaJobs {
       g.hud?.message?.('Taxi fare', `${job.who} · near ${place.name}`, 2.5);
     } else {
       job.shop = rnd(SHOPS); job.goods = GOODS[SHOPS.indexOf(job.shop)];
+      job.thing = new Thing(g.scene, 'parcel', at.x, g.world.groundHeight(at.x, at.z), at.z, at.face, SHOPS.indexOf(job.shop));   // (standing there for you)
       this._mark(at.x, at.z, 0.9);
       this._say(`Collect <b>${job.goods}</b> from ${job.shop} near ${place.name}.`);
       g.hud?.message?.('Parcel run', `${job.shop} · near ${place.name}`, 2.5);
@@ -129,6 +131,7 @@ export class KeralaJobs {
 
   // the ride: a place a few km off (parcels: a little nearer, on a tighter clock)
   _depart() {
+    this.job.thing?.take(() => this.game.player.state);
     const g = this.game, job = this.job, s = g.player.state;
     const [d0, d1] = job.kind === 'taxi' ? [1500, 6000] : [1000, 4000];
     const C = this._places(DEST, job.pick.x, job.pick.z, d0, d1);
@@ -209,6 +212,7 @@ export class KeralaJobs {
   }
 
   _clear() {
+    this.job?.thing?.dispose();
     const j = this.job;
     if (j) { this._freeBody(j); this._unmark(); if (j.rider) this._letOut(j.rider, j.drop?.spot || j.pick); }
     this.job = null;
@@ -292,7 +296,7 @@ export class KeralaJobs {
     if (g.story?.active || g.races?.active) { this.stop('Job dropped'); return; }
     if (!this.job) { if ((this.nextT -= dt) <= 0 && !g.onFoot?.active && !g.police?.inPursuit) this._offer(); return; }
     const job = this.job, s = g.player.state, f = g.focusState;
-    job.t += dt;
+    job.t += dt; job.thing?.update(dt);
     const sp = Math.hypot(s.vx, s.vz);
     // left the car: a passenger (or the parcel's clock) waits 25 s
     if (g.onFoot?.active) {

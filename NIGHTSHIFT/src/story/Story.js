@@ -3,6 +3,7 @@
 // other (see StoryData.js for the step types). Fail -> MISSION FAILED with retry; pass -> MISSION PASSED,
 // cash + XP, and the next mission unlocks. Progress is saved.
 import { START } from '../kerala/KeralaWorld.js';
+import { Thing, kindOf } from '../world/Things.js';
 import * as THREE from 'three';
 import { ML, TODO, NAMES, TITLES, shown } from './Malayalam.js';
 import { bus } from '../core/EventBus.js';
@@ -881,6 +882,7 @@ export class Story {
 
   // before the player vehicle is simulated
   update(dt, input, driving) {
+    for (const t of this.lying || []) t.update(dt);
     const g = this.game;
     this._updateSubs(dt);
     this._updatePeds(dt);
@@ -984,7 +986,8 @@ export class Story {
       case 'collect': {
         s.timeLeft -= dt;
         const left = s.points.filter((q) => !q.got);
-        for (const q of left) if (Math.hypot(q.x - f.x, q.z - f.z) < 9) { q.got = true; g.audio.playEvent('checkpoint'); g.hud.message(`${s.points.length - left.length + 1}/${s.points.length}`, '', 0.9, true); }
+        this._things(s, st, f, dt);
+        for (const q of left) if (Math.hypot(q.x - f.x, q.z - f.z) < 9) { q.got = true; q.thing?.take(() => g.focusState); g.audio.playEvent('checkpoint'); g.hud.message(`${s.points.length - left.length + 1}/${s.points.length}`, '', 0.9, true); }
         const rem = s.points.filter((q) => !q.got);
         if (!rem.length) { this._next(); return; }
         if (s.timeLeft <= 0) { this.fail("You ran out of time."); return; }
@@ -1164,6 +1167,11 @@ export class Story {
   }
 
   // ------------------------------------------------------------------ end states
+  // what's to be collected, standing by the road where it's to be collected (world/Things.js): put there once the ground is, gone when it's in the car
+  _things(s, st, f, dt) {
+    const g = this.game;
+    s.points.forEach((q, i) => { if (q.thing || q.got || Math.hypot(q.x - f.x, q.z - f.z) > 260 || (g.world.kerala && !g.world.groundKnown(q.x, q.z, 25))) return; const k = this._kerb(q.x, q.z, 0.55); q.thing = new Thing(g.scene, kindOf(st.label || '', st.text || ''), k.x, g.world.groundHeight(k.x, k.z), k.z, k.face, i); (this.lying ||= []).push(q.thing); });
+  }
   _cleanup(keepCar) {
     const g = this.game, A = this.active;
     if (!A) return;
@@ -1175,6 +1183,7 @@ export class Story {
       v.dispose();
     }
     if (A.st?.ped) { A.st.ped.dispose(); A.st.ped = null; }
+    for (const t of this.lying || []) t.dispose(); this.lying = null;
     // riders: gone with the mission, unless dropped off and walking away (they go on their own)
     for (const [id, r] of Object.entries(this.riders || {})) if (r.job !== 'leave') { r.dispose(); delete this.riders[id]; }
     this.active = null;

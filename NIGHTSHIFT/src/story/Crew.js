@@ -76,7 +76,7 @@ export class CrewMember {
     this.gunOn = on;
   }
   setBag(on) {
-    if (on && !this.bag) { this.bag = makeBag(this.id === 'leena' ? 0x2a1a1a : 0x1c2230); this.game.scene.add(this.bag); this._layers(this.bag); }
+    if (on && !this.bag) { this.bag = makeBag(this.id === 'leena' ? 0x2a1a1a : 0x1c2230); this.bag.userData.fill?.(0.8); this.game.scene.add(this.bag); this._layers(this.bag); }
     if (this.bag) this.bag.visible = on;
     this.bagOn = on;
   }

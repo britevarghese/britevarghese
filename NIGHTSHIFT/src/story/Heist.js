@@ -21,10 +21,11 @@ import { Cinema, titleCard } from './Cinema.js';
 import { findBank, refindBank, dressBank, buildBank, setVault, setDoor, BankPeople } from '../world/Bank.js';
 import { INDOOR } from '../world/Interiors.js';
 import { passengerProfile, interactionProfile } from '../vehicles/Interaction.js';
-import { wearMask, makeBag } from './HeistProps.js';
+import { wearMask, makeBag, makeOpenBag } from './HeistProps.js';
+import { Notes, heapSlots } from '../world/Cash.js';
 
 const _v = new THREE.Vector3(), _w = new THREE.Vector3();
-const LOOT_PER_RACK = 4.2;      // seconds of holding E at a rack
+const LOOT_PER_RACK = 6;      // seconds of holding E at a rack
 const ALARM_TIME = 105;          // seconds from the alarm until the police are at the door
 const TINT = 0.75;               // the Scorpio's dark windows
 
@@ -152,8 +153,8 @@ export class Heist {
     // the bag in the player's left hand
     if (this.bag) {
       const H = this.of.human?.B?.LeftHand, on = !!H && this.of.active && this.of.body.group.visible;
-      this.bag.visible = on;
-      if (on) { this.of.human.grip?.('Left'); H.getWorldPosition(this.bag.position); { const y = this.of.state.yaw; this.bag.position.x += Math.cos(y) * 0.05; this.bag.position.z -= Math.sin(y) * 0.05; } this.bag.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), this.of.state.yaw + Math.PI / 2); this.bag.updateMatrixWorld(true); }
+      if (this.fillT > 0) this.fillT -= dt; const down = this.fillT > 0 && this.phase === 'loot'; if (this.openBag) this.openBag.visible = down; this.of.pistol.stowed = down ? (this._inHand ||= (h) => this._handful(h)) : null; if (!down && this.hand) this.hand.group.visible = false; this.bag.visible = on && !down;
+      if (on && !down) { this.of.human.grip?.('Left'); H.getWorldPosition(this.bag.position); { const y = this.of.state.yaw; this.bag.position.x += Math.cos(y) * 0.05; this.bag.position.z -= Math.sin(y) * 0.05; } this.bag.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), this.of.state.yaw + Math.PI / 2); this.bag.updateMatrixWorld(true); }
     }
   }
   _people(dt) { if (this.people && this.g.interiors.active?.type === 'bank') this.people.update(dt); }
@@ -403,7 +404,9 @@ export class Heist {
   _lootStart() {
     const g = this.g;
     this.obj('Fill the <b>bag</b> at the cash racks (hold <span class="key">E</span>).');
-    this.racks = this.layout.marks.racks.map((r) => ({ ...r, k: 0 }));
+    const cash = this.layout.cash || []; this.racks = this.layout.marks.racks.map((r, i) => ({ ...r, k: 0, cash: cash[i], n: 0 })); this.inBag = 0; this.fillT = 0;
+    // (the bag stood open by the rack while it's being filled, with the bundles in it: the same ones, in the order they went)
+    this.openBag = makeOpenBag(0x1a2a1a); this.openBag.visible = false; g.scene.add(this.openBag); this.heap = new Notes(this.openBag, g.interiors.notes, heapSlots([])); this.openBag.traverse((q) => q.layers.enable(INDOOR));
     this.bag = makeBag(0x1a2a1a); g.scene.add(this.bag); this.bag.traverse((q) => q.layers.enable(INDOOR));
     this.leena.goTo(this.layout.marks.vaultWatch.x, this.layout.marks.vaultWatch.z, { face: { x: this.layout.marks.staffMid.x, z: this.layout.marks.staffMid.z } });
   }
@@ -417,8 +420,7 @@ export class Heist {
       const hold = !!input.controls.use;
       this.prompt = hold ? null : 'hold <span class="key">E</span> to fill the bag';
       if (hold) {
-        near.k = Math.min(1, near.k + dt / LOOT_PER_RACK);
-        this.cash += dt / LOOT_PER_RACK * 16.2;
+        near.k = Math.min(1, near.k + dt / LOOT_PER_RACK); this._stow(near);
         if (!this.of.human?.busy) this.of.human?.play('pickUp', { rate: 0.8, fade: 0.15 });
         s.yaw = Math.atan2(near.x + Math.sin(near.yaw) * 0.75 - s.x, near.z + Math.cos(near.yaw) * 0.75 - s.z) || s.yaw;
       }
@@ -428,6 +430,25 @@ export class Heist {
     } else { this.prompt = null; this.meter(this.alarmOn ? null : `₹${this.cash.toFixed(1)} LAKH`, this.racks.filter((r) => r.k >= 1).length / this.racks.length, false); }
   }
 
+  // as many stacks off this rack and into the bag as the filling has come to
+  _stow(r) {
+    const C = r.cash; this.fillT = 0.45; if (this.fillAt !== r) { this.fillAt = r; this._setDown(r); } if (!C) { this.cash = this.racks.reduce((a, q) => a + q.k * 16.2, 0); return; }
+    const n = r.k >= 1 ? C.slots.length : C.cuts.filter((c) => c <= r.k * C.slots.length).at(-1) || 0; if (n === r.n) return;
+    for (let i = r.n; i < n; i++) (this.went ||= []).push(C.slots[i].i); r.n = n; C.keep(n, C.slots.length); this.heap.dispose(); this.heap = new Notes(this.openBag, this.g.interiors.notes, heapSlots(this.went)); for (const m of this.heap.meshes) m?.layers.enable(INDOOR);
+    this.cash = this.racks.reduce((a, q) => a + (q.cash ? q.cash.worth(q.n) : q.k * 16.2), 0); this.bag?.userData.fill?.(this.went.length / 124); this.g.audio?.playEvent('footstep', { intensity: 0.35, volume: 0.5, position: { x: r.x, y: this.layout.floor + 0.8, z: r.z } });
+  }
+  // a stack in the right hand, on its way from the shelf
+  _handful(h) {
+    const r = this.fillAt, F = h.handFrame?.('Right', (this._hf ||= {})); if (!F || !r?.cash) return; h.grip('Right', 0.75, 'glass'); const i = r.cash.slots[Math.min(r.n, r.cash.slots.length - 1)].i;
+    if (this.hand?.i !== i) { this.hand?.notes.dispose(); this.hand?.group.removeFromParent(); const group = new THREE.Group(); this.g.scene.add(group); const m = [0, 1, 2].map((k) => ({ i, m: new THREE.Matrix4().makeRotationY((k - 1) * 0.05).setPosition(0, k * 0.0142, 0) })); this.hand = { i, group, notes: new Notes(group, this.g.interiors.notes, m) }; group.traverse((q) => q.layers.enable(INDOOR)); }
+    const G = this.hand.group; G.visible = r.k < 1; G.position.copy(F.at).addScaledVector(F.fwd, F.len * 1.05).addScaledVector(F.palm, 0.03); G.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(F.fwd, F.palm, new THREE.Vector3().crossVectors(F.fwd, F.palm))); G.updateMatrixWorld(true);
+  }
+  // the open bag by one's feet, on whichever side there's room
+  _setDown(r) {
+    const f = this.layout.floor, free = (x, z) => !this.layout.colliders.some((q) => { const dx = x - q.cx, dz = z - q.cz; return Math.abs(dx * q.cos - dz * q.sin) < q.hx + 0.17 && Math.abs(dx * q.sin + dz * q.cos) < q.hz + 0.17; }), sx = Math.cos(r.yaw), sz = -Math.sin(r.yaw), fx = Math.sin(r.yaw), fz = Math.cos(r.yaw); let at = null;
+    for (const [s, a] of [[-0.5, 0.12], [0.5, 0.12], [-0.5, -0.15], [0.5, -0.15], [0, 0.2]]) { const x = r.x + sx * s + fx * a, z = r.z + sz * s + fz * a; if (free(x, z)) { at = [x, z]; break; } }
+    at ||= [r.x + fx * 0.2, r.z + fz * 0.2]; this.openBag.position.set(at[0], f, at[1]); this.openBag.rotation.y = r.yaw + Math.PI / 2; this.openBag.updateMatrixWorld(true);
+  }
   _raiseAlarm() {
     this.alarmOn = true; this.alarmT = ALARM_TIME; this.bellT = 0;
     this.say('sajan', 'Leena! Somebody pressed the alarm!');
@@ -673,7 +694,7 @@ export class Heist {
     this.crew = [];
     this.people?.dispose(); this.people = null;
     this.front?.dispose(); this.front = null;
-    this.bag?.removeFromParent(); this.bag = null;
+    this.bag?.removeFromParent(); this.bag = null; this.heap?.dispose(); this.openBag?.removeFromParent(); this.openBag = this.heap = null; this.hand?.notes.dispose(); this.hand?.group.removeFromParent(); this.hand = null; if (this.of?.pistol) this.of.pistol.stowed = null;
     if (this.playerMask) { this.playerMask.removeFromParent(); this.playerMask = null; }
     if (this.site && g.interiors.custom) g.interiors.custom.delete(this.site.c);
     if (g.interiors.active?.type === 'bank') { if (g.onFoot.active) g.interiors.leave(); else g.interiors.dispose(); }

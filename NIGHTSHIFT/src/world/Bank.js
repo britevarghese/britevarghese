@@ -14,6 +14,7 @@
 // People: customers (queueing, seated, at the enquiry window), two cashiers, a clerk, the manager, and the guard (an
 // ex-serviceman in khaki with an old twelve-bore). Each has a place and a state the story sets: calm, cowering on the
 // floor with their hands on their heads, hands up, walking somewhere (the manager to the strongroom), turning a key.
+import { Notes, rackSlots } from './Cash.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { INDOOR } from './Interiors.js';
@@ -214,7 +215,7 @@ export function buildBank(I, c, door, opts = {}) {
     return rooms.find((r) => u >= r.u0 - 0.06 && u <= r.u1 + 0.06 && w >= r.w0 - 0.06 && w <= r.w1 + 0.06) || rooms[0];
   };
   // ---- geometry with baked light (as Interiors: colour, and (sky, lamp) light per vertex)
-  const geos = [], floorGeos = [], glassGeos = [], dayGeos = [], glowGeos = [], screenGeos = [], steelGeos = [], noteGeos = [];
+  const geos = [], floorGeos = [], glassGeos = [], dayGeos = [], glowGeos = [], screenGeos = [], steelGeos = [];
   const colliders = [];
   const bake = (geo, col, o = {}) => {
     if (!geo.attributes.kind) dress(geo, o.kind || col.kind || 'plain');
@@ -245,7 +246,7 @@ export function buildBank(I, c, door, opts = {}) {
     g.translate(0, sh / 2, 0);
     g.rotateY(rotUW + rot);
     g.translate(lx, y, lz);
-    if (list === geos || list === floorGeos || list === steelGeos || list === noteGeos) bake(g, typeof color === 'string' ? hex(color) : color);
+    if (list === geos || list === floorGeos || list === steelGeos) bake(g, typeof color === 'string' ? hex(color) : color);
     list.push(g);
     return g;
   };
@@ -395,21 +396,21 @@ export function buildBank(I, c, door, opts = {}) {
   wallUW(-U + Vw + vt / 2, wb, -U + Vw + vt / 2, DEP, vt, '#c8c4bc');
   boxUW(vdu, wb - vt / 2, 2.05, vdW + 0.3, 0.12, vt + 0.04, '#5a6068', steelGeos);
   for (const s of [-1, 1]) boxUW(vdu + s * (vdW / 2 + 0.08), wb - vt / 2, 0, 0.12, 2.1, vt + 0.04, '#5a6068', steelGeos);
-  // racks: steel shelves with bricks of notes (500s stone grey, 200s yellow, 100s lavender) and gold-loan packets
+  // racks: steel shelves; the money on them each bundle by itself (Cash.js), gold-loan packets on the top one in their trays, bags of coin and the cash box below
   const racks = [];
   const rackAt = (u, w, rot, wide) => {
-    for (let k = 0; k < 4; k++) boxUW(u, w, 0.15 + k * 0.48, wide, 0.03, 0.42, '#8a9098', steelGeos, rot);
-    for (const s of [-1, 1]) boxUW(u + (rot ? 0 : s * wide / 2), w + (rot ? s * wide / 2 : 0), 0, 0.04, 1.9, 0.42, '#6a7078', steelGeos, rot);
-    for (let k = 0; k < 4; k++) {
-      const y = 0.18 + k * 0.48, n = Math.floor(wide / 0.2);
-      for (let j = 0; j < n; j++) {
-        const along2 = -wide / 2 + 0.1 + j * 0.2, col = k === 3 ? (j % 2 ? '#c8a050' : '#e8dcc0') : ['#b8b4a0', '#c8c0a8', '#e0b840', '#a898c8'][(j + k) % 4];
-        const hgt = k === 3 ? 0.08 : 0.07 + (j % 3) * 0.07;
-        const list = k === 3 ? geos : noteGeos;   // (the notes textured as bundles; the gold-loan packets plain)
-        if (rot) boxUW(u, w + along2, y, 0.16, hgt, 0.18, col, list, 0); else boxUW(u + along2, w, y, 0.18, hgt, 0.16, col, list);
-      }
-    }
-    racks.push({ u, w, rot });
+    const put = (a, o, y, sa, sh, so, col, list = geos, kind = null) => (rot ? boxUW(u + o, w + a, y, so, sh, sa, col, list, 0, kind) : boxUW(u + a, w - o, y, sa, sh, so, col, list, 0, kind));   // (a: along the shelf, o: out from its middle)
+    for (let k = 0; k < 4; k++) { put(0, 0, 0.15 + k * 0.48, wide, 0.03, 0.42, '#8a9098', steelGeos); put(0, 0.2, 0.135 + k * 0.48, wide, 0.03, 0.02, '#767d86', steelGeos); }
+    for (const s of [-1, 1]) for (const o of [-0.19, 0.19]) put(s * wide / 2, o, 0, 0.035, 1.95, 0.035, '#6a7078', steelGeos);
+    put(0, -0.205, 0.2, wide, 1.6, 0.008, '#7c838c', steelGeos);
+    const n = Math.floor((wide - 0.1) / 0.125); for (let j = 0; j < n; j++) for (const o of [-0.07, 0.09]) { const a = -wide / 2 + 0.1 + j * 0.125, h = 0.045 + ((j * 7 + (o > 0 ? 3 : 0)) % 4) * 0.008; put(a, o, 1.625, 0.098, h, 0.135, ['#c8b083', '#d2bd94', '#bfa577'][(j + (o > 0 ? 1 : 0)) % 3], geos, 'cloth'); if (o > 0) { put(a, o + 0.0682, 1.635, 0.06, 0.028, 0.001, '#f4efe2'); put(a, o + 0.0688, 1.651, 0.05, 0.004, 0.001, '#a02a2a'); } }
+    // (bags of coin, their necks tied)
+    for (const [a, k] of [[-wide / 2 + 0.2, 1], [-wide / 2 + 0.45, 0.88]]) { const [lx, lz] = rot ? L(u + 0.01, w + a) : L(u + a, w - 0.01), lathe = (pts, col) => { const g = new THREE.LatheGeometry(pts.map(([q, y]) => new THREE.Vector2(q * k, y * k)), 18), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), t = Math.atan2(z, x), e = 1 + 0.05 * Math.sin(t * 4 + P.getY(i) * 26) + 0.03 * Math.sin(t * 9); P.setXYZ(i, x * e, P.getY(i), z * e * 0.88); } g.computeVertexNormals(); dress(g, 'cloth'); g.translate(lx, 0.18, lz); bake(g, hex(col)); geos.push(g); };
+      lathe([[0, 0], [0.085, 0], [0.118, 0.022], [0.122, 0.075], [0.108, 0.125], [0.066, 0.165], [0.03, 0.184], [0.028, 0.196], [0.046, 0.222], [0.034, 0.218], [0, 0.198]], '#c9bda0'); lathe([[0.03, 0.183], [0.038, 0.187], [0.038, 0.195], [0.029, 0.199]], '#5a3c20'); }
+    put(wide / 2 - 0.27, 0, 0.18, 0.4, 0.2, 0.3, '#3c5548', steelGeos); put(wide / 2 - 0.27, 0, 0.38, 0.41, 0.02, 0.31, '#48634f', steelGeos); put(wide / 2 - 0.27, 0.156, 0.29, 0.04, 0.06, 0.012, '#c0b070', steelGeos);
+    for (let j = 0; j < 4; j++) { put(wide / 2 - 0.14 - j * 0.052, -0.02, 0.66, 0.044, 0.27 - (j % 2) * 0.02, 0.2, ['#6a2024', '#26395c', '#6a2024', '#2c5038'][j], geos, 'cloth'); put(wide / 2 - 0.14 - j * 0.052, 0.0805, 0.8, 0.03, 0.06, 0.001, '#e6dcc0'); put(wide / 2 - 0.14 - j * 0.052, 0.0808, 0.7, 0.036, 0.004, 0.001, '#c8a24a'); put(wide / 2 - 0.14 - j * 0.052, -0.02, 0.665 + 0.265 - (j % 2) * 0.02, 0.034, 0.001, 0.19, '#ece4cc'); }
+    const g0 = rackSlots((a, y, o) => { const [lx, lz] = rot ? L(u + o, w + a) : L(u + a, w - o); return new THREE.Vector3(lx, y, lz); }, rotUW + (rot ? Math.PI / 2 : 0), wide);
+    racks.push({ u, w, rot, ...g0 });
   };
   const vIn = (wb + DEP) / 2;
   rackAt(-U + 0.3, vIn - 0.2, Math.PI / 2, Math.min(1.6, DEP - wb - 0.6));
@@ -467,7 +468,7 @@ export function buildBank(I, c, door, opts = {}) {
   merge(geos, I.mat, ['position', 'color', 'light', 'uv', 'kind']);
   merge(steelGeos, I.mat, ['position', 'color', 'light', 'uv', 'kind']);
   merge(floorGeos, I.floorMat, ['position', 'color', 'light', 'uv']);
-  merge(noteGeos, I.notes || I.mat, ['position', 'color', 'light', 'uv']);
+  const cash = racks.map((q) => Object.assign(new Notes(group, I.notes, q.slots), { cuts: q.cuts }));
   const counterGlass = new THREE.MeshBasicMaterial({ color: 0xcfe4ec, transparent: true, opacity: 0.16, depthWrite: false, fog: false, side: THREE.DoubleSide });
   merge(glassGeos, counterGlass, ['position']);
   merge(dayGeos, I.glass, ['position']);
@@ -539,7 +540,7 @@ export function buildBank(I, c, door, opts = {}) {
   return {
     c, group, colliders, floor: B.floor, ceil: B.ceil, type: 'bank', title: 'Kayal Mercantile Bank', rooms: [],
     spawn, spawnYaw: Math.atan2(nx, nz), exit, outside: outLocal, outYaw: Math.atan2(onx, onz),
-    marks, vault: { pivot: vaultPivot, collider: vaultCol, open: 0 }, doorCol, open: true, U, DEP, wc, wb,
+    marks, cash, vault: { pivot: vaultPivot, collider: vaultCol, open: 0 }, doorCol, open: true, U, DEP, wc, wb,
     tick: null, dispose: null,
   };
 }

@@ -12,6 +12,7 @@ import { ware, matteMaterial, shineMaterial, paneMaterial } from './Wares.js';
 import './WaresShop.js';
 import { GOODS } from './Goods.js';
 import { shopOf } from '../kerala/ShopSigns.js';
+import { cashTexture } from './Cash.js';
 import * as THREE from 'three';
 import { cut, openTo, wiper } from './Doorway.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -35,20 +36,6 @@ function floorTexture() {
 }
 
 // colour * (ambient * daylight + tube light * lamps on): attribute `light` = (ambient, lamp)
-// a bundle of notes seen from the side: the stacked paper edges, the paper band round its middle (white: the
-// bundle's own colour tints it)
-function notesTexture() {
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const g = c.getContext('2d');
-  g.fillStyle = '#ecebe6'; g.fillRect(0, 0, 128, 128);
-  for (let y = 0; y < 128; y += 3) { g.fillStyle = (y / 3) % 4 ? 'rgba(90,90,85,0.35)' : 'rgba(70,70,65,0.55)'; g.fillRect(0, y, 128, 1); }
-  for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(255,255,255,${0.15 + Math.random() * 0.2})`; g.fillRect(Math.random() * 128, Math.random() * 128, 6 + Math.random() * 14, 1); }
-  g.fillStyle = '#d8cfb8'; g.fillRect(50, 0, 28, 128);
-  g.fillStyle = 'rgba(80,60,40,0.55)'; g.fillRect(50, 0, 2, 128); g.fillRect(76, 0, 2, 128);
-  g.fillStyle = 'rgba(120,40,40,0.5)'; g.fillRect(58, 54, 12, 20);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  return t;
-}
 
 // (stuff: what each thing is made of drawn on it, from the stack of pictures: RoomTex.js. look: the WebGPU renderer's share)
 // what shows through a window: the sky, and the trees and a wall of next door, out of focus
@@ -94,7 +81,7 @@ export class Interiors {
     const look = game.rm?.look || null;
     this.mat = litMaterial({}, { stuff: roomTexture(), look });
     this.floorMat = litMaterial({ map: floorTexture() }, { look });
-    this.notes = litMaterial({ map: notesTexture() }, { look });   // bundles of currency notes (a bank's strongroom), tinted per bundle
+    this.notes = litMaterial({ map: cashTexture() }, { look });   // bundles of currency notes (a bank's strongroom), tinted per bundle
     this.glass = new THREE.MeshBasicMaterial({ color: 0xdde8f0, map: outsideTexture(), fog: false });
     this.tv = new THREE.MeshBasicMaterial({ color: 0xffffff, map: newsTexture(), fog: false });
     this.glow = new THREE.MeshBasicMaterial({ color: 0xf4fbff, fog: false });
