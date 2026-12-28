@@ -1341,6 +1341,7 @@ export class Game {
     // a camera that has left the car (photo mode, a replay, the pause screen) sees the driver at the wheel, not the
     // first-person arms (the driving camera, which switches them, isn't running then)
     const pr = this.player?.renderer;
+    if (pr?._room) { const near = this.camera.position.distanceToSquared(pr.group.position) < 196, R = this.audio?.radioInfo, h = Math.floor(this.env.hour), m = Math.floor(this.env.hour % 1 * 60); pr._room.group.visible = near; if (near) pr._room.update(this.player.state, { dt, night: this.env.state.night || 0, radio: this.audio?.radioOn === false ? '' : R?.station?.name || '', clock: `${h}:${String(m).padStart(2, '0')}`, signal: pr.signal || 0, high: pr.lampMode === 'high', brake: (this.player.controls.handbrake || 0) > 0.5, on: this.player.engineOn !== false }); }
     // (measured from the driver's eye: a bus's or a lorry's is 3-4 m from the vehicle's middle, and its hands went)
     const eyeW = pr?.cockpitOn && pr.cockpitEye?.() ? pr.body.localToWorld(_eyeW.copy(pr.cockpitEye())) : pr?.group.position;
     if (pr?.cockpitOn && this.camera.position.distanceTo(eyeW) > 1.5) {

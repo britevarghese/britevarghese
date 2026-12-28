@@ -175,7 +175,8 @@ const EASY = { idle: 1, jumpLoop: 0.8, talk: 1, walk: 1, sitIdle: 1, crouchIdle:
 const CURL = { Index: [0.2, 0.3, 0.18], Middle: [0.28, 0.38, 0.24], Ring: [0.36, 0.46, 0.3], Pinky: [0.42, 0.5, 0.34], Thumb: [0.06, 0.14, 0.16] };
 // what a hand does round a thing: each finger's three joints, and the thumb's
 const _hm0 = new THREE.Matrix4(), _hv0 = new THREE.Vector3(), _hv1 = new THREE.Vector3(), _hv2 = new THREE.Vector3(), _hq0 = new THREE.Quaternion(), _hq1 = new THREE.Quaternion(), _hq2 = new THREE.Quaternion();
-const GRIPS = { fist: [[1.15, 1.45, 0.9], [0.3, 0.5, 0.6]], glass: [[0.62, 0.85, 0.5], [0.25, 0.35, 0.3]], phone: [[0.38, 0.7, 0.5], [0.1, 0.25, 0.3]], gun: [[1.1, 1.45, 0.8], [0.25, 0.3, 0.35], [0.5, 0.75, 0.45]] };   // (four fingers, the thumb; the forefinger if it does something else: along a trigger guard)
+// (rim: round a steering wheel or a handlebar, 3 cm thick: a fist's fingers went through it, and their tips stood out of it like beads)
+const GRIPS = { rim: [[0.67, 1.22, 0.61], [0.12, 0.22, 0.2]], fist: [[1.15, 1.45, 0.9], [0.3, 0.5, 0.6]], glass: [[0.62, 0.85, 0.5], [0.25, 0.35, 0.3]], phone: [[0.38, 0.7, 0.5], [0.1, 0.25, 0.3]], gun: [[1.1, 1.45, 0.8], [0.25, 0.3, 0.35], [0.5, 0.75, 0.45]] };   // (four fingers, the thumb; the forefinger if it does something else: along a trigger guard)
 function openHand(b, q, k, fix) {
   const [, f, i] = FINGER.exec(b), rest = fix?.rest?.[b], open = rest ? new THREE.Quaternion().fromArray(rest) : new THREE.Quaternion(), bent = new THREE.Quaternion(), a = CURL[f][i - 1];
   if (f === 'Thumb' && !rest) open.fromArray(q, 0).slerp(new THREE.Quaternion(), 0.45); else if (f !== 'Thumb') open.multiply(bent.setFromAxisAngle(_lx, a));
@@ -368,6 +369,8 @@ export class Human {
   }
   // (right before the camera, and between it and you: after a cut it was Leena's hair one saw, not oneself)
   _before(E, head, my, r) { if (!my) return false; const h = head.matrixWorld.elements, m = my.matrixWorld.elements, ax = m[12] - E.x, ay = m[13] - E.y, az = m[14] - E.z, L = ax * ax + ay * ay + az * az || 1, bx = h[12] - E.x, by = h[13] - E.y, bz = h[14] - E.z, t = (bx * ax + by * ay + bz * az) / L; return t > 0 && t < 0.9 && Math.hypot(bx - ax * t, by - ay * t, bz - az * t) < r; }
+  /** Seen from its own eyes: without its head (drawn in, with the hair and whatever's worn on it) */
+  firstPerson(on) { if (!!on === !!this._fp) return; this._fp = !!on; const H = this.B.Head, N = this.B.Neck; if (!H) return; if (on) { this._fpK = H.scale.x; H.scale.setScalar(1e-3); N?.scale.setScalar(1e-2); } else { H.scale.setScalar(this._fpK || 1); N?.scale.setScalar(1); } }
   // eyes, lashes and teeth are a pixel at ten metres: not drawn there; never in the shadows
   _detail() {
     const e = this.group.matrixWorld.elements, E = Human.eye, d = Math.hypot(e[12] - E.x, e[13] - E.y, e[14] - E.z), k = d < 9 * E.zoom ? 0 : d < 34 ? 1 : 2; if (k === this._far) return; this._far = k;

@@ -1,0 +1,28 @@
+// The room inside each car whose own cabin is no good, measured from its bodywork as drawn: where the windscreen begins and ends across the car, how high the roof is, how far it is to
+// the doors at each height. Written out for src/vehicles/CabinFits.js.
+//   node tools/dev/cabinfit.mjs --port N --only id,id [--out FILE]
+import { launch } from './pw.mjs'; import { writeFileSync } from 'node:fs';
+const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, arr) => { if (a.startsWith('--')) acc.push([a.slice(2), arr[i + 1]]); return acc; }, []));
+const b = await launch(), p = await b.newPage({ viewport: { width: 320, height: 180 } }); p.on('pageerror', (e) => console.log('error', e.message));
+await p.addInitScript(`localStorage.clear(); localStorage.setItem('nightshift.settings', JSON.stringify({graphics:{quality:'low',detectedQuality:'low',backend:'webgl2',smooth:false}}))`);
+await p.goto(`http://localhost:${args.port || 3000}/`); await p.waitForFunction(() => window.NIGHTSHIFT?.state.mode === 'menu', null, { timeout: 300000 });
+const out = {};
+for (const id of args.only.split(',')) {
+  out[id] = await p.evaluate(async (id) => {
+    const G = window.NIGHTSHIFT; G.rm.renderer.setAnimationLoop(null); const THREE = await import('three'), C = await import('/src/vehicles/VehicleCatalog.js'), { Vehicle } = await import('/src/vehicles/Vehicle.js'), def = C.CARS[id] || C.TRAFFIC_VEHICLES[id]; if (!G.lib.has(id)) await G.lib.load([id], 1);
+    const v = new Vehicle({ carId: id, params: C.CARS[id] ? C.tunedParams(id, {}) : { ...def.params }, world: G.world, lib: G.lib, role: 'player', carType: def.carType, renderOpts: { lodDistance: 1e9 } }), R = v.renderer; R.body.updateWorldMatrix(true, true); const root = R._lod0 || R.body, inv = new THREE.Matrix4().copy(R.body.matrixWorld).invert(), M = new THREE.Matrix4(), eye = R.cockpitEye()?.clone(); const st = R.steeringGeom?.();
+    const S = 0.03, NX = 100, NZ = 420, NY = 130, X0 = -1.5, Z0 = -6.3, Y0 = -0.2, H = new Float32Array(NX * NZ).fill(-9), W = [new Float32Array(NY * NZ).fill(-9), new Float32Array(NY * NZ).fill(-9)], box = new THREE.Box3(), names = {};
+    const ras = (F, N1, a, b2, c, val, o1, o2) => { const x0 = Math.max(0, Math.floor((Math.min(a[0], b2[0], c[0]) - o1) / S)), x1 = Math.min(N1 - 1, Math.ceil((Math.max(a[0], b2[0], c[0]) - o1) / S)), z0 = Math.max(0, Math.floor((Math.min(a[1], b2[1], c[1]) - o2) / S)), z1 = Math.min(NZ - 1, Math.ceil((Math.max(a[1], b2[1], c[1]) - o2) / S)), d = (b2[1] - c[1]) * (a[0] - c[0]) + (c[0] - b2[0]) * (a[1] - c[1]); if (Math.abs(d) < 1e-9) return;
+      for (let i = x0; i <= x1; i++) for (let k = z0; k <= z1; k++) { const x = o1 + i * S, z = o2 + k * S, u = ((b2[1] - c[1]) * (x - c[0]) + (c[0] - b2[0]) * (z - c[1])) / d, w = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (z - c[1])) / d, t = 1 - u - w; if (u < -0.02 || w < -0.02 || t < -0.02) continue; const y = u * val[0] + w * val[1] + t * val[2], q = k * N1 + i; if (y > F[q]) F[q] = y; } };
+    let tris = 0; root.traverse((o) => { if (!o.isMesh || o.isSkinnedMesh || !o.geometry?.attributes.position || o.visible === false) return; M.multiplyMatrices(inv, o.matrixWorld); const P = o.geometry.attributes.position, I = o.geometry.index, n = (I ? I.count : P.count) / 3, V = new Float32Array(P.count * 3), t = new THREE.Vector3(); for (let i = 0; i < P.count; i++) { t.fromBufferAttribute(P, i).applyMatrix4(M); V[i * 3] = t.x; V[i * 3 + 1] = t.y; V[i * 3 + 2] = t.z; box.expandByPoint(t); } tris += n; for (const m of [].concat(o.material)) names[m.name || '?'] = (names[m.name || '?'] || 0) + n;
+      for (let k = 0; k < n; k++) { const [a, b2, c] = [0, 1, 2].map((q) => (I ? I.getX(k * 3 + q) : k * 3 + q) * 3), A = [V[a], V[a + 1], V[a + 2]], B = [V[b2], V[b2 + 1], V[b2 + 2]], D = [V[c], V[c + 1], V[c + 2]]; ras(H, NX, [A[0], A[2]], [B[0], B[2]], [D[0], D[2]], [A[1], B[1], D[1]], X0, Z0); for (const s of [0, 1]) { const g = s ? -1 : 1; ras(W[s], NY, [A[1], A[2]], [B[1], B[2]], [D[1], D[2]], [g * A[0], g * B[0], g * D[0]], Y0, Z0); } } });
+    const h = (x, z) => H[Math.round((z - Z0) / S) * NX + Math.round((x - X0) / S)], w = (y, z) => Math.min(...W.map((F) => F[Math.round((z - Z0) / S) * NY + Math.round((y - Y0) / S)])), r = (q) => +q.toFixed(3);
+    const xs = [0, 0.15, 0.3, 0.45, 0.6, 0.7], cowl = [], head = [], zs = []; for (let z = eye.z - 0.3; z < box.max.z; z += S) zs.push(z);
+    for (const x of xs) { const roof = Math.max(...zs.slice(0, 14).map((z) => Math.max(h(x, z), h(-x, z)))); let zh = null, zc = null; for (const z of zs) { const y = h(x, z); if (zh === null) { if (y < roof - 0.05 && z > eye.z) zh = z - S; } else if (y < roof - 0.2 && y - h(x, z + 0.12) < 0.034) { zc = z; break; } } head.push([x, r(h(x, zh ?? eye.z + 0.3)), r(zh ?? -9)]); cowl.push([x, r(zc === null ? -9 : h(x, zc)), r(zc ?? -9)]); }
+    const sides = []; for (let y = eye.y + 0.15; y > eye.y - 1.05; y -= 0.15) sides.push([r(y), ...[eye.z + 0.7, eye.z + 0.45, eye.z + 0.2, eye.z - 0.1, eye.z - 0.4].map((z) => r(w(y, z)))]);
+    const roof = [-0.5, -0.25, 0, 0.2, 0.35].map((dz) => [r(eye.z + dz), ...[0, 0.3, 0.55].map((x) => r(h(x, eye.z + dz)))]);
+    return { eye: eye.toArray().map(r), box: [box.min.toArray().map(r), box.max.toArray().map(r)], hub: st?.hub?.toArray().map(r), R: r(st?.R || 0), own: !!st?.fit, tris, cowl, head, roof, sides, road: R._road ? r(R._road()) : 0, mats: Object.entries(names).sort((a, c) => c[1] - a[1]).slice(0, 16).map(([k, n]) => `${k}:${n}`).join(' ') };
+  }, id).catch((e) => ({ error: e.message.slice(0, 200) }));
+  console.log(id, JSON.stringify(out[id]));
+}
+if (args.out) writeFileSync(args.out, JSON.stringify(out)); await b.close(); process.exit(0);

@@ -175,7 +175,7 @@ export function interactionProfile(v) {
   // (lots of room over the head: a soft top's few points had read as a low roof, and a Thar's driver sat with the sill at the chin)
   { const y = roofAt(S.z); if (G && y !== null && y - S.y > 1.05) { S.y = Math.max(S.y, Math.min(G.eye.y - 0.66, y - 0.98, groundY + H[1] + 0.1)); const T = roofTop(pr), a = Math.abs(S.x); for (let j = 0; j < T.length; j++) if (Math.abs(j * 0.05 - a) <= 0.25) T[j] = Math.max(T[j], y); } }
   // (a wheel of our own: at the height of the arms, not of the eyes; and nearer in a low car, where one lies back under the roof)
-  if (G && !G.rim && (kind === 'car' || kind === 'suv')) { const low = kind === 'car' && (roofAt(S.z) ?? 9) - S.y < 1.06; G.hub.y = Math.min(G.hub.y, S.y + (low ? 0.38 : 0.4)); if (low) G.hub.z = Math.min(G.hub.z, S.z + 0.3); pr.wheel.hub.y = G.hub.y; pr.wheel.hub.z = G.hub.z; r._ownWheel?.position.copy(G.hub); }
+  if (G && !G.rim && (kind === 'car' || kind === 'suv')) { const low = kind === 'car' && (roofAt(S.z) ?? 9) - S.y < 1.06; G.hub.y = Math.min(G.hub.y, S.y + (low ? 0.38 : 0.4)); if (low && !G.own) G.hub.z = Math.min(G.hub.z, S.z + 0.3); pr.wheel.hub.y = G.hub.y; pr.wheel.hub.z = G.hub.z; r._ownWheel?.position.copy(G.hub); }
   // (a bus's flat wheel sits low, nearly in the driver's lap)
   if (kind !== 'auto' && (!pr.wheel || Math.abs(pr.wheel.hub.z - S.z - 0.58) > 0.3 || pr.wheel.hub.y < S.y + (kind === 'bus' ? 0.05 : 0.2))) {
     // a wheel where a driver's hands would find it (and draw one if the model has none there)
@@ -335,7 +335,7 @@ export class BodyIK {
       const o = wpos(H, new THREE.Vector3()), along = wpos(M, new THREE.Vector3()).sub(o).normalize(), k = wpos(P, new THREE.Vector3()).sub(wpos(I, o)); k.addScaledVector(along, -k.dot(along)).normalize();
       const want = G.bar.clone().addScaledVector(along, -G.bar.dot(along)).normalize(); this.turn(H, _gq.setFromAxisAngle(along, Math.atan2(along.dot(o.crossVectors(k, want)), k.dot(want)) * w));
     }
-    this.h.grip?.(S, w); H.updateWorldMatrix(false, true);
+    this.h.grip?.(S, w, 'rim'); H.updateWorldMatrix(false, true);
   }
   // the back off the backrest, so much further forward at the neck (14 cm at the most), the head as upright as it was
   lean(m) {
@@ -800,7 +800,9 @@ export class VehicleInteraction {
     const st = this.st, v = st.v;
     if (st.P.kind === 'bike') { this.of.body.group.visible = false; return; }
     // first person: the cockpit view draws its own arms
-    this.of.body.group.visible = !!st.P.passenger || !v.renderer.cockpitOn;
+    // (one's own body, but the head, where one looks out of: its hands on the wheel, its knees, what it's wearing. There were somebody else's gloves)
+    const H = this.of.human, fp = !st.P.passenger && !!v.renderer.cockpitOn, own = !!H?.firstPerson; v.renderer.ownBody = own && !st.P.passenger; if (own) H.firstPerson(fp);
+    this.of.body.group.visible = !!st.P.passenger || !v.renderer.cockpitOn || own; if (!st.P.passenger) v.renderer.ensureCabin?.();
     if (!this.of.body.group.visible) return;
     // the body sways with the car: g-forces in the car's frame (a damped spring, kept subtle)
     const s = v.state, fx = Math.sin(s.yaw), fz = Math.cos(s.yaw);
@@ -827,6 +829,8 @@ export class VehicleInteraction {
     const st = this.st, v = st.v, P = st.P, s = v.state;
     const steer = s.wheelSteer || 0;
     const hips = _hp.copy(P.seat); hips.x += this.sway.x * 0.35; hips.z += st.fwd || 0; if (P.dip && st.fwd) hips.y -= P.dip * Math.min(1, st.fwd / P.most);
+    // (looking out of its own eyes: the body where the eyes are. Drawn up to the wheel, one had one's own collar before the windscreen)
+    const fp = !P.passenger && v.renderer.cockpitOn && this.human?._fp ? (st.fp ||= { y: 0, z: 0 }) : null; if (fp) { hips.y += fp.y; hips.z += fp.z; }
     this._poseLocal(dt, hips, 0, (ik) => {
       // feet on the pedals (the right foot presses with the throttle / brake)
       const thr = P.passenger ? 0 : v.controls?.throttle || 0, brk = P.passenger ? 0 : v.controls?.brake || 0;
@@ -855,6 +859,7 @@ export class VehicleInteraction {
       const gz = typeof this.gaze === 'function' ? this.gaze(_c) : this.gaze;
       if (gz) this._look(ik, gz, 0.8);
       else this._look(ik, this._toWorld(v, _c.set(P.seat.x - steer * 5, P.seat.y + 0.6, P.seat.z + 12), _c), 0.55);
+      if (fp && this.human.B.Neck) { const e = v.renderer.cockpitEye(), n = this._toLocal(v, wpos(this.human.B.Neck, _a), _a), k = Math.min(1, dt * 8); if (e) { fp.z = clamp(fp.z + (e.z + 0.03 - n.z) * k, -0.45, 0.2); fp.y = clamp(fp.y + (e.y - 0.185 - n.y) * k, -0.2, 0.25); } }
     });
   }
 

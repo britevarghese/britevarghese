@@ -10,6 +10,8 @@ import { WHEEL_IDS, setWheels } from './Axles.js';
 import { CARS, TRAFFIC_MODELS, TRAFFIC_VEHICLES, NO_STEERING_WHEEL } from './VehicleCatalog.js';
 import { Rider, SkinnedRider } from './Rider.js';
 import { FPDriver } from './Driver.js';
+import { hasCabin, buildCabin, clearInside, cabinWheel, paintedWindows } from './Cabin.js';
+import { FITS } from './CabinFits.js';
 import { fitSteeringWheel, detachSteeringWheel } from './SteeringWheel.js';
 import { prepareCar, dressCarMaterial, cloneCarMaterial, carEnv } from './CarMaterials.js';
 import { newGrime, addGrime, placeOnCar, soil } from './Grime.js';
@@ -798,6 +800,8 @@ export class VehicleRenderer {
   cockpitEye() {
     if (this._eye !== undefined) return this._eye;
     this._cockpitEye();
+    // (a cabin of our own, on the right, as measured for it)
+    if (hasCabin(this.carId)) return (this._eye = new THREE.Vector3(...FITS[this.carId].eye));
     // Kerala's vehicles are right-hand drive, whichever side the model's own (estimated) eye marker is on
     const tm = TRAFFIC_MODELS[this.carId];
     if (this._eye && tm && /^kl_/.test(tm.id)) this._eye.x = -Math.abs(this._eye.x);
@@ -916,6 +920,7 @@ export class VehicleRenderer {
     const eye = this.cockpitEye();
     // an autorickshaw: handlebars (the model has none: ours, over the dash)
     if (this.carId === 'auto' && eye && this._box) return (this._steer = { eye, bars: autoBars(this._box, this._road()), rim: false, fit: false });
+    if (hasCabin(this.carId) && !this.bike) { const Wq = FITS[this.carId].wheel, axis = new THREE.Vector3(0, Wq ? 0.9 : 0.42, Wq ? -0.75 : -1).normalize(), up0 = new THREE.Vector3(0, 1, 0).projectOnPlane(axis).normalize(); return (this._steer = { eye, hub: Wq ? new THREE.Vector3(Wq[0], Wq[1], Wq[2]) : new THREE.Vector3(eye.x, eye.y - 0.31, Math.min(eye.z + 0.5, FITS[this.carId].cowl[3][2] - 0.33)), axis, up0, right0: new THREE.Vector3().crossVectors(up0, axis).normalize(), R: Wq ? Wq[3] : 0.182, rim: false, fit: false, own: true }); }
     if (!eye || this.bike || !this._probe) return (this._steer = null);
     let hub = null;
     for (let a = 0.45; a <= 0.95 && !hub; a += 0.05) {                       // pitch down, radians
@@ -997,18 +1002,18 @@ export class VehicleRenderer {
     return this._ownWheel;
   }
 
+  /** The cabin of a car whose model has none worth the name (Cabin.js): built once somebody plays in it, what the model had inside left out */
+  ensureCabin() {
+    if (this._room !== undefined || !hasCabin(this.carId)) return this._room || null; this._room = null; const G = this.steeringGeom(); if (!G || G.bars) return null; this.ensureSteeringWheel();
+    try { this._room = buildCabin(this, G, { redline: this.opts.redline || CARS[this.carId]?.params?.redline || 6800 }); this.body.add(this._room.group); this._oldInside = clearInside(this);
+      // (windows painted black, as there was nothing behind them: glass now)
+      for (const m of Object.values(this.mats)) if (m.userData.kind === 'glassdark') { m.userData.kind = 'glass'; m.transparent = true; m.depthWrite = false; m.opacity = this._seen ? 0.09 : 0.45; m.needsUpdate = true; } } catch (e) { console.warn('[Vehicle] cabin', e); }
+    return this._room;
+  }
+
   // a steering wheel for models whose interior has none: leather rim, three spokes, a hub boss
   _steeringWheel(hub, axis, up0, right0, R) {
-    const dark = new THREE.MeshStandardMaterial({ color: 0x17181b, roughness: 0.75 });
-    const metal = new THREE.MeshStandardMaterial({ color: 0x3a3d42, roughness: 0.4, metalness: 0.6 });
-    const w = new THREE.Group(); w.name = 'fp_wheel';
-    w.add(new THREE.Mesh(new THREE.TorusGeometry(R, 0.017, 10, 40), dark));
-    for (const a of [Math.PI / 2, -Math.PI / 2, Math.PI]) {
-      const sp = new THREE.Mesh(new THREE.BoxGeometry(0.03, R, 0.012), metal);
-      sp.position.set(Math.sin(a) * R / 2, Math.cos(a) * R / 2, 0.012); sp.rotation.z = -a;
-      w.add(sp);
-    }
-    w.add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.04, 20).rotateX(Math.PI / 2).translate(0, 0, 0.02), dark));
+    const w = cabinWheel(this.carId, R), dark = w.children[0].material;
     const column = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 0.3, 10).rotateX(Math.PI / 2).translate(0, 0, 0.18), dark);
     // local frame: x = -right0, y = up0, z = -axis (away from the driver)
     const base = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(right0.clone().negate(), up0, axis.clone().negate()));
@@ -1021,7 +1026,8 @@ export class VehicleRenderer {
 
   /** Show / hide the first-person arms (the camera calls this every frame). */
   setCockpitArms(on) {
-    this.cockpitOn = on;
+    this.cockpitOn = on; if (on) this.ensureCabin(); if (on || this._see) { if (this._see === undefined) this._see = paintedWindows(this); this._see?.(!!on); }
+    if (this.ownBody) { if (this._arms) this._arms.g.visible = false; if (this.imported && !!on !== !!this._seen) { this._seen = !!on; if (on) { this._glassOut = this.mats.glass?.opacity; this.setGlass(0.09); } else if (this._glassOut != null) this.setGlass(this._glassOut); } return; }   // (one's own arms are on the wheel)
     // (the driver model arrived; or the realistic arms did)
     if (on && this._arms && this.lib.rider && (this._arms.tube || (this.lib.hands && !this._arms.driver?.arms))) { this._arms.g.removeFromParent(); this._arms = undefined; }
     if (on && this._arms === undefined) this._arms = this._buildArms();
@@ -1199,6 +1205,7 @@ export class VehicleRenderer {
   }
 
   dispose() {
+    this._oldInside?.(); this._room?.dispose(); this._room = null;
     this.rider?.dispose();
     this.group.removeFromParent();
     for (const part of this.bodyParts || []) part.own.dispose();
