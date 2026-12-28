@@ -26,6 +26,7 @@ import { Collectibles } from '../world/Collectibles.js';
 import { KeralaPolice } from '../kerala/KeralaPolice.js';
 import { SkinnedRider } from '../vehicles/Rider.js';
 import { Crushed, dentVehicle } from '../traffic/Crushed.js';
+import { Aside } from '../world/Aside.js';
 import { Incidents } from '../world/Incidents.js';
 import { KeralaMap, KeralaOverview } from '../kerala/KeralaMap.js';
 // the world is the real Kerala (streamed OpenStreetMap tiles); the old Port Halvern map is still there as ?world=halvern
@@ -205,7 +206,7 @@ export class Game {
     this.empire = new Empire(this);
     this.peds = new Pedestrians(this.scene, this.world.layout, preset.pedestrians);
     this.peds.collision = this.world.collision;   // a thrown body stops at walls and poles
-    this.incidents = new Incidents(this);
+    this.incidents = new Incidents(this); this.aside = new Aside(this); this.peds.aside = this.aside; this.traffic.minding = !!this.world.kerala;
     // realistic people (rigged characters): streamed in after the city, then used for the player on
     // foot, other players, mission contacts and the pedestrians nearest the camera
     this.mirrors = new Mirrors(this.rm);
@@ -1129,7 +1130,7 @@ export class Game {
       this._playerEvents(events, dt);
       // police + traffic
       this.police.update(dt, this.traffic);
-      this.incidents.update(dt);
+      this.incidents.update(dt); this.aside.update(dt);
       // debug: SHOW VEHICLE INTERACTION SOCKETS (F7)
       // debug: environment stats (F8), environment detail layers on/off for A/B perf (F9), cycle weather (F4)
       if (input.consume('envStats')) { this.showEnvStats = !this.showEnvStats; if (this.showEnvStats) this.showDev = true; }

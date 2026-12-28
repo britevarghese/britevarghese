@@ -14,7 +14,8 @@ import { placesOf, addEntrance } from './Places.js';
 import { opens } from '../world/Doorway.js';
 import { addShops, ONE, TWO } from './ShopSigns.js';
 import { addPorch, addGate, inPorch, layPorch } from './Porches.js';
-import { homeOf, farRoof, planOf, packPlan, Home } from './Villas.js';
+import { homeOf, oddHome, blockOf, frameOf, farRoof, planOf, packPlan, Home } from './Villas.js';
+import { FACADE_DEF } from '../renderer/Textures.js';
 import * as THREE from 'three';
 import { mergeFast as mergeGeometries } from '../core/MergeFast.js';   // (three's, with a fast path: see there)
 
@@ -4031,7 +4032,8 @@ export class KeralaTile {
       const house = kind === 1 || kind === 2 || (kind === 0 && H < 8.5);
       const tiled = house && area < 320 && rnd() < 0.62;
       // (a home, square and with room for it: near by it's drawn as Kerala builds them. Villas.js)
-      let home = house && !place && opts.homes !== false ? homeOf(ring, area, floors, tiled, (Math.imul(bi + 1, 0x9e3779b1) ^ Math.imul(this.tx, 73856093) ^ Math.imul(this.tz, 19349663)) >>> 0) : null;
+      let home = house && !place && opts.homes !== false ? homeOf(ring, area, floors, tiled, (Math.imul(bi + 1, 0x9e3779b1) ^ Math.imul(this.tx, 73856093) ^ Math.imul(this.tz, 19349663)) >>> 0) : null, block = null;
+      if (house && !place && !home && opts.homes !== false) home = oddHome(ring, area, floors, tiled, (Math.imul(bi + 1, 0x9e3779b1) ^ Math.imul(this.tx, 73856093) ^ Math.imul(this.tz, 19349663)) >>> 0);
       // flat roofs have a parapet round the terrace (below the next row's window sills)
       // walls: each side starts at a bay boundary and holds a whole number of window bays (the texture is
       // 8 bays x 8 floors), so windows are never cut at the corners; sides too short for a window get plain wall
@@ -4074,6 +4076,8 @@ export class KeralaTile {
       // third of the houses round Kannur have over a metre of slope under them, and stood with their windows in the hill.
       // Shops are at the level of the street they're on
       if (shop) { let f = -Infinity; for (let i = 0; i < n; i++) if (street[i]) f = Math.max(f, hs[i], hs[(i + 1) % n]); high = Math.min(high, f); }
+      // (flats and shops with rooms over them, of two floors and more: their upper floors near by. The same colour as the painted front they stand before)
+      if (!home && !place && opts.homes !== false && kind !== 5 && (kind < 6 || kind > 8) && floors > 1 && floors < 16 && n <= 40 && area > 30 && area < 3000) { const F = FACADE_DEF[fac] || {}, X = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), w = X(F.wall || '#d8d2c4'), t = F.tint ? X(F.tint) : [255, 255, 255], c = w.map((v, i) => Math.min(255, Math.round(v * t[i] / 255 * (tone[i] ?? 255) / 255))); block = blockOf((Math.imul(bi + 1, 0x9e3779b1) ^ Math.imul(this.tx, 73856093) ^ Math.imul(this.tz, 19349663)) >>> 0, c[0] << 16 | c[1] << 8 | c[2], street, street || ring.map(([e1, n1], i) => { const [e2, n2] = ring[(i + 1) % n], L = hyp(e2 - e1, n2 - n1) || 1, ue = (e2 - e1) / L, un = (n2 - n1) / L, me = (e1 + e2) / 2, mn = (n1 + n2) / 2; return L > 4 && [6, 13, 21].some((d) => this.nearRoad(me + un * d, mn - ue * d, 8, 9)); })); }
       const g0 = Math.max(base, Math.min(high, base + 2.8)), top = g0 + floors * floorH, wallTop = tiled || home ? top : top + 0.8;
       base -= 0.4;
       const under = []; for (let i = 0; i < n; i++) if (Math.min(hs[i], hs[(i + 1) % n]) < g0 - 0.36) under.push(i);
@@ -4202,12 +4206,12 @@ export class KeralaTile {
           this.colliders.push({ cx: -(this.E0 + me), cz: this.N0 + mn, hx: 0.3, hz: L / 2 + 0.15, cos: Math.cos(ang), sin: Math.sin(ang), angle: ang, h: top, kind: 'building', minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 });
         }
       }
-      return { home, ring, n, base, g0, top, wallTop, H, area, house, tiled, shop, street, hs, kind, ce, cn, floorH, floors, bays, box: bldBox, place, cols: place && this.colliders.slice(nCol) };
+      return { home, block, ring, n, base, g0, top, wallTop, H, area, house, tiled, shop, street, hs, kind, ce, cn, floorH, floors, bays, box: bldBox, place, cols: place && this.colliders.slice(nCol) };
     };
     const finish = (B) => {
       const { ring, n, g0, wallTop, kind } = B;
       if (B.place) placed.push(B);
-      if (opts.details ?? opts.ledges) { this._details(D, B, rnd); if (B.house && !B.shop && B.area <= 650) plots.push(B); if (B.home) homes.push(B); }
+      if (opts.details ?? opts.ledges) { this._details(D, B, rnd); if (B.house && !B.shop && B.area <= 650) plots.push(B); if (B.home || B.block) homes.push(B); }
       // festival lights: strings of bulbs along the eaves (and a second row lower down on the bigger ones) of every
       // church (warm white), temple (orange and yellow chains) and mosque (green and white), lit after dark
       if (kind >= 6 && kind <= 8 && opts.festive !== false) {
@@ -4238,7 +4242,7 @@ export class KeralaTile {
     for (const B of placed) addEntrance(this, B, C, B.cols, TILE);
     for (const B of plots) { if (this._due()) { yield 'tile:buildings+main'; this._ys = performance.now(); } this._compound(D, B, rnd); }
     // (the homes' plans, now that it's known where their doors and gates are)
-    const villas = [], plans = []; for (const B of homes) { if (this._due()) { yield 'tile:buildings+homes'; this._ys = performance.now(); } const Q = B.porch; if (!Q) continue; const V = planOf(this, B), x = -(this.E0 + Q.e), z = this.N0 + Q.n; villas.push(new Home({ tile: this, o: packPlan(V, plans), at: { e: Q.e, n: Q.n, ue: Q.ue, un: Q.un, y: B.g0 }, ox: x, oz: z, x: x + Q.un * 4, z: z + Q.ue * 4, r: Math.max(V.w[1] - V.w[0], V.z[1] - V.z[0]) / 2, box: B.box, plain: Q.plain })); if (B.home.parked && !this._wayOut(B)) { const c = B.home.parked.col; if (c) { c.h = -1e9; c.hx = c.hz = 0; } B.home.parked = null; } if (B.home.parked) { const K = B.home.parked, [e, n] = [Q.e + Q.un * K.z + Q.ue * K.s, Q.n - Q.ue * K.z + Q.un * K.s], out = Math.atan2(-Q.un, -Q.ue); (this.parkedCars ||= []).push({ col: K.col, type: K.type, color: K.color, x: -(this.E0 + e), z: this.N0 + n, rot: K.back ? out : out + Math.PI, out, way: B.home.gate || 0 }); } }
+    const villas = [], plans = []; for (const B of homes) { if (this._due()) { yield 'tile:buildings+homes'; this._ys = performance.now(); } if (B.block && !B.porch) B.porch = frameOf(B); const Q = B.porch; if (!Q) continue; const V = planOf(this, B), x = -(this.E0 + Q.e), z = this.N0 + Q.n; villas.push(new Home({ tile: this, o: packPlan(V, plans), at: { e: Q.e, n: Q.n, ue: Q.ue, un: Q.un, y: B.g0 }, ox: x, oz: z, ...(B.block || B.home.odd ? { x: x - Q.ue * (V.w[0] + V.w[1]) / 2 - Q.un * (V.z[0] + V.z[1]) / 2, z: z + Q.un * (V.w[0] + V.w[1]) / 2 - Q.ue * (V.z[0] + V.z[1]) / 2 } : { x: x + Q.un * 4, z: z + Q.ue * 4 }), r: Math.max(V.w[1] - V.w[0], V.z[1] - V.z[0]) / 2, box: B.box, plain: B.block ? null : Q.plain })); if (B.home?.parked && !this._wayOut(B)) { const c = B.home.parked.col; if (c) { c.h = -1e9; c.hx = c.hz = 0; } B.home.parked = null; } if (B.home?.parked) { const K = B.home.parked, [e, n] = [Q.e + Q.un * K.z + Q.ue * K.s, Q.n - Q.ue * K.z + Q.un * K.s], out = Math.atan2(-Q.un, -Q.ue); (this.parkedCars ||= []).push({ col: K.col, type: K.type, color: K.color, x: -(this.E0 + e), z: this.N0 + n, rot: K.back ? out : out + Math.PI, out, way: B.home.gate || 0 }); } }
     this._wayM = null; this.plans = Float32Array.from(plans); this.villas = villas;   // (both at once, when all is there: this goes on over many pictures, and a house asked for its plan in between had none)
     yield 'tile:bmerge';
     const out = [];

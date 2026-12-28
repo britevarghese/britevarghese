@@ -103,7 +103,7 @@ export class Incidents {
   }
 
   _out(inc, c) {
-    const g = this.game, P = g.peds, D = g.trafficDrivers; if (!D?.who.get(c) || !P?.spawnOut) return; const who = D.leave(c, true), W = g.world, sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), s = W.kerala ? -1 : 1, w = (c.spec?.w || 1.8) / 2 + 0.45, x = c.x + cs * s * w, z = c.z - sn * s * w;
+    const g = this.game, P = g.peds, D = g.trafficDrivers; if (!D || !P?.spawnOut || !this.game.humans?.ready) return; if (!D.who.get(c)) D.driverOf(c);   /* (nobody had seen them yet: somebody all the same) */ const who = D.leave(c, true), W = g.world, sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), s = W.kerala ? -1 : 1, w = (c.spec?.w || 1.8) / 2 + 0.45, x = c.x + cs * s * w, z = c.z - sn * s * w;
     let to = null; for (let k = 0; k < 16 && !to; k++) { const a = c.yaw + s * Math.PI / 2 + (k % 2 ? -1 : 1) * k * 0.2, r = 3 + (k >> 2), q = { x: c.x + Math.sin(a) * r, z: c.z + Math.cos(a) * r }; if (P.manners?._room?.(q.x, q.z)) to = q; } const p = P.spawnOut(x, z, who, to || { x, z }, c); if (p) (inc.watchers ||= []).push(p); else D.back(c, who);   /* (no room for one more on foot just now: at the wheel till there is) */
   }
 
@@ -208,7 +208,9 @@ export class Incidents {
     // (start nodes 250-450 m away)
     const ring = L.nodes.slice(0, R.nj).filter((n) => { const dd = Math.hypot(n.x - inc.x, n.z - inc.z); return dd > 250 && dd < 450; });
     if (!g.lib.has('truck')) g.lib.load(['truck'], 3);   // (nobody's in the Kerala traffic: fetched the first time it's needed)
-    inc.todo = RESPONDERS.filter((def) => TRAFFIC_VEHICLES[def.carId] && (def.carId === 'truck' || g.lib.has(def.carId))).map((def) => ({ def, ring, goal, tries: 0, route: null }));
+    // (who's needed: the police and the recovery truck always; an ambulance if somebody came off a two-wheeler, or it was a hard one; the fire engine where it smokes. All four came to every bump, and filled the street)
+    const hurt = inc.player || inc.cars.some((c) => c.spec?.bike) || Math.random() < 0.45, smoke = inc.player ? Math.random() < 0.6 : Math.random() < 0.18; inc.smokes = smoke;
+    inc.todo = RESPONDERS.filter((def) => (def.kind !== 'ambulance' || hurt) && (def.kind !== 'fire' || smoke) && TRAFFIC_VEHICLES[def.carId] && (def.carId === 'truck' || g.lib.has(def.carId))).map((def) => ({ def, ring, goal, tries: 0, route: null }));
   }
 
   // the next of them, a piece a frame - one try at a way in, or the vehicle made: all three at once, a frame of 65 ms
@@ -232,18 +234,25 @@ export class Incidents {
     v.place(x0, z0, Math.atan2(x1 - x0, z1 - z0));
     g.scene.add(v.renderer.group);
     const ai = new AIDriver(v, { skill: 0.85, maxSpeed: def.speed || 17 });
-    // stop short of the wrecks, on the kerb side
-    route.push([inc.x, inc.z]);
+    // stop short of the wrecks, at the road's edge, one behind the other (they stood in the middle of the lane, and held up what the wrecks no longer did)
+    route.push(...this._bay(inc, route, def.kind, v.p?.width || 2));
     ai.setRoute(route.slice(1), false, 0); // (it starts on the first point)
     v.renderer.sirenOn = def.kind !== 'crane';
     inc.responders.push({ v, ai, kind: def.kind, arrived: false, id: 'resp' + Math.random().toString(36).slice(2, 8) });
   }
 
+  // the last of the way in: along the lane they come by, over to its edge, to a place of one's own behind the wrecks
+  _bay(inc, route, kind, w) {
+    const T = this.game.traffic, W = this.game.world, end = [inc.x, inc.z], a = route.at(-1), dx = inc.x - a[0], dz = inc.z - a[1], l = Math.hypot(dx, dz) || 1, n = T.graph?.nearest?.(inc.x, inc.z, (q) => { if (q.kind !== 'lane') return false; const A = q.pts[0], B = q.pts.at(-1); return (B[0] - A[0]) * dx + (B[1] - A[1]) * dz > 0; }); if (!n || n.dist > 8 || !W.onCarriageway) return [end];
+    const L = n.lane, q = {}, back = { crane: 10, ambulance: 19, fire: 29, police: 38 }[kind] || 14, at = (s, k) => { L.sample(Math.max(0.5, s), q); if (!k) return [q.x, q.z]; let e = 0; for (let u = 0.5; u < 6; u += 0.25) if (!W.onCarriageway(q.x + q.dz * u, q.z - q.dx * u)) { e = u; break; } const o = Math.max(0, e - w / 2 - 0.15); return [q.x + q.dz * o, q.z - q.dx * o]; };
+    if (n.s < back + 4) return [end]; const P = []; if (n.s - back > 16) P.push(at(n.s - back - 14, 0)); P.push(at(n.s - back - 5, 1), at(n.s - back, 1)); inc.bays ||= {}; inc.bays[kind] = P.at(-1); return P;
+  }
+
   _drive(r, inc, dt) {
     const g = this.game, v = r.v, s = v.state;
-    const d = Math.hypot(inc.x - s.x, inc.z - s.z);
+    const d = Math.hypot(inc.x - s.x, inc.z - s.z), bay = inc.bays?.[r.kind];
     if (r.leaving && r.kind !== 'crane') { r.v.renderer.sirenOn = false; }
-    if (!r.arrived && !r.leaving && d < (r.kind === 'ambulance' ? 13 : r.kind === 'crane' ? 11 : r.kind === 'fire' ? 15 : 18)) { r.arrived = true; r.ai.mode = 'park'; }
+    if (!r.arrived && !r.leaving && bay ? Math.hypot(bay[0] - s.x, bay[1] - s.z) < 1.6 || (d < 34 && Math.hypot(s.vx, s.vz) < 0.4 && (r.slowT = (r.slowT || 0) + dt) > 4) : !r.arrived && !r.leaving && d < (r.kind === 'ambulance' ? 13 : r.kind === 'crane' ? 11 : r.kind === 'fire' ? 15 : 18)) { r.arrived = true; r.ai.mode = 'park'; }
     // stuck (a jam, a wrong turn, a wall): re-route from here; still stuck, hop along the route out of sight
     if (!r.arrived && !r.leaving) {
       if (d < (r.best ?? Infinity) - 3) { r.best = d; r.stuckT = 0; } else r.stuckT = (r.stuckT || 0) + dt;
@@ -258,7 +267,7 @@ export class Incidents {
           const k = pts.findIndex((q, i) => i > 2 && Math.hypot(q[0] - f.x, q[1] - f.z) > 90 && Math.hypot(q[0] - inc.x, q[1] - inc.z) < d - 60);
           if (k > 0 && Math.hypot(s.x - f.x, s.z - f.z) > 90) { const q = pts[k], q2 = pts[Math.min(k + 2, pts.length - 1)]; v.place(q[0], q[1], Math.atan2(q2[0] - q[0], q2[1] - q[1])); pts.splice(0, k); }
         }
-        if (pts.length > 1) { pts.push([inc.x, inc.z]); r.ai.setRoute(pts.slice(1), false, 0); }
+        if (pts.length > 1) { pts.push(...this._bay(inc, pts, r.kind, v.p?.width || 2)); r.ai.setRoute(pts.slice(1), false, 0); }
       }
     }
     // parked up: brake to a stop, then the handbrake (holding the brake at a standstill would reverse)

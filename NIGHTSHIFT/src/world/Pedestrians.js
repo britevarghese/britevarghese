@@ -524,7 +524,7 @@ export class Pedestrians {
           const hg = p.human.group; hg.position.set(p.x, this._py(p) + (p.stand.up || 0), p.z); hg.rotation.set(0, p.yaw, 0); hg.updateMatrixWorld(true); p.human.animate(p.stand.v || 0, dt);
           // (at the stove: one hand on the pot, the other stirring, now and then a taste)
           const K = p.stand.pot; if (K && !p.talking && !p.chat) { const t = (p.potT = (p.potT || 0) + dt), w = t % 14 < 11.5 ? 1 : 0, s = Math.sin(p.yaw), c = Math.cos(p.yaw); p.potK = (p.potK ?? w) + (w - (p.potK ?? w)) * Math.min(1, dt * 4); p.human.reach('Right', K.x - c * 0.03 + Math.cos(t * 4.2) * 0.055, K.y + 0.07, K.z + s * 0.03 + Math.sin(t * 4.2) * 0.055, p.potK); p.human.reach('Left', K.x + c * 0.17, K.y - 0.03, K.z - s * 0.17, 0.9 * p.potK); }
-          if (p.stand.pray) this.prayers.pose(p, dt); else if (p.stand.river) this.river.pose(p, dt); else if (p.stand.play) this.play.pose(p);
+          if (p.stand.push) this.aside?.pose(p); else if (p.stand.pray) this.prayers.pose(p, dt); else if (p.stand.river) this.river.pose(p, dt); else if (p.stand.play) this.play.pose(p);
           continue;
         }
       }
