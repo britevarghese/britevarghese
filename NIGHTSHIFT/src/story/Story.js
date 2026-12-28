@@ -273,7 +273,7 @@ export class Story {
     const hold = () => this._holdCar(P);
     if (!s.boarding && !s.dropping) {
       if (st.rider && d < 45) r.face = { x: P.state.x, z: P.state.z };      // (watching the car come)
-      s.hold = d < 9 && sp < 2.5 ? (s.hold || 0) + dt : 0;
+      s.hold = d < 12 && sp < 2.5 ? (s.hold || 0) + dt : 0;
       if (st.stop && d < 25 && sp > 2.5) this._meter('STOP HERE', 1 - d / 25, false); else this._meter(null);
       if (s.hold < 0.6) return false;
       if (st.rider) {
@@ -638,6 +638,7 @@ export class Story {
   _plainShot(cs, dt) {
     const g = this.game;
     const f = g.focusState, gv = cs.gv, cam = g.camera;
+    if (!Number.isFinite(gv.y)) gv.y = g.world.groundHeight?.(gv.x, gv.z) || f.y || 0;   // (somebody whose place isn't built yet has no height: the camera went nowhere, and the whole talk was black)
     const dx = gv.x - f.x, dz = gv.z - f.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;
     if (gv.body?.group) gv.body.group.rotation.y = Math.atan2(-ux, -uz);   // (their figure can be put away while they talk: far off, on the phone. It stopped the whole scene)
     const speaker = cs.lines[cs.i][0];
@@ -940,7 +941,7 @@ export class Story {
         // someone to pick up or drop off here: he comes to the car (or gets out) before the step is done
         const R = this._riderFor(st, s, d);
         if (R) { if (this._riderStop(R, st, s, d, sp, dt)) { this._next(); return; } if (s.boarding || s.dropping) target = null; break; }
-        if (d < 9 && (!st.stop || sp < 3)) {
+        if (d < (st.stop ? 12 : 15) && (!st.stop || sp < 3)) {
           s.hold = (s.hold || 0) + dt;
           if (s.hold > (st.stop ? 1.2 : 0)) {
             if (s.ped) { s.ped.dispose(); s.ped = null; g.audio.playEvent('doorShut', { position: { x: f.x, y: 0.9, z: f.z } }); }
@@ -987,7 +988,7 @@ export class Story {
         s.timeLeft -= dt;
         const left = s.points.filter((q) => !q.got);
         this._things(s, st, f, dt);
-        for (const q of left) if (Math.hypot(q.x - f.x, q.z - f.z) < 9) { q.got = true; q.thing?.take(() => g.focusState); g.audio.playEvent('checkpoint'); g.hud.message(`${s.points.length - left.length + 1}/${s.points.length}`, '', 0.9, true); }
+        for (const q of left) if (Math.hypot(q.x - f.x, q.z - f.z) < 11) { q.got = true; q.thing?.take(() => g.focusState); g.audio.playEvent('checkpoint'); g.hud.message(`${s.points.length - left.length + 1}/${s.points.length}`, '', 0.9, true); }
         const rem = s.points.filter((q) => !q.got);
         if (!rem.length) { this._next(); return; }
         if (s.timeLeft <= 0) { this.fail("You ran out of time."); return; }
@@ -1078,7 +1079,7 @@ export class Story {
     if (target) {
       this.dest.position.set(target.x, this._groundY(target.x, target.z), target.z);
       this.dest.children[1].material.opacity = 0.6 + Math.sin(performance.now() / 250) * 0.25;
-      if (!s.gpsT || s.gpsT <= 0 || s.gpsTo !== target) { g.setGPS(target.x, target.z); s.gpsT = 2.5; s.gpsTo = target; }
+      if ((!s.gpsT || s.gpsT <= 0 || s.gpsTo !== target) && Math.hypot(target.x - g.focusState.x, target.z - g.focusState.z) > 27) { g.setGPS(target.x, target.z); s.gpsT = 2.5; s.gpsTo = target; }
       s.gpsT -= dt;
     }
     this.arrow.visible = !!arrowOn;

@@ -849,7 +849,7 @@ export class OnFoot {
     const what = { traffic: `steal this ${vehicleWord(near?.ref.type)}`, home: `steal this ${vehicleWord(near?.ref.type)}`, police: 'steal the police car', rival: 'take their car', remote: `take ${g.net?.names.get(near?.ref.owner) || 'their'}'s ${vehicleWord(near?.ref.carId)}` }[near?.kind] || 'get in';
     // or a building: walk up to a wall
     let door = !near && I ? I.doorAt(s.x, s.z, s.yaw) : null; if (door && !I.custom?.get(door.c)) door = null;   // (all others are walked in by: Interiors._come)
-    if (door && this.pistol.armed && !I.custom?.get(door.c)) door = null;
+    if (door && (this.pistol.armed && !I.custom?.get(door.c) || I.custom?.get(door.c)?.walk?.() === false)) door = null;   // (nobody's asked back into the bank they've just robbed)
     const dWord = door ? (I.custom?.get(door.c)?.word || (door.c.bld.shop ? 'go into the shop' : door.c.bld.kind === 4 ? 'go inside' : door.c.bld.kind === 2 ? 'go into the shed' : 'go into the house')) : '';
     g.hud.setPrompt(near ? `press <span class="key">F</span> / <span class="key">Y</span> to ${g.net?.pendingTake && near.kind === 'remote' ? 'wait...' : what}` : door ? `press <span class="key">F</span> / <span class="key">Y</span> to ${dWord}` : null);
     if (near && input.consume('enter')) this.enter(near);

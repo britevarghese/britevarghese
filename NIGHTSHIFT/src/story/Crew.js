@@ -65,7 +65,7 @@ export class CrewMember {
   seatIn(v, P) { this.group.visible = true; this.inter.seatInstant(v, P); this.mode = this.inter.st ? 'car' : 'stand'; }
   alight() { if (this.inter.seated) { const r = this.inter.startExit(this.inter.seated); if (r === true) this.mode = 'alight'; return r; } return false; }
   // (a walking order while still attached to a car: back into the world first)
-  _out() { if (this.inter.st) { this.inter._detach(); this.inter.st = null; this.group.quaternion.identity(); } this.group.visible = true; }
+  _out() { if (this.inter.st) { this.inter._detach(); this.inter.st = null; this.group.quaternion.identity(); this.human?.clearAction?.(0); } this.group.visible = true; }   // (and up out of the seat: taken out of a car by a cut, Leena sat on in the air in the road)
   get seated() { return this.inter.seated; }
   get busy() { return this.mode === 'board' || this.mode === 'alight'; }
 

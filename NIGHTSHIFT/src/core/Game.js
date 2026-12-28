@@ -1183,7 +1183,7 @@ export class Game {
         if (this.gps && Math.hypot(r.x - fs.x, r.z - fs.z) > 40) this.gps.met = false;
       } else if (this.gps && this.world.kerala) {
         const fs = this.focusState;
-        if (Math.hypot(this.gps.x - fs.x, this.gps.z - fs.z) < 25) { this.gps = null; if (!this.jobs?.active) this.ui.toast('Destination reached'); }
+        if (Math.hypot(this.gps.x - fs.x, this.gps.z - fs.z) < 25) { this.gps = null; if (!this.jobs?.active && !this.story.active) this.ui.toast('Destination reached'); }   // (a mission says itself when one's there: 'Destination reached' stood there for minutes, and it still wanted something)
         else if ((this.gps.t += dt) > 1) { this.gps.t = 0; if (!this._along(fs) && (this.gps.lost = (this.gps.lost || 0) + 1) > 2) this.setGPS(this.gps.x, this.gps.z); }
       }
       if (driving) { if (!this.world.kerala) this.empire.late(); this.story.late(); this.biz?.late(); this.streetEvents?.late(); if (this.world.kerala) { this.flights.you(this.input); if (!this.flights.riding) { this.trains.you(this.input); if (!this.trains.riding) this.buses.you(this.input); } else this.trains.html = this.buses.html = null; } this.loot.update(dt, this.input); if (!this.loot.html) this.counter.update(this.input); else this.counter.html = null; this.counter.late(); this.loot.late(); if (this.world.kerala && (this.flights.html || this.trains.html || this.buses.html)) this.hud.setPrompt(this.flights.html || this.trains.html || this.buses.html); }

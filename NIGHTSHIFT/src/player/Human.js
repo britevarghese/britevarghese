@@ -363,7 +363,7 @@ export class Human {
   }
   // somebody right before the camera isn't drawn for as long as they are there: their hair or a raised hand filled the picture
   _clear() {
-    const E = Human.eye, e = this.group.matrixWorld.elements; let off = false; if (E.near && this !== E.me && Math.abs(e[12] - E.x) < 1.6 && Math.abs(e[14] - E.z) < 1.6) { const at = (b, r) => { if (!b) return false; const m = b.matrixWorld.elements; return Math.hypot(m[12] - E.x, m[13] - E.y, m[14] - E.z) < r; }, B = this.B, r = this._away ? 0.12 : 0; off = at(B.Head, 0.5 + r) || at(B.Spine2 || B.Spine1, 0.48 + r) || at(B.Hips, 0.42 + r) || at(B.LeftHand, 0.3 + r) || at(B.RightHand, 0.3 + r); }
+    const E = Human.eye, e = this.group.matrixWorld.elements; let off = false; if (E.near && this !== E.me && Math.abs(e[12] - E.x) < 1.6 && Math.abs(e[14] - E.z) < 1.6) { const at = (b, r) => { if (!b) return false; const m = b.matrixWorld.elements; return Math.hypot(m[12] - E.x, m[13] - E.y, m[14] - E.z) < r; }, B = this.B, r = this._away ? 0.12 : 0; off = at(B.Head, 0.72 + r) || at(B.Spine2 || B.Spine1, 0.6 + r) || at(B.Hips, 0.45 + r) || at(B.LeftHand, 0.46 + r) || at(B.RightHand, 0.46 + r); }
     if (off !== !!this._away) { this._away = off; this.root.visible = !off; }
   }
   // eyes, lashes and teeth are a pixel at ten metres: not drawn there; never in the shadows

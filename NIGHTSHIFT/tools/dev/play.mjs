@@ -6,7 +6,7 @@
 //   - people of the story with their arms out like a scarecrow, off the ground or in it, in a wall, in each other
 //   - things on the screen lying over each other; a picture gone dark; a step that never ends; errors
 // and photographed every few seconds and at every turn of the story, as sheets of small pictures to look through.
-//   node tools/dev/play.mjs --port N --out DIR/name [--only id,id] [--dt 30: frames a second it runs at] [--every 7] [--time real|day: else a new player's] [--quality low] [--w 640 --h 360] [--hop 900]
+//   node tools/dev/play.mjs --port N --out DIR/name [--only id,id] [--dt 30: frames a second it runs at] [--every 7] [--time real|day: else a new player's] [--quality low] [--w 640 --h 360] [--hop 900] [--full 1: every picture by itself too]
 // (--hop: of a drive longer than this many metres the middle is skipped: its first 250 m and its last 350 m are driven)
 import { launch } from './pw.mjs';
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, arr) => { if (a.startsWith('--')) acc.push([a.slice(2), arr[i + 1]]); return acc; }, []));
@@ -160,7 +160,7 @@ for (const id of list) {
   const T0 = Date.now(), shots = []; let e0 = errs.length, r = null, late = await p.evaluate((id) => BOT.begin(id), id).catch((e) => 'begin: ' + e.message.slice(0, 200));
   for (let k = 0; k < 220; k++) {
     try { r = await p.evaluate(([s, id]) => BOT.run(s, id), [every, id]); } catch (e) { late = 'run: ' + e.message.slice(0, 200); break; }
-    const buf = await p.screenshot({ type: 'jpeg', quality: 82 }); shots.push([buf.toString('base64'), `${r.t}s ${r.where} ${r.snap}`]);
+    const buf = await p.screenshot({ type: 'jpeg', quality: 82 }); shots.push([buf.toString('base64'), `${r.t}s ${r.where} ${r.snap}`]); if (args.full) (await import('node:fs')).writeFileSync(`${out}-${id}-${String(k).padStart(3, '0')}.jpg`, buf);
     if (r.up || (!r.active && k > 1)) break;
   }
   const f = await p.evaluate(() => BOT.finish()).catch(() => ({ notes: [] }));
