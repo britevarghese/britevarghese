@@ -312,7 +312,7 @@ ipcMain.on('keep-saves', (e, s) => {
   if (text.length > 20e6) return;
   try { fs.writeFileSync(`${f}.new`, text); if (fs.existsSync(f)) fs.renameSync(f, `${f}.old`); fs.renameSync(`${f}.new`, f); } catch (err) { console.warn('saves', err); }
 });
-// a picture from photo mode into Pictures > TRAILBREAK, a video of the replay into Videos > TRAILBREAK: known by its first bytes, under the name the
+// a picture from photo mode (F2) into Pictures > TRAILBREAK, a video of the replay (F4) into Videos > TRAILBREAK: known by its first bytes, under the name the
 // game gives it and nothing of a path in that, and never over a file that is there
 const MEDIA = [['jpg', 'pictures', 'Pictures', (d) => d[0] === 0xff && d[1] === 0xd8], ['mp4', 'videos', 'Videos', (d) => d.toString('latin1', 4, 8) === 'ftyp'], ['webm', 'videos', 'Videos', (d) => d.readUInt32BE(0) === 0x1a45dfa3]];
 ipcMain.handle('save-media', async (e, name, bytes) => {

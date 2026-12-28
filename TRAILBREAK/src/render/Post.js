@@ -1,4 +1,4 @@
-// Post-processing (graphics 'high' and 'medium'): the scene is drawn into a high-dynamic-range target (multisampled,
+// Post-processing (every graphics level but 'low'; what 'max' adds to it: render/Bounce.js): the scene is drawn into a high-dynamic-range target (multisampled,
 // for smooth edges) with its depth, then
 //   ambient occlusion: how much of the open sky each point sees, from the shapes round it in the depth: under a truck and
 //     where its tyres meet the ground, in the wheel arches, under eaves and at the foot of walls, down in the grass and
