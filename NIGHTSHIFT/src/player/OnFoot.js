@@ -142,7 +142,7 @@ export class OnFoot {
 
   // swap the built-in figure for the realistic character (people models loaded)
   useHuman() {
-    const h = this.game.humans?.create('hero', { shadow: this.game.preset.shadows !== 'off' });
+    const h = this.game.humans?.create('hero', { shadow: this.game.preset.shadows !== 'off' && this.game.preset.shadows !== 'still' });
     if (!h || this.human) return;
     this.human = h;
     this.box.group.visible = false;
@@ -433,7 +433,7 @@ export class OnFoot {
     const id = car || tv || c.car === 'interceptor' ? c.car : 'sedan';
     if (!g.lib.has(id)) { g.lib.load([id], 1).then(() => this.enterTaken({ ...c, car: id }, ownerName)); return false; }
     const params = car ? tunedParams(id, {}) : { ...def.params };
-    const v = new Vehicle({ carId: id, params, world: g.world, lib: g.lib, role: 'player', carType: def.carType, renderOpts: { headlights: g.preset.headlightSpots, shadow: g.preset.shadows !== 'off', lodDistance: 1e9 } });
+    const v = new Vehicle({ carId: id, params, world: g.world, lib: g.lib, role: 'player', carType: def.carType, renderOpts: { headlights: g.preset.headlightSpots, shadow: g.preset.shadows !== 'off' && g.preset.shadows !== 'still', lodDistance: 1e9 } });
     v.renderer.applyCustom({ paint: c.paint || '#888888', finish: 'metallic', tint: 0.4, ...(car?.real ? car.look : {}) });
     v.renderer.enableDents?.();
     g.scene.add(v.renderer.group);
@@ -467,7 +467,7 @@ export class OnFoot {
   _make(c, opts = {}) {
     const g = this.game, def = TRAFFIC_VEHICLES[c.type];
     if (!def || !g.lib.has(c.type)) return null;
-    const v = new Vehicle({ carId: c.type, params: { ...def.params }, world: g.world, lib: g.lib, role: 'player', carType: def.carType, renderOpts: { headlights: g.preset.headlightSpots, shadow: g.preset.shadows !== 'off', lodDistance: 1e9, plate: c.plate ?? plateFor(c.type, c.id), ...opts } });
+    const v = new Vehicle({ carId: c.type, params: { ...def.params }, world: g.world, lib: g.lib, role: 'player', carType: def.carType, renderOpts: { headlights: g.preset.headlightSpots, shadow: g.preset.shadows !== 'off' && g.preset.shadows !== 'still', lodDistance: 1e9, plate: c.plate ?? plateFor(c.type, c.id), ...opts } });
     // (a vehicle in its own painted livery, an auto, a bus, keeps it: its traffic 'colour' is only an untinted white)
     const col = c.spec?.livery || def.livery ? 'factory' : '#' + new THREE.Color(c.color ?? 0x888888).getHexString();
     // (nor does one whose paint is part of its picture: that is given the colour this one had)

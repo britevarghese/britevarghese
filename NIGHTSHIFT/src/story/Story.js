@@ -167,7 +167,7 @@ export class Story {
     const car = CARS[type], tv = TRAFFIC_VEHICLES[type];
     if (!g.lib.has(type)) return null;
     const params = car ? tunedParams(type, {}) : { ...tv.params };
-    const v = new Vehicle({ carId: type, params, world: g.world, lib: g.lib, role: 'player', carType: (car || tv).carType, renderOpts: { headlights: g.preset.headlightSpots, shadow: g.preset.shadows !== 'off', lodDistance: 1e9 } });
+    const v = new Vehicle({ carId: type, params, world: g.world, lib: g.lib, role: 'player', carType: (car || tv).carType, renderOpts: { headlights: g.preset.headlightSpots, shadow: g.preset.shadows !== 'off' && g.preset.shadows !== 'still', lodDistance: 1e9 } });
     if (car?.real && !paint) v.renderer.applyCustom({ paint: 'factory', finish: 'metallic', tint: 0.5, ...car.look });
     else v.renderer.applyCustom({ paint: paint || '#888888', finish: car ? 'metallic' : 'gloss', tint: car ? 0.5 : 0.2, ...(car?.look || {}) });
     v.renderer.enableDents?.();
@@ -851,7 +851,7 @@ export class Story {
     const g = this.game;
     if (!g.humans?.ready) return null;
     const sw = g.empire.sidewalk(at.x, at.z);
-    const h = g.humans.create(0, { shadow: g.preset.shadows !== 'off', idle: walker ? 'idle' : 'talk' });
+    const h = g.humans.create(0, { shadow: g.preset.shadows !== 'off' && g.preset.shadows !== 'still', idle: walker ? 'idle' : 'talk' });
     if (!h) return null;
     h.group.position.set(sw.x, sw.y, sw.z);
     h.group.rotation.y = walker ? sw.face + Math.PI / 2 : sw.face;
@@ -1135,7 +1135,7 @@ export class Story {
 
   // mission contacts become realistic characters once the people models are loaded
   _humanize(gv, id) {
-    const h = this.game.humans.create(CAST[id]?.model || id.length, { shadow: this.game.preset.shadows !== 'off', skin: CAST[id]?.tone, hair: CAST[id]?.hair });
+    const h = this.game.humans.create(CAST[id]?.model || id.length, { shadow: this.game.preset.shadows !== 'off' && this.game.preset.shadows !== 'still', skin: CAST[id]?.tone, hair: CAST[id]?.hair });
     if (!h) return;
     for (const c of gv.body.group.children) c.visible = false;
     gv.body.group.add(h.group);

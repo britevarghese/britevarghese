@@ -48,7 +48,9 @@ export function villaMaterial(fine = true, look = null) {
     Object.assign(sh.uniforms, u, { uN: groundNoise() });
     sh.vertexShader = 'attribute vec2 aQ; attribute vec4 aC, aD, aL; varying vec2 vQ; varying vec3 vVC, vPl, vNl; varying vec4 vKd, vLp;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vQ = aQ * 0.001; vVC = aC.rgb; vKd = aD; vPl = position * 0.001; vNl = normal; vLp = aL;');
     sh.fragmentShader = GROUND_NOISE + FRAG + '\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  villa(diffuseColor.rgb);').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * rR;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = rM;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += rE;').replace('#include <normal_fragment_maps>', `if (vKd.x > 8.5 && vKd.x < 9.5) normal *= faceDirection;\n${fine ? RELIEF_GLSL : ''}`);
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += rE;').replace('#include <normal_fragment_maps>', `if (vKd.x > 8.5 && vKd.x < 9.5) normal *= faceDirection;\n${fine ? RELIEF_GLSL : ''}`)
+      // (leaves scatter: at a glance along them a low sun stood on them white)
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n  if (vKd.x > 8.5 && vKd.x < 9.5) { material.specularColor *= 0.25; material.specularF90 = 0.1; }');
   };
   return m;
 }

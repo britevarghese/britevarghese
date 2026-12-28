@@ -106,7 +106,7 @@ export class Cheats {
     if (!g.lib.has(id)) { g.ui.toast(`${def.name}…`, '', 2); await g.lib.load([id], 1); } if (this._busy() || !g.lib.has(id)) return null;
     const of = g.onFoot, walk = of.active, s = walk ? of.state : g.player.state, at = walk ? this._room(s, def.params) : { x: s.x, z: s.z, yaw: s.yaw };
     let v = CARS[id] ? null : of._make({ type: id, id: (Math.random() * 1e6) | 0, color: new THREE.Color(0xb8bcc2) });
-    if (!v) { v = new Vehicle({ carId: id, params: CARS[id] ? tunedParams(id, g.save.data.cars[id]?.upgrades || {}) : { ...def.params }, world: g.world, lib: g.lib, role: 'player', carType: def.carType, renderOpts: { headlights: g.preset.headlightSpots, shadow: g.preset.shadows !== 'off', lodDistance: 1e9 } }); v.renderer.applyCustom(g.save.data.cars[id]?.custom || {}); v.renderer.enableDents?.(); }
+    if (!v) { v = new Vehicle({ carId: id, params: CARS[id] ? tunedParams(id, g.save.data.cars[id]?.upgrades || {}) : { ...def.params }, world: g.world, lib: g.lib, role: 'player', carType: def.carType, renderOpts: { headlights: g.preset.headlightSpots, shadow: g.preset.shadows !== 'off' && g.preset.shadows !== 'still', lodDistance: 1e9 } }); v.renderer.applyCustom(g.save.data.cars[id]?.custom || {}); v.renderer.enableDents?.(); }
     g.scene.add(v.renderer.group); v.place(at.x, at.z, at.yaw); v.stolen = false; v.state.nitro = 1;
     if (walk) { of._park(v); v.sync?.(0, g.camera.position, g.env.state); g.ui.toast(`${def.name}: there it is`, 'cash', 2.5); return v; }
     const old = g.player, q = old.state; of.inter?._detach(); of.inter?.release(); g.player = v; Object.assign(v.state, { vx: q.vx, vz: q.vz, yawRate: 0 }); const k = of.parked.indexOf(old); if (k >= 0) of.parked.splice(k, 1); old.dispose();

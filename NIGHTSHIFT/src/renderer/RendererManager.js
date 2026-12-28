@@ -46,6 +46,8 @@ THREE.ShaderChunk.bumpmap_pars_fragment = THREE.ShaderChunk.bumpmap_pars_fragmen
 		` + c.slice(j);
 }
 
+// (what in the scene stands still for good: the map's tiles, the houses, the small things by them, trees, railways, airfields)
+const STILL = /^(kerala|teaShops|busStops|tile|villas|near_|kl|places|rail|station|air|world|terrain|metro|worship|ground)/i;
 export class RendererManager {
   constructor(container, settings) {
     this.container = container;
@@ -160,11 +162,17 @@ export class RendererManager {
     const oldPost = this.preset?.post, oldAo = this.preset?.ao, oldAA = this.preset?.antialias;
     this.preset = preset;
     const r = this.renderer;
-    r.shadowMap.enabled = preset.shadows !== 'off';
+    r.shadowMap.enabled = preset.shadows !== 'off'; if (preset.shadows !== 'still') this._restoreCasters();
     this.resize();
     if (this.scene && (oldPost !== preset.post || oldAo !== preset.ao || oldAA !== preset.antialias)) this.setupPost(this.scene, this.camera);   // (the chain is built for these)
     else this.post?.applyPreset?.(preset);
   }
+
+  // Low's shadows ('still'): asked for a new map of what stands still. Whatever moves is left out of it first, as it would leave its shadow lying where it was
+  stillShadows(scene) {
+    const L = this._cast ||= new Set(); for (const o of scene.children) { if (o.isLight || STILL.test(o.name) || o.userData.still) continue; o.traverse((m) => { if (m.castShadow) { m.castShadow = false; L.add(m); } }); } if (this.sun) this.sun.shadow.needsUpdate = true;
+  }
+  _restoreCasters() { for (const m of this._cast || []) m.castShadow = true; this._cast?.clear(); }
 
   // the sun's shadow map drawn (or no shadows at all): a view that doesn't draw its own can go by it. (sun: the light,
   // given by the game)

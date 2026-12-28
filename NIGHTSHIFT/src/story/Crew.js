@@ -26,7 +26,7 @@ export class CrewMember {
   constructor(game, { id, name, model, outfit = null, slot = [1.1, -0.9] }) {
     this.game = game; this.id = id; this.name = name;
     // (a number: somebody put together from parts, always the same one for it; a name: a whole model, in the skin the story gives them)
-    const C = CAST[id] || {}, h = game.humans.create(model, { shadow: game.preset.shadows !== 'off', outfit, ...(typeof model === 'number' ? { same: true, sex: 'm', age: C.crew?.age } : typeof model === 'string' && C.tone ? { skin: C.tone, hair: C.hair } : {}) });
+    const C = CAST[id] || {}, h = game.humans.create(model, { shadow: game.preset.shadows !== 'off' && game.preset.shadows !== 'still', outfit, ...(typeof model === 'number' ? { same: true, sex: 'm', age: C.crew?.age } : typeof model === 'string' && C.tone ? { skin: C.tone, hair: C.hair } : {}) });
     this.human = h;
     this.group = new THREE.Group(); this.group.name = 'crew_' + id;
     if (h) this.group.add(h.group);

@@ -27,6 +27,7 @@ import { KeralaPolice } from '../kerala/KeralaPolice.js';
 import { SkinnedRider } from '../vehicles/Rider.js';
 import { Crushed, dentVehicle } from '../traffic/Crushed.js';
 import { Aside } from '../world/Aside.js';
+import { BeamCones } from '../renderer/BeamCones.js';
 import { Incidents } from '../world/Incidents.js';
 import { KeralaMap, KeralaOverview } from '../kerala/KeralaMap.js';
 // the world is the real Kerala (streamed OpenStreetMap tiles); the old Port Halvern map is still there as ?world=halvern
@@ -290,7 +291,7 @@ export class Game {
     const params = tunedParams(id, data.upgrades);
     if (this.onFoot?.inter) { this.onFoot.inter._detach(); this.onFoot.inter.release(); } // out of the old car first
     if (this.player) this.player.dispose();
-    this.player = new Vehicle({ carId: id, params, world: this.world, lib: this.lib, role: 'player', carType: car.carType, renderOpts: { headlights: this.preset.headlightSpots, shadow: this.preset.shadows !== 'off', lodDistance: 1e9 } });
+    this.player = new Vehicle({ carId: id, params, world: this.world, lib: this.lib, role: 'player', carType: car.carType, renderOpts: { headlights: this.preset.headlightSpots, shadow: this.preset.shadows !== 'off' && this.preset.shadows !== 'still', lodDistance: 1e9 } });
     this.player.renderer.applyCustom(data.custom);
     this.player.renderer.enableDents();
     this.scene.add(this.player.renderer.group);
@@ -763,7 +764,7 @@ export class Game {
     if (this._pkT <= 0 || !this._pk) {
       this._pkT = 0.5;
       const all = this.world.planner.parked, near = [];
-      const q = this.preset.shadows, most = q === "off" || !q ? (this.preset.textureSize > 256 ? 7 : 4) : q === "high" ? 30 : 16, reach = most < 8 ? 70 : most < 20 ? 110 : 170; for (const c of all) { const d = Math.hypot(c.x - cp.x, c.z - cp.z); if (d < reach && !c.gone && this.lib.has(c.type)) near.push([d, c]); }
+      const q = this.preset.shadows, most = q === "off" || q === "still" || !q ? (this.preset.textureSize > 256 ? 7 : 4) : q === "high" ? 30 : 16, reach = most < 8 ? 70 : most < 20 ? 110 : 170; for (const c of all) { const d = Math.hypot(c.x - cp.x, c.z - cp.z); if (d < reach && !c.gone && this.lib.has(c.type)) near.push([d, c]); }
       near.sort((a, b) => a[0] - b[0]);
       this._pk = near.slice(0, most).map(([d, c]) => (c._r ||= { home: c, type: c.type, x: c.x, y: this.world.layout.groundHeight(c.x, c.z), z: c.z, yaw: c.rot, pitch: 0, roll: 0, color: new THREE.Color((TYPE_SPECS[c.type]?.colors || TRAFFIC_COLORS)[c.color % (TYPE_SPECS[c.type]?.colors || TRAFFIC_COLORS).length]), brake: 0, spin: 0, lod: 0, dist: d, parked: true }));
     }
@@ -1241,7 +1242,9 @@ export class Game {
     this._guard();
     const fsv = this.onFoot.active ? (this._fsv ||= new THREE.Vector3()).set(this.onFoot.state.x, this.onFoot.state.y, this.onFoot.state.z) : player.renderer.group.position;
     this.env.viewVel = this.focusState; // rain streaks follow your speed
+    if (this.preset.shadows === 'still') { const e = this.camera.matrixWorld.elements, l = Math.hypot(e[8], e[10]) || 1; this.env.ahead = [-e[8] / l, -e[10] / l]; const n = (this.world.villas?.stats.made || 0) + (this.world.tiles?.size || 0) * 1e5; if (n !== this._stillN) { this._stillN = n; this.env.stale = true; } }
     this.env.update(simulate ? dt : 0, fsv, false, this.camera.position);
+    if (this.env.redraw) { this.env.redraw = false; this.rm.stillShadows(this.scene); }
     this.world.wet = this.env.state.wetness || 0; this.world.rainNow = this.env.state.rain || 0; this.world.night = this.env.state.night || 0; this.world.hour = this.env.hour; this.traffic.rain = this.env.state.rain || 0; this.peds.rain = this.env.state.rain || 0;
     // the day's rhythm: busy at the morning and evening rush, quiet in the small hours (traffic and people)
     const hr = this.env.hour ?? 12;
@@ -1345,7 +1348,8 @@ export class Game {
     if (this._noDraw) { this._hudDt = (this._hudDt || 0) + dt; return; }
     { const t = performance.now(); if (this._frT) this._simMs = lerp(this._simMs ?? 20, Math.min(200, t - this._frT), 0.05); }
     this.interiors.view(this.camera);
-    this.fx2.view = (this.airView ||= new AirView()).update(this, simulate ? dt : 0, mode === 'drive' || !this.onFoot.active); this.fx2.still = !simulate; this.fx2.went = (this.fx2.went || 0) + 1;
+    this.fx2.view = (this.airView ||= new AirView()).update(this, simulate ? dt : 0, mode === 'drive' || !this.onFoot.active); { const low = this.preset.post === 'off' && this.preset.textureSize > 256 && !this.rm.look; if (low || this.cones) (this.cones ||= new BeamCones(this.scene)).update(this.fx2.view.air, low); }
+    this.fx2.still = !simulate; this.fx2.went = (this.fx2.went || 0) + 1;
     this.rm.render(this.scene, this.camera, dt); this._drawn = true;
     if (mode === 'photo') this.photo.afterRender();
     // UI
