@@ -862,7 +862,7 @@ export class VehicleRenderer {
       };
       this._probe = cast;
       const side = mk && mk.position.x < -0.05 ? -1 : 1;
-      const x = side * THREE.MathUtils.clamp(Math.abs(mk?.position.x ?? 0.36), 0.28, 0.42);
+      const x = (RIGHT_HAND.has(this.carId) ? -1 : side) * THREE.MathUtils.clamp(Math.abs(mk?.position.x ?? 0.36), 0.28, 0.42);
       const top = box.max.y + 0.5;
       // roof profile over the cabin (wings and spoilers sit behind this range)
       const prof = [];

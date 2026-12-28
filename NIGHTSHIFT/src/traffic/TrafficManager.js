@@ -394,6 +394,8 @@ export class TrafficManager {
         if (c.dwell || c.ckWait || c.ckHold || c.why === 'signal' || c.why === 'gate' || !(hyp(c.x - c.ax, c.z - c.az) < 4)) { c.ax = c.x; c.az = c.z; c.sT = 0; } else c.sT += dt;
         // (a parked one that has held somebody up for a while: its driver comes out and moves it)
         if (c.stuckT > 16 && c.whyCar?.state === 'parked') { const o = c.whyCar; o.state = 'drive'; o.parked = false; o.v = 0; o.stuckT = 0; o.latT = 0; c.stuckT = 0; }
+        // (you've wanted to go for a while and can't: the queue's far end thins out where you aren't looking, so that those before you have somewhere to back off to)
+        if (this.youStuck > 12 && c.sT > 7 && !c.line && dm > 26 && dm < 130 && this._behindCam(c)) { this.remove(c); continue; } if (this.youStuck > 20 && c.sT > 10 && !c.line && dm > 60 && !this._inView(c)) { this.remove(c); continue; }
         if (((c.stuckT > 25 || c.sT > 32) && dm > 45 && !this._inView(c)) || ((c.stuckT > 40 || c.sT > 55) && this._behindCam(c)) || (c.jamOff && !this._inView(c))) { if (!c.line || c.jamOff || c.stuckT > 60 || c.sT > 75) { this.remove(c); continue; } } }
       if (c.line && c.state === 'drive' && !c.path?.dead) { if (dm > 350) this.remove(c); continue; }   // (a bus is where its timetable has it, whoever else there's room for)
       if (c.path?.dead || dm > 310 || behind || (c.state === 'wreck' && dm > 120) || (onRoad > max + 4 && dm > 200) || (onRoad > max + 2 && dm > 110 && c.state === 'drive' && !this._inView(c))) this.remove(c);  // (the roads empty out as night falls)
@@ -755,7 +757,8 @@ export class TrafficManager {
   _makeWay() {
     if (this.frame % 10) return; this.others(null); const M = this._still ||= new WeakMap(), G = _ghost;
     for (const o of this._others) {
-      const v = o.of, k = v.controls || EMPTY, you = v === this.yours; let q = M.get(v); if (!q || hyp(o.x - q.x, o.z - q.z) > 2.5) { M.set(v, { x: o.x, z: o.z, t: this.clock, w: -99, r: 1 }); continue; }
+      const v = o.of, k = v.controls || EMPTY, you = v === this.yours; let q = M.get(v); if (!q || hyp(o.x - q.x, o.z - q.z) > 2.5) { if (you) this.youStuck = 0; M.set(v, { x: o.x, z: o.z, t: this.clock, w: -99, r: 1 }); continue; }
+      if (you) this.youStuck = this.clock - q.w < 5 ? this.clock - q.t : 0;
       if (you ? k.throttle > 0.1 || k.brake > 0.1 : v.role === 'racer' || (v.role === 'police' && k.throttle > 0.1)) { q.w = this.clock; q.r = you && !(k.throttle > 0.1) ? -1 : 1; }
       if (this.clock - q.t < (you ? 4 : 8) || this.clock - q.w > 4) continue; const fx = Math.sin(o.yaw) * q.r, fz = Math.cos(o.yaw) * q.r;
       for (const c of this.cars) {
