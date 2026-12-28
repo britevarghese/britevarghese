@@ -3960,6 +3960,18 @@ export class KeralaTile {
       }
       return [se, sn, deep];
     };
+    // A house of the map is a house in the game. The roads here are as wide as traffic needs, wider than some of the map's: those that stood in one by a metre were left out, one in five round Peravoor.
+    // Moved back off the road, then, up to seven metres; or a little smaller as well, down to six tenths; only where neither fits does it go
+    const onIt = (R, ce, cn) => { let on = 0; const m = R.length; if (this.onRoad(ce, cn, -0.4, -1, 7)) return true; for (let i = 0; i < m; i++) { const [e1, n1] = R[i], [e2, n2] = R[(i + 1) % m]; if (this.onRoad(e1, n1, -0.6, -1, 7) || this._nearJunction?.(e1, n1, -0.5, 3)) return true; if (this.onRoad(e1 + (ce - e1) * 0.15, n1 + (cn - n1) * 0.15, -0.4, -1, 7)) on++; for (let j = 1, k = Math.floor(hyp(e2 - e1, n2 - n1) / 3); j < k; j++) { const e = e1 + (e2 - e1) * j / k, n = n1 + (n2 - n1) * j / k; if (this.onRoad(e + (ce - e) * 0.08, n + (cn - n) * 0.08, -0.7, -1, 7)) return true; } } return on >= (m + 1) * 0.34; };
+    const saved = (P, near) => {
+      for (const k of [1, 0.88, 0.75, 0.62]) {
+        if (P.area * k * k < 24) return false; const R = P.ring.map(([e, n]) => [P.ce + (e - P.ce) * k, P.cn + (n - P.cn) * k]); let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity; for (const [e, n] of R) { a0 = Math.min(a0, e); a1 = Math.max(a1, e); b0 = Math.min(b0, n); b1 = Math.max(b1, n); }
+        const segs = this._segsNear(a0 - 7.5, b0 - 7.5, a1 + 7.5, b1 + 7.5, 7, 0.3); let se = 0, sn = 0, deep = 1, Q = R; for (let t = 0; t < 3 && deep > 0.05; t++) { const [u, v, d] = shove(Q, segs); se += u; sn += v; deep = d; Q = R.map(([e, n]) => [e + se, n + sn]); if (hyp(se, sn) > 7) break; } if (deep > 0.05 || hyp(se, sn) > 7) continue; const ce = P.ce + se, cn = P.cn + sn; if (onIt(Q, ce, cn)) continue;
+        const clash = [[ce, cn], ...Q].some(([e, n]) => { for (const o of near) if (inside(pre[o].ring, e, n)) return true; return false; }) || [...near].some((o) => pre[o].ring.some(([e, n]) => inside(Q, e, n))); if (clash) continue;
+        P.ring = Q; P.ce = ce; P.cn = cn; P.area *= k * k; return true;
+      } return false;
+    };
+    const why = globalThis.VETTA_WHY ? (this._why = new Map()) : null, gone = (bi, w) => { hidden[bi] = 1; why?.set(bi, [w, pre[bi].ce, pre[bi].cn]); };
     const sift = (bi) => {
       const P = pre[bi];
       if (P.ring.length < 3) { hidden[bi] = 1; return; }
@@ -3984,7 +3996,7 @@ export class KeralaTile {
             out = this.onRoad(e + (P.ce - e) * 0.1, n + (P.cn - n) * 0.1, -1.0, -1, 7);
           }
         }
-        if (out || onRd >= (m + 1) * 0.34) { hidden[bi] = 1; return; }
+        if (out || onRd >= (m + 1) * 0.34) { if (!saved(P, near)) { gone(bi, 'road'); return; } e0 = n0 = Infinity; e1 = n1 = -Infinity; for (const [e, n] of P.ring) { e0 = Math.min(e0, e); e1 = Math.max(e1, e); n0 = Math.min(n0, n); n1 = Math.max(n1, n); } }
       }
       // (and one only a little into a carriageway moved back off it, up to 2 m, to stand 0.3 m clear: a car keeping its
       // lane on a narrow road ran into the corner of a house standing 0.3 m into the road. One it can't clear - on a
@@ -3994,21 +4006,21 @@ export class KeralaTile {
         const segs = this._segsNear(e0 - 2.5, n0 - 2.5, e1 + 2.5, n1 + 2.5, 7, 0.3);
         if (segs.length) {
           const [se, sn, deep] = shove(P.ring, segs);
-          if (deep > 0.3 || hyp(se, sn) > 2) { hidden[bi] = 1; return; }
-          shift(se, sn);
+          if (deep > 0.3 || hyp(se, sn) > 2) { if (!saved(P, near)) { gone(bi, 'corner'); return; } e0 = n0 = Infinity; e1 = n1 = -Infinity; for (const [e, n] of P.ring) { e0 = Math.min(e0, e); e1 = Math.max(e1, e); n0 = Math.min(n0, n); n1 = Math.max(n1, n); } }
+          else shift(se, sn);
         }
         // (the same by a service road, clear of it or at least 1.4 m from its middle; where there's no room for that a
         // small house goes, a bigger one stays and the road runs past its corner)
         if (this._segsNear(e0, n0, e1, n1, 8, 0.3).length > this._segsNear(e0, n0, e1, n1, 7, 0.3).length) {
           let ok = false;
           for (const m of [0.3, -0.5]) { const [se, sn, deep] = shove(P.ring, this._segsNear(e0 - 2.5, n0 - 2.5, e1 + 2.5, n1 + 2.5, 8, 0.3, m)); if (deep < 0.1 && hyp(se, sn) <= 2.5) { shift(se, sn); ok = true; break; } }
-          if (!ok && P.area < SMALL_HOUSE) { hidden[bi] = 1; return; }
+          if (!ok && P.area < SMALL_HOUSE) { gone(bi, 'service road'); return; }
         }
       }
       if (near.size) {
         const pts = [[P.ce, P.cn], ...P.ring.map(([e, n]) => [e + (P.ce - e) * 0.15, n + (P.cn - n) * 0.15])];
         const inAny = ([e, n]) => { for (const o of near) if (inside(pre[o].ring, e, n)) return true; return false; };
-        if (inAny(pts[0]) || pts.filter(inAny).length >= pts.length * 0.5) { hidden[bi] = 1; return; }
+        if (inAny(pts[0]) || pts.filter(inAny).length >= pts.length * 0.5) { gone(bi, 'in another'); return; }
       }
       for (let x = Math.floor(e0 / 40); x <= Math.floor(e1 / 40); x++) for (let z = Math.floor(n0 / 40); z <= Math.floor(n1 / 40); z++) { const k = x * 100 + z; if (!BG.has(k)) BG.set(k, []); BG.get(k).push(bi); }
     };
