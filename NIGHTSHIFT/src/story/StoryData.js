@@ -358,7 +358,8 @@ const KL_STORY = [
       ['leena', 'Then drive faster than they ask.'],
     ],
     steps: [
-      { type: 'collect', points: ['Thondiyil', 'Manathana', 'Perumpunna', 'Kunithalamukku'], time: 1100, label: 'CAMERAS', text: 'Get the four shops\' <b>camera boxes</b> before the police do.' },
+      // (four shops in and about Peravoor, as Leena and the radio have it: 5 km in all. They were in four villages, 15 km of hill road, and nobody could do it in the time)
+      { type: 'collect', points: [{ x: 59655, z: 212886 }, { x: 60471, z: 212296 }, 'Kunithalamukku', 'Thondiyil'], time: 780, label: 'CAMERAS', text: 'Get the four shops\' <b>camera boxes</b> before the police do.' },
       { type: 'goto', to: 'giver', stop: true, text: 'Bring the boxes to <b>Leena</b> in Peravoor.' },
     ],
     outro: [['leena', 'Four boxes. Babu says they will do to hold a door open. Eat something. Tonight we go down.']],
