@@ -24,6 +24,7 @@ const KL_CREW = [
 ];
 const PRIZE = { D: 2500, C: 4200, B: 6800, A: 10500, S: 16000 };
 const MAX_RIVALS = 2;
+const _dir = new THREE.Vector3();
 const CHALLENGE_DIST = 24;
 const CHALLENGE_GRACE = 2.5; // seconds a rival stays challengeable after you were close
 
@@ -218,21 +219,26 @@ export class StreetRivals {
   }
 
   // ------------------------------------------------------------------ update
-  update(dt, active) {
+  // (away: a mission or a job is on. They don't come, and those about go their way and are gone once nobody sees them. They
+  // drove only while you did: with a mission taken, or you on foot, they froze where they were, one in the middle of
+  // Kakkayangad's junction with the whole town's traffic round it, for twelve minutes)
+  update(dt, active, away = false) {
     const g = this.game;
-    if (!active || g.races.active) return;
-    const s = g.player.state;
+    if (g.races.active) return;
+    const s = g.focusState || g.player.state;
     if (g.police.inPursuit) { if (this.rivals.length || this.making) this.clear(); return; }
     this.spawnT -= dt;
     if (this.making) this._make();
-    else if (this.spawnT <= 0 && this.rivals.length < MAX_RIVALS) { this.spawnT = 12 + Math.random() * 10; this._spawn(); }
+    else if (active && this.spawnT <= 0 && this.rivals.length < MAX_RIVALS) { this.spawnT = 12 + Math.random() * 10; this._spawn(); }
     const t = performance.now() / 1000;
     for (let i = this.rivals.length - 1; i >= 0; i--) {
       const r = this.rivals[i], v = r.v;
       const d = Math.hypot(v.state.x - s.x, v.state.z - s.z);
       r.dist = d;
-      r.nearT = d < CHALLENGE_DIST ? CHALLENGE_GRACE : (r.nearT || 0) - dt;
-      if (d > 480) { this._drop(r); this.rivals.splice(i, 1); continue; }
+      r.nearT = !active ? 0 : d < CHALLENGE_DIST ? CHALLENGE_GRACE : (r.nearT || 0) - dt;
+      if (!(Math.hypot(v.state.x - r.ax, v.state.z - r.az) < 5)) { r.ax = v.state.x; r.az = v.state.z; r.still = 0; } else r.still += dt;
+      const C = g.camera.position, F = g.camera.getWorldDirection(_dir), cx = v.state.x - C.x, cz = v.state.z - C.z, cd = Math.hypot(cx, cz), seen = cd < 160 && (cx * F.x + cz * F.z) / (cd * (Math.hypot(F.x, F.z) || 1) || 1) > 0.3;
+      if (d > 480 || (!seen && (away ? cd > 40 : r.still > 14))) { this._drop(r); this.rivals.splice(i, 1); continue; }
       r.ai.update(dt, g.traffic ? g.traffic.others(v) : []);
       if (r.ai.needsReset) g.recoverAI(v, r.ai);
       if (r.ai.idx >= r.ai.route.length - 2) { if ((r.retryT = (r.retryT || 0) - dt) <= 0 && !this._newCruise(r)) r.retryT = 1; }
@@ -241,7 +247,7 @@ export class StreetRivals {
       g.bumped(v, VehiclePhysics.resolvePair(g.player.physics, v.physics));
       v.sync(dt, g.camera.position, g.env.state);
       r.glow.material.opacity = (0.55 + 0.3 * Math.sin(t * 2.4 + i)) * (0.45 + 0.55 * g.env.state.night);
-      r.tag.visible = d < 140;
+      r.tag.visible = d < 140 && !away;
     }
   }
 }

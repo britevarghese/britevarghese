@@ -361,11 +361,13 @@ export class TrafficManager {
     // (those parked at the roadside aren't the traffic: counted in, on a low setting at night they were all there was)
     let onRoad = 0; for (let i = 0; i < this.cars.length; i++) if (this.cars[i].state !== 'parked') onRoad++;
     const max = this.maxCars, foci = this.foci;
-    for (let k = 0; k < 3 && onRoad < max; k++) { const was = this.cars.length;
+    // (nobody more comes into a jam: the queues grew as fast as they went, and nobody in them could back off)
+    let stood = 0; for (let i = 0; i < this.cars.length; i++) if (this.cars[i].sT > 15 && this.cars[i].state === 'drive') stood++;
+    for (let k = 0; k < 3 && onRoad < max && stood < 5; k++) { const was = this.cars.length;
       const f = foci.length && (this.frame + k) % (foci.length + 1) ? foci[(this.frame + k) % (foci.length + 1) - 1] : focus;
       this.spawnNear(f.x, f.z, onRoad < max * 0.5 ? 45 : 80, 240, f === focus ? forward : null, dynamic); onRoad += this.cars.length - was;
     }
-    this.rings ||= { n: 0, freed: 0 }; this._unlock(dt);
+    this.rings ||= { n: 0, freed: 0 }; this._unlock(dt); this._knot(); this._makeWay();
     // how long each of the player's, the police's, the racers' vehicles has stood still (traffic goes round one
     // stopped a while)
     const dstop = this._dynStop ||= new Map();
@@ -388,9 +390,11 @@ export class TrafficManager {
       // (and one stuck longer still, behind the camera or well off to its side even if near: queued for minutes
       // behind the player's car stopped in a narrow street, the queue backed into the junction and locked it)
       if (c.state === 'drive') { c.stuckT = c.v < 0.3 && !c.dwell ? (c.stuckT || 0) + dt : 0;
+        // (and how long it's got nowhere: shuffling to and fro in a knot, or waved on and held by turns, it never counted as stuck)
+        if (c.dwell || c.ckWait || c.ckHold || c.why === 'signal' || c.why === 'gate' || !(hyp(c.x - c.ax, c.z - c.az) < 4)) { c.ax = c.x; c.az = c.z; c.sT = 0; } else c.sT += dt;
         // (a parked one that has held somebody up for a while: its driver comes out and moves it)
         if (c.stuckT > 16 && c.whyCar?.state === 'parked') { const o = c.whyCar; o.state = 'drive'; o.parked = false; o.v = 0; o.stuckT = 0; o.latT = 0; c.stuckT = 0; }
-        if ((c.stuckT > 25 && dm > 45 && !this._inView(c)) || (c.stuckT > 40 && this._behindCam(c)) || (c.jamOff && !this._inView(c))) { if (!c.line || c.jamOff || c.stuckT > 60) { this.remove(c); continue; } } }
+        if (((c.stuckT > 25 || c.sT > 32) && dm > 45 && !this._inView(c)) || ((c.stuckT > 40 || c.sT > 55) && this._behindCam(c)) || (c.jamOff && !this._inView(c))) { if (!c.line || c.jamOff || c.stuckT > 60 || c.sT > 75) { this.remove(c); continue; } } }
       if (c.line && c.state === 'drive' && !c.path?.dead) { if (dm > 350) this.remove(c); continue; }   // (a bus is where its timetable has it, whoever else there's room for)
       if (c.path?.dead || dm > 310 || behind || (c.state === 'wreck' && dm > 120) || (onRoad > max + 4 && dm > 200) || (onRoad > max + 2 && dm > 110 && c.state === 'drive' && !this._inView(c))) this.remove(c);  // (the roads empty out as night falls)
     }
@@ -720,6 +724,45 @@ export class TrafficManager {
       for (const q of L) { q.jamGo = q === go; q.jamHold = q !== go; }
       this._ring = { t: 9, go, cars: L, x: go.x, z: go.z }; this.rings.n++;
       return;
+    }
+  }
+
+  // a knot: several have stood for a while, whatever each of them says it waits for (the one that says so waits for one who
+  // is held by a third: only a perfect ring was undone, see _unlock). Who's bodily in whose way in the next eight metres? The
+  // one with the fewest before it goes, the others hold, and those in its way back off (_inWay)
+  _knot() {
+    if (this._ring || this.frame % 20 !== 10) return; const S = this._stood ||= [], G = _ghost; S.length = 0;
+    for (const c of this.cars) if (c.state === 'drive' && c.path && !c.parked) { if (!(c.sT > 1)) c.ringN = 0; else if (c.sT > 9 && c.v < 0.4 && !(c.backT > 0) && c.why !== 'person' && !c.ckWait && !c.ckHold) S.push(c); }
+    if (S.length < 2) return; this.others(null); let best = null, few = 1e9, bb = null;
+    for (const c of S) {
+      const B = []; let px = c.x, pz = c.z, no = false; G.spec = c.spec;
+      for (let k = 1; k <= 5 && !no; k++) {
+        const P = this._pointAhead(c, k * 1.6, _pb), dx = P.x - px, dz = P.z - pz; G.yaw = hyp(dx, dz) > 0.4 ? Math.atan2(dx, dz) : c.yaw; G.x = px = P.x; G.z = pz = P.z;
+        for (const o of this.cars) if (o !== c && Math.abs(o.x - G.x) < 13 && Math.abs(o.z - G.z) < 13 && !B.includes(o) && this._overlap(G, o)) {
+          // (one before it that's going the same way, or can't go at all: not its turn)
+          if (o.state !== 'drive' || (Math.sin(o.yaw) * Math.sin(c.yaw) + Math.cos(o.yaw) * Math.cos(c.yaw) > 0.6 && (o.x - c.x) * Math.sin(c.yaw) + (o.z - c.z) * Math.cos(c.yaw) > 0)) { no = true; break; } B.push(o);
+        }
+        if (!no) for (const o of this._others) if (Math.abs(o.x - G.x) < 13 && Math.abs(o.z - G.z) < 13 && this._overlap(G, o)) { no = true; break; }
+      }
+      if (no) continue; let v = B.length + (c.ringN || 0) * 1.3 - Math.min(c.sT, 60) / 50; for (const o of B) if (!this._clearBehind(o, 3.2, this.dyn || EMPTY)) v += 0.6;
+      if (v < few) { few = v; best = c; bb = B; }
+    }
+    if (!best) return; const L = [best]; for (const q of this.cars) if (q !== best && q.state === 'drive' && (bb.includes(q) || (q.v < 1.5 && hyp(q.x - best.x, q.z - best.z) < 16))) L.push(q);
+    for (const q of L) { q.jamGo = q === best; q.jamHold = q !== best; } best.ringN = (best.ringN || 0) + 1; this._ring = { t: 8 + 3 * bb.length, go: best, cars: L, x: best.x, z: best.z }; this.rings.n++;
+  }
+
+  // you in the knot, or somebody racing, or a patrol car, and wanting to go: whoever stands across their way backs off, those behind them first
+  _makeWay() {
+    if (this.frame % 10) return; this.others(null); const M = this._still ||= new WeakMap(), G = _ghost;
+    for (const o of this._others) {
+      const v = o.of, k = v.controls || EMPTY, you = v === this.yours; let q = M.get(v); if (!q || hyp(o.x - q.x, o.z - q.z) > 2.5) { M.set(v, { x: o.x, z: o.z, t: this.clock, w: -99, r: 1 }); continue; }
+      if (you ? k.throttle > 0.1 || k.brake > 0.1 : v.role === 'racer' || (v.role === 'police' && k.throttle > 0.1)) { q.w = this.clock; q.r = you && !(k.throttle > 0.1) ? -1 : 1; }
+      if (this.clock - q.t < (you ? 4 : 8) || this.clock - q.w > 4) continue; const fx = Math.sin(o.yaw) * q.r, fz = Math.cos(o.yaw) * q.r;
+      for (const c of this.cars) {
+        if (c.state !== 'drive' || c.backT > 0 || Math.abs(c.x - o.x) > 11 || Math.abs(c.z - o.z) > 11 || c.v > 1) continue; if (Math.sin(c.yaw) * fx + Math.cos(c.yaw) * fz > 0.45) continue;   // (one that's going the same way goes on)
+        G.spec = o.spec; G.yaw = o.yaw; let hit = false; for (let n = 1; n <= 3 && !hit; n++) { G.x = o.x + fx * n * 1.4; G.z = o.z + fz * n * 1.4; hit = this._overlap(G, c); } if (!hit) continue;
+        if (this._clearBehind(c, 3.6, this.dyn || EMPTY)) c.backT = 2.8; else this._waveBack(c, this.dyn || EMPTY, 6);
+      }
     }
   }
 
@@ -1133,12 +1176,12 @@ export class TrafficManager {
       // (one standing at the kerb further on, with room to wait behind it there: on over the junction, and round it from its
       // own stretch of road. Held for it here, a whole street stood at an auto parked past the corner)
       const past = (o) => (o.state === 'parked' || o.pulled) && !c.spec.bus && o.s - o.spec.l / 2 > c.spec.l + 2.5;
-      for (let _i2 = 0; _i2 < c.next.cars.length; _i2++) { const o = c.next.cars[_i2]; if (c.next.kind !== 'connector' && past(o)) continue;
+      for (let _i2 = 0; _i2 < c.next.cars.length; _i2++) { const o = c.next.cars[_i2]; if ((c.next.kind !== 'connector' && past(o)) || (c.jamGo && o.jamHold && !this._inWay(c, o, dt, dynamic))) continue;
         const g = path.length - c.s + o.s - (o.spec.l + c.spec.l) / 2;
         if (g < gap) { gap = g; leadV = o.state === 'drive' ? o.v : 0; c.why = 'next'; c.whyCar = o; }
       }
       // look one more step (connector -> lane)
-      if (c.next.kind === 'connector' && c.next.next[0]) for (let _i3 = 0; _i3 < c.next.next[0].cars.length; _i3++) { const o = c.next.next[0].cars[_i3]; if (past(o)) continue;
+      if (c.next.kind === 'connector' && c.next.next[0]) for (let _i3 = 0; _i3 < c.next.next[0].cars.length; _i3++) { const o = c.next.next[0].cars[_i3]; if (past(o) || (c.jamGo && o.jamHold && !this._inWay(c, o, dt, dynamic))) continue;
         const g = path.length - c.s + c.next.length + o.s - (o.spec.l + c.spec.l) / 2;
         if (g < gap) { gap = g; leadV = o.state === 'drive' ? o.v : 0; c.why = 'next2'; c.whyCar = o; }
       }
@@ -1409,7 +1452,7 @@ export class TrafficManager {
       }
     }
     // (told to wait by an officer clearing a jam)
-    if (!c.jamGo) { c.jamWait = c.jamAll = 0; c.jamThru = false; }
+    if (!c.jamGo) { c.jamWait = 0; if (!(c.sT > 3)) c.jamAll = 0; c.jamThru = false; }   // (how long it's been let go and couldn't, over all its turns: counted anew each time, nobody ever got to where one drives off)
     if (c.jamHold) { gap = Math.min(gap, 0.4 + c.v * c.v / 5); leadV = 0; c.why = 'officer'; c.whyCar = null; }
     // --- IDM ---
     let v0 = path.speed * c.speedFactor;
