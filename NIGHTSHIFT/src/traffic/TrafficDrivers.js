@@ -113,6 +113,8 @@ export class TrafficDrivers {
   }
   // (thrown out of it by a car thief: on foot from now on)
   // (calm: got out by themselves, after a crash)
+  // (couldn't get out after all: at the wheel still)
+  back(c, P) { this.who.set(c, P); c.manned = true; if (P.mine) this.game.life.about.set(P.mine.id, { trip: { p: P.mine }, driver: true }); }
   leave(c, calm = false) { const P = this.who.get(c), life = this.game.life, m = P?.mine; c.manned = false; this.who.delete(c); if (m) { life.about.delete(m.id); if (!calm) life.robbed(m); } return P || null; }
   // their character: an idle one dressed as them, or a new one (null while their face is still being painted)
   _take(c) {
