@@ -239,14 +239,14 @@ export class CrewMember {
     if (!B) return;
     const vis = this.group.visible;
     if (this.gun) {
-      this.gun.visible = vis && this.gunOn && !this.inter.st;
+      this.gun.visible = vis && this.gunOn && !this.inter.st && !h?._away;   // (not drawn, right before the camera: nor what they hold, a pistol hung in the air)
       if (this.gun.visible && B.RightHand) {
         const dir = this.aimAt ? new THREE.Vector3().subVectors(this.aimAt, B.RightHand.getWorldPosition(_a)).normalize() : null; holdGun(h, this.gun, dir, 1);
         if (dir && B.LeftHand && this.ik) cupGun(h, dir, (at) => this.ik.arm(1, at, new THREE.Vector3(dir.z * 0.5, -1, -dir.x * 0.5).normalize(), 0.95), 0.95);   // (both hands on it, as they're taught)
       }
     }
     if (this.bag) {
-      this.bag.visible = vis && this.bagOn;
+      this.bag.visible = vis && this.bagOn && !h?._away;
       if (this.bag.visible && B.LeftHand) {
         this.human?.grip?.('Left');
         const hp = B.LeftHand.getWorldPosition(_a);

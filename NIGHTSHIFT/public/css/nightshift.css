@@ -530,3 +530,6 @@ html.touch .talkp-choice { padding: 0.8rem; gap: 0.45rem; width: min(560px, 92%)
 .upd-bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,0.1); margin-top: 0.6rem; overflow: hidden; } .upd-bar i { display: block; height: 100%; width: 0; background: var(--accent, #35d0ff); transition: width 0.3s; }
 .upd-notes { margin: 0.6rem 0 0; padding-left: 1.1rem; color: var(--dim); font-size: 0.75rem; line-height: 1.5; max-height: 11rem; overflow: auto; }
 .upd-btns { display: flex; gap: 0.5rem; } .upd [hidden] { display: none; }
+/* what's said while a list is open: beside it, not across its prices */
+#app:has(.counter) .spoken { left: auto; right: 4vw; transform: none; bottom: 9vh; max-width: 40vw; text-align: right; }
+@media (max-width: 760px) { #app:has(.counter) .spoken { display: none; } }

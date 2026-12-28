@@ -10,7 +10,7 @@ import { levelField, ownBuilding } from '../air/Field.js';
 import { TileWorship } from '../places/InTile.js';
 import { TileGrounds, levelGrounds } from '../places/Grounds.js';
 import { TileGhats } from '../places/River.js';
-import { placesOf, addEntrance } from './Places.js';
+import { placesOf, addEntrance, proper } from './Places.js';
 import { opens } from '../world/Doorway.js';
 import { addShops, ONE, TWO } from './ShopSigns.js';
 import { addPorch, addGate, inPorch, layPorch } from './Porches.js';
@@ -398,7 +398,7 @@ export class KeralaTile {
     this.E0 = tx * TILE; this.N0 = tz * TILE;
     this.data = data;
     this.district = data.d;
-    this.names = data.n || [];
+    this.names = (data.n || []).map(proper);
     this.poi = data.p || [];   // (hospitals, schools, police stations...: Places.js)
     const hq = typeof data.h === 'string' ? b64ToInt16(data.h) : data.h;
     this.h = new Float32Array(GRID * GRID);

@@ -18,7 +18,7 @@ import { bus } from '../core/EventBus.js';
 import { CAST } from './StoryData.js';
 import { CrewMember } from './Crew.js';
 import { Cinema, titleCard } from './Cinema.js';
-import { findBank, refindBank, dressBank, buildBank, setVault, setDoor, BankPeople } from '../world/Bank.js';
+import { findBank, refindBank, dressBank, buildBank, setVault, vaultClear, setDoor, BankPeople } from '../world/Bank.js';
 import { INDOOR } from '../world/Interiors.js';
 import { passengerProfile, interactionProfile } from '../vehicles/Interaction.js';
 import { wearMask, makeBag, makeOpenBag } from './HeistProps.js';
@@ -390,12 +390,16 @@ export class Heist {
       if (this.keyT > 1.6) { this.turned = true; this.g.audio?.playEvent('doorOpen', { position: { x: M.vaultFront.x, y: this.layout.floor + 1, z: M.vaultFront.z } }); }
     }
     if (this.turned) {
+      if (!this.aside) {
+        // the two step back and get down, before the door comes round to where they stood
+        // (to one side, not on the threshold: whoever went in with the bag went through them)
+        this.aside = true; this.asideT = 0;
+        [P.manager, P.cashier].forEach((p, i) => { if (!p) return; const to = M.vaultAside[i]; p.down = false; p.from = null; if (to) P.walk(p, to, 'cower'); else { p.x += Math.sin(p.yaw + Math.PI) * 0.6; p.z += Math.cos(p.yaw + Math.PI) * 0.6; P._set(p, 'cower'); } });
+      }
+      this.asideT += dt; if (this.asideT < 2.6 && !this.open && [P.manager, P.cashier].some((p) => p && !vaultClear(this.layout, p.x, p.z))) return;
       this.open = Math.min(1, (this.open || 0) + dt / 2.6);
       setVault(this.layout, this.open);
       if (this.open >= 1) {
-        // the two step back and get down
-        // (to one side, not on the threshold: whoever went in with the bag went through them)
-        [P.manager, P.cashier].forEach((p, i) => { if (!p) return; const to = M.vaultAside[i]; p.down = false; p.from = null; if (to) P.walk(p, to, 'cower'); else { p.x += Math.sin(p.yaw + Math.PI) * 0.6; p.z += Math.cos(p.yaw + Math.PI) * 0.6; P._set(p, 'cower'); } });
         this.say('leena', 'Bags. Fill them. Ninety seconds.');
         this.go('loot');
       }

@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { layPorch } from './Porches.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const hyp = Math.hypot, inside = (R, e, n) => { let c = false; for (let i = 0, j = R.length - 1; i < R.length; j = i++) { const [xi, yi] = R[i], [xj, yj] = R[j]; if ((yi > n) !== (yj > n) && e < ((xj - xi) * (n - yi)) / (yj - yi) + xi) c = !c; } return c; };
+// (names as people typed them into the map: 'payambalam police control room' stood on its board like that)
+export const proper = (s) => (typeof s === 'string' ? s.replace(/(^|[\s(/-])([a-z])([a-z'’]*)/g, (m, a, b, c, i) => (i > 0 && /^(of|and|the|for|at|in|by|to|e|o)$/.test(b + c) ? m : a + b.toUpperCase() + c)) : s);
 export const PLACE = { 6: 'hospital', 7: 'school', 8: 'police' };
 const LOOK = {
   hospital: { ml: 'ആശുപത്രി', board: ['#f6f7f4', '#0f6b46', '#0f6b46'], pillar: 0xeef0ea, fascia: 0x2f8f6a, door: '#cfd8da', glass: true },

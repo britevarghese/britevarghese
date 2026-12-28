@@ -73,6 +73,7 @@ function litMaterial(opts, { stuff = null, look = null } = {}) {
 // who works there, and what they wear: police in khaki, nurses in white, a doctor's coat, teachers as they please
 const KHAKI = { top: 0xa08a5a, bottom: 0x8c7a52 }, STAFF = { police: { sex: 'm', age: 41, outfit: KHAKI, job: 'constable' }, inspector: { sex: 'm', age: 49, outfit: KHAKI, job: 'police inspector' }, hospital: { sex: 'f', age: 34, outfit: { top: 0xf3f6f6, bottom: 0xe6ecee }, job: 'nurse' }, ward: { sex: 'f', age: 29, outfit: { top: 0xf3f6f6, bottom: 0xe6ecee }, job: 'nurse' }, doctor: { sex: 'm', age: 52, outfit: { top: 0xf6f8f8, bottom: 0x2a2f3a }, job: 'doctor' }, class: { age: 44, job: 'school teacher' } };
 
+const _leaf = new THREE.Vector3();
 export class Interiors {
   constructor(game) {
     this.game = game;
@@ -166,7 +167,14 @@ export class Interiors {
     if (this.beyond(s.x, s.z, A) < -0.12) this._in(A);
   }
   // doors swing for whoever's before them, and to again behind them
-  _leaves(A, dt, s) { if (!A.leaves?.length) return; const D = A.D, d = Math.hypot(D.x - s.x, D.z - s.z), want = d < 2.1 || (this.active === A && d < 2.6) ? 1 : 0; if (want !== A.want) { if (A.want !== undefined) this.game.audio?.playEvent('doorOpen', { intensity: 0.7, position: { x: D.x, y: A.floor + 1, z: D.z } }); A.want = want; } A.swing = (A.swing || 0) + (want - (A.swing || 0)) * Math.min(1, dt * 5.5); for (const l of A.leaves) l.m.rotation.y = l.base + l.s * A.swing * 1.5; }
+  _leaves(A, dt, s) { if (!A.leaves?.length) return; const D = A.D, d = Math.hypot(D.x - s.x, D.z - s.z), want = d < 2.1 || (this.active === A && d < 2.6) ? 1 : 0; if (want !== A.want) { if (A.want !== undefined) this.game.audio?.playEvent('doorOpen', { intensity: 0.7, position: { x: D.x, y: A.floor + 1, z: D.z } }); A.want = want; } A.swing = (A.swing || 0) + (want - (A.swing || 0)) * Math.min(1, dt * 5.5); for (const l of A.leaves) { l.m.rotation.y = l.base + l.s * A.swing * 1.5; l.m.visible = !this._inSight(l, s); } }
+  // (a leaf standing between the camera and you, or right before the camera: not drawn. In at the school's door, one saw nothing but wood)
+  _inSight(l, s) {
+    const c = this.game.camera?.position, F = this.game.onFoot; if (!c || !F?.active || l.cx === undefined) return false;
+    let best = 9; const dx = s.x - c.x, dz = s.z - c.z, L = dx * dx + dz * dz || 1; if (L > 36) return false;
+    for (let k = 0; k <= 4; k++) { _leaf.set(l.cx * k * 0.5, 1.1, 0).applyMatrix4(l.m.matrixWorld); const t = Math.max(0, Math.min(1, ((_leaf.x - c.x) * dx + (_leaf.z - c.z) * dz) / L)), wide = 0.12 + 0.26 * t; best = Math.min(best, Math.hypot(c.x + dx * t - _leaf.x, c.z + dz * t - _leaf.z) - wide); if (Math.hypot(_leaf.x - c.x, _leaf.z - c.z) < 0.6) best = 0; }
+    return best < (l.m.visible ? 0.02 : 0.1);
+  }
   _stand(g, D) {
     const c = D.c, B = c.bld; Object.assign(g, { D, k: 0, of: c, skip: D.E ? D.E.skip : [c], shell: this._shell(c, D) }); this.ready = g; if (D.E) { D.E.open = true; if (D.E.front) D.E.front.door.visible = false; } if (D.E) g.title = D.E.place.name || undefined; this.game.scene.add(g.group); g.group.traverse((o) => { o.layers.enable(0); o.layers.enable(INDOOR); }); this.game.onFoot.body.group.traverse((o) => o.layers.enable(INDOOR)); this.game.scene.traverse((o) => { if (o.isLight) o.layers.enable(INDOOR); });
     this._folk(g, c, B); const x = D.side[0] === 'x', w = D.open.w, a = c.angle + (x ? Math.PI / 2 : 0), i = this._toWorld(c, x ? Math.sign(D.side === 'x+' ? 1 : -1) * D.wall : D.t, x ? D.t : (D.side === 'z+' ? 1 : -1) * D.wall);
@@ -560,7 +568,7 @@ export class Interiors {
           if (O.leaf) for (const sgn of [-1, 1]) {   // (a hospital's: glass in metal)
             const w = O.w / 2 - 0.065, hh = O.h - 0.09, col = hex(O.color || wood), L = [], put = (x, y, w0, h0, d0, z0, k) => { const g = new THREE.BoxGeometry(w0, h0, d0); dress(g, O.glass ? 'metal' : 'wood'); g.translate(x, y, z0); const q = P(o.c, -0.4); g.translate(q[0], 0, q[1]); bake(g, col.clone().multiplyScalar(k)); g.translate(-q[0], 0, -q[1]); L.push(g.index ? g.toNonIndexed() : g); };
             if (O.glass) { for (const x of [0.03, w - 0.03]) put(-sgn * x, hh / 2 + 0.02, 0.06, hh, 0.045, 0, 1); for (const y of [0.05, 1.02, hh - 0.03]) put(-sgn * w / 2, y, w, 0.07, 0.045, 0, 1); } else { put(-sgn * w / 2, hh / 2 + 0.02, w, hh, 0.045, 0, 1); } if (!O.glass) for (const [y, ph] of [[0.2, 0.27], [0.5, 0.22], [0.8, 0.27]]) for (const f of [-1, 1]) put(-sgn * w / 2, hh * y + 0.02, w * 0.68, hh * ph, 0.012, f * 0.027, 0.86); put(-sgn * (w - 0.07), 1.02, 0.03, 0.2, 0.09, 0, 1.7);
-            for (const g of L) for (const k of Object.keys(g.attributes)) if (!['position', 'color', 'light', 'uv', 'kind'].includes(k)) g.deleteAttribute(k); const m = new THREE.Mesh(mergeGeometries(L, false), this.mat), q = P(o.c + sgn * (O.w / 2 - 0.06), WALL * 0.45); if (O.glass) { const gl = new THREE.Mesh(new THREE.BoxGeometry(w - 0.1, hh - 0.1, 0.012).translate(-sgn * w / 2, hh / 2 + 0.02, 0), this.pane ||= new THREE.MeshStandardMaterial({ name: 'doorGlass', color: 0x9fb8bc, roughness: 0.08, transparent: true, opacity: 0.22, depthWrite: false })); m.add(gl); } m.position.set(q[0], 0, q[1]); m.rotation.y = rot; wings.push({ m, base: rot, s: sgn * (axis === 'x' ? Math.sign(at) : -Math.sign(at)) });
+            for (const g of L) for (const k of Object.keys(g.attributes)) if (!['position', 'color', 'light', 'uv', 'kind'].includes(k)) g.deleteAttribute(k); const m = new THREE.Mesh(mergeGeometries(L, false), this.mat), q = P(o.c + sgn * (O.w / 2 - 0.06), WALL * 0.45); if (O.glass) { const gl = new THREE.Mesh(new THREE.BoxGeometry(w - 0.1, hh - 0.1, 0.012).translate(-sgn * w / 2, hh / 2 + 0.02, 0), this.pane ||= new THREE.MeshStandardMaterial({ name: 'doorGlass', color: 0x9fb8bc, roughness: 0.08, transparent: true, opacity: 0.22, depthWrite: false })); m.add(gl); } m.position.set(q[0], 0, q[1]); m.rotation.y = rot; wings.push({ m, cx: -sgn * w / 2, base: rot, s: sgn * (axis === 'x' ? Math.sign(at) : -Math.sign(at)) });
           }
         } else if (o.door) {
           const [x, z] = P(o.c, WALL * 0.5);

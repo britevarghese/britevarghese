@@ -444,7 +444,7 @@ export class Story {
     this.cs = { lines: m.intro, i: 0, t: 0, done, gv, guest, prev: g.state.mode };
     // GTA's briefings: out of the car and face to face with the contact (one not in the world yet: the old shots)
     if (!gv.provisional && gv.human) this._stage(this.cs);
-    g.state.mode = 'cutscene';
+    g.state.mode = 'cutscene'; this.promptHtml = null; this._prompted = false; g.hud.setPrompt(null);   // ('MISSION ... press E' was still there when the talk was over)
     this._meter(null);
     for (const id of ['hud', 'toasts']) document.getElementById(id)?.classList.add('hidden');
     this.el.root.classList.add('cine');

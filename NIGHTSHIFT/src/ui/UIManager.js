@@ -40,7 +40,7 @@ export class UIManager {
 
   toast(text, type = '', time = 3) {
     for (const o of [...this.toasts.children]) if (o._text === text) o.remove();   // (the same again: once is enough)
-    const e = h('div', 'toast ' + type, text); e._text = text;
+    const e = h('div', 'toast ' + type, String(text).replace(/(\d) %/g, '$1\u00a0%')); e._text = text;
     this.toasts.appendChild(e);
     setTimeout(() => { e.classList.add('out'); setTimeout(() => e.remove(), 450); }, time * 1000);
     while (this.toasts.children.length > 3) this.toasts.firstChild.remove();
