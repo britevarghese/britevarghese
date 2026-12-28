@@ -401,7 +401,10 @@ export class Game {
   resetPlayer() {
     const s = this.player.state;
     const spot = this._laneSpot(s.x, s.z);
-    this.player.place(spot.x, spot.z, spot.yaw);
+    // (on the level one was on: under a railway or a flyover, 'the ground' there was the bridge, and one was put on the rails with no way down. And back down, for one who's up there already)
+    const W = this.world.layout, tile = this.world.kerala && this.world.tileAt?.(spot.x, spot.z)?.ready, l = tile && this.traffic.graph?.nearest?.(spot.x, spot.z, (q) => q.kind === 'lane')?.lane; let y;
+    if (l) { const e = [l.pts[0], l.pts[l.pts.length - 1]].map((q) => W.groundHeight(q[0], q[1], s.y + 1.5)), road = Math.min(...e); y = W.groundHeight(spot.x, spot.z, (s.y > road + 3.4 && Math.abs(e[0] - e[1]) < 2.5 ? road : s.y) + 1.5); }
+    this.player.place(spot.x, spot.z, spot.yaw, y);
     this.camCtl.snap(this.player);
   }
 
@@ -829,7 +832,9 @@ export class Game {
       }
       for (const q of L) q.pen = pen(q); return L.filter((q) => q.dist <= near + slack).sort((p, q) => p.pen - q.pen).slice(0, max);
     };
-    const hx = Math.sin(f.yaw), hz = Math.cos(f.yaw), starts = about(f.x, f.z, 90, 7, 6, (q) => q.dist * 2 + (onFoot ? 0 : q.dx * hx + q.dz * hz < -0.25 ? 130 : 0)); if (!starts.length) return null;
+    const hx = Math.sin(f.yaw), hz = Math.cos(f.yaw), mine = onFoot ? null : G.nearest(f.x, f.z, (l) => l.kind === 'lane')?.lane && G.nearest(f.x, f.z, (l) => { if (l.kind !== 'lane') return false; const a = l.pts[0], b = l.pts[l.pts.length - 1]; return (b[0] - a[0]) * hx + (b[1] - a[1]) * hz > 0; }),
+      // (round in the road where one stands, if it's all one road. Not over the divider of a road that has one: on to where one can)
+      starts = about(f.x, f.z, 90, 7, 6, (q) => q.dist * 2 + (onFoot ? 0 : q.dx * hx + q.dz * hz < -0.25 ? (mine && mine.dist < 9 && q.lane.edge !== mine.lane.edge && (q.lane.edge?.cls ?? 9) <= 4 ? 1500 : 130) : 0)); if (!starts.length) return null;
     const goals = about(x, z, 400, 12, 6, (q) => q.dist * 1.5 + (toward && q.dx * toward[0] + q.dz * toward[1] < 0 ? 400 : 0)); if (!goals.length) return null;
     const W = R.way(starts, goals); if (!W) return null;
     const out = {}, run = (l, s0, s1) => { const Q = []; l.sample(s0, out); Q.push([out.x, out.z]); let c = 0; for (let i = 1; i < l.pts.length - 1; i++) { c += Math.hypot(l.pts[i][0] - l.pts[i - 1][0], l.pts[i][1] - l.pts[i - 1][1]); if (c > s0 + 1 && c < s1 - 1) Q.push([l.pts[i][0], l.pts[i][1]]); } l.sample(s1, out); Q.push([out.x, out.z]); return Q; };

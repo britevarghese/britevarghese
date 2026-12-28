@@ -30,7 +30,7 @@ export class Vehicle {
   get position() { return this.physics.s; }
   get speedKmh() { return Math.abs(this.physics.s.speed) * 3.6; }
 
-  place(x, z, yaw) { this.physics.place(x, z, yaw); }
+  place(x, z, yaw, y) { this.physics.place(x, z, yaw, y); }
 
   // the simulation in steps no longer than fixedDt, as many as fill this picture exactly; returns events emitted by physics.
   // (In fixed steps with the rest left over, a picture held now two of them, now three: at 45 a second it juddered)
