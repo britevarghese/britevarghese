@@ -1676,6 +1676,7 @@ Open:
 - Number plates stay clean on a muddy car (one picture for all of them).
 - Houses with crooked outlines, terraces and blocks of flats keep the old look (roughly one house in twenty by the map's data in Kannur's outskirts, more in the old towns); from beyond their reach all are plain walls and a roof.
 - A car parked in a car porch stands level on a sloping yard.
+- Mattannur's main road (75300,215450) jams behind a wreck, both queues before each other: 21 to 27 % of the traffic stands on average, single runs 7 to 48 %, in 1.13 as in 1.14 (29 runs). To compare versions here takes ten runs of each; three told me there was a regression where there was none.
 - One parked car in ten to twenty can't be driven straight out (another tile's wall, a pole); a Maruti 800 doesn't climb a 15 cm kerb backwards from standing.
 
 ## Multiplayer

@@ -1,3 +1,14 @@
+## 1.14.0
+
+- **Kerala's houses as they really look.** Four manners of building on the real footprints: tiled roofs with carved gables, deep eaves and teak pillars; white contemporary houses with slabs, glass balconies and stone; houses with golden round pillars and sloped concrete canopies; Malabar arcades. With sit-outs, balconies, car porches, paved yards, plants, lamps that come on in the evening, and gate pillars of split stone. Each is a little different.
+- **Cars stand in people's car porches.** You can take one: drive it out at the gate. It stays gone.
+- **Light worked out from the air over Kerala**: sun, sky, shade and haze by one calculation, from first light to dusk. Soft shadows, mist in the low ground at daybreak.
+- **Roads with wear**: stone in the tar, patches, cracks, dust along the edges, puddles; laterite tracks; weathered walls and paint.
+- **Dirt on every vehicle** by where it has been, washed off by rain. Dust, mud and spray off the wheels; tyre tracks in earth and grass.
+- On Medium and up: beams of sun and headlamps through the haze, reflections on wet roads and water, a shutter that streaks the road and keeps your car sharp.
+- **Fixed: the other driver vanished when you hit their car.** They stay at the wheel, are thrown about by it, and get out after a big smash.
+- **Fixed: no way into the bank in the first mission** when a car had stopped before its door: F took the car.
+
 ## 1.13.0
 
 - **Drivers who read the road.** Everybody who drives now has a trained neural network at the pedals, built into the game. It sees the bends of the next 80 metres, what's ahead and whether that is braking, red lights, somebody crossing; it learned to drive in a simulator. In the game, over the same distance: half as much hard braking, a third as many bends taken too fast, and hardly ever close to somebody on foot. They look over their shoulder before moving sideways and keep left for whoever comes the other way.
