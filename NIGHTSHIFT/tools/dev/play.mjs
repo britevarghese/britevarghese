@@ -58,7 +58,10 @@ const ids = await p.evaluate(async ([fps, hop]) => {
     }
     // (the middle of a long way skipped)
     if (hop && !B.leg.done && d > hop && H(s.x - B.leg.x, s.z - B.leg.z) > 250) { B.leg.done = true; B.hopTo = [x, z]; }
-    if (B.revT > B.t) { B.ctl = { ...IDLE, brake: 1, steer: B.revS }; return false; } if (spd() > 1) B.goT = B.t; else if (B.t - (B.goT || 0) > 9) { B.revT = B.t + 2.2; B.revS = (B.revS || 1) > 0 ? -0.7 : 0.7; B.goT = B.t + 3; if ((B.revN = (B.revN || 0) + 1) % 3 === 0) B.pai = null; return false; }   /* (wedged against something: back a little, as anyone would) */
+    if (B.revT > B.t) { B.ctl = { ...IDLE, brake: 1, steer: B.revS }; return false; } if (spd() > 1) B.goT = B.t; else if (B.t - (B.goT || 0) > 9) {
+      /* (a parked car before it and the road beside that free: anybody pulls out and goes by; this driver stands behind it for good. Put past it, then, once it has tried twice) */
+      { const q = G.player.state, fx = Math.sin(q.yaw), fz = Math.cos(q.yaw), k = G.traffic.cars.find((c) => c.state === 'parked' && H(c.x - q.x, c.z - q.z) < 9 && (c.x - q.x) * fx + (c.z - q.z) * fz > 0), n = k && (B.revN || 0) > 1 && G.traffic.graph.nearest(q.x, q.z, (l) => l.kind === 'lane' && (l.pts.at(-1)[0] - l.pts[0][0]) * fx + (l.pts.at(-1)[1] - l.pts[0][1]) * fz > 0); if (n && n.s + 15 < n.lane.length) { const o = {}; n.lane.sample(n.s + 15, o); if (!G.traffic.cars.some((c) => H(c.x - o.x, c.z - o.z) < 5)) { G.player.place(o.x, o.z, Math.atan2(o.dx, o.dz)); B.goT = B.t; B.pai = null; B.revN = 0; B.past = (B.past || 0) + 1; return false; } } }
+      B.revT = B.t + 2.2; B.revS = (B.revS || 1) > 0 ? -0.7 : 0.7; B.goT = B.t + 3; if ((B.revN = (B.revN || 0) + 1) % 3 === 0) B.pai = null; return false; }   /* (wedged against something: back a little, as anyone would) */
     B.pai.maxSpeed = Math.min(max, 4 + d * 0.22); B.pai.update(dt, G.traffic.cars); if (B.pai.needsReset) { B.pai.needsReset = false; B.resets = (B.resets || 0) + 1; press('reset'); B.pai = null; }
     B.ctl = { ...HELD, handbrake: 0, ...G.player.controls }; return false;
   };
@@ -79,6 +82,7 @@ const ids = await p.evaluate(async ([fps, hop]) => {
     if (A.script) return B.heist(A.script);
     const st = A.m.steps[A.i], s = A.st, T = S.target; if (!st || !s) { B.ctl = { ...HELD }; return; }
     if (st.type === 'lose') { if (onfoot) return B.toCar(A.vehicle && H(A.vehicle.state.x - F.state.x, A.vehicle.state.z - F.state.z) < 60 ? A.vehicle : G.player); if (B.stT > 14 && PM.state !== 'idle') PM.endPursuit('escaped'); const y = G.player.state.yaw, n = B.flee ||= [G.player.state.x + Math.sin(y) * 900, G.player.state.z + Math.cos(y) * 900]; B.drive(n[0], n[1], { max: 22 }); return; }
+    if (['tail', 'escort', 'race', 'ram'].includes(st.type) && !s.v && T && H(T.x - G.focusState.x, T.z - G.focusState.z) > 60) { if (onfoot) return B.toCar(); B.drive(T.x, T.z, { stop: 20 }); return; }   /* (nobody there yet: to where the arrow points) */
     if (['tail', 'escort', 'race', 'ram'].includes(st.type) && s.v) {
       if (onfoot) return B.toCar(); const q = s.v.state, me = G.player.state, d = H(q.x - me.x, q.z - me.z);
       if ((st.type === 'tail' || st.type === 'race') && PM.state !== 'idle') PM.endPursuit('escaped');

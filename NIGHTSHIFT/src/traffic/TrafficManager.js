@@ -398,6 +398,7 @@ export class TrafficManager {
         if (c.stuckT > 16 && c.whyCar?.state === 'parked') { const o = c.whyCar; o.state = 'drive'; o.parked = false; o.v = 0; o.stuckT = 0; o.latT = 0; c.stuckT = 0; }
         // (you've wanted to go for a while and can't: the queue's far end thins out where you aren't looking, so that those before you have somewhere to back off to)
         if (this.youStuck > 12 && c.sT > 7 && !c.line && dm > 26 && dm < 130 && this._behindCam(c)) { this.remove(c); continue; } if (this.youStuck > 20 && c.sT > 10 && !c.line && dm > 60 && !this._inView(c)) { this.remove(c); continue; }
+        if (c.outT) { this.remove(c); continue; }
         if (((c.stuckT > 25 || c.sT > 32) && dm > 45 && !this._inView(c)) || ((c.stuckT > 40 || c.sT > 55) && this._behindCam(c)) || (c.jamOff && !this._inView(c))) { if (!c.line || c.jamOff || c.stuckT > 60 || c.sT > 75) { this.remove(c); continue; } } }
       if (c.line && c.state === 'drive' && !c.path?.dead) { if (dm > 350) this.remove(c); continue; }   // (a bus is where its timetable has it, whoever else there's room for)
       if (c.path?.dead || dm > 310 || behind || (c.state === 'wreck' && dm > 120) || (onRoad > max + 4 && dm > 200) || (onRoad > max + 2 && dm > 110 && c.state === 'drive' && !this._inView(c))) this.remove(c);  // (the roads empty out as night falls)
@@ -837,7 +838,9 @@ export class TrafficManager {
       const both = Math.abs(aA - bA) < 1 ? (a.id > b.id ? a : b) : aA > bA ? a : b;
       let hold = a.jamHold && b.jamGo ? a : b.jamHold && a.jamGo ? b : aSeesB && !bSeesA ? a : bSeesA && !aSeesB ? b : both;
       // (the same one till they're apart: chosen afresh each time, first one gave way and then the other, and neither came out; after six seconds without getting anywhere, the other)
-      const P = a.sep?.o === b ? a.sep : (a.sep = { o: b, who: hold, t: 0, last: 0 }); if (now - P.last > 1) { P.who = hold; P.t = 0; } P.last = now; if ((P.t += dt) > 6) { P.t = 0; P.who = P.who === a ? b : a; } hold = P.who; if (a.path === b.path && !a.phys && !b.phys && Math.abs(a.s - b.s) > 0.6) hold = P.who = a.s < b.s ? a : b;   // (one behind the other in a line of them: always the one behind)
+      const P = a.sep?.o === b ? a.sep : (a.sep = { o: b, who: hold, t: 0, last: 0, all: 0 }); if (now - P.last > 1) { P.who = hold; P.t = P.all = 0; } P.last = now; if ((P.t += dt) > 6) { P.t = 0; P.who = P.who === a ? b : a; } hold = P.who; if (a.path === b.path && !a.phys && !b.phys && Math.abs(a.s - b.s) > 0.6) hold = P.who = a.s < b.s ? a : b;   // (one behind the other in a line of them: always the one behind)
+      // (five seconds of that and still in each other - neither has room to get out: one of them is gone, if nobody sees it. A Brezza and a Dzire stood in one another in Thalassery for half a minute)
+      if ((P.all += dt) > 5 && this.camera && !hold.keep && !hold.incident) { const C = this.camera.position, d = hyp(hold.x - C.x, hold.z - C.z); if (d > 110 || (d > 24 && (this._behindCam(hold) || this.world.collision?.blocked?.(C.x, C.z, hold.x, hold.z, C.y + 0.3)))) { hold.jamOff = true; hold.sT = 99; hold.outT = 1; } }
       hold.blockT = 0.5; hold.v = Math.min(hold.v, 0.5);
       // (and one that only follows its line comes back out along it, as slowly as it went in: held where it was, it stood in the other)
       if (!hold.phys && hold.path && hold.s > 0.5) { hold.v = 0; const d = Math.min(hold.s, 1.8 * dt), B = hold.bk; hold.s -= d; if (B) { B.x -= Math.sin(B.yaw) * d; B.z -= Math.cos(B.yaw) * d; hold.x = B.x; hold.z = B.z; } else this._place(hold); }   // (a two-wheeler's place is its own body's: that has to come back too)
