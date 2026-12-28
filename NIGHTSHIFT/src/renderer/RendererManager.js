@@ -1,5 +1,6 @@
 // RendererManager: creates WebGPU (preferred where available) or WebGL2 renderer with automatic
 // fallback, handles resolution scaling, tone mapping, shadows and the post-processing chain.
+import './SendLess.js';
 import { StillShadows, still } from './StillShadows.js';
 import * as THREE from 'three';
 import { roadLight } from './GroundBeam.js';
