@@ -7,7 +7,7 @@ import { beamRows, lightRoad } from '../renderer/GroundBeam.js';
 import { radialGlow, roadBeam, carPaintTexture, headlightTextures, taillightTextures, tireTread, dippedBeam } from '../renderer/Textures.js';
 import { clamp, lerp } from '../core/util.js';
 import { WHEEL_IDS, setWheels } from './Axles.js';
-import { CARS, TRAFFIC_MODELS, TRAFFIC_VEHICLES, NO_STEERING_WHEEL } from './VehicleCatalog.js';
+import { CARS, TRAFFIC_MODELS, TRAFFIC_VEHICLES, NO_STEERING_WHEEL, RIGHT_HAND } from './VehicleCatalog.js';
 import { Rider, SkinnedRider } from './Rider.js';
 import { FPDriver } from './Driver.js';
 import { hasCabin, buildCabin, clearInside, cabinWheel, paintedWindows } from './Cabin.js';
@@ -837,7 +837,7 @@ export class VehicleRenderer {
 
   _cockpitEye() {
     const mk = this.markers.eye_cockpit;
-    this._eye = mk ? mk.position.clone() : null;
+    this._eye = mk ? mk.position.clone() : null; if (mk && RIGHT_HAND.has(this.carId)) this._eye.x = -Math.abs(this._eye.x);   // (+x is the left)
     if (this.rider || !this._lod0) return this._eye;
     try {
       const body = this.body, meshes = [];

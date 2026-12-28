@@ -260,7 +260,9 @@ export const REAL_BIKE_IDS = REAL_BIKES.map((r) => r.id);
 export const isBike = (id) => !!(CARS[id]?.bike || TRAFFIC_VEHICLES[id]?.bike);
 // imported cars whose interior has no steering wheel: the first-person view draws one
 // (the mini-truck's cab is an empty shell: the only ring in front of its driver is a headlight)
-export const NO_STEERING_WHEEL = new Set(['subaru_wrx_sti_gc8', 'porsche_930_turbo', 'nissan_skyline_r34', 'toyota_supra_mk4', 'honda_nsx_na1', 'minitruck', 'thar']);
+// (built with its own wheel on the right: one sits there, by that one. The model's mark for the driver's eye is on the left, and one sat there by a second wheel before the glove box)
+export const RIGHT_HAND = new Set(['subaru_wrx_sti_gc8']);
+export const NO_STEERING_WHEEL = new Set(['porsche_930_turbo', 'nissan_skyline_r34', 'toyota_supra_mk4', 'honda_nsx_na1', 'minitruck', 'thar']);
 
 export const POLICE_CAR = {
   id: 'interceptor', name: 'Interceptor', carType: 'muscle',

@@ -512,7 +512,7 @@ export class PoliceManager {
       if (u.disabled) {
         v.controls.throttle = 0; v.controls.brake = 1; v.controls.steer = 0;
         if (d > 260) this._removeUnit(u);
-      } else if (u.role === 'post') { v.controls.throttle = v.controls.brake = v.controls.steer = 0; v.controls.handbrake = 1; if (this.stations && u.car && (u.postT -= dt) <= 0 && this.state === 'idle') { u.role = 'patrol'; u.replanT = 0; v.controls.handbrake = 0; } }   // (standing at the station, till it's its turn)
+      } else if (u.role === 'post') { v.controls.throttle = v.controls.brake = v.controls.steer = 0; v.controls.handbrake = 1; if (this.stations && u.car && (u.postT -= dt) <= 0 && this.state === 'idle' && this._otherIsIn(u)) { u.role = 'patrol'; u.replanT = 0; v.controls.handbrake = 0; } }   // (standing at the station, till it's its turn)
       else if (u.role === 'patrol') {
         u.ai.runOn = false;
         u.replanT -= dt;
@@ -605,6 +605,8 @@ export class PoliceManager {
       }
     }
   }
+  // (it goes on its round only with the station's other jeep there)
+  _otherIsIn(u) { const o = u.car.st.cars[1 - u.car.n]; if (o.at === 'post' || (o.at === 'real' && this.units.some((q) => q.car === o && q.role === 'post'))) return true; u.postT = 10; return false; }
   // before the station, off the carriageway: the two one behind the other
   _postSpot(st, n) {
     const T = this.game.traffic, W = this.world, l = T?.graph?.nearest?.(st.x, st.z, (q) => q.kind === 'lane' && q.edge?.cls <= 9); if (!l || l.dist > 160 || !W.onCarriageway) return null; const A = {};

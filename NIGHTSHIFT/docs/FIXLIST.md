@@ -1687,6 +1687,7 @@ Open:
 - **SendLess**: only as much of an InstancedMesh's list as is drawn goes to the card.
 - **Cabins** (`Cabin.js`, `CabinFits.js`): fitted to sixteen cars; the model's own inside is cut out of its index list (`clearInside`); one's own body without its head, kept where the eyes are (`Interaction._seatedPose`).
 - **Police** (`Stations.js`): from `police.json`. The map has no complete boundaries of the panchayats: a station's area is half way to those round it.
+- **Knots** (`TrafficManager._knot`, `_makeWay`, `KeralaPolice._runJam`): `sT`, how long a car has got nowhere (within 4 m; `stuckT` starts anew each time it shuffles); who's bodily in whose next eight metres; the one with the fewest goes (`jamGo`), the others hold (`jamHold`) and back off (`_inWay`). `tools/dev/knot.mjs` stops you in a junction, then has you go on: five cars used to stand 1,500 s together at Kakkayangad, now 0 to 50 in most tries. The cause of the worst: `StreetRivals.update` ran only while you drove with no mission on, and the rival's car stood where it was.
 - **Houses**: `KeralaTile` `saved()`: moved up to 7 m or made smaller to six tenths before one is left out.
 
 Open:

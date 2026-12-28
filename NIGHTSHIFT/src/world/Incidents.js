@@ -265,7 +265,7 @@ export class Incidents {
         if (r.tries >= 2 && pts.length > 4) {
           // out of the player's sight: jump ahead along the way in
           const k = pts.findIndex((q, i) => i > 2 && Math.hypot(q[0] - f.x, q[1] - f.z) > 90 && Math.hypot(q[0] - inc.x, q[1] - inc.z) < d - 60);
-          if (k > 0 && Math.hypot(s.x - f.x, s.z - f.z) > 90) { const q = pts[k], q2 = pts[Math.min(k + 2, pts.length - 1)]; v.place(q[0], q[1], Math.atan2(q2[0] - q[0], q2[1] - q[1])); pts.splice(0, k); }
+          if (k > 0 && Math.hypot(s.x - f.x, s.z - f.z) > 90 && !g.traffic?.others(v).some((o) => Math.hypot(o.x - pts[k][0], o.z - pts[k][1]) < 9)) { /* (nor on top of another that's coming) */ const q = pts[k], q2 = pts[Math.min(k + 2, pts.length - 1)]; v.place(q[0], q[1], Math.atan2(q2[0] - q[0], q2[1] - q[1])); pts.splice(0, k); }
         }
         if (pts.length > 1) { pts.push(...this._bay(inc, pts, r.kind, v.p?.width || 2)); r.ai.setRoute(pts.slice(1), false, 0); }
       }
