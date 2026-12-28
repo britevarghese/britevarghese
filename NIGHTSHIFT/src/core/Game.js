@@ -838,7 +838,8 @@ export class Game {
       // (round in the road where one stands, if it's all one road. Not over the divider of a road that has one: on to where one can)
       starts = about(f.x, f.z, 90, 7, 6, (q) => q.dist * 2 + (onFoot ? 0 : q.dx * hx + q.dz * hz < -0.25 ? (mine && mine.dist < 9 && q.lane.edge !== mine.lane.edge && (q.lane.edge?.cls ?? 9) <= 4 ? 1500 : 130) : 0)); if (!starts.length) return null;
     const goals = about(x, z, 400, 12, 6, (q) => q.dist * 1.5 + (toward && q.dx * toward[0] + q.dz * toward[1] < 0 ? 400 : 0)); if (!goals.length) return null;
-    const W = R.way(starts, goals); if (!W) return null;
+    // (a goal on a road that joins no other, or oneself on one: to the nearest place that can be got to. It fell back on the rough line for long journeys, straight over the fields, and wanted one back the other way every few metres)
+    let W = R.way(starts, goals), short = false; if (!W) short = !!(W = R.way(starts, about(x, z, 400, 400, 70, (q) => q.dist * 3))); if (!W && !onFoot) W = R.way(about(f.x, f.z, 120, 120, 40, (q) => q.dist * 6), goals); if (!W) return null;
     const out = {}, run = (l, s0, s1) => { const Q = []; l.sample(s0, out); Q.push([out.x, out.z]); let c = 0; for (let i = 1; i < l.pts.length - 1; i++) { c += Math.hypot(l.pts[i][0] - l.pts[i - 1][0], l.pts[i][1] - l.pts[i - 1][1]); if (c > s0 + 1 && c < s1 - 1) Q.push([l.pts[i][0], l.pts[i][1]]); } l.sample(s1, out); Q.push([out.x, out.z]); return Q; };
     // (over a junction the way traffic turns there; or, where none does, to where the two roads meet. Straight from one's end to the other's start it cut the corner, through a house now and then)
     const over = (a, b) => {
@@ -846,7 +847,7 @@ export class Game {
       a.sample(a.length, out); const ax = out.x, az = out.z, ux = out.dx, uz = out.dz; b.sample(0, out); const wx = out.x - ax, wz = out.z - az, k = ux * out.dz - uz * out.dx; if (Math.abs(k) < 0.25) return []; const t = (wx * out.dz - wz * out.dx) / k, q = (wx * uz - wz * ux) / k; return t > 1 && t < 45 && q < -1 && q > -45 ? [[ax + ux * t, az + uz * t]] : [];
     };
     const Q = [[f.x, f.z], ...(W.direct ? run(W.start.lane, W.start.s, Math.max(W.start.s + 0.5, W.goal.s)) : [...run(W.start.lane, W.start.s, W.start.lane.length), ...W.lanes.flatMap((l, i) => [...over(i ? W.lanes[i - 1] : W.start.lane, l), ...run(l, 0, l.length)]), ...over(W.lanes[W.lanes.length - 1] || W.start.lane, W.goal.lane), ...run(W.goal.lane, 0, W.goal.s)])];
-    if (W.goal.dist < 60) Q.push([x, z]); return tidy(Q);
+    if (W.goal.dist < 60) Q.push([x, z]); const T = tidy(Q); T.short = short; return T;
   }
   // still on the way? What's behind is taken off it (worked out afresh every five seconds it was a stutter each time)
   _along(f) {
@@ -877,7 +878,7 @@ export class Game {
     const s = this.player.state;
     if (this.world.kerala) {
       const f = this.focusState, pts = (ids) => ids.map((id) => [L.nodes[id].x, L.nodes[id].z]);
-      { const way = this._wayTo(x, z); if (way && Math.hypot(way[way.length - 1][0] - x, way[way.length - 1][1] - z) < 200) { this.gps = { x, z, t: 0, route: way }; return; } }
+      { const way = this._wayTo(x, z); if (way && (way.short || Math.hypot(way[way.length - 1][0] - x, way[way.length - 1][1] - z) < 200)) { this.gps = { x, z, t: 0, route: way }; return; } }
       // nearby: the streets as loaded (every lane, both ways)
       const ids = L.route(L.nearestNode(f.x, f.z), L.nearestNode(x, z)), local = pts(ids), end = local[local.length - 1];
       if (end && Math.hypot(end[0] - x, end[1] - z) < 200) { this.gps = { x, z, t: 0, route: [[f.x, f.z], ...local, [x, z]] }; return; }

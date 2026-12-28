@@ -16,7 +16,7 @@ const out = await p.evaluate(async ([at, n, R, from, yaw, to]) => {
   G.rm.renderer.setAnimationLoop(null); G.rm.render = () => {}; G.input.update = () => {};
   const step = () => { G._update(1 / 30); G.input.endFrame(); if (G.state.mode !== 'drive') G.resume?.(); };
   const load = async (x, z) => { for (let i = 0; i < 2500; i++) { if (W.groundKnown?.(x, z, 0) && (T.graph.nearest(x, z)?.dist ?? 1e9) < 60) break; step(); if (i % 5 === 0) await sleep(5); } };
-  G.player.place(at[0], at[1], 0); await load(...at); for (let i = 0; i < 400; i++) { step(); if (i % 10 === 0) await sleep(5); }
+  G.player.place(at[0], at[1], 0); await load(...at); { const t0 = performance.now(), all = () => [-1, 0, 1].every((a) => [-1, 0, 1].every((b) => { const t = W.tileAt?.(at[0] + a * R, at[1] + b * R); return t ? t.ready : W.tileSet && !W.tileSet.has(W.key?.(Math.floor(-(at[0] + a * R) / 2000), Math.floor((at[1] + b * R) / 2000))); })); while (!all() && performance.now() - t0 < 120000) { for (let i = 0; i < 4; i++) step(); await sleep(6); } if (!all()) console.error('not all of the map round there came in'); } for (let i = 0; i < 400; i++) { step(); if (i % 10 === 0) await sleep(5); }
   const s = G.player.state, tmp = {}, len = (Q) => { let d = 0; for (let i = 1; i < Q.length; i++) d += Math.hypot(Q[i][0] - Q[i - 1][0], Q[i][1] - Q[i - 1][1]); return d; };
   const upto = (Q, d) => { for (let i = 1; i < Q.length; i++) { const e = Math.hypot(Q[i][0] - Q[i - 1][0], Q[i][1] - Q[i - 1][1]); if (e >= d) { const k = d / e; return [Q[i - 1][0] + (Q[i][0] - Q[i - 1][0]) * k, Q[i - 1][1] + (Q[i][1] - Q[i - 1][1]) * k]; } d -= e; } return Q[Q.length - 1]; };
   const put = (x, z, y) => { s.x = x; s.z = z; s.yaw = y; s.y = W.layout.groundHeight(x, z, 999); };
