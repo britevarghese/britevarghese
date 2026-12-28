@@ -1057,7 +1057,8 @@ export class Story {
         else if (st.type === 'tail') {
           // (too close counts once one has been further off, or had a quarter of a minute to drop back: he set off right beside whoever came to wait for him, and had seen them five seconds later)
           s.movT = (s.movT || 0) + dt; if (d > 28 || s.movT > 15) s.apart = true;
-          const close = d < 16 && s.apart, far = d > 170;
+          // (nor if he goes by while one stands there: anybody's car stands somewhere)
+          const vp = P.state, close = d < 16 && s.apart && (g.onFoot.active ? 0 : Math.hypot(vp.vx, vp.vz)) > 1.2, far = d > 170;
           s.close = close ? (s.close || 0) + dt : Math.max(0, (s.close || 0) - dt);
           s.far = far ? (s.far || 0) + dt : 0;
           this._meter(close ? 'TOO CLOSE' : far ? 'LOSING HIM' : `DISTANCE ${Math.round(d)} m`, 1 - clamp((d - 16) / 154, 0, 1), close || d > 130);

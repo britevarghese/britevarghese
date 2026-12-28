@@ -1106,7 +1106,7 @@ export class KeralaTile {
     const bx = new Map(), list = this.data?.b || [];
     for (let i = 0; i < list.length; i++) {
       if ((i & 127) === 127 && due()) yield 'bx+';
-      const R = decodeLine(list[i], 2); let e0 = Infinity, e1 = -Infinity, n0 = Infinity, n1 = -Infinity;
+      const mv = this._moved?.get(i); if (mv === null) continue; const R = mv || decodeLine(list[i], 2); let e0 = Infinity, e1 = -Infinity, n0 = Infinity, n1 = -Infinity;   // (as they stand, not as the map has them: see _buildings)
       for (const [x, z] of R) { e0 = Math.min(e0, x); e1 = Math.max(e1, x); n0 = Math.min(n0, z); n1 = Math.max(n1, z); }
       const box = [e0, n0, e1, n1, R];
       for (let x = Math.floor((e0 - 4) / 10); x <= Math.floor((e1 + 4) / 10); x++) for (let z = Math.floor((n0 - 4) / 10); z <= Math.floor((n1 + 4) / 10); z++) { const k = x * 10000 + z; if (!bx.has(k)) bx.set(k, []); bx.get(k).push(box); }
@@ -4024,10 +4024,13 @@ export class KeralaTile {
       }
       for (let x = Math.floor(e0 / 40); x <= Math.floor(e1 / 40); x++) for (let z = Math.floor(n0 / 40); z <= Math.floor(n1 / 40); z++) { const k = x * 100 + z; if (!BG.has(k)) BG.set(k, []); BG.get(k).push(bi); }
     };
+    const moved = new Map();
     for (const bi of [...pre.keys()].sort((a, b) => pre[b].area - pre[a].area)) {
       if (this._due()) { yield 'tile:buildings+hide'; this._ys = performance.now(); }
-      sift(bi);
+      const was = pre[bi].ring; sift(bi); if (hidden[bi]) moved.set(bi, null); else if (pre[bi].ring !== was) moved.set(bi, pre[bi].ring);
     }
+    // (who stands where, for those who ask from here on: windows, garden walls, trees. By the map a house moved off the road was its own neighbour, and got a wall without a window; and a tree could grow inside it)
+    this._moved = moved.size ? moved : null; if (moved.size) { this._bx = null; yield* this.bxSteps(() => { if (!this._due()) return false; this._ys = performance.now(); return true; }); }
     if (M.worship) { this.wor = new TileWorship(this); yield* this.wor.lay(pre, hidden, list, roofsTile, bulbs, () => { if (!this._due()) return false; this._ys = performance.now(); return true; }); }   // (churches, temples, mosques: places/InTile.js)
     const places = placesOf(this, pre, hidden);   // (a hospital, a school, a police station: which building it is)
     // a house's walls, sunshades, roof and solid box (what the rest of it needs handed on), and then its details
