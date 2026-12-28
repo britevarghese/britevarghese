@@ -358,7 +358,7 @@ const KL_STORY = [
       ['leena', 'Then drive faster than they ask.'],
     ],
     steps: [
-      { type: 'collect', points: ['Thondiyil', 'Manathana', 'Perumpunna', 'Kunithalamukku'], time: 840, label: 'CAMERAS', text: 'Get the four shops\' <b>camera boxes</b> before the police do.' },
+      { type: 'collect', points: ['Thondiyil', 'Manathana', 'Perumpunna', 'Kunithalamukku'], time: 1100, label: 'CAMERAS', text: 'Get the four shops\' <b>camera boxes</b> before the police do.' },
       { type: 'goto', to: 'giver', stop: true, text: 'Bring the boxes to <b>Leena</b> in Peravoor.' },
     ],
     outro: [['leena', 'Four boxes. Babu says they will do to hold a door open. Eat something. Tonight we go down.']],
@@ -625,7 +625,7 @@ const KL_STORY = [
     steps: [
       { type: 'talk', with: 'nandini', scene: 'nandini_deal', text: 'Hear what <b>DySP Nandini Varma</b> wants.' },
       { type: 'call', lines: [['nandini', 'Four shops, four books. Mathew writes everything down; careful men do. His people will move them tonight.'], ['nandini', 'Get them first. Then we will both have a very bad memory about a green Scorpio.']] },
-      { type: 'collect', points: ['Puthiyatheru', 'Chirakkal', 'Talap', 'Caltex'], time: 420, text: "Collect Mathew's four <b>account books</b> before his men do." },
+      { type: 'collect', points: ['Puthiyatheru', 'Chirakkal', 'Talap', 'Caltex'], time: 660, text: "Collect Mathew's four <b>account books</b> before his men do." },
       { type: 'goto', to: 'giver', stop: true, text: 'Bring the books to <b>Nandini Varma</b>.' },
     ],
     outro: [['nandini', 'Three years of handwriting. Look, he even wrote down the tea.'], ['you', 'Is it enough?'], ['nandini', 'For me, yes. For a judge, I need somebody who saw him write it.']],

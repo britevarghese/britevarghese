@@ -608,7 +608,15 @@ export class PoliceManager {
   // before the station, off the carriageway: the two one behind the other
   _postSpot(st, n) {
     const T = this.game.traffic, W = this.world, l = T?.graph?.nearest?.(st.x, st.z, (q) => q.kind === 'lane' && q.edge?.cls <= 9); if (!l || l.dist > 160 || !W.onCarriageway) return null; const A = {};
-    for (const o of [0, 7, -7, 14, -14, 21, -21, 30, -30, 40, -40]) { const s = l.s + o + (n ? 6.2 : 0); if (s < 3 || s > l.lane.length - 3) continue; l.lane.sample(s, A); let e = 0.8; while (e < 9 && W.onCarriageway(A.x + A.dz * e, A.z - A.dx * e, 0)) e += 0.25; for (const k of [1.15, 1.8, 2.6]) { const x = A.x + A.dz * (e + k), z = A.z - A.dx * (e + k); if (W.collision.query(x - 3, z - 3, x + 3, z + 3, []).some((c) => { const dx = x - c.cx, dz = z - c.cz; return Math.abs(dx * c.cos - dz * c.sin) < c.hx + 1.5 && Math.abs(dx * c.sin + dz * c.cos) < c.hz + 1.5; }) || W.inWater?.(x, z) || this.units.some((u) => Math.hypot(u.vehicle.state.x - x, u.vehicle.state.z - z) < 5.4)) continue; return { x, z, yaw: Math.atan2(A.dx, A.dz) }; } }
+    // (near the door; further along; over the road, facing the other way; at last half on the verge, as people park there)
+    for (const [side, K] of [[1, [1.15, 1.8, 2.6]], [-1, [1.15, 1.8, 2.6]], [1, [0.45, 3.6]], [-1, [0.45, 3.6]]]) for (const o of [0, 7, -7, 14, -14, 21, -21, 30, -30, 40, -40, 52, -52, 66, -66]) {
+      const s = l.s + o + (n ? 6.2 : 0) * side; if (s < 3 || s > l.lane.length - 3) continue; l.lane.sample(s, A); let e = 0.8; while (e < 14 && W.onCarriageway(A.x + A.dz * e * side, A.z - A.dx * e * side, 0)) e += 0.25; if (e >= 14) continue;
+      for (const k of K) {
+        const x = A.x + A.dz * (e + k) * side, z = A.z - A.dx * (e + k) * side;
+        if (W.collision.query(x - 3, z - 3, x + 3, z + 3, []).some((c) => { const dx = x - c.cx, dz = z - c.cz; return Math.abs(dx * c.cos - dz * c.sin) < c.hx + 1.25 && Math.abs(dx * c.sin + dz * c.cos) < c.hz + 1.25; }) || W.inWater?.(x, z) || this.units.some((u) => Math.hypot(u.vehicle.state.x - x, u.vehicle.state.z - z) < 5.4)) continue;
+        return { x, z, yaw: Math.atan2(A.dx, A.dz) + (side < 0 ? Math.PI : 0) };
+      }
+    }
     return null;
   }
   // a chase: the nearest jeeps sent for, each there after its time; so many as the chase is worth, and as there are

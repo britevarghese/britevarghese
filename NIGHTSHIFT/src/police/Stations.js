@@ -26,7 +26,7 @@ export class Stations {
       if (c.at === 'away') { if (T > c.back) this._post(c, T); continue; } if (c.at === 'called' || c.at === 'real') continue;
       // (first seen: one of the two out already, somewhere on its round)
       if (!c.until) { const out = (s.i + c.n) % 2 === 0; c.at = out ? 'beat' : 'post'; c.until = T + (out ? OUT : POST)[0] * (0.2 + 0.8 * hash(s.i, c.n)); if (out) { const q = this._place(c); c.x = q[0]; c.z = q[1]; c.leg++; } }
-      if (c.at === 'post') { if (T > c.until) { c.at = 'beat'; c.until = T + OUT[0] + (OUT[1] - OUT[0]) * Math.random(); } continue; }
+      if (c.at === 'post') { if (T > c.until && s.cars[1 - c.n].at === 'post') { /* (never both out: it leaves once the other's back) */ c.at = 'beat'; c.until = T + OUT[0] + (OUT[1] - OUT[0]) * Math.random(); } continue; }
       const q = T > c.until ? [s.x, s.z] : this._place(c), dx = q[0] - c.x, dz = q[1] - c.z, d = Math.hypot(dx, dz) || 1, go = BEAT * 0.5; if (d < go + 5) { if (T > c.until) this._post(c, T); else c.leg++; } else { c.x += dx / d * go; c.z += dz / d * go; }
     }
   }

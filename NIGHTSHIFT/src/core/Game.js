@@ -735,6 +735,8 @@ export class Game {
   }
   resume() {
     this.ui.clear();
+    // (on a journey still: its screen stays, and it goes on. Set to 'drive', it was never there, and the screen black for good)
+    if (this.phone?.trip) { this.state.mode = 'travel'; return; }
     this.state.mode = 'drive';
     this.audio.setPaused(false);
     document.getElementById('hud').classList.remove('hidden');
