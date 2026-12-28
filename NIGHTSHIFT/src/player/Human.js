@@ -254,7 +254,7 @@ function setW(a, w, rate) { if (!a) return; a.setEffectiveWeight(w); if (rate) a
 const _pax = new THREE.Vector3(), _pw = new THREE.Vector3(), _pk = new THREE.Vector3(), _pf = new THREE.Vector3(), _pq = new THREE.Quaternion(), _pr = new THREE.Quaternion();
 const FINE = /^(Lashes|Eye2?|Glasses)$|Eyelash|Eyeball|Wolf3D_Eyes?|Teeth/i;
 export class Human {
-  static eye = { x: 0, y: 0, z: 0, zoom: 1 };   // (the camera's place, and how much its lens brings near: Game)
+  static eye = { x: 0, y: 0, z: 0, zoom: 1, near: false, me: null };   // (the camera's place, and how much its lens brings near: Game)
   // (person: someone put together from parts, see People.js; else a whole model as it is)
   constructor(model, { shadow = true, height, lib, idle = 'idle', outfit = null, person = null, skin = null, hair } = {}) {
     const fr = person && lib.wardrobe.frame(person);
@@ -361,6 +361,11 @@ export class Human {
     this.group.updateMatrixWorld(true); const at = new THREE.Vector3(), m = new THREE.Matrix4(); this._parts = [];
     this.root.traverse((o) => { if (!o.isSkinnedMesh) return; m.copy(o.matrixWorld).invert().multiply(this.group.matrixWorld); const e = m.elements; o.boundingSphere = new THREE.Sphere(at.set(0, 0.9, 0).applyMatrix4(m).clone(), 2.3 * Math.hypot(e[0], e[1], e[2])); o.frustumCulled = true; this._parts.push(o); o._fine = FINE.test(o.name) || FINE.test(o.material?.name || ''); }); this._far = -1;
   }
+  // somebody right before the camera isn't drawn for as long as they are there: their hair or a raised hand filled the picture
+  _clear() {
+    const E = Human.eye, e = this.group.matrixWorld.elements; let off = false; if (E.near && this !== E.me && Math.abs(e[12] - E.x) < 1.6 && Math.abs(e[14] - E.z) < 1.6) { const at = (b, r) => { if (!b) return false; const m = b.matrixWorld.elements; return Math.hypot(m[12] - E.x, m[13] - E.y, m[14] - E.z) < r; }, B = this.B, r = this._away ? 0.12 : 0; off = at(B.Head, 0.5 + r) || at(B.Spine2 || B.Spine1, 0.48 + r) || at(B.Hips, 0.42 + r) || at(B.LeftHand, 0.3 + r) || at(B.RightHand, 0.3 + r); }
+    if (off !== !!this._away) { this._away = off; this.root.visible = !off; }
+  }
   // eyes, lashes and teeth are a pixel at ten metres: not drawn there; never in the shadows
   _detail() {
     const e = this.group.matrixWorld.elements, E = Human.eye, d = Math.hypot(e[12] - E.x, e[13] - E.y, e[14] - E.z), k = d < 9 * E.zoom ? 0 : d < 34 ? 1 : 2; if (k === this._far) return; this._far = k;
@@ -427,7 +432,7 @@ export class Human {
   animate(speed, dt, airborne = false) {
     const L = (this._bl ||= Object.values(this.B)), Q = this._bq; if (this.sway) this.sway.dt += dt;
     if (this._hpOn) { this.B.Hips.position.copy(this._hp); this._hpOn = false; }   // (as the clips had it, before the feet were put on the ground)
-    if (Q) for (let i = 0; i < L.length; i++) L[i].quaternion.copy(Q[i]); if (((this._dn = (this._dn | 0) + 1) & 7) === 1) this._detail();
+    if (Q) for (let i = 0; i < L.length; i++) L[i].quaternion.copy(Q[i]); if (((this._dn = (this._dn | 0) + 1) & 7) === 1) this._detail(); this._clear();
     const r = this.mixer ? this._animateClips(speed, dt, airborne) : this._animateIK(speed, dt);
     const S = (this._bq ||= L.map(() => new THREE.Quaternion()));
     for (let i = 0; i < L.length; i++) S[i].copy(L[i].quaternion);

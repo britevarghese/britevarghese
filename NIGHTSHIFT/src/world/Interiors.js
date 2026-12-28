@@ -185,6 +185,12 @@ export class Interiors {
   }
   // one of them held up a little, as it's looked at (1), as it was (0), gone (-1)
   raise(g, k) { _gm.copy(g.m); if (k < 0) _gm.scale(_gs.setScalar(1e-5)); else if (k) { _gm.scale(_gs.setScalar(1 + 0.1 * k)); _gm.elements[13] += 0.012 * k; } for (const o of g.M) { o.setMatrixAt(g.i, _gm); o.instanceMatrix.needsUpdate = true; } }
+  // what lay on something that has been taken comes down onto what's under that (a bolt of cloth off the bottom of the pile, and the ones over it stayed where they were, in the air)
+  settle(L) {
+    if (!L?.length) return; const box = (g) => (g.box ||= (() => { const b = new THREE.Box3(); for (const o of g.M) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); b.union(o.geometry.boundingBox.clone().applyMatrix4(g.m)); } return b; })());
+    if (!L.rests) { L.rests = true; const over = (a, b) => { const w = Math.min(a.max.x, b.max.x) - Math.max(a.min.x, b.min.x), d = Math.min(a.max.z, b.max.z) - Math.max(a.min.z, b.min.z); return w > 0 && d > 0 && w * d > 0.15 * Math.min((a.max.x - a.min.x) * (a.max.z - a.min.z), (b.max.x - b.min.x) * (b.max.z - b.min.z)); }; for (const g of L) { const a = box(g); g.on = L.filter((h) => h !== g && Math.abs(box(h).max.y - a.min.y) < 0.03 && over(a, box(h))); } }
+    for (let n = 0, again = true; again && n < 30; n++) { again = false; for (const g of L) { if (g.gone || !g.on.length || g.on.some((h) => !h.gone)) continue; const d = box(g).min.y - Math.min(...g.on.map((h) => box(h).min.y)); g.on = [...new Set(g.on.flatMap((h) => h.on))].filter((h) => h !== g); if (d > 0.004) { g.m.elements[13] -= d; g.y -= d; g.box.translate(new THREE.Vector3(0, -d, 0)); this.raise(g, 0); } again = true; } }
+  }
   _in(A) { this.active = A; this.colliders = A.colliders; if (this.game.peds) this.game.peds.indoorColliders = A.colliders; const t = A.title; if (t && this._said !== t) { this._said = t; this.game.ui?.toast?.(t, '', 1.6); } }
   _out() { this.active = null; this.colliders = []; if (this.game.peds) this.game.peds.indoorColliders = null; if (this.game.env) this.game.env.indoorLamp = 0; this.game.rm.post?.ao?.indoor?.(false); }
   _shut() { this.making = null; const A = this.ready; if (!A) return; if (this.active === A) this._out(); this.ready = null; openTo(0); this._put(A); this._view = null; }

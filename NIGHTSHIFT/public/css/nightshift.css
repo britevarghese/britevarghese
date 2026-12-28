@@ -49,6 +49,8 @@ button { font-family: var(--font); }
 
 /* ------------------------------------------------ toasts */
 #app:has(.story-meter:not(.hidden)) #toasts, #app:has(.job-meter:not(.hidden)) #toasts { top: 12.4rem; }   /* (under the meter, not on it) */
+@media (max-width: 1100px), (max-height: 560px) { #toasts { max-width: 20vw; font-size: 0.86em; } .center-msg { font-size: 2.6rem !important; top: 27%; } .center-msg.small { font-size: 1.7rem !important; } .center-msg .sub { font-size: 1rem !important; } .story-obj { width: min(760px, 56vw) !important; } }
+@media (max-height: 460px) { .center-msg { top: 13%; } }
 #toasts { position: absolute; top: 7.4rem; right: 1.6rem; display: flex; flex-direction: column; gap: 0.5rem; align-items: flex-end; z-index: 30; }
 .toast { max-width: min(25rem, 40vw); text-align: right; line-height: 1.35; background: var(--panel); border-right: 0.2rem solid var(--accent2); padding: 0.55rem 1rem; font-size: 0.95rem; letter-spacing: 0.08em; animation: toastIn 0.3s ease-out; backdrop-filter: blur(6px); }
 .toast.err { border-color: var(--accent); color: #ffd0d6; }
@@ -131,9 +133,9 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .cash { font-size: 1.5rem; font-weight: 800; color: var(--ok); font-variant-numeric: tabular-nums; }
 .rep { font-size: 0.8rem; color: var(--dim); letter-spacing: 0.2em; }
 
-.center-msg { position: absolute; top: 34%; left: 0; right: 0; text-align: center; font-size: 5rem; font-weight: 900; font-style: italic; letter-spacing: 0.15em; text-shadow: 0 0 2rem rgba(0,0,0,0.8); pointer-events: none; }
+.center-msg { position: absolute; top: 34%; left: 21%; right: 21%; text-align: center; font-size: 5rem; font-weight: 900; font-style: italic; letter-spacing: 0.15em; text-shadow: 0 0 2rem rgba(0,0,0,0.8); pointer-events: none; }
 .center-msg.small { font-size: 2rem; letter-spacing: 0.3em; }
-.center-msg .sub { display: block; max-width: 92vw; margin-left: auto; margin-right: auto; font-size: 1.1rem; line-height: 1.5; letter-spacing: 0.16em; color: var(--text); margin-top: 0.6rem; font-weight: 600; font-style: normal; }
+.center-msg .sub { display: block; max-width: 58vw; margin-left: auto; margin-right: auto; font-size: 1.1rem; line-height: 1.5; letter-spacing: 0.16em; color: var(--text); margin-top: 0.6rem; font-weight: 600; font-style: normal; }
 .pop { animation: pop 0.35s ease-out; }
 @keyframes pop { from { transform: scale(1.6); opacity: 0; } }
 
@@ -144,7 +146,9 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .pursuit .fill.bust { background: var(--accent); right: 0; left: auto; }
 .pursuit .info { font-size: 0.75rem; color: var(--dim); letter-spacing: 0.15em; margin-top: 0.35rem; }
 
-.prompt { position: absolute; bottom: 22%; left: 50%; transform: translateX(-50%); background: var(--panel); padding: 0.8rem 1.4rem; border-left: 0.2rem solid var(--gold); letter-spacing: 0.1em; text-align: center; }
+body:has(.story-ui.cine) .gun-hud { display: none !important; }
+#app { --pb: max(22vh, 12.6rem); }   /* (what to press: always clear above what to do) */
+.prompt { position: absolute; bottom: var(--pb); left: 50%; transform: translateX(-50%); background: var(--panel); padding: 0.8rem 1.4rem; border-left: 0.2rem solid var(--gold); letter-spacing: 0.1em; text-align: center; }
 .prompt b { color: var(--gold); }
 .talk-prompt { position: absolute; bottom: calc(22% + 3.9rem); left: 50%; transform: translateX(-50%); background: var(--panel); padding: 0.45rem 1rem; font-size: 0.92rem; letter-spacing: 0.06em; white-space: nowrap; }
 .talk-prompt b { color: var(--gold); }

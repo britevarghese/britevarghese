@@ -367,7 +367,7 @@ export class KeralaPolice {
     if (!cop) return;
     cop.group.position.set(from[0], W.footY(from[0], from[1]), from[1]);
     this.jam = { x: cx, z: cz, spot, from, cop, phase: 'walkIn', t: 0, turn: 0, clear: 0, ref: best.yaw, cars: new Set() };
-    if (Math.hypot(cx - focus.x, cz - focus.z) < 150) g.hud.message('Traffic police', 'an officer is coming to clear the jam', 2.5);
+    if (Math.hypot(cx - focus.x, cz - focus.z) < 150 && !g.interiors?.active && !g.story?.active?.script) g.hud.message('Traffic police', 'an officer is coming to clear the jam', 2.5);
   }
 
   _runJam(dt, focus) {
@@ -386,7 +386,7 @@ export class KeralaPolice {
     if (J.t > (J.t < 25 && near.some((c) => c.jamGo && c.v > 0.6) ? 25 : 10)) { J.t = 0; J.turn ^= 1; }
     // (the player's own car standing in the middle of it: told so)
     { const P = g.player?.state, still = P && Math.hypot(P.vx, P.vz) < 0.5 && Math.hypot(P.x - J.x, P.z - J.z) < 22 && g.world.onCarriageway?.(P.x, P.z, -0.3); J.yours = still ? (J.yours || 0) + dt : 0;
-      if (J.yours > 4 && !(J.told > 0)) { J.told = 25; const f = g.focusState; if (Math.hypot(f.x - J.x, f.z - J.z) < 45) { const T = g.peds?.manners?.talk, L = T?.ml ? T.call(g.onFoot.active ? 'whose' : 'move') : { text: g.onFoot.active ? 'Whose car is this? It has to be moved!' : 'You there! Move that car!' }; g.voice?.say([[L.text, L.small ? L.text : null, L.small || L.text]], { id: J, seed: 7, name: g.minds?.lang === 'en' ? 'Traffic police' : 'ട്രാഫിക് പോലീസ്', sex: 'm', age: 50, how: 2, at: () => ({ x: J.x, y: (J.y ?? f.y ?? 0) + 1.6, z: J.z }) }); } }
+      if (J.yours > 4 && !(J.told > 0) && !g.interiors?.active) {   /* (not through the wall to whoever is inside) */ J.told = 25; const f = g.focusState; if (Math.hypot(f.x - J.x, f.z - J.z) < 45) { const T = g.peds?.manners?.talk, L = T?.ml ? T.call(g.onFoot.active ? 'whose' : 'move') : { text: g.onFoot.active ? 'Whose car is this? It has to be moved!' : 'You there! Move that car!' }; g.voice?.say([[L.text, L.small ? L.text : null, L.small || L.text]], { id: J, seed: 7, name: g.minds?.lang === 'en' ? 'Traffic police' : 'ട്രാഫിക് പോലീസ്', sex: 'm', age: 50, how: 2, at: () => ({ x: J.x, y: (J.y ?? f.y ?? 0) + 1.6, z: J.z }) }); } }
       if (J.told > 0) J.told -= dt; }
     let gx = 0, gz = 0, hx = 0, hz = 0, ng = 0, nh = 0;
     for (const c of near) {

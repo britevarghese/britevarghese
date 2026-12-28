@@ -153,6 +153,6 @@ table.keys { width: 100%; border-collapse: collapse; } .keys th, .keys td { padd
 .counter .menu-item small { color: #d9d2c0; opacity: 1; } .counter .menu-item:focus small, .counter .menu-item.sel small, .counter .menu-item.focus small { color: inherit; }
 
 /* (what's said, over the line that says what one can do) */
-#app:has(.prompt:not(.hidden)):not(:has(.story-ui.cine)) .spoken { bottom: calc(22vh + 6.6rem); } html.touch #app:has(.prompt:not(.hidden)):not(:has(.story-ui.cine)) .spoken { bottom: calc(34vh + 6.2rem); }
+#app:has(.prompt:not(.hidden)):not(:has(.story-ui.cine)) .spoken { bottom: calc(var(--pb) + 4.4rem); } html.touch #app:has(.prompt:not(.hidden)):not(:has(.story-ui.cine)) .spoken { bottom: calc(34vh + 6.2rem); }
 /* (a long list: closer together, and it scrolls rather than run off the top) */
 .counter.many { max-height: calc(100vh - 5rem); overflow-y: auto; scrollbar-width: thin; } .counter.many .menu-item { padding-top: 0.32rem; padding-bottom: 0.32rem; min-height: 0; font-size: 1.22rem; } .counter.many .menu-item small { font-size: 0.86rem; } .counter.many h1, .counter.many h2 { font-size: 1.9rem; margin: 0 0 0.3rem; }

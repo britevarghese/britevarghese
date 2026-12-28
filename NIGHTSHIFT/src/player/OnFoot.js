@@ -697,7 +697,10 @@ export class OnFoot {
     const F = this.footing, car = (x, z, yaw, w, l, ref) => { const q = F.cars.find((c) => c.ref === ref); if (q && !F.blocks(q, s.x, s.z, s.y)) return; push(x, z, Math.cos(yaw), Math.sin(yaw), w / 2, l / 2); };
     // (not indoors: what goes by in the street knocked one down through the wall of the house)
     const inside = !!g.interiors?.active;
-    if (inside) for (const q of g.interiors.active.bodies?.() || []) { const dx = s.x - q.x, dz = s.z - q.z, d = Math.hypot(dx, dz), r = q.r + RADIUS * 0.8; if (d < r && d > 1e-4) { s.x += dx / d * (r - d); s.z += dz / d * (r - d); } }
+    let hit = false; if (inside) for (const q of g.interiors.active.bodies?.() || []) { const dx = s.x - q.x, dz = s.z - q.z, d = Math.hypot(dx, dz), r = (q.r + RADIUS * 0.8) * (this._shove > 0.9 ? 0.45 : 1); if (d < r && d > 1e-4) { const by = r - d; q.give?.(-dx / d, -dz / d, Math.min(by, 0.03)); s.x += dx / d * by; s.z += dz / d * by; hit = true; } }
+// people are as solid as oneself: shoulder to shoulder, not one in the other (a shopkeeper, or anybody standing, could be walked straight through)
+    for (const q of g.peds?.peds || []) { const dx = s.x - q.x, dz = s.z - q.z; if (dx > 0.5 || dx < -0.5 || dz > 0.5 || dz < -0.5 || q.down || q.dead || q.gone || Math.abs((q.y ?? s.y) - s.y) > 1.2) continue; const d = Math.hypot(dx, dz), r = this._shove > 0.9 ? 0.2 : 0.42; if (d >= r) continue; hit = true; const a = d > 1e-3 ? dx / d : Math.sin(s.yaw + 2), b = d > 1e-3 ? dz / d : Math.cos(s.yaw + 2); s.x += a * (r - d); s.z += b * (r - d); }
+    this._shove = hit ? Math.min(1.6, (this._shove || 0) + 1 / 40) : Math.max(0, (this._shove || 0) - 1 / 90);   // (kept at it: they lean out of the way, and one gets by. Nobody can shut a way for good)
     for (const v of inside ? [] : [g.player, ...this.parked, ...(g.police?.vehicles() || []), ...(g.races?.vehicles() || []), ...(g.rivals?.vehicles() || []), ...(g.net?.proxies() || [])]) {
       if (!v || v.gone) continue; const vs = v.state; if (!(Math.abs(vs.x - s.x) < 8 && Math.abs(vs.z - s.z) < 8)) continue;
       car(vs.x, vs.z, vs.yaw, v.p.width || 1.9, v.p.length || 4.5, v);

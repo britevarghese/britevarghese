@@ -639,7 +639,7 @@ export class Story {
     const g = this.game;
     const f = g.focusState, gv = cs.gv, cam = g.camera;
     const dx = gv.x - f.x, dz = gv.z - f.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;
-    gv.body.group.rotation.y = Math.atan2(-ux, -uz);
+    if (gv.body?.group) gv.body.group.rotation.y = Math.atan2(-ux, -uz);   // (their figure can be put away while they talk: far off, on the phone. It stopped the whole scene)
     const speaker = cs.lines[cs.i][0];
     const drift = cs.t * 0.08;
     if (cs.i % 2 === 0) {

@@ -1301,7 +1301,7 @@ export class Game {
     // audio
     this._audio(dt, mode);
     // render
-    { const E = Human.eye, p = this.camera.position; E.x = p.x; E.y = p.y; E.z = p.z; E.zoom = Math.max(1, 0.58 / Math.tan(this.camera.fov * Math.PI / 360)); }
+    { const E = Human.eye, p = this.camera.position; E.x = p.x; E.y = p.y; E.z = p.z; E.zoom = Math.max(1, 0.58 / Math.tan(this.camera.fov * Math.PI / 360)); E.near = mode === 'drive' && !this.story?.cs && !this.story?.active?.script?.cinema?.active && !this.talk?.open_; E.me = this.onFoot?.human; }
     SKIN_ORIGIN.copy(this.camera.position); // skinned characters are skinned about the camera (float precision)
     this.world.lights.flushReflections(this.camera);
     this.rm.fx = this.fx2;

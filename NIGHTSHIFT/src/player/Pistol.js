@@ -44,7 +44,7 @@ export class Pistol {
     const dot = document.createElement('div'); dot.style.cssText = 'position:absolute;left:50%;top:50%;width:3px;height:3px;margin:-1.5px 0 0 -1.5px;background:#fff;border-radius:50%';
     this.cross.appendChild(dot); hud.appendChild(this.cross);
     this.ammo = document.createElement('div');
-    this.ammo.style.cssText = 'position:fixed;right:24px;bottom:150px;font:600 20px/1 system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none;display:none;z-index:5;letter-spacing:1px';
+    this.ammo.className = this.cross.className = 'gun-hud'; this.ammo.style.cssText = 'position:fixed;right:1.7rem;bottom:max(15vh,6rem);font:600 1.3rem/1 system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none;display:none;z-index:5;letter-spacing:1px';
     hud.appendChild(this.ammo);
   }
 
