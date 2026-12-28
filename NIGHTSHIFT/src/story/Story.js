@@ -807,6 +807,12 @@ export class Story {
         spot = { x: a[0] + Math.cos(yaw) * oL, z: a[1] - Math.sin(yaw) * oL, yaw };
         s.countdown = 3.5; void p;
       } else {
+        // (whoever's to be followed, met where one has just been sent to: some way on along his road, not on top of one's own car - the two jammed together, and he'd seen one before he had moved)
+        if (st.type === 'tail' || st.type === 'ram') {
+          const f = g.focusState, far = 62; let i = 0, d = 0, at = null;
+          while (i < route.length - 2 && d < 260 && !at) { const p = route[i], q = route[i + 1], e = Math.hypot(q[0] - p[0], q[1] - p[1]); for (let k = 0; k < e && !at; k += 5) { const x = p[0] + (q[0] - p[0]) * k / e, z = p[1] + (q[1] - p[1]) * k / e; if (Math.hypot(x - f.x, z - f.z) > far) at = [x, z]; } d += e; if (!at) i++; }
+          if (at && (i || at[0] !== route[0][0])) route.splice(0, i + 1, at); for (const c of [...(g.traffic?.cars || [])]) if (Math.hypot(c.x - route[0][0], c.z - route[0][1]) < 9 && !c.keep) g.traffic.remove(c);
+        }
         const a = route[0], b = route[1] || route[0];
         spot = { x: a[0], z: a[1], yaw: Math.atan2(b[0] - a[0], b[1] - a[1]) };
       }
@@ -1049,11 +1055,13 @@ export class Story {
         const atEnd = Math.hypot(v.state.x - s.end[0], v.state.z - s.end[1]) < 18 && ai.idx >= ai.route.length - 3;
         if (st.type !== 'race' && !s.moving) { /* waiting */ }
         else if (st.type === 'tail') {
-          const close = d < 16, far = d > 170;
+          // (too close counts once one has been further off, or had a quarter of a minute to drop back: he set off right beside whoever came to wait for him, and had seen them five seconds later)
+          s.movT = (s.movT || 0) + dt; if (d > 28 || s.movT > 15) s.apart = true;
+          const close = d < 16 && s.apart, far = d > 170;
           s.close = close ? (s.close || 0) + dt : Math.max(0, (s.close || 0) - dt);
           s.far = far ? (s.far || 0) + dt : 0;
           this._meter(close ? 'TOO CLOSE' : far ? 'LOSING HIM' : `DISTANCE ${Math.round(d)} m`, 1 - clamp((d - 16) / 154, 0, 1), close || d > 130);
-          if (s.close > 2.5) { this.fail('The courier spotted you.'); return; }
+          if (s.close > 4) { this.fail('The courier spotted you.'); return; }
           if (s.far > 5) { this.fail('You lost the van.'); return; }
           if (atEnd) { this._next(); return; }
         } else if (st.type === 'escort') {

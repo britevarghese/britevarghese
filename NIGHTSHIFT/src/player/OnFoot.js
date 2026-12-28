@@ -938,9 +938,17 @@ export class OnFoot {
     for (let i = this.parked.length - 1; i >= 0; i--) {
       const v = this.parked[i];
       if (!v.keep && Math.hypot(v.state.x - f.x, v.state.z - f.z) > 450) { v.dispose(); this.parked.splice(i, 1); continue; }
-      v.update(dt);
+      v.update(dt); this._pushedAside(v, dt, f);
       v.sync(dt, camPos, env);
     }
+  }
+
+  // a car left standing in the road, its driver gone off in another: people push it to the side, as soon as nobody sees it. (Left where one had
+  // got out for the pickup at Nedumpoil it shut one lane of the junction, and the town stood for five minutes, oneself in the middle of it)
+  _pushedAside(v, dt, f) {
+    const g = this.game, W = g.world, s = v.state; if (!W.kerala || this.active || v === g.player || (v.asideT = (v.asideT || 0) + dt) < 8) return; v.asideT = 6.5; if (Math.hypot(s.vx, s.vz) > 0.3 || !W.onCarriageway?.(s.x, s.z, 0.2)) return;
+    const C = g.camera.position, d = Math.hypot(s.x - C.x, s.z - C.z), q = g.police?._postSpot?.({ x: s.x, z: s.z }, 0), F = g.traffic; if (!q || Math.hypot(q.x - s.x, q.z - s.z) > 70 || Math.hypot(q.x - f.x, q.z - f.z) < 14) return;
+    const seen = (x, z) => F?._inView?.({ x, z, y: s.y }); if (d < 30 || (d < 160 && (seen(s.x, s.z) || seen(q.x, q.z)))) return; v.place(q.x, q.z, q.yaw);
   }
 
   clearParked() { for (const v of this.parked) v.dispose(); this.parked.length = 0; }
