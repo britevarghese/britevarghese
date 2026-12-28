@@ -5,7 +5,8 @@
 // thousand doors were drawn for the thirty to be seen.
 import * as THREE from 'three';
 
-export const NEAR = { ac: 170, pipe: 130, balc: 330, post: 260, gate: 230, gate2: 230, awning: 260, sign0: 200, sign1: 200, sign2: 200, sign3: 200, sign4: 200, sign5: 200, sign6: 200, sign7: 200, crate: 110, chair: 110, scooter: 60, door: 240, slab: 330, flat: 330, tiled: 330 };
+export const NEAR = { ac: 170, pipe: 130, balc: 330, post: 260, stones: 45, gate: 230, gate2: 230, awning: 260, sign0: 200, sign1: 200, sign2: 200, sign3: 200, sign4: 200, sign5: 200, sign6: 200, sign7: 200, crate: 110, chair: 110, scooter: 60, door: 240, slab: 330, flat: 330, tiled: 330 };
+const LIKE = { stones: 'post' };   // (what stands wherever another kind does: its finer parts, from close by)
 const STEP = 12;   // metres the camera goes before they're picked out again
 
 export class NearProps {
@@ -38,13 +39,13 @@ export class NearProps {
     this.sig = sig; this.x = p.x; this.z = p.z;
     const ox = Math.round(p.x), oz = Math.round(p.z);
     for (const [k, K] of this.kinds) {
-      const R = NEAR[k] || 200, R2 = R * R; let n = 0;
+      const R = NEAR[k] || 200, R2 = R * R, like = LIKE[k] || k; let n = 0;
       for (let pass = 0; pass < 2; pass++) {
         // (counted, then written: a mesh too small for them is made again)
         if (pass) { if (!n) { if (K.im) K.im.visible = false; break; } if (n > K.cap) this._mesh(k, K, n); n = 0; }
         const M = pass && K.im.instanceMatrix.array, C = pass && K.im.instanceColor.array;
         for (const t of tiles) {
-          const L = t.near?.[k]; if (!L) continue;
+          const L = t.near?.[like]; if (!L) continue;
           const dx = -t.E0 - ox, dz = t.N0 - oz;
           for (let c = 0; c < 16; c++) {
             const A = L[c]; if (!A) continue;

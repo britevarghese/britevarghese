@@ -170,7 +170,7 @@ export class Effects {
   }
 
   // the height of the ground, for whatever rises from it, falls on it or bounces off it
-  setGround(f) { this.ground = this.sparks.ground = this.splash.ground = this.bits.ground = f; }
+  setGround(f) { this.ground = this.sparks.ground = this.splash.ground = this.bits.ground = f; for (const P of [this.smoke, this.dust, this.dark, this.steam, this.mist]) if (P) P.ground = f; }
 
   // manholes that vent steam (city atmosphere); picked once from the planner's props
   setSteamSources(list) { this.steamSources = list; this._steamT = 0; }

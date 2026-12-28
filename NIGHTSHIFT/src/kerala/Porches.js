@@ -50,10 +50,13 @@ export function porchGeometries(kit) {
   k = kit();
   // (plastered, faced with split stone to breast height, a granite cap, a lantern on it)
   for (const x of [0]) {   /* (one pillar: a gate for a car stands wider than one for people) */
-    box(x, 0.88, 0, 0.42, 1.75, 0.42, 0xf2efe8); let q = 5; const R = () => ((q = (q * 16807) % 2147483647) / 2147483647); for (let i = 0; i < 12; i++) { const y = 0.05 + i * 0.105, a = -0.225 + 0.18 + R() * 0.12; for (const [u, v] of [[-0.225, a], [a, 0.225]]) for (const s of [-1, 1]) { const c = [0x8d7a62, 0xa3917a, 0x6f675c, 0xb3a48c][Math.floor(R() * 4)], w = v - u - 0.012, d = 0.012 + R() * 0.02; box(x + (u + v) / 2, y + 0.05, s * (0.21 + d / 2), w, 0.094, d, c); box(x + s * (0.21 + d / 2), y + 0.05, (u + v) / 2, d, 0.094, w, c); } }
+    box(x, 0.88, 0, 0.42, 1.75, 0.42, 0xf2efe8); box(x, 0.645, 0, 0.43, 1.26, 0.43, 0x8f7e68);
     box(x, 1.785, 0, 0.54, 0.07, 0.54, 0x3c3b3a); box(x, 1.84, 0, 0.16, 0.04, 0.16, 0x1c1c1c); box(x, 1.96, 0, 0.13, 0.2, 0.13, 0xffe2a8); for (const s of [-1, 1]) for (const t of [-1, 1]) box(x + s * 0.075, 1.96, t * 0.075, 0.018, 0.22, 0.018, 0x1c1c1c); box(x, 2.09, 0, 0.2, 0.03, 0.2, 0x1c1c1c); box(x, 2.125, 0, 0.1, 0.04, 0.1, 0x1c1c1c);
   }
   const post = k.done();
+  // (the stones one by one: only near by. 1,200 triangles a pillar, and a village street has 300 in reach)
+  k = kit(); { const x = 0; let q = 5; const R = () => ((q = (q * 16807) % 2147483647) / 2147483647); for (let i = 0; i < 12; i++) { const y = 0.05 + i * 0.105, a = -0.225 + 0.18 + R() * 0.12; for (const [u, v] of [[-0.225, a], [a, 0.225]]) for (const s of [-1, 1]) { const c = [0x8d7a62, 0xa3917a, 0x6f675c, 0xb3a48c][Math.floor(R() * 4)], w = v - u - 0.012, d = 0.012 + R() * 0.02; box(x + (u + v) / 2, y + 0.05, s * (0.21 + d / 2), w, 0.094, d, c); box(x + s * (0.21 + d / 2), y + 0.05, (u + v) / 2, d, 0.094, w, c); } } }
+  const stones = k.done();
   const frame = () => { k = kit(); for (const y of [0.16, 1.08, 1.4]) box(0.64, y, 0, 1.26, 0.05, 0.045, 0xffffff); for (const x of [0.03, 1.25]) box(x, 0.78, 0, 0.05, 1.29, 0.05, 0xffffff); box(1.16, 0.98, 0.04, 0.1, 0.04, 0.06, 0x8a8a8a); };
   frame(); for (let i = 1; i < 9; i++) box(0.03 + i * 0.1355, 0.78, 0, 0.022, 1.25, 0.022, 0xf0f0f0);
   for (let i = 0; i < 5; i++) k.add(new THREE.TorusGeometry(0.1, 0.014, 4, 8).translate(0.15 + i * 0.245, 1.24, 0), 0xf0f0f0);
@@ -62,7 +65,7 @@ export function porchGeometries(kit) {
   k = kit(); for (const y of [0.14, 1.1, 1.42]) box(0.64, y, 0, 1.26, 0.05, 0.05, 0x30302e); for (const x of [0.03, 1.25]) box(x, 0.78, 0, 0.055, 1.33, 0.055, 0x30302e); for (let i = 0; i < 7; i++) box(0.64, 0.24 + i * 0.13, 0, 1.17, 0.108, 0.03, [0xffffff, 0xe6e2dc, 0xf4f0ea][i % 3]);
   for (let i = 0; i < 6; i++) k.add(new THREE.TorusGeometry(0.075, 0.012, 4, 9).translate(0.15 + i * 0.196, 1.26, 0), 0x30302e); for (let i = 0; i < 7; i++) box(0.052 + i * 0.196, 1.26, 0, 0.016, 0.28, 0.016, 0x30302e); box(1.16, 0.98, 0.04, 0.1, 0.04, 0.06, 0x8a8a8a);
   const gate2 = k.done();
-  return { door, slab, flat, tiled, post, gate, gate2 };
+  return { door, slab, flat, tiled, post, stones, gate, gate2 };
 }
 
 const put = (F, e, n, y, ue, un, sx, sy, sz, c, k = 1) => {

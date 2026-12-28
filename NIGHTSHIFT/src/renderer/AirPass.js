@@ -141,7 +141,8 @@ export class ShutterPass extends Pass {
   setSize(w, h) { this.rt.setSize(Math.max(2, Math.round(w * this.scale)), Math.max(2, Math.round(h * this.scale))); this.drawn.uniforms.uPx.value.set(1 / w, 1 / h); }
   // boxes: 12 numbers each: x, y, z (its middle, on the ground), height, sin, cos (its heading), half width, half length, vx, vy, vz, turning (rad/s)
   render(renderer, writeBuffer, readBuffer) {
-    const cam = this.camera, U = this.speed.uniforms, e = cam.matrixWorld.elements, R = _r.copy(cam.matrixWorldInverse).setPosition(0, 0, 0), now = _p.multiplyMatrices(cam.projectionMatrix, R), dt = this.dt, W = this.was; let on = !!W && dt > 1e-4 && dt < 0.2 && !!this.depth;
+    const cam = this.camera, U = this.speed.uniforms, e = cam.matrixWorld.elements, R = _r.copy(cam.matrixWorldInverse).setPosition(0, 0, 0), now = _p.multiplyMatrices(cam.projectionMatrix, R), dt = this.dt, W = this.was; let on = !!W && dt > 1e-4 && dt < 0.2 && !!this.depth && !(this.went > 1); this.went = 0;   // (went: how many steps of the game since the last picture: more than one, and it isn't the picture before)
+   
     if (on) { U.uMoved.value.set(e[12] - W.x, e[13] - W.y, e[14] - W.z); if (U.uMoved.value.length() > 90 * dt + 1.5) on = false; }   // (a cut: nothing moved)
     if (on) {
       U.tDepth.value = this.depth; U.uFull.value.set(this.depth.image.width, this.depth.image.height); U.uProjInv.value.copy(cam.projectionMatrixInverse); U.uToWorld.value.setFromMatrix4(cam.matrixWorld); U.uPrev.value.copy(W.m); U.uDt.value = dt; U.uK.value = Math.min(1.6, 1 / 70 / dt); const B = this.boxes, n = B ? B.n : 0;
