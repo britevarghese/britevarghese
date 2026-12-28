@@ -229,6 +229,9 @@ function layOut(I, S, eye, roofAt, spec) {
   };
   const zD1 = Math.min(zR + 0.07, Math.max(I.sideZ[1] + 0.04, zR - 0.03)), zD0 = I.sideZ[0] + 0.03; door(zD0, zD1, true); if (I.rearDoor) door(I.rearDoor[0], I.rearDoor[1], false);
   else if (I.rear != null && zD0 - zBack > 0.3) for (const s of [1, -1]) { T.push(DR.low, skin((u, v) => [s * (xD - 0.012), floor + (yB - floor) * v, zD0 - 0.03 + ((I.panelTo ?? zBack) - zD0 + 0.03) * u], 10, 8)); T.add(DR.arm || L.seat.B, rbox(0.05, 0.04, 0.3, 0.016), [s * (xD - 0.035), floor + (yB - floor) * 0.62, I.rear + 0.05]); }
+  // (its front corners from outside, where a wheel arch is open to them: painted steel. The door's panel and the one beside the pedals are each a single sheet, and a light
+  // cabin's stood in the arch as a beige square)
+  for (const s of [1, -1]) T.push(BLACK, skin((u, v) => { const z = zFire + (zR - 0.28 - zFire) * u, x = Math.min(Math.max(wideAt(z), z < zD1 + 0.02 ? xD : 0) + 0.04, (I.doorX ?? 9) - 0.012, (I.skinX ?? 9) - 0.012), top = z > zR ? Math.max(yB, yTop - 0.06) : yB - 0.01; return [s * x, floor + (top - floor) * v, z]; }, 28, 4));
 
   // ---- the seats: a cushion and a back, their bolsters, seams, headrests; the belts beside them
   // (a man's eyes are 75 cm over the cushion he sits on: lower than that under the roof, he sat in it to his waist)

@@ -77,7 +77,10 @@ float small(vec3 p, float z) {
   float far = clamp(0.10 + 0.026 * z, 0.14, 1.0), thick = 0.03 + 0.012 * z, j = ign(gl_FragCoord.xy), shut = 0.0; p += normalize(-p) * (0.003 + 0.0018 * z);
   for (int i = 0; i < STEPS; i++) {
     float t = (float(i) + j) / float(STEPS); vec3 q = p + uSunV * far * t * (0.35 + 0.65 * t); vec2 uv = q.xy / (-q.z) / uInvP * 0.5 + 0.5; if (q.z > -0.05 || uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) break;
-    float in0 = -q.z - depthAt(texture2D(tDepth, uv).r, uDepth); if (in0 > 0.001 + 0.0009 * z && in0 < thick) shut = max(shut, (1.0 - t * t) * mix(0.4, 1.0, smoothstep(1.3, 1.95, texture2D(tColor, uv).a)));   // (leaves and blades let light by)
+    float there = depthAt(texture2D(tDepth, uv).r, uDepth), in0 = -q.z - there; if (in0 <= 0.001 + 0.0009 * z || in0 >= thick) continue;
+    // (leaves and blades let light by: known by their alpha, and, where only a part of a pixel is one, by how thin it is: open to both sides a finger's breadth on)
+    float w = clamp(0.022 / (2.0 * uInvP.x * there * uTexel.x), 1.5, 8.0) * uTexel.x, by = min(depthAt(texture2D(tDepth, uv - vec2(w, 0.0)).r, uDepth), depthAt(texture2D(tDepth, uv + vec2(w, 0.0)).r, uDepth)) - there;
+    shut = max(shut, (1.0 - t * t) * mix(0.3, 1.0, smoothstep(1.3, 1.95, texture2D(tColor, uv).a)) * (1.0 - 0.85 * smoothstep(0.006 + 0.0012 * z, 0.03 + 0.003 * z, by)));
   }
   return 1.0 - shut;
 }
