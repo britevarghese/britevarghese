@@ -1666,11 +1666,13 @@ The user sent an AI-made rally reel that names one rendering technique after ano
 - **Houses** (`VillaKit.js`, `VillaPlans.js`, `VillaMaterial.js`, `Villas.js`, `VillaWorker.js`): four manners on real footprints, drawn up in a worker when one comes within 55 to 260 m by preset.
 - **Gates** are in line with the car porch and 3.6 m wide where there is one (`KeralaTile._compound`), else 2.6 m before the door. Where no car could get in the porch stands empty (`_wayOut`).
 - **A door the story sends one to** comes before any car standing by it: F before the bank took an Ertiga that was held up there, and there was no getting in.
+- **Memory**: a tile's houses wait as plain numbers (`packPlan`), the squares round doors are 8 m, what's on the graphics card isn't kept twice: 1.14 holds about 55 MB more than 1.13 round Kannur (it was up to 215 before that). `leaks.mjs` measures it; nothing new grows from lap to lap.
 - **After a crash** the other driver was gone from their seat a third of a second later: they were only drawn while their car's state was 'drive'.
 
 Open:
 - WebGPU has the light, the haze and the houses in simpler dress, but not the dirt, the new ground, the tracks, the beams or the mirrors.
 - Low and Very Low have no shadows, no beams, no mirrors but the sky's in wet tar.
+- WebGPU: in some starts the grass, or the far trees, or a car just come into sight are black or a tangle in the first pictures; which, is chance. Seen with the software adapter in 1.13 (3 of 5 starts) as in 1.14 (1 to 2 of 5). Not the haze, not the glow (tried without either).
 - Number plates stay clean on a muddy car (one picture for all of them).
 - Houses with crooked outlines, terraces and blocks of flats keep the old look (roughly one house in twenty by the map's data in Kannur's outskirts, more in the old towns); from beyond their reach all are plain walls and a roof.
 - A car parked in a car porch stands level on a sloping yard.
