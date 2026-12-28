@@ -43,6 +43,15 @@ export function planOf(tile, B) {
   const P = Q.P, T = 0.29, ns = P ? Math.round(P.sl / T) : 0, porch = P ? { hw: P.hw, d: P.d, sw: P.sw, ns, rise: P.rise || 0.16, floor: true } : { hw: 0.85, d: 0.45, sw: 0.8, ns: 0, rise: 0.16, floor: false }, C = H.car, Y = H.yard || { a: -1.4, b: 1.4, z1: 3 };
   return { style: H.style, seed: H.seed, floors: B.floors, wall: H.wall, age: H.age, w, z, pts, front: Q.i, base: Math.min(...B.hs) - B.g0, roof: true, ov, balcony: B.floors > 1 && porch.d >= 1.2 && porch.hw > 1.25, porch, car: C ? { a: C.a, b: C.b, side: C.side, z: C.z, y0: C.y0 } : null, yard: Y.z1 > porch.d + 0.6 ? { a: Y.a, b: Y.b, z0: Math.max(0.2, porch.d - 0.02), z1: Y.z1 } : null };
 }
+// The plans of a tile's houses, as numbers in one list: they wait there till one is drawn. (As objects they were 29 MB round a town, for the few dozen in sight.) A house's record in the tile: `V` is its plan, unrolled
+const STYLES = ['trad', 'modern', 'gulf', 'malabar'];
+export function packPlan(V, L) {
+  const o = L.length, p = V.porch, C = V.car, Y = V.yard; L.push(STYLES.indexOf(V.style), V.seed & 0xffff, V.seed >>> 16, V.floors, V.wall, V.age, ...V.w, ...V.z, V.front, V.base, ...V.ov, +V.balcony, p.hw, p.d, p.sw, p.ns, p.rise, +p.floor, +!!C, C?.a || 0, C?.b || 0, C?.side || 0, C?.z || 0, C?.y0 || 0, +!!Y, Y?.a || 0, Y?.b || 0, Y?.z0 || 0, Y?.z1 || 0, V.pts.length); for (const q of V.pts) L.push(q[0], q[1]); return o;
+}
+export function unpackPlan(A, o) {
+  const g = () => A[o++], V = { style: STYLES[g()], seed: (g() | g() << 16) >>> 0, floors: g(), wall: g(), age: g(), w: [g(), g()], z: [g(), g()], front: g(), base: g(), roof: true, ov: [g(), g(), g(), g()], balcony: !!g(), porch: { hw: g(), d: g(), sw: g(), ns: g(), rise: g(), floor: !!g() } }, c = g(), C = { a: g(), b: g(), side: g(), z: g(), y0: g() }, y = g(), Y = { a: g(), b: g(), z0: g(), z1: g() }, n = g(); V.car = c ? C : null; V.yard = y ? Y : null; V.pts = Array.from({ length: n }, () => [g(), g()]); return V;
+}
+export class Home { constructor(o) { Object.assign(this, o); this._V = null; } get V() { return this._V ||= unpackPlan(this.tile.plans, this.o); } }
 // the ground round it, every two metres, from its own floor
 function gridOf(v) {
   const V = v.V, Q = v.at, t = v.tile, Y = V.yard || { a: -2, b: 2, z1: 2 }, x0 = Math.min(V.w[0], Y.a) - 1.6, x1 = Math.max(V.w[1], Y.b) + 1.6, z0 = -0.6, z1 = Math.max(Y.z1, V.z[1] + 1.5) + 0.8, nx = Math.max(2, Math.ceil((x1 - x0) / 2) + 1), nz = Math.max(2, Math.ceil((z1 - z0) / 2) + 1), dx = (x1 - x0) / (nx - 1), dz = (z1 - z0) / (nz - 1), h = new Float32Array(nx * nz);
@@ -73,7 +82,7 @@ export class Villas {
   }
   // the plain door, floor and steps the tile has there, away while the real ones stand
   _plain(v, on) { let any = false; for (const [k, sq, o] of v.plain || []) { const A = v.tile.near?.[k]?.[sq]; if (!A) continue; any = true; if (on) { if (v.saved?.has(k + sq + '_' + o)) A.set(v.saved.get(k + sq + '_' + o), o); } else { (v.saved ||= new Map()).set(k + sq + '_' + o, A.slice(o, o + 9)); A.fill(0, o, o + 9); } } v.hid = !on && (any || !v.plain?.length); if (any) this.world.nearProps?.again(); }
-  _drop(k, v) { this.here.delete(k); if (v.mesh) { v.mesh.removeFromParent(); v.mesh.geometry.dispose(); v.mesh = null; } if (!v.off && v.tile.group) this._plain(v, true); v.saved = null; }
+  _drop(k, v) { this.here.delete(k); if (v.mesh) { v.mesh.removeFromParent(); v.mesh.geometry.dispose(); v.mesh = null; } if (!v.off && v.tile.group) this._plain(v, true); v.saved = null; v._V = null; }
   /** a house whose front the story has given another shape: plain again */
   away(c) { for (const t of this.world.tiles.values()) for (const v of t.villas || []) if (v.box === c) { v.off = true; if (v.mesh) this._drop(v, v); return true; } return false; }
 }

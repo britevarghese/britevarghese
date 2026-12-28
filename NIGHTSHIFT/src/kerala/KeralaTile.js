@@ -14,7 +14,7 @@ import { placesOf, addEntrance } from './Places.js';
 import { opens } from '../world/Doorway.js';
 import { addShops, ONE, TWO } from './ShopSigns.js';
 import { addPorch, addGate, inPorch, layPorch } from './Porches.js';
-import { homeOf, farRoof, planOf } from './Villas.js';
+import { homeOf, farRoof, planOf, packPlan, Home } from './Villas.js';
 import * as THREE from 'three';
 import { mergeFast as mergeGeometries } from '../core/MergeFast.js';   // (three's, with a fast path: see there)
 
@@ -4238,8 +4238,8 @@ export class KeralaTile {
     for (const B of placed) addEntrance(this, B, C, B.cols, TILE);
     for (const B of plots) { if (this._due()) { yield 'tile:buildings+main'; this._ys = performance.now(); } this._compound(D, B, rnd); }
     // (the homes' plans, now that it's known where their doors and gates are)
-    this.villas = []; for (const B of homes) { if (this._due()) { yield 'tile:buildings+homes'; this._ys = performance.now(); } const Q = B.porch; if (!Q) continue; const V = planOf(this, B), x = -(this.E0 + Q.e), z = this.N0 + Q.n; this.villas.push({ tile: this, V, at: { e: Q.e, n: Q.n, ue: Q.ue, un: Q.un, y: B.g0 }, ox: x, oz: z, x: x + Q.un * 4, z: z + Q.ue * 4, r: Math.max(V.w[1] - V.w[0], V.z[1] - V.z[0]) / 2, box: B.box, plain: Q.plain }); if (B.home.parked && !this._wayOut(B)) { const c = B.home.parked.col; if (c) { c.h = -1e9; c.hx = c.hz = 0; } B.home.parked = null; } if (B.home.parked) { const K = B.home.parked, [e, n] = [Q.e + Q.un * K.z + Q.ue * K.s, Q.n - Q.ue * K.z + Q.un * K.s], out = Math.atan2(-Q.un, -Q.ue); (this.parkedCars ||= []).push({ col: K.col, type: K.type, color: K.color, x: -(this.E0 + e), z: this.N0 + n, rot: K.back ? out : out + Math.PI, out, way: B.home.gate || 0 }); } }
-    this._wayM = null;
+    this.villas = []; const plans = []; for (const B of homes) { if (this._due()) { yield 'tile:buildings+homes'; this._ys = performance.now(); } const Q = B.porch; if (!Q) continue; const V = planOf(this, B), x = -(this.E0 + Q.e), z = this.N0 + Q.n; this.villas.push(new Home({ tile: this, o: packPlan(V, plans), at: { e: Q.e, n: Q.n, ue: Q.ue, un: Q.un, y: B.g0 }, ox: x, oz: z, x: x + Q.un * 4, z: z + Q.ue * 4, r: Math.max(V.w[1] - V.w[0], V.z[1] - V.z[0]) / 2, box: B.box, plain: Q.plain })); if (B.home.parked && !this._wayOut(B)) { const c = B.home.parked.col; if (c) { c.h = -1e9; c.hx = c.hz = 0; } B.home.parked = null; } if (B.home.parked) { const K = B.home.parked, [e, n] = [Q.e + Q.un * K.z + Q.ue * K.s, Q.n - Q.ue * K.z + Q.un * K.s], out = Math.atan2(-Q.un, -Q.ue); (this.parkedCars ||= []).push({ col: K.col, type: K.type, color: K.color, x: -(this.E0 + e), z: this.N0 + n, rot: K.back ? out : out + Math.PI, out, way: B.home.gate || 0 }); } }
+    this._wayM = null; this.plans = Float32Array.from(plans);
     yield 'tile:bmerge';
     const out = [];
     // (merged in batches of ~40k vertices, a pause between: one merge of a whole tile's walls of a kind took a tenth of

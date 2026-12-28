@@ -28,6 +28,7 @@ const ids = await p.evaluate(async () => {
   return SD.STORY.filter((m) => !m.prologue && !m.script && !m.job).map((m) => m.id);
 });
 const list = only ? ids.filter((id) => only.includes(id)) : ids;
+if (only?.some((id) => !ids.includes(id))) { console.log(`no such mission: ${only.filter((id) => !ids.includes(id)).join(', ')}\nthere are: ${ids.join(' ')}`); await b.close(); process.exit(1); }   // (left out without a word, two rounds went by with nine of twenty-one played)
 const results = [];
 for (const id of list) {
   const res = await p.evaluate(async ([id, limit, trace, choice]) => {

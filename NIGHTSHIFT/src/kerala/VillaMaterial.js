@@ -54,9 +54,12 @@ export function villaMaterial(fine = true, look = null) {
 }
 
 /** the arrays Kit.done() gives, as a mesh's geometry (in millimetres: the mesh is scaled by a thousandth). lamp: [x, y, z, how strong], the light by the door */
+function drop() { this.array = null; }
 // (floats: for the renderer that takes no whole numbers for places - WebGPU's)
 export function villaGeometry(A, lamp, floats = false) {
   if (floats) { const n = A.P.length / 4, P = new Float32Array(n * 3); for (let i = 0; i < n; i++) { P[i * 3] = A.P[i * 4]; P[i * 3 + 1] = A.P[i * 4 + 1]; P[i * 3 + 2] = A.P[i * 4 + 2]; } A = { ...A, P, U: Float32Array.from(A.U), D: Float32Array.from(A.D) }; }
   const g = new THREE.InstancedBufferGeometry(); g.instanceCount = 1; g.setAttribute('position', new THREE.BufferAttribute(A.P, floats ? 3 : 4)); g.setAttribute('normal', new THREE.BufferAttribute(A.N, 4, true)); g.setAttribute('aQ', new THREE.BufferAttribute(A.U, 2)); g.setAttribute('aC', new THREE.BufferAttribute(A.C, 4, true)); g.setAttribute('aD', new THREE.BufferAttribute(A.D, 4));
-  g.setAttribute('aL', new THREE.InstancedBufferAttribute(new Float32Array(lamp || [0, 0, 0, 0]), 4)); g.setIndex(new THREE.BufferAttribute(A.I, 1)); const lo = new THREE.Vector3(...A.lo), hi = new THREE.Vector3(...A.hi); g.boundingBox = new THREE.Box3(lo, hi); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere()); return g;
+  g.setAttribute('aL', new THREE.InstancedBufferAttribute(new Float32Array(lamp || [0, 0, 0, 0]), 4)); g.setIndex(new THREE.BufferAttribute(A.I, 1)); const lo = new THREE.Vector3(...A.lo), hi = new THREE.Vector3(...A.hi); g.boundingBox = new THREE.Box3(lo, hi); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
+  if (!floats) for (const a of [...Object.values(g.attributes), g.index]) a.onUpload(drop);   // (on the graphics card now: 20 MB less in the game's own memory)
+  return g;
 }

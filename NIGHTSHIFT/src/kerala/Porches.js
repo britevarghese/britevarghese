@@ -132,11 +132,13 @@ export function addPorch(tile, D, B, C, TILE) {
 }
 
 // P = { e, n, ue, un: the middle of the door and along the wall; hw, d, y: the floor before it, half as wide, how deep, how high; sw, sl, slope, rise: its steps, half as wide, how
-// far out, how steep, each how high; way: how far out from the wall nothing else may stand } known to the tile by the 4 m squares it's in
+// far out, how steep, each how high; way: how far out from the wall nothing else may stand } known to the tile by the 8 m squares it's in
+// (4 m, and a list in each even for one: 55 MB round a town)
+const SQ = 8, _one = [null], _no = [], porchesAt = (tile, e, n) => { const l = tile._porch?.get(Math.floor(e / SQ) * 4096 + Math.floor(n / SQ)); if (!l) return _no; if (Array.isArray(l)) return l; _one[0] = l; return _one; };
 export function layPorch(tile, P) {
   const M = tile._porch ||= new Map(), r = Math.max(P.hw, 1.6, P.yard ? Math.max(-P.yard.a, P.yard.b) : 0) + 0.2, far = P.yard ? 16 : P.d + P.sl + 8, out = (q, s) => [P.e + P.un * q + P.ue * s, P.n - P.ue * q + P.un * s];
-  const E = [0, far].flatMap((q) => [-r, r].map((s) => out(q, s))), a0 = Math.floor(Math.min(...E.map((q) => q[0])) / 4), a1 = Math.floor(Math.max(...E.map((q) => q[0])) / 4), b0 = Math.floor(Math.min(...E.map((q) => q[1])) / 4), b1 = Math.floor(Math.max(...E.map((q) => q[1])) / 4);
-  for (let a = a0; a <= a1; a++) for (let b = b0; b <= b1; b++) { const q = a * 4096 + b, l = M.get(q); if (l) l.push(P); else M.set(q, [P]); }
+  const E = [0, far].flatMap((q) => [-r, r].map((s) => out(q, s))), a0 = Math.floor(Math.min(...E.map((q) => q[0])) / SQ), a1 = Math.floor(Math.max(...E.map((q) => q[0])) / SQ), b0 = Math.floor(Math.min(...E.map((q) => q[1])) / SQ), b1 = Math.floor(Math.max(...E.map((q) => q[1])) / SQ);
+  for (let a = a0; a <= a1; a++) for (let b = b0; b <= b1; b++) { const q = a * 4096 + b, l = M.get(q); if (!l) M.set(q, P); else if (Array.isArray(l)) l.push(P); else M.set(q, [l, P]); }
 }
 
 // a building given another front (the story's bank): its door, porch and steps taken away. c: its collider
@@ -151,7 +153,7 @@ export function clearPorch(c) {
 
 // how high the porch or its steps are at (e, n) of the tile, for someone at height y; -Infinity: none there, or out of reach
 export function porchY(tile, e, n, y) {
-  const L = tile._porch?.get(Math.floor(e / 4) * 4096 + Math.floor(n / 4)); if (!L) return -Infinity;
+  const L = porchesAt(tile, e, n); if (!L.length) return -Infinity;
   let best = -Infinity;
   for (const P of L) {
     const de = e - P.e, dn = n - P.n, s = Math.abs(de * P.ue + dn * P.un), q = de * P.un - dn * P.ue;
@@ -164,7 +166,7 @@ export function porchY(tile, e, n, y) {
 
 // is (e, n) on a yard's paving (1), or on the way a car goes between its gate and the road (2)
 export function pavedAt(tile, e, n) {
-  for (const P of tile._porch?.get(Math.floor(e / 4) * 4096 + Math.floor(n / 4)) || []) {
+  for (const P of porchesAt(tile, e, n)) {
     if (!P.yard) continue; const de = e - P.e, dn = n - P.n, t = de * P.ue + dn * P.un, q = de * P.un - dn * P.ue; if (q < 0) continue;
     if (q < P.yard.z1 + 0.3 && t > P.yard.a && t < P.yard.b) return 1; if (P.drive && q < P.drive.z1 && t > P.drive.a - 0.3 && t < P.drive.b + 0.3) return 2;
   }
@@ -173,7 +175,7 @@ export function pavedAt(tile, e, n) {
 
 // a post, a trunk, a garden wall at (e, n) would stand in one (way: or on the path from its gate)
 export function inPorch(tile, e, n, m = 0, way = false, not = null) {
-  for (const P of tile._porch?.get(Math.floor(e / 4) * 4096 + Math.floor(n / 4)) || []) {
+  for (const P of porchesAt(tile, e, n)) {
     if (P === not) continue;
     const de = e - P.e, dn = n - P.n, s = Math.abs(de * P.ue + dn * P.un), q = de * P.un - dn * P.ue;
     if (q > -m && q < P.d + P.sl + 0.75 + m && s < P.hw + m) return true;
