@@ -749,7 +749,7 @@ export class TrafficManager {
       if (no) continue; let v = B.length + (c.ringN || 0) * 1.3 - Math.min(c.sT, 60) / 50; for (const o of B) if (!this._clearBehind(o, 3.2, this.dyn || EMPTY)) v += 0.6;
       if (v < few) { few = v; best = c; bb = B; }
     }
-    if (!best) return; const L = [best]; for (const q of this.cars) if (q !== best && q.state === 'drive' && (bb.includes(q) || (q.v < 1.5 && hyp(q.x - best.x, q.z - best.z) < 16))) L.push(q);
+    if (!best) return; const L = [best]; for (const q of this.cars) if (q !== best && q.state === 'drive' && (bb.includes(q) || (q.v < 1.5 && hyp(q.x - best.x, q.z - best.z) < 16 && !(Math.cos(q.yaw - best.yaw) > 0.5 && (q.x - best.x) * Math.sin(best.yaw) + (q.z - best.z) * Math.cos(best.yaw) > 0)))) L.push(q);   // (not those before it on its own way: they go too)
     for (const q of L) { q.jamGo = q === best; q.jamHold = q !== best; } best.ringN = (best.ringN || 0) + 1; this._ring = { t: 8 + 3 * bb.length, go: best, cars: L, x: best.x, z: best.z }; this.rings.n++;
   }
 
@@ -854,7 +854,7 @@ export class TrafficManager {
   // (Waved on, a car took no notice of the held ones at all, and drove through them on Mattannur's narrow street)
   _inWay(c, o, dt, dynamic) {
     const reach = (c.spec.l + o.spec.l) / 2 + 3.5;
-    if (Math.abs(c.x - o.x) > reach || Math.abs(c.z - o.z) > reach || c.jamThru) return false;
+    if (Math.abs(c.x - o.x) > reach || Math.abs(c.z - o.z) > reach || (c.jamThru && !this._inView(c) && Math.cos(c.yaw - o.yaw) < 0.5)) return false;   // (through somebody only where nobody sees it, and never through the one it follows)
     const P = this._pointAhead(c, 3.2, _pb), dx = P.x - c.x, dz = P.z - c.z, G = _ghost;
     G.spec = c.spec; G.yaw = hyp(dx, dz) > 0.5 ? Math.atan2(dx, dz) : c.yaw;
     let hit = false;

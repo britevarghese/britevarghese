@@ -19,6 +19,7 @@ const _v = new THREE.Vector3(), _s = new THREE.Vector3(), _u = new THREE.Vector3
 const hash = (str) => [...str].reduce((s, ch) => (s * 31 + ch.charCodeAt(0)) >>> 0, 7);
 const toward = (from, x, z) => { const dx = x - from[0], dz = z - from[1], l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l]; };
 
+const _pt = { x: 0, z: 0 };
 export class KeralaPolice {
   constructor(game) {
     this.game = game;
@@ -392,9 +393,17 @@ export class KeralaPolice {
     for (const c of near) {
       const ax = J.x - c.x, az = J.z - c.z, d = Math.hypot(ax, az), al = ax * Math.sin(c.yaw) + az * Math.cos(c.yaw);
       if (c.path?.kind === 'connector' || al < (d > 9 ? 2 : -1.5) || (c.path?.kind === 'lane' && c.s < 9 && al < 9)) { free.push(c); continue; }
+      // (nor one in the next street, whose way doesn't lead here at all: held too, and each road waiting its turn, five of them, it was a minute and a half)
+      let comes = d < 8; for (let k = 4; k < d + 14 && !comes; k += 4) { const P = g.traffic._pointAhead(c, k, _pt); comes = Math.hypot(P.x - J.x, P.z - J.z) < 8; } if (!comes) { free.push(c); continue; }
       const br = Math.atan2(-ax, -az); let A = arms.find((q) => Math.cos(c.yaw - q.yaw) > 0.7 && (d < 9 || q.d < 9 || Math.cos(br - q.br) > 0.5)); if (!A) arms.push(A = { yaw: c.yaw, br, d, L: [], t: 0 });
       if (d < A.d) { A.d = d; A.yaw = c.yaw; A.br = br; } A.L.push(c); A.t = Math.max(A.t, c.sT || 0, c.stuckT || 0);
     }
+    // (one behind another on the same way, round a bend: they're of one road, the front one's. The hind one waved on and the front one held, two buses stood in each other)
+    for (let again = 0; again < 3; again++) for (const A of arms) for (const c of [...A.L]) {
+      let o = null; for (let k = 4; k <= 16 && !o; k += 3) { const P = g.traffic._pointAhead(c, k, _pt); o = near.find((q) => q !== c && Math.hypot(P.x - q.x, P.z - q.z) < 2.4 && Math.cos(q.yaw - c.yaw) > 0.2); } if (!o) continue;
+      const B = arms.find((q) => q !== A && q.L.includes(o)); if (B) { A.L.splice(A.L.indexOf(c), 1); B.L.push(c); B.t = Math.max(B.t, c.sT || 0); }
+    }
+    for (let i = arms.length - 1; i >= 0; i--) if (!arms[i].L.length) arms.splice(i, 1);
     const isIt = (A) => J.arm && Math.cos(A.yaw - J.arm.yaw) > 0.7 && Math.cos(A.br - J.arm.br) > 0.3; let on = arms.find(isIt);
     if (!on || J.t > (J.t < 25 && on.L.some((c) => c.v > 0.6 && Math.hypot(c.x - J.x, c.z - J.z) < 24) ? 25 : 10)) { const n = arms.filter((A) => A !== on).sort((a, b) => b.t - a.t)[0]; if (n) on = n; if (n || J.t > 25) J.t = 0; }
     J.arm = on ? { yaw: on.yaw, br: on.br } : null;
