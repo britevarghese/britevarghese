@@ -398,6 +398,7 @@ export class UIManager {
         opt('Particles', '', 'graphics', 'particles', ['auto', 'low', 'medium', 'high'], null, apply);
         opt('Weather', 'Auto = dynamic weather', 'graphics', 'weather', ['auto', 'clear', 'cloudy', 'rain'], null, () => g.applyWeather());
         opt('Time of day', 'Real time follows your local clock; game clock runs a 48-minute day', 'graphics', 'timeOfDay', ['real', 'cycle', 'morning', 'day', 'evening', 'night'], ['REAL TIME', 'GAME CLOCK', 'MORNING', 'DAY', 'EVENING', 'NIGHT'], () => g.applyTime());
+        opt('Keep it smooth', 'Less sharp for a while, then a level lower, when the picture stutters', 'graphics', 'smooth', [true, false], ['ON', 'OFF'], apply);
         opt('Motion blur', '', 'graphics', 'motionBlur', [true, false], ['ON', 'OFF'], apply);
         opt('Renderer', `Current: ${g.rm.backend.toUpperCase()} (applies after reload)`, 'graphics', 'backend', ['auto', 'webgl2', 'webgpu'], ['AUTO', 'WEBGL2', 'WEBGPU']);
         opt('Working mirrors', 'Rear-view and door mirrors in the first-person car view (costs some frame rate)', 'graphics', 'mirrors', [true, false], ['ON', 'OFF']);

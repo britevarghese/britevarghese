@@ -220,7 +220,7 @@ export class Mirrors {
   // active: driving in first person, looking ahead
   update(scene, v, active) {
     if (active) this.attach(v);
-    const on = active && this.v === v && !!this.items?.length;
+    const on = this.on = active && this.v === v && !!this.items?.length;
     for (const it of this.items || []) it.mesh.visible = on;
     if (!on) return;
     // (they read the main view's shadow map: not made yet - the first frame, or the settings just changed - and they

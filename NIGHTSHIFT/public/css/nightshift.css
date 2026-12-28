@@ -49,7 +49,7 @@ button { font-family: var(--font); }
 
 /* ------------------------------------------------ toasts */
 #app:has(.story-meter:not(.hidden)) #toasts, #app:has(.job-meter:not(.hidden)) #toasts { top: 12.4rem; }   /* (under the meter, not on it) */
-#toasts { position: absolute; top: 5.5rem; right: 1.6rem; display: flex; flex-direction: column; gap: 0.5rem; align-items: flex-end; z-index: 30; }
+#toasts { position: absolute; top: 7.4rem; right: 1.6rem; display: flex; flex-direction: column; gap: 0.5rem; align-items: flex-end; z-index: 30; }
 .toast { max-width: min(25rem, 40vw); text-align: right; line-height: 1.35; background: var(--panel); border-right: 0.2rem solid var(--accent2); padding: 0.55rem 1rem; font-size: 0.95rem; letter-spacing: 0.08em; animation: toastIn 0.3s ease-out; backdrop-filter: blur(6px); }
 .toast.err { border-color: var(--accent); color: #ffd0d6; }
 .toast.cash { border-color: var(--ok); }

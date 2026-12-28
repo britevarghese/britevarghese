@@ -122,9 +122,17 @@ function textPanel(lines, { w = 512, h = 128, bg = '#1a1a1a', fg = '#ffffff', fo
   const x = cv.getContext('2d');
   x.fillStyle = bg; x.fillRect(0, 0, w, h);
   x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle';
-  lines.forEach((L, i) => { x.font = `${L.weight || 700} ${L.size || font}px system-ui, "Segoe UI", Arial, sans-serif`; x.fillStyle = L.color || fg; x.fillText(L.text, w / 2, h * (i + 0.5) / lines.length); });
+  lines.forEach((L, i) => { let px = L.size || font; const set = () => { x.font = `${L.weight || 700} ${px}px system-ui, "Segoe UI", Arial, sans-serif`; }; set(); const wide = x.measureText(L.text).width; if (wide > w * 0.92) { px = Math.floor(px * w * 0.92 / wide); set(); }   /* (as large as fits on it) */ x.fillStyle = L.color || fg; x.fillText(L.text, w / 2, h * (i + 0.5) / lines.length); });
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
   return t;
+}
+
+// a wall clock with hands
+function clockFace(h, m) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256; const x = cv.getContext('2d'); x.fillStyle = '#23262b'; x.fillRect(0, 0, 256, 256); x.fillStyle = '#f6f3e8'; x.beginPath(); x.arc(128, 128, 112, 0, 7); x.fill(); x.fillStyle = '#16181b'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 27px system-ui, Arial, sans-serif';
+  for (let i = 1; i <= 12; i++) { const a = i / 6 * Math.PI; x.fillText(String(i), 128 + Math.sin(a) * 88, 129 - Math.cos(a) * 88); } for (let i = 0; i < 60; i++) { const a = i / 30 * Math.PI, r = i % 5 ? 106 : 102; x.lineWidth = i % 5 ? 1.5 : 4; x.beginPath(); x.moveTo(128 + Math.sin(a) * r, 128 - Math.cos(a) * r); x.lineTo(128 + Math.sin(a) * 110, 128 - Math.cos(a) * 110); x.stroke(); }
+  const hand = (a, l, w, c) => { x.strokeStyle = c; x.lineWidth = w; x.lineCap = 'round'; x.beginPath(); x.moveTo(128 - Math.sin(a) * 14, 128 + Math.cos(a) * 14); x.lineTo(128 + Math.sin(a) * l, 128 - Math.cos(a) * l); x.stroke(); }; hand((h + m / 60) / 6 * Math.PI, 52, 9, '#16181b'); hand(m / 30 * Math.PI, 80, 6, '#16181b'); hand(1.1, 84, 2, '#b01820');
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
 // the board over the door, glass double doors, an ATM booth beside them (taken away again with dispose())
@@ -336,7 +344,7 @@ export function buildBank(I, c, door, opts = {}) {
   }
   const seatRows = [];
   for (let row = 0; row < 2; row++) {
-    const w = 1.35 + row * 1.05;
+    const w = 1.35 + row * 1.4;
     if (w > wc - 1.4) break;
     for (let k = 0; k < 4; k++) {
       const u = -U + 1.1 + k * 0.55;
@@ -350,10 +358,9 @@ export function buildBank(I, c, door, opts = {}) {
   }
   // queue rail: chrome posts and a rope, in front of the cash window
   const qU = winU[0];
-  for (const w of [cwFront - 0.5, cwFront - 1.5, cwFront - 2.4].filter((q) => q > 0.6)) {
-    for (const s of [-1, 1]) { boxUW(qU + s * 0.45, w, 0, 0.05, 0.95, 0.05, '#c8ccd0'); boxUW(qU + s * 0.45, w, 0, 0.26, 0.04, 0.26, '#c8ccd0'); }
-  }
-  boxUW(qU - 0.45, cwFront - 1.45, 0.88, 0.03, 0.03, 1.9, '#8a1a1a'); boxUW(qU + 0.45, cwFront - 1.45, 0.88, 0.03, 0.03, 1.9, '#8a1a1a');
+  const qR = 0.72, qE = Math.min(2.75, cwFront - 0.7);   // (room for one to get down on the floor between the ropes)
+  for (const w of [cwFront - 0.35, cwFront - 0.35 - (qE - 0.35) / 2, cwFront - qE]) for (const s of [-1, 1]) { boxUW(qU + s * qR, w, 0, 0.05, 0.95, 0.05, '#c8ccd0'); boxUW(qU + s * qR, w, 0, 0.26, 0.04, 0.26, '#c8ccd0'); }
+  for (const s of [-1, 1]) boxUW(qU + s * qR, cwFront - 0.35 - (qE - 0.35) / 2, 0.88, 0.03, 0.03, qE - 0.35, '#8a1a1a');
   // the enquiry / "May I help you" desk near the door, a slip table with a pen on a chain
   const helpU = U * 0.55;
   boxUW(helpU, 1.4, 0, 1.3, 0.78, 0.6, '#7a5a3a'); boxUW(helpU, 1.4, 0.78, 1.36, 0.04, 0.66, '#3a3028'); solidUW(helpU - 0.65, helpU + 0.65, 1.1, 1.7, 0.82);
@@ -490,7 +497,7 @@ export function buildBank(I, c, door, opts = {}) {
   panel(textPanel([{ text: 'KAYAL MERCANTILE BANK', size: 34, color: '#0d3a7a' }, { text: 'Serving Kannur since 1956', size: 26, color: '#333' }], { bg: '#f2efe4', w: 512, h: 140 }), -U + 0.04, wc * 0.4, 1.8, 1.0, 0.28, -Math.PI / 2);
   panel(textPanel([{ text: 'Strong Room', size: 40, color: '#ffffff' }, { text: 'Authorised staff only', size: 26, color: '#ffd0d0' }], { bg: '#7a1818', w: 512, h: 140 }), vdu, wb - vt - 0.02, 2.45, 0.7, 0.2, Math.PI);
   // clock
-  { const cl = new THREE.Mesh(new THREE.CircleGeometry(0.17, 24), new THREE.MeshBasicMaterial({ map: textPanel([{ text: '10:20', size: 40, color: '#111' }], { bg: '#f4f0e0', w: 128, h: 128 }), fog: false })); const [lx, lz] = L(0, DEP - 0.03); cl.position.set(lx, 2.45, lz); cl.rotation.y = rotUW + Math.PI; group.add(cl); }
+  { const cl = new THREE.Mesh(new THREE.CircleGeometry(0.17, 32), new THREE.MeshBasicMaterial({ map: clockFace(10, 20), fog: false })); const [lx, lz] = L(0, DEP - 0.03); cl.position.set(lx, 2.45, lz); cl.rotation.y = rotUW + Math.PI; group.add(cl); }
   // ceiling fans over the hall
   const fans = [];
   for (const fu of [-U * 0.5, U * 0.5]) {
@@ -509,10 +516,10 @@ export function buildBank(I, c, door, opts = {}) {
   const M = (u, w, fu = 0, fw = 1) => { const [lx, lz] = L(u, w), p = toWorld(c, lx, lz); return { x: p[0], z: p[1], yaw: yawOf(fu, fw), u, w }; };
   const marks = {
     inside: M(0, 1.0), hallMid: M(0, wc * 0.5), hallLeft: M(-U * 0.45, wc * 0.42, 1, 0.3), nearDoor: M(U * 0.3, 0.9, -0.3, 1),
-    guard: M(guardU, guardW, -1, 0.2),
-    queue: [M(qU, cwFront - 0.6), M(qU, cwFront - 1.3), M(qU, cwFront - 2.0)].filter((m) => m.w > 0.7),
-    seats: seatRows.slice(0, 3).map(([u, w]) => M(u, w + 0.02)),
-    help: M(helpU, 1.4 - 0.6), helpStaff: M(helpU, 1.4 + 0.55, 0, -1),
+    guard: { ...M(guardU, guardW, -1, 0.2), down: M(guardU - 0.8, guardW, -1, 0) },
+    queue: [M(qU, cwFront - 0.6), M(qU, cwFront - 1.5), M(qU, cwFront - 2.4)].filter((m) => m.w > 0.7),
+    seats: seatRows.filter((q, i) => i % 2 === 0).slice(0, 3).map(([u, w]) => ({ ...M(u, w + 0.02), down: M(u, w + 0.72) })),
+    help: { ...M(helpU, 1.4 - 0.6), down: M(helpU - 1.15, 0.75) }, helpStaff: { ...M(helpU, 1.4 + 0.55, 0, -1), down: M(helpU, 1.4 + 0.85, 0, -1) },
     cashiers: boards.slice(0, 2).map((b) => M(b.u, cwFront + 1.12, 0, -1)),
     clerk: M(-U + Vw + 0.9, wc + cDepth + 0.45, 0, 1),
     manager: M(mU, mW + 0.02, 0, -1), cabinDoor: M(cdoor, wb - 0.6, 0, 1),
@@ -521,6 +528,9 @@ export function buildBank(I, c, door, opts = {}) {
     vaultIn: M(vdu, (wb + DEP) / 2 + 0.1, -0.2, 1), staffMid: M(0, (wc + cDepth + wb) / 2),
     racks: racks.map((r) => (r.rot ? M(r.u + 0.75, r.w, -1, 0) : M(r.u, r.w - 0.75, 0, 1))),
   };
+  // (the two with the keys, once it's open: out of the way of whoever comes through the door, where there's room to get down; and where one stands to watch them)
+  { const free = (m, r) => !colliders.some((q) => { const dx = m.x - q.cx, dz = m.z - q.cz, x = Math.abs(dx * q.cos - dz * q.sin), z = Math.abs(dx * q.sin + dz * q.cos); return x < q.hx + r && z < q.hz + r; }), spots = []; for (const dw of [1.0, 0.8, 1.5, 2.0, 2.5]) for (const du of [1.15, 1.45, 1.8, 2.2, 2.7, -1.0]) { const m = M(vdu + du, wb - vt - dw, 0, 1); if (m.w > wc + cDepth + 0.4 && Math.abs(m.u) < U - 0.4 && free(m, 0.42) && spots.every((o) => Math.hypot(o.x - m.x, o.z - m.z) > 0.95)) spots.push(m); if (spots.length > 1) break; }
+    marks.vaultAside = spots; const s = [[-0.35, 1.9], [0.3, 1.9], [0.9, 2.3], [-0.35, 1.5]].map(([a, b]) => M(vdu + a, wb - vt - b, 0.2, -1)).find((m) => m.w > wc + cDepth + 0.3 && free(m, 0.25) && spots.every((o) => Math.hypot(o.x - m.x, o.z - m.z) > 0.7)); marks.vaultWatch = s || marks.vaultFront; }
   // the doorway stands open: a solid thing across it while the job's on (setDoor), nothing once it's time to go
   const doorCol = (() => { const n = colliders.length; solidUW(-0.9, 0.9, -0.22, -0.02, H); return colliders.splice(n, 1)[0]; })();
   // the way out: inside the door; out to the pavement
@@ -552,6 +562,8 @@ export function setVault(layout, k) {
 // a bank's worth of people, each at a mark: { role, human, x, z, yaw, sit, state, ... }. update() poses them:
 //   calm: standing (talking, idle) or sitting; cower: down on the floor, hands on the head, face down;
 //   handsup: standing with the hands raised; walk: to a point (hands up), then the next state; key: turning a key
+// (down on their knees, sitting on their heels, bent forward: metres, for someone 1.75 m tall, see Human.posture)
+const DOWN = [{ hy: 0.29, hz: -0.17, bend: 0.62, k: [0.14, 0.08, 0.22], f: [0.085, 0.075, -0.2], h: [0.14, 0.9, 0.1], head: 0.45, toe: 1 }, { hy: 0.31, hz: -0.16, bend: 0.42, k: [0.17, 0.08, 0.22], f: [0.1, 0.075, -0.19], h: [0.14, 0.9, 0.1], head: 0.55, toe: 1 }];
 export class BankPeople {
   constructor(game, layout) {
     this.game = game; this.layout = layout; this.list = [];
@@ -577,7 +589,7 @@ export class BankPeople {
     // the guard: an ex-serviceman in khaki
     this.guard = add('guard', 0, m.guard, { sex: 'm', age: 58, outfit: { top: 0xb8a070, bottom: 0x8a7650 } });
     // customers: in the queue, on the chairs, at the enquiry window
-    for (const q of m.queue) add('customer', 0, q);
+    for (const q of m.queue) { const p = add('customer', 0, q); if (p) p.lane = q.yaw; }
     for (const q of m.seats.slice(0, 2)) add('customer', 0, q, { sit: true, age: 40 + Math.floor(Math.random() * 32) });
     add('customer', 0, m.help, { talk: true });
   }
@@ -599,6 +611,8 @@ export class BankPeople {
   update(dt) {
     for (const p of this.list) this._one(p, dt);
   }
+  // where they are, for whoever walks about in there: nobody goes through them
+  folk() { return this.list.map((p) => ({ x: p.x, z: p.z, r: p.state === 'cower' ? 0.36 : 0.2 })); }
   _one(p, dt) {
     const h = p.human, g = h.group, fy = this.layout.floor;
     p.t += dt;
@@ -610,7 +624,8 @@ export class BankPeople {
       else { const sp = Math.min(1.25, d / dt); p.x += dx / d * sp * dt; p.z += dz / d * sp * dt; p.yaw = turn(p.yaw, Math.atan2(dx, dz), dt * 8); speed = 1.25; }
     }
     // cowering faces away from the trouble
-    if (p.state === 'cower' && p.from) p.yaw = turn(p.yaw, Math.atan2(p.x - p.from.x, p.z - p.from.z), dt * 3);
+    // (one in the queue along it; and clear of their chair, or the desk)
+    if (p.state === 'cower') { let away = p.from ? Math.atan2(p.x - p.from.x, p.z - p.from.z) : p.yaw; if (p.lane !== undefined) away = Math.cos(away - p.lane) >= 0 ? p.lane : p.lane + Math.PI; p.yaw = turn(p.yaw, away, dt * 3); const D = p.home?.down; if (D && p.down !== false) { const e = 1 - Math.exp(-dt * 6); p.x += (D.x - p.x) * e; p.z += (D.z - p.z) * e; } }
     g.position.set(p.x, fy, p.z); g.rotation.set(0, p.yaw, 0); g.updateMatrixWorld(true);
     h.animate(speed, dt);
     // sitting: the hips onto the seat (the clip's hips are its own height)
@@ -620,13 +635,13 @@ export class BankPeople {
     }
     const k = Math.min(1, p.t / 0.35);
     if (p.state === 'handsup' || (p.state === 'walk' && p.then !== 'calm')) handsUp(h, p.ik, p.state === 'walk' ? 0.8 : k);
-    else if (p.state === 'cower') { handsOnHead(h, p.ik, k); if (h.B.Head) p.ik.look(_w.set(p.x + Math.sin(p.yaw) * 2, fy - 1, p.z + Math.cos(p.yaw) * 2), 0.6 * k); }
+    else if (p.state === 'cower') { h.posture?.(DOWN[p.how ??= p.x * 7 & 1], Math.min(1, p.t / 0.55) ** 2 * (3 - 2 * Math.min(1, p.t / 0.55))); handsOnHead(h, p.ik, k); if (h.B.Head) p.ik.look(_w.set(p.x + Math.sin(p.yaw) * 2, fy - 1, p.z + Math.cos(p.yaw) * 2), 0.6 * k); }
     else if (p.state === 'key') p.ik.look(_w.set(this.layout.marks.vaultFront.x, fy + 1.1, this.layout.marks.vaultFront.z), 0.5);
   }
   _set(p, state) {
     const h = p.human;
     p.state = state; p.t = 0;
-    if (state === 'cower') { p.sit = false; h.play('crouchIdle', { hold: true, fade: 0.35 }); }
+    if (state === 'cower') { p.sit = false; h.clearAction(0.25); }
     else if (state === 'handsup') { if (!p.sit) h.clearAction(0.25); }
     else if (state === 'key') { h.play('interact', { rate: 0.9, fade: 0.2 }); }
     else if (state === 'calm') { h.clearAction(0.3); }

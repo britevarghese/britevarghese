@@ -2,6 +2,7 @@
 // one draw call per material (paint uses per-instance color), plus instanced wheels and
 // instanced light glows / headlight ground beams. Never hundreds of individual car objects.
 import { seatWheel } from '../vehicles/WheelSeat.js';
+import { VIEW } from '../renderer/ViewCull.js';
 import * as THREE from 'three';
 import { TrafficPlates } from '../vehicles/Plates.js';
 import { TrafficNames } from '../vehicles/Names.js';
@@ -358,6 +359,7 @@ export class TrafficRenderer {
       const T = this.types[c.type];
       if (!T) continue;
       if (c.crush && this.crushed?.place(c, this.tick, camera)) { c.drawn = this.tick; continue; }   // (one that's been in a crash: Crushed.js)
+      { const dx = c.x - camera.position.x, dz = c.z - camera.position.z; if (dx * dx + dz * dz > 260 && !VIEW.sees(c.x, c.y + 1, c.z, 6 + (T.length || 4.6) * 0.6)) continue; }   // (behind one's back, its shadow too)
       const lod = c.lod === 0 || T.lods.length < 2 ? 0 : 1;
       const n = T._cnt[lod];
       if (n >= this.max) continue;

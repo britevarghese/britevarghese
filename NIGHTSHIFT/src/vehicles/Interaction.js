@@ -313,7 +313,8 @@ export class BodyIK {
   // two-bone chain root -> mid -> end onto world `target`, bending towards world direction `hint`
   limb(root, mid, end, target, hint, w, l1, l2) {
     if (w <= 0.001) return;
-    const B = this.h.B, a = wpos(B[root], _c);
+    // (the whole limb as it is now: the elbow's place was read as it had been a picture ago, every other time, and a hand that held something still jumped a hand's breadth to and fro)
+    const B = this.h.B; B[end].updateWorldMatrix(true, false); const a = wpos(B[root], _c);
     _d.subVectors(target, a);
     const dist = clamp(_d.length(), 0.05, l1 + l2 - 1e-3);
     _d.normalize();

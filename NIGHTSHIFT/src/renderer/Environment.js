@@ -79,7 +79,7 @@ export class Environment {
     // the shadowed ground round the player: wider with the map's size (ultra 110 m at 5 cm a texel), and the edge
     // softened over a few texels (a penumbra of 10-15 cm: the sun isn't a point)
     if (this._still) this._still.p.x = 1e9;
-    const r = this.preset.shadows === 'still' ? 52 : this.preset.shadows !== 'high' ? 45 : size >= 4096 ? 110 : 70;
+    const r = this.preset.shadows === 'still' ? 52 : this.preset.shadows !== 'high' ? 48 : size >= 4096 ? 110 : 74;   /* (kept: the map's middle is up to seven metres from where it should be) */
     s.radius = this.preset.shadows === 'still' ? 0.3 : this.preset.shadows !== 'high' ? 1.3 : size >= 4096 ? 2.4 : 1.8;
     s.camera.left = -r; s.camera.right = r; s.camera.top = r; s.camera.bottom = -r;
     s.camera.near = 1; s.camera.far = 400; s.autoUpdate = this.preset.shadows !== 'still'; s.needsUpdate = true;
@@ -525,9 +525,9 @@ export class Environment {
     this.sun.color.copy(C.sun);
     this.sun.intensity = lerp(a.sunI, b.sunI, t) * cloudDim; if (air) { if (lightDir === sunDir) this.sun.intensity = P.sunI; else { this.sun.color.set('#93a9dc'); this.sun.intensity = KEYS[0].sunI * smoothstep(0.25, 1, P.kN) * cloudDim; } }
     let at = focus;
-    if (this.preset.shadows === 'still') {
+    if (this.preset.shadows === 'still' || this.kept) {
       // (Low: only what stands still throws a shadow, and the map of them is drawn when one has come seven metres, turned, or the sun has gone on a bit, not for every picture. Further ahead than behind)
-      const A = this._still ||= { p: new THREE.Vector3(1e9, 0, 0), d: new THREE.Vector3(), t: 0, want: new THREE.Vector3() }, v = this.ahead, w = A.want.copy(focus); if (v) { w.x += v[0] * 20; w.z += v[1] * 20; } A.t += dt;
+      const A = this._still ||= { p: new THREE.Vector3(1e9, 0, 0), d: new THREE.Vector3(), t: 0, want: new THREE.Vector3() }, v = this.ahead, w = A.want.copy(focus); if (v) { const k = this.preset.shadows === 'still' ? 20 : this.preset.shadows === 'high' ? 26 : 16; w.x += v[0] * k; w.z += v[1] * k; } A.t += dt;
       if (Math.hypot(w.x - A.p.x, w.z - A.p.z) > 7 || A.d.dot(lightDir) < 0.99985 || A.t > (this.stale ? 0.7 : 4)) { A.p.copy(w); A.d.copy(lightDir); A.t = 0; this.stale = false; this.redraw = true; } at = A.p;
     }
     this.sun.position.copy(at).addScaledVector(lightDir, 200);

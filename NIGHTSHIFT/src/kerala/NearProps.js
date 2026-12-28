@@ -4,6 +4,7 @@
 // 354 m from it, its gates and AC units weren't drawn at all, right beside the player - and in the middle, a town's
 // thousand doors were drawn for the thirty to be seen.
 import * as THREE from 'three';
+import { twoCounts } from '../renderer/ViewCull.js';
 
 export const NEAR = { ac: 170, pipe: 130, balc: 330, post: 260, stones: 45, gate: 230, gate2: 230, awning: 260, sign0: 200, sign1: 200, sign2: 200, sign3: 200, sign4: 200, sign5: 200, sign6: 200, sign7: 200, crate: 110, chair: 110, scooter: 60, door: 240, slab: 330, flat: 330, tiled: 330 };
 const LIKE = { stones: 'post' };   // (what stands wherever another kind does: its finer parts, from close by)
@@ -32,7 +33,7 @@ export class NearProps {
 
   // tiles: those built, each with near = { kind: 16 lists, a 500 m square each, of 15 numbers (a 3 x 4 matrix by columns, a colour) }
   update(p, all, off) {
-    if (off) { for (const K of this.kinds.values()) if (K.im) K.im.visible = false; this.x = NaN; return; }
+    if (off) { for (const K of this.kinds.values()) if (K.im) { K.im.visible = false; K.n = 0; } this.x = NaN; return; }
     const tiles = this.near; let sig = 0; tiles.length = 0;
     for (const t of all.values()) if (t.near && Math.abs(-p.x - t.E0 - 1000) < 1400 && Math.abs(p.z - t.N0 - 1000) < 1400) { tiles.push(t); sig = (sig * 31 + t.tx * 8191 + t.tz) | 0; }
     if (sig === this.sig && Math.abs(p.x - this.x) < STEP && Math.abs(p.z - this.z) < STEP) return;
@@ -42,7 +43,7 @@ export class NearProps {
       const R = NEAR[k] || 200, R2 = R * R, like = LIKE[k] || k; let n = 0;
       for (let pass = 0; pass < 2; pass++) {
         // (counted, then written: a mesh too small for them is made again)
-        if (pass) { if (!n) { if (K.im) K.im.visible = false; break; } if (n > K.cap) this._mesh(k, K, n); n = 0; }
+        if (pass) { if (!n) { if (K.im) K.im.visible = false; K.n = 0; break; } if (n > K.cap) this._mesh(k, K, n); n = 0; }
         const M = pass && K.im.instanceMatrix.array, C = pass && K.im.instanceColor.array;
         for (const t of tiles) {
           const L = t.near?.[like]; if (!L) continue;
@@ -63,8 +64,21 @@ export class NearProps {
         }
       }
       if (!n) continue;
-      const im = K.im; im.count = n; im.visible = true; im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true;
+      // (kept here in the order they were picked; which of them are in the picture: sort, below)
+      const im = K.im; (K.all && K.all.length >= n * 16 ? 0 : (K.all = new Float32Array(K.cap * 16), K.col = new Float32Array(K.cap * 3))); K.all.set(im.instanceMatrix.array.subarray(0, n * 16)); K.col.set(im.instanceColor.array.subarray(0, n * 3)); K.n = n; K.ox = ox; K.oz = oz; K.sorted = -1;
       im.position.set(ox, 0, oz); im.updateMatrix(); im.updateMatrixWorld(true);
     }
   }
+
+  // those in the picture first, then those near enough to throw a shadow into it (ViewCull.js). After the camera has moved
+  sort(V) {
+    for (const [k, K] of this.kinds) {
+      const im = K.im, n = K.n; if (!im || !n || K.sorted === V.n) continue; K.sorted = V.n; const A = K.all, C = K.col, M = im.instanceMatrix.array, Q = im.instanceColor.array, r = SIZE[k] || 2.5; let a = 0, b = 0; const rest = this._rest ||= [];
+      const put = (i, o) => { const q = i * 16, w = o * 16; for (let j = 0; j < 16; j++) M[w + j] = A[q + j]; Q[o * 3] = C[i * 3]; Q[o * 3 + 1] = C[i * 3 + 1]; Q[o * 3 + 2] = C[i * 3 + 2]; };
+      for (let i = 0; i < n; i++) { const q = i * 16, x = A[q + 12], y = A[q + 13], z = A[q + 14]; if (V.sees2(x + K.ox, y, z + K.oz, r)) put(i, a++); else if (K.shadow && x * x + z * z < 5600) rest[b++] = i; }
+      for (let i = 0; i < b; i++) put(rest[i], a + i);
+      twoCounts(im, a, a + b); im.instanceMatrix.clearUpdateRanges(); im.instanceMatrix.addUpdateRange(0, (a + b) * 16); im.instanceColor.clearUpdateRanges(); im.instanceColor.addUpdateRange(0, (a + b) * 3); im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true;
+    }
+  }
 }
+const SIZE = { balc: 4, slab: 6, flat: 6, tiled: 7, post: 5, gate: 5, gate2: 5, awning: 5, pipe: 8 };   // (how far from its place a thing reaches, m)

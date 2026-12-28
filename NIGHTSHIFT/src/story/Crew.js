@@ -14,7 +14,7 @@ import { CAST } from './StoryData.js';
 import * as THREE from 'three';
 import { VehicleInteraction, BodyIK } from '../vehicles/Interaction.js';
 import { clamp } from '../core/util.js';
-import { wearMask, makeGun, makeBag } from './HeistProps.js';
+import { wearMask, makeGun, makeBag, holdGun, cupGun } from './HeistProps.js';
 
 const RADIUS = 0.3;
 const turn = (a, b, k) => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + clamp(d, -k, k); };
@@ -199,6 +199,7 @@ export class CrewMember {
     };
     for (const c of tmp) if (c.h > s.y + 0.4) push(c.cx, c.cz, c.cos, c.sin, c.hx, c.hz);
     for (const v of this._cars()) push(v.state.x, v.state.z, Math.cos(v.state.yaw), Math.sin(v.state.yaw), (v.p.width || 1.9) / 2, (v.p.length || 4.5) / 2);
+    for (const q of this.game.interiors?.active?.bodies?.() || []) { const dx = s.x - q.x, dz = s.z - q.z, d = Math.hypot(dx, dz), r = q.r + 0.24; if (d < r && d > 1e-4) { s.x += dx / d * (r - d); s.z += dz / d * (r - d); } }
     const others = [L, ...(this.mates || []).map((m) => m.state)].filter((o) => o && o !== s);
     for (const o of others) {
       const dx = s.x - o.x, dz = s.z - o.z, d = Math.hypot(dx, dz);
@@ -224,9 +225,6 @@ export class CrewMember {
       const L = ik.len.upper + ik.len.fore;
       const hand = sh.clone().addScaledVector(dir, L * 0.95);
       ik.arm(-1, hand, new THREE.Vector3(-dir.z * 0.5, -1, dir.x * 0.5).normalize(), 0.9);
-      // the left hand comes across to cup the grip (both hands on it, as they're taught)
-      const grip = h.B.RightHand.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, -0.035, 0)).addScaledVector(dir, -0.02);
-      ik.arm(1, grip, new THREE.Vector3(dir.z * 0.5, -1, -dir.x * 0.5).normalize(), 0.85);
     }
     const look = typeof this.look === 'function' ? this.look(_lk) : this.look;
     if (look && ik) ik.look(look, 0.6);
@@ -243,13 +241,8 @@ export class CrewMember {
     if (this.gun) {
       this.gun.visible = vis && this.gunOn && !this.inter.st;
       if (this.gun.visible && B.RightHand) {
-        this.human?.grip?.('Right');
-        const hp = B.RightHand.getWorldPosition(_a), s = this.state;
-        const dir = this.aimAt ? _b.subVectors(this.aimAt, hp).normalize() : _b.set(Math.sin(s.yaw), -1.6, Math.cos(s.yaw)).normalize();
-        _m.lookAt(_o.set(0, 0, 0), dir.clone().negate(), _up);
-        this.gun.quaternion.setFromRotationMatrix(_m);
-        this.gun.position.copy(hp).addScaledVector(dir, 0.04);
-        this.gun.updateMatrixWorld(true);
+        const dir = this.aimAt ? new THREE.Vector3().subVectors(this.aimAt, B.RightHand.getWorldPosition(_a)).normalize() : null; holdGun(h, this.gun, dir, 1);
+        if (dir && B.LeftHand && this.ik) cupGun(h, dir, (at) => this.ik.arm(1, at, new THREE.Vector3(dir.z * 0.5, -1, -dir.x * 0.5).normalize(), 0.95), 0.95);   // (both hands on it, as they're taught)
       }
     }
     if (this.bag) {

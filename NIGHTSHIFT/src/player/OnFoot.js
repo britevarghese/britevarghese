@@ -234,8 +234,10 @@ export class OnFoot {
     // stopped police cruisers and street-rival cars can be taken too
     for (const u of g.police?.units || []) { const vs = u.vehicle.state; if (Math.hypot(vs.vx, vs.vz) < 2) consider('police', u, vs.x, vs.z, 0.9); }
     if (!g.story?.active) for (const r of g.rivals?.rivals || []) { const vs = r.v.state; if (Math.hypot(vs.vx, vs.vz) < 2) consider('rival', r, vs.x, vs.z, 0.9); }
-    for (const c of g.traffic?.cars || []) if (TRAFFIC_VEHICLES[c.type]) consider('traffic', c, c.x, c.z, c.spec?.w ? c.spec.w * 0.5 : 0.9);
-    for (const c of g._pk || []) if (c.home && !c.home.gone && c.dist < 30 && TRAFFIC_VEHICLES[c.type]) consider('home', c, c.x, c.z, 0.9);   // (standing in its car porch)
+    // (running for one's own car out of the bank, with the police coming: that one, not whichever has stopped beside it)
+    const H = g.story?.active?.script, mine = H?.phase === 'escape' && H.car && !H.car.gone && Math.hypot(H.car.state.x - s.x, H.car.state.z - s.z) < 30;
+    if (!mine) for (const c of g.traffic?.cars || []) if (TRAFFIC_VEHICLES[c.type]) consider('traffic', c, c.x, c.z, c.spec?.w ? c.spec.w * 0.5 : 0.9);
+    if (!mine) for (const c of g._pk || []) if (c.home && !c.home.gone && c.dist < 30 && TRAFFIC_VEHICLES[c.type]) consider('home', c, c.x, c.z, 0.9);   // (standing in its car porch)
     return best;
   }
 
@@ -695,6 +697,7 @@ export class OnFoot {
     const F = this.footing, car = (x, z, yaw, w, l, ref) => { const q = F.cars.find((c) => c.ref === ref); if (q && !F.blocks(q, s.x, s.z, s.y)) return; push(x, z, Math.cos(yaw), Math.sin(yaw), w / 2, l / 2); };
     // (not indoors: what goes by in the street knocked one down through the wall of the house)
     const inside = !!g.interiors?.active;
+    if (inside) for (const q of g.interiors.active.bodies?.() || []) { const dx = s.x - q.x, dz = s.z - q.z, d = Math.hypot(dx, dz), r = q.r + RADIUS * 0.8; if (d < r && d > 1e-4) { s.x += dx / d * (r - d); s.z += dz / d * (r - d); } }
     for (const v of inside ? [] : [g.player, ...this.parked, ...(g.police?.vehicles() || []), ...(g.races?.vehicles() || []), ...(g.rivals?.vehicles() || []), ...(g.net?.proxies() || [])]) {
       if (!v || v.gone) continue; const vs = v.state; if (!(Math.abs(vs.x - s.x) < 8 && Math.abs(vs.z - s.z) < 8)) continue;
       car(vs.x, vs.z, vs.yaw, v.p.width || 1.9, v.p.length || 4.5, v);

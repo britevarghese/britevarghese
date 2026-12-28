@@ -1,5 +1,6 @@
 // RendererManager: creates WebGPU (preferred where available) or WebGL2 renderer with automatic
 // fallback, handles resolution scaling, tone mapping, shadows and the post-processing chain.
+import { StillShadows, still } from './StillShadows.js';
 import * as THREE from 'three';
 import { roadLight } from './GroundBeam.js';
 import * as VP from '../core/Viewport.js';
@@ -46,8 +47,6 @@ THREE.ShaderChunk.bumpmap_pars_fragment = THREE.ShaderChunk.bumpmap_pars_fragmen
 		` + c.slice(j);
 }
 
-// (what in the scene stands still for good: the map's tiles, the houses, the small things by them, trees, railways, airfields)
-const STILL = /^(kerala|teaShops|busStops|tile|villas|near_|kl|places|rail|station|air|world|terrain|metro|worship|ground)/i;
 export class RendererManager {
   constructor(container, settings) {
     this.container = container;
@@ -170,7 +169,7 @@ export class RendererManager {
 
   // Low's shadows ('still'): asked for a new map of what stands still. Whatever moves is left out of it first, as it would leave its shadow lying where it was
   stillShadows(scene) {
-    const L = this._cast ||= new Set(); for (const o of scene.children) { if (o.isLight || STILL.test(o.name) || o.userData.still) continue; o.traverse((m) => { if (m.castShadow) { m.castShadow = false; L.add(m); } }); } if (this.sun) this.sun.shadow.needsUpdate = true;
+    const L = this._cast ||= new Set(); for (const o of scene.children) { if (o.isLight || still(o)) continue; o.traverse((m) => { if (m.castShadow) { m.castShadow = false; L.add(m); } }); } if (this.sun) this.sun.shadow.needsUpdate = true;
   }
   _restoreCasters() { for (const m of this._cast || []) m.castShadow = true; this._cast?.clear(); }
 

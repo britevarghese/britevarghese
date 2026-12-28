@@ -28,6 +28,10 @@ import { SkinnedRider } from '../vehicles/Rider.js';
 import { Crushed, dentVehicle } from '../traffic/Crushed.js';
 import { Aside } from '../world/Aside.js';
 import { BeamCones } from '../renderer/BeamCones.js';
+import { Pace } from './Pace.js';
+import { Human } from '../player/Human.js';
+import { StillShadows } from '../renderer/StillShadows.js';
+import { VIEW } from '../renderer/ViewCull.js';
 import { Incidents } from '../world/Incidents.js';
 import { KeralaMap, KeralaOverview } from '../kerala/KeralaMap.js';
 // the world is the real Kerala (streamed OpenStreetMap tiles); the old Port Halvern map is still there as ?world=halvern
@@ -139,7 +143,7 @@ export class Game {
     await tick();
     carEnv.look = this.rm.look || null;
     this.env = new Environment(this.scene, r, preset, this.rm.look || null);
-    this.rm.sun = this.env.sun;
+    this.rm.sun = this.env.sun; if (this.rm.backend === 'webgl2') { this.rm.kept = new StillShadows(this.rm.renderer, this.env.sun); this._keptOn(preset); }
     this.rm.probe = new ReflectionProbe(this.rm, this.scene); this.rm.probe.setPreset(preset);
     this.env.onThunder = (delay) => setTimeout(() => this.audio?.playEvent('thunder', { volume: 0.9 }), delay * 1000);
     if (KERALA) this.env.haze = 2.2; // humid tropical air
@@ -165,6 +169,7 @@ export class Game {
     this.input = new InputManager(this.settings);
     this.camCtl = new CameraController(this.camera, this.settings);
     this.camCtl.world = this.world;
+    this._keptOn(this.preset || preset);
     // (the vehicles the chase camera keeps out of: traffic and police, as boxes with a rough height by kind)
     {
       const H = { bus: 3.2, ksrtc: 3.2, pvtbus: 3.2, pvtbus2: 3.2, lorry: 3.2, truck: 3.2, van: 2.2, minitruck: 2.0, suv: 1.95, scorpio: 1.95, bolero: 1.95, thar: 1.9, ertiga: 1.7, brezza: 1.65, auto: 1.75, scooter: 1.6, commuter: 1.6, bullet: 1.6, streetbike: 1.6 };
@@ -420,7 +425,7 @@ export class Game {
   applyPreset(p, silent = false) {
     this.preset = p;
     this.rm.applyPreset(p);
-    this.rm.probe?.setPreset(p);
+    this.rm.probe?.setPreset(p); this._keptOn(p); if (!this._byPace) { this.rm.dynScale = 1; this.pace?.reset(); }
     this.env.applyPreset(p);
     this.world.setPreset(p);
     this.traffic.preset = p;
@@ -917,42 +922,14 @@ export class Game {
     return out;
   }
 
-  // Auto-quality governor (graphics quality = AUTO only). Watches real frame times while driving: when
-  // most frames miss ~40 fps it first lowers the render resolution, then drops a preset level for this session;
-  // resolution comes back once there is headroom again.
-  // (not in the first 40 s of a drive, while the area is still being built, and a level only after 12 s of it: the
-  // start of a drive is busy on any computer. And not saved: each slow start took a level off for good, and a
-  // gaming laptop ended up on VERY LOW. The detected level is the benchmark's)
+  _keptOn(p) { const K = this.rm.kept; if (!K) return; K.on = this.env.kept = !!this.world?.kerala && p.shadows !== 'off' && p.shadows !== 'still'; K.dispose(); }
+  // the picture kept quick enough for whatever it runs on: core/Pace.js
   _governor(dt) {
-    if (this.settings.graphics.quality !== 'auto' || this.state.mode !== 'drive' || document.hidden) return;
-    const G = (this.gov ||= { t: 0, slow: 0, fast: 0, n: 0, cool: 40, bad: 0 });
-    const ms = dt * 1000;
-    if (ms > 250) return; // hitch / tab switch, not steady load
-    G.cool -= dt;
-    if (this.world.job) { G.t = 0; G.n = 0; G.slow = 0; G.fast = 0; return; }   // (a tile being built: not steady load)
-    G.t += dt; G.n++;
-    if (ms > 25) G.slow++;
-    if (ms < 18) G.fast++;
-    if (G.t < 4) return;
-    const slow = G.slow / G.n, fast = G.fast / G.n;
-    G.t = 0; G.n = 0; G.slow = 0; G.fast = 0;
-    if (G.cool > 0) return;
-    const rm = this.rm;
-    G.bad = slow > 0.6 ? G.bad + 1 : 0;
-    if (slow > 0.6) {
-      if ((rm.dynScale || 1) > 0.72) { rm.dynScale = Math.max(0.7, (rm.dynScale || 1) - 0.1); rm.resize(); G.cool = 3; return; }
-      const i = QUALITY_LEVELS.indexOf(this.quality.level);
-      if (i > this.quality.floorIndex && G.bad >= 3) {
-        const lvl = QUALITY_LEVELS[i - 1];
-        G.bad = 0;
-        rm.dynScale = 1;
-        this.applyPreset(this.quality.apply(lvl));
-        this.ui.toast(`Graphics auto-adjusted to ${QUALITY_LABELS[lvl]}`, '', 3);
-        G.cool = 8;
-      }
-    } else if (fast > 0.9 && (rm.dynScale || 1) < 1) {
-      rm.dynScale = Math.min(1, rm.dynScale + 0.1); rm.resize(); G.cool = 6;
-    }
+    const S = this.settings.graphics; if (S.smooth === false || this.state.mode !== 'drive' || document.hidden) return; const rm = this.rm;
+    const P = this.pace ||= new Pace({ levels: QUALITY_LEVELS, level: () => this.quality.level, auto: () => S.quality === 'auto', scale: () => rm.dynScale || 1, setScale: (k) => { rm.dynScale = k; rm.resize(); },
+      setLevel: (l, down) => { this._byPace = true; try { this.applyPreset(this.quality.apply(l)); } finally { this._byPace = false; } if (down) this.ui.toast(`Graphics set to ${QUALITY_LABELS[l]}, to keep it running smoothly`, '', 3); },
+      remember: (l) => { if (S.paceLevel === l && S.paceGpu === this.quality.gpuKey) return; S.paceLevel = l; S.paceGpu = this.quality.gpuKey; this.settings.save(); } });
+    P.frame(dt * 1000, this._workMs || 0);
   }
 
   // ------------------------------------------------------------------ save slots
@@ -1039,7 +1016,7 @@ export class Game {
     this._drawn = false; const t0 = performance.now();
     if (n > 1) { this._noDraw = true; try { for (let k = 1; k < n; k++) { this._update(dt); this.input.endFrame(); } } catch (e) { console.error('[Game] update error', e); } this._noDraw = false; this._simMs = lerp(this._simMs ?? 20, (performance.now() - t0) / (n - 1), 0.1); }
     try { this._update(dt); } catch (e) { console.error('[Game] update error', e); if (!this._drawn && this.state.mode !== 'garage') try { this.rm.render(this.scene, this.camera, dt); } catch { /* drawing failed too */ } if (this.rm.backend === 'webgpu' && /GPU|WebGPU|createView/i.test(String(e?.message) + String(e?.stack))) this.rm.failWebGPU(e.message); this._errCount = (this._errCount || 0) + 1; if (this._errCount < 4) this.ui?.toast(`Error: ${e.message}`, 'err', 5); }
-    this.input.endFrame();
+    this.input.endFrame(); this._workMs = performance.now() - now;
   }
 
   // (out of the window of the car you've bumped, or that bumped you)
@@ -1242,9 +1219,9 @@ export class Game {
     this._guard();
     const fsv = this.onFoot.active ? (this._fsv ||= new THREE.Vector3()).set(this.onFoot.state.x, this.onFoot.state.y, this.onFoot.state.z) : player.renderer.group.position;
     this.env.viewVel = this.focusState; // rain streaks follow your speed
-    if (this.preset.shadows === 'still') { const e = this.camera.matrixWorld.elements, l = Math.hypot(e[8], e[10]) || 1; this.env.ahead = [-e[8] / l, -e[10] / l]; const n = (this.world.villas?.stats.made || 0) + (this.world.tiles?.size || 0) * 1e5; if (n !== this._stillN) { this._stillN = n; this.env.stale = true; } }
+    if (this.preset.shadows !== 'off' && (this.preset.shadows === 'still' || this.env.kept)) { const e = this.camera.matrixWorld.elements, l = Math.hypot(e[8], e[10]) || 1; this.env.ahead = [-e[8] / l, -e[10] / l]; const n = (this.world.villas?.stats.made || 0) + (this.world.tiles?.size || 0) * 1e5; if (n !== this._stillN) { this._stillN = n; this.env.stale = true; } }
     this.env.update(simulate ? dt : 0, fsv, false, this.camera.position);
-    if (this.env.redraw) { this.env.redraw = false; this.rm.stillShadows(this.scene); }
+    if (this.env.redraw) { this.env.redraw = false; if (this.preset.shadows === 'still') this.rm.stillShadows(this.scene); else if (this.rm.kept) this.rm.kept.due = true; }
     this.world.wet = this.env.state.wetness || 0; this.world.rainNow = this.env.state.rain || 0; this.world.night = this.env.state.night || 0; this.world.hour = this.env.hour; this.traffic.rain = this.env.state.rain || 0; this.peds.rain = this.env.state.rain || 0;
     // the day's rhythm: busy at the morning and evening rush, quiet in the small hours (traffic and people)
     const hr = this.env.hour ?? 12;
@@ -1304,6 +1281,7 @@ export class Game {
     this.fx.setLight(this.env.state.night); this.fx.setAir(this.env); if (simulate) this.fx.traffic(this.traffic.renderList || [], camPos, dt, this.env.state);
     this.fx.update(simulate ? dt : 0, this.camera);
     this.debris.update(simulate ? dt : 0);
+    VIEW.set(this.camera, !!this.mirrors?.on || mode === 'photo' || !!this._wide);
     if (this.trafficRenderer) {
       const moving = this.replay.active ? this.replay.trafficList : this.traffic.renderList;
       this.trafficRenderer.wet = this.env.state.wetness || 0;
@@ -1323,6 +1301,7 @@ export class Game {
     // audio
     this._audio(dt, mode);
     // render
+    { const E = Human.eye, p = this.camera.position; E.x = p.x; E.y = p.y; E.z = p.z; E.zoom = Math.max(1, 0.58 / Math.tan(this.camera.fov * Math.PI / 360)); }
     SKIN_ORIGIN.copy(this.camera.position); // skinned characters are skinned about the camera (float precision)
     this.world.lights.flushReflections(this.camera);
     this.rm.fx = this.fx2;
@@ -1347,9 +1326,10 @@ export class Game {
       this.rm.probe.off = !!this.env.indoors; this.rm.probe.place(f.x, f.y ?? 0, f.z, H); }
     if (this._noDraw) { this._hudDt = (this._hudDt || 0) + dt; return; }
     { const t = performance.now(); if (this._frT) this._simMs = lerp(this._simMs ?? 20, Math.min(200, t - this._frT), 0.05); }
+    if (this.world.kerala) { this.world.trees?.sort?.(VIEW); this.world.nearProps?.sort?.(VIEW); }
     this.interiors.view(this.camera);
     this.fx2.view = (this.airView ||= new AirView()).update(this, simulate ? dt : 0, mode === 'drive' || !this.onFoot.active); { const low = this.preset.post === 'off' && this.preset.textureSize > 256 && !this.rm.look; if (low || this.cones) (this.cones ||= new BeamCones(this.scene)).update(this.fx2.view.air, low); }
-    this.fx2.still = !simulate; this.fx2.went = (this.fx2.went || 0) + 1;
+    this.fx2.driving = mode === 'drive' && !this.onFoot.active; this.fx2.still = !simulate; this.fx2.went = (this.fx2.went || 0) + 1;
     this.rm.render(this.scene, this.camera, dt); this._drawn = true;
     if (mode === 'photo') this.photo.afterRender();
     // UI

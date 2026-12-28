@@ -8,8 +8,10 @@
 // grass tufts, whatever `hide` lists) is left out. preset.reflect: { size, faces } - pixels along a face, faces a frame
 // (under 1: one every few frames); none: off, and the cars go by the painted sky (Environment).
 import * as THREE from 'three';
+import { still } from './StillShadows.js';
 import { carEnv } from '../vehicles/CarMaterials.js';
 
+const LEFT = /^(near_|human_|vehicle_|train:|riders|plates|names|marker)/;
 const UP = 1.15;   // m over the ground: a car's waistline
 
 export class ReflectionProbe {
@@ -35,6 +37,12 @@ export class ReflectionProbe {
     this.face = 0; this.rounds = 0; this.placed = false;
   }
 
+  // a thing's parts that have no lamp on them
+  _unlit(o) {
+    const C = (this._parts ||= new WeakMap()), was = C.get(o); if (was && was.n === o.children.length && this.rounds - was.at < 40) return was.L; let lit = false; o.traverse((q) => { if (q.isLight) lit = true; });
+    const L = []; if (!lit) L.push(o); else { const down = (g) => { for (const c of g.children) { let l = false; c.traverse((q) => { if (q.isLight) l = true; }); if (!l) L.push(c); else down(c); } }; down(o); } C.set(o, { n: o.children.length, at: this.rounds, L }); return L;
+  }
+
   // where the cars are, and what not to draw: once a frame
   place(x, y, z, hide) { this.want.set(x, y + UP, z); this.hide = hide; }
 
@@ -43,14 +51,18 @@ export class ReflectionProbe {
     if (!this.target || scene !== this.scene || this.off || !this.rm.shadowsReady()) return;
     // the first time, and after being taken somewhere else: all of it at once
     const jump = !this.placed || this.want.distanceToSquared(this.at) > 60 * 60;
-    if (jump) { this.face = 0; this.due = 6; this.placed = true; } else this.due = Math.min(3, this.due + this.rate);
+    if (jump) { this.face = 0; this.due = 6; this.placed = true; } else this.due = Math.min(3, this.due + (this.rounds > 1 && this.want.distanceToSquared(this.at) < 0.25 ? this.rate * 0.2 : this.rate));   // (standing: the street hardly changes)
     let n = Math.floor(this.due); if (n < 1) return;
     this.due -= n;
     const R = this.rm.renderer, cube = this.cube;
     if (cube.coordinateSystem !== R.coordinateSystem) { cube.coordinateSystem = R.coordinateSystem; cube.updateCoordinateSystem(); }
     const target = R.getRenderTarget(), af = R.getActiveCubeFace?.() || 0, am = R.getActiveMipmapLevel?.() || 0;
     const sm = R.shadowMap, auto = sm.autoUpdate, need = sm.needsUpdate, mw = scene.matrixWorldAutoUpdate;
-    const shown = []; for (const o of this.hide) if (o?.visible) { o.visible = false; shown.push(o); }
+    const shown = [], off = (o) => { if (o.visible) { o.visible = false; shown.push(o); } };
+    // (what hangs lamps on itself keeps those: with a lamp fewer every material in the street was looked up anew, and again for the next picture - seven thousandths of a second each)
+    for (const o of this.hide) if (o?.visible) for (const q of this._unlit(o)) off(q);
+    // (small in a curved door: the street, its houses and trees do; who walks and drives there only on the top setting)
+    if (this.rate < 2) for (const o of scene.children) if (o.visible && !o.isLight && (LEFT.test(o.name) || (o.isInstancedMesh && !still(o)))) { if (o.name.startsWith('vehicle_')) { for (const q of this._unlit(o)) off(q); } else off(o); }
     sm.autoUpdate = false; sm.needsUpdate = false; scene.matrixWorldAutoUpdate = false;
     this.around?.(true);     // (the trees: pictures, not models)
     try {

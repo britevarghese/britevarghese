@@ -581,7 +581,7 @@ export class KeralaTile {
   }
 
   // inside a build step: has ~3 ms of work gone by since the last pause? (resumed steps reset _ys)
-  _due() { return performance.now() - (this._ys ?? (this._ys = performance.now())) > 3; }
+  _due() { return performance.now() - (this._ys ?? (this._ys = performance.now())) > 2; }
 
   // the build in stages (a generator), so the world can spread a tile over several frames instead of stalling one
   *buildSteps(M, opts) {

@@ -174,7 +174,8 @@ const carry = (q, { pre, post }) => { const o = new Float32Array(q.length); for 
 const EASY = { idle: 1, jumpLoop: 0.8, talk: 1, walk: 1, sitIdle: 1, crouchIdle: 0.6, crouchWalk: 0.6, jog: 0.55, sprint: 0.3 }, FINGER = /Hand(Thumb|Index|Middle|Ring|Pinky)([123])$/;
 const CURL = { Index: [0.2, 0.3, 0.18], Middle: [0.28, 0.38, 0.24], Ring: [0.36, 0.46, 0.3], Pinky: [0.42, 0.5, 0.34], Thumb: [0.06, 0.14, 0.16] };
 // what a hand does round a thing: each finger's three joints, and the thumb's
-const GRIPS = { fist: [[1.15, 1.45, 0.9], [0.3, 0.5, 0.6]], glass: [[0.62, 0.85, 0.5], [0.25, 0.35, 0.3]], phone: [[0.38, 0.7, 0.5], [0.1, 0.25, 0.3]] };
+const _hm0 = new THREE.Matrix4(), _hv0 = new THREE.Vector3(), _hv1 = new THREE.Vector3(), _hv2 = new THREE.Vector3(), _hq0 = new THREE.Quaternion(), _hq1 = new THREE.Quaternion(), _hq2 = new THREE.Quaternion();
+const GRIPS = { fist: [[1.15, 1.45, 0.9], [0.3, 0.5, 0.6]], glass: [[0.62, 0.85, 0.5], [0.25, 0.35, 0.3]], phone: [[0.38, 0.7, 0.5], [0.1, 0.25, 0.3]], gun: [[1.1, 1.45, 0.8], [0.25, 0.3, 0.35], [0.5, 0.75, 0.45]] };   // (four fingers, the thumb; the forefinger if it does something else: along a trigger guard)
 function openHand(b, q, k, fix) {
   const [, f, i] = FINGER.exec(b), rest = fix?.rest?.[b], open = rest ? new THREE.Quaternion().fromArray(rest) : new THREE.Quaternion(), bent = new THREE.Quaternion(), a = CURL[f][i - 1];
   if (f === 'Thumb' && !rest) open.fromArray(q, 0).slerp(new THREE.Quaternion(), 0.45); else if (f !== 'Thumb') open.multiply(bent.setFromAxisAngle(_lx, a));
@@ -251,7 +252,9 @@ const seg = (x, a, b) => clamp((x - a) / (b - a), 0, 1);
 function setW(a, w, rate) { if (!a) return; a.setEffectiveWeight(w); if (rate) a.setEffectiveTimeScale(rate); }
 
 const _pax = new THREE.Vector3(), _pw = new THREE.Vector3(), _pk = new THREE.Vector3(), _pf = new THREE.Vector3(), _pq = new THREE.Quaternion(), _pr = new THREE.Quaternion();
+const FINE = /^(Lashes|Eye2?|Glasses)$|Eyelash|Eyeball|Wolf3D_Eyes?|Teeth/i;
 export class Human {
+  static eye = { x: 0, y: 0, z: 0, zoom: 1 };   // (the camera's place, and how much its lens brings near: Game)
   // (person: someone put together from parts, see People.js; else a whole model as it is)
   constructor(model, { shadow = true, height, lib, idle = 'idle', outfit = null, person = null, skin = null, hair } = {}) {
     const fr = person && lib.wardrobe.frame(person);
@@ -305,6 +308,7 @@ export class Human {
     // and centred over the origin (one model was authored 2.3 m off it, so it walked and fell beside where it was)
     const hc = wpos(this.B.Hips, new THREE.Vector3());
     if (Math.hypot(hc.x, hc.z) > 0.15) { this.root.position.x -= hc.x; this.root.position.z -= hc.z; this.group.updateMatrixWorld(true); }
+    this._bounds();
     // rest measurements in character space
     const B = this.B, L = (a, b) => wpos(a, _p).distanceTo(wpos(b, _c));
     this.hipH = wpos(B.Hips, new THREE.Vector3()).y;
@@ -347,10 +351,20 @@ export class Human {
     this.strip();
     this.root.scale.multiplyScalar(k); this.root.position.multiplyScalar(k);
     for (const m of ['hipH', 'standH', 'thigh', 'shin', 'upper', 'fore', 'ankleH', 'hipW']) this[m] *= k;
-    this.person = who; this.worn = this.wardrobe.dress(who, this.skeleton, this.shadow); this.root.add(...this.worn.meshes); this.sway?.wear(who, this.worn.meshes);
+    this.person = who; this.worn = this.wardrobe.dress(who, this.skeleton, this.shadow); this.root.add(...this.worn.meshes); this.sway?.wear(who, this.worn.meshes); this._bounds();
     this.speedS = 0; this.lean = 0;
     this.eyes = this.gest = null; this.lookA = this.lookP = 0; if (this.prop) this.prop.visible = false; this._small();
     return true;
+  }
+  // where they are, for the renderer: a ball round them (nobody was left out of a picture, those behind one's back neither: twelve draws and seventy bones each, and again for the shadows)
+  _bounds() {
+    this.group.updateMatrixWorld(true); const at = new THREE.Vector3(), m = new THREE.Matrix4(); this._parts = [];
+    this.root.traverse((o) => { if (!o.isSkinnedMesh) return; m.copy(o.matrixWorld).invert().multiply(this.group.matrixWorld); const e = m.elements; o.boundingSphere = new THREE.Sphere(at.set(0, 0.9, 0).applyMatrix4(m).clone(), 2.3 * Math.hypot(e[0], e[1], e[2])); o.frustumCulled = true; this._parts.push(o); o._fine = FINE.test(o.name) || FINE.test(o.material?.name || ''); }); this._far = -1;
+  }
+  // eyes, lashes and teeth are a pixel at ten metres: not drawn there; never in the shadows
+  _detail() {
+    const e = this.group.matrixWorld.elements, E = Human.eye, d = Math.hypot(e[12] - E.x, e[13] - E.y, e[14] - E.z), k = d < 9 * E.zoom ? 0 : d < 34 ? 1 : 2; if (k === this._far) return; this._far = k;
+    for (const o of this._parts || []) { if (o._fine) { o.visible = k === 0 && !o._off; o.castShadow = false; } else o.castShadow = !!this.shadow && k < 2; }
   }
   // a child's head is a quarter bigger for its body than a grown-up's, less as they grow; and the bag they carry to school
   _small() {
@@ -413,7 +427,7 @@ export class Human {
   animate(speed, dt, airborne = false) {
     const L = (this._bl ||= Object.values(this.B)), Q = this._bq; if (this.sway) this.sway.dt += dt;
     if (this._hpOn) { this.B.Hips.position.copy(this._hp); this._hpOn = false; }   // (as the clips had it, before the feet were put on the ground)
-    if (Q) for (let i = 0; i < L.length; i++) L[i].quaternion.copy(Q[i]);
+    if (Q) for (let i = 0; i < L.length; i++) L[i].quaternion.copy(Q[i]); if (((this._dn = (this._dn | 0) + 1) & 7) === 1) this._detail();
     const r = this.mixer ? this._animateClips(speed, dt, airborne) : this._animateIK(speed, dt);
     const S = (this._bq ||= L.map(() => new THREE.Quaternion()));
     for (let i = 0; i < L.length; i++) S[i].copy(L[i].quaternion);
@@ -581,7 +595,25 @@ export class Human {
   // the fingers round what a hand holds (a glass, a phone, a stick, a gun, a bag), k of the way: they hang open otherwise.
   // After animate(), every frame it's held
   grip(side, k = 1, how = 'fist') {
-    const B = this.B, C = GRIPS[how]; for (const f of ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky']) for (let i = 1; i <= 3; i++) { const b = B[side + 'Hand' + f + i]; if (!b?.userData.rest) continue; b.quaternion.slerp(_ca.copy(b.userData.rest).multiply(_lq.setFromAxisAngle(_lx, (f === 'Thumb' ? C[1] : C[0])[i - 1])), k); }
+    const C = GRIPS[how]; for (const [b, ax, f, i] of this._flex(side)) b.quaternion.slerp(_ca.copy(b.userData.rest).multiply(_lq.setFromAxisAngle(ax, (f === 0 ? C[1] : f === 1 && C[2] || C[0])[i])), k);
+  }
+  // the axis each joint of a hand bends about, in its own frame: from the hand itself, once (every kind of skeleton has its own: taken for the same, the fingers of most stayed straight out round a pistol)
+  _flex(side) {
+    const K = (this._flexed ||= {}); if (K[side]) return K[side]; const B = this.B, L = [], H = B[side + 'Hand']; if (!H) return (K[side] = L); const all = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'].map((f) => [1, 2, 3].map((i) => B[side + 'Hand' + f + i]).filter((b) => b?.userData.rest)), was = all.flat().map((b) => b.quaternion.clone());
+    for (const b of all.flat()) b.quaternion.copy(b.userData.rest); H.updateWorldMatrix(true, true); const F = this.handFrame(side), v = new THREE.Vector3(), g = new THREE.Vector3(), q = new THREE.Quaternion();
+    if (F) all.forEach((J, f) => J.forEach((b, i) => { const tip = J[i + 1] || b.children.find((c) => c.isBone); if (tip) g.subVectors(wpos(tip, v), wpos(b, _v0)).normalize(); if (g.lengthSq() < 0.5) return; const to = f ? v.copy(F.palm) : v.copy(F.palm).multiplyScalar(0.75).addScaledVector(F.up, -0.6); const ax = new THREE.Vector3().crossVectors(g, to); if (ax.lengthSq() < 1e-4) return; ax.normalize().applyQuaternion(b.getWorldQuaternion(q).invert()); L.push([b, ax, f, i]); }));
+    all.flat().forEach((b, i) => b.quaternion.copy(was[i])); H.updateWorldMatrix(false, true); return (K[side] = L);
+  }
+  // a hand in the world: where it is, which way it points (wrist to knuckles), which way its palm looks, and up: towards the thumb's side
+  handFrame(side, F = {}) {
+    const B = this.B, W = B[side + 'Hand'], M = B[side + 'HandMiddle1'], I = B[side + 'HandIndex1'], P = B[side + 'HandPinky1'] || B[side + 'HandRing1']; if (!W || !M || !I || !P) return null; W.updateWorldMatrix(true, true);
+    F.at = wpos(W, F.at || new THREE.Vector3()); F.fwd = wpos(M, F.fwd || new THREE.Vector3()).sub(F.at); F.len = F.fwd.length(); F.fwd.normalize(); F.up = wpos(I, F.up || new THREE.Vector3()).sub(wpos(P, _v0)); F.up.addScaledVector(F.fwd, -F.up.dot(F.fwd)).normalize(); F.palm = (F.palm || new THREE.Vector3()).crossVectors(F.up, F.fwd); if (side === 'Left') F.palm.negate(); return F;
+  }
+  // a hand turned at the wrist: pointing along fwd, its palm looking to palm, k of the way
+  handTo(side, fwd, palm, k = 1) {
+    const F = this.handFrame(side, (this._hf ||= {})); if (!F || k <= 0) return; const W = this.B[side + 'Hand'], m = _hm0, f = _hv0.copy(fwd).normalize(), p = _hv1.copy(palm); p.addScaledVector(f, -p.dot(f)).normalize();
+    const q0 = _hq0.setFromRotationMatrix(m.makeBasis(F.fwd, F.palm, _hv2.crossVectors(F.fwd, F.palm))), q1 = _hq1.setFromRotationMatrix(m.makeBasis(f, p, _hv2.crossVectors(f, p))); q1.multiply(q0.invert()); if (k < 1) q1.slerp(_hq2.identity(), 1 - k);
+    W.getWorldQuaternion(_hq2).premultiply(q1); W.quaternion.copy(W.parent.getWorldQuaternion(q0).invert().multiply(_hq2)); W.updateWorldMatrix(false, true);
   }
   // a posture over what the clips do (places/Prayer.js): C: hips' height and place, how far the trunk is bent forward, knees, feet, hands (the left one's, the right mirrored), the head; for someone 1.75 m
   // tall; on: how far it's taken up. After animate()

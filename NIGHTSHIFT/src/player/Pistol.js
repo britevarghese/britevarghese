@@ -4,6 +4,8 @@
 // The arms are aimed on top of the walking clip (the legs keep walking); gunfire scatters the street and the
 // police hear it.
 import * as THREE from 'three';
+import { BodyIK } from '../vehicles/Interaction.js';
+import { makeGun, holdGun, cupGun } from '../story/HeistProps.js';
 import { bus } from '../core/EventBus.js';
 
 const MAG = 12, RANGE = 90, RATE = 0.16;
@@ -23,15 +25,7 @@ export class Pistol {
     this.g = game; this.of = onFoot;
     this.armed = false; this.aim = 0; this.mag = MAG; this.reserve = 96;
     this.cd = 0; this.reloadT = 0; this.raise = 0; this.flashT = 0; this.tracerT = 0;
-    // the gun: slide, frame, grip and trigger guard (dark steel), barrel along +z
-    const steel = new THREE.MeshStandardMaterial({ color: 0x1c1d20, roughness: 0.42, metalness: 0.75 });
-    const grip = new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.8, metalness: 0.1 });
-    const gun = new THREE.Group();
-    const slide = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.032, 0.19), steel); slide.position.set(0, 0.022, 0.045); gun.add(slide);
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.027, 0.018, 0.15), steel); frame.position.set(0, -0.002, 0.03); gun.add(frame);
-    const g2 = new THREE.Mesh(new THREE.BoxGeometry(0.029, 0.1, 0.045), grip); g2.position.set(0, -0.05, -0.025); g2.rotation.x = 0.28; gun.add(g2);
-    const guard = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.004, 4, 10, Math.PI), steel); guard.rotation.set(Math.PI, Math.PI / 2, 0); guard.position.set(0, -0.012, 0.03); gun.add(guard);
-    gun.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    const gun = makeGun();
     gun.visible = false;
     this.gun = gun; game.scene.add(gun);
     // muzzle flash, tracer, impact spark
@@ -161,45 +155,23 @@ export class Pistol {
     const of = this.of, h = of.human;
     if (!this.armed || !h || !of.active) { this.gun.visible = false; return; }
     const B = h.B, k = this.reloadT > 0 ? 0 : this.aim;
-    h.grip?.('Right'); if (k > 0.5) h.grip?.('Left', k);
     this.aimRay(_o, _d);
     _t.copy(_o).addScaledVector(_d, 30);                         // the point the crosshair is on
+    if (this._ikOf !== h) { this._ikOf = h; this._ik = new BodyIK(h); } const I = this._ik, UP = new THREE.Vector3(0, 1, 0);
     if (k > 0.01 && B.RightArm && B.RightForeArm && B.RightHand) {
-      const sh = B.RightArm.getWorldPosition(_a), dir = _b.subVectors(_t, sh).normalize();
-      const L = B.RightArm.getWorldPosition(new THREE.Vector3()).distanceTo(B.RightForeArm.getWorldPosition(new THREE.Vector3())) + B.RightForeArm.getWorldPosition(new THREE.Vector3()).distanceTo(B.RightHand.getWorldPosition(new THREE.Vector3()));
-      const recoil = (of.recoil || 0) * 0.05;
-      const hand = sh.clone().addScaledVector(dir, L * 0.96 - recoil).add(new THREE.Vector3(0, recoil * 0.6, 0));
-      const elbow = sh.clone().addScaledVector(dir, L * 0.5).add(new THREE.Vector3(0, -0.05, 0));
-      blendAim(h, B.RightArm, B.RightForeArm, elbow, k);
-      blendAim(h, B.RightForeArm, B.RightHand, hand, k);
-      // the left hand comes across to cup the grip
-      if (B.LeftArm && B.LeftForeArm && B.LeftHand) {
-        const lsh = B.LeftArm.getWorldPosition(new THREE.Vector3());
-        const grip = hand.clone().add(new THREE.Vector3(0, -0.04, 0)).addScaledVector(dir, -0.03);
-        const lel = lsh.clone().lerp(grip, 0.5).add(new THREE.Vector3(0, -0.12, 0));
-        blendAim(h, B.LeftArm, B.LeftForeArm, lel, k);
-        blendAim(h, B.LeftForeArm, B.LeftHand, grip, k);
-      }
+      // (held in both hands before the chest, the elbows a little bent: at the end of a straight arm the other one never reached it)
+      const sh = B.RightArm.getWorldPosition(_a), dir = _b.subVectors(_t, sh).normalize(), left = new THREE.Vector3().crossVectors(UP, dir).normalize(), L = I.len.upper + I.len.fore, recoil = (of.recoil || 0) * 0.05;
+      I.arm(-1, sh.clone().addScaledVector(dir, L * 0.86 - recoil).addScaledVector(left, 0.13).add(new THREE.Vector3(0, recoil * 0.6 + 0.02, 0)), new THREE.Vector3().addScaledVector(left, -0.6).addScaledVector(UP, -1).normalize(), k);
     }
     of.recoil = Math.max(0, (of.recoil || 0) - 0.25);
     // the gun in the right hand: along the aim when raised, pointing down and ahead when lowered
-    const hp = this._handPos(_a);
-    const s = of.state, fwd = _b.set(Math.sin(s.yaw), -1.6, Math.cos(s.yaw)).normalize();
-    const dir = new THREE.Vector3().subVectors(_t, hp).normalize().lerp(fwd, 1 - k).normalize();
-    _m.lookAt(_o.set(0, 0, 0), dir.clone().negate(), _up);
-    this.gun.quaternion.setFromRotationMatrix(_m);
-    this.gun.position.copy(hp).addScaledVector(dir, 0.04).add(new THREE.Vector3(0, -0.01, 0));
-    this.gun.visible = true;
+    const s = of.state; _b.subVectors(_t, B.RightHand.getWorldPosition(_a)).normalize(); this.gun.visible = holdGun(h, this.gun, k > 0.01 ? _b.clone() : null, k);
+    // (the left one round the right, from below)
+    if (k > 0.05 && B.LeftHand && h.handTo) { const d = _b.clone(), left = new THREE.Vector3().crossVectors(UP, d).normalize(); cupGun(h, d, (at) => I.arm(1, at, new THREE.Vector3().addScaledVector(left, 0.6).addScaledVector(UP, -1).normalize(), k), k); }
     this.gun.updateMatrixWorld(true);
   }
 }
 
-// rotate `bone` so `tip` heads for `target`, blended with the animated pose by k
-function blendAim(h, bone, tip, target, k) {
-  _q0.copy(bone.quaternion);
-  h._aim(bone, tip, target);
-  if (k < 0.999) { _q1.copy(bone.quaternion); bone.quaternion.copy(_q0).slerp(_q1, k); bone.updateWorldMatrix(false, true); }
-}
 
 // ray (o, d) against an oriented box {cx, cz, hx, hz, cos, sin} spanning heights y0..y0+h (or up to `top`): entry t
 function slab(o, d, b, y0, h, top) {

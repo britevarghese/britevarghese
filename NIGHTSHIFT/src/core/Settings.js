@@ -24,6 +24,7 @@ export const DEFAULT_SETTINGS = {
     timeOfDay: 'cycle',       // cycle (48-min game day) | real (local clock) | morning | day | evening | night
     motionBlur: true,
     showFps: false,
+    smooth: true,             // less sharp, then a level lower, when the pictures come slowly (Pace.js)
     mirrors: true,
   },
   gameplay: {

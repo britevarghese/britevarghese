@@ -168,7 +168,7 @@ export class VehicleRenderer {
       root.traverse((o) => {
         if (!o.isMesh) return;
         o.material = Array.isArray(o.material) ? o.material.map(cloneMat) : cloneMat(o.material);
-        o.castShadow = !!opts.shadow; o.receiveShadow = false;
+        /* (a badge, a bolt, a pane: no shadow of their own) */ if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); o.castShadow = !!opts.shadow && o.geometry.boundingSphere.radius * Math.max(o.scale.x, o.scale.y, o.scale.z) > 0.22 && !/glass|lens/.test([].concat(o.material)[0]?.userData.kind || ''); o.receiveShadow = false;
       });
     }
     this._tuneMaterials();
@@ -198,6 +198,12 @@ export class VehicleRenderer {
     this.brake = 0; this.night = 1; this.nitro = 0; this.lightsBroken = [false, false];
     this.damageApplied = 0;
     this.dentable = false;
+  }
+
+  // what's only a few dots of the picture from where one stands isn't drawn (a parked Subaru was a hundred and fifty draws: badges, bolts, dials)
+  _small(eye, s) {
+    const L = this._bits ||= (() => { const A = [], v = new THREE.Vector3(); this.group.updateMatrixWorld(true); for (const root of [this.lod0, this.lod1, ...(this.wheels || []).map((w) => w.pivot)]) root?.traverse((o) => { if (!o.isMesh || o.isSkinnedMesh || !o.geometry) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); const r = o.geometry.boundingSphere.radius * v.setFromMatrixScale(o.matrixWorld).x; if (r < 0.3) A.push({ o, r, mask: o.layers.mask, off: false }); }); return A.sort((a, b) => a.r - b.r); })();
+    const d = Math.max(0, Math.hypot(eye.x - s.x, eye.y - s.y - 0.8, eye.z - s.z) - 2.5), least = d * (VehicleRenderer.dots || 0.0025); for (const b of L) { const off = b.r < least; if (off === b.off) continue; b.off = off; if (off) { b.mask = b.o.layers.mask; b.o.layers.mask = 0; } else b.o.layers.mask = b.mask; }
   }
 
   // dust and mud on it (Grime.js): one layer over everything it's made of, its own
@@ -1060,6 +1066,7 @@ export class VehicleRenderer {
     }
     this._syncWheels(s);
     if (dt > 0 && this.grime) soil(this.grime.uDirt.value, dt, Math.sqrt(s.vx * s.vx + s.vz * s.vz) || 0, s.soft || 0, env?.wetness || 0, env?.rain || 0);
+    if (camPos && ((this._sn = (this._sn | 0) + 1) & 15) === 1) this._small(camPos, s);
     // distance LOD
     if (this.lod1 && camPos) {
       const d = Math.hypot(camPos.x - s.x, camPos.z - s.z);

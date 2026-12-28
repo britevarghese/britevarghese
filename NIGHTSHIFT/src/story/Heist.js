@@ -153,7 +153,7 @@ export class Heist {
     if (this.bag) {
       const H = this.of.human?.B?.LeftHand, on = !!H && this.of.active && this.of.body.group.visible;
       this.bag.visible = on;
-      if (on) { this.of.human.grip?.('Left'); H.getWorldPosition(this.bag.position); this.bag.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), this.of.state.yaw + Math.PI / 2); this.bag.updateMatrixWorld(true); }
+      if (on) { this.of.human.grip?.('Left'); H.getWorldPosition(this.bag.position); { const y = this.of.state.yaw; this.bag.position.x += Math.cos(y) * 0.05; this.bag.position.z -= Math.sin(y) * 0.05; } this.bag.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), this.of.state.yaw + Math.PI / 2); this.bag.updateMatrixWorld(true); }
     }
   }
   _people(dt) { if (this.people && this.g.interiors.active?.type === 'bank') this.people.update(dt); }
@@ -283,6 +283,7 @@ export class Heist {
     this.layout = A;
     this.people?.dispose();
     this.people = new BankPeople(this.g, A);
+    A.bodies = () => this.people?.folk() || [];
     A.dispose = () => { this.people?.dispose(); this.people = null; };
     return A;
   }
@@ -390,7 +391,8 @@ export class Heist {
       setVault(this.layout, this.open);
       if (this.open >= 1) {
         // the two step back and get down
-        for (const p of [P.manager, P.cashier]) if (p) { p.x += Math.sin(p.yaw + Math.PI) * 0.6; p.z += Math.cos(p.yaw + Math.PI) * 0.6; P._set(p, 'cower'); }
+        // (to one side, not on the threshold: whoever went in with the bag went through them)
+        [P.manager, P.cashier].forEach((p, i) => { if (!p) return; const to = M.vaultAside[i]; p.down = false; p.from = null; if (to) P.walk(p, to, 'cower'); else { p.x += Math.sin(p.yaw + Math.PI) * 0.6; p.z += Math.cos(p.yaw + Math.PI) * 0.6; P._set(p, 'cower'); } });
         this.say('leena', 'Bags. Fill them. Ninety seconds.');
         this.go('loot');
       }
@@ -403,7 +405,7 @@ export class Heist {
     this.obj('Fill the <b>bag</b> at the cash racks (hold <span class="key">E</span>).');
     this.racks = this.layout.marks.racks.map((r) => ({ ...r, k: 0 }));
     this.bag = makeBag(0x1a2a1a); g.scene.add(this.bag); this.bag.traverse((q) => q.layers.enable(INDOOR));
-    this.leena.goTo(this.layout.marks.vaultFront.x, this.layout.marks.vaultFront.z, { face: { x: this.layout.marks.staffMid.x, z: this.layout.marks.staffMid.z } });
+    this.leena.goTo(this.layout.marks.vaultWatch.x, this.layout.marks.vaultWatch.z, { face: { x: this.layout.marks.staffMid.x, z: this.layout.marks.staffMid.z } });
   }
   _loot(dt, input) {
     const s = this.of.state, R = this.racks.filter((r) => r.k < 1);

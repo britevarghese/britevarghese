@@ -13,6 +13,9 @@ export const PRIORITY = { VEHICLE: 1, ROAD: 2, BUILDINGS: 3, TRAFFIC: 4, ENVIRON
 // cached by browsers for a day, the fingerprint makes an updated model download at once
 export const modelUrl = (manifest, file) => `/assets/models/${file}${manifest?.hashes?.[file] ? `?v=${manifest.hashes[file]}` : ''}`;
 
+// The loader hands its parser along with each model, and that keeps the whole file it was unpacked from, and every piece of it on the way: 135 MB for the cars and people of a town. Nobody asks it anything again
+function tidy(gltf) { const p = gltf?.parser; if (p) { p.cache?.removeAll(); p.associations?.clear(); p.extensions = {}; p.plugins = {}; p.json = {}; p.sourceCache = {}; p.textureCache = {}; p.primitiveCache = {}; p.nodeCache = {}; delete gltf.parser; } return gltf; }
+
 export class AssetManager {
   constructor() {
     this.cache = new Map();     // url -> Promise<asset>
@@ -70,7 +73,7 @@ export class AssetManager {
   }
 
   loadGLTF(url, priority = PRIORITY.COSMETIC) {
-    return this._enqueue(url, priority, () => this.gltf.loadAsync(url).then((g) => this._shrink(g)));
+    return this._enqueue(url, priority, () => this.gltf.loadAsync(url).then((g) => this._shrink(g)).then(tidy));
   }
 
   // A model's pictures no bigger than `cap` points (set by the quality: 512 on Low): the lorry alone came with 54 of 1024,

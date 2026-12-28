@@ -228,8 +228,9 @@ export class QualityManager {
   // (v4: the benchmark used to time the world being built and the shaders compiling, and the governor saved every
   // drop it made: a gaming laptop ended up on VERY LOW. Earlier detections are measured again.
   // v5: the picture does more at every level - ambient occlusion, the grass field, the cloud layer, relief on the
-  // ground - so a level picked by timing the old one is timed again with what it draws now)
-  get gpuKey() { return `v5|${this.gpu.vendor}|${this.gpu.renderer}`; }
+  // ground - so a level picked by timing the old one is timed again with what it draws now.
+  // v6: a street is drawn with a third of the work. And a browser that makes up a new name for the card each time, so as not to be known by it, isn't a new computer each time)
+  get gpuKey() { return this._tier(gpuName(this.gpu.renderer).toLowerCase()) === null ? 'v6|unnamed' : `v6|${this.gpu.vendor}|${this.gpu.renderer}`; }
 
   resolveLevel() {
     const g = this.settings.graphics;
@@ -238,7 +239,10 @@ export class QualityManager {
     if (g.detectedQuality && g.detectedGpu !== this.gpuKey) g.detectedQuality = null; // new hardware (or a pre-ULTRA detection): measure again
     // (a phone: never above LOW automatically, whatever an earlier version measured)
     if (IS_MOBILE && g.detectedQuality && QUALITY_LEVELS.indexOf(g.detectedQuality) > QUALITY_LEVELS.indexOf('low')) g.detectedQuality = 'low';
-    return g.detectedQuality || this.guessLevel();
+    const d = g.detectedQuality || this.guessLevel();
+    // (what it turned out to manage in play, last time: Pace.js)
+    if (g.paceLevel && g.paceGpu === this.gpuKey && PRESETS[g.paceLevel] && QUALITY_LEVELS.indexOf(g.paceLevel) < QUALITY_LEVELS.indexOf(d)) return g.paceLevel;
+    return d;
   }
 
   // Build the effective preset: level preset + individual overrides from settings.

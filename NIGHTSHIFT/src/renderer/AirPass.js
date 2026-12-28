@@ -121,7 +121,7 @@ const SPEED = `
   void main() {
     vec2 c = texelAt(vUv); float d = texture2D(tDepth, c).x; vec3 p = viewPos(c, d), w = uToWorld * p, m = vec3(0.0); float car = 0.0;
     if (d < 0.99999) for (int i = 0; i < BOXES; i++) { vec4 S = uBoxS[i]; if (S.z <= 0.0) continue; vec3 q = w - uBoxP[i].xyz; vec2 l = vec2(q.x * S.y - q.z * S.x, q.x * S.x + q.z * S.y); if (abs(l.x) < S.z && abs(l.y) < S.w && q.y > -0.06 && q.y < uBoxP[i].w && (q.y > 0.05 || d > 0.0)) { m = uBoxV[i].xyz + uBoxV[i].w * vec3(q.z, 0.0, -q.x); car = 1.0; break; } }
-    vec4 a = uPrev * vec4(d < 0.99999 ? w + uMoved - m * uDt : w, 1.0); vec2 v = (vUv - (a.xy / a.w * 0.5 + 0.5)) * uK; if (a.w <= 0.0) v = vec2(0.0); float L = length(v), lim = 0.05; if (L > lim) v *= lim / L; gl_FragColor = vec4(v, min(-p.z, 900.0), car);
+    vec4 a = uPrev * vec4(d < 0.99999 ? w + uMoved - m * uDt : w, 1.0); vec2 v = (vUv - (a.xy / a.w * 0.5 + 0.5)) * uK; if (a.w <= 0.0) v = vec2(0.0); float L = length(v), lim = 0.03; if (L > lim) v *= lim / L; gl_FragColor = vec4(v, min(-p.z, 900.0), car);
   }`;
 const DRAWN = `
   #define TAPS %TAPS%
@@ -145,7 +145,7 @@ export class ShutterPass extends Pass {
    
     if (on) { U.uMoved.value.set(e[12] - W.x, e[13] - W.y, e[14] - W.z); if (U.uMoved.value.length() > 90 * dt + 1.5) on = false; }   // (a cut: nothing moved)
     if (on) {
-      U.tDepth.value = this.depth; U.uFull.value.set(this.depth.image.width, this.depth.image.height); U.uProjInv.value.copy(cam.projectionMatrixInverse); U.uToWorld.value.setFromMatrix4(cam.matrixWorld); U.uPrev.value.copy(W.m); U.uDt.value = dt; U.uK.value = Math.min(1.6, 1 / 70 / dt); const B = this.boxes, n = B ? B.n : 0;
+      U.tDepth.value = this.depth; U.uFull.value.set(this.depth.image.width, this.depth.image.height); U.uProjInv.value.copy(cam.projectionMatrixInverse); U.uToWorld.value.setFromMatrix4(cam.matrixWorld); U.uPrev.value.copy(now); /* (what the camera has come along, not how it has turned: a look round smeared the whole street) */ U.uDt.value = dt; U.uK.value = Math.min(1, 1 / 75 / dt); const B = this.boxes, n = B ? B.n : 0;
       for (let i = 0; i < 9; i++) { const P = U.uBoxP.value[i], S = U.uBoxS.value[i], V = U.uBoxV.value[i]; if (i >= n) { S.z = 0; continue; } const q = i * 12, a = B.a; P.set(a[q] - e[12], a[q + 1] - e[13], a[q + 2] - e[14], a[q + 3]); S.set(a[q + 4], a[q + 5], a[q + 6], a[q + 7]); V.set(a[q + 8], a[q + 9], a[q + 10], a[q + 11]); }
     }
     this.was ||= { m: new THREE.Matrix4(), x: 0, y: 0, z: 0 }; this.was.m.copy(now); this.was.x = e[12]; this.was.y = e[13]; this.was.z = e[14]; const auto = renderer.autoClear; renderer.autoClear = false;

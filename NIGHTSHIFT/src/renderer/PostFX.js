@@ -175,7 +175,7 @@ export class PostFX {
     const u = this.speed.uniforms;
     // (the road's own streaks are the shutter's now, pixel by pixel; the whole frame pulled outward is left for the nitro)
     const blur = this.preset.motionBlur ? (fx.nitro || 0) * 0.3 : 0, V = fx.view, depth = this.composer.readBuffer.depthTexture;
-    this.air.depth = this.shutter.depth = depth; this.air.view = V?.air || null; this.shutter.boxes = V?.boxes || null; this.shutter.dt = dt; this.shutter.went = fx.went || 0; fx.went = 0; this.shutter.enabled = !!this.preset.motionBlur && !fx.still;
+    this.air.depth = this.shutter.depth = depth; this.air.view = V?.air || null; this.shutter.boxes = V?.boxes || null; this.shutter.dt = dt; this.shutter.went = fx.went || 0; fx.went = 0; /* (at the wheel; and only when pictures come quickly: between two of them a slow computer has a long way to smear) */ this._slow = (this._slow || 0) + ((dt > 0.0245 ? 1 : 0) - (this._slow || 0)) * 0.08; this.shutter.enabled = !!this.preset.motionBlur && !fx.still && !!fx.driving && this._slow < 0.5;
     u.uBlur.value = blur;
     // camera motion blur from turning the view (mouse look, a swinging chase camera): where the point now at the
     // screen centre was last frame, as a screen-space slide; only fast turns smear, at most a few percent of the frame

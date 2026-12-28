@@ -2,7 +2,7 @@
 // sells), a pistol, a bag for the cash. And the poses people take when a gun comes out: hands up, hands on the head.
 import * as THREE from 'three';
 
-const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _q = new THREE.Quaternion();
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _q = new THREE.Quaternion(), _d = new THREE.Vector3();
 
 // ------------------------------------------------------------------------------------------------ masks
 // Kathakali faces: pacha (green: the hero), kathi (green with red: the proud villain), minukku (warm yellow: the gentle
@@ -63,18 +63,40 @@ function maskTexture(style) {
   return (texCache[style] = t);
 }
 
-// a mask: a shell over the face (a slice of an egg shape), its centre at the middle of the head, looking down +Z
-export function kathakaliMask(style = 'pacha') {
-  const g = new THREE.SphereGeometry(0.118, 28, 20, Math.PI / 2 - 1.15, 2.3, 0.3, 2.35);
-  g.scale(1.0, 1.22, 1.05);
+// a mask: papier-mache over THIS face: a grid of rays out of the middle of the head, each as long as the head is there and a little more (R(dir): that length, in metres). Of one egg shape for everybody it stood off one
+// face, and another's nose and chin came out under it
+export function kathakaliMask(style = 'pacha', R = null) {
+  const g = new THREE.SphereGeometry(1, 30, 24, Math.PI / 2 - 1.15, 2.3, 0.62, 1.98), P = g.attributes.position, W = 31, L = [];
+  for (let i = 0; i < P.count; i++) { _d.set(P.getX(i), P.getY(i), P.getZ(i)).normalize(); L.push(R ? R(_d) : 0.125 + 0.02 * Math.abs(_d.y)); }
+  // (smooth, as such a thing is: never less than what's under it)
+  for (let n = 0; n < 3; n++) { const S = L.slice(); for (let i = 0; i < L.length; i++) { const c = i % W, r0 = i - W, r1 = i + W; let a = S[i], k = 1; for (const q of [c ? i - 1 : -1, c < W - 1 ? i + 1 : -1, r0, r1 < L.length ? r1 : -1]) if (q >= 0) { a += S[q]; k++; } L[i] = Math.max(S[i] - 0.001, a / k); } }
+  for (let i = 0; i < P.count; i++) { _d.set(P.getX(i), P.getY(i), P.getZ(i)).normalize().multiplyScalar(L[i] + 0.009); P.setXYZ(i, _d.x, _d.y, _d.z); }
+  g.computeVertexNormals();
   // (the texture runs across the slice: flip it so the forehead is up and the face reads left to right)
   const U = g.attributes.uv; for (let i = 0; i < U.count; i++) U.setXY(i, 1 - U.getX(i), U.getY(i));
   const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: maskTexture(style), roughness: 0.55, metalness: 0.0 }));
   m.castShadow = true;
-  // (the inside: bare papier-mache, what shows round the head from behind)
+  // (the inside: bare papier-mache; and the elastic round the back of the head)
   const back = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x3a2a1c, roughness: 0.95, side: THREE.BackSide }));
   const grp = new THREE.Group(); grp.add(m, back); grp.name = 'mask';
+  if (R) { const q = [], ix = []; for (let i = 0; i <= 26; i++) { const a = 1.1 + (Math.PI * 2 - 2.2) * i / 26, d = R(_d.set(Math.sin(a), 0.1, Math.cos(a)).normalize(), true) + 0.004; for (const y of [-0.004, 0.004]) q.push(_d.x * d, _d.y * d + y, _d.z * d); if (i) { const b = i * 2; ix.push(b - 2, b - 1, b, b, b - 1, b + 1); } }
+    const e = new THREE.BufferGeometry(); e.setAttribute('position', new THREE.Float32BufferAttribute(q, 3)); e.setIndex(ix); e.computeVertexNormals(); grp.add(new THREE.Mesh(e, new THREE.MeshStandardMaterial({ color: 0x14100e, roughness: 0.9, side: THREE.DoubleSide }))); }
   return grp;
+}
+
+// how far this person's head goes from the middle of the face, in any direction (in the head bone's frame, metres): the skin; with the hair for the back
+function headShape(human, ax, scale) {
+  const head = human.B.Head, right = new THREE.Vector3().crossVectors(ax.up, ax.face).normalize(), skin = [], hair = [], m = new THREE.Matrix4(), v = new THREE.Vector3(), under = new Set(); head.traverse((o) => under.add(o));
+  human.root.traverse((o) => {
+    if (!o.isSkinnedMesh || o.name === 'worn' || /glass|lash|eye|teeth|maw|outfit|top|bottom|shoe|body|skirt|saree/i.test(`${o.name} ${o.material?.name || ''}`) && !/hair/i.test(o.name)) return; const S = o.skeleton, h = S.bones.indexOf(head); if (h < 0) return; m.multiplyMatrices(S.boneInverses[h], o.bindMatrix);
+    const P = o.geometry.attributes.position, I = o.geometry.attributes.skinIndex, W = o.geometry.attributes.skinWeight, on = S.bones.map((b) => under.has(b)), to = /hair|scarf|beard/i.test(`${o.name} ${o.material?.name || ''}`) ? hair : skin; if (!I || !W) return;
+    for (let i = 0; i < P.count; i++) { let w = 0; for (let k = 0; k < 4; k++) if (on[I.getComponent(i, k)]) w += W.getComponent(i, k); if (w < 0.5) continue; v.fromBufferAttribute(P, i).applyMatrix4(m).multiplyScalar(scale); to.push(v.dot(right), v.dot(ax.up), v.dot(ax.face)); }
+  });
+  if (skin.length < 300) return null;
+  let nz = -1, ny = 0; for (let i = 0; i < skin.length; i += 3) if (Math.abs(skin[i]) < 0.03 && skin[i + 2] > nz) { nz = skin[i + 2]; ny = skin[i + 1]; }   // (the tip of the nose)
+  const C = [0, ny + 0.022, nz - 0.108], polar = (A) => { const Q = new Float32Array(A.length / 3 * 4); for (let i = 0, o = 0; i < A.length; i += 3, o += 4) { const x = A[i] - C[0], y = A[i + 1] - C[1], z = A[i + 2] - C[2], l = Math.hypot(x, y, z) || 1; Q[o] = x / l; Q[o + 1] = y / l; Q[o + 2] = z / l; Q[o + 3] = l; } return Q; }, S = polar(skin), H = polar(hair);
+  const far = (Q, d, c) => { let l = 0; for (let i = 0; i < Q.length; i += 4) if (Q[i + 3] > l && Q[i] * d.x + Q[i + 1] * d.y + Q[i + 2] * d.z > c) l = Q[i + 3]; return l; };
+  return { C, right, R: (d, all) => { const s = far(S, d, 0.988) || far(S, d, 0.95) || 0.1, h = far(H, d, 0.988); return Math.min(0.2, all ? Math.max(s, h) : Math.max(s, Math.min(h, s + 0.012))); } };
 }
 
 // the face's forward and up axes in a head bone's own frame, from the rest pose (the character faces +Z)
@@ -98,32 +120,45 @@ export function wearHat(human, hat, up = 0.135) {
 export function wearMask(human, style) {
   const B = human.B, head = B.Head;
   if (!head) return null;
-  const ax = headAxes(human), m = kathakaliMask(style);
-  human.group.updateMatrixWorld(true);
-  const sc = head.getWorldScale(_a), s = 1 / Math.max(1e-4, (sc.x + sc.y + sc.z) / 3);
-  // the head's own size: the top of the head above the head bone (a model's head-top bone, or ~0.18 m)
-  const top = B.HeadTop_End ? B.HeadTop_End.getWorldPosition(_b).distanceTo(head.getWorldPosition(_c)) : 0.18;
-  const k = Math.min(1.25, Math.max(0.85, top / 0.19));
-  m.position.copy(ax.up).multiplyScalar(0.095 * k * s).addScaledVector(ax.face, 0.012 * s);
-  // rotate the mask's +Z onto the face axis, its +Y onto the head's up
-  const mtx = new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(ax.up, ax.face).normalize(), ax.up, ax.face);
-  m.quaternion.setFromRotationMatrix(mtx);
-  m.scale.setScalar(s * k);
-  head.add(m);
+  const ax = headAxes(human); human.group.updateMatrixWorld(true);
+  const sc = head.getWorldScale(_a), k = Math.max(1e-4, (sc.x + sc.y + sc.z) / 3), s = 1 / k, F = headShape(human, ax, k), m = kathakaliMask(style, F?.R);
+  if (F) m.position.copy(ax.up).multiplyScalar(F.C[1] * s).addScaledVector(ax.face, F.C[2] * s); else m.position.copy(ax.up).multiplyScalar(0.095 * s).addScaledVector(ax.face, 0.012 * s);
+  // its +Z onto the face axis, its +Y onto the head's up
+  m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(ax.up, ax.face).normalize(), ax.up, ax.face)); m.scale.setScalar(s); head.add(m);
+  // (spectacles come off for it, and go on again after)
+  const off = []; human.root.traverse((o) => { if (o.isMesh && /glasses/i.test(`${o.name} ${o.material?.name || ''}`)) { off.push(o); o._off = true; o.visible = false; } }); m.removeFromParent = function () { for (const o of off) { o._off = false; o.visible = true; } return THREE.Object3D.prototype.removeFromParent.call(this); };
   return m;
 }
 
 // ------------------------------------------------------------------------------------------------ the gun, the bag
 export function makeGun() {
-  const steel = new THREE.MeshStandardMaterial({ color: 0x1c1d20, roughness: 0.42, metalness: 0.75 });
-  const grip = new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.8, metalness: 0.1 });
-  const gun = new THREE.Group();
-  const slide = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.032, 0.19), steel); slide.position.set(0, 0.022, 0.045); gun.add(slide);
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(0.027, 0.018, 0.15), steel); frame.position.set(0, -0.002, 0.03); gun.add(frame);
-  const g2 = new THREE.Mesh(new THREE.BoxGeometry(0.029, 0.1, 0.045), grip); g2.position.set(0, -0.05, -0.025); g2.rotation.x = 0.28; gun.add(g2);
+  const steel = new THREE.MeshStandardMaterial({ color: 0x25272b, roughness: 0.38, metalness: 0.8 }), poly = new THREE.MeshStandardMaterial({ color: 0x17181a, roughness: 0.78, metalness: 0.1 }), gun = new THREE.Group(); gun.name = 'pistol';
+  // (seen from the side: z forward, y up; pressed out to its thickness, the edges broken)
+  const side = (pts, thick, mat, hole) => { const S = new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(z, y))); if (hole) S.holes.push(new THREE.Path(hole.map(([z, y]) => new THREE.Vector2(z, y)))); const g = new THREE.ExtrudeGeometry(S, { depth: thick - 0.004, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.0016, bevelSegments: 1, curveSegments: 4 }); g.translate(0, 0, -(thick - 0.004) / 2); g.rotateY(-Math.PI / 2); const m = new THREE.Mesh(g, mat); gun.add(m); return m; };
+  side([[-0.058, 0.009], [-0.058, 0.031], [-0.052, 0.036], [0.128, 0.036], [0.134, 0.03], [0.134, 0.009]], 0.026, steel);                                        // the slide
+  side([[-0.052, 0.008], [0.122, 0.008], [0.122, -0.007], [0.056, -0.01], [-0.004, -0.012], [-0.022, -0.012], [-0.047, -0.1], [-0.083, -0.094], [-0.06, -0.012], [-0.066, 0.002]], 0.024, poly);   // the frame and the grip
+  side([[-0.008, -0.009], [0.052, -0.009], [0.05, -0.032], [0.04, -0.04], [0.004, -0.04], [-0.012, -0.03]], 0.011, poly, [[-0.002, -0.013], [0.002, -0.033], [0.036, -0.034], [0.045, -0.029], [0.046, -0.013]]);   // the trigger guard
+  side([[0.018, -0.01], [0.024, -0.01], [0.019, -0.022], [0.022, -0.029], [0.016, -0.027], [0.013, -0.02]], 0.007, steel);                                       // the trigger
+  const box = (x, y, z, w, h, d, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); gun.add(m); }; box(0, 0.0395, 0.124, 0.004, 0.006, 0.006, poly); box(-0.0055, 0.039, -0.048, 0.005, 0.006, 0.007, poly); box(0.0055, 0.039, -0.048, 0.005, 0.006, 0.007, poly); box(0.0133, 0.026, 0.028, 0.001, 0.012, 0.045, poly);
+  for (let i = 0; i < 6; i++) for (const x of [-0.0134, 0.0134]) box(x, 0.022, -0.05 + i * 0.0058, 0.0012, 0.022, 0.0022, poly);
+  const bore = new THREE.Mesh(new THREE.CylinderGeometry(0.0062, 0.0062, 0.004, 12).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x020202 })); bore.position.set(0, 0.022, 0.1356); gun.add(bore);
   gun.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   return gun;
 }
+const GRIP = new THREE.Vector3(0, -0.047, -0.048), _hf = {};   // (the middle of its grip)
+// the pistol in the right hand, held: the fingers round it, the barrel the way the hand points. aim: the way it's pointed (the wrist turned to it, k of the way), or as the arm hangs
+export function holdGun(human, gun, aim = null, k = 1) {
+  if (aim && k > 0) human.handTo('Right', aim, _a.set(0, 1, 0).cross(aim), k);   // (thumb up, the palm to the left)
+  human.grip('Right', 1, 'gun'); const F = human.handFrame('Right', _hf); if (!F) return false;
+  gun.quaternion.setFromRotationMatrix(_gm.makeBasis(F.palm, F.up, F.fwd)); gun.position.copy(GRIP).negate().applyQuaternion(gun.quaternion).add(F.at).addScaledVector(F.fwd, F.len * 0.78).addScaledVector(F.palm, 0.026).addScaledVector(F.up, -0.008); gun.updateMatrixWorld(true); return true;
+}
+// the left hand round the right one, from below and in front: where its wrist goes (arm(at): moves the arm there), then the hand turned and closed. After holdGun
+export function cupGun(human, dir, arm, k = 1) {
+  const F = human.handFrame('Right', _hf); if (!F || k <= 0.02) return; const right = new THREE.Vector3(-dir.z, 0, dir.x).normalize(), along = dir.clone().multiplyScalar(0.86).addScaledVector(right, 0.42).add(new THREE.Vector3(0, 0.12, 0)).normalize();
+  const mid = F.at.clone().addScaledVector(F.fwd, F.len * 0.85).addScaledVector(F.palm, 0.03).addScaledVector(F.up, -0.045), at = mid.addScaledVector(along, -F.len * 0.95).addScaledVector(right, -0.04); arm(at); human.handTo('Left', along, right.clone().add(new THREE.Vector3(0, 0.35, 0)), k); human.grip('Left', k);
+}
+const _gm = new THREE.Matrix4();
+
 
 // a dark canvas holdall with two handles
 export function makeBag(color = 0x1c2230) {
@@ -149,7 +184,7 @@ export function handsUp(human, ik, w) {
     const sh = (side > 0 ? B.LeftArm : B.RightArm).getWorldPosition(new THREE.Vector3());
     const out = _c.copy(fwd).cross(up).multiplyScalar(-side);   // (+side = the character's left)
     const hand = sh.clone().addScaledVector(up, 0.42).addScaledVector(fwd, 0.08).addScaledVector(out, 0.14);
-    ik.arm(side, hand, out.clone().add(new THREE.Vector3(0, -0.6, 0)).normalize(), w);
+    ik.arm(side, hand, out.clone().add(new THREE.Vector3(0, -0.6, 0)).normalize(), w); human.handTo?.(side > 0 ? 'Left' : 'Right', new THREE.Vector3(0, 1, 0).addScaledVector(out, 0.12), fwd.clone(), w);   // (fingers up, the palms shown)
   }
 }
 // hands clasped on the back of the head (down on the floor, as told)
@@ -160,8 +195,9 @@ export function handsOnHead(human, ik, w) {
   const head = B.Head.getWorldPosition(new THREE.Vector3());
   for (const side of [1, -1]) {
     const out = _c.copy(fwd).cross(up).multiplyScalar(-side);
-    const hand = head.clone().addScaledVector(up, 0.1).addScaledVector(fwd, -0.07).addScaledVector(out, 0.05);
-    ik.arm(side, hand, out.clone().addScaledVector(fwd, 0.5).normalize(), w);
+    // (elbows forward beside the face: straight out to the sides they were a metre across, through whatever was next to them)
+    const hand = head.clone().addScaledVector(up, 0.13).addScaledVector(fwd, -0.075).addScaledVector(out, 0.075);
+    ik.arm(side, hand, out.clone().multiplyScalar(0.55).addScaledVector(fwd, 0.9).add(new THREE.Vector3(0, -0.25, 0)).normalize(), w); human.handTo?.(side > 0 ? 'Left' : 'Right', out.clone().multiplyScalar(-0.9).add(new THREE.Vector3(0, 0.45, 0)), fwd.clone().add(new THREE.Vector3(0, -0.35, 0)), w);
   }
 }
 void _q;

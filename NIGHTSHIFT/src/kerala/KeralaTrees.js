@@ -11,6 +11,7 @@
 // everywhere further off, in place of the generated plants and the distant lumps.
 import { inField } from '../air/Field.js';
 import * as THREE from 'three';
+import { twoCounts } from '../renderer/ViewCull.js';
 import { mergeFast as mergeGeometries } from '../core/MergeFast.js';   // (three's, with a fast path: see there)
 import { TILE, C, ROAD_HALF } from './KeralaTile.js';
 import { cutoutTexture } from '../renderer/Textures.js';
@@ -563,12 +564,11 @@ export class KeralaTrees {
     this.U.uM.value = this.modelR || 0;
     for (const [k, parts] of Object.entries(this.models)) {
       if (!this.modelR || !this.hi?.[k]) continue;
-      const cap = Math.min(this.hi[k].instanceMatrix.count, 1500);
+      const cap = Math.min(this.hi[k].instanceMatrix.count, 1500); let first = null;
       this.hiModel[k] = parts.map((p) => {
         const m = new THREE.InstancedMesh(p.geometry, p.material, cap);
         m.count = 0; m.frustumCulled = false; m.castShadow = this.shadows; m.receiveShadow = true; m.customDepthMaterial = p.depth;
-        m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-        m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage);
+        /* (all a tree's parts stand where it does: one list of places for them) */ if (first) { m.instanceMatrix = first.instanceMatrix; m.instanceColor = first.instanceColor; } else { first = m; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage); }
         m.name = `klTreeModel${k}`;
         this.group.add(m); this.modelMeshes.push(m);
         return m;
@@ -792,6 +792,18 @@ export class KeralaTrees {
     if (r.done) { this._job = null; this._filled = true; }
   }
 
+  // the modelled trees near by: those in the picture first, then those whose shadow may fall into it (ViewCull.js). Those too far off to be shown as models, till the next filling-in, are left out
+  sort(V) {
+    if (this.probing) return; const far = (this.U.uM.value + 5 + 3) ** 2, L = V.last; if (!L) return;
+    for (const mm of this.hiModel || []) {
+      if (!mm?.all || mm.sorted === V.n) continue; mm.sorted = V.n; const A = mm.all, C = mm.col, M = mm[0].instanceMatrix, Q = mm[0].instanceColor, W = M.array, T = Q.array, rest = this._rest ||= []; let a = 0, b = 0;
+      const put = (i, o) => { const q = i * 16, w = o * 16; for (let j = 0; j < 16; j++) W[w + j] = A[q + j]; T[o * 3] = C[i * 3]; T[o * 3 + 1] = C[i * 3 + 1]; T[o * 3 + 2] = C[i * 3 + 2]; };
+      for (let i = 0; i < mm.n; i++) { const q = i * 16, x = A[q + 12] + mm.ox, y = A[q + 13], z = A[q + 14] + mm.oz; if (V.on && (x - L.x) ** 2 + (z - L.z) ** 2 > far) continue; if (V.sees2(x, y + 6, z, 10)) put(i, a++); else rest[b++] = i; }
+      for (let i = 0; i < b; i++) put(rest[i], a + i);
+      M.clearUpdateRanges(); M.addUpdateRange(0, (a + b) * 16); Q.clearUpdateRanges(); Q.addUpdateRange(0, (a + b) * 3); M.needsUpdate = Q.needsUpdate = true; for (const m of mm) twoCounts(m, a, a + b);
+    }
+  }
+
   *_refillSteps(px, pz, tiles) {
     const R = this.U.uR.value + 70, m4 = new THREE.Matrix4(), col = new THREE.Color(), n = new Array(KINDS).fill(0), nm = new Array(KINDS).fill(0);
     const ox = Math.round(px), oz = Math.round(pz);   // (placed from here, not from the map's corner: see core/Near.js)
@@ -833,6 +845,6 @@ export class KeralaTrees {
     }
     // in, all at once
     this.hi.forEach((m, k) => { m.position.set(ox, 0, oz); m.instanceMatrix.array.set(S.m[k].subarray(0, n[k] * 16)); m.instanceColor.array.set(S.c[k].subarray(0, n[k] * 3)); m.count = n[k]; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; });
-    this.hiModel.forEach((mm, k) => { for (const m of mm || []) { m.position.set(ox, 0, oz); m.instanceMatrix.array.set(S.mm[k].subarray(0, nm[k] * 16)); m.instanceColor.array.set(S.mc[k].subarray(0, nm[k] * 3)); m.count = nm[k]; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } });
+    this.hiModel.forEach((mm, k) => { if (!mm) return; mm.n = nm[k]; mm.ox = ox; mm.oz = oz; mm.all = S.mm[k].slice(0, nm[k] * 16); mm.col = S.mc[k].slice(0, nm[k] * 3); mm.sorted = -1; for (const m of mm) m.position.set(ox, 0, oz); });
   }
 }
