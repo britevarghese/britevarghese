@@ -103,7 +103,7 @@ function tidy(R) {
     let cut = 0;
     for (let k = 1; k < R.length - 1; k++) {
       const ax = R[k][0] - R[k - 1][0], az = R[k][1] - R[k - 1][1], bx = R[k + 1][0] - R[k][0], bz = R[k + 1][1] - R[k][1], a = Math.hypot(ax, az), b = Math.hypot(bx, bz);
-      if (a < 0.5 || b < 0.5 || ((ax * bx + az * bz) / (a * b) < -0.35 && Math.min(a, b) < 45)) { R.splice(k, 1); k--; cut++; }
+      if (a < 0.5 || b < 0.5 || ((ax * bx + az * bz) / (a * b) < -0.35 && Math.min(a, b) < 45 && Math.min(a, b) * Math.abs(ax * bz - az * bx) / (a * b) < 7)) {   /* (there and back on one road. Not a sharp turn into another: that junction left out, the way ran through two houses) */ R.splice(k, 1); k--; cut++; }
     }
     if (!cut) break;
   }
@@ -840,7 +840,12 @@ export class Game {
     const goals = about(x, z, 400, 12, 6, (q) => q.dist * 1.5 + (toward && q.dx * toward[0] + q.dz * toward[1] < 0 ? 400 : 0)); if (!goals.length) return null;
     const W = R.way(starts, goals); if (!W) return null;
     const out = {}, run = (l, s0, s1) => { const Q = []; l.sample(s0, out); Q.push([out.x, out.z]); let c = 0; for (let i = 1; i < l.pts.length - 1; i++) { c += Math.hypot(l.pts[i][0] - l.pts[i - 1][0], l.pts[i][1] - l.pts[i - 1][1]); if (c > s0 + 1 && c < s1 - 1) Q.push([l.pts[i][0], l.pts[i][1]]); } l.sample(s1, out); Q.push([out.x, out.z]); return Q; };
-    const Q = [[f.x, f.z], ...(W.direct ? run(W.start.lane, W.start.s, Math.max(W.start.s + 0.5, W.goal.s)) : [...run(W.start.lane, W.start.s, W.start.lane.length), ...W.lanes.flatMap((l) => run(l, 0, l.length)), ...run(W.goal.lane, 0, W.goal.s)])];
+    // (over a junction the way traffic turns there; or, where none does, to where the two roads meet. Straight from one's end to the other's start it cut the corner, through a house now and then)
+    const over = (a, b) => {
+      const c = a.next?.find((k) => k.kind === 'connector' && k.next?.includes(b)); if (c && c.length > 3) return [0.25, 0.5, 0.75].map((k) => { c.sample(c.length * k, out); return [out.x, out.z]; });
+      a.sample(a.length, out); const ax = out.x, az = out.z, ux = out.dx, uz = out.dz; b.sample(0, out); const wx = out.x - ax, wz = out.z - az, k = ux * out.dz - uz * out.dx; if (Math.abs(k) < 0.25) return []; const t = (wx * out.dz - wz * out.dx) / k, q = (wx * uz - wz * ux) / k; return t > 1 && t < 45 && q < -1 && q > -45 ? [[ax + ux * t, az + uz * t]] : [];
+    };
+    const Q = [[f.x, f.z], ...(W.direct ? run(W.start.lane, W.start.s, Math.max(W.start.s + 0.5, W.goal.s)) : [...run(W.start.lane, W.start.s, W.start.lane.length), ...W.lanes.flatMap((l, i) => [...over(i ? W.lanes[i - 1] : W.start.lane, l), ...run(l, 0, l.length)]), ...over(W.lanes[W.lanes.length - 1] || W.start.lane, W.goal.lane), ...run(W.goal.lane, 0, W.goal.s)])];
     if (W.goal.dist < 60) Q.push([x, z]); return tidy(Q);
   }
   // still on the way? What's behind is taken off it (worked out afresh every five seconds it was a stutter each time)
