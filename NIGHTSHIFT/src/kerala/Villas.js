@@ -70,7 +70,7 @@ export function packPlan(V, L) {
 export function unpackPlan(A, o) {
   const g = () => A[o++], V = { style: STYLES[g()], seed: (g() | g() << 16) >>> 0, floors: g(), wall: g(), age: g(), w: [g(), g()], z: [g(), g()], front: g(), base: g(), roof: true, ov: [g(), g(), g(), g()], balcony: !!g(), porch: { hw: g(), d: g(), sw: g(), ns: g(), rise: g(), floor: !!g() } }, c = g(), C = { a: g(), b: g(), side: g(), z: g(), y0: g() }, y = g(), Y = { a: g(), b: g(), z0: g(), z1: g() }, odd = g(), door = g(), nh = g(), n = g(); V.car = c ? C : null; V.yard = y ? Y : null; V.odd = !!odd; V.door = door < -900 ? null : door; V.pts = Array.from({ length: n }, () => { const s = g(), z = g(), f = g(); return [s, z, f >> 3, f & 7]; }); V.hips = nh ? Array.from({ length: nh }, () => Array.from({ length: 4 }, () => [g(), g()])) : null; return V;
 }
-export class Home { constructor(o) { Object.assign(this, o); this._V = null; } get V() { return this._V ||= unpackPlan(this.tile.plans, this.o); } }
+export class Home { constructor(o) { Object.assign(this, o); this._V = null; } get V() { return this._V ||= this.tile.plans ? unpackPlan(this.tile.plans, this.o) : null; } }
 // the ground round it, every two metres, from its own floor
 function gridOf(v) {
   const V = v.V, Q = v.at, t = v.tile, Y = V.yard || { a: -2, b: 2, z1: 2 }, x0 = Math.min(V.w[0], Y.a) - 1.6, x1 = Math.max(V.w[1], Y.b) + 1.6, z0 = -0.6, z1 = Math.max(Y.z1, V.z[1] + 1.5) + 0.8, nx = Math.max(2, Math.ceil((x1 - x0) / 2) + 1), nz = Math.max(2, Math.ceil((z1 - z0) / 2) + 1), dx = (x1 - x0) / (nx - 1), dz = (z1 - z0) / (nz - 1), h = new Float32Array(nx * nz);

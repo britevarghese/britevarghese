@@ -40,7 +40,7 @@ export class Life {
       const id = `${Math.round(c.cx)},${Math.round(c.cz)}`; let h = this.homes.get(id); if (!h) { h = { id, x: c.cx, z: c.cz, F: family(id) }; h.F.at = h; this.homes.set(id, h); } h.c = c; h.d = d; L.push(h);
     }
     L.sort((a, b) => a.d - b.d); this.L = L.slice(0, 320); this.fx = f.x; this.fz = f.z;
-    if (this.homes.size > 1500) for (const [id, h] of this.homes) if (hyp(h.x - f.x, h.z - f.z) > 900 && !h.F.people.some((p) => this.about.has(p.id))) this.homes.delete(id);
+    if (this.homes.size > 500) for (const [id, h] of this.homes) if (hyp(h.x - f.x, h.z - f.z) > 900 && !h.F.people.some((p) => this.about.has(p.id))) this.homes.delete(id);
   }
   // just outside a building's door: where, and which way is out
   // one of those on their way to pray in the place there (`do` holy at o: places/Prayer.js), by their day's plan

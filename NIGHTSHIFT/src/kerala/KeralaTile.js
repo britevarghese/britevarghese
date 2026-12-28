@@ -4621,5 +4621,8 @@ export class KeralaTile {
     // (the canals' mask too: a 1024 x 1024 texture a tile with any waterway, left on the GPU for every tile let go)
     this.canalMask?.dispose(); this.canalMask = null; this.wor?.dispose(); this.gro?.dispose(); this.riv?.dispose();
     this.cls = null; this.visCanvas = null; this.trees = null; this._rg = null; this._rd = null; this._overC = null; this._deckC = null; this._kinC = null; this._bg = null; this.bumps = [];
+    // (and nothing big stays with it: somebody's home knows its house, the house its porch, the porch this tile, and with it every wall and roof of the four square kilometres stayed in memory: 450 MB after a round of three towns)
+    this.group?.clear(); this.group = null; for (const k of ['near', 'plans', '_porch', '_pv', '_hPre', 'h0', '_endsBy', '_cnG', '_rsOn', '_gr', '_wpolys', '_moved', '_bx', 'data', 'terrain', 'lampPoolOf', '_edgeShared']) this[k] = null;
+    for (const k of ['villas', 'gateways', 'gates', 'parkedCars', 'lampHeads', 'scooterSpots', 'scooterMeshes', 'teaShops', 'entrances', 'landmarks', 'busStops', 'crossings', 'names', 'poi']) if (this[k]) this[k] = []; this.gone = true;
   }
 }
