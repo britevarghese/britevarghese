@@ -4,6 +4,7 @@ import { StillShadows, still } from './StillShadows.js';
 import * as THREE from 'three';
 import { roadLight } from './GroundBeam.js';
 import * as VP from '../core/Viewport.js';
+import { IS_MOBILE } from '../core/QualityManager.js';
 import { bus } from '../core/EventBus.js';
 
 // The everyday grade that goes with the film curve (AgX): the colour and contrast the curve takes out, put back.
@@ -95,9 +96,9 @@ export class RendererManager {
     }
     if (!this.renderer) {
       const canvas = document.createElement('canvas');
-      const gl = canvas.getContext('webgl2', { antialias: preset.antialias === 'msaa' && preset.post === 'off', powerPreference: 'high-performance', stencil: false, depth: true, preserveDrawingBuffer: false });
+      const gl = canvas.getContext('webgl2', { antialias: IS_MOBILE && preset.post === 'off', powerPreference: 'high-performance', stencil: false, depth: true, preserveDrawingBuffer: false });
       if (!gl) throw new Error(window.vettaDesktop ? 'The graphics card could not be used. Install its newest driver (from NVIDIA, AMD or Intel), then start VETTA again.' : 'WebGL2 is not available in this browser. Please enable hardware acceleration or use a newer Chrome/Edge/Firefox.');
-      this.renderer = new THREE.WebGLRenderer({ canvas, context: gl, antialias: preset.antialias === 'msaa' && preset.post === 'off' });
+      this.renderer = new THREE.WebGLRenderer({ canvas, context: gl, antialias: IS_MOBILE && preset.post === 'off' }); this.renderer.debug.checkShaderErrors = !!navigator.webdriver;   /* (asked after each shader, the picture waits for the answer: only when it's being tested) */
       this.backend = 'webgl2';
     }
     const r = this.renderer;
@@ -132,9 +133,8 @@ export class RendererManager {
 
   setupPost(scene, camera) {
     this.scene = scene; this.camera = camera;
-    this.post?.dispose?.();
-    this.post = null;
-    roadLight.hdr = false;
+    const old = this.post; this.post = null; this._await = false;
+    const gone = () => { old?.dispose?.(); roadLight.hdr = false; };
     const preset = this.preset;
     // A film-like response (AgX): highlights roll off and lose colour as they do through a lens - a white pole in the
     // headlamps is bright, not a glowing bar - with the contrast and colour it takes out put back by a grade.
@@ -142,15 +142,21 @@ export class RendererManager {
     this.film = this.backend === 'webgl2';
     this.renderer.toneMapping = this.film ? THREE.CustomToneMapping : THREE.NeutralToneMapping;
     // (ambient occlusion asked for where there is no chain: it gets a short one of its own)
-    if (preset.post === 'off' && !(this.film && preset.ao && preset.ao !== 'off')) return;
+    // (every computer's picture goes through a chain, the shortest at least: its edges are smoothed whatever level it began at, and the shaders are the same at every level -
+    // drawn straight to the screen at LOW they were others, two hundred to be made anew in the middle of the road. A phone draws straight to its screen)
+    if (preset.post === 'off' && !(this.film && preset.ao && preset.ao !== 'off') && !(this.film && this._chained())) { gone(); return; }
     if (this.backend === 'webgl2') {
-      return import('./PostFX.js').then(({ PostFX }) => {
-        this.post = new PostFX(this.renderer, scene, camera, preset); roadLight.hdr = true;
+      // (nothing's drawn till it's there: one picture without it, and every shader was made a second time for that alone)
+      const make = (PostFX) => {
+        old?.dispose?.(); this._await = false; this._PostFX = PostFX; this.post = new PostFX(this.renderer, scene, camera, preset); roadLight.hdr = true;
         // (the full chain grades in a pass of its own, where a photo filter can work on it: the plain curve after it)
         if (preset.post !== 'off') this.renderer.toneMapping = THREE.AgXToneMapping;
         this.resize();
-      }).catch((e) => { console.warn('[Renderer] post-processing unavailable', e); this.post = null; });
+      }, no = (e) => { console.warn('[Renderer] post-processing unavailable', e); this._await = false; this._can = false; this.post = null; roadLight.hdr = false; this.resize(); };
+      if (this._PostFX) { try { make(this._PostFX); } catch (e) { no(e); } return; }
+      this._await = true; return import('./PostFX.js').then((m) => make(m.PostFX)).catch(no);
     }
+    gone();
     return import('./PostFXGPU.js').then(({ PostFXGPU }) => {
       this.post = new PostFXGPU(this.renderer, scene, camera, preset, this.WGPU); roadLight.hdr = true;
       this.renderer.toneMapping = THREE.AgXToneMapping;   // (the film curve; the chain's last nodes are its grade)
@@ -181,16 +187,30 @@ export class RendererManager {
     if (!this.renderer) return;
     const p = this.preset;
     // dynScale: runtime resolution drop from the auto-quality governor (1 = full preset resolution)
-    const pr = Math.min(devicePixelRatio || 1, p.pixelRatioCap) * p.resolutionScale * (this.dynScale || 1);
-    this.pixelRatio = pr;
-    this.renderer.setPixelRatio(pr);
     const w = VP.width(), h = VP.height();   // (a phone held upright plays turned sideways: see Viewport)
+    // By how many pixels each level draws (p.pixels, in millions), of those the screen really has. (It went by the page's pixels: on a laptop with Windows at 150 % the page has
+    // 1280 by 720 for a screen of 1920 by 1080, LOW was seven tenths of that, the governor took another third: 650 by 360, blown up three times)
+    const page = Math.max(1, w * h), dpr = Math.min(devicePixelRatio || 1, 3), most = Math.max(2.1, p.pixels * 3) * 1e6, full = Math.min(dpr, Math.sqrt(most / page));
+    const pr = Math.min(full, Math.sqrt(p.pixels * 1e6 / page)) * p.resolutionScale * (this.dynScale || 1), chain = this.backend === 'webgl2' && (this._chained() || p.post !== 'off');
+    this.pixelRatio = pr; this.fullRatio = full;
+    this.renderer.setPixelRatio(chain ? full : pr);
     this.renderer.setSize(w, h);
     if (this.camera) { this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
-    this.post?.setSize?.(w, h, pr);
+    this.post?.setSize?.(w, h, pr, full); this.studio?.setSize(w, h, Math.min(full, Math.sqrt(2.1e6 / page)), full);
   }
+  // (a buffer that holds light brighter than white: every computer has it, not every phone)
+  _chained() { if (this._can === undefined) { const gl = this.backend === 'webgl2' && this.renderer?.getContext?.(); this._can = !!gl && !IS_MOBILE && !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float')); } return this._can; }
+
+  /** Something by itself, close up - a car in the garage: at the screen's own sharpness, four samples a pixel, whatever the world outside is drawn at */
+  renderStudio(scene, camera) {
+    if (!this._chained()) { this.renderer.render(scene, camera); return; }
+    if (this.studio === undefined) { this.studio = null; import('./PostFX.js').then(({ PostFX }) => { this.studio = new PostFX(this.renderer, scene, camera, { post: 'off', ao: 'off', antialias: 'msaa' }); this.resize(); }).catch(() => {}); }
+    if (this.studio) { const P = this.studio.composer.passes[0]; P.scene = scene; P.camera = camera; this.studio.render(0, this.fx); } else this.renderer.render(scene, camera);
+  }
+  endStudio() { this.studio?.dispose(); this.studio = undefined; }
 
   render(scene, camera, dt) {
+    if (this._await) return;
     // count every pass of the frame (post-processing renders several times per frame)
     const info = this.renderer.info;
     if (info) { info.autoReset = false; info.reset?.(); }

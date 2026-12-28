@@ -417,10 +417,31 @@ export class Game {
     if (force) this.env.update(0, new THREE.Vector3(), true);
   }
   applyGraphicsSettings() {
-    const level = this.quality.resolveLevel();
+    this.quality.load = null; const level = this.quality.resolveLevel();
     const p = this.quality.apply(level);
-    this.applyPreset(p);
-    this.ui?.toast(`Graphics: ${QUALITY_LABELS[level]}`);
+    this.changeOver(p, false, () => this.ui?.toast(`Graphics: ${QUALITY_LABELS[level]}`));
+  }
+  // Another level's shaders are others - with shadows or without, for so many lamps -, and all of them are made anew: a hundred at once stood the picture still for up to fifteen seconds, in the
+  // middle of the road, on the very computers that were slow already. Made ready in the background first, while everything goes on as it is; then changed over
+  changeOver(p, byPace, after) {
+    const R = this.rm, was = this.preset, key = (q) => `${q.shadows !== 'off'}|${q.streetLights}`, turn = this._turn = (this._turn || 0) + 1;
+    // (what the cars mirror stays, only seldomer looked at: without it their paint is another shader)
+    if (byPace && was?.reflect && !p.reflect) p.reflect = { ...was.reflect, faces: 0.15 };
+    const go = () => { if (turn !== this._turn) return; this._byPace = !!byPace; try { this.applyPreset(p); } finally { this._byPace = false; } after?.(); };
+    if (R.backend !== 'webgl2' || !this._drawn || !was || key(p) === key(was)) { go(); return; }
+    const set = (q) => { R.renderer.shadowMap.enabled = this.env.sun.castShadow = q.shadows !== 'off'; this.world.lights?.setDynamicCount?.(q.streetLights || 0); };
+    // (a few at a time, between the pictures: to ask for them all at once took a third of a second by itself)
+    const had = new Set(R.renderer.info.programs), seen = new Set(), L = []; this.scene.traverse((o) => { for (const m of o.material ? [].concat(o.material) : []) { const k = `${m.uuid}${o.isInstancedMesh ? 'i' : ''}${o.isSkinnedMesh ? 's' : ''}${o.instanceColor ? 'c' : ''}${o.receiveShadow ? 'r' : ''}`; if (!seen.has(k)) { seen.add(k); L.push(o); } } });
+    const some = () => {
+      if (turn !== this._turn) return; const part = L.splice(0, 9), t = performance.now();
+      if (part.length) { set(p); try { do this.warm({ traverse: (cb) => part.forEach(cb), traverseVisible() {} }); while (performance.now() - t < 5 && (part.splice(0, 99, ...L.splice(0, 6)), part.length)); } finally { set(was); } setTimeout(some, 30); return; }
+      this._made((R.renderer.info.programs || []).filter((q) => !had.has(q)), 90000).then(go, go);
+    }; some();
+  }
+  // till these shaders are really there (three's own word for it goes by what each material has on just now: the old ones, by then). told: how much of them, 0 to 1
+  _made(L = this.rm.renderer.info.programs || [], most = 60000, told = null) {
+    const t0 = performance.now(), n = L.length || 1; let left = L.slice();
+    return new Promise((done) => { const look = () => { left = left.filter((q) => { try { return q.program && !q.isReady(); } catch { return false; } }); told?.(1 - left.length / n); if (!left.length || performance.now() - t0 > most) done(); else setTimeout(look, 60); }; look(); });
   }
   applyPreset(p, silent = false) {
     this.preset = p;
@@ -674,8 +695,10 @@ export class Game {
   async play() {
     if (this._starting) return;
     this._starting = true;
-    // (what the drive draws first, compiled before it starts: a few seconds at most)
-    try { await Promise.race([this.warm(this.scene), new Promise((r) => setTimeout(r, 4000))]); } finally { this._starting = false; }
+    // What the drive draws is made ready before it starts, all of it. (Four seconds were given it, and whatever wasn't done by then stood the picture still one by one while one drove off: on Windows,
+    // the first time, that's a minute's work. Kept by the computer: the next time it's there at once)
+    { let veil = null; const t0 = performance.now(), told = (k) => { if (performance.now() - t0 < 700 || k >= 1) return; if (!veil) { veil = document.createElement('div'); veil.className = 'ready-veil'; veil.innerHTML = '<div><b>Getting the picture ready</b><i><u></u></i><small>This takes a while only the first time</small></div>'; document.body.appendChild(veil); } veil.querySelector('u').style.width = `${Math.round(k * 100)}%`; };
+      try { if (this.rm.backend === 'webgl2') { this.warm(this.scene); await this._made(undefined, 75000, told); } else await Promise.race([this.warm(this.scene), new Promise((r) => setTimeout(r, 4000))]); } finally { this._starting = false; veil?.remove(); } }
     this.ui.clear();
     this.state.mode = 'drive';
     this.camCtl.cinematic = null;
@@ -930,8 +953,9 @@ export class Game {
   _governor(dt) {
     const S = this.settings.graphics; if (S.smooth === false || this.state.mode !== 'drive' || document.hidden) return; const rm = this.rm;
     const P = this.pace ||= new Pace({ levels: QUALITY_LEVELS, level: () => this.quality.level, auto: () => S.quality === 'auto', scale: () => rm.dynScale || 1, setScale: (k) => { rm.dynScale = k; rm.resize(); },
-      setLevel: (l, down) => { this._byPace = true; try { this.applyPreset(this.quality.apply(l)); } finally { this._byPace = false; } if (down) this.ui.toast(`Graphics set to ${QUALITY_LABELS[l]}, to keep it running smoothly`, '', 3); },
-      remember: (l) => { if (S.paceLevel === l && S.paceGpu === this.quality.gpuKey) return; S.paceLevel = l; S.paceGpu = this.quality.gpuKey; this.settings.save(); } });
+      load: () => this.quality.load, setLoad: (i) => this.changeOver(this.quality.apply(this.quality.level, i), true),
+      setLevel: (l, down) => { P.hold = 1e6; this.changeOver(this.quality.apply(l), true, () => { P.hold = 0; P.cool = 5; }); if (down) this.ui.toast(`Graphics set to ${QUALITY_LABELS[l]}, to keep it running smoothly`, '', 3); },
+      remember: (l) => { if (S.paceLevel === l && S.paceLoad === this.quality.load && S.paceGpu === this.quality.gpuKey) return; S.paceLevel = l; S.paceLoad = this.quality.load; S.paceGpu = this.quality.gpuKey; this.settings.save(); } });
     P.frame(dt * 1000, this._workMs || 0);
   }
 
@@ -1042,10 +1066,11 @@ export class Game {
       this.ui.navigate(input);
       this.garage.update(dt);
       // (straight to the screen, no post chain: the film curve with its grade in it, at the studio's own exposure)
-      { const R = this.rm.renderer, tm = R.toneMapping, ex = R.toneMappingExposure; if (this.rm.film) R.toneMapping = THREE.CustomToneMapping; R.toneMappingExposure = 0.95; R.render(this.garage.scene, this.garage.camera); R.toneMapping = tm; R.toneMappingExposure = ex; }
+      { const R = this.rm.renderer, tm = R.toneMapping, ex = R.toneMappingExposure; if (this.rm.film) R.toneMapping = THREE.CustomToneMapping; R.toneMappingExposure = 0.95; this.rm.renderStudio(this.garage.scene, this.garage.camera); R.toneMapping = tm; R.toneMappingExposure = ex; }
       this.audio?.update(dt);
       return;
     }
+    if (this.rm.studio) this.rm.endStudio();
 
     const driving = mode === 'drive';
     const simulate = driving || mode === 'menu' || mode === 'busted';

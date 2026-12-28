@@ -533,3 +533,8 @@ html.touch .talkp-choice { padding: 0.8rem; gap: 0.45rem; width: min(560px, 92%)
 /* what's said while a list is open: beside it, not across its prices */
 #app:has(.counter) .spoken { left: auto; right: 4vw; transform: none; bottom: 9vh; max-width: 40vw; text-align: right; }
 @media (max-width: 760px) { #app:has(.counter) .spoken { display: none; } }
+/* what the mission wants, and what's being said, are not for the garage */
+#app:has(.screen.garage) .story-ui, #app:has(.screen.garage) .spoken, #app:has(.screen.garage) .center-msg { display: none; }
+/* the shaders made ready, the first time */
+.ready-veil { position: fixed; inset: 0; z-index: 90; display: grid; place-items: end start; padding: clamp(1.5rem, 5vw, 4rem); background: linear-gradient(0deg, rgba(10, 11, 9, 0.92), rgba(10, 11, 9, 0.35) 55%, transparent); color: var(--bone, #f3ecd9); font-family: var(--font, sans-serif); }
+.ready-veil b { font-size: 1.7rem; display: block; } .ready-veil small { opacity: 0.75; } .ready-veil i { display: block; width: min(22rem, 70vw); height: 4px; margin: 0.7rem 0; background: rgba(255, 255, 255, 0.18); } .ready-veil u { display: block; height: 100%; width: 0; background: #f2a51c; transition: width 0.2s; }

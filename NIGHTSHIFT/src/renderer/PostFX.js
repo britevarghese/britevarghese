@@ -8,7 +8,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
+import { FinalPass } from './FinalPass.js';
 import { AOPass } from './AOPass.js';
 import { AirPass, ShutterPass, MIRROR, keepAlpha } from './AirPass.js';
 import { FILM_GRADE as GRADE } from './RendererManager.js';
@@ -131,7 +131,7 @@ export class PostFX {
   constructor(renderer, scene, camera, preset) {
     this.renderer = renderer;
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
-    const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: preset.antialias === 'msaa' ? 4 : 0 });
+    const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: preset.antialias === 'msaa' ? 4 : preset.samples || 0 });
     // ambient occlusion reads the scene's depth: kept as a texture beside the colour
     const ao = AO_LEVELS[preset.ao];
     if (ao || preset.post !== 'off') { rt.depthTexture = new THREE.DepthTexture(size.x, size.y); rt.depthTexture.minFilter = rt.depthTexture.magFilter = THREE.NearestFilter; }
@@ -158,16 +158,16 @@ export class PostFX {
     this.speed.uniforms.tDrops.value = dropTexture();
   }
   _fxaa(preset) {
-    this.fxaa = new ShaderPass(FXAAShader);
-    this.fxaa.enabled = preset.antialias === 'fxaa';
-    this.composer.addPass(this.fxaa);
+    // (always there: edges smoothed, and up to the screen's own size from whatever this was drawn at)
+    this.final = new FinalPass(); this.composer.addPass(this.final);
   }
-  applyPreset(p) { this.preset = p; this.fxaa.enabled = p.antialias === 'fxaa'; }
-  setSize(w, h, pr) {
+  applyPreset(p) { this.preset = p; if (this._size) this.setSize(...this._size); }
+  // pr: how many pixels it's drawn with for each of the page's; full: how many the screen has
+  setSize(w, h, pr, full = pr) {
+    this._size = [w, h, pr, full];
     this.composer.setPixelRatio(pr);
     this.composer.setSize(w, h);
-    const f = this.fxaa.material.uniforms.resolution;
-    f.value.set(1 / (w * pr), 1 / (h * pr));
+    this.final.set(w * pr, h * pr, pr / full, this.preset.antialias !== 'off' && this.preset.antialias !== 'msaa');
   }
   render(dt, fx) {
     this.time += dt;
@@ -221,5 +221,5 @@ export class PostFX {
     this.composer.passes[0].render = this._scene ||= ((r, f) => (...q) => { this.keep.set(true); f(...q); this.keep.set(false); })(null, this.composer.passes[0].render.bind(this.composer.passes[0]));
     this.composer.render(dt);
   }
-  dispose() { this.composer.dispose(); this.ao?.dispose(); this.air?.dispose(); this.shutter?.dispose(); if (this.air) MIRROR.value = 0; }
+  dispose() { this.composer.dispose(); this.final?.dispose(); this.ao?.dispose(); this.air?.dispose(); this.shutter?.dispose(); if (this.air) MIRROR.value = 0; }
 }
