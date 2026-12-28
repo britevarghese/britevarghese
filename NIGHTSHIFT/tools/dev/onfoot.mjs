@@ -84,7 +84,7 @@ for (const [name, [x0, z0]] of list) {
       // through a wall or a house: the step's line crossing the inside of anything solid above the knees
       G.world.collision.query(Math.min(ax, s.x) - 1, Math.min(az, s.z) - 1, Math.max(ax, s.x) + 1, Math.max(az, s.z) + 1, tmp);
       for (const c of tmp) {
-        if (c.off || c.h < s.y + 0.4) continue;
+        if (c.off || c.h < s.y + 0.4 || G.interiors?.ready?.skip?.includes(c)) continue;   // (its door's open and one is walking in by it: its walls are solid by themselves then, round the doorway)
         if (out.through.length < 12 && crosses(c, ax, az, s.x, s.z)) out.through.push(`${(f / 30).toFixed(1)}s ${c.kind || '?'} ${(c.hx * 2).toFixed(2)}x${(c.hz * 2).toFixed(2)} from ${fmt(ax, az)} to ${fmt(s.x, s.z)} ${run ? 'running' : 'walking'}`);
         if (out.inside.length < 12 && inBox(c, s.x, s.z, 0.05)) out.inside.push(`${(f / 30).toFixed(1)}s in ${c.kind || '?'} ${(c.hx * 2).toFixed(2)}x${(c.hz * 2).toFixed(2)} at ${fmt(s.x, s.z)}`);
       }
