@@ -114,6 +114,8 @@ const ahead = (k) => (k > 0.8 ? 5 : k > 0.4 ? 1.8 : k > -0.3 ? 0.9 : 0.5);
 // at something that lies in the road: who's coming by it (which way, since when, when last), who on the other side waits, who has asked to be let by
 const newTurn = () => ({ t: -9, since: 0, want: -9, dx: 0, dz: 0, car: null, ask: 1e9, askT: -9, ax: 0, az: 0 }), turnOf = (o) => { const q = o.incident || o; return q.turnBy ||= newTurn(); };
 
+// one behind another round a bend, by the road's length between them: their corners need more than that, long ones above all (two buses in Taliparamba stood half a metre in each other)
+const bend = (c, o) => { const t = Math.abs(Math.sin(c.yaw - o.yaw)); return t < 0.2 || Math.cos(c.yaw - o.yaw) < 0 ? 0 : t * (c.spec.w + o.spec.w) / 2 * (c.spec.l > 7 || o.spec.l > 7 ? 0.95 : 0.4); };
 export class TrafficManager {
   constructor(world, preset, renderer) {
     this.world = world;
@@ -367,7 +369,7 @@ export class TrafficManager {
       const f = foci.length && (this.frame + k) % (foci.length + 1) ? foci[(this.frame + k) % (foci.length + 1) - 1] : focus;
       this.spawnNear(f.x, f.z, onRoad < max * 0.5 ? 45 : 80, 240, f === focus ? forward : null, dynamic); onRoad += this.cars.length - was;
     }
-    this.rings ||= { n: 0, freed: 0 }; this._unlock(dt); this._knot(); this._makeWay();
+    this.rings ||= { n: 0, freed: 0 }; this._unlock(dt); this._knot(); this._unjam(); this._makeWay();
     // how long each of the player's, the police's, the racers' vehicles has stood still (traffic goes round one
     // stopped a while)
     const dstop = this._dynStop ||= new Map();
@@ -729,6 +731,23 @@ export class TrafficManager {
     }
   }
 
+  // the last way out of a knot nobody can undo (three streets of Mattannur stood three minutes, each full to the next junction): of those who've stood for more than half a minute where one can't see them - far off, or
+  // behind houses - the one most others wait for is gone. One at a time. (All that lay the way one looked counted as seen, two hundred metres off behind a row of shops)
+  _unjam() {
+    if (this.frame % 45 !== 5 || !this.camera) return; const C = this.camera.position, W = this.world.collision; let best = null, bv = 0;
+    for (const c of this.cars) {
+      if (c.state !== 'drive' || !(c.sT > 35) || c.keep || c.incident || c.ckWait || c.ckHold) continue; const d = hyp(c.x - C.x, c.z - C.z); if (d < 28 || !(d > 110 || this._behindCam(c) || W?.blocked?.(C.x, C.z, c.x, c.z, C.y + 0.3))) continue;
+      let v = c.sT * 0.2 - (c.line ? 12 : 0); for (const q of this.cars) if (q.whyCar === c || (q !== c && q.sT > 15 && Math.abs(q.x - c.x) < 9 && Math.abs(q.z - c.z) < 9)) v += 4; if (c.path?.kind === 'connector') v += 12; if (v > bv) { bv = v; best = c; }
+    }
+    if (best) { this.remove(best); this.rings.gone = (this.rings.gone || 0) + 1; }
+  }
+
+  // o is before c on c's own way: in its lane, over the junction, or in the lane after that; or simply ahead and facing the same way
+  _leads(o, c) {
+    const P = o.path, n = c.next, m = n?.next?.[0]; if (P && (P === c.path ? o.s > c.s : P === n || P === m || (n?.length < 8 && m?.length < 20 && m?.next?.includes(P)))) return true;
+    return Math.cos(o.yaw - c.yaw) > 0.6 && (o.x - c.x) * Math.sin(c.yaw) + (o.z - c.z) * Math.cos(c.yaw) > 0;
+  }
+
   // a knot: several have stood for a while, whatever each of them says it waits for (the one that says so waits for one who
   // is held by a third: only a perfect ring was undone, see _unlock). Who's bodily in whose way in the next eight metres? The
   // one with the fewest before it goes, the others hold, and those in its way back off (_inWay)
@@ -742,14 +761,14 @@ export class TrafficManager {
         const P = this._pointAhead(c, k * 1.6, _pb), dx = P.x - px, dz = P.z - pz; G.yaw = hyp(dx, dz) > 0.4 ? Math.atan2(dx, dz) : c.yaw; G.x = px = P.x; G.z = pz = P.z;
         for (const o of this.cars) if (o !== c && Math.abs(o.x - G.x) < 13 && Math.abs(o.z - G.z) < 13 && !B.includes(o) && this._overlap(G, o)) {
           // (one before it that's going the same way, or can't go at all: not its turn)
-          if (o.state !== 'drive' || (Math.sin(o.yaw) * Math.sin(c.yaw) + Math.cos(o.yaw) * Math.cos(c.yaw) > 0.6 && (o.x - c.x) * Math.sin(c.yaw) + (o.z - c.z) * Math.cos(c.yaw) > 0)) { no = true; break; } B.push(o);
+          if (o.state !== 'drive' || this._leads(o, c)) { no = true; break; } B.push(o);
         }
         if (!no) for (const o of this._others) if (Math.abs(o.x - G.x) < 13 && Math.abs(o.z - G.z) < 13 && this._overlap(G, o)) { no = true; break; }
       }
       if (no) continue; let v = B.length + (c.ringN || 0) * 1.3 - Math.min(c.sT, 60) / 50; for (const o of B) if (!this._clearBehind(o, 3.2, this.dyn || EMPTY)) v += 0.6;
       if (v < few) { few = v; best = c; bb = B; }
     }
-    if (!best) return; const L = [best]; for (const q of this.cars) if (q !== best && q.state === 'drive' && (bb.includes(q) || (q.v < 1.5 && hyp(q.x - best.x, q.z - best.z) < 16 && !(Math.cos(q.yaw - best.yaw) > 0.5 && (q.x - best.x) * Math.sin(best.yaw) + (q.z - best.z) * Math.cos(best.yaw) > 0)))) L.push(q);   // (not those before it on its own way: they go too)
+    if (!best) return; const L = [best]; for (const q of this.cars) if (q !== best && q.state === 'drive' && (bb.includes(q) || (q.v < 1.5 && hyp(q.x - best.x, q.z - best.z) < 16 && !this._leads(q, best)))) L.push(q);   // (not those before it on its own way: they go too)
     for (const q of L) { q.jamGo = q === best; q.jamHold = q !== best; } best.ringN = (best.ringN || 0) + 1; this._ring = { t: 8 + 3 * bb.length, go: best, cars: L, x: best.x, z: best.z }; this.rings.n++;
   }
 
@@ -853,6 +872,7 @@ export class TrafficManager {
   // (It did that after 5 s, and in Peravoor two cars stood 1.4 m inside each other)
   // (Waved on, a car took no notice of the held ones at all, and drove through them on Mattannur's narrow street)
   _inWay(c, o, dt, dynamic) {
+    if (this._leads(o, c)) return true;   // (it goes on by itself, it doesn't back off: round a bend, backing off, it backed into the one behind it)
     const reach = (c.spec.l + o.spec.l) / 2 + 3.5;
     if (Math.abs(c.x - o.x) > reach || Math.abs(c.z - o.z) > reach || (c.jamThru && !this._inView(c) && Math.cos(c.yaw - o.yaw) < 0.5)) return false;   // (through somebody only where nobody sees it, and never through the one it follows)
     const P = this._pointAhead(c, 3.2, _pb), dx = P.x - c.x, dz = P.z - c.z, G = _ghost;
@@ -1169,7 +1189,7 @@ export class TrafficManager {
         const g0 = o.s - c.s - (o.spec.l + c.spec.l) / 2;
         if (g0 < 20) { c.passT = 1.5; continue; }
       }
-      gap = o.s - c.s - (o.spec.l + c.spec.l) / 2; leadV = o.state === 'drive' ? o.v : 0; c.why = 'leader'; c.whyCar = o;
+      gap = o.s - c.s - (o.spec.l + c.spec.l) / 2 - bend(c, o); leadV = o.state === 'drive' ? o.v : 0; c.why = 'leader'; c.whyCar = o;
     }
     if (c.passT > 0) c.passT -= dt; else c.passLat = 0;
     if (!bike && !c.pullAt && !(c.spec.bus && c.latT < 0 && path.stops)) c.latT = c.passT > 0 ? Math.max(0.6, c.passLat || 0) : 0;
@@ -1180,12 +1200,12 @@ export class TrafficManager {
       // own stretch of road. Held for it here, a whole street stood at an auto parked past the corner)
       const past = (o) => (o.state === 'parked' || o.pulled) && !c.spec.bus && o.s - o.spec.l / 2 > c.spec.l + 2.5;
       for (let _i2 = 0; _i2 < c.next.cars.length; _i2++) { const o = c.next.cars[_i2]; if ((c.next.kind !== 'connector' && past(o)) || (c.jamGo && o.jamHold && !this._inWay(c, o, dt, dynamic))) continue;
-        const g = path.length - c.s + o.s - (o.spec.l + c.spec.l) / 2;
+        const g = path.length - c.s + o.s - (o.spec.l + c.spec.l) / 2 - bend(c, o);
         if (g < gap) { gap = g; leadV = o.state === 'drive' ? o.v : 0; c.why = 'next'; c.whyCar = o; }
       }
       // look one more step (connector -> lane)
       if (c.next.kind === 'connector' && c.next.next[0]) for (let _i3 = 0; _i3 < c.next.next[0].cars.length; _i3++) { const o = c.next.next[0].cars[_i3]; if (past(o) || (c.jamGo && o.jamHold && !this._inWay(c, o, dt, dynamic))) continue;
-        const g = path.length - c.s + c.next.length + o.s - (o.spec.l + c.spec.l) / 2;
+        const g = path.length - c.s + c.next.length + o.s - (o.spec.l + c.spec.l) / 2 - bend(c, o);
         if (g < gap) { gap = g; leadV = o.state === 'drive' ? o.v : 0; c.why = 'next2'; c.whyCar = o; }
       }
     }
@@ -1295,11 +1315,11 @@ export class TrafficManager {
       const n3 = o.spec.l >= 7.5 ? 3 : 1, sl = o.spec.l / n3;
       // how far across our line its body reaches (its own width and length, turned however it faces)
       const sinA = Math.sqrt(Math.max(0, 1 - cosA * cosA)), half = (o.spec.w * cosA + sl * sinA) / 2, halfL = (sl * cosA + o.spec.w * sinA) / 2;
-      let ahead = Infinity;
+      let ahead = Infinity, side = 9;
       for (let q = 0; q < n3; q++) {
         const off = (q - (n3 - 1) / 2) * sl, px = dx + ofx * off, pz = dz + ofz * off, al = px * fx + pz * fz;
         if (al < 0 || al > reach + sl / 2 || al >= ahead || Math.abs(-px * fz + pz * fx) > half + c.spec.w / 2 + 0.35) continue;
-        ahead = al;
+        ahead = al; side = Math.abs(-px * fz + pz * fx) - half - c.spec.w / 2;
       }
       if (ahead === Infinity) continue;
       // oncoming traffic in its own lane (not one turning at a junction, or this one turning: held at a junction's mouth
@@ -1311,7 +1331,9 @@ export class TrafficManager {
       if (ofx * fx + ofz * fz < -0.5 && o.path?.kind === 'lane' && path.kind === 'lane' && (o.lat ?? 0) < 0.5 && (o.path.edge === path.edge || !this._conflicts(path, o.path, 1))) continue;
       // does it see us in front of it too? then the one further from the conflict (or the later id) waits
       const bAhead = -dx * ofx - dz * ofz;
-      if (bAhead > 0 && bAhead < 4 + o.v * 1.4 + o.spec.l / 2 && Math.abs(dx * ofz - dz * ofx) < c.spec.w / 2 + o.spec.w / 2 + 1.5 && (bAhead > ahead || (Math.abs(bAhead - ahead) < 1 && c.id < o.id))) continue;
+      if (bAhead > 0 && bAhead < 4 + o.v * 1.4 + o.spec.l / 2 && Math.abs(dx * ofz - dz * ofx) < c.spec.w / 2 + o.spec.w / 2 + 1.5 && (bAhead > ahead || (Math.abs(bAhead - ahead) < 1 && c.id < o.id)) &&
+        // (but not into one that stands there, bodily across our way: a bus on its turn through the middle of Taliparamba was driven two metres deep into)
+        !(o.v < 0.4 && side < -0.12 && ahead - (c.spec.l / 2 + Math.max(half, halfL)) < 1)) continue;
       const g = ahead - (c.spec.l / 2 + Math.max(half, halfL));   // (its length too, if it's facing along our way)
       if (g < gap) { gap = Math.max(0.1, g); leadV = o.v * Math.max(0, ofx * fx + ofz * fz); c.why = 'cross'; c.whyCar = o; }
     }

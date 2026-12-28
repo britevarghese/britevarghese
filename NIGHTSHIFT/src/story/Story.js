@@ -780,7 +780,10 @@ export class Story {
       const pts = st.route || [st.from || 'giver', st.to];
       // (a minute at most: coming from a job across the map, the places on the way weren't built in 15 s, and the
       // Ertiga's route went to wherever roads were - out of Varam the wrong way and back past you)
-      if (g.world.kerala && s.t < 60) {
+      // (that minute counted from when one's near its first place: further off its roads don't come in at all, however long one waits. Firoz gives his from ten kilometres away: a minute later the
+      // constable's car was put down on the nearest roads there were, in Kannur, and led off the wrong way)
+      const at0 = typeof pts[0] === 'string' ? this.placeAt?.(pts[0]) : null; if (at0 && Math.hypot(at0.x - g.focusState.x, at0.z - g.focusState.z) > 1100) s.nearAt = s.t; const early = s.t - (s.nearAt || 0) < 60;
+      if (g.world.kerala && early) {
         const need = pts.filter((q) => typeof q === 'string').map((q) => this.placeAt?.(q)).filter((p) => p && !(g.traffic.graph.nearest(p.x, p.z)?.dist < 150));
         if (need.length) { s.nextTry = s.t + 1; g.world.prioritize?.(need); return false; }
       }
@@ -790,7 +793,7 @@ export class Story {
       // from a standstill, and stuck there)
       const p0 = typeof pts[0] === 'string' ? this.placeAt?.(pts[0]) : null;
       const r0 = route.first || route[0];
-      const short = route.length < 4 || (s.t < 60 && p0 && Math.hypot(r0[0] - p0.x, r0[1] - p0.z) > 150) || (s.t < 60 && route.broken);
+      const short = route.length < 4 || (early && p0 && Math.hypot(r0[0] - p0.x, r0[1] - p0.z) > 150) || (early && route.broken);
       // (the places' own tiles first: the nearest lane to a place not built yet is wherever roads are)
       if (g.world.kerala && short) { s.nextTry = s.t + 1; g.world.prioritize?.(pts.map((q) => (typeof q === 'string' && this.placeAt?.(q)) || this._resolve(q, m))); return false; }
       let spot;
