@@ -240,6 +240,8 @@ export class KeralaPolice {
       if (!blocked) { s = lane.length * f; break; }
     }
     if (s < 0) return;
+    // (one of the station's two jeeps, if it can spare one)
+    const S = g.police?.stations, own = S ? S.call(tmp.x, tmp.z, 7000) : null; if (S && !own) return;
     lane.sample(s, tmp);
     const grp = new THREE.Group(); this.group.add(grp);
     const cols = [];
@@ -262,12 +264,13 @@ export class KeralaPolice {
     const wave = at(6, edge + 0.4), home = at(2, edge + 1.1);
     const waver = this._cop(5), checker = this._cop(16);
     for (const [h, q] of [[waver, wave], [checker, home]]) if (h) { h.group.position.set(q[0], W.footY(q[0], q[1]), q[1]); h.group.rotation.y = yaw + Math.PI; }
-    this.check = { x: tmp.x, z: tmp.z, dx: tmp.dx, dz: tmp.dz, yaw, lane, s, group: grp, jeep, cols, waver, checker, wave, home, phase: 'idle', next: 4, car: null, t: 0, player: null };
+    this.check = { x: tmp.x, z: tmp.z, dx: tmp.dx, dz: tmp.dz, yaw, lane, s, group: grp, jeep, own, cols, waver, checker, wave, home, phase: 'idle', next: 4, car: null, t: 0, player: null };
   }
 
   _clearCheck() {
     const c = this.check; this.check = null;
     if (!c) return;
+    if (c.own) this.game.police.stations.done(c.own, c.x, c.z);
     c.group.removeFromParent();
     for (const h of [c.waver, c.checker]) this._spare(h);
     for (const q of c.cols) this.game.world.collision.remove(q);

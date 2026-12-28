@@ -1,6 +1,7 @@
 // PoliceManager: patrols, detection (distance, line of sight, speed, violations, collisions,
 // racing), pursuit with heat levels 1-5, backup & intercept units spawned off-screen on the road
 // graph, roadblocks at road nodes ahead of the player, search/cooldown, bust & escape.
+import { Stations } from './Stations.js';
 import * as THREE from 'three';
 import { Vehicle } from '../vehicles/Vehicle.js';
 import { AIDriver } from '../vehicles/AIDriver.js';
@@ -55,6 +56,7 @@ export class PoliceManager {
     this.enabled = true;
     this.disabledCount = 0;
     this._initLights();
+    this.stations = this.world.kerala ? new Stations(game) : null; this.called = [];
   }
 
   _initLights() {
@@ -99,11 +101,13 @@ export class PoliceManager {
     const i = this.units.indexOf(u);
     if (i < 0) return null;
     this.units.splice(i, 1);
+    if (u.car) { this.stations?.done(u.car, undefined, undefined, true); u.car = null; }   // (stolen: they're one short)
     u.vehicle.renderer.sirenOn = false;
     return u.vehicle;
   }
 
   _removeUnit(u) {
+    if (u.car) { this.stations?.done(u.car, u.vehicle.state.x, u.vehicle.state.z, u.disabled); u.car = null; }
     u.vehicle.dispose();
     this.units.splice(this.units.indexOf(u), 1);
   }
@@ -215,7 +219,7 @@ export class PoliceManager {
     for (const u of [...this.units]) {
       u.vehicle.renderer.sirenOn = false;
       u.role = 'patrol';
-      if (this.units.filter((q) => q.role === 'patrol').length > this.maxPatrols || u.disabled) this._removeUnit(u);
+      if (this.stations ? u.disabled && this.game.traffic?._inView?.(u.vehicle.state) === false : this.units.filter((q) => q.role === 'patrol').length > this.maxPatrols || u.disabled) this._removeUnit(u);   // (Kerala: they drive home)
     }
     if (result === 'escaped') {
       const reward = Math.round(500 * heat + this.pursuitTime * 12 + this.bounty + this.disabledCount * 400);
@@ -223,10 +227,11 @@ export class PoliceManager {
     } else if (result === 'busted') {
       bus.emit('police:busted', { heat, fine: Math.round(800 + heat * 600) });
     }
-    this.heat = 0;
+    this.heat = 0; for (const q of this.called) this.stations?.done(q.car); this.called = [];
   }
 
   clearAll() {
+    for (const q of this.called) this.stations?.done(q.car); this.called = [];
     for (const u of [...this.units]) this._removeUnit(u);
     this.roadblocks = [];
     this.state = 'idle'; this.heat = 0;
@@ -393,10 +398,13 @@ export class PoliceManager {
     const yaw0 = Math.atan2(A.dx, A.dz), mid = (lo + hi) / 2, units = [];
     const slots = span >= 4 * across + 0.6 ? [[lo + 0.15 + across, -step / 2], [mid, step / 2], [hi - 0.15 - across, -step / 2]]
       : span >= 2 * across + 0.8 ? [[lo + 0.15 + across, -step / 2], [hi - 0.15 - across, step / 2]] : [[mid, 0]];
+    // (Kerala: as many as the stations round here can spare, or there's none)
+    const own = this.stations ? slots.map(() => this.stations.call(p.x, p.z)) : null; if (own?.some((c) => !c)) { own.forEach((c) => this.stations.done(c)); return; }
     for (const [o, along] of slots) {
       const side = o < mid - 0.1 ? 1 : o > mid + 0.1 ? -1 : this.R() < 0.5 ? 1 : -1;
       const yaw = yaw0 - side * (Math.PI / 2 + ang) + (this.R() - 0.5) * 0.1;
       const u = this._spawnUnit(A.x + rx * o + A.dx * along, A.z + rz * o + A.dz * along, yaw, 'roadblock');
+      if (own) { const c = own.shift(); if (u) { u.car = c; c.at = 'real'; } else this.stations.done(c); }
       if (!u) continue;
       u.ai.mode = 'park';
       u.vehicle.renderer.sirenOn = true;
@@ -417,9 +425,10 @@ export class PoliceManager {
     const rules = HEAT_RULES[Math.max(1, this.heat)];
 
     // --- patrols in free roam: keep a couple of units roaming the nearby road network ---
+    if (this.stations) { this.stations.update(dt, p); this._stationCars(dt, p, pSpeed); }
     if (this.state === 'idle') {
       const patrols = this.units.filter((u) => u.role === 'patrol');
-      if (patrols.length < (game.races?.active ? 1 : this.maxPatrols) && this.R() < dt * 0.5) {
+      if (!this.stations && patrols.length < (game.races?.active ? 1 : this.maxPatrols) && this.R() < dt * 0.5) {
         const n = this._spawnPoint(160, 300, this.R() < 0.5);
         if (n) { const u = this._spawnNearNode(n, false); if (u) { u.role = 'patrol'; u.vehicle.renderer.sirenOn = false; } }
       }
@@ -452,6 +461,7 @@ export class PoliceManager {
         this.lastKnown = { x: p.x, z: p.z };
         this.evade = Math.max(0, this.evade - dt * 0.8);
         if (this.state === 'cooldown') { this.state = 'pursuit'; this.cooldown = 0; bus.emit('police:spotted', {}); }
+      } else if (this.state === 'pursuit' && this.stations && this.called.length && !this.units.some((u) => u.role === 'pursuit' && !u.disabled) && this.pursuitTime < 45) { this.lastKnown = { x: p.x, z: p.z }; this.unseenT = 0;   // (nobody's there yet: people on the street say where you went)
       } else if (this.state === 'pursuit' && this.pursuitTime > 10 && (this.unseenT > 60 || Math.hypot(p.x - this.lastKnown.x, p.z - this.lastKnown.z) > 60)) {
         // (out of sight and away from where they were seen - or out of sight a good while: sat still in the open, the
         // units not there yet, a player got away 26 s into a chase without moving)
@@ -472,7 +482,8 @@ export class PoliceManager {
 
       // --- backup: maintain unit count for current heat ---
       const active = this.units.filter((u) => u.role === 'pursuit' && !u.disabled);
-      if (this.state === 'pursuit' && active.length < rules.units && this.R() < dt * (active.length < 2 ? 3 : 0.6)) {
+      if (this.stations) this._backup(dt, p, rules, active.length);
+      else if (this.state === 'pursuit' && active.length < rules.units && this.R() < dt * (active.length < 2 ? 3 : 0.6)) {
         const intercept = this.R() < 0.45;
         const u = this._spawnChaser(() => (intercept ? this._spawnPoint(170, 280, true) : this._spawnPoint(140, 260, false)));
         if (u) { u.vehicle.renderer.sirenOn = true; if (intercept) bus.emit('police:intercept', {}); }
@@ -494,14 +505,15 @@ export class PoliceManager {
     for (const u of [...this.units]) {
       const v = u.vehicle, s = v.state;
       const d = Math.hypot(s.x - p.x, s.z - p.z);
-      if (u.role === 'patrol' && d > 420) { this._removeUnit(u); continue; }
+      if ((u.role === 'patrol' && (d > 420 || (u.disabled && d > 160 && !this.game.traffic?._inView?.(s)))) || (u.role === 'post' && d > 360)) { this._removeUnit(u); continue; }
       // (and one left far behind in a chase, out of sight: a fresh one comes in nearer instead)
       if (u.role === 'pursuit' && this.state === 'pursuit' && (d > 550 || (d > 400 && !this.game.traffic?._inView?.(s)))) { this._removeUnit(u); continue; }
-      if (this.state === 'idle' && u.role !== 'patrol') { this._removeUnit(u); continue; }
+      if (this.state === 'idle' && u.role !== 'patrol' && u.role !== 'post') { this._removeUnit(u); continue; }
       if (u.disabled) {
         v.controls.throttle = 0; v.controls.brake = 1; v.controls.steer = 0;
         if (d > 260) this._removeUnit(u);
-      } else if (u.role === 'patrol') {
+      } else if (u.role === 'post') { v.controls.throttle = v.controls.brake = v.controls.steer = 0; v.controls.handbrake = 1; if (this.stations && u.car && (u.postT -= dt) <= 0 && this.state === 'idle') { u.role = 'patrol'; u.replanT = 0; v.controls.handbrake = 0; } }   // (standing at the station, till it's its turn)
+      else if (u.role === 'patrol') {
         u.ai.runOn = false;
         u.replanT -= dt;
         // (on from the end of the route it's on, the way it came in, before it gets there: a new route handed over at
@@ -513,6 +525,8 @@ export class PoliceManager {
           for (let k = 0; k < 8; k++) {
             const target = L.nodes[Math.floor(this.R() * L.nodes.length)];
             if (!target || target.type === 'wp' || L.deadEnd?.(target.id) || Math.hypot(target.x - p.x, target.z - p.z) > 500 || Math.hypot(target.x - from.x, target.z - from.z) < 150) continue;
+            // (in its station's own area; from outside, toward it)
+            if (u.car && k < 6) { const st = u.car.st, a = Math.hypot(target.x - st.x, target.z - st.z); if (a > st.r && a > Math.hypot(from.x - st.x, from.z - st.z) - 60) continue; }
             const pts = L.route(from, target, on ? u.lastLane : null).map((id) => [L.nodes[id].x, L.nodes[id].z]);
             if (pts.length < 2) continue;
             u.lastLane = L.lastLane;
@@ -576,12 +590,32 @@ export class PoliceManager {
       for (const e of events) if (e.type === 'collision' && e.intensity > 0.15) game.fx?.impact(e.x, 0.6, e.z, e.nx, e.nz, e.intensity * 0.5);
       if (v.state.damage >= 1 && !u.disabled) { u.disabled = true; v.renderer.sirenOn = false; this.disabledCount++; this.bounty += 500; bus.emit('police:disabled', { x: s.x, z: s.z }); }
     }
-    // police vs police collisions
-    for (let i = 0; i < this.units.length; i++) for (let j = i + 1; j < this.units.length; j++) {
-      const a = this.units[i].vehicle, b = this.units[j].vehicle;
-      if (Math.abs(a.state.x - b.state.x) < 7 && Math.abs(a.state.z - b.state.z) < 7) VehiclePhysics.resolvePair(a.physics, b.physics);
-    }
     this._updateLights();
+  }
+
+  // Kerala: the stations' jeeps that are near enough to be seen, really there: standing before the station, or coming along on their beat
+  _stationCars(dt, p) {
+    if ((this._scT = (this._scT || 0) - dt) > 0) return; this._scT = 0.6; const S = this.stations, T = this.game.traffic; if (!this.game.lib.has('bolero')) return;
+    for (const st of S.near(p.x, p.z, 5000)) for (const c of st.cars) {
+      const d = Math.hypot(c.x - p.x, c.z - p.z);
+      if (c.at === 'post' && d < 260) { const q = this._postSpot(st, c.n); if (!q || (d < 90 && T?._inView?.({ x: q.x, z: q.z, y: 0 }) && this.pursuitTime > -1 && c.seen)) continue; const u = this._spawnUnit(q.x, q.z, q.yaw, 'post'); if (u) { u.car = c; c.at = 'real'; c.seen = true; u.postT = Math.max(20, c.until - S.T); u.vehicle.renderer.sirenOn = false; } }
+      else if (c.at === 'beat' && d < 300 && this.state === 'idle') {
+        const L = (this.world.router?.nodesNear?.(c.x, c.z, 170) || []).filter((n) => { const e = Math.hypot(n.x - p.x, n.z - p.z); return e > 130 && e < 340 && (e > 210 || this.world.collision.blocked(p.x, p.z, n.x, n.z, 3)); }); const n = L[Math.floor(this.R() * L.length)], u = n && this._spawnNearNode(n, false);
+        if (u) { u.role = 'patrol'; u.car = c; c.at = 'real'; u.vehicle.renderer.sirenOn = false; }
+      }
+    }
+  }
+  // before the station, off the carriageway: the two one behind the other
+  _postSpot(st, n) {
+    const T = this.game.traffic, W = this.world, l = T?.graph?.nearest?.(st.x, st.z, (q) => q.kind === 'lane' && q.edge?.cls <= 9); if (!l || l.dist > 160 || !W.onCarriageway) return null; const A = {};
+    for (const o of [0, 7, -7, 14, -14, 21, -21, 30, -30, 40, -40]) { const s = l.s + o + (n ? 6.2 : 0); if (s < 3 || s > l.lane.length - 3) continue; l.lane.sample(s, A); let e = 0.8; while (e < 9 && W.onCarriageway(A.x + A.dz * e, A.z - A.dx * e, 0)) e += 0.25; for (const k of [1.15, 1.8, 2.6]) { const x = A.x + A.dz * (e + k), z = A.z - A.dx * (e + k); if (W.collision.query(x - 3, z - 3, x + 3, z + 3, []).some((c) => { const dx = x - c.cx, dz = z - c.cz; return Math.abs(dx * c.cos - dz * c.sin) < c.hx + 1.5 && Math.abs(dx * c.sin + dz * c.cos) < c.hz + 1.5; }) || W.inWater?.(x, z) || this.units.some((u) => Math.hypot(u.vehicle.state.x - x, u.vehicle.state.z - z) < 5.4)) continue; return { x, z, yaw: Math.atan2(A.dx, A.dz) }; } }
+    return null;
+  }
+  // a chase: the nearest jeeps sent for, each there after its time; so many as the chase is worth, and as there are
+  _backup(dt, p, rules, active) {
+    const S = this.stations; if (this.state !== 'pursuit') return;
+    if (active + this.called.length < rules.units) { const c = S.call(p.x, p.z); if (c) this.called.push({ car: c, t: S.eta(c, active + this.called.length < 2) }); }
+    for (const q of [...this.called]) { if ((q.t -= dt) > 0) continue; const u = this._spawnChaser(() => { let best = null, bs = -9; for (let i = 0; i < 3; i++) { const n = this._spawnPoint(140, 270, i === 1); if (!n) continue; const d = Math.hypot(n.x - p.x, n.z - p.z) || 1, e = Math.hypot(q.car.x - p.x, q.car.z - p.z) || 1, k = ((n.x - p.x) * (q.car.x - p.x) + (n.z - p.z) * (q.car.z - p.z)) / d / e; if (k > bs) { bs = k; best = n; } } return best; }); if (!u) { q.t = 0.7; continue; } this.called.splice(this.called.indexOf(q), 1); u.car = q.car; q.car.at = 'real'; u.vehicle.renderer.sirenOn = true; }
   }
 
   // assign the limited dynamic point lights to the nearest units with sirens on

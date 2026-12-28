@@ -550,11 +550,12 @@ export class VehiclePhysics {
     s.wheelie = this.wheelie;
   }
 
-  obb() {
+  // full: its whole size and a hand's breadth (for those that only ever pass each other: a few centimetres less, a long lorry's end stood in the next one's)
+  obb(full = false) {
     const s = this.s, p = this.p;
     // (a bike leant over, or down on its side, with its rider: it reaches that much further to that side. By its width alone it lay in the wall it had hit)
     if (p.bike) { const l = Math.sin(this.lean || 0), top = 1.15, h = this.down ? 0.95 : top, w = p.hx * 0.8, a = Math.min(-w, -l * h), b = Math.max(w, -l * h), m = (a + b) / 2, c = Math.cos(s.yaw), n = Math.sin(s.yaw); return { cx: s.x + c * m, cz: s.z - n * m, hx: (b - a) / 2, hz: p.hz * 0.97, cos: c, sin: n }; }
-    return { cx: s.x, cz: s.z, hx: p.hx * 0.96, hz: p.hz * 0.97, cos: Math.cos(s.yaw), sin: Math.sin(s.yaw) };
+    return { cx: s.x, cz: s.z, hx: full ? p.hx + 0.05 : p.hx * 0.96, hz: full ? p.hz + 0.05 : p.hz * 0.97, cos: Math.cos(s.yaw), sin: Math.sin(s.yaw) };
   }
 
   _collide() {
@@ -634,8 +635,8 @@ export class VehiclePhysics {
   }
 
   // Impulse exchange between two dynamic vehicles (both VehiclePhysics or kinematic proxies).
-  static resolvePair(A, B) {
-    const a = A.obb(), b = B.obb();
+  static resolvePair(A, B, full = false) {
+    const a = A.obb(full), b = B.obb(full);
     const hit = obbOverlap(a, b);
     if (!hit) return null;
     const { nx, nz, depth } = hit;

@@ -456,6 +456,10 @@ export class Game {
     void silent;
   }
 
+  _apart(L, player) {
+    for (let i = 0; i < L.length; i++) { const a = L[i]; if (!a?.physics?.s || a === player || a.gone) continue; const A = a.physics.s; for (let j = i + 1; j < L.length; j++) { const b = L[j]; if (!b?.physics?.s || b === player || b === a || b.gone) continue; const B = b.physics.s, r = ((a.p?.length || 4.4) + (b.p?.length || 4.4)) / 2 + 1; if (Math.abs(A.x - B.x) > r || Math.abs(A.z - B.z) > r) continue; const hit = VehiclePhysics.resolvePair(a.physics, b.physics, true); if (hit && hit.impact > 3) this.audio?.playEvent('collision', { intensity: clamp(hit.impact / 20, 0, 1), type: 'heavy', position: { x: hit.x, y: 0.5, z: hit.z } }); } }
+  }
+
   // the people about: what they need to know of you, and talking to one of them (Manners.js)
   _people(dt, driving, input) {
     const M = this.peds?.manners; if (!M) return;
@@ -1162,6 +1166,8 @@ export class Game {
       const fs = this.focusState;
       if (this.world.kerala) { this.traffic.buses = this.peds.buses = this.buses; this.buses.update(dt, fs); this.traffic.trains = this.peds.trains = this.world.trains = this.trains; this.trains.update(dt, fs, this.camera); this.flights.update(dt, fs, this.camera); }
       this.traffic.update(dt, fs, this.onFoot.active ? { x: Math.sin(fs.yaw), z: Math.cos(fs.yaw) } : fwd, dynamic, player);
+      // (all those with a body of their own that aren't you: police, fire engine, ambulance, racers, the story's cars. None goes through another)
+      this._apart(dynamic, player);
       // player vs police
       for (const u of this.police.units) {
         const v = u.vehicle;

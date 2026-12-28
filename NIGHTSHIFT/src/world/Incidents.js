@@ -210,7 +210,7 @@ export class Incidents {
     if (!g.lib.has('truck')) g.lib.load(['truck'], 3);   // (nobody's in the Kerala traffic: fetched the first time it's needed)
     // (who's needed: the police and the recovery truck always; an ambulance if somebody came off a two-wheeler, or it was a hard one; the fire engine where it smokes. All four came to every bump, and filled the street)
     const hurt = inc.player || inc.cars.some((c) => c.spec?.bike) || Math.random() < 0.45, smoke = inc.player ? Math.random() < 0.6 : Math.random() < 0.18; inc.smokes = smoke;
-    inc.todo = RESPONDERS.filter((def) => (def.kind !== 'ambulance' || hurt) && (def.kind !== 'fire' || smoke) && TRAFFIC_VEHICLES[def.carId] && (def.carId === 'truck' || g.lib.has(def.carId))).map((def) => ({ def, ring, goal, tries: 0, route: null }));
+    inc.todo = RESPONDERS.filter((def) => (def.kind !== 'ambulance' || hurt) && (def.kind !== 'fire' || smoke) && TRAFFIC_VEHICLES[def.carId] && (def.carId === 'truck' || g.lib.has(def.carId))).filter((def) => def.kind !== 'police' || !g.police?.stations || (inc.jeep ||= g.police.stations.call(inc.x, inc.z, 9000))).map((def) => ({ def, ring, goal, tries: 0, route: null }));
   }
 
   // the next of them, a piece a frame - one try at a way in, or the vehicle made: all three at once, a frame of 65 ms
@@ -272,7 +272,8 @@ export class Incidents {
     }
     // parked up: brake to a stop, then the handbrake (holding the brake at a standstill would reverse)
     if (r.arrived) { const sp = Math.hypot(s.vx, s.vz); v.controls.throttle = 0; v.controls.steer = 0; v.controls.brake = sp > 1 ? 1 : 0; v.controls.handbrake = sp > 1 ? 0 : 1; }
-    else r.ai.update(dt, g.traffic.cars);
+    // (everybody on the road, not the traffic alone: a police jeep and a fire engine on their way to the same accident went through each other at the crossroads)
+    else r.ai.update(dt, g.traffic.others(v));
     if (r.ai.needsReset) { r.ai.needsReset = false; g.recoverAI?.(v, r.ai); }
     v.update(dt);
     v.sync(dt, g.camera.position, g.env.state);
@@ -285,6 +286,7 @@ export class Incidents {
     for (const r of inc.responders) {
       r.v.dispose();
     }
+    if (inc.jeep) { g.police.stations.done(inc.jeep); inc.jeep = null; }
     inc.responders = [];
     if (inc.officer) { inc.officer.dispose ? inc.officer.dispose() : inc.officer.group.removeFromParent(); inc.officer = null; }
     for (const c of inc.cars) { c.incident = null; g.traffic.remove(c); }   // towed away
