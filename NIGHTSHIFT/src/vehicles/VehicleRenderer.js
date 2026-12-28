@@ -902,6 +902,7 @@ export class VehicleRenderer {
       const dash = cast(x, y - 0.38, z, 0, 0, 1);
       if (dash !== null && dash > 0.9 && dash < 2.6) z = Math.min(z + (dash - 0.75), zFront - 0.25);
       y = Math.max(box.min.y + 0.75, roofAt(z) - 0.22);
+      if (this.carId === 'ertiga') y = Math.min(y, 1.31);   // (its windscreen's upper edge is low: from right under the lining one looked at that, not at the road)
       this._eye = new THREE.Vector3(x, y, z);
     } catch (e) { console.warn('[Vehicle] cockpit eye probe failed', e); }
     return this._eye;
