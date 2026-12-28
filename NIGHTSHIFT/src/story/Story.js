@@ -1126,6 +1126,8 @@ export class Story {
       // (a contact you've just finished a job with stays for the last words, until you've gone)
       if (gv.stayT > 0) { const c = this.game.camera.position; gv.stayT = Math.hypot(c.x - gv.x, c.z - gv.z) > 80 ? 0 : gv.stayT - dt; }
       gv.body.group.visible = on || about || busy || gv.stayT > 0;
+      // (their feet on the ground as it is by now: put there as the first of it had come, they stood up to forty centimetres deep in it, for good)
+      if ((gv.look = (gv.look || 0) - dt) <= 0 && gv.body.group.visible) { gv.look = 0.7; const W = this.game.world, y = W.kerala && W.tileAt?.(gv.x, gv.z)?.ready ? W.footY(gv.x, gv.z, gv.y + 1.2) : gv.y; if (Number.isFinite(y) && Math.abs(y - gv.y) > 0.02) { gv.y = y; gv.body.group.position.y = y; gv.ring.position.y = y + 0.05; gv.beam.position.y = y; } }
       gv.ring.visible = gv.beam.visible = on && !this.cs;
       gv.ring.material.opacity = 0.55 + Math.sin(t * 3) * 0.25;
       if (!gv.human && this.game.humans?.ready) this._humanize(gv, id);

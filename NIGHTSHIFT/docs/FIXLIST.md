@@ -1679,6 +1679,22 @@ Open:
 - Mattannur's main road (75300,215450) jams behind a wreck, both queues before each other: 21 to 27 % of the traffic stands on average, single runs 7 to 48 %, in 1.13 as in 1.14 (29 runs). To compare versions here takes ten runs of each; three told me there was a regression where there was none.
 - One parked car in ten to twenty can't be driven straight out (another tile's wall, a pole); a Maruti 800 doesn't climb a 15 cm kerb backwards from standing.
 
+## Smooth, sharp, and gone through from the player's eye (1.15)
+
+- **Freezes**: a change of quality level changes shadows and the number of lamps, and with them every shader (104 in one picture, 14.8 s with the software renderer). `Game.changeOver` makes them ready a few at a time with the game going on, waits for the programs themselves (`_made`: three's `compileAsync` looks at what each material has on just now, which is the old one), then changes over. The start of a drive waits for all of them, with a bar. All of a computer's picture goes through the chain (`PostFX`, the short one on Low), so the levels share their shaders. There's no `KHR_parallel_shader_compile` here: `freezes.mjs` makes one out and counts what would have been waited for.
+- **Resolution** (`RendererManager.resize`): `pixels` in the preset, in millions, of those the screen really has; `FinalPass` smooths edges and brings it up to the screen's size. The garage: `renderStudio`, four samples.
+- **Pace**: processor or graphics card? For the processor, the LOAD part of a lower level (how far, how many), the look left alone; none of it changes a shader.
+- **SendLess**: only as much of an InstancedMesh's list as is drawn goes to the card.
+- **Cabins** (`Cabin.js`, `CabinFits.js`): fitted to sixteen cars; the model's own inside is cut out of its index list (`clearInside`); one's own body without its head, kept where the eyes are (`Interaction._seatedPose`).
+- **Police** (`Stations.js`): from `police.json`. The map has no complete boundaries of the panchayats: a station's area is half way to those round it.
+- **Houses**: `KeralaTile` `saved()`: moved up to 7 m or made smaller to six tenths before one is left out.
+
+Open:
+- WebGPU: in some starts the grass, the far trees or a car are black in the first pictures. The short chain, the cabins' glass and the shaders made ready beforehand are for WebGL.
+- The KSRTC bus's side windows are painted on its model: from the driver's seat only the windscreen is open.
+- The Malayalam voices are a small synthetic voice's, and sound like it.
+- The map itself (OpenStreetMap) lacks many houses outside the towns, in Wayanad for instance: what it doesn't have isn't there.
+
 ## Multiplayer
 - [x] A friend who joined got disconnected after a while, and in Kerala nobody saw anybody anyway:
   - every position sent from Kerala was thrown away by the server, as outside the world (its limit was 100 km from the
