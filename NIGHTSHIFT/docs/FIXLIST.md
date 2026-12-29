@@ -1706,6 +1706,7 @@ Reported: "the malayalam voice is not realistic voice", and of the better one fo
   quarter of a second inside a phrase that has no comma (73 before the last pass). And two of the nine voices, Rajan's and Nandini's among them, had up to half a second of a rumble at
   20 to 30 Hz round every phrase: not to be heard, but the words waited for it. Filtered out; Rajan's lines came out a quarter shorter by that alone.
 - [x] A voice for each of 28 parts out of nine and blends of two; older people deeper and slower; questions rise; 753 lines angry, afraid, sad or happy by what kind of line they are.
+- [x] Found on the way (`tools/dev/missions.mjs`): an error in the small map since 1.15, for one picture at a time: a tile let go of while it still waited to be drawn into the map's next window (`KeralaMap.update`).
 
 ## Multiplayer
 - [x] A friend who joined got disconnected after a while, and in Kerala nobody saw anybody anyway:

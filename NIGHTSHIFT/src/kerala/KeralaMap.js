@@ -34,7 +34,7 @@ export class KeralaMap {
     if (this.back) {
       const B = this.back;
       for (const t of this.world.tiles.values()) if (t.ready && !B.drawn.has(t) && !B.todo.includes(t) && this._inWin(t, B.cx, B.cz)) B.todo.push(t);
-      for (let k = 0; k < (this.first === undefined ? 99 : 2) && B.todo.length; k++) { const t = B.todo.shift(); if (t.ready) { this._tile(B.g, t, B.cx, B.cz); B.drawn.add(t); } }
+      for (let k = 0; k < (this.first === undefined ? 99 : 2) && B.todo.length; k++) { const t = B.todo.shift(); if (t.ready && !t.gone /* (let go of while it waited its turn: there's nothing of it left to draw) */) { this._tile(B.g, t, B.cx, B.cz); B.drawn.add(t); } }
       if (!B.todo.length) this._swap();
       return;
     }
