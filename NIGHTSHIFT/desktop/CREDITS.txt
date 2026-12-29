@@ -10,6 +10,8 @@ the game's folder:
   resources\game\public\assets\models\props\CREDITS.md
   resources\game\public\assets\anims\CREDITS.md
   resources\game\public\assets\audio\CREDITS.md        (sounds, and the Malayalam voices)
+  resources\game\public\assets\wild\CREDITS.md         (the wild animals)
+  resources\game\public\assets\ground\CREDITS.md       (the ground off the road)
 
 three.js (MIT): resources\game\public\vendor\three\LICENSE
 Electron (MIT) and Chromium: LICENSE.electron.txt and LICENSES.chromium.html, beside the game

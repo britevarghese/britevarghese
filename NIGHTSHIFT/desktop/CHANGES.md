@@ -1,3 +1,13 @@
+## 1.17.0
+
+- **Off the road, properly.** Drive a Thar, Bolero, Scorpio or G-Class off the tar and it's another kind of driving, with the physics of TRAILBREAK: each wheel works on its own over real humps, stones and rain channels, the axles twist, the body leans, and a wheel in the air spins. Low range (**4**), diff lock (**5**), tyre air (**6**).
+- **Ground that gives.** Laterite, turf, forest floor, rock and sand, photo-scanned, and what you see is what the wheels and your feet stand on. Tyres leave ruts, and in the rain the hollows turn to mud. Earth tracks have two ruts, a hump and holes.
+- **Stuck?** The winch (**7**) hooks to a tree: hold the key and it pulls. Rolled over: **R** puts it back on its wheels. A 4x4 fords deeper water than a car.
+- **Kerala's forests.** Ferns, thickets and granite boulders, and wild animals in herds: elephants, gaur, sambar, chital, boar, langurs, peafowl, junglefowl, and a leopard by night. Most are gone when you come near. The elephants turn and face you: keep your distance.
+- **Jeeps on the phone.** Hire one, brought to where you are, and find the way to Paithalmala, Kanjirakolly, the Naduvil hills, Aralam, Kottiyoor, Madayipara or the drive-in beach at Muzhappilangad.
+- **The first mission's getaway:** when the alarm rings most of the traffic turns round, so you're far less likely to end up in the queue at Peravoor's market.
+- On the WebGPU renderer (not the usual one) the country is still as it was before.
+
 ## 1.16.0
 
 - **New Malayalam voices.** All 5,930 lines are spoken anew, by a voice made for Malayalam alone and taught by Malayalam speakers. The words run together as people say them (ഞാനിവിടെ, not ഞാൻ, ഇവിടെ), with a stop only where one takes breath.
