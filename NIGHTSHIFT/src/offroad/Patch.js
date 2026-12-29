@@ -57,14 +57,14 @@ export class Patch {
   look(x, z, y, o) {
     const W = this.world, t = W.tileAt(x, z); if (!t && this._none(x, z)) { o.b = W.bareHeight(x, z, y) || 0; o.free = o.m = o.slope = 0; o.track = 9; for (let i = 0; i < NK; i++) o.w[i] = 0; o.l?.set(FAR[0]); return true; } if (!t?.ready || !t.cls) return false;
     const e = -x - t.E0, n = z - t.N0; o.b = t.heightAt(e, n); o.free = 0; const w = o.w; for (let i = 0; i < NK; i++) w[i] = NONE[i];
-    const free = W.wildAt(t, e, n, x, z, this.near, (this.roads ||= { paved: 0, track: 0, hw: 0 })), D = this.roads, m = 1 - ss(D.hw - 0.1, D.hw + 0.9, Math.abs(D.track)); o.track = clamp(D.track, -9, 9); o.m = free > 0 ? m : 0;
+    const free = W.wildAt(t, e, n, x, z, this.near, (this.roads ||= { paved: 0, track: 0, hw: 0 })), D = this.roads, m = 1 - ss(D.hw - 0.1, D.hw + 2.1, Math.abs(D.track)), gx = t.heightAt(e + 3, n) - t.heightAt(e - 3, n), gz = t.heightAt(e, n + 3) - t.heightAt(e, n - 3), sl = Math.sqrt(gx * gx + gz * gz) / 6; o.track = clamp(D.track, -9, 9); o.m = free > 0 ? m : 0;
     let far = false;   // (on an earth track: at the road's own level)
-    if (o.m > 0) { const h = W.bareHeight(x, z, y); if (Math.abs(h - o.b) < 1.5) o.b += (h - 0.04 - o.b) * o.m; else { o.m = 0; far = true; } }
+    if (o.m > 0) { const d = Math.abs(D.track), out = d - (D.hw - 0.25), k = out > 0 && d > 0.01 ? out / d : 0; let h = W.bareHeight(x + D.ue * k, z - D.un * k, y); if (d > 0.2 && free > 0.4) h += clamp(W.bareHeight(x + D.ue, z - D.un, y) - h, -1.7, 1.7) * ss(0.4, 1, free); if (Math.abs(h - o.b) < 1.5 + 1.15 * sl * Math.abs(D.track)) o.b += (h - 0.04 - o.b) * o.m; else { o.m = 0; far = true; } }   // (level from side to side, as one's cut into a hill, by the height of its middle; beside it: at the level of its edge, less and less of it: a bank. Cut into a slope that's higher on one side, lower on the other)
     // (blended over the raster's own squares, 8 m: no kind of country begins at a ruled line)
     const px = e / 7.8125 - 0.5 + (vn(x / 6, z / 6, 21) - 0.5) * 1.1, pz = n / 7.8125 - 0.5 + (vn(x / 6, z / 6, 23) - 0.5) * 1.1, i = Math.floor(px), k = Math.floor(pz), u = px - i, v = pz - k, l = o.l; for (let q = 0; q < NK; q++) w[q] = 0; if (l) l[0] = l[1] = l[2] = 0;
     for (let q = 0; q < 4; q++) { const s = (q & 1 ? u : 1 - u) * (q & 2 ? v : 1 - v), c = t.classAt((i + (q & 1) + 0.5) * 7.8125, (k + (q >> 1) + 0.5) * 7.8125), K = KIND[c] || NONE; for (let j = 0; j < NK; j++) w[j] += K[j] * s; if (l) { const L = FAR[c] || FAR[0]; l[0] += L[0] * s; l[1] += L[1] * s; l[2] += L[2] * s; } }
     // (steeper ground: the turf gives out, earth and rock show; and it isn't soft)
-    const gx = t.heightAt(e + 3, n) - t.heightAt(e - 3, n), gz = t.heightAt(e, n + 3) - t.heightAt(e, n - 3), sl = Math.sqrt(gx * gx + gz * gz) / 6; o.slope = sl;
+    o.slope = sl;
     const st = ss(0.45, 1, sl); w[2] *= 1 - 0.7 * st; w[3] *= 1 - 0.6 * st; w[4] = Math.min(1, w[4] + 0.6 * st * ss(0.35, 0.6, vn(x / 7, z / 7, 31))); w[5] *= 1 - ss(0.1, 0.22, sl);
     if (o.m > 0) { const q = o.m, H = ss(0.6, 0.85, vn(x / 6.5, z / 6.5, 53)), to = (i, v) => { w[i] += (v - w[i]) * q; }; to(0, 0.05); to(1, 0.02); to(2, 0.42); w[3] *= 1 - 0.75 * q; w[4] *= 1 - 0.85 * q; to(5, 0.1 + 0.62 * H); }
     const fr = far ? 0 : free; o.free = fr; w[0] *= fr; w[1] *= fr; return true;   // (a track on a bank well above the land, or cut deep into it: left as it's built)
@@ -132,7 +132,7 @@ export class Patch {
   }
   /** The ground at (x, z) as it's drawn, before anything pressed it or lay on it; null: not known yet. (_R[5]: its relief alone) */
   lay(x, z) {
-    const t = this.world.tileAt(x, z); if (!t?.ready || !this._rough(x, z)) return null; const R = this._R, h = R[5] = relief(x, z, R[0], R[1]) + worn(R[3], x, z, R[2]); let b = t.heightAt(-x - t.E0, z - t.N0); if (R[2] > 0) { const q = this.world.bareHeight(x, z, this.y); if (Math.abs(q - b) < 1.5) b += (q - 0.04 - b) * R[2]; } return b + h;
+    const t = this.world.tileAt(x, z); if (!t?.ready || !this._rough(x, z)) return null; const R = this._R, h = R[5] = relief(x, z, R[0], R[1]) + worn(R[3], x, z, R[2]); return R[6] + h;
   }
   /** The boulders of a square (Rocks.js), the ground under each last; null: not known yet. */
   rocks(i, k) { const q = i * 100003 + k; let L = this.stones.get(q); if (L) return L; L = rocksOf(this, i, k); if (!L) return null; for (const r of L) { const y = this.lay(r[0], r[1]); if (y === null) return null; r[8] = y; } if (this.stones.size > 1500) this.stones.clear(); this.stones.set(q, L); return L; }
@@ -144,9 +144,10 @@ export class Patch {
   stone(x, z) { const i = Math.round(x / FINE), k = Math.round(z / FINE); return i >= this.i0 && k >= this.k0 && i < this.i0 + NF && k < this.k0 + NF && this.FT[(wrap(k, NF) * NF + wrap(i, NF)) * 4 + 3] > 0; }
   // how rough and stony it is at (x, z), out of the coarse grid; false: not known yet
   _rough(x, z) {
-    const N = NC, i = Math.floor(x), k = Math.floor(z), u = x - i, v = z - k, R = (this._R ||= [0, 0, 0, 0, 0, 0]); if (i < this.c0 || k < this.d0 || i + 1 >= this.c0 + N || k + 1 >= this.d0 + N) return false;
+    const N = NC, i = Math.floor(x), k = Math.floor(z), u = x - i, v = z - k, R = (this._R ||= [0, 0, 0, 0, 0, 0, 0]); if (i < this.c0 || k < this.d0 || i + 1 >= this.c0 + N || k + 1 >= this.d0 + N) return false;
     const a = wrap(i, N), b = wrap(i + 1, N), c = wrap(k, N) * N, d = wrap(k + 1, N) * N; if (!this.CS[c + a] || !this.CS[c + b] || !this.CS[d + a] || !this.CS[d + b]) return false; const A = this.CT;
     for (let q = 0; q < 2; q++) R[q] = (A[(c + a) * 4 + 2 + q] * (1 - u) + A[(c + b) * 4 + 2 + q] * u) * (1 - v) + (A[(d + a) * 4 + 2 + q] * (1 - u) + A[(d + b) * 4 + 2 + q] * u) * v;
+    R[6] = (A[(c + a) * 4] * (1 - u) + A[(c + b) * 4] * u) * (1 - v) + (A[(d + a) * 4] * (1 - u) + A[(d + b) * 4] * u) * v;   // (6: the bare ground, a track's own bed and banks in it; the survey's points are 60 m apart)
     // (2: how much of an earth track it is, 3: how far off its middle, 4: how free)
     const X = this.CX, D = this.CD, d0 = D[c + a], d1 = D[c + b], d2 = D[d + a], d3 = D[d + b]; R[4] = ((X[(c + a) * 4 + 1] * (1 - u) + X[(c + b) * 4 + 1] * u) * (1 - v) + (X[(d + a) * 4 + 1] * (1 - u) + X[(d + b) * 4 + 1] * u) * v) / 255;
     R[2] = ((X[(c + a) * 4 + 2] * (1 - u) + X[(c + b) * 4 + 2] * u) * (1 - v) + (X[(d + a) * 4 + 2] * (1 - u) + X[(d + b) * 4 + 2] * u) * v) / 255; if (R[2] > 0) { if (Math.max(d0, d1, d2, d3) - Math.min(d0, d1, d2, d3) > 3) R[2] = 0; else R[3] = (d0 * (1 - u) + d1 * u) * (1 - v) + (d2 * (1 - u) + d3 * u) * v; } return true;
@@ -157,8 +158,8 @@ export class Patch {
   /** The ground at (x, z) for everybody and everything about, h: how high it is there without this. */
   over(x, z, h) {
     const i = Math.floor(x), k = Math.floor(z); if (!(i >= this.c0 && k >= this.d0 && i + 1 < this.c0 + NC && k + 1 < this.d0 + NC)) return h;
-    const f = Math.floor(x / FINE), g = Math.floor(z / FINE); if (f >= this.i0 && g >= this.k0 && f + 1 < this.i0 + NF && g + 1 < this.k0 + NF) { const y = this.height(x, z, h); return Math.abs(y - h) < 1.3 ? y : h; }
-    if (!this._rough(x, z)) return h; const R = this._R; if (R[0] <= 0 && R[2] <= 0) return h; return h + relief(x, z, R[0], R[1]) + (R[2] > 0 ? worn(R[3], x, z, R[2]) : 0) - (this.ruts.chunks.size ? this.ruts.get(x, z) : 0);
+    const f = Math.floor(x / FINE), g = Math.floor(z / FINE); if (f >= this.i0 && g >= this.k0 && f + 1 < this.i0 + NF && g + 1 < this.k0 + NF) { const y = this.height(x, z, h); return Math.abs(y - h) < (this.CX[(wrap(k, NC) * NC + wrap(i, NC)) * 4 + 2] > 0 ? 4.5 : 1.3) ? y : h; }   // (a track's banks; else, what's far above or below is another thing's: a bridge's, a deck's)
+    if (!this._rough(x, z)) return h; const R = this._R; if (R[0] <= 0 && R[2] <= 0) return h; return (R[2] > 0 && Math.abs(R[6] - h) < 4.5 ? R[6] : h) + relief(x, z, R[0], R[1]) + (R[2] > 0 ? worn(R[3], x, z, R[2]) : 0) - (this.ruts.chunks.size ? this.ruts.get(x, z) : 0);
   }
   /** What a tyre stands on (m), y the height it's at. */
   height(x, z, else_) {

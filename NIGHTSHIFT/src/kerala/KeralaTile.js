@@ -3879,14 +3879,14 @@ export class KeralaTile {
   // on a drawn road's surface (its own half-width plus margin), optionally ignoring one road (by index)
   // what a wheel at (e, n) runs on: 0 tar (or a rail crossing's), 1 an earth road, -1 no road
   // the roads about (e, n), into o: paved, how far it is to the edge of the nearest one laid or on a bridge, at most `most` m (less than nothing on it);
-  // track, which side of the middle of the nearest earth one it is and how far (m, + to its left; 99 none), and hw, half how wide that is
+  // track, which side of the middle of the nearest earth one it is and how far (m, + to its left; 99 none), and hw, half how wide that is, and (ue, un), the way out from its middle to here
   roadsBy(e, n, most, o) {
     if (!this._rg) this.nearRoad(e, n, 1); if (roadGap4(this._rd, e, n) >= most * 4) return o; const G = 25, r = Math.ceil((most + 8) / G);
     for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) {
       const L = this._rg.get(((Math.floor(e / G) + a) * 1000 + Math.floor(n / G) + b) | 0); if (!L) continue;
       for (let j = 0; j < L.length; j += 6) {
         const q = this.roads[L[j + 5] | 0]; if (q.flags & 4) continue; const cls = L[j + 4] | 0, hw = cls <= 2 && q.lanes ? Math.max(ROAD_HALF[cls], q.lanes * 1.75) : ROAD_HALF[cls], ax = L[j], az = L[j + 1], dx = L[j + 2] - ax, dz = L[j + 3] - az, t = Math.max(0, Math.min(1, ((e - ax) * dx + (n - az) * dz) / (dx * dx + dz * dz || 1))), ue = e - ax - dx * t, un = n - az - dz * t, d = hyp(ue, un);
-        if (q.dirt && !q.deck) { if (d < Math.abs(o.track)) { o.track = dx * un - dz * ue < 0 ? -d : d; o.hw = hw; } } else if (d - hw < o.paved) o.paved = d - hw;
+        if (q.dirt && !q.deck) { if (d < Math.abs(o.track)) { o.track = dx * un - dz * ue < 0 ? -d : d; o.hw = hw; o.ue = ue; o.un = un; } } else if (d - hw < o.paved) o.paved = d - hw;
       }
     }
     return o;
