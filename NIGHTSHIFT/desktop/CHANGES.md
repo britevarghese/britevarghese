@@ -1,3 +1,11 @@
+## 1.16.0
+
+- **New Malayalam voices.** All 5,930 lines are spoken anew, by a voice made for Malayalam alone and taught by Malayalam speakers. The words run together as people say them (ഞാനിവിടെ, not ഞാൻ, ഇവിടെ), with a stop only where one takes breath.
+- **Everybody has a voice of their own**: 28 parts, from Leena and Babu to the radio's hosts and the police control room. Older people speak deeper and slower, questions rise, and some 750 lines are angry, afraid, sad or glad.
+- They're still a computer's voices, not actors'. A speech recogniser mishears 6.7 % of their letters; it misheard 6.4 % of real speakers' (in other sentences).
+- Everything still comes with the game and plays without the internet; it's about 20 MB bigger. The voice is Mozhi-TTS by Nuhman PK (CC BY-SA 4.0); all credits are in `CREDITS.txt` beside the game.
+- Fixed: an error in the small map, for a moment, when a place you'd just left was let go of.
+
 ## 1.15.0
 
 - **Smooth on a laptop.** The long freezes came from the game changing its own quality in the middle of a drive: every shader was made again at that moment, up to fifteen seconds. They're made ready beforehand now, at the start and before any change. A street takes a third of the drawing it took, and a twenty-fifth of what went to the graphics card for every picture goes there now.
