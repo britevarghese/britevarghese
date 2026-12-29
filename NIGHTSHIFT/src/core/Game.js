@@ -318,13 +318,14 @@ export class Game {
     if (!t?.ready || !W.inWater(s.x, s.z)) { this.sinkT = 0; return; }
     const wy = t.waterTop(-s.x - t.E0, s.z - t.N0), depth = wy - s.y, gnd = W.groundHeight(s.x, s.z, s.y), road = W.onCarriageway?.(s.x, s.z, 0);
     // shallow water (a beach, a flooded field): the car wades, held back by it the deeper it is
-    if (!of.active && !road && wy - gnd > 0.12) {
+    const deep = of.active ? 1.0 : s.rig ? 0.8 : 0.45;   // (a 4x4 off the road fords what drowns a car; what the water does to it is its own simulation's: offroad/Rig.js)
+    if (!of.active && !road && !s.rig && wy - gnd > 0.12) {
       const k = Math.exp(-dt * Math.min(3, (wy - gnd) * 4));
       s.vx *= k; s.vz *= k; // (s is the car's physics state)
     }
-    if (depth < (of.active ? 1.0 : 0.45)) { this.sinkT = 0; return; }
+    if (depth < deep) { this.sinkT = 0; return; }
     // (the ground here stands out of the water: a road or a bridge over a mapped pond or creek, a bank: not sinking)
-    if (gnd > wy - (of.active ? 1.0 : 0.45) || road) { this.sinkT = 0; return; }
+    if (gnd > wy - deep || road) { this.sinkT = 0; return; }
     this.sinkT = (this.sinkT || 0) + dt;
     const k = Math.exp(-dt * 2.5);
     s.vx *= k; s.vz *= k;
@@ -334,7 +335,7 @@ export class Game {
       this.hud.message('Sunk', of.active ? 'out of the water' : 'your car went into the water', 2.5);
       const spot = this._laneSpot(s.x, s.z);
       if (of.active) { s.x = spot.x + Math.cos(spot.yaw) * 4; s.z = spot.z - Math.sin(spot.yaw) * 4; s.y = W.groundHeight(s.x, s.z); s.vx = s.vz = 0; }
-      else this.resetPlayer();
+      else this.resetPlayer(true);
     }
   }
 
@@ -400,8 +401,8 @@ export class Game {
     return true;
   }
 
-  resetPlayer() {
-    const s = this.player.state; if (s.rig && s.over) { this.player.physics.rig.upright(); return; }   // (a 4x4 on its side out in the country: back on its wheels where it lies)
+  resetPlayer(toRoad = false) {
+    const s = this.player.state; if (s.rig && s.over && !toRoad) { this.player.physics.rig.upright(); return; }   // (a 4x4 on its side out in the country: back on its wheels where it lies)
     const spot = this._laneSpot(s.x, s.z);
     // (on the level one was on: under a railway or a flyover, 'the ground' there was the bridge, and one was put on the rails with no way down. And back down, for one who's up there already)
     const W = this.world.layout, tile = this.world.kerala && this.world.tileAt?.(spot.x, spot.z)?.ready, l = tile && this.traffic.graph?.nearest?.(spot.x, spot.z, (q) => q.kind === 'lane')?.lane; let y;

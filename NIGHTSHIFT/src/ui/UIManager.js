@@ -163,7 +163,7 @@ export class UIManager {
     const items = [['Resume', () => g.resume()], ...(g.phone?.available ? [['Phone', () => { g.resume(); g.phone.open(); }]] : [])];
     // the garage from here too, when G would open it (the only way in on a touch screen or a pad, short of driving to one)
     { const s0 = g.player?.state; if (s0 && !g.onFoot?.active && !g.police.inPursuit && !g.races.active && !g.story?.active && Math.hypot(s0.vx || 0, s0.vz || 0) < 3) items.push(['Garage', () => { g.resume(); g.openGarage(); }]); }
-    items.push(['Photo mode', () => g.photo.enter()], ['Instant replay', () => { if (!g.replay.enter()) this.showPause(); }], ['Put the car back on the road', () => { g.resetPlayer(); g.resume(); }]);
+    items.push(['Photo mode', () => g.photo.enter()], ['Instant replay', () => { if (!g.replay.enter()) this.showPause(); }], ['Put the car back on the road', () => { g.resetPlayer(true); g.resume(); }]);
     if (g.races.active) items.push(['Quit the race', () => { g.races.abort(); g.resume(); }]);
     // the story's prologue: skip it while it plays, or play it (again) from here
     if (g.story?.active?.m?.prologue) items.push(['Skip the prologue', () => { g.resume(); g.story.skipPrologue(); }]);

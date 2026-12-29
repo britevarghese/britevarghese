@@ -2,7 +2,7 @@
 // houses, trees and traffic. Logs a step that passes through something solid (a wall, a house, a pole: the step's line
 // crosses its box), a stand inside one, the feet off the ground (sunk under it, or held up over it), being stuck, and
 // errors. Stopped at a wall it jumps (over it, if it's one to climb: counted). Rendering off.
-//   node tools/dev/onfoot.mjs --port N [--at x,z | --at all] [--seconds 120] [--seed 1]
+//   node tools/dev/onfoot.mjs --port N [--at x,z | --at all] [--seconds 120] [--seed 1] [--here 1: out of the car right there, not on the nearest road]
 import { launch } from './pw.mjs';
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, arr) => { if (a.startsWith('--')) acc.push([a.slice(2), arr[i + 1]]); return acc; }, []));
 const port = args.port || 3311, secs = +(args.seconds || 120), seed = +(args.seed || 1);
@@ -21,7 +21,7 @@ for (const [name, [x0, z0]] of list) {
   await p.waitForFunction(() => window.NIGHTSHIFT && window.NIGHTSHIFT.state.mode === 'menu', null, { timeout: 300000 });
   await p.evaluate(() => { const G = window.NIGHTSHIFT; G.save.data.story.prologueOffered = true; G.play(); });
   await p.waitForFunction(() => window.NIGHTSHIFT.state.mode === 'drive', null, { timeout: 180000 });
-  const res = await p.evaluate(async ([x0, z0, secs, seed]) => {
+  const res = await p.evaluate(async ([x0, z0, secs, seed, here]) => {
     const G = window.NIGHTSHIFT, W = G.world; G.rm.renderer.setAnimationLoop(null); G.rm.render = () => {};
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     let ctl = { throttle: 0, brake: 0, steer: 0, handbrake: 1, nitro: false };
@@ -30,7 +30,7 @@ for (const [name, [x0, z0]] of list) {
     G.police.enabled = false;
     G.player.place(x0, z0, 0); W.prioritize?.([{ x: x0, z: z0 }]);
     let placed = false;
-    for (let i = 0; i < 900 && !placed; i++) { for (let k = 0; k < 3; k++) step(); await sleep(30); if (i < 60 || i % 15) continue; const n = G.traffic.graph.nearest(x0, z0, (l) => l.edge?.cls <= 7); if (n && n.dist < 300 && W.tileAt(n.x, n.z)?.ready) { G.player.place(n.x, n.z, Math.atan2(n.dx, n.dz)); placed = true; } }
+    for (let i = 0; i < 900 && !placed; i++) { for (let k = 0; k < 3; k++) step(); await sleep(30); if (i < 60 || i % 15) continue; if (here) { if (!W.groundKnown(x0, z0, 60) || !W.wild?.patch.ready) continue; G.player.place(x0, z0, 0); placed = true; break; } const n = G.traffic.graph.nearest(x0, z0, (l) => l.edge?.cls <= 7); if (n && n.dist < 300 && W.tileAt(n.x, n.z)?.ready) { G.player.place(n.x, n.z, Math.atan2(n.dx, n.dz)); placed = true; } }
     for (let i = 0; i < 200; i++) { step(); if (i % 10 === 0) await sleep(5); }
     const F = G.onFoot;
     F.exit();
@@ -90,16 +90,17 @@ for (const [name, [x0, z0]] of list) {
       }
       if (f % 6 === 0) {
         const gy = F.footing ? F.footing.at(s.x, s.z, s.y) : W.footY ? W.footY(s.x, s.z, s.y) : W.groundHeight(s.x, s.z, s.y + 2);   // (the pavement, where there is one)
+        if (W.wild?.lies(s.x, s.z)) { const y = W.wild.patch.height(s.x, s.z), d = s.y - y; out.wild = (out.wild || 0) + 1; if (s.onGround && Math.abs(d) > (out.wildOff || 0)) out.wildOff = +Math.abs(d).toFixed(2); }
         if (s.onGround && s.y < gy - 0.15 && out.sunk.length < 8) out.sunk.push(`${(f / 30).toFixed(1)}s ${(gy - s.y).toFixed(2)} m under the ground at ${fmt(s.x, s.z)}`);
         if (s.onGround && s.y > gy + 0.4 && out.high.length < 8) out.high.push(`${(f / 30).toFixed(1)}s ${(s.y - gy).toFixed(2)} m over the ground at ${fmt(s.x, s.z)}`);
       }
       if (f % 150 === 0) await sleep(5);
     }
-    return { start: fmt(px, pz), metres: Math.round(out.dist), legs: out.legs, climbs: out.climbs, stuck: out.stuck, stuckAt: out.stuckAt, trapped: out.trapped, through: out.through, inside: out.inside, sunk: out.sunk, high: out.high };
-  }, [x0, z0, secs, seed]);
+    return { start: fmt(px, pz), metres: Math.round(out.dist), legs: out.legs, climbs: out.climbs, stuck: out.stuck, stuckAt: out.stuckAt, trapped: out.trapped, through: out.through, inside: out.inside, sunk: out.sunk, high: out.high, wild: out.wild, wildOff: out.wildOff };
+  }, [x0, z0, secs, seed, !!+(args.here || 0)]);
   if (res.err) { console.log(`== ${name}: ${res.err}`); await p.close(); continue; }
   if (errs.length || ['through', 'inside', 'sunk', 'high', 'trapped'].some((k) => res[k].length) || res.metres < 60) BAD.push(name);
-  console.log(`== ${name}: ${res.metres} m on foot, ${res.legs} legs, climbed over ${res.climbs}, stopped at something ${res.stuck}, trapped ${res.trapped.length} · through things ${res.through.length} · inside ${res.inside.length} · under the ground ${res.sunk.length} · over it ${res.high.length} · errors ${errs.length}`);
+  console.log(`== ${name}: ${res.metres} m on foot, ${res.legs} legs, climbed over ${res.climbs}, stopped at something ${res.stuck}, trapped ${res.trapped.length} · through things ${res.through.length} · inside ${res.inside.length} · under the ground ${res.sunk.length} · over it ${res.high.length} · errors ${errs.length}${res.wild ? ` · open country ${res.wild} looks, feet at most ${res.wildOff ?? 0} m off the ground drawn` : ''}`);
   for (const k of ['through', 'inside', 'sunk', 'high', 'trapped', 'stuckAt']) if (res[k].length) console.log(`   ${k}: ${res[k].join(' | ')}`);
   if (errs.length) console.log('   errors: ' + errs.slice(0, 4).join(' | '));
   await p.close();
