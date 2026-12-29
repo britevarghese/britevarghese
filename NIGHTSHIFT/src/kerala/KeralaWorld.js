@@ -3,6 +3,7 @@
 // WorldManager interface the game relies on (layout.groundHeight, collision, districtAt, update, ...).
 // Coordinates: x = -east, z = north (metres) from Marine Drive, Kochi.
 import { worshipMaterials } from '../places/Worship.js';
+import { yardMaterial } from '../places/BusStand.js';
 import { PlaceFronts } from './Places.js';
 import { opens } from '../world/Doorway.js';
 import { shopTextures, deepFronts, bladeSigns } from './ShopSigns.js';
@@ -18,6 +19,7 @@ import { keralaRoadMaterial, addSurfaceGrain, lateriteMaterial, vergeMaterial, w
 import { makesWay } from '../offroad/Hole.js';
 import { KeralaLaneGraph } from './KeralaLanes.js';
 import { loadBuses } from '../traffic/Buses.js';
+import { loadPlaces } from './RealPlaces.js';
 import { loadRails, railMaterials } from '../rail/Rails.js';
 import { loadAirports, fieldY, inField } from '../air/Field.js';
 import { loadGrounds, groundMaterials } from '../places/Grounds.js';
@@ -151,7 +153,7 @@ export class KeralaWorld {
       roadAt: () => null,
       offRoad: (x, z) => W.offRoad(x, z), soilAt: (x, z) => W.soilAt(x, z),
       pedSegment: (focus, R) => W.pedSegment(focus, R), pedNear: (x, z, most, n) => W.pedNear(x, z, most, n),
-      standSpots: (x, z, r) => W.standSpots(x, z, r),
+      standSpots: (x, z, r) => W.standSpots(x, z, r), standBays: (x, z, r) => W.standBays(x, z, r),
       playGrounds: (x, z, r) => { const L = []; for (const t of W.tiles.values()) if (t.ready && t.gro) for (const g of t.gro.all) { const d = hyp(g.x - x, g.z - z); if (g.ready && d < r + Math.max(g.hl, g.hw)) L.push([d, g]); } return L.sort((a, b) => a[0] - b[0]).map((e) => e[1]); }, floodlights: (on, dark = 0) => { const m = W.M?.grounds; if (m) { m.lamp.emissiveIntensity = on ? 5 : 0; m.lit.color.setScalar(on ? 1 + dark * 5 : 1); } },
       netMap: () => W.M?.grounds?.net.map, ghats: (x, z, r) => { const L = []; for (const t of W.tiles.values()) if (t.ready && t.riv) for (const o of t.riv.all) if (hyp(o.x - x, o.z - z) < r) L.push(o); return L.sort((a, b) => hyp(a.x - x, a.z - z) - hyp(b.x - x, b.z - z)); },
       prayPlaces: (x, z, r) => { const L = []; for (const t of W.tiles.values()) if (t.ready && t.wor) for (const o of t.wor.all) { const d = hyp(o.x - x, o.z - z); if (d < r + Math.max(o.W, o.D) / 2) L.push([d, o]); } return L.sort((a, b) => a[0] - b[0]).map((e) => e[1]); },
@@ -175,7 +177,7 @@ export class KeralaWorld {
 
   async loadIndex() {
     if (this.index) return this.index;
-    const [r] = await Promise.all([fetch(BASE + 'index.json'), loadBuses(BASE), loadRails(BASE), loadAirports(BASE), loadGrounds(BASE + 'grounds.json'), loadGhats(BASE + 'ghats.json')]); this.index = await r.json();   // (and the bus stops, before the first lanes are laid: they go on them)
+    const [r] = await Promise.all([fetch(BASE + 'index.json'), loadBuses(BASE), loadRails(BASE), loadAirports(BASE), loadGrounds(BASE + 'grounds.json'), loadGhats(BASE + 'ghats.json'), loadPlaces(BASE + 'places.json')]); this.index = await r.json();   // (and the bus stops, before the first lanes are laid: they go on them)
     this.tileSet = new Map(this.index.tiles.map((t) => [`${t[0]},${t[1]}`, t]));
     return this.index;
   }
@@ -208,7 +210,7 @@ export class KeralaWorld {
     { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), q = g.createRadialGradient(16, 16, 0, 16, 16, 16); q.addColorStop(0, '#fff'); q.addColorStop(0.35, 'rgba(255,255,255,0.85)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 32, 32); this._dot = new THREE.CanvasTexture(c); }   // (a flame's or a bulb's round glow)
     M.klFestive = new THREE.PointsMaterial({ map: this._dot, name: 'klFestive', size: 0.32, sizeAttenuation: true, vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
     M.klLampPool = new THREE.MeshBasicMaterial({ name: 'klLampPool', color: 0xffc070, map: TX.lampPool(), vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
-    this.stopGeo = busStopGeometry(); M.rail = railMaterials(); M.worship = worshipMaterials(); M.grounds = groundMaterials();
+    this.stopGeo = busStopGeometry(); M.rail = railMaterials(); M.worship = worshipMaterials(); M.klYard = yardMaterial(); M.grounds = groundMaterials();
     [this.teaGeo, this.teaSignGeo] = teaStallGeometry();
     M.klTeaSign = new THREE.MeshLambertMaterial({ name: 'klTeaSign', map: teaSignTexture() });
     M.klStop = new THREE.MeshLambertMaterial({ name: 'klStop', vertexColors: true });
@@ -615,7 +617,7 @@ export class KeralaWorld {
     let k = smooth(1.3, 6.5, roads.paved); if (k <= 0) return 0; const on = Math.abs(roads.track) < roads.hw + 0.8;   // (an earth track: rough itself, wherever it runs)
     const c = t.classAt(e, n); if (on ? inField(x, z) : c === C.water || c === C.sea || c === C.commercial || c === C.industrial || c === C.building || inField(x, z) || t.isTea(e, n)) return 0;   // (a tea garden's rows are the ground's own)
     if ((t._porch && pavedAt(t, e, n)) || (t._pv && !(roads.paved > 4 && Math.abs(roads.track) < roads.hw + 3.6) && t.paveAt(e, n, 1e4) > -1e4) || (t.rails?.runs.length && t.rails.near(e, n, 6)) || t.canalBedAt(e, n) > -1e9) return 0;   // (an earth track's own verges go with it)
-    if (t.wor?.fl.length && t.wor.floorAt(x, z, 1e4) > -1e8) return 0; if (t.riv?.fl.length && t.riv.floorAt(x, z, 1e4) > -1e8) return 0; if (t.gro?.all.length && t.gro.floorAt(x, z) > -1e8) return 0;
+    if (t.sta?.all.length && t.sta.at(x, z, 0.6)) return 0; if (t.wor?.fl.length && t.wor.floorAt(x, z, 1e4) > -1e8) return 0; if (t.riv?.fl.length && t.riv.floorAt(x, z, 1e4) > -1e8) return 0; if (t.gro?.all.length && t.gro.floorAt(x, z) > -1e8) return 0;
     // (down to the water smoothly)
     if (!on) for (let q = 0; q < 4; q++) { const a = e + (q === 0 ? 5 : q === 1 ? -5 : 0), b = n + (q === 2 ? 5 : q === 3 ? -5 : 0), w = t.classAt(a, b); if (w === C.water || w === C.sea || t.canalBedAt(a, b) > -1e9) { k *= 0.25; break; } }
     for (const b of near) {
@@ -664,6 +666,7 @@ export class KeralaWorld {
       if (p > h || this.onCarriageway(x, z, 0.05) || t.onRoad(e, n, 0.05, -1, 9)) h = Math.max(h, p); else { const g = Math.max(t.heightAt(e, n), p); if (h - g < 0.45) h = g; }   // (more than that: a bridge's edge, a bank)
     }
     if (t.riv?.fl.length) { const f = t.riv.floorAt(x, z, y); if (f > -1e8) h = t.riv.over ? f : Math.max(h, f); }
+    if (t.sta?.fl.length) h = Math.max(h, t.sta.floorAt(x, z, y));
     if (t.wor?.fl.length) h = Math.max(h, t.wor.floorAt(x, z, y));   // (a church's floor, a temple's court, their steps)
     return t._porch ? Math.max(h, porchY(t, e, n, y)) : h;
   }
@@ -936,11 +939,14 @@ export class KeralaWorld {
   }
 
   // where people stand about near (x, z): tea stalls (chatting) and bus stops (waiting)
+  /** Where buses stand between their runs and cars at the pumps, within r of (x, z): { x, z, yaw, key, bus, r } */
+  standBays(x, z, r) { const out = []; for (const t of this.tiles.values()) if (t.sta?.all.length) for (const S of t.sta.all) for (const b of S.bays || []) if (hyp(b.x - x, b.z - z) < r) out.push(b); return out; }
   standSpots(x, z, r) {
     const out = [];
     for (const t of this.tiles.values()) {
       if (Math.abs(-(t.E0 + TILE / 2) - x) > TILE / 2 + r || Math.abs(t.N0 + TILE / 2 - z) > TILE / 2 + r) continue;
       for (const b of t.teaShops || []) if (hyp(b.x - x, b.z - z) < r) out.push({ kind: 'tea', ...b, key: `t${Math.round(b.x)},${Math.round(b.z)}` });
+      if (t.sta?.all.length) for (const s of t.sta.all) if (s.spots && hyp(s.x - x, s.z - z) < r + 30) for (const [a, b, f] of s.spots) { const [px, pz] = s.w(a, b); if (hyp(px - x, pz - z) < r) out.push({ kind: 'bus', x: px, z: pz, yaw: Math.atan2(s.fx * f, s.fz * f), name: s.name.split('|').pop() || 'Bus Stand', stand: true, key: `s${Math.round(px)},${Math.round(pz)}` }); }   // (the bus stand's walk)
       if (t.stopsSet) for (const b of t.busStops || []) if (hyp(b.x - x, b.z - z) < r) out.push({ kind: 'bus', x: b.x, z: b.z, yaw: b.yaw, name: b.name, id: b.id, key: `b${Math.round(b.x)},${Math.round(b.z)}` });
     }
     if (this.trains?.st.size) out.push(...this.trains.spots(x, z, r));

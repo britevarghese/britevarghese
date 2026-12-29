@@ -176,7 +176,7 @@ export function deepFronts(m) {
 // floor at g0, its storey fh high: a front in each bay between pillars, its board over it, a step along the foot of it.
 // next(two): the next board's number. Into A: { p, n, u } (loose triangles). low: the lowest ground along it; list: gets where each shop's
 // middle is, which board it has (shopOf) and how wide it is, for its room
-export function addShops(A, e1, n1, e2, n2, bays, g0, fh, next, R, low = g0, list = null, ground = null) {
+export function addShops(A, e1, n1, e2, n2, bays, g0, fh, next, R, low = g0, list = null, ground = null, real = null) {
   const L = Math.hypot(e2 - e1, n2 - n1) || 1, ox = -(n2 - n1) / L, oz = -(e2 - e1) / L, bw = L / bays, tx = -(e2 - e1) / L, tz = (n2 - n1) / L;
   const X0 = -e1, Z0 = n1, yb = g0 + fh * 0.755, y1 = g0 + fh * 0.998, paint = swatchUV(Math.floor(R() * 8)), step = swatchUV(8 + Math.floor(R() * 4));
   const vert = (a, y, d, nx, ny, nz, u, v) => { A.p.push3(X0 + tx * a + ox * d, y, Z0 + tz * a + oz * d); A.n.push3(nx * 127, ny * 127, nz * 127); A.u.push2(u, v); };
@@ -192,7 +192,7 @@ export function addShops(A, e1, n1, e2, n2, bays, g0, fh, next, R, low = g0, lis
   const sunk = (b) => !!ground && b < bays && ground((b + 0.5) / bays) > g0 + 0.7;
   for (let b = 0; b < bays;) {
     if (sunk(b)) { const a0 = Math.max(0, b * bw - 0.02), a1 = Math.min(L, (b + 1) * bw + 0.02); face(a0, a1, g0, y1, 0.15, paint); end(a0, g0, y1, 0.15, -1, paint); end(a1, g0, y1, 0.15, 1, paint); flat(a0, a1, y1, 0.15, 1, paint); b++; continue; }
-    const two = bays - b > 1 && bw < 4.4 && !sunk(b + 1) && R() < 0.38, s = two ? 2 : 1, k = next(two), uv = boardUV(k, two), trade = FRONTS.indexOf(FRONT_OF[tradeOf(two ? k + ONE : k)]), shut = R() < 0.17;
+    const two = bays - b > 1 && bw < 4.4 && !sunk(b + 1) && R() < 0.38, s = two ? 2 : 1, own = real ? real((b + s / 2) / bays, bw * s) : -1, kb = own >= 0 ? boardOf(own, two) : -1, k = kb >= 0 ? kb : next(two), uv = boardUV(k, two), trade = FRONTS.indexOf(FRONT_OF[tradeOf(two ? k + ONE : k)]), shut = R() < (kb >= 0 ? 0.05 : 0.17);
     if (list) { const m = (b + s / 2) / bays; list.push([e1 + (e2 - e1) * m, n1 + (n2 - n1) * m, two ? k + ONE : k, s * bw, shut ? 1 : 0]); }
     const a0 = b * bw + 0.03, a1 = (b + s) * bw - 0.03, edge = [uv[0] + 0.002, uv[1] + 0.0012];
     face(a0, a1, yb, y1, 0.16, uv); end(a0, yb, y1, 0.16, -1, edge); end(a1, yb, y1, 0.16, 1, edge); flat(a0, a1, yb, 0.16, -1, edge); flat(a0, a1, y1, 0.16, 1, edge);
@@ -201,6 +201,9 @@ export function addShops(A, e1, n1, e2, n2, bays, g0, fh, next, R, low = g0, lis
   }
 }
 export { ONE, TWO };
+// a board of a shop that sells what front f (FRONTS) shows, one after another: for the shops the map knows (RealPlaces.js)
+const BY = new Map(), turn = new Map();
+export function boardOf(f, two) { const q = f * 2 + (two ? 1 : 0); let L = BY.get(q); if (!L) { L = []; for (let k = 0; k < (two ? TWO : ONE); k++) if (FRONT_OF[tradeOf(two ? k + ONE : k)] === FRONTS[f]) L.push(k); BY.set(q, L); } if (!L.length) return -1; const i = (turn.get(q) || 0) + 1; turn.set(q, i); return L[(i * 5) % L.length]; }
 
 // The boards that stick out from the wall between two shops, to be read along the street: eight of them, a picture and a word on either side, on two
 // brackets from the wall. (They were blank squares of colour that hung in the air.) { geo: [8], mat }

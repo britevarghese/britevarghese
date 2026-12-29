@@ -10,7 +10,7 @@ const hyp = (a, b) => Math.sqrt(a * a + b * b), clamp = (v, a, b) => (v < a ? a 
 const WHITE = 0xf3efe6, WOOD = 0x5a3620, TEAK = 0x7a4a28, STONE = 0x8d877b, LATER = 0x9a4f36, GOLD = 0xd9a33a, BRASS = 0xc79a3c, GLASS = 0x2a3a48, DARK = 0x1c1714;
 
 // the parts of one: painted ones (a colour each), gold ones, tiled roofs; what's solid; the floors one walks on; where people stand to pray
-class Kit {
+export class Kit {
   constructor() { this.L = []; this.G = []; this.T = []; this.solid = []; this.floors = []; this.seats = []; this.bulbs = []; }
   put(g, hex, gold = false) { if (g.index) g = g.toNonIndexed(); for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); if (!g.attributes.normal) g.computeVertexNormals(); _c.set(hex); const n = g.attributes.position.count, a = new Uint8Array(n * 3), r = _c.r * 255, h = _c.g * 255, b = _c.b * 255; for (let i = 0; i < n; i++) { a[i * 3] = r; a[i * 3 + 1] = h; a[i * 3 + 2] = b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3, true)); (gold ? this.G : this.L).push(g); return this; }
   box(w, h, d, x, y, z, hex, yaw = 0, gold = false) { const g = new THREE.BoxGeometry(w, h, d); if (yaw) g.rotateY(yaw); return this.put(g.translate(x, y, z), hex, gold); }

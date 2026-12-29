@@ -151,7 +151,7 @@ export class GrassField {
       const T = W.tileAt(x, z);
       const grow = T?.ready ? GROW[T.classAt(-x - T.E0, z - T.N0)] || 0 : 0;
       // (2.4 m clear of the carriageway: its verge, kerb and drain are earth and stone)
-      if (hash(i, j, t * 5 + 2) >= grow || !W.offCarriageway(x, z, 2.4) || (T.rails?.runs.length && T.rails.near(-x - T.E0, z - T.N0, 3.4)) || inField(x, z, 1) || T.wor?.within(x, z, 0.4) || T.gro?.at(x, z, 0.3) || (T._porch && inPorch(T, -x - T.E0, z - T.N0, 0.1, true)) || T.riv?.within(x, z, 0.6) || (W.trains?.st.size && W.trains.floorAt(x, z, 1e4) > -1e8)) {   // (nor between the rails, nor on an airfield)
+      if (hash(i, j, t * 5 + 2) >= grow || !W.offCarriageway(x, z, 2.4) || (T.rails?.runs.length && T.rails.near(-x - T.E0, z - T.N0, 3.4)) || inField(x, z, 1) || T.wor?.within(x, z, 0.4) || T.sta?.at(x, z, 0.4) || T.gro?.at(x, z, 0.3) || (T._porch && inPorch(T, -x - T.E0, z - T.N0, 0.1, true)) || T.riv?.within(x, z, 0.6) || (W.trains?.st.size && W.trains.floorAt(x, z, 1e4) > -1e8)) {   // (nor between the rails, nor on an airfield)
         mesh.setMatrixAt(base + t, ZERO); continue; }
       const h = hash(i, j, t * 5 + 3), sc = 0.7 + h * 0.6;
       _p.set(x - O.x, W.groundHeight(x, z) - 0.02, z - O.z);

@@ -617,6 +617,7 @@ export class KeralaTrees {
     const onRoad = (e, n) => {
       if (tile.riv?.within(-(tile.E0 + e), tile.N0 + n, 1.5)) return true;
       if (tile.gro?.at(-(tile.E0 + e), tile.N0 + n, 2)) return true;   // (nor on a pitch)
+      if (tile.sta?.all.length && tile.sta.at(-(tile.E0 + e), tile.N0 + n, 2)) return true;
       if (tile.wor?.keep(-(tile.E0 + e), tile.N0 + n, 1.8)) return true;   // (nor through a temple's roof)
       if (inField(-(tile.E0 + e), tile.N0 + n, 24)) return true;   // (nor on an airfield)
       if (rails && (rails.near(e, n, 6.5, open) || rails.atStation(e, n))) return true;   // (clear of the railway)

@@ -211,6 +211,25 @@ export class TrafficManager {
     return car;
   }
 
+  // those that stand at a bus stand between two runs, and at the pumps (the places themselves say where: places/BusStand.js)
+  _spawnStanding(focus, dynamic = []) {
+    const B = this.world.layout.standBays?.(focus.x, focus.z, 210); if (!B?.length) { this._stSeen?.clear(); return; }
+    const was = this._stSeen, seen = (this._stSeen = new Map()); for (const b of B) seen.set(b.key, was?.get(b.key) ?? this.frame);   // (since when each has been there: you've only just got here, or the town has only just gone up - they've been standing there all along)
+    const hour = this.hour ?? 12, day = hour > 5.5 && hour < 21.5;
+    for (const b of B) {
+      if (this.cars.some((c) => c.bay === b.key || hyp(c.x - b.x, c.z - b.z) < 7) || dynamic.some((v) => hyp(v.physics.s.x - b.x, v.physics.s.z - b.z) < 10) || (this._bayGone?.get(b.key) || 0) > this.frame) continue;
+      if (b.r > (day ? 0.8 : b.bus ? 0.5 : 0.1)) continue;   // (not every place is taken; by night a few buses, nobody at the pumps)
+      const d = hyp(b.x - focus.x, b.z - focus.z), T = this.renderer?.types || {};
+      const pool = (b.bus ? (b.r < 0.3 ? ['ksrtc'] : ['pvtbus', 'pvtbus2', 'pvtbus']) : ['m800', 'dzire', 'auto', 'brezza', 'bolero', 'scooter', 'minitruck', 'ertiga']).filter((t) => T[t]); if (!pool.length) { seen.set(b.key, this.frame); continue; }   // (its model is still on its way)
+      if (this.frame > seen.get(b.key) + 120 && (d < 45 || d < 130 && this._inView({ x: b.x, z: b.z }))) continue;   // (they don't come into being before one's eyes)
+      const lane = this.graph.lanesNear(b.x, b.z, 0, 90)[0]; if (!lane) continue; const type = pool[Math.floor(b.r * 53) % pool.length], c = this._own(new TrafficCar(this.nextId++, type, 0xffffff), b.x, b.z);
+      if (b.bus && type !== 'ksrtc') c.color.setHex(TYPE_SPECS.pvtbus.colors[c.id & 3]);
+      c.path = lane; c.s = 0; c.lat = 0; c.v = 0; c.state = 'parked'; c.parked = true; c.brake = 0; c.bay = b.key; c.x = b.x; c.z = b.z; c.yaw = b.yaw; c.y = this.world.layout.groundHeight(b.x, b.z);
+      const w = this._wheelGround(c); if (Math.max(...w) - Math.min(...w) > 0.9 || this._footprintBlocked(c)) { (this._bayGone ||= new Map()).set(b.key, this.frame + 1800); continue; }
+      this._settle(c); this.cars.push(c); return;   // (one a time)
+    }
+  }
+
   _spawnParked(focus, dynamic = []) {
     const R = this.R;
     // (on the district roads: a village street is too narrow, one parked car there blocks the way)
@@ -379,8 +398,9 @@ export class TrafficManager {
     const dstop = this._dynStop ||= new Map();
     for (let _u1 = 0; _u1 < dynamic.length; _u1++) { const v = dynamic[_u1]; const s = v.physics.s; dstop.set(v, hyp(s.vx, s.vz) < 0.5 ? (dstop.get(v) || 0) + dt : 0); }
     if (dstop.size > dynamic.length + 8) for (const k of dstop.keys()) if (!dynamic.includes(k)) dstop.delete(k);
+    if (this.world.kerala && !this.noPark && this.frame % 15 === 7) this._spawnStanding(focus, dynamic);
     // cars parked half on the road along town and village streets (Kerala has few car parks)
-    if (this.world.kerala && !this.noPark && this.frame % 20 === 0 && this.cars.filter((c) => c.state === 'parked').length < (this.preset.traffic > 20 ? 10 : 5)) this._spawnParked(focus, dynamic);
+    if (this.world.kerala && !this.noPark && this.frame % 20 === 0 && this.cars.filter((c) => c.state === 'parked' && !c.bay).length < (this.preset.traffic > 20 ? 10 : 5)) this._spawnParked(focus, dynamic);
     // (from the end, so a car taken out doesn't skip the next: no copy of the list each frame)
     for (let ci = this.cars.length - 1; ci >= 0; ci--) {
       const c = this.cars[ci];
@@ -399,7 +419,7 @@ export class TrafficManager {
         // (and how long it's got nowhere: shuffling to and fro in a knot, or waved on and held by turns, it never counted as stuck)
         if (c.dwell || c.ckWait || c.ckHold || c.why === 'signal' || c.why === 'gate' || !(hyp(c.x - c.ax, c.z - c.az) < 4)) { c.ax = c.x; c.az = c.z; c.sT = 0; } else c.sT += dt;
         // (a parked one that has held somebody up for a while: its driver comes out and moves it)
-        if (c.stuckT > 16 && c.whyCar?.state === 'parked') { const o = c.whyCar; o.state = 'drive'; o.parked = false; o.v = 0; o.stuckT = 0; o.latT = 0; c.stuckT = 0; }
+        if (c.stuckT > 16 && c.whyCar?.state === 'parked' && !c.whyCar.bay) { const o = c.whyCar; o.state = 'drive'; o.parked = false; o.v = 0; o.stuckT = 0; o.latT = 0; c.stuckT = 0; }
         // (you've wanted to go for a while and can't: the queue's far end thins out where you aren't looking, so that those before you have somewhere to back off to)
         if (this.youStuck > 12 && c.sT > 7 && !c.line && dm > 26 && dm < 130 && this._behindCam(c)) { this.remove(c); continue; } if (this.youStuck > 20 && c.sT > 10 && !c.line && dm > 60 && !this._inView(c)) { this.remove(c); continue; }
         if (c.outT) { this.remove(c); continue; }

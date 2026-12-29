@@ -1276,7 +1276,7 @@ export class Game {
     // the day's rhythm: busy at the morning and evening rush, quiet in the small hours (traffic and people)
     const hr = this.env.hour ?? 12;
     // (half of it while the story has somebody to follow, to keep with or to race: held up in it, a tail took twice as long)
-    this.traffic.density = byHour(TRAFFIC_BY_HOUR, hr) * (this.story?.follows ? 0.5 : 1); this.traffic.noPark = !!this.story?.follows;
+    this.traffic.hour = hr; this.traffic.density = byHour(TRAFFIC_BY_HOUR, hr) * (this.story?.follows ? 0.5 : 1); this.traffic.noPark = !!this.story?.follows;
     if (driving) this.cheats?.update(dt);
     this.peds.timeK = byHour(PEOPLE_BY_HOUR, hr);
     if (mode === 'photo') this.photo.applyExposure();

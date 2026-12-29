@@ -6,17 +6,26 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const hyp = Math.hypot, inside = (R, e, n) => { let c = false; for (let i = 0, j = R.length - 1; i < R.length; j = i++) { const [xi, yi] = R[i], [xj, yj] = R[j]; if ((yi > n) !== (yj > n) && e < ((xj - xi) * (n - yi)) / (yj - yi) + xi) c = !c; } return c; };
 // (names as people typed them into the map: 'payambalam police control room' stood on its board like that)
 export const proper = (s) => (typeof s === 'string' ? s.replace(/(^|[\s(/-])([a-z])([a-z'’]*)/g, (m, a, b, c, i) => (i > 0 && /^(of|and|the|for|at|in|by|to|e|o)$/.test(b + c) ? m : a + b.toUpperCase() + c)) : s);
-export const PLACE = { 6: 'hospital', 7: 'school', 8: 'police' };
+export const PLACE = { 6: 'hospital', 7: 'school', 8: 'police', 11: 'post', 12: 'office', 13: 'fire', 14: 'cinema', 16: 'library' };
 const LOOK = {
   hospital: { ml: 'ആശുപത്രി', board: ['#f6f7f4', '#0f6b46', '#0f6b46'], pillar: 0xeef0ea, fascia: 0x2f8f6a, door: '#cfd8da', glass: true },
   school: { ml: 'വിദ്യാലയം', board: ['#f3d98a', '#5a1a14', '#7a2a1c'], pillar: 0xe9d9a8, fascia: 0x8a3a26, door: '#5a3a22', glass: false },
   police: { ml: 'പോലീസ് സ്റ്റേഷൻ', board: ['#14306e', '#ffffff', '#c8202a'], pillar: 0xf0ead8, fascia: 0x8a1f1c, door: '#23416f', glass: false },
+  post: { ml: 'തപാൽ ഓഫീസ്', en: 'Post Office', board: ['#b3201c', '#ffffff', '#f2c12e'], pillar: 0xf0ead8, fascia: 0xa8241e, door: '#7a1f1a', glass: false, said: 'post' },
+  office: { ml: 'സർക്കാർ കാര്യാലയം', en: 'Government Office', board: ['#f4f1e6', '#17324f', '#17324f'], pillar: 0xe8e2cf, fascia: 0x2f4f6a, door: '#4a3422', glass: false, said: 'office|panchay|bhavan|hall|court|department|registrar|treasury|agricult|electric|kseb|station|centre|center|mission|board|division|section|hospital|dispensary' },
+  fire: { ml: 'അഗ്നിരക്ഷാ നിലയം', en: 'Fire and Rescue Station', board: ['#b3201c', '#ffffff', '#ffffff'], pillar: 0xf0ead8, fascia: 0xb3201c, door: '#8a1f1c', glass: false, said: 'fire' },
+  cinema: { ml: 'സിനിമ · ഷോപ്പിംഗ്', en: 'Cinemas', board: ['#1c1c30', '#ffd95a', '#d8324a'], pillar: 0xd8d4cc, fascia: 0x8a2a3a, door: '#30343a', glass: true, said: 'mall|cinem|theat|complex|plaza|centre|center|tower|arcade|talkies|movies' },
+  library: { ml: 'വായനശാല', en: 'Library and Reading Room', board: ['#f6f2dc', '#1f5a34', '#1f5a34'], pillar: 0xe6e0c4, fascia: 0x3a6a3f, door: '#5a3a22', glass: false, said: 'librar|reading|grandha|vayana|club' },
 };
+
+/** What's written on one's board, in English: its name, and what it is where the name doesn't say. */
+export function nameOn(kind, name, L = LOOK[kind]) { const said = new RegExp(kind === 'police' ? 'police' : kind === 'school' ? 'school|college|vidya|academy|madrasa' : 'hospital|clinic|health|medical|dispensary|care', 'i').test(name); return L.en ? (!name ? L.en : new RegExp(L.said, 'i').test(name) || /[\u0d00-\u0d7f]/.test(name) ? name : `${name} ${L.en}`) : name ? (said ? name : `${name} ${kind === 'police' ? 'Police Station' : kind === 'school' ? 'School' : 'Hospital'}`) : { police: 'Police Station', school: 'Government School', hospital: 'Hospital' }[kind]; }
+export const boardOf = (kind) => LOOK[kind];
 
 /** Which building of a tile each place on the map is: the one it stands in, else the nearest big enough within 45 m. -> Map(building's number, { kind, name }) */
 export function placesOf(tile, pre, hidden) {
   const P = tile.poi || [], out = new Map(); for (const [k, e10, n10, nm] of P) {
-    const kind = PLACE[k]; if (!kind) continue; const e = e10 / 10, n = n10 / 10; let best = -1, bd = 45; for (let i = 0; i < pre.length; i++) { const b = pre[i]; if (hidden[i] || b.area < 60 || out.has(i)) continue; if (Math.abs(b.ce - e) > 90 || Math.abs(b.cn - n) > 90) continue; const d = inside(b.ring, e, n) ? -1 : hyp(b.ce - e, b.cn - n) - Math.sqrt(b.area) * 0.5; if (d < bd) { bd = d; best = i; } }
+    const kind = PLACE[k]; if (!kind) continue; const e = e10 / 10, n = n10 / 10; let best = -1, bd = k > 10 ? 9 : 45; for (let i = 0; i < pre.length; i++) { const b = pre[i]; if (hidden[i] || b.area < (k > 10 ? 30 : 60) || out.has(i) || tile.sta?.of.has(i)) continue; if (Math.abs(b.ce - e) > 90 || Math.abs(b.cn - n) > 90) continue; const d = inside(b.ring, e, n) ? -1 : hyp(b.ce - e, b.cn - n) - Math.sqrt(b.area) * 0.5; if (d < bd) { bd = d; best = i; } }
     if (best >= 0) out.set(best, { kind, name: (typeof nm === 'number' ? tile.names?.[nm] : nm) || '' });
   } return out;
 }
@@ -48,7 +57,7 @@ export function addEntrance(tile, B, C, cols, TILE) {
 
 function boardTexture(kind, name) {
   const L = LOOK[kind], c = document.createElement('canvas'); c.width = 1024; c.height = 176; const g = c.getContext('2d'), F = '"Anek","Nirmala UI","Noto Sans Malayalam",Arial,sans-serif'; g.fillStyle = L.board[0]; g.fillRect(0, 0, 1024, 176); g.fillStyle = L.board[2]; g.fillRect(0, 158, 1024, 18); if (kind === 'police') { g.fillStyle = '#c8202a'; g.fillRect(0, 0, 1024, 12); }
-  g.fillStyle = L.board[1]; g.textAlign = 'center'; g.textBaseline = 'middle'; const said = new RegExp(kind === 'police' ? 'police' : kind === 'school' ? 'school|college|vidya|academy|madrasa' : 'hospital|clinic|health|medical|dispensary|care', 'i').test(name), en = name ? (said ? name : `${name} ${kind === 'police' ? 'Police Station' : kind === 'school' ? 'School' : 'Hospital'}`) : { police: 'Police Station', school: 'Government School', hospital: 'Hospital' }[kind];
+  g.fillStyle = L.board[1]; g.textAlign = 'center'; g.textBaseline = 'middle'; const en = nameOn(kind, name, L);
   let left = 512, w = 960; if (kind === 'hospital') { g.fillStyle = '#0f8a5a'; g.fillRect(62, 48, 26, 78); g.fillRect(36, 74, 78, 26); left = 565; w = 860; g.fillStyle = L.board[1]; } else if (kind === 'police') { g.strokeStyle = '#f0d060'; g.lineWidth = 6; g.beginPath(); g.moveTo(74, 36); g.lineTo(112, 52); g.quadraticCurveTo(110, 118, 74, 140); g.quadraticCurveTo(38, 118, 36, 52); g.closePath(); g.stroke(); g.fillStyle = '#f0d060'; g.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 11 : 25, a = i * Math.PI / 5 - Math.PI / 2; g.lineTo(74 + Math.cos(a) * r, 86 + Math.sin(a) * r); } g.fill(); left = 570; w = 850; g.fillStyle = L.board[1]; }
   g.font = `700 64px ${F}`; g.fillText(L.ml, left, 54, w); g.font = `600 52px ${F}`; g.fillText(en, left, 118, w); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
