@@ -117,7 +117,7 @@ export class VehiclePhysics {
     const s = this.s;
     s.x = x; s.z = z; s.yaw = yaw;
     s.y = y ?? (this.world ? this.world.layout.groundHeight(x, z) : 0);
-    s.vx = s.vy = s.vz = 0; s.yawRate = 0; this.vUp = 0; s.speed = 0; s.gear = 1;
+    s.vx = s.vy = s.vz = 0; s.yawRate = 0; this.vUp = 0; s.speed = 0; s.gear = 1; if (this.rig) this.rig.on = false; s.rig = s.over = s.stuck = false; s.pitch = s.roll = 0;
     this.pitchVel = this.rollVel = this.swayP = this.swayPV = this.swayR = this.swayRV = 0; this.load = 1; this.stuck = null; this.freeing = false; this.tyreH = null; this.edges.length = 0; // (stood on its wheels at the next step)
     s.onGround = true; this.airTime = 0;
     this.down = null; this.lean = 0; this.leanVel = 0;
@@ -143,6 +143,8 @@ export class VehiclePhysics {
       if (!this.world.tileAt?.(s.x, s.z)?.ready) { s.vx = s.vz = s.vy = 0; s.yawRate = 0; s.speed = 0; this.vUp = 0; return; }
       this.held = false; s.y = this.world.layout.groundHeight(s.x, s.z); s.onGround = true; this.tyreH = null;
     }
+    // (a 4x4 of yours off the road: the off-road simulation has it - offroad/Rig.js - till it's back on it)
+    if (this.rigId && this.fine) { const W = this.world?.wild, R = W?.rig(this); if (R) { if (!R.on && W.takes(this)) R.enter(); if (R.on) { this.clock += dt; if (s.hurt && s.damage === 0) { s.hurt = null; hurtOf(this); } R.step(dt, c); this._collide(dt); return; } } }
     if (this.down) { this.down.t += dt; c = NO_CONTROL; }
     s.down = !!this.down;
     this.steerIn = c.steer;

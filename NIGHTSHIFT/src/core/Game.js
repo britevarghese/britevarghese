@@ -34,6 +34,7 @@ import { StillShadows } from '../renderer/StillShadows.js';
 import { VIEW } from '../renderer/ViewCull.js';
 import { Incidents } from '../world/Incidents.js';
 import { KeralaMap, KeralaOverview } from '../kerala/KeralaMap.js';
+import { Wild } from '../offroad/Wild.js';
 // the world is the real Kerala (streamed OpenStreetMap tiles); the old Port Halvern map is still there as ?world=halvern
 export const KERALA = !(typeof location !== 'undefined' && new URLSearchParams(location.search).get('world') === 'halvern');
 import { SAFEHOUSES, SHOPS, lineHalfWidth } from '../world/CityLayout.js';
@@ -158,6 +159,7 @@ export class Game {
       await this.world.loadIndex();
     } else this.world = new WorldManager();
     this.world.initVisuals(this.scene, this.materials, preset, { webgpu: this.rm.backend === 'webgpu', look: this.rm.look || null });
+    if (this.world.kerala) this.wild = new Wild(this, this.world);
     this.world.warm = (o) => this.warm(o);
     this.mapRenderer = this.world.kerala ? new KeralaMap(this.world) : new MapRenderer(this.world.layout, this.world.planner, this.world.landscape);
     if (this.world.kerala) this.keralaOverview = new KeralaOverview(this.world.index);
@@ -1280,7 +1282,7 @@ export class Game {
     // (the world streams round the player, and makes the trees there solid: it kept the start's position, so the
     // menu's first frame, its camera still at the origin, unloaded the start's tiles, and trees were solid only there)
     if (this.world.focus && this.player) { const f = this.focusState; this.world.focus.x = f.x; this.world.focus.z = f.z; }
-    this.world.update(dt, this.camera, this.env.state);
+    this.world.update(dt, this.camera, this.env.state); this.wild?.update(dt);
     if (this.mapRenderer.update) { const f = this.focusState; this.mapRenderer.update(f.x, f.z); }
     // camera
     const nitroFx = player.state.nitroActive ? 1 : 0;

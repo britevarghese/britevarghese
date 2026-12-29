@@ -16,10 +16,12 @@ import { addShops, ONE, TWO } from './ShopSigns.js';
 import { addPorch, addGate, inPorch, layPorch } from './Porches.js';
 import { homeOf, oddHome, blockOf, frameOf, farRoof, planOf, packPlan, Home } from './Villas.js';
 import { FACADE_DEF } from '../renderer/Textures.js';
+import { WILD, WILD_HEAD, WILD_CUT } from '../offroad/Hole.js';
 import * as THREE from 'three';
 import { mergeFast as mergeGeometries } from '../core/MergeFast.js';   // (three's, with a fast path: see there)
 
-export const TILE = 2000;
+import { TILE, C } from './Classes.js';
+export { TILE, C };
 export const GRID = 33;
 const STEP = TILE / (GRID - 1);
 const TEA_MIN = 900;                       // ground (m) above which open land is a tea estate
@@ -203,7 +205,6 @@ const SMALL_HOUSE = 130, GROUND = (r) => !r.T.bridge && !r.T.tunnel && r.T.kind 
 const ROAD_FLOOR = 0.75;
 // land-use / class raster codes (R channel of the class canvas)
 const VALID = new Uint8Array(256);
-export const C = { land: 0, paddy: 1, grove: 2, forest: 3, town: 4, commercial: 5, industrial: 6, grass: 7, sand: 8, rock: 9, religious: 10, scrub: 11, wetland: 12, water: 20, sea: 21, road: 30, building: 31 };
 for (const v of Object.values(C)) VALID[v] = 1;
 // the class raster's colour for a code: the code in red, full green and a check value in blue, on black (open land).
 // A canvas smooths every shape's edge, blending codes - a road's edge over open land read 20 or 21, water or the sea,
@@ -2270,11 +2271,11 @@ export class KeralaTile {
     if (M.terrainDetail) {
       mat.onBeforeCompile = (sh) => {
         sh.uniforms.uDet = { value: M.terrainDetail };
-        sh.uniforms.uCanal = { value: this.canalMask || NO_CANAL };
+        sh.uniforms.uCanal = { value: this.canalMask || NO_CANAL }; Object.assign(sh.uniforms, WILD);
         // (vFine: the place on the ground to a tenth of a millimetre, for the blades - see Materials.keralaRoadMaterial. By
         // world coordinates they were laid in blocks of a centimetre and a half)
         sh.vertexShader = 'varying vec3 vWp;\nvarying vec2 vFine;\nvarying float vUp;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vWp = (modelMatrix * vec4(transformed, 1.0)).xyz; vFine = transformed.xz + mod(modelMatrix[3].xz, 8000.0); vUp = normalize(mat3(modelMatrix) * objectNormal).y;');
-        sh.fragmentShader = 'varying vec3 vWp;\nvarying vec2 vFine;\nvarying float vUp;\nuniform sampler2D uDet;\nuniform sampler2D uCanal;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n if (texture2D(uCanal, vMapUv).r > 0.5) discard;   // (a canal: cut out of the ground)\n { vec3 dA = texture2D(uDet, vFine / 2.4).rgb, dB = texture2D(uDet, vWp.zx / 11.0 + 0.31).rgb, dC = texture2D(uDet, vWp.xz / 71.0 + 0.17).rgb;'
+        sh.fragmentShader = 'varying vec3 vWp;\nvarying vec2 vFine;\nvarying float vUp;\nuniform sampler2D uDet;\nuniform sampler2D uCanal;\n' + WILD_HEAD + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n' + WILD_CUT + ' if (texture2D(uCanal, vMapUv).r > 0.5) discard;   // (a canal: cut out of the ground)\n { vec3 dA = texture2D(uDet, vFine / 2.4).rgb, dB = texture2D(uDet, vWp.zx / 11.0 + 0.31).rgb, dC = texture2D(uDet, vWp.xz / 71.0 + 0.17).rgb;'
           // (uDet: r blades, g clumps, b patches - Textures.groundDetail)
           + ' float g1 = dB.g, green = clamp((diffuseColor.g - max(diffuseColor.r, diffuseColor.b)) * 9.0, 0.0, 1.0);'
           // blades and tufts up close (growing things: strongly; earth and sand: a grain), clumps a few metres across
@@ -3881,6 +3882,19 @@ export class KeralaTile {
 
   // on a drawn road's surface (its own half-width plus margin), optionally ignoring one road (by index)
   // what a wheel at (e, n) runs on: 0 tar (or a rail crossing's), 1 an earth road, -1 no road
+  // the roads about (e, n), into o: paved, how far it is to the edge of the nearest one laid or on a bridge, at most `most` m (less than nothing on it);
+  // track, which side of the middle of the nearest earth one it is and how far (m, + to its left; 99 none), and hw, half how wide that is
+  roadsBy(e, n, most, o) {
+    if (!this._rg) this.nearRoad(e, n, 1); if (roadGap4(this._rd, e, n) >= most * 4) return o; const G = 25, r = Math.ceil((most + 8) / G);
+    for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) {
+      const L = this._rg.get(((Math.floor(e / G) + a) * 1000 + Math.floor(n / G) + b) | 0); if (!L) continue;
+      for (let j = 0; j < L.length; j += 6) {
+        const q = this.roads[L[j + 5] | 0]; if (q.flags & 4) continue; const cls = L[j + 4] | 0, hw = cls <= 2 && q.lanes ? Math.max(ROAD_HALF[cls], q.lanes * 1.75) : ROAD_HALF[cls], ax = L[j], az = L[j + 1], dx = L[j + 2] - ax, dz = L[j + 3] - az, t = Math.max(0, Math.min(1, ((e - ax) * dx + (n - az) * dz) / (dx * dx + dz * dz || 1))), ue = e - ax - dx * t, un = n - az - dz * t, d = hyp(ue, un);
+        if (q.dirt && !q.deck) { if (d < Math.abs(o.track)) { o.track = dx * un - dz * ue < 0 ? -d : d; o.hw = hw; } } else if (d - hw < o.paved) o.paved = d - hw;
+      }
+    }
+    return o;
+  }
   roadKind(e, n) {
     if (!this.onRoad(e, n)) return -1; const G = 25, L = this._rg.get(((Math.floor(e / G)) * 1000 + Math.floor(n / G)) | 0); let k = 0, best = 1e9; if (L) for (let j = 0; j < L.length; j += 6) {
       const r = this.roads[L[j + 5] | 0]; if (r.flags & 4) continue; const ax = L[j], az = L[j + 1], dx = L[j + 2] - ax, dz = L[j + 3] - az, t = Math.max(0, Math.min(1, ((e - ax) * dx + (n - az) * dz) / (dx * dx + dz * dz || 1))), ue = ax + dx * t - e, un = az + dz * t - n, d = ue * ue + un * un; if (d < best) { best = d; k = r.dirt ? 1 : 0; }

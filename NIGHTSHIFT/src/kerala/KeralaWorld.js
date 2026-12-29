@@ -18,7 +18,7 @@ import { keralaRoadMaterial, addSurfaceGrain, lateriteMaterial, vergeMaterial, w
 import { KeralaLaneGraph } from './KeralaLanes.js';
 import { loadBuses } from '../traffic/Buses.js';
 import { loadRails, railMaterials } from '../rail/Rails.js';
-import { loadAirports, fieldY } from '../air/Field.js';
+import { loadAirports, fieldY, inField } from '../air/Field.js';
 import { loadGrounds, groundMaterials } from '../places/Grounds.js';
 import { loadGhats } from '../places/River.js';
 import { KeralaRouter } from './KeralaRouter.js';
@@ -28,6 +28,7 @@ import { GrassField } from './GrassField.js';
 import { porchGeometries, porchY, clearPorch, pushGates, pavedAt } from './Porches.js';
 import { Villas } from './Villas.js';
 import { NearProps } from './NearProps.js';
+const smooth = (a, b, x) => { const t = x <= a ? 0 : x >= b ? 1 : (x - a) / (b - a); return t * t * (3 - 2 * t); };
 const hyp = (a, b) => Math.sqrt(a * a + b * b);   // (Math.hypot returned a fresh boxed number each call: garbage every frame)
 
 const BASE = '/assets/world/kerala/';
@@ -118,6 +119,7 @@ function surfTexture() {
   g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
 }
 
+const ROADS = { paved: 0, track: 0, hw: 0 };
 export class KeralaWorld {
   constructor() {
     this.kerala = true;
@@ -604,8 +606,28 @@ export class KeralaWorld {
     return (this._lT = this.tiles.get(this.key(tx, tz)));
   }
 
+  // How free (x, z) is of anything built or laid out, 0 to 1: for the relief open country gets close by (offroad/Patch.js), which nothing built may stand
+  // in. near: the solid things about it (collision.query)
+  // (roads: the earth tracks about it, see KeralaTile.roadsBy)
+  wildAt(t, e, n, x, z, near, roads = ROADS) {
+    roads.paved = 7; roads.track = 99; roads.hw = 1.6; t.roadsBy(e, n, 7, roads); for (const o of this._edgeTiles(t, x, z, 11)) o.roadsBy(-x - o.E0, z - o.N0, 7, roads);
+    let k = smooth(1.3, 6.5, roads.paved); if (k <= 0) return 0; const on = Math.abs(roads.track) < roads.hw + 0.8;   // (an earth track: rough itself, wherever it runs)
+    const c = t.classAt(e, n); if (on ? inField(x, z) : c === C.water || c === C.sea || c === C.commercial || c === C.industrial || c === C.building || inField(x, z) || t.isTea(e, n)) return 0;   // (a tea garden's rows are the ground's own)
+    if ((t._porch && pavedAt(t, e, n)) || (t._pv && t.paveAt(e, n, 1e4) > -1e4) || (t.rails?.runs.length && t.rails.near(e, n, 6)) || t.canalBedAt(e, n) > -1e9) return 0;
+    if (t.wor?.fl.length && t.wor.floorAt(x, z, 1e4) > -1e8) return 0; if (t.riv?.fl.length && t.riv.floorAt(x, z, 1e4) > -1e8) return 0; if (t.gro?.all.length && t.gro.floorAt(x, z) > -1e8) return 0;
+    // (down to the water smoothly)
+    if (!on) for (let q = 0; q < 4; q++) { const a = e + (q === 0 ? 5 : q === 1 ? -5 : 0), b = n + (q === 2 ? 5 : q === 3 ? -5 : 0), w = t.classAt(a, b); if (w === C.water || w === C.sea || t.canalBedAt(a, b) > -1e9) { k *= 0.25; break; } }
+    for (const b of near) {
+      if (b.kind === 'tree' || b.kind === 'pole' || b.kind === 'small' || b.broken) continue; const dx = x - b.cx, dz = z - b.cz, u = Math.abs(dx * b.cos - dz * b.sin) - b.hx, v = Math.abs(dx * b.sin + dz * b.cos) - b.hz, q = u > 0 && v > 0 ? hyp(u, v) : Math.max(u, v);
+      const s = on ? smooth(-0.1, 0.5, q) : Math.min(b.hx, b.hz) > 1 ? smooth(1.4, 6, q) : smooth(0.1, 1.6, q); if (s < k) k = s; if (k <= 0) return 0;
+    }
+    return k;
+  }
+
+  // the ground as it is: the map's, the roads', and off the road close by the humps and hollows of open country, with the ruts pressed into it
+  groundHeight(x, z, y) { const h = this.bareHeight(x, z, y); return this.wild ? this.wild.over(x, z, h) : h; }
   // y: the height of whatever asks (a car under a flyover drives on the road below, not on the deck above it)
-  groundHeight(x, z, y) {
+  bareHeight(x, z, y) {
     const t = this.tileAt(x, z);
     if (!t) return this._lastH ?? 0;
     const e = -x - t.E0, n = z - t.N0;
@@ -719,6 +741,9 @@ export class KeralaWorld {
     if (t._porch) { const k = pavedAt(t, -x - t.E0, z - t.N0); if (k) return k === 1 ? 0 : 0.6; }
     const c = t.classAt(-x - t.E0, z - t.N0); return c === C.building || c === C.commercial || c === C.industrial ? 0 : c === C.town ? 0.8 : 1;
   }
+
+  // the level of a pond's, a river's or a canal's water at (x, z), -Infinity where there's none (its bed lies 0.9 m under it)
+  waterAt(x, z) { const t = this.tileAt(x, z); if (!t?.ready) return -Infinity; const b = t.canalBedAt(-x - t.E0, z - t.N0); return b > -1e9 ? b + 0.9 : -Infinity; }
 
   inWater(x, z) {
     const t = this.tileAt(x, z);

@@ -144,7 +144,7 @@ export class GrassField {
     // (where the map has no tile - the open sea, past its edge - there never will be any: bare, and done with)
     if (!tile && W.tileSet && !W.tileSet.has(W.key(Math.floor(-cx / TILE), Math.floor(cz / TILE)))) { this._clear(a, b); return true; }
     // (and the tiles beside it, where it's by an edge: whether a road runs there isn't known until they are)
-    if (!tile?.ready || !W.groundKnown(cx, cz, 18)) return false;
+    if (!tile?.ready || !W.groundKnown(cx, cz, 18) || (W.wild && !W.wild.knows(cx, cz))) return false;
     const near = this._lampsBy(cx, cz), R = this.root, wide = R.itemSize === 4;
     for (let t = 0; t < K; t++) {
       const x = x0 + hash(i, j, t * 5) * CELL, z = z0 + hash(i, j, t * 5 + 1) * CELL;

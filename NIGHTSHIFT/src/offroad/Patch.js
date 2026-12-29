@@ -1,0 +1,150 @@
+// The ground off the road, close by, as it really is: the map's survey has a height every 16 m and the land between was a smooth sheet. Here it gets what
+// a wheel feels and an eye sees: hollows and humps, washed-out gullies, stones and roots, each kind of country its own; none on a road, a yard, a floor, by
+// a house or at the water, so that nothing built stands in it. Two grids that move with you, addressed round a torus (only what came into them is worked out
+// again): a coarse one (a point every metre, a hundred and twenty metres round you) with how rough each place is and what it's made of, and a fine one (a
+// point every 25 cm) that the wheels stand on. What tyres press into it (Deform.js) is kept while you're about and taken off both alike: what is seen
+// (WildView.js) is what is driven on (Rig.js). No drawing in here: it runs in Node too.
+import { C, TILE } from '../kerala/Classes.js';
+import { DeformGrid } from './phys/Deform.js';
+
+export const FINE = 0.25, NF = 256, COARSE = 1, NC = 256;   // m a cell, cells a side
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, wrap = (i, n) => ((i % n) + n) % n;
+const h2 = (i, j, k) => { let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263) ^ Math.imul(k, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+// smooth noise, 0 to 1
+export const vn = (x, z, k = 1) => { const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v); return (h2(i, j, k) * (1 - a) + h2(i + 1, j, k) * a) * (1 - b) + (h2(i, j + 1, k) * (1 - a) + h2(i + 1, j + 1, k) * a) * b; };
+
+// each kind of country: how high its humps stand over its hollows (m), how stony or rooty (m), and what the ground is: grass, leaf litter, bare rock, mud
+// (how readily a hollow holds it), sand; what's left is the red earth itself
+const KIND = {
+  [C.land]: [0.34, 0.05, 0.55, 0.1, 0.02, 0.35, 0], [C.paddy]: [0.07, 0.02, 0.5, 0, 0, 0.95, 0], [C.grove]: [0.2, 0.04, 0.34, 0.42, 0, 0.3, 0], [C.forest]: [0.5, 0.09, 0.14, 0.72, 0.03, 0.45, 0],
+  [C.grass]: [0.26, 0.03, 0.88, 0.02, 0.03, 0.3, 0], [C.sand]: [0.26, 0.015, 0.03, 0, 0, 0, 1], [C.rock]: [0.6, 0.16, 0.12, 0.02, 0.8, 0, 0], [C.scrub]: [0.42, 0.08, 0.42, 0.1, 0.12, 0.3, 0],
+  [C.wetland]: [0.16, 0.03, 0.55, 0.1, 0, 1, 0], [C.town]: [0.05, 0.015, 0.4, 0.05, 0, 0.1, 0], [C.religious]: [0.03, 0.01, 0.35, 0.05, 0, 0, 0],
+};
+const NONE = [0, 0, 0.3, 0.05, 0, 0, 0], NK = 7;
+
+/** The relief of a place (x, z) whose humps are A m high and whose stones r: m over the bare survey, never less than none. */
+export function relief(x, z, A, r) {
+  if (A <= 0) return 0;
+  // (broad swells, the humps and hollows a car rocks over, and what a wheel climbs; every so often a channel the rain has cut)
+  const a = vn(x / 10.3, z / 10.3, 3), b = vn(x / 4.1 + 7.7, z / 4.1, 5), c = vn(x / 1.5, z / 1.5 + 3.1, 7), g = Math.abs(vn(x / 17 + b * 0.35, z / 17, 11) - 0.5), cut = 1 - ss(0.012, 0.06, g);
+  let h = A * (0.44 * a + 0.4 * b + 0.16 * c) * (1 - 0.6 * cut);
+  if (r > 0.02) { const s = vn(x / 0.62, z / 0.62, 13); h += r * ss(0.62, 0.9, s); }   // (a stone's back, a root)
+  return h;
+}
+
+/** An earth track's own shape at (x, z), d m off its middle, m how much of one it is (0 to 1): two ruts trodden by years of wheels, the hump between them, holes
+ * the rain stands in. coarse: for a grid too wide to hold a rut, their mean. More or less than the survey: the track's old flat strip makes way for it. */
+export function worn(d, x, z, m, coarse = false) {
+  if (m <= 0) return 0; const q = Math.abs(d) - 0.76, hole = ss(0.62, 0.82, vn(x / 6.5, z / 6.5, 53)), deep = 0.03 + 0.06 * vn(x / 13, z / 13, 51);
+  const rut = coarse ? 0.25 : Math.exp(-(q * q) / 0.045), hump = coarse ? 0.2 : Math.exp(-(d * d) / 0.13);
+  return m * (hump * 0.075 * (0.4 + vn(x / 3, z / 3, 55)) - deep * rut - hole * 0.1 * Math.exp(-(q * q) / 0.6) + 0.05 * (vn(x / 1.3, z / 1.3, 57) - 0.5));
+}
+
+export class Patch {
+  constructor(world) {
+    this.world = world; this.i0 = this.k0 = NaN; this.c0 = this.d0 = NaN;   // (the first cell of each window)
+    // the coarse grid: the bare ground's height, its relief on it, how high its humps stand, how stony; what it's made of (grass, litter, rock, damp / sand, how far from anything built, how steep, -)
+    // (four to a point, as a texture has them: they're drawn from too)
+    this.CT = new Float32Array(NC * NC * 4); this.CK = new Uint8Array(NC * NC * 4); this.CX = new Uint8Array(NC * NC * 4); this.CS = new Uint8Array(NC * NC); this.CD = new Float32Array(NC * NC);   // (CS: 0 not known, 1 known; CD: how far off the middle of an earth track, + to its left)
+    this.FT = new Float32Array(NF * NF * 4); this.FS = new Uint8Array(NF * NF);   // the fine one: what's drawn, how deep the rut in it, what a tyre stands on, -
+    this.rowsC = new Uint8Array(NC); this.rowsF = new Uint8Array(NF);   // (rows changed since they were last drawn)
+    this.ruts = new DeformGrid(); this.wet = 0; this.todoC = []; this.todoF = []; this.ready = false; this.farC = 0; this.farF = 0;   // (how far round you each is known)
+  }
+
+  // ---- what a place is
+  // everything about (x, z) that's the same whoever asks: into o: b the bare ground, A, r, w[7], free 0..1
+  look(x, z, y, o) {
+    const W = this.world, t = W.tileAt(x, z); if (!t?.ready || !t.cls) return false;
+    const e = -x - t.E0, n = z - t.N0; o.b = t.heightAt(e, n); o.free = 0; const w = o.w; for (let i = 0; i < NK; i++) w[i] = NONE[i];
+    const free = W.wildAt(t, e, n, x, z, this.near, (this.roads ||= { paved: 0, track: 0, hw: 0 })), D = this.roads, m = 1 - ss(D.hw - 0.1, D.hw + 0.9, Math.abs(D.track)); o.track = clamp(D.track, -9, 9); o.m = free > 0 ? m : 0;
+    // (on an earth track: at the road's own level)
+    if (o.m > 0) { const h = W.bareHeight(x, z, y); if (Math.abs(h - o.b) < 1.5) o.b += (h - 0.04 - o.b) * o.m; else o.m = 0; }
+    // (blended over the raster's own squares, 8 m: no kind of country begins at a ruled line)
+    const px = e / 7.8125 - 0.5 + (vn(x / 6, z / 6, 21) - 0.5) * 1.1, pz = n / 7.8125 - 0.5 + (vn(x / 6, z / 6, 23) - 0.5) * 1.1, i = Math.floor(px), k = Math.floor(pz), u = px - i, v = pz - k; for (let q = 0; q < NK; q++) w[q] = 0;
+    for (let q = 0; q < 4; q++) { const s = (q & 1 ? u : 1 - u) * (q & 2 ? v : 1 - v), K = KIND[t.classAt((i + (q & 1) + 0.5) * 7.8125, (k + (q >> 1) + 0.5) * 7.8125)] || NONE; for (let j = 0; j < NK; j++) w[j] += K[j] * s; }
+    // (steeper ground: the turf gives out, earth and rock show; and it isn't soft)
+    const gx = t.heightAt(e + 3, n) - t.heightAt(e - 3, n), gz = t.heightAt(e, n + 3) - t.heightAt(e, n - 3), sl = Math.sqrt(gx * gx + gz * gz) / 6; o.slope = sl;
+    const st = ss(0.45, 1, sl); w[2] *= 1 - 0.7 * st; w[3] *= 1 - 0.6 * st; w[4] = Math.min(1, w[4] + 0.6 * st * ss(0.35, 0.6, vn(x / 7, z / 7, 31))); w[5] *= 1 - ss(0.1, 0.22, sl);
+    if (o.m > 0) { const q = o.m, H = ss(0.6, 0.85, vn(x / 6.5, z / 6.5, 53)), to = (i, v) => { w[i] += (v - w[i]) * q; }; to(0, 0.05); to(1, 0.02); to(2, 0.42); w[3] *= 1 - 0.75 * q; w[4] *= 1 - 0.85 * q; to(5, 0.1 + 0.62 * H); }
+    o.free = free; w[0] *= free; w[1] *= free; return true;
+  }
+
+  // keeps both windows round (x, z), y: the height of who's there. most: ms it may take
+  update(x, z, y, most = 1.2) {
+    const c0 = Math.floor(x / COARSE) - NC / 2, d0 = Math.floor(z / COARSE) - NC / 2, i0 = Math.floor(x / FINE) - NF / 2, k0 = Math.floor(z / FINE) - NF / 2; this.y = y;
+    if (!(Math.abs(c0 - this.c0) + Math.abs(d0 - this.d0) < 4)) this._move('C', c0, d0); if (!(Math.abs(i0 - this.i0) + Math.abs(k0 - this.k0) < 8)) this._move('F', i0, k0);
+    const t0 = performance.now(); this._work('C', x, z, t0, most * 0.6); this._work('F', x, z, t0, most);
+    this._pressed(); this.ready = this.known(x, z, 5);
+    let a = NC / 2 - 6, b = (NF / 2 - 2) * FINE; const mx = x / COARSE, mz = z / COARSE, fx = x / FINE, fz = z / FINE; for (const q of this.todoC) a = Math.min(a, Math.max(Math.abs((q[0] + 0.5) * 16 - mx), Math.abs((q[1] + 0.5) * 16 - mz)) - 9); for (const q of this.todoF) b = Math.min(b, (Math.max(Math.abs((q[0] + 0.5) * 16 - fx), Math.abs((q[1] + 0.5) * 16 - fz)) - 9) * FINE); this.farC = Math.max(0, a); this.farF = Math.max(0, b);
+  }
+  // what tyres have pressed since: into the fine grid's picture
+  _pressed() {
+    const L = this.ruts.takeDirty(); if (!L) return; for (const key of L) { const [x0, z0, x1, z1] = DeformGrid.bounds(key); for (let k = Math.max(this.k0, Math.floor(z0 / FINE)); k <= Math.min(this.k0 + NF - 1, Math.ceil(z1 / FINE)); k++) { const r = wrap(k, NF); let any = false; for (let i = Math.max(this.i0, Math.floor(x0 / FINE)); i <= Math.min(this.i0 + NF - 1, Math.ceil(x1 / FINE)); i++) { const s = (r * NF + wrap(i, NF)) * 4 + 1, d = this.ruts.get(i * FINE, k * FINE); if (Math.abs(d - this.FT[s]) > 1e-4) { this.FT[s] = d; any = true; } } if (any) this.rowsF[r] = 1; } }
+  }
+  // the window's new place: the cells that came into it, nearest first, to be worked out
+  _move(g, a, b) {
+    const c = g === 'C', N = c ? NC : NF, S = c ? this.CS : this.FS, oa = c ? this.c0 : this.i0, ob = c ? this.d0 : this.k0, L = [];
+    const all = !(Math.abs(a - oa) < N && Math.abs(b - ob) < N); if (c) { this.c0 = a; this.d0 = b; } else { this.i0 = a; this.k0 = b; }
+    if (all) S.fill(0);
+    else for (let k = b; k < b + N; k++) { const kin = k >= ob && k < ob + N; for (let i = a; i < a + N; i++) { if (kin && i >= oa && i < oa + N) { i = oa + N - 1; continue; } S[wrap(k, N) * N + wrap(i, N)] = 0; } }
+    // (in squares of 16 by 16 cells)
+    const B = 16, lack = (p, q) => { for (let k = Math.max(q * B, b); k < Math.min(q * B + B, b + N); k++) for (let i = Math.max(p * B, a); i < Math.min(p * B + B, a + N); i++) if (!S[wrap(k, N) * N + wrap(i, N)]) return true; return false; }, x0 = Math.floor(a / B), x1 = Math.floor((a + N - 1) / B), z0 = Math.floor(b / B), z1 = Math.floor((b + N - 1) / B), mx = a + N / 2, mz = b + N / 2;
+    for (let q = z0; q <= z1; q++) for (let p = x0; p <= x1; p++) if (lack(p, q)) L.push([p, q, Math.max(Math.abs((p + 0.5) * B - mx), Math.abs((q + 0.5) * B - mz))]); L.sort((p, q) => p[2] - q[2]); if (c) this.todoC = L; else this.todoF = L;
+  }
+  _work(g, x, z, t0, most) {
+    const T = g === 'C' ? this.todoC : this.todoF; let n = 0; const later = [];
+    while (T.length) { const q = T.shift(); const r = g === 'C' ? this._coarse(q[0], q[1]) : this._fine(q[0], q[1]); if (!r) later.push(q); if (++n > 0 && performance.now() - t0 > most) break; }
+    if (later.length) T.push(...later); this.wait = later.length;
+  }
+  _coarse(p, q) {
+    const o = (this._o ||= { b: 0, free: 0, slope: 0, w: new Float64Array(NK) }), N = NC; let all = true; this.world.collision.query(p * 16 - 7, q * 16 - 7, p * 16 + 23, q * 16 + 23, this.near ||= []);
+    for (let k = Math.max(q * 16, this.d0); k < Math.min((q + 1) * 16, this.d0 + N); k++) for (let i = Math.max(p * 16, this.c0); i < Math.min((p + 1) * 16, this.c0 + N); i++) {
+      const s = wrap(k, N) * N + wrap(i, N); if (this.CS[s]) continue; const x = i * COARSE, z = k * COARSE; if (!this.look(x, z, this.y, o)) { all = false; continue; }
+      const w = o.w, m = vn(x / 7.7, z / 7.7, 41), damp = w[5] * Math.max(o.m, ss(0.52, 0.3, vn(x / 10.3, z / 10.3, 3) * 0.55 + vn(x / 4.1 + 7.7, z / 4.1, 5) * 0.45));   // (mud where the hollows are)
+      const g = clamp(w[2] * (0.55 + 0.9 * m), 0, 1), l = clamp(w[3] * (0.7 + 0.5 * vn(x / 3.3, z / 3.3, 43)), 0, 1), sum = g + l + w[4] + w[6], f = sum > 1 ? 1 / sum : 1;
+      const T = this.CT; T[s * 4] = o.b; T[s * 4 + 1] = relief(x, z, w[0], w[1]) + worn(o.track, x, z, o.m, true); this.CD[s] = o.track; T[s * 4 + 2] = w[0]; T[s * 4 + 3] = w[1];
+      this.CK[s * 4] = g * f * 255; this.CK[s * 4 + 1] = l * f * 255; this.CK[s * 4 + 2] = w[4] * f * 255; this.CK[s * 4 + 3] = clamp(damp, 0, 1) * 255;
+      this.CX[s * 4] = w[6] * f * 255; this.CX[s * 4 + 1] = o.free * 255; this.CX[s * 4 + 2] = o.m * 255; this.CX[s * 4 + 3] = 128 + clamp(o.track, -3.9, 3.9) * 32; this.CS[s] = 1; this.rowsC[wrap(k, N)] = 1;
+    }
+    return all;
+  }
+  _fine(p, q) {
+    const N = NF, W = this.world; let all = true;
+    for (let k = Math.max(q * 16, this.k0); k < Math.min((q + 1) * 16, this.k0 + N); k++) for (let i = Math.max(p * 16, this.i0); i < Math.min((p + 1) * 16, this.i0 + N); i++) {
+      const s = wrap(k, N) * N + wrap(i, N); if (this.FS[s]) continue; const x = i * FINE, z = k * FINE, t = W.tileAt(x, z); if (!t?.ready || !this._rough(x, z)) { all = false; continue; }
+      const R = this._R, h = relief(x, z, R[0], R[1]) + worn(R[3], x, z, R[2]), bare = R[2] > 0 || R[4] < 0.5 ? W.bareHeight(x, z, this.y) : 0; let b = t.heightAt(-x - t.E0, z - t.N0); if (R[2] > 0 && Math.abs(bare - b) < 1.5) b += (bare - 0.04 - b) * R[2]; const T4 = this.FT; T4[s * 4] = b + h; T4[s * 4 + 1] = this.ruts.chunks.size ? this.ruts.get(x, z) : 0; T4[s * 4 + 2] = R[4] > 0.36 ? b + h : W.bareHeight(x, z, this.y) + h;   /* (what's drawn there, where it's this that's drawn: Hole.js) */ this.FS[s] = 1; this.rowsF[wrap(k, N)] = 1;
+    }
+    return all;
+  }
+  // how rough and stony it is at (x, z), out of the coarse grid; false: not known yet
+  _rough(x, z) {
+    const N = NC, i = Math.floor(x), k = Math.floor(z), u = x - i, v = z - k, R = (this._R ||= [0, 0, 0, 0, 0]); if (i < this.c0 || k < this.d0 || i + 1 >= this.c0 + N || k + 1 >= this.d0 + N) return false;
+    const a = wrap(i, N), b = wrap(i + 1, N), c = wrap(k, N) * N, d = wrap(k + 1, N) * N; if (!this.CS[c + a] || !this.CS[c + b] || !this.CS[d + a] || !this.CS[d + b]) return false; const A = this.CT;
+    for (let q = 0; q < 2; q++) R[q] = (A[(c + a) * 4 + 2 + q] * (1 - u) + A[(c + b) * 4 + 2 + q] * u) * (1 - v) + (A[(d + a) * 4 + 2 + q] * (1 - u) + A[(d + b) * 4 + 2 + q] * u) * v;
+    // (2: how much of an earth track it is, 3: how far off its middle, 4: how free)
+    const X = this.CX, D = this.CD, d0 = D[c + a], d1 = D[c + b], d2 = D[d + a], d3 = D[d + b]; R[4] = ((X[(c + a) * 4 + 1] * (1 - u) + X[(c + b) * 4 + 1] * u) * (1 - v) + (X[(d + a) * 4 + 1] * (1 - u) + X[(d + b) * 4 + 1] * u) * v) / 255;
+    R[2] = ((X[(c + a) * 4 + 2] * (1 - u) + X[(c + b) * 4 + 2] * u) * (1 - v) + (X[(d + a) * 4 + 2] * (1 - u) + X[(d + b) * 4 + 2] * u) * v) / 255; if (R[2] > 0) { if (Math.max(d0, d1, d2, d3) - Math.min(d0, d1, d2, d3) > 3) R[2] = 0; else R[3] = (d0 * (1 - u) + d1 * u) * (1 - v) + (d2 * (1 - u) + d3 * u) * v; } return true;
+  }
+  known(x, z, r) { for (const [a, b] of [[0, 0], [r, r], [-r, r], [r, -r], [-r, -r]]) { const i = Math.floor((x + a) / FINE), k = Math.floor((z + b) / FINE); if (i < this.i0 || k < this.k0 || i >= this.i0 + NF || k >= this.k0 + NF || !this.FS[wrap(k, NF) * NF + wrap(i, NF)]) return false; } return true; }
+
+  // ---- what stands on it asks
+  /** The ground at (x, z) for everybody and everything about, h: how high it is there without this. */
+  over(x, z, h) {
+    const i = Math.floor(x), k = Math.floor(z); if (!(i >= this.c0 && k >= this.d0 && i + 1 < this.c0 + NC && k + 1 < this.d0 + NC)) return h;
+    const f = Math.floor(x / FINE), g = Math.floor(z / FINE); if (f >= this.i0 && g >= this.k0 && f + 1 < this.i0 + NF && g + 1 < this.k0 + NF) { const y = this.height(x, z, h); return Math.abs(y - h) < 1.3 ? y : h; }
+    if (!this._rough(x, z)) return h; const R = this._R; if (R[0] <= 0 && R[2] <= 0) return h; return h + relief(x, z, R[0], R[1]) + (R[2] > 0 ? worn(R[3], x, z, R[2]) : 0) - (this.ruts.chunks.size ? this.ruts.get(x, z) : 0);
+  }
+  /** What a tyre stands on (m), y the height it's at. */
+  height(x, z, else_) {
+    const N = NF, f = x / FINE, g = z / FINE, i = Math.floor(f), k = Math.floor(g), u = f - i, v = g - k; if (!(i >= this.i0 && k >= this.k0 && i + 1 < this.i0 + N && k + 1 < this.k0 + N)) return else_ ?? this.world.bareHeight(x, z, this.y);
+    const a = wrap(i, N), b = a + 1 === N ? 0 : a + 1, cr = wrap(k, N), c = cr * N, d = (cr + 1 === N ? 0 : cr + 1) * N, S = this.FS, H = this.FT; if (!S[c + a] || !S[c + b] || !S[d + a] || !S[d + b]) return else_ ?? this.world.bareHeight(x, z, this.y);
+    const h = (H[(c + a) * 4 + 2] * (1 - u) + H[(c + b) * 4 + 2] * u) * (1 - v) + (H[(d + a) * 4 + 2] * (1 - u) + H[(d + b) * 4 + 2] * u) * v; return this.ruts.chunks.size ? h - this.ruts.get(x, z) : h;
+  }
+  /** How free of anything built (0 on a road or a yard, 1 open country), and what it's made of, at (x, z): into o. */
+  kind(x, z, o) {
+    const N = NC, i = Math.round(x), k = Math.round(z); if (!(i >= this.c0 && k >= this.d0 && i < this.c0 + N && k < this.d0 + N)) return null; const s = wrap(k, N) * N + wrap(i, N); if (!this.CS[s]) return null;
+    const K = this.CK, X = this.CX; o.grass = K[s * 4] / 255; o.litter = K[s * 4 + 1] / 255; o.rock = K[s * 4 + 2] / 255; o.damp = K[s * 4 + 3] / 255; o.sand = X[s * 4] / 255; o.free = X[s * 4 + 1] / 255; o.track = X[s * 4 + 2] / 255; return o;
+  }
+  /** How muddy, 0 to 1, a place this damp is with the ground this wet (0 dry, 1 after hours of rain). */
+  static mud(damp, wet) { return ss(0.72, 0.94, damp + wet * 0.62 - (damp < 0.05 ? 1 : 0)); }
+}

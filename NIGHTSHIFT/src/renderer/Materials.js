@@ -1,5 +1,6 @@
 // Shared material library for the world. A handful of materials are reused by every chunk
 // (keeps draw calls & shader programs low). Night/wetness state updates these in place.
+import { WILD, WILD_HEAD, WILD_CUT } from '../offroad/Hole.js';
 import * as THREE from 'three';
 import * as TX from './Textures.js';
 import { carEnv } from '../vehicles/CarMaterials.js';
@@ -298,8 +299,9 @@ const EARTH = `
 export function lateriteMaterial(fine = true) {
   const m = new THREE.MeshStandardMaterial({ name: 'klDirt', color: 0x7a5c46, roughness: 1 }), u = m.userData.u = { uWet: { value: 0 } }; m.customProgramCacheKey = () => 'klEarth' + (fine ? 'F' : '');
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, u, { uN: noiseU(), uMirror: MIRROR }); FINE_V(sh); sh.vertexShader = 'varying vec2 vRoad;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vRoad = uv;');
-    sh.fragmentShader = 'uniform float uMirror;\nvarying vec2 vRoad;\nvarying vec2 vFine;\nfloat rH = 0.0, rR = 0.95, rPd = 0.0;\n' + MACRO_GLSL.replace('uMacro, uWet, uPuddles', 'uWet') + EARTH + sh.fragmentShader.replace('#include <map_fragment>', `
+    Object.assign(sh.uniforms, u, { uN: noiseU(), uMirror: MIRROR }, WILD); FINE_V(sh); sh.vertexShader = 'varying vec2 vRoad;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vRoad = uv;');
+    sh.fragmentShader = 'uniform float uMirror;\nvarying vec2 vRoad;\nvarying vec2 vFine;\nfloat rH = 0.0, rR = 0.95, rPd = 0.0;\n' + MACRO_GLSL.replace('uMacro, uWet, uPuddles', 'uWet') + EARTH + WILD_HEAD + sh.fragmentShader.replace('#include <map_fragment>', `
+  ${WILD_CUT.replaceAll('vWp', 'vWPos')}   /* (close by it has its ruts and holes: offroad/WildView.js) */
   { float fp = max(length(dFdx(vFine)), length(dFdy(vFine))), near = 1.0 - smoothstep(0.004, 0.016, fp), mid = 1.0 - smoothstep(0.03, 0.14, fp), ru = vRoad.x, al = vRoad.y * 7.0;
     ru += (mNoise(vec2(al * 0.16, 3.0)) - 0.5) * 0.09; float e = min(vRoad.x, 1.0 - vRoad.x) - 0.09 * mFbm(vec2(al * 0.6, vRoad.x * 7.0)) - 0.035 * mNoise(vFine * 6.0); if (e < 0.0) discard;
     float tr = exp(-mSq((ru - 0.27) / 0.085)) + exp(-mSq((ru - 0.73) / 0.085)); tr *= 0.75 + 0.4 * mNoise(vec2(al * 0.4, 9.0));
@@ -316,8 +318,9 @@ export function lateriteMaterial(fine = true) {
 export function vergeMaterial(m) {
   const u = m.userData.u = { uWet: { value: 0 } }; m.customProgramCacheKey = () => 'klVerge';
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, u, { uN: noiseU() }); FINE_V(sh);
-    sh.fragmentShader = 'varying vec2 vFine;\nfloat rH = 0.0, rR = 0.95;\n' + MACRO_GLSL.replace('uMacro, uWet, uPuddles', 'uWet') + EARTH + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    Object.assign(sh.uniforms, u, { uN: noiseU() }, WILD); FINE_V(sh);
+    sh.fragmentShader = 'varying vec2 vFine;\nfloat rH = 0.0, rR = 0.95;\n' + MACRO_GLSL.replace('uMacro, uWet, uPuddles', 'uWet') + EARTH + WILD_HEAD + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+  ${WILD_CUT.replaceAll('vWp', 'vWPos')}
   { float fp = max(length(dFdx(vFine)), length(dFdy(vFine))), near = 1.0 - smoothstep(0.004, 0.016, fp), mid = 1.0 - smoothstep(0.03, 0.14, fp);
     vec3 v = diffuseColor.rgb; float lum = dot(v, vec3(0.3, 0.55, 0.15)), gv = clamp((v.g - max(v.r, v.b)) * 11.0, 0.0, 1.0); vec3 c = earth(vFine, near, mid, uWet, 0.35, rH, rR) * clamp(lum / 0.17, 0.65, 1.3);   /* (where the tile has it green, more grows on it; its own shade kept) */
     float g = weeds(vFine, clamp(0.16 + 0.55 * mFbm(vWPos.xz * 0.05 + 2.0) + 0.3 * gv, 0.0, 0.86), near); c = mix(c, blade(vFine, near), g); rH += g * 0.009 * mid * mid * mNoiseH(mod(vFine, 64.0) * 23.0);

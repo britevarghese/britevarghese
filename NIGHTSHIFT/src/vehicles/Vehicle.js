@@ -6,6 +6,8 @@ import { plateFor } from './Plates.js';
 
 let NEXT_ID = 1;
 export const FIXED_DT = 1 / 120;
+// the ones that are 4x4s: off the road they go by the off-road simulation (offroad/Rig.js)
+const OFF_ROAD = ['thar', 'bolero', 'scorpio', 'suv'];
 
 export class Vehicle {
   constructor({ carId, params, world, lib, render = true, renderOpts = {}, role = 'player', carType = 'sports' }) {
@@ -21,7 +23,7 @@ export class Vehicle {
     if (this.renderer && world?.layout) this.renderer.ground = (x, z, y) => world.layout.groundHeight(x, z, y);
     // (its springs stand where this model's wheels are)
     if (this.renderer?.wheels?.length >= 2) { this.physics.setHubs(this.renderer.hubs()); this.renderer.rollR = this.physics.p.wheelRadius; if (role === 'player') this.physics.setUnder(this.renderer.under()); }
-    this.acc = 0; this.physics.fine = role === 'player';
+    this.acc = 0; this.physics.fine = role === 'player'; if (role === 'player' && OFF_ROAD.includes(carId)) this.physics.rigId = carId;
     this.fixedDt = role === 'player' ? FIXED_DT : 1 / 60;
     this.alive = true;
   }

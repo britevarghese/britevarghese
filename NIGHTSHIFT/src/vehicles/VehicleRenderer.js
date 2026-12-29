@@ -359,6 +359,11 @@ export class VehicleRenderer {
     const t = Math.tan(st), Rc = Math.abs(t) > 1e-3 ? (zf - zr) / t : 0, hurt = s.hurt || null;
     if (hurt !== this._hurt || (hurt && hurt.n !== this._hurtN)) { this._hurt = hurt; this._hurtN = hurt?.n; W.forEach((w, i) => this._burst(w, !!hurt?.w[i]?.flat)); }
     const bodyQ = _bodyQ.setFromEuler(_seatE.set(-(s.pitch || 0), 0, s.roll || 0, 'YXZ')), axleQ = _axleQ.setFromEuler(_seatE.set(-(s.pitch || 0), 0, (s.roll || 0) - (s.sway || 0) * 0.75, 'YXZ'));
+    // (off the road, on the simulation's own axles: each wheel as far up the body's own upright as its arm or its beam has it, a beam's two leaning together)
+    if (s.rig && W.length === 4) {
+      for (let i = 0; i < 4; i++) { const w = W[i]; w.x0 ??= w.pivot.position.x; w.z0 ??= w.pivot.position.z; w.pivot.position.set(w.x0, w.restY + s.travel[i], w.z0).applyQuaternion(bodyQ); const turn = !w.front ? 0 : Rc ? Math.atan2((w.z0 - zr) * Math.sign(Rc), (Rc - w.x0) * Math.sign(Rc)) : st; w.pivot.quaternion.copy(bodyQ).multiply(_steerQ.setFromEuler(_seatE.set(0, turn, s.lean?.[w.front ? 0 : 1] || 0, 'YXZ'))); w.spin.rotation.x = (w.front ? s.wheelSpinF : s.wheelSpin) * (this.rollR ? this.rollR / w.r : 1); }
+      return;
+    }
     for (let i = 0; i < W.length; i++) {
       const w = W[i]; let tuck = 0;
       if (this.bike) w.pivot.position.y = w.restY + clamp(((s.wheelOff?.[i] || 0) - w.pivot.position.z * Math.sin((s.pitch || 0) - (s.wheelie || 0))) || 0, -0.06, 0.09);
