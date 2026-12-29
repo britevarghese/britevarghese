@@ -1,11 +1,14 @@
 // The phone (T, d-pad up, or PHONE in the pause menu): GTA-style, for the Kerala map, which is over 30 km across.
 //   AUTO-RICKSHAW  a ride to any town around Kannur, paid by the km (the screen fades while the town streams in)
 //   MECHANIC       Raju brings your car to the nearest road when you've left it behind, or fixes it where it stands
+//   JEEPS          a 4x4 hired for the hills, brought to where you are; and where to take one (offroad/)
 //   MASKS          Theyyam mask progress; set the GPS to the town where the nearest one is hidden
 //   RADIO          pick a station
 //   CAMERA         photo mode
 // The game is paused while the phone is open (mode 'paused', ui.current 'phone'); a ride runs in mode 'travel'.
+import * as THREE from 'three';
 import { GOODS, SOLD } from '../world/Goods.js';
+import { TRAFFIC_VEHICLES } from '../vehicles/VehicleCatalog.js';
 import { HOLDS } from '../world/Loot.js';
 import { CAST } from '../story/StoryData.js';
 import { NAMES } from '../story/Malayalam.js';
@@ -27,10 +30,16 @@ const ICON = {
   bag: '<path d="M5 8.500h14l1 11.500H4zM8.500 8.500V7a3.500 3.500 0 0 1 7 0v1.500"/>',
   shop: '<path d="M4 10v9.500h16V10M3 9.500 5 4.500h14l2 5a2.200 2.200 0 0 1-4.500.3 2.200 2.200 0 0 1-4.500 0 2.200 2.200 0 0 1-4.500 0A2.200 2.200 0 0 1 3 9.500zM10 19.500V14h4v5.500"/>',
   fix: '<path d="M14.500 6.500a4.500 4.500 0 0 1 5.800-1.900l-2.900 2.900 1.100 2.100 2.200.5 1.200-1.500a4.500 4.500 0 0 1-6.300 4.900L8.500 20.600a2.100 2.100 0 0 1-3-3l7.100-7.100a4.500 4.500 0 0 1 1.900-4z" transform="translate(-1.200 0)"/>',
+  jeep: '<path d="M3 16.500V11h3.500l1-5h9l1 5H21v5.500"/><path d="M6.500 11h11M12 6v5"/><circle cx="7.500" cy="17" r="2.500"/><circle cx="16.500" cy="17" r="2.500"/><path d="M10 17h4"/>',
   mask: '<path d="M5 5c4.500-1.500 9.500-1.500 14 0 .5 7-2 13-7 15.500C7 18 4.500 12 5 5z"/><path d="M8 10.500c1-.9 2.200-.9 3.200 0M12.800 10.500c1-.9 2.200-.9 3.200 0M9.300 15c1.700 1.300 3.700 1.300 5.400 0"/>',
   radio: '<rect x="3" y="8.500" width="18" height="11" rx="1.800"/><path d="M6.500 8.500 17 4"/><circle cx="8.500" cy="14" r="2.600"/><path d="M14.500 12.500h3.500M14.500 15.500h3.500"/>',
   cam: '<path d="M3 8.500A1.500 1.500 0 0 1 4.500 7H8l1.500-2.500h5L16 7h3.500A1.500 1.500 0 0 1 21 8.500V18a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 18z"/><circle cx="12" cy="13" r="3.700"/>',
 };
+
+// what's to be hired, and for how much; and places to take it: the road nearest to each on the map, and what's there
+const JEEPS = [['bolero', 'Mahindra Bolero', 250, 'slow and strong, a locking back axle', [0xe6e6e2, 0x8f949a, 0x5a4636]], ['scorpio', 'Mahindra Scorpio-N', 400, 'roomy and quick, a locking back axle', [0x121315, 0x2a2d30, 0x7a1416]], ['thar', 'Mahindra Thar', 450, 'short and light, goes nearly anywhere', [0x8a1212, 0x121315, 0x25566a]], ['suv', 'Mercedes G-Class', 1500, 'three locks: nothing stops it', [0x1a1c1e, 0x4a5240, 0xdadad6]]];
+const TRAILS = [['Paithalmala', 81014, 243260, 'Grass hills above the forest; a track climbs from the road'], ['Naduvil hills', 81978, 240786, 'Earth tracks along the ridges'], ['Kanjirakolly', 70457, 238486, 'Steep country under the ghats'], ['Aralam forest', 51481, 219881, 'Elephants: keep your distance'],
+  ['Kottiyoor forest', 45084, 209210, 'Wet forest by the river: mud, and water to ford'], ['Madayipara', 111030, 227169, 'Open laterite plateau above the sea'], ['Muzhappilangad', 91074, 200562, 'The beach one drives on']];
 
 export class Phone {
   constructor(game) { this.game = game; this.trip = null; this.tow = null; }
@@ -129,6 +138,7 @@ export class Phone {
       { icon: 'shop', label: 'Business', sub: this._biz() ? `${this._biz().owned().length}/${this._biz().list.length} owned · ${formatMoney(this._biz().income())} / ${BIZ_PERIOD / 60} min` : '', color: '#3dff9a', fn: () => this.business() },
       { icon: 'bag', label: 'Bag', sub: `${g.loot?.bag.length || 0} things in it`, color: '#ffb528', fn: () => this.bag() },
       { icon: 'fix', label: 'Mechanic', sub: this._mechSub(), color: '#7fd3ff', off: busy, fn: () => this.mechanic() },
+      { icon: 'jeep', label: 'Jeeps', sub: 'Hire a 4x4, and where to take it', color: '#c8a15a', off: busy, fn: () => this.jeeps() },
       { icon: 'mask', label: 'Masks', sub: m ? `${m.count}/${m.places.length} found` : 'not here', color: '#ff6a3d', fn: () => this.masks() },
       { icon: 'radio', label: 'Radio', sub: st?.name, color: st?.color, fn: () => this.radio() },
       { icon: 'cam', label: 'Camera', sub: 'Stop the world and take its picture', color: '#c9a0ff', off: g.races?.active ? 'Not during a race' : null, fn: () => { g.resume(); g.photo.enter(); } },
@@ -161,6 +171,29 @@ export class Phone {
       items.push({ icon: '🚆', label: o.name, sub: `train · ${Math.round(o.d / 1000)} km · ${formatMoney(fare)}${this.game.onFoot?.active ? '' : ' · car rides along'}`, color: '#7fd3ff', off: cash < fare ? `The ticket is ${formatMoney(fare)}` : null, fn: () => this.ride(o, fare) });
     }
     this._screen('Travel', items, () => this.home(), 'An auto by the kilometre, trains to the cities');
+  }
+
+  // a 4x4 for the hills, brought to where you are; and the places for it
+  jeeps() {
+    const g = this.game, cash = g.save.data.cash, f = g.focusState, items = JEEPS.map(([id, name, price, say, cols]) => ({ label: name, sub: `${formatMoney(price)} · ${say}`, color: '#c8a15a', off: this.hiring ? 'One is on its way' : cash < price ? `It costs ${formatMoney(price)}` : null, fn: () => this.hire(id, name, price, cols) }));
+    for (const [name, x, z, say, d] of TRAILS.map((t) => [...t, Math.hypot(t[1] - f.x, t[2] - f.z)]).sort((a, b) => a[4] - b[4])) items.push({ label: name, sub: `${(d / 1000).toFixed(1)} km · ${say}`, color: '#7dbb6a', fn: () => this.trail(name, x, z, say, d) });
+    this._screen('Jeeps', items, () => this.home(), document.documentElement.classList.contains('touch') ? 'For the hills, by the day' : 'Off the road: 4 low range, 5 lock, 6 tyre air, 7 winch');
+  }
+  trail(name, x, z, say, d) {
+    const g = this.game, fare = this.fare(d), cash = g.save.data.cash, foot = !!g.onFoot?.active;
+    this._screen(name, [
+      { label: 'Show me the way', sub: `${(d / 1000).toFixed(1)} km`, color: '#7dbb6a', fn: () => { g.setGPS(x, z); g.resume(); g.ui.toast(`GPS set: ${name}`, '', 3); } },
+      { label: foot ? 'Go there by auto' : 'Go there now, in this car', sub: formatMoney(fare), color: '#ffd23d', off: d < 400 ? 'You are there' : cash < fare ? `It costs ${formatMoney(fare)}` : g.jobs?.active ? 'Not with a fare or a parcel on: drive it there' : null, fn: () => this.ride({ name, x, z, d }, fare) },
+    ], () => this.jeeps(), say);
+  }
+  async hire(id, name, price, cols) {
+    const g = this.game, of = g.onFoot; this.hiring = true; g.resume();
+    try {
+      if (!g.lib.has(id)) { g.ui.toast(`${name}: on its way`, '', 2.5); await g.lib.load([id], 1); } if (this._busy() || g.state.mode !== 'drive') { g.ui.toast(`${name}: not just now`, 'err', 3); return null; }
+      const s = of.active ? of.state : g.player.state, at = g.cheats._room(s, TRAFFIC_VEHICLES[id].params), v = of._make({ type: id, id: (Math.random() * 1e6) | 0, color: new THREE.Color(cols[Math.floor(Math.random() * cols.length)]) }); if (!v) { g.ui.toast('None to be had just now', 'err', 3); return null; }
+      g.save.addCash(-price, 'jeep hire'); g.scene.add(v.renderer.group); v.place(at.x, at.z, at.yaw); v.stolen = false; v.state.nitro = 1; of._park(v); v.sync?.(0, g.camera.position, g.env.state); g.audio?.playEvent?.('horn', { position: { x: at.x, y: 1, z: at.z } });
+      g.ui.toast(`${name}: there it is, the key is in it`, 'cash', 4); return v;
+    } finally { this.hiring = false; }
   }
 
   _masks() { const g = this.game; return g.world.index ? (g.masks ||= new Collectibles(g)) : null; }
