@@ -9,6 +9,8 @@ the same voices on every device.
    talks that nothing's ever answered that isn't on the list.
 2. `sounds.py` turns a line into the sounds it's made of, the words joined as people join them (ഞാൻ ഇവിടെ is said ഞാനിവിടെ). Told of a
    gap after every written word, the voice stopped at every one: that, more than its sound, was what made it a machine.
+   `speak.py` takes out what's left of it: a stop of over 0.17 s where there's no comma is made shorter, and so is the half second of rumble,
+   too low to hear, that two of the voices put before and after their words.
 3. `speak.py` speaks them, phrase by phrase (`src/audio/phrases.js` cuts them the same way for the subtitles), has a separate
    speech recogniser listen to each, says it another way if it wasn't clear (a little slower, the words less run together), and packs each voice's clips into one file with a list of
    where each is and when each phrase ends. The game fetches a line's few kilobytes as it's needed (`src/audio/Voice.js`).

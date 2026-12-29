@@ -11,6 +11,7 @@ blends of two of them. sounds.py tells it what to say, the words joined as peopl
 speech recogniser (gvs/wav2vec2-large-xlsr-malayalam) and spoken another way if it can't make it out. Needs onnxruntime, transformers, torch,
 scipy and ffmpeg; VOICE_DIR: where the voice (m/model.onnx, m/voices.npz, m/config.json), lines.json and the clips are."""
 import json, os, re, subprocess, sys, time, unicodedata, zlib, numpy as np
+from scipy.signal import butter, sosfiltfilt
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); from sounds import ipa, join
 DIR = os.environ.get('VOICE_DIR', os.path.join(HERE, 'work')); TO = os.path.join(HERE, '../../public/assets/voice'); SR = 24000
 # who: (voice, another it's blended with, how much of that one, how fast, how big a throat: under 1 deeper, over 1 lighter)
@@ -21,13 +22,20 @@ CAST = dict(leena=('Thara', None, 0, 1.06, 1.0), babu=('Arjun', None, 0, 1.06, 1
             nisha=('Kili', 'Thara', 0.4, 1.1, 1.02), maash=('Arjun', 'Kannan', 0.4, 0.96, 0.94), kaduku=('Sooraj', 'Arjun', 0.3, 1.14, 1.07), mazha=('Nila', 'Kili', 0.5, 0.97, 1.0), vartha=('Thara', 'Nila', 0.5, 1.06, 1.0), ad1=('Arjun', 'Manu', 0.3, 1.08, 1.02), ad2=('Kili', 'Nila', 0.35, 1.1, 1.03), control=('Nila', 'Veena', 0.5, 1.08, 1.0), officer=('Vishnu', 'Arjun', 0.45, 1.08, 0.92))
 # a mood is what it does to the one voice of each sex that was taught it, done to the others too: how much of it
 FELT = dict(angry=('angry', 0.75), afraid=('fearful', 0.8), sad=('sad', 0.75), happy=('happy', 0.65)); WOMEN = ('Thara', 'Nila', 'Veena', 'Kili')
-_V = None
+_V = None; _LOW = butter(4, 62, 'highpass', fs=SR, output='sos')
 def style(who, n, mood, end):
     P = _V[1]; a, b, k, _, _ = CAST[who]; at = lambda q: P[q][n - 1].reshape(1, 256); x = at(a) * (1 - k) + (at(b) * k if b else 0); of = 'Thara' if a in WOMEN else 'Arjun'
     if end == '?': x = x + (at(a + '-question') - at(a))
     elif end == '!' and not mood: x = x + (at(of + '-exclaim') - at(of)) * 0.8
     if mood in FELT: m, w = FELT[mood]; x = x + (at(f'{of}-{m}') - at(of)) * w
     return x.astype(np.float32)
+def tight(x, most=0.17, left=0.11):
+    """no long stops where there's no comma: a silence of more than `most` seconds is cut to `left`"""
+    e = np.convolve(np.abs(x), np.ones(240) / 240, 'same'); q = np.concatenate([[False], e < e.max() * 0.06, [False]]); d = np.flatnonzero(q[1:] != q[:-1]).reshape(-1, 2); f = 120; up = np.linspace(0, 1, f)
+    for a, b in d[::-1]:   # (from the back: what's before it stays where it is)
+        if a == 0 or b == len(x) or b - a <= most * SR: continue
+        k = int(left * SR / 2); l, r = x[:a + k + f].copy(), x[b - k:].copy(); l[-f:] = l[-f:] * (1 - up) + r[:f] * up; x = np.concatenate([l, r[f:]])
+    return x
 def voice(text, who, mood=None, how=2, slow=1.0):
     global _V
     if _V is None:
@@ -40,8 +48,9 @@ def voice(text, who, mood=None, how=2, slow=1.0):
         x = _V[0].run(['waveform'], {'input_ids': np.array([[0, *ids, 0]], np.int64), 'style': style(who, len(ids), mood, s[-1]), 'speed': np.array([speed * slow / throat], np.float32)})[0].reshape(-1)
         # (played slower or faster by the size of the throat: deeper or lighter, the timing made up for above)
         if abs(throat - 1) > 1e-3: n = int(len(x) / throat); x = np.interp(np.arange(n) * throat, np.arange(len(x)), x).astype(np.float32)
-        # quiet ends off
-        e = np.convolve(np.abs(x), np.ones(240) / 240, 'same'); on = np.where(e > e.max() * 0.03)[0]; x = x[max(0, on[0] - 360):on[-1] + 960] if len(on) else x; X += [x, np.zeros(int(SR * 0.17), np.float32)]
+        # what's below any voice off (Kannan and Nila rumble at 20 to 30 Hz round the words, half a second of it, and it passed for speech), then the quiet ends
+        x = sosfiltfilt(_LOW, x).astype(np.float32); e = np.convolve(np.abs(x), np.ones(240) / 240, 'same'); on = np.where(e > e.max() * 0.03)[0]; x = x[max(0, on[0] - 480):on[-1] + 960].copy() if len(on) else x
+        x = x if re.search(r'[,;:…–—-]|\.\.', q.strip()[:-1]) else tight(x); X += [x, np.zeros(int(SR * 0.17), np.float32)]
     if not X: return np.zeros(int(SR * 0.3), np.float32)
     x = np.concatenate(X[:-1])
     # as loud as the others
