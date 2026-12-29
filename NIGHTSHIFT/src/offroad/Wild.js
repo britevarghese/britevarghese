@@ -17,6 +17,8 @@ export class Wild {
   knows(x, z) { if (this.off) return true; const f = this.game.focusState; return Math.max(Math.abs(x - f.x), Math.abs(z - f.z)) > 100 || this.patch.farC > Math.max(Math.abs(x - f.x), Math.abs(z - f.z)) + 2; }
   /** The ground at (x, z), h what it'd be without the humps and the ruts of open country. */
   over(x, z, h) { return this.off ? h : this.patch.over(x, z, h); }
+  /** Is it the new ground that's seen and stood on at (x, z), not the map's own with what's laid on it? */
+  lies(x, z) { return !this.off && this.patch.lies(x, z); }
   /** Once a picture: the ground kept worked out round whoever's played. */
   update(dt) {
     const G = this.game, f = G.focusState; this.deck.update(dt, G.state.mode === 'drive' && !G.story?.cinema?.active); if (!f || this.off || !this.world.tileAt(f.x, f.z)?.ready) return; const P = this.patch, wet = this.world.wet || 0;

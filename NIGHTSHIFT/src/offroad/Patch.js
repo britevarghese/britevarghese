@@ -4,7 +4,7 @@
 // again): a coarse one (a point every metre, a hundred and twenty metres round you) with how rough each place is and what it's made of, and a fine one (a
 // point every 25 cm) that the wheels stand on. What tyres press into it (Deform.js) is kept while you're about and taken off both alike: what is seen
 // (WildView.js) is what is driven on (Rig.js). No drawing in here: it runs in Node too.
-import { C, TILE } from '../kerala/Classes.js';
+import { C, TILE, LU_COLOR } from '../kerala/Classes.js';
 import { DeformGrid } from './phys/Deform.js';
 import { rocksOf, topOf, SQ } from './Rocks.js';
 
@@ -21,7 +21,7 @@ const KIND = {
   [C.grass]: [0.26, 0.03, 0.88, 0.02, 0.03, 0.3, 0], [C.sand]: [0.26, 0.015, 0.03, 0, 0, 0, 1], [C.rock]: [0.6, 0.16, 0.12, 0.02, 0.8, 0, 0], [C.scrub]: [0.42, 0.08, 0.42, 0.1, 0.12, 0.3, 0],
   [C.wetland]: [0.16, 0.03, 0.55, 0.1, 0, 1, 0], [C.town]: [0.05, 0.015, 0.4, 0.05, 0, 0.1, 0], [C.religious]: [0.03, 0.01, 0.35, 0.05, 0, 0, 0],
 };
-const NONE = [0, 0, 0.3, 0.05, 0, 0, 0], NK = 7;
+const NONE = [0, 0, 0.3, 0.05, 0, 0, 0], NK = 7, FAR = Object.fromEntries(Object.entries(LU_COLOR).map(([k, c]) => [k, [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16))]));   // (FAR: the land's own colour from far off)
 
 /** The relief of a place (x, z) whose humps are A m high and whose stones r: m over the bare survey, never less than none. */
 export function relief(x, z, A, r) {
@@ -46,7 +46,7 @@ export class Patch {
     this.world = world; this.i0 = this.k0 = NaN; this.c0 = this.d0 = NaN;   // (the first cell of each window)
     // the coarse grid: the bare ground's height, its relief on it, how high its humps stand, how stony; what it's made of (grass, litter, rock, damp / sand, how far from anything built, how steep, -)
     // (four to a point, as a texture has them: they're drawn from too)
-    this.CT = new Float32Array(NC * NC * 4); this.CK = new Uint8Array(NC * NC * 4); this.CX = new Uint8Array(NC * NC * 4); this.CS = new Uint8Array(NC * NC); this.CD = new Float32Array(NC * NC);   // (CS: 0 not known, 1 known; CD: how far off the middle of an earth track, + to its left)
+    this.CT = new Float32Array(NC * NC * 4); this.CK = new Uint8Array(NC * NC * 4); this.CX = new Uint8Array(NC * NC * 4); this.CL = new Uint8Array(NC * NC * 4); this.CS = new Uint8Array(NC * NC); this.CD = new Float32Array(NC * NC);   // (CS: 0 not known, 1 known; CD: how far off the middle of an earth track, + to its left)
     this.FT = new Float32Array(NF * NF * 4); this.FS = new Uint8Array(NF * NF);   // the fine one: what's drawn, how deep the rut in it, what a tyre stands on, -
     this.rowsC = new Uint8Array(NC); this.rowsF = new Uint8Array(NF);   // (rows changed since they were last drawn)
     this.ruts = new DeformGrid(); this.wet = 0; this.todoC = []; this.todoF = []; this.stones = new Map(); this.ready = false; this.farC = 0; this.farF = 0;   // (how far round you each is known)
@@ -55,19 +55,19 @@ export class Patch {
   // ---- what a place is
   // everything about (x, z) that's the same whoever asks: into o: b the bare ground, A, r, w[7], free 0..1
   look(x, z, y, o) {
-    const W = this.world, t = W.tileAt(x, z); if (!t && this._none(x, z)) { o.b = W.bareHeight(x, z, y) || 0; o.free = o.m = o.slope = 0; o.track = 9; for (let i = 0; i < NK; i++) o.w[i] = 0; return true; } if (!t?.ready || !t.cls) return false;
+    const W = this.world, t = W.tileAt(x, z); if (!t && this._none(x, z)) { o.b = W.bareHeight(x, z, y) || 0; o.free = o.m = o.slope = 0; o.track = 9; for (let i = 0; i < NK; i++) o.w[i] = 0; o.l?.set(FAR[0]); return true; } if (!t?.ready || !t.cls) return false;
     const e = -x - t.E0, n = z - t.N0; o.b = t.heightAt(e, n); o.free = 0; const w = o.w; for (let i = 0; i < NK; i++) w[i] = NONE[i];
     const free = W.wildAt(t, e, n, x, z, this.near, (this.roads ||= { paved: 0, track: 0, hw: 0 })), D = this.roads, m = 1 - ss(D.hw - 0.1, D.hw + 0.9, Math.abs(D.track)); o.track = clamp(D.track, -9, 9); o.m = free > 0 ? m : 0;
-    // (on an earth track: at the road's own level)
-    if (o.m > 0) { const h = W.bareHeight(x, z, y); if (Math.abs(h - o.b) < 1.5) o.b += (h - 0.04 - o.b) * o.m; else o.m = 0; }
+    let far = false;   // (on an earth track: at the road's own level)
+    if (o.m > 0) { const h = W.bareHeight(x, z, y); if (Math.abs(h - o.b) < 1.5) o.b += (h - 0.04 - o.b) * o.m; else { o.m = 0; far = true; } }
     // (blended over the raster's own squares, 8 m: no kind of country begins at a ruled line)
-    const px = e / 7.8125 - 0.5 + (vn(x / 6, z / 6, 21) - 0.5) * 1.1, pz = n / 7.8125 - 0.5 + (vn(x / 6, z / 6, 23) - 0.5) * 1.1, i = Math.floor(px), k = Math.floor(pz), u = px - i, v = pz - k; for (let q = 0; q < NK; q++) w[q] = 0;
-    for (let q = 0; q < 4; q++) { const s = (q & 1 ? u : 1 - u) * (q & 2 ? v : 1 - v), K = KIND[t.classAt((i + (q & 1) + 0.5) * 7.8125, (k + (q >> 1) + 0.5) * 7.8125)] || NONE; for (let j = 0; j < NK; j++) w[j] += K[j] * s; }
+    const px = e / 7.8125 - 0.5 + (vn(x / 6, z / 6, 21) - 0.5) * 1.1, pz = n / 7.8125 - 0.5 + (vn(x / 6, z / 6, 23) - 0.5) * 1.1, i = Math.floor(px), k = Math.floor(pz), u = px - i, v = pz - k, l = o.l; for (let q = 0; q < NK; q++) w[q] = 0; if (l) l[0] = l[1] = l[2] = 0;
+    for (let q = 0; q < 4; q++) { const s = (q & 1 ? u : 1 - u) * (q & 2 ? v : 1 - v), c = t.classAt((i + (q & 1) + 0.5) * 7.8125, (k + (q >> 1) + 0.5) * 7.8125), K = KIND[c] || NONE; for (let j = 0; j < NK; j++) w[j] += K[j] * s; if (l) { const L = FAR[c] || FAR[0]; l[0] += L[0] * s; l[1] += L[1] * s; l[2] += L[2] * s; } }
     // (steeper ground: the turf gives out, earth and rock show; and it isn't soft)
     const gx = t.heightAt(e + 3, n) - t.heightAt(e - 3, n), gz = t.heightAt(e, n + 3) - t.heightAt(e, n - 3), sl = Math.sqrt(gx * gx + gz * gz) / 6; o.slope = sl;
     const st = ss(0.45, 1, sl); w[2] *= 1 - 0.7 * st; w[3] *= 1 - 0.6 * st; w[4] = Math.min(1, w[4] + 0.6 * st * ss(0.35, 0.6, vn(x / 7, z / 7, 31))); w[5] *= 1 - ss(0.1, 0.22, sl);
     if (o.m > 0) { const q = o.m, H = ss(0.6, 0.85, vn(x / 6.5, z / 6.5, 53)), to = (i, v) => { w[i] += (v - w[i]) * q; }; to(0, 0.05); to(1, 0.02); to(2, 0.42); w[3] *= 1 - 0.75 * q; w[4] *= 1 - 0.85 * q; to(5, 0.1 + 0.62 * H); }
-    o.free = free; w[0] *= free; w[1] *= free; return true;
+    const fr = far ? 0 : free; o.free = fr; w[0] *= fr; w[1] *= fr; return true;   // (a track on a bank well above the land, or cut deep into it: left as it's built)
   }
 
   // the open sea, past the map's edge: there never will be a tile
@@ -103,13 +103,14 @@ export class Patch {
     this['hold' + g] = later.length && !T.length ? 12 : 0; if (later.length) T.push(...later); this['had' + g] = T.length;
   }
   _coarse(p, q) {
-    const o = (this._o ||= { b: 0, free: 0, slope: 0, w: new Float64Array(NK) }), N = NC; let all = true; this.world.collision.query(p * 16 - 7, q * 16 - 7, p * 16 + 23, q * 16 + 23, this.near ||= []);
+    const o = (this._o ||= { b: 0, free: 0, slope: 0, w: new Float64Array(NK), l: new Float64Array(3) }), N = NC; let all = true; this.world.collision.query(p * 16 - 7, q * 16 - 7, p * 16 + 23, q * 16 + 23, this.near ||= []);
     for (let k = Math.max(q * 16, this.d0); k < Math.min((q + 1) * 16, this.d0 + N); k++) { if (performance.now() > this.stop) return 2; for (let i = Math.max(p * 16, this.c0); i < Math.min((p + 1) * 16, this.c0 + N); i++) {
       const s = wrap(k, N) * N + wrap(i, N); if (this.CS[s]) continue; const x = i * COARSE, z = k * COARSE; if (!this.look(x, z, this.y, o)) { all = false; continue; }
       const w = o.w, m = vn(x / 7.7, z / 7.7, 41), damp = w[5] * Math.max(o.m, ss(0.52, 0.3, vn(x / 10.3, z / 10.3, 3) * 0.55 + vn(x / 4.1 + 7.7, z / 4.1, 5) * 0.45));   // (mud where the hollows are)
       const g = clamp(w[2] * (0.55 + 0.9 * m), 0, 1), l = clamp(w[3] * (0.7 + 0.5 * vn(x / 3.3, z / 3.3, 43)), 0, 1), sum = g + l + w[4] + w[6], f = sum > 1 ? 1 / sum : 1;
       const T = this.CT; T[s * 4] = o.b; T[s * 4 + 1] = relief(x, z, w[0], w[1]) + worn(o.track, x, z, o.m, true); this.CD[s] = o.track; T[s * 4 + 2] = w[0]; T[s * 4 + 3] = w[1];
       this.CK[s * 4] = g * f * 255; this.CK[s * 4 + 1] = l * f * 255; this.CK[s * 4 + 2] = w[4] * f * 255; this.CK[s * 4 + 3] = clamp(damp, 0, 1) * 255;
+      this.CL[s * 4] = o.l[0]; this.CL[s * 4 + 1] = o.l[1]; this.CL[s * 4 + 2] = o.l[2]; this.CL[s * 4 + 3] = 255;
       this.CX[s * 4] = w[6] * f * 255; this.CX[s * 4 + 1] = o.free * 255; this.CX[s * 4 + 2] = o.m * 255; this.CX[s * 4 + 3] = 128 + clamp(o.track, -3.9, 3.9) * 32; this.CS[s] = 1; this.rowsC[wrap(k, N)] = 1;
     } }
     return all;
@@ -164,6 +165,8 @@ export class Patch {
     const N = NC, i = Math.round(x), k = Math.round(z); if (!(i >= this.c0 && k >= this.d0 && i < this.c0 + N && k < this.d0 + N)) return null; const s = wrap(k, N) * N + wrap(i, N); if (!this.CS[s]) return null;
     const K = this.CK, X = this.CX; o.grass = K[s * 4] / 255; o.litter = K[s * 4 + 1] / 255; o.rock = K[s * 4 + 2] / 255; o.damp = K[s * 4 + 3] / 255; o.sand = X[s * 4] / 255; o.free = X[s * 4 + 1] / 255; o.track = X[s * 4 + 2] / 255; return o;
   }
+  /** Is it this that's drawn at (x, z)? (Hole.js) */
+  lies(x, z) { const N = NC, i = Math.round(x), k = Math.round(z); if (!(i >= this.c0 && k >= this.d0 && i < this.c0 + N && k < this.d0 + N)) return false; const s = wrap(k, N) * N + wrap(i, N); return !!this.CS[s] && this.CX[s * 4 + 1] > 92; }
   /** How muddy, 0 to 1, a place this damp is with the ground this wet (0 dry, 1 after hours of rain). */
   static mud(damp, wet) { return ss(0.72, 0.94, damp + wet * 0.62 - (damp < 0.05 ? 1 : 0)); }
 }

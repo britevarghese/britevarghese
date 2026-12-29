@@ -94,7 +94,7 @@ export class Rig {
     this.bone(out, B.horn, 0, 0, 0, s.horn * this.hold.tusk);
     // ---- the tail
     const sway = Math.sin(t * 1.3) * 0.16 + Math.sin(c) * 0.14 * mv + flick(3.1) * 1.4, lift = s.tail * 1.1, hang3 = this.hold.tail;
-    this.bone(out, B.tail1, hang3[0] + lift + 0.02 * breath, sway * 0.6 - s.turn * 0.2, 0); this.bone(out, B.tail2, hang3[1] + lift * 0.35, sway * 0.9 + Math.sin(t * 1.3 - 0.8) * 0.12, 0); this.bone(out, B.tail3, hang3[2] + lift * 0.2, sway * 1.1 + Math.sin(t * 1.3 - 1.6) * 0.2, 0);
+    this.bone(out, B.tail1, hang3[0] + lift + 0.02 * breath - (this.train ? Math.max(-0.2, pitch - s.slope) * 0.95 : 0), sway * 0.6 - s.turn * 0.2, 0); this.bone(out, B.tail2, hang3[1] + lift * 0.35, sway * 0.9 + Math.sin(t * 1.3 - 0.8) * 0.12, 0); this.bone(out, B.tail3, hang3[2] + lift * 0.2, sway * 1.1 + Math.sin(t * 1.3 - 1.6) * 0.2, 0);
     // ---- a trunk, or a train
     if (this.trunk) {
       const hang = Math.sin(t * 0.9) * 0.05 + Math.sin(2 * c) * 0.05 * mv, w = s.trunk, feel = Math.sin(t * 1.7) * 0.08;

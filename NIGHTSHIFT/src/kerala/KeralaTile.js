@@ -20,7 +20,7 @@ import { WILD, WILD_HEAD, WILD_CUT } from '../offroad/Hole.js';
 import * as THREE from 'three';
 import { mergeFast as mergeGeometries } from '../core/MergeFast.js';   // (three's, with a fast path: see there)
 
-import { TILE, C } from './Classes.js';
+import { TILE, C, LU_COLOR } from './Classes.js';
 export { TILE, C };
 export const GRID = 33;
 const STEP = TILE / (GRID - 1);
@@ -228,10 +228,6 @@ function clsDecode(L) {
   for (let py = 0; py < RASTER; py++) for (let px = 0; px < RASTER; px++) out[py * RASTER + px] = clsAt(L, px, py);
   return out;
 }
-const LU_COLOR = {
-  0: '#55703a', 1: '#7da23c', 2: '#3f5f2a', 3: '#2c4522', 4: '#66694a', 5: '#7a7466', 6: '#77746a', 7: '#5c8238',
-  8: '#d2bf8e', 9: '#7d7264', 10: '#686c44', 11: '#6a7040', 12: '#4a6644',
-};
 
 // ------------------------------------------------------------------------------------------- decoding
 export function decodeLine(a, from, out = []) {

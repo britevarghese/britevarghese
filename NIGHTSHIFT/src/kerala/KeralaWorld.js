@@ -15,6 +15,7 @@ import { KeralaTile, TILE, C, ROAD_HALF, decodeBinary, ledgeGeometry } from './K
 import * as TX from '../renderer/Textures.js';
 import { KERALA_FACADE, KERALA_SHOP, waterNormal } from '../renderer/Textures.js';
 import { keralaRoadMaterial, addSurfaceGrain, lateriteMaterial, vergeMaterial, wornPaint } from '../renderer/Materials.js';
+import { makesWay } from '../offroad/Hole.js';
 import { KeralaLaneGraph } from './KeralaLanes.js';
 import { loadBuses } from '../traffic/Buses.js';
 import { loadRails, railMaterials } from '../rail/Rails.js';
@@ -225,7 +226,7 @@ export class KeralaWorld {
     M.klAO = new THREE.MeshBasicMaterial({ name: 'klAO', vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
     M.klBridge = new THREE.MeshStandardMaterial({ name: 'klBridge', color: 0x8f8c84, roughness: 0.92, side: THREE.DoubleSide });
     M.klShoulder = new THREE.MeshStandardMaterial({ name: 'klShoulder', color: 0xffffff, vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
-    if ((preset?.textureSize || 0) > 256) vergeMaterial(M.klShoulder);   // (trodden earth and gravel, not a painted strip)
+    if ((preset?.textureSize || 0) > 256) vergeMaterial(M.klShoulder); else if (!M.look) makesWay(M.klShoulder);   // (trodden earth and gravel, not a painted strip)
     M.klDirtRoad = lateriteMaterial(fine); wornPaint(M.klLineWhite); wornPaint(M.klLineYellow, 0.4);
     M.klWater = waterMaterial(); opts.look?.waterLook(M.klWater, M.klWater.userData.u, WAVES);
     // the surf: breakers and lace running in on the beaches; the sand they leave dark (KeralaTile._beach)
@@ -613,7 +614,7 @@ export class KeralaWorld {
     roads.paved = 7; roads.track = 99; roads.hw = 1.6; t.roadsBy(e, n, 7, roads); for (const o of this._edgeTiles(t, x, z, 11)) o.roadsBy(-x - o.E0, z - o.N0, 7, roads);
     let k = smooth(1.3, 6.5, roads.paved); if (k <= 0) return 0; const on = Math.abs(roads.track) < roads.hw + 0.8;   // (an earth track: rough itself, wherever it runs)
     const c = t.classAt(e, n); if (on ? inField(x, z) : c === C.water || c === C.sea || c === C.commercial || c === C.industrial || c === C.building || inField(x, z) || t.isTea(e, n)) return 0;   // (a tea garden's rows are the ground's own)
-    if ((t._porch && pavedAt(t, e, n)) || (t._pv && t.paveAt(e, n, 1e4) > -1e4) || (t.rails?.runs.length && t.rails.near(e, n, 6)) || t.canalBedAt(e, n) > -1e9) return 0;
+    if ((t._porch && pavedAt(t, e, n)) || (t._pv && !(roads.paved > 4 && Math.abs(roads.track) < roads.hw + 3.6) && t.paveAt(e, n, 1e4) > -1e4) || (t.rails?.runs.length && t.rails.near(e, n, 6)) || t.canalBedAt(e, n) > -1e9) return 0;   // (an earth track's own verges go with it)
     if (t.wor?.fl.length && t.wor.floorAt(x, z, 1e4) > -1e8) return 0; if (t.riv?.fl.length && t.riv.floorAt(x, z, 1e4) > -1e8) return 0; if (t.gro?.all.length && t.gro.floorAt(x, z) > -1e8) return 0;
     // (down to the water smoothly)
     if (!on) for (let q = 0; q < 4; q++) { const a = e + (q === 0 ? 5 : q === 1 ? -5 : 0), b = n + (q === 2 ? 5 : q === 3 ? -5 : 0), w = t.classAt(a, b); if (w === C.water || w === C.sea || t.canalBedAt(a, b) > -1e9) { k *= 0.25; break; } }
@@ -657,7 +658,7 @@ export class KeralaWorld {
   footY(x, z, y) {
     const t = this.tileAt(x, z); let h = this.groundHeight(x, z, y); if (!t?.ready) return h;
     const e = -x - t.E0, n = z - t.N0;
-    if (t.canalBedAt(e, n) <= -1e9) {
+    if (t.canalBedAt(e, n) <= -1e9 && !this.wild?.lies(x, z)) {
       const p = t.paveAt(e, n, Math.max(h, y ?? h) + 0.7);
       // (the smallest lanes too, a carriageway to nobody else: people sank a foot into them)
       if (p > h || this.onCarriageway(x, z, 0.05) || t.onRoad(e, n, 0.05, -1, 9)) h = Math.max(h, p); else { const g = Math.max(t.heightAt(e, n), p); if (h - g < 0.45) h = g; }   // (more than that: a bridge's edge, a bank)
@@ -670,7 +671,7 @@ export class KeralaWorld {
   // where a tyre at (x, z) stands, a car at height y: the road, or the kerb, footpath, drain cover or median one sees on it (wheels
   // went into every one of them to the rim). out.paved: whether it's one of those
   tyreY(x, z, y, out) {
-    const h = this.groundHeight(x, z, y); if (out) out.paved = false; const t = this.tileAt(x, z); if (!t?._pv) return h;
+    const h = this.groundHeight(x, z, y); if (out) out.paved = false; const t = this.tileAt(x, z); if (!t?._pv || this.wild?.lies(x, z)) return h;
     const p = t.paveAt(-x - t.E0, z - t.N0, Math.max(h, y ?? h) + 0.4); if (!(p > h + 0.015)) return h; if (out) out.paved = true; return p;
   }
 
