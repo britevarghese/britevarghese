@@ -1743,7 +1743,13 @@ OpenStreetMap, whose people have mapped Peravoor house by house, and from what's
 - [x] Shops sell what the map says they sell: the bakery is a bakery, the jeweller a jeweller. They have the game's own names, not the real ones: shops can be robbed in this game, and those are somebody's.
 - [x] Public buildings have their real names on a board; a mall's is high up, lit, towards the main street.
 - [x] `tools/dev/towns.mjs` goes to stands and pumps all over Kerala: is it off the road, can one get up on to the walk, can people wait there.
+- [x] Waiting in the new stand it says when the next buses go, and how far off the stop is that they go from.
+- [x] A bus on the board that never came (since 1.8, found by `buses.mjs`): the board at the stop and whoever sends the buses out each asked for their own place on the line whether it runs at that hour. They ask
+  for the same one now. And those on their way are there when you've only just arrived, not held back till they're past the stop.
+- [x] The cost, on Low at Peravoor's stand: the game's own work 12.2 ms a picture (1.17: 12.0), the same number of triangles; so many people had waited there at first that it was 14.5. Memory, Kannur and
+  back over the same route: 673, 718 MB (1.17: 657, 704).
 - [ ] The timetable's buses still stop at the old stand by the market, not in the new one; those in the new one only stand there.
+- [ ] Kannur, the stop at Caltex: the line to Kadachira doesn't lie on the game's lanes there, and its bus gets on to its road only after the stop.
 
 ## Multiplayer
 - [x] A friend who joined got disconnected after a while, and in Kerala nobody saw anybody anyway:
