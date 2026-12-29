@@ -43,6 +43,7 @@ export class Buses {
   at_(L, s, out) { s = clamp(s, 0, L.len); let a = 0, b = L.n - 1; while (b - a > 1) { const m = (a + b) >> 1; if (L.S[m] <= s) a = m; else b = m; } const u = (s - L.S[a]) / (L.S[b] - L.S[a] || 1), P = L.P; out.x = P[a * 2] + (P[b * 2] - P[a * 2]) * u; out.z = P[a * 2 + 1] + (P[b * 2 + 1] - P[a * 2 + 1]) * u; const l = L.S[b] - L.S[a] || 1; out.dx = (P[b * 2] - P[a * 2]) / l; out.dz = (P[b * 2 + 1] - P[a * 2 + 1]) / l; return out; }
   // how far off a line (x, z) is, and how far along, looked for between s0 and s1
   _along(L, x, z, s0 = 0, s1 = L.len) { let best = 1e9, at = s0; const P = L.P, S = L.S; for (let i = 1; i < L.n; i++) { if (S[i] < s0 || S[i - 1] > s1) continue; const ax = P[i * 2 - 2], az = P[i * 2 - 1], dx = P[i * 2] - ax, dz = P[i * 2 + 1] - az, l2 = dx * dx + dz * dz || 1, u = clamp(((x - ax) * dx + (z - az) * dz) / l2, 0, 1), d = hyp(ax + dx * u - x, az + dz * u - z); if (d < best) { best = d; at = S[i - 1] + (S[i] - S[i - 1]) * u; } } return { d: best, s: at }; }
+  // (asked for the same place by the board at the stop and by whoever sends the buses out - where you are along the line -: each for its own, a bus could be on the board and never come)
   // is there a k-th bus this way? By the hour at which it comes past s; the same ones every day
   _runs(L, dir, k, s) { this._each(L); return frac(mix(L.id * 2 + (dir > 0), ((k % L.N) + L.N) % L.N)) < busy(this.hourOf(this._leaves(L, dir, k) + this._time(L, s, dir))); }
   _leaves(L, dir, k) { return (k + frac(mix(L.id, dir > 0 ? 11 : 23))) * this._each(L); }
@@ -50,21 +51,23 @@ export class Buses {
   // ---------------------------------------------------------------- every picture
   update(dt, focus) {
     this._dt = dt; this._still = (this._still || 0) + dt; if (!this.lines) { this._unpack(); return; } const T = this.game.traffic; if (!T || T.remote || !T.enabled) return; const now = this.now();
+    // (you've only just got here - a start, a jump on the map or of the clock: those on their way are there already, in sight or not. Held back till they could come out of sight, the first one was past the stop by then)
+    if (!this._fp || hyp(focus.x - this._fp.x, focus.z - this._fp.z) > 40 || Math.abs(now - this._fp.now) > 20) this._new = 5; else this._new = (this._new || 0) - dt; this._fp = { x: focus.x, z: focus.z, now };
     if (hyp(focus.x - this.at.x, focus.z - this.at.z) > 60) this._look(focus); this.door = this._beside();   // (at a bus's door E is for getting on, not for a word with who's standing there)
     for (const [k, c] of this.on) this._keep(k, c, dt);
     if ((this.t -= dt) > 0 || this.game.story?.cs) return; this.t = 0.4; const far = T.noBuses ? 0 : 5; if (this.on.size >= far) return;
-    for (const { L, s0, s1 } of this.near) for (const dir of [1, -1]) {
+    for (const { L, s0, s1, sq } of this.near) for (const dir of [1, -1]) {
       const phase = this._leaves(L, dir, 0), t0 = now - this._time(L, dir > 0 ? s1 : s0, dir) - 60, t1 = now - this._time(L, dir > 0 ? s0 : s1, dir) + 5;
-      for (let k = Math.ceil((t0 - phase) / L.H); k * L.H + phase <= t1; k++) { const id = `${L.id}:${dir}:${k}`; if (this.on.has(id) || this.off.has(id) || !this._runs(L, dir, k, (s0 + s1) / 2)) continue; const s = this._place(L, now - this._leaves(L, dir, k) - (this.late.get(id) || 0), dir); if (s < s0 || s > s1) continue; if (this._bring(id, L, dir, k, s, focus) && this.on.size >= far) return; }
+      for (let k = Math.ceil((t0 - phase) / L.H); k * L.H + phase <= t1; k++) { const id = `${L.id}:${dir}:${k}`; if (this.on.has(id) || this.off.has(id) || !this._runs(L, dir, k, sq)) continue; const s = this._place(L, now - this._leaves(L, dir, k) - (this.late.get(id) || 0), dir); if (s < s0 || s > s1) continue; if (this._bring(id, L, dir, k, s, focus) && this.on.size >= far) return; }
     }
   }
   _look(f) {
-    this.at = { x: f.x, z: f.z }; const seen = new Set(), out = []; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const L of this.grid.get(`${Math.floor(f.x / CELL) + a},${Math.floor(f.z / CELL) + b}`) || []) { if (seen.has(L)) continue; seen.add(L); const q = this._along(L, f.x, f.z); if (q.d < NEAR - 60) { const r = Math.sqrt(NEAR * NEAR - q.d * q.d); out.push({ L, s0: Math.max(0, q.s - r), s1: Math.min(L.len, q.s + r), d: q.d }); } }
+    this.at = { x: f.x, z: f.z }; const seen = new Set(), out = []; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const L of this.grid.get(`${Math.floor(f.x / CELL) + a},${Math.floor(f.z / CELL) + b}`) || []) { if (seen.has(L)) continue; seen.add(L); const q = this._along(L, f.x, f.z); if (q.d < NEAR - 60) { const r = Math.sqrt(NEAR * NEAR - q.d * q.d); out.push({ L, s0: Math.max(0, q.s - r), s1: Math.min(L.len, q.s + r), sq: q.s, d: q.d }); } }
     this.near = out.sort((a, b) => a.d - b.d || b.L.g - a.L.g); if (this.off.size > 400) this.off.clear(); if (this.late.size > 400) this.late.clear();
   }
   // one that's due here is put on the road: out of sight, on a lane that goes its way
   _bring(id, L, dir, k, s, focus) {
-    const T = this.game.traffic, q = this.at_(L, s, {}), d = hyp(q.x - focus.x, q.z - focus.z); if (d > NEAR || d < 60) return false; if (d < 200 && T._inView?.({ x: q.x, y: focus.y || 0, z: q.z, spec: { l: 10 } })) return false;
+    const T = this.game.traffic, q = this.at_(L, s, {}), d = hyp(q.x - focus.x, q.z - focus.z); if (d > NEAR || d < 60) return false; if (d < 200 && !(this._new > 0) && T._inView?.({ x: q.x, y: focus.y || 0, z: q.z, spec: { l: 10 } })) return false;
     let best = null, bs = 22; const o = {}; for (const l of T.graph.lanesNear(q.x, q.z, 0, 60)) { if (l.quiet || (l.edge?.cls ?? 9) > 6 || l.length < 14) continue; for (let a = 7; a < l.length - 5; a += 7) { l.sample(a, o); const e = hyp(o.x - q.x, o.z - q.z), f = (o.dx * q.dx + o.dz * q.dz) * dir; if (f < 0.75 || e + (l.laneIndex ? 7 : 0) > bs) continue; bs = e + (l.laneIndex ? 7 : 0); best = { l, a }; } } if (!best) return false;
     const h = mix(L.id, 77), state = h % 100 < (L.local ? 22 : 45), c = T.addBus(state ? 'ksrtc' : 'pvtbus', best.l, best.a, L.local ? 'town' : L.len > 34000 ? 'limited' : 'country'); if (!c) return false;
     c.line = L; c.ldir = dir; c.lk = k; c.ls = s; c.lid = id; c.lt = 0; c.served = -1; c.to = dir > 0 ? L.b : L.a; c.toMl = dir > 0 ? L.bm : L.am; c.board = this.board?.(c.to) ?? null; c.name = null; this._fill(c); this.on.set(id, c); this.stats.made++; return true;
@@ -125,7 +128,7 @@ export class Buses {
   from(x, z, r = 40, yaw = null) { const tx = yaw === null ? 0 : Math.cos(yaw), tz = yaw === null ? 0 : -Math.sin(yaw), o = {}; const out = [], seen = new Set(); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const L of this.grid?.get(`${Math.floor(x / CELL) + a},${Math.floor(z / CELL) + b}`) || []) { if (seen.has(L)) continue; seen.add(L); const q = this._along(L, x, z); if (q.d > r) continue; this.at_(L, q.s, o); const w = yaw === null ? 0 : o.dx * tx + o.dz * tz; if (L.len - q.s > 300 && w > -0.2) out.push({ L, dir: 1, s: q.s }); if (q.s > 300 && w < 0.2) out.push({ L, dir: -1, s: q.s }); } return out; }
   // the next buses here: { to, ml, t (seconds from now), at (the clock) }
   next(x, z, n = 4, yaw = null, r = 40) {
-    const now = this.now(), out = []; for (const { L, dir, s } of this.from(x, z, r, yaw)) { const go = this._time(L, s, dir), ph = this._leaves(L, dir, 0), k0 = Math.ceil((now - go - ph) / L.H); let m = 0; for (let k = k0 - 1; k < k0 + Math.min(60, L.N) && m < 2; k++) { if (!this._runs(L, dir, k, s)) continue; const id = `${L.id}:${dir}:${k}`, c = this.on.get(id); let t = this._leaves(L, dir, k) + go + (this.late.get(id) || 0) - now; if (c) { const left = (s - c.ls) * dir; if (left < -5) continue; t = Math.max(4, left / RUN); } else if (t < 0 || this.off.has(id)) continue; out.push({ to: dir > 0 ? L.b : L.a, ml: dir > 0 ? L.bm : L.am, t, at: this.clock(now + t), L, dir }); m++; } }
+    const now = this.now(), out = []; for (const { L, dir, s } of this.from(x, z, r, yaw)) { const near = this.near?.find((q) => q.L === L), at = near && Math.abs(near.sq - s) < 900 ? near.sq : s, go = this._time(L, s, dir), ph = this._leaves(L, dir, 0), k0 = Math.ceil((now - go - ph) / L.H); let m = 0; for (let k = k0 - 1; k < k0 + Math.min(60, L.N) && m < 2; k++) { if (!this._runs(L, dir, k, at)) continue; const id = `${L.id}:${dir}:${k}`, c = this.on.get(id); let t = this._leaves(L, dir, k) + go + (this.late.get(id) || 0) - now; if (c) { const left = (s - c.ls) * dir; if (left < -5) continue; t = Math.max(4, left / RUN); } else if (t < 0 || this.off.has(id)) continue; out.push({ to: dir > 0 ? L.b : L.a, ml: dir > 0 ? L.bm : L.am, t, at: this.clock(now + t), L, dir }); m++; } }
     return out.sort((a, b) => a.t - b.t).filter((q, i, A) => A.findIndex((w) => w.to === q.to && Math.abs(w.t - q.t) < 40) === i).slice(0, n);
   }
 

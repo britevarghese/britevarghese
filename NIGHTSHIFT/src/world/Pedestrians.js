@@ -234,7 +234,7 @@ export class Pedestrians {
     spots.sort((a, b) => hyp(a.x - focus.x, a.z - focus.z) - hyp(b.x - focus.x, b.z - focus.z));
     const t0 = performance.now();
     for (const sp of spots) {
-      if (this.groups.has(sp.key) || this.peds.length >= this.max + (sp.kind === 'train' ? 26 : 12)) continue;
+      if (this.groups.has(sp.key) || this.peds.length >= this.max + (sp.kind === 'train' ? 26 : sp.stand ? 3 : 12)) continue;
       // (not till the ground in front of it is built: the road there isn't known)
       if (this.layout.groundKnown && !this.layout.groundKnown(sp.x, sp.z, 20)) continue;
       if (performance.now() - t0 > 3) return true;
