@@ -2,46 +2,64 @@
 """Speaks every line of the Kerala story and its streets, each character in a voice of their own, and packs them for the game.
 
   node lines.mjs > lines.json
-  python speak.py cast                 a line or two in each voice: how high, how fast, how well a speech recogniser gets it
-  python speak.py speak [--only a,b] [--part 0/3]   -> clips/ (goes on where it left off; three at once: 0/3, 1/3, 2/3; --redo 0.28: those got more wrong than that, again)
+  python speak.py cast                 a line or two in each voice: how high, how fast, how well a speech recogniser gets it, and who sounds most like them
+  python speak.py speak [--only a,b] [--part 0/4]   -> clips/ (goes on where it left off; four at once: 0/4 .. 3/4; --redo 0.28: those got more wrong than that, again)
   python speak.py pack [--some: what there is so far] -> public/assets/voice/*.mp3 (each voice's clips end to end), index.json
 
-The voices: Piper (https://github.com/OHF-Voice/piper1-gpl), its Malayalam voice 'google' (38 speakers), learnt from Google's
-crowdsourced Malayalam recordings (https://openslr.org/63/, CC BY-SA 4.0). Every clip is listened to by a separate Malayalam
-speech recogniser (gvs/wav2vec2-large-xlsr-malayalam) and spoken again if it can't make it out. Needs piper-tts, transformers,
-torch, scipy and ffmpeg; VOICE_DIR: where the voice (google.onnx, google.onnx.json), lines.json and the clips are."""
+The voices: Mozhi-TTS v4 (https://huggingface.co/nuhmanpk/mozhi-tts-v1, by Nuhman PK, CC BY-SA 4.0), a Malayalam voice model; its nine voices, and
+blends of two of them. sounds.py tells it what to say, the words joined as people join them. Every clip is listened to by a separate Malayalam
+speech recogniser (gvs/wav2vec2-large-xlsr-malayalam) and spoken another way if it can't make it out. Needs onnxruntime, transformers, torch,
+scipy and ffmpeg; VOICE_DIR: where the voice (m/model.onnx, m/voices.npz, m/config.json), lines.json and the clips are."""
 import json, os, re, subprocess, sys, time, unicodedata, zlib, numpy as np
-HERE = os.path.dirname(os.path.abspath(__file__)); DIR = os.environ.get('VOICE_DIR', os.path.join(HERE, 'work')); TO = os.path.join(HERE, '../../public/assets/voice'); SR = 22050
-# who: (speaker, how fast, how big a throat: under 1 deeper, over 1 lighter; how lively)
-CAST = dict(leena=(13, 1.16, 0.99, 0.35), babu=(28, 0.92, 0.97, 0.45), firoz=(27, 0.92, 1.0, 0.45), sajan=(34, 1.0, 1.04, 0.6), anitha=(3, 1.06, 1.03, 0.6), rajan=(37, 0.86, 0.92, 0.4), shibu=(33, 1.2, 1.02, 0.7), nandini=(17, 0.95, 1.03, 0.35), mathew=(31, 1.1, 0.96, 0.45), biju=(21, 1.04, 1.0, 0.55), unni=(30, 0.84, 0.98, 0.35),
-            you=(25, 0.95, 0.98, 0.4), guard=(22, 0.95, 0.94, 0.5), manager=(29, 0.95, 1.0, 0.5), customer=(10, 1.1, 1.0, 0.6), m1=(23, 0.92, 1.0, 0.45), m2=(22, 0.96, 0.95, 0.5), f1=(15, 1.04, 1.0, 0.55), f2=(2, 1.02, 0.95, 0.5),
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); from sounds import ipa, join
+DIR = os.environ.get('VOICE_DIR', os.path.join(HERE, 'work')); TO = os.path.join(HERE, '../../public/assets/voice'); SR = 24000
+# who: (voice, another it's blended with, how much of that one, how fast, how big a throat: under 1 deeper, over 1 lighter)
+CAST = dict(leena=('Thara', None, 0, 1.06, 1.0), babu=('Arjun', None, 0, 1.06, 1.0), anitha=('Veena', None, 0, 1.06, 1.0), firoz=('Vishnu', None, 0, 1.06, 1.0),
+            sajan=('Sooraj', None, 0, 1.12, 1.03), rajan=('Kannan', None, 0, 0.98, 0.95), shibu=('Manu', 'Sooraj', 0.35, 1.12, 1.05), nandini=('Nila', 'Thara', 0.35, 1.06, 0.94), mathew=('Kannan', 'Arjun', 0.5, 1.08, 1.0), biju=('Arjun', 'Manu', 0.45, 1.06, 0.96), unni=('Manu', 'Kannan', 0.4, 1.06, 1.02),
+            you=('Manu', 'Arjun', 0.45, 1.06, 1.0), guard=('Kannan', 'Manu', 0.3, 1.02, 0.88), manager=('Kannan', 'Vishnu', 0.4, 1.1, 1.03), customer=('Kili', 'Veena', 0.5, 1.1, 1.0), m1=('Sooraj', 'Kannan', 0.35, 1.1, 1.0), m2=('Arjun', 'Vishnu', 0.4, 1.02, 0.94), f1=('Kili', None, 0, 1.08, 1.0), f2=('Veena', 'Thara', 0.5, 1.02, 0.96),
             # on the air: the hosts, the news, two for the adverts; the police: the control room and the loudspeaker
-            nisha=(12, 1.0, 1.03, 0.45), maash=(24, 0.84, 0.95, 0.45), kaduku=(26, 1.0, 1.04, 0.7), mazha=(9, 0.84, 1.02, 0.3), vartha=(4, 1.1, 1.0, 0.35), ad1=(32, 0.9, 0.98, 0.6), ad2=(8, 1.06, 1.0, 0.7), control=(5, 1.12, 1.0, 0.35), officer=(35, 0.98, 0.98, 0.6))
+            nisha=('Kili', 'Thara', 0.4, 1.1, 1.02), maash=('Arjun', 'Kannan', 0.4, 0.96, 0.94), kaduku=('Sooraj', 'Arjun', 0.3, 1.14, 1.07), mazha=('Nila', 'Kili', 0.5, 0.97, 1.0), vartha=('Thara', 'Nila', 0.5, 1.06, 1.0), ad1=('Arjun', 'Manu', 0.3, 1.08, 1.02), ad2=('Kili', 'Nila', 0.35, 1.1, 1.03), control=('Nila', 'Veena', 0.5, 1.08, 1.0), officer=('Vishnu', 'Arjun', 0.45, 1.08, 0.92))
+# a mood is what it does to the one voice of each sex that was taught it, done to the others too: how much of it
+FELT = dict(angry=('angry', 0.75), afraid=('fearful', 0.8), sad=('sad', 0.75), happy=('happy', 0.65)); WOMEN = ('Thara', 'Nila', 'Veena', 'Kili')
 _V = None
-def voice(text, who):
+def style(who, n, mood, end):
+    P = _V[1]; a, b, k, _, _ = CAST[who]; at = lambda q: P[q][n - 1].reshape(1, 256); x = at(a) * (1 - k) + (at(b) * k if b else 0); of = 'Thara' if a in WOMEN else 'Arjun'
+    if end == '?': x = x + (at(a + '-question') - at(a))
+    elif end == '!' and not mood: x = x + (at(of + '-exclaim') - at(of)) * 0.8
+    if mood in FELT: m, w = FELT[mood]; x = x + (at(f'{of}-{m}') - at(of)) * w
+    return x.astype(np.float32)
+def voice(text, who, mood=None, how=2, slow=1.0):
     global _V
-    from piper_tts import PiperVoice, SynthesisConfig
     if _V is None:
-        import onnxruntime as ort; o = ort.SessionOptions(); o.intra_op_num_threads = o.inter_op_num_threads = 1; f = f'{DIR}/m/google.onnx'
-        _V = PiperVoice.load(f, f + '.json'); _V.session = ort.InferenceSession(f, o, providers=['CPUExecutionProvider'])
-    spk, speed, throat, life = CAST[who]; x = np.concatenate([c.audio_float_array for c in _V.synthesize(text, SynthesisConfig(speaker_id=spk, length_scale=throat / speed, noise_scale=life, noise_w_scale=0.2 + life * 0.35, normalize_audio=False))])
-    # (played slower or faster by the size of the throat: deeper or lighter, the timing made up for above)
-    if abs(throat - 1) > 1e-3: n = int(len(x) / throat); x = np.interp(np.arange(n) * throat, np.arange(len(x)), x).astype(np.float32)
-    # quiet ends off, and as loud as the others
-    e = np.convolve(np.abs(x), np.ones(220) / 220, 'same'); on = np.where(e > e.max() * 0.03)[0]; x = x[max(0, on[0] - 330):on[-1] + 900] if len(on) else x
-    k = np.abs(x) > np.abs(x).max() * 0.05; x = x * (0.11 / (np.sqrt(np.mean(x[k] ** 2)) + 1e-9)); p = np.abs(x).max(); x = x if p < 0.95 else np.tanh(x * 1.05) * 0.95 / np.tanh(p * 1.05); f = 90; x[:f] *= np.linspace(0, 1, f); x[-f * 4:] *= np.linspace(1, 0, f * 4); return x.astype(np.float32)
-def line(P, who):
+        import onnxruntime as ort; o = ort.SessionOptions(); o.intra_op_num_threads = o.inter_op_num_threads = int(os.environ.get('THREADS', 1))
+        _V = ort.InferenceSession(f'{DIR}/m/model.onnx', o, providers=['CPUExecutionProvider']), np.load(f'{DIR}/m/voices.npz', allow_pickle=False), json.load(open(f'{DIR}/m/config.json'))['vocab']
+    _, _, _, speed, throat = CAST[who]; X = []
+    for q in re.split(r'(?<=[.?!…])\s+', text.strip()):
+        s = join(ipa(q), how); ids = [_V[2][c] for c in s if c in _V[2]][:500]
+        if not any(c.isalpha() for c in s): continue
+        x = _V[0].run(['waveform'], {'input_ids': np.array([[0, *ids, 0]], np.int64), 'style': style(who, len(ids), mood, s[-1]), 'speed': np.array([speed * slow / throat], np.float32)})[0].reshape(-1)
+        # (played slower or faster by the size of the throat: deeper or lighter, the timing made up for above)
+        if abs(throat - 1) > 1e-3: n = int(len(x) / throat); x = np.interp(np.arange(n) * throat, np.arange(len(x)), x).astype(np.float32)
+        # quiet ends off
+        e = np.convolve(np.abs(x), np.ones(240) / 240, 'same'); on = np.where(e > e.max() * 0.03)[0]; x = x[max(0, on[0] - 360):on[-1] + 960] if len(on) else x; X += [x, np.zeros(int(SR * 0.17), np.float32)]
+    if not X: return np.zeros(int(SR * 0.3), np.float32)
+    x = np.concatenate(X[:-1])
+    # as loud as the others
+    k = np.abs(x) > np.abs(x).max() * 0.05; x = x * (0.11 / (np.sqrt(np.mean(x[k] ** 2)) + 1e-9)); p = np.abs(x).max(); x = x if p < 0.95 else np.tanh(x * 1.05) * 0.95 / np.tanh(p * 1.05); f = 96; x[:f] *= np.linspace(0, 1, f); x[-f * 4:] *= np.linspace(1, 0, f * 4); return x.astype(np.float32)
+# the ways it's tried, one after another, till the recogniser makes it out: as people talk; a little slower; the words less run together, and less
+WAYS = [(2, 1.0), (2, 0.94), (1, 0.97), (1, 0.9), (0, 0.95)]
+def line(P, who, mood=None, way=(2, 1.0)):
     """a line, phrase by phrase: the sound, and when each phrase ends"""
     out, ends, n = [], [], 0
     for i, q in enumerate(P):
-        x = np.zeros(int(SR * 0.9), np.float32) if q['act'] or not re.search(r'[\u0d00-\u0d7f]', q['t']) else voice(q['t'], who); g = np.zeros(int(SR * (0.42 if q['rest'] else 0.13)) if i < len(P) - 1 else 0, np.float32); out += [x, g]; n += len(x) + len(g); ends.append(round(n / SR, 2))
+        x = np.zeros(int(SR * 0.9), np.float32) if q['act'] or not re.search(r'[\u0d00-\u0d7f]', q['t']) else voice(q['t'], who, mood, *way); g = np.zeros(int(SR * (0.42 if q['rest'] else 0.17)) if i < len(P) - 1 else 0, np.float32); out += [x, g]; n += len(x) + len(g); ends.append(round(n / SR, 2))
     return np.concatenate(out), ends
 _A = None
 def heard(x):
     global _A
     import torch; from scipy.signal import resample_poly
     if _A is None: from transformers import Wav2Vec2ForCTC, Wav2Vec2Processor; N = 'gvs/wav2vec2-large-xlsr-malayalam'; _A = Wav2Vec2Processor.from_pretrained(N), torch.ao.quantization.quantize_dynamic(Wav2Vec2ForCTC.from_pretrained(N).eval(), {torch.nn.Linear}, dtype=torch.qint8)   # (as good, in half the time)
-    y = resample_poly(x, 320, 441).astype(np.float32); i = _A[0](y / (np.abs(y).max() + 1e-6), sampling_rate=16000, return_tensors='pt')
+    y = resample_poly(x, 2, 3).astype(np.float32); i = _A[0](y / (np.abs(y).max() + 1e-6), sampling_rate=16000, return_tensors='pt')
     with torch.no_grad(): return _A[0].batch_decode(_A[1](i.input_values).logits.argmax(-1))[0]
 CH = {'ൻ': 'ന', 'ർ': 'ര', 'ൽ': 'ല', 'ൾ': 'ള', 'ൺ': 'ണ', 'ൿ': 'ക'}
 def plain(s): return re.sub(r'[^\u0d02-\u0d4c\u0d57]', '', ''.join(CH.get(c, c) for c in unicodedata.normalize('NFC', s)))
@@ -52,30 +70,39 @@ def off(a, b):
         p, d[0] = d[0], i
         for j, y in enumerate(b, 1): p, d[j] = d[j], min(d[j] + 1, d[j - 1] + 1, p + (x != y))
     return d[-1] / max(1, len(a))
+def pitch(x):
+    h, w, F, m = int(SR * 0.03), int(SR * 0.04), [], np.abs(x).max()
+    for a in range(0, len(x) - w, h):
+        q = x[a:a + w]
+        if np.sqrt((q ** 2).mean()) < m * 0.08: continue
+        q = q - q.mean(); c = np.fft.irfft(np.abs(np.fft.rfft(q, 2048)) ** 2)[:w]; lo, hi = SR // 420, SR // 65; k = lo + int(np.argmax(c[lo:hi]))
+        if c[k] > 0.45 * c[0]: F.append(SR / k)
+    return np.array(F or [1.0])
 def lines(): return json.load(open(f'{DIR}/lines.json'))
 if __name__ == '__main__':
     cmd = sys.argv[1] if len(sys.argv) > 1 else 'cast'; arg = lambda n, d=None: sys.argv[sys.argv.index(n) + 1] if n in sys.argv else d
     if cmd == 'cast':
-        import pyworld as pw; L = lines(); only = arg('--only')
-        for w in only.split(',') if only else CAST:
-            M = [l for l in L if l['v'] == w and 25 < sum(len(q['t']) for q in l['p']) < 90][:int(arg('--n', 5))] or [l for l in L if l['v'] == w][:3]; c, f, n, t = [], [], 0, 0
-            for l in M: x, _ = line(l['p'], w); c.append(off(' '.join(q['t'] for q in l['p']), heard(x))); g, _ = pw.dio(x.astype(np.float64), SR); f += list(g[g > 0]); n += sum(len(q['t']) for q in l['p']); t += len(x) / SR
-            print(f"{w:9} speaker {CAST[w][0]:2}  {np.median(f):4.0f} Hz ({np.percentile(f, 90) / np.percentile(f, 10):.2f})  {n / t:4.1f} letters/s  {np.mean(c) * 100:4.1f}% off", flush=True)
+        L = lines(); only = arg('--only'); W = only.split(',') if only else list(CAST); E = {}; at, of = map(int, arg('--part', '0/1').split('/')); os.makedirs(f'{DIR}/cast', exist_ok=True)
+        for w in W[at::of]:
+            M = [l for l in L if l['v'] == w and 25 < sum(len(q['t']) for q in l['p']) < 90 and not l.get('m')][:int(arg('--n', 3))] or [l for l in L if l['v'] == w][:3]; c, n, t, X = [], 0, 0, []
+            for l in M: x, _ = line(l['p'], w); c.append(off(' '.join(q['t'] for q in l['p']), heard(x))); n += len(plain(l['t'])); t += len(x) / SR; X.append(x)
+            x = np.concatenate(X); f = pitch(x); h = np.abs(np.fft.rfft(x[:len(x) // 1024 * 1024].reshape(-1, 1024) * np.hanning(1024))); g = np.log(np.stack([h[:, i] .mean(1) for i in np.array_split(np.arange(4, 340), 40)]) + 1e-3); np.save(f'{DIR}/cast/{w}.npy', np.concatenate([g.mean(1), g.std(1), [np.log2(np.median(f)) * 8]]))
+            print(f"{w:9} {CAST[w][0]:7}{(CAST[w][1] or ''):7} {np.median(f):4.0f} Hz (from {np.percentile(f, 10):.0f} to {np.percentile(f, 90):.0f})  {n / t:4.1f} letters/s  {np.mean(c) * 100:4.1f}% off", flush=True)
     elif cmd == 'speak':
-        import torch; torch.set_num_threads(1); only = arg('--only'); a, b = map(int, arg('--part', '0/1').split('/')); L = [l for l in lines() if not only or l['v'] in only.split(',')][a::b]; redo = float(arg('--redo', 9)); t0 = time.time(); n = 0
+        import torch; torch.set_num_threads(int(os.environ.get('THREADS', 1))); only = arg('--only'); a, b = map(int, arg('--part', '0/1').split('/')); L = [l for l in lines() if not only or l['v'] in only.split(',')][a::b]; redo = float(arg('--redo', 9)); t0 = time.time(); n = 0
         for l in L:
             d = f"{DIR}/clips/{l['v']}"; os.makedirs(d, exist_ok=True); f = f"{d}/{l['k']}"; T = ' '.join(q['t'] for q in l['p']).strip()
-            old = json.load(open(f + '.json')) if os.path.exists(f + '.json') else None; old = old if old and old['p'] == l['p'] else None
+            old = json.load(open(f + '.json')) if os.path.exists(f + '.json') else None; old = old if old and old['p'] == l['p'] and old.get('m') == l.get('m') else None
             if old and old['off'] <= redo: continue
             best = None
-            for k in range(8 if old else 4):
-                x, ends = line(l['p'], l['v']); c = off(T, heard(x)) if len(plain(T)) > 5 else 0
-                if best is None or c < best[0]: best = (c, x, ends)
-                if c < 0.16 or (k > 0 and c < 0.24): break
+            for k, way in enumerate(WAYS):
+                x, ends = line(l['p'], l['v'], l.get('m') if k < 3 else None, way); short = len(plain(T)) <= 5; c = off(T, heard(x)) if not short else 0
+                if best is None or c < best[0] - 0.04 * (k > 0): best = (c, x, ends)   # (another way only if it's clearly better)
+                if c < (0.2 if k == 0 else 0.24): break
             c, x, ends = best
             if old and c >= old['off']: continue   # (no better)
-            assert len(ends) == len(l['p']); r = subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '32k', '-write_xing', '0', '-id3v2_version', '0', f + '.mp3'], input=x.tobytes()); assert r.returncode == 0
-            json.dump(dict(p=l['p'], t=l['t'], off=round(c, 3), ends=ends), open(f + '.json', 'w'), ensure_ascii=False); n += 1
+            assert len(ends) == len(l['p']); r = subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '40k', '-write_xing', '0', '-id3v2_version', '0', f + '.mp3'], input=x.tobytes()); assert r.returncode == 0
+            json.dump(dict(p=l['p'], t=l['t'], m=l.get('m'), off=round(c, 3), ends=ends), open(f + '.json', 'w'), ensure_ascii=False); n += 1
             if n % 100 == 0: print(l['v'], n, f'{time.time() - t0:.0f} s', flush=True)
         print('done', n, f'{time.time() - t0:.0f} s', flush=True)
     elif cmd == 'pack':
