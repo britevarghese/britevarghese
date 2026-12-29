@@ -42,8 +42,13 @@ Recorded sounds from [Freesound](https://freesound.org), used under their licens
 
 # Voices
 
-The Malayalam voices in `public/assets/voice` were made on a computer with [Piper](https://github.com/OHF-Voice/piper1-gpl) and its Malayalam voice `google` ([rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices), MIT), which was trained on:
+Up to version 1.15 the Malayalam voices were made with [Piper](https://github.com/OHF-Voice/piper1-gpl) and its Malayalam voice `google` ([rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices), MIT), trained on Google's "Crowdsourced high-quality Malayalam multi-speaker speech data set", https://openslr.org/63/ (CC BY-SA 4.0). From 1.16 on:
 
-- "Crowdsourced high-quality Malayalam multi-speaker speech data set" by Google, https://openslr.org/63/ (CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/).
+The Malayalam voices in `public/assets/voice` are synthetic: spoken by a computer, before the game was made up, with **Mozhi-TTS v4 by Nuhman PK**, https://huggingface.co/nuhmanpk/mozhi-tts-v1 (CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/). It is fine-tuned from [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0) and was trained on:
 
-The lines were written for this game; nobody in the data set said them, and nobody in it is any of the characters. Pitch, pace and loudness were changed for each character.
+- Mozhi Malayalam Speech, https://huggingface.co/datasets/nuhmanpk/mozhi-malayalam-speech (CC BY-SA 4.0), which contains IMaSC by ICFOSS, Google's OpenSLR 63 and the SMC Malayalam Speech Corpus.
+- Rasa by AI4Bharat, https://huggingface.co/datasets/ai4bharat/Rasa (CC BY 4.0): Varadhan et al., "Rasa: Building Expressive Speech Synthesis Systems for Indian Languages in Low-resource Settings", Interspeech 2024.
+
+The recordings in `public/assets/voice` are shared under the same licence, CC BY-SA 4.0. The rules by which letters become sounds (`tools/voice/sounds.py`) follow Mozhi's own (MIT, Nuhman PK). Changed for this game: words are joined as people join them, voices blended, pitch, pace, mood and loudness set for each character.
+
+The lines were written for this game; nobody in the recordings above said them, and nobody in them is any of the characters.

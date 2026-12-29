@@ -172,7 +172,7 @@ the game. Newly found problems go at the end of their section.
   - a line is never cut off by the next: the story's scenes wait for it
   - taxi passengers, the police when you bump into them, and street racers spoke English, in notices: Malayalam now, aloud
   - in the English setting they still speak Malayalam, with English subtitles
-  - open: the voices are a computer's: clear, but they don't act (nobody shouts or cries), and a Malayali will hear it. What
+  - the voices were a computer's, and a Malayali heard it: to be replaced in 1.16 (see there). What
     you type isn't spoken, and a name you've told them is only in the subtitle. Port Halvern's people have subtitles, and a
     voice only where the device has an English one
 - [x] Nobody in Kerala spoke Malayalam. The whole story does now (prologue, 20 missions, what's to be done), and the street,
@@ -1694,8 +1694,17 @@ Open:
 Open:
 - WebGPU: in some starts the grass, the far trees or a car are black in the first pictures. The short chain, the cabins' glass and the shaders made ready beforehand are for WebGL.
 - The KSRTC bus's side windows are painted on its model: from the driver's seat only the windscreen is open.
-- The Malayalam voices are a small synthetic voice's, and sound like it.
+- The Malayalam voices are a small synthetic voice's, and sound like it. (To be replaced in 1.16.)
 - The map itself (OpenStreetMap) lacks many houses outside the towns, in Wayanad for instance: what it doesn't have isn't there.
+
+## 1.16: voices like people's
+Reported: "the malayalam voice is not realistic voice", and of the better one found: "the pauses for each word is what making it artificial".
+(Ticked once the new recordings are in the game and checked there; they're being made.)
+- [ ] The voice itself: Mozhi-TTS v4, made for Malayalam alone and taught by Malayalam speakers, instead of Piper's small one. Of the others tried: ZONOS3-Mini, with
+  Telugu and Hindi speakers and with ICFOSS's eight Malayalam ones, was turned down on hearing it; OmniVoice's weights may not be used commercially; Gemini's need the owner's key.
+- [ ] The pauses: the voice was told of a gap after every written word. Measured in its maker's own clips, 24 to 32 % of the time was silence; in six of eight real speakers (IMaSC), 2 to 10 %.
+  `tools/voice/sounds.py` joins words as people do (ഞാനിവിടെ, നീയെവിടെ, അതെന്താ) and leaves a gap only where one takes breath.
+- [ ] A voice for each of 28 parts out of nine and blends of two; older people deeper and slower; questions rise; 753 lines angry, afraid, sad or happy by what kind of line they are.
 
 ## Multiplayer
 - [x] A friend who joined got disconnected after a while, and in Kerala nobody saw anybody anyway:
