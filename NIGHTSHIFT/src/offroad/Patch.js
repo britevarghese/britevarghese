@@ -46,7 +46,7 @@ export class Patch {
     this.world = world; this.i0 = this.k0 = NaN; this.c0 = this.d0 = NaN;   // (the first cell of each window)
     // the coarse grid: the bare ground's height, its relief on it, how high its humps stand, how stony; what it's made of (grass, litter, rock, damp / sand, how far from anything built, how steep, -)
     // (four to a point, as a texture has them: they're drawn from too)
-    this.CT = new Float32Array(NC * NC * 4); this.CK = new Uint8Array(NC * NC * 4); this.CX = new Uint8Array(NC * NC * 4); this.CL = new Uint8Array(NC * NC * 4); this.CS = new Uint8Array(NC * NC); this.CD = new Float32Array(NC * NC);   // (CS: 0 not known, 1 known; CD: how far off the middle of an earth track, + to its left)
+    this.CT = new Float32Array(NC * NC * 4); this.CK = new Uint8Array(NC * NC * 4); this.CX = new Uint8Array(NC * NC * 4); this.CL = new Uint8Array(NC * NC * 4); this.CS = new Uint8Array(NC * NC); this.CD = new Float32Array(NC * NC);   // (CS and FS: 0 not known, 1 known; CD: how far off the middle of an earth track, + to its left)
     this.FT = new Float32Array(NF * NF * 4); this.FS = new Uint8Array(NF * NF);   // the fine one: what's drawn, how deep the rut in it, what a tyre stands on, -
     this.rowsC = new Uint8Array(NC); this.rowsF = new Uint8Array(NF);   // (rows changed since they were last drawn)
     this.ruts = new DeformGrid(); this.wet = 0; this.todoC = []; this.todoF = []; this.stones = new Map(); this.ready = false; this.farC = 0; this.farF = 0;   // (how far round you each is known)
@@ -115,8 +115,14 @@ export class Patch {
     } }
     return all;
   }
+  // Are these four metres by four all somebody else's - tar, a yard, a street of shops? Then there's nothing to be worked out here (it was, every quarter of a metre of a whole town,
+  // and one's own work for a picture was half as long again there). null: not known yet
+  _others(p, q) {
+    const N = NC, S = this.CS, X = this.CX; for (let k = q * 4 - 2; k <= q * 4 + 6; k++) for (let i = p * 4 - 2; i <= p * 4 + 6; i++) { if (i < this.c0 || k < this.d0 || i >= this.c0 + N || k >= this.d0 + N) return null; const s = wrap(k, N) * N + wrap(i, N); if (!S[s]) return null; if (X[s * 4 + 1] > 0) return false; } return true;
+  }
   _fine(p, q) {
-    const N = NF, W = this.world; let all = true;
+    const N = NF, W = this.world; let all = true; const none = this._others(p, q); if (none === null) return false;
+    if (none) { const T = this.FT, C = this.CT; for (let k = Math.max(q * 16, this.k0); k < Math.min((q + 1) * 16, this.k0 + N); k++) { const r = wrap(k, N), cr = wrap(Math.round(k * FINE), NC) * NC; for (let i = Math.max(p * 16, this.i0); i < Math.min((p + 1) * 16, this.i0 + N); i++) { const s = r * N + wrap(i, N); this.FS[s] = 2; T[s * 4] = T[s * 4 + 2] = C[(cr + wrap(Math.round(i * FINE), NC)) * 4]; T[s * 4 + 1] = T[s * 4 + 3] = 0; } this.rowsF[r] = 1; } return true; }   // (2: as the world has it)
     for (let k = Math.max(q * 16, this.k0); k < Math.min((q + 1) * 16, this.k0 + N); k++) { if (performance.now() > this.stop) return 2; for (let i = Math.max(p * 16, this.i0); i < Math.min((p + 1) * 16, this.i0 + N); i++) {
       const s = wrap(k, N) * N + wrap(i, N); if (this.FS[s]) continue; const x = i * FINE, z = k * FINE, t = W.tileAt(x, z); if (!t && this._none(x, z)) { const T4 = this.FT; T4[s * 4] = T4[s * 4 + 2] = W.bareHeight(x, z, this.y) || 0; T4[s * 4 + 1] = T4[s * 4 + 3] = 0; this.FS[s] = 1; this.rowsF[wrap(k, N)] = 1; continue; } if (!t?.ready) { all = false; continue; }
       const y = this.lay(x, z); if (y === null) { all = false; continue; } const R = this._R, free = R[4], own = R[5], top = this._rock(x, z); if (top === null) { all = false; continue; } const T4 = this.FT; T4[s * 4] = y; T4[s * 4 + 1] = this.ruts.chunks.size ? this.ruts.get(x, z) : 0;
@@ -157,7 +163,7 @@ export class Patch {
   /** What a tyre stands on (m), y the height it's at. */
   height(x, z, else_) {
     const N = NF, f = x / FINE, g = z / FINE, i = Math.floor(f), k = Math.floor(g), u = f - i, v = g - k; if (!(i >= this.i0 && k >= this.k0 && i + 1 < this.i0 + N && k + 1 < this.k0 + N)) return else_ ?? this.world.bareHeight(x, z, this.y);
-    const a = wrap(i, N), b = a + 1 === N ? 0 : a + 1, cr = wrap(k, N), c = cr * N, d = (cr + 1 === N ? 0 : cr + 1) * N, S = this.FS, H = this.FT; if (!S[c + a] || !S[c + b] || !S[d + a] || !S[d + b]) return else_ ?? this.world.bareHeight(x, z, this.y);
+    const a = wrap(i, N), b = a + 1 === N ? 0 : a + 1, cr = wrap(k, N), c = cr * N, d = (cr + 1 === N ? 0 : cr + 1) * N, S = this.FS, H = this.FT; if ((S[c + a] & S[c + b] & S[d + a] & S[d + b]) !== 1) return else_ ?? this.world.bareHeight(x, z, this.y);
     const h = (H[(c + a) * 4 + 2] * (1 - u) + H[(c + b) * 4 + 2] * u) * (1 - v) + (H[(d + a) * 4 + 2] * (1 - u) + H[(d + b) * 4 + 2] * u) * v; return this.ruts.chunks.size ? h - this.ruts.get(x, z) : h;
   }
   /** How free of anything built (0 on a road or a yard, 1 open country), and what it's made of, at (x, z): into o. */
