@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # What stands where in Kerala's towns, from the map (OpenStreetMap): the places drawn there as buildings or areas, which build_tiles.py didn't read (it took only the ones drawn as dots: Peravoor had
 # no bus stand, no taluk hospital, no post office) - schools, hospitals, police, places of worship, bus stands, post offices, government offices, fire stations, libraries, cinemas and malls,
-# petrol pumps -, by their names; and what each shop on the map sells. Not what small private shops are called: in this game shops get robbed, and those are somebody's. They have the game's names.
+# petrol pumps, auto stands -, by their names; and what each shop on the map sells. Not what small private shops are called: in this game shops get robbed, and those are somebody's. They have the game's names.
 #
 #   pip install osmium
 #   python3 tools/kerala/build_places.py [kerala.osm.pbf]          (the same file as build_tiles.py's)     -> public/assets/world/kerala/places.json
@@ -13,7 +13,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')); PBF
 ORIGIN = (76.2786, 9.9816); R_LAT = 110574.0; R_LON = 111320.0; TILE = 2000
 def en(lon, lat): return ((lon - ORIGIN[0]) * R_LON * math.cos(math.radians(lat)), (lat - ORIGIN[1]) * R_LAT)
 FAITH = {'hindu': 1, 'christian': 2, 'muslim': 3}
-AMENITY = {'bus_station': 10, 'fuel': 15, 'hospital': 6, 'school': 7, 'college': 7, 'university': 7, 'police': 8, 'post_office': 11, 'townhall': 12, 'courthouse': 12, 'veterinary': 12, 'fire_station': 13, 'cinema': 14, 'theatre': 14, 'library': 16}
+AMENITY = {'bus_station': 10, 'fuel': 15, 'hospital': 6, 'school': 7, 'college': 7, 'university': 7, 'police': 8, 'post_office': 11, 'townhall': 12, 'courthouse': 12, 'veterinary': 12, 'fire_station': 13, 'cinema': 14, 'theatre': 14, 'library': 16, 'taxi': 17}
 OLD = {1, 2, 3, 6, 7, 8}   # (as dots these are in the tiles already)
 # what a shop sells, by the game's own shop fronts (src/kerala/ShopSigns.js FRONTS)
 FRONT = ['stores', 'bakery', 'medical', 'cloth', 'hotel', 'gold', 'mobile', 'hardware', 'tea', 'office', 'fancy', 'sacks', 'veg', 'tailor', 'studio', 'electric', 'shoes', 'books', 'wood', 'tyres', 'saloon', 'fish']
@@ -38,7 +38,7 @@ class Read(osmium.SimpleHandler):
         n = name_of(t)
         # (many a "bus station" on the map is only the stop at a junction: those named so, and the dots that don't say they're a stand)
         if k == 10 and (re.search(r'stop|shelter|waiting|സ്റ്റോപ്പ്|കാത്തിരിപ്പ്', n, re.I) or not way and not re.search(r'stand|satnd|station|ksrtc|depot|terminal|transport|സ്റ്റാ', n, re.I)): k = None
-        if k and not (k in OLD and not way) and (n or k in (10, 11, 13, 15, 16)): s.P.append((k, *en(lon, lat), n, way))
+        if k and not (k in OLD and not way) and (n or k in (10, 11, 13, 15, 16, 17)): s.P.append((k, *en(lon, lat), n, way))
         if k and k in OLD and not way: s.P.append((-k, *en(lon, lat), n, way))   # (there already: only so that the same place isn't there twice)
         q = t.get('shop'); f = TRADE.get(q) if q else FRONT.index(EATS[a]) if a in EATS else None
         if f is not None: s.S.append((f, *en(lon, lat)))
@@ -52,7 +52,7 @@ class Read(osmium.SimpleHandler):
 
 r = Read(); r.apply_file(PBF, locations=True); print(len(r.P), 'places,', len(r.S), 'shops read')
 # (one place often stands there twice, as a dot and as a building, or a school as each of its blocks)
-near = {1: 45, 2: 45, 3: 45, 6: 70, 7: 110, 8: 70, 10: 60, 11: 60, 12: 25, 13: 80, 14: 50, 15: 45, 16: 40}; plain = lambda s: re.sub(r'[^a-z\u0d00-\u0d7f]', '', s.lower()); grid = collections.defaultdict(list); kept = []
+near = {1: 45, 2: 45, 3: 45, 6: 70, 7: 110, 8: 70, 10: 60, 11: 60, 12: 25, 13: 80, 14: 50, 15: 45, 16: 40, 17: 30}; plain = lambda s: re.sub(r'[^a-z\u0d00-\u0d7f]', '', s.lower()); grid = collections.defaultdict(list); kept = []
 for k, e, n, nm, way in sorted(r.P, key=lambda q: (q[0] > 0, not q[3], not q[4])):
     a = abs(k); c = (math.floor(e / 250), math.floor(n / 250)); twin = False
     for i in (-1, 0, 1):

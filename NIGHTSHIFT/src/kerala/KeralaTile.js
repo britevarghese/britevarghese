@@ -8,7 +8,7 @@
 import { TileRails } from '../rail/Rails.js';
 import { levelField, ownBuilding } from '../air/Field.js';
 import { TileWorship } from '../places/InTile.js';
-import { TileStands, yardsOf } from '../places/BusStand.js';
+import { TileStands, yardsOf, addStands, standWords } from '../places/BusStand.js';
 import { TileGrounds, levelGrounds } from '../places/Grounds.js';
 import { TileGhats } from '../places/River.js';
 import { placesOf, addEntrance, proper, boardOf, nameOn } from './Places.js';
@@ -408,7 +408,7 @@ export class KeralaTile {
     // so a road keeps one shape - each added later gave the roads new shapes as a tile was built, and the lookups the
     // build leans on, onRoad first, were thrown out of their fast code again and again)
     this.roads = (data.r || []).map((r) => ({ cls: r[0], lanes: r[1], flags: r[2], layer: r[3], name: this.names[r[4]] || '', ref: this.names[r[5]] || '', dirt: r[6] === 1, pts: decodeLine(r, 7), surf: null, deck: null, drawn: null }));
-    this.yard = yardsOf(this, data.b || [], (h) => decodeLine(h, 2));   // (a bus stand's yard: null, or whether (e, n) is in one)
+    addStands(this, data, (h) => decodeLine(h, 2)); this.yard = yardsOf(this, data.b || [], (h) => decodeLine(h, 2));   // (a bus stand's yard: null, or whether (e, n) is in one)
     this._shortTunnels();
     this._roundCorners();
     this.colliders = [];
@@ -618,6 +618,7 @@ export class KeralaTile {
     for (const m of yield* this._roads(M)) g.add(m);
     yield 'tile:roads';
     if (this.rails.runs.length && M.rail) { for (const m of yield* this.rails.build(M.rail, () => { if (!this._due()) return false; this._ys = performance.now(); return true; })) g.add(m); yield 'tile:rails'; }
+    if (M.worship) { this.sta = new TileStands(this); this.sta.rows(); }
     for (const m of yield* this._street(M, opts)) g.add(m);
     yield 'tile:street';
     if (M.grounds) { this.gro = new TileGrounds(this); for (const m of yield* this.gro.build(M.grounds, opts.shadows, () => { if (!this._due()) return false; this._ys = performance.now(); return true; })) g.add(m); }   // (stadiums, pitches, playgrounds: places/Grounds.js)
@@ -1050,7 +1051,7 @@ export class KeralaTile {
           if (gridAt(this.h, GRID, STEP, e, n) > 450) { d0 += 25; continue; }   // (not up in the high ranges)
           const c0 = lu(e + ne * (hw + 6), n + nn * (hw + 6)), town = TOWN.has(c0);
           const w = town ? 6 + rnd() * 4 : 8 + rnd() * 5;
-          if (!OK.has(c0) || rnd() > (town ? 0.9 : 0.5)) { d0 += w + 2 + rnd() * 6; continue; }
+          if (!OK.has(c0) || this.yard?.(e, n) || rnd() > (town ? 0.9 : 0.5)) { d0 += w + 2 + rnd() * 6; continue; }
           const back = town ? hw + 2.4 + rnd() * 0.8 : hw + 5 + rnd() * 6, dep = town ? 9 + rnd() * 5 : 7 + rnd() * 4;
           const c = [e + ne * (back + dep / 2), n + nn * (back + dep / 2)];
           const ring = [[-w / 2, -dep / 2], [w / 2, -dep / 2], [w / 2, dep / 2], [-w / 2, dep / 2]].map(([a, b]) => [c[0] + te * a + ne * b, c[1] + tn * a + nn * b]);
@@ -2833,7 +2834,7 @@ export class KeralaTile {
           const B = prof(i);
           const mid = [(P[i][0] + P[i - 1][0]) / 2, (P[i][1] + P[i - 1][1]) / 2];
           if ((runLeft -= 3) < 0) { cover = !cover; runLeft = cover ? 12 + rnd() * 30 : 3 + rnd() * 8; }   // (mostly slabbed over in town)
-          if (deckOnly && !(A.water && B.water) || this.yard?.(mid[0], mid[1])) { A = B; continue; }
+          if (deckOnly && !(A.water && B.water) || this.yard?.(mid[0], mid[1]) || this.sta?.autos.length && this.sta.inRow(xo(B, hw + 0.6), zo(B, hw + 0.6))) { A = B; continue; }
           if (A.town && B.town && inTile(mid) && !nj(mid[0], mid[1]) && !nj(xo(A, hw + 0.5), zo(A, hw + 0.5)) && !nj(xo(B, hw + 0.5), zo(B, hw + 0.5))
             && !this.onRoad(xo(A, hw + 0.4), zo(A, hw + 0.4), 0.2, ri) && !this.onRoad(xo(B, hw + 0.4), zo(B, hw + 0.4), 0.2, ri)) {
             const K = kerb[chunkOf(mid[0], mid[1])];
@@ -4045,7 +4046,7 @@ export class KeralaTile {
     }
     // (who stands where, for those who ask from here on: windows, garden walls, trees. By the map a house moved off the road was its own neighbour, and got a wall without a window; and a tree could grow inside it)
     this._moved = moved.size ? moved : null; if (moved.size) { this._bx = null; yield* this.bxSteps(() => { if (!this._due()) return false; this._ys = performance.now(); return true; }); }
-    if (M.worship) { this.sta = new TileStands(this); this.sta.lay(pre, hidden, list); }   // (the bus stand: places/BusStand.js)
+    if (this.sta) this.sta.lay(pre, hidden, list);   // (the bus stand: places/BusStand.js)
     if (M.worship) { this.wor = new TileWorship(this); yield* this.wor.lay(pre, hidden, list, roofsTile, bulbs, () => { if (!this._due()) return false; this._ys = performance.now(); return true; }); }   // (churches, temples, mosques: places/InTile.js)
     const places = placesOf(this, pre, hidden);   // (a hospital, a school, a police station: which building it is)
     // is one of the map's shops in this house, or at its wall?
@@ -4239,10 +4240,11 @@ export class KeralaTile {
           this.colliders.push({ cx: -(this.E0 + me), cz: this.N0 + mn, hx: 0.3, hz: L / 2 + 0.15, cos: Math.cos(ang), sin: Math.sin(ang), angle: ang, h: top, kind: 'building', minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 });
         }
       }
-      return { home, block, ring, n, base, g0, top, wallTop, H, area, house, tiled, shop, street, hs, kind, ce, cn, floorH, floors, bays, box: bldBox, place, stand, mall, cols: place && this.colliders.slice(nCol) };
+      return { home, block, ring, n, base, g0, top, wallTop, H, area, house, tiled, shop, street, hs, kind, ce, cn, floorH, floors, bays, box: bldBox, place, stand, mall, bi, cols: place && this.colliders.slice(nCol) };
     };
     const finish = (B) => {
       const { ring, n, g0, wallTop, kind } = B;
+      const says = this.sta?.named.get(B.bi); if (says !== undefined) { const [ml, en] = standWords(says); this.sta.wall(B, ml, { ml, board: ['#f0b71e', '#1d1a14', '#8a1f1c'] }, en, 2); }
       if (B.place) placed.push(B); if (B.mall) this.sta?.wall(B, B.mall.name, boardOf('cinema'), nameOn('cinema', B.mall.name), true); if (B.stand) this.sta.raise(B.stand, B, bulbs, pre, hidden);
       if (opts.details ?? opts.ledges) { this._details(D, B, rnd); if (B.house && !B.shop && B.area <= 650) plots.push(B); if (B.home || B.block) homes.push(B); }
       // festival lights: strings of bulbs along the eaves (and a second row lower down on the bigger ones) of every

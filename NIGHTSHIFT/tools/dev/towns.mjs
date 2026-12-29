@@ -17,13 +17,13 @@ let bad = 0;
 for (const it of list) {
   const r = await p.evaluate(async ({ it, K }) => {
     const G = window.NIGHTSHIFT, W = G.world, L = W.layout, hyp = Math.hypot, sleep = (ms) => new Promise((q) => setTimeout(q, ms)), px = it.here ? it.x : it.x + 70; G.player.place(px, it.z, 0); let t = 0;
-    for (; t < 260; t++) { G._update(1 / 30); G._update(1 / 30); await sleep(60); const T = W.tileAt(it.x, it.z); if (T?.ready && t > 25) break; }
+    for (; t < 420; t++) { G._update(1 / 30); G._update(1 / 30); await sleep(60); const T = W.tileAt(it.x, it.z); if (T?.ready && t > 25) break; }
     const T = W.tileAt(it.x, it.z), out = { t, ready: !!T?.ready, bad: [] }; if (!T?.ready) return out; const road = (x, z) => L.onCarriageway(x, z, -0.15);
     if (it.here) {
       out.poi = T.poi.filter((q) => q[0] > 5).length; out.places = [...(T.entrances || [])].map((q) => [q.kind || q.place?.kind, q.name || q.place?.name, q.x && Math.round(q.x), q.z && Math.round(q.z)]); out.boards = (T.sta?.boards || []).map((q) => [q.name, Math.round(q.x), Math.round(q.z), +(q.y - T.heightAt(-q.x - T.E0, q.z - T.N0)).toFixed(1)]); out.sells = (T.sells?.length || 0) / 3; out.sold = T._sold?.size || 0;
       out.named = T.poi.filter((q) => q[0] > 5 && q[0] !== 15 && hyp(-(T.E0 + q[1] / 10) - it.x, T.N0 + q[2] / 10 - it.z) < 1600).map((q) => [q[0], typeof q[3] === 'number' ? T.names[q[3]] : q[3], Math.round(-(T.E0 + q[1] / 10)), Math.round(T.N0 + q[2] / 10)]); return out;
     }
-    const S = (T.sta?.all || []).filter((q) => !!q.pump === (K === 15) && hyp(q.x - it.x, q.z - it.z) < 90)[0]; if (!S) { out.none = true; return out; }
+    const S = (T.sta?.all || []).filter((q) => !q.autos && !!q.pump === (K === 15) && hyp(q.x - it.x, q.z - it.z) < 90)[0]; if (!S) { out.none = true; out.boards = (T.sta?.boards || []).filter((q) => hyp(q.x - it.x, q.z - it.z) < 140).map((q) => q.name); return out; }
     for (const c of T.colliders) if (c.kind === 'building' && hyp(c.cx - S.x, c.cz - S.z) < hyp(S.W, S.D) / 2 + 0.5) { const dx = c.cx - S.x, dz = c.cz - S.z, a = Math.abs(dx * S.fz - dz * S.fx), d = Math.abs(dx * S.fx + dz * S.fz); if (a < S.W / 2 && d < S.D / 2 && road(c.cx, c.cz)) out.bad.push(`solid on the road ${c.cx.toFixed(1)},${c.cz.toFixed(1)}`); }
     out.name = S.name; out.bays = S.bays.length; out.slope = +(S.y - Math.min(...[-1, 1].flatMap((a) => [-1, 1].map((d) => { const [x, z] = S.w(a * S.W / 2, d * S.D / 2); return T.heightAt(-x - T.E0, z - T.N0); })))).toFixed(2);
     if (!S.pump) {

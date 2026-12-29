@@ -1728,6 +1728,22 @@ Asked for: the physics and the nature of an off-road game (Over the Hill was nam
 - [ ] On slopes of 60 % a 4x4 rolls over and slides a long way, as it would. There's no warning of it but the look of the hill.
 - [ ] On the WebGPU renderer (not the default) the country is as it was: its ground is drawn by WebGL's shaders.
 
+## 1.18: Peravoor, and every town, as the map has them
+Asked for: research each place and make it as it really is, "Start with Peravoor". Google's Street View and the photos on Google's map may not be used for that (their terms), so all of it comes from
+OpenStreetMap, whose people have mapped Peravoor house by house, and from what's generally known of the town.
+- [x] What the map knew and the game didn't: `build_tiles.py` had only read the places drawn as dots. Those drawn as buildings or areas were missing: the bus stand, the taluk hospital (the game had it
+  2 km off), post office, panchayat office, village office, fire stations, libraries, malls. `tools/kerala/build_places.py` reads them for all of Kerala into `places.json` (2.7 MB), and what each of the
+  map's 76,000 shops sells. `src/kerala/RealPlaces.js` hands them out.
+- [x] The bus stand (`src/places/BusStand.js`): Peravoor's on its real footprint in its tarred yard: two storeys, shops all round that one walks in to, a covered walk on pillars, a gallery, a sheet roof, its
+  name in Malayalam and English, benches, people waiting, steps where the ground lies lower, private and KSRTC buses standing. The design is our own, not taken from a photo. Every other bus stand the map
+  has as a building is made the same way, where it fits; plain bus stops the map calls stations are left out.
+- [x] Petrol pumps at their places: canopy, machines, office, board with the prices, cars filling up. By their names in plain letters; no emblems. One whose place on the map has houses or roads in the way is left out.
+- [x] Auto stands: a row of autos beside the road.
+- [x] Shops sell what the map says they sell: the bakery is a bakery, the jeweller a jeweller. They have the game's own names, not the real ones: shops can be robbed in this game, and those are somebody's.
+- [x] Public buildings have their real names on a board; a mall's is high up, lit, towards the main street.
+- [x] `tools/dev/towns.mjs` goes to stands and pumps all over Kerala: is it off the road, can one get up on to the walk, can people wait there.
+- [ ] The timetable's buses still stop at the old stand by the market, not in the new one; those in the new one only stand there.
+
 ## Multiplayer
 - [x] A friend who joined got disconnected after a while, and in Kerala nobody saw anybody anyway:
   - every position sent from Kerala was thrown away by the server, as outside the world (its limit was 100 km from the

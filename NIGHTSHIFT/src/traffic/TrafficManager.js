@@ -217,10 +217,10 @@ export class TrafficManager {
     const was = this._stSeen, seen = (this._stSeen = new Map()); for (const b of B) seen.set(b.key, was?.get(b.key) ?? this.frame);   // (since when each has been there: you've only just got here, or the town has only just gone up - they've been standing there all along)
     const hour = this.hour ?? 12, day = hour > 5.5 && hour < 21.5;
     for (const b of B) {
-      if (this.cars.some((c) => c.bay === b.key || hyp(c.x - b.x, c.z - b.z) < 7) || dynamic.some((v) => hyp(v.physics.s.x - b.x, v.physics.s.z - b.z) < 10) || (this._bayGone?.get(b.key) || 0) > this.frame) continue;
-      if (b.r > (day ? 0.8 : b.bus ? 0.5 : 0.1)) continue;   // (not every place is taken; by night a few buses, nobody at the pumps)
+      if (this.cars.some((c) => c.bay === b.key || hyp(c.x - b.x, c.z - b.z) < (b.auto ? 2.7 : 7)) || dynamic.some((v) => hyp(v.physics.s.x - b.x, v.physics.s.z - b.z) < 10) || (this._bayGone?.get(b.key) || 0) > this.frame) continue;
+      if (b.r > (day ? 0.8 : b.bus ? 0.5 : b.auto ? 0.35 : 0.1)) continue;   // (not every place is taken; by night a few buses, nobody at the pumps)
       const d = hyp(b.x - focus.x, b.z - focus.z), T = this.renderer?.types || {};
-      const pool = (b.bus ? (b.r < 0.3 ? ['ksrtc'] : ['pvtbus', 'pvtbus2', 'pvtbus']) : ['m800', 'dzire', 'auto', 'brezza', 'bolero', 'scooter', 'minitruck', 'ertiga']).filter((t) => T[t]); if (!pool.length) { seen.set(b.key, this.frame); continue; }   // (its model is still on its way)
+      const pool = (b.auto ? ['auto'] : b.bus ? (b.r < 0.3 ? ['ksrtc'] : ['pvtbus', 'pvtbus2', 'pvtbus']) : ['m800', 'dzire', 'auto', 'brezza', 'bolero', 'scooter', 'minitruck', 'ertiga']).filter((t) => T[t]); if (!pool.length) { seen.set(b.key, this.frame); continue; }   // (its model is still on its way)
       if (this.frame > seen.get(b.key) + 120 && (d < 45 || d < 130 && this._inView({ x: b.x, z: b.z }))) continue;   // (they don't come into being before one's eyes)
       const lane = this.graph.lanesNear(b.x, b.z, 0, 90)[0]; if (!lane) continue; const type = pool[Math.floor(b.r * 53) % pool.length], c = this._own(new TrafficCar(this.nextId++, type, 0xffffff), b.x, b.z);
       if (b.bus && type !== 'ksrtc') c.color.setHex(TYPE_SPECS.pvtbus.colors[c.id & 3]);

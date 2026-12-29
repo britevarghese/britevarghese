@@ -940,7 +940,7 @@ export class KeralaWorld {
 
   // where people stand about near (x, z): tea stalls (chatting) and bus stops (waiting)
   /** Where buses stand between their runs and cars at the pumps, within r of (x, z): { x, z, yaw, key, bus, r } */
-  standBays(x, z, r) { const out = []; for (const t of this.tiles.values()) if (t.sta?.all.length) for (const S of t.sta.all) for (const b of S.bays || []) if (hyp(b.x - x, b.z - z) < r) out.push(b); return out; }
+  standBays(x, z, r) { const out = []; for (const t of this.tiles.values()) if (t.ready && t.sta) for (const S of t.sta.all) for (const b of S.bays || []) if (hyp(b.x - x, b.z - z) < r) out.push(b); return out; }
   standSpots(x, z, r) {
     const out = [];
     for (const t of this.tiles.values()) {
