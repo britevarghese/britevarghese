@@ -1724,6 +1724,7 @@ Asked for: the physics and the nature of an off-road game (Over the Hill was nam
 - [x] A roaming test (`tools/dev/offroam.mjs`): found that a car lying on its side in a river was set upright in it instead of being put back on the road.
 - [x] The first mission's getaway ended in the queue at Peravoor's market: driven through by `play.mjs`, the mission took over 670 s. When the alarm rings most of the traffic turns round now: 240, 431 and 292 s in three runs.
 - [x] Found on the way: with traffic set as thick by day as by night and as thick when following somebody as ever (a change of mine, two hours old), the followed car on the Spice Route took 541 to over 600 s instead of 446 to 480. Taken back: 405 s.
+- [ ] On steep slopes the grass stands upright on a level foot, and from close by its lower side hangs in the air.
 - [ ] On slopes of 60 % a 4x4 rolls over and slides a long way, as it would. There's no warning of it but the look of the hill.
 - [ ] On the WebGPU renderer (not the default) the country is as it was: its ground is drawn by WebGL's shaders.
 
