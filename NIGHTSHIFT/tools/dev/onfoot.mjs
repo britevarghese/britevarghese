@@ -90,17 +90,17 @@ for (const [name, [x0, z0]] of list) {
       }
       if (f % 6 === 0) {
         const gy = F.footing ? F.footing.at(s.x, s.z, s.y) : W.footY ? W.footY(s.x, s.z, s.y) : W.groundHeight(s.x, s.z, s.y + 2);   // (the pavement, where there is one)
-        if (W.wild?.lies(s.x, s.z)) { const y = W.wild.patch.height(s.x, s.z), d = s.y - y; out.wild = (out.wild || 0) + 1; if (s.onGround && Math.abs(d) > (out.wildOff || 0)) out.wildOff = +Math.abs(d).toFixed(2); }
+        if (W.wild?.lies(s.x, s.z)) { const y = W.wild.patch.height(s.x, s.z), d = s.y - y; out.wild = (out.wild || 0) + 1; if (s.onGround && Math.abs(d) > (out.wildOff || 0)) { out.wildOff = +Math.abs(d).toFixed(2); out.wildWhere = `${fmt(s.x, s.z)}: feet ${s.y.toFixed(2)}, drawn ${y.toFixed(2)}, ground ${W.groundHeight(s.x, s.z, s.y).toFixed(2)}, bare ${W.bareHeight(s.x, s.z, s.y).toFixed(2)}, steps ${gy.toFixed(2)}, before ${W.wild.patch.height(ax, az).toFixed(2)}`; } }
         if (s.onGround && s.y < gy - 0.15 && out.sunk.length < 8) out.sunk.push(`${(f / 30).toFixed(1)}s ${(gy - s.y).toFixed(2)} m under the ground at ${fmt(s.x, s.z)}`);
         if (s.onGround && s.y > gy + 0.4 && out.high.length < 8) out.high.push(`${(f / 30).toFixed(1)}s ${(s.y - gy).toFixed(2)} m over the ground at ${fmt(s.x, s.z)}`);
       }
       if (f % 150 === 0) await sleep(5);
     }
-    return { start: fmt(px, pz), metres: Math.round(out.dist), legs: out.legs, climbs: out.climbs, stuck: out.stuck, stuckAt: out.stuckAt, trapped: out.trapped, through: out.through, inside: out.inside, sunk: out.sunk, high: out.high, wild: out.wild, wildOff: out.wildOff };
+    return { start: fmt(px, pz), metres: Math.round(out.dist), legs: out.legs, climbs: out.climbs, stuck: out.stuck, stuckAt: out.stuckAt, trapped: out.trapped, through: out.through, inside: out.inside, sunk: out.sunk, high: out.high, wild: out.wild, wildOff: out.wildOff, wildWhere: out.wildWhere };
   }, [x0, z0, secs, seed, !!+(args.here || 0)]);
   if (res.err) { console.log(`== ${name}: ${res.err}`); await p.close(); continue; }
   if (errs.length || ['through', 'inside', 'sunk', 'high', 'trapped'].some((k) => res[k].length) || res.metres < 60) BAD.push(name);
-  console.log(`== ${name}: ${res.metres} m on foot, ${res.legs} legs, climbed over ${res.climbs}, stopped at something ${res.stuck}, trapped ${res.trapped.length} · through things ${res.through.length} · inside ${res.inside.length} · under the ground ${res.sunk.length} · over it ${res.high.length} · errors ${errs.length}${res.wild ? ` · open country ${res.wild} looks, feet at most ${res.wildOff ?? 0} m off the ground drawn` : ''}`);
+  console.log(`== ${name}: ${res.metres} m on foot, ${res.legs} legs, climbed over ${res.climbs}, stopped at something ${res.stuck}, trapped ${res.trapped.length} · through things ${res.through.length} · inside ${res.inside.length} · under the ground ${res.sunk.length} · over it ${res.high.length} · errors ${errs.length}${res.wild ? ` · open country ${res.wild} looks, feet at most ${res.wildOff ?? 0} m off the ground drawn${res.wildOff > 0.1 ? ` (${res.wildWhere})` : ''}` : ''}`);
   for (const k of ['through', 'inside', 'sunk', 'high', 'trapped', 'stuckAt']) if (res[k].length) console.log(`   ${k}: ${res[k].join(' | ')}`);
   if (errs.length) console.log('   errors: ' + errs.slice(0, 4).join(' | '));
   await p.close();

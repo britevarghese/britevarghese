@@ -568,7 +568,7 @@ export class Heist {
 
   // --- to Babu's
   _driveStart() {
-    this.g.traffic.quiet = 0.6;
+    this.g.traffic.quiet = 0.4; this.g.traffic.clearOut?.(this.of.active ? this.of.state : this.g.player.state, this.g.camera);
     const gv = this.story._giver('babu');
     this.babu = gv;
     this.obj("Drive to <b>Babu's workshop</b> at Manathana.");
