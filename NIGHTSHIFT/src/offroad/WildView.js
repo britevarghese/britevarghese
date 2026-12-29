@@ -58,7 +58,9 @@ const VBODY = `#include <begin_vertex>
 const FHEAD = (low) => `uniform highp sampler2DArray tCol, tFace; uniform sampler2D tK, tX, uDet; uniform vec4 uWild; uniform float uWet, uRainW; uniform vec4 uLay[${LAYERS.length}]; varying vec2 vUv2, vRel, vCell; varying float vRut, vLow; varying vec3 vUpN; float gRough = 0.95; vec3 gN = vec3(0.0, 1.0, 0.0);
 `;
 const FBODY = (low) => `
-{ vec4 K = texture2D(tK, vCell), X = texture2D(tX, vCell); float far = length(vRel), keep = smoothstep(0.02, 0.35, X.g) * (1.0 - smoothstep(uWild.z - ${BAND}.0, uWild.z, far)); if (keep <= 0.004) discard;
+{ vec4 K = texture2D(tK, vCell), X = texture2D(tX, vCell); float far = length(vRel);
+  /* (it ends raggedly, as turf does at a road's edge or a yard's: drawn solid all the same, or the shading worked out from the picture's depth goes wrong on it) */
+  float rag = texture2D(uDet, vUv2 / 1.7 + 0.11).r * 0.6 + texture2D(uDet, vUv2 / 5.3 + 0.71).g * 0.4; if (X.g < 0.03 + 0.3 * smoothstep(0.25, 0.75, rag) || (far - uWild.z + ${BAND}.0) / ${BAND}.0 > rag * 0.9 + 0.05) discard;
   vec3 dA = texture2D(uDet, vUv2 / 11.0 + 0.31).rgb, dB = texture2D(uDet, vUv2 / 60.0 + 0.17).rgb; float n1 = dA.g * 0.6 + dB.g * 0.4;
   float mud = K.a < 0.05 ? 0.0 : smoothstep(0.72, 0.94, K.a + uWet * 0.62), dT = abs((X.a - 0.502) * 7.97) - 0.76, tread = X.b * exp(-dT * dT / 0.07) * (0.75 + 0.5 * n1), bare = max(smoothstep(0.015, 0.09, vRut), min(1.0, tread)), g = K.r, l = K.g, w[${LAYERS.length}];
   /* turf where it's grassiest, weeds on earth between it and the bare red ground; leaves under the trees */
@@ -66,13 +68,13 @@ const FBODY = (low) => `
   vec2 dx = dFdx(vUv2), dy = dFdy(vUv2); vec4 C[${LAYERS.length}]; float top = 0.0; float farK = smoothstep(9.0, 40.0, far) * 0.55;
   for (int i = 0; i < ${LAYERS.length}; i++) { C[i] = vec4(0.0); if (w[i] < 0.03) { w[i] = 0.0; continue; } float s = 1.0 / uLay[i].x; vec4 c = textureGrad(tCol, vec3(vUv2 * s, float(i)), dx * s, dy * s); if (farK > 0.01) { vec2 u = vec2(vUv2.y, -vUv2.x) * s * 0.25 + 0.37; c.rgb = mix(c.rgb, textureGrad(tCol, vec3(u, float(i)), dx.yx * s * 0.25, dy.yx * s * 0.25).rgb, farK); } C[i] = c; w[i] += (c.a - 0.5) * uLay[i].z * min(1.0, w[i] * 4.0); top = max(top, w[i]); }
   vec3 col = vec3(0.0); float sum = 0.0, rough = 0.0; vec2 nn = vec2(0.0);
-  for (int i = 0; i < ${LAYERS.length}; i++) { float k = max(0.0, w[i] - top + 0.22); if (k <= 0.0 || C[i].a + C[i].r <= 0.0) continue; vec3 cc = i == 2 ? mix(vec3(dot(C[i].rgb, vec3(0.34, 0.5, 0.16))), C[i].rgb, 0.3) * vec3(0.62, 0.55, 0.45) : C[i].rgb, gn = i == 2 ? vec3(1.0) : i == 0 ? vec3(0.62, 0.72, 0.7) : i == 1 ? vec3(0.75, 0.86, 0.8) : i == 3 ? vec3(1.5, 1.45, 1.2) : i == 4 ? vec3(1.15, 1.2, 1.25) : i == 5 ? vec3(0.56, 0.35, 0.22) : vec3(1.0); col += cc * gn * k; rough += uLay[i].y * k; sum += k;${low ? '' : ` if (far < 45.0) { float s = 1.0 / uLay[i].x; nn += (textureGrad(tFace, vec3(vUv2 * s, float(i)), dx * s, dy * s).rg * 2.0 - 1.0) * k; }`} }
+  for (int i = 0; i < ${LAYERS.length}; i++) { float k = max(0.0, w[i] - top + 0.22); if (k <= 0.0 || C[i].a + C[i].r <= 0.0) continue; vec3 cc = i == 2 ? mix(vec3(dot(C[i].rgb, vec3(0.34, 0.5, 0.16))), C[i].rgb, 0.4) * vec3(0.72, 0.57, 0.42) : C[i].rgb, gn = i == 2 ? vec3(1.0) : i == 0 ? vec3(0.62, 0.72, 0.7) : i == 1 ? vec3(0.75, 0.86, 0.8) : i == 3 ? vec3(1.5, 1.45, 1.2) : i == 4 ? vec3(1.15, 1.2, 1.25) : i == 5 ? vec3(0.56, 0.35, 0.22) : vec3(1.0); col += cc * gn * k; rough += uLay[i].y * k; sum += k;${low ? '' : ` if (far < 45.0) { float s = 1.0 / uLay[i].x; nn += (textureGrad(tFace, vec3(vUv2 * s, float(i)), dx * s, dy * s).rg * 2.0 - 1.0) * k; }`} }
   col /= max(sum, 0.001); nn /= max(sum, 0.001); rough /= max(sum, 0.001);
   /* drier and yellower on the knolls, lusher in the hollows, tens of metres across */
   float gr = clamp(w[0] + w[1] * 0.6, 0.0, 1.0), lush = smoothstep(0.35, 0.65, dB.b * 0.6 + dA.b * 0.4); col *= mix(vec3(1.0), mix(vec3(1.3, 1.1, 0.78), vec3(0.78, 0.92, 0.84), lush), gr * 0.8) * (0.86 + 0.28 * dA.g);
   /* a hollow is darker than a hump: less of the sky gets in; and wet through after rain, water standing in the deepest of it */
   col *= clamp(1.0 - vLow * 3.2, 0.62, 1.2) * mix(1.0, 0.8, bare); float wetK = clamp(uWet * (0.7 + 0.5 * mud + bare * 0.4) + mud * 0.35, 0.0, 1.0); col *= mix(1.0, 0.56, wetK * (1.0 - 0.45 * gr)); rough = mix(rough, 0.52, wetK * (1.0 - 0.7 * gr)); float pool = smoothstep(0.75, 1.0, uWet) * smoothstep(0.35, 0.8, mud + bare) * smoothstep(0.02, 0.06, vLow + vRut * 0.5 + (0.5 - C[5].a) * 0.05); rough = mix(rough, 0.05, pool); col = mix(col, vec3(0.06, 0.036, 0.022), pool * 0.75); nn *= 1.0 - pool;
-  diffuseColor = vec4(col, keep); gRough = rough; gN = normalize(vUpN + vec3(nn.x, 0.0, -nn.y) * (1.0 - smoothstep(20.0, 45.0, far)) * 0.75); }`;
+  diffuseColor = vec4(col, 1.0); gRough = rough; gN = normalize(vUpN + vec3(nn.x, 0.0, -nn.y) * (1.0 - smoothstep(20.0, 45.0, far)) * 0.75); }`;
 
 export class WildView {
   constructor(scene, M, patch, o = {}) {
@@ -82,13 +84,13 @@ export class WildView {
     this.at = { x: NaN, z: NaN }; this.group = new THREE.Group(); this.group.name = 'wild'; this.group.visible = false; scene.add(this.group); this.meshes = [];
     const low = this.low, near = low ? 14 : 20, mid = low ? 40 : 48, far = low ? 80 : 112, S = low ? [0.5, 2, 2] : [0.25, 1, 2];
     const mat = (nearOne, step) => {
-      const m = new THREE.MeshStandardMaterial({ name: 'wildGround', color: 0xffffff, roughness: 0.95, metalness: 0, transparent: true, depthWrite: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }); if (nearOne) m.defines = { ...m.defines, NEAR: '' };
+      const m = new THREE.MeshStandardMaterial({ name: 'wildGround', color: 0xffffff, roughness: 0.95, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }); if (nearOne) m.defines = { ...m.defines, NEAR: '' };
       m.onBeforeCompile = (sh) => {
         Object.assign(sh.uniforms, U, { uStep: { value: step } }); sh.vertexShader = 'uniform float uStep;\n' + VERT + sh.vertexShader.replace('#include <begin_vertex>', VBODY);
         sh.fragmentShader = FHEAD(low) + sh.fragmentShader.replace('#include <map_fragment>', FBODY(low)).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;').replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize((viewMatrix * vec4(gN, 0.0)).xyz);').replace('#include <normal_fragment_maps>', '');
       }; m.customProgramCacheKey = () => 'wild' + (nearOne ? 'N' : 'F') + step + (low ? 'L' : ''); return m;
     };
-    const add = (g, m) => { const o2 = new THREE.Mesh(g, m); o2.frustumCulled = false; o2.receiveShadow = true; o2.castShadow = false; o2.name = 'wildGround'; o2.renderOrder = -6; this.group.add(o2); this.meshes.push(o2); return o2; };
+    const add = (g, m) => { const o2 = new THREE.Mesh(g, m); o2.frustumCulled = false; o2.receiveShadow = true; o2.castShadow = false; o2.name = 'wildGround'; this.group.add(o2); this.meshes.push(o2); return o2; };
     this.nearR = near; add(ring(near, S[0], 0, false), mat(true, S[0])); if (S[1] < S[2]) { add(ring(mid, S[1], near, true), mat(false, S[1])); add(ring(far, S[2], mid, false), mat(false, S[2])); } else add(ring(far, S[2], near, false), mat(false, S[2])); this.far = far;
     this.ready = false; groundTextures(low ? 512 : 1024).then((t) => { U.tCol.value = t.color; U.tFace.value = t.face; this.ready = true; }).catch((e) => console.error('[Wild] ' + e.message));
   }

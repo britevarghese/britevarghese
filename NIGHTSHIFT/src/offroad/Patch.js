@@ -55,7 +55,7 @@ export class Patch {
   // ---- what a place is
   // everything about (x, z) that's the same whoever asks: into o: b the bare ground, A, r, w[7], free 0..1
   look(x, z, y, o) {
-    const W = this.world, t = W.tileAt(x, z); if (!t?.ready || !t.cls) return false;
+    const W = this.world, t = W.tileAt(x, z); if (!t && this._none(x, z)) { o.b = W.bareHeight(x, z, y) || 0; o.free = o.m = o.slope = 0; o.track = 9; for (let i = 0; i < NK; i++) o.w[i] = 0; return true; } if (!t?.ready || !t.cls) return false;
     const e = -x - t.E0, n = z - t.N0; o.b = t.heightAt(e, n); o.free = 0; const w = o.w; for (let i = 0; i < NK; i++) w[i] = NONE[i];
     const free = W.wildAt(t, e, n, x, z, this.near, (this.roads ||= { paved: 0, track: 0, hw: 0 })), D = this.roads, m = 1 - ss(D.hw - 0.1, D.hw + 0.9, Math.abs(D.track)); o.track = clamp(D.track, -9, 9); o.m = free > 0 ? m : 0;
     // (on an earth track: at the road's own level)
@@ -69,6 +69,9 @@ export class Patch {
     if (o.m > 0) { const q = o.m, H = ss(0.6, 0.85, vn(x / 6.5, z / 6.5, 53)), to = (i, v) => { w[i] += (v - w[i]) * q; }; to(0, 0.05); to(1, 0.02); to(2, 0.42); w[3] *= 1 - 0.75 * q; w[4] *= 1 - 0.85 * q; to(5, 0.1 + 0.62 * H); }
     o.free = free; w[0] *= free; w[1] *= free; return true;
   }
+
+  // the open sea, past the map's edge: there never will be a tile
+  _none(x, z) { const W = this.world; return !!W.tileSet && !W.tileSet.has(W.key(Math.floor(-x / TILE), Math.floor(z / TILE))); }
 
   // keeps both windows round (x, z), y: the height of who's there. most: ms it may take
   update(x, z, y, most = 1.2) {
@@ -93,9 +96,10 @@ export class Patch {
     for (let q = z0; q <= z1; q++) for (let p = x0; p <= x1; p++) if (lack(p, q)) L.push([p, q, Math.max(Math.abs((p + 0.5) * B - mx), Math.abs((q + 0.5) * B - mz))]); L.sort((p, q) => p[2] - q[2]); if (c) this.todoC = L; else this.todoF = L;
   }
   _work(g, x, z, t0, most) {
-    const T = g === 'C' ? this.todoC : this.todoF; let n = 0; const later = [];
+    const T = g === 'C' ? this.todoC : this.todoF; let n = 0; const later = []; if (this['hold' + g] > 0 && T.length === this['had' + g]) { this['hold' + g]--; return; }
     while (T.length) { const q = T.shift(); const r = g === 'C' ? this._coarse(q[0], q[1]) : this._fine(q[0], q[1]); if (!r) later.push(q); if (++n > 0 && performance.now() - t0 > most) break; }
-    if (later.length) T.push(...later); this.wait = later.length;
+    // (nothing to be done with those left yet, their map still being made: another look a quarter of a second on)
+    this['hold' + g] = later.length && !T.length ? 12 : 0; if (later.length) T.push(...later); this['had' + g] = T.length;
   }
   _coarse(p, q) {
     const o = (this._o ||= { b: 0, free: 0, slope: 0, w: new Float64Array(NK) }), N = NC; let all = true; this.world.collision.query(p * 16 - 7, q * 16 - 7, p * 16 + 23, q * 16 + 23, this.near ||= []);
@@ -112,7 +116,7 @@ export class Patch {
   _fine(p, q) {
     const N = NF, W = this.world; let all = true;
     for (let k = Math.max(q * 16, this.k0); k < Math.min((q + 1) * 16, this.k0 + N); k++) for (let i = Math.max(p * 16, this.i0); i < Math.min((p + 1) * 16, this.i0 + N); i++) {
-      const s = wrap(k, N) * N + wrap(i, N); if (this.FS[s]) continue; const x = i * FINE, z = k * FINE, t = W.tileAt(x, z); if (!t?.ready || !this._rough(x, z)) { all = false; continue; }
+      const s = wrap(k, N) * N + wrap(i, N); if (this.FS[s]) continue; const x = i * FINE, z = k * FINE, t = W.tileAt(x, z); if (!t && this._none(x, z)) { const T4 = this.FT; T4[s * 4] = T4[s * 4 + 2] = W.bareHeight(x, z, this.y) || 0; T4[s * 4 + 1] = T4[s * 4 + 3] = 0; this.FS[s] = 1; this.rowsF[wrap(k, N)] = 1; continue; } if (!t?.ready || !this._rough(x, z)) { all = false; continue; }
       const y = this.lay(x, z), R = this._R, free = R[4], own = R[5], top = this._rock(x, z); if (top === null) { all = false; continue; } const T4 = this.FT; T4[s * 4] = y; T4[s * 4 + 1] = this.ruts.chunks.size ? this.ruts.get(x, z) : 0;
       T4[s * 4 + 2] = free > 0.36 ? y : W.bareHeight(x, z, this.y) + own;   /* (what's drawn there, where it's this that's drawn: Hole.js) */ T4[s * 4 + 3] = 0; if (top > T4[s * 4 + 2]) { T4[s * 4 + 2] = top; T4[s * 4 + 3] = 1; } this.FS[s] = 1; this.rowsF[wrap(k, N)] = 1;
     }

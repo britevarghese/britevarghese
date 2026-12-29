@@ -1120,7 +1120,7 @@ export class Game {
       }
       if (input.consume('reset') && !onFoot) this.resetPlayer();
       if (!onFoot) { if (input.consume('lights')) this._lamps(); for (const [k, d] of [['sigLeft', 1], ['sigRight', -1]]) if (input.consume(k)) this._indicate(d); }
-      if (input.consume('horn')) { const s = this.player.state; this.audio.playEvent('horn', { position: { x: s.x, y: 0.5, z: s.z } }); if (!onFoot) this.peds?.manners.horn(s.x, s.z, s.yaw); }
+      if (input.consume('horn')) { const s = this.player.state; this.audio.playEvent('horn', { position: { x: s.x, y: 0.5, z: s.z } }); if (!onFoot) this.peds?.manners.horn(s.x, s.z, s.yaw); if (this.wild?.beasts) this.wild.beasts.horn = true; }
     } else if (mode === 'paused' || mode === 'map' || mode === 'brief' || mode === 'results' || mode === 'menu') {
       if (mode === 'map' && (input.consume('map') || input.consume('pause'))) this.closeMap();
       else if ((mode === 'paused' || mode === 'brief' || mode === 'results') && input.consume('pause')) { if (mode === 'paused' && this.ui.current !== 'pause' && this.ui.onBack) { this.audio?.playEvent('uiBack'); this.ui.onBack(); } else this.resume(); }   // (one step back; from the first page, back to the game)
