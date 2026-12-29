@@ -1708,6 +1708,22 @@ Reported: "the malayalam voice is not realistic voice", and of the better one fo
 - [x] A voice for each of 28 parts out of nine and blends of two; older people deeper and slower; questions rise; 753 lines angry, afraid, sad or happy by what kind of line they are.
 - [x] Found on the way (`tools/dev/missions.mjs`): an error in the small map since 1.15, for one picture at a time: a tile let go of while it still waited to be drawn into the map's next window (`KeralaMap.update`).
 
+## 1.17: off the road
+Asked for: the physics and the nature of an off-road game (Over the Hill was named, and TRAILBREAK, in this same repository), with realistic things.
+- [x] A Thar, Bolero, Scorpio or G-Class off the tar is TRAILBREAK's simulation (branch `claude/sweet-volta-hxo6tl`, `src/offroad/phys`), with these cars' own weights, wheelbases and tyres: a body free in
+  all directions, two live axles or a beam and independent wheels, tyres that deform and slip, engine, gears, low range, three kinds of lock. It takes the car over as it leaves the road and gives it
+  back a second after it's on it again: no jolt (6 mm at most, `tools/dev/offroad.mjs`). It costs 40 to 80 ms of a processor for a second's driving.
+- [x] The ground: humps, hollows, stones and rain channels over the survey's bare land, by what grows there; earth tracks with two ruts, a hump between them and mud holes. One grid for the wheels, the feet and
+  the picture, so that nothing stands in it or over it (`tools/dev/onfoot.mjs --here 1`: 0 m). Ruts stay, and in the rain mud runs back into them.
+- [x] Drawn from photo-scanned ground on the graphics card; 0.3 to 1.1 ms of the processor a picture on average to keep it, the plants and the animals up to date, 5 ms at most (Low, `offroad.mjs`). (At first: a dark band in the shade where the ground was let run
+  out by transparency; a line across the country where it ended, 110 m off; the old verges left lying beside the tracks; a crack on Low between its rings; the plants' shapes, 44 ms at once.)
+- [x] Ferns, thickets, bushes, granite boulders one can drive up; the trees next to you drawn first (in a dense forest some were solid but not to be seen).
+- [x] A winch to the nearest tree, low range that goes in by itself when you're getting nowhere, tyre air, locks; rolled over: R sets it on its wheels.
+- [x] Nine kinds of wild animals in the Ghats' forests, in herds with a stretch of their own; most are gone when you come near, elephants turn to face you and charge short. Nobody's run over.
+- [x] Jeeps for hire and seven real places to go, on the phone. (Palakkayam Thattu isn't among them by name: where exactly it lies could not be made sure of.)
+- [x] A roaming test (`tools/dev/offroam.mjs`): found that a car lying on its side in a river was set upright in it instead of being put back on the road.
+- [ ] On the WebGPU renderer (not the default) the country is as it was: its ground is drawn by WebGL's shaders.
+
 ## Multiplayer
 - [x] A friend who joined got disconnected after a while, and in Kerala nobody saw anybody anyway:
   - every position sent from Kerala was thrown away by the server, as outside the world (its limit was 100 km from the

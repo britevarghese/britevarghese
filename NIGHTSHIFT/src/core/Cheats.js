@@ -134,7 +134,7 @@ export class Cheats {
     if (on.THOKKU && g.onFoot.pistol) { g.onFoot.pistol.reserve = 96; g.onFoot.pistol.mag = Math.max(g.onFoot.pistol.mag, 12); }
     if (on.VEGAM) g.player.state.nitro = 1; if (on.IRUMBU) g.player.state.damage = 0;
     if (on.POLICEILLA && g.police.state !== 'idle') g.police.clearAll();
-    if (on.VAZHIKAALI) g.traffic.density = 0; else if (on.THIRAKKU) g.traffic.density = 1.6;
+    g.traffic.density = on.VAZHIKAALI ? 0 : on.THIRAKKU ? 1.6 : 1;   /* (and as it was again when they're off) */
     g.player.physics.gravK = on.CHANDRAN ? 0.2 : 1;
   }
 

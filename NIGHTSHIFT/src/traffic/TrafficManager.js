@@ -127,7 +127,7 @@ export class TrafficManager {
     this.nextId = 1;
     this.frame = 0;
     this.enabled = true;
-    this.density = 1;
+    this.density = 1; this.quiet = 1;   // (quiet: how much of it there is while something's up in town: story/Heist.js)
     this.renderList = [];
     // multiplayer: other players whose traffic we simulate too ({x, z}), and, when another player's game
     // runs the shared traffic, a source of their cars (then we only render them)
@@ -137,7 +137,7 @@ export class TrafficManager {
 
   setRenderer(r) { this.renderer = r; }
   // (at least enough of them that a road is never empty for long)
-  get maxCars() { return this.density <= 0 ? 0 : Math.max(this.world.kerala ? Math.min(9, this.preset.traffic) : 0, Math.round(this.preset.traffic * this.density * Math.min(1.8, 1 + 0.45 * this.foci.length))); }
+  get maxCars() { return this.density <= 0 ? 0 : Math.max(this.world.kerala ? Math.min(this.quiet < 1 ? 4 : 9, this.preset.traffic) : 0, Math.round(this.preset.traffic * this.density * this.quiet * Math.min(1.8, 1 + 0.45 * this.foci.length))); }
 
   pickType(lane) {
     const R = this.R;
@@ -344,6 +344,10 @@ export class TrafficManager {
     return (dx * _dir.x + dz * _dir.z) / d < 0.2;
   }
 
+  // the road emptied of those nobody's looking at (they've turned back, hearing what's up): from `near` m off, what's behind the camera or `far` m away
+  clearOut(p, C, near = 30, far = 110) {
+    const d = C && C.getWorldDirection(this._cd ||= C.position.clone()); for (const c of [...this.cars]) { if (c.state !== 'drive') continue; const x = c.x - p.x, z = c.z - p.z, r = hyp(x, z); if (r < near) continue; if (r > far || (C && (c.x - C.position.x) * d.x + (c.z - C.position.z) * d.z < 0)) this.remove(c); }
+  }
   remove(car) {
     const i = this.cars.indexOf(car);
     if (i >= 0) this.cars.splice(i, 1);

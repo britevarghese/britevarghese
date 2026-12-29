@@ -535,6 +535,8 @@ export class Heist {
     const g = this.g;
     this.obj('Lose the <b>police</b>.');   // (caught only from 20 s on: the first drive of the game, out into the traffic round the bank. See _chase)
     this.target = null;
+    // (shots in the bank, the alarm ringing: whoever can has turned round. The market's traffic went on through the junction as on any day, and one fled into a queue)
+    g.traffic.quiet = 0.35; g.traffic.clearOut?.(this.of.active ? this.of.state : g.player.state, g.camera);
     this.lines = [[2, 'leena', 'Drive! Drive!'], [16, 'leena', "They're right behind us!"], [34, 'leena', "The small roads! The jeeps can't turn in there!"], [60, 'leena', 'Left! Go left!']];
     this.offCool = bus.on?.('police:cooldown', () => this.say('leena', "I think we lost them... Keep going, don't stop."));
   }
@@ -566,6 +568,7 @@ export class Heist {
 
   // --- to Babu's
   _driveStart() {
+    this.g.traffic.quiet = 0.6;
     const gv = this.story._giver('babu');
     this.babu = gv;
     this.obj("Drive to <b>Babu's workshop</b> at Manathana.");
@@ -585,6 +588,7 @@ export class Heist {
 
   // --- at Babu's: the outro
   _outroStart() {
+    this.g.traffic.quiet = 1;
     const g = this.g, gv = this.babu.provisional ? this.story._giver('babu') : this.babu, car = g.player;
     this.babu = gv; this.giverOn = 'babu';
     this.target = null; this.meter(null); this.obj(null); this.alarmOn = false;
@@ -704,7 +708,7 @@ export class Heist {
     if (this.playerMask) { this.playerMask.removeFromParent(); this.playerMask = null; }
     if (this.site && g.interiors.custom) g.interiors.custom.delete(this.site.c);
     if (g.interiors.active?.type === 'bank') { if (g.onFoot.active) g.interiors.leave(); else g.interiors.dispose(); }
-    g.police.bustHold = false;
+    g.police.bustHold = false; g.traffic.quiet = 1;
     g.applyTime?.();   // (the player's own clock again)
     this.offCool?.();
     this.story._meter(null); this.prompt = null; this.target = null; this.story.dest.visible = false;

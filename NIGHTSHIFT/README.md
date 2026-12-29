@@ -91,7 +91,8 @@ Saves live in each player's browser.
 | Phone (Kerala) | T | D-pad up (or PHONE in the pause menu) |
 | Instant replay | I | |
 | Photo mode | F2 | |
-| Reset car | R | LB |
+| Reset car (a 4x4 on its side out in the country: back on its wheels) | R | LB |
+| Off the road in a 4x4: low range / differential locks / tyre air / winch (hold it to pull) | 4 / 5 / 6 / 7 | |
 | Pause | ESC | Start |
 | Developer stats (FPS, GPU, engine audio model) | F3 | |
 | Fullscreen | F11 | |
@@ -135,6 +136,10 @@ controller, what to check when nothing appears, and a report to copy.
 - **Lives:** every house has its own family, always the same one, and each of them a day of their own by the clock: cooking, the walk to school,
   work, the market, prayers, tea, homework, bed. They remember what passes between you, each in your save, and tell their families
   (`src/life`). Children can't be hurt by anything in the game
+- **Off the road:** a Thar, Bolero, Scorpio or G-Class that leaves the tar is driven by another physics: every wheel on its own spring over the real humps
+  and holes, axles that twist, four-wheel drive, low range, locks, tyre air, ground that gives and keeps your ruts, deeper in the rain. Stuck, the winch
+  hooks to a tree. Hire one on the phone (*Jeeps*), which also knows where to go: Paithalmala, Aralam, Kottiyoor, Madayipara, the beach at Muzhappilangad.
+  Elephants, gaur, deer, boar, langurs and peafowl live in the forests; keep your distance from the elephants
 - **Doors:** walk in at any open shop, house, hospital, school or police station: no key to press. The doors swing open, the room is there
   behind them, and people are in it. The hospitals, schools and police stations are the real ones, where the map has them, by name
 - **Voices:** everybody speaks aloud, in Malayalam, each of the story's people in a voice of their own, with their mouth moving
@@ -277,6 +282,8 @@ src/audio/RadioHost.js    who talks on the air, and when; src/story/Radio.js: wh
 src/player/Jaw.js         the bone their mouths open with
 src/core/SaveFile.js      progress to a file and back
 src/life/                 who lives where, how their days go, what they remember
+src/offroad/              off the road: the ground close by, drawn and driven on alike (Patch.js, WildView.js), the 4x4s' own physics (Rig.js, phys/),
+                          plants and rocks (Flora.js, Rocks.js), animals (Beasts.js, Body.js), winch and the rest (Deck.js)
 tools/voice/              what's said by whom, and how it was spoken (its own README)
 desktop/                  the Windows app (Electron): its own README
 tools/brand/              the name's logo and icons, drawn by logo.py and icons.mjs
