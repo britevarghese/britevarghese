@@ -946,7 +946,7 @@ export class KeralaWorld {
     for (const t of this.tiles.values()) {
       if (Math.abs(-(t.E0 + TILE / 2) - x) > TILE / 2 + r || Math.abs(t.N0 + TILE / 2 - z) > TILE / 2 + r) continue;
       for (const b of t.teaShops || []) if (hyp(b.x - x, b.z - z) < r) out.push({ kind: 'tea', ...b, key: `t${Math.round(b.x)},${Math.round(b.z)}` });
-      if (t.sta?.all.length) for (const s of t.sta.all) if (s.spots && hyp(s.x - x, s.z - z) < r + 30) for (const [a, b, f] of s.spots) { const [px, pz] = s.w(a, b); if (hyp(px - x, pz - z) < r) out.push({ kind: 'bus', x: px, z: pz, yaw: Math.atan2(s.fx * f, s.fz * f), name: s.name.split('|').pop() || 'Bus Stand', stand: true, key: `s${Math.round(px)},${Math.round(pz)}` }); }   // (the bus stand's walk)
+      if (t.sta?.all.length) for (const s of t.sta.all) if (s.spots && hyp(s.x - x, s.z - z) < r + 30) for (const [a, b, f] of s.spots) { const [px, pz] = s.w(a, b); if (hyp(px - x, pz - z) < r) out.push({ kind: 'bus', x: px, z: pz, yaw: Math.atan2(s.fx * f, s.fz * f), name: s.name.length > 1 ? s.name.split('|').filter(Boolean).pop().replace(/^(?!.*(stand|station|depot|terminal)).*$/i, '$& Bus Stand') : 'Bus Stand', stand: true, key: `s${Math.round(px)},${Math.round(pz)}` }); }   // (the bus stand's walk)
       if (t.stopsSet) for (const b of t.busStops || []) if (hyp(b.x - x, b.z - z) < r) out.push({ kind: 'bus', x: b.x, z: b.z, yaw: b.yaw, name: b.name, id: b.id, key: `b${Math.round(b.x)},${Math.round(b.z)}` });
     }
     if (this.trains?.st.size) out.push(...this.trains.spots(x, z, r));

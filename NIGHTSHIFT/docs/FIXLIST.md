@@ -1735,10 +1735,11 @@ OpenStreetMap, whose people have mapped Peravoor house by house, and from what's
   2 km off), post office, panchayat office, village office, fire stations, libraries, malls. `tools/kerala/build_places.py` reads them for all of Kerala into `places.json` (2.7 MB), and what each of the
   map's 76,000 shops sells. `src/kerala/RealPlaces.js` hands them out.
 - [x] The bus stand (`src/places/BusStand.js`): Peravoor's on its real footprint in its tarred yard: two storeys, shops all round that one walks in to, a covered walk on pillars, a gallery, a sheet roof, its
-  name in Malayalam and English, benches, people waiting, steps where the ground lies lower, private and KSRTC buses standing. The design is our own, not taken from a photo. Every other bus stand the map
-  has as a building is made the same way, where it fits; plain bus stops the map calls stations are left out.
+  name in Malayalam and English, benches, people waiting, steps where the ground lies lower, private and KSRTC buses standing. The design is our own, not taken from a photo. Of the 544 other
+  places the map calls a bus station (plain stops left out), 214 have a house that serves and are made the same way; where the map has no house, one is put up if there's level ground by the road (Kannur
+  HQ, Mananthavady, Iritty); where it's too big, crooked or steep, it stays as it is with the stand's name on it (Kannur KSRTC, Mattannur).
 - [x] Petrol pumps at their places: canopy, machines, office, board with the prices, cars filling up. By their names in plain letters; no emblems. One whose place on the map has houses or roads in the way is left out.
-- [x] Auto stands: a row of autos beside the road.
+- [x] Auto stands: a row of autos on a paved strip beside the road, no kerb before it.
 - [x] Shops sell what the map says they sell: the bakery is a bakery, the jeweller a jeweller. They have the game's own names, not the real ones: shops can be robbed in this game, and those are somebody's.
 - [x] Public buildings have their real names on a board; a mall's is high up, lit, towards the main street.
 - [x] `tools/dev/towns.mjs` goes to stands and pumps all over Kerala: is it off the road, can one get up on to the walk, can people wait there.
