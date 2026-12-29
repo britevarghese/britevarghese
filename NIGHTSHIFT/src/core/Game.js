@@ -453,7 +453,7 @@ export class Game {
     this.rm.applyPreset(p);
     this.rm.probe?.setPreset(p); this._keptOn(p); if (!this._byPace) { this.rm.dynScale = 1; this.pace?.reset(); }
     this.env.applyPreset(p);
-    this.world.setPreset(p);
+    this.world.setPreset(p); this.wild?.setPreset(p);
     this.traffic.preset = p;
     this.materials.preset = p;
     this.materials.applyEnvironment(this.env.state);

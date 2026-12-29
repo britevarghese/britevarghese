@@ -38,7 +38,7 @@ export class Beasts {
     const cam = g.camera.position; V.begin(); const horn = this.horn; this.horn = false;
     for (const { h } of this.herds.values()) { if (!h || !V.rig(h.name)) continue; this._mind(h, dt, px, pz, ps, car, horn); for (const b of h.L) this._live(b, h, dt, px, pz, car, cam, V); } V.end();
   }
-  _bring(name) { if (this.loading.has(name)) return; this.loading.add(name); this.view ||= new BeastView(this.g.scene, this.quality); this.view.load([name]).catch((e) => { console.error('[Beasts] ' + name + ': ' + e.message); }); this.o.x = this.o.x || Math.round(this.g.focusState.x); this.o.z = this.o.z || Math.round(this.g.focusState.z); this.view.group.position.set(this.o.x, 0, this.o.z); this.view.group.updateMatrixWorld(true); }
+  _bring(name) { if (this.loading.has(name)) return; this.loading.add(name); this.view ||= new BeastView(this.g.scene, this.quality); this.view.load([name]).catch((e) => { console.error('[Beasts] ' + name + ': ' + e.message); }); if (!this.o.x && this.g.player) { const f = this.g.focusState; this.o.x = Math.round(f.x); this.o.z = Math.round(f.z); } this.view.group.position.set(this.o.x, 0, this.o.z); this.view.group.updateMatrixWorld(true); }
 
   // what the herd makes of it all
   _mind(h, dt, px, pz, ps, car, horn) {

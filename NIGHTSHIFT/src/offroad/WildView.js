@@ -15,10 +15,10 @@ async function pixels(name, w, h, src) {
   const b = await createImageBitmap(await (await fetch(DIR + name)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none', ...(src ? {} : { resizeWidth: w, resizeHeight: h, resizeQuality: 'high' }) }), c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h }), x = c.getContext('2d', { willReadFrequently: true });
   if (src) x.drawImage(b, ...src, 0, 0, w, h); else x.drawImage(b, 0, 0, w, h); b.close?.(); return x.getImageData(0, 0, w, h).data;
 }
-let _tex = null;
+const _tex = {};
 /** The scans, in two arrays: colour with its relief in alpha, and the way each bit faces. size: 1024 or less */
 export function groundTextures(size) {
-  return (_tex ||= (async () => {
+  return (_tex[size] ||= (async () => {
     const n = LAYERS.length, D = Math.min(512, size), color = new Uint8Array(size * size * 4 * n), face = new Uint8Array(D * D * 2 * n), rest = () => new Promise((r) => setTimeout(r));
     for (let i = 0; i < n; i++) {
       const f = LAYERS[i][0], c = await pixels(f + '_c.webp', size, size); await rest(); const d = await pixels(f + '_d.webp', 1536, 512, [0, 0, 1536, 512]); await rest(); const k = 512 / size, o = i * size * size * 4, q = i * D * D * 2, kd = 512 / D;
@@ -55,9 +55,9 @@ const VBODY = `#include <begin_vertex>
   ivec2 c = uAt + ivec2(p); int s = int(d); h = aW > 1.5 ? (cH(c - ivec2(0, 1)) + cH(c + ivec2(0, 1))) * 0.5 : aW > 0.5 ? (cH(c - ivec2(1, 0)) + cH(c + ivec2(1, 0))) * 0.5 : cH(c); float hx1 = cH(c + ivec2(s, 0)), hx0 = cH(c - ivec2(s, 0)), hz1 = cH(c + ivec2(0, s)), hz0 = cH(c - ivec2(0, s)); g = vec2(hx1 - hx0, hz1 - hz0) / (2.0 * d); vLow = clamp(((hx1 + hx0 + hz1 + hz0) * 0.25 - h) * 0.4, -0.12, 0.12);
 #endif
   transformed.y = h - uY0; vUpN = normalize(vec3(-g.x, 1.0, -g.y)); vRel = p; vUv2 = p + uOff.xy; vCell = (uOff.zw + p + 0.5) / ${NC}.0; }`;
-const FHEAD = (low) => `uniform highp sampler2DArray tCol, tFace; uniform sampler2D tK, tX, uDet; uniform vec4 uWild; uniform float uWet, uRainW; uniform vec4 uLay[${LAYERS.length}]; varying vec2 vUv2, vRel, vCell; varying float vRut, vLow; varying vec3 vUpN; float gRough = 0.95; vec3 gN = vec3(0.0, 1.0, 0.0);
+const FHEAD = `uniform highp sampler2DArray tCol, tFace; uniform sampler2D tK, tX, uDet; uniform vec4 uWild; uniform float uWet, uRich; uniform vec4 uLay[${LAYERS.length}]; varying vec2 vUv2, vRel, vCell; varying float vRut, vLow; varying vec3 vUpN; float gRough = 0.95; vec3 gN = vec3(0.0, 1.0, 0.0);
 `;
-const FBODY = (low) => `
+const FBODY = `
 { vec4 K = texture2D(tK, vCell), X = texture2D(tX, vCell); float far = length(vRel);
   /* (it ends raggedly, as turf does at a road's edge or a yard's: drawn solid all the same, or the shading worked out from the picture's depth goes wrong on it) */
   float rag = texture2D(uDet, vUv2 / 1.7 + 0.11).r * 0.6 + texture2D(uDet, vUv2 / 5.3 + 0.71).g * 0.4; if (X.g < 0.03 + 0.3 * smoothstep(0.25, 0.75, rag) || (far - uWild.z + ${BAND}.0) / ${BAND}.0 > rag * 0.9 + 0.05) discard;
@@ -68,7 +68,7 @@ const FBODY = (low) => `
   vec2 dx = dFdx(vUv2), dy = dFdy(vUv2); vec4 C[${LAYERS.length}]; float top = 0.0; float farK = smoothstep(9.0, 40.0, far) * 0.55;
   for (int i = 0; i < ${LAYERS.length}; i++) { C[i] = vec4(0.0); if (w[i] < 0.03) { w[i] = 0.0; continue; } float s = 1.0 / uLay[i].x; vec4 c = textureGrad(tCol, vec3(vUv2 * s, float(i)), dx * s, dy * s); if (farK > 0.01) { vec2 u = vec2(vUv2.y, -vUv2.x) * s * 0.25 + 0.37; c.rgb = mix(c.rgb, textureGrad(tCol, vec3(u, float(i)), dx.yx * s * 0.25, dy.yx * s * 0.25).rgb, farK); } C[i] = c; w[i] += (c.a - 0.5) * uLay[i].z * min(1.0, w[i] * 4.0); top = max(top, w[i]); }
   vec3 col = vec3(0.0); float sum = 0.0, rough = 0.0; vec2 nn = vec2(0.0);
-  for (int i = 0; i < ${LAYERS.length}; i++) { float k = max(0.0, w[i] - top + 0.22); if (k <= 0.0 || C[i].a + C[i].r <= 0.0) continue; vec3 cc = i == 2 ? mix(vec3(dot(C[i].rgb, vec3(0.34, 0.5, 0.16))), C[i].rgb, 0.4) * vec3(0.72, 0.57, 0.42) : C[i].rgb, gn = i == 2 ? vec3(1.0) : i == 0 ? vec3(0.62, 0.72, 0.7) : i == 1 ? vec3(0.75, 0.86, 0.8) : i == 3 ? vec3(1.5, 1.45, 1.2) : i == 4 ? vec3(1.15, 1.2, 1.25) : i == 5 ? vec3(0.56, 0.35, 0.22) : vec3(1.0); col += cc * gn * k; rough += uLay[i].y * k; sum += k;${low ? '' : ` if (far < 45.0) { float s = 1.0 / uLay[i].x; nn += (textureGrad(tFace, vec3(vUv2 * s, float(i)), dx * s, dy * s).rg * 2.0 - 1.0) * k; }`} }
+  for (int i = 0; i < ${LAYERS.length}; i++) { float k = max(0.0, w[i] - top + 0.22); if (k <= 0.0 || C[i].a + C[i].r <= 0.0) continue; vec3 cc = i == 2 ? mix(vec3(dot(C[i].rgb, vec3(0.34, 0.5, 0.16))), C[i].rgb, 0.4) * vec3(0.72, 0.57, 0.42) : C[i].rgb, gn = i == 2 ? vec3(1.0) : i == 0 ? vec3(0.62, 0.72, 0.7) : i == 1 ? vec3(0.75, 0.86, 0.8) : i == 3 ? vec3(1.5, 1.45, 1.2) : i == 4 ? vec3(1.15, 1.2, 1.25) : i == 5 ? vec3(0.56, 0.35, 0.22) : vec3(1.0); col += cc * gn * k; rough += uLay[i].y * k; sum += k;if (uRich > 0.5 && far < 45.0) { float s = 1.0 / uLay[i].x; nn += (textureGrad(tFace, vec3(vUv2 * s, float(i)), dx * s, dy * s).rg * 2.0 - 1.0) * k; } }
   col /= max(sum, 0.001); nn /= max(sum, 0.001); rough /= max(sum, 0.001);
   /* drier and yellower on the knolls, lusher in the hollows, tens of metres across */
   float gr = clamp(w[0] + w[1] * 0.6, 0.0, 1.0), lush = smoothstep(0.35, 0.65, dB.b * 0.6 + dA.b * 0.4); col *= mix(vec3(1.0), mix(vec3(1.3, 1.1, 0.78), vec3(0.78, 0.92, 0.84), lush), gr * 0.8) * (0.86 + 0.28 * dA.g);
@@ -80,15 +80,15 @@ export class WildView {
   constructor(scene, M, patch, o = {}) {
     this.scene = scene; this.P = patch; this.low = !!o.low; const P = patch, data = (a, n, f, type, filter) => { const t = new THREE.DataTexture(a, n, n, THREE.RGBAFormat, type); t.minFilter = t.magFilter = filter; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = false; t.needsUpdate = true; return t; };
     this.tC = data(P.CT, NC, 4, THREE.FloatType, THREE.NearestFilter); this.tF = data(P.FT, NF, 4, THREE.FloatType, THREE.NearestFilter); this.tK = data(P.CK, NC, 4, THREE.UnsignedByteType, THREE.LinearFilter); this.tX = data(P.CX, NC, 4, THREE.UnsignedByteType, THREE.LinearFilter);
-    const U = this.U = { tC: { value: this.tC }, tF: { value: this.tF }, tK: { value: this.tK }, tX: { value: this.tX }, tCol: { value: null }, tFace: { value: null }, uDet: { value: M.terrainDetail }, uAt: { value: new THREE.Vector2() }, uOff: { value: new THREE.Vector4() }, uY0: { value: 0 }, uFar: { value: 0 }, uFineR: { value: 0 }, uWild: WILD.uWild, uWet: { value: 0 }, uRainW: { value: 0 }, uLay: { value: LAYERS.map((l) => new THREE.Vector4(l[1], l[2], l[4], 0)) } };
+    const U = this.U = { tC: { value: this.tC }, tF: { value: this.tF }, tK: { value: this.tK }, tX: { value: this.tX }, tCol: { value: null }, tFace: { value: null }, uDet: { value: M.terrainDetail }, uAt: { value: new THREE.Vector2() }, uOff: { value: new THREE.Vector4() }, uY0: { value: 0 }, uFar: { value: 0 }, uFineR: { value: 0 }, uWild: WILD.uWild, uWet: { value: 0 }, uRich: { value: o.low ? 0 : 1 }, uLay: { value: LAYERS.map((l) => new THREE.Vector4(l[1], l[2], l[4], 0)) } };
     this.at = { x: NaN, z: NaN }; this.group = new THREE.Group(); this.group.name = 'wild'; this.group.visible = false; scene.add(this.group); this.meshes = [];
     const low = this.low, near = low ? 14 : 20, mid = low ? 40 : 48, far = low ? 80 : 112, S = low ? [0.5, 2, 2] : [0.25, 1, 2];
     const mat = (nearOne, step) => {
       const m = new THREE.MeshStandardMaterial({ name: 'wildGround', color: 0xffffff, roughness: 0.95, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }); if (nearOne) m.defines = { ...m.defines, NEAR: '' };
       m.onBeforeCompile = (sh) => {
         Object.assign(sh.uniforms, U, { uStep: { value: step } }); sh.vertexShader = 'uniform float uStep;\n' + VERT + sh.vertexShader.replace('#include <begin_vertex>', VBODY);
-        sh.fragmentShader = FHEAD(low) + sh.fragmentShader.replace('#include <map_fragment>', FBODY(low)).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;').replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize((viewMatrix * vec4(gN, 0.0)).xyz);').replace('#include <normal_fragment_maps>', '');
-      }; m.customProgramCacheKey = () => 'wild' + (nearOne ? 'N' : 'F') + step + (low ? 'L' : ''); return m;
+        sh.fragmentShader = FHEAD + sh.fragmentShader.replace('#include <map_fragment>', FBODY).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;').replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize((viewMatrix * vec4(gN, 0.0)).xyz);').replace('#include <normal_fragment_maps>', '');
+      }; m.customProgramCacheKey = () => 'wild' + (nearOne ? 'N' : 'F'); return m;   // (the same for every quality: a change of it in the middle of a drive makes no new shader)
     };
     const add = (g, m) => { const o2 = new THREE.Mesh(g, m); o2.frustumCulled = false; o2.receiveShadow = true; o2.castShadow = false; o2.name = 'wildGround'; this.group.add(o2); this.meshes.push(o2); return o2; };
     this.nearR = near; add(ring(near, S[0], 0, false), mat(true, S[0])); if (S[1] < S[2]) { add(ring(mid, S[1], near, true), mat(false, S[1])); add(ring(far, S[2], mid, false), mat(false, S[2])); } else add(ring(far, S[2], near, false), mat(false, S[2])); this.far = far;

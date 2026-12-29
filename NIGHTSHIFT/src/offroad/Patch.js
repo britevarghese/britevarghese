@@ -74,12 +74,13 @@ export class Patch {
   _none(x, z) { const W = this.world; return !!W.tileSet && !W.tileSet.has(W.key(Math.floor(-x / TILE), Math.floor(z / TILE))); }
 
   // keeps both windows round (x, z), y: the height of who's there. most: ms it may take
-  update(x, z, y, most = 1.2) {
+  // fine: is the fine one wanted (not at speed on a road, where it would be worked out for nothing)
+  update(x, z, y, most = 1.2, fine = true) {
     const c0 = Math.floor(x / COARSE) - NC / 2, d0 = Math.floor(z / COARSE) - NC / 2, i0 = Math.floor(x / FINE) - NF / 2, k0 = Math.floor(z / FINE) - NF / 2; this.y = y;
-    if (!(Math.abs(c0 - this.c0) + Math.abs(d0 - this.d0) < 4)) this._move('C', c0, d0); if (!(Math.abs(i0 - this.i0) + Math.abs(k0 - this.k0) < 8)) this._move('F', i0, k0);
-    const t0 = performance.now(); this._work('C', x, z, t0, most * 0.6); this._work('F', x, z, t0, most);
+    if (!(Math.abs(c0 - this.c0) + Math.abs(d0 - this.d0) < 4)) this._move('C', c0, d0); if (fine && !(Math.abs(i0 - this.i0) + Math.abs(k0 - this.k0) < 8)) this._move('F', i0, k0);
+    const t0 = performance.now(); this._work('C', x, z, t0, most * 0.6); if (fine) this._work('F', x, z, t0, most);
     this._pressed(); this.ready = this.known(x, z, 5);
-    let a = NC / 2 - 6, b = (NF / 2 - 2) * FINE; const mx = x / COARSE, mz = z / COARSE, fx = x / FINE, fz = z / FINE; for (const q of this.todoC) a = Math.min(a, Math.max(Math.abs((q[0] + 0.5) * 16 - mx), Math.abs((q[1] + 0.5) * 16 - mz)) - 9); for (const q of this.todoF) b = Math.min(b, (Math.max(Math.abs((q[0] + 0.5) * 16 - fx), Math.abs((q[1] + 0.5) * 16 - fz)) - 9) * FINE); this.farC = Math.max(0, a); this.farF = Math.max(0, b);
+    let a = NC / 2 - 6, b = (NF / 2 - 2) * FINE; const mx = x / COARSE, mz = z / COARSE, fx = x / FINE, fz = z / FINE; for (const q of this.todoC) a = Math.min(a, Math.max(Math.abs((q[0] + 0.5) * 16 - mx), Math.abs((q[1] + 0.5) * 16 - mz)) - 9); for (const q of this.todoF) b = Math.min(b, (Math.max(Math.abs((q[0] + 0.5) * 16 - fx), Math.abs((q[1] + 0.5) * 16 - fz)) - 9) * FINE); this.farC = Math.max(0, a); this.farF = fine ? Math.max(0, b) : 0;
   }
   // what tyres have pressed since: into the fine grid's picture
   _pressed() {
@@ -97,29 +98,29 @@ export class Patch {
   }
   _work(g, x, z, t0, most) {
     const T = g === 'C' ? this.todoC : this.todoF; let n = 0; const later = []; if (this['hold' + g] > 0 && T.length === this['had' + g]) { this['hold' + g]--; return; }
-    while (T.length) { const q = T.shift(); const r = g === 'C' ? this._coarse(q[0], q[1]) : this._fine(q[0], q[1]); if (!r) later.push(q); if (++n > 0 && performance.now() - t0 > most) break; }
+    this.stop = t0 + most; while (T.length) { const q = T.shift(), r = g === 'C' ? this._coarse(q[0], q[1]) : this._fine(q[0], q[1]); if (r === 2) { T.unshift(q); break; } if (!r) later.push(q); if (performance.now() > this.stop) break; }   /* (2: out of time part of the way through one) */
     // (nothing to be done with those left yet, their map still being made: another look a quarter of a second on)
     this['hold' + g] = later.length && !T.length ? 12 : 0; if (later.length) T.push(...later); this['had' + g] = T.length;
   }
   _coarse(p, q) {
     const o = (this._o ||= { b: 0, free: 0, slope: 0, w: new Float64Array(NK) }), N = NC; let all = true; this.world.collision.query(p * 16 - 7, q * 16 - 7, p * 16 + 23, q * 16 + 23, this.near ||= []);
-    for (let k = Math.max(q * 16, this.d0); k < Math.min((q + 1) * 16, this.d0 + N); k++) for (let i = Math.max(p * 16, this.c0); i < Math.min((p + 1) * 16, this.c0 + N); i++) {
+    for (let k = Math.max(q * 16, this.d0); k < Math.min((q + 1) * 16, this.d0 + N); k++) { if (performance.now() > this.stop) return 2; for (let i = Math.max(p * 16, this.c0); i < Math.min((p + 1) * 16, this.c0 + N); i++) {
       const s = wrap(k, N) * N + wrap(i, N); if (this.CS[s]) continue; const x = i * COARSE, z = k * COARSE; if (!this.look(x, z, this.y, o)) { all = false; continue; }
       const w = o.w, m = vn(x / 7.7, z / 7.7, 41), damp = w[5] * Math.max(o.m, ss(0.52, 0.3, vn(x / 10.3, z / 10.3, 3) * 0.55 + vn(x / 4.1 + 7.7, z / 4.1, 5) * 0.45));   // (mud where the hollows are)
       const g = clamp(w[2] * (0.55 + 0.9 * m), 0, 1), l = clamp(w[3] * (0.7 + 0.5 * vn(x / 3.3, z / 3.3, 43)), 0, 1), sum = g + l + w[4] + w[6], f = sum > 1 ? 1 / sum : 1;
       const T = this.CT; T[s * 4] = o.b; T[s * 4 + 1] = relief(x, z, w[0], w[1]) + worn(o.track, x, z, o.m, true); this.CD[s] = o.track; T[s * 4 + 2] = w[0]; T[s * 4 + 3] = w[1];
       this.CK[s * 4] = g * f * 255; this.CK[s * 4 + 1] = l * f * 255; this.CK[s * 4 + 2] = w[4] * f * 255; this.CK[s * 4 + 3] = clamp(damp, 0, 1) * 255;
       this.CX[s * 4] = w[6] * f * 255; this.CX[s * 4 + 1] = o.free * 255; this.CX[s * 4 + 2] = o.m * 255; this.CX[s * 4 + 3] = 128 + clamp(o.track, -3.9, 3.9) * 32; this.CS[s] = 1; this.rowsC[wrap(k, N)] = 1;
-    }
+    } }
     return all;
   }
   _fine(p, q) {
     const N = NF, W = this.world; let all = true;
-    for (let k = Math.max(q * 16, this.k0); k < Math.min((q + 1) * 16, this.k0 + N); k++) for (let i = Math.max(p * 16, this.i0); i < Math.min((p + 1) * 16, this.i0 + N); i++) {
-      const s = wrap(k, N) * N + wrap(i, N); if (this.FS[s]) continue; const x = i * FINE, z = k * FINE, t = W.tileAt(x, z); if (!t && this._none(x, z)) { const T4 = this.FT; T4[s * 4] = T4[s * 4 + 2] = W.bareHeight(x, z, this.y) || 0; T4[s * 4 + 1] = T4[s * 4 + 3] = 0; this.FS[s] = 1; this.rowsF[wrap(k, N)] = 1; continue; } if (!t?.ready || !this._rough(x, z)) { all = false; continue; }
-      const y = this.lay(x, z), R = this._R, free = R[4], own = R[5], top = this._rock(x, z); if (top === null) { all = false; continue; } const T4 = this.FT; T4[s * 4] = y; T4[s * 4 + 1] = this.ruts.chunks.size ? this.ruts.get(x, z) : 0;
+    for (let k = Math.max(q * 16, this.k0); k < Math.min((q + 1) * 16, this.k0 + N); k++) { if (performance.now() > this.stop) return 2; for (let i = Math.max(p * 16, this.i0); i < Math.min((p + 1) * 16, this.i0 + N); i++) {
+      const s = wrap(k, N) * N + wrap(i, N); if (this.FS[s]) continue; const x = i * FINE, z = k * FINE, t = W.tileAt(x, z); if (!t && this._none(x, z)) { const T4 = this.FT; T4[s * 4] = T4[s * 4 + 2] = W.bareHeight(x, z, this.y) || 0; T4[s * 4 + 1] = T4[s * 4 + 3] = 0; this.FS[s] = 1; this.rowsF[wrap(k, N)] = 1; continue; } if (!t?.ready) { all = false; continue; }
+      const y = this.lay(x, z); if (y === null) { all = false; continue; } const R = this._R, free = R[4], own = R[5], top = this._rock(x, z); if (top === null) { all = false; continue; } const T4 = this.FT; T4[s * 4] = y; T4[s * 4 + 1] = this.ruts.chunks.size ? this.ruts.get(x, z) : 0;
       T4[s * 4 + 2] = free > 0.36 ? y : W.bareHeight(x, z, this.y) + own;   /* (what's drawn there, where it's this that's drawn: Hole.js) */ T4[s * 4 + 3] = 0; if (top > T4[s * 4 + 2]) { T4[s * 4 + 2] = top; T4[s * 4 + 3] = 1; } this.FS[s] = 1; this.rowsF[wrap(k, N)] = 1;
-    }
+    } }
     return all;
   }
   /** The ground at (x, z) as it's drawn, before anything pressed it or lay on it; null: not known yet. (_R[5]: its relief alone) */

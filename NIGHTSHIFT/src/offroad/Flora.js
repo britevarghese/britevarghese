@@ -14,11 +14,12 @@ function rockGeometry(k) {
   const g = new THREE.IcosahedronGeometry(1, 5), p = g.attributes.position, S = rockShape(k); for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), l = Math.sqrt(x * x + y * y + z * z), r = S.radius(x / l, y / l, z / l) / l; p.setXYZ(i, x * r, y * r, z * r); } g.deleteAttribute('uv'); g.computeVertexNormals(); return g;
 }
 
+const SHAPES = [];
 export class Flora {
   constructor(scene, patch, view, o = {}) {
     this.P = patch; this.view = view; this.R = o.low ? 26 : o.high ? 64 : 42; this.share = o.low ? 0.45 : o.high ? 1 : 0.75; this.group = new THREE.Group(); this.group.name = 'flora'; scene.add(this.group); this.squares = new Map(); this.at = null; this.U = { uT: { value: 0 }, uFar: { value: this.R }, uCar: { value: new THREE.Vector4(1e9, 0, 0, 1) }, uCarS: { value: new THREE.Vector2(2, 0.9) }, uO: { value: new THREE.Vector2() }, uEye: { value: new THREE.Vector2() } };
     const M = models(); this.mesh = KINDS.map((k) => { const m = new THREE.InstancedMesh(M[k], this._leaves(M.map, k), Math.round(CAP[k] * (this.R / 64) ** 1.5)); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3), 3).setUsage(THREE.DynamicDrawUsage); m.count = 0; m.frustumCulled = false; m.receiveShadow = true; m.castShadow = !!o.high; m.name = 'flora ' + k; this.group.add(m); return m; });
-    this.rock = null; this.high = !!o.high;
+    this.high = !!o.high; this._rocks();
   }
   _leaves(map, kind) {
     const m = new THREE.MeshStandardMaterial({ name: 'flora', map, alphaTest: 0.42, roughness: 0.8, metalness: 0, side: THREE.DoubleSide, vertexColors: true }), own = { uSway: { value: kind === 'fern' ? 0.05 : 0.035 } }; m.customProgramCacheKey = () => 'flora';
@@ -41,8 +42,11 @@ export class Flora {
         { vec3 w = pow(abs(normalize(vRn)), vec3(4.0)); w /= w.x + w.y + w.z; vec3 q = vRp / 2.2; vec4 a = texture(tCol, vec3(q.zy, 4.0)) * w.x + texture(tCol, vec3(q.xz, 4.0)) * w.y + texture(tCol, vec3(q.xy, 4.0)) * w.z, b = texture(tCol, vec3(vRp.xz * 1.7 + vRp.y, 4.0)); vec3 c = a.rgb * (0.62 + 1.5 * b.g) * vec3(1.35, 1.42, 1.45);
           /* lichen in patches, moss and earth where it's damp low down, leaves on its back under trees */ float li = smoothstep(0.55, 0.75, texture(tCol, vec3(q.xz * 0.37 + 0.4, 4.0)).a + 0.25 * vRn.y); c = mix(c, vec3(0.34, 0.36, 0.3), li * 0.35); float up = smoothstep(0.55, 0.9, vRn.y); vec3 mo = texture(tCol, vec3(vRp.xz / 1.3, 0.0)).rgb * vec3(0.5, 0.62, 0.4); c = mix(c, mo, up * smoothstep(0.45, 0.7, b.a) * 0.65); diffuseColor.rgb = c * mix(1.0, 0.55, uWet); }`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.9, 0.35, uWet);');
     };
-    this.rock = Array.from({ length: ROCK_SHAPES }, (_, k) => { const q = new THREE.InstancedMesh(rockGeometry(k), m, Math.ceil(ROCKS / ROCK_SHAPES)); q.instanceMatrix.setUsage(THREE.DynamicDrawUsage); q.count = 0; q.frustumCulled = false; q.receiveShadow = true; q.castShadow = true; q.name = 'boulder'; this.group.add(q); return q; });
+    this.rock = Array.from({ length: ROCK_SHAPES }, (_, k) => { const q = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(0.01), m, Math.ceil(ROCKS / ROCK_SHAPES)); q.instanceMatrix.setUsage(THREE.DynamicDrawUsage); q.count = 0; q.frustumCulled = false; q.receiveShadow = true; q.castShadow = true; q.name = 'boulder'; this.group.add(q); return q; }); this.shaped = 0;
   }
+  // (their shapes one a picture: all eight at once were a twentieth of a second)
+  _shape() { const k = this.shaped++, m = this.rock[k]; m.geometry.dispose(); m.geometry = (SHAPES[k] ||= rockGeometry(k)).clone(); }
+  dispose() { this.group.removeFromParent(); for (const m of [...this.mesh, ...this.rock]) { m.dispose(); m.material.dispose(); } for (const m of this.rock) m.geometry.dispose(); }
   // the plants of a square, ten numbers each: kind, x, y, z, turn, height, width, r, g, b; null: not known yet
   _square(i, k) {
     const P = this.P, o = (this._o ||= {}), out = [], n = Math.floor(SQ / STEP); if (!P.kind((i + 0.5) * SQ, (k + 0.5) * SQ, o) || !P.kind(i * SQ, k * SQ, o) || !P.kind((i + 1) * SQ, (k + 1) * SQ, o) || !P.kind(i * SQ, (k + 1) * SQ, o) || !P.kind((i + 1) * SQ, k * SQ, o)) return null; const rocks = P.rocks(i, k); if (!rocks) return null;
@@ -55,7 +59,7 @@ export class Flora {
     return { a: new Float32Array(out), rocks };
   }
   update(dt, f, eye, car) {
-    const U = this.U; U.uT.value = (U.uT.value + dt) % 1000; const s = car?.physics?.s; if (!this.view.ready) return; if (!this.rock) this._rocks(); const O = this.O ||= { x: 0, z: 0 };
+    const U = this.U; U.uT.value = (U.uT.value + dt) % 1000; const s = car?.physics?.s; if (this.shaped < ROCK_SHAPES) { this._shape(); return; } if (!this.view.ready) return; const O = this.O ||= { x: 0, z: 0 };
     if (s) { U.uCar.value.set(s.x - O.x, s.z - O.z, Math.sin(s.yaw), Math.cos(s.yaw)); U.uCarS.value.set((car.physics.p.length || 4) / 2, (car.physics.p.width || 1.8) / 2); } U.uEye.value.set(f.x - O.x, f.z - O.z);
     const ci = Math.floor(f.x / SQ), ck = Math.floor(f.z / SQ), key = ci * 100003 + ck, moved = key !== this.at; if (!moved && !this.more) return; this.at = key; this.more = false;
     // (nearest first; a few squares a picture made)
