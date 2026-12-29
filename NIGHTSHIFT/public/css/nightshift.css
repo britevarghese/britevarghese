@@ -538,3 +538,11 @@ html.touch .talkp-choice { padding: 0.8rem; gap: 0.45rem; width: min(560px, 92%)
 /* the shaders made ready, the first time */
 .ready-veil { position: fixed; inset: 0; z-index: 90; display: grid; place-items: end start; padding: clamp(1.5rem, 5vw, 4rem); background: linear-gradient(0deg, rgba(10, 11, 9, 0.92), rgba(10, 11, 9, 0.35) 55%, transparent); color: var(--bone, #f3ecd9); font-family: var(--font, sans-serif); }
 .ready-veil b { font-size: 1.7rem; display: block; } .ready-veil small { opacity: 0.75; } .ready-veil i { display: block; width: min(22rem, 70vw); height: 4px; margin: 0.7rem 0; background: rgba(255, 255, 255, 0.18); } .ready-veil u { display: block; height: 100%; width: 0; background: #f2a51c; transition: width 0.2s; }
+/* a 4x4 off the road: its low range, diff lock, tyres and winch (offroad/Deck.js) */
+.rigbar { position: absolute; right: 2.2rem; bottom: 18.4rem; display: flex; gap: 0.4rem; pointer-events: auto; }
+.rigbar.hidden { display: none; }
+.rigbar > div { display: flex; align-items: center; gap: 0.35rem; padding: 0.28rem 0.5rem; border-radius: 0.35rem; background: rgba(10, 14, 18, 0.62); color: var(--dim, #9fb0bd); font-size: 0.82rem; line-height: 1; }
+.rigbar b { font-weight: 700; } .rigbar kbd { font-size: 0.66rem; opacity: 0.75; }
+.rigbar > div.on { color: #0c1216; background: rgba(255, 190, 80, 0.92); }
+#hud.onfoot .rigbar { display: none; }
+html.touch .rigbar { right: auto; left: 50%; transform: translateX(-50%); bottom: calc(25.5vmin + env(safe-area-inset-bottom)); } html.touch .rigbar kbd { display: none; }

@@ -401,7 +401,7 @@ export class Game {
   }
 
   resetPlayer() {
-    const s = this.player.state;
+    const s = this.player.state; if (s.rig && s.over) { this.player.physics.rig.upright(); return; }   // (a 4x4 on its side out in the country: back on its wheels where it lies)
     const spot = this._laneSpot(s.x, s.z);
     // (on the level one was on: under a railway or a flyover, 'the ground' there was the bridge, and one was put on the rails with no way down. And back down, for one who's up there already)
     const W = this.world.layout, tile = this.world.kerala && this.world.tileAt?.(spot.x, spot.z)?.ready, l = tile && this.traffic.graph?.nearest?.(spot.x, spot.z, (q) => q.kind === 'lane')?.lane; let y;

@@ -18,6 +18,7 @@ const ACTIONS = {
   dev: ['F3'], photo: ['F2'], replay: ['KeyI'], enter: ['KeyF'], jump: ['Space'], fullscreen: ['F11'], confirm: ['Enter'], back: ['Backspace'], tabPrev: ['KeyQ'], tabNext: ['KeyE'], event: ['KeyE'], garage: ['KeyG'], attack: ['KeyQ'], weapon: ['Digit1'], reload: ['KeyR'], sockets: ['F7'], envStats: ['F8'], envDetail: ['F9'], envWeather: ['F4'],
   up: ['ArrowUp'], down: ['ArrowDown'], leftNav: ['ArrowLeft'], rightNav: ['ArrowRight'],
   radioNext: ['KeyN', 'Period'], radioPrev: ['Comma'], phone: ['KeyT'],
+  rigLow: ['Digit4'], rigLock: ['Digit5'], rigAir: ['Digit6'], winch: ['Digit7'],   // (a 4x4 off the road: offroad/Deck.js)
 };
 
 export class InputManager {

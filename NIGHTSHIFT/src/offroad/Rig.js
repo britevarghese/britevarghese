@@ -11,7 +11,7 @@ import { Patch } from './Patch.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), wrapA = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
 // which of ours is one, and which of TRAILBREAK's it's built like: its axles, springs, gearbox and diffs, on this one's own wheelbase, track, tyres and weight
-const KIND = { thar: { as: 'thar' }, bolero: { as: 'thar', diffs: 0 }, scorpio: { as: 'thar', diffs: 0 }, suv: { as: 'cruiser' } };
+const KIND = { thar: { as: 'thar' }, bolero: { as: 'thar', diffs: 2 }, scorpio: { as: 'thar', diffs: 2 }, suv: { as: 'cruiser', diffs: 3 } };   // (diffs 2: a rear one that locks, 3: both)
 export const isRig = (id) => Object.hasOwn(KIND, id);
 const SPECS = new Map();
 
@@ -27,7 +27,7 @@ export function specOf(id, p, hubs, under) {
   const [body, belly, top] = b.hull, hl = p.length / 2, f = under?.front?.h ?? 0.35, q = under?.rear?.h ?? 0.35, low = Math.max(0.3, Math.min(f, q)) + 0.02, y1 = 1.05;
   body.c = [0, (low + y1) / 2, z0 * 0.2]; body.h = [p.width / 2 - 0.03, (y1 - low) / 2, hl - 0.04]; const by = Math.max(0.24, Math.min(under?.mid ?? 0.31, belly.c[1] - belly.h[1])); belly.c = [0, by + belly.h[1], z0]; belly.h[2] = L * 0.36; if (top) { top.c[2] = z0 - L * 0.22; top.h[2] = Math.min(top.h[2], hl * 0.62); }
   b.winch.fairlead = [0, low + 0.14, hl - 0.05]; const build = stockBuild(b); if (K.diffs !== undefined) build.diffs = K.diffs;
-  const s = buildSpec(b, build); s.winch.maxLen = Math.max(s.winch.maxLen || 0, 28); SPECS.set(id, s); return s;
+  const s = buildSpec(b, build); s.winch.maxLen = Math.max(s.winch.maxLen || 0, 28); s.winch.lineSpeed *= 1.6; SPECS.set(id, s); return s;
 }
 
 /** The ground as the simulation asks for it, over the patch about you and the world's water. One for all. */
@@ -37,7 +37,7 @@ export class RigGround {
   height(x, z) { return this.patch.height(x, z); }
   id(x, z) {
     const o = this.patch.kind(x, z, this.o); if (!o) return SURFACE.DIRT;
-    if (o.free < 0.05) { const s = this.world.soilAt(x, z); return s < 0.3 ? SURFACE.ROAD : SURFACE.DIRT; }
+    if (this.patch.stone(x, z)) return SURFACE.ROCK; if (o.free < 0.05) { const s = this.world.soilAt(x, z); return s < 0.3 ? SURFACE.ROAD : SURFACE.DIRT; }
     if (Patch.mud(o.damp, this.wet) > 0.5) return SURFACE.MUD; if (o.rock > 0.5) return SURFACE.ROCK; if (o.sand > 0.5) return SURFACE.SAND; return o.grass > 0.5 ? SURFACE.GRASS : SURFACE.DIRT;
   }
   surfaceAt(x, z) { return this.S[this.id(x, z)]; }

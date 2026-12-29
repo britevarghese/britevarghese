@@ -2,21 +2,23 @@
 // drive). KeralaWorld has it as `wild`: whoever asks the world for the ground's height gets it with the humps and the ruts.
 import { Patch } from './Patch.js';
 import { WildView } from './WildView.js';
+import { Deck } from './Deck.js';
+import { Flora } from './Flora.js';
 
 export class Wild {
-  constructor(game, world) { this.game = game; this.world = world; this.patch = new Patch(world); this.off = false; this.mod = null; this.ground = null; this.rigs = new Map(); world.wild = this; this._at = []; }
+  constructor(game, world) { this.game = game; this.world = world; this.patch = new Patch(world); this.off = false; this.mod = null; this.ground = null; this.rigs = new Map(); world.wild = this; this._at = []; this.deck = new Deck(game, this); }
   /** Is the ground's own lie at (x, z) worked out yet (or never to be: too far off)? */
   knows(x, z) { if (this.off) return true; const f = this.game.focusState; return Math.max(Math.abs(x - f.x), Math.abs(z - f.z)) > 100 || this.patch.farC > Math.max(Math.abs(x - f.x), Math.abs(z - f.z)) + 2; }
   /** The ground at (x, z), h what it'd be without the humps and the ruts of open country. */
   over(x, z, h) { return this.off ? h : this.patch.over(x, z, h); }
   /** Once a picture: the ground kept worked out round whoever's played. */
   update(dt) {
-    const G = this.game, f = G.focusState; if (!f || this.off || !this.world.tileAt(f.x, f.z)?.ready) return; const P = this.patch, wet = this.world.wet || 0;
+    const G = this.game, f = G.focusState; this.deck.update(dt, G.state.mode === 'drive' && !G.story?.cinema?.active); if (!f || this.off || !this.world.tileAt(f.x, f.z)?.ready) return; const P = this.patch, wet = this.world.wet || 0;
     P.wet = wet; P.update(f.x, f.z, f.y, P.ready ? 1.2 : 5); this.ground?.tick(wet);
     // (soft mud runs back into its ruts, but not under a car)
     if (this.ground && P.ruts.fresh.size) { const L = this._at; L.length = 0; L.push(f); this.ground.settle(Math.min(dt, 0.1), L); }
     if (!this.view) { const Q = G.preset; this.view = new WildView(G.scene, this.world.M, P, { low: (Q?.textureSize || 0) <= 256 }); this.viewOf = Q; }
-    this.view.update(dt, f, P);
+    this.view.update(dt, f, P); if (!this.flora) { const r = G.preset?.grass?.r || 0; this.flora = new Flora(G.scene, P, this.view, { low: r <= 15, high: r >= 30 }); } this.flora.update(dt, f, G.camera, G.onFoot?.active ? null : G.player);
     const v = G.player; if (v?.physics.rigId && !this.mod && !this._load) this._load = import('./Rig.js').then((m) => { this.mod = m; this.ground = new m.RigGround(this.world, P); this.ground.tick(wet); }).catch((e) => console.error('[Wild] ' + e.message));
   }
   /** The simulation of car V (VehiclePhysics), if it has one and it's here yet. */

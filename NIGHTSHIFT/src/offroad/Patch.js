@@ -6,6 +6,7 @@
 // (WildView.js) is what is driven on (Rig.js). No drawing in here: it runs in Node too.
 import { C, TILE } from '../kerala/Classes.js';
 import { DeformGrid } from './phys/Deform.js';
+import { rocksOf, topOf, SQ } from './Rocks.js';
 
 export const FINE = 0.25, NF = 256, COARSE = 1, NC = 256;   // m a cell, cells a side
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, wrap = (i, n) => ((i % n) + n) % n;
@@ -48,7 +49,7 @@ export class Patch {
     this.CT = new Float32Array(NC * NC * 4); this.CK = new Uint8Array(NC * NC * 4); this.CX = new Uint8Array(NC * NC * 4); this.CS = new Uint8Array(NC * NC); this.CD = new Float32Array(NC * NC);   // (CS: 0 not known, 1 known; CD: how far off the middle of an earth track, + to its left)
     this.FT = new Float32Array(NF * NF * 4); this.FS = new Uint8Array(NF * NF);   // the fine one: what's drawn, how deep the rut in it, what a tyre stands on, -
     this.rowsC = new Uint8Array(NC); this.rowsF = new Uint8Array(NF);   // (rows changed since they were last drawn)
-    this.ruts = new DeformGrid(); this.wet = 0; this.todoC = []; this.todoF = []; this.ready = false; this.farC = 0; this.farF = 0;   // (how far round you each is known)
+    this.ruts = new DeformGrid(); this.wet = 0; this.todoC = []; this.todoF = []; this.stones = new Map(); this.ready = false; this.farC = 0; this.farF = 0;   // (how far round you each is known)
   }
 
   // ---- what a place is
@@ -112,13 +113,26 @@ export class Patch {
     const N = NF, W = this.world; let all = true;
     for (let k = Math.max(q * 16, this.k0); k < Math.min((q + 1) * 16, this.k0 + N); k++) for (let i = Math.max(p * 16, this.i0); i < Math.min((p + 1) * 16, this.i0 + N); i++) {
       const s = wrap(k, N) * N + wrap(i, N); if (this.FS[s]) continue; const x = i * FINE, z = k * FINE, t = W.tileAt(x, z); if (!t?.ready || !this._rough(x, z)) { all = false; continue; }
-      const R = this._R, h = relief(x, z, R[0], R[1]) + worn(R[3], x, z, R[2]), bare = R[2] > 0 || R[4] < 0.5 ? W.bareHeight(x, z, this.y) : 0; let b = t.heightAt(-x - t.E0, z - t.N0); if (R[2] > 0 && Math.abs(bare - b) < 1.5) b += (bare - 0.04 - b) * R[2]; const T4 = this.FT; T4[s * 4] = b + h; T4[s * 4 + 1] = this.ruts.chunks.size ? this.ruts.get(x, z) : 0; T4[s * 4 + 2] = R[4] > 0.36 ? b + h : W.bareHeight(x, z, this.y) + h;   /* (what's drawn there, where it's this that's drawn: Hole.js) */ this.FS[s] = 1; this.rowsF[wrap(k, N)] = 1;
+      const y = this.lay(x, z), R = this._R, free = R[4], own = R[5], top = this._rock(x, z); if (top === null) { all = false; continue; } const T4 = this.FT; T4[s * 4] = y; T4[s * 4 + 1] = this.ruts.chunks.size ? this.ruts.get(x, z) : 0;
+      T4[s * 4 + 2] = free > 0.36 ? y : W.bareHeight(x, z, this.y) + own;   /* (what's drawn there, where it's this that's drawn: Hole.js) */ T4[s * 4 + 3] = 0; if (top > T4[s * 4 + 2]) { T4[s * 4 + 2] = top; T4[s * 4 + 3] = 1; } this.FS[s] = 1; this.rowsF[wrap(k, N)] = 1;
     }
     return all;
   }
+  /** The ground at (x, z) as it's drawn, before anything pressed it or lay on it; null: not known yet. (_R[5]: its relief alone) */
+  lay(x, z) {
+    const t = this.world.tileAt(x, z); if (!t?.ready || !this._rough(x, z)) return null; const R = this._R, h = R[5] = relief(x, z, R[0], R[1]) + worn(R[3], x, z, R[2]); let b = t.heightAt(-x - t.E0, z - t.N0); if (R[2] > 0) { const q = this.world.bareHeight(x, z, this.y); if (Math.abs(q - b) < 1.5) b += (q - 0.04 - b) * R[2]; } return b + h;
+  }
+  /** The boulders of a square (Rocks.js), the ground under each last; null: not known yet. */
+  rocks(i, k) { const q = i * 100003 + k; let L = this.stones.get(q); if (L) return L; L = rocksOf(this, i, k); if (!L) return null; for (const r of L) { const y = this.lay(r[0], r[1]); if (y === null) return null; r[8] = y; } if (this.stones.size > 1500) this.stones.clear(); this.stones.set(q, L); return L; }
+  // the top of one at (x, z); null: not known yet
+  _rock(x, z) {
+    let h = -Infinity; const a = Math.floor((x - 1.6) / SQ), b = Math.floor((x + 1.6) / SQ), c = Math.floor((z - 1.6) / SQ), d = Math.floor((z + 1.6) / SQ); for (let i = a; i <= b; i++) for (let k = c; k <= d; k++) { const L = this.rocks(i, k); if (!L) return null; for (const r of L) { const t = topOf(r, x, z, r[8]); if (t > h) h = t; } } return h;
+  }
+  /** Is it a boulder that's stood on at (x, z)? */
+  stone(x, z) { const i = Math.round(x / FINE), k = Math.round(z / FINE); return i >= this.i0 && k >= this.k0 && i < this.i0 + NF && k < this.k0 + NF && this.FT[(wrap(k, NF) * NF + wrap(i, NF)) * 4 + 3] > 0; }
   // how rough and stony it is at (x, z), out of the coarse grid; false: not known yet
   _rough(x, z) {
-    const N = NC, i = Math.floor(x), k = Math.floor(z), u = x - i, v = z - k, R = (this._R ||= [0, 0, 0, 0, 0]); if (i < this.c0 || k < this.d0 || i + 1 >= this.c0 + N || k + 1 >= this.d0 + N) return false;
+    const N = NC, i = Math.floor(x), k = Math.floor(z), u = x - i, v = z - k, R = (this._R ||= [0, 0, 0, 0, 0, 0]); if (i < this.c0 || k < this.d0 || i + 1 >= this.c0 + N || k + 1 >= this.d0 + N) return false;
     const a = wrap(i, N), b = wrap(i + 1, N), c = wrap(k, N) * N, d = wrap(k + 1, N) * N; if (!this.CS[c + a] || !this.CS[c + b] || !this.CS[d + a] || !this.CS[d + b]) return false; const A = this.CT;
     for (let q = 0; q < 2; q++) R[q] = (A[(c + a) * 4 + 2 + q] * (1 - u) + A[(c + b) * 4 + 2 + q] * u) * (1 - v) + (A[(d + a) * 4 + 2 + q] * (1 - u) + A[(d + b) * 4 + 2 + q] * u) * v;
     // (2: how much of an earth track it is, 3: how far off its middle, 4: how free)

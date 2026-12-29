@@ -805,7 +805,7 @@ export class KeralaTrees {
   }
 
   *_refillSteps(px, pz, tiles) {
-    const R = this.U.uR.value + 70, m4 = new THREE.Matrix4(), col = new THREE.Color(), n = new Array(KINDS).fill(0), nm = new Array(KINDS).fill(0);
+    const R = 140 + 160 * Math.min(1, this.density) + 70, m4 = new THREE.Matrix4(), col = new THREE.Color(), n = new Array(KINDS).fill(0), nm = new Array(KINDS).fill(0);
     const ox = Math.round(px), oz = Math.round(pz);   // (placed from here, not from the map's corner: see core/Near.js)
     const RM = this.modelR + (this.imp?.ready ? 40 : 60);   // (the real models: everything they might show before the next refill)
     // (the arrays filled, one set per mesh list: made again when the meshes are)
@@ -817,32 +817,39 @@ export class KeralaTrees {
       };
     }
     const S = this._stage;
-    let q = 0;
+    // those within reach, by how far off they are, eight metres at a time: the lists are filled from the nearest out. (In the map's order, as it was, a rubber estate
+    // or a thick wood filled them with the trees on one side, and those right beside you weren't drawn at all: one drove into trees nobody could see)
+    let q = 0, many = 0; const RINGS = Math.ceil(R / 8) + 1, Q = (this._byRing ||= { i: new Int32Array(8192), d: [], t: new Uint8Array(8192), next: new Int32Array(8192), head: new Int32Array(64) }), T = Q.d; T.length = 0; if (Q.head.length < RINGS) Q.head = new Int32Array(RINGS); Q.head.fill(-1);
     for (const t of tiles.values()) {
       const d = t.trees?.data;
       if (!d) continue;
       // tile-local cell range of the circle
       const e = -px - d.e0, nn = pz - d.n0;
       const c0 = Math.max(0, Math.floor((e - R) / 100)), c1 = Math.min(19, Math.floor((e + R) / 100));
-      const r0 = Math.max(0, Math.floor((nn - R) / 100)), r1 = Math.min(19, Math.floor((nn + R) / 100));
+      const r0 = Math.max(0, Math.floor((nn - R) / 100)), r1 = Math.min(19, Math.floor((nn + R) / 100)); if (c1 < c0 || r1 < r0) continue; const ti = T.push(d) - 1;
       for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
         for (const i of d.cells.get(c + r * 64) || []) {
-          if ((++q & 255) === 0) yield;
-          const x = -(d.e0 + d.P[i * 7]), z = d.n0 + d.P[i * 7 + 1];
-          if ((x - px) ** 2 + (z - pz) ** 2 > R * R) continue;
-          const k = d.P[i * 7 + 3], mesh = this.hi[k];
-          if (n[k] >= mesh.instanceMatrix.count) continue;
-          this._matrix(m4, d.P, i, x - ox, z - oz).toArray(S.m[k], n[k] * 16);
-          this._tint(col, k, d.P[i * 7 + 6]).toArray(S.c[k], n[k] * 3); n[k]++;
-          const mm = this.hiModel[k];
-          if (mm && nm[k] < mm[0].instanceMatrix.count && (x - px) ** 2 + (z - pz) ** 2 < RM * RM) {
-            this._tint(col, k, d.P[i * 7 + 6]).lerp(WHITE, 0.6);   // (the models are coloured already: only a hint of variety)
-            m4.toArray(S.mm[k], nm[k] * 16); col.toArray(S.mc[k], nm[k] * 3);
-            nm[k]++;
-          }
+          if ((++q & 511) === 0) yield;
+          const dx = -(d.e0 + d.P[i * 7]) - px, dz = d.n0 + d.P[i * 7 + 1] - pz, d2 = dx * dx + dz * dz; if (d2 > R * R) continue;
+          if (many === Q.i.length) for (const k of ['i', 't', 'next']) { const o = Q[k]; Q[k] = new o.constructor(many * 2); Q[k].set(o); }
+          const g = Math.floor(Math.sqrt(d2) / 8); Q.i[many] = i; Q.t[many] = ti; Q.next[many] = Q.head[g]; Q.head[g] = many++;
         }
       }
     }
+    let far = Infinity, farM = Infinity;   // (how far out the first one is that there was no room for: past it their pictures are shown, see below)
+    for (let g = 0; g < RINGS; g++) for (let j = Q.head[g]; j >= 0; j = Q.next[j]) {
+      if ((++q & 255) === 0) yield;
+      const d = T[Q.t[j]], i = Q.i[j], x = -(d.e0 + d.P[i * 7]), z = d.n0 + d.P[i * 7 + 1], k = d.P[i * 7 + 3], mesh = this.hi[k];
+      if (n[k] >= mesh.instanceMatrix.count) { if (k !== KIND.grass && k !== KIND.bush && g * 8 < far) far = g * 8; continue; }
+      this._matrix(m4, d.P, i, x - ox, z - oz).toArray(S.m[k], n[k] * 16);
+      this._tint(col, k, d.P[i * 7 + 6]).toArray(S.c[k], n[k] * 3); n[k]++;
+      const mm = this.hiModel[k]; if (!mm || (x - px) ** 2 + (z - pz) ** 2 >= RM * RM) continue; if (nm[k] >= mm[0].instanceMatrix.count) { if (g * 8 < farM) farM = g * 8; continue; }
+      this._tint(col, k, d.P[i * 7 + 6]).lerp(WHITE, 0.6);   // (the models are coloured already: only a hint of variety)
+      m4.toArray(S.mm[k], nm[k] * 16); col.toArray(S.mc[k], nm[k] * 3);
+      nm[k]++;
+    }
+    // (no further than there was room for, less the way one may go till they're filled in again)
+    const go = this.imp?.ready ? 32 : 48; this.U.uR.value = Math.max(30, Math.min(140 + 160 * Math.min(1, this.density), far - go)); this.U.uM.value = Math.max(this.modelR > 0 ? 10 : 0, Math.min(this.modelR, farM - go));
     // in, all at once
     this.hi.forEach((m, k) => { m.position.set(ox, 0, oz); m.instanceMatrix.array.set(S.m[k].subarray(0, n[k] * 16)); m.instanceColor.array.set(S.c[k].subarray(0, n[k] * 3)); m.count = n[k]; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; });
     this.hiModel.forEach((mm, k) => { if (!mm) return; mm.n = nm[k]; mm.ox = ox; mm.oz = oz; mm.all = S.mm[k].slice(0, nm[k] * 16); mm.col = S.mc[k].slice(0, nm[k] * 3); mm.sorted = -1; for (const m of mm) m.position.set(ox, 0, oz); });
