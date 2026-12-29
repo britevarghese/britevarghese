@@ -1,3 +1,13 @@
+## 1.18.0
+
+- **Peravoor as it really is.** The map's own people have drawn the town house by house, and the game now uses all of it. The bus stand is there, on its real place in its yard: two storeys, shops all round that you walk in to, a covered walk with benches, people waiting, KSRTC and private buses standing. So are the Taluk Hospital, the post office, the panchayat and village offices, the police station, the schools and Capital Mall, each where it stands and with its name on it.
+- **And not only Peravoor.** Bus stands (Iritty, Kelakam, Mananthavady, Kannur and many more), petrol pumps, auto stands, post offices, government offices, fire stations and libraries all over Kerala, wherever the map has them and there's room.
+- **Petrol pumps**: canopy, machines, office, a board with the prices, cars filling up. **Auto stands**: a row of autos waiting on their own strip beside the road.
+- **Shops sell what the real shop there sells**, where the map says so: a bakery is a bakery, a jeweller a jeweller. Their names are still the game's own, because shops can be robbed here.
+- **Buses keep their word.** A bus could be on the board at the stop and never come; the board and the road ask the same timetable now.
+- All from OpenStreetMap (© its contributors, ODbL). The buildings' looks are our own design, not copied from photos.
+- Still open: the buses that run to the timetable stop at the old stand by the market; those in the new one only stand there. And at the Caltex stop in Kannur the bus to Kadachira still goes by.
+
 ## 1.17.0
 
 - **Off the road, properly.** Drive a Thar, Bolero, Scorpio or G-Class off the tar and it's another kind of driving, with the physics of TRAILBREAK: each wheel works on its own over real humps, stones and rain channels, the axles twist, the body leans, and a wheel in the air spins. Low range (**4**), diff lock (**5**), tyre air (**6**).
