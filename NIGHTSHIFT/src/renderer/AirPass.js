@@ -48,7 +48,7 @@ const BEAMS = `precision highp sampler2DShadow;
 const TRACE = `
   ${COMMON}
   uniform sampler2D tDiffuse; uniform vec3 uHorS, uHorA, uTop; uniform vec2 uSunXZ; uniform float uTime, uRain; uniform vec2 uOrg;
-  vec3 skyAt(vec3 r) { float y = abs(r.y); return mix(mix(uHorA, uHorS, smoothstep(-0.6, 0.55, dot(normalize(r.xz + 1e-4), uSunXZ))), uTop, pow(smoothstep(0.0, 0.5, y), 0.8)); }
+  vec3 skyAt(vec3 r, float up) { float y = abs(r.y) + up; return mix(mix(uHorA, uHorS, smoothstep(-0.6, 0.55, dot(normalize(r.xz + 1e-4), uSunXZ))), uTop, pow(smoothstep(0.0, 0.5, y), 0.8)); }
   void main() {
     vec2 c = texelAt(vUv); float a = texture2D(tDiffuse, c).a, d = texture2D(tDepth, c).x; if (a > 0.99 || d >= 0.99999) { gl_FragColor = vec4(0.0); return; }
     bool sea = a > 0.915; float m = sea ? 1.0 : clamp((0.9 - a) * 2.0, 0.0, 1.0); if (m < 0.02) { gl_FragColor = vec4(0.0); return; }
@@ -56,7 +56,7 @@ const TRACE = `
     // how it's ruffled: water by the wind, a wet road by the grain of the stone, both by the drops
     float e = max(0.02, dist * 0.004), k = sea ? 0.055 : mix(0.05, 0.004, m); vec2 q = g * (sea ? 1.7 : 23.0) + uTime * (sea ? 0.35 : 0.0);
     n.xz += (vec2(vn(q + vec2(e, 0.0)) - vn(q - vec2(e, 0.0)), vn(q + vec2(0.0, e)) - vn(q - vec2(0.0, e))) / (2.0 * e)) * k * (sea ? 0.6 : 0.25) / (1.0 + dist * 0.03); n.xz += (vec2(h2(gl_FragCoord.xy + 3.1), h2(gl_FragCoord.xy + 9.7)) - 0.5) * (sea ? 0.012 : mix(0.05, 0.004, m));
-    vec3 N = uToView * normalize(n), R = reflect(V, N); vec3 Rw = uToWorld * R; float nv = clamp(-dot(V, N), 0.0, 1.0), F = 0.02 + 0.98 * pow(1.0 - nv, 5.0);
+    vec3 N = uToView * normalize(n), R = reflect(V, N); vec3 Rw = uToWorld * R; float nv = clamp(-dot(V, N), 0.0, 1.0), F = sea ? 0.02 + 0.85 * pow(1.0 - max(nv, 0.09), 5.0) : 0.02 + 0.98 * pow(1.0 - nv, 5.0);   // (water: as much as its own material mirrors of the sky, KeralaWorld waterMaterial; more was taken off than was there, and a shore before a bright sky mirrored black)
     float t = 0.0, st = 0.12 + dist * 0.012, hit = 0.0; vec2 uv = vUv; vec3 q0 = P + N * (0.02 + dist * 0.002);
     for (int i = 0; i < 30; i++) {
       t += st; vec3 p = q0 + R * t; if (p.z > -0.2) break; vec4 cl = uProj * vec4(p, 1.0); uv = cl.xy / cl.w * 0.5 + 0.5; if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) break;
@@ -65,7 +65,7 @@ const TRACE = `
       st *= 1.17;
     }
     if (hit > 0.0) { vec2 ed = smoothstep(vec2(0.0), vec2(0.07), uv) * smoothstep(vec2(0.0), vec2(0.07), 1.0 - uv); hit = ed.x * ed.y; }
-    vec3 col = hit > 0.0 ? min(texture2D(tDiffuse, uv).rgb, vec3(9.0)) - skyAt(Rw) : vec3(0.0);
+    vec3 col = hit > 0.0 ? min(texture2D(tDiffuse, uv).rgb, vec3(9.0)) - skyAt(Rw, sea ? 0.06 : 0.0) : vec3(0.0);
     gl_FragColor = vec4(col * F * m * hit, hit);
   }`;
 
@@ -77,7 +77,7 @@ const SMOOTH = `
 
 const LAY = `
   uniform sampler2D tDiffuse, tBeams, tMirror; uniform float uB, uM; varying vec2 vUv;
-  void main() { vec4 c = texture2D(tDiffuse, vUv); if (uM > 0.0 && c.a < 0.99) c.rgb = max(c.rgb + texture2D(tMirror, vUv).rgb * uM, 0.0); if (uB > 0.0) c.rgb += texture2D(tBeams, vUv).rgb; gl_FragColor = c; }`;
+  void main() { vec4 c = texture2D(tDiffuse, vUv); if (uM > 0.0 && c.a < 0.99) c.rgb = max(c.rgb + texture2D(tMirror, vUv).rgb * uM, c.rgb * 0.3); if (uB > 0.0) c.rgb += texture2D(tBeams, vUv).rgb; gl_FragColor = c; }`;
 
 const mk = (frag, uniforms) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: frag, uniforms, depthTest: false, depthWrite: false, toneMapped: false });
 export class AirPass extends Pass {

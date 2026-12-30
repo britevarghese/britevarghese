@@ -22,6 +22,8 @@ import { TileLights } from '../places/Lights.js';
 import { TileSights } from '../places/Sights.js';
 import { TileParks } from '../places/Parks.js';
 import { depots } from '../places/Depot.js';
+import { mergeSteps } from '../places/Steps.js';
+export { mergeSteps };
 import { TileForts, levelForts } from '../places/Fort.js';
 import { steelRoads, trusses } from '../places/Truss.js';
 import { prepareSites, levelSites } from '../places/Akkare.js';
@@ -267,37 +269,9 @@ export function faceUp(g) {
   g.index.needsUpdate = true;
   return g;
 }
+
 // vertex normals as three's computeVertexNormals makes them (each face's (C - B) x (A - B) added to its corners, then
 // normalised), in typed arrays: three's goes through accessor calls per corner, a tile's slowest part of a few steps
-// mergeGeometries in steps: the parts copied into the merged arrays a few at a time, a pause between when the build's
-// slice of the frame is up (`due`). One merge of ~40k vertices of a tile's walls took up to an eighth of a second.
-// Interleaved or mixed parts: the library's own merge, at once
-export function* mergeSteps(geos, due) {
-  if (!geos.length) return null;
-  const names = Object.keys(geos[0].attributes), indexed = !!geos[0].index;
-  for (const g of geos) {
-    if (!!g.index !== indexed || Object.keys(g.attributes).length !== names.length) return mergeGeometries(geos);
-    for (const n of names) { const a = g.attributes[n], a0 = geos[0].attributes[n]; if (!a || a.isInterleavedBufferAttribute || a.itemSize !== a0.itemSize || a.array.constructor !== a0.array.constructor || a.normalized !== a0.normalized) return mergeGeometries(geos); }
-  }
-  let nv = 0, ni = 0;
-  for (const g of geos) { nv += g.attributes.position.count; if (indexed) ni += g.index.count; }
-  const arrs = {};
-  for (const n of names) { const a = geos[0].attributes[n]; arrs[n] = new a.array.constructor(nv * a.itemSize); }
-  const idx = indexed ? (nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni)) : null;
-  let vo = 0, io = 0;
-  for (let k = 0; k < geos.length; k++) {
-    const g = geos[k], c = g.attributes.position.count;
-    for (const n of names) { const a = g.attributes[n]; arrs[n].set(a.array.length === c * a.itemSize ? a.array : a.array.subarray(0, c * a.itemSize), vo * a.itemSize); }
-    if (indexed) { const I = g.index.array, m = g.index.count; for (let i = 0; i < m; i++) idx[io + i] = I[i] + vo; io += m; }
-    vo += c;
-    if ((k & 7) === 7 && due()) yield 'merge+';
-  }
-  const out = new THREE.BufferGeometry();
-  for (const n of names) { const a = geos[0].attributes[n]; out.setAttribute(n, new THREE.BufferAttribute(arrs[n], a.itemSize, a.normalized)); }
-  if (idx) out.setIndex(new THREE.BufferAttribute(idx, 1));
-  return out;
-}
-
 export function fastNormals(g) {
   const P = g.attributes.position.array, I = g.index ? g.index.array : null, n = I ? I.length : P.length / 3, N = new Float32Array(P.length);
   for (let t = 0; t + 2 < n; t += 3) {
@@ -4367,7 +4341,7 @@ export class KeralaTile {
     if (roofsFlat.length) { if (this._due()) { yield 'tile:bmerge+'; this._ys = performance.now(); } const g = yield* mergeSteps(strip(roofsFlat), due); if (g) out.push(new THREE.Mesh(g, M.klRoofFlat)); }
     if (tanks.length) { if (this._due()) { yield 'tile:bmerge+'; this._ys = performance.now(); } const g = yield* mergeSteps(tanks, due); if (g) out.push(new THREE.Mesh(g, M.klTank)); }
     if (this.sta?.pumps.length) this.sta.raisePumps(bulbs, pre, hidden);
-    if (this.sta && this.prk.sites.length) { yield 'tile:depots'; depots(this.sta, this.prk.sites, pre, hidden, standWords); }   // (the towns' large bus stands: places/Depot.js)
+    if (this.sta && this.prk.sites.length) { yield 'tile:depots'; yield* depots(this.sta, this.prk.sites, pre, hidden, standWords, () => { if (!this._due()) return false; this._ys = performance.now(); return true; }); }   // (the towns' large bus stands: places/Depot.js)
     if (M.worship) out.push(...trusses(this, M.worship.paint, opts.shadows));   // (steel bridges: places/Truss.js)
     if (M.worship && this.lig.all.length) out.push(...this.lig.build(M.worship.paint, opts.shadows)); if (M.worship && this.sig.all.length) out.push(...this.sig.build(M.worship.paint, opts.shadows)); if (M.worship && this.frt.all.length) { yield 'tile:fort'; out.push(...this.frt.build(M.worship.paint, opts.shadows, M.klKerb)); }
     if (M.worship) { yield 'tile:parks'; out.push(...(yield* this.prk.build(M.worship.paint, opts.shadows, bulbs, () => { if (!this._due()) return false; this._ys = performance.now(); return true; }))); }   // (places/Parks.js)
@@ -4379,7 +4353,7 @@ export class KeralaTile {
       const pts = new THREE.Points(g, M.klFestive); pts.name = 'festive'; pts.renderOrder = 2; out.push(pts);
     }
     if (this.wor) { yield 'tile:worship+'; out.push(...this.wor.build(M.worship, opts.shadows)); }
-    if (this.sta?.all.length || this.sta?.signs.length) { yield 'tile:stands'; out.push(...this.sta.build({ paint: M.worship.paint, yard: M.klYard }, opts.shadows)); }
+    if (this.sta?.all.length || this.sta?.signs.length) { yield 'tile:stands'; out.push(...(yield* this.sta.build({ paint: M.worship.paint, yard: M.klYard }, opts.shadows, () => { if (!this._due()) return false; this._ys = performance.now(); return true; }))); }
     yield 'tile:bdetail';
     if (opts.details ?? opts.ledges) out.push(...(yield* this._detailMeshes(D, M, opts)));
     return out;

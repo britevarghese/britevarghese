@@ -16,8 +16,8 @@ export const payyambalam = {
     q.walk = [{ p: [[g.x + g.nx * 5, g.z + g.nz * 5], [g.x - g.nx * 4, g.z - g.nz * 4], [100746.4, 208706], [100747.7, 208722.3], [100740.9, 208747], [100744.1, 208764.1], [100785.5, 208781.8], [100798.5, 208781.9]], w: 2.6 }, { p: [[100747, 208726], [100768, 208729], [100797, 208728], [100806, 208742], [100800, 208764], [100786, 208781]], w: 1.8 }, { p: [[100743.5, 208762], [100716, 208770], [100697, 208752], [100697, 208718], [100716, 208702], [100745.5, 208700]], w: 1.8 }];
     q.taken.push([...q.mid.slice(0, 2), 4.6], [...q.statue, 5], [g.x, g.z, 3.4], [g.x + g.nx * 5, g.z + g.nz * 5, 5]); if (q.play) q.taken.push([q.play[0], q.play[1], 8.6]);
   },
-  build(T, q, K, bulbs) {
-    T.fence(K, q, 0, [[q.gate.x, q.gate.z, 3.2], [100799, 208781.8, 3], [100791, 208783, 2.6]]); for (const W of q.walk) { T.strip(K, W.p, W.w, q.look); T.line(K, q, W, bulbs, 13); } T.gate(K, q, ['പയ്യാമ്പലം ബീച്ച് പാർക്ക്', 'PAYYAMBALAM BEACH PARK'], 5); T.middle(K, q, bulbs); this.mother(T, K, q.statue); this.graves(T, K, bulbs); this.post(T, K);
+  *build(T, q, K, bulbs, due) {
+    yield* T.fence(K, q, 0, [[q.gate.x, q.gate.z, 3.2], [100799, 208781.8, 3], [100791, 208783, 2.6]], due); for (const W of q.walk) { T.strip(K, W.p, W.w, q.look); yield* T.line(K, q, W, bulbs, 13, due); } T.gate(K, q, ['പയ്യാമ്പലം ബീച്ച് പാർക്ക്', 'PAYYAMBALAM BEACH PARK'], 5); T.middle(K, q, bulbs); if (due()) yield 'tile:parks+'; this.mother(T, K, q.statue); if (due()) yield 'tile:parks+'; this.graves(T, K, bulbs); if (due()) yield 'tile:parks+'; this.post(T, K);
   },
   // a mother with her child on her knees, rounded and plain, in concrete, five metres high on a low mound
   mother(T, K, [x, z]) {
@@ -51,8 +51,9 @@ export const seaWalk = {
   /** its floors, and where it is (for trees): before anything stands */
   plan(T) { const t = T.t; T.deck = []; for (let i = 1; i < WAY.length; i++) { const [ax, az, ay] = WAY[i - 1], [bx, bz, by] = WAY[i], x = (ax + bx) / 2, z = (az + bz) / 2, l = hyp(bx - ax, bz - az); if (Math.min(az, bz) > (t.tz + 1) * TILE + 1 || Math.max(az, bz) < t.tz * TILE - 1) continue; const fx = (bx - ax) / l, fz = (bz - az) / l; /* (one over the edge of the tile: built by the one its middle is in, a floor in both) */ if (Math.floor(z / TILE) === t.tz) T.deck.push({ x, z, l, fx, fz, y0: ay, y1: by, i }); T.fl.push({ x, z, hl: l / 2 + 0.25, hw: 1.9, fx, fz, y0: ay, y1: by }); } },
   near(T, x, z, m) { return !!T.deck?.some((d) => { const dx = x - d.x, dz = z - d.z; return Math.abs(dx * d.fx + dz * d.fz) < d.l / 2 + 0.5 && Math.abs(dx * d.fz - dz * d.fx) < 2.6 + m; }); },
-  build(T, K, bulbs) {
+  *build(T, K, due) {
     const t = T.t, q = { sits: (T.deckSits = []) }; for (const d of T.deck) {
+      if (due()) yield 'tile:parks+';
       const X = d.x + t.E0, Z = d.z - t.N0, yaw = Math.atan2(d.fx, d.fz), r = [d.fz, -d.fx], sea = r[0] > 0 ? 1 : -1, y = (d.y0 + d.y1) / 2, tilt = -Math.atan2(d.y1 - d.y0, d.l), slab = (w, h, a, up, hex) => { const g = new THREE.BoxGeometry(w, h, d.l + 0.12).rotateX(tilt).rotateY(yaw); K.put(g.translate(X + r[0] * a, y + up, Z + r[1] * a), hex); }, at = (s, a, h) => [X + d.fx * s + r[0] * a, y + (d.y1 - d.y0) * s / d.l + h, Z + d.fz * s + r[1] * a];
       let lo = 1e9; for (const s of [-0.5, 0, 0.5]) for (const a of [-1.9, 1.9]) lo = Math.min(lo, T.g(d.x + d.fx * s * d.l + r[0] * a, d.z + d.fz * s * d.l + r[1] * a)); const deep = Math.max(0.5, y - lo + 0.6); slab(3.8, 0.12, 0, -0.06, d.i % 2 ? 0xb06a50 : 0xb9a48c); slab(3.7, deep, 0, -0.12 - deep / 2, 0x9a5a40); for (const s of [-1, 1]) slab(0.24, 0.3, s * 1.9, 0.02, CREAM);
       // to seaward a railing; to the land a low edge one can step over where the ground is near
