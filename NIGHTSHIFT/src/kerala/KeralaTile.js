@@ -4701,6 +4701,6 @@ export class KeralaTile {
     this.cls = null; this.visCanvas = null; this.trees = null; this._rg = null; this._rd = null; this._overC = null; this._deckC = null; this._kinC = null; this._bg = null; this.bumps = [];
     // (and nothing big stays with it: somebody's home knows its house, the house its porch, the porch this tile, and with it every wall and roof of the four square kilometres stayed in memory: 450 MB after a round of three towns)
     this.group?.clear(); this.group = null; for (const k of ['near', 'plans', '_porch', '_pv', '_hPre', 'h0', '_endsBy', '_cnG', '_rsOn', '_gr', '_wpolys', '_moved', '_bx', 'data', 'terrain', 'lampPoolOf', '_edgeShared']) this[k] = null;
-    for (const k of ['villas', 'gateways', 'gates', 'parkedCars', 'lampHeads', 'scooterSpots', 'scooterMeshes', 'teaShops', 'entrances', 'landmarks', 'busStops', 'crossings', 'names', 'poi']) if (this[k]) this[k] = []; this.gone = true;
+    for (const k of ['villas', 'gateways', 'gates', 'parkedCars', 'lampHeads', 'scooterSpots', 'scooterMeshes', 'teaShops', 'entrances', 'landmarks', 'busStops', 'crossings', 'names', 'poi', 'roads', 'lampList', 'lanes']) if (this[k]) this[k] = []; for (const k of ['_vw', '_valley', '_sg', '_cn', '_med', '_medG', '_isl', 'sells']) this[k] = null; this.gone = true;   /* (the roads: 5 MB a tile of what's drawn and driven on, with everybody whose home was there) */
   }
 }
