@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { Kit, together } from './Worship.js';
 import { bar } from './Lanes.js';
-const hyp = (a, b) => Math.sqrt(a * a + b * b), PI = Math.PI, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), STEEL = 0x8d9296, ROOF = [0x2f6f9a, 0x3f7f5a, 0x9a4a34, 0x5f7f92], SLAB = 0xb9b3a4;
+const hyp = (a, b) => Math.sqrt(a * a + b * b), PI = Math.PI, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), STEEL = 0x8d9296, ROOF = [0x2f6f9a, 0x3f7f5a, 0x9a4a34, 0x5f7f92];
 const inside = (R, x, z) => { let c = false; for (let i = 0, j = R.length - 1; i < R.length; j = i++) { const [a, b] = R[i], [d, e] = R[j]; if ((b > z) !== (e > z) && x < (d - a) * (z - b) / (e - b) + a) c = !c; } return c; };
 
 // the site's own tar: as BusStand.js makes a stand's (_yard), but on the site's outline, and a slice at a time: it's a hectare and more

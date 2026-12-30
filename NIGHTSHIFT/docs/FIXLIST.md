@@ -1728,6 +1728,25 @@ Asked for: the physics and the nature of an off-road game (Over the Hill was nam
 - [ ] On slopes of 60 % a 4x4 rolls over and slides a long way, as it would. There's no warning of it but the look of the hill.
 - [ ] On the WebGPU renderer (not the default) the country is as it was: its ground is drawn by WebGL's shaders.
 
+## 1.22: Kannur town and Payyambalam
+Asked for: "go on with Kannur town and Payyambalam beach". Outlines, paths and names from OpenStreetMap; what the places are from Kerala Tourism, DTPC Kannur and Wikipedia. The looks are our own drawing.
+- [x] `tools/kerala/build_parks.py` reads Kerala's parks (883), beaches (173), large bus stands (221) and statues into `parks.json` (240 KB). Religious statues are left out: they stand with their temple or church.
+- [x] Parks (`src/places/Parks.js`): a fence or hedge, a gate with the name, the map's own paths paved, benches, lamps lit at night, flower beds, a fountain or a shelter in the middle, a children's corner. They were empty meadow, or had invented
+  houses on them.
+- [x] Beaches: sand from the water to where the map has the beach begin, carts, a lifeguard's chair, a warning board, boats drawn up. People come by the hour (`src/places/Leisure.js`): most before sunset, sitting in the sand,
+  strolling, sellers at their carts.
+- [x] Payyambalam (`src/places/Payyambalam.js`): the beach park, the mother and child by the water, the memorial ground, the police aid post, the raised sea pathway from the lighthouse. The memorials are plain stones and plain figures.
+- [x] Large bus stands (`src/places/Depot.js`): Kannur's old one, the KSRTC's, Thavakkara and the HQ stand had a name on a plain building and nothing else. The whole site is tarred now, with platforms under a steel roof, benches,
+  the name along the edge, bays with buses nose in, people waiting. The same wherever the map has a large site.
+- [x] The statue at Kannur's AKG junction, and others the map has: plain figures on a plinth, no portraits.
+- [x] **Black patches in the sea** before a low sun, on Medium and up: the reflection pass took off more sky than the water had put there (`src/renderer/AirPass.js`). An old fault.
+- [x] The close-by ground's sand was grey beside the beach's own: measured over the same spot and matched (`src/offroad/WildView.js`).
+- [x] Built a slice at a time: a big park's fence took 332 ms in one go at first, 17 now; a big stand's yard 67, now 39 (here, with a second browser running).
+- [x] `tools/dev/parks.mjs`: gates and paths free to walk, nothing solid on a road, the sea pathway's floor without a gap or a step, buses' bays and waiting places clear, who's there of an evening. Kannur and parks picked at random over Kerala.
+- [x] **"fix this support issue"** (the NVIDIA App: "Program doesn't support optimization"): that list is NVIDIA's own and a game can't put itself on it; DLSS needs an RTX card. In its place Settings > Graphics has **Optimize for this
+  PC**: the levels tried on the card one after another, the best smooth one kept. On battery it says that the laptop holds the card back. `tools/dev/optimize.mjs`.
+- [ ] Timetable buses go by the road past these stands; those in the bays stand there. One can't climb the statues' plinths or swim out past the surf.
+
 ## 1.21: the people of the off-road game
 Asked for: "Also change the character used here into the characters from the offroad game". Trailbreak's people are Microsoft Rocketbox avatars (MIT) that it made somebody of their own each.
 - [x] `tools/import-folk.mjs` brings 22 of them over (12 MB): the maps of what is skin, hair and cloth made clean (undyed seams at the shoulders, belts dyed with the shirt, cuffs taken for skin, blond holes in dark hair),

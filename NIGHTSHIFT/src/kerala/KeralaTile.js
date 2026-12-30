@@ -1060,7 +1060,7 @@ export class KeralaTile {
           let e0 = Infinity, e1 = -Infinity, n0 = Infinity, n1 = -Infinity; for (const [x, z] of ring) { e0 = Math.min(e0, x); e1 = Math.max(e1, x); n0 = Math.min(n0, z); n1 = Math.max(n1, z); }
           const good = e0 > 2 && n0 > 2 && e1 < TILE - 2 && n1 < TILE - 2 && free(e0, n0, e1, n1) && !isl.some((I) => hyp(c[0] - I.ce, c[1] - I.cn) < I.rin + 6)
             && [...ring, c].every(([x, z]) => OK.has(lu(x, z)) && !this.onRoad(x, z, 1.2))
-            && !this.onRoad(c[0] - ne * dep * 0.25, c[1] - nn * dep * 0.25, 1.2);
+            && !this.onRoad(c[0] - ne * dep * 0.25, c[1] - nn * dep * 0.25, 1.2) && !this.prk?.onSeaWalk(c[0], c[1], Math.max(w, dep) / 2 + 2.6);
           if (good) {
             mark(e0, n0, e1, n1, town ? 0.3 : 2.5);
             const H = town ? 6.2 + Math.floor(rnd() * 3) * 3.1 : rnd() < 0.55 ? 3.6 : 6.4;
