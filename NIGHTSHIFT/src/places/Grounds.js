@@ -4,7 +4,10 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 export const KIND = ['stadium', 'football', 'cricket', 'volleyball', 'badminton', 'basketball', 'tennis', 'playground', 'pool', 'open'];
 const TILE = 2000, hyp = (a, b) => Math.sqrt(a * a + b * b), clamp = (v, a, b) => (v < a ? a : v > b ? b : v), PI = Math.PI, _c = new THREE.Color(); let DATA = null;
-export async function loadGrounds(url) { const J = await (await fetch(url)).json(); DATA = new Map(); for (const k in J.t) DATA.set(k, J.t[k].map(([kind, x, z, yaw, hl, hw, name, ex, y]) => ({ kind, x, z, yaw, hl, hw, name, y, o: ex?.o || null, p: ex?.p || null, fx: Math.sin(yaw), fz: Math.cos(yaw), key: `g${Math.round(x)}:${Math.round(z)}` }))); return DATA; }
+/** more of them, in the file's own form (the children's corners of the parks: Parks.js) */
+export function addGrounds(L) { for (const e of L) { const k = `${Math.floor(-e[1] / TILE)},${Math.floor(e[2] / TILE)}`; if (!DATA.has(k)) DATA.set(k, []); DATA.get(k).push(made(e)); } }
+const made = ([kind, x, z, yaw, hl, hw, name, ex, y]) => ({ kind, x, z, yaw, hl, hw, name, y, o: ex?.o || null, p: ex?.p || null, fx: Math.sin(yaw), fz: Math.cos(yaw), key: `g${Math.round(x)}:${Math.round(z)}` });
+export async function loadGrounds(url) { const J = await (await fetch(url)).json(); DATA = new Map(); for (const k in J.t) DATA.set(k, J.t[k].map(made)); return DATA; }
 /** those of a tile and of its neighbours that reach into it */
 export function groundsOf(tx, tz, m = 0) { const L = []; if (DATA) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const g of DATA.get(`${tx + a},${tz + b}`) || []) { const r = hyp(g.hl, g.hw) + m, e = -g.x - tx * TILE, n = g.z - tz * TILE; if (e > -r && n > -r && e < TILE + r && n < TILE + r) L.push(g); } return L; }
 const off = (g, x, z) => { const dx = x - g.x, dz = z - g.z, a = Math.abs(dx * g.fx + dz * g.fz) - g.hl, b = Math.abs(dx * g.fz - dz * g.fx) - g.hw; return a > 0 && b > 0 ? hyp(a, b) : Math.max(a, b); };
