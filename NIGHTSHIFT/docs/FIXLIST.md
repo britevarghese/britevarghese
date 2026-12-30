@@ -1728,6 +1728,25 @@ Asked for: the physics and the nature of an off-road game (Over the Hill was nam
 - [ ] On slopes of 60 % a 4x4 rolls over and slides a long way, as it would. There's no warning of it but the look of the hill.
 - [ ] On the WebGPU renderer (not the default) the country is as it was: its ground is drawn by WebGL's shaders.
 
+## 1.19: Kelakam, Kottiyoor, Iritty
+Asked for: "Do next one by one ... kottiyoor, kelakam", then on by itself. Places from OpenStreetMap; what they are from Wikipedia, Kerala Tourism, the Kerala Police's page and newspapers. No Street View, no photos from Google's map.
+- [x] Footpaths, footbridges, arches and wayside crosses where the map has them (`src/places/Lanes.js`; `build_places.py` reads them for all of Kerala). A suspension bridge over the Bavali, arches to both temples at Kottiyoor.
+- [x] Akkare Kottiyoor (`src/places/Akkare.js`): no temple stands there, only two stone platforms in the water of the Thiruvanchira, thatched huts and forest. It's open only during the Vysakha Mahotsavam: the gate is
+  shut, a notice says so, and what's holy isn't shown. Ikkare Kottiyoor is the permanent one, with people praying at its hours.
+- [x] Rivers in the country have earth banks and boulders, not canal walls, and inland water is green-brown, not turquoise.
+- [x] Churches, temples and mosques on hillsides turn their front to the lane that leads to them. Halls have a stage and rows of chairs.
+- [x] Iritty's old steel bridge of 1933 (`src/places/Truss.js`), six spans on five piers, one drives through it, beside the new one.
+- [x] **Wide rivers in the hills had no water** (`src/kerala/Valley.js`): one sheet at the height of the lowest bank lay under the ground nearly everywhere, and what one saw was the ground, painted blue, uphill and down.
+  5,293 stretches of river in 2,682 tiles have water now that follows the valley, level from bank to bank, in a bed of its own. Checked with `roadsweep.mjs` on 359 of those tiles, 13,906 km of lanes: no road under water,
+  no more steps than before but one of 23 cm. (The sweep still measured the old sheet at first, and found 13 places that weren't there; it knows the new one now.)
+- [x] **Shops where the map has shops.** A house the map calls a home was never one, though two in three of the shops on Iritty's main street are in such houses; and 28,700 of Kerala's 76,070 mapped shops stand
+  where nobody has drawn a house. The first have shopfronts now, for the others a row is put up by the road.
+- [x] Shops at the height of the street they front: a lane behind up the hill counted too, and the row stood up to 2.8 m over the footpath. Over 1.2 m: 134 before, 78 now, of 829 in eight town tiles. What's left are steep streets.
+- [x] Where two main roads run together at a flat angle their edge lines crossed in the middle of the tarmac.
+- [x] A school's or hospital's porch stood on a drive that runs past the wall; it goes to another wall where there is one.
+- [x] Since a bus hit the old bridge at Iritty in October 2025 only small vehicles may use it: buses and lorries take the new one here too.
+- [ ] For those it's one way there now; in the game they still go both ways.
+
 ## 1.18: Peravoor, and every town, as the map has them
 Asked for: research each place and make it as it really is, "Start with Peravoor". Google's Street View and the photos on Google's map may not be used for that (their terms), so all of it comes from
 OpenStreetMap, whose people have mapped Peravoor house by house, and from what's generally known of the town.

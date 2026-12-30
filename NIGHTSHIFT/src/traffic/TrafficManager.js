@@ -1059,7 +1059,7 @@ export class TrafficManager {
     const d0 = D ? hyp(path.pts[path.pts.length - 1][0] - D.x, path.pts[path.pts.length - 1][1] - D.z) : 0;
     let total = 0;
     // (a bus or a lorry keeps to the roads it fits: not into a village street when there's another way)
-    const fits = (o) => { const L = o.to || o; return !c?.spec?.bigRoads || (L.edge?.cls ?? 0) <= 4; };
+    const fits = (o) => { const L = o.to || o; return !c?.spec?.bigRoads || ((L.edge?.cls ?? 0) <= 4 && !L.edge?.light); };   /* (nor over an old steel bridge that's closed to them) */
     const anyFits = opts.some(fits);
     const w = opts.map((o) => {
       let x = o.turn === 'straight' ? 3 : o.turn === 'uturn' ? 0.05 : 1;

@@ -14,13 +14,20 @@ const STEEL = 0x8d9296, SLAB = 0x9d978a, STONE = 0x8f897c;
 /** Is (e, n) within m of one of these lines, before they're anything but lines? */
 export const laneNear = (lines, e, n, m) => lines.some((l) => l.p.some(([a, b], i) => { if (!i) return false; const [c, d] = l.p[i - 1]; if (Math.min(a, c) > e + m || Math.max(a, c) < e - m || Math.min(b, d) > n + m || Math.max(b, d) < n - m) return false; const u = clamp(((e - c) * (a - c) + (n - d) * (b - d)) / ((a - c) ** 2 + (b - d) ** 2 || 1), 0, 1); return hyp(c + (a - c) * u - e, d + (b - d) * u - n) < m; }));
 
+// a footbridge the map has in pieces, one after another, is one (each was laid for itself, out to dry land at both its ends: three decks through one another)
+function joined(lines) {
+  const B = lines.filter((l) => l.f & 1 && l.p.length > 1).map((l) => ({ ...l, p: [...l.p] })), same = (a, b) => hyp(a[0] - b[0], a[1] - b[1]) < 0.8; if (B.length < 2) return lines;
+  for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) { const a = B[i].p, b = B[j].p, n = a.length - 1, m = b.length - 1; let q = null; if (same(a[n], b[0])) q = [...a, ...b.slice(1)]; else if (same(a[n], b[m])) q = [...a, ...[...b].reverse().slice(1)]; else if (same(a[0], b[m])) q = [...b, ...a.slice(1)]; else if (same(a[0], b[0])) q = [...[...b].reverse(), ...a.slice(1)]; if (q) { B[i].p = q; B[i].f |= B[j].f; B[i].name ||= B[j].name; B.splice(j, 1); j = i; } }
+  return [...lines.filter((l) => !(l.f & 1 && l.p.length > 1)), ...B];
+}
+
 export class TileLanes {
   constructor(tile, lines) { this.t = tile; this.all = []; this.K = new Kit(); this.fl = []; this.grid = new Map(); this.gates = []; this.lines = lines; }
   /** Where they go: before the garden walls go up. pre, hidden: the tile's houses */
   lay(pre, hidden) {
     const t = this.t; this.site = akkare(t, this, pre, hidden);
     if (this.site?.gate && t.sta) { const { e, n, yaw, y } = this.site.gate; for (const s of [1, -1]) { t.sta.signs.push([-e + Math.sin(yaw) * s * 0.09, y + 2.78, n + Math.cos(yaw) * s * 0.09, 4.4, 0.76, 1, null, ['വൈശാഖ മഹോത്സവകാലത്ത് മാത്രം പ്രവേശനം', 'ENTRY ONLY DURING THE VYSAKHA MAHOTSAVAM'], ['#f3ead2', '#7a1f1a', '#7a1f1a'], yaw + (s < 0 ? Math.PI : 0)]); t.sta.signs[t.sta.signs.length - 1].m = new THREE.Matrix4(); } }
-    for (const { f, name, p } of this.lines) {
+    for (const { f, name, p } of joined(this.lines)) {
       const P = []; for (let i = 0; i < p.length; i++) { if (i) { const [a, b] = p[i - 1], [c, d] = p[i], k = Math.max(1, Math.round(hyp(c - a, d - b) / 2)); for (let j = 1; j < k; j++) P.push([a + (c - a) * j / k, b + (d - b) * j / k]); } P.push(p[i]); } if (P.length < 2) continue;
       const faith = this._faith(name, P), L = { f, name, P, faith, w: faith ? 1.35 : f & 2 ? 1.05 : 0.8 }; if (f & 1 && !this._bridge(L)) continue; this.all.push(L);
       for (const [e, n] of P) { const k = Math.floor(e / G) * 1000 + Math.floor(n / G); let c = this.grid.get(k); if (!c) this.grid.set(k, (c = [])); c.push(e, n, L.w); }
@@ -39,10 +46,10 @@ export class TileLanes {
   gap(e, n) { let g = this.site ? this.site.gap(e, n) : 8; const a = Math.floor(e / G), b = Math.floor(n / G); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const c = this.grid.get((a + i) * 1000 + b + j); if (c) for (let k = 0; k < c.length; k += 3) g = Math.min(g, hyp(c[k] - e, c[k + 1] - n) - c[k + 2]); } return Math.min(8, g); }
   // over water, and over nothing else: then it's built. (Those over roads and railways, and those the map has where the game has no water, aren't)
   _bridge(L) {
-    const t = this.t, [a, b] = L.P[0], [c, d] = L.P[L.P.length - 1], l = hyp(c - a, d - b); if (l < 3 || l > 260 || Math.min(a, b, c, d) < 1 || Math.max(a, b, c, d) > 1999) return false; let wet = 0; const n = Math.ceil(l / 1.5); for (let i = 0; i <= n; i++) { const e = a + (c - a) * i / n, q = b + (d - b) * i / n; if (i > 1 && i < n - 1 && t.onRoad(e, q, 0, -1, 9)) return false; if (t.canalBedAt(e, q) > -1e8 || [C.water, C.sea].includes(t.classAt(e, q))) wet++; } if (!wet) return false;
-    const dry = (e, q, ue, un) => { for (let k = 0; k < 12; k++) { if (t.canalBedAt(e, q) <= -1e8 && t.classAt(e, q) !== C.water) break; e += ue * 0.7; q += un * 0.7; } return [e, q]; }, u = [(c - a) / l, (d - b) / l]; L.A = dry(a, b, -u[0], -u[1]); L.B = dry(c, d, u[0], u[1]); return true;
+    const t = this.t, [a, b] = L.P[0], [c, d] = L.P[L.P.length - 1], l = hyp(c - a, d - b); if (l < 3 || l > 260 || Math.min(a, b, c, d) < 1 || Math.max(a, b, c, d) > 1999) return false; if (L.P.some(([e, q]) => Math.abs((e - a) * (d - b) - (q - b) * (c - a)) / l > 2.5)) return false; /* (it goes straight across: one with a bend in it isn't built) */ let wet = 0; const n = Math.ceil(l / 1.5); for (let i = 0; i <= n; i++) { const e = a + (c - a) * i / n, q = b + (d - b) * i / n; if (i > 1 && i < n - 1 && t.onRoad(e, q, 0, -1, 9)) return false; if (t.canalBedAt(e, q) > -1e8 || [C.water, C.sea].includes(t.classAt(e, q))) wet++; } if (!wet) return false;
+    const dry = (e, q, ue, un) => { for (let k = 0; k < 12; k++) { if (t.canalBedAt(e, q) <= -1e8 && t.classAt(e, q) !== C.water) break; e += ue * 0.7; q += un * 0.7; } return [e, q]; }, u = [(c - a) / l, (d - b) / l]; L.A = dry(a, b, -u[0], -u[1]); L.B = dry(c, d, u[0], u[1]); return Math.abs(this._y(...L.A) - this._y(...L.B)) < Math.max(0.5, hyp(L.A[0] - L.B[0], L.A[1] - L.B[1]) * 0.12); /* (nor one from a high road down to a path) */
   }
-  _y(e, n) { const t = this.t; return Math.max(t.heightAt(e, n), t.onRoad(e, n, 0.3) ? t.roadSurface(e, n) : -Infinity); }
+  _y(e, n) { const t = this.t, g = t.heightAt(e, n), r = t.onRoad(e, n, 0.3) ? t.roadSurface(e, n) : -Infinity; return r > g && r < g + 2.5 ? r : g; }   // (not a road's that goes by high above)
   _span(L) {
     const t = this.t, K = this.K, [a, b] = L.A, [c, d] = L.B, l = hyp(c - a, d - b), n = Math.max(2, Math.ceil(l / 2.4)), ue = (c - a) / l, un = (d - b) / l, w = L.faith ? 1.35 : 0.95, y0 = this._y(a, b) + 0.05, y1 = this._y(c, d) + 0.05; let up = 0.012 * l;
     for (let i = 1; i < n; i++) { const u = i / n, g = t.heightAt(a + (c - a) * u, b + (d - b) * u), wet = t.canalBedAt(a + (c - a) * u, b + (d - b) * u) > -1e8; if (!wet) up = Math.max(up, Math.min(1.6, (g + 0.12 - y0 - (y1 - y0) * u) / (4 * u * (1 - u)))); }

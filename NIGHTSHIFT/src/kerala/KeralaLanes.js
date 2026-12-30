@@ -350,7 +350,7 @@ export class KeralaLaneGraph {
       const one = !!(r.flags & 1);
       const total = r.lanes || (r.cls <= 1 ? (one ? 2 : 4) : one ? 1 : 2);
       const per = one ? Math.max(1, Math.min(3, total)) : Math.max(1, Math.min(3, Math.floor(total / 2)));
-      const edge = { id: EDGE_ID++, type: { lanes: per }, cls: r.cls, name: r.name, one, hw: r.cls <= 2 && r.lanes ? Math.max(ROAD_HALF[r.cls], r.lanes * 1.75) : ROAD_HALF[r.cls] };
+      const edge = { id: EDGE_ID++, type: { lanes: per }, cls: r.cls, name: r.name, one, light: !!r.steel, hw: r.cls <= 2 && r.lanes ? Math.max(ROAD_HALF[r.cls], r.lanes * 1.75) : ROAD_HALF[r.cls] };
       // (lanes as wide as the road allows: on a narrow village road both ways share it, a car keeps off the edge)
       edge.lw = Math.min(LANE_W, one ? 2 * edge.hw / per : edge.hw / per);
       const quiet = r.cls >= 4 && along(r, P);
