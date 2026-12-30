@@ -4073,7 +4073,7 @@ export class KeralaTile {
     // a house's walls, sunshades, roof and solid box (what the rest of it needs handed on), and then its details
     const shell = (bi) => {
       const b = list[bi];
-      const named = places.get(bi) || null, mall = named?.kind === 'cinema' && named, place = mall ? null : named, kind = mall ? 4 : place && (b[0] < 3 || b[0] === 5) ? 0 : b[0], H = place ? Math.max(b[1] / 10, 3.6) : b[1] / 10, nCol = this.colliders.length;
+      const named = places.get(bi) || null, mall = named?.kind === 'cinema' && named, place = mall ? null : named, kind = mall ? 4 : place && (b[0] < 3 || b[0] === 5) ? 0 : b[0], H = place ? Math.max(b[1] / 10, 3.6) : b[0] >= 6 && b[0] <= 8 ? Math.min(6.4, b[1] / 10) : b[1] / 10, nCol = this.colliders.length;
       const ring = pre[bi].ring;
       if (ring.length < 3) return null;
       const area = pre[bi].area;

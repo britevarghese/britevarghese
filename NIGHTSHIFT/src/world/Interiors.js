@@ -6,7 +6,7 @@
 // door, a store room behind), offices and sheds.
 // The lighting is baked into the vertices (tube light falloff, ambient occlusion, daylight from the windows) and
 // mixed in the shader by the time of day, so going in adds no lights and recompiles nothing.
-import { placeRooms, fit as placeFit } from './PlaceRooms.js';
+import { placeRooms, fit as placeFit, chairRow } from './PlaceRooms.js';
 import { shopFit, SHOP_PAINT } from './ShopRooms.js';
 import { ware, matteMaterial, shineMaterial, paneMaterial } from './Wares.js';
 import './WaresShop.js';
@@ -398,7 +398,7 @@ export class Interiors {
     const pick = (a) => a[Math.floor(rnd() * a.length) % a.length];
     const W = c.hx - WALL, D = c.hz - WALL, H = B.ceil - B.floor;
     const trade = c.trade || null, party = c.party || {};
-    const type = B.place ? (/^(post|office|fire|cinema|library|hall)$/.test(B.place.kind) ? 'office' : B.place.kind) : B.shop ? 'shop' : B.kind === 2 ? 'shed' : B.kind === 4 ? 'office' : 'house';
+    const type = B.place ? (/^(post|office|fire|cinema|library)$/.test(B.place.kind) ? 'office' : B.place.kind) : B.shop ? 'shop' : B.kind === 2 ? 'shed' : B.kind === 4 ? 'office' : 'house';
     // ---- the entry door on the inside of the wall they walked up to
     const side = door.side, t = door.t;
     const sideNorm = { 'x+': [-1, 0], 'x-': [1, 0], 'z+': [0, -1], 'z-': [0, 1] }[side]; // inward
@@ -408,7 +408,7 @@ export class Interiors {
     // ---- rooms: split the floor plan while the rooms are big
     const rooms = [];
     let keeper = null, spots = null;
-    const limit = type === 'shop' ? 7.5 : type === 'office' ? 6.5 : type === 'shed' ? 99 : B.place ? 6.2 : 4.3;
+    const limit = type === 'shop' ? 7.5 : type === 'office' ? 6.5 : type === 'shed' ? 99 : type === 'hall' ? 11 : B.place ? 6.2 : 4.3;
     const near = (r, axis, v) => doorways.some((d) => d.axis !== axis && Math.abs(d.c - v) < DOOR_W / 2 + 0.45 &&
       (d.axis === 'x' ? d.at >= r.x0 - 0.02 && d.at <= r.x1 + 0.02 : d.at >= r.z0 - 0.02 && d.at <= r.z1 + 0.02));
     const parts = [];
@@ -781,7 +781,7 @@ export class Interiors {
         }
         case 'office': { for (let k = 0; k < Math.max(1, Math.floor(area(r) / 9)); k++) { if (!place(r, I.office())) break; } place(r, I.cabinet()); place(r, I.cabinet()); place(r, I.chair(plastic())); place(r, I.chair(plastic())); if (big) place(r, I.office(), 'centre'); break; }
         case 'store': if (type === 'house') { place(r, I.larder()); if (rnd() < 0.4) place(r, I.corner()); } else place(r, I.shelf(rnd() < 0.5)); place(r, I.crates()); place(r, I.sacks()); place(r, I.crates()); break;
-        case 'reception': case 'ward': case 'doctor': case 'class': case 'staff': case 'charge': case 'inspector': case 'cell': { const L = placeFit(r.type, I, { hex, pick, rnd, wood }, Math.atan2(-sideNorm[0], -sideNorm[1])) || []; for (let k = 0; k < L.length; k++) { const [it, where, turned] = L[k]; yield; const mx = (r.x0 + r.x1) / 2, mz = (r.z0 + r.z1) / 2, q = place(turned !== undefined && where === 'centre' ? { x0: Math.max(r.x0, mx - 2), x1: Math.min(r.x1, mx + 2), z0: Math.max(r.z0, mz - 1.8), z1: Math.min(r.z1, mz + 1.8) } : r, it(), where, turned ?? null); if (q?.seats?.length) sits.push(...q.seats); if (q && !k && r === entry && r.type !== 'class') { const vx = q.x - dpos[0], vz = q.z - dpos[1], l = Math.hypot(vx, vz) || 1; keeper = [q.x + vx / l * 0.8, q.z + vz / l * 0.8, Math.atan2(-vx, -vz)]; } if (q && !k && STAFF[r.type] && rnd() < 0.8) { const f = r.type === 'class' ? 0.95 : -0.55; staff.push({ x: q.x + Math.sin(q.rot || 0) * f, z: q.z + Math.cos(q.rot || 0) * f, yaw: (q.rot || 0) + (f > 0 ? 0 : 0), quiet: true, as: STAFF[r.type] }); } } break; }
+        case 'reception': case 'ward': case 'doctor': case 'class': case 'staff': case 'charge': case 'inspector': case 'cell': case 'hall': { const L = placeFit(r.type, I, { hex, pick, rnd, wood }, Math.atan2(-sideNorm[0], -sideNorm[1])) || []; for (let k = 0; k < L.length; k++) { const [it, where, turned] = L[k]; yield; const mx = (r.x0 + r.x1) / 2, mz = (r.z0 + r.z1) / 2, q = place(turned !== undefined && where === 'centre' ? { x0: Math.max(r.x0, mx - 2), x1: Math.min(r.x1, mx + 2), z0: Math.max(r.z0, mz - 1.8), z1: Math.min(r.z1, mz + 1.8) } : r, it(), where, turned ?? null); if (q?.seats?.length) sits.push(...q.seats); if (q && !k && r.type === 'hall') { const c = pick(['#a8241e', '#2a5a9a', '#d8d4c8', '#2f7a4a']), fx = Math.sin(q.rot), fz = Math.cos(q.rot); for (let j = 0; j < 9; j++) for (const u of [-1.78, 1.78]) { yield; const x = q.x + fx * (3 + j * 0.98) + fz * u, z = q.z + fz * (3 + j * 0.98) - fx * u, ex = Math.abs(fz) * 1.52 + Math.abs(fx) * 0.32, ez = Math.abs(fx) * 1.52 + Math.abs(fz) * 0.32; if (x - ex < r.x0 + 0.3 || x + ex > r.x1 - 0.3 || z - ez < r.z0 + 0.3 || z + ez > r.z1 - 0.3) continue; const w = place({ x0: x - ex, x1: x + ex, z0: z - ez, z1: z + ez }, chairRow(c), 'centre', q.rot + Math.PI); if (w?.seats?.length && rnd() < 0.4) sits.push(w.seats[Math.floor(rnd() * 5)]); } } if (q && !k && r === entry && r.type !== 'class') { const vx = q.x - dpos[0], vz = q.z - dpos[1], l = Math.hypot(vx, vz) || 1; keeper = [q.x + vx / l * 0.8, q.z + vz / l * 0.8, Math.atan2(-vx, -vz)]; } if (q && !k && STAFF[r.type] && rnd() < 0.8) { const f = r.type === 'class' ? 0.95 : -0.55; staff.push({ x: q.x + Math.sin(q.rot || 0) * f, z: q.z + Math.cos(q.rot || 0) * f, yaw: (q.rot || 0) + (f > 0 ? 0 : 0), quiet: true, as: STAFF[r.type] }); } } break; }
         case 'shed': place(r, I.bike()); place(r, I.crates()); place(r, I.sacks()); place(r, I.shelf(false)); place(r, I.crates()); break;
       }
       // on the walls: a tube light (every room), a clock, a calendar, a photo
