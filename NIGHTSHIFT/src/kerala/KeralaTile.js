@@ -672,7 +672,7 @@ export class KeralaTile {
       if (this._due()) { fl(); yield 'raster:landuse+'; this._ys = performance.now(); }
       const R = rings(rr), code = k === 9 ? C.sea : C.water;
       path(V, R); V.fillStyle = this._valley?.has(rr) ? '#85775a' : '#2a4e52';   // (a hill river's shore: sand and gravel)
-      V.fill('evenodd');
+      V.fill('evenodd'); if (this._valley?.has(rr)) { V.strokeStyle = '#8b7a58'; V.lineWidth = Math.max(1.5, 7 * PX); V.stroke(); }
       path(K, R); K.fillStyle = KC(code); K.fill('evenodd');
     }
     // rivers and canals drawn as lines
@@ -1029,6 +1029,12 @@ export class KeralaTile {
   // in town a run of shops at the road's edge. OSM has only some of them mapped; the rest are filled in here, on
   // plots along the roads where the land is buildable (not paddy, water, forest, open grass or rock) and nothing is
   // mapped: shops set at the footpath in town, houses set back behind a yard elsewhere.
+  // the map's shops within r of a point: where they begin in this.sells
+  shopsNear(e, n, r) {
+    const S = this.sells; if (!S) return []; if (!this._sg) { this._sg = new Map(); for (let i = 0; i < S.length; i += 3) { const k = Math.floor(S[i + 1] / 40) * 100 + Math.floor(S[i + 2] / 40); if (!this._sg.has(k)) this._sg.set(k, []); this._sg.get(k).push(i); } }
+    const out = []; for (let x = Math.floor((e - r) / 40); x <= Math.floor((e + r) / 40); x++) for (let z = Math.floor((n - r) / 40); z <= Math.floor((n + r) / 40); z++) for (const i of this._sg.get(x * 100 + z) || []) if (hyp(S[i + 1] - e, S[i + 2] - n) < r) out.push(i); return out;
+  }
+  // (and where the map has shops but nobody has drawn the houses they're in - a third of them all - a row of shops stands there)
   *_infill(d, L, maxB) {
     const list = d.b || (d.b = []);
     if (list.length >= maxB) return;
@@ -1061,7 +1067,7 @@ export class KeralaTile {
           if (this._due()) { yield 'raster:infill+'; this._ys = performance.now(); }
           const [e, n, te, tn] = at(d0), ne = -tn * side, nn = te * side;
           if (gridAt(this.h, GRID, STEP, e, n) > 450) { d0 += 25; continue; }   // (not up in the high ranges)
-          const c0 = lu(e + ne * (hw + 6), n + nn * (hw + 6)), town = TOWN.has(c0);
+          const c0 = lu(e + ne * (hw + 6), n + nn * (hw + 6)), town = TOWN.has(c0) || (r.cls < 8 && this.shopsNear(e + ne * (hw + 7), n + nn * (hw + 7), 17).length > 0);
           const w = town ? 6 + rnd() * 4 : 8 + rnd() * 5;
           if (!OK.has(c0) || this.yard?.(e, n) || this.lanes.length && laneNear(this.lanes, e + ne * (hw + 6), n + nn * (hw + 6), 8) || rnd() > (town ? 0.9 : 0.5)) { d0 += w + 2 + rnd() * 6; continue; }
           const back = town ? hw + 2.4 + rnd() * 0.8 : hw + 5 + rnd() * 6, dep = town ? 9 + rnd() * 5 : 7 + rnd() * 4;
@@ -2715,10 +2721,11 @@ export class KeralaTile {
       if (r.dirt || r.cls > 4) continue;  // village and town lanes carry no paint
       // markings: dashed white centre line (Indian roads), solid edge lines on the main roads
       if (this._due()) { yield 'tile:roads+cl'; this._ys = performance.now(); }
-      const cl = yield* this._dashSteps(r.pts, 0, 0.08, 3, 6, ys(0.012));
+      this._mark = [r, this.roads.indexOf(r), true]; const cl = yield* this._dashSteps(r.pts, 0, 0.08, 3, 6, ys(0.012)); this._mark[2] = false;
       if (cl) white.push(cl);
       if (r.cls <= 3) for (const side of [1, -1]) { if (this._due()) { yield 'tile:roads+edge'; this._ys = performance.now(); } const e = yield* this._dashSteps(r.pts, side * (hw - 0.35), 0.08, 0, 0, ys(0.012)); if (e) (r.cls <= 1 ? yellow : white).push(e); }
     }
+    this._mark = null;
     this._junctions = [...seen].filter(([, [c]]) => c >= 3).map(([k, [c, hw]]) => { const [e, n] = k.split(',').map(Number); return { e, n, c, r: hw + 2.5 }; });
     // (each kind merged in steps: the whole tile's roads in one merge took up to a ninth of a second)
     const out = [], due = () => { if (!this._due()) return false; this._ys = performance.now(); return true; };
@@ -3299,6 +3306,17 @@ export class KeralaTile {
   _dashes(pts, off, hw, dash, gap, yOf) { const it = this._dashSteps(pts, off, hw, dash, gap, yOf); let r; while (!(r = it.next()).done); return r.value; }
   // (in steps: a pause when the build's slice of the frame is up - a main road's edge line, every 1.5 m of it looked
   // over for junctions and laid on the ground, took up to 40 ms at once)
+  // (nor on another main road's tarmac, where two run together at a flat angle: the edge lines of both crossed in the middle of it. At one height only: a flyover's stay as they are over the road beneath)
+  _overlaid(e, n) {
+    const [r, me, centre] = this._mark; if (!this.onRoad(e, n, -0.25, me, 4)) return false; let y = null; const G = 25;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const L = this._rg.get(((Math.floor(e / G) + a) * 1000 + Math.floor(n / G) + b) | 0); if (!L) continue; for (let j = 0; j < L.length; j += 6) {
+      const cls = L[j + 4] | 0, oi = L[j + 5] | 0; if (cls > 4 || oi === me || (centre && !(cls < r.cls || (cls === r.cls && oi < me)))) continue; const o = this.roads[oi]; if (o.flags & 4 || o.dirt) continue;
+      const hw = (cls <= 2 && o.lanes ? Math.max(ROAD_HALF[cls], o.lanes * 1.75) : ROAD_HALF[cls]) - 0.25, ax = L[j], az = L[j + 1], dx = L[j + 2] - ax, dz = L[j + 3] - az, l2 = dx * dx + dz * dz || 1, t = ((e - ax) * dx + (n - az) * dz) / l2, u = Math.max(0, Math.min(1, t)), ue = ax + dx * u - e, un = az + dz * u - n; if (ue * ue + un * un >= hw * hw) continue;
+      const end = (p, q, w) => Math.abs(p - w[0]) + Math.abs(q - w[1]) < 0.3; if ((t < 0 && (end(ax, az, o.pts[0]) || end(ax, az, o.pts[o.pts.length - 1]))) || (t > 1 && (end(ax + dx, az + dz, o.pts[0]) || end(ax + dx, az + dz, o.pts[o.pts.length - 1])))) continue;   // (beyond its end: the road goes on as this one)
+      const D = o.deck || o.surf, Q = r.deck || r.surf; if (!D || !Q) continue; y ??= this._profileAt(Q, e, n, 1); if (Math.abs(this._profileAt(D, e, n, 0.5) - y) < 0.5) return true;
+    } }
+    return false;
+  }
   *_dashSteps(pts, off, hw, dash, gap, yOf) {
     const due = () => { if (!this._due()) return false; this._ys = performance.now(); return true; };
     const P = [];
@@ -3309,14 +3327,14 @@ export class KeralaTile {
     }
     // split into the runs clear of junctions (sampled every 1.5 m)
     if (this._nearJunction) {
-      const runs = []; let cur = [];
+      const runs = []; let cur = []; const mk = this._mark, no = (q) => this._nearJunction(q[0], q[1]) || (mk && this._overlaid(q[0], q[1]));
       for (let i = 0; i < P.length; i++) {
         if ((i & 15) === 15 && due()) yield 'tile:roads+dash';
         if (i) {
           const [ae, an] = P[i - 1], [be, bn] = P[i], k = Math.max(1, Math.ceil(hyp(be - ae, bn - an) / 1.5));
-          for (let j = 1; j < k; j++) { const q = [ae + (be - ae) * j / k, an + (bn - an) * j / k]; if (this._nearJunction(q[0], q[1])) { if (cur.length > 1) runs.push(cur); cur = []; } else cur.push(q); }
+          for (let j = 1; j < k; j++) { const q = [ae + (be - ae) * j / k, an + (bn - an) * j / k]; if (no(q)) { if (cur.length > 1) runs.push(cur); cur = []; } else cur.push(q); }
         }
-        if (this._nearJunction(P[i][0], P[i][1])) { if (cur.length > 1) runs.push(cur); cur = []; } else cur.push(P[i]);
+        if (no(P[i])) { if (cur.length > 1) runs.push(cur); cur = []; } else cur.push(P[i]);
       }
       if (cur.length > 1) runs.push(cur);
       if (runs.length !== 1 || runs[0].length !== P.length) {
@@ -4080,9 +4098,8 @@ export class KeralaTile {
     // (the footpaths, their bridges and arches, the wayside crosses: places/Lanes.js)
     if (M.worship) { const lines = this.lanes; if (lines.length || this.poi.some((q) => q[0] === 19)) { this.lan = new TileLanes(this, lines); this.lan.lay(pre, hidden); } }
     const places = placesOf(this, pre, hidden);   // (a hospital, a school, a police station: which building it is)
-    // is one of the map's shops in this house, or at its wall?
-    const SG = new Map(); if (this.sells) for (let i = 0; i < this.sells.length; i += 3) { const k = Math.floor(this.sells[i + 1] / 40) * 100 + Math.floor(this.sells[i + 2] / 40); if (!SG.has(k)) SG.set(k, []); SG.get(k).push(i); }
-    const sellsHere = (ring, ce, cn, area) => { if (!SG.size) return false; const S = this.sells, r = Math.sqrt(area) * 0.5 + 2.5; for (let x = Math.floor((ce - r) / 40); x <= Math.floor((ce + r) / 40); x++) for (let z = Math.floor((cn - r) / 40); z <= Math.floor((cn + r) / 40); z++) for (const i of SG.get(x * 100 + z) || []) if (hyp(S[i + 1] - ce, S[i + 2] - cn) < r || inside(ring, S[i + 1], S[i + 2])) return true; return false; };
+    // is one of the map's shops in this house, or at its wall? (whatever the map calls the house: in Iritty's main street two in three of them stand in what it has as homes)
+    const sellsHere = (ring, ce, cn, area) => { if (!this.sells) return false; const S = this.sells, m = ring.length; let r = 0; for (const [e, q] of ring) r = Math.max(r, hyp(e - ce, q - cn)); for (const i of this.shopsNear(ce, cn, r + 3.5)) { const e = S[i + 1], q = S[i + 2]; if (inside(ring, e, q)) return true; for (let a = m - 1, b = 0; b < m; a = b++) { const de = ring[b][0] - ring[a][0], dn = ring[b][1] - ring[a][1], u = Math.max(0, Math.min(1, ((e - ring[a][0]) * de + (q - ring[a][1]) * dn) / (de * de + dn * dn || 1))); if (hyp(ring[a][0] + de * u - e, ring[a][1] + dn * u - q) < 3.5) return true; } } return false; };
     // a house's walls, sunshades, roof and solid box (what the rest of it needs handed on), and then its details
     const shell = (bi) => {
       const b = list[bi];
@@ -4117,8 +4134,10 @@ export class KeralaTile {
       const KF = opts.keralaFacade ?? 6;
       let ce = 0, cn = 0; for (const [e, nn] of ring) { ce += e; cn += nn; } ce /= n; cn /= n;
       // town blocks fronting a road: shops on the ground floor
-      const stand = this.sta?.of.get(bi) || null, shop = stand ? opts.keralaShop !== undefined : !place && opts.keralaShop !== undefined && H >= 5 && (kind === 4 || kind === 0 || kind === 3) && (kind === 4 || rnd() < 0.8 || sellsHere(ring, ce, cn, area))
+      const stand = this.sta?.of.get(bi) || null; let shop = stand ? opts.keralaShop !== undefined : !place && opts.keralaShop !== undefined && H >= 5 && (kind === 4 || kind === 0 || kind === 3) && (kind === 4 || rnd() < 0.8)
         && this.nearRoad(ce, cn, Math.sqrt(area) * 0.6 + 8, kind === 4 ? 8 : 5);
+      // (and one that has a shop in it by the map, or stands in a row of them: three and more within 45 m on a road that isn't just a lane, two on a main road. Its front to the road counts, not its middle)
+      if (!shop && !stand && !place && this.sells && opts.keralaShop !== undefined && (kind < 2 || kind === 3 || kind === 4) && H >= 3 && area > 18 && area < 3000) { const by = (d, c) => ring.some(([e, q]) => this.nearRoad(e, q, d, c)), m = H >= 5 ? this.shopsNear(ce, cn, 45).length : 0; shop = sellsHere(ring, ce, cn, area) ? by(15, 8) : (m > 2 && by(13, 5)) || (m > 1 && by(13, 3)); }
       if (shop) home = null;
       const fac = home ? KF + 6 : kind === 5 ? 3 : kind === 6 || kind === 7 || kind === 8 ? KF + 6 : shop ? opts.keralaShop + (rnd() < 0.5 ? 0 : 1) : kind === 4 && H > 12 ? (rnd() < 0.5 ? 6 : 1) : KF + 1 + Math.floor(rnd() * 8);
       // each building its own shade of its paint: fresh or faded, a little to one side or the other of the colour, now
@@ -4140,7 +4159,11 @@ export class KeralaTile {
       // of a slope a base under it down to the ground, as houses on a hillside are built. It was the lowest corner's: a
       // third of the houses round Kannur have over a metre of slope under them, and stood with their windows in the hill.
       // Shops are at the level of the street they're on
-      if (shop) { let f = -Infinity; for (let i = 0; i < n; i++) if (street[i]) f = Math.max(f, hs[i], hs[(i + 1) % n]); high = Math.min(high, f); }
+      // (the street it fronts, nearest to it: a lane behind it up the hill counted as well, and the whole row stood 2.5 m over the footpath, with no way in)
+      if (shop) {
+        const gap = ring.map(([e1, n1], i) => { if (!street[i]) return Infinity; const [e2, n2] = ring[(i + 1) % n], L = hyp(e2 - e1, n2 - n1) || 1, me = (e1 + e2) / 2, mn = (n1 + n2) / 2; for (let d = 1; d < 22; d += 1.5) if (this.onRoad(me + (n2 - n1) / L * d, mn - (e2 - e1) / L * d, 0.5, -1, 8)) return d + (L < 4 ? 3 : 0); return 30; }), g1 = Math.min(...gap);
+        let f = -Infinity; for (let i = 0; i < n; i++) if (gap[i] <= g1 + 1.6) f = Math.max(f, hs[i], hs[(i + 1) % n]); high = Math.min(high, f);
+      }
       // (flats and shops with rooms over them, of two floors and more: their upper floors near by. The same colour as the painted front they stand before)
       if (!home && !place && !stand && opts.homes !== false && kind !== 5 && (kind < 6 || kind > 8) && floors > 1 && floors < 16 && n <= 40 && area > 30 && area < 3000) { const F = FACADE_DEF[fac] || {}, X = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), w = X(F.wall || '#d8d2c4'), t = F.tint ? X(F.tint) : [255, 255, 255], c = w.map((v, i) => Math.min(255, Math.round(v * t[i] / 255 * (tone[i] ?? 255) / 255))); block = blockOf((Math.imul(bi + 1, 0x9e3779b1) ^ Math.imul(this.tx, 73856093) ^ Math.imul(this.tz, 19349663)) >>> 0, c[0] << 16 | c[1] << 8 | c[2], street, street || ring.map(([e1, n1], i) => { const [e2, n2] = ring[(i + 1) % n], L = hyp(e2 - e1, n2 - n1) || 1, ue = (e2 - e1) / L, un = (n2 - n1) / L, me = (e1 + e2) / 2, mn = (n1 + n2) / 2; return L > 4 && [6, 13, 21].some((d) => this.nearRoad(me + un * d, mn - ue * d, 8, 9)); })); }
       const g0 = stand ? stand.floor : Math.max(base, Math.min(high, base + 2.8)), top = g0 + floors * floorH, wallTop = tiled || home ? top : top + 0.8;
