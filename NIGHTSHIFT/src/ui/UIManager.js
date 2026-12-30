@@ -356,6 +356,11 @@ export class UIManager {
       const apply = () => g.applyGraphicsSettings();
       if (tab === 0) {
         const det = S.graphics.detectedQuality ? ` (detected: ${QUALITY_LABELS[S.graphics.detectedQuality]})` : '';
+        // one button that sets it all for this computer (Game.optimize); and what holds a laptop back
+        { const row = h('div', 'row'), txt = h('div', '', '<label>Optimize for this PC</label><div class="desc">Tries the quality levels on your graphics card and keeps the best one that stays smooth. Takes a minute or two.</div>'), b = h('button', 'btn primary', 'Optimize'), say = (t) => (txt.querySelector('.desc').innerHTML = t);
+          b.onclick = async () => { b.disabled = true; b.textContent = 'Testing…'; let r = null; try { r = await g.optimize((l, n) => say(`Trying <b>${QUALITY_LABELS[l]}</b>${n ? ` (${n} done)` : ''}…`)); } catch (e) { console.warn('[Quality] optimize', e); } if (r) { this._optimized = `Set to <b>${QUALITY_LABELS[r.level]}</b>: a picture takes your card ${r.ms.toFixed(r.ms < 10 ? 1 : 0)} ms, 60 a second need less than 16. Tried: ${r.tried.map(([l, ms]) => `${QUALITY_LABELS[l]} ${ms.toFixed(0)} ms`).join(', ')}.`; render(); } else { say('Could not be measured here.'); b.disabled = false; b.textContent = 'Optimize'; } };
+          if (this._optimized) say(this._optimized); row.append(txt, b); body.appendChild(row);
+          navigator.getBattery?.().then((B) => { if (B.charging || !row.isConnected) return; const w = h('div', 'row gpu-advice warn'); w.appendChild(h('div', '', '<label>Running on battery</label><div class="desc">Unplugged, Windows and the graphics driver hold the card back (NVIDIA calls it BatteryBoost), often to 30 pictures a second. Plug the laptop in to play, and before you press Optimize.</div>')); row.after(w); }).catch(() => {}); }
         // the detected graphics card, and what AUTO chose for it
         const Q = g.quality, gpuRow = h('div', 'row');
         gpuRow.appendChild(h('div', '', `<label>Graphics card</label><div class="desc"><b>${Q.gpu.name || 'Unknown'}</b>, ${plain(g.rm.backend)}. Auto runs it at <b>${QUALITY_LABELS[S.graphics.detectedQuality || Q.guessLevel()]}</b></div>`));

@@ -81,7 +81,7 @@ import { UIManager } from '../ui/UIManager.js';
 import { Garage } from '../ui/Garage.js';
 import { NetworkClient } from '../networking/NetworkClient.js';
 import { HumanLibrary } from '../player/Human.js';
-import { QUALITY_LABELS, QUALITY_LEVELS } from './QualityManager.js';
+import { QUALITY_LABELS, QUALITY_LEVELS, IS_MOBILE } from './QualityManager.js';
 import { SKIN_ORIGIN } from '../renderer/SkinPrecision.js';
 import { Phone } from '../ui/Phone.js';
 import { KeralaJobs } from '../world/KeralaJobs.js';
@@ -950,6 +950,21 @@ export class Game {
     return times[Math.floor(times.length / 2)] || 16;
   }
 
+  // Settings > Graphics > Optimize: the levels tried one after another on the scene as it is, each drawn for a moment and timed, from the one the card's name suggests: up while there's room for 60 pictures a second with the
+  // game's own work beside it, else down. The best that is smooth is kept, everything else back to automatic. (What NVIDIA's own app does for the games on NVIDIA's list; it can't be got to do it for this one.)
+  // say(level, how many so far): told before each. -> { level, ms, tried: [[level, ms]...] }, or null if it's at it already
+  async optimize(say = () => {}, room = 12) {
+    if (this._optimizing) return null; this._optimizing = true; const S = this.settings.graphics, Q = this.quality, tried = [], took = {}; let best = null;
+    try {
+      for (const k of ['quality', 'shadows', 'reflections', 'postProcessing', 'ambientOcclusion', 'carReflections', 'viewDistance', 'trafficDensity', 'particles']) S[k] = 'auto'; S.resolutionScale = 1; S.smooth = true; S.paceLevel = S.paceLoad = S.paceGpu = null; if (this.pace) this.pace.hold = 1e6; this.rm.dynScale = 1; this.rm.resize();
+      const at = async (i) => { if (took[i] !== undefined) return took[i]; const l = QUALITY_LEVELS[i]; say(l, tried.length); await Promise.race([new Promise((r) => this.changeOver(Q.apply(l, null), true, r)), new Promise((r) => setTimeout(r, 45000))]); await new Promise((r) => setTimeout(r, 350)); took[i] = await this.benchmark(30); tried.push([l, took[i]]); return took[i]; };
+      const guess = QUALITY_LEVELS.indexOf(Q.guessLevel()), top = IS_MOBILE ? 1 : Q.gpu.recognized && guess < 3 ? Math.min(4, guess + 2) : 4; let i = Math.min(top, guess);
+      if (await at(i) <= room) { while (i < top && await at(i + 1) <= room) i++; } else while (i > 0 && await at(--i) > room); best = { level: QUALITY_LEVELS[i], ms: took[i], tried };
+      S.detectedQuality = best.level; S.detectedGpu = Q.gpuKey; this.settings.save(); await new Promise((r) => { this.changeOver(Q.apply(best.level, null), true, r); setTimeout(r, 45000); });
+    } finally { this._optimizing = false; this.pace?.reset(); }
+    return best;
+  }
+
   // What the picture costs on this card, in milliseconds of work a frame, and how much of that each of the newer
   // parts of it is: a few frames drawn with it and a few without, timed as the benchmark is (a readback waits for
   // the card to finish, so the display's refresh rate doesn't cap it). For Settings > Graphics: a card too slow for
@@ -984,7 +999,7 @@ export class Game {
   _keptOn(p) { const K = this.rm.kept; if (!K) return; K.on = this.env.kept = !!this.world?.kerala && p.shadows !== 'off' && p.shadows !== 'still'; K.dispose(); }
   // the picture kept quick enough for whatever it runs on: core/Pace.js
   _governor(dt) {
-    const S = this.settings.graphics; if (S.smooth === false || this.state.mode !== 'drive' || document.hidden) return; const rm = this.rm;
+    const S = this.settings.graphics; if (S.smooth === false || this._optimizing || this.state.mode !== 'drive' || document.hidden) return; const rm = this.rm;
     const P = this.pace ||= new Pace({ levels: QUALITY_LEVELS, level: () => this.quality.level, auto: () => S.quality === 'auto', scale: () => rm.dynScale || 1, setScale: (k) => { rm.dynScale = k; rm.resize(); },
       load: () => this.quality.load, setLoad: (i) => this.changeOver(this.quality.apply(this.quality.level, i), true),
       setLevel: (l, down) => { P.hold = 1e6; this.changeOver(this.quality.apply(l), true, () => { P.hold = 0; P.cool = 5; }); if (down) this.ui.toast(`Graphics set to ${QUALITY_LABELS[l]}, to keep it running smoothly`, '', 3); },
