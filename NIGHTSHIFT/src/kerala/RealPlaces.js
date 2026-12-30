@@ -4,6 +4,8 @@ let D = null, wait = null;
 export const loadPlaces = (url) => (wait ||= fetch(url).then((r) => (r.ok ? r.json() : null)).then((d) => (D = d), () => null));
 /** The places of a tile as its own map has them: [kind, decimetres east, north, name]. */
 export function placesOfTile(tx, tz) { const q = D?.p[`${tx}_${tz}`]; return q ? q.split('\n').map((l) => { const [k, e, n, ...name] = l.split(','); return [+k, +e * 10, +n * 10, name.join(',')]; }) : []; }
+/** Its footpaths, those with a name or a bridge and what joins them: [{ f: 1 a bridge | 2 steps, name, p: [[metres east, north], ...] }]. */
+export function lanesOfTile(tx, tz) { const q = D?.f?.[`${tx}_${tz}`]; return q ? q.split('\n').map((l) => { const [a, b] = l.split('\t'), i = a.indexOf(','), v = b.split(','), p = []; for (let k = 0; k + 1 < v.length; k += 2) p.push([v[k] / 10, v[k + 1] / 10]); return { f: +a.slice(0, i), name: a.slice(i + 1), p }; }) : []; }
 /** Its shops: [what they sell (ShopSigns.js FRONTS), metres east, north, ...]. */
 export function shopsOfTile(tx, tz) { const q = D?.s[`${tx}_${tz}`]; return q ? Int16Array.from(q.split(','), Number) : null; }
 

@@ -134,7 +134,8 @@ export function waterLook(m, u, W) {
   m.normalNode = normalize(cameraViewMatrix.mul(vec4(normalize(vec3(S.x.negate(), 1, S.y.negate())), 0)).xyz);
   const wN = normalize(vec3(S.x.negate(), 1, S.y.negate())), wV = normalize(cameraPosition.sub(positionWorld)), wR = reflect(wV.negate(), wN);
   const F = pow(clamp(dot(wN, wV), 0.09, 1).oneMinus(), 5).mul(0.85).add(0.02);
-  m.colorNode = mix(materialColor.rgb, vec3(0.16, 0.42, 0.4), clamp(H(lp).mul(5).add(0.3), 0, 1).mul(0.45)).mul(F.oneMinus());
+  const up = smoothstep(4, 16, positionWorld.y);
+  m.colorNode = mix(mix(materialColor.rgb, vec3(0.034, 0.05, 0.024), up), mix(vec3(0.16, 0.42, 0.4), vec3(0.1, 0.135, 0.07), up), clamp(H(lp).mul(5).add(0.3), 0, 1).mul(0.45)).mul(F.oneMinus());
   // (what it mirrors: the sky, not the surroundings painted for the cars)
   m.emissiveNode = mix(mix(uniform(u.uHorA.value), uniform(u.uHorS.value), smoothstep(-0.6, 0.55, dot(wR.xz.div(max(length(wR.xz), 1e-3)), uniform(u.uSun.value)))), uniform(u.uTop.value), pow(smoothstep(0, 0.5, abs(wR.y).add(0.06)), 0.8)).mul(F);
   m.envNode = mix(uniform(u.uHorA.value), uniform(u.uTop.value), 0.5).mul(0.6);

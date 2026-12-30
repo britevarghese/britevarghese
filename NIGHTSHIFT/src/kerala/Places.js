@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const hyp = Math.hypot, inside = (R, e, n) => { let c = false; for (let i = 0, j = R.length - 1; i < R.length; j = i++) { const [xi, yi] = R[i], [xj, yj] = R[j]; if ((yi > n) !== (yj > n) && e < ((xj - xi) * (n - yi)) / (yj - yi) + xi) c = !c; } return c; };
 // (names as people typed them into the map: 'payambalam police control room' stood on its board like that)
 export const proper = (s) => (typeof s === 'string' ? s.replace(/(^|[\s(/-])([a-z])([a-z'’]*)/g, (m, a, b, c, i) => (i > 0 && /^(of|and|the|for|at|in|by|to|e|o)$/.test(b + c) ? m : a + b.toUpperCase() + c)) : s);
-export const PLACE = { 6: 'hospital', 7: 'school', 8: 'police', 11: 'post', 12: 'office', 13: 'fire', 14: 'cinema', 16: 'library' };
+export const PLACE = { 6: 'hospital', 7: 'school', 8: 'police', 11: 'post', 12: 'office', 13: 'fire', 14: 'cinema', 16: 'library', 18: 'hall' };
 const LOOK = {
   hospital: { ml: 'ആശുപത്രി', board: ['#f6f7f4', '#0f6b46', '#0f6b46'], pillar: 0xeef0ea, fascia: 0x2f8f6a, door: '#cfd8da', glass: true },
   school: { ml: 'വിദ്യാലയം', board: ['#f3d98a', '#5a1a14', '#7a2a1c'], pillar: 0xe9d9a8, fascia: 0x8a3a26, door: '#5a3a22', glass: false },
@@ -15,6 +15,7 @@ const LOOK = {
   office: { ml: 'സർക്കാർ കാര്യാലയം', en: 'Government Office', board: ['#f4f1e6', '#17324f', '#17324f'], pillar: 0xe8e2cf, fascia: 0x2f4f6a, door: '#4a3422', glass: false, said: 'office|panchay|bhavan|hall|court|department|registrar|treasury|agricult|electric|kseb|station|centre|center|mission|board|division|section|hospital|dispensary' },
   fire: { ml: 'അഗ്നിരക്ഷാ നിലയം', en: 'Fire and Rescue Station', board: ['#b3201c', '#ffffff', '#ffffff'], pillar: 0xf0ead8, fascia: 0xb3201c, door: '#8a1f1c', glass: false, said: 'fire' },
   cinema: { ml: 'സിനിമ · ഷോപ്പിംഗ്', en: 'Cinemas', board: ['#1c1c30', '#ffd95a', '#d8324a'], pillar: 0xd8d4cc, fascia: 0x8a2a3a, door: '#30343a', glass: true, said: 'mall|cinem|theat|complex|plaza|centre|center|tower|arcade|talkies|movies' },
+  hall: { ml: 'ഓഡിറ്റോറിയം', en: 'Auditorium', board: ['#f3ead2', '#5a1a3a', '#5a1a3a'], pillar: 0xe9dfc6, fascia: 0x7a2f55, door: '#6a4022', glass: true, said: 'hall|auditorium|centre|center|convention|community|bhavan|samaj|club|mandapam|palace|conference' },
   library: { ml: 'വായനശാല', en: 'Library and Reading Room', board: ['#f6f2dc', '#1f5a34', '#1f5a34'], pillar: 0xe6e0c4, fascia: 0x3a6a3f, door: '#5a3a22', glass: false, said: 'librar|reading|grandha|vayana|club' },
 };
 

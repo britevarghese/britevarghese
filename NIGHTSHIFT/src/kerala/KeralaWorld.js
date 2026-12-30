@@ -74,14 +74,14 @@ function waterMaterial() {
     vec2 wG(vec2 p, float fw) { vec2 g = vec2(0.0); for (int i = 0; i < ${n}; i++) g += (1.0 - smoothstep(0.5, 2.4, fw * WV[i].z)) * WA[i] * WV[i].z * cos(dot(WV[i].xy, p) * WV[i].z + uPh[i]) * WV[i].xy; return g; }`;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
-    sh.vertexShader = 'varying vec2 vLP;\n' + GLSL + '\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      { vec2 lp = (modelMatrix * vec4(transformed, 1.0)).xz - uOrigin; transformed.y += wH(lp) * 0.6; vLP = lp; }`);
-    sh.fragmentShader = 'uniform vec3 uHorS, uHorA, uTop;\nuniform vec2 uSun, uR0, uR1, uR2;\nuniform sampler2D uRip;\nvarying vec2 vLP;\n' + GLSL + '\n' + sh.fragmentShader
+    sh.vertexShader = 'varying vec2 vLP; varying float vUp;\n' + GLSL + '\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      { vec2 lp = (modelMatrix * vec4(transformed, 1.0)).xz - uOrigin; vUp = smoothstep(4.0, 16.0, (modelMatrix * vec4(transformed, 1.0)).y); transformed.y += wH(lp) * 0.6; vLP = lp; }`);   // (vUp: up from the coast - a river of the hills is green and brown, not the sea's colour)
+    sh.fragmentShader = 'uniform vec3 uHorS, uHorA, uTop;\nuniform vec2 uSun, uR0, uR1, uR2;\nuniform sampler2D uRip;\nvarying vec2 vLP; varying float vUp;\n' + GLSL + '\n' + sh.fragmentShader
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         vec2 wB = texture2D(uRip, vLP / 97.0 + uR2).xy - 0.5, wA = texture2D(uRip, vLP / 6.1 + uR0).xy - 0.5, wC = texture2D(uRip, vec2(vLP.y, -vLP.x) / 13.7 + uR1).xy - 0.5;
         vec2 wS = wG(vLP + wB * 14.0, length(fwidth(vLP))) * 1.5 + (wA + vec2(-wC.y, wC.x)) * (0.16 + 0.5 * smoothstep(-0.12, 0.2, wB.x)); vec3 wN = normalize(vec3(-wS.x, 1.0, -wS.y)); normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz);`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.42, 0.40), clamp(wH(vLP) * 5.0 + 0.3, 0.0, 1.0) * 0.45);`)
+        diffuseColor.rgb = mix(mix(diffuseColor.rgb, vec3(0.034, 0.05, 0.024), vUp), mix(vec3(0.16, 0.42, 0.40), vec3(0.1, 0.135, 0.07), vUp), clamp(wH(vLP) * 5.0 + 0.3, 0.0, 1.0) * 0.45);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         { vec3 wV = normalize((vec4(normalize(vViewPosition), 0.0) * viewMatrix).xyz), wR = reflect(-wV, wN); float wF = 0.02 + 0.85 * pow(1.0 - clamp(dot(wN, wV), 0.09, 1.0), 5.0), wE = abs(wR.y) + 0.06;
           vec3 wK = mix(mix(uHorA, uHorS, smoothstep(-0.6, 0.55, dot(wR.xz / max(length(wR.xz), 1e-3), uSun))), uTop, pow(smoothstep(0.0, 0.5, wE), 0.8));
@@ -92,7 +92,7 @@ function waterMaterial() {
           radiance = vec3(0.0);
         #endif`);
   };
-  m.customProgramCacheKey = () => 'klWaterLive5';
+  m.customProgramCacheKey = () => 'klWaterLive6';
   return m;
 }
 // the waves at time t about origin (x, z): each train's phase there (mod 2 pi, in doubles)
@@ -617,7 +617,10 @@ export class KeralaWorld {
     let k = smooth(1.3, 6.5, roads.paved); if (k <= 0) return 0; const on = Math.abs(roads.track) < roads.hw + 0.8;   // (an earth track: rough itself, wherever it runs)
     const c = t.classAt(e, n); if (on ? inField(x, z) : c === C.water || c === C.sea || c === C.commercial || c === C.industrial || c === C.building || inField(x, z) || t.isTea(e, n)) return 0;   // (a tea garden's rows are the ground's own)
     if ((t._porch && pavedAt(t, e, n)) || (t._pv && !(roads.paved > 4 && Math.abs(roads.track) < roads.hw + 3.6) && t.paveAt(e, n, 1e4) > -1e4) || (t.rails?.runs.length && t.rails.near(e, n, 6)) || t.canalBedAt(e, n) > -1e9) return 0;   // (an earth track's own verges go with it)
-    if (t.sta?.all.length && t.sta.at(x, z, 0.6)) return 0; if (t.wor?.fl.length && t.wor.floorAt(x, z, 1e4) > -1e8) return 0; if (t.riv?.fl.length && t.riv.floorAt(x, z, 1e4) > -1e8) return 0; if (t.gro?.all.length && t.gro.floorAt(x, z) > -1e8) return 0;
+    // (up to a yard's or a lane's edge smoothly: cut off there, the humps left gaps one saw the sky through)
+    if (t.sta?.all.length) { if (t.sta.at(x, z, 0.6)) return 0; for (const r of [1.2, 2.6, 4]) if (t.sta.at(x + r, z) || t.sta.at(x - r, z) || t.sta.at(x, z + r) || t.sta.at(x, z - r) || t.sta.at(x + r * 0.7, z + r * 0.7) || t.sta.at(x - r * 0.7, z + r * 0.7) || t.sta.at(x + r * 0.7, z - r * 0.7) || t.sta.at(x - r * 0.7, z - r * 0.7)) { k *= smooth(0.8, 5.2, r); break; } }
+    if (t.lan) { const g = t.lan.gap(e, n); if (g < 0.7) return 0; k *= smooth(0.7, 5, g); }
+    if (t.wor?.fl.length && t.wor.floorAt(x, z, 1e4) > -1e8) return 0; if (t.riv?.fl.length && t.riv.floorAt(x, z, 1e4) > -1e8) return 0; if (t.gro?.all.length && t.gro.floorAt(x, z) > -1e8) return 0;
     // (down to the water smoothly)
     if (!on) for (let q = 0; q < 4; q++) { const a = e + (q === 0 ? 5 : q === 1 ? -5 : 0), b = n + (q === 2 ? 5 : q === 3 ? -5 : 0), w = t.classAt(a, b); if (w === C.water || w === C.sea || t.canalBedAt(a, b) > -1e9) { k *= 0.25; break; } }
     for (const b of near) {
@@ -667,6 +670,7 @@ export class KeralaWorld {
     }
     if (t.riv?.fl.length) { const f = t.riv.floorAt(x, z, y); if (f > -1e8) h = t.riv.over ? f : Math.max(h, f); }
     if (t.sta?.fl.length) h = Math.max(h, t.sta.floorAt(x, z, y));
+    if (t.lan?.fl.length) h = Math.max(h, t.lan.floorAt(x, z, y));
     if (t.wor?.fl.length) h = Math.max(h, t.wor.floorAt(x, z, y));   // (a church's floor, a temple's court, their steps)
     return t._porch ? Math.max(h, porchY(t, e, n, y)) : h;
   }

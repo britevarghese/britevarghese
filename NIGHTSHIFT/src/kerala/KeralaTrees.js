@@ -617,7 +617,7 @@ export class KeralaTrees {
     const onRoad = (e, n) => {
       if (tile.riv?.within(-(tile.E0 + e), tile.N0 + n, 1.5)) return true;
       if (tile.gro?.at(-(tile.E0 + e), tile.N0 + n, 2)) return true;   // (nor on a pitch)
-      if (tile.sta?.all.length && tile.sta.at(-(tile.E0 + e), tile.N0 + n, 2)) return true;
+      if (tile.sta?.all.length && tile.sta.at(-(tile.E0 + e), tile.N0 + n, 2) || tile.lan?.near(e, n, 0.9)) return true;
       if (tile.wor?.keep(-(tile.E0 + e), tile.N0 + n, 1.8)) return true;   // (nor through a temple's roof)
       if (inField(-(tile.E0 + e), tile.N0 + n, 24)) return true;   // (nor on an airfield)
       if (rails && (rails.near(e, n, 6.5, open) || rails.atStation(e, n))) return true;   // (clear of the railway)
@@ -651,7 +651,7 @@ export class KeralaTrees {
       if (!mix || onRoad(je, jn)) continue;
       // (not in a house: a trunk through a wall or a crown through the roof; small plants may stand by the walls)
       if (tile.inBuilding?.(je, jn, 2.2) || (tile._porch && inPorch(tile, je, jn, 0.5, true))) continue;
-      const h = tile.heightAt(je, jn), est = (cls === C.grove || cls === C.forest || cls === C.land) && h > 40 && h < 700 ? isEstate(je, jn) : -1;
+      const h = tile.heightAt(je, jn), est = (cls === C.grove || cls === C.forest || cls === C.land) && h > 40 && h < 700 && !tile.lan?.site?.wood(je, jn) ? isEstate(je, jn) : -1;
       if (est >= 0) {
         // a 2x2 block of rubber trees on a 3 m grid in the estate's row direction
         if (rnd() < 0.08) continue;
@@ -671,6 +671,7 @@ export class KeralaTrees {
       if ((cls === C.grass || cls === C.land || cls === C.scrub || cls === C.wetland || cls === C.town) && rnd() < 0.35 * D) {
         for (let t = 0; t < 1; t++) { const ge = je + (rnd() - 0.5) * step, gn = jn + (rnd() - 0.5) * step; if (!onRoad(ge, gn)) P.push(ge, gn, tile.heightAt(ge, gn), KIND.grass, 0.6 + rnd() * 0.8, rnd() * 6.283, rnd()); }
       }
+      if (cls === C.forest && tile.lan?.site?.wood(je, jn)) for (let q = 0; q < 1 + (rnd() < 0.6 ? 1 : 0); q++) { const a = je + (rnd() - 0.5) * step, b = jn + (rnd() - 0.5) * step; if (!onRoad(a, b)) P.push(a, b, tile.heightAt(a, b), rnd() < 0.12 ? KIND.bamboo : KIND.broad, 1 + rnd() * 0.65, rnd() * 6.283, rnd()); }
       if (rnd() > mix[0]) continue;
       let r = rnd() * (mix[1] + mix[2] + mix[3] + mix[4]), kind = KIND.palm;
       if ((r -= mix[1]) > 0) kind = (r -= mix[2]) > 0 ? ((r -= mix[3]) > 0 ? KIND.bush : KIND.banana) : KIND.broad;

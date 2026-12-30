@@ -398,7 +398,7 @@ export class Interiors {
     const pick = (a) => a[Math.floor(rnd() * a.length) % a.length];
     const W = c.hx - WALL, D = c.hz - WALL, H = B.ceil - B.floor;
     const trade = c.trade || null, party = c.party || {};
-    const type = B.place ? (/^(post|office|fire|cinema|library)$/.test(B.place.kind) ? 'office' : B.place.kind) : B.shop ? 'shop' : B.kind === 2 ? 'shed' : B.kind === 4 ? 'office' : 'house';
+    const type = B.place ? (/^(post|office|fire|cinema|library|hall)$/.test(B.place.kind) ? 'office' : B.place.kind) : B.shop ? 'shop' : B.kind === 2 ? 'shed' : B.kind === 4 ? 'office' : 'house';
     // ---- the entry door on the inside of the wall they walked up to
     const side = door.side, t = door.t;
     const sideNorm = { 'x+': [-1, 0], 'x-': [1, 0], 'z+': [0, -1], 'z-': [0, 1] }[side]; // inward
