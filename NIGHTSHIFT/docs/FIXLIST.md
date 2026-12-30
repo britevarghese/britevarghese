@@ -1746,6 +1746,10 @@ Asked for: "Do next one by one ... kottiyoor, kelakam", then on by itself. Place
 - [x] A school's or hospital's porch stood on a drive that runs past the wall; it goes to another wall where there is one.
 - [x] Since a bus hit the old bridge at Iritty in October 2025 only small vehicles may use it: buses and lorries take the new one here too.
 - [ ] For those it's one way there now; in the game they still go both ways.
+- [x] The cost, on Low in Iritty's main street with all its shops: the game's own work 10.6 ms a picture (1.18: 10.7), the same number of draws.
+- [x] Memory. Tiles one has left behind stay known to the people who live there, and with them stayed their roads: 46 to 58 MB after Kannur and back. Gone. Kannur and Kottiyoor by turns, three rounds, both versions
+  side by side: Kannur 470, 494, 517 MB (1.18: 485, 505, 531), Kottiyoor 194, 226, 210 MB (1.18: 239, 269, 291).
+- [ ] Some 20 MB more with every round to Kannur and back, in 1.18 as in 1.19; not found yet what it is.
 
 ## 1.18: Peravoor, and every town, as the map has them
 Asked for: research each place and make it as it really is, "Start with Peravoor". Google's Street View and the photos on Google's map may not be used for that (their terms), so all of it comes from

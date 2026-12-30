@@ -1,3 +1,15 @@
+## 1.19.0
+
+- **Kottiyoor.** Ikkare Kottiyoor's temple, where people come to pray, the arches over the lanes, the footbridges over the Bavali. Across the river in the forest lies Akkare Kottiyoor: no temple building, two stone platforms in the water, thatched huts. It's open only during the Vysakha Mahotsavam, so the gate is shut, and a notice says so.
+- **Kelakam.** The bus stand, St. George's church, the wayside crosses, the river with earth banks and boulders.
+- **Iritty.** The old steel bridge of 1933, six spans on stone piers: drive through it. Buses and lorries keep to the new bridge beside it. The main street is a street of shops now.
+- **Shops wherever the map has shops.** Many stood behind blank house walls, and a third of Kerala's mapped shops had no house at all. They have shopfronts now, from Kasaragod to Thiruvananthapuram, at the height of the street in front of them.
+- **Real water in the hills' wide rivers.** What you saw was the ground painted blue, uphill and down. The water lies level from bank to bank now, in a bed of its own, and falls gently down the valley.
+- Halls have a stage and rows of chairs. Hillside churches, temples and mosques face the lane that leads to them. White edge lines no longer cross in the middle of a fork.
+- Towns you've left give back more of the memory they used.
+- Places from OpenStreetMap (© its contributors, ODbL). The buildings' looks are our own design, not copied from photos.
+- Still open: on steep streets some rows of shops stand on a high plinth. The old bridge at Iritty is one way today; here people drive it both ways.
+
 ## 1.18.0
 
 - **Peravoor as it really is.** The map's own people have drawn the town house by house, and the game now uses all of it. The bus stand is there, on its real place in its yard: two storeys, shops all round that you walk in to, a covered walk with benches, people waiting, KSRTC and private buses standing. So are the Taluk Hospital, the post office, the panchayat and village offices, the police station, the schools and Capital Mall, each where it stands and with its name on it.
