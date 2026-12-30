@@ -12,6 +12,7 @@ import { Rider, SkinnedRider } from './Rider.js';
 import { FPDriver } from './Driver.js';
 import { hasCabin, buildCabin, clearInside, cabinWheel, paintedWindows } from './Cabin.js';
 import { FITS } from './CabinFits.js';
+import { SEATS } from './Seats.js';
 import { fitSteeringWheel, detachSteeringWheel } from './SteeringWheel.js';
 import { prepareCar, dressCarMaterial, cloneCarMaterial, carEnv } from './CarMaterials.js';
 import { newGrime, addGrime, placeOnCar, soil } from './Grime.js';
@@ -804,6 +805,9 @@ export class VehicleRenderer {
   }
   cockpitEye() {
     if (this._eye !== undefined) return this._eye;
+    // (as measured once for each vehicle by tools/dev/seats.mjs: shooting the rays took up to a second when one got in for the first time, and the picture stood still)
+    const M = this._lod0 && !this.rider && !VehicleRenderer.measure ? SEATS[this.carId] : null;
+    if (M) { this._box = new THREE.Box3(new THREE.Vector3(...M.box[0]), new THREE.Vector3(...M.box[1])); if (M.cabin) this._cabin = { roof: M.cabin[0], zFront: M.cabin[1], zBack: M.cabin[2] }; let cast = null; this._probe = (...a) => { const k = a.map((q) => Math.round(q * 200)).join(' '); return k in M.rays ? M.rays[k] : (cast ||= this._caster())(...a); }; return (this._eye = new THREE.Vector3(...M.eye)); }
     this._cockpitEye();
     // (a cabin of our own, on the right, as measured for it)
     if (hasCabin(this.carId)) return (this._eye = new THREE.Vector3(...FITS[this.carId].eye));
@@ -840,6 +844,12 @@ export class VehicleRenderer {
   // front: the wheel or the bars and the hands low in view
   cockpitPitch() { return FRONT_CAB[this.carId] ? 0.1 : this.carId === 'auto' ? 0.17 : 0; }
 
+  // -> how far it is from a point of the body, in a direction, to its bodywork (null: nothing there)
+  _caster() {
+    const body = this.body, meshes = [], rc = new THREE.Raycaster(), O = new THREE.Vector3(), D = new THREE.Vector3(); body.updateWorldMatrix(true, true); this._lod0.traverse((o) => { if (o.isMesh && o.visible !== false) meshes.push(o); });
+    return (ox, oy, oz, dx, dy, dz) => { O.set(ox, oy, oz).applyMatrix4(body.matrixWorld); D.set(dx, dy, dz).transformDirection(body.matrixWorld); rc.set(O, D); rc.far = 10; const h = rc.intersectObjects(meshes, false)[0]; return h ? h.distance : null; };
+  }
+
   _cockpitEye() {
     const mk = this.markers.eye_cockpit;
     this._eye = mk ? mk.position.clone() : null; if (mk && RIGHT_HAND.has(this.carId)) this._eye.x = -Math.abs(this._eye.x);   // (+x is the left)
@@ -857,15 +867,7 @@ export class VehicleRenderer {
       this._box = box;
       // an autorickshaw: the driver sits in the middle at the front on a bench, the handlebars before him
       if (this.carId === 'auto') { this._eye = new THREE.Vector3(0, this._road() + 1.45, box.max.z - 1.13); return this._eye; }   // (from the road, too: from the bodywork's underside the eyes were over the windscreen's top edge)
-      const rc = new THREE.Raycaster(), O = new THREE.Vector3(), D = new THREE.Vector3();
-      const cast = (ox, oy, oz, dx, dy, dz) => {
-        O.set(ox, oy, oz).applyMatrix4(body.matrixWorld);
-        D.set(dx, dy, dz).transformDirection(body.matrixWorld);
-        rc.set(O, D); rc.far = 10;
-        const h = rc.intersectObjects(meshes, false)[0];
-        return h ? h.distance : null;
-      };
-      this._probe = cast;
+      const cast = this._probe = this._caster();
       const side = mk && mk.position.x < -0.05 ? -1 : 1;
       const x = (RIGHT_HAND.has(this.carId) ? -1 : side) * THREE.MathUtils.clamp(Math.abs(mk?.position.x ?? 0.36), 0.28, 0.42);
       const top = box.max.y + 0.5;

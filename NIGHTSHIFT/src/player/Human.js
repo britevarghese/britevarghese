@@ -11,6 +11,7 @@ import { clamp, lerp } from '../core/util.js';
 import { Wardrobe, Census, person, castPerson } from './People.js';
 import { giveJaw, giveMaw } from './Jaw.js';
 import { Folk, FOLKS, CORE, unFolk } from './Folk.js';
+import { fineDetail } from './Hero.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const _p = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _k = new THREE.Vector3();
@@ -68,7 +69,7 @@ export class HumanLibrary {
   // Kerala: the player's own look first, then the Kerala crowd instead of the city set
   constructor(assets, manifest, { kerala = false, folk = true } = {}) {
     this.assets = assets; this.manifest = manifest; this.kerala = kerala; FOLKS.on = kerala && folk;   // (the off-road game's people: Folk.js. Their colours are mixed in the WebGL shader: WebGPU keeps the others)
-    this.folk = FOLKS.on ? new Folk(assets, manifest) : null;
+    this.folk = FOLKS.on ? new Folk(assets, manifest) : null; this.gl = folk;
     const base = manifest?.humans || [];
     const avatars = base.filter((h) => ['pmariano', 'alex', 'arnold', 'jake', 'kenzie', 'emilius', 'songbird', 'lucy'].includes(h.id));
     this.list = kerala && manifest?.humansKL?.length ? [base[0], ...(manifest.humansNX || []), ...manifest.humansKL.filter((h) => !/_(yellow|rose)$|^kl_elder/.test(h.id))].filter(Boolean) : [...base, ...(manifest?.humansKL || []).filter((h) => h.id === 'kl_elder')];   // (his arms are what comes out of every short sleeve)
@@ -83,9 +84,9 @@ export class HumanLibrary {
     if (this._job) return this._job;
     const anims = fetch('/assets/anims/people.json').then((r) => (r.ok ? r.json() : null)).catch(() => null).then((a) => { if (a) trimClips(a); this.anims = a; });
     const folk = this.folk ? Promise.all(CORE.map((k) => this.folk.load(k))) : null;
-    this._job = Promise.all([anims, ...this.list.map((h) => this.assets.loadGLTF(modelUrl(this.manifest, h.file), priority).then((g) => ({ ...h, scene: g.scene })).catch(() => null))])
+    this._job = Promise.all([anims, ...this.list.map((h) => this.assets.loadGLTF(modelUrl(this.manifest, h.file), priority, h.id === 'hero').then((g) => ({ ...h, scene: g.scene })).catch(() => null))])
       .then(async ([, ...ms]) => {
-        this.models = ms.filter(Boolean);
+        this.models = ms.filter(Boolean); { const you = this.models.find((m) => m.id === 'hero'); if (you && this.gl) fineDetail(you.scene); }
         for (const m of this.models) { try { m.jaw = giveJaw(m.scene); } catch (e) { console.warn(`[people] no jaw for ${m.id}:`, e.message); } }
         this.wardrobe = new Wardrobe(this.models); this.wardrobe.fine = !this.assets.lite; await this.wardrobe.load(); const W0 = this.wardrobe;
         if (folk) { await folk; this.folk.anims = this.anims; this.wardrobe.folk = this.folk; if (!this.folk.rig('fm') || !this.folk.rig('fw')) { FOLKS.on = false; for (const P of this.census.about.values()) if (P.folk) unFolk(P); for (const h of this.rest || []) try { const m = { ...h, scene: (await this.assets.loadGLTF(modelUrl(this.manifest, h.file), priority)).scene }; this.models.push(m); W0.M.set(m.id, m); m.jaw = giveJaw(m.scene); } catch { /* without it */ } await W0.load(); } }
@@ -165,11 +166,6 @@ export class HumanLibrary {
     const h = new Human(null, { ...how, person: who, lib: this });
     h.own = typeof which !== 'object';   // (leaves the census with its character; someone made elsewhere, when they do)
     return h;
-  }
-  // a plain long-sleeved shirt in a colour and the trousers with it, as one of the street's men wears them (player/Wear.js cuts them to your figure): { meshes, dispose() }
-  shirtFor(hex) {
-    if (!this.wardrobe) return null; const who = person(7, { ...this.place, sex: 'm', age: 30, folk: false, outfit: { top: hex, bottom: 0x2b3038 } }), h = new Human(null, { person: who, lib: this, shadow: false });
-    h.group.updateMatrixWorld(true); const meshes = h.worn.meshes.filter((o) => o.name === 'Top' || o.name === 'Bottom' || o.name === 'Skirt'); if (!meshes.length) { h.dispose(); return null; } return { meshes, dispose: () => h.dispose() };
   }
   // is what somebody of the story's is made from in? (asked for, if not)
   prepared(which) { const k = FOLKS.on && (AS_FOLK[which] || which)?.look?.folk; if (!k || !this.folk || this.folk.has(k)) return true; this.folk.load(k); return false; }

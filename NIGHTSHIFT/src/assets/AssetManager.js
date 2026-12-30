@@ -72,8 +72,9 @@ export class AssetManager {
     }
   }
 
-  loadGLTF(url, priority = PRIORITY.COSMETIC) {
-    return this._enqueue(url, priority, () => this.gltf.loadAsync(url).then((g) => this._shrink(g)).then(tidy));
+  // (whole: its pictures as they are, whatever the quality: you, whom one looks at all the time)
+  loadGLTF(url, priority = PRIORITY.COSMETIC, whole = false) {
+    return this._enqueue(url, priority, () => this.gltf.loadAsync(url).then((g) => (whole ? g : this._shrink(g))).then(tidy));
   }
 
   // A model's pictures no bigger than `cap` points (set by the quality: 512 on Low): the lorry alone came with 54 of 1024,

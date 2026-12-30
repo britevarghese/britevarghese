@@ -1737,11 +1737,25 @@ Asked for: "Also change the character used here into the characters from the off
 - [x] As people dress here: checked, striped and printed shirts, sleeves that end above the elbow with a bare forearm, mundu and lungi let down or folded to the knee over bare shins, sandals, a thorthu round the head or the
   neck; moustaches. All of it in the shader and by moving points: no new pictures.
 - [x] Who: men in the street, shopkeepers, drivers, riders (baked and drawn together, each in their own colours), police, firemen, staff, the women in headscarves, a third of the younger women; Babu, Leena, Firoz, Shibu, Sajan,
-  Anitha, Rajan, Nandini, Unni. You are Trailbreak's Arjun already.
+  Anitha, Rajan, Nandini, Unni.
 - [x] Faces blink and speak by shapes of their own, seen out to 34 m.
 - [x] **Streets of men**: 22 men to 4 women in Peravoor in the morning, in 1.20 as well. Whoever came from elsewhere was the first grown-up of a family, and that's the father. Now any of them, and women have more to go out for.
 - [x] `tools/dev/lineup.mjs`: anybody side by side on a plain floor, from any side, doing anything, in seconds.
+- [x] Shaped in steps of a few thousandths of a second (body, head, hair, what's cut to fit), their pictures sent to the graphics card one at a time as they're loaded, and one of each kind drawn for the first two pictures of a
+  drive, two millimetres tall: a shader is only finished when it's first drawn with. On Low in Kannur, two runs each: the game's own work 12.5 and 11.5 ms a picture (1.20: 12.6, 12.4), the slowest picture 49 and 53 ms (91, 95).
+- [x] The story's people stood up to 32 cm deep in a footpath for their first moment, and through a scene that began at once (Leena at Talap).
+- [x] The tests: all as in 1.20. What failed there fails here (`counters.mjs`: police indicators, "none tried"; `buses.mjs`: Caltex to Kadachira; `moving.mjs`: "a kerb taken for a fall").
+- [x] **You** ("Change the main character much better and more detailed character i dont like the current one"): `tools/import-hero.mjs` makes him from two models (CC BY 4.0, see the credits): the man, his skin and eyes made
+  darker, the hair on top from the one before, a beard and the sides grown on as 9,700 small tufts. `src/player/Hero.js` lays threads and pores over the relief of his pictures and lets light a little way into the skin; hair stands in its
+  own shade (it was grey at noon). His pictures aren't halved on Low.
+- [x] `src/player/Wear.js`: a bought shirt is his own in another cloth (the one cut for the body before hung in tatters); watch, bangles and ring go along the arm and the finger as they are, not along a level arm.
+- [x] **Holes in cars**: what the model had inside was cut away once one sat in it, and bits of the roof's edge and the rear pillars with it, for good. Whatever is outermost from above, the sides, the front or the back stays now.
+  The roof lining ends where the windscreen and the rear window are (`src/vehicles/CabinShells.js`, measured). `tools/dev/carsout.mjs` pictures every one from outside, `cabins.mjs` from the driver's seat, `cabinout.mjs` measures.
+- [x] **The picture stood still when one got into a kind of car for the first time**: rays shot at the bodywork to find the driver's eyes. Shot once by `tools/dev/seats.mjs` now and kept in `src/vehicles/Seats.js`. Here: Dzire 2,114 to
+  218 ms, Maruti 800 1,204 to 328, 930 1,462 to 6 and 214 for its cabin.
+- [x] In a small window the centre message lay on the mission's meter. `moving.mjs` took a real drop for a kerb: it tells them apart now.
 - [ ] Sarees, churidars and children are the ones from before: Trailbreak has none.
+- [ ] Evening jams in Peravoor's middle: the play tester, driving the white Dzire after the prologue, sat in them for minutes, an officer clearing one after another (1,302 s for the job, against 468 when it starts with it; 1.20: 492).
 - [ ] On WebGPU everybody is as before: the colours are mixed in WebGL's shader.
 
 ## 1.20: Mattannur, Thalassery's sea front, St. Angelo, Kerala's lighthouses

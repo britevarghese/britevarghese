@@ -1,3 +1,19 @@
+## 1.21.0
+
+- **A new main character.** A new face, body and clothes for the man you play: short black hair and a full beard, a plaid shirt with its sleeves rolled up, worn jeans, brown sneakers. Close up you see the weave of his shirt and the grain of his skin, and his pictures stay sharp on Low too.
+- **Shirts you buy fit.** A new shirt has the cut of his own, with its folds and buttons, in the colour you bought. Watch, bangles and ring sit along his real wrist and fingers.
+- **Cars are whole again.** Once you had sat in one, some lost bits of their bodywork: the edge of the sedan's roof, the rear pillars of the Skyline and the Supra. In others the roof lining stuck out through the windscreen, your BMW's too. All sixteen cars with a cabin of our own were looked at from inside and outside and put right.
+- **Getting into a car no longer freezes the picture.** The first time in each kind of car the game stood still while it measured where the driver's eyes are. On my test computer that went from 2.1 to 0.2 seconds in a Dzire, 1.2 to 0.3 in a Maruti 800, 1.5 to 0.2 in the Porsche.
+- **The people of the off-road game are the people of Kerala now.** The men in the streets, shopkeepers, drivers, riders, police, firemen and the women in headscarves are Trailbreak's characters: natural posture, real faces, relaxed shoulders and hands. No two are the same: face, build, skin, hair, moustache and clothes are each one's own.
+- **Dressed as people dress here.** Checked, striped and printed shirts, short sleeves with bare forearms, mundu and lungi let down or folded to the knee, sandals, a thorthu round the head.
+- **The story's people too:** Leena in her leather jacket, Babu in his work clothes, "Tiger" Shibu in a racing jacket, Firoz, Sajan, Anitha, Rajan, DySP Nandini Varma. Their eyes blink and their mouths move with what they say.
+- **As many women in the street as there should be.** There was hardly one for every five men, because a visitor to town was always the father of the family.
+- The story's people stand on the footpath, not in it, from the first moment.
+- Smoother when somebody new comes into view: everything for drawing them is made ready while the game loads.
+- The names, families, memories and voices of people are as they were.
+- Characters from the Microsoft Rocketbox library (MIT license).
+- Still open: sarees, churidars and children are the ones from before, because the off-road game has none. With the WebGPU renderer (an option, not the usual one) the people around you are as before.
+
 ## 1.20.0
 
 - **Thalassery's sea front.** Tellicherry Fort on its real outline: laterite walls with loopholes, a gate you walk in by, steps up to the rampart, guns that look out to sea. The old pier on its iron legs, closed, and Overbury's Folly with its watch tower, seats and coffee stall.

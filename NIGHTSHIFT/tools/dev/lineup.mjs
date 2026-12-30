@@ -1,6 +1,6 @@
 // The people by themselves, side by side on a plain floor, without the game round them (seconds, not minutes): who they are, how they stand, walk, run, sit, talk; from any side.
 //   node tools/dev/lineup.mjs --port N --out FILE.png --who "m:1:34,f:7:22,folk:clerk:5:40,child:3:9" [--play walk] [--speed 1.3] [--view front|side|back|face] [--t 1.2] [--low 1] [--w 1700 --h 420] [--mouth 0.8] [--blink 1] [--js "code with H (the humans), P (persons)"]
-//   who: sex:seed:age, folk:model:seed:age, child:seed:age, cast:id (the story's), uni:role:seed:age
+//   who: sex:seed:age, folk:model:seed:age, child:seed:age, cast:id (the story's), uni:role:seed:age, model:hero (you)
 import { launch } from './pw.mjs';
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, arr) => { if (a.startsWith('--')) acc.push([a.slice(2), arr[i + 1]]); return acc; }, [])), port = args.port || 3311, errs = [];
 const b = await launch(), p = await b.newPage({ viewport: { width: +(args.w || 1700), height: +(args.h || 420) } }); p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errs.push(m.text().slice(0, 300)); });
@@ -16,7 +16,7 @@ await p.evaluate(async ([low, w, h]) => {
 const r = await p.evaluate(async ([who, o]) => {
   const { THREE, L, R, S, Human, People } = window, list = who.split(','), H = [], P = []; const cast = who.includes('cast:') ? await import('/src/story/StoryData.js') : null; cast?.useKeralaStory([]);
   for (const q of list) { const [k, a, b, c] = q.split(':'); let h = null, w = null;
-    if (k === 'cast') { const C = cast.CAST[a], m = cast.castModel(a); if (m?.look) w = People.castPerson(m, L.place); else { h = L.create(m, { skin: C.tone, hair: C.hair, same: true, sex: 'm', age: C.crew?.age, outfit: C.crew?.outfit }); } }
+    if (k === 'model') h = L.create(a, {}); else if (k === 'cast') { const C = cast.CAST[a], m = cast.castModel(a); if (m?.look) w = People.castPerson(m, L.place); else { h = L.create(m, { skin: C.tone, hair: C.hair, same: true, sex: 'm', age: C.crew?.age, outfit: C.crew?.outfit }); } }
     else if (k === 'folk') w = People.person(+b, { ...L.place, folk: a, sex: /hijab|abaya|shawl|cardigan|nina|freya|amara|patrol/.test(a) ? 'f' : 'm', age: +c }); else if (k === 'child') w = People.person(+a, { ...L.place, child: +b, age: 19 }); else if (k === 'uni') w = People.person(+b, { ...L.place, sex: 'm', age: +c, outfit: { top: 0xa08a5a, bottom: 0x8c7a52, role: a } }); else w = People.person(+a, { ...L.place, sex: k, age: b ? +b : undefined });
     if (w) { await L.wardrobe.ready(w); h = L.create(w, { shadow: true }); } H.push(h); P.push(h.person || {}); }
   const n = H.length, gap = +(o.gap || 0.95), view = o.view || 'front', yaw = { front: 0, side: Math.PI / 2, back: Math.PI, face: 0, half: 0.6 }[view] ?? +view; window.H = H; window.P = P;
@@ -24,7 +24,7 @@ const r = await p.evaluate(async ([who, o]) => {
   if (o.js) await new Function('H', 'P', 'THREE', 'L', 'S', `return (async () => {${o.js}})()`)(H, P, THREE, L, S);
   const sp = +(o.speed || (o.play === 'walk' ? 1.3 : 0)), C = new THREE.PerspectiveCamera(16, R.domElement.width / R.domElement.height, 0.1, 200), T = +(o.t || 1.2), eye = Human.eye; const W = n * gap + 0.3, d = view === 'face' ? 4.2 : Math.max(W / 2 / (Math.tan(8 * Math.PI / 180) * C.aspect), 2.1 / 2 / Math.tan(8 * Math.PI / 180));
   if (view === 'face') { C.fov = Math.max(5.5, 2 * Math.atan(W / 2 / C.aspect / d) * 180 / Math.PI * 0.97); C.position.set(0, +(o.y || 1.56), d); C.lookAt(0, +(o.y || 1.56), 0); } else { C.position.set(0, 1.35, d); C.lookAt(0, 0.92, 0); } C.updateProjectionMatrix(); eye.x = 0; eye.y = 1.5; eye.z = 6; eye.zoom = 6; L.eye = { x: 0, y: 1.6, z: 3 };
-  for (let t = 0; t < T; t += 1 / 60) { L.now = t; for (const h of H) { if (o.mouth) { h.mouth = +o.mouth; h.wide = +(o.wide || 0); } if (o.blink) h.shut = true; h.animate(sp, 1 / 60); h._post?.(); } if (Math.round(t * 60) % 6 === 0) { S.updateMatrixWorld(true); for (const h of H) h.skeleton?.update(); } }
+  for (let t = 0; t < T; t += 1 / 60) { L.now = t; for (const h of H) { if (o.mouth) { h.mouth = +o.mouth; h.wide = +(o.wide || 0); } if (o.blink) h.shut = true; h.animate(sp, 1 / 60); h._post?.(); } if (Math.round(t * 60) % 6 === 0) { S.updateMatrixWorld(true); for (const h of H) { h.skeleton?.update(); } } }
   R.shadowMap.needsUpdate = true; R.render(S, C); return { loaded: Math.round(window.loaded), draws: R.info.render.calls, tris: R.info.render.triangles, P: P.map((q) => q.folk ? `${q.folk} ${q.age} ${q.low?.kind} ${q.height?.toFixed(2)}` : `${q.rig} ${q.age}`), feet: H.map((h) => +h.ankleH?.toFixed(3)), stand: H.map((h) => +h.standH?.toFixed(3)) };
 }, [args.who || 'm:1:34,m:2:50,f:3:25', { view: args.view, play: args.play, speed: args.speed, t: args.t, js: args.js, mouth: args.mouth, wide: args.wide, blink: args.blink, gap: args.gap, y: args.y }]);
 await p.screenshot({ path: args.out || 'lineup.png' }); console.log(JSON.stringify(r)); await b.close(); for (const e of [...new Set(errs)].slice(0, 8)) console.log('ERR', e); process.exit(errs.length ? 1 : 0);

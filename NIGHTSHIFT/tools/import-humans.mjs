@@ -15,8 +15,7 @@ import sharp from 'sharp';
 import { stampModels } from './carimport/stamp.mjs';
 
 export const HUMANS = [
-  // the player: a realistic young Indian man (hoodie, jeans, trainers), kept at full texture detail
-  { id: 'hero', sex: 'm', uid: '0304e3ede6f346adbe92439042ee7758', title: 'indian man', author: 'madmak21199', license: 'CC-BY-4.0', tex: 1024 },
+  // (the player, id 'hero', is made by tools/import-hero.mjs)
   { id: 'pmariano', sex: 'm', uid: 'a9c1f5d2cd7c4ca3bb46272998d3e451', title: 'Avatar Full body - Ready Player Me - pmariano', author: 'patomariano' },
   { id: 'alex', sex: 'm', uid: '006dd7a2d3734387ab4ab8d92c868788', title: 'ReadyPlayerMe - Rainbow Family: Alex', author: 'anonim.user.978' },
   { id: 'arnold', sex: 'm', uid: '4cd6354f28f24ca9ab84bf182279286a', title: 'ReadyPlayerMe - Rainbow Family: Arnold', author: 'anonim.user.978' },
@@ -95,6 +94,7 @@ manifest[KERALA ? 'humansKL' : 'humans'] = done.map(entry);
 fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
 const lines = ['# People credits', '', 'Character models from Sketchfab, used under their licenses (Creative Commons Attribution 4.0, https://creativecommons.org/licenses/by/4.0/, or the Sketchfab Free Standard license). They were converted for real-time use (animations removed, textures re-encoded, geometry compressed and, for the Kerala crowd, simplified); the game animates them with motion-captured clips (public/assets/anims).', ''];
 for (const h of [...(manifest.humans || []), ...(manifest.humansKL || [])].map((e) => ({ ...e.source }))) lines.push(`- "${h.title}" by ${h.author}, ${h.url} (${h.license === 'CC-BY-4.0' ? 'CC BY 4.0' : h.license}), modified.`);
+lines.push('- "indian man" by madmak21199, https://sketchfab.com/3d-models/0304e3ede6f346adbe92439042ee7758 (CC BY 4.0), modified: the hair on top of the main character\'s head (tools/import-hero.mjs).');
 fs.writeFileSync(path.join(outDir, 'CREDITS.md'), lines.join('\n') + '\n');
 stampModels(ROOT); // cache-busting fingerprints for the game
 console.log(`done: ${done.length}/${LIST.length}`);
