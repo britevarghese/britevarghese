@@ -102,10 +102,12 @@ const res = await p.evaluate(async ([skip, pside]) => {
       if (!H._h) {
         H._h = true; W.prioritize?.([{ x: gv.x, z: gv.z }]);
         for (let i = 0; i < 300 && !W.groundKnown(gv.x, gv.z, 30); i++) await tick(10);
-        G.player.place(gv.x - Math.sin(gv.yaw) * 30, gv.z - Math.cos(gv.yaw) * 30, gv.yaw); await tick(5);
+        { const n = G.traffic.graph.nearest(gv.x - Math.sin(gv.yaw) * 30, gv.z - Math.cos(gv.yaw) * 30, (l) => l.edge?.cls <= 7), f = n && (n.dx * Math.sin(gv.yaw) + n.dz * Math.cos(gv.yaw) < 0 ? -1 : 1); G.player.place(n?.x ?? gv.x, n?.z ?? gv.z, n ? Math.atan2(n.dx * f, n.dz * f) : gv.yaw); } await tick(5);   // (on the road, which bends there)
       }
       const v = G.player.state, d = Math.hypot(v.x - gv.x, v.z - gv.z);
-      ctl = d > 9 ? { throttle: 0.35, brake: 0, steer: 0, handbrake: 0 } : { throttle: 0, brake: 1, steer: 0, handbrake: 0 };
+      // (along the lanes: the point of one eleven metres on)
+      let st = 0; { let best = null, bd = 1e9; for (const l of G.traffic.graph.lanesNear?.(v.x, v.z, 0, 12) || []) for (const q of l.pts) { const dx = q[0] - v.x, dz = q[1] - v.z, a = dx * Math.sin(v.yaw) + dz * Math.cos(v.yaw), k = Math.abs(Math.hypot(dx, dz) - 11); if (a > 5 && k < bd) { bd = k; best = q; } } const w = d < 13 ? [gv.x, gv.z] : best; if (w) { const a = Math.atan2(w[0] - v.x, w[1] - v.z) - v.yaw; st = Math.max(-1, Math.min(1, -Math.atan2(Math.sin(a), Math.cos(a)) * 1.6)); } }
+      ctl = d > 9 ? { throttle: Math.hypot(v.vx, v.vz) < 7 ? 0.35 : 0, brake: 0, steer: st, handbrake: 0 } : { throttle: 0, brake: 1, steer: 0, handbrake: 0 };
       if (Math.hypot(v.vx, v.vz) < 0.3 && d < 11) ctl = { throttle: 0, brake: 0, steer: 0, handbrake: 1 };
       if (d > 40 && t - t0 > 20) { G.player.place(gv.x - Math.sin(gv.yaw) * 8, gv.z - Math.cos(gv.yaw) * 8, gv.yaw); }
       await tick(10); continue;

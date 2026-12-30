@@ -1740,7 +1740,8 @@ Asked for: "go on with Kannur town and Payyambalam beach". Outlines, paths and n
   the name along the edge, bays with buses nose in, people waiting. The same wherever the map has a large site.
 - [x] **"The building heights are wrong"**: the map knows the height or the floors of one building in a hundred (147 of 40,454 in Kannur town). The rest stood there as a guess by kind: two floors nearly everywhere, six for the long
   building at the Old Bus Stand, which has two. `tools/kerala/build_heights.py` measures all of them in Google's Open Buildings 2.5D (satellite, 2023, CC BY 4.0), finds the few metres its picture lies beside the map (4 m at Kannur), and sets
-  what it sees against the 15,700 whose floors are known: 2.5 million buildings, 1.53 million with one floor, 0.89 with two, 87,000 with three and more. The game's own houses take after their neighbours.
+  what it sees against the 15,700 whose floors are known: 2.5 million buildings, 1.65 million with one floor, 0.77 with two, 88,000 with three and more. No more floors than a house has ground for
+  (a tower's height had got into a thousand small ones: a twelve-storey block in a village by Peravoor). The game's own houses take after their neighbours. It costs nothing: 8.7 to 9.9 ms of the game's own work a picture in Peravoor, 9.1 before.
 - [ ] How sure that is: on buildings it hadn't seen, 49 in 100 right and 91 within a floor (41 and 93 with two floors for all). Four floors and more: 2.4 off on average (4.2 before). One floor or two is often a toss-up on a small house.
 - [x] The statue at Kannur's AKG junction, and others the map has: plain figures on a plinth, no portraits.
 - [x] **Black patches in the sea** before a low sun, on Medium and up: the reflection pass took off more sky than the water had put there (`src/renderer/AirPass.js`). An old fault.
@@ -1754,6 +1755,7 @@ Asked for: "go on with Kannur town and Payyambalam beach". Outlines, paths and n
 - [x] Pitches side by side at different heights tilted each other (up to 659 pairs in Kerala, by the map's data): each keeps its own level now (`levelGrounds`).
 - [x] A house of the game's own stood on the first metres of the sea pathway; a park's path ran through the fence of its children's corner.
 - [x] The cost on Low against 1.21: the game's own work 10.7 ms a picture by the Old Bus Stand (10.5), 8.9 at Payyambalam (9.2); a tile is built as fast.
+- [x] `prologue.mjs` set the car down 30 m straight behind Babu's place, beside the road, which bends there, and drove straight on: into a palm, now. It takes the road.
 - [x] `moving.mjs` set the car down in somebody's garden, before the house was there: it waits for the tile and takes the road now.
 - [ ] A football pitch in Kannur (Kendriya Vidyalaya) has a road along its edge, whose verge lies up to a metre higher over the pitch's last metre. As in 1.21.
 - [ ] Timetable buses go by the road past these stands; those in the bays stand there. One can't climb the statues' plinths or swim out past the surf.

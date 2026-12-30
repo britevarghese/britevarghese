@@ -169,7 +169,9 @@ def apply(cache):
         G = was.setdefault(key, [i for i, (k, h, *_) in enumerate(B) if h in GUESS and k not in (6, 7, 8) and h not in (30, 35, 40)]); J = [i for i in G if i in d and len(B[i][4]) > 2]
         if not J: continue
         A = np.array([area(B[i][4]) for i in J]); V = np.array([d[i] for i in J], 'f8'); s = signs(A, V) @ c; E = np.digitize(A, SIZES); fl = np.array([1 + np.searchsorted(L[e], v, side='right') for e, v in zip(E, s)]); seen = (V[:, 3] > 0.12) & (V[:, 2] > 1.5)
-        fl[~seen] = np.where(A[~seen] < 110, 1, 2); new = {}   # (under trees, or gone: a small house has one floor)
+        fl[~seen] = np.where(A[~seen] < 110, 1, 2); new = {}
+        # (nobody builds ten floors on a house's ground, and none that nothing was seen of: a mast, a tree on a hill or the tower next door had got into some small ones)
+        fl = np.minimum(fl, np.select([A < 90, A < 150, A < 220, A < 320, A < 480], [3, 4, 6, 9, 14], 40)); fl = np.minimum(fl, np.floor(V[:, 2] / 3.1 * np.where(A < 400, 1.6, 1.3) + 1).astype(int)); fl = np.where(V[:, 3] < 0.3, np.minimum(fl, 4), fl); fl = np.maximum(fl, 1)   # (under trees, or gone: a small house has one floor)
         for i, k, h in zip(J, fl.tolist(), V): new[i] = int(round(min(20, max(3.6, h[1] * 1.15)) * 10)) if B[i][0] == 5 else k * 31 + 3; N[min(k, 39)] += 1   # (a shed or a factory: as high as it is, not in floors)
         out, o = bytearray(), 0
         for i in sorted(new): out += u8[o:B[i][2]]; put(out, new[i]); o = B[i][3]
