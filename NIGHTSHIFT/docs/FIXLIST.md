@@ -1745,6 +1745,13 @@ Asked for: "go on with Kannur town and Payyambalam beach". Outlines, paths and n
 - [x] `tools/dev/parks.mjs`: gates and paths free to walk, nothing solid on a road, the sea pathway's floor without a gap or a step, buses' bays and waiting places clear, who's there of an evening. Kannur and parks picked at random over Kerala.
 - [x] **"fix this support issue"** (the NVIDIA App: "Program doesn't support optimization"): that list is NVIDIA's own and a game can't put itself on it; DLSS needs an RTX card. In its place Settings > Graphics has **Optimize for this
   PC**: the levels tried on the card one after another, the best smooth one kept. On battery it says that the laptop holds the card back. `tools/dev/optimize.mjs`.
+- [x] **The picture held up as a town came into view**: all of a map tile's sign boards went to the graphics card in the one picture it was first drawn in, a third of a second here by Kannur's Old Bus Stand. One to a picture now, before
+  the tile is shown (`KeralaWorld._buildSteps`), and the stands' boards packed side by side: half that, and part of what's left is a check made only in tests.
+- [x] Pitches side by side at different heights tilted each other (up to 659 pairs in Kerala, by the map's data): each keeps its own level now (`levelGrounds`).
+- [x] A house of the game's own stood on the first metres of the sea pathway; a park's path ran through the fence of its children's corner.
+- [x] The cost on Low against 1.21: the game's own work 10.7 ms a picture by the Old Bus Stand (10.5), 8.9 at Payyambalam (9.2); a tile is built as fast.
+- [x] `moving.mjs` set the car down in somebody's garden, before the house was there: it waits for the tile and takes the road now.
+- [ ] A football pitch in Kannur (Kendriya Vidyalaya) has a road along its edge, whose verge lies up to a metre higher over the pitch's last metre. As in 1.21.
 - [ ] Timetable buses go by the road past these stands; those in the bays stand there. One can't climb the statues' plinths or swim out past the surf.
 
 ## 1.21: the people of the off-road game
