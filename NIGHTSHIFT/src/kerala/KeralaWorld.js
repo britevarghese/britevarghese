@@ -81,7 +81,7 @@ function waterMaterial() {
         vec2 wB = texture2D(uRip, vLP / 97.0 + uR2).xy - 0.5, wA = texture2D(uRip, vLP / 6.1 + uR0).xy - 0.5, wC = texture2D(uRip, vec2(vLP.y, -vLP.x) / 13.7 + uR1).xy - 0.5;
         vec2 wS = wG(vLP + wB * 14.0, length(fwidth(vLP))) * 1.5 + (wA + vec2(-wC.y, wC.x)) * (0.16 + 0.5 * smoothstep(-0.12, 0.2, wB.x)); vec3 wN = normalize(vec3(-wS.x, 1.0, -wS.y)); normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz);`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        diffuseColor.rgb = mix(mix(diffuseColor.rgb, vec3(0.034, 0.05, 0.024), vUp), mix(vec3(0.16, 0.42, 0.40), vec3(0.1, 0.135, 0.07), vUp), clamp(wH(vLP) * 5.0 + 0.3, 0.0, 1.0) * 0.45);`)
+        diffuseColor.rgb = mix(mix(diffuseColor.rgb, vec3(0.034, 0.05, 0.024), vUp), mix(vec3(0.16, 0.42, 0.40), vec3(0.058, 0.08, 0.042), vUp), clamp(wH(vLP) * 5.0 + 0.3, 0.0, 1.0) * 0.45);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         { vec3 wV = normalize((vec4(normalize(vViewPosition), 0.0) * viewMatrix).xyz), wR = reflect(-wV, wN); float wF = 0.02 + 0.85 * pow(1.0 - clamp(dot(wN, wV), 0.09, 1.0), 5.0), wE = abs(wR.y) + 0.06;
           vec3 wK = mix(mix(uHorA, uHorS, smoothstep(-0.6, 0.55, dot(wR.xz / max(length(wR.xz), 1e-3), uSun))), uTop, pow(smoothstep(0.0, 0.5, wE), 0.8));

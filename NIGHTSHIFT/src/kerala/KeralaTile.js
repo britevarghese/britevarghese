@@ -16,6 +16,8 @@ import { opens } from '../world/Doorway.js';
 import { addShops, ONE, TWO } from './ShopSigns.js';
 import { placesOfTile, shopsOfTile, takeShop, lanesOfTile } from './RealPlaces.js';
 import { TileLanes, laneNear } from '../places/Lanes.js';
+import { valleys, valleyWater, valleyByRoads, valleyAt, valleyMesh } from './Valley.js';
+import { steelRoads, trusses } from '../places/Truss.js';
 import { prepareSites, levelSites } from '../places/Akkare.js';
 import { addPorch, addGate, inPorch, layPorch } from './Porches.js';
 import { homeOf, oddHome, blockOf, frameOf, farRoof, planOf, packPlan, Home } from './Villas.js';
@@ -411,6 +413,7 @@ export class KeralaTile {
     // build leans on, onRoad first, were thrown out of their fast code again and again)
     this.roads = (data.r || []).map((r) => ({ cls: r[0], lanes: r[1], flags: r[2], layer: r[3], name: this.names[r[4]] || '', ref: this.names[r[5]] || '', dirt: r[6] === 1, pts: decodeLine(r, 7), surf: null, deck: null, drawn: null }));
     addStands(this, data, (h) => decodeLine(h, 2)); this.yard = yardsOf(this, data.b || [], (h) => decodeLine(h, 2));   // (a bus stand's yard: null, or whether (e, n) is in one)
+    steelRoads(this);
     this._shortTunnels();
     this._roundCorners();
     this.colliders = [];
@@ -596,19 +599,20 @@ export class KeralaTile {
     this.group = g; this.rails = new TileRails(this);   // (the railway through it: rail/Rails.js)
     yield* this._cutService(d);
     yield* this._joinGaps();
+    this._valley = valleys(this, decodeLine);   // (the wide rivers of the hills: Valley.js)
     yield* this._rasters(d, opts);
     yield 'tile:smooth';   // (each its own step: with the rasters' last, up to 30 ms)
     this._smoothTowns();
     yield 'tile:sink';
     this._sinkWater(this._edgeShared = opts.edgeSink);
     yield 'tile:rasters';
-    this._refine(opts.terrainN || 129);
+    this._refine(opts.terrainN || 129); valleyWater(this, this._edgeShared);
     yield* this._gradeRoads();
     if (this.rails.runs.length) { yield 'tile:rails+grade'; this.rails.grade(); }
     this.h0r = null;
     yield 'tile:carve';
     yield* this._carveSteps();
-    this._sinkPonds();
+    this._sinkPonds(); valleyByRoads(this);
     yield 'tile:grade';
     const beach = yield* this._beachSteps(M, d);
     g.add(yield* this._terrainSteps(M));
@@ -667,7 +671,8 @@ export class KeralaTile {
     for (const [k, rr] of d.w || []) {
       if (this._due()) { fl(); yield 'raster:landuse+'; this._ys = performance.now(); }
       const R = rings(rr), code = k === 9 ? C.sea : C.water;
-      path(V, R); V.fillStyle = '#2a4e52'; V.fill('evenodd');
+      path(V, R); V.fillStyle = this._valley?.has(rr) ? '#85775a' : '#2a4e52';   // (a hill river's shore: sand and gravel)
+      V.fill('evenodd');
       path(K, R); K.fillStyle = KC(code); K.fill('evenodd');
     }
     // rivers and canals drawn as lines
@@ -816,6 +821,8 @@ export class KeralaTile {
   *_canalsSteps() {
     if (this._cn) return this._cn;
     const out = this._cn = [];
+    // (a river's line runs down the middle of its mapped water as well: there it's no channel of its own. It was dug into the river's bed with banks to it, one river inside the other)
+    const wide = (this.data.w || []).filter(([k]) => k !== 9).map(([, rr]) => { const R = rr.map((r) => decodeLine(r, 0)), b = [Infinity, Infinity, -Infinity, -Infinity]; for (const [e, n] of R[0]) { b[0] = Math.min(b[0], e); b[1] = Math.min(b[1], n); b[2] = Math.max(b[2], e); b[3] = Math.max(b[3], n); } return { R, b }; }), inWide = ([e, n]) => wide.some(({ R, b }) => { if (e < b[0] || e > b[2] || n < b[1] || n > b[3]) return false; let c = false; for (const r of R) for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > n) !== (r[j][1] > n) && e < (r[j][0] - r[i][0]) * (n - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; });
     for (const w of this.data.wl || []) {
       if (this._due()) { yield 'tile:canals+'; this._ys = performance.now(); }
       if (w[0] === 3) continue;
@@ -828,6 +835,7 @@ export class KeralaTile {
         for (let s2 = i ? 1 : 0; s2 <= k; s2++) {
           if (this._due()) { yield 'tile:canals+'; this._ys = performance.now(); }
           const q = i ? [ae + (be - ae) * s2 / k, an + (bn - an) * s2 / k] : pts[0];
+          if (wide.length && inWide(q)) { flush(); continue; }
           // over a road: where it crosses (a culvert), a break; where it runs along it (the map's line lies on the road),
           // beside it, as Kerala's canals run
           const r = this._roadNear(q[0], q[1], hw + 0.8);
@@ -857,6 +865,7 @@ export class KeralaTile {
     for (const [k, rr] of this.data.w || []) {
       if (k === 9) continue;
       if (this._due()) { yield 'tile:canals+'; this._ys = performance.now(); }
+      if (this._valley?.has(rr)) continue;
       const ring = decodeLine(rr[0], 0); if (ring.length < 3) continue;
       let area = 0, per = 0;
       for (let i = 0; i < ring.length; i++) { const a = ring[i], b = ring[(i + 1) % ring.length]; area += a[0] * b[1] - b[0] * a[1]; per += hyp(b[0] - a[0], b[1] - a[1]); }
@@ -951,7 +960,7 @@ export class KeralaTile {
     const boxes = new Map(), all = (this._wpolys || []).filter((W) => W.hill), done = new Set(all.map((W) => W.src));
     this._pondY = new Map();
     for (const [k, rr] of this.data.w || []) {
-      if (k === 9 || done.has(rr)) continue;
+      if (k === 9 || done.has(rr) || this._valley?.has(rr)) continue;
       const ring = decodeLine(rr[0], 0); if (ring.length < 3) continue;
       let lo = Infinity, e0 = Infinity, n0 = Infinity, e1 = -Infinity, n1 = -Infinity;
       for (const [e, n] of ring) { lo = Math.min(lo, this._h0At(e, n)); e0 = Math.min(e0, e); n0 = Math.min(n0, n); e1 = Math.max(e1, e); n1 = Math.max(n1, n); }
@@ -979,6 +988,7 @@ export class KeralaTile {
   // metres up in the air)
   waterTop(e, n) { return this.classAt(e, n) === C.sea ? 0 : this._waterY(e, n); }
   _waterY(e, n) {
+    if (this._vw) { const v = valleyAt(this._vw, e, n); if (v > -1e8) return v; }
     const g0 = this._h0At(e, n);
     return g0 < INLAND ? this.waterLevel : Math.max(this.heightAt(e, n) + 0.12, g0 - 0.6);
   }
@@ -1196,7 +1206,7 @@ export class KeralaTile {
     // the road along the dam's top ran 9 m under the reservoir
     const lakes = [];
     for (const [k, rr] of this.data.w || []) {
-      if (k === 9) continue;
+      if (k === 9 || this._valley?.has(rr)) continue;
       const R = decodeLine(rr[0], 0); let lo = Infinity, e0 = Infinity, n0 = Infinity, e1 = -Infinity, n1 = -Infinity;
       for (const [e, n] of R) { lo = Math.min(lo, this._h0At(e, n)); e0 = Math.min(e0, e); n0 = Math.min(n0, n); e1 = Math.max(e1, e); n1 = Math.max(n1, n); }
       if (R.length > 2 && lo >= INLAND) lakes.push([R, lo + 0.3, e0, n0, e1, n1]);
@@ -1208,6 +1218,7 @@ export class KeralaTile {
         let c = false; for (let i = 0, j = R.length - 1; i < R.length; j = i++) if ((R[i][1] > n) !== (R[j][1] > n) && e < ((R[j][0] - R[i][0]) * (n - R[i][1])) / (R[j][1] - R[i][1]) + R[i][0]) c = !c;
         if (c) y = top;
       }
+      if (this._vw && this.classAt(e, n) === C.water) { const v = valleyAt(this._vw, e, n); if (v > -1e8) y = Math.max(y, v + 0.7); }
       return y;
     };
     const isW = (e, n) => { const c = this.classAt(e, n); return c === C.water || c === C.sea; };
@@ -2393,6 +2404,7 @@ export class KeralaTile {
     const ring = (r) => decodeLine(r, 0).map(([e, n]) => new THREE.Vector2(-e, n));
     for (const [k, rr] of d.w || []) {
       if (this._due()) { yield 'tile:water+'; this._ys = performance.now(); }
+      if (this._valley?.has(rr)) continue;
       const contour = ring(rr[0]), holes = rr.slice(1).map(ring);
       if (contour.length < 3) continue;
       const tris = THREE.ShapeUtils.triangulateShape(contour, holes);
@@ -2407,6 +2419,7 @@ export class KeralaTile {
       g.setIndex(tris.flat());
       geos.push(faceUp(g));
     }
+    if (this._vw) { const [P, I] = valleyMesh(this._vw), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(P), 3)); g.setIndex(I); geos.push(faceUp(g)); }
     // rivers / canals as ribbons
     // (in runs, broken where a road crosses: the road carries over it)
     for (const c of this._canals()) {
@@ -2856,7 +2869,7 @@ export class KeralaTile {
               edge(hw + 0.75, 0.17, hw + 2.2, 0.2, [0.26 * j, 0.25 * j, 0.22 * j]); // footpath slabs
               edge(hw + 2.2, 0.2, hw + 2.2, -0.35, conc, grime);
             } else edge(hw + 0.75, 0.17, hw + 0.95, -0.35, conc, grime);
-          } else if (A.water && B.water && inTile(mid) && !nj(mid[0], mid[1], 4.5) && !nj(xo(A, hw), zo(A, hw), 4.5) && !nj(xo(B, hw), zo(B, hw), 4.5) && Number.isFinite(A.y0) && Number.isFinite(B.y0)
+          } else if (!r.steel && A.water && B.water && inTile(mid) && !nj(mid[0], mid[1], 4.5) && !nj(xo(A, hw), zo(A, hw), 4.5) && !nj(xo(B, hw), zo(B, hw), 4.5) && Number.isFinite(A.y0) && Number.isFinite(B.y0)
             && !this.onRoad(xo(A, hw), zo(A, hw), 0.6, ri) && !this.onRoad(xo(B, hw), zo(B, hw), 0.6, ri) && !this.onRoad((xo(A, hw) + xo(B, hw)) / 2, (zo(A, hw) + zo(B, hw)) / 2, 0.6, ri)) {
             // canal side / bridge: a whitewashed parapet on a granite side wall going down to the water; solid (it stops
             // short of a junction's corner: room for a car to turn)
@@ -4320,6 +4333,7 @@ export class KeralaTile {
     if (roofsFlat.length) { if (this._due()) { yield 'tile:bmerge+'; this._ys = performance.now(); } const g = yield* mergeSteps(strip(roofsFlat), due); if (g) out.push(new THREE.Mesh(g, M.klRoofFlat)); }
     if (tanks.length) { if (this._due()) { yield 'tile:bmerge+'; this._ys = performance.now(); } const g = yield* mergeSteps(tanks, due); if (g) out.push(new THREE.Mesh(g, M.klTank)); }
     if (this.sta?.pumps.length) this.sta.raisePumps(bulbs, pre, hidden);
+    if (M.worship) out.push(...trusses(this, M.worship.paint, opts.shadows));   // (steel bridges: places/Truss.js)
     if (this.lan) { yield 'tile:lanes'; out.push(...this.lan.build({ paint: M.worship.paint, yard: M.klYard }, opts.shadows)); }
     if (bulbs.p.length && M.klFestive) {
       const g = new THREE.BufferGeometry();
