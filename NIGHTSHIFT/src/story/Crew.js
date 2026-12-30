@@ -10,7 +10,7 @@
 //   stand    stay put, facing a yaw or a point
 //   board    getting into a vehicle; car: sitting in it; alight: getting out
 //   hidden   not in the world for now
-import { CAST } from './StoryData.js';
+import { CAST, castModel } from './StoryData.js';
 import * as THREE from 'three';
 import { VehicleInteraction, BodyIK } from '../vehicles/Interaction.js';
 import { clamp } from '../core/util.js';
@@ -21,12 +21,13 @@ const turn = (a, b, k) => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2;
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q0 = new THREE.Quaternion(), _q1 = new THREE.Quaternion(), _m = new THREE.Matrix4();
 const _up = new THREE.Vector3(0, 1, 0), _o = new THREE.Vector3(), _lk = new THREE.Vector3();
 
+const C0 = (id) => { const m = CAST[id]?.folk && castModel(id); return m === CAST[id]?.folk ? m : null; };   // (one of the story's own, as one of the off-road game's people)
 export class CrewMember {
   // (model: one of the cast's models, or somebody from People.js)
   constructor(game, { id, name, model, outfit = null, slot = [1.1, -0.9] }) {
     this.game = game; this.id = id; this.name = name;
     // (a number: somebody put together from parts, always the same one for it; a name: a whole model, in the skin the story gives them)
-    const C = CAST[id] || {}, h = game.humans.create(model, { shadow: game.preset.shadows !== 'off' && game.preset.shadows !== 'still', outfit, ...(typeof model === 'number' ? { same: true, sex: 'm', age: C.crew?.age } : typeof model === 'string' && C.tone ? { skin: C.tone, hair: C.hair } : {}) });
+    if (C0(id)) { model = C0(id); outfit = null; } const C = CAST[id] || {}, h = game.humans.create(model, { shadow: game.preset.shadows !== 'off' && game.preset.shadows !== 'still', outfit, ...(typeof model === 'number' ? { same: true, sex: 'm', age: C.crew?.age } : typeof model === 'string' && C.tone ? { skin: C.tone, hair: C.hair } : {}) });
     this.human = h;
     this.group = new THREE.Group(); this.group.name = 'crew_' + id;
     if (h) this.group.add(h.group);

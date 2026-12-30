@@ -610,7 +610,7 @@ export class BankPeople {
     this.manager = add('manager', 0, m.manager, { sit: true, sex: 'm', age: 54, outfit: { top: 0x8fb0d8, bottom: 0x1f2430 } });
     add('help', 0, m.helpStaff, { sex: 'f', age: 47 });
     // the guard: an ex-serviceman in khaki
-    this.guard = add('guard', 0, m.guard, { sex: 'm', age: 58, outfit: { top: 0xb8a070, bottom: 0x8a7650 } });
+    this.guard = add('guard', 0, m.guard, { sex: 'm', age: 58, outfit: { top: 0xb8a070, bottom: 0x8a7650, role: 'police' } });
     // customers: in the queue, on the chairs, at the enquiry window
     for (const q of m.queue) { const p = add('customer', 0, q); if (p) p.lane = q.yaw; }
     for (const q of m.seats.slice(0, 2)) add('customer', 0, q, { sit: true, age: 40 + Math.floor(Math.random() * 32) });

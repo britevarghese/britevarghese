@@ -219,7 +219,7 @@ export class Game {
     // foot, other players, mission contacts and the pedestrians nearest the camera
     this.mirrors = new Mirrors(this.rm);
     this.trafficDrivers = new TrafficDrivers(this);
-    this.humans = new HumanLibrary(this.assets, this.lib.manifest, { kerala: !!this.world.kerala });
+    this.humans = new HumanLibrary(this.assets, this.lib.manifest, { kerala: !!this.world.kerala, folk: this.rm.backend !== 'webgpu' });
     this.peds.humans = this.humans; this.peds.people = preset.people ?? 8;
     this.humans.load(3).then(() => { this.onFoot.useHuman(); this._warmPeople(); }); // small (~4 MB): ahead of the rival cars
     this.audio = new AudioManager(this.settings.audio);

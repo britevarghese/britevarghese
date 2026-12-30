@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { rng, clamp } from '../core/util.js';
 import { REF, canvas, mixHex, lin, smooth, make } from './PeoplePaint.js';
 import { swayBones, skirtWeights, palluWeights, plaitWeights, hairWeights } from './Sway.js';
+import { FOLKS, giveFolk, unFolk, genesOf, stout } from './Folk.js';
 
 const clean = (n) => n.replace(/^mixamorig\d*[:_]?/i, '').replace(/_\d+$/, '');
 const pick = (R, L) => L[Math.min(L.length - 1, Math.floor(R() * L.length))];
@@ -82,6 +83,7 @@ export class Wardrobe {
 
   rig(id) {
     if (this.rigs[id] !== undefined) return this.rigs[id];
+    if (id === 'fm' || id === 'fw') { const r = this.folk?.rig(id); if (r) this.rigs[id] = r; return r || null; }
     const D = RIGS[id], host = this.M.get(D.host), skin = host && this._mesh(D.host, new RegExp(D.head));
     if (!skin) return (this.rigs[id] = null);
     const S = host.scene; S.updateMatrixWorld(true);
@@ -492,7 +494,8 @@ const jitter = (R, h, a) => { const c = new THREE.Color(h), q = {}; c.getHSL(q);
 //   (west: Port Halvern's people: no mundus, kurtas or churidars, all sorts of skin and hair; plain: no patterns, for a rider)
 // (faith: 'h', 'm', 'c', where it's known: who wears a scarf, a bindi, sandal paste. child: how old, if they are one; school: on their way
 // there, in its colours)
-export function person(seed, { sex, outfit = null, age, rigs = null, west = false, faith = null, child = 0, school = false } = {}) {
+export function person(seed, opts = {}) { const P = made(seed, opts); return opts.folk === false || opts.west ? P : giveFolk(P, { faith: opts.faith, role: opts.outfit?.role, as: opts.folk }); }
+function made(seed, { sex, outfit = null, age, rigs = null, west = false, faith = null, child = 0, school = false } = {}) {
   const R = rng(Math.imul((seed | 0) ^ 0x5bd1e995, 0x2545f491) >>> 0); for (let i = 0; i < 3; i++) R();
   const g = R() < 0.6 ? 'm' : 'f', s = sex || g, P = { seed, sex: s };
   P.age = age ?? Math.round(s === 'm' ? 19 + R() ** 1.3 * 54 : 18 + R() ** 1.4 * 50);
@@ -570,6 +573,7 @@ export function person(seed, { sex, outfit = null, age, rigs = null, west = fals
     P.height = (0.76 + child * 0.059) * (0.97 + R() * 0.06) - (s === 'f' ? Math.max(0, child - 12) * 0.018 : 0); P.girth = -0.35 + R() * 0.4; P.belly = 0; P.broad = -1; P.beard = 'none'; P.grey = 0; P.recede = 0; P.glasses = R() < 0.07; P.mark = null; if (P.photo && s === 'm') P.hair = P.head;
     P.face.chinY = -0.7; P.face.jaw = -0.6; P.face.noseL = -0.6; P.face.noseW = -0.4; P.face.cheek = 0.7; P.brows.w = 0.6;
     if (school) { const two = seed % 3; if (s === 'm') { P.top = { kind: 'half', c: [0xe9eef4, 0xbfd4ea, 0xf1ead2][two], c2: 0xffffff, pat: 'plain', k: 0.5 }; P.low = { kind: 'slacks', c: [0x1f2c4d, 0x2a3440, 0x4a2f22][two], pat: 'plain' }; } else { P.top = { ...P.top, c: [0xdfe7f1, 0xc3d6ea, 0xeee6cc][two], c2: [0x1f2c4d, 0x2a3440, 0x6a2030][two], pat: 'plain' }; P.low = { ...P.low, c: [0x1f2c4d, 0x2a3440, 0x6a2030][two], pat: 'plain' }; } P.bag = [0x8a1c22, 0x1b4f8a, 0x2c6a3a, 0x3a3a40, 0xa8551c][seed % 5]; }
+    if (FOLKS.on && s === 'm') { P.top.kind = seed % 5 === 1 && !school ? 'tee' : 'half'; P.low = { ...P.low, kind: 'slacks', fold: false }; P.untucked = false; P.glasses = false; if (P.top.kind === 'tee' && P.top.pat !== 'stripe') P.top.pat = 'plain'; P.shoe = 'nx_green'; }   // (the clothes there are for them: the men's are another game's now)
     P.child = child;
   }
   P.name = P.scarf !== undefined ? pick(R, VEILED) : pick(R, west ? (s === 'm' ? MEN_W : WOMEN_W) : s === 'm' ? MEN : WOMEN); P.initial = INITIALS[Math.floor(R() * INITIALS.length)];
@@ -581,8 +585,8 @@ export function person(seed, { sex, outfit = null, age, rigs = null, west = fals
 // one of the story's own: a person from a number, with what's settled about them put over it (look: { head, grey, beard,
 // tone, top, low, ... })
 export function castPerson({ seed, sex, age, look = {} }, opts = {}) {
-  const P = person(seed, { ...opts, sex, age }); for (const [k, v] of Object.entries(look)) P[k] = v && typeof v === 'object' && !Array.isArray(v) ? { ...P[k], ...v } : v;
-  P.cast = true; if (look.head && P.photo && P.sex === 'm') P.hair = P.head; return P;
+  const { folk, ...own } = look, P = person(seed, { ...opts, sex, age, folk: false }); for (const [k, v] of Object.entries(own)) P[k] = v && typeof v === 'object' && !Array.isArray(v) ? { ...P[k], ...v } : v;
+  P.cast = true; if (look.head && P.photo && P.sex === 'm') P.hair = P.head; return folk === false || opts.west ? P : giveFolk(P, { as: folk });
 }
 
 // how alike two people are at a glance: 0 = nothing in common, 1 = could be the same person
@@ -633,6 +637,10 @@ Object.assign(Wardrobe.prototype, {
   // what this person is made of: the pieces, each with its material, and the pictures to paint
   plan(P) {
     const pics = {}, L = [], rig = P.rig, W = this;
+    if (P.folk) {   // (one of Trailbreak's people, dressed as they come: only a mundu or a lungi is wound round them here)
+      if ((P.low.kind === 'mundu' || P.low.kind === 'lungi') && W.folk.has('clerk')) { pics.low = null; L.push({ name: 'Bottom', own: true, part: W.wrap(rig, P.low.fold ? 'mundu_fold' : 'mundu', [W.folk.base.get('clerk').parts.look], P.low.fold ? { y0: 0.985, y1: 0.47, clear: 0.014, flare: 0.02, folds: 0.008, lap: 0.012, rows: 11, snug: 4, legs: 0.96 } : { y0: 0.985, y1: 0.075, clear: 0.012, flare: 0.012, folds: 0.007, lap: 0.01, rows: 16, snug: 4, legs: 0.8 }), mat: (t) => ({ map: t.low, side: THREE.DoubleSide }) }); }
+      return { L, pics };
+    }
     const put = (name, part, mat, own = true) => { if (part) L.push({ name, part, mat, own }); };
     const tone = new THREE.Color(lin(P.tone[0]) / lin(REF[0]), lin(P.tone[1]) / lin(REF[1]), lin(P.tone[2]) / lin(REF[2]));
     const flat = new THREE.Color().setRGB(lin(P.tone[0]) * 0.92, lin(P.tone[1]) * 0.9, lin(P.tone[2]) * 0.88, THREE.LinearSRGBColorSpace);
@@ -735,10 +743,12 @@ Object.assign(Wardrobe.prototype, {
   ready(P) {
     if (P.made) return Promise.resolve(P);
     if (P.making) return P.making;
+    if (P.folk && !this.folk.has(P.folk) && !P.lost) return (P.making = this.folk.load(P.folk).then((b) => { P.making = null; if (!b) { P.lost = true; this.settle(P); } return this.ready(P); }));
     const w = this._worker(), plan = this.plan(P);
+    if (P.folk && !plan.L.length) { P.made = { plan, pics: {}, geos: {} }; return Promise.resolve(P); }
     if (!w) { this._now(P, plan); return Promise.resolve(P); }
-    const id = ++this._id, keys = [...new Set(plan.L.filter((l) => l.own).map((l) => l.part.key))];
-    for (const l of plan.L) if (l.own && !this._sent.has(l.part.key)) { this._sent.add(l.part.key); w.postMessage({ part: l.part.key, pos: l.part.geo.attributes.position.array, nor: l.part.geo.attributes.normal.array }); }
+    const id = ++this._id, keys = P.folk ? [] : [...new Set(plan.L.filter((l) => l.own).map((l) => l.part.key))];
+    if (!P.folk) for (const l of plan.L) if (l.own && !this._sent.has(l.part.key)) { this._sent.add(l.part.key); w.postMessage({ part: l.part.key, pos: l.part.geo.attributes.position.array, nor: l.part.geo.attributes.normal.array }); }
     return (P.making = new Promise((res) => {
       this._jobs.set(id, (r) => { P.making = null; if (r.error || P.made) { if (!P.made) this._now(P, plan); } else P.made = { plan, pics: r.pics, geos: r.geos }; res(P); });
       const { made, making, alike: like, ...plain } = P; void made; void making; void like;
@@ -746,10 +756,12 @@ Object.assign(Wardrobe.prototype, {
     }));
   },
   _now(P, plan = this.plan(P)) {
-    const geos = {}; for (const l of plan.L) if (l.own) geos[l.part.key] = [l.part.geo.attributes.position.array, l.part.geo.attributes.normal.array];
+    const geos = {}; if (!P.folk) for (const l of plan.L) if (l.own) geos[l.part.key] = [l.part.geo.attributes.position.array, l.part.geo.attributes.normal.array];
     const r = make(P, this._frameOf(this.rig(P.rig)), { pics: plan.pics, geos }, this.pic, this.size);
     P.made = { plan, ...r };
   },
+  // (whoever's own model isn't in is made from one that is; nobody of theirs at all, from parts as before)
+  settle(P) { if (P.folk && !this.folk?.has(P.folk)) { const k = this.folk?.any(P); if (k) { P.folk = k; P.head = P.hair = `folk_${k}`; } else unFolk(P); P.made = null; } return P; },
   _worker() {
     if (this._w !== undefined) return this._w;
     this._w = null; this._jobs = new Map(); this._sent = new Set(); this._id = 0;
@@ -772,14 +784,14 @@ Object.assign(Wardrobe.prototype, {
   // the pieces as meshes on a skeleton: { meshes, own } (own: what's freed with the person)
   dress(P, skeleton, shadow = true) {
     if (!P.made) this._now(P);
-    const { plan, pics, geos } = P.made, own = [], t = {}, white = this._cloth(null);
+    const { plan, pics, geos } = P.made, own = [], t = {}, white = this._cloth(null), G = P.folk ? genesOf(P) : null, rig = G && this.rig(P.rig), F = G && this.folk.make(P.folk, G, skeleton, rig, shadow, plan.L.length ? [(P.low.fold ? 0.56 : 0.3) * rig.u, 0.99 * rig.u] : null);
     for (const k in pics) own.push(t[k] = tex(pics[k]));
     const meshes = plan.L.map((l) => {
       let geo = l.part.geo, m = l.mat;
       if (l.own) {
         geo = new THREE.BufferGeometry(); const src = l.part.geo;
         for (const k in src.attributes) if (k !== 'position') geo.setAttribute(k, src.attributes[k]);
-        geo.setIndex(src.index); geo.setAttribute('position', new THREE.BufferAttribute(geos[l.part.key], 3)); own.push(geo);
+        geo.setIndex(src.index); geo.setAttribute('position', new THREE.BufferAttribute(F ? stout(src.attributes.position.array, rig.at, G) : geos[l.part.key], 3)); own.push(geo);
       }
       // (cloth has no shine: lit from inside, through a sleeve or a neck, it glinted white)
       if (typeof m === 'function') { m = m(t); if (!m.isMaterial) { const { cloth, ...q } = m; m = cloth ? new THREE.MeshLambertMaterial({ map: white, ...q }) : new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0, map: white, ...q }); } own.push(m); }
@@ -787,12 +799,12 @@ Object.assign(Wardrobe.prototype, {
       return o;
     });
     P.made = null;   // (the pictures are the meshes' now: dressed again, they're made again)
-    return { meshes, own };
+    return F ? { meshes: [...F.meshes, ...meshes], own, drop: F.drop, folk: F } : { meshes, own };
   },
   // (The pieces' shared attributes stay on the GPU: only the shape of the face and figure was this person's. Taken off
   // the geometry first, or three.js frees them along with it)
   undress(d) {
-    for (const m of d.meshes) m.removeFromParent();
+    for (const m of d.meshes) m.removeFromParent(); d.drop?.();
     for (const o of d.own) { if (o.isBufferGeometry) { for (const k in o.attributes) if (k !== 'position') delete o.attributes[k]; o.index = null; } o.dispose(); }
   },
   _second(rig, id) { const ms = []; this.M.get(id).scene.traverse((o) => { if (o.isSkinnedMesh && /Wolf3D_Eye/.test(o.material.name)) ms.push(o); }); return ms.length < 2 ? null : this.part(rig, id, /Wolf3D_Eye/, 1); },
@@ -800,7 +812,7 @@ Object.assign(Wardrobe.prototype, {
   _eyes(id) { return (this._em ||= {})[id] ||= Object.assign(new THREE.MeshStandardMaterial({ map: (this._mesh('jake', /Wolf3D_Eye/) || this._mesh(id, /Wolf3D_Eye/)).material.map, roughness: 0.3, metalness: 0 }), { color: new THREE.Color(0.6, 0.54, 0.5) }); },
   // a new skeleton for this person: { rig, root, skeleton }
   frame(P) {
-    const rig = this.rig(P.rig); if (!rig) return null;
+    this.settle(P); const rig = this.rig(P.rig); if (!rig) return null;
     const root = rig.model.scene.clone(true), by = {}; root.traverse((o) => { if (o.isBone) by[clean(o.name)] ||= o; });
     // (what hangs has bones of its own, outside the figure: Sway puts them where they are, in the world)
     for (const w of rig.sway) { const b = by[w.n] = new THREE.Bone(); b.name = w.n; b.sway = true; b.matrixAutoUpdate = b.matrixWorldAutoUpdate = false; }

@@ -9,7 +9,7 @@ import { ML, TODO, NAMES, TITLES, shown } from './Malayalam.js';
 import { bus } from '../core/EventBus.js';
 import { markerBeam, markerRing } from '../world/MarkerBeam.js';
 import { clamp, formatMoney } from '../core/util.js';
-import { CAST, STORY, STORY_CHAPTERS, inTheHills } from './StoryData.js';
+import { CAST, STORY, STORY_CHAPTERS, inTheHills, castModel } from './StoryData.js';
 import { buildCharacter } from '../player/OnFoot.js';
 import { Vehicle } from '../vehicles/Vehicle.js';
 import { AIDriver } from '../vehicles/AIDriver.js';
@@ -220,8 +220,8 @@ export class Story {
     if (!r && d < 250 && g.humans?.ready && !s.noRider) {
       // (placed once the place has loaded round you: the spot is worked out again from the roads now there)
       s.target = this._resolve(st.to, this.active.m);
-      const c = CAST[st.rider] || {}, look = c.crew || {};
-      r = new CrewMember(g, { id: st.rider, name: c.name || st.rider, model: look.model || c.model || 'jake', outfit: look.outfit || null });
+      const c = CAST[st.rider] || {}, look = c.crew || {}, m = castModel(st.rider) ?? 'jake'; if (!g.humans.prepared(m)) return null;
+      r = new CrewMember(g, { id: st.rider, name: c.name || st.rider, model: m, outfit: look.outfit || null });
       if (!r.ok) { r.dispose(); s.noRider = true; return null; }
       const k = this._kerb(s.target.x, s.target.z);
       r.place(k.x, k.z, k.face); r.stand(k.face);
@@ -470,7 +470,7 @@ export class Story {
       guest = this.riders?.[id] || null;
       if (!guest) {
         if (!(look.model || c.model)) return false;
-        guest = new CrewMember(g, { id, name: c.name || id, model: look.model || c.model, outfit: look.outfit || null });
+        guest = new CrewMember(g, { id, name: c.name || id, model: castModel(id), outfit: look.outfit || null });
         if (!guest.ok) { guest.dispose(); return false; }
         (this.riders ||= {})[id] = guest;
       }
@@ -1153,7 +1153,8 @@ export class Story {
 
   // mission contacts become realistic characters once the people models are loaded
   _humanize(gv, id) {
-    const h = this.game.humans.create(CAST[id]?.model || id.length, { shadow: this.game.preset.shadows !== 'off' && this.game.preset.shadows !== 'still', skin: CAST[id]?.tone, hair: CAST[id]?.hair });
+    const m = castModel(id) ?? id.length; if (!this.game.humans.prepared(m)) return;
+    const h = this.game.humans.create(m, { shadow: this.game.preset.shadows !== 'off' && this.game.preset.shadows !== 'still', skin: CAST[id]?.tone, hair: CAST[id]?.hair });
     if (!h) return;
     for (const c of gv.body.group.children) c.visible = false;
     gv.body.group.add(h.group);

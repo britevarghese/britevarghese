@@ -13,6 +13,7 @@ import { beamRows, lightRoad } from '../renderer/GroundBeam.js';
 import { radialGlow, roadBeam, carPaintTexture, headlightTextures, taillightTextures } from '../renderer/Textures.js';
 import { clamp } from '../core/util.js';
 import { person } from '../player/People.js';
+import { riderMaterial, riderSkin } from '../player/Folk.js';
 import { REF, lin } from '../player/PeoplePaint.js';
 import { dressCarMaterial, cloneCarMaterial, carEnv } from '../vehicles/CarMaterials.js';
 import { addGrime, usual } from '../vehicles/Grime.js';
@@ -224,11 +225,13 @@ export class TrafficRenderer {
       // Four bodies a type (faces, builds and cuts of clothes; on scooters two of them women), all in white: the skin,
       // the shirt, the trousers and the helmet of whoever rides each bike are coloured as it's drawn (see riderOf)
       for (let v = 0; v < 4; v++) {
-        const P = person(type.length * 1000 + v * 77 + 5, { ...humans.place, sex: type === 'scooter' && v % 2 ? 'f' : 'm', rigs: { woman: 'girl' } });
-        P.top.c = 0xffffff; P.top.pat = 'plain'; P.low = { kind: P.sex === 'm' ? 'trousers' : 'leggings', c: 0xffffff, pat: 'plain' }; P.untucked = false; P.bare = true; P.glasses = false; P.mark = null;
+        // (the off-road game's people where they're about: Folk.js; on a scooter one of the women in a churidar, one in a headscarf)
+        const lady = type === 'scooter' && v % 2, P = person(type.length * 1000 + v * 77 + 5, { ...humans.place, sex: lady ? 'f' : 'm', age: lady ? 30 : 24 + v * 7, rigs: { woman: 'girl' }, folk: lady && v === 1 ? false : lady ? 'hijab' : ['clerk', 'uncle', 'clerk', 'uncle'][v] });
+        if (P.folk) { P.glasses = false; P.wears = { head: null, scarf: null, glasses: null }; P.top.kind = 'shirt'; P.top.pat = 'plain'; P.uniform = true; P.beard = v ? 'thick' : 'none'; P.low = P.low.kind === 'robe' ? P.low : { kind: 'trousers', c: 0xffffff, pat: 'plain' }; } else {
+        P.top.c = 0xffffff; P.top.pat = 'plain'; P.low = { kind: P.sex === 'm' ? 'trousers' : 'leggings', c: 0xffffff, pat: 'plain' }; P.untucked = false; P.bare = true; P.glasses = false; P.mark = null; }
         const h = humans.create(P, { shadow: false });
         if (!h) break;
-        h.sex = P.sex;
+        h.sex = P.sex; const base = h.worn?.folk ? humans.folk.base.get(P.folk) : null;
         // the character's bones under the rider IK (same Mixamo-style names as the rider model)
         const r = new SkinnedRider({ zF, zR, seat: cfg.seat, style: 'sport', rider: cfg.pose }, false, h.root);
         // two poses: riding (feet on the pegs) and stopped (the left foot down on the road)
@@ -236,9 +239,9 @@ export class TrafficRenderer {
         for (const pose of ['ride', 'stop']) {
           if (pose === 'stop') r.pose(0, { down: 1, paddle: null });
           r.model.updateMatrixWorld(true);
-          both[pose] = this._bakeRider(r);
+          both[pose] = this._bakeRider(r, base);
         }
-        const parts = both; parts.sex = h.sex;
+        const parts = both; parts.sex = h.sex; parts.base = base;
         variants.push(parts);
         h.dispose?.();
       }
@@ -255,7 +258,7 @@ export class TrafficRenderer {
     let r = M.get(c.id);
     if (!r) {
       const H = this._riderSrc.humans, sex = c.drv?.sex ?? (c.type === 'scooter' && Math.random() < 0.4 ? 'f' : 'm'), who = H.someone({ sex, age: c.drv?.age }), t = who.tone, L = (i) => lin(t[i]);
-      const V = RD.variants.map((v, i) => i).filter((i) => RD.variants[i].sex === sex), col = (h) => new THREE.Color(h);
+      const V0 = RD.variants.map((v, i) => i).filter((i) => RD.variants[i].sex === sex), V1 = V0.filter((i) => (sex === 'f' ? (RD.variants[i].base?.k === 'hijab') === (who.scarf !== undefined) : RD.variants[i].base?.k === who.folk)), V = V1.length ? V1 : V0, col = (h) => new THREE.Color(h);
       r = { who, body: V.length ? V[who.skinR % V.length] : 0, face: new THREE.Color(L(0) / lin(REF[0]), L(1) / lin(REF[1]), L(2) / lin(REF[2])), skin: new THREE.Color(L(0) * 0.92, L(1) * 0.9, L(2) * 0.88), top: col(who.top.c), low: col(who.low.kind === 'mundu' || who.low.kind === 'saree' ? 0x2a2e38 : who.low.c), helmet: col(RD.HELMETS[(who.skinR >> 4) % RD.HELMETS.length]) };
       M.set(c.id, r);
     }
@@ -286,7 +289,9 @@ export class TrafficRenderer {
     return { shell: mergeGeometries([shell, peak]), visor };
   }
 
-  _bakeRider(r) {
+  // (points of one place that the picture's seams made two of: one light on both, or the seams showed as lines)
+  _oneSeam(g) { const P = g.attributes.position, N = g.attributes.normal, at = new Map(); for (let i = 0; i < P.count; i++) { const k = `${Math.round(P.getX(i) * 2000)},${Math.round(P.getY(i) * 2000)},${Math.round(P.getZ(i) * 2000)}`, L = at.get(k); if (L) L.push(i); else at.set(k, [i]); } for (const L of at.values()) { if (L.length < 2) continue; let x = 0, y = 0, z = 0; for (const i of L) { x += N.getX(i); y += N.getY(i); z += N.getZ(i); } const l = Math.hypot(x, y, z) || 1; for (const i of L) N.setXYZ(i, x / l, y / l, z / l); } }
+  _bakeRider(r, base = null) {
     const byMat = new Map(), v3 = new THREE.Vector3();
     r.model.traverse((o) => {
       if (!o.isMesh) return;
@@ -302,7 +307,7 @@ export class TrafficRenderer {
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       if (src.attributes.uv) g.setAttribute('uv', src.attributes.uv);
       if (src.index) g.setIndex(src.index);
-      g.computeVertexNormals();
+      g.computeVertexNormals(); if (base) { this._oneSeam(g); if (o.name === 'Folk' || o.name === 'Head') { const kind = o.name === 'Folk' ? 'look' : 'Head', m = riderMaterial(base.parts[kind].mat, kind, { ...base.about, k: base.k }); m.userData.folk = kind; byMat.set(m, [g]); return; } }
       const m = Array.isArray(o.material) ? o.material[0] : o.material;
       if (!byMat.has(m)) byMat.set(m, []);
       byMat.get(m).push(g);
@@ -318,6 +323,7 @@ export class TrafficRenderer {
       if (!g) continue;
       const mesh = this.near.add(new THREE.InstancedMesh(g, m, this.maxPerType));
       mesh.count = 0; mesh.frustumCulled = false; mesh.castShadow = false;
+      if (m0.userData.folk) { mesh.material = m0; m.dispose(); mesh.userData.folk = {}; for (const a of ['iUp', 'iDown', 'iSkin']) g.setAttribute(a, mesh.userData.folk[a] = new THREE.InstancedBufferAttribute(new Float32Array(this.maxPerType * 3), 3)); }
       if (how) { mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(this.maxPerType * 3), 3); mesh.userData.tint = how; }
       this.scene.add(mesh); parts.push(mesh);
     }
@@ -388,7 +394,7 @@ export class TrafficRenderer {
         if (parts) for (let mi = 0; mi < parts.length; mi++) { const mesh = parts[mi];
           if (k >= mesh.instanceMatrix.count) continue;
           mesh.setMatrixAt(k, _m);
-          const how = mesh.userData.tint; if (how) mesh.setColorAt(k, who[how]);
+          const how = mesh.userData.tint; if (how) mesh.setColorAt(k, who[how]); const F = mesh.userData.folk; if (F) { who.top.toArray(F.iUp.array, k * 3); who.low.toArray(F.iDown.array, k * 3); const s = (who.sk ||= riderSkin(RD.variants[vi].base, who.who)); F.iSkin.array.set(s, k * 3); }
         }
       }
       const E = T.imported ? null : T._lodE[lod];
@@ -470,7 +476,7 @@ export class TrafficRenderer {
       const RD = RA[ri];
       for (let vi = 0; vi < RD.variants.length; vi++) for (let pi = 0; pi < 2; pi++) {
         const parts = RD.variants[vi][POSES[pi]], n = RD._rc[vi][pi];
-        if (parts) for (let mi = 0; mi < parts.length; mi++) { const mesh = parts[mi]; mesh.count = Math.min(n, mesh.instanceMatrix.count); mesh.visible = n > 0; if (!n) continue; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; }
+        if (parts) for (let mi = 0; mi < parts.length; mi++) { const mesh = parts[mi]; mesh.count = Math.min(n, mesh.instanceMatrix.count); mesh.visible = n > 0; if (!n) continue; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; const F = mesh.userData.folk; if (F) for (const a in F) F[a].needsUpdate = true; }
       }
     }
     // (riders of bikes long gone)

@@ -17,8 +17,8 @@ const RESPONDERS = [
   { kind: 'fire', carId: 'truck', paint: '#a80f16', speed: 17 },     // Kerala Fire & Rescue's water tender (WorkTrucks)
   { kind: 'crane', carId: 'truck', paint: '#d99a08', speed: 13 },   // the recovery truck, on the same chassis
 ];
-const FIREMEN = { top: 0x23305a, bottom: 0x1c2440 };   // (their dark blue turnout dress)
-const KHAKI = { top: 0xa08a5a, bottom: 0x8c7a52 };
+const FIREMAN = { look: { folk: 'medic' } }, FIREMEN = { top: 0x23305a, bottom: 0x1c2440, role: 'fire' };   // (their dark blue turnout dress)
+const KHAKI = { top: 0xa08a5a, bottom: 0x8c7a52, role: 'police' };
 
 export class Incidents {
   constructor(game) {
@@ -133,7 +133,7 @@ export class Incidents {
     if (inc.officer) { inc.officer.animate(0, dt); if (!inc.officer.busy) inc.officer.play('talk', { hold: true, fade: 0.2 }); }
     // the fire crew: two of them in their helmets by the smoking car, one with the branch, until it's out
     const eng = inc.responders.find((r) => r.kind === 'fire' && r.arrived);
-    if (eng && !inc.crew && g.humans?.ready) {
+    if (eng && !inc.crew && g.humans?.ready && g.humans.prepared(FIREMAN)) {
       inc.crew = []; const c = inc.cars[0], fx = Math.sin(c.yaw), fz = Math.cos(c.yaw), nx = c.x + fx * c.spec.l * 0.35, nz = c.z + fz * c.spec.l * 0.35, s = eng.v.state, a0 = Math.atan2(s.x - nx, s.z - nz);
       for (const [i, a, r] of [[0, a0 + 0.35, 4.4], [1, a0 - 0.5, 5.4]]) {
         const h = g.humans.createMan(9 + i * 4, { shadow: false, outfit: FIREMEN }); if (!h) continue;

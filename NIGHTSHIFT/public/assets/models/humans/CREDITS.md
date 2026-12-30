@@ -30,3 +30,4 @@ Character models from Sketchfab, used under their licenses (Creative Commons Att
 - "Indian Man in suit" by Nodeaxis Interactive, https://sketchfab.com/3d-models/985dd9756d89464b9380414b5b12d8aa (CC BY 4.0), modified.
 - "Indian Man In Party Wear" by Nodeaxis Interactive, https://sketchfab.com/3d-models/58027d132f814952adc9c8a9ee09d8b1 (CC BY 4.0), modified.
 - "Indian Man , Sunglasses" by Nodeaxis Interactive, https://sketchfab.com/3d-models/6d5f8515232f426cae4cdbd1ae6997ea (CC BY 4.0), modified.
+- The men of the streets, the women in headscarves, the drivers, the police and the story's people: Microsoft Rocketbox avatars (MIT License), by way of TRAILBREAK: see `folk/CREDITS.md`.

@@ -10,6 +10,7 @@ import { AssetManager, modelUrl } from '../assets/AssetManager.js';
 import { clamp, lerp } from '../core/util.js';
 import { Wardrobe, Census, person, castPerson } from './People.js';
 import { giveJaw, giveMaw } from './Jaw.js';
+import { Folk, FOLKS, CORE, unFolk } from './Folk.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const _p = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _k = new THREE.Vector3();
@@ -61,13 +62,18 @@ function colourAt(o, at) {
 let _bag = null; const BAG = () => (_bag ||= (() => { const b = (x, y, z, X, Y, Z) => { const g = new THREE.BoxGeometry(x, y, z, 3, 4, 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const u = p.getX(i) / x * 2, v = p.getY(i) / y * 2, w = p.getZ(i) / z * 2, k = 1 - 0.1 * (u * u * v * v + v * v * w * w + u * u * w * w); p.setXYZ(i, p.getX(i) * k + X, p.getY(i) * k + Y, p.getZ(i) * k + Z); } g.computeVertexNormals(); return g; }; return mergeGeometries([b(0.25, 0.32, 0.12, 0, 0, 0), b(0.19, 0.13, 0.045, 0, -0.07, -0.075), b(0.03, 0.27, 0.012, 0.07, 0.02, 0.192), b(0.03, 0.27, 0.012, -0.07, 0.02, 0.192), b(0.03, 0.014, 0.16, 0.07, 0.155, 0.115), b(0.03, 0.014, 0.16, -0.07, 0.155, 0.115)]); })());
 // (from what it was, a, to what it is now, u of the way: three's own slerpQuaternions writes over its target first when that's the one it's called on, and gives back a, till u is 1 - every gesture then came in one jump)
 const _mq = new THREE.Quaternion(), mixQ = (q, a, u) => { _mq.copy(q); q.copy(a).slerp(_mq, u); };
+// whole models asked for by name, as one of the off-road game's people
+const AS_FOLK = { kl_office: { seed: 881, sex: 'f', age: 34, look: { folk: 'cardigan', glasses: true, grey: 0, tone: [172, 122, 86], height: 1.6, top: { kind: 'kurta', c: 0x2f4f6a, pat: 'plain' }, low: { kind: 'leggings', c: 0x1e2430, pat: 'plain' } } } };
 export class HumanLibrary {
   // Kerala: the player's own look first, then the Kerala crowd instead of the city set
-  constructor(assets, manifest, { kerala = false } = {}) {
-    this.assets = assets; this.manifest = manifest; this.kerala = kerala;
+  constructor(assets, manifest, { kerala = false, folk = true } = {}) {
+    this.assets = assets; this.manifest = manifest; this.kerala = kerala; FOLKS.on = kerala && folk;   // (the off-road game's people: Folk.js. Their colours are mixed in the WebGL shader: WebGPU keeps the others)
+    this.folk = FOLKS.on ? new Folk(assets, manifest) : null;
     const base = manifest?.humans || [];
     const avatars = base.filter((h) => ['pmariano', 'alex', 'arnold', 'jake', 'kenzie', 'emilius', 'songbird', 'lucy'].includes(h.id));
     this.list = kerala && manifest?.humansKL?.length ? [base[0], ...(manifest.humansNX || []), ...manifest.humansKL.filter((h) => !/_(yellow|rose)$|^kl_elder/.test(h.id))].filter(Boolean) : [...base, ...(manifest?.humansKL || []).filter((h) => h.id === 'kl_elder')];   // (his arms are what comes out of every short sleeve)
+    // (with the off-road game's people about, of the others only what the boys and the women are made of, and the shirts you can try on)
+    if (FOLKS.on) { const all = this.list; this.list = all.filter((h) => !/^nx_(?!green|suit|stout|party|shades)|^kl_kurta/.test(h.id)); this.rest = all.filter((h) => !this.list.includes(h)); }
     this.models = []; this.ready = false;
     this.census = new Census();
     // (what the people of this place are like: in Port Halvern there are no sarees, whose models aren't loaded there)
@@ -76,11 +82,13 @@ export class HumanLibrary {
   load(priority = 5) {
     if (this._job) return this._job;
     const anims = fetch('/assets/anims/people.json').then((r) => (r.ok ? r.json() : null)).catch(() => null).then((a) => { if (a) trimClips(a); this.anims = a; });
+    const folk = this.folk ? Promise.all(CORE.map((k) => this.folk.load(k))) : null;
     this._job = Promise.all([anims, ...this.list.map((h) => this.assets.loadGLTF(modelUrl(this.manifest, h.file), priority).then((g) => ({ ...h, scene: g.scene })).catch(() => null))])
       .then(async ([, ...ms]) => {
         this.models = ms.filter(Boolean);
         for (const m of this.models) { try { m.jaw = giveJaw(m.scene); } catch (e) { console.warn(`[people] no jaw for ${m.id}:`, e.message); } }
-        this.wardrobe = new Wardrobe(this.models); this.wardrobe.fine = !this.assets.lite; await this.wardrobe.load();
+        this.wardrobe = new Wardrobe(this.models); this.wardrobe.fine = !this.assets.lite; await this.wardrobe.load(); const W0 = this.wardrobe;
+        if (folk) { await folk; this.folk.anims = this.anims; this.wardrobe.folk = this.folk; if (!this.folk.rig('fm') || !this.folk.rig('fw')) { FOLKS.on = false; for (const P of this.census.about.values()) if (P.folk) unFolk(P); for (const h of this.rest || []) try { const m = { ...h, scene: (await this.assets.loadGLTF(modelUrl(this.manifest, h.file), priority)).scene }; this.models.push(m); W0.M.set(m.id, m); m.jaw = giveJaw(m.scene); } catch { /* without it */ } await W0.load(); } }
         const W = this.wardrobe, z = this.kerala ? '' : '0';
         // (a file that didn't come: the women in sarees turn into women in churidars; without the main two, the simple figures)
         if (this.kerala && !W.rig('woman')) { this.place.rigs = { woman: 'girl' }; for (const P of this.census.about.values()) if (P.rig === 'woman') Object.assign(P, person(P.seed, { ...this.place, sex: 'f', age: P.age })); }
@@ -124,7 +132,7 @@ export class HumanLibrary {
   // as much as that one's does. (Put on as they were, the realistic people stood with their shoulders up, their arms held
   // out from their sides and the women's heads hanging.) Null for one like it
   _carry(hips) {
-    const A = this.anims, R = A?.rest; if (!R) return null; const B = {}, W = {}, P = {}; hips.updateWorldMatrix(true, true);
+    const A = this.anims, R = A?.rest; if (!R || hips.userData.same) return null; const B = {}, W = {}, P = {}; hips.updateWorldMatrix(true, true);
     hips.traverse((o) => { if (o.isBone) { const n = o.name.replace(/^mixamorig\d*[:_]?/i, '').replace(/_\d+$/, ''); B[n] ||= o; } });
     // (told by where the arm sits on the shoulder bone: at its very end on that one. By the elbow, which is nearly so on the women's
     // too, they were taken for the same, and every woman stood with her shoulders pulled back and her head hanging forward)
@@ -149,7 +157,7 @@ export class HumanLibrary {
   // a new character: `which` = a model's id (the player, the story's cast), someone (above), or a number: anybody at all
   // (same: always the same person for that number, as another player online is)
   create(which = 0, opts = {}) {
-    if (!this.ready) return null;
+    if (!this.ready) return null; if (FOLKS.on && AS_FOLK[which]) which = AS_FOLK[which];
     if (typeof which === 'string') return new Human(this.models.find((x) => x.id === which) || this.models[0], { ...opts, lib: this });
     if (which?.look) { const { sex: a, age: b, outfit: c, same: d, skin: e, hair: f, ...how } = opts; void a; void b; void c; void d; void e; void f; const h = new Human(null, { ...how, person: this.census.add(castPerson(which, this.place)), lib: this }); h.own = true; return h; }
     const { sex, age, outfit, same, ...how } = opts, like = { sex, age, outfit: outfit || null };
@@ -160,9 +168,11 @@ export class HumanLibrary {
   }
   // a plain long-sleeved shirt in a colour and the trousers with it, as one of the street's men wears them (player/Wear.js cuts them to your figure): { meshes, dispose() }
   shirtFor(hex) {
-    if (!this.wardrobe) return null; const who = person(7, { ...this.place, sex: 'm', age: 30, outfit: { top: hex, bottom: 0x2b3038 } }), h = new Human(null, { person: who, lib: this, shadow: false });
+    if (!this.wardrobe) return null; const who = person(7, { ...this.place, sex: 'm', age: 30, folk: false, outfit: { top: hex, bottom: 0x2b3038 } }), h = new Human(null, { person: who, lib: this, shadow: false });
     h.group.updateMatrixWorld(true); const meshes = h.worn.meshes.filter((o) => o.name === 'Top' || o.name === 'Bottom' || o.name === 'Skirt'); if (!meshes.length) { h.dispose(); return null; } return { meshes, dispose: () => h.dispose() };
   }
+  // is what somebody of the story's is made from in? (asked for, if not)
+  prepared(which) { const k = FOLKS.on && (AS_FOLK[which] || which)?.look?.folk; if (!k || !this.folk || this.folk.has(k)) return true; this.folk.load(k); return false; }
   // a man (drivers, riders, officers)
   createMan(n = 0, opts = {}) { return this.create(n, { ...opts, sex: 'm' }); }
 }
@@ -347,7 +357,7 @@ export class Human {
   // somebody else in the same place: the clothes, face and height changed, the skeleton and its clips kept (making those
   // anew is most of what a character costs)
   wear(who) {
-    if (!this.wardrobe || this.person.rig !== who.rig) return false;
+    if (this.wardrobe) this.wardrobe.settle(who); if (!this.wardrobe || this.person.rig !== who.rig) return false;
     const k = who.height / this.person.height;
     this.strip();
     this.root.scale.multiplyScalar(k); this.root.position.multiplyScalar(k);
@@ -444,8 +454,7 @@ export class Human {
     if (this.person?.age > 58 && !this.shot) this._years(speed, dt); else if (this.cane?.visible) this.cane.visible = false;
     if (this.eyes || this.gest || this.hd || this.lookA || this.lookP) this._manner(dt);
     if (this.carry) this._carry();
-    if (this.mouth || this.jawA) this._mouth(dt);
-    this._lids(dt);
+    if (this.worn?.folk) this._face(dt); else { if (this.mouth || this.jawA) this._mouth(dt); this._lids(dt); }
     return r;
   }
 
@@ -479,6 +488,13 @@ export class Human {
     this.caneP = (this.caneP || 0) + (speed / 1.15) * Math.PI * 2 * dt; const m = Math.min(1, speed / 0.5), c = Math.cos(this.caneP), z = 0.2 + m * 0.11 * Math.sin(this.caneP), lift = m * 0.05 * Math.max(0, c);
     if (!two) { this._hand('Left', 0.27, 0.86, z - 0.02, S, 1, 0); this.grip('Left'); }
     this.cane.position.set(0.27 * S, lift, (z + m * 0.05 * c) * S); this.cane.rotation.set(-m * 0.12 * c, 0, 0); this.cane.scale.setScalar(S);
+  }
+  // the off-road game's people have faces that move by themselves: lids, and a mouth that opens, spreads and rounds (Folk.js). Seen from near only
+  _face(dt) {
+    const eye = this.lib?.eye, E = this.group.matrixWorld.elements, d = eye ? Math.hypot(E[12] - eye.x, E[14] - eye.z) : 0, L = this.lid ||= { t: 1 + Math.random() * 4, a: -1 }, to = this.mouth || 0, F = this.worn.face ||= this.worn.meshes.filter((m) => m.morphTargetInfluences?.length); if (d > 14 && !this._moved) return;
+    const a = this.jawA = Math.abs(to - (this.jawA || 0)) < 0.004 ? to : (this.jawA || 0) + (to - (this.jawA || 0)) * (1 - Math.exp(-dt * (to > (this.jawA || 0) ? 34 : 22))), w = this.lipW = (this.lipW || 0) + ((a > 0.01 ? this.wide || 0 : 0) - (this.lipW || 0)) * (1 - Math.exp(-dt * 16)); let k = 0;
+    if (L.a < 0) { if ((L.t -= dt * (to > 0.05 ? 1.6 : 1)) <= 0) { L.t = Math.random() < 0.14 ? 0.18 : 2 + Math.random() * 4.5; L.a = 0; } } else { L.a += dt; k = L.a < 0.06 ? L.a / 0.06 : L.a < 0.1 ? 1 : 1 - (L.a - 0.1) / 0.11; if (k <= 0) { k = 0; L.a = -1; } } if (this.shut) k = 1;
+    const o = Math.min(1, a * 1.05), far = d > 14; this._moved = !far && (k > 0 || o > 0.004); for (const m of F) { const D = m.morphTargetDictionary, I = m.morphTargetInfluences, set = (n, v) => { if (D[n] !== undefined) I[D[n]] = far ? 0 : v; }; set('blink', k); set('aa', o * (1 - 0.55 * Math.abs(w))); set('ee', w > 0 ? o * w * 0.8 : 0); set('oo', w < 0 ? -o * w * 0.8 : 0); set('smile', this.glad || 0); }
   }
   // they blink, where it can be seen: every few seconds, oftener while they talk. The lids are a doll's: a skin-coloured
   // half-shell over each eyeball, down for a tenth of a second and otherwise not there

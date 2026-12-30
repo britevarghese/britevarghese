@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { Vehicle } from '../vehicles/Vehicle.js';
 import { TRAFFIC_VEHICLES } from '../vehicles/VehicleCatalog.js';
 
-const KHAKI = { top: 0xa08a5a, bottom: 0x8c7a52 };
+const KHAKI = { top: 0xa08a5a, bottom: 0x8c7a52, role: 'police' };
 const CHECK_EVERY = 150;      // seconds between checking points (at most one at a time)
 const _v = new THREE.Vector3(), _s = new THREE.Vector3(), _u = new THREE.Vector3();
 const hash = (str) => [...str].reduce((s, ch) => (s * 31 + ch.charCodeAt(0)) >>> 0, 7);

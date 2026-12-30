@@ -50,7 +50,7 @@ export function plan(p, day) {
   else {
     // at home: the house's work, and what it needs from outside
     if (sunday && holy === 'church') { put(9.3, 11.4, 'worship', holy); t = 11.4; } if (H.faith === 'm' && wd === 5 && p.sex === 'm') { put(12.2, 13.4, 'worship', holy); }
-    if (mum || p.job === 'home') { if (!takes && t < 10) { put(9, 9.7, 'market', R() < 0.55 ? 'fish' : R() < 0.6 ? 'veg' : 'ration'); } put(Math.max(t, 9.8), 11.1, R() < 0.5 ? 'wash' : 'sweep'); put(11.1, 12.9, 'cooklunch'); put(12.9, 13.5, 'lunch'); put(13.5, 15.2, R() < 0.5 ? 'nap' : 'serial'); t = 15.2; }
+    if (mum || p.job === 'home') { if (!takes && t < 10) { put(9, 9.7, 'market', R() < 0.55 ? 'fish' : R() < 0.6 ? 'veg' : 'ration'); } { const out = R(); if (out < 0.4) { put(Math.max(t, 9.8), 10.4, 'sweep'); put(Math.max(t, 10.4), 11.3, out < 0.24 ? 'market' : 'errand', out < 0.12 ? 'ration' : 'shop'); } else put(Math.max(t, 9.8), 11.1, R() < 0.5 ? 'wash' : 'sweep'); } put(11.3, 12.9, 'cooklunch'); put(12.9, 13.5, 'lunch'); put(13.5, 15.2, R() < 0.5 ? 'nap' : 'serial'); t = 15.2; }
     else { put(Math.max(t, 9.5), 11.3, p.sex === 'm' ? (R() < 0.5 ? 'garden' : 'errand') : 'rest', p.sex === 'm' && R() < 0.5 ? 'ration' : 'home'); put(12.9, 13.5, 'lunch'); put(13.5, 15.4, 'nap'); t = 15.4; }
   }
   if (takes && t < 15.8) { put(15.5, 15.9, 'fetch', 'school'); put(15.9, 16.6, 'fromschool', 'home', { with: H.small[0].id }); t = 16.6; }

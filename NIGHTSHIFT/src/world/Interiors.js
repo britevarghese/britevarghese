@@ -71,7 +71,7 @@ function litMaterial(opts, { stuff = null, look = null } = {}) {
 }
 
 // who works there, and what they wear: police in khaki, nurses in white, a doctor's coat, teachers as they please
-const KHAKI = { top: 0xa08a5a, bottom: 0x8c7a52 }, STAFF = { police: { sex: 'm', age: 41, outfit: KHAKI, job: 'constable' }, inspector: { sex: 'm', age: 49, outfit: KHAKI, job: 'police inspector' }, hospital: { sex: 'f', age: 34, outfit: { top: 0xf3f6f6, bottom: 0xe6ecee }, job: 'nurse' }, ward: { sex: 'f', age: 29, outfit: { top: 0xf3f6f6, bottom: 0xe6ecee }, job: 'nurse' }, doctor: { sex: 'm', age: 52, outfit: { top: 0xf6f8f8, bottom: 0x2a2f3a }, job: 'doctor' }, class: { age: 44, job: 'school teacher' } };
+const KHAKI = { top: 0xa08a5a, bottom: 0x8c7a52, role: 'police' }, STAFF = { police: { sex: 'm', age: 41, outfit: KHAKI, job: 'constable' }, inspector: { sex: 'm', age: 49, outfit: KHAKI, job: 'police inspector' }, hospital: { sex: 'f', age: 34, outfit: { top: 0xf3f6f6, bottom: 0xe6ecee }, job: 'nurse' }, ward: { sex: 'f', age: 29, outfit: { top: 0xf3f6f6, bottom: 0xe6ecee }, job: 'nurse' }, doctor: { sex: 'm', age: 52, outfit: { top: 0xf6f8f8, bottom: 0x2a2f3a }, job: 'doctor' }, class: { age: 44, job: 'school teacher' } };
 
 const _leaf = new THREE.Vector3();
 export class Interiors {
