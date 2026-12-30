@@ -469,7 +469,7 @@ def main():
            'tiles': index,
            'outlines': {nm: simp_poly(g, 400) for nm, g in dist.items()},
            'places': places, 'majors': majors,
-           'credit': 'Map data (c) OpenStreetMap contributors (ODbL). Elevation: SRTM (NASA/USGS).'}
+           'credit': 'Map data (c) OpenStreetMap contributors (ODbL). Elevation: SRTM (NASA/USGS). Building heights: Google Research, Open Buildings 2.5D Temporal (CC BY 4.0), calibrated.'}
     s = json.dumps(idx, separators=(',', ':'))
     with open(os.path.join(OUT, 'index.json'), 'w') as f:
         f.write(s)

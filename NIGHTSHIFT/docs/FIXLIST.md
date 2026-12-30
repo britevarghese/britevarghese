@@ -1738,6 +1738,10 @@ Asked for: "go on with Kannur town and Payyambalam beach". Outlines, paths and n
 - [x] Payyambalam (`src/places/Payyambalam.js`): the beach park, the mother and child by the water, the memorial ground, the police aid post, the raised sea pathway from the lighthouse. The memorials are plain stones and plain figures.
 - [x] Large bus stands (`src/places/Depot.js`): Kannur's old one, the KSRTC's, Thavakkara and the HQ stand had a name on a plain building and nothing else. The whole site is tarred now, with platforms under a steel roof, benches,
   the name along the edge, bays with buses nose in, people waiting. The same wherever the map has a large site.
+- [x] **"The building heights are wrong"**: the map knows the height or the floors of one building in a hundred (147 of 40,454 in Kannur town). The rest stood there as a guess by kind: two floors nearly everywhere, six for the long
+  building at the Old Bus Stand, which has two. `tools/kerala/build_heights.py` measures all of them in Google's Open Buildings 2.5D (satellite, 2023, CC BY 4.0), finds the few metres its picture lies beside the map (4 m at Kannur), and sets
+  what it sees against the 15,700 whose floors are known: 2.5 million buildings, 1.53 million with one floor, 0.89 with two, 87,000 with three and more. The game's own houses take after their neighbours.
+- [ ] How sure that is: on buildings it hadn't seen, 49 in 100 right and 91 within a floor (41 and 93 with two floors for all). Four floors and more: 2.4 off on average (4.2 before). One floor or two is often a toss-up on a small house.
 - [x] The statue at Kannur's AKG junction, and others the map has: plain figures on a plinth, no portraits.
 - [x] **Black patches in the sea** before a low sun, on Medium and up: the reflection pass took off more sky than the water had put there (`src/renderer/AirPass.js`). An old fault.
 - [x] The close-by ground's sand was grey beside the beach's own: measured over the same spot and matched (`src/offroad/WildView.js`).

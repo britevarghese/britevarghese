@@ -1026,6 +1026,9 @@ export class KeralaTile {
     const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
     const lu = (e, n) => L[Math.min(RASTER - 1, Math.max(0, Math.floor((TILE - n) * PX))) * RASTER + Math.min(RASTER - 1, Math.max(0, Math.floor(e * PX)))];
     const OK = new Set([C.land, C.grove, C.town, C.commercial, C.scrub]), TOWN = new Set([C.town, C.commercial]);
+    // how high one of ours is: as one or another of the map's own houses round it (measured: tools/kerala/build_heights.py), four floors at most; where there are none, one floor or two
+    const Q = 130, hs = new Map(); for (const b of list) { if (b[0] > 4 || b.length < 8) continue; const k = Math.floor(b[2] / 10 / Q) * 100 + Math.floor(b[3] / 10 / Q); if (!hs.has(k)) hs.set(k, []); hs.get(k).push(b[1] / 10); }
+    const high = (e, n, r, town) => { const L = [], x = Math.floor(e / Q), z = Math.floor(n / Q); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const h of hs.get((x + a) * 100 + z + b) || []) L.push(h); if (L.length < 5) return town ? (r < 0.7 ? 6.2 : 3.6) : r < 0.55 ? 3.6 : 6.4; L.sort((a, b) => a - b); return Math.max(3.2, Math.min(12.4, L[Math.floor(r * L.length)])); };
     // what's taken: the mapped buildings (their box and a margin), then each new one
     const G = 2, occ = new Set(), mark = (e0, n0, e1, n1, m) => { for (let x = Math.floor((e0 - m) / G); x <= Math.floor((e1 + m) / G); x++) for (let z = Math.floor((n0 - m) / G); z <= Math.floor((n1 + m) / G); z++) occ.add(x * 10000 + z); };
     const free = (e0, n0, e1, n1) => { for (let x = Math.floor(e0 / G); x <= Math.floor(e1 / G); x++) for (let z = Math.floor(n0 / G); z <= Math.floor(n1 / G); z++) if (occ.has(x * 10000 + z)) return false; return true; };
@@ -1063,7 +1066,7 @@ export class KeralaTile {
             && !this.onRoad(c[0] - ne * dep * 0.25, c[1] - nn * dep * 0.25, 1.2) && !this.prk?.onSeaWalk(c[0], c[1], Math.max(w, dep) / 2 + 2.6);
           if (good) {
             mark(e0, n0, e1, n1, town ? 0.3 : 2.5);
-            const H = town ? 6.2 + Math.floor(rnd() * 3) * 3.1 : rnd() < 0.55 ? 3.6 : 6.4;
+            const H = high(c[0], c[1], rnd(), town);
             const out = [town ? 4 : 1, Math.round(H * 10)];
             let px = 0, pz = 0;
             ring.forEach(([x, z], i) => { const X = Math.round(x * 10), Z = Math.round(z * 10); if (i) out.push(X - px, Z - pz); else out.push(X, Z); px = X; pz = Z; });
@@ -4096,7 +4099,7 @@ export class KeralaTile {
       let base = Math.min(...hs), high = Math.max(...hs, this.heightAt(pre[bi].ce, pre[bi].cn));
       // whole floors, so the roof never slices through a row of windows
       const colW = 3.2, floorH = 3.1, floors = Math.max(1, Math.round(H / floorH));
-      const house = kind === 1 || kind === 2 || (kind === 0 && H < 8.5);
+      const house = kind === 1 || kind === 2 || (kind === 0 && H < (area < 260 ? 10.5 : 8.5));   // (three floors on a home's plot are a home still)
       const tiled = house && area < 320 && rnd() < 0.62;
       // (a home, square and with room for it: near by it's drawn as Kerala builds them. Villas.js)
       let home = house && !place && opts.homes !== false ? homeOf(ring, area, floors, tiled, (Math.imul(bi + 1, 0x9e3779b1) ^ Math.imul(this.tx, 73856093) ^ Math.imul(this.tz, 19349663)) >>> 0) : null, block = null;

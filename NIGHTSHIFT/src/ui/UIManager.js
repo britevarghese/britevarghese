@@ -511,7 +511,7 @@ export class UIManager {
     const legend = h('div', 'map-legend panel', KL0 ? `<h2>${g.world.districtAt(g.focusState.x, g.focusState.z).name}</h2>` : '<h2>Port Halvern</h2>');
     if (!KL0) legend.innerHTML += `<div><span class="dot" style="background:#fff"></span>You</div><div><span class="dot" style="background:#ffc53d"></span>Race events</div><div><span class="dot" style="background:#3d7bff"></span>Police escape</div><div><span class="dot" style="background:#3dff9a"></span>Safehouses</div><div><span class="dot" style="background:#ff9a3d"></span>Shops</div><div><span class="dot" style="background:#ff3040"></span>Police</div><div><span class="dot" style="background:#b98cff"></span>Story missions</div><div><span class="dot" style="background:#3dff9a"></span>Property for sale</div><div><span class="dot" style="background:#37e2ff"></span>Your property</div><div><span class="dot" style="background:#ffd23d"></span>Odd jobs</div>`;
     const list = h('div', 'map-events');
-    if (KL0) mapBox.appendChild(h('div', 'map-credit', 'Map data © OpenStreetMap contributors (ODbL) · heights: NASA SRTM'));
+    if (KL0) mapBox.appendChild(h('div', 'map-credit', 'Map data © OpenStreetMap contributors (ODbL) · ground: NASA SRTM · building heights: Google Open Buildings 2.5D (CC BY 4.0)'));
     // friends in the session: click to track them on the GPS (click again to stop)
     const net = g.net;
     if (net?.connected && net.remotes.size) {
