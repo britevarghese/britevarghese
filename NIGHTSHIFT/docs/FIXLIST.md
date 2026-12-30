@@ -1738,6 +1738,7 @@ The next places, one after another. Outlines and places from OpenStreetMap; what
 - [x] Thalassery's old pier on its iron legs, closed, and Overbury's Folly with its watch tower, seats and coffee stall (`src/places/Sights.js`).
 - [x] On Low no vehicle in the traffic had a shadow, and they seemed to float: each has its patch of shade now, all in one draw.
 - [x] `tools/dev/sights.mjs` goes to all of them: is nothing solid on a road, can one get in by the gate, up to the rampart, down into the pond.
+- [x] The cost on Low by Tellicherry Fort: the game's own work 10.0 ms a picture (1.19: 9.9).
 - [ ] One can't climb the lighthouses. Bekal, Palakkad and the other forts aren't built yet.
 
 ## 1.19: Kelakam, Kottiyoor, Iritty

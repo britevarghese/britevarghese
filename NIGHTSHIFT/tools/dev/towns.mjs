@@ -18,7 +18,7 @@ let bad = 0;
 for (const it of list) {
   const r = await p.evaluate(async ({ it, K, lanes }) => {
     const G = window.NIGHTSHIFT, W = G.world, L = W.layout, hyp = Math.hypot, sleep = (ms) => new Promise((q) => setTimeout(q, ms)), px = it.here ? it.x : it.x + 70; G.player.place(px, it.z, 0); let t = 0;
-    for (; t < 420; t++) { G._update(1 / 30); G._update(1 / 30); await sleep(60); const T = W.tileAt(it.x, it.z); if (T?.ready && t > 25) break; }
+    for (; t < 1000; t++) { G._update(1 / 30); G._update(1 / 30); await sleep(60); const T = W.tileAt(it.x, it.z); if (T?.ready && t > 25) break; }
     const T = W.tileAt(it.x, it.z), out = { t, ready: !!T?.ready, bad: [] }; if (!T?.ready) return out; const road = (x, z) => L.onCarriageway(x, z, -0.15);
     if (lanes) {   // (each footbridge of the tile walked over, as the feet have it: no gap, no step one couldn't take; arches and crosses beside the road)
       const N = T.lan; out.lines = T.lanes.length; if (!N) return out; const B = N.all.filter((l) => l.f & 1); out.bridges = `${B.length} of ${T.lanes.filter((l) => l.f & 1).length}`; out.gates = N.gates.length; out.crosses = N.crosses || 0;

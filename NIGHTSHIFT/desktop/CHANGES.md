@@ -1,3 +1,14 @@
+## 1.20.0
+
+- **Thalassery's sea front.** Tellicherry Fort on its real outline: laterite walls with loopholes, a gate you walk in by, steps up to the rampart, guns that look out to sea. The old pier on its iron legs, closed, and Overbury's Folly with its watch tower, seats and coffee stall.
+- **St. Angelo Fort in Kannur**, with its bastions over the sea, eight guns, the houses in the yard and the old iron light.
+- **All 21 lighthouses of Kerala's coast**, each as high and in the colours it has: Kannur's red with one white band, Tangasseri's red and white spiral, the blue and white one at Valiyazheekkal. At night their light turns over the sea.
+- **Mattannur** has its bus stand, in the middle of the town, where there was a meadow. Other towns whose stand was missing for the same reason get theirs too.
+- **Temple ponds.** Some 2,200 ponds beside temples all over Kerala are tanks of dressed stone now, with steps down into the water on every side.
+- **On Low, vehicles stand on the road.** The traffic had no shadow at all there and seemed to float; every vehicle has its patch of shade now.
+- Outlines and places from OpenStreetMap (© its contributors, ODbL); the lighthouses' heights and colours from The Lighthouse Directory. The looks are our own drawing, not copied from photos.
+- Still open: you can't climb the lighthouses, and Bekal, Palakkad and the other forts aren't built yet.
+
 ## 1.19.0
 
 - **Kottiyoor.** Ikkare Kottiyoor's temple, where people come to pray, the arches over the lanes, the footbridges over the Bavali. Across the river in the forest lies Akkare Kottiyoor: no temple building, two stone platforms in the water, thatched huts. It's open only during the Vysakha Mahotsavam, so the gate is shut, and a notice says so.
