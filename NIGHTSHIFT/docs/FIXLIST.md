@@ -1728,6 +1728,22 @@ Asked for: the physics and the nature of an off-road game (Over the Hill was nam
 - [ ] On slopes of 60 % a 4x4 rolls over and slides a long way, as it would. There's no warning of it but the look of the hill.
 - [ ] On the WebGPU renderer (not the default) the country is as it was: its ground is drawn by WebGL's shaders.
 
+## 1.21: the people of the off-road game
+Asked for: "Also change the character used here into the characters from the offroad game". Trailbreak's people are Microsoft Rocketbox avatars (MIT) that it made somebody of their own each.
+- [x] `tools/import-folk.mjs` brings 22 of them over (12 MB): the maps of what is skin, hair and cloth made clean (undyed seams at the shoulders, belts dyed with the shirt, cuffs taken for skin, blond holes in dark hair),
+  "SECURITY" and "PARAMEDIC" painted over on two backs, relief and hair at half the size.
+- [x] `src/player/Folk.js`: who's made from which of them, from who they are already (People.js, Census, Life: names, families, memories, voices are what they were). `src/player/Individual.js` is Trailbreak's: the face moulded, the
+  body fuller or leaner, colours mixed in the shader. One skeleton for the men and one for the women, each bone turned as the one the movements were recorded on has it, so all of those fit without a correction.
+- [x] As people dress here: checked, striped and printed shirts, sleeves that end above the elbow with a bare forearm, mundu and lungi let down or folded to the knee over bare shins, sandals, a thorthu round the head or the
+  neck; moustaches. All of it in the shader and by moving points: no new pictures.
+- [x] Who: men in the street, shopkeepers, drivers, riders (baked and drawn together, each in their own colours), police, firemen, staff, the women in headscarves, a third of the younger women; Babu, Leena, Firoz, Shibu, Sajan,
+  Anitha, Rajan, Nandini, Unni. You are Trailbreak's Arjun already.
+- [x] Faces blink and speak by shapes of their own, seen out to 34 m.
+- [x] **Streets of men**: 22 men to 4 women in Peravoor in the morning, in 1.20 as well. Whoever came from elsewhere was the first grown-up of a family, and that's the father. Now any of them, and women have more to go out for.
+- [x] `tools/dev/lineup.mjs`: anybody side by side on a plain floor, from any side, doing anything, in seconds.
+- [ ] Sarees, churidars and children are the ones from before: Trailbreak has none.
+- [ ] On WebGPU everybody is as before: the colours are mixed in WebGL's shader.
+
 ## 1.20: Mattannur, Thalassery's sea front, St. Angelo, Kerala's lighthouses
 The next places, one after another. Outlines and places from OpenStreetMap; what they are from Wikipedia and Kerala Tourism; the lighthouses' heights, shapes and colours from The Lighthouse Directory (ibiblio.org/lighthouse/inkl.htm).
 - [x] Mattannur's bus stand was a meadow in the middle of the town: the house nearest to it is too crooked to be one, and that kept ours away from the free ground. It stands there now; the same for others like it.

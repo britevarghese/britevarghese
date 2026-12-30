@@ -491,10 +491,10 @@ export class Human {
   }
   // the off-road game's people have faces that move by themselves: lids, and a mouth that opens, spreads and rounds (Folk.js). Seen from near only
   _face(dt) {
-    const eye = this.lib?.eye, E = this.group.matrixWorld.elements, d = eye ? Math.hypot(E[12] - eye.x, E[14] - eye.z) : 0, L = this.lid ||= { t: 1 + Math.random() * 4, a: -1 }, to = this.mouth || 0, F = this.worn.face ||= this.worn.meshes.filter((m) => m.morphTargetInfluences?.length); if (d > 14 && !this._moved) return;
+    const eye = this.lib?.eye, E = this.group.matrixWorld.elements, d = eye ? Math.hypot(E[12] - eye.x, E[14] - eye.z) : 0, L = this.lid ||= { t: 1 + Math.random() * 4, a: -1 }, to = this.mouth || 0, F = this.worn.face ||= this.worn.meshes.filter((m) => m.morphTargetInfluences?.length); if (d > 34 && !this._moved) return;
     const a = this.jawA = Math.abs(to - (this.jawA || 0)) < 0.004 ? to : (this.jawA || 0) + (to - (this.jawA || 0)) * (1 - Math.exp(-dt * (to > (this.jawA || 0) ? 34 : 22))), w = this.lipW = (this.lipW || 0) + ((a > 0.01 ? this.wide || 0 : 0) - (this.lipW || 0)) * (1 - Math.exp(-dt * 16)); let k = 0;
     if (L.a < 0) { if ((L.t -= dt * (to > 0.05 ? 1.6 : 1)) <= 0) { L.t = Math.random() < 0.14 ? 0.18 : 2 + Math.random() * 4.5; L.a = 0; } } else { L.a += dt; k = L.a < 0.06 ? L.a / 0.06 : L.a < 0.1 ? 1 : 1 - (L.a - 0.1) / 0.11; if (k <= 0) { k = 0; L.a = -1; } } if (this.shut) k = 1;
-    const o = Math.min(1, a * 1.05), far = d > 14; this._moved = !far && (k > 0 || o > 0.004); for (const m of F) { const D = m.morphTargetDictionary, I = m.morphTargetInfluences, set = (n, v) => { if (D[n] !== undefined) I[D[n]] = far ? 0 : v; }; set('blink', k); set('aa', o * (1 - 0.55 * Math.abs(w))); set('ee', w > 0 ? o * w * 0.8 : 0); set('oo', w < 0 ? -o * w * 0.8 : 0); set('smile', this.glad || 0); }
+    const o = Math.min(1, a * 1.05), far = d > 34; this._moved = !far && (k > 0 || o > 0.004); for (const m of F) { const D = m.morphTargetDictionary, I = m.morphTargetInfluences, set = (n, v) => { if (D[n] !== undefined) I[D[n]] = far ? 0 : v; }; set('blink', k); set('aa', o * (1 - 0.55 * Math.abs(w))); set('ee', w > 0 ? o * w * 0.8 : 0); set('oo', w < 0 ? -o * w * 0.8 : 0); set('smile', this.glad || 0); }
   }
   // they blink, where it can be seen: every few seconds, oftener while they talk. The lids are a doll's: a skin-coloured
   // half-shell over each eyeball, down for a tenth of a second and otherwise not there

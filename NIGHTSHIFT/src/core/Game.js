@@ -221,6 +221,7 @@ export class Game {
     this.trafficDrivers = new TrafficDrivers(this);
     this.humans = new HumanLibrary(this.assets, this.lib.manifest, { kerala: !!this.world.kerala, folk: this.rm.backend !== 'webgpu' });
     this.peds.humans = this.humans; this.peds.people = preset.people ?? 8;
+    if (this.humans.folk && this.rm.renderer?.initTexture) { const R = this.rm.renderer; this.humans.folk.upload = async (T) => { for (const t of T) { try { R.initTexture(t); } catch { return; } await new Promise((r) => setTimeout(r, 40)); } }; }   // (their pictures to the graphics card one at a time, before anybody's seen: a handful at once stood the picture still)
     this.humans.load(3).then(() => { this.onFoot.useHuman(); this._warmPeople(); }); // small (~4 MB): ahead of the rival cars
     this.audio = new AudioManager(this.settings.audio);
     this.progress = new Progression(this);
@@ -689,7 +690,7 @@ export class Game {
     if (!H?.ready || this._warmedPeople) return;
     this._warmedPeople = true;
     // (somebody of each kind - a mundu, trousers, glasses, a churidar, a saree - and the story's own characters)
-    const list = [...[['m', 1], ['m', 8], ['f', 3], ['f', 14], ['f', 41]].map(([sex, n]) => person(n, { ...H.place, sex, age: n === 41 ? 52 : undefined })), ...H.models.map((m) => m.id)], made = [];
+    const list = [...[['m', 1], ['m', 8], ['f', 3], ['f', 14], ['f', 41]].map(([sex, n]) => person(n, { ...H.place, sex, age: n === 41 ? 52 : undefined, ...(sex === 'f' ? { folk: false } : {}) })), ...(H.folk ? H.folk.kinds(H.place) : []), ...H.models.map((m) => m.id)], made = [];
     let i = 0;
     const step = async () => {
       if (i < list.length) {   // (one at a time: a person is a copy of a skinned model)
@@ -697,9 +698,21 @@ export class Game {
         const h = H.create(q, { shadow: true }); if (h) made.push(h);
         return void setTimeout(step, 50);
       }
-      this.warm({ traverse: (cb) => { for (const h of made) h.group.traverse(cb); }, traverseVisible() {} }).finally(() => { for (const h of made) h.dispose?.(); });
+      // (those of the off-road game: hair that moves with the face, and hair that doesn't)
+      const more = []; for (const h of made) if (h.person?.folk) h.group.traverse((o) => { if (o.name === 'Locks' && o.morphTargetInfluences?.length) { const g = o.geometry.clone(); g.morphAttributes = {}; const m = new THREE.SkinnedMesh(g, o.material); m.bind(h.skeleton, new THREE.Matrix4()); more.push(m); } });
+      this.warm({ traverse: (cb) => { for (const h of made) h.group.traverse(cb); for (const m of more) cb(m); }, traverseVisible() {} }).finally(() => {
+        // (the people made from parts and theirs are kept, without their pictures: a shader nobody uses any more is thrown away, and was made again when the first of them came round the corner)
+        for (const h of made) if (!h.person) h.dispose?.(); this._kinds = { people: made.filter((h) => h.person), more, left: 2 };
+      });
     };
     setTimeout(step, 0);
+  }
+
+  // each kind of person drawn for the first two pictures of a drive, two millimetres tall before the camera: a shader that's been made is only finished when it's first drawn with, and that was as they came round a corner
+  _firstSight() {
+    const K = this._kinds, c = this.camera; if (!K.group) { K.group = new THREE.Group(); K.group.name = 'first sight'; for (const h of K.people) { h.group.visible = h.root.visible = true; K.group.add(h.group); h.group.traverse((o) => { if (o.isMesh) o.visible = true; }); } for (const m of K.more) K.group.add(m); K.group.scale.setScalar(0.0012); this.scene.add(K.group); }
+    c.updateMatrixWorld(); c.getWorldDirection(K.group.position).multiplyScalar(2.5).add(c.position); K.group.updateMatrixWorld(true); for (const h of K.people) h.skeleton?.update();
+    if (--K.left === 0) setTimeout(() => { K.group.removeFromParent(); for (const h of K.people) for (const o of h.worn?.own || []) if (o.isTexture) { o.source?.data?.close?.(); o.dispose(); } }, 0);
   }
 
   async play() {
@@ -1381,6 +1394,7 @@ export class Game {
     this.interiors.view(this.camera);
     this.fx2.view = (this.airView ||= new AirView()).update(this, simulate ? dt : 0, mode === 'drive' || !this.onFoot.active); { const low = this.preset.post === 'off' && this.preset.textureSize > 256 && !this.rm.look; if (low || this.cones) (this.cones ||= new BeamCones(this.scene)).update(this.fx2.view.air, low); }
     this.fx2.driving = mode === 'drive' && !this.onFoot.active; this.fx2.still = !simulate; this.fx2.went = (this.fx2.went || 0) + 1;
+    if (this._kinds?.left && this.state.mode === 'drive') this._firstSight();
     this.rm.render(this.scene, this.camera, dt); this._drawn = true;
     if (mode === 'photo') this.photo.afterRender();
     // UI

@@ -151,7 +151,7 @@ export class Story {
     const beam = markerBeam(new THREE.CylinderGeometry(0.5, 0.5, 40, 12, 1, true).translate(0, 20, 0), new THREE.Color(c.color), 0.18, { near: 4, far: 20 });
     beam.position.set(x, y, z); g.scene.add(beam);
     // where the player's car goes on retry
-    return (this.givers[id] = { id, x, y, z, body, ring, beam, lane });
+    this._footing(this.givers[id] = { id, x, y, z, body, ring, beam, lane }); return this.givers[id];
   }
 
   _ride(st, s) { const p = this.placeAt?.(st.to), f = this.game.focusState; this._objective(null); this._meter(null); if (!p) { s.there = true; return; } this.game.phone.ride({ name: st.name || st.to, x: p.x, z: p.z, d: Math.hypot(p.x - f.x, p.z - f.z), story: st.card || 'On the road', done: (ok) => { if (ok) s.there = true; else { s.shut = true; s.t = 0; } } }, 0); }
@@ -483,7 +483,7 @@ export class Story {
   }
   // the briefing staged: you out of the car (it stays where it stopped) and standing 1.7 m from the contact, the first
   // clear spot from them toward you, the two of you facing each other
-  _stage(cs) {
+  _stage(cs) { if (cs.gv && !cs.gv.provisional) this._footing(cs.gv);
     const g = this.game, gv = cs.gv, of = g.onFoot, P = g.player, f = g.focusState;
     if (!of.human) return;
     const inCar = (x, z, m) => { const v = P.state, c = Math.cos(v.yaw), sn = Math.sin(v.yaw), lx = (x - v.x) * c - (z - v.z) * sn, lz = (x - v.x) * sn + (z - v.z) * c; return Math.abs(lx) < (P.p.width || 1.9) / 2 + m && Math.abs(lz) < (P.p.length || 4.5) / 2 + m; };
@@ -1139,7 +1139,7 @@ export class Story {
       if (gv.stayT > 0) { const c = this.game.camera.position; gv.stayT = Math.hypot(c.x - gv.x, c.z - gv.z) > 80 ? 0 : gv.stayT - dt; }
       gv.body.group.visible = on || about || busy || gv.stayT > 0;
       // (their feet on the ground as it is by now: put there as the first of it had come, they stood up to forty centimetres deep in it, for good)
-      if ((gv.look = (gv.look || 0) - dt) <= 0 && gv.body.group.visible) { gv.look = 0.7; const W = this.game.world, y = W.kerala && W.tileAt?.(gv.x, gv.z)?.ready ? W.footY(gv.x, gv.z, gv.y + 1.2) : gv.y; if (Number.isFinite(y) && Math.abs(y - gv.y) > 0.02) { gv.y = y; gv.body.group.position.y = y; gv.ring.position.y = y + 0.05; gv.beam.position.y = y; } }
+      if ((gv.look = (gv.look || 0) - dt) <= 0 && gv.body.group.visible) { gv.look = 0.7; this._footing(gv); }
       gv.ring.visible = gv.beam.visible = on && !this.cs;
       gv.ring.material.opacity = 0.55 + Math.sin(t * 3) * 0.25;
       if (!gv.human && this.game.humans?.ready) this._humanize(gv, id);
@@ -1150,6 +1150,9 @@ export class Story {
       } else { gv.body.armL.rotation.x = Math.sin(t * 1.3) * 0.05; gv.body.armR.rotation.x = -Math.sin(t * 1.1) * 0.05; }
     }
   }
+
+  // (where what they stand on is now: the paving's top, not the ground beneath it)
+  _footing(gv) { const W = this.game.world, y = W.kerala && W.tileAt?.(gv.x, gv.z)?.ready ? W.footY(gv.x, gv.z, gv.y + 1.2) : gv.y; if (Number.isFinite(y) && Math.abs(y - gv.y) > 0.02) { gv.y = y; gv.body.group.position.y = y; gv.ring.position.y = y + 0.05; gv.beam.position.y = y; } }
 
   // mission contacts become realistic characters once the people models are loaded
   _humanize(gv, id) {

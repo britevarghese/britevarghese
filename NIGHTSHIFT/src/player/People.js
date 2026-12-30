@@ -745,13 +745,14 @@ Object.assign(Wardrobe.prototype, {
     if (P.making) return P.making;
     if (P.folk && !this.folk.has(P.folk) && !P.lost) return (P.making = this.folk.load(P.folk).then((b) => { P.making = null; if (!b) { P.lost = true; this.settle(P); } return this.ready(P); }));
     const w = this._worker(), plan = this.plan(P);
+    if (P.folk && !P.shaped) return (P.making = this.folk.shape(P.folk, P.genes = genesOf(P), this._under(P, plan)).then((s) => { P.making = null; P.shaped = { ...s, k: P.folk }; return this.ready(P); }, () => { P.making = null; P.shaped = {}; return this.ready(P); }));
     if (P.folk && !plan.L.length) { P.made = { plan, pics: {}, geos: {} }; return Promise.resolve(P); }
     if (!w) { this._now(P, plan); return Promise.resolve(P); }
     const id = ++this._id, keys = P.folk ? [] : [...new Set(plan.L.filter((l) => l.own).map((l) => l.part.key))];
     if (!P.folk) for (const l of plan.L) if (l.own && !this._sent.has(l.part.key)) { this._sent.add(l.part.key); w.postMessage({ part: l.part.key, pos: l.part.geo.attributes.position.array, nor: l.part.geo.attributes.normal.array }); }
     return (P.making = new Promise((res) => {
       this._jobs.set(id, (r) => { P.making = null; if (r.error || P.made) { if (!P.made) this._now(P, plan); } else P.made = { plan, pics: r.pics, geos: r.geos }; res(P); });
-      const { made, making, alike: like, ...plain } = P; void made; void making; void like;
+      const { made, making, alike: like, shaped, genes, ...plain } = P; void made; void making; void like; void shaped; void genes;
       w.postMessage({ id, P: plain, rig: this._frameOf(this.rig(P.rig)), pics: plan.pics, geos: keys, size: this.size });
     }));
   },
@@ -760,6 +761,8 @@ Object.assign(Wardrobe.prototype, {
     const r = make(P, this._frameOf(this.rig(P.rig)), { pics: plan.pics, geos }, this.pic, this.size);
     P.made = { plan, ...r };
   },
+  // (from where to where what's wound round them covers them)
+  _under(P, plan) { return P.folk && plan.L.length ? [(P.low.fold ? 0.56 : 0.3) * this.rig(P.rig).u, 0.99 * this.rig(P.rig).u] : null; },
   // (whoever's own model isn't in is made from one that is; nobody of theirs at all, from parts as before)
   settle(P) { if (P.folk && !this.folk?.has(P.folk)) { const k = this.folk?.any(P); if (k) { P.folk = k; P.head = P.hair = `folk_${k}`; } else unFolk(P); P.made = null; } return P; },
   _worker() {
@@ -784,7 +787,7 @@ Object.assign(Wardrobe.prototype, {
   // the pieces as meshes on a skeleton: { meshes, own } (own: what's freed with the person)
   dress(P, skeleton, shadow = true) {
     if (!P.made) this._now(P);
-    const { plan, pics, geos } = P.made, own = [], t = {}, white = this._cloth(null), G = P.folk ? genesOf(P) : null, rig = G && this.rig(P.rig), F = G && this.folk.make(P.folk, G, skeleton, rig, shadow, plan.L.length ? [(P.low.fold ? 0.56 : 0.3) * rig.u, 0.99 * rig.u] : null);
+    const { plan, pics, geos } = P.made, own = [], t = {}, white = this._cloth(null), G = P.folk ? P.genes || genesOf(P) : null, shape = P.shaped?.k === P.folk && P.folk ? P.shaped : null, rig = G && this.rig(P.rig), F = G && this.folk.make(P.folk, G, skeleton, rig, shadow, this._under(P, plan), shape); P.shaped = P.genes = null;
     for (const k in pics) own.push(t[k] = tex(pics[k]));
     const meshes = plan.L.map((l) => {
       let geo = l.part.geo, m = l.mat;

@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { modelUrl } from '../assets/AssetManager.js';
 import { V3, dye, tone, toneOf, colours, personal, moulder, fatten, outfit } from './Individual.js';
 import { swayBones } from './Sway.js';
+import { person } from './People.js';
 
 const clamp = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x), smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, hex = (n) => (n & 0xffffff).toString(16).padStart(6, '0'), lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
 // how often: by age [from, to]; mundu: a shirt a mundu goes with; hat: what they came with; beard: painted on; robe: one piece down to the shins
@@ -66,13 +67,13 @@ const legsOf = (p, names) => { const on = names.map((n) => /UpLeg|Leg$|Hips|^Spi
 const SLEEVE = 0.68;
 /** What a rider's drawn with, many at once (traffic/TrafficRenderer.js): one of them baked as they sit, everybody's own colours beside each (iUp, iDown, iSkin: attributes of each one drawn). about: whose model it is */
 export function riderMaterial(m, kind, about) {
-  const c = m.clone(), L = (q) => Math.max(0.012, q[0] * 0.2126 + q[1] * 0.7152 + q[2] * 0.0722).toFixed(4); c.normalMap = null; c.customProgramCacheKey = () => `rider ${kind} ${about.k}`;
+  const c = m.clone(), L = (q) => Math.max(0.012, q[0] * 0.2126 + q[1] * 0.7152 + q[2] * 0.0722), mean = { value: new THREE.Vector2(L(about.up), L(about.down || about.up)) }; c.normalMap = null; c.customProgramCacheKey = () => `rider ${kind}`;
   c.onBeforeCompile = (s) => {
-    s.vertexShader = `attribute vec3 iUp; attribute vec3 iDown; attribute vec3 iSkin; varying vec3 vUp; varying vec3 vDown; varying vec3 vSk;\n${s.vertexShader}`.replace('#include <uv_vertex>', '#include <uv_vertex>\n vUp = iUp; vDown = iDown; vSk = iSkin;');
-    s.fragmentShader = `varying vec3 vUp; varying vec3 vDown; varying vec3 vSk;\n${s.fragmentShader}`.replace('#include <map_fragment>', `#include <map_fragment>
+    s.uniforms.uMean = mean; s.vertexShader = `attribute vec3 iUp; attribute vec3 iDown; attribute vec3 iSkin; varying vec3 vUp; varying vec3 vDown; varying vec3 vSk;\n${s.vertexShader}`.replace('#include <uv_vertex>', '#include <uv_vertex>\n vUp = iUp; vDown = iDown; vSk = iSkin;');
+    s.fragmentShader = `uniform vec2 uMean; varying vec3 vUp; varying vec3 vDown; varying vec3 vSk;\n${s.fragmentShader}`.replace('#include <map_fragment>', `#include <map_fragment>
   { vec4 k = texture2D( roughnessMap, vRoughnessMapUv ); vec3 c = diffuseColor.rgb; float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
     ${kind === 'look' ? `float up = smoothstep( 0.6, 0.93, k.b ) * ( 1.0 - k.r ), down = smoothstep( 0.22, 0.45, k.b ) * ( 1.0 - up ) * ( 1.0 - k.r );
-    c = mix( mix( mix( c, vDown * clamp( l / ${L(about.down || about.up)}, 0.3, 2.2 ), down ), vUp * clamp( l / ${L(about.up)}, 0.3, 1.7 ), up ), c * vSk, k.r );` : 'float cap = k.b; c = mix( c * mix( vSk, vec3( 1.0 ), k.r ), vUp * 0.5 * clamp( l * 3.0, 0.4, 1.4 ), cap );'}
+    c = mix( mix( mix( c, vDown * clamp( l / uMean.y, 0.3, 2.2 ), down ), vUp * clamp( l / uMean.x, 0.3, 1.7 ), up ), c * vSk, k.r );` : 'float cap = k.b; c = mix( c * mix( vSk, vec3( 1.0 ), k.r ), vUp * 0.5 * clamp( l * 3.0, 0.4, 1.4 ), cap );'}
     diffuseColor.rgb = c; }`);
   }; return c;
 }
@@ -82,10 +83,12 @@ const FACE = ['blink', 'aa', 'ee', 'oo', 'pp', 'smile'], _I = new THREE.Matrix4(
 export class Folk {
   constructor(assets, manifest) { this.assets = assets; this.manifest = manifest; this.base = new Map(); this.want = new Map(); }
   has(k) { return this.base.has(k); }
+  /** One of each kind there is to draw, for the shaders to be made of beforehand. */
+  kinds(place) { const P = [person(11, { ...place, sex: 'm', age: 40, folk: 'clerk' }), person(12, { ...place, sex: 'm', age: 60, folk: 'uncle' }), person(13, { ...place, sex: 'm', age: 38, folk: 'guard', outfit: { top: 0xa08a5a, bottom: 0x8c7a52, role: 'police' } }), person(14, { ...place, sex: 'f', age: 30, folk: 'cardigan' }), person(15, { ...place, sex: 'f', age: 30, folk: 'hijab' })]; P[1].wears = { head: 'turban', headColour: 'f0ece2', glasses: 1 }; P[1].low = { kind: 'mundu', c: 0xf4f1e8, c2: 0xb08a30, pat: 'mundu', k: 0.5, fold: false }; return P; }
   /** Another one that's in, for who can't wait. */
   any(P) { const w = P.sex === 'f', veil = P.scarf !== undefined; if (P.uniform && !w && this.has('clerk')) return 'clerk'; const L = [...this.base.keys()].filter((k) => { const M = FOLK[k]; return !!M.woman === w && k !== 'guard' && k !== 'medic' && k !== 'patrol' && (!w || (M.hat === 'cloth') === veil) && (!wound(P) || M.mundu); }); return L.length ? L[Math.abs(P.seed | 0) % L.length] : null; }
   load(k) {
-    if (!this.want.has(k)) this.want.set(k, this.assets.loadGLTF(modelUrl(this.manifest, `humans/folk/${k}.glb`), 4).then((g) => { const b = this._base(k, g.scene); this.base.set(k, b); return b; }).catch((e) => { console.warn(`[people] ${k}:`, e.message); this.want.delete(k); return null; }));
+    if (!this.want.has(k)) this.want.set(k, this.assets.loadGLTF(modelUrl(this.manifest, `humans/folk/${k}.glb`), 4).then(async (g) => { const b = this._base(k, g.scene), T = new Set(); for (const p of Object.values(b.parts)) for (const t of Object.values(p.mat)) if (t?.isTexture) T.add(t); await this.upload?.(T); this.base.set(k, b); return b; }).catch((e) => { console.warn(`[people] ${k}:`, e.message); this.want.delete(k); return null; }));
     const b = this.base.get(k); if (b) b.used = performance.now(); return this.want.get(k);
   }
   // one of the models taken apart: its pieces as they stand, in metres, their bones by the skeleton all of its sex have
@@ -138,19 +141,27 @@ export class Folk {
     const names = [...b.names], inv = names.map((n) => W[n].clone().invert()), eye = at.LeftEye.clone().add(at.RightEye).multiplyScalar(0.5), r = { id, sex: f ? 'f' : 'm', model: { id: 'rig_' + id, sex: f ? 'f' : 'm', scene, clips: {} }, names, inv, eye, f: Math.abs(at.LeftEye.x), u: eye.y / 1.6, zc: at.Hips.z, turned: Q, at };
     r.sway = swayBones(r); for (const s of r.sway) { names.push(s.n); inv.push(new THREE.Matrix4().makeTranslation(-s.p.x, -s.p.y, -s.p.z)); } return ((this.rigs ||= {})[id] = r);
   }
-  /** Somebody made: { meshes on the skeleton, rigid (things on a bone), drop() }. names: the skeleton's bones, in order. */
-  // (under: what's wound round them covers them from here up to there, m)
-  make(k, g, skeleton, { names, turned }, shadow, under = null) {
-    const b = this.base.get(k), { at, about } = b, F = about.face, u = colours(about, g), veil = FOLK[k].hat === 'cloth' && g.cap, own = [], meshes = [], rigid = [], A = {}, geos = {}; b.held++; b.used = performance.now();
-    { const h = tone(g.skin); u.uFlesh.value.set(...h).multiplyScalar(0.86); if (g.short) u.uBareAt.value.x = SLEEVE / 2.5; if (g.legs) { u.uBareAt.value.y = 0.12; u.uBareAt.value.z = 1; } if (g.sandal) { const c = new THREE.Color(`#${g.sandal}`); u.uSandal.value.set(c.r, c.g, c.b); } if (g.pat) { u.uPat.value.set(...g.pat); const c = new THREE.Color(`#${g.up2}`); u.uUp2.value = dye(about.up, [c.r, c.g, c.b], 0.2, 14); } }
-    if (veil && about.hair) { const c = new THREE.Color(`#${g.cap}`); u.uCards.value = dye(about.hair, [c.r * 0.8, c.g * 0.8, c.b * 0.8], 0.2, 14); u.uLight.value.y = Math.max(0.05, 2.4 * (c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722)); }   // (what's hair on the others is a scarf's fringe)
+  // their shape: the body, the head, the hair, what's cut to fit those. In steps, each a few thousandths of a second: one after another in pictures of their own when there's time (shape), all at once when there's none
+  *shaping(k, g, under = null) {
+    const b = this.base.get(k), { at, about } = b, F = about.face, A = {};
     const mould = moulder(F, g.face, at.Neck.y, g.girth), bones = { bones: b.names.map((name) => ({ name })) };
     for (const [kind, p] of Object.entries(b.parts)) {
-      if (kind === 'hat' && g.bareHead) continue; const a = A[kind] = p.pos.slice(), ear = p.geo.attributes._face, N = p.geo.attributes.normal;
+      if (kind === 'hat' && g.bareHead) continue; yield; const a = A[kind] = p.pos.slice(), ear = p.geo.attributes._face, N = p.geo.attributes.normal;
       if (kind === 'look') { fatten({ geometry: p.geo, skeleton: bones }, { a, n: p.n }, at, g.girth, g.woman); if (g.short || g.legs) this._slim(a, p, at, g); if (under) { const L = b.legs ||= legsOf(p, b.names); for (let i = 0; i < p.n; i++) if (L[i] && p.pos[i * 3 + 1] > under[0] && p.pos[i * 3 + 1] < under[1]) { a[i * 3] *= 0.94; a[i * 3 + 2] = at.Hips.z + (a[i * 3 + 2] - at.Hips.z) * 0.94; } } } else for (let i = 0; i < p.n; i++) mould(a, i * 3, ear ? ear.getZ(i) : 0);
       if (kind === 'Head' && g.beard.len > 0.25) for (let i = 0; i < p.n; i++) { const B = g.beard, m = Math.max(B.full * ear.getY(i) * (B.chin ? smooth(0.35, 0.8, ear.getY(i)) : 1), B.tash * ear.getX(i) * 0.75); if (m > 0.05) { const d = 0.0075 * B.len * smooth(0.1, 0.8, m); a[i * 3] += N.getX(i) * d; a[i * 3 + 1] += N.getY(i) * d - 0.004 * B.len * m * (a[i * 3 + 1] < F.under[1] - 0.01 ? 1 : 0); a[i * 3 + 2] += N.getZ(i) * d; } }
     }
-    const worn = outfit(g, F, { body: A.look, head: A.Head, hair: A.hair }, at); if (worn.press) for (let i = 0; i < A.Head.length; i += 3) worn.press(A.Head, i);
+    yield; const worn = outfit(g, F, { body: A.look, head: A.Head, hair: A.hair }, at); if (worn.press) { yield; for (let i = 0; i < A.Head.length; i += 3) worn.press(A.Head, i); }
+    return { A, worn };
+  }
+  _all(it) { for (;;) { const r = it.next(); if (r.done) return r.value; } }
+  shape(k, g, under) { const it = this.shaping(k, g, under), step = () => { const r = it.next(); return r.done ? r.value : new Promise((ok) => setTimeout(ok, 6)).then(step); }; return (this._turn = (this._turn || Promise.resolve()).catch(() => null).then(step)); }
+  /** Somebody made: { meshes on the skeleton, rigid (things on a bone), drop() }. names: the skeleton's bones, in order. */
+  // (under: what's wound round them covers them from here up to there, m)
+  make(k, g, skeleton, { names, turned }, shadow, under = null, shape = null) {
+    const b = this.base.get(k), { at, about } = b, F = about.face, u = colours(about, g), veil = FOLK[k].hat === 'cloth' && g.cap, own = [], meshes = [], rigid = [], geos = {}; b.held++; b.used = performance.now();
+    { const h = tone(g.skin); u.uFlesh.value.set(...h).multiplyScalar(0.86); if (g.short) u.uBareAt.value.x = SLEEVE / 2.5; if (g.legs) { u.uBareAt.value.y = 0.12; u.uBareAt.value.z = 1; } if (g.sandal) { const c = new THREE.Color(`#${g.sandal}`); u.uSandal.value.set(c.r, c.g, c.b); } if (g.pat) { u.uPat.value.set(...g.pat); const c = new THREE.Color(`#${g.up2}`); u.uUp2.value = dye(about.up, [c.r, c.g, c.b], 0.2, 14); } }
+    if (veil && about.hair) { const c = new THREE.Color(`#${g.cap}`); u.uCards.value = dye(about.hair, [c.r * 0.8, c.g * 0.8, c.b * 0.8], 0.2, 14); u.uLight.value.y = Math.max(0.05, 2.4 * (c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722)); }   // (what's hair on the others is a scarf's fringe)
+    const { A, worn } = shape || this._all(this.shaping(k, g, under));
     for (const [kind, p] of Object.entries(b.parts)) {
       const a = A[kind]; if (!a) continue; const geo = geos[kind] = new THREE.BufferGeometry(); for (const n in p.geo.attributes) if (n !== 'position') geo.setAttribute(n, p.geo.attributes[n]); geo.setAttribute('position', new THREE.BufferAttribute(a, 3)); geo.morphAttributes = p.geo.morphAttributes; geo.morphTargetsRelative = p.geo.morphTargetsRelative; let ix = p.geo.index;
       // (hair that would come through the hat: gone)

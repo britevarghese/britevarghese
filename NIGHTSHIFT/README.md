@@ -275,6 +275,8 @@ tools/                    model generator, installer build scripts
 tools/brain/              the small model the people walk, drive and talk with: how it's trained (its own README)
 src/ai/Ear.js             what a player means by a sentence: a small trained network (tools/brain/ask.*)
 src/ai/Mind.js            what somebody answers, and why; Minds.js: the talks, the calls, what's kept in the save
+src/player/Folk.js        the people as Trailbreak's (Microsoft Rocketbox): who's made from which, their skeleton; Individual.js: face, figure, colours
+src/player/People.js      who they are: from a number, the same person every time; the women in sarees and the children are put together here
 src/story/Lives.js        the lives of the story's people; Folk.js: everybody else's; Voices.js: first words, story talks
 src/story/Malayalam.js    the story in Malayalam; src/ui/TalkPanel.js: talking with people
 src/audio/Voice.js        people speaking: the recorded lines, played and subtitled (src/ui/Subtitle.js, src/audio/phrases.js)
