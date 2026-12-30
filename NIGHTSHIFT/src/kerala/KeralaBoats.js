@@ -30,7 +30,7 @@ export class KeralaBoats {
   // open water at (x, z), clear for r metres round it
   _open(x, z, r) {
     const W = this.world;
-    if (!W.inWater(x, z)) return false;
+    if (!W.inWater(x, z)) return false; const T = W.tileAt(x, z); if (T?._wpolys?.some((P) => { if (P.box[2] - P.box[0] > 130 || P.box[3] - P.box[1] > 130) return false; const e = -x - T.E0, n = z - T.N0; return e > P.box[0] && e < P.box[2] && n > P.box[1] && n < P.box[3]; })) return false;   /* (nor on a pond: one lay in a temple's) */
     for (let a = 0; a < 8; a++) { const t = a * Math.PI / 4; if (!W.inWater(x + Math.sin(t) * r, z + Math.cos(t) * r)) return false; }
     return true;
   }

@@ -1,0 +1,51 @@
+// The lighthouses of Kerala's coast, each as it is: how high, round or with so many sides, in which bands it's painted, what its lantern is like (The Lighthouse Directory, ibiblio.org/lighthouse/inkl.htm); where they stand:
+// OpenStreetMap. By night the light turns over the sea. The masonry is our own drawing.
+import * as THREE from 'three';
+import { Kit, together } from './Worship.js';
+import { bar } from './Lanes.js';
+const hyp = (a, b) => Math.sqrt(a * a + b * b), W = 0xf2efe6, R = 0xb3261c, B = 0x1d1e20, BL = 0x2a63a8, G = 0xc9c4b8, TAU = Math.PI * 2;
+// x, z, name, height, sides (0: round), bands from the ground up [colour, colour, how many], the dome, what's special
+const ALL = [
+  [141880.3, 279072.8, 'Kasaragod', 30, 8, [B, W, 7], W], [117232.6, 223974.6, 'Mount Dilli', 17, 3, [W, R, 5], W], [106332.9, 216796.6, 'Azhikal', 24, 0, [B, W, 7], W, 'plain'], [100519.1, 207754.8, 'Kannur', 23, 0, [R, W, 3], W],
+  [86385.4, 195352, 'Thalassery', 10, 0, [W, W, 1], R], [81591.9, 190248.1, 'Mahé', 13, 0, [W, W, 1], W, 'plain'], [69973.3, 164469.8, 'Kadalur Point', 35, 0, [B, W, 7], R], [55618.6, 141185.4, 'Kozhikode', 15, 0, [W, W, 1], W],
+  [51632.6, 130101.6, 'Beypore', 30, 6, [R, W, 7], W], [39550.1, 88053.2, 'Ponnani', 30, 12, [B, W, 7], W], [28593.2, 63284.9, 'Chetwai', 30, 0, [R, W, 7], W], [13350.2, 25031.1, 'Azhikode', 30, 4, [B, W, 7], R, 'legs'],
+  [6259.2, 1858.5, 'Vypin', 46, 8, [R, W, 9], W], [-861.1, -25801.1, 'Manakkodam', 34, 4, [W, W, 1], R, 'legs'], [-4650.3, -53927.2, 'Alappuzha', 28, 0, [R, W, 7], W], [-11035.4, -73183.5, 'Thottappally', 15, 4, [W, W, 1], W, 'frame'],
+  [-20167.7, -93039.9, 'Valiyazheekkal', 41, 5, [BL, W, 9], W], [-27039.4, -110231, 'Kovilthottam', 15, 4, [B, W, 5], R], [-31608.1, -121738.3, 'Tangasseri', 44, 0, [R, W, 0], W], [-53463.7, -145745.6, 'Anchuthengu', 36, 0, [B, W, 7], W], [-77207, -176775.7, 'Vizhinjam', 36, 0, [R, W, 7], R]];
+const beamMat = new THREE.MeshBasicMaterial({ color: 0xfff2cc, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, vertexColors: true });
+
+export class TileLights {
+  constructor(tile) { this.t = tile; this.all = []; for (const q of ALL) { const e = -q[0] - tile.E0, n = q[1] - tile.N0; if (e >= 0 && n >= 0 && e < 2000 && n < 2000) this.all.push({ e, n, x: q[0], z: q[1], name: q[2], h: q[3], sides: q[4], bands: q[5], dome: q[6], kind: q[7] || '' }); } }
+  /** The map's own building there is the tower itself. */
+  lay(pre, hidden) { for (const L of this.all) for (let i = 0; i < pre.length; i++) { const b = pre[i]; if (b.ring?.length > 2 && hyp(b.ce - L.e, b.cn - L.n) < 5 + Math.sqrt(b.area) * 0.3 && b.area < 180) hidden[i] = 1; } }
+  build(mat, shadows) {
+    if (!this.all.length) return []; const t = this.t, K = new Kit(), out = [];
+    for (const L of this.all) {
+      const { e, n, h, sides, kind } = L, r0 = Math.max(1.7, h * (sides === 3 ? 0.13 : 0.092) + 0.5), r1 = r0 * (h > 20 ? 0.68 : 0.82), x = -e, z = n, N = sides || 20, lo = Math.min(...[0, 1, 2, 3].map((k) => t.heightAt(e + Math.cos(k * Math.PI / 2) * r0, n + Math.sin(k * Math.PI / 2) * r0))), y = Math.max(t.heightAt(e, n), lo), turn = sides ? Math.PI / sides : 0, r = (u) => r0 + (r1 - r0) * u, H = h * 0.83; L.y = y;
+      const part = (ra, rb, y0, y1, hex) => K.put(new THREE.CylinderGeometry(rb, ra, y1 - y0, N, 1, false).rotateY(turn).translate(x, y + (y0 + y1) / 2, z), hex);
+      K.put(new THREE.CylinderGeometry(r0 + 0.9, r0 + 1.1, y - lo + 1.1, Math.max(8, N)).rotateY(turn).translate(x, (y + lo) / 2 - 0.2, z), G);   // (its plinth)
+      const [c0, c1, m] = L.bands, open = kind === 'frame' ? 1 : kind === 'legs' ? 0.48 : 0;
+      if (open) { const c = [], legs = (y0, y1) => { for (let k = 0; k < 4; k++) { const a = k * TAU / 4 + TAU / 8, p = (u) => [x + Math.cos(a) * r(u) * 1.02, y + H * u, z + Math.sin(a) * r(u) * 1.02]; bar(K, p(y0), p(y1), kind === 'frame' ? 0.1 : 0.24, W, 6); c.push(p); } }; legs(0, open); const S = Math.max(3, Math.round(H * open / 3.2)); for (let i = 0; i <= S; i++) for (let k = 0; k < 4; k++) { const u = open * i / S, A = c[k](u), D = c[(k + 1) % 4](u); bar(K, A, D, kind === 'frame' ? 0.06 : 0.15, W, 4); if (kind === 'frame' && i < S) { bar(K, A, c[(k + 1) % 4](open * (i + 1) / S), 0.035, W, 4); bar(K, D, c[k](open * (i + 1) / S), 0.035, W, 4); } } part(0.55, 0.55, 0, H * open, W); }
+      if (kind !== 'frame') {
+        if (m) for (let i = 0; i < m; i++) { const u0 = Math.max(open, i / m), u1 = (i + 1) / m; if (u1 > open) part(r(u0), r(u1), H * u0, H * u1, i % 2 ? c1 : c0); }
+        else { /* one band winding up round it */ const g = new THREE.CylinderGeometry(r1, r0, H, 48, 60, true).toNonIndexed(), P = g.attributes.position, A = [[], []]; for (let i = 0; i < P.count; i += 3) { let a = 0, v = 0; const q = []; for (let k = 0; k < 3; k++) { q.push(P.getX(i + k), P.getY(i + k), P.getZ(i + k)); a += Math.cos(Math.atan2(P.getZ(i + k), P.getX(i + k))); v += P.getY(i + k) / 3; } const mx = (q[0] + q[3] + q[6]) / 3, mz = (q[2] + q[5] + q[8]) / 3, w = (Math.atan2(mz, mx) / TAU + v / 9 + 20) % 1; A[w < 0.5 ? 0 : 1].push(...q); } A.forEach((q, i) => { const s = new THREE.BufferGeometry(); s.setAttribute('position', new THREE.Float32BufferAttribute(q, 3)); s.computeVertexNormals(); K.put(s.translate(x, y + H / 2, z), i ? c1 : c0); }); }
+        // the door, the windows up the stairs
+        const yaw = Math.atan2(-(1000 - e) || 1, 1000 - n), at = (u, a, d) => [x + Math.sin(a) * (r(u) * (sides ? Math.cos(Math.PI / sides) : 1) + d), z + Math.cos(a) * (r(u) * (sides ? Math.cos(Math.PI / sides) : 1) + d)], a0 = sides ? Math.round(yaw / (TAU / sides)) * (TAU / sides) : yaw;
+        if (!open) { const [dx, dz] = at(0, a0, 0.02); K.box(1.5, 2.7, 0.4, dx, y + 1.35, dz, G, a0); const [d2, d3] = at(0, a0, 0.2); K.box(1.0, 2.1, 0.12, d2, y + 1.1, d3, 0x4a3524, a0); }
+        for (let i = 1, k = Math.floor(H / 5.5); i <= k; i++) { const u = i / (k + 0.6); if (u < open) continue; const [wx, wz] = at(u, a0 + (sides ? 0 : i * 1.1), -0.02); K.box(0.6, 1.1, 0.16, wx, y + H * u, wz, 0x22282c, a0 + (sides ? 0 : i * 1.1)); }
+      }
+      // the gallery, its rail; the lantern, its dome (some have only a lamp on the top)
+      const gy = H, gr = r1 + 0.95; K.put(new THREE.CylinderGeometry(gr, r1 * 0.98, 0.7, Math.max(N, 12)).translate(x, y + gy + 0.1, z), W); const Q = 16; for (let k = 0; k < Q; k++) { const a = k / Q * TAU, b = (k + 1) / Q * TAU, p = (q, yy) => [x + Math.cos(q) * (gr - 0.08), y + gy + 0.45 + yy, z + Math.sin(q) * (gr - 0.08)]; bar(K, p(a, 0), p(a, 1.05), 0.03, 0x8d9294, 4); for (const v of [0.55, 1.05]) bar(K, p(a, v), p(b, v), 0.025, 0x8d9294, 4); }
+      const lr = Math.min(1.5, r1 * 0.62), lh = Math.max(1.7, h * 0.07), ly = y + gy + 0.45; if (kind !== 'plain') { K.cyl(lr, lr, 0.8, x, ly + 0.4, z, W, 14); K.cyl(lr * 0.92, lr * 0.92, lh, x, ly + 0.8 + lh / 2, z, 0x9fb6bd, 14); for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; bar(K, [x + Math.cos(a) * lr, ly + 0.8, z + Math.sin(a) * lr], [x + Math.cos(a) * lr, ly + 0.8 + lh, z + Math.sin(a) * lr], 0.035, W, 4); } K.put(new THREE.SphereGeometry(lr * 1.18, 14, 6, 0, TAU, 0, Math.PI / 2).scale(1, 0.72, 1).translate(x, ly + 0.8 + lh, z), L.dome); K.cyl(0.03, 0.05, 1.2, x, ly + 0.8 + lh + lr * 0.85 + 0.5, z, 0x5a5e60, 5); } else { K.cyl(0.35, 0.45, 1.1, x, ly + 0.55, z, 0x9fb6bd, 10); }
+      L.top = kind === 'plain' ? ly + 0.7 : ly + 0.8 + lh * 0.5;
+      t.colliders.push(...[0, Math.PI / 4].map((a) => ({ cx: L.x, cz: L.z, hx: r0 * 0.78, hz: r0 * 0.78, cos: Math.cos(a), sin: Math.sin(a), angle: a, h: y + h, kind: 'building', minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 })));
+      // the wall round its yard, white, a gate to the land side
+      { const D = r0 + 7, p = (k) => { const a = a1 + k * TAU / 4 + TAU / 8; return [e + Math.cos(a) * D * 1.41, n + Math.sin(a) * D * 1.41]; }, a1 = Math.atan2(1000 - n, 1000 - e); for (let k = 0; k < 4; k++) { const [ae, an] = p(k - 1), [be, bn] = p(k), l = hyp(be - ae, bn - an), S = Math.round(l / 2.5); for (let i = 0; i < S; i++) { if (k === 0 && Math.abs(i - (S - 1) / 2) < 1.1) continue; const u = (i + 0.5) / S, we = ae + (be - ae) * u, wn = an + (bn - an) * u; if (t.onRoad(we, wn, 1.4, -1, 9) || t.canalBedAt(we, wn) > -1e8 || [20, 21].includes(t.classAt(we, wn)) || t.heightAt(we, wn) < 0.6 || t.inBuilding?.(we, wn, 0.6)) continue; const g = t.heightAt(we, wn), w2 = Math.atan2(-(bn - an), -(be - ae)); K.box(l / S + 0.02, 1.7, 0.16, -we, g + 0.45, wn, 0xe9e5da, w2); K.box(l / S + 0.02, 0.08, 0.24, -we, g + 1.33, wn, R, w2); t.colliders.push({ cx: -we - t.E0, cz: wn + t.N0, hx: l / S / 2, hz: 0.1, cos: Math.cos(w2), sin: Math.sin(w2), angle: w2, h: g + 1.3, kind: 'barrier', minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 }); } } }
+      // its light at night: two beams that turn, opposite each other
+      const V = [], C = [], len = 230; for (const s of [1, -1]) for (const [w0, w1, v0] of [[0.5, 9, 0.16], [0.36, 6.2, 0.2], [0.22, 3.4, 0.26], [0.1, 1.5, 0.32]]) for (let k = 0; k < 8; k++) { const a = k / 8 * TAU, b = (k + 1) / 8 * TAU, f = (q, d, w) => [d * s, Math.sin(q) * w * 0.6, Math.cos(q) * w]; V.push(...f(a, 1, w0), ...f(b, 1, w0), ...f(b, len, w1), ...f(a, 1, w0), ...f(b, len, w1), ...f(a, len, w1)); for (const v of [v0, v0, 0, v0, 0, 0]) C.push(v, v, v); }   /* (one cone in another: brightest along its middle, gone at its end) */
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(V, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); const o = new THREE.Mesh(g, beamMat); o.name = 'lighthouseBeam'; o.position.set(x, L.top, z); o.visible = false; o.renderOrder = 5; o.frustumCulled = false; L.beam = o; out.push(o);
+    }
+    const o = new THREE.Mesh(together(K.L), mat); o.name = 'lighthouse'; o.castShadow = !!shadows; o.receiveShadow = true; out.push(o); return out;
+  }
+  /** The light turns: time in seconds, how dark it is (0..1). */
+  update(time, dark) { for (const L of this.all) if (L.beam) { const on = dark > 0.25; L.beam.visible = on; if (!on) continue; beamMat.opacity = Math.min(0.2, dark * 0.2); L.beam.rotation.y = -time * TAU / 15; L.beam.updateMatrix(); L.beam.updateMatrixWorld(true); } }
+}

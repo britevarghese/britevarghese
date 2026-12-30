@@ -20,7 +20,7 @@ import { takesPaint, splitPaint, plainPaint, asPaint } from '../vehicles/Repaint
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const BEAMS = 96, BEAM_ROWS = 5, BEAM_DZ = 5;   // the headlights' light on the road: 20 m of it from the lamps on, 7 m wide
-const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _c = new THREE.Color();
+const _m = new THREE.Matrix4(), _u = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _c = new THREE.Color();
 const _w = new THREE.Matrix4(), _wq = new THREE.Quaternion(), _wsp = new THREE.Quaternion(), _wq2 = new THREE.Quaternion(), _X1 = new THREE.Vector3(1, 0, 0);
 const SX_BIKE = [0], SX_CAR = [1, -1], POSES = ['stop', 'ride'];
 
@@ -35,6 +35,10 @@ function splitGroups(geo) {
 }
 
 function letGo() { this.array = null; }
+// the dark under a vehicle: a soft patch, darkest in the middle, square-ish as a car is
+function underCar() {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), I = g.createImageData(64, 64); for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const u = Math.abs(x - 31.5) / 32, v = Math.abs(y - 31.5) / 32, f = (q) => { const k = Math.min(1, Math.max(0, (1 - q) / 0.42)); return k * k * (3 - 2 * k); }; I.data[(y * 64 + x) * 4 + 3] = 235 * f(u) * f(v); } g.putImageData(I, 0, 0); return new THREE.CanvasTexture(c);
+}
 import { Riders } from './Riders.js';
 export class TrafficRenderer {
   constructor(scene, lib, types, maxPerType = 40, warm = null) {
@@ -89,6 +93,8 @@ export class TrafficRenderer {
     this.ground = null;   // (x, z, y) -> the road's height there: the game's to give
     this.beams = new THREE.Mesh(bg, new THREE.MeshBasicMaterial({ map: roadBeam(), color: 0xfff0d8, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -6 }));
     this.beams.frustumCulled = false; this.beams.renderOrder = 5; this.beams.visible = false; scene.add(this.beams);
+    // under each vehicle its patch of shade (on Low the sun's shadows stand still, and no car in the traffic had any: they seemed to float), all of them in one draw
+    this.under = this.near.add(new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0.05, 0), new THREE.MeshBasicMaterial({ map: underCar(), color: 0x000000, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, opacity: 0.62 }), 160)); this.under.count = 0; this.under.frustumCulled = false; this.under.renderOrder = 1; scene.add(this.under);
     this.plates = new TrafficPlates(scene, 96, this.near);
     this.names = types.some((t) => TRAFFIC_MODELS[t]?.id.startsWith('kl_')) ? new TrafficNames(scene, 96, this.near) : null;
     for (const m of [this.headGlow, this.tailGlow, this.indGlow]) { m.count = 0; m.frustumCulled = false; m.renderOrder = 5; scene.add(m); }
@@ -348,7 +354,7 @@ export class TrafficRenderer {
     const TA = this._typeArr, RA = this._riderArr;
     for (let i = 0; i < TA.length; i++) { const C = TA[i]._cnt; C[0] = 0; C[1] = 0; }
     for (let i = 0; i < RA.length; i++) { const R = RA[i]._rc; for (let j = 0; j < R.length; j++) { R[j][0] = 0; R[j][1] = 0; } }
-    let wi = 0, gi = 0, ti = 0, bi = 0, ii = 0;
+    let wi = 0, gi = 0, ti = 0, bi = 0, ii = 0, ui = 0;
     const tNow = performance.now() / 1000;
     this.plates.begin(); this.names?.begin(); this.seated?.begin();
     this.tick = (this.tick || 0) + 1;     // (each car drawn is marked with it: the seated drivers go only in those)
@@ -369,6 +375,7 @@ export class TrafficRenderer {
       _q.setFromEuler(_e);
       _m.compose(_p.set(c.x, c.y, c.z), _q, _s.set(1, 1, 1));
       const lightsOn = lightsOnAll && !c.parked; // parked cars sit dark
+      if (ui < 160 && c.dist < 170) this.under.setMatrixAt(ui++, _u.compose(_p, _q, _s.set((c.spec?.w || 1.7) * 1.28, 1, (c.spec?.l || T.length || 4.2) * 1.1)));
       if (T.imported) { this._placeImported(T, lod, n, _m, c, lightsOn); }
       if (c.dist < 90) {
         const along = (camera.position.x - c.x) * Math.sin(c.yaw) + (camera.position.z - c.z) * Math.cos(c.yaw);
@@ -471,7 +478,7 @@ export class TrafficRenderer {
     this.plates.end(night); this.names?.end(night); this.seated?.end(); this.crushed?.after(this.tick, 0.016);
     this.tires.count = wi; this.rims.count = wi;
     this.tires.instanceMatrix.needsUpdate = true; this.rims.instanceMatrix.needsUpdate = true;
-    this.headGlow.count = gi; this.tailGlow.count = ti;
+    this.headGlow.count = gi; this.tailGlow.count = ti; this.under.count = ui; this.under.visible = ui > 0; this.under.material.opacity = 0.62 - 0.22 * Math.min(1, night); if (ui) this.under.instanceMatrix.needsUpdate = true;
     if ((this.beams.visible = bi > 0)) { this.beams.geometry.setDrawRange(0, bi * (BEAM_ROWS - 1) * 6); this.beams.geometry.attributes.position.needsUpdate = true; }
     this.indGlow.count = ii; this.indGlow.visible = ii > 0; if (ii) this.indGlow.instanceMatrix.needsUpdate = true;
     this.headGlow.instanceMatrix.needsUpdate = true; this.tailGlow.instanceMatrix.needsUpdate = true;

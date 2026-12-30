@@ -619,6 +619,7 @@ export class KeralaWorld {
     if ((t._porch && pavedAt(t, e, n)) || (t._pv && !(roads.paved > 4 && Math.abs(roads.track) < roads.hw + 3.6) && t.paveAt(e, n, 1e4) > -1e4) || (t.rails?.runs.length && t.rails.near(e, n, 6)) || t.canalBedAt(e, n) > -1e9) return 0;   // (an earth track's own verges go with it)
     // (up to a yard's or a lane's edge smoothly: cut off there, the humps left gaps one saw the sky through)
     if (t.sta?.all.length) { if (t.sta.at(x, z, 0.6)) return 0; for (const r of [1.2, 2.6, 4]) if (t.sta.at(x + r, z) || t.sta.at(x - r, z) || t.sta.at(x, z + r) || t.sta.at(x, z - r) || t.sta.at(x + r * 0.7, z + r * 0.7) || t.sta.at(x - r * 0.7, z + r * 0.7) || t.sta.at(x + r * 0.7, z - r * 0.7) || t.sta.at(x - r * 0.7, z - r * 0.7)) { k *= smooth(0.8, 5.2, r); break; } }
+    if (t.frt?.all.length && t.frt.near(e, n, 2) || t.sig?.all.length && t.sig.near(e, n)) return 0;
     if (t.lan) { const g = t.lan.gap(e, n); if (g < 0.7) return 0; k *= smooth(0.7, 5, g); }
     if (t.wor?.fl.length && t.wor.floorAt(x, z, 1e4) > -1e8) return 0; if (t.riv?.fl.length && t.riv.floorAt(x, z, 1e4) > -1e8) return 0; if (t.gro?.all.length && t.gro.floorAt(x, z) > -1e8) return 0;
     // (down to the water smoothly)
@@ -639,7 +640,7 @@ export class KeralaWorld {
     const e = -x - t.E0, n = z - t.N0;
     let h = t.heightAt(e, n);
     if (t.ready) {
-      const cb = t.canalBedAt(e, n); if (cb > -1e9) h = cb;   // (in a canal: down to its bed)
+      const cb = t.canalFloorAt(e, n); if (cb > -1e9) h = cb;   // (in a canal: down to its bed, or on a temple pond's steps)
       // (the tile's own strip where one holds the point; where none does by the edge, the next tile's. A road crossing
       // the edge at a slant ends square on each side, the corner past one's end the other's strip: the end's run-on
       // held there instead, at the end's level, a 0.26 m step where a road climbing at 15 % crossed the edge in
@@ -671,6 +672,8 @@ export class KeralaWorld {
     if (t.riv?.fl.length) { const f = t.riv.floorAt(x, z, y); if (f > -1e8) h = t.riv.over ? f : Math.max(h, f); }
     if (t.sta?.fl.length) h = Math.max(h, t.sta.floorAt(x, z, y));
     if (t.lan?.fl.length) h = Math.max(h, t.lan.floorAt(x, z, y));
+    if (t.frt?.all.length) h = Math.max(h, t.frt.floorAt(x, z, y));
+    if (t.sig?.all.length) h = Math.max(h, t.sig.floorAt(x, z, y));
     if (t.wor?.fl.length) h = Math.max(h, t.wor.floorAt(x, z, y));   // (a church's floor, a temple's court, their steps)
     return t._porch ? Math.max(h, porchY(t, e, n, y)) : h;
   }
@@ -1123,6 +1126,7 @@ export class KeralaWorld {
     const p = camera.position, f = this.focus || p, tx = Math.floor(-f.x / TILE), tz = Math.floor(f.z / TILE);
     this._signals(dt, p);
     this.places.update(dt, camera, this.tiles.values(), envState?.night || 0);
+    for (const t of this.tiles.values()) if (t.ready && t.lig?.all.length) t.lig.update(performance.now() / 1000, envState?.night ?? this.night ?? 0);
     if (tx !== this._ctx || tz !== this._ctz) {
       this._ctx = tx; this._ctz = tz;
       // queue what's missing, nearest first; drop what's far away

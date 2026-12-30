@@ -1728,6 +1728,18 @@ Asked for: the physics and the nature of an off-road game (Over the Hill was nam
 - [ ] On slopes of 60 % a 4x4 rolls over and slides a long way, as it would. There's no warning of it but the look of the hill.
 - [ ] On the WebGPU renderer (not the default) the country is as it was: its ground is drawn by WebGL's shaders.
 
+## 1.20: Mattannur, Thalassery's sea front, St. Angelo, Kerala's lighthouses
+The next places, one after another. Outlines and places from OpenStreetMap; what they are from Wikipedia and Kerala Tourism; the lighthouses' heights, shapes and colours from The Lighthouse Directory (ibiblio.org/lighthouse/inkl.htm).
+- [x] Mattannur's bus stand was a meadow in the middle of the town: the house nearest to it is too crooked to be one, and that kept ours away from the free ground. It stands there now; the same for others like it.
+- [x] Temple ponds (`src/places/Tank.js`): a pond by a temple is a tank of dressed stone, a walk round it and steps into the water on every side, as at Mattannur's Mahadeva temple. Some 2,200 of them in Kerala. No boats on ponds.
+- [x] The forts (`src/places/Fort.js`): Tellicherry Fort and St. Angelo at Kannur on the plan the map has of them, bastions and all: laterite walls with their loopholes, a gate one walks in by, steps up to the rampart, guns, houses in the yard.
+- [x] All 21 lighthouses of the coast (`src/places/Lights.js`), each as high, with as many sides and in the colours it has: Kannur's red with one white band, the spiral at Tangasseri, the five-sided blue and white one at
+  Valiyazheekkal. By night their light turns over the sea.
+- [x] Thalassery's old pier on its iron legs, closed, and Overbury's Folly with its watch tower, seats and coffee stall (`src/places/Sights.js`).
+- [x] On Low no vehicle in the traffic had a shadow, and they seemed to float: each has its patch of shade now, all in one draw.
+- [x] `tools/dev/sights.mjs` goes to all of them: is nothing solid on a road, can one get in by the gate, up to the rampart, down into the pond.
+- [ ] One can't climb the lighthouses. Bekal, Palakkad and the other forts aren't built yet.
+
 ## 1.19: Kelakam, Kottiyoor, Iritty
 Asked for: "Do next one by one ... kottiyoor, kelakam", then on by itself. Places from OpenStreetMap; what they are from Wikipedia, Kerala Tourism, the Kerala Police's page and newspapers. No Street View, no photos from Google's map.
 - [x] Footpaths, footbridges, arches and wayside crosses where the map has them (`src/places/Lanes.js`; `build_places.py` reads them for all of Kerala). A suspension bridge over the Bavali, arches to both temples at Kottiyoor.
