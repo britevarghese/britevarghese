@@ -484,6 +484,8 @@ export class KeralaWorld {
       this.warm(g).then(() => { done = true; }, () => { done = true; });
       for (const tw = performance.now(); !done && performance.now() - tw < 5000;) yield 'world:wait';
     }
+    // its own pictures to the graphics card, one to a frame (a town's shop boards and its stands' boards both in the one it was first drawn in held that up by a sixth of a second and more here)
+    if (this.send && !sync) { const T = new Set(); g.traverse((o) => { for (const m of o.material ? [o.material].flat() : []) for (const k of ['map', 'emissiveMap', 'normalMap', 'roughnessMap']) { const x = m[k]; if (x?.isCanvasTexture && !x._sent) T.add(x); } }); for (const x of T) { x._sent = true; this.send(x); yield 'world:wait'; } }
     this.root.add(g);
     yield 'world:add';
     yield* this._scooterSteps(t, () => t._due());

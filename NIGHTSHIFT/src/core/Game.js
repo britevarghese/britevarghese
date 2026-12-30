@@ -160,7 +160,7 @@ export class Game {
     } else this.world = new WorldManager();
     this.world.initVisuals(this.scene, this.materials, preset, { webgpu: this.rm.backend === 'webgpu', look: this.rm.look || null });
     if (this.world.kerala) this.wild = new Wild(this, this.world);
-    this.world.warm = (o) => this.warm(o);
+    this.world.warm = (o) => this.warm(o); if (this.rm.backend !== 'webgpu') this.world.send = (t) => this.rm.renderer.initTexture(t);
     this.mapRenderer = this.world.kerala ? new KeralaMap(this.world) : new MapRenderer(this.world.layout, this.world.planner, this.world.landscape);
     if (this.world.kerala) this.keralaOverview = new KeralaOverview(this.world.index);
     progress(0.32, 'Building lane graph...');
