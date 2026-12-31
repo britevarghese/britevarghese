@@ -100,6 +100,8 @@ const HEAD = `#include <map_fragment>
     // the brows: hairs over skin, as dark as they were painted
     vec2 bq = vec2( abs( vMapUv.x - uMouth.x ) / uBrows.x, ( vMapUv.y - uBrows.y ) / uBrows.z ); float brow = smoothstep( 1.75, 1.45, bq.x ) * smoothstep( 1.05, 0.85, abs( bq.y ) ), lum = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
     s = mix( s, mix( uBrowC * ( 0.6 + 0.8 * n ), c * uSkin, 0.12 ), hair * brow * smoothstep( 0.8, 0.42, lum / uBrows.w ) * 0.92 ); hair *= 1.0 - brow;
+    // (where the hair begins: single hairs, not the blots of a small picture)
+    { float soft = texture2D( roughnessMap, vRoughnessMapUv, 2.6 ).r * ( 1.0 - eyeK ); hair = mix( hair, smoothstep( 0.34, 0.8, soft + ( n - 0.5 ) * 0.62 ), 1.0 - brow ); }
     // (an ear is skin, for all that lies in its folds)
     hair *= mix( 1.0, smoothstep( 0.5, 0.2, lum / uBrows.w ), vFace.z );
     // (cropped close, it is hairs over a scalp, not a colour laid on)
