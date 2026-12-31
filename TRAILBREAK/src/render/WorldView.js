@@ -195,7 +195,7 @@ export class RegionView {
     this.region = region;
     const { cx, cz } = region, W = region.world;
     this.group = new THREE.Group();
-    this.group.name = `map ${region.id}`;
+    this.group.name = `map ${region.id}`; this.group.userData.still = true;       // (render/StillShade.js, Unseen.js)
     this.group.position.set(cx, 0, cz);
     this.group.updateMatrixWorld(true);
     // (what the forest needs of the renderer: the scene it goes in, the GL context, the sun)
@@ -241,7 +241,8 @@ export class WorldView {
     this.settings = { quality, shadows: true, detail: null };
     this.shades = new Shades(renderer, this.views);
     // the far land all round the maps (each map's square left to it once it is in)
-    this.far = new TerrainRenderer(farGround(world), renderer.scene, { far: true, ground, holes: REGIONS.map(() => [0, 0, 0, 0]) });
+    this.far = new TerrainRenderer(farGround(world), renderer.scene, { far: true, ground, holes: REGIONS.map(() => [0, 0, 0, 0]) }); this.far.group.userData.still = true;
+    renderer.keepStill?.(true); renderer.setLand?.((x, z) => { const r = world.regionAt(x, z); return r ? r.world.terrainBase(x - r.cx, z - r.cz) : world.farHeight(x, z); });
     const V = this.views, each = (fn) => { for (const v of V) fn(v); };
     const self = this;
     this.terrain = {
@@ -348,7 +349,7 @@ export class WorldView {
       },
       update: (dt, trucks = []) => each((v) => {
         const r = v.region, here = trucks.filter((t) => v.away(t.pos.x, t.pos.z) < NEAR.breaks);
-        v.breakView.update(dt, here.map((t) => ({ pos: { x: t.pos.x - r.cx, y: t.pos.y, z: t.pos.z - r.cz }, vel: t.vel })));
+        v.breakView.update(dt, here.map((t) => ({ pos: { x: t.pos.x - r.cx, y: t.pos.y, z: t.pos.z - r.cz }, vel: t.vel }))); if (v.breakView.moving) this.renderer.still?.stale();
       }),
     };
   }

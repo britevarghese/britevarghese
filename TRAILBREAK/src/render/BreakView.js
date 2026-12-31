@@ -396,9 +396,9 @@ export class BreakView {
    * (trucks: [{ pos, vel }]).
    */
   update(dt, trucks = []) {
-    dt = Math.min(dt, 1 / 30);
+    dt = Math.min(dt, 1 / 30); this.moving = false;                 // (whether anything is on the move: its shadow with it, render/StillShade.js)
     for (const f of this.falling) {
-      if (f.done) continue;
+      if (f.done) continue; this.moving = true;
       // a rod tipping over about its foot: w' = (3 g / 2 L) sin(theta)
       f.w += 1.5 * G / f.L * Math.sin(f.theta) * dt;
       f.theta += f.w * dt;
@@ -423,7 +423,7 @@ export class BreakView {
     const h = dt / 2;
     for (const b of this.bodies) {
       b.age += dt;
-      if (b.sleep > 0.5) continue;
+      if (b.sleep > 0.5) continue; this.moving = true;
       for (let k = 0; k < 2; k++) this.step(b, h);
       const moving = b.vel.lengthSq() > 0.02 || b.w.lengthSq() > 0.06;
       b.sleep = moving ? 0 : b.sleep + dt;

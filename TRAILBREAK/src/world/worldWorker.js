@@ -26,7 +26,7 @@ function buffers(d) {
 
 /** The map in its file, or null if that can't be read (it is built then). */
 async function fromFile(file) {
-  try { const r = await fetch(file.url); return r.ok ? unpackMap(await r.arrayBuffer()) : null; } catch (e) { console.warn('map file', file.url, e); return null; }
+  try { const r = await fetch(file.url); return r.ok ? await unpackMap(await r.arrayBuffer()) : null; } catch (e) { console.warn('map file', file.url, e); return null; }
 }
 
 self.onmessage = async ({ data: { id, seams, key, file } }) => {

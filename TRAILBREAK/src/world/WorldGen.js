@@ -10,6 +10,7 @@
 import { fbm, ridged, vnoise, rng } from './Noise.js';
 import { SURFACE } from '../physics/Surfaces.js';
 import { gridOf, mapById } from './maps/index.js';
+import { inSteps } from './MapFile.js';
 import { courseLines, slalomLine } from '../game/Events.js';
 import { FORT, fortPlan } from './Fort.js';
 import { WornTracks } from './Worn.js';
@@ -1395,11 +1396,12 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
 
   await tick(1, 'Ready');
   return {
+    // (heights and places in whole steps of a millimetre: a file keeps those in a fifth of the room, world/MapFile.js)
     map: M, farHeight: LF.farHeight,
-    N, res: RES, origin: GRID_ORIGIN, half: HALF, heights: H, surface: surf,
+    N, res: RES, origin: GRID_ORIGIN, half: HALF, heights: inSteps(H), surface: surf,
     water: W, waterN: WATER_N, waterRes: WATER_RES,
     lake, bogFloor, puddles, mudFields: mudFields.map((f) => [f.x, f.z, f.r]), deepBogs, rockFields: rockFields.map((f) => [f.x, f.z, f.r]), tors: torSites.map((t) => [t.x, t.z, t.r]),
-    trees: { x: Float32Array.from(trees.x), y: Float32Array.from(trees.y), z: Float32Array.from(trees.z), r: Float32Array.from(trees.r), h: Float32Array.from(trees.h), type: Uint8Array.from(trees.type), count: trees.x.length },
+    trees: { x: inSteps(Float32Array.from(trees.x)), y: inSteps(Float32Array.from(trees.y)), z: inSteps(Float32Array.from(trees.z)), r: inSteps(Float32Array.from(trees.r)), h: inSteps(Float32Array.from(trees.h)), type: Uint8Array.from(trees.type), count: trees.x.length },
     boulders, beacons, landmarks, posts, obstacles,
     trails: trailLines,
     river: { points: RIVER ? spline(RVR.points, 6).map(([x, z]) => { const n = riverNear(x, z); return [x, z, n.level, lerp(RVR.widthStart, RVR.widthEnd, n.s) / 2]; }) : [] },

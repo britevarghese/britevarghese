@@ -1,6 +1,6 @@
 // The maps of the open worlds, built once and written as files the game reads (world/MapFile.js), so that nobody's
 // computer has to build them: the Windows installer is made with all of them in it (.github/workflows/trailbreak-windows.yml).
-// They are not in the repository (some 450 MB as they are, a third of that packed).
+// They are not in the repository (some 180 MB).
 //
 //   node tools/maps.mjs [folder] [ids...]      into public/assets/world unless told otherwise; every map unless some are named
 //   node tools/maps.mjs check [folder]         whether those there are all there, whole, and what this game would build
@@ -23,12 +23,12 @@ export const versionNow = () => fingerprint(['BigWorldGen', 'Breakables'].map((f
 export async function buildMap(id, dir) {
   useWorld(worldOf(id));
   const read = (n) => { const b = fs.readFileSync(path.join(dir, `${n}.world`)); return unpackMap(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
-  const d = await generateRegionWith(id, seamsFor(id, new Map(needs(id).map((n) => [n, read(n)]))), { yieldEvery: 1e9 }), R = regionById(id);
+  const d = await generateRegionWith(id, seamsFor(id, new Map(await Promise.all(needs(id).map(async (n) => [n, await read(n)])))), { yieldEvery: 1e9 }), R = regionById(id);
   await R.map.load?.();
   const W = new World({ ...d, map: R.map, farHeight: landform(R.map).farHeight });
   d.roadside = W.roadside; if (W.highway) d.highway = W.highway;
   delete d.map; delete d.farHeight;
-  const parts = packMap(d), file = path.join(dir, `${id}.world`), f = fs.openSync(`${file}.part`, 'w'); let size = 0;
+  const parts = await packMap(d), file = path.join(dir, `${id}.world`), f = fs.openSync(`${file}.part`, 'w'); let size = 0;
   for (const p of parts) { fs.writeSync(f, p); size += p.length; }
   fs.closeSync(f); fs.renameSync(`${file}.part`, file);
   return size;

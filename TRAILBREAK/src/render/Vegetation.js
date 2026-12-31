@@ -145,7 +145,7 @@ let NEAR = 80;
 const SHADOW_R = 85;
 // m from the camera within which a model is drawn whole; past it without its twigs (lessGeometry: thinner than a pixel
 // from there), which are most of a tree
-const WHOLE = 45;
+let WHOLE = 45;
 // the models are drawn only where the camera looks, and into each of the two shadow maps only where that map looks
 // (render/Renderer.js: SHADOW_HALF m either side of what the camera follows, in the sun's view): the lists are gathered
 // again once the view has moved or turned by LOOK_M, LOOK_TURN, and are wider than it by as much
@@ -670,10 +670,10 @@ export class Vegetation {
     this.impOffset = list(3); this.impSize = list(2); this.impTile = list(3); this.impYaw = list(1); this.impNear = list(1).setUsage(THREE.DynamicDrawUsage);   // (tile: u0, du, tint)
     // (on a big map by squares of it, each drawn only when it is in the picture: an 8 km map's 220,000 trees were all sent to
     // the card in every one, those behind you with them. One list for them all still; each square a stretch of it)
-    const sections = this.cardSections().map(({ start, count, sphere }) => {
+    const sections = this.cardSections().map(({ start, count, sphere, box }) => {
       const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', corners); g.setAttribute('uv', uvs); g.setIndex(quad);
       for (const [name, B] of [['aNear', this.impNear], ['aOffset', this.impOffset], ['aSize', this.impSize], ['aTile', this.impTile], ['aYaw', this.impYaw]]) g.setAttribute(name, new THREE.InterleavedBufferAttribute(B, B.stride, start * B.stride));
-      g.instanceCount = 0; g.userData.count = count; g.boundingSphere = sphere || new THREE.Sphere(new THREE.Vector3(), 1e6); g.userData.cull = !!sphere; return g;
+      g.instanceCount = 0; g.userData.count = count; g.boundingSphere = sphere || new THREE.Sphere(new THREE.Vector3(), 1e6); g.userData.cull = !!sphere; if (box) { g.boundingBox = box; g.userData.whole = true; } return g;
     });
     const mat = new THREE.MeshStandardMaterial({ map: colorRT.texture, alphaTest: 0.45, roughness: 0.85, metalness: 0 });
     mat.alphaToCoverage = true;
@@ -834,7 +834,7 @@ if (vFade <= 0.0 || dCam > ${FAR.toFixed(1)}) gl_Position = vec4(0.0, 0.0, -2.0,
     const SIDE = 1024, nx = Math.ceil(2 * half / SIDE), of = (i) => Math.min(nx - 1, Math.max(0, Math.floor((T.z[i] + half) / SIDE))) * nx + Math.min(nx - 1, Math.max(0, Math.floor((T.x[i] + half) / SIDE))), start = new Uint32Array(nx * nx + 1), box = new Map();
     for (let i = 0; i < n; i++) { const c = of(i); start[c + 1]++; let b = box.get(c); if (!b) box.set(c, (b = new THREE.Box3())); b.min.x = Math.min(b.min.x, T.x[i]); b.max.x = Math.max(b.max.x, T.x[i]); b.min.z = Math.min(b.min.z, T.z[i]); b.max.z = Math.max(b.max.z, T.z[i]); b.min.y = Math.min(b.min.y, T.y[i]); b.max.y = Math.max(b.max.y, T.y[i] + T.h[i] * 1.1); }
     for (let c = 0; c < nx * nx; c++) start[c + 1] += start[c]; const at = start.slice(0, nx * nx); for (let i = 0; i < n; i++) slot[i] = at[of(i)]++;
-    return [...box].map(([c, b]) => ({ start: start[c], count: start[c + 1] - start[c], sphere: b.expandByScalar(16).getBoundingSphere(new THREE.Sphere()) }));
+    return [...box].map(([c, b]) => ({ start: start[c], count: start[c + 1] - start[c], box: b.clone().expandByVector(new THREE.Vector3(12, 2, 12)), sphere: b.expandByScalar(16).getBoundingSphere(new THREE.Sphere()) }));
   }
 
   /** The trees by 32 m cell, to find the ones round the camera without going through them all. */
@@ -972,7 +972,8 @@ if (vFade <= 0.0 || dCam > ${FAR.toFixed(1)}) gl_Position = vec4(0.0, 0.0, -2.0,
     [[P[0] / sx, 0, -1 / sx], [-P[0] / sx, 0, -1 / sx], [0, P[5] / sy, -1 / sy], [0, -P[5] / sy, -1 / sy], [0, 0, -1]].forEach((n, i) => { v.set(...n).applyQuaternion(Q); F[i * 3] = v.x; F[i * 3 + 1] = v.y; F[i * 3 + 2] = v.z; });
     // the shadow maps' own frame: across and up as the sun sees it (three.js's lookAt)
     const rl = Math.hypot(D.x, D.z) || 1, rx = D.z / rl, rz = -D.x / rl, ux = D.y * rz, uy = D.z * rx - D.x * rz, uz = -D.y * rx;
-    const behind = this.uniforms.uTime.value - (this.mirrorAt ?? -9) < 1;
+    // (and where a map's still shadows are kept, all that cast into it do, whichever way the camera looks: render/StillShade.js)
+    const behind = this.uniforms.uTime.value - (this.mirrorAt ?? -9) < 1, R0 = this.renderer.still, all = [behind || !!R0?.has(this.renderer.sunNear), behind || !!R0?.has(this.renderer.sun)];
     for (const nkk of this.near) {
       const K = nkk.pick, S = K.S, whole = nkk, thin = nkk.far, [close, wide] = nkk.cast;
       let a = 0, b = 0, c0 = 0, c1 = 0;
@@ -986,14 +987,14 @@ if (vFade <= 0.0 || dCam > ${FAR.toFixed(1)}) gl_Position = vec4(0.0, 0.0, -2.0,
         if (d > SHADOW_R || !sun) continue;
         // (a shadow is seen only where the camera looks: the tree and the end of its shadow on the ground, falling away
         // from it a good way, both off the same side of the view, so is all between. But a mirror looks behind)
-        if (!seen && !behind) {
-          let off = false;
+        let off = false;
+        if (!seen && !(all[0] && all[1])) {
           const reach = (h / Math.max(0.2, D.y)) * 1.5 + 6, ex = dx - D.x * reach, ey = dy - D.y * reach, ez = dz - D.z * reach;
           for (let i = 0; i < 15 && !off; i += 3) off = dx * F[i] + dy * F[i + 1] + dz * F[i + 2] < -R && ex * F[i] + ey * F[i + 1] + ez * F[i + 2] < -R;
-          if (off) continue;
+          if (off && !all[0] && !all[1]) continue;
         }
         const px = x - fx, py = y - f.y, pz = z - fz, across = Math.abs(px * rx + pz * rz) - w - LOOK_M, foot = px * ux + py * uy + pz * uz, top = foot + h * uy;
-        for (let i = 0; i < 2; i++) if (across < SHADOW_HALF[i] && foot - w - LOOK_M < SHADOW_HALF[i] && top + w + LOOK_M > -SHADOW_HALF[i]) { if (i) put(wide, j, c1++); else put(close, j, c0++); }
+        for (let i = 0; i < 2; i++) if ((!off || all[i]) && across < SHADOW_HALF[i] && foot - w - LOOK_M < SHADOW_HALF[i] && top + w + LOOK_M > -SHADOW_HALF[i]) { if (i) put(wide, j, c1++); else put(close, j, c0++); }
       }
       for (const [B, n, cast] of [[whole, a], [thin, b], [close, c0, 1], [wide, c1, 1]]) {
         B.n = n;
@@ -1105,7 +1106,7 @@ if (vFade <= 0.0 || dCam > ${FAR.toFixed(1)}) gl_Position = vec4(0.0, 0.0, -2.0,
   setOrigin(x, z) { this.origin.value.set(x, 0, z); }
 
   /** How far out trees are drawn in full ('max' 720: 320 m, 'ultra' 440: 200 m, 'high' 340: 160 m, 'medium' 240: 60 m, 'low' 150: 38 m, as the game passes it). */
-  setDetailRange(mid) { NEAR = mid >= 700 ? 320 : mid >= 400 ? 200 : mid >= 300 ? 160 : mid >= 200 ? 60 : 38; this.setFade(); this.setCardNear(); this.lastFill.set(1e9, 0, 1e9); }
+  setDetailRange(mid) { NEAR = mid >= 700 ? 320 : mid >= 400 ? 200 : mid >= 300 ? 160 : mid >= 200 ? 60 : 38; WHOLE = mid >= 300 ? 45 : mid >= 200 ? 28 : 15; this.lookAt = null; this.setFade(); this.setCardNear(); this.lastFill.set(1e9, 0, 1e9); }
 
   /** Each kind's band where its model gives way to its picture. */
   setFade() { this.kinds.forEach((_, k) => { const d = NEAR * this.nearOf[k]; this.fade[k].value.set(d * (1 - BAND), d); }); }

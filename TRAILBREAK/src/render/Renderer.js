@@ -4,6 +4,9 @@ import * as THREE from 'three';
 import { Sky, LIGHT_DIR } from './Sky.js';
 import { WEATHER_UNIFORMS } from './Weather.js';
 import { CAR } from './CarMirror.js';
+import { StillShade } from './StillShade.js';
+import { LAND, Skyline } from './Unseen.js';
+import { Asked } from './Asked.js';
 import { Post, SATURATION } from './Post.js';
 import { Probe } from './Probe.js';
 import { dropPicture } from './Reflect.js';
@@ -221,6 +224,10 @@ export class Renderer {
     this.sunNear.shadow.normalBias = 0.02;
     this.scene.add(this.sunNear);
     this.scene.add(this.sunNear.target);
+    // (what stands still, its shadows kept: render/StillShade.js. In an open world, whose maps say what does: keepStill)
+    this.still = new StillShade(this.renderer, this.scene); this.keeps = false;
+    // (and our car's parts that its own body hides: render/Asked.js)
+    this.asked = new Asked(this.renderer);
     this.focus = new THREE.Vector3();
     this.hour = 16.5;
     this.setTime(this.hour);
@@ -346,6 +353,7 @@ export class Renderer {
     near.autoUpdate = this.cascades;
     near.mapSize.setScalar(this.cascades ? size : 16);
     if (!this.cascades) near.needsUpdate = true;
+    this.keepStill();
     this.postOn = drawnWith(q, { post: !!this.post }).post;
     if (this.sky.uniforms.uFine.value !== +(q !== 'low')) { this.sky.uniforms.uFine.value = +(q !== 'low'); this.sky.envDirty = true; }
     if (this.postOn) this.post.setQuality(q); else this.post?.rest();
@@ -480,20 +488,32 @@ export class Renderer {
   updateSun(focus) {
     const d = this.moon ? this._moonDir || (this._moonDir = { x: -0.45, y: 0.75, z: 0.5 }) : this.sky.sunDir;
     LIGHT_DIR.value.set(d.x, d.y, d.z);
-    const texel = 140 / this.sun.shadow.mapSize.x;
-    const fx = Math.round(focus.x / texel) * texel, fy = Math.round(focus.y / texel) * texel, fz = Math.round(focus.z / texel) * texel;
-    this.sun.target.position.set(fx, fy, fz);
+    const place = (light, wide, texel) => {
+      const kept = this.still.has(light), T = light.target.position, [x, y, z] = kept ? StillShade.at(focus, wide) : [focus.x, focus.y, focus.z].map((c) => Math.round(c / texel) * texel);
+      if (kept && (T.x !== x || T.y !== y || T.z !== z)) this.still.moved(light); T.set(x, y, z); return [x, y, z];
+    };
+    const [fx, fy, fz] = place(this.sun, 140, 140 / this.sun.shadow.mapSize.x);
     this.sun.position.set(fx + d.x * 300, fy + Math.max(0.15, d.y) * 300, fz + d.z * 300);
     this.sun.target.updateMatrixWorld();
     // the near cascade: the same sun, its box snapped to its own (smaller) texels
     const tn = 40 / Math.max(1024, this.sunNear.shadow.mapSize.x);
-    const nx = Math.round(focus.x / tn) * tn, ny = Math.round(focus.y / tn) * tn, nz = Math.round(focus.z / tn) * tn;
-    this.sunNear.target.position.set(nx, ny, nz);
+    const [nx, ny, nz] = place(this.sunNear, 40, tn);
     this.sunNear.position.set(nx + d.x * 300, ny + Math.max(0.15, d.y) * 300, nz + d.z * 300);
     this.sunNear.target.updateMatrixWorld();
     // (and the land's own shade: render/LandShade.js)
     this.onSun?.(focus, SUN_WAY.set(d.x, Math.max(0.15, d.y), d.z));
   }
+
+  /**
+   * The shadows of what stands still kept from frame to frame (on: there is a world that says what does, render/WorldView.js): the wide map's on every level, the near one's on 'medium' alone, the levels
+   * above having the leaves' shadows stir round the car.
+   */
+  keepStill(on = this.keeps) {
+    this.keeps = on; this.still.keep(this.sun, on); this.still.keep(this.sunNear, on && this.cascades && this.quality === 'medium'); this.still.stale(2);
+  }
+
+  /** The ground of the world being played, height(x, z): what lies behind a rise in it is left out of the picture (render/Unseen.js). null: nothing is. */
+  setLand(height) { this.land = height ? new Skyline(height) : null; }
 
   /** The picture our car mirrors, made for this level, and given to this car. */
   readyProbe() {
@@ -523,8 +543,12 @@ export class Renderer {
     this.skyLight(now);
     this.sky.follow(this.camera);
     if (this.postOn && atLeast(this.quality, 'ultra')) this.tellLight();
+    this.still.tick(this.frameDt, LIGHT_DIR.value);
+    LAND.out = LAND.asked = 0; LAND.now = this.land && !this.seeAll && this.land.update(this.camera.position, this.frameDt) ? this.land : null;
+    if (!this.seeAll) this.asked.before(this.subject?.root, this.camera);
     if (this.postOn) this.post.render(this.scene, this.camera, this.frameDt ?? 1 / 60, this.subject?.root, this.subject, !!this.frozen);
     else { dropPicture(); this.renderer.render(this.scene, this.camera); }
+    LAND.now = null; this.asked.after();
     // mud on the camera's glass, over it all (render/Lens.js: the game says when there is any to see)
     if (this.lensOn && this.lens && !this.frozen) this.lens.draw(this.renderer, this.dayOn ||= new THREE.Color());
     // a face of the world round the player's truck, for its reflections (after the frame: its shadows are drawn)

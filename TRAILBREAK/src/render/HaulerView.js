@@ -35,7 +35,7 @@ const WHEELS = [[-3.35, FRONT], [3.35, FRONT], [-3.35, REAR], [-1.95, REAR], [1.
 export class HaulerView {
   /** H: world/Haulers.js; parent: the map's group; ground(x, z). */
   constructor(H, parent, wind = [0.9, 0.4]) {
-    this.H = H; this.group = new THREE.Group(); this.group.name = 'haul trucks'; parent.add(this.group); const n = H.count, paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.12 }), dull = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
+    this.H = H; this.group = new THREE.Group(); this.group.name = 'haul trucks'; this.group.userData.live = true; parent.add(this.group); const n = H.count, paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.12 }), dull = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
     this.lit = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, emissive: 0xfff0cc, emissiveIntensity: 0 }); this.red = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, emissive: 0xff3a1a, emissiveIntensity: 0.4 });
     const add = (g, m, k = 1) => { const q = new THREE.InstancedMesh(g, m, n * k); q.castShadow = q.receiveShadow = true; q.frustumCulled = false; this.group.add(q); return q; };
     this.frame = add(frame(), paint); this.body = add(body(), paint); this.heap = add(heap(), dull); this.wheel = add(wheel(), dull, 6); this.lamps = add(lamps(), this.lit); this.tails = add(tails(), this.red); this.wind = wind; this.roll = new Float32Array(n); this.last = null;

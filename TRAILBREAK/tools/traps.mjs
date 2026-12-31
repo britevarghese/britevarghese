@@ -23,7 +23,7 @@ if (args[0] === 'write') {
 }
 const hyp = Math.hypot, RUN = 330, DEEP = new Set(['mud', 'riverbed', 'ice', 'tea']);
 for (const map of args) {
-  useWorld(worldOf(map)); const R = regionById(map); await R.map.load?.(); const { unpackMap } = await import('../src/world/MapFile.js'), b = fs.readFileSync(new URL(`../public/assets/world/${map}.world`, import.meta.url)), data = unpackMap(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+  useWorld(worldOf(map)); const R = regionById(map); await R.map.load?.(); const { unpackMap } = await import('../src/world/MapFile.js'), b = fs.readFileSync(new URL(`../public/assets/world/${map}.world`, import.meta.url)), data = await unpackMap(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
   const W = memoGround(new World({ ...data, map: R.map, farHeight: landform(R.map).farHeight })), D = WORLD_DEFS[worldOf(map)], half = W.half ?? R.map.half ?? 1024; if (D.soaked) W.setWet(D.soaked.wet, D.soaked.pond); if (R.map.tide) W.setTide(R.map.tide.range / 2);
   const fast = !!R.map.highway, CARS = fast ? ['cruiser', 'sti', 'c8'] : ['wrangler', 'cruiser', 'gclass'], camps = [R.map.station, R.map.garage].filter(Boolean), found = [];
   for (const T of W.data.trails) {

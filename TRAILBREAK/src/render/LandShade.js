@@ -84,7 +84,7 @@ export class Hills {
     this.p = new THREE.BufferAttribute(new Float32Array(ROWS * COLS * 3), 3); this.p.setUsage(THREE.DynamicDrawUsage); g.setAttribute('position', this.p);
     for (let r = 1; r < ROWS; r++) for (let c = 1; c < COLS; c++) { const q = r * COLS + c, w = q - COLS; I.push(w - 1, w, q, w - 1, q, q - 1); }
     g.setIndex(I); g.setDrawRange(0, 0); this.all = I.length;
-    const m = (this.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide }))); m.name = 'hills'; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = false;
+    const m = (this.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide }))); m.name = 'hills'; m.userData.still = true; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = false;
     // (drawn into the shadow maps alone; what stands nearer the sun than they reach pressed on to their near side, not cut off)
     const depth = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
     depth.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>

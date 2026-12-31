@@ -28,7 +28,7 @@ useWorld(worldOf(id));
 const done = new Map();
 async function build(rid) {
   if (done.has(rid)) return;
-  const given = await window.mapData?.(rid) || (q.has('ready') && unpackMap(await (await fetch(`/assets/world/${rid}.world`)).arrayBuffer()));
+  const given = await window.mapData?.(rid) || (q.has('ready') && await unpackMap(await (await fetch(`/assets/world/${rid}.world`)).arrayBuffer()));
   if (given) { const R = regionById(rid); await R.map.load?.(); done.set(rid, { ...given, map: R.map, farHeight: landform(R.map).farHeight }); return; }
   for (const n of needs(rid)) await build(n);
   done.set(rid, await generateRegionWith(rid, seamsFor(rid, done)));

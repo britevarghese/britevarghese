@@ -51,7 +51,7 @@ function faults(id, map, d, W) {
 for (const world of Object.keys(WORLDS)) {
   test(`${world}: what stands on its maps stands on the ground, its roads are dry, its tracks lead somewhere, its maps meet`, async (t) => {
     const regions = useWorld(world), done = new Map();
-    for (const R of regions) { await R.map.load?.(); const d = read(R.id); if (!d) return t.skip('maps not built'); d.map = R.map; d.farHeight = () => 0; done.set(R.id, { R, d, W: new World(d) }); }
+    for (const R of regions) { await R.map.load?.(); const d = await read(R.id); if (!d) return t.skip('maps not built'); d.map = R.map; d.farHeight = () => 0; done.set(R.id, { R, d, W: new World(d) }); }
     const wrong = []; for (const { R, d, W } of done.values()) for (const f of faults(R.id, R.map, d, W)) wrong.push(`${R.id}: ${f}`);
     // along every edge two of them share
     for (const a of done.values()) for (const b of done.values()) for (const e of [0, 1]) {
