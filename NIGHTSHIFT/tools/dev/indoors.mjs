@@ -32,7 +32,7 @@ for (const [name, [x0, z0]] of list) {
     for (let i = 0; i < 4000; i++) { step(); if (i % 10 === 0) await sleep(2); if (i > 300 && i % 30 === 0 && W.groundKnown(x0, z0, 80)) break; }
     const nn = G.traffic.graph.nearest(x0, z0, (l) => l.edge?.cls <= 7); if (nn) G.player.place(nn.x, nn.z, Math.atan2(nn.dx, nn.dz));
     for (let i = 0; i < 120; i++) step();
-    const F = G.onFoot; F.exit(); for (let i = 0; i < 200 && !F.active; i++) step(); for (let i = 0; i < 60; i++) step();
+    const F = G.onFoot; if (!F.exit()) { /* (boxed in by the traffic, as one is in a jam: that's not what's looked at here) */ const q = G.player.state; for (const c of [...G.traffic.cars]) if (Math.hypot(c.x - q.x, c.z - q.z) < 14) G.traffic.remove(c); F.exit(); } for (let i = 0; i < 200 && !F.active; i++) step(); for (let i = 0; i < 60; i++) step();
     if (!F.active) return { err: 'never got out of the car' };
     const s = F.state, fmt = (x, z) => `${x.toFixed(1)},${z.toFixed(1)}`;
     const local = (c, x, z) => [(x - c.cx) * c.cos - (z - c.cz) * c.sin, (x - c.cx) * c.sin + (z - c.cz) * c.cos];
