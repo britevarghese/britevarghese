@@ -26,7 +26,7 @@ export const PRESETS = {
     resolutionScale: 1, pixels: 2.1, textureSize: 1024, shadows: 'low', shadowMapSize: 1024,
     grass: { r: 21, k: 9 }, ao: 'low', post: 'low', antialias: 'fxaa', viewDistance: 850, detailDistance: 280, traffic: 34, pedestrians: 36, people: 11,
     particles: 0.75, rainDrops: 5000, headlightSpots: 2, policeLights: 2, anisotropy: 4, roofDetail: true,
-    wetReflections: true, lightPools: true, streetLights: 4, reflect: { size: 128, faces: 0.5 }, envMapSize: 128, trees: 1, lodBias: 1, props: 1, carLod1Distance: 45, carLod0Max: 5, carLod0Tris: 600000, shops: [14, 32, 28, 2.6],
+    wetReflections: true, lightPools: true, streetLights: 4, reflect: { size: 128, faces: 0.5 }, envMapSize: 128, trees: 1, lodBias: 1, props: 1, carLod1Distance: 45, carLod0Max: 5, carLod0Tris: 600000, shops: [11, 28, 24, 2.4],
   },
   high: {
     resolutionScale: 1, pixels: 3.7, textureSize: 2048, shadows: 'high', shadowMapSize: 2048,
