@@ -1,3 +1,19 @@
+## 1.22.0
+
+- **Buildings are as high as they are.** The map knows the height of only one building in a hundred; the others stood there as a guess. 2.5 million of them now have the height satellites measured: Kannur's Old Bus Stand has two floors, not six, the tall blocks round it are tall, and between two-storey houses there are single-storey ones. It isn't exact everywhere: about half have just the right number of floors, nine in ten are within one.
+- **Payyambalam.** The beach park with its gate, paths, lawns, fountain and children's corner; the mother and child sculpture; the memorial ground; the raised sea pathway from the lighthouse along the shore. Lamps are lit at night.
+- **Beaches are beaches now**, wherever the map has one in Kerala (173): sand from the water up, food carts, a lifeguard's chair, boats drawn up on the sand. People come towards evening, sit in the sand and watch the sun go down.
+- **Kannur's bus stands.** The Old Bus Stand, the KSRTC stand, Thavakkara and the HQ stand have their yards now: platforms under a roof, benches, buses in their bays, people waiting, the name over it. Large stands in other towns get the same.
+- **Kerala's parks**, wherever the map has one with room for it (it knows some 880): gate and name, paths, benches, flower beds, lamps, people out for a walk. Many were empty meadow or had houses on them. Statues stand where the map has them, as plain figures without a likeness.
+- **Settings > Graphics > Optimize for this PC.** One button: it tries the quality levels on your own graphics card and keeps the best one that stays smooth. It takes a minute or two.
+- **A word when the laptop runs on battery**: Windows and the graphics driver slow the card down then, often to 30 pictures a second.
+- No more black patches in the sea at sunset on Medium, High and Ultra.
+- Less of a hitch when a town comes into view: its sign boards go to the graphics card one at a time. In my test at Kannur's Old Bus Stand the longest such stop halved.
+- Pitches that lie side by side no longer tilt each other.
+- Building heights: Google Research, Open Buildings 2.5D Temporal (CC BY 4.0), calibrated for Kerala.
+- Outlines, paths and names from OpenStreetMap (© its contributors, ODbL). The looks are our own drawing, not copied from photos.
+- Still open: the buses of the timetable pass these stands on the road; those in the bays only stand there.
+
 ## 1.21.0
 
 - **A new main character.** A new face, body and clothes for the man you play: short black hair and a full beard, a plaid shirt with its sleeves rolled up, worn jeans, brown sneakers. Close up you see the weave of his shirt and the grain of his skin, and his pictures stay sharp on Low too.
