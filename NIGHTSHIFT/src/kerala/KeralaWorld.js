@@ -246,7 +246,7 @@ export class KeralaWorld {
     this.trees.warm = (list) => this._warmList(list);
     this.teaBushes = new KeralaTea(scene);
     this.nearProps = new NearProps(scene);
-    this.nearProps.setup({ ac: this.acGeo, pipe: this.pipeGeo, balc: this.balconyGeo, awning: this.awningGeo, crate: this.crateGeo, chair: this.chairGeo, scooter: this.scooterGeo, ...this.porchGeo }, M.klStop, !!(preset?.shadows && preset.shadows !== 'off'));
+    this.nearProps.setup({ ac: this.acGeo, pipe: this.pipeGeo, balc: this.balconyGeo, awning: this.awningGeo, crate: this.crateGeo, chair: this.chairGeo, stall: ofWares(stallThings()), scooter: this.scooterGeo, ...this.porchGeo }, M.klStop, !!(preset?.shadows && preset.shadows !== 'off'));
     this.nearProps.setup(this.signGeo, M.klBlades, !!(preset?.shadows && preset.shadows !== 'off'));
     this.grassField = new GrassField(this, scene, preset, opts.look || null);
     this.villas = new Villas(this, scene, preset, opts.look || null); M.klVilla = this.villas.mat; if (!M.look) opens(M.klVilla);
@@ -510,6 +510,8 @@ export class KeralaWorld {
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
       t.teaShops.forEach((b, i) => { m4.compose(v.set(b.x, this.groundHeight(b.x, b.z), b.z), q.setFromAxisAngle(up, b.yaw), one); im.setMatrixAt(i, m4); sg.setMatrixAt(i, m4); });
       for (const b of t.teaShops) { const c = Math.cos(b.yaw), s = Math.sin(b.yaw), y = this.groundHeight(b.x, b.z) + 0.485; for (const u of [-0.55, 0, 0.55]) (t.seatList ||= []).push({ x: b.x + c * u + s * 2.1, z: b.z - s * u + c * 2.1, y, yaw: b.yaw + (u ? 0 : Math.PI) }); }   // (its bench: player/Sit.js)
+      // (what's on their counters and hangs from their roofs: from near by, NearProps.js)
+      if (t.near) { const L = Array.from({ length: 16 }, () => []); for (const b of t.teaShops) { const c = Math.cos(b.yaw), s = Math.sin(b.yaw), x = b.x + t.E0, z = b.z - t.N0; L[Math.min(3, Math.max(0, Math.floor(-x / 500))) + 4 * Math.min(3, Math.max(0, Math.floor(z / 500)))].push(c, 0, -s, 0, 1, 0, s, 0, c, x, this.groundHeight(b.x, b.z), z, 1, 1, 1); } t.near.stall = L.map((q) => (q.length ? new Float32Array(q) : null)); this.nearProps.again(); }
       for (const m of [im, sg]) { m.computeBoundingSphere(); m.castShadow = m === im; this.root.add(m); }
       im.name = 'teaShops'; t.teaMeshes = [im, sg];
       for (const b of t.teaShops) {
@@ -1439,7 +1441,7 @@ function teaStallGeometry() {
   add(new THREE.BoxGeometry(1.2, 0.5, 0.6).translate(0, 1.6, -0.7), 0xb8b0a0);               // shelf with the urn
   add(new THREE.BoxGeometry(2.0, 0.07, 0.38).translate(0, 0.45, 2.1), 0x6a4a30);             // bench outside
   for (const x of [-0.85, 0.85]) add(new THREE.BoxGeometry(0.08, 0.45, 0.32).translate(x, 0.22, 2.1), 0x5a3a24);
-  for (const g of parts) g.computeVertexNormals(); const g = ofWares(stallThings(), parts);
+  for (const g of parts) g.computeVertexNormals(); const g = mergeGeometries(parts);
   const sign = new THREE.PlaneGeometry(2.4, 0.5).translate(0, 2.75, 1.78);
   return [g, sign];
 }

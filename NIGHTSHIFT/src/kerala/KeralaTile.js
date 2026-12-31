@@ -4459,7 +4459,7 @@ export class KeralaTile {
         else if (r < 0.48) {
           // scooters park nose-in to the shop, at right angles to the wall
           const e = e1 + (e2 - e1) * t + un * 2.4, nn = n1 + (n2 - n1) * t - ue * 2.4;
-          if (!this.onRoad(e, nn, 0.5, -1, 9)) {
+          if (!this.onRoad(e, nn, 0.5, -1, 9) && !(porchY(this, e, nn, 1e4) > -1e4)) {
             Z.set(-un, 0, -ue); X.crossVectors(Y, Z);
             m4.makeBasis(X, Y, Z).setPosition(-e, this.heightAt(e, nn) + 0.15, nn);
             D.props.scooter.push([m4.clone(), C0]); D.tint.scooter.push(rnd());
