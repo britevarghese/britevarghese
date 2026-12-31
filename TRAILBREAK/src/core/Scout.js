@@ -1,5 +1,5 @@
 // The scout drone in the game (game/Drone.js flies it): up from the car's roof while the car stands on its brakes, its picture instead of ours, the pedals and the wheel its sticks. F marks the place it
-// looks at and lays the way there. The world goes on meanwhile. 5 sends it up, and calls it home.
+// looks at and lays the way there. The world goes on meanwhile. 5 sends it up, and calls it home. (On 'low' in the Wilds its picture is 1.4 million triangles from 25 m up, the car's 0.8.)
 import * as THREE from 'three';
 import { Drone, meets, BATTERY, REACH } from '../game/Drone.js';
 
