@@ -1,3 +1,17 @@
+## 1.25.0
+
+- **Smoother, above all on Low.** On my test computer a picture at the three places in town I measured takes the processor about a quarter less time than in 1.24, and the graphics card is given about 30 % fewer things to draw:
+  - vehicles further off than 46 m are drawn in one piece instead of ten to twenty,
+  - people and vehicles behind houses aren't drawn at all (nearly half of the vehicles in a town are), and those behind your back do less,
+  - a street racer, a police jeep or somebody stepping out of a gate is made ready on the side before they appear. They used to stop the picture for a moment,
+  - the models of cars you come close to are a fraction of their former size on the graphics card.
+  My test computer has no graphics card of its own, so how much of it you see on yours I can't say beforehand.
+- **The town goes on learning.** The small networks people and drivers think with keep training while you play, from what happens in your game, beside it. What they learn is only taken over if they do better with it in a test; otherwise it's dropped. People remember where somebody was hit and don't cross there for some weeks, drivers slow down there, those you've frightened keep away from your car, a shop found shut isn't tried again at that hour. While you're away the town lives on: when you come back you hear what happened. Settings > Gameplay turns it off or makes them forget it all.
+- **Songs on the radio.** Eight recorded pieces, made for the game with an open music model that ran on my computer. They have no singing.
+- Playing together: people no longer vanish when the other's game hands over the traffic, and a rider can no longer stop the picture.
+- Indoors: pushing against the wall of a small bathroom for three seconds no longer puts you out through it.
+- Still open: now and then a short stop while driving into a new part of a town; a kerb is now and then taken for a small drop.
+
 ## 1.24.0
 
 - **Drivers see people on the road.** Cars, buses, the fire engine and the police brake for anybody lying, standing or working on the road and go round them. People look before they step out, and hurry on or step back if something comes. When an accident has been cleared, the firemen and the officer get into their vehicles before anybody drives off.
