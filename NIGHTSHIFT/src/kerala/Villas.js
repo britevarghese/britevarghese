@@ -71,10 +71,10 @@ export function unpackPlan(A, o) {
   const g = () => A[o++], V = { style: STYLES[g()], seed: (g() | g() << 16) >>> 0, floors: g(), wall: g(), age: g(), w: [g(), g()], z: [g(), g()], front: g(), base: g(), roof: true, ov: [g(), g(), g(), g()], balcony: !!g(), porch: { hw: g(), d: g(), sw: g(), ns: g(), rise: g(), floor: !!g() } }, c = g(), C = { a: g(), b: g(), side: g(), z: g(), y0: g() }, y = g(), Y = { a: g(), b: g(), z0: g(), z1: g() }, odd = g(), door = g(), nh = g(), n = g(); V.car = c ? C : null; V.yard = y ? Y : null; V.odd = !!odd; V.door = door < -900 ? null : door; V.pts = Array.from({ length: n }, () => { const s = g(), z = g(), f = g(); return [s, z, f >> 3, f & 7]; }); V.hips = nh ? Array.from({ length: nh }, () => Array.from({ length: 4 }, () => [g(), g()])) : null; return V;
 }
 export class Home { constructor(o) { Object.assign(this, o); this._V = null; } get V() { return this._V ||= this.tile.plans ? unpackPlan(this.tile.plans, this.o) : null; } }
-// the ground round it, every two metres, from its own floor
+// the ground round it, every two metres, from its own floor; and how near the road is
 function gridOf(v) {
-  const V = v.V, Q = v.at, t = v.tile, Y = V.yard || { a: -2, b: 2, z1: 2 }, x0 = Math.min(V.w[0], Y.a) - 1.6, x1 = Math.max(V.w[1], Y.b) + 1.6, z0 = -0.6, z1 = Math.max(Y.z1, V.z[1] + 1.5) + 0.8, nx = Math.max(2, Math.ceil((x1 - x0) / 2) + 1), nz = Math.max(2, Math.ceil((z1 - z0) / 2) + 1), dx = (x1 - x0) / (nx - 1), dz = (z1 - z0) / (nz - 1), h = new Float32Array(nx * nz);
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const s = x0 + dx * i, q = z0 + dz * j; h[j * nx + i] = t.heightAt(Q.e + Q.un * q + Q.ue * s, Q.n - Q.ue * q + Q.un * s) - Q.y; } return { x0, z0, dx, dz, nx, nz, h };
+  const V = v.V, Q = v.at, t = v.tile, Y = V.yard || { a: -2, b: 2, z1: 2 }, x0 = Math.min(V.w[0], Y.a) - 1.6, x1 = Math.max(V.w[1], Y.b) + 1.6, z0 = -0.6, z1 = Math.max(Y.z1, V.z[1] + 1.5) + 0.8, nx = Math.max(2, Math.ceil((x1 - x0) / 2) + 1), nz = Math.max(2, Math.ceil((z1 - z0) / 2) + 1), dx = (x1 - x0) / (nx - 1), dz = (z1 - z0) / (nz - 1), h = new Float32Array(nx * nz), r = new Float32Array(nx * nz).fill(9), R = { paved: 0, track: 0, hw: 0 };
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const s = x0 + dx * i, q = z0 + dz * j, e = Q.e + Q.un * q + Q.ue * s, n = Q.n - Q.ue * q + Q.un * s; h[j * nx + i] = t.heightAt(e, n) - Q.y; R.paved = 9; R.track = 99; R.hw = 0; t.roadsBy(e, n, 9, R); r[j * nx + i] = Math.min(9, R.paved, Math.abs(R.track) - R.hw); } return { x0, z0, dx, dz, nx, nz, h, r };   // (r: how far to the edge of a road)
 }
 
 export class Villas {
