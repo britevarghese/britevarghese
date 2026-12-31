@@ -270,11 +270,15 @@ const CHAYA_DAWN = {
   loops: 3,
 };
 
+// Recordings: played as they are (MusicSynth._tape). Made for the game with ACE-Step 1.5, an open music model (MIT), from a description each; nobody's song and nobody's voice (public/assets/audio/CREDITS.md)
+const REC = (title, file, gain = 1) => ({ title, file: `/assets/audio/radio/${file}.ogg`, gain });
+const GHAT_2AM = REC('Ghat Road, 2 AM', 'ghat_road'), BEACH = REC('Beach Road', 'beach_road'), MORNING = REC('Backwater Morning', 'backwater_morning'), POORAM = REC('Pooram Night', 'chenda_night'), TRANSISTOR = REC('The Old Transistor', 'old_transistor'), AUTO_STAND = REC('Auto Stand', 'auto_stand'), LETTER = REC('Monsoon Letter', 'monsoon_letter'), FERRY = REC('Last Ferry Home', 'last_ferry');
+
 export const STATIONS = [
-  { id: 'nightshift', name: 'VETTA 99.1', genre: 'Synthwave', color: '#ff3d8a', songs: [NIGHT_SHIFT, NEON_COAST, GHAT_ROAD] },
-  { id: 'kayal', name: 'Kayal FM 92.7', genre: 'Kerala folk fusion', color: '#3dffb0', songs: [BACKWATER, CHENDA, VALLAM_KALI] },
-  { id: 'kuthu', name: 'Kuthu 104', genre: 'Mass beats', color: '#ffb03d', songs: [MASS_ENTRY, THATTU, LOCAL_HERO] },
-  { id: 'monsoon', name: 'Monsoon Lo-fi 88.5', genre: 'Lo-fi', color: '#8ab4ff', songs: [RAIN_ON_TIN, LATE_BUS, CHAYA_DAWN] },
+  { id: 'nightshift', name: 'VETTA 99.1', genre: 'Synthwave', color: '#ff3d8a', songs: [GHAT_2AM, NIGHT_SHIFT, BEACH, NEON_COAST, GHAT_ROAD] },
+  { id: 'kayal', name: 'Kayal FM 92.7', genre: 'Kerala folk fusion', color: '#3dffb0', songs: [MORNING, CHENDA, TRANSISTOR, VALLAM_KALI, POORAM, BACKWATER] },
+  { id: 'kuthu', name: 'Kuthu 104', genre: 'Mass beats', color: '#ffb03d', songs: [AUTO_STAND, MASS_ENTRY, THATTU, LOCAL_HERO] },
+  { id: 'monsoon', name: 'Monsoon Lo-fi 88.5', genre: 'Lo-fi', color: '#8ab4ff', songs: [LETTER, RAIN_ON_TIN, FERRY, LATE_BUS, CHAYA_DAWN] },
   { id: 'off', name: 'Radio Off', genre: '', color: '#888888', songs: [] },
 ];
 export const DEFAULT_SONG = NIGHT_SHIFT;

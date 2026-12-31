@@ -52,3 +52,7 @@ The Malayalam voices in `public/assets/voice` are synthetic: spoken by a compute
 The recordings in `public/assets/voice` are shared under the same licence, CC BY-SA 4.0. The rules by which letters become sounds (`tools/voice/sounds.py`) follow Mozhi's own (MIT, Nuhman PK). Changed for this game: words are joined as people join them, voices blended, pitch, pace, mood and loudness set for each character.
 
 The lines were written for this game; nobody in the recordings above said them, and nobody in them is any of the characters.
+
+## Radio
+
+- The eight recordings in `radio/` (Backwater Morning, Ghat Road 2 AM, Pooram Night, Monsoon Letter, Beach Road, Auto Stand, The Old Transistor, Last Ferry Home) were made for this game with [ACE-Step 1.5](https://github.com/ace-step/ACE-Step-1.5) (MIT License, code and weights), an open music model, each from a written description. No artist, song or voice was named or copied. The rest of what the radio plays is composed in `src/audio/RadioSongs.js` and synthesized by the game.
