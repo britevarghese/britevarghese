@@ -109,6 +109,17 @@ export function shopFit(front, type, { rnd, pick, hex, wood, chair, shelf, crate
   // the counter in some trades is a glass case itself, with the till and the book on it
   const desked = (c) => { c.parts.push([0.55, 1.1, 0.3, 0.3, 0.09, 0.3, '#16181e'], [0.55, 1.19, 0.22, 0.24, 0.07, 0.08, '#16181e'], [0.55, 1.2, 0.262, 0.17, 0.04, 0.004, '#8ac8a0'], [0, 1.1, 0.32, 0.2, 0.014, 0.15, '#ffffff', 0, null, 'paper']); c.solidH = 1.05; c.h = 1.26; return c; };
   Q.counter = key === 'gold' ? () => desked(goldCase()) : key === 'mobile' && type !== 'Computers' ? () => desked(phoneCase()) : key === 'bakery' ? () => desked(sweets()) : null;
+  // what lines the walls of one that's open to the street, and what's hung out along its front: [ware, which, across, how high, how far in, turned, size]
+  Q.lines = { bakery: [jarsW, breads, drinks], cool: [drinks, jarsW], chips: [jarsW], medical: [drugs, aid, drugs], cloth: [saris, shirts, saris, shirts], gold: [goldWall], hardware: type === 'Auto Spares' ? [spares, wheels, spares] : [tools, tins, spool, tools], fancy: type === 'Umbrella Mart' ? [] : [gifts], sacks: [store, jarsW, kitchen], tailor: [shirts], electric: [electric, spool], shoes: [shoeWall], books: [writing, books, books], optic: [specCase], tyres: [spares, wheels], saloon: [() => ({ ...barber(), w: 1.3 })], office: type === 'Agencies' ? [store] : [], mobile: [], stores: [store, kitchen, store, jarsW] }[key] || (key === 'stores' || !['hotel', 'tea', 'veg', 'fish', 'studio', 'wood', 'office', 'mobile'].includes(key) ? [store, kitchen] : []);
+  Q.small = () => (['cloth', 'tailor'].includes(key) ? bolts() : key === 'sacks' || key === 'stores' ? sacks() : key === 'tyres' ? tyres() : cartons());   // (where there's no room for a rack)
+  Q.hung = (wide) => { const L = [], each = (step, f, clear = 0.62) => { for (let u = -wide / 2 + 0.16; u < wide / 2 - 0.1; u += step) if (Math.abs(u) > clear || wide < 2) f(u); };
+    if (['stores', 'bakery', 'tea', 'chips', 'cool', 'sacks'].includes(key) || key === 'fancy' && type !== 'Umbrella Mart') each(0.15, (u) => { if (rnd() < 0.85) L.push(['packets', vary(7), u, 1.28 + rnd() * 0.06, 0.1 + rnd() * 0.05, jit(0.3)]); });
+    if (['tea', 'cool', 'veg', 'stores'].includes(key)) for (const s of [-1, 1]) if (rnd() < 0.8) L.push(['bunch', vary(2), s * (wide / 2 - 0.36), 1.25, 0.42, rnd() * 6]);
+    if (['cloth', 'tailor'].includes(key)) each(0.46, (u) => L.push(['shirt', 7 + vary(7), u, 1.36, 0.16, jit(0.2)]), 0.7);
+    if (key === 'shoes') each(0.3, (u) => L.push(['chappal', vary(4), u, 1.7, 0.14, jit(0.5)]), 0.8);
+    if (key === 'books') each(0.26, (u) => L.push(['weekly', vary(6), u, 1.5, 0.08, jit(0.1)]), 0.6);
+    if (key === 'fancy' && type === 'Umbrella Mart') each(0.62, (u) => L.push(['openumb', 1 + vary(3), u, 1.62, 0.5, rnd() * 6, 0.8]), 0.5);
+    return L; };
   switch (key) {
     case 'bakery': put(sweets, 2); put(jarsW); put(breads); put(fridge); put(sweets); put(drinks); break;
     case 'cool': put(fridge, 2); put(drinks); put(eat, 2); put(fruit); put(jarsW); break;

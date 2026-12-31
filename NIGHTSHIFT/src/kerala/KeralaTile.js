@@ -27,7 +27,7 @@ export { mergeSteps };
 import { TileForts, levelForts } from '../places/Fort.js';
 import { steelRoads, trusses } from '../places/Truss.js';
 import { prepareSites, levelSites } from '../places/Akkare.js';
-import { addPorch, addGate, inPorch, layPorch } from './Porches.js';
+import { addPorch, addGate, inPorch, layPorch, porchY, shopSteps } from './Porches.js';
 import { homeOf, oddHome, blockOf, frameOf, farRoof, planOf, packPlan, Home } from './Villas.js';
 import { FACADE_DEF } from '../renderer/Textures.js';
 import { WILD, WILD_HEAD, WILD_CUT } from '../offroad/Hole.js';
@@ -4425,7 +4425,7 @@ export class KeralaTile {
         if (L > 2.2 && bays[i] && street[i]) addShops(D.boards[C0], ...ring[i], ...ring[(i + 1) % n], bays[i], g0, floorH, next, R, Math.min(hs[i], hs[(i + 1) % n]) - 0.15, list, (t) => { const [e1, n1] = ring[i], [e2, n2] = ring[(i + 1) % n]; return this.heightAt(e1 + (e2 - e1) * t + (n2 - n1) / L * 0.8, n1 + (n2 - n1) * t - (e2 - e1) / L * 0.8); }, real && ((t, w) => { const [e1, n1] = ring[i], [e2, n2] = ring[(i + 1) % n]; return takeShop(real, used, e1 + (e2 - e1) * t - (n2 - n1) / L * 3, n1 + (n2 - n1) * t + (e2 - e1) / L * 3, Math.max(6.5, w * 0.7)); }));
       }
       // (each of them a shop to look and walk into: world/StreetShops.js)
-      if (B.ceil - B.fl > 2.4) { const of = { ring, sol: B.sol || [], floor: B.fl, ceil: B.ceil, seed: (B.bi * 2654435761 ^ this.tx * 97 ^ this.tz * 31) >>> 0, all: [] }; for (const [e, q, i, wide, shut, from, count, ue, un, pw] of list) { const S = { t: this, of, e, n: q, x: -(this.E0 + e), z: this.N0 + q, nx: -un, nz: -ue, i, wide, shut: !!shut, from, count, chunk: C0, pw, key: `${Math.round(wide * 100)}:${i}:${Math.round(e * 10)}:${Math.round(q * 10)}` }; of.all.push(S); (this.shopList ||= []).push(S); } }
+      if (B.ceil - B.fl > 2.4) { const of = { ring, sol: B.sol || [], floor: B.fl, ceil: B.ceil, seed: (B.bi * 2654435761 ^ this.tx * 97 ^ this.tz * 31) >>> 0, all: [] }; for (const [e, q, i, wide, shut, from, count, ue, un, pw] of list) { const S = { t: this, of, e, n: q, x: -(this.E0 + e), z: this.N0 + q, nx: -un, nz: -ue, i, wide, shut: !!shut, from, count, chunk: C0, pw, key: `${Math.round(wide * 100)}:${i}:${Math.round(e * 10)}:${Math.round(q * 10)}` }; of.all.push(S); (this.shopList ||= []).push(S); } shopSteps(this, D, of.all, C, TILE); }
     }
     // shopfronts on the sides facing a road: a sloping awning per bay, a projecting sign, and the clutter out
     // front (crates of produce, plastic chairs, a scooter or two parked on the footpath)
@@ -4449,7 +4449,7 @@ export class KeralaTile {
         if (b > 0 && floors >= 2 && rnd() < 0.3 && this.heightAt(e1 + (e2 - e1) * b / nbays + un, n1 + (n2 - n1) * b / nbays - ue) < yb + 0.7) place(D.props['sign' + Math.floor(rnd() * 8)], i, b / nbays, yb + 3.55, 0);
         const r = rnd();
         const fe = e1 + (e2 - e1) * t + un * 1.2, fn = n1 + (n2 - n1) * t - ue * 1.2;
-        if (r < 0.4 && this.onRoad(fe, fn, 0.4, -1, 9)) continue;
+        if (r < 0.4 && (this.onRoad(fe, fn, 0.4, -1, 9) || porchY(this, fe, fn, 1e4) > -1e4)) continue;   // (nor on the steps up to the shop)
         if (r < 0.25) place(D.props.crate, i, t + (rnd() < 0.5 ? -1 : 1) * Math.max(0.2, 0.5 - 0.42 / bw) / nbays, this.heightAt(e1 + (e2 - e1) * t + un, n1 + (n2 - n1) * t - ue) + 0.01, 0.9 + rnd() * 0.5);
         else if (r < 0.4) place(D.props.chair, i, t + (rnd() - 0.5) * 0.5 / nbays, this.heightAt(e1 + (e2 - e1) * t + un, n1 + (n2 - n1) * t - ue) + 0.01, 1.2 + rnd() * 0.6);
         else if (r < 0.48) {

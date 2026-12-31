@@ -134,6 +134,24 @@ export function addPorch(tile, D, B, C, TILE) {
   }
 }
 
+// Up to a row of shops whose floor is above the street: a ledge before each and as many steps as it takes, as wide as the shop, so a row of them has one flight along it. Where the road's too near for
+// them the steps are steeper, and where there's no room even for that the ledge alone. L: a house's shops (KeralaTile.shopList)
+const STONE = [0x8f8a80, 0x9c978c, 0x857f74, 0x7d7b78, 0x8a5a4a].map((h) => new THREE.Color(h));
+export function shopSteps(tile, D, L, C, TILE) {
+  const inside = (e, q) => e > 0.5 && q > 0.5 && e < TILE - 0.5 && q < TILE - 0.5, bad = (e, q) => { if (!inside(e, q)) return true; const c = tile.classAt(e, q); return c === C.water || c === C.sea || tile.onRoad(e, q, 0.12, -1, 9) || tile.inBuilding(e, q, 0.05); };
+  for (const S of L) {
+    const ue = -S.nz, un = -S.nx, F = S.of.floor, hw = S.wide / 2, out = (q, s = 0) => [S.e + un * q + ue * s, S.n - ue * q + un * s], low = (q) => Math.min(...[-hw * 0.9, 0, hw * 0.9].map((s) => tile.heightAt(...out(q, s)))), top = Math.max(...[-hw * 0.9, 0, hw * 0.9].map((s) => tile.heightAt(...out(0.5, s))));
+    S.drop = F - low(0.6); if (S.drop < 0.13 || F - top < 0.03) continue;
+    for (const [d, tread, rise] of [[0.55, 0.3, 0.165], [0.4, 0.27, 0.19], [0.3, 0.23, 0.24]]) {
+      let ns = 0, drop = 0; for (let k = 0; k < 3; k++) { drop = F - low(d + ns * tread + 0.12); ns = drop < 0.14 ? 0 : Math.max(0, Math.ceil(drop / rise) - 1); } const sl = ns * tread; if (ns > 12 || [-hw * 0.9, 0, hw * 0.9].some((s) => bad(...out(d, s)) || bad(...out(d + sl + 0.1, s)) || bad(...out(d + sl / 2, s)))) continue;
+      const c = D.porch[Math.min(3, Math.max(0, Math.floor(S.e / 500))) + 4 * Math.min(3, Math.max(0, Math.floor(S.n / 500)))].slab, col = STONE[S.of.seed % STONE.length], each = ns ? drop / (ns + 1) : 0, y = F - 0.012, shade = 0.82 + (S.of.seed % 97) / 540;
+      put(c, S.e, S.n, y, ue, un, S.wide + 0.02, Math.max(0.2, y - low(d) + 0.3), d, col, shade); for (let k = 1; k <= ns; k++) { const [e, q] = out(d + (k - 1) * tread), h = y - k * each; put(c, e, q, h, ue, un, S.wide + 0.02, Math.max(0.2, h - low(d + k * tread) + 0.3), tread + 0.02, col, shade * (0.98 - 0.015 * (k % 2))); }
+      const P = (S.steps = { e: S.e, n: S.n, ue, un, hw: hw + 0.01, d, y, sw: hw + 0.01, sl, slope: ns ? (drop - each) / sl : 0, rise: each, way: d + sl + 1.6, wide: hw }); layPorch(tile, P);
+      const ang = Math.atan2(-ue, un), [me, mn] = out(d / 2); tile.colliders.push({ cx: -(tile.E0 + me), cz: tile.N0 + mn, hx: d / 2, hz: hw, cos: Math.cos(ang), sin: Math.sin(ang), angle: ang, h: y, kind: 'barrier', porch: true, minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 }); break;
+    }
+  }
+}
+
 // P = { e, n, ue, un: the middle of the door and along the wall; hw, d, y: the floor before it, half as wide, how deep, how high; sw, sl, slope, rise: its steps, half as wide, how
 // far out, how steep, each how high; way: how far out from the wall nothing else may stand } known to the tile by the 8 m squares it's in
 // (4 m, and a list in each even for one: 55 MB round a town)

@@ -401,8 +401,8 @@ export class Pedestrians {
   // run off through the walls when frightened
   // (as: who works there: { sex, age, outfit, job })
   spawnIndoor(x, y, z, yaw, lives = null, as = null) {
-    const own = as && !lives ? this.humans?.someone?.(as) : null; this._spawnLook(lives?.who || own || null);
-    const p = this.peds[this.peds.length - 1]; if (own && p) { p.who.job = as.job; if (p.who.mine) p.who.mine.job = as.job; } if (lives) this.life.arrived(p, lives.trip);
+    const own = as && !lives ? as.who || this.humans?.someone?.(as) : null; this._spawnLook(lives?.who || own || null);
+    const p = this.peds[this.peds.length - 1]; if (own && p && as.job) { p.who.job = as.job; if (p.who.mine) p.who.mine.job = as.job; } if (lives) this.life.arrived(p, lives.trip);
     p.x = x; p.z = z; p.yaw = yaw; p.fy = y; p.umb = 0; p.seg = null;
     p.home = p.stand = { x, z, yaw, talk: false, kind: 'indoor' }; p.d = 3;
     return p;

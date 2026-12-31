@@ -75,6 +75,8 @@ function litMaterial(opts, { stuff = null, look = null } = {}) {
 const KHAKI = { top: 0xa08a5a, bottom: 0x8c7a52, role: 'police' }, STAFF = { police: { sex: 'm', age: 41, outfit: KHAKI, job: 'constable' }, inspector: { sex: 'm', age: 49, outfit: KHAKI, job: 'police inspector' }, hospital: { sex: 'f', age: 34, outfit: { top: 0xf3f6f6, bottom: 0xe6ecee }, job: 'nurse' }, ward: { sex: 'f', age: 29, outfit: { top: 0xf3f6f6, bottom: 0xe6ecee }, job: 'nurse' }, doctor: { sex: 'm', age: 52, outfit: { top: 0xf6f8f8, bottom: 0x2a2f3a }, job: 'doctor' }, class: { age: 44, job: 'school teacher' } };
 
 const _leaf = new THREE.Vector3();
+// how much of the day reaches a thing z in the room of a shop that's open to the street at D
+const inAt = (D, z) => (D === null ? 1 : 0.44 + 0.62 * Math.exp(-Math.max(0, D - z) / 2.1));
 export class Interiors {
   constructor(game) {
     this.game = game;
@@ -184,23 +186,23 @@ export class Interiors {
     const cos = Math.cos(a), sin = Math.sin(a), q = [g.c.cx - i[0], g.c.cz - i[1]], mid = [q[0] * cos - q[1] * sin, q[0] * sin + q[1] * cos]; cut({ x: i[0], y: g.floor, z: i[1], cos, sin, w, h: D.open.h, foot: [mid[0], mid[1], x ? g.c.hz : g.c.hx, x ? g.c.hx : g.c.hz] });
   }
   // each kind of ware in the room in one draw (or two: what shines and what doesn't). { ware, v, what (GOODS), x, y, z (the world), o: which way it's reached from, at: where in which mesh }
-  *_goods(wares, group, c, floor, rooms) {
+  *_goods(wares, group, c, floor, rooms, D = null) {
     const kinds = new Map(), out = []; for (const w of wares) { const k = `${w.ware}|${w.v}`; if (!kinds.has(k)) kinds.set(k, []); kinds.get(k).push(w); }
     let t0 = performance.now(); for (const L of kinds.values()) {
       const w = ware(L[0].ware, L[0].v), M = []; if (performance.now() - t0 > 2) { yield; t0 = performance.now(); }
       for (const [g, m] of [[w.matte, matteMaterial()], [w.shine, shineMaterial()]]) if (g) { const o = new THREE.InstancedMesh(g, m, L.length); o.userData.shared = true; o.frustumCulled = false; group.add(o); M.push(o); }
-      L.forEach((q, i) => { _gm.compose(_gp.set(q.x, q.y, q.z), _gq.setFromAxisAngle(_gy, q.rot), _gs.setScalar(q.s)); for (const o of M) o.setMatrixAt(i, _gm); const what = !q.fix && GOODS[q.ware]; if (what) { const [x, z] = this._toWorld(c, q.x, q.z), a = q.o + c.angle; out.push({ ware: q.ware, v: q.v, what, x, y: floor + q.y, z, o: [Math.sin(a), Math.cos(a)], M, i, m: _gm.clone(), n: out.length, room: rooms.find((r) => q.x > r.x0 - 0.1 && q.x < r.x1 + 0.1 && q.z > r.z0 - 0.1 && q.z < r.z1 + 0.1)?.type }); } });
+      L.forEach((q, i) => { _gm.compose(_gp.set(q.x, q.y, q.z), _gq.setFromAxisAngle(_gy, q.rot), _gs.setScalar(q.s)); for (const o of M) { o.setMatrixAt(i, _gm); o.setColorAt(i, _c.setScalar(inAt(D, q.z))); } const what = !q.fix && GOODS[q.ware]; if (what) { const [x, z] = this._toWorld(c, q.x, q.z), a = q.o + c.angle; out.push({ ware: q.ware, v: q.v, what, x, y: floor + q.y, z, o: [Math.sin(a), Math.cos(a)], M, i, m: _gm.clone(), n: out.length, room: rooms.find((r) => q.x > r.x0 - 0.1 && q.x < r.x1 + 0.1 && q.z > r.z0 - 0.1 && q.z < r.z1 + 0.1)?.type }); } });
     }
     return out;
   }
   // the goods of a shop across the street: all of them in two draws, what shines and what doesn't. gone: the numbers of those that have been taken (as _goods counts them)
-  *_few(wares, group, gone) {
+  *_few(wares, group, gone, D = null) {
     const kinds = new Map(); for (const w of wares) { const k = `${w.ware}|${w.v}`; if (!kinds.has(k)) kinds.set(k, []); kinds.get(k).push(w); }
     const M = [[], []], N = [0, 0]; let n = 0, t0 = performance.now(); for (const L of kinds.values()) { const w = liteWare(L[0].ware, L[0].v); if (performance.now() - t0 > 2) { yield; t0 = performance.now(); } for (const q of L) { if (!q.fix && GOODS[q.ware] && gone?.includes(n++)) continue; [w.matte, w.shine].forEach((g, i) => { if (g) { M[i].push([g, q]); N[i] += g.attributes.position.count; } }); } }
     for (let i = 0; i < 2; i++) {
       if (!N[i]) continue; const P = new Float32Array(N[i] * 3), O = new Int8Array(N[i] * 3), C = new Uint8Array(N[i] * 3); let at = 0; for (const [g, q] of M[i]) {
-        const p = g.attributes.position.array, o = g.attributes.normal.array, c = g.attributes.color.array, k = p.length, cs = Math.cos(q.rot) * q.s, sn = Math.sin(q.rot) * q.s, c1 = Math.cos(q.rot) * 127, s1 = Math.sin(q.rot) * 127;
-        for (let j = 0; j < k; j += 3) { P[at + j] = q.x + p[j] * cs + p[j + 2] * sn; P[at + j + 1] = q.y + p[j + 1] * q.s; P[at + j + 2] = q.z - p[j] * sn + p[j + 2] * cs; O[at + j] = o[j] * c1 + o[j + 2] * s1; O[at + j + 1] = o[j + 1] * 127; O[at + j + 2] = -o[j] * s1 + o[j + 2] * c1; for (let e = 0; e < 3; e++) C[at + j + e] = Math.min(255, Math.sqrt(Math.max(0, c[j + e])) * 200); }
+        const p = g.attributes.position.array, o = g.attributes.normal.array, c = g.attributes.color.array, k = p.length, lit = Math.sqrt(inAt(D, q.z)) * 200, cs = Math.cos(q.rot) * q.s, sn = Math.sin(q.rot) * q.s, c1 = Math.cos(q.rot) * 127, s1 = Math.sin(q.rot) * 127;
+        for (let j = 0; j < k; j += 3) { P[at + j] = q.x + p[j] * cs + p[j + 2] * sn; P[at + j + 1] = q.y + p[j + 1] * q.s; P[at + j + 2] = q.z - p[j] * sn + p[j + 2] * cs; O[at + j] = o[j] * c1 + o[j + 2] * s1; O[at + j + 1] = o[j + 1] * 127; O[at + j + 2] = -o[j] * s1 + o[j + 2] * c1; for (let e = 0; e < 3; e++) C[at + j + e] = Math.min(255, Math.sqrt(Math.max(0, c[j + e])) * lit); }
         at += k; if (performance.now() - t0 > 2) { yield; t0 = performance.now(); }
       }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(O, 3, true)); g.setAttribute('color', new THREE.BufferAttribute(C, 3, true)); group.add(new THREE.Mesh(g, i ? shineMaterial(true) : matteMaterial(true)));
@@ -264,7 +266,8 @@ export class Interiors {
     g.folk = [];
     // (a house's own people, those who are at home at this hour, each at what they'd be doing: life/Life.js)
     const own = g.type === 'house' && this.game.life?.on ? this.game.life.inside(c) : null; if (own && g.spots) g.people = this._athome(own, g.spots);
-    if (P?.spawnIndoor) for (const q of [...(g.keeper ? [{ x: g.keeper[0], z: g.keeper[1], yaw: g.keeper[2], keeper: true, as: STAFF[B.place?.kind] }] : []), ...(g.people || [])]) {
+    const S = g.D?.shop, fk = S && (S.folk ||= this.street.folk?.of(S, g, this.game.env?.hour ?? 12)), same = fk?.length ? fk.map((q, i) => ({ x: q.at[0], z: q.at[1], yaw: q.at[2], keeper: i === 0 && !!g.keeper, as: { who: q.who }, quiet: i > 0 })) : null;   // (the same as one saw from the street)
+    if (P?.spawnIndoor) for (const q of [...(same || []), ...(g.keeper && !same ? [{ x: g.keeper[0], z: g.keeper[1], yaw: g.keeper[2], keeper: true, as: STAFF[B.place?.kind] }] : []), ...(g.people || [])]) {
       const k = this._toWorld(g.c, q.x, q.z), p = P.spawnIndoor(k[0], B.floor, k[1], q.yaw + c.angle, q.lives || null, q.as || null); if (!p) continue;
       if (q.keeper) { if (p.stand) p.stand.trade = g.trade?.type; g.person = p; }
       if (q.pot && /^(cook|tiffin)/.test(q.lives?.do || 'cook')) { const w = this._toWorld(g.c, q.pot.x, q.pot.z); p.stand.pot = { x: w[0], y: B.floor + q.pot.y, z: w[1] }; }
@@ -339,7 +342,7 @@ export class Interiors {
 
   _lit(A, env) {
     const night = env?.night ?? 0, day = 1 - night, lamps = A.type === 'shop' || A.type === 'office' || A.c.bld.place ? 0.3 + 0.7 * night : Math.min(1, 0.25 + night * 1.2);
-    { const k = Math.min(1.15, 0.3 + 0.62 * day + 0.5 * lamps); matteMaterial().color.setScalar(k); shineMaterial().color.setScalar(k * 0.78); } for (const m of [this.mat, this.floorMat, this.notes]) { m.userData.u.uDay.value = 0.22 + 0.78 * day; m.userData.u.uLamp.value = lamps; } this.glass.color.setRGB(0.07 + 0.68 * day, 0.09 + 0.72 * day, 0.16 + 0.72 * day); this.glow.color.setScalar(lamps > 0.5 ? 1 : 0.45); return lamps;
+    { const k = Math.min(1.15, 0.3 + 0.62 * day + 0.5 * lamps); matteMaterial().color.setScalar(k); shineMaterial().color.setScalar(k * 0.78); } for (const m of [this.mat, this.floorMat, this.notes]) { m.userData.u.uDay.value = A.c.bld.own ? 0.16 + 0.74 * day : 0.22 + 0.78 * day; m.userData.u.uLamp.value = lamps; } this.glass.color.setRGB(0.07 + 0.68 * day, 0.09 + 0.72 * day, 0.16 + 0.72 * day); this.glow.color.setScalar(lamps > 0.5 ? 1 : 0.45); return lamps;
   }
 
   // a black blink while the door is used; `fn` runs at the dark moment
@@ -424,7 +427,7 @@ export class Interiors {
     const doorways = [{ axis: side[0], at: side[0] === 'x' ? dpos[0] : dpos[1], c: t, outer: true, w: DW }];
     // ---- rooms: split the floor plan while the rooms are big
     const rooms = [];
-    let keeper = null, spots = null;
+    let keeper = null, spots = null; const buyers = [];
     const limit = type === 'shop' ? 7.5 : type === 'office' ? 6.5 : type === 'shed' ? 99 : type === 'hall' ? 11 : B.place ? 6.2 : 4.3;
     const near = (r, axis, v) => doorways.some((d) => d.axis !== axis && Math.abs(d.c - v) < DOOR_W / 2 + 0.45 &&
       (d.axis === 'x' ? d.at >= r.x0 - 0.02 && d.at <= r.x1 + 0.02 : d.at >= r.z0 - 0.02 && d.at <= r.z1 + 0.02));
@@ -495,7 +498,7 @@ export class Interiors {
         ao *= 0.72 + 0.28 * Math.min(1, y / 1.4);
         if (ny < -0.5 && !opts.ceil) ao *= 0.55;
         ao *= opts.ao ?? 1;
-        const sky = (opts.ceil ? 0.78 : 0.62 + 0.25 * ny + 0.13) * ao;
+        const sky = (opts.ceil ? 0.78 : 0.62 + 0.25 * ny + 0.13) * ao * (B.own ? 0.24 + 0.86 * Math.exp(-Math.max(0, D - z) / 2.1) : 1);   // (a shop open to the street: the day comes in from there, and less of it further in)
         const lamp = (0.25 + lam * 1.25 / (1 + 0.07 * dd * dd)) * ao;
         C[i * 3] = col.r; C[i * 3 + 1] = col.g; C[i * 3 + 2] = col.b;
         L[i * 2] = sky * 0.95; L[i * 2 + 1] = lamp;
@@ -639,7 +642,7 @@ export class Interiors {
     // keep-out zones (local AABBs): in front of every doorway, both sides
     const taken = [];
     for (const d of doorways) {
-      const half = (d.w || DOOR_W) / 2 + 0.25, deep = 1.0;
+      const half = (d.w || DOOR_W) / 2 + 0.25, deep = B.own && d.outer ? 0.4 : 1.0;   // (a shop that's open all along its front: goods from the first step on)
       if (d.axis === 'x') taken.push([d.at - deep, d.at + deep, d.c - half, d.c + half]); else taken.push([d.c - half, d.c + half, d.at - deep, d.at + deep]);
     }
     const hit = (L, b) => L.some((o) => b[0] < o[1] && b[1] > o[0] && b[2] < o[3] && b[3] > o[2]);
@@ -648,10 +651,10 @@ export class Interiors {
     // an item is a list of parts in item space: x across, z out from its back (0..d), y up; placed with its back
     // to a wall of the room (or in the middle), turned to face into the room
     const todo = [], wares = [], paneGeos = [];   // (wares: things made as themselves, Wares.js; panes: glass one sees through)
-    const place = (r, item, where = 'wall', turned = null) => {
+    const place = (r, item, where = 'wall', turned = null, at0 = null) => {
       const { w, d, h, parts: P, solidH = h, decor = false } = item;
       const tries = [];
-      if (where === 'centre') {
+      if (at0) tries.push(...at0); else if (where === 'centre') {
         const mx = (r.x0 + r.x1) / 2, mz = (r.z0 + r.z1) / 2;
         for (const rot of turned !== null ? [turned] : rnd() < 0.5 ? [0, Math.PI / 2] : [Math.PI / 2, 0]) tries.push({ x: mx, z: mz, rot, c: true });
       } else {
@@ -789,8 +792,18 @@ export class Interiors {
           const mx = (r.x0 + r.x1) / 2, mz = (r.z0 + r.z1) / 2;
           // (by what the board over the door says)
           const fit = trade ? shopFit(trade.front, trade.type, { rnd, pick, hex, wood, pane: paneGeos, glow: glowGeos, ...I }) : Array.from({ length: 8 }, () => [() => I.shelf(true), 'wall']);
-          const ct = place({ x0: mx - 1.6, x1: mx + 1.6, z0: mz - 1.6, z1: mz + 1.6 }, fit.counter?.() || I.shopCounter(), 'centre', Math.atan2(-sideNorm[0], -sideNorm[1]));
-          for (const [it, where] of fit) { yield; const q = place(r, it(), where); if (q?.seats?.length) sits.push(...q.seats); }
+          // a shop on the street, open all along its front (StreetShops.js): the counter two metres in, to one side if there'd be no way past it; racks along both walls from the front to the back and across
+          // the back, boxes on top of them; strings of packets, bananas and shirts hung out in front
+          if (B.own) {
+            const it = fit.counter?.() || I.shopCounter(), deep = r.z1 - r.z0, z = r.z1 - (deep > 5.2 ? 3.35 : deep > 4.4 ? 2.6 : deep > 3.2 ? 1.9 : 1.35), wide = r.x1 - r.x0, s = rnd() < 0.5 ? -1 : 1, x = wide > it.w + 2.3 ? mx : s > 0 ? r.x1 - it.w / 2 - 0.03 : r.x0 + it.w / 2 + 0.03;
+            const q = fit.nocounter ? null : place(r, it, 'centre', null, [{ x, z, rot: 0, c: true }]); if (q) { keeper = [q.x, Math.max(r.z0 + 0.3, q.z - 0.72), 0]; for (const u of [-0.42, 0.38]) buyers.push([q.x + u * Math.min(1, it.w / 1.6), Math.min(r.z1 - 0.3, q.z + it.d / 2 + 0.34 + rnd() * 0.1), Math.PI + (rnd() - 0.5) * 0.5]); floorTaken.push([q.x - it.w / 2, q.x + it.w / 2, q.z - 1.15, q.z + it.d / 2 + 0.62]); if (x !== mx) floorTaken.push(s > 0 ? [r.x0 - 1, r.x0 + 0.95, z - 0.75, z + 0.75] : [r.x1 - 0.95, r.x1 + 1, z - 0.75, z + 0.75]); }
+            if (fit.lines?.length) { let k = Math.floor(rnd() * fit.lines.length); const fits = (T, o) => { const x90 = T.rot !== 0, cx = T.x + Math.sin(T.rot) * o.d / 2, cz = T.z + Math.cos(T.rot) * o.d / 2, ex = (x90 ? o.d : o.w) / 2, ez = (x90 ? o.w : o.d) / 2; return free([cx - ex, cx + ex, cz - ez, cz + ez], false); }; const rack = (at) => { let it2 = fit.lines[k % fit.lines.length](), T2 = at(it2); if (!T2 || !fits(T2, it2)) { it2 = fit.small(); T2 = at(it2); } if (!T2) return 0; if (it2.h > 1.9 && it2.h < 2.05) for (const u of [-0.45, 0.03, 0.5]) if (rnd() < 0.62) it2.parts.push({ ware: 'carton', at: [u + (rnd() - 0.5) * 0.06, 2.0, 0.22], v: Math.floor(rnd() * 3), rot: (rnd() - 0.5) * 0.2, fix: true }); if (!place(r, it2, 'wall', null, [T2])) return 0; k++; return it2.w; };
+              for (const sd of [-1, 1]) for (let v = r.z1 - 0.42; v > r.z0 + 0.5;) { yield; const w = rack((o) => (v - o.w < r.z0 ? null : { x: sd < 0 ? r.x0 : r.x1, z: v - o.w / 2, rot: -sd * Math.PI / 2 })); v -= w ? w + 0.02 : 0.3; }
+              for (let v = r.x0 + 0.02; v < r.x1 - 0.6;) { yield; const w = rack((o) => (v + o.w > r.x1 ? null : { x: v + o.w / 2, z: r.z0, rot: 0 })); v += w ? w + 0.02 : 0.3; } }
+            for (const [ware0, v, u, y, back, rot, sc] of fit.hung?.(r.x1 - r.x0) || []) wares.push({ ware: ware0, v, x: mx + u, y, z: r.z1 - back, rot: rot || 0, s: sc || 1, o: 0 });
+          }
+          const ct = B.own ? null : place({ x0: mx - 1.6, x1: mx + 1.6, z0: mz - 1.6, z1: mz + 1.6 }, fit.counter?.() || I.shopCounter(), 'centre', Math.atan2(-sideNorm[0], -sideNorm[1]));
+          for (const [it, where] of fit) { if (B.own && fit.lines?.length && fit.lines.includes(it)) continue; yield; const q = place(r, it(), where); if (q?.seats?.length) sits.push(...q.seats); }
           // the shopkeeper behind it, facing the door
           if (ct) { const vx = ct.x - dpos[0], vz = ct.z - dpos[1], l = Math.hypot(vx, vz) || 1; keeper = [ct.x + vx / l * 0.75, ct.z + vz / l * 0.75, Math.atan2(-vx, -vz)]; }
           place(r, I.chair(plastic()));
@@ -851,7 +864,7 @@ export class Interiors {
     yield* merge(glowGeos, this.glow, ['position']);
     yield* merge(screenGeos, this.screen, ['position']); yield;
     // the goods, each kind drawn in one go; a glass case's panes after them
-    const goods = lite ? yield* this._few(wares, group, lite.gone) : yield* this._goods(wares, group, c, B.floor, rooms);
+    const goods = lite ? yield* this._few(wares, group, lite.gone, B.own ? D : null) : yield* this._goods(wares, group, c, B.floor, rooms, B.own ? D : null);
     if (!lite) yield* merge(paneGeos, paneMaterial(), ['position']);
     // ceiling fans: a down-rod, a motor and three blades, turning
     const fans = [];
@@ -875,6 +888,6 @@ export class Interiors {
     const exit = [dpos[0] + sideNorm[0] * 0.4, dpos[1] + sideNorm[1] * 0.4];
     const outLocal = side === 'x+' ? [c.hx + 0.85, t] : side === 'x-' ? [-c.hx - 0.85, t] : side === 'z+' ? [t, c.hz + 0.85] : [t, -c.hz - 0.85];
     const spawnYaw = Math.atan2(sideNorm[0], sideNorm[1]), outYaw = Math.atan2(-sideNorm[0], -sideNorm[1]);
-    return { c, group, colliders, people, spots, fans, leaves: wings, open: !!O, way: O && { side, t, w: O.w, h: O.h }, floor: B.floor, ceil: B.ceil, type, rooms, spawn, spawnYaw, exit, outside: outLocal, outYaw, keeper, trade, goods, title: trade ? `${trade.name} ${trade.type}` : undefined };
+    return { c, group, colliders, people, spots, fans, leaves: wings, open: !!O, way: O && { side, t, w: O.w, h: O.h }, floor: B.floor, ceil: B.ceil, type, rooms, spawn, spawnYaw, exit, outside: outLocal, outYaw, keeper, buyers, trade, goods, title: trade ? `${trade.name} ${trade.type}` : undefined };
   }
 }

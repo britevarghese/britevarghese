@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { shopOf } from '../kerala/ShopSigns.js';
 import { matteMaterial, shineMaterial } from './Wares.js';
+import { ShopFolk } from './ShopFolk.js';
 
 const hyp = (a, b) => Math.sqrt(a * a + b * b), IN = 0.05;
 // how many at once, how far off, how many kept made, and how many ms of a picture
@@ -22,7 +23,7 @@ export function fit(of) {
 /** What Interiors builds its room from: { c, side, t, open... } in the shop's own frame, its front to +z */
 export function roomOf(S) {
   fit(S.of); const o = S.of, a = Math.atan2(S.nx, S.nz), hz = S.depth / 2, open = { w: S.wide - 2 * S.pw - 0.02, h: 2.2, leaf: false };
-  return [{ cx: S.x - S.nx * hz, cz: S.z - S.nz * hz, hx: S.hw - IN, hz: hz - IN, cos: Math.cos(a), sin: Math.sin(a), angle: a, h: o.ceil, of: o, trade: shopOf(S.i), party: { 'x+': true, 'x-': true, 'z-': true }, bld: { floor: o.floor, ceil: o.ceil, kind: 4, shop: true, seed: (o.seed ^ Math.imul((S.i % 997) + 7, 2654435761) ^ Math.imul(Math.round(S.e * 10) + 3, 40503)) >>> 0, E0: S.t.E0, N0: S.t.N0 } }, { side: 'z+', t: 0, open }];
+  return [{ cx: S.x - S.nx * hz, cz: S.z - S.nz * hz, hx: S.hw - IN, hz: hz - IN, cos: Math.cos(a), sin: Math.sin(a), angle: a, h: o.ceil, of: o, trade: shopOf(S.i), party: { 'x+': true, 'x-': true, 'z-': true }, bld: { floor: o.floor, ceil: o.ceil, kind: 4, shop: true, own: true, seed: (o.seed ^ Math.imul((S.i % 997) + 7, 2654435761) ^ Math.imul(Math.round(S.e * 10) + 3, 40503)) >>> 0, E0: S.t.E0, N0: S.t.N0 } }, { side: 'z+', t: 0, open }];
 }
 /** The house's walls while one can walk in: a slab along each, a gap where the shop is */
 export function shellOf(S) {
@@ -33,7 +34,7 @@ export function shellOf(S) {
 }
 
 export class StreetShops {
-  constructor(game, inside) { this.game = game; this.inside = inside; this.on = new Set(); this.made = new Map(); this.job = null; this.t = 0; this.fading = new Set(); this.stats = { made: 0, ms: 0, most: 0 }; }
+  constructor(game, inside) { this.game = game; this.inside = inside; this.on = new Set(); this.made = new Map(); this.job = null; this.t = 0; this.fading = new Set(); this.folk = new ShopFolk(game); this.stats = { made: 0, ms: 0, most: 0 }; }
   get level() { return LEVELS[this.game.quality?.level] || LEVELS.low; }
   /** every shop within r of (x, z): the tiles' lists */
   *near(x, z, r) { for (const t of this.game.world.tiles?.values() || []) { if (!t.shopList || !t.ready || x > -t.E0 + r || x < -t.E0 - 2000 - r || z < t.N0 - r || z > t.N0 + 2000 + r) continue; for (const S of t.shopList) { const dx = S.x - x, dz = S.z - z; if (Math.abs(dx) < r && Math.abs(dz) < r) { S.d = hyp(dx, dz); if (S.d < r) yield S; } } } }
@@ -43,11 +44,13 @@ export class StreetShops {
   _block(S) { const [c] = roomOf(S); return { ...c, hx: S.hw, hz: S.depth / 2, sol: S.of.sol }; }
 
   update(dt, cam) {
-    const G = this.game; if (G.rm?.look || !G.world.kerala) return; { const night = G.env?.state?.night ?? 0, day = 1 - night, lamps = 0.3 + 0.7 * night, F = this.inside.far, k = Math.min(1.15, 0.3 + 0.62 * day + 0.5 * lamps); for (const m of [F.mat, F.floorMat]) { m.userData.u.uDay.value = 0.22 + 0.78 * day; m.userData.u.uLamp.value = lamps; } F.glow.color.setScalar(lamps > 0.5 ? 1 : 0.45); matteMaterial(true).color.setScalar(k); shineMaterial(true).color.setScalar(k * 0.78); } const [most, far, keep, ms] = this.level, p = cam.position; this.t -= dt;
+    const G = this.game; if (G.rm?.look || !G.world.kerala) return; { const night = G.env?.state?.night ?? 0, day = 1 - night, lamps = 0.3 + 0.7 * night, F = this.inside.far, k = Math.min(1.15, 0.3 + 0.62 * day + 0.5 * lamps); for (const m of [F.mat, F.floorMat]) { m.userData.u.uDay.value = 0.16 + 0.74 * day; m.userData.u.uLamp.value = lamps; } F.glow.color.setScalar(lamps > 0.5 ? 1 : 0.45); matteMaterial(true).color.setScalar(k); shineMaterial(true).color.setScalar(k * 0.78); } const [most, far, keep, ms] = this.level, p = cam.position; this.t -= dt;
     if (this.t <= 0) { this.t = 0.2; this._choose(p, cam, most, far, keep); }
+    if (!this.job && this.on.size && (this._body = (this._body || 0) - dt) < 0) { this._body = 0.15; this.folk.make(); }
     if (this.job) { const J = this.job, t0 = performance.now(); let q; try { do q = J.it.next(); while (!q.done && performance.now() - t0 < ms); } catch (e) { console.error(`the shop at ${J.S.key}: ${e.message}`); J.S.bad = true; this.job = null; } const d = performance.now() - t0; this.stats.ms += d; this.stats.most = Math.max(this.stats.most, d); if (q?.done) { this.job = null; this.stats.made++; this._up(J.S, q.value); } }
     for (const S of this.fading) { const to = S.want ? 1 : 0, was = S.k || 0; S.k = to ? Math.min(1, was + dt / 0.4) : Math.max(0, was - dt / 0.4); this._open(S, S.k); if (S.k === to) { this.fading.delete(S); if (!to) { S.room.group.visible = false; this.on.delete(S); } } }
     const A = this.inside.ready || this.inside.active; for (const S of this.on) S.room.group.visible = S.k > 0 && !(A?.D?.shop === S) && (p.x - S.x) * S.nx + (p.z - S.z) * S.nz > -0.5;
+    { const h = G.env?.hour ?? 12; for (const S of this.on) if (!S.shut && (!S.folk || S.d > 12 && performance.now() - S.met > 90000)) { S.folk = this.folk.of(S, S.room, h); S.met = performance.now(); if (!S.folk.length) S.folk = null; } this.folk.draw(this.on, dt); }
   }
   _choose(p, cam, most, far, keep) {
     const F = this.game.onFoot, f = F?.active ? F.state : this.game.player.state, fx = -cam.matrixWorld.elements[8], fz = -cam.matrixWorld.elements[10], v = Math.hypot(f.vx || 0, f.vz || 0), L = [];
