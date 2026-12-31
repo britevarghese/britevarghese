@@ -284,6 +284,10 @@ src/audio/RadioHost.js    who talks on the air, and when; src/story/Radio.js: wh
 src/player/Jaw.js         the bone their mouths open with
 src/core/SaveFile.js      progress to a file and back
 src/life/                 who lives where, how their days go, what they remember
+src/life/Hours.js         when what's open: timetables, shutters, notes, days off; Will.js: what people decide to do on their way, and what they think (ai/WillNet.js, trained by tools/brain/will.py)
+src/life/Learning.js      the town goes on learning while you play: lessons beside the game (ai/Learner.js, LearnWorker.js), dangerous places, your driving, shut shops; what went on while you were away
+src/traffic/Overtake.js   whether and how a driver overtakes (ai/PassNet.js, trained by tools/brain/overtake.py)
+src/places/Rto.js         the driving licence: offices, learner's test, the 8, the H, the road; Workshop.js: Babu's workshop and the garages
 src/offroad/              off the road: the ground close by, drawn and driven on alike (Patch.js, WildView.js), the 4x4s' own physics (Rig.js, phys/),
                           plants and rocks (Flora.js, Rocks.js), animals (Beasts.js, Body.js), winch and the rest (Deck.js)
 tools/voice/              what's said by whom, and how it was spoken (its own README)

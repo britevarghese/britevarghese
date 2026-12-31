@@ -76,12 +76,20 @@ export class MusicSynth {
     this.setSong(DEFAULT_SONG);
   }
 
-  get stepDur() { return 60 / this.song.bpm / 4; }
+  get stepDur() { return 60 / (this.song.bpm || 100) / 4; }
+
+  // a song that's a recording ({ title, file }): played off a tape of its own, past the synthesizer's filters. It stands still while the sound does (a menu, the game paused)
+  _tape(song) {
+    const E = this.tape; if (!song.file) { if (E) { glide(E.g.gain, 0, this.ctx.currentTime, 0.25); E.a.pause(); } return; } let T = E;
+    if (!T) { const a = new Audio(), n = this.ctx.createMediaElementSource(a), g = this.ctx.createGain(); g.gain.value = 0; n.connect(g).connect(this.out); T = this.tape = { a, g }; a.preload = 'auto'; a.onended = () => { if (this.song?.file && this.on) this.onSongEnd?.(); }; a.onerror = () => { if (this.song?.file && this.on) setTimeout(() => this.song?.file && this.onSongEnd?.(), 1500); }; this.ctx.addEventListener?.('statechange', () => this._roll()); }
+    if (T.file !== song.file) { T.file = song.file; T.a.src = song.file; } else T.a.currentTime = 0; glide(T.g.gain, 0.95 * (song.gain ?? 1), this.ctx.currentTime, 0.3); this._roll();
+  }
+  _roll() { const T = this.tape; if (!T) return; const go = this.on && !!this.song?.file && this.ctx.state === 'running'; if (go && T.a.paused) T.a.play()?.catch?.(() => {}); else if (!go && !T.a.paused) T.a.pause(); }
 
   /** Switch to another song; it starts on the next step (with a short gap when already playing). */
   setSong(song) {
     if (!song) return;
-    this.song = song;
+    this.song = song; this._tape(song); if (song.file) { glide(this.bed.gain, 0, this.ctx.currentTime, 0.3); return; }
     this.step = 0; this.bar = 0; this.loop = 0;
     const t = this.ctx.currentTime;
     this.delay.delayTime.setValueAtTime(this.stepDur * 3, t);
@@ -98,7 +106,7 @@ export class MusicSynth {
     on = !!on;
     const t = this.ctx.currentTime;
     if (on === this.on) return;
-    this.on = on;
+    this.on = on; this._roll();
     if (on) {
       this.nextTime = t + 0.08;
       glide(this.out.gain, 1, t, 0.4);
@@ -123,7 +131,7 @@ export class MusicSynth {
 
   /** Lookahead scheduler: safe to call often (interval + per-frame). */
   schedule() {
-    if (!this.on) return;
+    if (!this.on || this.song?.file) return;
     const now = this.ctx.currentTime;
     if (this.ctx.state !== 'running') return;
     // resync if we fell far behind (tab hidden, etc.)

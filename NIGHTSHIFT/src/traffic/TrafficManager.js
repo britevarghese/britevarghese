@@ -1526,6 +1526,8 @@ export class TrafficManager {
     if (c.jamHold) { gap = Math.min(gap, 0.4 + c.v * c.v / 5); leadV = 0; c.why = 'officer'; c.whyCar = null; }
     // --- IDM ---
     let v0 = Math.min(path.speed * c.speedFactor, c.vTop);
+    // (where somebody was hit not long ago they take it slower: life/Learning.js)
+    if (this.learn && (c.waryT = (c.waryT ?? this.R()) - dt) <= 0) { c.waryT = 1.1; c.wary = this.learn.danger(c.x + Math.sin(c.yaw) * 12, c.z + Math.cos(c.yaw) * 12); } if (c.wary > 0.05) v0 *= 1 - 0.3 * c.wary;
     if (c.blockT <= 0) c.heldT = 0;
     if (c.blockT > 0) { c.blockT -= dt; v0 = 0; c.v = Math.min(c.v, 0.5); }   // (held: nosed into another car, see _separate)
     if (c.passSlow > 0) { c.passSlow -= dt; v0 = Math.min(v0, 7); }

@@ -68,6 +68,7 @@ import { boardFor } from '../vehicles/Names.js';
 import { Interiors } from '../world/Interiors.js';
 import { KeralaGarages } from '../kerala/KeralaGarages.js';
 import { Workshops } from '../places/Workshop.js';
+import { Learning } from '../life/Learning.js';
 import { KeralaBoats } from '../kerala/KeralaBoats.js';
 import { useKeralaStory } from '../story/StoryData.js';
 import { Story } from '../story/Story.js';
@@ -238,7 +239,7 @@ export class Game {
     this.hud = new HUD(document.getElementById('hud'), this.mapRenderer, this.settings);
     this.ui = new UIManager(this);
     this.voice = new Voice(this.settings, this); this.voice.sub = new Subtitle(this.settings); this.host = new RadioHost(this);   // (people talking on the air)
-    this.life = new Life(this); this.peds.life = this.life; this.hours = new Hours(this); this.will = new Will(this); this.thoughts = new Thoughts(this); this.rto = new Rto(this); this.workshops = new Workshops(this); this.traffic.yards = this.workshops;   // (everybody's homes, days and memories)
+    this.life = new Life(this); this.peds.life = this.life; this.hours = new Hours(this); this.will = new Will(this); this.thoughts = new Thoughts(this); this.rto = new Rto(this); this.workshops = new Workshops(this); this.traffic.yards = this.workshops; this.learn = this.traffic.learn = this.peds.learn = new Learning(this);   // (everybody's homes, days and memories)
     this.minds = new Minds(this); this.talk = new TalkPanel(this, this.minds, this.voice);   // (talking with people)
     this.photo = new PhotoMode(this);
     this.replay = new Replay(this);
@@ -1193,7 +1194,7 @@ export class Game {
       this.state.time += dt;
       // races may override controls during countdown
       this.races.update(dt);
-      this.workshops?.update(dt); this.klGarages?.update(this.camera.position, !!this.story?.active?.script);
+      this.workshops?.update(dt); this.learn?.update(this.state.mode === 'drive' ? dt : 0); this.klGarages?.update(this.camera.position, !!this.story?.active?.script);
       this.boats?.update(dt, this.camera.position, this.wakes); this.jetties?.update(dt, this.focusState);
       this.klPolice?.update(dt, this.player.state); this.klPolice?.sync(dt, this.camera.position);
       this.story.update(dt, input, driving);

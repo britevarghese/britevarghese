@@ -419,6 +419,8 @@ export class UIManager {
           opt('Voices', 'People speak aloud', 'gameplay', 'voices', [true, false], ['ON', 'OFF']);
           opt('Subtitles', 'The words being said, small, at the bottom of the screen', 'gameplay', 'subtitles', [true, false], ['ON', 'OFF']);
           opt('Thoughts', 'What somebody in the street is thinking, over their head, when you stand and look at them', 'gameplay', 'thoughts', [true, false], ['ON', 'OFF']);
+          opt('They go on learning', 'People and drivers learn from what happens in your game, a second or two of work every few minutes, on this computer only. A new way of thinking is taken over only if it does better', 'gameplay', 'learning', [true, false], ['ON', 'OFF']);
+          if (g.learn?.on) { const row = h('div', 'row'), b = h('button', 'btn', 'FORGET IT ALL'); row.append(h('div', '', `<label>What they've learnt so far</label><div class="desc">${g.learn.told().join('.<br>')}.</div>`), b); b.onclick = () => { if (b.dataset.sure) { g.learn.reset(); render(); } else { b.dataset.sure = 1; b.textContent = 'SURE?'; } }; body.appendChild(row); }
         }
         opt('Units', '', 'gameplay', 'units', ['kmh', 'mph'], ['KM/H', 'MPH']);
         opt('Default camera', '', 'gameplay', 'defaultCamera', [0, 1, 2, 3, 4, 5], ['CLOSE', 'CHASE', 'FAR', 'BUMPER', 'HOOD', 'COCKPIT']);

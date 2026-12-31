@@ -7,6 +7,8 @@ import { net } from '../ai/Net.js';
 import { nerveOf } from '../ai/Brain.js';
 import { bus } from '../core/EventBus.js';
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), x = new Float32Array(15), pt = { x: 0, z: 0 }, pm = { x: 0, z: 0 }; let judge = null;
+/** the weights they judge with from now on (life/Learning.js) */
+export function setPass(w) { judge = net(w); }
 /** how glad this driver would be to go now, 0 to 1 */
 export function dare(x) { return 1 / (1 + Math.exp(-(judge ||= net(PASS))(x)[0])); }
 const SEE = 190;
@@ -51,13 +53,13 @@ export class Overtake {
     const K = c.kind[0], ov = this._pace(c, path, o), dv = wish - ov, dist = Math.max(0, gap) + (o.spec.l + c.spec.l) + 5 + extra, r0 = clamp(c.v - ov, 0, Math.max(0.1, dv)), t1 = (dv - r0) / K, d1 = (r0 + dv) / 2 * t1, time = d1 >= dist ? (-r0 + Math.sqrt(r0 * r0 + 2 * K * dist)) / K : t1 + (dist - d1) / dv, S = ov * time + dist, left = path.length - c.s; if (dv < 0.9 || !(time < 25)) return this._no('no gain', v0); for (const q of path.cars) if (q !== c && q.s > last.s && q.s - c.s < S + 18 + c.v && q.v < 2.5 && !q.spec.bike && !q.pulled && q.state !== 'parked') return this._no('more of them ahead', v0); if (S > left - 7) return this._no('the junction', v0);
     const sight = Math.min(this._sees(c), SEE), who = this._comes(c, dynamic, sight, path, need), seen = who.d < sight ? 1 : 0, don = seen ? who.d : sight, ton = don / ((seen ? who.v : 11) + wish); if (seen ? ton < time + 0.9 : ton < time * 0.55) return this._no(seen ? 'somebody comes' : 'cannot see', v0);
     x[0] = dv / 4 - 1; x[1] = time / 6 - 1; x[2] = clamp((ton - time) / 4, -2, 3); x[3] = seen; x[4] = clamp((sight - S) / 40, -2, 3); x[5] = clamp(c.otWait / 8, 0, 3); x[6] = nerveOf(c.drv) * 2 - 1; x[7] = (c.drv.age - 45) / 20; x[8] = K - 1.6; x[9] = o.spec.l > 6 || extra > 6 ? 1 : 0; x[10] = (T.world.night || 0) > 0.4 ? 1 : 0; x[11] = T.rain || 0; x[12] = clamp(spare / 0.5, -1, 2); x[13] = clamp((left - S) / 30, -2, 3); x[14] = (c.hurry ??= T.R()) * 2 - 1;
-    c.otP = dare(x); if (c.otP < 0.5) return this._no('rather not', v0);
-    c.ot = { car: o.car, dyn: o.dyn, lat: need, t: 0, time, past: false }; c.passT = 0.4; c.passLat = Math.min(room, need + 0.15); c.otWait = 0; this.count.out++; this.last = c;
+    c.otP = dare(x); T.learn?.weighed(x); if (c.otP < 0.5) return this._no('rather not', v0);
+    c.ot = { car: o.car, dyn: o.dyn, lat: need, t: 0, time, past: false, x: T.learn ? Float32Array.from(x) : null }; c.passT = 0.4; c.passLat = Math.min(room, need + 0.15); c.otWait = 0; this.count.out++; this.last = c;
     if (c.honk <= 0 && T.R() < 0.5) { c.honk = 5; bus.emit('traffic:honk', { x: c.x, z: c.z, type: c.type }); } return wish;
   }
   // out there: past it, or back in behind
   _under(c, path, v0, room, dt, dynamic) {
-    const M = c.ot, o = this._lead(c, path, dynamic), end = (how) => { this.count[how]++; c.ot = null; c.otT = this.T.clock + (how === 'back' ? 3.5 : 1.5); return v0; }; M.t += dt; if (!o) return end('by');
+    const M = c.ot, o = this._lead(c, path, dynamic), end = (how) => { this.count[how]++; this.T.learn?.passed(M.x, how === 'by' ? 1 : 0); c.ot = null; c.otT = this.T.clock + (how === 'back' ? 3.5 : 1.5); return v0; }; M.t += dt; if (!o) return end('by');
     const wish = v0 * (1.08 + 0.12 * nerveOf(c.drv)), ds = o.s - c.s, half = (o.spec.l + c.spec.l) / 2; if (ds < -half - 2.2 - Math.max(0, c.v - o.v) * 0.3) {
       // (and whoever has closed up before it meanwhile, with no room to get in between: past that one too)
       let q = null; for (const k of path.cars) if (k !== c && k !== M.car && !k.ot && k.state === 'drive' && !k.spec.bike && k.s > c.s - 1 && k.s - c.s < (k.spec.l + c.spec.l) / 2 + 3 && (!q || k.s < q.s)) q = k; if (!q || M.more > 2) return end('by'); M.car = q; M.dyn = null; M.t = 0; M.more = (M.more || 0) + 1; return wish;
