@@ -1,3 +1,16 @@
+## 1.23.0
+
+- **The shops are real.** Every shop along the street that's near you is its own room now, open to the street: the racks, the goods, the counter, somebody behind it, customers according to the hour. What you see from the road is what you find inside, and what you can ask for, try on, buy or run off with. They were a painted picture each.
+- **Filled like a Kerala shop**: racks to the ceiling, packets and bananas and shirts hung along the front, sacks and crates on the floor, a small shop with its counter right at the street. Shut shops have a real rolling shutter. A corner shop has a show window round the corner.
+- **People go shopping.** Those walking by turn in, stand at the counter, come out and walk on.
+- **Steps up to the shops** where the floor lies above the street, and shops in curved and angled buildings can be gone into too.
+- **Sit down** (E) wherever there's a seat: the chairs before a shop, a tea shop's bench, a barber's chair, a sofa, a park or bus stand bench, a church pew. A rest gives back some health.
+- **Tea stalls by the road and the carts on the beach sell** (B): tea, pazhampori, bananas; peanuts, ice cream, pickled mango.
+- The crates of vegetables, the plastic chairs and what stands on a tea stall's counter are the things themselves now, not coloured blocks.
+- **Very Low has shops too.** It had no signs and no shops at all. How many are open at once goes by your quality level, and the game takes some back by itself when the computer can't keep up.
+- What it costs: on my test computer (which has no graphics card) a shopping street draws as fast as before on Very Low and High, and a little slower on Low and Medium, up to an eighth. If it's too much for yours, Settings > Graphics > Optimize for this PC finds the level that stays smooth.
+- Goods in a corner shop's show window and in the crates outside can only be looked at so far.
+
 ## 1.22.0
 
 - **Buildings are as high as they are.** The map knows the height of only one building in a hundred; the others stood there as a guess. 2.5 million of them now have the height satellites measured: Kannur's Old Bus Stand has two floors, not six, the tall blocks round it are tall, and between two-storey houses there are single-storey ones. It isn't exact everywhere: about half have just the right number of floors, nine in ten are within one.
