@@ -1,6 +1,6 @@
 // The pictures things are painted with, at the size the graphics level has use for. On 'low' none of a tree or a person is over 512 a side: at six metres and more a thousand points across a face or a
 // spray of leaves are never seen, and the driver's alone took 80 MB of a laptop's memory, a wood's leaves 34. And each file held once, however many things are painted with it.
-// Once a higher level is chosen they are all had again whole.
+// Once a higher level is chosen they are all had again whole. (Since 0.1.68: 218 MB of pictures on the card in the Wilds on 'low', 301 before.)
 import * as THREE from 'three';
 
 const MOST = 512, PLAIN = { imageOrientation: 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' };

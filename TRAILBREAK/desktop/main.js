@@ -1,5 +1,5 @@
 // TRAILBREAK for Windows: the game in its own window, served on this PC by the game's own server (../server.js, run in
-// a utility process of the app), so it plays offline, with its saves kept from one launch to the next.
+// a utility process of the app) with all its maps beside it (187 MB), so it plays offline, with its saves kept from one launch to the next.
 //
 // The server listens on a fixed port on 127.0.0.1: the game keeps its settings and career in the page's storage, which
 // is kept per address, so the same address every launch keeps them. Hosting a game for friends on the same network
