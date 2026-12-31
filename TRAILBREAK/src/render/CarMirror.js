@@ -34,6 +34,9 @@ if (chunk.includes(LOOKED) && chunk.includes(AT)) {
       ${LOOKED}`);
 } else console.warn('car mirrors: three.js\'s environment chunk has changed; the small picture alone');
 
+/** Whether a material is one that mirrors: paint, glass, chrome. (Seats, carpet, rubber and plastic as well had a shader each made for it, and the game took the longer to start.) */
+export const shines = (m) => (m.clearcoat || 0) > 0.05 || ((m.roughness ?? 1) < 0.35 && !m.roughnessMap) || m.transparent && m.roughness < 0.35;
+
 /** Material m mirrors so from now on (once; its shader is made anew). */
 export function mirrorsWell(m) {
   if (m.defines?.CAR_MIRROR || !m.isMeshStandardMaterial) return; const was = m.onBeforeCompile, key = m.customProgramCacheKey;

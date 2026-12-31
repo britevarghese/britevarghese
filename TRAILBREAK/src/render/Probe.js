@@ -4,7 +4,7 @@
 // It is the environment of the truck's own materials only: what other trucks share (and the garage's preview, which
 // draws with its own renderer) keeps the sky's.
 import * as THREE from 'three';
-import { CAR, mirrorsWell } from './CarMirror.js';
+import { CAR, mirrorsWell, shines } from './CarMirror.js';
 
 export class Probe {
   constructor(size = 128) {
@@ -48,7 +48,7 @@ export class Probe {
       this.meshes.push(o);
       o.material = Array.isArray(o.material) ? o.material.map(give) : give(o.material);
     });
-    for (const m of this.mats) mirrorsWell(m);
+    for (const m of this.mats) if (shines(m)) mirrorsWell(m);
     // (the map goes on once a first turn is drawn: until then the sky's)
     if (this.turns > 0) this.give();
   }
