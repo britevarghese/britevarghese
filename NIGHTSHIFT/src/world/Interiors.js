@@ -8,7 +8,8 @@
 // mixed in the shader by the time of day, so going in adds no lights and recompiles nothing.
 import { placeRooms, fit as placeFit, chairRow } from './PlaceRooms.js';
 import { shopFit, SHOP_PAINT } from './ShopRooms.js';
-import { ware, matteMaterial, shineMaterial, paneMaterial } from './Wares.js';
+import { ware, liteWare, matteMaterial, shineMaterial, paneMaterial } from './Wares.js';
+import { StreetShops, roomOf, shellOf } from './StreetShops.js';
 import './WaresShop.js';
 import { GOODS } from './Goods.js';
 import { shopOf } from '../kerala/ShopSigns.js';
@@ -87,8 +88,9 @@ export class Interiors {
     this.tv = new THREE.MeshBasicMaterial({ color: 0xffffff, map: newsTexture(), fog: false });
     this.glow = new THREE.MeshBasicMaterial({ color: 0xf4fbff, fog: false });
     this.screen = new THREE.MeshBasicMaterial({ color: 0x1a2a40, fog: false });
+    this.far = { mat: litMaterial({}, { stuff: roomTexture(), look }), floorMat: litMaterial({ map: this.floorMat.map }, { look }), glow: this.glow.clone() };   // (the shops seen from the street have their own light: one may stand in a house's room meanwhile)
     this.fans = [];
-    this.fade = 0; this.fadeEl = null; this.pending = null;
+    this.fade = 0; this.fadeEl = null; this.pending = null; this.street = new StreetShops(game, this);   // (the shops along the street, seen into from it)
   }
 
   // ------------------------------------------------------------------ door finding
@@ -131,12 +133,12 @@ export class Interiors {
   // ------------------------------------------------------------------ in by walking
   /** The nearest way in from here: a shop that's open, a house's or an office's own door. { c, side, t, x, z, d, key, open: { w, h, leaf, color } } */
   _wayIn(x, z, R = 7) {
-    const W = this.game.world, col = W.collision, tmp = this._wtmp ||= []; if (!col) return null; col.query(x - R, z - R, x + R, z + R, tmp); let best = null, bd = R; const seen = new Set();
+    const W = this.game.world, col = W.collision, tmp = this._wtmp ||= []; if (!col) return null; col.query(x - R, z - R, x + R, z + R, tmp); let best = this.street.door(x, z, R), bd = best ? best.d : R; const seen = new Set();
     for (const c of tmp) {
       const B = c.bld; if (!B || seen.has(c) || this.custom?.get(c) || c.off) continue; seen.add(c); const see = (e, n, k, make) => {
         const wx = -(B.E0 + e), wz = B.N0 + n, d = Math.hypot(wx - x, wz - z); if (d >= bd) return; const dx = wx - c.cx, dz = wz - c.cz, lx = dx * c.cos - dz * c.sin, lz = dx * c.sin + dz * c.cos, ox = Math.abs(lx) - c.hx, oz = Math.abs(lz) - c.hz, side = ox > oz ? (lx > 0 ? 'x+' : 'x-') : lz > 0 ? 'z+' : 'z-', o = make(); if (!o) return;
         const half = side[0] === 'x' ? c.hz : c.hx, t = side[0] === 'x' ? lz : lx; if (half < o.w / 2 + 0.25) return; bd = d; best = { c, side, t: Math.max(o.w / 2 + 0.2 - half, Math.min(half - o.w / 2 - 0.2, t)), wall: side[0] === 'x' ? Math.abs(lx) : Math.abs(lz), x: wx, z: wz, d, key: k, open: o }; };
-      if (B.shops?.length) for (const [e, n, i, wide, shut] of B.shops) { if (!shut) see(e, n, `${Math.round(wide * 100)}:${i}:${Math.round(e * 10)}:${Math.round(n * 10)}`, () => ({ w: Math.max(1.3, Math.min(2.9, wide - 0.7)), h: 2.16, leaf: false })); }
+      if (B.shops?.length) { if (this.game.rm?.look) for (const [e, n, i, wide, shut] of B.shops) { if (!shut) see(e, n, `${Math.round(wide * 100)}:${i}:${Math.round(e * 10)}:${Math.round(n * 10)}`, () => ({ w: Math.max(1.3, Math.min(2.9, wide - 0.7)), h: 2.16, leaf: false })); } }
       else if (B.door && B.doorE !== undefined) see(B.doorE, B.doorN, `h${Math.round(c.cx)}:${Math.round(c.cz)}`, () => ({ w: B.house ? 1.36 : 1.5, h: 2.2, leaf: true, color: B.doorC && `#${_c.setRGB(...B.doorC).getHexString()}` }));
     }
     // (hospitals, schools, police stations: kerala/Places.js)
@@ -145,7 +147,7 @@ export class Interiors {
   }
   // the room behind it, its front wall where the street's wall stands (the building's box can reach a little past it)
   _roomFor(D) {
-    const IN = 0.05; if (D.E) return [this._inset(D.c, IN), { c: D.c, side: D.side, t: 0, open: D.open }];
+    if (D.shop) return roomOf(D.shop); const IN = 0.05; if (D.E) return [this._inset(D.c, IN), { c: D.c, side: D.side, t: 0, open: D.open }];
     const door = { c: D.c, side: D.side, t: D.t, open: D.open }; let [c, d] = D.c.bld.shop ? this._shop(D.c, door) : [D.c, door]; const x = D.side[0] === 'x', sg = D.side[1] === '+' ? 1 : -1, over = (x ? D.c.hx : D.c.hz) - D.wall;
     if (Math.abs(over) > 0.015 && Math.abs(over) < 1.2) { const p = this._toWorld(c, x ? -sg * over / 2 : 0, x ? 0 : -sg * over / 2); c = { ...c, of: c.of || c, cx: p[0], cz: p[1], [x ? 'hx' : 'hz']: (x ? c.hx : c.hz) - over / 2 }; }
     return [this._inset(c, IN), { ...d, open: D.open }];
@@ -154,7 +156,7 @@ export class Interiors {
   _inset(c, m) { return { ...c, of: c.of || c, hx: c.hx - m, hz: c.hz - m }; }
   // the walls of the whole building as they are to whoever's before it: a gap where the way in is (its box is one solid block)
   _shell(c, D) {
-    if (D.E) return D.E.shell;
+    if (D.E) return D.E.shell; if (D.shop) return shellOf(D.shop);
     const out = [], T = 0.16, slab = (x0, x1, z0, z1) => { if (x1 - x0 < 0.02 || z1 - z0 < 0.02) return; const p = this._toWorld(c, (x0 + x1) / 2, (z0 + z1) / 2); out.push({ cx: p[0], cz: p[1], hx: (x1 - x0) / 2, hz: (z1 - z0) / 2, cos: c.cos, sin: c.sin, angle: c.angle, h: c.h, kind: 'interior' }); }, X = D.side[0] === 'x' ? D.wall : c.hx, Z = D.side[0] === 'z' ? D.wall : c.hz;
     for (const sd of ['x+', 'x-', 'z+', 'z-']) { const x = sd[0] === 'x', sg = sd[1] === '+' ? 1 : -1, at = sg * (sd === D.side ? D.wall : x ? c.hx : c.hz), lo = Math.min(at, at - sg * T), hi = Math.max(at, at - sg * T), half = x ? c.hz : c.hx; for (const [a, b] of sd === D.side ? [[-half, D.t - D.open.w / 2], [D.t + D.open.w / 2, half]] : [[-half, half]]) { if (x) slab(lo, hi, a, b); else slab(a, b, lo, hi); } } void X; void Z; return out;
   }
@@ -176,7 +178,7 @@ export class Interiors {
     return best < (l.m.visible ? 0.02 : 0.1);
   }
   _stand(g, D) {
-    const c = D.c, B = c.bld; Object.assign(g, { D, k: 0, of: c, skip: D.E ? D.E.skip : [c], shell: this._shell(c, D) }); this.ready = g; if (D.E) { D.E.open = true; if (D.E.front) D.E.front.door.visible = false; } if (D.E) g.title = D.E.place.name || undefined; this.game.scene.add(g.group); g.group.traverse((o) => { o.layers.enable(0); o.layers.enable(INDOOR); }); this.game.onFoot.body.group.traverse((o) => o.layers.enable(INDOOR)); this.game.scene.traverse((o) => { if (o.isLight) o.layers.enable(INDOOR); });
+    const c = D.c, B = c.bld; Object.assign(g, { D, k: 0, of: c, skip: D.E ? D.E.skip : D.shop ? D.shop.of.sol : [c], shell: this._shell(c, D) }); this.ready = g; if (D.E) { D.E.open = true; if (D.E.front) D.E.front.door.visible = false; } if (D.E) g.title = D.E.place.name || undefined; this.game.scene.add(g.group); g.group.traverse((o) => { o.layers.enable(0); o.layers.enable(INDOOR); }); this.game.onFoot.body.group.traverse((o) => o.layers.enable(INDOOR)); this.game.scene.traverse((o) => { if (o.isLight) o.layers.enable(INDOOR); });
     this._folk(g, c, B); const x = D.side[0] === 'x', w = D.open.w, a = c.angle + (x ? Math.PI / 2 : 0), i = this._toWorld(c, x ? Math.sign(D.side === 'x+' ? 1 : -1) * D.wall : D.t, x ? D.t : (D.side === 'z+' ? 1 : -1) * D.wall);
     // (the opening's own frame: x along the wall. The whole floor of the room in it, for the ground that comes up through a floor)
     const cos = Math.cos(a), sin = Math.sin(a), q = [g.c.cx - i[0], g.c.cz - i[1]], mid = [q[0] * cos - q[1] * sin, q[0] * sin + q[1] * cos]; cut({ x: i[0], y: g.floor, z: i[1], cos, sin, w, h: D.open.h, foot: [mid[0], mid[1], x ? g.c.hz : g.c.hx, x ? g.c.hx : g.c.hz] });
@@ -191,6 +193,19 @@ export class Interiors {
     }
     return out;
   }
+  // the goods of a shop across the street: all of them in two draws, what shines and what doesn't. gone: the numbers of those that have been taken (as _goods counts them)
+  *_few(wares, group, gone) {
+    const kinds = new Map(); for (const w of wares) { const k = `${w.ware}|${w.v}`; if (!kinds.has(k)) kinds.set(k, []); kinds.get(k).push(w); }
+    const M = [[], []], N = [0, 0]; let n = 0, t0 = performance.now(); for (const L of kinds.values()) { const w = liteWare(L[0].ware, L[0].v); if (performance.now() - t0 > 2) { yield; t0 = performance.now(); } for (const q of L) { if (!q.fix && GOODS[q.ware] && gone?.includes(n++)) continue; [w.matte, w.shine].forEach((g, i) => { if (g) { M[i].push([g, q]); N[i] += g.attributes.position.count; } }); } }
+    for (let i = 0; i < 2; i++) {
+      if (!N[i]) continue; const P = new Float32Array(N[i] * 3), O = new Int8Array(N[i] * 3), C = new Uint8Array(N[i] * 3); let at = 0; for (const [g, q] of M[i]) {
+        const p = g.attributes.position.array, o = g.attributes.normal.array, c = g.attributes.color.array, k = p.length, cs = Math.cos(q.rot) * q.s, sn = Math.sin(q.rot) * q.s, c1 = Math.cos(q.rot) * 127, s1 = Math.sin(q.rot) * 127;
+        for (let j = 0; j < k; j += 3) { P[at + j] = q.x + p[j] * cs + p[j + 2] * sn; P[at + j + 1] = q.y + p[j + 1] * q.s; P[at + j + 2] = q.z - p[j] * sn + p[j + 2] * cs; O[at + j] = o[j] * c1 + o[j + 2] * s1; O[at + j + 1] = o[j + 1] * 127; O[at + j + 2] = -o[j] * s1 + o[j + 2] * c1; for (let e = 0; e < 3; e++) C[at + j + e] = Math.min(255, Math.sqrt(Math.max(0, c[j + e])) * 200); }
+        at += k; if (performance.now() - t0 > 2) { yield; t0 = performance.now(); }
+      }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(O, 3, true)); g.setAttribute('color', new THREE.BufferAttribute(C, 3, true)); group.add(new THREE.Mesh(g, i ? shineMaterial(true) : matteMaterial(true)));
+    } return [];
+  }
   // one of them held up a little, as it's looked at (1), as it was (0), gone (-1)
   raise(g, k) { _gm.copy(g.m); if (k < 0) _gm.scale(_gs.setScalar(1e-5)); else if (k) { _gm.scale(_gs.setScalar(1 + 0.1 * k)); _gm.elements[13] += 0.012 * k; } for (const o of g.M) { o.setMatrixAt(g.i, _gm); o.instanceMatrix.needsUpdate = true; } }
   // what lay on something that has been taken comes down onto what's under that (a bolt of cloth off the bottom of the pile, and the ones over it stayed where they were, in the air)
@@ -201,11 +216,12 @@ export class Interiors {
   }
   _in(A) { this.active = A; this.colliders = A.colliders; if (this.game.peds) this.game.peds.indoorColliders = A.colliders; const t = A.title; if (t && this._said !== t) { this._said = t; this.game.ui?.toast?.(t, '', 1.6); } }
   _out() { this.active = null; this.colliders = []; if (this.game.peds) this.game.peds.indoorColliders = null; if (this.game.env) this.game.env.indoorLamp = 0; this.game.rm.post?.ao?.indoor?.(false); }
-  _shut() { this.making = null; const A = this.ready; if (!A) return; if (this.active === A) this._out(); this.ready = null; openTo(0); this._put(A); this._view = null; }
+  _shut() { this.making = null; const A = this.ready; if (!A) return; if (A.D?.shop && A.goods?.some((o) => o.gone)) this.street.stale(A.D.shop); if (this.active === A) this._out(); this.ready = null; openTo(0); this._put(A); this._view = null; }
   _put(A) { if (A.D?.E) { A.D.E.open = false; if (A.D.E.front) A.D.E.front.door.visible = true; } this._show([]); for (const p of A.folk || []) this.game.peds?.remove(p); this.game.scene.remove(A.group); A.group.traverse((o) => { if (o.isInstancedMesh) o.dispose(); else if (o.isMesh) o.geometry.dispose(); }); A.dispose?.(); }
 
   /** Each picture, once the camera's where it will be: what's drawn. Outside, the street, with the room through its door. Inside, the room, and the street through the door if that's in sight. */
-  view(cam) {
+  view(cam, dt = 1 / 60) {
+    this.street.update(dt, cam);
     const A = this.active || this.ready; if (!A || !A.D) { if (this._wipe?.visible) this._wipe.visible = false; return; }
     const c = A.c, dx = cam.position.x - c.cx, dz = cam.position.z - c.cz, lx = dx * c.cos - dz * c.sin, lz = dx * c.sin + dz * c.cos, inside = Math.abs(lx) < c.hx - 0.02 && Math.abs(lz) < c.hz - 0.02 && cam.position.y < A.ceil + 0.3; let how = 'street';
     if (inside) { how = 'room'; cam.updateMatrixWorld(); _m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse.copy(cam.matrixWorld).invert()); const D = A.D, w = D.open.w / 2, ux = D.side[0] === 'x' ? c.sin : c.cos, uz = D.side[0] === 'x' ? c.cos : -c.sin; let x0 = 9, x1 = -9, y0 = 9, y1 = -9, behind = 0; for (const a of [-w, w]) for (const y of [0, D.open.h]) { _v3.set(D.x + ux * a, A.floor + y, D.z + uz * a); const q = _v4.set(_v3.x, _v3.y, _v3.z, 1).applyMatrix4(_m4); if (q.w <= 0.05) { behind++; continue; } x0 = Math.min(x0, q.x / q.w); x1 = Math.max(x1, q.x / q.w); y0 = Math.min(y0, q.y / q.w); y1 = Math.max(y1, q.y / q.w); } if (behind < 4 && (behind || (x0 < 1 && x1 > -1 && y0 < 1 && y1 > -1))) how = 'both'; }
@@ -391,7 +407,8 @@ export class Interiors {
   }
 
   _build(c, door) { const it = this._steps(c, door); let q; while (!(q = it.next()).done); return q.value; }
-  *_steps(c, door) {
+  // lite: a shop as it's seen from the street ({ gone: which goods aren't there any more }): the same room, its goods made of few corners and all in one, no fans turning
+  *_steps(c, door, lite = null) {
     const B = c.bld;
     let s = B.seed || 1;
     const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
@@ -834,12 +851,12 @@ export class Interiors {
     yield* merge(glowGeos, this.glow, ['position']);
     yield* merge(screenGeos, this.screen, ['position']); yield;
     // the goods, each kind drawn in one go; a glass case's panes after them
-    const goods = yield* this._goods(wares, group, c, B.floor, rooms);
-    yield* merge(paneGeos, paneMaterial(), ['position']);
+    const goods = lite ? yield* this._few(wares, group, lite.gone) : yield* this._goods(wares, group, c, B.floor, rooms);
+    if (!lite) yield* merge(paneGeos, paneMaterial(), ['position']);
     // ceiling fans: a down-rod, a motor and three blades, turning
     const fans = [];
     for (const r of rooms) {
-      if (r.type === 'bath' || r.type === 'store' || area(r) < 6) continue;
+      if (lite || r.type === 'bath' || r.type === 'store' || area(r) < 6) continue;
       const fan = new THREE.Group();
       const parts = [];
       const rod = new THREE.CylinderGeometry(0.02, 0.02, 0.35, 6); rod.translate(0, -0.175, 0); dress(rod, 'metal'); bake(rod, hex('#e8e4dc')); parts.push(rod);

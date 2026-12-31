@@ -21,6 +21,12 @@ export function opens(m, ground = false) {
     sh.fragmentShader = (ground ? '#define HOLE_GROUND\n' : '') + F + sh.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n if (holeAt()) discard;');
   }; m.customProgramCacheKey = function () { return `${key ? key.call(this) : ''}|hole${ground ? 'G' : ''}`; }; m.needsUpdate = true; return m;
 }
+/** A shop street's walls (the two facades whose ground floor is shops): behind the painted fronts, near by, there's no wall: a shop's own room shows where its front opens. uv.y: eight storeys to the picture, the floor at 0 */
+export function shopWall(m) {
+  if (!m || m.userData.shopWall) return m; m.userData.shopWall = true; const was = m.onBeforeCompile, key = m.customProgramCacheKey; m.onBeforeCompile = function (sh, r) {
+    was?.call(this, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n if (vMapUv.y > 0.0058 && vMapUv.y < 0.0951 && dot(vViewPosition, vViewPosition) < 4600.0) discard;');
+  }; m.customProgramCacheKey = function () { return `${key ? key.call(this) : ''}|shops`; }; m.needsUpdate = true; return m;
+}
 /** Where it is. x, z, y: the foot of the doorway; angle: the building's, so that its x runs along the wall (turned a quarter where the wall runs along z); w, h: how wide and high;
  *  foot: the building's own floor in that frame: [middle along, middle in, half along, half in]. */
 export function cut({ x, y, z, cos, sin, w, h, deep = 0.75, foot }) { HOLE.uHoleO.value.set(x, y, z); HOLE.uHoleA.value.set(cos, sin, 0, 0); HOLE.uHoleB.value.set(w / 2, -0.02, h, deep); HOLE.uHoleF.value.set(...foot); }

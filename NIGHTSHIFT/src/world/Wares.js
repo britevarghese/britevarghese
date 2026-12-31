@@ -1,7 +1,7 @@
 // What the shops sell, made as the things themselves: gold on velvet, phones with their screens on, shoes one could put on. Each ware is put together
 // once out of small shapes, in its own colours, standing on y = 0 with its front to +z, and copied from then on. ware(name, v) gives
 // { matte, shine }: what takes the room's light as everything else in there does, and what shines (metal, stones, glass, screens).
-import * as THREE from 'three';
+import { LITE, SHAPES as THREE } from './LiteShapes.js';
 
 const C = (h) => new THREE.Color(h), GOLD = '#ffb528', GOLD2 = '#f0a01c', SILVER = '#dfe4ea', STEELD = '#9aa2aa';
 const rng = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
@@ -63,6 +63,8 @@ const WARES = {
 const _cache = new Map();
 /** { matte, shine } of a ware (shared: clone before moving). */
 export function ware(name, v = 0) { const k = `${name}|${v}`; let w = _cache.get(k); if (!w) _cache.set(k, w = WARES[name](v)); return w; }
+/** the same thing made of few corners, for a shop seen from the street (StreetShops.js) */
+export function liteWare(name, v = 0) { const k = `lite ${name}|${v}`; let w = _cache.get(k); if (!w) { LITE.on = true; try { _cache.set(k, w = WARES[name](v)); } finally { LITE.on = false; } } return w; }
 /** the same without its stand, to put on */
 export function bare(name, v = 0) { const k = `bare ${name}|${v}`; let w = _cache.get(k); if (!w) { BARE = true; try { _cache.set(k, w = WARES[name](v)); } finally { BARE = false; } } return w; }
 export const isBare = () => BARE;
@@ -72,8 +74,10 @@ export { Make, C, GOLD, GOLD2, SILVER, STEELD, rng, VELVET };
 
 // What metal, stones and glass look like from any side: a studio's lamps and dark corners, caught in one picture
 let _cap = null;
-export function shineMaterial() {
-  if (_cap) return _cap; const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'); g.fillStyle = '#1a1a1a'; g.fillRect(0, 0, N, N);
+let _cap2 = null, _soft2 = null;   // (the same for the shops across the street, their colours kept as roots: a byte each)
+const rooted = (m, name) => { const q = m.clone(); q.name = name; q.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n vColor.rgb = color.rgb * color.rgb * 1.6256;'); }; q.customProgramCacheKey = () => 'rooted'; return q; };
+export function shineMaterial(far = false) {
+  if (far) return (_cap2 ||= rooted(shineMaterial(), 'shineFar')); if (_cap) return _cap; const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'); g.fillStyle = '#1a1a1a'; g.fillRect(0, 0, N, N);
   const disc = (x, y, r, stops) => { const G = g.createRadialGradient(x * N, y * N, 0, x * N, y * N, r * N); for (const [o, q] of stops) G.addColorStop(o, q); g.fillStyle = G; g.fillRect(0, 0, N, N); };
   disc(0.5, 0.5, 0.52, [[0, '#d2d2d2'], [0.5, '#b0b0b0'], [0.8, '#787878'], [0.93, '#565656'], [1, '#6a6a6a']]);
   g.globalCompositeOperation = 'lighter'; g.save(); g.beginPath(); g.arc(N / 2, N / 2, N / 2, 0, 7); g.clip();
@@ -83,8 +87,8 @@ export function shineMaterial() {
 }
 // ... and what cloth, wood, food look like: light from above and in front, soft into the shade
 let _soft = null;
-export function matteMaterial() {
-  if (_soft) return _soft; const N = 128, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), I = g.createImageData(N, N);
+export function matteMaterial(far = false) {
+  if (far) return (_soft2 ||= rooted(matteMaterial(), 'matteFar')); if (_soft) return _soft; const N = 128, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), I = g.createImageData(N, N);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = (i + 0.5) / N * 2 - 1, y = 1 - (j + 0.5) / N * 2, r = Math.min(1, Math.hypot(x, y)), k = r > 0 ? Math.min(1, 1 / Math.max(r, 1)) : 1, z = Math.sqrt(Math.max(0, 1 - r * r)); const l = Math.max(0, x * k * -0.28 + y * k * 0.66 + z * 0.7), v = Math.min(1, 0.3 + 0.24 * (y * k * 0.5 + 0.5) + 0.52 * l), o = (j * N + i) * 4, q = Math.round(255 * v ** (1 / 2.2)); I.data[o] = I.data[o + 1] = I.data[o + 2] = q; I.data[o + 3] = 255; }
   g.putImageData(I, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return (_soft = new THREE.MeshMatcapMaterial({ name: 'matte', matcap: t, vertexColors: true, side: THREE.DoubleSide, fog: false }));
 }

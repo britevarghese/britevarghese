@@ -5,7 +5,7 @@
 import { worshipMaterials } from '../places/Worship.js';
 import { yardMaterial } from '../places/BusStand.js';
 import { PlaceFronts } from './Places.js';
-import { opens } from '../world/Doorway.js';
+import { opens, shopWall } from '../world/Doorway.js';
 import { shopTextures, deepFronts, bladeSigns } from './ShopSigns.js';
 import { nearTo } from '../core/Near.js';
 import * as THREE from 'three';
@@ -14,7 +14,7 @@ import { mergeFast as mergeGeometries } from '../core/MergeFast.js';   // (three
 import { CollisionWorld } from '../physics/Collision.js';
 import { KeralaTile, TILE, C, ROAD_HALF, decodeBinary, ledgeGeometry } from './KeralaTile.js';
 import * as TX from '../renderer/Textures.js';
-import { KERALA_FACADE, KERALA_SHOP, waterNormal } from '../renderer/Textures.js';
+import { KERALA_FACADE, KERALA_SHOP, waterNormal, FACADE_DEF } from '../renderer/Textures.js';
 import { keralaRoadMaterial, addSurfaceGrain, lateriteMaterial, vergeMaterial, wornPaint } from '../renderer/Materials.js';
 import { makesWay } from '../offroad/Hole.js';
 import { KeralaLaneGraph } from './KeralaLanes.js';
@@ -219,6 +219,7 @@ export class KeralaWorld {
     M.klLedge = new THREE.MeshStandardMaterial({ name: 'klLedge', color: 0xd6d0c4, roughness: 0.95, side: THREE.DoubleSide });
     if (!M.look && M.klBoards) deepFronts(M.klBoards);
     if (!M.look) for (const m of [...(M.facades || []), M.klBoards, M.klStop, M.klLedge]) opens(m);   // (where one goes in: world/Doorway.js)
+    if (!M.look && M.klBoards) for (const [i, d] of FACADE_DEF.entries()) if (d.shop) shopWall(M.facades?.[i]);
     M.klRoofFlat = new THREE.MeshStandardMaterial({ name: 'klRoofFlat', color: 0x8d8a82, roughness: 0.95 });
     M.klLineWhite = new THREE.MeshStandardMaterial({ name: 'klLineW', color: 0xc6c4ba, roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     M.klLineYellow = new THREE.MeshStandardMaterial({ name: 'klLineY', color: 0xc89a1c, roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });

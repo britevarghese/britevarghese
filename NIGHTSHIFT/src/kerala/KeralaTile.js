@@ -4159,7 +4159,7 @@ export class KeralaTile {
       const under = []; for (let i = 0; i < n; i++) if (Math.min(hs[i], hs[(i + 1) % n]) < g0 - 0.36) under.push(i);
       const nv = (n + under.length) * 4, pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = [], vt = (wallTop - g0) / (floorH * 8);
       for (let i = 0; i < n; i++) {
-        const [e1, n1] = ring[i], [e2, n2] = ring[(i + 1) % n], q = i * 4, y = under.includes(i) ? g0 : g0 - 0.4, u0 = us[i * 2], u1 = us[i * 2 + 1], up = street && !street[i] ? 1 / 8 : 0, vb = (y - g0) / (floorH * 8) + up;
+        const [e1, n1] = ring[i], [e2, n2] = ring[(i + 1) % n], q = i * 4, y = under.includes(i) ? g0 : g0 - 0.4, u0 = us[i * 2], u1 = us[i * 2 + 1], up = street && !(street[i] && bays[i] && hyp(e2 - e1, n2 - n1) > 2.2) ? 1 / 8 : 0, vb = (y - g0) / (floorH * 8) + up;
         pos.set([-e1, y, n1, -e2, y, n2, -e1, wallTop, n1, -e2, wallTop, n2], q * 3);
         uv.set([u0, vb, u1, vb, u0, vt + up, u1, vt + up], q * 2);
         idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); // outward: the x axis is mirrored
@@ -4257,7 +4257,7 @@ export class KeralaTile {
         roofsFlat.push(rg);
       }
       // collider: the footprint's oriented box (principal axes)
-      let bldBox = null;
+      let bldBox = null; const nSol = this.colliders.length, flIn = g0 + (shop ? 0.14 : 0.05);
       if (area > 12) {
         // a rectangle-ish footprint gets its oriented box; an L, a wedge or a curved terrace gets a thin solid
         // slab along each wall instead (its box would cover the yard and the road beside it)
@@ -4282,7 +4282,7 @@ export class KeralaTile {
           this.colliders.push({ cx: -(this.E0 + me), cz: this.N0 + mn, hx: 0.3, hz: L / 2 + 0.15, cos: Math.cos(ang), sin: Math.sin(ang), angle: ang, h: top, kind: 'building', minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 });
         }
       }
-      return { home, block, ring, n, base, g0, top, wallTop, H, area, house, tiled, shop, street, hs, kind, ce, cn, floorH, floors, bays, box: bldBox, place, stand, mall, bi, cols: place && this.colliders.slice(nCol) };
+      return { home, block, ring, n, base, g0, top, wallTop, H, area, house, tiled, shop, street, hs, kind, ce, cn, floorH, floors, bays, box: bldBox, place, stand, mall, bi, cols: place && this.colliders.slice(nCol), sol: shop ? this.colliders.slice(nSol) : null, fl: flIn, ceil: Math.min(flIn + 3.0, top - 0.12) };
     };
     const finish = (B) => {
       const { ring, n, g0, wallTop, kind } = B;
@@ -4419,11 +4419,13 @@ export class KeralaTile {
     if (shop) {
       let h = Math.imul(Math.round(ce * 7) ^ Math.round(cn * 13), 0x9e3779b1) >>> 0; const R = () => ((h = (Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) + 0x9e3779b9) >>> 0) / 4294967296);
       const next = (two) => (two ? (D.nb[1] = (D.nb[1] + 27) % TWO) : (D.nb[0] = (D.nb[0] + 45) % ONE));
-      const list = B.box?.bld ? (B.box.bld.shops = []) : null, real = this.sells, used = (this._sold ||= new Set());   // (what's sold where: the map's own shops)
+      const list = []; if (B.box?.bld) B.box.bld.shops = list; const real = this.sells, used = (this._sold ||= new Set());   // (what's sold where: the map's own shops)
       for (const [i, L] of edges) if (L > 2.2 && bays[i] && street[i]) { const [e1, n1] = ring[i], [e2, n2] = ring[(i + 1) % n]; for (let a = 0, k = Math.max(1, Math.round(L / 7)); a < k; a++) { const f = (a + 0.5) / k; layPorch(this, { e: e1 + (e2 - e1) * f, n: n1 + (n2 - n1) * f, ue: (e2 - e1) / L, un: (n2 - n1) / L, hw: L / k / 2, d: 1.6, y: -1e9, sw: 0, sl: 0, slope: 0, rise: 0, way: 4.5, wide: L / k / 2 }); } }   // (room to walk up to it)
       for (const [i, L] of edges) {
         if (L > 2.2 && bays[i] && street[i]) addShops(D.boards[C0], ...ring[i], ...ring[(i + 1) % n], bays[i], g0, floorH, next, R, Math.min(hs[i], hs[(i + 1) % n]) - 0.15, list, (t) => { const [e1, n1] = ring[i], [e2, n2] = ring[(i + 1) % n]; return this.heightAt(e1 + (e2 - e1) * t + (n2 - n1) / L * 0.8, n1 + (n2 - n1) * t - (e2 - e1) / L * 0.8); }, real && ((t, w) => { const [e1, n1] = ring[i], [e2, n2] = ring[(i + 1) % n]; return takeShop(real, used, e1 + (e2 - e1) * t - (n2 - n1) / L * 3, n1 + (n2 - n1) * t + (e2 - e1) / L * 3, Math.max(6.5, w * 0.7)); }));
       }
+      // (each of them a shop to look and walk into: world/StreetShops.js)
+      if (B.ceil - B.fl > 2.4) { const of = { ring, sol: B.sol || [], floor: B.fl, ceil: B.ceil, seed: (B.bi * 2654435761 ^ this.tx * 97 ^ this.tz * 31) >>> 0, all: [] }; for (const [e, q, i, wide, shut, from, count, ue, un, pw] of list) { const S = { t: this, of, e, n: q, x: -(this.E0 + e), z: this.N0 + q, nx: -un, nz: -ue, i, wide, shut: !!shut, from, count, chunk: C0, pw, key: `${Math.round(wide * 100)}:${i}:${Math.round(e * 10)}:${Math.round(q * 10)}` }; of.all.push(S); (this.shopList ||= []).push(S); } }
     }
     // shopfronts on the sides facing a road: a sloping awning per bay, a projecting sign, and the clutter out
     // front (crates of produce, plastic chairs, a scooter or two parked on the footpath)
@@ -4620,7 +4622,8 @@ export class KeralaTile {
       if (this._due()) { yield 'tile:bdetail+'; this._ys = performance.now(); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(A.p.done(), 3)); g.setAttribute('uv', new THREE.BufferAttribute(A.u.done(), 2));
       g.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(A.n.done()), 3, true));
-      const m = new THREE.Mesh(g, M.klBoards); m.name = 'boards'; m.userData.far = 220; m.userData.cc = cc(c); m.receiveShadow = true; out.push(m);
+      g.setAttribute('aOpen', new THREE.BufferAttribute(new Uint8Array(g.attributes.position.count), 1, true));
+      const m = new THREE.Mesh(g, M.klBoards); m.name = 'boards'; (this.boardsAt ||= [])[c] = m; m.userData.far = 220; m.userData.cc = cc(c); m.receiveShadow = true; out.push(m);
     }
     if (M.klAO) for (const [c, A] of D.ao.entries()) {
       if (this._due()) { yield 'tile:bdetail+'; this._ys = performance.now(); }

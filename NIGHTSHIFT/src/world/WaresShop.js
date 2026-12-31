@@ -1,10 +1,11 @@
 // More of what's sold and what's at home (see Wares.js): each standing on y = 0 with its front to +z.
-import * as THREE from 'three';
+import { LITE, SHAPES as THREE } from './LiteShapes.js';
 import { Make, addWares, isBare, C, GOLD, SILVER, STEELD, rng } from './Wares.js';
 
 const pick = (R, a) => a[Math.floor(R() * a.length) % a.length], rot = (x, y, z) => (g) => { if (x) g.rotateX(x); if (y) g.rotateY(y); if (z) g.rotateZ(z); return g; };
 // a skin over rounded sections one behind the other: [z, middle x, bottom y, top y, half width, how square (2 round)]
 export function loft(S, n = 14) {
+  if (LITE.on) n = Math.max(6, n >> 1);
   const P = [], I = []; for (const [z, x, y0, y1, w, k = 2.4] of S) for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), e = 2 / k; P.push(x + w * Math.sign(c) * Math.abs(c) ** e, (y0 + y1) / 2 + (y1 - y0) / 2 * Math.sign(s) * Math.abs(s) ** e, z); }
   for (let r = 0; r < S.length - 1; r++) for (let i = 0; i < n; i++) { const a = r * n + i, b = r * n + (i + 1) % n; I.push(a, b, a + n, b, b + n, a + n); }
   for (const [r, f] of [[0, 1], [S.length - 1, 0]]) { const [z, x, y0, y1] = S[r], m = P.length / 3; P.push(x, (y0 + y1) / 2, z); for (let i = 0; i < n; i++) { const a = r * n + i, b = r * n + (i + 1) % n; f ? I.push(m, b, a) : I.push(m, a, b); } }

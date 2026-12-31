@@ -1406,7 +1406,7 @@ export class Game {
     if (this._noDraw) { this._hudDt = (this._hudDt || 0) + dt; return; }
     { const t = performance.now(); if (this._frT) this._simMs = lerp(this._simMs ?? 20, Math.min(200, t - this._frT), 0.05); }
     if (this.world.kerala) { this.world.trees?.sort?.(VIEW); this.world.nearProps?.sort?.(VIEW); }
-    this.interiors.view(this.camera);
+    this.interiors.view(this.camera, dt);
     this.fx2.view = (this.airView ||= new AirView()).update(this, simulate ? dt : 0, mode === 'drive' || !this.onFoot.active); { const low = this.preset.post === 'off' && this.preset.textureSize > 256 && !this.rm.look; if (low || this.cones) (this.cones ||= new BeamCones(this.scene)).update(this.fx2.view.air, low); }
     this.fx2.driving = mode === 'drive' && !this.onFoot.active; this.fx2.still = !simulate; this.fx2.went = (this.fx2.went || 0) + 1;
     if (this._kinds?.left && this.state.mode === 'drive') this._firstSight();

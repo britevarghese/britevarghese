@@ -17,6 +17,8 @@ export class Loot {
     bus.on('police:busted', () => { const B = this.bag, n = B.filter((q) => q.s).length; if (n) { for (const q of B) if (q.s && q.on) this.wear.drop(q.w, q.v); this.game.save.data.bag = B.filter((q) => !q.s); this._save(); this.game.ui.toast(n > 1 ? `The police took back the ${n} things you had stolen` : 'The police took back what you had stolen', 'police', 4); } this.alarm = null; });
   }
   get bag() { return (this.game.save.data.bag ||= []); }
+  /** the numbers of the goods that are gone from a shop */
+  taken(key) { return this._shop()[key]?.n || null; }
   _shop(key) { const S = (this.game.save.data.shops ||= {}), t = Date.now(); for (const k in S) if (t - S[k].t > STOCK) delete S[k]; return key ? (S[key] ||= { t, n: [], seen: 0 }) : S; }
   _save() { this.game.save.markDirty(); }
 

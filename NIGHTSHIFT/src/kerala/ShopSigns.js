@@ -153,8 +153,9 @@ export function shopTextures(small = false) {
 // it, and what's painted there. The picture stands on the back wall and along the sides; a tiled floor, a ceiling. Shutters stay flat. (WebGL)
 export function deepFronts(m) {
   m.onBeforeCompile = (sh) => {
-    sh.vertexShader = 'varying vec3 vFr;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n{ vec3 fn = normalize(normalMatrix * objectNormal), fu = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); vFr = vec3(dot(mvPosition.xyz, cross(fu, fn)), dot(mvPosition.xyz, fu), -dot(mvPosition.xyz, fn)); }');
-    sh.fragmentShader = 'varying vec3 vFr;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
+    sh.vertexShader = 'varying vec3 vFr;\nattribute float aOpen; varying float vOpen;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vOpen = aOpen;\n{ vec3 fn = normalize(normalMatrix * objectNormal), fu = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); vFr = vec3(dot(mvPosition.xyz, cross(fu, fn)), dot(mvPosition.xyz, fu), -dot(mvPosition.xyz, fn)); }');
+    sh.fragmentShader = 'varying vec3 vFr; varying float vOpen;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
+  if (vOpen > 0.004 && vOpen >= fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;   /* (open: the shop itself is behind it) */
   vec2 fUv = vMapUv, fDx = dFdx(vMapUv), fDy = dFdy(vMapUv); float fShade = 1.0; vec4 fFlat = vec4(0.0);
   { vec2 c = vec2(vMapUv.x * 4.0, ((1.0 - vMapUv.y) * ${H}.0 - 2048.0) / ${FH}.0);
     if (c.y > 0.0 && c.y < 6.0) { vec2 ce = floor(c), q = fract(c); q.y = 1.0 - q.y;
@@ -168,7 +169,7 @@ export function deepFronts(m) {
         q = clamp(q, 0.012, 0.988); fUv = vec2((ce.x + q.x) / 4.0, 1.0 - ((ce.y + 1.0 - q.y) * ${FH}.0 + 2048.0) / ${H}.0); } } }
   vec4 sampledDiffuseColor = textureGrad(map, fUv, fDx, fDy); if (fFlat.a > 0.0) sampledDiffuseColor.rgb = fFlat.rgb; sampledDiffuseColor.rgb *= fShade; diffuseColor *= sampledDiffuseColor;`)
       .replace('#include <emissivemap_fragment>', 'vec4 emissiveColor = textureGrad(emissiveMap, fUv, fDx, fDy); if (fFlat.a > 0.0) emissiveColor.rgb = fFlat.rgb * step(0.02, dot(emissiveColor.rgb, vec3(1.0))); totalEmissiveRadiance *= emissiveColor.rgb * fShade;');
-  }; m.customProgramCacheKey = () => 'klDeepFronts'; return m;
+  }; m.customProgramCacheKey = () => 'klDeepFronts2'; return m;
 }
 
 // ---------------------------------------------------------------------------------------------------- building
@@ -193,9 +194,10 @@ export function addShops(A, e1, n1, e2, n2, bays, g0, fh, next, R, low = g0, lis
   for (let b = 0; b < bays;) {
     if (sunk(b)) { const a0 = Math.max(0, b * bw - 0.02), a1 = Math.min(L, (b + 1) * bw + 0.02); face(a0, a1, g0, y1, 0.15, paint); end(a0, g0, y1, 0.15, -1, paint); end(a1, g0, y1, 0.15, 1, paint); flat(a0, a1, y1, 0.15, 1, paint); b++; continue; }
     const two = bays - b > 1 && bw < 4.4 && !sunk(b + 1) && R() < 0.38, s = two ? 2 : 1, own = real ? real((b + s / 2) / bays, bw * s) : -1, kb = own >= 0 ? boardOf(own, two) : -1, k = kb >= 0 ? kb : next(two), uv = boardUV(k, two), trade = FRONTS.indexOf(FRONT_OF[tradeOf(two ? k + ONE : k)]), shut = R() < (kb >= 0 ? 0.05 : 0.17);
-    if (list) { const m = (b + s / 2) / bays; list.push([e1 + (e2 - e1) * m, n1 + (n2 - n1) * m, two ? k + ONE : k, s * bw, shut ? 1 : 0]); }
     const a0 = b * bw + 0.03, a1 = (b + s) * bw - 0.03, edge = [uv[0] + 0.002, uv[1] + 0.0012];
     face(a0, a1, yb, y1, 0.16, uv); end(a0, yb, y1, 0.16, -1, edge); end(a1, yb, y1, 0.16, 1, edge); flat(a0, a1, yb, 0.16, -1, edge); flat(a0, a1, y1, 0.16, 1, edge);
+    /* (from which point on its painted front lies, how many points, and its wall's way: where the shop itself shows instead, world/StreetShops.js) */
+    if (list) { const m = (b + s / 2) / bays; list.push([e1 + (e2 - e1) * m, n1 + (n2 - n1) * m, two ? k + ONE : k, s * bw, shut ? 1 : 0, A.p.n / 3, s * 6, (e2 - e1) / L, (n2 - n1) / L, pw]); }
     for (let q = 0; q < s; q++) face((b + q) * bw + pw, (b + q + 1) * bw - pw, g0 + hs, yb + 0.02, 0.03, frontUV(shut || (two && q && R() < 0.12) ? FRONTS.length - 1 - Math.floor(R() * 2) : trade));
     b += s;
   }
