@@ -560,6 +560,17 @@ back, so the truck holds the line its tyres can hold instead of spinning round. 
 and tablets, on-screen controls appear: steering on the left, pedals on the right, buttons for the winch, recovery,
 range, locks, camera, map and menu (play in landscape).
 
+### The radio
+
+`.` goes to the next station and `,` to the one before (past the last it is off); its list and its volume are in the pause menu. Five stations: Night Coast FM (synthesizers), Dust and Strings (guitars, brushes,
+a double bass), Monsoon Radio (flute, drone, hand drums), Redline (fast drums, heavy bass) and Slow Water (electric piano).
+
+- **No recording is in it.** Each song is made up by rule (`src/game/Radio.js`): a key, a round of chords for the verse and one for the chorus, a tune of eight bars that asks and answers, a bass, drums, a
+  form, a name. The n-th song of a station is always the same one, and which is on goes by the clock: friends who drive together hear the same thing at the same moment.
+- **The instruments are worked out in numbers** (`src/audio/instruments.js`), away from the page (`radioWorker.js`: about a second for a station): plucked strings, a bent sine for the electric piano, saws
+  through a closing filter, tuned skins. `test/radio.test.mjs` measures that they are in tune.
+- **It comes from the car** (`src/audio/Radio.js`): clear in the cab, through the glass outside; a cruising car is about as loud as it, a hard pull goes over it. It costs under 0.1 ms a frame.
+
 ## Damage
 
 Trucks can break the way real ones do (physics/Damage.js). How much is the **Damage** setting (Esc menu):
@@ -1293,6 +1304,16 @@ Every part changes the physics, the way it does on a real truck:
 - **Armour:** skid plates let the belly slide over rock, rock sliders protect the sills.
 - **Light bar and roof rack:** much more light at night; the loaded rack puts 75 kg up high, and you will feel it on a
   side slope.
+
+### Paint and stickers
+
+The garage's second page (`src/ui/StickerPage.js`): sixteen paints, twelve designs in two colours (stripes, a side band, blades, two-tone, rally bars, a chequered tail, a sunrise, a map's height lines,
+camouflage, mountains), a number worn on a disc, plain or on a plate, and up to sixteen letters of your own along the sills. Free, kept for each car, on at once, and seen by friends in the room.
+
+- **A look is a short code** (`src/game/Stickers.js`): `5-f2f0ea-c9382b-1-27-NIGHT OWLS`. The room passes on nothing that isn't one (`server/rooms.js`).
+- **It is drawn in the car's own metres** (`src/render/Stickers.js`) on one sheet: the left side, the right side, the car from above. Where the door begins and ends is measured on the car itself, with whatever
+  stands in front of the paint (a strip, a step, a handle) counted out, so that a number sits on the door and the words clear of the trim.
+- **The paint's own shader lays it on**, under the dust and the mud, and as vinyl: it doesn't shine like the metal flake round it.
 
 ## The weather
 

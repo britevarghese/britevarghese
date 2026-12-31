@@ -50,6 +50,7 @@ import { LoadBar } from './ui/LoadBar.js';
 import { keepSaves } from './core/Saves.js';
 import { idle, setPlaying } from './core/Idle.js';
 import { PAINTS, PAINT_NAMES, cleanLook } from './game/Stickers.js';
+import { STATIONS } from './game/Radio.js';
 import { startLevel, ownLevel, rememberLevel, cardAdvice, afterReset, levelName } from './game/Quality.js';
 
 const $ = (id) => document.getElementById(id);
@@ -264,6 +265,8 @@ const TIPS = [
   'M opens the map. Press T there to travel to any camp you have seen.',
   'Winter tyres, studs, snow chains and sand tyres are in the garage, under Suspension and tyres.',
   'O sounds the horn. In the rainforest, somebody may answer.',
+  'The car has a radio: the . key goes through its five stations, and past the last it is off. Friends hear the same song at the same moment.',
+  'Stripes, a number and your own words for the car are in the garage, under Paint and stickers.',
 ];
 // (the loading screen's number and bar: ui/LoadBar.js)
 let loadBar = null;
@@ -277,7 +280,7 @@ const VIEW_STAGES = { lay: 'Laying the rocks and the rivers', build: 'Putting up
 
 // ---------------------------------------------------------------- start
 async function start() {
-  const audio = new Audio();
+  const audio = new Audio(); audio.setRadio(settings.radio, settings.radioVol);
   let net = null, welcome = null, mapId = settings.map, again = null;
   for (;;) {
     const choice = await lobby(again);
@@ -423,6 +426,7 @@ async function start() {
     truckId: settings.truck, build: settings.builds[settings.truck] || '', paint: settings.paint, driver: settings.driver, name: settings.name, mapName: M.name, dealerName: M.dealer,
   });
   game.onLooks = save;
+  audio.radioClock = () => (net?.connected ? net.time : Date.now()) / 1000; audio.onSong = (st, song) => hud.hint(`\u266a ${st.name}: ${song.title}`, 3);
   game.onBuild = (id, code) => { settings.truck = id; settings.builds[id] = code; save(); };
   game.onAutoQuality = (level, stuck) => { rememberLevel(settings, level, stuck); save(); game.onQualityShown?.(); };
   $('m-dmg').onclick = () => game.fitSpare();          // (a tap on phones)
@@ -661,6 +665,9 @@ function wireMenus(game, net) {
   $('opt-ghost').onchange = () => { s.ghost = $('opt-ghost').checked; save(); };
   $('opt-lens').checked = s.lensMud !== false;
   $('opt-lens').onchange = () => { s.lensMud = $('opt-lens').checked; save(); };
+  // the radio: its stations, how loud
+  { const R = $('opt-radio'), V = $('opt-radio-vol'), N = $('opt-radio-n'); R.innerHTML = `<option value="">Off</option>${STATIONS.map((q) => `<option value="${q.id}">${q.name} ${q.at}</option>`).join('')}`; const show = () => { R.value = s.radio || ''; V.value = s.radioVol ?? 0.6; N.textContent = `${Math.round(V.value * 100)}%`; }; show(); game.onRadio = show;
+    R.onchange = () => { s.radio = R.value; game.audio.setRadio(s.radio); save(); }; V.oninput = () => { s.radioVol = Number(V.value); game.audio.setRadio(undefined, s.radioVol); show(); save(); }; }
   $('opt-rumble').checked = s.rumble;
   $('opt-rumble').onchange = () => { s.rumble = $('opt-rumble').checked; save(); };
   // a steering wheel's gear paddles (the browser shows a wheel once a button on it is pressed): click, pull the paddle

@@ -6,14 +6,14 @@
 // H lights, M map, P tyre pressure, U garage, T call friends for a tow, Y fit the spare, K recovery boards, J events,
 // Enter chat, Esc pause,
 // F1 help, F2 photo mode, F4 replay, V voice chat (join; mute; or hold to talk), N the modes and races,
-// I the logbook.
+// I the logbook, . and , the radio's stations.
 
 const KEY_ACTIONS = {
   KeyL: 'range', Digit4: '4wd', Numpad4: '4wd', KeyX: 'locks', KeyB: 'sway', KeyG: 'gearMode',
   ShiftLeft: 'shiftUp', ShiftRight: 'shiftUp', ControlLeft: 'shiftDown', ControlRight: 'shiftDown',
   KeyF: 'hook', KeyR: 'recover', Backspace: 'respawn', KeyC: 'camera', KeyH: 'lights', KeyM: 'map',
   Enter: 'chat', Escape: 'pause', F1: 'help', Slash: 'help', KeyP: 'air', KeyU: 'garage', KeyT: 'tow', KeyY: 'spare', KeyK: 'boards', KeyJ: 'event',
-  KeyV: 'voice', KeyN: 'modes', KeyI: 'logbook', F2: 'photo', F3: 'perf', F4: 'replay',
+  Period: 'radio', Comma: 'radioBack', KeyV: 'voice', KeyN: 'modes', KeyI: 'logbook', F2: 'photo', F3: 'perf', F4: 'replay',
 };
 const WHEEL_RX = /wheel|racing|driving force|\bG2[5-9]\b|\bG9[0-9]{2}\b|DFGT|momo|thrustmaster|\bT1[5-9]0\b|\bT2[0-9]{2}\b|\bT3[0-9]{2}\b|\bTMX\b|T-GT|fanatec|\bCSL\b|clubsport|podium|moza|simucube|simagic|\bPXN\b|cammus|nitho|steering/i;
 

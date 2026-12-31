@@ -820,6 +820,9 @@ export class Game {
   /** A car's number plate here (null in a world without its own): the same to everyone who sees it. */
   plateFor(who, truckId) { return plateOf(`${who || 'Driver'} ${truckId}`, this.world.map.id); }
 
+  /** The radio a station on (1) or back (-1), said, and kept (onLooks: main.js save). */
+  turnRadio(by) { const R = this.audio.radio; if (!R || !this.settings.sound) { this.hud.hint('The radio needs the sound on (Esc, World and gameplay)', 2.5); return; } const s = R.step(by); this.audio.radioId = this.settings.radio = R.id; this.onLooks?.(); this.hud.hint(s ? `Radio: ${s.name} ${s.at}. ${s.about}` : 'Radio off', 2.5); this.onRadio?.(); }
+
   /** What our car wears over its paint (game/Stickers.js: kept for each car). */
   get look() { return cleanLook(this.settings.looks?.[this.truckId]); }
   /** It on (its sheet finer on the levels that have the room for it). */
@@ -1203,6 +1206,7 @@ export class Game {
     if (I.consume('photo') && this.photo.enter()) { I.pressed.clear(); return; }
     if (I.consume('replay')) { if (this.replay.enter()) { I.pressed.clear(); return; } if (this.film.length <= 4) this.hud.hint('Nothing to replay yet: drive a little first', 2.5); }
     if (I.consume('camera')) this.hud.hint(`Camera: ${this.cam.next()}`, 1.2);
+    if (I.consume('radio')) this.turnRadio(1); if (I.consume('radioBack')) this.turnRadio(-1);
     if (I.consume('lights')) { this.lightsOn = !this.lightsOn; this.hud.hint(this.lightsOn ? 'Headlights on' : 'Headlights off', 1.2); }
     if (I.consume('range')) {
       if (!(d.t.low > 1)) this.hud.hint(d.electric ? 'No low range: the motors crawl as slowly as you like' : 'No low range on this transfer case');

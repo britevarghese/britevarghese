@@ -6,6 +6,7 @@
 // AudioWorklet (or a bank) the engine falls back to recorded loops crossfaded by rpm and throttle.
 
 import { Contacts } from './Contacts.js';
+import { Radio } from './Radio.js';
 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 
@@ -358,7 +359,12 @@ export class Audio {
     this.forest = noiseVoice(ctx, this.pink, this.master, 'highpass', 2500, 0.3);
     this.forest.g.gain.value = 0.012;
     this.birdT = 3;
+    // the car's radio (Radio.js), on the station it was left on
+    this.radio = new Radio(ctx, this.master, { white: this.white, clock: () => this.radioClock?.() ?? Date.now() / 1000, told: (s, song) => this.onSong?.(s, song) }); this.setRadio();
   }
+
+  /** The radio's station ('' off) and how loud (0 to 1): kept until there is sound to play it with. */
+  setRadio(id = this.radioId, level = this.radioLevel) { this.radioId = id || ''; this.radioLevel = level ?? 0.6; const R = this.radio; if (!R) return; R.level = this.radioLevel; if (R.id !== this.radioId) R.tune(this.radioId); }
 
   /** The master volume: nothing with the sound off, or while there is any reason to be quiet. */
   get volume() { return this.enabled && !this.mutes.size ? 0.9 : 0; }
@@ -373,7 +379,7 @@ export class Audio {
 
   /** Our own truck's sounds let die away (the replay: there it is heard as the others are, from where it is: ui/Replay.js). */
   ownQuiet() {
-    if (!this.ctx) return; const t = this.ctx.currentTime, off = (g) => { if (g) glide(g, 0, t, 0.08); };
+    if (!this.ctx) return; if (this.radio) { this.radio.hushed = true; this.radio.update(); } const t = this.ctx.currentTime, off = (g) => { if (g) glide(g, 0, t, 0.08); };
     if (this.engine) this.driveVoice(this.engine, this.engineSpec || { engine: { idleRpm: 800, redline: 6000 } }, 0, 0, 0);
     for (const k of ['starterGain', 'pinionGain', 'turboGain', 'whineGain', 'humGain', 'winchGain']) off(this[k]?.gain);
     for (const k of ['turboAir', 'air', 'swish', 'roll', 'crunch', 'slip', 'squelch', 'water', 'wind', 'drum', 'rattle']) off(this[k]?.g?.gain);
@@ -676,6 +682,7 @@ export class Audio {
   update(dt, v, camera, remotes = []) {
     if (!this.ctx || this.ctx.state !== 'running') return;
     const t = this.ctx.currentTime;
+    if (this.radio) { this.radio.cab = this.cab; this.radio.hushed = false; this.radio.update(); }
     // listener
     const L = this.ctx.listener, p = camera.position;
     const fx = -camera.matrixWorld.elements[8], fy = -camera.matrixWorld.elements[9], fz = -camera.matrixWorld.elements[10];
