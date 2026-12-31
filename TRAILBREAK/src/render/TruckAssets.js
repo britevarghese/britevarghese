@@ -258,6 +258,22 @@ function cutInnerSkin(g, C) {
   return g;
 }
 
+/** How high the body's paint is over (x, z), its bonnet, wings and scuttle: (x, z) -> m, Infinity where there is none. geos: its geometries; I: the cabin's layout. Either side's as one, the lower. */
+export function lidOf(geos, I) {
+  const S = 0.03, z0 = I.belt && I.cowl ? I.cowl[1] - 0.6 : 0, NX = 40, NZ = 50, H = [new Float32Array(NX * NZ).fill(-9), new Float32Array(NX * NZ).fill(-9)];
+  for (const g of geos) {
+    const P = g.attributes.position.array, X = g.index?.array, n = X ? X.length : g.attributes.position.count;
+    for (let t = 0; t < n; t += 3) {
+      const a = (X ? X[t] : t) * 3, b = (X ? X[t + 1] : t + 1) * 3, c = (X ? X[t + 2] : t + 2) * 3, za = (P[a + 2] - z0) / S, zb = (P[b + 2] - z0) / S, zc = (P[c + 2] - z0) / S; if (Math.max(za, zb, zc) < 0 || Math.min(za, zb, zc) > NZ - 1) continue;
+      const side = P[a] + P[b] + P[c] < 0 ? 1 : 0, m = side ? -1 / S : 1 / S, xa = P[a] * m, xb = P[b] * m, xc = P[c] * m, D = (xb - xa) * (zc - za) - (xc - xa) * (zb - za); if (Math.abs(D) < 1e-7) continue;
+      for (let k = Math.max(0, Math.ceil(Math.min(za, zb, zc))); k <= Math.min(NZ - 1, Math.max(za, zb, zc)); k++) for (let i = Math.max(0, Math.ceil(Math.min(xa, xb, xc))); i <= Math.min(NX - 1, Math.max(xa, xb, xc)); i++) {
+        const u = ((i - xa) * (zc - za) - (xc - xa) * (k - za)) / D, v = ((xb - xa) * (k - za) - (i - xa) * (zb - za)) / D; if (u < -1e-4 || v < -1e-4 || u + v > 1.0001) continue; const y = P[a + 1] + (P[b + 1] - P[a + 1]) * u + (P[c + 1] - P[a + 1]) * v, q = k * NX + i; if (y > H[side][q]) H[side][q] = y;
+      }
+    }
+  }
+  return (x, z) => { const i = Math.round(Math.abs(x) / S), k = Math.round((z - z0) / S); let y = Infinity; for (let dk = -1; dk <= 1; dk++) for (let di = -1; di <= 1; di++) { const p = i + di, q = k + dk; if (p < 0 || q < 0 || p >= NX || q >= NZ) continue; for (const h of H) if (h[q * NX + p] > -9) y = Math.min(y, h[q * NX + p]); } return y; };
+}
+
 /**
  * How far out the doors' skins are, below the windows along the cabin (I: layout.interior): the body paint facing out
  * there, the innermost tenth of it by area (an arch's flare or a handle stands out further than the door itself).
@@ -381,6 +397,8 @@ function build(id, gltf, layout) {
   });
   // (where the doors' skins are, for the cockpit built in: its door cards stand inside them)
   if (cockpit?.belt && cockpit.sideZ) cockpit.skinX = doorSkin([...(own.get('paint') || []), ...(own.get('paint|both') || [])], cockpit);
+  // (and how high the body stands over what is under it, ahead of the dash: that cabin's skin ends under the bonnet)
+  if (cockpit?.belt) cockpit.lid = lidOf([...(own.get('paint') || []), ...(own.get('paint|both') || [])], cockpit);
   for (const [key, list] of own) {
     const [name, both] = key.split('|'), role = name.replace('~', '');
     parts.push({ role, clear: name !== role, geometry: list.length > 1 ? mergeGeometries(list) : list[0], material: null, doubleSided: !!both });

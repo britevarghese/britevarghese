@@ -96,6 +96,10 @@ function layOut(I, S, eye, roofAt, spec) {
   const zR = I.dashZ ?? Math.min(zC - 0.1, S.z + 0.17), yTop = Math.min(yC + 0.012, S.y + (I.rise ?? D.rise ?? 0.08)), yFace = Math.max(floor + 0.33, yTop - (I.deep ?? D.deep ?? 0.27)), zFire = Math.max(zR + 0.42, Math.min(zC + 0.3, zR + 0.62));
   const T = new TrimList((x, y, z) => (0.3 + 0.7 * smooth(floor + 0.02, yB + 0.04, y)) * (z > zR + 0.015 && y < yTop - 0.05 ? 0.45 : 1) * (z < hip - 0.7 ? 0.8 : 1));
 
+  // (how high the car's own bonnet, wings and scuttle are over a place, render/TruckAssets.js: nothing of the cabin stands out through them. The dash's front corners did,
+  // as wide as the cabin where the windscreen's foot is narrower: two black slabs on a sports car's bonnet)
+  const lid = I.lid || (() => Infinity), under = (x, y, z) => Math.min(y, Math.max(floor + 0.05, lid(x, z) - 0.018));
+
   // ---- the dash: moulded across the car; over the instruments it rises in a brow, at the middle it stands out to the
   // stack (turned to the driver in a car that wraps round him), at its ends it runs back into the doors
   const brow = (x) => Math.exp(-(((x - dx) / 0.185) ** 4)) * (D.brow ?? 0.03), wrap = (x) => { const k = x * side; return D.wrap ? -D.wrap * smooth(0.17, -0.12, k) * smooth(-0.32, -0.13, k) : 0; };
@@ -106,7 +110,7 @@ function layOut(I, S, eye, roofAt, spec) {
       [zR + 0.012 + out, yTop - 0.1], [zR + 0.016 + out, yTop - 0.15], [zR + 0.03 + out, yFace], [zR + 0.1 + out * 0.5, yFace - 0.06], [zR + 0.28, yFace - 0.075]]);
     cols.set(key, f); return f;
   };
-  const dash = (u, v) => { const x = -xIn + 2 * xIn * u, [z, y] = col(x)(v); return [x, y, z]; }, faceZ = (x, y) => { const f = col(x); let lo = 0.36, hi = 0.8; for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (f(m)[1] > y) lo = m; else hi = m; } return f((lo + hi) / 2)[0]; };
+  const dash = (u, v) => { const x = -xIn + 2 * xIn * u, [z, y] = col(x)(v); return [x, z > zR - 0.05 ? under(x, y, z) : y, z]; }, faceZ = (x, y) => { const f = col(x); let lo = 0.36, hi = 0.8; for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (f(m)[1] > y) lo = m; else hi = m; } return f((lo + hi) / 2)[0]; };
   const b0 = D.band ? 0.445 : 0.5, b1 = D.band ? (D.bandTo ?? 0.585) : 0.5;
   T.push(D.top, skin(dash, 84, 18, [0, 1], [0, b0])); if (D.band) T.push(D.band, skin(dash, 84, 6, [0, 1], [b0, b1])); T.push(D.low, skin(dash, 84, 16, [0, 1], [b1, 1]));
   if (D.stitch) { const pts = []; for (let i = 0; i <= 90; i++) pts.push({ p: dash(0.03 + 0.94 * i / 90, b0 - 0.055), n: [0, 0.7, -0.7] }); T.stitch(look(D.stitch, 'cloth'), pts); }
@@ -200,11 +204,11 @@ function layOut(I, S, eye, roofAt, spec) {
   const xF = I.fireX ?? xIn - (I.hollow ? 0.2 : 0.13), wideAt = (z) => xIn + (xF - xIn) * clamp((z - zR) / (zFire - zR), 0, 1);
   const zBack = I.rear != null ? I.rear - 0.42 : I.sideZ[0] - 0.08, carpet = L.carpet;
   // (under a sports car's back seat the floor steps up over the back axle, which swings where it was)
-  const zPan = low && I.rear != null ? I.rear + 0.27 : -9, pan = Math.max(eye[1] - 0.8, floor + 0.12) - 0.045, under = (dy) => skin((u, v) => { const z = zFire - 0.17 + (zBack - zFire + 0.17) * v; return [wideAt(z) * (2 * u - 1), (z < zPan ? pan : floor + 0.01) - dy, z]; }, 20, 24);
-  T.push(carpet, under(0)); T.push(BLACK, under(0.012));                                  // (and from under the car, its painted steel)
+  const zPan = low && I.rear != null ? I.rear + 0.27 : -9, pan = Math.max(eye[1] - 0.8, floor + 0.12) - 0.045, belly = (dy) => skin((u, v) => { const z = zFire - 0.17 + (zBack - zFire + 0.17) * v; return [wideAt(z) * (2 * u - 1), (z < zPan ? pan : floor + 0.01) - dy, z]; }, 20, 24);
+  T.push(carpet, belly(0)); T.push(BLACK, belly(0.012));                                  // (and from under the car, its painted steel)
   T.push(carpet, skin((u, v) => { const z = zFire - 0.17 + 0.17 * v ** 0.7; return [wideAt(z) * (2 * u - 1), floor + 0.01 + 0.27 * v, z]; }, 20, 6));
   T.push(RUBBER, skin((u, v) => [xF * (2 * u - 1), floor + 0.27 + (yFace - floor - 0.24) * v, zFire - 0.002], 4, 4));
-  for (const s of [1, -1]) T.push(L.low, skin((u, v) => { const z = zFire + (zR + 0.01 - zFire) * u, up = yFace + 0.03 + (yTop - 0.06 - yFace) * smooth(0.45, 1, u); return [s * (wideAt(z) - 0.004), floor + (up - floor) * v, z]; }, 10, 6));
+  for (const s of [1, -1]) T.push(L.low, skin((u, v) => { const z = zFire + (zR + 0.01 - zFire) * u, up = yFace + 0.03 + (yTop - 0.06 - yFace) * smooth(0.45, 1, u); return [s * (wideAt(z) - 0.004), floor + (under(wideAt(z), up, z) - floor) * v, z]; }, 10, 6));
   for (const s of [dx, -dx]) T.add(L.mat || RUBBER, rbox(0.38, 0.006, 0.42, 0.003), [s, floor + 0.016, zFire - 0.42]);
   const pz = zFire - 0.115, pedal = (x, w, h, y0) => { T.add(L.metal.k === 'brushed' || L.metal.m ? L.metal : RUBBER, rbox(w, h, 0.008, 0.003), [x, y0, pz], [0.75, 0, 0]); for (let i = -1; i <= 1; i++) T.add(RUBBER, rbox(w * 0.86, 0.006, 0.006, 0.002), [x, y0 + i * h * 0.24, pz - 0.005 + i * h * 0.17], [0.75, 0, 0]); T.tube(BLACK, [x, y0 + 0.02, pz + 0.02], [x, y0 + 0.17, pz + 0.06], 0.006, 8); };
   pedal(dx - 0.105, 0.052, 0.115, floor + 0.12); pedal(dx - 0.005, 0.075, 0.058, floor + 0.145); if (L.lever === 'manual') pedal(dx + 0.09, 0.06, 0.058, floor + 0.145); T.add(RUBBER, rbox(0.07, 0.17, 0.012, 0.004), [Math.min(dx + 0.175, xF - 0.02), floor + 0.11, zFire - 0.1], [0.75, 0, 0]);
@@ -232,7 +236,7 @@ function layOut(I, S, eye, roofAt, spec) {
   // (its front corners from outside, where a wheel arch is open to them: painted steel. The door's panel and the one beside the pedals are each a single sheet, and a light
   // cabin's stood in the arch as a beige square)
   // (u: from behind the bulkhead, a hand in from the side, round its corner and back along the car)
-  for (const s of [1, -1]) T.push(look('#08080a', 'plastic', 0.95), skin((u, v) => { const w = Math.max(0, (u - 0.12) / 0.88), z = zFire + 0.03 + (zR - 0.31 - zFire) * w, x = Math.min(Math.max(wideAt(z), z < zD1 + 0.02 ? xD : 0) + 0.04, (I.doorX ?? 9) - 0.012, (I.skinX ?? 9) - 0.012) - Math.max(0, 1 - u / 0.12) * 0.12, top = z > zR ? Math.max(yB, yTop - 0.06) : yB - 0.01; return [s * x, floor + (top - floor) * v, z]; }, 50, 4));
+  for (const s of [1, -1]) T.push(look('#08080a', 'plastic', 0.95), skin((u, v) => { const w = Math.max(0, (u - 0.12) / 0.88), z = zFire + 0.03 + (zR - 0.31 - zFire) * w, x = Math.min(Math.max(wideAt(z), z < zD1 + 0.02 ? xD : 0) + 0.04, (I.doorX ?? 9) - 0.012, (I.skinX ?? 9) - 0.012) - Math.max(0, 1 - u / 0.12) * 0.12, top = z > zR - 0.1 ? under(x, z > zR ? Math.max(yB, yTop - 0.06) : yB - 0.01, z) : yB - 0.01; return [s * x, floor + (top - floor) * v, z]; }, 50, 4));
 
   // ---- the seats: a cushion and a back, their bolsters, seams, headrests; the belts beside them
   // (a man's eyes are 75 cm over the cushion he sits on: lower than that under the roof, he sat in it to his waist)

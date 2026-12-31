@@ -1723,6 +1723,7 @@ Everything that makes off-roading off-roading is simulated, not faked:
      off other cars, it is puffs (render/Effects.js `tyreSmoke`), on every level.
   7. *Camera* (render/Focus.js, Ultra and up): from outside, the car is seen through a film camera's lens: 24 mm film, f/1.4, a sixtieth of a second, focused on the car. What is far
      behind it goes soft by the lens's own arithmetic. Off with **Camera focus** in the settings; never from the driver's seat.
+     The wheels smear round their own axles as far as they turn in that time (render/Post.js `wheels`, Medium and up): at speed the spokes run into a disc instead of standing still.
 - <a id="maximum-graphics"></a>**Maximum graphics** (`max`), above Ultra, for strong graphics cards: about twice Ultra's work, and none of it on any other level.
   - *Light that comes back off things* (render/Bounce.js): round each point the horizon is followed out to 4 m in what the picture shows. What stands over
     it shuts out that much of the sky, and sends the light it shows itself: red earth glows under a car's sills and on the shaded side of a stone.

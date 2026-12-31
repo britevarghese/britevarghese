@@ -523,7 +523,7 @@ export class Renderer {
     this.skyLight(now);
     this.sky.follow(this.camera);
     if (this.postOn && atLeast(this.quality, 'ultra')) this.tellLight();
-    if (this.postOn) this.post.render(this.scene, this.camera, this.frameDt ?? 1 / 60, this.subject?.root);
+    if (this.postOn) this.post.render(this.scene, this.camera, this.frameDt ?? 1 / 60, this.subject?.root, this.subject, !!this.frozen);
     else { dropPicture(); this.renderer.render(this.scene, this.camera); }
     // mud on the camera's glass, over it all (render/Lens.js: the game says when there is any to see)
     if (this.lensOn && this.lens && !this.frozen) this.lens.draw(this.renderer, this.dayOn ||= new THREE.Color());

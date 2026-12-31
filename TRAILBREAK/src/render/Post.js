@@ -49,6 +49,10 @@ uniform vec3 uDepth;       // what the depth buffer's numbers mean (render/Depth
 ${DEPTH_GLSL}
 uniform float uAspect;
 uniform float uMax;        // the longest streak (a share of the screen's height)
+uniform vec4 uWheel[4];    // our car's wheels as the camera sees them: each one's middle (m), and how far out it reaches
+uniform vec4 uAxle[4];     // ... which way its axle lies, and how far it turns while the shutter is open (rad)
+uniform float uTread;      // half their width, and a little
+uniform vec2 uInvP;
 varying vec2 vUv;
 ${IGN}
 float viewZ(vec2 uv) { return depthAt(texture2D(tDepth, uv).r, uDepth); }
@@ -62,6 +66,21 @@ void main() {
   vec4 c0 = texture2D(tColor, vUv);
   float z = viewZ(vUv);
   float keep = spared(vUv, z);
+  // our car's wheels: the car stands still to the camera that follows it, and they turn. Each point of one is the mean of all that come past it on its own circle
+  if (uTread > 0.0 && keep > 0.5) {
+    vec3 P = vec3((vUv * 2.0 - 1.0) * uInvP * z, -z);
+    for (int k = 0; k < 4; k++) {
+      vec3 ax = uAxle[k].xyz, d = P - uWheel[k].xyz; float a = dot(d, ax), turn = uAxle[k].w, R = uWheel[k].w; vec3 out_ = d - ax * a;
+      if (abs(turn) < 0.02 || abs(a) > uTread || dot(out_, out_) > R * R * 1.04) continue;
+      vec3 on = cross(ax, out_), sum = c0.rgb; float n = 1.0, j = ign(gl_FragCoord.xy) - 0.5;
+      for (int i = 0; i < 20; i++) {
+        float t = ((float(i) + 0.5 + j) / 20.0 - 0.5) * turn; vec3 q = uWheel[k].xyz + ax * a + out_ * cos(t) + on * sin(t); vec2 uv = q.xy / (-q.z * uInvP) * 0.5 + 0.5;
+        // (not the wing or the smoke's edge that stands before it there)
+        float ws = step(1e-6, texture2D(tMask, uv).r) * step(abs(viewZ(uv) + q.z), 0.17); sum += texture2D(tColor, uv).rgb * ws; n += ws;
+      }
+      gl_FragColor = vec4(sum / n, 1.0); return;
+    }
+  }
   // a still world seen from a moving camera: a point at distance z slides (ndc) by (p F - L) / z as the camera moves
   // F forward and L across, plus the turn's slide
   vec2 v = (((vUv * 2.0 - 1.0) * uFwd - uLat) / (2.0 * max(z, 0.3)) + uPan) * (1.0 - keep);
@@ -343,6 +362,7 @@ export class Post {
       tColor: { value: this.sceneRT.texture }, tDepth: { value: this.depth }, uFwd: { value: 0 }, uLat: { value: new THREE.Vector2() },
       uPan: { value: new THREE.Vector2() }, tMask: { value: this.maskRT.texture }, uNear: { value: 0 },
       uDepth: { value: new THREE.Vector3(1, 0, 0) }, uAspect: { value: 1 }, uMax: { value: 0.045 },
+      uWheel: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uAxle: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uTread: { value: 0 }, uInvP: { value: new THREE.Vector2() },
     }, { SAMPLES: 12 });
     this.down = quad(DOWN, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uFirst: { value: 0 }, uKnee: { value: new THREE.Vector2(1.3, 0.6) } });
     this.up = quad(UP, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uWeight: { value: 0.6 } },
@@ -481,14 +501,27 @@ export class Post {
     return Math.abs(u.uFwd.value) + Math.abs(u.uLat.value.x) + Math.abs(u.uLat.value.y) > 0.004 || pan.lengthSq() > 0;
   }
 
-  render(scene, camera, dt, subject) {
+  /** How far each of our car's wheels turns while the shutter is open (model: render/TruckModel.js). still: the moment is held (photo mode), and they are as they were. */
+  wheels(camera, dt, model, still) {
+    const u = this.blur.material.uniforms, P = camera.projectionMatrix.elements, W = (this.turned ||= { model: null, at: [0, 0, 0, 0], by: [0, 0, 0, 0] }); u.uInvP.value.set(1 / P[0], 1 / P[5]); u.uTread.value = 0; if (!model?.axles || !model.spec?.tyre) return false;
+    const fresh = W.model !== model || this.wasCut; W.model = model; let most = 0;
+    for (let i = 0; i < 4; i++) {
+      const o = model.axles[i >> 1]?.wheels[i & 1]?.spin; if (!o) return false; const now = o.rotation.x, by = now - W.at[i]; W.at[i] = now;
+      // (past a fifth of a turn five spokes are one disc already)
+      if (!still) W.by[i] = fresh || !(dt > 0) || Math.abs(by) > 12 ? 0 : Math.max(-1.3, Math.min(1.3, by * Math.min(2, this.shutter / dt)));
+      _m.multiplyMatrices(camera.matrixWorldInverse, o.matrixWorld); const e = _m.elements, l = Math.hypot(e[0], e[1], e[2]) || 1; u.uWheel.value[i].set(e[12], e[13], e[14], model.spec.tyre.radius); u.uAxle.value[i].set(e[0] / l, e[1] / l, e[2] / l, W.by[i]); most = Math.max(most, Math.abs(W.by[i]));
+    }
+    if (most < 0.02) return false; u.uTread.value = model.spec.tyre.width / 2 + 0.015; return true;
+  }
+
+  render(scene, camera, dt, subject, model = null, still = false) {
     const gl = this.gl;
     gl.getDrawingBufferSize(_size);
     this.setSize(_size.x, _size.y);
     // (the counts cover the whole frame: the scene and the passes after it)
     gl.info.autoReset = false;
     gl.info.reset();
-    const moving = this.motion(camera, dt, subject);
+    let moving = this.motion(camera, dt, subject); moving = (subject ? this.wheels(camera, dt, model, still) : false) || moving;
     const u = this.blur.material.uniforms;
     depthTerms(gl, camera, u.uDepth.value);
     u.uAspect.value = this.size.x / this.size.y;
