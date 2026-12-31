@@ -1728,6 +1728,23 @@ Asked for: the physics and the nature of an off-road game (Over the Hill was nam
 - [ ] On slopes of 60 % a 4x4 rolls over and slides a long way, as it would. There's no warning of it but the look of the hill.
 - [ ] On the WebGPU renderer (not the default) the country is as it was: its ground is drawn by WebGL's shaders.
 
+## 1.23: the shops are real
+Said: "And why the shops are like a photos - every single shops or anythings any material should be real thing that can be used for any one". The shops along the streets were one painted picture each, with a room behind it only once one stood at its door.
+- [x] Near you every shop is its own room now (`src/world/StreetShops.js`): the same room one walks into, with the same goods in the same places, seen from the street. Shut ones have a real rolling shutter. Made a few milliseconds of a picture
+  at a time, the nearest first: 10 at once on Low, 28 on Ultra. The goods in a simple form till one stands at the door (`src/world/LiteShapes.js`): a shop costs 27,000 triangles on average, it was up to half a million.
+- [x] From further off, pictures of those very rooms (`tools/dev/shopfronts.mjs` takes them), with their depth: nothing changes as one comes nearer. They were painted ones, with other things in them than the shop had.
+- [x] Filled as a Kerala shop is (`src/world/ShopRooms.js`): racks along both walls and the back up to the ceiling, cartons on top, strings of packets, bananas, shirts hung along the front, sacks and crates on the floor. A small shop has its
+  counter at the street. The day comes in from the front, and less of it further in.
+- [x] Somebody keeps it, and customers stand at the counter by the hour of the day (`src/world/ShopFolk.js`). People walking by go in, stand at the counter, come out and walk on; in rows with no street they go from shop to shop.
+- [x] A shop whose floor lies above the street has steps up to it (`shopSteps`, `src/kerala/Porches.js`): one flight along a row. 97 of 110 in Kannur's middle; for the others the road is too near.
+- [x] Shops in curved and angled buildings can be gone into; they had no rooms at all. Where two meet at a corner of the house, one has the corner and the other front is its show window, under the same board. On a slope the floor is laid
+  above the ground (it came up through one floor in ten). In Kannur's middle 86 in 100 fronts open to a room or are a show window; the rest are shut, or built into a hillside.
+- [x] One can sit down (`src/player/Sit.js`), E: on the chairs before a shop and in it, at a tea shop's table, in a barber's chair, on a sofa at home, a bench in a park, at a bus stand, at a ground, in a church. It gives back a little health.
+- [x] The crates of vegetables and the plastic chairs before the shops, and what a roadside tea stall has out (samovar, glasses, jars, bananas), are the things themselves. They were coloured blocks.
+- [x] The tea stalls by the road and the carts on the beach sell (`src/world/Counter.js`): tea, pazhampori, bananas; peanuts, ice cream, pickled mango.
+- [ ] Only looked at, not to be taken yet: the goods in a show window; the crates outside.
+- [ ] With the WebGPU renderer the fronts are the painted ones, as before.
+
 ## 1.22: Kannur town and Payyambalam
 Asked for: "go on with Kannur town and Payyambalam beach". Outlines, paths and names from OpenStreetMap; what the places are from Kerala Tourism, DTPC Kannur and Wikipedia. The looks are our own drawing.
 - [x] `tools/kerala/build_parks.py` reads Kerala's parks (883), beaches (173), large bus stands (221) and statues into `parks.json` (240 KB). Religious statues are left out: they stand with their temple or church.

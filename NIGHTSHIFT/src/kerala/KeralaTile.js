@@ -4289,7 +4289,7 @@ export class KeralaTile {
       const { ring, n, g0, wallTop, kind } = B;
       const says = this.sta?.named.get(B.bi); if (says !== undefined) { const [ml, en] = standWords(says); this.sta.wall(B, ml, { ml, board: ['#f0b71e', '#1d1a14', '#8a1f1c'] }, en, 2); }
       if (B.place) placed.push(B); if (B.mall) this.sta?.wall(B, B.mall.name, boardOf('cinema'), nameOn('cinema', B.mall.name), true); if (B.stand) this.sta.raise(B.stand, B, bulbs, pre, hidden);
-      if (opts.details ?? opts.ledges) { this._details(D, B, rnd); if (B.house && !B.shop && B.area <= 650) plots.push(B); if (B.home || B.block) homes.push(B); }
+      if (opts.details === 'shops') { if (B.shop) this._details(D, B, rnd); } else if (opts.details ?? opts.ledges) { this._details(D, B, rnd); if (B.house && !B.shop && B.area <= 650) plots.push(B); if (B.home || B.block) homes.push(B); }
       // festival lights: strings of bulbs along the eaves (and a second row lower down on the bigger ones) of every
       // church (warm white), temple (orange and yellow chains) and mosque (green and white), lit after dark
       if (kind >= 6 && kind <= 8 && opts.festive !== false) {

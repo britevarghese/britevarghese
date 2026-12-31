@@ -45,6 +45,7 @@ over the page for `page.screenshot`.
 | `node tools/dev/wrecked.mjs [--all]` | Every vehicle after ten crashes and four kerbs: does it still go, steer and get off the wall. No browser. |
 | `node tools/dev/ledge.mjs [--only id,id] [--all]` | Every vehicle put down across ledges of 16 to 45 cm in every way: can it get off. No browser. |
 | `node tools/dev/doorways.mjs --port N [--n 12] [--kind shop\|house\|office\|hospital\|school\|police] [--at x,z] [--out PREFIX]` | In at the doors on foot, holding nothing but forward, about inside and out again: got in, got out, never dark, feet on the floor, how long the room took to make. |
+| `node tools/dev/stalls.mjs --port N [--out PREFIX]` | Buys at a roadside tea stall and at a cart on the beach: offered, paid for, does one good |
 | `node tools/dev/sit.mjs --port N [--at x,z] [--out PREFIX]` | Sits down on one of each kind of seat about a town (before a shop, in a tea shop, a barber's chair, in a park, at a ground, in a church) and gets up again: offered, hips on the seat, able to walk on |
 | `node tools/dev/shopfronts.mjs --port N` | Takes the pictures of the shops as seen from far off, from the rooms themselves (`public/assets/world/shops/fronts.webp`). Again after any change to what stands in the shops (`src/world/ShopRooms.js`) |
 | `node tools/dev/loot.mjs --port N [--part take\|try] [--out PREFIX]` | Buying, stealing, the alarm and the police, being known on coming back, selling on, being caught; `--part try`: asking for a thing, trying it on, giving it back, running out with it |

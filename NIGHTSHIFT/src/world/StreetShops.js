@@ -5,10 +5,9 @@ import * as THREE from 'three';
 import { shopOf } from '../kerala/ShopSigns.js';
 import { matteMaterial, shineMaterial } from './Wares.js';
 import { ShopFolk } from './ShopFolk.js';
+import { PRESETS } from '../core/QualityManager.js';
 
 const hyp = (a, b) => Math.sqrt(a * a + b * b), IN = 0.05;
-// how many at once, how far off, how many kept made, and how many ms of a picture
-const LEVELS = { veryLow: [5, 15, 10, 1.6], low: [10, 25, 20, 2.2], medium: [14, 32, 28, 2.6], high: [20, 42, 40, 3], ultra: [28, 55, 52, 3.5] };
 const cross = (P, Q) => { for (const [A, B] of [[P, Q], [Q, P]]) for (const [ax, az] of [[A.nx, A.nz], [A.nz, -A.nx]]) { const f = (R, d) => { let lo = 1e9, hi = -1e9; for (const u of [-1, 1]) for (const v of [0, d]) { const x = R.mx + R.nz * u * R.hw - R.nx * v, z = R.mz - R.nx * u * R.hw - R.nz * v, q = x * ax + z * az; lo = Math.min(lo, q); hi = Math.max(hi, q); } return [lo, hi]; }, p = f(A, A.depth), q = f(B, B.depth); if (p[1] <= q[0] + 0.02 || q[1] <= p[0] + 0.02) return false; } return true; };
 
 /** How deep each shop of a house goes: to the wall behind it, not into another's. Where two meet at a corner of the house the one has its room there, and the other front is that one's show window: a shelf
@@ -48,7 +47,7 @@ export function shellOf(S) {
 
 export class StreetShops {
   constructor(game, inside) { this.game = game; this.inside = inside; this.on = new Set(); this.made = new Map(); this.job = null; this.t = 0; this.fading = new Set(); this.folk = new ShopFolk(game); this.stats = { made: 0, ms: 0, most: 0 }; }
-  get level() { return LEVELS[this.game.quality?.level] || LEVELS.low; }
+  get level() { return this.game.preset?.shops || PRESETS.low.shops; }
   /** every shop within r of (x, z): the tiles' lists */
   *near(x, z, r) { for (const t of this.game.world.tiles?.values() || []) { if (!t.shopList || !t.ready || x > -t.E0 + r || x < -t.E0 - 2000 - r || z < t.N0 - r || z > t.N0 + 2000 + r) continue; for (const S of t.shopList) { const dx = S.x - x, dz = S.z - z; if (Math.abs(dx) < r && Math.abs(dz) < r) { S.d = hyp(dx, dz); if (S.d < r) yield S; } } } }
   /** The nearest that's open, as a way in (Interiors._wayIn) */
