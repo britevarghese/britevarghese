@@ -1739,6 +1739,8 @@ Asked for: the physics and the nature of an off-road game (Over the Hill was nam
 - [x] People and vehicles behind a house are neither drawn nor moved (`src/renderer/Behind.js`), people behind your back posed every fourth picture. `tools/dev/behind.mjs` draws each scene with and without them: 48 pictures
   in four towns, 344 of 715 vehicles and 20 of 101 people in view behind something, not one that could have been seen
 - [x] Played together: where the other's game had run the traffic for a while, everybody on foot vanished when it was yours again, and a rider could stop the picture (their scooter 12 isn't our motorbike 12)
+- [x] The thin inner wall one could walk through in a house at Mattannur: not the wall. Whoever pushes against something for three seconds in a closed corner is put outside it (the strongroom), and a bathroom with a
+  narrow doorway counted as closed. Looked at in steps of 6 cm now, not 12
 - [ ] Your own car takes some 60 draws
 
 ## 1.24: a town with a will of its own
@@ -1760,7 +1762,7 @@ Asked for: the physics and the nature of an off-road game (Over the Hill was nam
 - [x] Whoever walked into the side of a car that was rolling by walked on inside it: they step back from it
 - [x] A small eating place with its counter at the street: from the pavement there was nothing to be had. Barber's chairs beside goods: E sits down there too
 - [ ] Two stops of the boats in Kochi where the lines meet head-on
-- [ ] One kerb in twenty-four now and then taken for a drop (a landing played), one thin inner wall in seventy-two houses walked through once
+- [ ] One kerb in twenty-four now and then taken for a drop (a landing played)
 - [ ] A narrow street with a junction every hundred metres: hardly anybody overtakes
 
 ## 1.23: the shops are real

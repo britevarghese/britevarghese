@@ -673,10 +673,10 @@ export class OnFoot {
   // the nearest place that has a way to the door.
   _shutIn(dt) {
     const s = this.state, P = (this._pent ||= { t: 0, x: s.x, z: s.z }); if (Math.hypot(s.x - P.x, s.z - P.z) > 0.75) { P.t = 0; P.x = s.x; P.z = s.z; return; } if ((P.t += dt) < 3) return; P.t = 0;
-    const A = this.game.interiors.active, C = this._statics(s.x - 9, s.z - 9, s.x + 9, s.z + 9, []).filter((c) => c.h > s.y + 0.4), G = 0.12, N = 140, H = N >> 1, R = RADIUS - 0.015, at = (k) => [s.x + (k % N - H) * G, s.z + ((k / N | 0) - H) * G], seen = new Int8Array(N * N);
+    const A = this.game.interiors.active, C = this._statics(s.x - 9, s.z - 9, s.x + 9, s.z + 9, []).filter((c) => c.h > s.y + 0.4), G = 0.06, N = 280, H = N >> 1, R = RADIUS - 0.015, at = (k) => [s.x + (k % N - H) * G, s.z + ((k / N | 0) - H) * G], seen = new Int8Array(N * N);
     const free = (k) => { const [x, z] = at(k); for (const c of C) if (Math.abs((x - c.cx) * c.cos - (z - c.cz) * c.sin) < c.hx + R && Math.abs((x - c.cx) * c.sin + (z - c.cz) * c.cos) < c.hz + R) return false; return true; };
     const flood = (k0, m, most) => { const Q = [k0], L = []; seen[k0] = m; while (Q.length && L.length < most) { const k = Q.pop(); L.push(k); for (const d of [1, -1, N, -N]) { const q = k + d, i = q % N; if (q < 0 || q >= N * N || seen[q] || (d === 1 && i === 0) || (d === -1 && i === N - 1)) continue; if (!free(q)) { seen[q] = -1; continue; } seen[q] = m; Q.push(q); } } return L; };
-    const here = flood(H * N + H, 1, 200); if (here.length >= 200) return false;   // (3 sq. m and more: room to walk, one's only pushing against something)
+    const here = flood(H * N + H, 1, 800); if (here.length >= 800) return false;   // (3 sq. m and more: room to walk, one's only pushing against something. Six centimetres a step: at twelve the way through a narrow doorway was missed, and whoever pushed against a bathroom's wall was put out through it)
     const c = A.c, w = A.spawn && c ? [c.cx + A.spawn[0] * c.cos + A.spawn[1] * c.sin, c.cz - A.spawn[0] * c.sin + A.spawn[1] * c.cos] : null; if (!w) return false; const k1 = Math.round((w[1] - s.z) / G + H) * N + Math.round((w[0] - s.x) / G + H); if (!(k1 >= 0 && k1 < N * N) || !free(k1) || seen[k1] === 1) return false;
     let best = null, bd = 9; for (const k of flood(k1, 2, N * N)) { const [x, z] = at(k), d = Math.hypot(x - s.x, z - s.z); if (d < bd) { bd = d; best = [x, z]; } } if (!best) return false; s.x = best[0]; s.z = best[1]; s.vx = s.vz = 0; this._rx = undefined; this._pent = null; return true;
   }
