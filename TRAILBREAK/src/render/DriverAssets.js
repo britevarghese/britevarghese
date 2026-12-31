@@ -11,6 +11,7 @@ import { MODELS, isLook, modelOf, genes } from '../game/Looks.js';
 import { prepare, individual, personal, colours } from './Individual.js';
 import { addBlink, skinTones, tuckIn } from './Face.js';
 import { beltGeometry } from './Belt.js';
+import { fitModel } from './Pictures.js';
 
 const loading = new Map(), loaded = new Map(), bases = new Map();
 const KEEP = 8; let spare = [];                       // (models nobody about is made from just now, the longest so first: some kept, for those met next)
@@ -26,7 +27,8 @@ export function loadDriverAssets(id, base = '/assets/driver/') {
   const who = named(id);
   if (isLook(who)) return loadLook(who, base);
   if (!loading.has(who)) {
-    loading.set(who, new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(base + DRIVERS[who].file).then(({ scene: man }) => {
+    loading.set(who, new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(base + DRIVERS[who].file).then(async ({ scene: man }) => {
+      await fitModel(man, () => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(base + DRIVERS[who].file).then((g) => g.scene));
       // (every truck he drives shares these: TruckModel.dispose leaves them)
       man.traverse((o) => { if (o.geometry) o.geometry.userData.cached = true; });
       let shapes = false; man.traverse((o) => { shapes ||= !!o.geometry?.morphAttributes.position; });
@@ -50,7 +52,7 @@ function dressed(man) {
 function loadLook(look, base) {
   if (loading.has(look)) { const L = loading.get(look); L.held++; return L.is; }
   const k = modelOf(look); spare = spare.filter((q) => q !== k);
-  if (!bases.has(k)) bases.set(k, new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(base + MODELS[k].file).then(({ scene: man }) => { man.traverse((o) => { if (o.geometry) o.geometry.userData.cached = true; }); return { man, ...prepare(man) }; }).catch((e) => { console.warn(`person ${k}:`, e); bases.delete(k); return null; }));
+  if (!bases.has(k)) bases.set(k, new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(base + MODELS[k].file).then(async ({ scene: man }) => { await fitModel(man, () => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(base + MODELS[k].file).then((g) => g.scene)); man.traverse((o) => { if (o.geometry) o.geometry.userData.cached = true; }); return { man, ...prepare(man) }; }).catch((e) => { console.warn(`person ${k}:`, e); bases.delete(k); return null; }));
   const L = { held: 1 };
   loading.set(look, L);
   L.is = bases.get(k).then((B) => {

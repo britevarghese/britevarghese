@@ -4,6 +4,7 @@
 // that turns to face the camera and is lit by the sun like the real thing.
 
 import * as THREE from 'three';
+import { pictureOf } from './Pictures.js';
 import { shadeOf, SHADE_GLSL, NO_SHADE } from './LandShade.js';
 import { settled } from './Warm.js';
 import { warmTextures } from './Textures.js';
@@ -157,15 +158,8 @@ const nearShare = (h) => Math.min(1, Math.max(NEAR_MIN, h / NEAR_H));
 // ---------------------------------------------------------------- loading
 /** Geometry and textures of a set's species (from tools/trees.py's files). */
 export async function loadTrees(set = TREE_SETS.ashwood, base = 'assets/trees/') {
-  const loader = new THREE.TextureLoader();
-  const tex = async (file, color) => {
-    const t = await loader.loadAsync(base + file);
-    t.flipY = false;                                    // glTF texture coordinates
-    t.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    t.anisotropy = 4;
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    return t;
-  };
+  // (render/Pictures.js: each file once, however many kinds have that bark; its coordinates glTF's)
+  const tex = (file, color) => pictureOf(base + file, color, (t) => { t.anisotropy = 4; t.wrapS = t.wrapT = THREE.RepeatWrapping; });
   const out = {};
   await Promise.all(set.kinds.map(async (name) => {
     const [info, bin] = await Promise.all([
@@ -524,6 +518,7 @@ export class Vegetation {
           m.receiveShadow = map < 0;
           m.frustumCulled = false;
           if (map >= 0) {
+            m.frustumCulled = true; m.shadeOnly = true;           // (render/Unseen.js: not made ready for the picture at all)
             m.onBeforeShadow = (_r, _o, _c, shadowCamera) => { m.count = (shadowCamera.right < 40 ? 0 : 1) === map ? B.n : 0; };
             m.onAfterShadow = () => { m.count = 0; };
           }

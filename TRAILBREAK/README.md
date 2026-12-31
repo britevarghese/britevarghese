@@ -113,7 +113,7 @@ server, so it plays offline and keeps its saves between launches.
    Resume goes back.
 
 **One file, and all of it is on your PC.** `TRAILBREAK-Setup-…exe` is the only file there is to download. It holds the whole game: every truck, sound and picture, the people's minds, and all
-33 maps ready built (`tools/maps.mjs` builds them where the installer is made; some 925 MB on your disk). Before 0.1.41 the maps
+33 maps ready built (`tools/maps.mjs` builds them where the installer is made; some 187 MB on your disk; 925 before 0.1.68). Before 0.1.41 the maps
 were the one thing that wasn't: each PC built them for itself the first time, and again after an update that changed them.
 Playing needs no internet; it is only for updates and for playing with friends elsewhere. What earlier versions had built
 and kept is cleared away.
@@ -1706,6 +1706,25 @@ Everything that makes off-roading off-roading is simulated, not faked:
   - Colours are less heavy than they were (the saturation of the picture 0.95, from 1.1), and dry earth, turf and leaves
     give back a third of the sky's sheen a smooth sheet as rough would: with all of it red earth was washed wine red and
     the far trees came out silvery.
+- <a id="fast-and-small"></a>**Fast and small, in eleven steps**: what the game does so that it runs on a laptop and takes little room, and what each comes to.
+  1. *Only what is in view* is drawn: every piece of ground, square of trees, building and tile of water has its bounds, and the near trees are picked one by one (render/Vegetation.js `choose`).
+  2. *Nothing behind a hill* (render/Unseen.js): the land's skyline round the camera, 360 ways out to 2.3 km, made anew as the camera moves; what lies wholly under it is left out of the picture. It errs to
+     the safe side only: at every place looked at on every kind of map the picture is the same with it and without. And of our own car, the parts its body hides (render/Asked.js): the graphics card is asked
+     whether any of each came through, and what twice did not is left out, tried again every fourth frame, and back at once when the car is looked at from elsewhere.
+  3. *Far trees are cards* with a picture of the tree from the side they are seen from, made as the game loads.
+  4. *Less detail farther off*: ground in patches of halving size, boulders in three grades, trees whole, without twigs and as cards, other cars in three grades, animals and people.
+  5. *Many things in one draw*: trees of a kind, stones, posts, blades of grass, a site's buildings by what they are made of. Shadow copies are not made ready for the picture at all.
+  6. *Numbers as small as they need be* (world/MapFile.js): a map's heights are whole steps of a millimetre, kept as what each differs by from the plane through its neighbours, and all of it
+     deflated: the 33 maps take 187 MB where they took 923. They open in a worker, the largest in about a fifth of a second. Car, tree and yard models keep theirs in 16 and 8 bits.
+  7. *One picture for many things* (render/Pictures.js, Photos.js): each file is held once, however many things are painted with it, and at the size the level has use for: on Low none of a tree or a person is over
+     512 a side, whole again when a higher level is chosen.
+  8. *Light worked out once*: the lamps' pools on the road and in the tunnels are painted (render/LightPools.js), the hills' shade over a map is worked out as it loads (render/LandShade.js), and the shadows of
+     all that stands still are drawn once and kept (render/StillShade.js): each frame starts from a copy of them, the cars, people and animals drawn over it. They are drawn anew as the car has gone 9 m, as the sun
+     has turned, or after 0.8 s. Medium keeps both shadow maps so, the levels above the wide one alone, the leaves' shadows stirring round the car.
+  9. *Nothing made and thrown away*: dust, drops, smoke, leaves, tyre marks and sparks have a fixed number of places, the oldest giving way (render/Effects.js, Leaves.js, SkidMarks.js); trucks and cars on the road come from a pool.
+  10. *Made by rule*: every map is worked out from its numbers (world/WorldGen.js), and the same from the same; the files hold what that gives, so that nobody waits for it.
+  11. *Sound made as it is heard*: an engine is put together firing by firing as it turns (audio/engine-worklet.js), wind, tyres and gears are worked out.
+
 - <a id="sliding-on-tarmac"></a>**A car sliding on tarmac, in seven steps**, each checked on an RX-7 going sideways down Cape Meridian's coast road:
   1. *Shapes* (render/Round.js, High and up): a model of few triangles shows its corners along the roof and round an arch. As it loads, each triangle is split in four and the new points are
      set on the curve that the surface's own lean describes, once or twice over, up to 260,000 triangles on High, 420,000 on Ultra, 520,000 on Maximum. Edges that two panels share stay shared,

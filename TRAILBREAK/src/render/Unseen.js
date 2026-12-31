@@ -6,9 +6,9 @@
 // far to the sides as the camera moves before the skyline is made anew; and nothing within thirty metres is asked about at all.
 import * as THREE from 'three';
 
-const WAYS = 512, R0 = 22, GROW = 1.085, RINGS = 58, LG = Math.log(GROW), TURN = Math.PI * 2 / WAYS;      // (22 m to 2.3 km)
-/** How far the camera may be from where a skyline was made (m), how much higher than it; how high over it the eye is taken to be; how many frames one is made in. */
-const SLACK = 2, RISE = 0.45, OVER = 0.5, STEPS = 4;
+const WAYS = 360, R0 = 22, GROW = 1.108, RINGS = 46, LG = Math.log(GROW), TURN = Math.PI * 2 / WAYS;      // (22 m to 2.3 km)
+/** How far the camera may be from where a skyline was made (m), how much higher than it; how high over it the eye is taken to be; how many frames one is made in at most. */
+const SLACK = 2, RISE = 0.45, OVER = 0.5, STEPS = 8;
 const D = Float64Array.from({ length: RINGS }, (_, k) => R0 * GROW ** k), SX = Float64Array.from({ length: WAYS }, (_, a) => Math.sin(a * TURN)), SZ = Float64Array.from({ length: WAYS }, (_, a) => Math.cos(a * TURN));
 /** How many ways to either side the camera's slack comes to, at each distance. */
 const ASIDE = Array.from(D, (d) => Math.min(24, Math.ceil(Math.atan2(SLACK, d) / TURN)));
@@ -32,15 +32,21 @@ export class Skyline {
     this.next = this.T; this.T = T; this.at = o; this.eye = eye;
   }
 
-  /** The camera at P now: the skyline kept up with it, a quarter of a new one a frame, made for where the camera will be by the time it is in use. */
+  /** The camera at P now: the skyline kept up with it, an eighth of a new one a frame, made for where the camera will be by the time it is in use. */
   update(P, dt) {
-    const was = this.was; this.was = { x: P.x, y: P.y, z: P.z }; let M = this.making;
-    if (!M) { const f = was && dt > 0 ? 1.5 * STEPS : 0, vx = f ? P.x - was.x : 0, vy = f ? P.y - was.y : 0, vz = f ? P.z - was.z : 0, far = Math.hypot(vx, vz) * f > SLACK * 3; M = this.making = { x: P.x + (far ? 0 : vx * f), y: P.y + (far ? 0 : Math.max(0, vy) * f), z: P.z + (far ? 0 : vz * f), i: 0 }; }
-    const to = Math.min(WAYS, M.i + WAYS / STEPS); this.look(M, M.i, to); M.i = to; if (to === WAYS) { this.finish(M); this.making = null; }
+    const was = this.was; this.was = { x: P.x, y: P.y, z: P.z }; let M = this.making; const o = this.at;
+    // (the camera where the last one was made for: it serves)
+    if (!M && o && Math.hypot(P.x - o.x, P.z - o.z) < 0.4 && Math.abs(P.y - o.y) < 0.15) { this.ok = P.y > this.height(P.x, P.z) - 0.6; return this.ok; }
+    if (!M) {
+      // (in as many frames as let it be ready before the camera is out of it: eight at a walk, two at two hundred kilometres an hour)
+      const vx = was && dt > 0 ? P.x - was.x : 0, vy = was && dt > 0 ? P.y - was.y : 0, vz = was && dt > 0 ? P.z - was.z : 0, v = Math.hypot(vx, vz), jump = v > SLACK, n = jump ? 1 : v > 0 ? Math.min(STEPS, Math.max(2, 2 ** Math.floor(Math.log2(1.6 / v)))) : STEPS, f = jump ? 0 : 1.4 * n;
+      M = this.making = { x: P.x + vx * f, y: P.y + Math.max(0, vy) * f, z: P.z + vz * f, i: 0, n };
+    }
+    const to = Math.min(WAYS, M.i + WAYS / M.n); this.look(M, M.i, to); M.i = to; if (to === WAYS) { this.finish(M); this.making = null; }
     // (the camera somewhere else at a stroke, a cut to another view: all of it now)
     if (!this.near(P)) { const o = { x: P.x, y: P.y, z: P.z }; this.look(o, 0, WAYS); this.finish(o); this.making = null; }
     // (under the ground, in a cave or a cutting's roof: it says nothing there)
-    this.ok = P.y > this.height(P.x, P.z) - 0.2; return this.ok;
+    this.ok = P.y > this.height(P.x, P.z) - 0.6; return this.ok;
   }
   near(P) { const o = this.at; return !!o && Math.hypot(P.x - o.x, P.z - o.z) < SLACK && P.y - o.y < RISE; }
 
@@ -55,8 +61,8 @@ export class Skyline {
   }
 }
 
-/** The skyline that holds while the picture itself is drawn (render/Renderer.js), and how many things it has kept out of it; null: none asked, all is drawn. */
-export const LAND = { now: null, out: 0, asked: 0 };
+/** casting: a shadow map is being drawn (render/StillShade.js). now: the skyline that holds while the picture itself is drawn (render/Renderer.js), and how many things it has kept out of it; null: none asked, all is drawn. */
+export const LAND = { now: null, out: 0, asked: 0, casting: false };
 const _b = new THREE.Box3();
 /** Whether an object is one that stands still (it or what it is part of says so: userData.still) and its box in the world; null: not to be asked about. */
 function boxOf(o) {
@@ -69,5 +75,6 @@ function boxOf(o) {
 const seen = THREE.Frustum.prototype.intersectsObject;
 /** (three.js asks its view of each object that may be left out: ours asks the land as well) */
 THREE.Frustum.prototype.intersectsObject = function intersectsObject(o) {
-  if (!seen.call(this, o)) return false; const S = LAND.now; if (!S) return true; const B = boxOf(o); if (!B) return true; LAND.asked++; if (!S.hides(B.x0, B.z0, B.x1, B.z1, B.top)) return true; LAND.out++; return false;
+  // (drawn into the shadow maps alone, shadeOnly: nowhere else. With none to draw it was made ready for every picture all the same)
+  if (o.shadeOnly) return LAND.casting; if (!seen.call(this, o)) return false; const S = LAND.now; if (!S) return true; const B = boxOf(o); if (!B) return true; LAND.asked++; if (!S.hides(B.x0, B.z0, B.x1, B.z1, B.top)) return true; LAND.out++; return false;
 };

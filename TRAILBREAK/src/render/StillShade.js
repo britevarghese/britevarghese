@@ -12,7 +12,10 @@ export const STEP = 1 / 16, KEPT = 0.8, TURNED = 0.9999985;
 export class StillShade {
   constructor(renderer, scene) {
     this.gl = renderer; this.scene = scene; this.of = new Map(); this.on = true; this.drawn = 0; this.kept = 0; const M = renderer.shadowMap, was = M.render.bind(M), self = this;
-    M.render = function render(lights, scene, camera) { if (!self.on || scene !== self.scene || M.enabled === false || (M.autoUpdate === false && M.needsUpdate === false)) return was(lights, scene, camera); const land = LAND.now; LAND.now = null; try { return self.render(was, lights, camera); } finally { LAND.now = land; } };
+    M.render = function render(lights, scene, camera) {
+      const land = LAND.now, plain = !self.on || scene !== self.scene || M.enabled === false || (M.autoUpdate === false && M.needsUpdate === false); LAND.now = null; LAND.casting = true;
+      try { return plain ? was(lights, scene, camera) : self.render(was, lights, camera); } finally { LAND.now = land; LAND.casting = false; }
+    };
   }
 
   /** This light's still part is kept from now on, or (keep: false) all of its map drawn each frame. */

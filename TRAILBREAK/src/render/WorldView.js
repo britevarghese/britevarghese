@@ -62,6 +62,18 @@ function onCardOnly(mesh) {
   for (const a of [...Object.values(g.attributes), g.index]) a?.onUpload(function release() { this.array = null; });
 }
 
+/**
+ * The ground of the open world for the skyline (render/Unseen.js), thirty thousand places a go: on a map the nearest of its own heights; past them all the lowest of the four round it of a grid of 64 m,
+ * each worked out once (the far land's cost fifty times a map's).
+ */
+export function skyGround(world) {
+  const S = 64, N = 600, G = new Float32Array(N * N).fill(NaN), corner = (i, k) => { if (i < 0 || k < 0 || i >= N || k >= N) return -Infinity; const q = k * N + i; let h = G[q]; if (h !== h) h = G[q] = world.farHeight((i - N / 2) * S, (k - N / 2) * S); return h; };
+  return (x, z) => {
+    const r = world.regionAt(x, z); if (r) { const W = r.world, n = W.N, i = Math.round((x - r.cx - W.origin) / W.res), k = Math.round((z - r.cz - W.origin) / W.res); return W.H[Math.min(n - 1, Math.max(0, k)) * n + Math.min(n - 1, Math.max(0, i))]; }
+    const i = Math.floor(x / S) + N / 2, k = Math.floor(z / S) + N / 2; return Math.min(corner(i, k), corner(i + 1, k), corner(i, k + 1), corner(i + 1, k + 1));
+  };
+}
+
 /** A camera seen from a map's own frame (its position less the map's centre). */
 class LocalCamera {
   constructor(cx, cz) { this.cx = cx; this.cz = cz; this.camera = new THREE.PerspectiveCamera(); this.last = new Float64Array(32).fill(NaN); }
@@ -242,7 +254,7 @@ export class WorldView {
     this.shades = new Shades(renderer, this.views);
     // the far land all round the maps (each map's square left to it once it is in)
     this.far = new TerrainRenderer(farGround(world), renderer.scene, { far: true, ground, holes: REGIONS.map(() => [0, 0, 0, 0]) }); this.far.group.userData.still = true;
-    renderer.keepStill?.(true); renderer.setLand?.((x, z) => { const r = world.regionAt(x, z); return r ? r.world.terrainBase(x - r.cx, z - r.cz) : world.farHeight(x, z); });
+    renderer.keepStill?.(true); renderer.setLand?.(skyGround(world));
     const V = this.views, each = (fn) => { for (const v of V) fn(v); };
     const self = this;
     this.terrain = {

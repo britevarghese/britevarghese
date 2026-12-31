@@ -544,7 +544,8 @@ export class Renderer {
     this.sky.follow(this.camera);
     if (this.postOn && atLeast(this.quality, 'ultra')) this.tellLight();
     this.still.tick(this.frameDt, LIGHT_DIR.value);
-    LAND.out = LAND.asked = 0; LAND.now = this.land && !this.seeAll && this.land.update(this.camera.position, this.frameDt) ? this.land : null;
+    LAND.out = LAND.asked = 0; LAND.now = null;
+    if (this.land && !this.seeAll) try { if (this.land.update(this.camera.position, this.frameDt)) LAND.now = this.land; } catch (e) { console.warn('skyline', e); this.land = null; }     // (without it all is drawn, as before)
     if (!this.seeAll) this.asked.before(this.subject?.root, this.camera);
     if (this.postOn) this.post.render(this.scene, this.camera, this.frameDt ?? 1 / 60, this.subject?.root, this.subject, !!this.frozen);
     else { dropPicture(); this.renderer.render(this.scene, this.camera); }
