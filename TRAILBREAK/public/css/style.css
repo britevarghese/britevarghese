@@ -1277,3 +1277,21 @@ body.replay #hud, body.replay #touch, body.replay #vista, body.replay #perf, bod
 /* the radio's volume beside the settings' lists */
 .p-sel.p-vol input[type=range] { flex: 1; min-width: 90px; margin: 0; }
 .p-sel.p-vol b { min-width: 42px; text-align: right; font: 700 14px var(--font); }
+
+/* the scout drone's picture (src/core/Scout.js) */
+#scout { position: absolute; inset: 0; pointer-events: none; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, .8); z-index: 3; }
+#scout.hidden { display: none; }
+body.scouting #dash, body.scouting #objective, body.scouting #hint-keys, body.scouting #winch, body.scouting #skill { opacity: 0; }
+#scout > canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; mix-blend-mode: screen; image-rendering: pixelated; }
+#scout > i { position: absolute; width: 44px; height: 44px; border: 0 solid rgba(255, 255, 255, .75); }
+#scout .sc-tl { left: 24%; top: 20%; border-width: 2px 0 0 2px; } #scout .sc-tr { right: 24%; top: 20%; border-width: 2px 2px 0 0; } #scout .sc-bl { left: 24%; bottom: 20%; border-width: 0 0 2px 2px; } #scout .sc-br { right: 24%; bottom: 20%; border-width: 0 2px 2px 0; }
+#scout .sc-x { left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; border: 0; background: linear-gradient(#fff, #fff) center / 2px 9px no-repeat, linear-gradient(#fff, #fff) center / 9px 2px no-repeat; opacity: .9; }
+#scout.marked .sc-x { background-color: rgba(var(--glow), .7); border-radius: 50%; transform: scale(1.5); }
+#scout .sc-bar { position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%); display: flex; gap: 18px; align-items: center; padding: 8px 16px; border-radius: 10px; background: rgba(10, 13, 16, .62); font: 600 14px var(--font); white-space: nowrap; }
+#scout .sc-bar b { display: flex; gap: 8px; align-items: center; font: 800 16px var(--display); letter-spacing: .06em; text-transform: uppercase; }
+#scout .ic { width: 18px; height: 18px; } #scout em { font-style: normal; }
+#scout .sc-bat { display: flex; gap: 8px; align-items: center; } #scout .sc-bat i { width: 46px; height: 14px; border: 1.5px solid #fff; border-radius: 4px; padding: 1.5px; } #scout .sc-bat u { display: block; height: 100%; background: #6fd08c; border-radius: 2px; }
+#scout .sc-bat.low { color: #ff9a6b; } #scout .sc-bat.low u { background: #ff6a3a; } #scout .sc-sig { display: flex; gap: 6px; align-items: center; } #scout .sc-sig.low { color: #ffc46b; }
+#scout .sc-num { position: absolute; right: 26px; bottom: 74px; display: flex; gap: 22px; padding: 12px 18px; border-radius: 12px; background: rgba(10, 13, 16, .62); } #scout .sc-num span { display: grid; justify-items: end; min-width: 74px; } #scout .sc-num em { font: 800 26px/1 var(--display); } #scout .sc-num small { font-size: 12px; color: rgba(255, 255, 255, .75); margin-top: 3px; }
+#scout .sc-keys { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); display: flex; gap: 16px; font: 500 13px var(--font); white-space: nowrap; padding: 7px 14px; border-radius: 9px; background: rgba(10, 13, 16, .5); } #scout kbd { font: 700 12px var(--font); padding: 1px 6px; margin-right: 3px; border-radius: 4px; background: rgba(255, 255, 255, .16); }
+@media (max-width: 900px) { #scout .sc-keys { display: none; } #scout .sc-bar { bottom: 92px; gap: 12px; font-size: 12px; } #scout .sc-num { right: 50%; transform: translateX(50%); bottom: 18px; } }

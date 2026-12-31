@@ -11,8 +11,8 @@ New features, in the order they are being built. Done ones are described in the 
 | 5 | Logbook | Distance by car, records, badges, three challenges a day | Done (I) |
 | 6 | Rescue calls | Somebody is stuck or broken down: go there, winch them out or lend a hand | Done |
 | 7 | Stickers and stripes | Twelve designs in two colours, a number, your own words on the car, seen by friends too | Done (garage: Paint and stickers) |
-| 8 | Scout drone | Flown ahead from where you stand to look at the track; the truck waits. Needs: the free camera of photo mode in the running game, a battery, a range | |
-| 9 | Driving school | Short lessons with an instructor: mud, sand, ice, rocks, slopes, the winch; each proved to be passable | |
+| 8 | Scout drone | Up from the roof of the standing car to look at the way ahead; marks a place and lays the way there; comes home by itself | Done (5) |
+| 9 | Driving school | Short lessons with an instructor: mud, sand, ice, rocks, slopes, the winch; each proved to be passable | Next |
 | 10 | Trailers | A boat, a car trailer, a caravan: towed on the game's physics, reversed, sold and hauled. Needs: a hitch joint in the physics, brakes, sway | |
 | 11 | Car radio | Five stations with original music, a new song each time, the same for everybody in the room | Done (. and ,) |
 | 12 | Expeditions | Long trips over several maps with fuel, spares and nights in camp | |

@@ -266,6 +266,7 @@ const TIPS = [
   'Winter tyres, studs, snow chains and sand tyres are in the garage, under Suspension and tyres.',
   'O sounds the horn. In the rainforest, somebody may answer.',
   'The car has a radio: the . key goes through its five stations, and past the last it is off. Friends hear the same song at the same moment.',
+  'Not sure what lies ahead? Stop, and send the scout drone up with 5. F marks the place it looks at, and the way there is laid.',
   'Stripes, a number and your own words for the car are in the garage, under Paint and stickers.',
 ];
 // (the loading screen's number and bar: ui/LoadBar.js)
@@ -738,6 +739,7 @@ function wireMenus(game, net) {
   $('menu-log').onclick = () => game.openLogbook();
   $('menu-replay').onclick = () => { game.togglePause(false); if (!game.replay.enter()) game.hud.hint('Nothing to replay yet: drive a little first', 2.5); };
   $('menu-photo').onclick = () => { game.togglePause(false); game.photo.enter(); };
+  $('menu-drone').onclick = () => { game.togglePause(false); game.scout.press(); };
   $('menu-build').onclick = () => { game.togglePause(false); game.builder.open(); };
   const help = (on) => { $('help').classList.toggle('hidden', !on); if (on) $('close-help').focus({ preventScroll: true }); else { game.pageShut(); if (game.paused) $('show-help').focus({ preventScroll: true }); else game.renderer.renderer.domElement.focus(); } };
   $('show-help').onclick = () => help(true);

@@ -1359,6 +1359,9 @@ export async function generateWorld({ map, onProgress = () => {}, yieldEvery = 6
     }
   }
 
+  // (none whose branches would reach through a tunnel's or a gallery's wall: taken out once all are planted, the rest where they were)
+  if (M.highway?.tubes) { const T = trees, out = (i) => M.highway.tubes.some((q) => hyp(T.x[i] - q.near[0], T.z[i] - q.near[1]) < q.len / 2 + 25) && trailD(cellOf(T.x[i], T.z[i])) < trailW(cellOf(T.x[i], T.z[i])) + 3.4 + T.h[i] * 0.24; let n = 0; for (let i = 0; i < T.x.length; i++) { if (out(i)) continue; if (n !== i) for (const k in T) T[k][n] = T[k][i]; n++; } for (const k in T) T[k].length = n; }
+
   // ---- the last of the ground, now that all is set out on it (so that nothing is set out differently for it), and everything set down on that
   // (how high each rock sits over the grid's point by it, as it was set: kept)
   const seat = boulders.map((b) => (b.block === undefined && b.pillar === undefined ? b.y - hAt(b.x, b.z) : null));

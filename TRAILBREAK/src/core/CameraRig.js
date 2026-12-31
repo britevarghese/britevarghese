@@ -134,7 +134,7 @@ export class CameraRig {
   }
 
   update(dt, truck, controls) {
-    if (this.vista) { this.gaze(dt, controls); return; }
+    if (this.vista) { if (this.vista.fly) this.vista.fly(this.camera, dt); else this.gaze(dt, controls); return; }
     const cam = this.camera;
     this.lookBack(!!controls?.back);
     const p = truck.root.position, q = truck.root.quaternion;

@@ -377,6 +377,13 @@ export class Audio {
     this.applyVolume();
   }
 
+  /** The scout drone we look out of: how hard its rotors work (0: it is down), how far off the car is (m: its own sounds go with that). */
+  fly(k, away) {
+    this.away = k ? away : 0; const c = this.ctx; if (!c || (!k && !this.rotors)) return; const t = c.currentTime;
+    if (!this.rotors) { const g = c.createGain(), f = c.createBiquadFilter(); g.gain.value = 0; f.type = 'lowpass'; f.frequency.value = 1500; f.connect(g).connect(this.master); const O = [1, 1.013, 0.987, 1.006].map((d) => { const o = c.createOscillator(), q = c.createGain(); o.type = 'sawtooth'; o.frequency.value = 170 * d; q.gain.value = 0.25; o.connect(q).connect(f); o.start(); return [o, d]; }); this.rotors = { g, O, air: noiseVoice(c, this.white, this.master, 'bandpass', 1900, 0.6) }; }
+    const R = this.rotors; for (const [o, d] of R.O) glide(o.frequency, (128 + 92 * k) * d, t, 0.12); glide(R.g.gain, 0.05 * k, t, 0.15); glide(R.air.g.gain, 0.045 * k * k, t, 0.15);
+  }
+
   /** Our own truck's sounds let die away (the replay: there it is heard as the others are, from where it is: ui/Replay.js). */
   ownQuiet() {
     if (!this.ctx) return; if (this.radio) { this.radio.hushed = true; this.radio.update(); } const t = this.ctx.currentTime, off = (g) => { if (g) glide(g, 0, t, 0.08); };
@@ -682,7 +689,7 @@ export class Audio {
   update(dt, v, camera, remotes = []) {
     if (!this.ctx || this.ctx.state !== 'running') return;
     const t = this.ctx.currentTime;
-    if (this.radio) { this.radio.cab = this.cab; this.radio.hushed = false; this.radio.update(); }
+    if (this.radio) { this.radio.cab = this.cab; this.radio.hushed = (this.away || 0) > 60; this.radio.update(); }
     // listener
     const L = this.ctx.listener, p = camera.position;
     const fx = -camera.matrixWorld.elements[8], fy = -camera.matrixWorld.elements[9], fz = -camera.matrixWorld.elements[10];
@@ -846,7 +853,7 @@ export class Audio {
     glide(this.shut.frequency, this.cab ? (open ? 5200 : 1700) : 18000, t, 0.12); glide(this.boom.gain, this.cab ? 5 : 0, t, 0.12); 
     // (a hard blow drowns the rest for a moment)
     this.duck = Math.max((this.duck || 0) * Math.exp(-dt / 0.35), this.contacts.blow > 0.35 ? Math.min(1, this.contacts.blow) : 0); this.contacts.blow = 0;
-    glide(this.outside.gain, (this.cab ? (open ? 0.95 : 0.82) : 1) * (1 - 0.55 * this.duck), t, this.duck > 0.3 ? 0.02 : 0.12);
+    glide(this.outside.gain, (this.cab ? (open ? 0.95 : 0.82) : 1) * (1 - 0.55 * this.duck) / (1 + (this.away || 0) / 9), t, this.duck > 0.3 ? 0.02 : 0.12);
     glide(this.airG.gain, this.cab ? 0.05 : 0.5, t, 0.12);
     // rain: the hiss louder the harder it falls, in the cab muffled under the drumming on the roof
     glide(this.rainHiss.g.gain, this.rainK * (this.cab ? 0.03 : 0.11), t, 0.3);

@@ -560,6 +560,15 @@ back, so the truck holds the line its tyres can hold instead of spinning round. 
 and tablets, on-screen controls appear: steering on the left, pedals on the right, buttons for the winch, recovery,
 range, locks, camera, map and menu (play in landscape).
 
+### The scout drone
+
+`5` (or the pause menu) sends a drone up from the roof of a car that stands still, to look at the way ahead: `W` `S` ahead and back, `A` `D` turn, `E` `Q` up and down, the mouse looks, `Shift` is faster (a
+gamepad's triggers, stick and bumpers likewise). `F` marks the place it looks at and lays the way there. `5` again calls it home; it comes by itself while there is still battery enough to.
+
+- **It flies as a camera drone does** (`src/game/Drone.js`): let go of, it holds its place and its height; it keeps off the ground, the water and the trunks, climbs over the crowns in its way and passes under them
+  when flown low. Three and a half minutes of battery, 480 m of radio (the picture snows over before that), charged in the car.
+- **The world goes on** while it is up (`src/core/Scout.js`), the car on its brakes; the map and the compass are the drone's, with the car marked. Not in a race, nor with the police behind you.
+
 ### The radio
 
 `.` goes to the next station and `,` to the one before (past the last it is off); its list and its volume are in the pause menu. Five stations: Night Coast FM (synthesizers), Dust and Strings (guitars, brushes,

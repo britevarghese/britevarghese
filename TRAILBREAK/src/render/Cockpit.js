@@ -279,7 +279,7 @@ function layOut(I, S, eye, roofAt, spec) {
     const lined = rows.filter(Boolean);
     if (lined.length > 1) {
       T.push(LN, skin((u, v) => lined[Math.round(v * (lined.length - 1))][Math.round(u * nx)], nx, lined.length - 1));
-      for (const [end, out] of [[nx, 1], [0, -1]]) T.push(LN, skin((u, v) => { const [x, yy, z] = lined[Math.round(v * (lined.length - 1))][end]; return [x + out * 0.012 * u, yy - 0.02 * u, z]; }, 2, lined.length - 1));
+      for (const [end, out] of [[nx, 1], [0, -1]]) T.push(LN, skin((u, v) => { const k = Math.round(v * (lined.length - 1)), [x, yy, z] = lined[k][end], hang = Math.min(1, (lined.length - 1 - k) / 3); return [x + out * 0.012 * u * hang, yy - 0.02 * u * hang, z]; }, 2, lined.length - 1));   // (run out to nothing by the windscreen: ended there at its full depth it stood out as a spike)
       const front = lined[lined.length - 1]; T.push(LN, skin((u, v) => { const p = front[Math.round(u * nx)]; return [p[0], p[1] + (Math.min(p[1], yT - 0.005) - p[1]) * v, p[2] + 0.06 * v]; }, nx, 3));
       const yv = Math.min(...front.slice(2, -2).map((p) => p[1])) - 0.014; for (const s of [1, -1]) T.add(LN, rbox(0.33, 0.014, 0.15, 0.006), [s * Math.min(0.32, Math.abs(dx)), yv, z1 - 0.1], [0.03, 0, 0]);
       // (a lamp in the middle, and a grab handle over each door in a 4x4)

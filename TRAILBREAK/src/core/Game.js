@@ -1,4 +1,5 @@
 // The game loop: input -> physics (fixed 480 Hz substeps) -> models, camera, effects, sound -> network -> HUD -> frame.
+import { Scout } from './Scout.js';
 import { cleanLook } from '../game/Stickers.js';
 import * as THREE from 'three';
 import { Vehicle, simulate } from '../physics/Vehicle.js';
@@ -178,7 +179,7 @@ export class Game {
       } else if (this.probeHid) { for (const o of this.probeHid) o.visible = true; this.probeHid = null; }
     };
     this.cam = new CameraRig(this.renderer.camera, this.world);
-    this.vista = new Vista(this);
+    this.vista = new Vista(this); this.scout = new Scout(this);
     this.photo = new PhotoMode(this);
     // (the last two minutes, kept for the replay: ui/Replay.js; and a highway's traffic)
     this.film = new Recorder(); this.replay = new Replay(this);
@@ -2157,6 +2158,8 @@ export class Game {
     if (this.replay.on) { this.replay.frame(dt, ctrl); I.endFrame(); return; }
     // (at a viewpoint J is for the view: before anything else hears of it)
     if (!this.paused && !this.pageOpen && !this.mapOpen && !this.building && !this.chatOpen) this.vista.update(dt, ctrl); else if (this.vista.on) this.vista.leave();
+    // (the drone's sticks are the pedals and the wheel while it is up: core/Scout.js)
+    const away = !this.paused && !this.building && !this.covered, held = this.pageOpen || this.mapOpen || this.chatOpen; if (away && !held && I.consume('drone')) this.scout.press(); const scouting = !this.paused && this.scout.update(dt, ctrl, held || !away); if (scouting) this.vista.told = null;
     this.actions();
     // paused: the whole game stops where it is (our truck, its sound, the camera, the clocks); only friends' trucks
     // in an online room go on (their games aren't paused), and they see ours standing still
@@ -2169,7 +2172,7 @@ export class Game {
     c.wheelAssist = this.settings.assist && c.analogSteer;
     if (c.wheelAssist) c.analogSteer = false;
     if (!this.settings.assist) c.analogSteer = true;
-    if (this.pageOpen || this.mapOpen || this.building) { c.throttle = 0; c.brake = 0; c.handbrake = 1; c.steer = 0; c.winch = 0; }
+    if (this.pageOpen || this.mapOpen || this.building || scouting) { c.throttle = 0; c.brake = 0; c.handbrake = 1; c.steer = 0; c.winch = 0; }
     W.motor = W.attached ? c.winch : 0;
 
     this.updateRemotes(dt);
@@ -2401,7 +2404,7 @@ export class Game {
     } else this.rope.update(null);
     // friends' winch lines
     this.updateRemoteRopes();
-    this.renderer.updateSun(m.root.position);
+    this.renderer.updateSun(this.scout.on ? camPos : m.root.position);
     // the weather: the rain coming on or easing off (setWeather); the ground wet through in some twenty seconds of
     // rain (its grip and give, world/World.js setWet) and the ruts filled in a minute and a half; once it stops, the
     // ground dry again over some four minutes and the puddles gone over six, as a shower's do in the sun and the wind
@@ -2463,8 +2466,8 @@ export class Game {
     // HUD
     this.hud.update(dt);
     this.hudT += dt; this.miniT += dt;
-    const heading = Math.atan2(v.fwd.x, -v.fwd.z);
-    const mates = [...this.remotes.values()].filter((r) => r.state).map((r) => ({ id: r.id, x: r.model.root.position.x, z: r.model.root.position.z, color: r.color, name: r.name, help: !!r.help })), sos = this.rescues.mark, seen = sos ? [...mates, sos] : mates;
+    const D = this.scout.on ? this.scout.drone : null, heading = D ? Math.atan2(Math.sin(D.yaw), -Math.cos(D.yaw)) : Math.atan2(v.fwd.x, -v.fwd.z), here = D ? D.p : v.pos;     // (the drone's, while we look out of it: the car is marked)
+    const mates = [...this.remotes.values()].filter((r) => r.state).map((r) => ({ id: r.id, x: r.model.root.position.x, z: r.model.root.position.z, color: r.color, name: r.name, help: !!r.help })), sos = this.rescues.mark, seen = [...mates, ...(sos ? [sos] : []), ...(D ? [{ id: 'car', x: v.pos.x, z: v.pos.z, color: this.color, name: 'Your car' }] : [])];
     if (this.hudT > 1 / 30) {
       this.hudT = 0;
       this.hud.drawGauges(v);
@@ -2473,13 +2476,13 @@ export class Game {
       if (this.nearGarage(14) && Math.abs(v.speed) < 1 && this.garageHintT > 8) { this.garageHintT = 0; this.hud.hint('Station garage: press U to fit parts', 4); }
       this.hud.drawWinch(v, this.hookName);
       this.updateStuckPanel();
-      this.hud.drawCompass(heading, v.pos, seen, this.route, this.guide);
+      this.hud.drawCompass(heading, here, seen, this.route, this.guide);
     }
     if (this.miniT > 1 / 12) {
       this.miniT = 0;
       if (this.chat.available !== !!this.net?.connected) this.chat.setAvailable(!!this.net?.connected);
       const run = this.events.run, courseLine = run && run.phase !== 'finished' && run.event.line;
-      this.hud.drawMinimap(v.pos, heading, seen, courseLine ? { points: courseLine } : this.guide ? this.guide : this.route, this.modeMarks(), this.guide);
+      this.hud.drawMinimap(here, heading, seen, courseLine ? { points: courseLine } : this.guide ? this.guide : this.route, this.modeMarks(), this.guide);
       this.hud.drawObjective(v.pos, this.route, this.delivery.objective(this.route), this.trailOn());
       const vp = this.voicePanel;
       const list = [{ name: this.name, color: this.myColor, me: true, help: this.helpOn, tag: this.events.tagFor(this.net?.id), voice: vp?.stateOf(null) },
@@ -2605,7 +2608,7 @@ export class Game {
     const camPos = this.renderer.camera.position;
     beginTerrainFrame(this.terrain.budget > 100 ? 1e6 : ms);       // (the ground built a few ms a frame, render/Terrain.js; all there is round the start before the game shows, main.js)
     this.terrain.update(camPos, this.renderer.camera.getWorldDirection(this._viewDir || (this._viewDir = new THREE.Vector3())));
-    seeThrough(camPos, this.cam.look, !this.building && !this.photo.on && this.cam.orbit ? 1 : 0);
+    seeThrough(camPos, this.cam.look, !this.building && !this.photo.on && (this.cam.vista ? this.scout.on : this.cam.orbit) ? 1 : 0);
     this.vegetation.update(this.renderer.camera, dt);
     this.rocks.update(this.renderer.camera);
     this.grass.update(this.renderer.camera, dt, this.grassPush());
