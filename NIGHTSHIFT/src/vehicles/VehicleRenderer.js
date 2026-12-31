@@ -14,6 +14,7 @@ import { hasCabin, buildCabin, clearInside, cabinWheel, paintedWindows } from '.
 import { FITS } from './CabinFits.js';
 import { SEATS } from './Seats.js';
 import { fitSteeringWheel, detachSteeringWheel, STEER_TURN } from './SteeringWheel.js';
+import { fitLamps, lampGlass } from './Lamps.js';
 import { prepareCar, dressCarMaterial, cloneCarMaterial, carEnv } from './CarMaterials.js';
 import { newGrime, addGrime, placeOnCar, soil } from './Grime.js';
 import { plateMesh, plateFor, plateLamp } from './Plates.js';
@@ -98,7 +99,7 @@ export class ModelLibrary {
       if (this.cars[id]) continue;
       const r = this.resolve(id);
       this.modelOf[id] = r;
-      jobs.push(this.assets.loadGLTF(modelUrl(this.manifest, r.file), priority).then((g) => { if (r.imported) prepareCar(r.key, g.scene, this.lite); this.cars[id] = g.scene; }).catch(() => {}));
+      jobs.push(this.assets.loadGLTF(modelUrl(this.manifest, r.file), priority).then((g) => { if (r.imported) { prepareCar(r.key, g.scene, this.lite); fitLamps(id, g.scene); } this.cars[id] = g.scene; }).catch(() => {}));
     }
     await Promise.all(jobs);
   }
@@ -518,6 +519,8 @@ export class VehicleRenderer {
       return s;
     };
     this.headFlares = [addFlare(M.light_head_L, glowWhite(), 1.2, 0xfff4e0), addFlare(M.light_head_R, glowWhite(), 1.2, 0xfff4e0)].filter(Boolean);
+    // (and the glass of them, alight)
+    this.lampHead = this.imported ? lampGlass(this.carId, 'head') : []; this.lampTail = this.imported ? lampGlass(this.carId, 'tail') : []; for (const q of [...this.lampHead, ...this.lampTail]) this.body.add(q.mesh);
     this.tailFlares = [addFlare(M.light_tail_L, glowRed(), 0.7, 0xff3020), addFlare(M.light_tail_R, glowRed(), 0.7, 0xff3020)].filter(Boolean);
     for (const f of this.tailFlares) f.position.z -= 0.05;
     for (const f of this.headFlares) f.position.z += 0.05;
@@ -1107,6 +1110,8 @@ export class VehicleRenderer {
     // other drivers' lamp lenses glow less than the player's own (oncoming glare)
     for (let i = 0; i < this.headMats.length; i++) this.headMats[i].emissiveIntensity = hOn ? (this.opts.headlights ? 3.2 : 1.8) * (high ? 1.7 : 1) : this.lampDay;
     for (let i = 0; i < this.tailMats.length; i++) this.tailMats[i].emissiveIntensity = (hOn ? 1.4 : 0.04) + this.brake * (hOn ? 4 : 1.6);
+    if (this.lampHead.length) { const k = (this.opts.headlights ? 2.4 : 1.7) * (high ? 1.5 : 1); for (const q of this.lampHead) { q.mesh.visible = hOn && !this.lightsBroken[q.right ? 1 : 0]; q.mesh.material.color.setRGB(k, k * 0.95, k * 0.84); } }
+    if (this.lampTail.length) { const k = (hOn ? 0.75 : 0) + this.brake * 2.1; for (const q of this.lampTail) { q.mesh.visible = k > 0.03; q.mesh.material.color.setRGB(k, k * 0.07, k * 0.045); } }
     // lamp flares: only when the lamp faces the viewer, sized by distance (no giant blobs up close)
     let facing = 1, dist = 20;
     if (camPos) {
@@ -1129,10 +1134,10 @@ export class VehicleRenderer {
       f.material.opacity = tailK * (0.45 + this.brake * 0.55) * (hOn ? 1 : 0.3);
       f.scale.setScalar(fsize * (0.55 + this.brake * 0.4) * (hOn ? 1 : 0.6));
     }
-    this.beam.visible = hOn && !(this.lightsBroken[0] && this.lightsBroken[1]); if (this.beam.visible && !this.spots.length) lightRoad(this.beam.material);
-    this.beam.material.opacity = (this.spots.length ? 0.04 : 0.65) * Math.min(1, night * 1.2) * (this.lightsBroken[0] || this.lightsBroken[1] ? 0.5 : 1);
+    this.beam.visible = hOn && !(this.lightsBroken[0] && this.lightsBroken[1]); if (this.beam.visible) lightRoad(this.beam.material);
+    this.beam.material.opacity = (this.spots.length ? 0.3 : 0.65) * Math.min(1, night * 1.2) * (this.lightsBroken[0] || this.lightsBroken[1] ? 0.5 : 1);
     // (with no real lamps it's all their light there is: laid on the road ahead, not flat through a rise in it)
-    if (this.beam.visible && !this.spots.length && this.ground) {
+    if (this.beam.visible && this.ground) {
       const P = this.beam.geometry.attributes.position, h = beamRows(this._beamH ||= {}, BEAM_ROWS, 1.8, 34 / (BEAM_ROWS - 1), s.x, s.y, s.z, Math.sin(s.yaw), Math.cos(s.yaw), this.ground);
       for (let k = 0; k < BEAM_ROWS; k++) P.array[k * 6 + 1] = P.array[k * 6 + 4] = h[k] + 0.06;
       P.needsUpdate = true;

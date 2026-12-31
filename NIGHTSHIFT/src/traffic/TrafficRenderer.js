@@ -10,6 +10,7 @@ import { WHEEL_IDS } from '../vehicles/Axles.js';
 import { TRAFFIC_MODELS } from '../vehicles/VehicleCatalog.js';
 import { Near } from '../core/Near.js';
 import { beamRows, lightRoad } from '../renderer/GroundBeam.js';
+import { lampsOf, lampMaterial, LAMP_POINTS, LAMP_INDEX, LAMP_UV } from '../vehicles/Lamps.js';
 import { radialGlow, roadBeam, carPaintTexture, headlightTextures, taillightTextures } from '../renderer/Textures.js';
 import { clamp } from '../core/util.js';
 import { person } from '../player/People.js';
@@ -20,6 +21,7 @@ import { addGrime, usual } from '../vehicles/Grime.js';
 import { takesPaint, splitPaint, plainPaint, asPaint } from '../vehicles/Repaint.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
+const LAMPS_LIT = 200;   // (lamps with their glass alight at once, the nearest vehicles')
 const BEAMS = 96, BEAM_ROWS = 5, BEAM_DZ = 5;   // the headlights' light on the road: 20 m of it from the lamps on, 7 m wide
 const _m = new THREE.Matrix4(), _u = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _c = new THREE.Color();
 const _w = new THREE.Matrix4(), _wq = new THREE.Quaternion(), _wsp = new THREE.Quaternion(), _wq2 = new THREE.Quaternion(), _X1 = new THREE.Vector3(1, 0, 0);
@@ -94,6 +96,10 @@ export class TrafficRenderer {
     this.ground = null;   // (x, z, y) -> the road's height there: the game's to give
     this.beams = new THREE.Mesh(bg, new THREE.MeshBasicMaterial({ map: roadBeam(), color: 0xfff0d8, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -6 }));
     this.beams.frustumCulled = false; this.beams.renderOrder = 5; this.beams.visible = false; scene.add(this.beams);
+    // the glass of everybody's lamps, alight: a patch on the bodywork over each (vehicles/Lamps.js), all of them one mesh
+    { const lg = new THREE.BufferGeometry(), U = new Float32Array(LAMPS_LIT * LAMP_POINTS * 2), I = []; for (let q = 0; q < LAMPS_LIT; q++) { U.set(LAMP_UV, q * LAMP_POINTS * 2); for (const i of LAMP_INDEX) I.push(i + q * LAMP_POINTS); }
+      for (const k of ['position', 'color']) lg.setAttribute(k, new THREE.BufferAttribute(new Float32Array(LAMPS_LIT * LAMP_POINTS * 3), 3).setUsage(THREE.DynamicDrawUsage)); lg.setAttribute('uv', new THREE.BufferAttribute(U, 2)); lg.setIndex(I); lg.setDrawRange(0, 0);
+      this.lit = new THREE.Mesh(lg, lampMaterial(true)); this.lit.name = 'trafficLamps'; this.lit.frustumCulled = false; this.lit.renderOrder = 4; this.lit.visible = false; scene.add(this.lit); }
     // under each vehicle its patch of shade (on Low the sun's shadows stand still, and no car in the traffic had any: they seemed to float), all of them in one draw
     this.under = this.near.add(new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0.05, 0), new THREE.MeshBasicMaterial({ map: underCar(), color: 0x000000, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, opacity: 0.62 }), 160)); this.under.count = 0; this.under.frustumCulled = false; this.under.renderOrder = 1; scene.add(this.under);
     this.plates = new TrafficPlates(scene, 96, this.near);
@@ -360,13 +366,14 @@ export class TrafficRenderer {
     const TA = this._typeArr, RA = this._riderArr;
     for (let i = 0; i < TA.length; i++) { const C = TA[i]._cnt; C[0] = 0; C[1] = 0; }
     for (let i = 0; i < RA.length; i++) { const R = RA[i]._rc; for (let j = 0; j < R.length; j++) { R[j][0] = 0; R[j][1] = 0; } }
-    let wi = 0, gi = 0, ti = 0, bi = 0, ii = 0, ui = 0;
+    let wi = 0, gi = 0, ti = 0, bi = 0, ii = 0, ui = 0, li = 0;
     const tNow = performance.now() / 1000;
     this.plates.begin(); this.names?.begin(); this.seated?.begin();
     this.tick = (this.tick || 0) + 1;     // (each car drawn is marked with it: the seated drivers go only in those)
     const lightsOnAll = night > 0.35; lightRoad(this.beams.material);
     const cq = camera.quaternion, bo = this.beams.position, BP = this.beams.geometry.attributes.position.array;
     const bx = bo.x = Math.round(camera.position.x), by = bo.y = Math.round(camera.position.y), bz = bo.z = Math.round(camera.position.z);
+    this.lit.position.copy(bo); const LP = this.lit.geometry.attributes.position.array, LC = this.lit.geometry.attributes.color.array;
     for (const c of cars) {
       const T = this.types[c.type];
       if (!T) continue;
@@ -425,6 +432,12 @@ export class TrafficRenderer {
           this.indGlow.setMatrixAt(ii++, _w.compose(_p, cq, _s.set(k, k, k)));
         }
       }
+      // the glass of its lamps, whichever end one sees
+      if (c.dist < 75 && (lightsOn || c.brake > 0.1)) {
+        const La = T.lamps === undefined ? (T.lamps = T.imported ? lampsOf(c.type) : null) : T.lamps;
+        if (La) { const front = (camera.position.x - c.x) * Math.sin(c.yaw) + (camera.position.z - c.z) * Math.cos(c.yaw) > 0, S = front ? (lightsOn ? La.head : null) : La.tail, M = _m.elements, k = front ? 1.7 : (lightsOn ? 0.7 : 0) + c.brake * 2, r = k, g = k * (front ? 0.95 : 0.07), b = k * (front ? 0.84 : 0.045);
+          if (S) for (let q = 0; q < S.length && li < LAMPS_LIT; q++, li++) { const P = S[q]; for (let i = 0, o = li * LAMP_POINTS * 3; i < P.length; i += 3, o += 3) { const x = P[i], y = P[i + 1], z = P[i + 2]; LP[o] = M[0] * x + M[4] * y + M[8] * z + M[12] - bx; LP[o + 1] = M[1] * x + M[5] * y + M[9] * z + M[13] - by; LP[o + 2] = M[2] * x + M[6] * y + M[10] * z + M[14] - bz; LC[o] = r; LC[o + 1] = g; LC[o + 2] = b; } } }
+      }
       // light glows (billboards) and headlight beam on the ground
       if ((lightsOn || c.brake > 0.1) && c.dist < 350) {
         // which end faces the camera (for wet-road reflections)
@@ -438,15 +451,17 @@ export class TrafficRenderer {
           if (lightsOn && headK > 0.01) {
             _p.set(T.head.x * sx, T.head.y, T.head.z + 0.05).applyQuaternion(_q).add(_s.set(c.x, c.y, c.z));
             const hs = 0.55 + c.dist * 0.003;
+            if (reflect && facing > 0) refl.addReflection(_p.x, _p.y, _p.z, 0.8, 0.74, 0.6, 0.55);
+            _p.lerp(camera.position, Math.min(0.3, 0.22 / Math.max(c.dist, 1)));
             this.headGlow.setMatrixAt(gi, _w.compose(_p, cq, _s.set(hs, hs, hs)));
             this.headGlow.setColorAt(gi++, _c.setScalar(0.65 * headK));
-            if (reflect && facing > 0) refl.addReflection(_p.x, _p.y, _p.z, 0.8, 0.74, 0.6, 0.55);
           }
           _p.set(T.tail.x * sx, T.tail.y, T.tail.z - 0.05).applyQuaternion(_q).add(_s.set(c.x, c.y, c.z));
           if (reflect && facing < 0) refl.addReflection(_p.x, _p.y, _p.z, 0.7 * (0.45 + c.brake), 0.04, 0.025, 0.45);
           // (from behind only, and small up close: right behind a car a metre-wide red halo hid half the screen)
           const tailK = clamp((-facing / Math.max(c.dist, 1) - 0.05) / 0.5, 0, 1);
           const ts = Math.min(0.3 + c.brake * 0.2 + c.dist * 0.004, 1.1);
+          _p.lerp(camera.position, Math.min(0.3, 0.15 / Math.max(c.dist, 1)));
           this.tailGlow.setMatrixAt(ti, _w.compose(_p, cq, _s.set(ts, ts, ts)));
           this.tailGlow.setColorAt(ti++, _c.setScalar((lightsOn ? 0.55 + c.brake * 0.4 : c.brake * 0.6) * tailK));
         }
@@ -485,6 +500,7 @@ export class TrafficRenderer {
     this.tires.count = wi; this.rims.count = wi;
     this.tires.instanceMatrix.needsUpdate = true; this.rims.instanceMatrix.needsUpdate = true;
     this.headGlow.count = gi; this.tailGlow.count = ti; this.under.count = ui; this.under.visible = ui > 0; this.under.material.opacity = 0.62 - 0.22 * Math.min(1, night); if (ui) this.under.instanceMatrix.needsUpdate = true;
+    if ((this.lit.visible = li > 0)) { const G = this.lit.geometry; G.setDrawRange(0, li * LAMP_INDEX.length); for (const k of ['position', 'color']) { const A = G.attributes[k]; A.clearUpdateRanges(); A.addUpdateRange(0, li * LAMP_POINTS * 3); A.needsUpdate = true; } }
     if ((this.beams.visible = bi > 0)) { this.beams.geometry.setDrawRange(0, bi * (BEAM_ROWS - 1) * 6); this.beams.geometry.attributes.position.needsUpdate = true; }
     this.indGlow.count = ii; this.indGlow.visible = ii > 0; if (ii) this.indGlow.instanceMatrix.needsUpdate = true;
     this.headGlow.instanceMatrix.needsUpdate = true; this.tailGlow.instanceMatrix.needsUpdate = true;
@@ -676,7 +692,7 @@ TrafficRenderer.prototype._importSteps = function* (scene, src, man, max, type) 
   entry.bike = entry.hubs.length === 2 && entry.hubs.some((h) => h.id === 'R');
   entry.head = hl ? hl.clone() : new THREE.Vector3(0.7, 0.7, (man?.length || 4.6) / 2 - 0.1);
   entry.tail = tl ? tl.clone() : new THREE.Vector3(0.7, 0.8, -(man?.length || 4.6) / 2 + 0.1);
-  if (entry.bike) { entry.head.set(0, 0.95, (man?.length || 2) / 2 - 0.1); entry.tail.set(0, 0.8, -(man?.length || 2) / 2 + 0.08); }
+  if (entry.bike && !lampsOf(type)) { entry.head.set(0, 0.95, (man?.length || 2) / 2 - 0.1); entry.tail.set(0, 0.8, -(man?.length || 2) / 2 + 0.08); }
   entry.length = man?.length || 4.6;
   return entry;
 };

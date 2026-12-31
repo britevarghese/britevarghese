@@ -549,6 +549,8 @@ export class Environment {
     // (the film curve holds the dark end down more than the neutral one: a little more exposure after dark with it)
     this.renderer.toneMappingExposure = lerp(a.exp, b.exp, t) * (this.renderer.toneMapping === THREE.AgXToneMapping || this.renderer.toneMapping === THREE.CustomToneMapping ? 1 + 0.3 * night : 1);
     // how much of the haze a beam shows in (more with the sun low), and the mist: at daybreak between the hills and over the paddy, after rain
+    // (the moon's shadows are faint, and beside a street lamp or in a headlight one doesn't see them at all: as black as the sun's, a palm's thin trunk drew dark lines over lit walls and gardens)
+    if (this.sun.shadow) this.sun.shadow.intensity = lightDir === sunDir ? 1 : 0.42;
     this.sunDirNow = sunDir; this.state.sunK = air && lightDir === sunDir ? P.kD : 0; this.state.airK = air ? 0.00055 + 0.0016 * smoothstep(0.42, 0.08, sunDir.y) : 0;
     { const h = this.hour, dawn = smoothstep(4.2, 5.8, h) * (1 - smoothstep(7.1, 9, h)), late = smoothstep(22.5, 25, h) + (1 - smoothstep(3.5, 5, h)), M = (this.mist ||= [0, 9, 0]), want = 0.0042 * dawn + 0.0012 * Math.min(1, late) + 0.0022 * this.wetness * (1 - this.rain) * (0.4 + 0.6 * (1 - Math.min(1, sunDir.y * 2))) + 0.0012 * this.rain; M[0] = (this.mistFloor ?? focus.y - 2) - 1; M[1] = 8 + 5 * dawn; M[2] = this.air ? (this.haze > 1 ? want : want * 0.3) * (this.fogK > 1.5 ? 2.2 : 1) : 0; AIR.mist[0] = M[0]; AIR.mist[1] = M[1]; AIR.mist[2] = this.indoors ? 0 : M[2]; }
     this.sky.position.copy(focus); this.stars.position.copy(focus);

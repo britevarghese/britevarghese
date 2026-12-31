@@ -17,7 +17,7 @@ export class AirView {
     }
     // the nearest of the others
     const N = this.near; N.length = 0; for (const c of g.replay?.active ? [] : g.traffic?.renderList || []) { const dx = c.x - cam.x, dz = c.z - cam.z, d = dx * dx + dz * dz; if (d < 8100) { c._d2 = d; N.push(c); } } for (const u of g.police?.units || []) { const q = u.vehicle?.state; if (q) { const dx = q.x - cam.x, dz = q.z - cam.z; if (dx * dx + dz * dz < 8100) this._box(u, q.x, q.y, q.z, q.yaw, 1.9, 4.6, 2.3, q.vx || 0, 0, q.vz || 0, dt); } }
-    N.sort((a, b) => a._d2 - b._d2); for (let i = 0; i < N.length && i < 8; i++) { const c = N[i], sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), T = g.trafficRenderer?.types?.[c.type], l = T?.length || 4.4, bike = !!c.spec?.bike, sp = c.v || 0; this._box(c, c.x, c.y, c.z, c.yaw, bike ? 0.9 : l > 7 ? 2.7 : 1.9, l, bike ? 1.95 : l > 7 ? 3.6 : 2.1, sn * sp, 0, cs * sp, dt); if (dark && v.beam && !c.parked && T?.head) { const y = T.head.y; this._lamp(c.x + sn * T.head.z, c.y + y, c.z + cs * T.head.z, sn, cs, bike ? 0.6 : 1.1); } }
+    N.sort((a, b) => a._d2 - b._d2); for (let i = 0; i < N.length && i < 8; i++) { const c = N[i], sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), T = g.trafficRenderer?.types?.[c.type], l = T?.length || 4.4, bike = !!c.spec?.bike, sp = c.v || 0; this._box(c, c.x, c.y, c.z, c.yaw, bike ? 0.9 : l > 7 ? 2.7 : 1.9, l, bike ? 1.95 : l > 7 ? 3.6 : 2.1, sn * sp, 0, cs * sp, dt); if (dark && v.beam && !c.parked && T?.head) { const y = T.head.y, w = T.head.x; for (const x of w > 0.15 && v.n < 5 ? [w, -w] : [bike ? w : 0]) this._lamp(c.x + sn * T.head.z + cs * x, c.y + y, c.z + cs * T.head.z - sn * x, sn, cs, bike ? 0.6 : 0.7); } }
     const t = this.yaw; this.yaw = this.seen; this.seen = t; return this;
   }
 }
