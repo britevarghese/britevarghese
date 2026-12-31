@@ -11,6 +11,7 @@ import { truckBase, truckSpec } from '../physics/trucks.js';
 import { WORLD_DEFS } from '../world/maps/world.js';
 import { plateOf } from '../game/plateOf.js';
 import { GaragePreview } from './GaragePreview.js';
+import { StickerPage } from './StickerPage.js';
 import { loadTruckAsset, truckAsset, MODEL_BODIES } from '../render/TruckAssets.js';
 
 const $ = (id) => document.getElementById(id);
@@ -103,14 +104,15 @@ export class Garage {
    *   truckId, code: current build; paint: hex; fitLabel: the fit button's text; note: a line by the buttons;
    *   career: the wallet; players: { n, max } in a room; nav: the side bar (in the game): picking races, map, dealer or
    *   settings there closes the garage with navTo set to it, for the game to open; world: the world it is in, whose
-   *   presets come first; who: whose it is, for its number plate there
+   *   presets come first; who: whose it is, for its number plate there; look: what it wears (game/Stickers.js); onLook(code),
+   *   onPaint(hex): another picked, on at once (none: no such page)
    */
-  open({ truckId, code, paint = '#b5532c', fitLabel = 'Fit these parts', note = '', career = null, players = null, nav = false, world = null, who = '' }) {
+  open({ truckId, code, paint = '#b5532c', fitLabel = 'Fit these parts', note = '', career = null, players = null, nav = false, world = null, who = '', look = '', onLook = null, onPaint = null }) {
     if (this.isOpen) return Promise.resolve(null);
     this.isOpen = true;
     this.base = truckBase(truckId);
     this.truckId = this.base.id;
-    this.paint = paint;
+    this.paint = paint; this.look = look; this.onLook = onLook; this.onPaint = onPaint;
     this.build = decodeBuild(this.base, code || '');
     this.career = career;
     this.fitLabel = fitLabel;
@@ -122,8 +124,9 @@ export class Garage {
     $('g-truck').textContent = this.base.name;
     $('g-truck2').textContent = this.base.name;
     const spec0 = truckSpec(this.truckId), axles = spec0.axles.length * 2;
-    $('g-drive').textContent = `${axles}x${axles}`;
-    $('g-class').textContent = spec0.mass < 1700 ? 'Light 4x4' : spec0.mass < 2300 ? 'Mid-size 4x4' : spec0.mass < 3000 ? 'Full-size 4x4' : 'Heavy off-road';
+    // (a road car: which of its wheels are driven, and what it is)
+    $('g-drive').textContent = spec0.road ? (this.base.trans?.drive || 'rwd').toUpperCase() : `${axles}x${axles}`;
+    $('g-class').textContent = spec0.road ? 'Sports car' : spec0.mass < 1700 ? 'Light 4x4' : spec0.mass < 2300 ? 'Mid-size 4x4' : spec0.mass < 3000 ? 'Full-size 4x4' : 'Heavy off-road';
     $('g-fit-t').textContent = fitLabel;
     this.note = note; this.asked = false; this.was = encodeBuild(this.build);
     this.say('');
@@ -137,7 +140,7 @@ export class Garage {
       try { this.preview = new GaragePreview($('g-view')); } catch (e) { console.warn('garage preview', e); }
     }
     clearTimeout(this.restT); this.preview?.wake();
-    this.wireView();
+    this.wireView(); this.wireTabs();
     this.renderPresets();
     this.renderParts();
     this.update();
@@ -182,7 +185,7 @@ export class Garage {
    * (a WebGL context of its own, its lights' environment, the truck's model) and the first picture's shaders stood the
    * game still for some seconds (in software).
    */
-  async prewarm({ truckId, code, paint = '#b5532c' }) {
+  async prewarm({ truckId, code, paint = '#b5532c', look = '' }) {
     if (this.preview === null) {
       try { this.preview = new GaragePreview($('g-view')); } catch (e) { console.warn('garage preview', e); return; }
     }
@@ -196,7 +199,7 @@ export class Garage {
     if (hidden) { el.style.visibility = 'hidden'; el.classList.remove('hidden'); }
     try {
       p.resize();
-      p.show(truckSpec(base.id, encodeBuild(b)), paint);
+      p.show(truckSpec(base.id, encodeBuild(b)), paint, null, look);
       this.shown = key; this.shownPaint = paint;
       await p.ready;
       await p.prime();
@@ -243,6 +246,16 @@ export class Garage {
     }
     // a drag stops it turning: the button shows it
     $('g-view').addEventListener('pointerdown', () => spinBtn.classList.remove('sel'));
+  }
+
+  /** Its two pages: the parts, and what it wears (ui/StickerPage.js). */
+  wireTabs() {
+    const bar = $('g-tabs'), page = $('g-look'); bar.classList.toggle('hidden', !this.onLook); const go = (tab) => {
+      this.tab = tab; for (const b of bar.children) { b.classList.toggle('sel', b.dataset.tab === tab); b.setAttribute('aria-selected', b.dataset.tab === tab); } $('g-build').classList.toggle('hidden', tab !== 'parts'); page.classList.toggle('hidden', tab !== 'look'); this.focus = null; this.describe(null); if (tab !== 'look') return;
+      (this.stickers ||= new StickerPage(page)).show({ spec: truckSpec(this.truckId), paint: this.paint, code: this.look, onLook: (c) => { this.look = c; this.preview?.wear(c); this.onLook(c); }, onPaint: (c) => { this.paint = c; this.update(); this.onPaint?.(c); } });
+      if (this.preview?.spin) { this.preview.spin = false; this.preview.yaw = 0.95; this.preview.pitch = 0.24; this.preview.dirty = true; this.el.querySelector('.g-tools [data-v="spin"]').classList.remove('sel'); }
+    };
+    bar.onclick = (e) => { const b = e.target.closest('[data-tab]'); if (b) go(b.dataset.tab); }; go('parts');
   }
 
   /** Save a picture of the truck as it is in the view. */
@@ -402,12 +415,13 @@ export class Garage {
     // builds can be the same: the Huracan's and the R8's) showed the last one's model; a new paint is only a new paint)
     const key = `${this.truckId}:${code}`;
     if (this.preview && key !== this.shown) {
-      this.preview.show(spec, this.paint, plateOf(`${this.who || 'Driver'} ${this.truckId}`, this.world)); this.shown = key; this.shownPaint = this.paint;
+      this.preview.show(spec, this.paint, plateOf(`${this.who || 'Driver'} ${this.truckId}`, this.world), this.look); this.shown = key; this.shownPaint = this.paint;
       // a model body not loaded yet: shown again when it is
       if (MODEL_BODIES.has(spec.style) && !truckAsset(spec.style)) loadTruckAsset(spec.style).then((a) => { if (a && this.isOpen) { this.shown = null; this.update(); } });
     } else if (this.preview?.model && this.paint !== this.shownPaint) {
       this.preview.model.setPaint(this.paint); this.preview.dirty = true; this.shownPaint = this.paint;
     }
+    this.preview?.wear(this.look);
     // the bill: parts in this build not yet owned
     const bill = $('g-bill'), fit = $('g-fit');
     if (this.career?.freeParts) {
@@ -424,6 +438,6 @@ export class Garage {
 
   describe(cat, o) {
     const f = cat ? { name: o.name, desc: o.desc } : this.focus?.o ? { name: this.focus.o.name, desc: this.focus.o.desc } : this.focus;
-    $('g-desc').innerHTML = f ? `<b>${esc(f.name)}</b>${f.desc ? ` ${esc(f.desc)}` : ''}` : '<span class="dim">Pick the parts. Drag the truck to turn it, scroll to zoom.</span>';
+    $('g-desc').innerHTML = f ? `<b>${esc(f.name)}</b>${f.desc ? ` ${esc(f.desc)}` : ''}` : `<span class="dim">${this.tab === 'look' ? 'Pick a paint, a design, a number, your own words.' : 'Pick the parts.'} Drag the truck to turn it, scroll to zoom.</span>`;
   }
 }

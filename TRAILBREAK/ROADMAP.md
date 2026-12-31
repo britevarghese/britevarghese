@@ -10,7 +10,7 @@ New features, in the order they are being built. Done ones are described in the 
 | 4 | Skills and speed cameras | Jumps, drifts, two wheels, climbs, fords, close passes; stars at 59 speed cameras | Done |
 | 5 | Logbook | Distance by car, records, badges, three challenges a day | Done (I) |
 | 6 | Rescue calls | Somebody is stuck or broken down: go there, winch them out or lend a hand | Done |
-| 7 | Stickers and stripes | Racing numbers, stripes and your own text on the car, seen by friends too. Needs: a second paint layer on every body, a page in the garage, a code in the room's messages | Next |
+| 7 | Stickers and stripes | Twelve designs in two colours, a number, your own words on the car, seen by friends too | Done (garage: Paint and stickers) |
 | 8 | Scout drone | Flown ahead from where you stand to look at the track; the truck waits. Needs: the free camera of photo mode in the running game, a battery, a range | |
 | 9 | Driving school | Short lessons with an instructor: mud, sand, ice, rocks, slopes, the winch; each proved to be passable | |
 | 10 | Trailers | A boat, a car trailer, a caravan: towed on the game's physics, reversed, sold and hauled. Needs: a hitch joint in the physics, brakes, sway | |

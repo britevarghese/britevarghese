@@ -7,6 +7,7 @@
 // the tyres, bigger tyres fill the arches, and the rest of the build is on the truck: the tread pattern, beadlocks,
 // snorkel, light bar, roof rack, rock sliders, skid plates, the winch and its rope, a hood scoop on the big-block.
 
+import { stickerSheet, STICKER_GLSL } from './Stickers.js';
 import * as THREE from 'three';
 import { PART_MOUNTS } from './partMounts.js';
 import { lampLens } from './Lamps.js';
@@ -165,6 +166,7 @@ function paintMaterial(hex, uniforms) {
     sh.uniforms.uDustTint = { value: DUST_TINT };
     for (const k of ['uRain', 'uRainT', 'uWet', 'uFine']) sh.uniforms[k] = WEATHER_UNIFORMS[k];
     if (uniforms.uLivery) { sh.uniforms.uLivery = uniforms.uLivery; sh.uniforms.uLiveryBox = uniforms.uLiveryBox; }
+    for (const k of ['uStick', 'uStickAt', 'uStickW']) sh.uniforms[k] = uniforms[k];
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vLocal;\nvarying vec3 vLocalN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLocal = position;\nvLocalN = normal;');
@@ -185,6 +187,7 @@ uniform vec3 uDustTint;
 uniform sampler2D uLivery;
 uniform vec4 uLiveryBox;   // half its length, the foot and the top of its words, where its driver sits
 #endif
+${STICKER_GLSL}
 float gMud = 0.0;
 float gDust = 0.0;
 float gLined = 0.0;
@@ -215,6 +218,9 @@ vec3 runs(vec2 P, float t) {
   { float s = vLocalN.x > 0.0 ? 0.5 - vLocal.z / (2.0 * uLiveryBox.x) : 0.5 + vLocal.z / (2.0 * uLiveryBox.x); vec2 u = vec2(clamp(s, 0.002, 0.998), clamp((vLocal.y - uLiveryBox.y) / (uLiveryBox.z - uLiveryBox.y), 0.01, 0.99));
     vec3 c = texture2D(uLivery, u).rgb, topC = vLocal.z > uLiveryBox.w + 0.75 || vLocal.z < uLiveryBox.w - 1.35 ? vec3(0.005, 0.016, 0.068) : vec3(0.85, 0.88, 0.9);
     diffuseColor.rgb = mix(topC, c, smoothstep(0.35, 0.6, abs(vLocalN.x))); }
+#endif
+#ifdef STICKERS
+  { vec4 s = sticker(); gStick = s.a; diffuseColor.rgb = diffuseColor.rgb * (1.0 - s.a) + s.rgb; }   // (what it wears: render/Stickers.js)
 #endif
 {
   // mud thrown up by the tyres: in a fan round each wheel arch, longest behind it, and thick along the sills and low
@@ -271,6 +277,7 @@ vec3 runs(vec2 P, float t) {
 }`)
       // mud and dust dull the shine (wet mud shines a little itself)
       // (and it stands off the paint: lit as something laid on it)
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n#ifdef STICKERS\nmetalnessFactor *= 1.0 - gStick;\n#endif')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 if (gCake > 0.0 || gMud > 0.0) {
   vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1), k = 1.0 - smoothstep(0.004, 0.02, length(sx) + length(sy));
@@ -1521,7 +1528,7 @@ export class TruckModel {
       uArch: { value: Array.from({ length: 6 }, () => new THREE.Vector4(-100, 0, 0.1, 0)) },     // (each wheel: its hub's height and way along, radius)
       uCabin: { value: new THREE.Vector4(0, 0, 0, 0) }, uCabinTo: { value: new THREE.Vector3() },   // (where its cabin is: lined inside)
       uSeat: { value: 0 },                                                                          // (seen from the driver's seat)
-      uDust: { value: 0 },
+      uDust: { value: 0 }, uStick: { value: null }, uStickAt: { value: new THREE.Vector4(1, 0, 0, 1) }, uStickW: { value: new THREE.Vector2(1, 1) },
     };
     this.paint = paintMaterial(paintHex, this.uniforms);
     const look = spec.look || {}, canvasTop = look.top === 'canvas';
@@ -1899,6 +1906,17 @@ export class TruckModel {
   }
 
   setPaint(hex) { this.paint.color.set(hex); this.paint.metalness = metalOf(hex); }
+  /** The shapes of its body, its paint's marked, for the door to be measured on (render/Stickers.js sideOf). */
+  painted() {
+    const L = [], inv = new THREE.Matrix4(), I = new THREE.Matrix4(); this.root.updateMatrixWorld(true); inv.copy(this.body.matrixWorld).invert();
+    this.body.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !o.visible || o.userData.shadeOnly) return; const paint = o.material === this.paint, at = paint ? null : new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld), here = !at || at.elements.every((e, i) => Math.abs(e - I.elements[i]) < 1e-5); L.push({ position: o.geometry.attributes.position, index: o.geometry.index, paint, at: here ? null : at }); }); return L;
+  }
+  /** What it wears over its paint (a code: game/Stickers.js; '' nothing), its sheet so many pixels long. redraw(): once its letters are in (render/Stickers.js). */
+  setLook(code, sharp = 1024, redraw) {
+    if ((code || '') === (this.look || '')) return; this.look = code || ''; const U = this.uniforms, had = U.uStick.value, S = stickerSheet(this.look, this.spec, sharp, redraw, this.look ? this.painted() : null), P = this.paint;
+    U.uStick.value = S?.map || null; if (S) { U.uStickAt.value.copy(S.at); U.uStickW.value.copy(S.w); } if (had) { had.userData.gone = true; had.dispose(); }
+    if (!!S !== !!P.defines.STICKERS) { if (S) P.defines.STICKERS = 1; else delete P.defines.STICKERS; P.needsUpdate = true; }
+  }
   setLights(on) {
     this.lampMats.forEach((m, i) => { m.emissiveIntensity = this.broken?.[i] ? 0 : on ? 3.5 : 0.15; });
     this.headMats.forEach((list, i) => { for (const m of list) m.emissiveIntensity = this.broken?.[i] || !on ? 0 : m.userData.glow; });
@@ -2230,7 +2248,7 @@ export class TruckModel {
     if (this.gone) return;
     this.detail(0); this.gone = true;
     for (const L of this.light || []) for (const g of [L.mid, L.far]) if (g !== L.base && !g.userData.cached) g.dispose();
-    this.mirrors?.dispose(); this.under.dispose();
+    this.mirrors?.dispose(); this.under.dispose(); const wears = this.uniforms.uStick.value; if (wears) { wears.userData.gone = true; wears.dispose(); }
     this.driver?.dispose?.(); this.plates?.userData.dispose();
     this.root.traverse((o) => { if (o.geometry && !o.geometry.userData.cached) o.geometry.dispose(); });
     for (const m of [this.paint, this.top, ...this.lampMats, ...this.headMats.flat(), this.barMat, ...this.tailMats, this.revMat, this.revGlass, this.screen, ...this.glassMats]) m?.dispose();

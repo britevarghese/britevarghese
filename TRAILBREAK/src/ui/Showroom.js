@@ -1,6 +1,7 @@
 // The showroom: where a car is chosen, in the lobby and at the dealer. The car in 3D on a showroom's turntable (drag to
 // turn it, wheel or pinch to come closer), beside it its maker and model, how rare it is, its price and the maker's
 // figures, and the button that takes it; under them every car on a rail of cards (all, the sports cars, the 4x4s).
+import { cleanLook } from '../game/Stickers.js';
 import { TruckView } from './TruckView.js';
 import { TRUCKS, truckSpec } from '../physics/trucks.js';
 import { buildStats } from '../physics/Upgrades.js';
@@ -68,7 +69,7 @@ export class Showroom {
   }
 
   /**
-   * Open it. o: { title, current (the car in use), paint (#hex), builds ({ id: code }), owns(id), action(id) ->
+   * Open it. o: { title, current (the car in use), paint (#hex), builds ({ id: code }), looks ({ id: what it wears }), owns(id), action(id) ->
    * { label, enabled, run, note } (what the button does for that car), onClose }.
    */
   open(o) {
@@ -85,13 +86,13 @@ export class Showroom {
    * (ui/Garage.js prewarm): made at the dealer's first opening, it held the game for a fifth of a second. The screen is
    * laid out unseen for a moment meanwhile, so the view has its size.
    */
-  async prewarm(id, code, paint) {
+  async prewarm(id, code, paint, look = '') {
     const el = this.el;
     if (!el.classList.contains('hidden')) return;
     // (laid out before the view is made: its size first, then its shaders, and its picture once they are ready)
     el.style.visibility = 'hidden'; el.classList.remove('hidden');
     try {
-      await this.view.show(id, code, paint);
+      await this.view.show(id, code, paint, undefined, look);
       this.view.stop();
       const p = this.view.preview; if (!p) return;
       p.resize();
@@ -125,7 +126,7 @@ export class Showroom {
     const o = this.o, t = TRUCKS[id];
     if (!t) return;
     this.id = id;
-    this.view.show(id, o.builds?.[id] || '', o.paint);
+    this.view.show(id, o.builds?.[id] || '', o.paint, undefined, cleanLook(o.looks?.[id]));
     const [maker, model] = makeAndModel(t.name), price = TRUCK_PRICES[id] ?? 0, r = rarity(price);
     const badge = this.$('.sr-badge'), bt = BADGE[maker] || (maker || model.split(' ')[0]).toUpperCase();
     badge.textContent = bt;

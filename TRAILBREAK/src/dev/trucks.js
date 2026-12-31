@@ -18,7 +18,7 @@ await loadTruckAsset(spec.style);                    // (a model body: loaded be
 if (q.has('driver') && q.get('driver') !== 'drawn') await loadDriverAssets(q.get('driver'));
 const view = new GaragePreview(document.getElementById('c'));
 view.showDriver = q.get('driver');                   // (driver=freya, or 1: that driver in the seat; steer=rad: the wheel turned)
-view.show(spec, '#' + (q.get('paint') || 'b5532c'));
+view.show(spec, '#' + (q.get('paint') || 'b5532c'), null, q.get('wears') || '');         // (wears=5-f2f0ea-c9382b-1-27-WORDS: game/Stickers.js)
 if (q.get('steer') && view.model.steeringWheel) {
   // turned there smoothly (the hands taking new grips on the way), as the game would
   const to = Number(q.get('steer'));

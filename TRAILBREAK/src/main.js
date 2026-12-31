@@ -49,14 +49,13 @@ import { PageKeys } from './ui/PageKeys.js';
 import { LoadBar } from './ui/LoadBar.js';
 import { keepSaves } from './core/Saves.js';
 import { idle, setPlaying } from './core/Idle.js';
+import { PAINTS, PAINT_NAMES, cleanLook } from './game/Stickers.js';
 import { startLevel, ownLevel, rememberLevel, cardAdvice, afterReset, levelName } from './game/Quality.js';
 
 const $ = (id) => document.getElementById(id);
 // the worlds to drive (world/maps/world.js), each its maps joined into one: the Wilds first, all off-road, and the road
 // world from the coast to the snow
 const MAPS = WORLD_DEFS, MAP_IDS = Object.keys(MAPS), DEFAULT_MAP = MAP_IDS[0];
-const PAINTS = ['#b5532c', '#3d6b8c', '#6b7d3e', '#c9a227', '#8c2f2f', '#e6e1d3', '#2f4f3a', '#4a4a4a'];
-const PAINT_NAMES = ['Rust orange', 'Steel blue', 'Olive green', 'Mustard yellow', 'Dark red', 'Cream', 'Forest green', 'Graphite'];
 const STORE = 'trailbreak.settings';
 // (the Windows app: the saves are in a file as well, and the newer of the two is what the game starts with. Before anything reads them)
 let keepNow = null;
@@ -67,6 +66,7 @@ const settings = Object.assign({ name: '', map: DEFAULT_MAP, truck: 'thar', driv
   try { return JSON.parse(localStorage.getItem(STORE) || '{}'); } catch { return {}; }
 })());
 if (!settings.builds || typeof settings.builds !== 'object') settings.builds = {};
+if (!settings.looks || typeof settings.looks !== 'object') settings.looks = {};      // (what each car wears: game/Stickers.js)
 settings.driver = driverId(settings.driver);
 // the Mahindra Thar is the truck to start in: everyone who had another picked gets it once (and can pick theirs again)
 if (!settings.tharDefault) { settings.truck = 'thar'; settings.tharDefault = 1; }
@@ -148,7 +148,7 @@ function lobby(again = null) {
   // the picked truck in 3D, with its build and paint
   const view = new TruckView($('truck-view'), { bare: true });
   const showView = () => {
-    view.show(settings.truck, settings.builds[settings.truck], settings.paint, settings.driver);
+    view.show(settings.truck, settings.builds[settings.truck], settings.paint, settings.driver, cleanLook(settings.looks[settings.truck]));
     $('truck-view-name').textContent = (TRUCKS[settings.truck] || TRUCKS.ranger).name;
   };
   const showBuild = () => {
@@ -167,7 +167,7 @@ function lobby(again = null) {
     view.stop();
     showroom.open({
       title: 'Choose your truck', about: 'Drag to turn it round, scroll to come closer.',
-      current: settings.truck, paint: settings.paint, builds: settings.builds,
+      current: settings.truck, paint: settings.paint, builds: settings.builds, looks: settings.looks,
       owns: (id) => career.ownsTruck(id),
       action: (id) => {
         const t = TRUCKS[id], price = TRUCK_PRICES[id] ?? 0;
@@ -183,20 +183,22 @@ function lobby(again = null) {
   showTrucks();
   showBuild();
   $('open-garage').onclick = async () => {
-    const code = await garage.open({ truckId: settings.truck, code: settings.builds[settings.truck], paint: settings.paint, fitLabel: 'Use this build', career, world: settings.map, who: settings.name });
+    const code = await garage.open({ truckId: settings.truck, code: settings.builds[settings.truck], paint: settings.paint, fitLabel: 'Use this build', career, world: settings.map, who: settings.name,
+      look: cleanLook(settings.looks[settings.truck]), onLook: (c) => { settings.looks[settings.truck] = c; save(); }, onPaint: (c) => { settings.paint = c; save(); markPaint(); } });
     if (code) { settings.builds[settings.truck] = code; save(); }
     showBuild();
   };
-  const paintsEl = $('paints');
+  const paintsEl = $('paints'), markPaint = () => { for (const c of paintsEl.children) c.classList.toggle('sel', c.dataset.c === settings.paint); };
   paintsEl.innerHTML = '';
   for (const [i, p] of PAINTS.entries()) {
     const b = document.createElement('button');
-    b.className = 'paint' + (settings.paint === p ? ' sel' : '');
+    b.className = 'paint'; b.dataset.c = p;
     b.style.background = p;
     b.title = PAINT_NAMES[i]; b.setAttribute('aria-label', PAINT_NAMES[i]);
-    b.onclick = () => { settings.paint = p; save(); for (const c of paintsEl.children) c.classList.remove('sel'); b.classList.add('sel'); showView(); };
+    b.onclick = () => { settings.paint = p; save(); markPaint(); showView(); };
     paintsEl.appendChild(b);
   }
+  markPaint();
   // who is at the wheel
   const driversEl = $('drivers');
   driversEl.innerHTML = '';                           // (laid out again after a room that couldn't be joined)
@@ -420,6 +422,7 @@ async function start() {
     world, renderer, terrain, vegetation, grass, tea, rocks, water, landmarks, breakView, effects, rope, audio, net, voice, hud, input, settings, garage, career,
     truckId: settings.truck, build: settings.builds[settings.truck] || '', paint: settings.paint, driver: settings.driver, name: settings.name, mapName: M.name, dealerName: M.dealer,
   });
+  game.onLooks = save;
   game.onBuild = (id, code) => { settings.truck = id; settings.builds[id] = code; save(); };
   game.onAutoQuality = (level, stuck) => { rememberLevel(settings, level, stuck); save(); game.onQualityShown?.(); };
   $('m-dmg').onclick = () => game.fitSpare();          // (a tap on phones)

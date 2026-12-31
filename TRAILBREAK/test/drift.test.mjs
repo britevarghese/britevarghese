@@ -111,3 +111,11 @@ test('the cabin the game builds stays under the car\'s own bonnet: how high that
 });
 
 test('only what shines on a car is given a shader that mirrors', async () => { const { shines } = await import('../src/render/CarMirror.js'); const M = (o) => new THREE.MeshPhysicalMaterial(o); assert.ok(shines(M({ roughness: 0.42, clearcoat: 1 }))); assert.ok(shines(M({ roughness: 0.05, transparent: true }))); assert.ok(shines(M({ roughness: 0.15, metalness: 1 }))); assert.ok(!shines(M({ roughness: 0.9 }))); assert.ok(!shines(M({ roughness: 0.3, roughnessMap: new THREE.Texture() })), 'leather'); });
+
+test('a big flat piece of trim under a panel does not swell up through it as they are rounded', async () => {
+  const { roundedAll, swell } = await import('../src/render/Round.js'), THREE = await import('three');
+  // a bonnet's lining of two big triangles whose corners lean as if it were a dome, 3 cm under the paint
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-0.6, 0, -0.5, 0.6, 0, -0.5, 0.6, 0, 0.5, -0.6, 0, 0.5]), 3)); const n = [[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([x, z]) => { const l = Math.hypot(0.6 * x, 1, 0.6 * z); return [0.6 * x / l, 1 / l, 0.6 * z / l]; }); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n), 3)); g.setIndex([0, 2, 1, 0, 3, 2]);
+  const top = (name) => { const P = roundedAll([{ g, most: swell(name) }])[0].attributes.position; let y = -9; for (let i = 0; i < P.count; i++) y = Math.max(y, P.getY(i)); return y; };
+  assert.ok(top('trim:Material.005') < 0.006, `the lining rose ${top('trim:Material.005')}`); assert.ok(top('paint:Body') > 0.012 && top('paint:Body') <= 0.031, `paint has its curve: ${top('paint:Body')}`);
+});

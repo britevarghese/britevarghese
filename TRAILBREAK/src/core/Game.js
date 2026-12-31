@@ -1,4 +1,5 @@
 // The game loop: input -> physics (fixed 480 Hz substeps) -> models, camera, effects, sound -> network -> HUD -> frame.
+import { cleanLook } from '../game/Stickers.js';
 import * as THREE from 'three';
 import { Vehicle, simulate } from '../physics/Vehicle.js';
 import { truckSpec, TRUCKS } from '../physics/trucks.js';
@@ -147,7 +148,7 @@ export class Game {
     this.build = this.spec.buildCode;
     this.vehicle = new Vehicle(this.spec);
     this.vehicle.damage.setLevel(this.settings.damage);
-    this.model = modelFor(this.spec, this.truckId, this.paint, { mirrors: true, driver: this.driver, plate: this.plateFor(this.name, this.truckId) });
+    this.model = modelFor(this.spec, this.truckId, this.paint, { mirrors: true, driver: this.driver, plate: this.plateFor(this.name, this.truckId) }); this.dress();
     this.scene.add(this.model.root);
     this.renderer.subject = this.model;
     this.model.lighten();                                   // (its shadow; and it, seen from a way off)
@@ -719,7 +720,7 @@ export class Game {
     if (v.dt.drive === '4wd' && old.dt.drive === '4wd') v.dt.fourWD = old.dt.fourWD;
     const was = this.model;
     this.scene.remove(was.root);
-    this.model = modelFor(this.spec, this.truckId, this.paint, { mirrors: true, driver: this.driver, plate: this.plateFor(this.name, this.truckId) });
+    this.model = modelFor(this.spec, this.truckId, this.paint, { mirrors: true, driver: this.driver, plate: this.plateFor(this.name, this.truckId) }); this.dress();
     this.model.setDirt(this.dirt); this.model.setDust(this.dust);
     this.scene.add(this.model.root);
     this.renderer.subject = this.model;
@@ -765,12 +766,12 @@ export class Game {
 
   /** The garage's 3D view made ahead, with this truck in it (ui/Garage.js prewarm: on the loading screen). */
   /** (On low graphics neither is: a graphics card short of room has a car's pictures once, and the page waits a moment the first time it opens.) */
-  prewarmGarage() { if (this.quality() === 'low') return undefined; return this.garage?.prewarm?.({ truckId: this.truckId, code: this.build, paint: this.myColor }); }
+  prewarmGarage() { if (this.quality() === 'low') return undefined; return this.garage?.prewarm?.({ truckId: this.truckId, code: this.build, paint: this.myColor, look: this.look }); }
 
   /** The dealer's likewise (ui/Showroom.js prewarm). */
   prewarmDealer() {
     if (!this.career || this.quality() === 'low') return Promise.resolve();
-    return showroomFor(document.getElementById('showroom')).prewarm(this.truckId, this.settings.builds?.[this.truckId] || '', this.myColor)
+    return showroomFor(document.getElementById('showroom')).prewarm(this.truckId, this.settings.builds?.[this.truckId] || '', this.myColor, this.look)
       .catch((e) => console.warn('dealer view', e));
   }
 
@@ -789,7 +790,7 @@ export class Game {
     this.audio.setMuted('menu', true);
     this.closePage = () => this.garage.shut?.();
     const code = await this.garage.open({
-      truckId: this.truckId, code: this.build, paint: this.myColor, career: this.career, nav: true, world: this.world.map.id, who: this.name,
+      truckId: this.truckId, code: this.build, paint: this.myColor, career: this.career, nav: true, world: this.world.map.id, who: this.name, look: this.look, onLook: (c) => this.wear(c), onPaint: (c) => this.repaint(c),
       players: this.net?.connected ? { n: this.remotes.size + 1, max: this.net.maxPlayers || this.remotes.size + 1 } : null,
       fitLabel: here ? 'Fit these parts' : 'Fit at station',
       note: here ? '' : 'Fitting parts will take the truck back to the station garage.',
@@ -819,6 +820,14 @@ export class Game {
   /** A car's number plate here (null in a world without its own): the same to everyone who sees it. */
   plateFor(who, truckId) { return plateOf(`${who || 'Driver'} ${truckId}`, this.world.map.id); }
 
+  /** What our car wears over its paint (game/Stickers.js: kept for each car). */
+  get look() { return cleanLook(this.settings.looks?.[this.truckId]); }
+  /** It on (its sheet finer on the levels that have the room for it). */
+  dress() { this.model.setLook(this.look, this.quality() === 'low' ? 1024 : 2048); }
+  /** Another look, or another paint, picked in the garage: on at once, kept, and seen by friends. */
+  wear(code) { (this.settings.looks ||= {})[this.truckId] = code; this.dress(); this.onLooks?.(); }
+  repaint(hex) { this.paint = this.color = this.settings.paint = hex; this.model.setPaint(hex); this.onLooks?.(); }
+
   get myColor() { return '#' + new THREE.Color(this.paint).getHexString(); }
 
   /** The dealer: the showroom (ui/Showroom.js); buy a car, or swap to one you own (delivered to the station garage). */
@@ -833,7 +842,7 @@ export class Game {
     this.closePage = () => S.close();
     S.open({
       title: this.dealerName || `${(this.mapName || 'Offroad').split(' ')[0]} Motors`, about: 'Drag to turn it round, scroll to come closer.',
-      current: this.truckId, paint: this.myColor, builds: this.settings.builds || {},
+      current: this.truckId, paint: this.myColor, builds: this.settings.builds || {}, looks: this.settings.looks || {},
       owns: (id) => C.ownsTruck(id),
       action: (id) => {
         const price = TRUCK_PRICES[id] ?? 0, name = TRUCKS[id].name;
@@ -1514,7 +1523,7 @@ export class Game {
       const spec = truckSpec(s.truck, s.cfg || undefined, cargoOf(load));
       const color = MATE_COLORS[r.id % MATE_COLORS.length];
       const who = driverId(s.driver);
-      rv = { id: r.id, name: r.name, truckId: s.truck, cfg: s.cfg, load, spec, model: modelFor(spec, s.truck, s.paint, { driver: who, plate: this.plateFor(r.name, s.truck) }), color, paint: s.paint, driver: who };
+      rv = { id: r.id, name: r.name, truckId: s.truck, cfg: s.cfg, load, spec, model: modelFor(spec, s.truck, s.paint, { driver: who, plate: this.plateFor(r.name, s.truck) }), color, paint: s.paint, look: s.look || '', driver: who }; rv.model.setLook(rv.look);
       rv.tag = nameTag(r.name, color);
       rv.model.root.add(rv.tag);
       rv.tag.position.set(0, spec.roofY + spec.raise - spec.cgHeight + 0.5, 0);
@@ -1536,6 +1545,7 @@ export class Game {
       rv.spheres = this.sphereCache.get(key);
       this.remotes.set(r.id, rv);
     }
+    if (rv.look !== (s.look || '')) { rv.look = s.look || ''; rv.model.setLook(rv.look); }
     if (rv.paint !== s.paint) { rv.model.setPaint(s.paint); rv.paint = s.paint; }
     if (rv.driver !== driverId(s.driver)) this.seatMate(rv, driverId(s.driver));
     rv.name = r.name;
@@ -2627,7 +2637,7 @@ export class Game {
         ? { to: W.kind, a: [W.anchor.x, W.anchor.y, W.anchor.z], f: [W.fairlead.x, W.fairlead.y, W.fairlead.z], len: W.len, ten: W.tension }
         : { to: W.target, a: [W.anchorLocal.x, W.anchorLocal.y, W.anchorLocal.z], f: [W.fairlead.x, W.fairlead.y, W.fairlead.z], len: W.len, ten: W.tension, rate: W.rate || 0 };
     }
-    return { truck: this.truckId, cfg: this.build, help: this.helpOn, paint: this.myColor, driver: this.driver, lights, winch, load: this.cargo ? `${this.cargo.kind}:${this.cargo.count}` : '' };
+    return { truck: this.truckId, cfg: this.build, help: this.helpOn, paint: this.myColor, look: this.look, driver: this.driver, lights, winch, load: this.cargo ? `${this.cargo.kind}:${this.cargo.count}` : '' };
   }
 
   /** Every truck there is, ours and friends', as the people about the place see them (game/Folk.js Bystander.update, Company.moment). */

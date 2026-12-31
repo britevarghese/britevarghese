@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { findBulbs } from './Lamps.js';
 import { openBays } from './Bays.js';
-import { roundedSlowly, splits } from './Round.js';
+import { roundedSlowly, splits, swell } from './Round.js';
 import { TRUCKS } from '../physics/trucks.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -85,7 +85,7 @@ export function loadTruckAsset(id, base = '/assets/trucks/') {
 async function roundOff(gltf) {
   const meshes = []; let n = 0; gltf.scene.traverse((o) => { if (o.isMesh) { meshes.push(o); n += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3; } });
   const k = splits(n); if (!k) return; gltf.scene.updateMatrixWorld(true); let G = meshes.map((o) => floats(o.geometry));
-  for (let i = 0; i < k; i++) G = await roundedSlowly(meshes.map((o, m) => ({ g: G[m], M: o.matrixWorld })), () => new Promise((r) => setTimeout(r)));
+  for (let i = 0; i < k; i++) G = await roundedSlowly(meshes.map((o, m) => ({ g: G[m], M: o.matrixWorld, most: swell(o.material.name) })), () => new Promise((r) => setTimeout(r)));
   meshes.forEach((o, m) => { o.geometry = G[m]; });
 }
 

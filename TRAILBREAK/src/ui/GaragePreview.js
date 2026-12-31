@@ -118,10 +118,10 @@ export class GaragePreview {
     canvas.addEventListener('wheel', (e) => { zoom(e.deltaY > 0 ? 1.08 : 0.93); e.preventDefault(); }, { passive: false });
   }
 
-  /** Show a truck (physics spec with a build) in a paint colour (plate: with its number plate, where its world has its own). */
-  show(spec, paint, plate = null) {
+  /** Show a truck (physics spec with a build) in a paint colour (plate: with its number plate, where its world has its own; look: what it wears over it, game/Stickers.js). */
+  show(spec, paint, plate = null, look = '') {
     let m;
-    try { m = new TruckModel(spec, paint, { driver: this.showDriver || false, plate }); } catch (e) { console.error('garage model:', e); return; }   // (keep the last one)
+    try { m = new TruckModel(spec, paint, { driver: this.showDriver || false, plate }); m.setLook(look, this.sheet(), () => { this.dirty = true; }); } catch (e) { console.error('garage model:', e); return; }   // (keep the last one)
     // (another car: the last one's pictures come off this view's card once the new one's are on it)
     if (this.model) { this.stale = new Set([...(this.stale || []), ...texturesOf(this.renderer, this.model.root)]); this.scene.remove(this.model.root); this.model.dispose(); }
     this.model = m; this.resting = false;
@@ -135,6 +135,11 @@ export class GaragePreview {
     this.dirty = true;
     this.warm();
   }
+
+  /** How long a sheet of stickers is here (pixels). */
+  sheet() { return this.canvas.clientWidth * this.renderer.getPixelRatio() > 900 ? 2048 : 1024; }
+  /** Something else worn over the paint of what is shown. */
+  wear(look) { if (!this.model) return; const had = !!this.model.look; this.model.setLook(look, this.sheet(), () => { this.dirty = true; }); this.dirty = true; if (!had && look) this.warm(); }
 
   /** Another driver (game/Drivers.js, their model loaded) at the wheel of what is shown. */
   seat(driver) {

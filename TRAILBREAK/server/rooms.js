@@ -15,7 +15,7 @@ const crypto = require('crypto');
  *                       seat free, or a new public room (rooms opened by code stay private: only their link gets in)
  *   server -> client  {t:'welcome', id, room, map, public, tickRate, maxPlayers, players:[{id,name}], beacons:[id...], seat}
  *   client -> server  {t:'state', s:{p:[x,y,z], q:[x,y,z,w], v:[x,y,z], w:[x,y,z], wh:[[susp, spin, steer] x4],
- *                       rpm, thr, brk, lights, truck, cfg, paint, driver, warp, winch, load, ts (when it was taken, server clock ms)}}
+ *                       rpm, thr, brk, lights, truck, cfg, paint, look?, driver, warp, winch, load, ts (when it was taken, server clock ms)}}
  *                       idle: 1 when the game is paused
  *                       cfg: the truck's build (garage parts), a short [0-9a-z] code; help: 1 when calling for a tow
  *                       load: a delivery's load on board, "<kind>:<count>" ("cement:8"), or '' (game/Jobs.js)
@@ -101,6 +101,8 @@ const MAX_CAMPS = 200, MAX_FOLK = 24000;       // camps a room keeps the keepers
 const FOLK_QUIET = 6000;       // ms: a keeper not heard from for so long can lose a camp to another
 
 /** A truck's or a driver's name for the game's tables: plain letters and figures, and nothing every object has by itself ('constructor'). */
+// (what a car wears over its paint: src/game/Stickers.js, whose form this is)
+const LOOK = /^\d{1,2}-[0-9a-f]{6}-[0-9a-f]{6}-[0-3]-\d{0,3}-[A-Z0-9 .!&'-]{0,16}$/;
 function cleanId(s, fallback) { return typeof s === 'string' && /^[a-z0-9]{1,16}$/.test(s) && !(s in {}) ? s : fallback; }
 function isNum(n) { return typeof n === 'number' && Number.isFinite(n); }
 function vec(a, n) { return Array.isArray(a) && a.length === n && a.every(isNum); }
@@ -448,6 +450,7 @@ class Room {
       cfg: typeof s.cfg === 'string' && /^[0-9a-z]{1,24}$/.test(s.cfg) ? s.cfg : (prev ? prev.cfg : ''),
       help: s.help ? 1 : 0,
       paint: /^#[0-9a-fA-F]{6}$/.test(s.paint) ? s.paint : (prev ? prev.paint : '#b5532c'),
+      ...(typeof s.look === 'string' && LOOK.test(s.look) ? { look: s.look } : {}),
       driver: cleanId(s.driver, ''),
       warp,
       winch,
