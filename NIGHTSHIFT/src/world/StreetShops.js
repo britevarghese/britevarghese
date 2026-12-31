@@ -8,6 +8,7 @@ import { ShopFolk } from './ShopFolk.js';
 import { PRESETS } from '../core/QualityManager.js';
 
 const hyp = (a, b) => Math.sqrt(a * a + b * b), IN = 0.05;
+function drop() { this.array = null; }   // (once it's on the graphics card: a megabyte and a half a shop)
 const cross = (P, Q) => { for (const [A, B] of [[P, Q], [Q, P]]) for (const [ax, az] of [[A.nx, A.nz], [A.nz, -A.nx]]) { const f = (R, d) => { let lo = 1e9, hi = -1e9; for (const u of [-1, 1]) for (const v of [0, d]) { const x = R.mx + R.nz * u * R.hw - R.nx * v, z = R.mz - R.nx * u * R.hw - R.nz * v, q = x * ax + z * az; lo = Math.min(lo, q); hi = Math.max(hi, q); } return [lo, hi]; }, p = f(A, A.depth), q = f(B, B.depth); if (p[1] <= q[0] + 0.02 || q[1] <= p[0] + 0.02) return false; } return true; };
 
 /** How deep each shop of a house goes: to the wall behind it, not into another's. Where two meet at a corner of the house the one has its room there, and the other front is that one's show window: a shelf
@@ -79,7 +80,7 @@ export class StreetShops {
     for (const S of want) S.at = performance.now();
   }
   *_make(S) { fit(S.of); if (S.shut) return this._shutter(S); return yield* this.inside._steps(...roomOf(S), { gone: this.game.loot?.taken?.(S.key) }); }
-  _up(S, room) { S.room = room; S.k = 0; room.group.visible = false; if (!S.shut) this._front(S, room); const I = this.inside, F = I.far; room.group.traverse((o) => { if (o.isMesh) for (const k in F) if (o.material === I[k]) o.material = F[k]; o.matrixAutoUpdate = false; o.updateMatrix(); if (o.isMesh) { o.frustumCulled = true; o.geometry.computeBoundingSphere(); } }); this.game.scene.add(room.group); room.group.updateMatrixWorld(true); S.at = performance.now(); this.made.set(S, S); }
+  _up(S, room) { S.room = room; S.k = 0; room.group.visible = false; if (!S.shut) this._front(S, room); const I = this.inside, F = I.far; room.group.traverse((o) => { if (o.isMesh) for (const k in F) if (o.material === I[k]) o.material = F[k]; o.matrixAutoUpdate = false; o.updateMatrix(); if (o.isMesh) { o.frustumCulled = true; o.geometry.computeBoundingSphere(); if (!S.shut) for (const a of [...Object.values(o.geometry.attributes), o.geometry.index]) if (a) a.onUpload(drop); } }); this.game.scene.add(room.group); room.group.updateMatrixWorld(true); S.at = performance.now(); this.made.set(S, S); }
   // beside an opening narrower than the front (the show window round the corner has its room there) the wall; before a show window its glass
   _front(S, room) {
     const W = S.wide / 2 - S.pw, hz = S.depth / 2, y0 = 0, add = (u0, u1, h, d, mat, z = 0.03) => { if (u1 - u0 < 0.02) return; const m = new THREE.Mesh(new THREE.BoxGeometry(u1 - u0, h, d).translate((u0 + u1) / 2 - S.mid, y0 + h / 2, hz + z), mat); m.name = 'shopFront'; room.group.add(m); };

@@ -1743,6 +1743,9 @@ Said: "And why the shops are like a photos - every single shops or anythings any
 - [x] The crates of vegetables and the plastic chairs before the shops, and what a roadside tea stall has out (samovar, glasses, jars, bananas), are the things themselves. They were coloured blocks.
 - [x] The tea stalls by the road and the carts on the beach sell (`src/world/Counter.js`): tea, pazhampori, bananas; peanuts, ice cream, pickled mango.
 - [ ] Only looked at, not to be taken yet: the goods in a show window; the crates outside.
+- [x] "My focus is to make the game realistic as possible and optimized for all devices": on Very Low there were no shops at all, no signs, no fronts. They're there now, with their rooms. How many are open at once goes by the level (5 on Very Low
+  to 28 on Ultra) and is one of the things the game takes back by itself when the processor can't keep up (`LOAD`, `src/core/QualityManager.js`).
+- [x] Rooms two and three metres wide have a narrower counter and racks half as wide; one in twenty had nobody behind the counter for want of room.
 - [ ] With the WebGPU renderer the fronts are the painted ones, as before.
 
 ## 1.22: Kannur town and Payyambalam
