@@ -386,13 +386,14 @@ export class Pedestrians {
 
   // Out of whatever they've walked into: a wall's end, a pole, an open gate, a car that has stopped there. Their line along the road goes by the map, and what stands
   // on it was only looked at when the line was chosen
-  _outOf(p, dt) {
+  _outOf(p, dt, only = false) {
     const T = (this._oq ||= []), y = this._py(p), r = 0.21; let mx = 0, mz = 0; const push = (cx, cz, cos, sin, hx, hz) => { const dx = p.x + mx - cx, dz = p.z + mz - cz, lx = dx * cos - dz * sin, lz = dx * sin + dz * cos, a = hx + r - Math.abs(lx), b = hz + r - Math.abs(lz); if (!(a > 0 && b > 0)) return; const u = a < b ? (Math.sign(lx) || 1) * a : 0, v = a < b ? 0 : (Math.sign(lz) || 1) * b; mx += u * cos + v * sin; mz += -u * sin + v * cos; };
-    if (this.collision) for (const c of this.collision.query(p.x - 0.5, p.z - 0.5, p.x + 0.5, p.z + 0.5, T)) if (c.kind !== 'none' && !c.off && !c.broken && c.h > y + 0.5 && !((c.y0 ?? -1e9) > y + 1.7) && !(c.gate && p.board)) push(c.cx, c.cz, c.cos, c.sin, c.hx, c.hz);
+    let fast = 0; if (this.collision && !only) for (const c of this.collision.query(p.x - 0.5, p.z - 0.5, p.x + 0.5, p.z + 0.5, T)) if (c.kind !== 'none' && !c.off && !c.broken && c.h > y + 0.5 && !((c.y0 ?? -1e9) > y + 1.7) && !(c.gate && p.board)) push(c.cx, c.cz, c.cos, c.sin, c.hx, c.hz);
     // (on a platform of the metro: the cars standing in the street eight metres below aren't in anybody's way. One whose height nobody knew counted as on a level, and a jam down there pushed them off the edge)
     const up = p.stand?.kind === 'train' || p.board?.then?.kind === 'train';
-    for (const c of this.traffic || []) if (Math.abs(c.x - p.x) < 7 && Math.abs(c.z - p.z) < 7 && ((c.v || 0) < 1.5 || (p.down && c.state !== 'drive')) && Math.abs((c.y ?? c.phys?.s?.y ?? (up ? -1e9 : y)) - y) < 1.5) { const s = c.spec; push(c.x, c.z, Math.cos(c.yaw), Math.sin(c.yaw), (s?.w || 1.7) / 2, (s?.l || 4.2) / 2); }
-    const l = hyp(mx, mz); if (l < 0.02) return; const k = Math.min(1, 2.4 * dt / l); mx *= k; mz *= k; p.x += mx; p.z += mz;
+    for (const c of this.traffic || []) if (Math.abs(c.x - p.x) < 7 && Math.abs(c.z - p.z) < 7 && ((c.v || 0) < 1.5 || !p.down || c.state !== 'drive') && c !== p.rideOf && c !== p.shove?.c && Math.abs((c.y ?? c.phys?.s?.y ?? (up ? -1e9 : y)) - y) < 1.5) { const s = c.spec, a = mx, b = mz; push(c.x, c.z, Math.cos(c.yaw), Math.sin(c.yaw), (s?.w || 1.7) / 2, (s?.l || 4.2) / 2); if ((mx !== a || mz !== b) && c.v > 1.5) fast = 1; }
+    for (const v of this.T?.dyn || []) { const s = v.physics?.s, P = v.physics?.p; if (!s || !P || v.role === 'player' || Math.abs(s.x - p.x) > 7 || Math.abs(s.z - p.z) > 7 || Math.abs((s.y ?? y) - y) > 1.5) continue; const a = mx, b = mz; push(s.x, s.z, Math.cos(s.yaw), Math.sin(s.yaw), (P.width || 1.8) / 2, (P.length || 4.4) / 2); if (mx !== a || mz !== b) fast = 1; }   // (the police, a fire engine, somebody racing)
+    const l = hyp(mx, mz); if (l < 0.02) return; const k = Math.min(1, (fast ? 4.5 : 2.4) * dt / l);   /* (from the side of one that's rolling by they step back smartly) */ mx *= k; mz *= k; p.x += mx; p.z += mz;
     if (p.down) { const D = p.down; if (D.rag) D.rag.shift(mx, mz); D.x += mx; D.z += mz; return; }   // (lying where a bus has come to stand: out from under it)
     if (p.flee) { p.flee.x = p.x; p.flee.z = p.z; } else if (p.fight) { p.fight.x = p.x; p.fight.z = p.z; } else if (p.stand) {
       // (their place without the step aside they're just making: with it, that was added again every frame, and one crept off along the platform and over its edge)
@@ -610,7 +611,7 @@ export class Pedestrians {
         const P = this._pos(p);   // (read by index: unpacked, an iterator a person a frame)
         yaw = turn(p, p.face ?? P[2] + p.turnA, dt); p.x = P[0] + (p.ox || 0); p.z = P[1] + (p.oz || 0); p.yaw = yaw;
       }
-      if (d < 70 && dt > 0 && led === null && p.fy === undefined && !p.shop && !p.keeps && !p.board?.door && !p.board?.free && !p.stand?.pray && !p.stand?.play && (p.stand ? ((this._fr + i) & 15) === 0 : true)) this._outOf(p, dt);
+      if (d < 110 && dt > 0 && led === null && p.fy === undefined && !p.shop && !p.keeps && !p.board?.door && !p.stand?.pray && !p.stand?.play && (p.stand ? ((this._fr + i) & 15) === 0 : true)) this._outOf(p, dt, !!p.board?.free);
       p.d = d;
       if (dt > 0) { p.mvx = (p.x - (p.lx0 ?? p.x)) / dt; p.mvz = (p.z - (p.lz0 ?? p.z)) / dt; if (hyp(p.mvx, p.mvz) > 7) p.mvx = p.mvz = 0; } p.lx0 = p.x; p.lz0 = p.z;
       // caught in a downpour without an umbrella: hurry off indoors

@@ -20,9 +20,9 @@ export class Sit {
   update(dt, input) {
     const g = this.game, F = g.onFoot; this.html = null; this.t -= dt; if (this.at || !F?.active || F.dead || F.seq || F.climb || F.boat || F.onBus || F.inter?.busy || F.pistol?.armed || g.talk?.open_ || g.story?.cs || g.state.mode !== 'drive' || !(F.state.speed < 1.4)) return;
     const s = F.state, fx = Math.sin(F.camYaw), fz = Math.cos(F.camYaw); let best = null, bd = REACH; for (const q of this._round(s.x, s.z, s.y)) { const dx = q.x - s.x, dz = q.z - s.z, d = hyp(dx, dz), up = q.y - s.y; if (d > REACH || up < 0.15 || up > 1.0) continue; const k = d - 0.5 * ((dx * fx + dz * fz) / (d || 1)); if (k < bd && !this._taken(q)) { bd = k; best = q; } } if (!best) return;
-    this.html = 'press <span class="key">E</span> to sit down'; if ((g.hud.prompt.classList.contains('hidden') || g.counter?.html) && input.consume('event')) { this.html = null; this.sit(best); }
+    this.html = 'press <span class="key">E</span> to sit down'; if ((g.hud.prompt.classList.contains('hidden') || g.counter?.html || g.loot?.html) && input.consume('event')) { this.html = null; this.sit(best); }
   }
-  late() { const H = this.game.hud, C = this.game.counter?.html; if (this.at) { H.setPrompt(this.k === 1 ? '<span class="key">E</span> stand up' : null); return; } if (!this.html) return; if (H.prompt.classList.contains('hidden')) H.setPrompt(this.html); else if (C) H.setPrompt(`${C} · <span class="key">E</span> sit down`); }
+  late() { const H = this.game.hud, C = this.game.loot?.html || this.game.counter?.html; if (this.at) { H.setPrompt(this.k === 1 ? '<span class="key">E</span> stand up' : null); return; } if (!this.html) return; if (H.prompt.classList.contains('hidden')) H.setPrompt(this.html); else if (C) H.setPrompt(`${C} · <span class="key">E</span> sit down`); }
 
   sit(q) { const F = this.game.onFoot, s = F.state; this.at = q; this.from = { x: s.x, z: s.z, y: s.y }; this.k = 0; this.y0 = s.yaw; F.boat = this; F.pistol?.holster?.(); s.vx = s.vz = 0; s.speed = 0; F.human?.play?.('sitIdle', { hold: true, fade: 0.35 }); this.game.hud.setPrompt(null); }
 

@@ -1,3 +1,29 @@
+## 1.24.0
+
+- **Drivers see people on the road.** Cars, buses, the fire engine and the police brake for anybody lying, standing or working on the road and go round them. People look before they step out, and hurry on or step back if something comes. When an accident has been cleared, the firemen and the officer get into their vehicles before anybody drives off.
+- **Knock somebody off their scooter** and they get up, pick the scooter up, wheel it aside and ride on. No scooter moves by itself.
+- **Babu has a workshop**, up at Manathana and later in Thavakkara: a yard, a shed with three bays, a bench, tools, tyres, vehicles being worked on. So do the garages where you change your car. A car you deliver has to come to a stop there now; before, the talk started while it was still rolling, and it ended up in a wall.
+- **Everything has its hours.** Shops, offices, banks, schools and places of worship open and close as they do in Kerala; barbers are shut on Tuesdays. Shutters roll down, a note says why a shop is closed. People fall ill, go to weddings, take a day off.
+- **Everybody has a mind of their own on the way.** A small network, trained for it and built into the game, weighs how hungry, tired, late, lonely or short of money somebody is, and what kind of person they are: on they go, or a tea, a rest, a chat, a phone call, or home. Stand and look at somebody and you can read what they're thinking (Settings > Game > Thoughts).
+- **The RTO.** 38 offices, and a driving licence with a real test: ten questions against the clock, the "8" for a two-wheeler, the "H" for a car, then the road with an inspector beside you. Without a licence the police can fine you.
+- **Plants off the road.** Flower beds of houses right at the roadside used to run on over the tar.
+- **The Bolero keeps its paint** when it's hit; it used to turn white.
+- **Stadiums** have proper outsides now, a boundary wall and a gate with the name, and spectators no longer walk through the air.
+- **A snack across the counter**: at small eating places that open right on to the street you can order from the pavement.
+- **Faces**: lips close, brows move, people smile, and their eyes are at ease instead of staring. The main character's beard and short hair are black on Low too, not grey and patchy.
+- **Boats with a purpose.** 157 ferry lines and 309 landings from the open map, by the clock, with people who wait at the jetty, get on, ride across and go on their way: the Kochi Water Metro, the government's passenger boats, the vehicle ferry and the junkars, the small crossings in the villages. You can ride along. Where I found no official timetable the times are worked out from the distance.
+- **A speed boat to drive**, hired at a jetty (₹500; phone > Boats). Wake, spray and foam behind it, and on the water the banks and houses are mirrored.
+- **Drivers think for themselves, and overtake.** Whoever is stuck behind something slower weighs it up: how much faster, how far they can see, who's coming, how long they've waited. A bold twenty-two-year-old goes at once, somebody of seventy mostly stays behind. If somebody turns up they drop back in, and those coming the other way move over. It's a small network trained for it, inside the game. In narrow town streets with a junction every hundred metres it's still rare.
+- **Each kind of vehicle has its own pace**: an auto is flat out at 40, a loaded lorry grinds along, a car would like to do 60.
+- **Women ride scooties.** A new step-through scooter; most of its riders are women, a plait under the helmet. Wives, sisters and friends sit behind others. More than half of the traffic is on two wheels now, as it is in Kerala.
+- **Bodies finished.** All traffic vehicles were looked at from every side: no more dents in the shading, a finished cab with glass for the blue mini truck, clean lamps on the Bolero, no black sides on the Camry.
+- **Headlights** shine out of the lamps, on every vehicle, and make a soft pool of light on the road. The thin dark lines and grey wedges are gone.
+- **The steering hands.** Each hand keeps to its own side of the wheel, lets go and takes hold again. No arm across the dials any more.
+- **Looking back (C) and letting go** no longer shows the inside of your own head for a moment.
+- **The bank's strongroom door** folds flat against the wall and waits until everybody is clear of it. If you ever do get shut in somewhere indoors, you're let out after three seconds.
+- Ferries, boats and landings: OpenStreetMap (© its contributors, ODbL). Scooter model by nijjarcreative (CC BY).
+- Still open: some boats' lines meet head-on at two stops in Kochi; the camera can end up under a boat's roof just after you get off.
+
 ## 1.23.0
 
 - **The shops are real.** Every shop along the street that's near you is its own room now, open to the street: the racks, the goods, the counter, somebody behind it, customers according to the hour. What you see from the road is what you find inside, and what you can ask for, try on, buy or run off with. They were a painted picture each.

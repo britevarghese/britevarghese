@@ -120,7 +120,7 @@ export class Incidents {
     for (const r of inc.responders) this._drive(r, inc, dt);
     // the police on scene: an officer out in the road waving the traffic past the wrecks
     const pol = inc.responders.find((r) => r.kind === 'police' && r.arrived);
-    if (pol && !inc.officer && g.humans?.ready) {
+    if (pol && !inc.officer && !inc.packing && g.humans?.ready) {
       const c = inc.cars[0], fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
       const h = g.humans.createMan(7, { shadow: false, outfit: KHAKI });
       if (h) {
@@ -130,10 +130,10 @@ export class Incidents {
         inc.officer = h;
       }
     }
-    if (inc.officer) { inc.officer.animate(0, dt); if (!inc.officer.busy) inc.officer.play('talk', { hold: true, fade: 0.2 }); }
+    if (inc.officer && !inc.packing) { inc.officer.animate(0, dt); if (!inc.officer.busy) inc.officer.play('talk', { hold: true, fade: 0.2 }); }
     // the fire crew: two of them in their helmets by the smoking car, one with the branch, until it's out
     const eng = inc.responders.find((r) => r.kind === 'fire' && r.arrived);
-    if (eng && !inc.crew && g.humans?.ready && g.humans.prepared(FIREMAN)) {
+    if (eng && !inc.crew && !inc.packing && g.humans?.ready && g.humans.prepared(FIREMAN)) {
       inc.crew = []; const c = inc.cars[0], fx = Math.sin(c.yaw), fz = Math.cos(c.yaw), nx = c.x + fx * c.spec.l * 0.35, nz = c.z + fz * c.spec.l * 0.35, s = eng.v.state, a0 = Math.atan2(s.x - nx, s.z - nz);
       for (const [i, a, r] of [[0, a0 + 0.35, 4.4], [1, a0 - 0.5, 5.4]]) {
         const h = g.humans.createMan(9 + i * 4, { shadow: false, outfit: FIREMEN }); if (!h) continue;
@@ -141,7 +141,7 @@ export class Incidents {
         g.scene.add(h.group); wearHat(h, fireHelmet(i === 1)); h.play(i ? 'talk' : 'aim', { hold: true, fade: 0 }); h.job = i; h.at = { nx, nz, y: c.y + 0.9 }; inc.crew.push(h);
       }
     }
-    for (const h of inc.crew || []) {
+    if (!inc.packing) for (const h of inc.crew || []) {
       h.animate(0, dt); if (!h.busy) h.play(h.job || inc.wet > 14 ? 'talk' : 'aim', { hold: true, fade: 0.3 });
       if (h.job || (inc.wet || 0) > 14) continue; inc.wet = (inc.wet || 0) + dt;
       // the jet: water thrown in an arc from the branch to the bonnet, steam where it lands
@@ -179,6 +179,7 @@ export class Incidents {
       c.yaw = c.liftFrom.yaw + dy * k; c.y = c.baseY + Math.sin(k * Math.PI) * 1.4 + k * 0.5; c.pitch = -0.12 * k; c.roll = 0;
     });
     if (T.t > inc.cars.length * 3 + 1) {
+      if (!this._aboard(inc, dt)) return;
       // off it goes: anywhere a few hundred metres away
       const L = g.world.layout, from = L.nearestNode(s.x, s.z);
       const far = L.nodes.slice(0, g.world.router?.nj ?? L.nodes.length).filter((n) => { const dd = Math.hypot(n.x - s.x, n.z - s.z); return dd > 300 && dd < 600; });
@@ -187,6 +188,19 @@ export class Incidents {
       crane.ai.mode = 'route'; crane.leaving = true; crane.arrived = false;
       for (const r of inc.responders) if (r !== crane) r.leaving = true;   // (the rest pack up too)
     }
+  }
+
+  // The road's clear: the firemen to their engine, the officer to the jeep, and in; nobody drives off before. (They stood there to the last, and the recovery truck drove off through them.) -> true: all in
+  _aboard(inc, dt) {
+    const g = this.game; inc.packing = true; inc.packT = (inc.packT || 0) + dt; const put = (h) => (h.dispose ? h.dispose() : h.group.removeFromParent()), go = (h, r, i) => {
+      const p = h.group.position, s = r?.v.state; if (!s || inc.packT > 22) return true; const P = r.v.physics.p, fx = Math.sin(s.yaw), fz = Math.cos(s.yaw), rx = -fz, rz = fx, w = (P.width || 2) / 2 + 0.45, l = P.length || 6; let dx = p.x - s.x, dz = p.z - s.z, a = dx * fx + dz * fz, b = dx * rx + dz * rz; const sd = (h.doorSide ||= inc.packT > 14 && b > 0 ? 1 : -1), at = l * 0.3 - i * 0.9; if (Math.abs(a - at) < 0.35 && Math.abs(b - sd * w) < 0.45) return true;
+      // (round the end of it, not through: out to its side first, then along it)
+      const tb = sd * (Math.abs(a - at) > 0.6 ? w + 0.35 : w), ta = b * sd < w - 0.1 ? a : at, ex = ta - a, ez = tb - b, L = Math.hypot(ex, ez) || 1, v = 1.7, k = Math.min(L, v * dt) / L, mx = (ex * fx + ez * rx) * k, mz = (ex * fz + ez * rz) * k;
+      // (a look before each step: whoever's driving by there is let by first)
+      if (g.traffic.cars.some((c) => { if (c.state !== 'drive' && c.state !== 'knocked') return false; const cx = p.x + mx * 8 - c.x, cz = p.z + mz * 8 - c.z; if (Math.abs(cx) > 9 || Math.abs(cz) > 9) return false; const u = Math.sin(c.yaw), n = Math.cos(c.yaw), A = cx * u + cz * n, C = Math.abs(cx * n - cz * u); return C < c.spec.w / 2 + 0.45 && A > -c.spec.l / 2 - 0.4 && A < c.spec.l / 2 + 0.6 + c.v * 0.9; })) { h.animate(0, dt); return false; }
+      p.x += mx; p.z += mz; p.y = g.world.layout.groundHeight(p.x, p.z, p.y + 0.6); let q = Math.atan2(mx, mz) - h.group.rotation.y; while (q > Math.PI) q -= 2 * Math.PI; while (q < -Math.PI) q += 2 * Math.PI; h.group.rotation.y += q * Math.min(1, dt * 7); if (!h.packs) { h.packs = true; h.clearAction?.(0.25); } h.animate(v, dt); return false;
+    };
+    const fire = inc.responders.find((r) => r.kind === 'fire'), pol = inc.responders.find((r) => r.kind === 'police'); if (inc.crew) inc.crew = inc.crew.filter((h, i) => { if (!go(h, fire, i)) return true; put(h); return false; }); if (inc.officer && go(inc.officer, pol, 0)) { put(inc.officer); inc.officer = null; } return !inc.crew?.length && !inc.officer;
   }
 
   // the wrecks follow the truck on its hook

@@ -1728,6 +1728,28 @@ Asked for: the physics and the nature of an off-road game (Over the Hill was nam
 - [ ] On slopes of 60 % a 4x4 rolls over and slides a long way, as it would. There's no warning of it but the look of the hill.
 - [ ] On the WebGPU renderer (not the default) the country is as it was: its ground is drawn by WebGL's shaders.
 
+## 1.24: a town with a will of its own
+- [x] Whoever was knocked off a scooter stayed lying, and the scooter stood up and moved aside by itself: they get up after a while, pick it up, wheel it to the side and ride on; with nobody there it stays where it is
+  (`tools/dev/fallen.mjs`)
+- [x] Cars drove over whoever lay on the road, over the firemen and the officers at an accident, and the fire engine over a woman crossing: everybody on the carriageway is known to the traffic and to those that drive with
+  a body of their own (police, fire engine, racers), who brake for them and go round them; those on foot look before they step out and while they cross, hurry on or step back
+- [x] People walked through the air beside a stadium: spectators called to an accident kept the height of their seat
+- [x] Stadiums from outside: white slabs with gaps between them. Pillars, base, openings, barred doors, stains, closed ends, a wall with posts, a gate where no house is in the way
+- [x] Plants on the road: not the trees, but the flower beds of houses that stand right at it (`tools/dev/plants.mjs`, `topdown.mjs`: the roads from straight above without what's higher than a man)
+- [x] The Bolero turned white when it was hit (`tools/dev/dentpaint.mjs`: every vehicle's colour before and after)
+- [x] "The White Dzire": no workshop where the mission sends one, and the car in a garden wall at the end. Babu has his workshop, at Manathana and in Thavakkara, and the garages have theirs (`src/places/Workshop.js`); a car
+  that's brought to somebody has to be brought to a stop
+- [x] Overtaking as each driver judges it, by a small trained network (`tools/brain/overtake.py`, `tools/dev/overtakes.mjs`)
+- [x] Hours for everything, with shutters and notes; days off, illness; what to do on the way decided by a network that learnt it by living (`tools/brain/will.py`, `tools/dev/wills.mjs`); thoughts to be read
+- [x] The RTO: 38 offices, learner's test, the 8, the H, the road with an inspector; fines without a licence (`tools/dev/rto.mjs`)
+- [x] The main character's beard and short hair on Low: grey-brown blotches. The tufts are as black as what's painted under them
+- [x] An accident cleared: the recovery truck and the fire engine drove off through the firemen and the officer, who stood there to the last. They walk to their vehicles, looking out for whoever drives by, and get in first
+- [x] Whoever walked into the side of a car that was rolling by walked on inside it: they step back from it
+- [x] A small eating place with its counter at the street: from the pavement there was nothing to be had. Barber's chairs beside goods: E sits down there too
+- [ ] Two stops of the boats in Kochi where the lines meet head-on
+- [ ] One kerb in twenty-four now and then taken for a drop (a landing played), one thin inner wall in seventy-two houses walked through once
+- [ ] A narrow street with a junction every hundred metres: hardly anybody overtakes
+
 ## 1.23: the shops are real
 Said: "And why the shops are like a photos - every single shops or anythings any material should be real thing that can be used for any one". The shops along the streets were one painted picture each, with a room behind it only once one stood at its door.
 - [x] Near you every shop is its own room now (`src/world/StreetShops.js`): the same room one walks into, with the same goods in the same places, seen from the street. Shut ones have a real rolling shutter. Made a few milliseconds of a picture

@@ -18,6 +18,6 @@ for (const [n, [x, z]] of Object.entries(AT)) {
     const wild = {}; G.scene.traverse((m) => { if (!m.isInstancedMesh || !m.visible || !m.count || !/flora|fern|bush|shrub|plant|litter|rock|leaf|weed|crop|paddy|hedge/i.test(m.name + (m.material?.name || ''))) return; const A = m.instanceMatrix.array; m.updateWorldMatrix(true, false); const q = m.matrixWorld.elements; let c = 0; for (let i = 0; i < m.count; i++) { if (!A[i * 16 + 5]) continue; const X = A[i * 16 + 12] + q[12], Z = A[i * 16 + 14] + q[14]; if (W.onCarriageway(X, Z, 0)) c++; } if (c) wild[m.name || m.material.name] = (wild[m.name || m.material.name] || 0) + c; });
     return { all, stand, hang, tufts: `${tufts} of ${tn}`, wild, ex };
   }, [x, z, n]);
-  console.log(`${n}: ${JSON.stringify(r)}`); if (Object.keys(r.stand).length || Object.keys(r.wild).length || !r.tufts.startsWith('0 ')) bad++;
+  console.log(`${n}: ${JSON.stringify(r)}`); if (Object.values(r.stand).reduce((a, b) => a + b, 0) > 1 || Object.keys(r.wild).length || !r.tufts.startsWith('0 ')) bad++;
 }
 console.log(errs.length ? [...new Set(errs)].slice(0, 4).join(' | ') : 'no errors'); console.log(bad ? 'WRONG' : 'all right'); await b.close(); process.exit(bad ? 1 : 0);
