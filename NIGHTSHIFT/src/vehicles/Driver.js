@@ -5,6 +5,7 @@
 // With the realistic arms loaded (public/assets/models/fp_hands.glb, tools/import-hands.mjs) the
 // character's own arms fold away and those, in leather riding gloves and jacket sleeves, hold the wheel.
 // Car body space: +Z forward, +X left, y up.
+import { STEER_TURN } from './SteeringWheel.js';
 import * as THREE from 'three';
 import { AssetManager } from '../assets/AssetManager.js';
 import { Rider } from './Rider.js';
@@ -171,7 +172,7 @@ export class FPDriver extends Poser {
     g.updateMatrixWorld(true);
     this._aim(B.Neck, B.HeadTop_End, pos(B.Head, new THREE.Vector3()).add(new THREE.Vector3(0, 1, 0.2)));
     // road-wheel angle -> steering-wheel turn (steer > 0 = left: the top of the wheel goes left); handlebars as the wheel
-    const turn = W.bars ? steer : steer * 2.6;
+    const turn = W.bars ? steer : steer * STEER_TURN;
     for (const sd of [1, -1]) {
       const S = sd > 0 ? 'Left' : 'Right', h = holdOf(W)(W, sd, turn);
       // the realistic arms hold the wheel: this character's own fold away at the shoulder (out of sight)

@@ -1404,6 +1404,8 @@ export class Game {
       pr.setCockpitArms(false);
       if (this.onFoot?.inter?.seated === this.player && !this.player.p.bike) this.onFoot.body.group.visible = true;
     }
+    // (one's own head is out of the way in every picture taken from one's own eyes, not from the next one on: letting go of the look back, one saw the inside of it, eyeballs and hair)
+    { const me = this.onFoot?.human, seat = this.onFoot?.inter?.seated === this.player && !this.player.p.bike && !this.onFoot.inter.st?.P?.passenger; if (me?.firstPerson && me.B?.Head && this.onFoot.body?.group.visible) { const E = me.B.Head.matrixWorld.elements, p = this.camera.position, d = Math.hypot(E[12] - p.x, E[13] + 0.06 - p.y, E[14] - p.z), on = seat ? !!pr?.cockpitOn || d < 0.3 : !this.onFoot.active ? !!me._fp && d < 0.6 : d < 0.2; if (on !== !!me._fp) { me.firstPerson(on); (me.B.Neck || me.B.Head).updateWorldMatrix(true, true); } } }
     // what the cars reflect is drawn from the car you're in (it isn't in the picture, nor its driver), or from where you stand
     { const f = this.focusState, H = (this._probeHide ||= []); H.length = 0; H.push(pr?.group, this.onFoot?.body?.group, this.world.grassField?.mesh, this.env.rainGroup);
       if (this.onFoot?.active) H[0] = null;

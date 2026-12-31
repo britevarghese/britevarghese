@@ -13,7 +13,7 @@ import { FPDriver } from './Driver.js';
 import { hasCabin, buildCabin, clearInside, cabinWheel, paintedWindows } from './Cabin.js';
 import { FITS } from './CabinFits.js';
 import { SEATS } from './Seats.js';
-import { fitSteeringWheel, detachSteeringWheel } from './SteeringWheel.js';
+import { fitSteeringWheel, detachSteeringWheel, STEER_TURN } from './SteeringWheel.js';
 import { prepareCar, dressCarMaterial, cloneCarMaterial, carEnv } from './CarMaterials.js';
 import { newGrime, addGrime, placeOnCar, soil } from './Grime.js';
 import { plateMesh, plateFor, plateLamp } from './Plates.js';
@@ -1048,7 +1048,7 @@ export class VehicleRenderer {
     if (this._arms.driver) return this._arms.driver.pose(steer);
     const A = this._arms, _a = new THREE.Vector3(), _b = new THREE.Vector3(), _d = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
     const place = (m, a, b) => { _d.subVectors(b, a); const L = _d.length(); m.position.addVectors(a, b).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(Y, _d.divideScalar(L || 1)); m.scale.set(1, L, 1); };
-    const turn = -steer * 2.6;                                              // road-wheel angle -> steering-wheel turn
+    const turn = -steer * STEER_TURN;                                              // road-wheel angle -> steering-wheel turn
     for (const arm of A.arms) {
       const ang = arm.sd * 1.05 + turn;                                      // ten to two, rotated with the wheel
       const grip = new THREE.Vector3().copy(A.hub).addScaledVector(A.up0, Math.cos(ang) * A.R).addScaledVector(A.right0, -Math.sin(ang) * A.R);
@@ -1067,7 +1067,7 @@ export class VehicleRenderer {
     this._dt = dt;
     // turns with the hands: a wheel ~2.6 times the road wheels' angle, handlebars as the front wheel
     const ow = this._ownWheel;
-    if (ow) { if (ow.userData.axis) ow.userData.spin.quaternion.setFromAxisAngle(ow.userData.axis, s.wheelSteer || 0); else ow.userData.spin.rotation.z = -(s.wheelSteer || 0) * 2.6; }
+    if (ow) { if (ow.userData.axis) ow.userData.spin.quaternion.setFromAxisAngle(ow.userData.axis, s.wheelSteer || 0); else ow.userData.spin.rotation.z = -(s.wheelSteer || 0) * STEER_TURN; }
     if (this._arms?.g.visible) this._poseArms(s.wheelSteer || 0);
     const g = this.group;
     g.position.set(s.x, s.y, s.z);

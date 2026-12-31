@@ -22,6 +22,7 @@
 // The character is parented to the vehicle while it is in or at it, so nothing slides when the car rolls;
 // the walking parts use the normal locomotion clips. Character, vehicle, seat and door state are separate
 // (seat occupancy lives on the vehicle), ready for other players. Full IK runs only for the player.
+import { STEER_TURN } from './SteeringWheel.js';
 import * as THREE from 'three';
 import { CARS, TRAFFIC_MODELS } from './VehicleCatalog.js';
 import { STYLE, poseTargets } from './Rider.js';
@@ -244,7 +245,7 @@ export function showSockets(v, on) {
 
 // a point on the steering-wheel rim at clock angle ang (rad, 0 = top, + = towards the driver's left), turned by steer
 function gripPoint(W, ang, steer, out) {
-  const a = ang - steer * 2.6;
+  const a = ang - steer * STEER_TURN;
   return out.copy(W.hub).addScaledVector(W.up0, Math.cos(a) * W.R).addScaledVector(W.right0, -Math.sin(a) * W.R);
 }
 
@@ -262,6 +263,22 @@ export function barGrip(H, s, turn) {
 export function rimGrip(W, a, s) {
   const U = W.up0 || W.up, X = W.right0 || W.right, up = U.clone().multiplyScalar(Math.cos(a)).addScaledVector(X, -Math.sin(a)), fwd = W.axis.clone().negate();
   return { at: W.hub.clone().addScaledVector(up, W.R), bar: U.clone().multiplyScalar(-Math.sin(a) * s).addScaledVector(X, -Math.cos(a) * s), up, fwd };
+}
+
+// The two hands at the wheel, as one feeds it: each keeps to its own half of it. A hand goes round with the rim it holds; where its half ends it lets go, comes back over the rim and takes hold again further on, while the
+// other one holds; let the wheel run straight again and they come to rest at a quarter to three. (Both held on for good: turned far, the left arm lay right across the dials and the right hand was gone.) Angles from the
+// wheel's top, to the left; turn: how far the wheel is turned, the same way round.
+const REST = 1.28, TOP = 0.42, LOW = 2.35, REACH_T = 0.2;
+export class WheelHands {
+  constructor() { this.was = null; this.L = { at: REST, off: 0, t: 0, s: 1 }; this.R = { at: -REST, off: 0, t: 0, s: -1 }; this.still = 0; }
+  turn(a, dt) {
+    const d = this.was === null ? 0 : a - this.was; this.was = a; this.still = Math.abs(d) < 0.004 ? this.still + dt : 0; const L = this.L, R = this.R; for (const h of [L, R]) {
+      const o = h === L ? R : L; if (h.t > 0) { /* (on its way to a new hold; the hold itself goes round with the wheel) */ h.t = Math.max(0, h.t - dt); const k = 1 - h.t / REACH_T, e = k * k * (3 - 2 * k); h.at = h.from + (h.to - h.from) * e; h.off = Math.sin(Math.PI * k); if (h.t === 0) h.off = 0; continue; }
+      h.at += d; const q = h.at * h.s, out = q < TOP || q > LOW; if (out) { if (o.t <= 0) this._reach(h, q < TOP ? Math.min(LOW - 0.35, REST + 0.62) : Math.max(TOP + 0.35, REST - 0.55)); else h.at = Math.max(TOP - 0.1, Math.min(LOW + 0.1, q)) * h.s;   /* (the other one is away just now: the rim slides through this one) */ }
+      else if (this.still > 0.45 && Math.abs(q - REST) > 0.2 && o.t <= 0) this._reach(h, REST);
+    } return this;
+  }
+  _reach(h, to) { h.t = REACH_T; h.from = Math.max(TOP - 0.1, Math.min(LOW + 0.1, h.at * h.s)) * h.s; h.to = to * h.s; }
 }
 
 // ------------------------------------------------------------------------------------------- body IK
@@ -843,7 +860,7 @@ export class VehicleInteraction {
       if (P.wheel) this._near(ik, v, dt, (s) => rimGrip(P.wheel, s * 1.25, s), P.most, P.lies); else if (P.bars?.H) this._near(ik, v, dt, (s) => barGrip(P.bars.H, s, 0), 0.1);
       // hands on the wheel, turning with it (ten to two), or on the bars
       if (P.wheel) {
-        const G = (s) => this._gripW(v, rimGrip(P.wheel, s * 1.25 - steer * 2.6, s)); ik.holdBoth(G(1), G(-1), this._hint(v, 0.6, -0.8, -0.2), this._hint(v, -0.6, -0.8, -0.2), wHands);
+        const A = (st.hands ||= new WheelHands()).turn(-steer * STEER_TURN, dt), G = (s) => { const h = s > 0 ? A.L : A.R, g = rimGrip(P.wheel, h.at, s); if (h.off > 0.001) g.at.addScaledVector(g.fwd, -0.055 * h.off).addScaledVector(g.up, 0.02 * h.off); return this._gripW(v, g); }; ik.holdBoth(G(1), G(-1), this._hint(v, 0.6, -0.8, -0.2), this._hint(v, -0.6, -0.8, -0.2), wHands);
       } else if (P.bars) {
         const turn = steer * 0.5, B = P.bars;
         if (B.H) { ik.holdBoth(this._gripW(v, barGrip(B.H, 1, steer)), this._gripW(v, barGrip(B.H, -1, steer)), this._hint(v, 0.7, -0.7, -0.2), this._hint(v, -0.7, -0.7, -0.2), wHands); }

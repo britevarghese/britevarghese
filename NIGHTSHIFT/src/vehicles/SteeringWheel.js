@@ -31,6 +31,9 @@ function parts(root, body, keep, min = 60) {
   return { all: pos, parts: [...groups.values()].filter((g) => g.length >= min * 3) };
 }
 
+// how far the steering wheel turns for so much of the front wheels'
+export const STEER_TURN = 3.4;
+
 /** { hub, axis (towards the driver), R } of the model's steering wheel, or null if no convincing ring is found. */
 // big: a bus's or a lorry's cab, whose wheel is bigger and may sit further to the side, or well ahead of the eye
 // (a bus's long cab); flat: a bus's or a lorry's wheel, lying well back (a dashboard dial or a fan is upright)
