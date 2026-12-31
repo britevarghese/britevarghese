@@ -184,7 +184,7 @@ export function deepFronts(m) {
 // floor at g0, its storey fh high: a front in each bay between pillars, its board over it, a step along the foot of it.
 // next(two): the next board's number. Into A: { p, n, u } (loose triangles). low: the lowest ground along it; list: gets where each shop's
 // middle is, which board it has (shopOf) and how wide it is, for its room
-export function addShops(A, e1, n1, e2, n2, bays, g0, fh, next, R, low = g0, list = null, ground = null, real = null) {
+export function addShops(A, e1, n1, e2, n2, bays, g0, fh, next, R, low = g0, list = null, ground = null, real = null, corner = null) {
   const L = Math.hypot(e2 - e1, n2 - n1) || 1, ox = -(n2 - n1) / L, oz = -(e2 - e1) / L, bw = L / bays, tx = -(e2 - e1) / L, tz = (n2 - n1) / L;
   const X0 = -e1, Z0 = n1, yb = g0 + fh * 0.755, y1 = g0 + fh * 0.998, paint = swatchUV(Math.floor(R() * 8)), step = swatchUV(8 + Math.floor(R() * 4));
   const vert = (a, y, d, nx, ny, nz, u, v) => { A.p.push3(X0 + tx * a + ox * d, y, Z0 + tz * a + oz * d); A.n.push3(nx * 127, ny * 127, nz * 127); A.u.push2(u, v); };
@@ -200,12 +200,12 @@ export function addShops(A, e1, n1, e2, n2, bays, g0, fh, next, R, low = g0, lis
   const sunk = (b) => !!ground && b < bays && ground((b + 0.5) / bays) > g0 + 0.7;
   for (let b = 0; b < bays;) {
     if (sunk(b)) { const a0 = Math.max(0, b * bw - 0.02), a1 = Math.min(L, (b + 1) * bw + 0.02); face(a0, a1, g0, y1, 0.15, paint); end(a0, g0, y1, 0.15, -1, paint); end(a1, g0, y1, 0.15, 1, paint); flat(a0, a1, y1, 0.15, 1, paint); b++; continue; }
-    const two = bays - b > 1 && bw < 4.4 && !sunk(b + 1) && R() < 0.38, s = two ? 2 : 1, own = real ? real((b + s / 2) / bays, bw * s) : -1, kb = own >= 0 ? boardOf(own, two) : -1, k = kb >= 0 ? kb : next(two), uv = boardUV(k, two), trade = FRONTS.indexOf(FRONT_OF[tradeOf(two ? k + ONE : k)]), shut = R() < (kb >= 0 ? 0.05 : 0.17);
+    const as = !corner ? -1 : b === 0 && corner.a >= 0 ? corner.a : corner.b >= 0 && (b === bays - 1 || b === bays - 2 && corner.b >= ONE) ? corner.b : -1, can = bays - b > 1 && bw < 4.4 && !sunk(b + 1), two = can && (as >= 0 ? as >= ONE && R() < 2 : R() < 0.38), s = two ? 2 : 1, own = as >= 0 ? FRONTS.indexOf(FRONT_OF[tradeOf(as)]) : real ? real((b + s / 2) / bays, bw * s) : -1, kb = own >= 0 ? boardOf(own, two) : -1, k = as >= 0 && as >= ONE === two ? (two ? as - ONE : as) : kb >= 0 ? kb : next(two),   /* (as: the shop round the corner, whose other side this is) */ uv = boardUV(k, two), trade = FRONTS.indexOf(FRONT_OF[tradeOf(two ? k + ONE : k)]), shut = R() < (kb >= 0 ? 0.03 : 0.08);
     const a0 = b * bw + 0.03, a1 = (b + s) * bw - 0.03, edge = [uv[0] + 0.002, uv[1] + 0.0012];
     face(a0, a1, yb, y1, 0.16, uv); end(a0, yb, y1, 0.16, -1, edge); end(a1, yb, y1, 0.16, 1, edge); flat(a0, a1, yb, 0.16, -1, edge); flat(a0, a1, y1, 0.16, 1, edge);
     /* (from which point on its painted front lies, how many points, and its wall's way: where the shop itself shows instead, world/StreetShops.js) */
     if (list) { const m = (b + s / 2) / bays; list.push([e1 + (e2 - e1) * m, n1 + (n2 - n1) * m, two ? k + ONE : k, s * bw, shut ? 1 : 0, A.p.n / 3, s * 6, (e2 - e1) / L, (n2 - n1) / L, pw]); }
-    for (let q = 0; q < s; q++) face((b + q) * bw + pw, (b + q + 1) * bw - pw, g0 + hs, yb + 0.02, 0.03, frontUV(shut || (two && q && R() < 0.12) ? FRONTS.length - 1 - Math.floor(R() * 2) : trade));
+    for (let q = 0; q < s; q++) face((b + q) * bw + pw, (b + q + 1) * bw - pw, g0 + hs, yb + 0.02, 0.03, frontUV(shut ? FRONTS.length - 1 - Math.floor(R() * 2) : trade));
     b += s;
   }
 }

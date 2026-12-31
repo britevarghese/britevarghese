@@ -56,6 +56,7 @@ import { OnFoot } from '../player/OnFoot.js';
 import { stillMatrices } from '../renderer/StillMatrices.js';
 import { Counter } from '../world/Counter.js';
 import { Loot } from '../world/Loot.js';
+import { Sit } from '../player/Sit.js';
 import { Buses } from '../traffic/Buses.js';
 import { Trains } from '../rail/Trains.js';
 import { Flights } from '../air/Flights.js';
@@ -207,7 +208,7 @@ export class Game {
     this.rivals = new StreetRivals(this);
     this.onFoot = new OnFoot(this);
     this.interiors = new Interiors(this);   // walk into buildings
-    this.buses = new Buses(this); this.buses.board = boardFor; this.trains = new Trains(this); this.flights = new Flights(this); this.loot = new Loot(this); this.counter = new Counter(this);       // and what one can have there
+    this.buses = new Buses(this); this.buses.board = boardFor; this.trains = new Trains(this); this.flights = new Flights(this); this.loot = new Loot(this); this.sit = new Sit(this); this.counter = new Counter(this);       // and what one can have there
     const placeAt = this.world.kerala ? useKeralaStory(this.world.index?.places, KANNUR) : null;   // Kerala's story at real places
     this.story = new Story(this);
     this.story.placeAt = placeAt;
@@ -291,7 +292,7 @@ export class Game {
 
   // ------------------------------------------------------------------ player
   spawnPlayer(at) {
-    this.boatRide?.clear();
+    this.boatRide?.clear(); this.sit?.clear();
     if (this.onFoot) { this.onFoot.clearParked(); this.onFoot.active = false; this.onFoot.body.group.visible = false; document.getElementById('hud')?.classList.remove('onfoot'); }
     const id = this.save.data.currentCar;
     const car = CARS[id];
@@ -759,7 +760,7 @@ export class Game {
   }
   toMainMenu() {
     this.jobs?.stop(null);
-    this.boatRide?.clear();
+    this.boatRide?.clear(); this.sit?.clear();
     this.races.abort();
     this.story.abort();
     this.rivals.clear();
@@ -1264,7 +1265,7 @@ export class Game {
         if (Math.hypot(this.gps.x - fs.x, this.gps.z - fs.z) < 25) { this.gps = null; if (!this.jobs?.active && !this.story.active) this.ui.toast('Destination reached'); }   // (a mission says itself when one's there: 'Destination reached' stood there for minutes, and it still wanted something)
         else if ((this.gps.t += dt) > 1) { this.gps.t = 0; if (!this._along(fs) && (this.gps.lost = (this.gps.lost || 0) + 1) > 2) this.setGPS(this.gps.x, this.gps.z); }
       }
-      if (driving) { if (!this.world.kerala) this.empire.late(); this.story.late(); this.biz?.late(); this.streetEvents?.late(); if (this.world.kerala) { this.flights.you(this.input); if (!this.flights.riding) { this.trains.you(this.input); if (!this.trains.riding) this.buses.you(this.input); } else this.trains.html = this.buses.html = null; } this.loot.update(dt, this.input); if (!this.loot.html) this.counter.update(this.input); else this.counter.html = null; this.counter.late(); this.loot.late(); if (this.world.kerala && (this.flights.html || this.trains.html || this.buses.html)) this.hud.setPrompt(this.flights.html || this.trains.html || this.buses.html); }
+      if (driving) { if (!this.world.kerala) this.empire.late(); this.story.late(); this.biz?.late(); this.streetEvents?.late(); if (this.world.kerala) { this.flights.you(this.input); if (!this.flights.riding) { this.trains.you(this.input); if (!this.trains.riding) this.buses.you(this.input); } else this.trains.html = this.buses.html = null; } this.loot.update(dt, this.input); if (!this.loot.html) this.counter.update(this.input); else this.counter.html = null; this.counter.late(); this.loot.late(); this.sit.update(dt, this.input); this.sit.late(); if (this.world.kerala && (this.flights.html || this.trains.html || this.buses.html)) this.hud.setPrompt(this.flights.html || this.trains.html || this.buses.html); }
       { const on = !!this.player.renderer.signalOn; if (on !== this._sigOn) { this._sigOn = on; if (driving && !this.onFoot?.active) this.audio.playEvent('uiHover', { intensity: 0.5 }); } }
       this._people(dt, driving, input);
       if (driving) this.replay.record(dt);

@@ -369,6 +369,7 @@ export class Pedestrians {
   // ... or the floor of the room they're in
   // (up a kerb and down it over a step's time, not in one frame)
   _py(p) {
+    if (p.shop) { const S = p.shop; if ((p.x - S.x) * S.nx + (p.z - S.z) * S.nz < 0.04) return (p.gy = S.floor); }   // (in a shop: its floor, not the ground under it. world/ShopFolk.js)
     if (p.fy !== undefined) return p.fy;
     // (from the height of the road beside them: a pavement well above the land it's built on was walked under)
     const X = this.layout.footY && !p.stand && p.seg?.cross; if (!X) p.ry = undefined; else if (!(p.ryT > this.manners.t)) { p.ryT = this.manners.t + 0.25; p.ry = this.layout.groundHeight(p.x + X.nx * 1.7, p.z + X.nz * 1.7); }
@@ -601,7 +602,7 @@ export class Pedestrians {
         const P = this._pos(p);   // (read by index: unpacked, an iterator a person a frame)
         yaw = turn(p, p.face ?? P[2] + p.turnA, dt); p.x = P[0] + (p.ox || 0); p.z = P[1] + (p.oz || 0); p.yaw = yaw;
       }
-      if (d < 70 && dt > 0 && led === null && p.fy === undefined && !p.keeps && !p.board?.door && !p.board?.free && !p.stand?.pray && !p.stand?.play && (p.stand ? ((this._fr + i) & 15) === 0 : true)) this._outOf(p, dt);
+      if (d < 70 && dt > 0 && led === null && p.fy === undefined && !p.shop && !p.keeps && !p.board?.door && !p.board?.free && !p.stand?.pray && !p.stand?.play && (p.stand ? ((this._fr + i) & 15) === 0 : true)) this._outOf(p, dt);
       p.d = d;
       if (dt > 0) { p.mvx = (p.x - (p.lx0 ?? p.x)) / dt; p.mvz = (p.z - (p.lz0 ?? p.z)) / dt; if (hyp(p.mvx, p.mvz) > 7) p.mvx = p.mvz = 0; } p.lx0 = p.x; p.lz0 = p.z;
       // caught in a downpour without an umbrella: hurry off indoors

@@ -7,6 +7,7 @@ import { yardMaterial } from '../places/BusStand.js';
 import { PlaceFronts } from './Places.js';
 import { opens, shopWall } from '../world/Doorway.js';
 import { shopTextures, deepFronts, realFronts, bladeSigns } from './ShopSigns.js';
+import { ofWares, cratesGeometry, chairsGeometry, stallThings } from './WareProps.js';
 import { nearTo } from '../core/Near.js';
 import * as THREE from 'three';
 import { IS_MOBILE } from '../core/QualityManager.js';
@@ -508,6 +509,7 @@ export class KeralaWorld {
       const im = new THREE.InstancedMesh(this.teaGeo, this.M.klStop, t.teaShops.length), sg = new THREE.InstancedMesh(this.teaSignGeo, this.M.klTeaSign, t.teaShops.length); for (const m of [im, sg]) nearTo(m, t.teaShops[0].x, t.teaShops[0].z);
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
       t.teaShops.forEach((b, i) => { m4.compose(v.set(b.x, this.groundHeight(b.x, b.z), b.z), q.setFromAxisAngle(up, b.yaw), one); im.setMatrixAt(i, m4); sg.setMatrixAt(i, m4); });
+      for (const b of t.teaShops) { const c = Math.cos(b.yaw), s = Math.sin(b.yaw), y = this.groundHeight(b.x, b.z) + 0.485; for (const u of [-0.55, 0, 0.55]) (t.seatList ||= []).push({ x: b.x + c * u + s * 2.1, z: b.z - s * u + c * 2.1, y, yaw: b.yaw + (u ? 0 : Math.PI) }); }   // (its bench: player/Sit.js)
       for (const m of [im, sg]) { m.computeBoundingSphere(); m.castShadow = m === im; this.root.add(m); }
       im.name = 'teaShops'; t.teaMeshes = [im, sg];
       for (const b of t.teaShops) {
@@ -1269,18 +1271,8 @@ function detailGeometries() {
   k.add(new THREE.BoxGeometry(1, 0.03, 1.35).rotateX(0.22).translate(0, 0, 0.66), 0xffffff);
   k.add(new THREE.BoxGeometry(1, 0.22, 0.02).translate(0, -0.25, 1.32), 0xdddddd);
   const awningGeo = k.done();
-  // stack of produce crates (bananas / vegetables) out front
-  k = kit();
-  for (const [x, y, c] of [[-0.3, 0, 0x8a6a3a], [0.3, 0, 0x2a7a3a], [0, 0.32, 0x9a4a2a]]) { k.add(new THREE.BoxGeometry(0.55, 0.3, 0.4).translate(x, y + 0.15, 0), c); k.add(new THREE.BoxGeometry(0.5, 0.08, 0.36).translate(x, y + 0.31, 0), [0xd8c040, 0x5a9a3a, 0xc85a2a][(x > 0) + (y > 0) * 2] ?? 0xd8c040); }
-  const crateGeo = k.done();
-  // a pair of moulded plastic chairs
-  k = kit();
-  for (const [x, c] of [[-0.35, 0xe8e8e0], [0.35, 0x2a4a8a]]) {
-    k.add(new THREE.BoxGeometry(0.44, 0.04, 0.42).translate(x, 0.45, 0), c);
-    k.add(new THREE.BoxGeometry(0.44, 0.45, 0.04).rotateX(-0.12).translate(x, 0.7, -0.2), c);
-    for (const dx of [-0.19, 0.19]) for (const dz of [-0.18, 0.18]) k.add(new THREE.BoxGeometry(0.03, 0.45, 0.03).translate(x + dx, 0.22, dz), c);
-  }
-  const chairGeo = k.done();
+  // what's out before the shops: crates of vegetables, a pair of plastic chairs (WareProps.js)
+  const crateGeo = cratesGeometry(), chairGeo = chairsGeometry();
   // a parked scooter on its stand, length along local z (painted panels are white, tinted per instance)
   k = kit();
   for (const z of [-0.62, 0.6]) k.add(new THREE.CylinderGeometry(0.25, 0.25, 0.1, 10).rotateZ(Math.PI / 2).translate(0, 0.1, z), 0x111111);
@@ -1444,12 +1436,10 @@ function teaStallGeometry() {
   add(new THREE.BoxGeometry(2.6, 1.0, 0.12).translate(0, 0.5, 0.95), 0x2a6a6a);              // counter front
   add(new THREE.BoxGeometry(2.7, 0.06, 0.5).translate(0, 1.03, 0.95), 0x8a6a4a);             // counter top
   add(new THREE.BoxGeometry(3.2, 0.05, 3.0).rotateX(0.12).translate(0, 2.42, 0.3), 0x8a8e94); // tin roof
-  for (let i = 0; i < 4; i++) add(new THREE.CylinderGeometry(0.095, 0.095, 0.22, 16).translate(-0.8 + i * 0.5, 1.17, 0.95), [0xd8c060, 0xc87a3a, 0xe8d8a0, 0xa0603a][i]); // jars
   add(new THREE.BoxGeometry(1.2, 0.5, 0.6).translate(0, 1.6, -0.7), 0xb8b0a0);               // shelf with the urn
-  add(new THREE.CylinderGeometry(0.18, 0.2, 0.45, 10).translate(0.7, 1.28, 0.6), 0xc0c4c8);   // tea urn
   add(new THREE.BoxGeometry(2.0, 0.07, 0.38).translate(0, 0.45, 2.1), 0x6a4a30);             // bench outside
   for (const x of [-0.85, 0.85]) add(new THREE.BoxGeometry(0.08, 0.45, 0.32).translate(x, 0.22, 2.1), 0x5a3a24);
-  const g = mergeGeometries(parts); g.computeVertexNormals();
+  for (const g of parts) g.computeVertexNormals(); const g = ofWares(stallThings(), parts);
   const sign = new THREE.PlaneGeometry(2.4, 0.5).translate(0, 2.75, 1.78);
   return [g, sign];
 }

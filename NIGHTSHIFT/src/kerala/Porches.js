@@ -140,7 +140,9 @@ const STONE = [0x8f8a80, 0x9c978c, 0x857f74, 0x7d7b78, 0x8a5a4a].map((h) => new 
 export function shopSteps(tile, D, L, C, TILE) {
   const inside = (e, q) => e > 0.5 && q > 0.5 && e < TILE - 0.5 && q < TILE - 0.5, bad = (e, q) => { if (!inside(e, q)) return true; const c = tile.classAt(e, q); return c === C.water || c === C.sea || tile.onRoad(e, q, 0.12, -1, 9) || tile.inBuilding(e, q, 0.05); };
   for (const S of L) {
-    const ue = -S.nz, un = -S.nx, F = S.of.floor, hw = S.wide / 2, out = (q, s = 0) => [S.e + un * q + ue * s, S.n - ue * q + un * s], low = (q) => Math.min(...[-hw * 0.9, 0, hw * 0.9].map((s) => tile.heightAt(...out(q, s)))), top = Math.max(...[-hw * 0.9, 0, hw * 0.9].map((s) => tile.heightAt(...out(0.5, s))));
+    const ue = -S.nz, un = -S.nx, hw = S.wide / 2, out = (q, s = 0) => [S.e + un * q + ue * s, S.n - ue * q + un * s], low = (q) => Math.min(...[-hw * 0.9, 0, hw * 0.9].map((s) => tile.heightAt(...out(q, s)))), top = Math.max(...[-hw * 0.9, 0, hw * 0.9].map((s) => tile.heightAt(...out(0.5, s))));
+    // (on a slope the ground comes up through the floor at the back of it, or lies above it in front: that one's floor is laid a step higher. Where a step won't do, its shutter is down: StreetShops.fit)
+    let hi = -1e9; for (const q of [0.5, -0.5, -1.8, -3.2, -4.6]) for (const s of [-hw * 0.85, hw * 0.85]) hi = Math.max(hi, tile.heightAt(...out(q, s))); if (hi + 0.07 > S.floor + 0.01) S.floor = Math.min(S.of.floor + 0.25, hi + 0.07); const F = S.floor;
     S.drop = F - low(0.6); if (S.drop < 0.13 || F - top < 0.03) continue;
     for (const [d, tread, rise] of [[0.55, 0.3, 0.165], [0.4, 0.27, 0.19], [0.3, 0.23, 0.24]]) {
       let ns = 0, drop = 0; for (let k = 0; k < 3; k++) { drop = F - low(d + ns * tread + 0.12); ns = drop < 0.14 ? 0 : Math.max(0, Math.ceil(drop / rise) - 1); } const sl = ns * tread; if (ns > 12 || [-hw * 0.9, 0, hw * 0.9].some((s) => bad(...out(d, s)) || bad(...out(d + sl + 0.1, s)) || bad(...out(d + sl / 2, s)))) continue;

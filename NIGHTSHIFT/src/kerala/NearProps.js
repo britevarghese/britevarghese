@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { twoCounts } from '../renderer/ViewCull.js';
 
-export const NEAR = { ac: 170, pipe: 130, balc: 330, post: 260, stones: 45, gate: 230, gate2: 230, awning: 260, sign0: 200, sign1: 200, sign2: 200, sign3: 200, sign4: 200, sign5: 200, sign6: 200, sign7: 200, crate: 110, chair: 110, scooter: 60, door: 240, slab: 330, flat: 330, tiled: 330 };
+export const NEAR = { ac: 170, pipe: 130, balc: 330, post: 260, stones: 45, gate: 230, gate2: 230, awning: 260, sign0: 200, sign1: 200, sign2: 200, sign3: 200, sign4: 200, sign5: 200, sign6: 200, sign7: 200, crate: 95, chair: 95, scooter: 60, door: 240, slab: 330, flat: 330, tiled: 330 };
 const LIKE = { stones: 'post' };   // (what stands wherever another kind does: its finer parts, from close by)
 const STEP = 12;   // metres the camera goes before they're picked out again
 

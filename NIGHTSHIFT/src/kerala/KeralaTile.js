@@ -27,6 +27,7 @@ export { mergeSteps };
 import { TileForts, levelForts } from '../places/Fort.js';
 import { steelRoads, trusses } from '../places/Truss.js';
 import { prepareSites, levelSites } from '../places/Akkare.js';
+import { CHAIRS } from './WareProps.js';
 import { addPorch, addGate, inPorch, layPorch, porchY, shopSteps } from './Porches.js';
 import { homeOf, oddHome, blockOf, frameOf, farRoof, planOf, packPlan, Home } from './Villas.js';
 import { FACADE_DEF } from '../renderer/Textures.js';
@@ -4421,11 +4422,14 @@ export class KeralaTile {
       const next = (two) => (two ? (D.nb[1] = (D.nb[1] + 27) % TWO) : (D.nb[0] = (D.nb[0] + 45) % ONE));
       const list = []; if (B.box?.bld) B.box.bld.shops = list; const real = this.sells, used = (this._sold ||= new Set());   // (what's sold where: the map's own shops)
       for (const [i, L] of edges) if (L > 2.2 && bays[i] && street[i]) { const [e1, n1] = ring[i], [e2, n2] = ring[(i + 1) % n]; for (let a = 0, k = Math.max(1, Math.round(L / 7)); a < k; a++) { const f = (a + 0.5) / k; layPorch(this, { e: e1 + (e2 - e1) * f, n: n1 + (n2 - n1) * f, ue: (e2 - e1) / L, un: (n2 - n1) / L, hw: L / k / 2, d: 1.6, y: -1e9, sw: 0, sl: 0, slope: 0, rise: 0, way: 4.5, wide: L / k / 2 }); } }   // (room to walk up to it)
+      const turnAt = (i) => { const [a, b] = ring[(i + n - 1) % n], [c, d] = ring[i], [e, f] = ring[(i + 1) % n], l = hyp(c - a, d - b) * hyp(e - c, f - d) || 1, q = ((c - a) * (e - c) + (d - b) * (f - d)) / l; return q > -0.5 && q < 0.64; }; let before = -2, zero = -1;   // (a corner, and not a bend in the wall)
       for (const [i, L] of edges) {
-        if (L > 2.2 && bays[i] && street[i]) addShops(D.boards[C0], ...ring[i], ...ring[(i + 1) % n], bays[i], g0, floorH, next, R, Math.min(hs[i], hs[(i + 1) % n]) - 0.15, list, (t) => { const [e1, n1] = ring[i], [e2, n2] = ring[(i + 1) % n]; return this.heightAt(e1 + (e2 - e1) * t + (n2 - n1) / L * 0.8, n1 + (n2 - n1) * t - (e2 - e1) / L * 0.8); }, real && ((t, w) => { const [e1, n1] = ring[i], [e2, n2] = ring[(i + 1) % n]; return takeShop(real, used, e1 + (e2 - e1) * t - (n2 - n1) / L * 3, n1 + (n2 - n1) * t + (e2 - e1) / L * 3, Math.max(6.5, w * 0.7)); }));
+        const k0 = list.length, corner = L > 2.2 && bays[i] && street[i] ? { a: before === i - 1 && k0 && turnAt(i) ? list[k0 - 1][2] : -1, b: i === n - 1 && zero >= 0 && turnAt(0) ? list[zero][2] : -1 } : null;
+        if (L > 2.2 && bays[i] && street[i]) addShops(D.boards[C0], ...ring[i], ...ring[(i + 1) % n], bays[i], g0, floorH, next, R, Math.min(hs[i], hs[(i + 1) % n]) - 0.15, list, (t) => { const [e1, n1] = ring[i], [e2, n2] = ring[(i + 1) % n]; return this.heightAt(e1 + (e2 - e1) * t + (n2 - n1) / L * 0.8, n1 + (n2 - n1) * t - (e2 - e1) / L * 0.8); }, real && ((t, w) => { const [e1, n1] = ring[i], [e2, n2] = ring[(i + 1) % n]; return takeShop(real, used, e1 + (e2 - e1) * t - (n2 - n1) / L * 3, n1 + (n2 - n1) * t + (e2 - e1) / L * 3, Math.max(6.5, w * 0.7)); }), corner);
+        if (list.length > k0) { before = i; if (i === 0) zero = k0; }
       }
       // (each of them a shop to look and walk into: world/StreetShops.js)
-      if (B.ceil - B.fl > 2.4) { const of = { ring, sol: B.sol || [], floor: B.fl, ceil: B.ceil, seed: (B.bi * 2654435761 ^ this.tx * 97 ^ this.tz * 31) >>> 0, all: [] }; for (const [e, q, i, wide, shut, from, count, ue, un, pw] of list) { const S = { t: this, of, e, n: q, x: -(this.E0 + e), z: this.N0 + q, nx: -un, nz: -ue, i, wide, shut: !!shut, from, count, chunk: C0, pw, key: `${Math.round(wide * 100)}:${i}:${Math.round(e * 10)}:${Math.round(q * 10)}` }; of.all.push(S); (this.shopList ||= []).push(S); } shopSteps(this, D, of.all, C, TILE); }
+      if (B.ceil - B.fl > 2.4) { const of = { ring, sol: B.sol || [], floor: B.fl, ceil: B.ceil, seed: (B.bi * 2654435761 ^ this.tx * 97 ^ this.tz * 31) >>> 0, all: [] }; for (const [e, q, i, wide, shut, from, count, ue, un, pw] of list) { const S = { t: this, of, floor: of.floor, e, n: q, x: -(this.E0 + e), z: this.N0 + q, nx: -un, nz: -ue, i, wide, shut: !!shut, from, count, chunk: C0, pw, key: `${Math.round(wide * 100)}:${i}:${Math.round(e * 10)}:${Math.round(q * 10)}` }; of.all.push(S); (this.shopList ||= []).push(S); } shopSteps(this, D, of.all, C, TILE); }
     }
     // shopfronts on the sides facing a road: a sloping awning per bay, a projecting sign, and the clutter out
     // front (crates of produce, plastic chairs, a scooter or two parked on the footpath)
@@ -4451,7 +4455,7 @@ export class KeralaTile {
         const fe = e1 + (e2 - e1) * t + un * 1.2, fn = n1 + (n2 - n1) * t - ue * 1.2;
         if (r < 0.4 && (this.onRoad(fe, fn, 0.4, -1, 9) || porchY(this, fe, fn, 1e4) > -1e4)) continue;   // (nor on the steps up to the shop)
         if (r < 0.25) place(D.props.crate, i, t + (rnd() < 0.5 ? -1 : 1) * Math.max(0.2, 0.5 - 0.42 / bw) / nbays, this.heightAt(e1 + (e2 - e1) * t + un, n1 + (n2 - n1) * t - ue) + 0.01, 0.9 + rnd() * 0.5);
-        else if (r < 0.4) place(D.props.chair, i, t + (rnd() - 0.5) * 0.5 / nbays, this.heightAt(e1 + (e2 - e1) * t + un, n1 + (n2 - n1) * t - ue) + 0.01, 1.2 + rnd() * 0.6);
+        else if (r < 0.4) { const u = t + (rnd() - 0.5) * 0.5 / nbays, y = this.heightAt(e1 + (e2 - e1) * t + un, n1 + (n2 - n1) * t - ue) + 0.01, o = 1.2 + rnd() * 0.6; place(D.props.chair, i, u, y, o); const yw = Math.atan2(-un, -ue); for (const [a, k] of CHAIRS) { const e = e1 + (e2 - e1) * u + un * o - ue * a, q = n1 + (n2 - n1) * u - ue * o - un * a; (this.seatList ||= []).push({ x: -(this.E0 + e), z: this.N0 + q, y: y + 0.41, yaw: yw + k }); } }
         else if (r < 0.48) {
           // scooters park nose-in to the shop, at right angles to the wall
           const e = e1 + (e2 - e1) * t + un * 2.4, nn = n1 + (n2 - n1) * t - ue * 2.4;
@@ -4695,6 +4699,6 @@ export class KeralaTile {
     this.cls = null; this.visCanvas = null; this.trees = null; this._rg = null; this._rd = null; this._overC = null; this._deckC = null; this._kinC = null; this._bg = null; this.bumps = [];
     // (and nothing big stays with it: somebody's home knows its house, the house its porch, the porch this tile, and with it every wall and roof of the four square kilometres stayed in memory: 450 MB after a round of three towns)
     this.group?.clear(); this.group = null; for (const k of ['near', 'plans', '_porch', '_pv', '_hPre', 'h0', '_endsBy', '_cnG', '_rsOn', '_gr', '_wpolys', '_moved', '_bx', 'data', 'terrain', 'lampPoolOf', '_edgeShared']) this[k] = null;
-    for (const k of ['villas', 'gateways', 'gates', 'parkedCars', 'lampHeads', 'scooterSpots', 'scooterMeshes', 'teaShops', 'entrances', 'landmarks', 'busStops', 'crossings', 'names', 'poi', 'roads', 'lampList', 'lanes']) if (this[k]) this[k] = []; for (const k of ['_vw', '_valley', '_sg', '_cn', '_med', '_medG', '_isl', 'sells']) this[k] = null; this.gone = true;   /* (the roads: 5 MB a tile of what's drawn and driven on, with everybody whose home was there) */
+    for (const k of ['villas', 'gateways', 'gates', 'parkedCars', 'lampHeads', 'scooterSpots', 'scooterMeshes', 'teaShops', 'entrances', 'landmarks', 'busStops', 'crossings', 'names', 'poi', 'roads', 'lampList', 'lanes', 'shopList', 'seatList', 'boardsAt']) if (this[k]) this[k] = []; for (const k of ['_vw', '_valley', '_sg', '_cn', '_med', '_medG', '_isl', 'sells']) this[k] = null; this.gone = true;   /* (the roads: 5 MB a tile of what's drawn and driven on, with everybody whose home was there) */
   }
 }
