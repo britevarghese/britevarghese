@@ -132,6 +132,7 @@ const ROADS = { paved: 0, track: 0, hw: 0 };
 export class KeralaWorld {
   constructor() {
     this.kerala = true;
+    this.yards = [];                 // yards laid out by hand: nothing wild there (yardGap)
     this.tiles = new Map();          // key -> KeralaTile (loaded data, maybe not built)
     this.edgeSink = new Map();       // what two tiles must agree on at their edge: a survey point there sunk or not (KeralaTile._sinkWater), a road ending there over water or not (w...: its edge cap)
     this.pending = new Map();        // key -> Promise
@@ -625,6 +626,8 @@ export class KeralaWorld {
   // How free (x, z) is of anything built or laid out, 0 to 1: for the relief open country gets close by (offroad/Patch.js), which nothing built may stand
   // in. near: the solid things about it (collision.query)
   // (roads: the earth tracks about it, see KeralaTile.roadsBy)
+  // how far (x, z) is from the nearest yard laid out by hand (places/Workshop.js: { x, z, c, s, hx, hz }); less than nothing: on it
+  yardGap(x, z) { let g = 99; for (const y of this.yards) { const dx = x - y.x, dz = z - y.z, u = Math.abs(dx * y.c - dz * y.s) - y.hx, v = Math.abs(dx * y.s + dz * y.c) - y.hz; g = Math.min(g, u > 0 && v > 0 ? hyp(u, v) : Math.max(u, v)); } return g; }
   wildAt(t, e, n, x, z, near, roads = ROADS) {
     roads.paved = 7; roads.track = 99; roads.hw = 1.6; t.roadsBy(e, n, 7, roads); for (const o of this._edgeTiles(t, x, z, 11)) o.roadsBy(-x - o.E0, z - o.N0, 7, roads);
     let k = smooth(1.3, 6.5, roads.paved); if (k <= 0) return 0; const on = Math.abs(roads.track) < roads.hw + 0.8;   // (an earth track: rough itself, wherever it runs)
@@ -632,6 +635,7 @@ export class KeralaWorld {
     if ((t._porch && pavedAt(t, e, n)) || (t._pv && !(roads.paved > 4 && Math.abs(roads.track) < roads.hw + 3.6) && t.paveAt(e, n, 1e4) > -1e4) || (t.rails?.runs.length && t.rails.near(e, n, 6)) || t.canalBedAt(e, n) > -1e9) return 0;   // (an earth track's own verges go with it)
     // (up to a yard's or a lane's edge smoothly: cut off there, the humps left gaps one saw the sky through)
     if (t.sta?.all.length) { if (t.sta.at(x, z, 0.6)) return 0; for (const r of [1.2, 2.6, 4]) if (t.sta.at(x + r, z) || t.sta.at(x - r, z) || t.sta.at(x, z + r) || t.sta.at(x, z - r) || t.sta.at(x + r * 0.7, z + r * 0.7) || t.sta.at(x - r * 0.7, z + r * 0.7) || t.sta.at(x + r * 0.7, z - r * 0.7) || t.sta.at(x - r * 0.7, z - r * 0.7)) { k *= smooth(0.8, 5.2, r); break; } }
+    if (this.yards.length) { const g = this.yardGap(x, z); if (g < 0.5) return 0; if (g < 5) k *= smooth(0.5, 5, g); }
     if (t.prk?.near(e, n, 0.6) && t.classAt(e, n) !== C.sand) return 0;
     if (t.frt?.all.length && t.frt.near(e, n, 2) || t.sig?.all.length && t.sig.near(e, n)) return 0;
     if (t.lan) { const g = t.lan.gap(e, n); if (g < 0.7) return 0; k *= smooth(0.7, 5, g); }

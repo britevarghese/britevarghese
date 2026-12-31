@@ -96,6 +96,10 @@ export class Patch {
     const B = 16, lack = (p, q) => { for (let k = Math.max(q * B, b); k < Math.min(q * B + B, b + N); k++) for (let i = Math.max(p * B, a); i < Math.min(p * B + B, a + N); i++) if (!S[wrap(k, N) * N + wrap(i, N)]) return true; return false; }, x0 = Math.floor(a / B), x1 = Math.floor((a + N - 1) / B), z0 = Math.floor(b / B), z1 = Math.floor((b + N - 1) / B), mx = a + N / 2, mz = b + N / 2;
     for (let q = z0; q <= z1; q++) for (let p = x0; p <= x1; p++) if (lack(p, q)) L.push([p, q, Math.max(Math.abs((p + 0.5) * B - mx), Math.abs((q + 0.5) * B - mz))]); L.sort((p, q) => p[2] - q[2]); if (c) this.todoC = L; else this.todoF = L;
   }
+  /** Something was laid out within r of (x, z): the ground there to be worked out again */
+  redo(x, z, r) {
+    for (const [N, M, S, T, a, b] of [[NC, COARSE, this.CS, this.todoC, this.c0, this.d0], [NF, FINE, this.FS, this.todoF, this.i0, this.k0]]) { if (!(a === a)) continue; const Q = new Set(); for (let k = Math.max(b, Math.floor((z - r) / M)); k <= Math.min(b + N - 1, Math.ceil((z + r) / M)); k++) for (let i = Math.max(a, Math.floor((x - r) / M)); i <= Math.min(a + N - 1, Math.ceil((x + r) / M)); i++) { S[wrap(k, N) * N + wrap(i, N)] = 0; Q.add(`${Math.floor(i / 16)},${Math.floor(k / 16)}`); } for (const q of Q) { const [p, s] = q.split(',').map(Number); if (!T.some((o) => o[0] === p && o[1] === s)) T.unshift([p, s, 0]); } }
+  }
   _work(g, x, z, t0, most) {
     const T = g === 'C' ? this.todoC : this.todoF; let n = 0; const later = []; if (this['hold' + g] > 0 && T.length === this['had' + g]) { this['hold' + g]--; return; }
     this.stop = t0 + most; while (T.length) { const q = T.shift(), r = g === 'C' ? this._coarse(q[0], q[1]) : this._fine(q[0], q[1]); if (r === 2) { T.unshift(q); break; } if (!r) later.push(q); if (performance.now() > this.stop) break; }   /* (2: out of time part of the way through one) */

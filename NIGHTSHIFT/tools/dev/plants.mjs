@@ -1,0 +1,23 @@
+// Does anything that grows stand on a road? Every tree, shrub, tuft and fern of the tiles about each place, against the carriageway (its trunk; for bananas, bushes and palms with no stem yet also how far the leaves hang over).
+// node tools/dev/plants.mjs --port 9090 [--quality low]   (server: node server.js on that port)
+import { launch } from './pw.mjs';
+const args = {}; process.argv.slice(2).forEach((a, i, L) => { if (a.startsWith('--')) args[a.slice(2)] = L[i + 1]; });
+const q = args.quality || 'low', b = await launch(), p = await b.newPage({ viewport: { width: 1280, height: 720 } }), errs = []; p.setDefaultTimeout(400000); p.on('pageerror', (e) => errs.push(e.message));
+await p.addInitScript(`localStorage.clear(); localStorage.setItem('nightshift.settings', JSON.stringify({graphics:{quality:'${q}',detectedQuality:'${q}',backend:'webgl2',weather:'clear'},gameplay:{phoneTold:true}}))`);
+await p.goto(`http://localhost:${args.port || 5173}/`); await p.waitForFunction(() => window.NIGHTSHIFT?.state.mode === 'menu'); await p.evaluate(() => { const G = window.NIGHTSHIFT; G.save.data.story.prologueOffered = true; G.play(); }); await p.waitForFunction(() => window.NIGHTSHIFT.state.mode === 'drive');
+await p.evaluate(() => { const G = (window.G = window.NIGHTSHIFT); window.sleep = (ms) => new Promise((r) => setTimeout(r, ms)); G.rm.renderer.setAnimationLoop(null); const real = G.rm.render.bind(G.rm); window.step = (d) => { G.rm.render = d ? real : () => {}; G._update(1 / 30); G.input.endFrame(); }; G.input.update = () => Object.assign(G.input.controls, { throttle: 0, brake: 0, steer: 0, handbrake: 1, nitro: false, lookX: 0, lookY: 0 }); G.police.enabled = false; G.env.mode = 'hold'; G.env.hour = 10; });
+const AT = { Peravoor: [59600, 212274], Manathana: [61700, 210300], Kottiyoor: [50050, 207600], Iritty: [65523, 221833], Mattannur: [73800, 215500], Kannur: [98566, 209513], Thalassery: [88950, 196900], Kaloor: [2900, 0] };
+let bad = 0;
+for (const [n, [x, z]] of Object.entries(AT)) {
+  const r = await p.evaluate(async ([x, z, n]) => {
+    const W = G.world; if (n === 'Kaloor') { const g = G.klGarages.list.find((q) => q.place === 'Kaloor'); x = g.x; z = g.z; } G.player.place(x, z, 0); for (let i = 0; i < 1500 && !(i > 100 && W.groundKnown(x, z, 260)); i++) { if (i === 0) W.prioritize?.([{ x, z }]); step(); if (i % 3 === 0) await sleep(3); } const o = W.roadSpot(x, z, 7); if (o) G.player.place(o.x, o.z, o.yaw); for (let i = 0; i < 330; i++) { step(); if (i % 3 === 0) await sleep(4); }
+    const NAMES = ['palm', 'broad', 'banana', 'bush', 'areca', 'rubber', 'bamboo', 'grass'], REACH = [0, 0, 1.3, 0.7, 0, 0, 0.8, 0], stand = {}, hang = {}, ex = []; let all = 0;
+    for (const t of W.tiles.values()) { const d = t.trees?.data; if (!d) continue; for (const L of d.cells.values()) for (const i of L) { const k = d.P[i * 7 + 3], X = -(d.e0 + d.P[i * 7]), Z = d.n0 + d.P[i * 7 + 1]; if (Math.hypot(X - x, Z - z) > 900) continue; all++; const s = d.P[i * 7 + 4] || 1; if (W.onCarriageway(X, Z, 0)) { stand[NAMES[k]] = (stand[NAMES[k]] || 0) + 1; if (ex.length < 4) ex.push([NAMES[k], Math.round(X), Math.round(Z)]); } else if (REACH[k] && W.onCarriageway(X, Z, REACH[k] * s - 0.25)) { hang[NAMES[k]] = (hang[NAMES[k]] || 0) + 1; if (ex.length < 4) ex.push([`${NAMES[k]} over`, Math.round(X), Math.round(Z)]); } } }
+    let tufts = 0, tn = 0; { const m = W.grassField?.mesh, O = W.grassField?.origin, A = m?.instanceMatrix.array; if (A && O) for (let i = 0; i < m.count; i++) { if (!A[i * 16 + 5]) continue; tn++; if (W.onCarriageway(A[i * 16 + 12] + O.x, A[i * 16 + 14] + O.z, 0)) tufts++; } }
+    // (ferns, bushes, stones and litter off the road: offroad/Flora.js and whatever else is set out in numbers by hand)
+    const wild = {}; G.scene.traverse((m) => { if (!m.isInstancedMesh || !m.visible || !m.count || !/flora|fern|bush|shrub|plant|litter|rock|leaf|weed|crop|paddy|hedge/i.test(m.name + (m.material?.name || ''))) return; const A = m.instanceMatrix.array; m.updateWorldMatrix(true, false); const q = m.matrixWorld.elements; let c = 0; for (let i = 0; i < m.count; i++) { if (!A[i * 16 + 5]) continue; const X = A[i * 16 + 12] + q[12], Z = A[i * 16 + 14] + q[14]; if (W.onCarriageway(X, Z, 0)) c++; } if (c) wild[m.name || m.material.name] = (wild[m.name || m.material.name] || 0) + c; });
+    return { all, stand, hang, tufts: `${tufts} of ${tn}`, wild, ex };
+  }, [x, z, n]);
+  console.log(`${n}: ${JSON.stringify(r)}`); if (Object.keys(r.stand).length || Object.keys(r.wild).length || !r.tufts.startsWith('0 ')) bad++;
+}
+console.log(errs.length ? [...new Set(errs)].slice(0, 4).join(' | ') : 'no errors'); console.log(bad ? 'WRONG' : 'all right'); await b.close(); process.exit(bad ? 1 : 0);

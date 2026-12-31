@@ -35,7 +35,7 @@ export class KeralaGarages {
     const beam = new THREE.CylinderGeometry(0.9, 0.9, 60, 16, 1, true).translate(0, 30, 0);
     for (const g of this.list) {
       const m = new THREE.Group();
-      m.add(markerBeam(beam, 0x3dff9a, 0.16), markerRing(7, 0x3dff9a, 0.7));
+      m.add(markerBeam(beam, 0x3dff9a, 0.16), markerRing(4.2, 0x3dff9a, 0.7));
       m.visible = false;
       g.marker = m; this.group.add(m);
     }

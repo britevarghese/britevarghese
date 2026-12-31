@@ -117,6 +117,9 @@ export class GrassField {
     this.scene.add(mesh);
   }
 
+  // something was laid out within r of (x, z): the tufts there to be set again
+  again(x, z, r) { const H = this.held; if (!H) return; for (let k = 0; k < H.length; k += 2) if (Math.abs((H[k] + 0.5) * CELL - x) < r + CELL && Math.abs((H[k + 1] + 0.5) * CELL - z) < r + CELL) H[k] = 0x7fffffff; }
+
   // slot (a, b)'s tufts put away
   _clear(a, b) {
     const base = (b * this.N + a) * this.K;
@@ -151,7 +154,7 @@ export class GrassField {
       const T = W.tileAt(x, z);
       const grow = T?.ready ? GROW[T.classAt(-x - T.E0, z - T.N0)] || 0 : 0;
       // (2.4 m clear of the carriageway: its verge, kerb and drain are earth and stone)
-      if (hash(i, j, t * 5 + 2) >= grow || !W.offCarriageway(x, z, 2.4) || (T.rails?.runs.length && T.rails.near(-x - T.E0, z - T.N0, 3.4)) || inField(x, z, 1) || T.wor?.within(x, z, 0.4) || T.sta?.at(x, z, 0.4) || T.lan?.near(-x - T.E0, z - T.N0, 0) || T.gro?.at(x, z, 0.3) || (T._porch && inPorch(T, -x - T.E0, z - T.N0, 0.1, true)) || T.riv?.within(x, z, 0.6) || (W.trains?.st.size && W.trains.floorAt(x, z, 1e4) > -1e8)) {   // (nor between the rails, nor on an airfield)
+      if (hash(i, j, t * 5 + 2) >= grow || !W.offCarriageway(x, z, 2.4) || (T.rails?.runs.length && T.rails.near(-x - T.E0, z - T.N0, 3.4)) || inField(x, z, 1) || (W.yards.length && W.yardGap(x, z) < 0.15) || T.wor?.within(x, z, 0.4) || T.sta?.at(x, z, 0.4) || T.lan?.near(-x - T.E0, z - T.N0, 0) || T.gro?.at(x, z, 0.3) || (T._porch && inPorch(T, -x - T.E0, z - T.N0, 0.1, true)) || T.riv?.within(x, z, 0.6) || (W.trains?.st.size && W.trains.floorAt(x, z, 1e4) > -1e8)) {   // (nor between the rails, nor on an airfield)
         mesh.setMatrixAt(base + t, ZERO); continue; }
       const h = hash(i, j, t * 5 + 3), sc = 0.7 + h * 0.6;
       _p.set(x - O.x, W.groundHeight(x, z) - 0.02, z - O.z);

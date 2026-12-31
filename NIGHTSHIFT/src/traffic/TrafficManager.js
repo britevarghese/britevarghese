@@ -74,7 +74,7 @@ export class TrafficCar {
     this.drv.with = sp.bike && Math.random() < 0.3 ? (type === 'streetbike' ? 'm' : type === 'commuter' ? (Math.random() < 0.6 ? 'f' : 'm') : 'f') : null; this.kind = sp.bike ? KIND.bike : /auto/.test(type) ? KIND.auto : /bus|ksrtc/.test(type) ? KIND.bus : /lorry|truck/.test(type) ? KIND.lorry : KIND.car;
     this.speedFactor = (sp.bike ? 1.1 : 0.955) * pace(this.drv);
     this.thinkT = Math.random() * 0.2; this.netA = this.aS = 0; this.vE = 30; this.g1 = this.g2 = 60; this.dv1 = this.dv2 = 0; this.turnM = 0.8; this.turnT = 0;
-    this.honk = 0; this.laneChangeCD = 3 + Math.random() * 5; this.meetO = 0; this.itch = 0; this.ot = null; this.otT = 0; this.otWait = 0; this.otP = 0; this.hurry = /pvtbus/.test(type) ? 0.7 + Math.random() * 0.3 : Math.random(); { const P = PACE[type]; this.vTop = P ? P[0] + (P[1] - P[0]) * (Math.random() * 0.7 + this.hurry * 0.3) : 40; }
+    this.honk = 0; this.laneChangeCD = 3 + Math.random() * 5; this.meetO = 0; this.mindT = 0; this.itch = 0; this.ot = null; this.otT = 0; this.otWait = 0; this.otP = 0; this.hurry = /pvtbus/.test(type) ? 0.7 + Math.random() * 0.3 : Math.random(); { const P = PACE[type]; this.vTop = P ? P[0] + (P[1] - P[0]) * (Math.random() * 0.7 + this.hurry * 0.3) : 40; }
     this.knockT = 0; this.nearMissDone = false;
     // (everything the driving gives a car, given here: added as they came - each a new shape, and a fraction stored in
     // one that had held nothing yet boxed a new number every time - the cars' driving made the most garbage of any part
@@ -220,14 +220,14 @@ export class TrafficManager {
 
   // those that stand at a bus stand between two runs, and at the pumps (the places themselves say where: places/BusStand.js)
   _spawnStanding(focus, dynamic = []) {
-    const B = this.world.layout.standBays?.(focus.x, focus.z, 210); if (!B?.length) { this._stSeen?.clear(); return; }
+    const B = [...(this.world.layout.standBays?.(focus.x, focus.z, 210) || []), ...(this.yards?.bays(focus.x, focus.z, 210) || [])]; if (!B.length) { this._stSeen?.clear(); return; }
     const was = this._stSeen, seen = (this._stSeen = new Map()); for (const b of B) seen.set(b.key, was?.get(b.key) ?? this.frame);   // (since when each has been there: you've only just got here, or the town has only just gone up - they've been standing there all along)
     const hour = this.hour ?? 12, day = hour > 5.5 && hour < 21.5;
     for (const b of B) {
-      if (this.cars.some((c) => c.bay === b.key || hyp(c.x - b.x, c.z - b.z) < (b.auto ? 2.7 : 7)) || dynamic.some((v) => hyp(v.physics.s.x - b.x, v.physics.s.z - b.z) < 10) || (this._bayGone?.get(b.key) || 0) > this.frame) continue;
+      if (this.cars.some((c) => c.bay === b.key || hyp(c.x - b.x, c.z - b.z) < (b.tight || (b.auto ? 2.7 : 7))) || dynamic.some((v) => hyp(v.physics.s.x - b.x, v.physics.s.z - b.z) < 10) || (this._bayGone?.get(b.key) || 0) > this.frame) continue;
       if (b.r > (day ? 0.8 : b.bus ? 0.5 : b.auto ? 0.35 : 0.1)) continue;   // (not every place is taken; by night a few buses, nobody at the pumps)
       const d = hyp(b.x - focus.x, b.z - focus.z), T = this.renderer?.types || {};
-      const pool = (b.auto ? ['auto'] : b.bus ? (b.r < 0.3 ? ['ksrtc'] : ['pvtbus', 'pvtbus2', 'pvtbus']) : ['m800', 'dzire', 'auto', 'brezza', 'bolero', 'scooty', 'scooter', 'minitruck', 'ertiga']).filter((t) => T[t]); if (!pool.length) { seen.set(b.key, this.frame); continue; }   // (its model is still on its way)
+      const pool = (b.types ? b.types : b.auto ? ['auto'] : b.bus ? (b.r < 0.3 ? ['ksrtc'] : ['pvtbus', 'pvtbus2', 'pvtbus']) : ['m800', 'dzire', 'auto', 'brezza', 'bolero', 'scooty', 'scooter', 'minitruck', 'ertiga']).filter((t) => T[t]); if (!pool.length) { seen.set(b.key, this.frame); continue; }   // (its model is still on its way)
       if (this.frame > seen.get(b.key) + 120 && (d < 45 || d < 130 && this._inView({ x: b.x, z: b.z }))) continue;   // (they don't come into being before one's eyes)
       const lane = this.graph.lanesNear(b.x, b.z, 0, 90)[0]; if (!lane) continue; const type = pool[Math.floor(b.r * 53) % pool.length], c = this._own(new TrafficCar(this.nextId++, type, 0xffffff), b.x, b.z);
       if (b.bus && type !== 'ksrtc') c.color.setHex(TYPE_SPECS.pvtbus.colors[c.id & 3]);
@@ -1409,7 +1409,7 @@ export class TrafficManager {
     // --- whoever is on the road, lying there after a fall, standing by a crash, putting a fire out (Game._roadFolk): stopped well short of, then round them where there's room, slowly. (They knew of nobody but
     // those crossing on their feet, and drove over the man they'd seen fall, and through the firemen)
     for (let _f = 0, F = this.folk || EMPTY; _f < F.length; _f++) { const q = F[_f], dx = q.x - c.x, dz = q.z - c.z, ahead = dx * fx + dz * fz; if (dx > 34 || dx < -34 || dz > 34 || dz < -34 || q.rideOf === c) continue; const k = Math.abs(Math.sin(q.yaw) * fx + Math.cos(q.yaw) * fz), half = (q.w * k + q.l * Math.sqrt(Math.max(0, 1 - k * k))) / 2, R = this._reach(c, q.x, q.z); if (!R || R.lat - half - c.spec.w / 2 > 0.4) continue;
-      let g = R.at - c.spec.l / 2 - (q.l * k + q.w * Math.sqrt(Math.max(0, 1 - k * k))) / 2 - 1.7; const round = q.t > 2.2 && this._goRound(c, path, q.x, q.z, q.yaw, q.w, q.l, ahead, Math.max(0.2, g)); if (round === 'by') { c.squeezeT = Math.max(c.squeezeT || 0, 0.4); continue; } if (round === 'out') { g += 1.1; c.squeezeT = Math.max(c.squeezeT || 0, 0.4); }
+      let g = R.at - c.spec.l / 2 - (q.l * k + q.w * Math.sqrt(Math.max(0, 1 - k * k))) / 2 - 1.7; const round = q.t > 2.2 && this._goRound(c, path, q.x, q.z, q.yaw, q.w, q.l, ahead, Math.max(0.2, g)); if (!round && g < 0.7) c.mindT = 0.25; if (round === 'by') { c.squeezeT = Math.max(c.squeezeT || 0, 0.4); continue; } if (round === 'out') { g += 1.1; c.squeezeT = Math.max(c.squeezeT || 0, 0.4); }
       g = Math.max(0.1, g); if (g < gap) { gap = g; leadV = 0; c.why = 'person'; c.whyCar = null; } }
     c.honk -= dt;
     // --- buses call at the stops on their lane; autos pull over now and then in town ---
@@ -1456,7 +1456,7 @@ export class TrafficManager {
       // (on the way it's going, round the corner too, not only straight before its nose: turning at a junction nobody saw whoever was crossing the street they turned into)
       const R = this._reach(c, q.x, q.z); if (!R || R.lat > c.spec.w / 2 + 1.5) continue;
       const g2 = R.at - c.spec.l / 2 - 2.2;
-      if (g2 < gap) { gap = g2; leadV = 0; c.why = 'person'; c.whyCar = null; }
+      if (g2 < 0.5 && R.lat < c.spec.w / 2 + 0.7) c.mindT = 0.25; if (g2 < gap) { gap = g2; leadV = 0; c.why = 'person'; c.whyCar = null; }
       if (g2 < 10 && c.honk <= 0 && this.R() < 0.3) { c.honk = 8; bus.emit('traffic:honk', { x: c.x, z: c.z, type: c.type }); }
     }
     // --- a junction with no signal: in only when no one's on a turn that crosses ours (or comes into the same street).
@@ -1590,11 +1590,12 @@ export class TrafficManager {
       c.aS = (c.aS || 0) + (c.netA - (c.aS || 0)) * (1 - Math.exp(-dt * 4.6)); const sS = 1.5 + rain * 0.5 + Math.max(0, c.v * (0.6 + rain * 0.4) + c.v * dv / (2 * Math.sqrt(K * 6)));
       acc = clamp(Math.min(c.aS, K * (1.25 - Math.pow(c.v / Math.max(c.vE, 0.1), 4) - (sS / g) ** 2)), -9, K); if (acc < c.aS) c.aS = Math.max(acc, -5);
     } else acc = clamp(a * (1 - Math.pow(c.v / Math.max(v0, 0.1), 4) - (sStar / g) ** 2), -9, a);
-    c.acc = acc; c.gapNow = gap;
+    c.acc = acc; c.gapNow = gap; const v1 = c.v;
     c.v = Math.max(0, c.v + acc * dt);
     if (gap < 0.3) c.v = Math.min(c.v, 0.5);
     // (nor ever faster than it can still stop behind what's ahead: one put on the road at speed a few lengths behind a queue, or with somebody thrown down before it, went into the last car up to its doors)
     if (gap < 40) c.v = Math.min(c.v, Math.max(0, leadV) + Math.sqrt(14 * Math.max(0, gap - 0.3)) + (gap < 0.3 ? 0.5 : 0));
+    if (c.mindT > 0) { c.mindT -= dt; c.v = Math.max(0, Math.min(c.v, v1) - 7 * dt); }   // (somebody on foot right before it: it stands, it doesn't creep)
     c.brake = acc < -0.8 || c.v < 0.3 ? 1 : 0;
     // --- lane changes on multi-lane edges ---
     c.laneChangeCD -= dt;

@@ -109,8 +109,10 @@ export class Story {
       const n = g.traffic.graph.nearest(c.spot.x, c.spot.z, (l) => l.edge?.cls <= 7);
       if (!n || n.dist > 150) return { id, x: c.spot.x, z: c.spot.z, provisional: true, lane: { x: c.spot.x, z: c.spot.z, yaw: 0 } };
     }
+    // Babu stands in the yard of his workshop, and that's where a car is brought to him (places/Workshop.js)
+    const shop = id === 'babu' && g.world.kerala ? g.workshops?.at('babu', c.spot.x, c.spot.z, ['ബാബു ഓട്ടോ വർക്സ്', 'BABU AUTO WORKS']) : null;
     // stand on the pavement beside the nearest traffic lane
-    const lane = g._laneSpot(c.spot.x, c.spot.z);
+    const lane = shop ? { ...shop.w(-3.2, 2.9), yaw: shop.yaw } : g._laneSpot(c.spot.x, c.spot.z);
     const rx = -Math.cos(lane.yaw), rz = Math.sin(lane.yaw);
     let x = lane.x, z = lane.z, face = Math.atan2(-rx, -rz);
     for (let d = 3; d < 12; d += 0.5) {
@@ -123,7 +125,7 @@ export class Story {
     // the far edge instead; but a dual carriageway's median (more road just beyond it: Leena stood on one) or no edge
     // within reach, the lane's own kerb, back from the road)
     const W = g.world;
-    if (W.kerala) {
+    if (shop) { const p = shop.w(1.6, 4.4); x = p.x; z = p.z; face = shop.yaw; } else if (W.kerala) {
       let far = null, last = null, wall = false;
       const roadOn = (px, pz) => [1.5, 3].some((e) => W.onCarriageway(px + rx * e, pz + rz * e));
       for (let d = 2; d < 14; d += 0.25) {
@@ -950,15 +952,17 @@ export class Story {
         // someone to pick up or drop off here: he comes to the car (or gets out) before the step is done
         const R = this._riderFor(st, s, d);
         if (R) { if (this._riderStop(R, st, s, d, sp, dt)) { this._next(); return; } if (s.boarding || s.dropping) target = null; break; }
-        if (d < (st.stop ? 12 : 15) && (!st.stop || sp < 3)) {
+        // (a car that's brought somewhere is brought to a stop there. Done the moment one came within 15 m, however fast, the talk began with nobody at the wheel, and the car skidded into the wall)
+        const stop = st.stop || st.type === 'deliver' || (!A.m.steps[A.i + 1] && inCar && !st.time);
+        if (d < (stop ? 12 : 15) && (!stop || sp < 1.6)) {
           s.hold = (s.hold || 0) + dt;
-          if (s.hold > (st.stop ? 1.2 : 0)) {
+          if (s.hold > (stop ? 0.7 : 0)) {
             if (s.ped) { s.ped.dispose(); s.ped = null; g.audio.playEvent('doorShut', { position: { x: f.x, y: 0.9, z: f.z } }); }
             if (st.ped === 'drop') this._ped({ x: f.x, z: f.z }, true);
             this._next(); return;
           }
         } else s.hold = 0;
-        if (st.stop && d < 25 && sp > 3) this._meter('STOP HERE', 1 - d / 25, false);
+        if (stop && d < 25 && sp > 1.6) this._meter('STOP HERE', 1 - d / 25, false);
         else if (st.time) this._meter(`TIME ${Math.ceil(s.timeLeft)}s · ${Math.round(d)} m`, s.timeLeft / st.time, s.timeLeft < 15);
         break;
       }
