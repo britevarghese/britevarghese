@@ -216,6 +216,14 @@ export class VehicleRenderer {
     for (const root of [this.body, ...W.map((w) => w.pivot)]) root.traverse((o) => { if (o.isMesh && !o.isSkinnedMesh && o.geometry?.attributes.aCar) for (const m of [].concat(o.material)) addGrime(m, G); });
   }
 
+  // is there some of this lamp material at the other end of the car? (The 911's clear covers are one material front and back, and its tail lamps shone white; the Senna's red strips are in its headlamps too: those have
+  // their lit glass from Lamps.js alone)
+  _otherEnd(mat, s) {
+    const M = (this.lib.cars[this.carId].userData.lampEnds ||= new Map()), key = mat.name + '|' + s; if (M.has(key)) return M.get(key); let n = 0, all = 0; const p = new THREE.Vector3();
+    this.lod0?.updateWorldMatrix(true, true); const W = this.lod0 ? new THREE.Matrix4().copy(this.lod0.matrixWorld).invert() : null; if (W) this.lod0.traverse((o) => { if (!o.isMesh || ![].concat(o.material).includes(mat)) return; const P = o.geometry.attributes.position, st = Math.max(1, Math.floor(P.count / 400)); for (let i = 0; i < P.count; i += st) { p.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld).applyMatrix4(W); all++; if (p.z * s < -0.6) n++; } });
+    const bad = all > 0 && n / all > 0.06; M.set(key, bad); return bad;
+  }
+
   _tuneImported() {
     const m = this.mats;
     // (each part's look is the model's own by now: see CarMaterials. Remembered here for 'factory' paint)
@@ -225,7 +233,7 @@ export class VehicleRenderer {
     // housings don't
     const lum = (c) => c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
     for (const [k, all] of [['headlight', this.headMats], ['taillight', this.tailMats]]) {
-      const list = Object.values(m).filter((q) => q.userData.kind === k), lit = list.filter((q) => q.map || q.emissiveMap || lum(q.color) > 0.2 || (q.emissive && q.emissive.getHex()));
+      const list = Object.values(m).filter((q) => q.userData.kind === k && !this._otherEnd(q, k === 'headlight' ? 1 : -1)), lit = list.filter((q) => q.map || q.emissiveMap || lum(q.color) > 0.2 || (q.emissive && q.emissive.getHex()));
       for (const q of lit.length ? lit : k === 'taillight' ? list : []) {
         q.emissive.setHex(k === 'headlight' ? 0xfff2dc : 0xff1a0a);
         if (!q.emissiveMap && q.map) { q.emissiveMap = q.map; q.needsUpdate = true; }
@@ -540,7 +548,8 @@ export class VehicleRenderer {
         // above it. (A plain cone lit whatever stood close as hard as the road far off: a pale wall or a gate pillar at
         // 5 m was white fire.) It falls off with distance slower than light does, which stands for the eye's own
         // adjusting: what is near isn't blinding, and the road still shows at 40 m.
-        const A = 0.62, s = new THREE.SpotLight(0xfff0dc, n >= 2 ? 68 : 118, 95, A, 0.2, 0.55);
+        // (wide enough for the picture to have faded away by its rim: at 35 degrees the cone itself was seen, a hard curve on the road and a straight edge down every wall)
+        const A = 0.98, s = new THREE.SpotLight(0xfff0dc, n >= 2 ? 68 : 118, 95, A, 0.35, 0.55);
         s.map = dippedBeam(A); s.shadow.camera.near = 0.3;
         s.position.set(p.x * 0.85, p.y + 0.12, p.z + 0.05);
         s.target.position.set(p.x * 0.85, p.y + 0.12, p.z + 24);
@@ -1135,7 +1144,7 @@ export class VehicleRenderer {
       f.scale.setScalar(fsize * (0.55 + this.brake * 0.4) * (hOn ? 1 : 0.6));
     }
     this.beam.visible = hOn && !(this.lightsBroken[0] && this.lightsBroken[1]); if (this.beam.visible) lightRoad(this.beam.material);
-    this.beam.material.opacity = (this.spots.length ? 0.3 : 0.65) * Math.min(1, night * 1.2) * (this.lightsBroken[0] || this.lightsBroken[1] ? 0.5 : 1);
+    this.beam.material.opacity = (this.spots.length ? 0.42 : 0.65) * Math.min(1, night * 1.2) * (this.lightsBroken[0] || this.lightsBroken[1] ? 0.5 : 1);
     // (with no real lamps it's all their light there is: laid on the road ahead, not flat through a rise in it)
     if (this.beam.visible && this.ground) {
       const P = this.beam.geometry.attributes.position, h = beamRows(this._beamH ||= {}, BEAM_ROWS, 1.8, 34 / (BEAM_ROWS - 1), s.x, s.y, s.z, Math.sin(s.yaw), Math.cos(s.yaw), this.ground);

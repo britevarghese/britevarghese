@@ -736,7 +736,7 @@ export const roadBeam = () => cached('roadBeam', () => {
   const ss = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, g = (q, s) => Math.exp(-(q * q) / (s * s) * 2);
   return lightMap(96, 192, (x, t) => {
     const u = x * 2 - 1, wide = 0.2 + 0.62 * t ** 0.75, two = 1 - ss(0.04, 0.3, t);
-    const side = g(u, wide) * (1 - two) + (g(u - 0.13, wide * 0.5) + g(u + 0.13, wide * 0.5)) * 0.75 * two;
+    const side = g(u, wide) * (1 - two) + (g(u - 0.13, wide * 0.72 + 0.06) + g(u + 0.13, wide * 0.72 + 0.06)) * 0.66 * two;
     return 0.92 * side * ss(0, 0.16, t) * (1 - ss(0.12, 1, t)) ** 1.2 * (1 - ss(0.75, 1, Math.abs(u)));
   });
 });
@@ -942,14 +942,14 @@ export function cloudTex() {
 // hundred spilled over it. Walls close ahead are lit to the lamp's height and no further, as they are.
 export function dippedBeam(half) {
   return cached('dipped' + half.toFixed(3), () => {
-    const n = 512, c = canvas(n), x = c.getContext('2d'), im = x.createImageData(n, n), T = Math.tan(half), D = 180 / Math.PI;
+    const n = half > 0.8 ? 1024 : 512, c = canvas(n), x = c.getContext('2d'), im = x.createImageData(n, n), T = Math.tan(half), D = 180 / Math.PI;
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const a = Math.atan(((i + 0.5) / n * 2 - 1) * T) * D, e = Math.atan((1 - (j + 0.5) / n * 2) * T) * D;   // degrees right, degrees up
       const cut = -0.6 + (a < 0 ? Math.min(3.2, -a * Math.tan(15 / D)) : 0);
       const under = 1 / (1 + Math.exp((e - cut) / 0.16)), down = cut - e;
       const band = 0.42 * Math.exp(-(((down - 0.9) / 2.2) ** 2)) + 0.4 * Math.exp(-Math.max(0, down) / 9) + 0.16 * Math.exp(-Math.max(0, down) / 24);
       const side = 0.6 * Math.exp(-((a / 14) ** 2)) + 0.42 * Math.exp(-((a / 28) ** 2));
-      const rim = Math.max(0, 1 - (Math.hypot(a, e) / (half * D)) ** 6);
+      const rim = Math.max(0, 1 - (Math.hypot(a, e) / (half * D)) ** 3) ** 1.5;
       const v = (under * band * side + 0.022 * Math.exp(-((a / 20) ** 2) - ((e / 14) ** 2))) * rim;
       const q = Math.round(255 * Math.pow(Math.min(1, v), 1 / 2.2)), o = (j * n + i) * 4;
       im.data[o] = q; im.data[o + 1] = q; im.data[o + 2] = q; im.data[o + 3] = 255;
