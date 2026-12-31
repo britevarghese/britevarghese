@@ -25,7 +25,7 @@ const TYPES = [
 const FRONT_OF = ['stores', 'bakery', 'medical', 'cloth', 'hotel', 'gold', 'mobile', 'hardware', 'tea', 'office', 'fancy', 'sacks', 'veg', 'tailor', 'studio', 'electric', 'shoes', 'bakery', 'books', 'wood', 'studio', 'tyres', 'hardware', 'office', 'tea', 'hotel', 'saloon', 'fancy', 'fish', 'office', 'mobile', 'cloth'];
 const ONE = 128, TWO = 64, PX = 64, W = 2048, H = 4096;   // (boards: 16 rows of 8, then 16 rows of 4 twice as wide; below them the fronts, 4 a row)
 const FW = 512, FH = 336, tradeOf = (i) => (i * 13 + Math.floor(i / 32)) % TYPES.length;
-const FRONTS = ['stores', 'bakery', 'medical', 'cloth', 'hotel', 'gold', 'mobile', 'hardware', 'tea', 'office', 'fancy', 'sacks', 'veg', 'tailor', 'studio', 'electric', 'shoes', 'books', 'wood', 'tyres', 'saloon', 'fish', 'shut0', 'shut1'];
+export const FRONTS = ['stores', 'bakery', 'medical', 'cloth', 'hotel', 'gold', 'mobile', 'hardware', 'tea', 'office', 'fancy', 'sacks', 'veg', 'tailor', 'studio', 'electric', 'shoes', 'books', 'wood', 'tyres', 'saloon', 'fish', 'shut0', 'shut1'];
 const SWATCH = ['#d9d2c2', '#c9c4b8', '#e6dcc4', '#b9c8cc', '#cfd8c0', '#d8bfae', '#c4b6cc', '#a8b4a8', '#8f8a80', '#7d786f', '#a59c8c', '#b5533c'];   // (pillars and steps: paint, then concrete and red oxide)
 const uvBox = (x, y, w, h) => [(x + 1.5) / W, 1 - (y + h - 1.5) / H, (x + w - 1.5) / W, 1 - (y + 1.5) / H];
 // where board k is on the picture, and front f: [u0, v0, u1, v1]
@@ -149,27 +149,34 @@ export function shopTextures(small = false) {
   return (_tex = { map: mk(cv), glow: mk(e) });
 }
 
+// The fronts as the shops really are inside: pictures of the rooms themselves (tools/dev/shopfronts.mjs takes them: world/Interiors.js builds one of each trade), drawn over the painted ones. Each has two halves:
+// what's seen across the room, and along its side wall, the street to the left. Seen from too far off for the room itself (world/StreetShops.js), so nothing changes as one comes nearer but its depth
+export async function realFronts(m, url = '/assets/world/shops/fronts.webp') {
+  const U = m.userData.fronts; if (!U || !_tex) return; const img = await new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = url; }); if (!img) return;
+  const cv = _tex.map.image, S = cv.width / W, c = cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingQuality = 'high'; for (let f = 0; f < FRONTS.length - 2; f++) { const x = f % 4, y = Math.floor(f / 4), sw = img.width / 4, sh = img.height / 6; c.drawImage(img, x * sw, y * sh, sw, sh, x * FW * S, (2048 + y * FH) * S, FW * S, FH * S); } _tex.map.needsUpdate = true; U.uReal.value = 1;
+}
+
 // A shop seen into from the street, though its front is one flat picture: where the eye's ray meets the back wall, a side, the floor or the ceiling of a room 2.3 m deep behind
 // it, and what's painted there. The picture stands on the back wall and along the sides; a tiled floor, a ceiling. Shutters stay flat. (WebGL)
 export function deepFronts(m) {
-  m.onBeforeCompile = (sh) => {
+  const U = (m.userData.fronts = { uReal: { value: 0 }, uRoom: { value: 1 } }); m.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, U);
     sh.vertexShader = 'varying vec3 vFr;\nattribute float aOpen; varying float vOpen;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vOpen = aOpen;\n{ vec3 fn = normalize(normalMatrix * objectNormal), fu = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); vFr = vec3(dot(mvPosition.xyz, cross(fu, fn)), dot(mvPosition.xyz, fu), -dot(mvPosition.xyz, fn)); }');
-    sh.fragmentShader = 'varying vec3 vFr; varying float vOpen;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
+    sh.fragmentShader = 'varying vec3 vFr; varying float vOpen; uniform float uReal, uRoom;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
   if (vOpen > 0.004 && vOpen >= fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;   /* (open: the shop itself is behind it) */
-  vec2 fUv = vMapUv, fDx = dFdx(vMapUv), fDy = dFdy(vMapUv); float fShade = 1.0; vec4 fFlat = vec4(0.0);
+  vec2 fUv = vMapUv, fDx = dFdx(vMapUv), fDy = dFdy(vMapUv); float fShade = 1.0, fReal = 0.0; vec4 fFlat = vec4(0.0);
   { vec2 c = vec2(vMapUv.x * 4.0, ((1.0 - vMapUv.y) * ${H}.0 - 2048.0) / ${FH}.0);
     if (c.y > 0.0 && c.y < 6.0) { vec2 ce = floor(c), q = fract(c); q.y = 1.0 - q.y;
-      if (ce.y * 4.0 + ce.x < ${FRONTS.length - 2}.5 - 1.0) { const vec3 B = vec3(3.2, 2.35, 2.3); vec3 d = normalize(vFr); d.z = max(d.z, 0.03); d.x = abs(d.x) < 1e-4 ? 1e-4 : d.x; d.y = abs(d.y) < 1e-4 ? 1e-4 : d.y;
+      if (ce.y * 4.0 + ce.x < ${FRONTS.length - 2}.5 - 1.0) { const vec3 B = vec3(3.2, 2.35, 2.3); vec3 d = normalize(vFr); d.z = max(d.z, 0.03); d.x = abs(d.x) < 1e-4 ? 1e-4 : d.x; d.y = abs(d.y) < 1e-4 ? 1e-4 : d.y; fReal = uReal;
         vec2 p = q * B.xy; float tx = ((d.x > 0.0 ? B.x : 0.0) - p.x) / d.x, ty = ((d.y > 0.0 ? B.y : 0.0) - p.y) / d.y, tz = B.z / d.z, t = min(tz, min(tx, ty)); vec3 h = vec3(p, 0.0) + d * t; float in01 = h.z / B.z;
-        if (t == tz) { q = h.xy / B.xy; fShade = 0.88; }
-        else if (t == tx) { q = vec2(d.x > 0.0 ? in01 : 1.0 - in01, h.y / B.y); fShade = 0.8 - 0.16 * in01; }
+        if (t == tz) { q = h.xy / B.xy; fShade = mix(0.88, 1.0, fReal); q.x = clamp(q.x, 0.012, 0.988) * mix(1.0, 0.5, fReal); }
+        else if (t == tx) { q = vec2(fReal > 0.5 ? 0.5 + 0.5 * clamp(in01, 0.012, 0.988) : d.x > 0.0 ? in01 : 1.0 - in01, h.y / B.y); fShade = mix(0.8 - 0.16 * in01, 1.0, fReal); }
         else if (d.y < 0.0) { vec2 g = abs(fract(vec2(h.x, h.z) / 0.6) - 0.5); float w = clamp(length(fwidth(vec2(h.x, h.z))) * 2.0, 0.0, 1.0); fFlat = vec4(vec3(0.5, 0.46, 0.41) * mix(1.0, 0.8, smoothstep(0.478, 0.49, max(g.x, g.y)) * (1.0 - w)) * (0.95 - 0.3 * in01), 1.0); }
         else fFlat = vec4(vec3(0.6, 0.58, 0.53) * (0.8 - 0.25 * in01), 1.0);
         fShade *= 0.75 + 0.25 * smoothstep(0.0, 0.5, h.y) * smoothstep(0.0, 0.35, B.y - h.y);
         q = clamp(q, 0.012, 0.988); fUv = vec2((ce.x + q.x) / 4.0, 1.0 - ((ce.y + 1.0 - q.y) * ${FH}.0 + 2048.0) / ${H}.0); } } }
-  vec4 sampledDiffuseColor = textureGrad(map, fUv, fDx, fDy); if (fFlat.a > 0.0) sampledDiffuseColor.rgb = fFlat.rgb; sampledDiffuseColor.rgb *= fShade; diffuseColor *= sampledDiffuseColor;`)
-      .replace('#include <emissivemap_fragment>', 'vec4 emissiveColor = textureGrad(emissiveMap, fUv, fDx, fDy); if (fFlat.a > 0.0) emissiveColor.rgb = fFlat.rgb * step(0.02, dot(emissiveColor.rgb, vec3(1.0))); totalEmissiveRadiance *= emissiveColor.rgb * fShade;');
-  }; m.customProgramCacheKey = () => 'klDeepFronts2'; return m;
+  vec4 sampledDiffuseColor = textureGrad(map, fUv, fDx, fDy); if (fFlat.a > 0.0) sampledDiffuseColor.rgb = fFlat.rgb; sampledDiffuseColor.rgb *= fShade; vec3 fRoom = sampledDiffuseColor.rgb * uRoom; if (fReal > 0.5) sampledDiffuseColor.rgb = vec3(0.0); diffuseColor *= sampledDiffuseColor;`)
+      .replace('#include <emissivemap_fragment>', 'vec4 emissiveColor = textureGrad(emissiveMap, fUv, fDx, fDy); if (fFlat.a > 0.0) emissiveColor.rgb = fFlat.rgb * step(0.02, dot(emissiveColor.rgb, vec3(1.0))); totalEmissiveRadiance = fReal > 0.5 ? fRoom : totalEmissiveRadiance * emissiveColor.rgb * fShade;');
+  }; m.customProgramCacheKey = () => 'klDeepFronts3'; return m;
 }
 
 // ---------------------------------------------------------------------------------------------------- building

@@ -6,7 +6,7 @@ import { worshipMaterials } from '../places/Worship.js';
 import { yardMaterial } from '../places/BusStand.js';
 import { PlaceFronts } from './Places.js';
 import { opens, shopWall } from '../world/Doorway.js';
-import { shopTextures, deepFronts, bladeSigns } from './ShopSigns.js';
+import { shopTextures, deepFronts, realFronts, bladeSigns } from './ShopSigns.js';
 import { nearTo } from '../core/Near.js';
 import * as THREE from 'three';
 import { IS_MOBILE } from '../core/QualityManager.js';
@@ -217,7 +217,7 @@ export class KeralaWorld {
     M.klTeaSign = new THREE.MeshLambertMaterial({ name: 'klTeaSign', map: teaSignTexture() });
     M.klStop = new THREE.MeshLambertMaterial({ name: 'klStop', vertexColors: true });
     M.klLedge = new THREE.MeshStandardMaterial({ name: 'klLedge', color: 0xd6d0c4, roughness: 0.95, side: THREE.DoubleSide });
-    if (!M.look && M.klBoards) deepFronts(M.klBoards);
+    if (!M.look && M.klBoards) { deepFronts(M.klBoards); this._fronts = realFronts(M.klBoards); }
     if (!M.look) for (const m of [...(M.facades || []), M.klBoards, M.klStop, M.klLedge]) opens(m);   // (where one goes in: world/Doorway.js)
     if (!M.look && M.klBoards) for (const [i, d] of FACADE_DEF.entries()) if (d.shop) shopWall(M.facades?.[i]);
     M.klRoofFlat = new THREE.MeshStandardMaterial({ name: 'klRoofFlat', color: 0x8d8a82, roughness: 0.95 });
@@ -595,7 +595,7 @@ export class KeralaWorld {
 
   // load and build the tiles around a point (before play starts)
   async preload(pos, cb) {
-    await this.loadIndex();
+    await this.loadIndex(); await this._fronts;   // (the pictures of the shops: before the first is drawn)
     const tx = Math.floor(-pos.x / TILE), tz = Math.floor(pos.z / TILE);
     const want = [];
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) want.push([tx + dx, tz + dz]);
