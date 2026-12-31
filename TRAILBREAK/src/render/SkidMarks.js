@@ -36,7 +36,12 @@ float mn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     this.mesh = new THREE.Mesh(g, mat); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.renderOrder = 2; this.mesh.visible = false; this.scene.add(this.mesh);
   }
 
-  setQuality(q) { const n = KEPT[q] || KEPT.high; if (n === this.n) return; const g = this.geometry; this.at.clear(); this.next = this.count = 0; this.make(n); this.mesh.visible = false; g.dispose(); }
+  /** As many kept as the level has: those there are stay where they lie, the newest of them where fewer are kept. (Wiped, they were gone from the road each time the game chose itself another level.) */
+  setQuality(q) {
+    const n = KEPT[q] || KEPT.high; if (n === this.n) return; const g = this.geometry, P = this.pos.array, M = this.mark.array, was = this.n, first = this.count < was ? 0 : this.next, keep = Math.min(this.count, n), skip = this.count - keep; this.make(n);
+    for (let i = 0; i < keep; i++) { const o = ((first + skip + i) % was) * 12; this.pos.array.set(P.subarray(o, o + 12), i * 12); this.mark.array.set(M.subarray(o, o + 12), i * 12); }
+    this.count = keep; this.next = keep % n; this.mesh.visible = keep > 0; this.geometry.setDrawRange(0, keep * 6); g.dispose();
+  }
 
   /**
    * A tyre's patch this step: (x, y, z) on the road, (hx, hz) the way the wheel heads, wide: its tread (m), black: how black it marks (blackOf); nothing marked: none, or not on tarmac.

@@ -59,6 +59,8 @@ test('a tyre marks tarmac as black as it slides, not as it rolls, and less in th
   assert.ok(ahead > 0.2 && ahead < 0.27, `as wide as the tread: ${ahead}`);
   { const v = [0, 1, 2].map((k) => { const i = S.geometry.index.getX(18 + k) * 3; return new THREE.Vector3(...S.pos.array.slice(i, i + 3)); }); assert.ok(v[1].sub(v[0]).cross(v[2].sub(v[0])).y > 0, 'seen from above'); }
   const n = S.count; S.wheel('a', 0, 0, 5, 0, 1, 0.24, 0); S.wheel('a', 0, 0, 9, 0, 1, 0.24, 0.7); assert.equal(S.count, n, 'nothing laid between where it let go and where it slid again'); for (let i = 0; i < 9000; i++) S.wheel('c', 0, 0, i * 0.3, 0, 1, 0.24, 0.7); assert.equal(S.count, 900, 'the oldest give way');
+  // (another graphics level: they stay; fewer kept: the newest do)
+  const last = () => S.pos.array[((S.next - 1 + S.n) % S.n) * 12 + 11], end = last(); S.setQuality('ultra'); assert.equal(S.count, 900); assert.equal(last(), end); assert.ok(S.mesh.visible); for (let i = 1; i < 900; i++) assert.ok(S.pos.array[i * 12 + 11] > S.pos.array[i * 12 - 1], 'in their order'); for (let i = 9000; i < 12000; i++) S.wheel('c', 0, 0, i * 0.3, 0, 1, 0.24, 0.7); assert.ok(S.count > 3500); const now = last(); S.setQuality('low'); assert.equal(S.count, 900); assert.equal(last(), now, 'the newest kept');
 });
 
 const wheel = (E, key, surf, slip, spin, secs, speed = 8) => { for (let t = 0; t < secs; t += 1 / 60) { E.smoking.length = 0; E.wheel(key, { contact: true, surf: { id: surf }, slipSpeed: slip, omega: spin / 0.31, index: 2 }, 1 / 60, speed, 0, 0.31, 0, 0, 1, 0.31); } return E.smoking[0]; };
