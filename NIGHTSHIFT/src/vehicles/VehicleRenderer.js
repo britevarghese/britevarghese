@@ -15,6 +15,7 @@ import { FITS } from './CabinFits.js';
 import { SEATS } from './Seats.js';
 import { fitSteeringWheel, detachSteeringWheel, STEER_TURN } from './SteeringWheel.js';
 import { fitLamps, lampGlass } from './Lamps.js';
+import { fitParts } from './Fittings.js';
 import { prepareCar, dressCarMaterial, cloneCarMaterial, carEnv } from './CarMaterials.js';
 import { newGrime, addGrime, placeOnCar, soil } from './Grime.js';
 import { plateMesh, plateFor, plateLamp } from './Plates.js';
@@ -99,7 +100,7 @@ export class ModelLibrary {
       if (this.cars[id]) continue;
       const r = this.resolve(id);
       this.modelOf[id] = r;
-      jobs.push(this.assets.loadGLTF(modelUrl(this.manifest, r.file), priority).then((g) => { if (r.imported) { prepareCar(r.key, g.scene, this.lite); fitLamps(id, g.scene); } this.cars[id] = g.scene; }).catch(() => {}));
+      jobs.push(this.assets.loadGLTF(modelUrl(this.manifest, r.file), priority).then((g) => { if (r.imported) { prepareCar(r.key, g.scene, this.lite); fitLamps(id, g.scene); fitParts(id, g.scene); } this.cars[id] = g.scene; }).catch(() => {}));
     }
     await Promise.all(jobs);
   }
@@ -1025,7 +1026,7 @@ export class VehicleRenderer {
   /** The cabin of a car whose model has none worth the name (Cabin.js): built once somebody plays in it, what the model had inside left out */
   ensureCabin() {
     if (this._room !== undefined || !hasCabin(this.carId)) return this._room || null; this._room = null; const G = this.steeringGeom(); if (!G || G.bars) return null; this.ensureSteeringWheel();
-    try { this._room = buildCabin(this, G, { redline: this.opts.redline || CARS[this.carId]?.params?.redline || 6800 }); this.body.add(this._room.group); this._oldInside = clearInside(this);
+    try { this._room = buildCabin(this, G, { redline: this.opts.redline || CARS[this.carId]?.params?.redline || 6800 }); this.body.add(this._room.group); this._oldInside = clearInside(this); this.lod0.traverse((o) => { if (o.name === 'fitInside') o.visible = false; });
       // (windows painted black, as there was nothing behind them: glass now)
       for (const m of Object.values(this.mats)) if (m.userData.kind === 'glassdark') { m.userData.kind = 'glass'; m.transparent = true; m.depthWrite = false; m.opacity = this._seen ? 0.09 : 0.45; m.needsUpdate = true; } } catch (e) { console.warn('[Vehicle] cabin', e); }
     return this._room;

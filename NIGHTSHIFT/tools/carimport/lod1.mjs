@@ -25,7 +25,7 @@ for (const id of ids) {
   lods[0].traverse((n) => { const me = n.getMesh(); if (!me || wheelPart(n)) return; const M = n.getWorldMatrix();
     for (const p of me.listPrimitives()) {
       const A = p.getAttribute('POSITION'), B = p.getAttribute('NORMAL'), C = p.getAttribute('TEXCOORD_0'), N = A.getCount(), I = p.getIndices()?.getArray() || Uint32Array.from({ length: N }, (_, i) => i), m = p.getMaterial();
-      let g = mats.get(m); if (!g) mats.set(m, g = { P: [], N: [], T: [], I: [], tex: !!(m.getBaseColorTexture() || m.getEmissiveTexture()) });
+      let g = mats.get(m); if (!g) mats.set(m, g = { P: [], N: [], T: [], I: [], tex: !!(m.getBaseColorTexture() || m.getEmissiveTexture()), any: !!(m.getMetallicRoughnessTexture() || m.getOcclusionTexture() || m.getNormalTexture()) /* (its shine and its shading come from a picture too: without a place in it a whole car's sides were read off one black point) */ });
       const b = g.P.length / 3, e = [];
       for (let i = 0; i < N; i++) {
         A.getElement(i, e); g.P.push(M[0] * e[0] + M[4] * e[1] + M[8] * e[2] + M[12], M[1] * e[0] + M[5] * e[1] + M[9] * e[2] + M[13], M[2] * e[0] + M[6] * e[1] + M[10] * e[2] + M[14]);
@@ -92,7 +92,9 @@ for (const id of ids) {
         for (let k2 = 0; k2 < 3; k2++) { const i = c[k2], f0 = fit(i), flat = f0 < 0.35; if (!flat && f0 < 0.94) { const m = [0, 0, 0]; for (const r of round.get(q[k2])) { const L = Math.hypot(...r); if (L > 1e-9 && (r[0] * nn[0] + r[1] * nn[1] + r[2] * nn[2]) / (L * l) > 0.8) { m[0] += r[0]; m[1] += r[1]; m[2] += r[2]; } } const L = Math.hypot(...m) || 1, v = m.map((z) => z / L), kk = `${q[k2]}~${v.map((z) => Math.round(z * 30))}`; let o = keep.get(kk); if (o === undefined) { keep.set(kk, o = oP.length / 3); oP.push(...pos.slice(q[k2] * 3, q[k2] * 3 + 3)); oN.push(...v); oT.push(g.T[i * 2], g.T[i * 2 + 1]); } oI.push(o); continue; }
           const key = flat ? `${i}/${t}` : i; let o = keep.get(key); if (o === undefined) { keep.set(key, o = oP.length / 3); oP.push(...pos.slice(pid[i] * 3, pid[i] * 3 + 3)); oN.push(...(flat ? nn.map((v) => v / l) : g.N.slice(i * 3, i * 3 + 3))); oT.push(g.T[i * 2], g.T[i * 2 + 1]); } oI.push(o); }
       }
-      made.push({ m, oP, oN, oT, oI, tex: g.tex }); n += oI.length / 3;
+      // (a paint whose shine and shading come from pictures: stretched over the few triangles left they're smears. Plain paint from here on; and never such a picture without a place in it)
+      let m1 = m; if (g.any && !g.tex) { m1 = m.clone().setMetallicRoughnessTexture(null).setOcclusionTexture(null).setNormalTexture(null); if (m.getMetallicRoughnessTexture()) m1.setMetallicFactor(Math.min(0.35, m.getMetallicFactor())).setRoughnessFactor(Math.max(0.34, m.getRoughnessFactor())); }
+      made.push({ m: m1, oP, oN, oT, oI, tex: g.tex }); n += oI.length / 3;
     } return n; };
   let k = 1, n = run(k); const seenN = shown; while (n > opt.max && k < 4) { k *= 1.3; n = run(k); }
   // in place of the far one's old body

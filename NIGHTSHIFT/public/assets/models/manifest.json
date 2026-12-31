@@ -4576,7 +4576,7 @@
       ],
       "tris": {
         "lod0": 33323,
-        "lod1": 8514
+        "lod1": 8988
       },
       "source": {
         "site": "Sketchfab",
@@ -4738,7 +4738,7 @@
       ],
       "tris": {
         "lod0": 19154,
-        "lod1": 6700
+        "lod1": 7023
       },
       "source": {
         "site": "Sketchfab",
@@ -5324,7 +5324,7 @@
       ],
       "tris": {
         "lod0": 100562,
-        "lod1": 9569
+        "lod1": 9556
       },
       "source": {
         "site": "Sketchfab",
@@ -5480,7 +5480,7 @@
       ],
       "tris": {
         "lod0": 30998,
-        "lod1": 3429
+        "lod1": 4489
       },
       "source": {
         "site": "Sketchfab",
@@ -5904,23 +5904,23 @@
     "cars/honda_nsx_na1.glb": "1b6c5d3c2c",
     "cars/kawasaki_ninja_h2.glb": "66216bbf7d",
     "cars/kawasaki_zx6r.glb": "04fb05f437",
-    "cars/kl_auto.glb": "a823406ac2",
+    "cars/kl_auto.glb": "e0b285fc6a",
     "cars/kl_bolero.glb": "432b7206c0",
-    "cars/kl_brezza.glb": "92a9e7b8f9",
+    "cars/kl_brezza.glb": "6b168191f8",
     "cars/kl_bullet.glb": "983d9159b7",
     "cars/kl_commuter.glb": "9c6e349cab",
-    "cars/kl_dzire.glb": "c69bf95e48",
-    "cars/kl_ertiga.glb": "c02f4677f9",
+    "cars/kl_dzire.glb": "6d6a20359b",
+    "cars/kl_ertiga.glb": "f45b8a4941",
     "cars/kl_ksrtc.glb": "7db71378a8",
     "cars/kl_lorry.glb": "09d2455e71",
-    "cars/kl_m800.glb": "9f7960bc05",
-    "cars/kl_minitruck.glb": "91cadabf83",
+    "cars/kl_m800.glb": "32d754794a",
+    "cars/kl_minitruck.glb": "5d2a09b662",
     "cars/kl_pvtbus.glb": "2ebaceb06d",
     "cars/kl_pvtbus2.glb": "ba4947d013",
     "cars/kl_scooter.glb": "a53b7da26d",
-    "cars/kl_scorpio.glb": "ea576e8687",
+    "cars/kl_scorpio.glb": "5b25e4c0af",
     "cars/kl_streetbike.glb": "e4beb46d36",
-    "cars/kl_thar.glb": "636c322588",
+    "cars/kl_thar.glb": "d65cb3b049",
     "cars/lamborghini_centenario.glb": "ff5f9a2fe3",
     "cars/lamborghini_huracan_tt.glb": "92a3535bec",
     "cars/mazda_rx7_fd.glb": "4cea2d5b82",
@@ -5933,11 +5933,11 @@
     "cars/suzuki_hayabusa.glb": "c0e814cb0e",
     "cars/toyota_supra_mk4.glb": "deba81d419",
     "cars/traffic_bus.glb": "f65d3200f3",
-    "cars/traffic_hatch.glb": "3aa8547505",
-    "cars/traffic_sedan.glb": "6bc8f6de5b",
-    "cars/traffic_suv.glb": "d814c1790d",
-    "cars/traffic_truck.glb": "1cf05fab4c",
-    "cars/traffic_van.glb": "024af9f810",
+    "cars/traffic_hatch.glb": "99cf9938be",
+    "cars/traffic_sedan.glb": "7cb8a6a8b5",
+    "cars/traffic_suv.glb": "b65128b77e",
+    "cars/traffic_truck.glb": "736b4a63ce",
+    "cars/traffic_van.glb": "8c28224c26",
     "cars/yamaha_r1.glb": "4afe34940f",
     "fp_hands.glb": "07fe139a3c",
     "hikari.glb": "9538eee4f9",
