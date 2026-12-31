@@ -494,7 +494,7 @@ export class OnFoot {
     v.stolen = true;
     g.traffic.remove(c);
     // (whoever was at the wheel, and nobody else)
-    g.peds?.spawnFleeing?.(c.x + Math.cos(c.yaw) * 1.6, c.z - Math.sin(c.yaw) * 1.6, this.state.x, this.state.z, g.humans ? c.spec?.bike ? g.trafficRenderer?.riderOf(c) : g.trafficDrivers?.leave(c) : null);
+    let two = []; g.peds?.spawnFleeing?.(c.x + Math.cos(c.yaw) * 1.6, c.z - Math.sin(c.yaw) * 1.6, this.state.x, this.state.z, g.humans ? c.spec?.bike ? (two = g.trafficRenderer?.riderOf(c, true) || [])[0] : g.trafficDrivers?.leave(c) : null); if (two[1]) g.peds?.spawnFleeing?.(c.x - Math.cos(c.yaw) * 1.5, c.z + Math.sin(c.yaw) * 1.5, this.state.x, this.state.z, two[1]);
     g.audio?.playEvent('collision', { intensity: 0.15, type: 'light', position: { x: c.x, y: 0.5, z: c.z } });
     g.police?.reportInfraction('carjack', 1, 35); // only if a cop is watching
     g.ui.toast(`Stole a ${def.name}`, '', 2);

@@ -400,8 +400,8 @@ export class KeralaWorld {
 
   // parked scooters outside the shops use the real two-wheeler model (its low-detail level, instanced per part)
   setPropModels(lib) {
-    if (this.scooterParts || !lib?.cars?.scooter) return;
-    const root = lib.cars.scooter, lod = root.getObjectByName('lod1') || root.getObjectByName('lod0');
+    const own = lib?.cars?.scooty || lib?.cars?.scooter; if (this.scooterParts || !own) return;
+    const root = own, lod = root.getObjectByName('lod1') || root.getObjectByName('lod0');
     if (!lod) return;
     root.updateMatrixWorld(true);
     const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), parts = new Map();

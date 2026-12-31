@@ -211,6 +211,11 @@ export const CALIBRATION = {
     "launchG": 0.27,
     "vmax": 1.294
   },
+  "scooty": {
+    "power": 1,
+    "launchG": 0.5,
+    "vmax": 1.03
+  },
   "scooter": {
     "power": 0.955,
     "launchG": 0.5,

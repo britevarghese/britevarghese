@@ -225,7 +225,7 @@ export function bikeParams(r) {
     bike: true, mass: kg, enginePower: s.kw, maxSpeed: s.vmax / 3.6,
     grip: s.grip, driftGrip: 0.55, steeringAngle: 0.5, driftAssist: 0.55, maxDrift: 0.34,
     // cruisers scrape their pegs at ~32 degrees, scooters their stands at ~34, a commuter is let over to ~39, sports bikes reach ~48
-    maxLean: r.id === 'scooter' ? 0.59 : r.style === 'cruiser' ? 0.56 : ['commuter', 'streetbike'].includes(r.id) ? 0.68 : 0.84,
+    maxLean: r.id === 'scooter' || r.id === 'scooty' ? 0.59 : r.style === 'cruiser' ? 0.56 : ['commuter', 'streetbike'].includes(r.id) ? 0.68 : 0.84,
     brakingForce: kg * 10.8,
     wheelBase: s.wb, trackWidth: 0.2, cgHeight: 0.62, frontWeight: s.fw,
     drive: 'RWD', gears: s.gears, finalDrive: s.fd, redline: s.redline, idle: IDLE[r.id] ?? (s.redline > 9000 ? 1300 : 900),
@@ -295,6 +295,7 @@ export const TRAFFIC_MODELS = {
   lorry: { id: 'kl_lorry', import: { livery: true, windows: { material: 'aiStandardSurface8SG', box: [[-1.7, 1.85, 2.5], [1.7, 3.0, 4.4]] } }, name: 'Tata lorry', spec: { len: 8.6, wid: 2.5 }, source: SRC('8c7650b96d6846de8cc54391ab16cf20', 'Indian Truck', 'afjalymail78692') },  // the hand-painted Tata goods carrier
   // two-wheelers: half of Kerala's traffic (generic names in game; models credited)
   scooter: { id: 'kl_scooter', bike: true, livery: true, name: 'Scooter', spec: { len: 1.8, wid: 0.7 }, wheels: 2, source: SRC('53474287ff1045e49f82819f50b8736f', 'Scooter Motorcycle', 'norberto3d') },
+  scooty: { id: 'kl_scooty', bike: true, import: { flip: false, paint: 'Base' }, name: 'Scooty', spec: { len: 1.86, wid: 0.71 }, wheels: 2, budget: { body0: 16000, err0: 0.02 }, source: SRC('e1f193f3097344df851db30d07332257', 'OLA Electric Activa', 'nijjarcreative') },   // the step-through every family has: what most women in Kerala ride
   commuter: { id: 'kl_commuter', bike: true, import: { flip: true }, name: 'Commuter motorcycle', spec: { len: 2.04, wid: 0.75 }, wheels: 2, source: SRC('06fac75c72ed4780a19034447c81e72c', 'Bajaj pulsar 150', 'shreyanshchaurasia13') },
   streetbike: { id: 'kl_streetbike', bike: true, import: { flip: true }, name: 'Street motorcycle', spec: { len: 2.0, wid: 0.76 }, wheels: 2, source: SRC('36d04d99171e4d59b540c25d8650dbd5', 'pulsar 135 ls', 'EmanuelRestrepoVelez') },
   bullet: { id: 'kl_bullet', bike: true, livery: true, import: { flip: true }, name: 'Classic motorcycle', spec: { len: 2.15, wid: 0.8 }, wheels: 2, budget: { body0: 14000, err0: 0.08, wheel0: 1500, werr0: 0.05, fixed0: 800 }, source: SRC('f6495bfbffe443e89c499a2ba8766c88', 'Royal enfield classic 350', 'mansoorman') },  // the Bullet
@@ -332,6 +333,7 @@ for (const id of ['ksrtc', 'pvtbus', 'pvtbus2']) TRAFFIC_VEHICLES[id] = { name: 
 // outward], [the right one's] (the commuter's bars stand turned a little in its model)
 export const GRIPS = {
   scooter: [[[0.315, 1.005, 0.215], [0.1, -0.02, -0.075]], [[-0.315, 1.005, 0.215], [-0.1, -0.02, -0.075]]],
+  scooty: [[[0.3, 1.043, 0.3], [0.1, -0.005, -0.02]], [[-0.3, 1.043, 0.3], [-0.1, -0.005, -0.02]]],
   commuter: [[[0.305, 0.945, 0.21], [0.11, -0.03, -0.07]], [[-0.33, 1.015, 0.372], [-0.11, -0.01, -0.025]]],
   streetbike: [[[0.345, 1.01, 0.315], [0.12, 0.002, -0.05]], [[-0.345, 1.01, 0.315], [-0.12, 0.002, -0.05]]],
   bullet: [[[0.27, 1.02, 0.242], [0.07, 0, -0.08]], [[-0.27, 1.02, 0.23], [-0.07, 0, -0.08]]],
@@ -342,6 +344,7 @@ export const GRIPS = {
 const KB = (id, style, spec) => bikeParams({ id, style, spec: { trans: 'manual', hgt: 1.1, ...spec } });
 Object.assign(TRAFFIC_VEHICLES, {
   scooter: { name: 'Scooter', carType: 'tuner', bike: true, seat: 0.76, style: 'scooter', params: KB('scooter', 'cruiser', { kw: 8, kg: 107, vmax: 90, len: 1.83, wid: 0.7, wb: 1.26, wr: 0.25, fw: 0.45, redline: 8000, gears: [2.6, 1.75, 1.3, 1.02], fd: 5.4, grip: 0.95 }) },
+  scooty: { name: 'Scooty', carType: 'tuner', bike: true, seat: 0.73, style: 'scooter', params: KB('scooty', 'cruiser', { kw: 8, kg: 112, vmax: 92, len: 1.86, wid: 0.71, wb: 1.37, wr: 0.203, fw: 0.45, redline: 8000, gears: [2.6, 1.75, 1.3, 1.02], fd: 5.4, grip: 0.96 }) },
   commuter: { name: 'Commuter motorcycle', carType: 'tuner', bike: true, seat: 0.79, style: 'standard', params: KB('commuter', 'sport', { kw: 11, kg: 144, vmax: 115, len: 2.04, wid: 0.75, wb: 1.32, wr: 0.29, fw: 0.45, redline: 9500, gears: [3.0, 1.9, 1.42, 1.15, 0.96], fd: 3.4, grip: 1.0 }) },
   streetbike: { name: 'Street motorcycle', carType: 'tuner', bike: true, seat: 0.79, style: 'standard', params: KB('streetbike', 'sport', { kw: 11.5, kg: 132, vmax: 115, len: 2.0, wid: 0.76, wb: 1.33, wr: 0.29, fw: 0.46, redline: 10000, gears: [3.0, 1.9, 1.42, 1.15, 0.96], fd: 3.4, grip: 1.0 }) },
   bullet: { name: 'Classic motorcycle', carType: 'muscle', bike: true, seat: 0.8, style: 'cruiser', params: KB('bullet', 'cruiser', { kw: 16, kg: 195, vmax: 118, len: 2.15, wid: 0.8, wb: 1.39, wr: 0.32, fw: 0.45, redline: 6100, gears: [2.8, 1.8, 1.35, 1.05, 0.88], fd: 3.0, grip: 0.98 }) },
@@ -357,7 +360,7 @@ const STREET = {
   m800: [{ t100: 20, vmax: 125 }, 'hatch'], dzire: [{ t100: 12.4, vmax: 170 }, 'saloon'], brezza: [{ t100: 12.7, vmax: 159 }, 'crossover'], ertiga: [{ t100: 12.9, vmax: 165 }, 'mpv'],
   scorpio: [{ t100: 11.7, vmax: 165 }, 'suv', 'diesel'], bolero: [{ t100: 19.5, vmax: 125 }, 'jeep', 'diesel'], thar: [{ t100: 13.4, vmax: 155 }, 'jeep', 'diesel'],
   minitruck: [{ t60: 17, vmax: 80 }, 'pickup', 'diesel'], lorry: [{ t60: 24, vmax: 82 }, 'lorry', 'diesel'], ksrtc: [{ t60: 19, vmax: 90 }, 'bus', 'diesel'], pvtbus: [{ t60: 17, vmax: 95 }, 'bus', 'diesel'], pvtbus2: [{ t60: 17, vmax: 95 }, 'bus', 'diesel'],
-  scooter: [{ t60: 8.1, vmax: 83 }, 'bike'], commuter: [{ t60: 5.6, vmax: 108 }, 'bike'], streetbike: [{ t60: 5.3, vmax: 110 }, 'bike'], bullet: [{ t100: 15.5, vmax: 114 }, 'bike', 'bigtwin'],
+  scooter: [{ t60: 8.1, vmax: 83 }, 'bike'], scooty: [{ t60: 7.6, vmax: 88 }, 'bike'], commuter: [{ t60: 5.6, vmax: 108 }, 'bike'], streetbike: [{ t60: 5.3, vmax: 110 }, 'bike'], bullet: [{ t100: 15.5, vmax: 114 }, 'bike', 'bigtwin'],
 };
 for (const [t, [real, k, engine]] of Object.entries(STREET)) {
   const d = TRAFFIC_VEHICLES[t], cal = CALIBRATION[t]; d.real = real; ride(d.params, k); d.params.engine = engine || 'petrol'; d.params.lowGear = { auto: 2.6, minitruck: 3.4, lorry: 2.2, truck: 2.8, bus: 2.5, ksrtc: 2.4, pvtbus: 2.4, pvtbus2: 2.4, m800: 6 }[t] || true;   // (m/s, where the gears in the table are too tall for what the real one has)

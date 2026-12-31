@@ -40,7 +40,7 @@ export const CODES = [
   ['NIRTHU', 'STOP OFF NOCHEATS', 'All cheats off', 'Story'],
 ];
 // a word for each vehicle; the names in the garage work too
-const CAR_WORDS = { auto: 'AUTO RICKSHAW', m800: 'MARUTI M800', dzire: 'DZIRE SWIFT', brezza: 'BREZZA', ertiga: 'ERTIGA', scorpio: 'SCORPIO', bolero: 'BOLERO', thar: 'THAR', minitruck: 'ACE TATAACE', lorry: 'LORRY TRUCK', ksrtc: 'KSRTC AANAVANDI', pvtbus: 'BUS PRIVATEBUS', scooter: 'SCOOTER', commuter: 'SPLENDOR COMMUTER', streetbike: 'PULSAR', bullet: 'BULLET ENFIELD',
+const CAR_WORDS = { auto: 'AUTO RICKSHAW', m800: 'MARUTI M800', dzire: 'DZIRE SWIFT', brezza: 'BREZZA', ertiga: 'ERTIGA', scorpio: 'SCORPIO', bolero: 'BOLERO', thar: 'THAR', minitruck: 'ACE TATAACE', lorry: 'LORRY TRUCK', ksrtc: 'KSRTC AANAVANDI', pvtbus: 'BUS PRIVATEBUS', scooter: 'SCOOTER', scooty: 'SCOOTY ACTIVA', commuter: 'SPLENDOR COMMUTER', streetbike: 'PULSAR', bullet: 'BULLET ENFIELD',
   bmw_m3_e30: 'E30 M3', subaru_wrx_sti_gc8: 'WRX SUBARU IMPREZA', mazda_rx7_fd: 'RX7', porsche_930_turbo: '930 PORSCHE', nissan_skyline_r34: 'SKYLINE R34', toyota_supra_mk4: 'SUPRA', honda_nsx_na1: 'NSX', bmw_m4_f82: 'M4', nissan_gtr_r35: 'GTR R35', chevrolet_corvette_c8: 'CORVETTE C8', porsche_911_gt3: 'GT3', audi_r8_v10: 'R8 AUDI', ferrari_f40: 'F40 FERRARI', mclaren_senna: 'SENNA MCLAREN', lamborghini_centenario: 'CENTENARIO', lamborghini_huracan_tt: 'HURACAN LAMBO LAMBORGHINI',
   harley_iron_883: 'HARLEY IRON883', kawasaki_zx6r: 'ZX6R NINJA', yamaha_r1: 'R1 YAMAHA', bmw_s1000rr: 'S1000RR', suzuki_hayabusa: 'HAYABUSA BUSA', ducati_panigale_v4r: 'PANIGALE DUCATI', kawasaki_ninja_h2: 'H2 NINJAH2' };
 

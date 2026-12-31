@@ -179,7 +179,7 @@ export class Game {
     this._keptOn(this.preset || preset);
     // (the vehicles the chase camera keeps out of: traffic and police, as boxes with a rough height by kind)
     {
-      const H = { bus: 3.2, ksrtc: 3.2, pvtbus: 3.2, pvtbus2: 3.2, lorry: 3.2, truck: 3.2, van: 2.2, minitruck: 2.0, suv: 1.95, scorpio: 1.95, bolero: 1.95, thar: 1.9, ertiga: 1.7, brezza: 1.65, auto: 1.75, scooter: 1.6, commuter: 1.6, bullet: 1.6, streetbike: 1.6 };
+      const H = { bus: 3.2, ksrtc: 3.2, pvtbus: 3.2, pvtbus2: 3.2, lorry: 3.2, truck: 3.2, van: 2.2, minitruck: 2.0, suv: 1.95, scorpio: 1.95, bolero: 1.95, thar: 1.9, ertiga: 1.7, brezza: 1.65, auto: 1.75, scooter: 1.6, scooty: 1.6, commuter: 1.6, bullet: 1.6, streetbike: 1.6 };
       const out = [], pool = [];
       let at = -1;
       this.camCtl.vehicles = () => {
@@ -272,6 +272,7 @@ export class Game {
       for (const t of Object.keys(TYPE_SPECS)) if (!!TYPE_SPECS[t].kl === !!this.world.kerala && this.lib.has(t)) R.queueType(t);
       const bikes = {
         scooter: { seat: 0.74, pose: { hipZ: 0.3, barsBack: 0.34, barsY: 0.32, barsW: 0.33, pegBack: -0.34, pegY: 0.2, pegW: 0.14, torso: 1.42, tuck: 1.35, neck: 0.16, grips: GRIPS.scooter } },
+        scooty: { seat: 0.73, pose: { hipZ: 0.34, barsBack: 0.34, barsY: 0.32, barsW: 0.33, pegBack: -0.34, pegY: 0.2, pegW: 0.12, torso: 1.46, tuck: 1.4, neck: 0.16, grips: GRIPS.scooty } },
         commuter: { seat: 0.79, pose: { hipZ: 0.36, barsBack: 0.42, barsY: 0.26, barsW: 0.36, pegBack: 0.05, pegY: 0.3, pegW: 0.18, torso: 1.25, tuck: 1.15, neck: 0.15, grips: GRIPS.commuter } },
         bullet: { seat: 0.8, pose: { hipZ: 0.32, barsBack: 0.46, barsY: 0.3, barsW: 0.4, pegBack: 0.04, pegY: 0.3, pegW: 0.19, torso: 1.42, tuck: 1.3, neck: 0.16, grips: GRIPS.bullet } },   // sat bolt upright
         streetbike: { seat: 0.8, pose: { hipZ: 0.35, barsBack: 0.43, barsY: 0.22, barsW: 0.36, pegBack: 0.1, pegY: 0.32, pegW: 0.18, torso: 1.1, tuck: 0.95, neck: 0.14, grips: GRIPS.streetbike } },
@@ -510,7 +511,7 @@ export class Game {
     });
     // pedestrians struck by a vehicle (Pedestrians._hit): body thud, a jolt, and the police care
     bus.on('traffic:bump', (e) => { for (const c of e.cars) this.trafficRenderer?.crushed?.hit(c, e.x, e.z, e.nx, e.nz, e.impact * 0.6); });
-    bus.on('traffic:riderThrown', (e) => this.peds?.throwRider({ ...e, who: this.trafficRenderer?.riderOf(e.car) }));
+    bus.on('traffic:riderThrown', (e) => { const two = this.trafficRenderer?.riderOf(e.car, true) || []; this.peds?.throwRider({ ...e, who: two[0] }); if (two[1]) this.peds?.throwRider({ ...e, x: (e.x ?? e.car.x) - Math.sin(e.car.yaw) * 0.6 + Math.cos(e.car.yaw) * 0.5, z: (e.z ?? e.car.z) - Math.cos(e.car.yaw) * 0.6 - Math.sin(e.car.yaw) * 0.5, who: two[1] }); });
     bus.on('ped:hit', (e) => {
       const k = clamp(e.speed / 22, 0.15, 1);
       this.audio.playEvent('collision', { intensity: k * 0.7, type: 'light', position: { x: e.x, y: 0.8, z: e.z } });

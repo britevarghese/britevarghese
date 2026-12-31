@@ -35,10 +35,11 @@ export const TYPE_SPECS = {
   minitruck: { w: 1.5, l: 3.8, mass: 1100, weight: 7, kl: true, colors: [0xe8e8e4, 0xe8e8e4, 0xe8e8e4, 0x1c4f9a, 0xc9a21a] },
   bolero: { w: 1.745, l: 3.995, mass: 1615, weight: 7, kl: true, colors: [0xffffff, 0xffffff, 0xd8dade, 0xc8c0ae] },
   // two-wheelers: ride by the kerb, filter past slow traffic, lean into the bends
-  scooter: { w: 0.75, l: 1.85, mass: 190, weight: 24, kl: true, bike: true, colors: [0x9c1218, 0xe8e8e4, 0x16181a, 0x7d8388, 0x1d3f7a, 0x5a1424, 0x2b6f78, 0xc9a227, 0x4a4f55, 0xb8c4c0, 0x6b2f1c, 0x2f5a3a] },
-  commuter: { w: 0.78, l: 2.04, mass: 210, weight: 20, kl: true, bike: true, colors: [0x1a1a1a, 0xb01818, 0x1a3a8a, 0x6a6a6a, 0xe8e8e8] },
-  bullet: { w: 0.8, l: 2.15, mass: 195, weight: 8, kl: true, bike: true, colors: [0x101113, 0x101113, 0x6e0d12, 0x2c3a28, 0x1c2f55, 0x8f9290, 0x6a5a40, 0xa01a12] },
-  streetbike: { w: 0.78, l: 2.0, mass: 210, weight: 10, kl: true, bike: true, colors: [0x15161a, 0x1c3c86, 0xa81414, 0x2f6a34, 0xd8dad8, 0x4a4d52] },
+  scooty: { w: 0.71, l: 1.86, mass: 185, weight: 34, kl: true, bike: true, colors: [0xeceae4, 0xeceae4, 0x6d7276, 0x16181a, 0x1f4f8f, 0x8e1420, 0x5a1a2c, 0xb9c3c8, 0x2d6a78, 0xc8a02c, 0x3c4046] },
+  scooter: { w: 0.75, l: 1.85, mass: 190, weight: 8, kl: true, bike: true, colors: [0x9c1218, 0xe8e8e4, 0x16181a, 0x7d8388, 0x1d3f7a, 0x5a1424, 0x2b6f78, 0xc9a227, 0x4a4f55, 0xb8c4c0, 0x6b2f1c, 0x2f5a3a] },
+  commuter: { w: 0.78, l: 2.04, mass: 210, weight: 26, kl: true, bike: true, colors: [0x1a1a1a, 0xb01818, 0x1a3a8a, 0x6a6a6a, 0xe8e8e8] },
+  bullet: { w: 0.8, l: 2.15, mass: 195, weight: 10, kl: true, bike: true, colors: [0x101113, 0x101113, 0x6e0d12, 0x2c3a28, 0x1c2f55, 0x8f9290, 0x6a5a40, 0xa01a12] },
+  streetbike: { w: 0.78, l: 2.0, mass: 210, weight: 14, kl: true, bike: true, colors: [0x15161a, 0x1c3c86, 0xa81414, 0x2f6a34, 0xd8dad8, 0x4a4d52] },
   lorry: { w: 2.5, l: 8.6, mass: 9000, weight: 5, kl: true, bigRoads: true, colors: [0xb4481a, 0x8c2014, 0x20508c, 0x2a6a3c, 0xc48a18, 0x6e3c1c, 0x1f6a72, 0xa86a2a] },
   ksrtc: { bus: true, w: 2.5, l: 10.8, mass: 11000, weight: 5, kl: true, bigRoads: true, livery: true },
   // (the state's rule for private buses: blue on the country routes, green in the towns, maroon for the limited-stop ones)
@@ -65,7 +66,9 @@ export class TrafficCar {
     this.next = null;
     // who's at the wheel: how old, how bold; how fast they like to go, how close, when they'll turn (ai/Brain.js)
     const u = Math.random(), hired = /auto|lorry|truck|bus|ksrtc/.test(type), a = hired ? 25 + u * 34 : sp.bike ? 19 + u ** 1.6 * 46 : 23 + u ** 1.3 * 55;
-    this.drv = { age: Math.round(a), sex: !hired && Math.random() < (type === 'scooter' ? 0.4 : sp.bike ? 0 : 0.16) ? 'f' : 'm', seed: Math.floor(Math.random() * 1e9) }; this.kind = sp.bike ? KIND.bike : /auto/.test(type) ? KIND.auto : /bus|ksrtc/.test(type) ? KIND.bus : /lorry|truck/.test(type) ? KIND.lorry : KIND.car;
+    this.drv = { age: Math.round(a), sex: !hired && Math.random() < (type === 'scooty' ? 0.7 : type === 'scooter' ? 0.15 : sp.bike ? 0 : 0.16) ? 'f' : 'm', seed: Math.floor(Math.random() * 1e9) };
+    // (somebody behind them: a wife, a sister, a friend)
+    this.drv.with = sp.bike && Math.random() < 0.3 ? (type === 'streetbike' ? 'm' : type === 'commuter' ? (Math.random() < 0.6 ? 'f' : 'm') : 'f') : null; this.kind = sp.bike ? KIND.bike : /auto/.test(type) ? KIND.auto : /bus|ksrtc/.test(type) ? KIND.bus : /lorry|truck/.test(type) ? KIND.lorry : KIND.car;
     this.speedFactor = (sp.bike ? 1.1 : 0.955) * pace(this.drv);
     this.thinkT = Math.random() * 0.2; this.netA = this.aS = 0; this.vE = 30; this.g1 = this.g2 = 60; this.dv1 = this.dv2 = 0; this.turnM = 0.8; this.turnT = 0;
     this.honk = 0; this.laneChangeCD = 3 + Math.random() * 5;
@@ -148,7 +151,7 @@ export class TrafficManager {
     for (const [, s] of types) total += s.weight;
     // (while the models are still coming in: not the whole street full of the one or two that are here, the rest later)
     const all = kl ? KL_WEIGHT : total;
-    if (total < all * 0.6) { const [t] = types[Math.floor(R() * types.length)] || []; return t && this.cars.filter((c) => c.type === t).length < 4 ? t : null; }
+    if (total < all * 0.6) { const [t] = types[Math.floor(R() * types.length)] || []; return t && this.cars.filter((c) => c.type === t).length < 2 ? t : null; }   /* (two of each: four of each and the street was full of cars before the first two-wheeler was there, for as long as one stayed) */
     let r = R() * total;
     for (const [t, s] of types) { r -= s.weight; if (r <= 0) return t; }
     return this.world.kerala ? 'auto' : 'sedan';
@@ -220,7 +223,7 @@ export class TrafficManager {
       if (this.cars.some((c) => c.bay === b.key || hyp(c.x - b.x, c.z - b.z) < (b.auto ? 2.7 : 7)) || dynamic.some((v) => hyp(v.physics.s.x - b.x, v.physics.s.z - b.z) < 10) || (this._bayGone?.get(b.key) || 0) > this.frame) continue;
       if (b.r > (day ? 0.8 : b.bus ? 0.5 : b.auto ? 0.35 : 0.1)) continue;   // (not every place is taken; by night a few buses, nobody at the pumps)
       const d = hyp(b.x - focus.x, b.z - focus.z), T = this.renderer?.types || {};
-      const pool = (b.auto ? ['auto'] : b.bus ? (b.r < 0.3 ? ['ksrtc'] : ['pvtbus', 'pvtbus2', 'pvtbus']) : ['m800', 'dzire', 'auto', 'brezza', 'bolero', 'scooter', 'minitruck', 'ertiga']).filter((t) => T[t]); if (!pool.length) { seen.set(b.key, this.frame); continue; }   // (its model is still on its way)
+      const pool = (b.auto ? ['auto'] : b.bus ? (b.r < 0.3 ? ['ksrtc'] : ['pvtbus', 'pvtbus2', 'pvtbus']) : ['m800', 'dzire', 'auto', 'brezza', 'bolero', 'scooty', 'scooter', 'minitruck', 'ertiga']).filter((t) => T[t]); if (!pool.length) { seen.set(b.key, this.frame); continue; }   // (its model is still on its way)
       if (this.frame > seen.get(b.key) + 120 && (d < 45 || d < 130 && this._inView({ x: b.x, z: b.z }))) continue;   // (they don't come into being before one's eyes)
       const lane = this.graph.lanesNear(b.x, b.z, 0, 90)[0]; if (!lane) continue; const type = pool[Math.floor(b.r * 53) % pool.length], c = this._own(new TrafficCar(this.nextId++, type, 0xffffff), b.x, b.z);
       if (b.bus && type !== 'ksrtc') c.color.setHex(TYPE_SPECS.pvtbus.colors[c.id & 3]);
@@ -246,7 +249,7 @@ export class TrafficManager {
     // (nor across the road from another parked one: two, one each side 3 m apart, left a gap for one way at a time,
     // and the van you tail waited a minute and a half for the stream coming the other way to let it through)
     if (this.cars.some((o) => o.state === 'parked' && hyp(o.x - tmp.x, o.z - tmp.z) < 14)) return;
-    const pool = ['m800', 'dzire', 'brezza', 'ertiga', 'scorpio', 'thar', 'bolero', 'minitruck', 'auto', 'scooter', 'commuter'].filter((t) => this.renderer?.types?.[t]);
+    const pool = ['m800', 'dzire', 'brezza', 'ertiga', 'scorpio', 'thar', 'bolero', 'minitruck', 'auto', 'scooty', 'scooty', 'scooter', 'commuter'].filter((t) => this.renderer?.types?.[t]);
     if (!pool.length) return;
     const type = pool[Math.floor(R() * pool.length)], sp = TYPE_SPECS[type], car = this._own(new TrafficCar(this.nextId++, type, 0xffffff), tmp.x, tmp.z);
     car.path = lane; car.s = s; car.v = 0; car.state = 'parked'; car.parked = true; car.brake = 0;

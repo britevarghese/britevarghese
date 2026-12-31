@@ -5750,6 +5750,44 @@
         "url": "https://sketchfab.com/3d-models/f6495bfbffe443e89c499a2ba8766c88",
         "license": "CC-BY-4.0"
       }
+    },
+    "kl_scooty": {
+      "file": "cars/kl_scooty.glb",
+      "imported": true,
+      "name": "Scooty",
+      "length": 1.782,
+      "width": 0.878,
+      "height": 1.151,
+      "wheels": [
+        {
+          "id": "F",
+          "x": -0.002,
+          "y": 0.203,
+          "z": 0.727,
+          "r": 0.203,
+          "w": 0.101
+        },
+        {
+          "id": "R",
+          "x": -0.002,
+          "y": 0.203,
+          "z": -0.642,
+          "r": 0.203,
+          "w": 0.101
+        }
+      ],
+      "tris": {
+        "lod0": 21564,
+        "lod1": 3450
+      },
+      "source": {
+        "site": "Sketchfab",
+        "uid": "e1f193f3097344df851db30d07332257",
+        "title": "OLA Electric Activa",
+        "author": "nijjarcreative",
+        "url": "https://sketchfab.com/3d-models/e1f193f3097344df851db30d07332257",
+        "license": "CC-BY-4.0"
+      }
     }
   },
   "wheels": {
@@ -5918,6 +5956,7 @@
     "cars/kl_pvtbus.glb": "2ebaceb06d",
     "cars/kl_pvtbus2.glb": "ba4947d013",
     "cars/kl_scooter.glb": "a53b7da26d",
+    "cars/kl_scooty.glb": "ecb9e8e590",
     "cars/kl_scorpio.glb": "5b25e4c0af",
     "cars/kl_streetbike.glb": "e4beb46d36",
     "cars/kl_thar.glb": "d65cb3b049",

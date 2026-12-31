@@ -25,6 +25,23 @@ const LAMPS_LIT = 200;   // (lamps with their glass alight at once, the nearest 
 const BEAMS = 96, BEAM_ROWS = 5, BEAM_DZ = 5;   // the headlights' light on the road: 20 m of it from the lamps on, 7 m wide
 const _m = new THREE.Matrix4(), _u = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _c = new THREE.Color();
 const _w = new THREE.Matrix4(), _wq = new THREE.Quaternion(), _wsp = new THREE.Quaternion(), _wq2 = new THREE.Quaternion(), _X1 = new THREE.Vector3(1, 0, 0);
+// who rides what: [sex, which of the off-road game's people (false: made from parts), age]. A scooty is what most women in Kerala ride; the geared bikes are the men's
+// What hangs from somebody sitting still on a bike - a churidar's long skirt, a plait - on the bones player/Sway.js moves on the living: each goes with the thigh it lies on, the hips, the back
+function hangSeated(sk, names) {
+  if (!names || !sk.bones.some((b, i) => !b || HANGS.test(names[i]))) return; const at = (n) => sk.bones.findIndex((b, i) => b && names[i].replace(/^mixamorig\d*[:_]?/i, '').replace(/_\d+$/, '') === n), M = {}; for (const n of ['Hips', 'LeftUpLeg', 'RightUpLeg', 'Spine2', 'Neck', 'Head']) { const i = at(n); if (i >= 0) M[n] = new THREE.Matrix4().multiplyMatrices(sk.bones[i].matrixWorld, sk.boneInverses[i]); }
+  if (!M.Hips) return; const mix = (L) => { const o = new THREE.Matrix4(), e = o.elements; e.fill(0); let t = 0; for (const [n, w] of L) if (M[n] && w > 0) { t += w; for (let k = 0; k < 16; k++) e[k] += M[n].elements[k] * w; } for (let k = 0; k < 16; k++) e[k] /= t || 1; return o; };
+  names.forEach((n, i) => { const q = HANGS.exec(n); if (!q) return; const b = (sk.bones[i] ||= new THREE.Bone()); b.name = n; let L; const k = +n.slice(-1);
+    if (q[1] === 'Sk') { const a = parseInt(n[2], 16) / 12 * Math.PI * 2, x = Math.sin(a), f = Math.cos(a), leg = [0.45, 0.85, 1, 1][k] * (f < -0.5 ? 0.35 : 1), l = Math.min(1, Math.max(0, 0.5 + x * 0.9)); L = [['Hips', 1 - leg], ['LeftUpLeg', leg * l], ['RightUpLeg', leg * (1 - l)]]; }
+    else L = q[1] === 'Pl' ? (k < 2 ? [['Head', 0.4], ['Neck', 0.6]] : k < 3 ? [['Neck', 0.4], ['Spine2', 0.6]] : [['Spine2', 1]]) : q[1] === 'Hr' ? [['Head', k ? 0.35 : 0.7], ['Neck', k ? 0.65 : 0.3]] : [['Spine2', 1]];
+    b.matrixAutoUpdate = b.matrixWorldAutoUpdate = false; b.matrixWorld.copy(mix(L)).multiply(new THREE.Matrix4().copy(sk.boneInverses[i]).invert()); });
+}
+const HANGS = /^(Sk|Pl|Hr|Pa)[0-9a-b]+$/;
+const RIDERS = {
+  scooty: [['f', false, 26], ['m', 'clerk', 30], ['f', 'hijab', 29], ['f', false, 41], ['m', 'uncle', 50]],
+  scooter: [['m', 'uncle', 47], ['f', false, 34], ['m', 'clerk', 28], ['m', 'uncle', 58]],
+  other: [['m', 'clerk', 24], ['m', 'uncle', 31], ['m', 'clerk', 38], ['m', 'uncle', 45]],
+};
+const PILLIONS = { scooty: [['f', false, 24], ['f', 'hijab', 36]], scooter: [['f', false, 38]], commuter: [['f', false, 29], ['m', 'clerk', 24]], streetbike: [['m', 'clerk', 21]], bullet: [['f', false, 27]] };
 const SX_BIKE = [0], SX_CAR = [1, -1], POSES = ['stop', 'ride'];
 
 function splitGroups(geo) {
@@ -227,33 +244,37 @@ export class TrafficRenderer {
       const cfg = bikes[type], T = this.types[type];
       if (!cfg || !T || !T.hubs) return;
       const zF = T.hubs.find((h) => h.id === 'F')?.pos.z ?? 0.65, zR = T.hubs.find((h) => h.id === 'R')?.pos.z ?? -0.65;
-      const variants = [];
-      // Four bodies a type (faces, builds and cuts of clothes; on scooters two of them women), all in white: the skin,
-      // the shirt, the trousers and the helmet of whoever rides each bike are coloured as it's drawn (see riderOf)
-      for (let v = 0; v < 4; v++) {
+      const variants = [], pillions = [];
+      // Four or five bodies a type (faces, builds and cuts of clothes; on a scooty most of them women), all in white: the skin, the shirt, the trousers and the helmet of whoever rides each bike are coloured as it's
+      // drawn (see riderOf). And who sits behind: a hand's breadth off the rider's back, feet on their own pegs, hands at the rider's sides
+      const FRONT = RIDERS[type] || RIDERS.other, BEHIND = PILLIONS[type] || [];
+      for (let v = 0; v < FRONT.length + BEHIND.length; v++) {
+        const behind = v >= FRONT.length, [sex, folk, age] = behind ? BEHIND[v - FRONT.length] : FRONT[v], lady = sex === 'f';
         // (the off-road game's people where they're about: Folk.js; on a scooter one of the women in a churidar, one in a headscarf)
-        const lady = type === 'scooter' && v % 2, P = person(type.length * 1000 + v * 77 + 5, { ...humans.place, sex: lady ? 'f' : 'm', age: lady ? 30 : 24 + v * 7, rigs: { woman: 'girl' }, folk: lady && v === 1 ? false : lady ? 'hijab' : ['clerk', 'uncle', 'clerk', 'uncle'][v] });
+        const P = person(type.length * 1000 + v * 77 + 5, { ...humans.place, sex, age, rigs: { woman: 'girl' }, folk });
         if (P.folk) { P.glasses = false; P.wears = { head: null, scarf: null, glasses: null }; P.top.kind = 'shirt'; P.top.pat = 'plain'; P.uniform = true; P.beard = v ? 'thick' : 'none'; P.low = P.low.kind === 'robe' ? P.low : { kind: 'trousers', c: 0xffffff, pat: 'plain' }; } else {
-        P.top.c = 0xffffff; P.top.pat = 'plain'; P.low = { kind: P.sex === 'm' ? 'trousers' : 'leggings', c: 0xffffff, pat: 'plain' }; P.untucked = false; P.bare = true; P.glasses = false; P.mark = null; }
+        P.top.c = 0xffffff; P.top.pat = 'plain'; P.low = { kind: P.sex === 'm' ? 'trousers' : 'leggings', c: 0xffffff, pat: 'plain' }; P.untucked = false; P.bare = !lady; P.glasses = false; P.mark = null; if (lady) { P.top.kind = 'kurta'; P.top.len = 0.35 + (v % 3) * 0.2; P.uniform = false; P.do = v % 2 ? 'plait' : 'loose'; if (folk === false) P.do = 'plait'; } }
         const h = humans.create(P, { shadow: false });
         if (!h) break;
         h.sex = P.sex; const base = h.worn?.folk ? humans.folk.base.get(P.folk) : null;
         // the character's bones under the rider IK (same Mixamo-style names as the rider model)
-        const r = new SkinnedRider({ zF, zR, seat: cfg.seat, style: 'sport', rider: cfg.pose }, false, h.root);
+        const wb = zF - zR, hz = zR + cfg.pose.hipZ * wb, back = 0.35, seat = cfg.seat + (cfg.up ?? 0.05), pose = behind ? { ...cfg.pose, hipZ: cfg.pose.hipZ - back / wb, torso: 1.5, tuck: 1.45, pegBack: -0.02, pegY: Math.min(0.32, cfg.pose.pegY + 0.08), pegW: 0.21, grips: [1, -1].map((s) => [[0.2 * s, seat + 0.2, hz - 0.07], [s, -0.3, -0.25]]) } : cfg.pose;
+        const r = new SkinnedRider({ zF, zR, seat: behind ? seat : cfg.seat, style: 'sport', rider: pose }, false, h.root);
+        r.sex = P.sex; h.root.traverse((o) => { if (o.isSkinnedMesh) r.names ||= o.skeleton.bones.map((b) => b.name); });
         // two poses: riding (feet on the pegs) and stopped (the left foot down on the road)
         const both = {};
         for (const pose of ['ride', 'stop']) {
-          if (pose === 'stop') r.pose(0, { down: 1, paddle: null });
+          if (pose === 'stop') { if (behind) { both.stop = both.ride; break; } r.pose(0, { down: 1, paddle: null }); }
           r.model.updateMatrixWorld(true);
           both[pose] = this._bakeRider(r, base);
         }
         const parts = both; parts.sex = h.sex; parts.base = base;
-        variants.push(parts);
+        (behind ? pillions : variants).push(parts);
         h.dispose?.();
       }
       // (drawn once their shaders are compiled: see _ready)
       // (the table holds only riders ready to draw: update() walks every entry)
-      if (variants.length) { (this._rw ||= new Set()).add(type); this._warmAll(variants.flatMap((v) => [v.ride, v.stop].flat()).filter((m) => m?.isMesh)).then(() => { this._rw.delete(type); this.riders[type] = { variants, HELMETS }; this._typesN++; }); }
+      if (variants.length) { (this._rw ||= new Set()).add(type); this._warmAll([...variants, ...pillions].flatMap((v) => [v.ride, v.stop].flat()).filter((m) => m?.isMesh)).then(() => { this._rw.delete(type); this.riders[type] = { variants, HELMETS, behind: pillions.length ? { variants: pillions, HELMETS } : null }; this._typesN++; }); }
     }
   }
 
@@ -261,20 +282,24 @@ export class TrafficRenderer {
   // the bike's number, not the car itself: a replay's are new ones every frame
   _rider(c, RD) {
     const M = (this._who ||= new Map());
-    let r = M.get(c.id);
-    if (!r) {
-      const H = this._riderSrc.humans, sex = c.drv?.sex ?? (c.type === 'scooter' && Math.random() < 0.4 ? 'f' : 'm'), who = H.someone({ sex, age: c.drv?.age }), t = who.tone, L = (i) => lin(t[i]);
-      const V0 = RD.variants.map((v, i) => i).filter((i) => RD.variants[i].sex === sex), V1 = V0.filter((i) => (sex === 'f' ? (RD.variants[i].base?.k === 'hijab') === (who.scarf !== undefined) : RD.variants[i].base?.k === who.folk)), V = V1.length ? V1 : V0, col = (h) => new THREE.Color(h);
-      r = { who, body: V.length ? V[who.skinR % V.length] : 0, face: new THREE.Color(L(0) / lin(REF[0]), L(1) / lin(REF[1]), L(2) / lin(REF[2])), skin: new THREE.Color(L(0) * 0.92, L(1) * 0.9, L(2) * 0.88), top: col(who.top.c), low: col(who.low.kind === 'mundu' || who.low.kind === 'saree' ? 0x2a2e38 : who.low.c), helmet: col(RD.HELMETS[(who.skinR >> 4) % RD.HELMETS.length]) };
-      M.set(c.id, r);
-    }
+    let r = M.get(c.id); if (!r) M.set(c.id, r = this._somebody(RD, c.drv?.sex ?? 'm', c.drv?.age));
     r.seen = this.tick;
     // (dressed beforehand, near you: knocked off or pulled off it, they're a person at once)
     if (c.dist < 45 && !r.who.made && !r.who.making) { const W = this._riderSrc.humans.wardrobe; if (W && (W._jobs?.size || 0) < 2) W.ready(r.who); }
     return r;
   }
+  _somebody(RD, sex, age) {
+    { let r;
+      const H = this._riderSrc.humans, who = H.someone({ sex, age }), t = who.tone, L = (i) => lin(t[i]);
+      const V0 = RD.variants.map((v, i) => i).filter((i) => RD.variants[i].sex === sex), V1 = V0.filter((i) => (sex === 'f' ? (RD.variants[i].base?.k === 'hijab') === (who.scarf !== undefined) : RD.variants[i].base?.k === who.folk)), V = V1.length ? V1 : V0, col = (h) => new THREE.Color(h);
+      r = { who, body: V.length ? V[who.skinR % V.length] : 0, face: new THREE.Color(L(0) / lin(REF[0]), L(1) / lin(REF[1]), L(2) / lin(REF[2])), skin: new THREE.Color(L(0) * 0.92, L(1) * 0.9, L(2) * 0.88), top: col(who.top.c), low: col(who.low.kind === 'mundu' || who.low.kind === 'saree' ? 0x2a2e38 : who.low.c), helmet: col(RD.HELMETS[(who.skinR >> 4) % RD.HELMETS.length]) };
+      return r;
+    }
+  }
+  // (whoever sits behind them, if anybody does: grown-ups only, a bike can be knocked over)
+  _behind(c, RD, r) { if (!c.drv?.with) return null; return (r.with ||= this._somebody(RD, c.drv.with, Math.max(20, (c.drv.age || 30) + (c.id % 9) - 5))); }
   // (the rider's thrown off, or pulled off by a thief: on foot from now on, whoever they are)
-  riderOf(c) { const r = this._who?.get(c?.id); if (!r) return null; this._who.delete(c.id); return r.who; }
+  riderOf(c, both = false) { const r = this._who?.get(c?.id); if (!r) return null; this._who.delete(c.id); return both ? [r.who, r.with?.who].filter(Boolean) : r.who; }
 
   // An open-face helmet shaped to the rider's head: the shell over the top and down the back (the face open), a peak
   // over the brow and a smoked visor strip, turned with the head (the Head -> HeadTop bone gives its size and tilt)
@@ -291,7 +316,8 @@ export class TrafficRenderer {
     const shell = new THREE.SphereGeometry(R, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.6).scale(1, 0.98, 1.1).applyMatrix4(tilt).applyMatrix4(M);
     // the peak: a short brim over the brow; the visor: a smoked band across the forehead
     const peak = new THREE.SphereGeometry(R * 1.06, 18, 2, Math.PI / 2 - 0.85, 1.7, Math.PI * 0.55, Math.PI * 0.05).applyMatrix4(tilt).applyMatrix4(M);
-    const visor = new THREE.SphereGeometry(R * 1.03, 18, 3, Math.PI / 2 - 0.95, 1.9, Math.PI * 0.6, Math.PI * 0.12).applyMatrix4(tilt).applyMatrix4(M);
+    // (a clear visor from the brow to the chin. It was a dark band right over the eyes, like a blindfold)
+    const visor = new THREE.SphereGeometry(R * 1.12, 20, 8, Math.PI / 2 - 1.12, 2.24, Math.PI * 0.55, Math.PI * 0.27).scale(1, 1, 1.02).applyMatrix4(tilt).applyMatrix4(M);
     return { shell: mergeGeometries([shell, peak]), visor };
   }
 
@@ -301,8 +327,8 @@ export class TrafficRenderer {
     const byMat = new Map(), v3 = new THREE.Vector3();
     r.model.traverse((o) => {
       if (!o.isMesh) return;
-      if (/hair/i.test(o.name) || /hair/i.test(o.material?.name || '')) return;   // (under the helmet)
-      if (o.isSkinnedMesh) o.skeleton.update();   // (what hangs from them, where it hangs as they sit: player/Sway.js)
+      const hair = /hair/i.test(o.name) || /hair/i.test(o.material?.name || ''); if (hair && r.sex !== 'f') return;   // (under the helmet; a plait hangs out of it)
+      if (o.isSkinnedMesh) { hangSeated(o.skeleton, r.names); o.skeleton.update(); }
       const src = o.geometry, n = src.attributes.position.count;
       const g = new THREE.BufferGeometry(), pos = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) {
@@ -313,6 +339,7 @@ export class TrafficRenderer {
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       if (src.attributes.uv) g.setAttribute('uv', src.attributes.uv);
       if (src.index) g.setIndex(src.index);
+      if (hair) { const top = r.bones.Head.getWorldPosition(new THREE.Vector3()).y + 0.02, I = src.index, L = [], m3 = I ? I.count : n; for (let i = 0; i < m3; i += 3) { const q = [0, 1, 2].map((k) => (I ? I.getX(i + k) : i + k)); if (q.every((k) => pos[k * 3 + 1] < top)) L.push(...q); } if (L.length < 30) return; g.setIndex(L); }
       g.computeVertexNormals(); if (base) { this._oneSeam(g); if (o.name === 'Folk' || o.name === 'Head') { const kind = o.name === 'Folk' ? 'look' : 'Head', m = riderMaterial(base.parts[kind].mat, kind, { ...base.about, k: base.k }); m.userData.folk = kind; byMat.set(m, [g]); return; } }
       const m = Array.isArray(o.material) ? o.material[0] : o.material;
       if (!byMat.has(m)) byMat.set(m, []);
@@ -320,7 +347,7 @@ export class TrafficRenderer {
     });
     const parts = [];
     // what each piece is coloured by, for the rider on it
-    const TINT = { Skin: 'face', Body: 'skin', Legs: 'skin', Top: 'top', Bottom: 'low' }, tint = new Map();
+    const TINT = { Skin: 'face', Body: 'skin', Legs: 'skin', Top: 'top', Skirt: 'top', Bottom: 'low' }, tint = new Map();
     r.model.traverse((o) => { if (o.isMesh && TINT[o.name]) tint.set(o.material, TINT[o.name]); });
     for (const [m0, geos] of byMat) {
       // (a copy of the material: the character's own goes with it)
@@ -337,7 +364,7 @@ export class TrafficRenderer {
     const hm = this.near.add(new THREE.InstancedMesh(H.shell, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, metalness: 0.05 }), this.maxPerType));
     hm.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(this.maxPerType * 3), 3);
     hm.count = 0; hm.frustumCulled = false; this.scene.add(hm); parts.push(hm); hm.userData.tint = 'helmet';
-    const vm = this.near.add(new THREE.InstancedMesh(H.visor, new THREE.MeshStandardMaterial({ color: 0x15181c, roughness: 0.15, metalness: 0.3 }), this.maxPerType));
+    const vm = this.near.add(new THREE.InstancedMesh(H.visor, new THREE.MeshStandardMaterial({ color: 0x8b979c, roughness: 0.06, metalness: 0.1, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide }), this.maxPerType));
     vm.count = 0; vm.frustumCulled = false; this.scene.add(vm); parts.push(vm);
     return parts;
   }
@@ -397,12 +424,13 @@ export class TrafficRenderer {
       }
       const RD = this.riders?.[c.type];
       if (RD && !c.parked && !c.riderOff && c.dist < 220) {
-        const who = this._rider(c, RD), vi = who.body, pi = c.footDown ? 0 : 1, parts = RD.variants[vi][POSES[pi]], k = RD._rc[vi][pi]++;
+        const first = this._rider(c, RD);
+        for (let q = 0; q < 2; q++) { const D = q ? RD.behind : RD, who = q ? D && c.dist < 120 && this._behind(c, D, first) : first; if (!who) break; const vi = who.body, pi = q || !c.footDown ? 1 : 0, parts = D.variants[vi][POSES[pi]], k = D._rc[vi][pi]++;
         if (parts) for (let mi = 0; mi < parts.length; mi++) { const mesh = parts[mi];
           if (k >= mesh.instanceMatrix.count) continue;
           mesh.setMatrixAt(k, _m);
-          const how = mesh.userData.tint; if (how) mesh.setColorAt(k, who[how]); const F = mesh.userData.folk; if (F) { who.top.toArray(F.iUp.array, k * 3); who.low.toArray(F.iDown.array, k * 3); const s = (who.sk ||= riderSkin(RD.variants[vi].base, who.who)); F.iSkin.array.set(s, k * 3); }
-        }
+          const how = mesh.userData.tint; if (how) mesh.setColorAt(k, who[how]); const F = mesh.userData.folk; if (F) { who.top.toArray(F.iUp.array, k * 3); who.low.toArray(F.iDown.array, k * 3); const s = (who.sk ||= riderSkin(D.variants[vi].base, who.who)); F.iSkin.array.set(s, k * 3); }
+        } }
       }
       const E = T.imported ? null : T._lodE[lod];
       if (E) for (let ei = 0; ei < E.length; ei++) {
@@ -708,7 +736,7 @@ TrafficRenderer.prototype._lists = function () {
     if (!T.imported) { T._lodE = T.lods.map((m) => Object.entries(m)); T._lodV = T.lods.map((m) => Object.values(m)); }
   }
   this._riderArr = Object.values(this.riders || {});
-  for (const RD of this._riderArr) RD._rc ||= RD.variants.map(() => [0, 0]);
+  this._riderArr = this._riderArr.flatMap((RD) => (RD.behind ? [RD, RD.behind] : [RD])); for (const RD of this._riderArr) RD._rc ||= RD.variants.map(() => [0, 0]);
 };
 
 TrafficRenderer.prototype._placeImported = function (T, lod, n, carM, c, lightsOn) {

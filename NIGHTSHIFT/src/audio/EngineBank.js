@@ -13,7 +13,7 @@ export const ENGINES = {
   dzire: ['swift', {}], hatch: ['swift', { high: 1 }], sedan: ['swift', { low: 2 }], ertiga: ['swift', { low: 2, high: -1.5 }], brezza: ['i4_rover', { low: 2, high: -1 }], m800: ['swift', { map: [980, 6500], low: -3, mid: 2, midF: 1300, vol: 0.9 }],
   auto: ['auto', { map: [2300, 6400], vol: 0.95 }], bolero: ['diesel', { map: [950, 3900], vol: 1.05 }], scorpio: ['diesel', { map: [1000, 4250], high: -3, vol: 0.95 }], thar: ['diesel', { map: [980, 4200], low: 2, high: -1 }], minitruck: ['diesel', { map: [940, 3500], low: -2, high: 2 }],
   ksrtc: ['bus', { vol: 1.3 }], pvtbus: ['bus', { map: [660, 2650], high: 2, vol: 1.25 }], pvtbus2: ['bus', { low: 2, vol: 1.25 }], lorry: ['bus', { map: [600, 2350], low: 3, vol: 1.35 }], interceptor: ['diesel', { map: [950, 3900], vol: 1.05 }],
-  scooter: ['pulsar', { map: [1650, 7400], cvt: true, low: -3, high: -3, vol: 0.75 }], commuter: ['pulsar', { map: [1300, 8700], high: -1.5, vol: 0.8 }], streetbike: ['pulsar', { low: 2, vol: 0.9 }], bullet: ['bullet', { low: 3, vol: 1.1 }],
+  scooter: ['pulsar', { map: [1650, 7400], cvt: true, low: -3, high: -3, vol: 0.75 }], scooty: ['pulsar', { map: [1700, 7200], cvt: true, low: -5, high: -5, vol: 0.6 }], commuter: ['pulsar', { map: [1300, 8700], high: -1.5, vol: 0.8 }], streetbike: ['pulsar', { low: 2, vol: 0.9 }], bullet: ['bullet', { low: 3, vol: 1.1 }],
   // the rest of the traffic's
   suv: ['i6_bmw', { low: 2, high: -2 }], van: ['diesel', { map: [950, 3700], high: -2 }], truck: ['bus', { map: [620, 2600], low: 3, vol: 1.3 }], bus: ['bus', { vol: 1.3 }],
   // the garage
