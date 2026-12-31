@@ -226,6 +226,7 @@ test('Ashwood: generated as it always was', async () => {
   assert.deepEqual(hist, ASHWOOD_SURFACES);
 });
 // (taken from the valley before Kerala was added: change them only for a change to Ashwood itself, as when the last of its ground was laid: its
-// stones and trees off the cliffs' faces, a bank round its bog)
-const ASHWOOD_HEIGHTS = 218149726;
+// stones and trees off the cliffs' faces, a bank round its bog; and 57 cm more over all these places together, 218149726 before, since heights are whole steps of a
+// millimetre, world/MapFile.js: no place by more than half of one)
+const ASHWOOD_HEIGHTS = 218149783;
 const ASHWOOD_SURFACES = [10224, 1401, 46, 4029, 50, 186, 248, 0, 457, 0, 0];
