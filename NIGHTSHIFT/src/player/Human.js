@@ -46,7 +46,7 @@ function ik(a, t, l1, l2, hint, out) {
   return out.copy(a).addScaledVector(_d, l1 * cosA).addScaledVector(_k, l1 * Math.sqrt(1 - cosA * cosA));
 }
 
-const _ax = new THREE.Vector3(), _lx = new THREE.Vector3(1, 0, 0), _lq = new THREE.Quaternion(), _lidCv = {};
+const _ax = new THREE.Vector3(), _lx = new THREE.Vector3(1, 0, 0), _dE = new THREE.Euler(), _lq = new THREE.Quaternion(), _lidCv = {};
 // (the upper front quarter of a ball, and a little more: its edge comes down over the eye)
 const _lid = new THREE.SphereGeometry(1, 14, 8, 0, Math.PI, 0, Math.PI * 0.5);
 // the colour of a mesh at some of its points: its picture there, by its own tint (linear); null if it can't be read
@@ -460,6 +460,7 @@ export class Human {
   //   wave, namaste, handsup, shock (hands to the head), annoyed (an arm thrown out), point (at `at`: a world point),
   //   phone (reading it), call (at the ear), tea (a glass in the hand, a sip now and then)
   gesture(name, t = 1.6, at = null) {
+    if (name === 'wave' || name === 'namaste' || name === 'laugh') this.joy = Math.max(this.joy || 0, 0.95);
     if (!name) { if (this.gest) { this.gest.t = Math.min(this.gest.t, this.gest.a + 0.3); this.gest.keep = false; } return; }
     if (this.gest?.name === name) { this.gest.t = Math.max(this.gest.t, this.gest.a + t); return; }
     // (a glass of tea in one hand: they wave with the other, and drink on)
@@ -490,7 +491,11 @@ export class Human {
     const eye = this.lib?.eye, E = this.group.matrixWorld.elements, d = eye ? Math.hypot(E[12] - eye.x, E[14] - eye.z) : 0, L = this.lid ||= { t: 1 + Math.random() * 4, a: -1 }, to = this.mouth || 0, F = this.worn.face ||= this.worn.meshes.filter((m) => m.morphTargetInfluences?.length); if (d > 34 && !this._moved) return;
     const a = this.jawA = Math.abs(to - (this.jawA || 0)) < 0.004 ? to : (this.jawA || 0) + (to - (this.jawA || 0)) * (1 - Math.exp(-dt * (to > (this.jawA || 0) ? 34 : 22))), w = this.lipW = (this.lipW || 0) + ((a > 0.01 ? this.wide || 0 : 0) - (this.lipW || 0)) * (1 - Math.exp(-dt * 16)); let k = 0;
     if (L.a < 0) { if ((L.t -= dt * (to > 0.05 ? 1.6 : 1)) <= 0) { L.t = Math.random() < 0.14 ? 0.18 : 2 + Math.random() * 4.5; L.a = 0; } } else { L.a += dt; k = L.a < 0.06 ? L.a / 0.06 : L.a < 0.1 ? 1 : 1 - (L.a - 0.1) / 0.11; if (k <= 0) { k = 0; L.a = -1; } } if (this.shut) k = 1;
-    const o = Math.min(1, a * 1.05), far = d > 34; this._moved = !far && (k > 0 || o > 0.004); for (const m of F) { const D = m.morphTargetDictionary, I = m.morphTargetInfluences, set = (n, v) => { if (D[n] !== undefined) I[D[n]] = far ? 0 : v; }; set('blink', k); set('aa', o * (1 - 0.55 * Math.abs(w))); set('ee', w > 0 ? o * w * 0.8 : 0); set('oo', w < 0 ? -o * w * 0.8 : 0); set('smile', this.glad || 0); }
+    const o = Math.min(1, a * 1.05), far = d > 34; const J = 1 - Math.exp(-dt * 6); this.joy = Math.max(0, (this.joy || 0) - dt * 0.32); this.glad = (this.glad || 0) + (Math.min(1, this.joy * 1.3) * 0.8 - (this.glad || 0)) * J; this.browA = (this.browA || 0) + ((this.brow || 0) + this.joy * 0.2 - (this.browA || 0)) * (1 - Math.exp(-dt * 11)); const pp = this.press || 0; if (d < 9) this._darts(dt); this._moved = !far && (k > 0 || o > 0.004 || this.glad > 0.01 || Math.abs(this.browA) > 0.01); for (const m of F) { const D = m.morphTargetDictionary, I = m.morphTargetInfluences, set = (n, v) => { if (D[n] !== undefined) I[D[n]] = far ? 0 : v; }; set('blink', k); set('aa', o * (1 - 0.55 * Math.abs(w))); set('ee', w > 0 ? o * w * 0.8 : 0); set('oo', w < 0 ? -o * w * 0.8 : 0); set('pp', pp * 0.9); set('smile', this.glad * (1 - 0.45 * o)); set('brow', this.browA); }
+  }
+  // their eyes are never still: a dart to somewhere else every second or so, held there; at whoever they look at, from one eye to the other and the mouth
+  _darts(dt) {
+    const L = this.B.LeftEye, R = this.B.RightEye; if (!L || !R) return; const D = this.dart ||= { t: 0, x: 0, y: 0, q: [L.quaternion.clone(), R.quaternion.clone()] }; if ((D.t -= dt) <= 0) { const w = this.eyes ? 0.035 : 0.13; D.t = 0.25 + Math.random() * Math.random() * 2.6; D.x = (Math.random() - 0.5) * 2 * w; D.y = (Math.random() - 0.55) * w; } _lq.setFromEuler(_dE.set(-D.y, D.x, 0)); L.quaternion.copy(D.q[0]).multiply(_lq); R.quaternion.copy(D.q[1]).multiply(_lq);
   }
   // they blink, where it can be seen: every few seconds, oftener while they talk. The lids are a doll's: a skin-coloured
   // half-shell over each eyeball, down for a tenth of a second and otherwise not there

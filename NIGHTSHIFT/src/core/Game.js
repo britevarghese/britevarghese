@@ -75,6 +75,10 @@ import { AudioManager } from '../audio/AudioManager.js';
 import { Cheats } from './Cheats.js';
 import { MapRenderer } from '../ui/MapRenderer.js';
 import { HUD } from '../ui/HUD.js';
+import { AIDriver } from '../vehicles/AIDriver.js';
+import { Hours } from '../life/Hours.js';
+import { Will, Thoughts } from '../life/Will.js';
+import { Rto } from '../places/Rto.js';
 import { Life } from '../life/Life.js';
 import { Minds } from '../ai/Minds.js';
 import { Voice } from '../audio/Voice.js';
@@ -233,7 +237,7 @@ export class Game {
     this.hud = new HUD(document.getElementById('hud'), this.mapRenderer, this.settings);
     this.ui = new UIManager(this);
     this.voice = new Voice(this.settings, this); this.voice.sub = new Subtitle(this.settings); this.host = new RadioHost(this);   // (people talking on the air)
-    this.life = new Life(this); this.peds.life = this.life;   // (everybody's homes, days and memories)
+    this.life = new Life(this); this.peds.life = this.life; this.hours = new Hours(this); this.will = new Will(this); this.thoughts = new Thoughts(this); this.rto = new Rto(this);   // (everybody's homes, days and memories)
     this.minds = new Minds(this); this.talk = new TalkPanel(this, this.minds, this.voice);   // (talking with people)
     this.photo = new PhotoMode(this);
     this.replay = new Replay(this);
@@ -493,6 +497,16 @@ export class Game {
     if (this._lookT > 0 && of.human) { this._lookT -= dt; const q = this._lookP; if (this._lookT <= 0 || !on || Math.hypot(q.x - s.x, q.z - s.z) > 5) { this._lookT = 0; of.human.lookAt(null); } else of.human.lookAt(q.x, M._headY(q), q.z); }
   }
 
+  // Who's on the road just now without being on their way across it, for the drivers (TrafficManager._drive): those lying there, helpers, onlookers and drivers who've got out, an officer, the fire crew, you
+  _roadFolk(dt) {
+    const T = this.traffic, W = this.world, L = (T.folk ||= []), M = (this._rf ||= new Map()); L.length = 0; this.peds.T = T; AIDriver.folk ||= () => this._allFolk || []; if (!W.kerala || !W.onCarriageway || T.remote) { this._allFolk = this.peds.peds; return; } this._rfN = (this._rfN || 0) + 1;
+    const put = (k, x, z, yaw, w, l, of = null) => { let o = M.get(k); if (!o) M.set(k, (o = { t: 0, ax: x, az: z, ck: 0, on: false })); if ((o.ck = (o.ck || 0) - 1) <= 0) { o.ck = 6; o.on = W.onCarriageway(x, z, 0.35); } o.n = this._rfN; if (!o.on) return; if (Math.hypot(x - o.ax, z - o.az) > 0.7) { o.ax = x; o.az = z; o.t = 0; } else o.t += dt; o.x = x; o.z = z; o.yaw = yaw; o.w = w; o.l = l; o.rideOf = of; L.push(o); };
+    for (const p of this.peds.peds) { if (p.d > 150 || p.fy !== undefined || p.ledBy) continue; const D = p.down; if (D) { const h = D.rag?.p, a = h ? Math.atan2(h[2].x - h[0].x, h[2].z - h[0].z) : D.yaw; put(p, h ? (h[0].x * 2 + h[2].x) / 3 : p.x, h ? (h[0].z * 2 + h[2].z) / 3 : p.z, a, 0.6, 1.75); } else if (!p.crossing && !p.kerb && (p.stand || p.board || p.flee || p.shove) && !p.board?.door) put(p, p.x, p.z, p.yaw || 0, 0.55, 0.5, p.shove?.c || null); }
+    for (const inc of this.incidents?.list || []) for (const h of [inc.officer, ...(inc.crew || [])]) if (h?.group) put(h, h.group.position.x, h.group.position.z, 0, 0.6, 0.6);
+    const F = this.onFoot; if (F?.active && !F.seq && !this.interiors?.active) put(F, F.state.x, F.state.z, F.state.yaw, 0.55, 0.5); { const A = (this._allFolk ||= []); A.length = 0; for (const o of L) A.push(o); for (const p of T.crossing) A.push(p); }   // (everybody, for those with a body of their own: vehicles/AIDriver.js)
+    if (this._rfN % 120 === 0) for (const [k, o] of M) if (o.n < this._rfN - 60) M.delete(k);
+  }
+
   // ------------------------------------------------------------------ events
   _wireEvents() {
     bus.on('traffic:hit', (e) => {
@@ -511,7 +525,7 @@ export class Game {
     });
     // pedestrians struck by a vehicle (Pedestrians._hit): body thud, a jolt, and the police care
     bus.on('traffic:bump', (e) => { for (const c of e.cars) this.trafficRenderer?.crushed?.hit(c, e.x, e.z, e.nx, e.nz, e.impact * 0.6); });
-    bus.on('traffic:riderThrown', (e) => { const two = this.trafficRenderer?.riderOf(e.car, true) || []; this.peds?.throwRider({ ...e, who: two[0] }); if (two[1]) this.peds?.throwRider({ ...e, x: (e.x ?? e.car.x) - Math.sin(e.car.yaw) * 0.6 + Math.cos(e.car.yaw) * 0.5, z: (e.z ?? e.car.z) - Math.cos(e.car.yaw) * 0.6 - Math.sin(e.car.yaw) * 0.5, who: two[1] }); });
+    bus.on('traffic:riderThrown', (e) => { const two = this.trafficRenderer?.riderOf(e.car, true) || []; this.peds?.throwRider({ ...e, who: two[0], bike: e.car }); if (two[1]) this.peds?.throwRider({ ...e, x: (e.x ?? e.car.x) - Math.sin(e.car.yaw) * 0.6 + Math.cos(e.car.yaw) * 0.5, z: (e.z ?? e.car.z) - Math.cos(e.car.yaw) * 0.6 - Math.sin(e.car.yaw) * 0.5, who: two[1] }); });
     bus.on('ped:hit', (e) => {
       const k = clamp(e.speed / 22, 0.15, 1);
       this.audio.playEvent('collision', { intensity: k * 0.7, type: 'light', position: { x: e.x, y: 0.8, z: e.z } });
@@ -1271,7 +1285,7 @@ export class Game {
         if (Math.hypot(this.gps.x - fs.x, this.gps.z - fs.z) < 25) { this.gps = null; if (!this.jobs?.active && !this.story.active) this.ui.toast('Destination reached'); }   // (a mission says itself when one's there: 'Destination reached' stood there for minutes, and it still wanted something)
         else if ((this.gps.t += dt) > 1) { this.gps.t = 0; if (!this._along(fs) && (this.gps.lost = (this.gps.lost || 0) + 1) > 2) this.setGPS(this.gps.x, this.gps.z); }
       }
-      if (driving) { if (!this.world.kerala) this.empire.late(); this.story.late(); this.biz?.late(); this.streetEvents?.late(); if (this.world.kerala) { this.flights.you(this.input); this.ferries.html = null; if (!this.flights.riding) { this.trains.you(this.input); if (!this.trains.riding) { this.ferries.you(this.input); if (!this.ferries.riding) this.buses.you(this.input); else this.buses.html = null; } } else this.trains.html = this.buses.html = null; } this.loot.update(dt, this.input); if (!this.loot.html) this.counter.update(this.input); else this.counter.html = null; this.counter.late(); this.loot.late(); this.sit.update(dt, this.input); this.sit.late(); { const h = this.world.kerala && (this.flights.html || this.trains.html || this.ferries.html || this.buses.html); if (h) this.hud.setPrompt(h); } }
+      if (driving) { if (!this.world.kerala) this.empire.late(); this.story.late(); this.biz?.late(); this.streetEvents?.late(); if (this.world.kerala) { this.flights.you(this.input); this.ferries.html = null; if (!this.flights.riding) { this.trains.you(this.input); if (!this.trains.riding) { this.ferries.you(this.input); if (!this.ferries.riding) this.buses.you(this.input); else this.buses.html = null; } } else this.trains.html = this.buses.html = null; } this.hours.update(dt); this.will.update(dt); this.rto.update(dt, this.input); this.loot.update(dt, this.input); if (!this.loot.html) this.counter.update(this.input); else this.counter.html = null; if (!this.loot.html && !this.counter.html) this.hours.late(dt); this.counter.late(); this.loot.late(); this.sit.update(dt, this.input); this.sit.late(); this.rto.late(); this.thoughts.update(dt); { const h = this.world.kerala && (this.flights.html || this.trains.html || this.ferries.html || this.buses.html); if (h) this.hud.setPrompt(h); } }
       { const on = !!this.player.renderer.signalOn; if (on !== this._sigOn) { this._sigOn = on; if (driving && !this.onFoot?.active) this.audio.playEvent('uiHover', { intensity: 0.5 }); } }
       this._people(dt, driving, input);
       if (driving) this.replay.record(dt);
@@ -1381,7 +1395,7 @@ export class Game {
     this.peds.onHitFoe ||= (dmg, x, z, kind) => this.onFoot.damage(dmg, x, z, kind);
     // traffic and people see each other: walkers wait for a gap, drivers stop for people crossing
     this.peds.traffic = this.traffic.cars;
-    this.traffic.crossing = this.peds.peds.filter((q) => q.crossing && !q.down);
+    this.traffic.crossing = this.peds.peds.filter((q) => q.crossing && !q.down); this._roadFolk(simulate ? dt : 0);
     this.peds.update(simulate ? dt : 0, this.camera, [player, ...this.police.vehicles(), ...this.incidents.vehicles()], this.preset.pedestrians > 0);
     // audio
     this._audio(dt, mode);

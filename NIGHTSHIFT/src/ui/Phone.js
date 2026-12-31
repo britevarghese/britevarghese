@@ -28,6 +28,7 @@ const FARE_BASE = 30, FARE_KM = 12, TOW = 150, TRIP_MAX = 45000; // (ms of real 
 const ICON = {
   call: '<path d="M6.6 3.5 9 8.2 7 10.1c1.2 2.9 3.9 5.6 6.8 6.8l2-2 4.7 2.4v2.9c0 .8-.7 1.4-1.5 1.3C11 20.8 3.200 13 2.500 5c-.1-.8.5-1.500 1.300-1.500z" transform="translate(.6 -.2)"/>',
   go: '<path d="M3 16.500V10a5 5 0 0 1 5-5h6.500l4.500 5.500 2 1.500v4.500"/><path d="M3 11h16M12 5v6"/><circle cx="7.500" cy="17.500" r="2"/><circle cx="17.500" cy="17.500" r="2"/><path d="M9.500 17.500h6"/>',
+  card: '<rect x="3" y="5.500" width="18" height="13" rx="2"/><circle cx="8.500" cy="11" r="2.200"/><path d="M5.500 16c.5-1.800 5.500-1.800 6 0M14 10h4.500M14 13.500h4.500"/>',
   job: '<rect x="3" y="8" width="18" height="11.500" rx="1.800"/><path d="M8.500 8V6a1.500 1.500 0 0 1 1.500-1.500h4A1.500 1.500 0 0 1 15.500 6v2M3 13h18"/>',
   bag: '<path d="M5 8.500h14l1 11.500H4zM8.500 8.500V7a3.500 3.500 0 0 1 7 0v1.500"/>',
   shop: '<path d="M4 10v9.500h16V10M3 9.500 5 4.500h14l2 5a2.200 2.200 0 0 1-4.500.3 2.200 2.200 0 0 1-4.500 0 2.200 2.200 0 0 1-4.500 0A2.200 2.200 0 0 1 3 9.500zM10 19.500V14h4v5.500"/>',
@@ -145,6 +146,7 @@ export class Phone {
       { icon: 'boat', label: 'Boats', sub: 'Speed boats, ferries, the Water Metro', color: '#4ac8e8', off: busy || !g.ferries?.ready ? busy || 'No boats here' : null, fn: () => this.boats() },
       { icon: 'mask', label: 'Masks', sub: m ? `${m.count}/${m.places.length} found` : 'not here', color: '#ff6a3d', fn: () => this.masks() },
       { icon: 'radio', label: 'Radio', sub: st?.name, color: st?.color, fn: () => this.radio() },
+      { icon: 'card', label: 'Licence', sub: g.rto ? g.rto.sub(true) : '', color: '#8fd18a', off: g.world.kerala ? null : 'Not here', fn: () => this.licence() },
       { icon: 'cam', label: 'Camera', sub: 'Stop the world and take its picture', color: '#c9a0ff', off: g.races?.active ? 'Not during a race' : null, fn: () => { g.resume(); g.photo.enter(); } },
     ], this._close, '', true);
   }
@@ -208,6 +210,13 @@ export class Phone {
 
   _masks() { const g = this.game; return g.world.index ? (g.masks ||= new Collectibles(g)) : null; }
 
+  licence() {
+    const g = this.game, R = g.rto, s = g.focusState, a = R.nearest(s.x, s.z), b = R.nearest(s.x, s.z, true), km = (d) => `${(d / 1000).toFixed(1)} km`, go = (x, z) => { g.setGPS(x, z); g.resume(); };
+    this._screen('Licence', [
+      { icon: 'card', label: `RTO ${a.o[0]}`, sub: `The learner's test, and to sign up. ${km(a.d)} off. Monday to Saturday, 10 to 5`, color: '#8fd18a', off: g.story?.active ? 'After the mission' : null, fn: () => go(a.o[1], a.o[2]) },
+      ...(b ? [{ icon: 'go', label: b.o[6] || 'The test ground', sub: `The "8" and the "H". ${km(b.d)} off. Monday to Saturday, 7:30 to 12:30`, color: '#ffd23d', off: g.story?.active ? 'After the mission' : null, fn: () => go(b.o[3], b.o[4]) }] : []),
+    ], () => this.home(), R.sub(true));
+  }
   _jobs() { const g = this.game; return g.world.index ? (g.jobs ||= new KeralaJobs(g)) : null; }
 
   jobs() {

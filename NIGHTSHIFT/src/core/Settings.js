@@ -43,6 +43,7 @@ export const DEFAULT_SETTINGS = {
     language: 'ml+en',        // what Kerala's people speak, on the screen: ml+en (English beneath) | ml | en
     voices: true,             // ... and aloud (audio/Voice.js)
     subtitles: true,          // the line being said, small, at the bottom
+    thoughts: true,           // what somebody in the street is thinking, over their head, when you look at them (life/Will.js)
   },
   audio: { master: 0.8, engine: 0.85, traffic: 0.6, police: 0.75, music: 0.45, environment: 0.7, voice: 1 },
 };

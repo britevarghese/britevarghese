@@ -589,7 +589,17 @@ export class AIDriver {
     return true;
   }
 
-  update(dt, obstacles = []) {
+  update(dt, obstacles = []) { this._drive(dt, obstacles); this._people(); }
+  // For people everybody brakes, siren or not: whoever is or will be where this one's body goes in the next seconds, on the bend it's on. AIDriver.folk: who's on the road (Game._roadFolk), set by the game.
+  // (The fire engine, the police and the racers knew of vehicles only: a fire engine on its way to a crash went over the woman lying there)
+  _people() {
+    const L = AIDriver.folk?.(), v = this.v, s = v.state, c = v.controls, P = v.physics?.p || {}; this.forWhom = null; if (!L?.length || c.handbrake && hyp(s.vx, s.vz) < 0.3) return;
+    const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw), along = s.vx * fx + s.vz * fz, back = along < -0.4 || (Math.abs(along) < 0.4 && c.brake > 0.1 && !(c.throttle > 0)), sp = Math.max(Math.abs(along), 1.2), w = (P.width || 1.9) / 2 + 0.42, l = (P.length || 4.5) / 2, yr = clamp(s.yawRate || 0, -1.2, 1.2), far = 8 + sp * sp / 9; let near = Infinity;
+    for (const q of L) { const dx = q.x - s.x, dz = q.z - s.z; if (Math.abs(dx) > far + l || Math.abs(dz) > far + l) continue; let x = s.x, z = s.z, yaw = s.yaw, d = 0; const m = Math.max(0, (Math.max(q.w || 0.5, q.l || 0.5) - 0.5) / 2);
+      for (let t = 0; t <= 3 && d < far; t += 0.15) { const ux = Math.sin(yaw), uz = Math.cos(yaw), k = Math.min(t, 1.6), ex = q.x + (q.vx || 0) * k - x, ez = q.z + (q.vz || 0) * k - z, a = Math.abs(ex * uz - ez * ux), b = (ex * ux + ez * uz) * (back ? -1 : 1); if (a < w + m && b > 0 && b < l + 0.5 + m) { if (d < near) { near = d; this.forWhom = q; } break; } yaw += yr * 0.15; x += ux * (back ? -sp : sp) * 0.15; z += uz * (back ? -sp : sp) * 0.15; d += sp * 0.15; } }
+    if (near === Infinity) return; const room = Math.max(0.15, near - 1.1), need = along * along / (2 * room); if (Math.abs(along) < 0.7) { c.throttle = 0; c.brake = 0; c.handbrake = 1; c.nitro = false; this.waits = (this.waits || 0) + 1; return; } if (need > 1.1 || near < 2.2) { c.nitro = false; if (back) { c.brake = 0; c.throttle = clamp(need / 6, 0.35, 1); } else { c.throttle = 0; c.brake = clamp(need / 7, 0.25, 1); } }
+  }
+  _drive(dt, obstacles = []) {
     const v = this.v, s = v.state, c = v.controls;
     const speed = hyp(s.vx, s.vz);
     // (standing still on the handbrake: the brake held at a standstill is reverse gear, and the car backed away)

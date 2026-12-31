@@ -719,6 +719,7 @@ export class TrafficManager {
   // the traffic and everything else on the road but itself (me), as a patrol car or a street racer sees it: the player's
   // car, those they've left about, other patrol cars and racers. (Told of the traffic alone, they drove into the
   // player's car where it stood, at 30-40 km/h, and into one another)
+  // (and those who lie or stand on the road, for the police, the fire engine, the racers to go round)
   others(me) {
     if (this._oF !== this.frame || !this._others) {
       this._oF = this.frame; const M = this._oM ||= new WeakMap(), L = this._others = [];
@@ -730,7 +731,7 @@ export class TrafficManager {
         o.x = s.x; o.z = s.z; o.yaw = s.yaw; o.v = o.parked ? 0 : sp; L.push(o);
       }
     }
-    const L = this.cars.slice(); for (const o of this._others) if (o.of !== me) L.push(o);
+    const L = this.cars.slice(); for (const o of this._others) if (o.of !== me) L.push(o); for (const q of this.folk || EMPTY) if (q.t > 1.5) { const o = q.as ||= { spec: { w: 0.9, l: 1 }, state: 'drive', parked: true, v: 0, folk: true }; o.x = q.x; o.z = q.z; o.yaw = q.yaw; o.spec.w = q.w + 0.5; o.spec.l = q.l + 0.4; L.push(o); }
     return L;
   }
 
@@ -1405,6 +1406,11 @@ export class TrafficManager {
       if (!round && c.v < 0.5 && g < 9 && !c.spec.bike) { this._asks(turnOf(o), fx, fz); }
       if (g < gap) { gap = g; leadV = 0; c.why = 'wreck'; c.whyCar = o; }
     }
+    // --- whoever is on the road, lying there after a fall, standing by a crash, putting a fire out (Game._roadFolk): stopped well short of, then round them where there's room, slowly. (They knew of nobody but
+    // those crossing on their feet, and drove over the man they'd seen fall, and through the firemen)
+    for (let _f = 0, F = this.folk || EMPTY; _f < F.length; _f++) { const q = F[_f], dx = q.x - c.x, dz = q.z - c.z, ahead = dx * fx + dz * fz; if (dx > 34 || dx < -34 || dz > 34 || dz < -34 || q.rideOf === c) continue; const k = Math.abs(Math.sin(q.yaw) * fx + Math.cos(q.yaw) * fz), half = (q.w * k + q.l * Math.sqrt(Math.max(0, 1 - k * k))) / 2, R = this._reach(c, q.x, q.z); if (!R || R.lat - half - c.spec.w / 2 > 0.4) continue;
+      let g = R.at - c.spec.l / 2 - (q.l * k + q.w * Math.sqrt(Math.max(0, 1 - k * k))) / 2 - 1.7; const round = q.t > 2.2 && this._goRound(c, path, q.x, q.z, q.yaw, q.w, q.l, ahead, Math.max(0.2, g)); if (round === 'by') { c.squeezeT = Math.max(c.squeezeT || 0, 0.4); continue; } if (round === 'out') { g += 1.1; c.squeezeT = Math.max(c.squeezeT || 0, 0.4); }
+      g = Math.max(0.1, g); if (g < gap) { gap = g; leadV = 0; c.why = 'person'; c.whyCar = null; } }
     c.honk -= dt;
     // --- buses call at the stops on their lane; autos pull over now and then in town ---
     // --- a level crossing with its gates down ---
@@ -1446,9 +1452,10 @@ export class TrafficManager {
     for (let _i9 = 0, _a9 = this.crossing || EMPTY; _i9 < _a9.length; _i9++) { const q = _a9[_i9];
       const dx = q.x - c.x, dz = q.z - c.z;
       const ahead = dx * fx + dz * fz;
-      if (ahead < 0 || ahead > 30) continue;
-      if (Math.abs(-dx * fz + dz * fx) > 2.6) continue;
-      const g2 = ahead - c.spec.l / 2 - 2.2;
+      if (dx > 32 || dx < -32 || dz > 32 || dz < -32) continue;
+      // (on the way it's going, round the corner too, not only straight before its nose: turning at a junction nobody saw whoever was crossing the street they turned into)
+      const R = this._reach(c, q.x, q.z); if (!R || R.lat > c.spec.w / 2 + 1.5) continue;
+      const g2 = R.at - c.spec.l / 2 - 2.2;
       if (g2 < gap) { gap = g2; leadV = 0; c.why = 'person'; c.whyCar = null; }
       if (g2 < 10 && c.honk <= 0 && this.R() < 0.3) { c.honk = 8; bus.emit('traffic:honk', { x: c.x, z: c.z, type: c.type }); }
     }
@@ -1724,6 +1731,16 @@ export class TrafficManager {
         c.path = near.lane; c.s = near.s; c.v = 0; c.state = 'drive'; c.lat = (c.x - near.x) * -near.dz + (c.z - near.z) * near.dx; c.aside = c.manned = false; near.lane.cars.push(c);
       }
     }
+  }
+
+  // how far along its way this one comes nearest to (x, z), and how near: { at, lat }; null: not ahead
+  _reach(c, x, z) {
+    const d0 = hyp(x - c.x, z - c.z); if (d0 > 34) return null; const R = this._rch ||= { at: 0, lat: 0 }; R.lat = Infinity; for (let d = 0; d <= Math.min(34, d0 * 1.35 + 2); d += 1.4) { this._pointAhead(c, d, _pa); const q = hyp(x - _pa.x, z - _pa.z); if (q < R.lat) { R.lat = q; R.at = d; } } if (R.at === 0 && (x - c.x) * Math.sin(c.yaw) + (z - c.z) * Math.cos(c.yaw) < c.spec.l * 0.3) return null; return R;
+  }
+  /** Whoever was thrown off is back on it, at the side of the road: on it goes, from where it stands. -> false: not from here */
+  remount(c) {
+    const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw), n = this.graph.nearest(c.x, c.z, (l) => l.kind === 'lane'); let best = n && n.dx * fx + n.dz * fz > 0.7 ? n : this.graph.nearest(c.x, c.z, (l) => l.kind === 'lane' && l !== n?.lane && l.edge === n?.lane.edge); if (!best || best.dist > 6 || best.lane.length - best.s < 6) return false; if (best.dx * fx + best.dz * fz < 0.7) { c.yaw = Math.atan2(best.dx, best.dz); }   // (turned round where it stands, to go the way that side goes)
+    if (best.lane.cars.some((o) => Math.abs(o.s - best.s) < 5 + (o.s < best.s ? o.v * 2 : 0))) return false; c.path = best.lane; c.s = best.s; c.v = 0; c.lat = (c.x - best.x) * -best.dz + (c.z - best.z) * best.dx; c.latT = 0; c.state = 'drive'; c.riderOff = c.upright = c.aside = c.manned = c.pushed = false; c.asideAt = c.noAside = 0; c.roll = 0; c.bk = c.phys = c.wy = null; c.kinT = 0; c.stuckT = c.sT = 0; c.next = null; c.trail = null; c.incident = null; best.lane.cars.push(c); return true;
   }
 
   // another player's game runs the traffic here: drop ours and draw theirs

@@ -79,7 +79,7 @@ export class Incidents {
   _gather(inc) {
     const P = this.game.peds;
     if (!P) return;
-    const near = P.peds.filter((p) => !p.down && !p.fight && Math.hypot(p.x - inc.x, p.z - inc.z) < 60).slice(0, 6);
+    const near = P.peds.filter((p) => !p.down && !p.fight && p.fy === undefined && !p.stand?.sit && !p.stand?.play && !p.stand?.pray && !p.keeps && !p.shop && !p.who?.child && !p.shove && Math.hypot(p.x - inc.x, p.z - inc.z) < 60).slice(0, 6);   // (not those sitting up in a stadium, at prayer, minding a stall: called out of their seats they came through the air, as high as they'd sat)
     // and people come out of the shops and houses to see
     for (let k = near.length; k < 4; k++) {
       P._spawnLook();

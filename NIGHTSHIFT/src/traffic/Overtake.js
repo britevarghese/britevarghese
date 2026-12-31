@@ -3,12 +3,12 @@
 // as often as not, out, past, in again; and if somebody turns up after all, back in behind while there's time. (Nobody ever passed anything that moved: a whole street crept behind one auto.)
 // The two-wheelers have a way of their own, along the kerb and through the gaps: TrafficManager's leader search.
 import { PASS } from '../ai/PassNet.js';
+import { net } from '../ai/Net.js';
 import { nerveOf } from '../ai/Brain.js';
 import { bus } from '../core/EventBus.js';
-const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), x = new Float32Array(15), pt = { x: 0, z: 0 }, pm = { x: 0, z: 0 }; let W = null;
-const layers = () => { if (W) return W; const b = atob(PASS.w), q = new Float32Array(b.length / 2); for (let i = 0; i < q.length; i++) { const v = b.charCodeAt(i * 2) | (b.charCodeAt(i * 2 + 1) << 8); q[i] = (v > 32767 ? v - 65536 : v) / 32767 * PASS.k; } W = []; let o = 0; for (let l = 1; l < PASS.n.length; l++) { const I = PASS.n[l - 1], O = PASS.n[l], w = q.subarray(o, (o += I * O)), c = q.subarray(o, (o += O)); W.push({ I, O, w, c, y: new Float32Array(O), last: l === PASS.n.length - 1 }); } return W; };
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), x = new Float32Array(15), pt = { x: 0, z: 0 }, pm = { x: 0, z: 0 }; let judge = null;
 /** how glad this driver would be to go now, 0 to 1 */
-export function dare(x) { let y = x; for (const L of layers()) { for (let i = 0; i < L.O; i++) { let s = L.c[i]; const k = i * L.I; for (let j = 0; j < L.I; j++) s += L.w[k + j] * y[j]; L.y[i] = L.last ? s : Math.tanh(s); } y = L.y; } return 1 / (1 + Math.exp(-y[0])); }
+export function dare(x) { return 1 / (1 + Math.exp(-(judge ||= net(PASS))(x)[0])); }
 const SEE = 190;
 export class Overtake {
   constructor(T) { this.T = T; this.count = { out: 0, by: 0, back: 0 }; this.no = {}; this.last = null; }

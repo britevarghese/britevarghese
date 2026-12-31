@@ -14,16 +14,19 @@ export class Aside {
     const T = this.T; if (!this.game.world.kerala || !T?.cars || T.remote || !(dt > 0)) return;
     for (const c of T.cars) if (c.state === 'wreck' && !c.aside && !this.on.has(c)) this._begin(c, dt);
     for (const inc of this.game.incidents.list) for (const q of inc.responders) if (q.arrived && !q.leaving && !q.berthed) this._berth(q, inc, dt);
+    for (const c of T.cars) if (c.remountT > 0 && c.state === 'wreck' && (c.remountT -= dt) <= 0) { const p = c.rider; if (p && this.game.peds.peds.includes(p) && !p.down && !p.flee && !p.fight && hyp(p.x - c.x, p.z - c.z) < 4 && T.remount(c)) { this.game.peds.remove(p); c.rider = null; } else c.remountT = p && this.game.peds.peds.includes(p) ? 4 : 0; }   // (back on, and on their way)
     for (const [c, m] of this.on) if (!T.cars.includes(c) || c.state !== 'wreck') this._end(c, m, false); else this._move(c, m, dt);
   }
 
   // is it time for this one, and is there a place for it
   _begin(c, dt) {
-    const heavy = c.spec.l > 5.6, bike = !!c.spec.bike; if (c.dist > 340 || c.knockT < (c.incident ? 9 : 16) || (c.incident && c.manned && !heavy && c.knockT < 14) || c.knockT < (c.asideAt || 0)) return;
+    const heavy = c.spec.l > 5.6, bike = !!c.spec.bike; if (bike && c.riderOff) c.manned = false;   /* (whoever rode it lies beside it: it was taken for driven still, and drove itself to the side) */ if (c.dist > 340 || c.knockT < (c.incident ? 9 : 16) || (c.incident && c.manned && !heavy && c.knockT < 14) || c.knockT < (c.asideAt || 0)) return;
     if (this._there(c)) { c.aside = true; return; } const way = this._plan(c); if (!way) { c.asideAt = c.knockT + 3; c.noAside = (c.noAside || 0) + 1; this.stats.none++; return; }
     // (at the wheel still, or a lorry: it goes by itself)
-    const by = heavy || c.manned ? [] : this._hands(c, bike ? 1 : 3, way);
-    this.on.set(c, { way, s: 0, v: 0, top: way.shove ? 0.3 : heavy ? 1.7 : c.manned ? 1.4 : bike ? 1.05 : 0.8, by, wait: by.length ? 14 : 0, t: 0, bike, roll: c.roll || 0, held: 0 });
+    // (a scooter whose rider was thrown off waits for them to get up; nobody there at all, it lies where it is. It stood up by itself and rolled to the side of the road)
+    const r = bike && c.rider && this.game.peds?.peds.includes(c.rider) ? c.rider : null; if (r?.down && c.knockT < 60) { c.asideAt = c.knockT + 1.2; return; }
+    const by = heavy || c.manned ? [] : this._hands(c, bike ? 1 : 3, way); if (!by.length && !heavy && !c.manned) { c.asideAt = c.knockT + 2.5; return; }
+    this.on.set(c, { way, s: 0, v: 0, top: way.shove ? 0.3 : heavy ? 1.7 : c.manned ? 1.4 : bike ? 1.05 : 0.8, by, wait: by.length ? 14 : 0, t: 0, bike, roll: c.roll || 0, held: 0, hands: by.length > 0 });
   }
 
   // (lying at the edge already, along the road: that'll do)
@@ -75,7 +78,7 @@ export class Aside {
   _hands(c, most, way) {
     const P = this.game.peds, inc = c.incident; if (!P) return []; const ok = (p) => P.peds.includes(p) && !p.down && !p.flee && !p.fight && !p.who?.child && !(p.who?.age < 16) && !(p.who?.age > 66) && !p.mate && !p.stand?.sit && !p.stand?.push && !p.trip?.lead && !p.shove && hyp(p.x - c.x, p.z - c.z) < 30, near = (a, b) => hyp(a.x - c.x, a.z - c.z) - hyp(b.x - c.x, b.z - c.z);
     const A = (inc?.watchers || []).filter(ok).sort(near), B = P.peds.filter((p) => ok(p) && p.seg && !p.stand && !p.board && !p.crossing && !p.kerb && !p.hold && !A.includes(p) && hyp(p.x - c.x, p.z - c.z) < 22).sort(near);
-    const L2 = [...A, ...B].slice(0, most); L2.forEach((p, i) => { p.shove = { c, i, n: L2.length, inc }; p.stand = p.walkTo = p.crossing = p.kerb = null; p.chat = p.talking = undefined; const q = this._place(c, i, L2.length, way.go); p.board = { x: q.x, z: q.z, then: { x: q.x, z: q.z, yaw: q.yaw, talk: false, kind: 'push', push: c } }; }); return L2;
+    const own = c.spec.bike && c.rider && P.peds.includes(c.rider) && !c.rider.down && !c.rider.flee && !c.rider.fight && hyp(c.rider.x - c.x, c.rider.z - c.z) < 60 ? c.rider : null;   /* (their own scooter: nobody else's business) */ const L2 = own ? [own] : [...A, ...B].slice(0, most); L2.forEach((p, i) => { p.shove = { c, i, n: L2.length, inc }; p.stand = p.walkTo = p.crossing = p.kerb = null; p.chat = p.talking = undefined; const q = this._place(c, i, L2.length, way.go); p.board = { x: q.x, z: q.z, then: { x: q.x, z: q.z, yaw: q.yaw, talk: false, kind: 'push', push: c } }; }); return L2;
   }
   // where each stands to it: two at the end that's pushed, one by the driver's door with a hand on the wheel; by a two-wheeler, at its handlebar
   _place(c, i, n, go) {
@@ -85,6 +88,7 @@ export class Aside {
 
   _move(c, m, dt) {
     const T = this.T, way = m.way; m.t += dt; m.by = m.by.filter((p) => this.game.peds.peds.includes(p) && p.shove?.c === c && !p.down && !p.flee && !p.fight);
+    if (m.hands && !m.by.length) { this._end(c, m, false); if (m.bike) c.upright = false; c.asideAt = c.knockT + 2.5; return; }   // (whoever had it has let go: it stays there, a two-wheeler falls over again)
     // (till they've come up to it)
     if (m.wait > 0) { m.wait -= dt; const there = m.by.filter((p) => p.stand?.push === c).length; if (there >= Math.min(2, m.by.length)) m.wait = Math.min(m.wait, there === m.by.length ? 0.6 : 2.5); for (const [i, p] of m.by.entries()) if (p.board?.then?.push === c) { const q = this._place(c, i, m.by.length, way.go); p.board.x = q.x; p.board.z = q.z; } if (m.wait > 0) return; }
     // something in the way just now: they hold it
@@ -107,7 +111,7 @@ export class Aside {
   // there (or not): hands off, back to the side of the road to look on, or on one's way
   _end(c, m, done) {
     this.on.delete(c); c.pushed = false; if (done) { c.aside = true; c.asideSd = m.way.at(-1).sd; this.stats.moved++; }
-    for (const p of m.by) this._leave(p, c);
+    for (const p of m.by) if (done && p === c.rider) { p.shove = null; p.stand = { x: p.x, z: p.z, yaw: c.yaw, talk: false, kind: 'waits' }; p.board = null; p.ox = p.oz = 0; c.remountT = 2.5 + Math.random() * 4; } else this._leave(p, c);
   }
   _leave(p, c) {
     const P = this.game.peds, inc = p.shove?.inc; p.shove = null; if (p.down || p.flee || p.fight || !P.peds.includes(p)) return; p.stand = p.board = null; p.ox = p.oz = 0;

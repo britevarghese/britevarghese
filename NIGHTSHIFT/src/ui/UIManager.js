@@ -418,6 +418,7 @@ export class UIManager {
           opt('Language', 'What people say, in the story and in the street', 'gameplay', 'language', ['ml+en', 'ml', 'en'], ['മലയാളം + ENGLISH', 'മലയാളം', 'ENGLISH']);
           opt('Voices', 'People speak aloud', 'gameplay', 'voices', [true, false], ['ON', 'OFF']);
           opt('Subtitles', 'The words being said, small, at the bottom of the screen', 'gameplay', 'subtitles', [true, false], ['ON', 'OFF']);
+          opt('Thoughts', 'What somebody in the street is thinking, over their head, when you stand and look at them', 'gameplay', 'thoughts', [true, false], ['ON', 'OFF']);
         }
         opt('Units', '', 'gameplay', 'units', ['kmh', 'mph'], ['KM/H', 'MPH']);
         opt('Default camera', '', 'gameplay', 'defaultCamera', [0, 1, 2, 3, 4, 5], ['CLOSE', 'CHASE', 'FAR', 'BUMPER', 'HOOD', 'COCKPIT']);

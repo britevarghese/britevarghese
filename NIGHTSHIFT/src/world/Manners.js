@@ -85,7 +85,7 @@ export class Manners {
     this._pass(dt);
     this._clear(dt);
     this._alone(dt);
-    this._you(dt);
+    this._you(dt); this._giving(dt);
     this._help(dt);
     // where everyone's eyes are, in the end
     for (const p of N) if (p.human) { const e = p.eyes; if (e) p.human.lookAt(e.x, e.y, e.z); else p.human.lookAt(null); }
@@ -227,7 +227,7 @@ export class Manners {
       if (dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw) < 0.3 || dx * Math.sin(q.yaw) + dz * Math.cos(q.yaw) > -0.3) continue;
       p.metT = 25 + this.R() * 40; q.metT = 25 + this.R() * 40;
       const k = this.R(), warm = (p.who.chatty + q.who.chatty) / 2;
-      if (k < 0.1 + warm * 0.35 && !p.mate && !q.mate && !p.ring && !q.ring && this._stop(p, q, dx / d, dz / d)) continue;
+      if ((k < 0.1 + warm * 0.35 || p.keen > 0 || q.keen > 0) && !p.mate && !q.mate && !p.ring && !q.ring && this._stop(p, q, dx / d, dz / d)) continue;
       if (k < 0.75) {
         this.look(p, q.x, this._headY(q), q.z, 1.6, 1); this.look(q, p.x, this._headY(p), p.z, 1.6, 1);
         if (warm > 0.35) { const g = !this.talk.west && Math.max(p.who.age, q.who.age) > 55 ? 'namaste' : 'wave'; this._gest(p, g, 1.3); if (this.R() < 0.8) this._gest(q, g, 1.5); }
@@ -303,12 +303,21 @@ export class Manners {
   _bump(p, you, ux, uz) {
     if ((p.bumpT || 0) > this.t) return;
     p.bumpT = this.t + 1.2; p.bumped = (p.bumped || 0) + 1;
-    p.ox = (p.ox || 0) - ux * 0.25; p.oz = (p.oz || 0) - uz * 0.25;
+    if (!(p.stand && !p.stand.sit && (p.give || this._aside(p, ux, uz)))) { p.ox = (p.ox || 0) - ux * 0.25; p.oz = (p.oz || 0) - uz * 0.25; }
     this.look(p, you.x, you.y + 1.6, you.z, 2.5, 3);
     if (you.v > 3 && p.human && !p.human.shot) p.human.play('hit', { rate: 1.1, fade: 0.08 });
     // (pushed about again and again: someone with a temper has enough)
     if (p.bumped > 3 && p.who.temper > 0.6 && this.R() < (p.brave ?? 0.4) && p.fy === undefined) { this.free(p); p.stand = null; p.angry = true; this.P.startFight(p); this._say(p, this.talk.call('fight', p)); return; }
     if (p.bumped > 1 || you.v > 2.5) { this._say(p, this.talk.call('bump', p)); if (p.who.temper > 0.45) this._gest(p, 'annoyed', 1.4); }
+  }
+
+  // whoever stands there (a customer at the counter, somebody in the doorway) steps out of your way, and back again when you've gone. (They stood like posts: with one of them in a shop's door there was no way out)
+  _aside(p, ux, uz) {
+    const you = this.you, C = p.fy !== undefined ? this.P.indoorColliders : null, room = (x, z) => { if (!C) return this._room(x, z, 0.2); for (const c of C) { if (c.off || (c.h ?? 99) < (p.fy || 0) + 0.3) continue; const dx = x - c.cx, dz = z - c.cz; if (Math.abs(dx * c.cos - dz * c.sin) < c.hx + 0.2 && Math.abs(dx * c.sin + dz * c.cos) < c.hz + 0.2) return false; } return true; };
+    const s0 = Math.sin(you.yaw) * uz - Math.cos(you.yaw) * ux > 0 ? 1 : -1; for (const [s, b] of [[s0, 0], [-s0, 0], [s0, 0.35], [-s0, 0.35], [0, 0.6]]) { const x = p.x + uz * s * 0.55 + (b ? -ux * b : 0), z = p.z - ux * s * 0.55 + (b ? -uz * b : 0); if (!room(x, z) || this.P.peds.some((q) => q !== p && Math.abs(q.x - x) < 0.4 && Math.abs(q.z - z) < 0.4)) continue; p.give = { x0: p.ox || 0, z0: p.oz || 0, x: x - p.stand.x, z: z - p.stand.z, t: 0, st: p.stand }; return true; } return false;
+  }
+  _giving(dt) {
+    const you = this.you; for (const p of this.near) { const G = p.give; if (!G) continue; if (p.stand !== G.st || p.board || p.walkTo) { p.give = null; continue; } G.t += dt; const back = G.t > 2.5 && (!you || hyp(G.st.x + G.x0 - you.x, G.st.z + G.z0 - you.z) > 1.1), X = back ? G.x0 : G.x, Z = back ? G.z0 : G.z, ax = X - (p.ox || 0), az = Z - (p.oz || 0), d = hyp(ax, az), m = Math.min(d, (back ? 0.8 : 2.2) * dt); if (d > 0.01) { p.ox = (p.ox || 0) + ax / d * m; p.oz = (p.oz || 0) + az / d * m; } else if (back) p.give = null; }
   }
 
   // someone you could talk to: in front of you, near, with time for it

@@ -1,6 +1,7 @@
 // What one can have where one walks in: something to eat at a hotel, a tea stall, a bakery; first aid at the medicals; the doctor at a hospital; the
 // papers put right at a police station; a school's midday meals to give to. At the counter, before whoever is behind it, B (or a tap on the line) opens
 // the list; each thing has its price and does what it says. { name, ml, price, hp } or { ..., do }
+import { isRto } from '../places/Rto.js';
 import { formatMoney, clamp } from '../core/util.js';
 
 const T = (name, ml, price, hp, more = null) => ({ name, ml, price, hp, ...more });
@@ -27,6 +28,7 @@ export class Counter {
     const s = of.state; if (Math.hypot(p.x - s.x, p.z - s.z) > 3) return null; const place = A.c?.bld?.place?.kind, front = A.trade?.front;
     if (place === 'hospital') return { title: A.title || 'Hospital', sub: 'What do you need?', list: [T('See the doctor', 'ഡോക്ടറെ കാണാം', 500, 100), T('Have a wound dressed', 'മുറിവ് കെട്ടിക്കാം', 150, 50)] };
     if (place === 'police') { const c = g.player, L = c?.stolen ? [T(`Papers for the ${c.p?.name || 'car'} outside`, 'വണ്ടിയുടെ പേപ്പർ ശരിയാക്കാം', 6000, 0, { does: 'nobody looks for it any more', do: () => { c.stolen = false; } })] : []; return { title: A.title || 'Police station', sub: L.length ? 'The car you came in is on their list.' : 'There is nothing against your name.', list: L }; }
+    if (place === 'office' && g.rto && isRto(A.c.bld.place.name)) { const list = g.rto.list(T); return { title: /^Kannur Civil/.test(A.c.bld.place.name) ? 'RTO Kannur · Civil Station' : A.title || 'RTO', sub: g.rto.sub(), list }; }
     if (place === 'school') return { title: A.title || 'School', sub: 'The midday meals are cooked for everyone here.', list: [T('Give to the midday meals', 'ഉച്ചഭക്ഷണത്തിന്', 200, 0, { does: this._today() ? 'they thank you again' : '+50 XP', do: () => { if (!this._today()) { this.game.progress?.addXp?.(50, 'school'); this.gave = this._day(); } } })] };
     if (A.type !== 'shop' || !A.trade) return null; const loot = this.game.loot, sold = (loot?.offers(A) || []).map((o) => ({ name: o.name, ml: o.ml, price: -o.pay, does: o.note, do: () => loot.sell(o, p), sale: true })), eats = SELLS[front === 'restaurant' ? 'hotel' : front] || [], shows = loot && !eats.length ? loot.sorts(A).slice(0, 10).map((o) => ({ name: o.what.name, ml: o.what.ml, price: o.what.price, show: o })) : [], list = [...eats, ...shows, ...sold]; if (loot?.alarm) return null; return list.length ? { title: A.trade.name ? `${A.trade.name} ${A.trade.type || ''}`.trim() : A.title, sub: sold.length && sold.length === list.length ? 'What have you brought?' : front === 'medical' ? 'What do you need?' : shows.length ? 'What shall I show you?' : 'What will you have?', list, sells: sold.length > 0, shows: shows.length > 0 } : null;
   }

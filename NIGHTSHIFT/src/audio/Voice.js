@@ -18,13 +18,15 @@ const _wave = new Float32Array(1024);
 // what a voice comes through: [nothing below, nothing above, boxy at, by how much, how much it's overdriven, how much hiss]
 const FX = { phone: [380, 3100, 1500, 5, 0, 0], radio: [170, 5600, 2300, 3, 0, 0], wireless: [520, 2700, 1700, 7, 3, 0.03], horn: [560, 3600, 1900, 9, 2.2, 0] };
 const _crush = {}; const crush = (k) => (_crush[k] ||= Float32Array.from({ length: 513 }, (_, i) => { const x = (i / 256 - 1) * k; return Math.tanh(x) / Math.tanh(k); }));
+// how a mood looks: [a smile, the brows up or drawn down]
+const LOOKS = { angry: [0, -1], afraid: [0, 0.9], sad: [0, 0.6], warm: [0.5, 0.15], amused: [0.95, 0.35], proud: [0.35, 0.1], wary: [0, -0.45] };
 // how a mood sounds: quicker or slower (and with it a little higher or lower), louder or softer
 const MOODS = { angry: [1.055, 1.25], afraid: [1.06, 0.95], sad: [0.94, 0.8], warm: [0.985, 0.95], amused: [1.03, 1.05], proud: [1, 1.1], wary: [0.975, 0.92] };
-// the vowels of what's said, one after another: [how far open, lips: -1 round .. 1 wide], from Malayalam's own letters and signs, or English
+// the vowels of what's said, one after another: [how far open, lips: -1 round .. 1 wide, 1: the lips meet before it, for an m, p or b], from Malayalam's own letters and signs, or English
 const A_ = [1, 0.1], VOW = { a: [1, 0.1], e: [0.72, 0.6], i: [0.5, 1], o: [0.78, -0.75], u: [0.5, -1] }, ML = { 'അ': 'a', 'ആ': 'a', 'ാ': 'a', 'ഐ': 'e', 'ൈ': 'e', 'എ': 'e', 'ഏ': 'e', 'െ': 'e', 'േ': 'e', 'ഇ': 'i', 'ഈ': 'i', 'ി': 'i', 'ീ': 'i', 'ഒ': 'o', 'ഓ': 'o', 'ൊ': 'o', 'ോ': 'o', 'ഔ': 'o', 'ൗ': 'o', 'ഉ': 'u', 'ഊ': 'u', 'ു': 'u', 'ൂ': 'u' };
 function vowels(s) {
-  const out = []; if (/[\u0d00-\u0d7f]/.test(s)) { for (let i = 0; i < s.length; i++) { const c = s[i], v = ML[c]; if (v) out.push(VOW[v]); else if (/[ക-ഹ]/.test(c) && !ML[s[i + 1]] && s[i + 1] !== '്') out.push(VOW.a); else if (/[.,!?…]/.test(c)) out.push([0.15, 0]); } }
-  else for (const m of s.toLowerCase().matchAll(/oo|ou|ow|ee|ea|ie|ai|ay|[aeiouy]|[.,!?…]/g)) { const k = m[0]; out.push(/[.,!?…]/.test(k) ? [0.15, 0] : k === 'oo' || k === 'ou' ? VOW.u : k === 'ow' ? VOW.o : /^(ee|ea|ie|y)$/.test(k) ? VOW.i : k[0] === 'a' && k[1] ? VOW.e : VOW[k]); }
+  const out = []; let shut = 0; const put = (v) => { out.push(shut ? [v[0], v[1], 1] : v); shut = 0; }; if (/[\u0d00-\u0d7f]/.test(s)) { for (let i = 0; i < s.length; i++) { const c = s[i], v = ML[c]; if (/[മപബഭഫ]/.test(c)) shut = 1; if (v) put(VOW[v]); else if (/[ക-ഹ]/.test(c) && !ML[s[i + 1]] && s[i + 1] !== '്') put(VOW.a); else if (/[.,!?…]/.test(c)) out.push([0.15, 0]); } }
+  else for (const m of s.toLowerCase().matchAll(/oo|ou|ow|ee|ea|ie|ai|ay|[aeiouy]|[.,!?…]/g)) { const k = m[0]; shut = /[mpb]/i.test(s[m.index - 1] || '') ? 1 : 0; put(/[.,!?…]/.test(k) ? [0.15, 0] : k === 'oo' || k === 'ou' ? VOW.u : k === 'ow' ? VOW.o : /^(ee|ea|ie|y)$/.test(k) ? VOW.i : k[0] === 'a' && k[1] ? VOW.e : VOW[k]); }
   return out.length ? out : [A_];
 }
 // one person saying something: parts [[as it was spoken, Malayalam, English], ...]
@@ -67,11 +69,11 @@ class Speech {
   // how far open their mouth is: as loud as it is this moment against how loud they've been, and as the vowel goes that they're about at (nobody to hear: open and shut
   // about as fast as one talks); and the lips: drawn wide for an "ee", round for an "oo"
   open() {
-    this.lip = 0; if (this.over || !this.cue || this.cue.act) return 0; const c = this.cue, V = (c.vow ||= vowels(c.t || c.en || '')), q = V[Math.min(V.length - 1, Math.max(0, Math.floor((this.t - c.a) / Math.max(0.1, c.b - c.a) * V.length)))] || A_; this.lip = q[1];
-    if (this.live && this.ear) { this.ear.getFloatTimeDomainData(_wave); let s = 0; for (let i = 0; i < _wave.length; i++) s += _wave[i] * _wave[i]; const l = Math.sqrt(s / _wave.length); this.peak = Math.max(0.05, l, (this.peak || 0) * 0.997); const o = l < 0.008 ? 0 : Math.min(1, Math.max(0, l / this.peak - 0.1) / 0.55) ** 0.75; return o * q[0]; }
-    return this.heard && this.V.ctx?.state === 'running' ? 0 : Math.max(0, Math.sin(this.t * 17) * 0.55 + Math.sin(this.t * 7.3) * 0.4 + 0.12) * q[0];
+    this.lip = this.press = 0; if (this.over || !this.cue || this.cue.act) return 0; const c = this.cue, V = (c.vow ||= vowels(c.t || c.en || '')), at = Math.max(0, (this.t - c.a) / Math.max(0.1, c.b - c.a) * V.length), i = Math.min(V.length - 1, Math.floor(at)), q = V[i] || A_, f = at - i; this.lip = q[1]; if (q[2] && f < 0.34) this.press = 1 - f / 0.34;
+    if (this.live && this.ear) { this.ear.getFloatTimeDomainData(_wave); let s = 0; for (let i = 0; i < _wave.length; i++) s += _wave[i] * _wave[i]; const l = Math.sqrt(s / _wave.length); this.peak = Math.max(0.05, l, (this.peak || 0) * 0.997); const o = l < 0.008 ? 0 : Math.min(1, Math.max(0, l / this.peak - 0.1) / 0.55) ** 0.75; return o * q[0] * (1 - 0.92 * this.press); }
+    return this.heard && this.V.ctx?.state === 'running' ? 0 : Math.max(0, Math.sin(this.t * 17) * 0.55 + Math.sin(this.t * 7.3) * 0.4 + 0.12) * q[0] * (1 - 0.92 * this.press);
   }
-  _mouth(shut) { const h = this.o.mouth?.(); if (this.lips && this.lips !== h) this.lips.mouth = this.lips.wide = 0; this.lips = h; if (h) { h.mouth = shut ? 0 : this.open(); h.wide = shut || !h.mouth ? 0 : this.lip; } }
+  _mouth(shut) { const h = this.o.mouth?.(); if (this.lips && this.lips !== h) this.lips.mouth = this.lips.wide = this.lips.press = this.lips.brow = 0; this.lips = h; if (h) { h.mouth = shut ? 0 : this.open(); h.wide = shut || !h.mouth ? 0 : this.lip; h.press = shut || !this.live ? 0 : this.press; const F = LOOKS[this.o.mood]; h.brow = shut ? 0 : (F ? F[1] : 0) + (h.mouth > 0.75 ? 0.35 : 0); if (!shut && F?.[0]) h.joy = Math.max(h.joy || 0, F[0]); } }   // (and the brows go up on a word that's stressed)
   stop() { if (this.over) return; this.over = true; this.cue = null; this._quiet(); this._mouth(true); this.o.end?.(); }
 }
 

@@ -4627,7 +4627,7 @@ export class KeralaTile {
       if (this._due()) { yield 'tile:bdetail+'; this._ys = performance.now(); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(A.p.done(), 3)); g.setAttribute('uv', new THREE.BufferAttribute(A.u.done(), 2));
       g.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(A.n.done()), 3, true));
-      g.setAttribute('aOpen', new THREE.BufferAttribute(new Uint8Array(g.attributes.position.count), 1, true));
+      g.setAttribute('aOpen', new THREE.BufferAttribute(new Uint8Array(g.attributes.position.count), 1, true)); g.setAttribute('aShut', new THREE.BufferAttribute(new Uint8Array(g.attributes.position.count * 2), 2, true));   // (the shop itself instead of its picture; how far its shutter is down, and which shutter: life/Hours.js)
       const m = new THREE.Mesh(g, M.klBoards); m.name = 'boards'; (this.boardsAt ||= [])[c] = m; m.userData.far = 220; m.userData.cc = cc(c); m.receiveShadow = true; out.push(m);
     }
     if (M.klAO) for (const [c, A] of D.ao.entries()) {

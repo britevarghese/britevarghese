@@ -262,6 +262,12 @@ const R = {
     s.noiseHit('white', 'bandpass', 2600, 5, t + 0.006, 0.001, 0.16, 0.03);
     s.noiseHit('white', 'bandpass', 900, 2, t, 0.002, 0.12, 0.06);
   },
+  // a shop's rolling shutter, up or down: the slats rattling round their drum, quicker and quicker, and the bar landing on the step
+  shutter(s, t, o) {
+    const k = clamp(num(o.intensity, 0.6), 0, 1), D = 3.2; s.noiseHit('brown', 'bandpass', 520, 0.8, t, 0.3, 0.3 * k, D * 0.8);
+    for (let q = 0; q < D; q += 0.075 - 0.03 * (q / D)) { s.noiseHit('white', 'bandpass', rand(1500, 2900), 4, t + q, 0.001, rand(0.05, 0.16) * k, 0.03); if (Math.random() < 0.4) s.tone('triangle', rand(260, 420), t + q, 0.001, 0.06 * k, 0.05); }
+    s.noiseHit('white', 'lowpass', 1800, 1, t + D, 0.001, 0.5 * k, 0.12); s.tone('sine', 110, t + D, 0.002, 0.5 * k, 0.18, 60); s.tone('triangle', 640, t + D + 0.01, 0.001, 0.12 * k, 0.25);
+  },
   // a fist landing: a dull body thump with a sharp skin slap on top
   punch(s, t, o) {
     const k = clamp(num(o.intensity, 0.6), 0, 1);

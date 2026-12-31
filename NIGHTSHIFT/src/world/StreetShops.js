@@ -49,11 +49,13 @@ export function shellOf(S) {
 export class StreetShops {
   constructor(game, inside) { this.game = game; this.inside = inside; this.on = new Set(); this.made = new Map(); this.job = null; this.t = 0; this.fading = new Set(); this.folk = new ShopFolk(game); this.stats = { made: 0, ms: 0, most: 0 }; }
   get level() { return this.game.preset?.shops || PRESETS.low.shops; }
+  /** what it sells (ShopSigns' FRONTS) */
+  frontOf(S) { return shopOf(S.i).front; }
   /** every shop within r of (x, z): the tiles' lists */
   *near(x, z, r) { for (const t of this.game.world.tiles?.values() || []) { if (!t.shopList || !t.ready || x > -t.E0 + r || x < -t.E0 - 2000 - r || z < t.N0 - r || z > t.N0 + 2000 + r) continue; for (const S of t.shopList) { const dx = S.x - x, dz = S.z - z; if (Math.abs(dx) < r && Math.abs(dz) < r) { S.d = hyp(dx, dz); if (S.d < r) yield S; } } } }
   /** The nearest that's open, as a way in (Interiors._wayIn) */
   door(x, z, R) {
-    let best = null; for (const S of this.near(x, z, R + 1.5)) { if (S.shut || S.window || (x - S.x) * S.nx + (z - S.z) * S.nz < -1.2) continue; fit(S.of); if (S.shut || S.window) continue; const u = (S.ol + S.or) / 2, ox = S.x + S.nz * u, oz = S.z - S.nx * u, d = hyp(ox - x, oz - z); if (d < R && (!best || d < best.d)) best = { S, d, x: ox, z: oz }; } if (!best) return null;   // (as far as it is to the middle of its opening, here and in Interiors._come: with two measures, two of them side by side took the way in from each other for ever)
+    let best = null; for (const S of this.near(x, z, R + 1.5)) { if (S.shut || S.closed || S.window || (x - S.x) * S.nx + (z - S.z) * S.nz < -1.2) continue; fit(S.of); if (S.shut || S.window) continue; const u = (S.ol + S.or) / 2, ox = S.x + S.nz * u, oz = S.z - S.nx * u, d = hyp(ox - x, oz - z); if (d < R && (!best || d < best.d)) best = { S, d, x: ox, z: oz }; } if (!best) return null;   // (as far as it is to the middle of its opening, here and in Interiors._come: with two measures, two of them side by side took the way in from each other for ever)
     const S = best.S, O = roomOf(S)[1]; return { shop: S, c: S.c || (S.c = this._block(S)), side: 'z+', t: O.t, wall: S.depth / 2, x: best.x, z: best.z, d: best.d, key: S.key, open: O.open };
   }
   /** where one steps in: between its pillars, clear of what's stacked there */
@@ -72,7 +74,7 @@ export class StreetShops {
   }
   _choose(p, cam, most, far, keep) {
     const F = this.game.onFoot, f = F?.active ? F.state : this.game.player.state, fx = -cam.matrixWorld.elements[8], fz = -cam.matrixWorld.elements[10], v = Math.hypot(f.vx || 0, f.vz || 0), L = [];
-    for (const S of this.near(p.x, p.z, far)) { if (S.bad || (p.x - S.x) * S.nx + (p.z - S.z) * S.nz < 0.1) continue; const a = ((S.x - p.x) * fx + (S.z - p.z) * fz) / (S.d || 1); S.score = S.d - a * Math.min(14, 7 + v); L.push(S); }
+    for (const S of this.near(p.x, p.z, far)) { if (S.bad || (S.closed && !(S.sk < 1)) || (p.x - S.x) * S.nx + (p.z - S.z) * S.nz < 0.1) continue; const a = ((S.x - p.x) * fx + (S.z - p.z) * fz) / (S.d || 1); S.score = S.d - a * Math.min(14, 7 + v); L.push(S); }
     L.sort((a, b) => a.score - b.score); const want = new Set(L.slice(0, most)); for (const S of L.slice(most, most + 4)) if (this.on.has(S)) want.add(S);   // (one that's open doesn't shut for another a hair nearer)
     for (const S of this.on) if (!want.has(S) && S.want) { S.want = false; this.fading.add(S); }
     for (const S of want) if (S.room && !S.want) { S.want = true; S.room.group.visible = true; this.on.add(S); this.fading.add(S); }

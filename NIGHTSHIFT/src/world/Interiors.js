@@ -148,7 +148,7 @@ export class Interiors {
       else if (B.door && B.doorE !== undefined) see(B.doorE, B.doorN, `h${Math.round(c.cx)}:${Math.round(c.cz)}`, () => ({ w: B.house ? 1.36 : 1.5, h: 2.2, leaf: true, color: B.doorC && `#${_c.setRGB(...B.doorC).getHexString()}` }));
     }
     // (hospitals, schools, police stations: kerala/Places.js)
-    for (const T of W.tiles?.values() || []) for (const E of T.entrances || []) { const d = Math.hypot(E.x - x, E.z - z); if (d < bd) { bd = d; best = { c: E.room, E, side: 'z+', t: 0, wall: E.room.hz, x: E.x, z: E.z, d, key: E.key, open: { w: E.w, h: E.h, leaf: true, color: E.door, glass: E.glass } }; } }
+    for (const T of W.tiles?.values() || []) for (const E of T.entrances || []) { const d = Math.hypot(E.x - x, E.z - z); if (d < bd && this.game.hours?.opened(E) !== false) { bd = d; best = { c: E.room, E, side: 'z+', t: 0, wall: E.room.hz, x: E.x, z: E.z, d, key: E.key, open: { w: E.w, h: E.h, leaf: true, color: E.door, glass: E.glass } }; } }
     return best;
   }
   // the room behind it, its front wall where the street's wall stands (the building's box can reach a little past it)
