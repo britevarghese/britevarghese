@@ -35,7 +35,9 @@ export class Sit {
   }
   // up again, and a step out before it (or back to where one came from)
   up() {
-    const g = this.game, F = g.onFoot, q = this.at, s = F.state; if (!q) return; this.at = null; if (F.boat === this) F.boat = null; F.human?.clearAction?.(0.3); const fx = Math.sin(q.yaw), fz = Math.cos(q.yaw), way = [[q.x + fx * 0.55, q.z + fz * 0.55], [q.x + fx * 0.8, q.z + fz * 0.8], [this.from.x, this.from.z]].find(([x, z]) => F._free?.(x, z) ?? true) || [this.from.x, this.from.z]; s.x = way[0]; s.z = way[1]; s.y = F._ground(s.x, s.z); s.vx = s.vz = 0; s.speed = 0; g.hud.setPrompt(null);
+    const g = this.game, F = g.onFoot, q = this.at, s = F.state; if (!q) return; this.at = null; if (F.boat === this) F.boat = null; F.human?.clearAction?.(0.3); const fx = Math.sin(q.yaw), fz = Math.cos(q.yaw), way = [[q.x + fx * 0.55, q.z + fz * 0.55], [q.x + fx * 0.8, q.z + fz * 0.8], [this.from.x, this.from.z]].find(([x, z]) => this._roomy(x, z)) || [this.from.x, this.from.z]; s.x = way[0]; s.z = way[1]; s.y = F._ground(s.x, s.z); s.vx = s.vz = 0; s.speed = 0; g.hud.setPrompt(null);
   }
+  // (somewhere one can walk on from: not the gap between a bench and its table)
+  _roomy(x, z) { const F = this.game.onFoot, free = (a, b) => F._free?.(a, b) ?? true; if (!free(x, z)) return false; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, u = Math.sin(a), w = Math.cos(a); if (free(x + u * 0.3, z + w * 0.3) && free(x + u * 0.6, z + w * 0.6) && free(x + u * 0.9, z + w * 0.9)) return true; } return false; }
   clear() { const F = this.game.onFoot; if (F?.boat === this) F.boat = null; this.at = null; this.L = []; this.t = 0; }
 }
