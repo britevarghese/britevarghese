@@ -144,9 +144,16 @@ export const MUD_TINT = new THREE.Color(...MUD_TINT_BASE);
 export const DUST_TINT_BASE = [0.3, 0.22, 0.14];
 export const DUST_TINT = new THREE.Color(...DUST_TINT_BASE);
 
+/**
+ * How much of a paint is metal flake: most cars' colours are, under the lacquer, and shade from bright where they face the light to deep where they turn away. White and the palest greys are solid, and
+ * so is near black.
+ */
+const _paint = new THREE.Color();
+export function metalOf(hex) { const c = _paint.set(hex), hi = Math.max(c.r, c.g, c.b), lo = Math.min(c.r, c.g, c.b); return 0.5 * THREE.MathUtils.smoothstep(hi, 0.02, 0.09) * (1 - THREE.MathUtils.smoothstep(lo, 0.42, 0.62)); }
+
 function paintMaterial(hex, uniforms) {
-  // solid enamel under a clear coat: the sky and the trees slide across it
-  const mat = new THREE.MeshPhysicalMaterial({ color: hex, metalness: 0.05, roughness: 0.38, clearcoat: 1, clearcoatRoughness: 0.07 });
+  // metal flake (metalOf) or solid enamel under a clear coat: the sky and the trees slide across it
+  const mat = new THREE.MeshPhysicalMaterial({ color: hex, metalness: metalOf(hex), roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.05 });
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uDirt = uniforms.uDirt;
     sh.uniforms.uDirtWet = uniforms.uDirtWet;
@@ -285,6 +292,13 @@ float gDrop = 0.0;
 material.clearcoatRoughness = mix(material.clearcoatRoughness, 0.03, gDrop); material.diffuseContribution *= 1.0 - 0.22 * gDrop;
 material.clearcoat *= (1.0 - gMud * (1.0 - 0.35 * uDirtWet)) * (1.0 - 0.85 * gDust);
 material.roughness = mix(mix(material.roughness, 0.8, gDust), mix(0.95, 0.42, uDirtWet), gMud);
+// (what lies on it is no metal)
+{ float over = max(gMud, max(gDust * 0.8, gLined)); material.diffuseContribution = mix(material.diffuseContribution, diffuseColor.rgb, over); material.specularColorBlended = mix(material.specularColorBlended, vec3(0.04), over); }
+// (close to, 'max': the flakes one by one, each a tiny mirror set its own way, that flashes as it finds the sun)
+#if NUM_DIR_LIGHTS > 0
+if (uFine > 0.5) { float px = length(fwidth(vLocal)), near = (1.0 - smoothstep(0.0011, 0.0032, px)) * (1.0 - max(gMud, gDust)) * metalness; if (near > 0.0) {
+  vec3 c = floor(vLocal * 620.0); vec3 tilt = vec3(dh(c), dh(c + 7.3), dh(c + 13.9)) - 0.5; vec3 fn = normalize(normal + tilt * 0.9); float s = max(dot(reflect(-directionalLights[0].direction, fn), normalize(vViewPosition)), 0.0); totalEmissiveRadiance += directionalLights[0].color * diffuseColor.rgb * pow(s, 60.0) * near * 1.6 * step(0.55, dh(c + 3.1)); } }
+#endif
 // (lined inside: cloth and soft plastic, no lacquer on it)
 material.clearcoat *= 1.0 - gLined; material.roughness = mix(material.roughness, 0.9, gLined);`);
   };
@@ -1884,7 +1898,7 @@ export class TruckModel {
     if (!part) was.on = false;
   }
 
-  setPaint(hex) { this.paint.color.set(hex); }
+  setPaint(hex) { this.paint.color.set(hex); this.paint.metalness = metalOf(hex); }
   setLights(on) {
     this.lampMats.forEach((m, i) => { m.emissiveIntensity = this.broken?.[i] ? 0 : on ? 3.5 : 0.15; });
     this.headMats.forEach((list, i) => { for (const m of list) m.emissiveIntensity = this.broken?.[i] || !on ? 0 : m.userData.glow; });

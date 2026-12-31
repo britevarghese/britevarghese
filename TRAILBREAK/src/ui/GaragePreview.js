@@ -1,6 +1,7 @@
 // The garage's 3D view: one truck on a concrete floor under workshop lights (or, choosing a car, in a showroom:
 // ShowroomStage), in its own small renderer. Drag to turn it around (or it turns slowly on its own), wheel or pinch
 // to come closer. Renders only when something changed.
+import { ROUND } from '../render/Round.js';
 import { built, drawKinds, settled } from '../render/Warm.js';
 import { texturesOf, warmTextures, freeTextures } from '../render/Textures.js';
 import { idle } from '../core/Idle.js';
@@ -33,7 +34,7 @@ function studioEnvironment(renderer) {
 /** How finely the trucks on the pages are drawn, with the graphics level: pixels a side for one of the screen's, and the shadow's map. */
 const SHARP = { low: [1, 1024], medium: [1.25, 2048] };
 let level = 'high';
-export const previewLevel = (q) => { level = q; };
+export const previewLevel = (q) => { level = q; ROUND.set(q); };
 
 export class GaragePreview {
   /** opts.showroom: the dealer's showroom instead of the workshop floor. */

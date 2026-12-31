@@ -46,7 +46,11 @@ vec3 mirrorTap(vec2 uv, float t) {
 }
 vec4 mirrored(vec3 p, vec3 r, float dist) {
   float grow = pow(160.0 / 0.3, 1.0 / uMirror);
-  float t = (0.3 + dist * 0.02) * (0.9 + 0.2 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))), last = 0.0;
+  float t = 0.3 + dist * 0.02, last = 0.0;
+  // (ripples hide it that no two rays step alike, and it keeps their steps from showing; on a car's smooth paint it was a rash of dots)
+#ifndef CAR_MIRROR
+  t *= 0.9 + 0.2 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+#endif
   vec3 end = vec3(-1.0);
   for (int i = 0; i < 24; i++) {
     if (float(i) >= uMirror) break;

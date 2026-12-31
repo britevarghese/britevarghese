@@ -15,11 +15,11 @@ export class SkidMarks {
   }
 
   make(n) {
-    this.n = n; const g = this.geometry = new THREE.BufferGeometry(), idx = n * 4 > 65535 ? new Uint32Array(n * 6) : new Uint16Array(n * 6); for (let i = 0; i < n; i++) idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3], i * 6);
+    this.n = n; const g = this.geometry = new THREE.BufferGeometry(), idx = n * 4 > 65535 ? new Uint32Array(n * 6) : new Uint16Array(n * 6); for (let i = 0; i < n; i++) idx.set([i * 4, i * 4 + 2, i * 4 + 1, i * 4 + 2, i * 4 + 3, i * 4 + 1], i * 6);
     this.pos = new THREE.BufferAttribute(new Float32Array(n * 12), 3).setUsage(THREE.DynamicDrawUsage); this.mark = new THREE.BufferAttribute(new Float32Array(n * 12), 3).setUsage(THREE.DynamicDrawUsage);   // (across, along in m, how black)
     g.setAttribute('position', this.pos); g.setAttribute('aMark', this.mark); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
     if (this.mesh) { this.mesh.geometry = g; return; }
-    const mat = new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.62, metalness: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+    const mat = new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.9, metalness: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
     mat.onBeforeCompile = (sh) => {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aMark;\nvarying vec3 vMark;\nvarying vec3 vMW;').replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMark = aMark; vMW = position;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vMark;\nvarying vec3 vMW;\n${HASH21}
@@ -29,7 +29,9 @@ float mn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   float x = vMark.x, px = length(fwidth(vMW.xz)), rib = 0.5 + 0.5 * cos(x * 15.7), near = 1.0 - smoothstep(0.006, 0.03, px);
   float streak = mn(vec2(x * 9.0, vMark.y * 0.7)) * 0.6 + mn(vec2(x * 31.0, vMark.y * 1.9)) * 0.4, stone = mn(vMW.xz * 95.0) * 0.6 + mn(vMW.xz * 210.0) * 0.4;
   float k = vMark.z * (0.62 + 0.38 * smoothstep(0.2, 0.7, streak)) * mix(1.0, 0.72 + 0.28 * rib, 0.7) * mix(0.86, smoothstep(0.18, 0.62, stone + 0.35 * vMark.z), near);
-  diffuseColor.a = k * (1.0 - smoothstep(0.82, 1.0, abs(x))); if (diffuseColor.a < 0.004) discard; }`);
+  diffuseColor.a = k * (1.0 - smoothstep(0.82, 1.0, abs(x))); if (diffuseColor.a < 0.004) discard; }`)
+        // (matt: a film of rubber over rough stones. As a smooth sheet it gave back the sky at a low look, and black marks were pale)
+        .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectSpecular *= 0.1; reflectedLight.directSpecular *= 0.15;');
     };
     this.mesh = new THREE.Mesh(g, mat); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.renderOrder = 2; this.mesh.visible = false; this.scene.add(this.mesh);
   }
@@ -46,7 +48,8 @@ float mn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     const dx = x - w.x, dz = z - w.z, d = Math.hypot(dx, dz); if (d < STEP) return;
     // (as wide as the patch is across the way it goes: a car sliding sideways lays down broad smears, its tread's length)
     const ux = dx / d, uz = dz / d, c = Math.abs(ux * hx + uz * hz), half = (wide * c + 0.17 * Math.sqrt(1 - c * c)) / 2 * (0.94 + 0.12 * Math.random()), side = [uz * half, -ux * half], a = w.side || side, i = this.next, P = this.pos.array, M = this.mark.array, o = i * 12;
-    this.next = (i + 1) % this.n; this.count = Math.min(this.n, this.count + 1); const up = 0.012;
+    this.next = (i + 1) % this.n; this.count = Math.min(this.n, this.count + 1); const up = 0.045;   // (over the wear and the lines painted on it, which are drawn 4 cm over the ground)
+   
     P.set([w.x - a[0], w.y + up, w.z - a[1], w.x + a[0], w.y + up, w.z + a[1], x - side[0], y + up, z - side[1], x + side[0], y + up, z + side[1]], o); M.set([-1, w.run, w.black, 1, w.run, w.black, -1, w.run + d, black, 1, w.run + d, black], o);
     for (const A of [this.pos, this.mark]) { A.addUpdateRange(o, 12); A.needsUpdate = true; } this.mesh.visible = true; this.geometry.setDrawRange(0, this.count * 6);
     Object.assign(w, { x, y, z, black, side, run: (w.run + d) % 512 });

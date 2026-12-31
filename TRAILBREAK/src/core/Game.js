@@ -2051,9 +2051,12 @@ export class Game {
       const hub = new THREE.Vector3(side * ax.track / 2, R - rv.spec.cgHeight, ax.z - (rv.spec.cgZ || 0)).applyQuaternion(root.quaternion).add(root.position);
       const surf = this.world.surfaceAt(hub.x, hub.z), wl = Math.max(this.world.water(hub.x, hub.z), this.world.holeWater?.(hub.x, hub.z) ?? -Infinity, this.world.rainWater?.(hub.x, hub.z) ?? -Infinity);
       // (we don't hear how fast their wheels turn: spinning when they floor it and hardly move on soft ground)
-      const slip = s.thr > 0.6 && Math.abs(speed) < 3 && surf.sink ? 4 : 0;
-      const w = { contact: true, surf, slipSpeed: slip, omega: (speed + slip * (speed < -0.3 ? -1 : 1)) / R, water: Math.max(0, wl - (hub.y - R)) };
+      // (but how far its nose is off the way it goes we see: on tarmac its tyres are dragged sideways by so much; and in a replay how they turn, s.spin, rad/s)
+      let slip = s.thr > 0.6 && Math.abs(speed) < 3 && surf.sink ? 4 : 0, omega = (speed + slip * (speed < -0.3 ? -1 : 1)) / R;
+      if (surf.id === SURFACE.ROAD) { const across = Math.abs(s.vel[0] * fwd.z - s.vel[2] * fwd.x); if (s.spin) omega = s.spin[i]; slip = Math.hypot(across > 1.2 ? across : 0, omega * R - speed); }
+      const w = { contact: true, surf, slipSpeed: slip, omega, water: Math.max(0, wl - (hub.y - R)) };
       this.effects.wheel(`r${rv.id}-${i}`, w, dt, speed, hub.x, hub.y, hub.z, fwd.x, fwd.z, R);
+      ((rv.feet ||= [])[i] ||= {}).hub = hub; rv.feet[i].omega = omega;
       this.skid(`r${rv.id}-${i}`, w, hub, fwd.x, fwd.z, R, rv.spec.tyre.width);
       this.tracks?.wheel(`r${rv.id}-${i}`, hub.x, hub.z, fwd.x, fwd.z, rv.spec.tyre.width, surf, slip);
     }
@@ -2507,10 +2510,13 @@ export class Game {
     this.roadFilm.tick(dt, () => (this.highways.traffic?.cars || []).filter(near).slice(0, 16).map((c) => ({ id: c.id ?? c, model: c, pos: c.pos, quat: c.quat, brake: c.brake > 0.1 })));
   }
 
+  /** The road's surface as it is drawn at (x, z), under a tyre whose foot is at y (pressed a little into it, as it bears the car); on a bridge's deck, that. */
+  roadAt(x, y, z) { const h = this.world.roadTop?.(x, z) ?? this.world.height(x, z); return h > y - 0.3 && h < y + 0.3 ? Math.max(h, y) : y + 0.03; }
+
   /** The black a tyre leaves on tarmac (render/SkidMarks.js); hub: its middle, (hx, hz) the way it heads, r and width: its size. */
   skid(key, w, hub, hx, hz, r, width) {
     const on = w.contact && w.surf?.id === SURFACE.ROAD && !((w.water || 0) > 0.03); if (!on && !this.skids) return;
-    (this.skids ||= new SkidMarks(this.scene, this.quality())).wheel(key, hub.x, hub.y - r, hub.z, hx, hz, width, on ? blackOf(w.slipSpeed || 0, this.wetK) : 0);
+    (this.skids ||= new SkidMarks(this.scene, this.quality())).wheel(key, hub.x, on ? this.roadAt(hub.x, hub.y - r, hub.z) : hub.y - r, hub.z, hx, hz, width, on ? blackOf(w.slipSpeed || 0, this.wetK) : 0);
   }
 
   /** Where the camera is focused (m): on our car, seen from outside; 0: nowhere in particular (from the seat, the bonnet and the like, in photo mode, which has a lens of its own, or not wanted). */
@@ -2531,14 +2537,14 @@ export class Game {
     const b = s.hull[0], cz = s.cgZ || 0, up = (s.raise || 0) - s.cgHeight, box = [new THREE.Vector3(b.c[0] - b.h[0], -s.cgHeight, b.c[2] - b.h[2] - cz), new THREE.Vector3(b.c[0] + b.h[0], (m.layout?.roofY ?? 1.5) + up, b.c[2] + b.h[2] - cz)]; this._outline = { at, box }; return box;
   }
 
-  /** What the tyres smoked this step, into the air that flows round our car (render/Smoke.js, 'ultra' and up); the puffs keep out of its box. */
-  tyreSmoke(dt) {
-    const E = this.effects, T = E.smoking.splice(0), S = this.renderer.post?.smoke, U = E.uniforms, v = this.vehicle; if (!S || (this.noRender && !this.smokeAlways)) { U.uBox.value.w = 0; return; }
+  /** What the tyres smoked this step, into the air that flows round our car (render/Smoke.js, 'ultra' and up); the puffs keep out of its box. film: our car as a replay shows it ({ pos, vel, up, fwd, angVel, wheels }). */
+  tyreSmoke(dt, film = null) {
+    const E = this.effects, T = E.smoking.splice(0), S = this.renderer.post?.smoke, U = E.uniforms, own = this.vehicle, v = film || own; if (!S || (this.noRender && !this.smokeAlways)) { U.uBox.value.w = 0; return; }
     for (const t of T) if (Math.hypot(t.x - v.pos.x, t.z - v.pos.z) < 5.5) S.tyre(t.key, t, t.go, t.k, t.wide);
     if (S.on || S.tyres.length) {
-      const root = this.model.root, C = (this._smokeCar ||= { wheels: [] }), R = v.spec.tyre.radius; root.updateMatrixWorld(true); let g = 0, n = 0; for (const w of v.wheels) if (w.contact) { g += w.hub.y - R; n++; }
+      const root = this.model.root, C = (this._smokeCar ||= { wheels: [] }), R = own.spec.tyre.radius; root.updateMatrixWorld(true); let g = 0, n = 0; for (const w of v.wheels) if (film || w.contact) { g += w.hub.y - R; n++; }
       C.pos = v.pos; C.vel = v.vel; C.up = v.up; C.turn = v.angVel; C.matrix = root.matrixWorld; C.ground = n ? g / n : this.world.height(v.pos.x, v.pos.z); C.box = this.outline();
-      C.wheels = v.wheels.slice(0, 4).map((w) => ({ x: w.hub.x, y: w.hub.y, z: w.hub.z, r: R, ax: w.headZ, ay: 0, az: -w.headX, w: w.omega }));
+      C.wheels = v.wheels.slice(0, 4).map((w) => ({ x: w.hub.x, y: w.hub.y, z: w.hub.z, r: R, ax: w.headZ ?? v.fwd.z, ay: 0, az: -(w.headX ?? v.fwd.x), w: w.omega }));
       S.step(dt, C, E.wind, { dir: U.uSunDir.value, sun: U.uSunCol.value, sky: U.uSky.value, ground: U.uGround.value, noise: this.renderer.sky.uniforms.uNoise.value, shade: { map: U.uSunMap.value, on: U.uSunOn.value > 0.5, mat: U.uSunMat.value } });
     }
     if (S.on && S.at) U.uBox.value.set(S.at[0] + BOX[0] / 2, S.at[1] + BOX[2] / 2, BOX[0] / 2, 1); else U.uBox.value.w = 0;

@@ -90,7 +90,7 @@ export class Replay {
     } else this.onCar(this.view, dt, ctrl);
     m.setSeatView(this.view === 'cab'); m.detail((R.quality || g.quality()) === 'low' && this.view !== 'cab' ? 1 : 0); if (m.gauges && this.view === 'cab') m.updateGauges(this.s.rpm, Math.abs(this.s.speed) * 3.6, this.s.back ? 'R' : 'D');
     if (this.jumped) { cam.userData.cut = true; this.jumped = false; }
-    g.drawLand(step); g.effects.update(step, g.world, cam); R.updateSun(m.root.position); g.reflect(); g.audio.cab = this.view === 'cab'; g.audio.update(dt, null, cam, this.playing ? heard : []);
+    g.drawLand(step); if (step > 0 && this.film?.wheels.length === 4) g.tyreSmoke(step, this.film); g.effects.update(step, g.world, cam); R.updateSun(m.root.position); g.reflect(); g.audio.cab = this.view === 'cab'; g.audio.update(dt, null, cam, this.playing ? heard : []);
     g.focusOn(this.view === 'tv' && this.shot?.kind === 'wheel' ? 'wheel' : this.view); g.tellRoad();
     if (!g.noRender) R.render(); this.bar(); if (this.reel) this.reel.track?.requestFrame?.();
   }
@@ -103,7 +103,12 @@ export class Replay {
     for (let i = 0; i < F.slots; i++) {
       const A = F.actors[i]; if (!A) continue; const s = F.sample(i, this.t, i ? (this.s2 ||= {}) : this.s), root = A.model.root; if (!root.parent) continue; if (!s.on) continue; seen.add(root); root.visible = true;
       root.position.set(...s.pos); root.quaternion.set(...s.quat); A.model.updateWheels(s.wh, step); A.model.setBrake(s.brake); A.model.setReverse(s.back); if (i) { A.model.setLights(s.lit); A.model.detailAt(root.position.distanceTo(g.renderer.camera.position)); }
-      if (step > 0) g.remoteEffects((A.rv ||= { id: `rp${i}`, spec: A.spec, model: A.model }), { vel: s.vel, thr: s.thr }, step); if (i < 5) heard.push({ id: `rp${A.id}`, spec: A.spec, pos: root.position, rpm: s.rpm, thr: s.thr });
+      if (step > 0) {
+        // (how fast each wheel turns: from how it stood at the last picture)
+        const W = (A.was ||= []), spin = s.wh.map((w, k) => { const d = w[1] - (W[k] ?? w[1]); return Math.atan2(Math.sin(d), Math.cos(d)) / step; }); s.wh.forEach((w, k) => { W[k] = w[1]; });
+        g.remoteEffects((A.rv ||= { id: `rp${i}`, spec: A.spec, model: A.model }), { vel: s.vel, thr: s.thr, spin: this.jumped ? null : spin }, step);
+        if (!i) { const V = (this.film ||= { vel: new THREE.Vector3(), up: new THREE.Vector3(), fwd: new THREE.Vector3(), angVel: { x: 0, y: 0, z: 0 } }); V.pos = root.position; V.vel.set(...s.vel); V.up.set(0, 1, 0).applyQuaternion(root.quaternion); V.fwd.set(0, 0, 1).applyQuaternion(root.quaternion); V.wheels = A.rv.feet || []; }
+      } if (i < 5) heard.push({ id: `rp${A.id}`, spec: A.spec, pos: root.position, rpm: s.rpm, thr: s.thr });
     }
     // (who came after, or was somewhere else then, isn't in it)
     for (const rv of [...g.remotes.values(), ...(g.rideViews?.values() || []), ...(g.highways?.views.values() || [])]) if (!seen.has(rv.model.root)) rv.model.root.visible = false;

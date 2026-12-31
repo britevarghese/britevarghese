@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { findBulbs } from './Lamps.js';
 import { openBays } from './Bays.js';
+import { roundedSlowly, splits } from './Round.js';
 import { TRUCKS } from '../physics/trucks.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -69,7 +70,8 @@ export function loadTruckAsset(id, base = '/assets/trucks/') {
     loading.set(id, fetch(base + id + '.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
       // (its progress counted against the size it unpacks to, which the server sends as X-File-Size)
       .then((layout) => new GLTFLoader().loadAsync(base + (layout.glb || id + '.glb'), (e) => { if (e.total) progress.set(id, Math.min(1, e.loaded / e.total)); }).then((gltf) => [gltf, layout]))
-      .then(([gltf, layout]) => {
+      .then(async ([gltf, layout]) => {
+      await roundOff(gltf);
       const asset = build(id, gltf, layout);
       loaded.set(id, asset); sweep();
       return asset;
@@ -77,6 +79,14 @@ export function loadTruckAsset(id, base = '/assets/trucks/') {
       .finally(() => progress.delete(id)));
   }
   return loading.get(id);
+}
+
+/** A model of few triangles made rounder (render/Round.js), a bit at a time, the page going on meanwhile. */
+async function roundOff(gltf) {
+  const meshes = []; let n = 0; gltf.scene.traverse((o) => { if (o.isMesh) { meshes.push(o); n += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3; } });
+  const k = splits(n); if (!k) return; gltf.scene.updateMatrixWorld(true); let G = meshes.map((o) => floats(o.geometry));
+  for (let i = 0; i < k; i++) G = await roundedSlowly(meshes.map((o, m) => ({ g: G[m], M: o.matrixWorld })), () => new Promise((r) => setTimeout(r)));
+  meshes.forEach((o, m) => { o.geometry = G[m]; });
 }
 
 /** A geometry with every attribute as plain floats (a quantized model's 16- and 8-bit ones, read as they're meant). */
