@@ -222,7 +222,7 @@ export class RendererManager {
     if (this.post) this.post.render(dt, this.fx);
     else this.renderer.render(scene, camera);
     // (what the cars reflect, for the next frame; after the main view, which has just made the shadow maps it reads)
-    this.probe?.tick(scene);
+    this.probe?.tick(scene); this.mirror?.(dt);
   }
 
   info() {

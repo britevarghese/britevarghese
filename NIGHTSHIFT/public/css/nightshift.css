@@ -322,6 +322,10 @@ html:not(.talking) #app:has(.story-ui.cine) .spoken { bottom: 4.5vh; } html.talk
 .story-obj.flash { animation: objflash 0.9s ease-out; }
 @keyframes objflash { 0% { transform: translateX(-50%) scale(1.12); } 100% { transform: translateX(-50%) scale(1); } }
 .story-meter { position: absolute; right: 1.2rem; top: 9rem; width: 190px; font-size: 0.72rem; letter-spacing: 0.15em; color: #fff; text-shadow: 0 1px 3px #000; }
+.boat-speed { position: absolute; right: 1.6rem; bottom: 1.4rem; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,0.7); text-align: right; line-height: 0.95; }
+.boat-speed b { font-size: 3.1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.boat-speed i { font-style: normal; font-size: 0.85rem; margin-left: 0.35rem; opacity: 0.8; }
+.boat-speed.hidden { display: none; }
 .story-meter .bar { height: 7px; background: rgba(255,255,255,0.15); margin-top: 0.3rem; }
 .story-meter .bar i { display: block; height: 100%; background: #ffc53d; transition: width 0.2s; }
 .story-meter .bar i.danger { background: #ff3d5a; }

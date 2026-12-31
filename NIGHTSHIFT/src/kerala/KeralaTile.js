@@ -16,7 +16,8 @@ import { opens } from '../world/Doorway.js';
 import { addShops, ONE, TWO } from './ShopSigns.js';
 import { placesOfTile, shopsOfTile, takeShop, lanesOfTile } from './RealPlaces.js';
 import { TileLanes, laneNear } from '../places/Lanes.js';
-import { valleys, valleyWater, valleyByRoads, valleyAt, valleyMesh } from './Valley.js';
+import { valleys, valleyWater, lowWater, valleyByRoads, valleyAt, valleyMesh } from './Valley.js';
+import { byLanding } from '../water/Stops.js';
 import { tankOf, tankFloor, tankStones } from '../places/Tank.js';
 import { TileLights } from '../places/Lights.js';
 import { TileSights } from '../places/Sights.js';
@@ -587,7 +588,7 @@ export class KeralaTile {
     yield 'tile:sink';
     this._sinkWater(this._edgeShared = opts.edgeSink);
     yield 'tile:rasters';
-    this._refine(opts.terrainN || 129); valleyWater(this, this._edgeShared);
+    this._refine(opts.terrainN || 129); valleyWater(this, this._edgeShared); lowWater(this, this._edgeShared, decodeLine, (e, n) => { const c = this.classAt(e, n); return c === C.water || c === C.sea; });
     yield* this._gradeRoads();
     if (this.rails.runs.length) { yield 'tile:rails+grade'; this.rails.grade(); }
     this.h0r = null;
@@ -654,8 +655,8 @@ export class KeralaTile {
     for (const [k, rr] of d.w || []) {
       if (this._due()) { fl(); yield 'raster:landuse+'; this._ys = performance.now(); }
       const R = rings(rr), code = k === 9 ? C.sea : C.water;
-      path(V, R); V.fillStyle = this._valley?.has(rr) ? '#85775a' : '#2a4e52';   // (a hill river's shore: sand and gravel)
-      V.fill('evenodd'); if (this._valley?.has(rr)) { V.strokeStyle = '#8b7a58'; V.lineWidth = Math.max(1.5, 7 * PX); V.stroke(); }
+      path(V, R); V.fillStyle = this._valley?.has(rr) ? '#85775a' : '#5f5c47';   // (a hill river's shore: sand and gravel)
+      V.fill('evenodd'); { const hill = this._valley?.has(rr); V.strokeStyle = hill ? '#8b7a58' : '#75694c'; V.lineWidth = Math.max(1.5, (hill ? 7 : 5) * PX); V.stroke(); }
       path(K, R); K.fillStyle = KC(code); K.fill('evenodd');
     }
     // rivers and canals drawn as lines
@@ -2410,7 +2411,7 @@ export class KeralaTile {
       all.forEach((p, i) => { pos[i * 3] = p.x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = p.y; });
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      g.setIndex(tris.flat());
+      g.setIndex(tris.flat()); if (k === 9) g.userData.sea = true;
       geos.push(faceUp(g));
     }
     if (this._vw) { const [P, I] = valleyMesh(this._vw), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(P), 3)); g.setIndex(I); geos.push(faceUp(g)); }
@@ -2424,7 +2425,7 @@ export class KeralaTile {
     if (!geos.length) return null;
     yield 'tile:water+merge';
     for (const g of geos) if (!g.attributes.normal) fastNormals(g);
-    const merged = mergeGeometries(geos.map((g) => { g.deleteAttribute('normal'); fastNormals(g); return g; }));
+    const merged = mergeGeometries(geos.map((g) => { g.deleteAttribute('normal'); fastNormals(g); const n = g.attributes.position.count; g.setAttribute('aSea', new THREE.BufferAttribute(new Uint8Array(n).fill(g.userData.sea ? 255 : 0), 1, true)); return g; }));   // (aSea: the sea's own colour, or a river's)
     if (!merged) return null;
     const m = new THREE.Mesh(merged, M.klWater || M.water);
     m.name = 'water';
@@ -3983,7 +3984,7 @@ export class KeralaTile {
       pre.push({ ring, area: Math.abs(a) / 2, ce: ce / (ring.length || 1), cn: cn / (ring.length || 1) });
     }
     const inside = (R, e, n) => { let c = false; for (let i = 0, j = R.length - 1; i < R.length; j = i++) { const [xi, yi] = R[i], [xj, yj] = R[j]; if ((yi > n) !== (yj > n) && e < ((xj - xi) * (n - yi)) / (yj - yi) + xi) c = !c; } return c; };
-    const BG = new Map(), hidden = new Uint8Array(N); for (let bi = 0; bi < N; bi++) if (ownBuilding(-(this.E0 + pre[bi].ce), this.N0 + pre[bi].cn) || this.gro?.at(-(this.E0 + pre[bi].ce), this.N0 + pre[bi].cn, -0.5)) hidden[bi] = 1;   // (an airport's terminal, hangars and tower: its own)
+    const BG = new Map(), hidden = new Uint8Array(N); for (let bi = 0; bi < N; bi++) if (ownBuilding(-(this.E0 + pre[bi].ce), this.N0 + pre[bi].cn) || this.gro?.at(-(this.E0 + pre[bi].ce), this.N0 + pre[bi].cn, -0.5) || (pre[bi].ring?.length > 2 && byLanding(pre[bi].ring.map(([e, n]) => [-(this.E0 + e), this.N0 + n]), -(this.E0 + pre[bi].ce), this.N0 + pre[bi].cn))) hidden[bi] = 1;   // (an airport's terminal, hangars and tower: its own)
     // (a house at a time in a plain function: the build's generator, which stops and starts again hundreds of times a
     // tile, seldom gets to run as the browser's fast code, and every sum in it is a new number on the heap)
     // how far a footprint has to go to stand clear of some pieces of road ([e, n, how deep it still is in one])

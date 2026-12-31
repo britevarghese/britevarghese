@@ -255,7 +255,7 @@ export class Pedestrians {
         if (!p || members.includes(p)) continue; if (live) this.life.arrived(p, live[i]);
         const a = (i / n) * Math.PI * 2 + R(), r = sp.kind === 'tea' ? 0.9 + R() * 0.4 : 0.5 + R() * 1.6;
         // (a bus queue along the road, not across it: spread on the world's axes, people stood in a north-south road)
-        const u = (R() - 0.5) * (sp.kind === 'train' ? 5 : 3), w = (R() - 0.5) * (sp.kind === 'train' ? 0.7 : 1.2);
+        const u = (R() - 0.5) * (sp.room ?? (sp.kind === 'train' ? 5 : 3)), w = (R() - 0.5) * (sp.room !== undefined ? Math.min(0.7, sp.room) : sp.kind === 'train' ? 0.7 : 1.2);
         let x = sp.kind === 'tea' ? cx + Math.cos(a) * r : cx + fz * u + fx * w, z = sp.kind === 'tea' ? cz + Math.sin(a) * r : cz - fx * u + fz * w;
         if (onRd) for (let k = 0; k < 14 && onRd(x, z, 0.2); k++) { x -= fx * 0.3; z -= fz * 0.3; }
         // (an arm's length from the others there: two at a bus stop could stand in each other)
@@ -305,9 +305,15 @@ export class Pedestrians {
   _platform(focus) {
     for (const sp of this.layout.standSpots?.(focus.x, focus.z, 110) || []) {
       if (sp.kind !== 'train' || !this.groups?.has(sp.key)) continue; let have = 0; for (const p of this.peds) if (p.stand?.spot === sp.key || p.board?.then?.spot === sp.key) have++; if (have >= this.trains.crowd(sp) || this.peds.length >= this.max + 24) continue;
+      if (sp.boat) { if (this._byRoad(sp, focus)) return; continue; }
       const S = sp.st.sides().find((e) => e.on.Y === sp.way)?.strip; if (!S) continue; const far = S.filter((p) => hyp((p.lo[0] + p.hi[0]) / 2 - focus.x, (p.lo[1] + p.hi[1]) / 2 - focus.z) > 48).sort((a, b) => Math.abs(a.s) - Math.abs(b.s))[0]; if (!far) continue; const T = this.life?.on ? this.life.stranger({}) : null, p = { t: 0, per: 1, dir: 1, speed: 0, ...this._somebody(T ? this.life.look(T.p) : null) }; p.speed = walkSpeed(p.who); p.x = (far.lo[0] + far.hi[0]) / 2; p.z = (far.lo[1] + far.hi[1]) / 2; p.gy = far.y; p.yaw = 0;
       const u = (this.R() - 0.5) * 5, x = sp.x + Math.cos(sp.yaw) * u, z = sp.z - Math.sin(sp.yaw) * u; p.board = { x, z, then: { x, z, yaw: sp.yaw, talk: this.R() < 0.3, spot: sp.key, kind: 'train', way: sp.way } }; this.peds.push(p); if (T) this.life.arrived(p, T); return;
     }
+  }
+  // to a boat's landing: from the road, over its gangway, to where one waits
+  _byRoad(sp, focus) {
+    const from = (this.layout.pedNear?.(sp.st.x, sp.st.z, 110, 4) || []).filter((q) => hyp(q.x - focus.x, q.z - focus.z) > 22).sort((a, b) => hyp(a.x - sp.st.x, a.z - sp.st.z) - hyp(b.x - sp.st.x, b.z - sp.st.z))[0], way = this.trains.also.way(sp.st); if (!from) return false; const T = this.life?.on ? this.life.stranger({}) : null, p = { t: 0, per: 1, dir: 1, speed: 0, ...this._somebody(T ? this.life.look(T.p) : null) }; p.speed = walkSpeed(p.who); p.x = from.x; p.z = from.z; p.yaw = Math.atan2(way[0].x - from.x, way[0].z - from.z);
+    const u = (this.R() - 0.5) * Math.min(3, sp.room ?? 1.2), x = sp.x + Math.cos(sp.yaw) * u, z = sp.z - Math.sin(sp.yaw) * u; p.board = { path: [...way, { x, z }], then: { x, z, yaw: sp.yaw, talk: this.R() < 0.3, spot: sp.key, kind: 'train', way: sp.way } }; this.peds.push(p); if (T) this.life.arrived(p, T); return true;
   }
   walkSpeedOf(w) { return walkSpeed(w); }
   // across an apron, between the terminal and a plane: there, and in
@@ -463,7 +469,7 @@ export class Pedestrians {
       // the nearest first, back for the rest next frame: a town's dozen tea stalls and bus stops all at once, as it
       // came into range, was up to 90 ms)
       if (this.groups) for (const [k, g] of this.groups) if (hyp(g.x - focus.x, g.z - focus.z) > 200) this.groups.delete(k);
-      this._grpT = this._spawnGroups(focus) ? 0 : 1.5; if (this.buses?.ready) this._queue(focus); if (this.trains?.st.size) this._platform(focus);
+      this._grpT = this._spawnGroups(focus) ? 0 : 1.5; if (this.buses?.ready) this._queue(focus); if (this.trains?.any) this._platform(focus);
     }
     this.manners.update(dt);
     let nu = 0;

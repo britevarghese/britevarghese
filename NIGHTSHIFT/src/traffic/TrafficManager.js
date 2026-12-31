@@ -52,7 +52,7 @@ const BUS_COLORS = [0xd8b020, 0x2a6ab0, 0xe0e0e0], DUST = new THREE.Color(0x9c8a
 
 const tmp = {}, _ax = {}, EMPTY = [], byS = (a, b) => a.s - b.s;
 
-class TrafficCar {
+export class TrafficCar {
   constructor(id, type, color) {
     this.id = id; this.type = type;
     const sp = TYPE_SPECS[type];

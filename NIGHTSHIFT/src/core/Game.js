@@ -16,6 +16,7 @@ import { driveMargin, terrain } from '../world/Terrain.js';
 import { Materials } from '../renderer/Materials.js';
 import { Environment } from '../renderer/Environment.js';
 import { ReflectionProbe } from '../renderer/ReflectionProbe.js';
+import { WaterMirror } from '../renderer/WaterMirror.js';
 import { carEnv } from '../vehicles/CarMaterials.js';
 import { AirView } from '../renderer/AirView.js';
 import { Effects } from '../renderer/Effects.js';
@@ -56,6 +57,9 @@ import { OnFoot } from '../player/OnFoot.js';
 import { stillMatrices } from '../renderer/StillMatrices.js';
 import { Counter } from '../world/Counter.js';
 import { Loot } from '../world/Loot.js';
+import { Wakes } from '../renderer/Wake.js';
+import { Jetties } from '../water/Jetties.js';
+import { Ferries } from '../water/Ferries.js';
 import { Sit } from '../player/Sit.js';
 import { Buses } from '../traffic/Buses.js';
 import { Trains } from '../rail/Trains.js';
@@ -146,7 +150,7 @@ export class Game {
     carEnv.look = this.rm.look || null;
     this.env = new Environment(this.scene, r, preset, this.rm.look || null);
     this.rm.sun = this.env.sun; if (this.rm.backend === 'webgl2') { this.rm.kept = new StillShadows(this.rm.renderer, this.env.sun); this._keptOn(preset); }
-    this.rm.probe = new ReflectionProbe(this.rm, this.scene); this.rm.probe.setPreset(preset);
+    this.rm.probe = new ReflectionProbe(this.rm, this.scene); this.rm.probe.setPreset(preset); if (!this.rm.look) { this.waterMirror = new WaterMirror(this.rm, this.scene); this.waterMirror.setPreset(preset); }
     this.env.onThunder = (delay) => setTimeout(() => this.audio?.playEvent('thunder', { volume: 0.9 }), delay * 1000);
     if (KERALA) this.env.haze = 2.2; // humid tropical air
     if (KERALA) this.env.setSunPath(-1, -0.38);   // (the world's x runs west there: up over the hills, down into the sea)
@@ -197,7 +201,7 @@ export class Game {
     this.world.props.rebuild(this.world.chunks.nearKeys, preset.props);
     this.world.lights.rebuild(this.world.chunks.nearKeys, this.world.chunks.nearPos);
     progress(0.92, 'Starting systems...');
-    this.fx = new Effects(this.scene, preset, !this.rm.look);
+    this.fx = new Effects(this.scene, preset, !this.rm.look); this.wakes = this.rm.look ? null : new Wakes(this.scene, this.fx, 4);
     this.fx.setGround((x, z, y) => this.world.layout.groundHeight(x, z, y));
     // ~1 in 7 manholes vents steam (deterministic by position)
     this.fx.setSteamSources(this.world.planner.props.filter((q) => q.type === 'manhole' && ((Math.floor(q.x * 7.31 + q.z * 3.17) % 7) + 7) % 7 === 0));
@@ -208,7 +212,7 @@ export class Game {
     this.rivals = new StreetRivals(this);
     this.onFoot = new OnFoot(this);
     this.interiors = new Interiors(this);   // walk into buildings
-    this.buses = new Buses(this); this.buses.board = boardFor; this.trains = new Trains(this); this.flights = new Flights(this); this.loot = new Loot(this); this.sit = new Sit(this); this.counter = new Counter(this);       // and what one can have there
+    this.buses = new Buses(this); this.buses.board = boardFor; this.trains = new Trains(this); this.ferries = this.trains.also = new Ferries(this); this.flights = new Flights(this); this.loot = new Loot(this); this.sit = new Sit(this); this.counter = new Counter(this);       // and what one can have there
     const placeAt = this.world.kerala ? useKeralaStory(this.world.index?.places, KANNUR) : null;   // Kerala's story at real places
     this.story = new Story(this);
     this.story.placeAt = placeAt;
@@ -240,7 +244,7 @@ export class Game {
     this.net.connect().catch(() => {});
     this._wireEvents();
     this._wireAudioUnlock();
-    if (this.world.kerala) { this.world.trees?.loadModels(this.assets, this.rm.renderer, this.rm.look); this.boats = new KeralaBoats(this.world, this.scene, this.assets); this.boatRide = new BoatRide(this); document.documentElement.classList.add('has-phone'); this.klGarages = new KeralaGarages(this.world, this.scene); this.klPolice = new KeralaPolice(this); this.safehouses = this.klGarages.list; this.empire.blips = () => []; }
+    if (this.world.kerala) { this.world.trees?.loadModels(this.assets, this.rm.renderer, this.rm.look); this.boats = new KeralaBoats(this.world, this.scene, this.assets); this.boatRide = new BoatRide(this); this.jetties = new Jetties(this); this.world.jetties = this.jetties; document.documentElement.classList.add('has-phone'); this.klGarages = new KeralaGarages(this.world, this.scene); this.klPolice = new KeralaPolice(this); this.safehouses = this.klGarages.list; this.empire.blips = () => []; }
     await this.rm.setupPost(this.scene, this.camera);
     this.camCtl.snap(this.player);
     progress(1, 'Ready');
@@ -292,7 +296,7 @@ export class Game {
 
   // ------------------------------------------------------------------ player
   spawnPlayer(at) {
-    this.boatRide?.clear(); this.sit?.clear();
+    this.boatRide?.clear(); this.ferries?.clear(); this.jetties?.clear(); this.sit?.clear();
     if (this.onFoot) { this.onFoot.clearParked(); this.onFoot.active = false; this.onFoot.body.group.visible = false; document.getElementById('hud')?.classList.remove('onfoot'); }
     const id = this.save.data.currentCar;
     const car = CARS[id];
@@ -454,7 +458,7 @@ export class Game {
   applyPreset(p, silent = false) {
     this.preset = p;
     this.rm.applyPreset(p);
-    this.rm.probe?.setPreset(p); this._keptOn(p); if (!this._byPace) { this.rm.dynScale = 1; this.pace?.reset(); }
+    this.rm.probe?.setPreset(p); this.waterMirror?.setPreset(p); this._keptOn(p); if (!this._byPace) { this.rm.dynScale = 1; this.pace?.reset(); }
     this.env.applyPreset(p);
     this.world.setPreset(p); this.wild?.setPreset(p);
     this.traffic.preset = p;
@@ -481,7 +485,7 @@ export class Game {
     M.takes ||= (p, L) => this.voice.secs([[L.text, L.small ? L.text : null, L.small || L.text]], { sex: p.who.sex, age: p.who.age });
     M.talk.lang ||= () => this.minds?.lang; M.talk.aloud ||= () => this.voice.on;
     // (not where something else is already asking for the same key)
-    const p = driving && on && !of.seq && !this.buses?.door && !this.buses?.riding && !this.trains?.door && !this.trains?.riding && !this.flights?.door && !this.flights?.riding && !this.story.cs && !this.talk?.open_ && !/class="key">E</.test(this.hud.prompt.classList.contains('hidden') ? '' : this.hud.prompt.innerHTML) ? M.someone() : null;
+    const p = driving && on && !of.seq && !this.buses?.door && !this.buses?.riding && !this.trains?.door && !this.trains?.riding && !this.ferries?.door && !this.ferries?.riding && !this.flights?.door && !this.flights?.riding && !this.story.cs && !this.talk?.open_ && !/class="key">E</.test(this.hud.prompt.classList.contains('hidden') ? '' : this.hud.prompt.innerHTML) ? M.someone() : null;
     this.hud.setTalk(p && !this.loot?.trial && !(this.loot?.alarm && this.interiors?.active) ? `${M.asks(p)}${p.said > 1 || p.who.met ? ` · <b>${fullName(p.who)}</b>` : ''}` : null);
     if (p && this.world.kerala && this.minds && input.consume('event')) M.meet(p, this.talk);
     else if (p && input.consume('event')) { M.speak(p); if (of.human && !of.human.busy && s.speed < 0.3) of.human.gesture(p.said > 1 ? null : 'wave', 1.2); of.human?.lookAt(p.x, M._headY(p), p.z); this._lookT = 4; this._lookP = p; }
@@ -760,7 +764,7 @@ export class Game {
   }
   toMainMenu() {
     this.jobs?.stop(null);
-    this.boatRide?.clear(); this.sit?.clear();
+    this.boatRide?.clear(); this.ferries?.clear(); this.jetties?.clear(); this.sit?.clear();
     this.races.abort();
     this.story.abort();
     this.rivals.clear();
@@ -1174,7 +1178,7 @@ export class Game {
       // races may override controls during countdown
       this.races.update(dt);
       this.klGarages?.update(this.camera.position, !!this.story?.active?.script);
-      this.boats?.update(dt, this.camera.position);
+      this.boats?.update(dt, this.camera.position, this.wakes); this.jetties?.update(dt, this.focusState);
       this.klPolice?.update(dt, this.player.state); this.klPolice?.sync(dt, this.camera.position);
       this.story.update(dt, input, driving);
       if (!this.world.kerala) this.empire.update(dt, input, driving); // Port Halvern's properties (Kerala has its own businesses)
@@ -1198,6 +1202,7 @@ export class Game {
       const pin = this.story?.cinema?.active ? (this._noInput ||= { controls: { throttle: 0, brake: 0, steer: 0, lookX: 0, lookY: 0, nitro: false, aim: false, use: false }, consume: () => false, wasPressed: () => false }) : input;
       if (this.onFoot.active && driving) { this.onFoot.update(dt, pin); this.boatRide?.update(dt, pin); }
       else if (this.onFoot.inter.st) this.onFoot.inter.update(dt, pin); // at the wheel (or finishing getting in)
+      if (this.wakes) { this.wakes.setMost(this.preset.particles < 0.4 ? 1 : this.preset.particles < 0.7 ? 3 : 4); this.wakes.update(dt, this.camera.position); }
       this.onFoot.updateParked(dt, this.camera.position, this.env.state);
       if (!this.onFoot.onBus || this.interiors.pending) this.interiors.update(dt, this.env.state);
       this.env.indoors = !!this.interiors.active;
@@ -1209,7 +1214,7 @@ export class Game {
       if (!this.onFoot.active && this.world.kerala && player.state.speed < 9) { const s = player.state, k = s.vx * fwd.x + s.vz * fwd.z < -0.2 ? -1 : 1, l = (player.p.length || 4.2) / 2 + 1.1; if (this.world.pushGate?.(s.x + fwd.x * l * k, s.z + fwd.z * l * k, dt, [fwd.x, fwd.z])) this.audio?.playEvent('doorOpen', { intensity: 0.8, position: { x: s.x + fwd.x * l * k, y: s.y + 1, z: s.z + fwd.z * l * k } }); }
       this.traffic.camera = this.camera; this.traffic.afoot = this.onFoot.active; this.traffic.parkedCars = this.onFoot.parked;   // (cars with nobody in them)
       const fs = this.focusState;
-      if (this.world.kerala) { this.traffic.buses = this.peds.buses = this.buses; this.buses.update(dt, fs); this.traffic.trains = this.peds.trains = this.world.trains = this.trains; this.trains.update(dt, fs, this.camera); this.flights.update(dt, fs, this.camera); }
+      if (this.world.kerala) { this.traffic.buses = this.peds.buses = this.buses; this.buses.update(dt, fs); this.traffic.trains = this.peds.trains = this.world.trains = this.trains; this.trains.update(dt, fs, this.camera); this.world.ferries = this.ferries; this.ferries.update(dt, fs, this.camera, this.wakes); this.flights.update(dt, fs, this.camera); }
       this.traffic.update(dt, fs, this.onFoot.active ? { x: Math.sin(fs.yaw), z: Math.cos(fs.yaw) } : fwd, dynamic, player);
       // (all those with a body of their own that aren't you: police, fire engine, ambulance, racers, the story's cars. None goes through another)
       this._apart(dynamic, player);
@@ -1265,7 +1270,7 @@ export class Game {
         if (Math.hypot(this.gps.x - fs.x, this.gps.z - fs.z) < 25) { this.gps = null; if (!this.jobs?.active && !this.story.active) this.ui.toast('Destination reached'); }   // (a mission says itself when one's there: 'Destination reached' stood there for minutes, and it still wanted something)
         else if ((this.gps.t += dt) > 1) { this.gps.t = 0; if (!this._along(fs) && (this.gps.lost = (this.gps.lost || 0) + 1) > 2) this.setGPS(this.gps.x, this.gps.z); }
       }
-      if (driving) { if (!this.world.kerala) this.empire.late(); this.story.late(); this.biz?.late(); this.streetEvents?.late(); if (this.world.kerala) { this.flights.you(this.input); if (!this.flights.riding) { this.trains.you(this.input); if (!this.trains.riding) this.buses.you(this.input); } else this.trains.html = this.buses.html = null; } this.loot.update(dt, this.input); if (!this.loot.html) this.counter.update(this.input); else this.counter.html = null; this.counter.late(); this.loot.late(); this.sit.update(dt, this.input); this.sit.late(); if (this.world.kerala && (this.flights.html || this.trains.html || this.buses.html)) this.hud.setPrompt(this.flights.html || this.trains.html || this.buses.html); }
+      if (driving) { if (!this.world.kerala) this.empire.late(); this.story.late(); this.biz?.late(); this.streetEvents?.late(); if (this.world.kerala) { this.flights.you(this.input); this.ferries.html = null; if (!this.flights.riding) { this.trains.you(this.input); if (!this.trains.riding) { this.ferries.you(this.input); if (!this.ferries.riding) this.buses.you(this.input); else this.buses.html = null; } } else this.trains.html = this.buses.html = null; } this.loot.update(dt, this.input); if (!this.loot.html) this.counter.update(this.input); else this.counter.html = null; this.counter.late(); this.loot.late(); this.sit.update(dt, this.input); this.sit.late(); { const h = this.world.kerala && (this.flights.html || this.trains.html || this.ferries.html || this.buses.html); if (h) this.hud.setPrompt(h); } }
       { const on = !!this.player.renderer.signalOn; if (on !== this._sigOn) { this._sigOn = on; if (driving && !this.onFoot?.active) this.audio.playEvent('uiHover', { intensity: 0.5 }); } }
       this._people(dt, driving, input);
       if (driving) this.replay.record(dt);
@@ -1403,7 +1408,7 @@ export class Game {
     { const f = this.focusState, H = (this._probeHide ||= []); H.length = 0; H.push(pr?.group, this.onFoot?.body?.group, this.world.grassField?.mesh, this.env.rainGroup);
       if (this.onFoot?.active) H[0] = null;
       this.rm.probe.around ||= (on) => this.world.trees?.forProbe?.(on);
-      this.rm.probe.off = !!this.env.indoors; this.rm.probe.place(f.x, f.y ?? 0, f.z, H); }
+      this.rm.probe.off = !!this.env.indoors; if (this.waterMirror) { const Mi = this.waterMirror; Mi.off = !!this.env.indoors; Mi.around ||= (on) => this.world.trees?.forProbe?.(on); this.rm.mirror ||= (d) => { if (this.world.kerala && this.state.mode === 'drive' && this.rm.shadowsReady()) Mi.tick(this.world, this.boats, this.camera, this.world.M?.klWater?.userData?.u, d || 0.016); }; } this.rm.probe.place(f.x, f.y ?? 0, f.z, H); }
     if (this._noDraw) { this._hudDt = (this._hudDt || 0) + dt; return; }
     { const t = performance.now(); if (this._frT) this._simMs = lerp(this._simMs ?? 20, Math.min(200, t - this._frT), 0.05); }
     if (this.world.kerala) { this.world.trees?.sort?.(VIEW); this.world.nearProps?.sort?.(VIEW); }

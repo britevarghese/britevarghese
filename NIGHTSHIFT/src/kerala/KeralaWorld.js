@@ -20,6 +20,7 @@ import { keralaRoadMaterial, addSurfaceGrain, lateriteMaterial, vergeMaterial, w
 import { makesWay } from '../offroad/Hole.js';
 import { KeralaLaneGraph } from './KeralaLanes.js';
 import { loadBuses } from '../traffic/Buses.js';
+import { loadFerries } from '../water/Stops.js';
 import { loadPlaces } from './RealPlaces.js';
 import { loadRails, railMaterials } from '../rail/Rails.js';
 import { loadAirports, fieldY, inField } from '../air/Field.js';
@@ -59,9 +60,9 @@ export const START = { x: 59600, z: 212274, name: 'Peravoor' }, KANNUR = { x: 98
 const WAVES = [[0.8, 0.6, 0.35, 1.2, 0.08], [-0.5, 0.86, 0.62, 1.7, 0.04], [0.2, -0.98, 1.3, 2.6, 0.018], [-0.9, -0.3, 2.7, 3.9, 0.008]]; // dir x, z; k; speed; height
 // the ripples on them: a picture of them laid twice, crossing (metres to its side, its drift m/s; the second a quarter turn
 // round), and once very wide for where the wind has roughened the water, and to bend the waves' long crests
-const RIP = [[6.1, 0.42, 0.2], [13.7, -0.3, 0.5], [97, 0.8, 0.3]];
+const RIP = [[6.1, 0.42, 0.2], [13.7, -0.3, 0.5], [97, 0.8, 0.3], [2.3, 0.5, -0.22], [0.83, -0.27, 0.3]];   // (the last two: the small ones, drawn near by only)
 function waterMaterial() {
-  const u = { uHorS: { value: new THREE.Color(0x9fb4c0) }, uHorA: { value: new THREE.Color(0x9fb4c0) }, uTop: { value: new THREE.Color(0x4f7fb0) }, uSun: { value: new THREE.Vector2(1, 0) }, uOrigin: { value: new THREE.Vector2() }, uPh: { value: WAVES.map(() => 0) }, uRip: { value: waterNormal() }, uR0: { value: new THREE.Vector2() }, uR1: { value: new THREE.Vector2() }, uR2: { value: new THREE.Vector2() } };
+  const u = { uHorS: { value: new THREE.Color(0x9fb4c0) }, uHorA: { value: new THREE.Color(0x9fb4c0) }, uTop: { value: new THREE.Color(0x4f7fb0) }, uSun: { value: new THREE.Vector2(1, 0) }, uOrigin: { value: new THREE.Vector2() }, uPh: { value: WAVES.map(() => 0) }, uRip: { value: waterNormal() }, uR0: { value: new THREE.Vector2() }, uR1: { value: new THREE.Vector2() }, uR2: { value: new THREE.Vector2() }, uR3: { value: new THREE.Vector2() }, uR4: { value: new THREE.Vector2() }, uMir: { value: null }, uMirK: { value: 0 }, uMirY: { value: 0 }, uMirM: { value: new THREE.Matrix4() }, uMirO: { value: new THREE.Matrix4() } };   // (uMir: what's on the banks, renderer/WaterMirror.js; uMirO: its matrix, from uOrigin)
   const m = new THREE.MeshStandardMaterial({ name: 'klWater', color: 0x1b4a52, roughness: 0.14, metalness: 0, transparent: true, opacity: 0.93 });
   // (it says of itself that it mirrors, in the alpha it leaves: AirPass; the least of what's there and its own 0.92 to 0.985)
   Object.assign(m, { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquationAlpha: THREE.MinEquation, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor });
@@ -76,30 +77,33 @@ function waterMaterial() {
     vec2 wG(vec2 p, float fw) { vec2 g = vec2(0.0); for (int i = 0; i < ${n}; i++) g += (1.0 - smoothstep(0.5, 2.4, fw * WV[i].z)) * WA[i] * WV[i].z * cos(dot(WV[i].xy, p) * WV[i].z + uPh[i]) * WV[i].xy; return g; }`;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
-    sh.vertexShader = 'varying vec2 vLP; varying float vUp;\n' + GLSL + '\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      { vec2 lp = (modelMatrix * vec4(transformed, 1.0)).xz - uOrigin; vUp = smoothstep(4.0, 16.0, (modelMatrix * vec4(transformed, 1.0)).y); transformed.y += wH(lp) * 0.6; vLP = lp; }`);   // (vUp: up from the coast - a river of the hills is green and brown, not the sea's colour)
-    sh.fragmentShader = 'uniform vec3 uHorS, uHorA, uTop;\nuniform vec2 uSun, uR0, uR1, uR2;\nuniform sampler2D uRip;\nvarying vec2 vLP; varying float vUp;\n' + GLSL + '\n' + sh.fragmentShader
+    sh.vertexShader = 'attribute float aSea; varying vec2 vLP; varying float vUp, vWY;\n' + GLSL + '\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      { vec2 lp = (modelMatrix * vec4(transformed, 1.0)).xz - uOrigin; vUp = max(smoothstep(4.0, 16.0, (modelMatrix * vec4(transformed, 1.0)).y), 0.86 * (1.0 - aSea)); vWY = (modelMatrix * vec4(transformed, 1.0)).y; transformed.y += wH(lp) * 0.6; vLP = lp; }`);   // (vUp: a river of the hills is green and brown, not the sea's colour, and so are the backwaters)
+    sh.fragmentShader = 'uniform vec3 uHorS, uHorA, uTop;\nuniform vec2 uSun, uR0, uR1, uR2, uR3, uR4;\nuniform sampler2D uRip, uMir; uniform float uMirK, uMirY; uniform mat4 uMirO;\nvarying vec2 vLP; varying float vUp, vWY;\n' + GLSL + '\n' + sh.fragmentShader
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         vec2 wB = texture2D(uRip, vLP / 97.0 + uR2).xy - 0.5, wA = texture2D(uRip, vLP / 6.1 + uR0).xy - 0.5, wC = texture2D(uRip, vec2(vLP.y, -vLP.x) / 13.7 + uR1).xy - 0.5;
-        vec2 wS = wG(vLP + wB * 14.0, length(fwidth(vLP))) * 1.5 + (wA + vec2(-wC.y, wC.x)) * (0.16 + 0.5 * smoothstep(-0.12, 0.2, wB.x)); vec3 wN = normalize(vec3(-wS.x, 1.0, -wS.y)); normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz);`)
+        float wf = length(fwidth(vLP)); vec2 wD = (texture2D(uRip, vLP / 2.3 + uR3).xy - 0.5) * (1.0 - smoothstep(0.012, 0.07, wf)) + (texture2D(uRip, vec2(vLP.y, -vLP.x) / 0.83 + uR4).yx - 0.5) * 0.8 * (1.0 - smoothstep(0.004, 0.026, wf));
+        vec2 wS = wG(vLP + wB * 14.0, wf) * 1.5 + wD * (0.22 + 0.4 * smoothstep(-0.12, 0.2, wB.x)) + (wA + vec2(-wC.y, wC.x)) * (0.16 + 0.5 * smoothstep(-0.12, 0.2, wB.x)); vec3 wN = normalize(vec3(-wS.x, 1.0, -wS.y)); normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz);`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         diffuseColor.rgb = mix(mix(diffuseColor.rgb, vec3(0.034, 0.05, 0.024), vUp), mix(vec3(0.16, 0.42, 0.40), vec3(0.058, 0.08, 0.042), vUp), clamp(wH(vLP) * 5.0 + 0.3, 0.0, 1.0) * 0.45);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         { vec3 wV = normalize((vec4(normalize(vViewPosition), 0.0) * viewMatrix).xyz), wR = reflect(-wV, wN); float wF = 0.02 + 0.85 * pow(1.0 - clamp(dot(wN, wV), 0.09, 1.0), 5.0), wE = abs(wR.y) + 0.06;
           vec3 wK = mix(mix(uHorA, uHorS, smoothstep(-0.6, 0.55, dot(wR.xz / max(length(wR.xz), 1e-3), uSun))), uTop, pow(smoothstep(0.0, 0.5, wE), 0.8));
+          float mK = uMirK * (1.0 - smoothstep(0.2, 0.6, abs(vWY - uMirY))); if (mK > 0.01) { vec4 q = uMirO * vec4(vLP.x, uMirY, vLP.y, 1.0); vec2 mu = q.xy / max(q.w, 1e-4), fd = normalize(vec2(viewMatrix[0][2], viewMatrix[2][2]) + 1e-5), sl = vec2(dot(wN.xz, vec2(-fd.y, fd.x)), dot(wN.xz, fd)); float dz = length(vViewPosition); mu += vec2(sl.x * 0.045, abs(sl.y) * 0.1 + sl.y * 0.05) * smoothstep(0.0, 14.0, dz); vec2 ed = smoothstep(vec2(0.0), vec2(0.03), mu) * smoothstep(vec2(0.0), vec2(0.03), 1.0 - mu); vec4 mr = textureLod(uMir, clamp(mu, 0.002, 0.998), 0.6 + 1.6 * smoothstep(2.0, 60.0, dz)); mK *= ed.x * ed.y * step(0.0, q.w); wK = wK * (1.0 - mr.a * mK) + mr.rgb * mK; }
           diffuseColor.rgb *= 1.0 - wF; diffuseColor.a = mix(diffuseColor.a, 1.0, wF); totalEmissiveRadiance += wK * wF; }`)
-      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragColor.a = clamp(gl_FragColor.a, 0.925, 0.985);')
+      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragColor.a = uMirK > 0.5 && abs(vWY - uMirY) < 0.4 ? 1.0 : clamp(gl_FragColor.a, 0.925, 0.985);   // (with the banks in it already, AirPass has nothing to look for)')
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
         #ifdef RE_IndirectSpecular
           radiance = vec3(0.0);
         #endif`);
   };
-  m.customProgramCacheKey = () => 'klWaterLive6';
+  m.customProgramCacheKey = () => 'klWaterLive8';
   return m;
 }
 // the waves at time t about origin (x, z): each train's phase there (mod 2 pi, in doubles)
+const _mo = new THREE.Matrix4();
 function waterPhases(U, x, z, t) {
-  U.uOrigin.value.set(x, z);
+  U.uOrigin.value.set(x, z); if (U.uMirO) U.uMirO.value.copy(U.uMirM.value).multiply(_mo.makeTranslation(x, 0, z));
   RIP.forEach(([L, vx, vz], i) => { const a = (i === 1 ? z : x) + vx * t, b = (i === 1 ? -x : z) + vz * t; U[`uR${i}`].value.set((a / L) % 1, (b / L) % 1); });
   WAVES.forEach((w, i) => { U.uPh.value[i] = ((w[0] * x + w[1] * z) * w[2] + w[3] * t) % (Math.PI * 2); });
 }
@@ -180,7 +184,7 @@ export class KeralaWorld {
 
   async loadIndex() {
     if (this.index) return this.index;
-    const [r] = await Promise.all([fetch(BASE + 'index.json'), loadBuses(BASE), loadRails(BASE), loadAirports(BASE), loadGrounds(BASE + 'grounds.json'), loadGhats(BASE + 'ghats.json'), loadPlaces(BASE + 'places.json')]); await loadParks(BASE + 'parks.json', addGrounds); this.index = await r.json();   // (and the bus stops, before the first lanes are laid: they go on them)
+    const [r] = await Promise.all([fetch(BASE + 'index.json'), loadBuses(BASE), loadRails(BASE), loadAirports(BASE), loadGrounds(BASE + 'grounds.json'), loadGhats(BASE + 'ghats.json'), loadFerries(BASE), loadPlaces(BASE + 'places.json')]); await loadParks(BASE + 'parks.json', addGrounds); this.index = await r.json();   // (and the bus stops, before the first lanes are laid: they go on them)
     this.tileSet = new Map(this.index.tiles.map((t) => [`${t[0]},${t[1]}`, t]));
     return this.index;
   }
@@ -660,7 +664,7 @@ export class KeralaWorld {
     }
     if (t?.gro?.all.length) { const f = t.gro.floorAt(x, z); if (f > h && f - h < 1.75 && !t.onRoad(e, n, 0.3, -1, 9)) h = f; }   // (a court or a pitch: level, whatever the land does)
     { const f = fieldY(x, z); if (f > h && f - h < 0.22) h = f; }   // (an airport's tarmac and grass)
-    if (this.trains?.st.size) { const f = this.trains.floorAt(x, z, y); if (f > h) h = f; }   // (a station's platforms, its bridge)
+    if (this.trains?.any) { const f = this.trains.floorAt(x, z, y); if (f > h) h = f; }   // (a station's platforms, its bridge)
     this._lastH = h;
     return t._bg ? h + t.bumpAt(x, z) : h;
   }
@@ -686,8 +690,11 @@ export class KeralaWorld {
     if (t.sig?.all.length) h = Math.max(h, t.sig.floorAt(x, z, y));
     if (t.prk?.fl.length) h = Math.max(h, t.prk.floorAt(x, z, y));
     if (t.wor?.fl.length) h = Math.max(h, t.wor.floorAt(x, z, y));   // (a church's floor, a temple's court, their steps)
+    if (this.jetties?.on.size) h = Math.max(h, this.jetties.floorAt(x, z, y)); if (this.ferries?.st.size) h = Math.max(h, this.ferries.floorAt(x, z, y));   // (a gangway lies close over the bank)
     return t._porch ? Math.max(h, porchY(t, e, n, y)) : h;
   }
+  // how high the waves stand at (x, z) just now, over or under the water's level: as waterMaterial() draws them
+  waveAt(x, z) { const t = this.state?.time || 0; let h = 0; for (const w of WAVES) h += w[4] * Math.sin((w[0] * x + w[1] * z) * w[2] + w[3] * t); return h * 0.6; }
 
   // where a tyre at (x, z) stands, a car at height y: the road, or the kerb, footpath, drain cover or median one sees on it (wheels
   // went into every one of them to the rim). out.paved: whether it's one of those
@@ -773,6 +780,9 @@ export class KeralaWorld {
     const c = t.classAt(-x - t.E0, z - t.N0);
     return c === C.water || c === C.sea;
   }
+
+  // water one can float in, under a bridge or by a quay too (the map's picture has the road there, the quay): the bed lies under its level
+  floats(x, z) { if (this.inWater(x, z)) return true; const t = this.tileAt(x, z); if (!t?.ready) return false; const e = -x - t.E0, n = z - t.N0; return t.canalBedAt(e, n) > -1e8 || t.heightAt(e, n) < t.waterTop(e, n) - 0.3; }
 
   // nearest road point (for spawning on a road): { x, z, yaw, name }
   roadSpot(x, z, maxCls = 6) {
@@ -967,7 +977,7 @@ export class KeralaWorld {
       if (t.sta?.all.length) for (const s of t.sta.all) if (s.spots && hyp(s.x - x, s.z - z) < r + 30) for (const [a, b, f, way] of s.spots) { const [px, pz] = s.w(a, b); if (hyp(px - x, pz - z) < r) out.push({ kind: 'bus', x: px, z: pz, yaw: way ?? Math.atan2(s.fx * f, s.fz * f), name: s.name.length > 1 ? s.name.split('|').filter(Boolean).pop().replace(/^(?!.*(stand|station|depot|terminal)).*$/i, '$& Bus Stand') : 'Bus Stand', stand: true, key: `s${Math.round(px)},${Math.round(pz)}` }); }   // (the bus stand's walk)
       if (t.stopsSet) for (const b of t.busStops || []) if (hyp(b.x - x, b.z - z) < r) out.push({ kind: 'bus', x: b.x, z: b.z, yaw: b.yaw, name: b.name, id: b.id, key: `b${Math.round(b.x)},${Math.round(b.z)}` });
     }
-    if (this.trains?.st.size) out.push(...this.trains.spots(x, z, r));
+    if (this.trains?.any) out.push(...this.trains.spots(x, z, r));
     return out;
   }
 
