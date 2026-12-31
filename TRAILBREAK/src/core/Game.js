@@ -59,6 +59,9 @@ import { setHurry, idle } from './Idle.js';
 import { warmTextures } from '../render/Textures.js';
 import { PerfMeter, FrameReport } from '../ui/PerfMeter.js';
 import { eyeFor, shadeAhead } from '../render/Eye.js';
+import { SkidMarks, blackOf } from '../render/SkidMarks.js';
+import { BOX } from '../render/Smoke.js';
+import { CAR } from '../render/CarMirror.js';
 import { LevelSwitch, LEVELS, atLeast, verdict, coarseStep, levelName, roomForMax } from '../game/Quality.js';
 import { TrackMap } from '../render/TrackMap.js';
 import { Rain } from '../render/Rain.js';
@@ -2051,6 +2054,7 @@ export class Game {
       const slip = s.thr > 0.6 && Math.abs(speed) < 3 && surf.sink ? 4 : 0;
       const w = { contact: true, surf, slipSpeed: slip, omega: (speed + slip * (speed < -0.3 ? -1 : 1)) / R, water: Math.max(0, wl - (hub.y - R)) };
       this.effects.wheel(`r${rv.id}-${i}`, w, dt, speed, hub.x, hub.y, hub.z, fwd.x, fwd.z, R);
+      this.skid(`r${rv.id}-${i}`, w, hub, fwd.x, fwd.z, R, rv.spec.tyre.width);
       this.tracks?.wheel(`r${rv.id}-${i}`, hub.x, hub.z, fwd.x, fwd.z, rv.spec.tyre.width, surf, slip);
     }
     const p = root.position, b = rv.spec.hull[0], cgZ = rv.spec.cgZ || 0;
@@ -2323,7 +2327,8 @@ export class Game {
     // effects from our tyres
     const speed = v.speed;
     const R = v.spec.tyre.radius;
-    for (const w of v.wheels) this.effects.wheel(`me-${w.index}`, w, dt, speed, w.hub.x, w.hub.y, w.hub.z, w.headX, w.headZ, R);
+    this.effects.treadWidth = v.spec.tyre.width;
+    for (const w of v.wheels) { this.effects.wheel(`me-${w.index}`, w, dt, speed, w.hub.x, w.hub.y, w.hub.z, w.headX, w.headZ, R); this.skid(`me-${w.index}`, w, w.hub, w.headX, w.headZ, R, v.spec.tyre.width); }
     this.effects.mud('me', dt, v, this.world);                       // (and the body ploughing through deep mud)
     // and the tracks they leave in the ground (render/TrackMap.js)
     if (!this.tracks) {
@@ -2366,6 +2371,7 @@ export class Game {
     // (the particles have only the hemisphere light, not the sky's environment map, which gives the ground most of its
     // sky light: the hemisphere's full share, not what is left of it beside the map, or a clod flew off as black)
     this.effects.setLight(Rn.sky.sunDir, Rn.sun.color, Rn.sun.intensity, Rn.hemi.color, Rn.hemi.groundColor, Rn.hemi.intensity / (Rn.envOn ? 0.45 : 1));
+    this.tyreSmoke(dt); this.tellRoad(); this.focusOn();
     this.effects.update(dt, this.world, Rn.camera);
     if (W.attached) {
       const a = this.fairleadWorld(new THREE.Vector3());
@@ -2499,6 +2505,43 @@ export class Game {
     if (!this.roadFilm) return;
     if (kept && F.count === 1) this.roadFilm.clear();
     this.roadFilm.tick(dt, () => (this.highways.traffic?.cars || []).filter(near).slice(0, 16).map((c) => ({ id: c.id ?? c, model: c, pos: c.pos, quat: c.quat, brake: c.brake > 0.1 })));
+  }
+
+  /** The black a tyre leaves on tarmac (render/SkidMarks.js); hub: its middle, (hx, hz) the way it heads, r and width: its size. */
+  skid(key, w, hub, hx, hz, r, width) {
+    const on = w.contact && w.surf?.id === SURFACE.ROAD && !((w.water || 0) > 0.03); if (!on && !this.skids) return;
+    (this.skids ||= new SkidMarks(this.scene, this.quality())).wheel(key, hub.x, hub.y - r, hub.z, hx, hz, width, on ? blackOf(w.slipSpeed || 0, this.wetK) : 0);
+  }
+
+  /** Where the camera is focused (m): on our car, seen from outside; 0: nowhere in particular (from the seat, the bonnet and the like, in photo mode, which has a lens of its own, or not wanted). */
+  focusOn(m = this.cam.mode) {
+    const P = this.renderer.post; if (!P) return; const own = m === 'cab' || m === 'hood' || m === 'mirror' || m === 'wheel' || m === 'bumper';
+    P.focusOn = this.settings.focus === false || own || this.cam.vista || this.photo?.on ? 0 : Math.max(1.5, this.renderer.camera.position.distanceTo(this.model.root.position) - 0.5);
+  }
+
+  /** The road under our car, for what it mirrors (render/CarMirror.js). */
+  tellRoad() {
+    const v = this.vehicle, U = CAR.uRoad.value, R = v.spec.tyre.radius; let g = 0, n = 0; for (const w of v.wheels) if (w.contact) { g += w.hub.y - R; n++; } if (!n) { U.w = 0; return; }
+    const y = Math.max(v.up.y, 0.5), a = -v.up.x / y, b = -v.up.z / y; U.set(a, b, g / n - a * v.pos.x - b * v.pos.z, v.up.y > 0.6 ? 1 : 0);
+  }
+
+  /** Our car's shape as two corners in its model's frame: from the road under it to its roof (its hull's sides and ends; what hangs off its model, ropes and lamps' aims, left out). */
+  outline() {
+    const s = this.spec, m = this.model, at = `${this.truckId} ${s.raise || 0} ${s.tyre.radius}`; if (this._outline?.at === at) return this._outline.box;
+    const b = s.hull[0], cz = s.cgZ || 0, up = (s.raise || 0) - s.cgHeight, box = [new THREE.Vector3(b.c[0] - b.h[0], -s.cgHeight, b.c[2] - b.h[2] - cz), new THREE.Vector3(b.c[0] + b.h[0], (m.layout?.roofY ?? 1.5) + up, b.c[2] + b.h[2] - cz)]; this._outline = { at, box }; return box;
+  }
+
+  /** What the tyres smoked this step, into the air that flows round our car (render/Smoke.js, 'ultra' and up); the puffs keep out of its box. */
+  tyreSmoke(dt) {
+    const E = this.effects, T = E.smoking.splice(0), S = this.renderer.post?.smoke, U = E.uniforms, v = this.vehicle; if (!S || (this.noRender && !this.smokeAlways)) { U.uBox.value.w = 0; return; }
+    for (const t of T) if (Math.hypot(t.x - v.pos.x, t.z - v.pos.z) < 5.5) S.tyre(t.key, t, t.go, t.k, t.wide);
+    if (S.on || S.tyres.length) {
+      const root = this.model.root, C = (this._smokeCar ||= { wheels: [] }), R = v.spec.tyre.radius; root.updateMatrixWorld(true); let g = 0, n = 0; for (const w of v.wheels) if (w.contact) { g += w.hub.y - R; n++; }
+      C.pos = v.pos; C.vel = v.vel; C.up = v.up; C.turn = v.angVel; C.matrix = root.matrixWorld; C.ground = n ? g / n : this.world.height(v.pos.x, v.pos.z); C.box = this.outline();
+      C.wheels = v.wheels.slice(0, 4).map((w) => ({ x: w.hub.x, y: w.hub.y, z: w.hub.z, r: R, ax: w.headZ, ay: 0, az: -w.headX, w: w.omega }));
+      S.step(dt, C, E.wind, { dir: U.uSunDir.value, sun: U.uSunCol.value, sky: U.uSky.value, ground: U.uGround.value, noise: this.renderer.sky.uniforms.uNoise.value, shade: { map: U.uSunMap.value, on: U.uSunOn.value > 0.5, mat: U.uSunMat.value } });
+    }
+    if (S.on && S.at) U.uBox.value.set(S.at[0] + BOX[0] / 2, S.at[1] + BOX[2] / 2, BOX[0] / 2, 1); else U.uBox.value.w = 0;
   }
 
   /** How much of the sky the trees shut out over (x, z): 0 to 1. */
@@ -2792,7 +2835,7 @@ export class Game {
     this.terrain.split = q === 'max' ? 3.4 : q === 'ultra' ? 2.5 : q === 'high' ? 2.1 : q === 'medium' ? 1.8 : 1.5;
     this.terrain.setQuality(q);
     this.grass.setQuality(q); this.wildlife?.setQuality(q);
-    this.tea?.setQuality(q);
+    this.tea?.setQuality(q); this.skids?.setQuality(q);
   }
 
   updateRemoteRopes() {

@@ -599,6 +599,7 @@ function wireMenus(game, net) {
   game.onWeather = (w) => { $('opt-weather').value = w; };
   $('opt-weather').onchange = () => { s.weather = $('opt-weather').value; game.setWeather(s.weather); save(); };
   $('opt-shadows').checked = s.shadows;
+  $('opt-focus').checked = s.focus !== false; $('opt-focus').onchange = () => { s.focus = $('opt-focus').checked; save(); };
   $('opt-shadows').onchange = () => { s.shadows = $('opt-shadows').checked; game.applySettings(); save(); };
   $('opt-sound').checked = s.sound;
   $('opt-sound').onchange = () => { s.sound = $('opt-sound').checked; game.audio.setEnabled(s.sound); save(); };

@@ -177,10 +177,13 @@ vec3 pc = vec3(0.0); float pa = 0.0, pr = 0.0, gRoadH = 0.0;   // (gRoadH: how i
     LAY(vec3(0.006), hair * 0.6, 0.95);
   }
   if (f0 > 0.0) {
-    chip = rn(w * 88.0) * 0.65 + rn(w * 171.0) * 0.35; float light = rh(floor(w * 88.0));
-    LAY(mix(vec3(0.012), mix(vec3(0.1, 0.098, 0.094), vec3(0.27, 0.255, 0.23), light * light), smoothstep(0.42, 0.72, chip)), f0 * 0.5 * paved, 0.9);
+    // (each a stone of its own shape and shade, set in the black between them: a soft noise, as it was, read as worms in the tar)
+    vec2 c = w * 82.0, ci = floor(c), cf = c - ci; float d1 = 9.0, d2 = 9.0; vec2 who = vec2(0.0);
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 o = vec2(float(i), float(j)), q = ci + o; float h = rh(q); vec2 r = o + vec2(h, fract(h * 57.31)) - cf; float d = dot(r, r); if (d < d1) { d2 = d1; d1 = d; who = q; } else if (d < d2) d2 = d; }
+    float light = rh(who + 3.7), gap = sqrt(d2) - sqrt(d1); chip = smoothstep(0.03, 0.34, gap) * (0.55 + 0.45 * rh(who + 9.1)) * (0.82 + 0.18 * rn(w * 310.0));
+    LAY(mix(vec3(0.009), mix(vec3(0.045, 0.045, 0.047), vec3(0.25, 0.24, 0.225), light * light * light) * (0.85 + 0.3 * rn(w * 190.0)), chip), f0 * 0.72 * paved, mix(0.95, 0.78, chip));
   }
-  gRoadH = (chip * 0.0022 * f0 - hair * 0.004) * paved;
+  gRoadH = (chip * 0.0026 * f0 - hair * 0.004) * paved;
   if (lanes > 0.5) {
     // each lane's wheel paths, polished darker and smoother by the tyres, and an oil-dripped strip down its middle
     float lw = 2.0 * W / lanes;

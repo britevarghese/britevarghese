@@ -124,7 +124,7 @@ const KEYS = [
 ];
 
 /** A tileable noise picture (value noise over a few octaves), for the clouds. */
-function noiseTexture(size = 256) {
+export function noiseTexture(size = 256) {
   const data = new Uint8Array(size * size * 4);
   const lattice = (n, seed) => {
     const g = new Float32Array(n * n);

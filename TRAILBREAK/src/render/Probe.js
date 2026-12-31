@@ -4,6 +4,7 @@
 // It is the environment of the truck's own materials only: what other trucks share (and the garage's preview, which
 // draws with its own renderer) keeps the sky's.
 import * as THREE from 'three';
+import { CAR, mirrorsWell } from './CarMirror.js';
 
 export class Probe {
   constructor(size = 128) {
@@ -47,6 +48,7 @@ export class Probe {
       this.meshes.push(o);
       o.material = Array.isArray(o.material) ? o.material.map(give) : give(o.material);
     });
+    for (const m of this.mats) mirrorsWell(m);
     // (the map goes on once a first turn is drawn: until then the sky's)
     if (this.turns > 0) this.give();
   }
@@ -60,7 +62,7 @@ export class Probe {
     if (this.cam.coordinateSystem !== gl.coordinateSystem) { this.cam.coordinateSystem = gl.coordinateSystem; this.cam.updateCoordinateSystem(); }
     s.getWorldPosition(this.cam.position);
     this.cam.position.y += 0.9;
-    this.cam.updateMatrixWorld(true);
+    this.cam.updateMatrixWorld(true); CAR.uProbeAt.value.copy(this.cam.position);
     // (all of the truck as it is now: another driver in it, or the trim put in for the driver's seat, was drawn into the paint's picture)
     const shown = this.shown, was = this.meshes; was.length = 0; shown.length = 0;
     s.traverse((o) => { if (o.isMesh || o.isSprite || o.isLine) { was.push(o); shown.push(o.visible); o.visible = false; } });

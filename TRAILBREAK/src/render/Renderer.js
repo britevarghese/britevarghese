@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { Sky, LIGHT_DIR } from './Sky.js';
 import { WEATHER_UNIFORMS } from './Weather.js';
+import { CAR } from './CarMirror.js';
 import { Post, SATURATION } from './Post.js';
 import { Probe } from './Probe.js';
 import { dropPicture } from './Reflect.js';
@@ -348,7 +349,7 @@ export class Renderer {
     this.postOn = drawnWith(q, { post: !!this.post }).post;
     if (this.sky.uniforms.uFine.value !== +(q !== 'low')) { this.sky.uniforms.uFine.value = +(q !== 'low'); this.sky.envDirty = true; }
     if (this.postOn) this.post.setQuality(q);
-    this.probeOn = !!this.post && atLeast(q, 'high');
+    this.probeOn = !!this.post && atLeast(q, 'high'); CAR.uRays.value = this.probeOn && atLeast(q, 'ultra') ? 1 : 0;
     WEATHER_UNIFORMS.uFine.value = q === 'max' ? 1 : 0;
     if (!this.probeOn) this.probe?.detach();
     this.resize();
@@ -384,6 +385,8 @@ export class Renderer {
     // was, all that had been compiled for the loading screen was thrown away and compiled over again in that picture, one
     // at a time, the game standing still for it)
     this.skyLight();
+    // (and our car's paint and glass with what they mirror by, for the same reason)
+    if (obj === this.scene && this.probeOn && q === this.quality && this.subject?.root) this.readyProbe();
     if (onReady) await this.settled();                    // (the card done with that before it is handed the rest)
     const gl = this.renderer, before = new Set(gl.info.programs);
     const { post } = drawnWith(q, { post: !!this.post });
@@ -492,6 +495,12 @@ export class Renderer {
     this.onSun?.(focus, SUN_WAY.set(d.x, Math.max(0.15, d.y), d.z));
   }
 
+  /** The picture our car mirrors, made for this level, and given to this car. */
+  readyProbe() {
+    const sharp = PROBE[this.quality] || 128; if (this.probe && this.probe.size !== sharp) { this.probe.dispose(); this.probe = null; }
+    this.probe ||= new Probe(sharp); if (this.probe.model !== this.subject) this.probe.attach(this.subject, this.scene.environmentIntensity);
+  }
+
   /** How wide the eye is open without post-processing, 'low' (render/Eye.js; with it, it measures its own picture). */
   wide() { return this.postOn ? 1 : this.eye || 1; }
 
@@ -520,10 +529,7 @@ export class Renderer {
     if (this.lensOn && this.lens && !this.frozen) this.lens.draw(this.renderer, this.dayOn ||= new THREE.Color());
     // a face of the world round the player's truck, for its reflections (after the frame: its shadows are drawn)
     if (this.probeOn && this.subject) {
-      const sharp = PROBE[this.quality] || 128;
-      if (this.probe && this.probe.size !== sharp) { this.probe.dispose(); this.probe = null; }
-      this.probe ||= new Probe(sharp);
-      if (this.probe.model !== this.subject) this.probe.attach(this.subject, this.scene.environmentIntensity);
+      this.readyProbe();
       // (probeAround(on): the game's leaving out of its picture what is too small to tell in it, Game)
       this.probeAround?.(true);
       this.probe.update(this.renderer, this.scene);

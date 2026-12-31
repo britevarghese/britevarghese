@@ -24,6 +24,8 @@ import { DEPTH_GLSL, depthTerms } from './Depth.js';
 import { keepPicture, dropPicture, MIRROR_STEPS } from './Reflect.js';
 import { BEAMS, BEAMS_ON, beamUniforms, lightAir } from './Beams.js';
 import { RAYS, SPREAD, COMPOSE, tellBounce } from './Bounce.js';
+import { Smoke, SMOKE_ON } from './Smoke.js';
+import { FOCUS, focusUniforms, spreadOf } from './Focus.js';
 
 const TRI = new THREE.BufferGeometry();                // (one triangle over the whole screen)
 TRI.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
@@ -271,6 +273,7 @@ float occlusion() {
   return s / w;
 }
 ${BEAMS_ON}
+${SMOKE_ON}
 void main() {
   vec3 c = texture2D(tColor, vUv).rgb;
   float gain = uExposure * clamp(exp((uKey - texture2D(tAdapt, vec2(0.5)).r) * uAdapt), 0.75, 1.6);
@@ -280,6 +283,7 @@ void main() {
     c *= mix(1.0, occlusion(), uAO * (1.0 - 0.5 * smoothstep(0.12, 0.7, bright)));
   }
   c = max(c, vec3(0.0));   // (no light is less than none)
+  if (uSmoke > 0.0) c = throughSmoke(c, depthAt(texture2D(tDepth, vUv).r, uDepth));
   if (uAir > 0.0) c += airLight(depthAt(texture2D(tDepth, vUv).r, uDepth));
   c += texture2D(tBloom, vUv).rgb * uBloom;
   c = max(c * gain, 0.0);
@@ -348,7 +352,7 @@ export class Post {
     this.aoBlur = quad(AO_BLUR, { tSrc: { value: null }, uStep: { value: new THREE.Vector2() } });
     this.adapt = quad(ADAPT, { tSrc: { value: null }, tPrev: { value: null }, uK: { value: 1 }, uJit: { value: new THREE.Vector2(0.5, 0.5) } });
     this.grade = quad(GRADE, {
-      tAir: { value: this.airRT.texture }, uAir: { value: 0 },
+      tAir: { value: this.airRT.texture }, uAir: { value: 0 }, tSmoke: { value: null }, uSmoke: { value: 0 },
       tAO: { value: this.aoRT[0].texture }, tDepth: { value: this.depth }, tAdapt: { value: null }, uAO: { value: 1 }, uAOTexel: { value: new THREE.Vector2(1, 1) },
       uDepth: { value: new THREE.Vector3(1, 0, 0) }, uKey: { value: -2.2 }, uAdapt: { value: 0.45 },
       tColor: { value: null }, tBloom: { value: this.mips[0].texture }, uBloom: { value: 0.08 }, uExposure: { value: 1 },
@@ -356,6 +360,8 @@ export class Post {
       uHighs: { value: new THREE.Vector3(1.015, 1.0, 0.98) }, uVignette: { value: 0.26 }, uTime: { value: 0 },
     });
     // the light that comes back off things and the smallest shadows, for 'max' (render/Bounce.js): its targets are made when it is first wanted; bounce: what there is to light it (Renderer)
+    // the lens that films the car from outside (render/Focus.js); focusOn: where it is focused (m), or 0: not (Game says)
+    this.focusOn = 0; this.focusAt = 0; this.focusRT = null; this.focus = quad(FOCUS, focusUniforms(this.depth), { TAPS: 18 });
     this.bounce = null; this.raysRT = null; this.litRT = null; const v2 = () => ({ value: new THREE.Vector2() }), v3 = (...a) => ({ value: new THREE.Vector3(...a) });
     this.rays = quad(RAYS, { tDepth: { value: this.depth }, tColor: { value: null }, uDepth: v3(1, 0, 0), uInvP: v2(), uTexel: v2() }, { SLICES: 2, TAPS: 9 });
     this.spread = quad(SPREAD, { tSrc: { value: null }, tDepth: { value: this.depth }, uDepth: v3(1, 0, 0), uStep: v2() });
@@ -374,6 +380,11 @@ export class Post {
   setQuality(q) {
     this.quality = q;
     this.sampling();
+    // (tyre smoke as air that flows: 'ultra' and up)
+    if (this.smoke?.quality !== q) { this.smoke?.dispose(); const N = this.smokeNext; this.smokeNext = null; if (N && N.quality !== q) N.dispose(); this.smoke = !atLeast(q, 'ultra') ? null : N?.quality === q ? N : new Smoke(this.gl, q); }
+    if (!atLeast(q, 'ultra') && this.focusRT) { this.focusRT.dispose(); this.focusRT = null; }
+    // (the shutter: a sixtieth of a second, as a film camera's; shorter below, where the blur has fewer steps)
+    this.shutter = atLeast(q, 'ultra') ? 1 / 60 : 1 / 90;
     if (q !== 'max' && this.litRT) { for (const t of [...this.raysRT, this.litRT]) t.dispose(); this.raysRT = this.litRT = null; }
     this.setBlur(q);
   }
@@ -407,7 +418,7 @@ export class Post {
     this.blurRT.setSize(w, h);
     this.maskRT.setSize(w, h);
     for (const t of [...this.aoRT, this.airRT, ...(this.raysRT || [])]) t.setSize(Math.max(1, w >> 1), Math.max(1, h >> 1));
-    this.litRT?.setSize(w, h);
+    this.litRT?.setSize(w, h); this.focusRT?.setSize(w, h);
     let mw = w, mh = h;
     for (const m of this.mips) { mw = Math.max(1, mw >> 1); mh = Math.max(1, mh >> 1); m.setSize(mw, mh); }
   }
@@ -487,6 +498,7 @@ export class Post {
     if (back) src = this.shine(camera); else this.occlude(camera);
     this.grade.material.uniforms.uAO.value = back ? 0 : 1;
     this.lightAir(camera, dt);
+    { const G = this.grade.material.uniforms, t = this.smoke?.draw(camera, this.depth, this.size) || null; G.uSmoke.value = t ? 1 : 0; G.tSmoke.value = t; }
     this.meter(dt);
     u.tColor.value = src;
     if (moving) {
@@ -495,6 +507,7 @@ export class Post {
       gl.render(this.blur, ORTHO);
       src = this.blurRT.texture;
     }
+    src = this.throughLens(src, camera, dt);
     // bloom: down the chain, then back up it
     const D = this.down.material.uniforms;
     let from = src, fw = this.size.x, fh = this.size.y;
@@ -519,6 +532,15 @@ export class Post {
     gl.shadowMap.autoUpdate = shadowAuto;
     gl.autoClear = autoClear;
     gl.info.autoReset = true;
+  }
+
+  /** The picture (src) as the lens has it: what is off its focus blurred (render/Focus.js, 'ultra' and up). The focus follows the car as a focus puller does, over a third of a second. */
+  throughLens(src, camera, dt) {
+    if (!(this.focusOn > 0) || !atLeast(this.quality, 'ultra')) { this.focusAt = 0; return src; }
+    this.focusAt = this.focusAt > 0 && !this.wasCut ? this.focusAt + (this.focusOn - this.focusAt) * (1 - Math.exp(-Math.min(dt || 0, 0.1) * 9)) : this.focusOn;
+    const gl = this.gl, U = this.focus.material.uniforms; this.focusRT ||= new THREE.WebGLRenderTarget(this.size.x, this.size.y, { type: THREE.HalfFloatType, depthBuffer: false });
+    U.tColor.value = src; depthTerms(gl, camera, U.uDepth.value); U.uSpread.value = spreadOf(camera.fov, this.focusAt).k; U.uFocus.value = this.focusAt; U.uAspect.value = this.size.x / this.size.y; U.uTexel.value.set(1 / this.size.x, 1 / this.size.y);
+    gl.setRenderTarget(this.focusRT); gl.render(this.focus, ORTHO); return this.focusRT.texture;
   }
 
   /** The ambient occlusion of the picture just drawn, from its depth: worked out, then smoothed across and down. */
@@ -577,7 +599,7 @@ export class Post {
   warm(scene, camera, subject, q = this.quality) {
     const gl = this.gl, was = gl.getRenderTarget();
     this.setBlur(q);                                       // (the level's own blur: back to the one drawn, below)
-    for (const [mesh, rt] of [[this.blur, this.blurRT], [this.down, this.mips[0]], [this.up, this.mips[0]], [this.grade, null], [this.ao, this.aoRT[0]], [this.aoBlur, this.aoRT[0]], [this.beams, this.airRT], [this.adapt, this.adaptRT[0]], ...(q === 'max' ? [[this.rays, this.aoRT[0]], [this.spread, this.aoRT[0]], [this.compose, this.blurRT]] : [])]) {
+    for (const [mesh, rt] of [[this.blur, this.blurRT], [this.down, this.mips[0]], [this.up, this.mips[0]], [this.grade, null], [this.ao, this.aoRT[0]], [this.aoBlur, this.aoRT[0]], [this.beams, this.airRT], [this.adapt, this.adaptRT[0]], ...(q === 'max' ? [[this.rays, this.aoRT[0]], [this.spread, this.aoRT[0]], [this.compose, this.blurRT]] : []), ...(atLeast(q, 'ultra') ? [[this.focus, this.blurRT]] : []), ...(atLeast(q, 'ultra') ? (this.smoke?.quality === q ? this.smoke : (this.smokeNext = this.smokeNext?.quality === q ? this.smokeNext : (this.smokeNext?.dispose(), new Smoke(gl, q)))).shaders : [])]) {
       gl.setRenderTarget(rt);
       gl.compile(mesh, ORTHO);
     }

@@ -13,7 +13,7 @@ import { HASH21 } from './ShaderHash.js';
 import { SURFACE } from '../physics/Surfaces.js';
 
 const MAX = 4000;
-export const KIND = { PUFF: 0, CHUNK: 1, DROP: 2, MIST: 3, RING: 4, FOAM: 5, SHARD: 6, FLAME: 8, GLOB: 9, SHEET: 10, SPLASH: 11, SAND: 12, GRAIN: 13, POWDER: 14 };
+export const KIND = { PUFF: 0, CHUNK: 1, DROP: 2, MIST: 3, RING: 4, FOAM: 5, SHARD: 6, FLAME: 8, GLOB: 9, SHEET: 10, SPLASH: 11, SAND: 12, GRAIN: 13, POWDER: 14, SMOKE: 0.25 };
 /** What a thing in the air is where it hits the camera's glass (render/Lens.js): mud that sticks, clean water, dry sand and dust, that only films it, or nothing at all (powder snow). */
 export const ON_GLASS = { MUD: 0, WATER: 1, DRY: 2, NONE: 3 };
 
@@ -41,6 +41,7 @@ varying vec3 vWorld;
 attribute float iAge;
 attribute float iFoot;
 varying float vAge;
+uniform vec4 uBox;       // where the smoke is worked out as air that flows (render/Smoke.js): its middle, half its side, whether it is (no puff of it there)
 varying float vHigh;     // how far over the ground, for what is soft: 0 on it, 1 where it is as thick as it is
 #include <common>
 #include <fog_pars_vertex>
@@ -71,6 +72,7 @@ void main() {
     vec2 q = vec2(c * corner.x - s * corner.y, s * corner.x + c * corner.y);
     wp = iPos + (camRight * q.x + camUp * q.y) * size;
   }
+  if (kind > 0.1 && kind < 0.4 && uBox.w > 0.5) { vec2 b = abs(wp.xz * 0.35 + iPos.xz * 0.65 - uBox.xy); vCol.a *= smoothstep(uBox.z - 1.5, uBox.z - 0.2, max(b.x, b.y)); }
   // (what comes within a stride of the camera is gone: it hits the glass, render/Lens.js, or passes by, a blur)
   vCol.a *= smoothstep(0.35, 1.1, distance(wp, cameraPosition));
   vWorld = wp;
@@ -158,7 +160,16 @@ void main() {
   vec3 sunV = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz);
   vec3 viewDir = normalize(vWorld - cameraPosition);
   float behind = max(0.0, dot(viewDir, uSunDir));
-  if (vKind > 0.5 && vKind < 1.5) {
+  if (vKind > 0.1 && vKind < 0.4) {
+    // a tyre's smoke: thick and white where it is made, rolling over itself, its edges frayed into wisps, thinner and greyer as it hangs there (vAge)
+    vec2 q = p + (vec2(vnoise(p * 1.5 + vSeed * 31.0 + vAge), vnoise(p * 1.5 + vSeed * 17.0 + 5.0 - vAge)) - 0.5) * 0.75;
+    float n1 = vnoise(q * 2.3 + vSeed * 9.0 - vAge * 1.1), n2 = vnoise(q * 5.1 + vSeed * 23.0 + vAge * 1.7), n3 = vnoise(p * 11.0 + vSeed * 51.0), rr = length(q);
+    float th = (1.0 - smoothstep(0.0, 1.0, rr)) * 1.3 + (n1 * 0.55 + n2 * 0.3 + n3 * 0.15 - 0.5) * 1.35 - 0.3 - 0.35 * vAge, m = smoothstep(-0.06, 1.3, th); m = m * (0.5 + 0.5 * m) * (1.0 - smoothstep(0.6, 1.0, r));
+    if (m < 0.008) discard;
+    vec3 n = normalize(vec3(q * 0.9 + (vec2(n1, n2) - 0.5) * 1.2, sqrt(max(0.1, 1.0 - min(1.0, rr * rr))))); float dif = 0.5 + 0.5 * dot(n, sunV), thin = 1.0 - smoothstep(0.05, 0.6, th);
+    col = col * (amb * mix(0.62, 1.0, dif) * 0.95 + sunC * (0.06 + 0.42 * dif * dif)) + sunC * pow(behind, 5.0) * (0.12 + 0.4 * thin);
+    a *= m * (1.0 - 0.45 * vAge);
+  } else if (vKind > 0.5 && vKind < 1.5) {
     // a lump: an uneven outline (no one lobe stands out: three lobes read as a clover leaf), rough at its edge,
     // shaded as a rounded clod lit from the sun and grainy, as earth is; wet (dark) mud glints
     float ang = atan(p.y, p.x);
@@ -346,7 +357,8 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const NO_SHADE = new THREE.DepthTexture(1, 1); NO_SHADE.compareFunction = THREE.LessEqualCompare; NO_SHADE.needsUpdate = true;
 const _hit = new THREE.Vector3(), _earth = [0, 0, 0];
 /** What is a cloud, by kind: thinned out where it touches the ground. */
-const SOFT = []; for (const k of [KIND.PUFF, KIND.MIST, KIND.SAND, KIND.POWDER]) SOFT[k] = 1;
+const SOFT = {}; for (const k of [KIND.PUFF, KIND.MIST, KIND.SAND, KIND.POWDER, KIND.SMOKE]) SOFT[k] = 1;
+const TYRE_SMOKE = [0.83, 0.84, 0.86];
 export class Effects {
   constructor(scene) {
     const g = new THREE.InstancedBufferGeometry();
@@ -384,7 +396,7 @@ export class Effects {
     this.uniforms = {
       uStretch: { value: 0.09 }, uCam: { value: new THREE.Vector3() },
       uSunDir: { value: new THREE.Vector3(0.3, 0.8, 0.2).normalize() },
-      uSunMap: { value: NO_SHADE }, uSunMat: { value: new THREE.Matrix4() }, uSunOn: { value: 0 },
+      uSunMap: { value: NO_SHADE }, uSunMat: { value: new THREE.Matrix4() }, uSunOn: { value: 0 }, uBox: { value: new THREE.Vector4() },
       uLampAt: { value: new THREE.Vector4() }, uLampDir: { value: new THREE.Vector3(0, 0, 1) },
       uSunCol: { value: new THREE.Color(1, 1, 1) },
       uSky: { value: new THREE.Color(0.75, 0.82, 0.92) },
@@ -408,6 +420,7 @@ export class Effects {
     this.dustiness = 1;            // how much dust the map's dry ground raises (a wet map's little)
     this.wet = 0;                  // how wet the ground is with rain (core/Game.js wetK): the spray off the tyres
     this.ground = null; this.earth = null; this.clock = 0;
+    this.smoking = [];             // the tyres that smoke this step ({ key, x, y, z, go, k, wide }: render/Smoke.js)
   }
 
   /**
@@ -456,7 +469,7 @@ export class Effects {
     this.col[i * 4] = color[0]; this.col[i * 4 + 1] = color[1]; this.col[i * 4 + 2] = color[2]; this.col[i * 4 + 3] = alpha;
     this.misc[i * 4] = size; this.misc[i * 4 + 1] = kind; this.misc[i * 4 + 2] = Math.random() * 6.283; this.misc[i * 4 + 3] = Math.random();
     this.life[i] = life; this.maxLife[i] = life; this.age[i] = 0; this.grow[i] = grow; this.drag[i] = drag; this.grav[i] = grav;
-    this.spin[i] = kind === KIND.CHUNK || kind === KIND.SHARD ? rnd(9) : kind === KIND.PUFF || kind === KIND.MIST ? rnd(0.6) : 0;
+    this.spin[i] = kind === KIND.CHUNK || kind === KIND.SHARD ? rnd(9) : kind === KIND.PUFF || kind === KIND.SMOKE || kind === KIND.MIST ? rnd(0.6) : 0;
     this.a0[i] = alpha; this.hug[i] = 0; this.foot[i] = SOFT[kind] ? this.footAt(x, y, z) : -1e6;
     this.what[i] = kind === KIND.GRAIN || kind === KIND.SAND || kind === KIND.CHUNK ? ON_GLASS.DRY : ON_GLASS.MUD;
     return i;
@@ -579,7 +592,7 @@ export class Effects {
   wheel(key, w, dt, speed, hubX, hubY, hubZ, headX, headZ, r = 0.4) {
     let st = this.acc.get(key);
     if (!st) { st = { clod: 0, grain: 0, dust: 0, tail: 0, sheet: 0, wet: 0, plough: 0, mist: 0, fling: 0, sink: 0, slap: 0 }; this.acc.set(key, st); }
-    if (!w.contact) { st.wet = 0; return; }
+    if (!w.contact) { st.wet = 0; if (st.heat) st.heat = Math.max(0, st.heat - dt * 0.6); return; }
     const s = w.surf?.id ?? SURFACE.GRASS;
     const own = this.colourOf(s, hubX, hubZ, st), col = LOOSE[s]?.wet ? wetMud(own) : own;
     const slip = w.slipSpeed || 0;
@@ -589,6 +602,7 @@ export class Effects {
     const fx = headX * speed, fz = headZ * speed;                       // the hub's own motion
     const water = w.water || 0, inWater = water > 0.05, sp = Math.abs(speed);
     const L = LOOSE[s];
+    if (s === SURFACE.ROAD || st.heat) this.tyreSmoke(key, st, w, dt, s === SURFACE.ROAD && !inWater, { slip, speed, tread, dir, hubX, hubY, hubZ, headX, headZ, r });
     // off the back of the tread as it lifts: clods (and from wet mud, drops) along its tangent, at its speed round
     // the hub on top of the truck's own. In water the tread throws water instead (below)
     if (L && water < 0.08) {
@@ -771,6 +785,22 @@ export class Effects {
       }
     }
     st.wet = water;
+  }
+
+  /**
+   * A tyre sliding or spinning on dry tarmac: its rubber heats (st.heat), and past a second or so of it smokes, the more the faster it slides. The smoke leaves the
+   * patch the way the tread throws it: back from under a wheel that spins, on ahead of one that is locked. Told to the air that flows (this.smoking: render/Smoke.js), and
+   * as puffs for where that is not (its box's outside, the graphics levels without it).
+   */
+  tyreSmoke(key, st, w, dt, on, { slip, speed, tread, dir, hubX, hubY, hubZ, headX, headZ, r }) {
+    const over = on ? Math.max(0, slip - 2.4) : 0, dry = Math.max(0, 1 - 2.4 * this.wet); st.heat = Math.min(1.3, Math.max(0, (st.heat || 0) + dt * (over * 0.24 * dry - 0.55 * (st.heat || 0) - 0.12)));
+    const hot = Math.min(1, Math.max(0, (st.heat - 0.14) / 0.5)), k = dry * Math.min(1, over / 11) ** 0.75 * hot * hot * (3 - 2 * hot); if (k < 0.02) { st.puff = 0; return; }
+    const back = speed - dir * tread, gx = headX * (speed * 0.16 + back * 0.3), gz = headZ * (speed * 0.16 + back * 0.3), wide = this.treadWidth || 0.24, x = hubX - headX * r * 0.22 * dir, z = hubZ - headZ * r * 0.22 * dir, y = hubY - r + 0.05;
+    this.smoking.push({ key, x, y, z, go: { x: gx, y: 0.5 + 0.03 * tread, z: gz }, k, wide }); st.puff = (st.puff || 0) + dt * (10 + 24 * k) * this.rich;
+    while (st.puff > 1) {
+      st.puff -= 1; const u = Math.random(), a = rnd(wide * 0.5);
+      this.spawn(x + headZ * a - headX * speed * dt * u, y + 0.08, z - headX * a - headZ * speed * dt * u, gx + rnd(0.7), 0.45 + Math.random() * 0.7, gz + rnd(0.7), 0.24 + 0.2 * Math.random(), 2.4 + 2.4 * Math.random() * k, TYRE_SMOKE, (0.2 + 0.34 * k) / Math.max(0.6, this.rich), 0.95 + 0.5 * Math.random(), 1.5, -0.12, KIND.SMOKE);
+    }
   }
 
   /**
@@ -1004,7 +1034,7 @@ export class Effects {
       const kind = M[i * 4 + 1];
       const k = Math.max(0, 1 - this.drag[i] * dt);
       // (dust and thrown sand are slowed to the wind, not to a stop)
-      const blown = kind === KIND.SAND ? (this.hug[i] ? 0 : 0.8) : kind === KIND.PUFF ? 1 : 0, wx = W.x * blown, wz = W.z * blown;
+      const blown = kind === KIND.SAND ? (this.hug[i] ? 0 : 0.8) : kind === KIND.PUFF || kind === KIND.SMOKE ? 1 : 0, wx = W.x * blown, wz = W.z * blown;
       Vv[i * 3] = wx + (Vv[i * 3] - wx) * k; Vv[i * 3 + 1] = Vv[i * 3 + 1] * k - this.grav[i] * dt; Vv[i * 3 + 2] = wz + (Vv[i * 3 + 2] - wz) * k;
       P[i * 3] += Vv[i * 3] * dt; P[i * 3 + 1] += Vv[i * 3 + 1] * dt; P[i * 3 + 2] += Vv[i * 3 + 2] * dt;
       M[i * 4] += this.grow[i] * dt;
