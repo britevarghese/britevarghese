@@ -18,7 +18,7 @@ import { bus } from '../core/EventBus.js';
 import { CAST } from './StoryData.js';
 import { CrewMember } from './Crew.js';
 import { Cinema, titleCard } from './Cinema.js';
-import { findBank, refindBank, dressBank, buildBank, setVault, vaultClear, setDoor, BankPeople } from '../world/Bank.js';
+import { findBank, refindBank, dressBank, buildBank, setVault, vaultClear, vaultStep, setDoor, BankPeople } from '../world/Bank.js';
 import { INDOOR } from '../world/Interiors.js';
 import { passengerProfile, interactionProfile } from '../vehicles/Interaction.js';
 import { wearMask, makeBag, makeOpenBag } from './HeistProps.js';
@@ -397,6 +397,9 @@ export class Heist {
         [P.manager, P.cashier].forEach((p, i) => { if (!p) return; const to = M.vaultAside[i]; p.down = false; p.from = null; if (to) P.walk(p, to, 'cower'); else { p.x += Math.sin(p.yaw + Math.PI) * 0.6; p.z += Math.cos(p.yaw + Math.PI) * 0.6; P._set(p, 'cower'); } });
       }
       this.asideT += dt; if (this.asideT < 2.6 && !this.open && [P.manager, P.cashier].some((p) => p && !vaultClear(this.layout, p.x, p.z))) return;
+      // (nobody's where it comes round to: whoever is steps back first, oneself too)
+      let wait = false; if ((this.open || 0) < 0.97) for (const q of [this.of.state, this.leena?.state, this.sajan?.state]) { const to = q && vaultStep(this.layout, q.x, q.z, 1.9 * dt); if (to) { q.x = to.x; q.z = to.z; wait = true; } }
+      if (wait && (this.waitT = (this.waitT || 0) + dt) < 3) return;
       this.open = Math.min(1, (this.open || 0) + dt / 2.6);
       setVault(this.layout, this.open);
       if (this.open >= 1) {

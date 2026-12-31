@@ -32,6 +32,9 @@ const SIDES = { 'x+': [1, 0], 'x-': [-1, 0], 'z+': [0, 1], 'z-': [0, -1] };   //
 export const toWorld = (c, lx, lz) => [c.cx + lx * c.cos + lz * c.sin, c.cz - lx * c.sin + lz * c.cos];
 const toLocal = (c, x, z) => [(x - c.cx) * c.cos - (z - c.cz) * c.sin, (x - c.cx) * c.sin + (z - c.cz) * c.cos];
 
+// the strongroom's door: how far it swings open, how far its hinges stand before the wall, and how far back of them the leaf sits
+const VAULT_SWING = 3.07, VAULT_OUT = 0.065, VAULT_SET = -0.115;
+
 // ------------------------------------------------------------------------------------------------ finding it
 // a building near `near`, 8-20 m along a wall that faces a carriageway, 7-20 m deep: a shop or an office block by
 // preference (the map calls most of a Kerala town's buildings houses: on a main road in town they are shops below)
@@ -392,7 +395,7 @@ export function buildBank(I, c, door, opts = {}) {
   for (let u = -U + Vw + 0.6; u < U - Cw - 0.5; u += 1.0) { if (narrow && deskU.some((d) => Math.abs(d - u) < 1.1)) continue; boxUW(u, wb - 0.3, 0, 0.92, 1.95, 0.5, '#7c8288', steelGeos); solidUW(u - 0.46, u + 0.46, wb - 0.55, wb - 0.05, 1.95); }
 
   // ---- the strongroom: 25 cm walls, the steel door in its frame, racks of cash inside
-  const vt = 0.25, vdu = -U + Vw * 0.5, vdW = 1.0;
+  const vt = 0.25, vdW = 1.0, vdu = -U + Math.max(Vw * 0.5, 1.62);   // (room on its left for the open door to lie flat against the wall: see VAULT_SWING)
   wallUW(-U, wb - vt / 2, -U + Vw, wb - vt / 2, vt, '#c8c4bc', [{ c: vdu, w: vdW + 0.1, y0: 0, y1: 2.05 }]);
   wallUW(-U + Vw + vt / 2, wb, -U + Vw + vt / 2, DEP, vt, '#c8c4bc');
   boxUW(vdu, wb - vt / 2, 2.05, vdW + 0.3, 0.12, vt + 0.04, '#5a6068', steelGeos);
@@ -417,7 +420,7 @@ export function buildBank(I, c, door, opts = {}) {
   rackAt(-U + 0.3, vIn - 0.2, Math.PI / 2, Math.min(1.6, DEP - wb - 0.6));
   rackAt(-U + Vw * 0.55, DEP - 0.3, 0, Math.min(1.4, Vw - 0.9));
   solidUW(-U, -U + 0.55, wb + 0.2, DEP - 0.2, 1.9); solidUW(-U + 0.6, -U + Vw - 0.2, DEP - 0.55, DEP, 1.9);
-  boxUW(-U + Vw - 0.55, wb + 0.75, 0, 0.6, 0.75, 0.9, '#7c8288', steelGeos); solidUW(-U + Vw - 0.85, -U + Vw - 0.25, wb + 0.3, wb + 1.2, 0.75);
+  if (-U + Vw - 0.85 > vdu + 0.45) { boxUW(-U + Vw - 0.55, wb + 0.75, 0, 0.6, 0.75, 0.9, '#7c8288', steelGeos); solidUW(-U + Vw - 0.85, -U + Vw - 0.25, wb + 0.3, wb + 1.2, 0.75); }   /* (not in the doorway) */
   // the door: a 12 cm steel slab with a wheel and bolts, hinged on its left (opened by the story)
   const vdoorG = [];
   {
@@ -428,6 +431,9 @@ export function buildBank(I, c, door, opts = {}) {
     const hub = new THREE.CylinderGeometry(0.06, 0.06, 0.08, 12); hub.rotateX(Math.PI / 2); hub.translate(vdW * 0.62, 1.1, 0.1); add(hub, '#c8ccd0');
     for (let k = 0; k < 3; k++) { const sp = new THREE.BoxGeometry(0.4, 0.025, 0.025); sp.rotateZ(k * Math.PI / 3); sp.translate(vdW * 0.62, 1.1, 0.13); add(sp, '#c8ccd0'); }
     for (let k = 0; k < 2; k++) { const kh = new THREE.BoxGeometry(0.05, 0.08, 0.02); kh.translate(vdW * 0.3 + k * 0.12, 1.25, 0.07); add(kh, '#2a2a2a'); }
+    // (set back from its hinges, which stand before the wall: shut it's in the doorway, open it lies along the wall)
+    for (const g of vdoorG) g.translate(0, 0, VAULT_SET);
+    for (const y of [0.3, 1.0, 1.7]) { const h = new THREE.CylinderGeometry(0.022, 0.022, 0.16, 10); h.translate(0, y, 0); add(h, '#8a9098'); const st = new THREE.BoxGeometry(0.16, 0.05, 0.02); st.translate(0.09, y, VAULT_SET + 0.07); add(st, '#8a9098'); }
   }
   // the vault door's own collider, taken out when it opens
   const [vdx, vdz] = L(vdu, wb - vt / 2), vdp = toWorld(c, vdx, vdz);
@@ -436,8 +442,8 @@ export function buildBank(I, c, door, opts = {}) {
   // (and standing open it's in the way as well: people went through the steel, and somebody's arm came out of it)
   // (on its way round too: whoever stands behind it is pushed along)
   // (its outer part: by the hinge it's the doorway's own edge, and one caught on that going in)
-  const vaultOpenCol = { hx: vdW * 0.36, hz: 0.07, h: B.floor + 2.0, kind: 'interior' }, vHinge = (() => { const [hx, hz] = L(vdu - vdW / 2, wb - vt / 2 - 0.02); return { x: hx, z: hz, at: toWorld(c, hx, hz) }; })();
-  const swing = (k) => { const th = rotUW + Math.PI - k * VAULT_SWING, p = toWorld(c, vHinge.x + Math.cos(th) * vdW * 0.64, vHinge.z - Math.sin(th) * vdW * 0.64), a = c.angle + th; return Object.assign(vaultOpenCol, { cx: p[0], cz: p[1], cos: Math.cos(a), sin: Math.sin(a), angle: a }); };
+  const vaultOpenCol = { hx: vdW * 0.4, hz: 0.07, h: B.floor + 2.0, kind: 'interior' }, vHinge = (() => { const [hx, hz] = L(vdu - vdW / 2, wb - vt - VAULT_OUT); return { x: hx, z: hz, at: toWorld(c, hx, hz) }; })();
+  const swing = (k) => { const th = rotUW + Math.PI - k * VAULT_SWING, p = toWorld(c, vHinge.x + Math.cos(th) * vdW * 0.6 + Math.sin(th) * VAULT_SET, vHinge.z - Math.sin(th) * vdW * 0.6 + Math.cos(th) * VAULT_SET), a = c.angle + th; return Object.assign(vaultOpenCol, { cx: p[0], cz: p[1], cos: Math.cos(a), sin: Math.sin(a), angle: a }); };
   swing(1);
 
   // ---- the manager's cabin: a solid base to 1 m, glass above, the door; his desk, his chair, two visitor chairs
@@ -487,8 +493,7 @@ export function buildBank(I, c, door, opts = {}) {
   // the strongroom door on its hinge
   const vaultPivot = new THREE.Group();
   {
-    const [hx, hz] = L(vdu - vdW / 2, wb - vt / 2 - 0.02);
-    vaultPivot.position.set(hx, 0, hz);
+    vaultPivot.position.set(vHinge.x, 0, vHinge.z);
     vaultPivot.rotation.y = rotUW + Math.PI;     // its +z out of the strongroom, into the staff floor
     const norm = vdoorG.map((q) => { const o = q.index ? q.toNonIndexed() : q; for (const k of Object.keys(o.attributes)) if (!['position', 'color', 'light', 'uv', 'kind'].includes(k)) o.deleteAttribute(k); return o; });
     // (built in the hinge's frame: x along the door, z its thickness; un-rotate what boxUW-style building would do)
@@ -545,7 +550,7 @@ export function buildBank(I, c, door, opts = {}) {
     // (can one still walk from the counter's gap to the strongroom with them there? A grid of steps of 12 cm)
     const w0 = wc + cDepth + 0.05, W = Math.ceil((wb - vt - w0) / 0.12), N = Math.ceil(U * 2 / 0.12), open = new Uint8Array(W * N); for (let b = 0; b < W; b++) for (let a = 0; a < N; a++) { const m = M(-U + (a + 0.5) * 0.12, w0 + (b + 0.5) * 0.12); open[b * N + a] = free(m, 0.27) ? 1 : 0; }
     const cell = (u, w) => Math.min(W - 1, Math.max(0, Math.floor((w - w0) / 0.12))) * N + Math.min(N - 1, Math.max(0, Math.floor((u + U) / 0.12))), sat = [...marks.cashiers, marks.clerk], way = (L, more = 0) => { const from = cell((gate[0] + gate[1]) / 2, w0 + 0.45), to = cell(vdu, wb - vt - 0.35), seen = new Uint8Array(W * N), Q = [from]; seen[from] = 1; while (Q.length) { const c0 = Q.pop(); if (Math.abs(c0 % N - to % N) + Math.abs(Math.floor(c0 / N) - Math.floor(to / N)) < 3) return true; for (const d of [1, -1, N, -N]) { const c1 = c0 + d; if (c1 < 0 || c1 >= W * N || seen[c1] || !open[c1] || (Math.abs(d) === 1 && Math.floor(c1 / N) !== Math.floor(c0 / N))) continue; const u = -U + (c1 % N + 0.5) * 0.12, w = w0 + (Math.floor(c1 / N) + 0.5) * 0.12; if (L.some((o) => Math.hypot(o.u - u, o.w - w) < 0.62 + more) || sat.some((o) => Math.hypot(o.u - u, o.w - w) < 0.48)) continue; seen[c1] = 1; Q.push(c1); } } return false; };
-    const C = []; for (let w = wb - vt - 0.45; w > w0 + 0.35; w -= 0.2) for (let u = -U + 0.4; u < U - 0.4; u += 0.2) { const m = M(u, w, 0, 1); if (Math.abs(u - vdu) < 0.78 && w > wb - vt - 1.3) continue; if (free(m, 0.34) && Math.hypot(u - vdu + vdW / 2, w - wb + vt / 2) > 1.4 && !by([vaultOpenCol], m.x, m.z, 0.48)) C.push(m); } C.sort((a, b) => Math.hypot(a.u - vdu, a.w - wb + vt) - Math.hypot(b.u - vdu, b.w - wb + vt));
+    const C = []; for (let w = wb - vt - 0.45; w > w0 + 0.35; w -= 0.2) for (let u = -U + 0.4; u < U - 0.4; u += 0.2) { const m = M(u, w, 0, 1); if (Math.abs(u - vdu) < 0.78 && w > wb - vt - 1.3) continue; if (free(m, 0.34) && Math.hypot(u - vdu + vdW / 2, w - wb + vt) > 1.4 && !by([vaultOpenCol], m.x, m.z, 0.48)) C.push(m); } C.sort((a, b) => Math.hypot(a.u - vdu, a.w - wb + vt) - Math.hypot(b.u - vdu, b.w - wb + vt));
     // (with room to spare if there is any: past a man on his knees and the edge of the steel door there were 38 cm, and one stood there for good)
     let spots = [], room = 0; for (const more of [0.3, 0.2, 0.1, 0]) { const L = []; for (const m of C) { if (L.length > 1) break; if (Math.hypot(m.u - vdu, m.w - wb + vt) > 0.95 + more && L.every((o) => Math.hypot(o.x - m.x, o.z - m.z) > 0.95) && way([...L, m], more)) L.push(m); } if (L.length > spots.length) { spots = L; room = more; } if (L.length > 1) break; }
     marks.vaultAside = spots; marks.vaultWatch = C.find((m) => Math.hypot(m.u - vdu, m.w - wb + vt) > 1.4 && spots.every((o) => Math.hypot(o.x - m.x, o.z - m.z) > 0.8) && way([...spots, m], room)) || marks.staffMid; marks.vaultRoom = [spots.length, room];
@@ -568,8 +573,14 @@ export function setDoor(layout, barred) { const i = layout.colliders.indexOf(lay
 
 // open the strongroom door (k 0..1 of the swing; past half way its collider goes)
 // (is somebody there out of its way?)
-export function vaultClear(layout, x, z) { const h = layout.vault.hinge; return !h || Math.hypot(x - h[0], z - h[1]) > 1.35; }
-const VAULT_SWING = 2.15;   // how far the strongroom's door swings open
+// (it folds right back, flat against the wall beside the doorway. It stopped at 123 degrees: between it, the wall and the side of the building there was a corner closed all round, and whoever stood there as it came was shut in for good)
+export function vaultClear(layout, x, z) { const h = layout.vault.hinge; return !h || Math.hypot(x - h[0], z - h[1]) > VAULT_REACH; }
+const VAULT_REACH = 1.38;
+/** One step (m) out of the door's way for somebody standing where it comes round: { x, z }, or null if they're clear of it. */
+export function vaultStep(layout, x, z, by) {
+  if (vaultClear(layout, x, z)) return null; const h = layout.vault.hinge, F = layout.marks.vaultFront, W = layout.marks.vaultIn, l0 = Math.hypot(F.x - W.x, F.z - W.z) || 1, ix = (F.x - W.x) / l0, iz = (F.z - W.z) / l0;   // (out of the strongroom, about square to its wall)
+  let dx = x - h[0], dz = z - h[1]; const l = Math.hypot(dx, dz) || 1; dx = dx / l + ix * 0.9; dz = dz / l + iz * 0.9; const n = Math.hypot(dx, dz) || 1; return { x: x + dx / n * by, z: z + dz / n * by };
+}
 export function setVault(layout, k) {
   const V = layout.vault;
   V.open = k;

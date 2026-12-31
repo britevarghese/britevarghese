@@ -669,6 +669,18 @@ export class OnFoot {
     h.tuck('Left', 0.3 * tuck, 0.3 * tuck); h.tuck('Right', 0.2 * tuck, 0.04 * tuck);
   }
 
+  // Indoors, three seconds of trying to walk and still within a step of the same spot: is there a way out of here at all? If what's round one is closed (a door come round in front, a cupboard and a wall), one's put at
+  // the nearest place that has a way to the door.
+  _shutIn(dt) {
+    const s = this.state, P = (this._pent ||= { t: 0, x: s.x, z: s.z }); if (Math.hypot(s.x - P.x, s.z - P.z) > 0.75) { P.t = 0; P.x = s.x; P.z = s.z; return; } if ((P.t += dt) < 3) return; P.t = 0;
+    const A = this.game.interiors.active, C = this._statics(s.x - 9, s.z - 9, s.x + 9, s.z + 9, []).filter((c) => c.h > s.y + 0.4), G = 0.12, N = 140, H = N >> 1, R = RADIUS - 0.015, at = (k) => [s.x + (k % N - H) * G, s.z + ((k / N | 0) - H) * G], seen = new Int8Array(N * N);
+    const free = (k) => { const [x, z] = at(k); for (const c of C) if (Math.abs((x - c.cx) * c.cos - (z - c.cz) * c.sin) < c.hx + R && Math.abs((x - c.cx) * c.sin + (z - c.cz) * c.cos) < c.hz + R) return false; return true; };
+    const flood = (k0, m, most) => { const Q = [k0], L = []; seen[k0] = m; while (Q.length && L.length < most) { const k = Q.pop(); L.push(k); for (const d of [1, -1, N, -N]) { const q = k + d, i = q % N; if (q < 0 || q >= N * N || seen[q] || (d === 1 && i === 0) || (d === -1 && i === N - 1)) continue; if (!free(q)) { seen[q] = -1; continue; } seen[q] = m; Q.push(q); } } return L; };
+    const here = flood(H * N + H, 1, 200); if (here.length >= 200) return false;   // (3 sq. m and more: room to walk, one's only pushing against something)
+    const c = A.c, w = A.spawn && c ? [c.cx + A.spawn[0] * c.cos + A.spawn[1] * c.sin, c.cz - A.spawn[0] * c.sin + A.spawn[1] * c.cos] : null; if (!w) return false; const k1 = Math.round((w[1] - s.z) / G + H) * N + Math.round((w[0] - s.x) / G + H); if (!(k1 >= 0 && k1 < N * N) || !free(k1) || seen[k1] === 1) return false;
+    let best = null, bd = 9; for (const k of flood(k1, 2, N * N)) { const [x, z] = at(k), d = Math.hypot(x - s.x, z - s.z); if (d < bd) { bd = d; best = [x, z]; } } if (!best) return false; s.x = best[0]; s.z = best[1]; s.vx = s.vz = 0; this._rx = undefined; this._pent = null; return true;
+  }
+
   // push the character out of static colliders and vehicles (oriented boxes)
   _resolve() {
     const s = this.state, g = this.game;
@@ -818,7 +830,7 @@ export class OnFoot {
     }
     // (out of the walls first, and then up or down to what's under the feet: taken where one had tried to go, inside the wall, the height was the garden's
     // behind it, and whoever ran along it had their feet up to 25 cm in the pavement for as long as they did)
-    this._resolve();
+    this._resolve(); if (mag > 0.4 && g.interiors?.active) this._shutIn(dt); else this._pent = null;
     this._fall(dt);
     // a shut garden gate swings open for you
     if (!g.interiors?.active && g.world.pushGate?.(s.x, s.z, dt)) g.audio?.playEvent('doorOpen', { intensity: 0.8, position: { x: s.x, y: s.y + 1, z: s.z } });

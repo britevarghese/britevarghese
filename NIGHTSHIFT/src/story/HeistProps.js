@@ -79,7 +79,10 @@ export function kathakaliMask(style = 'pacha', R = null) {
   // (the inside: bare papier-mache; and the elastic round the back of the head)
   const back = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x3a2a1c, roughness: 0.95, side: THREE.BackSide }));
   const grp = new THREE.Group(); grp.add(m, back); grp.name = 'mask';
-  if (R) { const q = [], ix = []; for (let i = 0; i <= 26; i++) { const a = 1.1 + (Math.PI * 2 - 2.2) * i / 26, d = R(_d.set(Math.sin(a), 0.1, Math.cos(a)).normalize(), true) + 0.004; for (const y of [-0.004, 0.004]) q.push(_d.x * d, _d.y * d + y, _d.z * d); if (i) { const b = i * 2; ix.push(b - 2, b - 1, b, b, b - 1, b + 1); } }
+  // (the elastic: over the ears and tight round the back of the head, the hair pressed flat under it, straight across any hollow. It followed the furthest hair there was, and hung round the neck like a loose string)
+  if (R) { const q = [], ix = [], N = 40, E = []; for (let i = 0; i <= N; i++) { const a = 1.08 + (Math.PI * 2 - 2.16) * i / N, k = Math.sin(Math.PI * i / N); _d.set(Math.sin(a), 0.24 + 0.1 * k, Math.cos(a)).normalize(); const d = R(_d, true) + 0.003; E.push([_d.x * d, _d.y * d, _d.z * d]); }
+    for (let n = 0; n < 80; n++) for (let i = 1; i < N; i++) { const A = E[i - 1], B = E[i], C = E[i + 1], mx = (A[0] + C[0]) / 2, my = (A[1] + C[1]) / 2, mz = (A[2] + C[2]) / 2; if (Math.hypot(mx, mz) > Math.hypot(B[0], B[2])) { B[0] = mx; B[2] = mz; } B[1] += (my - B[1]) * 0.5; }
+    for (let i = 0; i <= N; i++) { const [px, py, pz] = E[i]; for (const y of [-0.0045, 0.0045]) q.push(px, py + y, pz); if (i) { const b = i * 2; ix.push(b - 2, b - 1, b, b, b - 1, b + 1); } }
     const e = new THREE.BufferGeometry(); e.setAttribute('position', new THREE.Float32BufferAttribute(q, 3)); e.setIndex(ix); e.computeVertexNormals(); grp.add(new THREE.Mesh(e, new THREE.MeshStandardMaterial({ color: 0x14100e, roughness: 0.9, side: THREE.DoubleSide }))); }
   return grp;
 }
@@ -96,7 +99,8 @@ function headShape(human, ax, scale) {
   let nz = -1, ny = 0; for (let i = 0; i < skin.length; i += 3) if (Math.abs(skin[i]) < 0.03 && skin[i + 2] > nz) { nz = skin[i + 2]; ny = skin[i + 1]; }   // (the tip of the nose)
   const C = [0, ny + 0.022, nz - 0.108], polar = (A) => { const Q = new Float32Array(A.length / 3 * 4); for (let i = 0, o = 0; i < A.length; i += 3, o += 4) { const x = A[i] - C[0], y = A[i + 1] - C[1], z = A[i + 2] - C[2], l = Math.hypot(x, y, z) || 1; Q[o] = x / l; Q[o + 1] = y / l; Q[o + 2] = z / l; Q[o + 3] = l; } return Q; }, S = polar(skin), H = polar(hair);
   const far = (Q, d, c) => { let l = 0; for (let i = 0; i < Q.length; i += 4) if (Q[i + 3] > l && Q[i] * d.x + Q[i + 1] * d.y + Q[i + 2] * d.z > c) l = Q[i + 3]; return l; };
-  return { C, right, R: (d, all) => { const s = far(S, d, 0.988) || far(S, d, 0.95) || 0.1, h = far(H, d, 0.988); return Math.min(0.2, all ? Math.max(s, h) : Math.max(s, Math.min(h, s + 0.012))); } };
+  const most = (Q, d, c, at) => { const L = []; for (let i = 0; i < Q.length; i += 4) if (Q[i] * d.x + Q[i + 1] * d.y + Q[i + 2] * d.z > c) L.push(Q[i + 3]); if (!L.length) return 0; L.sort((a, b) => a - b); return L[Math.min(L.length - 1, Math.floor(L.length * at))]; };
+  return { C, right, R: (d, all) => { if (all) { const s = most(S, d, 0.985, 0.6) || most(S, d, 0.95, 0.6) || 0.095, h = most(H, d, 0.985, 0.5); return Math.min(0.14, Math.max(s, Math.min(h, s + 0.014))); } const s = far(S, d, 0.988) || far(S, d, 0.95) || 0.1, h = far(H, d, 0.988); return Math.min(0.2, Math.max(s, Math.min(h, s + 0.012))); } };
 }
 
 // the face's forward and up axes in a head bone's own frame, from the rest pose (the character faces +Z)
