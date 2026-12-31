@@ -359,7 +359,7 @@ export class Post {
       uContrast: { value: 1.05 }, uSat: { value: SATURATION }, uShadows: { value: new THREE.Vector3(0.985, 0.995, 1.02) },
       uHighs: { value: new THREE.Vector3(1.015, 1.0, 0.98) }, uVignette: { value: 0.26 }, uTime: { value: 0 },
     });
-    // the light that comes back off things and the smallest shadows, for 'max' (render/Bounce.js): its targets are made when it is first wanted; bounce: what there is to light it (Renderer)
+    // the light that comes back off things and the smallest shadows, for 'ultra' and 'max' (render/Bounce.js): its targets are made when it is first wanted; bounce: what there is to light it (Renderer)
     // the lens that films the car from outside (render/Focus.js); focusOn: where it is focused (m), or 0: not (Game says)
     this.focusOn = 0; this.focusAt = 0; this.focusRT = null; this.focus = quad(FOCUS, focusUniforms(this.depth), { TAPS: 18 });
     this.bounce = null; this.raysRT = null; this.litRT = null; const v2 = () => ({ value: new THREE.Vector2() }), v3 = (...a) => ({ value: new THREE.Vector3(...a) });
@@ -385,7 +385,7 @@ export class Post {
     if (!atLeast(q, 'ultra') && this.focusRT) { this.focusRT.dispose(); this.focusRT = null; }
     // (the shutter: a sixtieth of a second, as a film camera's; shorter below, where the blur has fewer steps)
     this.shutter = atLeast(q, 'ultra') ? 1 / 60 : 1 / 90;
-    if (q !== 'max' && this.litRT) { for (const t of [...this.raysRT, this.litRT]) t.dispose(); this.raysRT = this.litRT = null; }
+    if (!atLeast(q, 'ultra') && this.litRT) { for (const t of [...this.raysRT, this.litRT]) t.dispose(); this.raysRT = this.litRT = null; }
     this.setBlur(q);
   }
 
@@ -395,6 +395,8 @@ export class Post {
     if (m.defines.SAMPLES !== n) { m.defines.SAMPLES = n; m.needsUpdate = true; }
     const a = atLeast(q, 'high') ? 14 : 8, o = this.ao.material;
     if (o.defines.AO_SAMPLES !== a) { o.defines.AO_SAMPLES = a; o.needsUpdate = true; }
+    // ('ultra' looks for the light that comes back one way across the screen a point, in as many places as its corner shade took before; the smallest shadows are Maximum's)
+    const R = this.rays.material, n2 = q === 'max' ? 2 : 1, t2 = q === 'max' ? 9 : 7; if (R.defines.SLICES !== n2) { R.defines.SLICES = n2; R.defines.TAPS = t2; R.needsUpdate = true; }
     const s = q === 'max' ? 20 : q === 'ultra' ? 12 : 6, l = this.beams.material;
     if (l.defines.STEPS !== s) { l.defines.STEPS = s; l.defines.SHAFT = s * 2; l.needsUpdate = true; }
   }
@@ -494,7 +496,7 @@ export class Post {
     const shadowAuto = gl.shadowMap.autoUpdate, autoClear = gl.autoClear;
     gl.shadowMap.autoUpdate = false;
     gl.autoClear = false;
-    let src = this.sceneRT.texture; const back = this.quality === 'max' && this.bounce;
+    let src = this.sceneRT.texture; const back = atLeast(this.quality, 'ultra') && this.bounce;
     if (back) src = this.shine(camera); else this.occlude(camera);
     this.grade.material.uniforms.uAO.value = back ? 0 : 1;
     this.lightAir(camera, dt);
@@ -560,7 +562,7 @@ export class Post {
     this.grade.material.uniforms.uAOTexel.value.set(1 / a.width, 1 / a.height);
   }
 
-  /** The picture with the light that comes back off things and the smallest shadows in it ('max': render/Bounce.js), as a texture. */
+  /** The picture with the light that comes back off things and the smallest shadows in it ('ultra' and 'max': render/Bounce.js), as a texture. */
   shine(camera) {
     const gl = this.gl, P = camera.projectionMatrix.elements, w = Math.max(1, this.size.x >> 1), h = Math.max(1, this.size.y >> 1);
     if (!this.litRT) { const half = () => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); this.raysRT = [half(), half()]; this.litRT = new THREE.WebGLRenderTarget(this.size.x, this.size.y, { type: THREE.HalfFloatType, depthBuffer: false }); }
@@ -599,7 +601,7 @@ export class Post {
   warm(scene, camera, subject, q = this.quality) {
     const gl = this.gl, was = gl.getRenderTarget();
     this.setBlur(q);                                       // (the level's own blur: back to the one drawn, below)
-    for (const [mesh, rt] of [[this.blur, this.blurRT], [this.down, this.mips[0]], [this.up, this.mips[0]], [this.grade, null], [this.ao, this.aoRT[0]], [this.aoBlur, this.aoRT[0]], [this.beams, this.airRT], [this.adapt, this.adaptRT[0]], ...(q === 'max' ? [[this.rays, this.aoRT[0]], [this.spread, this.aoRT[0]], [this.compose, this.blurRT]] : []), ...(atLeast(q, 'ultra') ? [[this.focus, this.blurRT]] : []), ...(atLeast(q, 'ultra') ? (this.smoke?.quality === q ? this.smoke : (this.smokeNext = this.smokeNext?.quality === q ? this.smokeNext : (this.smokeNext?.dispose(), new Smoke(gl, q)))).shaders : [])]) {
+    for (const [mesh, rt] of [[this.blur, this.blurRT], [this.down, this.mips[0]], [this.up, this.mips[0]], [this.grade, null], [this.ao, this.aoRT[0]], [this.aoBlur, this.aoRT[0]], [this.beams, this.airRT], [this.adapt, this.adaptRT[0]], ...(atLeast(q, 'ultra') ? [[this.rays, this.aoRT[0]], [this.spread, this.aoRT[0]], [this.compose, this.blurRT]] : []), ...(atLeast(q, 'ultra') ? [[this.focus, this.blurRT]] : []), ...(atLeast(q, 'ultra') ? (this.smoke?.quality === q ? this.smoke : (this.smokeNext = this.smokeNext?.quality === q ? this.smokeNext : (this.smokeNext?.dispose(), new Smoke(gl, q)))).shaders : [])]) {
       gl.setRenderTarget(rt);
       gl.compile(mesh, ORTHO);
     }

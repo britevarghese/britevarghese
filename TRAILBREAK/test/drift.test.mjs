@@ -20,6 +20,8 @@ const { rounded, roundedAll, splits, ROUND } = await import('../src/render/Round
 const { SkidMarks, blackOf } = await import('../src/render/SkidMarks.js');
 const { spreadOf, LENS } = await import('../src/render/Focus.js');
 const { boxAt, tiled, BOX, GRID } = await import('../src/render/Smoke.js');
+const { Leaves, LEAF_OF } = await import('../src/render/Leaves.js');
+const { TREE_SETS } = await import('../src/render/Vegetation.js');
 const { Effects, KIND } = await import('../src/render/Effects.js');
 const { SURFACE } = await import('../src/physics/Surfaces.js');
 const { metalOf } = await import('../src/render/TruckModel.js');
@@ -75,6 +77,16 @@ test('the box of air goes along with the car by whole cells, most of it behind',
 test('the lens is the one it says: 22 mm at a view 57 degrees high, and spreads as optics have it', () => {
   const L = spreadOf(57.2, 6); assert.ok(Math.abs(L.mm - 22) < 0.1); // a point at the far end of the world: f^2 / (N (s - f)) on the film
   assert.ok(Math.abs(L.k * LENS.film - 22 * 22 / (1.4 * (6000 - 22))) < 5e-4); const long = spreadOf(12, 25); assert.ok(long.mm > 110 && long.k > L.k * 2, 'a long lens blurs far more'); assert.ok(L.k * 1080 > 2 && L.k * 1080 < 4, `${L.k * 1080} pixels`);
+});
+
+test('leaves lie on the paved road under trees, nowhere else; a fast car takes them up, and they come down on the road again', () => {
+  const ask = { surface: (x) => (Math.abs(x) < 6 ? SURFACE.ROAD : SURFACE.GRASS), road: () => 3, shade: (x, z) => (z < 200 ? 0.8 : 0), kinds: () => ['oak', 'snag', 'pine'] }, L = new Leaves(new THREE.Scene(), ask, 'high'), cam = { position: new THREE.Vector3(0, 5, 0) }, still = { x: 0, z: 0 };
+  for (let i = 0; i < 20; i++) L.update(0, cam, [], still); const n = L.geometry.instanceCount, P = L.iAt.array; assert.ok(n > 60 && n < 6000, `${n}`); assert.ok(L.mesh.visible); for (let i = 0; i < n; i++) assert.ok(Math.abs(P[i * 4]) < 6 && Math.abs(P[i * 4 + 1] - 3.05) < 1e-4 && P[i * 4 + 3] > 0.02 && P[i * 4 + 3] < 0.2);
+  const car = { pos: { x: 0, y: 3.4, z: -20 }, vel: { x: 0, z: 25 } }; let up = 0, high = 0; for (let i = 0; i < 90; i++) { car.pos.z += 25 / 60; L.update(1 / 60, cam, [car], still); up = Math.max(up, L.fly.length); for (const f of L.fly) high = Math.max(high, f.F[1]); } assert.ok(up > 5, `${up} in the air`); assert.ok(high > 3.4 && high < 14, `${high}`);
+  for (let i = 0; i < 60 * 12; i++) L.update(1 / 60, cam, [], still); assert.ok(L.fly.length < 12, `${L.fly.length} still up`); for (const c of L.cells.values()) for (let i = 1; i < c.length; i += 14) assert.ok(Math.abs(c[i] - 3.05) < 1e-4);
+  const slow = new Leaves(new THREE.Scene(), ask, 'high'); for (let i = 0; i < 20; i++) slow.update(0, cam, [], still); slow.ask = { ...ask, shade: () => 0 }; for (let i = 0; i < 60; i++) slow.update(1 / 60, cam, [{ pos: { x: 0, y: 3.4, z: 0 }, vel: { x: 0, z: 2 } }], still); assert.equal(slow.fly.length, 0, 'a crawl leaves them lying');
+  const bare = new Leaves(new THREE.Scene(), ask, 'high'); for (let i = 0; i < 20; i++) bare.update(0, { position: new THREE.Vector3(0, 5, 400) }, [], still); assert.equal(bare.geometry.instanceCount, 0, 'none where no tree stands'); const low = new Leaves(new THREE.Scene(), ask, 'low'); low.update(0.1, cam, [car], still); assert.equal(low.cells.size, 0, 'Low graphics: nothing asked, nothing drawn');
+  for (const S of Object.values(TREE_SETS)) for (const k of S.kinds) assert.ok(k in LEAF_OF, `what falls off a ${k}`);
 });
 
 test('metal in a paint that has it, none in white, black or grey plastic', () => { assert.ok(metalOf('#1f4fc0') > 0.4); assert.ok(metalOf('#b5532c') > 0.4); assert.ok(metalOf('#f4f4f2') < 0.02); assert.ok(metalOf('#0a0a0b') < 0.02); });

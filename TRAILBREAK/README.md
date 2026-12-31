@@ -1706,10 +1706,27 @@ Everything that makes off-roading off-roading is simulated, not faked:
   - Colours are less heavy than they were (the saturation of the picture 0.95, from 1.1), and dry earth, turf and leaves
     give back a third of the sky's sheen a smooth sheet as rough would: with all of it red earth was washed wine red and
     the far trees came out silvery.
+- <a id="sliding-on-tarmac"></a>**A car sliding on tarmac, in seven steps**, each checked on an RX-7 going sideways down Cape Meridian's coast road:
+  1. *Shapes* (render/Round.js, High and up): a model of few triangles shows its corners along the roof and round an arch. As it loads, each triangle is split in four and the new points are
+     set on the curve that the surface's own lean describes, once or twice over, up to 260,000 triangles on High, 420,000 on Ultra, 520,000 on Maximum. Edges that two panels share stay shared,
+     sharp folds stay sharp, and a car that has them already is left as it is.
+  2. *Surfaces*: tarmac is stones in tar, each with its own height and lean (render/RoadWear.js), instead of a soft pattern; coloured paint has metal in it (render/TruckModel.js `metalOf`).
+     Tyres leave **black marks** where they slide (render/SkidMarks.js, every level): rubber on the tops of the stones, darker at the tread's edges, fainter in the wet. **Leaves** lie on roads
+     under trees, needles in a pine wood and broad ones in the hot countries, thickest along the edges; a fast car takes them up in its wake (render/Leaves.js, Medium and up).
+  3. *Shadows*: as described below.
+  4. *Light that comes back off things* (render/Bounce.js): on Ultra as well as Maximum now, in half as many directions.
+  5. *Reflections* (render/CarMirror.js): the paint mirrors by the car's own shape. The road is mirrored where it lies, not as if it were far off (High and up), and from Ultra up rays go out
+     from the paint through the picture, to what stands beside the car.
+  6. *Smoke* (render/Smoke.js, Ultra and up): the air round the car is worked out in a box of 9.6 x 2.4 x 9.6 m that goes along with it, pushed by the body, the turning wheels and the wind,
+     in cells of 15 cm on Ultra and 10 cm on Maximum,
+     and carries the smoke along, which is kept finer, in cells of 7.5 cm and 3.75 cm. A tyre smokes once it is hot from sliding on dry tarmac. Below Ultra, and away from the car, in replays and
+     off other cars, it is puffs (render/Effects.js `tyreSmoke`), on every level.
+  7. *Camera* (render/Focus.js, Ultra and up): from outside, the car is seen through a film camera's lens: 24 mm film, f/1.4, a sixtieth of a second, focused on the car. What is far
+     behind it goes soft by the lens's own arithmetic. Off with **Camera focus** in the settings; never from the driver's seat.
 - <a id="maximum-graphics"></a>**Maximum graphics** (`max`), above Ultra, for strong graphics cards: about twice Ultra's work, and none of it on any other level.
   - *Light that comes back off things* (render/Bounce.js): round each point the horizon is followed out to 4 m in what the picture shows. What stands over
     it shuts out that much of the sky, and sends the light it shows itself: red earth glows under a car's sills and on the shaded side of a stone.
-    The other levels have the dark where things meet, and not the light.
+    Ultra has it in half as many directions; the levels below have the dark where things meet, and not the light.
   - *The smallest shadows*, which no shadow map has: under a pebble, a blade of grass, a tyre's lugs. A ray goes from each point toward the sun through
     the picture's depth, a hand's breadth near the camera and a pace farther off, and takes away the sun's light alone: every solid
     material leaves in the picture's alpha how much of its light is the sun's (render/Renderer.js).

@@ -91,7 +91,7 @@ export class Replay {
     m.setSeatView(this.view === 'cab'); m.detail((R.quality || g.quality()) === 'low' && this.view !== 'cab' ? 1 : 0); if (m.gauges && this.view === 'cab') m.updateGauges(this.s.rpm, Math.abs(this.s.speed) * 3.6, this.s.back ? 'R' : 'D');
     if (this.jumped) { cam.userData.cut = true; this.jumped = false; }
     g.drawLand(step); if (step > 0 && this.film?.wheels.length === 4) g.tyreSmoke(step, this.film); g.effects.update(step, g.world, cam); R.updateSun(m.root.position); g.reflect(); g.audio.cab = this.view === 'cab'; g.audio.update(dt, null, cam, this.playing ? heard : []);
-    g.focusOn(this.view === 'tv' && this.shot?.kind === 'wheel' ? 'wheel' : this.view); g.tellRoad();
+    g.focusOn(this.view === 'tv' && this.shot?.kind === 'wheel' ? 'wheel' : this.view); g.tellRoad(); g.blowLeaves?.(0);
     if (!g.noRender) R.render(); this.bar(); if (this.reel) this.reel.track?.requestFrame?.();
   }
 

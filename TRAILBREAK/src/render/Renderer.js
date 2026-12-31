@@ -507,10 +507,10 @@ export class Renderer {
   /** The eye going over to `to`, over a second and a half. */
   adapt(to, dt) { this.eye = (this.eye ?? to) + (to - (this.eye ?? to)) * (1 - Math.exp(-Math.min(dt || 0, 0.2) * 1.4)); this.renderer.toneMappingExposure = (this.exposure || 1) * this.wide(); }
 
-  /** What there is to come back off things, for 'max' (render/Bounce.js): the sun's way, and the light the sky gives a surface that is all white. */
+  /** What there is to come back off things, for 'ultra' and 'max' (render/Bounce.js; the smallest shadows for 'max' alone): the sun's way, and the light the sky gives a surface that is all white. */
   tellLight() {
     const B = (this.post.bounce ||= { sun: new THREE.Vector3(), sky: [1, 1, 1], small: 1, back: 1 }), H = this.hemi, F = this.fog.color, e = this.scene.environmentIntensity * 0.85, k = H.intensity / Math.PI;
-    B.sun.copy(LIGHT_DIR.value); for (const [i, c] of ['r', 'g', 'b'].entries()) B.sky[i] = (H.color[c] * 0.7 + H.groundColor[c] * 0.3) * k + F[c] * e; B.small = Math.max(0, 1 - 1.4 * (this.dark || 0));
+    B.sun.copy(LIGHT_DIR.value); for (const [i, c] of ['r', 'g', 'b'].entries()) B.sky[i] = (H.color[c] * 0.7 + H.groundColor[c] * 0.3) * k + F[c] * e; B.small = this.quality === 'max' ? Math.max(0, 1 - 1.4 * (this.dark || 0)) : 0;
   }
 
   render() {
@@ -522,7 +522,7 @@ export class Renderer {
     this.lastRender = now;
     this.skyLight(now);
     this.sky.follow(this.camera);
-    if (this.postOn && this.quality === 'max') this.tellLight();
+    if (this.postOn && atLeast(this.quality, 'ultra')) this.tellLight();
     if (this.postOn) this.post.render(this.scene, this.camera, this.frameDt ?? 1 / 60, this.subject?.root);
     else { dropPicture(); this.renderer.render(this.scene, this.camera); }
     // mud on the camera's glass, over it all (render/Lens.js: the game says when there is any to see)

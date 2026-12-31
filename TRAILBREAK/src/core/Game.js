@@ -60,6 +60,7 @@ import { warmTextures } from '../render/Textures.js';
 import { PerfMeter, FrameReport } from '../ui/PerfMeter.js';
 import { eyeFor, shadeAhead } from '../render/Eye.js';
 import { SkidMarks, blackOf } from '../render/SkidMarks.js';
+import { Leaves } from '../render/Leaves.js';
 import { BOX } from '../render/Smoke.js';
 import { CAR } from '../render/CarMirror.js';
 import { LevelSwitch, LEVELS, atLeast, verdict, coarseStep, levelName, roomForMax } from '../game/Quality.js';
@@ -2374,7 +2375,7 @@ export class Game {
     // (the particles have only the hemisphere light, not the sky's environment map, which gives the ground most of its
     // sky light: the hemisphere's full share, not what is left of it beside the map, or a clod flew off as black)
     this.effects.setLight(Rn.sky.sunDir, Rn.sun.color, Rn.sun.intensity, Rn.hemi.color, Rn.hemi.groundColor, Rn.hemi.intensity / (Rn.envOn ? 0.45 : 1));
-    this.tyreSmoke(dt); this.tellRoad(); this.focusOn();
+    this.tyreSmoke(dt); this.tellRoad(); this.focusOn(); this.timed('the leaves', () => this.blowLeaves(dt));
     this.effects.update(dt, this.world, Rn.camera);
     if (W.attached) {
       const a = this.fairleadWorld(new THREE.Vector3());
@@ -2508,6 +2509,14 @@ export class Game {
     if (!this.roadFilm) return;
     if (kept && F.count === 1) this.roadFilm.clear();
     this.roadFilm.tick(dt, () => (this.highways.traffic?.cars || []).filter(near).slice(0, 16).map((c) => ({ id: c.id ?? c, model: c, pos: c.pos, quat: c.quat, brake: c.brake > 0.1 })));
+  }
+
+  /** The leaves fallen on the roads round the camera, and what the cars do with them (render/Leaves.js). */
+  blowLeaves(dt) {
+    if (this.noRender) return; const W = this.world, seeds = (x, z) => { for (const v of W.view?.views || []) if (Math.abs(x - v.region.cx) < v.terrain.half && Math.abs(z - v.region.cz) < v.terrain.half) return v.vegetation?.set?.kinds; return W.view ? null : this.vegetation?.set?.kinds; };
+    const L = (this.leaves ||= new Leaves(this.scene, { surface: (x, z) => W.surfaceAt(x, z)?.id, road: (x, z) => W.roadTop?.(x, z) ?? W.height(x, z), shade: (x, z) => this.crownsAt(x, z), kinds: seeds }, this.quality()));
+    const cars = [this.vehicle]; for (const r of this.remotes.values()) if (r.state?.vel) cars.push({ pos: r.model.root.position, vel: { x: r.state.vel[0], z: r.state.vel[2] } }); for (const c of this.highways?.traffic?.cars || []) if (c.vel || c.v) cars.push({ pos: c.pos, vel: c.vel || { x: Math.sin(c.yaw || 0) * c.v, z: Math.cos(c.yaw || 0) * c.v } });
+    L.update(dt, this.renderer.camera, cars, this.effects.wind);
   }
 
   /** The road's surface as it is drawn at (x, z), under a tyre whose foot is at y (pressed a little into it, as it bears the car); on a bridge's deck, that. */
@@ -2841,7 +2850,7 @@ export class Game {
     this.terrain.split = q === 'max' ? 3.4 : q === 'ultra' ? 2.5 : q === 'high' ? 2.1 : q === 'medium' ? 1.8 : 1.5;
     this.terrain.setQuality(q);
     this.grass.setQuality(q); this.wildlife?.setQuality(q);
-    this.tea?.setQuality(q); this.skids?.setQuality(q);
+    this.tea?.setQuality(q); this.skids?.setQuality(q); this.leaves?.setQuality(q);
   }
 
   updateRemoteRopes() {

@@ -1,5 +1,5 @@
-// The light that comes back off things, for graphics 'max' (render/Post.js): red earth's glow under a car and along its sills, grass's in the shade of a
-// hedge, and the dark where things meet. And the smallest shadows, which no shadow map has: under a pebble, a tyre's lugs, a blade of grass.
+// The light that comes back off things, for graphics 'ultra' and 'max' (render/Post.js): red earth's glow under a car and along its sills, grass's in the shade of a
+// hedge, and the dark where things meet. And, for 'max', the smallest shadows, which no shadow map has: under a pebble, a tyre's lugs, a blade of grass.
 //
 //   RAYS     at half the picture's size: round each point, two ways across the screen and both ways along each, the horizon the depth shows is
 //            followed out to a few metres. What rises over it shuts out that much of the sky (a: the sky's light left) and sends instead what
