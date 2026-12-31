@@ -381,12 +381,16 @@ export class Post {
     this.quality = q;
     this.sampling();
     // (tyre smoke as air that flows: 'ultra' and up)
-    if (this.smoke?.quality !== q) { this.smoke?.dispose(); const N = this.smokeNext; this.smokeNext = null; if (N && N.quality !== q) N.dispose(); this.smoke = !atLeast(q, 'ultra') ? null : N?.quality === q ? N : new Smoke(this.gl, q); }
-    if (!atLeast(q, 'ultra') && this.focusRT) { this.focusRT.dispose(); this.focusRT = null; }
+    if (!atLeast(q, 'ultra')) this.rest();
+    else if (this.smoke?.quality !== q) { this.smoke?.dispose(); const N = this.smokeNext; this.smokeNext = null; if (N && N.quality !== q) N.dispose(); this.smoke = N?.quality === q ? N : new Smoke(this.gl, q); }
     // (the shutter: a sixtieth of a second, as a film camera's; shorter below, where the blur has fewer steps)
     this.shutter = atLeast(q, 'ultra') ? 1 / 60 : 1 / 90;
-    if (!atLeast(q, 'ultra') && this.litRT) { for (const t of [...this.raysRT, this.litRT]) t.dispose(); this.raysRT = this.litRT = null; }
     this.setBlur(q);
+  }
+
+  /** What only 'ultra' and up draw, let go of: the smoke's air, the lens's picture, the light that comes back. (On 'low' too, which draws without this pass: Renderer says.) */
+  rest() {
+    for (const t of [...(this.raysRT || []), this.litRT, this.focusRT, this.smoke, this.smokeNext]) t?.dispose(); this.raysRT = this.litRT = this.focusRT = this.smoke = this.smokeNext = null; this.focusOn = 0;
   }
 
   /** The blur's length and the occlusion's points (how many samples their shaders take: compiled in) for a graphics level. */
@@ -657,9 +661,10 @@ export class Post {
 
   dispose() {
     for (const t of [this.sceneRT, this.blurRT, this.maskRT, ...this.mips, ...this.aoRT, this.airRT, ...this.adaptRT]) t.dispose();
+    this.rest();
     this.maskMat.dispose();
     this.depth.dispose();
-    for (const q of [this.blur, this.down, this.up, this.grade, this.ao, this.aoBlur, this.beams, this.adapt]) q.material.dispose();
+    for (const q of [this.blur, this.down, this.up, this.grade, this.ao, this.aoBlur, this.beams, this.adapt, this.rays, this.spread, this.compose, this.focus]) q.material.dispose();
   }
 }
 

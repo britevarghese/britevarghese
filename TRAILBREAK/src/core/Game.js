@@ -2513,10 +2513,12 @@ export class Game {
 
   /** The leaves fallen on the roads round the camera, and what the cars do with them (render/Leaves.js). */
   blowLeaves(dt) {
-    if (this.noRender) return; const W = this.world, seeds = (x, z) => { for (const v of W.view?.views || []) if (Math.abs(x - v.region.cx) < v.terrain.half && Math.abs(z - v.region.cz) < v.terrain.half) return v.vegetation?.set?.kinds; return W.view ? null : this.vegetation?.set?.kinds; };
-    const L = (this.leaves ||= new Leaves(this.scene, { surface: (x, z) => W.surfaceAt(x, z)?.id, road: (x, z) => W.roadTop?.(x, z) ?? W.height(x, z), shade: (x, z) => this.crownsAt(x, z), kinds: seeds }, this.quality()));
-    const cars = [this.vehicle]; for (const r of this.remotes.values()) if (r.state?.vel) cars.push({ pos: r.model.root.position, vel: { x: r.state.vel[0], z: r.state.vel[2] } }); for (const c of this.highways?.traffic?.cars || []) if (c.vel || c.v) cars.push({ pos: c.pos, vel: c.vel || { x: Math.sin(c.yaw || 0) * c.v, z: Math.cos(c.yaw || 0) * c.v } });
-    L.update(dt, this.renderer.camera, cars, this.effects.wind);
+    if (this.noRender || (this.leaves && !this.leaves.range)) return; const W = this.world;
+    // (the trees of the map a place is in: what falls off them)
+    const kinds = (x, z) => { if (!W.view) return this.vegetation?.set?.kinds; const v = W.view.views.find((q) => Math.abs(x - q.region.cx) < q.terrain.half && Math.abs(z - q.region.cz) < q.terrain.half); return v?.vegetation?.set?.kinds; };
+    this.leaves ||= new Leaves(this.scene, { surface: (x, z) => W.surfaceAt(x, z)?.id, road: (x, z) => W.roadTop?.(x, z) ?? W.height(x, z), shade: (x, z) => this.crownsAt(x, z), kinds }, this.quality());
+    const cars = [this.vehicle, ...(this.highways?.traffic?.cars || [])]; for (const r of this.remotes.values()) if (r.state?.vel) cars.push({ pos: r.model.root.position, vel: { x: r.state.vel[0], z: r.state.vel[2] } });
+    this.leaves.update(dt, this.renderer.camera, cars, this.effects.wind);
   }
 
   /** The road's surface as it is drawn at (x, z), under a tyre whose foot is at y (pressed a little into it, as it bears the car); on a bridge's deck, that. */

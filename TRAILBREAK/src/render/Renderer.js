@@ -348,7 +348,7 @@ export class Renderer {
     if (!this.cascades) near.needsUpdate = true;
     this.postOn = drawnWith(q, { post: !!this.post }).post;
     if (this.sky.uniforms.uFine.value !== +(q !== 'low')) { this.sky.uniforms.uFine.value = +(q !== 'low'); this.sky.envDirty = true; }
-    if (this.postOn) this.post.setQuality(q);
+    if (this.postOn) this.post.setQuality(q); else this.post?.rest();
     this.probeOn = !!this.post && atLeast(q, 'high'); CAR.uRays.value = this.probeOn && atLeast(q, 'ultra') ? 1 : 0;
     WEATHER_UNIFORMS.uFine.value = q === 'max' ? 1 : 0;
     if (!this.probeOn) this.probe?.detach();
