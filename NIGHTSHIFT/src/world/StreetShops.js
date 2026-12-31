@@ -52,7 +52,10 @@ export class StreetShops {
   /** every shop within r of (x, z): the tiles' lists */
   *near(x, z, r) { for (const t of this.game.world.tiles?.values() || []) { if (!t.shopList || !t.ready || x > -t.E0 + r || x < -t.E0 - 2000 - r || z < t.N0 - r || z > t.N0 + 2000 + r) continue; for (const S of t.shopList) { const dx = S.x - x, dz = S.z - z; if (Math.abs(dx) < r && Math.abs(dz) < r) { S.d = hyp(dx, dz); if (S.d < r) yield S; } } } }
   /** The nearest that's open, as a way in (Interiors._wayIn) */
-  door(x, z, R) { let best = null; for (const S of this.near(x, z, R)) if (!S.shut && !S.window && (x - S.x) * S.nx + (z - S.z) * S.nz > -1.2 && (!best || S.d < best.d)) { fit(S.of); if (!S.shut && !S.window) best = { S, d: S.d }; } if (!best) return null; const S = best.S, O = roomOf(S)[1], u = O.t + S.mid; return { shop: S, c: S.c || (S.c = this._block(S)), side: 'z+', t: O.t, wall: S.depth / 2, x: S.x + S.nz * u, z: S.z - S.nx * u, d: S.d, key: S.key, open: O.open }; }
+  door(x, z, R) {
+    let best = null; for (const S of this.near(x, z, R + 1.5)) { if (S.shut || S.window || (x - S.x) * S.nx + (z - S.z) * S.nz < -1.2) continue; fit(S.of); if (S.shut || S.window) continue; const u = (S.ol + S.or) / 2, ox = S.x + S.nz * u, oz = S.z - S.nx * u, d = hyp(ox - x, oz - z); if (d < R && (!best || d < best.d)) best = { S, d, x: ox, z: oz }; } if (!best) return null;   // (as far as it is to the middle of its opening, here and in Interiors._come: with two measures, two of them side by side took the way in from each other for ever)
+    const S = best.S, O = roomOf(S)[1]; return { shop: S, c: S.c || (S.c = this._block(S)), side: 'z+', t: O.t, wall: S.depth / 2, x: best.x, z: best.z, d: best.d, key: S.key, open: O.open };
+  }
   /** where one steps in: between its pillars, clear of what's stacked there */
   wayIn(S) { const w = S.room && !S.shut ? (S.way ??= this.folk._way(S) ?? 99) : 99, u = w !== 99 ? w + S.mid : S.count > 6 ? Math.max(S.ol + 0.5, -S.wide / 4) : (S.ol + S.or) / 2; return { x: S.x + S.nz * u, z: S.z - S.nx * u }; }
   // (what stands for its house: the box one's own floor is in, in the shop's frame)
