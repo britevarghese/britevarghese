@@ -267,6 +267,7 @@ src/physics/              VehiclePhysics (tire model, weight transfer, suspensio
 src/vehicles/             Vehicle, VehicleRenderer (car / bike wheel rigs, lights, damage, customization),
                           Rider (IK-posed motorcyclist), AIDriver, catalog
 src/traffic/              LaneGraph, TrafficManager (IDM, signals, lane changes), TrafficRenderer (instanced)
+src/traffic/Pack.js       a vehicle's shape as the graphics card likes it: corners shared, bytes for floats, a fifth to a tenth of the size
 src/police/ src/races/    PoliceManager, RaceManager, RaceEvents
 src/camera/ src/audio/    CameraController, procedural AudioManager
 src/ui/                   HUD, minimap/world map (2D), menus, settings, garage
@@ -283,6 +284,8 @@ src/audio/Voice.js        people speaking: the recorded lines, played and subtit
 src/audio/RadioHost.js    who talks on the air, and when; src/story/Radio.js: what they say
 src/player/Jaw.js         the bone their mouths open with
 src/core/SaveFile.js      progress to a file and back
+src/renderer/Behind.js    who stands behind a house isn't drawn or moved
+src/core/Newcomers.js     whoever comes into the scene is shown once the graphics card is ready for them: shaders on the side, pictures and shapes a few a frame
 src/life/                 who lives where, how their days go, what they remember
 src/life/Hours.js         when what's open: timetables, shutters, notes, days off; Will.js: what people decide to do on their way, and what they think (ai/WillNet.js, trained by tools/brain/will.py)
 src/life/Learning.js      the town goes on learning while you play: lessons beside the game (ai/Learner.js, LearnWorker.js), dangerous places, your driving, shut shops; what went on while you were away

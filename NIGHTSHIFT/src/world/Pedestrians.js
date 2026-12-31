@@ -8,6 +8,8 @@ import { Play } from '../places/Play.js';
 import { River } from '../places/River.js';
 import { Leisure } from '../places/Leisure.js';
 import { Near } from '../core/Near.js';
+import { VIEW } from '../renderer/ViewCull.js';
+import { BEHIND } from '../renderer/Behind.js';
 import { Ragdoll } from './Ragdoll.js';
 import { Manners } from './Manners.js';
 import { Brain } from '../ai/Brain.js';
@@ -482,7 +484,7 @@ export class Pedestrians {
       const d = hyp(p.x - focus.x, p.z - focus.z);
       // (gone on up the road, behind you: somebody else comes along nearer by)
       if (d > (this.layout.pedSegment ? (p.seg && (p.x - focus.x) * this._fx + (p.z - focus.z) * this._fz < 0 ? 95 : 150) : 260) && p.x !== 0 || p.goT) { this._gone(p, i); continue; }
-      if (p.down) { if (this._fallen(p, dt, d, i) || !p.down) continue; n = this._drawDown(p, n, dt); continue; }
+      if (p.down) { if (p.hid) this._show(p); if (this._fallen(p, dt, d, i) || !p.down) continue; n = this._drawDown(p, n, dt); continue; }
       // vehicles: struck (thrown, tumbling, down on the road) or, with a moment's warning, a quick
       // step / run out of the way at human speed
       let struck = false;
@@ -528,6 +530,7 @@ export class Pedestrians {
         if (p.stand.pray) this.prayers.mind(p, dt);
         const sit = p.stand.sit; if (sit) p.ox = p.oz = 0;   // (seated: nobody pushes them off it, and only the head turns to you)
         p.x = p.stand.x + (p.ox || 0); p.z = p.stand.z + (p.oz || 0); p.yaw = sit ? p.stand.yaw : turn(p, p.face ?? p.stand.yaw, dt); p.d = d;
+        if (p.human && !p.stand.pray && !p.stand.play && !p.stand.river && !p.stand.sand && !p.stand.push && !p.stand.pot && this._unwatched(p, d, dt)) continue;
         if (p.human && sit) {
           const h = p.human, hg = h.group; if (!h.shot) h.play('sitIdle', { hold: true, fade: 0 });
           hg.position.set(p.x, this._py(p), p.z); hg.rotation.set(0, p.yaw, 0); hg.updateMatrixWorld(true); h.animate(0, dt);
@@ -625,6 +628,7 @@ export class Pedestrians {
         this.meshUmb.setMatrixAt(nu, _m); this.meshUmb.setColorAt(nu++, _c.setHex(p.umb));
       }
       if (p.human) {
+        if (this._unwatched(p, d, dt)) continue;
         const hg = p.human.group;
         hg.position.set(p.x, this._py(p), p.z); hg.rotation.set(0, yaw, 0);
         hg.updateMatrixWorld(true);
@@ -745,7 +749,7 @@ export class Pedestrians {
       let h = this.pool.get(p.who.rig)?.pop();
       if (h) h.wear(p.who); else h = H.create(p.who, { shadow: true });
       if (!h) continue;
-      p.human = h; p.animDt = 0;
+      p.human = h; p.animDt = 0; p.hid = false;
       h.group.visible = true;
       if (!h.group.parent) this.scene.add(h.group);
     }
@@ -754,8 +758,18 @@ export class Pedestrians {
   // was painted, some seconds on a slow laptop, all there was of them was the simple figure's trunk and head, hanging in the air)
   _bodyNow(p) {
     const H = this.humans; if (p.human || !H?.ready || !p.who?.rig) return; const h = this.pool.get(p.who.rig)?.pop(); if (h) h.wear(p.who); const b = h || H.create(p.who, { shadow: true }); if (!b) return;
-    p.human = b; p.animDt = 0; p.keepH = this._fr; b.group.visible = true; if (!b.group.parent) this.scene.add(b.group); b.group.position.set(p.x, p.down?.y ?? this._py(p), p.z); b.group.rotation.set(0, p.down?.yaw ?? p.yaw ?? 0, 0); b.group.updateMatrixWorld(true);
+    p.human = b; p.animDt = 0; p.hid = false; p.keepH = this._fr; b.group.visible = true; if (!b.group.parent) this.scene.add(b.group); b.group.position.set(p.x, p.down?.y ?? this._py(p), p.z); b.group.rotation.set(0, p.down?.yaw ?? p.yaw ?? 0, 0); b.group.updateMatrixWorld(true);
   }
+  // somebody nobody can see just now needn't have their seventy bones worked out: behind your back it's enough every fourth picture (their shadow may still fall into yours; close by, always), and behind a house
+  // they aren't drawn either. They go on living all the same: only the body waits. -> true: leave it as it is this time
+  _unwatched(p, d, dt) {
+    if (d < 6 || p.fight || (p.umb && this.rain > 0.2) || !VIEW.on) { if (p.hid) this._show(p); return false; }
+    const n = this._fr + (p.ph ??= (Math.random() * 4) | 0), y = this._py(p) + (p.stand?.up || 0);
+    if (!VIEW.sees(p.x, y + 0.9, p.z, d < 22 ? 9 : 4)) { if (n & 3) { p.animDt = Math.min(0.3, (p.animDt || 0) + dt); return true; } return false; }
+    if (p.hid || (n & 7) === 0) { const h = BEHIND.is(p.x, y, p.z); if (h && !p.hid) { p.hid = true; p.human.group.visible = false; } else if (!h && p.hid) this._show(p); }
+    if (p.hid) p.animDt = Math.min(0.3, (p.animDt || 0) + dt); return !!p.hid;
+  }
+  _show(p) { p.hid = false; if (p.human) p.human.group.visible = true; }
   _release(p) {
     const h = p.human;
     if (!h) return;

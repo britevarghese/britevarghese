@@ -33,6 +33,7 @@ import { Pace } from './Pace.js';
 import { Human } from '../player/Human.js';
 import { StillShadows } from '../renderer/StillShadows.js';
 import { VIEW } from '../renderer/ViewCull.js';
+import { BEHIND } from '../renderer/Behind.js';
 import { Incidents } from '../world/Incidents.js';
 import { KeralaMap, KeralaOverview } from '../kerala/KeralaMap.js';
 import { Wild } from '../offroad/Wild.js';
@@ -69,6 +70,7 @@ import { Interiors } from '../world/Interiors.js';
 import { KeralaGarages } from '../kerala/KeralaGarages.js';
 import { Workshops } from '../places/Workshop.js';
 import { Learning } from '../life/Learning.js';
+import { Newcomers } from './Newcomers.js';
 import { KeralaBoats } from '../kerala/KeralaBoats.js';
 import { useKeralaStory } from '../story/StoryData.js';
 import { Story } from '../story/Story.js';
@@ -171,7 +173,7 @@ export class Game {
     } else this.world = new WorldManager();
     this.world.initVisuals(this.scene, this.materials, preset, { webgpu: this.rm.backend === 'webgpu', look: this.rm.look || null });
     if (this.world.kerala) this.wild = new Wild(this, this.world);
-    this.world.warm = (o) => this.warm(o); if (this.rm.backend !== 'webgpu') this.world.send = (t) => this.rm.renderer.initTexture(t);
+    this.newcomers = new Newcomers(this); this.world.warm = (o) => this.warm(o); if (this.rm.backend !== 'webgpu') this.world.send = (t) => this.rm.renderer.initTexture(t);
     this.mapRenderer = this.world.kerala ? new KeralaMap(this.world) : new MapRenderer(this.world.layout, this.world.planner, this.world.landscape);
     if (this.world.kerala) this.keralaOverview = new KeralaOverview(this.world.index);
     progress(0.32, 'Building lane graph...');
@@ -261,7 +263,7 @@ export class Game {
       if (this.traffic.renderer) return;
       const types = Object.keys(TYPE_SPECS).filter((t) => !!TYPE_SPECS[t].kl === !!this.world.kerala && this.lib.has(t));
       if (!types.length) return;
-      this.trafficRenderer = new TrafficRenderer(this.scene, this.lib, types, Math.max(12, Math.ceil(this.preset.traffic * 0.8)) + 24, (o) => this.warm(o));
+      this.trafficRenderer = new TrafficRenderer(this.scene, this.lib, types, Math.max(12, Math.ceil(this.preset.traffic * 0.8)) + 24, (o) => this.warm(o)); this.trafficRenderer.send = (M) => this.newcomers.send(M);
       this.trafficRenderer.crushed = new Crushed(this);
       this.trafficRenderer.ground = (x, z, y) => this.world.layout.groundHeight(x, z, y);
       this.traffic.setRenderer(this.trafficRenderer);
@@ -505,7 +507,7 @@ export class Game {
     const put = (k, x, z, yaw, w, l, of = null) => { let o = M.get(k); if (!o) M.set(k, (o = { t: 0, ax: x, az: z, ck: 0, on: false })); if ((o.ck = (o.ck || 0) - 1) <= 0) { o.ck = 6; o.on = W.onCarriageway(x, z, 0.35); } o.n = this._rfN; if (!o.on) return; if (Math.hypot(x - o.ax, z - o.az) > 0.7) { o.ax = x; o.az = z; o.t = 0; } else o.t += dt; o.x = x; o.z = z; o.yaw = yaw; o.w = w; o.l = l; o.rideOf = of; L.push(o); };
     for (const p of this.peds.peds) { if (p.d > 150 || p.fy !== undefined || p.ledBy) continue; const D = p.down; if (D) { const h = D.rag?.p, a = h ? Math.atan2(h[2].x - h[0].x, h[2].z - h[0].z) : D.yaw; put(p, h ? (h[0].x * 2 + h[2].x) / 3 : p.x, h ? (h[0].z * 2 + h[2].z) / 3 : p.z, a, 0.6, 1.75); } else if (!p.crossing && !p.kerb && (p.stand || p.board || p.flee || p.shove) && !p.board?.door) put(p, p.x, p.z, p.yaw || 0, 0.55, 0.5, p.shove?.c || null); }
     for (const inc of this.incidents?.list || []) for (const h of [inc.officer, ...(inc.crew || [])]) if (h?.group) put(h, h.group.position.x, h.group.position.z, 0, 0.6, 0.6);
-    const F = this.onFoot; if (F?.active && !F.seq && !this.interiors?.active) put(F, F.state.x, F.state.z, F.state.yaw, 0.55, 0.5); { const A = (this._allFolk ||= []); A.length = 0; for (const o of L) A.push(o); for (const p of T.crossing) A.push(p); }   // (everybody, for those with a body of their own: vehicles/AIDriver.js)
+    const F = this.onFoot; if (F?.active && !F.seq && !this.interiors?.active) put(F, F.state.x, F.state.z, F.state.yaw, 0.55, 0.5); { const A = (this._allFolk = this._folkL ||= []); A.length = 0;   /* (a list of its own, never the list of the people itself: that was handed out as it is where there's no Kerala about, and emptied here the next time round) */ for (const o of L) A.push(o); for (const p of T.crossing) A.push(p); }   // (everybody, for those with a body of their own: vehicles/AIDriver.js)
     if (this._rfN % 120 === 0) for (const [k, o] of M) if (o.n < this._rfN - 60) M.delete(k);
   }
 
@@ -1382,7 +1384,7 @@ export class Game {
     this.fx.setLight(this.env.state.night); this.fx.setAir(this.env); if (simulate) this.fx.traffic(this.traffic.renderList || [], camPos, dt, this.env.state);
     this.fx.update(simulate ? dt : 0, this.camera);
     this.debris.update(simulate ? dt : 0);
-    VIEW.set(this.camera, !!this.mirrors?.on || mode === 'photo' || !!this._wide);
+    VIEW.set(this.camera, !!this.mirrors?.on || mode === 'photo' || !!this._wide); BEHIND.at(this.camera, dt, this.world.collision, VIEW.on);
     if (this.trafficRenderer) {
       const moving = this.replay.active ? this.replay.trafficList : this.traffic.renderList;
       this.trafficRenderer.wet = this.env.state.wetness || 0;
@@ -1435,7 +1437,7 @@ export class Game {
     this.fx2.view = (this.airView ||= new AirView()).update(this, simulate ? dt : 0, mode === 'drive' || !this.onFoot.active); { const low = this.preset.post === 'off' && this.preset.textureSize > 256 && !this.rm.look; if (low || this.cones) (this.cones ||= new BeamCones(this.scene)).update(this.fx2.view.air, low); }
     this.fx2.driving = mode === 'drive' && !this.onFoot.active; this.fx2.still = !simulate; this.fx2.went = (this.fx2.went || 0) + 1;
     if (this._kinds?.left && this.state.mode === 'drive') this._firstSight();
-    this.rm.render(this.scene, this.camera, dt); this._drawn = true;
+    this.newcomers?.update(dt); this.rm.render(this.scene, this.camera, dt); this._drawn = true;
     if (mode === 'photo') this.photo.afterRender();
     // UI
     if (mode !== 'menu' && mode !== 'photo' && mode !== 'replay' && mode !== 'cutscene') this.hud.update(dt + (this._hudDt || 0), this);

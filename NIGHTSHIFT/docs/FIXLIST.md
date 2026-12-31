@@ -1728,6 +1728,19 @@ Asked for: the physics and the nature of an off-road game (Over the Hill was nam
 - [ ] On slopes of 60 % a 4x4 rolls over and slides a long way, as it would. There's no warning of it but the look of the hill.
 - [ ] On the WebGPU renderer (not the default) the country is as it was: its ground is drawn by WebGL's shaders.
 
+## 1.25: smoother, songs, a town that learns
+- [x] Vehicles from 46 m on are one draw each instead of ten to twenty (paint, glass, lamps, trim and wheels in one shape): 57 to 117 draws a picture fewer in three streets on Low, 1.3 to 2.1 ms of the processor's time (test
+  computer without a graphics card)
+- [x] A street racer, a police jeep, somebody stepping out of a gate: their shaders were made in the picture they first came into, up to nine at once. Made on the side now, shown when ready (`src/core/Newcomers.js`); right
+  beside you at once as before. Shaders once made are kept
+- [x] A car's full model went to the graphics card in one go, up to 40 MB: corners shared and packed (`src/traffic/Pack.js`), the most at once on the same drive 52 -> 18 MB
+- [x] `tools/dev/freezes.mjs` counted a whole picture where only a few rows of it are sent: 8077 MB on a drive that were 114. `--nodraw 1` leaves the drawing out, `--who 1` says who sends and for whom shaders are made
+- [ ] Still over 50 ms on the test computer in fewer than one in a hundred pictures of a drive, longest 109: not one cause, several small ones
+- [x] People and vehicles behind a house are neither drawn nor moved (`src/renderer/Behind.js`), people behind your back posed every fourth picture. `tools/dev/behind.mjs` draws each scene with and without them: 48 pictures
+  in four towns, 344 of 715 vehicles and 20 of 101 people in view behind something, not one that could have been seen
+- [x] Played together: where the other's game had run the traffic for a while, everybody on foot vanished when it was yours again, and a rider could stop the picture (their scooter 12 isn't our motorbike 12)
+- [ ] Your own car takes some 60 draws
+
 ## 1.24: a town with a will of its own
 - [x] Whoever was knocked off a scooter stayed lying, and the scooter stood up and moved aside by itself: they get up after a while, pick it up, wheel it to the side and ride on; with nobody there it stays where it is
   (`tools/dev/fallen.mjs`)

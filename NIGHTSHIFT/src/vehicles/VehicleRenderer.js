@@ -207,7 +207,8 @@ export class VehicleRenderer {
 
   // what's only a few dots of the picture from where one stands isn't drawn (a parked Subaru was a hundred and fifty draws: badges, bolts, dials)
   _small(eye, s) {
-    const L = this._bits ||= (() => { const A = [], v = new THREE.Vector3(); this.group.updateMatrixWorld(true); for (const root of [this.lod0, this.lod1, ...(this.wheels || []).map((w) => w.pivot)]) root?.traverse((o) => { if (!o.isMesh || o.isSkinnedMesh || !o.geometry) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); const r = o.geometry.boundingSphere.radius * v.setFromMatrixScale(o.matrixWorld).x; if (r < 0.3) A.push({ o, r, mask: o.layers.mask, off: false }); }); return A.sort((a, b) => a.r - b.r); })();
+    if (this.group.userData.waits) return;   // (core/Newcomers.js has its layers just now)
+    const L = this._bits ||= (() => { const A = [], v = new THREE.Vector3(); this.group.updateMatrixWorld(true); for (const root of [this.lod0, this.lod1, ...(this.wheels || []).map((w) => w.pivot)]) root?.traverse((o) => { if (!o.isMesh || o.isSkinnedMesh || !o.geometry) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); const r = o.geometry.boundingSphere.radius * v.setFromMatrixScale(o.matrixWorld).x; if (r < 0.3) A.push({ o, r: /^cabin(Needle|Hub|Dials|Radio)/.test(o.material?.name || '') ? r * 0.12 : r, mask: o.layers.mask, off: false }); });   /* (the needles and the radio's display: for whoever sits in it) */ return A.sort((a, b) => a.r - b.r); })();
     const d = Math.max(0, Math.hypot(eye.x - s.x, eye.y - s.y - 0.8, eye.z - s.z) - 2.5), least = d * (VehicleRenderer.dots || 0.0025); for (const b of L) { const off = b.r < least; if (off === b.off) continue; b.off = off; if (off) { b.mask = b.o.layers.mask; b.o.layers.mask = 0; } else b.o.layers.mask = b.mask; }
   }
 

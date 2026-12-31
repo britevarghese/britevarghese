@@ -3,6 +3,7 @@
 // instanced light glows / headlight ground beams. Never hundreds of individual car objects.
 import { seatWheel } from '../vehicles/WheelSeat.js';
 import { VIEW } from '../renderer/ViewCull.js';
+import { BEHIND } from '../renderer/Behind.js';
 import * as THREE from 'three';
 import { TrafficPlates } from '../vehicles/Plates.js';
 import { TrafficNames } from '../vehicles/Names.js';
@@ -20,6 +21,7 @@ import { dressCarMaterial, cloneCarMaterial, carEnv } from '../vehicles/CarMater
 import { addGrime, usual } from '../vehicles/Grime.js';
 import { takesPaint, splitPaint, plainPaint, asPaint } from '../vehicles/Repaint.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { pack } from './Pack.js';
 
 const LAMPS_LIT = 200;   // (lamps with their glass alight at once, the nearest vehicles')
 const BEAMS = 96, BEAM_ROWS = 5, BEAM_DZ = 5;   // the headlights' light on the road: 20 m of it from the lamps on, 7 m wide
@@ -65,7 +67,7 @@ export class TrafficRenderer {
     this.scene = scene; this.warm = warm;
     this.types = {};
     this._typesN = 0; this._typesV = -1;   // (bumped as a type or its riders come in: the lists in _lists made again)
-    this.max = maxPerType;
+    this.max = maxPerType; this.oneAt = 46;   // (m: from here on a vehicle is one draw, _oneDraw)
     const W = lib.wheels;
     const tireGeo = W.getObjectByName('tire_lod1')?.geometry || W.getObjectByName('tire').geometry;
     const rimGeo = W.getObjectByName('rim_4').geometry;
@@ -157,7 +159,7 @@ export class TrafficRenderer {
     const meshes = []; for (const L of entry.lods) for (const v of Object.values(L)) { const m = v?.mesh || v; if (m?.isMesh) meshes.push(m); }
     const done = () => { this._wt.delete(type); entry.key = this.lib.modelOf?.[type]?.key || type; this.types[type] = entry; this._typesN++; this._attachRider(type); };
     (this._wt ||= new Set()).add(type);
-    this._warmAll(meshes).then(done);
+    this._warmAll(meshes).then(() => this.send?.(meshes)).then(done, done);
   }
 
   _warmAll(meshes) {
@@ -282,7 +284,8 @@ export class TrafficRenderer {
   // the bike's number, not the car itself: a replay's are new ones every frame
   _rider(c, RD) {
     const M = (this._who ||= new Map());
-    let r = M.get(c.id); if (!r) M.set(c.id, r = this._somebody(RD, c.drv?.sex ?? 'm', c.drv?.age));
+    // (played together, another's game runs the traffic by turns, and its scooter 12 isn't our motorbike 12: somebody new. Whoever sat on the one had a body the other has none of, and the whole street stopped)
+    let r = M.get(c.id); if (r && r.on !== c.type) { this._riderSrc.humans.census.gone(r.who); if (r.with) this._riderSrc.humans.census.gone(r.with.who); r = null; } if (!r) { M.set(c.id, r = this._somebody(RD, c.drv?.sex ?? 'm', c.drv?.age)); r.on = c.type; }
     r.seen = this.tick;
     // (dressed beforehand, near you: knocked off or pulled off it, they're a person at once)
     if (c.dist < 45 && !r.who.made && !r.who.making) { const W = this._riderSrc.humans.wardrobe; if (W && (W._jobs?.size || 0) < 2) W.ready(r.who); }
@@ -391,7 +394,7 @@ export class TrafficRenderer {
     // drawing a good part of a frame's garbage)
     if (this._typesV !== this._typesN) this._lists();
     const TA = this._typeArr, RA = this._riderArr;
-    for (let i = 0; i < TA.length; i++) { const C = TA[i]._cnt; C[0] = 0; C[1] = 0; }
+    for (let i = 0; i < TA.length; i++) { const C = TA[i]._cnt; C[0] = 0; C[1] = 0; C[2] = 0; }
     for (let i = 0; i < RA.length; i++) { const R = RA[i]._rc; for (let j = 0; j < R.length; j++) { R[j][0] = 0; R[j][1] = 0; } }
     let wi = 0, gi = 0, ti = 0, bi = 0, ii = 0, ui = 0, li = 0;
     const tNow = performance.now() / 1000;
@@ -406,7 +409,9 @@ export class TrafficRenderer {
       if (!T) continue;
       if (c.crush && this.crushed?.place(c, this.tick, camera)) { c.drawn = this.tick; continue; }   // (one that's been in a crash: Crushed.js)
       { const dx = c.x - camera.position.x, dz = c.z - camera.position.z; if (dx * dx + dz * dz > 260 && !VIEW.sees(c.x, c.y + 1, c.z, 6 + (T.length || 4.6) * 0.6)) continue; }   // (behind one's back, its shadow too)
-      const lod = c.lod === 0 || T.lods.length < 2 ? 0 : 1;
+      // (nor one behind a house. By day: at night its headlights are round the corner before it is)
+      if (!lightsOnAll && c.dist > 16 && (c.hid || ((this.tick + (c.id | 0)) & 7) === 0)) c.hid = BEHIND.is(c.x, c.y, c.z, (c.spec?.l || T.length || 4.6) / 2 + 0.6, (c.spec?.l || 4) > 6 ? 3.6 : 2.1); else if (c.hid && (lightsOnAll || c.dist <= 16)) c.hid = false; if (c.hid) continue;
+      const lod = c.lod === 0 || T.lods.length < 2 ? 0 : T.lods.length > 2 && c.dist > this.oneAt ? 2 : 1;
       const n = T._cnt[lod];
       if (n >= this.max) continue;
       T._cnt[lod] = n + 1;
@@ -693,7 +698,7 @@ TrafficRenderer.prototype._importSteps = function* (scene, src, man, max, type) 
       parts.push({ mesh, ...opts });
     };
     for (const G of groups.values()) {
-      const geo = merge(G.geos);
+      const geo = carEnv.look ? merge(G.geos) : yield* pack(merge(G.geos));
       let mat;
       if (G.kind === 'paint') { mat = cloneCarMaterial(G.mat); mat.color = new THREE.Color(1, 1, 1); if (G.own) asPaint(type, mat, G.map); }
       // (double-sided where the model's own materials were: some models' panels are single faces wound either way)
@@ -703,10 +708,10 @@ TrafficRenderer.prototype._importSteps = function* (scene, src, man, max, type) 
       yield;
     }
     for (const W of wheelGroups.values()) {
-      add(merge(W.geos), dressCarMaterial(W.mat), { kind: 'wheel', wheel: true, kd: W.kd });
+      add(carEnv.look ? merge(W.geos) : yield* pack(merge(W.geos)), dressCarMaterial(W.mat), { kind: 'wheel', wheel: true, kd: W.kd });
       yield;
     }
-    entry.lods.push(parts);
+    entry.lods.push(parts); if (lodName === 'lod1') entry.far = { groups: [...groups.values()], wheels: [...wheelGroups.values()] };
   }
   for (const id of WHEEL_IDS) {  // (in the order the traffic's springs have them)
     const h = root0.getObjectByName('wheel_' + id);
@@ -722,8 +727,61 @@ TrafficRenderer.prototype._importSteps = function* (scene, src, man, max, type) 
   entry.tail = tl ? tl.clone() : new THREE.Vector3(0.7, 0.8, -(man?.length || 4.6) / 2 + 0.1);
   if (entry.bike && !lampsOf(type)) { entry.head.set(0, 0.95, (man?.length || 2) / 2 - 0.1); entry.tail.set(0, 0.8, -(man?.length || 2) / 2 + 0.08); }
   entry.length = man?.length || 4.6;
+  if (entry.far && !carEnv.look) { yield; entry.lods.push(yield* this._oneDraw(scene, entry, max)); } entry.far = null;
   return entry;
 };
+
+// From some way off a vehicle is one draw: its paint, glass, lamps, trim and wheels in one piece, each corner with its own colour, how metal and how rough it is, and whether it takes the car's colour; only a painted
+// livery (a bus, a lorry) keeps its picture. (Every kind of vehicle about, however far, was eight to twelve draws: a street's traffic a third of all there was to hand over)
+TrafficRenderer.prototype._oneDraw = function* (scene, entry, max) {
+  const L = [], parts = [], P = new THREE.Vector3(), put = (g, c, me, ro, own, M = null) => L.push({ g, c, me, ro, own, M });
+  const own = (geo, mat, opts) => { const g = new THREE.BufferGeometry(); for (const k of Object.keys(geo.attributes)) if (k !== 'aDirt') g.setAttribute(k, geo.attributes[k]); g.setIndex(geo.index); g.boundingSphere = geo.boundingSphere; return this._farMesh(scene, g, mat, max, entry, opts); };
+  const of1 = entry.lods[1]; let at = 0;
+  for (const G of entry.far.groups) {
+    const m = G.mat, made = of1[at++]; if (G.kind === 'tex' || (G.kind === 'paint' && (m.map || G.own))) {
+      // (its picture by the triangle, where those are small or there's little of it)
+      const pic = G.own ? G.map : m.map, big = bigOf(G.geos); if (big > 0 && pic) { parts.push(own(made.mesh.geometry, made.mesh.material, { kind: G.kind, color: made.color })); continue; }
+      for (const g of G.geos) { if (pic) { const C = yield* byTriangle(g, pic, m); if (!C) continue; L.push({ g, C, c: null, me: Math.min(m.metalness ?? 0.2, 0.6), ro: m.roughness ?? 0.5, own: G.kind === 'paint' ? 1 : 0, M: null }); } else put(g, [1, 1, 1], 0.2, 0.34, 1); } continue;
+    }
+    if (G.kind === 'paint') for (const g of G.geos) put(g, [1, 1, 1], Math.min(m.metalness ?? 0.2, 0.35), Math.min(m.roughness ?? 0.3, 0.34), 1);
+    else if (G.kind === 'glass' || G.kind === 'lens') for (const g of G.geos) put(g, [0.04, 0.049, 0.056], 0, 0.07, 0);
+    else if (G.kind === 'head') for (const g of G.geos) put(g, [0.62, 0.64, 0.66], 0.1, 0.16, 0);
+    else if (G.kind === 'tail' || G.kind === 'taillens') for (const g of G.geos) put(g, [0.36, 0.02, 0.018], 0, 0.22, 0);
+    else for (const g of G.geos) put(g, null, 0, 0, 0);
+  }
+  for (const W of entry.far.wheels) { const c = meanOf(W.mat), K = entry.kinds[W.kd]; for (const j of K.hubs) { const h = entry.hubs[j], M = new THREE.Matrix4(); if (h.side !== K.side) M.makeRotationY(Math.PI); M.setPosition(h.pos); for (const g of W.geos) put(g, c, W.mat.metalness ?? 0.1, W.mat.roughness ?? 0.7, 0, M); } }
+  let n = 0; for (const q of L) n += q.g.attributes.position.count; if (!n) return parts; const pos = new Float32Array(n * 3), nor = new Int8Array(n * 4), col = new Uint8Array(n * 4), mr = new Uint8Array(n * 4), b8 = (v) => Math.max(0, Math.min(255, Math.round(v * 255))); let o = 0;
+  for (const { g, c, C: C0, me, ro, own: mine, M } of L) {
+    const A = g.attributes.position.array, N = g.attributes.normal.array, C = C0 || g.attributes.color?.array, R = C0 ? null : g.attributes.aMR?.array, k = A.length / 3, e = M?.elements;
+    for (let i = 0; i < k; i++, o++) {
+      let x = A[i * 3], y = A[i * 3 + 1], z = A[i * 3 + 2], u = N[i * 3], v = N[i * 3 + 1], w = N[i * 3 + 2]; if (e) { const X = e[0] * x + e[8] * z + e[12], Z = e[2] * x + e[10] * z + e[14], U = e[0] * u + e[8] * w; w = e[2] * u + e[10] * w; u = U; x = X; y += e[13]; z = Z; }
+      pos[o * 3] = x; pos[o * 3 + 1] = y; pos[o * 3 + 2] = z; nor[o * 4] = u * 127; nor[o * 4 + 1] = v * 127; nor[o * 4 + 2] = w * 127; const s = c || (C ? [C[i * 3], C[i * 3 + 1], C[i * 3 + 2]] : [0.05, 0.05, 0.05]); col[o * 4] = b8(s[0]); col[o * 4 + 1] = b8(s[1]); col[o * 4 + 2] = b8(s[2]); col[o * 4 + 3] = 255; mr[o * 4] = b8(c || !R ? me : R[i * 2]); mr[o * 4 + 1] = b8(c || !R ? ro : R[i * 2 + 1]); mr[o * 4 + 2] = mine ? 255 : 0;
+    } yield;
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true)); g.setAttribute('color', new THREE.BufferAttribute(col, 4, true)); g.setAttribute('aMRP', new THREE.BufferAttribute(mr, 4, true));
+  parts.unshift(this._farMesh(scene, yield* pack(g), farMaterial(), max, entry, { kind: 'paint', color: true })); return parts;
+};
+TrafficRenderer.prototype._farMesh = function (scene, geo, mat, max, entry, opts) {
+  const mesh = this.near.add(new THREE.InstancedMesh(geo, mat, max)); if (!geo.boundingSphere) geo.computeBoundingSphere(); for (const q of [...Object.values(geo.attributes), geo.index]) if (q && !q.isInterleavedBufferAttribute) q.onUpload(letGo);
+  mesh.name = 'trafficFar'; mesh.count = 0; mesh.visible = false; mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = false; if (opts.color) mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3); if (!mat.userData.farGrime && mat.name === 'carFar') { mat.userData.farGrime = true; addGrime(mat, entry.grime); } geo.setAttribute('aDirt', new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4)); scene.add(mesh); return { mesh, ...opts, dirt: geo.attributes.aDirt };
+};
+// how large the triangles of a part are, as one sees them: less than nothing: no bigger than a few pixels from 46 m on, or not much of it at all
+function bigOf(geos) { let a = 0, e = 0; for (const g of geos) { const P = g.attributes.position.array; for (let i = 0; i < P.length; i += 9) { const ux = P[i + 3] - P[i], uy = P[i + 4] - P[i + 1], uz = P[i + 5] - P[i + 2], vx = P[i + 6] - P[i], vy = P[i + 7] - P[i + 1], vz = P[i + 8] - P[i + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, A = Math.sqrt(x * x + y * y + z * z) / 2; a += A; e += A * Math.sqrt(A * 2); } } return a < 2.2 ? -1 : e / a - 0.3; }
+// each triangle's colour out of its picture, on its three corners (linear); null: no picture to be had
+const PICS = new WeakMap(), picOf = (t) => { let p = PICS.get(t); if (p !== undefined) return p; p = null; try { const I = t.image, w = Math.min(256, I.width), h = Math.min(256, I.height), v = document.createElement('canvas'); v.width = w; v.height = h; const x = v.getContext('2d', { willReadFrequently: true }); x.drawImage(I, 0, 0, w, h); p = { w, h, d: x.getImageData(0, 0, w, h).data }; } catch { p = null; } PICS.set(t, p); return p; };
+function* byTriangle(g, t, mat) {
+  const p = picOf(t), U = g.attributes.uv?.array; yield; if (!p || !U) return null; const n = U.length / 2, C = new Float32Array(n * 3), k = mat.color || { r: 1, g: 1, b: 1 }, { w, h, d } = p, rx = t.repeat?.x ?? 1, ry = t.repeat?.y ?? 1, ox = t.offset?.x ?? 0, oy = t.offset?.y ?? 0;
+  for (let i = 0; i < n; i += 3) { let r = 0, G = 0, b = 0; const cu = (U[i * 2] + U[i * 2 + 2] + U[i * 2 + 4]) / 3, cv = (U[i * 2 + 1] + U[i * 2 + 3] + U[i * 2 + 5]) / 3; for (let q = 0; q < 4; q++) { let u = q ? (cu + U[(i + q - 1) * 2]) / 2 : cu, v = q ? (cv + U[(i + q - 1) * 2 + 1]) / 2 : cv; u = u * rx + ox; v = v * ry + oy; u -= Math.floor(u); v -= Math.floor(v); if (t.flipY) v = 1 - v; const o = (Math.min(h - 1, (v * h) | 0) * w + Math.min(w - 1, (u * w) | 0)) * 4; r += lin(d[o]); G += lin(d[o + 1]); b += lin(d[o + 2]); } r *= k.r / 4; G *= k.g / 4; b *= k.b / 4; for (let q = 0; q < 3; q++) { const o = (i + q) * 3; C[o] = r; C[o + 1] = G; C[o + 2] = b; } if (i % 9000 === 0) yield; }
+  return C;
+}
+// a picture's mean colour (a wheel's, a tyre's), once for each
+const MEANS = new WeakMap(), meanOf = (mat) => { let c = MEANS.get(mat); if (c) return c; c = mat.color ? [mat.color.r, mat.color.g, mat.color.b] : [0.1, 0.1, 0.1]; const I = mat.map?.image; if (I) { try { const v = document.createElement('canvas'); v.width = v.height = 8; const x = v.getContext('2d', { willReadFrequently: true }); x.drawImage(I, 0, 0, 8, 8); const D = x.getImageData(0, 0, 8, 8).data; let r = 0, g = 0, b = 0, n = 0; for (let i = 0; i < D.length; i += 4) { if (D[i + 3] < 40) continue; r += lin(D[i]); g += lin(D[i + 1]); b += lin(D[i + 2]); n++; } if (n) c = [c[0] * r / n, c[1] * g / n, c[2] * b / n]; } catch { c = [0.06, 0.06, 0.06]; } } MEANS.set(mat, c); return c; };
+function farMaterial() {
+  const m = new THREE.MeshStandardMaterial({ name: 'carFar', vertexColors: true, metalness: 0.3, roughness: 0.4, side: THREE.DoubleSide }); m.onBeforeCompile = (sh) => {
+    sh.vertexShader = 'attribute vec4 aMRP;\nvarying vec2 vMR;\n' + sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\n  vColor.rgb = color.rgb * mix( vec3( 1.0 ), instanceColor.rgb, aMRP.z );\n#endif').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vMR = aMRP.xy;');
+    sh.fragmentShader = 'varying vec2 vMR;\n' + sh.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vMR.y;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vMR.x;');
+  }; m.customProgramCacheKey = () => 'carFar'; return carEnv.use(m);
+}
 
 const _seatQ = new THREE.Quaternion(), _seatE = new THREE.Euler();
 const _hq = new THREE.Quaternion(), _hs = new THREE.Quaternion(), _hm = new THREE.Matrix4(), _hl = new THREE.Matrix4(), _hp = new THREE.Vector3(), _one = new THREE.Vector3(1, 1, 1), _X = new THREE.Vector3(1, 0, 0), _Y = new THREE.Vector3(0, 1, 0), _hc = new THREE.Color();
@@ -732,7 +790,7 @@ TrafficRenderer.prototype._lists = function () {
   this._typesV = this._typesN;
   this._typeArr = Object.values(this.types);
   for (const T of this._typeArr) {
-    T._cnt ||= [0, 0];
+    T._cnt ||= [0, 0, 0];
     if (!T.imported) { T._lodE = T.lods.map((m) => Object.entries(m)); T._lodV = T.lods.map((m) => Object.values(m)); }
   }
   this._riderArr = Object.values(this.riders || {});
