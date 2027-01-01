@@ -1769,8 +1769,9 @@ Asked for: the physics and the nature of an off-road game (Over the Hill was nam
     good; now four clear within 66 s.
   - [ ] In the fifth a motorbike still stood 120 s for a bus across its way: find out which bus, and why that one stood.
   - [ ] Jams after that (1.26.0's last round failed on it: 11, 6 and 8 vehicles stuck at the end, 0 or 1 before): holding a car dead still when it rolled backwards took away what had opened full junctions by accident, cars shoving each
-    other back. Ten minutes of accidents at Peravoor's junction, stuck vehicles added up every half minute: before 10/14/3, with that fix 130/32. Now they ease back at a walk with nobody behind (101/9/0/2), and two nose to nose
-    on a narrow street edge over to their own side (being measured).
+    other back. Ten minutes of accidents at Peravoor's junction, stuck vehicles added up every half minute, each run: as before 10 14 3; held dead still 130 32; backing off further when asked 0 25 12 64 35 43; easing back at a walk
+    with nothing behind 101 9 0 2 30 20; and edging over to one's own side nose to nose 94 1 1 30 63 96; and who stands in the junction first 96 44. None of these is as good as leaving it alone, all taken out again. Now a car stops
+    dead only for a PERSON right behind it (being measured). Two or three runs say nothing here: six at least.
   - [ ] The road from Peravoor to Kanichar as on the user's 171 pictures, every building, wall, bank, pole and plant: places/peravoor-kanichar.md says what stands where. Missing: about 950 m between view points 40 and 41.
   - [ ] Not there yet: the auto rank on the junction's north-west arm, the open-air stair of the shopping centre, zebra crossings at 75.7322 and 75.7333, the big tree by the petrol pump, the curved concrete building by the stand.
 - [ ] Seen once in some seventy starts (not again): a 4x4 off the road near Peravoor (59673, 212162), beside a tea stall, set back 0.7 and 0.9 m in one picture at 75 km/h.

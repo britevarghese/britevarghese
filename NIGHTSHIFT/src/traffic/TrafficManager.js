@@ -726,7 +726,7 @@ export class TrafficManager {
     return !dynamic.some((v) => near(v.physics.s.x, v.physics.s.z, 2.2)) && !(this.crossing || EMPTY).some((q) => near(q.x, q.z, 0.3)) && !this._bodyBehind(c, d);
   }
   // somebody on foot right behind it: the officer, whoever stands by, whoever walks at the road's edge (a car backed into the policeman who was sorting out the road for it)
-  _bodyBehind(c, d) { const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw), hl = c.spec.l / 2, hw = c.spec.w / 2 + 0.3; for (const L of [this.folk, this.verge]) if (L) for (let i = 0; i < L.length; i++) { const q = L[i], dx = q.x - c.x, dz = q.z - c.z, al = dx * fx + dz * fz; if (al < 0 && al > -(hl + d + 0.3) && q.rideOf !== c && Math.abs(-dx * fz + dz * fx) < hw) return true; } return false; }
+  _bodyBehind(c, d) { const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw), hl = c.spec.l / 2, hw = c.spec.w / 2 + 0.3; for (const L of [this.folk, this.verge, this.crossing]) if (L) for (let i = 0; i < L.length; i++) { const q = L[i], dx = q.x - c.x, dz = q.z - c.z, al = dx * fx + dz * fz; if (al < 0 && al > -(hl + d + 0.3) && q.rideOf !== c && Math.abs(-dx * fz + dz * fx) < hw) return true; } return false; }
 
   // the traffic and everything else on the road but itself (me), as a patrol car or a street racer sees it: the player's
   // car, those they've left about, other patrol cars and racers. (Told of the traffic alone, they drove into the
@@ -769,7 +769,7 @@ export class TrafficManager {
       const L = []; let o = c;
       while (o && L.length < 7 && !L.includes(o) && o.state === 'drive' && o.v < 0.3 && !o.jamGo && !o.jamHold) { L.push(o); o = o.whyCar; }
       if (o !== c || L.length < 2) continue;
-      const go = L.sort((a, b) => a.ringN - b.ringN || this._inBox(b) - this._inBox(a) || b.gapNow - a.gapNow)[0]; go.ringN++;
+      const go = L.sort((a, b) => a.ringN - b.ringN || b.gapNow - a.gapNow)[0]; go.ringN++;
       for (const q of L) { q.jamGo = q === go; q.jamHold = q !== go; }
       this._ring = { t: 9, go, cars: L, x: go.x, z: go.z }; this.rings.n++;
       return;
@@ -810,7 +810,7 @@ export class TrafficManager {
         }
         if (!no) for (const o of this._others) if (Math.abs(o.x - G.x) < 13 && Math.abs(o.z - G.z) < 13 && this._overlap(G, o)) { no = true; break; }
       }
-      if (no) continue; let v = B.length + (c.ringN || 0) * 1.3 - Math.min(c.sT, 60) / 50 - (this._inBox(c) ? 2.4 : 0); for (const o of B) if (!this._clearBehind(o, 3.2, this.dyn || EMPTY)) v += 0.6;
+      if (no) continue; let v = B.length + (c.ringN || 0) * 1.3 - Math.min(c.sT, 60) / 50; for (const o of B) if (!this._clearBehind(o, 3.2, this.dyn || EMPTY)) v += 0.6;
       if (v < few) { few = v; best = c; bb = B; }
     }
     if (!best) return; const L = [best]; for (const q of this.cars) if (q !== best && q.state === 'drive' && (bb.includes(q) || (q.v < 1.5 && hyp(q.x - best.x, q.z - best.z) < 16 && !this._leads(q, best)))) L.push(q);   // (not those before it on its own way: they go too)
@@ -860,7 +860,7 @@ export class TrafficManager {
       if (al > 0 && al < near && Math.abs(-dx * fz + dz * fx) < 2.5 && Math.sin(q.yaw) * fx + Math.cos(q.yaw) * fz > 0.3) { near = al; o = q; }
     }
     if (!o || o.backT > 0) return;
-    if (this._back(o, dynamic, true)) return; if (n > 1) this._waveBack(o, dynamic, n - 1);
+    if (this._clearBehind(o, 3.2, dynamic)) o.backT = 2.4; else if (n > 1) this._waveBack(o, dynamic, n - 1);
   }
 
   // (one standing still further on than dStill only if it's alongside: a car stopped in its own lane beyond the
@@ -922,25 +922,13 @@ export class TrafficManager {
     const p = q.who ? q : q.p; if (!p?.who || p.down || p.dodge > 0 || p.crossing || p.kerb || p.fight || p.flee || p.shove) return;
     const s = r >= 0 ? 1.2 : -1.2; p.dodge = 0.7; p.dx = -Math.cos(c.yaw) * s; p.dz = Math.sin(c.yaw) * s; if (c.honk <= 0) { c.honk = 6; bus.emit('traffic:honk', { x: c.x, z: c.z, type: c.type }); }
   }
-  // does it stand in the middle of a junction, if only with its tail? Then it goes first, out of everybody's way (a bus that had just turned was told to wait, and those let go instead couldn't get past the end of it)
-  _inBox(c) { return c.path?.kind === 'connector' || (c.path?.kind === 'lane' && c.s < c.spec.l / 2 + 0.8) ? 1 : 0; }
-  // a hand's breadth at a time over to its own side of the road, where there's nobody and nothing. -> true while it still moves
-  _edge(c, dt) {
-    if (c.path?.kind !== 'lane' || c.v > 0.5) return false; const to = -Math.min(0.55, kerbRoom(c.path)); if (!(c.lat > to + 0.03)) return false;
-    const d = Math.min(0.22 * dt, c.lat - to); c.path.sample(c.s, tmp); const mx = tmp.dz * d, mz = -tmp.dx * d, hl = c.spec.l / 2 + 0.2, hw = c.spec.w / 2, fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
-    for (const L of [this.folk, this.verge, this.crossing]) if (L) for (const q of L) { const dx = q.x - c.x, dz = q.z - c.z, r = dz * fx - dx * fz; if (q.rideOf !== c && r < 0 && r > -(hw + 0.45) && Math.abs(dx * fx + dz * fz) < hl) return false; }
-    const G = this._eg ||= { spec: null, x: 0, z: 0, yaw: 0 }; G.spec = c.spec; G.yaw = c.yaw; G.x = c.x + tmp.dz * 0.15; G.z = c.z - tmp.dx * 0.15; for (const q of this.cars) if (q !== c && Math.abs(q.x - c.x) < 12 && Math.abs(q.z - c.z) < 12 && this._overlap(G, q) && !this._overlap(c, q)) return false; for (const q of this._others || EMPTY) if (Math.abs(q.x - c.x) < 12 && Math.abs(q.z - c.z) < 12 && this._overlap(G, q) && !this._overlap(c, q)) return false;
-    c.x += mx; c.z += mz; if (this._footprintBlocked(c)) { c.x -= mx; c.z -= mz; return false; } c.lat -= d; if (c.latT > c.lat) c.latT = c.lat; if (c.phys) { c.phys.s.x += mx; c.phys.s.z += mz; } if (c.bk) { c.bk.x += mx; c.bk.z += mz; } return true;
-  }
-  // asked to make room: it backs off a couple of metres, if there's room behind it. -> true if it does
-  _back(c, dynamic, now = false) { if ((!now && !this._backs(c)) || !this._clearBehind(c, c.spec.bike ? 2.2 : 3.2, dynamic)) return false; c.backT = 2.4; return true; }
   // can it back off when it's asked to? (a two-wheeler is walked back by its rider, once it has stood a while: nobody ever asked one, and a motorbike and a scooter nose to nose in the middle of a junction held up a whole town)
   _backs(c) { return !c.spec.bike || c.sT > 12; }
   // one of two in each other's way backs off a couple of metres: the one still in its lane rather than the one on its
   // turn, else `first`, if it's got room behind it. (null: that one's no help backing off)
   _backOff(a, b, first, dynamic) {
     const turning = (c) => c?.path?.kind === 'connector', L = turning(a) && !turning(b) ? [b, a] : turning(b) && !turning(a) ? [a, b] : first === b ? [b, a] : [a, b];
-    for (const c of L) if (c && this._back(c, dynamic)) return true;
+    for (const c of L) if (c && this._backs(c) && this._clearBehind(c, c.spec.bike ? 2.2 : 3.2, dynamic)) { c.backT = 2.4; return true; }
     return false;
   }
 
@@ -960,10 +948,8 @@ export class TrafficManager {
     // (o behind its middle already: it's past)
     if (!hit || (o.x - c.x) * Math.sin(c.yaw) + (o.z - c.z) * Math.cos(c.yaw) < 0) return false;
     if (c.v < 0.5) { c.jamWait = (c.jamWait || 0) + dt; c.jamAll = (c.jamAll || 0) + dt; }
-    // (nose to nose on a narrow street, each half a metre too far over to the middle: both edge over to their own side, as one does there. They stood like that for five minutes, two queues and a police jeep behind them)
-    if (c.jamWait > 3 && Math.cos(c.yaw - o.yaw) < -0.6) { const a = this._edge(c, dt), b = this._edge(o, dt); if (a || b) return true; }
-    if (!(o.backT > 0) && this._back(o, dynamic)) { /* (it makes room) */ }
-    else if (c.jamWait > 5 && !(o.backT > 0) && !(c.backT > 0)) { c.jamWait = 1.5; this._waveBack(o, dynamic, 4); if (!(o.backT > 0)) this._back(c, dynamic); }
+    if (!(o.backT > 0) && this._backs(o) && this._clearBehind(o, o.spec.bike ? 2.2 : 3.2, dynamic)) o.backT = 2.4;
+    else if (c.jamWait > 5 && !(o.backT > 0) && !(c.backT > 0)) { c.jamWait = 1.5; this._waveBack(o, dynamic, 4); if (!(o.backT > 0) && this._backs(c) && this._clearBehind(c, c.spec.bike ? 2.2 : 3.2, dynamic)) c.backT = 2.4; }
     if (c.jamAll > 24) { const g = !this._inView(o) ? o : !this._inView(c) ? c : null; if (g) { g.jamOff = true; c.jamAll = 12; } else if (c.jamAll > 45) c.jamThru = true; }
     return true;
   }
@@ -1028,9 +1014,9 @@ export class TrafficManager {
     if (c.gapNow < 0.6) { k.throttle = 0; k.brake = 1; }
     k.handbrake = 0;
     if (vDes < 0.3 && sp < 0.8 && acc <= 0.05) { k.throttle = 0; k.brake = 0; k.handbrake = 1; }  // held at a stop (braking there would reverse)
-    // (rolling backwards: the brake pedal is the way back from a standstill, so whoever braked hard for somebody behind them, backing off, went at them all the faster - 12 km/h, at the officer directing the traffic. At a walk, and
-    // only as long as there's nobody and nothing behind. Not stopped dead: held cars easing back is what opens a full junction, without it eleven stood at its mouths for good)
-    { const back = -(s.vx * Math.sin(s.yaw) + s.vz * Math.cos(s.yaw)); if (!(c.backT > 0) && back > 0.12) { if (!this._clearBehind(c, 1.2, this.dyn || EMPTY)) { k.brake = 0; if (!(k.throttle > 0)) k.handbrake = 1; } else if (back > 1.2) k.brake = 0; } }
+    // (rolling backwards: the brake pedal is the way back from a standstill, so whoever braked hard for somebody behind them, backing off, went at them all the faster - 12 km/h, at the officer directing the traffic. With a person right
+    // behind it stops dead; only then. Held cars rolling back a little is what opens a full junction: stopped always, or for a car behind too, or let go again in some other order, ten minutes of accidents ended with up to thirteen stuck)
+    if (!(c.backT > 0) && s.vx * Math.sin(s.yaw) + s.vz * Math.cos(s.yaw) < -0.12 && this._bodyBehind(c, 1.3)) { k.brake = 0; k.throttle = 0; k.handbrake = 1; }
     if (c.backT > 0) { c.backT -= dt; k.throttle = 0; k.handbrake = 0; k.steer = 0; k.brake = along > -1.1 ? 0.45 : 0; }   // (backing off, see _drive)
     { const t = Math.min(dt, 0.1), n = Math.max(1, Math.ceil(t * 60 - 1e-3)); for (let i = 0; i < n; i++) P.step(t / n, k); }   // (as many steps as fill this picture exactly: see Vehicle.update)
     P.events.length = 0;
