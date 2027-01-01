@@ -1752,10 +1752,12 @@ Asked for: the physics and the nature of an off-road game (Over the Hill was nam
 - [x] People inside vehicles: whoever had somewhere to go walked straight there, through parked and moving cars alike; the crews through the fire engine beside their own. Round them now. The medics got out at 17 km/h: once it stands.
   Cars backed into the officer behind them; cars pulling over for a siren didn't look who walked at the road's edge.
 - [x] Peravoor's main street from the junction to where the road to Kottiyoor turns off, as on the user's fifty pictures (looked at only; where each house stands is OpenStreetMap's, the shops' names are the game's own):
-  `src/places/Bazaar.js`, a table of 73 houses (floors, roof, what hangs over the footpath, colour, what's stood outside). Two buildings near the junction are mapped with eight floors, and stood there six floors high: three and
+  `src/places/Bazaar.js`, a table of some 75 buildings, nearly all of them shops (floors, roof, what hangs over the footpath, colour, what's stood outside). Two buildings near the junction are mapped with eight floors, and stood there six floors high: three and
   four at the most round there now. Roofs of corrugated tin or tiles on posts over the footpath, boards along their edge, tin roofs over the terraces, dresses, bananas, sacks, pots, crates and drums outside, a pipe railing
   along the north side, lattice masts and their wires, the church's gate, wall, steps, arch and shrine, two Norfolk pines, trodden earth instead of a meadow, no trees in the middle of the bazaar; the bus stand's building with two
   floors, dark red pillars, stepped red and white crests and the panchayat's name.
+  - [x] "The peravoor town dont have houses near the road" (user): homes with a garden, a wall and a gate stood on it, most at the Kottiyoor end: every empty plot along a road gets one, and so did what the map calls no more than "a
+    building". No plot there is filled with a home now, the unnamed ones at the road are shops, those behind them plain buildings.
   - [ ] Not there yet: the auto rank on the junction's north-west arm, the open-air stair of the shopping centre, zebra crossings at 75.7322 and 75.7333, the big tree by the petrol pump, the curved concrete building by the stand.
 - [ ] Seen once in some seventy starts (not again): a 4x4 off the road near Peravoor (59673, 212162), beside a tea stall, set back 0.7 and 0.9 m in one picture at 75 km/h.
 - [x] **E to talk opened the pause menu** over the talk box. To type one needs the mouse, so the box let go of it, and a mouse let go of was taken for Esc. Only the player's own Esc pauses now; the same for a cheat and for a choice in the

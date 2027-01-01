@@ -37,7 +37,7 @@ const HOUSES = `59316 212341 2 - - efe6cc
 59479 212321 2 - g a3a7ab d
 59468 212318 2 i i d8d2c2 p
 59459 212315 3 - - f4f4f0
-59432 212295 1 t - f0d98c
+59432 212295 1 t t f0d98c c
 59397 212302 3 i - efe3c4
 59389 212267 2 - i a8322e d
 59371 212254 2 - i f0cf5a d
@@ -52,7 +52,7 @@ const HOUSES = `59316 212341 2 - - efe6cc
 59197 212197 1 i i cfc8ba r
 59172 212204 1 i i a79f92 r
 59058 212218 1 - i c9c2b4 cp
-59039 212217 1 - - a8a49c
+59039 212217 1 - i a8a49c
 59015 212211 2 - - a5a19a
 58984 212204 1 i i c4bcae s
 58966 212195 1 i i d2c6ac sb
@@ -67,7 +67,7 @@ const HOUSES = `59316 212341 2 - - efe6cc
 59518 212318 2 i i cfc6b2 ps
 59494 212298 3 - i ece4d2 c
 59458 212283 2 t t a65a3c s
-59442 212278 1 t - e8d9b4
+59442 212278 1 t t e8d9b4 s
 59444 212240 3 - - c6c6c2
 59407 212254 1 t i eadfc6
 59382 212219 1 t t dccb9c s
@@ -119,12 +119,15 @@ export class Bazaar {
   }
   /** the bus stand's building, if this is it: two floors, dark red pillars, white parapets with red and white crests, the panchayat's name on it */
   static stand(x, z) { return hyp(x - 59316, z - 212341) < 16 ? { fl: 2, pil: 0x7a2622, crest: true, name: 'പേരാവൂർ ഗ്രാമ പഞ്ചായത്ത് ബസ് സ്റ്റാൻഡ്|Bus Stand cum Shopping Complex, Peravoor' } : null; }
+  /** what may be put on an empty plot there: 0 nothing (out towards Kottiyoor it's green between the houses the map has), 1 a shop, no home; 2: none of its business */
+  plot(e, n) { const q = this.near(e, n); return q.d > 38 && hyp(e - this.way[0][0], n - this.way[0][1]) > 60 ? 2 : q.s > 470 ? 0 : 1; }
   /** no tree grows there: along the bazaar, and round the junction */
   bare(e, n) { const q = this.near(e, n); return q.d < (q.s > 480 ? 7 : 14) || hyp(e - this.way[0][0], n - this.way[0][1]) < 46; }
   // at s metres along: [e, n, ue, un]
   point(s) { let i = 1; while (i < this.at.length - 1 && this.at[i] < s) i++; const l = this.at[i] - this.at[i - 1] || 1, t = (s - this.at[i - 1]) / l, [a, b] = this.way[i - 1], [c, d] = this.way[i]; return [a + (c - a) * t, b + (d - b) * t, (c - a) / l, (d - b) / l]; }
   /** which house of the map is which of ours; the others along the street are two floors at the most */
-  lay(pre, hidden) { const free = new Set(this.list); for (let i = 0; i < pre.length; i++) { if (hidden[i]) continue; const P = pre[i]; if (Math.abs(P.ce - this.way[8][0]) > 420 || P.n > 480) continue; let b = null, bd = 9; for (const q of free) { const d = hyp(q.e - P.ce, q.n - P.cn); if (d < bd) { bd = d; b = q; } } if (b) { const old = b.bi; if (old !== undefined && b.bd <= bd) continue; if (old !== undefined) this.by.delete(old); b.bi = i; b.bd = bd; this.by.set(i, b); } else { const q = this.near(P.ce, P.cn); if (q.d < 36 && q.s > 2 && q.s < this.at.at(-1) - 2) this.by.set(i, { most: 2 }); else if (q.d < 260) this.by.set(i, { most: q.d < 90 ? 3 : 4 }); } } this.n.houses = [...this.by.values()].filter((q) => q.f).length; }
+  lay(pre, hidden, list) { const free = new Set(this.list); for (let i = 0; i < pre.length; i++) { if (hidden[i]) continue; const P = pre[i]; if (P.ce < this.way[0][0] - 190 || P.ce > this.way.at(-1)[0] + 30 || Math.abs(P.cn - this.way[8][1]) > 300) continue; let b = null, bd = 9; for (const q of free) { const d = hyp(q.e - P.ce, q.n - P.cn); if (d < bd) { bd = d; b = q; } } if (b) { const old = b.bi; if (old !== undefined && b.bd <= bd) { this.by.set(i, { most: 2, plain: true }); continue; } if (old !== undefined) this.by.set(old, { most: 2, plain: true }); b.bi = i; b.bd = bd; this.by.set(i, b); } else { const q = this.near(P.ce, P.cn), r = Math.sqrt(P.area) / 2; if (q.d - r < 15 && q.s > 2 && q.s < this.at.at(-1) - 2 && P.area > 18) { const h = (Math.imul(i + 1, 0x9e3779b1) >>> 0) / 4294967296; this.by.set(i, { f: Math.max(1, Math.min(2, Math.round((list?.[i]?.[1] || 31) / 31))), roof: h < 0.3 ? 't' : 'i', over: h < 0.3 ? 't' : 'i', c: [0xe6dcc6, 0xd9cdb4, 0xcfc8ba, 0xe9dfc2, 0xd6d8d2][Math.floor(h * 37) % 5], out: ['s', 'c', '', 'p', 'r', ''][Math.floor(h * 91) % 6], own: true }); this.n.more = (this.n.more || 0) + 1; }   /* (one of the map's that says no more than "a building": a shop like the others. They were homes with a garden wall, in the middle of a bazaar where nobody lives on the street) */
+      else if (q.d < 42 && q.s > 2 && q.s < this.at.at(-1) - 2) this.by.set(i, { most: 2, plain: true });   /* (plain: behind the shops, no home with a garden and a gate) */ else if (q.d < 260) this.by.set(i, { most: q.d < 90 ? 3 : 4 }); } } this.n.houses = [...this.by.values()].filter((q) => q.f).length; }
   /** how high it is, of H as the map has it */
   height(bi, H) { const q = this.by.get(bi); return !q ? H : q.f ? q.f * 3.1 : Math.min(H, q.most * 3.1); }
 
@@ -139,7 +142,7 @@ export class Bazaar {
       const at = (a, o, y) => [-(e1 + ue * a + oe * o), y, n1 + un * a + on * o], yaw = Math.atan2(-oe, on); if (!main || L > main.L) main = { L, at, ue, un, oe, on, e1, n1 };
       // how far out there's room for it: short of the tar
       let room = 0; for (let o = 0.6; o < 2.9; o += 0.2) { let on2 = false; for (const f of [0.1, 0.5, 0.9]) if (t.onRoad(e1 + ue * L * f + oe * o, n1 + un * L * f + on * o, 0.15, -1, 9)) { on2 = true; break; } if (on2) break; room = o; }
-      const d = Math.min(room, 2.3); if (q.over === '-' || d < 0.9) continue; let gy = -Infinity; for (const f of [0.05, 0.35, 0.65, 0.95]) gy = Math.max(gy, t.heightAt(e1 + ue * L * f + oe * d, n1 + un * L * f + on * d)); const yw = q.f === 1 ? top + (q.roof === 't' ? -0.14 : 0.1) : g0 + 3.3, yo = Math.max(yw - d * (q.f === 1 ? 0.13 : 0.2), gy + 2.45); if (yo > yw + 0.3) continue; this.n.roofs++;
+      const d = Math.min(room, 2.3); if (q.over === '-' || d < 0.9) continue; let gy = -Infinity; for (const f of [0.05, 0.35, 0.65, 0.95]) gy = Math.max(gy, t.heightAt(e1 + ue * L * f + oe * d, n1 + un * L * f + on * d)); if (gy > g0 + 0.9) continue;   /* (the street is higher than its floor: a plain wall there, no shop, and no roof before it) */ const yw = q.f === 1 ? top + (q.roof === 't' ? -0.14 : 0.1) : g0 + 3.3, yo = Math.max(yw - d * (q.f === 1 ? 0.13 : 0.2), gy + 2.45); if (yo > yw + 0.3) continue; this.n.roofs++;
       if (q.over === 't') { const N = Math.max(1, Math.round(L / 3)), P = [], U = [], I = [], sl = hyp(d + 0.2, yw + 0.25 - yo); for (let k = 0; k <= N; k++) { const a = L * k / N; P.push(...at(a, -0.05, yw + 0.3), ...at(a, d + 0.2, yo - 0.04)); U.push(a / 3.2, sl / 2.4, a / 3.2, 0); if (k < N) { const j = k * 2; I.push(j, j + 1, j + 2, j + 2, j + 1, j + 3); } } const g = new THREE.BufferGeometry(), nx = [], A = [P[0], P[1], P[2]], V = [P[3] - A[0], P[4] - A[1], P[5] - A[2]], W = [P[6] - A[0], P[7] - A[1], P[8] - A[2]]; let N3 = [V[1] * W[2] - V[2] * W[1], V[2] * W[0] - V[0] * W[2], V[0] * W[1] - V[1] * W[0]]; if (N3[1] < 0) { N3 = N3.map((v) => -v); for (let k = 0; k < I.length; k += 3) { const s = I[k + 1]; I[k + 1] = I[k + 2]; I[k + 2] = s; } } const nl = Math.hypot(...N3); for (let k = 0; k < P.length / 3; k++) nx.push(N3[0] / nl, N3[1] / nl, N3[2] / nl); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nx, 3)); const c = new Uint8Array(P.length), s = 0.7 + R() * 0.25; for (let k = 0; k < c.length; k += 3) { c[k] = 240 * s; c[k + 1] = 222 * s; c[k + 2] = 212 * s; } g.setAttribute('color', new THREE.BufferAttribute(c, 3, true)); g.setIndex(I); tiles.push(g); }
       else if (q.over === 'g') { const N = Math.max(2, Math.round(L / 1.2)); for (let k = 0; k < N; k++) { const a = L * k / N, b = L * (k + 1) / N, sag = (v) => -0.16 * Math.sin(v * Math.PI); for (let j = 0; j < 4; j++) { const f = j / 4, h = (j + 1) / 4; K.quad(at(a, d * f, yw + (yo - yw) * f + sag(f)), at(a, d * h, yw + (yo - yw) * h + sag(h)), at(b, d * h, yw + (yo - yw) * h + sag(h)), at(b, d * f, yw + (yo - yw) * f + sag(f)), 0x2f7d4f); } } }
       else this._tin(at, 0, L, -0.05, d + 0.15, yw + 0.05, yo, tin);
@@ -175,7 +178,7 @@ export class Bazaar {
       const mx = (P[0][0] + P[1][0]) / 2, mz = (P[0][2] + P[1][2]) / 2, an = Math.atan2(P[1][0] - P[0][0], P[1][2] - P[0][2]); t.colliders.push({ cx: mx - t.E0, cz: mz + t.N0, hx: 0.05, hz: 1, cos: Math.cos(an), sin: Math.sin(an), angle: an, h: Math.max(P[0][1], P[1][1]) + 0.45, kind: 'barrier', minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 }); this.n.rail = (this.n.rail || 0) + 1; }
     // the old lattice masts, one side and the other, and the wires from each to the next
     let was = null; for (const [s, side] of [[22, 1], [62, N], [104, 1], [150, N], [192, 1], [248, N], [290, 1], [346, N], [396, 1]]) { const q = edge(s, side); if (!q) continue; const e = q.e + q.oe * 0.75, n = q.n + q.on * 0.75; if (t.inBuilding?.(e, n, 0.25) || t.onRoad(e, n, 0.25, -1, 9)) { was = null; continue; } const y = t.heightAt(e, n); was = this._mast(-e, y, n, Math.atan2(-q.oe, q.on), was); t.colliders.push({ cx: -(t.E0 + e), cz: t.N0 + n, hx: 0.2, hz: 0.2, cos: 1, sin: 0, angle: 0, h: y + 8.6, kind: 'pole', minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 }); this.n.masts = (this.n.masts || 0) + 1; }
-    this._church(edge(214, N)); for (const [s, o] of [[297, 8.5], [305, 9.5]]) { const q = edge(s, 1); if (!q) continue; for (const k of [o, o + 2, o - 2, o + 4]) { const e = q.e + q.oe * k, n = q.n + q.on * k; if (!t.inBuilding?.(e, n, 1.2) && !t.onRoad(e, n, 1, -1, 9)) { this._pine(-e, t.heightAt(e, n), n, 15 + (s % 3)); break; } } }
+    this._church(edge(214, N)); for (const [s, o] of [[297, 8.5], [305, 9.5]]) { const q = edge(s, 1); if (!q) continue; for (const k of [o, o + 2, o - 2, o + 4, o + 6.5, o + 9]) { const e = q.e + q.oe * k, n = q.n + q.on * k; if (!t.inBuilding?.(e, n, 1.2) && !t.onRoad(e, n, 1, -1, 9)) { this._pine(-e, t.heightAt(e, n), n, 15 + (s % 3)); break; } } }
     const out = [], m = K.mesh(M.worship.paint, 'bazaar', shadows); if (m) out.push(m); if (this.wires.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.wires, 3)); const w = new THREE.LineSegments(g, M.klWire); w.name = 'wires'; const [e, n] = this.way[6]; w.userData.cc = [e, n]; out.push(w); } this.wires = null; return out;
   }
   _mast(x, y, z, yaw, was) {
