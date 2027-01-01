@@ -1761,6 +1761,9 @@ Asked for: the physics and the nature of an off-road game (Over the Hill was nam
   - [x] An auto pulled away into somebody walking a step in front of it (overs.mjs, 1.26.0's last round): whoever had stood nine seconds no longer looked at people by the road's edge. Right before the nose they always do now.
   - [x] No ground after a jump to another town, haze and black instead (in the Windows test's own picture since 1.22, and not followed up till 1.26.0): a piece of the map was "ready" before it was in the picture, up to five seconds
     while its shaders were prepared. Where you stand it's drawn at once, the phone's travel waits for it, and the Windows test asks for it (groundShown).
+  - [x] An Ertiga backing off went at the officer behind it at 12 km/h, braking hard all the while: the brake pedal is reverse from a standstill. Rolling backwards, they hold it with the handbrake now.
+  - [x] A trip to Thalassery turned back after 45 s on a slow computer with the town nearly built. On the dark screen the map is built four times as much a picture now (33 s here, where it had given up), and a town that is coming is
+    waited for up to 135 s.
   - [ ] Not there yet: the auto rank on the junction's north-west arm, the open-air stair of the shopping centre, zebra crossings at 75.7322 and 75.7333, the big tree by the petrol pump, the curved concrete building by the stand.
 - [ ] Seen once in some seventy starts (not again): a 4x4 off the road near Peravoor (59673, 212162), beside a tea stall, set back 0.7 and 0.9 m in one picture at 75 km/h.
 - [x] **E to talk opened the pause menu** over the talk box. To type one needs the mouse, so the box let go of it, and a mouse let go of was taken for Esc. Only the player's own Esc pauses now; the same for a cheat and for a choice in the

@@ -1007,6 +1007,8 @@ export class TrafficManager {
     if (c.gapNow < 0.6) { k.throttle = 0; k.brake = 1; }
     k.handbrake = 0;
     if (vDes < 0.3 && sp < 0.8 && acc <= 0.05) { k.throttle = 0; k.brake = 0; k.handbrake = 1; }  // held at a stop (braking there would reverse)
+    // (rolling backwards: the brake pedal is the way back from a standstill, so whoever braked hard for somebody behind them, backing off, went at them all the faster - 12 km/h, at the officer directing the traffic)
+    if (!(c.backT > 0) && s.vx * Math.sin(s.yaw) + s.vz * Math.cos(s.yaw) < -0.12) { k.brake = 0; if (!(k.throttle > 0)) k.handbrake = 1; }
     if (c.backT > 0) { c.backT -= dt; k.throttle = 0; k.handbrake = 0; k.steer = 0; k.brake = along > -1.1 ? 0.45 : 0; }   // (backing off, see _drive)
     { const t = Math.min(dt, 0.1), n = Math.max(1, Math.ceil(t * 60 - 1e-3)); for (let i = 0; i < n; i++) P.step(t / n, k); }   // (as many steps as fill this picture exactly: see Vehicle.update)
     P.events.length = 0;

@@ -870,6 +870,8 @@ export class KeralaWorld {
 
   // the ground at (x, z) built, and within m of its tile's edge the tile across it too (or there's none: the sea):
   // what roads are there is known
+  /** Is the map of that place here, and on its way into the picture? */
+  coming(x, z) { const t = this.tileAt(x, z); return !!t && !(t.ready && t.group?.parent); }
   /** Is the ground there in the picture too, not only known? */
   groundShown(x, z) { const t = this.tileAt(x, z); return !!t?.ready && !!t.group?.parent; }
   groundKnown(x, z, m = 12) {
@@ -1189,7 +1191,7 @@ export class KeralaWorld {
     if (this.job) {
       // (one you'll be in soon in a hurry, one a kilometre off at leisure: it took as long out of every picture of a drive as all the traffic and the people together)
       const J = this.job.t, hx = Math.max(0, Math.abs(-f.x - (J.E0 + TILE / 2)) - TILE / 2), hz = Math.max(0, Math.abs(f.z - (J.N0 + TILE / 2)) - TILE / 2), near = hyp(hx, hz) < 260 || this.prio?.has(this.key(J.tx, J.tz));
-      const t0 = performance.now(), most = near ? 7 : 2.6;
+      const t0 = performance.now(), most = this.hurry ? 30 : near ? 7 : 2.6;   /* (hurry: the screen is dark, on a trip: nobody sees a picture take longer) */
       while (performance.now() - t0 < most) {
         this.job.t._ys = performance.now();   // (the tile's own ~3 ms pauses count from here)
         const a = performance.now(), r = this.job.it.next(), d = performance.now() - a;

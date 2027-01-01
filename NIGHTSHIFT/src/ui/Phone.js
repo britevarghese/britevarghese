@@ -362,16 +362,17 @@ export class Phone {
     const g = this.game;
     if (this.tow && g.state.mode === 'drive' && (this.tow.t -= dt) <= 0) { this.tow = null; this._deliver(); }
     const T = this.trip;
-    if (!T || g.state.mode !== 'travel') return;
-    T.t += dt;
+    if (!T || g.state.mode !== 'travel') { if (g.world?.hurry) g.world.hurry = false; return; }
+    T.t += dt; g.world.hurry = T.t > 1;   // (the screen is dark by then: the town may be built as fast as it goes)
     const w = g.world, o = T.o;
     g.camera.position.set(o.x, (w.groundHeight?.(o.x, o.z) ?? 0) + 60, o.z + 40);
     g.camera.lookAt(o.x, 0, o.z);
     if (T.t < 1.2) return; // the fade
     // (the streets round it too, for a few seconds more: what drives there while they're still coming in ends up in each other)
     const known = w.groundKnown(o.x, o.z, 40); if (known && !T.back && performance.now() - T.t0 < 14000 && !w.groundKnown(o.x, o.z, 110)) return;
-    if (known && w.groundShown && !w.groundShown(o.x, o.z) && performance.now() - T.t0 < TRIP_MAX) return;   // (known, but not in the picture yet: one arrived on nothing)
-    if (!known && performance.now() - T.t0 < TRIP_MAX) return;
+    const most = w.coming?.(o.x, o.z) ? TRIP_MAX * 3 : TRIP_MAX;   // (a slow computer still building the town isn't a lost connection: it turned back a few seconds before the town was there)
+    if (known && w.groundShown && !w.groundShown(o.x, o.z) && performance.now() - T.t0 < most) return;   // (known, but not in the picture yet: one arrived on nothing)
+    if (!known && performance.now() - T.t0 < most) return;
     // (the place never came in - the connection dropped: back where you set off from, the fare returned. Not on to
     // whatever road was loaded, which could be anywhere)
     if (!known && !T.back) {
@@ -394,7 +395,7 @@ export class Phone {
       this._put(x, z, r.yaw);
     }
     for (const c of [...(g.traffic?.cars || [])]) g.traffic.remove(c);   // (the traffic of where one was, or of a street half there)
-    this.trip = null;
+    this.trip = null; g.world.hurry = false;
     g.state.mode = 'drive';
     g.audio.setPaused(false);
     document.getElementById('hud')?.classList.remove('hidden');
