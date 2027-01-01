@@ -4,6 +4,7 @@
 // sheets one before the other; drops thrown off it and up from where it lands, each on its own way through the air (worked out in the vertex shader, from
 // its seed and the clock: no work for the processor); foam spreading over the pool; and mist (render/Plumes.js 'spray').
 import * as THREE from 'three';
+import { WEATHER_UNIFORMS } from './Weather.js';
 
 const G = 9.81, V0 = 1.45, OUT = 0.65;                                  // m/s: how fast the stream goes over the lip; m: how far out of the rock it does
 /** How many drops there are, by graphics level, for a fall 5 m wide. */
@@ -140,7 +141,7 @@ export class Falls {
 
   /** dt s on; the light there is (render/WorldView.js airOf), the camera (map frame). */
   update(dt, { light, sun, dark = 0 }, camera, sunDir) {
-    const U = this.uniforms; U.uT.value = (U.uT.value + dt) % 3600; if (light) { U.uLight.value.copy(light).multiplyScalar(1 + 1.2 * dark); U.uSkyC.value.copy(light).multiplyScalar(0.2 + 2.6 * dark); } if (sun) U.uSunC.value.copy(sun); if (sunDir) U.uSunV.value.set(sunDir.x, sunDir.y, sunDir.z).transformDirection(camera.matrixWorldInverse);
+    const U = this.uniforms; U.uT.value = (U.uT.value + dt) % 3600; if (light) { U.uLight.value.copy(light).multiplyScalar(1 + 1.2 * dark); U.uSkyC.value.copy(light).multiplyScalar(0.2 + 2.6 * dark * (1 - 0.85 * WEATHER_UNIFORMS.uRain.value)); /* (no moon in a downpour: it shone by itself) */ } if (sun) U.uSunC.value.copy(sun); if (sunDir) U.uSunV.value.set(sunDir.x, sunDir.y, sunDir.z).transformDirection(camera.matrixWorldInverse);
     U.uView.value.set(2 / (camera.projectionMatrix.elements[5] * (this.tall || 900)), 1);
   }
   setVisible(on) { this.group.visible = on; }

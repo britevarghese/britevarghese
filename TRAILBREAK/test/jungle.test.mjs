@@ -51,3 +51,15 @@ test('a car\'s age goes with its look, by itself or with stickers', () => {
   assert.deepEqual(readLook(lookCode({ design: 5, a: '#f2f0ea', b: '#c9382b', style: 1, number: '27', words: 'OWLS', worn: 2 })), { design: 5, a: '#f2f0ea', b: '#c9382b', style: 1, number: '27', words: 'OWLS', worn: 2 });
   const old = lookCode({ worn: 3 }); assert.equal(cleanLook(old), old); assert.equal(readLook(old).worn, 3); assert.equal(marked(readLook(old)), false); assert.equal(lookCode({ worn: 0 }), ''); assert.equal(lookCode({ worn: 9 }), old); assert.equal(WEAR.length, 4); assert.equal(readLook('88-f2f0ea-c9382b-1-5-').worn, undefined);
 });
+
+test('a stroke of lightning lights the land white even by night, and leaves the light as it found it', async () => {
+  const { Lightning } = await import('../src/render/Lightning.js'), T = await import('three');
+  const night = new T.Color(0.02, 0.03, 0.08), R = { dark: 1, lightBase: {}, hemi: new T.HemisphereLight(night, 0x050505, 0.3), fog: { color: new T.Color(0.01, 0.01, 0.02) }, sky: { uniforms: { uGain: { value: 1 } } }, renderer: { setClearColor() {} }, applyAir() { this.hemi.intensity = 0.3; } };
+  const L = new Lightning(new T.Scene(), R), cam = new T.PerspectiveCamera(); let most = 0, heard = 0;
+  for (let i = 0; i < 60 * 8; i++) { if (i === 30) L.strike(cam, () => 0, 600, 1); L.next = 99; L.update(1 / 60, cam, 1, () => 0, () => { heard++; }); most = Math.max(most, R.hemi.intensity * R.hemi.color.g); }
+  assert.ok(most > 0.6, `${most.toFixed(2)} at its brightest (the night's own: 0.01)`); assert.equal(heard, 1);
+  assert.ok(R.hemi.color.equals(night), 'the night again'); assert.equal(R.sky.uniforms.uGain.value, 1); assert.equal(R.hemi.intensity, 0.3); assert.equal(L.mesh.visible, false);
+  // (the hour changed in the menu while it flashed: the new hour's light stays)
+  L.strike(cam, () => 0, 600, 1); L.update(1 / 60, cam, 1, () => 0); R.lightBase = {}; R.hemi.color.set(0xffffff); for (let i = 0; i < 90; i++) { L.next = 99; L.update(1 / 60, cam, 1, () => 0); }
+  assert.ok(R.hemi.color.r > 0.9, 'day, as it was set');
+});

@@ -3,6 +3,8 @@
 // far away. strike(): one now; onStrike(x, z, d): where it fell, how far off.
 import * as THREE from 'three';
 
+const WHITE = new THREE.Color(0.82, 0.88, 1);      // (a stroke's own light: bluish white)
+
 export class Lightning {
   constructor(scene, renderer) {
     this.scene = scene; this.R = renderer; this.t = 0; this.next = 3; this.flash = 0; this.wait = []; this.on = null;
@@ -28,7 +30,11 @@ export class Lightning {
     this.t += dt; if (k > 0.55 && (this.next -= dt) <= 0) { this.next = 3.5 + 12 * Math.random(); this.strike(camera, ground); }
     // (three beats of light, dying away)
     const q = this.t - (this.t0 ?? -9), f = q < 0.62 ? Math.max(0, 1 - q / 0.09) + 0.75 * Math.max(0, 1 - Math.abs(q - 0.17) / 0.06) + 0.5 * Math.max(0, 1 - Math.abs(q - 0.3) / 0.12) : 0; this.mat.opacity = Math.min(1, f * 1.4); if (q > 0.5) this.mesh.visible = false;
-    if (f > 0 || this.lit) { const R = this.R; R.applyAir?.(); if (f > 0) { const g = f * this.power, day = 1 - (R.dark || 0) * 0.55; R.hemi.intensity += 3.4 * g * day; R.fog.color.addScalar(0.1 * g); R.renderer.setClearColor(R.fog.color); } this.lit = f > 0; }
+    if (f > 0 || this.lit) { const R = this.R, H = R.hemi, S = R.sky?.uniforms?.uGain; R.applyAir?.();
+      // (its light is its own colour and the cloud is lit from within: by night it was only more of the night's own dark blue, and a stroke near by lit nothing)
+      if (this.lit && R.lightBase === this.was.base) { H.color.copy(this.was.sky); H.groundColor.copy(this.was.ground); if (S) S.value = this.was.gain; } else if (f > 0) this.was = { base: R.lightBase, sky: H.color.clone(), ground: H.groundColor.clone(), gain: S?.value };
+      if (f > 0) { const q = Math.min(1, f * this.power * 1.3); H.color.lerp(WHITE, q); H.groundColor.lerp(WHITE, q * 0.3); if (S) S.value *= 1 + q * (0.25 + 5 * (R.dark || 0)); }
+      if (f > 0) { const g = f * this.power, day = 1 - (R.dark || 0) * 0.55; R.hemi.intensity += 3.4 * g * day; R.fog.color.addScalar(0.1 * g); R.renderer.setClearColor(R.fog.color); } this.lit = f > 0; }
     for (let i = this.wait.length - 1; i >= 0; i--) if (this.t >= this.wait[i][0]) { thunder?.(this.wait[i][1]); this.wait.splice(i, 1); }
   }
 }
