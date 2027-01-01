@@ -86,7 +86,7 @@ export class Rescue {
   work(r, inc, dt) {
     const g = this.g, H = g.humans, s = r.v.state, f = g.focusState, far = hyp(s.x - f.x, s.z - f.z) > 230; let J = r.job;
     if (!J) {
-      if (!H?.ready) return; const L = (r.medics ||= []); for (const i of [0, 1]) L[i] ||= H.manAhead(`medic${i}`, { shadow: false, outfit: MEDIC }); if (!L[0] || !L[1]) return;
+      if (!H?.ready || hyp(s.vx, s.vz) > 0.25) return;   /* (once it has stopped: they were out beside it at 17 km/h) */ const L = (r.medics ||= []); for (const i of [0, 1]) L[i] ||= H.manAhead(`medic${i}`, { shadow: false, outfit: MEDIC }); if (!L[0] || !L[1]) return;
       J = r.job = { phase: 'out', t: 0, h: L, st: makeStretcher(), W: null, side: null, in: 0 }; g.scene.add(J.st.group); J.st.lie(0);
       L.forEach((h, i) => { const [x, z] = this._at(s, i ? 1.35 : -0.95, i ? 1.3 : AMB_BACK.z - 0.5), w = new Walker(g, x, z, s.yaw + (i ? Math.PI : 0), 0.3); h.group.position.set(x, this._gy(x, z, s.y + 0.5), z); h.group.rotation.set(0, w.yaw, 0); g.scene.add(h.group); h.w = w; w.skip = null; });
     }

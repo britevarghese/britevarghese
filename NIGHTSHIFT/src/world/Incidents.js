@@ -274,26 +274,36 @@ export class Incidents {
     const [x0, z0] = route[0], [x1, z1] = route[Math.min(2, route.length - 1)];
     v.place(x0, z0, Math.atan2(x1 - x0, z1 - z0));
     g.scene.add(v.renderer.group);
-    const ai = new AIDriver(v, { skill: 0.85, maxSpeed: def.speed || 17 });
+    const ai = new AIDriver(v, { skill: 0.85, maxSpeed: def.speed || 17 }); ai.sees = true;
     // stop short of the wrecks, at the road's edge, one behind the other (they stood in the middle of the lane, and held up what the wrecks no longer did)
-    route.push(...this._bay(inc, route, def.kind, v.p?.width || 2));
+    { const B = this._bay(inc, route, def.kind, v.p?.width || 2, v.p?.length || 5); route.push(...B); }
     ai.setRoute(route.slice(1), false, 0); // (it starts on the first point)
     v.renderer.sirenOn = def.kind !== 'crane';
     inc.responders.push({ v, ai, kind: def.kind, arrived: false, id: 'resp' + Math.random().toString(36).slice(2, 8) });
   }
 
   // the last of the way in: along the lane they come by, over to its edge, to a place of one's own behind the wrecks
-  _bay(inc, route, kind, w) {
-    const T = this.game.traffic, W = this.game.world, end = [inc.x, inc.z], a = route.at(-1), dx = inc.x - a[0], dz = inc.z - a[1], l = Math.hypot(dx, dz) || 1, n = T.graph?.nearest?.(inc.x, inc.z, (q) => { if (q.kind !== 'lane') return false; const A = q.pts[0], B = q.pts.at(-1); return (B[0] - A[0]) * dx + (B[1] - A[1]) * dz > 0; }); if (!n || n.dist > 8 || !W.onCarriageway) return [end];
-    const L = n.lane, q = {}, back = (inc.cars.length ? { crane: 10, ambulance: 19, fire: 32, police: 41 } : { ambulance: 9, police: 18 })[kind] || 14, at = (s, k) => { L.sample(Math.max(0.5, s), q); if (!k) return [q.x, q.z]; let e = 0; for (let u = 0.5; u < 6; u += 0.25) if (!W.onCarriageway(q.x + q.dz * u, q.z - q.dx * u)) { e = u; break; } const o = Math.max(0, e - w / 2 - 0.15); return [q.x + q.dz * o, q.z - q.dx * o]; };
-    if (n.s < back + 4) return [end]; const P = []; if (n.s - back > 16) P.push(at(n.s - back - 14, 0)); P.push(at(n.s - back - 5, 1), at(n.s - back, 1)); inc.bays ||= {}; inc.bays[kind] = P.at(-1); return P;
+  // (each its own, never on another's, and never in a junction: 32 m back whatever was there, the fire engine stood in the middle of the crossroads behind the queue the officer was holding, those he waved on stood before
+  // it, and nobody moved again. No room on that road: on the one it comes by, short of the crossroads)
+  _bay(inc, route, kind, w, l = 5) {
+    const T = this.game.traffic, W = this.game.world, end = [inc.x, inc.z], a = route.at(-1), along = (dx, dz) => (q) => { if (q.kind !== 'lane') return false; const A = q.pts[0], B = q.pts.at(-1); return (B[0] - A[0]) * dx + (B[1] - A[1]) * dz > 0; }, n = T.graph?.nearest?.(inc.x, inc.z, along(inc.x - a[0], inc.z - a[1])); if (!n || n.dist > 8 || !W.onCarriageway) return [end];
+    const q = {}, LEN = { crane: 7.4, ambulance: 5.9, fire: 7.4, police: 4.2 }, BACK = inc.cars.length ? { crane: 10, ambulance: 19, fire: 32, police: 41 } : { ambulance: 9, police: 18 }, back = BACK[kind] || 14, min = (inc.cars.length ? 6 : 4) + l / 2, at = (L, s, k) => { L.sample(Math.max(0.5, s), q); if (!k) return [q.x, q.z]; let e = 0; for (let u = 0.5; u < 6; u += 0.25) if (!W.onCarriageway(q.x + q.dz * u, q.z - q.dx * u)) { e = u; break; } const o = Math.max(0, e - w / 2 - 0.15); return [q.x + q.dz * o, q.z - q.dx * o]; };
+    // (the recovery truck's place next to the wrecks and the ambulance's behind it are kept for them)
+    const S = (inc.slots ||= []).filter((o) => o.kind !== kind); for (const k of ['crane', 'ambulance']) if (k !== kind && !S.some((o) => o.kind === k) && (k === 'crane' ? inc.cars.length : inc.hurt?.length || inc.hurtCar)) S.push({ kind: k, lane: n.lane, s: n.s - BACK[k], l: LEN[k] });
+    const free = (L, s) => s - l / 2 > 6.5 && s < L.length - 2 && !S.some((o) => o.lane === L && Math.abs(o.s - s) < (o.l + l) / 2 + 1.6), take = (L, s) => { inc.slots = [...inc.slots.filter((o) => o.kind !== kind), { kind, lane: L, s, l }]; const P = []; if (s > 18) P.push(at(L, s - 14, 0)); if (s > 7) P.push(at(L, s - 5, 1)); P.push(at(L, s, 1)); (inc.bays ||= {})[kind] = P.at(-1); return P; };
+    for (let d = 0; d <= 26; d += 1.5) for (const k of d ? [back - d, back + d] : [back]) if (k >= min && free(n.lane, n.s - k)) return take(n.lane, n.s - k);
+    const b = route.at(-2); if (b) { const ux = a[0] - b[0], uz = a[1] - b[1], u = Math.hypot(ux, uz) || 1, m = T.graph.nearest(a[0] - ux / u * 20, a[1] - uz / u * 20, (o) => o !== n.lane && o.length > 20 && along(ux, uz)(o)); if (m && m.dist < 7) for (let k = 6 + l / 2; k < 46; k += 1.5) if (free(m.lane, m.lane.length - k)) { route.pop(); return take(m.lane, m.lane.length - k); } }
+    if (inc.bays) delete inc.bays[kind]; return [end];
   }
 
   _drive(r, inc, dt) {
     const g = this.game, v = r.v, s = v.state;
     const d = Math.hypot(inc.x - s.x, inc.z - s.z), bay = inc.bays?.[r.kind];
     if (r.leaving && r.kind !== 'crane') { r.v.renderer.sirenOn = false; }
-    if (!r.arrived && !r.leaving && bay ? Math.hypot(bay[0] - s.x, bay[1] - s.z) < 1.6 || (d < (r.kind === 'ambulance' ? 46 : 34) && Math.hypot(s.vx, s.vz) < 0.4 && (r.slowT = (r.slowT || 0) + dt) > 4) : !r.arrived && !r.leaving && d < (r.kind === 'ambulance' ? 13 : r.kind === 'crane' ? 11 : r.kind === 'fire' ? 15 : 18)) { r.arrived = true; r.ai.mode = 'park'; }
+    // (or as near to it as the queue lets it: there it stays, and its crew walk. Not in the middle of a crossroads)
+    const sp = Math.hypot(s.vx, s.vz), bd = bay ? Math.hypot(bay[0] - s.x, bay[1] - s.z) : 99; if (sp > 1.5) r.slowT = 0; else if (sp < 0.4 && !r.arrived && !r.leaving && (bay ? bd < 13 || ((r.kind === 'ambulance' || r.kind === 'crane') && d < 34 && (r.tries || 0) > 2) : d < 34) && !g.traffic.graph?.turnNear?.(s.x, s.z, 2)) r.slowT = (r.slowT || 0) + dt;   /* (the police jeep, stuck in the queue, stayed where it was, in the lane by the crossroads, and the recovery truck behind it got no further either) */
+    v.wants = !r.arrived && !r.leaving && sp < 0.6;   /* (waiting to get on: whoever's across its way makes room, TrafficManager._makeWay) */
+    if (!r.arrived && !r.leaving && bay ? (bd < 1.6 && sp < 3) || r.slowT > 4 : !r.arrived && !r.leaving && d < (r.kind === 'ambulance' ? 13 : r.kind === 'crane' ? 11 : r.kind === 'fire' ? 15 : 18)) { r.arrived = true; r.ai.mode = 'park'; }
     if (r.kind === 'police' && !r.arrived && !r.leaving && d < 95 && Math.hypot(s.vx, s.vz) < 1.2 && (r.queueT = (r.queueT || 0) + dt) > 4) r.onFoot = true;
     // stuck (a jam, a wrong turn, a wall): re-route from here; still stuck, hop along the route out of sight
     if (!r.arrived && !r.leaving) {
@@ -309,7 +319,7 @@ export class Incidents {
           const k = pts.findIndex((q, i) => i > 2 && Math.hypot(q[0] - f.x, q[1] - f.z) > 90 && Math.hypot(q[0] - inc.x, q[1] - inc.z) < d - 60);
           if (k > 0 && Math.hypot(s.x - f.x, s.z - f.z) > 90 && !g.traffic?.others(v).some((o) => Math.hypot(o.x - pts[k][0], o.z - pts[k][1]) < 9)) { /* (nor on top of another that's coming) */ const q = pts[k], q2 = pts[Math.min(k + 2, pts.length - 1)]; v.place(q[0], q[1], Math.atan2(q2[0] - q[0], q2[1] - q[1])); pts.splice(0, k); }
         }
-        if (pts.length > 1) { pts.push(...this._bay(inc, pts, r.kind, v.p?.width || 2)); r.ai.setRoute(pts.slice(1), false, 0); }
+        if (pts.length > 1) { { const B = this._bay(inc, pts, r.kind, v.p?.width || 2, v.p?.length || 5); pts.push(...B); } r.ai.setRoute(pts.slice(1), false, 0); }
       }
     }
     // parked up: brake to a stop, then the handbrake (holding the brake at a standstill would reverse)

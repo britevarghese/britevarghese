@@ -723,8 +723,10 @@ export class TrafficManager {
     const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
     const near = (x, z, half) => { const dx = x - c.x, dz = z - c.z, al = dx * fx + dz * fz; return al < 0 && al > -(c.spec.l / 2 + half + d) && Math.abs(-dx * fz + dz * fx) < c.spec.w / 2 + 1; };
     if (this.cars.some((o) => o !== c && o.path && near(o.x, o.z, (o.spec.l || 4) / 2))) return false;
-    return !dynamic.some((v) => near(v.physics.s.x, v.physics.s.z, 2.2)) && !(this.crossing || EMPTY).some((q) => near(q.x, q.z, 0.3));
+    return !dynamic.some((v) => near(v.physics.s.x, v.physics.s.z, 2.2)) && !(this.crossing || EMPTY).some((q) => near(q.x, q.z, 0.3)) && !this._bodyBehind(c, d);
   }
+  // somebody on foot right behind it: the officer, whoever stands by, whoever walks at the road's edge (a car backed into the policeman who was sorting out the road for it)
+  _bodyBehind(c, d) { const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw), hl = c.spec.l / 2, hw = c.spec.w / 2 + 0.3; for (const L of [this.folk, this.verge]) if (L) for (let i = 0; i < L.length; i++) { const q = L[i], dx = q.x - c.x, dz = q.z - c.z, al = dx * fx + dz * fz; if (al < 0 && al > -(hl + d + 0.3) && q.rideOf !== c && Math.abs(-dx * fz + dz * fx) < hw) return true; } return false; }
 
   // the traffic and everything else on the road but itself (me), as a patrol car or a street racer sees it: the player's
   // car, those they've left about, other patrol cars and racers. (Told of the traffic alone, they drove into the
@@ -779,7 +781,7 @@ export class TrafficManager {
   _unjam() {
     if (this.frame % 45 !== 5 || !this.camera) return; const C = this.camera.position, W = this.world.collision; let best = null, bv = 0;
     for (const c of this.cars) {
-      if (c.state !== 'drive' || !(c.sT > 35) || c.keep || c.incident || c.ckWait || c.ckHold) continue; const d = hyp(c.x - C.x, c.z - C.z); if (d < 28 || !(d > 110 || this._behindCam(c) || W?.blocked?.(C.x, C.z, c.x, c.z, C.y + 0.3))) continue;
+      if (c.state !== 'drive' || !(c.sT > 35) || c.keep || c.incident || c.ckWait || c.ckHold) continue; const d = hyp(c.x - C.x, c.z - C.z); if (d < 28 || !(d > 110 || (c.sT > 80 && d > 42) || this._behindCam(c) || W?.blocked?.(C.x, C.z, c.x, c.z, C.y + 0.3))) continue;   /* (stood for more than eighty seconds, all of them: then it's one fewer forty metres off in sight of everybody, rather than a street that stands for good) */
       let v = c.sT * 0.2 - (c.line ? 12 : 0); for (const q of this.cars) if (q.whyCar === c || (q !== c && q.sT > 15 && Math.abs(q.x - c.x) < 9 && Math.abs(q.z - c.z) < 9)) v += 4; if (c.path?.kind === 'connector') v += 12; if (v > bv) { bv = v; best = c; }
     }
     if (best) { this.remove(best); this.rings.gone = (this.rings.gone || 0) + 1; }
@@ -821,7 +823,7 @@ export class TrafficManager {
     for (const o of this._others) {
       const v = o.of, k = v.controls || EMPTY, you = v === this.yours; let q = M.get(v); if (!q || hyp(o.x - q.x, o.z - q.z) > 2.5) { if (you) this.youStuck = 0; M.set(v, { x: o.x, z: o.z, t: this.clock, w: -99, r: 1 }); continue; }
       if (you) this.youStuck = this.clock - q.w < 5 ? this.clock - q.t : 0;
-      if (you ? k.throttle > 0.1 || k.brake > 0.1 : v.role === 'racer' || (v.role === 'police' && k.throttle > 0.1)) { q.w = this.clock; q.r = you && !(k.throttle > 0.1) ? -1 : 1; }
+      if (you ? k.throttle > 0.1 || k.brake > 0.1 : (v.role === 'racer' && !v.cruising) || v.wants || (v.role === 'police' && k.throttle > 0.1)) { q.w = this.clock; q.r = you && !(k.throttle > 0.1) ? -1 : 1; }
       if (this.clock - q.t < (you ? 4 : 8) || this.clock - q.w > 4) continue; const fx = Math.sin(o.yaw) * q.r, fz = Math.cos(o.yaw) * q.r;
       for (const c of this.cars) {
         if (c.state !== 'drive' || c.backT > 0 || Math.abs(c.x - o.x) > 11 || Math.abs(c.z - o.z) > 11 || c.v > 1) continue; if (Math.sin(c.yaw) * fx + Math.cos(c.yaw) * fz > 0.45) continue;   // (one that's going the same way goes on)
@@ -835,6 +837,18 @@ export class TrafficManager {
   _tooClose(c, g0, dt, dynamic) {
     c.closeT = g0 < (c.dodgeT > 0 ? 3 : 0.7) && c.v < 0.4 ? (c.closeT || 0) + dt : 0;
     if (c.closeT > 3 && !(c.backT > 0)) { if (this._clearBehind(c, 3.2, dynamic)) { c.backT = 2.4; c.closeT = 0; } else if (c.closeT > 5) { this._waveBack(c, dynamic, 3); c.closeT = 3; } }
+  }
+
+  // would c, going on along its way for d metres, touch o where it stands?
+  _sweeps(c, o, d) {
+    const G = _ghost2, w = G.spec; G.spec = c.spec; let px = c.x, pz = c.z, hit = false; for (let k = 1; k <= d && !hit; k += 1.1) { const P = this._pointAhead(c, k, _pb), dx = P.x - px, dz = P.z - pz; G.yaw = hyp(dx, dz) > 0.35 ? Math.atan2(dx, dz) : c.yaw; G.x = px = P.x; G.z = pz = P.z; hit = this._overlap(G, o); } G.spec = w; return hit;
+  }
+  // does anybody else's way go through there? (two pieces of the same road joined are no crossroads)
+  _isCross(con, from) { return (con._xs ??= (this.graph.ins?.get(con.node) || []).some((l) => l !== from && !l.dead && l.edge !== from.edge && l.edge !== con.to?.edge) ? 1 : 2) === 1; }
+  // the road c comes out into: is somebody standing where c would have to?
+  _full(c) {
+    const L = c.next.next?.[0]; if (!L) return null; const need = c.spec.l + 1.2; for (const o of L.cars) if (o !== c && o.state === 'drive' && !o.pulled && !o.parked && o.v < 1.2 && o.s - o.spec.l / 2 < need) return o;
+    this.others(null); for (const o of this._others) { if (o.v > 0.6 || Math.abs(o.x - c.x) > 45 || Math.abs(o.z - c.z) > 45) continue; for (const k of [1, need * 0.5, need]) { L.sample(Math.min(L.length, k), _pa); const dx = _pa.x - o.x, dz = _pa.z - o.z, s = Math.sin(o.yaw), q = Math.cos(o.yaw); if (Math.abs(dx * q - dz * s) < o.spec.w / 2 + c.spec.w / 2 - 0.1 && Math.abs(dx * s + dz * q) < o.spec.l / 2 + 0.6) return true; } } return null;
   }
 
   // whoever's close behind c backs off a couple of metres, or the one behind that if it can't yet
@@ -1083,6 +1097,7 @@ export class TrafficManager {
       let x = o.turn === 'straight' ? 3 : o.turn === 'uturn' ? 0.05 : 1;
       if (anyFits && !fits(o)) x *= 0.001;
       if ((o.to || o).quiet) x *= 0.02;   // (drawn along a bigger road's own carriageway, see KeralaLanes)
+      if (!c?.line) { const n = this._queue(o.to || o); if (n > 1) x *= n > 3 ? 0.02 : 0.12; }   /* (they can see it: a queue standing in there. Another way, then) */
       if (this.avoid?.length && !c?.line && this._into(o, path)) x *= 0.08;   // (told of a jam that way: ControlRoom)
       if (D && o.turn !== 'uturn') { const [ex, ez] = endOf(o), gain = d0 - hyp(ex - D.x, ez - D.z); x *= Math.exp(Math.max(-3, Math.min(3, gain / 25))); }
       total += x; return x;
@@ -1092,6 +1107,8 @@ export class TrafficManager {
     return opts[0];
   }
 
+  // how many stand in that road, and have stood for a while? (looked up again after a second)
+  _queue(L) { if (L._qt > this.clock - 1 && L._qt <= this.clock) return L._qn; let n = 0; for (const o of L.cars) if (o.state === 'drive' && !o.pulled && !o.parked && o.v < 0.6 && (o.sT || 0) > 5) n++; L._qt = this.clock; L._qn = n; return n; }
   // does this way lead into somewhere that's to be gone round? (Whoever's in it already, or can only go there, isn't asked)
   _into(o, from) { const L = (o.to || o).pts; for (const A of this.avoid) { const e = from.pts[from.pts.length - 1]; if (hyp(e[0] - A.x, e[1] - A.z) < A.r * 0.6) continue; for (const q of L) if (hyp(q[0] - A.x, q[1] - A.z) < A.r) return true; } return false; }
 
@@ -1389,6 +1406,9 @@ export class TrafficManager {
         // (but not into one that stands there, bodily across our way: a bus on its turn through the middle of Taliparamba was driven two metres deep into)
         !(o.v < 0.4 && side < -0.12 && ahead - (c.spec.l / 2 + Math.max(half, halfL)) < 1)) continue;
       const g = ahead - (c.spec.l / 2 + Math.max(half, halfL));   // (its length too, if it's facing along our way)
+      // (it stands there: is it in the way this one's really going, round the bend, or only straight before its nose? A fire engine in the mouth of a street stood for a mini truck waiting in its own lane beside the bend, which waited
+      // for it, and both roads behind them)
+      if (o.v < 0.4 && g < 6 && (c.path.kind === 'connector' || path.length - c.s < 12 || c.s < 12) && !this._sweeps(c, o, Math.max(4, ahead + 2))) continue;
       if (g < gap) { gap = Math.max(0.1, g); leadV = o.v * Math.max(0, ofx * fx + ofz * fz); c.why = 'cross'; c.whyCar = o; }
     }
     for (let _i7 = 0; _i7 < this.cars.length; _i7++) { const o = this.cars[_i7];
@@ -1463,6 +1483,10 @@ export class TrafficManager {
         if (c.arriving) { c.arriving = false; c.dest = null; }   // (a new trip when it pulls out)
       }
     }
+    if (c.backT > 0 && this._bodyBehind(c, 1.1)) c.backT = 0;
+    // --- whoever walks or stands at the road's edge, when it's going over there: for a siren, to the kerb, back in from it (over at the edge, out of the lane, nobody had looked who was walking there) ---
+    { const sh = (c.latT || 0) - (c.lat || 0); if ((sh > 0.45 || sh < -0.45 || c.lat > 0.6 || c.lat < -0.6) && !(c.sT > 9)) for (let k = 0, E = this.verge || EMPTY; k < E.length; k++) { const q = E[k], dx = q.x - c.x, dz = q.z - c.z; if (dx > 22 || dx < -22 || dz > 22 || dz < -22 || q.rideOf === c) continue; const a = dx * fx + dz * fz, r = dz * fx - dx * fz, hl = c.spec.l / 2, hw = c.spec.w / 2 + 0.3; if (a < -hl || a > hl + 2.5 + c.v * 1.8 || r < Math.min(0, sh) - hw || r > Math.max(0, sh) + hw) continue;
+      if (a < hl - 0.2) { c.latT = c.lat; continue; }   /* (beside it: no further over) */ const g = Math.max(0.1, a - hl - 1); if (g < gap) { gap = g; leadV = 0; c.why = 'person'; c.whyCar = null; } } }
     // --- people crossing in front ---
     for (let _i9 = 0, _a9 = this.crossing || EMPTY; _i9 < _a9.length; _i9++) { const q = _a9[_i9];
       const dx = q.x - c.x, dz = q.z - c.z;
@@ -1496,6 +1520,13 @@ export class TrafficManager {
           break;
         }
       }
+    }
+    // --- the road it meant to take has a queue standing in it: another one, while it can still choose (they drove in behind the last, one after another, till the next crossroads was full as well, and the one after that) ---
+    if (path.kind === 'lane' && !c.line && c.next?.kind === 'connector' && path.next.length > 1 && path.length - c.s < 32 && (c.reT = (c.reT ?? this.R()) - dt) <= 0) { c.reT = 1.2 + this.R(); if (c.s + c.spec.l / 2 < path.length - 0.5 && (c.boxT > 4 || this._queue(c.next.to || c.next) > 2)) { const n = this._chooseNext(path, c); if (n && n !== c.next && this._queue(n.to || n) < 2) { c.next = n; c.trail = null; c.boxT = 0; } } }
+    // --- and into a crossroads only when there's room to get out of it again on the other side: nobody kept the middle free, so a queue at a wreck 60 m on filled the junction, each there stood in the next one's way, and the
+    // whole town with it. (Not the one the others wait for: see _unlock. Nor for ever, should what stands there never go) ---
+    if (path.kind === 'lane' && c.next?.kind === 'connector' && this._ring?.go !== c) {
+      const toEnd = path.length - c.s - Math.max(c.spec.l / 2, 2.2) + 1.2; if (toEnd > -0.5 && toEnd < 3 + c.v * c.v / 6) { const o = this._isCross(c.next, path) && this._full(c); if (o && (c.boxT = (c.boxT || 0) + (c.v < 0.5 ? dt : 0)) < 75) { if (toEnd < gap) { gap = Math.max(0.1, toEnd); leadV = 0; c.why = 'full'; c.whyCar = o === true ? null : o; } } else if (!o) c.boxT = 0; }
     }
     // --- and into any junction only when it won't be turning across, or out in front of, a car you, a patrol or a racer
     // drives (one coming the other way at a signal, from any side without one). Not for more than 8 s ---
@@ -1665,7 +1696,7 @@ export class TrafficManager {
       const res = VehiclePhysics.resolvePair(A, c.phys);
       if (!res || !res.impact) return null;
       const s = c.phys.s; c.x = s.x; c.z = s.z; c.yaw = s.yaw;
-      if (res.impact > 3) { c.s2.vx = s.vx; c.s2.vz = s.vz; c.s2.yawRate = s.yawRate; this.knock(c, s.vx, s.vz, s.yawRate); c.phys = c.wy = null; }
+      if (this._blow(v, c, res.impact, 3)) { c.s2.vx = s.vx; c.s2.vz = s.vz; c.s2.yawRate = s.yawRate; this.knock(c, s.vx, s.vz, s.yawRate); c.phys = c.wy = null; }
       return res;
     }
     // sync proxy state from traffic car
@@ -1680,7 +1711,7 @@ export class TrafficManager {
     c.x = c.s2.x; c.z = c.s2.z;
     // (a parked car only by a real knock, as a moving one: brushed going by at a walking pace, one turned into a wreck
     // in the street, waited behind by the next car along)
-    if (res.impact > 1.5 || (c.state !== 'drive' && c.state !== 'parked')) {
+    if (this._blow(v, c, res.impact, 1.5) || (c.state !== 'drive' && c.state !== 'parked')) {
       if (c.state === 'drive' || c.state === 'parked') { this._manned(c, c.s2.vx - fx * (c.v || 0), c.s2.vz - fz * (c.v || 0)); const i = c.path.cars.indexOf(c); if (i >= 0) c.path.cars.splice(i, 1); }
       c.ot = null; c.state = 'knocked'; c.knockT = 0; c.brake = 1; c.aside = c.upright = false; c.asideAt = c.noAside = 0; c.turnBy = null;
       this._unseat(c, c.s2.vx, c.s2.vz);
@@ -1688,6 +1719,9 @@ export class TrafficManager {
     return res;
   }
 
+  // Is that a crash, or a bump they both drive on from? Yours: by how hard you ran into it. Among the others: by how much it was thrown. (A racer's motorbike rolled into the back of a standing lorry at 8 km/h and the lorry
+  // was a wreck, left across the road; a fire engine on its way home the same: the street stood for good)
+  _blow(v, c, impact, yours) { const A = v.physics.p?.mass || 1300, B = c.p?.mass || 1200, dv = 1.3 * impact * A / (A + B); c.light = v !== this.yours && dv < 6.5; return v === this.yours ? impact > (c.spec.l >= 6.5 ? Math.max(3, yours) : yours) : impact > yours && dv > (c.spec.bike ? 1.3 : 2.6); }
   // whoever's at the wheel is still there after the blow (they were gone from their seat the moment it was hit), thrown about by it: jolt, how the car was knocked, in its own frame
   _manned(c, dvx, dvz) { c.manned = c.state === 'drive'; const sn = Math.sin(c.yaw), cs = Math.cos(c.yaw); c.jolt = { t: 0, z: dvx * sn + dvz * cs, x: dvx * cs - dvz * sn }; }
   // something (an incident) shunts this car: off its lane, sliding with this velocity and spin
@@ -1743,6 +1777,10 @@ export class TrafficManager {
       box.cx = c.x; box.cz = c.z;
     }
     if (c.knockT > 2.5 && hyp(s.vx, s.vz) < 0.5) c.state = 'wreck';
+    // (bumped by one of the others, no more than that: a look at each other, and on, from where it stands, in the queue or not. It waited for ten metres free before and behind it, which in a queue never came, and stood there as a wreck)
+    if (c.state === 'wreck' && c.light && c.knockT > 7 && !c.incident && !c.riderOff && !c.spec.bike && !c.pushed && (c.onT = (c.onT || 0) - dt) <= 0) {
+      c.onT = 0.7; const q = this.graph.nearest(c.x, c.z, (l) => l.kind === 'lane'), lat = q && (c.x - q.x) * -q.dz + (c.z - q.z) * q.dx; if (q && q.dist < 4.5 && Math.sin(c.yaw) * q.dx + Math.cos(c.yaw) * q.dz > 0.5 && !q.lane.cars.some((o) => Math.abs(o.s - q.s) < (o.spec.l + c.spec.l) / 2 + 0.5 && Math.abs((o.lat || 0) - lat) < (o.spec.w + c.spec.w) / 2)) { c.path = q.lane; c.s = q.s; c.v = 0; c.state = 'drive'; c.lat = lat; c.latT = 0; c.aside = c.manned = c.light = false; c.next = null; c.trail = null; c.phys = c.wy = null; c.kinT = 0; c.stuckT = c.sT = 0; q.lane.cars.push(c); return; }
+    }
     if (c.state === 'wreck' && c.knockT > 14 && !c.incident && !c.riderOff) {
       // try to rejoin traffic if the car is still near a lane and roughly aligned
       const near = this.graph.nearest(c.x, c.z);

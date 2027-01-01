@@ -49,7 +49,7 @@ export class Aside {
     out.sort((a, b) => a.cost - b.cost);
     for (const o of out.slice(0, 90)) { const P = this._bow(c, o, fx, fz); if (P && this._free(P, c, w, l, col, cars, dyn, y0, bike)) { P.at(-1).at = o.at; P.at(-1).sd = o.sd; P.go = o.go; P.lane = lane; return P; } }
     // (no room to roll it: all hands to it, and lifted and shoved over, a little at a time)
-    if ((c.noAside || 0) >= 2 && l < 5.4) for (const ds of [0, 1.5, -1.5, 3, -3]) for (const sd of [-1, 1]) { const at = n.s + ds; if (at < 1 || at > lane.length - 1) continue; lane.sample(at, L); const e = edge(sd, at); if (!e) continue; lane.sample(at, L); const kerb = this._kerb(sd, e), fwd = Math.sign(L.dx * fx + L.dz * fz) || 1, yaw1 = c.yaw + wrap(Math.atan2(L.dx * fwd, L.dz * fwd) - c.yaw), dx = L.dx, dz = L.dz, X = L.x, Z = L.z; for (const over of kerb ? [-0.06, -0.2] : [0.7, 0.3, -0.1]) { const lat = sd * (e - w / 2 + over), x = X - dz * lat, z = Z + dx * lat, D = hyp(x - c.x, z - c.z), P = []; for (let i = 0; i <= N; i++) { const t = i / N, u = t * t * (3 - 2 * t); P.push({ x: c.x + (x - c.x) * t, z: c.z + (z - c.z) * t, yaw: c.yaw + wrap(yaw1 - c.yaw) * u, s: Math.max(D, 0.6) * t }); } P.len = Math.max(D, 0.6); if (!this._free(P, c, w, l, col, cars, dyn, y0, bike)) continue; P.at(-1).at = at; P.at(-1).sd = sd; P.go = 1; P.lane = lane; P.shove = true; return P; } }
+    if ((c.noAside || 0) >= 2 && l < 5.4) for (const ds of [0, 1.5, -1.5, 3, -3]) for (const sd of [-1, 1]) { const at = n.s + ds; if (at < 1 || at > lane.length - 1) continue; lane.sample(at, L); const e = edge(sd, at); if (!e) continue; lane.sample(at, L); const kerb = this._kerb(sd, e), fwd = Math.sign(L.dx * fx + L.dz * fz) || 1, yaw1 = c.yaw + wrap(Math.atan2(L.dx * fwd, L.dz * fwd) - c.yaw), dx = L.dx, dz = L.dz, X = L.x, Z = L.z; for (const over of kerb ? [-0.06, -0.2] : [0.7, 0.3, -0.1]) { const lat = sd * (e - w / 2 + over), x = X - dz * lat, z = Z + dx * lat, D = hyp(x - c.x, z - c.z), P = []; for (let i = 0; i <= N; i++) { const t = i / N, u = t * t * (3 - 2 * t); P.push({ x: c.x + (x - c.x) * t, z: c.z + (z - c.z) * t, yaw: c.yaw + wrap(yaw1 - c.yaw) * u, s: Math.max(D, 0.6) * t }); } P.len = Math.max(D, 0.6); if (!this._free(P, c, w, l, col, cars, dyn, y0, bike, bike && (c.noAside || 0) >= 4)) continue; P.at(-1).at = at; P.at(-1).sd = sd; P.go = 1; P.lane = lane; P.shove = true; return P; } }
     return null;
   }
   // a kerb there (L: the lane at that place), and as often as not an open drain behind it: along it, not up on it
@@ -64,9 +64,10 @@ export class Aside {
   }
   _dyn(c) { return (this.T.dyn || []).filter((v) => v !== c.of && v.physics?.s && !v.gone && hyp(v.physics.s.x - c.x, v.physics.s.z - c.z) < 26); }
   // nothing solid, no other vehicle, no ditch or bank along it
-  _free(P, c, w, l, col, cars, dyn, y0, bike) {
+  // (lift: a two-wheeler carried out between the cars that stand about it: they only mustn't stand where it's put down. One lay in the mouth of a street in the middle of a jam, nothing could get by, and no way to roll it out)
+  _free(P, c, w, l, col, cars, dyn, y0, bike, lift = false) {
     const W = this.game.world, T = this.T; _g.spec.w = w + 0.25; _g.spec.l = l + 0.2; let y = y0;
-    for (let i = 2; i <= N; i += i > N - 4 ? 1 : 2) { const q = P[i]; _g.x = q.x; _g.z = q.z; _g.yaw = q.yaw; if (cars.some((o) => T._overlap(_g, o)) || dyn.some((v) => this._hits(_g, v))) return false;
+    for (let i = 2; i <= N; i += i > N - 4 ? 1 : 2) { const q = P[i]; _g.x = q.x; _g.z = q.z; _g.yaw = q.yaw; if (!(lift && i < N - 1) && (cars.some((o) => T._overlap(_g, o)) || dyn.some((v) => this._hits(_g, v)))) return false;
       Object.assign(_bx, { cx: q.x, cz: q.z, hx: w / 2 + 0.05, hz: l / 2 + 0.05, cos: Math.cos(q.yaw), sin: Math.sin(q.yaw) }); if (col.some((k) => obbOverlap(_bx, k))) return false;
       const h = W.layout.groundHeight(q.x, q.z, y + 0.5); if (Math.abs(h - y) > 0.4 || W.inWater?.(q.x, q.z)) return false; y = h;
       if (!bike) { const s = Math.sin(q.yaw), k = Math.cos(q.yaw); for (const e of [-1, 1]) if (Math.abs(W.layout.groundHeight(q.x + k * w * 0.45 * e, q.z - s * w * 0.45 * e, y + 0.5) - y) > 0.32) return false; } }

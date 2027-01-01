@@ -119,7 +119,7 @@ export class StreetRivals {
       if (!ln || ln.dist > 40) continue; // (no lane there yet: Kerala's roads still coming in after a long jump)
       const c = { x: ln.x, z: ln.z, yaw: Math.atan2(ln.dx, ln.dz) };
       const dc = Math.hypot(c.x - g.camera.position.x, c.z - g.camera.position.z);
-      if (dc > 130 && !this.rivals.some((q) => Math.hypot(q.v.state.x - c.x, q.v.state.z - c.z) < 60)) spot = c;
+      if (dc > 130 && !this._trouble(c.x, c.z, 220) && !this.rivals.some((q) => Math.hypot(q.v.state.x - c.x, q.v.state.z - c.z) < 60)) spot = c;
     }
     if (!spot) return;
     for (let k = 0; k < 30 && g.world.layout.refresh?.(); k++) yield;   // (a slice a frame; tiles still streaming in after 30: it is built whole below)
@@ -158,15 +158,22 @@ export class StreetRivals {
 
   // the next leg of a rival's cruise: on from the end of the one it's on (`on`), the way it came in, before it gets
   // there (a new route handed over at the end turned the car at speed, into whatever stood beside the junction)
+  // (an accident near there: nobody goes cruising into the queue at one. They did, and stood nose to nose with a police jeep on its way home, the street behind each of them full)
+  _trouble(x, z, r) { for (const q of this.game.incidents?.list || []) if (Math.hypot(q.x - x, q.z - z) < r) return true; return false; }
+  // stuck in a queue: back the way it came
+  _turnBack(r) {
+    const L = this.game.world.layout, s = r.v.state, fx = Math.sin(s.yaw), fz = Math.cos(s.yaw), back = L.nodes.filter((n) => { const d = Math.hypot(n.x - s.x, n.z - s.z); return d > 8 && d < 260 && ((n.x - s.x) * fx + (n.z - s.z) * fz) / d < -0.6; }).sort((a, b) => Math.hypot(a.x - s.x, a.z - s.z) - Math.hypot(b.x - s.x, b.z - s.z))[0]; if (!back) return;
+    const far = L.nodes.filter((n) => { const d = Math.hypot(n.x - back.x, n.z - back.z); return d > 400 && d < 900 && Math.hypot(n.x - s.x, n.z - s.z) > d && !L.deadEnd?.(n.id); }), to = far[Math.floor(Math.random() * far.length)], ids = to ? L.route(back, to) : []; if (ids.length < 3) return; r.lastLane = L.lastLane; r.ai.setRoute([[s.x, s.z], ...ids.map((id) => [L.nodes[id].x, L.nodes[id].z])]);
+  }
   _newCruise(r, on = false) {
     const L = this.game.world.layout, s = r.v.state, end = on ? r.ai.route[r.ai.route.length - 1] : [s.x, s.z];
     // (the road graph out of date - new map tiles since: brought up to date now, the route next time round)
     if (on && L.refresh?.()) { r.cruiseT = 0; return true; }
     const cands = L.nodes.filter((n) => { const d = Math.hypot(n.x - end[0], n.z - end[1]); return d > 500 && d < 1100 && n.type !== 'ring' && n.type !== 'wp' && !L.deadEnd?.(n.id); });
-    const dest = cands[Math.floor(Math.random() * cands.length)] || L.nearestNode(end[0] + 600, end[1]);
+    let dest = cands[Math.floor(Math.random() * cands.length)] || L.nearestNode(end[0] + 600, end[1]);
     if (!dest) return false;   // (no road graph here yet)
     if (on) {
-      const pts = L.route(L.nearestNode(end[0], end[1]), dest, r.lastLane).map((id) => [L.nodes[id].x, L.nodes[id].z]);
+      const way = () => L.route(L.nearestNode(end[0], end[1]), dest, r.lastLane).map((id) => [L.nodes[id].x, L.nodes[id].z]); let pts = way(); if (pts.some((q) => this._trouble(q[0], q[1], 45)) && cands.length) { dest = cands[Math.floor(Math.random() * cands.length)]; pts = way(); }
       if (pts.length > 1) { r.lastLane = L.lastLane; r.ai.extendRoute(pts); }
       return true;
     }
@@ -238,7 +245,8 @@ export class StreetRivals {
       r.nearT = !active ? 0 : d < CHALLENGE_DIST ? CHALLENGE_GRACE : (r.nearT || 0) - dt;
       if (!(Math.hypot(v.state.x - r.ax, v.state.z - r.az) < 5)) { r.ax = v.state.x; r.az = v.state.z; r.still = 0; } else r.still += dt;
       const C = g.camera.position, F = g.camera.getWorldDirection(_dir), cx = v.state.x - C.x, cz = v.state.z - C.z, cd = Math.hypot(cx, cz), seen = cd < 160 && (cx * F.x + cz * F.z) / (cd * (Math.hypot(F.x, F.z) || 1) || 1) > 0.3;
-      if (d > 480 || (!seen && (away ? cd > 40 : r.still > 14))) { this._drop(r); this.rivals.splice(i, 1); continue; }
+      v.cruising = true; if (r.still > 10 && !((r.backAt || 0) > t)) { r.backAt = t + 25; this._turnBack(r); }
+      if (d > 480 || ((!seen || (r.still > 14 && cd > 40 && g.world.collision?.blocked?.(C.x, C.z, v.state.x, v.state.z, C.y + 0.3))) && (away ? cd > 40 : r.still > 14))) { this._drop(r); this.rivals.splice(i, 1); continue; }
       r.ai.update(dt, g.traffic ? g.traffic.others(v) : []);
       if (r.ai.needsReset) g.recoverAI(v, r.ai);
       if (r.ai.idx >= r.ai.route.length - 2) { if ((r.retryT = (r.retryT || 0) - dt) <= 0 && !this._newCruise(r)) r.retryT = 1; }

@@ -12,6 +12,7 @@ import { VIEW } from '../renderer/ViewCull.js';
 import { BEHIND } from '../renderer/Behind.js';
 import { Ragdoll } from './Ragdoll.js';
 import { Umbrellas, holdUmbrella } from './Umbrella.js';
+import { wayOnFoot } from './OnFootWay.js';
 import { Manners } from './Manners.js';
 import { Brain } from '../ai/Brain.js';
 import { Walk, walkSpeed, runSpeed, crossSpeed } from '../ai/Walk.js';
@@ -400,6 +401,12 @@ export class Pedestrians {
       const S = p.stand; S.x0 ??= S.x; S.z0 ??= S.z; S.x = p.x - (p.ox || 0); S.z = p.z - (p.oz || 0); if (up && hyp(S.x - S.x0, S.z - S.z0) > 0.7) { S.x = S.x0; S.z = S.z0; }
     } else { p.ox = (p.ox || 0) + mx; p.oz = (p.oz || 0) + mz; }
   }
+  // On an errand: round the vehicles there, never through them, and never on into the side of one that's going by. (Those with somewhere to go went straight there, through a parked car, and a moving one's doors.)
+  // No nearer for five seconds: as near as they'll get, that will do
+  _roundThose(p, B, l, dt) {
+    const x = p.x, z = p.z; this._outOf(p, dt, true); const G = this.life?.game; if (hyp(p.x - x, p.z - z) > 0.001 && !(p.rndT > this.manners.t) && G) { p.rndT = this.manners.t + 1.2; const W = wayOnFoot(G, p.x, p.z, B.x, B.z, 0.3, p.rideOf || p.shove?.c || null); if (W && W.length > 1) { const e = W.pop(); B.path = [...W.map(([a, b]) => ({ x: a, z: b })), { x: e[0], z: e[1] }, ...(B.path || [])]; const q = B.path.shift(); B.x = q.x; B.z = q.z; B.near = undefined; return; } }
+    if (B.nx !== B.x || B.nz !== B.z) { B.nx = B.x; B.nz = B.z; B.near = l; B.nearT = 0; } else if (!(l > (B.near ?? 1e9) - 0.25)) { B.near = l; B.nearT = 0; } else if ((B.nearT = (B.nearT || 0) + dt) > 5) { B.near = undefined; B.nearT = 0; if (B.path?.length) { const q = B.path.shift(); B.x = q.x; B.z = q.z; } else { B.x = p.x; B.z = p.z; if (B.then) { B.then.x = p.x; B.then.z = p.z; } } }
+  }
   // what a falling body meets: walls and poles, and the cars and bikes about, one lying down too (not the one just fallen off, for a moment)
   _solidsFor(p, D) {
     const L = (this._sq ||= []); return (x, z) => { L.length = 0; if (this.collision) this.collision.query(x - 2, z - 2, x + 2, z + 2, L); const add = (cx, cz, yaw, w, l, h) => { if (Math.abs(cx - x) < l / 2 + 2 && Math.abs(cz - z) < l / 2 + 2) L.push({ cx, cz, hx: w / 2, hz: l / 2, cos: Math.cos(yaw), sin: Math.sin(yaw), h }); };
@@ -560,7 +567,7 @@ export class Pedestrians {
         // (two together: at the slower one's pace, and whoever's ahead waits. A mother walked on, her boy metres behind her)
         const Q = p.mate?.board && !p.hurry ? p.mate : null; let go = p.hurry ? Math.min(3.4, runSpeed(p.who)) : walkSpeed(p.who) * 1.15; if (p.heed > 0) { p.yaw = turn(p, Math.atan2(dx, dz), dt); p.d = d; p.x += (p.bx || 0) * dt; p.z += (p.bz || 0) * dt; if (p.human) { const hg = p.human.group; hg.position.set(p.x, this._py(p), p.z); hg.rotation.set(0, p.yaw, 0); hg.updateMatrixWorld(true); p.human.animate(p.bx || p.bz ? 0.8 : 0, dt); } continue; } if (p.rush > 0) go = Math.min(3.6, runSpeed(p.who) * 0.95);
         if (Q) { go = Math.min(p.speed || go, Q.speed || go); const lead = ((p.x - Q.x) * dx + (p.z - Q.z) * dz) / (l || 1); if (lead > 0.35) go *= Math.max(0.15, 1 - (lead - 0.35) * 1.6); else if (lead < -0.35) go *= 1.12; }
-        p.x += dx / l * go * dt; p.z += dz / l * go * dt; p.yaw = turn(p, Math.atan2(dx, dz), dt); p.d = d;
+        p.x += dx / l * go * dt; p.z += dz / l * go * dt; p.yaw = turn(p, Math.atan2(dx, dz), dt); p.d = d; if (d < 110 && dt > 0 && !B.door && p.fy === undefined && led === null) this._roundThose(p, B, l, dt);
         if (p.human) { p.human.clearAction(0.2); const hg = p.human.group; hg.position.set(p.x, this._py(p), p.z); hg.rotation.set(0, p.yaw, 0); hg.updateMatrixWorld(true); p.human.animate(go, dt); continue; }
       }
       // crossing the road: wait for a gap, walk straight over, carry on along the far side

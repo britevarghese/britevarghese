@@ -1738,6 +1738,20 @@ Asked for: the physics and the nature of an off-road game (Over the Hill was nam
   round another way; on the phone and the maps. To do: its voices, trying it out, the room itself in Kannur with its screens, cameras on poles at the junctions
 
 ## After 1.25: what the user's photos of 1 January showed
+- [x] Accidents that locked a town up (the tests of 1.26, and what the user's photo of the fire engine, the ambulance and the recovery truck showed). `tools/dev/overs.mjs`: a street with an accident every few minutes, who's
+  driven over and how it came to it, who stands for good and for whom. At Peravoor's northern junction 9 to 19 vehicles stood for good after one to three accidents; now five accidents in twelve minutes come and go, queues of up
+  to nine for a minute or so, 0 to 2 standing at the end. Kannur and Mattannur: none.
+  - The fire engine's place was 32 m behind the wreck whatever was there, in the middle of a crossroads too: each has a place of its own at the road's edge now, never in a junction, on the road before it if need be.
+  - Nobody kept a crossroads free: in only when there's room to get out of it, and another road when there's a queue standing in the one they meant to take.
+  - The officer lets the road go first on which the ambulance, the fire engine or the recovery truck is stuck; a bus whose tail is still in the crossing isn't held.
+  - A racer's motorbike at 8 km/h made a wreck of a lorry, a lorry that stood in a queue: a bump is no crash, and whoever was bumped drives on after a moment, in a queue too.
+  - The recovery truck braked from 22 m at 60 km/h, and ran into whoever stood there at 17 to 26 km/h: they look as far as they need to stop.
+  - Waiting politely, an emergency vehicle never got anybody to back out of its way.
+  - Whoever stands beside a bend in their own lane is no obstacle: judged along the curve, not straight from the nose. A fallen scooter is carried out between the cars.
+  - Racers don't cruise into an accident's queue, and turn round in one.
+- [x] People inside vehicles: whoever had somewhere to go walked straight there, through parked and moving cars alike; the crews through the fire engine beside their own. Round them now. The medics got out at 17 km/h: once it stands.
+  Cars backed into the officer behind them; cars pulling over for a siren didn't look who walked at the road's edge.
+- [ ] Seen once in some seventy starts (not again): a 4x4 off the road near Peravoor (59673, 212162), beside a tea stall, set back 0.7 and 0.9 m in one picture at 75 km/h.
 - [x] **E to talk opened the pause menu** over the talk box. To type one needs the mouse, so the box let go of it, and a mouse let go of was taken for Esc. Only the player's own Esc pauses now; the same for a cheat and for a choice in the
   story, and the mouse is caught again afterwards (`Input.release/recapture`; `tools/dev/mouse.mjs`, with the mouse caught as in the real game: no test had ever done that)
 - [x] **Getting into an auto** he walked through its front and windscreen, and through any car if the door was on its other side. The way goes round the corners (`Interaction._round`). Its **driver was gone** the moment F was pressed: they

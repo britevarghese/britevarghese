@@ -670,11 +670,11 @@ export class AIDriver {
       }
       if (!this.loop && this.idx >= this.route.length - 2) {
         const end = this.route[this.route.length - 1];
-        if (hyp(end[0] - s.x, end[1] - s.z) < 12) targetSpeed = 0;
+        if (hyp(end[0] - s.x, end[1] - s.z) < (this.sees ? 1.2 : 12)) targetSpeed = 0;   // (sees: to the very place it has at the road's edge, not as near as makes no difference, in the lane)
       }
       // and braked for in time to stop there (slowed only in its last 12 m, a car came up to a route's end at 58 km/h
       // and ran on past it), unless it runs on through it
-      if (!this.loop && !this.runOn) { const rem = this.remaining(120); if (rem < 120) targetSpeed = Math.min(targetSpeed, Math.sqrt(8 * Math.max(0, rem - 3))); }
+      if (!this.loop && !this.runOn) { const rem = this.remaining(120); if (rem < 120) targetSpeed = Math.min(targetSpeed, Math.sqrt(8 * Math.max(0, rem - (this.sees ? 0.5 : 3)))); }
     } else { c.throttle = 0; c.brake = speed > 0.6 ? 0.5 : 0; c.handbrake = speed > 0.6 ? 0 : 1; c.steer = 0; return; }
 
     // obstacle avoidance (traffic cars / other vehicles ahead)
@@ -699,7 +699,7 @@ export class AIDriver {
     }
     // cars crossing the way it's going, at a junction (not in a race or a chase): slowed for in time, going on as soon as
     // they're by. Waited for 6 s and not gone: the two are in each other's way, on by it as by anything else
-    let cross = Infinity;
+    let cross = Infinity; this.why = ''; this.whyO = null;
     // (4 s after it was first stopped for want of room - see _free - and not 3 m on: it eases its way out as it can,
     // minding none of this till it's 5 m on, or 20 s. Boxed in between two parked cars it stood there for good, held
     // short of touching either; corner to corner with an auto it shuffled to and fro for half a minute)
@@ -718,12 +718,14 @@ export class AIDriver {
     if (this.nearOff > 0 && this.mode === 'route') targetSpeed = Math.min(targetSpeed, 1.5);   // (easing out by it: at a crawl)
     if (careful && this.crossT > 6) targetSpeed = Math.min(targetSpeed, 2);
     if (careful && !(this.crossT > 6)) for (const o of obstacles) { const g = this._crossing(o, speed, myL, myW); if (g < cross) cross = g; }
-    if (cross < Infinity) { const lim = Math.sqrt(2 * 3.5 * Math.max(0, cross)); targetSpeed = Math.min(targetSpeed, lim); if (lim < 1) held = true; }
+    if (cross < Infinity) { const lim = Math.sqrt(2 * 3.5 * Math.max(0, cross)); targetSpeed = Math.min(targetSpeed, lim); if (lim < 1) { held = true; this.why = 'cross'; } }
     this.crossT = cross < Infinity && speed < 0.5 ? (this.crossT || 0) + dt : this.crossT > 6 && this.crossT < 10 ? this.crossT + dt : 0;
+    // (those who mean to stop behind a queue look as far as they need to stop in: this.sees. From 22 m at 60 km/h, a recovery truck was at 26 when it reached the car standing there)
+    const seen = this.sees && this.mode === 'route' ? speed * speed / 6 + myL + 8 : 0;
     for (const o of obstacles) {
       const dx = o.x - s.x, dz = o.z - s.z;
       const ahead = dx * fx + dz * fz;
-      if (ahead < 2 || ahead > 18 + speed * 0.8 || o === this.passO) continue;
+      if (ahead < 2 || ahead > Math.max(18 + speed * 0.8, seen) || o === this.passO) continue;
       const lat = -dx * fz + dz * fx; // + = to the right? right = (-fz, fx)
       // (only what this car's body would come within half a metre of: steered away from and slowed for anything
       // within 2.8 m of its middle, a car met one coming the other way in its own lane on a narrow street, 2 m across)
@@ -739,14 +741,14 @@ export class AIDriver {
       // nose. A queue at a signal just round a corner in Thalassery was a metre to the side till the last moment, and
       // patrol cars and racers ran into the back of it)
       if (clear > 0.5 && !(this.mode !== 'pursue' && v.physics?.world?.kerala && speedOf(o) < 0.3 && (o.parked || o.state !== 'drive' || o.pulled) && Math.abs(this._routeLat(o.x, o.z) ?? 99) - (o.spec?.w ?? 1.8) / 2 - myW < 0.5)) {
-        const q = careful && speedOf(o) < speed + 1 && far < 14 + speed * 1.5 ? this._along(o, far) : null;
+        const q = careful && speedOf(o) < speed + 1 && far < Math.max(14 + speed * 1.5, seen) ? this._along(o, far) : null;
         if (q && Math.abs(q[0]) - (o.spec?.w ?? 1.8) / 2 - myW < 0.1 && q[1] > 0.6) {
           const lim = speedOf(o) * q[1] + Math.sqrt(2 * 3.5 * Math.max(0, far - (myL + (o.spec?.l ?? 4.4)) / 2 - 1.2));
-          targetSpeed = Math.min(targetSpeed, lim); if (lim < 1) held = true;
+          targetSpeed = Math.min(targetSpeed, lim); if (lim < 1) { held = true; this.why = 'round the bend'; this.whyO = o; }
         }
         continue;
       }
-      if (far > 18 + speed * 0.8) continue;
+      if (far > Math.max(18 + speed * 0.8, seen)) continue;
       // (one coming the other way, in its own lane, that this car's body clears by a quarter of a metre: by it at a
       // crawl, not stopped for. Each waiting for the other, a mission's car and a bus stood nose to nose on a narrow
       // street in Chala for good)
@@ -777,11 +779,11 @@ export class AIDriver {
       // (and slowed to stop short of it: allowed its speed + 2 m/s + 0.3 m/s a metre off, an ambulance on its way to
       // an accident came up to a car stopped in the queue at 3.5 m/s and shunted it off the road. Its speed the way
       // this one's going: one coming the other way gives no leave to drive at it)
-      if (far < 14 + speed * 0.5 && this.mode !== 'pursue') {
+      if (far < Math.max(14 + speed * 0.5, seen) && this.mode !== 'pursue') {
         const gap = far - (myL + (o.spec?.l ?? 4.4)) / 2 - 1.2, along = speedOf(o) * Math.max(0, o.yaw === undefined ? 1 : Math.sin(o.yaw) * fx + Math.cos(o.yaw) * fz);
         const lim = along + Math.sqrt(2 * 3.5 * Math.max(0, gap));
         targetSpeed = Math.min(targetSpeed, lim);
-        if (lim < 1) held = true;
+        if (lim < 1) { held = true; this.why = 'ahead'; this.whyO = o; }
         // (stopped for something that won't move for it: one coming the other way, standing, or a wreck)
         if (lim < 0.5 && speedOf(o) < 0.3 && (o.state === 'wreck' || (o.yaw !== undefined && Math.sin(o.yaw) * fx + Math.cos(o.yaw) * fz < -0.3))) blk = { lat };
       }
@@ -893,7 +895,7 @@ export class AIDriver {
     if (this.turning && careful && !this._free(obstacles, this.turning === 'back' ? -1 : 1, this.turnSide)) {
       const other = this.turning === 'back' ? 'fwd' : 'back';
       if ((other === 'back' ? rearT : frontT) && this._free(obstacles, other === 'back' ? -1 : 1, this.turnSide)) { this.turning = other; this.legT = 0; }
-      else { this._noRoom(); c.throttle = 0; c.brake = 0; c.steer = 0; c.handbrake = 1; c.nitro = false; return; }
+      else { this._noRoom(); this.why = 'no room to turn'; c.throttle = 0; c.brake = 0; c.steer = 0; c.handbrake = 1; c.nitro = false; return; }
     }
     if (this.turning === 'back') { reverse(this.turnSide); return; }
     // (going by one at the kerb: backed off on the lock that swings the nose out from it, and out further next time.
@@ -937,7 +939,7 @@ export class AIDriver {
     if (careful && speed < 6 && back < 0.3) {
       const far = 0.4 + speed * 0.3 + speed * speed / 10; let was = 0;
       for (const d of ARC) {
-        if (!this._free(obstacles, 1, -steer, d, false)) { targetSpeed = Math.min(targetSpeed, Math.sqrt(2 * 4 * was)); if (!was) { this.nearT = 0.5; this._noRoom(); } break; }
+        if (!this._free(obstacles, 1, -steer, d, false)) { targetSpeed = Math.min(targetSpeed, Math.sqrt(2 * 4 * was)); if (!was) { this.nearT = 0.5; this._noRoom(); this.why = 'no room'; } break; }
         if (d >= far) break;
         was = d - 0.3;
       }

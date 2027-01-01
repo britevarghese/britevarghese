@@ -27,7 +27,7 @@ export class Pointsman {
     if (J.need) { const st = (q) => near.filter((c) => c.v < 0.3 && (c.stuckT || 0) > q && hyp(c.x - J.x, c.z - J.z) < 35).length; J.busy = J.need() || (J.busy ? st(7) > 1 : st(20) > 2); if (!J.busy && !J.am && !g.incidents?.runs.some((r) => r.siren && r.goT < 130 && hyp(r.v.state.x - J.x, r.v.state.z - J.z) < 42)) { for (const c of J.cars) { c.jamGo = false; c.jamHold = false; } J.cars.clear(); J.held = J.on = J.arm = null; J.arms = []; J.free = near; const past = (c) => (J.x - c.x) * Math.sin(c.yaw) + (J.z - c.z) * Math.cos(c.yaw) < -3; if (J.lead && (past(J.lead) || !near.includes(J.lead))) { J.stats.through++; J.lead = null; } if (!J.lead) { J.lead = near.filter((c) => !past(c) && hyp(c.x - J.x, c.z - J.z) < 26).sort((a, b) => hyp(a.x - J.x, a.z - J.z) - hyp(b.x - J.x, b.z - J.z))[0] || null; J.leadT = 0; J.called = false; } return; } }
     const arms = [], free = [];
     for (const c of near) {
-      const ax = J.x - c.x, az = J.z - c.z, d = hyp(ax, az), al = ax * Math.sin(c.yaw) + az * Math.cos(c.yaw); if (c.path?.kind === 'connector' || al < (d > 9 ? 2 : -1.5) || (c.path?.kind === 'lane' && c.s < 9 && al < 9)) { free.push(c); continue; }
+      const ax = J.x - c.x, az = J.z - c.z, d = hyp(ax, az), al = ax * Math.sin(c.yaw) + az * Math.cos(c.yaw); if (c.path?.kind === 'connector' || al < (d > 9 ? 2 : -1.5) || (c.path?.kind === 'lane' && (c.s < 9 && al < 9 || c.s - (c.spec?.l || 4) / 2 < 2.5))) { free.push(c); continue; }   /* (nor one whose tail is still in the crossroads it came over: held there, a bus shut all of it) */
       // (nor one in the next street, whose way doesn't lead here at all: held too, and each road waiting its turn, five of them, it was a minute and a half)
       let comes = d < 8; for (let k = 4; k < d + 14 && !comes; k += 4) { const P = T._pointAhead(c, k, _pt); comes = hyp(P.x - J.x, P.z - J.z) < 8; } if (!comes) { free.push(c); continue; }
       const br = Math.atan2(-ax, -az); let A = arms.find((q) => Math.cos(c.yaw - q.yaw) > 0.7 && (d < 9 || q.d < 9 || Math.cos(br - q.br) > 0.5)); if (!A) arms.push((A = { yaw: c.yaw, br, d, L: [], t: 0 })); if (d < A.d) { A.d = d; A.yaw = c.yaw; A.br = br; } A.L.push(c); A.t = Math.max(A.t, c.sT || 0, c.stuckT || 0);
@@ -38,6 +38,8 @@ export class Pointsman {
     }
     for (let i = arms.length - 1; i >= 0; i--) if (!arms[i].L.length) arms.splice(i, 1);
     const isIt = (A) => J.arm && Math.cos(A.yaw - J.arm.yaw) > 0.7 && Math.cos(A.br - J.arm.br) > 0.3; let on = arms.find(isIt); const was = !!on;
+    // (the fire engine, the ambulance, the recovery truck stuck behind one of the roads he's holding: that one goes first, till it's through. He let the other side go, which couldn't, with the engine standing in its way)
+    const U = this._urgent(arms); if (U && (J.urg = (J.urg || 0) + 0.2) < 50) { if (on !== U && J.t > 3) { on = U; J.t = 0; if (was) J.turned = true; } else if (on === U) J.t = Math.min(J.t, 8); } else if (!U) J.urg = Math.max(0, (J.urg || 0) - 0.1);
     if (!on || J.t > (J.t < 25 && on.L.some((c) => c.v > 0.6 && hyp(c.x - J.x, c.z - J.z) < 24) ? 25 : 10)) { const n = arms.filter((A) => A !== on).sort((a, b) => b.t - a.t)[0]; if (n) on = n; if (n || J.t > 25) J.t = 0; if (n && was) J.turned = true; }
     J.arm = on ? { yaw: on.yaw, br: on.br } : null; J.on = on; J.arms = arms; J.free = free;
     // (the ambulance on its way out: whoever's before it drives on, everybody else stands till it's through)
@@ -49,6 +51,11 @@ export class Pointsman {
     if (J.lead && (!ok(J.lead) || (J.leadT > 11 && J.lead.v < 0.3))) { if (past(J.lead)) J.stats.through++; J.skip = J.leadT > 11 ? J.lead : null; J.lead = null; }
     if (!J.lead) { const L = (on?.L.length ? on.L : free).filter((c) => ok(c) && c !== J.skip && hyp(c.x - J.x, c.z - J.z) < 30).sort((a, b) => hyp(a.x - J.x, a.z - J.z) - hyp(b.x - J.x, b.z - J.z)); J.lead = L[0] || null; J.leadT = 0; J.called = false; }
     J.held = (on ? arms.filter((A) => A !== on).flatMap((A) => A.L) : []).sort((a, b) => hyp(a.x - J.x, a.z - J.z) - hyp(b.x - J.x, b.z - J.z))[0] || null;
+  }
+
+  // the road whose queue stands before one that's on its way to an accident
+  _urgent(arms) {
+    for (const inc of this.game.incidents?.list || []) for (const r of inc.responders) { if (r.arrived || r.leaving) continue; const s = r.v.state; if (hyp(s.vx, s.vz) > 1.2 || hyp(s.x - this.x, s.z - this.z) > 70) continue; const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw), A = arms.find((q) => q.L.some((c) => { const dx = c.x - s.x, dz = c.z - s.z, a = dx * fx + dz * fz; return a > 0 && a < 34 && Math.abs(dx * fz - dz * fx) < 2 + a * 0.15 && Math.sin(c.yaw) * fx + Math.cos(c.yaw) * fz > 0.4; })); if (A) return A; } return null;
   }
 
   // where to stand: in the road, seen by the one he's calling and by those who wait, out of the way of both, and nothing coming there that couldn't stop

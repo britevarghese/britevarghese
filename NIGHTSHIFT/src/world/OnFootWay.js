@@ -19,8 +19,9 @@ function cuts(B, ax, az, bx, bz) {
 }
 /** [[x, z], ...] from a to b (b the last of them), or null where there's no way */
 export function wayOnFoot(game, ax, az, bx, bz, r = 0.35, skip = null) {
-  // (whoever stands against something already, or is going right up to it: that one doesn't count)
-  const S = solids(game, ax, az, bx, bz, r, skip).filter((B) => !inside(B, ax, az) && !inside(B, bx, bz)), free = (x, z, u, v) => !S.some((B) => cuts(B, x, z, u, v)); if (free(ax, az, bx, bz)) return [[bx, bz]];
+  // (whoever stands against something already, or is going right up to it: that one counts for just as big as it is, not a step wider. Left out altogether, they went straight through it: through the fire engine beside their own.
+  // Only what they're truly inside of doesn't count)
+  const S = []; for (const B of solids(game, ax, az, bx, bz, r, skip)) { if (!inside(B, ax, az) && !inside(B, bx, bz)) { S.push(B); continue; } B.hx = Math.max(0.05, B.hx - r + 0.04); B.hz = Math.max(0.05, B.hz - r + 0.04); if (!inside(B, ax, az) && !inside(B, bx, bz)) S.push(B); } const free = (x, z, u, v) => !S.some((B) => cuts(B, x, z, u, v)); if (free(ax, az, bx, bz)) return [[bx, bz]];
   const N = [[ax, az], [bx, bz]]; for (const B of S) for (const [i, j] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const u = i * (B.hx + 0.05), v = j * (B.hz + 0.05), x = B.x + u * B.c + v * B.s, z = B.z - u * B.s + v * B.c; if (!S.some((Q) => inside(Q, x, z))) N.push([x, z]); }
   const D = N.map(() => Infinity), P = N.map(() => -1), done = N.map(() => false); D[0] = 0;
   for (;;) { let k = -1, best = Infinity; for (let i = 0; i < N.length; i++) if (!done[i] && D[i] < Infinity) { const e = D[i] + hyp(N[i][0] - bx, N[i][1] - bz); if (e < best) { best = e; k = i; } } if (k < 0) return null; if (k === 1) break; done[k] = true; for (let i = 1; i < N.length; i++) { if (done[i]) continue; const d = D[k] + hyp(N[i][0] - N[k][0], N[i][1] - N[k][1]); if (d < D[i] && d < 90 && free(...N[k], ...N[i])) { D[i] = d; P[i] = k; } } }
