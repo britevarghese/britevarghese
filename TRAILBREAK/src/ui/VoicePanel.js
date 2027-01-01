@@ -91,7 +91,7 @@ export class VoicePanel {
     }).join('') : '<div class="v-alone"><svg class="ic"><use href="#i-people"/></svg>You\'re the only driver in this room.</div>';
     // (rebuilt only when it changes: not under a slider being dragged)
     const key = list.map((p) => `${p.id}${p.name}${p.voice}${p.mic}${p.mute}${p.muted}${p.link}`).join('|') + joined;
-    if (key !== this.key) { this.key = key; $('v-peers').innerHTML = html; }
+    if (key !== this.drawn) { this.drawn = key; $('v-peers').innerHTML = html; }
     this.tick();
   }
 

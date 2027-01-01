@@ -933,7 +933,7 @@ export class Game {
   }
 
   spawn(first = false, at = null) {
-    const p = this.spawnPoint(first, at);
+    const p = this.spawnPoint(first, at); this.inGear();
     if (this.boards) this.setBoards(null);
     this.vehicle.place(this.world, p.x, p.z, p.yaw);
     this.drySpots = [{ x: p.x, z: p.z, yaw: p.yaw }];
@@ -947,12 +947,22 @@ export class Game {
     this.cam.heading = null;
   }
 
+  /** Out of neutral, where Ctrl once too often had left it (not where a shifter's own stick stands in neutral). */
+  inGear() { const d = this.vehicle.dt; if (!d.auto && !d.direct && d.gear === 0 && !this.input.hShifter) d.selectGear(1, 0); }
+
+  /** In neutral with the throttle down, and going nowhere: said what it is, and how to get out of it. */
+  outOfGear(dt, ctrl) {
+    const d = this.vehicle.dt, on = !d.auto && !d.direct && d.gear === 0 && ctrl.throttle > 0.4 && !this.paused && !this.pageOpen && !this.mapOpen && !this.scout?.on && Math.abs(this.vehicle.speed) < 1.5;
+    this.idleT = on ? (this.idleT || 0) + dt : Math.min(0, this.idleT || 0); if (this.idleT < 0.6) return; this.idleT = -5;
+    this.hud.hint(this.input.hShifter ? 'In neutral: put it in first' : this.input.device === 'wheel' ? 'In neutral: the right paddle for first gear' : 'In neutral: Shift for first gear, G for automatic', 4);
+  }
+
   /**
    * R: back on the wheels where it lies ('flip'), or back to the last firm, dry ground it drove on ('dry'). With no
    * mode: flip when it is over on dry land, dry ground when it is in deep water or stuck.
    */
   recover(mode) {
-    const v = this.vehicle;
+    const v = this.vehicle; this.inGear();
     const over = v.up.y < 0.5, wet = v.flooded || v.waterDepth > 0.6;
     if (!mode) mode = over && !wet ? 'flip' : wet || this.isStuck ? 'dry' : 'flip';
     if (mode === 'flip') {
@@ -2164,7 +2174,7 @@ export class Game {
     if (!this.paused && !this.pageOpen && !this.mapOpen && !this.building && !this.chatOpen) this.vista.update(dt, ctrl); else if (this.vista.on) this.vista.leave();
     // (the drone's sticks are the pedals and the wheel while it is up: core/Scout.js)
     const away = !this.paused && !this.building && !this.covered, held = this.pageOpen || this.mapOpen || this.chatOpen; if (away && !held && I.consume('drone')) this.scout.press(); const scouting = !this.paused && this.scout.update(dt, ctrl, held || !away); if (scouting) this.vista.told = null;
-    this.actions();
+    this.actions(); this.outOfGear(dt, ctrl);
     // paused: the whole game stops where it is (our truck, its sound, the camera, the clocks); only friends' trucks
     // in an online room go on (their games aren't paused), and they see ours standing still
     if (this.paused) { this.pausedFrame(dt); I.endFrame(); return; }
