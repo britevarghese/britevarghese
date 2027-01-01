@@ -2915,6 +2915,17 @@ export class KeralaTile {
       }
       if (bridge || deckOnly || r.cls > 6) continue;
       // --- zebra crossings just short of the busy junctions (main roads in town)
+      const stripes = (ce, cn, ue, un) => {
+        const y = (e, n) => this.heightAt(e, n) + lift + 0.012;
+        for (let o = -hw + 0.6; o <= hw - 0.5; o += 1.1) {
+          const se = ce - un * o, sn = cn + ue * o;
+          const g = this._ribbon([[se - ue * 1.6, sn - un * 1.6], [se + ue * 1.6, sn + un * 1.6]], 0.28, y, 1e9);
+          if (g) { fastNormals(g); zebra.push(g); }
+        }
+        (this.crossings || (this.crossings = [])).push({ x: -(this.E0 + ce), z: this.N0 + cn, fx: -ue, fz: un, hw });
+      };
+      // (and where Peravoor's main street really has them: places/Bazaar.js)
+      if (r.cls <= 4 && this.baz) for (const s0 of this.baz.zebras) { const [pe, pn] = this.baz.point(s0); let b = null; for (let i = 1; i < r.pts.length; i++) { const [ae, an] = r.pts[i - 1], L = hyp(r.pts[i][0] - ae, r.pts[i][1] - an) || 1, ue = (r.pts[i][0] - ae) / L, un = (r.pts[i][1] - an) / L, t = Math.max(0, Math.min(L, (pe - ae) * ue + (pn - an) * un)), e = ae + ue * t, n = an + un * t, d = hyp(pe - e, pn - n); if (!b || d < b.d) b = { d, e, n, ue, un }; } if (b.d < 2.5 && inTile([b.e, b.n])) stripes(b.e, b.n, b.ue, b.un); }
       if (r.cls <= 4) for (const J of this._junctions || []) {
         if (J.c < 3) continue;
         if (this._due()) { yield 'tile:street+'; this._ys = performance.now(); }
@@ -2928,13 +2939,7 @@ export class KeralaTile {
           if (L < D + 3) continue;
           const ue = (ke - je) / L, un = (kn - jn) / L, ce = je + ue * D, cn = jn + un * D;
           if (!inTile([ce, cn]) || !builtUp(ce, cn, -un, ue, hw)) continue;
-          const y = (e, n) => this.heightAt(e, n) + lift + 0.012;
-          for (let o = -hw + 0.6; o <= hw - 0.5; o += 1.1) {
-            const se = ce - un * o, sn = cn + ue * o;
-            const g = this._ribbon([[se - ue * 1.6, sn - un * 1.6], [se + ue * 1.6, sn + un * 1.6]], 0.28, y, 1e9);
-            if (g) { fastNormals(g); zebra.push(g); }
-          }
-          (this.crossings || (this.crossings = [])).push({ x: -(this.E0 + ce), z: this.N0 + cn, fx: -ue, fz: un, hw });
+          stripes(ce, cn, ue, un);
         }
       }
       // --- speed breakers in town, and manholes
@@ -4135,7 +4140,7 @@ export class KeralaTile {
       const KF = opts.keralaFacade ?? 6;
       let ce = 0, cn = 0; for (const [e, nn] of ring) { ce += e; cn += nn; } ce /= n; cn /= n;
       // town blocks fronting a road: shops on the ground floor
-      const stand = this.sta?.of.get(bi) || null; let shop = own && !stand && opts.keralaShop !== undefined ? true : stand ? opts.keralaShop !== undefined : !place && opts.keralaShop !== undefined && H >= 5 && (kind === 4 || kind === 0 || kind === 3) && (kind === 4 || rnd() < 0.8)
+      const stand = this.sta?.of.get(bi) || null; let shop = own && !stand && opts.keralaShop !== undefined ? baz.over !== 'n' : stand ? opts.keralaShop !== undefined : !place && opts.keralaShop !== undefined && H >= 5 && (kind === 4 || kind === 0 || kind === 3) && (kind === 4 || rnd() < 0.8)
         && this.nearRoad(ce, cn, Math.sqrt(area) * 0.6 + 8, kind === 4 ? 8 : 5);
       // (and one that has a shop in it by the map, or stands in a row of them: three and more within 45 m on a road that isn't just a lane, two on a main road. Its front to the road counts, not its middle)
       if (!shop && !stand && !place && this.sells && opts.keralaShop !== undefined && (kind < 2 || kind === 3 || kind === 4) && H >= 3 && area > 18 && area < 3000) { const by = (d, c) => ring.some(([e, q]) => this.nearRoad(e, q, d, c)), m = H >= 5 ? this.shopsNear(ce, cn, 45).length : 0; shop = sellsHere(ring, ce, cn, area) ? by(15, 8) : (m > 2 && by(13, 5)) || (m > 1 && by(13, 3)); }

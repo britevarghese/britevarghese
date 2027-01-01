@@ -9,7 +9,12 @@ import { boardAt } from '../kerala/ShopSigns.js';
 const WAY = [[59654, 212334], [59639.6, 212342.5], [59628.6, 212346.6], [59616.5, 212348.3], [59596.4, 212346.9], [59583, 212343.7], [59542.7, 212333.2], [59503.7, 212318.8], [59406.5, 212266.7], [59393.9, 212253.3], [59378.8, 212231], [59368.9, 212220.9], [59351.8, 212210.9], [59336.2, 212205], [59308.3, 212195.5], [59281.9, 212187.8], [59255.3, 212181.9], [59231.8, 212181.4], [59196.4, 212183.5], [59160.9, 212192.7], [59120.1, 212199.4], [59069.8, 212203.4], [59034.8, 212202.1], [58994.4, 212193.1], [58950.7, 212184.1]];
 // the houses: where (the middle, x z), floors, roof (t tiles, i tin over the terrace, - flat), what hangs over the footpath (i tin, t tiles, g a green sheet, - nothing), colour, what stands and hangs outside
 // (d dresses, b bananas, s sacks, p plastic pots, c crates, r drums)
-const HOUSES = `59316 212341 2 - - efe6cc
+const HOUSES = `59392 212386 3 - n bdbbb4
+59343 212371 1 - n f4f3ec
+59324 212372 1 t n efe6d0
+59289 212369 1 t n e9e4d6
+59281 212379 1 t n e4dfd0
+59316 212341 2 - - efe6cc
 59662 212351 2 t t e8dcc0 s
 59654 212358 2 i i d6cdb8 c
 59668 212329 1 i i b5ac9c b
@@ -85,6 +90,7 @@ const HOUSES = `59316 212341 2 - - efe6cc
 59076 212191 1 t i e1cf9f
 58986 212180 1 i i cdbf9e c
 58966 212175 1 i i d9c9a0 sbc`;
+const RANK = [[59654.3, 212334.3], [59666.4, 212342.5], [59682.6, 212356.1], [59700.7, 212365.6], [59713.5, 212374.1], [59732.1, 212392.8]];
 const KEEP = [[59687, 212297, 3, 0xd8a85a]];   // (the shopping centre in the junction's south-west: three floors, orange)
 const hyp = (a, b) => Math.sqrt(a * a + b * b), TIN = [0x9a9690, 0x8d6a52, 0xa08a74, 0x7f8588, 0x9c5f44], DRESS = [0xc4264e, 0xe7b32a, 0x1f6fae, 0x2f8f5a, 0x8a2f8f, 0xe8692a, 0xf0e8dc, 0x20345e], POT = [0xd8342f, 0x1e66b8, 0x2f9a4c, 0xf0b92a, 0xd75a9a];
 const rngOf = (s) => () => { s = (Math.imul(s ^ (s >>> 15), 0x2c1b3c6d) + 0x9e3779b9) >>> 0; return s / 4294967296; };
@@ -108,6 +114,7 @@ export class Bazaar {
   constructor(tile) {
     this.t = tile; this.K = new Paint(); this.by = new Map(); this.wires = []; this.n = { houses: 0, roofs: 0, boards: 0 };
     this.way = WAY.map(([x, z]) => [-x - tile.E0, z - tile.N0]); this.at = [0]; for (let i = 1; i < this.way.length; i++) this.at.push(this.at[i - 1] + hyp(this.way[i][0] - this.way[i - 1][0], this.way[i][1] - this.way[i - 1][1]));
+    this.zebras = [166, 279]; this.bays = [];   // (the zebra crossings, metres along; the autos waiting at the junction)
     this.list = HOUSES.split('\n').map((l) => { const [x, z, f, roof, over, c, out = ''] = l.split(' '); return { e: -x - tile.E0, n: z - tile.N0, f: +f, roof, over, c: parseInt(c, 16), out }; }); for (const [x, z, f, c] of KEEP) this.list.push({ e: -x - tile.E0, n: z - tile.N0, f, roof: '-', over: '-', c, out: '' });
   }
   /** the street's line: how far along, how far off it, which way it runs there */
@@ -142,7 +149,7 @@ export class Bazaar {
       const at = (a, o, y) => [-(e1 + ue * a + oe * o), y, n1 + un * a + on * o], yaw = Math.atan2(-oe, on); if (!main || L > main.L) main = { L, at, ue, un, oe, on, e1, n1 };
       // how far out there's room for it: short of the tar
       let room = 0; for (let o = 0.6; o < 2.9; o += 0.2) { let on2 = false; for (const f of [0.1, 0.5, 0.9]) if (t.onRoad(e1 + ue * L * f + oe * o, n1 + un * L * f + on * o, 0.15, -1, 9)) { on2 = true; break; } if (on2) break; room = o; }
-      const d = Math.min(room, 2.3); if (q.over === '-' || d < 0.9) continue; let gy = -Infinity; for (const f of [0.05, 0.35, 0.65, 0.95]) gy = Math.max(gy, t.heightAt(e1 + ue * L * f + oe * d, n1 + un * L * f + on * d)); if (gy > g0 + 0.9) continue;   /* (the street is higher than its floor: a plain wall there, no shop, and no roof before it) */ const yw = q.f === 1 ? top + (q.roof === 't' ? -0.14 : 0.1) : g0 + 3.3, yo = Math.max(yw - d * (q.f === 1 ? 0.13 : 0.2), gy + 2.45); if (yo > yw + 0.3) continue; this.n.roofs++;
+      const d = Math.min(room, 2.3); if (q.over === '-' || q.over === 'n' || d < 0.9) continue; let gy = -Infinity; for (const f of [0.05, 0.35, 0.65, 0.95]) gy = Math.max(gy, t.heightAt(e1 + ue * L * f + oe * d, n1 + un * L * f + on * d)); if (gy > g0 + 0.9) continue;   /* (the street is higher than its floor: a plain wall there, no shop, and no roof before it) */ const yw = q.f === 1 ? top + (q.roof === 't' ? -0.14 : 0.1) : g0 + 3.3, yo = Math.max(yw - d * (q.f === 1 ? 0.13 : 0.2), gy + 2.45); if (yo > yw + 0.3) continue; this.n.roofs++;
       if (q.over === 't') { const N = Math.max(1, Math.round(L / 3)), P = [], U = [], I = [], sl = hyp(d + 0.2, yw + 0.25 - yo); for (let k = 0; k <= N; k++) { const a = L * k / N; P.push(...at(a, -0.05, yw + 0.3), ...at(a, d + 0.2, yo - 0.04)); U.push(a / 3.2, sl / 2.4, a / 3.2, 0); if (k < N) { const j = k * 2; I.push(j, j + 1, j + 2, j + 2, j + 1, j + 3); } } const g = new THREE.BufferGeometry(), nx = [], A = [P[0], P[1], P[2]], V = [P[3] - A[0], P[4] - A[1], P[5] - A[2]], W = [P[6] - A[0], P[7] - A[1], P[8] - A[2]]; let N3 = [V[1] * W[2] - V[2] * W[1], V[2] * W[0] - V[0] * W[2], V[0] * W[1] - V[1] * W[0]]; if (N3[1] < 0) { N3 = N3.map((v) => -v); for (let k = 0; k < I.length; k += 3) { const s = I[k + 1]; I[k + 1] = I[k + 2]; I[k + 2] = s; } } const nl = Math.hypot(...N3); for (let k = 0; k < P.length / 3; k++) nx.push(N3[0] / nl, N3[1] / nl, N3[2] / nl); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nx, 3)); const c = new Uint8Array(P.length), s = 0.7 + R() * 0.25; for (let k = 0; k < c.length; k += 3) { c[k] = 240 * s; c[k + 1] = 222 * s; c[k + 2] = 212 * s; } g.setAttribute('color', new THREE.BufferAttribute(c, 3, true)); g.setIndex(I); tiles.push(g); }
       else if (q.over === 'g') { const N = Math.max(2, Math.round(L / 1.2)); for (let k = 0; k < N; k++) { const a = L * k / N, b = L * (k + 1) / N, sag = (v) => -0.16 * Math.sin(v * Math.PI); for (let j = 0; j < 4; j++) { const f = j / 4, h = (j + 1) / 4; K.quad(at(a, d * f, yw + (yo - yw) * f + sag(f)), at(a, d * h, yw + (yo - yw) * h + sag(h)), at(b, d * h, yw + (yo - yw) * h + sag(h)), at(b, d * f, yw + (yo - yw) * f + sag(f)), 0x2f7d4f); } } }
       else this._tin(at, 0, L, -0.05, d + 0.15, yw + 0.05, yo, tin);
@@ -179,7 +186,11 @@ export class Bazaar {
     // the old lattice masts, one side and the other, and the wires from each to the next
     let was = null; for (const [s, side] of [[22, 1], [62, N], [104, 1], [150, N], [192, 1], [248, N], [290, 1], [346, N], [396, 1]]) { const q = edge(s, side); if (!q) continue; const e = q.e + q.oe * 0.75, n = q.n + q.on * 0.75; if (t.inBuilding?.(e, n, 0.25) || t.onRoad(e, n, 0.25, -1, 9)) { was = null; continue; } const y = t.heightAt(e, n); was = this._mast(-e, y, n, Math.atan2(-q.oe, q.on), was); t.colliders.push({ cx: -(t.E0 + e), cz: t.N0 + n, hx: 0.2, hz: 0.2, cos: 1, sin: 0, angle: 0, h: y + 8.6, kind: 'pole', minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 }); this.n.masts = (this.n.masts || 0) + 1; }
     this._church(edge(214, N)); for (const [s, o] of [[297, 8.5], [305, 9.5]]) { const q = edge(s, 1); if (!q) continue; for (const k of [o, o + 2, o - 2, o + 4, o + 6.5, o + 9]) { const e = q.e + q.oe * k, n = q.n + q.on * k; if (!t.inBuilding?.(e, n, 1.2) && !t.onRoad(e, n, 1, -1, 9)) { this._pine(-e, t.heightAt(e, n), n, 15 + (s % 3)); break; } } }
-    const out = [], m = K.mesh(M.worship.paint, 'bazaar', shadows); if (m) out.push(m); if (this.wires.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.wires, 3)); const w = new THREE.LineSegments(g, M.klWire); w.name = 'wires'; const [e, n] = this.way[6]; w.userData.cc = [e, n]; out.push(w); } this.wires = null; return out;
+    this._rank(); const out = [], m = K.mesh(M.worship.paint, 'bazaar', shadows); if (m) out.push(m); if (this.wires.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.wires, 3)); const w = new THREE.LineSegments(g, M.klWire); w.name = 'wires'; const [e, n] = this.way[6]; w.userData.cc = [e, n]; out.push(w); } this.wires = null; return out;
+  }
+  // the autos that wait for a fare: one behind the other on the earth beside the road to Iritty, on its west side
+  _rank() {
+    const t = this.t, L = RANK.map(([x, z]) => [-x - t.E0, z - t.N0]); let k = 0; for (let i = 1; i < L.length; i++) { const [a, b] = L[i - 1], l = hyp(L[i][0] - a, L[i][1] - b), ue = (L[i][0] - a) / l, un = (L[i][1] - b) / l; for (let s = i > 1 ? 1.5 : 20; s < l && k < 7; s += 3.3) { const e0 = a + ue * s, n0 = b + un * s, oe = -un, on = ue; for (let o = 2; o < 9; o += 0.15) { const e = e0 + oe * o, n = n0 + on * o; if (t.onRoad(e, n, 0, -1, 9)) continue; const E = e + oe * 0.95, N = n + on * 0.95; if (!t.inBuilding?.(E, N, 0.9) && Math.abs(t.heightAt(E, N) - t.heightAt(e0, n0)) < 0.7) { this.bays.push({ x: -(t.E0 + E), z: t.N0 + N, yaw: Math.atan2(ue, -un), key: `rank${k}`, r: [0.1, 0.5, 0.3, 0.9, 0.2, 0.6, 0.4][k], auto: true, tight: 2.2 }); k++; } break; } } }
   }
   _mast(x, y, z, yaw, was) {
     const K = this.K, s = Math.sin(yaw), c = Math.cos(yaw), P = (u, v, h) => [x + u * c + v * s, y + h, z - u * s + v * c], W = (h) => 0.2 - 0.09 * h / 8.6, rust = 0x6b4a38; for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) K.bar(P(i * W(0), j * W(0), -0.1), P(i * W(8.6), j * W(8.6), 8.6), 0.045, rust);
