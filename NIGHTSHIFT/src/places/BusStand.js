@@ -2,6 +2,7 @@
 // all round on the ground (the tile's own: one walks in to them), a covered walk before them on pillars, a gallery with railings over it, a sheet roof on posts over the terrace, its name across the
 // front, benches, people waiting, buses standing about. And the petrol pumps: a canopy on two pillars, the pumps on their islands, an office behind.
 import * as THREE from 'three';
+import { Bazaar } from './Bazaar.js';
 import { mergeSteps } from './Steps.js';
 import { Kit, together } from './Worship.js';
 import { C } from '../kerala/Classes.js';
@@ -59,19 +60,20 @@ export class TileStands {
       const R = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, c]) => { const [x, z] = w(a * (W / 2 - end), c * (D / 2 - walk)); return [-x - t.E0, z - t.N0]; }); let A = 0; for (let i = 0; i < 4; i++) { const [x1, y1] = R[i], [x2, y2] = R[(i + 1) % 4]; A += x1 * y2 - x2 * y1; } if (A < 0) R.reverse(); 
       // (its floor: level with the highest ground under it and its walk - not where the hill falls away too far for that)
       let lo = Infinity, hi = -Infinity; for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) { const [x, z] = w(i * W / 8, j * D / 8), h = t.heightAt(clamp(-x - t.E0, 0, 2000), clamp(z - t.N0, 0, 2000)); lo = Math.min(lo, h); hi = Math.max(hi, h); } if (hi - lo > 2.3) { only(); continue; }
-      const fl = clamp(Math.round((list[best][1] / 10 || 6.2) / FH), 1, 3), with_ = []; list[best] = [4, Math.round(fl * FH * 10), ...list[best].slice(2)]; for (const q of t.poi) if (q[0] > 10 && q[0] < 14 && hyp(q[1] / 10 - b.ce, q[2] / 10 - b.cn) < W * 0.55) with_.push(q);
-      b.ring = R; b.area = Math.abs(A) / 2; const S = { i: best, floor: hi - 0.1, x: B.cx, z: B.cz, yaw, fx, fz, W, D, walk, end, fl, name: nm || '', with: with_, w, seed: (Math.round(B.cx) * 73856093 ^ Math.round(B.cz) * 19349663) >>> 0 }; this.all.push(S); this.of.set(best, S);
+      const look = Bazaar.stand(B.cx, B.cz), fl = look ? look.fl : clamp(Math.round((list[best][1] / 10 || 6.2) / FH), 1, 3), with_ = []; list[best] = [4, Math.round(fl * FH * 10), ...list[best].slice(2)]; for (const q of t.poi) if (q[0] > 10 && q[0] < 14 && hyp(q[1] / 10 - b.ce, q[2] / 10 - b.cn) < W * 0.55) with_.push(q);
+      b.ring = R; b.area = Math.abs(A) / 2; const S = { i: best, floor: hi - 0.1, x: B.cx, z: B.cz, yaw, fx, fz, W, D, walk, end, fl, look, name: look?.name || nm || '', with: with_, w, seed: (Math.round(B.cx) * 73856093 ^ Math.round(B.cz) * 19349663) >>> 0 }; this.all.push(S); this.of.set(best, S);
     }
   }
   /** The house itself is up, its floor at g0: the rest of it round that. */
   raise(S, B, bulbs, pre, hidden) {
-    const t = this.t, K = new Kit(), { W, D, walk, end, fl } = S, y = B.g0, h = fl * FH, a = W / 2, d = D / 2, pil = PILLAR[S.seed % 4], sheet = SHEET[(S.seed >> 3) % 4], at = (x, z) => { const [X, Z] = S.w(x, z); return [-X - t.E0, Z - t.N0]; }, cream = 0xe9e0c8, slab = 0xc9c4b8, red = 0x7e3a2e; let lo = Infinity; for (const u of [-1, 0, 1]) for (const v of [-1, 0, 1]) lo = Math.min(lo, t.heightAt(...at(u * a, v * d))); S.y = y;
+    const t = this.t, K = new Kit(), { W, D, walk, end, fl } = S, y = B.g0, h = fl * FH, a = W / 2, d = D / 2, pil = S.look?.pil || PILLAR[S.seed % 4], sheet = SHEET[(S.seed >> 3) % 4], at = (x, z) => { const [X, Z] = S.w(x, z); return [-X - t.E0, Z - t.N0]; }, cream = 0xe9e0c8, slab = 0xc9c4b8, red = 0x7e3a2e; let lo = Infinity; for (const u of [-1, 0, 1]) for (const v of [-1, 0, 1]) lo = Math.min(lo, t.heightAt(...at(u * a, v * d))); S.y = y;
     // the platform one walks on, its edge a step up from the yard
     const drop = Math.max(0.35, y - lo + 0.4); for (const [x, z, w, c] of [[0, d - walk / 2, W, walk], [0, -d + walk / 2, W, walk], [a - end / 2, 0, end, D - walk * 2], [-a + end / 2, 0, end, D - walk * 2]]) { K.box(w, drop, c, x, 0.13 - drop / 2, z, red); }
     for (const s of [-1, 1]) { K.box(W + 0.12, 0.16, 0.14, 0, 0.06, s * d, 0xb9b3a4); K.box(0.14, 0.16, D, s * a, 0.06, 0, 0xb9b3a4); } K.floor(0, 0, a, d, 0.13);
     // pillars, storey by storey; beams; the gallery's floor; the railing before it
     const nx = Math.max(3, Math.round(W / 4.3)), nz = Math.max(1, Math.round(D / 5)), Q = []; for (let i = 0; i <= nx; i++) for (const s of [-1, 1]) Q.push([-a + 0.22 + (W - 0.44) * i / nx, s * (d - 0.22)]); for (let i = 1; i < nz; i++) for (const s of [-1, 1]) Q.push([s * (a - 0.22), -d + D * i / nz]);
     for (const [x, z] of Q) { K.box(0.36, FH, 0.36, x, FH / 2, z, pil); K.box(0.46, 0.55, 0.46, x, 0.4, z, 0x5a2a22); K.solid.push([x, z, 0.2, 0.2, 0, FH]); for (let f = 1; f < fl; f++) K.box(0.24, FH, 0.24, x, f * FH + FH / 2, z, cream); }
+    if (S.look?.crest) for (let i = 0; i < nx; i++) for (const s of [-1, 1]) { const x = -a + W * (i + 0.5) / nx, z = s * (d + 0.14); K.box(W / nx - 0.3, 0.9, 0.1, x, FH + 0.55, z, 0xf2efe6); for (const [w2, h2, y2, c] of [[1.9, 0.24, 1.12, 0xa32a26], [1.25, 0.24, 1.36, 0xf4f1e8], [0.65, 0.24, 1.6, 0xa32a26]]) K.box(w2, h2, 0.12, x, FH + y2, z, c); }   // (Peravoor's: each bay of its gallery with a stepped crest)
     for (let f = 1; f <= fl; f++) {
       const Y = f * FH, o = f === fl ? 0.5 : 0.12; for (const [x, z, w, c] of [[0, d - walk / 2 + o / 2, W + o * 2, walk + o], [0, -d + walk / 2 - o / 2, W + o * 2, walk + o], [a - end / 2 + o / 2, 0, end + o, D - walk * 2], [-a + end / 2 - o / 2, 0, end + o, D - walk * 2]]) K.box(w, 0.16, c, x, Y - 0.06, z, slab);
       for (const s of [-1, 1]) { K.box(W + o * 2, 0.4, 0.1, 0, Y - 0.2, s * (d + o), cream); K.box(0.1, 0.4, D + o * 2, s * (a + o), Y - 0.2, 0, cream); K.box(W, 0.3, 0.24, 0, Y - 0.3, s * (d - 0.22), slab); }

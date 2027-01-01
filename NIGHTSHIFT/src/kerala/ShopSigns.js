@@ -214,6 +214,8 @@ export function addShops(A, e1, n1, e2, n2, bays, g0, fh, next, R, low = g0, lis
   }
 }
 export { ONE, TWO };
+/** where board k is on the picture (ONE and more: a wide one) */
+export const boardAt = (k) => (k >= ONE ? boardUV(k - ONE, true) : boardUV(k, false));
 // a board of a shop that sells what front f (FRONTS) shows, one after another: for the shops the map knows (RealPlaces.js)
 const BY = new Map(), turn = new Map();
 export function boardOf(f, two) { const q = f * 2 + (two ? 1 : 0); let L = BY.get(q); if (!L) { L = []; for (let k = 0; k < (two ? TWO : ONE); k++) if (FRONT_OF[tradeOf(two ? k + ONE : k)] === FRONTS[f]) L.push(k); BY.set(q, L); } if (!L.length) return -1; const i = (turn.get(q) || 0) + 1; turn.set(q, i); return L[(i * 5) % L.length]; }

@@ -657,7 +657,7 @@ export class KeralaTrees {
       const cls = tile.classAt(je, jn), mix = MIX[cls];
       if (!mix || onRoad(je, jn)) continue;
       // (not in a house: a trunk through a wall or a crown through the roof; small plants may stand by the walls)
-      if (tile.inBuilding?.(je, jn, 2.2) || (tile._porch && inPorch(tile, je, jn, 0.5, true))) continue;
+      if (tile.inBuilding?.(je, jn, 2.2) || tile.baz?.bare(je, jn) || (tile._porch && inPorch(tile, je, jn, 0.5, true))) continue;
       const h = tile.heightAt(je, jn), est = (cls === C.grove || cls === C.forest || cls === C.land) && h > 40 && h < 700 && !tile.lan?.site?.wood(je, jn) ? isEstate(je, jn) : -1;
       if (est >= 0) {
         // a 2x2 block of rubber trees on a 3 m grid in the estate's row direction
