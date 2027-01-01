@@ -4,6 +4,8 @@
 import * as THREE from 'three';
 import { GROUND_NOISE, RELIEF_GLSL, EARTH_GLSL, groundNoise } from '../renderer/Materials.js';
 
+// a colour's value as the light is reckoned with, for each of the 256
+export const LINEAR = Uint8Array.from({ length: 256 }, (_, i) => { const v = i / 255; return Math.round(255 * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); });
 export const CUT = 0, BLOCKS = 1, PLASTER = 2;
 
 /** fine: with its pattern and relief (else the plain colours) */
@@ -56,7 +58,7 @@ export class Skin {
   // a sheet of rows of points (each row as long), turned over where flip: smooth over its whole
   sheet(rows, flip) { for (let r = 1; r < rows.length; r++) { const A = rows[r - 1], B = rows[r]; for (let k = 0; k < B.length - 1; k++) if (flip) this.i.push(A[k], B[k], B[k + 1], A[k], B[k + 1], A[k + 1]); else this.i.push(B[k], A[k], A[k + 1], B[k], A[k + 1], B[k + 1]); } }
   mesh(mat, name, shadow) {
-    if (!this.i.length) return null; const g = new THREE.BufferGeometry(), c = new Uint8Array(this.c.length); for (let i = 0; i < c.length; i++) { const v = this.c[i] / 255; c[i] = Math.round(255 * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); }
+    if (!this.i.length) return null; const g = new THREE.BufferGeometry(), c = new Uint8Array(this.c.length); for (let i = 0; i < c.length; i++) c[i] = LINEAR[this.c[i]];
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('color', new THREE.BufferAttribute(c, 3, true)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.t, 2)); g.setIndex(this.i); g.computeVertexNormals(); this.p = this.c = this.t = this.i = null;
     const m = new THREE.Mesh(g, mat); m.name = name; m.castShadow = !!shadow; m.receiveShadow = true; return m;
   }

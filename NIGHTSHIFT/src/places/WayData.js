@@ -74,14 +74,14 @@ wall R 5434 5500 1.0 moss | bush R 5432 5544 1.8 0.8 | row R 5436 5544 broad 9 5
 sign L 5553 chevron | bush L 5548 5640 1.7 0.9 | row L 5550 5676 palm 9 4.6 1 | bush R 5548 5678 1.5 0.7 | row R 5550 5678 rubber 4.6 4.4 1.15 | row R 5552 5678 rubber 4.6 9 1.15 | bank L 5600 5640 1.2 | wall L 5646 5678 1.0 moss
 wall L 5694 5718 1.5 moss | poles L 5690 1 | row L 5694 5768 rubber 5 4.6 1.2 | row L 5696 5768 teak 7 7.5 1.3 | kiosk L 5724 wood | wall R 5686 5706 0.9 moss | hoard R 5708 1.8 1.1 red | pine R 5717 6 9 | row R 5686 5764 palm 9 4.6 1 | bush R 5708 5780 1.7 0.8 | bush L 5730 5862 1.6 0.8
 row L 5780 5860 palm 9 4.5 1 | wall R 5784 5808 1.9 creep | hoard R 5811 5 3 red | bank R 5814 5836 1.7 | row R 5838 5864 banana 2.5 3 1.2 | row R 5839 5864 banana 2.5 5.4 1.2 | row R 5784 5836 broad 8 5 1.3
-open L 5959 6 | open R 6062 10 | open R 6083 8 | open L 6199 6 | wall L 5866 5900 1.4 pink | row L 5866 5930 palm 9 4.6 1 | hoard L 5906 5 3 pale | bush L 5902 5934 1.6 0.8 | row R 5868 5930 palm 12 5 1 | row R 5870 5930 banana 5 7.5 1.1 | bush R 5868 5936 1.5 0.5
+open L 5959 6 | open R 6062 10 | open R 6099 13 | open L 6199 6 | wall L 5866 5900 1.4 pink | row L 5866 5930 palm 9 4.6 1 | hoard L 5906 5 3 pale | bush L 5902 5934 1.6 0.8 | row R 5868 5930 palm 12 5 1 | row R 5870 5930 banana 5 7.5 1.1 | bush R 5868 5936 1.5 0.5
 ornate L 5938 5955 | steps L 5959 | ornate L 5963 5978 | sign R 5948 left | bush R 5938 5990 2.0 1.0 | row R 5940 5990 palm 9 4.5 1 | row R 5942 5976 banana 6 3.6 1.1
 bank L 5981 5998 0.9 | sign L 5997 zig | one L 5988 gold 3.4 0.9 | one L 5993 almond 4 0.8 | thick R 6000 6042 2 | row R 6002 6042 palm 10 4.5 1 | hoard R 6046 1.6 1.2 yellow
-bank L 6038 6056 0.9 | row L 6036 6058 banana 5 3.4 1.1 | row R 6050 6076 palm 6 5 1.1 | bush R 6068 6078 1.6 0.7 | wall L 6074 6100 1.5 white | row L 6076 6100 banana 6 3.2 1.1 | poles L 6098 1 | wall R 6088 6098 1.3 moss | hoard R 6090 1.3 0.8 pale
-wall L 6102 6122 1.4 moss | row L 6103 6122 banana 4 3.2 1.1 | wall R 6099 6124 1.3 brown 2.8 | pipes R 6098 6122 | row R 6102 6124 palm 8 5.5 1 | wall R 6126 6137 0.9 pink | entry R 6141 | wall R 6145 6152 0.9 pink | kani R 6148 3.6 | wall R 6154 6168 1.5 moss
-red L 6140 6180 7 | hoard L 6170 3.4 2.4 yellow | wall R 6172 6190 1.3 moss | wall L 6206 6238 2.1 cream2 | poster L 6212 | hoard R 6230 3 2.2 red | hoard R 6240 3 2.2 blue | red R 6186 6234 4
+bank L 6038 6056 0.9 | row L 6036 6058 banana 5 3.4 1.1 | row R 6050 6076 palm 6 5 1.1 | bush R 6068 6078 1.6 0.7 | wall L 6074 6100 1.5 white | row L 6076 6100 banana 6 3.2 1.1 | poles L 6098 1 | wall R 6074 6091 1.3 moss | hoard R 6088 1.3 0.8 pale
+wall L 6102 6122 1.4 moss | row L 6103 6122 banana 4 3.2 1.1 | wall R 6107 6124 1.3 brown 2.8 | pipes R 6107 6124 | row R 6108 6124 palm 8 5.5 1 | wall R 6126 6137 0.9 pink | entry R 6141 | wall R 6145 6152 0.9 pink | kani R 6148 3.6 | wall R 6154 6168 1.5 moss
+red L 6140 6180 7 | hoard L 6170 3.4 2.4 yellow | wall R 6172 6190 1.3 moss | wall L 6206 6238 2.1 cream2 | poster L 6212 | open R 6224 9 | hoard R 6232 3 2.2 red | hoard R 6240 3 2.2 blue | red R 6186 6234 4
 open L 6250 9 | open R 6250 7 | open L 6365 9 | open L 6446 6 | open R 6488 3 | poles R 6246 1 | kiosk L 6257 wood | red L 6254 6262 3 | hoard R 6306 3.2 2 yellow | hoard R 6312 2.6 2 red | poles L 6318 2
-kiosk R 6326 blue | cart R 6382 0xd8342f | cart R 6388 0x1e66b8 | cart R 6393 0xe7b32a | one R 6398 palm 3.2 1 | red L 6448 6506 6 | hoard R 6444 2.4 2.6 yellow
+kiosk R 6326 blue | cart R 6382 #d8342f | cart R 6388 #1e66b8 | cart R 6393 #e7b32a | one R 6398 palm 3.2 1 | red L 6448 6506 6 | hoard R 6444 2.4 2.6 yellow
 one L 6519 broad 5 2.1 | kiosk L 6513 wood | red L 6506 6536 7 | hoard R 6532 1.4 3 pale
 `;
 export const ROAD = TEXT.trim().split(/[\n|]+/).map((l) => l.trim()).filter(Boolean).map((l) => { const [k, side, a, ...r] = l.split(/\s+/); return { k, side, a: +a, r: r.map((v) => (Number.isNaN(+v) ? v : +v)) }; });

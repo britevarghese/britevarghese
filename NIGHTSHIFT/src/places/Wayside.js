@@ -19,13 +19,16 @@ export class Wayside {
   static of(tile) { for (let i = 0; i < LINE.length; i += 2) { const e = -LINE[i] - tile.E0, n = LINE[i + 1] - tile.N0; if (e > -60 && n > -60 && e < 2060 && n < 2060) return new Wayside(tile); } return null; }
   constructor(tile) {
     this.t = tile; this.way = []; this.at = [0]; for (let i = 0; i < LINE.length; i += 2) this.way.push([-LINE[i] - tile.E0, LINE[i + 1] - tile.N0]); for (let i = 1; i < this.way.length; i++) this.at.push(this.at[i - 1] + hyp(this.way[i][0] - this.way[i - 1][0], this.way[i][1] - this.way[i - 1][1]));
-    this.gaps = { L: [], R: [] }; for (const q of ROAD) if (q.k === 'open') this.gaps[q.side].push([q.a - q.r[0] / 2, q.a + q.r[0] / 2]); this.edges = new Map(); this.rises = new Map(); this.by = new Map(); this.n = {}; const k = ROAD.filter((q) => q.k !== 'open'); this.s0 = Math.min(...k.map((q) => q.a)) - 4; this.s1 = Math.max(...k.map((q) => (typeof q.r[0] === 'number' && q.r[0] > q.a ? q.r[0] : q.a))) + 4;
+    this.gaps = { L: [], R: [] }; for (const q of ROAD) if (q.k === 'open') this.gaps[q.side].push([q.a - q.r[0] / 2, q.a + q.r[0] / 2]); this.segs = []; for (let i = 1; i < this.way.length; i++) { const [a, c] = this.way[i - 1], [p, q] = this.way[i]; if (Math.min(a, p) < 2130 && Math.max(a, p) > -130 && Math.min(c, q) < 2130 && Math.max(c, q) > -130) this.segs.push(i); } this.spans = this._spans(); this.edges = new Map(); this.rises = new Map(); this.by = new Map(); this.n = {}; this.s0 = EMPTY[0][0]; this.s1 = EMPTY.at(-1)[1];
   }
-  point(s) { let i = 1; while (i < this.at.length - 1 && this.at[i] < s) i++; const l = this.at[i] - this.at[i - 1] || 1, t = (s - this.at[i - 1]) / l, [a, b] = this.way[i - 1], [c, d] = this.way[i]; return [a + (c - a) * t, b + (d - b) * t, (c - a) / l, (d - b) / l]; }
-  near(e, n) { let b = null; for (let i = 1; i < this.way.length; i++) { const [a, c] = this.way[i - 1], [p, q] = this.way[i]; if (Math.min(a, p) > e + 60 || Math.max(a, p) < e - 60 || Math.min(c, q) > n + 60 || Math.max(c, q) < n - 60) continue; const dx = p - a, dz = q - c, l = hyp(dx, dz) || 1, t = Math.max(0, Math.min(1, ((e - a) * dx + (n - c) * dz) / l / l)), d = hyp(e - a - dx * t, n - c - dz * t); if (!b || d < b.d) b = { d, s: this.at[i - 1] + l * t }; } return b; }
+  point(s) { let i = 1, j = this.at.length - 1; while (i < j) { const m = (i + j) >> 1; if (this.at[m] < s) i = m + 1; else j = m; } const l = this.at[i] - this.at[i - 1] || 1, t = (s - this.at[i - 1]) / l, [a, b] = this.way[i - 1], [c, d] = this.way[i]; return [a + (c - a) * t, b + (d - b) * t, (c - a) / l, (d - b) / l]; }
+  near(e, n) { let b = null; for (const i of this.segs) { const [a, c] = this.way[i - 1], [p, q] = this.way[i]; if (Math.min(a, p) > e + 60 || Math.max(a, p) < e - 60 || Math.min(c, q) > n + 60 || Math.max(c, q) < n - 60) continue; const dx = p - a, dz = q - c, l = hyp(dx, dz) || 1, t = Math.max(0, Math.min(1, ((e - a) * dx + (n - c) * dz) / l / l)), d = hyp(e - a - dx * t, n - c - dz * t); if (!b || d < b.d) b = { d, s: this.at[i - 1] + l * t }; } return b; }
+  // the metres of the road that lie on this tile (a little over): [from, to] each
+  _spans() { const L = []; let on = null; for (let s = 0; s <= this.at.at(-1); s += 10) { const [e, n] = this.point(s), y = e > -30 && n > -30 && e < 2030 && n < 2030; if (y) { if (!on) L.push((on = [s - 10, s + 10])); on[1] = s + 10; } else on = null; } return L; }
+  here(a, b = a, m = 0) { return this.spans.some(([c, d]) => b + m > c && a - m < d); }
   /** no chance growth right at the road where its plants are given one by one */
   bare(e, n) { return this.in(EMPTY, e, n, 9.5); }
-  mine(s) { return EMPTY.some(([a, b]) => s > a + 20 && s < b); }
+  mine(s) { return EMPTY.some(([a, b]) => s > a + 20 && s < b) && this.here(s); }
   /** the road's edge at s on that side, looking outwards; null off this tile or in a junction */
   edge(s, side) {
     const k = `${side}${Math.round(s * 4)}`; if (this.edges.has(k)) return this.edges.get(k); const t = this.t, [e, n, ue, un] = this.point(s), g = side === 'L' ? 1 : -1, oe = -un * g, on = ue * g; let r = null;
@@ -64,11 +67,11 @@ export class Wayside {
     V.globalAlpha = 0.9; V.strokeStyle = '#a5603c'; for (const q of ROAD) if (q.k === 'open' || q.k === 'red') { const len = q.k === 'open' ? q.r[0] : q.r[0] - q.a, mid = q.k === 'open' ? q.a : (q.a + q.r[0]) / 2, c = this.point(mid), g = q.side === 'L' ? 1 : -1; if (c[0] < -20 || c[1] < -20 || c[0] > size + 20 || c[1] > size + 20) continue; V.lineWidth = Math.max(2.5, len) * px; V.beginPath(); V.moveTo(...at([c[0] - c[3] * g * 3, c[1] + c[2] * g * 3])); const far = q.k === 'open' ? 13 : 3 + q.r[1]; V.lineCap = 'butt'; V.lineTo(...at([c[0] - c[3] * g * far, c[1] + c[2] * g * far])); V.stroke(); V.lineCap = 'round'; } V.restore();
   }
   /** its plants, into the tile's list: e, n, height, kind, size, turn, shade */
-  plant(P, KIND, rnd, no = () => false) {
-    this._thicket(P, KIND, rnd, no); const t = this.t, put = (s, side, o, kind, sc, wob = 0.5) => { const q = this.edge(s, side); if (!q || this.shut(s, side, 0.6)) return; const a = (rnd() - 0.5) * wob * 2, b = o + (rnd() - 0.5) * wob; if (!this.free(q, a, b, kind === KIND.bush ? 0.3 : 1)) return; const e = q.e + q.ue * a + q.oe * b, n = q.n + q.un * a + q.on * b; P.push(e, n, t.heightAt(e, n) + this.lift(s, side, b) - (kind === KIND.bush ? 0.1 : 0), kind, sc * (0.85 + rnd() * 0.3), rnd() * 6.283, rnd()); this.n.plants = (this.n.plants || 0) + 1; };
+  *plant(P, KIND, rnd, no = () => false) {
+    yield* this._thicket(P, KIND, rnd, no); let ys = performance.now(); const t = this.t, put = (s, side, o, kind, sc, wob = 0.5) => { const q = this.edge(s, side); if (!q || this.shut(s, side, 0.6)) return; const a = (rnd() - 0.5) * wob * 2, b = o + (rnd() - 0.5) * wob; if (!this.free(q, a, b, kind === KIND.bush ? 0.3 : 1)) return; const e = q.e + q.ue * a + q.oe * b, n = q.n + q.un * a + q.on * b; P.push(e, n, t.heightAt(e, n) + this.lift(s, side, b) - (kind === KIND.bush ? 0.1 : 0), kind, sc * (0.85 + rnd() * 0.3), rnd() * 6.283, rnd()); this.n.plants = (this.n.plants || 0) + 1; };
     const K = { broad: KIND.broad, rain: KIND.broad, teak: KIND.rubber, rubber: KIND.rubber, palm: KIND.palm, areca: KIND.areca, banana: KIND.banana, pepper: KIND.areca, pale: KIND.rubber, gold: KIND.bush, almond: KIND.broad, cashew: KIND.broad };
     for (const q of ROAD) {
-      const [b, ...r] = q.r;
+      const [b, ...r] = q.r; if (!this.here(q.a, typeof b === 'number' && b > q.a ? b : q.a, 5)) continue; if (performance.now() - ys > 3) { yield 'trees+way'; ys = performance.now(); }
       if (q.k === 'bank') for (let s = q.a + 1.2; s < b - 1; s += 0.85) { const S = this._prof(q, s); if (S.g < 0.4) continue; if (rnd() < 0.8) put(s, q.side, S.w1 + 0.15 + rnd() * 0.5, KIND.bush, 0.5 + rnd() * 0.5, 0.2); if (rnd() < 0.55) put(s, q.side, S.w0 + (S.w1 - S.w0) * rnd(), KIND.bush, 0.3 + rnd() * 0.3, 0.12); if (rnd() < 0.5) put(s, q.side, S.w0 - 0.1, KIND.bush, 0.32, 0.15); if (rnd() < 0.6) put(s, q.side, S.w1 + 1.6 + rnd() * 1.6, KIND.bush, 1.1, 0.5); }
       else if (q.k === 'later') for (let s = q.a + 0.5; s < b; s += 0.8) { put(s, q.side, 2.55, KIND.bush, 0.5 + rnd() * 0.35, 0.15); if (rnd() < 0.5) put(s, q.side, 3.6, KIND.bush, 1, 0.5); }
       else if (q.k === 'wall' && r[1] === 'moss') { for (let s = q.a + 0.5; s < b; s += 1.3) { if (rnd() < 0.55) put(s, q.side, (r[2] || 1.7) + 0.4, KIND.bush, 0.6 + rnd() * 0.5, 0.15); if (rnd() < 0.3) put(s, q.side, (r[2] || 1.7) - 0.28, KIND.bush, 0.3 + rnd() * 0.15, 0.08); } }
@@ -80,10 +83,10 @@ export class Wayside {
     }
   }
   // what grows behind all that, as far as one sees from the road: bushes, trees, palms, banana, areca as they come, thick, and no lawn
-  _thicket(P, KIND, rnd, no) {
-    const t = this.t, B = KIND.broad, O = KIND.bush, near = [O, O, O, O, O, O, B, KIND.banana, KIND.areca, B], far = [B, B, B, KIND.palm, KIND.palm, O, O, O, KIND.areca, KIND.rubber, KIND.banana, B];
+  *_thicket(P, KIND, rnd, no) {
+    let ys = performance.now(); const t = this.t, B = KIND.broad, O = KIND.bush, near = [O, O, O, O, O, O, B, KIND.banana, KIND.areca, B], far = [B, B, B, KIND.palm, KIND.palm, O, O, O, KIND.areca, KIND.rubber, KIND.banana, B];
     for (const [a, b] of EMPTY) for (const side of ['L', 'R']) for (let s = a + 20; s < b; s += 2.6) {
-      const q = this.edge(s, side); if (!q) continue; const shut = this.shut(s, side, 0.8), C = CLEAR.find((c) => c.side === side && s > c.a && s < c.b), shops = FRONTS.some(([c, d]) => s > c - 15 && s < d + 15);
+      if (!this.here(s)) continue; if (performance.now() - ys > 3) { yield 'trees+way'; ys = performance.now(); } const q = this.edge(s, side); if (!q) continue; const shut = this.shut(s, side, 0.8), C = CLEAR.find((c) => c.side === side && s > c.a && s < c.b), shops = FRONTS.some(([c, d]) => s > c - 15 && s < d + 15);
       for (let k = 0; k < 3; k++) {
         const o = 3 + 36 * rnd() ** 1.25, u = (rnd() - 0.5) * 2.6, kind = o < 9 ? near[Math.floor(rnd() * 10)] : far[Math.floor(rnd() * 12)], big = kind !== O; if (o < (shut ? 15 : shops ? 17 : C ? C.o : 3) || big && o < 4.6) continue;
         if (!this.free(q, u, o, big ? 2.4 : 1.1)) continue; const e = q.e + q.ue * u + q.oe * o, n = q.n + q.un * u + q.on * o; if (no(e, n) || t.onRoad(e, n, big ? 1.6 : 0.7, -1, 9) || t.inWater?.(e, n)) continue;
@@ -91,15 +94,15 @@ export class Wayside {
       }
     }
   }
-  build(M, shadows) {
-    const K = (this.K = new Paint()); this.S = new Skin(); let sd = 9151; const R = () => ((sd = (sd * 16807) % 2147483647) / 2147483647), pick = (L) => L[Math.floor(R() * L.length)];
-    this._soil(K, R, pick); for (const q of ROAD) { const f = this[`_${q.k}`]; if (!f) continue; const c = this.point(q.a); if (c[0] < -160 || c[1] < -160 || c[0] > 2160 || c[1] > 2160) continue; f.call(this, q, K, R, pick); this.n[q.k] = (this.n[q.k] || 0) + 1; }
-    return [K.mesh(M.worship.paint, 'wayside', shadows), this.S.mesh(M.klSkin, 'waysideEarth', shadows)].filter(Boolean);
+  *build(M, shadows) {
+    let ys = performance.now(); const K = (this.K = new Paint()); this.S = new Skin(); let sd = 9151; const R = () => ((sd = (sd * 16807) % 2147483647) / 2147483647), pick = (L) => L[Math.floor(R() * L.length)];
+    yield* this._soil(); ys = performance.now(); for (const q of ROAD) { const f = this[`_${q.k}`]; if (!f || !this.here(q.a, typeof q.r[0] === 'number' && q.r[0] > q.a ? q.r[0] : q.a, 30)) continue; if (performance.now() - ys > 3) { yield 'tile:wayside+'; ys = performance.now(); } const c = this.point(q.a); if (c[0] < -160 || c[1] < -160 || c[0] > 2160 || c[1] > 2160) continue; f.call(this, q, K, R, pick); this.n[q.k] = (this.n[q.k] || 0) + 1; }
+    yield 'tile:wayside+m'; const a = K.mesh(M.worship.paint, 'wayside', shadows); yield 'tile:wayside+m'; return [a, this.S.mesh(M.klSkin, 'waysideEarth', shadows)].filter(Boolean);
   }
   // the red earth at the road's edge, trodden and driven on
-  _soil() {
-    const S = this.S, C = [0x8f5034, 0x95563a, 0x8a4c31]; for (const side of ['L', 'R']) { let rows = []; const end = () => { if (rows.length > 1) S.sheet(rows, side === 'L'); rows = []; };
-      for (let s = this.s0; s <= this.s1; s += 2) { const q = this.mine(s) && this.edge(s, side); if (!q) { end(); continue; } const w = (side === 'L' ? 1.1 : 1.9) + 0.3 * Math.sin(s * 0.31) + 0.2 * Math.sin(s * 0.83), row = []; [-0.5, 0, w * 0.45, w * 0.8, w].forEach((o, k) => { const p = this.at3(q, 0, o, k === 4 ? 0.01 : k === 0 ? 0.02 : 0.07), on = k < 2 && this.t.roadSurface ? this.t.roadSurface(-p[0], p[2]) : -1e9; if (on > -1e8 && on < p[1] + 0.6) p[1] = on + (k ? 0.006 : -0.03); row.push(S.vert(p[0], p[1], p[2], k === 4 ? 0x66702f : k === 3 ? 0x7d5f36 : C[(s / 2 + k) % 3 | 0], s, o + 1, CUT)); }); rows.push(row); } end(); }
+  *_soil() {
+    let ys = performance.now(); const S = this.S, C = [0x8f5034, 0x95563a, 0x8a4c31]; for (const side of ['L', 'R']) { let rows = []; const end = () => { if (rows.length > 1) S.sheet(rows, side === 'L'); rows = []; };
+      for (let s = this.s0; s <= this.s1; s += 2) { if (!this.here(s)) { end(); continue; } if (performance.now() - ys > 3) { yield 'tile:wayside+'; ys = performance.now(); } const q = this.mine(s) && this.edge(s, side); if (!q) { end(); continue; } const w = (side === 'L' ? 1.1 : 1.9) + 0.3 * Math.sin(s * 0.31) + 0.2 * Math.sin(s * 0.83), row = []; [-0.5, 0, w * 0.45, w * 0.8, w].forEach((o, k) => { const p = this.at3(q, 0, o, k === 4 ? 0.01 : k === 0 ? 0.02 : 0.07), on = k < 2 && this.t.roadSurface ? this.t.roadSurface(-p[0], p[2]) : -1e9; if (on > -1e8 && on < p[1] + 0.6) p[1] = on + (k ? 0.006 : -0.03); row.push(S.vert(p[0], p[1], p[2], k === 4 ? 0x66702f : k === 3 ? 0x7d5f36 : C[(s / 2 + k) % 3 | 0], s, o + 1, CUT)); }); rows.push(row); } end(); }
   }
   // a wall, two metres at a time as the ground goes
   _wall(w, K, R, pick) {

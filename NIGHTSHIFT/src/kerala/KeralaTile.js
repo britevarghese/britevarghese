@@ -4389,7 +4389,7 @@ export class KeralaTile {
     }
     if (this.wor) { yield 'tile:worship+'; out.push(...this.wor.build(M.worship, opts.shadows)); }
     if (this.baz) { yield 'tile:bazaar'; out.push(...this.baz.build(M, opts.shadows)); }
-    if (this.side && M.worship) { yield 'tile:wayside'; out.push(...this.side.build(M, opts.shadows)); }
+    if (this.side && M.worship) { yield 'tile:wayside'; out.push(...(yield* this.side.build(M, opts.shadows))); }
     if (this.sta?.all.length || this.sta?.signs.length) { yield 'tile:stands'; out.push(...(yield* this.sta.build({ paint: M.worship.paint, yard: M.klYard }, opts.shadows, () => { if (!this._due()) return false; this._ys = performance.now(); return true; }))); }
     yield 'tile:bdetail';
     if (opts.details ?? opts.ledges) out.push(...(yield* this._detailMeshes(D, M, opts)));

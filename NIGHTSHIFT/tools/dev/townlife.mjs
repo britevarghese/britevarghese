@@ -80,7 +80,7 @@ for (const [name, [x0, z0]] of list) {
       for (const pd of G.peds.peds) {
         if (!pd.x || pd.down || pd.crossing || pd.flee || pd.fight || pd.inBus || pd.walkTo || pd.board) continue;
         out.pedSamples++;
-        if (W.onCarriageway(pd.x, pd.z, -0.6)) inc(out.pedRoad, key(pd.x, pd.z), pd.stand ? 'standing' : 'walking');
+        if (W.onCarriageway(pd.x, pd.z, -0.6)) inc(out.pedRoad, key(pd.x, pd.z), pd.stand ? 'standing:' + (pd.stand.kind || (pd.stand.talk ? 'talk' : '-')) : 'walking');
       }
     }
     // stuck: stopped for the last 60 s or more, and what's in front of it within 12 m on its way

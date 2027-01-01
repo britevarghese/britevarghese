@@ -689,7 +689,7 @@ export class KeralaTrees {
       const sc = kind === KIND.palm ? 0.8 + rnd() * 0.45 : kind === KIND.broad ? 0.65 + rnd() * 0.7 : kind === KIND.areca ? 0.85 + rnd() * 0.3 : 0.7 + rnd() * 0.6;
       P.push(je, jn, h, kind, sc, rnd() * 6.283, rnd());
     }
-    tile.side?.plant(P, KIND, rnd, (e, n) => tile._porch && inPorch(tile, e, n, 0.5, true));   // (along the road to Kanichar, plant by plant: places/Wayside.js)
+    if (tile.side) yield* tile.side.plant(P, KIND, rnd, (e, n) => tile._porch && inPorch(tile, e, n, 0.5, true));   // (along the road to Kanichar, plant by plant: places/Wayside.js)
     const N = P.length / 7;
     const data = { e0: tile.E0, n0: tile.N0, P: new Float32Array(P), cells: new Map() };
     for (let i = 0; i < N; i++) {
