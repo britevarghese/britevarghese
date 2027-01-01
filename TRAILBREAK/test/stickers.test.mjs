@@ -41,3 +41,10 @@ test('a door is measured where its paint is: over the sill, clear of a strip bol
   const m = measure(spec, [{ ...box(0.1, 0.6, 4, w - 0.05, 0.85, 0), paint: true }, { ...box(0.14, 0.3, 4, w - 0.05, 0.4, 0), paint: false }, { ...box(0.05, 0.06, 4, 0, 0, 0), paint: false, at: new THREE.Matrix4().makeTranslation(w + 0.01, 0.65, 0) }]);
   assert.ok(Math.abs(m.sill - 0.55) < 0.03, `sill ${m.sill}`); assert.ok(Math.abs(m.belt - 1.15) < 0.03, `belt ${m.belt}`); assert.ok(m.wy > 0.67, `the words stand over the strip: ${m.wy}`); assert.ok(m.wy + m.wh < 1);
 });
+
+test('a door half of glass: the number further along; a narrow band of paint: number and words side by side', () => {
+  const box = (w, h, d, x, y, z, paint = true) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); return { position: g.attributes.position, index: g.index, paint }; }, spec = { ...truckSpec('cruiser') }, w = spec.hull[0].h[0];
+  // (a wide black hollow in the door's upper half from z -0.1 on)
+  const a = measure({ ...spec, id: 'glass door' }, [box(0.1, 0.7, 4, w - 0.05, 0.8, 0), box(0.14, 0.45, 1.2, w - 0.05, 0.95, 0.5, false)]); assert.ok(a.door < -0.25, `its number at ${a.door}`); assert.ok(a.belt - a.sill > 0.6);
+  const b = measure({ ...spec, id: 'narrow band' }, [box(0.1, 0.24, 4, w - 0.05, 1.12, 0), box(0.12, 0.5, 4, w - 0.05, 0.74, 0, false)]); assert.equal(b.narrow, true); assert.ok(b.sill > 0.98 && b.belt < 1.27, `${b.sill} ${b.belt}`); assert.ok(b.w1 - b.w0 > 1.4, `${b.w0} ${b.w1}`); assert.ok(b.wy > b.sill && b.wy + b.wh < b.belt);
+});

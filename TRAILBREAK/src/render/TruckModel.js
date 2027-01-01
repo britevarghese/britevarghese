@@ -244,7 +244,8 @@ vec3 runs(vec2 P, float t) {
   float big = dn(vLocal * 1.7 + 5.0);
   float raw = uDirt * (1.0 * lowness + 1.15 * fan) - (1.0 - splash) * 0.8 + (big - 0.5) * 0.5 + (runs - 0.5) * 0.3 * uDirtWet * (1.0 - snowy)
     + snowy * min(uDirt * 1.6, 1.0) * (0.34 * smoothstep(0.35, 0.9, -vLocalN.z) * (1.0 - smoothstep(0.7, 1.25, vLocal.y)) + 0.3 * smoothstep(0.6, 0.9, vLocalN.y) * (1.0 - smoothstep(0.75, 1.0, vLocal.y)));
-  float m = smoothstep(0.0, 0.1, raw);
+  // (none at all on a clean car: where the noises all peaked it was over nothing by itself, flecks of mud on a washed bonnet)
+  float m = smoothstep(0.0, 0.1, raw) * smoothstep(0.0, 0.03, uDirt);
   float sp = dn(vLocal * 48.0 + 3.1) * 0.65 + dn(vLocal * 131.0) * 0.35;
   float fine = 1.0 - smoothstep(0.004, 0.012, length(fwidth(vLocal)));
   float drops = smoothstep(0.71, 0.77, sp) * clamp(uDirt * (2.4 + 1.5 * fan) * (1.0 - smoothstep(0.8, 1.9, vLocal.y)) - 0.25, 0.0, 1.0) * fine;

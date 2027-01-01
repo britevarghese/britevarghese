@@ -1,7 +1,7 @@
 // Developer view of one truck in the garage light: trucks.html?truck=ranger&build=crawler&yaw=0.7&pitch=0.15&dist=8
 //   build: a preset id or a 14-character build code; paint: hex without #; driver=freya: that driver in the seat (1: the first);
 //   steer=rad: the steering wheel turned
-import { GaragePreview } from '../ui/GaragePreview.js';
+import { GaragePreview, previewLevel } from '../ui/GaragePreview.js';
 import { truckSpec, truckBase } from '../physics/trucks.js';
 import { presetBuild, PRESETS } from '../physics/Upgrades.js';
 import { loadTruckAsset, truckAsset } from '../render/TruckAssets.js';
@@ -9,6 +9,7 @@ import { loadDriverAssets } from '../render/DriverAssets.js';
 import { CARGO } from '../game/Jobs.js';
 
 const q = new URLSearchParams(location.search);
+if (q.get('q')) previewLevel(q.get('q'));                       // (q=high: drawn as that graphics level draws them, its panels rounded from 'high' up)
 const id = q.get('truck') || 'ranger', b = q.get('build') || 'stock';
 const build = PRESETS.some((p) => p.id === b) ? presetBuild(truckBase(id), b) : b;
 // (cargo=cement:8: a delivery's load in the bed, game/Jobs.js)

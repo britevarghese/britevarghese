@@ -26,16 +26,19 @@ function sideOf(meshes, half, z0, z1, y0, y1) {
   /** How much of the row j is painted between two places along the car. */
   return { nz, ny, row: (j, za, zb) => { let n = 0; const k0 = Math.max(0, Math.round((za - z0) / CELL)), k1 = Math.min(nz, Math.round((zb - z0) / CELL)); for (let k = k0; k < k1; k++) n += on[j * nz + k]; return n / Math.max(1, k1 - k0); } };
 }
-/** The door as it is painted: its foot and where its window begins, round z; null where no such panel is found (a stretch a hand high without paint, a strip or a handle's bowl, is passed over). */
+/** The door as it is painted: its foot and where its window begins, by the place for a number: the door's middle, or further along where much more of it is paint (a door half of glass). Null where no such panel is found (a stretch a hand high without paint, a strip or a handle's bowl, is passed over). */
 function doorOf(meshes, m) {
-  const y0 = 0.2, y1 = m.top, z0 = m.zr + m.R, z1 = m.zf - m.R, S = sideOf(meshes, m.w - 0.14, z0, z1, y0, y1); let best = null, from = -1, last = -9; const end = () => { if (from >= 0 && (!best || last - from > best[1] - best[0])) best = [from, last]; };
-  for (let j = 0; j < S.ny; j++) if (S.row(j, m.door - 0.3, m.door + 0.3) > 0.8) { if (j - last > 4) { end(); from = j; } last = j; } end(); if (!best || (best[1] - best[0]) * CELL < 0.26) return null;
+  const y0 = 0.2, y1 = m.top, z0 = m.zr + m.R, z1 = m.zf - m.R, S = sideOf(meshes, m.w - 0.14, z0, z1, y0, y1);
+  const runAt = (c) => { let best = null, from = -1, last = -9; const end = () => { if (from >= 0 && (!best || last - from > best[1] - best[0])) best = [from, last]; }; for (let j = 0; j < S.ny; j++) if (S.row(j, c - 0.3, c + 0.3) > 0.8) { if (j - last > 4) { end(); from = j; } last = j; } end(); return best; };
+  let best = null, door = m.door, good = -9; for (const d of [0, 0.15, -0.15, 0.3, -0.3, 0.45, -0.45, -0.6, -0.75]) { const c = m.door + d; if (c - 0.32 < z0 || c + 0.32 > z1) continue; const r = runAt(c); if (!r) continue; const s = Math.min(0.6, (r[1] - r[0] + 1) * CELL) - 0.3 * Math.abs(d); if (s > good + 0.02) { good = s; best = r; door = c; } } if (!best || (best[1] - best[0]) * CELL < 0.14) return null;
   const sill = y0 + best[0] * CELL, belt = y0 + (best[1] + 1) * CELL, h = belt - sill, J = (y) => Math.min(S.ny - 1, Math.max(0, Math.round((y - y0) / CELL)));
   // (the words: as low as they stand clear of strips and steps, smaller if that is what it takes)
-  let wy = sill + 0.03, wh = Math.min(0.15, h * 0.24), score = -9; for (const k of [1, 0.8, 0.65]) for (let y = sill + 0.02; y < sill + h * 0.5; y += CELL) { const t = Math.min(0.15, h * 0.24) * k; let c = 0, n = 0; for (let j = J(y - 0.01); j <= J(y + t); j++, n++) c += S.row(j, m.door - 0.4, m.door + 0.4) > 0.9 ? 1 : 0; const s = 3 * (c / n) + k - 1.6 * (y - sill) / h; if (s > score) { score = s; wy = y; wh = t; } }
-  // (their row: as far each way as the paint goes there)
-  const row = (d) => { let a = m.door, b = m.door; const j = J(wy + d); while (a - 0.06 > z0 && S.row(j, a - 0.06, a) > 0.6) a -= 0.06; while (b + 0.06 < z1 && S.row(j, b, b + 0.06) > 0.6) b += 0.06; return [a, b]; };
-  const [a0, b0] = row(wh * 0.2), [a1, b1] = row(wh * 0.85); return { sill, belt, wy, wh, w0: Math.max(a0, a1), w1: Math.min(b0, b1) };
+  let wy = sill + 0.03, wh = Math.min(0.15, h * 0.24), score = -9; for (const k of [1, 0.8, 0.65]) for (let y = sill + 0.02; y < sill + h * 0.5; y += CELL) { const t = Math.min(0.15, h * 0.24) * k; let c = 0, n = 0; for (let j = J(y - 0.01); j <= J(y + t); j++, n++) c += S.row(j, door - 0.4, door + 0.4) > 0.9 ? 1 : 0; const s = 3 * (c / n) + k - 1.6 * (y - sill) / h; if (s > score) { score = s; wy = y; wh = t; } }
+  // (their row: as far each way as the paint goes there; in a narrow band on over a shut line or a handle)
+  const row = (d, gap = 0.06) => { let a = door, b = door; const j = J(wy + d); while (a - 0.06 > z0 && S.row(j, a - gap, a) > 0.6) a -= 0.06; while (b + 0.06 < z1 && S.row(j, b, b + gap) > 0.6) b += 0.06; return [a, b]; };
+  // (a narrow band of paint, over a panel of another colour: number and words side by side in it)
+  const narrow = belt - wy - wh < 0.22; if (narrow) { wh = Math.min(0.15, h * 0.42); wy = sill + (h - wh) * 0.5; }
+  const [a0, b0] = row(wh * 0.2, narrow ? 0.3 : 0.06), [a1, b1] = row(wh * 0.85, narrow ? 0.3 : 0.06); return { door, narrow, sill, belt, wy, wh, w0: Math.max(a0, a1), w1: Math.min(b0, b1) };
 }
 const doors = new Map();
 
@@ -44,7 +47,7 @@ const doors = new Map();
 export function measure(spec, meshes = null) {
   const b = spec.hull[0], top = spec.roofY || 1.9, z = spec.axles.map((a) => a.z), foot = 0.18, R = spec.tyre.radius, sill = Math.max(0.3, b.c[1] - b.h[1] + 0.05), belt = Math.max(sill + 0.38, top * (spec.road ? 0.67 : 0.63));
   const m = { L: b.h[2] + 0.16, zc: b.c[2], y0: foot, y1: top + 0.12, w: b.h[0] + 0.14, sill, belt, door: Math.min(z[0] - R - 0.4, Math.max(spec.eye?.[2] ?? 0, (z[0] + z[z.length - 1]) / 2 + 0.05)) - 0.05, zf: z[0], zr: z[z.length - 1], R, top }; m.w1 = m.zf - R - 0.16; m.w0 = m.zr + R + 0.16; m.wy = m.sill + 0.03; m.wh = Math.min(0.15, (m.belt - m.sill) * 0.24);
-  if (meshes) { if (!doors.has(spec.id)) doors.set(spec.id, doorOf(meshes, m)); const D = doors.get(spec.id); if (D) { m.sill = D.sill; m.belt = D.belt; m.wy = D.wy; m.wh = D.wh; if (D.w1 - D.w0 > 0.5) { m.w0 = D.w0; m.w1 = D.w1; } } }
+  if (meshes) { if (!doors.has(spec.id)) doors.set(spec.id, doorOf(meshes, m)); const D = doors.get(spec.id); if (D) { m.door = D.door; m.narrow = D.narrow; m.sill = D.sill; m.belt = D.belt; m.wy = D.wy; m.wh = D.wh; if (D.w1 - D.w0 > 0.5) { m.w0 = D.w0; m.w1 = D.w1; } } }
   return m;
 }
 
@@ -113,9 +116,10 @@ export function paintSheet(canvas, L, m, W) {
   // (figures and words last, over the design, each side's the right way about. A sheet's metre is longer one way than the other: drawn round on the car)
   const pz = W / (2 * m.L), py = q / (m.y1 - m.y0), px = (2 * q) / (2 * m.w), side = (k, z, v, f) => { const X = k ? W - S.X(z) : S.X(z); x.save(); x.translate(X, S.Y(v) + k * q); x.scale(pz / py, 1); f(); x.restore(); };
   const h = m.belt - m.sill, high = m.wh, foot = m.wy + high + 0.01 - m.sill;
-  if (L.style) { const r = Math.min(0.27, (h - (L.words ? foot : 0)) * 0.47), v = L.words ? m.belt - 0.012 - r : m.sill + h * 0.52; for (const k of [0, 1]) only(k * q, q, () => side(k, m.door, v, () => figure(x, L, [0, 0], r, py))); only(2 * q, 2 * q, () => { x.save(); x.translate(T.X(m.door - 0.35), T.Y(0)); x.scale(pz / px, 1); x.rotate(-Math.PI / 2); figure(x, L, [0, 0], 0.3, px); x.restore(); }); }
+  const beside = L.words && !m.narrow, r = Math.min(0.27, (h - (beside ? foot : 0)) * 0.47); if (L.style) { const v = beside ? m.belt - 0.012 - r : m.sill + h * 0.52; for (const k of [0, 1]) only(k * q, q, () => side(k, m.door, v, () => figure(x, L, [0, 0], r, py))); only(2 * q, 2 * q, () => { x.save(); x.translate(T.X(m.door - 0.35), T.Y(0)); x.scale(pz / px, 1); x.rotate(-Math.PI / 2); figure(x, L, [0, 0], 0.3, px); x.restore(); }); }
   if (L.words) {
-    const z0 = m.w1 - 0.04, z1 = m.w0 + 0.04, free = z0 - z1, v = m.wy; for (const k of [0, 1]) only(k * q, q, () => side(k, (z0 + z1) / 2, v, () => {
+    // (beside the number: behind it, or before it where there is more room)
+    const aside = m.narrow && L.style, back = m.door - r * 1.35 - m.w0 >= m.w1 - m.door - r * 1.35, z0 = aside && back ? m.door - r * 1.35 : m.w1 - 0.04, z1 = aside && !back ? m.door + r * 1.35 : m.w0 + 0.04, free = z0 - z1, v = m.wy; for (const k of [0, 1]) only(k * q, q, () => side(k, (z0 + z1) / 2, v, () => {
       let s = high * 1.38 * py; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.lineJoin = 'round'; x.font = `800 italic ${s}px ${FACE}`; const w = x.measureText(L.words).width, most = free * py * 0.96; if (w > most) { s *= most / w; x.font = `800 italic ${s}px ${FACE}`; }
       const ink = L.design && L.design !== 1 && L.design !== 2 ? PALE : L.a; x.lineWidth = s * 0.13; x.strokeStyle = lum(ink) > 0.3 ? DARK : PALE; x.strokeText(L.words, 0, 0); x.fillStyle = ink; x.fillText(L.words, 0, 0); }));
   }
@@ -140,7 +144,8 @@ vec4 sticker() {
   // (a ridge or a groove pressed into its side is the side's all the same)
   float flank = smoothstep(0.74, 0.8, abs(vLocal.x) / uStickW.x) * (1.0 - smoothstep(uStickW.y - 0.08, uStickW.y - 0.03, vLocal.y)) * (1.0 - smoothstep(0.6, 0.7, abs(n.z)));
   float left = step(0.0, vLocal.x), side = max(flank, (1.0 - smoothstep(0.5, 0.62, n.y)) * smoothstep(-0.8, -0.6, n.y)), up = (1.0 - flank) * max(smoothstep(0.5, 0.62, n.y), smoothstep(0.7, 0.8, abs(n.z)) * smoothstep(-0.8, -0.6, n.y));
-  vec4 s = texture2D(uStick, vec2(mix(1.0 - u, u, left), mix(0.5, 0.75, left) + 0.25 * v)) * side, t = texture2D(uStick, vec2(u, 0.5 * across)) * up;
+  // (each side's read by itself: one place jumping from the one to the other across the car's middle took the sheet's smallest picture there, a dashed line down the tail)
+  vec4 s = mix(texture2D(uStick, vec2(1.0 - u, 0.5 + 0.25 * v)), texture2D(uStick, vec2(u, 0.75 + 0.25 * v)), left) * side, t = texture2D(uStick, vec2(u, 0.5 * across)) * up;
   // (the sheet's colours come weighed by their cover before their curve is undone: put right)
   s.rgb *= pow(max(s.a, 0.002), -1.2); t.rgb *= pow(max(t.a, 0.002), -1.2); return t + s * (1.0 - t.a);
 }
