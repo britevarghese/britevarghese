@@ -32,6 +32,9 @@ export class Vehicle {
   get position() { return this.physics.s; }
   get speedKmh() { return Math.abs(this.physics.s.speed) * 3.6; }
 
+  /** to a stop, and stay there. The brake pedal is reverse gear once a car stands or rolls back: whoever held it to keep one standing had it drive off backwards (an ambulance through a queue, a police car out of action, racers
+   *  past the finish). Rolling on: the brake; standing or rolling back: the handbrake */
+  hold() { const s = this.state, c = this.controls, on = s.vx * Math.sin(s.yaw) + s.vz * Math.cos(s.yaw) > 1; c.throttle = 0; c.steer = 0; c.nitro = false; c.brake = on ? 1 : 0; c.handbrake = on ? 0 : 1; }
   place(x, z, yaw, y) { this.physics.place(x, z, yaw, y); }
 
   // the simulation in steps no longer than fixedDt, as many as fill this picture exactly; returns events emitted by physics.

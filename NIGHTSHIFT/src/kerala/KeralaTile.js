@@ -10,6 +10,7 @@ import { levelField, ownBuilding } from '../air/Field.js';
 import { TileWorship } from '../places/InTile.js';
 import { Bazaar } from '../places/Bazaar.js';
 import { Wayside } from '../places/Wayside.js';
+import { MOSQUES } from '../places/WayData.js';
 import { TileStands, yardsOf, addStands, standWords } from '../places/BusStand.js';
 import { TileGrounds, levelGrounds } from '../places/Grounds.js';
 import { TileGhats } from '../places/River.js';
@@ -387,7 +388,7 @@ export class KeralaTile {
     this.data = data;
     this.district = data.d;
     this.names = (data.n || []).map(proper);
-    this.poi = [...(data.p || []), ...placesOfTile(tx, tz)];   // (hospitals, schools, police stations...: Places.js, RealPlaces.js)
+    this.poi = [...(data.p || []), ...placesOfTile(tx, tz), ...MOSQUES.map(([x, z]) => [3, Math.round((-x - tx * TILE) * 10), Math.round((z - tz * TILE) * 10), '']).filter(([, e, n]) => e > 0 && n > 0 && e < TILE * 10 && n < TILE * 10)];   // (hospitals, schools, police stations...: Places.js, RealPlaces.js)
     this.sells = shopsOfTile(tx, tz); this.lanes = lanesOfTile(tx, tz); prepareSites(this, data);
     const hq = typeof data.h === 'string' ? b64ToInt16(data.h) : data.h;
     this.h = new Float32Array(GRID * GRID);
@@ -4728,7 +4729,7 @@ export class KeralaTile {
     });
     this.group?.removeFromParent();
     // (the canals' mask too: a 1024 x 1024 texture a tile with any waterway, left on the GPU for every tile let go)
-    this.canalMask?.dispose(); this.canalMask = null; this.wor?.dispose(); this.sta?.dispose(); this.lan?.site?.dispose(); this.gro?.dispose(); this.riv?.dispose(); this.frt = this.lig = this.sig = this.prk = this.fal = null;
+    this.canalMask?.dispose(); this.canalMask = null; this.wor?.dispose(); this.side?.dispose(); this.sta?.dispose(); this.lan?.site?.dispose(); this.gro?.dispose(); this.riv?.dispose(); this.frt = this.lig = this.sig = this.prk = this.fal = null;
     this.cls = null; this.visCanvas = null; this.trees = null; this._rg = null; this._rd = null; this._overC = null; this._deckC = null; this._kinC = null; this._bg = null; this.bumps = [];
     // (and nothing big stays with it: somebody's home knows its house, the house its porch, the porch this tile, and with it every wall and roof of the four square kilometres stayed in memory: 450 MB after a round of three towns)
     this.group?.clear(); this.group = null; for (const k of ['near', 'plans', '_porch', '_pv', '_hPre', 'h0', '_endsBy', '_cnG', '_rsOn', '_gr', '_wpolys', '_moved', '_bx', 'data', 'terrain', 'lampPoolOf', '_edgeShared']) this[k] = null;

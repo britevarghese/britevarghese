@@ -33,7 +33,7 @@ wall L 2502 2530 1.2 moss | bush L 2502 2532 1.7 0.9 | one L 2556 broad 5 1.7 | 
 bank R 2502 2532 1.1 | bush R 2502 2534 1.8 0.9 | hoard R 2540 3 2.4 frame | hoard R 2545 2.6 2.4 frame | busstop R 2576 | wall R 2584 2606 2.4 moss | bush R 2584 2606 2.1 0.9 | bank R 2608 2640 1.9
 blocks L 2588 | one L 2591 broad 7 1.1 | wall L 2598 2626 0.9 moss | row L 2598 2628 broad 8 3.6 1.2 | rail2 L 2629 2632 | hoard L 2644 9 0.9 red | shed L 2646 10 tin | one L 2665 rain 3.3 2.7
 wall R 2642 2662 1.0 moss | wall R 2642 2660 1.0 moss 3.2 | row R 2636 2664 teak 7 8 1.3 | frame R 2667 | bank R 2681 2690 1.0 | hoard R 2693 2.4 1.4 yellow
-road L 2690 3.6 2 | shed R 2702 9 blue | one R 2708 gold 2 1 | red R 2726 2734 7 | one L 2747 almond 2.4 1.1 | kiosk L 2741 blue | tyres L 2750 | red L 2700 2815 2.4 | red R 2760 2850 2.2
+shed R 2702 9 blue | one R 2708 gold 2 1 | red R 2726 2734 7 | one L 2747 almond 2.4 1.1 | kiosk L 2741 blue | tyres L 2750 | red L 2700 2815 2.4 | red R 2760 2850 2.2
 shed R 2768 7 tin | hoard R 2796 3.6 2.2 yellow | tower R 2814 30 | flex R 2821 2844 | shed R 2850 6 tin | one R 2861 rain 4.6 2.3 | shed R 2867 5 blue | kiosk L 2846 wood | red L 2815 2850 3
 wall R 2912 2946 2.1 yellow | row R 2912 2948 areca 6 4.2 1 | row R 2914 2948 palm 9 7 1 | kiosk L 2970 blue | kiosk L 2977 blue | one L 2956 broad 5 1.6 | row R 2952 2970 broad 6 4 1.4 | shed R 2974 5 tin
 wall L 2984 3002 1.2 moss | row L 2984 3024 broad 8 4.2 1.7 | row R 2986 3026 rain 13 3.1 2.5 | shed R 3006 8 tin | wall R 3014 3032 0.8 moss 2.6
@@ -82,6 +82,8 @@ wall L 6102 6122 1.4 moss | row L 6103 6122 banana 4 3.2 1.1 | wall R 6107 6124 
 red L 6140 6180 7 | hoard L 6170 3.4 2.4 yellow | wall R 6172 6190 1.3 moss | wall L 6206 6238 2.1 cream2 | poster L 6212 | open R 6224 9 | hoard R 6232 3 2.2 red | hoard R 6240 3 2.2 blue | red R 6186 6234 4
 open L 6250 9 | open R 6250 7 | open L 6365 9 | open L 6446 6 | open R 6488 3 | poles R 6246 1 | kiosk L 6257 wood | red L 6254 6262 3 | hoard R 6306 3.2 2 yellow | hoard R 6312 2.6 2 red | poles L 6318 2
 kiosk R 6326 blue | cart R 6382 #d8342f | cart R 6388 #1e66b8 | cart R 6393 #e7b32a | one R 6398 palm 3.2 1 | red L 6448 6506 6 | hoard R 6444 2.4 2.6 yellow
+name L 2922 3.4 2.9 3.2 0.7 side supplyco | name R 569 3.2 1.9 3.2 0.9 side pwd | name L 2829 2.6 2.2 2.2 0.6 side autos | name L 2508 1.6 1.7 1.7 0.55 ahead manathana | name L 5985 1.6 1.7 1.7 0.55 ahead kanichar
+name L 2690 3 2.5 3.3 1.5 ahead mdr | name R 3012 3 1.5 2.6 0.7 side kulam
 one L 6519 broad 5 2.1 | kiosk L 6513 wood | red L 6506 6536 7 | hoard R 6532 1.4 3 pale
 `;
 export const ROAD = TEXT.trim().split(/[\n|]+/).map((l) => l.trim()).filter(Boolean).map((l) => { const [k, side, a, ...r] = l.split(/\s+/); return { k, side, a: +a, r: r.map((v) => (Number.isNaN(+v) ? v : +v)) }; });
@@ -155,6 +157,11 @@ export const SHOPS = `56992 213230 1 i - 9a9890
 53594 212705 2 - i b8322a bc
 53580 212705 1 - i c2392e cb
 53566 212699 2 - i f2f2ee`;
+// the names of what everybody knows by its name: public places, Malayalam and English (shops have the game's own). [board, ink]
+export const NAMES = { supplyco: ['സപ്ലൈകോ', 'SUPPLYCO', '#0d7a3c', '#ffffff'], pwd: ['പൊതുമരാമത്ത് വിശ്രമ കേന്ദ്രം', 'PWD REST HOUSE, PERAVOOR', '#7a1f1c', '#fff3d6'], autos: ['ഓട്ടോ സ്റ്റാൻഡ്', 'AUTO STAND, MANATHANA', '#f2c21a', '#1c1c1c'], manathana: ['മണത്തണ', 'MANATHANA', '#0f6b3f', '#ffffff'], kanichar: ['കണിച്ചാർ', 'KANICHAR', '#0f6b3f', '#ffffff'],
+  mdr: ['പേരാവൂർ - മണത്തണ റോഡ്', 'KERALA MDR  PERAVOOR - MANATHANA ROAD', '#0f6b3f', '#ffffff'], kulam: ['മണത്തണ വലിയ കുളം', 'MANATHANA VALIYA KULAM', '#e9e4d2', '#5a1f14'] };
+// what the map doesn't say is a mosque: x, z of its house (the owner's pictures 117 and 118 show its dome and its minaret; nobody has told its name)
+export const MOSQUES = [[53639, 212764]];
 // where every house right at the road is a shop, whatever the map calls it; the zebra crossings
 export const FRONTS = [[2695, 2900], [6255, 6540]], ZEBRAS = [2834, 3768];
 // what waits or is parked beside it: at, side, how far off the road's edge, a (auto) or c (car)

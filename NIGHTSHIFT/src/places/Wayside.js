@@ -97,7 +97,7 @@ export class Wayside {
   *build(M, shadows) {
     let ys = performance.now(); const K = (this.K = new Paint()); this.S = new Skin(); let sd = 9151; const R = () => ((sd = (sd * 16807) % 2147483647) / 2147483647), pick = (L) => L[Math.floor(R() * L.length)];
     yield* this._soil(); ys = performance.now(); for (const q of ROAD) { const f = this[`_${q.k}`]; if (!f || !this.here(q.a, typeof q.r[0] === 'number' && q.r[0] > q.a ? q.r[0] : q.a, 30)) continue; if (performance.now() - ys > 3) { yield 'tile:wayside+'; ys = performance.now(); } const c = this.point(q.a); if (c[0] < -160 || c[1] < -160 || c[0] > 2160 || c[1] > 2160) continue; f.call(this, q, K, R, pick); this.n[q.k] = (this.n[q.k] || 0) + 1; }
-    yield 'tile:wayside+m'; const a = K.mesh(M.worship.paint, 'wayside', shadows); yield 'tile:wayside+m'; return [a, this.S.mesh(M.klSkin, 'waysideEarth', shadows)].filter(Boolean);
+    yield 'tile:wayside+m'; const a = K.mesh(M.worship.paint, 'wayside', shadows); yield 'tile:wayside+m'; return [a, this.S.mesh(M.klSkin, 'waysideEarth', shadows), this.nameBoards()].filter(Boolean);
   }
   // the red earth at the road's edge, trodden and driven on
   *_soil() {

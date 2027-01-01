@@ -510,7 +510,7 @@ export class PoliceManager {
       if (u.role === 'pursuit' && this.state === 'pursuit' && (d > 550 || (d > 400 && !this.game.traffic?._inView?.(s)))) { this._removeUnit(u); continue; }
       if (this.state === 'idle' && u.role !== 'patrol' && u.role !== 'post') { this._removeUnit(u); continue; }
       if (u.disabled) {
-        v.controls.throttle = 0; v.controls.brake = 1; v.controls.steer = 0;
+        v.hold();
         if (d > 260) this._removeUnit(u);
       } else if (u.role === 'post') { v.controls.throttle = v.controls.brake = v.controls.steer = 0; v.controls.handbrake = 1; if (this.stations && u.car && (u.postT -= dt) <= 0 && this.state === 'idle' && this._otherIsIn(u)) { u.role = 'patrol'; u.replanT = 0; v.controls.handbrake = 0; } }   // (standing at the station, till it's its turn)
       else if (u.role === 'patrol') {

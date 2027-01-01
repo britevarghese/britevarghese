@@ -412,7 +412,7 @@ export class RaceManager {
           }
         }
         // opponents that fall far behind or get stuck teleport forward along the route (off-camera)
-      } else { o.v.controls.throttle = 0; o.v.controls.brake = 0.6; o.v.controls.steer = 0; }
+      } else o.v.hold();
       o.prev = { x: o.v.state.x, z: o.v.state.z };
       if (!o.gliding) o.v.update(dt);
       game.bumped(o.v, VehiclePhysics.resolvePair(game.player.physics, o.v.physics));

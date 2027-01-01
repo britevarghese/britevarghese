@@ -323,7 +323,8 @@ export class Incidents {
       }
     }
     // parked up: brake to a stop, then the handbrake (holding the brake at a standstill would reverse)
-    if (r.arrived) { const sp = Math.hypot(s.vx, s.vz); v.controls.throttle = 0; v.controls.steer = 0; v.controls.brake = sp > 1 ? 1 : 0; v.controls.handbrake = sp > 1 ? 0 : 1; }
+    // (and rolling backwards, shoved from in front: the handbrake at once. The pedal is reverse gear then, and an ambulance that stood parked drove backwards through the queue at 22 km/h)
+    if (r.arrived) v.hold();
     // (everybody on the road, not the traffic alone: a police jeep and a fire engine on their way to the same accident went through each other at the crossroads)
     else r.ai.update(dt, g.traffic.others(v));
     if (r.ai.needsReset) { r.ai.needsReset = false; g.recoverAI?.(v, r.ai); }

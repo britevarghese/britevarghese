@@ -603,7 +603,7 @@ export class AIDriver {
     const v = this.v, s = v.state, c = v.controls;
     const speed = hyp(s.vx, s.vz);
     // (standing still on the handbrake: the brake held at a standstill is reverse gear, and the car backed away)
-    if (this.mode === 'park') { c.throttle = 0; c.brake = speed > 0.6 ? 1 : 0; c.steer = 0; c.handbrake = 1; c.nitro = false; return; }
+    if (this.mode === 'park') { v.hold(); return; }
     let tx, tz, targetSpeed = this.maxSpeed;
     if (this.mode === 'pursue' && this.target) {
       const t = this.target;

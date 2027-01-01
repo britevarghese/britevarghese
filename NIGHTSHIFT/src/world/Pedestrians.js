@@ -522,7 +522,7 @@ export class Pedestrians {
       if (p.netOff > 0) p.netOff -= dt;
       if (d < 85 && dt > 0 && !p.down && p.fy === undefined && led === null) this._lookout(p, dt); else p.heed = p.rush = 0;
       if (p.kerb && (p.down || p.flee || p.fight || p.stand || p.dodge > 0)) { p.kerb = null; p.face = undefined; }
-      if (led !== null) { /* (by the hand) */ } else if (p.dodge > 0) { p.dodge -= dt; p.ox = (p.ox || 0) + p.dx * dt; p.oz = (p.oz || 0) + p.dz * dt; }
+      if (led !== null) { /* (by the hand) */ } else if (p.dodge > 0) { p.dodge -= dt; if (p.stand && (p.stand.kind === 'watch' || p.stand.kind === 'waits')) { p.stand.x += p.dx * dt; p.stand.z += p.dz * dt; } else { p.ox = (p.ox || 0) + p.dx * dt; p.oz = (p.oz || 0) + p.dz * dt; } }   /* (one who's only looking on stays where they stepped to: they went back to their place, before the van that had waited for them to go) */
       else {
         // (back to their way, or the step aside from it they've been given: Manners.js)
         const net = !p.hold && !p.kerb && !(p.wait > 0) && !p.flee && !p.fight && !p.crossing && !p.board && !p.walkTo && dt > 0 && this.walk.does(p);
