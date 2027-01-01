@@ -28,7 +28,7 @@ const WHITE = new THREE.Color(1, 1, 1);
 const MODELS = { [KIND.palm]: 'props/tree_coconut.glb', [KIND.broad]: 'props/tree_broad.glb', [KIND.banana]: 'props/tree_banana.glb', [KIND.areca]: ['props/tree_coconut.glb', 0.5] };
 
 // the models' leaves are paler than leaves are in this light: deeper and greener
-const LEAF = { all: new THREE.Color(0.36, 0.49, 0.42), [KIND.palm]: new THREE.Color(0.74, 0.9, 0.72), [KIND.areca]: new THREE.Color(0.74, 0.9, 0.72), [KIND.banana]: new THREE.Color(0.8, 0.95, 0.6) };
+const LEAF = { all: new THREE.Color(0.5, 0.55, 0.3), [KIND.palm]: new THREE.Color(0.86, 0.95, 0.62), [KIND.areca]: new THREE.Color(0.86, 0.95, 0.62), [KIND.banana]: new THREE.Color(0.8, 0.95, 0.6) };
 
 // atlas regions (u0, v0, u1, v1), v up
 const AW = 512, AH = 256;
