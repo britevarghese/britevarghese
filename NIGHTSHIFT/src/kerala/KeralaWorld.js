@@ -492,13 +492,15 @@ export class KeralaWorld {
     });
     // its shaders compiled in the background first (a tile's new materials were compiled the first frame it was
     // drawn: a stall of a tenth of a second and more each on a PC). The build waits for them, the game runs on
-    if (this.warm && !sync) {
+    // (but not where you already stand, put down in a town that wasn't there yet: it called itself ready, the houses' far shapes stood round you, and for as long as the shaders took there was no ground, haze and black where it should be)
+    const under = () => { const f = this.focus, e = -f.x - t.E0, n = f.z - t.N0; return e > -160 && n > -160 && e < TILE + 160 && n < TILE + 160; };
+    if (this.warm && !sync && !under()) {
       let done = false;
       this.warm(g).then(() => { done = true; }, () => { done = true; });
-      for (const tw = performance.now(); !done && performance.now() - tw < 5000;) yield 'world:wait';
+      for (const tw = performance.now(); !done && !under() && performance.now() - tw < 5000;) yield 'world:wait';
     }
     // its own pictures to the graphics card, one to a frame (a town's shop boards and its stands' boards both in the one it was first drawn in held that up by a sixth of a second and more here)
-    if (this.send && !sync) { const T = new Set(); g.traverse((o) => { for (const m of o.material ? [o.material].flat() : []) for (const k of ['map', 'emissiveMap', 'normalMap', 'roughnessMap']) { const x = m[k]; if (x?.isCanvasTexture && !x._sent) T.add(x); } }); for (const x of T) { x._sent = true; this.send(x); yield 'world:wait'; } }
+    if (this.send && !sync && !under()) { const T = new Set(); g.traverse((o) => { for (const m of o.material ? [o.material].flat() : []) for (const k of ['map', 'emissiveMap', 'normalMap', 'roughnessMap']) { const x = m[k]; if (x?.isCanvasTexture && !x._sent) T.add(x); } }); for (const x of T) { if (under()) break; x._sent = true; this.send(x); yield 'world:wait'; } }
     this.root.add(g);
     yield 'world:add';
     yield* this._scooterSteps(t, () => t._due());
@@ -868,6 +870,8 @@ export class KeralaWorld {
 
   // the ground at (x, z) built, and within m of its tile's edge the tile across it too (or there's none: the sea):
   // what roads are there is known
+  /** Is the ground there in the picture too, not only known? */
+  groundShown(x, z) { const t = this.tileAt(x, z); return !!t?.ready && !!t.group?.parent; }
   groundKnown(x, z, m = 12) {
     const t = this.tileAt(x, z);
     if (!t?.ready) return false;

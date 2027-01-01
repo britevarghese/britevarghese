@@ -370,6 +370,7 @@ export class Phone {
     if (T.t < 1.2) return; // the fade
     // (the streets round it too, for a few seconds more: what drives there while they're still coming in ends up in each other)
     const known = w.groundKnown(o.x, o.z, 40); if (known && !T.back && performance.now() - T.t0 < 14000 && !w.groundKnown(o.x, o.z, 110)) return;
+    if (known && w.groundShown && !w.groundShown(o.x, o.z) && performance.now() - T.t0 < TRIP_MAX) return;   // (known, but not in the picture yet: one arrived on nothing)
     if (!known && performance.now() - T.t0 < TRIP_MAX) return;
     // (the place never came in - the connection dropped: back where you set off from, the fare returned. Not on to
     // whatever road was loaded, which could be anywhere)

@@ -131,7 +131,7 @@ export class Cheats {
   }
   update(dt) {
     const g = this.g, on = this.on;
-    if (this.trip) { const T = this.trip; T.t += dt; const p = g.player.state; if (g.world.tileAt?.(T.x, T.z)?.ready || T.t > 25) { const q = g.world.roadSpot?.(T.x, T.z, 4) || g._laneSpot(T.x, T.z); if (q) { g.player.place(q.x, q.z, q.yaw || 0); g.camCtl.snap(g.player); this.trip = null; } else if (T.t > 25) this.trip = null; } else { p.vx = p.vz = 0; } }
+    if (this.trip) { const T = this.trip; T.t += dt; const p = g.player.state; if ((g.world.groundShown ? g.world.groundShown(T.x, T.z) : g.world.tileAt?.(T.x, T.z)?.ready) || T.t > 25) { const q = g.world.roadSpot?.(T.x, T.z, 4) || g._laneSpot(T.x, T.z); if (q) { g.player.place(q.x, q.z, q.yaw || 0); g.camCtl.snap(g.player); this.trip = null; } else if (T.t > 25) this.trip = null; } else { p.vx = p.vz = 0; } }
     if (on.THOKKU && g.onFoot.pistol) { g.onFoot.pistol.reserve = 96; g.onFoot.pistol.mag = Math.max(g.onFoot.pistol.mag, 12); }
     if (on.VEGAM) g.player.state.nitro = 1; if (on.IRUMBU) g.player.state.damage = 0;
     if (on.POLICEILLA && g.police.state !== 'idle') g.police.clearAll();
