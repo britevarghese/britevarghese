@@ -27,7 +27,7 @@ export const SOAKED = {
   roadside: { ...WILD.roadside, markers: 110, gauges: true },
   // (a low, broken monsoon sky)
   atmosphere: { fog: 0.0014, cover: 0.17 }, air: { fog: 0.0014, cover: 0.17, sun: 0.66, sat: 0.96, fade: 260 },
-  dustiness: 0.04,
+  dustiness: 0.04, thunder: true,
 };
 
 /** How far (m) (x, z) is from the middle of the map's arena (its party modes'), its edge ragged: a clearing, churned by trucks. */

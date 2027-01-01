@@ -52,6 +52,11 @@ uniform float uMax;        // the longest streak (a share of the screen's height
 uniform vec4 uWheel[4];    // our car's wheels as the camera sees them: each one's middle (m), and how far out it reaches
 uniform vec4 uAxle[4];     // ... which way its axle lies, and how far it turns while the shutter is open (rad)
 uniform float uTread;      // half their width, and a little
+uniform int uMovers;       // other cars that move: each a box as the camera sees it, and how far it goes while the shutter is open
+uniform vec3 uMoveC[6];    // its middle (m)
+uniform vec4 uMoveX[6];    // the way to its side, half its width
+uniform vec4 uMoveZ[6];    // the way it points, half its length
+uniform vec4 uMoveV[6];    // how far it goes (m), half its height
 uniform vec2 uInvP;
 varying vec2 vUv;
 ${IGN}
@@ -84,6 +89,16 @@ void main() {
   // a still world seen from a moving camera: a point at distance z slides (ndc) by (p F - L) / z as the camera moves
   // F forward and L across, plus the turn's slide
   vec2 v = (((vUv * 2.0 - 1.0) * uFwd - uLat) / (2.0 * max(z, 0.3)) + uPan) * (1.0 - keep);
+  // (the world stands still and the camera goes past it; another car has a way of its own on top of that: what is in its box goes with it. One going the
+  // other way is a long streak, one alongside at our speed stays sharp while the road under it runs)
+  if (uMovers > 0 && keep < 0.5) {
+    vec3 P = vec3((vUv * 2.0 - 1.0) * uInvP * z, -z);
+    for (int i = 0; i < 6; i++) {
+      if (i >= uMovers) break; vec3 d = P - uMoveC[i], X = uMoveX[i].xyz, Z = uMoveZ[i].xyz, Y = cross(Z, X);
+      if (abs(dot(d, X)) > uMoveX[i].w || abs(dot(d, Z)) > uMoveZ[i].w || abs(dot(d, Y)) > uMoveV[i].w) continue;
+      v += (uMoveV[i].xy / uInvP + (vUv * 2.0 - 1.0) * uMoveV[i].z) / (2.0 * max(z, 0.3)); break;
+    }
+  }
   float L = length(v * vec2(uAspect, 1.0));
   if (L > uMax) v *= uMax / L;
   if (L < 0.0007) { gl_FragColor = c0; return; }
@@ -268,8 +283,10 @@ uniform vec3 uShadows;     // tint of the shadows ...
 uniform vec3 uHighs;       // ... and of the highlights
 uniform float uVignette;
 uniform float uTime;
+uniform float uGrain;      // a film's grain (0: none): most in the middle greys, hardly any in the lights
 varying vec2 vUv;
 ${IGN}
+float grainAt(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 // three.js's ACES fit (Stephen Hill), the same curve the game drew with before
 vec3 rrtOdt(vec3 v) { vec3 a = v * (v + 0.0245786) - 0.000090537; vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081; return a / b; }
 vec3 aces(vec3 c) {
@@ -315,7 +332,13 @@ void main() {
   c = aces(c);
   vec2 q = vUv - 0.5;
   c *= 1.0 - uVignette * smoothstep(0.18, 0.75, dot(q, q) * 2.0);
-  gl_FragColor = vec4(srgb(c) + (ign(gl_FragCoord.xy + fract(uTime) * 61.0) - 0.5) / 255.0, 1.0);
+  c = srgb(c);
+  if (uGrain > 0.0) {
+    // (a new one each picture; each pixel's with a little of its neighbours', as silver clumps are wider than a pixel)
+    vec2 g = gl_FragCoord.xy + fract(uTime * 7.31) * vec2(919.0, 577.0); float gn = (grainAt(floor(g)) + 0.6 * grainAt(floor(g) + vec2(1.0, 0.0)) + 0.6 * grainAt(floor(g) + vec2(0.0, 1.0))) / 2.2 - 0.5, gl = dot(c, vec3(0.299, 0.587, 0.114));
+    c += gn * uGrain * (0.35 + 0.65 * smoothstep(0.0, 0.35, gl)) * (1.0 - 0.75 * smoothstep(0.55, 1.0, gl));
+  }
+  gl_FragColor = vec4(c + (ign(gl_FragCoord.xy + fract(uTime) * 61.0) - 0.5) / 255.0, 1.0);
 }`;
 
 /**
@@ -363,6 +386,7 @@ export class Post {
       uPan: { value: new THREE.Vector2() }, tMask: { value: this.maskRT.texture }, uNear: { value: 0 },
       uDepth: { value: new THREE.Vector3(1, 0, 0) }, uAspect: { value: 1 }, uMax: { value: 0.045 },
       uWheel: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uAxle: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uTread: { value: 0 }, uInvP: { value: new THREE.Vector2() },
+      uMovers: { value: 0 }, uMoveC: { value: Array.from({ length: 6 }, () => new THREE.Vector3()) }, uMoveX: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, uMoveZ: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, uMoveV: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },
     }, { SAMPLES: 12 });
     this.down = quad(DOWN, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uFirst: { value: 0 }, uKnee: { value: new THREE.Vector2(1.3, 0.6) } });
     this.up = quad(UP, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uWeight: { value: 0.6 } },
@@ -377,7 +401,7 @@ export class Post {
       uDepth: { value: new THREE.Vector3(1, 0, 0) }, uKey: { value: -2.2 }, uAdapt: { value: 0.45 },
       tColor: { value: null }, tBloom: { value: this.mips[0].texture }, uBloom: { value: 0.08 }, uExposure: { value: 1 },
       uContrast: { value: 1.05 }, uSat: { value: SATURATION }, uShadows: { value: new THREE.Vector3(0.985, 0.995, 1.02) },
-      uHighs: { value: new THREE.Vector3(1.015, 1.0, 0.98) }, uVignette: { value: 0.26 }, uTime: { value: 0 },
+      uHighs: { value: new THREE.Vector3(1.015, 1.0, 0.98) }, uVignette: { value: 0.26 }, uTime: { value: 0 }, uGrain: { value: 0.05 },
     });
     // the light that comes back off things and the smallest shadows, for 'ultra' and 'max' (render/Bounce.js): its targets are made when it is first wanted; bounce: what there is to light it (Renderer)
     // the lens that films the car from outside (render/Focus.js); focusOn: where it is focused (m), or 0: not (Game says)
@@ -514,6 +538,16 @@ export class Post {
     if (most < 0.02) return false; u.uTread.value = model.spec.tyre.width / 2 + 0.015; return true;
   }
 
+  /** The other cars that move, near enough to see it (this.moving, Game's: [{ x, y, z (its middle), fx, fz (the way it points, level), w, h, l (half its size), vx, vy, vz }]): true if there are any. */
+  movers(camera, still) {
+    const u = this.blur.material.uniforms, P = camera.projectionMatrix.elements, M = this.moving || [], V = camera.matrixWorldInverse, c = camera.position; let n = 0; u.uInvP.value.set(1 / P[0], 1 / P[5]);
+    if (!still) for (const m of M) {
+      const d = Math.hypot(m.x - c.x, m.y - c.y, m.z - c.z), go = Math.hypot(m.vx, m.vy, m.vz) * this.shutter; if (n >= 6 || d > 120 || go / Math.max(d, 1) < 0.0009) continue; _v.set(m.x, m.y, m.z).applyMatrix4(V); if (_v.z > m.l) continue;
+      u.uMoveC.value[n].copy(_v); _v.set(m.fz, 0, -m.fx).transformDirection(V); u.uMoveX.value[n].set(_v.x, _v.y, _v.z, m.w); _v.set(m.fx, 0, m.fz).transformDirection(V); u.uMoveZ.value[n].set(_v.x, _v.y, _v.z, m.l); _v.set(m.vx, m.vy, m.vz); const l = _v.length() || 1; _v.transformDirection(V).multiplyScalar(l * this.shutter); u.uMoveV.value[n].set(_v.x, _v.y, _v.z, m.h); n++;
+    }
+    u.uMovers.value = n; return n > 0;
+  }
+
   render(scene, camera, dt, subject, model = null, still = false) {
     const gl = this.gl;
     gl.getDrawingBufferSize(_size);
@@ -522,6 +556,7 @@ export class Post {
     gl.info.autoReset = false;
     gl.info.reset();
     let moving = this.motion(camera, dt, subject); moving = (subject ? this.wheels(camera, dt, model, still) : false) || moving;
+    moving = this.movers(camera, still) || moving;
     const u = this.blur.material.uniforms;
     depthTerms(gl, camera, u.uDepth.value);
     u.uAspect.value = this.size.x / this.size.y;

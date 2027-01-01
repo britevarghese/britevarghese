@@ -241,7 +241,7 @@ export class Undergrowth {
     this.group = new THREE.Group(); scene.add(this.group);
     if (!this.under) return;
     const { map, shape } = models(), U = grass.uniforms;
-    this.uniforms = { uTime: U.uTime, uSunDirW: U.uSunDirW, uSunColor: U.uSunColor, uPush: U.uPush, uBody: U.uBody, uBelly: U.uBelly, uLean: U.uLean, uCentre: U.uCentre, uFar: { value: this.range }, uWet: WEATHER_UNIFORMS.uWet, ...TRACK_UNIFORMS };
+    this.uniforms = { uTime: U.uTime, uSunDirW: U.uSunDirW, uSunColor: U.uSunColor, uPush: U.uPush, uBody: U.uBody, uBelly: U.uBelly, uLean: U.uLean, uCentre: U.uCentre, uFar: { value: this.range }, uWet: WEATHER_UNIFORMS.uWet, uGust: WEATHER_UNIFORMS.uGust, ...TRACK_UNIFORMS };
     for (const k of KINDS) {
       if (!this.under[k === 'thicket' ? 'bush' : k] && !(k === 'bush' && this.under.heather)) continue;
       const m = this.meshes[k] = new THREE.InstancedMesh(shape[k], this.material(map, k), CAP[k]);
@@ -268,6 +268,7 @@ export class Undergrowth {
 uniform float uTime;
 uniform float uFar;
 uniform float uSway;
+uniform float uGust;
 uniform float uHang;
 uniform vec4 uPush[6];
 ${BELLY_GLSL}
@@ -287,7 +288,7 @@ float there = 1.0 - smoothstep(last * 0.82, last, dist);
 vUp = uHang > 0.5 ? 0.75 : position.y;
 vec3 mp = (instanceMatrix * vec4(transformed * vec3(mix(0.6, 1.0, there), there, mix(0.6, 1.0, there)), 1.0)).xyz;
 float k2 = position.y * position.y * tall;
-float gust = sin(uTime * 0.9 + root.x * 0.05 + root.z * 0.04) * 0.5 + 0.5;
+float gust = sin(uTime * 0.9 + root.x * 0.05 + root.z * 0.04) * 0.5 + 0.5; gust += uGust * 3.0 * smoothstep(-0.2, 1.0, sin(uTime * 0.55 + root.x * 0.021 + root.z * 0.017) + 0.5 * sin(uTime * 0.83 + root.z * 0.03));
 mp.x += (sin(uTime * 1.7 + root.x * 0.37 + root.z * 0.21 + position.z * 2.0) * 0.6 + gust * 0.8) * uSway * k2;
 mp.z += sin(uTime * 2.1 + root.z * 0.33 + root.x * 0.17 + position.x * 2.0) * 0.6 * uSway * k2;
 // laid down where a tyre has been over it, and leaning away from the wheels going by

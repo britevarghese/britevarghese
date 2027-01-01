@@ -3,7 +3,7 @@
 //
 //   the sheet, from its top: a quarter for each side (nose to tail), the lower half the car from above (nose at the left, its left side up)
 import * as THREE from 'three';
-import { readLook } from '../game/Stickers.js';
+import { readLook, marked } from '../game/Stickers.js';
 
 const FACE = '"Barlow Condensed", "Arial Narrow", sans-serif', DARK = '#15171a', PALE = '#f6f5f1';
 const lum = (hex) => { const c = new THREE.Color(hex); return 0.21 * c.r + 0.72 * c.g + 0.07 * c.b; };
@@ -131,7 +131,7 @@ const letters = () => (ready ||= Promise.all(['800 italic 60px "Barlow Condensed
 
 /** A car's sheet as a texture and where it lies ({ map, at: half its length, its middle, its foot, its top; w: half its width and its window line }), or null for a code of none. sharp: how wide (pixels). redraw(): called when its letters are in. meshes: its body's shapes (measure). */
 export function stickerSheet(code, spec, sharp = 1024, redraw = () => {}, meshes = null) {
-  const L = readLook(code); if (!L) return null; const m = measure(spec, meshes), c = document.createElement('canvas'); paintSheet(c, L, m, sharp); const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.premultiplyAlpha = true; map.anisotropy = 8; map.name = 'stickers';
+  const L = readLook(code); if (!marked(L)) return null; const m = measure(spec, meshes), c = document.createElement('canvas'); paintSheet(c, L, m, sharp); const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.premultiplyAlpha = true; map.anisotropy = 8; map.name = 'stickers';
   if (L.style || L.words) letters().then(() => { if (map.userData.gone) return; paintSheet(c, L, m, sharp); map.needsUpdate = true; redraw(); }); return { map, at: new THREE.Vector4(m.L, m.zc, m.y0, m.y1), w: new THREE.Vector2(m.w, m.belt) };
 }
 

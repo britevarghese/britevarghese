@@ -652,6 +652,18 @@ export class Game {
     }
   }
 
+  /** The cars near by that go somewhere, for the blur of their own motion (render/Post.js movers): friends, people of the place, the highways' and the police. */
+  movingCars() {
+    const L = (this._moving ||= []), c = this.renderer.camera.position; L.length = 0;
+    const add = (x, y, z, fx, fz, w, h, l, v) => { if (Math.hypot(x - c.x, z - c.z) < 120 && Math.hypot(v.x, v.z) > 1.5) L.push({ x, y, z, fx, fz, w, h, l, vx: v.x, vy: v.y || 0, vz: v.z }); };
+    const of = (p, q, spec, v) => { const H = spec?.hull?.[0]?.h, tall = (spec?.roofY || 1.8) / 2; if (H) add(p.x, p.y - (spec.cgHeight || 0.7) + (spec.raise || 0) + tall + 0.12, p.z, 2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y), H[0] + 0.12, tall, H[2] + 0.1, v); };
+    for (const r of this.remotes.values()) if (r.state && r.model.root.visible) { const V = r.state.vel; of(r.model.root.position, r.model.root.quaternion, r.spec || r.model.spec, { x: V[0], y: V[1], z: V[2] }); }
+    for (const r of this.rides?.all || []) if (r.mode !== 'asleep' && this.rideViews.get(r.id)?.model.root.visible) of(r.v.pos, r.v.quat, r.spec, r.v.vel);
+    for (const u of this.highways?.pursuit?.units || []) if (!u.asleep) of(u.v.pos, u.v.quat, u.spec, u.v.vel);
+    for (const k of this.highways?.traffic?.cars || []) { const s = Math.hypot(k.vx, k.vz); if (s > 1.5) add(k.x, k.y + 0.8, k.z, k.vx / s, k.vz / s, k.w + 0.1, 0.85, k.l + 0.1, { x: k.vx, z: k.vz }); }
+    return L;
+  }
+
   /**
    * What lights the air this frame (render/Beams.js): our lamps, and those of the cars near by with theirs on; how much there is in the air to light
    * up (the cold's ice crystals, rain, falling snow, a sandstorm; least on a clear warm night); and the sun, low through the trees.
@@ -678,7 +690,7 @@ export class Game {
     const d = R.sky.sunDir; A.sun.dir = d; A.sun.color = R.sun.color; A.sun.k = R.moon ? 0 : clamp(R.sun.intensity / 3.2, 0, 1) * clamp((0.62 - d.y) / 0.5, 0, 1) * clamp((d.y + 0.03) / 0.06, 0, 1) * (0.55 + cold + 0.5 * this.stormK);
     // (the damp air of a rainforest, a map's `damp`: thicker in the morning and after rain; by moonlight too)
     const wet = (M.damp || 0) * (0.75 + 0.5 * (this.wetK || 0) + 0.6 * clamp(1 - Math.abs((this.hour ?? 12) - 7) / 2.2, 0, 1)), light = clamp(R.sun.intensity / 3.2, 0, 1.2), D = A.damp ||= { light: null, k: 0, low: 1.6, far: 75, ground: 0, sun: 0, sky: [0, 0, 0] };
-    D.k = wet > 0 ? 0.009 * wet * (1 + 0.6 * this.stormK) : 0; if (D.k > 0) { D.light = R.sun; D.ground = this.world.height(this.vehicle.pos.x, this.vehicle.pos.z); D.sun = (R.moon ? 1.6 : 1.35) * light; const s = (0.01 + 0.058 * (1 - (R.dark || 0))) * (0.6 + 0.4 * light); D.sky[0] = s * 0.9; D.sky[1] = s; D.sky[2] = s * 0.96; }
+    D.k = wet > 0 ? 0.0052 * wet * (1 + 0.6 * this.stormK) : 0; if (D.k > 0) { D.light = R.sun; D.ground = this.world.height(this.vehicle.pos.x, this.vehicle.pos.z); D.sun = (R.moon ? 1.6 : 0.8) * light; const s = (0.01 + 0.058 * (1 - (R.dark || 0))) * (0.6 + 0.4 * light); D.sky[0] = s * 0.9; D.sky[1] = s; D.sky[2] = s * 0.96; }
   }
 
   /**
@@ -1508,7 +1520,9 @@ export class Game {
       k = Math.max(k, Math.min(1, (sp / 2) ** 2) * near);
       roar = Math.max(roar, clamp((sp - 2) / 1.2, 0, 1) * near);
     }
-    this.audio.riverK = k; this.audio.roarK = roar;
+    // (and a waterfall: render/Falls.js)
+    const R = this.world.regionAt?.(p.x, p.z), F = R && this.world.view?.viewOf?.(R.id)?.falls; if (F) { const f = F.loud(p.x - R.cx, p.z - R.cz); k = Math.max(k, Math.sqrt(f)); roar = Math.max(roar, f * 1.2); }
+    this.audio.riverK = k; this.audio.roarK = Math.min(1.2, roar);
   }
 
   /** The spare buried as a winch anchor (game/Anchor.js pickAnchor's), shown dug in; or none. */
@@ -2326,7 +2340,7 @@ export class Game {
     this.hotBrakes(dt, m);
     m.setReverse(v.dt.gear < 0);
     this.effects.setShade(this.renderer.renderer.shadowMap.enabled ? this.renderer.sun : null);
-    this.lightAir(lights);
+    this.lightAir(lights); if (this.renderer.post) this.renderer.post.moving = this.movingCars();
     // (the open world: the mud and dust the tyres throw up, and leave on the paint and the tyres, the colour of the
     // ground of the map the truck is in: the taiga's dark peat, the coast's red laterite)
     const RD = this.world.regionDefAt?.(v.pos.x, v.pos.z);
@@ -2450,6 +2464,9 @@ export class Game {
       this.bolt ??= new Lightning(this.scene, this.renderer);
     }
     const U = WEATHER_UNIFORMS;
+    // (the wind of it: a storm's on top of a shower's; and thunder, over the country that has it: a map's `thunder`)
+    U.uGust.value += ((this.storm === 'rain' ? 0.75 : 0.9) * this.stormK - U.uGust.value) * Math.min(1, dt * 0.5);
+    if (!this.bolt && this.storm === 'rain' && this.stormK > 0.3 && this.world.regionDefAt?.(this.vehicle.pos.x, this.vehicle.pos.z)?.map?.thunder) this.bolt = new Lightning(this.scene, this.renderer);
     U.uRain.value = this.rainK; U.uRainT.value += dt; U.uWet.value = this.wetK; U.uPond.value = this.pondK;
     // (the physics' ground in twentieths)
     const wq = Math.round(this.wetK * 20) / 20, pq = Math.round(this.pondK * 20) / 20;

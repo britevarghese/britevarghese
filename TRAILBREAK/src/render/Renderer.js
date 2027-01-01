@@ -1,7 +1,7 @@
 // WebGL renderer, scene, camera, sun and sky light, fog and shadows that follow the player; on 'high' and 'medium'
 // graphics the frame goes through post-processing (render/Post.js: motion blur, bloom, a filmic grade).
 import * as THREE from 'three';
-import { Sky, LIGHT_DIR } from './Sky.js';
+import { Sky, LIGHT_DIR, MOON_DIR } from './Sky.js';
 import { WEATHER_UNIFORMS } from './Weather.js';
 import { CAR } from './CarMirror.js';
 import { StillShade } from './StillShade.js';
@@ -289,7 +289,7 @@ export class Renderer {
     if (this.moon) {
       // after dusk a cool moonlight from high in the south-west keeps the hills readable
       this.sun.color.set(0x9db4ff);
-      this.sun.intensity = 0.55 * Math.min(1, (1 - s.el) / 6);
+      this.sun.intensity = 0.95 * Math.min(1, (1 - s.el) / 6);
     }
     this.hemi.color.copy(s.hemiSky);
     this.hemi.groundColor.copy(s.hemiGround);
@@ -486,7 +486,7 @@ export class Renderer {
 
   /** Keep the sun's shadow box centred on what we look at (snapped to texels so shadows don't shimmer). */
   updateSun(focus) {
-    const d = this.moon ? this._moonDir || (this._moonDir = { x: -0.45, y: 0.75, z: 0.5 }) : this.sky.sunDir;
+    const d = this.moon ? MOON_DIR : this.sky.sunDir;
     LIGHT_DIR.value.set(d.x, d.y, d.z);
     const place = (light, wide, texel) => {
       const kept = this.still.has(light), T = light.target.position, [x, y, z] = kept ? StillShade.at(focus, wide) : [focus.x, focus.y, focus.z].map((c) => Math.round(c / texel) * texel);

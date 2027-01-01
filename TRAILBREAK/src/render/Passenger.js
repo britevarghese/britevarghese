@@ -11,7 +11,7 @@ const clamp = (x, a, b) => (x < a ? a : x > b ? b : x), V = (x, y, z) => new THR
 /** Where they look when there is nothing to hold on for: rad round to their own side (- across to the driver), down, s, and how often. */
 const SIGHTS = [{ turn: 1.05, nod: 0.02, for: 2.2, odds: 0.34 }, { turn: 0.55, nod: 0.0, for: 1.8, odds: 0.26 }, { turn: -0.75, nod: 0.02, for: 1.5, odds: 0.2 }, { turn: -0.35, nod: 0.3, for: 1.1, odds: 0.1 }, { turn: 0.3, nod: -0.16, for: 1.6, odds: 0.1 }];
 /** How rough (0 to 1) it has to be before they take hold, and how long (s) they keep hold once it is over. */
-export const HOLD = { at: 0.3, off: 0.16, keep: 3.5 };
+export const HOLD = { at: 0.42, off: 0.24, keep: 3 };
 
 /** Whether they hold on: `m` what they feel (render/Posture.js update's m), `was` { on, t }; changed and given back. */
 export function holdOn(was, m, dt) {

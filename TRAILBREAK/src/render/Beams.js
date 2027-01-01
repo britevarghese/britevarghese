@@ -168,6 +168,6 @@ export function lightAir(U, air, camera, dt) {
   }
   // the damp air, and the sun in it
   const D = air.damp, map = D?.light?.shadow?.map?.depthTexture, k = map && map.compareFunction != null ? D.k : 0; U.uDamp.value.x = k > 0.0004 ? k : 0;
-  if (k > 0.0004) { U.tSunMap.value = map; U.uSunMat.value.copy(D.light.shadow.matrix); U.uDamp.value.y = D.low ?? 1.5; U.uDamp.value.z = D.far ?? 70; U.uGround.value = D.ground ?? 0; U.uDampC.value.set(S.color.r, S.color.g, S.color.b).multiplyScalar(D.sun ?? 1); U.uDampSky.value.set(...(D.sky || [0.1, 0.11, 0.12])); } else U.tSunMap.value = noShade();
+  if (k > 0.0004) { U.tSunMap.value = map; U.uSunMat.value.copy(D.light.shadow.matrix); _v.copy(D.light.position).sub(D.light.target.position).normalize().transformDirection(view); if (!(U.uSun.value.z > 0)) U.uSunV.value.copy(_v); U.uDamp.value.y = D.low ?? 1.5; U.uDamp.value.z = D.far ?? 70; U.uGround.value = D.ground ?? 0; U.uDampC.value.set(S.color.r, S.color.g, S.color.b).multiplyScalar(D.sun ?? 1); U.uDampSky.value.set(...(D.sky || [0.1, 0.11, 0.12])); } else U.tSunMap.value = noShade();
   return !!U.tNoise.value && (n > 0 && U.uHaze.value > 0 || U.uSun.value.z > 0 || U.uDamp.value.x > 0);
 }

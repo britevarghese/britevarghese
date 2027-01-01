@@ -11,6 +11,8 @@
 //   East Hills Track round the far side of the river, and back over the top ford
 //   Riverbed         up the river itself
 //   Tusker's Wallow  where the old bull has dug himself a bath a lorry could sink in
+//
+// Above the Ranger Road's ford a stream comes over a bluff into the river, the Veil: thirteen metres down into a pool of its own.
 import { SURFACE } from '../../physics/Surfaces.js';
 import { graded } from './seams.js';
 import { rng } from '../Noise.js';
@@ -34,6 +36,12 @@ const pool = (x, z) => { for (const p of POOLS) { const e = p(x, z); if (e < 2.2
 const bamboo = (x, z) => Math.max(...BAMBOO.map((b) => smoothstep(1.15, 0.85, b(x, z))));
 export const KAADU_FORDS = [[200, -30], [-90, 560], [440, -650]];
 
+/** The Veil: a point of the river, the way from there to its bluff (n) and along the river (t); how far off the face stands, how high. */
+const VEIL = { x: 276, z: -117.4, n: [0.825, 0.565], t: [-0.565, 0.825], face: 20.5, high: 13 };
+const veil = (x, z) => { const dx = x - VEIL.x, dz = z - VEIL.z; return [dx * VEIL.n[0] + dz * VEIL.n[1], dx * VEIL.t[0] + dz * VEIL.t[1]]; }, fromVeil = (u, v) => [VEIL.x + VEIL.n[0] * u + VEIL.t[0] * v, VEIL.z + VEIL.n[1] * u + VEIL.t[1] * v];
+/** Its pool: 0 in the middle, 1 at the edge, ragged. */
+const basin = (x, z) => { const [u, v] = veil(x, z); return hyp((u - 12) / (u > 12 ? 15 : 9.5), v / 9) + 0.22 * (vnoise(x / 3.3, z / 3.3, SEED + 61) - 0.5); };
+
 const flatBase = (x, z) => {
   const wx = x + 70 * fbm(x / 400, z / 400, 2, SEED + 1), wz = z + 70 * fbm(x / 400 + 4.4, z / 400 - 3.1, 2, SEED + 2), r = nearRiver(x, z);
   let h = 62 + 15 * fbm(wx / 330, wz / 330, 3, SEED + 3) + 5 * fbm(x / 90, z / 90, 2, SEED + 4) + 0.02 * (x > 0 ? x : -x) * 0.4;
@@ -44,6 +52,13 @@ const flatBase = (x, z) => {
   return h + rim(x, z, { west: 84, east: 88, north: 96, south: 80 }) * (0.75 + 0.4 * ridged(x / 240, z / 240, 2, SEED + 7)) * smoothstep(40, 150, r.d);
 };
 const POOL_Y = POOLS.map((p) => flatBase(p.x, p.z) - 1.2);
+/** The bluff the Veil comes over: a broken face of rock to the river, its top going back into the hill, the stream's bed in it. (Raised on the ground as it is made: the river's valley would have worn it down again.) */
+const VEIL_TOP = 55.8 + VEIL.high;
+const bluff = (x, z, h) => {
+  const [u, v] = veil(x, z); if (u < 12 || u > 130 || Math.abs(v) > 70) return h;
+  const e = u - 2.6 * (vnoise(v / 5.5, 1.7, SEED + 62) - 0.35) - 0.0022 * v * v, k = smoothstep(VEIL.face, VEIL.face + 3.1, e) * smoothstep(126, 62, u) * smoothstep(66, 30, Math.abs(v));
+  return k > 0 ? lerp(h, Math.max(h, VEIL_TOP + 1.3 * fbm(x / 21, z / 21, 2, SEED + 63) * smoothstep(3, 9, Math.abs(v)) - 0.55 * smoothstep(6.2, 4.2, Math.abs(v)) * smoothstep(58, 40, u)), k) : h;
+};
 export const kaaduGround = (x, z) => {
   let h = flatBase(x, z);
   // (the glades nearly level)
@@ -81,7 +96,8 @@ export const KAADU = stretch({
   roadside: { ...SOAKED.roadside, markers: 160, gauges: true }, dustiness: 0.12,
   atmosphere: { fog: 0.0011, cover: 0.55 }, air: { fog: 0.0011, cover: 0.55, sun: 0.94, sat: 1.06, fade: 260 },
   baseHeight: kaaduGround, roughOf: () => 0.35, tint, tintRange: 2,
-  river: { points: KAADU_RIVER, widthStart: 9, widthEnd: 18, depthStart: 0.7, depthEnd: 1.5, fords: KAADU_FORDS, cut: 2.2, minDrop: 0.004, bank: 0.16 },
+  river: { points: KAADU_RIVER, widthStart: 9, widthEnd: 18, depthStart: 0.7, depthEnd: 1.5, fords: KAADU_FORDS, cut: 2.2, minDrop: 0.004, bank: 0.16, cliffs: true },
+  cascades: [{ name: 'the Veil', at: fromVeil(VEIL.face + 1.6, 0), way: [-VEIL.n[0], -VEIL.n[1]], wide: 7.5, from: 26 }],
   deepBogs: [{ soft: 5.6, name: "the Tusker's bath", on: "Tusker's Wallow", near: [-790, 560], r: 26 }, { soft: 3.6, name: 'the Footprints', on: 'Elephant Walk', near: [-250, -600], r: 22 }],
   trails: trailsOf('kaadu', KAADU_ROUTES),
   landmarks: [
@@ -117,32 +133,40 @@ export const KAADU = stretch({
     track: (s, sl, x, z) => (s === SURFACE.RIVERBED || (s === SURFACE.MUD && !(hyp(x - CAMP.x, z - CAMP.z) < CALM)) ? s : SURFACE.DIRT),
     plain: (x, z) => glade(x, z) > 0.2, noField: (x, z) => hyp(x - CAMP.x, z - CAMP.z) < 130 || !!pool(x, z),
     fine(x, z, h) {
+      h = bluff(x, z, h);
       // (roots and hummocks under the trees; footprints as big as a washing-up bowl round the pools and the salt)
       const p = pool(x, z), foot = Math.max(p ? smoothstep(0.95, 1.1, p[0]) * smoothstep(2.0, 1.5, p[0]) : 0, smoothstep(30, 16, hyp(x - LICK.x, z - LICK.z)));
       return h + 0.16 * fbm(x / 5, z / 5, 2, SEED + 40) * (1 - glade(x, z)) - 0.16 * foot * smoothstep(0.6, 0.8, vnoise(x / 1.9, z / 1.9, SEED + 41));
     },
-    water({ setWater, waterRes }) { POOLS.forEach((p, i) => { for (let x = p.x - 90; x <= p.x + 90; x += waterRes) for (let z = p.z - 90; z <= p.z + 90; z += waterRes) if (p(x, z) < 1.8) setWater(x, z, POOL_Y[i] - 0.1); }); },
+    water({ setWater, waterRes, H, N, origin, res, cellOf, riverLvl }) {
+      // (the Veil's pool, open to the river: dug where the water comes down, shelving up to the shingle round it)
+      { const level = riverLvl(cellOf(VEIL.x, VEIL.z)), [mx, mz] = fromVeil(12, 0); for (let x = mx - 15; x <= mx + 15; x += res) for (let z = mz - 15; z <= mz + 15; z += res) { const e = basin(x, z); if (e < 1.25 && veil(x, z)[0] < 23.3) { const i = Math.round((z - origin) / res) * N + Math.round((x - origin) / res); H[i] = Math.min(H[i], level - 1.35 + 1.5 * smoothstep(0.3, 1.15, e)); } } for (let x = mx - 15; x <= mx + 15; x += waterRes) for (let z = mz - 15; z <= mz + 15; z += waterRes) if (basin(x, z) < 1.12 && veil(x, z)[0] < 24) setWater(x, z, level); }
+      POOLS.forEach((p, i) => { for (let x = p.x - 90; x <= p.x + 90; x += waterRes) for (let z = p.z - 90; z <= p.z + 90; z += waterRes) if (p(x, z) < 1.8) setWater(x, z, POOL_Y[i] - 0.1); });
+    },
     surface(x, z, h, sl, s, idx, ctx) {
       const p = pool(x, z);
       if (p && p[0] < 1.5 + 0.4 * (vnoise(x / 6, z / 6, SEED + 42) - 0.5)) return SURFACE.MUD;
       if (hyp(x - LICK.x, z - LICK.z) < 25) return SURFACE.DIRT;
       if (s === SURFACE.RIVERBED || s === SURFACE.MUD) return s;
       if (s === SURFACE.SAND && nearRiver(x, z).d < 26) return s;
-      if (sl > 0.8) return SURFACE.ROCK;
+      if (sl > 0.8) return SURFACE.ROCK; if (basin(x, z) < 1.25 && veil(x, z)[0] < 24) return SURFACE.RIVERBED;
       return churned(ctx, idx, x, z, sl, s === SURFACE.SAND ? SURFACE.GRASS : s, SEED);
     },
-    boulders(ctx, add) { const R = rng(SEED + 99); for (let i = 0; i < 26; i++) { const a = R() * 6.28, d = 14 + 46 * R(), x = ROCK.x + Math.cos(a) * d, z = ROCK.z + Math.sin(a) * d, c = ctx.cellOf(x, z); if (ctx.trailD(c) > ctx.trailW(c) + 2) add(x, z, 0.8 + 2.4 * R() * R(), 0.35); } },
+    boulders(ctx, add) { const R = rng(SEED + 99); for (let i = 0; i < 34; i++) { const a = R() * 6.28, d = 1.02 + 0.3 * R(), [x, z] = i < 20 ? fromVeil(12 + Math.cos(a) * 9.5 * d, Math.sin(a) * 9 * d) : fromVeil(18.5 + 2 * R(), (R() - 0.5) * 34); if (veil(x, z)[0] > 7.5) add(x, z, i < 20 ? 0.4 + 0.95 * R() ** 1.6 : 0.6 + 1.0 * R()); }
+      for (let i = 0; i < 26; i++) { const a = R() * 6.28, d = 14 + 46 * R(), x = ROCK.x + Math.cos(a) * d, z = ROCK.z + Math.sin(a) * d, c = ctx.cellOf(x, z); if (ctx.trailD(c) > ctx.trailW(c) + 2) add(x, z, 0.8 + 2.4 * R() * R(), 0.35); } },
     trees(ctx) {
       jungle(ctx, {
         step: 5.7, near: 1.7,
         density(x, z, s) {
           if (s === SURFACE.ROCK || s === SURFACE.RIVERBED || hyp(x - CAMP.x, z - CAMP.z) < 58 || hyp(x - LICK.x, z - LICK.z) < 30 || nearRiver(x, z).d < 13) return 0;
-          const p = pool(x, z); if (p && p[0] < 1.5) return 0;
+          const p = pool(x, z); if (p && p[0] < 1.5) return 0; const [u, v] = veil(x, z); if (u > -4 && u < 60 && Math.abs(v) < (u < 25 ? 13 : 6.5)) return 0;
           return (0.42 + 0.36 * smoothstep(-0.25, 0.2, fbm(x / 120, z / 120, 2, SEED + 46))) * (1 - 0.965 * glade(x, z));
         },
         kind(pick, x, z) { const b = bamboo(x, z), w = wet(x, z); if (pick < 0.86 * b) return TROPIC.bamboo; return pick < 0.38 ? TROPIC.giant : pick < 0.74 - 0.2 * w ? TROPIC.mango : pick < 0.84 ? TROPIC.bamboo : pick < 0.965 ? TROPIC.banana : 6; },
       });
       winchTrunks(ctx);
+      // (palms and bananas that lean in over the Veil's pool)
+      for (const [u, v, k, h, r] of [[9.5, -14.5, 0, 13, 0.17], [14, 15.5, 0, 11, 0.17], [6.5, 14, 4, 3.6, 0.14], [17.5, -14.5, 4, 4.2, 0.14], [25.5, -9.5, 4, 3.8, 0.14], [26.5, 10, 0, 12, 0.17]]) { const [x, z] = fromVeil(u, v), T = ctx.trees; T.x.push(x); T.y.push(ctx.hAt(x, z) - 0.1); T.z.push(z); T.h.push(h); T.r.push(r); T.type.push(k); }
     },
   }),
 });

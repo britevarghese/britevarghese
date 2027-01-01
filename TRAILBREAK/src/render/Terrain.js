@@ -240,7 +240,7 @@ export class TerrainRenderer {
         uFace: { value: new THREE.Vector4(this.layerIndex.cliff ?? -1, this.layerIndex.crag ?? -1, 1 / (this.layers[this.layerIndex.cliff]?.size || 8), 1 / (this.layers[this.layerIndex.crag]?.size || 4)) },
         uRoadL: { value: this.layerIndex.road ?? -1 },
         // (how damp its rock is: dark runs down it, and moss)
-        uDamp: { value: { kerala: 0.9, coast: 0.8, canyon: 0, arctic: 0 }[G.map] ?? 0.35 },
+        uDamp: { value: { kerala: 0.9, jungle: 1, coast: 0.8, canyon: 0, arctic: 0 }[G.map] ?? 0.35 },
         // (the snow country's: paler, lit back from the snow all round it, snow on its ledges and blown into its cracks. Without, a wall in the shade was a black hole in the white)
         uFrosted: { value: G.map === 'arctic' ? 1 : 0 },
         uRockAvg: { value: new THREE.Vector3(...(this.layers[this.layerIndex.rock]?.avg || [0.3, 0.29, 0.27])) },

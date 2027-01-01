@@ -54,7 +54,8 @@ function rockPoints(k, detail) {
  * The rock's material. ledge: for a canyon's ledges (render/Ledges.js): coloured by their vertices (their bed's band),
  * darkened by aAO under their lips, streaked with desert varnish down their faces, and no moss.
  */
-export function rockMaterial(ground, { ledge = false } = {}) {
+/** lush: a rainforest's (a map's `damp`), cushions of moss over every stone but its steepest sides. */
+export function rockMaterial(ground, { ledge = false, lush = false } = {}) {
   const mat = new THREE.MeshStandardMaterial({ color: ground ? 0xffffff : 0x8a857d, roughness: 0.82, metalness: 0, vertexColors: ledge });
   if (!ground) return mat;
   // (the two kinds compiled apart: their shaders differ, the function that makes them doesn't)
@@ -64,7 +65,7 @@ export function rockMaterial(ground, { ledge = false } = {}) {
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, {
       uGC: { value: ground.color }, uGN: { value: ground.normal },
-      uRock: { value: L }, uMossL: { value: grass }, uScale: { value: 1 / (lay.size * 0.6) }, uGain: { value: new THREE.Vector3(...lay.gain) },
+      uRock: { value: L }, uMossL: { value: grass }, uLush: { value: lush ? 1 : 0 }, uScale: { value: 1 / (lay.size * 0.6) }, uGain: { value: new THREE.Vector3(...lay.gain) },
       // (a ledge's rock is its wall's: the same picture at the same size, or it looks put on)
       uFaceL: { value: face }, uFaceS: { value: 1 / (ground.layers[face]?.size || 8) }, uRockAvg: { value: new THREE.Vector3(...avg) },
       uSnowL: { value: snow ?? L }, uSnowG: { value: new THREE.Vector4(...(ground.layers[snow ?? L].gain), 1 / ground.layers[snow ?? L].size) },
@@ -94,6 +95,7 @@ uniform highp sampler2DArray uGC;
 uniform highp sampler2DArray uGN;
 uniform float uRock;
 uniform float uMossL;
+uniform float uLush;
 uniform float uScale;
 uniform vec3 uGain;
 uniform float uFaceL;
@@ -143,6 +145,7 @@ ${ledge ? `  // in the shadow of the recess under the lip; and desert varnish, i
   float m = smoothstep(0.6, 0.95, n.y) * smoothstep(0.52, 0.78, rn(vRPos.xz * 0.8) * 0.6 + rn(vRPos.xz * 3.7) * 0.4);
   vec3 moss = texture(uGC, vec3(vec2(vRPos.x, -vRPos.z) * 0.6, uMossL)).rgb * vec3(0.55, 0.66, 0.42);
   c = mix(c, moss, m * 0.7);
+  if (uLush > 0.0) { float cu = rn(vRPos.xz * 1.3 + vRPos.y) * 0.55 + rn(vRPos.xz * 5.1 - vRPos.y * 2.0) * 0.45, q = smoothstep(0.32, 0.62, n.y * 0.75 + cu * 0.55) * uLush; c = mix(c * 0.72, vec3(0.085, 0.125, 0.022) * (0.55 + 1.1 * rn(vRPos.xz * 31.0 + vRPos.y * 17.0)) * (0.75 + 0.5 * cu), q * 0.92); }
   // dark and damp low down, where it sits in the soil
   c *= mix(0.55, 1.0, smoothstep(-0.45, 0.1, vRY)) * (0.82 + 0.18 * smoothstep(-0.6, 0.4, n.y));
   // in a river or a lake: under the water dark and glossy with the olive-brown film of algae on it (no moss), and
@@ -183,7 +186,7 @@ export class Rocks {
   /** ground: the loaded ground textures (render/Ground.js), or null for plain grey rock. */
   constructor(world, scene, ground = null) {
     const B = this.boulders = world.boulders;
-    const mat = rockMaterial(ground);
+    const mat = rockMaterial(ground, { lush: !!world?.map?.damp });
     // count each shape's boulders: every level of detail of a shape can hold all of them
     // (and the blocks of the tors, their own shapes)
     const per = new Array(ROCK_SHAPES + BLOCK_SHAPES).fill(0);

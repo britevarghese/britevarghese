@@ -228,7 +228,7 @@ export function treeMaterial(group, uniforms, radius, impostorBake = false, crow
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = uniforms.uTime;
     sh.uniforms.uSunDirW = uniforms.uSunDirW;
-    sh.uniforms.uSunColor = uniforms.uSunColor; sh.uniforms.uWarm = uniforms.uWarm || NO_WARM; sh.uniforms.uWet = WEATHER_UNIFORMS.uWet;
+    sh.uniforms.uSunColor = uniforms.uSunColor; sh.uniforms.uWarm = uniforms.uWarm || NO_WARM; sh.uniforms.uWet = WEATHER_UNIFORMS.uWet; sh.uniforms.uGust = WEATHER_UNIFORMS.uGust;
     sh.uniforms.uCrownY = { value: crownY };
     sh.uniforms.uRound = { value: group.round ?? 0.62 };
     sh.uniforms.uLod = uniforms.uLod;
@@ -240,6 +240,7 @@ export function treeMaterial(group, uniforms, radius, impostorBake = false, crow
       .replace('#include <common>', `#include <common>
 varying vec3 vSeeW;
 uniform float uTime;
+uniform float uGust;
 uniform float uCrownY;
 uniform float uRound;
 attribute float ao;
@@ -264,6 +265,8 @@ ${leaf ? `{
   ip = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
 #endif
   float sway = sin(uTime * 1.1 + ip.x * 0.11 + ip.z * 0.07) * 0.6 + sin(uTime * 2.3 + ip.z * 0.3 + ip.x * 0.05) * 0.25;
+  // (a storm's gusts go through the wood one after another: each tree over with it, and back, its crown shaken)
+  float gust = smoothstep(-0.2, 1.0, sin(uTime * 0.55 + ip.x * 0.021 + ip.z * 0.017) + 0.5 * sin(uTime * 0.83 + ip.z * 0.03)); sway = sway * (1.0 + 1.5 * uGust * gust) + uGust * gust * 1.9 + uGust * 0.35 * sin(uTime * 3.1 + ip.x);
   // (out toward its near range the model gives way to the tree's picture)
   // (a small tree, young or a banana, gives way sooner: its range shrinks with its height, as its card's does)
   float nearK = 1.0;
@@ -273,7 +276,7 @@ ${leaf ? `{
   vFade = ${fade ? '1.0 - smoothstep(uFade.x * nearK, uFade.y * nearK, length(ip.xz - uLod))' : '1.0'};
   transformed.x += sway * ${impostorBake ? '0.0' : '0.011'} * k;
   transformed.z += sway * ${impostorBake ? '0.0' : '0.007'} * k;
-${leaf && !impostorBake ? '  transformed += normal * sin(uTime * 6.0 + dot(position, vec3(41.0, 23.0, 37.0)) * 4.0) * 0.003 * k;' : ''}
+${leaf && !impostorBake ? '  transformed += normal * sin(uTime * 6.0 + dot(position, vec3(41.0, 23.0, 37.0)) * 4.0) * 0.003 * k * (1.0 + 2.5 * uGust * gust);' : ''}
   vec4 sw = vec4(transformed, 1.0);
 #ifdef USE_INSTANCING
   sw = instanceMatrix * sw;

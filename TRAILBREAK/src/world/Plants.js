@@ -32,7 +32,7 @@ export function plantsIn(cx, cz, world, terrain, under) {
     // reeds: from just up the bank out to half a metre deep, where the water stands or barely moves; in beds
     if (D.reed && wl > -1e8) {
       const deep = wl - w.terrain(x, z);
-      if (deep > -0.16 && deep < 0.55 && off > 3) {
+      if (deep > -0.16 && deep < 0.55 && off > 3 && !w.map?.cascades?.some((c) => Math.hypot(c.at[0] + 9 * c.way[0] - x, c.at[1] + 9 * c.way[1] - z) < 15)) {
         const bed = vnoise(x / 11, z / 11, 611) + 0.35 * (vnoise(x / 3.1, z / 3.1, 612) - 0.5), edge = 1 - smooth(0.12, 0.5, deep);
         if (roll < D.reed * smooth(0.5, 0.72, bed) * (0.25 + 0.75 * edge)) put(3, (1.15 + 0.85 * size) * (0.75 + 0.25 * edge), 0.95 + 0.5 * size, 0.06, [0.82, 0.84, 0.8]);
       }

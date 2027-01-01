@@ -1225,6 +1225,11 @@ from the headrest. From the driver's seat the sleeves and the hands on the wheel
 are loaded (0.6 to 1.8 MB each). `tools/people.mjs` makes them from the Rocketbox library; `tools/thumbs.cjs … drivers`
 takes the portraits.
 
+**And somebody beside you** (`src/render/Passenger.js`; pause menu: *Passenger*, or nobody): one of the same ten, belted in on their own side.
+On an easy road their hands lie in their lap and they look about them, out of the window and across at you; where it is rough, or you
+slide or lean, the outer hand goes up to the handle over the door and keeps hold of it until a few seconds after, the arm reached there
+joint by joint. Only in your own car, and only on your own screen: friends don't see them.
+
 **Arms' reach.** They hold the wheel with their elbows bent (to about 135 degrees), as people do: where it is far from the
 seat they come off the backrest a little, then slide forward on the seat, their feet still by the pedals. The seats of the
 cabins the game built are set forward on their rails for it (`src/render/Cockpit.js` forward). Nobody's arms are
@@ -1320,7 +1325,9 @@ Every part changes the physics, the way it does on a real truck:
 The garage's second page (`src/ui/StickerPage.js`): sixteen paints, twelve designs in two colours (stripes, a side band, blades, two-tone, rally bars, a chequered tail, a sunrise, a map's height lines,
 camouflage, mountains), a number worn on a disc, plain or on a plate, and up to sixteen letters of your own along the sills. Free, kept for each car, on at once, and seen by friends in the room.
 
-- **A look is a short code** (`src/game/Stickers.js`): `5-f2f0ea-c9382b-1-27-NIGHT OWLS`. The room passes on nothing that isn't one (`server/rooms.js`).
+- **How old it looks**: new, used, worn or rusty. The paint fades, most where it looks up, and chips at its edges and low down, a ring of bare primer with rust in
+  the middle of it, brown runs under that; what is stuck on goes with the paint under it. Only looks: nothing breaks sooner.
+- **A look is a short code** (`src/game/Stickers.js`): `5-f2f0ea-c9382b-1-27-NIGHT OWLS`, its age twenty a step on the first number. The room passes on nothing that isn't one (`server/rooms.js`).
 - **It is drawn in the car's own metres** (`src/render/Stickers.js`) on one sheet: the left side, the right side, the car from above. Where the door begins and ends is measured on the car itself, with whatever
   stands in front of the paint (a strip, a step, a handle) counted out, so that a number sits on the door and the words clear of the trim.
 - **The paint's own shader lays it on**, under the dust and the mud, and as vinyl: it doesn't shine like the metal flake round it.
@@ -1803,6 +1810,9 @@ Everything that makes off-roading off-roading is simulated, not faked:
 - **Headlamps that light the road, not the bonnet**, on every level: a headlamp throws most of its light far ahead, and as light from a point it glared plain
   white on whatever was within ten metres. Half as much falls at 5 m, two thirds at 10, nine tenths at 50 (render/Renderer.js `SPOT_FALL`), and the
   light in the air is a long shaft down the road, no white cloud over the car (render/Beams.js).
+- **Other cars are blurred by their own way** (`Game.movingCars`, render/Post.js movers; Medium and up): one coming the other way is a long streak, one alongside at
+  your speed stays sharp while the road under it runs.
+- **The moon** (render/Sky.js) stands in the south-west all night, with its seas and a glow in the thin cloud; its light is stronger than it was. A little film grain (pause menu).
 - **Low graphics by day:** the car's glass shut out two thirds of the light there where the other levels' shuts out four tenths, and from the driver's seat an
   afternoon was dusk: now as much on each (render/TruckModel.js `glassMaterial`). And the eye opens in the shade there too: Low has no picture of its own to
   measure, so it is told by the crowns overhead, the cloud, the height of the sun and whether one looks out from a cab (render/Eye.js).
@@ -2358,6 +2368,19 @@ bolting from a charging tiger are reflexes. It was taught by `tools/mind/wild.py
   following from size and speed. In the test a planted foot slides under an eighth of what the body moves.
 
 Each player sees their own animals for now: a friend's herd is somewhere else.
+
+**What makes it a rainforest and not a wood** (`src/world/Plants.js`, `src/render/Undergrowth.js`): plants of a few great waxy leaves, palms
+too young for a trunk, red-hearted rosettes, and vines hanging in strings out of the big trees (never lower than 5.4 m over a track).
+Leaves are yellower against the sun than in front of it, and shine after rain; the stones wear cushions of moss.
+
+**The air is damp** (a map's `damp`, `src/render/Beams.js`; High graphics and up): along each line of sight the sun's own shadow map says
+where the sun gets through the leaves, so shafts of light stand in the gaps between the crowns whichever way you look, and the cars
+drive through them; thicker in the morning and after rain, and by moonlight too.
+
+**The Veil** (`src/render/Falls.js`): above the Ranger Road's ford a stream comes over a bluff, 12 m down into a pool open to the river. Up the
+Riverbed it is some 90 m from the ford, and you can drive into it. What is seen anywhere on the sheet is what went over the lip as long ago
+as water takes to fall that far, so its strands stretch and tear as they gather speed; drops fly off it and up from the pool, and mist
+stands over it. A map's `cascades` puts one anywhere there is a face of rock.
 
 Its nine tracks have been driven end to end by the test driver: six in a Thar (Overlander build, mud-terrains), and the Ranger Road,
 the Riverbed (six pulls of the winch) and Tusker's Wallow in a Wrangler (Rock crawler build).

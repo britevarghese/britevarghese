@@ -21,6 +21,7 @@ import { truckAsset, holdAsset, dropAsset, onAssetGone } from './TruckAssets.js'
 import { Driver } from './Driver.js';
 import { HandTurn, WHEEL_LOCK } from './Hands.js';
 import { Person } from './Person.js';
+import { readLook, marked, WEAR_K } from '../game/Stickers.js';
 import { driverAssets } from './DriverAssets.js';
 import { Passenger } from './Passenger.js';
 import { buildCockpit, cabinWheel, cabinColumn } from './Cockpit.js';
@@ -158,7 +159,7 @@ function paintMaterial(hex, uniforms) {
   const mat = new THREE.MeshPhysicalMaterial({ color: hex, metalness: metalOf(hex), roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.05 });
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uDirt = uniforms.uDirt;
-    sh.uniforms.uDirtWet = uniforms.uDirtWet;
+    sh.uniforms.uDirtWet = uniforms.uDirtWet; sh.uniforms.uWorn = uniforms.uWorn || { value: 0 };
     sh.uniforms.uMudTint = { value: MUD_TINT };
     sh.uniforms.uArch = uniforms.uArch;
     sh.uniforms.uSeat = uniforms.uSeat;
@@ -174,6 +175,8 @@ function paintMaterial(hex, uniforms) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 varying vec3 vLocal;
+uniform float uWorn;       // how old its paint is: faded, chipped, rusting from its edges and its foot up (game/Stickers.js WEAR)
+float gRust = 0.0, gBare = 0.0;
 uniform float uDirt;
 uniform float uDirtWet;
 uniform vec3 uMudTint;
@@ -223,6 +226,19 @@ vec3 runs(vec2 P, float t) {
 #ifdef STICKERS
   { vec4 s = sticker(); gStick = s.a; diffuseColor.rgb = diffuseColor.rgb * (1.0 - s.a) + s.rgb; }   // (what it wears: render/Stickers.js)
 #endif
+if (uWorn > 0.0) {
+  // (its edges, where the surface turns within a hand's breadth, go first, and what is low; then from there over the panels: a ring of bare primer,
+  // and rust in the middle of it. What is stuck on goes with the paint under it)
+  float px = max(length(fwidth(vLocal)), 1e-5), turn = clamp(length(fwidth(vLocalN)) / px * 0.03, 0.0, 1.0), fineW = 1.0 - smoothstep(0.006, 0.02, px);
+  float big = dn(vLocal * 2.3 + 11.0), mid = dn(vLocal * 8.5 + 3.0), fin = dn(vLocal * 31.0), tiny = mix(0.5, dn(vLocal * 97.0), fineW), foot = 1.0 - smoothstep(0.4, 1.05, vLocal.y);
+  float at = big * 0.4 + mid * 0.31 + fin * 0.19 + tiny * 0.1 + 0.13 * foot + 0.13 * turn, th = mix(0.93, 0.665, uWorn);
+  gRust = smoothstep(th, th + 0.035, at); gBare = smoothstep(th - 0.04, th - 0.022, at) * (1.0 - gRust);
+  // faded by the sun, most on what looks up; and a brown wash down from the rust, in runs
+  float l = dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15)), sunny = 0.45 + 0.55 * smoothstep(0.1, 0.8, vLocalN.y); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(l * 0.9 + 0.045), 0.3 * uWorn * sunny * (0.5 + big));
+  float wash = smoothstep(0.48, 0.8, dn(vec3(vLocal.x * 24.0, vLocal.y * 1.5, vLocal.z * 24.0))) * smoothstep(th - 0.2, th, at + 0.05) * uWorn; diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.66, 0.44, 0.28) + vec3(0.02, 0.008, 0.002), wash * 0.75);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.285, 0.265) * (0.8 + 0.35 * fin), gBare * 0.85);
+  diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.115, 0.036, 0.012), vec3(0.34, 0.135, 0.04), smoothstep(0.25, 0.75, fin)) * (0.55 + 0.9 * tiny), gRust);
+}
 {
   // mud thrown up by the tyres: in a fan round each wheel arch, longest behind it, and thick along the sills and low
   // at the ends; in splashes with crisp edges (it is mud, not a shadow), running down where it is wet; above it,
@@ -300,9 +316,10 @@ float gDrop = 0.0;
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
 material.clearcoatRoughness = mix(material.clearcoatRoughness, 0.03, gDrop); material.diffuseContribution *= 1.0 - 0.22 * gDrop;
 material.clearcoat *= (1.0 - gMud * (1.0 - 0.35 * uDirtWet)) * (1.0 - 0.85 * gDust);
+{ float off = max(gRust, gBare); material.clearcoat *= (1.0 - off) * (1.0 - 0.55 * uWorn); material.clearcoatRoughness = mix(material.clearcoatRoughness, 0.34, 0.8 * uWorn); material.roughness = mix(material.roughness, mix(0.62, 0.93, gRust), off); }
 material.roughness = mix(mix(material.roughness, 0.8, gDust), mix(0.95, 0.42, uDirtWet), gMud);
 // (what lies on it is no metal)
-{ float over = max(gMud, max(gDust * 0.8, gLined)); material.diffuseContribution = mix(material.diffuseContribution, diffuseColor.rgb, over); material.specularColorBlended = mix(material.specularColorBlended, vec3(0.04), over); }
+{ float over = max(max(gMud, max(gRust, gBare)), max(gDust * 0.8, gLined)); material.diffuseContribution = mix(material.diffuseContribution, diffuseColor.rgb, over); material.specularColorBlended = mix(material.specularColorBlended, vec3(0.04), over); }
 // (close to, 'max': the flakes one by one, each a tiny mirror set its own way, that flashes as it finds the sun)
 #if NUM_DIR_LIGHTS > 0
 if (uFine > 0.5) { float px = length(fwidth(vLocal)), near = (1.0 - smoothstep(0.0011, 0.0032, px)) * (1.0 - max(gMud, gDust)) * metalness; if (near > 0.0) {
@@ -1535,7 +1552,7 @@ export class TruckModel {
       uArch: { value: Array.from({ length: 6 }, () => new THREE.Vector4(-100, 0, 0.1, 0)) },     // (each wheel: its hub's height and way along, radius)
       uCabin: { value: new THREE.Vector4(0, 0, 0, 0) }, uCabinTo: { value: new THREE.Vector3() },   // (where its cabin is: lined inside)
       uSeat: { value: 0 },                                                                          // (seen from the driver's seat)
-      uDust: { value: 0 }, uStick: { value: null }, uStickAt: { value: new THREE.Vector4(1, 0, 0, 1) }, uStickW: { value: new THREE.Vector2(1, 1) },
+      uDust: { value: 0 }, uWorn: { value: 0 }, uStick: { value: null }, uStickAt: { value: new THREE.Vector4(1, 0, 0, 1) }, uStickW: { value: new THREE.Vector2(1, 1) },
     };
     this.paint = paintMaterial(paintHex, this.uniforms);
     const look = spec.look || {}, canvasTop = look.top === 'canvas';
@@ -1926,7 +1943,7 @@ export class TruckModel {
   }
   /** What it wears over its paint (a code: game/Stickers.js; '' nothing), its sheet so many pixels long. redraw(): once its letters are in (render/Stickers.js). */
   setLook(code, sharp = 1024, redraw) {
-    if ((code || '') === (this.look || '')) return; this.look = code || ''; const U = this.uniforms, had = U.uStick.value, S = stickerSheet(this.look, this.spec, sharp, redraw, this.look ? this.painted() : null), P = this.paint;
+    if ((code || '') === (this.look || '')) return; this.look = code || ''; const U = this.uniforms; U.uWorn.value = WEAR_K[readLook(this.look)?.worn || 0]; const had = U.uStick.value, S = stickerSheet(this.look, this.spec, sharp, redraw, marked(readLook(this.look)) ? this.painted() : null), P = this.paint;
     U.uStick.value = S?.map || null; if (S) { U.uStickAt.value.copy(S.at); U.uStickW.value.copy(S.w); } if (had) { had.userData.gone = true; had.dispose(); }
     if (!!S !== !!P.defines.STICKERS) { if (S) P.defines.STICKERS = 1; else delete P.defines.STICKERS; P.needsUpdate = true; }
   }

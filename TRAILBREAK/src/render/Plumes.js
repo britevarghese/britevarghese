@@ -12,6 +12,7 @@ export const PLUME = {
   heat: { n: 3, life: 5, rise: 5, size: [20, 30], drift: 3, a: 0.16, color: [1.0, 0.24, 0.05], under: 0, wide: 6, glow: true },
   dust: { n: 16, life: 11, rise: 17, size: [5, 26], drift: 32, a: 0.34, color: [0.66, 0.5, 0.38], under: 0, wide: 4 },
   smoke: { n: 12, life: 9, rise: 26, size: [0.5, 8], drift: 16, a: 0.36, color: [0.5, 0.5, 0.52], under: 0.1, wide: 0.15 },
+  spray: { n: 20, life: 6.5, rise: 5.2, size: [1.4, 8.5], drift: 6, a: 0.17, color: [0.94, 0.96, 0.97], under: 0, wide: 3.6 },
   mist: { n: 7, life: 60, rise: 1.6, size: [46, 78], drift: 26, a: 0.13, color: [0.86, 0.9, 0.93], under: 0, wide: 60 },
 };
 const vert = /* glsl */`

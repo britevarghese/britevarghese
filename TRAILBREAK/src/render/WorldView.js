@@ -20,6 +20,7 @@ import { Water } from './Water.js';
 import { RoadMarkings } from './RoadMarkings.js';
 import { RoadWear } from './RoadWear.js';
 import { LavaView } from './LavaView.js';
+import { Falls } from './Falls.js';
 import { Plumes } from './Plumes.js';
 import { Landmarks } from './Landmarks.js';
 import { photosReady, smallPhotos, setGround } from './Photos.js';
@@ -161,7 +162,10 @@ export class RegionView {
     v.landmarks = slice === Infinity ? new Landmarks(W, v.group) : await Landmarks.create(W, v.group, tick);
     // (what burns there, and what rises: render/LavaView.js, Plumes.js)
     v.lava = M.lava ? new LavaView(W, v.group, v.landmarks.glows) : null;
-    v.plumes = M.plumes?.length ? new Plumes(M.plumes, W, v.group, M.windDir) : null;
+    // (its waterfalls, and the mist that stands where they land)
+    v.falls = M.cascades ? new Falls(M.cascades, W, v.group, renderer.quality) : null;
+    const rises = [...(M.plumes || []), ...(v.falls?.list || []).map(({ c, C }) => [C.x + c.way[0] * C.out, C.z + c.way[1] * C.out, 'spray', c.wide / 5])];
+    v.plumes = rises.length ? new Plumes(rises, W, v.group, M.windDir) : null;
     if (M.lines) v.lines = new LineMarks(W, v.group);
     if (W.highway) v.highway = now ? new HighwayView(W, v.group) : await HighwayView.create(W, v.group, tick);
     v.haulers = W.haulers ? new HaulerView(W.haulers, v.group, M.windDir) : null;
@@ -235,6 +239,7 @@ export class RegionView {
  */
 /** The light a puff of steam or smoke hangs in: the haze's, the sun's and which side of the picture it is, how dark it is. */
 const _air = { light: new THREE.Color(), sun: new THREE.Color(), sunSide: 0, dark: 0 }, _sv = new THREE.Vector3();
+const _way = new THREE.Vector3();
 function airOf(r, camera) {
   _air.dark = r.dark || 0; _air.light.copy(r.fog.color); const S = r.sun, k = Math.min(1, (S?.intensity || 0) / 4) * 0.42; if (S) _air.sun.copy(S.color).multiplyScalar(k * (1 - _air.dark));
   if (S) { _sv.copy(S.position).sub(S.target.position).normalize().transformDirection(camera.matrixWorldInverse); _air.sunSide = _sv.x * 0.8; } return _air;
@@ -306,7 +311,7 @@ export class WorldView {
         v.grass.update(c, dt, Object.assign(push.map(at), { body: push.body ? at(push.body) : null }));
       }),
       markDirty: (perMap) => { for (const [id, keys] of perMap) self.viewOf(id)?.grass.markDirty(keys); },
-      setQuality: (q) => each((v) => { v.grass.setQuality(q); v.stones.setQuality(q); v.roots?.setQuality(q); }),
+      setQuality: (q) => each((v) => { v.grass.setQuality(q); v.falls?.setQuality(q); v.stones.setQuality(q); v.roots?.setQuality(q); }),
       get meshes() { return V.map((v) => v.grass.mesh); },
       get mesh() { return null; },
     };
@@ -340,7 +345,7 @@ export class WorldView {
     };
     this.water = { update: (camera, dt, horizon) => each((v) => v.water.update(cam(v, camera), dt, horizon)) };
     this.landmarks = {
-      update: (camera, dt) => each((v) => { const c = cam(v, camera); v.landmarks.update(c, dt); v.highway?.update(c.position); v.lava?.update(dt, renderer.dark || 0); v.plumes?.update(dt, airOf(renderer, camera)); v.haulers?.update(v.region.world.clock ?? 0, c, renderer.dark || 0, airOf(renderer, camera)?.light); if (v.breakView.group.visible) v.breakView.yard.update(c.position); }),
+      update: (camera, dt) => each((v) => { const c = cam(v, camera); v.landmarks.update(c, dt); v.highway?.update(c.position); v.lava?.update(dt, renderer.dark || 0); v.plumes?.update(dt, airOf(renderer, camera)); if (v.falls) { const near = v.falls.list.some(({ C }) => Math.hypot(C.x - c.position.x, C.z - c.position.z) < 700); v.falls.setVisible(near); if (near) { v.falls.tall = renderer.post?.size.y; v.falls.update(dt, airOf(renderer, camera), camera, _way.copy(renderer.sun.position).sub(renderer.sun.target.position).normalize()); } } v.haulers?.update(v.region.world.clock ?? 0, c, renderer.dark || 0, airOf(renderer, camera)?.light); if (v.breakView.group.visible) v.breakView.yard.update(c.position); }),
       glowsNear: (x, z, r, out) => { for (const v of V) if (v.landmarks && v.away(x, z) < r) v.landmarks.glowsNear(x, z, r, out, v.region.cx, v.region.cz); return out; },
       setFound: (id, on) => {
         const R = REGIONS[Math.floor(id / BEACON_STRIDE)];
@@ -375,7 +380,7 @@ export class WorldView {
     const beyond = (x, z) => this.world.terrain(x + region.cx, z + region.cz);
     const v = await RegionView.create(region, this.renderer, { quality: this.quality, audio: this.audio, effects: this.effects, beyond, views: this.views, sun: this.shades.d, ...opts });
     const s = this.settings;
-    v.terrain.setQuality(s.quality); v.grass.setQuality(s.quality); v.stones.setQuality(s.quality); v.roots?.setQuality(s.quality); v.tea?.setQuality(s.quality);
+    v.terrain.setQuality(s.quality); v.grass.setQuality(s.quality); v.stones.setQuality(s.quality); v.falls?.setQuality(s.quality); v.roots?.setQuality(s.quality); v.tea?.setQuality(s.quality);
     v.terrain.split = this.far.split; v.terrain.shadows = this.far.shadows ?? true;
     if (s.detail != null) v.vegetation.setDetailRange(s.detail);
     v.vegetation.setShadows(s.shadows); v.rocks.setShadows(s.shadows); v.roots?.setShadows(s.shadows); v.tea?.setShadows(s.shadows);

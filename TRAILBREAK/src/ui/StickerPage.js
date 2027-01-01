@@ -1,5 +1,5 @@
 // The garage's second page: what the car wears. Its paint, a design in two colours, a number and a few words (game/Stickers.js), each seen on the car in the view as it is picked; free, and on at once.
-import { DESIGNS, NUMBERS, INKS, INK_NAMES, PAINTS, PAINT_NAMES, WORDS, readLook, lookCode, cleanWords } from '../game/Stickers.js';
+import { DESIGNS, NUMBERS, WEAR, INKS, INK_NAMES, PAINTS, PAINT_NAMES, WORDS, readLook, lookCode, cleanWords } from '../game/Stickers.js';
 import { paintSheet, measure } from '../render/Stickers.js';
 
 const FROM_ABOVE = new Set([1, 2, 3]);
@@ -23,14 +23,14 @@ export class StickerPage {
   constructor(el) {
     this.el = el; this.sheet = document.createElement('canvas');
     const dots = (list, names, k) => `<div class="sk-dots" data-k="${k}">${list.map((c, i) => `<button class="paint" data-c="${c}" style="background:${c}" title="${names[i]}" aria-label="${names[i]}"></button>`).join('')}</div>`, h = (t) => `<h3 class="g-h"><svg class="ic"><use href="#i-chev"/></svg>${t}</h3>`;
-    el.innerHTML = `${h('Paint')}${dots(PAINTS, PAINT_NAMES, 'paint')}${h('Design')}<div class="sk-designs">${DESIGNS.map((n, i) => `<button data-d="${i}"><canvas width="176" height="78"></canvas><span>${n}</span></button>`).join('')}</div>
+    el.innerHTML = `${h('Paint')}${dots(PAINTS, PAINT_NAMES, 'paint')}${h('How old it looks')}<div class="sk-styles sk-wear">${WEAR.map((n, i) => `<button class="g-preset" data-w="${i}">${n}</button>`).join('')}</div>${h('Design')}<div class="sk-designs">${DESIGNS.map((n, i) => `<button data-d="${i}"><canvas width="176" height="78"></canvas><span>${n}</span></button>`).join('')}</div>
       ${h('Its two colours')}<div class="sk-two"><span>First</span>${dots(INKS, INK_NAMES, 'a')}<span>Second</span>${dots(INKS, INK_NAMES, 'b')}</div>
       ${h('Number')}<div class="sk-num"><input class="sk-n" inputmode="numeric" maxlength="3" placeholder="27" autocomplete="off" aria-label="Number"><div class="sk-styles">${NUMBERS.map((n, i) => `<button class="g-preset" data-s="${i}">${n}</button>`).join('')}</div></div>
       ${h('Your own words')}<input class="sk-w" maxlength="${WORDS}" placeholder="Up to ${WORDS} letters, along the sills" autocomplete="off" spellcheck="false" aria-label="Your own words">
       <div class="sk-foot"><button class="ghost sk-off">Take it all off</button><small>Free, and on as you pick it. Friends you drive with see it too.</small></div>`;
     el.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return; const L = this.L, d = b.dataset;
-      if (d.c) { const k = b.parentElement.dataset.k; if (k === 'paint') { this.paint = d.c; this.onPaint(d.c); this.draw(); } else { L[k] = d.c; this.told(); this.draw(); } } else if (d.d) { L.design = Number(d.d); this.told(); }
+      if (d.c) { const k = b.parentElement.dataset.k; if (k === 'paint') { this.paint = d.c; this.onPaint(d.c); this.draw(); } else { L[k] = d.c; this.told(); this.draw(); } } else if (d.d) { L.design = Number(d.d); this.told(); } else if (d.w) { L.worn = Number(d.w); this.told(); }
       else if (d.s) { L.style = Number(d.s); const n = el.querySelector('.sk-n'); if (L.style && !L.number) { L.number = '27'; n.value = '27'; } this.told(); } else if (b.classList.contains('sk-off')) { Object.assign(L, { design: 0, style: 0, number: '', words: '' }); this.fill(); this.told(); }
     });
     const num = el.querySelector('.sk-n'), words = el.querySelector('.sk-w');
@@ -49,7 +49,7 @@ export class StickerPage {
   told() { this.mark(); this.onLook(lookCode(this.L)); }
   mark() {
     const L = this.L, on = (sel, f) => { for (const b of this.el.querySelectorAll(sel)) { const s = f(b); b.classList.toggle('sel', s); b.setAttribute('aria-pressed', s); } };
-    on('[data-k=paint] button', (b) => b.dataset.c === this.paint); on('[data-k=a] button', (b) => b.dataset.c === L.a); on('[data-k=b] button', (b) => b.dataset.c === L.b); on('[data-d]', (b) => Number(b.dataset.d) === L.design); on('[data-s]', (b) => Number(b.dataset.s) === (L.number ? L.style : 0));
+    on('[data-k=paint] button', (b) => b.dataset.c === this.paint); on('[data-k=a] button', (b) => b.dataset.c === L.a); on('[data-k=b] button', (b) => b.dataset.c === L.b); on('[data-d]', (b) => Number(b.dataset.d) === L.design); on('[data-w]', (b) => Number(b.dataset.w) === (L.worn || 0)); on('[data-s]', (b) => Number(b.dataset.s) === (L.number ? L.style : 0));
   }
 
   /** The designs' small pictures in the colours picked, one a frame. */

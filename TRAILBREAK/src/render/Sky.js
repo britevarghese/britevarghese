@@ -11,6 +11,8 @@ import * as THREE from 'three';
 
 /** How bright the dome is drawn against the light it gives (Renderer.setTime): what mirrors the sky, water, by the same. */
 export const SKY_GAIN = { value: 1 };
+/** The way to the moon: where it stands all night, low enough in the south-west to be seen from a car and to throw long shadows. */
+export const MOON_DIR = new THREE.Vector3(-0.55, 0.55, 0.62).normalize();
 /** The way to the sun, or to the moon after dusk, for the shaders of the land (Renderer.updateSun). */
 export const LIGHT_DIR = { value: new THREE.Vector3(0, 1, 0) };
 
@@ -40,6 +42,7 @@ uniform float uFine;
 uniform vec3 uCloudLit;
 uniform vec3 uCloudShade;
 uniform float uStars;
+uniform vec3 uMoonDir;
 uniform float uLandOn;
 uniform float uGain;       // the dome's own brightness against the light it gives (Renderer.setTime)
 uniform vec3 uLand;
@@ -70,6 +73,16 @@ void main() {
     float tw = 0.75 + 0.25 * sin(uTime * 3.0 + st * 40.0);
     col += vec3(0.9, 0.93, 1.0) * smoothstep(0.9975, 1.0, st) * smoothstep(0.45, 0.2, length(fract(q) - 0.5)) * uStars * tw * smoothstep(0.0, 0.2, h);
   }
+  // the moon, some days off full, its seas on it (drawn twice as wide as it is, as it looks to us), and the glow round it
+  float moonlit = uStars * smoothstep(0.02, 0.12, uMoonDir.y), md = dot(d, uMoonDir);
+  if (moonlit > 0.0 && md > 0.5) {
+    col += vec3(0.5, 0.6, 0.85) * moonlit * (pow(md, 900.0) * 0.16 + pow(md, 60.0) * 0.035 + pow(md, 9.0) * 0.012);
+    vec3 mx = normalize(cross(vec3(0.0, 1.0, 0.0), uMoonDir)), my = cross(uMoonDir, mx); vec2 q = vec2(dot(d, mx), dot(d, my)) / 0.0105; float r = length(q);
+    if (r < 1.2 && uDisc > 0.5) {
+      float seas = smoothstep(0.42, 0.66, texture2D(uNoise, q * 0.11 + 0.21).r * 0.7 + texture2D(uNoise, q * 0.31 + 0.63).r * 0.3), z = sqrt(max(0.0, 1.0 - r * r)), day = smoothstep(-0.02, 0.3, dot(vec3(q, z), normalize(vec3(-0.72, 0.18, 0.66))));
+      col = mix(col, vec3(1.0, 0.97, 0.9) * mix(1.0, 0.5, seas) * (0.03 + 1.5 * day), smoothstep(1.0, 0.94, r) * moonlit);
+    }
+  }
   // high thin cloud, ice drawn out in streaks by the wind up there, the last thing the sun lights in the evening
   if (uFine > 0.5 && h > 0.0) {
     vec2 q = d.xz / (h + 0.16) * 0.075 + vec2(uTime * 0.0006, 0.0); q = vec2(q.x * 0.82 + q.y * 0.57, q.y * 0.82 - q.x * 0.57);
@@ -89,7 +102,7 @@ void main() {
       if (uFine > 0.5) lit *= mix(1.0, 0.8, smoothstep(0.45, 1.0, c));
       vec3 cc = mix(uCloudShade, uCloudLit, lit);
       // light through the thin edges toward the sun
-      cc += uSunColor * pow(s, 6.0) * (1.0 - c) * 1.4;
+      cc += uSunColor * pow(s, 6.0) * (1.0 - c) * 1.4 + vec3(0.3, 0.37, 0.55) * moonlit * pow(max(md, 0.0), 7.0) * (1.15 - c) * 0.16;
       float fade = smoothstep(0.0, 0.12, h);
       col = mix(col, cc, c * fade * 0.96);
     }
@@ -162,7 +175,7 @@ export class Sky {
       uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uGround: { value: new THREE.Color() },
       uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunColor: { value: new THREE.Color() }, uSunSize: { value: 900 },
       uDisc: { value: 1 }, uNoise: { value: noiseTexture() }, uTime: { value: 0 }, uCover: { value: 0.47 }, uFine: { value: 1 },
-      uCloudLit: { value: new THREE.Color() }, uCloudShade: { value: new THREE.Color() }, uStars: { value: 0 },
+      uCloudLit: { value: new THREE.Color() }, uCloudShade: { value: new THREE.Color() }, uStars: { value: 0 }, uMoonDir: { value: MOON_DIR },
       uGain: SKY_GAIN, uLandOn: { value: 0 }, uLand: { value: new THREE.Color() },
     };
     const mat = new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: frag, uniforms: this.uniforms, side: THREE.BackSide, depthWrite: false });
