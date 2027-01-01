@@ -1728,6 +1728,27 @@ Asked for: the physics and the nature of an off-road game (Over the Hill was nam
 - [ ] On slopes of 60 % a 4x4 rolls over and slides a long way, as it would. There's no warning of it but the look of the hill.
 - [ ] On the WebGPU renderer (not the default) the country is as it was: its ground is drawn by WebGL's shaders.
 
+## After 1.25: what the user's photos of 1 January showed
+- [x] **E to talk opened the pause menu** over the talk box. To type one needs the mouse, so the box let go of it, and a mouse let go of was taken for Esc. Only the player's own Esc pauses now; the same for a cheat and for a choice in the
+  story, and the mouse is caught again afterwards (`Input.release/recapture`; `tools/dev/mouse.mjs`, with the mouse caught as in the real game: no test had ever done that)
+- [x] **Getting into an auto** he walked through its front and windscreen, and through any car if the door was on its other side. The way goes round the corners (`Interaction._round`). Its **driver was gone** the moment F was pressed: they
+  sit there till you're at it, climb out on the far side and run (`src/traffic/Ousted.js`, the same figure that sat at the wheel)
+- [x] **The picture stood still when a car was taken**: seat, wheel (found in the model's shape by casting rays, 77 ms), cabin (50 to 140 ms) and its shaders all in one picture. A piece a picture while one walks up to it; done while one walks up to it. On the test computer an Ertiga's first picture went from 270-365 ms to 54, the longest on the way in from 365 to 82; a mini truck's longest from 143 to 64 (`tools/dev/takecar.mjs`)
+- [x] **Nobody at the wheel** of the recovery truck, the fire engine and the ambulance (`Incidents.cabs`, seated by `TrafficDrivers`)
+- [x] The **parked scooters' post** was their own handlebar: a packed shape's numbers end at 1, and all that's higher than a metre was pressed down into a pole through the footboard and the ground. And they lean on a side stand
+- [x] **Umbrellas** were a flat cone on a stick: eight panels, ribs, stretchers, a handle in the fist, over the head (`src/world/Umbrella.js`). Who stands outside in the rain has one
+- [x] **A phone** hung in the air before the hand: it lies in it, and at the ear (`tools/dev/holds.mjs` shows both close)
+- [x] **On one leg**, the other foot 40 cm up: at some roads' edges the ground jumps by that within a hand's breadth, and the foot went up on to it. A foot goes up a kerb's height, and one shifts away from a higher edge (`tools/dev/steps.mjs` looks for such places)
+- [x] **A white wall behind the car on a wet road**: the tyres smoked as on dry tar, at 19 km/h already. Rubber doesn't smoke in the wet; low, thin spray instead
+- [x] **Runs like a frog**: elbows 18 to 46 degrees out; 7 to 16 now (`tools/dev/gait.mjs`)
+- [x] A **police check**: the officer went through the car to its window or stood in it; a **motorbike** stayed in a car that stood still when hit
+- [x] The **accident** in the photo (fire engine, ambulance, recovery truck and jeep in a heap) is 1.25's; with what's below they come one after the other and stand in a row. `tools/dev/scene.mjs` watches one from the first bang till the road's open, every
+  vehicle against every other: nobody in anybody
+- [x] **The game keeps a log** (`src/core/GameLog.js`, `Watch.js`): what's done, which pictures come late and what the time went on, errors, and what looks wrong to the game itself, with a small picture; F8 marks a place. It stays on the player's
+  computer. `tools/dev/readlog.mjs` sums one up
+- [ ] At 7 of 3,000 places round Peravoor's centre the ground one walks on isn't where it's seen (up to 50 cm, beside roads that lie higher or lower than their side)
+- [ ] Young trees glow lime green on Low; a long blue and green board hung in the air before a shop (photo); a hard edge to some women's hair a few metres off
+
 ## After 1.25: the dark bar across the car, and what else turned up looking for it
 - [x] A black bar right through one's own car and across the whole picture, by night, in the mission with the camera boxes (photo). It was a slice of the field: the camera, swung round beside the car, stood *in* the ground.
   The view behind the car was kept 0.6 m over the car and no more; where the field beside a road is higher than the road it went into it. The place was found from the roads on the photo's little map (250 m from
@@ -1744,7 +1765,7 @@ Asked for: the physics and the nature of an off-road game (Over the Hill was nam
 - [x] Visitors at the waterfalls that have a name on the map (58 of the 77), where there's a dry, level spot for the railing: there and on the bench, by day, most of them towards evening and at the weekend.
 - [x] A passenger takes hold of the handle over the door when they're thrown about (a fast bend, ruts, hard braking) and lets go a while after.
 - [x] White slivers along streams: the ground close by began there with its humps at full height and one saw the sky under its edge.
-- [ ] The rock on steep slopes is only in the standard renderer, not in WebGPU's yet.
+- [x] The rock on steep slopes in WebGPU's renderer too.
 
 ## After 1.25: an accident is an accident (the user: "this traffic officer is just waving … if there is someone injured then who ever saw that should call ambulance and they have to take them to the hospital")
 - [x] **Somebody badly hurt** stays down (never a child) instead of getting up by themselves after a quarter of a minute. Whoever saw it goes to them: one kneels beside them, one rings 108, out loud; you can ring too (E beside them).

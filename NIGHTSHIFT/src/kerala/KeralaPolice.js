@@ -81,6 +81,11 @@ export class KeralaPolice {
     const there = w.to(x, z).step(dt, 1.4, 0.25); p.x = w.x; p.z = w.z; p.y = W.footY(p.x, p.z, p.y + 0.1); if (!there && w.v > 0) h.group.rotation.y = w.yaw; h.animate(there ? 0 : Math.min(1.4, w.v), dt); return there;
   }
   // nobody of them stands in your car: rolled up to, or over where he was, he steps aside
+  // (his own place, with your car on it: beside the car instead, on the side away from the road)
+  _clear(x, z) {
+    const v = this.game.player, s = v?.state; if (!s) return [x, z]; const c = Math.cos(s.yaw), n = Math.sin(s.yaw), dx = x - s.x, dz = z - s.z, u = dx * c - dz * n, f = dx * n + dz * c, hw = (v.p?.width || 1.8) / 2 + 0.75, hl = (v.p?.length || 4.4) / 2 + 0.6; if (Math.abs(u) >= hw || Math.abs(f) >= hl) return [x, z];
+    const at = (sd) => [s.x + sd * hw * c + f * n, s.z - sd * hw * n + f * c], on = (q) => (this.game.world.onCarriageway(q[0], q[1], 0) ? 9 : 0) + Math.hypot(q[0] - x, q[1] - z), A = at(1), B = at(-1); return on(A) <= on(B) ? A : B;
+  }
   _aside(h) {
     const v = this.game.player, s = v?.state, p = h?.group?.position; if (!s || !p) return; const dx = p.x - s.x, dz = p.z - s.z; if (Math.abs(dx) > 7 || Math.abs(dz) > 7) return;
     const c = Math.cos(s.yaw), n = Math.sin(s.yaw), u = dx * c - dz * n, f = dx * n + dz * c, hw = (v.p?.width || 1.8) / 2 + 0.28, hl = (v.p?.length || 4.4) / 2 + 0.28; if (Math.abs(u) >= hw || Math.abs(f) >= hl) return;
@@ -353,7 +358,7 @@ export class KeralaPolice {
         K.phase = 'release'; K.t = 0;
       }
     } else if (K.phase === 'release') { ch.animate(0, dt); K.t += dt; if (K.t > 2) { K.car = null; K.phase = 'walkBack'; } }
-    else if (K.phase === 'walkBack') { if (this._walk(ch, K.home[0], K.home[1], dt)) { K.phase = 'idle'; K.next = 12 + Math.random() * 14; } }
+    else if (K.phase === 'walkBack') { const H = this._clear(K.home[0], K.home[1]); if (this._walk(ch, H[0], H[1], dt)) { K.phase = 'idle'; K.next = 12 + Math.random() * 14; } }
     else ch.animate(0, dt);
   }
 

@@ -32,6 +32,7 @@ const G = 9.81;
 const _qa = new THREE.Quaternion(), _qy = new THREE.Quaternion(), _ax = new THREE.Vector3(), _Y = new THREE.Vector3(0, 1, 0), _off = new THREE.Vector3();
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _e = new THREE.Euler(), _c = new THREE.Color();
+const DRY = new Set(['vendor', 'tea', 'indoor', 'help', 'bath', 'wash', 'fish', 'work', 'guard', 'officer', 'medic', 'keeper']);   // (under a roof, or with both hands full)
 const UMBS = [0x1a3a8a, 0xb01818, 0x2a6a3a, 0x7a2a6a, 0xd8b020];
 const POOL = 10;   // idle characters kept for the next ones to come near
 
@@ -617,6 +618,8 @@ export class Pedestrians {
       if (dt > 0) { p.mvx = (p.x - (p.lx0 ?? p.x)) / dt; p.mvz = (p.z - (p.lz0 ?? p.z)) / dt; if (hyp(p.mvx, p.mvz) > 7) p.mvx = p.mvz = 0; } p.lx0 = p.x; p.lz0 = p.z;
       // caught in a downpour without an umbrella: hurry off indoors
       if (this.rain > 0.5 && led === null && !p.umb && !p.stand && !p.fight && !p.flee && !p.crossing && this.R() < dt * 0.3) { p.flee = { x: p.x, z: p.z, vx: Math.sin(p.yaw) * this._dash(p, 3.4), vz: Math.cos(p.yaw) * this._dash(p, 3.4), t: 5 }; p.speed = this._dash(p, 3.4); }
+      // (who stands about outside in the rain has brought one: two women stood talking on the grass in a downpour, bareheaded)
+      if (this.rain > 0.25 && !p.umb && p.stand && !p.stand.sit && !p.stand.pray && !p.stand.play && !p.keeps && !p.shop && p.fy === undefined && !p.who?.child && !DRY.has(p.stand.kind)) { const q = this.R(); p.umb = q < 0.68 ? 0x141414 : UMBS[Math.floor(this.R() * UMBS.length)]; }
       // (an umbrella over a simple figure only where those figures are drawn; real characters hold theirs, below)
       if (p.umb && this.rain > 0.2 && !p.human && !(this.layout.pedSegment && d < 42 && this.humans?.ready) && d <= 150 && nu < this.umbs.max) {
         const gy = this._py(p), c = Math.cos(p.yaw), sn = Math.sin(p.yaw);
