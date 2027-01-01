@@ -917,11 +917,18 @@ export class TrafficManager {
     }
   }
 
+  // somebody right before its nose, neither of the two going anywhere: a word from the driver, and they take a step to the side (a motorbike and four people waited for each other at the road's edge for three minutes)
+  _aside(c, q, r) {
+    const p = q.who ? q : q.p; if (!p?.who || p.down || p.dodge > 0 || p.crossing || p.kerb || p.fight || p.flee || p.shove) return;
+    const s = r >= 0 ? 1.2 : -1.2; p.dodge = 0.7; p.dx = -Math.cos(c.yaw) * s; p.dz = Math.sin(c.yaw) * s; if (c.honk <= 0) { c.honk = 6; bus.emit('traffic:honk', { x: c.x, z: c.z, type: c.type }); }
+  }
+  // can it back off when it's asked to? (a two-wheeler is walked back by its rider, once it has stood a while: nobody ever asked one, and a motorbike and a scooter nose to nose in the middle of a junction held up a whole town)
+  _backs(c) { return !c.spec.bike || c.sT > 12; }
   // one of two in each other's way backs off a couple of metres: the one still in its lane rather than the one on its
   // turn, else `first`, if it's got room behind it. (null: that one's no help backing off)
   _backOff(a, b, first, dynamic) {
     const turning = (c) => c?.path?.kind === 'connector', L = turning(a) && !turning(b) ? [b, a] : turning(b) && !turning(a) ? [a, b] : first === b ? [b, a] : [a, b];
-    for (const c of L) if (c && !c.spec.bike && this._clearBehind(c, 3.2, dynamic)) { c.backT = 2.4; return true; }
+    for (const c of L) if (c && this._backs(c) && this._clearBehind(c, c.spec.bike ? 2.2 : 3.2, dynamic)) { c.backT = 2.4; return true; }
     return false;
   }
 
@@ -941,8 +948,8 @@ export class TrafficManager {
     // (o behind its middle already: it's past)
     if (!hit || (o.x - c.x) * Math.sin(c.yaw) + (o.z - c.z) * Math.cos(c.yaw) < 0) return false;
     if (c.v < 0.5) { c.jamWait = (c.jamWait || 0) + dt; c.jamAll = (c.jamAll || 0) + dt; }
-    if (!(o.backT > 0) && !o.spec.bike && this._clearBehind(o, 3.2, dynamic)) o.backT = 2.4;
-    else if (c.jamWait > 5 && !(o.backT > 0) && !(c.backT > 0)) { c.jamWait = 1.5; this._waveBack(o, dynamic, 4); if (!(o.backT > 0) && !c.spec.bike && this._clearBehind(c, 3.2, dynamic)) c.backT = 2.4; }
+    if (!(o.backT > 0) && this._backs(o) && this._clearBehind(o, o.spec.bike ? 2.2 : 3.2, dynamic)) o.backT = 2.4;
+    else if (c.jamWait > 5 && !(o.backT > 0) && !(c.backT > 0)) { c.jamWait = 1.5; this._waveBack(o, dynamic, 4); if (!(o.backT > 0) && this._backs(c) && this._clearBehind(c, c.spec.bike ? 2.2 : 3.2, dynamic)) c.backT = 2.4; }
     if (c.jamAll > 24) { const g = !this._inView(o) ? o : !this._inView(c) ? c : null; if (g) { g.jamOff = true; c.jamAll = 12; } else if (c.jamAll > 45) c.jamThru = true; }
     return true;
   }
@@ -1488,7 +1495,7 @@ export class TrafficManager {
     if (c.backT > 0 && this._bodyBehind(c, 1.1)) c.backT = 0;
     // --- whoever walks or stands at the road's edge, when it's going over there: for a siren, to the kerb, back in from it (over at the edge, out of the lane, nobody had looked who was walking there) ---
     { const sh = (c.latT || 0) - (c.lat || 0), wide = (sh > 0.45 || sh < -0.45 || c.lat > 0.6 || c.lat < -0.6) && !(c.sT > 9); if (wide || c.v < 4) for (let k = 0, E = this.verge || EMPTY; k < E.length; k++) { const q = E[k], dx = q.x - c.x, dz = q.z - c.z; if (dx > 22 || dx < -22 || dz > 22 || dz < -22 || q.rideOf === c) continue; const a = dx * fx + dz * fz, r = dz * fx - dx * fz, hl = c.spec.l / 2, hw = c.spec.w / 2 + 0.3; /* (right before its nose: always, however long it has stood - an auto that had waited ten seconds pulled away into whoever was walking a step in front of it) */ const nose = c.v < 4 && a > hl - 0.2 && a < hl + 1.3 + c.v * 0.9 && r < hw - 0.15 && r > 0.15 - hw; if (!nose && (!wide || a < -hl || a > hl + 2.5 + c.v * 1.8 || r < Math.min(0, sh) - hw || r > Math.max(0, sh) + hw)) continue;
-      if (a < hl - 0.2) { c.latT = c.lat; continue; }   /* (beside it: no further over) */ const g = Math.max(0.1, a - hl - 1); if (g < gap) { gap = g; leadV = 0; c.why = 'person'; c.whyCar = null; } } }
+      if (a < hl - 0.2) { c.latT = c.lat; continue; }   /* (beside it: no further over) */ const g = Math.max(0.1, a - hl - (nose && c.sT > 9 ? 0.45 : 1)); if (g < gap) { gap = g; leadV = 0; c.why = 'person'; c.whyCar = null; if (nose && c.sT > 4) this._aside(c, q, r); } } }
     // --- people crossing in front ---
     for (let _i9 = 0, _a9 = this.crossing || EMPTY; _i9 < _a9.length; _i9++) { const q = _a9[_i9];
       const dx = q.x - c.x, dz = q.z - c.z;

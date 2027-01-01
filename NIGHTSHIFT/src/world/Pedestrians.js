@@ -648,7 +648,7 @@ export class Pedestrians {
         const every = d > 60 ? 4 : d > 30 ? 2 : 1;
         if (every === 1 || p.fight || (p.umb && this.rain > 0.2) || ((this._fr + (p.ph ??= (Math.random() * 4) | 0)) % every) === 0) {
           if (!p.fight && !p.flee && !p.board) this._speaks(p, !!p.talking && !(moving && going > 0.3));
-          p.human.animate(p.fight ? (moving ? p.fight.sp : 0) : p.dodge > 0 ? 3.6 : moving && going >= 0 ? going : moving ? p.speed * (p.crossing || p.flee ? 1 : p.slow || 1) : p.slide > 0.25 ? p.slide : 0, p.animDt);
+          p.human.animate(p.fight ? (moving ? p.fight.sp : 0) : p.dodge > 0 ? Math.min(3.6, hyp(p.dx, p.dz)) : moving && going >= 0 ? going : moving ? p.speed * (p.crossing || p.flee ? 1 : p.slow || 1) : p.slide > 0.25 ? p.slide : 0, p.animDt);
           // (close by, each foot on what's under it: a kerb, a slope, a step)
           if (d < 9 && p.fy === undefined && p.gy !== undefined && !p.fight && !p.down && !p.board && !p.flee && !p.stand?.sit && this.layout.footY) p.human.feet((x, z) => this._gy(x, z, p.ry ?? p.gy), p.gy, p.animDt);
           p.animDt = 0;
