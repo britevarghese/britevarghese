@@ -163,7 +163,7 @@ export class KeralaWorld {
       pedSegment: (focus, R) => W.pedSegment(focus, R), pedNear: (x, z, most, n) => W.pedNear(x, z, most, n),
       standSpots: (x, z, r) => W.standSpots(x, z, r), standBays: (x, z, r) => W.standBays(x, z, r),
       playGrounds: (x, z, r) => { const L = []; for (const t of W.tiles.values()) if (t.ready && t.gro) for (const g of t.gro.all) { const d = hyp(g.x - x, g.z - z); if (g.ready && d < r + Math.max(g.hl, g.hw)) L.push([d, g]); } return L.sort((a, b) => a[0] - b[0]).map((e) => e[1]); }, floodlights: (on, dark = 0) => { const m = W.M?.grounds; if (m) { m.lamp.emissiveIntensity = on ? 5 : 0; m.lit.color.setScalar(on ? 1 + dark * 5 : 1); } },
-      leisure: (x, z, r) => { const L = []; for (const t of W.tiles.values()) if (t.ready && t.prk) for (const o of t.prk.places) { const d = hyp(o.x - x, o.z - z) - o.r; if (d < r) L.push([d, o]); } return L.sort((a, b) => a[0] - b[0]).map((e) => e[1]); },
+      leisure: (x, z, r) => { const L = []; for (const t of W.tiles.values()) if (t.ready && t.prk) for (const P of [t.prk.places, t.fal?.places]) if (P?.length) for (const o of P) { const d = hyp(o.x - x, o.z - z) - o.r; if (d < r) L.push([d, o]); } return L.sort((a, b) => a[0] - b[0]).map((e) => e[1]); },
       netMap: () => W.M?.grounds?.net.map, ghats: (x, z, r) => { const L = []; for (const t of W.tiles.values()) if (t.ready && t.riv) for (const o of t.riv.all) if (hyp(o.x - x, o.z - z) < r) L.push(o); return L.sort((a, b) => hyp(a.x - x, a.z - z) - hyp(b.x - x, b.z - z)); },
       prayPlaces: (x, z, r) => { const L = []; for (const t of W.tiles.values()) if (t.ready && t.wor) for (const o of t.wor.all) { const d = hyp(o.x - x, o.z - z); if (d < r + Math.max(o.W, o.D) / 2) L.push([d, o]); } return L.sort((a, b) => a[0] - b[0]).map((e) => e[1]); },
       onCarriageway: (x, z, m) => W.onCarriageway(x, z, m),
@@ -642,7 +642,8 @@ export class KeralaWorld {
     if (t.lan) { const g = t.lan.gap(e, n); if (g < 0.7) return 0; k *= smooth(0.7, 5, g); }
     if (t.wor?.fl.length && t.wor.floorAt(x, z, 1e4) > -1e8) return 0; if (t.riv?.fl.length && t.riv.floorAt(x, z, 1e4) > -1e8) return 0; if (t.gro?.all.length && t.gro.floorAt(x, z) > -1e8) return 0;
     // (down to the water smoothly)
-    if (!on) for (let q = 0; q < 4; q++) { const a = e + (q === 0 ? 5 : q === 1 ? -5 : 0), b = n + (q === 2 ? 5 : q === 3 ? -5 : 0), w = t.classAt(a, b); if (w === C.water || w === C.sea || t.canalBedAt(a, b) > -1e9) { k *= 0.25; break; } }
+    // (in one step, five metres off it, its humps stood a hand's breadth over the plain ground beside them, and one looked in under their edge: white slivers of sky along every stream)
+    if (!on) { const wet = (r) => { for (let q = 0; q < 4; q++) { const a = e + (q === 0 ? r : q === 1 ? -r : 0), b = n + (q === 2 ? r : q === 3 ? -r : 0), w = t.classAt(a, b); if (w === C.water || w === C.sea || t.canalBedAt(a, b) > -1e9) return true; } return false; }; if (wet(10)) k *= wet(3.5) ? 0.12 : wet(5) ? 0.25 : wet(6.5) ? 0.4 : wet(8) ? 0.6 : 0.8; }
     for (const b of near) {
       if (b.kind === 'tree' || b.kind === 'pole' || b.kind === 'small' || b.broken) continue; const dx = x - b.cx, dz = z - b.cz, u = Math.abs(dx * b.cos - dz * b.sin) - b.hx, v = Math.abs(dx * b.sin + dz * b.cos) - b.hz, q = u > 0 && v > 0 ? hyp(u, v) : Math.max(u, v);
       const s = on ? smooth(-0.1, 0.5, q) : Math.min(b.hx, b.hz) > 1 ? smooth(1.4, 6, q) : smooth(0.1, 1.6, q); if (s < k) k = s; if (k <= 0) return 0;

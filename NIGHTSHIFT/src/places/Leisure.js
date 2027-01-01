@@ -2,7 +2,8 @@
 // to sea, go along the water's edge, the children run; whoever sells peanuts or ice cream stands at the cart, the lifeguard sits up on the post. Where they sit and walk the places themselves say (Parks.js, Payyambalam.js).
 const hyp = (a, b) => Math.sqrt(a * a + b * b), clamp = (v, a, b) => (v < a ? a : v > b ? b : v), bell = (h, m, w) => Math.exp(-(((h - m) / w) ** 2));
 /** how full it is, 0 to 1 and a bit, at hour h of weekday wd (0 Sunday) */
-export function fullAt(kind, h, wd) { const free = wd === 0 || wd === 6 ? 1.35 : 1; if (kind === 'beach') return (0.22 * bell(h, 6.8, 1.0) + 1 * bell(h, 17.9, 1.35) + 0.42 * bell(h, 19.8, 1.0) + (h > 8 && h < 16 ? 0.07 : 0)) * free; return (0.45 * bell(h, 6.7, 0.9) + 0.95 * bell(h, 17.6, 1.5) + (h > 8.5 && h < 16 ? 0.14 : 0)) * free * (h > 20.4 || h < 5 ? 0 : 1); }
+export function fullAt(kind, h, wd) { const free = wd === 0 || wd === 6 ? 1.35 : 1; if (kind === 'falls') return h < 7.5 || h > 18.4 ? 0 : (0.35 + 0.55 * bell(h, 11.3, 1.9) + 0.75 * bell(h, 16, 1.6)) * free;   /* (a waterfall: by day, before noon and towards evening, most of all at the weekend) */
+  if (kind === 'beach') return (0.22 * bell(h, 6.8, 1.0) + 1 * bell(h, 17.9, 1.35) + 0.42 * bell(h, 19.8, 1.0) + (h > 8 && h < 16 ? 0.07 : 0)) * free; return (0.45 * bell(h, 6.7, 0.9) + 0.95 * bell(h, 17.6, 1.5) + (h > 8.5 && h < 16 ? 0.14 : 0)) * free * (h > 20.4 || h < 5 ? 0 : 1); }
 // sitting in the sand: knees drawn up and hands on them; or leaning back on the hands, legs out (see Human.posture)
 const SIT = [{ hy: 0.17, hz: -0.12, bend: 0.16, k: [0.15, 0.45, 0.24], f: [0.12, 0.07, 0.56], h: [0.14, 0.44, 0.3], head: -0.05, toe: 0, join: 0 }, { hy: 0.16, hz: -0.08, bend: -0.26, k: [0.1, 0.2, 0.36], f: [0.12, 0.09, 0.8], h: [0.27, 0.05, -0.34], head: 0.12, toe: 0, join: 0 }];
 

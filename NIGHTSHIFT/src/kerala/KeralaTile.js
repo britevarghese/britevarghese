@@ -27,7 +27,7 @@ import { mergeSteps } from '../places/Steps.js';
 export { mergeSteps };
 import { TileForts, levelForts } from '../places/Fort.js';
 import { steelRoads, trusses } from '../places/Truss.js';
-import { TileFalls, levelFalls, fallsInRiver } from '../places/Falls.js';
+import { TileFalls, levelFalls, fallsInRiver, bankFalls } from '../places/Falls.js';
 import { prepareSites, levelSites } from '../places/Akkare.js';
 import { CHAIRS } from './WareProps.js';
 import { addPorch, addGate, inPorch, layPorch, porchY, shopSteps } from './Porches.js';
@@ -589,7 +589,7 @@ export class KeralaTile {
     yield 'tile:sink';
     this._sinkWater(this._edgeShared = opts.edgeSink);
     yield 'tile:rasters';
-    this._refine(opts.terrainN || 129); valleyWater(this, this._edgeShared); fallsInRiver(this); lowWater(this, this._edgeShared, decodeLine, (e, n) => { const c = this.classAt(e, n); return c === C.water || c === C.sea; });
+    this._refine(opts.terrainN || 129); valleyWater(this, this._edgeShared); fallsInRiver(this); bankFalls(this, this.cls, this.visCanvas.getContext('2d'), RASTER, C.water, C.forest, LU_COLOR[C.forest] || '#2f4a20'); lowWater(this, this._edgeShared, decodeLine, (e, n) => { const c = this.classAt(e, n); return c === C.water || c === C.sea; });
     yield* this._gradeRoads();
     if (this.rails.runs.length) { yield 'tile:rails+grade'; this.rails.grade(); }
     this.h0r = null;
@@ -2305,9 +2305,10 @@ export class KeralaTile {
           + ' diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.115, 0.07) * (0.7 + 0.6 * dA.r), bare * 0.6);'
           // a steep slope, as the monsoon leaves it: runnels straight down it where the rain has washed the red earth bare, and where it's steeper still the rock itself in its layers
           // (the streaks: the ground's own clumps, drawn out down the slope)
-          + ' { float stp = smoothstep(0.92, 0.74, vUp); if (stp > 0.0) { vec2 dn = normalize(vNw + vec2(1e-5)); float q = 0.0; for (int i = -3; i <= 3; i++) q += texture2D(uDet, (vWp.xz + dn * (float(i) * 1.5)) / 6.7).g; q /= 7.0; float la = texture2D(uDet, vec2(vWp.y / 2.7, (vWp.x - vWp.z) / 23.0)).g, cut = smoothstep(0.46, 0.55, q * 0.8 + dC.g * 0.2);'
-          + '   vec3 earth = mix(vec3(0.15, 0.072, 0.04), vec3(0.3, 0.17, 0.1), dA.r * 0.6 + q * 0.5) * (0.72 + 0.5 * smoothstep(0.42, 0.62, q)), rock = vec3(0.2, 0.188, 0.165) * (0.45 + 0.95 * la) * (0.75 + 0.45 * dA.r);'
-          + '   diffuseColor.rgb = mix(diffuseColor.rgb, earth, stp * cut * 0.8); diffuseColor.rgb = mix(diffuseColor.rgb, rock, smoothstep(0.8, 0.6, vUp) * smoothstep(0.4, 0.54, la * 0.5 + q * 0.5) * 0.88); } }'
+          // (how steep the face itself is, not only the normals smoothed over its corners: a cliff one cell wide passed for a meadow, its grass drawn out down it in streaks)
+          + ' { float vU = min(vUp, 0.05 + abs(dot(normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz))); float stp = smoothstep(0.92, 0.74, vU); if (stp > 0.0) { vec2 dn = normalize(vNw + vec2(1e-5)); float q = 0.0; for (int i = -3; i <= 3; i++) q += texture2D(uDet, (vWp.xz + dn * (float(i) * 1.5)) / 6.7).g; q /= 7.0; vec2 wf = abs(dn) / (abs(dn.x) + abs(dn.y)); wf = wf * wf * wf; wf /= wf.x + wf.y; vec3 rb = texture2D(uDet, vWp.zy / vec2(47.0, 29.0) + 0.4).rgb * wf.x + texture2D(uDet, vWp.xy / vec2(47.0, 29.0) + 0.7).rgb * wf.y; vec2 by = (rb.rg - 0.5) * 9.0; vec3 rk = texture2D(uDet, (vWp.zy + by) / vec2(11.3, 6.1)).rgb * wf.x + texture2D(uDet, (vWp.xy + by) / vec2(11.3, 6.1)).rgb * wf.y, rf = texture2D(uDet, vWp.zy / vec2(2.3, 1.7)).rgb * wf.x + texture2D(uDet, vWp.xy / vec2(2.3, 1.7)).rgb * wf.y; float la = rk.g, cut = smoothstep(0.46, 0.55, q * 0.8 + dC.g * 0.2);'
+          + '   vec3 earth = mix(vec3(0.15, 0.072, 0.04), vec3(0.3, 0.17, 0.1), dA.r * 0.6 + q * 0.5) * (0.72 + 0.5 * smoothstep(0.42, 0.62, q)), rock = mix(vec3(0.185, 0.176, 0.158) * (0.3 + 1.05 * la) * (0.55 + 0.8 * rf.r) * (0.55 + 0.9 * rb.g), vec3(0.062, 0.095, 0.03) * (0.5 + 1.1 * rf.r), smoothstep(0.45, 0.58, rk.b * 0.35 + rf.g * 0.3 + rb.b * 0.35));'
+          + '   diffuseColor.rgb = mix(diffuseColor.rgb, earth, stp * cut * 0.8); diffuseColor.rgb = mix(diffuseColor.rgb, rock, smoothstep(0.82, 0.66, vU) * max(smoothstep(0.4, 0.52, la * 0.6 + q * 0.4), smoothstep(0.72, 0.58, vU)) * 0.94); } }'
           // tea (texture alpha): rounded hedges in rows along the contours, a dark path between, fading to their
           // average colour where the rows get finer than a pixel; on near-level ground no rows show
           + ' float tea = clamp((1.0 - sampledDiffuseColor.a) * 2.2 - 0.05, 0.0, 1.0); diffuseColor.a = 1.0;'
@@ -2319,7 +2320,7 @@ export class KeralaTile {
           + '   vec3 teaC = mix(soil, bush, mix(0.92, smoothstep(0.0, 0.15, dome) * 0.85 + 0.15, rows * (1.0 - smoothstep(0.15, 0.45, w))));'
           + '   diffuseColor.rgb = mix(diffuseColor.rgb, teaC, tea); } }');
       };
-      mat.customProgramCacheKey = () => 'klTerrain2';
+      mat.customProgramCacheKey = () => 'klTerrain3';
       M.look?.terrainLook(mat, M.terrainDetail, this.canalMask);
       if (!M.look) opens(mat, true);   // (the hill inside a house one goes in to)
     }

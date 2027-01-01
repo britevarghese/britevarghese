@@ -831,6 +831,9 @@ export class VehicleInteraction {
     W.vx += ((kx - W.x) * 60 - W.vx * 9) * dt; W.vz += ((kz - W.z) * 60 - W.vz * 9) * dt;
     W.x += W.vx * dt; W.z += W.vz * dt;
     void lat;
+    // (a passenger, thrown about - a bend taken fast, ruts, hard braking - takes hold of the handle over the door, and lets go a while after it's over)
+    if (st.P.passenger) { const q = st.was ||= { p: s.pitch || 0, r: s.roll || 0 }, i = 1 / Math.max(dt, 1e-3), dp = Math.abs((s.pitch || 0) - q.p) * i, dr = Math.abs((s.roll || 0) - q.r) * i; q.p = s.pitch || 0; q.r = s.roll || 0;
+      const now = Math.min(1.5, Math.abs(latG) / 6.5 + Math.abs(along) / 11 + Math.min(1, dp * 1.1 + dr * 1.1)) * clamp(Math.abs(vl) / 3, 0, 1); st.rough = Math.max((st.rough || 0) - dt * 0.28, Math.min(1.3, lerp(st.rough || 0, now, Math.min(1, dt * 6)))); st.hold = (st.hold || 0) + clamp((st.rough > (st.grab ? 0.3 : 0.6) ? 1 : 0) - (st.hold || 0), -dt * 1.6, dt * 3.2); st.grab = st.hold > 0.5; }
     this._seatedPose(dt, 1);
   }
   // a jolt from a collision (VehicleInteraction.collision(intensity, nx, nz))
@@ -871,6 +874,10 @@ export class VehicleInteraction {
           if (B.axis) g.sub(B.pivot).applyQuaternion(_q0.setFromAxisAngle(B.axis, steer)).add(B.pivot); else g.z += side * turn * 0.25;
           ik.arm(side, this._toWorld(v, g), this._hint(v, side * 0.7, -0.7, -0.2), wHands);
         }
+      }
+      if (P.passenger && st.hold > 0.01) {
+        const sd = Math.sign(P.seat.x) || 1, x = Math.min(Math.abs(P.seat.x) + 0.3, (v.p?.width || 1.75) / 2 - 0.16), top = (P.across?.length ? this._roofAt(P, x, false) : null) ?? 9, k = st.hold * st.hold * (3 - 2 * st.hold), at = new THREE.Vector3(sd * x, Math.min(P.seat.y + 0.78, top - 0.09), P.seat.z + 0.26);
+        ik.hold(sd, this._gripW(v, { at, bar: new THREE.Vector3(0, 0, 1), up: new THREE.Vector3(-sd, 0, 0), fwd: new THREE.Vector3(sd * 0.22, 0.975, 0) }), this._hint(v, sd * 0.5, -1, 0.35), k);
       }
       // eyes on the road, into the turn; or on someone talking (a scene's gaze: a world point, or a function of one)
       const gz = typeof this.gaze === 'function' ? this.gaze(_c) : this.gaze;
