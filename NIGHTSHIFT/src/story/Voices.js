@@ -253,6 +253,19 @@ export const SCENE = {
   way: { v: ['m2'], L: [['ആംബുലൻസിന് വഴി കൊടുക്ക്! എല്ലാവരും നിർത്ത്!', 'Make way for the ambulance! Everybody stop!']] },
   crowd: { v: ['m2'], L: [['കൂടി നിൽക്കാതെ മാറി നിൽക്ക്!', "Don't crowd round, stand back!"]] },
   clear: { v: ['m2'], L: [['ശരി, ഇനി എല്ലാവരും പോക്കോ.', 'All right, everybody can go now.']] },
+  // the traffic control room and the officer, over the wireless (traffic/ControlRoom.js)
+  cr_jam: { v: ['f2'], L: [['കൺട്രോൾ റൂം. മുന്നിലെ റോഡിൽ ബ്ലോക്കാണ്. ഉടനെ അങ്ങോട്ട് പോകൂ.', 'Control room. The road ahead of you is blocked. Go there at once.'], ['കൺട്രോൾ റൂം. വണ്ടികൾ നിന്നുപോയിട്ടുണ്ട്. ഒന്ന് പോയി നോക്കൂ.', 'Control room. The traffic has come to a stop there. Go and see to it.']] },
+  cr_acc: { v: ['f2'], L: [['കൺട്രോൾ റൂം. റോഡിൽ വണ്ടികൾ കൂട്ടിയിടിച്ചു. ട്രാഫിക് നിയന്ത്രിക്കൂ.', 'Control room. Vehicles have crashed on the road. See to the traffic.']] },
+  cr_hurt: { v: ['f2'], L: [['കൺട്രോൾ റൂം. റോഡിൽ അപകടം, ഒരാൾക്ക് പരിക്കുണ്ട്. ആംബുലൻസ് വിട്ടിട്ടുണ്ട്.', 'Control room. An accident on the road, somebody is hurt. The ambulance has been sent.']] },
+  cr_wreck: { v: ['f2'], L: [['കൺട്രോൾ റൂം. ഒരു കേടായ വണ്ടി വഴിയിൽ കിടക്കുന്നു. ക്രെയിൻ വരുന്നുണ്ട്.', 'Control room. A wrecked vehicle is lying in the road. The crane is coming.']] },
+  cr_long: { v: ['f2'], L: [['മറ്റേ വശത്ത് ക്യൂ നീളുന്നു. അവരെ ആദ്യം വിടൂ.', 'The queue on the other side is growing. Let them go first.']] },
+  cr_way: { v: ['f2'], L: [['ഇനി വരുന്ന വണ്ടികൾ വേറെ വഴിക്ക് വിടുന്നുണ്ട്.', 'Whoever is still on the way is being sent round another road.']] },
+  cr_amb: { v: ['f2'], L: [['ആംബുലൻസ് പുറപ്പെട്ടു. വഴി ഒഴിച്ചു കൊടുക്കൂ.', 'The ambulance has set off. Clear the way for it.']] },
+  cr_ok: { v: ['f2'], L: [['ശരി, നന്നായി. പോയിന്റിലേക്ക് മടങ്ങിക്കോളൂ.', 'Good, well done. Go back to your post.']] },
+  op_go: { v: ['m2'], L: [['ശരി, ഞാൻ പോകുന്നു.', 'Right, I am on my way.']] },
+  op_there: { v: ['m2'], L: [['കൺട്രോൾ, ഞാൻ സ്ഥലത്തെത്തി.', 'Control, I am there now.']] },
+  op_ok: { v: ['m2'], L: [['ശരി, മാഡം.', 'Yes, madam.']] },
+  op_open: { v: ['m2'], L: [['കൺട്രോൾ, വഴി തുറന്നു. വണ്ടികൾ പോകുന്നുണ്ട്.', 'Control, the road is open. They are moving.']] },
 };
 // two people's exchanges, a line each in turn
 export const CHATS = [

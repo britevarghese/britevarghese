@@ -1728,6 +1728,15 @@ Asked for: the physics and the nature of an off-road game (Over the Hill was nam
 - [ ] On slopes of 60 % a 4x4 rolls over and slides a long way, as it would. There's no warning of it but the look of the hill.
 - [ ] On the WebGPU renderer (not the default) the country is as it was: its ground is drawn by WebGL's shaders.
 
+## Next (asked for on 1 January)
+- [ ] **Peravoor's main street as it is** (the user's pictures, looked at only: nothing of them in the game, shops' names invented, places from OpenStreetMap). What they show and the game hasn't: two-storey shops under deep tin and tile roofs that reach out
+  over the footpath on thin posts, where the game has blocks of six floors; signboards across each shop's whole front, one beside the other; goods hanging outside; on the north side a raised footpath of slabs over the drain with a grey pipe railing, on the
+  other side two-wheelers parked nose in; lattice poles with very many wires; the corner house with the milk booth and green road sign at the junction, the brown shopping centre with its open-air stair across from it, autos in rank; the church's gate, wide steps up the hill
+  and the small yellow shrine beside it; the hospital's drive; zebra crossings at Puthussery Road and Bus Stand Road; two tall Norfolk pines; the bus stand's yard with the panchayat's long building (red pillars, stepped red and white crests); the petrol pump with its big
+  tree; then bananas, arecanut and laterite walls out to where the Kottiyoor road turns off
+- [ ] **A traffic control room** that watches the roads and tells the traffic police what to do (`src/traffic/ControlRoom.js`, for now only with `?control=1`): sees jams, accidents and wrecks, sends an officer, tells him which side has the longest queue, sends drivers
+  round another way; on the phone and the maps. To do: its voices, trying it out, the room itself in Kannur with its screens, cameras on poles at the junctions
+
 ## After 1.25: what the user's photos of 1 January showed
 - [x] **E to talk opened the pause menu** over the talk box. To type one needs the mouse, so the box let go of it, and a mouse let go of was taken for Esc. Only the player's own Esc pauses now; the same for a cheat and for a choice in the
   story, and the mouse is caught again afterwards (`Input.release/recapture`; `tools/dev/mouse.mjs`, with the mouse caught as in the real game: no test had ever done that)

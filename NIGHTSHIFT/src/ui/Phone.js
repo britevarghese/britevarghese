@@ -35,6 +35,7 @@ const ICON = {
   shop: '<path d="M4 10v9.500h16V10M3 9.500 5 4.500h14l2 5a2.200 2.200 0 0 1-4.500.3 2.200 2.200 0 0 1-4.500 0 2.200 2.200 0 0 1-4.500 0A2.200 2.200 0 0 1 3 9.500zM10 19.500V14h4v5.500"/>',
   fix: '<path d="M14.500 6.500a4.500 4.500 0 0 1 5.800-1.900l-2.900 2.900 1.100 2.100 2.200.5 1.200-1.500a4.500 4.500 0 0 1-6.300 4.900L8.500 20.600a2.100 2.100 0 0 1-3-3l7.100-7.100a4.500 4.500 0 0 1 1.900-4z" transform="translate(-1.200 0)"/>',
   boat: '<path d="M3 14h18l-2.500 5H6z"/><path d="M7 14V9.500h7l3 4.500M10 9.500V6h2"/><path d="M2.500 21.500c1.500 0 1.500-1 3-1s1.500 1 3 1 1.500-1 3-1 1.500 1 3 1 1.500-1 3-1 1.500 1 3 1"/>',
+  road: '<path d="M8 3 5 21M16 3l3 18M12 4v3M12 10.500v3M12 17v3"/><path d="M19.500 6.500h2M2.500 6.500h2"/>',
   jeep: '<path d="M3 16.500V11h3.500l1-5h9l1 5H21v5.500"/><path d="M6.500 11h11M12 6v5"/><circle cx="7.500" cy="17" r="2.500"/><circle cx="16.500" cy="17" r="2.500"/><path d="M10 17h4"/>',
   mask: '<path d="M5 5c4.500-1.500 9.500-1.500 14 0 .5 7-2 13-7 15.500C7 18 4.500 12 5 5z"/><path d="M8 10.500c1-.9 2.200-.9 3.200 0M12.800 10.500c1-.9 2.200-.9 3.200 0M9.300 15c1.700 1.300 3.700 1.300 5.400 0"/>',
   radio: '<rect x="3" y="8.500" width="18" height="11" rx="1.800"/><path d="M6.500 8.500 17 4"/><circle cx="8.500" cy="14" r="2.600"/><path d="M14.500 12.500h3.500M14.500 15.500h3.500"/>',
@@ -144,6 +145,7 @@ export class Phone {
       { icon: 'bag', label: 'Bag', sub: `${g.loot?.bag.length || 0} things in it`, color: '#ffb528', fn: () => this.bag() },
       { icon: 'fix', label: 'Mechanic', sub: this._mechSub(), color: '#7fd3ff', off: busy, fn: () => this.mechanic() },
       { icon: 'jeep', label: 'Jeeps', sub: 'Hire a 4x4, and where to take it', color: '#c8a15a', off: busy, fn: () => this.jeeps() },
+      ...(!g.control ? [] : [{ icon: 'road', label: 'Traffic', sub: g.control.list.length ? `${g.control.list.length} on the roads here now` : 'The roads here are open', color: '#ff8a1e', off: g.world.kerala ? null : 'Not here', fn: () => this.traffic() }]),
       { icon: 'boat', label: 'Boats', sub: 'Speed boats, ferries, the Water Metro', color: '#4ac8e8', off: busy || !g.ferries?.ready ? busy || 'No boats here' : null, fn: () => this.boats() },
       { icon: 'mask', label: 'Masks', sub: m ? `${m.count}/${m.places.length} found` : 'not here', color: '#ff6a3d', fn: () => this.masks() },
       { icon: 'radio', label: 'Radio', sub: st?.name, color: st?.color, fn: () => this.radio() },
@@ -187,6 +189,13 @@ export class Phone {
     const g = this.game, cash = g.save.data.cash, f = g.focusState, items = JEEPS.map(([id, name, price, say, cols]) => ({ label: name, sub: `${formatMoney(price)} · ${say}`, color: '#c8a15a', off: this.hiring ? 'One is on its way' : cash < price ? `It costs ${formatMoney(price)}` : null, fn: () => this.hire(id, name, price, cols) }));
     for (const [name, x, z, say, d] of TRAILS.map((t) => [...t, Math.hypot(t[1] - f.x, t[2] - f.z)]).sort((a, b) => a[4] - b[4])) items.push({ label: name, sub: `${(d / 1000).toFixed(1)} km · ${say}`, color: '#7dbb6a', fn: () => this.trail(name, x, z, say, d) });
     this._screen('Jeeps', items, () => this.home(), document.documentElement.classList.contains('touch') ? 'For the hills, by the day' : 'Off the road: 4 low range, 5 lock, 6 tyre air, 7 winch');
+  }
+  // the traffic control room: what it sees on the roads here, what's being done about it, and how full the towns' roads are at this hour
+  traffic() {
+    const g = this.game, C = g.control, f = g.focusState, km = (d) => (d < 950 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1)} km`), items = (C?.told() || []).map((e) => ({ label: e.label, sub: `${km(e.d)} · ${e.sub}`, color: '#ff8a1e', fn: () => { g.setGPS(e.x, e.z); g.resume(); g.ui.toast(`GPS set: ${e.label}`, '', 3); } }));
+    for (const t of [...this.towns().map((q) => ({ ...q, big: 0.55 })), ...this.cities().map((q) => ({ ...q, big: 1 }))].sort((a, b) => a.d - b.d).slice(0, 14)) items.push({ label: t.name, sub: `${km(t.d)} · roads ${C.word(C.load(t.big))}`, color: '#7dbb6a', fn: () => { g.setGPS(t.x, t.z); g.resume(); g.ui.toast(`GPS set: ${t.name}`, '', 3); } });
+    if (!items.length) items.push({ label: 'The roads here are open', sub: 'Nothing to report', off: 'Nothing to report', fn: () => {} });
+    const P = C?.past.filter((q) => q.seen) || []; this._screen('Traffic control', items, () => this.home(), P.length ? `Last: ${P[0].kind} at ${P[0].place || 'the road'}, open again after ${Math.floor(P[0].secs / 60)}:${String(P[0].secs % 60).padStart(2, '0')}` : `Cleared today: ${C?.stats.cleared || 0}`); void f;
   }
   // boats: where speed boats are let, and the landings near you with who's next from each; the way there on the map
   boats() {

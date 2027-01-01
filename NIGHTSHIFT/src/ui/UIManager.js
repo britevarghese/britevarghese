@@ -685,6 +685,7 @@ export class UIManager {
       for (const u of g.police.units) dot(u.vehicle.state.x, u.vehicle.state.z, 4, '#ff3040');
       if (!g.story?.active) for (const [gid, m] of Object.entries(g.story?.available() || {})) { const gv = g.story._giver(gid); dot(gv.x, gv.z, 8, CAST[gid].color, `${CAST[gid].name}: ${m.title}`, 3); }
       for (const b of g.empire?.blips() || []) dot(b.x, b.z, 5, b.color, b.label, 2);
+      for (const b of g.control?.blips() || []) dot(b.x, b.z, 6, b.color, b.label, 2);
       for (const b of g.biz?.list || []) { const sp = g.biz.spot(b); dot(sp.x, sp.z, 5, g.biz.owns(b.id) ? '#37e2ff' : '#3dff9a', b.name, 1); }
       for (const b of g.story?.active ? g.story.blips() : []) dot(b.x, b.z, 6, b.color);
       putLabels();

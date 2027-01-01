@@ -364,11 +364,13 @@ export class KeralaPolice {
 
   // ------------------------------------------------------------------------------------------------- jams
   // three or more vehicles stuck (nose to tail, nose to nose) for 20 s within 35 m of each other, near the player
-  _findJam(focus) {
+  /** the control room has seen one (traffic/ControlRoom.js): an officer there. -> true: he's on his way */
+  sendTo(e) { if (this.jam || !this.game.humans?.ready) return false; this._findJam(this.game.focusState, e); return !!this.jam; }
+  _findJam(focus, e = null) {
     const g = this.game, W = g.world;
     // (not a queue at a red light: that moves on its own)
     const atRed = (c) => c.path?.signal && W.signalState(c.path.to, c.path.axis) !== 'green';
-    const stuck = (g.traffic?.cars || []).filter((c) => c.state === 'drive' && c.v < 0.3 && (c.stuckT || 0) > 20 && !c.ckHold && !c.pulled && !atRed(c) && Math.hypot(c.x - focus.x, c.z - focus.z) < 200);
+    const stuck = (g.traffic?.cars || []).filter((c) => c.state === 'drive' && c.v < 0.3 && (c.stuckT || 0) > (e ? 10 : 20) && !c.ckHold && !c.pulled && !atRed(c) && (e ? Math.hypot(c.x - e.x, c.z - e.z) < 60 : Math.hypot(c.x - focus.x, c.z - focus.z) < 200));
     let best = null, bn = 0;
     for (const c of stuck) { const n = stuck.filter((o) => Math.hypot(o.x - c.x, o.z - c.z) < 35).length; if (n > bn) { bn = n; best = c; } }
     if (!best || bn < 3) return; if (g.incidents?.list.some((i) => i.point && Math.hypot(i.x - best.x, i.z - best.z) < 55)) return;   // (there's one at work there already)

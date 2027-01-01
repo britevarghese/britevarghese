@@ -30,6 +30,7 @@ import { Crushed, dentVehicle } from '../traffic/Crushed.js';
 import { Aside } from '../world/Aside.js';
 import { BeamCones } from '../renderer/BeamCones.js';
 import { Pace } from './Pace.js';
+import { ControlRoom } from '../traffic/ControlRoom.js';
 import { GameLog } from './GameLog.js';
 import { Human } from '../player/Human.js';
 import { StillShadows } from '../renderer/StillShadows.js';
@@ -251,6 +252,7 @@ export class Game {
     this.garage = new Garage(this);
     this.net = new NetworkClient(this);
     this.cheats = new Cheats(this);
+    this.control = /[?&]control=1/.test(location.search) ? new ControlRoom(this) : null;   // (watches the roads and tells the traffic police: not for everybody yet, its voices are to be spoken and it hasn't been tried out)
     this.log = new GameLog(this);   // (what's done, what's slow, what looks wrong)
     this.net.connect().catch(() => {});
     this._wireEvents();
@@ -1215,6 +1217,7 @@ export class Game {
       this._playerEvents(events, dt);
       // police + traffic
       this.police.update(dt, this.traffic);
+      this.control?.update(dt);
       this.incidents.update(dt); this.aside.update(dt); this.falls.update(dt); if (this.world.trees) this.world.trees.blow = 1 + (this.env.rain || 0) * 1.3 + (this.env.storm || 0) * 1.6;   // (the wind in the trees)
       this.log?.lap('police, accidents');
       // debug: SHOW VEHICLE INTERACTION SOCKETS (F7)

@@ -1083,6 +1083,7 @@ export class TrafficManager {
       let x = o.turn === 'straight' ? 3 : o.turn === 'uturn' ? 0.05 : 1;
       if (anyFits && !fits(o)) x *= 0.001;
       if ((o.to || o).quiet) x *= 0.02;   // (drawn along a bigger road's own carriageway, see KeralaLanes)
+      if (this.avoid?.length && !c?.line && this._into(o, path)) x *= 0.08;   // (told of a jam that way: ControlRoom)
       if (D && o.turn !== 'uturn') { const [ex, ez] = endOf(o), gain = d0 - hyp(ex - D.x, ez - D.z); x *= Math.exp(Math.max(-3, Math.min(3, gain / 25))); }
       total += x; return x;
     });
@@ -1090,6 +1091,9 @@ export class TrafficManager {
     for (let i = 0; i < opts.length; i++) { r -= w[i]; if (r <= 0) return opts[i]; }
     return opts[0];
   }
+
+  // does this way lead into somewhere that's to be gone round? (Whoever's in it already, or can only go there, isn't asked)
+  _into(o, from) { const L = (o.to || o).pts; for (const A of this.avoid) { const e = from.pts[from.pts.length - 1]; if (hyp(e[0] - A.x, e[1] - A.z) < A.r * 0.6) continue; for (const q of L) if (hyp(q[0] - A.x, q[1] - A.z) < A.r) return true; } return false; }
 
   // two turns through a junction that come within `clear` of each other anywhere (cross, or meet in the street they
   // both go into): worked out once a pair and kept
