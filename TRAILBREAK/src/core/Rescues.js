@@ -18,7 +18,7 @@ export class Rescues {
   /** Somebody calls: from the map you are on. now: you asked for one, and are on your way. */
   ring(now = false) {
     const g = this.g, p = g.vehicle.pos, R = g.world.regionAt(p.x, p.z), r = Math.random; if (this.call || !R?.world || !g.world.view?.viewOf(R.id)) return false;
-    const trails = g.world.data.trails.filter((t) => t.region === R.id && t.name !== R.map.haul?.on), at = { x: p.x, z: p.z, half: R.half, cx: R.cx, cz: R.cz }, c = countryOf(R.id), id = pick(CARS[c], r);
+    const trails = g.world.data.trails.filter((t) => t.region === R.id && t.name !== R.map.haul?.on), at = { x: p.x, z: p.z, half: R.half, cx: R.cx, cz: R.cz }, c = countryOf(R.id), id = pick(CARS[c] || CARS.i, r);
     const kind = r() < 0.68 && !R.map.highway ? 'bog' : pick(['fuel', 'battery', 'tyre'], r), spot = (kind === 'bog' && findSpot(g.world, trails, at, r)) || findSpot(g.world, trails, { ...at, soft: false }, r) || findSpot(g.world, trails, { ...at, soft: false, least: 120, most: 4000 }, r); if (!spot) return false;
     const bog = kind === 'bog' && g.world.surfaceAt(spot.x, spot.z).sink > 0, who = someone(R.id, 'visitor', null, r()), k = bog ? 'bog' : kind === 'bog' ? 'fuel' : kind;
     this.call = { kind: k, K: KINDS[k], who, truck: id, paint: pick(PAINTS, r), spot, region: R.id, trails, at, state: 'try', taken: now, t: 0, tries: 0, told: false, hold: 0, B: new Bogged(g.world, spot, id) };

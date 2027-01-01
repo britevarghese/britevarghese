@@ -10,7 +10,8 @@ import { chance } from './Director.js';
 export const SOS = 'sos';
 const hyp = Math.hypot, clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const FIRST = 200, EVERY = [330, 540], WAIT = 75, NEAR = 130;          // s to the first call, between two, that one waits for an answer; m from it that its truck is on the physics
-const CARS = { d: ['prado', 'cruiser', 'drover'], s: ['gecko', 'drover', 'ranger'], n: ['ranger', 'wrangler', 'drover', 'gecko'], i: ['thar', 'gecko', 'roxx', 'ranger'] }, PAINTS = ['#8c2f2f', '#3d6b8c', '#e6e1d3', '#5d6b52', '#c9a227', '#4a4a4a'];
+const CARS = { d: ['prado', 'cruiser', 'drover'], s: ['gecko', 'drover', 'ranger'], n: ['ranger', 'wrangler', 'drover', 'gecko'], i: ['thar', 'gecko', 'roxx', 'ranger'],
+  m: ['thar', 'drover', 'gecko', 'roxx'], g: ['cruiser', 'prado', 'ranger', 'drover'], a: ['cruiser', 'drover', 'gecko', 'prado'], h: ['gecko', 'thar', 'drover', 'roxx'] }, PAINTS = ['#8c2f2f', '#3d6b8c', '#e6e1d3', '#5d6b52', '#c9a227', '#4a4a4a'];
 /** What has happened to them, and what they say of it: on the radio, when you come, and after. */
 export const KINDS = {
   bog: { call: ['I went off the track into the soft stuff. Can somebody pull me out?', 'She is in to the axles and digging. Has anybody a winch?', 'I thought it would carry me. It did not. Can anybody bring a rope?'], here: ['Am I glad to see you! Hook on to me and pull.', 'Mind the soft ground, stay on the track. Hook on!'], done: ['She is out! I owe you one.', 'Firm ground! Thank you, friend.', 'You have done that before. Thank you!'] },

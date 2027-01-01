@@ -1,7 +1,8 @@
 // Rescue calls (game/Rescue.js): where somebody can have got stuck, that they do get stuck there by their own wheels, and that a winch has them out.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { findSpot, Bogged, isOut, KINDS, CARS, chance } from '../src/game/Rescue.js';
+import { findSpot, Bogged, isOut, KINDS, CARS, chance, someone, countryOf } from '../src/game/Rescue.js';
+import { WORLDS, useWorld } from '../src/world/maps/world.js';
 import { Vehicle, simulate } from '../src/physics/Vehicle.js';
 import { V3 } from '../src/physics/math.js';
 import { truckSpec } from '../src/physics/trucks.js';
@@ -28,3 +29,7 @@ test('driven into it, it stays there; a winch on the track has it out, with a pu
 });
 
 test('there is something to say for each of them, and a truck for every country', () => { for (const K of Object.values(KINDS)) { assert.ok(K.call.length && K.here.length && K.done.length); assert.ok([...K.call, ...K.here, ...K.done].every((s) => s.length < 90 && /[.?!]$/.test(s))); } for (const L of Object.values(CARS)) for (const id of L) assert.ok(truckSpec(id).name); });
+
+test('on every map there is somebody who could call, with a name and a truck (the quarry, the savanna, the high pass and Ultra Pro had none)', () => {
+  let n = 0; for (const w of Object.keys(WORLDS)) for (const R of useWorld(w)) { n++; assert.ok(CARS[countryOf(R.id)]?.length >= 3, `no trucks on ${R.id}`); const S = someone(R.id, 'visitor', null, 0.37); assert.ok(S.look && S.called, R.id); } assert.ok(n >= 33, `${n} maps`);
+});
