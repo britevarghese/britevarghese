@@ -24,6 +24,7 @@ const RESPONDERS = [
 ];
 const FIREMAN = { look: { folk: 'medic' } }, FIREMEN = { top: 0x23305a, bottom: 0x1c2440, role: 'fire' };   // (their dark blue turnout dress)
 const KHAKI = { top: 0xa08a5a, bottom: 0x8c7a52, role: 'police' };
+const DRESS = { ambulance: MEDIC, police: KHAKI, fire: FIREMEN, crane: { top: 0x2f4a6a, bottom: 0x33353a } };   // (at the wheel)
 
 export class Incidents {
   constructor(game) {
@@ -388,6 +389,14 @@ export class Incidents {
     for (const p of inc.watchers || []) if (p.stand?.kind === 'watch' || p.walkTo) { p.stand = null; p.walkTo = null; p.flee = { x: p.x, z: p.z, vx: Math.sin(p.yaw + Math.PI) * 1.3, vz: Math.cos(p.yaw + Math.PI) * 1.3, t: 12 }; p.speed = 1.3; }
     this.list.splice(this.list.indexOf(inc), 1);
     bus.emit('incident:cleared', { x: inc.x, z: inc.z });
+  }
+
+  // who drives them, for TrafficDrivers: at the wheel like in any other car. (The jeep's two are out on the road while they're at work)
+  cabs() {
+    const P = this.game.camera.position, out = [], put = (r, inc) => {
+      const b = r.v.renderer?.body, s = r.v.state; if (!b || r.v.gone || (r.kind === 'police' && inc?.cops?.some((h) => h?.group?.parent))) return;
+      const c = (r.cab ||= { type: r.v.carId, state: 'drive', drv: { sex: 'm' }, outfit: DRESS[r.kind] }); c.mat = b.matrixWorld; c.x = s.x; c.y = s.y; c.z = s.z; c.steer = s.wheelSteer || 0; c.dist = Math.hypot(s.x - P.x, s.z - P.z); out.push(c);
+    }; for (const inc of this.list) for (const r of inc.responders) put(r, inc); for (const r of this.runs) put(r, null); return out;
   }
 
   // responders: other vehicles (traffic and pedestrians react to them), sirens for the audio

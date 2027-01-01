@@ -11,6 +11,7 @@ import { Near } from '../core/Near.js';
 import { VIEW } from '../renderer/ViewCull.js';
 import { BEHIND } from '../renderer/Behind.js';
 import { Ragdoll } from './Ragdoll.js';
+import { Umbrellas, holdUmbrella } from './Umbrella.js';
 import { Manners } from './Manners.js';
 import { Brain } from '../ai/Brain.js';
 import { Walk, walkSpeed, runSpeed, crossSpeed } from '../ai/Walk.js';
@@ -73,13 +74,7 @@ export class Pedestrians {
     this.meshHair = mk(hair); this.meshWrap = mk(wrap); this.meshWrap.material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, side: THREE.DoubleSide });
     this.meshHandL = mk(hand); this.meshHandR = mk(hand); this.meshShoeL = mk(shoe); this.meshShoeR = mk(shoe);
     this.limbMeshes = [this.meshLegL, this.meshLegR, this.meshArmL, this.meshArmR, this.meshHandL, this.meshHandR, this.meshShoeL, this.meshShoeR];
-    // umbrellas for the monsoon: a ribbed canopy on a pole (most are black in Kerala)
-    const canopy = new THREE.ConeGeometry(0.56, 0.26, 8, 1, true).translate(0, 0.13, 0);
-    const pole = new THREE.CylinderGeometry(0.012, 0.012, 0.75, 4).translate(0, -0.3, 0);
-    const umb = mergeGeometries([clean(canopy), clean(pole)]);
-    this.meshUmb = this.near.add(new THREE.InstancedMesh(umb, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, side: THREE.DoubleSide }), max));
-    this.meshUmb.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3);
-    this.meshUmb.count = 0; this.meshUmb.frustumCulled = false; this.meshUmb.castShadow = true; scene.add(this.meshUmb);
+    this.umbs = new Umbrellas(this.near, scene, max);   // (for the monsoon; most are black in Kerala)
     this.rain = 0;
     this.manners = new Manners(this); this.walk = new Walk(this); Brain.load();
   }
@@ -460,7 +455,7 @@ export class Pedestrians {
     this.vehicles = vehicles;
     const focus = camera.position;
     this._fr = (this._fr || 0) + 1;
-    if (!enabled || this.max === 0) { for (const p of this.peds) this._release(p); for (const m of [this.meshTorso, this.meshHead, this.meshHair, this.meshUmb, this.meshWrap, ...this.limbMeshes]) m.count = 0; return; }
+    if (!enabled || this.max === 0) { for (const p of this.peds) this._release(p); for (const m of [this.meshTorso, this.meshHead, this.meshHair, this.meshWrap, ...this.limbMeshes]) m.count = 0; this.umbs.show(0); return; }
     // (which way the camera looks; just arrived somewhere - the start, a lift, a mission - the street fills at once)
     const E = camera.matrixWorld.elements, fl = hyp(E[8], E[10]) || 1; this._fx = -E[8] / fl; this._fz = -E[10] / fl; this._cx = E[12]; this._cz = E[14];
     if (this._lx === undefined || hyp(focus.x - this._lx, focus.z - this._lz) > 60) this._freshT = 6; else if (this._freshT > 0) this._freshT -= dt;
@@ -623,11 +618,11 @@ export class Pedestrians {
       // caught in a downpour without an umbrella: hurry off indoors
       if (this.rain > 0.5 && led === null && !p.umb && !p.stand && !p.fight && !p.flee && !p.crossing && this.R() < dt * 0.3) { p.flee = { x: p.x, z: p.z, vx: Math.sin(p.yaw) * this._dash(p, 3.4), vz: Math.cos(p.yaw) * this._dash(p, 3.4), t: 5 }; p.speed = this._dash(p, 3.4); }
       // (an umbrella over a simple figure only where those figures are drawn; real characters hold theirs, below)
-      if (p.umb && this.rain > 0.2 && !p.human && !(this.layout.pedSegment && d < 42 && this.humans?.ready) && d <= 150 && nu < this.meshUmb.instanceMatrix.count) {
+      if (p.umb && this.rain > 0.2 && !p.human && !(this.layout.pedSegment && d < 42 && this.humans?.ready) && d <= 150 && nu < this.umbs.max) {
         const gy = this._py(p), c = Math.cos(p.yaw), sn = Math.sin(p.yaw);
         _e.set(0.12, p.yaw, 0.08); _q.setFromEuler(_e);
-        _m.compose(_p.set(p.x + c * 0.12, gy + 1.98 * p.scale, p.z - sn * 0.12), _q, _s.setScalar(p.scale));
-        this.meshUmb.setMatrixAt(nu, _m); this.meshUmb.setColorAt(nu++, _c.setHex(p.umb));
+        _m.compose(_p.set(p.x + c * 0.12, gy + 1.36 * p.scale, p.z - sn * 0.12), _q, _s.setScalar(p.scale));
+        this.umbs.set(nu++, _m, _c.setHex(p.umb));
       }
       if (p.human) {
         if (this._unwatched(p, d, dt)) continue;
@@ -648,20 +643,8 @@ export class Pedestrians {
           p.animDt = 0;
         }
         // in the rain: the right arm comes up and the hand holds the umbrella's handle
-        if (p.umb && this.rain > 0.2 && !p.fight && !p.down && nu < this.meshUmb.instanceMatrix.count) {
-          const h = p.human, B = h.B;
-          if (B.RightArm && B.RightForeArm && B.RightHand && B.LeftArm) {
-            const sh = B.RightArm.getWorldPosition(_u0), side = B.LeftArm.getWorldPosition(_u1).sub(sh).setY(0).normalize(); // towards the left shoulder
-            const fx = Math.sin(yaw), fz = Math.cos(yaw);
-            const elbow = _u2.copy(sh).add(_u3.set(fx * 0.14 - side.x * 0.06, -0.2, fz * 0.14 - side.z * 0.06));
-            h._aim(B.RightArm, B.RightForeArm, elbow);
-            const hand = _u2.copy(sh).add(_u3.set(fx * 0.24 + side.x * 0.12, 0.14, fz * 0.24 + side.z * 0.12));
-            h._aim(B.RightForeArm, B.RightHand, hand);
-            B.RightHand.getWorldPosition(_u0);
-            _e.set(0.06, yaw, 0.04); _q.setFromEuler(_e);
-            _m.compose(_p.set(_u0.x, _u0.y + 0.62 * p.scale, _u0.z), _q, _s.setScalar(p.scale));
-            this.meshUmb.setMatrixAt(nu, _m); this.meshUmb.setColorAt(nu++, _c.setHex(p.umb));
-          }
+        if (p.umb && this.rain > 0.2 && !p.fight && !p.down && nu < this.umbs.max) {
+          if (holdUmbrella(p.human, yaw, p.scale, this._fr * 0.03 + (p.ph || 0) * 1.7, _m)) this.umbs.set(nu++, _m, _c.setHex(p.umb));
         }
         continue;
       }
@@ -699,7 +682,7 @@ export class Pedestrians {
       n++;
     }
     this._assignPeople();
-    this.meshUmb.count = nu; this.meshUmb.instanceMatrix.needsUpdate = true; if (this.meshUmb.instanceColor) this.meshUmb.instanceColor.needsUpdate = true;
+    this.umbs.show(nu);
     this.meshWrap.count = nw; this.meshWrap.instanceMatrix.needsUpdate = true; this.meshWrap.instanceColor.needsUpdate = true;
     for (const m of [this.meshTorso, this.meshHead, this.meshHair]) { m.count = n; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
     for (const m of this.limbMeshes) { m.count = nl; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }

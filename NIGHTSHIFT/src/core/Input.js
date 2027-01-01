@@ -47,7 +47,7 @@ export class InputManager {
     this.lockable = false;
     addEventListener('mousedown', (e) => {
       if (e.button === 0 && this.lockable && e.target?.tagName === 'CANVAS' && !document.pointerLockElement && this.settings.gameplay.mouseCapture !== false) {
-        try { const r = e.target.requestPointerLock?.({ unadjustedMovement: true }); r?.catch?.(() => { try { e.target.requestPointerLock(); } catch { /* not allowed */ } }); } catch { /* not allowed */ }
+        this.ours = false; this._capture(e.target);
       }
       if (e.button === 2 || e.button === 1) this.mouse.dragging = true;
       if (e.button === 2) this.mouse.aim = true;                      // right button: aim a weapon (on foot)
@@ -57,9 +57,15 @@ export class InputManager {
     addEventListener('mousemove', (e) => {
       if (this.mouse.dragging || document.pointerLockElement) { this.mouse.dx += e.movementX; this.mouse.dy += e.movementY; this.mouse.lastMove = performance.now(); }
     });
-    document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && this.lockable) this.pressed.add('pause'); });
+    // (Esc frees the mouse, and that pauses. Let go of by the game itself it doesn't: E to talk to somebody, and the pause menu lay over the box one was to type in)
+    document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) { this.letGo = false; return; } if (this.letGo) { this.letGo = false; return; } if (this.lockable) this.pressed.add('pause'); });
     addEventListener('contextmenu', (e) => { if (e.target.tagName === 'CANVAS') e.preventDefault(); });
   }
+
+  _capture(c) { try { const r = c.requestPointerLock?.({ unadjustedMovement: true }); r?.catch?.(() => { try { c.requestPointerLock()?.catch?.(() => {}); } catch { /* not allowed */ } }); } catch { /* not allowed */ } }
+  /** the mouse let go for a box one types or clicks in, while the game goes on; and taken again after it */
+  release() { const c = document.pointerLockElement; if (!c) return; this.ours = c; this.letGo = true; document.exitPointerLock?.(); }
+  recapture() { const c = this.ours; this.ours = null; if (c && this.settings.gameplay.mouseCapture !== false && !document.pointerLockElement) this._capture(c); }
 
   _key(e, isDown) {
     const code = e.code;

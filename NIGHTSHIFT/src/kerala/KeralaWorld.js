@@ -409,9 +409,10 @@ export class KeralaWorld {
     const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), parts = new Map();
     lod.traverse((o) => {
       if (!o.isMesh) return;
-      let g = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+      let g = o.geometry.clone();
       for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
-      for (const k of Object.keys(g.attributes)) { const a = g.attributes[k]; if (!(a.array instanceof Float32Array) || a.normalized) { const f = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let j = 0; j < a.itemSize; j++) f[i * a.itemSize + j] = a.getComponent(i, j); g.setAttribute(k, new THREE.BufferAttribute(f, a.itemSize)); } }
+      // (to plain numbers first, moved into place after: a packed shape's numbers end at 1, and all that stood higher than a metre - handlebar, mirrors, lamp - was pressed down into a post through the footboard and the ground)
+      for (const k of Object.keys(g.attributes)) { const a = g.attributes[k]; if (!(a.array instanceof Float32Array) || a.normalized) { const f = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let j = 0; j < a.itemSize; j++) f[i * a.itemSize + j] = a.getComponent(i, j); g.setAttribute(k, new THREE.BufferAttribute(f, a.itemSize)); } } g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
       if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
       if (!g.attributes.normal) g.computeVertexNormals();
       if (g.index) g = g.toNonIndexed();
@@ -419,6 +420,10 @@ export class KeralaWorld {
       if (!parts.has(mat)) parts.set(mat, []);
       parts.get(mat).push(g);
     });
+    // (left standing it leans on its side stand, to the left: it stood bolt upright on two wheels. The stand goes with whichever part is the dark one)
+    const LEAN = 0.15, leg = (a, c, r) => { const A = new THREE.Vector3(...a), d = new THREE.Vector3(...c).sub(A), l = d.length(); const g = new THREE.CylinderGeometry(r, r * 1.15, l, 6).toNonIndexed(); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); return g.translate((A.x + c[0]) / 2, (A.y + c[1]) / 2, (A.z + c[2]) / 2); };
+    for (const gs of parts.values()) for (const g of gs) { g.rotateZ(-LEAN); g.translate(0, 0.006, 0); }
+    { const dark = [...parts].filter(([m]) => !m.map && !/paint|body/i.test(m.name || '') && m.color && Math.max(m.color.r, m.color.g, m.color.b) <= 0.25).sort((a, b) => b[1].length - a[1].length)[0]; if (dark) dark[1].push(leg([0.13, 0.235, -0.02], [0.262, 0.008, -0.1], 0.0095), new THREE.BoxGeometry(0.055, 0.008, 0.04).toNonIndexed().translate(0.268, 0.005, -0.1)); }
     this.scooterParts = [...parts].map(([mat, gs]) => {
       const m = mat.clone();
       // paint: tinted per instance (white-ish base so the instance colour shows)

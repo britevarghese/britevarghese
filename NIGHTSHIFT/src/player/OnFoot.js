@@ -14,6 +14,7 @@ import { nameMesh } from '../vehicles/Names.js';
 import { VehicleInteraction, interactionProfile } from '../vehicles/Interaction.js';
 import { Footing, STEP } from './Footing.js';
 import { overGround } from '../camera/CameraController.js';
+import { Ousted } from '../traffic/Ousted.js';
 
 // turn an angle toward a target by at most k (radians, shortest way)
 const turn = (a, b, k) => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + clamp(d, -k, k); };
@@ -56,6 +57,7 @@ export class OnFoot {
     game.scene.add(this.body.group);
     this.camYaw = 0; this.camPitch = 0.18; this.camDist = 4.2;
     this.phase = 0; this.vy = 0;
+    this.outs = []; this.taking = null;   // (drivers on their way out of the cars you take; the one being taken)
     this.footing = new Footing(this); this.air = false; this.airT = 0; this.peak = 0; this.jumped = false;   // (off the ground: how long, from how high)
     this.off = 0; this.lastD = 0;   // (how far the body's still behind the step its feet have taken)
     this.camPos = new THREE.Vector3();
@@ -267,6 +269,7 @@ export class OnFoot {
       if (!v) return false;
       this._park(g.player);
     }
+    if (this.taking && !this.taking.shown && (instant || !this.human || !this.inter.canUse(v))) this._swap(this.taking);
     if (instant && this.human && this.inter.canUse(v)) {
       // straight into the seat (respawn / release from custody): no walk-up
       this.inter._cancel?.(); this.seq = null;
@@ -274,7 +277,7 @@ export class OnFoot {
       return true;
     }
     if (this.human && this.inter.canUse(v)) {
-      if (v !== this.game.player && !this.parked.includes(v)) this.parked.push(v); // keep it simulated and drawn meanwhile
+      if (v !== this.game.player && !this.parked.includes(v) && this.taking?.v !== v) this.parked.push(v); // keep it simulated and drawn meanwhile (somebody's own in the street: once it stands there, _swap)
       v.keep = true;
       this.inter.startEnter(v);
       return true;
@@ -464,8 +467,33 @@ export class OnFoot {
   // The car in the street one stands beside, made ready as one's own - its close-up model, its paint, its shaders - while
   // one is still walking up to it: made at the press of F it was a stall just when the hand should go to the door
   _prepare(c, dt) {
-    const P = this.prep; if (P?.c === c) { if (!P.v && c && (P.t += (this.state.speed || 0) < 3.4 ? dt : 0) > 0.3 && !this.inter.busy)   /* (slowing down by it, not running past: it's a moment's work) */ { P.v = this._make(c); if (P.v) this.game.warm?.(P.v.renderer.group); } return; }
+    const P = this.prep; if (P?.c === c) { if (!P.v && c && (P.t += (this.state.speed || 0) < 3.4 ? dt : 0) > 0.3 && !this.inter.busy)   /* (slowing down by it, not running past: it's a moment's work) */ P.v = this._make(c); else if (P.v && !this.inter.busy) this._ready(P); return; }
     if (P?.v) P.v.dispose(); this.prep = c ? { c, t: 0, v: null } : null;
+  }
+  // where one sits in it, its cabin, its shaders: a piece a picture, done before the hand is on the door. (All of it at the press of F and as one sat down, the picture stood still for a third of a second and more)
+  _ready(J) {
+    if (J.ready || J.warm) return; const R = J.v.renderer; if (!J.seat) { J.seat = true; interactionProfile(J.v); return; } if (!J.room) { J.room = R.cabinStep?.() ?? true; return; }
+    J.warm = true; const on = () => { J.ready = true; }; Promise.resolve(this.game.warm?.(R.group)).then(on, on);
+  }
+  // somebody's car being taken: theirs stands there, its driver in it, till yours can be drawn in its place
+  _taking(dt) {
+    for (let i = this.outs.length - 1; i >= 0; i--) if (!this.outs[i].update(dt)) this.outs.splice(i, 1);
+    const J = this.taking; if (!J) return; J.t += dt; const st = this.inter.st; this._ready(J);
+    if (!J.shown) { const s = J.v.state, c = J.c; if (Math.hypot(s.x - c.x, s.z - c.z) > 0.02 || Math.abs(s.yaw - c.yaw) > 0.01) this._stand(J.v, c); }   /* (yours is where theirs is, to the centimetre, till it takes its place) */
+    if (!J.shown) { if (!(st?.mode === 'enter' && st.v === J.v)) { this.taking = null; J.c.taken = null; const i = this.parked.indexOf(J.v); if (i >= 0) this.parked.splice(i, 1); J.v.dispose(); return; }   /* (walked off again: it's theirs still) */ if (J.ready || J.t > 1.8) this._swap(J); }
+    else if (J.ready) this.taking = null;
+  }
+  // (its drawn body too, at once: the way round it is worked out from that, and it was still where it had been made. One walked straight through the car)
+  _stand(v, c) { const g = this.game; v.place(c.x, c.z, c.yaw); v.sync?.(0, g.camera.position, g.env.state); v.renderer.group.updateMatrixWorld(true); }
+  _swap(J) {
+    const g = this.game, { c, v } = J, def = TRAFFIC_VEHICLES[c.type]; J.shown = true; c.taken = null; if (!this.parked.includes(v) && g.player !== v) this.parked.push(v); g.scene.add(v.renderer.group); v.sync?.(0, g.camera.position, g.env.state);
+    const o = Ousted.from(g, c, v); if (o) this.outs.push(o); g.traffic.remove(c);
+    // (whoever was at the wheel, and nobody else; who isn't seen getting out is beside it)
+    if (!o) { let two = []; g.peds?.spawnFleeing?.(c.x + Math.cos(c.yaw) * 1.6, c.z - Math.sin(c.yaw) * 1.6, this.state.x, this.state.z, g.humans ? c.spec?.bike ? (two = g.trafficRenderer?.riderOf(c, true) || [])[0] : g.trafficDrivers?.leave(c) : null); if (two[1]) g.peds?.spawnFleeing?.(c.x - Math.cos(c.yaw) * 1.5, c.z + Math.sin(c.yaw) * 1.5, this.state.x, this.state.z, two[1]); }
+    g.audio?.playEvent('collision', { intensity: 0.15, type: 'light', position: { x: c.x, y: 0.5, z: c.z } });
+    g.police?.reportInfraction('carjack', 1, 35); // only if a cop is watching
+    g.ui.toast(`Stole a ${def.name}`, '', 2);
+    bus.emit('player:carjack', { type: c.type });
   }
   _make(c, opts = {}) {
     const g = this.game, def = TRAFFIC_VEHICLES[c.type];
@@ -489,17 +517,9 @@ export class OnFoot {
   }
   _jack(c) {
     const g = this.game, def = TRAFFIC_VEHICLES[c.type], crushed = g.trafficRenderer?.crushed?.take(c), v = crushed || (this.prep?.c === c && this.prep.v) || this._make(c); if (!v) return null; const dmg = crushed?.state.damage || 0;
-    if (this.prep) { if (this.prep.v && this.prep.v !== v) this.prep.v.dispose(); this.prep = null; }
-    g.scene.add(v.renderer.group);
-    v.place(c.x, c.z, c.yaw); if (dmg) v.state.damage = dmg;
-    v.stolen = true;
-    g.traffic.remove(c);
-    // (whoever was at the wheel, and nobody else)
-    let two = []; g.peds?.spawnFleeing?.(c.x + Math.cos(c.yaw) * 1.6, c.z - Math.sin(c.yaw) * 1.6, this.state.x, this.state.z, g.humans ? c.spec?.bike ? (two = g.trafficRenderer?.riderOf(c, true) || [])[0] : g.trafficDrivers?.leave(c) : null); if (two[1]) g.peds?.spawnFleeing?.(c.x - Math.cos(c.yaw) * 1.5, c.z + Math.sin(c.yaw) * 1.5, this.state.x, this.state.z, two[1]);
-    g.audio?.playEvent('collision', { intensity: 0.15, type: 'light', position: { x: c.x, y: 0.5, z: c.z } });
-    g.police?.reportInfraction('carjack', 1, 35); // only if a cop is watching
-    g.ui.toast(`Stole a ${def.name}`, '', 2);
-    bus.emit('player:carjack', { type: c.type });
+    const P = this.prep; if (P) { if (P.v && P.v !== v) P.v.dispose(); this.prep = null; }
+    this._stand(v, c); if (dmg) v.state.damage = dmg;
+    v.stolen = true; const J = (this.taking = { ...(P?.v === v ? P : {}), c, v, t: 0, shown: false }); c.taken = v; if (crushed) { J.ready = true; this._swap(J); }
     return v;
   }
 
@@ -947,6 +967,7 @@ export class OnFoot {
 
   // parked cars: physics (handbrake), visuals; ones far away go back to the garage
   updateParked(dt, camPos, env) {
+    this._taking(dt);
     const g = this.game, f = g.focusState;
     for (let i = this.parked.length - 1; i >= 0; i--) {
       const v = this.parked[i];

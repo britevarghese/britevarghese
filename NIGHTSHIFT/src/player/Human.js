@@ -191,6 +191,7 @@ const CURL = { Index: [0.2, 0.3, 0.18], Middle: [0.28, 0.38, 0.24], Ring: [0.36,
 // what a hand does round a thing: each finger's three joints, and the thumb's
 const _hm0 = new THREE.Matrix4(), _hv0 = new THREE.Vector3(), _hv1 = new THREE.Vector3(), _hv2 = new THREE.Vector3(), _hq0 = new THREE.Quaternion(), _hq1 = new THREE.Quaternion(), _hq2 = new THREE.Quaternion();
 // (rim: round a steering wheel or a handlebar, 3 cm thick: a fist's fingers went through it, and their tips stood out of it like beads)
+const _pf0 = new THREE.Vector3(), _pf1 = new THREE.Vector3(), _pf2 = new THREE.Vector3(), _pm = new THREE.Matrix4(), _pq1 = new THREE.Quaternion();
 const GRIPS = { rim: [[0.67, 1.22, 0.61], [0.12, 0.22, 0.2]], fist: [[1.15, 1.45, 0.9], [0.3, 0.5, 0.6]], glass: [[0.62, 0.85, 0.5], [0.25, 0.35, 0.3]], phone: [[0.38, 0.7, 0.5], [0.1, 0.25, 0.3]], gun: [[1.1, 1.45, 0.8], [0.25, 0.3, 0.35], [0.5, 0.75, 0.45]] };   // (four fingers, the thumb; the forefinger if it does something else: along a trigger guard)
 function openHand(b, q, k, fix) {
   const [, f, i] = FINGER.exec(b), rest = fix?.rest?.[b], open = rest ? new THREE.Quaternion().fromArray(rest) : new THREE.Quaternion(), bent = new THREE.Quaternion(), a = CURL[f][i - 1];
@@ -207,7 +208,7 @@ const AT_EASE = {
   idle: { Arm: { out: [9, 10], fwd: [-3, -6] }, ForeArm: { out: [3, 3], fwd: [9, 13] }, Hand: { out: [0, 1], fwd: [13, 17] }, back: 0.85, step: 0.2, toes: 11 },
   talk: { Arm: { out: [13, 14] }, ForeArm: {}, Hand: {}, back: 0.75, step: 0.2, toes: 11 },
   walk: { Arm: { out: [9, 9] }, ForeArm: { out: [3, 3] }, back: 0.6, chin: -0.09 },
-  jumpLoop: { Arm: { out: [22, 24], fwd: [6, 2] }, ForeArm: { out: [12, 12], fwd: [38, 34] }, Hand: { out: [8, 8], fwd: [44, 40] }, back: 0.8, chin: -0.06 }, jog: { chin: -0.1 }, sprint: { chin: -0.12 },
+  jumpLoop: { Arm: { out: [22, 24], fwd: [6, 2] }, ForeArm: { out: [12, 12], fwd: [38, 34] }, Hand: { out: [8, 8], fwd: [44, 40] }, back: 0.8, chin: -0.06 }, jog: { chin: -0.1, run: { arm: [11, 0.22], fore: [-7, 0.45] } }, sprint: { chin: -0.12, run: { arm: [13, 0.25], fore: [-5, 0.45] } },
 };
 // (each bone gets one turn in the world for the whole clip, or its parent's; returns how much higher the hips must be for the feet
 // to stay on the ground)
@@ -243,7 +244,13 @@ function atEase(hips, turns, n, E) {
   for (const b of L) T[b.n] ||= b.up ? T[b.up.n] : new THREE.Quaternion();
   const was = E.step === undefined ? 0 : low(null), now = E.step === undefined ? 0 : low(T), out = {};
   for (const k in turns) if (at[k]) out[k] = new Float32Array(n * 4);
-  for (let i = 0; i < n; i++) { pose(i, T); for (const k in out) { const b = at[k]; _ca.copy(b.up ? b.up.q : base).invert().multiply(b.q).normalize().toArray(out[k], i * 4); } }
+  // (running, the elbows stood out from the body like wings, up to 46 degrees, and swung in and out: like a frog. They go fore and aft by the ribs now, the hands a little in towards the middle;
+  // run: [how far out on the whole, in degrees, how much of the swinging in and out is left], picture by picture, as a turn of its own on top of the clip's)
+  const lat = (S, k, sg) => { let m = 0; for (let i = 0; i < n; i++) { pose(i, null); m += Math.asin(Math.max(-1, Math.min(1, sg * _hv0.subVectors(at[S + NEXT[k]].p, at[S + k].p).normalize().x))) / n; } return m; }, LAT = E.run ? { Left: [lat('Left', 'Arm', 1), lat('Left', 'ForeArm', 1)], Right: [lat('Right', 'Arm', -1), lat('Right', 'ForeArm', -1)] } : null;
+  const close = () => { for (const [S, sg] of [['Left', 1], ['Right', -1]]) for (const [j, k] of ['Arm', 'ForeArm'].entries()) {
+    const a = at[S + k], b = at[S + NEXT[k]], R = j ? E.run.fore : E.run.arm; if (!a || !b) continue; const d = _hv0.subVectors(b.p, a.p).normalize(), now = Math.asin(Math.max(-1, Math.min(1, sg * d.x))), want = R[0] * D + (now - LAT[S][j]) * R[1], h = Math.hypot(d.y, d.z) || 1, c = Math.cos(want) / h;
+    const q = new THREE.Quaternion().setFromUnitVectors(d, _hv1.set(sg * Math.sin(want), d.y * c, d.z * c).normalize()); (function on(o) { o.q.premultiply(q); if (o !== a) o.p.sub(a.p).applyQuaternion(q).add(a.p); for (const e of L) if (e.up === o) on(e); })(a); } };
+  for (let i = 0; i < n; i++) { pose(i, T); if (LAT) close(); for (const k in out) { const b = at[k]; _ca.copy(b.up ? b.up.q : base).invert().multiply(b.q).normalize().toArray(out[k], i * 4); } }
   Object.assign(turns, out); return was - now;
 }
 
@@ -589,7 +596,7 @@ export class Human {
       case 'handsup': this._hand('Right', -0.34, 1.74, 0.14, S, k, 1); this._hand('Left', 0.34, 1.74, 0.14, S, k, 1); break;
       case 'shock': this._hand('Right', -0.13, 1.66, 0.09, S, k, 1); this._hand('Left', 0.13, 1.66, 0.09, S, k, 1); break;
       case 'annoyed': this._hand('Right', -0.42, 1.24 + Math.abs(Math.sin(t * 5)) * 0.2, 0.38, S, k, 0); break;
-      case 'call': this._hand('Right', -0.13, 1.58, 0.07, S, k, 1); this._prop('phone', k, true); break;
+      case 'call': this._hand('Right', -0.135, 1.475, 0.085, S, k, 1); this._prop('phone', k, true); break;
       case 'phone': this._hand('Right', -0.05, 1.22, 0.3, S, k, 0.5); this._prop('phone', k); break;
       // (the book in the left hand before the chest, the pen going along its lines)
       case 'write': { const u = (G.a * 0.55) % 1, n = Math.floor(G.a * 0.55) % 5, wx = 0.035 - u * 0.07 + Math.sin(G.a * 17) * 0.004, wz = 0.03 - n * 0.015; this._hand('Left', 0.05, 1.13, 0.3, S, k, 1); this._hand('Right', wx - 0.045, 1.19 + Math.abs(Math.sin(G.a * 17)) * 0.004, 0.3 + wz, S, k, 0.4); this._book(k, wx, wz, S); break; }
@@ -693,6 +700,12 @@ export class Human {
   _prop(kind, k, ear = false) {
     if (this.prop?.userData.kind !== kind) { if (this.prop) this.group.remove(this.prop); this.prop = PROPS[kind](); this.prop.userData.kind = kind; this.group.add(this.prop); this.prop.traverse((o) => o.layers.mask = this.group.children[0].layers.mask); }
     const P = this.prop, W = this.B.RightHand, M = this.B.RightHandMiddle1; this.grip('Right', k, kind === 'tea' ? 'glass' : 'phone'); P.visible = k > 0.4; if (!P.visible) return;
+    // (a phone lies in the hand: the palm to the face, the fingers up behind it and round its edge, the thumb along the other. It hung in the air before the knuckles, whichever way the hand was turned)
+    if (kind === 'phone' && M && this.handFrame) {
+      const E = this.group.matrixWorld.elements, dir = (o, x, y, z) => o.set(E[0] * x + E[4] * y + E[8] * z, E[1] * x + E[5] * y + E[9] * z, E[2] * x + E[6] * y + E[10] * z).normalize(), n = ear ? dir(_pf0, 0.97, -0.05, 0.22) : dir(_pf0, 0.06, 0.74, -0.67), f = ear ? dir(_pf1, 0.05, 0.93, -0.36) : dir(_pf1, 0.42, 0.55, 0.72);
+      this.handTo('Right', f, n, k); this.grip('Right', k, 'phone'); const F = this.handFrame('Right', (this._pfr ||= {}));
+      if (F) { const y = ear ? dir(_pf1, 0, 0.86, -0.5) : dir(_pf1, 0.1, 0.67, 0.74); y.addScaledVector(F.palm, -y.dot(F.palm)).normalize(); const z = _pf0.copy(F.palm).negate(), x = _pf2.crossVectors(y, z); P.quaternion.setFromRotationMatrix(_pm.makeBasis(x, y, z)).premultiply(this.group.getWorldQuaternion(_pq1).invert()); P.position.copy(F.at).addScaledVector(F.fwd, F.len * 1.12).addScaledVector(F.palm, 0.026).addScaledVector(y, 0.012); this.group.worldToLocal(P.position); P.updateMatrixWorld(true); return; }
+    }
     wpos(W, _v0); if (M) _v0.lerp(wpos(M, _v1), 0.8);
     this.group.worldToLocal(_v0);
     P.position.copy(_v0); P.rotation.set(0, 0, 0);

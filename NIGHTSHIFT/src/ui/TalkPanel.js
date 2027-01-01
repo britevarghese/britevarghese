@@ -38,7 +38,7 @@ export class TalkPanel {
     if (!ped) { this.bar = h('i', 'talkp-trust'); this.bar.title = 'How far they trust you'; this.bar.append(h('i')); this.head.append(this.bar); } else this.bar = null;
     this.log.replaceChildren(); this.chips.replaceChildren(); this.mic.classList.toggle('hidden', !this.voice.hears);
     this.el.classList.toggle('call', call || !!ped); this.el.classList.remove('hidden', 'all'); document.documentElement.classList.add('talking');
-    document.exitPointerLock?.();
+    if (!call) this.game.input.release();   /* (on the phone one goes on driving: the answers are on 1, 2 and 3) */
     const f = T.first(); if (ped) f.suggest = this.game.loot?.chips(ped, f.suggest) || f.suggest; this._heard(f);
     if (!call && !document.documentElement.classList.contains('touch')) setTimeout(() => { if (this.open_ === T) this.inp.focus({ preventScroll: true }); }, 60);
     return T;
@@ -82,7 +82,7 @@ export class TalkPanel {
   close() {
     const T = this.open_; if (!T) return; this.open_ = null; this.voice.hush(); this.voice.stop(); this.mic.classList.remove('on'); this.inp.value = ''; this.inp.blur();
     this.el.classList.add('hidden'); this.el.classList.remove('over'); document.documentElement.classList.remove('talking'); this.endT = 0; this.speech = null;
-    if (!T.ped) this.game.save.save(); const on = this.on; this.on = {}; on.close?.(T); if (this.wants) { const o = this.wants; this.wants = null; this.game.loot.bring(o); }
+    this.game.input.recapture(); if (!T.ped) this.game.save.save(); const on = this.on; this.on = {}; on.close?.(T); if (this.wants) { const o = this.wants; this.wants = null; this.game.loot.bring(o); }
   }
   update(dt) {
     if (!this.open_) return;
@@ -94,7 +94,7 @@ export class TalkPanel {
   // yours to decide: [{ id, ml, en }] -> done(id). Nothing goes on till you have
   choose(ask, options, done) {
     const u = this.game.ui, box = h('div', 'talkp-choice'), a = shown(ask.en, ask.ml, this.lang), t = h('div', 'talkp-ask', a.main); if (a.small) t.append(h('small', '', a.small)); box.append(t);
-    const bs = options.map((o) => { const v = shown(o.en, o.ml, this.lang), b = h('button', 'talkp-chip big'); b.type = 'button'; b.append(h('span', '', v.main)); if (v.small) b.append(h('small', '', v.small)); b.onclick = () => { box.remove(); u.focusList = []; u.onBack = null; done(o.id); }; box.append(b); return b; });
-    (document.getElementById('app') || document.body).append(box); document.exitPointerLock?.(); u._menuNav(bs, null); this.choice = box; return box;
+    const bs = options.map((o) => { const v = shown(o.en, o.ml, this.lang), b = h('button', 'talkp-chip big'); b.type = 'button'; b.append(h('span', '', v.main)); if (v.small) b.append(h('small', '', v.small)); b.onclick = () => { box.remove(); u.focusList = []; u.onBack = null; this.game.input.recapture(); done(o.id); }; box.append(b); return b; });
+    (document.getElementById('app') || document.body).append(box); this.game.input.release(); u._menuNav(bs, null); this.choice = box; return box;
   }
 }

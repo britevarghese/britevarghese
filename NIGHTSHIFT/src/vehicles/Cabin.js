@@ -76,7 +76,9 @@ function radioFace(L) {
 }
 
 /** vr: the VehicleRenderer; G: its steering geometry { eye, hub, axis, up0, right0, R }; redline: rpm. -> { group, update(state, more), dispose() } */
-export function buildCabin(vr, G, { redline = 7000 } = {}) {
+export function buildCabin(vr, G, o) { const it = cabinSteps(vr, G, o); let r; while (!(r = it.next()).done); return r.value; }
+// (a piece at a time, for whoever can wait a few pictures: whole it took 50 to 140 ms just as one sat down)
+export function* cabinSteps(vr, G, { redline = 7000 } = {}) {
   const id = vr.carId, F = FITS[id], L = { ...LOOK.base, ...LOOK[id] }, { soft, shine } = materials(), eye = G.eye, hub = G.hub, R = G.R, d = Math.sign(hub.x) || -1, S = { soft: [], shine: [] }, col = new THREE.Color(), tm = new THREE.Matrix4(), v3 = (x, y, z) => new THREE.Vector3(x, y, z);
   const cowl = (x) => ({ y: along(F.cowl, Math.abs(x), 1), z: along(F.cowl, Math.abs(x), 2) }), head = (x) => ({ y: along(F.head, Math.abs(x), 1), z: along(F.head, Math.abs(x), 2) }), wide = (y) => along(F.sides, y, 1) - 0.055, roofY = (x, z) => { const R0 = F.roof, a = Math.abs(x), at = (r) => (a < 0.3 ? lerp(r[1], r[2], a / 0.3) : lerp(r[2], r[3], Math.min(1, (a - 0.3) / 0.25))); if (z <= R0[0][0]) return at(R0[0]); for (let i = 1; i < R0.length; i++) if (z <= R0[i][0]) return lerp(at(R0[i - 1]), at(R0[i]), (z - R0[i - 1][0]) / (R0[i][0] - R0[i - 1][0])); return at(R0[R0.length - 1]); };
   const floor = Math.max(F.floor + 0.05, eye.y - 1.2), sill = clamp(cowl(0.6).y - 0.02, eye.y - 0.42, eye.y - 0.15), dashY = clamp(Math.min(cowl(0).y, cowl(0.45).y) - 0.02, eye.y - 0.34, eye.y - 0.125), front = Math.min(hub.z + 0.2, cowl(0.45).z - 0.13), seatY = Math.max(floor + 0.13, eye.y - 0.77), HW = F.hw || 0.6;
@@ -93,6 +95,7 @@ export function buildCabin(vr, G, { redline = 7000 } = {}) {
   const grid = (nu, nv, f) => { const P = [], I = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) P.push(...f(i / nu, j / nv)); for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + 1, c = a + nu + 1, e = c + 1; I.push(a, c, b, b, c, e); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g; };
   const box = (x, y, z, w, h, l, color, r = 0.012, kind = 'soft', rx = 0, ry = 0, rz = 0) => put(at(softBox(w, h, l, r), x, y, z, rx, ry, rz), color, kind);
 
+  yield;
   // ---- the dashboard: one skin from door to door, from the windscreen back to the driver, over the edge and down to the knees; further out where the passenger sits
   const W = Math.max(0.55, wide(dashY - 0.06)), drv = (x) => sm(0.36, 0.2, Math.abs(x - hub.x)), pas = (x) => sm(0.1, 0.3, -d * x);
   const prof = (x) => { const c = cowl(x), zf = front + pas(x) * 0.055, y0 = Math.min(c.y - 0.012, dashY + 0.012), y = dashY + drv(x) * 0.008, under = drv(x) * 0.03; return [[c.z + 0.015, y0], [lerp(c.z, zf, 0.4), y0 + 0.004], [zf + 0.1, y], [zf + 0.035, y - 0.004], [zf + 0.006, y - 0.018], [zf - 0.004, y - 0.045], [zf + 0.012, y - 0.075], [zf + 0.03, y - 0.13], [zf + 0.034, y - 0.185], [zf + 0.008, y - 0.205], [zf - 0.004 + under, y - 0.232], [zf + 0.03 + under, y - 0.275], [zf + 0.1, y - 0.36], [c.z - 0.06, y - 0.42]]; };
@@ -106,6 +109,7 @@ export function buildCabin(vr, G, { redline = 7000 } = {}) {
   const vent = (x, y, z, w, h, tilt = -0.12) => { box(x, y, z, w + 0.016, h + 0.016, 0.02, L.trim, 0.006, 'shine', tilt); box(x, y, z - 0.004, w, h, 0.018, '#050506', 0.003, 'soft', tilt); for (let i = 0; i < 4; i++) box(x, y + (i - 1.5) * h / 4, z - 0.012, w - 0.004, 0.004, 0.014, L.dash, 0.0015, 'soft', tilt + 0.5); box(x + w * 0.1, y, z - 0.019, 0.008, h * 0.7, 0.006, L.trim, 0.002, 'shine', tilt); };
   for (const s of [d, -d]) { const x = s * (W - 0.085), p = prof(x); vent(x, p[5][1] - 0.035, p[6][0] - 0.004, 0.1, 0.055); }
 
+  yield;
   // ---- the middle: vents, the radio with its display, the heater's knobs, down to the console
   const p0 = prof(0), sy = p0[4][1] - 0.012, sz = p0[5][0] - 0.022, conY = Math.min(seatY + 0.1, sy - 0.3), lean = 0.3, len = (sy - conY) / Math.cos(lean), dir = (t, out = 0) => [sy - t * Math.cos(lean) + out * Math.sin(lean) * 0, sz - t * Math.sin(lean) * 0.55 - out]; const tiltM = Math.atan(Math.tan(lean) * 0.55);
   put(grid(8, 10, (u, w) => { const x = lerp(-0.15, 0.15, u), [y, z] = dir(w * len), e = Math.pow(Math.abs(u * 2 - 1), 6); return [x, y, z + e * 0.09]; }), L.dash);
@@ -118,6 +122,7 @@ export function buildCabin(vr, G, { redline = 7000 } = {}) {
   const gz = clamp(hub.z - 0.06, conB + 0.34, conZ - 0.1); put(at(new THREE.CylinderGeometry(0.016, 0.056, 0.085, 18, 4, true), 0, conY + 0.045, gz, -0.1), '#121214'); put(at(new THREE.TorusGeometry(0.056, 0.005, 6, 28).rotateX(Math.PI / 2), 0, conY + 0.005, gz), L.trim, 'shine'); put(at(new THREE.CylinderGeometry(0.0065, 0.0065, 0.09, 10), 0, conY + 0.115, gz - 0.007, -0.1), '#c9ccd1', 'shine'); put(at(new THREE.SphereGeometry(0.0245, 20, 14).scale(1, 1.12, 1), 0, conY + 0.172, gz - 0.013), '#0e0e10');
   { const hz = conB + 0.3; put(at(new THREE.CylinderGeometry(0.0125, 0.0145, 0.19, 12).rotateX(Math.PI / 2), -d * 0.055, conY + 0.045, hz + 0.02, -0.2), '#151517'); put(at(new THREE.CylinderGeometry(0.0085, 0.0085, 0.02, 10).rotateX(Math.PI / 2), -d * 0.055, conY + 0.067, hz + 0.122, -0.2), '#c9ccd1', 'shine'); put(at(new THREE.TorusGeometry(0.037, 0.004, 6, 24).rotateX(Math.PI / 2), d * 0.045, conY + 0.004, hz + 0.05), L.trim, 'shine'); put(at(new THREE.CircleGeometry(0.036, 20).rotateX(-Math.PI / 2), d * 0.045, conY + 0.003, hz + 0.05), '#060607'); }
 
+  yield;
   // ---- before the driver: the hood over the dials, their glass, the needles
   const cx = hub.x, cz = front - 0.035, cy = Math.max(hub.y + R * 0.36, dashY - 0.055), w2 = 0.172, top = Math.min(0.098, Math.max(0.062, eye.y - 0.075 - cy));
   put(grid(28, 4, (u, w) => { const a = lerp(-0.12, Math.PI + 0.12, u), z = lerp(cz + 0.2, cz - 0.07, w), k = 1; return [cx + Math.cos(a) * (w2 + 0.02) * k, cy - 0.01 + Math.pow(Math.max(0, Math.sin(a)), 0.62) * (top + 0.012), z - Math.max(0, Math.sin(a)) * 0.03 * w]; }), L.dash);
@@ -129,10 +134,12 @@ export function buildCabin(vr, G, { redline = 7000 } = {}) {
   const lamp = (x, y, c, w = 9, shape = null) => { const m = new THREE.Mesh(shape || new THREE.CircleGeometry(w / FACE.w * fw, 12), new THREE.MeshBasicMaterial({ color: c })); const [a, b] = px(x, y); m.position.set(a, b, 0.002); m.visible = false; dial.add(m); return m; }, arrow = (s) => { const g = new THREE.BufferGeometry(), k = 11 / FACE.w * fw; g.setAttribute('position', new THREE.Float32BufferAttribute([s * k, 0, 0, -s * k * 0.6, k, 0, -s * k * 0.6, -k, 0], 3)); if (s < 0) g.setIndex([0, 1, 2]); else g.setIndex([0, 2, 1]); return g; };
   const lamps = { left: lamp(352, 34, 0x35e06a, 9, arrow(-1)), right: lamp(416, 34, 0x35e06a, 9, arrow(1)), high: lamp(384, 34, 0x3f7dff, 7), brake: lamp(384, 236, 0xff3326, 7) };
 
+  yield;
   // ---- the wheel's column, the stalks, the pedals
   { const a = G.axis, c = hub.clone().addScaledVector(a, -0.13), q = new THREE.Quaternion().setFromUnitVectors(v3(0, 0, 1), a.clone()), g = softBox(0.088, 0.1, 0.2, 0.03); g.applyMatrix4(new THREE.Matrix4().compose(c, q, v3(1, 1, 1))); put(g, L.dash); for (const s of [1, -1]) { const st = hub.clone().addScaledVector(a, -0.075).addScaledVector(G.right0, s * 0.1); put(at(new THREE.CylinderGeometry(0.0055, 0.007, 0.13, 10).rotateZ(Math.PI / 2), st.x, st.y + 0.006, st.z, 0, 0, s * d * -0.14), '#141416'); } }
   { const pz = cowl(hub.x).z - 0.27; for (const [k, w, h] of [[-0.11, 0.055, 0.055], [0, 0.06, 0.055], [0.105, 0.045, 0.12]]) { box(hub.x - k, floor + 0.13, pz, w, h, 0.012, '#1a1a1c', 0.004, 'soft', 0.55); box(hub.x - k, floor + 0.21, pz + 0.05, 0.012, 0.17, 0.012, '#4a4d52', 0.003, 'shine', 0.5); } }
 
+  yield;
   // ---- the doors: a panel from the sill of the window to the floor, an armrest to pull it to by, handle, window winder or switches, speaker, pocket
   const zd0 = cowl(0.6).z - 0.1, zd1 = eye.z - 0.62;
   for (const s of [1, -1]) {
@@ -148,15 +155,18 @@ export function buildCabin(vr, G, { redline = 7000 } = {}) {
     if (s === d) box(s * (wide(eye.y - 0.1) - 0.03), eye.y - 0.12, eye.z - 0.3, 0.012, 0.05, 0.045, '#1a1a1c', 0.004);
   }
 
+  yield;
   // ---- floor, the slope before the feet, the back seat and what closes the back
   { const X = Math.max(wide(floor + 0.12), wide(floor + 0.3)) + 0.03; put(grid(2, 6, (u, w) => [lerp(-X, X, u), floor, lerp(cowl(0).z - 0.3, eye.z - 1.35, w)]), L.carpet, 'soft', 1.9); put(grid(6, 3, (u, w) => [lerp(-X, X, u), lerp(floor, dashY - 0.4, w), lerp(cowl(0).z - 0.32, cowl(0).z - 0.05, w)]), L.carpet, 'soft', 1.6); for (const s of [1, -1]) box(s * Math.abs(hub.x), floor + 0.006, eye.z + 0.42, 0.42, 0.012, 0.5, '#101012', 0.004); if (!F.twoSeats) { box(0, seatY - 0.02, eye.z - 0.95, wide(seatY) * 2 - 0.06, 0.16, 0.44, L.seat, 0.05); box(0, seatY + 0.28, eye.z - 1.2, wide(seatY + 0.2) * 2 - 0.08, 0.56, 0.14, L.seat, 0.05, 'soft', 0.28); } else put(grid(4, 4, (u, w) => [lerp(-HW - 0.12, HW + 0.12, u), lerp(floor, sill + 0.06, w), eye.z - 0.62 - w * 0.12]), L.low); }
   // the front seats: cushion, back, the sides that hold one, headrest
   for (const s of [d, -d]) { const x = s * Math.abs(hub.x), a = 0.26, bz = eye.z - 0.24; box(x, seatY, eye.z + 0.12, 0.42, 0.13, 0.5, L.seat2, 0.05, 'soft', -0.06); for (const k of [1, -1]) { box(x + k * 0.215, seatY + 0.022, eye.z + 0.12, 0.085, 0.15, 0.5, L.seat, 0.04, 'soft', -0.06); box(x + k * 0.205, seatY + 0.34, bz + 0.03, 0.09, 0.5, 0.16, L.seat, 0.045, 'soft', a); } const sh = s === d && !vr._cabinBack; void sh; box(x, seatY + 0.33, bz - 0.01, 0.36, 0.6, 0.12, L.seat2, 0.05, 'soft', a); box(x, Math.min(seatY + 0.735, roofY(0.36, bz - 0.12) - 0.13), bz - 0.13, 0.25, 0.16, 0.085, L.seat, 0.035, 'soft', a * 0.6); if (L.stitch) for (const k of [1, -1]) box(x + k * 0.165, seatY + 0.066, eye.z + 0.12, 0.003, 0.004, 0.44, L.stitch, 0.001, 'soft', -0.06); }
 
+  yield;
   // ---- overhead: the lining, visors, the lamp
   if (!F.open) { const front2 = Array.from({ length: 25 }, (_, i) => edge(lerp(-HW, HW, i / 24))), fe = (x) => { const f = clamp((x + HW) / (2 * HW), 0, 1) * 24, i = Math.min(23, Math.floor(f)); return { y: lerp(front2[i].y, front2[i + 1].y, f - i), z: lerp(front2[i].z, front2[i + 1].z, f - i) }; };
     put(grid(24, 14, (u, w) => { const x = lerp(-HW, HW, u), h = fe(x), z = lerp(h.z, Math.min(rear, eye.z - 0.3), w); return [x, w < 0.04 ? h.y : lineY(x, z), z]; }), L.lining, 'soft', 1, true); for (const s of [1, -1]) { const h = fe(s * 0.42), z = h.z - 0.085; box(s * 0.33, Math.min(lineY(0.33, z), h.y + 0.03) - 0.016, z, 0.34, 0.016, 0.13, L.lining, 0.007, 'soft', -0.12); } box(0, roofY(0, eye.z + 0.06) - 0.052, eye.z + 0.06, 0.11, 0.018, 0.07, '#d9d6cc', 0.007); put(grid(24, 1, (u, w) => { const x = lerp(-HW + 0.09, HW - 0.09, u), h = fe(x); return [x, h.y - lerp(0.028, -0.006, w), h.z + lerp(-0.002, 0.008, w)]; }), '#070708', 'soft', 0.6); }
 
+  yield;
   // ---- together
   const group = new THREE.Group(); group.name = 'cabin'; for (const k of ['soft', 'shine']) { const m = new THREE.Mesh(mergeGeometries(S[k], false), k === 'soft' ? soft : shine); m.name = `cabin_${k}`; m.receiveShadow = true; m.frustumCulled = false; group.add(m); for (const g of S[k]) g.dispose(); }
   const rm = new THREE.MeshStandardMaterial({ name: 'cabinRadio', map: radio.t, emissiveMap: radio.t, emissive: 0xffffff, emissiveIntensity: 0.6, roughness: 0.4 }), rf = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.052), rm); rf.position.set(0, ry + 0.008, rz - 0.0075); rf.rotation.set(tiltM, Math.PI, 0); group.add(dial, rf); group.traverse((o) => { o.castShadow = false; o.frustumCulled = false; });

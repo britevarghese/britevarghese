@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TRAFFIC_MODELS } from '../vehicles/VehicleCatalog.js';
 import { BodyIK, barGrip, rimGrip } from '../vehicles/Interaction.js';
 
-const _m = new THREE.Matrix4(), _inv = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _one = new THREE.Vector3(1, 1, 1);
+const _m = new THREE.Matrix4(), _inv = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _one = new THREE.Vector3(1, 1, 1), _sc = new THREE.Vector3();
 const _seat = new THREE.Vector3(), _hip = new THREE.Vector3();
 // the driver's seat (hips) along the body, metres from its middle toward the front, for the models without a marker
 const CAB_Z = { minitruck: 1.0, lorry: 3.15, ksrtc: 4.55, pvtbus2: 4.45, bolero: 0.1 };
@@ -103,10 +103,10 @@ export class TrafficDrivers {
     if (!P) {
       const work = /auto|lorry|truck|bus|ksrtc/.test(c.type);
       // (in Kerala somebody with a home and a family too: life/Life.js. In a driver's khaki they're made first, and given one after)
-      const life = this.game.life?.on && c.type !== 'auto' && c.type !== 'ksrtc' ? this.game.life : null, T = life?.stranger({ sex: c.drv?.sex ?? (!work && Math.random() < 0.16 ? 'f' : 'm'), age: c.drv?.age });
+      const life = this.game.life?.on && !c.outfit && c.type !== 'auto' && c.type !== 'ksrtc' ? this.game.life : null, T = life?.stranger({ sex: c.drv?.sex ?? (!work && Math.random() < 0.16 ? 'f' : 'm'), age: c.drv?.age });
       if (T) { P = life.look(T.p); life.about.set(T.p.id, { trip: T, driver: true }); this.game.humans.census.add(P); }
-      else P = this.game.humans.someone({ sex: c.drv?.sex ?? (!work && Math.random() < 0.16 ? 'f' : 'm'), age: c.drv?.age, outfit: c.type === 'auto' || c.type === 'ksrtc' ? KHAKI : null });
-      if (!T && !P.mine && this.game.life?.on) { const L = this.game.life, Q = L.adopt(P); if (Q) { Q.p.job = c.type === 'auto' ? 'auto driver' : 'bus driver'; L.about.set(Q.p.id, { trip: Q, driver: true }); } }
+      else P = this.game.humans.someone({ sex: c.drv?.sex ?? (!work && Math.random() < 0.16 ? 'f' : 'm'), age: c.drv?.age, outfit: c.outfit || (c.type === 'auto' || c.type === 'ksrtc' ? KHAKI : null) });
+      if (!T && !P.mine && !c.outfit && this.game.life?.on) { const L = this.game.life, Q = L.adopt(P); if (Q) { Q.p.job = c.type === 'auto' ? 'auto driver' : 'bus driver'; L.about.set(Q.p.id, { trip: Q, driver: true }); } }
       this.who.set(c, P);
     }
     return P;
@@ -145,15 +145,17 @@ export class TrafficDrivers {
   // cars: the traffic just drawn (called right after the traffic renderer, every frame, whatever the game is doing). A
   // driver sits only in a car the renderer drew this frame: run apart from the drawing (it froze with the game while
   // the cars drew on), people were left sitting on the road with no car round them
-  update(dt, cars = []) {
+  // (cabs: the ambulance, the fire engine, the recovery truck - Incidents.cabs. They drove about with nobody at the wheel)
+  update(dt, cars = [], cabs = []) {
     const g = this.game, H = g.humans, R = g.trafficRenderer;
     const K = H?.ready && R ? Math.min(8, Math.round((g.preset.people ?? 8) * 0.75)) : 0;
     const want = K ? cars.filter((c) => c.drawn === R.tick && c.dist < 60 && !c.spec?.bike && (c.state === 'drive' || c.pulled || (c.manned && (c.state === 'knocked' || c.state === 'wreck'))) && this._seatOf(c.type)).sort((a, b) => a.dist - b.dist).slice(0, K) : [];
+    if (K && cabs.length) { const L = cabs.filter((c) => c.dist < 60 && this._seatOf(c.type)).sort((a, b) => a.dist - b.dist).slice(0, 4); want.unshift(...L); want.length = Math.min(want.length, Math.max(K, L.length + 2)); }
     const keep = new Set(want);
     this._fr = (this._fr || 0) + 1;
     for (const [c, h] of this.on) if (!keep.has(c)) { this._put(h); this.on.delete(c); }
     // (cars gone from the road: their drivers with them)
-    if (H && this._fr % 90 === 0 && this.who.size) { const here = new Set(cars); for (const [c, P] of this.who) if (!here.has(c)) { this.who.delete(c); H.census.gone(P); if (P.mine && this.game.life?.about.get(P.mine.id)?.driver) this.game.life.about.delete(P.mine.id); } }
+    if (H && this._fr % 90 === 0 && this.who.size) { const here = new Set([...cars, ...cabs]); for (const [c, P] of this.who) if (!here.has(c)) { this.who.delete(c); H.census.gone(P); if (P.mine && this.game.life?.about.get(P.mine.id)?.driver) this.game.life.about.delete(P.mine.id); } }
     let made = 0;
     for (const c of want) {
       let h = this.on.get(c);
@@ -164,7 +166,7 @@ export class TrafficDrivers {
       if (h._fold !== fold) { h._fold = fold; for (const b of [h.B.LeftLeg, h.B.RightLeg]) b?.scale.setScalar(fold); }
       // the car's transform, as the traffic renderer draws it
       _q.setFromEuler(_e.set(-(c.pitch || 0), c.yaw, c.roll || 0, 'YXZ'));
-      _m.compose(_p.set(c.x, c.y, c.z), _q, _one);
+      _m.compose(_p.set(c.x, c.y, c.z), _q, _one); if (c.mat) { _m.copy(c.mat); _m.decompose(_p, _q, _sc); }
       _seat.copy(this._seatOf(c.type)).applyMatrix4(_m);
       h.group.quaternion.copy(_q);
       // (just been hit: thrown against the belt and back, about the hips)

@@ -1131,7 +1131,7 @@ export class Game {
     const input = this.input;
     input.update(dt);
     // the mouse is captured only while driving or on foot (menus, map and pause get the pointer back)
-    input.lockable = mode === 'drive' && !this.photo?.active;
+    input.lockable = mode === 'drive' && !this.photo?.active && !this.cheats?.asking && !(this.talk?.open_ && !this.talk.open_.call);   // (nor while one types)
     if (!input.lockable && document.pointerLockElement) document.exitPointerLock?.();
     // touch screens: the on-screen controls for what's happening (driving, on foot, the map; none in menus)
     input.touch?.setContext(mode === 'drive' && !this.photo?.active ? (this.onFoot?.active ? 'foot' : 'car') : mode === 'map' ? 'map' : 'none');
@@ -1395,7 +1395,7 @@ export class Game {
       this.trafficRenderer.wet = this.env.state.wetness || 0;
       this.trafficRenderer.update(moving.concat(this._parkedNear(dt)), this.camera, this.env.state.night, this.world.lights);
       // the drivers in the cars just drawn (none in a replay's: its cars are new objects every frame)
-      this.trafficDrivers.update(dt, this.replay.active ? [] : moving);
+      this.trafficDrivers.update(dt, this.replay.active ? [] : moving, this.replay.active ? [] : this.incidents?.cabs() || []);
     }
     this._wetReflections([player, ...this.police.vehicles(), ...this.races.vehicles(), ...this.rivals.vehicles()]);
     // who pedestrians fight: the player on foot

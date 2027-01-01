@@ -13,6 +13,7 @@ import { Pointsman } from '../world/Pointsman.js';
 import * as THREE from 'three';
 import { Vehicle } from '../vehicles/Vehicle.js';
 import { TRAFFIC_VEHICLES } from '../vehicles/VehicleCatalog.js';
+import { Walker } from '../world/OnFootWay.js';
 
 const KHAKI = { top: 0xa08a5a, bottom: 0x8c7a52, role: 'police' };
 const CHECK_EVERY = 150;      // seconds between checking points (at most one at a time)
@@ -74,14 +75,16 @@ export class KeralaPolice {
     h.group.rotation.y += d * Math.min(1, dt * k);
   }
   // walk toward (x, z) at a steady pace; true once there
+  // (round whatever stands in the way - world/OnFootWay.js: straight to the window of a car facing the other way, he went in through its boot and stood in the back seat)
   _walk(h, x, z, dt) {
-    const W = this.game.world, p = h.group.position, dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
-    if (d < 0.25) { h.animate(0, dt); return true; }
-    const step = Math.min(d, 1.4 * dt);
-    p.x += dx / d * step; p.z += dz / d * step; p.y = W.footY(p.x, p.z, p.y + 0.1);
-    this._face(h, x, z, dt, 10);
-    h.animate(1.4, dt);
-    return false;
+    const W = this.game.world, p = h.group.position, L = (this._ways ||= new WeakMap()); let w = L.get(h); if (!w || Math.hypot(w.x - p.x, w.z - p.z) > 0.5) L.set(h, (w = new Walker(this.game, p.x, p.z, h.group.rotation.y, 0.3)));
+    const there = w.to(x, z).step(dt, 1.4, 0.25); p.x = w.x; p.z = w.z; p.y = W.footY(p.x, p.z, p.y + 0.1); if (!there && w.v > 0) h.group.rotation.y = w.yaw; h.animate(there ? 0 : Math.min(1.4, w.v), dt); return there;
+  }
+  // nobody of them stands in your car: rolled up to, or over where he was, he steps aside
+  _aside(h) {
+    const v = this.game.player, s = v?.state, p = h?.group?.position; if (!s || !p) return; const dx = p.x - s.x, dz = p.z - s.z; if (Math.abs(dx) > 7 || Math.abs(dz) > 7) return;
+    const c = Math.cos(s.yaw), n = Math.sin(s.yaw), u = dx * c - dz * n, f = dx * n + dz * c, hw = (v.p?.width || 1.8) / 2 + 0.28, hl = (v.p?.length || 4.4) / 2 + 0.28; if (Math.abs(u) >= hw || Math.abs(f) >= hl) return;
+    const side = hw - Math.abs(u) < hl - Math.abs(f), m = side ? [Math.sign(u || 1) * hw - u, 0] : [0, Math.sign(f || 1) * hl - f]; p.x += m[0] * c + m[1] * n; p.z += -m[0] * n + m[1] * c; p.y = this.game.world.footY(p.x, p.z, p.y + 0.1);
   }
 
   // a podium with a white umbrella: the Kerala traffic policeman's post
@@ -287,7 +290,7 @@ export class KeralaPolice {
     const driving = g.state.mode === 'drive' && !g.onFoot?.active, ps = g.player?.state;
     if (driving && ps) {
       const a = along(ps.x, ps.z), sp = Math.hypot(ps.vx, ps.vz);
-      if (!K.player && a > -70 && a < -12 && across(ps.x, ps.z) < 8 && sp > 1 && K.phase === 'idle') {
+      if (!K.player && a > -70 && a < -12 && across(ps.x, ps.z) < 8 && sp > 1 && K.phase === 'idle' && ps.vx * K.dx + ps.vz * K.dz > 0.5 * sp) {   // (only who comes their way, not whoever turns about there)
         K.player = 'waved'; K.phase = 'wave'; K.car = 'player';
         g.hud.message('Police check', 'pull over by the barricade and stop', 3);
       }
@@ -313,10 +316,11 @@ export class KeralaPolice {
     if (tc && (!g.traffic.cars.includes(tc) || (tc.path !== K.lane && !tc.ckHold))) { tc.ckWait = false; tc.ckHold = false; K.car = null; K.phase = 'walkBack'; }
     if (K.phase === 'wave' && tc) { K.t += dt; if (tc.ckHold) K.phase = 'walkTo'; else if (K.t > 25) { tc.ckWait = false; tc.pullAt = 0; K.car = null; K.phase = 'idle'; K.next = 8; } }
     // the vehicle being checked: where its kerb-side window is
-    let win = null;
-    if (K.car === 'player' && ps) { const fx = Math.sin(ps.yaw), fz = Math.cos(ps.yaw); win = [ps.x + fx * 0.6 + fz * 1.6, ps.z + fz * 0.6 - fx * 1.6, ps.x, ps.z]; }
+    let win = null; if (K.car !== 'player') K.side = 0;
+    // (yours: at whichever window is off the road, or the nearer to him, however you've drawn up)
+    if (K.car === 'player' && ps) { const fx = Math.sin(ps.yaw), fz = Math.cos(ps.yaw), w = (g.player.p?.width || 1.8) / 2 + 0.7, at = (sd) => [ps.x + fx * 0.6 + fz * w * sd, ps.z + fz * 0.6 - fx * w * sd, ps.x, ps.z], A = at(1), B = at(-1), bad = (q) => (W.onCarriageway(q[0], q[1], 0) ? 6 : 0) + Math.hypot(q[0] - K.home[0], q[1] - K.home[1]); K.side ||= bad(A) <= bad(B) ? 1 : -1; win = K.side > 0 ? A : B; }
     else if (tc) { const fx = Math.sin(tc.yaw), fz = Math.cos(tc.yaw), w = (tc.spec.w || 1.7) / 2 + 0.7; win = [tc.x + fx * 0.6 + fz * w, tc.z + fz * 0.6 - fx * w, tc.x, tc.z]; }
-    const ch = K.checker, wv = K.waver;
+    const ch = K.checker, wv = K.waver; this._aside(ch); this._aside(wv);
     // the waver: palm out to the vehicle he is stopping, else watching the traffic come
     if (wv) {
       wv.animate(0, dt);

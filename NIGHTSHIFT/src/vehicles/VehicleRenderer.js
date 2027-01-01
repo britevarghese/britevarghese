@@ -10,7 +10,7 @@ import { WHEEL_IDS, setWheels } from './Axles.js';
 import { CARS, TRAFFIC_MODELS, TRAFFIC_VEHICLES, NO_STEERING_WHEEL, RIGHT_HAND } from './VehicleCatalog.js';
 import { Rider, SkinnedRider } from './Rider.js';
 import { FPDriver } from './Driver.js';
-import { hasCabin, buildCabin, clearInside, cabinWheel, paintedWindows } from './Cabin.js';
+import { hasCabin, cabinSteps, clearInside, cabinWheel, paintedWindows } from './Cabin.js';
 import { FITS } from './CabinFits.js';
 import { SEATS } from './Seats.js';
 import { fitSteeringWheel, detachSteeringWheel, STEER_TURN } from './SteeringWheel.js';
@@ -971,7 +971,7 @@ export class VehicleRenderer {
     // ours (below), clear of the dashboard: hands on a guessed rim held air or sank into the dash
     // (a bus's or a lorry's looked for from the seat's full height: the eye may have come down to a low cab floor)
     const look = flat && this._box ? eye.clone().setY(this._box.min.y + SEAT_EYE[this.carId]) : eye;
-    const fit = !NO_STEERING_WHEEL.has(this.carId) && this._lod0 ? fitSteeringWheel(this._lod0, this.body, look, { big, flat }) : null;
+    const T = VehicleRenderer.measure ? null : SEATS[this.carId], fit = NO_STEERING_WHEEL.has(this.carId) || !this._lod0 ? null : T && 'fit' in T ? T.fit && { hub: new THREE.Vector3(...T.fit[0]), axis: new THREE.Vector3(...T.fit[1]), R: T.fit[2] } : fitSteeringWheel(this._lod0, this.body, look, { big, flat }); this._fitRaw = fit && [fit.hub.toArray(), fit.axis.toArray(), fit.R];   /* (found once, by tools/dev/seats.mjs, like the rays) */
     const hasRim = !!fit;
     if (fit) {
       hub = fit.hub; axis = fit.axis; R = fit.R;
@@ -1037,11 +1037,17 @@ export class VehicleRenderer {
 
   /** The cabin of a car whose model has none worth the name (Cabin.js): built once somebody plays in it, what the model had inside left out */
   ensureCabin() {
-    if (this._room !== undefined || !hasCabin(this.carId)) return this._room || null; this._room = null; const G = this.steeringGeom(); if (!G || G.bars) return null; this.ensureSteeringWheel();
-    try { this._room = buildCabin(this, G, { redline: this.opts.redline || CARS[this.carId]?.params?.redline || 6800 }); this.body.add(this._room.group); this._oldInside = clearInside(this); this.lod0.traverse((o) => { if (o.name === 'fitInside') o.visible = false; });
+    if (this._room !== undefined && !this._cabJob || !hasCabin(this.carId)) return this._room || null; while (!this.cabinStep()); return this._room;
+  }
+  /** ... a piece a call, before one gets in: true when it's all there */
+  cabinStep() {
+    if (!hasCabin(this.carId) || this._room !== undefined && !this._cabJob) return true;
+    const J = (this._cabJob ||= { it: null, room: null }); if (!J.it) { this._room = null; const G = this.steeringGeom(); if (!G || G.bars) { this._cabJob = null; return true; } this.ensureSteeringWheel(); J.it = cabinSteps(this, G, { redline: this.opts.redline || CARS[this.carId]?.params?.redline || 6800 }); return false; }
+    if (!J.room) { try { const r = J.it.next(); if (r.done) J.room = r.value; return false; } catch (e) { console.warn('[Vehicle] cabin', e); this._cabJob = null; return true; } }
+    this._cabJob = null; try { this._room = J.room; this.body.add(this._room.group); this._oldInside = clearInside(this); this.lod0.traverse((o) => { if (o.name === 'fitInside') o.visible = false; });
       // (windows painted black, as there was nothing behind them: glass now)
       for (const m of Object.values(this.mats)) if (m.userData.kind === 'glassdark') { m.userData.kind = 'glass'; m.transparent = true; m.depthWrite = false; m.opacity = this._seen ? 0.09 : 0.45; m.needsUpdate = true; } } catch (e) { console.warn('[Vehicle] cabin', e); }
-    return this._room;
+    return true;
   }
 
   // a steering wheel for models whose interior has none: leather rim, three spokes, a hub boss

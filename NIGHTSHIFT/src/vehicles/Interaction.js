@@ -399,11 +399,8 @@ export class VehicleInteraction {
     // which side are we on? Walk round the front or back to the driver's door if needed
     const me = this._toLocal(v, _a.set(s.x, s.y, s.z));
     const route = [];
-    if (Math.sign(me.x || P.ds) !== P.ds && P.kind !== 'auto' && P.kind !== 'bike') {
-      const zEnd = Math.abs(me.z - P.box.max.z) < Math.abs(me.z - P.box.min.z) ? P.box.max.z + 0.9 : P.box.min.z - 0.9;
-      const x0 = -P.ds * (P.halfW + 0.8), x1 = P.ds * (P.halfW + 0.8);
-      route.push(new THREE.Vector3(x0, 0, zEnd), new THREE.Vector3(x1, 0, zEnd));
-    }
+    // (round it by the shorter way, wherever one stands: from before an auto he went in through its front and its windscreen to get to the seat)
+    if (P.kind !== 'bike') for (const q of this._round(P, me, _b.copy(P.entry).add(_c.set(P.ds * 0.25, 0, -0.35)))) route.push(q);
     route.push(P.entry.clone().add(new THREE.Vector3(P.ds * 0.25, 0, -0.35)), P.entry.clone());
     if (P.kind === 'bike' && me.x < 0) { // round the front or back to the left side
       const zEnd = me.z > 0 ? P.box.max.z + 0.7 : P.box.min.z - 0.7;
@@ -412,6 +409,15 @@ export class VehicleInteraction {
     v.occupied = 'entering';
     this.st = { mode: 'enter', v, P, phase: 'approach', t: 0, route, ri: 0, T: 0 };
     this.game.hud.setPrompt(null);
+  }
+
+  // from `me` to `to`, both beside it, in its own frame: over which of its corners
+  _round(P, me, to) {
+    const hw = P.halfW + 0.15, z0 = P.box.min.z - 0.15, z1 = P.box.max.z + 0.15, K = [[1, z1], [1, z0], [-1, z0], [-1, z1]].map(([s, z]) => [s * (P.halfW + 0.55), z + (z > 0 ? 0.4 : -0.4)]);
+    const cuts = (a, b) => { let t0 = 0, t1 = 1; for (const [o, d, lo, hi] of [[a[0], b[0] - a[0], -hw, hw], [a[1], b[1] - a[1], z0, z1]]) { if (Math.abs(d) < 1e-6) { if (o <= lo || o >= hi) return false; continue; } let p = (lo - o) / d, q = (hi - o) / d; if (p > q) [p, q] = [q, p]; t0 = Math.max(t0, p); t1 = Math.min(t1, q); } return t1 > t0 + 1e-4; }, len = (...L) => { let s = 0; for (let i = 1; i < L.length; i++) s += Math.hypot(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1]); return s; };
+    const out = [], A = [me.x, me.z], B = [to.x, to.z]; if (Math.abs(A[0]) < hw && A[1] > z0 && A[1] < z1) { if (hw - Math.abs(A[0]) < Math.min(A[1] - z0, z1 - A[1])) A[0] = (Math.sign(A[0]) || 1) * (hw + 0.1); else A[1] = A[1] - z0 < z1 - A[1] ? z0 - 0.1 : z1 + 0.1; out.push(A); }   // (up against it, or leaning over it: off it first)
+    if (!cuts(A, B)) return out.map((q) => new THREE.Vector3(q[0], 0, q[1])); let best = null, bl = Infinity; const see = (...W) => { const L = [A, ...W, B]; for (let i = 1; i < L.length; i++) if (cuts(L[i - 1], L[i])) return; const l = len(...L); if (l < bl) { bl = l; best = W; } };
+    for (let i = 0; i < 4; i++) { see(K[i]); for (const s of [1, 3]) { see(K[i], K[(i + s) % 4]); see(K[i], K[(i + s) % 4], K[(i + 2 * s) % 4]); } } return [...out, ...(best || [])].map((q) => new THREE.Vector3(q[0], 0, q[1]));
   }
 
   // -------------------------------------------------------------- exit
@@ -538,7 +544,7 @@ export class VehicleInteraction {
         let dy = Math.atan2(H.x - s.x, H.z - s.z) - s.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
         s.yaw += dy * Math.min(1, dt * 16); s.speed = 0;
         this.of._pose(dt);
-        if (st.t > 0.1 && Math.abs(dy) < 0.25) {
+        if (st.t > 0.1 && Math.abs(dy) < 0.25 && v.renderer.group.parent) {   // (somebody's car in the street: once it's ready to be drawn in the place of theirs - OnFoot._swap)
           this._attach(v);
           st.local = this._localPose();            // where the hips / facing are now, in vehicle space
           if (P.kind === 'bike') { this._next('mountReach'); }

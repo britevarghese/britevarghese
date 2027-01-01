@@ -7,7 +7,7 @@ import { MeshBasicNodeMaterial, MeshLambertNodeMaterial } from 'three/webgpu';
 import {
   Fn, Loop, select, uv, vec2, vec3, vec4, float, int, uniform, texture, rtt, getViewPosition, screenCoordinate, floor,
   positionWorld, positionLocal, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, modelViewMatrix, modelWorldMatrix, fog as fogTSL,
-  normalView, normalViewGeometry, attribute, diffuseColor, materialColor, positionGeometry, normalize, cross, dot, abs, max, min, mix, clamp, smoothstep, exp, pow, sqrt, sin, cos, fract, length, distance, mod, varying, fwidth, reflect
+  normalView, normalViewGeometry, attribute, diffuseColor, materialColor, positionGeometry, normalize, cross, dot, abs, max, min, mix, clamp, smoothstep, exp, pow, sqrt, sin, cos, fract, length, distance, mod, varying, fwidth, reflect, normalWorldGeometry,
 } from 'three/tsl';
 
 // The air (Haze.js): bright toward a low sun, thinner higher up, mist on the low ground. AIR: its numbers; fog: the scene's, for its colour and thickness
@@ -117,6 +117,11 @@ export function terrainLook(m, detail, canal) {
   c = c.mul(mix(vec3(1), mix(vec3(bl.mul(0.5).add(0.72)), sw, green), nk)).mul(mix(vec3(1), vec3(0.86, 0.84, 0.6), green));
   c = c.mul(mix(vec3(1), mix(vec3(1.16, 1.06, 0.8), vec3(0.8, 0.95, 0.88), smoothstep(0.3, 0.7, dC.b.mul(0.6).add(dB.b.mul(0.4)))), max(green, 0.3)));
   c = mix(c, vec3(0.2, 0.115, 0.07).mul(dA.r.mul(0.6).add(0.7)), smoothstep(0.56, 0.74, dC.g.mul(0.55).add(dB.r.mul(0.45))).mul(green).mul(0.6));
+  // a steep slope: washed-out red earth, and where it's steeper still the rock, in blocks, with moss (KeralaTile's klTerrain3 has the same, and the why)
+  const nW = normalWorldGeometry, up = nW.y, wf = abs(nW.xz).add(1e-4).pow(3).toVar(), w1 = wf.x.div(wf.x.add(wf.y)), w2 = w1.oneMinus(), side = (a, b, o, by) => D(wp.zy.add(by).div(vec2(a, b)).add(o)).mul(w1).add(D(wp.xy.add(by).div(vec2(a, b)).add(o)).mul(w2));
+  const rb = side(47, 29, 0.4, vec2(0)), by = rb.rg.sub(0.5).mul(9), rk = side(11.3, 6.1, 0, by), rf = side(2.3, 1.7, 0, vec2(0)), run = smoothstep(0.46, 0.55, dB.g.mul(0.8).add(dC.g.mul(0.2)));
+  const earth = mix(vec3(0.15, 0.072, 0.04), vec3(0.3, 0.17, 0.1), dA.r.mul(0.6).add(dB.g.mul(0.5))), stone = mix(vec3(0.185, 0.176, 0.158).mul(rk.g.mul(1.05).add(0.3)).mul(rf.r.mul(0.8).add(0.55)).mul(rb.g.mul(0.9).add(0.55)), vec3(0.062, 0.095, 0.03).mul(rf.r.mul(1.1).add(0.5)), smoothstep(0.45, 0.58, rk.b.mul(0.35).add(rf.g.mul(0.3)).add(rb.b.mul(0.35))));
+  c = mix(c, earth, smoothstep(0.74, 0.92, up).oneMinus().mul(run).mul(0.8)); c = mix(c, stone, smoothstep(0.66, 0.82, up).oneMinus().mul(max(smoothstep(0.4, 0.52, rk.g), smoothstep(0.58, 0.72, up).oneMinus())).mul(0.94));
   m.colorNode = mix(c, vec3(0.075, 0.13, 0.027), clamp(base.a.oneMinus().mul(2.2).sub(0.05), 0, 1));
   return m;
 }

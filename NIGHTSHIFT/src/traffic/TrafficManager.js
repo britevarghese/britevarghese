@@ -90,7 +90,12 @@ export class TrafficCar {
     this.p = { mass: sp.mass, inertia: sp.mass * (sp.l * sp.l + sp.w * sp.w) / 12, hx: sp.w / 2, hz: sp.l / 2 };
   }
   get s_() { return this.s2; }
-  obb() { return { cx: this.x, cz: this.z, hx: this.p.hx * 0.95, hz: this.p.hz * 0.97, cos: Math.cos(this.yaw), sin: Math.sin(this.yaw) }; }
+  obb() {
+    const c = Math.cos(this.yaw), s = Math.sin(this.yaw), d = this.downK(); if (!d) return { cx: this.x, cz: this.z, hx: this.p.hx * 0.95, hz: this.p.hz * 0.97, cos: c, sin: s };
+    return { cx: this.x - c * d, cz: this.z + s * d, hx: 0.58, hz: this.p.hz * 0.97, cos: c, sin: s };
+  }
+  // a two-wheeler lying on its side takes up the road beside its wheels, a metre of it, not where it stood: how far over to the right its middle is
+  downK() { return this.riderOff && !this.upright && this.spec?.bike ? Math.sin(this.roll || 0) * 0.5 : 0; }
 }
 
 // how far a vehicle on this lane can move over toward the kerb and still have its wheels on the road (Kerala lanes:
@@ -950,8 +955,8 @@ export class TrafficManager {
   }
   // the shortest way for a out of o: { nx, nz, best (how far) }, or null
   _gapVec(a, o) {
-    const box = (c) => ({ w: (c.spec.w || 1.8) / 2, l: (c.spec.l || 4.5) / 2, cs: Math.cos(c.yaw), sn: Math.sin(c.yaw) });
-    const A = box(a), B = box(o), dx = a.x - o.x, dz = a.z - o.z;
+    const box = (c) => { const d = c.downK?.() || 0, cs = Math.cos(c.yaw), sn = Math.sin(c.yaw); return { x: c.x - cs * d, z: c.z + sn * d, w: d ? 0.58 : (c.spec.w || 1.8) / 2, l: (c.spec.l || 4.5) / 2, cs, sn }; };
+    const A = box(a), B = box(o), dx = A.x - B.x, dz = A.z - B.z;
     let best = Infinity, nx = 0, nz = 0;
     for (const [ux, uz] of [[A.sn, A.cs], [A.cs, -A.sn], [B.sn, B.cs], [B.cs, -B.sn]]) {
       const ra = A.l * Math.abs(A.sn * ux + A.cs * uz) + A.w * Math.abs(A.cs * ux - A.sn * uz), rb = B.l * Math.abs(B.sn * ux + B.cs * uz) + B.w * Math.abs(B.cs * ux - B.sn * uz);
@@ -1174,7 +1179,7 @@ export class TrafficManager {
     const path = c.path;
     // stopped at the kerb (a bus at its stop, an auto dropping someone off): wait, then pull out
     // (held at a police check until the officer waves it on: KeralaPolice releases it)
-    if (c.ckHold) c.dwell = Math.max(c.dwell, 0.5);
+    if (c.ckHold || c.taken) c.dwell = Math.max(c.dwell, 0.5);   // (or somebody's on their way to its door: OnFoot._taking)
     if (c.dwell > 0) {
       c.dwell -= dt;
       // (one with a body of its own stands on its brakes: moved along its lane as if it had none, it sprang back to where its body was as it set off, 0.4 to 1 m)
@@ -1665,6 +1670,8 @@ export class TrafficManager {
     c.s2.x = c.x; c.s2.z = c.z;
     const proxy = { s: c.s2, p: c.p, obb: () => c.obb() };
     const res = VehiclePhysics.resolvePair(A, proxy);
+    // (out of each other, also where neither moves any more: only a blow moved them, and a motorbike knocked down stayed lying in the side of the car that had stopped on it)
+    if (res && (c.state === 'knocked' || c.state === 'wreck')) { c.x = c.s2.x; c.z = c.s2.z; }
     if (!res || !res.impact) return null;
     c.x = c.s2.x; c.z = c.s2.z;
     // (a parked car only by a real knock, as a moving one: brushed going by at a walking pace, one turned into a wreck

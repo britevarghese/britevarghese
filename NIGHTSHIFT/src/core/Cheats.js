@@ -61,8 +61,8 @@ export class Cheats {
     f.addEventListener('keydown', (e) => { if (e.code === 'Escape' || e.code === 'Backquote') { e.preventDefault(); this.close(); } e.stopPropagation(); }); f.addEventListener('keyup', (e) => e.stopPropagation());
     this.inp.addEventListener('input', () => { const L = this.like(this.inp.value).slice(0, 4); this.hint.textContent = L.map((q) => `${q.code} · ${q.what}`).join('     '); }); this.inp.addEventListener('blur', () => setTimeout(() => this.close(), 120));
   }
-  ask() { this.g.input.down.clear(); this.bar.classList.remove('hidden'); this.inp.value = ''; this.hint.textContent = ''; document.exitPointerLock?.(); this.g.input.pressed.delete('pause'); this.asking = true; setTimeout(() => this.inp.focus({ preventScroll: true }), 30); }
-  close() { if (!this.asking) return; this.asking = false; this.bar.classList.add('hidden'); this.inp.blur(); }
+  ask() { this.g.input.down.clear(); this.bar.classList.remove('hidden'); this.inp.value = ''; this.hint.textContent = ''; this.g.input.release(); this.asking = true; setTimeout(() => this.inp.focus({ preventScroll: true }), 30); }
+  close() { if (!this.asking) return; this.asking = false; this.bar.classList.add('hidden'); this.inp.blur(); this.g.input.recapture(); }
 
   /** Everything that can be entered: { code, words, what, group, toggle, car, town }. */
   all() {
