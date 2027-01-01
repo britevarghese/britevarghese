@@ -666,7 +666,7 @@ the axles, or beside it with no fuel, a flat battery or a tyre down. J takes the
 want it. Out of fuel and the like, you stop beside them and lend a hand. Stuck, their truck is really stuck: a truck on the game's physics, driven into
 the soft by its own wheels until it stays there (a place it drives out of again is no call). When you come, its driver has let the tyres down and dug;
 stand on firm ground as far off as the rope goes, hook on (F), pull (E), and they go with it on the throttle. Of 15 tried on three maps, 11 were out in
-one pull of a 42 kN winch and the others wanted a second. It pays $260 to $900. Off in the pause menu.
+one pull of a 42 kN winch and the others wanted a second. It pays $260 to $900. Off in the pause menu. All 33 maps have them.
 
 ### Deliveries
 
@@ -3153,6 +3153,9 @@ What they gave the graphics card was more yet: a model made to stand beside is u
 shadow four hundred thousand again. Beyond 24 m a truck, a friend's too, is drawn from a lighter copy of itself, and beyond 60 m
 from a lighter one yet (`src/render/Lighter.js`: the points in each cube as big as a pixel is from there made one): a quarter
 and a tenth of the triangles, and nothing to see of it. The shape that casts a truck's shadow, yours as well, is lighter for good.
+The copies are made in a worker (`src/render/lighterWorker.js`), and a truck that comes along is shown once it has them: made a
+few milliseconds at a time between frames they took a slow computer many seconds, a million triangles drawn in every frame of
+them. On *low* every truck keeps to its lighter copy close by too.
 
 **The same for everyone in a room** (`src/game/Shared.js`). People who stand near each other are a camp, and each camp is lived
 out on one player's machine: its people think there and its trucks drive there, and that game tells the others what each is
