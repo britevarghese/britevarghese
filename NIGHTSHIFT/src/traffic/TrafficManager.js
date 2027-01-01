@@ -769,7 +769,7 @@ export class TrafficManager {
       const L = []; let o = c;
       while (o && L.length < 7 && !L.includes(o) && o.state === 'drive' && o.v < 0.3 && !o.jamGo && !o.jamHold) { L.push(o); o = o.whyCar; }
       if (o !== c || L.length < 2) continue;
-      const go = L.sort((a, b) => a.ringN - b.ringN || b.gapNow - a.gapNow)[0]; go.ringN++;
+      const go = L.sort((a, b) => a.ringN - b.ringN || this._inBox(b) - this._inBox(a) || b.gapNow - a.gapNow)[0]; go.ringN++;
       for (const q of L) { q.jamGo = q === go; q.jamHold = q !== go; }
       this._ring = { t: 9, go, cars: L, x: go.x, z: go.z }; this.rings.n++;
       return;
@@ -810,7 +810,7 @@ export class TrafficManager {
         }
         if (!no) for (const o of this._others) if (Math.abs(o.x - G.x) < 13 && Math.abs(o.z - G.z) < 13 && this._overlap(G, o)) { no = true; break; }
       }
-      if (no) continue; let v = B.length + (c.ringN || 0) * 1.3 - Math.min(c.sT, 60) / 50; for (const o of B) if (!this._clearBehind(o, 3.2, this.dyn || EMPTY)) v += 0.6;
+      if (no) continue; let v = B.length + (c.ringN || 0) * 1.3 - Math.min(c.sT, 60) / 50 - (this._inBox(c) ? 2.4 : 0); for (const o of B) if (!this._clearBehind(o, 3.2, this.dyn || EMPTY)) v += 0.6;
       if (v < few) { few = v; best = c; bb = B; }
     }
     if (!best) return; const L = [best]; for (const q of this.cars) if (q !== best && q.state === 'drive' && (bb.includes(q) || (q.v < 1.5 && hyp(q.x - best.x, q.z - best.z) < 16 && !this._leads(q, best)))) L.push(q);   // (not those before it on its own way: they go too)
@@ -922,6 +922,8 @@ export class TrafficManager {
     const p = q.who ? q : q.p; if (!p?.who || p.down || p.dodge > 0 || p.crossing || p.kerb || p.fight || p.flee || p.shove) return;
     const s = r >= 0 ? 1.2 : -1.2; p.dodge = 0.7; p.dx = -Math.cos(c.yaw) * s; p.dz = Math.sin(c.yaw) * s; if (c.honk <= 0) { c.honk = 6; bus.emit('traffic:honk', { x: c.x, z: c.z, type: c.type }); }
   }
+  // does it stand in the middle of a junction, if only with its tail? Then it goes first, out of everybody's way (a bus that had just turned was told to wait, and those let go instead couldn't get past the end of it)
+  _inBox(c) { return c.path?.kind === 'connector' || (c.path?.kind === 'lane' && c.s < c.spec.l / 2 + 0.8) ? 1 : 0; }
   // a hand's breadth at a time over to its own side of the road, where there's nobody and nothing. -> true while it still moves
   _edge(c, dt) {
     if (c.path?.kind !== 'lane' || c.v > 0.5) return false; const to = -Math.min(0.55, kerbRoom(c.path)); if (!(c.lat > to + 0.03)) return false;
