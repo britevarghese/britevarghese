@@ -2376,6 +2376,7 @@ Leaves are yellower against the sun than in front of it, and shine after rain; t
 **The air is damp** (a map's `damp`, `src/render/Beams.js`; High graphics and up): along each line of sight the sun's own shadow map says
 where the sun gets through the leaves, so shafts of light stand in the gaps between the crowns whichever way you look, and the cars
 drive through them; thicker in the morning and after rain, and by moonlight too.
+On Low and Medium a plain mist between the trees stands in for it, at no cost.
 
 **The Veil** (`src/render/Falls.js`): above the Ranger Road's ford a stream comes over a bluff, 12 m down into a pool open to the river. Up the
 Riverbed it is some 90 m from the ford, and you can drive into it. What is seen anywhere on the sheet is what went over the lip as long ago

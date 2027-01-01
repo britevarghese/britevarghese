@@ -495,6 +495,8 @@ export class Effects {
   ring(x, z, size, grow, life, alpha = 0.5, foam = false, color = FOAM) {
     const wy = this.surface(x, z);
     if (!(wy > -1e8)) return -1;
+    // (a ripple goes no further than the water does: round a tyre in a rut it lay in pieces across the mud on either side, like strokes of chalk)
+    if (!foam) { const R = size + grow * life, wet = (k) => [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => Math.abs(this.surface(x + a * R * k, z + b * R * k) - wy) < 0.06); let k = 1; while (k > 0.12 && !wet(k)) k *= 0.5; if (k <= 0.12) return -1; size *= k; grow *= k; }
     return this.spawn(x, wy + 0.02, z, 0, 0, 0, size, life, color, alpha, grow, 0, 0, foam ? KIND.FOAM : KIND.RING);
   }
 

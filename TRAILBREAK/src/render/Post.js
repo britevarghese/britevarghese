@@ -519,8 +519,9 @@ export class Post {
         far = Math.max(far, c.distanceTo(p));
         if (c.applyMatrix4(camera.matrixWorldInverse).z > -0.3) inside = true;
       }
-      _m.copy(subject.matrixWorld).invert();
-      if (inside || box.containsPoint(_v.copy(p).applyMatrix4(_m))) u.uNear.value = far + 0.3;
+      // (at the car, that is: with the car somewhere behind a camera far from it, the drone's, all that was nearer than the car stayed sharp)
+      const off = box.distanceToPoint(_v.copy(p).applyMatrix4(_m.copy(subject.matrixWorld).invert()));
+      if (off === 0 || (inside && off < 2)) u.uNear.value = far + 0.3;
     }
     return Math.abs(u.uFwd.value) + Math.abs(u.uLat.value.x) + Math.abs(u.uLat.value.y) > 0.004 || pan.lengthSq() > 0;
   }

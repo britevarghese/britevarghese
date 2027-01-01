@@ -42,8 +42,9 @@ test('in the desert nothing the tyres throw is water, in the air or on the camer
 test('the more a tyre digs and the deeper it lies, the more sand flies; pushed sideways it goes that way; on a slope it runs down', () => {
   const n = (o, v) => drive(SURFACE.SAND, o, v).n(KIND.SAND);
   assert.ok(n({ slipSpeed: 8 }) > 2 * n({ slipSpeed: 0 })); assert.ok(n({ slipSpeed: 3, sink: 0.2 }, 3) > n({ slipSpeed: 3, sink: 0.03 }, 3)); assert.ok(n({ slipSpeed: 0, sink: 0.01 }, 2) < 4, 'rolled over slowly it lies where it is');
-  const side = drive(SURFACE.SAND, { slipSpeed: 5, vy: 5 }); let left = 0, right = 0;
-  for (let i = 0; i < side.fx.life.length; i++) if (side.fx.life[i] > 0 && side.fx.misc[i * 4 + 1] === KIND.SAND) (side.fx.vel[i * 3] > 0 ? left++ : right++);
+  // (six drives: the grains of one were few enough that chance alone broke this 7 times in 1,000)
+  let left = 0, right = 0; for (let k = 0; k < 6; k++) { const side = drive(SURFACE.SAND, { slipSpeed: 5, vy: 5 });
+    for (let i = 0; i < side.fx.life.length; i++) if (side.fx.life[i] > 0 && side.fx.misc[i * 4 + 1] === KIND.SAND) (side.fx.vel[i * 3] > 0 ? left++ : right++); }
   assert.ok(left > 3 * right, `${left} to the side it slides to, ${right} to the other`);
   const hill = drive(SURFACE.SAND, { slipSpeed: 5 }, 1, 0.5); let run = 0;
   for (let i = 0; i < hill.fx.life.length; i++) if (hill.fx.life[i] > 0 && hill.fx.hug[i]) { run++; assert.ok(hill.fx.vel[i * 3] < 0.3, 'down it'); assert.ok(Math.abs(hill.fx.pos[i * 3 + 1] - 0.5 * hill.fx.pos[i * 3]) < 0.35, 'on it'); }

@@ -52,11 +52,11 @@ vec4 mirrored(vec3 p, vec3 r, float dist) {
 #ifndef CAR_MIRROR
   t *= 0.9 + 0.2 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
 #endif
-  vec3 end = vec3(-1.0), over = vec3(-1.0);
+  vec3 end = vec3(-1.0);
   for (int i = 0; i < 24; i++) {
     if (float(i) >= uMirror) break;
     vec3 s = mirrorAt(p + r * t);
-    if (s.z < 0.2 || s.x < 0.0 || s.x > 1.0 || s.y < 0.0 || s.y > 1.0) { if (s.y > 1.0 && s.z > 0.2 && end.x >= 0.0) over = mix(end, s, clamp((1.0 - end.y) / max(s.y - end.y, 1e-4), 0.0, 1.0)); break; }
+    if (s.z < 0.2 || s.x < 0.0 || s.x > 1.0 || s.y < 0.0 || s.y > 1.0) break;
     float behind = s.z - mirrorZ(s.xy);
     if (behind > 0.0 && behind < 0.6 + (t - last) * 1.5) {
       float a = last, b = t;
@@ -73,11 +73,6 @@ vec4 mirrored(vec3 p, vec3 r, float dist) {
   }
   // (nothing met: where the picture shows the sky at the end of it, that sky)
   if (last > 60.0 && mirrorZ(end.xy) > 900.0) { vec2 e = min(end.xy, 1.0 - end.xy); return vec4(mirrorTap(end.xy, last), smoothstep(0.0, 0.08, e.x) * smoothstep(0.0, 0.08, e.y)); }
-#ifndef CAR_MIRROR
-  // (gone out over the top of the picture: a wall or a wood that reaches up to there goes on above it, as good as surely. Left to the sky, the mirror of a
-  // cliff ended along a straight line in the water)
-  if (over.x > 0.0 && over.x < 1.0) { vec2 uv = vec2(over.x, 0.975); float zt = mirrorZ(uv); if (zt < 900.0 && zt > over.z * 0.7) { float e = min(over.x, 1.0 - over.x); return vec4(mirrorTap(uv, last), 0.8 * smoothstep(0.0, 0.08, e)); } }
-#endif
   return vec4(0.0);
 }
 `;
