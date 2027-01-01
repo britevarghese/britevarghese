@@ -338,7 +338,7 @@ ${leaf ? `{
   // sunlight through the leaves when looking toward the sun
   vec3 sunV = normalize((viewMatrix * vec4(uSunDirW, 0.0)).xyz);
   float back = pow(max(0.0, dot(normalize(vViewPosition), sunV)), 3.0);
-  reflectedLight.indirectDiffuse += diffuseColor.rgb * uSunColor * (back * 0.55 * mix(vec3(1.0), vec3(2.3, 1.95, 0.7), uWarm)) * (1.0 - 0.6 * gWhite) * gAO * gSunlit;
+  reflectedLight.indirectDiffuse += diffuseColor.rgb * uSunColor * (back * 0.55 * mix(vec3(1.0), vec3(1.6, 1.4, 0.5), uWarm)) * (1.0 - 0.6 * gWhite) * gAO * gSunlit;
   // (and some of it comes through whichever way they're seen, passed on from leaf to leaf: without it the shaded side
   // of a crown was black against the sky)
   // (not the snow on them: a leaf lets green light through, snow hardly any, and blue. It was tinted tan)
@@ -346,7 +346,7 @@ ${leaf ? `{
   // (a leaf mirrors the sky no more than its waxy face does, and most are turned other ways: with a smooth card's sheen
   // the crowns came out silvery)
   // (but for the rain on it: a wet wood shines)
-  reflectedLight.indirectSpecular *= mix(0.3, 0.42, uWet * (1.0 - gWhite)) * gAO; reflectedLight.directSpecular *= mix(0.5, 1.5, uWet);
+  reflectedLight.indirectSpecular *= mix(0.3, 0.42, uWet * (1.0 - gWhite)) * gAO; reflectedLight.directSpecular *= mix(0.5, 0.7, uWet);
 }` : ''}`);
   };
   return mat;

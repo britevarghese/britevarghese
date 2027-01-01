@@ -15,6 +15,7 @@ export const HOLD = { at: 0.42, off: 0.24, keep: 3 };
 
 /** Whether they hold on: `m` what they feel (render/Posture.js update's m), `was` { on, t }; changed and given back. */
 export function holdOn(was, m, dt) {
+  m ||= {};
   const k = Math.hypot(m.ax || 0, (m.az || 0) * 0.8) / 11 + Math.abs(m.ay || 0) / 16 + Math.max(0, Math.abs(m.roll || 0) - 0.1) * 1.6 + Math.max(0, Math.abs(m.pitch || 0) - 0.14) * 1.4, go = Math.abs(m.speed || 0) > 0.6;
   was.rough = (was.rough || 0) + (k - (was.rough || 0)) * Math.min(1, dt * (k > (was.rough || 0) ? 7 : 1.2));
   if (was.rough > HOLD.at && go) { was.on = true; was.t = HOLD.keep; } else if (was.on && was.rough < HOLD.off && (was.t -= dt) <= 0) was.on = false; return was;
@@ -48,8 +49,9 @@ export class Passenger {
   }
   says(line) { this.line = line; }
 
-  /** dt s on, feeling m (TruckModel.feelOf). */
-  update(dt, m = {}) {
+  /** dt s on, feeling m (TruckModel.feelOf; null while the moment is held, as in a replay that stands). */
+  update(dt, m) {
+    m ||= {};
     const own = { ...m, steer: 0, gas: 0, brake: 0, gear: null }, P = Object.assign(this.P ||= {}, this.posture.update(dt || 0, own)); P.gas = P.brake = 0; holdOn(this.on, m, dt || 0);
     const k = this.ease.to(this.on.on ? 1 : 0, dt || 0), up = k > 0.995 ? 1 : clamp(k, 0, 1);
     // their own looking about, not a driver's: while nothing is the matter

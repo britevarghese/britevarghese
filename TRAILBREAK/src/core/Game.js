@@ -2476,7 +2476,7 @@ export class Game {
     if (this.storm === 'ash') fall.multiplyScalar(0.32); else fall.lerp(WHITE_C, this.storm === 'snow' ? 0.75 : 0.3);
     this.rainFx.update(dt, this.renderer.camera, fall, this.stormK);
     // (the open world's air where the camera is: the taiga's fog and grey sky come on as you drive in; and the rain's)
-    if (this.world.airAt) this.renderer.setAir(this.rainAir(this.world.airAt(camPos.x, camPos.z)));
+    if (this.world.airAt) { const A = this.rainAir(this.world.airAt(camPos.x, camPos.z)), damp = this.world.regionDefAt?.(camPos.x, camPos.z)?.map?.damp || 0; /* (below 'high' a rainforest's damp air is a plain mist: render/Beams.js draws the other) */ this.renderer.setAir(damp && !atLeast(this.quality(), 'high') ? Object.assign(this._damp ||= {}, A, { fog: A.fog + 0.0072 * damp }) : A); }
     // ('low' has no picture of its own to measure: how wide the eye opens is told by the shade it is in, render/Eye.js)
     if (!this.renderer.postOn) { const d = this._viewDir || { x: 0, z: 1 }, l = Math.hypot(d.x, d.z) || 1; this.renderer.adapt(eyeFor({ shade: shadeAhead((x, z) => this.crownsAt(x, z), camPos.x, camPos.z, d.x / l, d.z / l), cab: this.cam.mode === 'cab', sun: this.renderer.air?.sun ?? 1, el: this.renderer.el ?? 45 }), dt); }
     // (a stroke lights up the land over what the air gives it: before that was set, it never showed)

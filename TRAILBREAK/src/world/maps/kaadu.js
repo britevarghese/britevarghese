@@ -140,7 +140,7 @@ export const KAADU = stretch({
     },
     water({ setWater, waterRes, H, N, origin, res, cellOf, riverLvl }) {
       // (the Veil's pool, open to the river: dug where the water comes down, shelving up to the shingle round it)
-      { const level = riverLvl(cellOf(VEIL.x, VEIL.z)), [mx, mz] = fromVeil(12, 0); for (let x = mx - 15; x <= mx + 15; x += res) for (let z = mz - 15; z <= mz + 15; z += res) { const e = basin(x, z); if (e < 1.25 && veil(x, z)[0] < 23.3) { const i = Math.round((z - origin) / res) * N + Math.round((x - origin) / res); H[i] = Math.min(H[i], level - 1.35 + 1.5 * smoothstep(0.3, 1.15, e)); } } for (let x = mx - 15; x <= mx + 15; x += waterRes) for (let z = mz - 15; z <= mz + 15; z += waterRes) if (basin(x, z) < 1.12 && veil(x, z)[0] < 24) setWater(x, z, level); }
+      { const level = riverLvl(cellOf(VEIL.x, VEIL.z)), [mx, mz] = fromVeil(12, 0); for (let x = mx - 15; x <= mx + 15; x += res) for (let z = mz - 15; z <= mz + 15; z += res) { const e = basin(x, z); if (e < 1.25 && veil(x, z)[0] < 23.3) { const i = Math.round((z - origin) / res) * N + Math.round((x - origin) / res); H[i] = Math.min(H[i], level - 0.88 + 1.03 * smoothstep(0.3, 1.15, e)); } } for (let x = mx - 15; x <= mx + 15; x += waterRes) for (let z = mz - 15; z <= mz + 15; z += waterRes) if (basin(x, z) < 1.12 && veil(x, z)[0] < 24) setWater(x, z, level); }
       POOLS.forEach((p, i) => { for (let x = p.x - 90; x <= p.x + 90; x += waterRes) for (let z = p.z - 90; z <= p.z + 90; z += waterRes) if (p(x, z) < 1.8) setWater(x, z, POOL_Y[i] - 0.1); });
     },
     surface(x, z, h, sl, s, idx, ctx) {

@@ -38,10 +38,11 @@ test('the Veil as it is built: a lip, a drop of some twelve metres, a pool deep 
   const { useWorld } = await import('../src/world/maps/world.js'), { World } = await import('../src/world/World.js'), { unpackMap } = await import('../src/world/MapFile.js'), f = new URL('../public/assets/world/kaadu.world', import.meta.url); if (!fs.existsSync(f)) return t.skip('maps not built');
   const R = useWorld('kaadu_forest')[0]; await R.map.load?.(); const b = fs.readFileSync(f), d = await unpackMap(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); d.map = R.map; d.farHeight = () => 0; const W = new World(d), c = R.map.cascades[0], C = course(c, W);
   assert.ok(C.top - C.foot > 10 && C.top - C.foot < 15, `${(C.top - C.foot).toFixed(1)} m`); const deep = (k) => { const x = C.x + c.way[0] * k, z = C.z + c.way[1] * k; return W.water(x, z) - W.terrain(x, z); };
-  assert.ok(deep(C.out + 2) > 0.3 && deep(C.out + 2) < 1.6, `${deep(C.out + 2).toFixed(2)} m deep`); let wet = 0; for (let k = C.out + 1; k < 24; k++) wet += deep(k) > 0.05; assert.ok(wet > 15, `${wet} m of water out to the river`);
+  assert.ok(deep(C.out + 2) > 0.3 && deep(C.out + 2) < 0.9, `${deep(C.out + 2).toFixed(2)} m deep`); let wet = 0, most = 0; for (let k = 0; k < 18; k++) most = Math.max(most, deep(k)); assert.ok(most < 1.25, `${most.toFixed(2)} m at its deepest`); for (let k = C.out + 1; k < 24; k++) wet += deep(k) > 0.05; assert.ok(wet > 15, `${wet} m of water out to the river`);
 });
 
 test('beside you: at ease on an easy road, holding on where it is rough, and for a while after', () => {
+  assert.equal(holdOn({ on: true, t: 1 }, null, 0).on, true, 'a replay that stands still');
   const S = { on: false, t: 0 }, go = (m, s) => { for (let i = 0; i < s * 60; i++) holdOn(S, m, 1 / 60); return S.on; }; assert.equal(go({ speed: 15, ay: 0.8, ax: 0.6 }, 5), false); assert.equal(go({ speed: 7, ay: 6, ax: 3, roll: 0.2 }, 1), true);
   assert.equal(go({ speed: 7 }, 1.5), true, 'not let go of at once'); assert.equal(go({ speed: 7 }, 8), false); assert.equal(go({ speed: 0, roll: 0.5 }, 3), false, 'not at a stand');
 });
