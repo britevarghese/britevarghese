@@ -920,6 +920,8 @@ export class TrafficManager {
   // somebody right before its nose, neither of the two going anywhere: a word from the driver, and they take a step to the side (a motorbike and four people waited for each other at the road's edge for three minutes)
   _aside(c, q, r) {
     const p = q.who ? q : q.p; if (!p?.who || p.down || p.dodge > 0 || p.crossing || p.kerb || p.fight || p.flee || p.shove) return;
+    // (asked a third time and back in the same place again: they think of another way, over the road or back)
+    p.asked = this.clock - (p.askedAt ?? -99) < 6 ? (p.asked || 0) + 1 : 1; p.askedAt = this.clock; if (p.asked > 2 && p.net) { p.stuck = 3; p.asked = 0; return; }
     const s = r >= 0 ? 1.2 : -1.2; p.dodge = 0.7; p.dx = -Math.cos(c.yaw) * s; p.dz = Math.sin(c.yaw) * s; if (c.honk <= 0) { c.honk = 6; bus.emit('traffic:honk', { x: c.x, z: c.z, type: c.type }); }
   }
   // can it back off when it's asked to? (a two-wheeler is walked back by its rider, once it has stood a while: nobody ever asked one, and a motorbike and a scooter nose to nose in the middle of a junction held up a whole town)
