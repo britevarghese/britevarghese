@@ -25,6 +25,7 @@ import { loadPlaces } from './RealPlaces.js';
 import { loadRails, railMaterials } from '../rail/Rails.js';
 import { loadAirports, fieldY, inField } from '../air/Field.js';
 import { loadGrounds, addGrounds, groundMaterials } from '../places/Grounds.js';
+import { loadFalls } from '../places/Falls.js';
 import { loadParks } from '../places/Parks.js';
 import { loadGhats } from '../places/River.js';
 import { KeralaRouter } from './KeralaRouter.js';
@@ -185,7 +186,7 @@ export class KeralaWorld {
 
   async loadIndex() {
     if (this.index) return this.index;
-    const [r] = await Promise.all([fetch(BASE + 'index.json'), loadBuses(BASE), loadRails(BASE), loadAirports(BASE), loadGrounds(BASE + 'grounds.json'), loadGhats(BASE + 'ghats.json'), loadFerries(BASE), loadPlaces(BASE + 'places.json')]); await loadParks(BASE + 'parks.json', addGrounds); this.index = await r.json();   // (and the bus stops, before the first lanes are laid: they go on them)
+    const [r] = await Promise.all([fetch(BASE + 'index.json'), loadBuses(BASE), loadRails(BASE), loadAirports(BASE), loadGrounds(BASE + 'grounds.json'), loadGhats(BASE + 'ghats.json'), loadFalls(BASE + 'falls.json').catch(() => {}), loadFerries(BASE), loadPlaces(BASE + 'places.json')]); await loadParks(BASE + 'parks.json', addGrounds); this.index = await r.json();   // (and the bus stops, before the first lanes are laid: they go on them)
     this.tileSet = new Map(this.index.tiles.map((t) => [`${t[0]},${t[1]}`, t]));
     return this.index;
   }
@@ -637,7 +638,7 @@ export class KeralaWorld {
     if (t.sta?.all.length) { if (t.sta.at(x, z, 0.6)) return 0; for (const r of [1.2, 2.6, 4]) if (t.sta.at(x + r, z) || t.sta.at(x - r, z) || t.sta.at(x, z + r) || t.sta.at(x, z - r) || t.sta.at(x + r * 0.7, z + r * 0.7) || t.sta.at(x - r * 0.7, z + r * 0.7) || t.sta.at(x + r * 0.7, z - r * 0.7) || t.sta.at(x - r * 0.7, z - r * 0.7)) { k *= smooth(0.8, 5.2, r); break; } }
     if (this.yards.length) { const g = this.yardGap(x, z); if (g < 0.5) return 0; if (g < 5) k *= smooth(0.5, 5, g); }
     if (t.prk?.near(e, n, 0.6) && t.classAt(e, n) !== C.sand) return 0;
-    if (t.frt?.all.length && t.frt.near(e, n, 2) || t.sig?.all.length && t.sig.near(e, n)) return 0;
+    if (t.frt?.all.length && t.frt.near(e, n, 2) || t.sig?.all.length && t.sig.near(e, n) || t.fal?.all.length && t.fal.near(e, n, 1.5)) return 0;
     if (t.lan) { const g = t.lan.gap(e, n); if (g < 0.7) return 0; k *= smooth(0.7, 5, g); }
     if (t.wor?.fl.length && t.wor.floorAt(x, z, 1e4) > -1e8) return 0; if (t.riv?.fl.length && t.riv.floorAt(x, z, 1e4) > -1e8) return 0; if (t.gro?.all.length && t.gro.floorAt(x, z) > -1e8) return 0;
     // (down to the water smoothly)
@@ -692,6 +693,7 @@ export class KeralaWorld {
     if (t.lan?.fl.length) h = Math.max(h, t.lan.floorAt(x, z, y));
     if (t.frt?.all.length) h = Math.max(h, t.frt.floorAt(x, z, y));
     if (t.sig?.all.length) h = Math.max(h, t.sig.floorAt(x, z, y));
+    if (t.fal?.all.length) h = Math.max(h, t.fal.floorAt(x, z, y));
     if (t.prk?.fl.length) h = Math.max(h, t.prk.floorAt(x, z, y));
     if (t.wor?.fl.length) h = Math.max(h, t.wor.floorAt(x, z, y));   // (a church's floor, a temple's court, their steps)
     if (this.jetties?.on.size) h = Math.max(h, this.jetties.floorAt(x, z, y)); if (this.ferries?.st.size) h = Math.max(h, this.ferries.floorAt(x, z, y));   // (a gangway lies close over the bank)

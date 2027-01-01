@@ -1728,6 +1728,27 @@ Asked for: the physics and the nature of an off-road game (Over the Hill was nam
 - [ ] On slopes of 60 % a 4x4 rolls over and slides a long way, as it would. There's no warning of it but the look of the hill.
 - [ ] On the WebGPU renderer (not the default) the country is as it was: its ground is drawn by WebGL's shaders.
 
+## After 1.25: an accident is an accident (the user: "this traffic officer is just waving … if there is someone injured then who ever saw that should call ambulance and they have to take them to the hospital")
+- [x] **Somebody badly hurt** stays down (never a child) instead of getting up by themselves after a quarter of a minute. Whoever saw it goes to them: one kneels beside them, one rings 108, out loud; you can ring too (E beside them).
+  The ambulance is a van of its own now (108, its doors open at the back, a room behind them; it was an Ertiga with a light bar). Its crew of two bring a stretcher, walk round what stands there, see to them, lift them on to it, strap
+  them in, wheel them back and load them, and it drives off with its siren to the nearest hospital on the map that takes such cases (`src/world/Rescue.js`, `OnFootWay.js`; 2,942 hospitals: `tools/kerala/build_hospitals.mjs`)
+- [x] **The policeman** stood on the grass and waved at everybody at once. He goes out into the road to where it's stuck, picks one vehicle, points at it and calls it by what it is ("ആ ഓട്ടോ ആദ്യം പോട്ടെ!", the white car, the bus),
+  waves it through till it's past, his palm to those who wait, then the next; to your car he comes and tells you. For a jam and at an accident alike (`src/world/Pointsman.js`)
+- [x] **The report**: a second officer looks at the damage, asks whoever drove, whoever saw it, and you if it was you, and writes it in a notebook; then the wreck is lifted and the road is free
+- [x] They came and went by magic: the police stepped out of nothing and the jeep vanished with the others when the recovery truck was 160 m off. They get out of it (held up in the queue, they walk the last stretch), back into it, and drive away
+- [x] 33 new Malayalam lines for it, spoken
+- [x] An ambulance leaving through a crowded street, driven on its own wheels, shoved its way into the queue and stuck there: as one of the traffic (`TrafficManager.addFor`) it gets through as the others do, and they make way
+- [x] Two officers at once, one for the jam, one for the accident, each waving on those the other held
+- `tools/dev/rescue.mjs` plays it through: somebody on foot run over, a rider thrown, two cars
+
+## Kerala's waterfalls
+There was none in the game. 77 of them stand where they are now (OpenStreetMap; `tools/kerala/build_falls.py`), Ezharakund and Karakkund in Kannur, Athirappilly, Soochipara, Palaruvi: each falls the way its stream runs there, as high as
+the land gives it (44 m at the most; some are higher), a wall of rock in as many steps as it has, water in strands, pool, boulders, mist, its roar; a railing, a bench and its name to look at it from. On the map, and a ride there from
+the phone (`src/places/Falls.js`)
+- [x] Trees stood still, in a storm too: they lean and their leaves tremble, harder in rain, hardest in a storm
+- [x] Undergrowth wasn't lit through by the sun; and all leaves glow when looked at against it
+- [x] Steep slopes were a smooth carpet: runnels washed down to the red earth, and the rock where it's steepest
+
 ## After 1.25: fewer stops while driving
 Measured on a drive of two and a half minutes through a town on Low (test computer, the drawing itself left out): pictures of over 40 ms from 156 of 3,269 in 110 s to 63 of 5,502 in 150 s, 45 of them for shaders, which Windows
 makes on the side

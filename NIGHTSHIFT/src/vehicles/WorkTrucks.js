@@ -12,7 +12,7 @@ const shared = (o) => { o.userData.shared = true; return o; };
 // ---------------------------------------------------------------- the truck without its box
 const cuts = new Map();
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _m = new THREE.Matrix4();
-function cutBox(v) {
+function cutBox(v, off = (y, z, top) => (z < CAB_BACK && y > FLOOR) || top > CAB_TOP + 0.12) {
   const r = v.renderer, inv = new THREE.Matrix4(); r.body.updateMatrixWorld(true); inv.copy(r.body.matrixWorld).invert();
   for (const root of [r.lod0, r.lod1]) root?.traverse((o) => {
     if (!o.isMesh || !o.geometry.index) return;
@@ -23,7 +23,7 @@ function cutBox(v) {
         const [p, q, s] = [I.getX(i), I.getX(i + 1), I.getX(i + 2)];
         _a.fromBufferAttribute(P, p).applyMatrix4(_m); _b.fromBufferAttribute(P, q).applyMatrix4(_m); _c.fromBufferAttribute(P, s).applyMatrix4(_m);
         const y = (_a.y + _b.y + _c.y) / 3, z = (_a.z + _b.z + _c.z) / 3, top = Math.max(_a.y, _b.y, _c.y);
-        if ((z < CAB_BACK && y > FLOOR) || top > CAB_TOP + 0.12) continue;   // (the box, and the wind deflector over the cab)
+        if (off(y, z, top, (_a.x + _b.x + _c.x) / 3)) continue;   // (the box, and the wind deflector over the cab)
         keep.push(p, q, s);
       }
       if (keep.length === I.count) g = null;
@@ -166,4 +166,49 @@ let _hel = null;
 export function fireHelmet(red = false) {
   _hel ||= (() => { const K = new Kit(), y = std({ color: 0xe0b010, roughness: 0.35 }, 0.7), r = std({ color: 0xb0141a, roughness: 0.35 }, 0.7), out = {}; for (const [k, m] of [['y', y], ['r', r]]) { const q = new Kit(); q.put(m, new THREE.SphereGeometry(0.125, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), 0, 0, 0).put(m, new THREE.CylinderGeometry(0.15, 0.165, 0.014, 20), 0, -0.004, -0.012).box(m, 0.02, 0.03, 0.2, 0, 0.115, 0); out[k] = q.done(); } void K; return out; })();
   const g = new THREE.Group(); for (const [geo, mat] of _hel[red ? 'r' : 'y']) g.add(new THREE.Mesh(geo, mat)); return g;
+}
+
+// ---------------------------------------------------------------- the ambulance: a van with its own doors at the back, which open, and the room behind them
+const HOLE = { w: 0.74, y0: 0.62, y1: 1.98, z: -2.07 };   // (half as wide as the way in, its sill, its top, where the van's back is)
+const doorTex = (sd) => draw(256, 480, (g, w, h) => {
+  g.fillStyle = '#f2f2ee'; g.fillRect(0, 0, w, h); g.strokeStyle = '#b9bcbc'; g.lineWidth = 5; g.strokeRect(5, 5, w - 10, h - 10); g.fillStyle = '#1b2226'; g.beginPath(); g.roundRect(44, 46, w - 88, 138, 16); g.fill(); g.fillStyle = 'rgba(160,190,205,.35)'; g.beginPath(); g.moveTo(60, 170); g.lineTo(120, 60); g.lineTo(150, 60); g.lineTo(90, 170); g.fill();
+  g.fillStyle = '#c4161c'; g.fillRect(0, 262, w, 44); g.fillStyle = '#f0c818'; g.fillRect(0, 306, w, 12); g.fillStyle = '#c4161c'; const x = w / 2, y = 224, q = 11; g.fillRect(x - q, y - 30, q * 2, 60); g.fillRect(x - 30, y - q, 60, q * 2); g.fillStyle = '#2a2d2e'; g.fillRect(sd > 0 ? 18 : w - 40, 330, 22, 62);
+  g.fillStyle = '#c4161c'; g.font = 'bold 74px Arial, sans-serif'; g.textAlign = 'center'; g.fillText('108', w / 2, 432);
+});
+export function fitAmbulance(v) {
+  cutBox(v, (y, z, top, x) => z < HOLE.z + 0.2 && y > HOLE.y0 && y < HOLE.y1 && Math.abs(x) < HOLE.w + 0.06);
+  const g = place(v, 'ambulance', () => {
+    const K = new Kit(), { w, y0, y1, z } = HOLE, L = 2.5, white = std({ color: 0xeceeed, roughness: 0.5 }, 0.5), inner = std({ color: 0xd9dedc, roughness: 0.7, side: THREE.DoubleSide }, 0.2), floor = std({ color: 0x6b7274, roughness: 0.8 }, 0.1), red = std({ color: 0xc4161c, roughness: 0.4, emissive: 0x2a0304 }), yel = std({ color: 0xf0c818, roughness: 0.4, emissive: 0x2a2204 }), blue = std({ color: 0x1f4f8a, roughness: 0.75 }, 0.2), steel = std({ color: 0xa9aeb1, roughness: 0.3, metalness: 0.85 }), lamp = shared(new THREE.MeshBasicMaterial({ color: 0xf4fbff }));
+    // round the way in: posts, a lintel, the sill and a step under it
+    K.box(white, 0.1, y1 - y0 + 0.16, 0.07, w + 0.04, (y0 + y1) / 2, z - 0.01).box(white, 0.1, y1 - y0 + 0.16, 0.07, -w - 0.04, (y0 + y1) / 2, z - 0.01).box(white, 2 * w + 0.18, 0.1, 0.07, 0, y1 + 0.04, z - 0.01).box(steel, 2 * w + 0.1, 0.05, 0.14, 0, y0 - 0.02, z - 0.02).box(floor, 1.3, 0.05, 0.24, 0, 0.42, z - 0.1);
+    // the room: floor with the stretcher's rails, walls, ceiling with its lamps, a bench, lockers, an oxygen bottle
+    K.box(floor, 1.66, 0.04, L, 0, y0, z + L / 2).box(inner, 0.03, y1 - y0, L, 0.83, (y0 + y1) / 2, z + L / 2).box(inner, 0.03, y1 - y0, L, -0.83, (y0 + y1) / 2, z + L / 2).box(inner, 1.66, 0.03, L, 0, y1, z + L / 2).box(inner, 1.66, y1 - y0, 0.03, 0, (y0 + y1) / 2, z + L);
+    for (const x of [-0.45, 0.05]) K.box(steel, 0.05, 0.03, 2.1, x, y0 + 0.04, z + 1.1); K.box(blue, 0.44, 0.4, 1.7, 0.58, y0 + 0.22, z + 1.25).box(blue, 0.08, 0.4, 1.7, 0.78, y0 + 0.66, z + 1.25).box(white, 0.3, 0.34, 1.9, -0.66, y1 - 0.2, z + 1.2).box(steel, 0.02, 0.05, 1.2, -0.5, y1 - 0.3, z + 1.2).box(lamp, 0.16, 0.02, 1.3, 0.1, y1 - 0.03, z + 1.1).tube(red, 0.07, [-0.72, y0 + 0.1, z + 2.2], [-0.72, y0 + 0.75, z + 2.2]);
+    // the band along its sides, the words
+    for (const sd of [1, -1]) { K.side(red, sd, 3.55, 0.15, 1.0, 0.83, -0.3).side(yel, sd, 3.55, 0.05, 1.001, 0.725, -0.3); const word = decal(textTex([['108', 62, 'bold 120', '#c4161c'], ['ആംബുലൻസ്', 158, 'bold 54', '#c4161c', "'Noto Sans Malayalam', 'Nirmala UI', sans-serif"]], 512, 200)); K.side(word, sd, 1.15, 0.45, 0.985, 1.56, -1.15); }
+    return K.done();
+  });
+  // (its number plate was on the doors: down on the bumper)
+  { const P = v.renderer.plates; if (P) { const q = P.geometry.clone(), A = q.attributes.position; let y = 0, n = 0; for (let i = 0; i < A.count; i++) if (A.getZ(i) < 0) { y += A.getY(i); n++; } if (n) for (let i = 0; i < A.count; i++) if (A.getZ(i) < 0) { A.setY(i, A.getY(i) - y / n + 0.47); A.setZ(i, -2.262); } P.geometry = q; } }
+  // the two doors, each on its hinge; open(k): 0 shut, 1 wide open
+  const D = [1, -1].map((sd) => { const h = new THREE.Group(), q = ready[`ambdoor${sd}`] ||= shared(std({ map: doorTex(sd), roughness: 0.5 }, 0.5)), b = ready.ambback ||= shared(std({ color: 0xd9dedc, roughness: 0.7 }, 0.3)), geo = ready.ambgeo ||= shared(new THREE.BoxGeometry(HOLE.w - 0.005, HOLE.y1 - HOLE.y0, 0.045)); const m = new THREE.Mesh(geo, [b, b, b, b, b, q]); m.position.set(-sd * HOLE.w / 2, 0, 0); h.position.set(sd * HOLE.w, (HOLE.y0 + HOLE.y1) / 2, HOLE.z - 0.045); h.add(m); g.add(h); return [h, sd]; });
+  v.doors = { k: 0, open(k) { if (k === this.k) return; this.k = k; const e = k * k * (3 - 2 * k) * 1.95; for (const [h, sd] of D) h.rotation.y = -sd * e; } }; return g;
+}
+export const AMB_BACK = HOLE;
+
+// the stretcher: its frame on folding legs with wheels, the mattress; over whoever lies on it a blanket and two belts. Its middle at the group's place, its head along +z; lie(k): how high (0 low, 1 up)
+export function makeStretcher() {
+  const P = ready.stretcher ||= (() => {
+    const steel = std({ color: 0xb4babd, roughness: 0.3, metalness: 0.85 }), pad = std({ color: 0x1f5f9a, roughness: 0.7 }, 0.3), rub = std({ color: 0x131415, roughness: 0.9 }, 0.2), cloth = std({ color: 0xd8dfe4, roughness: 0.95 }, 0.2), belt = std({ color: 0x1a1c1e, roughness: 0.8 }, 0.2), W = 0.27, H = 0.95;
+    const T = new Kit(); for (const x of [-W, W]) T.bar(steel, 0.017, [x, 0, -H], [x, 0, H]).bar(steel, 0.013, [x, 0.17, -0.35], [x, 0.17, 0.4]).bar(steel, 0.01, [x, 0, -0.35], [x, 0.17, -0.35]).bar(steel, 0.01, [x, 0, 0.4], [x, 0.17, 0.4]); for (const z of [-H, H, 0]) T.bar(steel, 0.017, [-W, 0, z], [W, 0, z]); for (const sg of [1, -1]) for (const x of [-0.16, 0.16]) T.bar(steel, 0.014, [x, 0, sg * H], [x, 0.03, sg * (H + 0.16)]).bar(rub, 0.02, [x, 0.03, sg * (H + 0.07)], [x, 0.033, sg * (H + 0.17)]);
+    T.box(pad, 0.5, 0.07, 1.84, 0, 0.045, 0).box(pad, 0.46, 0.05, 0.34, 0, 0.1, 0.74);
+    const G = new Kit(); for (const x of [-0.23, 0.23]) G.bar(steel, 0.015, [x, 1, -0.72], [x, 0.09, 0.62]).bar(steel, 0.015, [x, 1, 0.72], [x, 0.09, -0.62]); G.bar(steel, 0.012, [-0.23, 0.09, 0.62], [0.23, 0.09, 0.62]).bar(steel, 0.012, [-0.23, 0.09, -0.62], [0.23, 0.09, -0.62]);
+    const R = new Kit(); for (const x of [-0.23, 0.23]) for (const z of [-0.62, 0.62]) R.put(rub, new THREE.CylinderGeometry(0.075, 0.075, 0.035, 14), x, 0.075, z, 0, 0, Math.PI / 2);
+    // (the blanket lies over the chest and the legs, higher over the feet, down at the sides)
+    const B = new THREE.PlaneGeometry(0.66, 1.3, 14, 22), q = B.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), t = (y + 0.65) / 1.3, e = Math.abs(x) / 0.33, top = 0.27 + 0.05 * Math.sin(t * Math.PI) + (t < 0.14 ? 0.09 * Math.sin(t / 0.14 * Math.PI) : 0); q.setXYZ(i, x * (1 - 0.12 * e * e), top - 0.24 * Math.pow(Math.max(0, e - 0.35) / 0.65, 2) + 0.008 * Math.sin(x * 40 + y * 9), y - 0.3); } B.computeVertexNormals(); cloth.side = THREE.DoubleSide;
+    const S = new Kit(); S.put(cloth, B); for (const z of [0.12, -0.5]) S.box(belt, 0.5, 0.012, 0.05, 0, 0.335, z).box(belt, 0.012, 0.2, 0.05, 0.27, 0.23, z, 0, 0, 0.25).box(belt, 0.012, 0.2, 0.05, -0.27, 0.23, z, 0, 0, -0.25).box(steel, 0.05, 0.016, 0.04, 0.03, 0.342, z);
+    return { top: T.done(), legs: G.done(), wheels: R.done(), cover: S.done() };
+  })();
+  const g = new THREE.Group(), part = (L) => { const q = new THREE.Group(); for (const [geo, mat] of L) q.add(new THREE.Mesh(geo, mat)); g.add(q); return q; }, top = part(P.top), legs = part(P.legs), wheels = part(P.wheels), cover = part(P.cover); cover.visible = false; g.name = 'stretcher';
+  return { group: g, cover, top: 0.3, lie(k) { const h = 0.3 + 0.5 * k; this.top = h; top.position.y = cover.position.y = h; legs.scale.y = h; legs.scale.z = 1.15 - 0.15 * k; wheels.scale.z = legs.scale.z; } };
 }

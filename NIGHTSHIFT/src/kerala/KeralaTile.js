@@ -27,6 +27,7 @@ import { mergeSteps } from '../places/Steps.js';
 export { mergeSteps };
 import { TileForts, levelForts } from '../places/Fort.js';
 import { steelRoads, trusses } from '../places/Truss.js';
+import { TileFalls, levelFalls, fallsInRiver } from '../places/Falls.js';
 import { prepareSites, levelSites } from '../places/Akkare.js';
 import { CHAIRS } from './WareProps.js';
 import { addPorch, addGate, inPorch, layPorch, porchY, shopSteps } from './Porches.js';
@@ -389,7 +390,7 @@ export class KeralaTile {
     const hq = typeof data.h === 'string' ? b64ToInt16(data.h) : data.h;
     this.h = new Float32Array(GRID * GRID);
     for (let i = 0; i < hq.length; i++) this.h[i] = hq[i] / 4;
-    levelField(this, this.h, GRID); levelGrounds(this, this.h, GRID); levelSites(this, this.h, GRID); levelForts(this, this.h, GRID); this.frt = new TileForts(this); this.lig = new TileLights(this); this.sig = new TileSights(this); this.prk = new TileParks(this);   // (an airport's flat ground, made after the survey: air/Field.js)
+    levelField(this, this.h, GRID); levelGrounds(this, this.h, GRID); levelSites(this, this.h, GRID); levelForts(this, this.h, GRID); this.frt = new TileForts(this); this.lig = new TileLights(this); this.sig = new TileSights(this); this.fal = new TileFalls(this); this.prk = new TileParks(this);   // (an airport's flat ground, made after the survey: air/Field.js)
     // (the graded surface, a bridge's deck and the strip as drawn come later in the build: there from the start, empty,
     // so a road keeps one shape - each added later gave the roads new shapes as a tile was built, and the lookups the
     // build leans on, onRoad first, were thrown out of their fast code again and again)
@@ -588,7 +589,7 @@ export class KeralaTile {
     yield 'tile:sink';
     this._sinkWater(this._edgeShared = opts.edgeSink);
     yield 'tile:rasters';
-    this._refine(opts.terrainN || 129); valleyWater(this, this._edgeShared); lowWater(this, this._edgeShared, decodeLine, (e, n) => { const c = this.classAt(e, n); return c === C.water || c === C.sea; });
+    this._refine(opts.terrainN || 129); valleyWater(this, this._edgeShared); fallsInRiver(this); lowWater(this, this._edgeShared, decodeLine, (e, n) => { const c = this.classAt(e, n); return c === C.water || c === C.sea; });
     yield* this._gradeRoads();
     if (this.rails.runs.length) { yield 'tile:rails+grade'; this.rails.grade(); }
     this.h0r = null;
@@ -819,7 +820,7 @@ export class KeralaTile {
         for (let s2 = i ? 1 : 0; s2 <= k; s2++) {
           if (this._due()) { yield 'tile:canals+'; this._ys = performance.now(); }
           const q = i ? [ae + (be - ae) * s2 / k, an + (bn - an) * s2 / k] : pts[0];
-          if (wide.length && inWide(q)) { flush(); continue; }
+          if ((wide.length && inWide(q)) || (this.fal?.all.length && this.fal.cuts(q[0], q[1]))) { flush(); continue; }
           // over a road: where it crosses (a culvert), a break; where it runs along it (the map's line lies on the road),
           // beside it, as Kerala's canals run
           const r = this._roadNear(q[0], q[1], hw + 0.8);
@@ -1151,7 +1152,7 @@ export class KeralaTile {
   _refine(N) {
     const S = TILE / (N - 1);
     this.h0r = this.h0 ? _resample(this.h0, N) : null;
-    this.h = _resample(this.h, N); this.gn = N; this.gs = S; if (levelField(this, this.h, N) && this.h0r) levelField(this, this.h0r, N); if (levelGrounds(this, this.h, N) && this.h0r) levelGrounds(this, this.h0r, N); if (levelSites(this, this.h, N) && this.h0r) levelSites(this, this.h0r, N); if (levelForts(this, this.h, N) && this.h0r) levelForts(this, this.h0r, N);
+    this.h = _resample(this.h, N); this.gn = N; this.gs = S; if (levelField(this, this.h, N) && this.h0r) levelField(this, this.h0r, N); if (levelGrounds(this, this.h, N) && this.h0r) levelGrounds(this, this.h0r, N); if (levelSites(this, this.h, N) && this.h0r) levelSites(this, this.h0r, N); if (levelForts(this, this.h, N) && this.h0r) levelForts(this, this.h0r, N); if (levelFalls(this, this.h, N) && this.h0r) levelFalls(this, this.h0r, N);
   }
 
   // Roads are built into the hillside as real ones are: along each road the ground takes a smoothed profile of
@@ -2283,8 +2284,8 @@ export class KeralaTile {
         sh.uniforms.uCanal = { value: this.canalMask || NO_CANAL }; Object.assign(sh.uniforms, WILD);
         // (vFine: the place on the ground to a tenth of a millimetre, for the blades - see Materials.keralaRoadMaterial. By
         // world coordinates they were laid in blocks of a centimetre and a half)
-        sh.vertexShader = 'varying vec3 vWp;\nvarying vec2 vFine;\nvarying float vUp;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vWp = (modelMatrix * vec4(transformed, 1.0)).xyz; vFine = transformed.xz + mod(modelMatrix[3].xz, 8000.0); vUp = normalize(mat3(modelMatrix) * objectNormal).y;');
-        sh.fragmentShader = 'varying vec3 vWp;\nvarying vec2 vFine;\nvarying float vUp;\nuniform sampler2D uDet;\nuniform sampler2D uCanal;\n' + WILD_HEAD + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n' + WILD_CUT + ' if (texture2D(uCanal, vMapUv).r > 0.5) discard;   // (a canal: cut out of the ground)\n { vec3 dA = texture2D(uDet, vFine / 2.4).rgb, dB = texture2D(uDet, vWp.zx / 11.0 + 0.31).rgb, dC = texture2D(uDet, vWp.xz / 71.0 + 0.17).rgb;'
+        sh.vertexShader = 'varying vec3 vWp;\nvarying vec2 vFine, vNw;\nvarying float vUp;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vWp = (modelMatrix * vec4(transformed, 1.0)).xyz; vFine = transformed.xz + mod(modelMatrix[3].xz, 8000.0); { vec3 wn = normalize(mat3(modelMatrix) * objectNormal); vUp = wn.y; vNw = wn.xz; }');
+        sh.fragmentShader = 'varying vec3 vWp;\nvarying vec2 vFine, vNw;\nvarying float vUp;\nuniform sampler2D uDet;\nuniform sampler2D uCanal;\n' + WILD_HEAD + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n' + WILD_CUT + ' if (texture2D(uCanal, vMapUv).r > 0.5) discard;   // (a canal: cut out of the ground)\n { vec3 dA = texture2D(uDet, vFine / 2.4).rgb, dB = texture2D(uDet, vWp.zx / 11.0 + 0.31).rgb, dC = texture2D(uDet, vWp.xz / 71.0 + 0.17).rgb;'
           // (uDet: r blades, g clumps, b patches - Textures.groundDetail)
           + ' float g1 = dB.g, green = clamp((diffuseColor.g - max(diffuseColor.r, diffuseColor.b)) * 9.0, 0.0, 1.0);'
           // blades and tufts up close (growing things: strongly; earth and sand: a grain), clumps a few metres across
@@ -2302,6 +2303,11 @@ export class KeralaTile {
           // and where the grass has worn through, the laterite earth under it
           + ' float bare = smoothstep(0.56, 0.74, dC.g * 0.55 + dB.r * 0.45) * green;'
           + ' diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.115, 0.07) * (0.7 + 0.6 * dA.r), bare * 0.6);'
+          // a steep slope, as the monsoon leaves it: runnels straight down it where the rain has washed the red earth bare, and where it's steeper still the rock itself in its layers
+          // (the streaks: the ground's own clumps, drawn out down the slope)
+          + ' { float stp = smoothstep(0.92, 0.74, vUp); if (stp > 0.0) { vec2 dn = normalize(vNw + vec2(1e-5)); float q = 0.0; for (int i = -3; i <= 3; i++) q += texture2D(uDet, (vWp.xz + dn * (float(i) * 1.5)) / 6.7).g; q /= 7.0; float la = texture2D(uDet, vec2(vWp.y / 2.7, (vWp.x - vWp.z) / 23.0)).g, cut = smoothstep(0.46, 0.55, q * 0.8 + dC.g * 0.2);'
+          + '   vec3 earth = mix(vec3(0.15, 0.072, 0.04), vec3(0.3, 0.17, 0.1), dA.r * 0.6 + q * 0.5) * (0.72 + 0.5 * smoothstep(0.42, 0.62, q)), rock = vec3(0.2, 0.188, 0.165) * (0.45 + 0.95 * la) * (0.75 + 0.45 * dA.r);'
+          + '   diffuseColor.rgb = mix(diffuseColor.rgb, earth, stp * cut * 0.8); diffuseColor.rgb = mix(diffuseColor.rgb, rock, smoothstep(0.8, 0.6, vUp) * smoothstep(0.4, 0.54, la * 0.5 + q * 0.5) * 0.88); } }'
           // tea (texture alpha): rounded hedges in rows along the contours, a dark path between, fading to their
           // average colour where the rows get finer than a pixel; on near-level ground no rows show
           + ' float tea = clamp((1.0 - sampledDiffuseColor.a) * 2.2 - 0.05, 0.0, 1.0); diffuseColor.a = 1.0;'
@@ -2313,7 +2319,7 @@ export class KeralaTile {
           + '   vec3 teaC = mix(soil, bush, mix(0.92, smoothstep(0.0, 0.15, dome) * 0.85 + 0.15, rows * (1.0 - smoothstep(0.15, 0.45, w))));'
           + '   diffuseColor.rgb = mix(diffuseColor.rgb, teaC, tea); } }');
       };
-      mat.customProgramCacheKey = () => 'klTerrain';
+      mat.customProgramCacheKey = () => 'klTerrain2';
       M.look?.terrainLook(mat, M.terrainDetail, this.canalMask);
       if (!M.look) opens(mat, true);   // (the hill inside a house one goes in to)
     }
@@ -4086,7 +4092,7 @@ export class KeralaTile {
     if (M.worship) { this.wor = new TileWorship(this); yield* this.wor.lay(pre, hidden, list, roofsTile, bulbs, () => { if (!this._due()) return false; this._ys = performance.now(); return true; }); }   // (churches, temples, mosques: places/InTile.js)
     // (the footpaths, their bridges and arches, the wayside crosses: places/Lanes.js)
     if (M.worship) { const lines = this.lanes; if (lines.length || this.poi.some((q) => q[0] === 19)) { this.lan = new TileLanes(this, lines); this.lan.lay(pre, hidden); } }
-    if (M.worship) { this.lig.lay(pre, hidden); this.frt.lay(pre, hidden); this.sig.lay(pre, hidden); this.prk.plan(); }   // (the lighthouses, the forts by the sea: places/Lights.js, places/Fort.js)
+    if (M.worship) { this.lig.lay(pre, hidden); this.frt.lay(pre, hidden); this.sig.lay(pre, hidden); this.fal.lay(pre, hidden); this.prk.plan(); }   // (the lighthouses, the forts by the sea: places/Lights.js, places/Fort.js)
     const places = placesOf(this, pre, hidden);   // (a hospital, a school, a police station: which building it is)
     // is one of the map's shops in this house, or at its wall? (whatever the map calls the house: in Iritty's main street two in three of them stand in what it has as homes)
     const sellsHere = (ring, ce, cn, area) => { if (!this.sells) return false; const S = this.sells, m = ring.length; let r = 0; for (const [e, q] of ring) r = Math.max(r, hyp(e - ce, q - cn)); for (const i of this.shopsNear(ce, cn, r + 3.5)) { const e = S[i + 1], q = S[i + 2]; if (inside(ring, e, q)) return true; for (let a = m - 1, b = 0; b < m; a = b++) { const de = ring[b][0] - ring[a][0], dn = ring[b][1] - ring[a][1], u = Math.max(0, Math.min(1, ((e - ring[a][0]) * de + (q - ring[a][1]) * dn) / (de * de + dn * dn || 1))); if (hyp(ring[a][0] + de * u - e, ring[a][1] + dn * u - q) < 3.5) return true; } } return false; };
@@ -4349,6 +4355,7 @@ export class KeralaTile {
     if (this.sta && this.prk.sites.length) { yield 'tile:depots'; yield* depots(this.sta, this.prk.sites, pre, hidden, standWords, () => { if (!this._due()) return false; this._ys = performance.now(); return true; }); }   // (the towns' large bus stands: places/Depot.js)
     if (M.worship) out.push(...trusses(this, M.worship.paint, opts.shadows));   // (steel bridges: places/Truss.js)
     if (M.worship && this.lig.all.length) out.push(...this.lig.build(M.worship.paint, opts.shadows)); if (M.worship && this.sig.all.length) out.push(...this.sig.build(M.worship.paint, opts.shadows)); if (M.worship && this.frt.all.length) { yield 'tile:fort'; out.push(...this.frt.build(M.worship.paint, opts.shadows, M.klKerb)); }
+    if (this.fal?.all.length) { yield 'tile:falls'; out.push(...this.fal.build(M, { shadows: opts.shadows, low: (opts.palms ?? 1) < 0.7 })); }   // (a waterfall: places/Falls.js)
     if (M.worship) { yield 'tile:parks'; out.push(...(yield* this.prk.build(M.worship.paint, opts.shadows, bulbs, () => { if (!this._due()) return false; this._ys = performance.now(); return true; }))); }   // (places/Parks.js)
     if (this.lan) { yield 'tile:lanes'; out.push(...this.lan.build({ paint: M.worship.paint, yard: M.klYard }, opts.shadows)); }
     if (bulbs.p.length && M.klFestive) {
@@ -4696,7 +4703,7 @@ export class KeralaTile {
     });
     this.group?.removeFromParent();
     // (the canals' mask too: a 1024 x 1024 texture a tile with any waterway, left on the GPU for every tile let go)
-    this.canalMask?.dispose(); this.canalMask = null; this.wor?.dispose(); this.sta?.dispose(); this.lan?.site?.dispose(); this.gro?.dispose(); this.riv?.dispose(); this.frt = this.lig = this.sig = this.prk = null;
+    this.canalMask?.dispose(); this.canalMask = null; this.wor?.dispose(); this.sta?.dispose(); this.lan?.site?.dispose(); this.gro?.dispose(); this.riv?.dispose(); this.frt = this.lig = this.sig = this.prk = this.fal = null;
     this.cls = null; this.visCanvas = null; this.trees = null; this._rg = null; this._rd = null; this._overC = null; this._deckC = null; this._kinC = null; this._bg = null; this.bumps = [];
     // (and nothing big stays with it: somebody's home knows its house, the house its porch, the porch this tile, and with it every wall and roof of the four square kilometres stayed in memory: 450 MB after a round of three towns)
     this.group?.clear(); this.group = null; for (const k of ['near', 'plans', '_porch', '_pv', '_hPre', 'h0', '_endsBy', '_cnG', '_rsOn', '_gr', '_wpolys', '_moved', '_bx', 'data', 'terrain', 'lampPoolOf', '_edgeShared']) this[k] = null;

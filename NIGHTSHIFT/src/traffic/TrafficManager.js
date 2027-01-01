@@ -200,6 +200,11 @@ export class TrafficManager {
     const c = this._own(new TrafficCar(this.nextId++, type, 0xffffff), x, z), P = TYPE_SPECS.pvtbus.colors; if (type !== 'ksrtc') c.color.setHex(kind === 'town' ? P[4 + (c.id & 1)] : kind === 'limited' ? P[6 + (c.id & 1)] : P[c.id & 3]);
     c.path = lane; c.s = s; c.v = lane.speed * 0.6; lane.cars.push(c); this._place(c); this._suits(c); this.cars.push(c); return c;
   }
+  // a vehicle with a body of its own - an ambulance with somebody in it, a police jeep on its way home - as one of the traffic from here on: it gets through a crowded street as the others do (Incidents._run), only drawn by itself
+  addFor(v, type) {
+    const s = v.physics.s, fx = Math.sin(s.yaw), fz = Math.cos(s.yaw), n = this.graph.nearest(s.x, s.z, (l) => l.kind === 'lane'); let b = n && n.dx * fx + n.dz * fz > 0.5 ? n : this.graph.nearest(s.x, s.z, (l) => { if (l.kind !== 'lane' || l === n?.lane) return false; const A = l.pts[0], B = l.pts[l.pts.length - 1]; return (B[0] - A[0]) * fx + (B[1] - A[1]) * fz > 0; });
+    if (!b || b.dist > 6.5 || b.dx * fx + b.dz * fz < 0.4 || b.lane.length - b.s < 2) return null; const c = new TrafficCar(this.nextId++, type, 0xffffff); c.for = v; c.path = b.lane; c.s = b.s; c.v = 0; c.lat = (s.x - b.x) * -b.dz + (s.z - b.z) * b.dx; c.latT = 0; c.x = s.x; c.z = s.z; c.yaw = s.yaw; c.y = s.y; b.lane.cars.push(c); this.cars.push(c); this.forN = (this.forN || 0) + 1; return c;
+  }
   // what makes it this one and no other: a colour that no other of its kind near by has (as far as there are any left), a
   // little more or less faded and dusty than the next, and a number nobody else has
   _own(car, x, z) {
@@ -376,7 +381,7 @@ export class TrafficManager {
   }
   remove(car) {
     const i = this.cars.indexOf(car);
-    if (i >= 0) this.cars.splice(i, 1);
+    if (i >= 0) { this.cars.splice(i, 1); if (car.for) this.forN--; }
     if (car.path) { const j = car.path.cars.indexOf(car); if (j >= 0) car.path.cars.splice(j, 1); }
   }
 
@@ -1336,6 +1341,7 @@ export class TrafficManager {
       const way = (s.vx * fx + s.vz * fz) / vs;
       if ((al < 0 && al > -45 && way > 0.6 && vs > c.v + 1) || (al > 0 && al < 40 && way < -0.6 && lat < 3)) c.yieldT = 1.5;
     }
+    if (this.forN > 0) for (const o of this.cars) { if (!o.for?.renderer?.sirenOn || o === c) continue; const dx = o.x - c.x, dz = o.z - c.z, al = dx * fx + dz * fz, way = Math.sin(o.yaw) * fx + Math.cos(o.yaw) * fz; if (dx * dx + dz * dz < 1600 && Math.abs(-dx * fz + dz * fx) < 6 && o.v > 1.5 && (al < 0 ? way > 0.6 && o.v > c.v + 0.5 : way < -0.6)) c.yieldT = 1.5; }
     if (c.yieldT > 0) {
       c.yieldT -= dt;
       if (!c.pulled) c.latT = bike ? -0.85 : -Math.min(1.3, kerbRoom(path));

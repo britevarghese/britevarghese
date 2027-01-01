@@ -3,7 +3,7 @@
 // waits for it; on a browser without one, in the page.
 import { rng, clamp } from '../core/util.js';
 
-const WORKER = typeof document === 'undefined';
+const WORKER = typeof self !== 'undefined' && typeof document === 'undefined';
 export const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1);   // (b may be below a)
   return t * t * (3 - 2 * t); };
 

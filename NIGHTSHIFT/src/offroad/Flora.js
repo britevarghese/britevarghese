@@ -22,7 +22,7 @@ export class Flora {
     this.high = !!o.high; this._rocks();
   }
   _leaves(map, kind) {
-    const m = new THREE.MeshStandardMaterial({ name: 'flora', map, alphaTest: 0.42, roughness: 0.8, metalness: 0, side: THREE.DoubleSide, vertexColors: true }), own = { uSway: { value: kind === 'fern' ? 0.05 : 0.035 } }; m.customProgramCacheKey = () => 'flora';
+    const m = new THREE.MeshStandardMaterial({ name: 'flora', map, alphaTest: 0.42, roughness: 0.8, metalness: 0, side: THREE.DoubleSide, vertexColors: true }), own = { uSway: { value: kind === 'fern' ? 0.05 : 0.035 } }; m.customProgramCacheKey = () => 'flora2';
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, this.U, own); sh.vertexShader = 'uniform float uT, uFar, uSway; uniform vec4 uCar; uniform vec2 uCarS, uEye;\n' + sh.vertexShader.replace('#include <project_vertex>', `
         vec3 root = instanceMatrix[3].xyz; float tall = length(instanceMatrix[1].xyz), own = fract(dot(root.xz, vec2(0.731, 1.317))), last = uFar * mix(0.62, 1.0, own), there = 1.0 - smoothstep(last * 0.8, last, distance(uEye, root.xz));
@@ -31,7 +31,11 @@ export class Flora {
         /* the car: pushed aside as it brushes by, down under it */
         { vec2 d = root.xz - uCar.xy, c = vec2(d.x * uCar.w - d.y * uCar.z, d.x * uCar.z + d.y * uCar.w), q = abs(c) - vec2(uCarS.y, uCarS.x); float o2 = length(max(q, 0.0)), f = 1.0 - smoothstep(0.0, 0.75, o2), un = f * step(max(q.x, q.y), 0.0); vec2 side = vec2(sign(c.x) * uCar.w, -sign(c.x) * uCar.z); mp.xz += side * f * 0.5 * position.y * tall; mp.y = mix(mp.y, root.y + min(0.24, position.y * tall * 0.4), max(un, f * 0.35)); }
         vec4 mvPosition = modelViewMatrix * vec4(mp, 1.0); gl_Position = projectionMatrix * mvPosition;`).replace('#include <worldpos_vertex>', 'vec4 worldPosition = modelMatrix * vec4(mp, 1.0);');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.indirectSpecular *= 0.18; reflectedLight.directSpecular *= 0.2;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);').replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+ reflectedLight.indirectSpecular *= 0.18; reflectedLight.directSpecular *= 0.2;
+ #if NUM_DIR_LIGHTS > 0
+ /* light through the leaves, looked at against the sun */ reflectedLight.directDiffuse += directLight.color * RECIPROCAL_PI * (0.12 + 0.95 * pow(clamp(dot(-geometryViewDir, directLight.direction), 0.0, 1.0), 3.5)) * diffuseColor.rgb * vec3(1.3, 1.35, 0.45);
+ #endif`);
     }; return m;
   }
   _rocks() {

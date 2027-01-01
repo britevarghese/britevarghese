@@ -7,6 +7,7 @@
 //   RADIO          pick a station
 //   CAMERA         photo mode
 // The game is paused while the phone is open (mode 'paused', ui.current 'phone'); a ride runs in mode 'travel'.
+import { namedFalls } from '../places/Falls.js';
 import * as THREE from 'three';
 import { HIRE } from '../water/Jetties.js';
 import { GOODS, SOLD } from '../world/Goods.js';
@@ -176,6 +177,8 @@ export class Phone {
       const fare = this.trainFare(o.d);
       items.push({ icon: '🚆', label: o.name, sub: `train · ${Math.round(o.d / 1000)} km · ${formatMoney(fare)}${this.game.onFoot?.active ? '' : ' · car rides along'}`, color: '#7fd3ff', off: cash < fare ? `The ticket is ${formatMoney(fare)}` : null, fn: () => this.ride(o, fare) });
     }
+    // (and out to the waterfalls round about: the real ones, places/Falls.js)
+    { const f = this.game.focusState; for (const o of namedFalls().map((q) => ({ name: q.en, x: q.x + q.fx * 60, z: q.z + q.fz * 60, d: Math.hypot(q.x - f.x, q.z - f.z) })).filter((q) => q.d > 600 && q.d < 70000).sort((a, b) => a.d - b.d).slice(0, 4)) { const fare = this.fare(Math.min(o.d, 45000)); items.push({ label: o.name, sub: `waterfall · ${(o.d / 1000).toFixed(1)} km · ${formatMoney(fare)}`, color: '#7fd3ff', off: cash < fare ? `The fare is ${formatMoney(fare)}` : null, fn: () => this.ride(o, fare) }); } }
     this._screen('Travel', items, () => this.home(), 'An auto by the kilometre, trains to the cities');
   }
 

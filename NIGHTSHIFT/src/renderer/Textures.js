@@ -71,7 +71,7 @@ function fbm(n, seed, octaves = 5, base = 4) {
 // (the whole map set flat first, then only the pixels on a slope worked out, a row's neighbours found once: a car's
 // panel grooves - a megapixel, nearly all of it flat - took 40 ms the old way, a pixel at a time through a wrapping
 // lookup and Math.hypot, and that was most of the frame a street racer of a new model appeared in)
-function normalFromHeight(hc, strength = 2) {
+export function normalFromHeight(hc, strength = 2) {
   const w = hc.width, h = hc.height;
   const src = hc.getContext('2d').getImageData(0, 0, w, h).data;
   const out = canvas(w, h);

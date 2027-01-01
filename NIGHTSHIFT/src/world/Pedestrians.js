@@ -354,6 +354,7 @@ export class Pedestrians {
     };
     if (!sp) p.down.axis.set(1, 0, 0);
     this._bodyNow(p); if (p.human) { p.human.group.position.y = p.down.y - 0.75; p.human.group.updateMatrixWorld(true); }
+    bus.emit('ped:thrown', { ped: p, speed: sp, bike });
   }
 
   // a driver who has got out by themselves, after a crash: stands by their car, then goes to the side of the road (to: { x, z }) and looks at it
@@ -832,7 +833,7 @@ export class Pedestrians {
       if (!D.thud && R.landed) { D.thud = true; bus.emit('ped:land', { x: D.x, z: D.z, speed: hyp(D.vx, D.vz) }); }
       if (R.still) D.rest += dt; if (this._rises(p, D, dt, d)) return false;
       p.x = D.x; p.z = D.z; p.d = d; if (D.landed && D.t > 0.8 && d < 75 && p.fy === undefined) this._outOf(p, dt);
-      if ((D.rest > 25 && d > 40) || d > 200) { this._gone(p, i); return true; }
+      if ((D.rest > 25 && d > 40 && !p.hurtIn) || d > 200) { this._gone(p, i); return true; }
       return false;
     }
     if (!D.landed) {
@@ -860,7 +861,7 @@ export class Pedestrians {
     if (D.pending && D.t > 0.3 && p.human) { p.human.play(D.pending, { hold: true, rate: 1.3, fade: 0.15 }); D.pending = null; }
     p.x = D.x; p.z = D.z; p.d = d;
     // injured / out cold: lie there; gone once the player has moved on
-    if ((D.rest > 25 && d > 40) || d > 200) { this._gone(p, i); return true; }
+    if ((D.rest > 25 && d > 40 && !p.hurtIn) || d > 200) { this._gone(p, i); return true; }
     return false;
   }
 

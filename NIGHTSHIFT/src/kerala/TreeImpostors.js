@@ -18,8 +18,8 @@ export const CROWN_AO = `float crownAO(vec3 p, vec3 c, vec3 e) { float d = lengt
 export const LEAF_SHEEN = '#include <lights_physical_fragment>\n material.specularColor *= 0.3; material.specularColorBlended *= 0.3; material.specularF90 = 0.35;';
 export const LEAF_LIGHT = `#include <lights_fragment_end>
   #if NUM_DIR_LIGHTS > 0
-    { float thru = max(0.0, dot(-normal, directLight.direction)), graze = 1.0 - abs(dot(normal, directLight.direction));
-      reflectedLight.directDiffuse += lf * directLight.color * RECIPROCAL_PI * (0.62 * thru + 0.16 * graze) * diffuseColor.rgb * vec3(1.25, 1.35, 0.5); }
+    { float thru = max(0.0, dot(-normal, directLight.direction)), graze = 1.0 - abs(dot(normal, directLight.direction)), glow = pow(clamp(dot(-geometryViewDir, directLight.direction), 0.0, 1.0), 4.0);   /* (looked at against the sun a leaf glows) */
+      reflectedLight.directDiffuse += lf * directLight.color * RECIPROCAL_PI * (0.62 * thru + 0.16 * graze + 0.75 * glow) * diffuseColor.rgb * vec3(1.25, 1.35, 0.5); }
   #endif
   reflectedLight.indirectDiffuse *= 1.0 + 0.35 * lf;`;
 

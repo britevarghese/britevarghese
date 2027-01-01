@@ -411,7 +411,7 @@ export class TrafficRenderer {
     this.lit.position.copy(bo); const LP = this.lit.geometry.attributes.position.array, LC = this.lit.geometry.attributes.color.array;
     for (const c of cars) {
       const T = this.types[c.type];
-      if (!T || (c.spec?.bike && !c.parked && !c.riderOff && this._rw?.has(c.type))) continue;   // (nor a scooter riding by itself: with its rider, a second later)
+      if (!T || c.for || (c.spec?.bike && !c.parked && !c.riderOff && this._rw?.has(c.type))) continue;   // (nor a scooter riding by itself: with its rider, a second later)
       if (c.crush && this.crushed?.place(c, this.tick, camera)) { c.drawn = this.tick; continue; }   // (one that's been in a crash: Crushed.js)
       { const dx = c.x - camera.position.x, dz = c.z - camera.position.z; if (dx * dx + dz * dz > 260 && !VIEW.sees(c.x, c.y + 1, c.z, 6 + (T.length || 4.6) * 0.6)) continue; }   // (behind one's back, its shadow too)
       // (nor one behind a house. By day: at night its headlights are round the corner before it is)

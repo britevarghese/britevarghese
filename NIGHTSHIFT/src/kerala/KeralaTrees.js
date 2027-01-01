@@ -318,19 +318,25 @@ function blobLo() {
     part(new THREE.OctahedronGeometry(2.8, 0).scale(1.05, 0.85, 1.05).translate(0, 5.4, 0), 0x2f5424, R_FOLIAGE, { dark: 0.4, centre: [0, 4.4, 0] })]);
 }
 
+// The wind in them: the whole tree leans over and comes back, the more the higher up, each in its own time, its leaves trembling on top of that. uWind: where to (world) and how hard; the plants' own frames are turned each
+// its own way, so the wind is turned into them. (They stood like a photograph, in a storm too)
+const SWAY = (leaf) => `
+  { vec3 ax = instanceMatrix[0].xyz; vec3 wl = vec3(uWind.x, 0.0, uWind.y) * mat3(instanceMatrix) / max(dot(ax, ax), 1e-4); vec2 at = instanceMatrix[3].xz; float ht = max(transformed.y, 0.0), ph = dot(at, vec2(0.13, 0.19)), gu = 0.55 + 0.45 * sin(uWT * 0.43 + dot(at, vec2(0.021, 0.017)));
+    float le = ht * ht * 0.0042 * uWind.z * (0.55 * gu + 0.45 * sin(uWT * (1.15 + 0.4 * fract(ph)) + ph)); transformed.xz += wl.xz * min(le, 1.4);${leaf ? `
+    float fl = uWind.z * (0.018 + 0.05 * gu) * min(1.0, ht * 0.35); transformed += vec3(sin(uWT * 3.7 + position.x * 2.3 + position.z * 1.7 + ph * 9.0), 0.6 * sin(uWT * 4.9 + position.z * 2.9 + ph * 5.0), sin(uWT * 4.2 + position.y * 2.1 + position.x * 1.3 + ph * 7.0)) * fl;` : ''} }`;
 // a Lambert material whose instances vanish inside (lo) or outside (hi) radius uR of the camera
 function swapMaterial(U, near, map) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map: near ? map : null, alphaTest: near ? 0.42 : 0 });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uCam = U.uCam; sh.uniforms.uR = U.uR; sh.uniforms.uFar = U.uFar;
-    sh.uniforms.uM = U.uM;
-    sh.vertexShader = 'uniform vec3 uCam; uniform float uR; uniform float uFar; uniform float uM;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    sh.uniforms.uM = U.uM; sh.uniforms.uWind = U.uWind; sh.uniforms.uWT = U.uWT;
+    sh.vertexShader = 'uniform vec3 uCam, uWind; uniform float uR, uWT; uniform float uFar; uniform float uM;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       { vec3 ip = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; float dd = distance(ip.xz, uCam.xz);
-        ${near === 'mid' ? 'if (dd > uR || dd < uM) transformed *= 0.0;' : near ? 'if (dd > uR) transformed *= 0.0;' : 'if (dd < uR || dd > uFar) transformed *= 0.0;'} }`);
+        ${near === 'mid' ? 'if (dd > uR || dd < uM) transformed *= 0.0;' : near ? 'if (dd > uR) transformed *= 0.0;' : 'if (dd < uR || dd > uFar) transformed *= 0.0;'} }${near === true ? SWAY(true) : ''}`);
     // foliage normals point out of the crown on both faces: undo the back-face flip (no dark plates)
     sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal *= faceDirection;');
   };
-  m.customProgramCacheKey = () => (near === 'mid' ? 'klTreeMid' : near ? 'klTreeHi' : 'klTreeLo');
+  m.customProgramCacheKey = () => (near === 'mid' ? 'klTreeMid' : near ? 'klTreeHiW' : 'klTreeLo');
   return m;
 }
 
@@ -358,10 +364,10 @@ function modelMaterial(U, src, crown) {
   const leaf = m.alphaTest > 0;
   const cc = { value: crown?.c || new THREE.Vector3() }, ce = { value: crown?.e || new THREE.Vector3(1, 1, 1) };
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uCam = U.uCam; sh.uniforms.uM = U.uM; sh.uniforms.uSwap = U.uSwap; sh.uniforms.uCC = cc; sh.uniforms.uCE = ce;
-    sh.vertexShader = 'uniform vec3 uCam; uniform float uM; varying float vSwap; varying vec3 vPl;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    sh.uniforms.uCam = U.uCam; sh.uniforms.uM = U.uM; sh.uniforms.uSwap = U.uSwap; sh.uniforms.uCC = cc; sh.uniforms.uCE = ce; sh.uniforms.uWind = U.uWind; sh.uniforms.uWT = U.uWT;
+    sh.vertexShader = 'uniform vec3 uCam, uWind; uniform float uM, uWT; varying float vSwap; varying vec3 vPl;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vPl = position;
-      { vec3 ip = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; float dd = distance(ip.xz, uCam.xz); vSwap = (dd - uM) / 9.0 + 0.5; if (dd > uM + 5.0) transformed *= 0.0; }`);
+      { vec3 ip = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; float dd = distance(ip.xz, uCam.xz); vSwap = (dd - uM) / 9.0 + 0.5; if (dd > uM + 5.0) transformed *= 0.0; }${SWAY(leaf)}`);
     let f = `uniform float uSwap; uniform vec3 uCC, uCE; varying float vSwap; varying vec3 vPl;\n${DITHER}\n${CROWN_AO}\n` + sh.fragmentShader
       .replace('#include <map_fragment>', 'if (uSwap > 0.5 && vSwap > ign(gl_FragCoord.xy)) discard;\n#include <map_fragment>');
     if (leaf) f = f.replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\n diffuseColor.rgb *= crownAO(vPl, uCC, uCE);')
@@ -370,7 +376,7 @@ function modelMaterial(U, src, crown) {
       .replace('#include <lights_physical_fragment>', LEAF_SHEEN).replace('#include <lights_fragment_end>', 'const float lf = 1.0;\n' + LEAF_LIGHT);
     sh.fragmentShader = f;
   };
-  m.customProgramCacheKey = () => 'klTreeModel' + (leaf ? 'A' : '');
+  m.customProgramCacheKey = () => 'klTreeModelW' + (leaf ? 'A' : '');
   return m;
 }
 
@@ -395,7 +401,7 @@ function thin(geo, every, grow) {
 
 export class KeralaTrees {
   constructor(scene, preset) {
-    this.U = { uCam: { value: new THREE.Vector3() }, uR: { value: 260 }, uFar: { value: 2200 }, uM: { value: 0 }, uSwap: { value: 0 } };   // (uSwap: 1 once the pictures take over from the models)
+    this.U = { uCam: { value: new THREE.Vector3() }, uR: { value: 260 }, uFar: { value: 2200 }, uM: { value: 0 }, uSwap: { value: 0 }, uWind: { value: new THREE.Vector3(0.8, 0.6, 1) }, uWT: { value: 0 } };   // (uSwap: 1 once the pictures take over from the models)
     this.models = {};   // kind -> [{ geometry, material }] (the real models' parts, in the plant's own frame)
     this.trunks = {};   // kind -> [[x, z, radius]]: where a real model's trunks stand, in its own frame
     this.hiGeo = [palmHi(), broadHi(), bananaHi(), bushHi(), arecaHi(), rubberHi(), bambooHi(), grassHi()];
@@ -618,7 +624,7 @@ export class KeralaTrees {
     const onRoad = (e, n) => {
       if (tile.riv?.within(-(tile.E0 + e), tile.N0 + n, 1.5)) return true;
       if (tile.gro?.at(-(tile.E0 + e), tile.N0 + n, 2)) return true;   // (nor on a pitch)
-      if (tile.sta?.all.length && tile.sta.at(-(tile.E0 + e), tile.N0 + n, 2) || tile.lan?.near(e, n, 0.9) || tile.frt?.all.length && tile.frt.near(e, n, 5) || tile.prk?.near(e, n, 1) || tile.sig?.all.length && tile.sig.near(e, n, 1) || tile.lig?.all.some((q) => Math.abs(q.e - e) < 12 && Math.abs(q.n - n) < 12)) return true;
+      if (tile.sta?.all.length && tile.sta.at(-(tile.E0 + e), tile.N0 + n, 2) || tile.lan?.near(e, n, 0.9) || tile.fal?.all.length && tile.fal.near(e, n, 1.5) || tile.frt?.all.length && tile.frt.near(e, n, 5) || tile.prk?.near(e, n, 1) || tile.sig?.all.length && tile.sig.near(e, n, 1) || tile.lig?.all.some((q) => Math.abs(q.e - e) < 12 && Math.abs(q.n - n) < 12)) return true;
       if (tile.wor?.keep(-(tile.E0 + e), tile.N0 + n, 1.8)) return true;   // (nor through a temple's roof)
       if (inField(-(tile.E0 + e), tile.N0 + n, 24)) return true;   // (nor on an airfield)
       if (rails && (rails.near(e, n, 6.5, open) || rails.atStation(e, n))) return true;   // (clear of the railway)
@@ -776,7 +782,7 @@ export class KeralaTrees {
   // refill the detailed plants from the tiles around the camera when it has moved
   update(camera, tiles) {
     const p = camera.position;
-    this.U.uCam.value.copy(p);
+    this.U.uCam.value.copy(p); { const now = performance.now() / 1000, dt = Math.min(0.1, Math.max(0, now - (this._wt || now))), W = this.U.uWind.value, a = (this.blowA = (this.blowA || 0.6) + dt * 0.02 * Math.sin(now * 0.07)), k = this.blow ?? 1; this._wt = now; W.x = Math.sin(a); W.y = Math.cos(a); W.z += (k - W.z) * Math.min(1, dt * 0.5); this.U.uWT.value = (this.U.uWT.value + dt * (0.8 + 0.25 * W.z)) % 6283.18; }   // (blow: how hard, by the weather: Game)
     const vis = this.U.uFar.value + 1000;
     for (const t of tiles.values()) if (t.trees) t.trees.group.visible = hyp(-(t.E0 + TILE / 2) - p.x, t.N0 + TILE / 2 - p.z) < vis;
     const ver = tiles.size + [...tiles.values()].filter((t) => t.trees).length * 1000;

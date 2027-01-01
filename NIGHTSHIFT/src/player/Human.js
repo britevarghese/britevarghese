@@ -34,6 +34,8 @@ const PROPS = {
   phone() { const g = pgeo(), m = new THREE.Mesh(g.phone, g.black); m.add(new THREE.Mesh(g.screen, g.lit)); m.castShadow = true; return m; },
   stick() { const g = pgeo(), m = new THREE.Mesh(g.stick, g.cane); m.castShadow = true; return m; },
   tea() { const g = pgeo(), m = new THREE.Mesh(g.tea, g.brew); m.add(new THREE.Mesh(g.glass, g.clear)); return m; },
+  // (a policeman's notebook, open, and the pen)
+  write() { const g = pgeo(); g.pad ||= new THREE.BoxGeometry(0.11, 0.012, 0.16); g.leaf ||= new THREE.PlaneGeometry(0.1, 0.15).rotateX(-Math.PI / 2).translate(0, 0.0065, 0); g.pen ||= new THREE.CylinderGeometry(0.0045, 0.0045, 0.14, 6).translate(0, 0.07, 0); g.cover ||= new THREE.MeshStandardMaterial({ color: 0x3a1f16, roughness: 0.7 }); g.page ||= new THREE.MeshStandardMaterial({ color: 0xf3efe2, roughness: 0.9 }); g.ink ||= new THREE.MeshStandardMaterial({ color: 0x16244a, roughness: 0.35 }); const m = new THREE.Group(), pad = new THREE.Group(); pad.add(new THREE.Mesh(g.pad, g.cover), new THREE.Mesh(g.leaf, g.page)); m.add(pad, new THREE.Mesh(g.pen, g.ink)); return m; },
 };
 
 // joint position for a two-bone chain root a -> target t, lengths l1 / l2, bending toward `hint`
@@ -589,6 +591,8 @@ export class Human {
       case 'annoyed': this._hand('Right', -0.42, 1.24 + Math.abs(Math.sin(t * 5)) * 0.2, 0.38, S, k, 0); break;
       case 'call': this._hand('Right', -0.13, 1.58, 0.07, S, k, 1); this._prop('phone', k, true); break;
       case 'phone': this._hand('Right', -0.05, 1.22, 0.3, S, k, 0.5); this._prop('phone', k); break;
+      // (the book in the left hand before the chest, the pen going along its lines)
+      case 'write': { const u = (G.a * 0.55) % 1, n = Math.floor(G.a * 0.55) % 5, wx = 0.035 - u * 0.07 + Math.sin(G.a * 17) * 0.004, wz = 0.03 - n * 0.015; this._hand('Left', 0.05, 1.13, 0.3, S, k, 1); this._hand('Right', wx - 0.045, 1.19 + Math.abs(Math.sin(G.a * 17)) * 0.004, 0.3 + wz, S, k, 0.4); this._book(k, wx, wz, S); break; }
       case 'tea': {
         // the glass at the chest, up to the mouth for a second and a half now and then
         if (t > G.sip + 1.8) G.sip = t + 5 + Math.random() * 8;
@@ -681,6 +685,11 @@ export class Human {
     for (let i = 0; i < 2; i++) if (Math.abs(D[i] - low) > 0.006) this._foot(i ? 'Right' : 'Left', 0, D[i] - low, 0);
   }
   // what's in the right hand: a phone, a glass of tea (its own mesh, made the first time)
+  _book(k, x, z, S) {
+    if (this.prop?.userData.kind !== 'write') { if (this.prop) this.group.remove(this.prop); this.prop = PROPS.write(); this.prop.userData.kind = 'write'; this.group.add(this.prop); this.prop.traverse((o) => o.layers.mask = this.group.children[0].layers.mask); }
+    const P = this.prop, M = this.B.LeftHandMiddle1 || this.B.LeftHand; this.grip('Left', k, 'glass'); this.grip('Right', k, 'phone'); P.visible = k > 0.5; if (!P.visible) return; wpos(M, _v0); this.group.worldToLocal(_v0);
+    const [pad, pen] = P.children; P.position.set(0, 0, 0); pad.position.set(_v0.x - 0.035, _v0.y + 0.035, _v0.z + 0.015); pad.rotation.set(0.35, 0, 0); pen.position.set(pad.position.x + x, pad.position.y + 0.012 - z * 0.34, pad.position.z + z); pen.rotation.set(0.25, 0, 0.75);
+  }
   _prop(kind, k, ear = false) {
     if (this.prop?.userData.kind !== kind) { if (this.prop) this.group.remove(this.prop); this.prop = PROPS[kind](); this.prop.userData.kind = kind; this.group.add(this.prop); this.prop.traverse((o) => o.layers.mask = this.group.children[0].layers.mask); }
     const P = this.prop, W = this.B.RightHand, M = this.B.RightHandMiddle1; this.grip('Right', k, kind === 'tea' ? 'glass' : 'phone'); P.visible = k > 0.4; if (!P.visible) return;

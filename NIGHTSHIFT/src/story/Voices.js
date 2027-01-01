@@ -220,6 +220,40 @@ export const SHOUT = {
   bump: [['നോക്കി നടക്ക്!', 'Look where you\'re going!'], ['അയ്യോ! പതുക്കെ!', 'Aiyo! Slowly!']], near: [['കൊല്ലാൻ നോക്ക്വാണോ?!', 'Do you want to kill us?!'], ['ആരാ നിനക്ക് ലൈസൻസ് തന്നേ?!', 'Who gave you a licence?!']], horn: [['കേട്ടു കേട്ടു! നാട് മുഴുവൻ കേട്ടു!', 'I heard! The whole town heard!'], ['ഞാനെങ്ങോട്ട് മാറാനാ, മരത്തിൽ കേറണോ?', 'Where shall I go, up the tree?']],
   gun: [['അയ്യോ, വെടിവെക്കല്ലേ!', "Please, don't shoot!"], ['എന്ത് വേണേലും എടുത്തോ!', 'Take whatever you want!']], help: [['ആരെങ്കിലും ആംബുലൻസ് വിളിക്ക്!', 'Somebody call an ambulance!'], ['വെള്ളം കൊണ്ടുവാ, വേഗം!', 'Bring water, quickly!']], hi: [['നമസ്കാരം!', 'Namaskaram!'], ['സുഖല്ലേ?', 'All well?']], fight: [['എന്നാ കാണിച്ചുതരാം!', "I'll show you, then!"]], pardon: [['ഒന്ന് മാറിത്തരുമോ?', 'Would you let me by?'], ['ഒന്ന് പോയ്ക്കോട്ടെ.', 'Let me past, please.']], bye: [['പിന്നെ കാണാം!', 'See you!'], ['ശരി, പോട്ടെ!', "Right, I'm off!"]],
 };
+// at an accident (world/Rescue.js, world/Pointsman.js). v: whose voices it's spoken in ('m1' a younger man's, 'm2' an older one's; none: anybody's)
+export const SCENE = {
+  call108: { L: [['ഹലോ, ആംബുലൻസല്ലേ? ഇവിടെ ഒരു അപകടം നടന്നു. ഒരാൾക്ക് പരിക്കുണ്ട്. വേഗം വരണം!', "Hello, is that the ambulance? There's been an accident here. Somebody is hurt. Come quickly!"], ['വണ്ടി ഇടിച്ച് ഒരാൾ റോഡിൽ കിടക്കുന്നു. വേഗം ആംബുലൻസ് അയക്ക്!', "Somebody's been hit and is lying in the road. Send an ambulance, quickly!"]] },
+  callpolice: { L: [['ഹലോ, പോലീസ് സ്റ്റേഷനല്ലേ? ഇവിടെ രണ്ട് വണ്ടി കൂട്ടിയിടിച്ചു. റോഡ് ബ്ലോക്കാ.', 'Hello, is that the police station? Two vehicles have crashed here. The road is blocked.']] },
+  stay: { L: [['അനങ്ങണ്ട. ആംബുലൻസ് ഇപ്പോ വരും.', "Don't move. The ambulance is on its way."], ['കണ്ണ് തുറക്ക്! കേൾക്കുന്നുണ്ടോ?', 'Open your eyes! Can you hear me?']] },
+  medsee: { v: ['m1'], L: [['മാറി നിൽക്ക്, ഞങ്ങൾ നോക്കട്ടെ.', 'Stand back, let us see.'], ['പേടിക്കണ്ട. ഞങ്ങൾ എത്തി.', "Don't worry. We're here now."]] },
+  medlift: { v: ['m1'], L: [['ഒന്ന്, രണ്ട്, മൂന്ന്. പൊക്ക്!', 'One, two, three. Lift!']] },
+  medgo: { v: ['m1'], L: [['ആശുപത്രിയിലേക്ക് കൊണ്ടുപോവാം. വഴി താ!', "We're taking them to hospital. Make way!"]] },
+  askwhat: { v: ['m2'], L: [['എന്താ ഇവിടെ സംഭവിച്ചത്?', 'What happened here?']] },
+  askwho: { v: ['m2'], L: [['ആരാ വണ്ടി ഓടിച്ചത്? ലൈസൻസ് കാണിക്ക്.', 'Who was driving? Show me your licence.']] },
+  askseen: { v: ['m2'], L: [['നിങ്ങൾ കണ്ടോ? പേരും ഫോൺ നമ്പറും പറ.', 'Did you see it? Give me your name and phone number.']] },
+  noted: { v: ['m2'], L: [['ശരി, എഴുതി എടുത്തു. സ്റ്റേഷനിലേക്ക് ഒന്ന് വരണം.', "All right, I've written it down. You'll have to come to the station."]] },
+  askyou: { v: ['m2'], L: [['നിങ്ങളാണോ ഓടിച്ചത്? എന്താ ഉണ്ടായത്?', 'Were you the one driving? What happened?']] },
+  toyou: { v: ['m2'], L: [['റിപ്പോർട്ട് എഴുതിയിട്ടുണ്ട്. ഇനി സൂക്ഷിച്ച് ഓടിക്ക്.', "I've written the report. Drive carefully from now on."]] },
+  saw: { L: [['ഞാൻ കണ്ടതാ സാർ. നല്ല സ്പീഡിലായിരുന്നു.', 'I saw it, sir. It was going really fast.'], ['പെട്ടെന്നായിരുന്നു സാർ. ഒന്നും ചെയ്യാൻ പറ്റിയില്ല.', 'It was so sudden, sir. There was nothing anybody could do.']] },
+  drove: { L: [['ഞാനാ സാർ ഓടിച്ചത്. ബ്രേക്ക് പിടിച്ചിട്ടും നിന്നില്ല.', "I was driving, sir. I braked, but it wouldn't stop."]] },
+  here: { L: [['ഇതാ സാർ.', 'Here you are, sir.']] },
+  // the policeman in the road: to this one and that one, by what they drive
+  go_auto: { v: ['m2'], L: [['ഓട്ടോ, മുന്നോട്ട് പോ!', 'Auto, move on!'], ['ആ ഓട്ടോ ആദ്യം പോട്ടെ!', 'Let that auto go first!']] },
+  go_bike: { v: ['m2'], L: [['ബൈക്ക്, സൈഡിലൂടെ പോ!', 'Bike, go by the side!']] },
+  go_scooter: { v: ['m2'], L: [['സ്കൂട്ടർ, വേഗം പോ!', 'Scooter, go on, quickly!']] },
+  go_bus: { v: ['m2'], L: [['ബസ്, പതുക്കെ മുന്നോട്ട് എടുക്ക്!', 'Bus, come forward, slowly!']] },
+  go_lorry: { v: ['m2'], L: [['ലോറി, മുന്നോട്ട് വാ, വാ!', 'Lorry, come on, come on!']] },
+  go_jeep: { v: ['m2'], L: [['ജീപ്പ്, മുന്നോട്ട് എടുക്ക്!', 'Jeep, move forward!']] },
+  go_car: { v: ['m2'], L: [['ആ കാറ്, മുന്നോട്ട് എടുക്ക്!', 'That car, move forward!']] },
+  go_white: { v: ['m2'], L: [['ആ വെള്ള കാറ്, മുന്നോട്ട് എടുക്ക്!', 'That white car, move forward!']] },
+  go_black: { v: ['m2'], L: [['ആ കറുത്ത കാറ്, മുന്നോട്ട് എടുക്ക്!', 'That black car, move forward!']] },
+  go_red: { v: ['m2'], L: [['ആ ചുവന്ന കാറ്, മുന്നോട്ട് എടുക്ക്!', 'That red car, move forward!']] },
+  go_blue: { v: ['m2'], L: [['ആ നീല കാറ്, മുന്നോട്ട് എടുക്ക്!', 'That blue car, move forward!']] },
+  hold: { v: ['m2'], L: [['നിർത്ത്! അവിടെ നിൽക്ക്!', 'Stop! Wait there!'], ['നിങ്ങൾ കുറച്ച് നിൽക്ക്. അവര് പോട്ടെ.', 'You wait a little. Let them through.']] },
+  way: { v: ['m2'], L: [['ആംബുലൻസിന് വഴി കൊടുക്ക്! എല്ലാവരും നിർത്ത്!', 'Make way for the ambulance! Everybody stop!']] },
+  crowd: { v: ['m2'], L: [['കൂടി നിൽക്കാതെ മാറി നിൽക്ക്!', "Don't crowd round, stand back!"]] },
+  clear: { v: ['m2'], L: [['ശരി, ഇനി എല്ലാവരും പോക്കോ.', 'All right, everybody can go now.']] },
+};
 // two people's exchanges, a line each in turn
 export const CHATS = [
   [['ബസ് ഇന്നും ലേറ്റാ.', 'The bus is late again.'], ['എന്നാ അത് സമയത്തിന് വന്നിട്ടുള്ളേ?', 'When was it ever on time?'], ['അനിയൻ ഏഴുമണിക്ക് തലശ്ശേരീന്ന് പുറപ്പെട്ടതാ. ഇപ്പഴും എത്തീട്ടില്ല.', 'My brother left Thalassery at seven. He is still not here.'], ['എന്നാ ബിരിയാണി കഴിക്കാൻ ഇറങ്ങിക്കാണും.', 'Then he has stopped for biriyani.']],

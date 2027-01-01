@@ -282,6 +282,9 @@ export class AudioManager {
     E.dropHP = f('highpass', 1200); E.dropGain = g(0);
     E.drops.connect(E.dropHP).connect(E.dropGain).connect(out);
 
+    // a waterfall near by (places/Falls.js): a low roar, and the hiss of its spray close to
+    E.fallLP = f('lowpass', 420, 0.5); E.fallGain = g(0); E.brown.connect(E.fallLP).connect(E.fallGain).connect(out); E.fallBP = f('bandpass', 1700, 0.35); E.fallHiss = g(0); E.pink.connect(E.fallBP).connect(E.fallHiss).connect(out);
+
     // wind (speed)
     E.windBP = f('bandpass', 400, 0.9); E.windGain = g(0);
     E.gust = osc('sine', 0.13); E.gustD = g(120); E.gust.connect(E.gustD).connect(E.windBP.frequency);
@@ -508,6 +511,8 @@ export class AudioManager {
 
   // ------------------------------------------------------------------ police / traffic
 
+  // (how near, 0..1; far: how much of its hiss the air has taken)
+  setFall(k, far = 0) { const N = this.envNodes; if (!this.ready || !N?.fallGain || (this._fallK === k && k === 0)) return; this._fallK = k; const t = this.ctx.currentTime; N.fallGain.gain.setTargetAtTime(k * 1.5, t, 0.4); N.fallHiss.gain.setTargetAtTime(k * (1 - far) * 0.5, t, 0.4); N.fallBP.frequency.setTargetAtTime(1900 - far * 900, t, 0.4); }
   setSirens(list) {
     if (!this.ready) return;
     const t = this.ctx.currentTime;

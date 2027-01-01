@@ -2,6 +2,7 @@
 // pre-drawn image, so this keeps a ~5 km window around the player, drawn from the loaded tiles (water,
 // roads by class, buildings) and redrawn when the player has moved well away from its centre. Same
 // interface as MapRenderer (canvas, px/pz, wx/wz) so the HUD needs no changes.
+import { namedFalls } from '../places/Falls.js';
 import { MAP_SCALE } from '../ui/MapRenderer.js';
 import { TILE } from './KeralaTile.js';
 
@@ -182,6 +183,11 @@ export class KeralaOverview {
       c.font = `${city ? 600 : 400} ${(city ? 15 : town ? 12 : 10) * dpr}px Segoe UI, Arial`; c.fillStyle = city ? 'rgba(255,255,255,0.95)' : 'rgba(220,230,220,0.8)';
       c.fillText(p[1], a, b - (city ? 9 : 6) * dpr);
       { const tw = c.measureText(p[1]).width, fs = (city ? 15 : town ? 12 : 10) * dpr, yb = b - (city ? 9 : 6) * dpr; this.labelBoxes.push([a - tw / 2, yb - fs, a + tw / 2, yb + 3 * dpr], [a - 4 * dpr, b - 4 * dpr, a + 4 * dpr, b + 4 * dpr]); }
+    }
+    // the waterfalls that have a name (places/Falls.js): a drop, and the name from nearer by
+    if (ppm > 0.0022) for (const f of namedFalls()) {
+      if (f.x < x0 || f.x > x1 || f.z < z0 || f.z > z1) continue; const [a, b] = P(f.x, f.z), r = (ppm > 0.01 ? 5 : 3.6) * dpr; c.fillStyle = '#5fc8ff'; c.strokeStyle = 'rgba(6,20,32,0.8)'; c.lineWidth = dpr; c.beginPath(); c.moveTo(a, b - r * 1.5); c.bezierCurveTo(a + r * 0.9, b - r * 0.3, a + r, b + r, a, b + r); c.bezierCurveTo(a - r, b + r, a - r * 0.9, b - r * 0.3, a, b - r * 1.5); c.fill(); c.stroke();
+      if (ppm > 0.006) { const w = f.en.length * 6 * dpr; if (placed.some(([x, y, ww]) => Math.abs(x - a) < (w + ww) / 2 && Math.abs(y - b - 14 * dpr) < 15 * dpr)) continue; placed.push([a, b + 14 * dpr, w]); c.font = `400 ${11 * dpr}px Segoe UI, Arial`; c.fillStyle = 'rgba(150,215,255,0.9)'; c.fillText(f.en, a, b + 17 * dpr); this.labelBoxes.push([a - w / 2, b + 6 * dpr, a + w / 2, b + 20 * dpr]); }
     }
     if (ppm < 0.01) {
       c.font = `700 ${17 * dpr}px Segoe UI, Arial`; c.fillStyle = 'rgba(160,230,180,0.5)';
