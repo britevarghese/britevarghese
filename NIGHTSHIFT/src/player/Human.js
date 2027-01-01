@@ -686,7 +686,7 @@ export class Human {
   // each foot on what's under it (ground(x, z): its height), the hips down to the lower of the two. After animate()
   feet(ground, y, dt) {
     const B = this.B, H = B.Hips, D = (this.fd ||= [0, 0]); if (!B.LeftFoot || !B.RightFoot || !H) return; const e = Math.exp(-dt * 16); let any = false;
-    for (let i = 0; i < 2; i++) { const p = wpos(B[i ? 'RightToeBase' : 'LeftToeBase'] || B[i ? 'RightFoot' : 'LeftFoot'], _v0).lerp(wpos(B[i ? 'RightFoot' : 'LeftFoot'], _v1), 0.5), d = clamp(ground(p.x, p.z) - y, -0.4, 0.4); D[i] = d + (D[i] - d) * e; if (Math.abs(D[i]) > 0.012) any = true; }
+    for (let i = 0; i < 2; i++) { const p = wpos(B[i ? 'RightToeBase' : 'LeftToeBase'] || B[i ? 'RightFoot' : 'LeftFoot'], _v0).lerp(wpos(B[i ? 'RightFoot' : 'LeftFoot'], _v1), 0.5); let d = ground(p.x, p.z) - y; if (!(Math.abs(d) < 0.25)) { this.edge = { x: p.x, z: p.z, d }; d = 0; }   /* (up to a kerb's height: at a wall's foot or a bank's edge one stood on one leg, the other foot up on it, or in the air) */ D[i] = d + (D[i] - d) * e; if (Math.abs(D[i]) > 0.012) any = true; }
     if (!any) return; const low = Math.min(0, D[0], D[1]) * 0.92;
     if (low < -0.004) { (this._hp ||= new THREE.Vector3()).copy(H.position); this._hpOn = true; H.parent.getWorldQuaternion(_qp).invert(); H.position.add(_v0.set(0, low / H.parent.getWorldScale(_v1).y, 0).applyQuaternion(_qp)); H.updateWorldMatrix(false, true); }
     for (let i = 0; i < 2; i++) if (Math.abs(D[i] - low) > 0.006) this._foot(i ? 'Right' : 'Left', 0, D[i] - low, 0);

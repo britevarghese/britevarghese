@@ -902,7 +902,9 @@ export class OnFoot {
       body.rotation.order = 'YXZ'; body.rotation.set(lean, s.yaw, 0);
       body.updateMatrixWorld(true);
       this.human.animate(v, dt, s.onGround === false && !this.climb);
-      if (this.climb) this._climbPose(); else if (s.onGround && !this.inter.busy && !this.seq && !this.game.interiors?.active) this.human.feet((x, z) => this.footing.at(x, z, s.y, 0.04), s.y, dt);
+      if (this.climb) this._climbPose(); else if (s.onGround && !this.inter.busy && !this.seq && !this.game.interiors?.active) { const h = this.human; h.edge = null; h.feet((x, z) => this.footing.at(x, z, s.y, 0.04), s.y, dt);
+        // (standing with a foot over an edge higher than that: a little away from it, till both are on the same ground)
+        if (h.edge && s.speed < 0.25) { const ex = h.edge.x - s.x, ez = h.edge.z - s.z, l = Math.hypot(ex, ez), m = Math.min(0.02, dt * 0.35); if (l > 0.02 && this._free(s.x - ex / l * 0.12, s.z - ez / l * 0.12)) { s.x -= ex / l * m; s.z -= ez / l * m; } } }
       this.pistol.pose();
     } else {
       const sw = Math.min(1, v / 2) * (v > 3 ? 0.95 : 0.55);

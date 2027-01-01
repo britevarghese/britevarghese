@@ -30,6 +30,7 @@ import { Crushed, dentVehicle } from '../traffic/Crushed.js';
 import { Aside } from '../world/Aside.js';
 import { BeamCones } from '../renderer/BeamCones.js';
 import { Pace } from './Pace.js';
+import { GameLog } from './GameLog.js';
 import { Human } from '../player/Human.js';
 import { StillShadows } from '../renderer/StillShadows.js';
 import { VIEW } from '../renderer/ViewCull.js';
@@ -250,6 +251,7 @@ export class Game {
     this.garage = new Garage(this);
     this.net = new NetworkClient(this);
     this.cheats = new Cheats(this);
+    this.log = new GameLog(this);   // (what's done, what's slow, what looks wrong)
     this.net.connect().catch(() => {});
     this._wireEvents();
     this._wireAudioUnlock();
@@ -1103,7 +1105,7 @@ export class Game {
     const now = performance.now();
     let dt = (now - this.last) / 1000;
     this.last = now;
-    this._governor(dt);
+    this._governor(dt); this.log?.begin(dt);
     this.frameMs = lerp(this.frameMs, dt * 1000, 0.1);
     this.frames++; this.fpsT += dt;
     // A step is a twentieth of a second at the most (longer, things jump through each other); under twenty frames a second
@@ -1118,7 +1120,7 @@ export class Game {
     this._drawn = false; const t0 = performance.now();
     if (n > 1) { this._noDraw = true; try { for (let k = 1; k < n; k++) { this._update(dt); this.input.endFrame(); } } catch (e) { console.error('[Game] update error', e); } this._noDraw = false; this._simMs = lerp(this._simMs ?? 20, (performance.now() - t0) / (n - 1), 0.1); }
     try { this._update(dt); } catch (e) { console.error('[Game] update error', e); if (!this._drawn && this.state.mode !== 'garage') try { this.rm.render(this.scene, this.camera, dt); } catch { /* drawing failed too */ } if (this.rm.backend === 'webgpu' && /GPU|WebGPU|createView/i.test(String(e?.message) + String(e?.stack))) this.rm.failWebGPU(e.message); this._errCount = (this._errCount || 0) + 1; if (this._errCount < 4) this.ui?.toast(`Error: ${e.message}`, 'err', 5); }
-    this.input.endFrame(); this._workMs = performance.now() - now;
+    this.input.endFrame(); this._workMs = performance.now() - now; this.log?.end();
   }
 
   // (out of the window of the car you've bumped, or that bumped you)
@@ -1129,7 +1131,7 @@ export class Game {
     if (this.world?.kerala) this.voice?.load();
     this.voice?.update(dt, mode !== 'drive' && mode !== 'cutscene' && mode !== 'busted');   // (nobody goes on talking behind the pause menu)
     const input = this.input;
-    input.update(dt);
+    input.update(dt); if (input.pressed.size) this.log?.keys(input.pressed);
     // the mouse is captured only while driving or on foot (menus, map and pause get the pointer back)
     input.lockable = mode === 'drive' && !this.photo?.active && !this.cheats?.asking && !(this.talk?.open_ && !this.talk.open_.call);   // (nor while one types)
     if (!input.lockable && document.pointerLockElement) document.exitPointerLock?.();
@@ -1203,15 +1205,18 @@ export class Game {
       this.boats?.update(dt, this.camera.position, this.wakes); this.jetties?.update(dt, this.focusState);
       this.klPolice?.update(dt, this.player.state); this.klPolice?.sync(dt, this.camera.position);
       this.story.update(dt, input, driving);
+      this.log?.lap('story, boats, police posts');
       if (!this.world.kerala) this.empire.update(dt, input, driving); // Port Halvern's properties (Kerala has its own businesses)
       // street rivals (Kerala too; not while a phone job is on, or its passenger sits through a race)
       this.rivals.update(dt, driving && !this.story.active && !this.jobs?.working, !!(this.story.active || this.jobs?.working));
       this._preVel = { vx: player.state.vx, vz: player.state.vz }; // before this frame's impacts (a thrown rider keeps it)
       const events = player.update(dt);
+      this.log?.lap('your car');
       this._playerEvents(events, dt);
       // police + traffic
       this.police.update(dt, this.traffic);
       this.incidents.update(dt); this.aside.update(dt); this.falls.update(dt); if (this.world.trees) this.world.trees.blow = 1 + (this.env.rain || 0) * 1.3 + (this.env.storm || 0) * 1.6;   // (the wind in the trees)
+      this.log?.lap('police, accidents');
       // debug: SHOW VEHICLE INTERACTION SOCKETS (F7)
       // debug: environment stats (F8), environment detail layers on/off for A/B perf (F9), cycle weather (F4)
       if (input.consume('envStats')) { this.showEnvStats = !this.showEnvStats; if (this.showEnvStats) this.showDev = true; }
@@ -1226,7 +1231,9 @@ export class Game {
       else if (this.onFoot.inter.st) this.onFoot.inter.update(dt, pin); // at the wheel (or finishing getting in)
       if (this.wakes) { this.wakes.setMost(this.preset.particles < 0.4 ? 1 : this.preset.particles < 0.7 ? 3 : 4); this.wakes.update(dt, this.camera.position); }
       this.onFoot.updateParked(dt, this.camera.position, this.env.state);
+      this.log?.lap('you on foot');
       if (!this.onFoot.onBus || this.interiors.pending) this.interiors.update(dt, this.env.state);
+      this.log?.lap('rooms');
       this.env.indoors = !!this.interiors.active;
       for (const v of this.onFoot.parked) if (Math.abs(v.state.x - player.state.x) < 8 && Math.abs(v.state.z - player.state.z) < 8) { const h = VehiclePhysics.resolvePair(player.physics, v.physics); this.bumped(v, h); }
       this._drown(dt);
@@ -1238,6 +1245,7 @@ export class Game {
       const fs = this.focusState;
       if (this.world.kerala) { this.traffic.buses = this.peds.buses = this.buses; this.buses.update(dt, fs); this.traffic.trains = this.peds.trains = this.world.trains = this.trains; this.trains.update(dt, fs, this.camera); this.world.ferries = this.ferries; this.ferries.update(dt, fs, this.camera, this.wakes); this.flights.update(dt, fs, this.camera); }
       this.traffic.update(dt, fs, this.onFoot.active ? { x: Math.sin(fs.yaw), z: Math.cos(fs.yaw) } : fwd, dynamic, player);
+      this.log?.lap('traffic');
       // (all those with a body of their own that aren't you: police, fire engine, ambulance, racers, the story's cars. None goes through another)
       this._apart(dynamic, player);
       // player vs police
@@ -1297,6 +1305,7 @@ export class Game {
       this._people(dt, driving, input);
       if (driving) this.replay.record(dt);
       this.net.update(dt);
+      this.log?.lap('jobs, sounds of the street');
     }
 
     // environment & world streaming (always, so menus have a living background)
@@ -1339,7 +1348,9 @@ export class Game {
     // (the world streams round the player, and makes the trees there solid: it kept the start's position, so the
     // menu's first frame, its camera still at the origin, unloaded the start's tiles, and trees were solid only there)
     if (this.world.focus && this.player) { const f = this.focusState; this.world.focus.x = f.x; this.world.focus.z = f.z; }
+    this.log?.lap('sky, weather');
     this.world.update(dt, this.camera, this.env.state); this.wild?.update(dt);
+    this.log?.lap('the world built');
     if (this.mapRenderer.update) { const f = this.focusState; this.mapRenderer.update(f.x, f.z); }
     // camera
     const nitroFx = player.state.nitroActive ? 1 : 0;
@@ -1376,6 +1387,7 @@ export class Game {
     // (whatever camera it is - a scene's, a replay's beside the road, photo mode's - never in the ground)
     if ((mode === 'drive' || mode === 'photo' || mode === 'replay' || mode === 'cutscene') && !this.interiors?.active && !this.env.indoors && this.world.layout?.groundHeight) { const c = this.camera.position, g = this.world.layout.groundHeight(c.x, c.z, c.y + 0.5) + 0.3; if (c.y < g && g - c.y < 12) c.y = g; }
     this.phone.update(dt);
+    this.log?.lap('camera, map, phone');
     // sync visuals
     const camPos = this.camera.position;
     if (!syncedEarly) player.sync(dt, camPos, this.env.state);
@@ -1389,6 +1401,7 @@ export class Game {
     this.fx.setLight(this.env.state.night); this.fx.setAir(this.env); if (simulate) this.fx.traffic(this.traffic.renderList || [], camPos, dt, this.env.state);
     this.fx.update(simulate ? dt : 0, this.camera);
     this.debris.update(simulate ? dt : 0);
+    this.log?.lap('dust, rain');
     VIEW.set(this.camera, !!this.mirrors?.on || mode === 'photo' || !!this._wide); BEHIND.at(this.camera, dt, this.world.collision, VIEW.on);
     if (this.trafficRenderer) {
       const moving = this.replay.active ? this.replay.trafficList : this.traffic.renderList;
@@ -1396,6 +1409,7 @@ export class Game {
       this.trafficRenderer.update(moving.concat(this._parkedNear(dt)), this.camera, this.env.state.night, this.world.lights);
       // the drivers in the cars just drawn (none in a replay's: its cars are new objects every frame)
       this.trafficDrivers.update(dt, this.replay.active ? [] : moving, this.replay.active ? [] : this.incidents?.cabs() || []);
+      this.log?.lap('traffic drawn up');
     }
     this._wetReflections([player, ...this.police.vehicles(), ...this.races.vehicles(), ...this.rivals.vehicles()]);
     // who pedestrians fight: the player on foot
@@ -1406,6 +1420,7 @@ export class Game {
     this.peds.traffic = this.traffic.cars;
     this.traffic.crossing = this.peds.peds.filter((q) => q.crossing && !q.down); this._roadFolk(simulate ? dt : 0);
     this.peds.update(simulate ? dt : 0, this.camera, [player, ...this.police.vehicles(), ...this.incidents.vehicles()], this.preset.pedestrians > 0);
+    this.log?.lap('people');
     // audio
     this._audio(dt, mode);
     // render
@@ -1442,10 +1457,12 @@ export class Game {
     this.fx2.view = (this.airView ||= new AirView()).update(this, simulate ? dt : 0, mode === 'drive' || !this.onFoot.active); { const low = this.preset.post === 'off' && this.preset.textureSize > 256 && !this.rm.look; if (low || this.cones) (this.cones ||= new BeamCones(this.scene)).update(this.fx2.view.air, low); }
     this.fx2.driving = mode === 'drive' && !this.onFoot.active; this.fx2.still = !simulate; this.fx2.went = (this.fx2.went || 0) + 1;
     if (this._kinds?.left && this.state.mode === 'drive') this._firstSight();
-    this.newcomers?.update(dt); this.rm.render(this.scene, this.camera, dt); this._drawn = true;
+    this.log?.lap('mirrors, light');
+    this.newcomers?.update(dt); this.rm.render(this.scene, this.camera, dt); this._drawn = true; this.log?.lap('drawing'); this.log?.drawn(this.rm.renderer.domElement);
     if (mode === 'photo') this.photo.afterRender();
     // UI
     if (mode !== 'menu' && mode !== 'photo' && mode !== 'replay' && mode !== 'cutscene') this.hud.update(dt + (this._hudDt || 0), this);
+    this.log?.lap('words on the screen');
     this.save.update(dt + (this._hudDt || 0)); this._hudDt = 0;
     this._dev();
   }

@@ -44,6 +44,7 @@ export const DEFAULT_SETTINGS = {
     voices: true,             // ... and aloud (audio/Voice.js)
     subtitles: true,          // the line being said, small, at the bottom
     learning: true,           // the people and drivers go on learning on this computer while you play (life/Learning.js)
+    log: true,                // what's done, what's slow and what looks wrong is written down, on this computer only (core/GameLog.js)
     thoughts: true,           // what somebody in the street is thinking, over their head, when you look at them (life/Will.js)
   },
   audio: { master: 0.8, engine: 0.85, traffic: 0.6, police: 0.75, music: 0.45, environment: 0.7, voice: 1 },

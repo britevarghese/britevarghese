@@ -158,7 +158,7 @@ export class Effects {
     const k = preset.particles, pool = (n, col, o) => (gl ? new Puffs(scene, n, col, o) : new SmokePool(scene, n, col));
     this.smoke = pool(Math.floor(260 * k) + 40, 0xd8dce0, { opacity: 0.3 });
     this.dust = pool(Math.floor(420 * k) + 60, gl ? 0xb59a80 : 0x8a7a66, { opacity: 0.27, rise: 0.22, drag: 1.15, thin: 0.9 });
-    this.mist = gl ? new Puffs(scene, Math.floor(420 * k) + 60, 0xe4eaee, { opacity: 0.27, rise: -0.35, drag: 1.7, thin: 0.9 }) : this.smoke;
+    this.mist = gl ? new Puffs(scene, Math.floor(420 * k) + 60, 0xe4eaee, { opacity: 0.19, rise: -0.35, drag: 1.7, thin: 0.9 }) : this.smoke;
     this.dark = pool(Math.floor(80 * k) + 20, 0x202020, { opacity: 0.4, rise: 0.7 });
     this.bits = new Bits(scene, Math.floor(160 * k) + 20); this.tracks = gl ? new Tracks(scene, Math.floor(2600 * Math.max(0.35, k))) : null;
     this.sparks = new SparkPool(scene, Math.floor(220 * k) + 30);
@@ -208,7 +208,8 @@ export class Effects {
       if (marks && s.onGround) {
         const onRoad = !soft;
         this.skids.add(key, wx, wy + 0.02, wz, sn, cs, 0.26, intensity * (front ? 0.45 : 1) * (1 - wet * 0.6));
-        if (!front && Math.random() < dt * 30 * this.scale) {
+        // (rubber smokes on dry tar only: pulling away in the rain the car was gone in a white wall of it)
+        if (!front && Math.random() < dt * 30 * this.scale * Math.max(0, 1 - wet * 2.2)) {
           const pool = onRoad ? this.smoke : this.dust;
           pool.emit(wx + (Math.random() - 0.5) * 0.3, wy + 0.3, wz + (Math.random() - 0.5) * 0.3, -s.vx * 0.12 + (Math.random() - 0.5), 0.5 + Math.random() * 0.5, -s.vz * 0.12 + (Math.random() - 0.5), 0.7 + intensity * 0.6, 1.3 + intensity * 1.0, 2.3, wet > 0.5 ? 0.8 : 1);
         }
@@ -241,13 +242,13 @@ export class Effects {
     // pebbles, and in the wet clods of mud, off a wheel that digs
     for (let n = go(S * (slip * 34 + v * (wet > 0.35 ? 15 : 3.5))); n > 0; n--) { const h = 1.2 + R() * 3.4 * (0.4 + slip + v * 0.6), b = -(0.12 + 0.3 * R()); this.bits.emit(x, y + 0.12, z, s.vx * 0.35 + sn * back * (1.5 + 3 * R() * (slip + v)) + r() * 2 + s.vx * b, h, s.vz * 0.35 + cs * back * (1.5 + 3 * R() * (slip + v)) + r() * 2 + s.vz * b, wet > 0.35 ? 0.012 + 0.03 * R() * R() : 0.008 + 0.014 * R(), 1.1 + R() * 1.4, wet > 0.35 ? [0x3a1d10, 0x4a2814, 0x2c170d][Math.floor(R() * 3)] : [0x7a4a2c, 0x8b6a4c, 0x5f3520][Math.floor(R() * 3)]); }
     // wet tar: the fine spray that hangs behind it, thicker with the square of the speed, and the drops thrown out aside
-    if (S < 0.5 && wet > 0.25 && speed > 5) { const q = wet * v * v; for (let n = go(q * 95); n > 0; n--) this.mist.emit(x + r() * 0.3, y + 0.16 + R() * 0.2, z + r() * 0.3, s.vx * 0.42 + r() * 1.6 + cs * side * 0.6, 0.8 + R() * 1.5, s.vz * 0.42 + r() * 1.6 - sn * side * 0.6, 0.5 + 0.55 * v, 0.7 + R() * 0.9, 3, 0.6 + 0.7 * R()); for (let n = go(q * 40); n > 0; n--) this.splash.emit(x, y + 0.08, z, s.vx * 0.5 + r() * 3 + cs * side * 2.6, 1 + R() * 2.2, s.vz * 0.5 + r() * 3 - sn * side * 2.6, 0.32, 0.03, 0x55606a); }
+    if (S < 0.5 && wet > 0.25 && speed > 5) { const q = wet * (v * v + slip * 0.12); for (let n = go(q * 44); n > 0; n--) this.mist.emit(x + r() * 0.3, y + 0.1 + R() * 0.16, z + r() * 0.3, s.vx * 0.42 + r() * 1.6 + cs * side * 0.6, 0.8 + R() * 1.5, s.vz * 0.42 + r() * 1.6 - sn * side * 0.6, 0.3 + 0.5 * v, 0.5 + R() * 0.7, 2.6, 0.5 + 0.5 * R()); for (let n = go(q * 40); n > 0; n--) this.splash.emit(x, y + 0.08, z, s.vx * 0.5 + r() * 3 + cs * side * 2.6, 1 + R() * 2.2, s.vz * 0.5 + r() * 3 - sn * side * 2.6, 0.32, 0.03, 0x55606a); }
   }
   // The others' wheels, near by: the spray behind a lorry in the rain, the dust a bus draws off the edge of the road
   traffic(list, cam, dt, env) {
     if (!this.gl || dt <= 0) return; const wet = env?.wetness || 0, R = Math.random, K = this.scale; for (let i = 0; i < list.length; i++) {
       const c = list[i], v = c.v || 0; if (v < 6 || c.parked) continue; const dx = c.x - cam.x, dz = c.z - cam.z, d = dx * dx + dz * dz; if (d > 4200) continue; const L = c.spec?.length || (c.half || 2.2) * 2, big = L > 6.5 ? 2.2 : c.spec?.bike ? 0.35 : 1, q = Math.min(1, v / 20), sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), b = -(L / 2 - 0.7);
-      if (wet > 0.25) { let n = wet * q * q * 46 * big * dt * K; n = Math.floor(n) + (R() < n % 1 ? 1 : 0); for (; n > 0; n--) { const w = (R() - 0.5) * 1.5, y = c.y + 0.2; this.mist.emit(c.x + sn * b + cs * w, y, c.z + cs * b - sn * w, sn * v * 0.42 + (R() - 0.5) * 1.5, 0.7 + R() * 1.3, cs * v * 0.42 + (R() - 0.5) * 1.5, 0.45 + 0.4 * big * q, 0.6 + R() * 0.8, 2.6, 0.6 + 0.5 * R()); } }
+      if (wet > 0.25) { let n = wet * q * q * 26 * big * dt * K; n = Math.floor(n) + (R() < n % 1 ? 1 : 0); for (; n > 0; n--) { const w = (R() - 0.5) * 1.5, y = c.y + 0.2; this.mist.emit(c.x + sn * b + cs * w, y, c.z + cs * b - sn * w, sn * v * 0.42 + (R() - 0.5) * 1.5, 0.7 + R() * 1.3, cs * v * 0.42 + (R() - 0.5) * 1.5, 0.45 + 0.4 * big * q, 0.6 + R() * 0.8, 2.6, 0.6 + 0.5 * R()); } }
       else if (big > 2 || R() < 0.3) { let n = (big > 2 ? 9 : 2.5) * q * dt * K; if (R() < n) { const w = R() < 0.7 ? 1 : -1; this.dust.emit(c.x + sn * b + cs * w, c.y + 0.12, c.z + cs * b - sn * w, sn * v * 0.25, 0.4 + R() * 0.4, cs * v * 0.25, 0.4 * Math.min(1.5, big), 1.6 + R(), 4, 0.35 + 0.2 * R()); } }
     }
   }
