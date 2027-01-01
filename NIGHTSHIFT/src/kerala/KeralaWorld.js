@@ -16,6 +16,7 @@ import { CollisionWorld } from '../physics/Collision.js';
 import { KeralaTile, TILE, C, ROAD_HALF, decodeBinary, ledgeGeometry } from './KeralaTile.js';
 import * as TX from '../renderer/Textures.js';
 import { KERALA_FACADE, KERALA_SHOP, waterNormal, FACADE_DEF } from '../renderer/Textures.js';
+import { skinMaterial } from '../places/Skin.js';
 import { keralaRoadMaterial, addSurfaceGrain, lateriteMaterial, vergeMaterial, wornPaint } from '../renderer/Materials.js';
 import { makesWay } from '../offroad/Hole.js';
 import { KeralaLaneGraph } from './KeralaLanes.js';
@@ -239,6 +240,7 @@ export class KeralaWorld {
     M.klBridge = new THREE.MeshStandardMaterial({ name: 'klBridge', color: 0x8f8c84, roughness: 0.92, side: THREE.DoubleSide });
     M.klShoulder = new THREE.MeshStandardMaterial({ name: 'klShoulder', color: 0xffffff, vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
     if ((preset?.textureSize || 0) > 256) vergeMaterial(M.klShoulder); else if (!M.look) makesWay(M.klShoulder);   // (trodden earth and gravel, not a painted strip)
+    M.klSkin = skinMaterial((preset?.textureSize || 0) > 256);   // (cut banks, laterite blocks, old plaster: places/Skin.js)
     M.klDirtRoad = lateriteMaterial(fine); wornPaint(M.klLineWhite); wornPaint(M.klLineYellow, 0.4);
     M.klWater = waterMaterial(); opts.look?.waterLook(M.klWater, M.klWater.userData.u, WAVES);
     // the surf: breakers and lace running in on the beaches; the sand they leave dark (KeralaTile._beach)
@@ -1209,7 +1211,7 @@ export class KeralaWorld {
     this._treeColliders(this.focus || p);
     // the Kerala road follows the shared road's wet / dry look
     const R = this.M?.klRoad, B = this.M?.road;
-    if (R) { const u = R.userData.u, w = this.wet || 0; u.uWet.value = w; u.uRainK.value = this.rainNow || 0; u.uTime.value = (u.uTime.value + dt) % 1000; for (const m of [this.M.klDirtRoad, this.M.klShoulder]) if (m?.userData.u?.uWet) m.userData.u.uWet.value = w; }
+    if (R) { const u = R.userData.u, w = this.wet || 0; u.uWet.value = w; u.uRainK.value = this.rainNow || 0; u.uTime.value = (u.uTime.value + dt) % 1000; for (const m of [this.M.klDirtRoad, this.M.klShoulder, this.M.klSkin]) if (m?.userData.u?.uWet) m.userData.u.uWet.value = w; }
     if (R && B && this.M.look) { R.roughness = B.roughness; R.color.copy(B.color); R.envMapIntensity = B.envMapIntensity; if (R.roughnessMap !== B.roughnessMap) { R.roughnessMap = B.roughnessMap; R.needsUpdate = true; } }
     // streetlights come on at dusk
     if (this.M?.klLamp) { const nt = this.night || 0, on = Math.max(0, Math.min(1, (nt - 0.3) / 0.4)); this.M.klLamp.emissiveIntensity = on * 3.2; this.M.klLampPool.opacity = on * 0.5; this.M.klLampPool.visible = on > 0.01; }

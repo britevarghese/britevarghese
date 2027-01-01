@@ -2546,15 +2546,21 @@ export class KeralaTile {
     if (!idx.length) return null;
     // a low bank is bare earth; a tall cut into the hill shows its rock and red earth, a tall fill is held by a grey
     // rubble retaining wall, as on the ghat roads
-    const col = new Float32Array(pos.length), E = new THREE.Color(0x5f5644).toArray(), R = new THREE.Color(0x67635a).toArray(), X = new THREE.Color(0x6a5040).toArray();
+    const col = new Float32Array(pos.length), E = new THREE.Color(0x5f5644).toArray(), R = new THREE.Color(0x67635a).toArray(), red = this.side ? [0x8f5034, 0x66702f].map((h) => new THREE.Color(h).toArray()) : null, X = new THREE.Color(0x6a5040).toArray();
     for (let k = 0; k < pos.length / 6; k++) {
       const d = pos[k * 6 + 4] - pos[k * 6 + 1], w = Math.min(1, Math.max(0, (Math.abs(d) - 0.8) / 0.6)), T = d > 0 ? X : R;
       for (let c = 0; c < 3; c++) col[k * 6 + c] = col[k * 6 + 3 + c] = E[c] + (T[c] - E[c]) * w;
     }
+    // (along the road to Kanichar it's red laterite: drawn with the banks' surface, a piece of its own)
+    const idR = []; if (red) { const mine = (k) => this.side.country(-pos[k * 6], pos[k * 6 + 2]); for (let j = 0; j < idx.length; j += 6) { const k = idx[j] >> 1; if (mine(k) && mine(k + 1)) { idR.push(...idx.splice(j, 6)); j -= 6; } } }
     const sg = new THREE.BufferGeometry();
     sg.setAttribute('color', new THREE.BufferAttribute(col, 3));
     sg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     sg.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2));
+    if (idR.length) {
+      const rg = new THREE.BufferGeometry(), c = new Float32Array(pos.length), t = new Float32Array(pos.length / 3 * 2); let u = 0; for (let k = 0; k < pos.length / 6; k++) { if (k) { const d = hyp(pos[k * 6] - pos[k * 6 - 6], pos[k * 6 + 2] - pos[k * 6 - 4]); if (d < 60) u += d; } t[k * 4] = t[k * 4 + 2] = u; t[k * 4 + 1] = 0; t[k * 4 + 3] = W; for (let q = 0; q < 3; q++) { c[k * 6 + q] = red[0][q]; c[k * 6 + 3 + q] = red[0][q] * 0.7 + red[1][q] * 0.3; } }
+      rg.setAttribute('color', new THREE.BufferAttribute(c, 3)); rg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); rg.setAttribute('uv', new THREE.Float32BufferAttribute(t, 2)); rg.setIndex(idR); faceUp(rg); fastNormals(rg); sg.userData.red = rg;
+    }
     sg.setIndex(idx); faceUp(sg); fastNormals(sg);
     return sg;
   }
@@ -2562,7 +2568,7 @@ export class KeralaTile {
   // (a generator: yields every ~3 ms of work, see _due)
   *_roads(M) {
     this._pv = this._pvq = null;
-    const paved = [], dirt = [], white = [], yellow = [], shoulders = [];
+    const paved = [], dirt = [], white = [], yellow = [], shoulders = [], reds = [];
     const y = (lift) => (e, n) => this.heightAt(e, n) + lift;
     // junctions (points shared by roads): markings stop short of them, as painted lines do
     // (a pause in each of these loops when it's time: the three at once, with a town's few thousand roads, up to 60 ms)
@@ -2717,7 +2723,7 @@ export class KeralaTile {
       (r.dirt ? dirt : paved).push(g);
       if (this._due()) { yield 'tile:roads+sh'; this._ys = performance.now(); }
       const sk = r.deck ? null : this._shoulder(g, this.roads.indexOf(r));  // (a road with a bridge: its approaches are banked up instead)
-      if (sk) { shoulders.push(sk); this._paved(sk.attributes.position.array, sk.index?.array); }
+      if (sk) { const rg = sk.userData.red; if (rg) { reds.push(rg); this._paved(rg.attributes.position.array, rg.index.array); } if (sk.index.count) { shoulders.push(sk); this._paved(sk.attributes.position.array, sk.index?.array); } }
       if (r.dirt || r.cls > 4) continue;  // village and town lanes carry no paint
       // markings: dashed white centre line (Indian roads), solid edge lines on the main roads
       if (this._due()) { yield 'tile:roads+cl'; this._ys = performance.now(); }
@@ -2730,7 +2736,7 @@ export class KeralaTile {
     this._junctions = [...seen].filter(([, [c]]) => c >= 3).map(([k, [c, hw]]) => { const [e, n] = k.split(',').map(Number); return { e, n, c, r: hw + 2.5 }; });
     // (each kind merged in steps: the whole tile's roads in one merge took up to a ninth of a second)
     const out = [], due = () => { if (!this._due()) return false; this._ys = performance.now(); return true; };
-    const kinds = [[paved, M.klRoad || M.road, 'roads'], [dirt, M.klDirtRoad || M.dirt, 'tracks'], [shoulders, M.klShoulder || M.klDirtRoad || M.dirt, 'shoulders'], 'bridges', [white, M.klLineWhite, 'lines'], [yellow, M.klLineYellow, 'linesY']];
+    const kinds = [[paved, M.klRoad || M.road, 'roads'], [dirt, M.klDirtRoad || M.dirt, 'tracks'], [shoulders, M.klShoulder || M.klDirtRoad || M.dirt, 'shoulders'], [reds, M.klSkin || M.dirt, 'shouldersRed'], 'bridges', [white, M.klLineWhite, 'lines'], [yellow, M.klLineYellow, 'linesY']];
     for (const k of kinds) {
       if (this._due()) { yield 'tile:roads+merge'; this._ys = performance.now(); }
       if (k === 'bridges') { const br = this._bridges(); if (br) { const m = new THREE.Mesh(br, M.klBridge || M.klKerb); m.name = 'bridges'; m.castShadow = true; m.receiveShadow = true; out.push(m); } continue; }
@@ -2900,8 +2906,10 @@ export class KeralaTile {
             const K = kerb[chunkOf(...mid)];
             const j = 0.9 + rnd() * 0.12, grav = [0.17 * j, 0.125 * j, 0.085 * j], gravD = [0.14 * j, 0.11 * j, 0.08 * j], grass = [0.11 * j, 0.15 * j, 0.06 * j];   // (dusty laterite, as the tar's edge breaks into the verge)
             const edge = (o0, h0, o1, h1, c0, c1) => stripTo(K, A, B, o0, h0, o1, h1, c0, c1 || c0);
-            edge(hw - 0.06, -0.02, hw + 0.7, -0.05, gravD, grav);                // earth shoulder
-            edge(hw + 0.7, -0.05, hw + 1.25, -0.22, grav, grass);                // down into the grass verge
+            if (!this.side?.country(mid[0], mid[1])) {   // (on the road to Kanichar it's red laterite: places/Wayside.js)
+              edge(hw - 0.06, -0.02, hw + 0.7, -0.05, gravD, grav);                // earth shoulder
+              edge(hw + 0.7, -0.05, hw + 1.25, -0.22, grav, grass);                // down into the grass verge
+            }
             // up in the hills, above a drop: a guard post every ~6 m, banded black and white
             if ((i & 1) === 0 && A.y0 > 150 && this.heightAt(xo(A, hw + 3.5), zo(A, hw + 3.5)) < A.y0 - 1.6) {
               const pe = xo(A, hw + 0.95), pn = zo(A, hw + 0.95), y = A.y0 - 0.1, w = 0.08, bands = [[0, 0.2, 1], [0.2, 0.4, 0], [0.4, 0.6, 1], [0.6, 0.8, 0]];

@@ -295,6 +295,8 @@ const EARTH = `
   float leaf(vec2 q, float want, out vec3 lc) { vec2 p = mod(q, 64.0) * 4.6, i = floor(p), f = fract(p) - 0.5; float r = mHash(i + 71.0); lc = mix(vec3(0.16, 0.085, 0.035), vec3(0.4, 0.27, 0.07), mHash(i + 83.0) * mHash(i + 89.0)); if (r > want) return 0.0; float a = mHash(i + 97.0) * 6.283; vec2 o = f - (vec2(mHash(i + 101.0), mHash(i + 103.0)) - 0.5) * 0.45; o = vec2(o.x * cos(a) + o.y * sin(a), -o.x * sin(a) + o.y * cos(a)); float l = 0.22 + 0.13 * mHash(i + 107.0), w = 0.36 * l * (1.0 - o.x * o.x / (l * l)); lc *= 0.8 + 0.5 * smoothstep(0.0, 0.012, abs(o.y)); return step(abs(o.x), l) * (1.0 - smoothstep(w * 0.85, w + 0.004, abs(o.y))); }
 `;
 
+export const EARTH_GLSL = EARTH;
+
 /** An earth road as Kerala's plantations and back lanes have them: two wheel tracks trodden pale and hard, grass and gravel up the middle, soft shoulders running out into the grass; in the rain red mud, with water standing in the ruts */
 export function lateriteMaterial(fine = true) {
   const m = new THREE.MeshStandardMaterial({ name: 'klDirt', color: 0x7a5c46, roughness: 1 }), u = m.userData.u = { uWet: { value: 0 } }; m.customProgramCacheKey = () => 'klEarth' + (fine ? 'F' : '');
