@@ -749,7 +749,7 @@ export class Effects {
           this.splash(hubX + Math.cos(a) * 0.2, wy, hubZ + Math.sin(a) * 0.2, fx * 0.55 + Math.cos(a) * out, Math.min(6, sp * (0.25 + Math.random() * 0.35)), fz * 0.55 + Math.sin(a) * out, muddy, 0.12 + depth * 0.25);
           for (let q = 0; q < 3; q++) this.drop(hubX + rnd(0.25), wy, hubZ + rnd(0.25), fx * 0.5 + Math.cos(a) * out * 1.3, Math.min(6.5, sp * (0.3 + Math.random() * 0.45)), fz * 0.5 + Math.sin(a) * out * 1.3, muddy, 1.2);
         }
-        this.ring(hubX, hubZ, 0.3 * pool, 1.8 * pool, 1.4 * pool, 0.45, false);
+        this.ring(hubX, hubZ, 0.3 * pool, 1.8 * pool, 1.4 * pool, 0.17, false);
       }
       const lead = (w.index ?? 0) < 2 ? 1 : 0.4;
       // rooster tail: off the back of the tread where it comes up out of the water (most of it caught in the arch: it

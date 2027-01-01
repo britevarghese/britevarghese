@@ -289,12 +289,12 @@ export class Renderer {
     if (this.moon) {
       // after dusk a cool moonlight from high in the south-west keeps the hills readable
       this.sun.color.set(0x9db4ff);
-      this.sun.intensity = 0.95 * Math.min(1, (1 - s.el) / 6);
+      this.sun.intensity = 1.9 * Math.min(1, (1 - s.el) / 6);
     }
     this.hemi.color.copy(s.hemiSky);
     this.hemi.groundColor.copy(s.hemiGround);
     // the sky's environment map gives most of the sky light; the hemisphere light keeps the shadows from going black
-    this.hemi.intensity = s.hemiI * (this.envOn ? 0.45 : 1);
+    this.hemi.intensity = s.hemiI * (this.envOn ? 0.45 : 1) * (this.moon ? 1 + 0.9 * Math.min(1, (1 - s.el) / 6) : 1);      // (and the moon's from the whole sky)
     // by day the picture is exposed for the land in the sun, which is far brighter than the sky behind it: a white wall
     // some three times the haze at the horizon. (It was half as bright again at most, the sky too bright for it, and in
     // broad daylight the ground, the woods and the hills were murky under a bright sky.) From sunset on it goes over to

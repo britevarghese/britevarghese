@@ -322,7 +322,7 @@ ${leaf ? `{
   diffuseColor.a *= 1.0 + 0.28 * clamp(log2(max(d.x, d.y)), 0.0, 4.0);
 }` : ''}`)
       // both sides of a leaf card face out of the crown (don't flip the normal on back faces)
-      .replace('#include <roughnessmap_fragment>', leaf ? '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.46, uWet); diffuseColor.rgb *= 1.0 - 0.12 * uWet;' : '#include <roughnessmap_fragment>')
+      .replace('#include <roughnessmap_fragment>', leaf ? '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.56, uWet); diffuseColor.rgb *= 1.0 - 0.1 * uWet;' : '#include <roughnessmap_fragment>')
       .replace('#include <normal_fragment_begin>', leaf ? `#include <normal_fragment_begin>
 normal = normalize(vNormal);` : '#include <normal_fragment_begin>')
       .replace('#include <lights_physical_fragment>', `{
@@ -346,7 +346,7 @@ ${leaf ? `{
   // (a leaf mirrors the sky no more than its waxy face does, and most are turned other ways: with a smooth card's sheen
   // the crowns came out silvery)
   // (but for the rain on it: a wet wood shines)
-  reflectedLight.indirectSpecular *= mix(0.3, 0.95, uWet * (1.0 - gWhite)) * gAO; reflectedLight.directSpecular *= mix(0.5, 1.3, uWet);
+  reflectedLight.indirectSpecular *= mix(0.3, 0.42, uWet * (1.0 - gWhite)) * gAO; reflectedLight.directSpecular *= mix(0.5, 1.5, uWet);
 }` : ''}`);
   };
   return mat;

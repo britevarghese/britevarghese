@@ -97,7 +97,7 @@ void main() {
     vec3 dir = uTurn * v; float far = min(z * lv, uDamp.z), len = far - 0.8, toward = dot(v, uSunV), sun = 0.0, sky = 0.0, left = 1.0;
     if (len > 0.5) {
       // (seen toward the sun it is far brighter than away from it: drops this small send light on ahead)
-      float g = 0.62, ph = 0.35 + 0.9 * (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * toward, 1.5) * 0.25, st = len / float(DAMP);
+      float g = 0.5, ph = 0.35 + 0.9 * (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * toward, 1.5) * 0.25, st = len / float(DAMP);
       for (int k = 0; k < DAMP; k++) {
         vec3 p = uEye + dir * (0.8 + (float(k) + j) * st); float low = exp(-max(p.y - uGround, 0.0) * 0.09);
         float wisp = textureLod(tNoise, p.xz * 0.013 + p.y * 0.01 + uDrift * 1.6, 0.0).r * 0.65 + textureLod(tNoise, p.xz * 0.057 - p.y * 0.04 + uDrift * 3.0, 0.0).r * 0.35, d = uDamp.x * (1.0 + uDamp.y * low) * (0.35 + 1.3 * smoothstep(0.3, 0.75, wisp)) * st;

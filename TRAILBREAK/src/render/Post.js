@@ -401,7 +401,7 @@ export class Post {
       uDepth: { value: new THREE.Vector3(1, 0, 0) }, uKey: { value: -2.2 }, uAdapt: { value: 0.45 },
       tColor: { value: null }, tBloom: { value: this.mips[0].texture }, uBloom: { value: 0.08 }, uExposure: { value: 1 },
       uContrast: { value: 1.05 }, uSat: { value: SATURATION }, uShadows: { value: new THREE.Vector3(0.985, 0.995, 1.02) },
-      uHighs: { value: new THREE.Vector3(1.015, 1.0, 0.98) }, uVignette: { value: 0.26 }, uTime: { value: 0 }, uGrain: { value: 0.05 },
+      uHighs: { value: new THREE.Vector3(1.015, 1.0, 0.98) }, uVignette: { value: 0.26 }, uTime: { value: 0 }, uGrain: { value: 0.036 },
     });
     // the light that comes back off things and the smallest shadows, for 'ultra' and 'max' (render/Bounce.js): its targets are made when it is first wanted; bounce: what there is to light it (Renderer)
     // the lens that films the car from outside (render/Focus.js); focusOn: where it is focused (m), or 0: not (Game says)

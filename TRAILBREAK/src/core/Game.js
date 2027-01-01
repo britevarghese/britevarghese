@@ -690,7 +690,7 @@ export class Game {
     const d = R.sky.sunDir; A.sun.dir = d; A.sun.color = R.sun.color; A.sun.k = R.moon ? 0 : clamp(R.sun.intensity / 3.2, 0, 1) * clamp((0.62 - d.y) / 0.5, 0, 1) * clamp((d.y + 0.03) / 0.06, 0, 1) * (0.55 + cold + 0.5 * this.stormK);
     // (the damp air of a rainforest, a map's `damp`: thicker in the morning and after rain; by moonlight too)
     const wet = (M.damp || 0) * (0.75 + 0.5 * (this.wetK || 0) + 0.6 * clamp(1 - Math.abs((this.hour ?? 12) - 7) / 2.2, 0, 1)), light = clamp(R.sun.intensity / 3.2, 0, 1.2), D = A.damp ||= { light: null, k: 0, low: 1.6, far: 75, ground: 0, sun: 0, sky: [0, 0, 0] };
-    D.k = wet > 0 ? 0.0052 * wet * (1 + 0.6 * this.stormK) : 0; if (D.k > 0) { D.light = R.sun; D.ground = this.world.height(this.vehicle.pos.x, this.vehicle.pos.z); D.sun = (R.moon ? 1.6 : 0.8) * light; const s = (0.01 + 0.058 * (1 - (R.dark || 0))) * (0.6 + 0.4 * light); D.sky[0] = s * 0.9; D.sky[1] = s; D.sky[2] = s * 0.96; }
+    D.k = wet > 0 ? 0.0052 * wet * (1 + 0.6 * this.stormK) : 0; if (D.k > 0) { D.light = R.sun; D.ground = this.world.height(this.vehicle.pos.x, this.vehicle.pos.z); D.sun = (R.moon ? 0.7 : 0.8) * light; const s = (0.01 + 0.058 * (1 - (R.dark || 0))) * (0.6 + 0.4 * light); D.sky[0] = s * 0.9; D.sky[1] = s; D.sky[2] = s * 0.96; }
   }
 
   /**

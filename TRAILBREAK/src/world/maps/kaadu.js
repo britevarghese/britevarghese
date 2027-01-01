@@ -106,7 +106,7 @@ export const KAADU = stretch({
   ],
   beacons: [
     { id: 0, name: 'Elephant Pool', x: -262, z: -330 }, { id: 1, name: 'The White Bank', x: LICK.x - 30, z: LICK.z + 28 }, { id: 2, name: 'Tiger Rock', x: ROCK.x + 8, z: ROCK.z + 14 }, { id: 3, name: 'Bamboo Heart', x: 420, z: 586 },
-    { id: 4, name: 'East Hills', x: 846, z: -236 }, { id: 5, name: "Tusker's Wallow", x: -766, z: 640 }, { id: 6, name: 'The Old Fig', x: -2, z: -214 }, { id: 7, name: 'Lower Ford', x: -60, z: 580 },
+    { id: 4, name: 'East Hills', x: 846, z: -236 }, { id: 5, name: "Tusker's Wallow", x: -766, z: 640 }, { id: 6, name: 'The Old Fig', x: -2, z: -214 }, { id: 7, name: 'Lower Ford', x: -60, z: 580 }, { id: 8, name: 'The Veil', ...(([x, z]) => ({ x, z }))(fromVeil(7.5, 13)) },
   ],
   races: [
     { id: 'saltrun', kind: 'rally', name: 'Salt Run', desc: 'From the ranger road up to the white bank. If something is on the track, it lives here: wait.',

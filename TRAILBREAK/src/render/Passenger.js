@@ -1,7 +1,7 @@
 // Somebody in the seat beside you (Settings: Passenger): one of the drivers (game/Drivers.js), sitting as they do (render/Person.js Man), belted on
 // their own side. On an easy road their hands lie in their lap and they look about them: out of the side window, at you, back to the road. Where it is rough,
 // or the car leans, brakes or slides, the outer hand goes up to the grab handle over the door and holds on to it until a while after it is over, the arm
-// reached there joint by joint (two-bone IK) as the body is thrown about; in an open car it holds the edge of the body beside them.
+// reached there joint by joint (two-bone IK) as the body is thrown about; in an open car it grips the edge of the seat beside them.
 import * as THREE from 'three';
 import { Man, rimHold, knobHold, between } from './Person.js';
 import { Posture, Ease } from './Posture.js';
@@ -37,10 +37,10 @@ export class Passenger {
     // (they sit as they are: nobody slides forward for a wheel)
     this.man.long[false] = 1;
     const out = this.side, belt = !seat.open && assets.belt(out); if (belt) { this.belt = new Belt(this.man.model, belt); this.group.add(this.belt.free); const s = seat.slot; this.slot = s ? [-s[0], s[1], s[2]] : [-eye[0] + out * 0.25, Math.min(eye[1] - 0.1, (seat.roof ?? 9) - 0.22), seat.z - 0.24]; }
-    // what they hold on to: the handle over their door, within an arm's reach of the shoulder; the body's edge where there is no roof
-    const x = out * Math.min(Math.abs(eye[0]) + 0.24, (wide ?? 9) - 0.045), open = !!seat.open, at = open ? V(out * (Math.abs(eye[0]) + 0.27), seat.y + 0.3, seat.z + 0.34) : V(x, Math.min(eye[1] + 0.085, (seat.roof ?? 9) - 0.07), eye[2] + 0.13);
+    // what they hold on to: the handle over their door, within an arm's reach of the shoulder; the seat's edge where there is no roof
+    const x = out * Math.min(Math.abs(eye[0]) + 0.24, (wide ?? 9) - 0.045), open = !!seat.open, at = open ? V(out * (Math.abs(eye[0]) + 0.215), seat.y + 0.005, seat.z + 0.27) : V(x, Math.min(eye[1] + 0.14, (seat.roof ?? 9) - 0.065), eye[2] + 0.12);
     if (!open) this.group.add(handle(at, out));
-    const axis = (open ? V(-out * 0.35, 0.72, -0.6) : V(-out * 0.42, -0.9, -0.06)).normalize(), inward = V(-out, 0, 0), radial = inward.addScaledVector(axis, -inward.dot(axis)).normalize(), fwd = V(0, 0, 1);
+    const axis = (open ? V(-out * 0.1, 0.96, -0.24) : V(-out * 0.42, -0.9, -0.06)).normalize(), inward = V(-out, 0, 0), radial = inward.addScaledVector(axis, -inward.dot(axis)).normalize(), fwd = V(0, 0, 1);
     const W = { hub: at, R: 0, tube: open ? 0.014 : 0.0115, axis, up0: fwd.multiplyScalar(out), right0: radial.clone().negate() };
     this.grab = (f) => rimHold(W, 0, out, 0, this.big, f);
     const lap = (sd) => V(-eye[0] + sd * 0.1, seat.y + 0.15 + assets.build.under * 0.35, seat.z + 0.4); this.lap = [1, -1].map((sd) => (f) => knobHold(lap(sd), sd, this.big, f));

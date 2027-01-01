@@ -675,7 +675,7 @@ function wireMenus(game, net) {
   // the radio: its stations, how loud
   { const R = $('opt-radio'), V = $('opt-radio-vol'), N = $('opt-radio-n'); R.innerHTML = `<option value="">Off</option>${STATIONS.map((q) => `<option value="${q.id}">${q.name} ${q.at}</option>`).join('')}`; const show = () => { R.value = s.radio || ''; V.value = s.radioVol ?? 0.6; N.textContent = `${Math.round(V.value * 100)}%`; }; show(); game.onRadio = show;
     R.onchange = () => { s.radio = R.value; game.audio.setRadio(s.radio); save(); }; V.oninput = () => { s.radioVol = Number(V.value); game.audio.setRadio(undefined, s.radioVol); show(); save(); }; }
-  $('opt-grain').checked = s.grain !== false; const grain = () => { const G = game.renderer.post?.grade.material.uniforms.uGrain; if (G) G.value = s.grain === false ? 0 : 0.05; };
+  $('opt-grain').checked = s.grain !== false; const grain = () => { const G = game.renderer.post?.grade.material.uniforms.uGrain; if (G) G.value = s.grain === false ? 0 : 0.036; };
   grain(); $('opt-grain').onchange = () => { s.grain = $('opt-grain').checked; grain(); save(); };
   $('opt-rumble').checked = s.rumble;
   $('opt-rumble').onchange = () => { s.rumble = $('opt-rumble').checked; save(); };

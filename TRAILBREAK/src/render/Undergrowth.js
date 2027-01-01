@@ -334,7 +334,7 @@ gl_Position = projectionMatrix * mvPosition;`)
   // (a great leaf is thin: what comes through it is yellower than what comes back off it)
   reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(1.3, 1.2, 0.45) * uSunColor * uWax * back * 0.5;
   // (leaves turned every way give back little of the sky: with a smooth card's sheen they stood frosted against the sun)
-  float shine = uWax * (0.45 + 0.55 * uWet) + 0.25 * uWet * (1.0 - uWax); reflectedLight.indirectSpecular *= mix(0.18, 0.85, shine); reflectedLight.directSpecular *= mix(0.2, 0.9, shine);
+  float shine = uWax * (0.4 + 0.45 * uWet) + 0.12 * uWet * (1.0 - uWax); reflectedLight.indirectSpecular *= mix(0.18, 0.85, shine); reflectedLight.directSpecular *= mix(0.2, 0.9, shine);
 }`);
     };
     return mat;
