@@ -368,7 +368,7 @@ export class Post {
     this.up = quad(UP, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uWeight: { value: 0.6 } },
       {}, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation });
     this.ao = quad(AO, { tDepth: { value: this.depth }, uDepth: { value: new THREE.Vector3(1, 0, 0) }, uInvP: { value: new THREE.Vector2() }, uTexel: { value: new THREE.Vector2() } }, { AO_SAMPLES: 14 });
-    this.beams = quad(BEAMS, beamUniforms(this.depth), { STEPS: 6, SHAFT: 12 });
+    this.beams = quad(BEAMS, beamUniforms(this.depth), { STEPS: 6, SHAFT: 12, DAMP: 12 });
     this.aoBlur = quad(AO_BLUR, { tSrc: { value: null }, uStep: { value: new THREE.Vector2() } });
     this.adapt = quad(ADAPT, { tSrc: { value: null }, tPrev: { value: null }, uK: { value: 1 }, uJit: { value: new THREE.Vector2(0.5, 0.5) } });
     this.grade = quad(GRADE, {
@@ -422,7 +422,7 @@ export class Post {
     // ('ultra' looks for the light that comes back one way across the screen a point, in as many places as its corner shade took before; the smallest shadows are Maximum's)
     const R = this.rays.material, n2 = q === 'max' ? 2 : 1, t2 = q === 'max' ? 9 : 7; if (R.defines.SLICES !== n2) { R.defines.SLICES = n2; R.defines.TAPS = t2; R.needsUpdate = true; }
     const s = q === 'max' ? 20 : q === 'ultra' ? 12 : 6, l = this.beams.material;
-    if (l.defines.STEPS !== s) { l.defines.STEPS = s; l.defines.SHAFT = s * 2; l.needsUpdate = true; }
+    if (l.defines.STEPS !== s) { l.defines.STEPS = s; l.defines.SHAFT = s * 2; l.defines.DAMP = q === 'max' ? 20 : q === 'ultra' ? 14 : 10; l.needsUpdate = true; }
   }
 
   /** How many times over each pixel's edges are looked at, for the level and the picture's size. */

@@ -6,6 +6,9 @@
 //           seen under from the lamp (Kulla and Fajardo's equi-angular sampling): most where the light is brightest, close to the lamp, so a few do
 //   shafts  the sun's: how much of the way from a pixel to the sun, on the screen, is open sky (the depth says): between trunks and over ridges it
 //           comes through in rays
+//   damp    where the air itself is thick (a rainforest's, a map's `damp`; any wood's after rain, at dawn): the sun's light in it, wherever you look. The
+//           sun's own shadow map says for each of some points on the line of sight whether the sun gets there past the leaves: shafts stand in the gaps
+//           between the crowns, and the cars drive through them
 import * as THREE from 'three';
 import { DEPTH_GLSL } from './Depth.js';
 
@@ -30,6 +33,12 @@ uniform vec2 uDrift;       // how far the wind has carried the wisps
 uniform vec3 uSun;         // where the sun is in the picture (uv), and how near its middle the picture is to it (0: none)
 uniform vec3 uSunC;
 uniform vec3 uSunV;        // the way to it, in the camera's frame
+uniform highp sampler2DShadow tSunMap;   // the sun's shadow map (the wide one), and where in it a point of the world is
+uniform mat4 uSunMat;
+uniform vec3 uDamp;        // how much of the sun the air gives back a metre, how much of it low down by the ground, and how far off (m) it is added up to
+uniform vec3 uDampC;       // the sun's colour there; uDampSky: the sky's light in the same air, in the shade too
+uniform vec3 uDampSky;
+uniform float uGround;     // (the ground's height about here: it lies thickest over it)
 varying vec2 vUv;
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 // the stretch of the line from the eye along v inside lamp i's cone, before 'far': (from, to), to < from for none
@@ -84,6 +93,20 @@ void main() {
       got += uSunC * near * open * open * uSun.z * smoothstep(3.0, 45.0, z);
     }
   }
+  if (uDamp.x > 0.0) {
+    vec3 dir = uTurn * v; float far = min(z * lv, uDamp.z), len = far - 0.8, toward = dot(v, uSunV), sun = 0.0, sky = 0.0, left = 1.0;
+    if (len > 0.5) {
+      // (seen toward the sun it is far brighter than away from it: drops this small send light on ahead)
+      float g = 0.62, ph = 0.35 + 0.9 * (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * toward, 1.5) * 0.25, st = len / float(DAMP);
+      for (int k = 0; k < DAMP; k++) {
+        vec3 p = uEye + dir * (0.8 + (float(k) + j) * st); float low = exp(-max(p.y - uGround, 0.0) * 0.09);
+        float wisp = textureLod(tNoise, p.xz * 0.013 + p.y * 0.01 + uDrift * 1.6, 0.0).r * 0.65 + textureLod(tNoise, p.xz * 0.057 - p.y * 0.04 + uDrift * 3.0, 0.0).r * 0.35, d = uDamp.x * (1.0 + uDamp.y * low) * (0.35 + 1.3 * smoothstep(0.3, 0.75, wisp)) * st;
+        vec3 q = (uSunMat * vec4(p, 1.0)).xyz; float lit = q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0 && q.z < 1.0 ? texture(tSunMap, vec3(q.xy, q.z - 0.0006)) : 0.55;
+        sun += lit * d * left; sky += d * left; left *= exp(-d * 0.9);
+      }
+      got += uDampC * sun * ph + uDampSky * sky;
+    }
+  }
   // (how far, for the grade to tell which of these a pixel is with: no lamp reaches 300 m. Left as it was, the sky's 'for ever' next to a leaf gave no
   // answer at all, and the tree had holes in its light)
   gl_FragColor = vec4(min(got, vec3(8.0)), min(z, 300.0));
@@ -105,11 +128,16 @@ vec3 airLight(float z) {
 
 const _v = new THREE.Vector3(), _p = new THREE.Vector4(), _m = new THREE.Matrix4(), LAMP_C = new THREE.Color(1, 0.84, 0.6);
 
+/** A shadow map of nothing, until the sun has one (a shader's shadow sampler must have a depth picture with its comparing on). */
+let blank = null;
+const noShade = () => { if (!blank) { blank = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType); blank.compareFunction = THREE.LessEqualCompare; blank.needsUpdate = true; } return blank; };
+
 /** The uniforms of BEAMS. */
 export const beamUniforms = (depth) => ({
   tDepth: { value: depth }, tNoise: { value: null }, uDepth: { value: new THREE.Vector3(1, 0, 0) }, uInvP: { value: new THREE.Vector2() }, uTexel: { value: new THREE.Vector2() },
   uLamps: { value: 0 }, uPos: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) }, uDir: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) }, uCol: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) },
   uHaze: { value: 0.4 }, uTurn: { value: new THREE.Matrix3() }, uEye: { value: new THREE.Vector3() }, uDrift: { value: new THREE.Vector2() },
+  tSunMap: { value: noShade() }, uSunMat: { value: new THREE.Matrix4() }, uDamp: { value: new THREE.Vector3() }, uDampC: { value: new THREE.Vector3() }, uDampSky: { value: new THREE.Vector3() }, uGround: { value: 0 },
   uSun: { value: new THREE.Vector3() }, uSunC: { value: new THREE.Vector3() }, uSunV: { value: new THREE.Vector3() },
 });
 
@@ -138,5 +166,8 @@ export function lightAir(U, air, camera, dt) {
       const k = S.k * Math.max(0, 1 - out / 0.7); if (k > 0.004) { U.uSun.value.set(x, y, k); U.uSunC.value.set(S.color.r, S.color.g, S.color.b); }
     }
   }
-  return !!U.tNoise.value && (n > 0 && U.uHaze.value > 0 || U.uSun.value.z > 0);
+  // the damp air, and the sun in it
+  const D = air.damp, map = D?.light?.shadow?.map?.depthTexture, k = map && map.compareFunction != null ? D.k : 0; U.uDamp.value.x = k > 0.0004 ? k : 0;
+  if (k > 0.0004) { U.tSunMap.value = map; U.uSunMat.value.copy(D.light.shadow.matrix); U.uDamp.value.y = D.low ?? 1.5; U.uDamp.value.z = D.far ?? 70; U.uGround.value = D.ground ?? 0; U.uDampC.value.set(S.color.r, S.color.g, S.color.b).multiplyScalar(D.sun ?? 1); U.uDampSky.value.set(...(D.sky || [0.1, 0.11, 0.12])); } else U.tSunMap.value = noShade();
+  return !!U.tNoise.value && (n > 0 && U.uHaze.value > 0 || U.uSun.value.z > 0 || U.uDamp.value.x > 0);
 }

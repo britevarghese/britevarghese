@@ -7,16 +7,24 @@
 // how far off the nearest track is, how deep the water; in clumps, as they grow. map.under says how thick each kind is
 // on a map. Drawn only near the camera (each to a distance of its own, as the grass is), swaying in the wind, and
 // pressed flat by the wheels: a truck drives through them.
+//
+// A rainforest has more: plants of a few great leaves on stalks, waxy, a light green against the sun and bright with water after
+// rain; palms too young for a trunk; red-hearted rosettes; and vines, hanging in strings out of the big trees.
 import * as THREE from 'three';
 import { plantsIn, CHUNK, PER, KINDS } from '../world/Plants.js';
 import { TRACK_UNIFORMS, TRACK_GLSL } from './TrackMap.js';
 import { lookOver } from './View.js';
 import { BELLY_GLSL } from './Belly.js';
+import { WEATHER_UNIFORMS } from './Weather.js';
 
 /** How far out (m) they are drawn, by graphics level, and what share of them. */
 const RANGE = { max: 150, ultra: 110, high: 80, medium: 52, low: 32 }, SHARE = { max: 1, ultra: 1, high: 1, medium: 0.8, low: 0.55 };
 /** The most of each kind there can be. */
-const CAP = { bush: 4200, thicket: 1800, fern: 4200, reed: 3600 };
+const CAP = { bush: 4200, thicket: 1800, fern: 4200, reed: 3600, broad: 2600, palm: 700, brom: 500, vine: 3000 };
+/** Seen further off than the rest, by this much: what is tall, and what hangs over everything. */
+const FARTHER = { palm: 1.5, vine: 1.7 };
+/** Each kind's own: how far it gives to the wind, how waxy its leaves are, whether it hangs. */
+const OWN = { reed: [0.1, 0, 0], fern: [0.05, 0.1, 0], broad: [0.045, 1, 0], palm: [0.035, 0.45, 0], brom: [0.01, 0.8, 0], vine: [0.02, 0.3, 1] };
 const CASTS = 40;                                              // m out to which they cast shadows
 const BUILD = 1.5;                                             // ms a frame at most making chunks (the rest the next)
 const random = (s) => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
@@ -33,9 +41,32 @@ function leaf(g, x, y, a, len, wid, light, dark, rib) {
   g.restore();
 }
 
+/** The rainforest's, under those: a great leaf (and a strip of its stalk down the left), a palm's frond, hanging vines, and a strap of a rosette. */
+function jungle(g, S, R) {
+  const at = (k) => { g.save(); g.beginPath(); g.rect(k * S + 3, S + 3, S - 6, S - 6); g.clip(); g.translate(k * S, S); };
+  // the leaf: a heart on its stalk, slit in from its edge between the ribs, as the big ones of the forest floor are
+  at(0); g.fillStyle = 'rgb(96,118,58)'; g.fillRect(4, 0, 18, S); {
+    const x = S * 0.53, y0 = S * 0.9, L = S * 0.85, W = S * 0.43, edge = (t) => W * Math.pow(Math.sin(Math.PI * Math.min(1, 0.13 + 0.87 * t) ** 0.82), 0.72), heart = () => { g.beginPath(); g.moveTo(x, y0 - L * 0.13); for (const q of [1, -1]) { const P = []; for (let k = 0; k <= 30; k++) { const t = k / 30; P.push([x + q * edge(t), y0 + 26 * (1 - t) ** 3 - L * t]); } if (q < 0) P.reverse(); for (const p of P) g.lineTo(...p); } g.closePath(); };
+    const G = g.createLinearGradient(x - W, 0, x + W, 0); G.addColorStop(0, 'rgb(64,98,38)'); G.addColorStop(0.49, 'rgb(84,122,46)'); G.addColorStop(0.51, 'rgb(74,110,42)'); G.addColorStop(1, 'rgb(96,134,54)'); heart(); g.fillStyle = G; g.fill();
+    g.save(); heart(); g.clip(); for (const q of [1, -1]) for (let k = 1; k < 9; k++) { const t = k / 9.4, y = y0 - L * (t - 0.06), ex = x + q * W * 1.05, ey = y - L * 0.2 + 30 * (1 - t); g.fillStyle = 'rgba(40,66,24,0.34)'; g.beginPath(); g.moveTo(x, y + 9); g.quadraticCurveTo(x + q * W * 0.5, y - 6, ex, ey + 22); g.lineTo(ex, ey + 2); g.quadraticCurveTo(x + q * W * 0.5, y - 24, x, y); g.fill(); g.strokeStyle = 'rgb(140,164,92)'; g.lineWidth = 3.4; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + q * W * 0.5, y - 20, ex, ey); g.stroke(); } g.restore();
+    g.strokeStyle = 'rgb(154,174,104)'; g.lineWidth = 9; g.beginPath(); g.moveTo(x, S); g.lineTo(x, y0 - L * 0.95); g.stroke();
+    g.globalCompositeOperation = 'destination-out'; for (const q of [1, -1]) for (let k = 2; k < 8; k++) { if (R() < 0.25) continue; const t = (k + 0.5) / 9.4, y = y0 - L * (t - 0.02), d = 0.42 + 0.2 * R(), ex = x + q * W * 1.1, ey = y - L * 0.19 + 26 * (1 - t); g.beginPath(); g.moveTo(x + q * W * d, y - 14 - 30 * d * 0.6); g.lineTo(ex, ey - 9); g.lineTo(ex, ey + 11); g.fill(); } g.globalCompositeOperation = 'source-over';
+  } g.restore();
+  // the frond: narrow leaflets off a rib, folded up from it and hanging at their ends, thickest in the middle
+  at(1); { const x = S / 2; for (let k = 0; k < 40; k++) { const t = k / 39, y = S - 20 - t * (S - 62), len = S * 0.47 * Math.pow(Math.sin(Math.PI * (0.1 + 0.86 * t)), 0.55) * (0.9 + 0.16 * R()); for (const q of [1, -1]) { const a = 0.28 + 0.75 * t + 0.1 * R(), m = 0.8 + 0.36 * R(), dir = q > 0 ? -a : Math.PI + a; leaf(g, x, y, dir, len, 5.6, `rgb(${92 * m | 0},${126 * m | 0},${48 * m | 0})`, `rgb(${70 * m | 0},${102 * m | 0},${38 * m | 0})`, `rgb(${120 * m | 0},${146 * m | 0},${70 * m | 0})`); } } g.strokeStyle = 'rgb(132,140,70)'; g.lineWidth = 7; g.beginPath(); g.moveTo(x, S); g.lineTo(x, 30); g.stroke(); } g.restore();
+  // the vines: strings from top to bottom (their ends at the same places, so that one length of them goes on into the next, turned over), bare ones and leafy ones
+  at(2); for (let k = 0; k < 7; k++) {
+    const x0 = 40 + (k + 0.2 + 0.6 * R()) * (S - 80) / 7, bare = k % 3 === 1, w = 9 + 12 * R(), f = Math.PI * (1 + Math.floor(R() * 2)), X = (y) => x0 + w * Math.sin(f * y / S) ** 2 * (k % 2 ? 1 : -1);
+    g.strokeStyle = bare ? 'rgb(92,76,52)' : 'rgb(84,88,46)'; g.lineWidth = bare ? 6.5 : 4; g.beginPath(); for (let y = 0; y <= S; y += 8) g.lineTo(X(y), y); g.stroke(); if (bare) continue;
+    for (let y = 8; y < S - 6; y += 13 + 9 * R()) { const m = 0.78 + 0.42 * R(), q = R() < 0.5 ? 1 : -1, l = 32 + 26 * R(); leaf(g, X(y), y, Math.PI / 2 - q * (0.5 + 0.7 * R()), l, l * 0.42, `rgb(${98 * m | 0},${134 * m | 0},${52 * m | 0})`, `rgb(${74 * m | 0},${108 * m | 0},${40 * m | 0})`, `rgb(${128 * m | 0},${152 * m | 0},${78 * m | 0})`); }
+  } g.restore();
+  // the strap: red at the heart of its rosette, green out to a point
+  at(3); { const x = S / 2, G = g.createLinearGradient(0, S, 0, 0); G.addColorStop(0, 'rgb(150,26,22)'); G.addColorStop(0.42, 'rgb(196,44,28)'); G.addColorStop(0.62, 'rgb(142,92,40)'); G.addColorStop(0.78, 'rgb(84,116,44)'); G.addColorStop(1, 'rgb(74,104,40)'); g.fillStyle = G; g.beginPath(); g.moveTo(x - S * 0.22, S); g.bezierCurveTo(x - S * 0.3, S * 0.5, x - S * 0.2, S * 0.25, x, 8); g.bezierCurveTo(x + S * 0.2, S * 0.25, x + S * 0.3, S * 0.5, x + S * 0.22, S); g.fill(); g.strokeStyle = 'rgba(255,220,170,0.25)'; g.lineWidth = 8; g.beginPath(); g.moveTo(x, S); g.lineTo(x, 40); g.stroke(); } g.restore();
+}
+
 /** Sprigs, a frond and reeds, side by side (each a square), in their own colours. */
 function picture() {
-  const S = 512, c = document.createElement('canvas'); c.width = S * 4; c.height = S;
+  const S = 512, c = document.createElement('canvas'); c.width = S * 4; c.height = S * 2;
   const g = c.getContext('2d'), R = random(77);
   g.lineCap = 'round';
   // two sprigs: a twig, side twigs off it, leaves down both sides of each and one at its tip
@@ -100,6 +131,7 @@ function picture() {
       g.strokeStyle = 'rgb(104,70,42)'; g.lineWidth = 4; g.beginPath(); g.moveTo(x + lean * 0.95 - 3, top + 28); g.lineTo(x + lean * 0.8 - 3, top + 80); g.stroke();
     }
   }
+  jungle(g, S, R);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.minFilter = THREE.LinearMipmapLinearFilter;
   return t;
@@ -114,7 +146,7 @@ function shaper() {
       const b = pos.length / 3;
       for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
         P.copy(at).addScaledVector(across, u - 0.5).addScaledVector(up, v);
-        pos.push(P.x, P.y, P.z); nor.push(normal.x, normal.y, normal.z); uv.push((cell + 0.01 + 0.98 * (flip ? 1 - u : u)) / 4, v);
+        pos.push(P.x, P.y, P.z); nor.push(normal.x, normal.y, normal.z); uv.push((cell + 0.01 + 0.98 * (flip ? 1 - u : u)) / 4, 0.5 + 0.004 + 0.494 * v);
         const s = v ? hi : lo; col.push(s, s, s);
       }
       idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
@@ -127,10 +159,17 @@ function shaper() {
         V.set(Math.cos(a) * x, y, Math.sin(a) * x); N.set(Math.cos(a) * 0.35 * t, 1, Math.sin(a) * 0.35 * t).normalize();
         for (const q of [-0.5, 0.5]) {
           P.copy(V).addScaledVector(U, q * wid); P.y -= Math.abs(q) * wid * 0.16;
-          pos.push(P.x, P.y, P.z); nor.push(N.x, N.y, N.z); uv.push((cell + 0.5 + q * 0.98) / 4, t); const s = lo + (hi - lo) * Math.min(1, t * 1.6); col.push(s, s, s);
+          pos.push(P.x, P.y, P.z); nor.push(N.x, N.y, N.z); uv.push((cell + 0.5 + q * 0.98) / 4, 0.5 + 0.004 + 0.494 * t); const s = lo + (hi - lo) * Math.min(1, t * 1.6); col.push(s, s, s);
         }
         if (k < n) { const c = b + k * 2; idx.push(c, c + 1, c + 3, c, c + 3, c + 2); }
       }
+    },
+    /** A strip of the lower row's pictures along points P (each: where, the way across it with its width, its normal, how far up the picture, how light); fold: how far its middle lies under its edges; u0, u1: which part of its picture across. */
+    strip(P, cell, fold = 0, u0 = 0.02, u1 = 0.98) {
+      const b = pos.length / 3, m = fold ? 3 : 2; P.forEach(([p, w, n, v, s], k) => {
+        for (let i = 0; i < m; i++) { const q = i / (m - 1) - 0.5; pos.push(p.x + w.x * q - n.x * fold * (q ? 0 : 1), p.y + w.y * q - n.y * fold * (q ? 0 : 1), p.z + w.z * q - n.z * fold * (q ? 0 : 1)); nor.push(n.x - w.x * q * 0.7, n.y, n.z - w.z * q * 0.7); uv.push((cell + u0 + (u1 - u0) * (q + 0.5)) / 4, 0.003 + 0.492 * v); col.push(s, s, s); }
+        if (k) for (let i = 0; i < m - 1; i++) { const a = b + (k - 1) * m + i; idx.push(a, a + 1, a + m + 1, a, a + m + 1, a + m); }
+      });
     },
     done() {
       const g = new THREE.BufferGeometry();
@@ -165,8 +204,34 @@ function reed() {
   return B.done();
 }
 
+/** Great leaves on stalks: each stalk up and out, its leaf hanging on from the top of it, outward and down, folded along its rib. */
+function broad() {
+  const B = shaper(), R = random(67), n = 9;
+  for (let k = 0; k < n; k++) {
+    const a = k * 2.39996 + R() * 0.6, up = (k + 0.7) / n, out = V3(Math.cos(a), 0, Math.sin(a)), side = V3(-Math.sin(a), 0, Math.cos(a)), top = V3(0, 0.34 + 0.52 * up, 0).addScaledVector(out, 0.34 - 0.2 * up + 0.08 * R()), len = (0.56 - 0.12 * up) * (0.9 + 0.25 * R()), wid = len * 0.95, lit = 0.5 + 0.55 * up;
+    B.strip([[V3(0, 0, 0), side.clone().multiplyScalar(0.024), out, 0.02, 0.35], [top.clone().multiplyScalar(0.55).addScaledVector(V3(0, 1, 0), 0.06), side.clone().multiplyScalar(0.02), out, 0.5, 0.6 * lit], [top, side.clone().multiplyScalar(0.016), out, 0.98, lit]], 0, 0, 0.012, 0.04);
+    const P = []; for (let j = 0; j <= 4; j++) { const t = j / 4, dip = 0.1 + 0.62 * t * (0.75 + 0.5 * R() * 0.4), p = top.clone().addScaledVector(out, len * (t - 0.14) * (1 - 0.16 * t)); p.y += len * (0.14 * Math.sin(t * 2.2) - dip * t * 0.72); const slope = 0.5 + 0.9 * t, nn = V3(Math.cos(a) * slope * 0.55, 1, Math.sin(a) * slope * 0.55).normalize(); P.push([p, side.clone().multiplyScalar(wid), nn, t, lit * (0.86 + 0.2 * t)]); }
+    B.strip(P, 0, wid * 0.13, 0.08, 0.985);
+  }
+  return B.done();
+}
+/** Arching strips out of one root: a young palm's fronds, a rosette's straps. */
+function rosette(seed, n, cell, { rise, reach, wide, droop, fold, lo = 0.45, hi = 1.05 }) {
+  const B = shaper(), R = random(seed); for (let k = 0; k < n; k++) {
+    const a = k * 2.39996 + R() * 0.4, up = k / n, H = rise * (0.72 + 0.34 * up), D = reach * (1.05 - 0.45 * up) * (0.9 + 0.2 * R()), side = V3(-Math.sin(a), 0, Math.cos(a)), P = [];
+    for (let j = 0; j <= 5; j++) { const t = j / 5, x = D * Math.pow(t, 1.15), y = H * (Math.sin(Math.min(1.9, t * 2.0)) - droop * t * t), n3 = V3(Math.cos(a) * (0.25 + 0.7 * t), 1, Math.sin(a) * (0.25 + 0.7 * t)).normalize(); P.push([V3(Math.cos(a) * x, y, Math.sin(a) * x), side.clone().multiplyScalar(wide), n3, t, lo + (hi - lo) * Math.min(1, 0.3 + t * 1.3) * (0.8 + 0.25 * up)]); }
+    B.strip(P, cell, fold * wide);
+  }
+  return B.done();
+}
+/** Vines: down from 0 to -1, two strips across each other, their picture over and over, every second length turned over so that the strings go on. */
+function vines() {
+  const B = shaper(), N = 5; for (const [a, o] of [[0.2, 0], [1.75, 0.1]]) { const w = V3(Math.cos(a), 0, Math.sin(a)), n = V3(-Math.sin(a) * 0.9, 0.35, Math.cos(a) * 0.9).normalize(); for (let k = 0; k < N; k++) { const s = (t) => 0.62 + 0.4 * Math.min(1, t * 1.5); B.strip([0, 1].map((e) => { const t = (k + e) / N; return [V3(o, -t, o * 0.6), w.clone().multiplyScalar(1 - 0.35 * t * t), n, (k + e) % 2 ? 0 : 1, s(t)]; }), 2); } }
+  return B.done();
+}
+
 let shared = null;                                             // (one picture and one set of shapes for every map)
-const models = () => (shared ||= { map: picture(), shape: { bush: bush(19, false), thicket: bush(53, true), fern: fern(), reed: reed() } });
+const models = () => (shared ||= { map: picture(), shape: { bush: bush(19, false), thicket: bush(53, true), fern: fern(), reed: reed(), broad: broad(), palm: rosette(83, 9, 1, { rise: 0.86, reach: 0.74, wide: 0.27, droop: 0.4, fold: 0.22 }), brom: rosette(29, 14, 3, { rise: 0.95, reach: 0.55, wide: 0.13, droop: 0.28, fold: 0.2, lo: 0.7 }), vine: vines() } });
 
 export class Undergrowth {
   /** world, terrain, scene: a map's, as render/Grass.js; grass: its uniforms shared (the wind, the wheels, the sun). */
@@ -176,13 +241,13 @@ export class Undergrowth {
     this.group = new THREE.Group(); scene.add(this.group);
     if (!this.under) return;
     const { map, shape } = models(), U = grass.uniforms;
-    this.uniforms = { uTime: U.uTime, uSunDirW: U.uSunDirW, uSunColor: U.uSunColor, uPush: U.uPush, uBody: U.uBody, uBelly: U.uBelly, uLean: U.uLean, uCentre: U.uCentre, uFar: { value: this.range }, ...TRACK_UNIFORMS };
+    this.uniforms = { uTime: U.uTime, uSunDirW: U.uSunDirW, uSunColor: U.uSunColor, uPush: U.uPush, uBody: U.uBody, uBelly: U.uBelly, uLean: U.uLean, uCentre: U.uCentre, uFar: { value: this.range }, uWet: WEATHER_UNIFORMS.uWet, ...TRACK_UNIFORMS };
     for (const k of KINDS) {
       if (!this.under[k === 'thicket' ? 'bush' : k] && !(k === 'bush' && this.under.heather)) continue;
       const m = this.meshes[k] = new THREE.InstancedMesh(shape[k], this.material(map, k), CAP[k]);
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(CAP[k] * 3), 3).setUsage(THREE.DynamicDrawUsage);
-      m.count = 0; m.frustumCulled = false; m.receiveShadow = true; m.castShadow = k !== 'reed'; m.name = `undergrowth ${k}`;
+      m.count = 0; m.frustumCulled = false; m.receiveShadow = true; m.castShadow = k !== 'reed' && k !== 'brom'; m.name = `undergrowth ${k}`;
       // (only the ones near by drawn into the shadow maps, twice each: the instances are in order of distance)
       m.userData.cast = 0;
       m.onBeforeShadow = () => { m.userData.all = m.count; m.count = Math.min(m.count, m.userData.cast); };
@@ -195,7 +260,7 @@ export class Undergrowth {
     const mat = new THREE.MeshStandardMaterial({ map, alphaTest: 0.4, roughness: 0.78, metalness: 0, side: THREE.DoubleSide, vertexColors: true });
     mat.alphaToCoverage = true;
     mat.customProgramCacheKey = () => 'undergrowth';
-    const U = this.uniforms, own = { uSway: { value: kind === 'reed' ? 0.1 : kind === 'fern' ? 0.05 : 0.035 } };
+    const U = this.uniforms, [sway, wax, hang] = OWN[kind] || [0.035, 0, 0], own = { uSway: { value: sway }, uWax: { value: wax }, uHang: { value: hang }, uFar: (this.fars ||= {})[kind] ||= { value: this.range * (FARTHER[kind] || 1) } };
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, U, own);
       sh.vertexShader = sh.vertexShader
@@ -203,6 +268,7 @@ export class Undergrowth {
 uniform float uTime;
 uniform float uFar;
 uniform float uSway;
+uniform float uHang;
 uniform vec4 uPush[6];
 ${BELLY_GLSL}
 uniform vec2 uCentre;
@@ -218,7 +284,7 @@ float own = fract(dot(root.xz, vec2(0.731, 1.317)));
 // (each sinks into the ground at a distance of its own: no ring where they all end)
 float dist = distance(cameraPosition.xz - uCentre, root.xz), last = uFar * mix(0.62, 1.0, own);
 float there = 1.0 - smoothstep(last * 0.82, last, dist);
-vUp = position.y;
+vUp = uHang > 0.5 ? 0.75 : position.y;
 vec3 mp = (instanceMatrix * vec4(transformed * vec3(mix(0.6, 1.0, there), there, mix(0.6, 1.0, there)), 1.0)).xyz;
 float k2 = position.y * position.y * tall;
 float gust = sin(uTime * 0.9 + root.x * 0.05 + root.z * 0.04) * 0.5 + 0.5;
@@ -227,7 +293,7 @@ mp.z += sin(uTime * 2.1 + root.z * 0.33 + root.x * 0.17 + position.x * 2.0) * 0.
 // laid down where a tyre has been over it, and leaning away from the wheels going by
 float flat_ = 0.0;
 vec2 away = vec2(0.0);
-if (dist < 45.0) {
+if (dist < 45.0 && uHang < 0.5) {
   vec2 wp = root.xz + uCentre;
   if (wp.x > uTrkWin.x && wp.y > uTrkWin.y && wp.x < uTrkWin.z && wp.y < uTrkWin.w) {
     for (int i = 0; i < 5; i++) {
@@ -244,14 +310,18 @@ if (dist < 45.0) {
     if (f > 0.0) { mp.xz += d / max(l, 0.05) * f * 0.5 * position.y * tall; mp.y -= f * f * 0.35 * position.y * tall; }
   }
 }
+if (uHang < 0.5) {
 mp.xz += away * flat_ * 0.55 * position.y * tall;
 mp.y = mix(mp.y, root.y + 0.03 + 0.12 * position.y * tall, flat_ * 0.9);
 mp.y = min(mp.y, max(bellyAt(root.xz, 0.35 * tall), root.y + 0.01));
+}
 vec4 mvPosition = viewMatrix * vec4(mp.x + uCentre.x, mp.y, mp.z + uCentre.y, 1.0);
 gl_Position = projectionMatrix * mvPosition;`)
         .replace('#include <worldpos_vertex>', 'vec4 worldPosition = vec4(mp.x + uCentre.x, mp.y, mp.z + uCentre.y, 1.0);');
       sh.fragmentShader = (`#define HARD_SHADE\n` + sh.fragmentShader)
-        .replace('#include <common>', '#include <common>\nuniform vec3 uSunDirW;\nuniform vec3 uSunColor;\nvarying float vUp;')
+        .replace('#include <common>', '#include <common>\nuniform vec3 uSunDirW;\nuniform vec3 uSunColor;\nuniform float uWax;\nuniform float uWet;\nvarying float vUp;')
+        // (rain on them: a film of water, darker under it and bright with the sky)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, mix(0.5, 0.26, uWet), uWax); diffuseColor.rgb *= 1.0 - 0.14 * uWet;')
         // (both sides of a leaf lit as the plant is there, not flipped on the back)
         .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);')
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
@@ -259,15 +329,17 @@ gl_Position = projectionMatrix * mvPosition;`)
   // sunlight through the leaves when looking toward the sun
   vec3 sunV = normalize((viewMatrix * vec4(uSunDirW, 0.0)).xyz);
   float back = pow(max(0.0, dot(normalize(vViewPosition), sunV)), 3.0);
-  reflectedLight.indirectDiffuse += diffuseColor.rgb * uSunColor * back * 0.55 * vUp;
+  reflectedLight.indirectDiffuse += diffuseColor.rgb * uSunColor * (back * 0.55 * vUp + uWax * vec3(0.16, 0.17, 0.05) * vUp);
+  // (a great leaf is thin: what comes through it is yellower than what comes back off it)
+  reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(1.3, 1.2, 0.45) * uSunColor * uWax * back * 0.5;
   // (leaves turned every way give back little of the sky: with a smooth card's sheen they stood frosted against the sun)
-  reflectedLight.indirectSpecular *= 0.18; reflectedLight.directSpecular *= 0.2;
+  float shine = uWax * (0.45 + 0.55 * uWet) + 0.25 * uWet * (1.0 - uWax); reflectedLight.indirectSpecular *= mix(0.18, 0.85, shine); reflectedLight.directSpecular *= mix(0.2, 0.9, shine);
 }`);
     };
     return mat;
   }
 
-  setQuality(q) { this.range = RANGE[q] || RANGE.high; this.share = SHARE[q] ?? 1; this.at = null; if (!this.uniforms) return; this.uniforms.uFar.value = this.range; for (const k of KINDS) if (this.meshes[k]) this.meshes[k].castShadow = q !== 'low' && k !== 'reed'; }
+  setQuality(q) { this.range = RANGE[q] || RANGE.high; this.share = SHARE[q] ?? 1; this.at = null; if (!this.uniforms) return; this.uniforms.uFar.value = this.range; for (const k of KINDS) if (this.meshes[k]) { this.fars[k].value = this.range * (FARTHER[k] || 1); this.meshes[k].castShadow = q !== 'low' && k !== 'reed' && k !== 'brom'; } }
 
   /** One chunk's plants (world/Plants.js plantsIn), kept. */
   chunk(cx, cz) {
@@ -284,21 +356,21 @@ gl_Position = projectionMatrix * mvPosition;`)
     if (!this.under) return;
     const c = camera.position, cx = Math.floor(c.x / CHUNK), cz = Math.floor(c.z / CHUNK), look = lookOver(camera, camera.getWorldDirection ? camera.getWorldDirection(this._dir ||= new THREE.Vector3()) : null), at = `${cx},${cz},${this.range},${look.sector}`;
     if (at === this.at) return;
-    const n = Math.ceil(this.range / CHUNK), counts = [0, 0, 0, 0], M = KINDS.map((k) => this.meshes[k]);
+    const M = KINDS.map((k) => this.meshes[k]), far = this.range * Math.max(...KINDS.map((k) => (this.meshes[k] ? FARTHER[k] || 1 : 1))), n = Math.ceil(far / CHUNK), counts = KINDS.map(() => 0), reach = KINDS.map((k) => this.range * (FARTHER[k] || 1) + CHUNK * 0.7);
     // (nearest first: past the most there can be, the far ones go; and only so long spent a frame on making them)
-    if (this.ringFor !== n) { this.ringFor = n; this.ring = []; for (let k = -n; k <= n; k++) for (let i = -n; i <= n; i++) { const d = Math.hypot(i, k); if (d * CHUNK <= this.range + CHUNK * 0.7) this.ring.push([d, i, k]); } this.ring.sort((a, b) => a[0] - b[0]); }
+    if (this.ringFor !== n) { this.ringFor = n; this.ring = []; for (let k = -n; k <= n; k++) for (let i = -n; i <= n; i++) { const d = Math.hypot(i, k); if (d * CHUNK <= far + CHUNK * 0.7) this.ring.push([d, i, k]); } this.ring.sort((a, b) => a[0] - b[0]); }
     const first = !this.begun; this.begun = true;
     let all = true, t0 = performance.now(), late = false;
-    const cast = [-1, -1, -1, -1];
+    const cast = KINDS.map(() => -1);
     for (const [d, i, k] of this.ring) {
-      if (d * CHUNK > CASTS && cast[0] < 0) for (let q = 0; q < 4; q++) cast[q] = counts[q];
+      if (d * CHUNK > CASTS && cast[0] < 0) for (let q = 0; q < cast.length; q++) cast[q] = counts[q];
       if (d > 3 && look.hides((cx + i + 0.5) * CHUNK - c.x, (cz + k + 0.5) * CHUNK - c.z)) continue;
       const key = (cx + i) * 65536 + cz + k;
       if (!this.chunks.has(key)) { if (!first && (late ||= performance.now() - t0 > BUILD)) { all = false; continue; } }
       const a = this.chunk(cx + i, cz + k);
       for (let j = 0; j < a.length; j += PER) {
         const kind = a[j], m = M[kind];
-        if (!m || a[j + 7] > this.share || counts[kind] >= CAP[KINDS[kind]]) continue;
+        if (!m || d * CHUNK > reach[kind] || a[j + 7] > this.share || counts[kind] >= CAP[KINDS[kind]]) continue;
         const q = counts[kind]++, E = m.instanceMatrix.array, o = q * 16, h = a[j + 5], wd = a[j + 6], cs = Math.cos(a[j + 4]) * wd, sn = Math.sin(a[j + 4]) * wd;
         E[o] = cs; E[o + 1] = 0; E[o + 2] = -sn; E[o + 3] = 0; E[o + 4] = 0; E[o + 5] = h; E[o + 6] = 0; E[o + 7] = 0; E[o + 8] = sn; E[o + 9] = 0; E[o + 10] = cs; E[o + 11] = 0;
         E[o + 12] = a[j + 1]; E[o + 13] = a[j + 2]; E[o + 14] = a[j + 3]; E[o + 15] = 1;

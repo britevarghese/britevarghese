@@ -65,14 +65,14 @@ export function rimHold(W, at, sd, lift, big = 1, f = null) {
  * A hand resting on the gear lever's knob (or his knee) at `at`: over it, palm down, the fingers curling round its far
  * side, the thumb on his side. sd as rimHold.
  */
-function knobHold(at, sd, big = 1, f = null) {
+export function knobHold(at, sd, big = 1, f = null) {
   const grip = at.clone(), up = new THREE.Vector3(0, 1, 0), fwd = f ? new THREE.Vector3(f.x, clamp(f.y, -0.5, 0.1), f.z) : new THREE.Vector3(-0.25 * sd, -0.12, 1); fwd.normalize();
   const knuck = grip.clone().addScaledVector(up, 0.035).addScaledVector(fwd, 0.015);
   const wrist = knuck.clone().addScaledVector(fwd, -0.09 * big).addScaledVector(up, 0.012), across = new THREE.Vector3().crossVectors(up, fwd).multiplyScalar(-sd).normalize();
   return { radial: up, grip, tang: across, wrist, knuck, across };
 }
 /** Between two holds, k of the way (0: a's), lifted clear on the way. */
-function between(a, b, k) {
+export function between(a, b, k) {
   if (k <= 0) return a;
   const up = Math.sin(Math.PI * k) * 0.06, mix = (n, l = 0) => a[n].clone().lerp(b[n], k).add(new THREE.Vector3(0, l, -l * 0.4));
   return { grip: mix('grip', up), knuck: mix('knuck', up), wrist: mix('wrist', up), radial: mix('radial').normalize(), tang: mix('tang').normalize(), across: mix('across').normalize() };
@@ -187,7 +187,7 @@ export class Poser {
 
 const STILL = { lean: 0, nod: 0, bob: 0, twist: 0, turn: 0, look: 0, tilt: 0, brace: 0, breath: 0, gas: 0, brake: 0, eyeX: 0, eyeY: 0, lid: 0.2 };
 /** The man in the seat (a Mixamo-named rig: Hips, Spine, ..., LeftHandIndex1..3). */
-class Man extends Poser {
+export class Man extends Poser {
   /** template, build: a driver's (render/DriverAssets.js); inside: in a closed cabin. */
   constructor(template, build, inside = true, mood = 0.12) {
     super();

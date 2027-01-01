@@ -77,7 +77,7 @@ export const KAADU = stretch({
   ...SOAKED, id: 'kaadu', name: 'Kaadu', short: 'Kaadu', seed: SEED, res: 1, ground: 'jungle',
   blurb: 'Rainforest: a river, two pools, a salt lick, and the animals whose paths the tracks are.',
   station: { x: CAMP.x, z: CAMP.z, name: 'Kaadu Forest Lodge' }, spawn: { x: CAMP.x + 26, z: CAMP.z + 22, yaw: Math.PI / 2 }, dealer: 'Kaadu Forest Lodge',
-  under: { bush: 0.85, fern: 1.05, reed: 0.8, tall: 1.1 }, slick: 0.86, deepMud: 1.35, calm: CALM, trackSoft: 1.7, mudTracks: 0.55, puddles: 16, mudFields: 0.7, looseRocks: 2, rockFields: 0.3, farWoods: 0.95,
+  under: { bush: 0.85, fern: 1.05, reed: 0.8, tall: 1.1, broad: 1, palm: 1, brom: 1, vine: 1 }, damp: 1, slick: 0.86, deepMud: 1.35, calm: CALM, trackSoft: 1.7, mudTracks: 0.55, puddles: 16, mudFields: 0.7, looseRocks: 2, rockFields: 0.3, farWoods: 0.95,
   roadside: { ...SOAKED.roadside, markers: 160, gauges: true }, dustiness: 0.12,
   atmosphere: { fog: 0.0011, cover: 0.55 }, air: { fog: 0.0011, cover: 0.55, sun: 0.94, sat: 1.06, fade: 260 },
   baseHeight: kaaduGround, roughOf: () => 0.35, tint, tintRange: 2,

@@ -34,7 +34,7 @@ import { atLeast } from '../game/Quality.js';
 import { idle } from '../core/Idle.js';
 
 /** Whether the ground's shader is made with depth in it from the start (main.js: on a computer that may draw 'max'; elsewhere only once 'max' is picked). */
-export const RELIEF = { on: false };
+export const RELIEF = { on: false, mirror: false };
 /** How deep each ground's own relief goes (m), for that. */
 const DEEP = { gravel: 0.04, pebbles: 0.055, rock: 0.07, dirt: 0.04, forest: 0.035, mud: 0.03, grass: 0.025, sand: 0.014, snow: 0.012, ice: 0.004, road: 0.007, cliff: 0, crag: 0 };
 
@@ -281,6 +281,7 @@ export class TerrainRenderer {
     // (three.js keys its compiled shaders by this function's text: the open world's terrains differ in what is written
     // into theirs, their layers and the far land's holes)
     if (G && RELIEF.on && !this.far) mat.defines = { ...mat.defines, DEEP_GROUND: 1 };
+    if (G && RELIEF.mirror && !this.far) mat.defines = { ...mat.defines, WET_MIRROR: 1 };
     mat.customProgramCacheKey = () => `terrain ${G ? this.layers.length : 0} ${NH} ${this.blend ? 1 : 0}`;
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, uniforms);
@@ -428,8 +429,11 @@ uniform vec3 uSandEven; // (the colour it evens out to)
 uniform float uSand;    // (a desert's sand: blown in ripples; -1: none)
 uniform vec2 uWindDir;
 uniform float uRelief;
+float gTar = 0.0;
 #ifdef DEEP_GROUND
-uniform float uDeep; float gTar = 0.0;
+uniform float uDeep;
+#endif
+#ifdef WET_MIRROR
 ${MIRROR_GLSL}
 #endif
 uniform float uBlades;
@@ -905,6 +909,8 @@ ${G ? `
         // filled up from the floor as the rain has filled them, uPond, to the edge the physics' twin finds,
         // world/Worn.js rainWater: where the rut is 1 - 0.65 of the fill as deep as at its middle)
         float fk = uPond * smoothstep(0.48, 0.6, tn(vec2(s * 0.32, 7.1 + sign(u) * 5.0))), pe = 1.0 - 0.65 * fk;
+        // (its edge in and out round the clods and the lugs' prints: straight down both sides it was a strip of grey tape)
+        pe += ((tn(vWPos.xz * 2.6 + 3.1) - 0.5) * 0.34 + (tn(vWPos.xz * 8.5) - 0.5) * 0.2) * fade * min(1.0, fk * 4.0);
         gTrkPool = max(gTrkPool, smoothstep(pe - 0.12, pe + 0.04, floorK) * smoothstep(0.0, 0.15, fk) * (wd + wm) * fade);
         gTrkWet = inRut * fade * (wm * 0.75 + wd * (0.12 + 0.3 * damp)) * (1.0 - drained);
       }
@@ -1348,6 +1354,10 @@ ${G ? `// the woods' shade out where the shadow maps end: each crown's, thrown a
     reflectedLight.indirectDiffuse *= 1.0 - 0.35 * s0 * sk;
   }
 }` : ''}
+${G ? `// (under trees water gives back their leaves and not the sky: near black with a little green, here and there a gap of light)
+if (gPool > 0.02 || gWet > 0.4) {
+  vec2 lp = vWPos.xz - uCentre; if (max(abs(lp.x), abs(lp.y)) < uMapHalf) { float s0 = texture2D(uShade, ((lp + uMapHalf) * uShadeK.x + 0.5) * uShadeK.y).r, gap = smoothstep(0.62, 0.8, tn(vWPos.xz * 1.1 + cameraPosition.xz * 0.35)); reflectedLight.indirectSpecular *= mix(vec3(1.0), mix(vec3(0.13, 0.17, 0.1), vec3(0.75), gap), s0 * max(gPool, 0.5 * gWet)); }
+}` : ''}
 if (gWet > 0.0) {
   vec3 gR = reflect(normalize(vWPos - cameraPosition), gNW);
   // (but standing water, flat and smooth, gives back the hazy horizon brightly at a glancing look, as wet mud's skin of
@@ -1360,10 +1370,10 @@ if (gWet > 0.0) {
   // the mud's red brown came out purple)
   reflectedLight.indirectSpecular *= mix(vec3(1.0), vec3(1.0, 0.94, 0.78), gSilt * (1.0 - 0.6 * gPool));
 }
-#ifdef DEEP_GROUND
-// ('max': standing water shows what stands round it, the banks, the trees, the truck, as a lake does (render/Reflect.js), and wet tarmac a dim
+#ifdef WET_MIRROR
+// ('high' and up: standing water shows what stands round it, the banks, the trees, the truck, as a lake does (render/Reflect.js), and wet tarmac a dim
 // smear of it)
-if (uMirror > 0.0 && uDeep > 0.0) {
+if (uMirror > 0.0) {
   float m = max(smoothstep(0.12, 0.6, gPool), 0.6 * clamp(gTar, 0.0, 1.0) * smoothstep(0.3, 0.9, gWet)), far = distance(vWPos, cameraPosition); m *= 1.0 - smoothstep(60.0, 90.0, far);
   if (m > 0.02) {
     vec3 V = normalize(cameraPosition - vWPos), N = normalize(mix(vec3(0.0, 1.0, 0.0), gNW, 0.35)); vec4 h = mirrored(vWPos + vec3(0.0, 0.02, 0.0), reflect(-V, N), far);
@@ -1380,6 +1390,7 @@ if (uMirror > 0.0 && uDeep > 0.0) {
     if (!this.uniforms.uTexFar) return;
     this.uniforms.uTexFar.value = q === 'max' ? 620 : q === 'ultra' ? 420 : q === 'high' ? 320 : q === 'medium' ? 240 : 150;
     this.uniforms.uRelief.value = q === 'low' ? 0 : 1;
+    if (atLeast(q, 'high') && this.uniforms.uDeep && !this.far && this.material && !this.material.defines?.WET_MIRROR) { this.material.defines = { ...this.material.defines, WET_MIRROR: 1 }; this.material.needsUpdate = true; }
     const D = this.uniforms.uDeep; if (D && !this.far) { D.value = q === 'max' ? 26 : 0; if (D.value && this.material && !this.material.defines?.DEEP_GROUND) { this.material.defines = { ...this.material.defines, DEEP_GROUND: 1 }; this.material.needsUpdate = true; } }
     this.uniforms.uTileVar.value = atLeast(q, 'high') ? 1 : 0;
     this.fine = q !== 'low';

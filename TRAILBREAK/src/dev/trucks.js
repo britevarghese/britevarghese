@@ -1,6 +1,6 @@
 // Developer view of one truck in the garage light: trucks.html?truck=ranger&build=crawler&yaw=0.7&pitch=0.15&dist=8
 //   build: a preset id or a 14-character build code; paint: hex without #; driver=freya: that driver in the seat (1: the first);
-//   steer=rad: the steering wheel turned
+//   steer=rad: the steering wheel turned; beside=freya: that one in the passenger's seat, holds=1: holding on
 import { GaragePreview, previewLevel } from '../ui/GaragePreview.js';
 import { truckSpec, truckBase } from '../physics/trucks.js';
 import { presetBuild, PRESETS } from '../physics/Upgrades.js';
@@ -17,6 +17,7 @@ const [ck, cn] = (q.get('cargo') || '').split(':');
 const spec = truckSpec(id, build, ck && CARGO[ck] ? { m: CARGO[ck].each * Number(cn || 1), kind: ck, count: Number(cn || 1) } : null);
 await loadTruckAsset(spec.style);                    // (a model body: loaded before the truck is built)
 if (q.has('driver') && q.get('driver') !== 'drawn') await loadDriverAssets(q.get('driver'));
+if (q.has('beside')) await loadDriverAssets(q.get('beside'));
 const view = new GaragePreview(document.getElementById('c'));
 view.showDriver = q.get('driver');                   // (driver=freya, or 1: that driver in the seat; steer=rad: the wheel turned)
 view.show(spec, '#' + (q.get('paint') || 'b5532c'), null, q.get('wears') || '');         // (wears=5-f2f0ea-c9382b-1-27-WORDS: game/Stickers.js)
@@ -25,6 +26,7 @@ if (q.get('steer') && view.model.steeringWheel) {
   const to = Number(q.get('steer'));
   for (let i = 1; i <= 90; i++) { view.model.steeringWheel.rotation.z = to * i / 90; view.model.driver?.update(view.model.steeringWheel.rotation.z, 1 / 60); }
 }
+if (q.has('beside')) { if (q.has('eye')) view.model.setSeatView(true); view.model.setPassenger(q.get('beside')); const m = { speed: 9, ay: 9, ax: q.has('holds') ? 5 : 0, roll: q.has('holds') ? 0.3 : 0 }; for (let i = 0; i < 150; i++) view.model.passenger?.update(1 / 60, q.has('holds') ? m : {}); }
 view.spin = false;
 if (q.get('yaw')) view.yaw = Number(q.get('yaw'));
 if (q.get('pitch')) view.pitch = Number(q.get('pitch'));

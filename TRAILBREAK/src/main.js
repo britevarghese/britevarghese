@@ -69,6 +69,8 @@ const settings = Object.assign({ name: '', map: DEFAULT_MAP, truck: 'thar', driv
 if (!settings.builds || typeof settings.builds !== 'object') settings.builds = {};
 if (!settings.looks || typeof settings.looks !== 'object') settings.looks = {};      // (what each car wears: game/Stickers.js)
 settings.driver = driverId(settings.driver);
+/** Who rides beside you (Settings: Passenger): as picked, or until then the first of them who isn't at the wheel; null: nobody. */
+const beside = () => (settings.passenger === 'nobody' ? null : DRIVERS[settings.passenger] && settings.passenger !== settings.driver ? settings.passenger : ['freya', 'arjun'].find((d) => d !== settings.driver));
 // the Mahindra Thar is the truck to start in: everyone who had another picked gets it once (and can pick theirs again)
 if (!settings.tharDefault) { settings.truck = 'thar'; settings.tharDefault = 1; }
 // the game is the Wilds now, off-road from the first metre: everyone starts there once (the road world is one click away)
@@ -329,7 +331,7 @@ async function start() {
     const gpu = String((dbg && gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) || gl.getParameter(gl.RENDERER) || '');
     if (settings.autoQuality !== false) settings.quality = ownLevel(gpu, isTouchDevice());
     autoQuality = startLevel(settings, gpu, isTouchDevice());
-    RELIEF.on = settings.quality === 'max';               // (the ground's shader made with its depth from the start, where it may be drawn)
+    RELIEF.on = settings.quality === 'max'; RELIEF.mirror = ['high', 'ultra', 'max'].includes(settings.quality);               // (the ground's shader made with its depth from the start, where it may be drawn)
     let reset = 0; try { reset = +sessionStorage.getItem('trailbreak.glReset') || 0; } catch { /* no storage */ }
     const down = afterReset(autoQuality || settings.quality || 'high', reset);
     if (down) { autoQuality = down; wasReset = true; }
@@ -644,7 +646,11 @@ function wireMenus(game, net) {
   $('opt-damage').onchange = () => { s.damage = $('opt-damage').value; game.vehicle.damage.setLevel(s.damage); save(); };
   $('opt-driver').innerHTML = DRIVER_IDS.map((id) => `<option value="${id}">${DRIVERS[id].name}</option>`).join('');
   $('opt-driver').value = s.driver;
-  $('opt-driver').onchange = () => { s.driver = $('opt-driver').value; game.changeDriver(s.driver); save(); };
+  $('opt-driver').onchange = () => { s.driver = $('opt-driver').value; game.changeDriver(s.driver); save(); whoElse(); game.changePassenger(beside()); };
+  // (beside them: anybody but who drives)
+  const whoElse = () => { $('opt-passenger').innerHTML = '<option value="nobody">Nobody</option>' + DRIVER_IDS.filter((id) => id !== s.driver).map((id) => `<option value="${id}">${DRIVERS[id].name}</option>`).join(''); $('opt-passenger').value = beside() || 'nobody'; };
+  whoElse(); $('opt-passenger').onchange = () => { s.passenger = $('opt-passenger').value; game.changePassenger(beside()); save(); };
+  game.changePassenger(beside());
   $('opt-perf').checked = !!s.perf;
   $('opt-perf').onchange = () => game.showPerf($('opt-perf').checked);
   game.onPerf = (on) => { s.perf = on; $('opt-perf').checked = on; save(); };

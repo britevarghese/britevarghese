@@ -22,6 +22,7 @@ import { Driver } from './Driver.js';
 import { HandTurn, WHEEL_LOCK } from './Hands.js';
 import { Person } from './Person.js';
 import { driverAssets } from './DriverAssets.js';
+import { Passenger } from './Passenger.js';
 import { buildCockpit, cabinWheel, cabinColumn } from './Cockpit.js';
 import { OWN_SEATS } from './Seats.js';
 import { Gauges } from './Dials.js';
@@ -1490,6 +1491,11 @@ function driverSeat(model, asset, spec, hip) {
   return roof != null ? { ...s, roof, over } : s;
 }
 
+/** Half the cabin's width (m) at the driver's head: as far out as there is roof over it; null if that isn't known. */
+function cabinHalf(asset, spec) {
+  const map = asset?.layout.roofMap; if (!map) return null; const z = spec.eye[2]; let out = null; for (let x = 0.2; x < 1.1; x += 0.02) if (roofAt(map, Math.sign(-spec.eye[0]) * x, z) != null) out = x; return out;
+}
+
 /** The roof's height (m) at (x, z) from a layout's roofMap (tools/racks.py), or null off the roof. */
 function roofAt(map, x, z) {
   map.rows ||= map.h.map((r) => r.split(' ').map((v) => (v === '-' ? null : v / 100)));
@@ -1723,6 +1729,8 @@ export class TruckModel {
         const seat = driverSeat(this, asset, spec, hip);
         this.takeSeat = (id) => { const A = driverAssets(id); return A ? new Person(A, g, w.r || 0.19, spec.eye, seat, { lever, tube }) : new Driver(g, w.r || 0.19, spec.eye, hip); };
         this.setDriver(opts.driver);
+        // (and the seat beside him, its handle over the door as far out as the cabin is wide there)
+        this.besideSeat = (id) => { const A = driverAssets(id); return A ? new Passenger(A, spec.eye, seat, cabinHalf(asset, spec)) : null; };
       }
     }
 
@@ -1804,7 +1812,7 @@ export class TruckModel {
     this.root.updateMatrixWorld(true);
     const inv = new THREE.Matrix4().copy(this.body.matrixWorld).invert(), m = new THREE.Matrix4();
     const skip = new Set();
-    for (const o of [this.driver?.group, this.steeringWheel]) o?.traverse((x) => skip.add(x));
+    for (const o of [this.driver?.group, this.passenger?.group, this.steeringWheel]) o?.traverse((x) => skip.add(x));
     const shown = (o) => { for (let x = o; x && x !== this.body; x = x.parent) if (!x.visible) return false; return true; };
     const bySide = new Map(), fixed = new Map();
     this.body.traverse((o) => {
@@ -1860,7 +1868,7 @@ export class TruckModel {
     if (this.light) return;
     this.light = []; this.small = [];
     const turn = () => idle(6), skip = new Set(this.shadowCasters), list = [], out = [];
-    this.driver?.group.traverse((x) => skip.add(x));
+    for (const d of [this.driver, this.passenger]) d?.group.traverse((x) => skip.add(x));
     this.root.traverse((o) => {
       if (!o.isMesh || skip.has(o) || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || !o.geometry.attributes.position) return;
       const e = o.material.emissive, b = o.geometry.boundingSphere || (o.geometry.computeBoundingSphere(), o.geometry.boundingSphere);
@@ -1905,7 +1913,7 @@ export class TruckModel {
     if (part && !was.on) { Object.assign(was, { on: true, level: this.level, man: man?.visible, under: under?.visible }); }
     if (!was.on) return;
     this.root.visible = part !== 'none';
-    if (man) man.visible = !part && was.man; if (under) under.visible = !part && was.under;
+    if (man) man.visible = !part && was.man; if (this.passenger) this.passenger.group.visible = !part && !this.passenger.waiting; if (under) under.visible = !part && was.under;
     if (part !== 'none') this.detail(part ? 2 : was.level);
     if (!part) was.on = false;
   }
@@ -2077,6 +2085,12 @@ export class TruckModel {
     this.body.add(this.driver.group);
   }
 
+  /** Somebody in the seat beside the driver (game/Drivers.js; their model loaded), or nobody (null). */
+  setPassenger(id) {
+    const was = this.passenger; if (was) { this.body.remove(was.group); was.dispose(); this.passenger = null; } if (!id || !this.besideSeat) return;
+    this.passenger = this.besideSeat(id); if (this.passenger) this.body.add(this.passenger.group);
+  }
+
   /** The cockpit's instruments (a built one's: render/Cockpit.js), to the revs, the speed and the gear. */
   updateGauges(rpm, kmh, gear) { this.gauges?.draw(rpm, kmh, gear); }
 
@@ -2171,7 +2185,7 @@ export class TruckModel {
       if (this.handWheel != null) Object.assign(this.wheelTurn, { a: this.handWheel, v: 0, set: true });
       this.steeringWheel.rotation.z = this.handWheel ?? this.wheelTurn.to(to, dt);
     }
-    if (this.driver?.group.visible) this.driver.update(this.steeringWheel.rotation.z, dt, this.feelOf(dt));
+    if (this.driver?.group.visible || this.passenger?.group.visible) { const feel = this.feelOf(dt); if (this.driver?.group.visible) this.driver.update(this.steeringWheel.rotation.z, dt, feel); if (this.passenger?.group.visible) this.passenger.update(dt, feel); }
   }
 
   /** How much mud is on the paint (0 to 1), and how wet it still is (1: fresh, 0: dried). */
@@ -2254,7 +2268,7 @@ export class TruckModel {
     this.detail(0); this.gone = true;
     for (const L of this.light || []) for (const g of [L.mid, L.far]) if (g !== L.base && !g.userData.cached) g.dispose();
     this.mirrors?.dispose(); this.under.dispose(); const wears = this.uniforms.uStick.value; if (wears) { wears.userData.gone = true; wears.dispose(); }
-    this.driver?.dispose?.(); this.plates?.userData.dispose();
+    this.driver?.dispose?.(); this.passenger?.dispose(); this.plates?.userData.dispose();
     this.root.traverse((o) => { if (o.geometry && !o.geometry.userData.cached) o.geometry.dispose(); });
     for (const m of [this.paint, this.top, ...this.lampMats, ...this.headMats.flat(), this.barMat, ...this.tailMats, this.revMat, this.revGlass, this.screen, ...this.glassMats]) m?.dispose();
     for (const ax of this.axles || []) for (const wm of ax.wheels) wm.tire.material.dispose();
