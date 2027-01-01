@@ -1,3 +1,34 @@
+## 1.26.0
+
+- **Peravoor's main street, from the junction to the Kottiyoor turn, built after your 50 pictures**: shops right up to the road and no homes on it, each building with its number of floors, tin and tiled roofs on posts over the footpath, the shops' boards along their edge, dresses, bananas, sacks and pots hung and stood outside, the railing, the old lattice masts with their wires, the church's gate, steps and shrine, the two tall pines, and the bus stand with its red pillars and its name. The blocks six floors high in the middle of the town are gone. The pictures were looked at only; nothing of them is in the game, and the shops have names of the game's own.
+- **Pressing E to talk no longer opens the pause menu.** The talk box lets go of the mouse so that you can type, and the game took that for Esc. Also fixed for cheats and for choices in the story.
+- **Getting into an auto or a car**: he goes round it, not through its front. The driver sits there until you're at the door, climbs out on the other side and runs off. Taking a car no longer stops the picture for a third of a second.
+- **The recovery truck, the fire engine and the ambulance have drivers.**
+- **An accident no longer locks the town up.** The fire engine, the ambulance, the recovery truck and the police each have a place of their own at the road's edge, never in the middle of a junction. Drivers keep junctions free and take another road when they see a queue. A light bump no longer turns a lorry or a fire engine into a wreck that stays in the road. At Peravoor's tightest junction my test used to end with 9 to 19 vehicles stuck for good; now a queue forms, up to nine vehicles for about a minute, and then clears.
+- **Arriving in another town, the ground is there.** After a trip you could stand on nothing for a moment: haze and black where the road should be.
+- **Trips are quicker**, and no longer turn back on a slow computer just before the town is there.
+- **Drivers mind whoever stands right in front of them or behind them**, however long they have been waiting. Whoever is in a waiting driver's way takes a step to the side.
+- **Two bikes nose to nose lock a junction less often**: one rider walks back. In my test three of five such jams now clear within a minute and a half.
+- **People walk round vehicles, not through them**: passengers, onlookers, the emergency crews. Cars look behind them for people before they back up.
+- **Parked scooters are whole**: the "post" was their own handlebar, squashed flat. They lean on a stand.
+- **Real umbrellas**, held by their handle, and people standing in the rain have one. Phones lie in the hand.
+- **He runs with his arms by his body**, and no longer stands on one leg at a road's edge.
+- **No white wall of smoke behind you on a wet road**, only thin spray.
+- **Police check**: the officer walks round your car to the window.
+- **The game keeps a log for putting faults right**: what you did, which pictures came late and why, and what looks wrong to the game itself. Press **F8** when something is wrong: it saves a picture with everything around you. It stays on your computer: Documents, VETTA, logs (Settings, Gameplay: open the folder, or switch it off).
+
+- **The dark bar across your car** (your photo from Peravoor at night) is gone. Turned to the side, the camera could stand in the ground where the field beside the road is higher than the road, and you saw a slice of the field right across the car. It stays above the ground now and looks over whatever rises between you, driving and on foot.
+- **An accident is an accident.** Somebody who saw it rings 108, or you do (E). The ambulance comes by road with its crew, they tend to whoever is hurt, bring the stretcher and drive them to the nearest hospital (2,942 from the map). The policeman stands on the road, looks who can get through, and calls each vehicle up by what it is: "the auto first", "the bus, wait". An officer takes the report from the drivers and writes it down. When the road is clear they leave. 34 new spoken lines.
+- **77 waterfalls** where they really are: Ezharakund, Karakkund, Athirappilly, Soochipara, Palaruvi and others. Water in strands, pool, boulders, mist, their roar; Athirappilly swells to one curtain in heavy rain. At those with a name people stand at the railing and sit on the bench. They're on the map, and the phone takes you there (Travel). What the rock looks like in detail is my own drawing, and the highest ones are lower than in reality (44 m at the most).
+- **Wind in the trees**, stronger in rain and storm; leaves glow with the sun behind them; steep slopes show washed-out earth and rock with moss.
+- **Headlights at night**: where several cars' lights overlap, they add up. Until now the road was burnt white or yellow in a queue.
+- **Passengers hold on** to the handle over the door in a fast bend or on a rough track.
+- **Hood view** clear on every vehicle: in the SUV, the van, the trucks and buses it was inside the bodywork. A dented motorbike no longer blocks its own view.
+- **Fewer stops while driving** (on my test computer, on Low: pictures that took longer than 40 ms went from 156 in 110 seconds to 63 in 150 seconds): people are made ready before they appear, a dent costs half as much, glass is drawn once.
+- Waterfalls and hospitals: OpenStreetMap (© its contributors, ODbL).
+- Known and not fixed yet: after an accident a junction can still stay blocked for a few minutes now and then, and somebody on foot who jumped aside can snap back against the side of a slow vehicle.
+- Still open: real bounced light (global illumination) is too much for a GTX 1650, there's only an approximation of it.
+
 ## 1.25.0
 
 - **Smoother, above all on Low.** On my test computer a picture at the three places in town I measured takes the processor about a quarter less time than in 1.24, and the graphics card is given about 30 % fewer things to draw:

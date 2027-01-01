@@ -58,6 +58,16 @@ ipcMain.on('quit', (e) => { if (from(e)) app.quit(); });
 ipcMain.on('full-screen', (e, on) => { const w = from(e); if (w && w.isFullScreen() !== !!on) w.setFullScreen(!!on); });
 ipcMain.on('is-full-screen', (e) => { e.returnValue = !!from(e)?.isFullScreen(); });
 ipcMain.on('version', (e) => { e.returnValue = app.getVersion(); });
+// the game's log: a file for each time it's played, in Documents/VETTA/logs, where the player finds it (and can give it to whoever puts the faults right). The newest fifteen are kept; 60 MB at the most each
+let logFile = null, logSize = 0, logDead = false;
+const logDir = () => path.join(process.env.VETTA_LOGS || path.join(app.getPath('documents'), 'VETTA', 'logs'));
+function logTo() {
+  if (logFile || logDead) return logFile; const d = logDir(); fs.mkdirSync(d, { recursive: true });
+  for (const f of fs.readdirSync(d).filter((n) => /^vetta-\d{4}-\d\d-\d\d-\d\d-\d\d-\d\d\.jsonl$/.test(n)).sort().slice(0, -14)) fs.rmSync(path.join(d, f), { force: true });
+  return (logFile = path.join(d, `vetta-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.jsonl`));
+}
+ipcMain.on('log-write', (e, s) => { if (!from(e) || typeof s !== 'string' || s.length > 8e6 || logSize > 60e6 || logDead) return; try { const f = logTo(); logSize += s.length; fs.appendFile(f, s, (err) => { if (err) logDead = true; }); } catch { logDead = true; } });
+ipcMain.on('log-open', (e) => { if (!from(e)) return; try { const f = logTo(); if (f && fs.existsSync(f)) shell.showItemInFolder(f); else shell.openPath(logDir()); } catch { /* no such folder, and none to be made */ } });
 // a newer version (update.js). It has a session of its own to ask by, and what it can be told to do is only this
 let updates = null;
 const updater = () => (updates ||= new Updates({
