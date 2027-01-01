@@ -33,14 +33,15 @@ uniform mat4 uMirrorVP;
 uniform vec3 uMirrorDepth;
 uniform float uMirror;
 ${DEPTH_GLSL}
+// (its textures read without asking how they shrink, there being nothing smaller of them: in a loop the Windows compiler would have to roll it out flat for that)
 vec3 mirrorAt(vec3 q) { vec4 c = uMirrorVP * vec4(q, 1.0); return vec3(c.xy / max(c.w, 0.01) * 0.5 + 0.5, c.w); }
-float mirrorZ(vec2 uv) { return depthAt(texture2D(tMirrorZ, uv).r, uMirrorDepth); }
+float mirrorZ(vec2 uv) { return depthAt(textureLod(tMirrorZ, uv, 0.0).r, uMirrorDepth); }
 // a few of its pixels together, more up and down than across, as ripples too small to draw smear it: one alone was a leaf
 // or the sky between two, and the water sparkled with them
 vec3 mirrorTap(vec2 uv, float t) {
   vec2 o = vec2(1.2, 3.2) * (0.4 + smoothstep(3.0, 50.0, t)) / vec2(textureSize(tMirror, 0));
-  vec3 got = texture2D(tMirror, uv).rgb * 0.28;
-  got += (texture2D(tMirror, uv + o).rgb + texture2D(tMirror, uv - o).rgb + texture2D(tMirror, uv + vec2(-o.x, o.y)).rgb + texture2D(tMirror, uv + vec2(o.x, -o.y)).rgb) * 0.18;
+  vec3 got = textureLod(tMirror, uv, 0.0).rgb * 0.28;
+  got += (textureLod(tMirror, uv + o, 0.0).rgb + textureLod(tMirror, uv - o, 0.0).rgb + textureLod(tMirror, uv + vec2(-o.x, o.y), 0.0).rgb + textureLod(tMirror, uv + vec2(o.x, -o.y), 0.0).rgb) * 0.18;
   // (never less than nothing: a pixel of the last picture gone under it was mirrored, drawn, and mirrored again, a black speck that fed itself)
   return clamp(got, vec3(0.0), vec3(2.0));
 }

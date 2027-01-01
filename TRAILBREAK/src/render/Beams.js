@@ -101,7 +101,7 @@ void main() {
       for (int k = 0; k < DAMP; k++) {
         vec3 p = uEye + dir * (0.8 + (float(k) + j) * st); float low = exp(-max(p.y - uGround, 0.0) * 0.09);
         float wisp = textureLod(tNoise, p.xz * 0.013 + p.y * 0.01 + uDrift * 1.6, 0.0).r * 0.65 + textureLod(tNoise, p.xz * 0.057 - p.y * 0.04 + uDrift * 3.0, 0.0).r * 0.35, d = uDamp.x * (1.0 + uDamp.y * low) * (0.35 + 1.3 * smoothstep(0.3, 0.75, wisp)) * st;
-        vec3 q = (uSunMat * vec4(p, 1.0)).xyz; float lit = q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0 && q.z < 1.0 ? texture(tSunMap, vec3(q.xy, q.z - 0.0006)) : 0.55;
+        vec3 q = (uSunMat * vec4(p, 1.0)).xyz; float lit = q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0 && q.z < 1.0 ? textureLod(tSunMap, vec3(q.xy, q.z - 0.0006), 0.0) : 0.55;
         sun += lit * d * left; sky += d * left; left *= exp(-d * 0.9);
       }
       got += uDampC * sun * ph + uDampSky * sky;
