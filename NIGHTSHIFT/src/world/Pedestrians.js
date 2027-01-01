@@ -388,7 +388,7 @@ export class Pedestrians {
   // Out of whatever they've walked into: a wall's end, a pole, an open gate, a car that has stopped there. Their line along the road goes by the map, and what stands
   // on it was only looked at when the line was chosen
   _outOf(p, dt, only = false) {
-    const T = (this._oq ||= []), y = this._py(p), r = 0.21; let mx = 0, mz = 0; const push = (cx, cz, cos, sin, hx, hz) => { const dx = p.x + mx - cx, dz = p.z + mz - cz, lx = dx * cos - dz * sin, lz = dx * sin + dz * cos, a = hx + r - Math.abs(lx), b = hz + r - Math.abs(lz); if (!(a > 0 && b > 0)) return; const u = a < b ? (Math.sign(lx) || 1) * a : 0, v = a < b ? 0 : (Math.sign(lz) || 1) * b; mx += u * cos + v * sin; mz += -u * sin + v * cos; };
+    const T = (this._oq ||= []), y = this._py(p), r = 0.21; let mx = 0, mz = 0, sx = 0, sz = 0; const push = (cx, cz, cos, sin, hx, hz) => { const dx = p.x + mx - cx, dz = p.z + mz - cz, lx = dx * cos - dz * sin, lz = dx * sin + dz * cos, a = hx + r - Math.abs(lx), b = hz + r - Math.abs(lz); if (!(a > 0 && b > 0)) return; const u = a < b ? (Math.sign(lx) || 1) * a : 0, v = a < b ? 0 : (Math.sign(lz) || 1) * b; if (a < b) { sx = (Math.sign(lz) || 1) * sin; sz = (Math.sign(lz) || 1) * cos; } mx += u * cos + v * sin; mz += -u * sin + v * cos; };
     let fast = 0; if (this.collision && !only) for (const c of this.collision.query(p.x - 0.5, p.z - 0.5, p.x + 0.5, p.z + 0.5, T)) if (c.kind !== 'none' && !c.off && !c.broken && c.h > y + 0.5 && !((c.y0 ?? -1e9) > y + 1.7) && !(c.gate && p.board)) push(c.cx, c.cz, c.cos, c.sin, c.hx, c.hz);
     // (on a platform of the metro: the cars standing in the street eight metres below aren't in anybody's way. One whose height nobody knew counted as on a level, and a jam down there pushed them off the edge)
     const up = p.stand?.kind === 'train' || p.board?.then?.kind === 'train';
@@ -399,7 +399,8 @@ export class Pedestrians {
     if (p.flee) { p.flee.x = p.x; p.flee.z = p.z; } else if (p.fight) { p.fight.x = p.x; p.fight.z = p.z; } else if (p.stand) {
       // (their place without the step aside they're just making: with it, that was added again every frame, and one crept off along the platform and over its edge)
       const S = p.stand; S.x0 ??= S.x; S.z0 ??= S.z; S.x = p.x - (p.ox || 0); S.z = p.z - (p.oz || 0); if (up && hyp(S.x - S.x0, S.z - S.z0) > 0.7) { S.x = S.x0; S.z = S.z0; }
-    } else { p.ox = (p.ox || 0) + mx; p.oz = (p.oz || 0) + mz; }
+    } else if (p.crossing) { const C = p.crossing, s = 1.5 * dt; C.x += mx + sx * s; C.z += mz + sz * s; p.x = C.x + C.nx * C.t; p.z = C.z + C.nz * C.t; }   // (on their way over: the line they walk moves with them, and along the side of what stands there to its nearer end. It was held to, and they went straight through a van that had stopped for them)
+    else { p.ox = (p.ox || 0) + mx; p.oz = (p.oz || 0) + mz; }
   }
   // On an errand: round the vehicles there, never through them, and never on into the side of one that's going by. (Those with somewhere to go went straight there, through a parked car, and a moving one's doors.)
   // No nearer for five seconds: as near as they'll get, that will do
