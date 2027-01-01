@@ -1775,7 +1775,9 @@ Asked for: the physics and the nature of an off-road game (Over the Hill was nam
   - [ ] A walker who jumped out of a vehicle's way snaps back to where they walked, 1.7 m in one step, against the side of a bus going by at 14 km/h (1.26.0's last round, overs.mjs at 59655,212888). FIRST for the next version: they walk
     back, and only when it's by. Somebody is touched like this or by a car at walking pace in about one ten-minute run in three, as before.
   - [ ] knot.mjs: two of five rebuilt jams still not all clear after 120 s in 1.26.0.
-  - [ ] The road from Peravoor to Kanichar as on the user's 171 pictures, every building, wall, bank, pole and plant: places/peravoor-kanichar.md says what stands where. Missing: about 950 m between view points 40 and 41.
+  - [ ] The road from Peravoor to Kanichar as on the user's 171 pictures, every building, wall, bank, pole and plant: places/peravoor-kanichar.md says what stands where, src/places/Wayside.js builds it, metre by metre. 0-700 m past the
+    Kottiyoor turn is close; 700-1400 m is still bare: banks are flat coloured faces (they want the earth's texture and plants on them), too little growth behind them, the guard rail at 1226 m isn't seen, the block wall has gaps, a grey
+    strip lies between the road and its red shoulder. Then Manathana and Kanichar. Not measured yet what it costs on Low. Missing pictures: about 950 m between view points 40 and 41.
   - [ ] Not there yet: the auto rank on the junction's north-west arm, the open-air stair of the shopping centre, zebra crossings at 75.7322 and 75.7333, the big tree by the petrol pump, the curved concrete building by the stand.
 - [ ] Seen once in some seventy starts (not again): a 4x4 off the road near Peravoor (59673, 212162), beside a tea stall, set back 0.7 and 0.9 m in one picture at 75 km/h.
 - [x] **E to talk opened the pause menu** over the talk box. To type one needs the mouse, so the box let go of it, and a mouse let go of was taken for Esc. Only the player's own Esc pauses now; the same for a cheat and for a choice in the

@@ -28,7 +28,7 @@ const WHITE = new THREE.Color(1, 1, 1);
 const MODELS = { [KIND.palm]: 'props/tree_coconut.glb', [KIND.broad]: 'props/tree_broad.glb', [KIND.banana]: 'props/tree_banana.glb', [KIND.areca]: ['props/tree_coconut.glb', 0.5] };
 
 // the models' leaves are paler than leaves are in this light: deeper and greener
-const LEAF = { all: new THREE.Color(0.5, 0.55, 0.3), [KIND.palm]: new THREE.Color(0.86, 0.95, 0.62), [KIND.areca]: new THREE.Color(0.86, 0.95, 0.62), [KIND.banana]: new THREE.Color(0.8, 0.95, 0.6) };
+const LEAF = { all: new THREE.Color(0.36, 0.49, 0.42), [KIND.palm]: new THREE.Color(0.74, 0.9, 0.72), [KIND.areca]: new THREE.Color(0.74, 0.9, 0.72), [KIND.banana]: new THREE.Color(0.8, 0.95, 0.6) };
 
 // atlas regions (u0, v0, u1, v1), v up
 const AW = 512, AH = 256;
@@ -657,7 +657,7 @@ export class KeralaTrees {
       const cls = tile.classAt(je, jn), mix = MIX[cls];
       if (!mix || onRoad(je, jn)) continue;
       // (not in a house: a trunk through a wall or a crown through the roof; small plants may stand by the walls)
-      if (tile.inBuilding?.(je, jn, 2.2) || tile.baz?.bare(je, jn) || (tile._porch && inPorch(tile, je, jn, 0.5, true))) continue;
+      if (tile.inBuilding?.(je, jn, 2.2) || tile.baz?.bare(je, jn) || tile.side?.bare(je, jn) || (tile._porch && inPorch(tile, je, jn, 0.5, true))) continue;
       const h = tile.heightAt(je, jn), est = (cls === C.grove || cls === C.forest || cls === C.land) && h > 40 && h < 700 && !tile.lan?.site?.wood(je, jn) ? isEstate(je, jn) : -1;
       if (est >= 0) {
         // a 2x2 block of rubber trees on a 3 m grid in the estate's row direction
@@ -689,6 +689,7 @@ export class KeralaTrees {
       const sc = kind === KIND.palm ? 0.8 + rnd() * 0.45 : kind === KIND.broad ? 0.65 + rnd() * 0.7 : kind === KIND.areca ? 0.85 + rnd() * 0.3 : 0.7 + rnd() * 0.6;
       P.push(je, jn, h, kind, sc, rnd() * 6.283, rnd());
     }
+    tile.side?.plant(P, KIND, rnd);   // (along the road to Kanichar, plant by plant: places/Wayside.js)
     const N = P.length / 7;
     const data = { e0: tile.E0, n0: tile.N0, P: new Float32Array(P), cells: new Map() };
     for (let i = 0; i < N; i++) {

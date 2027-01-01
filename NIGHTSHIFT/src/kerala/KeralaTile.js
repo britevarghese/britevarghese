@@ -9,6 +9,7 @@ import { TileRails } from '../rail/Rails.js';
 import { levelField, ownBuilding } from '../air/Field.js';
 import { TileWorship } from '../places/InTile.js';
 import { Bazaar } from '../places/Bazaar.js';
+import { Wayside } from '../places/Wayside.js';
 import { TileStands, yardsOf, addStands, standWords } from '../places/BusStand.js';
 import { TileGrounds, levelGrounds } from '../places/Grounds.js';
 import { TileGhats } from '../places/River.js';
@@ -653,7 +654,7 @@ export class KeralaTile {
       path(V, R); V.fillStyle = LU_COLOR[k] || LU_COLOR[0]; V.fill('evenodd');
       path(K, R); K.fillStyle = KC(k); K.fill('evenodd');
     }
-    this.baz = Bazaar.of(this); this.baz?.paint(V, K, KC, TILE, PX);   // (Peravoor's main street: trodden earth between the houses, no meadow)
+    this.side = Wayside.of(this); this.side?.paint(V, TILE, PX); this.baz = Bazaar.of(this); this.baz?.paint(V, K, KC, TILE, PX);   // (Peravoor's main street: trodden earth between the houses, no meadow)
     this.prk.paint(path, V, K, KC);   // (parks, beaches, the big bus stands' yards: places/Parks.js)
     for (const [k, rr] of d.w || []) {
       if (this._due()) { fl(); yield 'raster:landuse+'; this._ys = performance.now(); }
@@ -1061,7 +1062,7 @@ export class KeralaTile {
           if (gridAt(this.h, GRID, STEP, e, n) > 450) { d0 += 25; continue; }   // (not up in the high ranges)
           const c0 = lu(e + ne * (hw + 6), n + nn * (hw + 6)), town = TOWN.has(c0) || (r.cls < 8 && this.shopsNear(e + ne * (hw + 7), n + nn * (hw + 7), 17).length > 0);
           const w = town ? 6 + rnd() * 4 : 8 + rnd() * 5;
-          const plot = this.baz ? this.baz.plot(e + ne * (hw + 6), n + nn * (hw + 6)) : 2; if (plot === 0 || plot === 1 && !town) { d0 += w; continue; }   // (Peravoor's main street: no homes on it)
+          const plot = this.side?.empty(e + ne * (hw + 6), n + nn * (hw + 6)) ? 0 : this.baz ? this.baz.plot(e + ne * (hw + 6), n + nn * (hw + 6)) : 2; if (plot === 0 || plot === 1 && !town) { d0 += w; continue; }   // (Peravoor's main street: no homes on it)
           if (!OK.has(c0) || this.yard?.(e, n) || this.frt.all.length && this.frt.near(e + ne * (hw + 6), n + nn * (hw + 6), 12) || this.lanes.length && laneNear(this.lanes, e + ne * (hw + 6), n + nn * (hw + 6), 8) || rnd() > (town ? 0.9 : 0.5)) { d0 += w + 2 + rnd() * 6; continue; }
           const back = town ? hw + 2.4 + rnd() * 0.8 : hw + 5 + rnd() * 6, dep = town ? 9 + rnd() * 5 : 7 + rnd() * 4;
           const c = [e + ne * (back + dep / 2), n + nn * (back + dep / 2)];
@@ -2722,7 +2723,8 @@ export class KeralaTile {
       if (this._due()) { yield 'tile:roads+cl'; this._ys = performance.now(); }
       this._mark = [r, this.roads.indexOf(r), true]; const cl = yield* this._dashSteps(r.pts, 0, 0.08, 3, 6, ys(0.012)); this._mark[2] = false;
       if (cl) white.push(cl);
-      if (r.cls <= 3) for (const side of [1, -1]) { if (this._due()) { yield 'tile:roads+edge'; this._ys = performance.now(); } const e = yield* this._dashSteps(r.pts, side * (hw - 0.35), 0.08, 0, 0, ys(0.012)); if (e) (r.cls <= 1 ? yellow : white).push(e); }
+      if (r.cls <= 3) for (const pts of this.side ? this.side.lined(r.pts) : [r.pts]) for (const side of [1, -1]) { if (this._due()) { yield 'tile:roads+edge'; this._ys = performance.now(); } const e = yield* this._dashSteps(pts, side * (hw - 0.35), 0.08, 0, 0, ys(0.012)); if (e) (r.cls <= 1 ? yellow : white).push(e); }
+      if (this.side) for (const pts of this.side.solidLine(r.pts)) { const e = yield* this._dashSteps(pts, 0, 0.08, 0, 0, ys(0.013)); if (e) white.push(e); }   // (unbroken in the bends: places/Wayside.js)
     }
     this._mark = null;
     this._junctions = [...seen].filter(([, [c]]) => c >= 3).map(([k, [c, hw]]) => { const [e, n] = k.split(',').map(Number); return { e, n, c, r: hw + 2.5 }; });
@@ -2834,6 +2836,7 @@ export class KeralaTile {
           // built-up: tagged town land, or buildings close beside the road (most of Kerala's streets are untagged)
           let town = !onWater && TOWN.has(c0);
           if (!onWater) for (let q = 0; q < 4 && !town; q++) { const o = hw + (q === 0 ? 3 : q === 1 ? 8 : q === 2 ? 14 : 20), x = e + ne * o, z = n + nn * o; town = this.classAt(x - te * 5, z - tn * 5) === C.building || this.classAt(x + te * 5, z + tn * 5) === C.building; }
+          if (town && this.side?.country(e, n)) town = false;   // (no kerb and no footpath out on the road to Kanichar)
           const shop = town && (this.classAt(e + ne * (hw + 2.6), n + nn * (hw + 2.6)) === C.building || c0 === C.commercial);
           // beside a canal, backwater or river (or on a bridge): a side wall with a parapet instead
           let wet = false;
@@ -2915,6 +2918,17 @@ export class KeralaTile {
       }
       if (bridge || deckOnly || r.cls > 6) continue;
       // --- zebra crossings just short of the busy junctions (main roads in town)
+      const stripes = (ce, cn, ue, un) => {
+        const y = (e, n) => this.heightAt(e, n) + lift + 0.012;
+        for (let o = -hw + 0.6; o <= hw - 0.5; o += 1.1) {
+          const se = ce - un * o, sn = cn + ue * o;
+          const g = this._ribbon([[se - ue * 1.6, sn - un * 1.6], [se + ue * 1.6, sn + un * 1.6]], 0.28, y, 1e9);
+          if (g) { fastNormals(g); zebra.push(g); }
+        }
+        (this.crossings || (this.crossings = [])).push({ x: -(this.E0 + ce), z: this.N0 + cn, fx: -ue, fz: un, hw });
+      };
+      // (and where Peravoor's main street really has them: places/Bazaar.js)
+      if (r.cls <= 4 && this.baz) for (const s0 of this.baz.zebras) { const [pe, pn] = this.baz.point(s0); let b = null; for (let i = 1; i < r.pts.length; i++) { const [ae, an] = r.pts[i - 1], L = hyp(r.pts[i][0] - ae, r.pts[i][1] - an) || 1, ue = (r.pts[i][0] - ae) / L, un = (r.pts[i][1] - an) / L, t = Math.max(0, Math.min(L, (pe - ae) * ue + (pn - an) * un)), e = ae + ue * t, n = an + un * t, d = hyp(pe - e, pn - n); if (!b || d < b.d) b = { d, e, n, ue, un }; } if (b.d < 2.5 && inTile([b.e, b.n])) stripes(b.e, b.n, b.ue, b.un); }
       if (r.cls <= 4) for (const J of this._junctions || []) {
         if (J.c < 3) continue;
         if (this._due()) { yield 'tile:street+'; this._ys = performance.now(); }
@@ -2928,13 +2942,7 @@ export class KeralaTile {
           if (L < D + 3) continue;
           const ue = (ke - je) / L, un = (kn - jn) / L, ce = je + ue * D, cn = jn + un * D;
           if (!inTile([ce, cn]) || !builtUp(ce, cn, -un, ue, hw)) continue;
-          const y = (e, n) => this.heightAt(e, n) + lift + 0.012;
-          for (let o = -hw + 0.6; o <= hw - 0.5; o += 1.1) {
-            const se = ce - un * o, sn = cn + ue * o;
-            const g = this._ribbon([[se - ue * 1.6, sn - un * 1.6], [se + ue * 1.6, sn + un * 1.6]], 0.28, y, 1e9);
-            if (g) { fastNormals(g); zebra.push(g); }
-          }
-          (this.crossings || (this.crossings = [])).push({ x: -(this.E0 + ce), z: this.N0 + cn, fx: -ue, fz: un, hw });
+          stripes(ce, cn, ue, un);
         }
       }
       // --- speed breakers in town, and manholes
@@ -4097,14 +4105,14 @@ export class KeralaTile {
     // (the footpaths, their bridges and arches, the wayside crosses: places/Lanes.js)
     if (M.worship) { const lines = this.lanes; if (lines.length || this.poi.some((q) => q[0] === 19)) { this.lan = new TileLanes(this, lines); this.lan.lay(pre, hidden); } }
     if (M.worship) { this.lig.lay(pre, hidden); this.frt.lay(pre, hidden); this.sig.lay(pre, hidden); this.fal.lay(pre, hidden); this.prk.plan(); }   // (the lighthouses, the forts by the sea: places/Lights.js, places/Fort.js)
-    if (!M.worship) this.baz = null; this.baz?.lay(pre, hidden, list);   // (Peravoor's main street, house by house: places/Bazaar.js)
+    if (!M.worship) this.baz = null; this.baz?.lay(pre, hidden, list); if (M.worship) this.side?.lay(pre, hidden);   // (Peravoor's main street, house by house: places/Bazaar.js)
     const places = placesOf(this, pre, hidden);   // (a hospital, a school, a police station: which building it is)
     // is one of the map's shops in this house, or at its wall? (whatever the map calls the house: in Iritty's main street two in three of them stand in what it has as homes)
     const sellsHere = (ring, ce, cn, area) => { if (!this.sells) return false; const S = this.sells, m = ring.length; let r = 0; for (const [e, q] of ring) r = Math.max(r, hyp(e - ce, q - cn)); for (const i of this.shopsNear(ce, cn, r + 3.5)) { const e = S[i + 1], q = S[i + 2]; if (inside(ring, e, q)) return true; for (let a = m - 1, b = 0; b < m; a = b++) { const de = ring[b][0] - ring[a][0], dn = ring[b][1] - ring[a][1], u = Math.max(0, Math.min(1, ((e - ring[a][0]) * de + (q - ring[a][1]) * dn) / (de * de + dn * dn || 1))); if (hyp(ring[a][0] + de * u - e, ring[a][1] + dn * u - q) < 3.5) return true; } } return false; };
     // a house's walls, sunshades, roof and solid box (what the rest of it needs handed on), and then its details
     const shell = (bi) => {
       const b = list[bi];
-      const named = places.get(bi) || null, mall = named?.kind === 'cinema' && named, place = mall ? null : named, baz = this.baz?.by.get(bi) || null, own = !!baz?.f && !place && !mall, kind = mall || own || baz?.plain && !place ? 4 : place && (b[0] < 3 || b[0] === 5) ? 0 : b[0], H = baz ? this.baz.height(bi, Math.max(3.1, b[1] / 10)) : place ? Math.max(b[1] / 10, 3.6) : b[0] >= 6 && b[0] <= 8 ? Math.min(6.4, b[1] / 10) : b[1] / 10, nCol = this.colliders.length;
+      const named = places.get(bi) || null, mall = named?.kind === 'cinema' && named, place = mall ? null : named, baz = this.baz?.by.get(bi) || null, own = !!baz?.f && !place && !mall, sd = (!place && !mall && !baz && this.side?.by.get(bi)) || null, kind = sd ? 1 : mall || own || baz?.plain && !place ? 4 : place && (b[0] < 3 || b[0] === 5) ? 0 : b[0], H = sd ? sd * 3.1 : baz ? this.baz.height(bi, Math.max(3.1, b[1] / 10)) : place ? Math.max(b[1] / 10, 3.6) : b[0] >= 6 && b[0] <= 8 ? Math.min(6.4, b[1] / 10) : b[1] / 10, nCol = this.colliders.length;
       const ring = pre[bi].ring;
       if (ring.length < 3) return null;
       const area = pre[bi].area;
@@ -4135,7 +4143,7 @@ export class KeralaTile {
       const KF = opts.keralaFacade ?? 6;
       let ce = 0, cn = 0; for (const [e, nn] of ring) { ce += e; cn += nn; } ce /= n; cn /= n;
       // town blocks fronting a road: shops on the ground floor
-      const stand = this.sta?.of.get(bi) || null; let shop = own && !stand && opts.keralaShop !== undefined ? true : stand ? opts.keralaShop !== undefined : !place && opts.keralaShop !== undefined && H >= 5 && (kind === 4 || kind === 0 || kind === 3) && (kind === 4 || rnd() < 0.8)
+      const stand = this.sta?.of.get(bi) || null; let shop = own && !stand && opts.keralaShop !== undefined ? baz.over !== 'n' : stand ? opts.keralaShop !== undefined : !place && opts.keralaShop !== undefined && H >= 5 && (kind === 4 || kind === 0 || kind === 3) && (kind === 4 || rnd() < 0.8)
         && this.nearRoad(ce, cn, Math.sqrt(area) * 0.6 + 8, kind === 4 ? 8 : 5);
       // (and one that has a shop in it by the map, or stands in a row of them: three and more within 45 m on a road that isn't just a lane, two on a main road. Its front to the road counts, not its middle)
       if (!shop && !stand && !place && this.sells && opts.keralaShop !== undefined && (kind < 2 || kind === 3 || kind === 4) && H >= 3 && area > 18 && area < 3000) { const by = (d, c) => ring.some(([e, q]) => this.nearRoad(e, q, d, c)), m = H >= 5 ? this.shopsNear(ce, cn, 45).length : 0; shop = sellsHere(ring, ce, cn, area) ? by(15, 8) : (m > 2 && by(13, 5)) || (m > 1 && by(13, 3)); }
@@ -4372,6 +4380,7 @@ export class KeralaTile {
     }
     if (this.wor) { yield 'tile:worship+'; out.push(...this.wor.build(M.worship, opts.shadows)); }
     if (this.baz) { yield 'tile:bazaar'; out.push(...this.baz.build(M, opts.shadows)); }
+    if (this.side && M.worship) { yield 'tile:wayside'; out.push(...this.side.build(M, opts.shadows)); }
     if (this.sta?.all.length || this.sta?.signs.length) { yield 'tile:stands'; out.push(...(yield* this.sta.build({ paint: M.worship.paint, yard: M.klYard }, opts.shadows, () => { if (!this._due()) return false; this._ys = performance.now(); return true; }))); }
     yield 'tile:bdetail';
     if (opts.details ?? opts.ledges) out.push(...(yield* this._detailMeshes(D, M, opts)));
