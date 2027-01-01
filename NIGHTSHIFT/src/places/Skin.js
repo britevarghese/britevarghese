@@ -21,14 +21,14 @@ export function skinMaterial(fine = true) {
       float g = weeds(q, clamp(0.14 + 0.36 * damp + 0.75 * gv, 0.0, 0.93), near); c = mix(c, blade(q, near), g); rH += g * 0.012 * mid; rR = mix(rR, 0.9, g); vec3 lc; float lf = leaf(q, 0.1 + 0.08 * gv, lc) * mid; c = mix(c, lc * mix(1.0, 0.6, uWet), lf);
     } else if (kd < 1.5) {
       float row = floor(q.y / 0.21), ux = q.x / 0.4 + 0.5 * mod(row, 2.0) + 0.12 * mHash(vec2(row, 5.0)), col = floor(ux); vec2 f = vec2(fract(ux), fract(q.y / 0.21)); vec2 e = min(f, 1.0 - f) * vec2(0.4, 0.21); float ed = min(e.x, e.y) - 0.004 * mNoiseH(q * 23.0), jt = smoothstep(0.004, 0.013, ed), t = mHash(vec2(col + 7.0, row + 31.0)), t2 = mHash(vec2(col + 77.0, row + 3.0));
-      c = mix(vec3(0.085, 0.036, 0.021), vec3(0.235, 0.098, 0.05), t) * (0.8 + 0.4 * t2); float pit = mNoiseH(mod(q, 64.0) * 42.0), p2 = mNoiseH(mod(q, 64.0) * 17.0); c *= mix(1.0, 0.45 + 0.9 * smoothstep(0.18, 0.55, pit), near) * (0.75 + 0.5 * p2);
+      c = mix(vec3(0.075, 0.036, 0.023), vec3(0.19, 0.088, 0.05), t) * (0.8 + 0.4 * t2); float pit = mNoiseH(mod(q, 64.0) * 42.0), p2 = mNoiseH(mod(q, 64.0) * 17.0); c *= mix(1.0, 0.45 + 0.9 * smoothstep(0.18, 0.55, pit), near) * (0.75 + 0.5 * p2);
       c = mix(mix(c * 0.55, vec3(0.1, 0.075, 0.055), 0.45) * (0.7 + 0.5 * p2), c, mix(0.8, jt, mid)); rH += (jt * 0.012 * (0.7 + 0.6 * t2) + p2 * 0.006) * mid + smoothstep(0.1, 0.5, pit) * 0.003 * near; c *= clamp(lum / 0.1, 0.5, 1.6);
       float ms = smoothstep(0.42, 0.72, damp + 0.35 * exp(-q.y * 1.8) + 0.25 * gv + 0.16 * (p2 - 0.5)); c = mix(c, mix(vec3(0.03, 0.034, 0.018), vec3(0.075, 0.095, 0.028), mNoise(q * 6.0)), ms * 0.82); rR = 0.96 - 0.5 * uWet; c *= 1.0 - 0.45 * uWet;
     } else {
       float s1 = mNoise(vec2(q.x * 5.0, q.y * 0.25 + 40.0)), s2 = mNoise(vec2(q.x * 17.0, q.y * 0.6)), b = mFbm(q * 1.4 + 9.0), fine = mNoiseH(mod(q, 64.0) * 33.0); c = v * (0.86 + 0.16 * s1 + 0.1 * (fine - 0.5) * near); rH += fine * 0.0012 * near + b * 0.006 * mid;
       c = mix(c, v * vec3(0.52, 0.5, 0.45), smoothstep(0.56, 0.85, s1 * 0.6 + s2 * 0.25 + b * 0.3) * 0.75);   /* (rain has run down it from the top) */
       float al = smoothstep(0.5, 0.95, exp(-q.y * 2.6) * 0.85 + damp * 0.55 + 0.4 * gv); c = mix(c, mix(vec3(0.045, 0.048, 0.032), vec3(0.085, 0.1, 0.045), b), al * 0.85);
-      float off = smoothstep(0.69, 0.72, mFbm(q * 0.9 + 61.0)) * mid; c = mix(c, vec3(0.17, 0.085, 0.05) * (0.7 + 0.6 * fine), off * 0.9); rH -= off * 0.012; rR = 0.9 - 0.4 * uWet; c *= 1.0 - 0.35 * uWet;
+      float off = smoothstep(0.755, 0.775, mFbm(q * 1.9 + 61.0) + 0.05 * (fine - 0.5) + 0.07 * (mNoise(q * 11.0) - 0.5)) * mid; c = mix(c, vec3(0.17, 0.085, 0.05) * (0.7 + 0.6 * fine), off * 0.9); rH -= off * 0.012; rR = 0.9 - 0.4 * uWet; c *= 1.0 - 0.35 * uWet;
     }
     diffuseColor.rgb = c; }`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * rR;').replace('#include <normal_fragment_maps>', RELIEF_GLSL);
   };

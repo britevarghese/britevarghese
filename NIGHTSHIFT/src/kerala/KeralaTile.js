@@ -4120,7 +4120,7 @@ export class KeralaTile {
     // a house's walls, sunshades, roof and solid box (what the rest of it needs handed on), and then its details
     const shell = (bi) => {
       const b = list[bi];
-      const named = places.get(bi) || null, mall = named?.kind === 'cinema' && named, place = mall ? null : named, baz = this.baz?.by.get(bi) || null, own = !!baz?.f && !place && !mall, sd = (!place && !mall && !baz && this.side?.by.get(bi)) || null, kind = sd ? 1 : mall || own || baz?.plain && !place ? 4 : place && (b[0] < 3 || b[0] === 5) ? 0 : b[0], H = sd ? sd * 3.1 : baz ? this.baz.height(bi, Math.max(3.1, b[1] / 10)) : place ? Math.max(b[1] / 10, 3.6) : b[0] >= 6 && b[0] <= 8 ? Math.min(6.4, b[1] / 10) : b[1] / 10, nCol = this.colliders.length;
+      const named = places.get(bi) || null, mall = named?.kind === 'cinema' && named, place = mall ? null : named, baz = this.baz?.by.get(bi) || null, own = !!baz?.f && !place && !mall, sd = (!place && !mall && !baz && this.side?.by.get(bi)) || null, kind = sd ? 1 : mall || own || baz?.plain && !place ? 4 : place && (b[0] < 3 || b[0] === 5) ? 0 : b[0], H = sd ? sd.f * 3.1 : baz ? this.baz.height(bi, Math.max(3.1, b[1] / 10)) : place ? Math.max(b[1] / 10, 3.6) : b[0] >= 6 && b[0] <= 8 ? Math.min(6.4, b[1] / 10) : b[1] / 10, nCol = this.colliders.length;
       const ring = pre[bi].ring;
       if (ring.length < 3) return null;
       const area = pre[bi].area;
@@ -4129,10 +4129,11 @@ export class KeralaTile {
       // whole floors, so the roof never slices through a row of windows
       const colW = 3.2, floorH = 3.1, floors = Math.max(1, Math.round(H / floorH));
       const house = kind === 1 || kind === 2 || (kind === 0 && H < (area < 260 ? 10.5 : 8.5));   // (three floors on a home's plot are a home still)
-      const tiled = own ? baz.roof === 't' : house && area < 320 && rnd() < 0.62;
+      const tiled = own ? baz.roof === 't' : sd ? sd.t : house && area < 320 && rnd() < 0.62;
       // (a home, square and with room for it: near by it's drawn as Kerala builds them. Villas.js)
       let home = house && !place && opts.homes !== false ? homeOf(ring, area, floors, tiled, (Math.imul(bi + 1, 0x9e3779b1) ^ Math.imul(this.tx, 73856093) ^ Math.imul(this.tz, 19349663)) >>> 0) : null, block = null;
       if (house && !place && !home && opts.homes !== false) home = oddHome(ring, area, floors, tiled, (Math.imul(bi + 1, 0x9e3779b1) ^ Math.imul(this.tx, 73856093) ^ Math.imul(this.tz, 19349663)) >>> 0);
+      if (sd?.c && home) home.wall = sd.c;
       // flat roofs have a parapet round the terrace (below the next row's window sills)
       // walls: each side starts at a bay boundary and holds a whole number of window bays (the texture is
       // 8 bays x 8 floors), so windows are never cut at the corners; sides too short for a window get plain wall

@@ -4,6 +4,7 @@
 // shops have names of the game's own.
 import * as THREE from 'three';
 import { boardAt } from '../kerala/ShopSigns.js';
+import { LINE, SHOPS, FRONTS, ZEBRAS, PARKED } from './WayData.js';
 
 // the road's line, from the junction (game x, z)
 const WAY = [[59654, 212334], [59639.6, 212342.5], [59628.6, 212346.6], [59616.5, 212348.3], [59596.4, 212346.9], [59583, 212343.7], [59542.7, 212333.2], [59503.7, 212318.8], [59406.5, 212266.7], [59393.9, 212253.3], [59378.8, 212231], [59368.9, 212220.9], [59351.8, 212210.9], [59336.2, 212205], [59308.3, 212195.5], [59281.9, 212187.8], [59255.3, 212181.9], [59231.8, 212181.4], [59196.4, 212183.5], [59160.9, 212192.7], [59120.1, 212199.4], [59069.8, 212203.4], [59034.8, 212202.1], [58994.4, 212193.1], [58950.7, 212184.1]];
@@ -93,6 +94,9 @@ const HOUSES = `59392 212386 3 - n bdbbb4
 const RANK = [[59654.3, 212334.3], [59666.4, 212342.5], [59682.6, 212356.1], [59700.7, 212365.6], [59713.5, 212374.1], [59732.1, 212392.8]];
 const KEEP = [[59687, 212297, 3, 0xd8a85a]];   // (the shopping centre in the junction's south-west: three floors, orange)
 const hyp = (a, b) => Math.sqrt(a * a + b * b), TIN = [0x9a9690, 0x8d6a52, 0xa08a74, 0x7f8588, 0x9c5f44], DRESS = [0xc4264e, 0xe7b32a, 0x1f6fae, 0x2f8f5a, 0x8a2f8f, 0xe8692a, 0xf0e8dc, 0x20345e], POT = [0xd8342f, 0x1e66b8, 0x2f9a4c, 0xf0b92a, 0xd75a9a];
+const MAIN = { WAY, HOUSES, KEEP, ZEBRAS: [166, 279], FILL: null };
+// the shops of Manathana, Kanichar and by the wayside between, on the road from Peravoor (places/WayData.js)
+const HILL = { WAY: LINE.reduce((L, v, i) => { if (i & 1) L[L.length - 1].push(v); else L.push([v]); return L; }, []), HOUSES: SHOPS, KEEP: [], ZEBRAS, FILL: FRONTS };
 const rngOf = (s) => () => { s = (Math.imul(s ^ (s >>> 15), 0x2c1b3c6d) + 0x9e3779b9) >>> 0; return s / 4294967296; };
 
 // boxes, sheets and posts in one shape: corners, normals, a colour each
@@ -110,30 +114,30 @@ export class Paint {
 
 export class Bazaar {
   /** tile: the map tile (KeralaTile); null where the street isn't on it */
-  static of(tile) { const [x, z] = WAY[8]; return -x - tile.E0 > 0 && -x - tile.E0 < 2000 && z - tile.N0 > 0 && z - tile.N0 < 2000 ? new Bazaar(tile) : null; }
-  constructor(tile) {
-    this.t = tile; this.K = new Paint(); this.by = new Map(); this.wires = []; this.n = { houses: 0, roofs: 0, boards: 0 };
+  static of(tile) { const on = ([x, z]) => -x - tile.E0 > 0 && -x - tile.E0 < 2000 && z - tile.N0 > 0 && z - tile.N0 < 2000; if (on(WAY[8])) return new Bazaar(tile, MAIN); return SHOPS.split('\n').some((l) => on(l.split(' ').map(Number))) ? new Bazaar(tile, HILL) : null; }
+  constructor(tile, street = MAIN) {
+    const { WAY, HOUSES, KEEP } = street; this.main = street === MAIN; this.fill = street.FILL; this.t = tile; this.K = new Paint(); this.by = new Map(); this.wires = []; this.n = { houses: 0, roofs: 0, boards: 0 };
     this.way = WAY.map(([x, z]) => [-x - tile.E0, z - tile.N0]); this.at = [0]; for (let i = 1; i < this.way.length; i++) this.at.push(this.at[i - 1] + hyp(this.way[i][0] - this.way[i - 1][0], this.way[i][1] - this.way[i - 1][1]));
-    this.zebras = [166, 279]; this.bays = [];   // (the zebra crossings, metres along; the autos waiting at the junction)
+    this.zebras = street.ZEBRAS; this.bays = [];   // (the zebra crossings, metres along; the autos waiting at the junction)
     this.list = HOUSES.split('\n').map((l) => { const [x, z, f, roof, over, c, out = ''] = l.split(' '); return { e: -x - tile.E0, n: z - tile.N0, f: +f, roof, over, c: parseInt(c, 16), out }; }); for (const [x, z, f, c] of KEEP) this.list.push({ e: -x - tile.E0, n: z - tile.N0, f, roof: '-', over: '-', c, out: '' });
   }
   /** the street's line: how far along, how far off it, which way it runs there */
-  near(e, n) { let b = null; for (let i = 1; i < this.way.length; i++) { const [a, c] = this.way[i - 1], dx = this.way[i][0] - a, dz = this.way[i][1] - c, l = hyp(dx, dz) || 1, t = Math.max(0, Math.min(1, ((e - a) * dx + (n - c) * dz) / l / l)), x = a + dx * t, z = c + dz * t, d = hyp(e - x, n - z); if (!b || d < b.d) b = { d, s: this.at[i - 1] + l * t, e: x, n: z, ue: dx / l, un: dz / l }; } return b; }
+  near(e, n) { let b = this.main ? null : { d: 1e9, s: -1, e: 0, n: 0, ue: 0, un: 1 }; for (let i = 1; i < this.way.length; i++) { const [a, c] = this.way[i - 1]; if (!this.main && (Math.min(a, this.way[i][0]) > e + 90 || Math.max(a, this.way[i][0]) < e - 90 || Math.min(c, this.way[i][1]) > n + 90 || Math.max(c, this.way[i][1]) < n - 90)) continue; const dx = this.way[i][0] - a, dz = this.way[i][1] - c, l = hyp(dx, dz) || 1, t = Math.max(0, Math.min(1, ((e - a) * dx + (n - c) * dz) / l / l)), x = a + dx * t, z = c + dz * t, d = hyp(e - x, n - z); if (!b || d < b.d) b = { d, s: this.at[i - 1] + l * t, e: x, n: z, ue: dx / l, un: dz / l }; } return b; }
   /** the ground along it, on the tile's own picture (V) and its map of what is what (K): trodden laterite earth; the church's plot left free */
   paint(V, K, KC, size, px) {
     const at = ([e, n]) => [e * px, (size - n) * px], line = (c, col, w, from, to) => { c.strokeStyle = col; c.lineWidth = w * px; c.lineCap = c.lineJoin = 'round'; c.beginPath(); for (let s = from; s <= to; s += 8) { const q = at(this.point(s)); if (s === from) c.moveTo(...q); else c.lineTo(...q); } c.stroke(); }, dot = (c, col, e, n, r) => { c.fillStyle = col; c.beginPath(); c.arc(...at([e, n]), r * px, 0, 7); c.fill(); };
-    for (const [c, a, b] of [[V, '#8d6b50', '#8d6b50'], [K, KC(4), KC(10)]]) { line(c, a, 32, 0, 470); line(c, a, 19, 470, 750); dot(c, a, ...this.way[0], 42); const [e, n, ue, un] = this.point(216); dot(c, b, e - un * 15, n + ue * 15, 11); }
+    if (!this.main) { for (const [a, b] of this.fill) for (const [c, q] of [[V, '#93583a'], [K, KC(4)]]) line(c, q, 19, a, b); return; } for (const [c, a, b] of [[V, '#8d6b50', '#8d6b50'], [K, KC(4), KC(10)]]) { line(c, a, 32, 0, 470); line(c, a, 19, 470, 750); dot(c, a, ...this.way[0], 42); const [e, n, ue, un] = this.point(216); dot(c, b, e - un * 15, n + ue * 15, 11); }
   }
   /** the bus stand's building, if this is it: two floors, dark red pillars, white parapets with red and white crests, the panchayat's name on it */
   static stand(x, z) { return hyp(x - 59316, z - 212341) < 16 ? { fl: 2, pil: 0x7a2622, crest: true, name: 'പേരാവൂർ ഗ്രാമ പഞ്ചായത്ത് ബസ് സ്റ്റാൻഡ്|Bus Stand cum Shopping Complex, Peravoor' } : null; }
   /** what may be put on an empty plot there: 0 nothing (out towards Kottiyoor it's green between the houses the map has), 1 a shop, no home; 2: none of its business */
-  plot(e, n) { const q = this.near(e, n); return q.d > 38 && hyp(e - this.way[0][0], n - this.way[0][1]) > 60 ? 2 : q.s > 470 ? 0 : 1; }
+  plot(e, n) { if (!this.main) return 2; const q = this.near(e, n); return q.d > 38 && hyp(e - this.way[0][0], n - this.way[0][1]) > 60 ? 2 : q.s > 470 ? 0 : 1; }
   /** no tree grows there: along the bazaar, and round the junction */
-  bare(e, n) { const q = this.near(e, n); return q.d < (q.s > 480 ? 7 : 14) || hyp(e - this.way[0][0], n - this.way[0][1]) < 46; }
+  bare(e, n) { const q = this.near(e, n); if (!this.main) return q.d < 12 && this.fill.some(([a, b]) => q.s > a && q.s < b); return q.d < (q.s > 480 ? 7 : 14) || hyp(e - this.way[0][0], n - this.way[0][1]) < 46; }
   // at s metres along: [e, n, ue, un]
   point(s) { let i = 1; while (i < this.at.length - 1 && this.at[i] < s) i++; const l = this.at[i] - this.at[i - 1] || 1, t = (s - this.at[i - 1]) / l, [a, b] = this.way[i - 1], [c, d] = this.way[i]; return [a + (c - a) * t, b + (d - b) * t, (c - a) / l, (d - b) / l]; }
   /** which house of the map is which of ours; the others along the street are two floors at the most */
-  lay(pre, hidden, list) { const free = new Set(this.list); for (let i = 0; i < pre.length; i++) { if (hidden[i]) continue; const P = pre[i]; if (P.ce < this.way[0][0] - 190 || P.ce > this.way.at(-1)[0] + 30 || Math.abs(P.cn - this.way[8][1]) > 300) continue; let b = null, bd = 9; for (const q of free) { const d = hyp(q.e - P.ce, q.n - P.cn); if (d < bd) { bd = d; b = q; } } if (b) { const old = b.bi; if (old !== undefined && b.bd <= bd) { this.by.set(i, { most: 2, plain: true }); continue; } if (old !== undefined) this.by.set(old, { most: 2, plain: true }); b.bi = i; b.bd = bd; this.by.set(i, b); } else { const q = this.near(P.ce, P.cn), r = Math.sqrt(P.area) / 2; if (q.d - r < 15 && q.s > 2 && q.s < this.at.at(-1) - 2 && P.area > 18) { const h = (Math.imul(i + 1, 0x9e3779b1) >>> 0) / 4294967296; this.by.set(i, { f: Math.max(1, Math.min(2, Math.round((list?.[i]?.[1] || 31) / 31))), roof: h < 0.3 ? 't' : 'i', over: h < 0.3 ? 't' : 'i', c: [0xe6dcc6, 0xd9cdb4, 0xcfc8ba, 0xe9dfc2, 0xd6d8d2][Math.floor(h * 37) % 5], out: ['s', 'c', '', 'p', 'r', ''][Math.floor(h * 91) % 6], own: true }); this.n.more = (this.n.more || 0) + 1; }   /* (one of the map's that says no more than "a building": a shop like the others. They were homes with a garden wall, in the middle of a bazaar where nobody lives on the street) */
+  lay(pre, hidden, list) { const free = new Set(this.list); for (let i = 0; i < pre.length; i++) { if (hidden[i]) continue; const P = pre[i]; if (this.main && (P.ce < this.way[0][0] - 190 || P.ce > this.way.at(-1)[0] + 30 || Math.abs(P.cn - this.way[8][1]) > 300)) continue; let b = null, bd = 9; for (const q of free) { const d = hyp(q.e - P.ce, q.n - P.cn); if (d < bd) { bd = d; b = q; } } if (b) { const old = b.bi; if (old !== undefined && b.bd <= bd) { this.by.set(i, { most: 2, plain: true }); continue; } if (old !== undefined) this.by.set(old, { most: 2, plain: true }); b.bi = i; b.bd = bd; this.by.set(i, b); } else { const q = this.near(P.ce, P.cn), r = Math.sqrt(P.area) / 2; if (!this.main && (q.d - r > 9 || !this.fill.some(([a, b]) => q.s > a && q.s < b))) continue; if (q.d - r < 15 && q.s > 2 && q.s < this.at.at(-1) - 2 && P.area > 18) { const h = (Math.imul(i + 1, 0x9e3779b1) >>> 0) / 4294967296; this.by.set(i, { f: Math.max(1, Math.min(2, Math.round((list?.[i]?.[1] || 31) / 31))), roof: h < 0.3 ? 't' : 'i', over: h < 0.3 ? 't' : 'i', c: [0xe6dcc6, 0xd9cdb4, 0xcfc8ba, 0xe9dfc2, 0xd6d8d2][Math.floor(h * 37) % 5], out: ['s', 'c', '', 'p', 'r', ''][Math.floor(h * 91) % 6], own: true }); this.n.more = (this.n.more || 0) + 1; }   /* (one of the map's that says no more than "a building": a shop like the others. They were homes with a garden wall, in the middle of a bazaar where nobody lives on the street) */
       else if (q.d < 42 && q.s > 2 && q.s < this.at.at(-1) - 2) this.by.set(i, { most: 2, plain: true });   /* (plain: behind the shops, no home with a garden and a gate) */ else if (q.d < 260) this.by.set(i, { most: q.d < 90 ? 3 : 4 }); } } this.n.houses = [...this.by.values()].filter((q) => q.f).length; }
   /** how high it is, of H as the map has it */
   height(bi, H) { const q = this.by.get(bi); return !q ? H : q.f ? q.f * 3.1 : Math.min(H, q.most * 3.1); }
@@ -178,7 +182,7 @@ export class Bazaar {
 
   /** what stands along the street itself: railing, masts and their wires, the church's gate and steps, the pines. -> meshes */
   build(M, shadows) {
-    const t = this.t, K = this.K;
+    const t = this.t, K = this.K; if (!this.main) { this._parked(); const m = K.mesh(M.worship.paint, 'bazaar', shadows); this.wires = null; return m ? [m] : []; }
     const edge = (s, side) => { const [e, n, ue, un] = this.point(s), oe = un * side, on = -ue * side; for (let o = 2; o < 9; o += 0.15) if (!t.onRoad(e + oe * o, n + on * o, 0, -1, 9)) return { e: e + oe * o, n: n + on * o, oe, on, ue, un, o }; return null; }, N = -1;   // (side -1: north, the way the line runs here)
     // the pipe railing along the north footpath's edge, open where a street, a gate or somebody's way across is
     for (const [s0, s1] of [[44, 140], [166, 206], [246, 262], [330, 372]]) for (let s = s0; s < s1 - 2; s += 2) { if ((s - s0) % 12 >= 10) continue; const a = edge(s, N), b = edge(s + 2, N); if (!a || !b || Math.abs(a.o - b.o) > 0.5 || t.onRoad(a.e + a.oe * 1.6, a.n + a.on * 1.6, 0, -1, 9) || t.onRoad(b.e + b.oe * 1.6, b.n + b.on * 1.6, 0, -1, 9)) continue; const P = [a, b].map((q) => { const e = q.e + q.oe * 0.28, n = q.n + q.on * 0.28; return [-e, t.heightAt(e, n), n]; }); for (const h of [0.5, 0.92]) K.bar([P[0][0], P[0][1] + h, P[0][2]], [P[1][0], P[1][1] + h, P[1][2]], 0.05, 0x8e9598); for (const p of P) K.bar([p[0], p[1] - 0.05, p[2]], [p[0], p[1] + 0.95, p[2]], 0.055, 0x7e8588);
@@ -187,6 +191,10 @@ export class Bazaar {
     let was = null; for (const [s, side] of [[22, 1], [62, N], [104, 1], [150, N], [192, 1], [248, N], [290, 1], [346, N], [396, 1]]) { const q = edge(s, side); if (!q) continue; const e = q.e + q.oe * 0.75, n = q.n + q.on * 0.75; if (t.inBuilding?.(e, n, 0.25) || t.onRoad(e, n, 0.25, -1, 9)) { was = null; continue; } const y = t.heightAt(e, n); was = this._mast(-e, y, n, Math.atan2(-q.oe, q.on), was); t.colliders.push({ cx: -(t.E0 + e), cz: t.N0 + n, hx: 0.2, hz: 0.2, cos: 1, sin: 0, angle: 0, h: y + 8.6, kind: 'pole', minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 }); this.n.masts = (this.n.masts || 0) + 1; }
     this._church(edge(214, N)); for (const [s, o] of [[297, 8.5], [305, 9.5]]) { const q = edge(s, 1); if (!q) continue; for (const k of [o, o + 2, o - 2, o + 4, o + 6.5, o + 9]) { const e = q.e + q.oe * k, n = q.n + q.on * k; if (!t.inBuilding?.(e, n, 1.2) && !t.onRoad(e, n, 1, -1, 9)) { this._pine(-e, t.heightAt(e, n), n, 15 + (s % 3)); break; } } }
     this._rank(); const out = [], m = K.mesh(M.worship.paint, 'bazaar', shadows); if (m) out.push(m); if (this.wires.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.wires, 3)); const w = new THREE.LineSegments(g, M.klWire); w.name = 'wires'; const [e, n] = this.way[6]; w.userData.cc = [e, n]; out.push(w); } this.wires = null; return out;
+  }
+  // what waits and what's parked along the road to Kanichar
+  _parked() {
+    const t = this.t; for (const [s, side, off, k] of PARKED) { const [e, n, ue, un] = this.point(s), g = side === 'L' ? 1 : -1, oe = -un * g, on = ue * g; if (e < 5 || n < 5 || e > 1995 || n > 1995) continue; for (let o = 1.8; o < 9; o += 0.15) { const a = e + oe * o, b = n + on * o; if (t.onRoad(a, b, 0, -1, 9)) continue; const E = a + oe * off, N = b + on * off; if (!t.inBuilding?.(E, N, 1) && Math.abs(t.heightAt(E, N) - t.heightAt(a, b)) < 0.8) this.bays.push({ x: -(t.E0 + E), z: t.N0 + N, yaw: Math.atan2(-ue * g, un * g), key: `way${Math.round(s)}`, r: ((s * 7.31) % 1) * 0.75, auto: k === 'a', tight: 2.4, types: k === 'a' ? undefined : ['m800', 'dzire', 'brezza', 'bolero', 'ertiga', 'minitruck'] }); break; } }
   }
   // the autos that wait for a fare: one behind the other on the earth beside the road to Iritty, on its west side
   _rank() {

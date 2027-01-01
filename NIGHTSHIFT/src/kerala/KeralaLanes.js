@@ -2,6 +2,7 @@
 // interface as LaneGraph so TrafficManager drives on them unchanged. India keeps LEFT: each direction's lanes
 // sit to the left of the centre line. Lanes join where roads meet (OSM way ends, and tile seams, which share
 // exact coordinates); a road that just ends gets a U-turn. Lanes come and go with their tiles.
+import { realSignal } from './RealSignals.js';
 import { stopsOfTile } from '../traffic/Buses.js';
 import { Path } from '../traffic/LaneGraph.js';
 import { TILE, ROAD_HALF } from './KeralaTile.js';
@@ -248,7 +249,8 @@ export class KeralaLaneGraph {
       const edges = new Map();
       for (const l of [...ins, ...outs]) edges.set(l.edge.id, l.edge);
       const E = [...edges.values()], big = E.filter((e) => e.cls <= 2).length, main = E.filter((e) => e.cls <= 3).length;
-      if (!ins.length || edges.size < 3 || !(big >= 2 || (edges.size >= 4 && main >= 3))) continue;
+      if (!ins.length || edges.size < 3 || !(big >= 2 || main >= 2)) continue;
+      { const P = ins[0].pts, [x, z] = P[P.length - 1]; if (!realSignal(x, z)) continue; }   // (only where there really are some)
       let th0 = null, sx = 0, sz = 0;
       const heads = [];
       for (const l of ins) {
