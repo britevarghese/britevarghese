@@ -521,7 +521,7 @@ export class Pedestrians {
       const led = this._led(p, dt); if (led !== null) { going = led; moving = led > 0.12; p.d = d; }
       if (p.netOff > 0) p.netOff -= dt;
       if (d < 85 && dt > 0 && !p.down && p.fy === undefined && led === null) this._lookout(p, dt); else p.heed = p.rush = 0;
-      if (p.kerb && (p.down || p.flee || p.fight || p.stand || p.dodge > 0)) { p.kerb = null; p.face = undefined; }
+      if (p.kerb && (p.down || p.flee || p.fight || p.stand || p.board || p.walkTo || p.dodge > 0)) { p.kerb = null; p.face = undefined; }   // (called away from the kerb, to lend a hand, they were still down as waiting there, and who waits there has no eyes for the road: out in front of a bus at 34 km/h)
       if (led !== null) { /* (by the hand) */ } else if (p.dodge > 0) { p.dodge -= dt; if (p.stand && (p.stand.kind === 'watch' || p.stand.kind === 'waits')) { p.stand.x += p.dx * dt; p.stand.z += p.dz * dt; } else { p.ox = (p.ox || 0) + p.dx * dt; p.oz = (p.oz || 0) + p.dz * dt; } }   /* (one who's only looking on stays where they stepped to: they went back to their place, before the van that had waited for them to go) */
       else {
         // (back to their way, or the step aside from it they've been given: Manners.js)
