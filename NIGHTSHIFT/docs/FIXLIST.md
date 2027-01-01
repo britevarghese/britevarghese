@@ -1768,6 +1768,10 @@ Asked for: the physics and the nature of an off-road game (Over the Hill was nam
     Its rider walks it back now once it has stood 12 s. And whoever stands right before a waiting driver's nose takes a step to the side. The jam rebuilt (knot.mjs, five times each, 120 s): three didn't clear before, one locked for
     good; now four clear within 66 s.
   - [ ] In the fifth a motorbike still stood 120 s for a bus across its way: find out which bus, and why that one stood.
+  - [ ] Jams after that (1.26.0's last round failed on it: 11, 6 and 8 vehicles stuck at the end, 0 or 1 before): holding a car dead still when it rolled backwards took away what had opened full junctions by accident, cars shoving each
+    other back. Ten minutes of accidents at Peravoor's junction, stuck vehicles added up every half minute: before 10/14/3, with that fix 130/32. Now they ease back at a walk with nobody behind (101/9/0/2), and two nose to nose
+    on a narrow street edge over to their own side (being measured).
+  - [ ] The road from Peravoor to Kanichar as on the user's 171 pictures, every building, wall, bank, pole and plant: places/peravoor-kanichar.md says what stands where. Missing: about 950 m between view points 40 and 41.
   - [ ] Not there yet: the auto rank on the junction's north-west arm, the open-air stair of the shopping centre, zebra crossings at 75.7322 and 75.7333, the big tree by the petrol pump, the curved concrete building by the stand.
 - [ ] Seen once in some seventy starts (not again): a 4x4 off the road near Peravoor (59673, 212162), beside a tea stall, set back 0.7 and 0.9 m in one picture at 75 km/h.
 - [x] **E to talk opened the pause menu** over the talk box. To type one needs the mouse, so the box let go of it, and a mouse let go of was taken for Esc. Only the player's own Esc pauses now; the same for a cheat and for a choice in the
