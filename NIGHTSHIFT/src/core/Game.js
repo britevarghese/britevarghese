@@ -1373,6 +1373,8 @@ export class Game {
     if (mode === 'photo') this.photo.update(dt, input);
     if (mode === 'replay') this.replay.update(dt, input);
     if (mode === 'cutscene') this.story.updateCutscene(dt, input);
+    // (whatever camera it is - a scene's, a replay's beside the road, photo mode's - never in the ground)
+    if ((mode === 'drive' || mode === 'photo' || mode === 'replay' || mode === 'cutscene') && !this.interiors?.active && !this.env.indoors && this.world.layout?.groundHeight) { const c = this.camera.position, g = this.world.layout.groundHeight(c.x, c.z, c.y + 0.5) + 0.3; if (c.y < g && g - c.y < 12) c.y = g; }
     this.phone.update(dt);
     // sync visuals
     const camPos = this.camera.position;

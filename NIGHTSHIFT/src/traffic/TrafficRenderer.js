@@ -10,7 +10,7 @@ import { TrafficNames } from '../vehicles/Names.js';
 import { WHEEL_IDS } from '../vehicles/Axles.js';
 import { TRAFFIC_MODELS } from '../vehicles/VehicleCatalog.js';
 import { Near } from '../core/Near.js';
-import { beamRows, lightRoad } from '../renderer/GroundBeam.js';
+import { beamRows, beamShare, beamsTurn, lightRoad } from '../renderer/GroundBeam.js';
 import { lampsOf, lampMaterial, LAMP_POINTS, LAMP_INDEX, LAMP_UV } from '../vehicles/Lamps.js';
 import { radialGlow, roadBeam, carPaintTexture, headlightTextures, taillightTextures } from '../renderer/Textures.js';
 import { clamp } from '../core/util.js';
@@ -111,9 +111,10 @@ export class TrafficRenderer {
       if (k) ix.push(v - 2, v, v - 1, v - 1, v, v + 1);
     }
     bg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(BEAMS * nv * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    bg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(BEAMS * nv * 3), 3).setUsage(THREE.DynamicDrawUsage));   // (each row's share: beamShare)
     bg.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); bg.setIndex(ix); bg.setDrawRange(0, 0);
     this.ground = null;   // (x, z, y) -> the road's height there: the game's to give
-    this.beams = new THREE.Mesh(bg, new THREE.MeshBasicMaterial({ map: roadBeam(), color: 0xfff0d8, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -6 }));
+    this.beams = new THREE.Mesh(bg, new THREE.MeshBasicMaterial({ map: roadBeam(), color: 0xfff0d8, vertexColors: true, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -6 }));
     this.beams.frustumCulled = false; this.beams.renderOrder = 5; this.beams.visible = false; scene.add(this.beams);
     // the glass of everybody's lamps, alight: a patch on the bodywork over each (vehicles/Lamps.js), all of them one mesh
     { const lg = new THREE.BufferGeometry(), U = new Float32Array(LAMPS_LIT * LAMP_POINTS * 2), I = []; for (let q = 0; q < LAMPS_LIT; q++) { U.set(LAMP_UV, q * LAMP_POINTS * 2); for (const i of LAMP_INDEX) I.push(i + q * LAMP_POINTS); }
@@ -405,8 +406,8 @@ export class TrafficRenderer {
     const tNow = performance.now() / 1000;
     this.plates.begin(); this.names?.begin(); this.seated?.begin();
     this.tick = (this.tick || 0) + 1;     // (each car drawn is marked with it: the seated drivers go only in those)
-    const lightsOnAll = night > 0.35; lightRoad(this.beams.material);
-    const cq = camera.quaternion, bo = this.beams.position, BP = this.beams.geometry.attributes.position.array;
+    const lightsOnAll = night > 0.35; lightRoad(this.beams.material); beamsTurn();
+    const cq = camera.quaternion, bo = this.beams.position, BP = this.beams.geometry.attributes.position.array, BC = this.beams.geometry.attributes.color.array;
     const bx = bo.x = Math.round(camera.position.x), by = bo.y = Math.round(camera.position.y), bz = bo.z = Math.round(camera.position.z);
     this.lit.position.copy(bo); const LP = this.lit.geometry.attributes.position.array, LC = this.lit.geometry.attributes.color.array;
     for (const c of cars) {
@@ -504,8 +505,9 @@ export class TrafficRenderer {
           this.tailGlow.setColorAt(ti++, _c.setScalar((lightsOn ? 0.55 + c.brake * 0.4 : c.brake * 0.6) * tailK));
         }
         if (lightsOn && c.dist < 140 && bi < BEAMS) {
-          const sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), z0 = T.head.z, h = beamRows(c._beam ||= {}, BEAM_ROWS, z0, BEAM_DZ, c.x, c.y, c.z, sn, cs, this.ground);
+          const sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), z0 = T.head.z, h = beamRows(c._beam ||= {}, BEAM_ROWS, z0, BEAM_DZ, c.x, c.y, c.z, sn, cs, this.ground), K = beamShare(c._beam, BEAM_ROWS, z0, BEAM_DZ, c.x, c.z, sn, cs, 3.5, this.beams.material);
           for (let k = 0, q = bi++ * BEAM_ROWS * 6; k < BEAM_ROWS; k++) {
+            for (let i = 0; i < 6; i++) BC[q + i] = K[k];
             const d = z0 + k * BEAM_DZ, x = c.x + sn * d - bx, y = c.y + h[k] + 0.07 - by, z = c.z + cs * d - bz;
             BP[q++] = x - cs * 3.5; BP[q++] = y; BP[q++] = z + sn * 3.5; BP[q++] = x + cs * 3.5; BP[q++] = y; BP[q++] = z - sn * 3.5;
           }
@@ -539,7 +541,7 @@ export class TrafficRenderer {
     this.tires.instanceMatrix.needsUpdate = true; this.rims.instanceMatrix.needsUpdate = true;
     this.headGlow.count = gi; this.tailGlow.count = ti; this.under.count = ui; this.under.visible = ui > 0; this.under.material.opacity = 0.62 - 0.22 * Math.min(1, night); if (ui) this.under.instanceMatrix.needsUpdate = true;
     if ((this.lit.visible = li > 0)) { const G = this.lit.geometry; G.setDrawRange(0, li * LAMP_INDEX.length); for (const k of ['position', 'color']) { const A = G.attributes[k]; A.clearUpdateRanges(); A.addUpdateRange(0, li * LAMP_POINTS * 3); A.needsUpdate = true; } }
-    if ((this.beams.visible = bi > 0)) { this.beams.geometry.setDrawRange(0, bi * (BEAM_ROWS - 1) * 6); this.beams.geometry.attributes.position.needsUpdate = true; }
+    if ((this.beams.visible = bi > 0)) { this.beams.geometry.setDrawRange(0, bi * (BEAM_ROWS - 1) * 6); this.beams.geometry.attributes.position.needsUpdate = this.beams.geometry.attributes.color.needsUpdate = true; }
     this.indGlow.count = ii; this.indGlow.visible = ii > 0; if (ii) this.indGlow.instanceMatrix.needsUpdate = true;
     this.headGlow.instanceMatrix.needsUpdate = true; this.tailGlow.instanceMatrix.needsUpdate = true;
     if (this.tailGlow.instanceColor) this.tailGlow.instanceColor.needsUpdate = true;

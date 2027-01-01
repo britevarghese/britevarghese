@@ -110,7 +110,8 @@ export class Cheats {
     g.scene.add(v.renderer.group); v.place(at.x, at.z, at.yaw); v.stolen = false; v.state.nitro = 1;
     if (walk) { of._park(v); v.sync?.(0, g.camera.position, g.env.state); g.ui.toast(`${def.name}: there it is`, 'cash', 2.5); return v; }
     const old = g.player, q = old.state; of.inter?._detach(); of.inter?.release(); g.player = v; Object.assign(v.state, { vx: q.vx, vz: q.vz, yawRate: 0 }); const k = of.parked.indexOf(old); if (k >= 0) of.parked.splice(k, 1); old.dispose();
-    if (of.human && !def.bike && !v.renderer.bike) of.inter.seatInstant(v); g.camCtl.snap(v); g.ui.toast(def.name, 'cash', 2.5); return v;
+    if (of.human) of.inter.seatInstant(v);   /* (a motorbike too: one's own body stayed where the car's seat had been, hanging in the air before it) */
+    g.camCtl.snap(v); g.ui.toast(def.name, 'cash', 2.5); return v;
   }
   // room for it near you: level, nothing solid, no other car
   _room(s, p) {

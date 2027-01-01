@@ -3,7 +3,7 @@
 import { seatWheel } from './WheelSeat.js';
 import * as THREE from 'three';
 import { AssetManager, modelUrl } from '../assets/AssetManager.js';
-import { beamRows, lightRoad } from '../renderer/GroundBeam.js';
+import { beamRows, beamShare, lightRoad } from '../renderer/GroundBeam.js';
 import { radialGlow, roadBeam, carPaintTexture, headlightTextures, taillightTextures, tireTread, dippedBeam } from '../renderer/Textures.js';
 import { clamp, lerp } from '../core/util.js';
 import { WHEEL_IDS, setWheels } from './Axles.js';
@@ -535,9 +535,9 @@ export class VehicleRenderer {
     for (const f of this.tailFlares) f.position.z -= 0.05;
     for (const f of this.headFlares) f.position.z += 0.05;
     // fake headlight beam on the ground (cheap, works on every quality level)
-    const beamMat = new THREE.MeshBasicMaterial({ map: roadBeam(), color: 0xfff0d8, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, opacity: 0.5, polygonOffset: true, polygonOffsetFactor: -6 });
+    const beamMat = new THREE.MeshBasicMaterial({ map: roadBeam(), color: 0xfff0d8, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, opacity: 0.5, polygonOffset: true, polygonOffsetFactor: -6 });
     this.beam = new THREE.Mesh(new THREE.PlaneGeometry(12, 34, 1, BEAM_ROWS - 1).rotateX(-Math.PI / 2).translate(0, 0.06, 18.8), beamMat);
-    this.beam.renderOrder = 5;
+    this.beam.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(BEAM_ROWS * 6).fill(1), 3)); this.beam.renderOrder = 5;
     this.group.add(this.beam);
     // real spotlights (player only; count limited by quality)
     this.spots = [];
@@ -744,7 +744,8 @@ export class VehicleRenderer {
   dent(localX, localZ, strength, H = null) {
     const R0 = Math.hypot(localX, localZ) || 1; let nx = H?.nx ?? -localX / R0, nz = H?.nz ?? -localZ / R0; const l0 = Math.hypot(nx, nz) || 1; nx /= l0; nz /= l0; if (nx * localX + nz * localZ > 0) { nx = -nx; nz = -nz; }
     const side = Math.abs(nx) > 0.7, C = clamp(((H?.speed ?? strength * 25) - 3.5) * (side ? 0.007 : 0.011), 0, side ? 0.12 : 0.24), half = H?.half ?? 0.7; if (C < 0.012) return;
-    const zone = Math.max(0.3, C * 2.8), most = side ? 0.16 : 0.32, tx = -nz, tz = nx, t0 = localX * tx + localZ * tz, top = H?.low ?? 9, v = _dv;
+    /* (a motorbike has a third of a car's front to give: its screen and dials came back into the rider's view. And however many hits, a bonnet's edge stands up a hand's breadth at most) */
+    const zone = Math.max(0.3, C * 2.8), most = this.bike ? 0.09 : side ? 0.16 : 0.32, high = this.bike ? 0.02 : 0.1, tx = -nz, tz = nx, t0 = localX * tx + localZ * tz, top = H?.low ?? 9, v = _dv;
     const M = (this._partM ||= new Map()); let near = Infinity; const wide = (t) => { const o = Math.abs(t - t0) - half; return o <= 0 ? 1 : o >= 0.4 ? 0 : 0.5 + 0.5 * Math.cos(o / 0.4 * Math.PI); };
     if (!this.dentable) return; if (!this.bodyParts) this._dentParts();
     this.body.updateWorldMatrix(true, true);
@@ -759,7 +760,7 @@ export class VehicleRenderer {
         const q = Math.max(0, p / zone), by = C * k * Math.pow(1 - q, 1.25), a = v.y * 11 + (v.x * tx + v.z * tz) * 12, crease = Math.sin(a) * 0.55 + Math.sin(a * 2.1 + v.x * 5) * 0.2; if (by < 0.002) continue;
         const d = by * (1 + 0.24 * crease), x = v.x + nx * d + tx * by * 0.12 * crease, z = v.z + nz * d + tz * by * 0.12 * crease, y = v.y + (v.y > 0.55 && !side ? C * 0.3 * k * Math.sin(Math.PI * q) * (0.6 + 0.4 * crease) : -by * 0.12);
         _dw.fromArray(part.orig, i * 3).applyMatrix4(m); if (Math.hypot(x - _dw.x, z - _dw.z) > most) continue;
-        v.set(x, y, z).applyMatrix4(m.back); pos.setXYZ(i, v.x, v.y, v.z); moved = true;
+        v.set(x, Math.min(y, _dw.y + high), z).applyMatrix4(m.back); pos.setXYZ(i, v.x, v.y, v.z); moved = true;
       }
       if (moved) { pos.needsUpdate = true; if (g.attributes.normal === part.whole.attributes.normal) g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(pos.count * 3), 3)); this._creased(part, g); part.mesh.geometry = g; }
     }
@@ -1161,8 +1162,9 @@ export class VehicleRenderer {
     // (with no real lamps it's all their light there is: laid on the road ahead, not flat through a rise in it)
     if (this.beam.visible && this.ground) {
       const P = this.beam.geometry.attributes.position, h = beamRows(this._beamH ||= {}, BEAM_ROWS, 1.8, 34 / (BEAM_ROWS - 1), s.x, s.y, s.z, Math.sin(s.yaw), Math.cos(s.yaw), this.ground);
-      for (let k = 0; k < BEAM_ROWS; k++) P.array[k * 6 + 1] = P.array[k * 6 + 4] = h[k] + 0.06;
-      P.needsUpdate = true;
+      const Q = this.beam.geometry.attributes.color, K = beamShare(this._beamH, BEAM_ROWS, 1.8, 34 / (BEAM_ROWS - 1), s.x, s.z, Math.sin(s.yaw), Math.cos(s.yaw), 6, this.beam.material);
+      for (let k = 0; k < BEAM_ROWS; k++) { P.array[k * 6 + 1] = P.array[k * 6 + 4] = h[k] + 0.06; for (let i = 0; i < 6; i++) Q.array[k * 6 + i] = K[k]; }
+      P.needsUpdate = Q.needsUpdate = true;
     }
     // seen from in front, the beams' specular glare off the asphalt blows the image out (real low beams
     // are cut off to protect oncoming drivers): dim the spotlights as the camera moves ahead of the car

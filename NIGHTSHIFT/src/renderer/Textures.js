@@ -2,6 +2,7 @@
 // (256..2048) from canvases, so the game downloads zero texture bytes and scales memory with quality.
 import * as THREE from 'three';
 import { rng } from '../core/util.js';
+import { beamAt } from './GroundBeam.js';
 
 const cache = new Map();
 let SIZE = 1024;
@@ -732,14 +733,7 @@ export const lampPool = () => cached('lampPool', () => lightMap(128, 128, (x, y)
 }));
 // what a car's dipped headlights throw on the road, seen from above: from its lamps (the picture's top edge) out ahead,
 // a fan opening from the car's width, strongest a few metres on and thinning out, in two beams where they leave it
-export const roadBeam = () => cached('roadBeam', () => {
-  const ss = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, g = (q, s) => Math.exp(-(q * q) / (s * s) * 2);
-  return lightMap(96, 192, (x, t) => {
-    const u = x * 2 - 1, wide = 0.2 + 0.62 * t ** 0.75, two = 1 - ss(0.04, 0.3, t);
-    const side = g(u, wide) * (1 - two) + (g(u - 0.13, wide * 0.72 + 0.06) + g(u + 0.13, wide * 0.72 + 0.06)) * 0.66 * two;
-    return 0.92 * side * ss(0, 0.16, t) * (1 - ss(0.12, 1, t)) ** 1.2 * (1 - ss(0.75, 1, Math.abs(u)));
-  });
-});
+export const roadBeam = () => cached('roadBeam', () => lightMap(96, 192, beamAt));   // (GroundBeam.js: the same sum tells how much of it lies on a place)
 // vertical streak used for wet-road light reflections
 export function streak() {
   return cached('streak', () => {

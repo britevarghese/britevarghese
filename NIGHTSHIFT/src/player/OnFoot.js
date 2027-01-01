@@ -13,6 +13,7 @@ import { REPAINT, repaint } from '../vehicles/Repaint.js';
 import { nameMesh } from '../vehicles/Names.js';
 import { VehicleInteraction, interactionProfile } from '../vehicles/Interaction.js';
 import { Footing, STEP } from './Footing.js';
+import { overGround } from '../camera/CameraController.js';
 
 // turn an angle toward a target by at most k (radians, shortest way)
 const turn = (a, b, k) => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + clamp(d, -k, k); };
@@ -934,7 +935,7 @@ export class OnFoot {
     if (inside && A < 0.1) { const free = (q) => this._camFree(bx + Rx * q, bz + Rz * q, by), was = this.camSide || 1; if (!free(sh * was) && free(-sh * was)) this.camSide = -was; else this.camSide = was; this.camSh = damp(this.camSh ?? sh, sh * this.camSide, 6, dt); sh = this.camSh; } else { this.camSide = 1; this.camSh = undefined; }
     while (Math.abs(sh) > 0.05 && !this._camFree(bx + Rx * sh, bz + Rz * sh, by)) sh *= 0.5;
     _v.set(bx + Rx * sh, by, bz + Rz * sh);
-    if (inside) _v.y = Math.min(_v.y, inside.ceil - 0.18);
+    if (inside) _v.y = Math.min(_v.y, inside.ceil - 0.18); else if (!this.onBus) _v.y += overGround(this.game.world, _v, s.x, s.y + 1.1, s.z, 0.35);   // (over the ground behind you too, where it rises)
     this.camPos.lerp(_v, 1 - Math.exp(-dt * (10 + 14 * A)));
     cam.position.copy(this.camPos);
     // the view looks past the character along the camera's own heading (the crosshair is the screen centre)

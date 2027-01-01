@@ -13,6 +13,19 @@ export const CAMERA_MODES = [
   { name: 'First Person', marker: 'eye_cockpit', fov: 72 },
 ];
 
+// How far a camera at P has to rise to stand over the ground there (room: clear of it by so much), and to see what it looks at (x, y, z) over whatever ground rises between the two.
+// (It was kept 0.6 m over the car it followed, no more: beside a road lower than the field next to it, it stood in the field, and a slice of the ground was a dark bar right across the car.)
+export function overGround(world, P, x, y, z, room = 0.42) {
+  const L = world?.layout; if (!L?.groundHeight) return 0; const top = Math.max(P.y, y) + 0.5, dx = P.x - x, dz = P.z - z, d = Math.hypot(dx, dz), a = d > 1 ? 0.6 / d : 0;
+  let need = Math.max(L.groundHeight(P.x, P.z, top), L.groundHeight(P.x - dx * a, P.z - dz * a, top)) + room - P.y;
+  if (d > 2.5) for (const f of SIGHT) { const g = L.groundHeight(x + dx * f, z + dz * f, top) + 0.22; if (g > y + (P.y - y) * f) need = Math.max(need, Math.min(5, y + (g - y) / f - P.y)); }
+  return Number.isFinite(need) ? Math.max(0, need) : 0;
+}
+const SIGHT = [0.4, 0.6, 0.8];
+// The hood's view where the model's own marker is inside the bodywork (all black in the SUV, the load's wall in the box truck, the seats in the city bus) or behind a handlebar's
+// cowl: [how high, how far ahead of the middle], from the tops of them as measured (tools/dev/hood.mjs). Those with a flat front have it at the front, over the lamps.
+// And the bumper's, where a number plate sticks out further than the marker.
+const HOOD = { suv: [1.52, 1.02], van: [1.78, 1.92], truck: [2, 3.62], lorry: [2.05, 4.2], bus: [2, 5.78], ksrtc: [2, 5.5], pvtbus: [1.95, 4.85], pvtbus2: [1.95, 5.15], minitruck: [1.62, 1.85], auto: [1.35, 1.14], scooter: [1.36, 0], scooty: [1.34, 0.05], commuter: [1.2, 0.05], streetbike: [1.2, 0.05], bullet: [1.17, 0.05], harley_iron_883: [1.22, 0.05], yamaha_r1: [1.32, 0.05], suzuki_hayabusa: [1.31, 0.05], kawasaki_zx6r: [1.25, 0.05], bmw_s1000rr: [1.21, 0.05], ducati_panigale_v4r: [1.34, 0], kawasaki_ninja_h2: [1.18, 0.05] }, BUMPER = { lamborghini_huracan_tt: [0.55, 2.44] };
 const _v = new THREE.Vector3(), _t = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
 
 export class CameraController {
@@ -100,7 +113,7 @@ export class CameraController {
     const m = CAMERA_MODES[1], [bl, bh] = this._big(vehicle), d = m.dist + bl;
     this.pos.set(s.x - Math.sin(s.yaw) * d, s.y + m.height + bh, s.z - Math.cos(s.yaw) * d);
     this.look.set(s.x, s.y + 1, s.z);
-    this.off = null; this.baseY = s.y; this.hVel = 0; this.gLag = 0; this.clear = 1;
+    this.off = null; this.baseY = s.y; this.hVel = 0; this.gLag = 0; this.clear = 1; this.over = 0;
   }
 
   // (something it remembers was no number: all of it afresh, or every picture after would be black too)
@@ -136,7 +149,7 @@ export class CameraController {
       c.t += dt;
       const a = c.t * 0.25;
       _v.set(s.x + Math.sin(a) * c.r, s.y + c.h, s.z + Math.cos(a) * c.r);
-      this.pos.lerp(_v, 1 - Math.exp(-dt * 3));
+      _v.y += overGround(this.world, _v, s.x, s.y + 1, s.z); this.pos.lerp(_v, 1 - Math.exp(-dt * 3));
       cam.position.copy(this.pos);
       cam.lookAt(s.x, s.y + 0.8, s.z);
       this.fov = damp(this.fov, 50, 3, dt);
@@ -150,13 +163,13 @@ export class CameraController {
       const eye = mode.marker === 'eye_cockpit' ? vehicle.renderer.cockpitEye?.() : null;
       vehicle.renderer.body.updateWorldMatrix(true, true); // parents too: the car group moved this frame
       if (mk || eye) {
-        _v.copy(eye || mk.position);
+        _v.copy(eye || mk.position); const at = eye ? null : (mode.marker === 'eye_hood' ? HOOD : BUMPER)[vehicle.renderer.carId]; if (at) { _v.y = at[0]; _v.z = at[1]; }
         // looking back: the matching view from the other end of the car (bumper -> rear bumper, hood -> over the
         // boot lid; first person -> the rear window at head height), never turned round inside the cabin
         if (lookBack) {
           const rz = this._rearZ(vehicle.renderer);
           if (mode.marker === 'eye_bumper') _v.z = -_v.z;
-          else if (mode.marker === 'eye_hood') { _v.z = Math.min(-Math.abs(_v.z), rz + 0.6); _v.y += 0.12; }
+          else if (mode.marker === 'eye_hood') { _v.z = vehicle.renderer._topY > 1.9 ? rz - 0.15 : Math.min(-Math.abs(_v.z), rz + 0.6); _v.y += 0.12; }
           else { _v.x = 0; _v.y += 0.06; _v.z = rz + 0.35; }
         }
         _v.applyMatrix4(vehicle.renderer.body.matrixWorld);
@@ -239,6 +252,7 @@ export class CameraController {
       const t = clamp((1 - gap) / 0.8, 0, 1); if (up > 0 && t > 0) this.pos.y += up * t * t * (3 - 2 * t);
     }
     { const need = this._carLift(this.pos.x, this.pos.y, this.pos.z, lookBack ? null : (this._from ||= new THREE.Vector3()).set(s.x, s.y + 1.25, s.z)); /* (out of its body at once; to see over it, in its own time) */ const up = this.inside ? 14 : clamp(2 + (need - (this.lift || 0)) * 0.6, 2, 4); this.lift = damp(this.lift || 0, need, need > (this.lift || 0) ? up : 2, dt); this.pos.y += this.lift; }
+    { const need = overGround(this.world, this.pos, s.x, s.y + 0.95, s.z); this.over = damp(this.over || 0, need, need > (this.over || 0) ? 12 : 2.5, dt); if (this.over < 0.002) this.over = 0; this.pos.y += this.over; }
     const lookAhead = 3 + 8 * ease + bl * 0.5;
     const lh = this.heading + (lookBack ? Math.PI : 0);
     _t.set(s.x + Math.sin(lh) * lookAhead, this.baseY + mode.look + bh * 0.55 + 0.35 + (s.onGround ? 0 : 0.25), s.z + Math.cos(lh) * lookAhead);
