@@ -14,7 +14,7 @@ import { lampLens } from './Lamps.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Undercarriage } from './Undercarriage.js';
 import { beamPath } from '../physics/Suspension.js';
-import { lighterSlowly, triangles } from './Lighter.js';
+import { lighterAway, triangles } from './Lighter.js';
 import { idle } from '../core/Idle.js';
 import { geckoBody, trekkerBody, shepherdBody, droverBody, bruiserBody, rhinoBody, coupeBody, u8Body, cabin } from './TruckBodies.js';
 import { truckAsset, holdAsset, dropAsset, onAssetGone } from './TruckAssets.js';
@@ -78,7 +78,7 @@ const _m4 = new THREE.Matrix4(), _q4 = new THREE.Quaternion(), _e4 = new THREE.E
 /** The shadow a model body's own parts cast, joined (shadowProxy), by which parts they are. */
 const SHADOW_BODIES = new Map();
 // (lighter copies of a shape, for those seen from a way off: the shape -> { mid, far }; detail)
-const LIGHT = new WeakMap(), MID = 0.025, FAR = 0.07, SHADE = 0.03;     // m: a pixel's width some 25 m and 70 m off, and the finest a shadow shows
+const ASKED = new WeakMap(), LIGHT = new WeakMap(), MID = 0.025, FAR = 0.07, SHADE = 0.03;     // m: a pixel's width some 25 m and 70 m off, and the finest a shadow shows
 const IDENTITY = new THREE.Matrix4();
 /**
  * A shape's points alone, with an index whether it had one or not, to be joined with others. (One without counted 0, 1,
@@ -1867,23 +1867,27 @@ export class TruckModel {
       if (b.radius < 0.09 && !(e && e.r + e.g + e.b > 0)) this.small.push(o);
       if (triangles(o.geometry) > 600) list.push(o);
     });
-    const made = async (g, k, cell, of) => { let L = LIGHT.get(g); if (!L) LIGHT.set(g, (L = {})); if (L[k] === undefined) { L[k] = await lighterSlowly(of || g, cell, turn); if (L[k] && g.userData.cached) L[k].userData.cached = true; } return L[k]; };
+    // (what is being made of a shape is asked for once, by however many trucks; all of them at once, the worker taking them one by one)
+    const made = (g, names, cells) => {
+      let L = LIGHT.get(g); if (!L) LIGHT.set(g, (L = {})); const asked = names.join();
+      return (ASKED.get(L) || ASKED.set(L, {}).get(L))[asked] ||= lighterAway(g, cells, turn).then((all) => { all.forEach((q, i) => { L[names[i]] = q; if (q && g.userData.cached) q.userData.cached = true; }); return L; });
+    };
     for (const P of this.shadowCasters || []) {
-      const g = P.geometry, q = triangles(g) > 6000 ? await made(g, 'shade', SHADE) : null; if (this.gone) return;
+      const g = P.geometry, q = triangles(g) > 6000 ? (await made(g, ['shade'], [SHADE])).shade : null; if (this.gone) return;
       if (!q) continue;
       for (const [key, was] of SHADOW_BODIES) if (was === g) SHADOW_BODIES.set(key, q);
       P.geometry = q; g.dispose();
     }
-    for (const o of list) {
-      const g = o.geometry; await turn(); if (this.gone) return;
-      const mid = await made(g, 'mid', MID), far = await made(g, 'far', FAR, mid); if (this.gone) return;
-      if (mid || far) out.push({ o, base: g, near: g, mid: mid || g, far: far || mid || g });
-    }
+    const doing = [];
+    for (const o of list) { const g = o.geometry; if (triangles(g) > 10000) await turn(); if (this.gone) return; doing.push(made(g, ['mid', 'far'], [MID, FAR]).then(({ mid, far }) => { if (mid || far) out.push({ o, base: g, near: g, mid: mid || g, far: far || mid || g }); })); }
+    await Promise.all(doing); if (this.gone) return;
     this.light = out; const at = this.level; this.level = 0; this.detail(at);
   }
 
   /** As fine as it is seen: from how far off (m) it is. */
-  detailAt(d) { const k = this.level, m = d * (k ? 1.1 : 1); this.detail(m > (k === 2 ? 66 : 60) ? 2 : m > 24 ? 1 : 0); }
+  /** (least: never finer than that. On low graphics it is 1, as for the player's own: another truck pulling up was drawn whole, its shadow alone two hundred thousand triangles a frame) */
+  detailAt(d, least = TruckModel.least) { const k = this.level, m = d * (k ? 1.1 : 1); this.detail(Math.max(least, m > (k === 2 ? 66 : 60) ? 2 : m > 24 ? 1 : 0)); }
+  static least = 0;
 
   /** 0: as it was made; 1 and 2: lighter (lighten), once there are such shapes. One bent or flattened keeps its own, but from far off. */
   detail(level) {

@@ -1100,8 +1100,8 @@ if (vFade <= 0.0 || dCam > ${FAR.toFixed(1)}) gl_Position = vec4(0.0, 0.0, -2.0,
   /** Where the map stands in the open world (its group is placed there; its cards are placed here). */
   setOrigin(x, z) { this.origin.value.set(x, 0, z); }
 
-  /** How far out trees are drawn in full ('max' 720: 320 m, 'ultra' 440: 200 m, 'high' 340: 160 m, 'medium' 240: 60 m, 'low' 150: 38 m, as the game passes it). */
-  setDetailRange(mid) { NEAR = mid >= 700 ? 320 : mid >= 400 ? 200 : mid >= 300 ? 160 : mid >= 200 ? 60 : 38; WHOLE = mid >= 300 ? 45 : mid >= 200 ? 28 : 15; this.lookAt = null; this.setFade(); this.setCardNear(); this.lastFill.set(1e9, 0, 1e9); }
+  /** How far out trees are drawn in full ('max' 720: 320 m, 'ultra' 440: 200 m, 'high' 340: 160 m, 'medium' 240: 60 m, 'low' 150: 38 m, as the game passes it; 'low' looked at from high up, 100: 22 m). */
+  setDetailRange(mid) { NEAR = mid >= 700 ? 320 : mid >= 400 ? 200 : mid >= 300 ? 160 : mid >= 200 ? 60 : mid >= 120 ? 38 : 22; WHOLE = mid >= 300 ? 45 : mid >= 200 ? 28 : mid >= 120 ? 15 : 6; this.lookAt = null; this.setFade(); this.setCardNear(); this.lastFill.set(1e9, 0, 1e9); }
 
   /** Each kind's band where its model gives way to its picture. */
   setFade() { this.kinds.forEach((_, k) => { const d = NEAR * this.nearOf[k]; this.fade[k].value.set(d * (1 - BAND), d); }); }

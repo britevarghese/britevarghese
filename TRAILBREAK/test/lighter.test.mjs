@@ -41,3 +41,15 @@ test('which is drawn: by how far off, without flickering between two; one bent k
   assert.equal(at(10), 'near'); assert.equal(at(30), 'mid'); assert.equal(at(23), 'mid'); assert.equal(at(20), 'near'); assert.equal(at(80), 'far'); assert.equal(small.layers.mask, 0); assert.equal(at(61), 'far'); assert.equal(at(40), 'mid'); assert.equal(small.layers.mask, 1);
   m.detail(0); const bent = { id: 'bent' }; o.geometry = bent; assert.equal(at(30), 'bent'); assert.equal(at(90), 'far'); assert.equal(at(5), 'bent');
 });
+
+test('whole numbers standing for parts of one, points woven together, and no index: read as three.js reads them; for several sizes at a time', async () => {
+  const { gatherAll } = await import('../src/render/Gather.js'), { lighterAway } = await import('../src/render/Lighter.js');
+  const g = new THREE.SphereGeometry(1, 120, 80), P = g.attributes.position, N = g.attributes.normal, n = P.count, woven = new Float32Array(n * 7), small = new Int8Array(n * 3);
+  for (let i = 0; i < n; i++) { woven.set([P.getX(i), P.getY(i), P.getZ(i), 0.5, 0.25, 9, 9], i * 7); for (let k = 0; k < 3; k++) small[i * 3 + k] = Math.round(N.getComponent(i, k) * 127); }
+  const B = new THREE.InterleavedBuffer(woven, 7), h = new THREE.BufferGeometry(); h.setAttribute('position', new THREE.InterleavedBufferAttribute(B, 3, 0)); h.setAttribute('uv', new THREE.InterleavedBufferAttribute(B, 2, 3)); h.setAttribute('normal', new THREE.BufferAttribute(small, 3, true)); h.setIndex(g.index);
+  const a = lighter(g, 0.1), b = lighter(h, 0.1); assert.equal(b.attributes.uv.getX(5), 0.5); assert.equal(b.attributes.uv.getY(5), 0.25); assert.ok(Math.abs(triangles(a) - triangles(b)) < triangles(a) * 0.05);
+  for (let i = 0; i < b.attributes.position.count; i += 7) { const r = Math.hypot(...[0, 1, 2].map((k) => b.attributes.position.getComponent(i, k))), l = Math.hypot(...[0, 1, 2].map((k) => b.attributes.normal.getComponent(i, k))); assert.ok(Math.abs(r - 1) < 0.1); assert.ok(Math.abs(l - 1) < 1e-3); }
+  const loose = g.toNonIndexed(), c = lighter(loose, 0.1); assert.ok(triangles(c) < triangles(loose) / 2);
+  const [mid, far] = await lighterAway(g, [0.05, 0.15], async () => {}); assert.ok(triangles(far) < triangles(mid) && triangles(mid) < triangles(g)); assert.deepEqual([...far.index.array], [...lighter(mid, 0.15).index.array]);
+  assert.deepEqual(gatherAll({ at: { array: new Float32Array(9), size: 3, count: 3 }, faces: null, rest: [], index: null }, [1, 2]), [null, null]);
+});

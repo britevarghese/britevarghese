@@ -240,7 +240,9 @@ export class TerrainRenderer {
         uFace: { value: new THREE.Vector4(this.layerIndex.cliff ?? -1, this.layerIndex.crag ?? -1, 1 / (this.layers[this.layerIndex.cliff]?.size || 8), 1 / (this.layers[this.layerIndex.crag]?.size || 4)) },
         uRoadL: { value: this.layerIndex.road ?? -1 },
         // (how damp its rock is: dark runs down it, and moss)
-        uDamp: { value: { kerala: 0.9, coast: 0.8, canyon: 0 }[G.map] ?? 0.35 },
+        uDamp: { value: { kerala: 0.9, coast: 0.8, canyon: 0, arctic: 0 }[G.map] ?? 0.35 },
+        // (the snow country's: paler, lit back from the snow all round it, snow on its ledges and blown into its cracks. Without, a wall in the shade was a black hole in the white)
+        uFrosted: { value: G.map === 'arctic' ? 1 : 0 },
         uRockAvg: { value: new THREE.Vector3(...(this.layers[this.layerIndex.rock]?.avg || [0.3, 0.29, 0.27])) },
         // a map of deep mud (world/World.js softness): water standing along most of its tracks' ruts, not stretches
         uMudAvg: { value: new THREE.Vector3(...(this.layers[this.layerIndex.mud]?.avg || [0.1, 0.07, 0.05])) },
@@ -409,7 +411,7 @@ uniform float uTexFar;
 uniform float uRockBeds;
 uniform vec4 uFace;
 uniform float uRoadL;
-uniform float uDamp;
+uniform float uDamp, uFrosted;
 uniform vec3 uRockAvg;
 uniform float uDeepMud;
 uniform float uRain;
@@ -1146,6 +1148,11 @@ ${G ? `
         float moss = smoothstep(0.42, 0.72, nf.y + (tn(vWPos.xz / 2.7 + vWPos.y / 3.0) - 0.5) * 0.7 + (tn(vWPos.zy / 0.6 + vWPos.x) - 0.5) * 0.35) * smoothstep(0.35, 0.65, tn(vec2(along, vWPos.y) / 11.0 + 21.0));
         rock = mix(rock, vec3(0.05, 0.075, 0.018) * (0.6 + 0.8 * k.g), moss * uDamp * 0.85);
       }
+      if (uFrosted > 0.0) {
+        float along = mix(vWPos.x, vWPos.z, wx), fineF = 1.0 - smoothstep(0.25, 1.1, px); rock = mix(vec3(dot(rock, vec3(0.3, 0.55, 0.15))) * vec3(0.96, 1.0, 1.06), rock, 0.45) * 2.6;
+        float lies = smoothstep(0.52, 0.76, nf.y + (tn(vWPos.xz / 1.9 + vWPos.y / 2.3) - 0.5) * 0.5 + (tn(vWPos.xz / 0.5 + vWPos.y) - 0.5) * 0.3 * fineF), blown = smoothstep(0.6, 0.85, tn(vec2(along / 4.0, vWPos.y / 1.5) + 7.0) * 0.6 + mix(0.5, tn(vec2(along / 0.8, vWPos.y / 0.4)), fineF) * 0.4) * 0.75;
+        rock = mix(rock, vec3(0.72, 0.77, 0.84), max(lies, blown) * uFrosted);
+      }
       diffuseColor.rgb = mix(diffuseColor.rgb, rock, cw);
       gNW = nf;
       gRough = mix(gRough, 0.96, cw);
@@ -1205,6 +1212,13 @@ ${G ? `
     // lit and shaded across the slope (out there a mountain's face was a smooth bank: the ground's grid is too coarse
     // for them, and the rock's relief close up is under a pixel); finer than a pixel they even out
     vec3 nG = normalize(vWNormal);
+    // (the snow country's rock out where no stone of it is drawn any more: as near to, pale, with snow on it in patches)
+    if (uFrosted > 0.0 && tex < 1.0) {
+      float bare = smoothstep(0.34, 0.14, dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15))) * smoothstep(0.92, 0.78, nG.y) * (1.0 - tex); if (bare > 0.0) {
+        float al = mix(vWPos.x, vWPos.z, smoothstep(0.3, 0.7, nG.x * nG.x / max(dot(nG.xz, nG.xz), 1e-5))), fw = length(fwidth(vWPos)), patchy = smoothstep(0.4, 0.68, tn(vec2(al / 9.0, vWPos.y / 3.4)) * 0.55 + mix(0.5, tn(vec2(al / 2.6, vWPos.y / 1.2) + 5.0), 1.0 - smoothstep(0.8, 2.6, fw)) * 0.45);
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.17, 0.18, 0.195), vec3(0.7, 0.75, 0.82), patchy), bare);
+      }
+    }
     float gw = smoothstep(0.88, 0.62, nG.y) * smoothstep(80.0, 220.0, dist);
     if (gw > 0.0) {
       // (in the world's own frame, two ways: gullies along x on a slope facing x, along z on one facing z, blended by

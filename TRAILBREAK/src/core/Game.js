@@ -540,7 +540,7 @@ export class Game {
   /** Modes & races (N, or the pause menu): a card for each mode, race and event, with a way to its start line. */
   openEvents() {
     const el = document.getElementById('events'), list = document.getElementById('ev-list');
-    if (this.eventsOpen) return;
+    if (this.eventsOpen || !this.alone()) return;
     if (this.paused) this.togglePause(false);
     this.eventsOpen = true;
     this.input.enabled = false;
@@ -591,7 +591,7 @@ export class Game {
 
   /** The logbook's page (ui/LogbookPage.js). */
   openLogbook() {
-    const el = document.getElementById('logbook'); if (this.logOpen || !el) return; if (this.paused) this.togglePause(false);
+    const el = document.getElementById('logbook'); if (this.logOpen || !el || !this.alone()) return; if (this.paused) this.togglePause(false);
     this.logOpen = true; this.input.enabled = false; this.audio.setMuted('menu', true);
     const onKey = (e) => { if (e.key === 'Escape' || e.code === 'KeyI') { e.preventDefault(); e.stopPropagation(); close(); } };
     const close = () => { this.logOpen = false; this.pageShut(); this.closePage = null; el.classList.add('hidden'); window.removeEventListener('keydown', onKey, true); this.audio.setMuted('menu', false); this.input.enabled = !this.paused && !this.chatOpen; this.renderer.renderer.domElement.focus(); };
@@ -778,7 +778,7 @@ export class Game {
 
   async openGarage() {
     this.events?.unfit(9, true);                       // (a race's or a delivery's parts off first: what it shows is your own build)
-    if (!this.garage || this.garage.isOpen) return;
+    if (!this.garage || this.garage.isOpen || !this.alone()) return;
     if (this.paused) this.togglePause(false);
     if (this.mapOpen) this.toggleMap();
     const here = this.nearGarage();
@@ -824,6 +824,9 @@ export class Game {
   /** The radio a station on (1) or back (-1), said, and kept (onLooks: main.js save). */
   turnRadio(by) { const R = this.audio.radio; if (!R || !this.settings.sound) { this.hud.hint('The radio needs the sound on (Esc, World and gameplay)', 2.5); return; } const s = R.step(by); this.audio.radioId = this.settings.radio = R.id; this.onLooks?.(); this.hud.hint(s ? `Radio: ${s.name} ${s.at}. ${s.about}` : 'Radio off', 2.5); this.onRadio?.(); }
 
+  /** How far out trees are drawn in full, by the level; on 'low' and 'medium' less far from the drone high over them (up), which sees them all round and below with nothing in between. */
+  treeRange(up = this.treesUp) { this.treesUp = up; const q = this.quality(); this.vegetation.setDetailRange(q === 'max' ? 720 : q === 'ultra' ? 440 : q === 'high' ? 340 : q === 'medium' ? (up ? 150 : 240) : up ? 100 : 150); }
+
   /** What our car wears over its paint (game/Stickers.js: kept for each car). */
   get look() { return cleanLook(this.settings.looks?.[this.truckId]); }
   /** It on (its sheet finer on the levels that have the room for it). */
@@ -836,7 +839,7 @@ export class Game {
 
   /** The dealer: the showroom (ui/Showroom.js); buy a car, or swap to one you own (delivered to the station garage). */
   openDealer() {
-    if (!this.career || this.dealerOpen) return;
+    if (!this.career || this.dealerOpen || !this.alone()) return;
     const C = this.career;
     if (this.paused) this.togglePause(false);
     this.dealerOpen = true;
@@ -1311,6 +1314,8 @@ export class Game {
 
   /** A page over the game that isn't the pause menu: the truck waits on its brake behind it. */
   get pageOpen() { return !!(this.garageOpen || this.dealerOpen || this.eventsOpen || this.logOpen || this.helpOpen); }
+  /** One page at a time: what is open closes for the next one (two at once, N and U pressed together, and the one below could not be closed any more). False: it stays (the garage asks about parts not fitted). */
+  alone() { if (this.helpOpen) this.onHelp?.(); if (this.pageOpen) this.closePage?.(); return !this.pageOpen; }
   get helpOpen() { return !document.getElementById('help')?.classList.contains('hidden'); }
   /** Out of whatever page is on top (a gamepad's B). */
   back() { if (this.helpOpen) this.onHelp?.(); else if (this.closePage) this.closePage(); else if (this.mapOpen) this.toggleMap(); else if (this.paused) this.togglePause(false); }
@@ -1540,10 +1545,9 @@ export class Game {
       root.visible = false;
       this.scene.add(root);
       const seated = driverAssets(who) ? Promise.resolve() : this.seatMate(rv, who);
-      seated.then(() => this.readyTruck(root)).then(() => {
+      seated.then(() => this.readyTruck(root)).then(() => rv.model.lighten()).finally(() => {
         root.visible = true;
         if (was) { this.scene.remove(was.root); was.dispose(); }
-        return rv.model.lighten();
       });
       const key = `${spec.id}:${spec.buildCode}:${load}`;
       if (!this.sphereCache.has(key)) this.sphereCache.set(key, new Vehicle(spec).hullSpheres);
@@ -2002,7 +2006,7 @@ export class Game {
     if (MODEL_BODIES.has(style) && !truckAsset(style)) { loadTruckAsset(style); return null; }
     rv = { id: r.id, spec: r.spec, model: modelFor(r.spec, r.truckId, r.paint, { driver: 'nobody', plate: this.plateFor(`ride ${r.id}`, r.truckId) }), driver: 'nobody', ready: false };
     rv.model.root.visible = false; this.scene.add(rv.model.root); this.rideViews.set(r.id, rv);
-    this.readyTruck(rv.model.root).then(() => { rv.ready = true; return rv.model.lighten(); });
+    this.readyTruck(rv.model.root).then(() => rv.model.lighten()).finally(() => { rv.ready = true; });      // (its light shapes first: drawn without them it was a million triangles, its shadow half of those)
     return rv;
   }
 
@@ -2288,7 +2292,9 @@ export class Game {
     m.setSeatView(this.cam.mode === 'cab');
     if (this.seated !== (this.cam.mode === 'cab')) document.body.classList.toggle('seat', (this.seated = this.cam.mode === 'cab'));
     // (on low graphics, seen from outside, its shapes are the lighter ones it has for a way off: render/TruckModel.js detail)
-    m.detail((this.renderer.quality || this.quality()) === 'low' && this.cam.mode !== 'cab' ? 1 : 0);
+    TruckModel.least = (this.renderer.quality || this.quality()) === 'low' ? 1 : 0;
+    // (and with the drone away from it, as fine as it is seen from there)
+    if (this.scout?.on) m.detailAt(m.root.position.distanceTo(this.renderer.camera.position)); else m.detail(this.cam.mode !== 'cab' ? TruckModel.least : 0);
     if (m.gauges && this.cam.mode === 'cab') m.updateGauges(v.dt.rpm, Math.abs(v.speed) * 3.6, v.dt.gear < 0 ? 'R' : v.dt.gear === 0 ? 'N' : String(v.dt.gear));
     m.handWheel = this.input.enabled ? ctrl.wheelTurn ?? null : null;
     // (what the man at the wheel does with his feet and the lever: an automatic's stays in D)
@@ -2671,7 +2677,7 @@ export class Game {
     // window or the graphics' sharpness changed, which leaves the canvas blank until it is drawn again)
     const R = this.renderer, due = (this.pauseN = (this.pauseN || 0) + 1) % 4 === 1;
     // (the sun where the menu's slider puts it: its shadows go with it)
-    if (due) R.updateSun(this.model.root.position);
+    if (due) R.updateSun(this.scout.on ? R.camera.position : this.model.root.position);
     if (!this.noRender && (due || this.pausedAt !== R.sized)) { this.pausedAt = R.sized; R.render(); }
   }
 
@@ -2865,7 +2871,7 @@ export class Game {
     const q = this.quality();
     this.renderer.setQuality(q); previewLevel(q);
     this.effects.rich = { max: 1.4, ultra: 1.15, high: 1, medium: 0.7, low: 0.42 }[q] ?? 1;
-    this.vegetation.setDetailRange(q === 'max' ? 720 : q === 'ultra' ? 440 : q === 'high' ? 340 : q === 'medium' ? 240 : 150);
+    this.treeRange();
     this.terrain.split = q === 'max' ? 3.4 : q === 'ultra' ? 2.5 : q === 'high' ? 2.1 : q === 'medium' ? 1.8 : 1.5;
     this.terrain.setQuality(q);
     this.grass.setQuality(q); this.wildlife?.setQuality(q);

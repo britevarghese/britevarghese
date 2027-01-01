@@ -1281,6 +1281,7 @@ body.replay #hud, body.replay #touch, body.replay #vista, body.replay #perf, bod
 /* the scout drone's picture (src/core/Scout.js) */
 #scout { position: absolute; inset: 0; pointer-events: none; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, .8); z-index: 3; }
 #scout.hidden { display: none; }
+body.scouting .toast.trail { display: none; }
 body.scouting #dash, body.scouting #objective, body.scouting #hint-keys, body.scouting #winch, body.scouting #skill { opacity: 0; }
 #scout > canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; mix-blend-mode: screen; image-rendering: pixelated; }
 #scout > i { position: absolute; width: 44px; height: 44px; border: 0 solid rgba(255, 255, 255, .75); }

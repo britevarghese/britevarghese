@@ -26,7 +26,7 @@ export class Scout {
     const r = this.roof, q = g.vehicle.quat, yaw = Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y)); if (!D.launch(r.x, r.y, r.z, yaw)) return; if (g.vista?.on) g.vista.leave(); this.view = g.cam.mode; g.cam.mode = 'chase'; g.cam.lookFrom({ p: [r.x, r.y, r.z], yaw, sweep: 0, down: 0 }); g.cam.vista.fly = (c, dt) => this.film(c, dt); g.renderer.camera.userData.cut = true;
     this.build(); this.el.classList.remove('hidden'); document.body.classList.add('scouting'); this.told = 0;
   }
-  land() { const g = this.g; g.cam.lookFrom(null); g.cam.mode = this.view; g.renderer.camera.userData.cut = true; this.el.classList.add('hidden'); document.body.classList.remove('scouting'); g.audio.fly?.(0, 0); g.hud.hint('The drone is back in the car, and charging', 2.5); }
+  land() { const g = this.g; g.cam.lookFrom(null); g.cam.mode = this.view; g.renderer.camera.userData.cut = true; this.el.classList.add('hidden'); document.body.classList.remove('scouting'); g.audio.fly?.(0, 0); if (this.high) g.treeRange(this.high = false); g.hud.hint('The drone is back in the car, and charging', 2.5); }
   /** Down at once, wherever it is: the car has been taken somewhere else, or a page of the game's own comes over it. */
   drop() { if (!this.on) return; this.drone.state = 'off'; this.land(); }
 
@@ -59,7 +59,7 @@ export class Scout {
   }
 
   show(dt) {
-    const D = this.drone, el = this.el, S = D.signal; if ((this.wait = (this.wait || 0) - dt) > 0) return; this.wait = 0.09; const put = (e, t) => { if (e.textContent !== t) e.textContent = t; }, over = D.p.y - D.land.ground(D.p.x, D.p.z);
+    const D = this.drone, el = this.el, S = D.signal; if ((this.wait = (this.wait || 0) - dt) > 0) return; this.wait = 0.09; const put = (e, t) => { if (e.textContent !== t) e.textContent = t; }, over = D.p.y - D.land.ground(D.p.x, D.p.z), high = over > (this.high ? 9 : 14); if (high !== !!this.high) this.g.treeRange(this.high = high);
     put(this.n.h, `${over.toFixed(over < 10 ? 1 : 0)} m`); put(this.n.v, `${Math.round(Math.hypot(D.v.x, D.v.z) * 3.6)} km/h`); put(this.n.d, `${Math.round(D.away)} m`); const b = D.charge / BATTERY, B = el.querySelector('.sc-bat'); put(B.querySelector('em'), `${Math.round(b * 100)}%`); B.querySelector('u').style.width = `${(b * 100).toFixed(0)}%`; B.classList.toggle('low', D.charge < D.needs + 20); const G = el.querySelector('.sc-sig'); put(G.querySelector('em'), D.state === 'home' ? 'Coming home' : S > 0.75 ? 'Signal good' : S > 0.4 ? 'Signal weak' : 'At the end of its reach'); G.classList.toggle('low', S < 0.75);
     // (a weak picture: snow in it)
     const a = Math.max(0, 0.75 - S); this.noise.style.opacity = a > 0.01 ? Math.min(0.62, a * 0.95).toFixed(2) : '0'; if (a > 0.01) { const p = this.dots.data; for (let i = 0; i < p.length; i += 4) { const q = Math.random() * 255; p[i] = p[i + 1] = p[i + 2] = q; p[i + 3] = Math.random() < 0.25 + a ? 230 : 40; } this.nx.putImageData(this.dots, 0, 0); }

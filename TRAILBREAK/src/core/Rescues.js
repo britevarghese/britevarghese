@@ -80,7 +80,7 @@ export class Rescues {
   view() {
     const C = this.call, g = this.g; if (C.rv) return C.rv.ready ? C.rv : null; const spec = truckSpec(C.truck); if (MODEL_BODIES.has(spec.style) && !truckAsset(spec.style)) { loadTruckAsset(spec.style); return null; }
     const rv = (C.rv = { id: SOS, name: C.who.called, truckId: C.truck, spec, model: this.make(spec, C.truck, C.paint, { driver: 'nobody', plate: g.plateFor(C.who.called, C.truck) }), driver: 'nobody', ready: false, color: '#ff7a4a', help: true, spheres: C.B.v.hullSpheres, state: { vel: [0, 0, 0] } }); rv.model.root.visible = false; g.scene.add(rv.model.root); rv.model.setDirt(C.kind === 'bog' ? 0.75 : 0.25);
-    g.readyTruck(rv.model.root).then(() => { if (this.call !== C) return; rv.ready = true; rv.model.root.visible = true; g.seatRider(rv, C.who.look); return rv.model.lighten(); }).catch((e) => console.warn('rescue', e)); return null;
+    g.readyTruck(rv.model.root).then(() => rv.model.lighten()).then(() => { if (this.call !== C) return; rv.ready = true; rv.model.root.visible = true; g.seatRider(rv, C.who.look); }).catch((e) => console.warn('rescue', e)); return null;
   }
 
   /** Where they are, for the compass and the maps: like a friend who asked for a tow. */

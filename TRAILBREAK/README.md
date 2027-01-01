@@ -1053,7 +1053,8 @@ its emergency float mode takes over (the HUD shows AFLOAT): each wheel's own mot
 astern up to about 3 km/h, A / D one side's wheels against the other's to turn it on the spot (half a turn in about
 35 s). The paddles' push grows with the square of the tread's speed through the water (`floatStep` in
 physics/Vehicle.js). As soon as its wheels bear on the bottom again (a seventh of its weight on them) the drivetrain has
-them back and it climbs out on all four motors. Its body is the game's own (render/TruckBodies.js): the free 3D models
+them back and it climbs out on all four motors. Its body is the game's own (render/U8Body.js: one skin laid
+round an outline of the car, over its arches, with its crease, its light columns and the box on its tail): the free 3D models
 of the U8 are licensed for non-commercial use only, or are re-uploads of one under a different licence. The
 **Thar Roxx** is the Thar stretched to five doors: 40 cm more wheelbase, the mHawk diesel turned up to 175 PS behind a
 six-speed automatic, an electronic rear locker; steadier and roomier than the three-door, and heavier.
