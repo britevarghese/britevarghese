@@ -34,7 +34,7 @@ bank R 2502 2532 1.1 | bush R 2502 2534 1.8 0.9 | hoard R 2540 3 2.4 frame | hoa
 blocks L 2588 | one L 2591 broad 7 1.1 | wall L 2598 2626 0.9 moss | row L 2598 2628 broad 8 3.6 1.2 | rail2 L 2629 2632 | hoard L 2644 9 0.9 red | shed L 2646 10 tin | one L 2665 rain 3.3 2.7
 wall R 2642 2662 1.0 moss | wall R 2642 2660 1.0 moss 3.2 | row R 2636 2664 teak 7 8 1.3 | frame R 2667 | bank R 2681 2690 1.0 | hoard R 2693 2.4 1.4 yellow
 shed R 2702 9 blue | one R 2708 gold 2 1 | red R 2726 2734 7 | one L 2747 almond 2.4 1.1 | kiosk L 2741 blue | tyres L 2750 | red L 2700 2815 2.4 | red R 2760 2850 2.2
-shed R 2768 7 tin | hoard R 2796 3.6 2.2 yellow | tower R 2814 30 | flex R 2821 2844 | shed R 2850 6 tin | one R 2861 rain 4.6 2.3 | shed R 2867 5 blue | kiosk L 2846 wood | red L 2815 2850 3
+shed R 2768 7 tin | hoard R 2796 3.6 2.2 yellow | tower R 2814 30 | flex R 2821 2844 | shed R 2850 6 tin | one R 2861 rain 4.6 2.3 | shed R 2867 5 blue | red L 2815 2850 3
 wall R 2912 2946 2.1 yellow | row R 2912 2948 areca 6 4.2 1 | row R 2914 2948 palm 9 7 1 | kiosk L 2970 blue | kiosk L 2977 blue | one L 2956 broad 5 1.6 | row R 2952 2970 broad 6 4 1.4 | shed R 2974 5 tin
 wall L 2984 3002 1.2 moss | row L 2984 3024 broad 8 4.2 1.7 | row R 2986 3026 rain 13 3.1 2.5 | shed R 3006 8 tin | wall R 3014 3032 0.8 moss 2.6
 open R 3052 6 | open L 3261 4 | open L 3330 5 | open R 3404 5 | open R 3530 5 | open L 3628 4 | open L 3744 8 | open R 3715 5
@@ -82,15 +82,15 @@ wall L 6102 6122 1.4 moss | row L 6103 6122 banana 4 3.2 1.1 | wall R 6107 6124 
 red L 6140 6180 7 | hoard L 6170 3.4 2.4 yellow | wall R 6172 6190 1.3 moss | wall L 6206 6238 2.1 cream2 | poster L 6212 | open R 6224 9 | hoard R 6232 3 2.2 red | hoard R 6240 3 2.2 blue | red R 6186 6234 4
 open L 6250 9 | open R 6250 7 | open L 6365 9 | open L 6446 6 | open R 6488 3 | poles R 6246 1 | kiosk L 6257 wood | red L 6254 6262 3 | hoard R 6306 3.2 2 yellow | hoard R 6312 2.6 2 red | poles L 6318 2
 kiosk R 6326 blue | cart R 6382 #d8342f | cart R 6388 #1e66b8 | cart R 6393 #e7b32a | one R 6398 palm 3.2 1 | red L 6448 6506 6 | hoard R 6444 2.4 2.6 yellow
-name L 2922 3.4 2.9 3.2 0.7 side supplyco | name R 569 3.2 1.9 3.2 0.9 side pwd | name L 2829 2.6 2.2 2.2 0.6 side autos | name L 2508 1.6 1.7 1.7 0.55 ahead manathana | name L 5985 1.6 1.7 1.7 0.55 ahead kanichar
-name L 2690 3 2.5 3.3 1.5 ahead mdr | name R 3012 3 1.5 2.6 0.7 side kulam
+name L 2901 1.5 2.3 2.2 0.62 ahead supplyco | name R 569 3.2 1.9 3.2 0.9 side pwd | name L 2845 1.9 2.3 2.2 0.6 ahead autos | name L 2508 1.6 1.7 1.7 0.55 ahead manathana | name L 5985 1.6 1.7 1.7 0.55 ahead kanichar
+name L 2693 2 2.4 2.9 1.3 ahead mdr | name R 3020 1.3 1.5 2.6 0.7 side kulam
 one L 6519 broad 5 2.1 | kiosk L 6513 wood | red L 6506 6536 7 | hoard R 6532 1.4 3 pale
 `;
 export const ROAD = TEXT.trim().split(/[\n|]+/).map((l) => l.trim()).filter(Boolean).map((l) => { const [k, side, a, ...r] = l.split(/\s+/); return { k, side, a: +a, r: r.map((v) => (Number.isNaN(+v) ? v : +v)) }; });
 // without lines at its edges; with an unbroken one down the middle; without a kerb or a footpath, and no more houses than the map has (from, to)
 export const BARE = [[20, 1400], [2500, 2650], [3530, 3900], [4240, 4600], [5930, 6100]], SOLID = [[185, 260], [820, 960], [1040, 1342], [2660, 2860], [2876, 3525], [3905, 4235], [5290, 5925]], COUNTRY = [[10, 1400], [2500, 6262], [6505, 6540]], EMPTY = [[10, 1400], [2500, 6540]];
 // the map's houses along it: x, z, floors. The others near it are homes of two floors at the most
-export const HOMES = [[58766, 212216, 2, 0, 0xf2f0ea], [58740, 212235, 1, 1], [58715, 212249, 2, 0, 0xf0e2a8], [58694, 212270, 2, 0, 0xe6e7e8], [58673, 212311, 2, 0, 0xf2f2ee], [58677, 212360, 1, 1, 0xd8a850], [58624, 212434, 2, 0, 0xefe4c4], [58517, 212495, 1], [58905, 212210, 1, 1], [58920, 212206, 1, 1],
+export const HOMES = [[58766, 212216, 2, 0, 0xf2f0ea], [58740, 212235, 1, 1], [58715, 212249, 2, 0, 0xf0e2a8], [58694, 212270, 2, 0, 0xe6e7e8], [58673, 212311, 2, 0, 0xf2f2ee], [58677, 212360, 1, 1, 0xd8a850], [58624, 212434, 2, 0, 0xefe4c4], [58517, 212495, 1, 0, 0xefe3c0], [58905, 212210, 1, 1], [58920, 212206, 1, 1],
   [56979, 213195, 1], [56885, 213254, 1], [56587, 213400, 1, 1, 0xe3a9a6], [56369, 213524, 1], [55719, 213488, 2, 1, 0xf2f2ee], [55872, 213569, 2], [55562, 213403, 1, 1, 0xc98a80], [55529, 213333, 1, 1, 0x9a5a42], [55518, 213319, 1, 1, 0xa0624a], [55510, 213303, 1, 1, 0x9a5a42], [55108, 213029, 1, 1, 0x6a4632], [55031, 213037, 1], [55025, 213000, 2, 0, 0x5fb8b0], [54862, 212916, 1, 1], [54849, 212906, 1, 1], [54785, 212925, 2, 0, 0xf4f4f0], [54762, 212908, 2, 0, 0xf4f4f0], [54743, 212896, 2, 0, 0xf4f4f0],
   [54715, 212874, 1, 1, 0xf2f0ea], [54670, 212844, 2, 0, 0xf2f2ee], [54655, 212839, 1, 0], [53997, 212703, 2, 0, 0xf4f4f0], [53909, 212656, 1, 1]];
 // its shop houses: the middle (x z), floors, roof (t tiles, i tin over the terrace, - flat), what hangs over the footpath (i tin, t tiles, g green cloth, - nothing), colour, what stands outside (places/Bazaar.js)
@@ -165,5 +165,5 @@ export const MOSQUES = [[53639, 212764]];
 // where every house right at the road is a shop, whatever the map calls it; the zebra crossings
 export const FRONTS = [[2695, 2900], [6255, 6540]], ZEBRAS = [2834, 3768];
 // what waits or is parked beside it: at, side, how far off the road's edge, a (auto) or c (car)
-export const PARKED = [[2704, 'R', 1.6, 'a'], [2709, 'R', 1.6, 'a'], [2823, 'L', 1.3, 'a'], [2826.5, 'L', 1.3, 'a'], [2830, 'L', 1.3, 'a'], [2833.5, 'L', 1.3, 'a'], [2837, 'L', 1.3, 'a'], [2901, 'R', 1.5, 'c'], [2923, 'R', 1.2, 'c'], [2931, 'R', 1.2, 'a'], [3172, 'L', 1.8, 'c'], [3198, 'R', 2.2, 'c'], [3203, 'R', 5.2, 'c'], [3208, 'R', 2.4, 'c'], [3229, 'R', 2.2, 'c'], [3235, 'R', 2.4, 'c'], [3270, 'L', 1.4, 'c'],
+export const PARKED = [[2704, 'R', 1.6, 'a'], [2709, 'R', 1.6, 'a'], [2833.5, 'L', 1.3, 'a'], [2837, 'L', 1.3, 'a'], [2840.5, 'L', 1.3, 'a'], [2844, 'L', 1.3, 'a'], [2847.5, 'L', 1.3, 'a'], [2901, 'R', 1.5, 'c'], [2923, 'R', 1.2, 'c'], [2931, 'R', 1.2, 'a'], [3172, 'L', 1.8, 'c'], [3198, 'R', 2.2, 'c'], [3203, 'R', 5.2, 'c'], [3208, 'R', 2.4, 'c'], [3229, 'R', 2.2, 'c'], [3235, 'R', 2.4, 'c'], [3270, 'L', 1.4, 'c'],
   [3760, 'R', 1.5, 'a'], [6139, 'R', 1.5, 'c'], [6164, 'L', 3, 'c'], [6270, 'R', 1.6, 'a'], [6323, 'L', 1.8, 'c'], [6378, 'L', 1.6, 'a'], [6381.5, 'L', 1.6, 'a'], [6385, 'L', 1.6, 'a'], [6456, 'L', 3, 'c'], [6524, 'L', 3, 'c']];

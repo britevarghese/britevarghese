@@ -1455,7 +1455,9 @@ export class TrafficManager {
     // those crossing on their feet, and drove over the man they'd seen fall, and through the firemen)
     for (let _f = 0, F = this.folk || EMPTY; _f < F.length; _f++) { const q = F[_f], dx = q.x - c.x, dz = q.z - c.z, ahead = dx * fx + dz * fz; if (dx > 34 || dx < -34 || dz > 34 || dz < -34 || q.rideOf === c) continue; const k = Math.abs(Math.sin(q.yaw) * fx + Math.cos(q.yaw) * fz), half = (q.w * k + q.l * Math.sqrt(Math.max(0, 1 - k * k))) / 2, R = this._reach(c, q.x, q.z); if (!R || R.lat - half - c.spec.w / 2 > 0.4) continue;
       let g = R.at - c.spec.l / 2 - (q.l * k + q.w * Math.sqrt(Math.max(0, 1 - k * k))) / 2 - 1.7; const round = q.t > 2.2 && this._goRound(c, path, q.x, q.z, q.yaw, q.w, q.l, ahead, Math.max(0.2, g)); if (!round && g < 0.7) c.mindT = 0.25; if (round === 'by') { c.squeezeT = Math.max(c.squeezeT || 0, 0.4); continue; } if (round === 'out') { g += 1.1; c.squeezeT = Math.max(c.squeezeT || 0, 0.4); }
-      g = Math.max(0.1, g); if (g < gap) { gap = g; leadV = 0; c.why = 'person'; c.whyCar = null; } }
+      // (one who's only looking on, in its way for a while: a word, and they step aside and stay there. Nobody asked them: an auto waited ten minutes for somebody at a crash, and ten others behind it)
+      { const k = q.p?.stand?.kind; if (c.sT > 5 && g < 3 && ahead > 0 && (k === 'watch' || k === 'waits') && !q.p.stand.sit) this._aside(c, q, dz * fx - dx * fz); }
+      g = Math.max(0.1, g); if (g < gap) { gap = g; leadV = 0; c.why = 'person'; c.whyCar = null; c.whyWho = q; } }
     c.honk -= dt;
     // --- buses call at the stops on their lane; autos pull over now and then in town ---
     // --- a level crossing with its gates down ---
@@ -1496,7 +1498,7 @@ export class TrafficManager {
     if (c.backT > 0 && this._bodyBehind(c, 1.1)) c.backT = 0;
     // --- whoever walks or stands at the road's edge, when it's going over there: for a siren, to the kerb, back in from it (over at the edge, out of the lane, nobody had looked who was walking there) ---
     { const sh = (c.latT || 0) - (c.lat || 0), wide = (sh > 0.45 || sh < -0.45 || c.lat > 0.6 || c.lat < -0.6) && !(c.sT > 9); if (wide || c.v < 4) for (let k = 0, E = this.verge || EMPTY; k < E.length; k++) { const q = E[k], dx = q.x - c.x, dz = q.z - c.z; if (dx > 22 || dx < -22 || dz > 22 || dz < -22 || q.rideOf === c) continue; const a = dx * fx + dz * fz, r = dz * fx - dx * fz, hl = c.spec.l / 2, hw = c.spec.w / 2 + 0.3; /* (right before its nose: always, however long it has stood - an auto that had waited ten seconds pulled away into whoever was walking a step in front of it) */ const nose = c.v < 4 && a > hl - 0.2 && a < hl + 1.3 + c.v * 0.9 && r < hw - 0.15 && r > 0.15 - hw; if (!nose && (!wide || a < -hl || a > hl + 2.5 + c.v * 1.8 || r < Math.min(0, sh) - hw || r > Math.max(0, sh) + hw)) continue;
-      if (a < hl - 0.2) { c.latT = c.lat; continue; }   /* (beside it: no further over) */ const g = Math.max(0.1, a - hl - (nose && c.sT > 9 ? 0.45 : 1)); if (g < gap) { gap = g; leadV = 0; c.why = 'person'; c.whyCar = null; if (nose && c.sT > 4) this._aside(c, q, r); } } }
+      if (a < hl - 0.2) { c.latT = c.lat; continue; }   /* (beside it: no further over) */ const g = Math.max(0.1, a - hl - (nose && c.sT > 9 ? 0.45 : 1)); if (g < gap) { gap = g; leadV = 0; c.why = 'person'; c.whyCar = null; c.whyWho = q; if (nose && c.sT > 4) this._aside(c, q, r); } } }
     // --- people crossing in front ---
     for (let _i9 = 0, _a9 = this.crossing || EMPTY; _i9 < _a9.length; _i9++) { const q = _a9[_i9];
       const dx = q.x - c.x, dz = q.z - c.z;
@@ -1505,7 +1507,7 @@ export class TrafficManager {
       // (on the way it's going, round the corner too, not only straight before its nose: turning at a junction nobody saw whoever was crossing the street they turned into)
       const R = this._reach(c, q.x, q.z); if (!R || R.lat > c.spec.w / 2 + 1.5) continue;
       const g2 = R.at - c.spec.l / 2 - 2.2;
-      if (g2 < 0.5 && R.lat < c.spec.w / 2 + 0.7) c.mindT = 0.25; if (g2 < gap) { gap = g2; leadV = 0; c.why = 'person'; c.whyCar = null; }
+      if (g2 < 0.5 && R.lat < c.spec.w / 2 + 0.7) c.mindT = 0.25; if (g2 < gap) { gap = g2; leadV = 0; c.why = 'person'; c.whyCar = null; c.whyWho = q; }
       if (g2 < 10 && c.honk <= 0 && this.R() < 0.3) { c.honk = 8; bus.emit('traffic:honk', { x: c.x, z: c.z, type: c.type }); }
     }
     // --- a junction with no signal: in only when no one's on a turn that crosses ours (or comes into the same street).
