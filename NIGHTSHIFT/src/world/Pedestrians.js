@@ -342,7 +342,7 @@ export class Pedestrians {
     try { this._spawn({ x, z }, who); } finally { if (own) this.layout.pedSegment = ps; else delete this.layout.pedSegment; }
   }
   throwRider({ x, y, z, vx, vz, yaw, who = null, bike = null }) {
-    const n0 = this.peds.length; who ||= this.humans?.someone?.({}) || null;   // (nobody seen on it yet, too far off: somebody all the same)
+    const n0 = this.peds.length; who = this._spare(who) || this.humans?.someone?.({}) || null;   // (nobody seen on it yet, too far off: somebody all the same)
     for (let k = 0; k < 12 && this.peds.length === n0; k++) this._spawn({ x: x + 60, z }, who);
     this._here(x, z, yaw, who, n0);
     if (this.peds.length === n0) return;
@@ -363,7 +363,7 @@ export class Pedestrians {
   }
   // a driver thrown out of their car: sprints away from the player for a few seconds, then leaves
   spawnFleeing(x, z, fromX, fromZ, who = null) {
-    const n0 = this.peds.length; who ||= this.humans?.someone?.({}) || null;
+    const n0 = this.peds.length; who = this._spare(who) || this.humans?.someone?.({}) || null;
     for (let k = 0; k < 12 && this.peds.length === n0; k++) this._spawn({ x: x + 60, z }, who);
     this._here(x, z, 0, who, n0);
     if (this.peds.length === n0) return;
@@ -464,6 +464,7 @@ export class Pedestrians {
     const E = camera.matrixWorld.elements, fl = hyp(E[8], E[10]) || 1; this._fx = -E[8] / fl; this._fz = -E[10] / fl; this._cx = E[12]; this._cz = E[14];
     if (this._lx === undefined || hyp(focus.x - this._lx, focus.z - this._lz) > 60) this._freshT = 6; else if (this._freshT > 0) this._freshT -= dt;
     this._lx = focus.x; this._lz = focus.z; this.near.at(focus.x, focus.z);
+    if (this._fr % 40 === 0) this._reserve();
     const want = this.max * (1 - this.rain * 0.5) * (this.timeK ?? 1);
     // (people going by, however many stand about at the stalls)
     let nWalk = 0; for (const p of this.peds) if (p.seg) nWalk++;
@@ -754,6 +755,10 @@ export class Pedestrians {
       if (!h.group.parent) this.scene.add(h.group);
     }
   }
+  // A man and a woman always ready, painted beforehand, for whoever is needed this very moment: thrown off a bike, pulled out of a car. (Painted in the picture of the crash itself, it stood still for 75 to 195 ms.)
+  // Whoever has been painted already, or has a life of their own in the town, is themselves
+  _reserve() { const H = this.humans; if (!H?.ready || !H.asked) return; const S = (this._sp ||= { m: null, f: null }); for (const k of ['m', 'f']) { if (!S[k]) { S[k] = H.someone({ sex: k }); H.asked(S[k]); return; } } }
+  _spare(who) { const S = this._sp; if (!S || who?.made || who?.mine || who?.cast) return who; const q = who ? S[who.sex] : S.m?.made ? S.m : S.f; if (!q?.made) return who; S[q.sex] = null; if (who) this.humans.census.gone(who); return q; }
   // somebody who is suddenly there, right before you - thrown off a bike, pulled out of a car - has their body at once. (Till their face
   // was painted, some seconds on a slow laptop, all there was of them was the simple figure's trunk and head, hanging in the air)
   _bodyNow(p) {

@@ -75,6 +75,13 @@ export class Incidents {
     return inc;
   }
 
+  // is nothing there, and nothing on its way there that couldn't stop any more?
+  _clearOf(x, z) {
+    const T = this.game.traffic, at = (X, Z, yaw, v, l) => { const s = Math.sin(yaw), c = Math.cos(yaw), dx = x - X, dz = z - Z, a = dx * s + dz * c; return Math.abs(dx * c - dz * s) < 1.9 && a > -l / 2 - 0.8 && a < l / 2 + 0.8 + Math.max(0, v) * 1.9; };
+    for (const c of T?.cars || []) if (at(c.x, c.z, c.yaw, c.state === 'drive' ? c.v : 0, c.spec?.l || 4.5)) return false; for (const o of T?.dyn || []) { const s = o.physics?.s; if (s && at(s.x, s.z, s.yaw, s.vx * Math.sin(s.yaw) + s.vz * Math.cos(s.yaw), o.physics.p?.length || 4.5)) return false; }
+    return true;
+  }
+
   // onlookers: people nearby walk over and stand round looking; a few more turn up
   _gather(inc) {
     const P = this.game.peds;
@@ -90,7 +97,7 @@ export class Incidents {
     // (round it off the carriageway, at the road's side: put round it anywhere, those along the road's line stood in
     // the lane the traffic was being waved past in)
     // (and where the ground's built: on a tile not built yet, no road is known)
-    const W = this.game.world, onRd = W.offCarriageway ? (x, z, m) => !W.offCarriageway(x, z, m) : W.onCarriageway?.bind(W);
+    const W = this.game.world, gr = this.game.traffic?.graph, onRd = W.offCarriageway ? (x, z, m) => !W.offCarriageway(x, z, m) || !!gr?.turnNear?.(x, z, 1.5 + m * 0.5) : W.onCarriageway?.bind(W);
     near.forEach((p, i) => {
       let a = (i / Math.max(1, near.length)) * Math.PI * 2 + Math.random() * 0.6, r = 6 + Math.random() * 3;
       for (let k = 0; k < 12 && onRd?.(inc.x + Math.cos(a) * r, inc.z + Math.sin(a) * r, 0.4); k++) { a += 0.55; r = 5 + (k % 3) * 2; }
@@ -103,8 +110,8 @@ export class Incidents {
   }
 
   _out(inc, c) {
-    const g = this.game, P = g.peds, D = g.trafficDrivers; if (!D || !P?.spawnOut || !this.game.humans?.ready) return; if (!D.who.get(c)) D.driverOf(c);   /* (nobody had seen them yet: somebody all the same) */ const who = D.leave(c, true), W = g.world, sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), s = W.kerala ? -1 : 1, w = (c.spec?.w || 1.8) / 2 + 0.45, x = c.x + cs * s * w, z = c.z - sn * s * w;
-    let to = null; for (let k = 0; k < 16 && !to; k++) { const a = c.yaw + s * Math.PI / 2 + (k % 2 ? -1 : 1) * k * 0.2, r = 3 + (k >> 2), q = { x: c.x + Math.sin(a) * r, z: c.z + Math.cos(a) * r }; if (P.manners?._room?.(q.x, q.z)) to = q; } const p = P.spawnOut(x, z, who, to || { x, z }, c); if (p) (inc.watchers ||= []).push(p); else D.back(c, who);   /* (no room for one more on foot just now: at the wheel till there is) */
+    const g = this.game, P = g.peds, D = g.trafficDrivers; if (!D || !P?.spawnOut || !this.game.humans?.ready) return; if (!D.who.get(c)) D.driverOf(c);   /* (nobody had seen them yet: somebody all the same) */ if (!this.game.humans.asked(D.who.get(c)) && (c.askN = (c.askN || 0) + 1) < 5) return; const who = D.leave(c, true), W = g.world, sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), s = W.kerala ? -1 : 1, w = (c.spec?.w || 1.8) / 2 + 0.45, x = c.x + cs * s * w, z = c.z - sn * s * w;
+    let to = null; for (let k = 0; k < 16 && !to; k++) { const a = c.yaw + s * Math.PI / 2 + (k % 2 ? -1 : 1) * k * 0.2, r = 3 + (k >> 2), q = { x: c.x + Math.sin(a) * r, z: c.z + Math.cos(a) * r }; if (P.manners?._room?.(q.x, q.z) && !g.traffic.graph?.turnNear?.(q.x, q.z, 1.6)) to = q; } const p = P.spawnOut(x, z, who, to || { x, z }, c); if (p) (inc.watchers ||= []).push(p); else D.back(c, who);   /* (no room for one more on foot just now: at the wheel till there is) */
   }
 
   _update(inc, dt) {
@@ -116,15 +123,17 @@ export class Incidents {
     if (!inc.called && inc.t > inc.callAt) { inc.called = true; this._dispatch(inc); bus.emit('incident:reported', { x: inc.x, z: inc.z }); }
     if (inc.todo?.length) this._send(inc);
     // its driver sits there a while, then gets out and stands at the side of the road
+    if (!inc.askedD && inc.t > 2 && g.trafficDrivers && g.humans?.ready) { inc.askedD = true; g.humans.want('officer', { sex: 'm', outfit: KHAKI }); for (const i of [0, 1]) g.humans.want(`fireman${i}`, { sex: 'm', outfit: FIREMEN }); for (const c of inc.cars) if (c.manned && c.state === 'wreck' && !c.spec?.bus) { if (!g.trafficDrivers.who.get(c)) g.trafficDrivers.driverOf(c); g.humans.asked(g.trafficDrivers.who.get(c)); } }
     if (inc.t > (inc.outT || 6)) { inc.outT = inc.t + 1.5; for (const c of inc.cars) if (c.manned && c.state === 'wreck' && !c.spec?.bus) this._out(inc, c); }
     for (const r of inc.responders) this._drive(r, inc, dt);
     // the police on scene: an officer out in the road waving the traffic past the wrecks
     const pol = inc.responders.find((r) => r.kind === 'police' && r.arrived);
     if (pol && !inc.officer && !inc.packing && g.humans?.ready) {
       const c = inc.cars[0], fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
-      const h = g.humans.createMan(7, { shadow: false, outfit: KHAKI });
+      // (where nothing's coming: he was put down in the lane there and then, and a bus that couldn't stop any more went over him)
+      const at = [12, 10.5, 14, 9].map((d) => [inc.x - fx * d, inc.z - fz * d]).find(([x, z]) => this._clearOf(x, z)), h = at && g.humans.manAhead('officer', { shadow: false, outfit: KHAKI });
       if (h) {
-        const x = inc.x - fx * 12, z = inc.z - fz * 12;
+        const [x, z] = at;
         h.group.position.set(x, g.world.layout.groundHeight(x, z), z); h.group.rotation.y = c.yaw + Math.PI;
         g.scene.add(h.group); h.play('talk', { hold: true, fade: 0 });
         inc.officer = h;
@@ -133,11 +142,11 @@ export class Incidents {
     if (inc.officer && !inc.packing) { inc.officer.animate(0, dt); if (!inc.officer.busy) inc.officer.play('talk', { hold: true, fade: 0.2 }); }
     // the fire crew: two of them in their helmets by the smoking car, one with the branch, until it's out
     const eng = inc.responders.find((r) => r.kind === 'fire' && r.arrived);
-    if (eng && !inc.crew && !inc.packing && g.humans?.ready && g.humans.prepared(FIREMAN)) {
+    if (eng && !inc.crew && !inc.packing && g.humans?.ready && g.humans.prepared(FIREMAN) && [0, 1].every((i) => ((inc.firemen ||= [])[i] ||= g.humans.manAhead(`fireman${i}`, { shadow: false, outfit: FIREMEN })))) {
       inc.crew = []; const c = inc.cars[0], fx = Math.sin(c.yaw), fz = Math.cos(c.yaw), nx = c.x + fx * c.spec.l * 0.35, nz = c.z + fz * c.spec.l * 0.35, s = eng.v.state, a0 = Math.atan2(s.x - nx, s.z - nz);
       for (const [i, a, r] of [[0, a0 + 0.35, 4.4], [1, a0 - 0.5, 5.4]]) {
-        const h = g.humans.createMan(9 + i * 4, { shadow: false, outfit: FIREMEN }); if (!h) continue;
-        const x = nx + Math.sin(a) * r, z = nz + Math.cos(a) * r; h.group.position.set(x, g.world.layout.groundHeight(x, z, s.y + 1), z); h.group.rotation.y = Math.atan2(nx - x, nz - z);
+        const h = inc.firemen[i]; if (!h) continue;
+        const [x, z] = [[a, r], [a, r - 0.8], [a + 0.5, r], [a - 0.5, r], [a + 1, r], [a - 1, r]].map(([b, q]) => [nx + Math.sin(b) * q, nz + Math.cos(b) * q]).find(([x, z]) => this._clearOf(x, z)) || [nx + Math.sin(a) * r, nz + Math.cos(a) * r]; h.group.position.set(x, g.world.layout.groundHeight(x, z, s.y + 1), z); h.group.rotation.y = Math.atan2(nx - x, nz - z);
         g.scene.add(h.group); wearHat(h, fireHelmet(i === 1)); h.play(i ? 'talk' : 'aim', { hold: true, fade: 0 }); h.job = i; h.at = { nx, nz, y: c.y + 0.9 }; inc.crew.push(h);
       }
     }

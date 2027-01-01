@@ -221,9 +221,9 @@ export class KeralaPolice {
     const g = this.game, C = (this._cops ||= []);
     if (!this._spareJeep && g.lib.has('bolero')) { this._spareJeep = this._newJeep(); return false; }
     if (C.length >= 2) return true;
-    const h = g.humans.createMan(C.length ? 5 : 16, { shadow: false, outfit: KHAKI });
+    if (!g.humans?.ready) return true; const h = g.humans.manAhead('cop', { shadow: false, outfit: KHAKI });
     if (h) C.push(h);
-    return !h;
+    return false;
   }
   _makeCheck(lane) {
     const g = this.game, W = g.world, tmp = { x: 0, z: 0, dx: 0, dz: 1 };

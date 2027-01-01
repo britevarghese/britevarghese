@@ -264,10 +264,14 @@ Object.assign(Wardrobe.prototype, {
   hung(rigId, piece, name, f) {
     return piece && cached(this, `${piece.key}|${name}`, () => {
       const rig = this.rig(rigId), G = piece.geo.attributes, p = G.position, U = G.uv, n = p.count, si = new Uint8Array(n * 4), sw = new Float32Array(n * 4), g = new THREE.BufferGeometry();
+      // (each corner's bones and how much each has of it, added up in two short lists: a Map and three arrays a corner were 30 ms a skirt)
+      const B = new Int32Array(24), V = new Float64Array(24), at = (this._at ||= new Map()); let A = at.get(rigId); if (!A) at.set(rigId, (A = new Map(rig.names.map((b, q) => [b, q])))); const WA = G.skinWeight, IA = G.skinIndex;
       for (let i = 0; i < n; i++) {
-        const M = new Map(), w = f(p.getX(i), p.getY(i), p.getZ(i), U.getX(i), U.getY(i)), k = w ? w.k ?? 1 : 0; if (k < 1) for (let q = 0; q < 4; q++) { const v = G.skinWeight.getComponent(i, q) * (1 - k); if (v > 0) { const b = G.skinIndex.getComponent(i, q); M.set(b, (M.get(b) || 0) + v); } }
-        if (w) for (const [b, v] of w) { const q = rig.names.indexOf(b); if (q >= 0 && v > 0) M.set(q, (M.get(q) || 0) + v * k); }
-        const L = [...M].sort((a, b) => b[1] - a[1]).slice(0, 4), t = L.reduce((a, q) => a + q[1], 0) || 1; L.forEach(([b, v], q) => { si[i * 4 + q] = b; sw[i * 4 + q] = v / t; });
+        let m = 0; const add = (b, v) => { for (let q = 0; q < m; q++) if (B[q] === b) { V[q] += v; return; } B[m] = b; V[m++] = v; };
+        const w = f(p.getX(i), p.getY(i), p.getZ(i), U.getX(i), U.getY(i)), k = w ? w.k ?? 1 : 0; if (k < 1) for (let q = 0; q < 4; q++) { const v = WA.getComponent(i, q) * (1 - k); if (v > 0) add(IA.getComponent(i, q), v); }
+        if (w) for (let e = 0; e < w.length; e++) { const q = A.get(w[e][0]), v = w[e][1]; if (q !== undefined && v > 0) add(q, v * k); }
+        for (let a = 1; a < m; a++) { const b = B[a], v = V[a]; let q = a - 1; while (q >= 0 && V[q] < v) { B[q + 1] = B[q]; V[q + 1] = V[q]; q--; } B[q + 1] = b; V[q + 1] = v; }
+        const l = Math.min(4, m); let t = 0; for (let q = 0; q < l; q++) t += V[q]; t ||= 1; for (let q = 0; q < l; q++) { si[i * 4 + q] = B[q]; sw[i * 4 + q] = V[q] / t; }
       }
       for (const k in G) if (!/^skin/.test(k)) g.setAttribute(k, G[k]); g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); g.setIndex(piece.geo.index); return { key: `${piece.key}|${name}`, geo: g };
     });

@@ -156,6 +156,12 @@ export class LaneGraph {
     }
   }
 
+  // does a way round a corner pass within m metres of here? (It cuts across the corner, off the tarmac too: somebody standing there was ridden through)
+  turnNear(x, z, m = 1.5) {
+    for (const c of this.connectors) { const P = c.pts, a = P[0]; if (Math.abs(a[0] - x) > 50 || Math.abs(a[1] - z) > 50) continue; for (let i = 1; i < P.length; i++) { const p = P[i - 1], q = P[i], dx = q[0] - p[0], dz = q[1] - p[1], t = Math.max(0, Math.min(1, ((x - p[0]) * dx + (z - p[1]) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(p[0] + dx * t - x, p[1] + dz * t - z) < m) return true; } }
+    return false;
+  }
+
   // random lane near a position (for spawning)
   lanesNear(x, z, rMin, rMax) {
     const out = [];

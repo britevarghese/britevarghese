@@ -249,15 +249,19 @@ export class TrafficRenderer {
       const variants = [], pillions = [];
       // Four or five bodies a type (faces, builds and cuts of clothes; on a scooty most of them women), all in white: the skin, the shirt, the trousers and the helmet of whoever rides each bike are coloured as it's
       // drawn (see riderOf). And who sits behind: a hand's breadth off the rider's back, feet on their own pegs, hands at the rider's sides
-      const FRONT = RIDERS[type] || RIDERS.other, BEHIND = PILLIONS[type] || [];
-      for (let v = 0; v < FRONT.length + BEHIND.length; v++) {
+      const FRONT = RIDERS[type] || RIDERS.other, BEHIND = PILLIONS[type] || []; (this._rw ||= new Set()).add(type);
+      const people = Array.from({ length: FRONT.length + BEHIND.length }, (_, v) => {
         const behind = v >= FRONT.length, [sex, folk, age] = behind ? BEHIND[v - FRONT.length] : FRONT[v], lady = sex === 'f';
         // (the off-road game's people where they're about: Folk.js; on a scooter one of the women in a churidar, one in a headscarf)
         const P = person(type.length * 1000 + v * 77 + 5, { ...humans.place, sex, age, rigs: { woman: 'girl' }, folk });
         if (P.folk) { P.glasses = false; P.wears = { head: null, scarf: null, glasses: null }; P.top.kind = 'shirt'; P.top.pat = 'plain'; P.uniform = true; P.beard = v ? 'thick' : 'none'; P.low = P.low.kind === 'robe' ? P.low : { kind: 'trousers', c: 0xffffff, pat: 'plain' }; } else {
         P.top.c = 0xffffff; P.top.pat = 'plain'; P.low = { kind: P.sex === 'm' ? 'trousers' : 'leggings', c: 0xffffff, pat: 'plain' }; P.untucked = false; P.bare = !lady; P.glasses = false; P.mark = null; if (lady) { P.top.kind = 'kurta'; P.top.len = 0.35 + (v % 3) * 0.2; P.uniform = false; P.do = v % 2 ? 'plait' : 'loose'; if (folk === false) P.do = 'plait'; } }
-        const h = humans.create(P, { shadow: false });
-        if (!h) break;
+        return P;
+      });
+      // (painted on the side first, and then a body at a time, a few pictures apart: five to seven of them in one go were a second)
+      const one = (v) => {
+        const behind = v >= FRONT.length, P = people[v], h = humans.create(P, { shadow: false });
+        if (!h) return false;
         h.sex = P.sex; const base = h.worn?.folk ? humans.folk.base.get(P.folk) : null;
         // the character's bones under the rider IK (same Mixamo-style names as the rider model)
         const wb = zF - zR, hz = zR + cfg.pose.hipZ * wb, back = 0.35, seat = cfg.seat + (cfg.up ?? 0.05), pose = behind ? { ...cfg.pose, hipZ: cfg.pose.hipZ - back / wb, torso: 1.5, tuck: 1.45, pegBack: -0.02, pegY: Math.min(0.32, cfg.pose.pegY + 0.08), pegW: 0.21, grips: [1, -1].map((s) => [[0.2 * s, seat + 0.2, hz - 0.07], [s, -0.3, -0.25]]) } : cfg.pose;
@@ -272,11 +276,12 @@ export class TrafficRenderer {
         }
         const parts = both; parts.sex = h.sex; parts.base = base;
         (behind ? pillions : variants).push(parts);
-        h.dispose?.();
-      }
+        h.dispose?.(); return true;
+      };
       // (drawn once their shaders are compiled: see _ready)
       // (the table holds only riders ready to draw: update() walks every entry)
-      if (variants.length) { (this._rw ||= new Set()).add(type); this._warmAll([...variants, ...pillions].flatMap((v) => [v.ride, v.stop].flat()).filter((m) => m?.isMesh)).then(() => { this._rw.delete(type); this.riders[type] = { variants, HELMETS, behind: pillions.length ? { variants: pillions, HELMETS } : null }; this._typesN++; }); }
+      const end = () => { if (!variants.length) this._rw.delete(type); else this._warmAll([...variants, ...pillions].flatMap((v) => [v.ride, v.stop].flat()).filter((m) => m?.isMesh)).then(() => { this._rw.delete(type); this.riders[type] = { variants, HELMETS, behind: pillions.length ? { variants: pillions, HELMETS } : null }; this._typesN++; }); }, next = (v) => { let on = false; try { on = one(v); } catch (e) { console.warn('[Traffic] a rider', type, e); } if (on && v + 1 < people.length) setTimeout(next, 60, v + 1); else end(); };
+      Promise.all(people.map((P) => Promise.resolve(humans.wardrobe.ready(P)).catch(() => {}))).then(() => next(0));
     }
   }
 
@@ -406,7 +411,7 @@ export class TrafficRenderer {
     this.lit.position.copy(bo); const LP = this.lit.geometry.attributes.position.array, LC = this.lit.geometry.attributes.color.array;
     for (const c of cars) {
       const T = this.types[c.type];
-      if (!T) continue;
+      if (!T || (c.spec?.bike && !c.parked && !c.riderOff && this._rw?.has(c.type))) continue;   // (nor a scooter riding by itself: with its rider, a second later)
       if (c.crush && this.crushed?.place(c, this.tick, camera)) { c.drawn = this.tick; continue; }   // (one that's been in a crash: Crushed.js)
       { const dx = c.x - camera.position.x, dz = c.z - camera.position.z; if (dx * dx + dz * dz > 260 && !VIEW.sees(c.x, c.y + 1, c.z, 6 + (T.length || 4.6) * 0.6)) continue; }   // (behind one's back, its shadow too)
       // (nor one behind a house. By day: at night its headlights are round the corner before it is)

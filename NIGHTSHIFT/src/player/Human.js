@@ -160,13 +160,20 @@ export class HumanLibrary {
   create(which = 0, opts = {}) {
     if (!this.ready) return null; if (FOLKS.on && AS_FOLK[which]) which = AS_FOLK[which];
     if (typeof which === 'string') return new Human(this.models.find((x) => x.id === which) || this.models[0], { ...opts, lib: this });
-    if (which?.look) { const { sex: a, age: b, outfit: c, same: d, skin: e, hair: f, ...how } = opts; void a; void b; void c; void d; void e; void f; const h = new Human(null, { ...how, person: this.census.add(castPerson(which, this.place)), lib: this }); h.own = true; return h; }
+    if (which?.look) { const cast = this._cast?.get(which); this._cast?.delete(which); const { sex: a, age: b, outfit: c, same: d, skin: e, hair: f, ...how } = opts; void a; void b; void c; void d; void e; void f; const h = new Human(null, { ...how, person: this.census.add(cast || castPerson(which, this.place)), lib: this }); h.own = true; return h; }
     const { sex, age, outfit, same, ...how } = opts, like = { sex, age, outfit: outfit || null };
     const who = typeof which === 'object' ? which : same ? this.census.add(person(which, { ...this.place, ...like })) : this.someone(like);
     const h = new Human(null, { ...how, person: who, lib: this });
     h.own = typeof which !== 'object';   // (leaves the census with its character; someone made elsewhere, when they do)
     return h;
   }
+  // Nobody's face and clothes are painted inside a picture if it can be helped (a tenth of a second and more, and mostly in the very moment of a crash): whoever will be needed is asked for a little ahead, and the
+  // painting is done on the side. asked: is this one ready? ahead: somebody for this (key), or null while they're being painted. soon: the same for one of the story's own
+  asked(who) { if (!who || who.made) return true; if (!who.making) this.wardrobe.ready(who); return !!who.made; }
+  ahead(key, like = {}) { if (!this.ready) return null; const A = (this._ahead ||= new Map()); let w = A.get(key); if (!w) A.set(key, (w = this.someone(like))); if (!this.asked(w)) return null; A.delete(key); return w; }
+  want(key, like = {}) { if (!this.ready) return; const A = (this._ahead ||= new Map()); if (!A.has(key)) A.set(key, this.someone(like)); this.asked(A.get(key)); }   // (they'll be needed soon: painted meanwhile)
+  manAhead(key, { outfit = null, ...how } = {}) { const w = this.ahead(key, { sex: 'm', outfit }), h = w && this.create(w, how); if (h) h.own = true; return h; }
+  soon(which) { if (FOLKS.on && AS_FOLK[which]) which = AS_FOLK[which]; if (!which?.look || typeof which !== 'object') return true; const M = (this._cast ||= new Map()); let P = M.get(which); if (!P) M.set(which, (P = castPerson(which, this.place))); return this.asked(P); }
   // is what somebody of the story's is made from in? (asked for, if not)
   prepared(which) { const k = FOLKS.on && (AS_FOLK[which] || which)?.look?.folk; if (!k || !this.folk || this.folk.has(k)) return true; this.folk.load(k); return false; }
   // a man (drivers, riders, officers)

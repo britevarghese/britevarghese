@@ -1728,6 +1728,20 @@ Asked for: the physics and the nature of an off-road game (Over the Hill was nam
 - [ ] On slopes of 60 % a 4x4 rolls over and slides a long way, as it would. There's no warning of it but the look of the hill.
 - [ ] On the WebGPU renderer (not the default) the country is as it was: its ground is drawn by WebGL's shaders.
 
+## After 1.25: fewer stops while driving
+Measured on a drive of two and a half minutes through a town on Low (test computer, the drawing itself left out): pictures of over 40 ms from 156 of 3,269 in 110 s to 63 of 5,502 in 150 s, 45 of them for shaders, which Windows
+makes on the side
+- [x] Whoever was thrown off a bike or got out after a crash had their face and clothes painted in that very picture, 75 to 195 ms: a man and a woman are kept ready, drivers, officers, firemen, shopkeepers and the story's people
+  are asked for ahead (`HumanLibrary.asked/ahead/soon`, `Pedestrians._spare`)
+- [x] The riders' bodies, five to seven to a kind of bike, were made in one go: painted on the side, then one at a time; no bike is shown before its rider
+- [x] A dent in your car took 10 to 43 ms: half that, the same dent to the last digit, and the copy of the bodywork made beforehand
+- [x] Glass was drawn twice and its shader looked up anew both times, every picture; the M3's badges had wholly clear planes drawn sixteen times a picture
+- [x] 200 KB of garbage a picture from looking up the road's height
+- [x] At an accident: an officer put down in the lane right before a bus; an onlooker standing where turning vehicles cut a corner; a recovery truck pulling up over somebody lying beside the road (they knew only of those on
+  the tarmac). Looked at before anybody steps out (`Incidents._clearOf`, `LaneGraph.turnNear`), and those with a body of their own know of everybody near the road
+- [ ] An auto at walking pace nudged somebody who'd been crossing for 18 s (once in six runs of `fallen.mjs`)
+- [ ] What's left: 20 to 45 ms now and then for a rival coming in, a vehicle's shapes put together, houses' footprints of a new tile
+
 ## 1.25: smoother, songs, a town that learns
 - [x] Vehicles from 46 m on are one draw each instead of ten to twenty (paint, glass, lamps, trim and wheels in one shape): 57 to 117 draws a picture fewer in three streets on Low, 1.3 to 2.1 ms of the processor's time (test
   computer without a graphics card)

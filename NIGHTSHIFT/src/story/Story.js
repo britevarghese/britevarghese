@@ -621,7 +621,7 @@ export class Story {
   converse(id, { scene = null, done = null } = {}) {
     const g = this.game, gv = this._giver(id);
     if (gv.provisional || this.cs || !g.talk) return false;
-    if (!gv.human && g.humans?.ready) this._humanize(gv, id);
+    if (!gv.human && g.humans?.ready) this._humanize(gv, id, true);
     let T = null; const cs = this.cs = { open: true, lines: [[id, '']], i: 0, t: 0, lt: 0, gv, guest: null, prev: g.state.mode, done: () => done?.(T) };
     if (gv.human) this._stage(cs);
     g.state.mode = 'cutscene'; this._meter(null); this._subtitle(null); this.promptHtml = null; g.hud.setPrompt(null); g.hud.setTalk(null);
@@ -1159,8 +1159,8 @@ export class Story {
   _footing(gv) { const W = this.game.world, y = W.kerala && W.tileAt?.(gv.x, gv.z)?.ready ? W.footY(gv.x, gv.z, gv.y + 1.2) : gv.y; if (Number.isFinite(y) && Math.abs(y - gv.y) > 0.02) { gv.y = y; gv.body.group.position.y = y; gv.ring.position.y = y + 0.05; gv.beam.position.y = y; } }
 
   // mission contacts become realistic characters once the people models are loaded
-  _humanize(gv, id) {
-    const m = castModel(id) ?? id.length; if (!this.game.humans.prepared(m)) return;
+  _humanize(gv, id, now = false) {
+    const m = castModel(id) ?? id.length; if (!this.game.humans.prepared(m) || (!now && !this.game.humans.soon(m))) return;
     const h = this.game.humans.create(m, { shadow: this.game.preset.shadows !== 'off' && this.game.preset.shadows !== 'still', skin: CAST[id]?.tone, hair: CAST[id]?.hair });
     if (!h) return;
     for (const c of gv.body.group.children) c.visible = false;
