@@ -277,7 +277,8 @@ uniform highp sampler2D uTrkMap;
 uniform vec4 uTrkWin;
 uniform float uTrkSpan;
 ${TRACK_GLSL}
-varying float vUp;`)
+varying float vUp;
+varying vec2 vHung;`)
         .replace('#include <project_vertex>', `
 vec3 root = instanceMatrix[3].xyz;
 float tall = length(instanceMatrix[1].xyz);
@@ -285,7 +286,7 @@ float own = fract(dot(root.xz, vec2(0.731, 1.317)));
 // (each sinks into the ground at a distance of its own: no ring where they all end)
 float dist = distance(cameraPosition.xz - uCentre, root.xz), last = uFar * mix(0.62, 1.0, own);
 float there = 1.0 - smoothstep(last * 0.82, last, dist);
-vUp = uHang > 0.5 ? 0.75 : position.y;
+vUp = uHang > 0.5 ? 0.75 : position.y; vHung = vec2(uHang > 0.5 ? -position.y : 0.0, own);
 vec3 mp = (instanceMatrix * vec4(transformed * vec3(mix(0.6, 1.0, there), there, mix(0.6, 1.0, there)), 1.0)).xyz;
 float k2 = position.y * position.y * tall;
 float gust = sin(uTime * 0.9 + root.x * 0.05 + root.z * 0.04) * 0.5 + 0.5; gust += uGust * 3.0 * smoothstep(-0.2, 1.0, sin(uTime * 0.55 + root.x * 0.021 + root.z * 0.017) + 0.5 * sin(uTime * 0.83 + root.z * 0.03));
@@ -320,7 +321,9 @@ vec4 mvPosition = viewMatrix * vec4(mp.x + uCentre.x, mp.y, mp.z + uCentre.y, 1.
 gl_Position = projectionMatrix * mvPosition;`)
         .replace('#include <worldpos_vertex>', 'vec4 worldPosition = vec4(mp.x + uCentre.x, mp.y, mp.z + uCentre.y, 1.0);');
       sh.fragmentShader = (`#define HARD_SHADE\n` + sh.fragmentShader)
-        .replace('#include <common>', '#include <common>\nuniform vec3 uSunDirW;\nuniform vec3 uSunColor;\nuniform float uWax;\nuniform float uWet;\nvarying float vUp;')
+        .replace('#include <common>', '#include <common>\nuniform vec3 uSunDirW;\nuniform vec3 uSunColor;\nuniform float uWax;\nuniform float uWet;\nvarying float vUp;\nvarying vec2 vHung;')
+        // (each string of a vine as long as it has grown: all of them cut off at one height they were a fringe)
+        .replace('#include <alphatest_fragment>', 'if (vHung.x > 0.55) { float s = fract(sin(floor(vMapUv.x * 29.0) * 12.9898 + vHung.y * 78.233) * 43758.5453); if (vHung.x > 0.58 + 0.42 * s) diffuseColor.a = 0.0; }\n#include <alphatest_fragment>')
         // (rain on them: a film of water, darker under it and bright with the sky)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, mix(0.5, 0.26, uWet), uWax); diffuseColor.rgb *= 1.0 - 0.14 * uWet;')
         // (both sides of a leaf lit as the plant is there, not flipped on the back)
@@ -334,7 +337,7 @@ gl_Position = projectionMatrix * mvPosition;`)
   // (a great leaf is thin: what comes through it is yellower than what comes back off it)
   reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(1.3, 1.2, 0.45) * uSunColor * uWax * back * 0.5;
   // (leaves turned every way give back little of the sky: with a smooth card's sheen they stood frosted against the sun)
-  float shine = uWax * (0.4 + 0.45 * uWet) + 0.12 * uWet * (1.0 - uWax); reflectedLight.indirectSpecular *= mix(0.18, 0.85, shine); reflectedLight.directSpecular *= mix(0.2, 0.9, shine);
+  float shine = uWax * (0.4 + 0.45 * uWet) + 0.12 * uWet * (1.0 - uWax); reflectedLight.indirectSpecular *= mix(0.18, 0.5, shine); reflectedLight.directSpecular *= mix(0.2, 0.9, shine);
 }`);
     };
     return mat;

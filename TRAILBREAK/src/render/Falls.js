@@ -9,21 +9,25 @@ const G = 9.81, V0 = 1.45, OUT = 0.65;                                  // m/s: 
 /** How many drops there are, by graphics level, for a fall 5 m wide. */
 export const DROPS = { low: 220, medium: 700, high: 1500, ultra: 2600, max: 3600 };
 
-/** Where a cascade's water leaves the rock and where it lands: { x, z, top, foot, fall (s), out (m) }. world: the map's. */
+/** Where a cascade's water leaves the rock and where it lands: { x, z, top, foot, fall (s), out (m), edge: how far before its middle the rock's edge is at each of ACROSS + 1 places over its width (m) }. world: the map's. */
+const ACROSS = 16;
 export function course(c, world) {
   const [wx, wz] = c.way, h = (k) => world.terrain(c.at[0] - wx * k, c.at[1] - wz * k), high = Math.max(h(6), h(8)); let k = -8; while (k < 8 && h(k) < high - 0.9) k += 0.2;
   const x = c.at[0] - wx * k, z = c.at[1] - wz * k, top = h(k + 0.6) + 0.14; let foot = top, t = 0; for (; t < 4; t += 0.02) { const y = top - G * t * t / 2, px = x + wx * (OUT + V0 * t), pz = z + wz * (OUT + V0 * t), w = world.water(px, pz), g = world.terrain(px, pz); foot = Math.max(w > g ? w : g, -1e6); if (y <= foot) break; }
-  return { x, z, top, foot, fall: t, out: OUT + V0 * t, back: c.from ?? 20 };
+  // (the rock's edge is no straight line: the water goes over it where it is, a little smoother than the rock)
+  const lip = (a) => { const X = c.at[0] - wz * a * c.wide, Z = c.at[1] + wx * a * c.wide; let q = -8; while (q < 8 && world.terrain(X - wx * q, Z - wz * q) < high - 0.9) q += 0.2; return Math.max(-2.5, Math.min(2.5, k - q)); };
+  const raw = Array.from({ length: ACROSS + 1 }, (_, i) => lip(i / ACROSS - 0.5)), edge = raw.map((v, i) => { const a = raw[Math.max(0, i - 1)], b = raw[Math.min(ACROSS, i + 1)]; return Math.max(v, (a + 2 * v + b) / 4); });
+  return { x, z, top, foot, fall: t, out: OUT + V0 * t, back: c.from ?? 20, edge };
 }
 
 const NOISE = /* glsl */`float fh(vec2 p) { p = fract(p * vec2(0.1031, 0.1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 3.17 + p.y); }
 float fn(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(fh(i), fh(i + vec2(1.0, 0.0)), f.x), mix(fh(i + vec2(0.0, 1.0)), fh(i + vec2(1.0, 1.0)), f.x), f.y); }`;
 
 function sheetGeometry(c, C) {
-  const pos = [], nor = [], at = [], idx = [], NA = 16, ND = 30, NB = 8, [wx, wz] = c.way, sx = -wz, sz = wx;
+  const pos = [], nor = [], at = [], idx = [], NA = ACROSS, ND = 30, NB = 8, [wx, wz] = c.way, sx = -wz, sz = wx;
   for (const layer of [0, 1]) for (let j = -NB; j <= ND; j++) {
     const b = pos.length / 3, t = j < 0 ? j / NB * C.back / V0 : j / ND * C.fall, k = Math.max(0, t) / C.fall, out = j < 0 ? V0 * t + OUT : OUT + V0 * t + layer * 0.34 * k, y = C.top - (t > 0 ? G * t * t / 2 : 0) + (j < 0 ? -0.02 : 0), wide = c.wide * (1 + 0.42 * k) * (j < 0 ? 1.15 : 1) * (layer ? 0.9 : 1);
-    for (let i = 0; i <= NA; i++) { const a = i / NA - 0.5; pos.push(C.x + wx * out + sx * a * wide, y, C.z + wz * out + sz * a * wide); const n = Math.min(1, Math.max(0, t) * 2.2); nor.push(wx * n, 1.05 - 0.75 * n, wz * n); at.push(a, t, k, layer); }
+    for (let i = 0; i <= NA; i++) { const a = i / NA - 0.5, e = (C.edge?.[i] || 0) * (j < 0 ? (1 + j / NB) ** 2 : 1); pos.push(C.x + wx * (out + e) + sx * a * wide, y, C.z + wz * (out + e) + sz * a * wide); const n = Math.min(1, Math.max(0, t) * 2.2); nor.push(wx * n, 1.05 - 0.75 * n, wz * n); at.push(a, t, k, layer); }
     if (j < ND) for (let i = 0; i < NA; i++) { const p = b + i, q = p + NA + 1; idx.push(p, q, p + 1, p + 1, q, q + 1); }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('aFall', new THREE.Float32BufferAttribute(at, 4)); g.setIndex(idx); return g;
