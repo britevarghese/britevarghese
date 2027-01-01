@@ -37,6 +37,11 @@ export function coming(game, x, z, r = 0.35) {
 /** One who walks such ways: to(x, z) says where, step() takes them on (x, z, yaw are theirs), true once they're there */
 export class Walker {
   constructor(game, x, z, yaw = 0, r = 0.35) { Object.assign(this, { game, x, z, yaw, r, v: 0, way: null, tx: 1e9, tz: 1e9, t: 0, still: 0, skip: null }); }
+  // out from the side of whatever rolls by or stands there: an officer walked along into a mini truck that was going round the wreck
+  _off(dt) {
+    const T = this.game.traffic, out = (x, z, yaw, w, l) => { const dx = this.x - x, dz = this.z - z; if (dx > 7 || dx < -7 || dz > 7 || dz < -7) return; const s = Math.sin(yaw), c = Math.cos(yaw), a = dx * c - dz * s, b = dx * s + dz * c, u = w / 2 + 0.22 - Math.abs(a), v = l / 2 + 0.22 - Math.abs(b); if (!(u > 0 && v > 0)) return; const m = Math.min(u < v ? u : v, 3.5 * dt); if (u < v) { const k = (Math.sign(a) || 1) * m; this.x += k * c; this.z -= k * s; } else { const k = (Math.sign(b) || 1) * m; this.x += k * s; this.z += k * c; } };
+    for (const c of T?.cars || []) if (c !== this.skip) out(c.x, c.z, c.yaw, c.spec?.w || 1.8, c.spec?.l || 4.4); for (const v of T?.dyn || []) { const s = v.physics?.s, P = v.physics?.p; if (s && v !== this.skip) out(s.x, s.z, s.yaw, P?.width || 1.9, P?.length || 4.5); }
+  }
   to(x, z) { if (hyp(x - this.tx, z - this.tz) > 0.25) { this.tx = x; this.tz = z; this.way = null; this.t = 0; } return this; }
   step(dt, speed = 1.5, near = 0.14) {
     const d = hyp(this.tx - this.x, this.tz - this.z); if (d < near) { this.v = 0; this.still = 0; return true; }
@@ -44,7 +49,7 @@ export class Walker {
     if ((this.t -= dt) <= 0 || !this.way?.length) { const W = wayOnFoot(this.game, this.x, this.z, this.tx, this.tz, this.r, this.skip); if (W) this.way = W; else if (this.still > 5) this.way = [[this.tx, this.tz]]; else { this.way = null; this.still += dt; this.v = 0; this.t = 0.4; return false; } this.t = 1.5; }
     const q = this.way[0], dx = q[0] - this.x, dz = q[1] - this.z, l = hyp(dx, dz); if (l < 0.12 && this.way.length > 1) { this.way.shift(); return false; }
     const ux = dx / (l || 1), uz = dz / (l || 1); if (coming(this.game, this.x + ux * 0.9, this.z + uz * 0.9, this.r) && !coming(this.game, this.x, this.z, this.r)) { this.v = 0; return false; }
-    const k = Math.min(l, speed * Math.min(1, d / 0.5 + 0.35) * dt); this.x += ux * k; this.z += uz * k; this.v = k / (dt || 1); this.still = 0;
+    const k = Math.min(l, speed * Math.min(1, d / 0.5 + 0.35) * dt); this.x += ux * k; this.z += uz * k; this.v = k / (dt || 1); this.still = 0; if (d > 0.9) this._off(dt);
     let e = Math.atan2(ux, uz) - this.yaw; while (e > Math.PI) e -= Math.PI * 2; while (e < -Math.PI) e += Math.PI * 2; this.yaw += e * Math.min(1, dt * 7); return false;
   }
 }
