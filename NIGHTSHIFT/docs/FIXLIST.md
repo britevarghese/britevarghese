@@ -1772,6 +1772,9 @@ Asked for: the physics and the nature of an off-road game (Over the Hill was nam
     other back. Ten minutes of accidents at Peravoor's junction, stuck vehicles added up every half minute, each run: as before 10 14 3; held dead still 130 32; backing off further when asked 0 25 12 64 35 43; easing back at a walk
     with nothing behind 101 9 0 2 30 20; and edging over to one's own side nose to nose 94 1 1 30 63 96; and who stands in the junction first 96 44. None of these is as good as leaving it alone, all taken out again. Now a car stops
     dead only for a PERSON right behind it: 0 1 14 6 11 14. Two or three runs say nothing here: six at least.
+  - [ ] A walker who jumped out of a vehicle's way snaps back to where they walked, 1.7 m in one step, against the side of a bus going by at 14 km/h (1.26.0's last round, overs.mjs at 59655,212888). FIRST for the next version: they walk
+    back, and only when it's by. Somebody is touched like this or by a car at walking pace in about one ten-minute run in three, as before.
+  - [ ] knot.mjs: two of five rebuilt jams still not all clear after 120 s in 1.26.0.
   - [ ] The road from Peravoor to Kanichar as on the user's 171 pictures, every building, wall, bank, pole and plant: places/peravoor-kanichar.md says what stands where. Missing: about 950 m between view points 40 and 41.
   - [ ] Not there yet: the auto rank on the junction's north-west arm, the open-air stair of the shopping centre, zebra crossings at 75.7322 and 75.7333, the big tree by the petrol pump, the curved concrete building by the stand.
 - [ ] Seen once in some seventy starts (not again): a 4x4 off the road near Peravoor (59673, 212162), beside a tea stall, set back 0.7 and 0.9 m in one picture at 75 km/h.
