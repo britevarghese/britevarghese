@@ -21,11 +21,15 @@ export class Walk {
     // (what they've been pushed along their way counts as walked; what's left is how far aside of their line they are)
     const ox = p.ox || 0, oz = p.oz || 0, r = t % L; let al = ox * fx + oz * fz, side = ox * lx + oz * lz, left = 0;
     // (never back past where this stretch began: that was the way they'd come, and they shuffled to and fro at a corner)
-    { const a0 = 0.002 - (p.dir > 0 ? r : L - r); if (al < a0) { left = al - a0; al = a0; } }
+    { const a0 = 0.002 - (p.dir > 0 ? r : L - r); if (al < a0) { left = al - a0; al = a0; }
+      // (nor on past its end: the line turns back there, and they were that far back along it in one step)
+      const a1 = Math.max(0, (p.dir > 0 ? L - r : r) - 0.002); if (al > a1) { left = al - a1; al = a1; } }
     if (Math.abs(al) > 1e-4) p.t += p.dir * al;
     if (p.was !== undefined && p.was !== fwd) this._both(p, fwd);
     if (p.vf === undefined || p.was !== fwd) { p.vl = p.was === undefined ? 0 : -(p.vl || 0); p.vf = p.was === undefined ? walkSpeed(p.who) * 0.9 : 0.15; p.was = fwd; p.think = 0; p.af = p.al = 0; }
     if ((p.think -= dt) <= 0) { p.think = 0.17 + Math.random() * 0.06; this._think(p, fx, fz, lx, lz, side); }
+    // (round the corner on to another stretch as they thought: where they are on it is worked out already. What follows here is for the one they've left: it overwrote that, and they stood a metre and a half off in one step)
+    if (p.seg !== g) return Math.max(0, p.vf || 0);
     p.vf = clamp(p.vf + p.af * dt, -0.2, 5); p.vl = clamp(p.vl + p.al * dt, -1, 1);
     // (never sideways into a wall or the road, whatever they'd decided)
     if (p.vl && !p.clearL && p.vl > 0) p.vl = 0; else if (p.vl && !p.clearR && p.vl < 0) p.vl = 0;

@@ -161,6 +161,11 @@ export class Pedestrians {
     if (!W) return false; const p = { t: 0, per: 1, dir: 1, speed: 0, ...this._somebody(came.who) }; p.speed = walkSpeed(p.who); p.x = door.x; p.z = door.z; p.yaw = door.yaw; p.board = { path: W, seg: best.g }; this.peds.push(p); life.arrived(p, came.trip);
     if (came.mate) { this._with(p, came); const q = p.mate; q.seg = null; q.x = door.x + Math.cos(door.yaw) * 0.5; q.z = door.z - Math.sin(door.yaw) * 0.5; q.yaw = door.yaw; q.board = { path: W.map((o) => ({ x: o.x + 0.4, z: o.z + 0.1 })), seg: best.g }; } return true;
   }
+  // back to the walk they came by: on foot, if it's more than a step away
+  _home(p, g) {
+    const dx = g.bx - g.ax, dz = g.bz - g.az, L = hyp(dx, dz) || 1, u = Math.max(0.02, Math.min(L - 0.02, ((p.x - g.ax) * dx + (p.z - g.az) * dz) / L)), x = g.ax + dx * u / L, z = g.az + dz * u / L; p.ox = p.oz = 0;
+    if (hyp(x - p.x, z - p.z) < 0.8) this._join(p, g); else { p.seg = null; p.board = { path: [{ x, z }], seg: g }; }
+  }
   // on to a walk along the road, the way their own way goes
   _join(p, g) {
     const dx = g.bx - g.ax, dz = g.bz - g.az, L = hyp(dx, dz) || 1, u = Math.max(0.02, Math.min(L - 0.02, ((p.x - g.ax) * dx + (p.z - g.az) * dz) / L)), to = p.trip?.to, f = !to || dx * (to.x - p.x) + dz * (to.z - p.z) >= 0; p.seg = g; p.segL = L; p.per = 2 * L; p.lane ??= p.mate?.lane !== undefined ? 0 : 0; p.dir = 1; p.t = f ? u : 2 * L - u; p.was = undefined; const P = this._pos(p); p.ox = p.x - P[0]; p.oz = p.z - P[1];
@@ -524,8 +529,8 @@ export class Pedestrians {
         p.net = net; if (!net) p.vf = undefined;
         if (p.seg && p.x !== 0 && this.layout.pedOnward && !p.stand && !p.crossing && !p.flee && !p.kerb) this._onward(p);
         if (net) { going = this.walk.move(p, dt); p.slide = 0; if (!p.mate && this.R() < dt * 0.02) p.wait = 2 + this.R() * 4; } else {
-        const wx = p.wx || 0, wz = p.wz || 0, k = p.kerb ? 0 : Math.min(1, dt * (wx || wz ? 2.6 : 1)), o0 = p.ox || 0, o1 = p.oz || 0;
-        p.ox = o0 + (wx - o0) * k; p.oz = o1 + (wz - o1) * k; p.slide = p.hold && dt > 0 ? hyp(p.ox - o0, p.oz - o1) / dt : 0;
+        const wx = p.wx || 0, wz = p.wz || 0, o0 = p.ox || 0, o1 = p.oz || 0, far = hyp(wx - o0, wz - o1), k = p.kerb ? 0 : Math.min(1, dt * (wx || wz || p.arr ? 2.6 : 1), far > 0 ? 1.4 * dt / far : 1);   /* (at a walk, however far it is: a share of the way each step was ten metres a second for one a good way off) */ if (p.arr && (far < 0.12 || !p.stand)) p.arr = false;
+        p.ox = o0 + (wx - o0) * k; p.oz = o1 + (wz - o1) * k; p.slide = (p.hold || p.stand) && dt > 0 ? hyp(p.ox - o0, p.oz - o1) / dt : 0;
         if (p.hold || p.kerb) moving = false; else if (p.off > 1.1 && !p.stand && p.wait <= 0) { moving = false; } else if (p.wait > 0) { p.wait -= dt; moving = false; } else {
           p.t += p.dir * p.speed * (p.slow || 1) * dt;
           if (!p.mate && this.R() < dt * 0.02) p.wait = 2 + this.R() * 4;
@@ -535,7 +540,7 @@ export class Pedestrians {
       if (p.stand && !p.fight && !p.flee && !p.down) {
         if (p.stand.pray) this.prayers.mind(p, dt);
         const sit = p.stand.sit; if (sit) p.ox = p.oz = 0;   // (seated: nobody pushes them off it, and only the head turns to you)
-        p.x = p.stand.x + (p.ox || 0); p.z = p.stand.z + (p.oz || 0); p.yaw = sit ? p.stand.yaw : turn(p, p.face ?? p.stand.yaw, dt); p.d = d;
+        p.x = p.stand.x + (p.ox || 0); p.z = p.stand.z + (p.oz || 0); p.yaw = sit ? p.stand.yaw : turn(p, p.arr && hyp(p.ox, p.oz) > 0.2 ? Math.atan2(-p.ox, -p.oz) : p.face ?? p.stand.yaw, dt); p.d = d;
         if (p.human && !p.stand.pray && !p.stand.play && !p.stand.river && !p.stand.sand && !p.stand.push && !p.stand.pot && this._unwatched(p, d, dt)) continue;
         if (p.human && sit) {
           const h = p.human, hg = h.group; if (!h.shot) h.play('sitIdle', { hold: true, fade: 0 });
@@ -547,7 +552,7 @@ export class Pedestrians {
         if (p.human) {
           this._speaks(p, p.talking ?? p.stand.talk);
           if (p.stand.kneel && !p.human.shot) p.human.play('crouchIdle', { hold: true, fade: 0.5 });
-          const hg = p.human.group; hg.position.set(p.x, this._py(p) + (p.stand.up || 0), p.z); hg.rotation.set(0, p.yaw, 0); hg.updateMatrixWorld(true); p.human.animate(p.stand.v || 0, dt);
+          const hg = p.human.group; hg.position.set(p.x, this._py(p) + (p.stand.up || 0), p.z); hg.rotation.set(0, p.yaw, 0); hg.updateMatrixWorld(true); p.human.animate(p.stand.v || (p.slide > 0.25 && !p.stand.push ? p.slide : 0), dt);
           // (at the stove: one hand on the pot, the other stirring, now and then a taste)
           const K = p.stand.pot; if (K && !p.talking && !p.chat) { const t = (p.potT = (p.potT || 0) + dt), w = t % 14 < 11.5 ? 1 : 0, s = Math.sin(p.yaw), c = Math.cos(p.yaw); p.potK = (p.potK ?? w) + (w - (p.potK ?? w)) * Math.min(1, dt * 4); p.human.reach('Right', K.x - c * 0.03 + Math.cos(t * 4.2) * 0.055, K.y + 0.07, K.z + s * 0.03 + Math.sin(t * 4.2) * 0.055, p.potK); p.human.reach('Left', K.x + c * 0.17, K.y - 0.03, K.z - s * 0.17, 0.9 * p.potK); }
           if (p.stand.push) this.aside?.pose(p); else if (p.stand.sand) this.leisure.pose(p); else if (p.stand.pray) this.prayers.pose(p, dt); else if (p.stand.river) this.river.pose(p, dt); else if (p.stand.play) this.play.pose(p);
@@ -562,7 +567,7 @@ export class Pedestrians {
         // walking over to something: get on the bus (gone), or stand there (an onlooker)
         if (l < (p.board.door || p.board.path ? 0.5 : 1.2) && !p.board.path?.length) {
           if (p.board.seg) { const g = p.board.seg; p.board = null; this._join(p, g); continue; }
-          if (p.board.then) { p.stand = p.board.then; p.board = null; p.ox = p.oz = 0; continue; }
+          if (p.board.then) { const T = p.stand = p.board.then; p.board = null; if (T.sit || p.fy !== undefined) p.ox = p.oz = 0; else { p.ox = p.x - T.x; p.oz = p.z - T.z; p.arr = true; } continue; }   // (the last step to their place is walked too: they were there in one frame, over a metre)
           this._gone(p, i); continue;
         }
         // (two together: at the slower one's pace, and whoever's ahead waits. A mother walked on, her boy metres behind her)

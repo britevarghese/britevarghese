@@ -433,7 +433,7 @@ export class Manners {
       }
       // (it's over: they go on their way, along the road they came by)
       if (!this.P.peds.includes(m.v) || m.t > 90 || (m.t > 25 && !there)) {
-        for (const p of m.who) if (p.stand?.kind === 'help') { p.stand = null; p.calls = p.hurry = false; if (p.seg0) { p.seg = p.seg0; const q = this.P._pos(p); p.ox = p.x - q[0]; p.oz = p.z - q[1]; } p.human?.clearAction(0.4); this.free(p); }
+        for (const p of m.who) if (p.stand?.kind === 'help') { p.stand = null; p.calls = p.hurry = false; if (p.seg0) this.P._home(p, p.seg0); p.human?.clearAction(0.4); this.free(p); }
         this.mishaps.splice(i, 1);
       }
     }
