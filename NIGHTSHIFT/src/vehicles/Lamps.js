@@ -22,7 +22,7 @@ let lens; export function lensTexture() {
   for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const u = (x + 0.5) / 32 - 1, v = (y + 0.5) / 32 - 1, e = Math.min(1, (1 - Math.max(Math.abs(u), Math.abs(v))) * 7), r = Math.hypot(u, v), a = e * (0.42 + 0.08 * Math.sin(u * 26) + 0.6 * Math.exp(-r * r * 5)), q = Math.round(255 * Math.min(1, a)), i = (y * 64 + x) * 4; I.data[i] = I.data[i + 1] = I.data[i + 2] = q; I.data[i + 3] = 255; }
   g.putImageData(I, 0, 0); lens = new THREE.CanvasTexture(c); lens.colorSpace = THREE.SRGBColorSpace; lens.userData.shared = true; return lens;
 }
-export const lampMaterial = (vertexColors = false) => new THREE.MeshBasicMaterial({ map: lensTexture(), vertexColors, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+export const lampMaterial = (vertexColors = false) => new THREE.MeshBasicMaterial({ map: lensTexture(), vertexColors, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, forceSinglePass: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
 const geos = {};
 /** Lit glass for one vehicle drawn by itself: [{ mesh, right }] for the head or the tail lamps; its own materials, shapes shared. */
 export function lampGlass(id, k) {

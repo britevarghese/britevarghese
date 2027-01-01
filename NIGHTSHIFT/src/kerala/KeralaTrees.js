@@ -590,8 +590,9 @@ export class KeralaTrees {
   *plantSteps(tile) {
     const D = this.density;
     let ys = performance.now(), yc = 0;
-    let s = (tile.tx * 2654435761 ^ tile.tz * 40503) >>> 0;
-    const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+    // (the number it's at in a list of whole numbers: as a plain variable each roll of the dice put a new one on the heap, half a million a tile)
+    const S = new Uint32Array(1); S[0] = (tile.tx * 2654435761 ^ tile.tz * 40503) >>> 0;
+    const rnd = () => ((S[0] = (S[0] * 1664525 + 1013904223) >>> 0) / 4294967296);
     // probability of a plant per cell, and the mix [palm, broad, banana, bush] by land use
     const MIX = {
       [C.land]: [0.55, 0.32, 0.38, 0.12, 0.18], [C.town]: [0.5, 0.42, 0.3, 0.12, 0.16], [C.grove]: [0.9, 0.7, 0.18, 0.08, 0.04],

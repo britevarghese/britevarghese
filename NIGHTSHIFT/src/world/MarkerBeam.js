@@ -24,7 +24,7 @@ function fadeTex() {
  * ground) it is gone, from `far` and beyond at full `opacity`.
  */
 export function markerBeam(geo, color, opacity, { near = 9, far = 32 } = {}) {
-  const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, alphaMap: fadeTex(), blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+  const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, alphaMap: fadeTex(), blending: THREE.AdditiveBlending, depthWrite: false, forceSinglePass: true, side: THREE.DoubleSide, toneMapped: false });
   const m = new THREE.Mesh(geo, mat);
   m.name = 'marker_beam';
   m.onBeforeRender = (renderer, scene, cam) => {

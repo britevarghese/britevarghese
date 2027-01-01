@@ -563,7 +563,7 @@ export class VehicleRenderer {
     // nitro flames
     this.flames = [];
     const flameGeo = new THREE.ConeGeometry(0.09, 0.9, 10, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -0.45);
-    const flameMat = new THREE.MeshBasicMaterial({ color: 0x66aaff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+    const flameMat = new THREE.MeshBasicMaterial({ color: 0x66aaff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, forceSinglePass: true, side: THREE.DoubleSide });
     for (const [name, mk] of Object.entries(M)) {
       if (!name.startsWith('exhaust_')) continue;
       if (mk.position.z > 0) continue;
@@ -748,12 +748,13 @@ export class VehicleRenderer {
     const M = (this._partM ||= new Map()); let near = Infinity; const wide = (t) => { const o = Math.abs(t - t0) - half; return o <= 0 ? 1 : o >= 0.4 ? 0 : 0.5 + 0.5 * Math.cos(o / 0.4 * Math.PI); };
     if (!this.dentable) return; if (!this.bodyParts) this._dentParts();
     this.body.updateWorldMatrix(true, true);
-    for (const part of this.bodyParts || []) { let m = M.get(part.mesh); if (!m) { m = new THREE.Matrix4().copy(this.body.matrixWorld).invert().multiply(part.mesh.matrixWorld); m.back = m.clone().invert(); M.set(part.mesh, m); } const p = part.own.attributes.position; for (let i = 0; i < p.count; i += 3) { v.fromBufferAttribute(p, i).applyMatrix4(m); if (v.y > top + 0.1 || wide(v.x * tx + v.z * tz) < 0.5) continue; near = Math.min(near, v.x * nx + v.z * nz); } }
+    for (const part of this.bodyParts || []) { let m = M.get(part.mesh); if (!m) { m = new THREE.Matrix4().copy(this.body.matrixWorld).invert().multiply(part.mesh.matrixWorld); m.back = m.clone().invert(); M.set(part.mesh, m); } const p = part.own.attributes.position.array, e = m.elements; for (let i = 0; i < p.length; i += 9) { const X = p[i], Y = p[i + 1], Z = p[i + 2], x = e[0] * X + e[4] * Y + e[8] * Z + e[12], z = e[2] * X + e[6] * Y + e[10] * Z + e[14], d = x * nx + z * nz; if (d >= near || e[1] * X + e[5] * Y + e[9] * Z + e[13] > top + 0.1 || wide(x * tx + z * tz) < 0.5) continue; near = d; } }
     if (!Number.isFinite(near)) return;
     for (const part of this.bodyParts || []) {
-      const m = M.get(part.mesh), g = part.own, pos = g.attributes.position; let moved = false;
+      // (straight from the list: read corner by corner through three.js, a crash stopped the picture for 10 to 40 ms)
+      const m = M.get(part.mesh), g = part.own, pos = g.attributes.position, Q = pos.array, e = m.elements; let moved = false;
       for (let i = 0; i < pos.count; i++) {
-        v.fromBufferAttribute(pos, i).applyMatrix4(m); const p = v.x * nx + v.z * nz - near; if (p > zone) continue;
+        const X = Q[i * 3], Y = Q[i * 3 + 1], Z = Q[i * 3 + 2]; v.x = e[0] * X + e[4] * Y + e[8] * Z + e[12]; v.z = e[2] * X + e[6] * Y + e[10] * Z + e[14]; const p = v.x * nx + v.z * nz - near; if (p > zone) continue; v.y = e[1] * X + e[5] * Y + e[9] * Z + e[13];
         let k = wide(v.x * tx + v.z * tz); if (k <= 0) continue; if (v.y > top) k *= Math.max(0, 1 - (v.y - top) / 0.25); if (k <= 0) continue;
         const q = Math.max(0, p / zone), by = C * k * Math.pow(1 - q, 1.25), a = v.y * 11 + (v.x * tx + v.z * tz) * 12, crease = Math.sin(a) * 0.55 + Math.sin(a * 2.1 + v.x * 5) * 0.2; if (by < 0.002) continue;
         const d = by * (1 + 0.24 * crease), x = v.x + nx * d + tx * by * 0.12 * crease, z = v.z + nz * d + tz * by * 0.12 * crease, y = v.y + (v.y > 0.55 && !side ? C * 0.3 * k * Math.sin(Math.PI * q) * (0.6 + 0.4 * crease) : -by * 0.12);
@@ -778,9 +779,18 @@ export class VehicleRenderer {
   // (worked out afresh, every point split at a seam of the picture showed as a facet)
   _creased(part, g) {
     const P = g.attributes.position, N0 = part.whole.attributes.normal, N = g.attributes.normal, n = P.count; if (!N0) { g.computeVertexNormals(); return; }
-    const I = g.index, A = part._fa ||= new Float32Array(n * 3), B = new Float32Array(n * 3), O = part.orig, Q = P.array, face = (S, D) => { D.fill(0); const m = I ? I.count : n; for (let k = 0; k + 2 < m; k += 3) { const a = (I ? I.getX(k) : k) * 3, b = (I ? I.getX(k + 1) : k + 1) * 3, c = (I ? I.getX(k + 2) : k + 2) * 3, ux = S[b] - S[a], uy = S[b + 1] - S[a + 1], uz = S[b + 2] - S[a + 2], vx = S[c] - S[a], vy = S[c + 1] - S[a + 1], vz = S[c + 2] - S[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; for (const q of [a, b, c]) { D[q] += x; D[q + 1] += y; D[q + 2] += z; } } };
-    if (!part._fd) { face(O, A); part._fd = true; } face(Q, B); const q = _dq, a = _dv, b = _dw, v = _du;
-    for (let i = 0; i < n; i++) { a.fromArray(A, i * 3); b.fromArray(B, i * 3); v.fromBufferAttribute(N0, i); if (a.lengthSq() > 1e-16 && b.lengthSq() > 1e-16) { q.setFromUnitVectors(a.normalize(), b.normalize()); v.applyQuaternion(q); } N.setXYZ(i, v.x, v.y, v.z); }
+    const I = g.index?.array, A = part._fa ||= new Float32Array(n * 3), B = (part._fb ||= new Float32Array(n * 3)), O = part.orig, Q = P.array, face = (S, D) => {
+      D.fill(0); const m = I ? I.length : n; for (let k = 0; k + 2 < m; k += 3) {
+        const a = (I ? I[k] : k) * 3, b = (I ? I[k + 1] : k + 1) * 3, c = (I ? I[k + 2] : k + 2) * 3, ux = S[b] - S[a], uy = S[b + 1] - S[a + 1], uz = S[b + 2] - S[a + 2], vx = S[c] - S[a], vy = S[c + 1] - S[a + 1], vz = S[c + 2] - S[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+        D[a] += x; D[a + 1] += y; D[a + 2] += z; D[b] += x; D[b + 1] += y; D[b + 2] += z; D[c] += x; D[c + 1] += y; D[c + 2] += z;
+      }
+    };
+    if (!part._fd) { face(O, A); part._fd = true; const W = part._n0 = new Float32Array(n * 3); for (let i = 0; i < n; i++) { W[i * 3] = N0.getX(i); W[i * 3 + 1] = N0.getY(i); W[i * 3 + 2] = N0.getZ(i); } } face(Q, B); const q = _dq, a = _dv, b = _dw, v = _du, W = part._n0, T = N.array;
+    // (where nothing has moved round a point, its normal is the one it was made with)
+    for (let i = 0; i < n * 3; i += 3) {
+      if (A[i] === B[i] && A[i + 1] === B[i + 1] && A[i + 2] === B[i + 2]) { T[i] = W[i]; T[i + 1] = W[i + 1]; T[i + 2] = W[i + 2]; continue; }
+      a.fromArray(A, i); b.fromArray(B, i); v.fromArray(W, i); if (a.lengthSq() > 1e-16 && b.lengthSq() > 1e-16) { q.setFromUnitVectors(a.normalize(), b.normalize()); v.applyQuaternion(q); } T[i] = v.x; T[i + 1] = v.y; T[i + 2] = v.z;
+    }
     N.needsUpdate = true;
   }
   repair() {
@@ -1095,6 +1105,7 @@ export class VehicleRenderer {
     this._syncWheels(s);
     if (dt > 0 && this.grime) soil(this.grime.uDirt.value, dt, Math.sqrt(s.vx * s.vx + s.vz * s.vz) || 0, s.soft || 0, env?.wetness || 0, env?.rain || 0);
     if (camPos && ((this._sn = (this._sn | 0) + 1) & 15) === 1) this._small(camPos, s);
+    if (this.dentable && !this.bodyParts && this._sn > 120) this._dentParts();   // (its own copy of the bodywork made beforehand: at the first hit it held up the very picture of the crash)
     // distance LOD
     if (this.lod1 && camPos) {
       const d = Math.hypot(camPos.x - s.x, camPos.z - s.z);

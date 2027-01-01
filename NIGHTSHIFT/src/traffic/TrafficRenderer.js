@@ -367,7 +367,7 @@ export class TrafficRenderer {
     const hm = this.near.add(new THREE.InstancedMesh(H.shell, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, metalness: 0.05 }), this.maxPerType));
     hm.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(this.maxPerType * 3), 3);
     hm.count = 0; hm.frustumCulled = false; this.scene.add(hm); parts.push(hm); hm.userData.tint = 'helmet';
-    const vm = this.near.add(new THREE.InstancedMesh(H.visor, new THREE.MeshStandardMaterial({ color: 0x8b979c, roughness: 0.06, metalness: 0.1, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide }), this.maxPerType));
+    const vm = this.near.add(new THREE.InstancedMesh(H.visor, new THREE.MeshStandardMaterial({ color: 0x8b979c, roughness: 0.06, metalness: 0.1, transparent: true, forceSinglePass: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide }), this.maxPerType));
     vm.count = 0; vm.frustumCulled = false; this.scene.add(vm); parts.push(vm);
     return parts;
   }
@@ -686,6 +686,8 @@ TrafficRenderer.prototype._importSteps = function* (scene, src, man, max, type) 
     }
     const parts = [];
     const add = (geo, mat, opts = {}) => {
+      // (a pane drawn back and front apart had its shader looked up anew for each, every picture. On your own car it still is)
+      if (mat.transparent && mat.side === THREE.DoubleSide) mat.forceSinglePass = true;
       const cap = max * (opts.wheel ? Math.max(4, nHubs) : 1);
       const mesh = this.near.add(new THREE.InstancedMesh(geo, mat, cap));
       // (on the graphics card there's a copy: this one's let go once it's there, 200 MB for the lot)

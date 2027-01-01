@@ -3831,8 +3831,8 @@ export class KeralaTile {
             // (each road by its nearest piece: the highest of them all was a road's own level 5 m further up the hill, 0.5 m
             // over the junction)
             if (unR < 0) { unR = ri5; unN = 1; }
-            const y0 = () => this._laid(e, n, ri5, sf0 + 0.07 + (10 - cls) * 0.004);
-            if (unR === ri5) { if (dist < unD) { unD = dist; unY = y0(); } } else { unN = 2; if (dist < unD2) { unD2 = dist; unY2 = y0(); } }
+            // (written out twice: a function made here for it had everything round it kept in boxes, for every piece of road looked at, 200 KB a picture)
+            if (unR === ri5) { if (dist < unD) { unD = dist; unY = this._laid(e, n, ri5, sf0 + 0.07 + (10 - cls) * 0.004); } } else { unN = 2; if (dist < unD2) { unD2 = dist; unY2 = this._laid(e, n, ri5, sf0 + 0.07 + (10 - cls) * 0.004); } }
             und = Math.max(unY, unY2); unC = Math.max(unC, cls);
           } }
           continue;

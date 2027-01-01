@@ -144,7 +144,7 @@ export function prepareCar(key, scene, lite = false) {
     const kind = F[`${m.name}#${hex(m)}`] ?? F[m.name] ?? guess(m);
     let out = m;
     if (kind === 'paint') out = paintOf(key, m, lite);
-    else if (kind === 'drop') m.visible = false;
+    else if (kind === 'drop' || (m.transparent && m.opacity < 0.004)) m.visible = false;   // (wholly clear: the M3's badges have such planes, drawn sixteen times a picture to show nothing)
     else if (m.isMeshStandardMaterial) (LOOK[kind] || LOOK.keep)(m);
     // one of a kind: materials of one name were taken for one material, and drawn as whichever came first
     const base = NAMED[kind] || m.name || kind;
