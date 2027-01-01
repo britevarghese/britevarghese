@@ -3,7 +3,7 @@
 // far away. strike(): one now; onStrike(x, z, d): where it fell, how far off.
 import * as THREE from 'three';
 
-const WHITE = new THREE.Color(0.82, 0.88, 1);      // (a stroke's own light: bluish white)
+const WHITE = new THREE.Color(0.82, 0.88, 1);      // (a stroke's own light: bluish white, by day and by night)
 
 export class Lightning {
   constructor(scene, renderer) {
