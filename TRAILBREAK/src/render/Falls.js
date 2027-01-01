@@ -1,4 +1,4 @@
-// Waterfalls (a map's `cascades`: [{ name, at: [x, z] about its lip, way: which way it comes down, wide (m), from: how far back its stream is seen }]): the
+// Waterfalls, the Veil in Kaadu the first (a map's `cascades`: [{ name, at: [x, z] about its lip, way: which way it comes down, wide (m), from: how far back its stream is seen }]): the
 // stream to the lip and the water down from it, as it falls. Each bit of it has been falling for some time τ: it is then g τ²/2 under the lip and v τ out
 // from it, and what it looked like as it left is what is seen there now, so its strands stretch as they go faster, tear, and come down as drops. Two
 // sheets one before the other; drops thrown off it and up from where it lands, each on its own way through the air (worked out in the vertex shader, from
