@@ -1783,6 +1783,13 @@ Asked for: the physics and the nature of an off-road game (Over the Hill was nam
   - [x] Traffic lights only where Kerala really has them (user: "There are no traffic light on those areas at all"): 533 places from OpenStreetMap in src/kerala/RealSignals.js. They stood wherever a lane joined a main road, thirteen
     of them round Manathana, whose nearest is 21 km off. My first list was several hundred metres out in the north (one latitude for all of Kerala): checked against Kannur, Mattannur, Kozhikode and Kochi since.
   - [x] People jump a metre: the last step to a place, the way back to their path and a corner were done in one step. Walked now (tools/dev/snaps.mjs: 48-71 in four minutes with accidents, now 0)
+  - [x] Parked emergency vehicles, police cars out of action and finished racers drove off backwards at over 30 km/h after a small push: the brake pedal is reverse gear once a car stands or rolls back. Vehicle.hold for all of them
+    (tools/dev/holdstill.mjs). The user's photo "No one controlling them and its moving" fits it.
+  - [x] Deadlocks at accidents: an onlooker nobody asked to step aside (ten minutes, eleven vehicles), somebody on their way and an auto each waiting for the other (three and a half minutes). Twelve runs of ten to twelve
+    minutes each before and after: vehicles stuck on average 1.87 -> 1.15, half minutes with five or more stuck 17 % -> 9 %. overs.mjs says now whom a driver waits for.
+  - [x] Whoever was called away from the kerb to help ran out in front of a bus at 34 km/h: still down as waiting there, and who waits there doesn't look.
+  - [ ] Still open at accidents: now and then seven to eleven vehicles stay stuck at the northern junction, bodies locked in it ("next", "cross", nobody in the way); a turning bus brushes the officer directing the traffic
+    (59642,212543, twice); a parked police car sets back without looking whether the officer stands there.
   - [ ] Two vehicles standing in each other for half a minute in a queue held by an officer (an auto and a lorry, a Bolero and a lorry, Kanichar at 54015,212690): in about one of eight three-minute runs, before the new road too.
   - [ ] Not there yet: the auto rank on the junction's north-west arm, the open-air stair of the shopping centre, zebra crossings at 75.7322 and 75.7333, the big tree by the petrol pump, the curved concrete building by the stand.
 - [ ] Seen once in some seventy starts (not again): a 4x4 off the road near Peravoor (59673, 212162), beside a tea stall, set back 0.7 and 0.9 m in one picture at 75 km/h.
