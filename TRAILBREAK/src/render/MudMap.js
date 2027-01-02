@@ -68,6 +68,8 @@ export class MudMap {
   update(gl, regions, x, z) {
     const ox = Math.round(x / TILE) - K / 2, oz = Math.round(z / TILE) - K / 2;
     if (ox !== this.ox || oz !== this.oz) { this.ox = ox; this.oz = oz; MUD_UNIFORMS.uMudWin.value.set(ox * TILE, oz * TILE, (ox + K) * TILE, (oz + K) * TILE); }
+    // (another world, or a map come in or gone: what the picture holds may be another ground's)
+    if (regions.length !== this.of?.length || regions.some((r, i) => r.world !== this.of[i])) { this.of = regions.map((r) => r.world); this.held.fill(null); for (const r of regions) r.world.skin?.rects.clear(); }
     this.sent = 0;
     for (let j = 0; j < K; j++) for (let i = 0; i < K; i++) {
       const tx = ox + i, tz = oz + j, at = mod(tz) * K + mod(tx), key = `${tx},${tz}`; if (this.held[at] === key) continue;

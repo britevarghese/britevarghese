@@ -1704,8 +1704,15 @@ Everything that makes off-roading off-roading is simulated, not faked:
   The ruts are wetter still, with mud pushed up in ridges either side, and in the deep ones water stands, filling
   the hollows first and mirroring the sky. The sky they and the rivers, lakes and pools mirror is the sky alone (the
   scene's environment map), so toward the horizon, where the hills and trees would stand in it, less of it shows: a
-  pool seen across the ground was a pale sheet of the bright horizon, the river a silvery one. Close to the camera, ground with ruts in it is drawn at the ruts' own
-  25 cm grid (from Medium graphics up), so each rut has its walls and its floor (render/Terrain.js). Steep rock (a
+  pool seen across the ground was a pale sheet of the bright horizon, the river a silvery one. Ruts near by are
+  drawn as they are pressed, on every graphics level (`src/world/MudSkin.js`, `src/render/MudMap.js`): beside the ground the tyres
+  feel, in 25 cm cells, each stamp presses a skin of it in cells of 12.5 cm, 128 by 128 to a 16 m square, and most of what it presses out (62% of mud,
+  50% of sand, 42% of snow) piles up in banks beside the rut, mud in clods, sand smooth, the more on the side a sliding tyre pushes to.
+  A 64 m picture of those heights round the truck goes to the graphics card, only the cells that changed, a few hundred a frame; the terrain's
+  vertices go down and up by it in the vertex shader, its light is worked out from it at each pixel, and its shadow cast by it. Water lies in the
+  floor of a deep rut, not up its walls, and what the tyres turned up is darker, wetter paste. (The patches used to be made anew on the processor, two a
+  frame: ploughing mud on Low now takes it 5.5 ms a frame where it took 8.8, and the slowest one in a hundred 15 where they took 30.) The tread's prints have
+  depth: looking along them, each is seen in past its near edge, and the sun leaves one side of it dark (from Medium). Steep rock (a
   road's cut through the hill on the Ashwood Pass, Cairn Ridge's faces) is lit in relief: its beds in ledges a metre
   or so apart and of uneven thickness, wavering along the hill, each jutting out over a shaded recess at its foot and
   leaning back to a shelf, broken by joints into blocks (Kerala's granite hardly: each map's `rockBeds`). It used to be

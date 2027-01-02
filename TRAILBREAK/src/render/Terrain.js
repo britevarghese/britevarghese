@@ -292,7 +292,7 @@ export class TerrainRenderer {
     // into theirs, their layers and the far land's holes)
     if (G && RELIEF.on && !this.far) mat.defines = { ...mat.defines, DEEP_GROUND: 1 };
     if (G && RELIEF.mirror && !this.far) mat.defines = { ...mat.defines, WET_MIRROR: 1 };
-    mat.customProgramCacheKey = () => `terrain ${G ? this.layers.length : 0} ${NH} ${this.blend ? 1 : 0}`;
+    mat.customProgramCacheKey = () => `terrain ${G ? this.layers.length : 0} ${NH} ${this.blend ? 1 : 0}${this.far ? ' far' : ''}`;
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, uniforms);
       sh.vertexShader = sh.vertexShader
