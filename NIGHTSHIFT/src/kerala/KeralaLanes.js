@@ -403,7 +403,7 @@ export class KeralaLaneGraph {
       const ox = tmpS.dz, oz = -tmpS.dx, x = tmpS.x + ox * 5.2, z = tmpS.z + oz * 5.2;
       const e = -x - t.E0, n = z - t.N0, cl = t.classAt?.(e, n);
       if (cl === C_BUILDING || cl === 1 || cl === 3 || cl >= 20) continue;
-      if (t.nearRoad?.(e, n, 3.6)) continue;
+      if (t.nearRoad?.(e, n, 3.6) || t.side?.empty(e, n)) continue;   // (none of ours along the roads we have pictures of: the real ones stand there, places/WayData.js)
       t.teaShops.push({ x, z, yaw: Math.atan2(-ox, -oz) });
     }
     // siblings (same road, same direction) for lane changes

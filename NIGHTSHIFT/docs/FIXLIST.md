@@ -1792,8 +1792,8 @@ Asked for: the physics and the nature of an off-road game (Over the Hill was nam
   - [ ] Seen in those runs: a bus that had backed off rolled on backwards round a bend, its side against a man by his scooter; a medic walking up against the nose of a car that was backing off; the fire crew brushed by a lorry in the queue and by an
     auto going by; a car starting while somebody was still beside its nose.
   - [ ] A pusher still moves 1 to 1.5 m in one step, once in four minutes (snaps.mjs, 123,000 and 156,000 steps; it was 3 m; at 59656,212855 and 59658,212839).
-  - [x] "Why are you adding additional buildings" (user): `KeralaTile._infill` puts up houses and shops of its own along every road where the map has none (400 to 560 on a tile of 2 km here). None any more within 320 m of the roads we have pictures
-    of (Bazaar.known): some 130 to 150 fewer on each of the two tiles counted (Peravoor, Kelakam). Ten houses the map has but the pictures don't show are out too (WayData.js GONE). The rest of Kerala still has made-up ones.
+  - [x] "Why are you adding additional buildings", "Yup remove" (user): `KeralaTile._infill` put up houses and shops of its own along every road where the map has none (270 to 560 on a tile of 2 km). Gone, in the whole of Kerala: what stands is what
+    the map has. Eleven houses the map has but the pictures don't show are out too (WayData.js GONE). Roadside tea stalls are still the game's own, but not along the roads we have pictures of.
   - [x] Kelakam's bus stand was the wrong building: the long one on the map is the red-banded house with the bank over the shops (three floors); the yellow toilet block stands by itself to its left (WayMore.js _toilets), not on the map.
   - [ ] Houses on the map that trees hide in the pictures still stand open to view here and there (142, 173).
   - [ ] Still open in Kelakam: the blue five-storey building has no open decks.

@@ -18,7 +18,7 @@ import { placesOf, addEntrance, proper, boardOf, nameOn } from './Places.js';
 import { opens } from '../world/Doorway.js';
 import { addShops, ONE, TWO } from './ShopSigns.js';
 import { placesOfTile, shopsOfTile, takeShop, lanesOfTile } from './RealPlaces.js';
-import { TileLanes, laneNear } from '../places/Lanes.js';
+import { TileLanes } from '../places/Lanes.js';
 import { valleys, valleyWater, lowWater, valleyByRoads, valleyAt, valleyMesh } from './Valley.js';
 import { byLanding } from '../water/Stops.js';
 import { tankOf, tankFloor, tankStones } from '../places/Tank.js';
@@ -679,9 +679,7 @@ export class KeralaTile {
     const MOTTLE = ['#2f4a20', '#3c5a26', '#6b5a3a', '#8a5a3c', '#7a7048'];
     for (let i = 0; i < 2600; i++) { if ((i & 127) === 127 && this._due()) { fl(); yield 'raster:mottle+'; this._ys = performance.now(); } V.fillStyle = MOTTLE[Math.floor(rnd() * MOTTLE.length)]; const r = 0.8 + rnd() * rnd() * 7; V.beginPath(); V.ellipse(rnd() * RASTER, rnd() * RASTER, r, r * (0.5 + rnd() * 0.5), rnd() * 3, 0, 6.283); V.fill(); }
     V.globalAlpha = 1;
-    fl(); yield 'raster:infill';
-    // the houses and shops the map hasn't got (see _infill), before anything is drawn from the building list
-    if (!d._infill) { yield* this._infill(d, clsDecode(K.getImageData(0, 0, RASTER, RASTER).data), opts.maxBuildings ?? 6000); d._infill = true; }
+    fl(); d.b ||= [];   // (only what the map has: no houses or shops of our own where it has none, however empty a village looks for it. "Why are you adding additional buildings" - "Yup remove")
     // swept earth yards round the houses (Kerala compounds), a little wider than the footprint
     V.fillStyle = 'rgba(132,96,66,0.55)'; V.strokeStyle = 'rgba(132,96,66,0.45)'; V.lineJoin = 'round';
     V.lineWidth = Math.max(1, 7 * PX);
@@ -1017,79 +1015,10 @@ export class KeralaTile {
     }
   }
 
-  // Kerala's lowlands and midlands are built along nearly every road: a house in its compound every plot or so, and
-  // in town a run of shops at the road's edge. OSM has only some of them mapped; the rest are filled in here, on
-  // plots along the roads where the land is buildable (not paddy, water, forest, open grass or rock) and nothing is
-  // mapped: shops set at the footpath in town, houses set back behind a yard elsewhere.
   // the map's shops within r of a point: where they begin in this.sells
   shopsNear(e, n, r) {
     const S = this.sells; if (!S) return []; if (!this._sg) { this._sg = new Map(); for (let i = 0; i < S.length; i += 3) { const k = Math.floor(S[i + 1] / 40) * 100 + Math.floor(S[i + 2] / 40); if (!this._sg.has(k)) this._sg.set(k, []); this._sg.get(k).push(i); } }
     const out = []; for (let x = Math.floor((e - r) / 40); x <= Math.floor((e + r) / 40); x++) for (let z = Math.floor((n - r) / 40); z <= Math.floor((n + r) / 40); z++) for (const i of this._sg.get(x * 100 + z) || []) if (hyp(S[i + 1] - e, S[i + 2] - n) < r) out.push(i); return out;
-  }
-  // (and where the map has shops but nobody has drawn the houses they're in - a third of them all - a row of shops stands there)
-  *_infill(d, L, maxB) {
-    const list = d.b || (d.b = []);
-    if (list.length >= maxB) return;
-    let s = (this.tx * 7919 ^ this.tz * 104729 ^ 0x2f6a) >>> 0;
-    const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
-    const lu = (e, n) => L[Math.min(RASTER - 1, Math.max(0, Math.floor((TILE - n) * PX))) * RASTER + Math.min(RASTER - 1, Math.max(0, Math.floor(e * PX)))];
-    const OK = new Set([C.land, C.grove, C.town, C.commercial, C.scrub]), TOWN = new Set([C.town, C.commercial]);
-    // how high one of ours is: as one or another of the map's own houses round it (measured: tools/kerala/build_heights.py), four floors at most; where there are none, one floor or two
-    const Q = 130, hs = new Map(); for (const b of list) { if (b[0] > 4 || b.length < 8) continue; const k = Math.floor(b[2] / 10 / Q) * 100 + Math.floor(b[3] / 10 / Q); if (!hs.has(k)) hs.set(k, []); hs.get(k).push(b[1] / 10); }
-    const high = (e, n, r, town) => { const L = [], x = Math.floor(e / Q), z = Math.floor(n / Q); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const h of hs.get((x + a) * 100 + z + b) || []) L.push(h); if (L.length < 5) return town ? (r < 0.7 ? 6.2 : 3.6) : r < 0.55 ? 3.6 : 6.4; L.sort((a, b) => a - b); return Math.max(3.2, Math.min(12.4, L[Math.floor(r * L.length)])); };
-    // what's taken: the mapped buildings (their box and a margin), then each new one
-    const G = 2, occ = new Set(), mark = (e0, n0, e1, n1, m) => { for (let x = Math.floor((e0 - m) / G); x <= Math.floor((e1 + m) / G); x++) for (let z = Math.floor((n0 - m) / G); z <= Math.floor((n1 + m) / G); z++) occ.add(x * 10000 + z); };
-    const free = (e0, n0, e1, n1) => { for (let x = Math.floor(e0 / G); x <= Math.floor(e1 / G); x++) for (let z = Math.floor(n0 / G); z <= Math.floor(n1 / G); z++) if (occ.has(x * 10000 + z)) return false; return true; };
-    // (in slices, here and along each road, plot by plot: a town's few thousand mapped footprints, or one long road's
-    // hundreds of plots, took 30-50 ms in one go)
-    for (let i = 0; i < list.length; i++) {
-      if ((i & 127) === 127 && this._due()) { yield 'raster:infill+'; this._ys = performance.now(); }
-      const R = decodeLine(list[i], 2); let e0 = Infinity, e1 = -Infinity, n0 = Infinity, n1 = -Infinity; for (const [e, n] of R) { e0 = Math.min(e0, e); e1 = Math.max(e1, e); n0 = Math.min(n0, n); n1 = Math.max(n1, n); } mark(e0, n0, e1, n1, 1.5);
-    }
-    if (this._due()) { yield 'raster:infill+'; this._ys = performance.now(); }
-    const isl = this._islands();
-    const add = [];
-    for (const r of this.roads) {
-      if (this._due()) { yield 'raster:infill+'; this._ys = performance.now(); }
-      if (r.cls > 7 || r.flags & 6 || r.pts.length < 2) continue;
-      const hw = r.cls <= 2 && r.lanes ? Math.max(ROAD_HALF[r.cls], r.lanes * 1.75) : ROAD_HALF[r.cls];
-      // walk the road: a plot every so often on each side
-      const P = r.pts, D = [0]; for (let i = 1; i < P.length; i++) D.push(D[i - 1] + hyp(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
-      const len = D[D.length - 1]; if (len < 30) continue;
-      const at = (d0) => { let i = 1; while (i < P.length - 1 && D[i] < d0) i++; const u = (d0 - D[i - 1]) / ((D[i] - D[i - 1]) || 1), a = P[i - 1], b = P[i], l = (D[i] - D[i - 1]) || 1; return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, (b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
-      for (const side of [1, -1]) {
-        for (let d0 = 12 + rnd() * 8; d0 < len - 12;) {
-          if (this._due()) { yield 'raster:infill+'; this._ys = performance.now(); }
-          const [e, n, te, tn] = at(d0), ne = -tn * side, nn = te * side;
-          if (gridAt(this.h, GRID, STEP, e, n) > 450) { d0 += 25; continue; }   // (not up in the high ranges)
-          const c0 = lu(e + ne * (hw + 6), n + nn * (hw + 6)), town = TOWN.has(c0) || (r.cls < 8 && this.shopsNear(e + ne * (hw + 7), n + nn * (hw + 7), 17).length > 0);
-          const w = town ? 6 + rnd() * 4 : 8 + rnd() * 5;
-          const plot = this.side?.empty(e + ne * (hw + 6), n + nn * (hw + 6)) ? 0 : this.baz ? this.baz.plot(e + ne * (hw + 6), n + nn * (hw + 6)) : 2; if (plot === 0 || plot === 1 && !town) { d0 += w; continue; }   // (Peravoor's main street: no homes on it)
-          if (!OK.has(c0) || this.yard?.(e, n) || this.frt.all.length && this.frt.near(e + ne * (hw + 6), n + nn * (hw + 6), 12) || this.lanes.length && laneNear(this.lanes, e + ne * (hw + 6), n + nn * (hw + 6), 8) || rnd() > (town ? 0.9 : 0.5)) { d0 += w + 2 + rnd() * 6; continue; }
-          const back = town ? hw + 2.4 + rnd() * 0.8 : hw + 5 + rnd() * 6, dep = town ? 9 + rnd() * 5 : 7 + rnd() * 4;
-          const c = [e + ne * (back + dep / 2), n + nn * (back + dep / 2)];
-          const ring = [[-w / 2, -dep / 2], [w / 2, -dep / 2], [w / 2, dep / 2], [-w / 2, dep / 2]].map(([a, b]) => [c[0] + te * a + ne * b, c[1] + tn * a + nn * b]);
-          let e0 = Infinity, e1 = -Infinity, n0 = Infinity, n1 = -Infinity; for (const [x, z] of ring) { e0 = Math.min(e0, x); e1 = Math.max(e1, x); n0 = Math.min(n0, z); n1 = Math.max(n1, z); }
-          const good = e0 > 2 && n0 > 2 && e1 < TILE - 2 && n1 < TILE - 2 && free(e0, n0, e1, n1) && !isl.some((I) => hyp(c[0] - I.ce, c[1] - I.cn) < I.rin + 6)
-            && [...ring, c].every(([x, z]) => OK.has(lu(x, z)) && !this.onRoad(x, z, 1.2))
-            && !this.onRoad(c[0] - ne * dep * 0.25, c[1] - nn * dep * 0.25, 1.2) && !this.prk?.onSeaWalk(c[0], c[1], Math.max(w, dep) / 2 + 2.6);
-          if (good) {
-            mark(e0, n0, e1, n1, town ? 0.3 : 2.5);
-            const H = high(c[0], c[1], rnd(), town);
-            const out = [town ? 4 : 1, Math.round(H * 10)];
-            let px = 0, pz = 0;
-            ring.forEach(([x, z], i) => { const X = Math.round(x * 10), Z = Math.round(z * 10); if (i) out.push(X - px, Z - pz); else out.push(X, Z); px = X; pz = Z; });
-            add.push([(town ? 0 : 10) + r.cls + rnd(), out]);
-          }
-          d0 += w + (town ? 0.2 + rnd() * 1.5 : 4 + rnd() * 10);
-        }
-      }
-    }
-    // (a budget: town shop rows first, then the houses along the bigger roads)
-    // (none within sight of the roads we have pictures of, Peravoor to Kelakam: what stands there is what the map has, nothing else. "Why are you adding additional buildings": a green and a blue block by Kelakam's bus stand, where there are trees)
-    const seen = Bazaar.known(this), keep = add.sort((a, b) => a[0] - b[0]).slice(0, Math.max(0, Math.min(maxB - list.length, Math.round(maxB * 0.2)))).map((a) => a[1]).filter((q) => !seen?.(q[2] / 10, q[3] / 10));
-    list.push(...keep);
-    this.infilled = keep.length;
   }
 
   // roundabout islands: OSM maps the ring in pieces (flag 8); its points chained together, centred, the island as
