@@ -100,6 +100,9 @@ const MAIN = { WAY, HOUSES, KEEP, ZEBRAS: [166, 279], FILL: null };
 const HILL = { WAY: LINE.reduce((L, v, i) => { if (i & 1) L[L.length - 1].push(v); else L.push([v]); return L; }, []), HOUSES: SHOPS, KEEP: [], ZEBRAS, FILL: FRONTS };
 const rngOf = (s) => () => { s = (Math.imul(s ^ (s >>> 15), 0x2c1b3c6d) + 0x9e3779b9) >>> 0; return s / 4294967296; };
 
+/** a wall's paint as sun and rain leave it: a strong colour loses a good third of itself */
+const weather = (c) => { const q = [c >> 16 & 255, c >> 8 & 255, c & 255], hi = Math.max(...q), lo = Math.min(...q), k = Math.min(0.45, Math.max(0, (hi - lo) / (hi || 1) - 0.22) * 0.8), m = (q[0] * 0.3 + q[1] * 0.59 + q[2] * 0.11) * 0.55 + 168 * 0.45; return q.reduce((s, v) => s << 8 | Math.round(v + (m - v) * k), 0); };
+
 // boxes, sheets and posts in one shape: corners, normals, a colour each
 export class Paint {
   constructor() { this.p = []; this.n = []; this.c = []; }
@@ -146,7 +149,7 @@ export class Bazaar {
   height(bi, H) { const q = this.by.get(bi); return !q ? H : q.f ? q.f * 3.1 : Math.min(H, q.most * 3.1); }
 
   /** its walls' colour, as the painted front is tinted */
-  tone(c) { return [16, 8, 0].map((q) => Math.min(255, Math.round((c >> q & 255) * 1.06))); }
+  tone(c) { if (!this.main) c = weather(c); return [16, 8, 0].map((q) => Math.min(255, Math.round((c >> q & 255) * 1.06))); }
 
   /** what hangs and stands before a house's fronts to the street. B: the house (KeralaTile shell), D: the tile's details, board(k): a board's place on the picture, tiles: the list of tiled roofs */
   dress(bi, B, D, chunk, boards, tiles) {
@@ -163,7 +166,7 @@ export class Bazaar {
       // its posts, between one shop and the next
       const np = Math.max(1, Math.round(L / 3.4)); for (let k = 0; k <= np; k++) { const a = Math.min(L - 0.08, Math.max(0.08, L * k / np)), e = e1 + ue * a + oe * (d - 0.05), m = n1 + un * a + on * (d - 0.05), y = t.heightAt(e, m); if (t.onRoad(e, m, 0.12, -1, 9)) continue; K.bar(at(a, d - 0.05, y - 0.05), at(a, d - 0.05, yo + 0.02), 0.06, 0x5d6468); t.colliders.push({ cx: -(t.E0 + e), cz: t.N0 + m, hx: 0.05, hz: 0.05, cos: 1, sin: 0, angle: 0, h: yo, kind: 'pole', minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 }); } K.bar(at(0.05, d - 0.05, yo - 0.03), at(L - 0.05, d - 0.05, yo - 0.03), 0.06, 0x5d6468);
       // the boards along its edge, each over its own shop
-      const A = D.boards[chunk]; for (const S of boards) { if (Math.abs(S[7] - ue) > 0.02 || Math.abs(S[8] - un) > 0.02) continue; const a = (S[0] - e1) * ue + (S[1] - n1) * un; if (a < 0 || a > L || Math.abs((S[0] - e1) * oe + (S[1] - n1) * on) > 0.3 || R() < 0.5) continue; const hw = S[3] / 2 - 0.08, [u0, v0, u1, v1] = boardAt(S[2]), y0 = yo + 0.02, y1 = y0 + Math.min(0.95, S[3] * 0.24), o = d + 0.2, p = [at(a - hw, o, y0), at(a + hw, o, y0), at(a + hw, o, y1), at(a - hw, o, y1)]; for (const [k, u, v] of [[0, u0, v0], [1, u1, v0], [2, u1, v1], [0, u0, v0], [2, u1, v1], [3, u0, v1]]) { A.p.push3(...p[k]); A.n.push3(-oe * 127, 0, on * 127); A.u.push2(u, v); } K.quad(p[1].map((v, k) => (k === 1 ? v : v + (k ? -on : oe) * 0.05)), p[0].map((v, k) => (k === 1 ? v : v + (k ? -on : oe) * 0.05)), p[3].map((v, k) => (k === 1 ? v : v + (k ? -on : oe) * 0.05)), p[2].map((v, k) => (k === 1 ? v : v + (k ? -on : oe) * 0.05)), 0x6a6a68); this.n.boards++; }
+      const A = D.boards[chunk]; for (const S of boards) { if (Math.abs(S[7] - ue) > 0.02 || Math.abs(S[8] - un) > 0.02) continue; const a = (S[0] - e1) * ue + (S[1] - n1) * un; if (a < 0 || a > L || Math.abs((S[0] - e1) * oe + (S[1] - n1) * on) > 0.3 || R() < 0.5) continue; const hw = S[3] / 2 - 0.08, [u0, v0, u1, v1] = boardAt(S[2]), y0 = yo + 0.02, y1 = y0 + Math.min(0.95, S[3] * 0.24), o = d + 0.2, p = [at(a - hw, o, y0), at(a + hw, o, y0), at(a + hw, o, y1), at(a - hw, o, y1)]; for (const [k, u, v] of [[0, u0, v0], [1, u1, v0], [2, u1, v1], [0, u0, v0], [2, u1, v1], [3, u0, v1]]) { A.p.push3(...p[k]); A.n.push3(-oe * 127, 0, on * 127); A.u.push2(u, v); } { const U = A.u.room(0), at5 = S[5] - 30; if (at5 >= 0) for (let v = at5; v < at5 + 6; v++) { U[v * 2] = u0 + 0.002; U[v * 2 + 1] = v0 + 0.0012; } }   /* (the board on the wall behind it: its colour only) */ K.quad(p[1].map((v, k) => (k === 1 ? v : v + (k ? -on : oe) * 0.05)), p[0].map((v, k) => (k === 1 ? v : v + (k ? -on : oe) * 0.05)), p[3].map((v, k) => (k === 1 ? v : v + (k ? -on : oe) * 0.05)), p[2].map((v, k) => (k === 1 ? v : v + (k ? -on : oe) * 0.05)), 0x6a6a68); this.n.boards++; }
       this._goods(q.out, at, L, d, yo, yaw, R, (a, o) => t.heightAt(e1 + ue * a + oe * o, n1 + un * a + on * o) + 0.02, g0);
     }
     // a tin roof on posts over the terrace, higher at the back
@@ -197,7 +200,7 @@ export class Bazaar {
   }
   // what waits and what's parked along the road to Kanichar
   _parked() {
-    const t = this.t; for (const [s, side, off, k] of PARKED) { const [e, n, ue, un] = this.point(s), g = side === 'L' ? 1 : -1, oe = -un * g, on = ue * g; if (e < 5 || n < 5 || e > 1995 || n > 1995) continue; for (let o = 1.8; o < 9; o += 0.15) { const a = e + oe * o, b = n + on * o; if (t.onRoad(a, b, 0, -1, 9)) continue; const E = a + oe * off, N = b + on * off; if (!t.inBuilding?.(E, N, 1) && Math.abs(t.heightAt(E, N) - t.heightAt(a, b)) < 0.8) this.bays.push({ x: -(t.E0 + E), z: t.N0 + N, yaw: Math.atan2(-ue * g, un * g), key: `way${Math.round(s)}`, r: ((s * 7.31) % 1) * 0.75, auto: k === 'a', tight: 2.4, types: k === 'a' ? undefined : ['m800', 'dzire', 'brezza', 'bolero', 'ertiga', 'minitruck'] }); break; } }
+    const t = this.t; for (const [s, side, off, k] of PARKED) { const [e, n, ue, un] = this.point(s), g = side === 'L' ? 1 : -1, oe = -un * g, on = ue * g; if (e < 5 || n < 5 || e > 1995 || n > 1995) continue; for (let o = 1.8; o < 9; o += 0.15) { const a = e + oe * o, b = n + on * o; if (t.onRoad(a, b, 0, -1, 9)) continue; const E = a + oe * off, N = b + on * off; if (!t.inBuilding?.(E, N, 1) && Math.abs(t.heightAt(E, N) - t.heightAt(a, b)) < 0.8) this.bays.push({ x: -(t.E0 + E), z: t.N0 + N, yaw: Math.atan2(-ue * g, un * g), key: `way${Math.round(s)}`, r: ((s * 7.31) % 1) * 0.75, auto: k === 'a', tight: 2.4, types: k === 'a' ? undefined : k !== 'c' ? [k] : ['m800', 'dzire', 'brezza', 'bolero', 'ertiga', 'minitruck'] }); break; } }
   }
   // the autos that wait for a fare: one behind the other on the earth beside the road to Iritty, on its west side
   _rank() {

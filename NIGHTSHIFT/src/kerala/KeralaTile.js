@@ -10,7 +10,7 @@ import { levelField, ownBuilding } from '../air/Field.js';
 import { TileWorship } from '../places/InTile.js';
 import { Bazaar } from '../places/Bazaar.js';
 import { Wayside } from '../places/Wayside.js';
-import { MOSQUES } from '../places/WayData.js';
+import { MOSQUES, GONE, FUEL } from '../places/WayData.js';
 import { TileStands, yardsOf, addStands, standWords } from '../places/BusStand.js';
 import { TileGrounds, levelGrounds } from '../places/Grounds.js';
 import { TileGhats } from '../places/River.js';
@@ -386,9 +386,10 @@ export class KeralaTile {
     this.tx = tx; this.tz = tz;
     this.E0 = tx * TILE; this.N0 = tz * TILE;
     this.data = data;
+    if (data.b && !data._gone) { data._gone = true; const G = GONE.map(([x, z]) => [-x - this.E0, z - this.N0]).filter(([e, n]) => e > -20 && n > -20 && e < TILE + 20 && n < TILE + 20); if (G.length) data.b = data.b.filter((q) => { const R = decodeLine(q, 2); let e = 0, n = 0; for (const p of R) { e += p[0] / R.length; n += p[1] / R.length; } return !G.some(([a, c]) => hyp(a - e, c - n) < 5); }); }   // (houses of the map that stand no more, or are something else: places/WayData.js)
     this.district = data.d;
     this.names = (data.n || []).map(proper);
-    this.poi = [...(data.p || []), ...placesOfTile(tx, tz), ...MOSQUES.map(([x, z]) => [3, Math.round((-x - tx * TILE) * 10), Math.round((z - tz * TILE) * 10), '']).filter(([, e, n]) => e > 0 && n > 0 && e < TILE * 10 && n < TILE * 10)];   // (hospitals, schools, police stations...: Places.js, RealPlaces.js)
+    this.poi = [...(data.p || []), ...placesOfTile(tx, tz), ...[...MOSQUES.map((q) => [3, q[0], q[1], '']), ...FUEL.map((q) => [15, ...q])].map(([k, x, z, n]) => [k, Math.round((-x - tx * TILE) * 10), Math.round((z - tz * TILE) * 10), n]).filter(([, e, n]) => e > 0 && n > 0 && e < TILE * 10 && n < TILE * 10)]; if (FUEL.length) this.poi = this.poi.filter((q) => q[0] !== 15 || FUEL.some((f) => f[2] === q[3]) || !FUEL.some(([x, z]) => hyp(-x - tx * TILE - q[1] / 10, z - tz * TILE - q[2] / 10) < 90));   // (hospitals, schools, police stations...: Places.js, RealPlaces.js)
     this.sells = shopsOfTile(tx, tz); this.lanes = lanesOfTile(tx, tz); prepareSites(this, data);
     const hq = typeof data.h === 'string' ? b64ToInt16(data.h) : data.h;
     this.h = new Float32Array(GRID * GRID);
@@ -655,7 +656,7 @@ export class KeralaTile {
       path(V, R); V.fillStyle = LU_COLOR[k] || LU_COLOR[0]; V.fill('evenodd');
       path(K, R); K.fillStyle = KC(k); K.fill('evenodd');
     }
-    this.side = Wayside.of(this); this.side?.paint(V, TILE, PX); this.baz = Bazaar.of(this); this.baz?.paint(V, K, KC, TILE, PX);   // (Peravoor's main street: trodden earth between the houses, no meadow)
+    this.side = Wayside.of(this); this.side?.paint(V, K, KC, TILE, PX); this.baz = Bazaar.of(this); this.baz?.paint(V, K, KC, TILE, PX);   // (Peravoor's main street: trodden earth between the houses, no meadow)
     this.prk.paint(path, V, K, KC);   // (parks, beaches, the big bus stands' yards: places/Parks.js)
     for (const [k, rr] of d.w || []) {
       if (this._due()) { fl(); yield 'raster:landuse+'; this._ys = performance.now(); }

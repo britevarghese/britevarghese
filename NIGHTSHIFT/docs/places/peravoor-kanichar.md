@@ -1,4 +1,4 @@
-# The road from Peravoor to Kanichar, as it is
+# The road from Peravoor to Kelakam, as it is
 
 What stands where along it, for building it in the game: buildings, walls, banks, poles, signs, the road's surface and lines, and the plants. Places in the game's own metres (x, z), on OpenStreetMap's road. Private shops get invented names, INVENT marks them. View points 21-121: `peravoor-kanichar.json`.
 
@@ -162,3 +162,142 @@ Shoulders everywhere bright RED-ORANGE laterite earth, 1-3 m wide, dry leaves. L
 - 119 53678,212746 LEFT green shop, wall covered with posters, brown van; RIGHT building-materials shop under a very large tin canopy, white-yellow mini-truck
 - 120 53637,212730 LEFT three-storey white building with tin roofs and orange shutters, red-white building, wide red forecourt, red hatchback; RIGHT stalls with tin roofs, festival board, open ditch
 - 121 53579,212714 LEFT big tree, wooden PAN STALL full of notices, SUV, earth yard; RIGHT red-fronted supermarket with vegetables outside on a tiled footpath, two-storey shutters, white tower; town ends, green ahead
+
+# From Kanichar to Kelakam (view points 122-277)
+Places along the road in metres from the Kottiyoor turn, fitted to the map's own side roads, stream and houses. Names of public places from OpenStreetMap. INVENT: a private shop or advert, the game has its own name for it. All look on along the road unless said.
+
+- 122 (6501 m) 53587,212716 LEFT dry banana plot, litter, coconut, white two-storey house; RIGHT grocer under a large tin roof (INVENT), white wall with a blue-grey foot, the church's shrine: white, maroon panels, two storeys, a lotus and a cross
+- 123 (6524 m) 53564,212711 LEFT yellow two-storey shops, green awning, scooter; RIGHT side road, then a long row of old laterite shops with tin and tiles, motorbikes, tyres
+- 124 (6648 m) 53441,212710 dense trees both sides, red earth, leaf litter; RIGHT low laterite wall with red flowers; lines at the edges and an unbroken one in the middle from here
+- 125 (6684 m) 53405,212714 LEFT small shop with blue shutters, banana, white two-storey house on a red bank; RIGHT low bank, arecanut and rubber, poster on a tree; bend to the right ahead
+- 126 (6738 m) 53352,212709 LEFT wide orange yard and side road, coconuts; RIGHT garden wall of white half rounds under bougainvillea, red cut
+- 127 (6756 m) 53338,212698 sharp bend left; RIGHT white modern house, curved grille gate, paved drive, warning signs
+- 128 (6779 m) 53323,212682 bend right over a CULVERT: black and yellow posts, guard rail; cashew thicket, dark trees
+- 129 (6838 m) 53266,212680 LEFT very large yellow and maroon hoarding (INVENT) over an old low wall; RIGHT row of big shady trees
+- 130 (6846 m) 53260,212676 LEFT white house on a high wall of laterite blocks, posters; RIGHT log, sheds with green roofs under the trees
+- 131 (6885 m) 53237,212645 LEFT cleared lot, low laterite wall, basketball hoop; RIGHT tea shop and sheds, green sheet, autos, turquoise hatchback; broken line, no edge lines from here
+- 132 (6932 m) 53209,212607 LEFT steel gate, pinkish wall, bank with roots, banana; RIGHT shrubs, long low house behind trees
+- 133 (6966 m) 53187,212581 LEFT PLANT NURSERY on the bank: stacks of green and terracotta pots, board, green net roof; RIGHT ditch, old wall, kanikkonna in flower
+- 134 (7008 m) 53160,212549 LEFT bank, small house, grey wall with white balusters, yellow flowers; RIGHT low old plastered wall brown and white, banana, pepper on the trees
+- 135 (7061 m) 53126,212509 LEFT dry grass bank; RIGHT white wall, square pillars, black rails and black diamonds
+- 136 (7075 m) 53116,212498 the same wall, a small tiled gate house, paved drive, palms
+- 137 (7121 m) 53081,212469 LEFT white wall with a wavy top and round finials, big house, many coconuts; RIGHT white pillars and a hedge
+- 138 (7149 m) 53058,212453 LEFT old wall of concrete slabs, creepers, banana; RIGHT piles of logs, white gabled house, rusty gate
+- 139 (7172 m) 53039,212440 SAWMILL: LEFT long tiled roof on laterite pillars, planks, trunks; RIGHT long piles of logs
+- 140 (7189 m) 53025,212430 LEFT the sawmill close by, blue sheet, sawdust, posters; RIGHT trees, a store with green shade cloth ahead
+- 141 (7205 m) 53011,212422 LEFT light blue wall with a wavy top, trees with pepper; RIGHT the store: pink and white boards (INVENT), glass case; side road
+- 142 (7250 m) 52972,212400 LEFT bank, white wall with maroon pillars and white balls; RIGHT maroon wall with a white top, coconut, dry earth
+- 143 (7276 m) 52948,212391 LEFT long shop with maroon shutters; RIGHT large brown ornate house, maroon wall, balusters, grey paved strip
+- 144 (7287 m) 52937,212387 RIGHT the GATE WITH THE TUSKERS: white leaves, gold edges, black trunks raised; moulded wall, yellow gate, low white house; LEFT house with red tiles, laterite bank
+- 145 (7320 m) 52906,212378 LEFT laterite bank, grey boards; RIGHT terracotta wall's end, white blank boards, bamboo
+- 146 (7337 m) 52889,212373 LEFT long rusty pipe on the verge, leaning coconuts; RIGHT dry leaves, tall tree, small shed
+- 147 (7352 m) 52876,212366 LEFT pipe, banana, blue sheet roof; RIGHT lower ground with banana, somebody walking with a bag
+- 148 (7375 m) 52856,212354 LEFT dry bank, palm leaves; RIGHT log, branches, shed behind trees
+- 149 (7396 m) 52840,212342 LEFT grey tin gate, dry palm leaves; RIGHT back of a warning sign, old shed
+- 150 (7412 m) 52827,212332 LEFT open wood of coconuts and teak; RIGHT live fence of sticks, banana
+- 151 (7456 m) 52788,212311 LEFT clipped hedge at a lane; RIGHT laterite wall, leaning poster frame, stall, pink house behind
+- 152 (7473 m) 52773,212303 LEFT pole with a street lamp, trees; RIGHT red bank under rubber, bench, house with a red roof
+- 153 (7494 m) 52755,212293 LEFT old slab wall, white gate pillar, banana; RIGHT large coils of black and yellow pipe, yellow banner, pinkish house
+- 154 (7513 m) 52738,212284 LEFT grey wall, pole; RIGHT red cut, rubber plantation, blue hoarding (INVENT)
+- 155 (7545 m) 52710,212269 LEFT long wall of white panels and maroon pillars, rusty lattice mast; RIGHT transformer, grey wall, old tiled building
+- 156 (7565 m) 52693,212259 LEFT the same wall; RIGHT long old store under a concrete canopy, A-board, scooter, logs beyond
+- 157 (7595 m) 52667,212243 PERINTHANAM JUNCTION: LEFT side road, white two-storey corner building; RIGHT big log piles, red tin shed
+- 158 (7608 m) 52656,212235 LEFT shops under canopies; RIGHT open shed with benches, two-storey cream house with a shutter, rain tree, mini truck with hay
+- 159 (7642 m) 52628,212217 LEFT two-storey cream building, yellow jeep, red stall, leaning poles; RIGHT log stack, excavator, bamboo
+- 160 (7680 m) 52594,212202 LEFT banana, poles; RIGHT stone pillars, gate, paved drive, large building with a flat canopy; edge lines and an unbroken middle
+- 161 (7704 m) 52571,212196 LEFT rubber trees, chevron sign; RIGHT old wall with round-topped panels and terracotta caps, two-storey house
+- 163 (7840 m) 52468,212109 (taken just before 162) LEFT dry bank, leaning pole; RIGHT low house with a red tile band, coconuts
+- 162 (7877 m) 52440,212085 LEFT tall trees, leaning coconut; RIGHT open dry meadow, young tree, white house beyond
+- 164 (7985 m) 52344,212035 LEFT high dry bank with an old house on top; RIGHT dense trees, blue wall ahead
+- 165 (8018 m) 52314,212021 LEFT bank with creepers; RIGHT BLUE wall, white balusters, white balls; pink low wall; white house with a red roof
+- 166 (8037 m) 52297,212013 LEFT wall white above and grey below, blue rails; RIGHT grey-maroon wall with pillars of dark and pale stone, two-storey house, the church ahead
+- 167 (8060 m) 52276,212004 RIGHT ST ANTONY'S CHURCH: cream, gables edged in maroon, central tower; golden flag mast, black stone cross, palms in pots, pink rock grotto, flowers behind a fence of logs, paved yard
+- 168 (8102 m) 52237,211987 LEFT banner, pole with a stay, yard with parked cars, white two-storey building; RIGHT dense dry trees
+- 169 (8140 m) 52201,211975 LEFT tin canopy on tall posts, cars, paved yard, boards, green shed; RIGHT trees
+- 170 (8164 m) 52178,211970 LEFT two-storey grey building with a wide canopy; RIGHT big tree, long low orange-brown house under tiles right at the road; edge lines from here
+- 171 (8188 m) 52154,211967 SHARP BEND right: LEFT old house under trees, chevron; RIGHT trees, banana
+- 172 (8238 m) 52118,211944 heading south: LEFT transformer on poles; RIGHT parked car, leaning concrete pole, banana; mountains ahead
+- 173 (8256 m) 52116,211926 LEFT laterite steps, low bank, pinkish house; RIGHT curved grey walls at a gateway, heap of red sand, two-storey house
+- 174 (8287 m) 52109,211896 LEFT hedge, red lorry; RIGHT two-storey workshop with a tin roof, tin fence, kanikkonna, jeep, red earth
+- 175 (8334 m) 52092,211852 LEFT old wall with vents and pillars, two-storey shops; RIGHT laterite wall, kanikkonna, pickup
+- 176 (8362 m) 52082,211826 two-storey shops with long tin canopies on both sides, tyre and clothes shops, autos; no edge lines
+- 177 (8379 m) 52077,211810 LEFT heap of wood, green two-storey building with a stair; RIGHT eating house behind black net (INVENT), glass case
+- 178 (8405 m) 52068,211785 LEFT shops, autos; RIGHT pink three-storey corner building, tin workshop; edge lines
+- 179 (8449 m) 52044,211749 LEFT big tree, yard, red blocks, milestone, tiled house; RIGHT row of autos, builders' shop (INVENT)
+- 180 (8459 m) 52038,211741 LEFT red earth heap, tiled square building behind green net; RIGHT bakery (INVENT), autos
+- 181 (8467 m) 52032,211736 THE THONDIYIL TURN: RIGHT side road, leafless great tree, red shop; LEFT trench, tape
+- 182 (8483 m) 52019,211726 LEFT green and yellow shop; RIGHT red shop with white panels, lorry, auto
+- 183 (8493 m) 52011,211720 LEFT long two-storey row under a very wide canopy; RIGHT tile showroom (INVENT), auto
+- 184 (8515 m) 51993,211708 LEFT paper shop, ramp, green shed; RIGHT white two-storey house, mini truck, banana
+- 185 (8536 m) 51975,211696 LEFT open trench, pink tape, green net; RIGHT two-storey building with red pillars, blue shutter
+- 186 (8552 m) 51961,211688 LEFT grass bank, yard, shed with a blue sheet, two-storey building; RIGHT grocer with goods hanging out
+- 187 (8580 m) 51935,211679 LEFT open yard, arcade with yellow pillars, sign tower; RIGHT long red eating house (INVENT), canopy
+- 188 (8600 m) 51916,211674 LEFT long two-storey row with yellow balconies; RIGHT white building under green cloth, steps
+- 189 (8622 m) 51894,211670 LEFT tyre workshop, cream building; RIGHT car wash, pieces of a low dark wall, open ground, palms
+- 190 (8648 m) 51868,211667 LEFT canopy's end, trees, poles; RIGHT laterite wall under creepers, coconuts, banana
+- 191 (8676 m) 51840,211668 LEFT low tiled house on a laterite wall, red bougainvillea; RIGHT two-storey shop with blue boards
+- 192 (8724 m) 51793,211674 LEFT MANJALAMPURAM U.P. SCHOOL's gate: two towers under tiles, its name on an arch, statue under a little roof, painted wall; RIGHT dry trees, banana
+- 193 (8738 m) 51779,211676 the same gate from before it: long two-storey school round its yard
+- 194 (8780 m) 51737,211683 LEFT orange wall with rails, orange house, warning sign; RIGHT dark workshop, three-storey building, auto; edge lines
+- 195 (8793 m) 51725,211684 LEFT tea shop under a green net, bikes, brown house; RIGHT three-storey weathered building
+- 196 (8818 m) 51700,211681 LEFT pink two-storey tiled house, auto; RIGHT the church's paved yard, white planters with lamps
+- 197 (8840 m) 51678,211676 looking right: ST JOSEPH'S CHURCH: round, pale blue dome, red cross, long paved yard; the Holy Family in a hut of tree trunks under thatch; name board
+- 198 (8849 m) 51670,211674 LEFT big trees; RIGHT three-storey building with curved balconies (INVENT); no edge lines
+- 199 (8868 m) 51651,211669 LEFT old pale blue wall, palms; RIGHT deep trees
+- 200 (8920 m) 51601,211657 LEFT green verge, trees; RIGHT cleared lot, grey and yellow showroom beyond
+- 201 (8945 m) 51576,211654 LEFT trees, transformer; RIGHT the showroom (INVENT), paved front, big trees
+- 202 (9012 m) 51509,211652 LEFT cream wall with wooden rails, dark red gate, house with brown tiles; RIGHT dark laterite cut under trees
+- 203 (9024 m) 51497,211649 the same, petrol station ahead
+- 204 (9044 m) 51478,211643 LEFT PETROL STATION (public company); RIGHT parked car, trees
+- 205 (9060 m) 51463,211638 looking left at it: orange canopy, pylon, striped kerb, tyre shop beside it (INVENT)
+- 206 (9074 m) 51450,211633 LEFT tyre shop with a blue upper floor; RIGHT hotel's wall of white louvres on brown plaster, sign
+- 207 (9082 m) 51442,211631 RIGHT the same wall, cars and bikes before it; LEFT waste plot, three-storey building ahead
+- 208 (9097 m) 51428,211626 the same, round pillar of signs
+- 209 (9106 m) 51419,211623 looking right: the HOTEL: brown and blue front, glass tower, steps through the wall (INVENT)
+- 210 (9130 m) 51396,211617 LEFT three-storey shops, green net on top; RIGHT BUILDING SITE behind green nets, concrete frame
+- 211 (9145 m) 51382,211614 the same, bamboo poles
+- 212 (9158 m) 51369,211611 the same, auto
+- 213 (9176 m) 51351,211607 LEFT old low tiled shops; RIGHT big banner, young teak, maroon shops
+- 214 (9185 m) 51343,211605 LEFT white corner shop, canopy on top; RIGHT maroon shop row
+- 215 (9196 m) 51332,211602 LEFT shop with awnings and crates; RIGHT closed shops with grilles, white board with red letters (INVENT)
+- 216 (9212 m) 51317,211598 LEFT clinic's board (INVENT), yellow building; RIGHT small barred stall, green net
+- 217 (9217 m) 51312,211597 LEFT yellow building, coconuts; RIGHT handcart under a blue sheet, open ground
+- 218 (9229 m) 51300,211594 LEFT large yellow building with an outside stair; RIGHT gravel yard, pale blue building
+- 219 (9247 m) 51283,211589 two-storey rows both sides, big tree ahead
+- 220 (9262 m) 51268,211586 ZEBRA CROSSING, school sign; shops
+- 221 (9274 m) 51256,211584 looking left: lane to the POLICE STATION, big tree, red building
+- 222 (9283 m) 51247,211583 RIGHT yellow steel arch over the way to MOORCHILAKKAVU temple, red bakery (INVENT); LEFT red earth, lattice poles
+- 223 (9298 m) 51232,211581 LEFT red building; RIGHT laterite wall, notice board, two-storey house
+- 224 (9325 m) 51206,211581 LEFT three-storey shops; RIGHT laterite wall and steps of a plot, teak
+- 225 (9338 m) 51193,211585 LEFT the same row; RIGHT MARKET STALLS under coloured sheets
+- 226 (9350 m) 51182,211588 RIGHT red tin shed, fruit shop
+- 227 (9362 m) 51171,211593 LEFT blue-sheeted shop, three-storey yellow and red building; RIGHT fruit and vegetables, white tiled house
+- 228 (9372 m) 51162,211597 RIGHT closed shutters, white shop, red and white building; the shrine tower ahead
+- 229 (9380 m) 51154,211601 LEFT tiled shops, green direction sign; RIGHT old wall and gate, red and white building with a stair
+- 230 (9387 m) 51148,211603 zebra crossing; RIGHT bicycles and sports goods (INVENT)
+- 231 (9394 m) 51142,211607 LEFT green net, autos; RIGHT old two-storey tiled building, medical store
+- 232 (9400 m) 51137,211611 THE FORK: white SHRINE TOWER of four storeys with pictures in coloured glass
+- 233-236 the lane to its right: maroon and pink shop rows, church gate, bakery on a stone wall
+- 237-242 the cross street: mobile, hardware, clothes shops, autos, chapel's spire, two-storey corner building
+- 243-256 KELAKAM BUS STAND and the road round it: red-beamed three-storey bank building, waiting shelter, autos, big tin market roof, blue five-storey building, shops round a paved court
+- 257 (9418 m) 51123,211622 LEFT green net with steps, modern grey-white textile building (INVENT); RIGHT the tower's foot, old shops
+- 258 (9430 m) 51114,211630 the same building; RIGHT two-storey shops with a yellow pillar
+- 259 (9440 m) 51107,211637 LEFT traders, footwear; RIGHT dark two-storey, red car
+- 260 (9450 m) 51100,211644 LEFT bank with a chequered yard; RIGHT white two-storey textile shop
+- 261 (9458 m) 51094,211649 the same, chapel spire ahead
+- 262 (9468 m) 51087,211656 LEFT two-storey dark blue row; RIGHT low shops with brown shutters, the cream SPIRE with teal windows
+- 263 (9478 m) 51079,211663 LEFT dark grey building; RIGHT grey shop, red steps with rails; the crossing ahead
+- 264 (9496 m) 51066,211675 THE CROSSING: yellow three-storey corner building; LEFT orange corner; RIGHT shop full of steel pots
+- 265 (9510 m) 51055,211683 LEFT the yellow building; RIGHT two-storey row
+- 266 (9535 m) 51034,211697 LEFT shops; RIGHT dark fish and vegetable shop, pink three-storey building
+- 267 (9556 m) 51016,211708 LEFT clinics, boards; RIGHT the pink building, bikes
+- 268 (9580 m) 50993,211714 LEFT textile shop with a white board, brick building ahead; RIGHT old building, auto, rain tree
+- 269 (9596 m) 50977,211711 LEFT cafe yard, plants; RIGHT dark blue trading company, paint, drums
+- 270 (9612 m) 50963,211704 LEFT red brick three-storey building, paved yard; RIGHT overgrown bank
+- 271 (9622 m) 50956,211697 LEFT red and grey building; RIGHT parked cars, trees, blue building
+- 272 (9640 m) 50942,211686 LEFT three-storey brown building, blue co-operative board; RIGHT blue five-storey building, transformer
+- 273 (9650 m) 50933,211682 the same, road from the bus stand comes in
+- 274 (9676 m) 50908,211673 LEFT yellow three-storey lodge (INVENT), paved front; RIGHT trees
+- 275 (9702 m) 50883,211669 LEFT hospital (INVENT), red tractor; RIGHT high red cut; edge lines
+- 276 (9738 m) 50847,211672 LEFT two-storey cream house with shops below; RIGHT grey walls, palms; bend
+- 277 (9775 m) 50810,211675 LEFT trees, sign board; RIGHT large cleared red plot, stacks of laterite, hills

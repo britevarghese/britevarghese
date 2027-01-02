@@ -26,7 +26,7 @@ export const boardOf = (kind) => LOOK[kind];
 /** Which building of a tile each place on the map is: the one it stands in, else the nearest big enough within 45 m. -> Map(building's number, { kind, name }) */
 export function placesOf(tile, pre, hidden) {
   const P = tile.poi || [], out = new Map(); for (const [k, e10, n10, nm] of P) {
-    const kind = PLACE[k]; if (!kind) continue; const e = e10 / 10, n = n10 / 10; let best = -1, bd = k > 10 ? 9 : 45; for (let i = 0; i < pre.length; i++) { const b = pre[i]; if (hidden[i] || b.area < (k > 10 ? 30 : 60) || out.has(i) || tile.sta?.of.has(i)) continue; if (Math.abs(b.ce - e) > 90 || Math.abs(b.cn - n) > 90) continue; const d = inside(b.ring, e, n) ? -1 : hyp(b.ce - e, b.cn - n) - Math.sqrt(b.area) * 0.5; if (d < bd) { bd = d; best = i; } }
+    const kind = PLACE[k]; if (!kind) continue; const e = e10 / 10, n = n10 / 10; let best = -1, bd = k > 10 ? 9 : 45; for (let i = 0; i < pre.length; i++) { const b = pre[i]; if (hidden[i] || b.area < (k > 10 ? 30 : 60) || out.has(i) || tile.sta?.of.has(i) || tile.baz && !tile.baz.main && tile.baz.by.get(i)?.bi === i) continue; if (Math.abs(b.ce - e) > 90 || Math.abs(b.cn - n) > 90) continue; const d = inside(b.ring, e, n) ? -1 : hyp(b.ce - e, b.cn - n) - Math.sqrt(b.area) * 0.5; if (d < bd) { bd = d; best = i; } }
     if (best >= 0) out.set(best, { kind, name: (typeof nm === 'number' ? tile.names?.[nm] : nm) || '' });
   } return out;
 }
@@ -41,6 +41,7 @@ export function addEntrance(tile, B, C, cols, TILE) {
       let dp = 2.7, ns = 0, g = 0; for (const t of [2.7, 2.1, 1.5]) { dp = t; g = Math.min(tile.heightAt(e + un * (t + 0.3), q - ue * (t + 0.3)), g0 + 0.3); ns = g0 - g < 0.14 ? 0 : Math.max(1, Math.ceil((g0 - g) / 0.17) - 1); if (t + ns * 0.3 + 0.7 < clear) break; } if (tile.heightAt(e + un * 2.6, q - ue * 2.6) > g0 + 0.3 || ns > 12) continue; const steep = Math.max(0, g0 - g - 0.7) * 22 + (dp + ns * 0.3 + 0.7 > clear ? 30 : 0); let road = 60; for (let d = 3; d < 60; d += 3) if (tile.onRoad(e + un * d, q - ue * d, 0.5, -1, 9)) { road = d; break; }
       // (how far one can go in, straight on, and to the sides of that)
       let deep = 0; for (let d = 0.6; d < 13; d += 0.4) { if (![-2.6, 0, 2.6].every((s) => inside(ring, e - un * d + ue * s, q + ue * d + un * s))) break; deep = d; } if (deep < 4) continue; let wide = 2.6; for (let s = 2.6; s < 8; s += 0.4) { if (![0.6, deep / 2, Math.min(deep, 10) - 0.3].every((d) => [-s, s].every((k) => inside(ring, e - un * d + ue * k, q + ue * d + un * k)))) break; wide = s; }
+      if ([-2.46, 2.46].some((s) => [0.5, dp - 0.24].some((d) => tile.onRoad(e + un * d + ue * s, q - ue * d + un * s, 0.1, -1, 9)))) continue;   // (never with its posts out on the road itself)
       const onWay = [-2.46, 2.46].some((s) => [0.5, dp - 0.24].some((d) => tile.onRoad(e + un * d + ue * s, q - ue * d + un * s, 0.9, -1, 9))) ? 40 : 0;   // (its posts not on a lane or a drive that runs past the wall, if there's another place for it)
       const score = road - Math.min(L, 20) * 0.6 - Math.min(clear, 6) + (clear < 4 ? 12 : 0) + steep + onWay; if (!best || score < best.score) best = { score, i, L, c, ue, un, e, q, deep: Math.min(deep, 11), wide, drop: Math.max(0, g0 - g), dp, ns };
     }
