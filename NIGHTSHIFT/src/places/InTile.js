@@ -33,7 +33,7 @@ export class TileWorship {
     for (const [x, z, hx, hz, a, h] of K.solid) { const [cx, cz] = w(x, z), g2 = yaw + a; t.colliders.push({ cx, cz, hx, hz, cos: Math.cos(g2), sin: Math.sin(g2), angle: g2, h: y + h, kind: 'building', minX: Infinity, maxX: 0, minZ: 0, maxZ: 0, _q: 0 }); }
     for (const [x, z, hx, hz, y0, y1] of K.floors) { const [cx, cz] = w(x, z); this.fl.push({ cx, cz, hx, hz, fx, fz, y0: y + y0, y1: y + y1 }); }
     const seats = K.seats.map((s) => { const [x, z] = w(s.x, s.z); let a = s.yaw === undefined ? 0 : yaw + s.yaw; if (s.look) { const [lx, lz] = w(...s.look); a = Math.atan2(lx - x, lz - z); } return { x, z, y: y + s.y, yaw: a, sit: s.sit === undefined ? undefined : y + s.sit, row: s.row }; }), dr = w(...(K.door || [0, D / 2 + 2.4])), door = { x: dr[0], z: dr[1] };
-    const O = { round: K.round?.map(([x, z]) => { const q = w(x, z); return { x: q[0], z: q[1] }; }), kind, name, x: B.cx, z: B.cz, y, yaw, W, D, seats, door, h: K.h || 8, key: `w${Math.round(B.cx)}:${Math.round(B.cz)}` }; this.all.push(O); if (K.sign) this.signs.push([K.sign, _m.clone(), round?.[2] || name || PLAIN[kind], kind]);
+    const O = { round: K.round?.map(([x, z]) => { const q = w(x, z); return { x: q[0], z: q[1] }; }), kind, name: round?.[2] || name, x: B.cx, z: B.cz, y, yaw, W, D, seats, door, h: K.h || 8, key: `w${Math.round(B.cx)}:${Math.round(B.cz)}` }; this.all.push(O); if (K.sign) this.signs.push([K.sign, _m.clone(), round?.[2] || name || PLAIN[kind], kind]);
     (t.landmarks ||= []).push({ cx: B.cx, cz: B.cz, hx: W / 2, hz: D / 2, cos: rx, sin: fx, angle: yaw, h: y + 6, bld: { kind }, place: O }); return true;
   }
   /** the meshes: painted, gold, the boards. M: the materials */
