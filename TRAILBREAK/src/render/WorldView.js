@@ -29,7 +29,7 @@ import { BreakView } from './BreakView.js';
 import { BEACON_STRIDE } from '../world/OpenWorld.js';
 import { REGIONS, seamPairs } from '../world/maps/world.js';
 import { gridOf } from '../world/maps/index.js';
-import { DeformGrid } from '../world/Deform.js';
+import { MudSkin } from '../world/MudSkin.js';
 import { SURFACE } from '../physics/Surfaces.js';
 import { HaulerView } from './HaulerView.js';
 import { LineMarks } from './LineMarks.js';
@@ -401,7 +401,7 @@ function farGround(world) {
   return {
     map: { ...S, id: 'far' }, half: 0, res: 1, N: 2, origin: 0,
     H: new Float32Array(4), S: new Uint8Array(4).fill(SURFACE.GRASS), trees: empty,
-    deformGrid: new DeformGrid(),
+    skin: new MudSkin(),
     terrain: (x, z) => world.farHeight(x, z), farHeight: (x, z) => world.farHeight(x, z), woods: (x, z) => world.farWoods(x, z), farLand: (x, z, out, h) => world.farLand?.(x, z, out, h),
     water: () => -Infinity, surfaceId: () => SURFACE.GRASS,
   };

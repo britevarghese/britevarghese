@@ -18,7 +18,8 @@
 import * as THREE from 'three';
 import { HASH21 } from './ShaderHash.js';
 import { SURFACE } from '../physics/Surfaces.js';
-import { DeformGrid, DEFORM_SPAN } from '../world/Deform.js';
+import { MudSkin, SKIN_SPAN, SKIN_CELL } from '../world/MudSkin.js';
+import { MudMap, MUD_UNIFORMS, MUD_GLSL } from './MudMap.js';
 import { WornTracks, GAUGE, RUT, VERGE_OUT, RIPPLE, RIPPLE_H } from '../world/Worn.js';
 import { BEDROCK_GLSL, tn } from '../world/Bedrock.js';
 import { vnoise } from '../world/Noise.js';
@@ -32,6 +33,13 @@ import { MIRROR, MIRROR_GLSL } from './Reflect.js';
 import { shadeOf, SHADE_GLSL } from './LandShade.js';
 import { atLeast } from '../game/Quality.js';
 import { idle } from '../core/Idle.js';
+
+// The ground's points put where the ruts are this moment (render/MudMap.js), in place of where they were when the patch was made (rut.x); and the shadow it
+// casts by the same.
+const LIVE_GLSL = `{ vec2 q = (modelMatrix * vec4(position, 1.0)).xz; float k = mudIn(q); if (k > 0.0) transformed.y += (rut.x - mudAt(q)) * k; }`;
+const LIVE_DEPTH = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+LIVE_DEPTH.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, MUD_UNIFORMS); sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nattribute vec3 rut;\n${MUD_GLSL}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${LIVE_GLSL}`); };
+LIVE_DEPTH.customProgramCacheKey = () => 'terrain by its live ruts';
 
 /** Whether the ground's shader is made with depth in it from the start (main.js: on a computer that may draw 'max'; elsewhere only once 'max' is picked). */
 export const RELIEF = { on: false, mirror: false };
@@ -47,7 +55,7 @@ const HOLE_BAND = 12;
 const EDGE_SIZE = 512, EDGE_FAR = 2600;
 const ROOT = 8192;              // (a 2 km map's quadtree: the map and the far land round it; a big map's is wider)
 const MIN = 16;
-const FINE = 8;                 // (rutted ground close up)
+const FINE = 8, FINEST = 4;     // (rutted ground close up: a point every 25 cm; and round the ruts themselves one to each of their cells)
 const SPLIT_DEFAULT = 2.1;
 const MAX_CACHE = 700;
 // (the points round one a few metres off, to find the water's edge by: x, z pairs, made once, not at every vertex)
@@ -55,6 +63,9 @@ const SHORE = [2.5, 0, -2.5, 0, 0, 2.5, 0, -2.5, 5, 0, -5, 0, 0, 5, 0, -5];
 // (and round mud: the earth beside it damp, a metre and a half and three off, the nearer the wetter)
 const FRINGE = [1.5, 0, -1.5, 0, 0, 1.5, 0, -1.5, 3, 0, -3, 0, 0, 3, 0, -3];
 const RUT_BUDGET = 2;           // patches with fresh ruts rebuilt a frame (the longest waiting first)
+// (in the live picture of the ruts, render/MudMap.js, the graphics card draws them as they are: a patch there is made again once no tyre has pressed it for
+// so many frames, one in so many: for its colours, and to be as it should when the truck has gone on)
+const RUT_REST = 40, RUT_TURN = 6;
 const POOL = 48;                // sets of a patch's vertex arrays kept for the next patches (arrays)
 
 // (the patches built a frame, across every terrain drawn, by time: as many as fit in the few ms beginTerrainFrame gives,
@@ -99,9 +110,6 @@ const TRACK_LOOK = {
   // (ice: scratched white, a hair deep)
   ice: [-0.12, 0.001, 0, 0],
 };
-// the mud a rut pushes up beside it (drawn only, on the finest patches: the tyres ride the pressed ground): how high,
-// for how much deeper the ruts round it (35 to 50 cm away) are
-const BERM = 1.1;
 const RUT_FULL = 0.6;           // m: a rut so deep is all of vWet.w
 // how wet each ground is (0 to 1): mud always, the riverbed's silt a little
 const WET = { [SURFACE.MUD]: 0.5, [SURFACE.RIVERBED]: 0.3 };
@@ -188,10 +196,11 @@ export class TerrainRenderer {
     this.tmpQ = new Float32Array((V + 2) * (V + 2) * 5);
     this.tmpP = new Float32Array((V + 2) * (V + 2));
     // (the patches with no worn track on them: one attribute between them all, off any track)
+    this.noRut = new THREE.BufferAttribute(new Float32Array((V * V + 4 * V) * 3), 3);
     this.noTrk = new THREE.BufferAttribute(new Float32Array((V * V + 4 * V) * 4).fill(9), 4);
     this.budget = 6;
     this.split = SPLIT_DEFAULT;
-    this.fine = true;
+    this.fine = true; this.finest = 18;      // (m: how near the camera the ground is at its finest, round the ruts)
   }
 
   makeMaterial() {
@@ -277,6 +286,7 @@ export class TerrainRenderer {
     uniforms.uClipC = { value: new THREE.Vector3(this.centre[0], this.centre[1], this.clip ? this.half + 0.02 : 0) };
     const NH = this.holes.length;
     if (NH) uniforms.uHoles = { value: this.holes.map(([x0, z0, x1, z1]) => new THREE.Vector4(x0 + 0.02, z0 + 0.02, x1 - 0.02, z1 - 0.02)) };
+    if (!this.far) Object.assign(uniforms, MUD_UNIFORMS);
     this.uniforms = uniforms;
     // (three.js keys its compiled shaders by this function's text: the open world's terrains differ in what is written
     // into theirs, their layers and the far land's holes)
@@ -292,22 +302,26 @@ attribute vec4 wet;
 attribute float cover;
 attribute vec4 trk;
 attribute float baseY;
+attribute vec3 rut;     // (how far its ruts press it down as the patch was made, and how the ground slopes by them along x and z)
 uniform float uTintK;
 varying vec3 vWPos;
 varying vec3 vWNormal;
 varying vec3 vTint;
-varying vec4 vWet;     // (how wet, the water standing in its rut, how soft its mud, how deep the rut: 1 at RUT_FULL)
+varying vec4 vWet0;    // (how wet, the water standing in its rut, how soft its mud, how deep the rut: 1 at RUT_FULL)
 varying float vCover;
 varying vec4 vTrk;
 varying float vBaseY;
+varying vec2 vRut;
+${this.far ? '' : MUD_GLSL}
 ${NH ? `uniform vec4 uHoles[${NH}];` : ''}`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
+${this.far ? '' : LIVE_GLSL}
 ${NH ? SINK_GLSL(NH) : ''}`)
         .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
 vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
 vWNormal = objectNormal;
 vTint = tint * uTintK;
-vWet = wet;
+vWet0 = wet; vRut = rut.yz;
 vCover = cover;
 vTrk = trk;
 vBaseY = baseY;`);
@@ -316,7 +330,9 @@ vBaseY = baseY;`);
 varying vec3 vWPos;
 varying vec3 vWNormal;
 varying vec3 vTint;
-varying vec4 vWet;     // (how wet, the water standing in its rut, how soft its mud, how deep the rut: 1 at RUT_FULL)
+varying vec4 vWet0;    // (how wet, the water standing in its rut, how soft its mud, how deep the rut: 1 at RUT_FULL)
+varying vec2 vRut;
+${this.far ? '' : MUD_GLSL}
 varying float vCover;
 varying vec4 vTrk;
 varying float vBaseY;
@@ -648,7 +664,24 @@ ${NH ? `for (int i = 0; i < ${NH}; i++) {
         .replace('#include <color_fragment>', `#include <color_fragment>
 // (seen along it from far off, a triangle's colours are reckoned past its edges: by snow, dark ice came out below black)
 diffuseColor.rgb = clamp(diffuseColor.rgb, 0.0, 1.0);
-vec3 gNW = normalize(vWNormal);
+vec3 gBase = normalize(vWNormal);
+// the ruts here (render/MudMap.js): vWet as the patch had it when it was made, or near the truck as it is this moment; gHeap: how high the mud a tyre
+// pushed out is piled up (m); gHollow: how deep it lies among what is round it, out of much of the sky's light
+vec4 vWet = vWet0; float gHeap = 0.0, gHollow = 0.0, gCut = 0.0; vec2 gRutS = vRut;
+${this.far ? '' : `{ float k = mudIn(vWPos.xz); if (k > 0.0) {
+  float d = mudAt(vWPos.xz); gRutS = mix(vRut, mudSlope(vWPos.xz), k); gHeap = max(0.0, -d) * k;
+  float e = 0.2; vec4 by = vec4(mudAt(vWPos.xz + vec2(e, 0.0)), mudAt(vWPos.xz - vec2(e, 0.0)), mudAt(vWPos.xz + vec2(0.0, e)), mudAt(vWPos.xz - vec2(0.0, e)));
+  gHollow = clamp((d - dot(by, vec4(0.25))) * 4.5, 0.0, 1.0) * k;
+  // (water lies level, in the floor: as deep there as the deepest round it less a hand's breadth, not up the walls)
+  float floor_ = smoothstep(0.8, 0.93, d / max(0.02, max(max(by.x, by.y), max(max(by.z, by.w), d)))) * (1.0 - smoothstep(0.35, 0.8, length(gRutS)));
+  float deep = max(0.0, d), mudHere = smoothstep(0.2, 0.3, vWet0.x), t = clamp((deep - 0.09) / 0.16, 0.0, 1.0);
+  gCut = smoothstep(0.012, 0.045, deep) * (1.0 - smoothstep(0.006, 0.05, vWet0.w)) * k;
+  vec4 now = vec4(max(vWet0.x, min(0.8, 0.3 + 4.0 * deep) * step(0.004, deep) * mudHere), t * t * (3.0 - 2.0 * t) * clamp(tn(vWPos.xz / 2.6 + 3.3) * 1.7 - 0.45 + 0.35 * vWet0.z, 0.0, 1.0) * mudHere * floor_, vWet0.z, min(1.0, deep / ${RUT_FULL.toFixed(2)}));
+  vWet = mix(vWet0, now, k);
+} }`}
+// (the lie of the land, and the ruts pressed in it)
+vec3 gGround = normalize(vec3(gBase.x / max(gBase.y, 0.05) - gRutS.x, 1.0, gBase.z / max(gBase.y, 0.05) - gRutS.y));
+vec3 gNW = gGround;
 float gRough = -1.0;
 float gH = 0.5;
 float gPool = 0.0;
@@ -675,7 +708,7 @@ ${G ? `
 #ifdef SEAM
   { vec2 lp = vWPos.xz - uCentre; gSeamW = 1.0 - smoothstep(0.0, uSeam.w, uSeam.z - mix(lp.y, lp.x, uSeam.x) * uSeam.y); }
 #endif
-  vec3 n = gNW;
+  vec3 n = gBase;
   // projections and their derivatives, taken here where every pixel runs the same code
   gSX = n.x >= 0.0 ? 1.0 : -1.0; gSZ = n.z >= 0.0 ? 1.0 : -1.0;
   gPT = vec2(vWPos.x, -vWPos.z); gPX = vec2(-vWPos.z * gSX, vWPos.y); gPZ = vec2(vWPos.x * gSZ, vWPos.y);
@@ -1026,7 +1059,7 @@ ${G ? `
       mudW /= sum;
       // (from a way off its lumps hide each other's shine: the earth's own brown, not a film of sky over all of it)
       { float off = mudW * smoothstep(7.0, 30.0, dist); rough = mix(rough, 1.0, 0.85 * off); alb = mix(alb, uMudAvg * vec3(1.08, 0.98, 0.7), 0.6 * off); gMudOff = off * tex; gSilt = mudW * tex; }
-      float worked = smoothstep(0.03, 0.2, vWet.w);
+      float worked = max(smoothstep(0.03, 0.2, vWet.w), smoothstep(0.01, 0.06, gHeap));
       float sl = mudW * max(smoothstep(0.1, 0.75, vWet.z), worked) * (1.0 - smoothstep(45.0, 110.0, dist));
       if (sl > 0.01) {
         vec2 q = vWPos.xz + (vec2(tn(vWPos.xz * 1.3 + 3.1), tn(vWPos.xz * 1.3 + 17.7)) - 0.5) * 0.7;
@@ -1037,7 +1070,9 @@ ${G ? `
         churnTilt = mix(churnTilt, -vec3(dh.x, 0.0, dh.y) / e * (0.75 + 0.35 * worked), sl);
         tilt *= 1.0 - 0.72 * sl;
         float up = smoothstep(0.02, 0.085, h0);
-        alb = mix(alb, uMudAvg * (0.72 + 0.5 * up), 0.62 * sl);
+        // (what the tyres have turned up is fresh from under the crust: darker, its stones in it and not on it, and broken in clods)
+        alb = mix(alb, uMudAvg * (0.72 + 0.5 * up) * mix(1.0, 0.8, worked), mix(0.62, 0.86, worked) * sl);
+        if (gHeap > 0.01 && tpx < 0.06) { float hk = smoothstep(0.01, 0.08, gHeap) * sl, c0 = gClots(q * 0.8, f1, f2), ce = max(0.012, tpx); vec2 cd = vec2(gClots((q + vec2(ce, 0.0)) * 0.8, f1, f2), gClots((q + vec2(0.0, ce)) * 0.8, f1, f2)) - c0; churnTilt -= vec3(cd.x, 0.0, cd.y) / ce * 1.3 * hk; alb *= 1.0 + 0.35 * hk * (smoothstep(0.0, 0.03, c0) - 0.5); }
         // (it shines where the water stands in it, down between its lumps; their backs are gritty and duller, drained)
         float grit = mix(0.5, tn(vWPos.xz * 57.0), 1.0 - smoothstep(0.008, 0.03, tpx)), low = 1.0 - smoothstep(0.012, 0.055, h0);
         rough = mix(rough, mix(0.66 + 0.24 * (grit - 0.5), 0.36, low), sl); alb *= 1.0 + 0.3 * (grit - 0.5) * sl;
@@ -1270,6 +1305,8 @@ ${G ? `      if (uFace.x >= 0.0) {
     gRough = mix(gRough < 0.0 ? 0.95 : gRough, 0.9, cov);
   }
   diffuseColor.rgb *= vary;
+  // (pressed and churned ground in the ruts, darker; and what lies deep between its walls sees less of the sky)
+  { float f = 1.0 - min(0.45, vWet.w * ${(RUT_FULL * 2.6).toFixed(3)}); diffuseColor.rgb *= vec3(f, f * 0.97, f * 0.94) * (1.0 - 0.45 * gHollow); }
   // wet ground, darker and glossier; and water standing in the ruts, in the hollows first, flat and shiny. After rain
   // (uWet, uPond: they linger as it dries) all of it is wet, the grass and the rock too, and on bare earth and mud the
   // water stands along the ruts and in the deepest hollows of its relief, filling them further where the ground lies
@@ -1278,7 +1315,7 @@ ${G ? `      if (uFace.x >= 0.0) {
   vec2 rp = vWPos.xz * 3.0;
   float rpx = length(fwidth(rp));
   if (vWet.x + vWet.y + gTrkWet + rw > 0.004) {
-    float rl = uPond * gBare * smoothstep(0.9, 0.98, normalize(vWNormal).y) * (0.12 + 0.3 * smoothstep(0.5, 0.78, tn(vWPos.xz * 0.08 + 5.3)));
+    float rl = uPond * gBare * smoothstep(0.9, 0.98, gGround.y) * (0.12 + 0.3 * smoothstep(0.5, 0.78, tn(vWPos.xz * 0.08 + 5.3)));
     float pool = max(clamp((max(vWet.y, rl) * 1.3 - gH) * 6.0, 0.0, 1.0), gTrkPool);
     // (the water lies in the hollows of the ground's relief; its bumps stand a little drier: wet mud is wet all over,
     // not dry lumps with water in the gaps between them, a network of dark cracks)
@@ -1290,7 +1327,7 @@ ${G ? `      if (uFace.x >= 0.0) {
     gRough = mix(gRough, 0.06, pool * pool);
     gNW = normalize(mix(gNW, vec3(0.0, 1.0, 0.0), smoothstep(0.0, 0.45, pool)));
     // (and a film of water smooths its fine relief: wet mud glistens in soft lumps, not a crust lit grain by grain)
-    gNW = normalize(mix(gNW, normalize(vWNormal), 0.45 * wv));
+    gNW = normalize(mix(gNW, gGround, 0.45 * wv));
     // (the rain's drops ring the standing water: in each cell of a third of a metre a ring every second or so, spreading
     // and fading, at a time and a place of its own)
     // (only where a ring is wider than a pixel, rpx: finer, they would only speckle the water)
@@ -1342,7 +1379,7 @@ ${G && !this.far && w.H ? `// (the shade of the hills, all over the map)
 { vec2 at = vWPos.xz - uCentre; if (max(abs(at.x), abs(at.y)) < uMapHalf) { float reach = sunReach(vWPos.y, at); reflectedLight.directDiffuse *= reach; reflectedLight.directSpecular *= reach; } }
 ` : ''}${G ? `// a wall the sun only grazes: the shadow map, a hand across to a pixel, can't tell which of it is lit, and a low sun left
 // a canyon's side in shreds of full light and full shade; the light goes from it evenly instead, as the wall turns away
-{ vec3 nW = normalize(vWNormal); float gz = mix(1.0, smoothstep(0.02, 0.36, dot(nW, uLightD)), smoothstep(0.80, 0.55, nW.y)); reflectedLight.directDiffuse *= gz; reflectedLight.directSpecular *= gz * mix(0.35, 1.0, max(gWet, gIce)); }` : ''}
+{ vec3 nW = gGround; float gz = mix(1.0, smoothstep(0.02, 0.36, dot(nW, uLightD)), smoothstep(0.80, 0.55, nW.y)); reflectedLight.directDiffuse *= gz; reflectedLight.directSpecular *= gz * mix(0.35, 1.0, max(gWet, gIce)); }` : ''}
 ${G ? `// the woods' shade out where the shadow maps end: each crown's, thrown away from the sun by its height off the ground
 {
   float sk = smoothstep(50.0, 76.0, distance(vWPos, cameraPosition));
@@ -1393,7 +1430,7 @@ if (uMirror > 0.0) {
     if (atLeast(q, 'high') && this.uniforms.uDeep && !this.far && this.material && !this.material.defines?.WET_MIRROR) { this.material.defines = { ...this.material.defines, WET_MIRROR: 1 }; this.material.needsUpdate = true; }
     const D = this.uniforms.uDeep; if (D && !this.far) { D.value = q === 'max' ? 26 : 0; if (D.value && this.material && !this.material.defines?.DEEP_GROUND) { this.material.defines = { ...this.material.defines, DEEP_GROUND: 1 }; this.material.needsUpdate = true; } }
     this.uniforms.uTileVar.value = atLeast(q, 'high') ? 1 : 0;
-    this.fine = q !== 'low';
+    this.fine = true; this.finest = atLeast(q, 'high') ? 18 : q === 'medium' ? 13 : 10;
     this.uniforms.uTeaNear.value = TEA_RANGE[q] || TEA_RANGE.high;
   }
 
@@ -1846,7 +1883,7 @@ if (uMirror > 0.0) {
     const sp = size / GRID;
     const near = sp <= 1;
     // heights with a one-vertex border for the normals
-    const VB = V + 2, w = this.world, ruts = near && w.deformGrid.chunks.size > 0;
+    const VB = V + 2, w = this.world, ruts = near && w.skin?.chunks.size > 0;
     const J = own ? (this.jobTmp ||= { H: new Float32Array(VB * VB), D: new Float32Array(V * V), E: new Float32Array((V + 6) * (V + 6)), R: new Float32Array(VB * VB), Q: new Float32Array(VB * VB * 5), P: new Float32Array(VB * VB) }) : null;
     const T = own ? J.H : this.tmpH, D = own ? J.D : this.tmpD;
     // (a worn track's ruts, hump and potholes, world/Worn.js: the potholes are in the heights the normals are reckoned
@@ -1900,42 +1937,29 @@ if (uMirror > 0.0) {
         yield;
       }
     }
-    // the ruts (kept for their colour and wetness too)
+    // the ruts, apart from the ground they are pressed in (the graphics card puts them as they are this moment in their place near the truck: LIVE_GLSL),
+    // and for their colour and wetness: each point's the mean of what lies about it
     D.fill(0);
+    const E = ruts ? (own ? J.E : this.tmpE) : null;
     if (ruts) {
-      // (with a wider border on the finest patches, for the ring round each point their berms are reckoned from)
-      const fine = sp < 0.5, B = fine ? 3 : 1, EB = V + 2 * B, E = own ? J.E : this.tmpE;
-      for (let k = -B; k < V + B; k++) for (let i = -B; i < V + B; i++) {
-        const x = x0 + i * sp, z = z0 + k * sp;
-        E[(k + B) * EB + i + B] = Math.abs(x) < this.half && Math.abs(z) < this.half ? w.deformGrid.get(x, z) : 0;
-      }
+      const g = w.skin, o = Math.max(SKIN_CELL / 2, sp / 4);
       for (let k = -1; k <= V; k++) for (let i = -1; i <= V; i++) {
-        const e = (k + B) * EB + i + B;
-        let d = E[e];
-        // (close up, its walls drawn through the cells either side: a rut slanting across the grid is a smooth trench,
-        // not steps down its edge)
-        if (fine && d + E[e - 1] + E[e + 1] + E[e - EB] + E[e + EB] > 0.004) d = 0.4 * d + 0.11 * (E[e - 1] + E[e + 1] + E[e - EB] + E[e + EB]) + 0.04 * (E[e - EB - 1] + E[e - EB + 1] + E[e + EB - 1] + E[e + EB + 1]);
-        let dh = d;
-        if (fine) {
-          const ring = E[e - 2] + E[e + 2] + E[e - 2 * EB] + E[e + 2 * EB] + E[e - EB - 1] + E[e - EB + 1] + E[e + EB - 1] + E[e + EB + 1];
-          // (heaved up in lumps, not a smooth bank)
-          const up = Math.max(0, ring / 8 - d);
-          if (up > 0.002) dh -= up * BERM * (0.45 + 1.1 * vnoise((x0 + i * sp) / 0.7, (z0 + k * sp) / 0.7, 917));
-        }
-        T[(k + 1) * VB + i + 1] -= dh;
-        if (i >= 0 && k >= 0 && i < V && k < V) D[k * V + i] = d;
+        const x = x0 + i * sp, z = z0 + k * sp, e = (k + 1) * VB + i + 1;
+        E[e] = Math.abs(x) < this.half && Math.abs(z) < this.half ? (sp <= SKIN_CELL ? g.raw(x, z) : (g.raw(x - o, z - o) + g.raw(x + o, z - o) + g.raw(x - o, z + o) + g.raw(x + o, z + o)) / 4) : 0;
+        if (i >= 0 && k >= 0 && i < V && k < V) D[k * V + i] = Math.max(0, E[e]);
       }
     }
     const nV = V * V + 4 * V, A = this.arrays(nV);
     const { pos, nor, col, tint, wet, cover, baseY, colF } = A;
-    const trk = worn ? new Float32Array(nV * 4).fill(9) : null;
+    const trk = worn ? new Float32Array(nV * 4).fill(9) : null, rut = ruts ? new Float32Array(nV * 3) : null;
     const c3 = [0, 0, 0], t3 = [0, 0, 0], f3 = [0, 0, 0];
     const inMap = (x, z) => Math.abs(x) <= this.half && Math.abs(z) <= this.half;
     let minY = Infinity, maxY = -Infinity;
     for (let k = 0; k < V; k++) for (let i = 0; i < V; i++) {
       const v = k * V + i;
       const b = T[(k + 1) * VB + (i + 1)], vx = x0 + i * sp, vz = z0 + k * sp;
-      const h = b - (worn ? R[(k + 1) * VB + (i + 1)] : 0) + (rock && inMap(vx, vz) ? w.rockAt(vx, vz, b) : 0);
+      const rk = (k + 1) * VB + i + 1, h = b - (worn ? R[rk] : 0) + (rock && inMap(vx, vz) ? w.rockAt(vx, vz, b) : 0) - (ruts ? E[rk] : 0);
+      if (ruts) { rut[v * 3] = E[rk]; rut[v * 3 + 1] = (E[rk - 1] - E[rk + 1]) / (2 * sp); rut[v * 3 + 2] = (E[rk - VB] - E[rk + VB]) / (2 * sp); }
       baseY[v] = b;
       const gx = (T[(k + 1) * VB + i + 2] - T[(k + 1) * VB + i]) / (2 * sp), gz = (T[(k + 2) * VB + i + 1] - T[k * VB + i + 1]) / (2 * sp);
       let nx = -gx, ny = 1, nz = -gz;
@@ -1955,13 +1979,11 @@ if (uMirror > 0.0) {
       if (d > 0.004) {
         // pressed and churned ground in the ruts; where a spinning tyre has dug through the turf, the soil under it
         // (the grass drawn the colour of the map's bare earth)
-        const f = 1 - Math.min(0.45, d * 2.6), soil = this.layerIndex.dirt ?? this.layerIndex.mud;
+        const soil = this.layerIndex.dirt ?? this.layerIndex.mud;
         if ((L === this.layerIndex.grass || L === this.layerIndex.forest) && soil !== undefined) {
           const k = Math.min(1, (d - 0.004) / 0.02), a = this.layers[L].avg, e = this.layers[soil].avg;
           for (let c = 0; c < 3; c++) t3[c] *= 1 + (e[c] / Math.max(1e-4, a[c]) - 1) * k;
         }
-        c3[0] *= f; c3[1] *= f * 0.97; c3[2] *= f * 0.94;
-        t3[0] *= f; t3[1] *= f * 0.97; t3[2] *= f * 0.94;
       }
       let pot = 0;
       if (worn) {
@@ -1993,6 +2015,7 @@ if (uMirror > 0.0) {
       for (let c = 0; c < 3; c++) { nor[dst * 3 + c] = nor[src * 3 + c]; col[dst * 3 + c] = col[src * 3 + c]; tint[dst * 3 + c] = tint[src * 3 + c]; }
       for (let c = 0; c < 4; c++) wet[dst * 4 + c] = wet[src * 4 + c]; cover[dst] = cover[src];
       if (trk) for (let c = 0; c < 4; c++) trk[dst * 4 + c] = trk[src * 4 + c];
+      if (rut) for (let c = 0; c < 3; c++) rut[dst * 3 + c] = rut[src * 3 + c];
       baseY[dst] = baseY[src];
     }
     // colours are stored gamma-2 encoded: decode in the attribute by squaring? Keep simple: convert to linear floats
@@ -2006,12 +2029,13 @@ if (uMirror > 0.0) {
     g.setAttribute('wet', new THREE.BufferAttribute(wet, 4, true));
     g.setAttribute('cover', new THREE.BufferAttribute(cover, 1, true));
     g.setAttribute('trk', trk ? new THREE.BufferAttribute(trk, 4) : this.noTrk);
+    g.setAttribute('rut', rut ? new THREE.BufferAttribute(rut, 3) : this.noRut);
     g.setAttribute('baseY', new THREE.BufferAttribute(baseY, 1));
     g.setIndex(this.index);
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(size / 2, (minY + maxY) / 2, size / 2), Math.sqrt(2 * (size / 2) ** 2 + ((maxY - minY + drop) / 2) ** 2));
-    g.boundingBox = new THREE.Box3(new THREE.Vector3(0, minY - drop, 0), new THREE.Vector3(size, maxY, size));
+    g.boundingBox = new THREE.Box3(new THREE.Vector3(0, minY - drop, 0), new THREE.Vector3(size, maxY + 0.3, size));
     if (node.mesh) { this.release(node.mesh.geometry); node.mesh.geometry = g; } else {
-      node.mesh = new THREE.Mesh(g, this.material);
+      node.mesh = new THREE.Mesh(g, this.material); if (!this.far) node.mesh.customDepthMaterial = LIVE_DEPTH;
       node.mesh.position.set(x0, 0, z0);
       node.mesh.matrixAutoUpdate = false;
       node.mesh.updateMatrix();
@@ -2049,23 +2073,32 @@ if (uMirror > 0.0) {
     return n;
   }
 
-  /** Has a 16 m patch ruts in it? (One rut chunk exactly: both are on the same 16 m grid.) */
+  /** Has the 16 m square a patch lies in ruts in it, or one beside it (a truck on its way here: made finer as it comes in, its first ruts there came late)? */
   rutted(n) {
-    const G = this.world.deformGrid;
-    return G.chunks.size > 0 && G.chunks.has(DeformGrid.key(Math.round(n.x0 / DEFORM_SPAN), Math.round(n.z0 / DEFORM_SPAN)));
+    const C = this.world.skin?.chunks; if (!C?.size) return false;
+    const cx = Math.floor((n.x0 + 0.1) / SKIN_SPAN), cz = Math.floor((n.z0 + 0.1) / SKIN_SPAN);
+    for (let i = -1; i <= 1; i++) for (let k = -1; k <= 1; k++) if (C.has(MudSkin.key(cx + i, cz + k))) return true;
+    return false;
+  }
+
+  /** Is there a rut or a bank in an 8 m patch itself (by the 4 m squares of its 16 m that have any: world/MudSkin.js blocks)? */
+  rutsIn(n) {
+    const B = this.world.skin?.blocks; if (!B?.size) return false;
+    const cx = Math.floor((n.x0 + 0.1) / SKIN_SPAN), cz = Math.floor((n.z0 + 0.1) / SKIN_SPAN), b = B.get(MudSkin.key(cx, cz)); if (!b) return false;
+    const i = Math.round((n.x0 - cx * SKIN_SPAN) / FINEST), k = Math.round((n.z0 - cz * SKIN_SPAN) / FINEST); return (b & (0b110011 << (i + 4 * k))) !== 0;
   }
 
   /** Mark patches that show ruts in the given world rectangles as needing a rebuild. */
   markDirty(chunkKeys) {
-    const taken = this.world.deformGrid.taken;
+    const taken = this.world.skin.taken;
     for (const key of chunkKeys) {
-      const [x0, z0, x1, z1] = DeformGrid.bounds(key), q = taken.get(key) ?? 15;
+      const [x0, z0, x1, z1] = MudSkin.bounds(key), q = taken.get(key) ?? 15, H = SKIN_SPAN / 2;
       for (const n of this.cache.values()) {
         if (!n.built || n.size / GRID > 1) continue;
         if (!(n.x0 < x1 && n.x0 + n.size > x0 && n.z0 < z1 && n.z0 + n.size > z0)) continue;
         // (a fine patch: only if its quarter of the chunk changed)
-        if (n.size < DEFORM_SPAN && !(q & (1 << ((n.x0 - x0 >= n.size ? 1 : 0) + (n.z0 - z0 >= n.size ? 2 : 0))))) continue;
-        if (!n.dirty) { n.dirty = true; n.dirtySince = this.frame; }
+        if (n.size < SKIN_SPAN && !(q & (1 << ((n.x0 - x0 >= H ? 1 : 0) + (n.z0 - z0 >= H ? 2 : 0))))) continue;
+        n.pressed = this.frame; if (!n.dirty) { n.dirty = true; n.dirtySince = this.frame; }
       }
     }
   }
@@ -2155,6 +2188,7 @@ if (uMirror > 0.0) {
         if ((rx * hx + rz * hz) / ((Math.hypot(rx, rz) || 1) * hl) < -0.5) return false;
       }
       if (this.far && n.size > EDGE_SIZE && d < EDGE_FAR && this.onEdge(n)) return true;
+      if (n.size === FINE) return d < this.finest && this.rutsIn(n);
       return (n.size > MIN || (n.size > FINE && this.fine && this.rutted(n))) && d < n.size * this.split * 0.5;
     };
     const visit = (n) => {
@@ -2188,7 +2222,13 @@ if (uMirror > 0.0) {
     // turn, a couple a frame
     if (dirty.length) {
       dirty.sort((a, b) => a.dirtySince - b.dirtySince);
-      for (let i = 0; i < dirty.length && i < RUT_BUDGET && budget > 0 && mayBuild(); i++) if (this.grow(dirty[i])) budget--; else break;
+      let done = 0;
+      for (const n of dirty) {
+        if (done >= RUT_BUDGET || budget <= 0 || !mayBuild()) break;
+        // (drawn as it is already, by the live picture of the ruts: not till the tyres have left it, and then in turn)
+        if (n.pressed !== undefined && MudMap.holds(n.x0 + this.centre[0], n.z0 + this.centre[1], n.size) && this.job?.node !== n && (this.frame - n.pressed < RUT_REST || this.frame - (this.madeMud ?? -99) < RUT_TURN)) continue;
+        if (!this.grow(n)) break; budget--; done++; this.madeMud = this.frame;
+      }
     }
     // swap the visible set into the scene
     const g = this.group;

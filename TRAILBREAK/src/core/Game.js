@@ -67,6 +67,7 @@ import { BOX } from '../render/Smoke.js';
 import { CAR } from '../render/CarMirror.js';
 import { LevelSwitch, LEVELS, atLeast, verdict, coarseStep, levelName, roomForMax } from '../game/Quality.js';
 import { TrackMap } from '../render/TrackMap.js';
+import { MudMap } from '../render/MudMap.js';
 import { Rain } from '../render/Rain.js';
 import { WEATHER_UNIFORMS } from '../render/Weather.js';
 import { Builder } from '../ui/Builder.js';
@@ -2316,7 +2317,7 @@ export class Game {
     keep.length = 0; keep.push(v.pos);
     for (const r of this.remotes.values()) if (r.state) keep.push(r.model.root.position);
     this.world.settle(dt, keep);
-    const dirty = this.world.deformGrid.takeDirty();
+    const dirty = this.world.skin.takeDirty();
     if (dirty) { this.terrain.markDirty(dirty); this.grass.markDirty(dirty); this.tea?.markDirty(dirty); }
 
     // the truck
@@ -2549,6 +2550,8 @@ export class Game {
     this.reflect(q);
     // (the tyres' tracks drawn into their picture before the frame that shows them)
     this.tracks?.draw(this.renderer.renderer);
+    // (and the ground near by as they have pressed it: round the truck, or a camera gone off from it, the drone's)
+    { const c = this.renderer.camera.position, p = this.vehicle.pos, by = Math.hypot(c.x - p.x, c.z - p.z) < 22 ? p : c; (this.mud ||= new MudMap()).update(this.renderer.renderer, this.world.regions || (this._alone ||= [{ cx: 0, cz: 0, world: this.world }]), by.x, by.z); }
     if (!this.noRender && !this.holds()) { this.report.gpuStart(); this.timed('drawing (processor)', () => this.renderer.render()); this.report.gpuEnd(); }
     this.perf(dt);
     this.keepFilm(dt);

@@ -18,6 +18,7 @@ import { truckSpec } from '../physics/trucks.js';
 import { Vehicle, PHYS_DT } from '../physics/Vehicle.js';
 import { Effects, ON_GLASS } from '../render/Effects.js';
 import { TrackMap } from '../render/TrackMap.js';
+import { MudMap } from '../render/MudMap.js';
 import { Lens } from '../render/Lens.js';
 import { CameraRig } from '../core/CameraRig.js';
 import { MUD_TINT } from '../render/TruckModel.js';
@@ -107,7 +108,7 @@ window.look = ({ yaw = 0, view: from = 'chase', back = 7.4, up = 2.6, frames = 2
 };
 /** Everything about the camera where it is brought in, and the picture drawn. */
 window.seen = ({ focus = at, frames = 2, settle = 6 } = {}) => {
-  cam.updateMatrixWorld(true);
+  cam.updateMatrixWorld(true); (window.mud ||= new MudMap()).update(r.renderer, world.regions, car.pos.x, car.pos.z);
   const dir = cam.getWorldDirection(new THREE.Vector3());
   // (the ground's patches brought in first, then the frames drawn: the last one with the light settled)
   for (let f = 0; f < settle; f++) view.terrain.update(cam.position, dir);
@@ -164,7 +165,7 @@ window.drive = (o) => {
   model.flexTyres?.(v.wheels, dt);
   model.setDirt(dirt, 1);
   window.look({ ...o, yaw: Math.atan2(v.fwd.x, v.fwd.z), frames: 0 });
-const d = world.deformGrid.takeDirty();
+const d = world.skin.takeDirty();
   if (d) { view.terrain.markDirty(d); view.grass.markDirty(d); }
   const Rn = r;
   fx.setLight(Rn.sky.sunDir, Rn.sun.color, Rn.sun.intensity, Rn.hemi.color, Rn.hemi.groundColor, Rn.hemi.intensity / (Rn.envOn ? 0.45 : 1));

@@ -29,7 +29,8 @@ import { layHighway, indexed, viaductTop, postsOf, Walls } from './Highway.js';
 import { Haulers } from './Haulers.js';
 import { lavaField } from './Lava.js';
 import { SURFACES, SURFACE, WET_MUD, WET_SURFACES, RIVER_ROCK, LOG_WOOD, LOG_WET, wetSurfaces } from '../physics/Surfaces.js';
-import { DeformGrid } from './Deform.js';
+import { DeformGrid, DEFORM_CELL } from './Deform.js';
+import { MudSkin, SKIN_CELL } from './MudSkin.js';
 import { WornTracks, wearOf, rippleOf, firmOf } from './Worn.js';
 import { LOG_HALF, LOG_GAP, logR } from './Obstacles.js';
 import { rockLift } from './Bedrock.js';
@@ -70,6 +71,9 @@ export function currentSpeed(depth, slope) {
 /** How much softer than its kind the mud in a graded trail's mud hole is; the squares deep mud is found by (m). */
 const HOLE_SOFT = 1.7, TRACK_SOFT = 1.45, SOFT_CELL = 64;
 
+// how much of what a tyre presses out of each ground piles up beside its rut (world/Deform.js heap; the rest is packed down under it)
+const PILES = { [SURFACE.MUD]: 0.62, [SURFACE.SAND]: 0.5, [SURFACE.SNOW]: 0.42, [SURFACE.RIVERBED]: 0.4 };
+
 export class World {
   /**
    * slowly: only begun, for a map joining a world that is being driven: what is left is done a piece at a time by whoever asked for it
@@ -97,7 +101,7 @@ export class World {
     this.half = data.half ?? MAP_HALF; this.res = data.res ?? 1;
     this.H = data.heights; this.S = data.surface;
     this.W = data.water; this.WN = data.waterN; this.WR = data.waterRes;
-    this.deformGrid = new DeformGrid();
+    this.deformGrid = new DeformGrid(); this.skin = new MudSkin();
     this.lava = lavaField(this.map.lava);
     yield;
     // (a map on tidal water: every point of its grid at mean level, 0, stands `tide` m higher or lower as it comes and goes)
@@ -267,6 +271,7 @@ export class World {
 
   /** A custom layout's props (game/Props.js), each settled on the ground; they replace any there were. */
   setProps(list) {
+    this.forgetSinks();
     this.props = (list || []).filter((p) => PROP_TYPES[p.type]).map((p) => settle({ type: p.type, x: p.x, z: p.z, yaw: p.yaw || 0 }, (x, z) => this.terrain(x, z)));
     this.paints = this.props.filter((p) => PROP_TYPES[p.type].shape === 'paint');
     this.propCells = new Map();
@@ -512,6 +517,7 @@ export class World {
    * wetSurfaces), and how full the rain has filled the worn tracks' ruts (pond, 0 to 1: rainWater).
    */
   setWet(wet, pond = 0) {
+    if (wet !== this.wet) this.forgetSinks();
     this.wet = Math.min(1, Math.max(0, wet)); this.pond = Math.min(1, Math.max(0, pond));
     const S = this.own(wetSurfaces(this.wet)), k = this.map.slick;
     // (a map whose clay goes to grease when it is wet, map.slick: its earth and turf with that much of their grip then)
@@ -692,19 +698,47 @@ export class World {
     return 1 + (d - 1) * (1 - t * t * (3 - 2 * t));
   }
 
-  deform(x, z, fx, fz, hw, hl, press, dig) {
-    // (a tyre spinning on firm ground, pressing none of it: as deep as the loose layer on top, or a rut there)
-    if (press > 0) return this.deformGrid.stamp(x, z, fx, fz, hw, hl, press, dig, this._sinkAt ||= (px, pz) => this.maxSinkAt(px, pz));
-    return this.deformGrid.stamp(x, z, fx, fz, hw, hl, 0, dig, this._digAt ||= (px, pz) => Math.max(this.maxSinkAt(px, pz), this.maxSinkAt(px, pz, 'loose')));
+  /**
+   * maxSinkAt at the middle of a cell of C metres, kept: a tyre presses the same few cells eight times a frame, and each time it was worked out anew, from
+   * the logs, the tracks and the bogs round it. Forgotten as the rain makes it softer or something is laid there (forgetSinks).
+   */
+  sinks(C, dug) {
+    const S = new Map(), N = 64; let key = NaN, last = null;
+    const at = (x, z) => {
+      const ix = Math.floor(x / C), iz = Math.floor(z / C), cx = Math.floor(ix / N), cz = Math.floor(iz / N), k = cx * 65536 + cz;
+      if (k !== key) { last = S.get(k); if (!last) { if (S.size > 24) S.clear(); S.set(k, last = new Float32Array(N * N).fill(-1)); } key = k; }
+      const i = (iz - cz * N) * N + ix - cx * N; let v = last[i];
+      if (v < 0) { v = this.maxSinkAt(x, z); if (dug) v = Math.max(v, this.maxSinkAt(x, z, 'loose')); last[i] = v; }
+      return v;
+    };
+    at.forget = () => { S.clear(); key = NaN; last = null; };
+    return at;
+  }
+  /** What can be pressed in the ground's own cells and the skin's: by a tyre pressing it, and by one digging (the loose layer on top of firm ground too). */
+  get sinkers() { return (this._sinkers ||= { press: this.sinks(DEFORM_CELL, false), dig: this.sinks(DEFORM_CELL, true), skin: this.sinks(SKIN_CELL, false), skinDig: this.sinks(SKIN_CELL, true) }); }
+  forgetSinks() { if (this._sinkers) for (const k in this._sinkers) this._sinkers[k].forget(); }
+
+  /**
+   * Ground pressed under a tyre (world/Deform.js stamp), and its skin as deep as that leaves it (world/MudSkin.js); side: how much it slides to the left of
+   * the way it points (-1 to 1), and pushes that way what it presses out. A tyre spinning on firm ground, pressing none of it, digs as deep as the loose
+   * layer on top, or a rut there.
+   */
+  deform(x, z, fx, fz, hw, hl, press, dig, side = 0) {
+    const S = this.sinkers, firm = !(press > 0), deep = this.deformGrid.stamp(x, z, fx, fz, hw, hl, firm ? 0 : press, dig, firm ? S.dig : S.press);
+    if (deep > 0.002) this.skin.stamp(x, z, fx, fz, hw, hl, deep, 0, firm ? S.skinDig : S.skin, PILES[this.surfaceId(x, z)] ?? 0.3, side);
+    return deep;
   }
 
   /** How much further (m) the ground at (x, z) can be pressed down. */
   give(x, z) { return Math.max(0, this.maxSinkAt(x, z) - this.deformGrid.get(x, z)); }
 
   /** A tyre r in radius, its hub over (x, z), sunk `deep` in soft mud, shoving it aside ahead (world/Deform.js shove). */
-  shove(x, z, fx, fz, hw, r, deep, k) { this.deformGrid.shove(x, z, fx, fz, hw, r, deep, k, this._sinkAt ||= (px, pz) => this.maxSinkAt(px, pz)); }
+  shove(x, z, fx, fz, hw, r, deep, k, side = 0) {
+    this.deformGrid.shove(x, z, fx, fz, hw, r, deep, k, this.sinkers.press);
+    this.skin.shove(x, z, fx, fz, hw, r, deep, k, this.sinkers.skin, PILES[this.surfaceId(x, z)] ?? 0.3, side);
+  }
 
-  fill(x, z, r, up) { this.deformGrid.fill(x, z, r, up); }
+  fill(x, z, r, up) { this.deformGrid.fill(x, z, r, up); this.skin.fill(x, z, r, up); }
 
   /**
    * Soft mud closing over the ruts pressed in it, over dt seconds: call it a frame, with the trucks near by (keep:
@@ -712,9 +746,10 @@ export class World {
    * while after it was last pressed (world/Deform.js settle); dry sand runs down to as steep as it lies; firm mud and snow keep their ruts.
    */
   settle(dt, keep = []) {
-    return this.deformGrid.settle(dt, keep, this._slumpAt ||= (x, z) => (this.surfaceId(x, z) === SURFACE.MUD ? Math.min(1, Math.max(0, (this.softness(x, z) - 1.3) / 1.2)) : 0),
-      // (dry sand lies no steeper than 33 degrees; damp, or rained on, it holds its walls)
-      this.wet > 0.3 ? null : (this._liesAt ||= (x, z) => (this.surfaceId(x, z) === SURFACE.SAND ? 0.16 : 0)));
+    const slump = (this._slumpAt ||= (x, z) => (this.surfaceId(x, z) === SURFACE.MUD ? Math.min(1, Math.max(0, (this.softness(x, z) - 1.3) / 1.2)) : 0));
+    // (dry sand lies no steeper than 33 degrees; damp, or rained on, it holds its walls)
+    const lies = this.wet > 0.3 ? null : (this._liesAt ||= (x, z) => (this.surfaceId(x, z) === SURFACE.SAND ? 0.16 : 0)), fine = lies && (this._liesFine ||= (x, z) => lies(x, z) / 2);
+    return this.deformGrid.settle(dt, keep, slump, lies) + this.skin.settle(dt, keep, slump, fine);
   }
 
   /**

@@ -1124,12 +1124,14 @@ export class Vehicle {
         // (and worked by the tyre rolling through, it goes softer: Surfaces.js knead; a spinning one digs the faster the
         // softer it is)
         const roll = Math.min(1, Math.abs(w.vHub.x * w.fX + w.vHub.z * w.fZ) * dt / contactLen);
-        w.sink = ground.deform(w.cx, w.cz, w.fX, w.fZ, tyre.footW * 0.5, contactLen * 0.5, zEq, dig * Math.sqrt(soft) + (surf.knead || 0) * zEq * roll);
+        // (pushed sideways it piles up on that side what it shoves out: world/Deform.js heap)
+        const side = Math.max(-0.9, Math.min(0.9, (w.vHub.x * w.fZ - w.vHub.z * w.fX) / 1.5));
+        w.sink = ground.deform(w.cx, w.cz, w.fX, w.fZ, tyre.footW * 0.5, contactLen * 0.5, zEq, dig * Math.sqrt(soft) + (surf.knead || 0) * zEq * roll, side);
         // (soft mud gives way ahead of the tyre, which ploughs through it: only firm mud leaves it a wall to climb)
         const soup = surf.id === SURFACE.MUD ? Math.min(1, 0.92 + 0.3 * (soft - 1)) : 0;
         if (soup > 0 && w.sink > 0.05 && ground.shove) {
           const l = Math.hypot(w.headX, w.headZ) || 1, a = (w.cx - w.hub.x) * w.headX / l + (w.cz - w.hub.z) * w.headZ / l;
-          ground.shove(w.hub.x, w.hub.z, w.headX / l, w.headZ / l, tyre.footW * 0.5, r, Math.min(r, w.sink + r - Math.sqrt(Math.max(0, r * r - a * a))), soup);
+          ground.shove(w.hub.x, w.hub.z, w.headX / l, w.headZ / l, tyre.footW * 0.5, r, Math.min(r, w.sink + r - Math.sqrt(Math.max(0, r * r - a * a))), soup, side);
         }
       } else if (dig > 0 && ground.deform) {
         // (dug a tenth of a millimetre at a time: a step's own is too little for the ground to keep)

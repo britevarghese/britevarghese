@@ -1,7 +1,6 @@
-// Ruts: how far soft ground (mud, sand, snow) has been pressed down, on a sparse grid of small cells. Tyres stamp
+// Ruts as the tyres feel them: how far soft ground (mud, sand, snow) has been pressed down, on a sparse grid of small cells. Tyres stamp
 // it (Vehicle.js) and it never springs back, so every truck that passes deepens the track for the next one. The
-// ground's height subtracts it; the renderer rebuilds the terrain where it changed (dirty chunks, and which quarters
-// of them: the finest terrain patches are a quarter of a chunk).
+// ground's height subtracts it. What is seen of them is world/MudSkin.js, pressed along with it.
 
 const CELL = 0.25;          // m
 const N = 64;               // cells per chunk side (16 m)
@@ -9,14 +8,10 @@ const SPAN = CELL * N;
 const RUN = 16;             // s: how long soupy mud goes on running back into a rut (settle)
 const STEP = 0.4;          // s between its steps
 const KEEP = 2.8;           // m about a truck its ruts are left as they are
-const REACH = 4;            // cells: how far a change shows in the terrain drawn round it (see markNear)
 
 export class DeformGrid {
   constructor() {
     this.chunks = new Map();
-    this.dirty = new Set();
-    this.quads = new Map();     // dirty chunk -> which quarters changed (bits 1 << (qx + 2 qz))
-    this.taken = new Map();     // (the same, for the chunks the last takeDirty returned)
     this.lastKey = NaN;         // the chunk the last lookup found (most lookups land in the same one), while the
     this.lastChunk = undefined; // chunks stay as many as they were then
     this.lastSize = -1;
@@ -82,8 +77,6 @@ export class DeformGrid {
         const next = Math.min(lim, Math.max(cur, press * w) + dig * w);
         if (next > cur + 1e-5) {
           c[i] = next;
-          this.dirty.add(cxk * 65536 + czk);
-          this.markNear(cxk, czk, ix - cxk * N, iz - czk * N);
           this.fresh.set(cxk * 65536 + czk, 0);
           this.version++;
         }
@@ -110,8 +103,7 @@ export class DeformGrid {
       const lim = maxSink((ix + 0.5) * CELL, (iz + 0.5) * CELL), next = Math.min(lim, want), g = c || this.chunk(cx, cz, true);
       if (next <= g[i] + 1e-3) continue;
       g[i] = next;
-      this.dirty.add(cx * 65536 + cz); this.fresh.set(cx * 65536 + cz, 0);
-      this.markNear(cx, cz, li, lk);
+      this.fresh.set(cx * 65536 + cz, 0);
       this.version++;
     }
   }
@@ -122,8 +114,7 @@ export class DeformGrid {
       const cx = Math.floor(ix / N), cz = Math.floor(iz / N), c = this.chunk(cx, cz, false), li = ix - cx * N, lk = iz - cz * N, i = lk * N + li;
       if (!c || c[i] <= 0) continue;
       c[i] = Math.max(0, c[i] - up);
-      this.dirty.add(cx * 65536 + cz); this.fresh.set(cx * 65536 + cz, 0);
-      this.markNear(cx, cz, li, lk);
+      this.fresh.set(cx * 65536 + cz, 0);
       this.version++;
     }
   }
@@ -173,46 +164,16 @@ export class DeformGrid {
           // (what is too high over a cell beside it goes down into that: half of it each turn, as much as comes in from the others)
           let n = d; for (const q of [l, r, u, b]) { const over = Math.abs(q - d) - most; if (over > 0) n += Math.sign(q - d) * over * 0.22; }
           n = Math.max(0, n); if (Math.abs(n - d) < 1e-3) continue;
-          c[i] = n; any = true; moved++; this.markNear(cx, cz, lx, lz); continue;
+          c[i] = n; any = true; moved++; continue;
         }
         // (the walls run down into the floor; and the floor rises, the mud round it pushing in)
         const n = Math.max(0, d + ((l + r + u + b) / 4 - d) * Math.min(0.5, 0.22 * s * h) - d * 0.045 * s * h);
         if (Math.abs(n - d) < 2e-5) continue;
         c[i] = n; any = true; moved++;
-        this.markNear(cx, cz, lx, lz);
       }
-      if (any) { this.dirty.add(key); this.version++; }
+      if (any) this.version++;
     }
     return moved;
-  }
-
-  /**
-   * Mark the quarters of the chunks whose drawn ground a changed cell (li, lk of chunk cx, cz) reaches: its own, and
-   * its neighbours' where it lies within REACH cells of them (a point's height reads the cells round it, its berm
-   * the ruts half a metre off, its normal the next point's).
-   */
-  markNear(cx, cz, li, lk) {
-    const M = REACH, H = N / 2, edge = li < M || li >= N - M || lk < M || lk >= N - M;
-    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
-      if ((dx || dz) && !edge) continue;
-      const x = li - dx * N, z = lk - dz * N;
-      if (x < -M || x >= N + M || z < -M || z >= N + M) continue;
-      const x0 = Math.max(0, x - M) >= H ? 1 : 0, x1 = Math.min(N - 1, x + M) >= H ? 1 : 0;
-      const z0 = Math.max(0, z - M) >= H ? 2 : 0, z1 = Math.min(N - 1, z + M) >= H ? 2 : 0;
-      const key = (cx + dx) * 65536 + cz + dz;
-      if (dx || dz) this.dirty.add(key);
-      this.quads.set(key, (this.quads.get(key) | 0) | (1 << (x0 + z0)) | (1 << (x1 + z0)) | (1 << (x0 + z1)) | (1 << (x1 + z1)));
-    }
-  }
-
-  /** Chunk keys changed since the last call (for the renderer). */
-  takeDirty() {
-    if (this.dirty.size === 0) return null;
-    const out = [...this.dirty];
-    this.dirty.clear();
-    const t = this.taken;
-    this.taken = this.quads; this.quads = t; t.clear();
-    return out;
   }
 
   /** Chunk key -> world rectangle [x0, z0, x1, z1]. */

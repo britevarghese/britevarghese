@@ -100,10 +100,10 @@ export class OpenWorld {
     this.onRegion = [];          // (called with each map as it comes in)
     this.propList = []; this.props = [];
     // the ruts pressed on each map, for its renderers (render/WorldView.js): map id -> chunk keys, or null
-    this.deformGrid = {
+    this.skin = {
       takeDirty: () => {
         let out = null;
-        for (const r of this.regions) { const d = r.world.deformGrid.takeDirty(); if (d) (out ||= new Map()).set(r.id, d); }
+        for (const r of this.regions) { const d = r.world.skin.takeDirty(); if (d) (out ||= new Map()).set(r.id, d); }
         return out;
       },
     };
@@ -242,14 +242,14 @@ export class OpenWorld {
   boulderTop(x, z) { const r = this.regionAt(x, z); return r ? r.world.boulderTop(x - r.cx, z - r.cz) : -Infinity; }
   maxSinkAt(x, z) { const r = this.regionAt(x, z); return r ? r.world.maxSinkAt(x - r.cx, z - r.cz) : 0; }
   softness(x, z) { const r = this.regionAt(x, z); return r ? r.world.softness(x - r.cx, z - r.cz) : 1; }
-  deform(x, z, fx, fz, hw, hl, press, dig) { const r = this.regionAt(x, z); return r ? r.world.deform(x - r.cx, z - r.cz, fx, fz, hw, hl, press, dig) : 0; }
+  deform(x, z, fx, fz, hw, hl, press, dig, side = 0) { const r = this.regionAt(x, z); return r ? r.world.deform(x - r.cx, z - r.cz, fx, fz, hw, hl, press, dig, side) : 0; }
   fill(x, z, r, up) { const rg = this.regionAt(x, z); rg?.world.fill(x - rg.cx, z - rg.cz, r, up); }
   give(x, z) { const r = this.regionAt(x, z); return r ? r.world.give(x - r.cx, z - r.cz) : 0; }
-  shove(x, z, fx, fz, hw, r, deep, k) { const rg = this.regionAt(x, z); rg?.world.shove(x - rg.cx, z - rg.cz, fx, fz, hw, r, deep, k); }
+  shove(x, z, fx, fz, hw, r, deep, k, side = 0) { const rg = this.regionAt(x, z); rg?.world.shove(x - rg.cx, z - rg.cz, fx, fz, hw, r, deep, k, side); }
   /** Soft mud closing over its ruts on every map (World.js settle), over dt s; keep: the trucks near by ([{ x, z }]). */
   settle(dt, keep = []) {
     let n = 0;
-    for (const r of this.regions) if (r.world.deformGrid.fresh.size) n += r.world.settle(dt, keep.map((p) => ({ x: p.x - r.cx, z: p.z - r.cz })));
+    for (const r of this.regions) if (r.world.deformGrid.fresh.size || r.world.skin.fresh.size) n += r.world.settle(dt, keep.map((p) => ({ x: p.x - r.cx, z: p.z - r.cz })));
     return n;
   }
   rutsAcross(x, z, ax, az, n, step, out) { const r = this.regionAt(x, z); return r ? r.world.rutsAcross(x - r.cx, z - r.cz, ax, az, n, step, out) : out.fill(0); }
