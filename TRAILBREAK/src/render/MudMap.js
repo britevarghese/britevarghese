@@ -5,7 +5,7 @@
 // patch used to be made anew on the processor for that, two a frame, at 25 cm: the ruts came in late, and as soft dips.
 //
 // It is TILE m squares of the world, K by K of them, laid in the picture by where they are (a square's place is its index mod K, so the picture wraps
-// round): driving on, those left behind are written over with the ones ahead. Only the cells that changed are sent, a few hundred a frame.
+// round): driving on, those left behind are written over with the ones ahead. Only the cells that changed are sent, a few hundred a frame, on every graphics level.
 import * as THREE from 'three';
 import { SKIN_CELL, SKIN_SPAN, SKIN_N } from '../world/MudSkin.js';
 
