@@ -71,8 +71,8 @@ export function currentSpeed(depth, slope) {
 /** How much softer than its kind the mud in a graded trail's mud hole is; the squares deep mud is found by (m). */
 const HOLE_SOFT = 1.7, TRACK_SOFT = 1.45, SOFT_CELL = 64;
 
-// how much of what a tyre presses out of each ground piles up beside its rut (world/Deform.js heap; the rest is packed down under it)
-const PILES = { [SURFACE.MUD]: 0.62, [SURFACE.SAND]: 0.5, [SURFACE.SNOW]: 0.42, [SURFACE.RIVERBED]: 0.4 };
+// how much of what a tyre presses out of each ground piles up beside its rut, and in how rough lumps (world/MudSkin.js heap; the rest is packed down under it)
+const PILES = { [SURFACE.MUD]: [0.62, 1], [SURFACE.SAND]: [0.5, 0.1], [SURFACE.SNOW]: [0.42, 0.7], [SURFACE.RIVERBED]: [0.4, 0.6] }, PILE = [0.3, 0.8];
 
 export class World {
   /**
@@ -725,7 +725,7 @@ export class World {
    */
   deform(x, z, fx, fz, hw, hl, press, dig, side = 0) {
     const S = this.sinkers, firm = !(press > 0), deep = this.deformGrid.stamp(x, z, fx, fz, hw, hl, firm ? 0 : press, dig, firm ? S.dig : S.press);
-    if (deep > 0.002) this.skin.stamp(x, z, fx, fz, hw, hl, deep, 0, firm ? S.skinDig : S.skin, PILES[this.surfaceId(x, z)] ?? 0.3, side);
+    if (deep > 0.002) { const [pile, rough] = PILES[this.surfaceId(x, z)] || PILE; this.skin.stamp(x, z, fx, fz, hw, hl, deep, 0, firm ? S.skinDig : S.skin, pile, side, rough); }
     return deep;
   }
 
@@ -735,7 +735,7 @@ export class World {
   /** A tyre r in radius, its hub over (x, z), sunk `deep` in soft mud, shoving it aside ahead (world/Deform.js shove). */
   shove(x, z, fx, fz, hw, r, deep, k, side = 0) {
     this.deformGrid.shove(x, z, fx, fz, hw, r, deep, k, this.sinkers.press);
-    this.skin.shove(x, z, fx, fz, hw, r, deep, k, this.sinkers.skin, PILES[this.surfaceId(x, z)] ?? 0.3, side);
+    const [pile, rough] = PILES[this.surfaceId(x, z)] || PILE; this.skin.shove(x, z, fx, fz, hw, r, deep, k, this.sinkers.skin, pile, side, rough);
   }
 
   fill(x, z, r, up) { this.deformGrid.fill(x, z, r, up); this.skin.fill(x, z, r, up); }

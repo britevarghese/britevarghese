@@ -36,7 +36,7 @@ import { idle } from '../core/Idle.js';
 
 // The ground's points put where the ruts are this moment (render/MudMap.js), in place of where they were when the patch was made (rut.x); and the shadow it
 // casts by the same.
-const LIVE_GLSL = `{ vec2 q = (modelMatrix * vec4(position, 1.0)).xz; float k = mudIn(q); if (k > 0.0) transformed.y += (rut.x - mudAt(q)) * k; }`;
+const LIVE_GLSL = `{ vec2 q = (modelMatrix * vec4(position, 1.0)).xz; float k = mudIn(q); if (k > 0.0) transformed.y += (rut.x - mudSoft(q)) * k; }`;
 const LIVE_DEPTH = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
 LIVE_DEPTH.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, MUD_UNIFORMS); sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nattribute vec3 rut;\n${MUD_GLSL}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${LIVE_GLSL}`); };
 LIVE_DEPTH.customProgramCacheKey = () => 'terrain by its live ruts';
@@ -366,6 +366,8 @@ float gBlades(vec2 p, vec3 v, vec3 n, float px) {
   return lit + left * 0.3;
 }
 // churned mud's relief (m): rounded lumps with creases between them, a stride across and a hand's (f1), fingers' (f2)
+// how deep a tyre's lugs pressed (0 to 1) where it had rolled al metres, ac of the way across its tread (-1 to 1)
+float trkLug(float al, float ac) { float sh = smoothstep(0.55, 0.65, abs(ac)), t = clamp(sin(6.2832 * fract(al / ${LUG} + abs(ac) * 0.45 * (1.0 - sh) + sh * 0.5)) * 1.25 + 0.5, 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
 float gLump(vec2 q, float f1, float f2) {
   float a = 2.0 * tn(q * 1.55) - 1.0, b = 2.0 * tn(q * 4.3 + 7.3) - 1.0;
   float c = smoothstep(0.5, 0.85, tn(q * 9.1 + 21.0));
@@ -669,8 +671,9 @@ vec3 gBase = normalize(vWNormal);
 // pushed out is piled up (m); gHollow: how deep it lies among what is round it, out of much of the sky's light
 vec4 vWet = vWet0; float gHeap = 0.0, gHollow = 0.0, gCut = 0.0; vec2 gRutS = vRut;
 ${this.far ? '' : `{ float k = mudIn(vWPos.xz); if (k > 0.0) {
-  float d = mudAt(vWPos.xz); gRutS = mix(vRut, mudSlope(vWPos.xz), k); gHeap = max(0.0, -d) * k;
-  float e = 0.2; vec4 by = vec4(mudAt(vWPos.xz + vec2(e, 0.0)), mudAt(vWPos.xz - vec2(e, 0.0)), mudAt(vWPos.xz + vec2(0.0, e)), mudAt(vWPos.xz - vec2(0.0, e)));
+  float d = mudAt(vWPos.xz), e = 0.2; vec4 by = vec4(mudAt(vWPos.xz + vec2(e, 0.0)), mudAt(vWPos.xz - vec2(e, 0.0)), mudAt(vWPos.xz + vec2(0.0, e)), mudAt(vWPos.xz - vec2(0.0, e)));
+  // (most of the ground has no rut in it: nothing more to find out there)
+  gRutS = mix(vRut, abs(d) + dot(abs(by), vec4(1.0)) > 0.002 ? mudSlope(vWPos.xz) : vec2(0.0), k); gHeap = max(0.0, -d) * k;
   gHollow = clamp((d - dot(by, vec4(0.25))) * 4.5, 0.0, 1.0) * k;
   // (water lies level, in the floor: as deep there as the deepest round it less a hand's breadth, not up the walls)
   float floor_ = smoothstep(0.8, 0.93, d / max(0.02, max(max(by.x, by.y), max(max(by.z, by.w), d)))) * (1.0 - smoothstep(0.35, 0.8, length(gRutS)));
@@ -937,21 +940,24 @@ ${G ? `
         }
         // wet: in the mud its ruts, and water standing along stretches of them; on earth, damp in their floors
         float pn = tn(vec2(s * 0.16, 2.3 + sign(u) * 5.0));
-        gTrkPool = smoothstep(0.08, 0.4, floorK) * smoothstep(0.4 - 0.25 * uDeepMud, 0.62 - 0.25 * uDeepMud, pn) * wm * fade;
+        // (water is there or it isn't, its edge in and out among the lumps: thinned out to nothing it lay over the mud like a band of smoke; and a tyre just through here has ploughed it under)
+        float ragged = (tn(vWPos.xz * 1.9 + 3.1) - 0.5) * 0.9 + (tn(vWPos.xz * 6.5) - 0.5) * 0.45 + (tn(vWPos.xz * 19.0) - 0.5) * 0.12, fresh = 1.0 - smoothstep(0.004, 0.03, max(gHeap, vWet.w * ${RUT_FULL.toFixed(2)}));
+        float need = mix(1.5, 0.62, smoothstep(0.4 - 0.25 * uDeepMud, 0.62 - 0.25 * uDeepMud, pn)) + ragged;
+        gTrkPool = smoothstep(need - 0.05, need + 0.05, floorK) * wm * smoothstep(0.08, 0.2, fade) * fresh;
         // (and after rain, on earth too, over half their length: puddles a few metres long, wet earth between them,
         // filled up from the floor as the rain has filled them, uPond, to the edge the physics' twin finds,
         // world/Worn.js rainWater: where the rut is 1 - 0.65 of the fill as deep as at its middle)
         float fk = uPond * smoothstep(0.48, 0.6, tn(vec2(s * 0.32, 7.1 + sign(u) * 5.0))), pe = 1.0 - 0.65 * fk;
         // (its edge in and out round the clods and the lugs' prints: straight down both sides it was a strip of grey tape)
-        pe += ((tn(vWPos.xz * 2.6 + 3.1) - 0.5) * 0.34 + (tn(vWPos.xz * 8.5) - 0.5) * 0.2) * fade * min(1.0, fk * 4.0);
-        gTrkPool = max(gTrkPool, smoothstep(pe - 0.12, pe + 0.04, floorK) * smoothstep(0.0, 0.15, fk) * (wd + wm) * fade);
+        pe += ((tn(vWPos.xz * 2.6 + 3.1) - 0.5) * 0.34 + (tn(vWPos.xz * 8.5) - 0.5) * 0.2) * fade * min(1.0, fk * 4.0) + ragged * 0.6 * wm;
+        gTrkPool = max(gTrkPool, smoothstep(pe - 0.12, pe + 0.04, floorK) * smoothstep(0.0, 0.15, fk) * (wd * fade + wm * smoothstep(0.08, 0.2, fade)) * fresh);
         gTrkWet = inRut * fade * (wm * 0.75 + wd * (0.12 + 0.3 * damp)) * (1.0 - drained);
       }
     }
     // tyre tracks (render/TrackMap.js): the ground the tyres have just rolled over, pressed darker (grass crushed browner,
     // mud smoothed and wet), the lugs of the tread printed in it across the way they rolled (smeared where they spun),
     // the track's walls and the lugs lit as relief; gone where a pixel is too coarse to show them
-    vec3 tyreTilt = vec3(0.0), spoil = vec3(0.0); float trkPress = 0.0, spoilW = 1.0;
+    vec3 tyreTilt = vec3(0.0), spoil = vec3(0.0); float trkPress = 0.0, spoilW = 1.0, trkPrint = 0.0;
     float tpx = max(length(fwidth(vWPos.xz)), 1e-3);
     if (vWPos.x > uTrkWin.x && vWPos.z > uTrkWin.y && vWPos.x < uTrkWin.z && vWPos.z < uTrkWin.w && tpx < 0.3) {
       vec2 tuv = vWPos.xz / uTrkSpan;
@@ -980,11 +986,19 @@ ${G ? `
         vec2 dir = trkDir(tk);
         float ac = clamp(tm.g / tm.r * 2.0 - 1.0, -1.0, 1.0);
         // the lugs: chevrons down the middle of the tread, 11 cm apart, staggered blocks on its shoulders
-        float sh = smoothstep(0.55, 0.65, abs(ac));
         // (by how far the tyre had rolled: they follow it round a bend)
-        float ph = fract((trkRolled(tk) + dot((fract(tp) - 0.5) * uTrkSpan / tz.x, dir)) / ${LUG} + abs(ac) * 0.45 * (1.0 - sh) + sh * 0.5);
+        float al = trkRolled(tk) + dot((fract(tp) - 0.5) * uTrkSpan / tz.x, dir), seen = 1.0;
+        // (and they have depth: the eye, looking along the ground, sees into each print past its near edge, so what is met lies a little further on, the
+        // deeper the further (parallax: twice over is near enough for so shallow a thing); and the sun, as low as it stands, leaves its side away from it dark)
+        if (uRelief > 0.0 && tpx < 0.02) {
+          vec3 V = normalize(cameraPosition - vWPos); vec2 vt = V.xz / max(V.y, 0.22), lt2 = uLightD.xz / max(uLightD.y, 0.2), pr = vec2(-dir.y, dir.x); float dp = L.y * 0.55 * clean, al0 = al, ac0 = ac;
+          for (int j = 0; j < 2; j++) { vec2 o = -vt * dp * trkLug(al, ac); al = al0 + dot(o, dir); ac = clamp(ac0 + dot(o, pr) / 0.14, -1.0, 1.0); }
+          vec2 o = lt2 * dp * 0.5; seen = 1.0 - 0.5 * clamp((trkLug(al, ac) - trkLug(al + dot(o, dir), ac + dot(o, pr) / 0.14)) * 1.6, 0.0, 1.0) * (1.0 - smoothstep(0.008, 0.02, tpx));
+        }
+        float sh = smoothstep(0.55, 0.65, abs(ac));
+        float ph = fract(al / ${LUG} + abs(ac) * 0.45 * (1.0 - sh) + sh * 0.5);
         float sn = sin(6.2832 * ph), lt = clamp(sn * 1.25 + 0.5, 0.0, 1.0);
-        float lug = lt * lt * (3.0 - 2.0 * lt);
+        float lug = lt * lt * (3.0 - 2.0 * lt); trkPrint = st * clean;
         float dLug = 6.0 * lt * (1.0 - lt) * 1.25 * 6.2832 * cos(6.2832 * ph) / 0.11;
         float la = (1.0 - smoothstep(0.012, 0.04, tpx)) * clean * st;
         // (dry sand crumbles as the lug leaves it: a soft print, broken here and there)
@@ -999,7 +1013,7 @@ ${G ? `
         float tl = length(tyreTilt);
         if (tl > 0.8) tyreTilt *= 0.8 / tl;
         vec3 press = mix(vec3(1.0 - L.x), vec3(1.0 - L.x * 0.55, 1.0 - L.x * 0.75, 1.0 - L.x * 1.5), L.w);
-        alb *= mix(vec3(1.0), press, st) * (1.0 - mix(0.26, 0.13, crumb) * lug * la * step(0.001, L.y));
+        alb *= mix(vec3(1.0), press, st) * (1.0 - mix(0.26, 0.13, crumb) * lug * la * step(0.001, L.y)) * mix(1.0, seen, la);
         // turf torn up where a tyre spun or slid on it (its print smeared): the soil under it, damp and dark
         // (render/Grass.js takes the blades away there)
         float torn = L.w * st * (1.0 - smoothstep(0.25, 0.6, clean)) * smoothstep(0.35, 0.6, tm.r);
@@ -1060,7 +1074,7 @@ ${G ? `
       // (from a way off its lumps hide each other's shine: the earth's own brown, not a film of sky over all of it)
       { float off = mudW * smoothstep(7.0, 30.0, dist); rough = mix(rough, 1.0, 0.85 * off); alb = mix(alb, uMudAvg * vec3(1.08, 0.98, 0.7), 0.6 * off); gMudOff = off * tex; gSilt = mudW * tex; }
       float worked = max(smoothstep(0.03, 0.2, vWet.w), smoothstep(0.01, 0.06, gHeap));
-      float sl = mudW * max(smoothstep(0.1, 0.75, vWet.z), worked) * (1.0 - smoothstep(45.0, 110.0, dist));
+      float sl = mudW * max(smoothstep(0.1, 0.75, vWet.z), worked) * (1.0 - smoothstep(45.0, 110.0, dist)) * (1.0 - 0.6 * trkPrint);      // (a tyre that rolled clean leaves its print in it, not lumps)
       if (sl > 0.01) {
         vec2 q = vWPos.xz + (vec2(tn(vWPos.xz * 1.3 + 3.1), tn(vWPos.xz * 1.3 + 17.7)) - 0.5) * 0.7;
         float e = max(0.025, tpx), f1 = 1.0 - smoothstep(0.12, 0.4, tpx), f2 = 1.0 - smoothstep(0.04, 0.13, tpx);
@@ -1379,7 +1393,8 @@ ${G && !this.far && w.H ? `// (the shade of the hills, all over the map)
 { vec2 at = vWPos.xz - uCentre; if (max(abs(at.x), abs(at.y)) < uMapHalf) { float reach = sunReach(vWPos.y, at); reflectedLight.directDiffuse *= reach; reflectedLight.directSpecular *= reach; } }
 ` : ''}${G ? `// a wall the sun only grazes: the shadow map, a hand across to a pixel, can't tell which of it is lit, and a low sun left
 // a canyon's side in shreds of full light and full shade; the light goes from it evenly instead, as the wall turns away
-{ vec3 nW = gGround; float gz = mix(1.0, smoothstep(0.02, 0.36, dot(nW, uLightD)), smoothstep(0.80, 0.55, nW.y)); reflectedLight.directDiffuse *= gz; reflectedLight.directSpecular *= gz * mix(0.35, 1.0, max(gWet, gIce)); }` : ''}
+// (and the walls of a rut, whose flat triangles turned from the sun before the rounded wall did, in teeth)
+{ vec3 nW = gGround; float gz = mix(1.0, smoothstep(0.02, 0.36, dot(nW, uLightD)), max(smoothstep(0.80, 0.55, nW.y), smoothstep(0.06, 0.3, length(gRutS)))); reflectedLight.directDiffuse *= gz; reflectedLight.directSpecular *= gz * mix(0.35, 1.0, max(gWet, gIce)); }` : ''}
 ${G ? `// the woods' shade out where the shadow maps end: each crown's, thrown away from the sun by its height off the ground
 {
   float sk = smoothstep(50.0, 76.0, distance(vWPos, cameraPosition));
@@ -1945,7 +1960,7 @@ if (uMirror > 0.0) {
       const g = w.skin, o = Math.max(SKIN_CELL / 2, sp / 4);
       for (let k = -1; k <= V; k++) for (let i = -1; i <= V; i++) {
         const x = x0 + i * sp, z = z0 + k * sp, e = (k + 1) * VB + i + 1;
-        E[e] = Math.abs(x) < this.half && Math.abs(z) < this.half ? (sp <= SKIN_CELL ? g.raw(x, z) : (g.raw(x - o, z - o) + g.raw(x + o, z - o) + g.raw(x - o, z + o) + g.raw(x + o, z + o)) / 4) : 0;
+        E[e] = Math.abs(x) < this.half && Math.abs(z) < this.half ? ((g.raw(x - o, z - o) + g.raw(x + o, z - o) + g.raw(x - o, z + o) + g.raw(x + o, z + o)) / 4) : 0;
         if (i >= 0 && k >= 0 && i < V && k < V) D[k * V + i] = Math.max(0, E[e]);
       }
     }

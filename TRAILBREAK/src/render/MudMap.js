@@ -21,7 +21,13 @@ uniform highp sampler2D uMud;
 uniform vec4 uMudWin;
 float mudIn(vec2 p) { vec2 a = p - uMudWin.xy, b = uMudWin.zw - p; return smoothstep(0.3, 2.5, min(min(a.x, a.y), min(b.x, b.y))); }
 float mudAt(vec2 p) { return textureLod(uMud, p / ${SPAN.toFixed(1)}, 0.0).r; }
-vec2 mudSlope(vec2 p) { const float e = ${(SKIN_CELL / 2).toFixed(4)}; return vec2(mudAt(p - vec2(e, 0.0)) - mudAt(p + vec2(e, 0.0)), mudAt(p - vec2(0.0, e)) - mudAt(p + vec2(0.0, e))) / (2.0 * e); }`;
+// (and the mean of what lies round it, half a cell to every side: a point of the ground between two cells of a rut's wall took one or the other)
+float mudSoft(vec2 p) { const float e = ${(SKIN_CELL / 2).toFixed(4)}; return 0.25 * (mudAt(p + vec2(e, e)) + mudAt(p + vec2(-e, e)) + mudAt(p + vec2(e, -e)) + mudAt(p - vec2(e, e))); }
+// (by the eight about it: by two either way, a wall lying across the cells at a slant was lit in scallops)
+vec2 mudSlope(vec2 p) {
+  const float e = 0.11; float a = mudAt(p + vec2(-e, -e)), b = mudAt(p + vec2(0.0, -e)), c = mudAt(p + vec2(e, -e)), d = mudAt(p + vec2(-e, 0.0)), f = mudAt(p + vec2(e, 0.0)), g = mudAt(p + vec2(-e, e)), h = mudAt(p + vec2(0.0, e)), i = mudAt(p + vec2(e, e));
+  return vec2(a + 2.0 * d + g - c - 2.0 * f - i, a + 2.0 * b + c - g - 2.0 * h - i) / (8.0 * e);
+}`;
 
 const half = THREE.DataUtils.toHalfFloat, ZERO = half(0), mod = (a) => ((a % K) + K) % K;
 

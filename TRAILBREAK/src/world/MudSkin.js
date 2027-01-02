@@ -15,6 +15,7 @@ const REACH = 8;            // cells: how far a change shows in the terrain draw
 const MOST = 900;           // chunks kept (58 MB): past that the oldest far from here are forgotten, some 10 km of soft track behind
 const BANK = 0.36;          // m: how far out from the rut's edge its bank lies, and how high it can pile (m)
 const HEAP = 0.2;
+const EDGE = 0.075;         // m: how far either side of a tyre's edge the ground goes from pressed to not
 
 // (how it lies in lumps: about 1, a few hands across, and on those clods of a cell each, by where it is)
 const rnd = (a, b, k) => { let h = Math.imul(a, 374761393) + Math.imul(b, 668265263) + Math.imul(k, 1274126177) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
@@ -86,22 +87,20 @@ export class MudSkin {
    * `dig` deeper; nothing goes below maxSink(x, z). spoil: how much of what is pressed out piles up beside it, the more to
    * one side the more the tyre slides that way (side, -1 to 1: to the left of the way it points). Returns the depth at the centre.
    */
-  stamp(x, z, fx, fz, hw, hl, press, dig, maxSink, spoil = 0, side = 0) {
+  stamp(x, z, fx, fz, hw, hl, press, dig, maxSink, spoil = 0, side = 0, rough = 1) {
     const fl = Math.hypot(fx, fz) || 1;
     fx /= fl; fz /= fl;
     const ext = Math.max(hw, hl) + CELL;
     const i0 = Math.floor((x - ext) / CELL), i1 = Math.floor((x + ext) / CELL);
     const k0 = Math.floor((z - ext) / CELL), k1 = Math.floor((z + ext) / CELL);
-    const edge = 0.08;
     let a0 = 1e9, b0 = 1e9, a1 = -1e9, b1 = -1e9, out = 0;
     for (let ix = i0; ix <= i1; ix++) {
       for (let iz = k0; iz <= k1; iz++) {
         const px = (ix + 0.5) * CELL - x, pz = (iz + 0.5) * CELL - z;
         const along = Math.abs(px * fx + pz * fz), across = Math.abs(-px * fz + pz * fx);
-        if (along > hl + edge || across > hw + edge) continue;
-        const wA = along <= hl ? 1 : 1 - (along - hl) / edge;
-        const wC = across <= hw ? 1 : 1 - (across - hw) / edge;
-        const w = wA * wC, cur = this.cell(ix, iz), want = Math.max(cur, press * w) + dig * w;
+        if (along > hl + EDGE || across > hw + EDGE) continue;
+        // (its edge a cell wide: a rut lying across the cells at a slant had teeth down its sides)
+        const w = Math.min(1, (hl + EDGE - along) / (2 * EDGE)) * Math.min(1, (hw + EDGE - across) / (2 * EDGE)), cur = this.cell(ix, iz), want = Math.max(cur, press * w) + dig * w;
         if (want <= cur + 1e-5) continue;
         const lim = maxSink((ix + 0.5) * CELL, (iz + 0.5) * CELL);
         if (lim <= 0) continue;
@@ -113,28 +112,28 @@ export class MudSkin {
         if (ix < a0) a0 = ix; if (ix > a1) a1 = ix; if (iz < b0) b0 = iz; if (iz > b1) b1 = iz;
       }
     }
-    if (a1 >= a0) { this.mark(a0, b0, a1, b1); if (spoil > 0) this.heap(x, z, fx, fz, hw, hl, out * spoil, side, maxSink); }
+    if (a1 >= a0) { this.mark(a0, b0, a1, b1); if (spoil > 0) this.heap(x, z, fx, fz, hw, hl, out * spoil, side, maxSink, rough); }
     return this.get(x, z);
   }
 
   /**
    * What was pressed out of a tyre's rut piled up beside it: `vol` (m times cells), in a bank either side of the patch it pressed (stamp), highest
-   * a hand from its edge and gone BANK out, in lumps. What falls into another rut fills that; nothing lies where the ground is firm (maxSink 0), and no
+   * a hand from its edge and gone BANK out, in lumps (rough: 1 mud's clods, 0 none, as of sand). What falls into another rut fills that; nothing lies where the ground is firm (maxSink 0), and no
    * bank goes over HEAP.
    */
-  heap(x, z, fx, fz, hw, hl, vol, side, maxSink) {
+  heap(x, z, fx, fz, hw, hl, vol, side, maxSink, rough = 1) {
     if (!(vol > 1e-5)) return;
     const ext = Math.hypot(hw + BANK, hl) + CELL, i0 = Math.floor((x - ext) / CELL), i1 = Math.floor((x + ext) / CELL), k0 = Math.floor((z - ext) / CELL), k1 = Math.floor((z + ext) / CELL), B = (this._bank ||= []); let n = 0, sum = 0;
     for (let ix = i0; ix <= i1; ix++) for (let iz = k0; iz <= k1; iz++) {
       const px = (ix + 0.5) * CELL - x, pz = (iz + 0.5) * CELL - z; if (Math.abs(px * fx + pz * fz) > hl + CELL / 2) continue;
       const c = px * fz - pz * fx, o = Math.abs(c) - hw; if (o <= 0.03 || o >= BANK) continue;
-      const w = (o < 0.13 ? 0.4 + 0.6 * (o - 0.03) / 0.1 : (BANK - o) / (BANK - 0.13)) * Math.max(0, 1 + side * Math.sign(c)) * (o < 0.1 ? 0.5 + 0.5 * lump(ix, iz) : lump(ix, iz)); if (w <= 0) continue;
+      const w = (o < 0.11 ? 0.45 + 0.55 * (o - 0.03) / 0.08 : o < 0.19 ? 1 : (BANK - o) / (BANK - 0.19)) * Math.max(0, 1 + side * Math.sign(c)) * (1 + rough * (o < 0.1 ? 0.5 : 1) * (lump(ix, iz) - 1)); if (w <= 0) continue;
       B[n++] = ix; B[n++] = iz; B[n++] = w; sum += w;
     }
     if (!(sum > 0)) return;
     let a0 = 1e9, b0 = 1e9, a1 = -1e9, b1 = -1e9;
     for (let q = 0; q < n; q += 3) {
-      const ix = B[q], iz = B[q + 1], cur = this.cell(ix, iz), top = -HEAP * lump(ix, iz); if (cur <= top) continue;
+      const ix = B[q], iz = B[q + 1], cur = this.cell(ix, iz), top = -HEAP * (1 + rough * (lump(ix, iz) - 1)); if (cur <= top) continue;
       if (maxSink((ix + 0.5) * CELL, (iz + 0.5) * CELL) <= 0.01) continue;
       const cx = Math.floor(ix / N), cz = Math.floor(iz / N);
       this.chunk(cx, cz, true)[(iz - cz * N) * N + (ix - cx * N)] = Math.max(top, cur - vol * B[q + 2] / sum);
@@ -150,14 +149,14 @@ export class MudSkin {
    * the ground drawn straight from one cell to the next stands nowhere proud of it. Nothing goes below maxSink(x, z).
    * spoil, side: what it shoves piled up beside it, as by stamp.
    */
-  shove(x, z, fx, fz, hw, r, deep, k, maxSink, spoil = 0, side = 0) {
-    const lead = CELL / 2, reach = Math.sqrt(Math.max(0, 2 * r * deep - deep * deep)) + lead, ext = reach + hw + CELL, edge = 0.08;
+  shove(x, z, fx, fz, hw, r, deep, k, maxSink, spoil = 0, side = 0, rough = 1) {
+    const lead = CELL / 2, reach = Math.sqrt(Math.max(0, 2 * r * deep - deep * deep)) + lead, ext = reach + hw + CELL;
     const i0 = Math.floor((x - ext) / CELL), i1 = Math.floor((x + ext) / CELL), k0 = Math.floor((z - ext) / CELL), k1 = Math.floor((z + ext) / CELL);
     let a0 = 1e9, b0 = 1e9, a1 = -1e9, b1 = -1e9, out = 0;
     for (let ix = i0; ix <= i1; ix++) for (let iz = k0; iz <= k1; iz++) {
       const px = (ix + 0.5) * CELL - x, pz = (iz + 0.5) * CELL - z, along = Math.max(0, Math.abs(px * fx + pz * fz) - lead), across = Math.abs(-px * fz + pz * fx);
-      if (along >= reach - lead || across > hw + edge) continue;
-      const want = (deep - r + Math.sqrt(r * r - along * along)) * k * (across <= hw ? 1 : 1 - (across - hw) / edge), cur = this.cell(ix, iz);
+      if (along >= reach - lead || across > hw + EDGE) continue;
+      const want = (deep - r + Math.sqrt(r * r - along * along)) * k * Math.min(1, (hw + EDGE - across) / (2 * EDGE)), cur = this.cell(ix, iz);
       if (want <= cur + 1e-3) continue;
       const next = Math.min(maxSink((ix + 0.5) * CELL, (iz + 0.5) * CELL), want);
       if (next <= cur + 1e-3) continue;
@@ -166,7 +165,7 @@ export class MudSkin {
       out += next - Math.max(0, cur);
       if (ix < a0) a0 = ix; if (ix > a1) a1 = ix; if (iz < b0) b0 = iz; if (iz > b1) b1 = iz;
     }
-    if (a1 >= a0) { this.mark(a0, b0, a1, b1); if (spoil > 0) this.heap(x, z, fx, fz, hw, reach, out * spoil, side, maxSink); }
+    if (a1 >= a0) { this.mark(a0, b0, a1, b1); if (spoil > 0) this.heap(x, z, fx, fz, hw, reach, out * spoil, side, maxSink, rough); }
   }
 
   /** Soup running in under a tyre hanging in the hole it dug: the ground within r of (x, z) comes up by `up` m, to no higher than it lay. */
