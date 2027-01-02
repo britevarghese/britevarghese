@@ -434,7 +434,7 @@ export class TrafficManager {
       // behind the player's car stopped in a narrow street, the queue backed into the junction and locked it)
       if (c.state === 'drive') { c.stuckT = c.v < 0.3 && !c.dwell ? (c.stuckT || 0) + dt : 0;
         // (and how long it's got nowhere: shuffling to and fro in a knot, or waved on and held by turns, it never counted as stuck)
-        if (c.dwell || c.ckWait || c.ckHold || c.why === 'signal' || c.why === 'gate' || !(hyp(c.x - c.ax, c.z - c.az) < 4)) { c.ax = c.x; c.az = c.z; c.sT = 0; } else c.sT += dt; c.wantT = c.v < 0.35 && c.acc > 0.2 ? (c.wantT || 0) + dt : 0;   /* (how long it has wanted to go and couldn't) */
+        if (c.dwell || c.ckWait || c.ckHold || c.why === 'signal' || c.why === 'gate' || !(hyp(c.x - c.ax, c.z - c.az) < 4)) { c.ax = c.x; c.az = c.z; c.sT = 0; } else c.sT += dt;
         // (a parked one that has held somebody up for a while: its driver comes out and moves it)
         if (c.stuckT > 16 && c.whyCar?.state === 'parked' && !c.whyCar.bay) { const o = c.whyCar; o.state = 'drive'; o.parked = false; o.v = 0; o.stuckT = 0; o.latT = 0; c.stuckT = 0; }
         // (you've wanted to go for a while and can't: the queue's far end thins out where you aren't looking, so that those before you have somewhere to back off to)
@@ -724,11 +724,6 @@ export class TrafficManager {
     const near = (x, z, half) => { const dx = x - c.x, dz = z - c.z, al = dx * fx + dz * fz; return al < 0 && al > -(c.spec.l / 2 + half + d) && Math.abs(-dx * fz + dz * fx) < c.spec.w / 2 + 1; };
     if (this.cars.some((o) => o !== c && o.path && near(o.x, o.z, (o.spec.l || 4) / 2))) return false;
     return !dynamic.some((v) => near(v.physics.s.x, v.physics.s.z, 2.2)) && !(this.crossing || EMPTY).some((q) => near(q.x, q.z, 0.3)) && !this._bodyBehind(c, d);
-  }
-  // going backwards: will its side come round into somebody in the next half second? (a bus rolled back on a bend, its front swung out, over the toes of a man who had stood beside his scooter for a minute)
-  _swings(c, s) {
-    const hl = c.spec.l / 2 + 0.12, hw = c.spec.w / 2 + 0.14; if (s.vx * Math.sin(s.yaw) + s.vz * Math.cos(s.yaw) > -0.12) return false;
-    for (const t of [0.25, 0.5]) { const x = s.x + s.vx * t, z = s.z + s.vz * t, y = s.yaw + (s.yawRate || 0) * t, fx = Math.sin(y), fz = Math.cos(y); for (const L of [this.folk, this.verge, this.crossing]) if (L) for (let i = 0; i < L.length; i++) { const q = L[i], dx = q.x - x, dz = q.z - z; if (dx > 8 || dx < -8 || dz > 8 || dz < -8 || q.rideOf === c) continue; if (Math.abs(dx * fx + dz * fz) < hl && Math.abs(dz * fx - dx * fz) < hw) return true; } } return false;
   }
   // somebody on foot right behind it: the officer, whoever stands by, whoever walks at the road's edge (a car backed into the policeman who was sorting out the road for it)
   _bodyBehind(c, d) { const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw), hl = c.spec.l / 2, hw = c.spec.w / 2 + 0.3; for (const L of [this.folk, this.verge, this.crossing]) if (L) for (let i = 0; i < L.length; i++) { const q = L[i], dx = q.x - c.x, dz = q.z - c.z, al = dx * fx + dz * fz; if (al < 0 && al > -(hl + d + 0.3) && q.rideOf !== c && Math.abs(-dx * fz + dz * fx) < hw) return true; } return false; }
@@ -1023,8 +1018,7 @@ export class TrafficManager {
     if (vDes < 0.3 && sp < 0.8 && acc <= 0.05) { k.throttle = 0; k.brake = 0; k.handbrake = 1; }  // held at a stop (braking there would reverse)
     // (rolling backwards: the brake pedal is the way back from a standstill, so whoever braked hard for somebody behind them, backing off, went at them all the faster - 12 km/h, at the officer directing the traffic. With a person right
     // behind it stops dead; only then. Held cars rolling back a little is what opens a full junction: stopped always, or for a car behind too, or let go again in some other order, ten minutes of accidents ended with up to thirteen stuck)
-    if (!(c.backT > 0) && s.vx * Math.sin(s.yaw) + s.vz * Math.cos(s.yaw) < -0.12 && (this._bodyBehind(c, 1.3) || this._swings(c, s))) { k.brake = 0; k.throttle = 0; k.handbrake = 1; }
-    else if (c.backT > 0 && this._swings(c, s)) { c.backT = 0; k.brake = 0; k.throttle = 0; k.handbrake = 1; }
+    if (!(c.backT > 0) && s.vx * Math.sin(s.yaw) + s.vz * Math.cos(s.yaw) < -0.12 && this._bodyBehind(c, 1.3)) { k.brake = 0; k.throttle = 0; k.handbrake = 1; }
     if (c.backT > 0) { c.backT -= dt; k.throttle = 0; k.handbrake = 0; k.steer = 0; k.brake = along > -1.1 ? 0.45 : 0; }   // (backing off, see _drive)
     { const t = Math.min(dt, 0.1), n = Math.max(1, Math.ceil(t * 60 - 1e-3)); for (let i = 0; i < n; i++) P.step(t / n, k); }   // (as many steps as fill this picture exactly: see Vehicle.update)
     P.events.length = 0;

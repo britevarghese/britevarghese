@@ -1787,10 +1787,11 @@ Asked for: the physics and the nature of an off-road game (Over the Hill was nam
     roof of sheets with its green net by the cross street; the bus stand yellow with two floors and the stair's tower.
   - [x] Grass came up through the paving: the uneven off-road ground round you (WildView.js) didn't know the paved yards along this road (Wayside.js paveGap, KeralaWorld.js wildAt).
   - [x] Somebody pushing a broken-down vehicle jumped three metres (snaps.mjs): when one let go the others were counted anew and stood at the vehicle's other end at once.
-  - [x] Three vehicles stuck for six minutes at Peravoor's junction (1.28.0's round, overs.mjs at 59600,212346): an auto waited for somebody on their way, and they for a bus that was stuck itself but would have liked to go. What has
-    wanted to go for three seconds and can't no longer counts as coming (TrafficManager.js wantT); whoever has waited twenty-five seconds in the road walks on past what only creeps. (Four seconds of standing was too little: people stepped out
-    before every queue that started again.)
-  - [x] A bus that had backed off rolled on backwards round a bend and its side came up against a man by his scooter: while going backwards it looks where its sides will be too (TrafficManager.js _swings).
+  - [ ] Three vehicles stuck for six minutes at Peravoor's junction (1.28.0's round, overs.mjs at 59600,212346): an auto waited for somebody on their way, and they for a bus that was stuck itself but would have liked to go. Tried twice and taken
+    out again before the release: letting people walk past what stands (four seconds), or what has wanted to go for three seconds and can't. No fewer stuck on average (19 runs), and somebody touched by a vehicle in 6 of the 19 against none of 11 before.
+  - [ ] Seen in those runs: a bus that had backed off rolled on backwards round a bend, its side against a man by his scooter; a medic walking up against the nose of a car that was backing off; the fire crew brushed by a lorry in the queue and by an
+    auto going by; a car starting while somebody was still beside its nose.
+  - [ ] A pusher still moved 1 m in one step once (snaps.mjs, 123,000 steps; it was 3 m).
   - [ ] Still open in Kelakam: the blue five-storey building has no open decks.
   - [x] Traffic lights only where Kerala really has them (user: "There are no traffic light on those areas at all"): 533 places from OpenStreetMap in src/kerala/RealSignals.js. They stood wherever a lane joined a main road, thirteen
     of them round Manathana, whose nearest is 21 km off. My first list was several hundred metres out in the north (one latitude for all of Kerala): checked against Kannur, Mattannur, Kozhikode and Kochi since.
