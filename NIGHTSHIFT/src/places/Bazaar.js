@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { boardAt } from '../kerala/ShopSigns.js';
 import { LINEAR } from './Skin.js';
-import { LINE, SHOPS, FRONTS, ZEBRAS, PARKED } from './WayData.js';
+import { LINE, SHOPS, FRONTS, ZEBRAS, PARKED, STAND } from './WayData.js';
 
 // the road's line, from the junction (game x, z)
 const WAY = [[59654, 212334], [59639.6, 212342.5], [59628.6, 212346.6], [59616.5, 212348.3], [59596.4, 212346.9], [59583, 212343.7], [59542.7, 212333.2], [59503.7, 212318.8], [59406.5, 212266.7], [59393.9, 212253.3], [59378.8, 212231], [59368.9, 212220.9], [59351.8, 212210.9], [59336.2, 212205], [59308.3, 212195.5], [59281.9, 212187.8], [59255.3, 212181.9], [59231.8, 212181.4], [59196.4, 212183.5], [59160.9, 212192.7], [59120.1, 212199.4], [59069.8, 212203.4], [59034.8, 212202.1], [58994.4, 212193.1], [58950.7, 212184.1]];
@@ -201,7 +201,9 @@ export class Bazaar {
   }
   // what waits and what's parked along the road to Kanichar
   _parked() {
-    const t = this.t; for (const [s, side, off, k] of PARKED) { const [e, n, ue, un] = this.point(s), g = side === 'L' ? 1 : -1, oe = -un * g, on = ue * g; if (e < 5 || n < 5 || e > 1995 || n > 1995) continue; for (let o = 1.8; o < 9; o += 0.15) { const a = e + oe * o, b = n + on * o; if (t.onRoad(a, b, 0, -1, 9)) continue; const E = a + oe * off, N = b + on * off; if (!t.inBuilding?.(E, N, 1) && Math.abs(t.heightAt(E, N) - t.heightAt(a, b)) < 0.8) this.bays.push({ x: -(t.E0 + E), z: t.N0 + N, yaw: Math.atan2(-ue * g, un * g), key: `way${Math.round(s)}`, r: ((s * 7.31) % 1) * 0.75, auto: k === 'a', tight: 2.4, types: k === 'a' ? undefined : k !== 'c' ? [k] : ['m800', 'dzire', 'brezza', 'bolero', 'ertiga', 'minitruck'] }); break; } }
+    const t = this.t, kinds = (k) => (k === 'a' ? undefined : k !== 'c' ? [k] : ['m800', 'dzire', 'brezza', 'bolero', 'ertiga', 'minitruck']);
+    for (const [x, z, deg, k] of STAND) { const e = -x - t.E0, n = z - t.N0; if (e < 5 || n < 5 || e > 1995 || n > 1995) continue; for (const [u, v] of [[0, 0], [0, 1], [0, -1], [0, 2], [1.5, 0], [-1.5, 0], [0, 3], [0, -2]]) { const E = e + u, N = n + v, a = deg * Math.PI / 180, dx = Math.sin(a), dz = Math.cos(a); if ([-1.6, 0, 1.6].some((d) => { const p = E - dx * d, q = N + dz * d; return t.onRoad(p, q, 0.7, -1, 9) || t.inBuilding?.(p, q, 0.8); })) continue; this.bays.push({ x: -(t.E0 + E), z: t.N0 + N, yaw: a, key: `stand${Math.round(x)}`, r: ((x * 7.31) % 1) * 0.6, auto: k === 'a', tight: 2.4, types: kinds(k) }); break; } }
+    for (const [s, side, off, k] of PARKED) { const [e, n, ue, un] = this.point(s), g = side === 'L' ? 1 : -1, oe = -un * g, on = ue * g; if (e < 5 || n < 5 || e > 1995 || n > 1995) continue; for (let o = 1.8; o < 9; o += 0.15) { const a = e + oe * o, b = n + on * o; if (t.onRoad(a, b, 0, -1, 9)) continue; const E = a + oe * off, N = b + on * off; if (!t.inBuilding?.(E, N, 1) && Math.abs(t.heightAt(E, N) - t.heightAt(a, b)) < 0.8) this.bays.push({ x: -(t.E0 + E), z: t.N0 + N, yaw: Math.atan2(-ue * g, un * g), key: `way${Math.round(s)}`, r: ((s * 7.31) % 1) * 0.75, auto: k === 'a', tight: 2.4, types: kinds(k) }); break; } }
   }
   // the autos that wait for a fare: one behind the other on the earth beside the road to Iritty, on its west side
   _rank() {
