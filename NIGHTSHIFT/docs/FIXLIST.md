@@ -1791,7 +1791,7 @@ Asked for: the physics and the nature of an off-road game (Over the Hill was nam
     out again before the release: letting people walk past what stands (four seconds), or what has wanted to go for three seconds and can't. No fewer stuck on average (19 runs), and somebody touched by a vehicle in 6 of the 19 against none of 9 before (none of the six shows it as the direct cause).
   - [ ] Seen in those runs: a bus that had backed off rolled on backwards round a bend, its side against a man by his scooter; a medic walking up against the nose of a car that was backing off; the fire crew brushed by a lorry in the queue and by an
     auto going by; a car starting while somebody was still beside its nose.
-  - [ ] A pusher still moved 1 m in one step once (snaps.mjs, 123,000 steps; it was 3 m).
+  - [ ] A pusher still moves 1 to 1.5 m in one step, once in four minutes (snaps.mjs, 123,000 and 156,000 steps; it was 3 m; at 59656,212855 and 59658,212839).
   - [ ] Still open in Kelakam: the blue five-storey building has no open decks.
   - [x] Traffic lights only where Kerala really has them (user: "There are no traffic light on those areas at all"): 533 places from OpenStreetMap in src/kerala/RealSignals.js. They stood wherever a lane joined a main road, thirteen
     of them round Manathana, whose nearest is 21 km off. My first list was several hundred metres out in the north (one latitude for all of Kerala): checked against Kannur, Mattannur, Kozhikode and Kochi since.
