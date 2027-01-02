@@ -646,6 +646,7 @@ export class KeralaWorld {
     // (up to a yard's or a lane's edge smoothly: cut off there, the humps left gaps one saw the sky through)
     if (t.sta?.all.length) { if (t.sta.at(x, z, 0.6)) return 0; for (const r of [1.2, 2.6, 4]) if (t.sta.at(x + r, z) || t.sta.at(x - r, z) || t.sta.at(x, z + r) || t.sta.at(x, z - r) || t.sta.at(x + r * 0.7, z + r * 0.7) || t.sta.at(x - r * 0.7, z + r * 0.7) || t.sta.at(x + r * 0.7, z - r * 0.7) || t.sta.at(x - r * 0.7, z - r * 0.7)) { k *= smooth(0.8, 5.2, r); break; } }
     if (this.yards.length) { const g = this.yardGap(x, z); if (g < 0.5) return 0; if (g < 5) k *= smooth(0.5, 5, g); }
+    if (t.side) { const g = t.side.paveGap(e, n); if (g < 0.4) return 0; if (g < 4) k *= smooth(0.4, 4, g); }   // (the paved yards along the road to Kelakam: the humps came up through a church's paving as a patch of grass)
     if (t.prk?.near(e, n, 0.6) && t.classAt(e, n) !== C.sand) return 0;
     if (t.frt?.all.length && t.frt.near(e, n, 2) || t.sig?.all.length && t.sig.near(e, n) || t.fal?.all.length && t.fal.near(e, n, 1.5)) return 0;
     if (t.lan) { const g = t.lan.gap(e, n); if (g < 0.7) return 0; k *= smooth(0.7, 5, g); }

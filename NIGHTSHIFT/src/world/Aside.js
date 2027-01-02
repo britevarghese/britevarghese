@@ -91,13 +91,13 @@ export class Aside {
     const T = this.T, way = m.way; m.t += dt; m.by = m.by.filter((p) => this.game.peds.peds.includes(p) && p.shove?.c === c && !p.down && !p.flee && !p.fight);
     if (m.hands && !m.by.length) { this._end(c, m, false); if (m.bike) c.upright = false; c.asideAt = c.knockT + 2.5; return; }   // (whoever had it has let go: it stays there, a two-wheeler falls over again)
     // (till they've come up to it)
-    if (m.wait > 0) { m.wait -= dt; const there = m.by.filter((p) => p.stand?.push === c).length; if (there >= Math.min(2, m.by.length)) m.wait = Math.min(m.wait, there === m.by.length ? 0.6 : 2.5); for (const [i, p] of m.by.entries()) if (p.board?.then?.push === c) { const q = this._place(c, i, m.by.length, way.go); p.board.x = q.x; p.board.z = q.z; } if (m.wait > 0) return; }
+    if (m.wait > 0) { m.wait -= dt; const there = m.by.filter((p) => p.stand?.push === c).length; if (there >= Math.min(2, m.by.length)) m.wait = Math.min(m.wait, there === m.by.length ? 0.6 : 2.5); for (const [i, p] of m.by.entries()) if (p.board?.then?.push === c) { const q = this._place(c, p.shove?.i ?? i, p.shove?.n ?? m.by.length, way.go); p.board.x = q.x; p.board.z = q.z; } if (m.wait > 0) return; }
     // something in the way just now: they hold it
     const at = this._on(way, Math.min(way.len, m.s + 0.9)); _g.x = at.x; _g.z = at.z; _g.yaw = at.yaw; _g.spec.w = c.spec.w; _g.spec.l = c.spec.l; const stop = T.cars.some((o) => o !== c && Math.abs(o.x - c.x) < 14 && Math.abs(o.z - c.z) < 14 && T._overlap(_g, o)) || this._dyn(c).some((v) => this._hits(_g, v));
     if (stop && (m.held += dt) > 9) { this._end(c, m, false); c.asideAt = c.knockT + 2; return; }
     m.v += ((stop ? 0 : Math.min(m.top, 0.25 + (way.len - m.s) * 0.9)) - m.v) * Math.min(1, dt * 2); m.s = Math.min(way.len, m.s + m.v * dt); const q = this._on(way, m.s); c.x = q.x; c.z = q.z; c.yaw = q.yaw; c.s2.x = c.x; c.s2.z = c.z; c.s2.vx = c.s2.vz = c.s2.yawRate = 0; if (!way.shove) c.spin = (c.spin || 0) + m.v * dt * way.go / 0.31; c.pushed = m.v > 0.05;
     if (m.bike) { m.roll += (0.09 * (c.fall || 1) - m.roll) * Math.min(1, dt * 2.2); c.upright = true; c.roll = m.roll; c.pitch = (c.pitch || 0) * 0.9; c.y = this.game.world.layout.groundHeight(c.x, c.z, c.y + 0.3); }
-    for (const [i, p] of m.by.entries()) { const S = p.stand; if (S?.push !== c) continue; const o = this._place(c, i, m.by.length, way.go); S.x = o.x; S.z = o.z; S.yaw = o.yaw; S.v = m.v; }
+    for (const [i, p] of m.by.entries()) { const S = p.stand; if (S?.push !== c) continue; const o = this._place(c, p.shove?.i ?? i, p.shove?.n ?? m.by.length, way.go);   /* (each keeps the place he took: counted anew when one let go, the others were at the vehicle's other end at once, three metres in a step) */ S.x = o.x; S.z = o.z; S.yaw = o.yaw; S.v = m.v; }
     if (m.s >= way.len - 0.03) this._end(c, m, true);
   }
   // the ambulance, the police jeep, the recovery truck, stopped wherever the queue let them get to: over to the edge of the road from there, at a walking pace

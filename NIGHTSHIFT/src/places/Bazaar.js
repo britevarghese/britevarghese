@@ -135,7 +135,7 @@ export class Bazaar {
     if (!this.main) { for (const [a, b] of this.fill) for (const [c, q] of [[V, '#93583a'], [K, KC(4)]]) line(c, q, 19, a, b); return; } for (const [c, a, b] of [[V, '#8d6b50', '#8d6b50'], [K, KC(4), KC(10)]]) { line(c, a, 32, 0, 470); line(c, a, 19, 470, 750); dot(c, a, ...this.way[0], 42); const [e, n, ue, un] = this.point(216); dot(c, b, e - un * 15, n + ue * 15, 11); }
   }
   /** the bus stand's building, if this is it: two floors, dark red pillars, white parapets with red and white crests, the panchayat's name on it */
-  static stand(x, z) { return hyp(x - 59316, z - 212341) < 16 ? { fl: 2, pil: 0x7a2622, crest: true, name: 'പേരാവൂർ ഗ്രാമ പഞ്ചായത്ത് ബസ് സ്റ്റാൻഡ്|Bus Stand cum Shopping Complex, Peravoor' } : null; }
+  static stand(x, z) { if (hyp(x - 51007, z - 211600) < 16) return { fl: 2, pil: 0xc8924a, wall: 0xe9cf96, tower: true, name: 'കേളകം ബസ് സ്റ്റാൻഡ്|Kelakam Bus Stand' };   /* (Kelakam's: yellow, two floors, the stair's tower over its middle) */ return hyp(x - 59316, z - 212341) < 16 ? { fl: 2, pil: 0x7a2622, crest: true, name: 'പേരാവൂർ ഗ്രാമ പഞ്ചായത്ത് ബസ് സ്റ്റാൻഡ്|Bus Stand cum Shopping Complex, Peravoor' } : null; }
   /** what may be put on an empty plot there: 0 nothing (out towards Kottiyoor it's green between the houses the map has), 1 a shop, no home; 2: none of its business */
   plot(e, n) { if (!this.main) return 2; const q = this.near(e, n); return q.d > 38 && hyp(e - this.way[0][0], n - this.way[0][1]) > 60 ? 2 : q.s > 470 ? 0 : 1; }
   /** no tree grows there: along the bazaar, and round the junction */

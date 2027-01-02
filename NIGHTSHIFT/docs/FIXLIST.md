@@ -1783,8 +1783,13 @@ Asked for: the physics and the nature of an off-road game (Over the Hill was nam
   - [x] On from Kanichar through Kelakam as on the user's next 156 pictures: another 3.3 km, 590 things and 107 shop houses in src/places/WayData.js, what each is made of in places/WayMore.js (garden walls of twenty kinds, church
     shrines, sawmill, nursery, elephant gate, school gate and house, building site, market stalls). Houses of the map that are something else there are left out (GONE), a petrol station put in (FUEL), invented adverts on the boards
     (ADS). Found on the way: a school's porch with its posts on the road at Kanichar; a shop's board hung twice, on the wall and at the awning; three houses by the bus stand that the map calls six floors high and the pictures show with two and three; a piece of footpath across a bus stand's way in.
-  - [ ] Still open in Kelakam: on the bus stand's square the tin market roof and the yellow toilet block there; St Joseph's Church is round with a pale dome
-    in reality, here it is the game's church with two towers; the blue five-storey building has no open decks.
+  - [x] Kelakam's leftovers (user: "Fix them"): St Joseph's Church round in front under its pale blue dome, up on its white wall with the red stair (Worship.js domed, WayData.js DOMED), no trees on a church's paved yard; the market's high
+    roof of sheets with its green net by the cross street; the bus stand yellow with two floors and the stair's tower.
+  - [x] Grass came up through the paving: the uneven off-road ground round you (WildView.js) didn't know the paved yards along this road (Wayside.js paveGap, KeralaWorld.js wildAt).
+  - [x] Somebody pushing a broken-down vehicle jumped three metres (snaps.mjs): when one let go the others were counted anew and stood at the vehicle's other end at once.
+  - [x] Three vehicles stuck for six minutes at Peravoor's junction (1.28.0's round, overs.mjs at 59600,212346): an auto waited for somebody on their way, and they for a bus that was stuck itself but would have liked to go. What has stood
+    four seconds no longer counts as coming; whoever has waited ten seconds in the road walks on past what only creeps.
+  - [ ] Still open in Kelakam: the blue five-storey building has no open decks.
   - [x] Traffic lights only where Kerala really has them (user: "There are no traffic light on those areas at all"): 533 places from OpenStreetMap in src/kerala/RealSignals.js. They stood wherever a lane joined a main road, thirteen
     of them round Manathana, whose nearest is 21 km off. My first list was several hundred metres out in the north (one latitude for all of Kerala): checked against Kannur, Mattannur, Kozhikode and Kochi since.
   - [x] People jump a metre: the last step to a place, the way back to their path and a corner were done in one step. Walked now (tools/dev/snaps.mjs: 48-71 in four minutes with accidents, now 0)

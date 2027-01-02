@@ -664,7 +664,7 @@ export class KeralaTrees {
         if (rnd() < 0.08) continue;
         for (const [a, b] of [[-0.25, -0.25], [0.25, -0.25], [-0.25, 0.25], [0.25, 0.25]]) {
           const ca = Math.cos(est), sa = Math.sin(est), pe = Math.round(e / step) * step + (a * ca - b * sa) * step, pn = Math.round(n / step) * step + (a * sa + b * ca) * step;
-          if (!onRoad(pe, pn)) P.push(pe, pn, tile.heightAt(pe, pn), KIND.rubber, 0.85 + rnd() * 0.3, rnd() * 6.283, rnd());
+          if (!onRoad(pe, pn) && !tile.side?.bare(pe, pn)) P.push(pe, pn, tile.heightAt(pe, pn), KIND.rubber, 0.85 + rnd() * 0.3, rnd() * 6.283, rnd());
         }
         continue;
       }

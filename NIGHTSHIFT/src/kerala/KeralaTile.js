@@ -4163,7 +4163,7 @@ export class KeralaTile {
       // each building its own shade of its paint: fresh or faded, a little to one side or the other of the colour, now
       // and then a strong one (eight paints between them all, whole rows of houses were the same)
       const hr = ((h) => () => ((h = (Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) + 0x9e3779b9) >>> 0) / 4294967296))((Math.imul(bi + 1, 0x9e3779b1) ^ Math.imul(this.tx, 0x85ebca6b) ^ Math.imul(this.tz, 0xc2b2ae35)) >>> 0); hr();
-      const paint = fac >= KF && kind !== 6 && kind !== 7 && kind !== 8 ? hr() : -1, v0 = 0.74 + 0.26 * Math.sqrt(hr()), bold = paint > 0.82 ? 0.3 : 0.12, tone = home ? [16, 8, 0].map((q) => home.wall >> q & 255) : baz?.f ? this.baz.tone(baz.c) : [0, 0, 0].map(() => (paint < 0 ? 255 : Math.round(255 * v0 * (1 - bold * hr()))));
+      const paint = fac >= KF && kind !== 6 && kind !== 7 && kind !== 8 ? hr() : -1, v0 = 0.74 + 0.26 * Math.sqrt(hr()), bold = paint > 0.82 ? 0.3 : 0.12, tone = home ? [16, 8, 0].map((q) => home.wall >> q & 255) : stand?.look?.wall ? [16, 8, 0].map((q) => stand.look.wall >> q & 255) : baz?.f ? this.baz.tone(baz.c) : [0, 0, 0].map(() => (paint < 0 ? 255 : Math.round(255 * v0 * (1 - bold * hr()))));
       const shade = (g, col) => { const k = g.attributes.position.count, a = new Uint8Array(k * 3); for (let i = 0; i < k * 3; i++) a[i] = col[i % 3]; g.setAttribute('color', new THREE.BufferAttribute(a, 3, true)); };
       // the shops are on the sides a street sees (across an empty plot too); on the others the ground floor is as the
       // floors above it, windows in a plain wall (all four sides were shopfronts, on to the neighbours' back gardens)

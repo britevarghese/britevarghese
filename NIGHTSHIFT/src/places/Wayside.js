@@ -13,7 +13,7 @@ const ROOM = { lot: [13, 16], works: [15, 15], busstop: [3, 7], blocks: [10, 9],
 // the same for what runs along it: how far out from the road's edge
 const DEEP = { red: (q) => 3.5 + q.r[1], pave: (q) => 1.5 + q.r[1] + (q.r[3] || 0.5), field: (q) => q.r[1], picket: () => 8, pipes: () => 8, timber: () => 7, garden: (q) => 3 + (q.r[1] || 3), net: (q) => 1.5 + (q.r[2] || 2), heap: () => 5, skeleton: (q) => q.r[2] + 1.5 };
 const CLEAR = ROAD.flatMap((q) => (q.k === 'shed' ? [{ side: q.side, a: q.a - q.r[0] / 2 - 1, b: q.a + q.r[0] / 2 + 1, o: 8 }] : DEEP[q.k] ? [{ side: q.side, a: q.a, b: q.r[0], o: DEEP[q.k](q) }] : ROOM[q.k] ? [{ side: q.side, a: q.a - ROOM[q.k][0], b: q.a + ROOM[q.k][0], o: ROOM[q.k][1] }] : [])).sort((a, b) => b.o - a.o);
-const BANKS = ROAD.filter((q) => q.k === 'bank'), BOARD = { green: [0x1f8a63, 0xd9ead2], red: [0xb02a24, 0xf0c63a], yellow: [0xe3b62a, 0xa8281f], pale: [0xe2dfd2, 0x9fb4b8], blue: [0x1f5a9c, 0xe9eef2] };
+const YARDS = ROAD.filter((q) => q.k === 'pave' && q.r[1] > 14), BANKS = ROAD.filter((q) => q.k === 'bank'), BOARD = { green: [0x1f8a63, 0xd9ead2], red: [0xb02a24, 0xf0c63a], yellow: [0xe3b62a, 0xa8281f], pale: [0xe2dfd2, 0x9fb4b8], blue: [0x1f5a9c, 0xe9eef2] };
 const LAT = [0x7a3d27, 0x6c3623, 0x84462d, 0x633526], MOSS = [0x4e4d33, 0x5c4230, 0x4a5232, 0x663d2b], EARTH = [0x7e4027, 0x723a24, 0x86482c, 0x683625], hyp = (a, b) => Math.sqrt(a * a + b * b);
 const WALL = { moss: [MOSS, 0x4c4f36], white: [[0xe9e7df, 0xe2dfd5], 0xf2f0ea], slots: [[0xd9d8d2, 0xcfcdc6], 0x6b6a66], pink: [[0xb98a78, 0xb0826f], 0xc79a88], beige: [[0xcbb98f, 0xc3b086], 0x4a4540], cream: [[0xe4d6a8, 0xdccd9c], 0x8a2f25], grey: [[0x9b9a95, 0xa5a49f], 0xb2b1ab], blue: [[0x6f9a90, 0x66887c], 0x5b5a48], yellow: [[0xe6c33a], 0xd9b62f], brown: [[0x8a5f46], 0x7a5340], old: [[0xb9b2a2], 0x9a9486], cream2: [[0xe8dfc4], 0xf0e9d4], slate: [[0xe6dcc2], 0xcfc4a8], sky: [[0x4f8cc4], 0x3a6c9c], panels: [[0xe9e6dc], 0xf0eee6], creep: [[0x46542c, 0x4f5f30], 0x3d4b27] };
 
@@ -30,7 +30,14 @@ export class Wayside {
   _spans() { const L = []; let on = null; for (let s = 0; s <= this.at.at(-1); s += 10) { const [e, n] = this.point(s), y = e > -30 && n > -30 && e < 2030 && n < 2030; if (y) { if (!on) L.push((on = [s - 10, s + 10])); on[1] = s + 10; } else on = null; } return L; }
   here(a, b = a, m = 0) { return this.spans.some(([c, d]) => b + m > c && a - m < d); }
   /** no chance growth right at the road where its plants are given one by one */
-  bare(e, n) { return this.in(EMPTY, e, n, 9.5); }
+  bare(e, n) { return this.in(EMPTY, e, n, 9.5) || this._yardAt(e, n); }
+  /** how far it is to the nearest paved yard by the road (0 on it, 9 and more: none near) */
+  paveGap(e, n) {
+    const L = (this._pv ||= ROAD.filter((q) => q.k === 'pave' && this.here(q.a, q.r[0], 20)).map((q) => { const [a, c, ue, un] = this.point((q.a + q.r[0]) / 2), g = q.side === 'L' ? 1 : -1, d = (q.r[3] || 0.5) + q.r[1], m = 3.6 + d / 2; return { e: a - un * g * m, n: c + ue * g * m, ue, un, a: (q.r[0] - q.a) / 2 + 0.8, b: d / 2 + 1.6 }; })); let G = 9;
+    for (const q of L) { const x = e - q.e, y = n - q.n, u = Math.abs(x * q.ue + y * q.un) - q.a, v = Math.abs(y * q.ue - x * q.un) - q.b, g = Math.max(u, v, 0); if (g < G) G = g; } return G;
+  }
+  /** the deep paved yards (a church's): no trees on the paving */
+  _yardAt(e, n) { if (!YARDS.some((y) => this.here(y.a, y.r[0]))) return false; const q = this.near(e, n); if (!q) return false; const y = YARDS.find((y) => q.s > y.a - 4 && q.s < y.r[0] + 6 && q.d < 8 + y.r[1]); if (!y) return false; const [a, b, ue, un] = this.point(q.s); return ((n - b) * ue - (e - a) * un > 0) === (y.side === 'L'); }
   mine(s) { return EMPTY.some(([a, b]) => s > a + 20 && s < b) && this.here(s); }
   /** the road's edge at s on that side, looking outwards; null off this tile or in a junction */
   edge(s, side) {
@@ -67,7 +74,7 @@ export class Wayside {
   paint(V, K, KC, size, px) {
     const at = ([e, n]) => [e * px, (size - n) * px]; V.save(); V.lineCap = V.lineJoin = 'round';
     for (const [w, col, al] of [[11.5, '#8f4f31', 0.5], [9.6, '#a5603c', 0.85]]) { V.globalAlpha = al; V.strokeStyle = col; V.lineWidth = w * px; V.beginPath(); let on = false; for (let s = this.s0; s <= this.s1; s += 5) { const q = this.point(s); if (!this.mine(s) || q[0] < -20 || q[1] < -20 || q[0] > size + 20 || q[1] > size + 20) { on = false; continue; } const a = at(q); if (on) V.lineTo(...a); else V.moveTo(...a); on = true; } V.stroke(); }
-    V.globalAlpha = 0.9; V.strokeStyle = '#a5603c'; for (const q of ROAD) if (q.k === 'open' || q.k === 'red' || q.k === 'pave') { const len = q.k === 'open' ? q.r[0] : q.r[0] - q.a, mid = q.k === 'open' ? q.a : (q.a + q.r[0]) / 2, c = this.point(mid), g = q.side === 'L' ? 1 : -1; if (c[0] < -20 || c[1] < -20 || c[0] > size + 20 || c[1] > size + 20) continue; V.lineWidth = Math.max(2.5, len) * px; V.beginPath(); V.moveTo(...at([c[0] - c[3] * g * 3, c[1] + c[2] * g * 3])); const far = q.k === 'open' ? 13 : 3.3 + (q.k === 'pave' ? q.r[3] || 0.5 : 0) + q.r[1]; V.lineCap = 'butt'; V.lineTo(...at([c[0] - c[3] * g * far, c[1] + c[2] * g * far])); V.stroke(); V.lineCap = 'round'; if (q.k !== 'open' && K) { K.strokeStyle = KC(4); K.lineWidth = Math.max(2, len) * px; K.lineCap = 'butt'; K.beginPath(); K.moveTo(...at([c[0] - c[3] * g * 3.4, c[1] + c[2] * g * 3.4])); K.lineTo(...at([c[0] - c[3] * g * far, c[1] + c[2] * g * far])); K.stroke(); } } V.restore();
+    V.globalAlpha = 0.9; V.strokeStyle = '#a5603c'; for (const q of ROAD) if (q.k === 'open' || q.k === 'red' || q.k === 'pave') { const len = q.k === 'open' ? q.r[0] : q.r[0] - q.a, mid = q.k === 'open' ? q.a : (q.a + q.r[0]) / 2, c = this.point(mid), g = q.side === 'L' ? 1 : -1; if (c[0] < -20 || c[1] < -20 || c[0] > size + 20 || c[1] > size + 20) continue; const deep = q.k === 'pave' && q.r[1] > 14; /* (the far ground is drawn coarser and came up through a church's paving as a patch of grass: its own colour underneath) */ V.strokeStyle = deep ? q.r[2] : '#a5603c'; V.globalAlpha = deep ? 1 : 0.9; V.lineWidth = Math.max(2.5, len) * px; V.beginPath(); V.moveTo(...at([c[0] - c[3] * g * 3, c[1] + c[2] * g * 3])); const far = q.k === 'open' ? 13 : 3.3 + (q.k === 'pave' ? q.r[3] || 0.5 : 0) + q.r[1]; V.lineCap = 'butt'; V.lineTo(...at([c[0] - c[3] * g * far, c[1] + c[2] * g * far])); V.stroke(); V.lineCap = 'round'; if (q.k !== 'open' && K) { K.strokeStyle = KC(4); K.lineWidth = Math.max(2, len) * px; K.lineCap = 'butt'; K.beginPath(); K.moveTo(...at([c[0] - c[3] * g * 3.4, c[1] + c[2] * g * 3.4])); K.lineTo(...at([c[0] - c[3] * g * far, c[1] + c[2] * g * far])); K.stroke(); } } V.restore();
   }
   /** its plants, into the tile's list: e, n, height, kind, size, turn, shade */
   *plant(P, KIND, rnd, no = () => false) {
@@ -92,7 +99,7 @@ export class Wayside {
       if (!this.here(s)) continue; if (performance.now() - ys > 3) { yield 'trees+way'; ys = performance.now(); } const q = this.edge(s, side); if (!q) continue; const shut = this.shut(s, side, 0.8), C = CLEAR.find((c) => c.side === side && s > c.a && s < c.b), shops = FRONTS.some(([c, d]) => s > c - 15 && s < d + 15);
       for (let k = 0; k < 3; k++) {
         const o = 3 + 36 * rnd() ** 1.25, u = (rnd() - 0.5) * 2.6, kind = o < 9 ? near[Math.floor(rnd() * 10)] : far[Math.floor(rnd() * 12)], big = kind !== O; if (o < (shut ? 15 : shops ? 17 : C ? C.o : 3) || big && o < 4.6) continue;
-        if (!this.free(q, u, o, big ? 2.4 : 1.1)) continue; const e = q.e + q.ue * u + q.oe * o, n = q.n + q.un * u + q.on * o; if (no(e, n) || t.onRoad(e, n, big ? 1.6 : 0.7, -1, 9) || t.inWater?.(e, n)) continue;
+        if (!this.free(q, u, o, big ? 2.4 : 1.1)) continue; const e = q.e + q.ue * u + q.oe * o, n = q.n + q.un * u + q.on * o; if (no(e, n) || t.onRoad(e, n, big ? 1.6 : 0.7, -1, 9) || t.inWater?.(e, n) || this._yardAt(e, n)) continue;
         P.push(e, n, t.heightAt(e, n) + this.lift(s, side, o), kind, (kind === O ? 1 + rnd() * 0.9 : kind === B ? 0.8 + rnd() * 0.7 : 0.85 + rnd() * 0.35), rnd() * 6.283, rnd()); this.n.wild = (this.n.wild || 0) + 1;
       }
     }
