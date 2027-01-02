@@ -1,3 +1,17 @@
+## 1.28.0
+
+- **On from Kanichar through Kelakam, built after your 156 pictures**: another 3.3 km, so the road from Peravoor now follows your pictures for 9.8 km (but for the kilometre before Manathana, of which there are none yet). The church's white shrine by the shops, the bend over the stream with its black and yellow posts, the plant nursery with its stacks of pots, the sawmill with its planks and trunks, the gate with the two elephants' trunks, the long rusty pipe on the verge, St Antony's Church with its golden mast, grotto and palms in pots, the school's gate with its name on the arch and the school behind it, the church's yard with the Holy Family under its thatched hut, the petrol station, the hotel behind its white louvres, the building site behind green nets, the market stalls under their sheets, the white tower at Kelakam's fork, the chapel's spire at the crossing, and the bus stand's square with its row of autos.
+- **Plants as on the pictures**: cashew thickets, banana plots, coconuts, rubber in rows, areca, pepper on the trunks, rain trees, teak, bougainvillea, the kanikkonna in flower and the great leafless tree at the Thondiyil turn.
+- **107 shop buildings more**, each with its number of floors, its roof, its colour and what stands outside. Private shops and adverts have invented names; churches, schools and the police station have their own.
+- **Big boards say something now**: Malayalam and English, for firms that don't exist.
+- **Tin roofs end where the house ends.** On some houses they stood out over the street with their posts hanging in the air.
+- A shop's name no longer hangs there twice, on the wall and at the awning's edge.
+- Map and place names: OpenStreetMap (© its contributors, ODbL).
+- **St Joseph's Church in Kelakam** is round in front under its pale blue dome, up on a white wall with a red stair, and one can go in. The bus stand there is yellow with two floors and a stair tower, and the market by it has its high tin roof with the green net.
+- Somebody helping to push a broken-down vehicle no longer jumps to its other end when another one lets go.
+- Grass no longer comes up through paved yards along this road.
+- Known and not finished: after an accident at Peravoor's junctions vehicles can still stand for some minutes, and now and then somebody on the road is brushed by one that's creeping past.
+
 ## 1.27.0
 
 - **The road from Peravoor over Manathana to Kanichar, built after your 171 pictures**: 6.5 km, metre by metre. Red laterite banks cut by the road with plants hanging over them, old block walls with moss, rain trees over the road, rubber in rows, banana, coconut, areca, pepper and bougainvillea, the tea shop, the tile works, the high wall with its flower boxes, the guard rail above the slope, the bus shelter at the fork, Manathana's shops with the auto stand, the temple arch and the pond, the blue picket fence, the white wall with the scallops, the kanikkonna in flower, Kanichar with its shops, pushcarts and mosque. Red earth beside the tar, no kerbs, the lines as they are. Shops have names of the game's own. There are no pictures yet of about a kilometre between the forest bends and Manathana: ordinary countryside there.
