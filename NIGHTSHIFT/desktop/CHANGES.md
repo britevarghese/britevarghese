@@ -1,3 +1,15 @@
+## 1.27.0
+
+- **The road from Peravoor over Manathana to Kanichar, built after your 171 pictures**: 6.5 km, metre by metre. Red laterite banks cut by the road with plants hanging over them, old block walls with moss, rain trees over the road, rubber in rows, banana, coconut, areca, pepper and bougainvillea, the tea shop, the tile works, the high wall with its flower boxes, the guard rail above the slope, the bus shelter at the fork, Manathana's shops with the auto stand, the temple arch and the pond, the blue picket fence, the white wall with the scallops, the kanikkonna in flower, Kanichar with its shops, pushcarts and mosque. Red earth beside the tar, no kerbs, the lines as they are. Shops have names of the game's own. There are no pictures yet of about a kilometre between the forest bends and Manathana: ordinary countryside there.
+- **No traffic lights where there are none.** The game put them up wherever a lane joined a main road. Now they stand only where Kerala really has them (533 places on the map): none in Peravoor, Manathana, Kanichar, Kelakam, Kottiyoor or Iritty; one in Mattannur.
+- **Nothing drives off by itself any more.** A parked ambulance, fire engine or police jeep that got a small push from the front drove off backwards at over 30 km/h, with nobody at the wheel. The same went for police cars out of action and for racers past the finish.
+- **People don't jump any more**: the last step to where they stand, the way back to their path and round a corner are walked.
+- **Somebody looking on at an accident steps aside** for a driver who has to get past, and stays there. One of them could hold up a whole junction.
+- **Peravoor's junction**: autos wait for a fare at the road to Iritty, two more zebra crossings where they really are.
+- The villages don't make the game slower: on Low there's less to draw in Manathana than before.
+- Map, traffic lights and place names: OpenStreetMap (© its contributors, ODbL).
+- Known and not fixed yet: now and then a junction still stays blocked for a few minutes after an accident (in my tests big jams are half as frequent as before), a turning bus can brush the officer who directs the traffic, and two vehicles in a queue can stand a little in each other.
+
 ## 1.26.0
 
 - **Peravoor's main street, from the junction to the Kottiyoor turn, built after your 50 pictures**: shops right up to the road and no homes on it, each building with its number of floors, tin and tiled roofs on posts over the footpath, the shops' boards along their edge, dresses, bananas, sacks and pots hung and stood outside, the railing, the old lattice masts with their wires, the church's gate, steps and shrine, the two tall pines, and the bus stand with its red pillars and its name. The blocks six floors high in the middle of the town are gone. The pictures were looked at only; nothing of them is in the game, and the shops have names of the game's own.
