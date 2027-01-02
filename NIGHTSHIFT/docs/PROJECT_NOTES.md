@@ -58,6 +58,7 @@ Built so far: Peravoor; the road from Peravoor over Manathana and Kanichar throu
 
 | Version | Date | What came |
 |---|---|---|
+| 1.28.1 | 2027-01-02 | Only real buildings; Kelakam's bus stand as it is |
 | 1.28.0 | 2027-01-02 | On from Kanichar through Kelakam, built after your 156 pictures; Plants as on the pictures; 107 shop buildings more; Big boards say something now; Tin roofs end where the house ends; St Joseph's Church in Kelakam |
 | 1.27.0 | 2027-01-02 | The road from Peravoor over Manathana to Kanichar, built after your 171 pictures; No traffic lights where there are none; Nothing drives off by itself any more; People don't jump any more; Somebody looking on at an accident steps aside; Peravoor's junction |
 | 1.26.0 | 2027-01-01 | Peravoor's main street, from the junction to the Kottiyoor turn, built after your 50 pictures; Pressing E to talk no longer opens the pause menu; Getting into an auto or a car; The recovery truck, the fire engine and the ambulance have drivers; An accident no longer locks the town up; Arriving in another town, the ground is there |
@@ -99,7 +100,7 @@ Built so far: Peravoor; the road from Peravoor over Manathana and Kanichar throu
 
 - **Jams after accidents** at Peravoor's two junctions: vehicles can stand for some minutes. Two tries at it made things no better and were taken out again.
 - Now and then somebody on the road is brushed by a vehicle that's creeping past or backing off.
-- Somebody helping to push a broken-down vehicle can still jump 1 to 1.5 m, about once in four minutes.
+- Somebody helping to push a broken-down vehicle can still jump 1 to 2 m, once or twice in four minutes.
 - Houses that trees hide in the pictures stand open to view in a few places between Kanichar and Kelakam.
 - The traffic control room is only there with `?control=1`.
 - A crash with a motorbike, a car in a stream, two women talking in the rain: faults in the pictures sent on 1 January, not done yet.

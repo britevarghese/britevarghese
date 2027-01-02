@@ -1,3 +1,11 @@
+## 1.28.1
+
+- **Only real buildings.** Where the map had no houses, the game put up houses and shops of its own, some hundreds on every two kilometres. They are gone, in the whole of Kerala: what stands there is on the map or in your pictures. Places the map knows little of look emptier for it, until there are pictures of them.
+- **Kelakam's bus stand as it is**: the long building is the red one of three floors with the bank over the shops; the yellow toilet block stands by itself to its left; beyond the square there's open ground and trees.
+- Eleven houses along the road from Kanichar to Kelakam that the pictures don't show are gone, those round St Joseph's Church among them.
+- No roadside tea stalls of the game's own along the road from Peravoor to Kelakam.
+- Known and not finished: after an accident at Peravoor's junctions vehicles can still stand for some minutes; somebody helping to push a broken-down vehicle can still jump a metre or two.
+
 ## 1.28.0
 
 - **On from Kanichar through Kelakam, built after your 156 pictures**: another 3.3 km, so the road from Peravoor now follows your pictures for 9.8 km (but for the kilometre before Manathana, of which there are none yet). The church's white shrine by the shops, the bend over the stream with its black and yellow posts, the plant nursery with its stacks of pots, the sawmill with its planks and trunks, the gate with the two elephants' trunks, the long rusty pipe on the verge, St Antony's Church with its golden mast, grotto and palms in pots, the school's gate with its name on the arch and the school behind it, the church's yard with the Holy Family under its thatched hut, the petrol station, the hotel behind its white louvres, the building site behind green nets, the market stalls under their sheets, the white tower at Kelakam's fork, the chapel's spire at the crossing, and the bus stand's square with its row of autos.
