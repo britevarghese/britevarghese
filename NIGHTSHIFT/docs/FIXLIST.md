@@ -1788,7 +1788,7 @@ Asked for: the physics and the nature of an off-road game (Over the Hill was nam
   - [x] Grass came up through the paving: the uneven off-road ground round you (WildView.js) didn't know the paved yards along this road (Wayside.js paveGap, KeralaWorld.js wildAt).
   - [x] Somebody pushing a broken-down vehicle jumped three metres (snaps.mjs): when one let go the others were counted anew and stood at the vehicle's other end at once.
   - [ ] Three vehicles stuck for six minutes at Peravoor's junction (1.28.0's round, overs.mjs at 59600,212346): an auto waited for somebody on their way, and they for a bus that was stuck itself but would have liked to go. Tried twice and taken
-    out again before the release: letting people walk past what stands (four seconds), or what has wanted to go for three seconds and can't. No fewer stuck on average (19 runs), and somebody touched by a vehicle in 6 of the 19 against none of 11 before.
+    out again before the release: letting people walk past what stands (four seconds), or what has wanted to go for three seconds and can't. No fewer stuck on average (19 runs), and somebody touched by a vehicle in 6 of the 19 against none of 9 before (none of the six shows it as the direct cause).
   - [ ] Seen in those runs: a bus that had backed off rolled on backwards round a bend, its side against a man by his scooter; a medic walking up against the nose of a car that was backing off; the fire crew brushed by a lorry in the queue and by an
     auto going by; a car starting while somebody was still beside its nose.
   - [ ] A pusher still moved 1 m in one step once (snaps.mjs, 123,000 steps; it was 3 m).
