@@ -18,7 +18,7 @@ import { placesOf, addEntrance, proper, boardOf, nameOn } from './Places.js';
 import { opens } from '../world/Doorway.js';
 import { addShops, ONE, TWO } from './ShopSigns.js';
 import { placesOfTile, shopsOfTile, takeShop, lanesOfTile } from './RealPlaces.js';
-import { TileLanes } from '../places/Lanes.js';
+import { TileLanes, laneNear } from '../places/Lanes.js';
 import { valleys, valleyWater, lowWater, valleyByRoads, valleyAt, valleyMesh } from './Valley.js';
 import { byLanding } from '../water/Stops.js';
 import { tankOf, tankFloor, tankStones } from '../places/Tank.js';
