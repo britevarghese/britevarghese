@@ -1782,8 +1782,8 @@ Asked for: the physics and the nature of an off-road game (Over the Hill was nam
     cinema of brown brick, the white box of the bus bay; the houses' gates are newer than the real ones.
   - [x] On from Kanichar through Kelakam as on the user's next 156 pictures: another 3.3 km, 590 things and 107 shop houses in src/places/WayData.js, what each is made of in places/WayMore.js (garden walls of twenty kinds, church
     shrines, sawmill, nursery, elephant gate, school gate and house, building site, market stalls). Houses of the map that are something else there are left out (GONE), a petrol station put in (FUEL), invented adverts on the boards
-    (ADS). Found on the way: a school's porch with its posts on the road at Kanichar; a shop's board hung twice, on the wall and at the awning; three houses by the bus stand that the map calls six floors high and the pictures show with two and three.
-  - [ ] Still open in Kelakam: on the bus stand's square (51026,211618) a piece of footpath crosses the way in, with a gap in it; the tin market roof and the yellow toilet block there; St Joseph's Church is round with a pale dome
+    (ADS). Found on the way: a school's porch with its posts on the road at Kanichar; a shop's board hung twice, on the wall and at the awning; three houses by the bus stand that the map calls six floors high and the pictures show with two and three; a piece of footpath across a bus stand's way in.
+  - [ ] Still open in Kelakam: on the bus stand's square the tin market roof and the yellow toilet block there; St Joseph's Church is round with a pale dome
     in reality, here it is the game's church with two towers; the blue five-storey building has no open decks.
   - [x] Traffic lights only where Kerala really has them (user: "There are no traffic light on those areas at all"): 533 places from OpenStreetMap in src/kerala/RealSignals.js. They stood wherever a lane joined a main road, thirteen
     of them round Manathana, whose nearest is 21 km off. My first list was several hundred metres out in the north (one latitude for all of Kerala): checked against Kannur, Mattannur, Kozhikode and Kochi since.

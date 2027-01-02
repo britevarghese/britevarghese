@@ -2866,7 +2866,7 @@ export class KeralaTile {
           const B = prof(i);
           const mid = [(P[i][0] + P[i - 1][0]) / 2, (P[i][1] + P[i - 1][1]) / 2];
           if ((runLeft -= 3) < 0) { cover = !cover; runLeft = cover ? 12 + rnd() * 30 : 3 + rnd() * 8; }   // (mostly slabbed over in town)
-          if (deckOnly && !(A.water && B.water) || this.yard?.(mid[0], mid[1]) || this.sta?.autos.length && this.sta.inRow(xo(B, hw + 0.6), zo(B, hw + 0.6)) || this.lanes.length && laneNear(this.lanes, xo(B, hw + 0.6), zo(B, hw + 0.6), 2)) { A = B; continue; }
+          if (deckOnly && !(A.water && B.water) || this.yard?.(mid[0], mid[1]) || this.yard?.((xo(A, hw + 1.2) + xo(B, hw + 1.2)) / 2, (zo(A, hw + 1.2) + zo(B, hw + 1.2)) / 2) || this.sta?.autos.length && this.sta.inRow(xo(B, hw + 0.6), zo(B, hw + 0.6)) || this.lanes.length && laneNear(this.lanes, xo(B, hw + 0.6), zo(B, hw + 0.6), 2)) { A = B; continue; }
           if (A.town && B.town && inTile(mid) && !nj(mid[0], mid[1]) && !nj(xo(A, hw + 0.5), zo(A, hw + 0.5)) && !nj(xo(B, hw + 0.5), zo(B, hw + 0.5))
             && !this.onRoad(xo(A, hw + 0.4), zo(A, hw + 0.4), 0.2, ri) && !this.onRoad(xo(B, hw + 0.4), zo(B, hw + 0.4), 0.2, ri)) {
             const K = kerb[chunkOf(mid[0], mid[1])];
