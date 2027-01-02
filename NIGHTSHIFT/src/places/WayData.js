@@ -126,7 +126,7 @@ net R 9131 9181 2.3 2.2 | skeleton R 9137 9176 7 20 | bush R 9127 9131 2.4 1 | f
 red L 9130 9300 3.5 | aboard L 9166 #f0f0e8 | hoard L 9218 2.6 1.1 green | one L 9246 palm 2.2 1 | one L 9249 palm 2.8 1 | sign L 9263 right | one L 9291 broad 6 2.2 | name L 9280 3 2.1 1.9 0.7 ahead police | poles L 9156 1 | poles L 9205 1 | poles L 9296 2 | heap L 9297 9303 0.5
 wall R 9299 9322 1.7 moss 2.2 | hoard R 9307 1.3 1.6 blue | wall R 9325 9338 0.9 moss 2.6 | steps R 9330 | one R 9324 teak 2.6 0.8 | tarp R 9345 10 | cottage R 9356 8 #8a3230 tin | red R 9300 9374 3.5 | red L 9300 9400 3 | name L 9377 1.7 2.2 1.8 0.8 ahead kottiyoor | wall R 9382 9386 1.4 brown | poles L 9352 1 | shrine R 9412 5.4 4
 net L 9400 9417 2.2 3 | red L 9396 9424 3 | pave L 9424 9446 3.4 #c9b49a 1.4 | pave L 9451 9474 6 #7f888e 1.2 | red R 9416 9492 3 | poles L 9449 1 | poles L 9476 1 | spire R 9478 4 | red L 9474 9494 3
-red L 9508 9592 2.6 | red R 9508 9606 2.6 | market R 9520 51038.5 211637.3 51021 211630.2 3.2 -1 | poles L 9530 1 | poles L 9566 1 | aboard L 9583 #7a2a5a | aboard L 9596 #b8242a | pave L 9592 9648 6 #b09a84 1.2 | pots L 9594 9602 4 4 | mast L 9606 | bank R 9611 9624 1.2 | bush R 9608 9626 1.9 1 | row R 9610 9626 broad 6 5 1.3 | dead R 9617 4.5 9 | frame R 9626 | poles L 9640 1
+red L 9508 9592 2.6 | red R 9508 9606 2.6 | market R 9520 51038.5 211637.3 51021 211630.2 3.2 -1 | toilets R 9530 50981 211596.5 18 9 toilets | poles L 9530 1 | poles L 9566 1 | aboard L 9583 #7a2a5a | aboard L 9596 #b8242a | pave L 9592 9648 6 #b09a84 1.2 | pots L 9594 9602 4 4 | mast L 9606 | bank R 9611 9624 1.2 | bush R 9608 9626 1.9 1 | row R 9610 9626 broad 6 5 1.3 | dead R 9617 4.5 9 | frame R 9626 | poles L 9640 1
 stay L 9652 | wall L 9663 9676 1.0 old | pave L 9678 9702 4 #b89a80 1 | red L 9704 9732 6 | name L 9707 2.6 2.3 3.2 0.8 ahead hospital | tractor L 9714 4.5 | poles L 9733 2 | red L 9748 9776 3 | row L 9778 9850 broad 7 5 1.6 | bush L 9778 9850 1.8 0.9 | hoard L 9783 1.2 2 pale | row L 9780 9850 palm 16 4 1
 bush R 9668 9690 2 1 | row R 9668 9690 broad 6 5 1.4 | bank R 9692 9745 2.3 | row R 9692 9745 broad 6 5.5 1.5 | row R 9694 9745 palm 11 6.5 1 | wall R 9748 9754 1.7 grey | open R 9757 5 | wall R 9760 9778 1.5 grey | red R 9784 9846 12 | pile R 9800 | pile R 9812 | pile R 9826 | poles R 9796 1 | bush R 9784 9846 1.5 0.6
 `;
@@ -252,11 +252,12 @@ export const SHOPS = `56992 213230 1 i - 9a9890
 51713 211701 1 i g 7a5a44 c
 51709 211671 3 - i c9c8c2 r
 51685 211691 2 t t d08aa0 c
-51660 211645 3 - i e6dcc0 r
+51660 211645 2 - i e6dcc0 r
+52078 211850 2 i i 8c7c6a c
+51219 211559 1 i i b03028 c
 51562 211641 2 - - 8a8c90 c
 51435 211640 2 - i 3f7ab8 r
 51423 211635 1 i i b8322a
-51403 211631 1 i i d8d4ca
 51430 211589 4 - - 6a4a44
 51379 211628 3 i i e4e0d4 c
 51363 211623 3 i i e8e4d8 c
@@ -295,7 +296,7 @@ export const SHOPS = `56992 213230 1 i - 9a9890
 51048 211648 2 i g c0763f bc
 51020 211640 2 i i e2e4d2 cb
 51060 211630 3 i i 4c464c c
-51036 211613 3 i i b03c32 c
+51036 211613 2 i i d4d6d6 c
 51054 211612 3 i i e4e6ea c
 51066 211621 2 i i c98aa4 c
 51071 211608 2 i i b8a890 sc
@@ -313,12 +314,12 @@ export const SHOPS = `56992 213230 1 i - 9a9890
 50940 211706 2 t - b83a44 c
 50977 211673 2 i i 7a5a44 c
 50919 211697 3 i i b87a4a r
-50925 211659 5 - - 3f5fa0
+50925 211659 4 - - 3f5fa0
 50894 211682 3 i - d8a030 c
 50871 211686 2 i - d8cdb4
 50826 211686 2 i i e0cf98 r`;
 // the names of what everybody knows by its name: public places, Malayalam and English (shops have the game's own). [board, ink]
-export const NAMES = { supplyco: ['സപ്ലൈകോ', 'SUPPLYCO', '#0d7a3c', '#ffffff'], pwd: ['പൊതുമരാമത്ത് വിശ്രമ കേന്ദ്രം', 'PWD REST HOUSE, PERAVOOR', '#7a1f1c', '#fff3d6'], autos: ['ഓട്ടോ സ്റ്റാൻഡ്', 'AUTO STAND, MANATHANA', '#f2c21a', '#1c1c1c'], manathana: ['മണത്തണ', 'MANATHANA', '#0f6b3f', '#ffffff'], kanichar: ['കണിച്ചാർ', 'KANICHAR', '#0f6b3f', '#ffffff'],
+export const NAMES = { toilets: ['കേളകം ബസ് സ്റ്റാൻഡ്', 'KELAKAM BUS STAND TOILET COMPLEX', '#e9cf96', '#5a2a20'], supplyco: ['സപ്ലൈകോ', 'SUPPLYCO', '#0d7a3c', '#ffffff'], pwd: ['പൊതുമരാമത്ത് വിശ്രമ കേന്ദ്രം', 'PWD REST HOUSE, PERAVOOR', '#7a1f1c', '#fff3d6'], autos: ['ഓട്ടോ സ്റ്റാൻഡ്', 'AUTO STAND, MANATHANA', '#f2c21a', '#1c1c1c'], manathana: ['മണത്തണ', 'MANATHANA', '#0f6b3f', '#ffffff'], kanichar: ['കണിച്ചാർ', 'KANICHAR', '#0f6b3f', '#ffffff'],
   antony: ['സെന്റ് ആന്റണീസ് ദേവാലയം', "ST. ANTONY'S CHURCH, MANJALAMPURAM", '#f7f4ea', '#1f3f7a'], school: ['മഞ്ഞളാംപുറം യു.പി. സ്കൂൾ', 'MANJALAMPURAM U.P. SCHOOL, KELAKAM', '#f4f0f2', '#8a1f4a'], joseph: ['സെന്റ് ജോസഫ്സ് ദേവാലയം', "ST. JOSEPH'S CHURCH, KELAKAM", '#1d2350', '#f2d98a'],
   hotel: ['ഹോട്ടൽ മലയോരം', 'HOTEL MALAYORAM  RESTAURANT', '#1c1d22', '#f2c84a'], police: ['പോലീസ് സ്റ്റേഷൻ', 'POLICE STATION, KELAKAM', '#1d3f8a', '#ffffff'], kottiyoor: ['കൊട്ടിയൂർ ക്ഷേത്രം', 'KOTTIYOOR TEMPLE', '#0f6b3f', '#ffffff'], hospital: ['സാന്ത്വനം ആശുപത്രി', 'SANTHWANAM HOSPITAL', '#eceae2', '#b8242a'],
   traders: ['കുന്നത്ത് ട്രേഡേഴ്സ്', 'KUNNATH TRADERS', '#eceae4', '#b8242a'],
@@ -340,7 +341,7 @@ export const PARKED = [[2704, 'R', 1.6, 'a'], [2709, 'R', 1.6, 'a'], [2833.5, 'L
 // the row of autos on the bus stand's square at Kelakam, and who else waits there: x, z, which way they look (degrees), a kind
 export const STAND = [[51013, 211627, 90, 'a'], [51008.5, 211627, 90, 'a'], [51004, 211627, 90, 'a'], [50999.5, 211627, 90, 'a'], [50995, 211627, 90, 'a'], [50990.5, 211627, 90, 'a'], [51024, 211630, 60, 'a'], [51012, 211592, 0, 'c'], [51016, 211592, 0, 'bolero'], [51020, 211592, 0, 'c'], [50972, 211642, 20, 'c'], [50974, 211638, 20, 'c']];
 // houses of the map that are something else there, or stand no more: a shrine, a sawmill, an open shed, a building site (x, z)
-export const GONE = [[53551, 212699], [53557, 212693], [53551, 212693], [53006, 212432], [52658, 212220], [52155, 211947], [51788, 211684], [51591, 211645], [51579, 211645], [51391, 211604], [51395, 211591], [51380, 211602], [51353, 211597], [51357, 211578], [51206, 211571], [51195, 211570], [51178, 211576]];
+export const GONE = [[53551, 212699], [53557, 212693], [53551, 212693], [53006, 212432], [52658, 212220], [52155, 211947], [51788, 211684], [51591, 211645], [51579, 211645], [51391, 211604], [51395, 211591], [51380, 211602], [51353, 211597], [51357, 211578], [51206, 211571], [51195, 211570], [51178, 211576], [51710, 211651], [51659, 211614], [51661, 211592], [52290, 212029], [51567, 211623], [51586, 211624], [51592, 211645], [51580, 211646], [51403, 211631], [51180, 211616], [51217, 211613]];
 // churches that are round in front under a dome: x, z, the name on the board (the map has a pet name for it)
 export const DOMED = [[51682, 211602, "സെന്റ് ജോസഫ്സ് ദേവാലയം"]];
 // petrol stations the map doesn't have: x, z, name

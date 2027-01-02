@@ -95,6 +95,7 @@ const HOUSES = `59392 212386 3 - n bdbbb4
 const RANK = [[59654.3, 212334.3], [59666.4, 212342.5], [59682.6, 212356.1], [59700.7, 212365.6], [59713.5, 212374.1], [59732.1, 212392.8]];
 const KEEP = [[59687, 212297, 3, 0xd8a85a]];   // (the shopping centre in the junction's south-west: three floors, orange)
 const hyp = (a, b) => Math.sqrt(a * a + b * b), TIN = [0x9a9690, 0x8d6a52, 0xa08a74, 0x7f8588, 0x9c5f44], DRESS = [0xc4264e, 0xe7b32a, 0x1f6fae, 0x2f8f5a, 0x8a2f8f, 0xe8692a, 0xf0e8dc, 0x20345e], POT = [0xd8342f, 0x1e66b8, 0x2f9a4c, 0xf0b92a, 0xd75a9a];
+const SEEN = 320;
 const MAIN = { WAY, HOUSES, KEEP, ZEBRAS: [166, 279], FILL: null };
 // the shops of Manathana, Kanichar and by the wayside between, on the road from Peravoor (places/WayData.js)
 const HILL = { WAY: LINE.reduce((L, v, i) => { if (i & 1) L[L.length - 1].push(v); else L.push([v]); return L; }, []), HOUSES: SHOPS, KEEP: [], ZEBRAS, FILL: FRONTS };
@@ -135,7 +136,11 @@ export class Bazaar {
     if (!this.main) { for (const [a, b] of this.fill) for (const [c, q] of [[V, '#93583a'], [K, KC(4)]]) line(c, q, 19, a, b); return; } for (const [c, a, b] of [[V, '#8d6b50', '#8d6b50'], [K, KC(4), KC(10)]]) { line(c, a, 32, 0, 470); line(c, a, 19, 470, 750); dot(c, a, ...this.way[0], 42); const [e, n, ue, un] = this.point(216); dot(c, b, e - un * 15, n + ue * 15, 11); }
   }
   /** the bus stand's building, if this is it: two floors, dark red pillars, white parapets with red and white crests, the panchayat's name on it */
-  static stand(x, z) { if (hyp(x - 51007, z - 211600) < 16) return { fl: 2, pil: 0xc8924a, wall: 0xe9cf96, tower: true, name: 'കേളകം ബസ് സ്റ്റാൻഡ്|Kelakam Bus Stand' };   /* (Kelakam's: yellow, two floors, the stair's tower over its middle) */ return hyp(x - 59316, z - 212341) < 16 ? { fl: 2, pil: 0x7a2622, crest: true, name: 'പേരാവൂർ ഗ്രാമ പഞ്ചായത്ത് ബസ് സ്റ്റാൻഡ്|Bus Stand cum Shopping Complex, Peravoor' } : null; }
+  /** the country we have pictures of: whether (e, n) on this tile is within sight of those roads (null: none of them near). Nobody makes up a house there */
+  static known(tile) {
+    const L = []; for (let i = 0; i < LINE.length; i += 2) L.push([-LINE[i] - tile.E0, LINE[i + 1] - tile.N0]); for (const [x, z] of WAY) L.push([-x - tile.E0, z - tile.N0]); const N = L.filter(([e, n]) => e > -SEEN && n > -SEEN && e < 2000 + SEEN && n < 2000 + SEEN); return N.length ? (e, n) => N.some(([a, c]) => hyp(a - e, c - n) < SEEN) : null;
+  }
+  static stand(x, z) { if (hyp(x - 51007, z - 211600) < 16) return { fl: 3, pil: 0x8c2f2a, wall: 0xe6dac0, beams: 0xa8322c, name: 'കേളകം സർവ്വീസ് സഹകരണ ബാങ്ക്|Co-operative Bank, Kelakam', board: ['#8a1f2c', '#fff3dc', '#e9c46a'] };   /* (Kelakam's: three floors, red bands round it, shops below, the bank above them) */ return hyp(x - 59316, z - 212341) < 16 ? { fl: 2, pil: 0x7a2622, crest: true, name: 'പേരാവൂർ ഗ്രാമ പഞ്ചായത്ത് ബസ് സ്റ്റാൻഡ്|Bus Stand cum Shopping Complex, Peravoor' } : null; }
   /** what may be put on an empty plot there: 0 nothing (out towards Kottiyoor it's green between the houses the map has), 1 a shop, no home; 2: none of its business */
   plot(e, n) { if (!this.main) return 2; const q = this.near(e, n); return q.d > 38 && hyp(e - this.way[0][0], n - this.way[0][1]) > 60 ? 2 : q.s > 470 ? 0 : 1; }
   /** no tree grows there: along the bazaar, and round the junction */

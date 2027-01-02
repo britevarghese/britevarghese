@@ -1792,6 +1792,10 @@ Asked for: the physics and the nature of an off-road game (Over the Hill was nam
   - [ ] Seen in those runs: a bus that had backed off rolled on backwards round a bend, its side against a man by his scooter; a medic walking up against the nose of a car that was backing off; the fire crew brushed by a lorry in the queue and by an
     auto going by; a car starting while somebody was still beside its nose.
   - [ ] A pusher still moves 1 to 1.5 m in one step, once in four minutes (snaps.mjs, 123,000 and 156,000 steps; it was 3 m; at 59656,212855 and 59658,212839).
+  - [x] "Why are you adding additional buildings" (user): `KeralaTile._infill` puts up houses and shops of its own along every road where the map has none (400 to 560 on a tile of 2 km here). None any more within 320 m of the roads we have pictures
+    of (Bazaar.known): some 130 to 150 fewer on each of the two tiles counted (Peravoor, Kelakam). Ten houses the map has but the pictures don't show are out too (WayData.js GONE). The rest of Kerala still has made-up ones.
+  - [x] Kelakam's bus stand was the wrong building: the long one on the map is the red-banded house with the bank over the shops (three floors); the yellow toilet block stands by itself to its left (WayMore.js _toilets), not on the map.
+  - [ ] Houses on the map that trees hide in the pictures still stand open to view here and there (142, 173).
   - [ ] Still open in Kelakam: the blue five-storey building has no open decks.
   - [x] Traffic lights only where Kerala really has them (user: "There are no traffic light on those areas at all"): 533 places from OpenStreetMap in src/kerala/RealSignals.js. They stood wherever a lane joined a main road, thirteen
     of them round Manathana, whose nearest is 21 km off. My first list was several hundred metres out in the north (one latitude for all of Kerala): checked against Kannur, Mattannur, Kozhikode and Kochi since.

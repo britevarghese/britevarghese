@@ -1086,7 +1086,8 @@ export class KeralaTile {
       }
     }
     // (a budget: town shop rows first, then the houses along the bigger roads)
-    const keep = add.sort((a, b) => a[0] - b[0]).slice(0, Math.max(0, Math.min(maxB - list.length, Math.round(maxB * 0.2)))).map((a) => a[1]);
+    // (none within sight of the roads we have pictures of, Peravoor to Kelakam: what stands there is what the map has, nothing else. "Why are you adding additional buildings": a green and a blue block by Kelakam's bus stand, where there are trees)
+    const seen = Bazaar.known(this), keep = add.sort((a, b) => a[0] - b[0]).slice(0, Math.max(0, Math.min(maxB - list.length, Math.round(maxB * 0.2)))).map((a) => a[1]).filter((q) => !seen?.(q[2] / 10, q[3] / 10));
     list.push(...keep);
     this.infilled = keep.length;
   }
